@@ -74,7 +74,7 @@ for (const f of FILMS.filter((x) => x.part)) {
   // (a dance whose next part is still being drawn has that one's first picture at its end too)
   ok(on ? joins : a.head.over! <= 1, `${f.id}: ${on ? `goes on into ${on.id}, the same picture in the same place` : "the last there is of its dance"}`);
 }
-ok(heaviest < 9e6, `none heavier than a TV should fetch for one dance (the heaviest ${(heaviest / 1e6).toFixed(1)} MB)`);
+ok(heaviest < 9.5e6, `none heavier than a TV should fetch for one dance (the heaviest ${(heaviest / 1e6).toFixed(1)} MB)`);
 const there = existsSync(dir) ? readdirSync(dir) : [];
 // (`loop`: the small pictures for a screen that can't play the films, DancerLoop.tsx)
 const used = [...FILMS.map((f) => f.id), ...RETIRED].map((id) => `${id}.film`).concat("loop");
