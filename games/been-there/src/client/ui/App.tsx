@@ -1,4 +1,4 @@
-import { useEffect } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { installTextures } from "../art/texture";
 import { BASE, backToTable, tableFrom } from "../base";
 import { bootDone } from "../boot";
@@ -23,9 +23,15 @@ const TV_GONE_MS = 8_000;
 function useQuiet(v: RoomView | null) {
   const tvs = v && v.you.role === "player" ? v.members.filter((m) => m.role === "screen" && m.online) : [];
   const there = tvs.length > 0;
+  const [, again] = useState(false);
   useEffect(() => {
-    if (there) return setElsewhere(true);
-    const late = setTimeout(() => setElsewhere(false), TV_GONE_MS);
+    // (what is on the screen looks again: a city's song starts here once this phone is the one to play it)
+    const set = (on: boolean) => {
+      setElsewhere(on);
+      again(on);
+    };
+    if (there) return set(true);
+    const late = setTimeout(() => set(false), TV_GONE_MS);
     return () => clearTimeout(late);
   }, [there]);
   const silent = there && v!.you.id === v!.hostId && tvs.every((m) => m.deaf);

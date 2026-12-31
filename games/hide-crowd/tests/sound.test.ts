@@ -78,3 +78,13 @@ test("a phone whose owner turned its sound off stays silent when the big screen 
   sound.setSound(true);
   assert.ok(bonk() > 0);
 });
+
+test("a phone that sat down beside a big screen: its first tap counts for when that has gone", async () => {
+  const late = (await import(`../src/client/sound.ts?${"late"}`)) as typeof sound;
+  late.setElsewhere(true);
+  late.unlockAudio();
+  assert.equal(FakeContext.last.state, "suspended", "not a sound meanwhile");
+  assert.equal(late.audible(), false);
+  late.setElsewhere(false);
+  assert.equal(late.audible(), true, "and it plays without another tap");
+});

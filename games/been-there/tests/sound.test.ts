@@ -155,3 +155,20 @@ test("a big screen comes on: this phone goes quiet, whatever its switch says and
   assert.equal(sound.isMuted(), true, "one its owner muted stays muted");
   sound.setMuted(false);
 });
+
+test("a phone that sat down beside a big screen: its taps count for when that has gone, and not a sound before", async () => {
+  const late = (await import(`../src/client/sound.ts?${"late"}`)) as typeof sound;
+  const made = FakeContext.made.length;
+  late.setElsewhere(true);
+  late.unlockAudio();
+  await later(10);
+  assert.equal(FakeContext.made.length, made + 1, "the tap makes its sound");
+  assert.equal(ctx().state, "suspended", "and it waits");
+  assert.equal(late.audioReady(), false);
+  late.unlockAudio();
+  await later(10);
+  assert.equal(ctx().state, "suspended", "however often it is tapped");
+  late.setElsewhere(false);
+  await later();
+  assert.equal(late.audioReady(), true, "the big screen has gone: it plays without another tap");
+});

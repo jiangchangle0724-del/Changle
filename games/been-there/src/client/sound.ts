@@ -59,10 +59,10 @@ function prime(c: AudioContext) {
 }
 
 export function unlockAudio() {
-  if (elsewhere) return;
   try {
     if (ctx && ctx.state !== "closed") {
-      if (ctx.state === "running" && !stale) return;
+      // (the big screen has the sound: this phone's waits)
+      if (elsewhere || (ctx.state === "running" && !stale)) return;
       const c = ctx;
       prime(c);
       void restart(c).then(() => check(c));
@@ -73,6 +73,8 @@ export function unlockAudio() {
     ctx = new AC();
     stale = false;
     prime(ctx);
+    // (a phone sounds only once it has been tapped: this tap counts for when the big screen has gone)
+    if (elsewhere) void settle(ctx.suspend());
   } catch {
     ctx = null;
   }

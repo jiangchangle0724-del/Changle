@@ -92,9 +92,10 @@ export function setMusic(value: boolean): void {
 }
 
 export function unlockAudio(): void {
-  if (elsewhere) return;
   try {
     if (ctx) {
+      // (the big screen has the sound: this phone's waits)
+      if (elsewhere) return;
       // (not only "suspended": an iPhone leaves the sound "interrupted" after a call, the lock screen
       // or a moment in another app, and only a touch brings it back)
       if (ctx.state !== "running" && ctx.state !== "closed") void ctx.resume().catch(() => undefined);
@@ -122,6 +123,8 @@ export function unlockAudio(): void {
     blip.buffer = ctx.createBuffer(1, 1, 22050);
     blip.connect(ctx.destination);
     blip.start(0);
+    // (this tap counts for when the big screen has gone: until then not a sound from here)
+    if (elsewhere) void ctx.suspend().catch(() => undefined);
     tellAudible();
     // (the announcer's lines, asked for before the sound could play: they load now)
     if (voicesAsked) loadVoices();
