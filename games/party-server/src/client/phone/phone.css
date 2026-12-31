@@ -1476,6 +1476,7 @@ img {
   color: var(--night);
   font-weight: 700;
   text-align: center;
+  text-wrap: balance;
   box-shadow: var(--shadow-float);
   opacity: 0;
   transform: translateY(14px);
