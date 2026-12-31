@@ -4321,6 +4321,34 @@ def t_limbo_any_way_up(browser):
     pg.context.close()
 
 
+def t_limbo_last_second(browser):
+    # the clock runs out on somebody who is down there holding it: they may finish; and on somebody who lets go, it doesn't wait
+    pg = phone(browser, "last", players=PLAYERS[:2])
+    pg.goto(BASE + "#/g/limbo", wait_until="networkidle")
+    limbo_up(pg)
+    fake_sensor(pg)
+    pg.get_by_role("button", name="放音乐，开始").click()
+    left = lambda: re.search(r"(\d+) 秒", said(pg))
+    for name in ("Steve", "Mia"):
+        ok(their_turn(pg, name), f"{name}'s turn")
+        pg.get_by_role("button", name="准备好了").click()
+        pg.wait_for_selector(".lb .gauge", timeout=6000)
+        ok(until(lambda: left() and int(left().group(1)) <= 1, 17000, 40), "one second left")
+        pg.wait_for_timeout(350)
+        lean_to(pg, 24)
+        if name == "Steve":
+            ok(until(lambda: pg.locator(".lb-verdict").count() == 1, 4000) and pg.locator(".lb-verdict.is-pass").count() == 1, "he gets down there in time and holds it: through, a moment after the clock")
+        else:
+            pg.wait_for_timeout(500)
+            lean_to(pg, 0)
+            ok(until(lambda: pg.locator(".lb-verdict.is-fail").count() == 1, 2500), "she comes up again: out, at once")
+        lean_to(pg, 0)
+        pg.wait_for_timeout(300)
+        pg.get_by_role("button", name=re.compile("下一个|这一杆结束")).click()
+    errors([pg])
+    pg.context.close()
+
+
 # A page out of sight: the phone's screen went off, or another app is in front of it.
 DARK = """(on) => {
   Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (on ? "hidden" : "visible") });
@@ -5886,7 +5914,7 @@ TESTS = {
     "punchline": [t_punchline_single, t_punchline_online],
     "postit": [t_postit_single, t_postit_phone, t_postit_mime, t_postit_face, t_postit_two, t_postit_nye, t_postit_own, t_postit_ai, t_postit_film, t_postit_online],
     "freeze": [t_freeze_single, t_freeze_sound, t_freeze_songs, t_freeze_film, t_freeze_online, t_freeze_ready_room, t_freeze_online_more, t_freeze_online_slow, t_freeze_online_fake, t_freeze_camera, t_freeze_camera_late, t_freeze_camera_stuck, t_freeze_camera_wechat, t_freeze_online_camera],
-    "limbo": [t_limbo_single, t_limbo_dark, t_limbo_any_way_up, t_limbo_upright, t_limbo_handsfree, t_limbo_alone, t_limbo_online, t_limbo_line_online, t_limbo_tv_comes, t_limbo_ease, t_limbo_ease_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
+    "limbo": [t_limbo_single, t_limbo_dark, t_limbo_any_way_up, t_limbo_last_second, t_limbo_upright, t_limbo_handsfree, t_limbo_alone, t_limbo_online, t_limbo_line_online, t_limbo_tv_comes, t_limbo_ease, t_limbo_ease_online, t_limbo_blind_single, t_limbo_blind_online, t_limbo_fall_single, t_limbo_fall_online, t_limbo_last_fall_online],
     "limbo-variants": [t_limbo_steady_single, t_limbo_moving_single, t_limbo_nosensor_single, t_limbo_tilt_single, t_limbo_walk_single, t_limbo_walk_closest, t_limbo_party_single, t_limbo_steady_online, t_limbo_moving_online, t_limbo_tilt_online, t_limbo_walk_online, t_limbo_party_online],
     "limbo-coach": [t_limbo_coach_moving, t_limbo_coach_holds],
     "limbo-band": [t_limbo_band],
