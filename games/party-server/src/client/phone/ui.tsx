@@ -619,7 +619,7 @@ export function Phone({ v, d }: P) {
         {sheet?.kind === "dance" && <DanceSheet v={v} d={d} id={sheet.id} />}
         {sheet?.kind === "more" && <MoreSheet v={v} d={d} />}
         {sheet?.kind === "card" && <CardSheet v={v} d={d} />}
-        <p class={`toast${v.notice ? " is-on" : ""}`} role="status">{v.notice}</p>
+        <p class={`toast${v.notice ? " is-on" : ""}`} role="status">{v.notice && whole(v.notice)}</p>
       </>
     );
   return (
@@ -638,7 +638,7 @@ export function Phone({ v, d }: P) {
       {sheet?.kind === "more" && <MoreSheet v={v} d={d} />}
       {sheet?.kind === "person" && <PersonSheet v={v} d={d} id={sheet.id} />}
       {sheet?.kind === "card" && <CardSheet v={v} d={d} />}
-      <p class={`toast${v.notice ? " is-on" : ""}`} role="status">{v.notice}</p>
+      <p class={`toast${v.notice ? " is-on" : ""}`} role="status">{v.notice && whole(v.notice)}</p>
       {v.measure && <p class="sync" ref={set("sync")} />}
       {v.measure && <div class="measure-clock" ref={set("clock")} />}
     </>
