@@ -235,6 +235,7 @@ export const S = {
   soloToday: t("今天的五个词，大家都一样", "Today’s five words: the same for everyone"),
   soloLocal: t("今天的五个温哥华的词，大家都一样", "Today’s five Vancouver words: the same for everyone"),
   soloHad: t("今天的五个，你信对了 {k} 个。再来五个新的", "You got {k} of today’s five. Here are five more"),
+  soloNewYear: t("今天的五个新年的词，大家都一样", "Today’s five New Year words: the same for everyone"),
   // (a friend's five, by a link or the code on a picture: 猜对, as whoever comes by one has yet to believe anybody)
   soloDare: t("朋友猜对了 {k} 个，看你的", "A friend got {k} of these five. Your turn"),
   soloDareNone: t("朋友一个都没猜对，看你的", "A friend got none of these five. Your turn"),
@@ -264,6 +265,7 @@ export const S = {
   // (what a friend is sent: today's words are theirs too, so the meanings are blacked out)
   soloQuiz: t("考考朋友", "Quiz a friend"),
   soloQuizWords: t("{n} 个冷门词，你知道几个？", "{n} obscure words. How many do you know?"),
+  soloQuizNewYear: t("{n} 个新年的词，你知道几个？", "{n} New Year words. How many do you know?"),
   soloQuizLocal: t("{n} 个温哥华的词，你知道几个？", "{n} Vancouver words. How many do you know?"),
   soloLink: t("发链接", "Send link"),
   soloCopied: t("复制好了", "Copied"),

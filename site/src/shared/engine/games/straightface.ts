@@ -3,6 +3,7 @@ import { awards, cardOf, cleanOwn, createGame, DEFAULT_OPTIONS, foolCounts, Game
 import { careers } from "../../straightface/night";
 import { GAVEL_MS, runningTime } from "../../straightface/show";
 import type { CrowdView, GameEvent, GameState, Level, NetSetup, OwnDraft, PublicView, StraightFaceView } from "../../straightface/types";
+import { seasonOf } from "../../season";
 import { intIn, t, type Api, type GameDef } from "../api";
 
 /**
@@ -172,7 +173,7 @@ export const straightface: GameDef<S> = {
         const all = PACKS.every((p) => packs.includes(p));
         const game = createGame(
           ids.map((id, seat) => ({ id, name: id, seat })),
-          { ...DEFAULT_OPTIONS, mode: "online", bluffSeeds: s.setup.seeds, sideBets: s.setup.bets, penalties: true, maxRounds: roundsFor(s.setup.rounds, ids.length), packs: all ? [] : packs },
+          { ...DEFAULT_OPTIONS, mode: "online", bluffSeeds: s.setup.seeds, sideBets: s.setup.bets, penalties: true, maxRounds: roundsFor(s.setup.rounds, ids.length), packs: all ? [] : packs, season: seasonOf(api.now) },
           api.int(0x7fffffff) + 1,
         );
         // 自己出题: the words of the players sitting at the deal

@@ -35,13 +35,14 @@ import { OwnForm } from "./own";
 import { aboutMinutes, levelName, LevelChoice, Options, useConfetti, usualRounds } from "./parts";
 import { PartPage } from "./PartPage";
 import { Decide, Moment, Result, ShutBook, Talk, WordUp, type Word } from "./Round";
-import { useSay } from "./say";
+import { Said, useSay } from "./say";
 import { BookShow, type Standing } from "./Show";
 import { NightPicture, warmPicture } from "./share";
 import { useRoomSize } from "./room";
 import { cue } from "./sounds";
 import { CountIn, GavelDown, OverAll, Speakers } from "./Stage";
 import { S } from "./text";
+import { tonight } from "./tonight";
 import { CAST, warmThings, warmVerdict } from "./things";
 import { useFromTheTop } from "./fromTheTop";
 import { usePhonePeople, type Who } from "./who";
@@ -81,10 +82,10 @@ function Table({ onBack, kept }: { onBack: () => void; kept: Kept | null }) {
 
   // what the host chose before the first round
   const [level, setLevel] = useState<Level>(kept?.level ?? 2);
-  const [packs, setPacks] = useState<Pack[]>(() => defaultPacks(lang));
+  const [packs, setPacks] = useState<Pack[]>(() => defaultPacks(lang, tonight()));
   const packsTouched = useRef(false);
   useEffect(() => {
-    if (!packsTouched.current) setPacks(defaultPacks(lang));
+    if (!packsTouched.current) setPacks(defaultPacks(lang, tonight()));
   }, [lang]);
   const [seeds, setSeeds] = useState(true);
   const [point, setPoint] = useState(kept?.point ?? true);
@@ -162,7 +163,7 @@ function Table({ onBack, kept }: { onBack: () => void; kept: Kept | null }) {
     const g = createGame(
       players.map((p, i) => ({ id: p.id, name: p.name, seat: i })),
       // (the whole table points out loud instead of betting in secret: no second trip round for the phone)
-      { ...DEFAULT_OPTIONS, mode: "pass", bluffSeeds: seeds, sideBets: false, maxRounds: rounds, packs: packs.length === PACKS.length ? [] : packs },
+      { ...DEFAULT_OPTIONS, mode: "pass", bluffSeeds: seeds, sideBets: false, maxRounds: rounds, packs: packs.length === PACKS.length ? [] : packs, season: tonight() },
     );
     // cards this phone has played before come last; the players' own words come first
     setGame(reduce({ ...g, usedCardIds: seenCards(), ownCards }, { type: "START_ROUND", level }, deps));
@@ -383,7 +384,7 @@ function Table({ onBack, kept }: { onBack: () => void; kept: Kept | null }) {
     // the word goes up for the whole table, its meaning blacked out, and the books are dealt
     phase = `word-${r.index}`;
     const first = who(r.peekQueue[0]);
-    body = <WordUp word={word!} readers={r.peekQueue.map(who)} judge={judge} line={say(S.judgeSits, { name: judge.name })} />;
+    body = <WordUp word={word!} readers={r.peekQueue.map(who)} judge={judge} line={<Said t={S.judgeSits} name={judge.name} />} />;
     actions = main(say(S.handOut, { name: first.name }), () => {
       setTermSeen(true);
       cue.handOff();
@@ -407,7 +408,7 @@ function Table({ onBack, kept }: { onBack: () => void; kept: Kept | null }) {
     // everyone has looked: the phone is the judge's from here on
     phase = `back-${r.index}`;
     body = (
-      <Moment who={judge} as="judge" title={say(S.allSeen)} lead={say(S.phoneYours, { name: judge.name })}>
+      <Moment who={judge} as="judge" title={say(S.allSeen)} lead={<Said t={S.phoneYours} name={judge.name} />}>
         <Speakers people={speakers} at={-1} tagged={null} />
       </Moment>
     );
@@ -444,7 +445,7 @@ function Table({ onBack, kept }: { onBack: () => void; kept: Kept | null }) {
     } else if (after === "pick" && master) {
       phase = `pick-${r.index}`;
       body = (
-        <Moment art={<img className="sf-master" src={CAST.master} alt="" width={480} height={480} />} title={say(S.masterTitle, { name: who(master).name })} lead={say(S.masterDo, { penalty: sips })}>
+        <Moment art={<img className="sf-master" src={CAST.master} alt="" width={480} height={480} />} title={<Said t={S.masterTitle} name={who(master).name} />} lead={say(S.masterDo, { penalty: sips })}>
           <PlayerPicker players={players.filter((p) => p.id !== master)} onPick={(p) => masterPick(p.id)} />
         </Moment>
       );
@@ -571,7 +572,7 @@ function Looking({ game, holder, peek, opened }: { game: GameState; holder: Who;
         </motion.div>
       </AnimatePresence>
       {/* (the one with the phone knows by now; this is for whoever hands it over) */}
-      <p className={`sf-look-who ${opened ? "is-away" : ""}`}>{say(S.phoneTo, { name: holder.name })}</p>
+      <p className={`sf-look-who ${opened ? "is-away" : ""}`}><Said t={S.phoneTo} name={holder.name} /></p>
     </div>
   );
 }

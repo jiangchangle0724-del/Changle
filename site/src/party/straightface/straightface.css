@@ -78,6 +78,12 @@
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
+/* a name in a line (say.ts, Said): whole on one line or whole on the next, unless it is longer than the line itself */
+.sf-one {
+  display: inline-block;
+  max-width: 100%;
+}
+
 .sf-note {
   margin-top: var(--space-1);
   color: var(--color-text-2);

@@ -25,10 +25,12 @@ import yueyu from "./art/packs/yueyu.webp";
 import hangdang from "./art/packs/hangdang.webp";
 import animals from "./art/packs/animals.webp";
 import oldjobs from "./art/packs/oldjobs.webp";
+// (made with the 3D things, 2026-12-30: scripts/art/serious.py pack-newyear)
+import newyear from "./art/packs/newyear.webp";
 
 export const PACK_ART: Record<Pack, string> = {
   zi, fangyan, chengyu, caiming, xiehouyu, zhongyao, diming, laowujian, wangluo, yueyu, hangdang,
-  trivia, vancouver, food, animals,
+  newyear, trivia, vancouver, food, animals,
   oddwords, idioms, phobias, placenames, slang, oldjobs,
 };
 

@@ -3,9 +3,11 @@
  * cards. The screens that only show which packs are on (the online phones, the big screen) import
  * this file, so the 400-odd definitions stay with the one-phone game and the rooms server.
  */
+import type { Season } from "../shared/season";
+
 export const PACKS = [
   "zi", "fangyan", "chengyu", "caiming", "xiehouyu", "zhongyao", "diming", "laowujian", "wangluo", "yueyu", "hangdang",
-  "trivia", "vancouver", "food", "animals",
+  "newyear", "trivia", "vancouver", "food", "animals",
   "oddwords", "idioms", "phobias", "placenames", "slang", "oldjobs",
 ] as const;
 export type Pack = (typeof PACKS)[number];
@@ -21,6 +23,7 @@ export const PACK_NAMES: Record<Pack, { zh: string; en: string }> = {
   wangluo: { zh: "网络热词", en: "Chinese net slang" },
   yueyu: { zh: "粤语俚语", en: "Cantonese slang" },
   hangdang: { zh: "老行当", en: "Old trades" },
+  newyear: { zh: "新年", en: "New Year" },
   trivia: { zh: "冷知识", en: "Trivia" },
   vancouver: { zh: "温村", en: "Vancouver" },
   food: { zh: "吃喝", en: "Food & drink" },
@@ -40,10 +43,10 @@ export const PACK_NAMES: Record<Pack, { zh: string; en: string }> = {
 export type Audience = "zh" | "en" | "both";
 export const PACK_AUDIENCE: Record<Pack, Audience> = {
   zi: "zh", fangyan: "zh", chengyu: "zh", caiming: "zh", xiehouyu: "zh", zhongyao: "zh", diming: "zh", laowujian: "zh", wangluo: "zh", yueyu: "zh", hangdang: "zh",
-  trivia: "both", vancouver: "both", food: "both", animals: "both",
+  newyear: "both", trivia: "both", vancouver: "both", food: "both", animals: "both",
   oddwords: "en", idioms: "en", phobias: "en", placenames: "en", slang: "en", oldjobs: "en",
 };
-/** The packs a table in this language starts with. */
-export function defaultPacks(lang: "zh" | "en"): Pack[] {
-  return PACKS.filter((p) => PACK_AUDIENCE[p] === lang || PACK_AUDIENCE[p] === "both");
+/** The packs a table in this language starts with. The New Year's is among them on its own nights, both New Years'; any other day a table can still pick it. */
+export function defaultPacks(lang: "zh" | "en", season?: Season): Pack[] {
+  return PACKS.filter((p) => (PACK_AUDIENCE[p] === lang || PACK_AUDIENCE[p] === "both") && (p !== "newyear" || season === "nye" || season === "cny"));
 }

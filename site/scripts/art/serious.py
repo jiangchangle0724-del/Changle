@@ -298,6 +298,25 @@ def team(make, *a):
     studio(rimA="orchid", rimB="cyan"); bounce(color="#8f86c8"); light("AREA", (0.6, -6.0, 1.6), (0, 0, 0.7), 90, "#ffffff", 4.0); make(*a); camera(18, 2.45, (0, 0, 0.82))
 
 
+def newyear():
+    """the New Year's pack of words, a picture among the ones ChatGPT drew (src/party/straightface/art/README.md): a firecracker, its fuse lit, and stars"""
+    studio(rimA="orchid", rimB="cyan"); bounce(color="#8f86c8")
+    paper = mat("paper", "#e01f38", rough=0.42, coat=0.5); gold = mat("gilt", "#ffc24a", rough=0.24, metal=0.7, coat=0.7, sss=0, emit=0.12); line = mat("line", "#a50d20", rough=0.6, coat=0)
+    with Collect() as c:
+        cyl(0.44, 1.42, (0, 0, 0), b=0.05, m=paper, v=72)
+        for z in (0.60, -0.60): cyl(0.462, 0.20, (0, 0, z), b=0.03, m=gold, v=72)
+        for z in (0.24, 0.0, -0.24): cyl(0.449, 0.02, (0, 0, z), b=0.004, m=line, v=72)
+        shape(star(0.24, 0.11), 0.05, 0.02, (0, -0.47, 0), (90, 0, 0), gold)
+        tube([(0, 0, 0.70), (0.05, 0.0, 0.90), (0.20, 0, 1.02)], 0.042, mat("fuse", "#f4e2bd", rough=0.9, coat=0), bez=True)
+        hot = mat("hot", "#fff1b8", rough=1, coat=0, sss=0, emit=5); fire = mat("fire", "#ffb02e", rough=1, coat=0, sss=0, emit=2.6)
+        shape(star(0.30, 0.10, 8, 80), 0.05, 0.02, (0.25, -0.02, 1.06), (90, 0, 0), fire); shape(star(0.17, 0.07, 8, 60), 0.09, 0.02, (0.25, -0.04, 1.06), (90, 0, 0), hot)
+    group([o for o in c.objs if o.parent is None], (-0.08, 0, 1.12), (0, -17, 0), 1.12)
+    # (all of it over the floor the light comes back from)
+    for x, z, r, turn, colour in ((-0.98, 2.02, 0.22, 10, "#ff7eb6"), (0.90, 1.66, 0.25, -14, "#ffe066"), (0.98, 0.78, 0.18, 20, "#5ee6ff"), (-0.98, 0.98, 0.17, -8, "#b18cff")):
+        shape(star(r, r * 0.46), 0.07, 0.03, (x, 0.1, z), (90, turn, 0), mat("star" + colour, colour, rough=0.25, coat=0.9, sss=0, emit=0.8))
+    camera(6, 2.76, (0, 0, 1.44))
+
+
 # name: (what to build, how large the picture is drawn, how large it goes to the page)
 THINGS = {
     "dict-cover": (cover, 1360, 1000), "dict-foil": ((lambda: cover(True)), 1360, 1000), "dict-page": (sheet, 1000, 800),
@@ -306,7 +325,7 @@ THINGS = {
     "mortar": ((lambda: only(mortar, 1.9, 0.08, 9)), 360, 300),
     "part-judge": ((lambda: team(judge)), 720, 480), "part-honest": ((lambda: team(honest)), 720, 480), "part-bluffer": ((lambda: team(bluffer)), 720, 480),
     "judge-right": ((lambda: team(judge, "right")), 720, 480), "judge-fooled": ((lambda: team(judge, "fooled")), 720, 480), "bluffer-master": ((lambda: team(bluffer, "master")), 720, 480),
-    "bluffer-caught": ((lambda: team(bluffer, "caught")), 720, 480),
+    "bluffer-caught": ((lambda: team(bluffer, "caught")), 720, 480), "pack-newyear": (newyear, 768, 256),
     # (the reveal's book fills the screen, and they stand out of it: half as wide again as a phone, at three dots a point)
     "part-honest-big": ((lambda: team(honest)), 1600, 1200), "part-bluffer-big": ((lambda: team(bluffer)), 1600, 1200),
 }
@@ -331,5 +350,9 @@ if __name__ == "__main__":
     for name in names:
         start = time.time(); make, big, small = THINGS[name]; png = f"{OUT}/prop-{name}.png"; reset(); make(); render(png, big // 2 if draft else big, 20 if draft else 48)
         if name.startswith("dict-") and draft: finish(Image.open(png).convert("RGBA"), name, big // 2).save(png)
-        if not draft: finish(Image.open(png).convert("RGBA"), name, small).save(os.path.join(TO, name + ".webp"), "WEBP", quality=78, alpha_quality=84, method=6)
+        if name.startswith("pack-"):
+            # (on the night the other packs' pictures are drawn on)
+            im = finish(Image.open(png).convert("RGBA"), name, small); night = Image.new("RGBA", im.size, "#0f071c"); night.alpha_composite(im)
+            night.convert("RGB").save(os.path.join(HERE, "../../src/party/straightface/art/packs", name[5:] + ".webp"), "WEBP", quality=84, method=6)
+        elif not draft: finish(Image.open(png).convert("RGBA"), name, small).save(os.path.join(TO, name + ".webp"), "WEBP", quality=78, alpha_quality=84, method=6)
         print("drew", name, round(time.time() - start), "s", flush=True)

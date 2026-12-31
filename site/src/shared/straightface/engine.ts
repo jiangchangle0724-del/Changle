@@ -207,7 +207,7 @@ function startRound(state: GameState, deps: Deps, level: Level | undefined): Gam
   const tonight = state.rounds.map((r) => r.cardId);
   // the players' own words first (自己出题), then the bank
   const own = state.ownCards?.length ? pickOwn(state, judgeId, rng) : null;
-  const card = own ? ownAsCard(own, lvl) : pickCard(deps.cards, { level: lvl, packs: state.options.packs, used: state.usedCardIds, tonight, allowAdult: state.options.allowAdult }, rng);
+  const card = own ? ownAsCard(own, lvl) : pickCard(deps.cards, { level: lvl, packs: state.options.packs, used: state.usedCardIds, tonight, allowAdult: state.options.allowAdult, season: state.options.season, festive: index % 3 === 0 }, rng);
   if (!card) throw new GameError("no_cards", "no cards in the selected packs");
   const peekQueue = state.options.mode === "pass" ? passOrder(state, judgeId) : [...others];
   const round: RoundState = {
