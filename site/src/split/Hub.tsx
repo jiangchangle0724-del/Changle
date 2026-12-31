@@ -7,7 +7,7 @@
  * the list and every phone follow (settlement).
  */
 import { Check } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Lang } from "../i18n";
 import { haptic } from "../lib/sound";
 import { Sheet } from "../ui/Sheet";
@@ -22,12 +22,39 @@ import { say } from "./words";
 
 type Way = "fewest" | "hub";
 
+/**
+ * Whom everyone paid the last time this phone saw them do, by ledger: 最少几笔 and back again is back to them, not to
+ * whoever is owed the most (Steve, 2026-12-30: 我点了一下最少几笔，再回来就又变成另一个人了).
+ */
+const lastKey = (ledger: string) => `changle.split.hub.${ledger}`;
+/** (also here, for a phone that keeps nothing) */
+const lastNow = new Map<string, string>();
+const lastHub = (ledger: string): string | undefined => {
+  try {
+    return lastNow.get(ledger) ?? localStorage.getItem(lastKey(ledger)) ?? undefined;
+  } catch {
+    return undefined;
+  }
+};
+function keepHub(ledger: string, who: string) {
+  if (lastHub(ledger) === who) return;
+  lastNow.set(ledger, who);
+  try {
+    localStorage.setItem(lastKey(ledger), who);
+  } catch {
+    // This visit only, on a phone that can't keep it.
+  }
+}
+
 /** The choice under the plan's heading, and the line that says who everyone pays. */
 export function HubChoice({ ledger, me, lang, plan, mayChange }: { ledger: Ledger; me: string | undefined; lang: Lang; plan: Settlement; mayChange: boolean }) {
   const toast = useToast();
   const [picking, setPicking] = useState(false);
   const hub = ledger.members.find((m) => m.id === ledger.hub);
   const name = hub ? nameFor(ledger, hub.id, me, lang) : "";
+  useEffect(() => {
+    if (hub) keepHub(ledger.id, hub.id);
+  }, [ledger.id, hub?.id]);
   // (they pay someone on, too, unless they are the only one owed)
   const passesOn = !!hub && plan.steps.some((s) => s.from === hub.id);
   // (with two people there is nothing to choose, one pays the other either way; on a view link or a
@@ -52,7 +79,8 @@ export function HubChoice({ ledger, me, lang, plan, mayChange }: { ledger: Ledge
           variant="segmented"
           label={say(lang, "settleWay")}
           value={hub ? "hub" : "fewest"}
-          onChange={(way) => (way === "fewest" ? hub && choose(null) : !hub && who.length > 0 && choose(who[0].id))}
+          // (back to whoever it was before, while it still makes sense to pay them)
+          onChange={(way) => (way === "fewest" ? hub && choose(null) : !hub && who.length > 0 && choose((who.find((c) => c.id === lastHub(ledger.id)) ?? who[0]).id))}
           items={[
             { key: "fewest", label: say(lang, "wayFewest") },
             { key: "hub", label: say(lang, "wayHub") },

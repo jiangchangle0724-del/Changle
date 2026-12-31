@@ -100,7 +100,7 @@ export const GUIDE: Part[] = [
         why: { zh: "谁先付了钱就记下来，最后才算得清。", en: "Note who paid as you go, so the end is easy." },
         how: [
           { zh: "点「记一笔」，输金额。能用 + 加起来。", en: "Tap “Add expense” and type the amount. The + key adds things up." },
-          { zh: "「谁付的」点付钱的人。「分给谁」本来就是所有人，没份的点一下去掉。", en: "Under “Paid by”, tap who paid. “Shared by” starts with everyone: tap whoever isn't in on it to take them out." },
+          { zh: "「谁付的」点付钱的人。「分给谁」本来就是所有人，没份的点一下去掉；还没进账本的人，点「加人」。", en: "Under “Paid by”, tap who paid. “Shared by” starts with everyone: tap whoever isn't in on it to take them out. Someone not in the ledger yet? Tap “Add”." },
           { zh: "点「记好了」。", en: "Tap “Save”." },
         ],
         shots: ["add"],
