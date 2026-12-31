@@ -182,12 +182,12 @@ export function Shelves({ v, d }: P) {
   const mine = v.me?.want;
   const tap = (id: string) => (host ? d.pick(id) : d.want(id));
   const wanted = [...new Set(v.mates.map((m) => m.want).filter((x): x is string => !!x))].sort((a, b) => who(b).length - who(a).length);
-  const row = (title: string, note: string, ids: readonly string[]) =>
+  const row = (title: string, note: string, ids: readonly string[], about?: (id: string) => string) =>
     ids.length > 0 && (
       <section class="shelf" key={title}>
         <h2 class="shelf-title">{title}{note && <span>{note}</span>}</h2>
-        <div class={`shelf-row${ids.length === 2 ? " is-two" : ""}`}>
-          {ids.map((id) => <SongCard key={id} id={id} mine={!host && mine === id} who={who(id)} onTap={() => tap(id)} />)}
+        <div class={`shelf-row${ids.length === 2 ? " is-two" : about ? " is-three" : ""}`}>
+          {ids.map((id) => <SongCard key={id} id={id} mine={!host && mine === id} who={who(id)} onTap={() => tap(id)} about={about?.(id)} />)}
         </div>
       </section>
     );
@@ -198,7 +198,8 @@ export function Shelves({ v, d }: P) {
     <div class="shelves picker">
       {host && row(tr("大家想跳", "Asked for"), "", wanted)}
       {row(tr("全网都在跳", "Viral right now"), "", HOT)}
-      {row(tr("第三套广播体操", "China's morning exercises"), tr("小时候天天做的那几套", ""), EXERCISES)}
+      {/* (all three in sight at once: the row's name says the rest, so the cards only say whose) */}
+      {row(tr("第三套广播体操", "China's morning exercises"), tr("小时候天天做的那几套", ""), EXERCISES, (id) => (id === EXERCISES[0] ? tr("小学", "Primary") : tr("中学", "Secondary")))}
       {festive && newYear}
       {row(tr("一看就会的名舞", "The famous dances"), tr("跳的就是原版", "the real moves"), ids((s) => !s.anthem && !s.festive))}
       {row(tr("派对金曲", "Party anthems"), tr("MV 里的招牌动作", "the moves from the videos"), ids((s) => !!s.anthem))}

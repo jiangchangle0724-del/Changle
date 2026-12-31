@@ -146,7 +146,7 @@ export const themeVars = (id: string | null): JSX.CSSProperties => {
 };
 
 /** A song's cover: the coach in its costume, under its lights, and the stars it has had on this phone. */
-export function SongCard({ id, mine, who, onTap, wide, small }: { id: string; mine?: boolean; who?: Mate[]; onTap: () => void; wide?: boolean; small?: boolean }) {
+export function SongCard({ id, mine, who, onTap, wide, small, about }: { id: string; mine?: boolean; who?: Mate[]; onTap: () => void; wide?: boolean; small?: boolean; about?: string }) {
   const s = songById(id);
   const r = ROUTINES.find((x) => x.id === id);
   const stars = bestStars(id);
@@ -156,7 +156,7 @@ export function SongCard({ id, mine, who, onTap, wide, small }: { id: string; mi
       <span class="pick-text">
         {stars > 0 && <span class="pick-best" role="img" aria-label={tr(`最好 ${stars} 颗星`, `Best: ${stars} of 5 stars`)}>{Array.from({ length: 5 }, (_, k) => <Star key={k} on={k < stars} />)}</span>}
         <span class="pick-name">{cardName(id, small ? 16 : 40)}</span>
-        <span class="pick-meta">{s ? songArtist(s) : r ? routineFrom(r) ?? (r.difficulty === "easy" ? tr("简单", "Easy") : r.difficulty === "medium" ? tr("普通", "Medium") : tr("难", "Hard")) : ""}</span>
+        <span class="pick-meta">{about ?? (s ? songArtist(s) : r ? routineFrom(r) ?? (r.difficulty === "easy" ? tr("简单", "Easy") : r.difficulty === "medium" ? tr("普通", "Medium") : tr("难", "Hard")) : "")}</span>
       </span>
       {(who?.length ?? 0) > 0 && (
         <span class="pick-who" aria-label={tr(`${who!.length} 人想跳`, `${who!.length} want this`)}>

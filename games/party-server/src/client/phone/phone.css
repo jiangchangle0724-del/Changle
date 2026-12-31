@@ -623,6 +623,25 @@ img {
   flex: 1 1 136px;
   max-width: 200px;
 }
+/* three that belong together are in sight together, on the narrowest phone too */
+.shelf-row.is-three {
+  gap: 8px;
+}
+.shelf-row.is-three .pick {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 136px;
+}
+.shelf-row.is-three .pick-text {
+  padding: 30px 8px 10px;
+}
+.shelf-row.is-three .pick-best svg {
+  width: 13px;
+  height: 13px;
+}
+.shelf-row.is-three .pick-who ~ .pick-mine {
+  top: 40px;
+}
 .pick {
   position: relative;
   flex: 0 0 136px;
