@@ -1552,6 +1552,7 @@ function countdown(): void {
   const kind = partyKind();
   $('countTeach').textContent = kind ? pickLang(kindHow(kind)) : mode === 'climb' || mode === 'team' ? pickLang(teachText(level)) : pickLang(modeHintText(mode, teamsOn));
   showChips();
+  sfx.refresh();
   sfx.countdown(n);
   if (countTimer) clearInterval(countTimer);
   countTimer = setInterval(() => {
