@@ -1125,15 +1125,38 @@ export class RoomEngine {
   /* ---------------- views ---------------- */
 
   view(pid: string): RoomView {
+    return { ...this.common(), ...this.own(pid) };
+  }
+
+  /**
+   * How the table looks to each of them, as JSON. With twenty phones and a big screen what they all see alike (the seats,
+   * most of it) is worked out and put into words once, not twenty-one times.
+   */
+  views(): (pid: string) => string {
+    const all = JSON.stringify(this.common()).slice(1);
+    const api = this.api();
+    return (pid) => `${JSON.stringify(this.own(pid, api)).slice(0, -1)},${all}`;
+  }
+
+  /** What is one phone's alone: its game. */
+  private own(pid: string, api = this.api()): Pick<RoomView, "you" | "game" | "eve"> {
     const d = this.d;
     const gd = this.gameDef();
     // a big screen has no seat: every game's view is drawn for one id, and a watcher's id is
     // nobody's, so it sees what the table sees and no one's secrets (each game's view keeps a
     // phone's own word, token, hand or pick to that phone)
-    const detail = !!gd && !!d.game;
+    return {
+      you: pid,
+      game: gd && d.game ? gd.def.view(d.game.s, pid, api) : null,
+      ...(d.eve && eveKey(this.h.now(), this.h.anyDay) ? { eve: eveView(d.eve, pid) } : {}),
+    };
+  }
+
+  /** What everybody at the table sees alike. */
+  private common(): Omit<RoomView, "you" | "game" | "eve"> {
+    const d = this.d;
     return {
       code: d.code,
-      you: pid,
       host: d.host,
       seats: d.seats.map((s) => ({
         ...(s.uid ? { id: s.id, name: s.name, on: s.on, uid: s.uid, av: s.av ?? 0, ac: s.ac ?? 0, fg: s.fg ?? 0, ...(s.fr ? { fr: s.fr } : {}) } : { id: s.id, name: s.name, on: s.on }),
@@ -1146,12 +1169,10 @@ export class RoomEngine {
       penalty: d.penalty,
       front: d.front,
       ...(d.placed && this.players().every((s) => d.placed!.includes(s.id)) ? { placed: true } : {}),
-      game: detail && gd && d.game ? gd.def.view(d.game.s, pid, this.api()) : null,
       playing: d.game?.id ?? null,
       screens: d.screens ?? 0,
       ...(d.mute ? { mute: true } : {}),
       ...(d.hush ? { hush: true } : {}),
-      ...(d.eve && eveKey(this.h.now(), this.h.anyDay) ? { eve: eveView(d.eve, pid) } : {}),
       // (only the lobby shows it, and a game sends views many times a minute)
       ...(!d.game && d.night?.games.length ? { night: this.nightView(d.night) } : {}),
       v: d.v,

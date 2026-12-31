@@ -68,6 +68,13 @@ type Attachment = { pid: string; screen?: boolean; late?: boolean; mute?: boolea
 const IDLE_RECHECK = 30 * 60 * 1000; // a table that is over (RoomEngine.over: five hours without playing) but for someone still connected: check every half hour
 const LIGHT_SAVE_MS = 10_000; // a light change (a 🔥) is stored with the next save, or after this long
 const ALARM_SLACK_MS = 60_000; // an alarm wanted this little later than the one set is left where it is
+/**
+ * How the table is stored. Cloudflare holds back whatever a table says until what it stored before is safe on several
+ * machines: 40 to 60 ms on every tap, more when twenty people tap at once, a third of a second now and then (measured
+ * 2026-12-31). A game has no money in it: the phones hear first. Should the machine die in that blink, the table comes
+ * back as it was one tap earlier.
+ */
+const AT_ONCE = { allowUnconfirmed: true } as const;
 // what one phone may send: a finger drawing or turning the table sends 10 to 25 messages a second
 const BURST = 160;
 const PER_SECOND = 45;
@@ -575,11 +582,20 @@ export class Room extends DurableObject<Env> {
   }
 
   private send(ws: WebSocket, msg: ServerMsg) {
+    this.say(ws, JSON.stringify(msg));
+  }
+
+  private say(ws: WebSocket, words: string) {
     try {
-      ws.send(JSON.stringify(msg));
+      ws.send(words);
     } catch {
       /* socket already gone */
     }
+  }
+
+  private sayAll(lines: { ws: WebSocket; pid: string }[], msg: ServerMsg, but?: string) {
+    const words = JSON.stringify(msg);
+    for (const s of lines) if (s.pid !== but) this.say(s.ws, words);
   }
 
   async fetch(req: Request): Promise<Response> {
@@ -639,7 +655,7 @@ export class Room extends DurableObject<Env> {
     if (list.length && seats.has(pid)) keys[pid] = list;
     if (JSON.stringify(Object.entries(keys).sort()) === JSON.stringify(Object.entries(this.keys).sort())) return;
     this.keys = keys;
-    await this.ctx.storage.put("keys", keys);
+    await this.ctx.storage.put("keys", keys, AT_ONCE);
   }
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
@@ -1001,35 +1017,8 @@ export class Room extends DurableObject<Env> {
       });
   }
 
-  /**
-   * Persist, broadcast, relay, and re-arm the alarm after any change. `fired`: the alarm itself
-   * called, so the next one is always set, whatever happened (it was used up).
-   */
-  private async commit(out: Output, fired = false) {
-    const engine = this.engine;
-    if (!engine) return;
-    // nothing happened (a tap the game turned away, or kept to add a moment later: Api.quiet):
-    // nothing to send, store or re-arm
-    if (!fired && !out.changed && !out.light && !out.persist && !out.soon && !out.events.length && !out.relay.length && !out.kicked.length && !out.strokesReset && !out.records.length) return;
-    if (out.records.length) {
-      const hub = this.env.HUB.get(this.env.HUB.idFromName("hub"));
-      for (const rec of out.records) {
-        try {
-          await hub.recordGame(rec);
-        } catch (e) {
-          console.error("record", e);
-        }
-      }
-    }
-    // a light change (a 🔥) goes out at once but is stored at most every LIGHT_SAVE_MS: a party
-    // pressing it all night mustn't write to storage every time
-    const save = out.changed || out.persist || ((out.light || out.soon) && Date.now() - this.savedAt >= LIGHT_SAVE_MS);
-    if (save) {
-      await this.ctx.storage.put("room", engine.d);
-      if (this.env.DEV_COUNT_WRITES === "1") console.log("COUNT put");
-      this.savedAt = Date.now();
-    }
-
+  /** What came of it, to every line: who has to go, how the table looks to each of them now, what happened. */
+  private tell(engine: RoomEngine, out: Output) {
     const socks = this.sockets();
     if (out.kicked.length) {
       for (const s of socks) if (out.kicked.includes(s.pid)) {
@@ -1044,22 +1033,54 @@ export class Room extends DurableObject<Env> {
     }
     const live = socks.filter((s) => !out.kicked.includes(s.pid));
     const now = Date.now();
-    if (out.changed || out.light) for (const s of live) this.send(s.ws, { t: "room", room: engine.view(s.pid), now });
-    for (const e of out.events) {
-      const msg: ServerMsg = { t: "event", e, now };
-      for (const s of live) this.send(s.ws, msg);
+    if (out.changed || out.light) {
+      const views = engine.views();
+      for (const s of live) this.say(s.ws, `{"t":"room","room":${views(s.pid)},"now":${now}}`);
     }
-    for (const r of out.relay) {
-      const msg: ServerMsg = { t: "stroke", op: r.op };
-      for (const s of live) if (s.pid !== r.from) this.send(s.ws, msg);
+    // (the same words to everybody: put into JSON once)
+    for (const e of out.events) this.sayAll(live, { t: "event", e, now });
+    for (const r of out.relay) this.sayAll(live, { t: "stroke", op: r.op }, r.from);
+    if (out.strokesReset) this.sayAll(live, { t: "strokes", list: [] });
+  }
+
+  /**
+   * Persist, broadcast, relay, and re-arm the alarm after any change. `fired`: the alarm itself
+   * called, so the next one is always set, whatever happened (it was used up).
+   */
+  private async commit(out: Output, fired = false) {
+    const engine = this.engine;
+    if (!engine) return;
+    // nothing happened (a tap the game turned away, or kept to add a moment later: Api.quiet):
+    // nothing to send, store or re-arm
+    if (!fired && !out.changed && !out.light && !out.persist && !out.soon && !out.events.length && !out.relay.length && !out.kicked.length && !out.strokesReset && !out.records.length) return;
+    // everybody hears first; what the table keeps for itself, and what it tells the hub, comes after
+    this.tell(engine, out);
+    // a light change (a 🔥) goes out at once but is stored at most every LIGHT_SAVE_MS: a party
+    // pressing it all night mustn't write to storage every time
+    const save = out.changed || out.persist || ((out.light || out.soon) && Date.now() - this.savedAt >= LIGHT_SAVE_MS);
+    if (save) {
+      this.savedAt = Date.now();
+      await this.ctx.storage.put("room", engine.d, AT_ONCE);
+      if (this.env.DEV_COUNT_WRITES === "1") console.log("COUNT put");
     }
-    if (out.strokesReset) for (const s of live) this.send(s.ws, { t: "strokes", list: [] });
     if (out.changed) this.report();
     // the booth closed, its set ended, the owner left: its Lyria stream goes with it
     if (this.lyria?.open && out.changed) {
       const why = this.lyriaWhyNot();
       if (why) this.lyria.end(why);
     }
+    await this.arm(engine, fired);
+    for (const rec of out.records) {
+      try {
+        await this.hub().recordGame(rec);
+      } catch (e) {
+        console.error("record", e);
+      }
+    }
+  }
+
+  /** The alarm for whatever the table has to do by itself next. */
+  private async arm(engine: RoomEngine, fired: boolean) {
     const next = engine.nextAlarm();
     let forget = engine.overAt;
     // someone is still here (a phone, or a TV left on overnight): look again later instead of
@@ -1073,7 +1094,7 @@ export class Room extends DurableObject<Env> {
     // for the right time then (`fired`). Unknown after a cold start, or just fired: set.
     if (!fired && this.alarmAt !== undefined && at >= this.alarmAt && at - this.alarmAt < ALARM_SLACK_MS) return;
     this.alarmAt = at;
-    await this.ctx.storage.setAlarm(at);
+    await this.ctx.storage.setAlarm(at, AT_ONCE);
     if (this.env.DEV_COUNT_WRITES === "1") console.log("COUNT alarm");
   }
 }

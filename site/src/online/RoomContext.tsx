@@ -1,8 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Action, GameView, PenaltyEvent, RoomEvent, RoomView, ServerMsg, Stroke, StrokeOp } from "../shared/protocol";
 import { clearIntent, isCode, keepTablePid, lastRoom, saveLastRoom, saveName, screenId, tablePid } from "./config";
 import { useAccount } from "../account/AccountContext";
 import { track } from "../lib/track";
+import { keep } from "./keep";
 import { TableClock } from "./now";
 import { RoomSocket, type Status, type Stop } from "./socket";
 import { savedLook, saveLook } from "./table/look";
@@ -86,6 +87,9 @@ type RoomApi = {
 
 const Ctx = createContext<RoomApi | null>(null);
 
+/** A slow screen that took this long over one change, or longer, still shows the next one after no more than this. */
+const REST_MS = 120;
+
 /** A move made on a screen that may be stale waits this long at most for the view to be known current. */
 const HOLD_MS = 6000;
 
@@ -135,16 +139,43 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
   const fresh = useRef(true);
   const held = useRef<{ a: Action; game: GameView | null; at: number }[]>([]);
 
+  // Twenty people vote at once, and twenty changes come within half a second. A quick phone draws each as it comes; a
+  // television that needs a while for one would still be drawing them when the vote is over, its motions standing still.
+  // So a screen rests after each for as long as it took, and then draws how the table stands by then.
+  const pace = useRef({ asked: 0, done: 0, cost: 0, next: 0 });
+  useLayoutEffect(() => {
+    const p = pace.current;
+    p.done = performance.now();
+    p.cost = Math.min(REST_MS, p.done - p.asked);
+  }, [room]);
+  useEffect(() => () => window.clearTimeout(pace.current.next), []);
+  const draw = useCallback(() => {
+    const p = pace.current;
+    window.clearTimeout(p.next);
+    p.next = 0;
+    p.asked = performance.now();
+    setRoom(roomRef.current);
+  }, []);
+
   const onMessage = useCallback(
     (m: ServerMsg) => {
       switch (m.t) {
-        case "room":
-          roomRef.current = m.room;
-          setRoom(m.room);
+        case "room": {
+          const was = roomRef.current;
+          roomRef.current = keep(was, m.room, "v");
           if (import.meta.env.DEV) (window as unknown as { __room: RoomView }).__room = m.room;
+          // (nothing in it that this screen didn't know, or it waits its turn already)
+          if (roomRef.current === was || pace.current.next) return;
+          const { done, cost } = pace.current;
+          const rest = done + cost - performance.now();
+          if (rest < 8) draw();
+          else pace.current.next = window.setTimeout(draw, rest);
           return;
+        }
         case "event": {
           const e = m.e;
+          // (what happens, happens at the table as it is by then)
+          if (pace.current.next) draw();
           if (e.k === "penalty" && !e.quiet) setPens((q) => [...q, e].slice(-6));
           if (e.k === "drank") setDrank((d) => ({ ...d, [e.pen]: [...(d[e.pen] ?? []), e.pid] }));
           for (const fn of listeners.current) fn(e);
@@ -169,7 +200,7 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
           return;
       }
     },
-    [strokes, screen, code],
+    [strokes, screen, code, draw],
   );
 
   const startSocket = useCallback(

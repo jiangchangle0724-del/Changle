@@ -130,7 +130,7 @@ export function Serve({ room, ready }: { room: RoomView; ready?: (id: GameId) =>
 
   if (!up) return null;
   const meta = GAME_BY_ID[up];
-  const here = room.seats.filter((s) => s.on).slice(0, 15);
+  const here = room.seats.filter((s) => s.on);
   return (
     <div className="serve" ref={root} aria-hidden="true" style={{ ["--gel" as string]: meta.gel }}>
       <div className="serve-before" ref={before} />

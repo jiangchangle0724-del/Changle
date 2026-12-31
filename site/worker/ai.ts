@@ -331,7 +331,7 @@ export async function aiCards(
 
   const { family, players, theme = "" } = body;
   if (typeof family !== "boolean" || typeof body.heat !== "number" || ![1, 2, 3].includes(body.heat) ||
-      typeof players !== "number" || !Number.isInteger(players) || players < 2 || players > 15 ||
+      typeof players !== "number" || !Number.isInteger(players) || players < 2 || players > 20 ||
       typeof theme !== "string" || Array.from(theme).length > 40) return bad(400, "bad");
   const heat = family ? 1 : body.heat;
 

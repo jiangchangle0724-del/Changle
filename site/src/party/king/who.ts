@@ -1,7 +1,7 @@
 import { UI, type Lang, type T } from "../../i18n";
 
-/** 国王游戏 · fifteen people, fifteen colours nobody mixes up: the site's own, far apart ones first. */
-export const PEOPLE = ["#ff5fa2", "#31b9ff", "#4be38f", "#ffb82e", "#b072ff", "#ff6b5e", "#2ed3d9", "#f5df3b", "#8c86ff", "#b6e83a", "#ff9cc5", "#ff8c42", "#5b9bff", "#e765f0", "#22d3a6"];
+/** 国王游戏 · twenty people, twenty colours nobody mixes up: the site's own, far apart ones first. */
+export const PEOPLE = ["#ff5fa2", "#31b9ff", "#4be38f", "#ffb82e", "#b072ff", "#ff6b5e", "#2ed3d9", "#f5df3b", "#8c86ff", "#b6e83a", "#ff9cc5", "#ff8c42", "#5b9bff", "#e765f0", "#22d3a6", "#f6f2ff", "#c07a3a", "#2fb53c", "#b9c6f6", "#2a9797"];
 
 /** What someone at court can have on their head (the 3D is in stage/people.ts, the pictures of it in art/hats.webp, in this order). */
 export const WEARS = ["bow", "cat", "bunny", "sprout", "beanie", "phones", "party", "flower", "bolt", "bun", "antenna", "leaf", "egg", "horns", "cherry", "chef", "steamer", "shades", "halo", "santa", "ram"] as const;

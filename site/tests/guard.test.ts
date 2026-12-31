@@ -318,7 +318,7 @@ const K = (x: string) => x.repeat(24);
 {
   const t = table();
   const ann = await t.hello("ann-id", "Ann", K("a"), { create: true });
-  const idle = t.crowd(79);
+  const idle = t.crowd(99);
   assert.equal(await t.knock(), 101);
   assert.ok(idle.every((l) => l.closed === 4008));
   assert.equal(ann.closed, 0);

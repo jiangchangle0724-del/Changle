@@ -712,7 +712,7 @@ export class Hub extends DurableObject<HubEnv> {
     if (path === "/me/history" && m === "POST") {
       if (!this.allow(`h:${me.id}`, 60, 3600_000)) return err(429, "slow-down");
       const game = String(b.game ?? "").slice(0, 20);
-      const players = Array.isArray(b.players) ? b.players.map((x) => clean(x, 20)).filter(Boolean).slice(0, 15) : [];
+      const players = Array.isArray(b.players) ? b.players.map((x) => clean(x, 20)).filter(Boolean).slice(0, 20) : [];
       const minutes = Math.max(0, Math.min(600, Math.round(Number(b.minutes) || 0)));
       if (!/^[a-z]{2,20}$/.test(game)) return err(400, "bad");
       this.sql.exec(`INSERT INTO history (user_id, game, mode, room, players, drinks, minutes, created_at) VALUES (?, ?, 'single', '', ?, 0, ?, ?)`, me.id, game, JSON.stringify(players), minutes, Date.now());
@@ -2434,7 +2434,7 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
   /** The table server reports a finished online game. */
   recordGame(rec: GameRecord) {
     const minutes = Math.max(0, Math.round((rec.ended - rec.started) / 60000));
-    const names = rec.players.map((p) => p.name).slice(0, 15);
+    const names = rec.players.map((p) => p.name).slice(0, 20);
     for (const p of rec.players) {
       if (!p.uid || !this.userById(p.uid)) continue;
       this.sql.exec(
