@@ -553,8 +553,7 @@ export function Board({
     const low = rest(rot, Math.max(LEAN.year, lean));
     // (the big screen has no map to go to the island: its camera comes a little nearer, the board moving
     // down to leave the top of the screen to the fireworks)
-    const T = (globalThis as any).__yearCam ?? YEAR.tv;
-    return mix(c, big ? { ...low, z: T.z, ty: low.ty + T.ty } : low, smooth(live.current.low));
+    return mix(c, big ? { ...low, z: YEAR.tv.z, ty: low.ty + YEAR.tv.ty } : low, smooth(live.current.low));
   };
   /** Ends a game's opening shot, while one plays (below). */
   const endOpening = useRef<(() => void) | null>(null);

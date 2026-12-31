@@ -1260,8 +1260,10 @@ site's own toys (`site/scripts/toy`), so the game looks like the rest of changle
   themselves (`atHome`: by their device's time zone) goes on for fourteen seconds, with a crowd and the old
   song on a musical box. The game goes on under it: nothing in it can be tapped, no rule knows of it. On the
   flat board the photograph and the ring go dark and the fireworks are drawn; with reduced motion there are
-  only the count and the words. Filmed at 30 frames a second of the page's clock, Vancouver's on both screens:
-  over a quarter of a 10-degree field at most 2 flashes a second (WCAG allows 3). Test robots are half a year
+  only the count and the words. A throw made meanwhile takes the camera from wherever it is, and it goes
+  back to the island after (`COME_ALONG` in `ui/Ride.tsx`). Filmed at 30 frames a second of the page's clock,
+  Vancouver's, the longest: over a quarter of a 10-degree field at most 2 flashes a second on the big screen
+  and 3 on a phone (WCAG allows 3; four a second reach 11% of one). Test robots are half a year
   away from it unless they set `window.__yearShift` (ms added to the clock it's told by).
 * **世界大动荡** (world upheaval, `engine/world.ts`, `ui/World.tsx`, the board's part `WorldMoment` in
   `art/RoundBoard.tsx`). Every 20 minutes (once, at 8, in a 15-minute game) something happens to the whole
