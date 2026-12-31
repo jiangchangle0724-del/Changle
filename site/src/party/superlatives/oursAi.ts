@@ -10,11 +10,11 @@ import type { T } from "../../i18n";
 import { api } from "../../lib/api";
 import { AWARDS_AI, BREAK } from "../../shared/awardsAi";
 import type { Made } from "../../shared/engine/games/superlatives";
-import { dealOut, lettered, type Off, type Spoken, type Written } from "./oursLines";
+import { dealOut, inside, lettered, type Inside, type Off, type Spoken, type Written } from "./oursLines";
 
 type Status = { on: boolean; left: number | null };
-/** how long it has (the server gives it 8 s) */
-const WAIT_MS = 9500;
+/** how long it has: a moment more than the server gives it */
+const WAIT_MS = AWARDS_AI.ms + 1500;
 
 const GIVEN = "changle.superlatives.ours";
 /** What it has written for this phone, the latest last (`more`: and now these). */
@@ -35,6 +35,8 @@ export function useOursAi(wanted = true) {
   const who = me?.id;
   const [status, setStatus] = useState<Status | null>(null);
   const [off, setOff] = useState<Off | null>(null);
+  /** the owner's account: what it wrote, before anybody has seen it on the sign */
+  const [wrote, setWrote] = useState<Inside | null>(null);
   const [busy, setBusy] = useState(false);
   const checking = useRef<AbortController | null>(null);
   const call = useRef<AbortController | null>(null);
@@ -66,9 +68,12 @@ export function useOursAi(wanted = true) {
     call.current = ctl;
     setBusy(true);
     setOff(null);
+    setWrote(null);
+    const began = performance.now();
     const late = window.setTimeout(() => ctl.abort("late"), WAIT_MS);
     try {
-      const r = await api<{ titles: Written[]; left: number | null } | { off: Off }>("/ai/awards", { body: { ...o, people: sent, had: given() }, signal: ctl.signal });
+      const r = await api<({ titles: Written[]; left: number | null } | { off: Off }) & { said?: unknown }>("/ai/awards", { body: { ...o, people: sent, had: given() }, signal: ctl.signal });
+      if (r.said) setWrote({ sent, ids, ...o, ms: performance.now() - began, lines: inside(r.said, "off" in r ? [] : r.titles) });
       if ("off" in r) {
         setOff(r.off);
         if (r.off === "limit") setStatus({ on: true, left: 0 });
@@ -92,9 +97,10 @@ export function useOursAi(wanted = true) {
     members: status?.left === 0,
     busy,
     off,
+    wrote,
     write,
     refresh,
-    clear: () => setOff(null),
+    clear: () => (setOff(null), setWrote(null)),
     /** This one shouldn't have been written: say so (only the title's words go). */
     report: (t: T) => void api("/ai/flag", { body: { zh: t.zh.replace(BREAK, ""), en: t.en }, keepalive: true }).catch(() => {}),
   };
