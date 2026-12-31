@@ -4,6 +4,7 @@ import { addDays, addMonths, daysBetween, monthOf, type Day } from "../core/date
 import { newId } from "../core/ids";
 import { add, exponentOf, total } from "../core/money";
 import type { Charge, Recurring } from "../core/recurring";
+import { following, SHAPES } from "../core/rhythm";
 import { fold } from "../core/text";
 import type { Store } from "../vault/sync";
 import { netWorth } from "./balances";
@@ -16,15 +17,12 @@ import { onceFor } from "./once";
 import { inOne, rawOf } from "./onemoney";
 import { overviewData, paceOf } from "./overview";
 import { allKnown, FRESH_DAYS, reachOf, wholeBy } from "./reach";
-import { comingRound, costNext, following, type Known } from "./series";
+import { comingRound, costOf, LOOKBACK_MONTHS, SELDOM_MONTHS, yearOf, type Known } from "./series";
 import { nearTwice, twice, type LinePick } from "./transactions";
 
 const CHANGE_PERCENT = 30, CHANGE_DOLLARS = 50;
 const PRICE_PERCENT = 5, MISSED_DAYS = 10, BILL_DAYS = 7, FORECAST_DAY = 7;
-const FIRST_ANNUAL = 2, FIRST_REGULAR = 3;
 const PEAK_MONTHS = 6, PEAK_MULTIPLE = 2, RECAP_WEEKS = 8;
-// Enough to see two annual charges and the date a third would have been expected.
-const LOOKBACK = 26;
 
 type Finding =
   | { kind: "over"; by: number }
@@ -134,7 +132,7 @@ function schedules(store: Store, today: Day, byAccount: Map<string, Charge[]>, s
     // One overdue occurrence in the detector's grace period need not cancel the next one.
     const ordered = comingRound(charges, seen(id)).map((r) => {
       let due = r.next;
-      do if (due < today) due = following(due, r.rhythm); while (due < today && r.next > seen(id));
+      do if (due < today) due = following(due, r); while (due < today && r.next > seen(id));
       return { r, due };
     });
     let earlier = 0;
@@ -158,16 +156,15 @@ function schedules(store: Store, today: Day, byAccount: Map<string, Charge[]>, s
         if (Math.abs(amount - usual) * 100 > PRICE_PERCENT * usual)
           put({ kind: "price", merchant, usual, amount }, "notice", amount, pick, subject);
         // First recognizable occurrence, including a weekly run that has paid again since.
-        const threshold = rhythm === "yearly" ? FIRST_ANNUAL : FIRST_REGULAR;
-        if (lines[threshold - 1]!.posted >= first)
+        if (lines[SHAPES[rhythm].least - 1]!.posted >= first)
           put({ kind: "new", merchant, amount }, "notice", amount, pick, subject);
       }
       // (the same as the calendar expects of it; a weekly subscription may still come due several times)
-      const expected = costNext(r, lines.map((c) => -c.amount));
-      r.yearly = (r.yearly / r.typical) * expected;
+      const cost = costOf(r, lines), expected = cost(due).amount;
+      r.yearly = yearOf(r, lines, expected);
       if (due < today) continue;
       if (due < end && expected > (largestDue?.amount ?? 0)) largestDue = { amount: expected, pick };
-      for (let on = due; on < end; on = following(on, rhythm)) upcoming = add(upcoming, expected);
+      for (let on = due; on < end; on = following(on, r)) upcoming = add(upcoming, cost(on).amount);
       if (daysBetween(today, due) > BILL_DAYS) continue;
       holdings ??= netWorth(store, today).holdings;
       const holding = holdings.find((h) => h.account.id === id);
@@ -216,15 +213,15 @@ function unusual(peaks: Ledger["peaks"], month: string, put: Put): void {
 /** Classify once through the overview. Filter whole moves before counting activity;
  * a mixed split counts as one line and only its spending parts can recur or set a high. */
 function ledgers(store: Store, today: Day) {
-  const first = monthOf(today) + "-01", from = addMonths(first, -LOOKBACK), since = addMonths(first, -PEAK_MONTHS);
+  const first = monthOf(today) + "-01", from = addMonths(first, -LOOKBACK_MONTHS), back = addMonths(first, -SELDOM_MONTHS), since = addMonths(first, -PEAK_MONTHS);
   const held = new Map(accounts(store).filter((a) => !a.closed && !a.excluded).map((a) => [a.id, a.currency]));
-  const source = txns(store).filter((t) => held.has(t.account) && !t.pair && t.posted >= from && t.posted <= today)
+  const source = txns(store).filter((t) => held.has(t.account) && !t.pair && t.posted >= back && t.posted <= today)
     .map((txn) => ({ txn, currency: held.get(txn.account)! }));
   // Don't classify the entire history for currencies that cannot possibly meet the gate.
   const counts = new Map<string, number>();
   for (const { txn, currency } of source) if (txn.posted >= first) counts.set(currency, (counts.get(currency) ?? 0) + 1);
-  const eligible = source.filter(({ currency }) => (counts.get(currency) ?? 0) >= MIN_LINES);
-  const { entries, charges, kindOf } = overviewData(store, { from, to: today, asOf: today }, eligible);
+  const all = source.filter(({ currency }) => (counts.get(currency) ?? 0) >= MIN_LINES), eligible = all.filter(({ txn }) => txn.posted >= from);
+  const { entries, charges, kindOf } = overviewData(store, { from, to: today, asOf: today, back }, all);
   const byId = new Map(charges.map((c) => [c.id, c]));
   const groups = new Map<string, Ledger>();
   entries.forEach((entry, i) => {
@@ -254,6 +251,11 @@ function ledgers(store: Store, today: Day) {
     if (parts) for (const [category, amount] of Object.entries(parts.byCategory)) consider(category, amount);
     else if (entry.category) consider(entry.category, -entry.amount);
   });
+  // (what was seldom charged, before the entries begin)
+  for (const c of charges) if (c.posted < from) {
+    const accounts = groups.get(c.currency)?.byAccount;
+    accounts?.set(c.account, [...(accounts.get(c.account) ?? []), c]);
+  }
   return { groups, kindOf };
 }
 

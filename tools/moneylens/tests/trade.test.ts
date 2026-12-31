@@ -7,7 +7,8 @@ import { isPlain, nothingNew, ready, saveTogether, type FoundItem, type Target }
 import { DICTIONARY } from "../src/app/dictionary";
 import { maybeTrade } from "../src/app/hints";
 import { readFile, type Reading } from "../src/app/importing";
-import { accounts, bookOf, imports, preview, save, txns } from "../src/app/ledger";
+import { accounts, bookOf, imports, txns } from "../src/app/ledger";
+import { preview, save } from "../src/app/incoming";
 import { choose } from "../src/app/transactions";
 import { suggest } from "../src/app/suggest";
 import { whose } from "../src/app/whose";

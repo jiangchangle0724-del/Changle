@@ -2,9 +2,11 @@
 // never thrown away on thin evidence, and the same line is never kept twice on a re-import.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { addDays } from "../src/core/dates";
 import { findDuplicates, type Held, type Incoming } from "../src/core/dedupe";
 import { readOfx } from "../src/core/ofx";
 import { bankV1, bytesOf } from "./samples";
+import { dice } from "./seeded";
 
 let n = 0;
 const held = (posted: string, amount: number, description: string, ref?: string): Held => ({ id: `h${++n}`, posted, amount, description, ...(ref ? { ref } : {}) });
@@ -97,4 +99,52 @@ test("payments that say their minute: two of different minutes are two, however 
   // a line that says no minute (another kind of file, or one written down by hand) may be either, as before
   assert.equal(findDuplicates(first, [line("2026-12-22", -240, "地铁出行")]).exact.length, 1);
   assert.equal(findDuplicates(first, [line("2026-12-21", -240, "地铁")]).likely.length, 1);
+});
+
+// Two kinds of file of one account: one goes by the day a thing was bought and calls the shop by its name, the other by the
+// day it was taken and adds the city. Everything here is invented (SEC-12).
+test("the same days in another kind of file are there, however the lines are worded, and nobody is asked about each", () => {
+  const bought = [["2026-10-01", -4_512, "PEARBELL GROCER"], ["2026-10-03", -575, "DUSKFOG COFFEE"], ["2026-10-05", -575, "DUSKFOG COFFEE"], ["2026-10-09", -6_200, "MOSSBANK FUEL"], ["2026-10-14", -1_699, "STREAMBOX"], ["2026-10-16", -3_018, "QUILLMOSS SUSHI"]] as const;
+  const kept = bought.map(([day, amount, words]) => held(day, amount, words));
+  // by the same days, with the city
+  const same = findDuplicates(kept, bought.map(([day, amount, words]) => line(day, amount, `${words} #12 VANCOUVER BC`)));
+  assert.deepEqual([same.exact.length, same.likely, same.fresh, same.exact[0]!.by], [6, [], [], "kind"]);
+  // by the day it was taken, one over a long weekend, and with a purchase the first file does not have yet
+  const taken = [line("2026-10-02", -4_512, "PEARBELL GROCER BURNABY BC"), line("2026-10-05", -575, "DUSKFOG COFFEE VANCOUVER BC"), line("2026-10-06", -575, "DUSKFOG COFFEE VANCOUVER BC"), line("2026-10-14", -6_200, "MOSSBANK FUEL VANCOUVER BC"),
+    line("2026-10-15", -1_699, "STREAMBOX VANCOUVER BC"), line("2026-10-19", -3_018, "QUILLMOSS SUSHI VANCOUVER BC"), line("2026-10-21", -575, "DUSKFOG COFFEE VANCOUVER BC")];
+  const later = findDuplicates(kept, taken);
+  assert.deepEqual([later.fresh, later.likely, later.exact.map((e) => [e.index, e.held])], [[6], [], kept.map((h, i) => [i, h.id])], "each its own, the two coffees too; the one bought since is new");
+});
+
+test("only where nearly all of it is there: a line or two alike, or other shops at the same amounts, are for the user to say", () => {
+  const kept = [held("2026-10-01", -4_512, "PEARBELL GROCER"), held("2026-10-03", -575, "DUSKFOG COFFEE"), held("2026-10-05", -6_200, "MOSSBANK FUEL"), held("2026-10-09", -1_699, "STREAMBOX"), held("2026-10-12", -3_018, "QUILLMOSS SUSHI")];
+  const two = findDuplicates(kept, [line("2026-10-01", -4_512, "PEARBELL GROCER BURNABY BC"), line("2026-10-03", -575, "DUSKFOG COFFEE BURNABY BC")]);
+  assert.deepEqual([two.exact.length, two.likely.length], [0, 2]);
+  const others = findDuplicates(kept, kept.map((h) => line(h.posted, h.amount, "INVENTED PAYEE")));
+  assert.deepEqual([others.exact.length, others.likely.length], [0, 5]);
+  const half = findDuplicates(kept, [...kept.slice(0, 3).map((h) => line(h.posted, h.amount, `${h.description} BURNABY BC`)), line("2026-10-02", -811, "KITEFIELD BOOKS"), line("2026-10-04", -922, "NUTHATCH GYM"), line("2026-10-06", -1_033, "WILLOW PHARMACY")]);
+  assert.deepEqual([half.exact.length, half.likely.length, half.fresh.length], [0, 3, 3]);
+});
+
+test("sixty invented accounts, their overlapping months in two kinds of file, either first: next to nothing is saved twice or left out", () => {
+  const shops: readonly (readonly [string, readonly number[]])[] = [["DUSKFOG COFFEE", [475, 525, 575]], ["PAPERRAIL TRANSIT", [325]], ["PEARBELL GROCER", []], ["QUILLMOSS SUSHI", []], ["MOSSBANK FUEL", [4_000, 5_000]], ["STREAMBOX", [1_699]], ["MOONWARE", []]];
+  let there = 0, wrong = 0, asked = 0;
+  for (let k = 1; k <= 60; k++) {
+    const { next, int, pick } = dice(k * 104_729), slow = k % 2 === 0, all: { id: number; bought: string; posted: string; words: string; amount: number }[] = [];
+    for (let d = 0; d < 150; d++) for (let i = int(0, 2); i > 0; i--) {
+      const bought = addDays("2026-05-01", d), [words, prices] = pick(shops);
+      let posted = addDays(bought, slow ? int(1, 3) : int(0, 1));
+      while ([0, 6].includes(new Date(`${posted}T00:00:00Z`).getUTCDay())) posted = addDays(posted, 1);
+      if (slow && next() < 0.05) posted = addDays(posted, int(1, 3));
+      all.push({ id: all.length, bought, posted, words, amount: -(prices.length ? pick(prices) : int(700, 14_000)) });
+    }
+    /** A file of the lines taken from the account by its last day, by either day. */
+    const file = (by: "bought" | "posted", from: string, to: string) => all.filter((l) => l[by] >= from && l[by] <= to && l.posted <= to).map((l) => ({ is: l.id, posted: l[by], amount: l.amount, description: by === "posted" ? `${l.words} #${1 + (l.id % 9)} VANCOUVER BC` : l.words }));
+    const [first, then] = k % 4 < 2 ? (["bought", "posted"] as const) : (["posted", "bought"] as const), kept = file(first, "2026-05-01", "2026-07-20"), arriving = file(then, "2026-06-10", "2026-09-10"), known = new Set(kept.map((l) => l.is));
+    const found = findDuplicates(kept.map((l) => ({ id: String(l.is), posted: l.posted, amount: l.amount, description: l.description })), arriving), told = new Set([...found.exact, ...found.likely].map((d) => d.index));
+    arriving.forEach((l, i) => { if (known.has(l.is)) there++; if (known.has(l.is) !== told.has(i)) wrong++; });
+    asked += found.likely.length;
+  }
+  assert.ok(there > 2_000 && wrong < there * 0.01, `${wrong} of ${there} told wrongly`);
+  assert.ok(asked < there * 0.05, `${asked} of ${there} asked about`);
 });

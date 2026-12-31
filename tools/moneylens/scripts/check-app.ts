@@ -7,7 +7,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { chromium, type Page, type Route } from "playwright-core";
 import { makePdf } from "../tests/pdfmake";
 import { dayOnce } from "../tests/pdflayouts";
-import { CARD_SUMMARY, CARD_TABLE } from "../tests/pdfsamples";
+import { at as text, CARD_SUMMARY, CARD_TABLE, ending } from "../tests/pdfsamples";
 import { bankV1, cardV2, CHEQUING_NUMBER, SAVINGS_NUMBER } from "../tests/samples";
 import { wechatFile, type Row } from "../tests/walletsamples";
 import { zipOf } from "../tests/workbook";
@@ -1023,15 +1023,14 @@ try {
   await homeTitle(page).waitFor();
   await page.getByText("已同步", { exact: true }).waitFor();
   await page.locator(".wallet-card").filter({ hasText: "Maple 支票" }).filter({ hasText: "10 笔交易" }).waitFor({ state: "attached" });
-  // a file with two accounts in it (C80): both are in the list, each under its account. One is opened, named and saved
-  // there; back in the list it is ticked, and the other is left out
-  await page.getByRole("button", { name: "导入账单" }).click();
-  await page.setInputFiles("#statement-file", file("everything.ofx", TWO_ACCOUNTS));
-  await page.getByRole("heading", { name: "2 份账单", exact: true }).waitFor();
-  const inList = (name: string | RegExp) => page.getByRole("region", { name });
-  await inList(/·9012$/).getByText("5 笔新的", { exact: true }).waitFor();
+  // a file with two accounts in it (C80): both are in the list, each under its account. Of a month nothing is here of yet,
   // its chequing account may be the one kept from a file that named no number: asked once, over its statements, with that
   // account one press away; until it is said, only the other one goes in
+  const inList = (name: string | RegExp) => page.getByRole("region", { name });
+  await page.getByRole("button", { name: "导入账单" }).click();
+  await page.setInputFiles("#statement-file", file("summer.ofx", TWO_ACCOUNTS.replaceAll("202610", "202607")));
+  await page.getByRole("heading", { name: "2 份账单", exact: true }).waitFor();
+  await inList(/·9012$/).getByText("5 笔新的", { exact: true }).waitFor();
   await page.getByRole("button", { name: "一起存进保险库（5 笔）", exact: true }).waitFor();
   const mayBe = inList(/·4567$/).getByRole("group", { name: "可能是你已经有的账户。是的话，点一下：", exact: true });
   await mayBe.getByRole("button", { name: "Maple 支票", exact: true }).waitFor();
@@ -1041,6 +1040,13 @@ try {
   await page.getByRole("button", { name: "一起存进保险库（16 笔）", exact: true }).waitFor();
   await mayBe.waitFor({ state: "detached" });
   await page.waitForFunction(() => document.activeElement?.hasAttribute("data-statement") === true); // (reading goes on from the statement the answer was for)
+  await page.getByRole("button", { name: "重新选文件", exact: true }).click();
+  // of a month that account has other lines for it is another's, and nobody is asked. One of the two is opened, named and
+  // saved there; back in the list it is ticked, and the other is left out
+  await page.setInputFiles("#statement-file", file("everything.ofx", TWO_ACCOUNTS));
+  await page.getByRole("heading", { name: "2 份账单", exact: true }).waitFor();
+  await page.getByRole("button", { name: "一起存进保险库（16 笔）", exact: true }).waitFor();
+  assert.equal(await mayBe.count(), 0);
   await screen(page, "import-many");
   await inList(/·4567$/).getByRole("button", { name: /11 笔新的/ }).click();
   await page.getByRole("heading", { name: "看一下再存" }).waitFor();
@@ -4346,42 +4352,57 @@ try {
     console.log("C76: Ask loads on demand, answers in both languages, opens the exact lines and declines nonsense");
 
     // C80: a month's files chosen together. Three months of a new account and a card's month go in with one press, oldest
-    // first. A CSV never says what kind of account it is: the first of a new account's is looked at, and the next of them
-    // then has nothing to ask. A file that is no statement is named, and left out.
+    // first. A CSV never says what kind of account it is, nor whose it is, and a bank's chequing and savings exports look
+    // the same: two months of each are told apart, one of each is looked at, and the other then has nothing to ask. A file
+    // that is no statement is named, and left out.
     const mapleIn = (month: string, closing: string) => bankV1().replaceAll("20261031", "20261030").replaceAll("202610", "2026" + month).replaceAll("1234.56", closing);
     const birchIn = (month: string) => `Date,Description,Debit,Credit\n2026-${month}-03,BIRCH CAFE,12.50,\n2026-${month}-14,BIRCH TRANSIT,3.15,\n2026-${month}-29,BIRCH PAYROLL,,1200.00\n`;
+    const putBy = (month: string) => `Date,Description,Debit,Credit\n2026-${month}-15,TRANSFER FROM CHEQUING,,250.00\n2026-${month}-28,INTEREST PAID,,4.10\n`;
     await demo.getByRole("button", { name: "导入账单", exact: true }).click();
     await demo.getByText("可以一次选好几份：几张卡的、几个月的，一起存。", { exact: true }).waitFor();
     await demo.setInputFiles("#statement-file", [
       file("maple-10.ofx", mapleIn("10", "1234.56")), file("maple-08.ofx", mapleIn("08", "825.28")), file("cedar-10.ofx", CARD_OFX), file("maple-09.ofx", mapleIn("09", "1029.92")),
-      file("birch-09.csv", birchIn("09")), file("birch-10.csv", birchIn("10")), file("holiday.csv", "\u0000\u0001 invented, and no statement"),
+      file("activity (1).csv", putBy("10")), file("activity (2).csv", birchIn("09")), file("activity (3).csv", putBy("09")), file("activity (4).csv", birchIn("10")), file("holiday.csv", "\u0000\u0001 invented, and no statement"),
     ]);
-    await demo.getByRole("heading", { name: "7 份账单", exact: true }).waitFor();
+    await demo.getByRole("heading", { name: "9 份账单", exact: true }).waitFor();
     const mapleRows = demo.getByRole("region", { name: "Maple Test Bank 支票账户 ·4567", exact: true }).locator(".many-row");
     assert.deepEqual((await mapleRows.locator(".many-words > span:first-child").allInnerTexts()).map(said), ["8 月 1 日 – 30 日", "9 月 1 日 – 30 日", "10 月 1 日 – 30 日"]);
     for (const row of await mapleRows.all()) assert.ok((await row.boundingBox())!.height >= 48);
     await demo.getByText("holiday.csv", { exact: true }).waitFor();
+    // (one of each new account's asks to be looked at, the first; the other waits for it, and says how much is in it)
+    const toCheck = demo.locator(".many-row").filter({ hasText: "是哪种账户只是猜的" });
+    for (const [name, lines] of [["支票账户 1", 3], ["储蓄账户 1", 2]] as const) {
+      const rows = demo.getByRole("region", { name, exact: true });
+      await rows.getByText("看着都是一个账户的。看好一份，另外 1 份就能一起存。", { exact: true }).waitFor();
+      assert.deepEqual((await rows.locator(".many-row").allInnerTexts()).map((text) => said(text).replace(/\s+/g, " ").trim()), [`9 月 ${lines === 3 ? "3 日 – 29" : "15 日 – 28"} 日 是哪种账户只是猜的 看一眼`, `10 月 ${lines === 3 ? "3 日 – 29" : "15 日 – 28"} 日 ${lines} 笔新的`]);
+    }
     await screen(demo, "demo-many-zh");
     await demo.getByRole("button", { name: "一起存进保险库（38 笔）", exact: true }).click();
     await demo.getByText("存好了 4 份，新加了 38 笔。", { exact: true }).waitFor();
     assert.equal(await mapleRows.locator(".many-in").count(), 3);
-    const toCheck = demo.locator(".many-row").filter({ hasText: "是哪种账户只是猜的" });
     assert.equal(await toCheck.count(), 2);
     await screen(demo, "demo-many-some-zh");
-    await toCheck.first().click();
+    const look = (name: string) => demo.getByRole("region", { name, exact: true }).locator(".many-row").filter({ hasText: "看一眼" }).click();
+    await look("支票账户 1");
     await demo.getByText("存进：新账户「支票账户 1」", { exact: true }).waitFor();
+    await demo.getByText("另外 1 份看着也是它的，会跟着存进同一个账户。", { exact: true }).waitFor();
     await demo.getByRole("button", { name: "回到清单", exact: true }).click();
-    await toCheck.first().click();
+    await look("支票账户 1");
     await demo.getByRole("button", { name: "存进保险库（3 笔）", exact: true }).click();
-    await demo.getByRole("button", { name: "一起存进保险库（3 笔）", exact: true }).click();
-    await demo.getByText("6 份账单，新加了 44 笔。", { exact: true }).waitFor();
+    await demo.getByRole("button", { name: "一起存进保险库（3 笔）", exact: true }).waitFor();
+    assert.equal(await toCheck.count(), 1, "the savings account's is still to be looked at");
+    await look("储蓄账户 1");
+    await demo.getByText("存进：新账户「储蓄账户 1」", { exact: true }).waitFor();
+    await demo.getByRole("button", { name: "存进保险库（2 笔）", exact: true }).click();
+    await demo.getByRole("button", { name: "一起存进保险库（5 笔）", exact: true }).click();
+    await demo.getByText("8 份账单，新加了 48 笔。", { exact: true }).waitFor();
     await demo.getByText(/^有 1 个文件没读进来。/).waitFor();
     await screen(demo, "demo-many-done-zh");
     await demo.getByRole("button", { name: "好了", exact: true }).click();
     await homeTitle(demo).waitFor();
-    for (const [name, lines] of [["Maple Test Bank 支票账户 ·4567", 33], ["Cedar Test Cards 信用卡 ·9012", 5], ["支票账户 1", 6]] as const)
+    for (const [name, lines] of [["Maple Test Bank 支票账户 ·4567", 33], ["Cedar Test Cards 信用卡 ·9012", 5], ["支票账户 1", 6], ["储蓄账户 1", 4]] as const)
       await demo.locator(".wallet-card").filter({ hasText: name }).filter({ hasText: `${lines} 笔交易` }).waitFor({ state: "attached" });
-    console.log("C80: seven files chosen together, four saved with one press, a CSV's account looked at once, one named and left out");
+    console.log("C80: nine files chosen together, four saved with one press, two look-alike accounts' files told apart and each looked at once, one named and left out");
 
     // A bank that says what kind of merchant each is: lines saved from an export without it are filed when the same days
     // come in again with it, and nothing is saved twice. A line filed so says by which of the bank's words.
@@ -4451,6 +4472,38 @@ try {
     await demo.getByRole("button", { name: "不存了", exact: true }).click();
     await homeTitle(demo).waitFor();
     console.log("a statement printed from a web page is read whole; a line that is not read is said, and what it says");
+
+    // A card's statements for five months, all but the middle one: under the place a file is chosen that month stands out
+    // among the others, with the days it covers, and it is among what there is to do (Steve, 2026-12-20).
+    const now = new Date(), ends = [5, 4, 3, 2, 1].map((back) => new Date(Date.UTC(now.getFullYear(), now.getMonth() - back, 12)));
+    const inWords = (d: Date): string => new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(d);
+    const months = ends.map((end, i) => {
+      const first = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - 1, 13)), mid = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), 2)), before = 200 + i * 30;
+      return { name: `willow-${i}.pdf`, mimeType: "application/pdf", buffer: Buffer.from(makePdf([{ runs: [
+        text("Willow Mastercard", 50, 40, 16), text("Card number XXXX XXXX XXXX 6604", 50, 70), text(`Statement period ${inWords(first)} to ${inWords(end)}`, 50, 86),
+        text("Previous balance", 50, 110), ending(`$${before}.00`, 300, 110), text("Purchases", 50, 124), ending("$30.00", 300, 124), text("New balance", 50, 138), ending(`$${before + 30}.00`, 300, 138),
+        text("Date", 50, 180), text("Description", 150, 180), ending("Amount ($)", 400, 180),
+        text(inWords(first), 50, 196), text("PEARBELL GROCER", 150, 196), ending("18.00", 400, 196), text(inWords(mid), 50, 210), text("DUSKFOG COFFEE", 150, 210), ending("12.00", 400, 210),
+      ] }])) };
+    });
+    await demo.getByRole("button", { name: "导入账单", exact: true }).click();
+    await demo.setInputFiles("#statement-file", months.filter((_, i) => i !== 2));
+    await demo.getByRole("heading", { name: "4 份账单", exact: true }).waitFor();
+    await demo.locator(".import-go").getByRole("button", { name: /^一起存进保险库/ }).click();
+    await demo.getByRole("heading", { name: "存好了", exact: true }).waitFor();
+    await demo.getByRole("button", { name: "好了", exact: true }).last().click();
+    await homeTitle(demo).waitFor();
+    assert.match(await demo.locator(".todo").innerText(), /信用卡 ·6604/);
+    await demo.getByRole("button", { name: "导入账单", exact: true }).click();
+    const ofCard = demo.locator(".statement-list > li").filter({ hasText: "·6604" });
+    await ofCard.getByText(/^中间漏了一份：/).waitFor();
+    assert.match(said(await ofCard.locator(".is-missing").first().innerText()), new RegExp(`^${ends[2]!.getUTCMonth() + 1}\\s?月\\n缺$`));
+    assert.equal(await ofCard.locator(".is-here").count(), 4);
+    await ofCard.getByText("该导入", { exact: true }).waitFor();
+    await screen(demo, "demo-statement-missing-zh");
+    await demo.getByRole("button", { name: "首页", exact: true }).click();
+    await homeTitle(demo).waitFor();
+    console.log("a card's statement missing between two that are here stands out in its row, and is among what there is to do");
 
     assert.deepEqual(demoRequests.filter((url) => new URL(url).pathname.startsWith("/api/")), [], "demo made an API request");
     assert.deepEqual(demoRequests.filter((url) => new URL(url).origin !== ORIGIN), [], "demo requested another origin");

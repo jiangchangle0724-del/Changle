@@ -66,7 +66,7 @@ test("weekly and fortnightly only at a steady price: a shopping habit is not a s
 
 test("quarterly and yearly", () => {
   const strata = ["2026-01-02", "2026-04-01", "2026-07-02", "2026-10-01"].map((day) => charge("Water Utility", day, 210.5));
-  assert.deepEqual(findRecurring(strata, "2026-10-15").map((f) => [f.rhythm, f.yearly, f.next]), [["quarterly", 84200, "2027-01-01"]]);
+  assert.deepEqual(findRecurring(strata, "2026-10-15").map((f) => [f.rhythm, f.yearly, f.next]), [["quarterly", 84200, "2027-01-04"]], "the 1st, but not on a holiday or a weekend: New Year's Day 2027 is a Friday");
   const domain = [charge("Domain Registrar", "2025-03-14", 21.99), charge("Domain Registrar", "2026-03-14", 21.99)];
   assert.deepEqual(findRecurring(domain, "2026-11-01").map((f) => [f.rhythm, f.count, f.next, f.active, f.yearly]), [["yearly", 2, "2027-03-14", true, 2199]]);
 });

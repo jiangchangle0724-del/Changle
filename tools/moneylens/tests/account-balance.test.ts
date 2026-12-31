@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { settingsJson } from "../src/app/export";
-import { accounts, BOOK, imports, preview, save, setBalance, setExcluded } from "../src/app/ledger";
+import { accounts, BOOK, imports, setBalance, setExcluded } from "../src/app/ledger";
+import { preview, save } from "../src/app/incoming";
 import { readAnyCsv } from "../src/core/anycsv";
 import { MemoryCache, MemoryRemote } from "../src/vault/memory";
 import { Store } from "../src/vault/sync";

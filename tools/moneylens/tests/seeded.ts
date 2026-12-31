@@ -8,3 +8,9 @@ export function seeded(seed: number): Random {
     return s / 4294967296;
   };
 }
+
+/** The same, asked for a whole number from `a` to `b` (`int`) or for one of a list (`pick`). */
+export function dice(seed: number): { next: Random; int: (a: number, b: number) => number; pick: <T>(list: readonly T[]) => T } {
+  const next = seeded(seed), int = (a: number, b: number): number => a + Math.floor(next() * (b - a + 1));
+  return { next, int, pick: (list) => list[int(0, list.length - 1)]! };
+}

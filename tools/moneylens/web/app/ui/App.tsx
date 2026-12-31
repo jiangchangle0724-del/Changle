@@ -3,7 +3,8 @@ import { askOver, codeIn, draftAccount, enter, keep, leave, open, standing, type
 import { CONSENT_ITEMS, type ConsentItem } from "../../../src/core/consent";
 import { DoorArt } from "./art";
 import type { OpenVault } from "../../../src/vault/crypto";
-import { accounts, imports, sameAccounts, txns, unsureMoves } from "../../../src/app/ledger";
+import { accounts, imports, sameAccounts, txns } from "../../../src/app/ledger";
+import { unsureMoves } from "../../../src/app/moves";
 import { shopsHere } from "../../../src/app/shops";
 import type { AccountKind } from "../../../src/core/model";
 import type { Store, Synced } from "../../../src/vault/sync";
@@ -666,28 +667,32 @@ function useLedgerAction() {
 
 /**
  * Two lines that could be one move between the person's own accounts, but only one reads like one (`unsureMoves`): asked
- * one pair at a time. Same money: paired, neither income nor spending. Not the same: never asked again. Later: not on
- * this visit.
+ * one pair at a time. Same money: paired, neither income nor spending, and with it every pair worded the same, which is
+ * said. Not the same: never asked again. Later: not on this visit.
  */
 function UnsureMoves({ store, changed }: { store: Store; changed: () => void }) {
   useLang();
   const { busy, run } = useLedgerAction();
   const [later, setLater] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [taught, setTaught] = useState(0);
   if (later) return null;
   const pairs = unsureMoves(store);
   const first = pairs[0];
-  if (!first) return null;
+  const said = taught > 0 && <Note tone="done">{t("moveTaught", { n: taught })}</Note>;
+  if (!first) return said || null;
   const held = new Map(accounts(store).map((a) => [a.id, a]));
   const lines = new Map(txns(store).map((l) => [l.id, l]));
   const today = todayHere();
   const answer = (same: boolean) => run(({ answerMove }) => {
     const done = answerMove(store, first.out, first.in, same);
     setFailed(!done.ok);
+    setTaught(done.ok ? done.more ?? 0 : 0);
     if (done.ok) changed();
   }, () => setFailed(true));
   return (
     <section class="panel unsure-moves" aria-labelledby="unsure-moves">
+      {said}
       <h2 class="sub" id="unsure-moves">{t("moveTitle")}</h2>
       <p>{t("moveWhy")}</p>
       <ul class="list">

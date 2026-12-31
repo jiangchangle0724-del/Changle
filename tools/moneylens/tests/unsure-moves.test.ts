@@ -2,7 +2,9 @@
 // Everything here is invented (SEC-12).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { preview, save, txns, unsureMoves } from "../src/app/ledger";
+import { txns } from "../src/app/ledger";
+import { preview, save } from "../src/app/incoming";
+import { unsureMoves } from "../src/app/moves";
 import { overviewOf } from "../src/app/overview";
 import { answerMove, choose } from "../src/app/transactions";
 import type { AccountKind, ParsedLine } from "../src/core/model";
@@ -26,7 +28,8 @@ test("one side worded like a move: not paired at the import, asked; same money p
   const [into] = statement(store, "savings", line(50000, "DEPOSIT", "2026-08-11"));
   assert.equal(store.get(out!.id)?.pair, undefined, "never paired by a guess");
   assert.deepEqual(unsureMoves(store).map((p) => [p.out, p.in, p.sure]), [[out!.id, into!.id, false]]);
-  assert.deepEqual([totals(store).spending, totals(store).income], [50000, 50000], "both counted until answered");
+  // (the first says by itself that it went to an account of the person's own: own-moves.test.ts)
+  assert.deepEqual([totals(store).spending, totals(store).income], [0, 50000], "the deposit is counted until answered");
   assert.deepEqual(answerMove(store, out!.id, into!.id, true), { ok: true });
   assert.equal(store.get(out!.id)?.pair, into!.id);
   assert.equal(store.get(into!.id)?.pair, out!.id);

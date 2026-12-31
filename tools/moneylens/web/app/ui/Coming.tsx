@@ -9,7 +9,7 @@ import { isLeft, leftData, leftToSpend } from "../../../src/app/left";
 import { addDays, addMonths, monthOf, type Day } from "../../../src/core/dates";
 import type { Store } from "../../../src/vault/sync";
 import { getLang, t } from "../i18n";
-import { DayTile } from "./Ahead";
+import { DayTile, DueAmount } from "./Ahead";
 import { monthName, monthText } from "./charts";
 import { amountText, type CalendarAt, joined, todayHere, useLang } from "./common";
 import { Figure } from "./figure";
@@ -136,11 +136,11 @@ function Month({ plan, today, picked, pick, turn, open, many, way, next }: { pla
 
 /** What lands: on the day that was pressed; otherwise what comes next, over what has gone by, or all of another month's. */
 function List({ plan, today, picked, whole, open, next }: { plan: Plan; today: Day; picked: Day | null; whole: () => void; open?: (merchant: string) => void; next: readonly Item[] | null }) {
-  const all = plan.days.flatMap((d) => d.items), money = (n: number): string => amountText(n, plan.currency), here = next !== null;
+  const all = plan.days.flatMap((d) => d.items), here = next !== null;
   // (one whose statement is not in yet has very likely gone by with the others: it is not told as missing)
   const gone = here ? all.filter((d) => d.landed || (d.day < today && !d.missing)) : [];
   const items = picked !== null ? plan.days.find((d) => d.day === picked)?.items ?? [] : here ? [...[...plan.before, ...all].filter((d) => d.missing), ...next] : all;
-  const rows = (list: readonly Item[]) => <Items items={list} today={today} money={money} day={picked} here={here} open={open} />;
+  const rows = (list: readonly Item[]) => <Items items={list} today={today} currency={plan.currency} day={picked} here={here} open={open} />;
   return <section class="panel coming-picked" aria-labelledby={`coming-list-${plan.currency}`}>
     <div class="panel-head">
       <h2 class="sub" id={`coming-list-${plan.currency}`} aria-live="polite">{picked !== null ? dayName(picked) : here ? t("comingNext") : monthText(plan.month)}</h2>
@@ -152,7 +152,7 @@ function List({ plan, today, picked, whole, open, next }: { plan: Plan; today: D
 }
 
 /** `day`: they are all one day's, so that each says how it stands instead of which day it is on. `here`: among days of this month, another month's says so. */
-function Items({ items, today, money, day, here, open }: { items: readonly Item[]; today: Day; money: (n: number) => string; day: Day | null; here: boolean; open?: (merchant: string) => void }) {
+function Items({ items, today, currency, day, here, open }: { items: readonly Item[]; today: Day; currency: string; day: Day | null; here: boolean; open?: (merchant: string) => void }) {
   const hint = useId();
   return <>
     <ul class={day === null ? "ahead-list" : "ahead-list coming-one"}>{items.map((d, i) => {
@@ -164,11 +164,11 @@ function Items({ items, today, money, day, here, open }: { items: readonly Item[
         <span class="ahead-name">
           {own ? heldName(d.name) : <MerchantName name={d.name} />}
           {/* (an account's name alone would not say what is to happen with it) */}
-          {(day !== null || late || unread || own) && <span class={late ? "coming-state is-late" : "coming-state"}>
-            {[(day !== null || own) && t(KIND[d.kind]), (day !== null || late || unread) && t(late ? "comingLate" : unread ? "comingUnread" : !d.landed ? "comingExpected" : d.kind === "pay" ? "comingCameIn" : "comingPaid")].filter(Boolean).join(" · ")}
+          {(day !== null || late || unread || own || d.like) && <span class={late ? "coming-state is-late" : "coming-state"}>
+            {[(day !== null || own) && t(KIND[d.kind]), (day !== null || late || unread) && t(late ? "comingLate" : unread ? "comingUnread" : !d.landed ? "comingExpected" : d.kind === "pay" ? "comingCameIn" : "comingPaid"), d.like && t("comingLike")].filter(Boolean).join(" · ")}
           </span>}
         </span>
-        <span class={`ahead-amount is-${d.kind}`}>{d.kind === "pay" ? "+" : "−"}{money(d.amount)}</span>
+        <DueAmount due={d} currency={currency} />
       </>;
       return <li key={`${d.kind}-${d.name}-${d.day}-${i}`}>
         {open && d.kind === "bill" ? <button type="button" class="ahead-row income-pick" aria-describedby={hint} onClick={() => open(d.name)}>{words}</button> : <span class="ahead-row">{words}</span>}
