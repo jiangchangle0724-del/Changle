@@ -134,12 +134,13 @@
 .eve-sing .is-tap b {
   color: var(--color-warning);
 }
+/* (from the first one's left to the last one's right: with twenty the last was half off the screen) */
 .eve-sing .eve-crowd {
   right: 40px;
   left: 420px;
   bottom: 14px;
-  --size: 158px;
-  --room: 1140px;
+  --size: min(158px, 2600px / var(--n));
+  --room: calc(1180px - var(--size));
 }
 
 /* ---------- 天灯 ---------- */

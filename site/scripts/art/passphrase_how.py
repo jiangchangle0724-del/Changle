@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""接头暗号's three pictures for its card (看图就会, src/games/rules/frames.ts): the game's own cards and people on
-额头便利贴's stage (passphrase_stage.tsx).
+"""接头暗号's three pictures for its card (看图就会, src/games/rules/frames.ts): the game's own windows and people on
+额头便利贴's stage (passphrase_stage.tsx); and `link`, what a chat shows with a link to it: public/og/passphrase.jpg, 1200 x 630,
+the building with the name of the game over it (WeChat shows only the square in the middle).
 
-  python3 scripts/art/passphrase_how.py [address] [key call flip] [zh en]     the site must be running (npm run dev); Playwright and Pillow here
+  python3 scripts/art/passphrase_how.py [address] [eyes word knock link] [zh en]     the site must be running (npm run dev); Playwright and Pillow here
 
-Writes public/art/v1/how/passphrase-{key,call,flip}.{zh,en}.webp, 1080 x 454. A picture that is live is never changed
+Writes public/art/v1/how/passphrase-{eyes,word,knock}.{zh,en}.webp, 1080 x 454. A picture that is live is never changed
 in place (docs/ART.md): give the new one a new name. DRAFT=<folder> puts them there instead, to look at.
 """
 import io, json, os, sys
@@ -14,7 +15,7 @@ from playwright.sync_api import sync_playwright
 
 ARGS = sys.argv[1:]
 BASE = next((a for a in ARGS if a.startswith("http")), "http://127.0.0.1:5173")
-WANT = [a for a in ARGS if a in ("key", "call", "flip")] or ["key", "call", "flip"]
+WANT = [a for a in ARGS if a in ("eyes", "word", "knock", "link")] or ["eyes", "word", "knock"]
 LANGS = [a for a in ARGS if a in ("zh", "en")] or ["zh", "en"]
 OUT = os.environ.get("DRAFT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../public/art/v1/how")
 
@@ -24,13 +25,13 @@ KEY = ["civil", "red", "blue", "killer", "red", "red"]
 BEAM = [{"x": 270, "w": 280, "a": 0.42}]
 SHOTS = {
     # the captain has the key, the others look the other way
-    "key": {
+    "eyes": {
         "floor": 150, "beams": BEAM,
         "figures": [{"c": 14, "pose": "wow", "x": 118, "foot": 196, "size": 158}],
-        "cards": [{"x": 340, "y": 43, "w": 278, "cols": 3, "tall": 68, "words": WORDS, "keyed": KEY}],
+        "cards": [{"x": 340, "y": 36, "w": 290, "cols": 3, "tall": 62, "words": WORDS, "keyed": KEY}],
     },
     # one word and one number
-    "call": {
+    "word": {
         "floor": 150, "beams": BEAM,
         "figures": [
             {"c": 14, "pose": "cheer", "x": 112, "foot": 197, "size": 160},
@@ -41,10 +42,10 @@ SHOTS = {
         "clue": {"x": 262, "y": 70, "size": 31, "say": "海边|Beach", "n": 3},
     },
     # over they go: theirs, theirs, and the one nobody wants
-    "flip": {
+    "knock": {
         "floor": 150, "beams": BEAM,
         "figures": [{"c": 9, "pose": "cheer", "x": 112, "foot": 197, "size": 156}],
-        "cards": [{"x": 340, "y": 43, "w": 278, "cols": 3, "tall": 68, "words": WORDS, "shown": [None, "red", None, "killer", "red", None]}],
+        "cards": [{"x": 340, "y": 36, "w": 290, "cols": 3, "tall": 62, "words": WORDS, "shown": [None, "red", None, "killer", "red", None]}],
     },
 }
 
@@ -59,6 +60,16 @@ if __name__ == "__main__":
             page.goto(f"{BASE}/g/passphrase/play", wait_until="networkidle")
             page.evaluate("(g) => { document.documentElement.lang = g; }", "zh-CN" if lang == "zh" else "en")
             for name in WANT:
+                if name == "link":
+                    if lang != LANGS[0]:
+                        continue
+                    page.evaluate("async () => { const m = await import('/scripts/art/passphrase_stage.tsx'); await m.drawLink(); }")
+                    page.wait_for_timeout(400)
+                    im = Image.open(io.BytesIO(page.screenshot(clip={"x": 0, "y": 0, "width": 1200, "height": 630}))).convert("RGB").resize((1200, 630), Image.LANCZOS)
+                    to = os.path.join(os.environ.get("DRAFT") or os.path.join(OUT, "../../../og"), "passphrase.jpg")
+                    im.save(to, quality=86, optimize=True, progressive=True, subsampling=0)
+                    print(name, os.path.getsize(to) // 1024, "KB", flush=True)
+                    continue
                 page.evaluate("async ([shot, zh]) => { const m = await import('/scripts/art/passphrase_stage.tsx'); await m.drawPass(shot, zh); }", [{"w": 540, "h": 227, **SHOTS[name]}, lang == "zh"])
                 im = Image.open(io.BytesIO(page.screenshot(clip={"x": 0, "y": 0, "width": 540, "height": 227}))).convert("RGB")
                 to = os.path.join(OUT, f"passphrase-{name}.{lang}.webp")

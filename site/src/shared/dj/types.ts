@@ -8,6 +8,7 @@ import type { DanmuLine } from "./danmu";
 import type { FirstSong } from "./midnight";
 import type { Plan } from "./plan";
 import type { RelayPast, RelayState } from "./relay";
+import type { Step } from "./step";
 
 /* ------------------------------------------------------------------ the night */
 
@@ -408,6 +409,8 @@ export type DeckState = {
     full?: true;
     /** (Dec 21) how long it is, in seconds, once the big screen's player knows */
     len?: number;
+    /** (Dec 31) 教她踩拍子: where its beats fall (step.ts), once the big screen knows; `n`: how many times this table tapped it (0: another table did, or this one before) */
+    step?: Step & { n: number };
   } | null;
   /** 唱歌模式: the last song sung, as it ended (who sang it, the cheers): the big screen's 唱完了 */
   sung: { id: string; by: string; n: number; at: number } | null;
@@ -648,6 +651,9 @@ export type DjCommand =
   /** (Dec 21) 甩表情: `n` faces of kind `k` (TOSS_FACES) flicked at the big screen, from `px` across it
    *  (0 to 1), as hard as `v` (0 to 1) */
   | { x: "toss"; k: number; n: number; px: number; v: number }
+  /** (Dec 31) 教她踩拍子: this player's taps along with the song playing whole (`t`: when, on this phone's estimate of the server's clock). Passed on to the big
+   *  screen, which knows where its video is: its answer is `step` */
+  | { x: "taps"; id: string; t: number[] }
   /** (Dec 21) 跨年: this player wants a song as the new year's first: one put forward (`yt`: id, title,
    *  singer), or one that is already (`id`, its video's) */
   | { x: "first"; yt: [string, string, string] }
@@ -692,6 +698,8 @@ export type DjCommand =
   | { x: "crate"; songs: [string, string, string, number, number, string?][] }
   /** the host's song on the air is nearly over */
   | { x: "ending"; id: string }
+  /** (Dec 31) where the song's beats fall: `taught`, from this table's taps just now, else as somebody tapped them before */
+  | { x: "step"; id: string; bpm: number; first: number; taught?: boolean }
   /** the host (their phone, or the big screen's 我的歌): the night on their songs, or back to the stand-in */
   | { x: "mine"; on: boolean }
   | { x: "voice"; on: boolean }

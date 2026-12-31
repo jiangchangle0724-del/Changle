@@ -3,6 +3,7 @@
  * a pasted link's title (no key needed), or a search (only once the owner has set YouTube's key, and
  * within the key's daily allowance).
  */
+import type { Look } from "../dancer/dances";
 import { ROOMS_URL } from "../../../online/config";
 import { firstOf, namesSong, wordsOf, type ListFrom, type NamedSong } from "../../../shared/dj/playlists";
 import { tidy } from "./songs";
@@ -142,18 +143,19 @@ export async function otherList(link: string): Promise<{ from: ListFrom; name: s
   return d.from && Array.isArray(d.songs) ? { from: d.from, name: typeof d.name === "string" ? d.name : "", songs: d.songs } : "read";
 }
 
-const tempos = new Map<string, Promise<number | null>>();
+const tempos = new Map<string, Promise<{ bpm: number; look?: Look } | null>>();
+const isLook = (x: unknown): x is Look => x === "sweet" || x === "party" || x === "club";
 
 /**
- * The tempo of a video's song, for the big screen's dancers (worker/youtube.ts looks it up by its
- * title), or null; asked once a page. Never rejects.
+ * The tempo of a video's song, for the big screen's dancers and the phones' pulse (one of ours: shared/dj/tempos.ts, with what it is to dance to;
+ * another: worker/youtube.ts looks it up by its title), or null; asked once a page. Never rejects.
  */
-export function ytBpm(id: string): Promise<number | null> {
+export function ytTempo(id: string): Promise<{ bpm: number; look?: Look } | null> {
   let p = tempos.get(id);
   if (!p) {
     p = fetch(`${base()}/api/yt/bpm?id=${encodeURIComponent(id)}`)
-      .then((r) => (r.ok ? (r.json() as Promise<{ bpm?: unknown }>) : null))
-      .then((d) => (d && typeof d.bpm === "number" && d.bpm > 0 ? d.bpm : null))
+      .then((r) => (r.ok ? (r.json() as Promise<{ bpm?: unknown; look?: unknown }>) : null))
+      .then((d) => (d && typeof d.bpm === "number" && d.bpm > 0 ? { bpm: d.bpm, look: isLook(d.look) ? d.look : undefined } : null))
       .catch(() => {
         tempos.delete(id);
         return null;
@@ -162,3 +164,4 @@ export function ytBpm(id: string): Promise<number | null> {
   }
   return p;
 }
+export const ytBpm = (id: string): Promise<number | null> => ytTempo(id).then((t) => t?.bpm ?? null);

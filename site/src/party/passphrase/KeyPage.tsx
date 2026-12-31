@@ -11,6 +11,7 @@ import { Pair } from "./Agents";
 import { Board, useArt } from "./Board";
 import { readKey } from "./keycode";
 import { Score } from "./Parts";
+import { Night } from "./Scene";
 import { rulesText, teamName } from "./say";
 
 /** Which cards this captain has crossed out, for the code they have open (a page that was closed comes back as it was). */
@@ -43,7 +44,7 @@ export function KeyPage({ code, onBack, onPlay }: { code: string; onBack: () => 
   const key = useMemo(() => readKey(code), [code]);
   const [up, setUp] = useState(() => crossed(code));
   const [hidden, setHidden] = useState(false);
-  useArt();
+  useArt(key?.night);
   useStaysLit(true);
   const shell = { title: GAME_BY_ID.passphrase.name, rules: rulesText(lang, custom).map((line) => <p key={line}>{line}</p>), onBack, penalty: null, onPenaltyDone: () => {}, counted: true };
 
@@ -67,8 +68,7 @@ export function KeyPage({ code, onBack, onPlay }: { code: string; onBack: () => 
 
   const left = (team: "red" | "blue") => key.owners.filter((o, i) => o === team && !up[i]).length;
   const first = teamName(key.first, zh);
-  return (
-    <GameShell {...shell}>
+  const score = (
       <Score
         zh={zh}
         waiting={{ red: left("red"), blue: left("blue") }}
@@ -80,6 +80,10 @@ export function KeyPage({ code, onBack, onPlay }: { code: string; onBack: () => 
           </button>
         }
       />
+  );
+  return (
+    <GameShell {...shell}>
+      <Night night={key.night} />
       <Board
         own
         every
@@ -87,6 +91,7 @@ export function KeyPage({ code, onBack, onPlay }: { code: string; onBack: () => 
         shown={key.owners.map((o, i) => (up[i] ? o : null))}
         up={up}
         zh={zh}
+        night={key.night}
         keyed={hidden ? null : key.owners}
         first={key.first}
         onTap={(i) => {
@@ -97,6 +102,7 @@ export function KeyPage({ code, onBack, onPlay }: { code: string; onBack: () => 
           haptic(8);
         }}
       />
+      {score}
       <div className="psp-talk psp-foot">
         <div className="psp-says">
           <p>{key.coop ? (zh ? "底牌，只给队长看。你们找红的" : "The key, for the captain only. You're after the red ones") : zh ? `底牌，只给队长看。${first}先说` : `The key, for captains only. ${first} goes first`}</p>
@@ -106,8 +112,8 @@ export function KeyPage({ code, onBack, onPlay }: { code: string; onBack: () => 
             <Clauses>
               {key.words
                 ? zh
-                  ? "桌上翻开哪张，在这里也点一下"
-                  : "When a card turns over on the table, tap it here too"
+                  ? "桌上敲开哪扇窗，在这里也点一下"
+                  : "When a window opens on the table, tap it here too"
                 : zh
                   ? "这部手机上的词和桌上的对不上，看颜色和位置就行"
                   : "This phone has other words than the table: go by the colours and the places"}

@@ -1,16 +1,18 @@
 import type { Page } from '@playwright/test';
 import QRCode from 'qrcode';
 import { keyLink } from '../../src/party/passphrase/keycode';
+import { FLIP_MS } from '../../src/shared/engine/games/passphrase';
 import type { Table } from '../../src/shared/passphrase/rules';
 import type { Action } from '../../src/shared/protocol';
 import { expect, players, test } from './fixtures';
 import { ME, table } from './party';
 
 /**
- * 接头暗号's cards stay where they are from the first clue to the last card, on every phone: until 2026-12-30 they went up
- * and down with every step, by as much as a card, under whoever was about to tap one; and at a table the captain's button
- * was behind the reactions. Everything there is to press is in view, without scrolling. And the code the captains scan off
- * the phone in the middle of the table opens this very game's key on theirs.
+ * 接头暗号's windows stay where they are from the first clue to the last one opened, on every phone: until 2026-12-30 they went
+ * up and down with every step, by as much as a window, under whoever was about to tap one; and at a table the captain's button
+ * was behind the reactions. Everything there is to press is in view, without scrolling. The last window is seen before anything
+ * says that the game is over. And the code the captains scan off the phone in the middle of the table opens this very game's
+ * key on theirs.
  */
 const phones = [
   { width: 390, height: 664, lang: 'zh' }, // an iPhone, Safari's bars up
@@ -24,12 +26,20 @@ const settings = (page: Page, lang: string, names: readonly { id: string; name: 
 const cards = (page: Page) => page.locator('.psp-card').evaluateAll(all => all.map(c => { const r = c.getBoundingClientRect(); return [r.left, r.top + scrollY, r.width, r.height].map(Math.round).join(' '); }));
 /** The page is one screen, and nothing to press is off it or under what lies along the bottom. */
 const inView = (page: Page) => page.evaluate(() => {
-  const over = document.querySelector('.react-dock, .game-foot')?.getBoundingClientRect().top ?? innerHeight;
+  // (the reactions are away while a line over the game needs their room)
+  const over = [...document.querySelectorAll('.react-dock, .game-foot')].map(e => e.getBoundingClientRect()).find(r => r.height)?.top ?? innerHeight;
   const mine = [...document.querySelectorAll('.psp-foot button, .psp-foot input, .psp-card')].filter(e => { const r = e.getBoundingClientRect(); return !e.closest('.psp-past') && (r.top < 0 || r.bottom > over + 1 || r.left < 0 || r.right > innerWidth + 1); }).map(e => e.textContent);
   const foot = [...document.querySelectorAll('.game-actions button')].filter(e => e.getBoundingClientRect().bottom > innerHeight).map(e => e.textContent);
   const root = document.documentElement;
   return [...mine, ...foot, ...(root.scrollHeight > innerHeight + 1 ? [`${root.scrollHeight} high`] : []), ...(root.scrollWidth > innerWidth ? [`${root.scrollWidth} wide`] : [])];
 });
+
+/** The game is over, and the page doesn't say so: everybody is still looking at that window. */
+const notYet = async (page: Page) => {
+  expect(await page.locator('.psp-card[data-up]').count(), 'who is behind the others').toBeLessThan(25);
+  await expect(page.locator('.psp-talk:not(.psp-foot)')).toHaveCount(0);
+  await expect(page.locator('.has-next')).toHaveCount(0);
+};
 
 for (const { width, height, lang } of phones) {
   test(`one phone, ${width} by ${height}, ${lang}: the captains' code is this game's key, and no card moves`, async ({ page, context, baseURL }) => {
@@ -88,7 +98,9 @@ for (const { width, height, lang } of phones) {
     await still('one of the others');
     await page.locator('.game-actions .btn-primary').click();
     await turn(at('killer'));
-    await expect(page.locator('.psp-talk h2')).toBeVisible();
+    await notYet(page);
+    await still('the assassin');
+    await expect(page.locator('.psp-talk:not(.psp-foot) h2')).toBeVisible({ timeout: 9000 });
     expect(await cards(page), 'the end').toEqual(first);
   });
 
@@ -114,6 +126,14 @@ for (const { width, height, lang } of phones) {
       expect(b[1]).toBeLessThan(width + 30);
       expect(Math.abs((a[0] + b[1]) / 2 - width / 2)).toBeLessThan(3);
     }
+    // a big screen nobody has tapped yet: the line about it pushes all of this down, and the start is over the reactions again
+    const hidden = () => page.locator('.stand-foot > .btn').evaluate(b => Math.max(0, Math.round(b.getBoundingClientRect().bottom - document.querySelector('.react-dock')!.getBoundingClientRect().top)));
+    await expect.poll(hidden, { message: 'the start behind the reactions, by so many pixels' }).toBe(0);
+    at.big(true, true);
+    await expect(page.locator('.is-unheard')).toBeVisible();
+    await expect.poll(hidden, { message: 'the same under the line about the big screen' }).toBe(0);
+    at.big(false);
+    await expect(page.locator('.is-unheard')).toHaveCount(0);
     // this phone is the captain of the team that starts
     g(ME, 'how', { lang });
     const view = () => page.evaluate(() => [...document.querySelectorAll('.psp-card')].map(c => (c as HTMLElement).dataset.owner));
@@ -143,10 +163,62 @@ for (const { width, height, lang } of phones) {
     await expect(page.locator('.psp-foot .psp-clue')).toBeVisible();
     await still('the team guesses');
     await expect(page.locator('body')).not.toContainText(lang === 'zh' ? '其实还有' : 'also meant');
-    // a big screen nobody has tapped yet: a line over the game says so, and the cards make room for it
-    if (height < 600) return;
+    // a big screen nobody has tapped yet: a line over the game says so, and the windows make room for it (and the reactions, on
+    // a phone that hasn't enough for all of it)
     at.big(true, true);
     await expect(page.locator('.is-unheard')).toBeVisible();
     await expect.poll(() => inView(page)).toEqual([]);
+    at.big(false);
+    await expect(page.locator('.is-unheard')).toHaveCount(0);
+    await still('the big screen has gone');
+    // the last window is seen before anything says that it was the last
+    const killer = key.indexOf('killer');
+    for (const p of ['p1', 'p2', 'p3']) g(p, 'vote', { i: killer });
+    at.later(FLIP_MS + 5);
+    await expect(page.locator('.psp-card').nth(killer)).toHaveAttribute('data-up', '');
+    await notYet(page);
+    await still('the assassin');
+    await expect(page.locator('.psp-talk:not(.psp-foot) h2')).toBeVisible({ timeout: 9000 });
+    expect(await cards(page), 'the end').toEqual(first);
   });
 }
+
+/**
+ * The big screen is any shape (tests/visual/tv-shapes.spec.ts). On each the building stands on the ground (on an iPad there was a
+ * strip of nothing under it), a long clue is one word on its tape, and when the assassin is met it is dark to every edge.
+ */
+for (const [name, width, height] of [['an iPad', 1024, 768], ['a TV', 1280, 720], ['a very wide screen', 1290, 540]] as const)
+  test(`on ${name}: the building on the ground, the clue in one piece, the dark everywhere`, async ({ browser, baseURL }) => {
+    const page = await browser.newPage({ baseURL, viewport: { width, height }, isMobile: false, hasTouch: false, locale: 'zh-CN', reducedMotion: 'reduce', serviceWorkers: 'block' });
+    await page.route('**/*', route => (new URL(route.request().url()).origin === baseURL ? route.fallback() : route.fulfill({ json: {} })));
+    await settings(page, 'en', []);
+    const at = await table(page, 'PSPT', { tv: true });
+    const g = (pid: string, x: string, more: object = {}) => at.does(pid, { a: 'g', g: { x, ...more } } as Action);
+    at.does(ME, { a: 'start', game: 'passphrase' });
+    g(ME, 'how', { lang: 'en' });
+    g(ME, 'deal');
+    await page.goto('/tv/PSPT');
+    await expect(page.locator('.psp-card')).toHaveCount(25);
+    const box = async (part: string) => (await page.locator(part).boundingBox())!;
+    const wall = await box('.psp-wall');
+    expect(Math.round(wall.y + wall.height)).toBe(height);
+    const windows = await box('.psp-board');
+    expect(windows.y).toBeGreaterThan(wall.y);
+    expect(windows.y + windows.height).toBeLessThan(height);
+    const s = at.state() as { callers: Record<string, string>; teams: Record<string, string>; table: Table };
+    const { team, key } = s.table;
+    g(s.callers[team], 'call', { word: 'Wyvernish', n: 2 });
+    await expect(page.locator('.psp-clue strong > i')).toHaveCount(9);
+    await page.evaluate(() => document.fonts.ready);
+    const [word, tape] = [await box('.psp-clue strong'), await box('.psp-clue')];
+    const letters = await page.locator('.psp-clue strong > i').evaluateAll(all => all.map(i => i.getBoundingClientRect()).map(r => ({ top: r.top, bottom: r.bottom, right: r.right })));
+    expect(Math.max(...letters.map(l => l.top)), 'one line').toBeLessThan(Math.min(...letters.map(l => l.bottom)));
+    expect(letters.at(-1)!.right, 'on the paper').toBeLessThan(tape.x + tape.width - (word.x - tape.x) / 2);
+    for (const p of Object.keys(s.teams)) if (s.teams[p] === team && p !== s.callers[team]) g(p, 'vote', { i: key.indexOf('killer') });
+    at.later(FLIP_MS + 5);
+    await expect(page.locator('.psp-killer')).toBeVisible();
+    const dark = await box('.psp-killer');
+    expect([dark.x, dark.y, dark.x + dark.width, dark.y + dark.height].map(Math.round)).toEqual([0, 0, width, height]);
+    await expect(page.locator('.psp-talk[data-over] h2')).toBeVisible({ timeout: 9000 });
+    await page.close();
+  });

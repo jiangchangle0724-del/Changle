@@ -1,33 +1,36 @@
-import { Crown, ImageDown, Minus, Plus } from "lucide-react";
+import { Crown, DoorClosed, Ear, ImageDown, Minus, Plus, Skull } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { haptic, sfx } from "../../lib/sfx";
 import { trackShare } from "../../lib/track";
-import { bestCall, FIRST, NUMBERS, SECOND, unheard, type Owner, type Team, type Turn } from "../../shared/passphrase/rules";
+import { bestCall, FIRST, isZh, NUMBERS, SECOND, unheard, type Medal, type Owner, type Team, type Turn } from "../../shared/passphrase/rules";
 import { shareTable, type File25 } from "./poster";
-import { numberSays, teamName, teamShort } from "./say";
+import { numberSays, teamName, teamShort, wideInk } from "./say";
+import { art, morse, operation } from "./who";
 
 /**
- * Both teams and how many of their agents are still out there. `mine`: whose phone this is, the first thing somebody new
+ * The street under the building: each team's van, and how many of its agents are still inside. One who has been found
+ * comes down to it by parachute (Scene.tsx, Flight). `mine`: whose phone this is, the first thing somebody new
  * wants to know (`captain`: and that they are its captain). `between`: what a captain's phone has in the middle.
  */
-export function Score({ zh, waiting, first, turn, names, mine, captain, between, big }: { zh: boolean; waiting: Record<Team, number>; first: Team; turn: Team | null; names?: Partial<Record<Team, ReactNode>>; mine?: Team | null; captain?: boolean; between?: ReactNode; big?: boolean }) {
+export function Score({ zh, waiting, onTheWay, first, turn, names, mine, captain, between, won, big }: { zh: boolean; waiting: Record<Team, number>; /** in the air (useShow.ts): they count as inside until they land */ onTheWay?: Record<Team, number>; first: Team; turn: Team | null; names?: Partial<Record<Team, ReactNode>>; mine?: Team | null; captain?: boolean; between?: ReactNode; /** once it is over: that van leaves with everybody in it */ won?: Team | null; big?: boolean }) {
   const side = (team: Team) => {
     const all = team === first ? FIRST : SECOND;
-    const left = waiting[team];
+    const left = waiting[team] + (onTheWay?.[team] ?? 0);
     return (
-      <div className="psp-side" data-team={team} data-turn={turn === team || undefined}>
+      <div className="psp-side" data-team={team} data-turn={turn === team || undefined} data-won={won === team || undefined}>
+        <img className="psp-van" src={art(`van-${team}`)} alt="" width={640} height={370} draggable={false} />
+        {mine === team && (
+          <i className="psp-mine">
+            {captain && <Crown size={12} strokeWidth={3} aria-label={zh ? "队长" : "Captain"} />}
+            <span>{zh ? "你" : "You"}</span>
+          </i>
+        )}
         <span className="psp-side-name">
           {/* (on a phone the colour says it: "Red team" and "You" don't fit beside each other) */}
           {big ? teamName(team, zh) : teamShort(team, zh)}
-          {mine === team && (
-            <i className="psp-mine" data-captain={captain || undefined}>
-              {captain && <Crown size={12} strokeWidth={3} aria-label={zh ? "队长" : "Captain"} />}
-              <span>{zh ? "你" : "You"}</span>
-            </i>
-          )}
           {names?.[team] && <small>{names[team]}</small>}
         </span>
-        <b className="tabular" aria-label={zh ? `还差 ${left} 个` : `${left} to go`}>
+        <b key={left} className="tabular" aria-label={zh ? `还差 ${left} 个` : `${left} to go`}>
           {left}
         </b>
         <span className="psp-pips" aria-hidden="true">
@@ -47,13 +50,39 @@ export function Score({ zh, waiting, first, turn, names, mine, captain, between,
   );
 }
 
-/** The clue in the air: the word, how many, how many guesses that still allows. */
-export function Clue({ turn, left, zh }: { turn: Turn; left?: number; zh: boolean }) {
+/** Dots and dashes, as a strip of tape has them. */
+function Morse({ word }: { word: string }) {
+  let x = 0;
+  const bits = [...morse(word)].flatMap((c, k) => {
+    const w = c === "-" ? 9 : 3;
+    if (c === " ") return ((x += 5), []);
+    x += w + 3;
+    return [<rect key={k} x={x - w - 3} width={w} height={3} rx={1.5} />];
+  });
   return (
-    <p className="psp-clue" data-team={turn.team} key={`${turn.word}${turn.n}`}>
-      <strong>{turn.word || (zh ? "口头说的暗号" : "Said out loud")}</strong>
+    <svg className="psp-morse" viewBox={`0 0 ${Math.max(1, x - 3)} 3`} width={Math.max(1, x - 3)} height={3} aria-hidden="true">
+      {bits}
+    </svg>
+  );
+}
+
+/** The clue in the air, off the telegraph a letter at a time: the word, how many, how many guesses that still allows. */
+export function Clue({ turn, left, zh }: { turn: Turn; left?: number; zh: boolean }) {
+  const word = turn.word || (zh ? "口头说的暗号" : "Said out loud");
+  const w = wideInk(word);
+  return (
+    <p className="psp-clue" data-team={turn.team} data-long={w > 5.9 || undefined} key={`${turn.word}${turn.n}`}>
+      <strong lang={isZh(word) ? "zh-CN" : "en"} style={{ "--w": w.toFixed(2) } as React.CSSProperties}>
+        {[...word].map((c, k) => (
+          <i key={k} style={{ "--k": k } as React.CSSProperties} data-blank={c === " " || undefined}>
+            {c}
+          </i>
+        ))}
+        {turn.word && <Morse word={turn.word} />}
+      </strong>
       <b className="tabular">{numberSays(turn.n)}</b>
-      {left !== undefined && <span>{turn.n <= 0 ? (zh ? "想翻几张翻几张" : "Turn as many as you like") : zh ? `还能翻 ${left} 张` : left === 1 ? "1 guess left" : `${left} guesses left`}</span>}
+      {/* (short of room it goes over two lines, at a space) */}
+      {left !== undefined && <span>{turn.n <= 0 ? (zh ? "敲几扇 都行" : "No limit") : zh ? `还能敲 ${left}\u00a0扇` : left === 1 ? "1\u00a0knock left" : `${left}\u00a0knocks left`}</span>}
     </p>
   );
 }
@@ -67,12 +96,12 @@ export function Count({ n, onChange, zh }: { n: number; onChange: (n: number) =>
     haptic(6);
   };
   return (
-    <div className="psp-count" role="group" aria-label={zh ? "几张牌" : "How many cards"}>
-      <button type="button" onClick={() => step(-1)} disabled={at <= 0} aria-label={zh ? "少一张" : "One fewer"}>
+    <div className="psp-count" role="group" aria-label={zh ? "几扇窗" : "How many windows"}>
+      <button type="button" onClick={() => step(-1)} disabled={at <= 0} aria-label={zh ? "少一扇" : "One fewer"}>
         <Minus size={18} aria-hidden="true" />
       </button>
       <output className="tabular" aria-label={n < 0 ? (zh ? "不限" : "Unlimited") : undefined}>{numberSays(n)}</output>
-      <button type="button" onClick={() => step(1)} disabled={at >= NUMBERS.length - 1} aria-label={zh ? "多一张" : "One more"}>
+      <button type="button" onClick={() => step(1)} disabled={at >= NUMBERS.length - 1} aria-label={zh ? "多一扇" : "One more"}>
         <Plus size={18} aria-hidden="true" />
       </button>
     </div>
@@ -117,7 +146,7 @@ export function Clues({ turns, words, owners, zh, brief }: { turns: Turn[]; word
       {best && (
         <div className="psp-best" data-team={best.team}>
           <span>{zh ? "最神暗号" : "Clue of the night"}</span>
-          <strong>
+          <strong style={{ "--w": wideInk(best.word || (zh ? "（口头说的）" : "(said out loud)")).toFixed(2) } as React.CSSProperties}>
             {best.word || (zh ? "（口头说的）" : "(said out loud)")} <b className="tabular">{numberSays(best.n)}</b>
           </strong>
           <small>{zh ? `一次带出 ${best.hits.length} 个：${best.hits.map((i) => words[i]).join("、")}` : `${best.hits.length} at once: ${best.hits.map((i) => words[i]).join(", ")}`}</small>
@@ -152,6 +181,45 @@ export function Clues({ turns, words, owners, zh, brief }: { turns: Turn[]; word
         </ol>
       )}
     </section>
+  );
+}
+
+/** Over the end of a game: what tonight's operation was called. */
+export const Op = ({ words, night, zh }: { words: readonly string[]; night?: boolean; zh: boolean }) => {
+  const name = operation(words, night);
+  return <p className="psp-op">{zh ? `行动「${name.zh}」` : `Operation ${name.en}`}</p>;
+};
+
+const MEDALS = {
+  caller: { icon: Crown, zh: "最神队长", en: "Captain of the night", says: (n: number, zh: boolean) => (zh ? `一条暗号带出 ${n} 个` : `${n} agents with one clue`) },
+  ears: { icon: Ear, zh: "顺风耳", en: "Sharpest ears", says: (n: number, zh: boolean) => (zh ? `敲对了 ${n} 扇窗` : `${n} right windows`) },
+  killer: { icon: Skull, zh: "惊动刺客", en: "Met the assassin", says: (_: number, zh: boolean) => (zh ? "胆子最大" : "Nerves of steel") },
+  doors: { icon: DoorClosed, zh: "专敲错门", en: "Wrong door, again", says: (n: number, zh: boolean) => (zh ? `敲错了 ${n} 次` : `${n} wrong knocks`) },
+} as const;
+/** Who did what best, once it is over. */
+export function Medals({ medals, zh, face }: { medals?: readonly Medal[]; zh: boolean; /** somebody's face and name */ face: (id: string) => ReactNode }) {
+  const real = (medals ?? []).filter((m) => m.who.some((id) => face(id)));
+  if (!real.length) return null;
+  return (
+    <ul className="psp-medals">
+      {real.map((m) => {
+        const { icon: Icon, says, ...name } = MEDALS[m.what];
+        return (
+          <li key={m.what} data-medal={m.what}>
+            <Icon size={18} aria-hidden="true" />
+            <span>
+              <b>{name[zh ? "zh" : "en"]}</b>
+              <small>{says(m.n, zh)}</small>
+            </span>
+            <span className="psp-medal-who">
+              {m.who.slice(0, 4).map((id) => (
+                <span key={id}>{face(id)}</span>
+              ))}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

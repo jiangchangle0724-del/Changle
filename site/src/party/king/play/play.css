@@ -225,6 +225,13 @@
   visibility: hidden;
 }
 
+/* (the record player takes all the room the bars leave, as it does in its own game: party/tune/shelf.css, which isn't loaded here. On a phone
+   lying on its side the four titles had a third of it, and lay over each other) */
+.kp-frame.game-screen > .game-body:has(> .tb)::before,
+.kp-frame.game-screen > .game-body:has(> .tb)::after {
+  display: none;
+}
+
 /* (a small phone: the arrow and the language beside it leave the name less room than the court's bar has) */
 @media (max-width: 374px) {
   .kp-frame .bi-title > :first-child {

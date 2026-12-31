@@ -4,7 +4,7 @@
  * a civilian, or the assassin. Only the captains (队长) know who.
  * Pure: everything that happens comes in as an argument, chance too (`rand`, 0 to 1).
  */
-import { PASS_WORDS, SAME } from "../../data/passphrase";
+import { EXTRAS, MORE_SOUNDS, PASS_WORDS, SAME, type Extra } from "../../data/passphrase";
 import { waysOf } from "../../data/pinyin";
 import type { Lang } from "../../i18n";
 
@@ -25,8 +25,6 @@ export const MOST = 9;
 export const ANY = -1;
 /** the numbers in the order the buttons go through them */
 export const NUMBERS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, ANY];
-/** with Vancouver's words mixed in: this many of the twenty-five */
-export const VAN = 8;
 
 export type Trouble = "empty" | "words" | "same" | "inside" | "letter" | "talk" | "sound" | "long";
 /** What is the matter with a clue, and the word it is about. `sure`: against the rules, no question; otherwise the other captain decides. */
@@ -43,6 +41,8 @@ export type Table = {
   lang: WordLang;
   /** one team against nobody: the captain covers an enemy agent after every turn */
   coop: boolean;
+  /** 午夜场: the grown-ups' words (the building is a motel then) */
+  night?: true;
   words: string[];
   key: Owner[];
   up: boolean[];
@@ -86,12 +86,23 @@ const FORMS = "foot feet|goose geese|mouse mice|tooth teeth|man men|woman women|
   .map((l) => l.split(" "));
 const kin = (a: string, b: string) => root(a) === root(b) || FORMS.some((f) => f.includes(a) && f.includes(b));
 const sameThing = (a: string, b: string) => SAME.has(`${a}|${b.toLowerCase()}`) || SAME.has(`${b}|${a.toLowerCase()}`);
+/** the readings data/pinyin.ts hasn't got, by character */
+let more: Map<string, string[]> | null = null;
+function readings(c: string): readonly string[] {
+  if (!more) {
+    more = new Map();
+    for (const [, syllable, chars] of MORE_SOUNDS.matchAll(/([a-z]+)([^a-z]+)/g)) for (const x of chars) more.set(x, [...(more.get(x) ?? []), syllable]);
+  }
+  const known = waysOf(c);
+  const rest = more.get(c);
+  return rest ? [...known, ...rest] : known;
+}
 /** Read out, one is in the other: 平锅 for 苹果. Only for two characters or more (one syllable is shared by half the language). */
 function soundsIn(word: string, clue: string): boolean {
   const w = [...word];
   const c = [...clue];
   if (w.length < 2 || c.length < w.length) return false;
-  for (let at = 0; at + w.length <= c.length; at++) if (w.every((x, i) => waysOf(x).some((s) => waysOf(c[at + i]).includes(s)))) return true;
+  for (let at = 0; at + w.length <= c.length; at++) if (w.every((x, i) => readings(x).some((s) => readings(c[at + i]).includes(s)))) return true;
   return false;
 }
 
@@ -104,8 +115,16 @@ export function tooClose(a: string, b: string): boolean {
   return x.includes(y) || y.includes(x) || kin(x, y);
 }
 
-/** Twenty-five words: none too close to another, and none of the last few tables' while there are others. */
-export function dealWords(o: { lang: WordLang; van: boolean; recent: readonly string[]; rand: () => number }): string[] {
+/** How many of the 25 come from the packs somebody asked for: eight for one, three more for each other, never more than 16. */
+export const mixedIn = (packs: number) => (packs ? Math.min(16, 5 + 3 * packs) : 0);
+/** Only packs there are, each once (from a phone, or from a table opened before there were any). */
+export const extrasOf = (x: unknown): Extra[] => (Array.isArray(x) ? EXTRAS.filter((e) => x.includes(e)) : []);
+
+/**
+ * Twenty-five words: none too close to another, and none of the last few tables' while there are others. `extras`: the packs
+ * mixed in with the everyday words. `night`: the grown-ups' pack, and nothing but that.
+ */
+export function dealWords(o: { lang: WordLang; extras?: readonly Extra[]; night?: boolean; recent: readonly string[]; rand: () => number }): string[] {
   const out: string[] = [];
   const take = (list: readonly string[], n: number) => {
     const until = out.length + n;
@@ -116,9 +135,14 @@ export function dealWords(o: { lang: WordLang; van: boolean; recent: readonly st
   const flip = o.rand() < 0.5;
   const share: [Lang, number][] = o.lang === "mix" ? [["zh", flip ? 13 : 12], ["en", flip ? 12 : 13]] : [[o.lang, CARDS]];
   for (const [lang, n] of share) {
-    const van = o.van ? Math.round((VAN * n) / CARDS) : 0;
-    take(PASS_WORDS[lang].van, van);
-    take(PASS_WORDS[lang].all, n - van);
+    const all = out.length + n;
+    if (o.night) take(PASS_WORDS[lang].night, n);
+    else {
+      const packs = shuffled(extrasOf(o.extras), o.rand);
+      const some = Math.round((mixedIn(packs.length) * n) / CARDS);
+      packs.forEach((p, k) => take(PASS_WORDS[lang][p], Math.floor((some + k) / packs.length)));
+      take(PASS_WORDS[lang].all, all - out.length);
+    }
   }
   return shuffled(out, o.rand);
 }
@@ -160,10 +184,10 @@ export function troubleWith(clue: string, table: Pick<Table, "words" | "up">): P
 
 /* ------------------------------------------------------------------ the game */
 
-export function newTable(o: { words: string[]; lang: WordLang; coop: boolean; first?: Team; rand: () => number }): Table {
+export function newTable(o: { words: string[]; lang: WordLang; coop: boolean; night?: boolean; first?: Team; rand: () => number }): Table {
   const first = o.coop ? "red" : (o.first ?? (o.rand() < 0.5 ? "red" : "blue"));
   const pile: Owner[] = Array.from({ length: CARDS }, (_, i) => (i < FIRST ? first : i < FIRST + SECOND ? other(first) : i < CARDS - 1 ? "civil" : "killer"));
-  return { lang: o.lang, coop: o.coop, words: o.words, key: shuffled(pile, o.rand), up: Array(CARDS).fill(false), first, team: first, phase: "call", left: 0, gift: false, turns: [], winner: null, why: null, step: 0 };
+  return { lang: o.lang, coop: o.coop, ...(o.night && { night: true as const }), words: o.words, key: shuffled(pile, o.rand), up: Array(CARDS).fill(false), first, team: first, phase: "call", left: 0, gift: false, turns: [], winner: null, why: null, step: 0 };
 }
 
 /** How many of a team's agents nobody has found yet. */
@@ -302,6 +326,30 @@ export function bestCall(turns: readonly Turn[]): Turn | null {
   let best: Turn | null = null;
   for (const c of turns) if (!c.foul && c.hits.length > (best?.hits.length ?? 0)) best = c;
   return best;
+}
+
+/** What somebody has done with their finger, over a game: turned over one of ours, or somebody else's door, or the assassin's. */
+export type Knocks = { hit: number; miss: number; killer?: true };
+/** What people get at the end (`n`: how many): the captain of the best clue, the sharpest ears, the most wrong doors, whoever knocked at the assassin's. */
+export type Medal = { what: "caller" | "ears" | "doors" | "killer"; who: string[]; n: number };
+/** The medals of a game that is over, never more than one of a kind. A tie: all of them, unless that is half the room. */
+export function medals(o: { turns: readonly Turn[]; callers: Record<Team, string | null>; knocks: Record<string, Knocks> }): Medal[] {
+  const out: Medal[] = [];
+  const best = bestCall(o.turns);
+  const caller = best && o.callers[best.team];
+  if (best && caller && best.hits.length >= 2) out.push({ what: "caller", who: [caller], n: best.hits.length });
+  const most = (of: "hit" | "miss", least: number) => {
+    const n = Math.max(0, ...Object.values(o.knocks).map((k) => k[of]));
+    const who = Object.keys(o.knocks).filter((p) => o.knocks[p][of] === n);
+    return n >= least && who.length <= 2 ? { who, n } : null;
+  };
+  const ears = most("hit", 2);
+  if (ears) out.push({ what: "ears", ...ears });
+  const killer = Object.keys(o.knocks).filter((p) => o.knocks[p].killer);
+  if (killer.length) out.push({ what: "killer", who: killer, n: killer.length });
+  const doors = most("miss", 2);
+  if (doors) out.push({ what: "doors", ...doors });
+  return out;
 }
 
 /** People into two teams, as even as they come. `order` is a shuffle of them. */

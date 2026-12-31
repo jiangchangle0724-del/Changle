@@ -23,7 +23,7 @@ export const Cinema = forwardRef<HTMLDivElement, Pick<LapProps, "zh" | "top" | "
   }, [pages]);
   const now = pages ? awards.slice((page % pages) * rows, (page % pages) * rows + rows) : [];
   const wall = (rows ? panel.y - 8 : bottom) - roof - CORNICE;
-  const u = Math.max(0.5, Math.min(w / 372, wall / (alone ? 176 : top.length ? 186 : 90)));
+  const u = Math.max(0.5, Math.min(w / 372, wall / (alone ? 176 : top.length ? 190 : 90)));
   return (
     <div ref={ref} className="st-cinema" style={{ width: w, top: roof, height: bottom - roof, opacity: 0, "--u": `${u}px` } as CSSProperties}>
       <div className="st-winners" style={{ top: CORNICE, height: wall }}>

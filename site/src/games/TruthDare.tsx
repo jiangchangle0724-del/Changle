@@ -12,7 +12,7 @@ import { useBackCloses } from "../router";
 import { heldCounts } from "../split/held";
 import { heatFor, limitsOf, promptText, sayNo, saysNo, type Heat, type Limit } from "../data/truthDare";
 import { type Card, cardAt, dealsNow, deckSizes, grown, placesOf } from "../data/truthFestive";
-import { GUESTS, type Guest } from "../data/truthGuests";
+import { GUESTS, racedSays, type Guest } from "../data/truthGuests";
 import { fromOf } from "../data/truthWorld";
 import { TRUTH_FLIP_MS, type TruthShow, type TruthShown, type TruthTally } from "../shared/protocol";
 import { fairSeats, headStart } from "../shared/truthFair";
@@ -171,6 +171,8 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const cardGuest = phase === "card" && prompt && "guest" in prompt ? prompt.guest : undefined;
   const [show, setShow] = useState<Pick<TruthShow, "guest" | "at"> | null>(null);
   const [shown, setShown] = useState<TruthShown | undefined>();
+  /** ...and who won it, by name (猜歌名) */
+  const [raced, setRaced] = useState<{ win: string[]; lose: string[] } | undefined>();
   const guestStage = useRef<GuestHandle>(null);
   /** 来一段, between two spins: the list, and which one (it waits behind the list) */
   const [listing, setListing] = useState(false);
@@ -503,6 +505,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
     setKind(k);
     setShow(null);
     setShown(undefined);
+    setRaced(undefined);
     setDrawn((n) => n + 1);
     setSeen(false);
     setAsked(false);
@@ -917,7 +920,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
                 }
                 who={whom && { faces: whom.who.map((p) => <Dumpling color={colorOf(p.id)} wear={{ hat: p.h }} />), says: meantSays(whom, zh) }}
                 note={kind === "dare" && saysNo(own ? own.text : words.zh) ? tr(sayNo(own ? own.text : words.zh)) : undefined}
-                foot={cardGuest ? <GuestFoot guest={cardGuest} shown={shown} lang={lang} onAgain={() => lend()} /> : seconds !== null ? <TruthFuse key={drawn} seconds={seconds} lang={lang} /> : undefined}
+                foot={cardGuest ? <GuestFoot guest={cardGuest} shown={shown} out={raced && cardGuest.game === "tune" ? racedSays(cardGuest.how, raced, lang) : undefined} lang={lang} onAgain={() => lend()} /> : seconds !== null ? <TruthFuse key={drawn} seconds={seconds} lang={lang} /> : undefined}
               >
                 {kind === "secret" ? (
                   named ? (
@@ -970,10 +973,11 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
           aside={words ? asideOf(words.zh) : undefined}
           sound={sound}
           seed={show?.at ?? 0}
-          onOver={(how) => {
+          onOver={(how, by) => {
             setShow(null);
             setWant(null);
             setShown(how);
+            setRaced(by);
           }}
         />
       )}

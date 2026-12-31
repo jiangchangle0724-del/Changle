@@ -113,7 +113,7 @@ Steve：「感觉她的舞步不够真实，可以学一些kpop 或者其他舞�
 | 舞 | 从哪来 | 能怎么用 |
 | --- | --- | --- |
 | `idol`、`idolb` | Unity 日本的 Unity-Chan 舞台秀「Candy Rock Star」（偶像团舞，140 拍，三个舞者各四分钟）：[unity3d-jp/unitychan-crs](https://github.com/unity3d-jp/unitychan-crs)，用的是 `C86unitychan_001_SAK01_Final.fbx` 和手指的 `Hand_expression.fbx` | 套到别的人物身上，只按 Asset Store 的条款：做进自己的作品可以，**动作文件本身不能传出去**。所以 FBX、`own-*.bin.gz`、`*.take.npz` 都不进仓库、不进 GitHub 的附件，仓库里只有画好的片子 |
-| `sway` | 微软 [Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)（MIT）的 `f_dancing_affective`，另外还有 cool、silly、aggressive、neutral、sexy | MIT，随便用 |
+| `sway`、`silly`、`cool`、`fierce`、`calm`、`tender` | 微软 [Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)（MIT）的 `f_dancing_affective`、`silly`、`cool`、`aggressive`、`neutral`，`tender` 是 `m_dancing_sexy` 的前十六拍 | MIT，随便用 |
 
 ```sh
 export FILM_WORK=~/dj-film MOTION=$FILM_WORK/motion                       # 都在仓库外面

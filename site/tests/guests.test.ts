@@ -2,7 +2,8 @@
  * 真心话大冒险's dares played with a piece of another game (src/data/truthGuests.ts). Run with `npx tsx tests/guests.test.ts`
  *  1. The songs are ones 一起跳 lends (games/party-server/src/shared/act.ts), in its stage's colours and at their own speed, and none takes long.
  *  2. The cards: whole sentences in both languages, short enough for a card with a stage on it, and what each heat may ask.
- *  3. The drawings and the scenes: each has its card and what it needs, and every line of a scene can be read, said and heard.
+ *  3. The drawings and the scenes: each has its card and what it needs, and every line of a scene can be read, said and heard. The song races: each
+ *     card says whom, how many and what it costs, and what comes out of one is said in a line.
  *  4. What another phone names is one of them, or nothing.
  *  5. The site's pages may have 一起跳's page in a frame, and only there.
  */
@@ -14,7 +15,7 @@ import { DARES, limitsOf } from "../src/data/truthDare";
 import { FESTIVE, GUEST, WORLD } from "../src/data/truthFestive";
 import { FX, TUNES } from "../src/data/dramaFoley";
 import { isDress } from "../src/data/dramaSets";
-import { asKnown, DANCE_SONGS, DRAW_ASKS, followed, forAll, GUEST_DARES, guestOf, GUESTS, PLAYS, saysOf } from "../src/data/truthGuests";
+import { asKnown, DANCE_SONGS, DRAW_ASKS, followed, forAll, GUEST_DARES, guestOf, GUESTS, PLAYS, racedSays, saysOf } from "../src/data/truthGuests";
 import { SCRIPT_IDS, scriptOf } from "../src/data/truthPlays";
 
 let failed = 0;
@@ -62,7 +63,7 @@ ok(!GUEST_DARES.some((c) => /\d+\s*(秒|分钟|seconds?|minutes?)/.test(c.zh + c
 ok(!GUEST_DARES.some((c) => c.heat === 1 && limitsOf(c.zh, "dare").includes("touch")), "the mild ones touch nobody");
 for (const heat of [1, 2, 3] as const) {
   const kinds = new Set(GUEST_DARES.filter((c) => c.heat === heat).map((c) => c.guest.game));
-  ok(["dance", "draw", "act", "freeze", "crack"].every((k) => kinds.has(k as "dance")), `heat ${heat}: from several games (${[...kinds].join(", ")})`);
+  ok(["dance", "draw", "act", "tune", "freeze", "crack"].every((k) => kinds.has(k as "dance")), `heat ${heat}: from several games (${[...kinds].join(", ")})`);
 }
 ok(Object.values(GUESTS).every((g) => [g.name, g.brings, g.go, g.done].every((x) => x.zh && x.en)), "each game says its name, what it brings and what its button does, in both languages");
 
@@ -112,6 +113,20 @@ for (const id of ["faces", "duel"]) {
 const lent = GUEST_DARES.map((c) => c.guest);
 ok(lent.every((g) => Object.values(saysOf(g)).every((x) => !x || (x.zh && x.en))) && saysOf({ game: "draw", what: "look" }).won!.zh !== saysOf({ game: "draw", what: "word" }).won!.zh && saysOf({ game: "act", play: "duel" }).done.zh === PLAYS.duel.done!.zh, "each says how it went in its own words");
 ok(lent.every((g) => followed(g) === (g.game === "draw" || g.game === "act") && !(followed(g) && forAll(g))), "the other screens follow a drawing and a scene from the phone they're on");
+// (猜歌名)
+for (const how of ["solo", "duel", "all"] as const) {
+  const cards = cardsOf((g) => g.game === "tune" && g.how === how);
+  const says = how === "solo" ? /两首.*(认罚)/ : how === "duel" ? /^和(对面|左边|右边)的人抢答猜歌名，一共三首。/ : /^全桌抢答猜歌名，一共三首！/;
+  const en = how === "solo" ? /^(Name that tune! )?Three songs play\. (Get|Name) at least two/ : how === "duel" ? /^Race the person (across from you|on your (left|right)) to name three songs\. / : /^The whole table races to name three songs\. /;
+  ok(cards.length && cards.every((c) => says.test(c.zh) && en.test(c.en) && /penalty\.$/.test(c.en)), `songs, ${how}: whom, how many, and what it costs (${cards.length})`);
+}
+ok(cardsOf((g) => g.game === "tune" && g.how === "duel").filter((c) => c.heat === 3).every((c) => c.zh.includes("你输了，") && !/输的人/.test(c.zh) && c.en.includes("If you lose, ")), "at the extreme heat only whoever drew it pays");
+{
+  const out = (how: "solo" | "duel" | "all", win: string[], lose: string[]) => [racedSays(how, { win, lose }, "zh"), racedSays(how, { win, lose }, "en")].join(" | ");
+  ok(out("solo", ["A"], []) === " | ", "one alone: the usual words, two of three or not");
+  ok(out("duel", ["A"], ["B"]) === "A 赢了，B 输了！ | A won, B lost!" && out("duel", ["A", "B"], []) === "打平了！ | It's a tie!" && out("duel", [], ["A", "B"]) === "一首都没人猜出来！ | Nobody got a single one!", "two: who won and who lost, level, or neither knew any");
+  ok(out("all", ["A"], ["B", "C"]) === "没抢到：B、C | Didn't get one: B and C" && out("all", ["A"], ["B", "C", "D", "E"]) === "4\u00a0个人没抢到！ | 4 of you didn't get one!" && out("all", ["A", "B"], []) === "人人都抢到了！ | Everybody got one!", "everybody: whoever got none, by name while there are few");
+}
 
 // 4. what a phone may name
 ok(JSON.stringify(guestOf({ game: "dance", song: "song-gee", more: 1 })) === '{"game":"dance","song":"song-gee"}' && JSON.stringify(guestOf({ game: "crack", song: "x" })) === '{"game":"crack"}', "one of them, and nothing else that came with it");
@@ -133,6 +148,8 @@ ok(
     { game: "act" },
     { game: "act", play: "valueOf" },
     { game: "act", play: 3 },
+    { game: "tune" },
+    { game: "tune", how: "toString" },
   ].every((x) => guestOf(x) === null),
   "anything else is none",
 );

@@ -261,6 +261,11 @@
   font-size: var(--text-md);
   font-weight: 900;
 }
+/* (a line ends after a comma or between two words, not in the middle of 对面的人) */
+.td-guest-foot > p:lang(zh) {
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
 .td-guest-foot > .td-swap {
   flex: none;
 }
@@ -560,9 +565,9 @@
   --face: calc(min(76vw, 420px) / var(--cols) * 0.5);
   display: grid;
   grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-  align-content: center;
   gap: var(--space-2);
-  height: 100%;
+  /* (in the middle of the wall; a list longer than the wall starts at its top and scrolls) */
+  max-height: 100%;
   margin: 0;
   padding: 0;
   overflow-y: auto;
@@ -596,6 +601,8 @@
   white-space: nowrap;
 }
 .dg-board .cloche-content:has(.tg-draw-who) {
+  display: grid;
+  align-content: center;
   height: 100%;
 }
 /* the word and where it goes, when it isn't the board */
@@ -868,7 +875,8 @@
   border-radius: var(--r-field);
   background: color-mix(in oklab, var(--night) 66%, transparent);
   color: var(--marquee, #fff1c9);
-  font: 900 var(--text-2xl) / 1.2 var(--font-display);
+  /* (《最后一个饺子》 in one line on the narrowest phone) */
+  font: 900 min(var(--text-2xl), 7.8vw) / 1.2 var(--font-display);
   text-shadow: 0 0 22px color-mix(in oklab, var(--neon) 80%, transparent);
   text-wrap: balance;
 }
@@ -978,6 +986,10 @@
   grid-template-columns: repeat(auto-fit, minmax(74px, 96px));
   justify-content: center;
   gap: var(--space-2);
+}
+/* (a full table: closer together) */
+.tg-act-mates > div:has(> :nth-child(7)) {
+  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
 }
 .tg-act-mates button {
   display: grid;
@@ -1467,4 +1479,25 @@ html:lang(en) .tg-tvact .tvd-sub-say[data-long] {
   font-size: var(--text-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* ---------- 猜歌名, on one phone (TuneBit.tsx) ---------- */
+.tg-tune {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* ---------- 猜歌名, at a table: that game's own screen is up (RaceTable.tsx) ---------- */
+/* (the table goes out of sight and keeps its size: it's measured, and it's back in a minute) */
+.net-screen.is-truth.is-away {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  visibility: hidden;
+}
+.tvx.tvtd.is-away {
+  visibility: hidden;
 }

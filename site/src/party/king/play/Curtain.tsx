@@ -12,7 +12,7 @@ import "./play.css";
  * The curtain between the court and the game it borrows for a turn: red velvet from both sides, with what's on written
  * across it (the game's toy, its name, who plays); on the way back, only the crown. `tv`: inside the TV's picture.
  */
-export function Curtain({ at, game, who, going, lang, tv = false }: { at: Cloth; game: Play["game"]; /** who plays, in a line */ who?: ReactNode; /** to the other game, or back */ going: boolean; lang: Lang; tv?: boolean }) {
+export function Curtain({ at, game, who, going, lang, tv = false, back = <img className="kp-crown" src={crownPic} alt="" draggable={false} /> }: { /** what's on it on the way back */ back?: ReactNode; at: Cloth; game: Play["game"]; /** who plays, in a line */ who?: ReactNode; /** to the other game, or back */ going: boolean; lang: Lang; tv?: boolean }) {
   // (it comes on from the wings: where it starts has to be there before it moves)
   const ref = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState<Cloth>("open");
@@ -34,7 +34,7 @@ export function Curtain({ at, game, who, going, lang, tv = false }: { at: Cloth;
             {who && <span>{who}</span>}
           </>
         ) : (
-          <img className="kp-crown" src={crownPic} alt="" draggable={false} />
+          back
         )}
       </div>
     </div>
