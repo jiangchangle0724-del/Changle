@@ -1372,7 +1372,7 @@ try {
   await page.locator("li.rule-row").getByText(`TIM HORTONS · ${namedTim} 笔`, { exact: true }).waitFor();
   await screen(page, "rules-names-zh");
   await railLanguage(page, "English");
-  await title(page, "Rules and merchant names").waitFor();
+  await title(page, "Rules and names").waitFor();
   await ruleRow.click();
   assert.equal(await ruleTile("Shopping").getAttribute("aria-pressed"), "true");
   await screen(page, "rules-names-en");
@@ -2014,7 +2014,7 @@ try {
   await flow.getByRole("rowheader", { name: "2026 年 11 月", exact: true }).waitFor();
   // every month the overview shows, by its number: [money in, money out]
   const flowRows = await flow.locator("tbody tr").evaluateAll((rows) => rows.map((row) => [...row.children].map((cell) => (cell as HTMLElement).innerText)));
-  const flowByMonth = new Map(flowRows.map(([month, money, spent]) => [Number(/(\d+) 月/.exec(month!)![1]), [money!, spent!]]));
+  const flowByMonth = new Map(flowRows.map(([month, money, spent]) => [Number(/(\d+) 月/.exec(said(month!))![1]), [money!, spent!]]));
   assert.ok(flowByMonth.has(10) && flowByMonth.has(11));
   const reportButton = page.getByRole("button", { name: "年度报告", exact: true });
   assert.ok((await reportButton.boundingBox())!.height >= 44);
@@ -3118,7 +3118,7 @@ try {
     const screens = [
       ["import", "Import a statement"], ["budgets", "Budgets"], ["more", "More"], ["worth", "What you have"],
       ["devices", "Devices and activity"], ["erase", "Erase the vault"], ["sort", "Quick sort"],
-      ["goals", "Goals"], ["rules", "Rules and merchant names"], ["review", "Month in review"],
+      ["goals", "Goals"], ["rules", "Rules and names"], ["review", "Month in review"],
       ["overview", "Overview"], ["report", "Year report"], ["privacy", "Privacy and data"],
       ["feedback", "Send feedback"], ["survey", "Help us improve"], ["owner", "Owner"],
       ["doc-terms", "Terms and notices"], ["doc-privacy", "Terms and notices"], ["doc-disclaimers", "Terms and notices"],
