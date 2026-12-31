@@ -324,8 +324,9 @@ PCM chunks → player (AudioWorklet) → master gain → glue compressor → lim
   也不行"). On 暂停 the player is still watched: it plays by a finger's doing, the room goes on; by nobody's, it's held again.
   A video that stands isn't stopped once more, nor one that plays asked to, for the room's sake: that could undo a press
   made right then. `npx tsx scripts/dj_fingers.ts` presses hundreds of screens at once, their words and the room's late, and
-  must say none wrong (`phones`, `own`, `desk`; the page before this: 110 of 400). After any change to how `tube.ts` pauses
-  and plays, run it.
+  must say none wrong (`phones`, `own`, `desk`, `next`; the page before this: 110 of 400). After any change to how `tube.ts`
+  pauses and plays, run it. The stand-in players (`dj_tube.py`, `dj.test.ts`, this one) do what YouTube says of its own: a
+  cover asked to pause is paused, one sent to a place plays.
 - **One per page** (`useBooth.ts`): the speaker and the stand-in DJ (with what it has recorded)
   live as long as the page, not the screen showing them. When the host closes the booth and opens
   it again, the music comes back without another tap on the TV; a double tap on start makes one
@@ -778,7 +779,11 @@ soon as one is asked for.
   that was a black picture a tap didn't start (Dec 26). The word that Safari stopped it may come only after the player has
   said that it plays, with its sound on (the simulators show those few milliseconds; on a slow iPad they're longer): heard for
   the first time and stopped within 2.5 s with no finger on it is that too, not a song somebody paused (`firstAt`; till Dec 31
-  it stood black for six seconds then, and the room went on 暂停). A tap that only brings up the player's buttons has still let it
+  it stood black for six seconds then, and the room went on 暂停). Nothing but a finger starts a cover: YouTube's player
+  *plays* a cued video that's sent to a place, an iPad stops that, and it's the black picture again. So 暂停 and 播放 on a phone
+  leave it as it is, to start where it was to and not where the room's clock has got to over it, and a phone's jump only moves
+  where it'll start (`goTo`, cued anew). If it's black after all, its cover's back 2.5 s later (`COVER_MS`). A finger that
+  comes while the first song is still getting going, muted, is that tap already. A tap that only brings up the player's buttons has still let it
   play: 0.7 s later it's asked to. Another song put on meanwhile shows its own cover at once, without a try that would only
   stop too (`refused`), and an iPhone or iPad that stopped one today isn't tried again for 12 hours (`changle.dj.tap`).
   Till the tap the song's clock stands (`usePlace`).

@@ -17,7 +17,7 @@ import "./tip.css";
  * pictures say what to do; the first is done by the button, and then the next one lights up.
  */
 export function TipSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { ui, lang } = useStore();
+  const { lang } = useStore();
   const zh = lang === "zh";
   const [copied, setCopied] = useState(false);
   /** the site passed on: how that went, for a moment */
@@ -49,7 +49,7 @@ export function TipSheet({ open, onClose }: { open: boolean; onClose: () => void
   ];
   const [name, host] = TIP_EMAIL.split("@");
   return (
-    <Sheet open={open} onClose={onClose} title={ui("tipTitle")} gel="#ffb82e" art={<div className="tip-art" aria-hidden="true"><Art name="tip" set="hero" eager /></div>}>
+    <Sheet open={open} onClose={onClose} title={zh ? "请 Steve 喝一杯" : "Buy Steve a drink"} gel="#ffb82e" art={<div className="tip-art" aria-hidden="true"><Art name="tip" set="hero" eager /></div>}>
       <div className="tip">
         <p className="tip-body">{zh ? "网站免费，没有广告。玩得开心的话，请我喝一杯，多少都行。" : "No ads, no fees. If tonight was fun, buy me a drink. Any amount is lovely."}</p>
         {TIP_EMAIL ? (
@@ -66,7 +66,7 @@ export function TipSheet({ open, onClose }: { open: boolean; onClose: () => void
             </ol>
             <button type="button" className="tip-copy" onClick={() => void copy()}>
               <span>
-                <small>{ui("tipTo")}</small>
+                <small>{zh ? "转到这个邮箱" : "Send to"}</small>
                 <strong>
                   {name}
                   <wbr />@{host}
@@ -74,18 +74,18 @@ export function TipSheet({ open, onClose }: { open: boolean; onClose: () => void
               </span>
               <b>
                 {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
-                {copied ? ui("tipCopied") : ui("tipCopy")}
+                {copied ? (zh ? "复制好了" : "Copied") : zh ? "复制邮箱" : "Copy email"}
               </b>
               {copied && <Confetti className="tip-confetti" n={18} />}
               <Tick />
             </button>
-            {stuck && <input className="tip-by-hand" readOnly value={TIP_EMAIL} aria-label={ui("tipTo")} onFocus={(e) => e.target.select()} />}
+            {stuck && <input className="tip-by-hand" readOnly value={TIP_EMAIL} aria-label={zh ? "转到这个邮箱" : "Send to"} onFocus={(e) => e.target.select()} />}
             <p className="tip-next" role="status">
               {copied ? (zh ? "现在打开银行 App，粘贴就行。谢谢你！" : "Now open your bank app and paste. Thank you!") : stuck ? (zh ? "没复制成，从这里长按复制。" : "That didn't copy. Hold the address above to copy it.") : ""}
             </p>
           </>
         ) : (
-          <p className="hint">{ui("tipPending")}</p>
+          <p className="hint">{zh ? "收款邮箱还在设置，过几天再来。" : "The e-Transfer address is being set up. Check back soon."}</p>
         )}
         <button type="button" className="tip-share" onClick={() => void share()}>
           <Share2 aria-hidden="true" />

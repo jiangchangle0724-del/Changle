@@ -1,0 +1,6 @@
+/* 趁热打铁's words cast in metal: Ma Shan Zheng (OFL, beside this file), only the letters it needs (scripts/strike_font.py). */
+@font-face {
+  font-family: "Strike Brush";
+  src: url("./brush.woff2") format("woff2");
+  font-display: block;
+}

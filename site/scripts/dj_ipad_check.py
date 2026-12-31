@@ -78,9 +78,20 @@ with sync_playwright() as p:
     tv.wait_for_timeout(4000)
     ok(len([x for x in tv.evaluate("() => window.__yt.log") if x[1] in ("playVideo", "load")]) == n and state() == 5, "and nothing tried over and over behind it")
 
+    print("== a phone's 暂停 and 播放 while it waits (asked to go to where the room's clock is, YouTube's player would play its cover: stopped, black)")
+    tell(ben, "pause")
+    ok(until(lambda: deck(ben).get("paused"), 4000), "暂停")
+    seen = [(tv.wait_for_timeout(150), state())[1] for _ in range(10)]
+    ok(set(seen) == {5}, f"still its cover ({''.join(map(str, seen))})")
+    tell(ben, "play")
+    ok(until(lambda: not deck(ben).get("paused") and TAP in said(tv, ".dj-tube-note"), 5000), "播放: it asks for the tap again")
+    seen = [(tv.wait_for_timeout(150), state())[1] for _ in range(20)]
+    ok(2 not in seen and 1 not in seen and seen[-1] == 5, f"its cover all along, nothing tried ({' '.join(map(str, seen))})")
+
     print("== a finger on it, which only brings up YouTube's buttons")
     finger(tv, "buttons")
     ok(until(playing, 5000), "it plays all the same")
+    ok(yt(tv)["t"] < 4, f"from its start, however long it waited ({yt(tv)['t']:.1f} s)")
     ok(until(lambda: not said(tv, ".dj-tube-note") and not deck(ben).get("tap"), 5000), "nobody asks for a tap any more")
     right_place(tv, "the first song on")
     shot(tv, "ipad-2-plays")

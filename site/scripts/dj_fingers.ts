@@ -7,6 +7,7 @@
  *     phones   phones press 播放 and 暂停 in between
  *     desk     a computer's browser instead of an iPad
  *     own      the iPad stops and plays the video by itself in between: what people chose holds
+ *     next     songs end in the middle of it, and the next ones come on
  *
  * Takes 20 s (own: a minute). Not in CI: it goes by the clock, and a busy machine's isn't to be trusted.
  */
@@ -17,6 +18,7 @@ const SEED = Number(process.argv[3] ?? 1);
 const has = (x: string) => process.argv.slice(4).includes(x);
 const PHONES = has("phones");
 const OWN = has("own");
+const NEXT = has("next");
 const IOS = !has("desk");
 
 let r = SEED * 7919 + 13;
@@ -66,7 +68,13 @@ class Yt {
   }
   stop() {
     clearTimeout(this.pend);
-    if (this.state === 1 || this.state === 3) this.set(2);
+    if (this.state === 1 || this.state === 3 || this.state === 5) this.set(2);
+  }
+  /** the song's over (if it's on) */
+  end() {
+    if (this.state !== 1) return;
+    clearTimeout(this.pend);
+    this.set(0);
   }
   playVideo() {
     this.note("playVideo");
@@ -80,6 +88,7 @@ class Yt {
     this.later(() => {
       this.t = s;
       this.since = performance.now();
+      if (this.state === 5) this.play(false);
     });
   }
   mute() {
@@ -128,42 +137,57 @@ w.__tubeTapFirst = w.__tubeIos = IOS;
 /** One big screen and its room, `net` ms apart. */
 async function screen(k: number) {
   const net = between(15, 350);
-  const video = `v${String(k).padStart(10, "0")}`;
-  const at = Date.now();
+  const video = (n: number) => `v${String(k).padStart(6, "0")}-${String(n).padStart(3, "0")}`;
   const log: string[] = [];
   const say = (x: string) => log.push(`${clock()} ${x}`);
-  const s = { room: false, held: false, status: "" };
+  /** the room's 暂停 and its song; the same as the screen has heard of them */
+  const s = { room: false, held: false, song: 0, on: 0, status: "" };
   /** 播放 or 暂停 gets to the room, and what the room makes of it to the screen */
   const tell = (on: boolean, who: string) =>
     void setTimeout(() => {
       if (s.room === !on) return;
       s.room = !on;
       say(`room: ${s.room ? "暂停" : "播放"} (${who})`);
-      const now = s.room;
-      setTimeout(() => {
-        if (s.held === now) return;
-        s.held = now;
-        say(`the screen hears ${now ? "暂停" : "播放"}`);
-        if (now) tube.pause();
-        else tube.play(video, at, performance.now());
-      }, net);
+      hear();
     }, net);
+  /** the room as it is now gets to the screen, and to its player as TubePlayer.tsx passes it on */
+  const hear = () => {
+    const { room, song } = s;
+    setTimeout(() => {
+      if (s.held === room && s.on === song) return;
+      s.held = room;
+      s.on = song;
+      say(`the screen hears ${room ? "暂停" : "播放"}, song ${song}`);
+      if (room) tube.pause();
+      else tube.play(video(song), Date.now(), performance.now());
+    }, net);
+  };
   const tube: Tube = new Tube({
     now: () => Date.now(),
     status: (x) => void (s.status = x),
     timed() {},
     playing() {},
     blocked() {},
-    ended: () => void say("ENDED"),
-    next: () => null,
+    ended: (was) => {
+      say(`ended: ${was}`);
+      if (was !== video(s.on)) return;
+      const song = s.on;
+      setTimeout(() => {
+        if (s.song !== song) return;
+        s.song++;
+        say(`room: song ${s.song}`);
+        hear();
+      }, net);
+    },
+    next: (was) => (was === video(s.on) && !s.held ? video(s.on + 1) : null),
     bad: () => void say("BAD"),
-    hand: (on) => {
+    hand: (on, of) => {
       say(`hand ${on}`);
-      if (s.held === on) tell(on, "screen");
+      if (s.held === on && of === video(s.on)) tell(on, "screen");
     },
   });
   tube.attach({ appendChild() {} } as unknown as HTMLElement);
-  tube.play(video, at, performance.now());
+  tube.play(video(0), Date.now(), performance.now());
   await sleep(1);
   const yt = Yt.made!;
   /** a finger on the video, which the page sees a moment later; whether it plays now */
@@ -226,9 +250,22 @@ async function main() {
             x.say(`PHONE ${play ? "播放" : "暂停"}`);
             x.tell(play, "phone");
           } else on = x.press();
+          if (NEXT && rnd() < 0.4) {
+            const over = x.yt.state === 1;
+            await sleep(between(0, 300));
+            if (over) x.say("THE SONG ENDS");
+            x.yt.end();
+          }
           await sleep(rnd() < 0.6 ? between(60, 500) : between(500, 1600));
         }
-        await sleep(6000);
+        await sleep(NEXT ? 9000 : 6000);
+        if (NEXT) {
+          // (stopped as it was coming on, a song may stand under its cover instead of on 暂停. A finger that puts a song on in
+          // its last tenths of a second may still find the next one on 暂停: together, so 播放 does it)
+          const plays = x.yt.state === 1;
+          if (x.s.on !== x.s.song || x.s.held !== x.s.room || (plays ? x.s.room : !x.s.room && x.s.status !== "tap")) return bad("the room and the video part");
+          return x.tube.dispose();
+        }
         // (phones and fingers at once: whoever's last there, the room and the video agree)
         if (off(PHONES ? !x.s.room : on)) return bad(PHONES ? "the room and the video part" : `the last finger put it ${on ? "on" : "off"}`);
       }
@@ -236,7 +273,7 @@ async function main() {
       x.tube.dispose();
     }),
   );
-  console.log(`${N} screens${PHONES ? ", phones too" : ""}${OWN ? ", stopped and played by themselves too" : ""}${IOS ? "" : ", in a computer's browser"}: ${wrong || "none"} wrong`);
+  console.log(`${N} screens${PHONES ? ", phones too" : ""}${OWN ? ", stopped and played by themselves too" : ""}${IOS ? "" : ", in a computer's browser"}${NEXT ? ", songs ending in between" : ""}: ${wrong || "none"} wrong`);
   process.exit(wrong ? 1 : 0);
 }
 void main();

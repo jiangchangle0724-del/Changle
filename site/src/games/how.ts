@@ -125,6 +125,16 @@ export const HOW: Record<GameId, { how: T; custom?: T; family?: T }> = {
       "Two teams with the phone in the middle, and a fuse burning on it. Say your answer out loud and slap the phone to send the fuse over, or slap a name and only that person may answer. You get ten seconds, then less every time, down to four. If it burns out on your side, you lose the round. Three kinds of card: Last Letter, Word Chain (rainbow, bow tie) and Initials, where you make a sentence from the letters. If an answer sounds wrong, stop the fuse and let everybody decide. Best of three, and the losing team takes the penalty.",
     ),
   },
+  strike: {
+    how: t(
+      "一条石道，两头各一座炉子。按住屏幕，从你的炉口往外打烧红的铁珠，把「天」「地」两块铁饼撞进对面的炉子。打空了就松手，从火里舀；等珠子烧白了再打，又快又重。五种玩法：抢天地、推磨、点灯，还有两边联手的打年兽和五行。一个人打学徒，两个人一部手机面对面，每人有手机就开一桌，最多 8 对 8，空着的炉口有人补上。输的那边一人一口。",
+      "A stone lane with a forge at each end. Hold the screen to fire red-hot beads from your spout and knock two lumps of iron, Heaven and Earth, into the other fire. Empty? Let go to scoop more, and wait until they glow white: they fly faster and hit harder. Five ways to play: Duel, Mill and Lamps, plus Nian and Five, where both ends work together. Take on the apprentice alone, share one phone face to face, or open a table with a phone each, up to 8 v 8. The house plays the empty spouts. The losing side takes a sip each.",
+    ),
+    custom: t(
+      "一条石道，两头各一座炉子。按住屏幕，从你的炉口往外打烧红的铁珠，把「天」「地」两块铁饼撞进对面的炉子。打空了就松手，从火里舀；等珠子烧白了再打，又快又重。五种玩法：抢天地、推磨、点灯，还有两边联手的打年兽和五行。一个人打学徒，两个人一部手机面对面，每人有手机就开一桌，最多 8 对 8，空着的炉口有人补上。输的那边全队受罚。",
+      "A stone lane with a forge at each end. Hold the screen to fire red-hot beads from your spout and knock two lumps of iron, Heaven and Earth, into the other fire. Empty? Let go to scoop more, and wait until they glow white: they fly faster and hit harder. Five ways to play: Duel, Mill and Lamps, plus Nian and Five, where both ends work together. Take on the apprentice alone, share one phone face to face, or open a table with a phone each, up to 8 v 8. The house plays the empty spouts. The losing side takes the penalty.",
+    ),
+  },
   topoff: {
     how: t(
       "手机就是一杯满满的水。躺在垫子上，把它平放在额头，手拿开，听到「起！」就站起来，仰着头走到终点。歪了就洒，越歪越快；手一扶、手机一掉，这趟白走。到了把手机一斜，剩下的倒进自己队的桶里，桶更满的队赢，输的队一人一口。一部手机接力就能玩，每人有手机就两队同时走。一个人也能破自己的纪录。",

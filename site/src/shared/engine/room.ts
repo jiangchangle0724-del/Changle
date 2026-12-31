@@ -11,6 +11,7 @@ import {
   FIRE_SAYS,
   THROWS,
   REACTIONS,
+  seatsAt,
   type Action,
   type ErrorCode,
   type Fx,
@@ -226,6 +227,11 @@ export class RoomEngine {
     if (d.game && !GAMES[d.game.id as GameId]) d.game = null;
   }
 
+  /** How many may sit down, with what is on the table or at its front. */
+  private get chairs() {
+    return seatsAt(this.d.game?.id ?? ONLINE_GAMES[this.d.front]);
+  }
+
   /** The colours of everyone at the table but this one. */
   private colorsBut(pid: string) {
     return this.d.seats.flatMap((s) => (s.id !== pid && s.c !== undefined ? [s.c] : []));
@@ -290,7 +296,7 @@ export class RoomEngine {
     let seat = d.seats.find((s) => s.id === pid);
     let back = false;
     if (!seat) {
-      if (d.seats.length >= MAX_SEATS) return "full";
+      if (d.seats.length >= this.chairs) return "full";
       seat = { id: pid, name: uniqueName(d.seats, pid, name), on: true, at: now };
       this.playing = true;
       if (who) Object.assign(seat, { uid: who.uid, av: who.av, ac: who.ac, fg: who.fg ?? 0, fr: who.fr });
@@ -1184,7 +1190,7 @@ export class RoomEngine {
       online: this.onlineCount(),
       host: hostSeat?.name ?? "",
       game: d.game?.id ?? null,
-      full: d.seats.length >= MAX_SEATS,
+      full: d.seats.length >= this.chairs,
       screens: d.screens ?? 0,
       ...(this.gameDef()?.def.out ? { out: this.h.now() - d.touched } : {}),
       table: d.seats.map((s) => ({ c: s.c ?? 0, on: s.on, ...(s.h ? { h: s.h } : {}), ...(s.id === d.host ? { host: true } : {}) })),

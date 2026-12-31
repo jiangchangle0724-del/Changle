@@ -20,6 +20,7 @@ const Spill = lazy(() => import("./party/spill/Spill").then((m) => ({ default: m
 const InTheShot = lazy(() => import("./party/shot/InTheShot").then((m) => ({ default: m.InTheShot })));
 const SayNext = lazy(() => import("./party/saynext/SayNext").then((m) => ({ default: m.SayNext })));
 const TopOff = lazy(() => import("./party/topoff/TopOff").then((m) => ({ default: m.TopOff })));
+const Strike = lazy(() => import("./party/strike/Strike").then((m) => ({ default: m.Strike })));
 const Crack = lazy(() => import("./party/crack/Crack").then((m) => ({ default: m.Crack })));
 const Passphrase = lazy(() => import("./party/passphrase/Passphrase").then((m) => ({ default: m.Passphrase })));
 const PassphraseKey = lazy(() => import("./party/passphrase/KeyPage").then((m) => ({ default: m.KeyPage })));
@@ -115,6 +116,8 @@ export function Screen({ route }: { route: Route }) {
         return <SayNext onBack={back} />;
       case "topoff":
         return <TopOff onBack={back} />;
+      case "strike":
+        return <Strike onBack={back} />;
       case "crack":
         return <Crack onBack={back} />;
       case "passphrase":

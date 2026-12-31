@@ -1492,6 +1492,10 @@ class FakeYt {
   }
   seekTo(s: number) {
     this.t = s;
+    // (YouTube's words: it plays from there, unless it was paused; a cover too. Not let, it's a stopped, black picture)
+    if (this.state !== 5) return;
+    this.go(false);
+    if (this.state === 5) this.set(2);
   }
   mute() {
     this.muted = true;
@@ -2003,6 +2007,58 @@ await test("tube: a slow iPad, whose player's words come late (Dec 31): stopped 
   ok(p.state === 1 && t.status === "playing" && !hands(), `a finger on a video that stood still plays it, and doesn't pause the room (${hands()})`);
   t.dispose();
   FakeYt.conf.wordMs = 0;
+  delete gw.__tubeTapFirst;
+  delete gw.__tubeIos;
+  FakeYt.conf.sound = true;
+});
+
+await test("tube: the first song's cover on an iPad, and what else happens while it waits (Dec 31): 暂停, 播放 and a jump on a phone leave it a cover, it starts where it was to, a black picture gets its cover back; tapped early, it goes on", async () => {
+  gw.__tubeTapFirst = gw.__tubeIos = true;
+  FakeYt.conf.sound = false;
+  const yt = "ffffffffff6";
+  const { t, said } = tvTube();
+  const at = Date.now();
+  t.play(yt, at, performance.now());
+  ok(await until(() => t.status === "tap", 4000), "a tap's wanted");
+  const p = FakeYt.last!;
+  ok(await until(() => p.state === 5, 500), "under its cover");
+  // a phone's 暂停 and 播放 half a minute on, as TubePlayer passes them: the room's start moves by the time it was paused
+  t.pause();
+  await sleep(100);
+  t.play(yt, at - 30_000, performance.now() - 30_000);
+  t.goTo(yt, 30, 2.5, false);
+  ok((await until(() => t.status === "tap" && p.state === 5, 800)) && p.t === 0, `播放: its cover still, at its start, not at 0:30 (${p.state}, ${p.t})`);
+  await sleep(300);
+  ok(p.state === 5, "and it stays one");
+  t.goTo(yt, 75, 0.8, true);
+  ok((await until(() => p.state === 5, 500)) && p.t === 75, `a phone's jump: the cover, to start there (${p.state}, ${p.t})`);
+  // something played it, and the browser stopped that
+  (p as unknown as { set(n: number): void }).set(2);
+  ok(await until(() => p.state === 5, 4000), "a stopped, black picture: its cover's back by itself");
+  ok(p.t === 75, `and starts at the same place (${p.t})`);
+  p.tap();
+  t.touched();
+  ok((await until(() => said.includes(`playing:${yt}`), 1500)) && p.t >= 75 && p.t < 77, `tapped: from there (${p.t.toFixed(1)} s)`);
+  t.dispose();
+  try {
+    localStorage.removeItem("changle.dj.tap");
+  } catch {
+    /* none here */
+  }
+  // tapped while it's still getting going, muted: that was the tap
+  FakeYt.conf.bufferMs = 400;
+  const b = tvTube();
+  b.t.play("ffffffffff7", Date.now(), performance.now());
+  await until(() => FakeYt.last !== p && FakeYt.last!.state === 3, 1500);
+  const q = FakeYt.last!;
+  await sleep(100);
+  (q as unknown as { halt(): void }).halt();
+  q.activated = true;
+  (q as unknown as { set(n: number): void }).set(2);
+  b.t.touched();
+  ok((await until(() => b.said.includes("playing:ffffffffff7"), 3000)) && !b.said.includes("blocked:ffffffffff7"), `tapped too early, which stopped it: it goes on and is heard, no second tap (${b.said.join(" ")})`);
+  b.t.dispose();
+  FakeYt.conf.bufferMs = 60;
   delete gw.__tubeTapFirst;
   delete gw.__tubeIos;
   FakeYt.conf.sound = true;

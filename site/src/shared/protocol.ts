@@ -27,6 +27,7 @@ import type { Awards as ShotAwards, Pic as ShotPic, Spot as ShotSpot, Standing a
 import type { Awards as SaynextAwards, Kind as SaynextKind, Side as SaynextSide, Table as SaynextTable } from "./saynext/rules";
 import type { Awards as TopoffAwards, Glass, Pose as TopoffPose, Side as TopoffSide, Trip as TopoffTrip } from "./topoff/rules";
 import type { StraightFaceView } from "./straightface/types";
+import type { Best as StrikeBest, Outcome as StrikeOutcome, StrikeMode, StrikeSide } from "./strike/rules";
 import type { Feel, Style } from "./loud";
 import type { Hat } from "./looks";
 import type { Season } from "./season";
@@ -35,6 +36,8 @@ import type { EveHas, EveSong, EveStep, EveView } from "./eve";
 export const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/;
 export const MAX_SEATS = 15;
+/** Chairs with this game on the table, or at its front: 趁热打铁 is eight a side, a phone each. */
+export const seatsAt = (game: string | null | undefined) => (game === "strike" ? 16 : MAX_SEATS);
 
 export type GameId =
   | "truth"
@@ -65,12 +68,13 @@ export type GameId =
   | "saynext"
   | "shot"
   | "dance"
-  | "hangon";
+  | "hangon"
+  | "strike";
 /**
  * Every game, in the same spectrum order as the front door's board. New games that aren't on the
  * board yet go on the end (a table's `front` is an index into this list).
  */
-export const ONLINE_GAMES: GameId[] = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon", "passphrase", "spill", "crack", "topoff", "saynext", "shot"];
+export const ONLINE_GAMES: GameId[] = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon", "passphrase", "spill", "crack", "topoff", "saynext", "shot", "strike"];
 export const ONLINE_MIN: Record<GameId, number> = {
   truth: 2,
   drama: 1,
@@ -101,6 +105,7 @@ export const ONLINE_MIN: Record<GameId, number> = {
   shot: 4,
   dance: 1,
   hangon: 1,
+  strike: 1,
 };
 
 export type PenaltyKind = "sip" | "two" | "full" | "everyone" | "safe";
@@ -448,6 +453,29 @@ export type SpillView = {
   wins: Record<string, number>;
   champions: string[];
   nextAt: number;
+};
+
+/** 趁热打铁: every phone runs the table by itself (party/strike); this is who stands where, and which phone hands the hands round. */
+export type StrikeView = {
+  id: "strike";
+  phase: "ready" | "play" | "end";
+  mode: StrikeMode;
+  /** how well the house plays (0 to 2), does the weather turn, spouts at each end at least */
+  who: number;
+  sky: boolean;
+  many: number;
+  sides: Record<string, StrikeSide>;
+  /** spouts at each end */
+  n: number;
+  /** the match on now, or just over: the 2n places, gold first, null where the house stands; `at`: when its clock starts (the table's) */
+  match: { round: number; seed: number; at: number; lead: number; men: (string | null)[] } | null;
+  /** this phone's or screen's own number, and whose each number is ("" for a screen, or somebody who has left) */
+  line: number;
+  lines: string[];
+  hub: string;
+  term: number;
+  result: (StrikeOutcome & { best: { k: StrikeBest; i: number; v: number }[] }) | null;
+  wins: { gold: number; jade: number; both: number };
 };
 
 /** 接头暗号 */
@@ -1728,6 +1756,7 @@ export type GameView =
   | UndercoverView
   | PassphraseView
   | SpillView
+  | StrikeView
   | CrackView
   | TopoffView
   | SaynextView

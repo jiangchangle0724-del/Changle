@@ -25,6 +25,7 @@ export const HINTS: Partial<Record<GameId, T>> = {
   passphrase: t("手机放桌子中间，分两队，队长扫码看底牌", "The phone goes in the middle. Captains scan for the key"),
   shot: t("先清空地上，只横着走，离楼梯远一点", "Clear the floor. Go sideways, and keep away from stairs"),
   saynext: t("手机放中间，两队坐两边，大声说", "The phone in the middle, a team on each side, out loud"),
+  strike: t("一个人打学徒，两个人面对面，人多就各用各的手机", "Alone, or two of you face to face. More people: a phone each"),
   topoff: t("一部手机两队接力，一个人也能破纪录", "One phone, two teams in turns. Or just you and your record"),
   crack: t("手机立在桌上看着两个人，其他人来逗", "The phone watches two of you. Everyone else is ridiculous"),
   spill: t("只有一部手机就玩传碗：音乐停在谁手里就是谁", "One phone: pass the bowl until the music stops"),
