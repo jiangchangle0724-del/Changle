@@ -53,6 +53,7 @@ export function NetFrame({
   dock = true,
   follow = true,
   tv = false,
+  ending = false,
   parting,
 }: {
   title?: T;
@@ -67,6 +68,8 @@ export function NetFrame({
   follow?: boolean;
   /** the lobby: 投到电视 has a button of its own beside the people (Steve 2026-11-18) */
   tv?: boolean;
+  /** the game is over, but its last moment is still on the screen (接头暗号: who was behind the last window): 换个游戏 waits for it, and gives nothing away */
+  ending?: boolean;
   /** the host on the way out of a game: what it still has for them to do first, given a way to close the sheet it is in (最佳称号: the group photo) */
   parting?: (close: () => void) => ReactNode;
 }) {
@@ -174,7 +177,7 @@ export function NetFrame({
           {children}
         </div>
         {/* (你画我猜 has its own way back to the table on its last screen) */}
-        {dock && <ReactionDock more={more} next={isHost && !bigScreen && gid !== "draw" && isOver(room?.game) ? <NextDish /> : undefined} onLoud={() => setLoud(true)} />}
+        {dock && <ReactionDock more={more} next={isHost && !bigScreen && !ending && gid !== "draw" && isOver(room?.game) ? <NextDish /> : undefined} onLoud={() => setLoud(true)} />}
         {/* on a phone: the browser's bars can go. Said in the lobby, while everybody waits; in the game to whoever comes straight into one */}
         {(gid || tv) && !bigScreen && <ScreenHints lang={lang} onMore={() => setBigger(true)} />}
       </div>

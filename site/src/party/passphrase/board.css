@@ -38,11 +38,15 @@
   --edge-y: 10px;
   --edge-x: 10px;
   --out: 10px;
-  --rest: calc(var(--base, 328px) + var(--more, 0px) + 2 * var(--edge-y));
+  --rest: calc(var(--base, 328px) + var(--more, 0px) - var(--less, 0px) + 2 * var(--edge-y));
+  /* 干杯 and the rest under it, with the gap over them */
+  --dock: 56px;
   --row: clamp(var(--low, 42px), calc((100vh - var(--safe-top) - var(--safe-bottom) - var(--rest) - var(--top, 0px) - 4 * var(--gap)) / 5), var(--high, 96px));
   --frame: color-mix(in oklab, var(--color-raised) 72%, var(--color-bg));
   --fr: 2px;
   --sill: 3px;
+  /* a window that has just been opened comes this much closer, and stays inside the building (scene.css) */
+  --near: 1.5;
   position: relative;
   z-index: 1;
   width: calc(100% + 2 * var(--out));
@@ -108,13 +112,18 @@
 /* ------------------------------------------------------------------ a window */
 .psp-card {
   position: relative;
+  z-index: 0;
   display: block;
   min-width: 0;
   height: var(--row);
   padding: 0;
   color: var(--color-bg);
   container-type: inline-size;
-  transition: transform var(--dur-enter) var(--ease-out);
+  transform-origin: calc(var(--col) * 25%) calc(var(--floor) * 25%);
+  /* (a window that came closer is in front of its neighbours until it is back) */
+  transition:
+    transform var(--dur-enter) var(--ease-out),
+    z-index 0s linear var(--dur-enter);
 }
 /* the frame, and the sill under it */
 .psp-card::before {
@@ -625,16 +634,35 @@ button.psp-card:active {
 .game-screen:not(.has-actions) .psp-board {
   --more: -78px;
 }
-/* a line over the game (the big screen has no sound yet, this phone has to be tapped for it): the cards make room for it */
+/* a line over the game (the big screen has no sound yet, this phone has to be tapped for it; it only watches): the windows make room for it */
+.net-screen:has(> :is(.net-banner, .watch-strip)) .psp-board {
+  --top: calc(var(--over, 0px) + var(--watch, 0px));
+}
 .net-screen:has(> .net-banner) .psp-board {
-  --top: 49px;
+  --over: 49px;
 }
 .net-screen:has(> .net-banner > .net-banner-btn) .psp-board {
-  --top: 70px;
+  --over: 70px;
+}
+/* (only a host who watches has that one: the others' phones show what the television does) */
+.net-screen:has(.psp-foot) > .watch-strip {
+  padding-block: 3px;
+  font-size: var(--text-xs);
+  line-height: 1.3;
+}
+.net-screen:has(> .watch-strip) .psp-board {
+  --watch: 62px;
+}
+.net-screen:lang(en):has(> .watch-strip) .psp-board {
+  --watch: 78px;
 }
 @media (max-width: 359px) {
-  .net-screen:has(> .net-banner:not(:has(> .net-banner-btn)):lang(en)) .psp-board {
-    --top: 68px;
+  /* (in English it is two lines there) */
+  .net-screen:lang(en):has(> .net-banner) .psp-board {
+    --over: 68px;
+  }
+  .net-screen:lang(en):has(> .net-banner > .net-banner-btn) .psp-board {
+    --over: 70px;
   }
 }
 /* (the frame would put the game in the middle of whatever is left, and the cards go up and down with it) */
@@ -653,29 +681,28 @@ button.psp-card:active {
   min-width: 0;
   padding-block: 5px;
 }
-/* (short of room, it is the count that gives way: the word is what everybody is waiting for) */
 .psp-foot .psp-clue > * {
   flex: none;
 }
-.psp-foot .psp-clue :is(strong, span) {
-  overflow: hidden;
-  white-space: nowrap;
-}
-.psp-foot .psp-clue span {
-  text-overflow: ellipsis;
-}
-/* (a long word is smaller, and all of it is there) */
+/* (a long word is smaller, and all of it is there: beside the paper's edges, the number and what is left, or without that) */
 .psp-foot .psp-clue strong {
   padding-inline: 1px;
-  font-size: min(var(--text-xl), calc((100vw - 126px) / var(--w)));
-}
-.psp-foot .psp-clue strong {
-  max-width: calc(100% - 34px - var(--space-3));
   padding-bottom: 6px;
+  font-size: min(var(--text-xl), calc((100cqi - 162px) / var(--w)));
+  white-space: nowrap;
+}
+.psp-foot .psp-clue[data-long] strong {
+  font-size: min(var(--text-xl), calc((100cqi - 92px) / var(--w)));
 }
 .psp-foot .psp-clue span {
   flex: 0 1 auto;
-  min-width: 0;
+  min-width: min-content;
+  line-height: 1.12;
+  text-align: start;
+  word-break: keep-all;
+}
+.psp-foot .psp-clue[data-long] span {
+  display: none;
 }
 .psp-says,
 .psp-does {
@@ -686,6 +713,9 @@ button.psp-card:active {
   gap: var(--space-2);
   width: 100%;
   height: var(--tap-crowded);
+}
+.psp-says {
+  container-type: inline-size;
 }
 .psp-says > p {
   min-width: 0;
@@ -999,6 +1029,16 @@ button.psp-card:active {
   max-width: none !important;
 }
 
+/* (and on most phones there isn't enough for that line and everything else: 干杯 and the rest are back as soon as it is gone) */
+@media (max-height: 700px) and (orientation: portrait) {
+  .net-screen:has(> :is(.net-banner, .watch-strip)):has(.psp-foot) > .react-dock {
+    display: none;
+  }
+  .net-screen:has(> :is(.net-banner, .watch-strip)) .psp-board {
+    --less: var(--dock);
+  }
+}
+
 /* a small phone with its browser's bars up: the two lines and the buttons give way a little, so that a card is still as high as a finger needs */
 @media (max-height: 600px) and (orientation: portrait) {
   .psp-board {
@@ -1285,11 +1325,25 @@ button.psp-card:active {
     --edge-y: 6px;
     --row: max(42px, calc((100dvh - 118px - 4 * var(--gap) - 2 * var(--edge-y)) / 5));
   }
+  /* (a line over the game stands over what is said beside the building, not over its top floor) */
+  .net-screen:has(.psp-board) > :is(.net-banner, .watch-strip) {
+    margin-inline-start: calc(58% + var(--space-3));
+  }
+  .net-screen:has(> :is(.net-banner, .watch-strip)):has(.psp-foot) > .react-dock {
+    display: none;
+  }
   .psp-talk h2 {
     font-size: var(--text-lg);
   }
   .psp-side-name small {
     display: none;
+  }
+  /* (the page is cut off just above it, and the tag stands on its edge) */
+  .psp-score {
+    margin-top: 10px;
+  }
+  .psp-van {
+    width: 42px;
   }
 }
 
@@ -1508,12 +1562,21 @@ button.psp-card:active {
   grid-row: 1 / -1;
   gap: 12px;
   height: calc(100% - 92px);
+  /* (over the street until the vans have left it: psp-off) */
+  animation: psp-over-the-street 2.7s step-end;
+}
+@keyframes psp-over-the-street {
+  0%,
+  100% {
+    height: calc(100% - 92px - 226px);
+  }
 }
 .psp-tv [data-over] + .psp-score {
   position: absolute;
   right: 0;
   bottom: 0;
   left: 1020px;
+  width: auto;
 }
 .psp-tv .psp-talk[data-over] > p {
   text-align: start;

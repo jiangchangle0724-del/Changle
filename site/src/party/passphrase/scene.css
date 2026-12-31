@@ -12,7 +12,8 @@
   overflow: hidden;
   pointer-events: none;
 }
-.psp-night > i {
+.psp-night i,
+.psp-rains {
   position: absolute;
   display: block;
 }
@@ -29,9 +30,13 @@
     radial-gradient(90% 46% at 20% -6%, color-mix(in oklab, var(--gel-orchid) 26%, transparent), transparent),
     linear-gradient(180deg, var(--night-2), var(--night) 46%);
 }
-/* (the drops are drawn falling straight, and the layer leans) */
+.psp-rains {
+  inset: 0;
+  overflow: hidden;
+}
+/* (the drops are drawn falling straight, and the layer leans: so much larger than what it covers, and one picture of rain higher, which is how far it falls before it is where it was) */
 .psp-rain {
-  inset: -60% -30%;
+  inset: -500px -12vmax -12vmax;
   background: url("/art/v1/passphrase/rain.webp") 0 0 / 256px 384px;
   opacity: 0.34;
   rotate: 9deg;
@@ -39,6 +44,7 @@
   will-change: transform;
 }
 .psp-rain.is-near {
+  inset-block-start: -690px;
   background-size: 384px 576px;
   opacity: 0.3;
   animation: psp-rain-near 1.05s linear infinite;
@@ -230,17 +236,14 @@
 
 /* ------------------------------------------------------------------ the blind goes up */
 /* everybody leans in: the window comes closer, and stays inside the building. Then the blind is pulled down a little, and lets go */
-.psp-board {
-  --near: 1.5;
-}
-.psp-card {
-  transform-origin: calc(var(--col) * 25%) calc(var(--floor) * 25%);
-}
+/* (how near, and from which corner: --near and transform-origin in board.css) */
 .psp-card[data-fresh] {
   /* (whoever is quick can tap the window it hides) */
   pointer-events: none;
   transform: scale(var(--near));
-  transition: transform 260ms var(--ease-out);
+  transition:
+    transform 260ms var(--ease-out),
+    z-index 0s;
 }
 .psp-card[data-fresh] .psp-blind {
   animation: psp-snaps 520ms both;
@@ -262,6 +265,19 @@
 .psp-card[data-fresh] .psp-mark {
   scale: 0.72;
   transform-origin: 0 0;
+}
+/* (and nothing says who it is before the blind does) */
+.psp-board:not([data-keyed]) .psp-card[data-fresh] .psp-mark {
+  animation: psp-late 1ms linear 380ms backwards;
+}
+.psp-board:not([data-keyed]) .psp-card[data-fresh]::before {
+  animation: psp-anybody 1ms linear 380ms backwards;
+}
+@keyframes psp-anybody {
+  from {
+    background: var(--gel-honey);
+    box-shadow: 0 0 22px color-mix(in oklab, var(--gel-honey) 74%, transparent);
+  }
 }
 .psp-card[data-fresh] .psp-win .psp-word.is-plate {
   --shrink: 1.24;
@@ -454,7 +470,7 @@
 }
 /* the van that has everybody leaves */
 .psp-side[data-won] .psp-van {
-  animation: psp-honks 900ms ease-in-out 1.6s 3;
+  animation: psp-honks 800ms ease-in-out 300ms 2;
 }
 @keyframes psp-honks {
   0%,
@@ -718,9 +734,27 @@
 .psp-tv[data-phase="setup"] .psp-night::after {
   left: 0;
 }
-.psp-tv .psp-rain {
+.psp-tv .psp-rains {
   z-index: 2;
+}
+.psp-tv .psp-rain {
+  inset: -720px -200px -130px;
   opacity: 0.5;
+}
+/* (beside the building, and over its roof) */
+.psp-night[data-house] .psp-rains {
+  left: 1040px;
+}
+.psp-night[data-house] .psp-rains.is-roof {
+  right: auto;
+  bottom: auto;
+  left: 0;
+  width: 1040px;
+  height: 128px;
+}
+/* (before the game it rains on the whole of it: once) */
+.psp-tv .psp-night:not([data-house]) .psp-rain.is-near {
+  display: none;
 }
 .psp-tv .psp-bubble {
   max-width: 460px;
@@ -754,7 +788,7 @@
 
 /* (the end: the van that has everybody leaves, the other one with it, and there is room for every clue) */
 .psp-tv [data-over] + .psp-score {
-  animation: psp-off 900ms cubic-bezier(0.6, 0, 0.9, 0.6) 4.4s forwards;
+  animation: psp-off 800ms cubic-bezier(0.6, 0, 0.9, 0.6) 1.9s forwards;
 }
 @keyframes psp-off {
   to {
@@ -766,6 +800,9 @@
 @media (prefers-reduced-motion: reduce) {
   .psp-tv [data-over] + .psp-score {
     display: none;
+  }
+  .psp-tv .psp-talk[data-over] {
+    animation: none;
   }
   .psp-night *,
   .psp-card,

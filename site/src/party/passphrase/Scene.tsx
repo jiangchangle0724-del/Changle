@@ -5,13 +5,23 @@ import { teamName, wide } from "./say";
 import { agentOf, art, LINES, operation, type Line } from "./who";
 import "./scene.css";
 
-/** The night round the building: a sky that keeps still, and rain on it. Behind everything, and nothing to press. */
-export function Night({ night }: { night?: boolean }) {
-  return (
-    <div className="psp-night" data-night={night || undefined} aria-hidden="true">
-      <i className="psp-sky" />
+/**
+ * The night round the building: a sky that keeps still, and rain on it. Behind everything, and nothing to press. `house`:
+ * the building stands in front of most of it (the big screen), and it rains only where it can be seen, beside it and over
+ * the roof: a layer as large as a television, moving, is the dearest thing on the page.
+ */
+export function Night({ night, house }: { night?: boolean; house?: boolean }) {
+  const rain = (
+    <>
       <i className="psp-rain" />
       <i className="psp-rain is-near" />
+    </>
+  );
+  return (
+    <div className="psp-night" data-night={night || undefined} data-house={house || undefined} aria-hidden="true">
+      <i className="psp-sky" />
+      <span className="psp-rains">{rain}</span>
+      {house && <span className="psp-rains is-roof">{rain}</span>}
     </div>
   );
 }

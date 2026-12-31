@@ -12,7 +12,7 @@ import { packsSay, Words, wordsSay } from "../../party/passphrase/Passphrase";
 import { Clue, Clues, Count, Medals, Op, Past, Score, ShareTable, SureButton } from "../../party/passphrase/Parts";
 import { Night } from "../../party/passphrase/Scene";
 import { doubtSays, rulesText, teamName, teamShort, troubleSays, whySays, wonSays } from "../../party/passphrase/say";
-import { sceneOf, useShow } from "../../party/passphrase/useShow";
+import { sceneOf, useSeen, useShow } from "../../party/passphrase/useShow";
 import { LobbyFoot, seated } from "../../party/stand/LobbyFoot";
 import { Stands } from "../../party/stand/Stand";
 import { CALL_MS, covers, MOST, other, PICK_MS, TEAMS, troubleWith, type Team } from "../../shared/passphrase/rules";
@@ -30,7 +30,9 @@ import { useYourTurn, Waiting } from "./common";
  * them two lines that are always in the same place and as high as each other (what is going on, and what this phone has
  * to do about it), so no card moves under a finger and no button lies behind the reactions.
  */
-export function NetPassphrase({ v, onLeave }: { v: PassphraseView; onLeave: () => void }) {
+export function NetPassphrase({ v: now, onLeave }: { v: PassphraseView; onLeave: () => void }) {
+  // (a window is seen before anything says whose it was)
+  const { v, looking } = useSeen(now);
   const { room, me, isHost, g, nameOf } = useRoom();
   const { lang, family } = useStore();
   const zh = lang === "zh";
@@ -49,12 +51,12 @@ export function NetPassphrase({ v, onLeave }: { v: PassphraseView; onLeave: () =
   const caller = !!mine && !both && v.callers[mine] === me;
   const over = v.phase === "end";
   const myTurn = !!mine && v.team === mine;
-  const calling = v.phase === "call" && myTurn && caller;
-  const picking = v.phase === "pick" && myTurn && !caller;
-  const covering = caller && myTurn ? v.phase === "setup" ? null : covers({ ...v, phase: v.phase }) : null;
+  const calling = !looking && v.phase === "call" && myTurn && caller;
+  const picking = !looking && v.phase === "pick" && myTurn && !caller;
+  const covering = caller && myTurn && !looking ? v.phase === "setup" ? null : covers({ ...v, phase: v.phase }) : null;
   const judge = v.callers[other(v.team)];
   // (their captain's phone away: anyone of theirs may rule)
-  const ruling = !v.coop && !!mine && !both && mine === other(v.team);
+  const ruling = !looking && !v.coop && !!mine && !both && mine === other(v.team);
   useYourTurn(calling || (!!covering && v.phase === "cover"));
   useYourTurn(v.phase === "rule" && judge === me);
   useYourTurn(picking);
@@ -86,7 +88,7 @@ export function NetPassphrase({ v, onLeave }: { v: PassphraseView; onLeave: () =
     const t = window.setTimeout(() => {
       confetti(paper.current, { x: 0.1, y: 0.7, angle: -62, spread: 50, count: 80 });
       confetti(paper.current, { x: 0.9, y: 0.7, angle: -118, spread: 50, count: 80 });
-    }, v.why === "killer" ? 4100 : 1500);
+    }, 300);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [won]);
@@ -97,7 +99,7 @@ export function NetPassphrase({ v, onLeave }: { v: PassphraseView; onLeave: () =
   const away = (id: string | null) => !!id && !seats.find((s) => s.id === id)?.on;
   const callerOf = (team: Team) => (v.callers[team] ? nameOf(v.callers[team]) : "");
   const rules = rulesText(lang, custom).map((line) => <p key={line}>{line}</p>);
-  const frame = { title: GAME_BY_ID.passphrase.name, rules, onLeave };
+  const frame = { title: GAME_BY_ID.passphrase.name, rules, onLeave, ending: looking };
 
   /* ================================================================ the teams */
   if (v.phase === "setup") {
@@ -192,8 +194,10 @@ export function NetPassphrase({ v, onLeave }: { v: PassphraseView; onLeave: () =
       </span>
     ) : null;
   };
+  // (the keys: the end is another page, but the same house and the same vans)
   const score = (
     <Score
+      key="street"
       zh={zh}
       waiting={v.waiting}
       onTheWay={show.onTheWay}
@@ -214,11 +218,11 @@ export function NetPassphrase({ v, onLeave }: { v: PassphraseView; onLeave: () =
   if (over)
     return (
       <NetFrame {...frame}>
-        <canvas ref={paper} className="psp-confetti" aria-hidden="true" />
-        <Night night={v.night} />
-        <Board own words={v.words} shown={v.shown} up={v.up} zh={zh} night={v.night} turns={v.turns} show={show} over />
+        <canvas key="paper" ref={paper} className="psp-confetti" aria-hidden="true" />
+        <Night key="night" night={v.night} />
+        <Board key="house" own words={v.words} shown={v.shown} up={v.up} zh={zh} night={v.night} turns={v.turns} show={show} over />
         {score}
-        <div className="psp-talk" data-team={v.winner!} aria-live="polite">
+        <div key="end" className="psp-talk" data-team={v.winner!} aria-live="polite">
           <Op words={v.words} night={v.night} zh={zh} />
           <h2>{wonSays(v, zh)}</h2>
           <p>{whySays(v, zh, v.waiting.blue)}</p>
@@ -250,7 +254,7 @@ export function NetPassphrase({ v, onLeave }: { v: PassphraseView; onLeave: () =
           <Clues turns={v.turns} words={v.words} owners={v.shown} zh={zh} />
           <ShareTable make={() => ({ lang, night: v.night, words: v.words, owners: v.shown.map((x) => x ?? "civil"), up: v.up, turns: v.turns, winner: v.winner, why: v.why, coop: v.coop })} />
         </div>
-        {show.killer && <Killer zh={zh} onDone={() => show.setKiller(false)} />}
+        {show.killer && <Killer key="killer" zh={zh} onDone={() => show.setKiller(false)} />}
       </NetFrame>
     );
 
@@ -310,7 +314,7 @@ export function NetPassphrase({ v, onLeave }: { v: PassphraseView; onLeave: () =
       <b>{zh ? `「${turn.word}」行吗？` : `Is "${turn.word}" allowed?`}</b> {turn.doubt && troubleSays(turn.doubt, zh)}
     </p>
   ) : (
-    <Clue turn={turn} left={v.phase === "pick" ? v.left : undefined} zh={zh} />
+    <Clue turn={turn} left={v.phase === "pick" && !looking ? v.left : undefined} zh={zh} />
   );
 
   /** what this phone has to do about it; nothing: the clues before this one */
@@ -403,8 +407,9 @@ export function NetPassphrase({ v, onLeave }: { v: PassphraseView; onLeave: () =
 
   return (
     <NetFrame {...frame}>
-      <Night night={v.night} />
+      <Night key="night" night={v.night} />
       <Board
+        key="house"
         own
         words={v.words}
         shown={v.shown}
@@ -452,7 +457,7 @@ export function NetPassphrase({ v, onLeave }: { v: PassphraseView; onLeave: () =
         </div>
         <div className="psp-does">{does}</div>
       </div>
-      {show.killer && <Killer zh={zh} onDone={() => show.setKiller(false)} />}
+      {show.killer && <Killer key="killer" zh={zh} onDone={() => show.setKiller(false)} />}
     </NetFrame>
   );
 }

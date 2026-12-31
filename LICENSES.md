@@ -126,6 +126,23 @@ with Kokoro models (Apache License 2.0) and their own stock voices: the woman wh
 (`zf_042`), and the director of 不 NG 挑战 (`ng.mp3`: `zm_065`, and `am_eric` in English). The theme and the curtain's,
 the twist's and the awards' own sounds are the site's own code.
 
+# 接头暗号 · Passphrase: the band, the neighbours' voices and the building
+
+Since 2026-12-31. **The band** (`site/public/sounds/passphrase/{town,motel}-*.mp3`) plays tunes written for this game:
+nobody else's tune, nobody's recording. `site/scripts/passphrase_sound.py` has every note. The instruments are the
+FluidR3 General MIDI orchestra by Frank Wen (MIT), through FluidSynth (LGPL-2.1); neither is on the site, only the
+finished music. The knocks, the blinds, the power going, the parachutes, the vans and the rain (`fx.*.mp3`, `rain.*.mp3`)
+are made there from sines and noise, and the Morse code is the page's own (`site/src/party/passphrase/sound.ts`).
+
+**The voices** (`voice-zh.*.mp3`, `voice-en.*.mp3`: whoever is behind a window, and headquarters on the radio) were made
+by `site/scripts/passphrase_voice.py` on our own computer the same way as 木头人蹦迪's above: the same two Kokoro models
+(Apache License 2.0), their own stock voices made higher or lower, no real person's voice cloned, the site's own words.
+Each line was read back by SenseVoice as above.
+
+**The pictures** (`site/public/art/v1/passphrase/`: the agents, the neighbours, their rooms, the wall, the vans, the
+parachutes) are the site's own, modelled and rendered in Blender by `site/scripts/art/passphrase.py` and
+`passphrase_night.py`.
+
 # 追着镜头跑 · In the Shot: what the phone says
 
 The lines (`site/public/sounds/shot/`, since 2026-12-30) are **AI voices**: recorded with MiniMax's speech model on

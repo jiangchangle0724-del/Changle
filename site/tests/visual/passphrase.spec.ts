@@ -1,16 +1,18 @@
 import type { Page } from '@playwright/test';
 import QRCode from 'qrcode';
 import { keyLink } from '../../src/party/passphrase/keycode';
+import { FLIP_MS } from '../../src/shared/engine/games/passphrase';
 import type { Table } from '../../src/shared/passphrase/rules';
 import type { Action } from '../../src/shared/protocol';
 import { expect, players, test } from './fixtures';
 import { ME, table } from './party';
 
 /**
- * 接头暗号's cards stay where they are from the first clue to the last card, on every phone: until 2026-12-30 they went up
- * and down with every step, by as much as a card, under whoever was about to tap one; and at a table the captain's button
- * was behind the reactions. Everything there is to press is in view, without scrolling. And the code the captains scan off
- * the phone in the middle of the table opens this very game's key on theirs.
+ * 接头暗号's windows stay where they are from the first clue to the last one opened, on every phone: until 2026-12-30 they went
+ * up and down with every step, by as much as a window, under whoever was about to tap one; and at a table the captain's button
+ * was behind the reactions. Everything there is to press is in view, without scrolling. The last window is seen before anything
+ * says that the game is over. And the code the captains scan off the phone in the middle of the table opens this very game's
+ * key on theirs.
  */
 const phones = [
   { width: 390, height: 664, lang: 'zh' }, // an iPhone, Safari's bars up
@@ -24,12 +26,20 @@ const settings = (page: Page, lang: string, names: readonly { id: string; name: 
 const cards = (page: Page) => page.locator('.psp-card').evaluateAll(all => all.map(c => { const r = c.getBoundingClientRect(); return [r.left, r.top + scrollY, r.width, r.height].map(Math.round).join(' '); }));
 /** The page is one screen, and nothing to press is off it or under what lies along the bottom. */
 const inView = (page: Page) => page.evaluate(() => {
-  const over = document.querySelector('.react-dock, .game-foot')?.getBoundingClientRect().top ?? innerHeight;
+  // (the reactions are away while a line over the game needs their room)
+  const over = [...document.querySelectorAll('.react-dock, .game-foot')].map(e => e.getBoundingClientRect()).find(r => r.height)?.top ?? innerHeight;
   const mine = [...document.querySelectorAll('.psp-foot button, .psp-foot input, .psp-card')].filter(e => { const r = e.getBoundingClientRect(); return !e.closest('.psp-past') && (r.top < 0 || r.bottom > over + 1 || r.left < 0 || r.right > innerWidth + 1); }).map(e => e.textContent);
   const foot = [...document.querySelectorAll('.game-actions button')].filter(e => e.getBoundingClientRect().bottom > innerHeight).map(e => e.textContent);
   const root = document.documentElement;
   return [...mine, ...foot, ...(root.scrollHeight > innerHeight + 1 ? [`${root.scrollHeight} high`] : []), ...(root.scrollWidth > innerWidth ? [`${root.scrollWidth} wide`] : [])];
 });
+
+/** The game is over, and the page doesn't say so: everybody is still looking at that window. */
+const notYet = async (page: Page) => {
+  expect(await page.locator('.psp-card[data-up]').count(), 'who is behind the others').toBeLessThan(25);
+  await expect(page.locator('.psp-talk:not(.psp-foot)')).toHaveCount(0);
+  await expect(page.locator('.has-next')).toHaveCount(0);
+};
 
 for (const { width, height, lang } of phones) {
   test(`one phone, ${width} by ${height}, ${lang}: the captains' code is this game's key, and no card moves`, async ({ page, context, baseURL }) => {
@@ -88,7 +98,9 @@ for (const { width, height, lang } of phones) {
     await still('one of the others');
     await page.locator('.game-actions .btn-primary').click();
     await turn(at('killer'));
-    await expect(page.locator('.psp-talk h2')).toBeVisible();
+    await notYet(page);
+    await still('the assassin');
+    await expect(page.locator('.psp-talk:not(.psp-foot) h2')).toBeVisible({ timeout: 9000 });
     expect(await cards(page), 'the end').toEqual(first);
   });
 
@@ -143,10 +155,22 @@ for (const { width, height, lang } of phones) {
     await expect(page.locator('.psp-foot .psp-clue')).toBeVisible();
     await still('the team guesses');
     await expect(page.locator('body')).not.toContainText(lang === 'zh' ? '其实还有' : 'also meant');
-    // a big screen nobody has tapped yet: a line over the game says so, and the cards make room for it
-    if (height < 600) return;
+    // a big screen nobody has tapped yet: a line over the game says so, and the windows make room for it (and the reactions, on
+    // a phone that hasn't enough for all of it)
     at.big(true, true);
     await expect(page.locator('.is-unheard')).toBeVisible();
     await expect.poll(() => inView(page)).toEqual([]);
+    at.big(false);
+    await expect(page.locator('.is-unheard')).toHaveCount(0);
+    await still('the big screen has gone');
+    // the last window is seen before anything says that it was the last
+    const killer = key.indexOf('killer');
+    for (const p of ['p1', 'p2', 'p3']) g(p, 'vote', { i: killer });
+    at.later(FLIP_MS + 5);
+    await expect(page.locator('.psp-card').nth(killer)).toHaveAttribute('data-up', '');
+    await notYet(page);
+    await still('the assassin');
+    await expect(page.locator('.psp-talk:not(.psp-foot) h2')).toBeVisible({ timeout: 9000 });
+    expect(await cards(page), 'the end').toEqual(first);
   });
 }

@@ -18,7 +18,7 @@ export type Scene = {
   waiting: Record<Team, number>;
   /** somebody is knocking */
   flipping: { i: number; at: number } | null;
-  /** the window that has just been opened */
+  /** the window that has just been opened (`at`: when, or anything that is another number for each of them) */
   last: { i: number; what: Owner; at: number } | null;
   winner: Team | null;
   why: "found" | "killer" | null;
@@ -54,6 +54,59 @@ const JUMP_MS = 1150;
 const FLIGHT_MS = 1800;
 const TITLE_MS = 2500;
 const NOBODY: Record<Team, number> = { red: 0, blue: 0 };
+
+/** How long the last window of a game has the table to itself (the parachute, the blackout), before the end shows who was behind all the others. */
+export function lookFor({ i, what }: { i: number; what: Owner }, turns: readonly Turn[]): number {
+  if (what === "killer") return 4200;
+  if (turns.some((c) => c.given === i || c.sham === i)) return 1500;
+  return reduced() ? 1700 : JUMP_MS + FLIGHT_MS + 350;
+}
+/** And one that gives the turn away: until the blind is up. */
+const GLANCE_MS = 700;
+
+/**
+ * A window says who is behind it, and nothing on the screen says so before the blind does: not the lamp of the other van, and
+ * least of all the end of the game, which waits for the parachute or the blackout. Until then a screen goes on with the
+ * table as it was (`as`: that table, with the one window open), and then comes the real one. `turn`: what is different when
+ * the table has moved on. `looking`: it is such a moment, and there is nothing to press.
+ */
+export function useSeenFirst<T>(now: T, game: { over: boolean; table: string; turn: string; last: Scene["last"]; turns: readonly Turn[] } | null, as: (before: T) => T): { v: T; looking: boolean } {
+  const before = useRef<{ v: T; table: string; turn: string; at: number | null } | null>(null);
+  const until = useRef(0);
+  const [, again] = useState(0);
+  const was = before.current;
+  // (a screen that comes in the middle has seen nothing before, and waits for nothing)
+  const opened = !!game?.last && !!was && was.table === game.table && was.turn !== game.turn && was.at !== game.last.at;
+  if (opened && !until.current) until.current = performance.now() + (game.over ? lookFor(game.last!, game.turns) : GLANCE_MS);
+  const looking = opened && performance.now() < until.current;
+  if (!looking) {
+    before.current = game && { v: now, table: game.table, turn: game.turn, at: game.last?.at ?? null };
+    until.current = 0;
+  }
+  useEffect(() => {
+    if (!looking) return;
+    const t = window.setTimeout(() => {
+      until.current = 1;
+      again((x) => x + 1);
+    }, until.current - performance.now());
+    return () => window.clearTimeout(t);
+  }, [looking]);
+  return { v: looking ? as(was!.v) : now, looking };
+}
+
+/** The same for a table of phones: what a screen shows of it. */
+export const useSeen = (v: PassphraseView) =>
+  useSeenFirst(v, v.phase === "setup" ? null : { over: v.phase === "end", table: v.words.join("|"), turn: `${v.phase} ${v.team}`, last: v.last, turns: v.turns }, (b) => ({
+    ...b,
+    up: v.up,
+    shown: b.shown.map((x, i) => (i === v.last?.i ? v.last.what : x)),
+    // (what a captain had in mind is for the end too)
+    turns: v.turns.map(({ aim: _, ...c }) => c),
+    waiting: v.waiting,
+    last: v.last,
+    flipping: null,
+    votes: {},
+  }));
 
 /**
  * Everything that happens on the building, as it happens: the lights at the start, the knocks, the blind, who is behind it
@@ -144,7 +197,6 @@ export function useShow(v: Scene | null, { sounds, lead, zh }: { sounds: boolean
     const turn = [...v.turns].reverse().find((c) => c.hits.includes(i) || c.miss === i || c.given === i || c.sham === i);
     const covered = turn && (turn.given === i || turn.sham === i);
     const team = turn?.team ?? v.team;
-    const ends = v.phase === "end";
     busy.current = performance.now() + (covered ? 900 : FRESH_MS);
     setFresh(i);
     setBubble(null);
@@ -178,8 +230,7 @@ export function useShow(v: Scene | null, { sounds, lead, zh }: { sounds: boolean
       haptic(40);
       if (on) later(300, () => (what === "civil" ? sound.nobody() : sound.theirs()));
     }
-    // (the last one of a game stays at the window: the building is about to show everybody)
-    if (what !== "civil" && !ends && !reduced()) {
+    if (what !== "civil" && !reduced()) {
       const key = last.at;
       const all = (by: number) => setOnTheWay((n) => ({ ...n, [what]: Math.max(0, n[what] + by) }));
       all(1);
@@ -193,7 +244,7 @@ export function useShow(v: Scene | null, { sounds, lead, zh }: { sounds: boolean
       });
       later(JUMP_MS + FLIGHT_MS, () => setFlights((f) => f.filter((x) => x.key !== key)));
     }
-    if (!ends && what !== "civil" && v.waiting[what] === 1) later(FRESH_MS + 300, () => say(what === "red" ? "one-red" : "one-blue"));
+    if (what !== "civil" && v.waiting[what] === 1) later(FRESH_MS + 300, () => say(what === "red" ? "one-red" : "one-blue"));
     // (once for each window)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [last?.at]);
@@ -235,8 +286,7 @@ export function useShow(v: Scene | null, { sounds, lead, zh }: { sounds: boolean
   useEffect(() => {
     if (over && !wasOver.current && v) {
       const good = !v.coop || v.winner === "red";
-      const wait = v.why === "killer" ? 4100 : 1500;
-      later(wait, () => {
+      later(250, () => {
         if (ears.current.sounds) (good ? sound.won : sound.lost)();
         later(good ? 1500 : 900, () => say(!good ? "fail" : v.coop ? "win-coop" : v.winner === "red" ? "win-red" : "win-blue"));
       });

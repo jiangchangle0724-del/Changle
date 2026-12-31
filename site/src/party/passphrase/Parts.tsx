@@ -69,9 +69,11 @@ function Morse({ word }: { word: string }) {
 /** The clue in the air, off the telegraph a letter at a time: the word, how many, how many guesses that still allows. */
 export function Clue({ turn, left, zh }: { turn: Turn; left?: number; zh: boolean }) {
   const word = turn.word || (zh ? "口头说的暗号" : "Said out loud");
+  // (on one line, and in the display face, which is wider than the one on the blinds)
+  const w = isZh(word) ? wide(word) : wide(word.replace(/\s+/g, "i")) * 1.26;
   return (
-    <p className="psp-clue" data-team={turn.team} key={`${turn.word}${turn.n}`}>
-      <strong lang={isZh(word) ? "zh-CN" : "en"} style={{ "--w": wide(word).toFixed(2) } as React.CSSProperties}>
+    <p className="psp-clue" data-team={turn.team} data-long={w > 5.8 || undefined} key={`${turn.word}${turn.n}`}>
+      <strong lang={isZh(word) ? "zh-CN" : "en"} style={{ "--w": w.toFixed(2) } as React.CSSProperties}>
         {[...word].map((c, k) => (
           <i key={k} style={{ "--k": k } as React.CSSProperties} data-blank={c === " " || undefined}>
             {c}
@@ -80,7 +82,8 @@ export function Clue({ turn, left, zh }: { turn: Turn; left?: number; zh: boolea
         {turn.word && <Morse word={turn.word} />}
       </strong>
       <b className="tabular">{numberSays(turn.n)}</b>
-      {left !== undefined && <span>{turn.n <= 0 ? (zh ? "想敲几扇敲几扇" : "Knock as often as you like") : zh ? `还能敲 ${left} 扇` : left === 1 ? "1 knock left" : `${left} knocks left`}</span>}
+      {/* (short of room it goes over two lines, at a space) */}
+      {left !== undefined && <span>{turn.n <= 0 ? (zh ? "敲几扇 都行" : "No limit") : zh ? `还能敲 ${left}\u00a0扇` : left === 1 ? "1\u00a0knock left" : `${left}\u00a0knocks left`}</span>}
     </p>
   );
 }

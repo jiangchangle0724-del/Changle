@@ -16,8 +16,8 @@ import { t, type Api, type GameDef } from "../api";
  * which one it is, and to take a slip of the thumb back.
  */
 export const FLIP_MS = 1400;
-/** The last window is seen, then the stamp. */
-const SEEN_MS = 4200;
+/** The last window is seen, then the end, then the stamp (useShow.ts has how long each of them takes). */
+export const SEEN_MS = 6000;
 /** as many words as the last three tables had */
 const REMEMBER = 75;
 const STOP = ANY;

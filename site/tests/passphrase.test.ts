@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { countWords, EXTRAS, PASS_WORDS, type Extra } from "../src/data/passphrase";
 import { keyCode, keyLink, readKey } from "../src/party/passphrase/keycode";
 import { freshRoom, RoomEngine } from "../src/shared/engine/room";
-import { FLIP_MS } from "../src/shared/engine/games/passphrase";
+import { FLIP_MS, SEEN_MS } from "../src/shared/engine/games/passphrase";
 import { allow, ANY, bestCall, call, CALL_MS, cover, dealWords, extrasOf, flip, foul, isZh, medals, mixedIn, newTable, PICK_MS, stop, timeUp, tooClose, troubleWith, unheard, waiting, type Owner, type Table } from "../src/shared/passphrase/rules";
 import type { Action, PassphraseView, PenaltyEvent, RoomEvent } from "../src/shared/protocol";
 import { publicView } from "../src/tv/views";
@@ -400,7 +400,7 @@ test("who may do what: the captain calls, more than half turns, the other side c
   t.g(a, "vote", { i: -1 });
   assert.deepEqual(t.view("p0").votes, {}, "one card at least");
   t.g(a, "vote", { i: mine[0] });
-  t.wait(5000);
+  t.wait(SEEN_MS + 100);
   assert.ok(!t.view("p0").up[mine[0]], "one of three isn't enough");
   t.g(b, "vote", { i: mine[0] });
   assert.equal(t.view("p0").flipping?.i, mine[0]);
@@ -468,7 +468,7 @@ test("three people: one team, or two captains and one who guesses for both", () 
     t.g(t.cap(), "call", { word: CLUE, n: 1 });
     const lost = t.cap();
     t.all(key.indexOf("killer"));
-    t.wait(6000);
+    t.wait(SEEN_MS + 100);
     assert.deepEqual(t.pens().at(-1)!.who, [lost], "only a captain pays");
   }
   // somebody comes and it is two teams again next time; a captain going ends this one
@@ -525,7 +525,7 @@ test("the end: the losers pay, twice for the assassin; again has other captains"
   t.all(key.indexOf("killer"));
   const v = t.view("p0");
   assert.deepEqual([v.phase, v.why, v.winner !== team], ["end", "killer", true]);
-  t.wait(5000);
+  t.wait(SEEN_MS + 100);
   assert.equal(t.pens().length, 1);
   assert.deepEqual([[...t.pens()[0].who].sort(), t.pens()[0].kind], [losers, "two"]);
   const words = v.words;

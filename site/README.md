@@ -57,7 +57,7 @@
 - `src/data/truthDare.ts` 真心话 / 大冒险题目
 - `src/data/undercover.ts` 卧底词组
 - `src/data/drawGuess.ts` 你画我猜词库
-- `src/data/passphrase.ts` 接头暗号的词（日常和温哥华两包，中英文各写各的，另有一张同义对照给混合局用；`tests/passphrase.test.ts` 查数量、重复和长短）
+- `src/data/passphrase.ts` 接头暗号的词（日常一大包，加温哥华、吃喝、玩乐、网上、出门、神话江湖、上班上学七个主题包，和单独一个开关的「午夜场」成人包；中英文各写各的，另有一张同义对照给混合局用。新词加在每张表的最后；`tests/passphrase.test.ts` 查数量、重复和长短）
 - `src/data/king.ts` 国王的圣旨（三档尺度，一共 774 道：连着 `kingHot.ts` 特辣 18+、`kingWorld.ts` 各国玩法、`kingFate.ts` 天意转轮、`kingDance.ts` 一起跳的舞；画面、3D 大殿和声音在 `src/party/king/`）
 - `src/data/drama.ts` 戏精大赏的剧本、秘密任务、对决台词和惩罚，以及玩家剧本留空时随机发的小秘密和反转（图片在 `public/drama/`；玩家投稿的剧本在服务器上，不在这里）。联机的手机和大屏不带剧本库（服务器发牌）：画面只从 `dramaKit.ts`、`dramaReadingKinds.ts`、`dramaClassicSets.ts` 拿种类、演法、情绪这些小东西。演技 PK 的每个演法（`dramaKit.ts` 的 `PK_STYLES`）带三样：`how` 怎么演（小学生能看懂的话）、`demo` 把「外面下雨了」用这个演法说一遍、`see` 视频搜索词（中文搜 B 站，英文搜 YouTube，换平台改 `pkSeeUrl`）。中文和英文是分开写的，不是互相翻译：中文用中文观众熟的东西（琼瑶剧、宫斗剧、电视购物），英文用英语观众熟的（肥皂剧、白雪公主的皇后、电视广告）；同一个演法两边的名字意思要对得上，因为一桌人可能有人看中文、有人看英文
 - `src/data/prompts.ts` 我从来没有 / 谁最有可能

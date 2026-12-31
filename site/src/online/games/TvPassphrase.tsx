@@ -5,7 +5,7 @@ import { Board, Killer, useArt } from "../../party/passphrase/Board";
 import { Clue, Clues, Medals, Op, Score } from "../../party/passphrase/Parts";
 import { Night } from "../../party/passphrase/Scene";
 import { teamName, troubleSays, whySays, wonSays } from "../../party/passphrase/say";
-import { sceneOf, useShow } from "../../party/passphrase/useShow";
+import { sceneOf, useSeen, useShow } from "../../party/passphrase/useShow";
 import { art } from "../../party/passphrase/who";
 import { seated } from "../../party/stand/LobbyFoot";
 import { Someone } from "../../party/stand/Stand";
@@ -20,8 +20,10 @@ import { SeatFace } from "../People";
  * down in the street, the two teams' vans. Who is behind a window isn't on here before it is opened, and couldn't be: the
  * rooms server doesn't send it (engine/games/passphrase.ts, `key`).
  */
-export default function TvPassphrase({ v, sound }: TvViewProps<PassphraseView>) {
+export default function TvPassphrase({ v: now, sound }: TvViewProps<PassphraseView>) {
   const { zh } = useLang();
+  // (a window is seen before anything says whose it was)
+  const { v, looking } = useSeen(now);
   const live = v.phase !== "setup" && v.phase !== "end";
   const n = v.turns.length + (v.phase === "call" ? 1 : 0);
   return (
@@ -31,19 +33,19 @@ export default function TvPassphrase({ v, sound }: TvViewProps<PassphraseView>) 
       phase={v.phase}
       set={
         <>
-          <Night night={v.night} />
+          <Night night={v.night} house={v.phase !== "setup"} />
           {v.phase !== "setup" && <img key={v.night ? "motel" : "town"} className="psp-wall" src={art(v.night ? "wall-motel" : "wall")} alt="" width={1060} height={900} />}
         </>
       }
       round={live ? <RoundTag>{zh ? `第 ${n} 轮` : `Round ${n}`}</RoundTag> : null}
       clock={live && v.endsAt ? <TvClock key={v.endsAt} endsAt={v.endsAt} total={v.phase === "call" ? CALL_MS : PICK_MS} sound={sound} /> : null}
     >
-      <Desk v={v} sound={sound} />
+      <Desk v={v} looking={looking} sound={sound} />
     </TvShow>
   );
 }
 
-function Desk({ v, sound }: { v: PassphraseView; sound: boolean }) {
+function Desk({ v, looking, sound }: { v: PassphraseView; looking: boolean; sound: boolean }) {
   const { zh } = useLang();
   const { seats, players, name } = useSeats();
   const burst = useConfetti();
@@ -57,7 +59,7 @@ function Desk({ v, sound }: { v: PassphraseView; sound: boolean }) {
     const t = window.setTimeout(() => {
       burst({ x: 0.12, y: 0.7, angle: -62, spread: 50, count: 140, power: 30 });
       burst({ x: 0.88, y: 0.7, angle: -118, spread: 50, count: 140, power: 30 });
-    }, v.why === "killer" ? 4100 : 1500);
+    }, 300);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [over]);
@@ -144,9 +146,9 @@ function Desk({ v, sound }: { v: PassphraseView; sound: boolean }) {
           </>
         ) : (
           <>
-            <Clue turn={turn} left={v.left} zh={zh} />
+            <Clue turn={turn} left={looking ? undefined : v.left} zh={zh} />
             {/* (each team is told once; then the room is for what was said before) */}
-            {v.turns.length <= 2 && <p>{zh ? `${teamName(v.team, true)}商量好，在手机上点同一扇窗` : `${teamName(v.team, false)}: agree, then tap the same window on your phones`}</p>}
+            {v.turns.length <= 2 && !looking && <p>{zh ? `${teamName(v.team, true)}商量好，在手机上点同一扇窗` : `${teamName(v.team, false)}: agree, then tap the same window on your phones`}</p>}
           </>
         )}
         {/* (somebody always asks what the one before was) */}

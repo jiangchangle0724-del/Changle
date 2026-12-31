@@ -373,14 +373,19 @@ OIDC token, which the Worker checks against GitHub's public keys (`tools/events/
   the plan: the DJ's brain (A4), songs players describe (A5); Codex's cards are in
   `docs/codex-tasks/dj/` (C1 presets is done).
 
-* 接头暗号 · Passphrase (brief `docs/briefs/passphrase.md`): word clues for two teams of agents over 25 word cards. The
-  rules are one pure file (`site/src/shared/passphrase/rules.ts`), used by one phone
-  (`site/src/party/passphrase/Passphrase.tsx`) and the rooms server (`site/src/shared/engine/games/passphrase.ts`).
-  Who is behind which word leaves the server for the two captains' phones only, never for the others or the
-  big screen (`tests/passphrase.test.ts` and `scripts/passphrase_check.cjs`, which reads what each phone receives).
-  With one phone the captains scan a code and have the key on theirs: all of it is in that link
-  (`party/passphrase/keycode.ts`, no server; new words go at the end of a list). While a game goes on it is one page and the
-  cards never move (`--rest` in `board.css`; `tests/visual/passphrase.spec.ts` measures it).
+* 接头暗号 · Passphrase (brief `docs/briefs/passphrase.md`): word clues for two teams of agents. Since 2026-12-31 the 25
+  words are lit windows of one building on a rainy night, and turning a card is knocking on one. The rules are one pure
+  file (`site/src/shared/passphrase/rules.ts`), used by one phone (`site/src/party/passphrase/Passphrase.tsx`) and the
+  rooms server (`site/src/shared/engine/games/passphrase.ts`). Who is behind which window leaves the server for the two
+  captains' phones only, never for the others or the big screen (`tests/passphrase.test.ts` and
+  `scripts/passphrase_check.cjs`, which reads what each phone receives). With one phone the captains scan a code and have
+  the key on theirs: all of it is in that link (`party/passphrase/keycode.ts`, no server; new words go at the end of a
+  list). While a game goes on it is one page and the windows never move (`--base` and `--more` in `board.css`;
+  `tests/visual/passphrase.spec.ts` measures it). One hook, `useShow.ts`, plays every moment (the knock, the blind, the
+  parachute, the searchlight, the power going, headquarters) from what the table says, for one phone, rooms and the big
+  screen alike; and nothing on a screen gives a window away before its blind is up (`useSeen` there). The sound is made offline by `scripts/passphrase_sound.py` (a band in three layers that come and go
+  together) and `passphrase_voice.py`; `clips.ts` and `voice.ts` are written by them. 午夜场, the grown-ups' words, is a
+  switch of its own and never shows in family mode.
   It was 暗号上菜 · Order Up for some hours on 2026-12-24; `/g/order-up` goes to it (`public/_redirects`).
 
 * 端稳了 · Don't Spill (brief `docs/briefs/spill.md`): every phone is a bowl of soup, judged on that phone

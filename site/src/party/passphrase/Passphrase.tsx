@@ -25,7 +25,7 @@ import { keyLink } from "./keycode";
 import { Clue, Clues, Count, Op, Past, Score, ShareTable, SureButton } from "./Parts";
 import { doubtSays, rulesText, teamName, troubleSays, whySays, wonSays } from "./say";
 import { Night } from "./Scene";
-import { useShow, type Scene } from "./useShow";
+import { lookFor, useSeenFirst, useShow, type Scene } from "./useShow";
 
 type Teams = Record<Team, string[]>;
 /** (`van`: kept by a version from before there were packs) */
@@ -33,6 +33,8 @@ type Kept = { table: Table; teams: Teams | null; words: WordLang; van?: boolean;
 
 /** Three knocks, and somebody comes to the window. */
 const KNOCK_MS = 1250;
+/** From the last window of a game to the stamp for whoever lost: the window, the end, and time to be glad (as in the rooms). */
+const STAMP_MS = 6000;
 
 /** The captains look at the key on this phone, not on their own (what they said last time). */
 const HERE = "changle.passphrase.here";
@@ -90,7 +92,8 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
   const run = useGameRun();
   useEffect(() => holdBackground(), []);
 
-  const [table, setTable] = useState<Table | null>(saved?.table ?? null);
+  /** the game as it is. What is on the screen is `table`, a few lines down: a window is seen before anything says whose it was */
+  const [real, setReal] = useState<Table | null>(saved?.table ?? null);
   const [words, setWords] = useState<WordLang>(saved?.words ?? lang);
   const [packs, setPacks] = useState<Extra[]>(saved?.packs ?? (saved?.van ? ["van"] : []));
   const [late, setLate] = useState(saved?.night ?? false);
@@ -101,8 +104,8 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
   /** whose names are in which team, its captain first (null: nobody wrote names, or too few for teams) */
   const [teams, setTeams] = useState<Teams | null>(() => saved?.teams ?? (players.length >= 4 ? split(shuffle(players).map((p) => p.id)) : null));
   const [endsAt, setEndsAt] = useState(saved && saved.endsAt > Date.now() ? saved.endsAt : 0);
-  useKeepProgress<Kept>({ table: table!, teams, words, packs, night, timer, endsAt }, !!table && table.phase !== "end");
-  useArt(table ? table.night : night);
+  useKeepProgress<Kept>({ table: real!, teams, words, packs, night, timer, endsAt }, !!real && real.phase !== "end");
+  useArt(real ? real.night : night);
 
   const [here, setHere] = useState(wasHere);
   /** the code for the captains is up */
@@ -115,6 +118,7 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
   /** the window somebody is knocking at, and the one that was opened last */
   const [knocking, setKnocking] = useState<Scene["flipping"]>(null);
   const [last, setLast] = useState<Scene["last"]>(null);
+  const { v: table, looking } = useSeenFirst(real, real && { over: real.phase === "end", table: real.words.join("|"), turn: `${real.phase} ${real.team}`, last, turns: real.turns }, (before) => before && real && { ...before, up: real.up, turns: real.turns });
   const paper = useRef<HTMLCanvasElement>(null);
   const after = useRef<number[]>([]);
   useEffect(() => () => after.current.forEach((t) => window.clearTimeout(t)), []);
@@ -130,39 +134,42 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
   };
 
   /** Whatever changes the table goes through here: a copy, the clock for whoever is up now, and the end when it is one. */
-  const now = useRef(table);
-  now.current = table;
+  const now = useRef(real);
+  now.current = real;
   const change = (what: (t: Table) => unknown) => {
-    const table = now.current;
-    if (!table) return;
-    const next: Table = structuredClone(table);
+    const was = now.current;
+    if (!was) return;
+    const next: Table = structuredClone(was);
     what(next);
-    if (next.step === table.step) return;
-    if (next.phase !== table.phase || next.team !== table.team || next.turns.length !== table.turns.length) {
+    if (next.step === was.step) return;
+    // (one more window is open: everybody watches it)
+    const i = next.up.findIndex((x, k) => x && !was.up[k]);
+    if (i >= 0) setLast({ i, what: next.key[i], at: next.step });
+    if (next.phase !== was.phase || next.team !== was.team || next.turns.length !== was.turns.length) {
       setEndsAt(timer && next.phase !== "end" ? Date.now() + (next.phase === "call" ? CALL_MS : PICK_MS) : 0);
       setWord("");
       setN(2);
       setOpen(false);
     }
     setPicked(null);
-    setTable(next);
+    setReal(next);
     now.current = next;
-    if (next.phase === "end" && table.phase !== "end") finish(next);
+    if (next.phase === "end" && was.phase !== "end") finish(next, i);
     return next;
   };
 
-  const finish = (t: Table) => {
+  const finish = (t: Table, i: number) => {
     const killed = t.why === "killer";
     const lost = t.coop && t.winner !== "red";
     if (!lost)
-      later(killed ? 4100 : 1500, () => {
+      later((i < 0 ? 0 : lookFor({ i, what: t.key[i] }, t.turns)) + 300, () => {
         haptic([20, 40, 60]);
         if (reduced()) return;
         confetti(paper.current, { x: 0.1, y: 0.7, angle: -62, spread: 50, count: 80 });
         confetti(paper.current, { x: 0.9, y: 0.7, angle: -118, spread: 50, count: 80 });
       });
     if (t.coop && !lost) return;
-    later(killed ? 4800 : 3400, () => {
+    later(STAMP_MS, () => {
       const note = whySays(t, zh, waiting(t, "blue"));
       if (t.coop) penalty.show({ who: [], kind: "everyone", note });
       else penalty.show({ who: paying(other(t.winner!)), kind: killed ? "two" : "sip", note });
@@ -170,13 +177,16 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
   };
 
   const deal = () => {
+    // (what was still to come of the game before)
+    after.current.forEach((t) => window.clearTimeout(t));
+    after.current = [];
     const dealt = dealWords({ lang: words, extras: packs, night, recent: seenWords(), rand: Math.random });
     keepSeen(dealt, 100);
     const t = newTable({ words: dealt, lang: words, coop, night, rand: Math.random });
     // (a game later somebody else is captain)
-    if (table && teams) setTeams({ red: [...teams.red.slice(1), teams.red[0]], blue: [...teams.blue.slice(1), teams.blue[0]] });
-    if (table) track("again", "passphrase", "one");
-    setTable(t);
+    if (real && teams) setTeams({ red: [...teams.red.slice(1), teams.red[0]], blue: [...teams.blue.slice(1), teams.blue[0]] });
+    if (real) track("again", "passphrase", "one");
+    setReal(t);
     setPicked(null);
     setKnocking(null);
     setLast(null);
@@ -194,32 +204,29 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
     setCode(false);
     setHere(onThis);
     keepHere(onThis);
-    if (timer && !endsAt && table?.phase === "call") setEndsAt(Date.now() + CALL_MS);
+    if (timer && !endsAt && real?.phase === "call") setEndsAt(Date.now() + CALL_MS);
   };
 
   /** Three knocks, somebody comes to the window, and the blind goes up. (The sand-glass waits as long.) */
   const flipIt = (i: number) => {
-    if (!table || knocking || table.up[i]) return;
+    if (!real || knocking || real.up[i]) return;
     setKnocking({ i, at: Date.now() + KNOCK_MS });
     setPicked(null);
     if (endsAt) setEndsAt(endsAt + KNOCK_MS);
     later(KNOCK_MS, () => {
       setKnocking(null);
-      const next = change((t) => flip(t, i));
-      if (next) setLast({ i, what: next.key[i], at: Date.now() });
+      change((t) => flip(t, i));
     });
   };
   const [wrong, setWrong] = useState(false);
   const coverIt = (i: number) => {
-    const next = change((t) => cover(t, i));
-    if (!next) {
+    if (!change((t) => cover(t, i))) {
       sfx.wrong();
       setWrong(true);
       setPicked(null);
       return;
     }
     setWrong(false);
-    setLast({ i, what: next.key[i], at: Date.now() });
   };
 
   // the sand-glass, when they asked for one. Seconds in the bar; at nothing the turn goes over
@@ -329,7 +336,7 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
   const turn = table.turns[table.turns.length - 1];
   const over = phase === "end";
   const cap = captain(team);
-  const covering = covers(table);
+  const covering = looking ? null : covers(table);
   const status = over ? undefined : timer && endsAt ? ({ kind: "timer", secondsLeft: secs, urgentAt: 10 } as const) : ({ kind: "round", current: table.turns.length + (phase === "call" ? 1 : 0) } as const);
 
   const cryFoul = () => {
@@ -358,7 +365,7 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
         <button
           type="button"
           className="btn btn-primary btn-lg"
-          disabled={!!trouble?.sure}
+          disabled={!!trouble?.sure || looking}
           onClick={() => {
             haptic(12);
             change((t) => call(t, word, n, trouble));
@@ -382,7 +389,7 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
       <button
         type="button"
         className="btn btn-ghost btn-lg"
-        disabled={!turn.hits.length || !!knocking}
+        disabled={!turn.hits.length || !!knocking || looking}
         onClick={() => {
           sfx.woodblock(0.9);
           change((t) => stop(t));
@@ -395,7 +402,7 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
       </button>
     </>
   );
-  const tappable = (phase === "pick" && !knocking) || (!!covering && !open && !asking);
+  const tappable = !looking && ((phase === "pick" && !knocking) || (!!covering && !open && !asking));
 
   // under the cards, always in the same place: what is going on, and what there is to do about it (as on everyone's own phone)
   const who = table.coop ? (zh ? "队长" : "Captain") : zh ? `${teamName(team, true)}${cap ? ` · ${cap}` : ""}` : `${teamName(team, false)}${cap ? ` · ${cap}` : ""}`;
@@ -421,7 +428,7 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
         <b>{zh ? `「${turn.word}」行吗？` : `Is "${turn.word}" allowed?`}</b> {turn.doubt && troubleSays(turn.doubt, zh)}
       </p>
     ) : (
-      <Clue turn={turn} left={table.left} zh={zh} />
+      <Clue turn={turn} left={looking ? undefined : table.left} zh={zh} />
     );
   const does =
     asking || open ? (
