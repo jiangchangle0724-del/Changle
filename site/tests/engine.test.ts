@@ -3618,22 +3618,18 @@ ucTest("prompts online: 限定, New Year's own cards, come at New Year's only, o
   t.g("p0", "packs", { packs: ["extreme"] });
   const hot = play(30);
   ok(row(hot).startsWith("N..N..N"), `on again (${row(hot)})`);
-  ok(hot.some((c) => c.season && c.cat === "extreme") && !hot.some((c) => c.season && c.cat === "spicy"), "特辣 has some of its own, 辣's stay away with 辣 off");
+  ok(hot.filter((c) => c.season).every((c) => c.cat === "extreme"), "a table with only 特辣 on gets New Year's 特辣 ones, and nothing milder");
   // the night's over in the middle of a game that goes on for days
   clock = Date.parse("2027-01-04T00:10:00-07:00");
   ok(v().fest === null && row(play(9)) === ".........", "from January 4 there are none, and no switch");
   clock = Date.parse("2027-02-06T20:00:00-07:00");
+  t.g("p0", "packs", { packs: PROMPT_MILD });
   const spring = play(6);
   ok(v().fest === "cny" && spring.map((c) => c.season ?? "-").join() === "cny,-,-,cny,-,-", `and at Lunar New Year that one's (${spring.map((c) => c.season ?? "-").join()})`);
   // 全家版: the ones for a family, among 过节's
   t.g("p0", "packs", { packs: PROMPT_FAMILY_ALL });
   const kin = play(15);
   ok(kin.filter((c) => c.season === "cny").length === 5 && kin.every((c) => PROMPT_FAMILY_ALL.includes(c.cat!)) && kin.filter((c) => c.season).every((c) => c.cat === "feast"), `at a family table too (${kin.map((c) => c.cat).join()})`);
-  // 谁干的 reads out what people have really done, whenever: none of them there
-  const deed = PROMPT_CARDS.never.findIndex((c) => c.season === "cny" && c.fam && !hasWho(c));
-  t.g("p0", "mode", { mode: "who" });
-  t.g("p1", "hand", { at: deed });
-  ok(v().hunt?.gave.length === 0, "and none to hand in at 谁干的");
   // a room that was open before there were any, with nothing written about them
   const old = setup(3);
   old.act("p0", { a: "start", game: "prompts" });

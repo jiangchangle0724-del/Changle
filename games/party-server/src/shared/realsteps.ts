@@ -91,26 +91,47 @@ export const CUES = {
   drink: ["喝", "Drink"],
   cheers: ["干杯", "Cheers"],
   knock: ["敲", "Knock"],
+  front: ["前", "Front"],
+  raise: ["举", "Raise"],
+  bend: ["弯", "Bend"],
+  squat: ["蹲", "Squat"],
+  toes: ["踮", "Toes"],
+  slap: ["拍腿", "Slap"],
+  wipe: ["擦", "Wipe"],
 } as const satisfies Record<string, readonly [string, string]>;
 export type Cue = keyof typeof CUES;
 
 /** A count or several: what the feet do, and what the hands do (either can be nothing new); `whole`: said of both together, when it isn't just the one and then the other. */
-type Both = [from: number, to: number, feet: readonly [string, string] | null, hands: readonly [string, string] | null, whole?: readonly [string, string]];
+export type Both = [from: number, to: number, feet: readonly [string, string] | null, hands: readonly [string, string] | null, whole?: readonly [string, string]];
 /** the first letter big: a line that stands by itself */
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-function real(cue: string, ready: [string, string], lines: Both[], tip?: [string, string], slip?: [string, string]): Steps {
+export function real(cue: string, ready: [string, string], lines: Both[], tip?: [string, string], slip?: [string, string]): Steps {
   const one = (k: 2 | 3): Line[] => lines.flatMap((l) => (l[k] ? [[l[0], l[1], l[k][0], cap(l[k][1])] as Line] : []));
   return {
     ready,
     counts: lines.map(([a, b, f, h, w]) => [a, b, w?.[0] ?? [f?.[0], h?.[0]].filter(Boolean).join("；"), cap(w?.[1] ?? [f?.[1], h?.[1]].filter(Boolean).join("; "))]),
     feet: one(2),
     hands: one(3),
-    cue: cue.split(" ") as Cue[],
+    // ("_": nothing new on that count, so nothing's called)
+    cue: cue.split(" ").map((c) => (c === "_" ? null : (c as Cue))),
     ...(tip ? { tip } : {}),
     ...(slip ? { slip } : {}),
   };
 }
+const ZH: Readonly<Record<string, string>> = { 左: "右", 右: "左" };
+/** A line with its lefts and rights changed over: the same thing done the other way round. */
+export const swapped = ([zh, en]: readonly [string, string]): [string, string] => [
+  zh.replace(/[左右]/g, (c) => ZH[c]!),
+  en.replace(/\b(left|right)\b/gi, (w) => {
+    const to = w.toLowerCase() === "left" ? "right" : "left";
+    return w[0] === w[0]!.toUpperCase() ? to[0]!.toUpperCase() + to.slice(1) : to;
+  }),
+];
+export const swapCue = (line: string) => line.split(" ").map((c) => (c === "left" ? "right" : c === "right" ? "left" : c)).join(" ");
+/** real(), the other way round */
+export const otherWay = (...[cue, ready, lines, tip, slip]: Parameters<typeof real>): Steps =>
+  real(swapCue(cue), swapped(ready), lines.map(([a, b, f, h, w]): Both => (w ? [a, b, f && swapped(f), h && swapped(h), swapped(w)] : [a, b, f && swapped(f), h && swapped(h)])), tip && swapped(tip), slip && swapped(slip));
 const SAME = ["再来一遍", "the same again"] as const;
 const AGAIN = (a: number): Both => [a, 8, SAME, SAME, SAME];
 /** The other way: the feet's words, and the hands' where they have some. */
@@ -119,7 +140,85 @@ const LEFT_NOW = (zh: string, en: string, hands?: readonly [string, string], who
   return [5, 8, to([zh, en]), hands ? to(hands) : ["换到左边，一样的手", "the same hands, to the left"], to(whole ?? [zh, en])];
 };
 
+/** 浪子踢球, kicked with the right foot (the left one is this the other way round) */
+const KICK_THE_BALL: Parameters<typeof real> = [
+  "squat hold curl hold kick hold hold home",
+  ["双臂像翅膀一样抬到两边，踮一下脚", "Arms out and up like wings, up on your toes"],
+  [
+    [1, 2, ["膝盖弯下去，站在左脚上", "sink down onto your left foot"], ["双臂往下压，眼睛看左前方的地上，像盯着一个球", "arms press down, eyes on the floor to your front left, as if a ball lay there"]],
+    [3, 4, ["右小腿往后勾起来，定住", "right foot cocked up behind you, and hold it"], ["手臂不动", "arms stay where they are"]],
+    [5, 7, ["右脚贴着地往左前方一踢，停在那儿", "right foot swings low across you and kicks to the front left, and stays there"], ["手心翻上来，上身往后靠一点", "palms turn up, and you lean back a little"]],
+    [8, 8, ["右脚收回来，双脚并拢", "right foot back, feet together"], ["手放下", "hands down"]],
+  ],
+  ["没有球，可是眼睛要跟着它飞出去", "There's no ball, but your eyes follow it all the way"],
+  ["站不稳？左膝一直弯着，脚踢低一点", "Wobbly? Keep the left knee bent and kick lower"],
+];
+
 export const REAL_STEPS: Readonly<Record<string, Steps>> = {
+  // ================================ 花鼓灯: quick as a flash, and stopped dead (client/coach/huagu.ts)
+  "hg-cart": real(
+    "right left",
+    ["膝盖微微弯，身体半转向右边：右手横在肚子前，左手放低伸在身后", "Knees soft, half turned to your right: right forearm across your belly, left arm low and out behind"],
+    [
+      [1, 1, ["右脚踩下去，左脚跟提起来", "step on your right, left heel up"], ["双臂跟着脚一上一下，像踩水车", "both arms ride up and down with your feet, like pedalling a water wheel"]],
+      [2, 2, ["换左脚踩，右脚跟提起来", "now the left, right heel up"], null],
+      [3, 4, ["再踩：右、左", "again: right, left"], null],
+      [5, 8, ["脚不停，一拍一步", "keep treading, a step a count"], ["身体转向左边，手也换过来：左手在肚子前，右手在身后", "turn to your left and swap your arms: left across your belly, right out behind"]],
+    ],
+    ["胯跟着脚扭，越松越像", "Let your hips roll with your feet: the looser, the better"],
+    ["人一蹦一蹦的？只有脚在踩，头顶一直在一个高度", "Bobbing up and down? Only the feet tread: your head stays at one height"],
+  ),
+  "hg-flash": real(
+    "flash together hold hold flash together hold hold",
+    ["膝盖弯一点，身体拧向左边，攒着劲", "Knees bent, wound up to your left, ready to go"],
+    [
+      [1, 1, ["右脚往右一大步蹿出去", "right foot shoots out to the right"], ["右手甩出去，左手护在肚子前，上身往左边一闪", "right arm flies out, left hand at your belly, your trunk flicking away to the left"]],
+      [2, 2, ["左脚马上并过去", "left foot snaps in beside it"], ["人立刻站直", "and you're straight up at once"]],
+      [3, 4, ["刹住，一动不动", "stop dead: not a hair moves"], null],
+      [5, 6, ["换边：左脚往左蹿，右脚并过去", "the other way: left foot shoots out, right foot snaps in"], ["左手甩出去，右手护在肚子前", "left arm flies out, right hand at your belly"]],
+      [7, 8, ["刹住", "stop dead"], null],
+    ],
+    ["溜得快，刹得住：快的只有一下，停住的两拍才帅", "Off like a shot, then dead still: the two counts you don't move are what looks so good"],
+    ["刹不住？步子小一点，落地时膝盖弯着", "Can't stop? Take a smaller step and land with your knees bent"],
+  ),
+  "hg-kick": real(...KICK_THE_BALL),
+  "hg-kick-l": otherWay(...KICK_THE_BALL),
+  "hg-bear": real(
+    "raise shake",
+    ["双手举过头顶，踮起脚", "Hands up over your head, up on your toes"],
+    [
+      [1, 1, ["人往上提", "rise up"], ["双手举过头顶，从脸前面落下来", "hands go up overhead, then down past your face"]],
+      [2, 2, ["双脚跳开", "jump your feet apart"], ["双臂往两边打开，全身抖起来", "arms fall open, and shiver all over"]],
+      [3, 3, ["再往上提", "rise again"], ["双手再举高", "hands up again"]],
+      [4, 4, ["双脚交叉落地，右脚在前", "land with your feet crossed, the right one in front"], ["打开，再抖", "open, and shiver again"]],
+      [5, 8, ["再来一遍，最后换左脚在前", "the same again, the left one in front at the end"], ["一样：举、抖、举、抖", "the same: up, shiver, up, shiver"]],
+    ],
+    ["像大狗熊从河里上来，把一身水抖掉：手指、肩膀、头一起抖", "Like a bear out of the river shaking itself dry: fingers, shoulders and head all at once"],
+    ["不想跳就不跳：脚踩开、踩回来，抖照样抖", "No need to jump: step your feet apart and back in, and keep the shiver"],
+  ),
+  "hg-sway": real(
+    "right _ right _ left _ left _",
+    ["双脚分开，坐下去一点，手掌立在胸前", "Feet wide, sit down into your knees, a palm up in front of your chest"],
+    [
+      [1, 2, ["坐稳，脚不动", "stay low, feet planted"], ["右手从脸前面往右画一个大圈，收回胸前；头跟着一起转", "right arm draws a big circle, past your face, out to the right and home; your head goes round with it"]],
+      [3, 4, null, ["右手再画一圈", "another one with the right"]],
+      [5, 8, null, ["换左手画两圈，头跟着往左转", "now the left arm, twice, your head going round to the left"]],
+    ],
+    ["手到哪儿，眼睛就看到哪儿", "Look where your hand goes"],
+    ["头晕？头不转，只画手", "Dizzy? Leave your head out of it and just draw with the arm"],
+  ),
+  "hg-tiger": real(
+    "big hold hold together",
+    ["双脚并拢，双拳放在胸前", "Feet together, fists in front of your chest"],
+    [
+      [1, 3, ["右脚往右跨一大步，坐下去，左腿伸直，定住", "a big step to the right, sink into it, left leg straight, and hold it"], ["右拳弯着举过头，左拳放在肋骨前，头转向左边一瞪", "right fist arched over your head, left fist at your ribs, and glare back to the left"]],
+      [4, 4, ["收回来，双脚并拢", "back up, feet together"], ["双拳回到胸前", "fists back to your chest"]],
+      [5, 7, ["换边：左脚往左跨一大步，坐下去，定住", "the other way: a big step to the left, sink into it, and hold it"], ["左拳举过头，右拳在肋骨前，头转向右边一瞪", "left fist over your head, right fist at your ribs, glare to the right"]],
+      [8, 8, ["收回来", "and back"], ["收回来", "and back"]],
+    ],
+    ["武松打虎的架势：停住的两拍，眼神最要紧", "The hero who killed the tiger: while you hold it, it's all in the glare"],
+    ["膝盖对着脚尖，坐到舒服的地方就停", "Knee in line with your toes, and only as low as feels good"],
+  ),
   // ================================ on the spot, side to side
   march: real(
     "right left",

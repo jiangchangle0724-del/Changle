@@ -26,8 +26,10 @@ import { bodyHint, calls, litCount, moveHow, moveName, moveOther, songTitle, ste
 const q = new URLSearchParams(location.search);
 let still = q.has("still") ? Number(q.get("still")) : null;
 let move: Move = moveById(q.get("move") ?? "") ?? moveById("horse-ride") ?? MOVES[0]!;
-/** the song whose moves are listed, or null: the practice dances' */
-let song: string | null = songOfMove(move.id);
+/** the song whose moves are listed, or null: the practice dances' (闪身步's too, though they have a dance's clothes) */
+let song: string | null = songById(songOfMove(move.id) ?? "")?.id ?? null;
+/** a man says it when a man teaches it */
+const his = () => manTeaches(songOfMove(move.id) ?? song);
 /** how fast, against the move's own speed */
 const SPEEDS = [0.5, 0.7, 1] as const;
 let speed: number = q.get("speed") === "slow" ? 0.7 : 1;
@@ -56,7 +58,7 @@ const halves = (): Half[] => ["all", ...(sheetOf(move.id) ? (["feet"] as const) 
 if (!halves().includes(half)) half = "all";
 /** A move that ends somewhere else goes back with the one that comes the other way (the rest are walked again from the start). */
 const BACK: Record<string, string> = { "cupid-right": "cupid-left", "cupid-left": "cupid-right", "cha-left": "cha-right", "cha-right": "cha-left" };
-const AFRESH = new Set(["cha-back", "cha-turn"]);
+const AFRESH = new Set(["cha-back", "cha-turn", "gb-ready-1", "gb-ready-2"]);
 const danced = (round: number) => (round % 2 ? (BACK[move.id] ?? move.id) : move.id);
 const beatMs = () => 60000 / bpm();
 
@@ -67,7 +69,7 @@ function restart() {
   callFrom = 0;
   // (the first time through, how it goes in words, if she's recorded it)
   if (!sound || still !== null) return;
-  const man = manTeaches(song);
+  const man = his();
   voice.ready(man, [move.id]);
   const long = half === "all" ? voice.tell({ move: move.id }, man, zero + 60) : 0;
   callFrom = long ? 8 * Math.ceil(long / beatMs() / 8) : 0;
@@ -104,7 +106,7 @@ function Room() {
     const on = document.querySelector<HTMLElement>(".room-songs .is-on");
     if (on) on.parentElement!.scrollLeft = on.offsetLeft - on.parentElement!.clientWidth / 2 + on.offsetWidth / 2;
   }, []);
-  const t = themeOf(song);
+  const t = themeOf(songOfMove(move.id) ?? song);
   const has = halves();
   const words8 = calls(move, half === "all" ? undefined : half);
   const foot = footOn(move.id);
@@ -144,7 +146,7 @@ function Room() {
                 if (sound) synth.resume();
                 else synth.hush();
                 if (sound) {
-                  voice.ready(manTeaches(song), [move.id]);
+                  voice.ready(his(), [move.id]);
                   // (a moment for it to come, so she starts from the top)
                   setTimeout(() => sound && restart(), 700);
                 }
@@ -223,7 +225,7 @@ function frame() {
         synth.block(t, nextClick % 8 === 0 ? 1320 : 990, 0.2);
         const cue = nextClick >= callFrom ? callsOf(danced(Math.floor(nextClick / 8)), half === "all" ? undefined : half) : [];
         const word = cue.length ? cue[nextClick % cue.length] : null;
-        if (word) voice.tell({ line: word, most: beatMs() }, manTeaches(song), t - 45);
+        if (word) voice.tell({ line: word, most: beatMs() }, his(), t - 45);
       }
       nextClick++;
     }

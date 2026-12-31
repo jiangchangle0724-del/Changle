@@ -3,6 +3,7 @@
 // than the steps need: a performer's version, not a teacher's), and its face as it goes (a grin, a
 // wink, a cool smirk behind the shades). The library's dances keep the coach's own look.
 import { inLibrary } from "../../shared/catalog";
+import { HUAGU_MOVES } from "../../shared/songmoves";
 import { SONGS, songMoves } from "../../shared/songs";
 
 /** The coach's faces (rig.ts draws them). */
@@ -40,6 +41,8 @@ const STYLES: Record<string, Style> = {
   },
   "song-macarena": { outfit: { dye: { top: "#ff5fa2", topLight: "#ffd84a", pants: "#2f9bff", headband: "#ffd84a", flower: "#ffd84a" }, wear: ["flower"] }, big: 1.3, face: "grin" },
   "song-yi-xiao-jiang-hu": { outfit: { dye: { top: "#1c1a26", topLight: "#e8333c", pants: "#1c1a26", waist: "#e8333c", headband: "#e8333c" }, wear: ["shades"] }, big: 1.35, face: "smug" },
+  // the school exercises are drill: as the figures are written, hardly bigger
+  "song-qi-cai-yang-guang": { outfit: { dye: { top: "#2f6fe0", topLight: "#ffffff", pants: "#22418f", waist: "#f0182f", headband: "#e5203a" }, wear: [] }, big: 1.04, face: "smile" },
   "song-zui-xuan-min-zu-feng": { outfit: { dye: { top: "#e8323c", topLight: "#ffd84a", pants: "#1c1a26", headband: "#ffd84a", flower: "#e8323c" }, wear: ["flower"] }, big: 1.3, face: "grin" },
   "song-ai-ni": { outfit: { dye: { top: "#ff9ec9", topLight: "#ffffff", pants: "#efbe9c", skirt: "#ffffff", headband: "#ff5fa2", flower: "#ff5fa2" }, wear: ["skirt", "bow"] }, big: 1.2, face: "smile" },
   "song-apt": { outfit: { dye: { top: "#ff4f9a", topLight: "#16141f", pants: "#16141f", hair: "#f3d37a", headband: "#16141f" }, wear: ["headphones"] }, big: 1.3, face: "grin" },
@@ -73,6 +76,8 @@ const STYLES: Record<string, Style> = {
     big: 1.2,
     face: "smile",
   },
+  // ---- a practice dance with a look of its own: 花鼓灯's drummer
+  "flash-step": { outfit: { dye: { top: "#fff8ec", topLight: "#e5203a", pants: "#1c1930", waist: "#e5203a", headband: "#e5203a" }, wear: [] }, big: 1.12, face: "grin" },
 };
 
 /** A move's face: the same all through, or by count (1 to 8: a face from that count on). */
@@ -88,9 +93,27 @@ const FACES: Record<string, FaceBy> = {
   "hey-point": "laugh",
   "gangnam-pose": "cool",
   "macarena-hips": [[1, "wink"], [7, "laugh"]],
-  "kms-guai": "shy",
-  "kms-xiao": "laugh",
-  "kms-slow-xiao": "smug",
+  "kms-guai": "smug",
+  "kms-roll-throw": [[1, "cool"], [5, "smug"]],
+  "kms-cross": [[1, "smug"], [5, "laugh"]],
+  "kms-open-up": [[1, "wink"], [5, "smug"]],
+  "kms-xiao": [[1, "focus"], [5, "laugh"]],
+  // 闪身步, 浪子踢球: off with a grin, stopped with a look
+  "hg-cart": "grin",
+  "hg-flash": [[1, "wow"], [2, "cool"], [5, "wow"], [6, "cool"]],
+  "hg-kick": [[1, "focus"], [5, "cool"]],
+  "hg-kick-l": [[1, "focus"], [5, "cool"]],
+  "hg-bear": [[1, "wow"], [2, "laugh"], [3, "wow"], [4, "laugh"], [5, "wow"], [6, "laugh"], [7, "wow"], [8, "laugh"]],
+  "hg-sway": "smug",
+  "hg-tiger": [[1, "focus"], [4, "grin"], [5, "focus"], [8, "grin"]],
+  // the school exercises: a good pupil, and the jumps are the best part
+  "gb-jump-1": "laugh",
+  "gb-jump-1-r": "laugh",
+  "gb-jump-2": "laugh",
+  "gb-side-1": [[1, "smile"], [3, "grin"], [5, "smile"]],
+  "gb-side-1-r": [[1, "smile"], [3, "grin"], [5, "smile"]],
+  "gb-calm-1": "grin",
+  "gb-calm-1-r": "grin",
   "zx-oath": "focus",
   "zx-pose": "laugh",
   "aini-heart": "wink",
@@ -187,8 +210,8 @@ const FACES: Record<string, FaceBy> = {
   "ny-toast": [[1, "smile"], [3, "wink"], [4, "grin"]],
 };
 
-/** The song a move of its own dance belongs to, for a page that shows moves alone (the library's are the coach's own). */
-const SONG_OF = new Map<string, string>();
+/** The song a move of its own dance belongs to, for a page that shows moves alone (the library's are the coach's own; 花鼓灯's have the drummer's clothes). */
+const SONG_OF = new Map<string, string>(HUAGU_MOVES.map((m) => [m.id, "flash-step"]));
 for (const song of SONGS) for (const id of songMoves(song)) if (!SONG_OF.has(id) && !inLibrary(id)) SONG_OF.set(id, song.id);
 export const songOfMove = (id: string): string | null => SONG_OF.get(id) ?? null;
 

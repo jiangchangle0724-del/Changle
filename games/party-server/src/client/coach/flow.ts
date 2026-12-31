@@ -148,7 +148,7 @@ export class Flow {
       const [x, z] = out(o, f.x, f.z);
       const [nx, nz] = back(o, x + d.x, z + d.z);
       const own = d.step === null ? 0 : Math.sin(Math.PI * Math.min(1, Math.max(0, (this.at - d.step) / TIDY)));
-      const g: Foot = { x: nx, z: nz, lift: Math.max(0, f.lift + d.lift + 0.055 * own), yaw: f.yaw + d.yaw, pitch: f.pitch + d.pitch - 0.3 * own };
+      const g: Foot = { x: nx, z: nz, lift: Math.max(0, f.lift + d.lift + 0.055 * own), yaw: f.yaw + d.yaw, pitch: f.pitch + d.pitch - 0.3 * own, ...(f.edge ? { edge: f.edge } : {}) };
       if (side > 0) o.fR = g;
       else o.fL = g;
       const w = side > 0 ? share : 1 - share;
