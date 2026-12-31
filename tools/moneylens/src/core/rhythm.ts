@@ -123,6 +123,12 @@ function slotsOf(days: readonly Day[], count: 1 | 2, { spare, give, way }: { spa
   return best;
 }
 
+/** The day of the month that all but a few of `days` keep to, and where a weekend puts it (`way`: where they don't say); null: none. */
+export function slotOf(days: readonly Day[], way: Weekend): Slots | null {
+  const found = slotsOf(days, 1, { spare: spared(days.length), give: NEAR, way });
+  return found && { at: found.at, weekend: found.weekend };
+}
+
 /** Where each of `days` falls between days `step` apart, from the first: a holiday moves one, not those after it. */
 function phases(days: readonly Day[], step: number): { each: number[]; middle: number } {
   const each = days.map((d) => ((((daysBetween(days[0]!, d) + step / 2) % step) + step) % step) - step / 2);
@@ -198,4 +204,15 @@ export function following(day: Day, { rhythm, slots, every = SHAPES[rhythm].ever
   if (n - around[i]!.at > EARLY_FROM * (around[i + 1]!.at - around[i]!.at)) i++;
   const own = around[i]!;
   return fromDayNumber(rhythm === "twice" ? around[i + 1]!.at : placesOf(addMonths(own.first, months))[from + own.slot]!);
+}
+
+/** The furthest any of these days came from where the one before it pointed, one left out in between or not: 0 for what keeps its days. */
+export function slackOf(days: readonly Day[], kept: Kept): number {
+  let most = 0;
+  days.slice(1).forEach((day, i) => {
+    let next = following(days[i]!, kept), off = Math.abs(daysBetween(next, day));
+    for (let further = following(next, kept); Math.abs(daysBetween(further, day)) < off; further = following(further, kept)) off = Math.abs(daysBetween((next = further), day));
+    most = Math.max(most, off);
+  });
+  return most;
 }
