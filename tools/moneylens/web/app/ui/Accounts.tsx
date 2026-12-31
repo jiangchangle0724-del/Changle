@@ -10,6 +10,7 @@ import { amountText, kindText, moneyText } from "./common";
 import { Chevron } from "./glyphs";
 import { heldName } from "./MerchantName";
 import { dayText } from "./meters";
+import { parted } from "./sentence";
 
 /** A card lifted out of the row: what the account's transactions show at their head while they are read. */
 export type Lifted = { id: string; name: string; kind: AccountKind; wallet?: Wallet; currency: string; index: number; figure?: string; said?: string };
@@ -44,7 +45,7 @@ export function Accounts({ accounts, worth, today, open, go }: { accounts: HomeA
         <Chevron />
       </button>
     </h2>
-    {said && <p class="hint accounts-said">{said}</p>}
+    {said && <p class="hint accounts-said">{parted(said)}</p>}
     <ul class="wallet-cards">{accounts.map((a, i) => {
       // (with no balance known, what went out this month; or came back, where that was more)
       const figure = a.balance === null && a.spent < 0 ? moneyText(-a.spent, a.currency) : amountText(a.balance ?? a.spent, a.currency);

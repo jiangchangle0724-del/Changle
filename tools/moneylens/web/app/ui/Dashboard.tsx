@@ -52,7 +52,7 @@ export function WayIn({ sign, said, why, go }: { sign?: string; said: string; wh
     <button type="button" class="sort-prompt" onClick={go} aria-describedby={id}>
       {sign ? <Sign d={sign} /> : <Swatch category={null} />}
       <span class="sort-prompt-text">
-        <span>{said}</span>
+        <span>{parted(said)}</span>
         <span id={id} aria-hidden="true">{parted(why)}</span>
       </span>
       <Chevron />

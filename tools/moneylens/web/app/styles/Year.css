@@ -74,6 +74,8 @@
 .year-parts { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); list-style: none; }
 .year-parts button { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--tap); padding-inline: var(--space-3) var(--space-4); border-radius: var(--r-pill); color: var(--color-text); background: color-mix(in oklab, var(--color-paper) 72%, transparent); font-size: var(--text-sm); font-variant-numeric: tabular-nums; transition: background-color var(--dur-enter) var(--ease-out); }
 .year-parts i { width: var(--space-3); height: var(--space-3); border-radius: var(--r-pill); background: var(--petal); }
+/* (on the narrowest phone two still stand side by side, or four of them would hide the flower) */
+@media (max-width: 359px) { .year-parts { gap: var(--space-1); } .year-parts button { gap: var(--space-1); padding-inline: var(--space-2) var(--space-3); } }
 .year-parts [aria-pressed="true"] { background: color-mix(in oklab, var(--petal) 45%, var(--color-paper)); }
 
 .year-ways { position: absolute; z-index: 2; inset-inline: var(--gutter); bottom: calc(var(--safe-bottom) + var(--space-6)); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }

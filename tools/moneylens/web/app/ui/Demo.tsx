@@ -7,6 +7,7 @@ import { type CalendarAt, Shell, Title, TopBar, todayHere, useLang, WaysTo } fro
 import { homeDay, homeHeading } from "./greeting";
 import { Import } from "./Import";
 import { Ledger, ledgerPositionIn, type LedgerPosition } from "./Ledger";
+import { parted } from "./sentence";
 import { Sort } from "./Sort";
 import { Review } from "./Review";
 import { Overview } from "./Overview";
@@ -97,7 +98,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
     <main class="main">
       <aside class="demo-notice" aria-label={t("demoTag")}>
         <span class="demo-tag" aria-hidden="true">{t("demoTag")}</span>
-        <p>{t("demoNotice")}</p>
+        <p>{parted(t("demoNotice"))}</p>
         <a href="https://changle.ca/tools/finance"><span class="wide-only">{t("demoAbout")}</span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h13M13 6.5 18.5 12 13 17.5" /></svg></a>
       </aside>
       {laid === "import" ? <Import {...props} ask={noServer} sort={() => { history.replaceState({ ...history.state, moneylensDemo: "sort", depth: depthOf() }, ""); setLaid("sort"); }} />

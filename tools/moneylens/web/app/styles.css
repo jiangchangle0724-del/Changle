@@ -458,7 +458,7 @@ html[data-standalone] .foot,
    knows how: elsewhere it wraps as ever). Balancing the lines instead broke every Chinese paragraph halfway across. */
 :is(p, li, .check span, .note span) { text-wrap: pretty; }
 /* (a sentence of a line or two breaks between its parts, not inside a Chinese word; ui/sentence.tsx says where to Safari) */
-:is(.month-story, .insight-words, .sort-prompt-text > :last-child) { word-break: keep-all; overflow-wrap: anywhere; }
+:is(.month-story, .insight-words, .sort-prompt-text > *, .accounts-said) { word-break: keep-all; overflow-wrap: anywhere; }
 .insight-words:lang(zh) { text-wrap: wrap; } /* (its lines are too short to be evened out: a name would be cut in two) */
 /* what to know, or what went wrong: a sign and a line, never a color alone */
 .note {
