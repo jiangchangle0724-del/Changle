@@ -2047,7 +2047,8 @@ person's own accounts and credit card payments are neither income nor spending (
 paired line is never taken for a charge that comes back, whatever category the person gave it.
 Accounts the person stopped tracking are left out. The charges that come back are described, not
 forecast: the next day is said to be only where the pattern points, and nothing says what to
-cancel. Only the lines from fourteen months before the chosen month to its end are classified, so
+cancel. Only the lines from fourteen months before the chosen month to its end are classified, and of
+the year before those the few whose words have come again since (a yearly bill has to be seen twice), so
 that years of history do not slow the screen. Words a statement brought are written as text.
 Tested on Node (12 tests; each rule taken out in turn, 20 of 20 fail a test) and in the browser
 (the month chosen, a category's amount, the table, both languages, axe, nothing sent to the

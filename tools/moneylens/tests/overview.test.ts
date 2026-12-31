@@ -179,7 +179,7 @@ test("recurring excludes charges after asOf (including later in the chosen month
 
 test("classification is bounded on both sides including the first day fourteen months back; old-only rules cannot affect any answer", async (t) => {
   const { store, line } = await vault();
-  const old = line("2025-08-31", -1000, { description: "INVENTED ANCIENT" });
+  const older = line("2024-08-31", -1000, { description: "INVENTED ANCIENT" }), old = line("2025-08-31", -1000, { description: "INVENTED ANCIENT" });
   line("2025-09-01", -1000, { description: "INVENTED YEARLY" });
   line("2026-09-01", -1000, { description: "INVENTED YEARLY" });
   line("2026-11-30", -50); line("2026-12-01", -9000);
@@ -189,7 +189,8 @@ test("classification is bounded on both sides including the first day fourteen m
   assert.ok(store.add("rule", BOOK, { id: idOf(80), text: "INVENTED ANCIENT", category: "shopping" }).ok);
   assert.deepEqual(read(store, "2026-11"), before);
   // ESM imports cannot be replaced with mock.method. Count description reads instead: txns validates the
-  // record once; classifying it would read its words again. Neither out-of-window line may reach that step.
+  // record once; classifying it would read its words again. No out-of-window line may reach that step: the words of one
+  // in the year before are read once more, only to see whether they have come again since (a yearly bill's have).
   const list = store.list.bind(store);
   const reads = new Map<string, number>();
   t.mock.method(store, "list", (kind: string) => list(kind).map((v) => kind !== "txn" ? v : new Proxy(v, { get(target, key) {
@@ -199,7 +200,8 @@ test("classification is bounded on both sides including the first day fourteen m
   // (what was read out of the book is kept until it changes: a change that changes no answer has it read again)
   assert.ok(store.change(idOf(80), { category: "dining" }).ok);
   assert.deepEqual(read(store, "2026-11"), before);
-  assert.equal(reads.get(old.id), 1);
+  assert.equal(reads.get(older.id), 1);
+  assert.equal(reads.get(old.id), 2);
   const future = list("txn").find((v) => v.posted === "2026-12-01")!;
   assert.equal(reads.get(future.id), 1);
   assert.ok([...reads.values()].some((n) => n > 1), "in-window lines did reach classification");

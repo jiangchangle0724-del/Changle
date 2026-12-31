@@ -14,7 +14,7 @@ import { onceFor } from "./once";
 import { inOne } from "./onemoney";
 import { standingOf, type Standing } from "./month";
 import { coverOf, lastKnown, paidOver, reachOf, type Cover } from "./reach";
-import { seriesOf, type Series } from "./series";
+import { LOOKBACK_MONTHS, SELDOM_MONTHS, seriesOf, type Series } from "./series";
 
 export type Share = { category: string | null; amount: number };
 /** A month's money in and out. `known`: false where the records do not say what came in (month.ts, `MonthSum`). */
@@ -58,14 +58,14 @@ function draw(store: Store, o: { month?: string; today: Day }): Overview {
   const last = addDays(addMonths(first, 1), -1);
   const reach = reachOf(store, o.today, lines);
   const asOf = o.today < last ? o.today : last;
-  const from = addMonths(first, -14);
+  const from = addMonths(first, -LOOKBACK_MONTHS), back = addMonths(first, -SELDOM_MONTHS);
   const firstMonths = new Map<string, string>();
   for (const txn of lines) {
     const currency = kept.get(txn.account)!.currency;
     const postedMonth = monthOf(txn.posted);
     if (!firstMonths.has(currency) || postedMonth < firstMonths.get(currency)!) firstMonths.set(currency, postedMonth);
   }
-  const { entries, charges, kindOf } = overviewData(store, { from, to: last, asOf }, lines.map((txn) => ({ txn, currency: kept.get(txn.account)!.currency })));
+  const { entries, charges, kindOf } = overviewData(store, { from, to: last, asOf, back }, lines.map((txn) => ({ txn, currency: kept.get(txn.account)!.currency })));
   const paid = paidOver(store, reach, { entries, kindOf }), blind = (currency: string, month: string): { known?: false } => (paid(currency, `${month}-01`, addDays(addMonths(`${month}-01`, 1), -1)) ? {} : { known: false });
   const chosen = summarize(entries, kindOf, { from: first, to: last });
   const history = monthly(entries, kindOf);
@@ -130,8 +130,26 @@ export function titleWords(txn: Pick<Txn, "description" | "memo">): string {
   return who !== txn.description && isMove(how) ? `${moveName(how)} ${who}` : who;
 }
 
-/** Shared read-only classification; summarize remains the authority for splits, moves and refunds. */
-export function overviewData(store: Store, o: { from: Day; to: Day; asOf: Day }, source?: readonly { txn: Txn; currency: string }[]) {
+/** What was charged at most this many times since `from` is looked for before it too. */
+const SELDOM = 3;
+/** A line's words without its numbers, to tell the same payee by: cheaply, and only near enough. */
+const wordsOf = (txn: Txn): string => txn.description.replace(/[\d#*.,:/\s-]+/g, " ");
+
+/** The lines from `back` to before `from` whose words were charged from then to `to`, but seldom: a yearly bill's, not a shop's. */
+function seldomBefore(source: readonly { txn: Txn; currency: string }[], { back, from, to }: { back: Day; from: Day; to: Day }): readonly { txn: Txn; currency: string }[] {
+  const old = source.filter(({ txn }) => txn.posted >= back && txn.posted < from && txn.amount < 0), times = new Map<string, number>();
+  if (old.length) for (const { txn } of source) if (txn.posted >= from && txn.posted <= to && txn.amount < 0) {
+    const words = wordsOf(txn);
+    times.set(words, (times.get(words) ?? 0) + 1);
+  }
+  return old.filter(({ txn }) => (times.get(wordsOf(txn)) ?? SELDOM + 1) <= SELDOM);
+}
+
+/**
+ * Shared read-only classification; summarize remains the authority for splits, moves and refunds. `back`: the charges
+ * go back to this day for what is seldom charged (the entries do not).
+ */
+export function overviewData(store: Store, o: { from: Day; to: Day; asOf: Day; back?: Day }, source?: readonly { txn: Txn; currency: string }[]) {
   if (!source) {
     const kept = new Map(accounts(store).filter((a) => !a.closed).map((a) => [a.id, a]));
     source = txns(store).filter((txn) => kept.has(txn.account)).map((txn) => ({ txn, currency: kept.get(txn.account)!.currency }));
@@ -143,14 +161,16 @@ export function overviewData(store: Store, o: { from: Day; to: Day; asOf: Day },
   const charges: (Charge & { account: string })[] = [];
   // money in that the overview counts as income (an income category, or not filed yet): where pay is found (C77)
   const incomes: (Charge & { account: string })[] = [];
+  const charge = (txn: Txn, currency: string, classified: Classified): boolean => txn.posted <= o.asOf && txn.amount < 0 && txn.pair === undefined && kindOf(classified.category ?? "") !== "transfer"
+    && charges.push({ id: txn.id, posted: txn.posted, amount: txn.amount, currency, merchant: lineMerchant(txn, classified), account: txn.account }) > 0;
+  if (o.back !== undefined) for (const { txn, currency } of seldomBefore(source, { back: o.back, from: o.from, to: o.to })) charge(txn, currency, classify(txn, book));
   for (const { txn, currency } of source) {
     // The month list and first month need dates only. Never classify years of history.
     if (txn.posted < o.from || txn.posted > o.to) continue;
     const classified = classify(txn, book);
     entries.push({ account: txn.account, posted: txn.posted, amount: txn.amount, currency, category: classified.category, pair: txn.pair, splits: txn.splits });
-    if (txn.posted <= o.asOf && txn.amount < 0 && txn.pair === undefined && kindOf(classified.category ?? "") !== "transfer") {
-      charges.push({ id: txn.id, posted: txn.posted, amount: txn.amount, currency, merchant: lineMerchant(txn, classified), account: txn.account });
-    } else if (txn.posted <= o.asOf && txn.amount > 0 && txn.pair === undefined && !txn.splits?.length
+    if (charge(txn, currency, classified)) continue;
+    if (txn.posted <= o.asOf && txn.amount > 0 && txn.pair === undefined && !txn.splits?.length
       && (classified.category === null || kindOf(classified.category) === "income")) {
       incomes.push({ id: txn.id, posted: txn.posted, amount: txn.amount, currency, merchant: lineMerchant(txn, classified), account: txn.account });
     }

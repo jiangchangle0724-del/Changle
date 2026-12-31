@@ -12,10 +12,13 @@
 // category goes by, and a way to write a line down by hand beside the home's hello (its sheet loads when it is opened).
 // 2026-12-31: the merchants the app knows come beside the opening of a vault, in a file of their own (pack.mjs), 17 KB
 // less before the first screen: 108,099 bytes. The limit comes down with it, to some 3% above.
+// 2026-12-31: what is left to spend and what comes next go by the day each thing keeps to (src/core/rhythm.ts: twice a
+// month, every two months, thirty days, off a weekend), 2.2 KB of rules that the home's first figures are made with:
+// 112,521 bytes, and 1% above.
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 
-const BUDGET = { js: 111_500, css: 13_489 };
+const BUDGET = { js: 113_600, css: 13_489 };
 
 // esbuild names both entry points and lazy screens as entries. Start at the app
 // and follow only static imports, counting a chunk shared by several files once.

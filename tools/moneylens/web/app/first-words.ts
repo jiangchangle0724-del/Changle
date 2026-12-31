@@ -235,6 +235,7 @@ export const FIRST = {
   aheadTitle: { zh: "接下来两周", en: "The next two weeks" },
   aheadNone: { zh: "接下来两周没有固定的账单或工资。", en: "No regular bills or pay in the next two weeks." },
   aheadCalendar: { zh: "日历", en: "Calendar" },
+  aheadAbout: { zh: "约", en: "about" },
   leftDaily: { zh: "每天约 {amount}，还有 {n} 天", en: "about {amount} a day for {n} {n:day|days}" },
   leftLast: { zh: "今天是这个月最后一天", en: "Last day of the month" },
   leftKeySpent: { zh: "花了", en: "Spent" },

@@ -4536,11 +4536,18 @@ try {
       assert.equal(chooser.isMultiple(), true);
       await chooser.setFiles(files);
     };
+    // (the second picture is held back until the screen has been looked at: a quick machine had both read halfway through)
+    await on.evaluate(`(() => {
+      const open = window.createImageBitmap.bind(window), held = new Promise((go) => (window.letGo = go));
+      let n = 0;
+      window.createImageBitmap = async (...of) => { if (++n === 2) await held; return open(...of); };
+    })()`);
     await bills(pictures);
     await on.getByRole("heading", { name: "正在认第 1 张，一共 2 张", exact: true }).waitFor();
-    await on.getByRole("heading", { name: "正在认第 2 张，一共 2 张", exact: true }).waitFor({ timeout: 90_000 });
-    await on.waitForTimeout(1500);
+    await on.getByText(/^认出 \d+ 笔了$/).first().waitFor({ timeout: 90_000 });
     await screen(on, "bill-pictures-reading-zh");
+    await on.evaluate("window.letGo()");
+    await on.getByRole("heading", { name: "正在认第 2 张，一共 2 张", exact: true }).waitFor({ timeout: 90_000 });
     await on.getByRole("heading", { name: "2 份账单", exact: true }).waitFor({ timeout: 90_000 });
     await on.getByText("有 1 笔没截全", { exact: true }).waitFor();
     await screen(on, "bill-pictures-two-zh");
