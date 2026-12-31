@@ -2419,7 +2419,7 @@ button.arena-option:active {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-1) var(--space-2);
   margin: var(--space-3) 0;
   animation: fade-in var(--dur-enter) var(--ease-out) both;
@@ -2433,7 +2433,7 @@ button.arena-option:active {
 .result-trickster {
   display: inline-flex;
   gap: var(--space-1);
-  align-items: baseline;
+  align-items: center;
   padding: 2px var(--space-2);
   border-radius: var(--r-pill);
   background: var(--color-surface);
@@ -4063,25 +4063,28 @@ html.is-tv body::before {
 .tv-result .result-table :is(th, td) {
   padding-block: 9px;
 }
-/* (a whole table: closer rows, so that all of them are in sight) */
-.tv-result .result-table.is-table {
+/* (a whole table, or the next round's eight under it: closer rows, so that all of it is in sight) */
+.tv-result .result-table.is-table,
+.tv-result.has-turns .result-table {
   margin-bottom: var(--space-2);
   font-size: var(--text-md);
 }
-.tv-result .result-table.is-table :is(th, td) {
+.tv-result .result-table.is-table :is(th, td),
+.tv-result.has-turns .result-table :is(th, td) {
   padding-block: 2px;
   line-height: 1.4;
 }
-.tv-result .result-table.is-table .result-face {
+.tv-result .result-table.is-table .result-face,
+.tv-result.has-turns .result-face {
   width: 34px;
+}
+.tv-result .result-table.is-table .result-stamp {
+  padding-block: 1px;
 }
 /* (ten and up: two figures, side by side) */
 .result-table.is-table .result-place {
   width: 1.6em;
   white-space: nowrap;
-}
-.tv-result .result-table.is-table .result-stamp {
-  padding-block: 1px;
 }
 .tv-result .result-next {
   font-size: var(--text-md);

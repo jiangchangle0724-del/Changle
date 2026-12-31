@@ -581,7 +581,7 @@ function TvRound({ generation, view, receivedAt, net }: { generation: number; vi
                   <p class="result-round">{resultLabel(view)}</p>
                   <h2 class="tv-result-title">{resultTitle(view)}</h2>
                 </header>
-                <section class="tv-result">
+                <section class={`tv-result${view.turns ? " has-turns" : ""}`}>
                   <ResultTable view={view} />
                   <TricksterResult view={view} />
                   <MoreTitles view={view} />
