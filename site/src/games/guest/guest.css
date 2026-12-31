@@ -1297,7 +1297,13 @@
 }
 /* (no code in the corner to leave room for: the words have the whole width) */
 .tg-tvact .tvd-sub {
-  width: 1500px;
+  right: 50px;
+  width: auto;
+}
+/* (from side to side on a screen wider than a TV as well: a phone on its side) */
+.tg-tvact .tvd-theatre.is-act {
+  right: 50px;
+  width: auto;
 }
 .tg-tvact .tvd-sub-words {
   grid-template-columns: minmax(0, 1fr);
