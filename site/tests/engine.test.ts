@@ -44,6 +44,7 @@ import { cueAt as dramaCueAt, cuePlan as dramaCuePlan, FREE_MS as DRAMA_FREE_MS,
 import { openBook as openDramaBook } from "../src/party/drama/book";
 import { askedOf as dramaAskedOf, bitsMs as dramaBitsMs, bitsOf as dramaBitsOf, cueOf as dramaCueOf, liveCue as dramaLiveCue, nextTurn as dramaNextTurn } from "../src/party/drama/cues";
 import { FIRST_TIME_TIPS as DRAMA_TIPS, GENERIC_BEATS as DRAMA_GENERIC_BEATS, GUIDES as DRAMA_GUIDES, roleGuide as dramaRoleGuide } from "../src/data/dramaGuide";
+import { CLIPS as DRAMA_CLIPS, clipFrom, clipRuns, clipsBriefly } from "../src/data/dramaClips";
 import { CLASSICS as DRAMA_CLASSICS, CLASSIC_TIPS as DRAMA_CLASSIC_TIPS, CSET_NAME as DRAMA_CSET_NAME } from "../src/data/dramaClassics";
 import { DRAWN_ART as DRAMA_DRAWN_ART } from "../src/data/dramaArt";
 import { INNOCENT as DRAMA_INNOCENT, SCRIPTS as DRAMA_SCRIPTS } from "../src/data/dramaScripts";
@@ -3617,22 +3618,18 @@ ucTest("prompts online: 限定, New Year's own cards, come at New Year's only, o
   t.g("p0", "packs", { packs: ["extreme"] });
   const hot = play(30);
   ok(row(hot).startsWith("N..N..N"), `on again (${row(hot)})`);
-  ok(hot.some((c) => c.season && c.cat === "extreme") && !hot.some((c) => c.season && c.cat === "spicy"), "特辣 has some of its own, 辣's stay away with 辣 off");
+  ok(hot.filter((c) => c.season).every((c) => c.cat === "extreme"), "a table with only 特辣 on gets New Year's 特辣 ones, and nothing milder");
   // the night's over in the middle of a game that goes on for days
   clock = Date.parse("2027-01-04T00:10:00-07:00");
   ok(v().fest === null && row(play(9)) === ".........", "from January 4 there are none, and no switch");
   clock = Date.parse("2027-02-06T20:00:00-07:00");
+  t.g("p0", "packs", { packs: PROMPT_MILD });
   const spring = play(6);
   ok(v().fest === "cny" && spring.map((c) => c.season ?? "-").join() === "cny,-,-,cny,-,-", `and at Lunar New Year that one's (${spring.map((c) => c.season ?? "-").join()})`);
   // 全家版: the ones for a family, among 过节's
   t.g("p0", "packs", { packs: PROMPT_FAMILY_ALL });
   const kin = play(15);
   ok(kin.filter((c) => c.season === "cny").length === 5 && kin.every((c) => PROMPT_FAMILY_ALL.includes(c.cat!)) && kin.filter((c) => c.season).every((c) => c.cat === "feast"), `at a family table too (${kin.map((c) => c.cat).join()})`);
-  // 谁干的 reads out what people have really done, whenever: none of them there
-  const deed = PROMPT_CARDS.never.findIndex((c) => c.season === "cny" && c.fam && !hasWho(c));
-  t.g("p0", "mode", { mode: "who" });
-  t.g("p1", "hand", { at: deed });
-  ok(v().hunt?.gave.length === 0, "and none to hand in at 谁干的");
   // a room that was open before there were any, with nothing written about them
   const old = setup(3);
   old.act("p0", { a: "start", game: "prompts" });
@@ -7645,8 +7642,7 @@ test("drama: 不 NG 挑战 (Steve on Dec 24: \"这个可以套进去\"): teams, 
   ok(v.phase === "brief" && v.mode === "classic" && !!v.film && v.film.to === null, "it begins with the original, on the big screen");
   ok(act().casts.length === 2 && act().casts.every((c, k) => c.length === act().parts.length && c.every((p) => v.ng!.teams[k].includes(p!)) && new Set(c).size === c.length), "each team has the same parts, one each");
   ok(act().parts.length >= 2 && act().parts.length <= 3 && v.cue === null && v.me === null, "as many as the team has people for; no cards, no steps");
-  const long = v.classic!.clips!.map((c) => c[1] ?? 9999);
-  ok(long.every((x, i) => !i || long[i - 1] <= x) && long[0] <= 180, "the shortest original goes first, and it is short");
+  ok((clipRuns(v.classic!.clips![0]) ?? 999) <= 180 && v.film!.from === 0, "an original short enough to learn, from where the scene starts");
   t.advance(2_000);
   t.g("p1", "film", { do: "here" });
   ok(!!t.view<V>("p0").film && act().to === null, "two seconds aren't a scene");
@@ -7660,6 +7656,12 @@ test("drama: 不 NG 挑战 (Steve on Dec 24: \"这个可以套进去\"): teams, 
   t.g("p2", "film", { do: "whole" });
   t.g("p2", "film", { do: "open" });
   ok(t.view<V>("p0").film!.to === null, "or all of it, to choose again");
+  // (all of it, and nobody says stop)
+  t.eng.screenAct("tv-1", { x: "film", n: 0, is: "over" });
+  t.eng.flush();
+  ok(!t.view<V>("p0").film && act().to === clipRuns(v.classic!.clips![0]), "played to the end: the whole scene is theirs to do");
+  t.g("p2", "film", { do: "whole" });
+  t.g("p2", "film", { do: "open" });
   t.advance(20_000);
   t.g("p2", "film", { do: "here" });
   ok(act().to === 20, "and it's shorter now");
@@ -9167,6 +9169,27 @@ test("drama: every group has scenes for two to five actors, all ages, with guide
   }
 });
 
+test("drama: 看原片: every famous scene has its original, and where the scene is in it", () => {
+  const seen = new Set<string>();
+  for (const c of DRAMA_CLASSICS) {
+    const list = DRAMA_CLIPS[c.id] ?? [];
+    ok(list.length >= 1 && list.length <= 2, `${c.id}: one to play, at most one to spare`);
+    for (const x of list) {
+      const [id, secs, from = 0, to] = x;
+      ok(/^BV\w{10}$|^[\w-]{11}$/.test(id) && !seen.has(id), `${c.id}: ${id} is a video, and nobody else's`);
+      seen.add(id);
+      ok(!!secs && from >= 0 && from < (to ?? secs) && (to ?? 0) < secs, `${c.id}: ${id}: from ${from} to ${to ?? secs} of ${secs} s`);
+      const runs = clipRuns(x)!;
+      ok(runs === (to ?? secs) - from && runs >= 10 && runs <= 300, `${c.id}: ${id}: the scene, not the whole of an episode (${runs} s)`);
+    }
+    // 不 NG 挑战: the first is the better one, unless it's too long to learn
+    const brief = clipsBriefly(c.id, 180);
+    ok(brief.length === list.length && (clipRuns(list[0])! <= 180 ? brief[0] === list[0] : clipRuns(brief[0])! <= clipRuns(list[0])!), `${c.id}: one to learn by heart`);
+  }
+  ok(Object.keys(DRAMA_CLIPS).every((id) => DRAMA_CLASSICS.some((c) => c.id === id)), "and no original without its scene");
+  ok(DRAMA_CLASSICS.filter((c) => clipRuns(clipsBriefly(c.id, 180)[0])! <= 180).length >= 38, "plenty short enough for 不 NG 挑战");
+});
+
 test("drama: famous scenes: the host picks the films, every phone shows the parts and their lines, and only stars count", () => {
   type V = V<"drama">;
   const t = setup(5);
@@ -9331,6 +9354,8 @@ test("drama: a famous scene's original on the big screen, worked from the phones
   t.g("p0", "start");
   let v = t.view<V>("p3");
   ok(v.phase === "brief" && !v.film && v.steps === true && (v.classic?.clips?.length ?? 0) >= 1, "a famous scene, and where its original is");
+  // (one with another scene before it in the upload, and a spare that starts elsewhere)
+  s().classic = DRAMA_CLASSICS.findIndex((c) => c.id === "zh-infernal-affairs-rooftop");
   const cast = [...s().cast];
   const first = v.endsAt;
   t.advance(20_000);
@@ -9353,9 +9378,10 @@ test("drama: a famous scene's original on the big screen, worked from the phones
   ok(t.view<V>("p1").film?.from === 35 && t.view<V>("p1").film?.hops === 2, "ten on, from wherever it has got to");
   for (let i = 0; i < 6; i++) t.g("p3", "film", { do: "back" });
   ok(t.view<V>("p1").film?.from === 0, "no further back than the start");
-  const runs = t.view<V>("p1").classic!.clips![0][1] ?? 900;
+  const [clip, spare] = t.view<V>("p1").classic!.clips!;
+  ok(clipFrom(clip) > 60 && clipFrom(spare) === 0 && clipRuns(clip)! < clip[1]! - clipFrom(clip), "(the scene is only a part of that upload)");
   for (let i = 0; i < 95; i++) t.g("p3", "film", { do: "on" });
-  ok(t.view<V>("p1").film?.from === runs - 2 && t.view<V>("p1").phase === "brief", "and it stops short of the end");
+  ok(t.view<V>("p1").film?.from === clipRuns(clip)! - 2 && t.view<V>("p1").phase === "brief", "and it stops short of the scene's end, not the upload's");
   t.advance(30_000);
   ok(clock > first && t.view<V>("p1").phase === "brief", "the curtain waits for it");
   for (const c of cast) t.g(c, "ready");

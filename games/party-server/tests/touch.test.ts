@@ -6,6 +6,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { Group } from "three";
+import { EXERCISE_ANIMS } from "../src/client/coach/exercise";
+import { HUAGU_ANIMS } from "../src/client/coach/huagu";
 import { animatedMoves, moveAnim, poseOf } from "../src/client/coach/moves";
 import { NY_ANIMS } from "../src/client/coach/newyearmoves";
 import { PARTY_ANIMS } from "../src/client/coach/partymoves";
@@ -23,7 +25,7 @@ import { ROUTINES } from "../src/shared/catalog";
 import { SONGS, songMoves } from "../src/shared/songs";
 
 const file = (p: string) => new URL(`../${p}`, import.meta.url);
-const ALL = [...new Set([...animatedMoves(), ...Object.keys(SONG_ANIMS), ...Object.keys(PARTY_ANIMS), ...Object.keys(NY_ANIMS)])];
+const ALL = [...new Set([...animatedMoves(), ...Object.keys(SONG_ANIMS), ...Object.keys(PARTY_ANIMS), ...Object.keys(NY_ANIMS), ...Object.keys(EXERCISE_ANIMS), ...Object.keys(HUAGU_ANIMS)])];
 const suits = new Map<string, ReturnType<typeof unpackSuit>>();
 const suit = (name: string) => suits.get(name) ?? suits.set(name, unpackSuit(new Uint8Array(readFileSync(file(`assets/coach/${name}.gz`))))).get(name)!;
 

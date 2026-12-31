@@ -12,11 +12,14 @@ import { source } from "./track";
 const hand = matchMedia("(pointer: coarse)").matches;
 const season = festiveSeason(new Date().getMonth());
 /** The three on the poster: the middle one in front. */
-const cast = season ? ["song-hao-yun-lai", "song-gong-xi-fa-cai", "song-bai-xin-nian"] : ["song-apt", "song-gangnam-style", "song-ymca"];
+const cast = ["flash-step", season ? "song-gong-xi-fa-cai" : "song-gangnam-style", "song-qi-cai-yang-guang"];
 /** Where they came from goes along (links from posters and codes carry it). */
 const from = new URLSearchParams(location.search).get("from");
 const to = (path: string) => (from ? `${path}?from=${encodeURIComponent(from)}` : path);
 source();
+
+/** A line that has to break breaks where one of these ends (the space after it is outside: inside, it's lost). */
+const clause = (words: string) => [<span key={words} class="clause">{words.trimEnd()}</span>, words.endsWith(" ") ? " " : ""];
 
 function Start() {
   const t = themeOf(cast[1]!);
@@ -29,7 +32,7 @@ function Start() {
   const tv = (
     <a key="tv" class="way is-tv-way" href={to("/party/screen")}>
       <b>{tr("投到电视，大家一起跳", "On the TV, with everyone")}</b>
-      <span>{tr("这台当舞台，每个人用手机扫码上台", "This is the stage; everyone scans in")}</span>
+      <span>{tr("这台当舞台，|每个人用手机扫码上台", "This is the stage; |everyone scans in").split("|").map(clause)}</span>
     </a>
   );
   return (
@@ -44,7 +47,7 @@ function Start() {
       </div>
       <main class="start-ways">
         <h1>{tr("一起跳", "Dance Along")}</h1>
-        <p>{tr("3D 老师一步一步教，25 首歌，没跳过舞也学得会", "A 3D teacher shows you step by step. 25 songs, no experience needed")}</p>
+        <p>{tr("科目三、闪身步、第三套广播体操，|3D 老师一步一步教，|没跳过舞也学得会", "Kemusan, the flash step and 26 songs, |taught step by step by a 3D teacher. |No experience needed").split("|").map(clause)}</p>
         {hand ? [solo, tv] : [tv, solo]}
         <p class="start-more">
           <a href="/party/join">{tr("我有房间码", "I have a room code")}</a>

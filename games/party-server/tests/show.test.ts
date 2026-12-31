@@ -5,8 +5,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { METRONOME_ID, ROUTINES, TEST_ROUTINE, routineById } from "../src/shared/catalog";
+import { heldCounts } from "../src/shared/held";
 import { SONGS } from "../src/shared/songs";
-import { GOLD_EVERY, PREVIEW_BEATS, anchorsOf, buildShow, cachedShows, danceStart, isGoldBeat, nextChange, phraseStart, planRun, runEnd, runKey, spotAt, type RunBeat } from "../src/shared/show";
+import { GOLD_EVERY, PREVIEW_BEATS, anchorsOf, buildShow, cachedShows, danceStart, goldBeats, isGoldBeat, nextChange, phraseStart, planRun, runEnd, runKey, spotAt, type RunBeat } from "../src/shared/show";
 import { goldHit, goldOk } from "../src/shared/taps";
 
 const close = (a: number, b: number, why?: string) => assert.ok(Math.abs(a - b) < 1e-6, `${why ?? ""} ${a} vs ${b}`);
@@ -58,6 +59,19 @@ describe("the shows", () => {
     assert.deepEqual(planRun(m, { leadStartAt: null, danceStartAt: null, fromBeat: 0 }), [], "nothing plays until the host starts it");
   });
 
+  it("the counts a move stands still on: where the teacher calls 停 and the silent ones after, and through a drill's positions", () => {
+    assert.deepEqual(heldCounts("hg-flash"), [3, 4, 7, 8]);
+    assert.deepEqual(heldCounts("hg-kick"), [2, 4, 6, 7]);
+    assert.deepEqual(heldCounts("cha-hop"), [2, 3, 4, 5, 6, 7, 8]);
+    assert.deepEqual(heldCounts("gb-stretch-1"), [2, 4, 6, 8]);
+    assert.deepEqual(heldCounts("horse-ride"), []);
+    assert.deepEqual(heldCounts("no such move"), []);
+    // on every scored beat of a move that has them, in the dance and in its teaching; the first beat of a dance never is
+    const show = buildShow("flash-step", "learn")!;
+    for (const b of [...show.lead.filter((x) => x.part && !x.ready), ...show.dance]) assert.equal(!!b.held, heldCounts(b.move!.id).includes(b.count), `${b.move!.id} ${b.count}`);
+    for (const id of [...SONGS.map((s) => s.id), ...ROUTINES.map((r) => r.id)]) assert.ok(!buildShow(id, "dance")!.dance[0]!.held, id);
+  });
+
   it("gold moves: the last beat of every 64 and the dance's last, none just before the last; only in the dance", () => {
     assert.equal(GOLD_EVERY, 64);
     const golds = (n: number) => Array.from({ length: n }, (_, b) => b).filter((b) => isGoldBeat(b, n));
@@ -70,7 +84,15 @@ describe("the shows", () => {
     assert.ok(!sq.lead.some((b) => b.gold) && !sq.tail.some((b) => b.gold), "none in the warm-up, the teaching, the cool-down");
     for (const song of SONGS) {
       const sh = buildShow(song.id, "learn")!;
-      assert.deepEqual(sh.dance.flatMap((b, k) => (b.gold ? [k] : [])), golds(song.beats), song.id);
+      const on = sh.dance.flatMap((b, k) => (b.gold ? [k] : []));
+      // (one that would come on a beat the move stands still on comes on the last thing done before it)
+      golds(song.beats).forEach((g, i) => {
+        if (!sh.dance[g]!.held) assert.equal(on[i], g, song.id);
+        else assert.ok(on[i]! < g && on[i]! > g - 8 && sh.dance[on[i]!]!.move === sh.dance[g]!.move, `${song.id}: ${on[i]} for ${g}`);
+      });
+      assert.equal(on.length, golds(song.beats).length, song.id);
+      assert.ok(on.every((g) => !sh.dance[g]!.held), `${song.id}: never while standing still`);
+      assert.deepEqual(goldBeats(song.id, song.beats), on, `${song.id}: the room counts the same ones`);
       assert.ok(!sh.lead.some((b) => b.gold), `${song.id}: none in the teaching`);
     }
     assert.ok(!buildShow(METRONOME_ID, null)!.dance.some((b) => b.gold), "none in the metronome");

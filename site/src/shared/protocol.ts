@@ -6,6 +6,7 @@ import type { T } from "../i18n";
 import type { House, Rank, Suit } from "../data/rogue13";
 import type { Cat, Fest } from "../data/prompts";
 import type { Had } from "../data/wheelNight";
+import type { Clip } from "../data/dramaClips";
 import type { Twist } from "./prompts";
 import type { Verdict, WhoTally } from "./whodid";
 import type { From } from "../data/truthWorld";
@@ -1346,7 +1347,7 @@ export type DramaNg = {
     turn: number;
     /** the teams that have rehearsed enough */
     ready: number[];
-    /** 就演到这里: how far into the original the scene goes, seconds (null: nobody has said) */
+    /** 就演到这里: how much of the original they do, from the scene's start, seconds (null: nobody has said) */
     to: number | null;
     /**
      * `wait`: the team is getting into place; `count`: three, two, one; `run`: the clock is going; `ng`: stopped, and back
@@ -1394,8 +1395,9 @@ export type DramaView = {
   /** 现场声: the story's own place, effects and music (absent from an older server: on) */
   scape?: boolean;
   /**
-   * 看原片: a famous scene's original is on, on the big screen. `n`: which of `classic.clips`; `from`, `at`: how far in
-   * it was (seconds), and since when it has been going from there; `say`: it wants a tap on the screen first, or it won't play
+   * 看原片: a famous scene's original is on, on the big screen. `n`: which of `classic.clips`; `from`, `at`: how far into
+   * the scene it was (seconds, from where the clip has it start), and since when it has been going from there; `say`: it
+   * wants a tap on the screen first, or it won't play
    */
   film?: { n: number; paused: boolean; vol: number; from: number; at: number; say: "tap" | "bad" | null; /** times it has been moved ten seconds on or back: the player goes to where it is now */ hops?: number; /** 不 NG 挑战: where the scene ends, seconds */ to?: number | null } | null;
   /** 名场面: played for stars, or as 不 NG 挑战 (absent from an older server, which has no such thing) */
@@ -1584,7 +1586,7 @@ export type DramaView = {
   /** whose stories come first: the groups the host picked (none: everyone's only) */
   groups?: DramaGroupKey[];
   /** the famous scene on now; `see` is what to search for to watch the original */
-  classic?: { id: string; set: "zh" | "en"; show: T; year: number; title: T; setup: T; beats: T[]; see: string; clips?: [id: string, seconds?: number][] } | null;
+  classic?: { id: string; set: "zh" | "en"; show: T; year: number; title: T; setup: T; beats: T[]; see: string; clips?: Clip[] } | null;
   /** 朗读: the set the host picked, and the kinds of piece on (none: every kind) */
   rset?: DramaReadSet;
   rkinds?: DramaReadKind[];
