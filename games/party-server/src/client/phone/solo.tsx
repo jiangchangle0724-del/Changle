@@ -5,10 +5,9 @@
 import type { JSX } from "preact";
 import { useRef, useState } from "preact/hooks";
 import { captionOf } from "../../shared/card";
-import { songById } from "../../shared/songs";
 import { starsOf } from "../../shared/stars";
 import { getLang, tr } from "../common";
-import { awardName, danceName, remindWords, songArtist, songTitle } from "../words";
+import { awardName, danceBy, danceName, remindWords } from "../words";
 import { Slot, SongCard, Stars, cover, themeVars } from "./bits";
 import { Shelves } from "./ui";
 import { live, type Do, type PhoneView } from "./view";
@@ -24,13 +23,12 @@ const desk = matchMedia("(pointer: fine)").matches;
 /** The songs, and over them the one the coach is showing: a tap on the stage picks it. */
 export function SoloLobby({ v, d }: P) {
   const id = v.solo!.demo;
-  const song = id ? songById(id) : null;
   return (
     <main class="solo-page">
-      {song ? (
-        <button type="button" class="solo-now" onClick={() => d.pick(song.id)}>
-          <span class="solo-now-in" key={song.id} style={themeVars(song.id)}>
-            <span class="solo-now-song"><b>{songTitle(song)}</b><i>{songArtist(song)}</i></span>
+      {id ? (
+        <button type="button" class="solo-now" onClick={() => d.pick(id)}>
+          <span class="solo-now-in" key={id} style={themeVars(id)}>
+            <span class="solo-now-song"><b>{danceName(id)}</b><i>{danceBy(id)}</i></span>
             <span class="solo-now-go">{tr("跳这首", "Dance this")}</span>
           </span>
         </button>

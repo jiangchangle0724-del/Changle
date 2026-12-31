@@ -7,12 +7,13 @@
 // The dance follows the lead by itself; the host can also skip ahead to it, or go back a phrase
 // (then routineStartAt is beat `fromBeat`, not beat 0). Pure: the room, the speaker page and every
 // phone run the same code on the same anchors, so they agree on each beat with nothing sent.
-import { buildTimeline, restartSection, type TimelineEntry } from "../../../dance/src/session-flow";
+import { buildTimeline, type TimelineEntry } from "../../../dance/src/session-flow";
 import type { Difficulty, RoomPhase } from "../../../party-base/src/index";
-import { METRONOME_ID, MOVES, moveById, routineById, type Move, type Routine } from "./catalog";
+import { METRONOME_ID, ROUTINE_MOVES, moveById, routineById, type Move, type Routine } from "./catalog";
+import { drilled, heldCounts } from "./held";
 import { lessonFor, lessonMs, type LessonBeat, type LessonPlan, type Part } from "./lesson";
 import type { RoutineInfo } from "./protocol";
-import { songBeat, songById, type Song } from "./songs";
+import { songBeat, songById, songTimes, type Song } from "./songs";
 
 /** learn: warm-up, teaching, dance, cool-down. dance: the same without the teaching. */
 export type Mode = "learn" | "dance";
@@ -34,6 +35,8 @@ export interface ShowBeat {
   danceBeat: number | null;
   /** a gold move (isGoldBeat): the coach and the TV light it up, a player who moves on it gets a gold */
   gold?: true;
+  /** the move stands still here (held.ts): nobody's asked to move, the beat counts as the one before it did */
+  held?: true;
   /** a call's move that goes on longer than 8 counts (Song.calls): the beats of it already gone */
   over?: number;
   /** the teaching: what of the move is being practised (lesson.ts) */
@@ -62,10 +65,27 @@ export function goldIn(run: readonly RunBeat[], i: number, within: number): numb
   return null;
 }
 
-/** A dance's beats with its gold moves marked (scored dance beats only). */
+/** A dance's beats with its gold moves marked (scored dance beats only; one that would fall on a beat stood still goes to the last thing done before it). */
 function withGold(dance: ShowBeat[]): ShowBeat[] {
-  return dance.map((b, k) => (b.score && b.danceBeat !== null && isGoldBeat(k, dance.length) ? { ...b, gold: true } : b));
+  const gold = new Set<number>();
+  dance.forEach((b, k) => {
+    if (!b.score || b.danceBeat === null || !isGoldBeat(k, dance.length)) return;
+    let at = k;
+    if (b.held && b.move && b.count === 8 && drilled(b.move.id)) at = k - 3;
+    while (at > 0 && dance[at]!.held) at--;
+    gold.add(at);
+  });
+  return dance.map((b, k) => (gold.has(k) ? { ...b, gold: true } : b));
 }
+/** The gold moves of a dance of `total` beats (by its beats); none in the metronome. */
+export function goldBeats(id: string, total: number): number[] {
+  if (id === METRONOME_ID) return [];
+  const dance = buildShow(id, "dance")?.dance;
+  // (some other length than the dance's own: only its tests ask that)
+  if (dance?.length !== total) return Array.from({ length: total }, (_, b) => b).filter((b) => isGoldBeat(b, total));
+  return dance.flatMap((b, k) => (b.gold ? [k] : []));
+}
+const still = (move: Move | null, count: number): { held?: true } => (move && heldCounts(move.id).includes(count) ? { held: true } : {});
 
 export interface Show {
   id: string;
@@ -76,7 +96,11 @@ export interface Show {
   song: Song | null;
   mode: Mode | null;
   difficulty: Difficulty;
-  /** the dance's tempo (the teaching runs at 70% of it, warm-up and cool-down at their move's own) */
+  /**
+   * the dance's tempo (the teaching runs at 70% of it, warm-up and cool-down at their move's own). A song
+   * whose parts go at speeds of their own (Song.tempos) starts at this one: where each of its beats is,
+   * msAt and beatAt say.
+   */
   bpm: number;
   beatMs: number;
   /** warm-up, then the teaching when mode is learn; empty for the metronome */
@@ -123,13 +147,13 @@ function make(id: string, mode: Mode): Show | null {
   if (song) return makeSong(song, mode);
   const routine = routineById(id);
   if (!routine) return null;
-  const timeline = buildTimeline(routine, MOVES, { mode: "dance" });
+  const timeline = buildTimeline(routine, ROUTINE_MOVES, { mode: "dance" });
   const firstCount = timeline.findIndex((e) => e.phase === "countdown");
   const firstDance = timeline.findIndex((e) => e.phase === "dance");
   const firstCool = timeline.findIndex((e, i) => i > firstDance && e.phase === "cooldown");
   const beatMs = 60000 / routine.bpm;
   const danceAt = timeline[firstDance]!.atMs;
-  const beat = (e: TimelineEntry, at: number): ShowBeat => ({ stage: e.phase, move: e.move, count: e.count, at, ms: e.durationMs, score: e.score, danceBeat: e.countsForResults ? e.routineBeat : null });
+  const beat = (e: TimelineEntry, at: number): ShowBeat => ({ stage: e.phase, move: e.move, count: e.count, at, ms: e.durationMs, score: e.score, danceBeat: e.countsForResults ? e.routineBeat : null, ...(e.score ? still(e.move, e.count) : {}) });
   const warmMs = timeline[firstCount]!.atMs;
   const lesson = mode === "learn" ? lessonFor(beatsOf(routine.sections.map((s) => [s.move, s.repeat * 8])), routine.bpm, ROUTINE_LESSON) : [];
   const lead = [...timeline.slice(0, firstCount).map((e) => beat(e, e.atMs)), ...lesson.map((b) => taught(b, warmMs))];
@@ -174,7 +198,7 @@ function beatsOf(dance: readonly (readonly [move: string, beats: number, ...rest
 }
 
 /** A beat of the lesson as the show has it: watched, or followed (scored when all of the move is danced). */
-const taught = (b: LessonBeat, from: number): ShowBeat => ({ stage: b.part === "look" ? "watch" : "follow", move: b.move, count: b.count, at: from + b.at, ms: b.ms, score: !b.ready && (b.part === "slow" || b.part === "full" || b.part === "link"), danceBeat: null, part: b.part, ...(b.ready ? { ready: true as const } : {}), n: b.n, of: b.of });
+const taught = (b: LessonBeat, from: number): ShowBeat => ({ stage: b.part === "look" ? "watch" : "follow", move: b.move, count: b.count, at: from + b.at, ms: b.ms, score: !b.ready && (b.part === "slow" || b.part === "full" || b.part === "link"), danceBeat: null, part: b.part, ...(b.ready ? { ready: true as const } : still(b.move, b.count)), n: b.n, of: b.of });
 
 /**
  * A song as a show: in learn mode, the moves it's mostly made of taught one after the other (lesson.ts),
@@ -184,15 +208,17 @@ const taught = (b: LessonBeat, from: number): ShowBeat => ({ stage: b.part === "
 function makeSong(song: Song, mode: Mode): Show {
   const beatMs = 60000 / song.bpm;
   const beats = beatsOf(song.dance);
-  // (a song that names its moves gets all of them, as far as the time goes)
-  const plan = song.teach ? { ...SONG_LESSON, most: song.teach.length } : SONG_LESSON;
+  // (a song that names its moves gets every one of them: those danced least with the least drill)
+  const plan = song.teach ? { ...SONG_LESSON, all: true } : SONG_LESSON;
   const lesson = mode === "learn" ? lessonFor(song.teach ? new Map(song.teach.map((id) => [id, beats.get(id) ?? 8])) : beats, song.bpm, plan) : [];
   const lead = lesson.map((b) => taught(b, 0));
   const leadMs = lessonMs(lesson);
+  const at = songTimes(song);
   const dance: ShowBeat[] = withGold(
     Array.from({ length: song.beats }, (_, b) => {
       const { move, count, over } = songBeat(song, b);
-      return { stage: "dance", move: moveById(move), count, at: b * beatMs, ms: beatMs, score: true, danceBeat: b, ...(over ? { over } : {}) };
+      const m = moveById(move);
+      return { stage: "dance", move: m, count, at: at[b]!, ms: at[b + 1]! - at[b]!, score: true, danceBeat: b, ...(over ? { over } : {}), ...still(m, count) };
     }),
   );
   return {
@@ -209,10 +235,26 @@ function makeSong(song: Song, mode: Mode): Show {
     countIn: SONG_COUNT_IN,
     introMs: song.firstBeatMs,
     dance,
-    danceMs: song.beats * beatMs,
+    danceMs: at[song.beats]!,
     tail: [],
     tailMs: 0,
   };
+}
+
+/** When a beat of the dance is (ms from its first; the one after the last: where the dance ends). */
+export const msAt = (show: Show, beat: number): number => (beat < 0 ? beat * show.beatMs : (show.dance[beat]?.at ?? show.danceMs));
+
+/** Which beat of the dance is `ms` after its first one, and how far through it (before the first: below 0; after the last: past it at the show's own tempo). */
+export function beatAt(show: Show, ms: number): number {
+  if (ms < 0) return ms / show.beatMs;
+  if (ms >= show.danceMs) return show.dance.length + (ms - show.danceMs) / show.beatMs;
+  let lo = 0, hi = show.dance.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (show.dance[mid]!.at <= ms) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo + (ms - show.dance[lo]!.at) / show.dance[lo]!.ms;
 }
 
 /** Where a room is in a show: the two anchors (speaker time) and the beat the dance was restarted from. */
@@ -280,7 +322,7 @@ export function planRun(show: Show, a: Anchors, shiftMs = 0): RunBeat[] {
       out.push({ ...b, ms: Math.min(b.ms, countStart - t), t: t + shiftMs });
     }
   }
-  const zero = start - from * show.beatMs;
+  const zero = start - msAt(show, from);
   // a song's intro: its beats from where the video starts (the lead's end) to the count-in
   if (show.kind === "song" && from === 0) {
     const videoStart = start - introOf(show, a);
@@ -291,7 +333,7 @@ export function planRun(show: Show, a: Anchors, shiftMs = 0): RunBeat[] {
     }
   }
   for (let k = 0; k < show.countIn; k++) out.push({ stage: "countdown", move: null, count: show.countIn - k, at: (k - show.countIn) * show.beatMs, ms: show.beatMs, score: false, danceBeat: null, t: countStart + k * show.beatMs + shiftMs });
-  for (let b = from; b < show.dance.length; b++) out.push({ ...show.dance[b]!, t: zero + b * show.beatMs + shiftMs });
+  for (let b = from; b < show.dance.length; b++) out.push({ ...show.dance[b]!, t: zero + show.dance[b]!.at + shiftMs });
   for (const b of show.tail) out.push({ ...b, t: zero + b.at + shiftMs });
   return out;
 }
@@ -332,13 +374,15 @@ export const PREVIEW_BEATS = 2;
 
 /**
  * 这一段再来: the 8-count the room is hearing now, as the beat to restart the dance from
- * (session-flow's restartSection picks it; after the dance, the last 8-count). In a count-in, the
+ * (after the dance, the last 8-count). In a count-in, the
  * beat it is counting in to: a second tap during a restart's count-in starts the same 8-count again.
  */
 export function phraseStart(show: Show, a: Anchors, heardNow: number): number {
   const start = danceStart(show, a);
   if (start === null) return 0;
   if (heardNow < start) return Math.max(0, Math.floor(a.fromBeat));
-  const map = { bpm: show.bpm, beatsPerBar: 4, startAt: start - a.fromBeat * show.beatMs, totalBeats: show.dance.length };
-  return restartSection(map, heardNow).fromBeat;
+  // (a thousandth of a beat over: a moment that is a beat's own is that beat's, whatever the rounding)
+  const beat = Math.floor(beatAt(show, msAt(show, a.fromBeat) + heardNow - start) + 1e-3);
+  const at = Math.max(0, Math.min(show.dance.length - 1, beat));
+  return at - (at % 8);
 }

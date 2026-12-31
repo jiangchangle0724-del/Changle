@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { TimerArc } from "../../components/TimerArc";
 import { CARDS, FAMILY_ALL, isFamily, isHot, MILD } from "../../data/prompts";
 import { PromptAi, PromptAiNote, usePromptsAi } from "../../games/PromptAi";
-import { CoverCard, FestToggle, PromptCard, PromptDeck, ShowCard, Stamp } from "../../games/PromptCard";
+import { CoverCard, FestRule, PromptCard, PromptDeck, ShowCard, Stamp } from "../../games/PromptCard";
 import { PromptOwn } from "../../games/PromptOwn";
 import { PromptPeople } from "../../games/PromptPeople";
 import { PromptSay } from "../../games/PromptSay";
@@ -135,11 +135,11 @@ export function NetPrompts({ v, onLeave }: { v: PromptsView; onLeave: () => void
     </p>
   );
 
+  const fest = v.fest && v.festive !== false && <FestRule fest={v.fest} lang={lang} />;
   return (
-    <NetFrame title={UI.gamePrompts} rules={v.hunt ? <>{whoRules}{rules}</> : <>{rules}{whoRules}</>} onLeave={onLeave} className="pdn-screen">
+    <NetFrame title={UI.gamePrompts} rules={v.hunt ? <>{whoRules}{rules}{fest}</> : <>{rules}{fest}{whoRules}</>} onLeave={onLeave} className="pdn-screen">
       <div className={`pd-table pdn${people.length > 6 ? " is-many" : ""}`}>
         <PromptsTop v={v} people={people} setup={setup} own={slips.never + slips.likely} onWrite={() => setOwnOpen(true)}>
-          {v.fest && <FestToggle fest={v.fest} on={v.festive !== false} onChange={(on) => g("festive", { on })} />}
           {ai.status?.on && (
             <div className="set-list">
               <More

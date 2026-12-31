@@ -19,7 +19,7 @@ import { WHO_PLAYERS } from "../shared/whodid";
 import { GameShell, usePenalty } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
 import { Choice, More, Toggle, Ways } from "./Setup";
-import { CatTiles, CoverCard, FestToggle, hotSays, HotNote, PromptCard, PromptDeck, PromptsRecap, sayOf, ShowCard, Stamp, TitlesCard, toggled, TOY } from "./PromptCard";
+import { CatTiles, CoverCard, FestRule, FestToggle, hotSays, HotNote, PromptCard, PromptDeck, PromptsRecap, sayOf, ShowCard, Stamp, TitlesCard, toggled, TOY } from "./PromptCard";
 import { PromptAi, PromptAiNote, usePromptsAi } from "./PromptAi";
 import { Countdown } from "./PromptCount";
 import { away, FLICK, home, Layer, useWidth, type Place } from "./PromptLayer";
@@ -65,6 +65,7 @@ function Both({ onBack, saved }: { onBack: () => void; saved: Kept | null }) {
     setWay(to);
   };
   const [packs, setPacks] = useState<Cat[]>(saved?.packs ?? []);
+  const [festive, setFestive] = useState(saved?.festive ?? true);
   if (way === "who" && cards.current)
     return (
       <WhoDecks
@@ -75,6 +76,11 @@ function Both({ onBack, saved }: { onBack: () => void; saved: Kept | null }) {
         onPacks={(p) => {
           cards.current = { ...cards.current!, packs: p };
           setPacks(p);
+        }}
+        festive={festive}
+        onFestive={(on) => {
+          cards.current = { ...cards.current!, festive: on };
+          setFestive(on);
         }}
         onWay={(mode, now) => {
           who.current = now;
@@ -91,6 +97,7 @@ function Both({ onBack, saved }: { onBack: () => void; saved: Kept | null }) {
       onWho={(now) => {
         cards.current = now;
         setPacks(now.packs);
+        setFestive(now.festive ?? true);
         go("who");
       }}
     />
@@ -752,7 +759,7 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
   return (
     <GameShell
       title={UI.gamePrompts}
-      rules={rules}
+      rules={fest ? <>{rules}<FestRule fest={fest} lang={lang} /></> : rules}
       onBack={onBack}
       counted={counted}
       penalty={penalty.call}

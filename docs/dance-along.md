@@ -129,6 +129,9 @@ Steve：「舞蹈内容去网上学真实的舞蹈……既要让大家嗨起来
 | Dynamite | BTS 官方练习室视频 CN4fffh7gmk、编舞版 BflFNMl_UWY |
 | Gentleman | 官方 MV ASO_zypdnsQ；「傲慢舞」的来历：Boston Magazine、NBC Washington（2013） |
 | Levitating、Uptown Funk、Waka Waka、Can't Stop the Feeling | 各自的官方 MV（TUVcZfQe-Kw、OPf0YbXqDm0、pRpeEdMmmQ0、ru0K8uYEZWw），逐拍看；Can't Stop the Feeling 另看了 OpenPhysEd 的小学体育课教案 |
+| 科目三（12-30 重做） | 2023 年 11 月最早火起来的那段原版视频（YouTube yqykTYoQyjQ），半拍半拍看；慢动作教学 3-dMovcjgIY 对过顺序。脚踝从头到尾一拍一拐，手是 48 拍一轮：甩和绕、甩上去、交叉打开、摇花手、擦桌子、左擦右擦再摊手 |
+| 闪身步、浪子踢球、车水步、狗熊哆嗦毛、摇头晃脑、打虎式（12-30） | 赵铁春老师 2018 年的课《安徽花鼓灯（男班）》，2026 年 9 月起满网的短视频就是从这节课剪的（YouTube OEVRWKpaIds、DiK98dCaJ-o、RxE0wJG2Z5k）。花鼓灯是国家级非遗；狗熊哆嗦毛和摇头晃脑来自山东鼓子秧歌。口诀「溜得快，刹得住」 |
+| 第三套全国中小学生广播体操《七彩阳光》（12-30） | 教学示范片（YouTube d45yMlMZFkc）：每一拍一张图对过，哪只脚、手到哪、头朝哪。九段的速度不一样（130、124、134、130、146、117 拍），用鼓点、画面、数拍子的声音三种办法量的。片子里跳跃运动从第 4 个八拍起转身 90 度，我们一直面对电视 |
 | 怎么教新手 | Stanford 社交舞课的教学提示（socialdance.stanford.edu、richardpowers.com）、ideafit.com：先脚后手、先慢后快、先说这一步踩不踩实、两个动作学会就连起来、错了先说怎么改 |
 
 看视频的办法和 11-12 一样：在 Steve 电脑的浏览器里按拍子一帧帧看，不下载。每个动作写成步法表（哪只脚、第几拍、踩在哪、踩不踩实），重心、胯、弹动由程序跟着算，所以脚不打滑、两条腿不穿过去，动作之间接得上。

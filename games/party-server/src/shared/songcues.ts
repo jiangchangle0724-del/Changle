@@ -53,13 +53,6 @@ const GALLOP: Line[] = [
   [7, 7, "左脚踩", "Left"],
   [8, 8, "左脚再小跳一下，右脚离地", "Hop on the left again, right foot up"],
 ];
-const ANKLES: Line[] = [
-  [1, 1, "右脚踝往外一拐，脚外侧轻轻点地", "Tip your right ankle out, just touching with the outer edge"],
-  [2, 2, "收回来", "Back in"],
-  [3, 3, "左脚踝往外一拐", "Tip the left ankle out"],
-  [4, 4, "收回来", "Back in"],
-  AGAIN,
-];
 
 export const SONG_PARTS: Readonly<Record<string, Parts>> = {
   // ---------- 江南Style
@@ -85,45 +78,6 @@ export const SONG_PARTS: Readonly<Record<string, Parts>> = {
   "macarena-hips": { cue: "hip hip pocket pocket roll roll roll hop" },
   // ---------- 科目三
   "kms-bow": { cue: "fist _ down _ _ up _ _" },
-  "kms-swing": {
-    cue: "flick home flick home",
-    feet: ANKLES,
-    hands: [
-      [1, 2, "双手一起摆到右边，手腕翻一下", "Swing both hands to the right, turning your wrists over"],
-      [3, 4, "双手摆到左边，手腕翻一下", "Swing them to the left, wrists over"],
-      AGAIN,
-    ],
-    slip: ["手脚同一边：手往哪边摆，就拐哪只脚", "Hands and foot go the same way: whichever side your hands swing to, that ankle tips out"],
-  },
-  "kms-roll-throw": { cue: "roll roll roll roll throw hold _ _" },
-  "kms-guai": { cue: "flick home flick home", slip: ["脚踝不用使劲压：膝盖往外一甩，脚自己就拐出去了", "Don't force the ankle: swing your knee out and the foot goes with it"] },
-  "kms-open-up": {
-    cue: "flick home flick home flick home flick home",
-    feet: [
-      [1, 2, "右脚拐出去，收回来", "Tip the right ankle out, and in"],
-      [3, 4, "左脚拐出去，收回来", "Tip the left ankle out, and in"],
-      [5, 6, "右脚交叉到左脚前面拐一下，收回来", "Cross the right foot in front of the left and tip it, then back"],
-      [7, 8, "左脚交叉到右脚前面拐一下，收回来", "Cross the left foot in front of the right and tip it, then back"],
-    ],
-    hands: [
-      [1, 4, "双手往两边打开，和肩一样高", "Arms open to the sides at shoulder height"],
-      [5, 8, "双手举过头顶，手腕一直翻（摇花手）", "Hands up over your head, wrists turning over and over"],
-    ],
-  },
-  "kms-open-guai": { cue: "flick home flick home" },
-  "kms-cross": {
-    cue: "cross open cross open",
-    feet: ANKLES,
-    hands: [
-      [1, 1, "两只小臂在胸前交叉", "Cross your forearms in front of your chest"],
-      [2, 2, "往两边打开", "Open them out"],
-      [3, 3, "再交叉", "Cross again"],
-      [4, 4, "再打开", "Open again"],
-      AGAIN,
-    ],
-  },
-  "kms-xiao": { cue: "cross open cross open up down up down" },
-  "kms-slow-xiao": { cue: "down _ _ _ down _ _ _" },
   // ---------- 最炫民族风
   "zx-swing": { cue: "left _ right _" },
   "zx-raise": {
