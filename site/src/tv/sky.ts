@@ -6,8 +6,9 @@ import type { Now } from "./weather";
  * and fireworks on the nights that have them. Drawn in the stage's own pixels, between the city and the room (Outside.tsx).
  */
 export const SKY = { left: -280, top: -160, width: 2160, height: 640 };
-/** Pictures a second; and on a screen that can't keep up with that (a TV's own browser, an old laptop). */
-const FPS = 30;
+/** Pictures a second; with only lamps, cars and a plane to move; and on a screen that can't keep up (a TV's own browser, an old laptop). */
+const FPS = 24;
+const CALM = 10;
 const FEWER = 10;
 
 type Dot = { x: number; y: number; r: number; at: number; every: number; tint: string };
@@ -50,9 +51,11 @@ export function startSky(canvas: HTMLCanvasElement, read: () => Pick<Now, "hour"
   const rockets: { x: number; y: number; from: number; born: number; tint: string }[] = [];
 
   let raf = 0;
+  let timer = 0;
   let last = -1;
-  let fps = FPS;
+  let weak = false;
   let before = 0;
+  let due = 0;
   let late = 0;
   const t0 = performance.now();
   const burst = (x: number, y: number, tint: string, t: number) => {
@@ -67,18 +70,22 @@ export function startSky(canvas: HTMLCanvasElement, read: () => Pick<Now, "hour"
   };
 
   const frame = (ms: number) => {
-    raf = requestAnimationFrame(frame);
+    const { hour, out, fireworks } = read();
     const t = (ms - t0) / 1000;
-    late = Math.max(0, late + (before && ms - before > 50 ? 1 : -0.25));
+    late = Math.max(0, late + (before && ms - before > due + 25 ? 1 : -0.25));
     before = ms;
-    if (late > 40 && fps !== FEWER) {
-      fps = FEWER;
+    if (late > 40 && !weak) {
+      weak = true;
       slow();
     }
-    if (document.hidden || t - last < 1 / fps) return;
+    // (a timer between two pictures, not a frame asked for sixty times a second and mostly let go by: the people on the
+    // sofa breathe and blink without this page, and every frame asked for has it look at all sixty of those again. With
+    // twenty of them that was a sixth of the big screen's time, for nothing.)
+    due = 1000 / (weak ? FEWER : out.snow > 0 || out.rain > 0 || fireworks ? FPS : CALM);
+    timer = window.setTimeout(() => (raf = requestAnimationFrame(frame)), due - 12);
+    if (document.hidden) return;
     const dt = last < 0 ? 0 : Math.min(0.1, t - last);
     last = t;
-    const { hour, out, fireworks } = read();
     /** how dark it is: 1 until the day begins to break */
     const dark = Math.max(0, Math.min(1, 2 - hour));
     g.clearRect(0, 0, canvas.width, canvas.height);
@@ -208,7 +215,10 @@ export function startSky(canvas: HTMLCanvasElement, read: () => Pick<Now, "hour"
     }
   };
   raf = requestAnimationFrame(frame);
-  return () => cancelAnimationFrame(raf);
+  return () => {
+    window.clearTimeout(timer);
+    cancelAnimationFrame(raf);
+  };
 }
 
 /** A drop on the glass: it turns what is behind it upside down, so it is dark above and light below, with the lamp in it. */
