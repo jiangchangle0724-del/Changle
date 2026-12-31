@@ -224,7 +224,7 @@ export const FIRST = {
   whereTitle: { zh: "{month}花在哪", en: "Where {month} went" },
   whereAll: { zh: "全部", en: "All" },
   spendRest: { zh: "其他 {n} 类", en: "{n} more {n:category|categories}" },
-  cardDue: { zh: "该导入", en: "New statement" },
+  cardDue: { zh: "该导入", en: "To import" },
   cardNext: { zh: "{day}可导入", en: "Next {day}" },
   cardKnown: { zh: "账到 {day}", en: "Up to {day}" },
   todoTitle: { zh: "要做的", en: "To do" },

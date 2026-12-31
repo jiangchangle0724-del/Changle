@@ -7,7 +7,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { chromium, type Page, type Route } from "playwright-core";
 import { makePdf } from "../tests/pdfmake";
 import { dayOnce } from "../tests/pdflayouts";
-import { CARD_SUMMARY, CARD_TABLE } from "../tests/pdfsamples";
+import { at as text, CARD_SUMMARY, CARD_TABLE, ending } from "../tests/pdfsamples";
 import { bankV1, cardV2, CHEQUING_NUMBER, SAVINGS_NUMBER } from "../tests/samples";
 import { wechatFile, type Row } from "../tests/walletsamples";
 import { zipOf } from "../tests/workbook";
@@ -4420,6 +4420,38 @@ try {
     await demo.getByRole("button", { name: "不存了", exact: true }).click();
     await homeTitle(demo).waitFor();
     console.log("a statement printed from a web page is read whole; a line that is not read is said, and what it says");
+
+    // A card's statements for five months, all but the middle one: under the place a file is chosen that month stands out
+    // among the others, with the days it covers, and it is among what there is to do (Steve, 2026-12-20).
+    const now = new Date(), ends = [5, 4, 3, 2, 1].map((back) => new Date(Date.UTC(now.getFullYear(), now.getMonth() - back, 12)));
+    const inWords = (d: Date): string => new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(d);
+    const months = ends.map((end, i) => {
+      const first = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - 1, 13)), mid = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), 2)), before = 200 + i * 30;
+      return { name: `willow-${i}.pdf`, mimeType: "application/pdf", buffer: Buffer.from(makePdf([{ runs: [
+        text("Willow Mastercard", 50, 40, 16), text("Card number XXXX XXXX XXXX 6604", 50, 70), text(`Statement period ${inWords(first)} to ${inWords(end)}`, 50, 86),
+        text("Previous balance", 50, 110), ending(`$${before}.00`, 300, 110), text("Purchases", 50, 124), ending("$30.00", 300, 124), text("New balance", 50, 138), ending(`$${before + 30}.00`, 300, 138),
+        text("Date", 50, 180), text("Description", 150, 180), ending("Amount ($)", 400, 180),
+        text(inWords(first), 50, 196), text("PEARBELL GROCER", 150, 196), ending("18.00", 400, 196), text(inWords(mid), 50, 210), text("DUSKFOG COFFEE", 150, 210), ending("12.00", 400, 210),
+      ] }])) };
+    });
+    await demo.getByRole("button", { name: "导入账单", exact: true }).click();
+    await demo.setInputFiles("#statement-file", months.filter((_, i) => i !== 2));
+    await demo.getByRole("heading", { name: "4 份账单", exact: true }).waitFor();
+    await demo.locator(".import-go").getByRole("button", { name: /^一起存进保险库/ }).click();
+    await demo.getByRole("heading", { name: "存好了", exact: true }).waitFor();
+    await demo.getByRole("button", { name: "好了", exact: true }).last().click();
+    await homeTitle(demo).waitFor();
+    assert.match(await demo.locator(".todo").innerText(), /信用卡 ·6604/);
+    await demo.getByRole("button", { name: "导入账单", exact: true }).click();
+    const ofCard = demo.locator(".statement-list > li").filter({ hasText: "·6604" });
+    await ofCard.getByText(/^中间漏了一份：/).waitFor();
+    assert.match(said(await ofCard.locator(".is-missing").first().innerText()), new RegExp(`^${ends[2]!.getUTCMonth() + 1}\\s?月\\n缺$`));
+    assert.equal(await ofCard.locator(".is-here").count(), 4);
+    await ofCard.getByText("该导入", { exact: true }).waitFor();
+    await screen(demo, "demo-statement-missing-zh");
+    await demo.getByRole("button", { name: "首页", exact: true }).click();
+    await homeTitle(demo).waitFor();
+    console.log("a card's statement missing between two that are here stands out in its row, and is among what there is to do");
 
     assert.deepEqual(demoRequests.filter((url) => new URL(url).pathname.startsWith("/api/")), [], "demo made an API request");
     assert.deepEqual(demoRequests.filter((url) => new URL(url).origin !== ORIGIN), [], "demo requested another origin");
