@@ -8,6 +8,8 @@
  * line once. Pages are put with the statement they are of. And of every line it is known where on which picture it
  * stands, so that the person can hold the one against the other; a row that became no line is said, never passed over.
  */
+import { listOn, overList } from "./applist";
+import type { Day } from "./dates";
 import type { ParsedLine, ParsedStatement, ReadResult } from "./model";
 import { type PdfHints, type Place, readPdfStatement } from "./pdfstatement";
 import { linesOf, type PdfPage, type PdfRun } from "./pdftext";
@@ -22,8 +24,8 @@ export const PAGE = 612;
 // ---------------------------------------------------------------------------------------------
 
 const MONTH = "(?:jan(?:uary|vier)?|feb(?:ruary)?|f[ée]v(?:rier)?|mar(?:ch|s)?|a[pv]r(?:il)?|ma[yi]|june?|juin|july?|juil(?:let)?|aug(?:ust)?|ao[uû]t|sept?(?:ember|embre)?|oct(?:ober|obre)?|nov(?:ember|embre)?|dec(?:ember)?|d[ée]c(?:embre)?)";
-/** Where a reading runs together what a day is written with, in the order they are parted: "2026to", "toMay", "3Feb", "May31". */
-const PARTED = [/(\d)(?=(?:to|through|and|au)(?:\b|[a-z]))/gi, new RegExp(`\\b(to|from|and|au|du|period:?)(?=${MONTH}(?:\\b|\\d))`, "gi"), new RegExp(`(\\d)(?=${MONTH}(?:\\b|\\d))`, "gi"), new RegExp(`\\b(${MONTH}\\.?)(?=\\d)`, "gi"), /(\d,)(?=(?:19|20)\d\d(?:\D|$))/g];
+/** Where a reading runs together what a day is written with, in the order they are parted: "2026to", "toMay", "3Feb", "May31", ",2026", "2026-12-282026-12-28". */
+const PARTED = [/(\d)(?=(?:to|through|and|au)(?:\b|[a-z]))/gi, new RegExp(`\\b(to|from|and|au|du|period:?)(?=${MONTH}(?:\\b|\\d))`, "gi"), new RegExp(`(\\d)(?=${MONTH}(?:\\b|\\d))`, "gi"), new RegExp(`\\b(${MONTH}\\.?)(?=\\d)`, "gi"), /(\d,)(?=(?:19|20)\d\d(?:\D|$))/g, /((?:19|20)\d\d-[01]\d-[0-3]\d)(?=\S)/g];
 /** A day of the month with a letter in it that is a digit: "l2 Jul", "Jul 3O". */
 const DAY_FIRST = new RegExp(`^([\\dlIi|O]{1,2})(?= ?${MONTH}\\b)`, "i"), DAY_LAST = new RegExp(`\\b(${MONTH}\\.? ?)([\\dlIi|O]{1,2})(?=$|[ ,])`, "i");
 /** A month's name a letter short or wrong, with a day and its comma after it, or a day before it and its year after: "Januar 1, 2026", "31 Decernber 2026". */
@@ -64,7 +66,7 @@ function amountMended(word: string): string {
 
 /** Text as it was printed, as far as the way a statement writes tells: spaces between its words and in its days, a digit taken for a letter, the marks of an amount. */
 export function mended(text: string): string {
-  const apart = text.normalize("NFKC").replace(/[A-Za-z]{6,}/g, (run) => wordsIn(run)?.join(" ") ?? run).replace(/([A-Za-z]{4,})(?=\d)/g, (run) => (NAMES.has(run.toLowerCase()) ? `${run} ` : run));
+  const apart = text.normalize("NFKC").replace(/\b(che)g(u(?:es?|ing))\b/gi, "$1q$2").replace(/[A-Za-z]{6,}/g, (run) => wordsIn(run)?.join(" ") ?? run).replace(/([A-Za-z]{4,})(?=\d)/g, (run) => (NAMES.has(run.toLowerCase()) ? `${run} ` : run));
   const right = apart.replace(DAY_FIRST, digits).replace(DAY_LAST, (_, month: string, day: string) => month + digits(day)).replace(NEAR_MONTH, (_, first: string | undefined, day: string, last: string) => (first ? monthMended(first) : day + monthMended(last)));
   // (and a space seen after the point of an amount, or after the mark of its thousands, is none)
   return PARTED.reduce((said, where) => said.replace(where, "$1 "), right).replace(/(\d,) (?=\d{3}[.,] ?\d\d(?!\d))/g, "$1").replace(/(\d[.,]) (?=\d\d(?!\d))(?!\d\d[ /.-]\d)/g, "$1")
@@ -134,15 +136,16 @@ function pointsMended(runs: readonly PdfRun[], told: (run: PdfRun) => void): Pdf
 // Pictures as pages
 // ---------------------------------------------------------------------------------------------
 
-/** What stands on a page from `from` on down, until the next part, is what is on that picture, `down` further up. In points of the page. */
-export type Part = { shot: number; from: number; down: number };
-/** A statement's pages, made of pictures: on which picture each part of a page is; how far each picture leans; where something with a digit in it was read with doubt; and where an amount is what the balances leave for it (`reckonedOn`). */
-export type Scan = { pages: PdfPage[]; parts: Part[][]; falls: (Shot["fall"] | null)[]; low: Spot[]; reckoned?: Spot[] };
+/** What stands on a page from `from` on down, until the next part, is what is on that picture, `down` further up. In points of the page. `row`: of a list set out as a table, where on the picture that line is, in widths. */
+export type Part = { shot: number; from: number; down: number; row?: [y: number, y1: number] };
+/** A statement's pages, made of pictures: on which picture each part of a page is; how far each picture leans; where something with a digit in it was read with doubt; where an amount is what the balances leave for it (`reckonedOn`); and whether some lines were left out as not posted yet. */
+export type Scan = { pages: PdfPage[]; parts: Part[][]; falls: (Shot["fall"] | null)[]; low: Spot[]; reckoned?: Spot[]; pending?: boolean };
 type Spot = { page: number; y: number };
 
 /** Less sure than this of a line with a digit in it, it is to be looked at. */
 const SURE = 0.8;
-type Leaf = { page: PdfPage; low: number[]; parts: Part[] };
+type Leaf = { page: PdfPage; low: number[]; parts: Part[]; pending?: boolean };
+const partOf = (parts: readonly Part[], y: number): Part => parts.filter((one) => one.from < y).at(-1) ?? parts[0]!;
 
 /** A picture as a page: each piece where it would stand were the page level. */
 export function leafOf({ pieces, height, fall }: Pick<Shot, "pieces" | "height" | "fall">, shot = 0): Leaf {
@@ -203,6 +206,23 @@ function joined(leaves: readonly Leaf[]): Leaf[] {
   });
 }
 
+/** A bank app's list (applist.ts) as the table it could be, a line for each; null where the page has none. What is not posted yet is left out, as it is of any file (ACC-5). `by`: the day the picture was taken. */
+function tabled(leaf: Leaf, by: Day): Leaf | null {
+  const list = listOn(leaf.page, by), lines = (list ?? []).filter((line) => !line.pending);
+  if (!list || !lines.length) return null;
+  const at = (text: string, x: number, y: number): PdfRun => ({ text, x, y, w: text.length * 4.4, h: 8 }), to = (text: string, right: number, y: number): PdfRun => ({ ...at(text, right - text.length * 4.4, y) });
+  const over = overList(leaf.page, list[0]!.top), top = Math.max(20, ...over.map((run) => run.y)) + 26, yuan = lines.filter((line) => /[¥￥]/.test(line.amount)).length * 2 > lines.length, low: number[] = [], parts: Part[] = [];
+  const amount = (text: string): string => text.replace(/[¥￥]\s?/, ""), runs = lines.flatMap((line, i): PdfRun[] => {
+    const y = top + 18 + i * 24, part = partOf(leaf.parts, line.top + 1);
+    parts.push({ shot: part.shot, from: y - 12, down: y - line.foot + part.down, row: [Math.max(0, line.top - part.down) / PAGE, (line.foot - part.down) / PAGE] });
+    if (leaf.low.some((one) => one > line.top && one < line.foot + 2)) low.push(y);
+    return [at(line.day, 40, y), at(line.name, 120, y), ...(line.more ? [at(line.more, 330, y)] : []), to(amount(line.amount), 470, y), ...(line.balance ? [to(amount(line.balance), 570, y)] : [])];
+  });
+  // (what the bank files a line under is no part of its name: a column of its own, as some statements have)
+  const names = [at("Date", 40, top), at("Description", 120, top), ...(lines.some((line) => line.more) ? [at("Category", 330, top)] : []), to("Amount", 470, top), ...(lines.some((line) => line.balance) ? [to("Balance", 570, top)] : []), ...(yuan ? [at("Currency: CNY", 40, top - 13)] : [])];
+  return { page: { width: PAGE, height: top + 60 + lines.length * 24, runs: [...over, ...names, ...runs] }, low, parts: [{ ...leaf.parts[0]!, from: -Infinity }, ...parts], ...(lines.length < list.length ? { pending: true } : {}) };
+}
+
 // ---------------------------------------------------------------------------------------------
 // Pages as statements
 // ---------------------------------------------------------------------------------------------
@@ -244,17 +264,19 @@ export function readScan(scan: Scan, hints: PdfHints = {}): ScanRead {
     where.push(lines.map((line) => {
       const place = places.get(line);
       if (!place) return null;
-      const part = scan.parts[place.page]!.filter((one) => one.from < place.y).at(-1)!, fall = scan.falls[part.shot], lean = fall ? fall.by + (fall.more * (place.y - part.down)) / PAGE : 0;
+      const part = partOf(scan.parts[place.page]!, place.y), fall = scan.falls[part.shot], lean = fall ? fall.by + (fall.more * (place.y - part.down)) / PAGE : 0;
       // (sums that agree leave no doubt of a digit; of one worked out from them, the picture has to say)
       const marked = (spots: readonly Spot[] = []): boolean => spots.some(({ page, y }) => page === place.page && isOn(y, place)), reckoned = marked(scan.reckoned), low = reckoned || (!agree && marked(scan.low));
+      if (part.row) return { shot: part.shot, y: part.row[0], y1: part.row[1], ...(low ? { unsure: true } : {}), ...(reckoned ? { reckoned } : {}) };
       return { shot: part.shot, y: Math.max(0, (place.y - part.down - place.h * 1.5) / PAGE), y1: (place.y1 - part.down + place.h * 0.8) / PAGE, cuts: cutsOf(scan.pages[place.page]!, place), ...(lean ? { lean } : {}), ...(low ? { unsure: true } : {}), ...(reckoned ? { reckoned } : {}) };
     }));
     // (what is on no line is said with the first of them: which account it is of is not known)
     const more = n || agree ? [] : missed.filter((text) => !(statement.unreadWords ?? []).some((words) => text.includes(words.slice(-8)))).map((text) => tidy(maskNumbers(text), 80));
     return {
+      // (with no balances to check it by, all of it is looked at before it goes in: "read-with-doubt")
       // (a picture of a statement with its period on it is that statement; one of some lines is a list of them)
       ...statement, parser: from && to ? "pdf" : "scan", unread: statement.unread + more.length, ...(more.length || statement.unreadWords ? { unreadWords: [...(statement.unreadWords ?? []), ...more].slice(0, 5) } : {}),
-      warnings: [...new Set([...statement.warnings, ...(more.length ? ["lines-left-out" as const] : []), ...(where[n]!.some((one) => one?.unsure) ? ["read-with-doubt" as const] : [])])],
+      warnings: [...new Set([...statement.warnings, ...(scan.pending && !n ? ["pending-left-out" as const] : []), ...(more.length ? ["lines-left-out" as const] : []), ...(!agree || where[n]!.some((one) => one?.unsure) ? ["read-with-doubt" as const] : [])])],
     };
   });
   return { read: { ...read, statements }, where };
@@ -348,10 +370,17 @@ function begins(one: ScanRead, before: readonly ScanRead[]): boolean {
 
 /** What is on some pictures, chosen together: a statement for each there is one of, with what its pages were made of. */
 export function readScans(shots: readonly Shot[], hints: PdfHints = {}): (ScanRead & { scan: Scan })[] {
-  const leaves = joined(shots.map((shot, i) => leafOf(shot, i))), falls = shots.map(({ fall }) => fall ?? null);
-  const scanOf = (some: readonly Leaf[]): Scan => ({ pages: some.map((leaf) => leaf.page), parts: some.map((leaf) => leaf.parts), falls, low: some.flatMap((leaf, page) => leaf.low.map((y) => ({ page, y }))) });
+  const falls = shots.map(({ fall }) => fall ?? null);
+  const scanOf = (some: readonly Leaf[]): Scan => ({ pages: some.map((leaf) => leaf.page), parts: some.map((leaf) => leaf.parts), falls, low: some.flatMap((leaf, page) => leaf.low.map((y) => ({ page, y }))), ...(some.some((leaf) => leaf.pending) ? { pending: true } : {}) });
   const readAll = (some: readonly Leaf[]): ScanRead & { scan: Scan } => { const scan = scanOf(some); return { ...readScan(scan, hints), scan }; };
-  const alone = leaves.map((leaf) => readAll([leaf])), groups: number[][] = [];
+  const leaves: Leaf[] = [], alone: (ScanRead & { scan: Scan })[] = [], groups: number[][] = [];
+  for (const leaf of joined(shots.map((shot, i) => leafOf(shot, i)))) {
+    const one = readAll([leaf]);
+    // (no table, and a list all the same: an app's own)
+    const list = one.read.ok ? null : tabled(leaf, shots[leaf.parts[0]!.shot]!.day), as = list && readAll([list]);
+    leaves.push(as?.read.ok ? list! : leaf);
+    alone.push(as?.read.ok ? as : one);
+  }
   for (const [i, one] of alone.entries()) {
     const group = groups.at(-1);
     if (!group || begins(one, group.map((n) => alone[n]!))) groups.push([i]);

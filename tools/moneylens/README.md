@@ -863,6 +863,10 @@ reader. There is no second set of rules for what a statement is.
 5. **Where each line stands** (`where`): the PDF reader says it to whoever asks (`PdfHints.places`). On a sheet as wide as
    paper only the parts of the row with something on them are shown, side by side (`cuts`).
 6. **What is of no line and has an amount** is counted and said, never passed over.
+7. **A bank's own app** shows a list, not a table (`src/core/applist.ts`): a name with its amount across from it, the day
+   over all the lines of that day, under each name or at the left edge, what was left under the amount, what is not posted
+   yet under a heading of its own. `tabled` sets it out as the table it could be, one line for each, and everything after
+   goes as for a statement. A shop's receipt is set the same way and is none: its words say so.
 
 Days with no year on the page are the last such days there have been; a PDF that says no year is still refused.
 

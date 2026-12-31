@@ -58,8 +58,8 @@ const amounts = ({ statement }: { statement: ParsedStatement }): number[] => sta
 
 test("what a reading leaves out or takes for another letter is as it was printed again", () => {
   const cases: [string, string][] = [
-    ["Statement period:May1,2026 toMay31,2026", "Statement period: May 1, 2026 to May 31, 2026"], ["fromJune1toJune30,2026", "from June 1 to June 30, 2026"], ["Transdate", "Trans date"], ["Openingbalance", "Opening balance"], ["Accountnumber000-1234567", "Account number 000-1234567"],
-    ["JUL01", "JUL 01"], ["3Feb", "3 Feb"], ["15JAN15JAN", "15 JAN 15 JAN"], ["Dec31,2026", "Dec 31, 2026"], ["l2 Jul", "12 Jul"], ["Jul 3O", "Jul 30"], ["lOJan", "10 Jan"], ["31 Decernber 2026", "31 December 2026"], ["Januar 1, 2026", "January 1, 2026"],
+    ["Statement period:May1,2026 toMay31,2026", "Statement period: May 1, 2026 to May 31, 2026"], ["fromJune1toJune30,2026", "from June 1 to June 30, 2026"], ["Transdate", "Trans date"], ["Cheguing", "Chequing"], ["CHEGUE 118", "CHEQUE 118"], ["Openingbalance", "Opening balance"], ["Accountnumber000-1234567", "Account number 000-1234567"],
+    ["JUL01", "JUL 01"], ["3Feb", "3 Feb"], ["15JAN15JAN", "15 JAN 15 JAN"], ["2026-07-282026-07-28OAKLEDGE", "2026-07-28 2026-07-28 OAKLEDGE"], ["Dec31,2026", "Dec 31, 2026"], ["l2 Jul", "12 Jul"], ["Jul 3O", "Jul 30"], ["lOJan", "10 Jan"], ["31 Decernber 2026", "31 December 2026"], ["Januar 1, 2026", "January 1, 2026"],
     ["S45.10", "$45.10"], ["S1,234.5O", "$1,234.50"], ["1.234.56", "1,234.56"], ["$1,234,56", "$1,234.56"], ["1.234,56", "1.234,56"], ["12,345,678.90", "12,345,678.90"], ["64. 66", "64.66"], ["1, 234. 56", "1,234.56"], ["O.99", "0.99"],
     // what is none of it stays as it is
     ["MARCHE 24", "MARCHE 24"], ["OLIO 1.99", "OLIO 1.99"], ["SOLO 12", "SOLO 12"], ["Summary", "Summary"], ["TOMATO 2", "TOMATO 2"], ["Dec 3, 2026", "Dec 3, 2026"], ["2026-12-03", "2026-12-03"], ["Page 1, 2 of 4", "Page 1, 2 of 4"], ["PEARBELL GROCER #4410", "PEARBELL GROCER #4410"], ["12.50%", "12.50%"],

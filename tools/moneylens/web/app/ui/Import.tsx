@@ -1227,7 +1227,7 @@ function PreviewView({ store, step, book, toggle, amend, held, keep, cancel, cha
       ) : r.status === "mismatch" ? (
         <Note tone="warn">{t(shots ? "shotsMismatch" : "previewMismatch", { amount: moneyText(Math.abs(r.difference), currency) })}</Note>
       ) : (
-        <Note>{t("previewUnchecked")}</Note>
+        <Note>{t(shots ? "shotsUnchecked" : "previewUnchecked")}</Note>
       )}
       {unsure > 0 && <Note tone="warn">{t("shotsDoubt", { n: unsure })}</Note>}
       {statement.unread > 0 && !bill && <Unread statement={statement} adds={r.status === "reconciled"} />}

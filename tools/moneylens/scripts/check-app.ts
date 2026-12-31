@@ -774,7 +774,7 @@ try {
   };
   // a picture goes the pictures' way, wherever it is let go of; one that cannot be opened is told so, and nothing is fetched to read it
   await drop("photo.png", "image/png", [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x78, 0x78, 0x78, 0x78, 0x78, 0x78, 0x78, 0x78]);
-  await page.getByText("有一张图打不开。选原来的截图（PNG 或 JPG）再试。", { exact: true }).waitFor();
+  await page.getByText("有一张图打不开。选原图（PNG 或 JPG）再试。", { exact: true }).waitFor();
   assert.deepEqual(page.workers().map((worker) => worker.url()), []);
   // what is no statement is refused, and another file can be chosen; it was read in the readers' worker, of the page's own
   const readerStarts = page.waitForEvent("worker");
@@ -4704,6 +4704,20 @@ try {
     await agrees.waitFor();
     await on.getByRole("button", { name: "不存了", exact: true }).click();
     await homeTitle(on).waitFor();
+    // and a bank's own app's list (tests/pictures/app.png), chosen with the photograph: two statements. What is not posted
+    // yet is left out, a balance under each line is what they are checked by, and the bank's kind files what a name does not say
+    await on.getByRole("button", { name: "导入账单", exact: true }).click();
+    await bills([{ name: "IMG_2217.jpg", mimeType: "image/jpeg", buffer: readFileSync("tests/pictures/page.jpg") }, { name: "Screenshot_20261127-190000.png", mimeType: "image/png", buffer: readFileSync("tests/pictures/app.png") }]);
+    await on.getByRole("heading", { name: "2 份账单", exact: true }).waitFor({ timeout: 90_000 });
+    await screen(on, "bill-photo-and-app-zh");
+    await on.getByRole("region", { name: /4431/ }).getByRole("button").click();
+    await agrees.waitFor();
+    await on.getByText("还没入账的交易先不算，等入账了再导入就有。", { exact: true }).waitFor();
+    assert.deepEqual((await lines()).map((line) => line.replace(/^.* /, "")), ["-$88.90", "+$1,900.00", "-$5.75", "-$45.10"]);
+    await screen(on, "bill-app-list-zh", true);
+    await on.getByRole("button", { name: "回到清单", exact: true }).click();
+    await on.getByRole("heading", { name: "2 份账单", exact: true }).waitFor();
+    await place(on, "首页");
     await on.getByRole("button", { name: "导入账单", exact: true }).click();
     // The same app's own file of the month as it emails it, a workbook in a zip with a password: opened here, checked
     // against its own totals, and only what the pictures did not have is new. What was paid back is neither.

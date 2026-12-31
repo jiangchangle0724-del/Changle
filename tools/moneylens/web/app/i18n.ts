@@ -794,7 +794,7 @@ const STRINGS = {
   previewOtherNumber: { zh: "文件里账号的末四位是 {file}，「{name}」记的是 {held}。是同一个账户再存，以后这个号码也认得。", en: "The file's account number ends in {file}; {name} has {held}. Save only if they are the same account: files with this number will go there from then on." },
   // pictures of a payment app's bill, or of a bank's statement (ui/Shots.tsx)
   shotsEntry: { zh: "只有截图或照片？", en: "Only a screenshot or a photo?" },
-  shotsEntryWhy: { zh: "支付宝、微信的账单页，银行的账单，都能认。几张一起选进来。", en: "Alipay and WeChat Pay bills and bank statements can be read. Choose the pictures together." },
+  shotsEntryWhy: { zh: "支付宝、微信、银行 App 的流水，纸质账单也行。", en: "Alipay, WeChat Pay, your bank's app, or paper." },
   shotsReadingOne: { zh: "正在认这张图", en: "Reading the picture" },
   shotsReading: { zh: "正在认第 {n} 张，一共 {of} 张", en: "Reading picture {n} of {of}" },
   shotsFetching: { zh: "第一次用，先取认字的文件（约 11 MB），以后就不用了。", en: "First time only: fetching what reads the pictures, about 11 MB." },
@@ -811,6 +811,7 @@ const STRINGS = {
   shotsSpent: { zh: "支出 {amount}", en: "{amount} spent" },
   shotOpen: { zh: "对着图看：{name}", en: "See it in the picture: {name}" },
   shotPicture: { zh: "图上的这一笔", en: "This payment in the picture" },
+  shotsUnchecked: { zh: "图里没有期初、期末余额，没法核对。存之前对着图看一眼。", en: "The picture has no opening and closing balance to check these lines against. Look them over beside it before saving." },
   shotReckoned: { zh: "金额看不清，这个数是按余额算出来的。", en: "The amount was hard to read. This one is what the balances leave for it." },
   shotsMismatch: { zh: "余额对不上，差 {amount}：可能漏了一笔，或者有一笔读错了。对着图看一眼。", en: "The balances don't add up: {amount} is unaccounted for. A line may be missing, or one was misread. Check them against the picture." },
   shotName: { zh: "名称", en: "Name" },
