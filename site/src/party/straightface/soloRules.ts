@@ -17,6 +17,13 @@ export type Hearing = { card: SoloCard; claims: readonly [Claim, Claim, Claim] }
 /** The day as a number, in this phone's own time: one more every midnight. */
 export const dayOf = (d: Date) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
 
+/** Days in a row on which somebody judged five words on this phone: the last of them, and how many it makes. */
+export type Run = { day: number; days: number };
+/** What it is after five on this day. (Whoever has flown to where it is still yesterday keeps what they had.) */
+export const runAfter = (was: Run | null, day: number): Run => (was && (day === was.day || day === was.day - 1) ? was : { day, days: was && day === was.day + 1 ? was.days + 1 : 1 });
+/** Which day in a row today would be, once five are judged; 0 when there is nothing to keep up, or today has had its five. */
+export const runDue = (was: Run | null, day: number) => (was && day === was.day + 1 ? was.days + 1 : 0);
+
 /** A link may ask for the day's five out of one of these packs (?c=solo_vancouver, where changle.ca/cidian leads; ?c=solo_newyear) */
 const BY_THE_DAY = ["vancouver", "newyear"] as const;
 export type DayPack = (typeof BY_THE_DAY)[number];

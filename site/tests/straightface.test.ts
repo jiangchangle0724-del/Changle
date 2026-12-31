@@ -17,7 +17,7 @@ import { GAVEL_MS, running, runningTime } from "../src/shared/straightface/show"
 import { inTwo, textEms } from "../src/party/straightface/fit";
 import { wrap } from "../src/party/straightface/lines";
 import { fiveMore, hearing, printOf, soloCards, todays } from "../src/party/straightface/soloDeal";
-import { addressFor, askedFor, dayOf, SELVES, WORDS as FIVE } from "../src/party/straightface/soloRules";
+import { addressFor, askedFor, dayOf, runAfter, runDue, SELVES, WORDS as FIVE, type Run } from "../src/party/straightface/soloRules";
 import { nightName } from "../src/party/straightface/tonight";
 import { parse } from "../src/router";
 import { BRIEF_EN, BRIEF_ZH, NOT_HERE } from "../src/data/straightfaceBrief";
@@ -1452,6 +1452,18 @@ await test("for one: a link brings a friend's five, whenever it is opened", asyn
   ok(askedFor("newyear").pack === "newyear" && !askedFor("newyear").ids.length, "the New Year's");
   ok(askedFor("pineapple-express_gong-show").ids.join() === "pineapple-express,gong-show", "words to begin with");
   for (const odd of ["d20811zh7abc", "d2081zh3abc", "d20811fr3abc", "d20811zh3ab"]) ok(!askedFor(odd).dare, `${odd}: nobody's five`);
+});
+
+await test("for one: days in a row, counted on the phone", () => {
+  let run: Run | null = null;
+  const seen: number[] = [];
+  // Monday, Tuesday, Tuesday again, Wednesday, nothing on Thursday, Friday
+  for (const day of [100, 101, 101, 102, 104]) seen.push((run = runAfter(run, day)).days);
+  ok(seen.join() === "1,2,2,3,1", `one more each day, once a day, from the start after a day without (${seen})`);
+  ok(runDue(null, 100) === 0 && runDue({ day: 99, days: 4 }, 100) === 5 && runDue({ day: 100, days: 5 }, 100) === 0 && runDue({ day: 97, days: 5 }, 100) === 0, "the first page counts today in only when yesterday was one");
+  const flown = runAfter({ day: 100, days: 6 }, 99);
+  ok(flown.days === 6 && flown.day === 100 && runAfter(flown, 101).days === 7, "from China to Vancouver it is yesterday again: nothing is lost");
+  ok(runAfter({ day: 5000, days: 9 }, 100).days === 1, "a clock that was years ahead doesn't hold it up");
 });
 
 await test("for one: a line that doesn't fit goes in two where it breaks best", async () => {

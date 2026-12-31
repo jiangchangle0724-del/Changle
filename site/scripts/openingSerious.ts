@@ -57,7 +57,7 @@ export async function openingSerious(html: string, built: Built): Promise<Openin
           // (whoever has had the day's five, or comes by a friend's link, reads something else there, which the app knows)
           var asked = /[?&]c=solo(?:_(vancouver|newyear))?(?:&|$)/.exec(location.search), pack = asked && asked[1];
           if (pack) note.textContent = pick(pack === "newyear" ? ${both(S.soloNewYear)} : ${both(S.soloLocal)});
-          try { if (!asked || localStorage.getItem("changle.sf.day" + (pack ? "." + pack : ""))) note.textContent = "\\u00a0"; } catch (e) {}
+          try { if (!asked || localStorage.getItem("changle.sf.run") || localStorage.getItem("changle.sf.day" + (pack ? "." + pack : ""))) note.textContent = "\\u00a0"; } catch (e) {}
           shell.style.visibility = "";
           // somebody is whole once their pictures are here (online/table/Guest.tsx)
           Array.prototype.forEach.call(shell.querySelectorAll(".guest"), function (guest) {

@@ -1,5 +1,6 @@
 """一本正经 on the local site, opened wherever we like in a round, with a word, people and parts of our choosing (README.md)."""
 import json, os, sys, time
+from datetime import datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 os.environ.setdefault("OUT", os.path.normpath(os.path.join(HERE, "..", "..", "local-shots", "serious-film")))
@@ -14,6 +15,8 @@ HEAD = 138
 PEOPLE = [{"id": "a", "name": "阿强"}, {"id": "b", "name": "小美"}, {"id": "c", "name": "老王"}, {"id": "d", "name": "Kelly"}]
 # the word of the post: its lines are in pictures.py (POSTS) and takes.py
 CARD = os.environ.get("CARD", "pineapple-express")
+# the day it is on the phone (what everybody wears goes by it), when that isn't today
+WHEN = {"gn-touqing": "2027-02-05T20:00:00-07:00"}.get(CARD)
 # four rounds for the last page: the post's word and three of its pack
 EVENING = {"gn-touqing": ["gn-lohei", "gn-weiya", "gn-laoshu"]}.get(CARD, ["garburator", "keener", "gong-show"])
 # every character a caption, a title or the end card is set in
@@ -112,6 +115,8 @@ def page(k, state=None, clock=True, css="", w=W, h=H, scale=1080 / W, head=HEAD,
     g.on("pageerror", lambda e: print("ERR", str(e)[:200]))
     if clock:
         g.clock.install()
+    elif WHEN:
+        g.clock.install(time=datetime.fromisoformat(WHEN))
     g.add_init_script("localStorage.setItem('lazysusan.settings.v1', %s);sessionStorage.setItem('lazysusan.entered','1');" % json.dumps(json.dumps({"lang": "zh", "sound": True, "music": False, "customPenalty": "", "players": people})))
     if state:
         g.goto(BASE + "/robots.txt")

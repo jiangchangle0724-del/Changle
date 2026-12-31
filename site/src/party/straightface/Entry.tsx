@@ -42,6 +42,9 @@ export function fitOf(word: string): "" | "is-long" | "is-xlong" {
 /** One or two Chinese characters: there is room to see them stroke by stroke (a rare one, 鬻, was a blot). */
 export const few = (word: string): "" | "is-char" | "is-pair" => (/^\p{Script=Han}{1,2}$/u.test(word) ? ([...word].length === 1 ? "is-char" : "is-pair") : "");
 
+/** What stands beside a word: how it is read, leaning as a dictionary prints it; or what it is called in Chinese, and Chinese never leans. */
+export const beside = (sub: string) => (/\p{Script=Han}/u.test(sub) ? "zh-Hans" : undefined);
+
 /** The word on its own, for a screen where something else is the matter. */
 export function WordLine({ term, className = "" }: { term: T; className?: string }) {
   const { lang } = useStore();
@@ -49,7 +52,7 @@ export function WordLine({ term, className = "" }: { term: T; className?: string
   return (
     <p className={`wordline ${fitOf(w.main) || few(w.main)} ${className}`}>
       <strong lang={ascii(w.main) ? "en" : undefined}>{w.main}</strong>
-      {w.sub && <span>{w.sub}</span>}
+      {w.sub && <span lang={beside(w.sub)}>{w.sub}</span>}
     </p>
   );
 }
@@ -131,7 +134,7 @@ export function Entry({
         {w.main}
       </h2>
       {w.sub && (
-        <p className="entry-read" lang={/\p{Script=Han}/u.test(w.sub) ? "zh-Hans" : undefined}>
+        <p className="entry-read" lang={beside(w.sub)}>
           {w.sub}
         </p>
       )}

@@ -16,6 +16,8 @@ export type NightPage = {
   game: string;
   title: string;
   date: string;
+  /** which day in a row it is, for whoever plays alone (soloRules.ts runAfter) */
+  run?: string;
   /** a night of its own (New Year's, tonight.ts nightName): its picture, stuck on beside the title like a sticker */
   badge?: string;
   people: { name: string; kind: string; means: string; use: string; score: string; color: string; first: boolean }[];
@@ -177,7 +179,7 @@ export async function drawNight(p: NightPage): Promise<HTMLCanvasElement> {
     }
     y += 54;
     ctx.fillStyle = INK2;
-    const under = `${p.game} · ${p.date}`;
+    const under = [p.game, p.date, p.run].filter(Boolean).join(" · ");
     put("strong", type.fit("strong", under, inner - aside - 12, 30, 22), under, X, y);
     y += 34;
     line(y, 4);

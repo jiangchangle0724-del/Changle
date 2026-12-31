@@ -7,7 +7,7 @@ import { useLayoutEffect, useRef } from "react";
 import { BLUFF_TIPS, HONEST_TIPS, oneOf } from "../../data/straightfaceAsks";
 import type { T } from "../../i18n";
 import { useStore } from "../../store";
-import { few, fitOf, headword } from "./Entry";
+import { beside, few, fitOf, headword } from "./Entry";
 import { S } from "./text";
 
 export function PartPage({ honest, term, definition, seeds, round, seat, wrote = false }: { honest: boolean; term: T; definition: T | null; seeds: T[] | null; round: number; seat: number; wrote?: boolean }) {
@@ -30,7 +30,7 @@ export function PartPage({ honest, term, definition, seeds, round, seat, wrote =
     <div ref={page} className={`part ${fitOf(w.main) || few(w.main)}`} data-part={honest ? "honest" : "bluffer"}>
       <p className="part-word">
         <strong>{w.main}</strong>
-        {w.sub && <span>{w.sub}</span>}
+        {w.sub && <span lang={beside(w.sub)}>{w.sub}</span>}
       </p>
       <p className="part-role">
         <b>{S[honest ? "honestShort" : "blufferShort"][lang]}</b>
