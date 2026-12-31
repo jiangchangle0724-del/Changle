@@ -44,10 +44,15 @@ const BRAIN = "#b072ff";
 /** what the room is lit with until a page says otherwise (styles/tokens.css) */
 const DUSK = "#8c86ff";
 const SPLIT = "split(?:/([\\w-]{6,64})(?:/[a-z]{2,12})?)?";
+/**
+ * A countdown is drawn as it is well before its day, whenever the site is built. On December 31, 2026 it was drawn as that day has it, without the
+ * number of days: what writes this phone's own time into the picture found nothing there and stopped, and the picture stood over the page for good.
+ */
+const BEFORE = { nye: "2026-12-18T12:00:00-07:00", cny: "2027-01-18T12:00:00-07:00" };
 const A_LEDGER = { path: "/split/somebodys/table#k=0123456789abcdefghijkl" };
 const SPOTS: Record<string, Spot> = {
-  nye: { at: "nye", parts: ["screens", "Nye"], faces: { page: { path: "/nye" } }, app: ".nye-city", waits: ".nye-city", light: "#ffcf6b" },
-  cny: { at: "cny", parts: ["screens", "Cny"], faces: { page: { path: "/cny" } }, app: ".cny-street", waits: ".cny-street", light: "#b52f24" },
+  nye: { at: "nye", parts: ["screens", "Nye"], faces: { page: { path: "/nye", at: BEFORE.nye } }, app: ".nye-city", waits: ".nye-city", light: "#ffcf6b" },
+  cny: { at: "cny", parts: ["screens", "Cny"], faces: { page: { path: "/cny", at: BEFORE.cny } }, app: ".cny-street", waits: ".cny-street", light: "#b52f24" },
   // (/split/<id> is this page as well, and with its world's name after it, as links that are sent have it, one of split-in/: public/_redirects)
   split: { at: SPLIT, parts: ["screens", "SplitApp"], faces: { page: { path: "/split" }, finding: { path: "/split", keeps: SOMEBODY }, ledger: A_LEDGER }, app: ".split-page", waits: ".split-show-one.is-on img", light: AMBER },
   ledger: { at: SPLIT, parts: ["screens", "SplitApp"], faces: { ledger: A_LEDGER }, app: ".split-page", light: AMBER },
@@ -228,7 +233,7 @@ export async function openingsDrawn(html: string, built: Built): Promise<Drawn> 
               document.head.appendChild(link);
             });
           };
-          var not = function () { fetch(); shell.remove(); };
+          var not = function (e) { fetch(); shell.remove(); if (e) setTimeout(function () { throw e; }); };
           var at = new RegExp("^/(?:(zh|en)/)?" + spot.at + "/?$").exec(location.pathname);
           if (!at || /^#\\//.test(location.hash)) return not();
           try { set = JSON.parse(kept("lazysusan.settings.v1")) || {}; } catch (e) {}
@@ -247,11 +252,11 @@ ${OWN(file)}
             var face = faces[spot.id] ? faces[spot.id]() : "page";
             all("[data-face]").forEach(function (one) { if (one.getAttribute("data-face") !== face || one.lang !== pick(["zh-CN", "en"])) one.remove(); });
             if (own[spot.id]) own[spot.id]();
-          } catch (e) { return not(); }
+            // (whatever goes wrong with a picture, it goes, and the app is there: it would stand over the page for good)
+            if (every) every();
+          } catch (e) { return not(e); }
           (function tick() {
-            if (!every) return;
-            every();
-            timer = setTimeout(tick, 1000 - here().getMilliseconds());
+            if (every) timer = setTimeout(function () { try { every(); } catch (e) { return not(e); } tick(); }, 1000 - here().getMilliseconds());
           })();
           page.lang = pick(["zh-CN", "en"]);
           // (what comes in with a movement doesn't a second time when the app takes over)

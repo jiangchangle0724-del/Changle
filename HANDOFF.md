@@ -266,7 +266,8 @@ nobody: `site/scripts/openingDrawn.ts` lists the addresses, and while the site i
 components (`scripts/draw/page.ts`: any address the router knows, in either language, for a phone that keeps what you say it
 keeps). One more page: a line in `SPOTS`, its `finish: withDrawn(…)` in `postbuild.ts`, a line in
 `tests/visual/drawn.spec.ts`, which measures both pictures against each other. What goes by the hour, by the phone or by a
-measurement in the browser is written in by `OWN` there. Effects never run in Node: a component that reads the browser while it draws
+measurement in the browser is written in by `OWN` there. A countdown is drawn as it is well before its day (`at`, `BEFORE`), never as it is
+on the day the site is built: on December 31, 2026 that picture stood over /nye for good. Whatever fails in one, it goes and the app is there. Effects never run in Node: a component that reads the browser while it draws
 (and not in an effect) can only find what `page.ts` gives it; if it can't be drawn, the build says so (`NO FIRST PICTURE`), the page goes
 without, and that test fails. A page that only the server can fill (我的, a profile, a chat) has the app's own waiting shape
 (`PageLoading`) and, what counts for more, its files asked for beside the app's. An address with no line there gets `index.html`: nothing

@@ -85,6 +85,46 @@ test('on the last evening of the year the hours are what is large, in the first 
   await expect(page.locator('#shell .nye-days')).toHaveCount(0);
 });
 
+// (on December 31, 2026 the picture of /nye never went: the site had been built that day, and the picture had no days in it to write into)
+for (const [path, at] of [
+  ['/nye', '2026-12-31T00:20:00-07:00'],
+  ['/nye', '2026-12-31T23:59:54-07:00'],
+  ['/nye', '2027-01-01T00:00:05-07:00'],
+  ['/nye', '2027-01-02T09:00:00-07:00'],
+  ['/cny', '2027-02-05T20:00:00-07:00'],
+  ['/cny', '2027-02-06T00:00:05-07:00'],
+  ['/cny', '2027-02-07T09:00:00-07:00'],
+])
+  test(`${path} at ${at}: its picture goes, and the page is there`, async ({ page }) => {
+    const wrong: string[] = [];
+    page.on('pageerror', e => wrong.push(String(e)));
+    await open(page, { path, file: path.slice(1) }, { at });
+    await expect(page.locator('#shell')).toHaveCount(0);
+    await expect(page.locator('#root .nye-clock')).toBeVisible();
+    expect(wrong).toEqual([]);
+  });
+
+test('a picture that something is wrong with goes at once, and the page is there', async ({ page }) => {
+  const wrong: string[] = [];
+  page.on('pageerror', e => wrong.push(String(e)));
+  // (its clock without the hours: there is nothing to write this phone's time into)
+  const lame = readFileSync('dist/nye.html', 'utf8').replace(/<span class="nye-digit">/g, '<span>');
+  // (Playwright's own clock keeps what goes wrong in a timer to itself)
+  await page.addInitScript(ahead => {
+    const Real = Date;
+    window.Date = class extends Real {
+      constructor(...when: []) { super(...((when.length ? when : [Real.now() + ahead]) as [])); }
+      static now() { return Real.now() + ahead; }
+    } as DateConstructor;
+  }, Date.parse(NOON) - Date.now());
+  await page.route(url => url.pathname === '/nye', route => route.fulfill({ body: lame, contentType: 'text/html' }));
+  await page.goto('/nye');
+  await expect(page.locator('#shell')).toHaveCount(0);
+  await expect(page.locator('#root .nye-clock')).toBeVisible();
+  // (and it isn't kept quiet)
+  expect(wrong.length).toBe(1);
+});
+
 test('whoever plays on this phone is on the shore', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('lazysusan.settings.v1', JSON.stringify({ lang: 'zh', sound: false, players: [{ id: 'a', name: '小明', c: 6, h: 'crown' }, { id: 'b', name: '阿杰', c: 2, h: 'cat' }] })));
   await open(page, { path: '/nye', file: 'nye' }, { held: never });
