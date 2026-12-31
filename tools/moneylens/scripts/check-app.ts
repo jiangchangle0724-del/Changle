@@ -988,7 +988,7 @@ try {
   await waiting.getByRole("button", { name: "导入", exact: true }).click();
   await page.locator("#unzip-password").fill("482913");
   await page.keyboard.press("Enter");
-  await page.getByText("存进：微信支付", { exact: true }).waitFor();
+  await page.getByText("存进：新账户「微信支付」", { exact: true }).waitFor();
   await page.getByText("和文件里写的收支合计对上了。", { exact: true }).waitFor();
   await back(page);
   await page.getByRole("button", { name: "导入账单" }).click();
