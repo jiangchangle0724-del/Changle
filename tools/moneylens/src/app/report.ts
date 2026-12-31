@@ -13,6 +13,7 @@ import { onceFor } from "./once";
 import { inOne } from "./onemoney";
 import { accounts, bookOf, txns } from "./ledger";
 import { overviewData } from "./overview";
+import { paidOver, reachOf } from "./reach";
 
 /** Twelve amounts, January first, and the year's. */
 export type Row = { months: number[]; total: number };
@@ -32,6 +33,8 @@ export type ReportCurrency = {
   /** Moves between the person's own accounts, which are none of the above: the year's, out and in. */
   movedOut: number;
   movedIn: number;
+  /** For each of the twelve months, whether its records say what came in (reach.ts, `paidOver`). */
+  known: boolean[];
 };
 export type Report = { years: string[]; year: string | null; currencies: ReportCurrency[] };
 
@@ -57,6 +60,7 @@ function draw(store: Store, year?: string): Report {
   if (chosen === null) return { years, year: null, currencies: [] };
   const from = `${chosen}-01-01`, to = `${chosen}-12-31`;
   const { entries, kindOf } = overviewData(store, { from, to, asOf: to }, lines.map((txn) => ({ txn, currency: kept.get(txn.account)!.currency })));
+  const paid = paidOver(store, reachOf(store, to), { entries, kindOf });
   const whole = summarize(entries, kindOf, { from, to });
   const months = MONTHS.map((_, i) => summarize(entries, kindOf, monthRange(chosen, i)));
   const currencies = Object.keys(whole).sort((a, b) => whole[b]!.count - whole[a]!.count || compare(a, b)).map((currency): ReportCurrency => {
@@ -75,6 +79,7 @@ function draw(store: Store, year?: string): Report {
       incomeRows: categories("income"), spendingRows: categories("expense"),
       unsortedIn: row((t) => t.unsortedIn), unsortedOut: row((t) => t.unsortedOut),
       movedOut: year.movedOut, movedIn: year.movedIn,
+      known: MONTHS.map((_, i) => { const { from, to } = monthRange(chosen, i); return paid(currency, from, to); }),
     };
   });
   return { years, year: chosen, currencies };

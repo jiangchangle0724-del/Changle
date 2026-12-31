@@ -20,7 +20,7 @@ import { accounts } from "./ledger";
 import { onceFor } from "./once";
 import { inOne } from "./onemoney";
 import { overviewData } from "./overview";
-import { FRESH_DAYS, inUse, reachOf } from "./reach";
+import { FRESH_DAYS, inUse, reachOf, stoppedAt } from "./reach";
 import { comingRound, costNext, eachKnown, following, type Known } from "./series";
 
 /** A line of money in or out, with its account (overviewData). */
@@ -48,8 +48,8 @@ export type Left = {
   left: number;
   perDay: number | null;
 };
-/** Not enough to go on: under two months of lines, or no pay that keeps coming. */
-export type NoLeft = { currency: string; missing: "history" | "pay" };
+/** Not enough to go on: under two months of lines, no pay that keeps coming, or no line in the last two months (`through`: the last day known). */
+export type NoLeft = { currency: string } & ({ missing: "history" | "pay" } | { missing: "recent"; through: Day });
 
 /** As the home: 14 months, so a yearly bill can be found. */
 const LOOKBACK_MONTHS = 14;
@@ -265,6 +265,8 @@ export function leftToSpend(book: Store, today: Day, data: Data = leftData(book,
     const daysLeft = daysBetween(today, end) + 1;
     out.push({ currency, through, fresh, daysLeft, earned, expected, spent, bills, goals, left, perDay: fresh ? Math.max(0, Math.floor(left / daysLeft)) : null });
   }
+  const reach = reachOf(store, today), stopped = out.length ? null : stoppedAt(reach, today);
+  if (stopped) out.push({ currency: [...reach.values()].find((r) => r.to === stopped)!.currency, missing: "recent", through: stopped });
   return out;
 }
 

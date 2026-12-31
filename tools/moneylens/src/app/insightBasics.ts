@@ -50,6 +50,12 @@ function countedFrom(store: Store, today: Day): Day {
   return Array.from({ length: USUAL_MONTHS }, (_, i) => monthOf(addMonths(first, -i - 1))).every((m) => held.has(m)) ? first : now;
 }
 
+/** The three months an average is over, first and last, where they are not the latest three: somebody back after a while is told which they were. */
+export function usualSpan(book: Store, today: Day): { from: string; to: string } | null {
+  const first = countedFrom(inOne(book), today);
+  return first >= addMonths(`${monthOf(today)}-01`, -1) ? null : { from: monthOf(addMonths(first, -USUAL_MONTHS)), to: monthOf(addDays(first, -1)) };
+}
+
 function averages(store: Store, today: Day): Usual[] {
   const first = countedFrom(store, today);
   const { entries, kindOf } = overviewData(store, { from: addMonths(first, -USUAL_MONTHS), to: addDays(first, -1), asOf: today });
