@@ -661,7 +661,7 @@ function openMenu(): void {
       controls.resume();
     },
     ...(canBack() ? { back: { start: !!view && view.sim.checkpoint < 0, go: () => press('back') } } : {}),
-    lobby: () => send({ do: 'lobby' }),
+    ...(hostAway(performance.now()) ? (tableNo ? {} : { leave: () => location.assign('/') }) : { lobby: () => send({ do: 'lobby' }) }),
     teach: () => {
       teachAgain();
       startCoach();

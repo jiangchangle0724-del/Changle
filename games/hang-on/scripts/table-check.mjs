@@ -290,12 +290,15 @@ await run('联机桌', async () => {
   const ann = await open('Ann', `/hang-on/?${DRAW}fest=none&level=table-01&phone=1&room=${code4}&table=${T}`);
   await ann.waitForFunction(() => window.hangOn?.home()?.menu.canStart, null, { timeout: 30000 });
   check('手机局：声音不用另外说', !(await ann.locator('#soundAsk').count()));
+  // （一个人玩的重新打开是回大厅，scripts/away-check.mjs；这里有朋友在，接着玩）
+  const bo = await open('Bo', padUrl(code4, false));
+  await ann.waitForFunction(() => hangOn.home()?.menu.players === 2 && hangOn.home().menu.canStart, null, { timeout: 20000 });
   await ann.locator('#startBtn').click();
   await phase(ann, 'playing');
   await ann.reload();
   await phase(ann, 'playing', 30000);
   check('手机局：房主玩到一半这一页重开，画面照样转过来、键不叠', (await comes(ann, () => document.body.classList.contains('rot'))) && (await apart(ann)).length === 0, (await apart(ann)).join('；'));
-  await ann.context().close();
+  for (const p of [ann, bo]) await p.context().close();
 
   // ---------------------------------------------------------------- 五个人的大厅：最窄的手机上「邀请」也点得到（以前压在派对夜底下、出了屏幕）
   const full = await openRoom();

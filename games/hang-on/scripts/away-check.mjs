@@ -42,6 +42,13 @@ await run('主人出去再回来', async () => {
   await ann.evaluate(() => (hangOn.setTier(1), hangOn.pickLevel(2)));
   await ann.waitForFunction(() => hangOn.home()?.menu.canStart, null, { timeout: 15000 });
   const level = await ann.evaluate(() => hangOn.level.id);
+  // 倒数的时候主人的线断了一下：说「开始玩」的那一句没出去，连回来要补上（以前就停在「1」）
+  await ann.evaluate(() => {
+    const line = hangOn.link.sock;
+    const send = line.send;
+    line.send = (m) => (m.t === 'act' && m.action.type === 'PLAY' ? false : send.call(line, m));
+    setTimeout(() => ((line.send = send), line.kick()), 5000);
+  });
   await ann.locator('#startBtn').click();
   for (const p of [kev, bo]) await padPhase(p, 'playing');
   await phase(ann, 'playing');
@@ -141,5 +148,10 @@ await run('主人出去再回来', async () => {
   check('大屏刷新了：还是原来的房间、原来那一关，两部手机都还在', (await comes(tv, () => hangOn.phase === 'playing' && hangOn.sim.players.length === 2, null, 20000)) && (await tv.evaluate(() => [hangOn.link.code, hangOn.level.id].join())) === [room, wall].join(), await tv.evaluate(() => [hangOn.link.code, hangOn.level.id, hangOn.phase].join()));
   await tv.close();
   check('大屏关了：手机上写着大屏断了', await comes(mia, () => /大屏断了/.test(document.querySelector('#note:not([hidden])')?.textContent ?? '')), await note(mia));
+  await mia.locator('#pauseBtn').click();
+  await mia.locator('.sheet').waitFor();
+  check('……菜单里没有「回房间」，有「不等了，我先走」', (await mia.locator('.sheet #lobbyBtn').count()) === 0 && (await mia.locator('.sheet #leaveBtn').isVisible()));
   await shot(mia, '大屏断了');
+  await mia.locator('.sheet #leaveBtn').click();
+  check('……按了就走', await mia.waitForURL((u) => u.pathname === '/', { timeout: 5000 }).then(() => true, () => false));
 });

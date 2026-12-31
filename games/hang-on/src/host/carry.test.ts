@@ -40,6 +40,8 @@ test('朋友在等的房间十分钟就没了，一个人的房间等得久；�
   putCarry(carry());
   expect(carried(T + HOST_GRACE_MS - 1)).not.toBeNull();
   expect(carried(T + HOST_GRACE_MS)).toBeNull();
+  // 过期的不留在这台设备上（里面有朋友的名字）
+  expect(localStorage.getItem('hang-on:carry')).toBeNull();
   putCarry(carry({ others: false }));
   expect(carried(T + HOST_GRACE_MS * 3)).not.toBeNull();
   expect(carried(T + IDLE_MS)).toBeNull();

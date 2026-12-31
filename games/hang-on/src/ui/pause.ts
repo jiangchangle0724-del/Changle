@@ -24,7 +24,10 @@ export interface PauseOptions {
   back?: { start: boolean; go: () => void };
   /** 看陪练把这一段做一遍（12-24）：一个人玩、这一关有示范才给。 */
   watch?: () => void;
-  lobby: () => void;
+  /** 大家一起回房间；主机不在的时候（12-31）回不了，不给。 */
+  lobby?: () => void;
+  /** 主机不在，不想等了：自己先走（从桌子来的有「我先回桌上」，不用这个）。 */
+  leave?: () => void;
   /** 联机桌：回到桌上（大家一起回，还是只有自己）。 */
   table?: TableWay;
   /** 再教我一遍怎么玩（马上教）。 */
@@ -59,7 +62,8 @@ export function openPause(o: PauseOptions): Sheet {
             'div',
             { class: 'pause-two' },
             o.restart ? h('button', { class: 'key', id: 'restartBtn', click: act(o.restart) }, icon('redo'), tr('重来', 'Restart')) : null,
-            h('button', { class: 'key', id: 'lobbyBtn', click: act(o.lobby) }, icon('users'), tr('回房间', 'Room')),
+            o.lobby ? h('button', { class: 'key', id: 'lobbyBtn', click: act(o.lobby) }, icon('users'), tr('回房间', 'Room')) : null,
+            o.leave ? h('button', { class: 'key', id: 'leaveBtn', click: act(o.leave) }, icon('home'), tr('不等了，我先走', "Don't wait, leave")) : null,
           ),
           o.watch
             ? h(
@@ -78,7 +82,14 @@ export function openPause(o: PauseOptions): Sheet {
               )
             : null,
           o.table ? tableKey(o.table, 'key small pause-back', act) : null,
-          o.stopped() ? null : h('p', { class: 'pause-note', text: tr('菜单开着的时候，大家还在玩。「回房间」是所有人一起回去。', 'The others keep playing while this is open. Room takes everyone back.') }),
+          o.stopped()
+            ? null
+            : h('p', {
+                class: 'pause-note',
+                text: o.lobby
+                  ? tr('菜单开着的时候，大家还在玩。「回房间」是所有人一起回去。', 'The others keep playing while this is open. Room takes everyone back.')
+                  : tr('现在停着，等那边回来就接着玩。走了也能用房间码再进来。', "It's on hold until they are back. If you leave, the room code lets you in again."),
+              }),
           code ? h('p', { class: 'pause-code' }, tr('房间码', 'Room code'), h('b', { text: code })) : null,
         ),
         h('div', { class: 'pause-side' }, ...settingRows({ touch: o.touch, ...(o.sound ? { sound: o.sound() } : {}) }), o.teach ? actionRow('hand', tr('再教我一遍怎么玩', 'Teach me again'), '', act(o.teach)) : null, ...(o.more?.() ?? [])),

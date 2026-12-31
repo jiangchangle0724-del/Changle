@@ -65,12 +65,20 @@ const KEY = 'hang-on:carry';
 
 function read(store: Storage | undefined, now: number): Carry | null {
   try {
-    const c = JSON.parse(store?.getItem(KEY) ?? 'null') as Carry | null;
-    if (!c || c.v !== 1 || !CODE_RE.test(c.code) || typeof c.pick?.level !== 'string') return null;
-    return now - c.at < (c.others ? HOST_GRACE_MS : IDLE_MS) ? c : null;
+    const text = store?.getItem(KEY);
+    if (!text) return null;
+    try {
+      const c = JSON.parse(text) as Carry | null;
+      if (c?.v === 1 && CODE_RE.test(c.code) && typeof c.pick?.level === 'string' && now - c.at < (c.others ? HOST_GRACE_MS : IDLE_MS)) return c;
+    } catch {
+      // 记坏了
+    }
+    // 坏的、过期的不留着：里面有朋友的名字
+    store?.removeItem(KEY);
   } catch {
-    return null;
+    // 读不了就当没有
   }
+  return null;
 }
 const stores = (): { tab?: Storage; device?: Storage } => {
   try {
