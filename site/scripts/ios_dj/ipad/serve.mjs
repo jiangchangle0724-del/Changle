@@ -144,7 +144,10 @@ function PLAYER() {
       if (k === "ended") set(0);
     });
   setInterval(() => say({ t: v.currentTime, d: v.duration || 0 }), 200);
-  const play = () => { if (!v.paused) return; set(3); v.play().catch((e) => { say({ no: e.name }); set(2); }); };
+  // (a Mac this busy sometimes loses the video on its way: once more then, or nothing plays from there on, whoever presses. Dec 31)
+  const again = () => { const at = v.currentTime; v.load(); v.currentTime = at; };
+  v.addEventListener("error", () => setTimeout(() => v.error && again(), 500));
+  const play = () => { if (!v.paused) return; if (v.error) again(); set(3); v.play().catch((e) => { say({ no: e.name }); set(2); }); };
   const put = (id, at = 0) => { state = -1; v.pause(); v.src = `/zz-video.mp4?${id?.videoId ?? id}`; v.currentTime = at || 0; };
   const does = {
     playVideo: play, pauseVideo: () => v.pause(), seekTo: (t) => (v.currentTime = t), mute: () => (v.muted = true), unMute: () => (v.muted = false), setVolume: () => {},
