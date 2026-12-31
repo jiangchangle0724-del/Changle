@@ -67,6 +67,7 @@ export class Rewind {
   private readonly used: Int32Array;
   private readonly own: Uint8Array;
   private readonly told = new Map<string, number[]>();
+  private swept = 0;
   private readonly happened: Happened[][];
   private readonly hands: number[];
   private readonly bx: Float64Array;
@@ -209,11 +210,13 @@ export class Rewind {
     }
     this.settle();
     for (let k = was + 1; k <= this.final; k++) for (const e of this.happened[k % KEEP]) if (SURE.has(e.k)) sure.push(e);
-    if (g.k % 30 === 0)
+    if (g.k - this.swept >= 30) {
+      this.swept = g.k;
       for (const [key, at] of told) {
         while (at.length && at[0] < g.k - KEEP - 14) at.shift();
         if (!at.length) told.delete(key);
       }
+    }
     return { now, sure };
   }
 
