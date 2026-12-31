@@ -59,6 +59,7 @@ test("a sentence whose words are kept whole says where its lines may end", () =>
   assert.equal(marks(amounts("外食花了 $279.20，比平时这时多\u00a0-CA$1,146.13。")), "外食花了 <$279.20>，|比平时这时多\u00a0<-CA$1,146.13>。|");
   assert.equal(marks(amounts("Eating out is at $279.20, $146.13 more than usual by now.")), "Eating out is at <$279.20>, <$146.13> more than usual by now.");
   assert.equal(marks(parted("分好了，花在哪、预算才算得准。")), "分好了，|花在哪、|预算才算得准。|");
+  assert.equal(marks(parted("同一份账单导入了两次（比如两台设备都导入了）。（几笔）也行")), "同一份账单导入了两次|（比如两台设备都导入了）。|（几笔）|也行");
 });
 
 // Chrome shows none of this, and a picture leaves the bars out: scripts/ios/moves.ts films it in Safari's engine, where
