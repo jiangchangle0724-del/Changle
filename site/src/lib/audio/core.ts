@@ -238,6 +238,12 @@ function silent() {
   return now.every((x) => Math.abs(x) < 1e-4);
 }
 
+/**
+ * `refreshAudio`, if nothing is to be heard right now (no music, nobody's last word). A game with a sound every few
+ * seconds never has the 20 quiet ones after which `bus` does it: between two turns, or before a line that mustn't be lost.
+ */
+export const refreshIfQuiet = (ms?: number): Promise<void> => (A && silent() ? refreshAudio(ms) : Promise.resolve());
+
 let installed = false;
 let wakeAt = 0;
 

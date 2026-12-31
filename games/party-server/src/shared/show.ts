@@ -9,14 +9,13 @@
 // phone run the same code on the same anchors, so they agree on each beat with nothing sent.
 import { buildTimeline, restartSection, type TimelineEntry } from "../../../dance/src/session-flow";
 import type { Difficulty, RoomPhase } from "../../../party-base/src/index";
-import { bitOf } from "./bits";
 import { METRONOME_ID, MOVES, moveById, routineById, type Move, type Routine } from "./catalog";
-import { lessonFor, lessonMs, shortLesson, type LessonBeat, type LessonPlan, type Part } from "./lesson";
+import { lessonFor, lessonMs, type LessonBeat, type LessonPlan, type Part } from "./lesson";
 import type { RoutineInfo } from "./protocol";
 import { songBeat, songById, type Song } from "./songs";
 
-/** learn: warm-up, teaching, dance, cool-down. dance: the same without the teaching. bit: a song's short turn (bits.ts), two moves taught and the part everybody knows. */
-export type Mode = "learn" | "dance" | "bit";
+/** learn: warm-up, teaching, dance, cool-down. dance: the same without the teaching. */
+export type Mode = "learn" | "dance";
 /** intro: a song's beats before the count-in (it plays from its start; the dance begins after its intro). */
 export type Stage = "warmup" | "watch" | "follow" | "intro" | "countdown" | "dance" | "cooldown";
 
@@ -90,8 +89,6 @@ export interface Show {
    * video starts as the lead ends). A room's RoutineInfo.introMs, when it has one, is used instead.
    */
   introMs: number;
-  /** a song's short turn: how far into its video it starts (ms); 0 for the rest, from the top */
-  videoFrom: number;
   dance: ShowBeat[];
   danceMs: number;
   /** the cool-down, `at` from the dance's beat 0 like the dance's */
@@ -111,7 +108,6 @@ export const cachedShows = () => cache.size;
 export function buildShow(id: string, mode: Mode | null): Show | null {
   // (only the shows there are get kept: a made-up id from a phone is not)
   if (id !== METRONOME_ID && !routineById(id) && !songById(id)) return null;
-  if (mode === "bit" && !bitOf(id)) return null;
   const key = `${id}:${id === METRONOME_ID ? "" : (mode ?? "learn")}`;
   if (!cache.has(key)) cache.set(key, make(id, mode ?? "learn"));
   return cache.get(key) ?? null;
@@ -121,7 +117,7 @@ function make(id: string, mode: Mode): Show | null {
   if (id === METRONOME_ID) {
     const beatMs = 60000 / METRONOME_BPM;
     const dance: ShowBeat[] = Array.from({ length: METRONOME_BEATS }, (_, b) => ({ stage: "dance", move: null, count: (b % 8) + 1, at: b * beatMs, ms: beatMs, score: true, danceBeat: b }));
-    return { id, kind: "metronome", routine: null, song: null, mode: null, difficulty: "easy", bpm: METRONOME_BPM, beatMs, lead: [], leadMs: 0, countIn: METRONOME_COUNT_IN, introMs: METRONOME_COUNT_IN * beatMs, videoFrom: 0, dance, danceMs: METRONOME_BEATS * beatMs, tail: [], tailMs: 0 };
+    return { id, kind: "metronome", routine: null, song: null, mode: null, difficulty: "easy", bpm: METRONOME_BPM, beatMs, lead: [], leadMs: 0, countIn: METRONOME_COUNT_IN, introMs: METRONOME_COUNT_IN * beatMs, dance, danceMs: METRONOME_BEATS * beatMs, tail: [], tailMs: 0 };
   }
   const song = songById(id);
   if (song) return makeSong(song, mode);
@@ -157,7 +153,6 @@ function make(id: string, mode: Mode): Show | null {
     leadMs: warmMs + lessonMs(lesson),
     countIn,
     introMs: countIn * beatMs,
-    videoFrom: 0,
     dance,
     danceMs,
     tail,
@@ -166,8 +161,6 @@ function make(id: string, mode: Mode): Show | null {
 }
 
 const SONG_COUNT_IN = 4;
-/** A short turn's song is heard this many beats before its part, the count-in among them. */
-const BIT_INTRO = 8;
 
 /** How long the teaching may take: a practice dance goes through all of its moves, a song through those it's mostly made of. */
 const ROUTINE_LESSON: LessonPlan = { budget: 270_000, most: 8, all: true };
@@ -186,24 +179,19 @@ const taught = (b: LessonBeat, from: number): ShowBeat => ({ stage: b.part === "
 /**
  * A song as a show: in learn mode, the moves it's mostly made of taught one after the other (lesson.ts),
  * on the synth; then the video from its start, its intro, a count-in on its last 4 beats, and the dance
- * on the song's beats to the end of its pattern. No cool-down: the song plays out. Its short turn (bit):
- * two moves taught, the video from a few beats before the part everybody knows, and that part.
+ * on the song's beats to the end of its pattern. No cool-down: the song plays out.
  */
 function makeSong(song: Song, mode: Mode): Show {
   const beatMs = 60000 / song.bpm;
   const beats = beatsOf(song.dance);
-  const bit = mode === "bit" ? bitOf(song.id) : null;
-  const from = bit?.from ?? 0;
-  const length = bit?.beats ?? song.beats;
-  const introMs = bit ? Math.min(BIT_INTRO * beatMs, song.firstBeatMs + from * beatMs) : song.firstBeatMs;
   // (a song that names its moves gets all of them, as far as the time goes)
   const plan = song.teach ? { ...SONG_LESSON, most: song.teach.length } : SONG_LESSON;
-  const lesson = bit ? shortLesson(bit.teach, song.bpm) : mode === "learn" ? lessonFor(song.teach ? new Map(song.teach.map((id) => [id, beats.get(id) ?? 8])) : beats, song.bpm, plan) : [];
+  const lesson = mode === "learn" ? lessonFor(song.teach ? new Map(song.teach.map((id) => [id, beats.get(id) ?? 8])) : beats, song.bpm, plan) : [];
   const lead = lesson.map((b) => taught(b, 0));
   const leadMs = lessonMs(lesson);
   const dance: ShowBeat[] = withGold(
-    Array.from({ length }, (_, b) => {
-      const { move, count, over } = songBeat(song, from + b);
+    Array.from({ length: song.beats }, (_, b) => {
+      const { move, count, over } = songBeat(song, b);
       return { stage: "dance", move: moveById(move), count, at: b * beatMs, ms: beatMs, score: true, danceBeat: b, ...(over ? { over } : {}) };
     }),
   );
@@ -219,10 +207,9 @@ function makeSong(song: Song, mode: Mode): Show {
     lead,
     leadMs,
     countIn: SONG_COUNT_IN,
-    introMs,
-    videoFrom: bit ? song.firstBeatMs + from * beatMs - introMs : 0,
+    introMs: song.firstBeatMs,
     dance,
-    danceMs: length * beatMs,
+    danceMs: song.beats * beatMs,
     tail: [],
     tailMs: 0,
   };

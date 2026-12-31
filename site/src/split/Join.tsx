@@ -7,6 +7,7 @@
 import { Check, ChevronRight, Copy, ImageDown, Share2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { Lang } from "../i18n";
+import { withLink } from "../lib/passOn";
 import { track } from "../lib/track";
 import { savedName } from "../online/config";
 import { Button } from "../ui/Button";
@@ -142,7 +143,7 @@ export function InviteSheet({ open, onClose, ledger, me, inviteKey, ready, lang,
   };
   const share = async () => {
     try {
-      await navigator.share({ title: ledger.name, text: say(lang, "inviteLine", { name: ledger.name }), url: link });
+      await navigator.share(withLink(say(lang, "inviteLine", { name: ledger.name }), link));
       track("share", "split");
       onSent?.();
     } catch {

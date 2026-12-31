@@ -4,10 +4,10 @@
  * both again. Each goes to the server as anything else recorded here does, by itself: with no signal between the two they
  * catch up later.
  */
-import { carryChanges, movesOf, paidThere, partPaid, ticksOf, type Carry, type MoveNow } from "./carry";
+import { carryChanges, hubAfter, movesOf, movesThere, paidThere, partPaid, ticksOf, type Carry, type MoveNow } from "./carry";
 import { heldOf, everyHeld, look, meOf } from "./store";
 import { shown } from "./sync";
-import type { Expense, Ledger, Transfer } from "./core";
+import { expensesOf, type Expense, type Ledger, type Transfer } from "./core";
 import { paidId } from "./ops";
 import { record } from "./syncing";
 
@@ -17,14 +17,39 @@ export const otherLedgers = (id: string): { ledger: Ledger; me?: string }[] =>
     .filter((h) => h.made && h.server.id !== id)
     .map((h) => ({ ledger: look(h), me: meOf(h.server.id) }));
 
-/** Carry it over. The entry's id in the new ledger; null when that one doesn't take it (then nothing is ticked in the old one either). */
-export function carryOver(c: Carry, into: Ledger, note: string, across?: (n: number) => number): string | null {
+/** What was carried over: its entry's id in the new ledger, and who everyone pays there from now on, as they did in the old one (carry.ts, hubAfter; null: as it was). */
+export type Brought = { entry: string; hub: string | null };
+
+/** Carry it over; null when the new ledger doesn't take it (then nothing is ticked in the old one either). */
+export function carryOver(c: Carry, into: Ledger, note: string, across?: (n: number) => number): Brought | null {
   const made = carryChanges(c, into, { at: Date.now(), note, across });
   if (!made) return null;
+  const hub = hubAfter(c, into, across);
   for (const member of made.members) if (!record(into.id, member)) return null;
   if (!record(into.id, made.expense)) return null;
   for (const tick of made.ticks) record(c.from.id, tick);
-  return made.expense.expense.id;
+  return { entry: made.expense.expense.id, hub: hub !== null && record(into.id, { do: "hub", member: hub }) ? hub : null };
+}
+
+/** An entry from before it kept the transfers it stands for, with them, where this phone has the ledger they came from (carry.ts, movesThere); any other, as it is. */
+export function withMoves(e: Expense, here: Ledger): Expense {
+  const held = e.carried && !e.carried.moves ? heldOf(e.carried.from) : undefined;
+  const old = held && shown(held);
+  const moves = old && movesThere(old, here, e, mesOf({ old, into: here }));
+  return moves ? { ...e, carried: { ...e.carried!, moves } } : e;
+}
+
+/** The entries told what they stand for on this visit: each once, whatever became of it. */
+const told = new Set<string>();
+
+/** Every such entry of a ledger's is told them, for good: it then says the same on the phones that have only this ledger. */
+export function tellMoves(here: Ledger) {
+  for (const e of expensesOf(here)) {
+    const { carried } = withMoves(e, here);
+    if (!carried?.moves || e.carried?.moves || told.has(`${here.id} ${e.id}`)) continue;
+    told.add(`${here.id} ${e.id}`);
+    record(here.id, { do: "moves", entry: e.id, moves: carried.moves });
+  }
 }
 
 /** One of the transfers it stands for, paid by itself: the payment's id, or null when the ledger doesn't take it. */

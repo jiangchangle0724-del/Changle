@@ -1,26 +1,19 @@
 <!doctype html>
-<html lang="zh-CN" class="solo bit" data-cover="bar">
+<html lang="zh-CN" class="act">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0e0c22" />
     <meta name="robots" content="noindex" />
-    <meta name="show" content="__SHOW__" />
     <title>一起跳 · Dance Along</title>
     <link rel="icon" href="/favicon.svg" />
-    <link rel="stylesheet" href="/party/solo.css?v=__SOLOCSS__" />
-    <!-- (the stage is asked for once it begins: on its way behind the game that opened this page) -->
+    <link rel="stylesheet" href="/party/act.css?v=__ACTCSS__" />
     <link rel="preload" href="/party/stage.js?v=__STAGE__" as="script" fetchpriority="low" />
     <link rel="preload" href="/party/dancer.gz?v=__DANCER__" as="fetch" crossorigin fetchpriority="low" />
     <link rel="preload" href="/party/env.gz?v=__ENV__" as="fetch" crossorigin fetchpriority="low" />
     <script>
-      // a big screen or a phone, and the language of the game around it, before anything is drawn
-      (function () {
-        var q = new URLSearchParams(location.search), l = q.get("lang"), h = document.documentElement;
-        if (q.has("tv")) h.classList.remove("solo");
-        if (l !== "zh" && l !== "en") l = /^zh/i.test(navigator.language) ? "zh" : "en";
-        h.lang = l === "zh" ? "zh-CN" : "en";
-      })();
+      // a phone is laid out as one by itself is, a TV as the TV (tv/solo.ts reads it before anything's drawn)
+      if (!/[?&]tv\b/.test(location.search)) document.documentElement.classList.add("solo", "is-here");
     </script>
   </head>
   <body class="is-screen" data-mood="connecting">
@@ -32,6 +25,6 @@
       </svg>
     </div>
     <div id="app"></div>
-    <script src="/party/bit.js?v=__BIT__"></script>
+    <script src="/party/act.js?v=__ACT__"></script>
   </body>
 </html>

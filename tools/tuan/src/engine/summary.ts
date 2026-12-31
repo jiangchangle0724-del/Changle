@@ -156,6 +156,9 @@ export function summarize(book: OfferBook, orders: readonly Order[]): Summary {
   };
 }
 
+/** 有一样没货了 (T198, src/engine/short.ts): cents a shop still has to give back on an order that was paid for, and then some of it wasn't there, or it was called off. */
+export const owesBack = ({ short }: Pick<Order, "short">): number => (short?.back && !short.backAt ? short.back : 0);
+
 /** Set by the store when weighing invalidated the merchant's paid mark. */
 export const amountChanged = (order: Order & { amountChanged?: boolean }): boolean => order.amountChanged === true;
 

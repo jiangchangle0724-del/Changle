@@ -116,8 +116,10 @@ test("a go at it is timed, its best is kept, and sent on it's a friend's to beat
   await expect(me.getByRole("link", { name: "保存图片" })).toHaveAttribute("download", /\.jpg$/);
   await me.getByRole("button", { name: "发链接" }).click();
   await expect.poll(() => me.evaluate(() => (window as unknown as { __sent: unknown[] }).__sent.length)).toBe(1);
-  const [sent] = await me.evaluate(() => (window as unknown as { __sent: { text: string; url: string }[] }).__sent);
-  expect(sent.text).toContain(`${seconds(end.ms)} 秒`);
+  const [sent] = await me.evaluate(() => (window as unknown as { __sent: { title: string; text?: string; url: string }[] }).__sent);
+  // (this phone is an iPhone, which gets the link alone, the words as its title: with text beside it, Copy in its share sheet leaves the link behind)
+  expect(sent.title).toContain(`${seconds(end.ms)} 秒`);
+  expect(sent.text).toBeUndefined();
   const mia = await phone(browser, "Mia", "en", { size: { width: 390, height: 844 } });
   await itIs(mia, STATUES_DAY + 1);
   await mia.goto(`${sent.url}&flat=1`);

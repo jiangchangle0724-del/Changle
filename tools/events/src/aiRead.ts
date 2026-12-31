@@ -10,6 +10,7 @@
 import { ask, type RunModel } from "./ai";
 import { decodeEntities } from "./parsers/jsonld";
 import { fromVan, vanIso, vanParts } from "./time";
+import { doorOf } from "./towns";
 import type { NormalizedEvent, Place } from "./types";
 import type { Parsed, Window } from "./sources";
 
@@ -276,11 +277,12 @@ export function splitTitle(title: string): { name: string; place: string | null 
 /** A room of the building the posts are of, not a place of its own: Gateway Theatre's "Mainstage" and "Studio B". */
 const ROOM = /^(the )?((main|upper|lower|east|west|north|south) ?)?(stage|studios?|theatre|lobby|hall|ballroom|building|level|floor|gallery|auditorium|room|lounge|foyer)( [a-z\d]{1,3})?$/i;
 
-/** "999 Canada Place" → "canada place": the street without its number. */
-const street = (address: string) => address.split(",")[0].replace(/^\D{0,2}\d+[a-z]?\s+/i, "").trim().toLowerCase();
+/** "999 Canada Place", "999 Canada Pl" → "canada": the street without its number. */
+const street = (address: string | null) => doorOf(address)?.replace(/^\d+ /, "") ?? null;
 
 /** It names a room of `home`: with no address of its own, or one on the same street (the Convention Centre's East Building). */
-const roomOf = (home: Place, said: string, address: string | null) => ROOM.test(said) && (!address || street(address) === street(home.address ?? ""));
+const roomOf = (home: Place, said: string, address: string | null) =>
+  ROOM.test(said) && (!address || (street(address) !== null && street(address) === street(home.address ?? null)));
 
 /**
  * The event a post makes: its page, its name, its picture, and when and where its words say. `home`:

@@ -57,6 +57,7 @@ import { mealFits, mealOf, readMeal, type MealLine } from "../engine/meal";
 import { readPermitKinds } from "../engine/permits";
 import { toIn, type PresentTo } from "../engine/present";
 import { partyIn, type PartyOf } from "../engine/party";
+import { calledOff, readIfOut, shortIn, type Shortened } from "../engine/short";
 import type { NewShop, ShopPatch, ShopWords } from "../engine/shop";
 import { keptSource, legacyKind, WRITTEN, weighed, type Arrived, type DeliveryRule, type How, type Item, type Offer, type OfferBook, type OfferKind, type OfferStatus, type Order, type OrderLine, type OrderStatus, type PickupPoint, type Roster, type RuleKind, type Shop, type ShopKind, type Source, type Unit } from "../engine/types";
 import { ROSTER_SHOWN, type RosterEntry } from "../engine/view";
@@ -261,7 +262,7 @@ export async function mineCards(db: D1Database, codes: string[], now: number): P
   if (!codes.length) return [];
   const { results } = await db
     .prepare(
-      `SELECT o.code, o.offer_id, o.phone, o.status, o.picked_at, o.received_at, o.how, o.goods, o.fee, o.final, o.off, o.refunded, o.gst, o.pst, o.tip, o.pieces, o.created_at, o.slot_at, o.slot_end,
+      `SELECT o.code, o.offer_id, o.phone, o.status, o.picked_at, o.received_at, o.how, o.goods, o.fee, o.final, o.off, o.refunded, o.gst, o.pst, o.tip, o.pieces, o.created_at, o.slot_at, o.slot_end, o.short IS NOT NULL AS changed,
          f.title, f.kind, f.status AS offer_status, f.closes_at, f.opens_at, f.arrived_at, s.slug, s.name, s.look, s.status AS shop_status,
          COALESCE(json_extract(o.agreement, '$.rule.kind'), r.kind) AS rule_kind, json_extract(o.agreement, '$.slotWords') AS slot_words, v.stars,
          CASE o.how WHEN 'pickup' THEN COALESCE(json_extract(o.agreement, '$.point.name'), p.name) ELSE COALESCE(json_extract(o.agreement, '$.rule.label'), r.label) END AS place
@@ -295,6 +296,7 @@ export async function mineCards(db: D1Database, codes: string[], now: number): P
       stars,
       mayReview: stars === null && reviewShut({ status, pickedAt: start !== null && start <= now ? start : null }) === null,
       open: r.offer_status === "open" && num(r.closes_at) > now && opened(r, now) && r.shop_status === "live",
+      ...(num(r.changed) && !picked && status !== "cancelled" ? { short: true as const } : {}),
       slot: slotOf({ slotAt: numOrNull(r.slot_at), slotEnd: numOrNull(r.slot_end), slotWords: r.slot_words ? JSON.parse(text(r.slot_words)) : null }),
     };
   });
@@ -332,7 +334,7 @@ export async function offerHead(db: D1Database, offerId: string): Promise<{ titl
 // The last unpaid step distinguishes a scale correction from an intentional unmark.
 // Both are recorded in the same transaction as the mark itself.
 const recheck = (code: string) => `(SELECT note FROM order_steps WHERE order_code = ${code} AND kind = 'unpaid' ORDER BY id DESC LIMIT 1) = 'weighed'`;
-const ORDER_COLS = `code, offer_id, seq, name, phone, wechat, how, pickup_id, rule_id, address, note, status, paid_at, picked_at, track, goods, fee, final, off, deals, deal_code, pieces, rev, created_at, updated_at, slot_at, slot_end, agreement, gift_id, ref, invited_by, refunded, here_at, here_note, received_at, here_seen_at, sample, gst, pst, tip, gst_rate, pst_rate, present, party, COALESCE(json_extract(agreement, '$.rule.kind') = 'post', EXISTS (SELECT 1 FROM delivery_rules d WHERE d.id = rule_id AND d.kind = 'post')) AS is_post, CASE WHEN paid_at IS NULL THEN ${recheck("code")} END AS recheck`;
+const ORDER_COLS = `code, offer_id, seq, name, phone, wechat, how, pickup_id, rule_id, address, note, status, paid_at, picked_at, track, goods, fee, final, off, deals, deal_code, pieces, rev, created_at, updated_at, slot_at, slot_end, agreement, gift_id, ref, invited_by, refunded, here_at, here_note, received_at, here_seen_at, sample, gst, pst, tip, gst_rate, pst_rate, present, party, short, if_out, COALESCE(json_extract(agreement, '$.rule.kind') = 'post', EXISTS (SELECT 1 FROM delivery_rules d WHERE d.id = rule_id AND d.kind = 'post')) AS is_post, CASE WHEN paid_at IS NULL THEN ${recheck("code")} END AS recheck`;
 const LINE_COLS = "order_code, item_id, name, unit, price, qty, actual, meal, taxed";
 /** …read order by order, for many at once: `l`, after the orders they're of, however they come (withLines puts them in their places). */
 const LINES_OF = `${LINE_COLS}, pos`.replace(/\w+/g, "l.$&");
@@ -380,6 +382,8 @@ const orderOf = (r: Row, lines: OrderLine[]): Order => ({
   ...(num(r.sample ?? 0) === 1 ? { sample: true } : {}),
   ...(r.present ? { to: toIn(r.present) ?? undefined } : {}),
   ...(r.party ? { party: partyIn(r.party) ?? undefined } : {}),
+  ...(r.short ? { short: shortIn(r.short) ?? undefined } : {}),
+  ...(r.if_out ? { ifOut: readIfOut(r.if_out) } : {}),
   // (税和小费, T73: only where there are any)
   ...(num(r.gst ?? 0) || num(r.pst ?? 0) || num(r.tip ?? 0) || num(r.gst_rate ?? 0) || num(r.pst_rate ?? 0)
     ? { gst: num(r.gst), pst: num(r.pst), tip: num(r.tip), rates: { gst: num(r.gst_rate), pst: num(r.pst_rate) } }
@@ -1286,8 +1290,8 @@ export async function insertOrder(db: D1Database, offerId: string, key: string, 
     const done = await db.batch([
       db
         .prepare(
-          `INSERT INTO orders (code, offer_id, seq, client_key, name, phone, phone_key, wechat, how, pickup_id, rule_id, address, note, status, goods, fee, final, pieces, rev, created_at, updated_at, off, deals, deal_code, slot_at, slot_end, gift_id, ref, invited_by, source, agreement, sample, gst, pst, tip, gst_rate, pst_rate, present, party)
-           SELECT ?1, ?2, ${last} + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'new', ?13, ?14, ?15, ?16, 0, ?17, ?17, ?19, ?20, ?21, ?24, ?25, ?29, lower(hex(randomblob(6))), ?30, ?31, ?35, ?37, ?38, ?39, ?40, ?41, ?42, ?43, ?44
+          `INSERT INTO orders (code, offer_id, seq, client_key, name, phone, phone_key, wechat, how, pickup_id, rule_id, address, note, status, goods, fee, final, pieces, rev, created_at, updated_at, off, deals, deal_code, slot_at, slot_end, gift_id, ref, invited_by, source, agreement, sample, gst, pst, tip, gst_rate, pst_rate, present, party, if_out)
+           SELECT ?1, ?2, ${last} + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'new', ?13, ?14, ?15, ?16, 0, ?17, ?17, ?19, ?20, ?21, ?24, ?25, ?29, lower(hex(randomblob(6))), ?30, ?31, ?35, ?37, ?38, ?39, ?40, ?41, ?42, ?43, ?44, ?47
            WHERE (?18 IS NULL OR ${last} < ?18)
              AND ${/* (a gift's was looked at as it was wrapped, T158) */ to?.took ? "1" : withinLimits("?2", "?6", "?32", "?33", "?34", limits)}
              AND ${stillPriced("?2", "?36")}
@@ -1298,7 +1302,7 @@ export async function insertOrder(db: D1Database, offerId: string, key: string, 
              AND (?27 IS NULL OR (SELECT COUNT(*) FROM offers g JOIN orders o ON o.offer_id = g.id WHERE g.shop_id = (SELECT shop_id FROM offers WHERE id = ?2) AND o.phone_key = ?6 AND o.deal_code = ?21 AND o.status != 'cancelled' AND o.created_at >= ?27) < ?28)
              AND (?45 IS NULL OR EXISTS (SELECT 1 FROM parties WHERE token = ?45 AND rev = ?46 AND order_code IS NULL AND over_at IS NULL))`,
         )
-        .bind(code, offerId, key, taken.name, taken.phone, taken.phoneKey, taken.wechat, taken.how, taken.pickupId, taken.ruleId, taken.address, taken.note, taken.goods, taken.fee, taken.final, taken.pieces, now, limits.max, taken.off, JSON.stringify(taken.deals), taken.dealCode, deal?.uses ?? null, deal?.once ? 1 : 0, taken.slot?.at ?? null, taken.slot?.end ?? null, slotCap, stamp?.since ?? null, stamp?.earned ?? 0, giftId, invitedBy, source, linesJson(taken), limits.day?.from ?? null, limits.day?.until ?? null, agreementOf(taken), pricingInputs(book, taken, now), sample ? 1 : 0, taken.gst, taken.pst, taken.tip, taken.rates.gst, taken.rates.pst, to && JSON.stringify(to), party && JSON.stringify({ token: party.token, parts: party.parts } satisfies PartyOf), party?.token ?? null, party?.rev ?? null),
+        .bind(code, offerId, key, taken.name, taken.phone, taken.phoneKey, taken.wechat, taken.how, taken.pickupId, taken.ruleId, taken.address, taken.note, taken.goods, taken.fee, taken.final, taken.pieces, now, limits.max, taken.off, JSON.stringify(taken.deals), taken.dealCode, deal?.uses ?? null, deal?.once ? 1 : 0, taken.slot?.at ?? null, taken.slot?.end ?? null, slotCap, stamp?.since ?? null, stamp?.earned ?? 0, giftId, invitedBy, source, linesJson(taken), limits.day?.from ?? null, limits.day?.until ?? null, agreementOf(taken), pricingInputs(book, taken, now), sample ? 1 : 0, taken.gst, taken.pst, taken.tip, taken.rates.gst, taken.rates.pst, to && JSON.stringify(to), party && JSON.stringify({ token: party.token, parts: party.parts } satisfies PartyOf), party?.token ?? null, party?.rev ?? null, taken.ifOut),
       // 卖出第一单: only a successful insert can be the shop's first. Count in this batch,
       // before another order can arrive. Shops with older sales keep their null timestamp.
       // (What a shop wrote down itself, 记一单, isn't its first here.)
@@ -1384,12 +1388,12 @@ export async function replaceOrder(db: D1Database, order: Order, taken: Taken, l
       db
         .prepare(
           `UPDATE orders SET name = ?3, wechat = ?4, how = ?5, pickup_id = ?6, rule_id = ?7, address = ?8, note = ?9, status = 'new', goods = ?10, fee = ?11, final = ?12, pieces = ?13, off = ?15, deals = ?16, deal_code = ?17, slot_at = ?18, slot_end = ?19, gift_id = ?21, rev = rev + 1, updated_at = ?14,
-             agreement = COALESCE(?28, agreement), gst = ?29, pst = ?30, tip = ?31, gst_rate = ?32, pst_rate = ?33,
+             agreement = COALESCE(?28, agreement), gst = ?29, pst = ?30, tip = ?31, gst_rate = ?32, pst_rate = ?33, if_out = ?34, short = NULL,
              rebooked_at = CASE WHEN ?28 IS NULL THEN rebooked_at ELSE ?14 END,
              slot_told = CASE WHEN ?28 IS NULL THEN slot_told END
            WHERE code = ?1 AND rev = ?2 AND status != 'cancelled' AND ${roomAt("?18", "?20")} AND ${guard(22)}`,
         )
-        .bind(order.code, order.rev, taken.name, taken.wechat, taken.how, taken.pickupId, taken.ruleId, taken.address, taken.note, taken.goods, taken.fee, taken.final, taken.pieces, now, taken.off, JSON.stringify(taken.deals), taken.dealCode, slot, taken.slot?.end ?? null, slotCap, giftId, ...args, taken.kept ? null : agreementOf(taken), taken.gst, taken.pst, taken.tip, taken.rates.gst, taken.rates.pst),
+        .bind(order.code, order.rev, taken.name, taken.wechat, taken.how, taken.pickupId, taken.ruleId, taken.address, taken.note, taken.goods, taken.fee, taken.final, taken.pieces, now, taken.off, JSON.stringify(taken.deals), taken.dealCode, slot, taken.slot?.end ?? null, slotCap, giftId, ...args, taken.kept ? null : agreementOf(taken), taken.gst, taken.pst, taken.tip, taken.rates.gst, taken.rates.pst, taken.ifOut),
     ]);
     return done[4].meta.changes > 0;
   } catch (e) {
@@ -1397,11 +1401,60 @@ export async function replaceOrder(db: D1Database, order: Order, taken: Taken, l
   }
 }
 
-/** Cancel an order and put what it held back on the shelf. False when the order changed in the meantime. */
+/**
+ * 有一样没货了 (T198): an order's lines, what it comes to and the shelf, together. `out`: there's no more of what came off it,
+ * so nobody else can order it (a good that's so many for each day it's picked up on, 每天最多做几份, stays as it is); otherwise
+ * it's back on the shelf. The rest of it goes ahead: one that waited for its shop's word is confirmed by it. False when the
+ * order changed meanwhile or was handed over, or there isn't enough of what's put in.
+ */
+export async function shortOrder(db: D1Database, order: Order, done: Shortened, out: boolean, now: number): Promise<boolean> {
+  const lines = JSON.stringify(done.lines);
+  const { sums } = done;
+  const still = `${AS_READ} AND EXISTS (SELECT 1 FROM orders WHERE code = ?1 AND picked_at IS NULL)`;
+  const sold = "items.sold + json_extract(j.value, '$.sold')";
+  try {
+    const moved = await db.batch([
+      db
+        .prepare(
+          `UPDATE items SET sold = ${sold},
+             stock = CASE WHEN ?4 AND json_extract(j.value, '$.sold') < 0 AND (items.stock IS NOT NULL OR items.daily IS NULL) THEN ${sold} ELSE items.stock END
+           FROM json_each(?3) AS j WHERE items.id = json_extract(j.value, '$.id') AND ${still}`,
+        )
+        .bind(order.code, order.rev, JSON.stringify(done.shelf), out ? 1 : 0),
+      // (an open editor of this list hears that what there is of its goods has moved, as src/server/stock.ts says it)
+      db.prepare(`UPDATE offers SET doc_rev = doc_rev + 1, doc_fields = json_patch(doc_fields, json_object('items.stock', doc_rev + 1)) WHERE id = ?3 AND ?4 AND ${still}`).bind(order.code, order.rev, order.offerId, out ? 1 : 0),
+      db.prepare(`DELETE FROM order_items WHERE order_code = ?1 AND item_id NOT IN (SELECT json_extract(value, '$.itemId') FROM json_each(?3)) AND ${still}`).bind(order.code, order.rev, lines),
+      db.prepare(`UPDATE order_items SET qty = json_extract(j.value, '$.qty') FROM json_each(?3) AS j WHERE order_code = ?1 AND item_id = json_extract(j.value, '$.itemId') AND ${still}`).bind(order.code, order.rev, lines),
+      db
+        .prepare(
+          `INSERT INTO order_items (order_code, item_id, pos, name, unit, price, qty, meal, taxed)
+           SELECT ?1, json_extract(j.value, '$.itemId'), (SELECT COALESCE(MAX(pos), 0) FROM order_items WHERE order_code = ?1) + 1 + j.key, json_extract(j.value, '$.name'), json_extract(j.value, '$.unit'), json_extract(j.value, '$.price'), json_extract(j.value, '$.qty'), COALESCE(json_extract(j.value, '$.meal'), ''), COALESCE(json_extract(j.value, '$.taxed'), 0)
+           FROM json_each(?3) AS j WHERE NOT EXISTS (SELECT 1 FROM order_items WHERE order_code = ?1 AND item_id = json_extract(j.value, '$.itemId')) AND ${still}`,
+        )
+        .bind(order.code, order.rev, lines),
+      db
+        .prepare(
+          `UPDATE orders SET status = 'confirmed', goods = ?3, fee = ?4, final = ?5, off = ?6, deals = ?7, pieces = ?8, gst = ?9, pst = ?10, tip = ?11, short = ?12, rev = rev + 1, updated_at = ?13
+           WHERE code = ?1 AND rev = ?2 AND status != 'cancelled' AND picked_at IS NULL`,
+        )
+        .bind(order.code, order.rev, sums.goods, sums.fee, sums.final, sums.off, JSON.stringify(sums.deals), sums.pieces, sums.gst, sums.pst, sums.tip, JSON.stringify(done.short), now),
+    ]);
+    return moved[5].meta.changes > 0;
+  } catch (e) {
+    return refusedByTable(e);
+  }
+}
+/** …and what was too much on one that was paid for, given back: the shop says so. */
+export async function gaveBack(db: D1Database, order: Order, now: number): Promise<boolean> {
+  return (await db.prepare("UPDATE orders SET short = json_set(short, '$.backAt', ?3), rev = rev + 1, updated_at = ?3 WHERE code = ?1 AND rev = ?2 AND short IS NOT NULL").bind(order.code, order.rev, now).run()).meta.changes > 0;
+}
+
+/** Cancel an order and put what it held back on the shelf; one that was paid for keeps what's to be given back (T198). False when the order changed in the meantime. */
 export async function cancelOrder(db: D1Database, order: Order, now: number): Promise<boolean> {
+  const owed = calledOff(order, now);
   const done = await db.batch([
     db.prepare(`${moveStock("-")} AND ${AS_READ}`).bind(order.code, order.rev),
-    db.prepare("UPDATE orders SET status = 'cancelled', rev = rev + 1, updated_at = ?3 WHERE code = ?1 AND rev = ?2 AND status != 'cancelled'").bind(order.code, order.rev, now),
+    db.prepare("UPDATE orders SET status = 'cancelled', short = COALESCE(?4, short), rev = rev + 1, updated_at = ?3 WHERE code = ?1 AND rev = ?2 AND status != 'cancelled'").bind(order.code, order.rev, now, owed && JSON.stringify(owed)),
   ]);
   return done[1].meta.changes > 0;
 }
@@ -1432,7 +1485,9 @@ export async function markPayments(db: D1Database, shopId: string, offerId: stri
     db.prepare(`INSERT INTO order_steps (order_code, at, kind, who, name)
       SELECT code, ?5, ?6, 'shop', ?7 FROM orders WHERE code IN (${eligible})`)
       .bind(...args, now, on ? "paid" : "unpaid", by),
-    db.prepare(`UPDATE orders SET paid_at = ?5, updated_at = ?6, rev = rev + 1
+    // (有一样没货了, T198: marked now, that much was paid and no more; not paid, there's nothing to give back)
+    db.prepare(`UPDATE orders SET paid_at = ?5, updated_at = ?6, rev = rev + 1,
+      short = CASE WHEN json_extract(short, '$.backAt') IS NULL THEN json_remove(short, '$.back') ELSE short END
       WHERE code IN (${eligible}) RETURNING code`).bind(...args, on ? now : null, now),
   ]);
   return new Set(moved.results.map(row => row.code));

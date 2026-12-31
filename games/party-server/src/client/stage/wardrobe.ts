@@ -1,17 +1,19 @@
 // The teachers' suits, fetched as they're wanted (/party/coach/<suit>.gz, a file each) and kept: the
 // last few as they are on the stage, so going back to a song is at once.
 import { printOf } from "./print";
-import { outfitOf, suitFile } from "./outfits";
+import { outfitOf } from "./outfits";
 import { unpackSuit, type Suit } from "./suit";
 import { Teacher } from "./teacher";
 
+/** each suit's file carries a mark of what's in it (scripts/build.mjs): "track-g:1a2b3c4d,…" */
+const MARKS = new Map("__SUITS__".split(",").map((x) => x.split(":") as [string, string]));
 const KEEP = 4;
 
 export class Wardrobe {
   private readonly suits = new Map<string, Promise<Suit>>();
   private readonly ready = new Map<string, Suit>();
 
-  constructor(private readonly from: (name: string) => string = suitFile) {}
+  constructor(private readonly from: (name: string) => string = (n) => `/party/coach/${n}.gz${MARKS.has(n) ? `?v=${MARKS.get(n)}` : ""}`) {}
 
   /** This suit, fetched if it isn't here yet. */
   suit(name: string): Promise<Suit> {

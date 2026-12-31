@@ -50,6 +50,8 @@ export function placeShown(venueText: string | null, addressText: string | null)
     address ??= venue.slice(at.index + at[0].length);
     venue = venue.slice(0, at.index).trim();
   }
+  // ("Pot Spot Studio, Gore Avenue, Vancouver, BC, Canada": the area says the town)
+  venue = venue.replace(/,\s*[^,]+,\s*(BC|B\.C\.|British Columbia)(,\s*Canada)?$/i, "").trim() || venue;
   if (address?.startsWith(`${venue}, `)) {
     // ("War Memorial Gymnasium, Vancouver, BC": only the town is left)
     address = address.slice(venue.length + 2).trim();
@@ -60,12 +62,22 @@ export function placeShown(venueText: string | null, addressText: string | null)
   return { venue, address };
 }
 
+/** A city's own business, on its calendar beside its fairs: Surrey's "Regular Council Meeting - Public Hearing". */
+const A_COUNCIL = /\b(council|committee|board) (meetings?|hearings?)\b|\bpublic hearings?\b/i;
+
 /** Days every public library here is shut: a circle that meets there "every Friday" doesn't on Christmas Day. */
 const LIBRARY_SHUT = /-(01-01|07-01|11-11|12-25|12-26)$/;
 const LIBRARY = /\blibrary\b/i;
 
 /** Days a pass or a package runs past before it's taken for one (a market's season pass, a month of lights, is an outing). */
 const PASS_DAYS = 31;
+/**
+ * Days a stage show runs past, by a ticket seller's one listing of it, before we can't say when it plays:
+ * Showpass's "Ballet of Lights: Sleeping Beauty", 12 December to 13 February at the Michael J. Fox Theatre,
+ * is three evenings, and stood in the list on every day between them (30 December 2026). The theatre's own
+ * listing has each. What's there every day, lights or a market or a dinner cruise, isn't filed under shows.
+ */
+const STAGE_DAYS = 14;
 /** Days nothing runs past: a listing "from February 2025 to February 2027" is a series of dates, not one event. */
 const MOST_DAYS = 366;
 
@@ -90,13 +102,17 @@ export interface Held {
   trial: number;
   /** At a library on a day it's shut. */
   shut: number;
+  /** A council's or a committee's meeting. */
+  council: number;
+  /** A stage show's run by its first and last day only. */
+  run: number;
   /** Kept, its end (before its start) dropped. */
   endDropped: number;
 }
 
 /** The events that pass, and how many were held back (or put right) for each reason. */
 export function gate(events: PublicEvent[]): { events: PublicEvent[]; held: Held } {
-  const held: Held = { noName: 0, overAYear: 0, pass: 0, own: 0, adult: 0, online: 0, trial: 0, shut: 0, endDropped: 0 };
+  const held: Held = { noName: 0, overAYear: 0, pass: 0, own: 0, adult: 0, online: 0, trial: 0, shut: 0, council: 0, run: 0, endDropped: 0 };
   const out: PublicEvent[] = [];
   for (const e of events) {
     if (!/[\p{L}\p{N}]/u.test(e.title ?? "")) {
@@ -121,6 +137,10 @@ export function gate(events: PublicEvent[]): { events: PublicEvent[]; held: Held
       held.trial++;
       continue;
     }
+    if (A_COUNCIL.test(e.title)) {
+      held.council++;
+      continue;
+    }
     const day = e.start.slice(0, 10);
     if (LIBRARY_SHUT.test(day) && LIBRARY.test(e.venue ?? "") && (e.end ?? e.start).slice(0, 10) === day) {
       held.shut++;
@@ -130,6 +150,9 @@ export function gate(events: PublicEvent[]): { events: PublicEvent[]; held: Held
     if (e.end && at(e.end) < at(e.start)) {
       held.endDropped++;
       ev = { ...ev, end: null };
+    } else if (e.end && !e.allDay && at(e.end) === at(e.start)) {
+      // (it ends when it starts, "19:00 to 19:00": when it ends isn't said; Evergreen's, 30 December 2026)
+      ev = { ...ev, end: null };
     }
     const days = ev.end ? (at(ev.end) - at(ev.start)) / DAY : 0;
     if (days > MOST_DAYS) {
@@ -138,6 +161,10 @@ export function gate(events: PublicEvent[]): { events: PublicEvent[]; held: Held
     }
     if (days > PASS_DAYS && SOLD_NOT_GONE.test(ev.title)) {
       held.pass++;
+      continue;
+    }
+    if (days > STAGE_DAYS && ev.category === "shows" && ev.id.startsWith("showpass-season:")) {
+      held.run++;
       continue;
     }
     out.push(ev);
@@ -156,8 +183,10 @@ export function heldNote(h: Held): string | null {
     h.online ? `${h.online} online` : null,
     h.trial ? `${h.trial} a seller's test` : null,
     h.shut ? `${h.shut} at a library that's shut that day` : null,
+    h.council ? `${h.council} a council's own meeting` : null,
+    h.run ? `${h.run} a show's run without its days` : null,
   ].filter(Boolean);
-  const n = h.pass + h.overAYear + h.noName + h.own + h.adult + h.online + h.trial + h.shut;
+  const n = h.pass + h.overAYear + h.noName + h.own + h.adult + h.online + h.trial + h.shut + h.council + h.run;
   const parts = [n ? `held back ${n}: ${back.join(", ")}` : null, h.endDropped ? `${h.endDropped} end${h.endDropped === 1 ? "" : "s"} before ${h.endDropped === 1 ? "its start" : "their starts"} dropped` : null].filter(Boolean);
   return parts.length ? parts.join("; ") : null;
 }

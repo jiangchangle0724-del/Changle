@@ -2718,7 +2718,8 @@ form[data-direct] > .dock {
   position: relative;
 }
 .choice-tick input,
-.cust-pick input {
+.cust-pick input,
+.ne-row input {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -2790,13 +2791,15 @@ html[data-merchant] .rates button.tab[aria-pressed="true"]::before {
   }
 }
 .choice-tick input:checked + .tick,
-.cust-pick input:checked + .tick {
+.cust-pick input:checked + .tick,
+.ne-row input:checked + .tick {
   border-color: var(--press);
   background: var(--press);
   color: var(--on-press);
 }
 .choice-tick input:checked + .tick svg,
-.cust-pick input:checked + .tick svg {
+.cust-pick input:checked + .tick svg,
+.ne-row input:checked + .tick svg {
   opacity: 1;
   transform: none;
 }
@@ -2820,7 +2823,8 @@ html[data-merchant] .choice-tick:has(input:disabled)::before {
   background: var(--color-text-3);
 }
 .choice-tick:has(input:focus-visible),
-.cust-pick:has(input:focus-visible) {
+.cust-pick:has(input:focus-visible),
+.ne-row:has(input:focus-visible) {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
@@ -20402,4 +20406,77 @@ div:has(> .gift-stage) + .gift-hint {
 }
 .take-dock + .toast-wrap {
   bottom: calc(var(--safe-bottom) + 2 * var(--dock-h));
+}
+/* 有一样没货了 (T198). In the shop's sheet: a good of the order that ran out, and what's to be done about it */
+.short-row[data-out] .stock-what strong {
+  color: var(--color-text-2);
+  text-decoration: line-through;
+}
+.short-how {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+}
+.sheet-foot > .sums {
+  margin-bottom: var(--space-2);
+}
+/* on the order's card: money to give back */
+.wb-owes {
+  background: color-mix(in oklab, var(--color-warning) 26%, var(--color-paper));
+}
+/* 有一样不够 (T200): the orders it doesn't go round to, a line each, ticked to be changed */
+.ne-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--line-soft);
+}
+.ne-less {
+  flex-shrink: 0;
+  font-weight: 700;
+}
+/* 告诉温村好物 (T201): the way to it at a page's foot, there for whoever looks for it; and as the site's owner reads it, which shop, or which good of it */
+.told-link {
+  color: var(--color-text-2);
+  font-weight: 500;
+}
+.told-shop {
+  align-self: flex-start;
+  padding-left: 0;
+}
+/* on the buyer's page: what was changed, and the shop's own words about it */
+.short-lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.short-lines span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.short-lines ~ .link-btn {
+  align-self: flex-start;
+  padding-left: 0;
+}
+.short-words {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+}
+/* 万一没货 (T199): asked in a line, where there's room for both */
+.if-out {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+}
+.if-out select {
+  flex: 1 1 9rem;
+  width: auto;
 }

@@ -22,7 +22,7 @@ import { parseHarbour } from "./parsers/harbour";
 import { parseCivic, parseSquarespaceEvents, parseViff } from "./parsers/venues";
 import { here, resolveArea } from "./area";
 import { DAYS_ONLY_LISTS, SITE_LISTS } from "./lists";
-import { addDays, fromVan, vanIso, vanParts } from "./time";
+import { addDays, bookedAllDay, fromVan, vanIso, vanParts } from "./time";
 import { calm } from "./title";
 import type { Category, NormalizedEvent, Place, Source } from "./types";
 
@@ -308,7 +308,9 @@ const MUSIC_VENUES: SourceDef[] = [
       const all = parseIcal(raw, { source: this.id, fromMs: w.fromMs, toMs: w.toMs });
       const count = (raw.match(/BEGIN:VEVENT/g) ?? []).length;
       const last = Math.max(...all.map((e) => (e.allDay ? fromVan(e.start) : Date.parse(e.start))));
-      return { events: here(all), more: count >= 30 && last < w.toMs };
+      // (its id stays: only the hours aren't said)
+      const said = all.map((e) => (bookedAllDay(e) ? { ...e, start: e.start.slice(0, 10), end: null, allDay: true, timeTBD: true } : e));
+      return { events: here(said), more: count >= 30 && last < w.toMs };
     },
   },
   // Steve, 3 December 2026: "the Orpheum, VIFF Centre, Fortune Sound, Rogers Arena, Mansion…

@@ -55,11 +55,41 @@ describe("the daily check", () => {
     const found = (source: string, n: number) => ["2026-11-14", "2026-11-15", "2026-11-16"].map((run) => ({ run, source, found: n }));
     s.counts = [...found("vpl", 3), ...found("ticketmaster", 80)];
     // both last read on the 16th: out on the 17th and the 18th
-    for (const i of [1, 2]) s.sources[i] = { ...s.sources[i], lastOkRun: "2026-11-16", lastError: "HTTP 502" };
+    for (const i of [1, 2]) s.sources[i] = { ...s.sources[i], lastOkRun: "2026-11-16", lastError: "no event found on the page: has the site changed?" };
     expect(checkHealth(s, NOW).problems.map((p) => p.key)).toEqual(["source:ticketmaster"]);
     // a third day, and it's news too
     s.sources[1] = { ...s.sources[1], lastOkRun: "2026-11-15" };
     expect(checkHealth(s, NOW).problems.map((p) => p.key)).toEqual(["source:vpl", "source:ticketmaster"]);
+  });
+
+  it("gives a site that is down itself a week, unless it's a big one: nothing to mend here (December 2026)", () => {
+    const s = fine();
+    const runs = ["2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13"];
+    s.counts = [...runs.map((run) => ({ run, source: "vpl", found: 20 })), ...runs.map((run) => ({ run, source: "ticketmaster", found: 80 }))];
+    const down = "HTTP 429: Site Unavailable This site is currently unavailable. If you're the owner of this website, please contact your hosting provider to get this resolved.";
+    const keys = (lastOkRun: string, lastError: string) => {
+      s.sources[1] = { ...s.sources[1], lastOkRun, lastError };
+      return checkHealth(s, NOW).problems.map((p) => p.key);
+    };
+    for (const e of [down, "HTTP 503: Service Unavailable", "HTTP 403", "HTTP 525", "The operation was aborted due to timeout: timed out"]) expect(keys("2026-11-12", e)).toEqual([]);
+    expect(keys("2026-11-11", down)).toEqual(["source:vpl"]);
+    // its page read and nothing found on it is ours to mend: the same day
+    expect(keys("2026-11-17", "no event found on the page: has the site changed?")).toEqual(["source:vpl"]);
+    // Ticketmaster down is news the same day
+    s.sources[2] = { ...s.sources[2], lastOkRun: "2026-11-17", lastError: "HTTP 503" };
+    expect(keys("2026-11-17", down)).toEqual(["source:ticketmaster"]);
+  });
+
+  it("says nothing of a site before the day it said it's back (UBC's holidays, to 4 January 2027)", () => {
+    const s = fine();
+    s.sources.push({ id: "chan-centre", name: "Chan Centre", enabled: 1, lastOkRun: "2026-12-24", lastError: "HTTP 403: UBC Information Technology notice" });
+    const at = (now: string, day: string) => {
+      for (const x of s.sources.slice(0, 3)) x.lastOkRun = day;
+      s.history = [{ run: day, count: 1400 }];
+      return checkHealth(s, Date.parse(now)).problems.map((p) => p.key);
+    };
+    expect(at("2027-01-04T17:00:00Z", "2027-01-03")).toEqual([]);
+    expect(at("2027-01-05T17:00:00Z", "2027-01-04")).toEqual(["source:chan-centre"]);
   });
 
   it("says when the pages are still on the list before the one that's up", () => {

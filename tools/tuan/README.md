@@ -1788,6 +1788,70 @@ both sides read (no more than the order came to): the money itself goes however 
 comes off what the order comes to (退款入账, below). The buyer's page shows the problem with its answer,
 and keeps itself up to date while it waits.
 
+## 有一样没货了
+
+Something in an order ran out after it was placed. Till 2026-12-26 all a shop could do was call the whole order off; a delivery
+app's shop takes the one good off, or puts something else in, and the rest goes ahead (T198; `src/engine/short.ts`,
+`ui/ShortSheet.tsx`, `migrations/0107_short.sql`).
+
+* **On the order's card** (under 更多 in a list) 缺货，改这一单 opens the order's goods: 没货了 on one, how much of it there still is
+  (counted by whole ones; what's weighed is there or it isn't), and 去掉 or 换成别的 out of the same list. What it comes to then is
+  said before it's sent, worked out by the same rules on the phone and on the server. An order that waited for its shop's word
+  is confirmed by it. With nothing left of it, it's an order to cancel, and the sheet says so. It's the right `cancel`, till it's
+  handed over; after that, what wasn't in it is 订单有问题.
+* **It only ever comes to less.** The 满减 and the code they had stay theirs (they did order enough), 多件优惠 goes by how many there
+  are now, delivery costs no more, and the taxes and the tip follow. What's put in is never dearer than what it stands in for:
+  its price is brought down to it (`shorten`).
+* **The shelf** moves with it. 店里也标成卖完 (on to begin with): there's no more of what came off, so nobody else can order it;
+  unticked, it's back on the shelf. A good that's so many for each day (每天最多做几份) isn't marked: that's a count of its own.
+  A list being edited meanwhile hears of it.
+* **Paid for already**: it stays paid, and what's too much is written down on the order till the shop says 退好了 (asked twice:
+  its buyer is told). Until then it's a part of its own among what's to be done on 订单 (有钱要退). The money goes however the shop
+  sends it. Marked paid anew, or not paid after all, there's nothing to give back. **An order that was paid for and is called
+  off** goes the same way, for all it came to (`calledOff`): the sheet that asks says so, and so do its buyer's page and phone.
+* **The buyer** sees what was changed right under where their order stands, with the shop's own line and what it came to before;
+  their phone is told, if it asked to be, and 我的 has 店家改过 on it. The shop has a text to send whoever's in WeChat (复制给客人).
+  It isn't what they ordered any more, so while it isn't paid they may cancel it, its list closed or not. If they change it
+  themselves, it's theirs again and nothing's said of it.
+* **万一有一样没货** (T199): with two goods or more, checkout asks what they'd like then: 先问我 (as it is when nobody says), 去掉它,
+  换差不多的, or 整单不要了 (`orders.if_out`). It's on the order's card, and the sheet opens with it said, and with 换成别的 chosen where
+  that's what they said. It's a wish and not a rule: nothing happens by itself.
+
+`POST /tuan/api/my/orders/<code>` with `{ do: "short", lines: [{ itemId, qty, put? }], words, out }`, `qty` how much there still is and
+`put` what goes in its place, and `{ do: "gaveback" }`. 订单动态 has both.
+
+### 有一样不够
+
+The same for every order at once (T200; `src/engine/enough.ts`, `ui/NotEnough.tsx`): 25 bags were ordered and 17 came. Which good,
+and how much of it there is; it goes to whoever ordered first (`waitFor`, `without`), someone in the middle gets what's left, and
+those after are listed with what each comes to then: less of it, 换成别的 as far as that goes, or, with nothing else in it, called off.
+What each of them said they'd like (万一没货) comes first. Any of them can be left as it is by a tap. Orders booked for several
+days are asked about a day at a time.
+
+* **The ways in**: 备货单, under the sheet of goods; 货到了, before anybody's told (it goes back there after); and an order's own
+  缺货，改这一单, where a good that ran out says how many other orders have it.
+* The phone sends them one by one, as each from its own card, so there's nothing new on the server. Those done leave the list; one
+  that didn't go through stays on it, to be tried again, and those done want nothing more (told again of the same amount, nobody's
+  left without). After it there's a text for the group chat, with their places in the list and no names.
+
+## 告诉温村好物
+
+A buyer tells the site itself that something's wrong with a shop, as on any marketplace (T201; `src/engine/reports.ts`,
+`src/server/reports.ts`, `migrations/0108_reports.sql`). What's wrong with an order is the shop's to put right (订单有问题); this is for
+what the shop won't, or can't: it isn't who it says it is, it took money and sent nothing, its photos are somebody else's, what it
+sells isn't safe, it's abusive, or it doesn't answer.
+
+* **The ways in** (`ui/ReportDoor.tsx`): a quiet line at the foot of a shop's page and of a good's, not on an example's; and under a
+  problem with an order that its shop hasn't answered in two days. One reason, a few words (needed for 别的), and how to be answered,
+  if they'd like to be.
+* **Who sees it**: the site's owner alone, under 站长 (有人反映), and an email says that there is one, about which shop and why, without
+  the words or who sent them. The shop isn't told. They're deleted after half a year.
+* **What's done about it**: 处理好了 takes it off the list. 先停掉这家店, asked twice, stops the shop there and then: its page stays and
+  nobody can order; its own people see that it's been stopped and where to write; 让它重新开张 puts it back.
+
+`POST /tuan/api/shops/<slug>/report` and `POST /tuan/api/orders/<code>/report` (`{ why, words, reach, good? }`); the owner's are
+`GET /tuan/api/owner/reports` and `POST …/<id>` with `{ do: "close" | "stop" | "open" }`.
+
 ## 订单留言
 
 As a delivery app's order has a way to write to the other side (Steve's "继续", 2026-12-24, T144; `src/engine/talk.ts`,

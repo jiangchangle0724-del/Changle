@@ -41,10 +41,10 @@ import { keyFrom } from "./invite";
 import { doneStarting, invitePicked, wasStarted } from "./invites";
 import { draftLike, keptKey, pickUp, startedFrom, type Draft, type Kept } from "./draft";
 import { WhoStep } from "./Join";
-import { byDay, calledOf, dayLabel, lostLine, mine, nameFor, partOf, paysLine, spentOn, syncLine, transferLine } from "./lines";
+import { byDay, calledOf, dayLabel, inList, lostLine, mine, nameFor, partOf, paysLine, spentOn, syncLine, transferLine } from "./lines";
 import { nextPayer } from "./next";
 import { CarriedSheet, CarryNudge, useSendBack } from "./Carry";
-import { endsOf } from "./carrying";
+import { endsOf, tellMoves } from "./carrying";
 import { dayCounted, lateDays, rateDay, rateYear } from "./interest";
 import { useDay } from "./Late";
 import { lookAgain, startedHere, thankSoon, useBookOpen } from "./mailbook";
@@ -290,6 +290,11 @@ export function LedgerPage({ id }: { id: string }) {
   useEffect(() => {
     if (made && account) void invitePicked(id, lang);
   }, [made, account, id, lang]);
+  // what came from another ledger before it kept the transfers it stands for is told them (carrying.ts), once the server is
+  // heard from: nobody did anything, so nothing is left waiting on the phone for it
+  useEffect(() => {
+    if (sync.live && ledger && ledger.locked === undefined) tellMoves(ledger);
+  }, [ledger, sync.live]);
   // who pays whom: worked out again only when the ledger itself has changed
   const plan = useMemo(() => (ledger ? settlement(ledger) : null), [ledger]);
   const hasExpenses = !!ledger && expensesOf(ledger).length > 0;
@@ -672,12 +677,19 @@ export function LedgerPage({ id }: { id: string }) {
         ledger={ledger}
         me={me}
         lang={lang}
-        onCarried={(entry) => {
+        onCarried={({ entry, hub }) => {
           setView("list");
           setQuery("");
           setLanded([entry]);
-          const e = heldOf(id) && shown(heldOf(id)!).entries.find((x): x is Expense => x.id === entry && x.kind === "expense");
-          toast(say(lang, "carryDone"), e ? { action: { label: say(lang, "undo"), onClick: () => sendBack(e) } } : undefined);
+          /** the ledger as it is at that moment: somebody may have come along with it */
+          const now = () => shown(heldOf(id) ?? held);
+          const e = now().entries.find((x): x is Expense => x.id === entry && x.kind === "expense");
+          const undo = (e: Expense) => {
+            sendBack(e);
+            // (and everyone paying one person, which came with it, unless somebody has picked another way since)
+            if (hub && now().hub === hub) record(id, { do: "hub", member: null });
+          };
+          toast(hub ? say(lang, "carryDoneHub", { who: inList(now(), hub, me, lang) }) : say(lang, "carryDone"), e ? { action: { label: say(lang, "undo"), onClick: () => undo(e) } } : undefined);
         }}
       />
       <OffsetSheet ledger={ledger} id={offset} me={me} lang={lang} mayChange={!locked} onRemove={takeOut} onClose={() => setOffset(null)} />

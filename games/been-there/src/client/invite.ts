@@ -40,7 +40,9 @@ async function copy(text: string): Promise<boolean> {
 export async function sendLink(url: string) {
   if (canShare()) {
     try {
-      await navigator.share({ title: t("title"), text: t("shareText"), url });
+      // (an iPhone gets the link alone, the words as what it is called: with words beside it, Copy in its share sheet takes the words and leaves the link behind)
+      const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+      await navigator.share(iphone ? { title: t("shareText"), url } : { title: t("title"), text: t("shareText"), url });
       return count("share", "net", "invite");
     } catch (e) {
       // (put away without sending; anything else, as inside some apps, and it's copied)

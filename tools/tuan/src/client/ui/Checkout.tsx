@@ -13,6 +13,7 @@ import { centsOf, multiKey } from "../../engine/multi";
 import { deliveryFee, ORDERS_PER_PHONE, POSTCODE_RE, priceCart, type Quote, quoteOf } from "../../engine/order";
 import { phoneDigits, phoneText, tailOf as lastFour } from "../../engine/phone";
 import type { Gift, PresentRefusal } from "../../engine/present";
+import type { IfOut } from "../../engine/short";
 import { STAMP_CODE } from "../../engine/stamps";
 import { ratesOf, taxesOf, TIP_CHOICES, TIP_MAX, tipOf } from "../../engine/tax";
 import { vancouverDay } from "../../engine/time";
@@ -20,7 +21,7 @@ import { fullName, weighed, type How } from "../../engine/types";
 import { fetched } from "../again";
 import { ApiFail, changeOrder, claimCoupon, claimedCoupons, fromOf, lookMine, myOrders, newKey, photoUrl, placeOrder, savedMe, saveMe, sourceOf, tailOf, cameBy } from "../api";
 import { came } from "../came";
-import { clockSpan, getLang, slotDayWords, slotWords, t } from "../i18n";
+import { clockSpan, getLang, type Key, slotDayWords, slotWords, t } from "../i18n";
 import { address } from "../nav";
 import { Apart, dayAsked, LeftOut, SomeDays } from "./Days";
 import { CodeField, codeTrouble, DealLines, SpendNudge } from "./Deals";
@@ -111,7 +112,11 @@ export interface Typed {
   tipOwn?: string;
   /** 送礼物 (T158): it's for somebody else, and what's said of that; null or absent: it isn't */
   gift?: Gift | null;
+  /** 万一没货 (T199): what they'd like then */
+  ifOut?: IfOut;
 }
+/** …and what there is to choose from, as it's said. */
+const IF_OUTS: readonly [IfOut, Key][] = [["", "ifOutAsk"], ["drop", "ifOutLeave"], ["swap", "ifOutAlike"], ["cancel", "ifOutNone"]];
 
 /** Keep both versions on screen until the buyer accepts this exact replacement or edits the draft. */
 function QuoteReview({ before, after }: { before: Quote; after: Quote }) {
@@ -250,6 +255,7 @@ export function Checkout({
         // (an order being changed keeps its tip, as an amount)
         tip: was?.tip ? "own" : 0,
         tipOwn: was?.tip ? (was.tip / 100).toFixed(2) : "",
+        ifOut: was?.ifOut ?? "",
       };
       // (left a day ago, the way they picked may be one this shop hasn't any more)
       return !typed || ways.includes(typed.how) ? (typed ?? fresh) : { ...typed, how: fresh.how, pickupId: fresh.pickupId, ruleId: fresh.ruleId };
@@ -441,6 +447,7 @@ export function Checkout({
       code: code?.code ?? "",
       ...(quote.slot ? { slot: quote.slot.at } : {}),
       ...(quote.tip ? { tip: quote.tip } : {}),
+      ...(form.ifOut && lines.length > 1 ? { ifOut: form.ifOut } : {}),
       ...(code?.code === STAMP_CODE && stampCard ? { proof: stampCard.proof } : {}),
       ...(code?.code === GIFT_CODE && giftCard && !was ? { gift: giftCard.id, proof: giftCard.proof } : {}),
       ...(from ? { from } : {}),
@@ -791,6 +798,19 @@ export function Checkout({
             </li>
           ))}
         </ul>
+        {/* 万一没货 (T199): with one good, its shop asks anyway; one that's wrapped has nobody to say when yet */}
+        {lines.length > 1 && !asks && (
+          <label class="field if-out">
+            <span class="field-label">{t("ifOut")}</span>
+            <select name="if-out" value={form.ifOut ?? ""} onChange={(event) => set({ ifOut: event.currentTarget.value as IfOut })}>
+              {IF_OUTS.map(([value, word]) => (
+                <option key={value} value={value}>
+                  {t(word)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {/* a code, where the group buy has codes (or the order being changed has one) */}
         {(page.codes || code) && <CodeField offerId={page.offer.id} phone={was ? "" : phone} goods={left} applied={code} auto={auto !== null} problem={problems.code ?? null} onApplied={(check) => set({ code: check, codeSet: true })} />}
         <SpendNudge deals={page.deals} goods={left} />

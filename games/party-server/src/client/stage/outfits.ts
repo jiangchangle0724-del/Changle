@@ -79,8 +79,3 @@ export const OUTFITS: Record<string, Outfit> = {
 export const outfitOf = (song: string | null | undefined): Outfit => (song ? (OUTFITS[song] ?? TRACKSUIT) : TRACKSUIT);
 /** every suit there is (art/coach/build.py makes them) */
 export const suits = (): string[] => [...new Set([TRACKSUIT, ...Object.values(OUTFITS)].map((o) => o.suit))];
-
-/** each suit's file carries a mark of what's in it (scripts/build.mjs): "track-g:1a2b3c4d,…" */
-const MARKS = new Map("__SUITS__".split(",").map((x) => x.split(":") as [string, string]));
-/** Where a suit's file is. */
-export const suitFile = (suit: string): string => `/party/coach/${suit}.gz${MARKS.has(suit) ? `?v=${MARKS.get(suit)}` : ""}`;

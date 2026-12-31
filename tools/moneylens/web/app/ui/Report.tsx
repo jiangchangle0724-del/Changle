@@ -8,7 +8,7 @@ import { recordExport } from "../../../src/app/exports";
 import type { SharePick } from "../../../src/app/transactions";
 import { accounts, bookOf, txns } from "../../../src/app/ledger";
 import { monthOf } from "../../../src/core/dates";
-import { reportCsv, reportName, reportOf, type ReportCurrency, type Row } from "../../../src/app/report";
+import { reportCsv, reportName, reportOf, yearToOpen, type ReportCurrency, type Row } from "../../../src/app/report";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
@@ -211,7 +211,7 @@ export function Report({ vault, Year, at, remember, spent, back, review, locked,
   useLang();
   const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
   const [version, setVersion] = useState(0);
-  const [year, setYear] = useState<string | undefined>(at?.year);
+  const [year, setYear] = useState(() => at?.year ?? yearToOpen(todayHere()));
   const [open, setOpen] = useState<string | undefined>(at?.open);
   // (the table of every month at once: folded on a phone, where the lines above say the same)
   const [table, setTable] = useState(() => at?.table ?? matchMedia("(min-width: 900px)").matches);

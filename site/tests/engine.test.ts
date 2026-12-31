@@ -64,7 +64,7 @@ import * as promptsTable from "../src/games/promptsTable";
 import { speedOf } from "../src/lib/trail";
 import { guessMatches, wordsOf } from "../src/data/postit";
 import { KINDS, QUESTIONS, suggest } from "../src/data/postitQuestions";
-import { deckFor, TITLES as SUPER_TITLES, yearTurns } from "../src/data/superlatives";
+import { deckFor, TITLE_PACK as SUPER_PACK, TITLES as SUPER_TITLES, yearTurns } from "../src/data/superlatives";
 import { lastTitles } from "../src/party/superlatives/last";
 import { cupNow, RANKS as ROGUE_RANKS, ROGUE_MS, RULES as ROGUE_RULES, ruleWords, VARIANTS as ROGUE_VARIANTS, type Rank } from "../src/data/rogue13";
 import { DARES, limitsOf, promptText, saysNo, SECRETS, TRUTHS } from "../src/data/truthDare";
@@ -3567,7 +3567,7 @@ ucTest("prompts: 分类, 数手指, story time, the titles, and rooms from befor
   t.g("p0", "packs", { packs: [] });
   t.g("p0", "fingers", { n: 5 });
   ok(v().packs?.join() === "spicy" && v().fingers === 5, "the host picks 辣 alone (an unknown one is dropped, an empty pick changes nothing) and five fingers");
-  const spicyCards = PROMPT_CARDS.never.filter((c) => c.cat === "spicy" && !hasWho(c)).length;
+  const spicyCards = PROMPT_CARDS.never.filter((c) => c.cat === "spicy" && !c.season && !hasWho(c)).length;
   t.g("p0", "draw");
   ok(v().card?.cat === "spicy" && v().left === spicyCards - 1, "辣 deals a spicy card");
   t.g("p0", "fingers", { n: 10 });
@@ -3686,6 +3686,72 @@ ucTest("prompts online: another night at the same table starts with cards nobody
   old.act("p0", { a: "start", game: "prompts" });
   for (const id of old.ids) tell(old, id, PROMPT_CARDS.never.map((_, i) => i));
   ok(new Set(play(old, 30)).size === 30, "people who have met everything play on");
+});
+
+ucTest("prompts online: 限定, New Year's own cards, come at New Year's only, one in three, unless the host turns them off", () => {
+  type PV = Extract<GameView, { id: "prompts" }>;
+  const was = clock;
+  clock = Date.parse("2026-12-31T22:30:00-07:00");
+  const t = setup(3);
+  const v = (pid = "p1") => t.view<PV>(pid);
+  t.act("p0", { a: "start", game: "prompts" });
+  ok(v().fest === "nye" && v().festive === true && v().packs?.join() === PROMPT_MILD.join(), "every phone hears that it's New Year's; the 分类 are as ever");
+  /** `n` cards, answered by everybody: whose each one was */
+  const play = (n: number) =>
+    Array.from({ length: n }, () => {
+      t.g(v().phase === "reveal" ? v().next! : v().reader, "draw");
+      const { card, mode, who } = v();
+      for (const id of t.ids) if (id !== who || mode === "likely") t.g(id, mode === "never" ? "ans" : "vote", mode === "never" ? { yes: true } : { target: t.ids.find((x) => x !== id && x !== who) });
+      // (the stamp comes once every answer has turned over)
+      t.advance(6000);
+      return card!;
+    });
+  const row = (cards: { season?: string }[]) => cards.map((c) => (c.season === "nye" ? "N" : c.season ? "?" : ".")).join("");
+  const first = play(12);
+  ok(row(first) === "N..N..N..N..", `one in three, from the first (${row(first)})`);
+  ok(first.every((c) => c.cat !== "spicy" && c.cat !== "extreme") && first.filter((c) => c.season).every((c) => c.cat === "party"), "nothing hot at a table that hasn't asked (and to a phone on the page from before, a 派对 card)");
+  const stamp = t.pens().find((p) => p.note?.zh.startsWith("过去这一年，我"));
+  ok(!!stamp?.note?.en.startsWith("This past year, I have "), "the stamp says it with New Year's own words");
+  t.g("p0", "mode", { mode: "likely" });
+  const next = play(6);
+  ok(row(next) === "N..N..", `the other game too (${row(next)})`);
+  ok(t.pens().some((p) => p.note?.zh.startsWith("新的一年，在座谁最有可能")), "which looks ahead");
+  // the host's to turn off, and on again
+  t.g("p1", "festive", { on: false });
+  t.g("p0", "festive", { on: "no" });
+  ok(v().festive === true, "only the host's");
+  t.g("p0", "festive", { on: false });
+  ok(v().festive === false && v().fest === "nye" && row(play(9)) === ".........", "off: everyday cards only, and the switch is still there");
+  t.g("p0", "festive", { on: true });
+  t.g("p0", "packs", { packs: ["extreme"] });
+  const hot = play(30);
+  ok(row(hot).startsWith("N..N..N"), `on again (${row(hot)})`);
+  ok(hot.some((c) => c.season && c.cat === "extreme") && !hot.some((c) => c.season && c.cat === "spicy"), "特辣 has some of its own, 辣's stay away with 辣 off");
+  // the night's over in the middle of a game that goes on for days
+  clock = Date.parse("2027-01-04T00:10:00-07:00");
+  ok(v().fest === null && row(play(9)) === ".........", "from January 4 there are none, and no switch");
+  clock = Date.parse("2027-02-06T20:00:00-07:00");
+  const spring = play(6);
+  ok(v().fest === "cny" && spring.map((c) => c.season ?? "-").join() === "cny,-,-,cny,-,-", `and at Lunar New Year that one's (${spring.map((c) => c.season ?? "-").join()})`);
+  // 全家版: the ones for a family, among 过节's
+  t.g("p0", "packs", { packs: PROMPT_FAMILY_ALL });
+  const kin = play(15);
+  ok(kin.filter((c) => c.season === "cny").length === 5 && kin.every((c) => PROMPT_FAMILY_ALL.includes(c.cat!)) && kin.filter((c) => c.season).every((c) => c.cat === "feast"), `at a family table too (${kin.map((c) => c.cat).join()})`);
+  // 谁干的 reads out what people have really done, whenever: none of them there
+  const deed = PROMPT_CARDS.never.findIndex((c) => c.season === "cny" && c.fam && !hasWho(c));
+  t.g("p0", "mode", { mode: "who" });
+  t.g("p1", "hand", { at: deed });
+  ok(v().hunt?.gave.length === 0, "and none to hand in at 谁干的");
+  // a room that was open before there were any, with nothing written about them
+  const old = setup(3);
+  old.act("p0", { a: "start", game: "prompts" });
+  const s = old.eng.d.game!.s as Record<string, unknown>;
+  const long = { never: PROMPT_CARDS.never.findIndex((c) => c.season), likely: PROMPT_CARDS.likely.findIndex((c) => c.season) };
+  Object.assign(s, { listed: long, piles: { never: Array.from({ length: long.never }, (_, i) => i), likely: [] } });
+  delete s.festive;
+  old.g("p0", "draw");
+  ok(old.view<PV>("p1").card?.season === "cny" && old.view<PV>("p1").festive === true, "a room from before gets them as well");
+  clock = was;
 });
 
 ucTest("prompts: 全家版, a finger for each card and a little act for whoever runs out", () => {
@@ -3899,28 +3965,48 @@ test("buddy: penalized player calls the 2-holder", () => {
   ok(t.pens().filter((p) => p.who[0] === "p2").length === 1, "buddy only once");
 });
 
-test("小姐: anyone at the table has her over to whoever is drinking, and every screen hears the same line", () => {
-  const t = setup(3);
+test("小姐: whoever drew the 2 is her and nobody else; a drinker has her over by calling them, and every screen hears the same line", () => {
+  const t = setup(4);
   t.act("p0", { a: "start", game: "rogue" });
   const s = t.eng.d.game!.s as { holders: Record<string, string> };
   s.holders.trouble = "p0";
-  t.g("p0", "trouble", { target: "p1" });
-  const pen = t.pens().slice(-1)[0];
-  const lady = (by: string, line: unknown, id = pen.id) => t.act(by, { a: "lady", pen: id, line } as never).events.filter((e) => e.k === "lady");
+  const land = (who: string) => (t.g("p0", "trouble", { target: who }), t.pens().slice(-1)[0]);
+  const on = (o: Output) => o.events.flatMap((e) => (e.k === "lady" ? [e] : []));
+  const ask = (by: string, id: string, line: unknown = "blush") => ((clock += 1000), on(t.act(by, { a: "lady", pen: id, line } as never)));
+  const none = land("p1");
+  ok(["p0", "p1", "p2", "p3"].every((p) => !ask(p, none.id).length), "nobody has drawn the 2: there is no 小姐");
+
+  s.holders.buddy = "p2";
+  const pen = land("p1");
+  ok(!ask("p0", pen.id).length && !ask("p3", pen.id).length && !ask("p1", pen.id).length, "p2 has it: not from anybody else's phone, the drinker's included");
+  const [e] = ask("p2", pen.id);
+  ok(e && e.pid === "p2" && e.pen === pen.id && e.line === "blush" && !e.by, "from p2's own");
+  ok(!on(t.act("p2", { a: "lady", pen: pen.id, line: "slow" })).length, "one line at a time");
+  ok(!ask("p2", "nobody").length, "not without a stamp");
+  ok(!ask("p2", pen.id, "<b>hi</b>").length && !ask("p2", pen.id, 7).length && !ask("p2", pen.id, "x".repeat(40)).length, "a line is a name, not words");
+  const pens = t.pens().length;
+  ok(ask("p2", pen.id, "here").length === 1 && t.pens().length === pens, "and nothing else happens at the table");
+
+  // the drinker calls their buddy: she comes with a line of the caller's phone, and drinks too
   clock += 1000;
-  const [e] = lady("p2", "blush");
-  ok(e && e.k === "lady" && e.pid === "p2" && e.pen === pen.id && e.line === "blush", "somebody who isn't drinking may ask");
-  ok(!lady("p1", "slow").length, "one line at a time");
+  const called = t.act("p1", { a: "buddy", pen: pen.id, line: "slow" });
+  ok(on(called).length === 1 && on(called)[0].pid === "p2" && on(called)[0].by === "p1" && on(called)[0].line === "slow", "called by the drinker: still p2");
+  ok(called.events.some((x) => x.k === "penalty" && x.who.join() === "p2"), "who drinks along");
+  ok(ask("p1", pen.id).length === 1 && !ask("p3", pen.id).length, "then the drinker may have another, and the rest still may not");
   clock += 1000;
-  ok(lady("p1", "slow").length === 1, "and the one who drinks may, too");
+  const again = t.act("p1", { a: "buddy", pen: pen.id, line: "boss" });
+  ok(on(again).length === 1 && !again.events.some((x) => x.k === "penalty"), "called twice, nobody drinks twice");
+
+  // an older phone calls without a line; whoever is her drinks alone
+  const old = land("p3");
   clock += 1000;
-  ok(!lady("p0", "slow", "nobody").length, "not without a stamp");
-  ok(!lady("p0", "<b>hi</b>").length && !lady("p0", 7).length && !lady("p0", "x".repeat(40)).length, "a line is a name, not words");
-  ok(t.act("p0", { a: "lady", pen: pen.id, line: "here" }).events.length === 1 && t.pens().length === 1, "and nothing else happens at the table");
+  const mute = t.act("p3", { a: "buddy", pen: old.id });
+  ok(!on(mute).length && mute.events.some((x) => x.k === "penalty"), "a phone that knows nothing of her calls as before");
+  const own = land("p2");
+  ok(!ask("p2", own.id).length && !ask("p1", own.id).length, "nobody comes over to herself");
   t.act("p0", { a: "end" });
   t.act("p0", { a: "start", game: "wheel" });
-  clock += 1000;
-  ok(!lady("p2", "blush").length, "she is 流氓十三张's");
+  ok(!ask("p2", pen.id).length, "she is 流氓十三张's");
 });
 
 
@@ -4357,6 +4443,103 @@ test("superlatives: 来真的, whoever wins a 特辣 title proves it and the oth
   ok(!see().real && !t.pens().slice(before).some((p) => p.who.length && !p.who.includes("p2")), "gone home in the middle of it: nobody drinks for that");
   t.g("p0", "next");
   ok(see().phase === "ceremony" && see().proved?.p2 === 2 && !see().proved?.p1, "the photograph knows who proved it, and how often");
+}));
+
+test("superlatives: AI 写你们的奖, titles about the people here come first; who one was about is told after the winner, and drinks if it wasn't them", ownDice(() => {
+  const nothing = (o: Output) => !o.changed && !o.light && !o.persist && o.events.length === 0;
+  const t = setup(4);
+  const see = (pid = "p1") => t.view<V<"superlatives">>(pid);
+  const last = () => t.pens()[t.pens().length - 1];
+  const made = (zh: string, about: string | null) => ({ zh, en: `${zh} in English`, about });
+  const award = (to: string) => {
+    for (const pid of ["p0", "p1", "p2", "p3"]) if (see().phase === "vote") t.g(pid, "vote", { target: pid === to ? "p0" : to, ballot: see().ballot });
+    t.g("p0", "open");
+  };
+  t.act("p0", { a: "start", game: "superlatives" });
+  t.g("p0", "config", { packs: ["daily"], total: 12 });
+  ok(nothing(t.g("p1", "made", { titles: [made("五分钟后到", "p2")] })) && nothing(t.g("p0", "made", { titles: "五分钟后到" })) && nothing(t.g("p0", "made", { titles: [null, { zh: "没有英文" }] })), "only the host's phone brings them, and only titles");
+  t.g("p0", "made", { titles: [made("五分钟后到", "p2"), made("外卖备注诗人", "p1"), made("全桌都不洗碗", null), made("手机壳收藏家", "nobody"), made("停车位雷达", "p3")] });
+  ok(see().phase === "setup" && see().made === 5, "they wait for the show");
+  t.g("p0", "start");
+  ok(see().title.zh === "五分钟后到" && see().title.en === "五分钟后到 in English" && see().ours === "one" && !see().custom && see().made === 4, "the first of them is up, in both languages");
+  ok(!JSON.stringify(see("p2")).includes('"about":"p2"') && see().about === null, "and nobody's phone is told who it is about");
+
+  // the table picks somebody else
+  award("p3");
+  ok(see().phase === "reveal" && see().winners.join() === "p3" && see().about === null && !see().real, "the winner first: not a word about who it was about");
+  t.advance(6900);
+  ok(see().about === null && !t.pens().length, "they have the stage");
+  t.advance(200);
+  ok(see().about === "p2" && !t.pens().length, "then everyone is told, before anyone drinks");
+  t.advance(8900);
+  ok(!t.pens().length, "and has time to laugh");
+  t.advance(300);
+  ok(t.pens().length === 1 && last().kind === "sip" && [...last().who].sort().join() === "p2,p3" && last().note.zh === "五分钟后到", "the winner drinks, and so does the one it was about");
+  ok(see().awards.p3?.length === 1 && !see().awards.p2, "the award stays with whoever the table picked");
+
+  // the table picks the right one, and the host asks
+  t.g("p0", "next");
+  ok(see().title.zh === "外卖备注诗人" && see().round === 2 && see().about === null, "on to the next of them");
+  award("p1");
+  ok(nothing(t.g("p1", "tell")), "the host asks, not the winner");
+  t.g("p0", "tell");
+  ok(see().about === "p1" && nothing(t.g("p0", "tell")), "told, once");
+  t.g("p0", "toast");
+  ok(t.pens().length === 2 && last().who.join() === "p1", "nobody else drinks");
+
+  // about the whole table: nothing to tell
+  t.g("p0", "next");
+  ok(see().title.zh === "全桌都不洗碗" && see().ours === "all", "one about all of them");
+  award("p2");
+  t.advance(9100);
+  ok(see().about === null && last().who.join() === "p2" && t.pens().length === 3, "the winner's sip after nine seconds, as ever");
+  t.g("p0", "next");
+  ok(see().title.zh === "手机壳收藏家" && see().ours === "all", "one about somebody who isn't here is about nobody in particular");
+  t.g("p0", "skip");
+  ok(see().title.zh === "停车位雷达" && see().made === 0, "another one: the next of them");
+
+  // other packs in the middle of it: they take turns
+  t.g("p0", "config", { packs: ["work"] });
+  ok(!see().ours && see().made === 1 && SUPER_PACK[SUPER_TITLES.findIndex((x) => x.zh === see().title.zh)] === "work", "other packs were asked for: one of theirs is up at once, and ours is kept");
+  t.g("p0", "skip");
+  ok(see().title.zh === "停车位雷达" && see().ours === "one", "then it is ours again");
+  t.g("p0", "custom", { text: "今晚最会点歌" });
+  ok(see().ours === "" && see().custom, "what the table writes itself is about whoever they like");
+  t.g("p0", "made", { titles: [made("雨天不打伞", "p3"), made("群里潜水员", "p2"), made("表情包批发商", "p3"), made("火锅底料鉴定师", "p1")] });
+  ok(see().title.zh === "雨天不打伞" && see().made === 3, "new ones in the middle of the night: at once, while nobody has voted");
+  award("p1");
+  t.act("p3", { a: "leave" });
+  ok(see().phase === "reveal" && see().ours === "all" && see().about === null, "the one it was about has gone home: nothing to tell");
+  t.g("p0", "toast");
+  ok(last().who.join() === "p1", "and nobody drinks for them");
+  t.g("p0", "next");
+  ok(see().title.zh === "群里潜水员", "on with the next");
+  t.g("p0", "skip");
+  ok(see().title.zh === "火锅底料鉴定师" && see().made === 0, "the ones about whoever left went with them");
+
+  // the photograph in the middle of it: nothing is told afterwards
+  for (const pid of ["p0", "p1", "p2"]) if (see().phase === "vote") t.g(pid, "vote", { target: pid === "p2" ? "p0" : "p2", ballot: see().ballot });
+  t.g("p0", "open");
+  t.g("p0", "photo");
+  const pens = t.pens().length;
+  t.advance(7500);
+  ok(see().phase === "ceremony" && see().about === null && t.pens().length === pens, "收场: the photograph, and no line from before it");
+
+  // paranoia: the title is the asker's alone, and so is that it was written about somebody here
+  const u = setup(3);
+  const at = (pid: string) => u.view<V<"superlatives">>(pid);
+  u.act("p0", { a: "start", game: "superlatives" });
+  u.g("p0", "config", { mode: "whisper" });
+  u.g("p0", "made", { titles: [made("五分钟后到", "p2")] });
+  u.g("p0", "start");
+  ok(at("p0").title.zh === "五分钟后到" && at("p0").ours === "one" && at("p1").ours === "" && at("p1").title.zh === "？？？", "who isn't to read it isn't told anything about it");
+  // family mode: what was written for another kind of table goes
+  const w = setup(3);
+  w.act("p0", { a: "start", game: "superlatives" });
+  w.g("p0", "made", { titles: [made("三杯就倒", "p2")] });
+  w.g("p0", "config", { family: true });
+  w.g("p0", "start");
+  ok(!w.view<V<"superlatives">>("p0").ours && w.view<V<"superlatives">>("p0").made === 0, "全家模式: not what was written before it was on");
 }));
 
 test("superlatives: the presenter leaves, or their phone is off: someone else has the envelope", ownDice(() => {

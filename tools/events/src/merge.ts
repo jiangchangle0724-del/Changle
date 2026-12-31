@@ -112,13 +112,17 @@ function sameDoor(a: Card, b: Card, words: Words): string | null {
  * Showpass, then a tourism board's (its times are the AI's reading of its words: src/aiRead.ts).
  */
 const RANK: Record<string, number> = { submitted: 0, ticketmaster: 2, showpass: 3, "showpass-season": 3 };
-const rankOf = (c: Card) => (DAY_ONLY_IDS.has(c.source) ? 4 : (RANK[c.source] ?? 1));
+const rankOf = (c: Card) => (DAY_ONLY_IDS.has(c.source) || TOURISM_BOARDS.has(c.source) ? 4 : (RANK[c.source] ?? 1));
 const fuller = (e: PublicEvent) => (e.titleZh ? 1 : 0) + (e.summaryZh ? 1 : 0) + (e.imageUrl ? 1 : 0) + (e.priceMin !== null || e.isFree !== null ? 1 : 0);
 
-/** Why two listings are one event, or null. */
+/** Within a kilometre of each other on the map: a park's lake and its plaza. (At 49° north, in kilometres a degree.) */
+const near = (a: PublicEvent, b: PublicEvent) =>
+  a.lat !== undefined && a.lon !== undefined && b.lat !== undefined && b.lon !== undefined && Math.hypot((a.lat - b.lat) * 111.2, (a.lon - b.lon) * 72.7) <= 1;
+
 /** Words that frame a name without making it another event: one source's "UBC Opera presents …" and "UBC Opera: …". */
 const FRAMING = new Set(["presents", "present", "presented", "featuring", "feat", "live", "official"]);
 
+/** Why two listings are one event, or null. */
 function sameEvent(a: Card, b: Card, words: Words): string | null {
   if (a.day !== b.day) return null;
   const one = a.source === b.source;
@@ -136,7 +140,10 @@ function sameEvent(a: Card, b: Card, words: Words): string | null {
   const named = somewhere ? samePlace(words.place(a), words.place(b)) : null;
   const door = somewhere && !named ? sameDoor(a, b, words) : null;
   const place = named ?? door;
-  if (!place && somewhere) return null;
+  // a tourism board's listing of somebody's event, by its hours: the same start and end to the minute, at one place or a
+  // walk apart (never two branches of a library with one story time at the same hour)
+  const board = TOURISM_BOARDS.has(a.source) !== TOURISM_BOARDS.has(b.source) && minutes === 0 && !!a.e.end && a.e.end === b.e.end && (!!place || near(a.e, b.e));
+  if (!place && somewhere && !board) return null;
   const [ta, tb] = [words.title(a), words.title(b)];
   const shared = ta.filter((w) => tb.includes(w));
   const shorter = Math.min(ta.length, tb.length);
@@ -155,6 +162,10 @@ function sameEvent(a: Card, b: Card, words: Words): string | null {
   // "New Year's Eve Boat Party", off the same pier): the names have to share more than those, two words by the
   // street alone, or one be all in the other
   const own = shared.filter((w) => !NIGHT_WORDS.has(w)).length;
+  // (a word of its own at one place, two at places each calls its own way: "Light up the Lake – Lights at Lafarge", at
+  // the lake; the city's "Park Spark: Light up the Lake!", at the park's plaza; 9 January 2027)
+  if (board && own >= (place ? 1 : 2)) return `a tourism board's, at the same hours, name ${shared.length}/${shorter}`;
+  if (!place && somewhere) return null;
   if (place && own < (door ? 2 : 1) && !(overlap === 1 && (named || own))) return null;
   if (place && dayAndTime) return shared.length >= 2 && overlap >= 0.6 ? `same place ("${place}"), a day read and a time, name ${shared.length}/${shorter}` : null;
   if (place) {

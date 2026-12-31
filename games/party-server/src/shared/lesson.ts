@@ -71,7 +71,7 @@ interface Taught {
   apart: boolean;
 }
 
-function lay(moves: readonly Taught[], bpm: number, short = false): LessonBeat[] {
+function lay(moves: readonly Taught[], bpm: number): LessonBeat[] {
   const out: LessonBeat[] = [];
   let at = 0;
   const of = moves.length;
@@ -87,21 +87,16 @@ function lay(moves: readonly Taught[], bpm: number, short = false): LessonBeat[]
   const known = new Set<string>();
   moves.forEach(({ id, apart }, k) => {
     const move = moveById(id)!;
-    const parts = short ? shortParts(id, bpm) : partsOf(id, bpm, known, apart);
+    const parts = partsOf(id, bpm, known, apart);
     for (const part of parts) beats(part, k + 1, [...ready(move), ...eight(move)]);
     if (parts.includes("feet")) known.add(stepsKey(id));
-    if (!short && (k + 1) % LINK_EVERY === 0) {
+    if ((k + 1) % LINK_EVERY === 0) {
       const first = moveById(moves[k - 1]!.id)!;
       beats("link", k + 1, [...ready(first), ...eight(first), ...eight(move)]);
     }
   });
   return out;
 }
-/** In a song's short turn: watched once, then danced slowly (a quick move, or a slow song's: as it goes). */
-const shortParts = (id: string, bpm: number): Part[] => ["look", quick(id) || partBpm("slow", bpm) >= bpm * 0.93 ? "full" : "slow"];
-/** The lesson of a song's short turn (bits.ts): these moves, in this order, nothing apart and no run-through. */
-export const shortLesson = (ids: readonly string[], bpm: number): LessonBeat[] => lay(ids.map((id) => ({ id, apart: false })), bpm, true);
-
 export const lessonMs = (l: readonly LessonBeat[]): number => (l.length ? l[l.length - 1]!.at + l[l.length - 1]!.ms : 0);
 
 export interface LessonPlan {

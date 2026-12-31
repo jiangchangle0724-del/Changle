@@ -222,14 +222,28 @@ function Machine() {
   );
 }
 
-/** What the playwright is up to before there's a title: it thinks for a while. */
-const THINKING: T[] = [
+/** What the playwright is up to before there's a title: it thinks for a while. `torn`: the sheet goes over its shoulder. */
+const THINKING: (T & { torn?: true })[] = [
   { zh: "正在想一个好故事……", en: "Thinking up a story..." },
   { zh: "把你们的点子往一块儿拧……", en: "Twisting your ideas together..." },
-  { zh: "第一稿撕了，重来……", en: "Tearing up the first draft..." },
+  { zh: "第一稿撕了，重来……", en: "Tearing up the first draft...", torn: true },
+  { zh: "琢磨谁看着最像坏人……", en: "Working out who looks guiltiest..." },
+  { zh: "自己先笑了一会儿……", en: "Laughing at its own joke..." },
+  { zh: "第二稿也撕了……", en: "There goes the second draft...", torn: true },
+  { zh: "给每个人找个借口……", en: "Finding everyone an excuse..." },
   { zh: "有了！先憋着不说……", en: "Got it! Not a word yet..." },
 ];
 const THINK_MS = 4200;
+
+/** A draft that didn't make it, crumpled up. */
+function Crumpled() {
+  return (
+    <svg className="dm-type-ball" viewBox="0 0 60 56" aria-hidden="true" focusable="false">
+      <path d="M14 8 L28 3 L43 7 L55 19 L57 33 L47 47 L33 53 L17 50 L5 38 L3 22 Z" />
+      <path className="is-fold" d="M14 8 L24 21 L43 7 M24 21 L3 22 M24 21 L31 35 L57 33 M31 35 L17 50 M31 35 L47 47 M55 19 L40 25" />
+    </svg>
+  );
+}
 
 /**
  * It's being written: the title as it's typed, who's in it as they're named, and a stroke for every
@@ -278,6 +292,8 @@ export function Writing({ v, sound, big }: { v: DramaView; sound: boolean; big?:
           <h2>
             <span className="dm-sr">{title}</span>
             <span aria-hidden="true">{typed.shown}</span>
+            {/* (a line that's tried, and struck out again: it pushes the cursor along) */}
+            {!title && <em key={thought} style={{ ["--w" as string]: `${[62, 78, 54, 70][thought % 4]}%` }} aria-hidden="true" />}
             <i className={typed.done && title ? "is-still" : ""} aria-hidden="true" />
           </h2>
           <ol>
@@ -298,6 +314,7 @@ export function Writing({ v, sound, big }: { v: DramaView; sound: boolean; big?:
           </ol>
         </div>
         <Machine />
+        {!title && THINKING[thought].torn && <Crumpled key={thought} />}
       </div>
       <p className="dm-type-now" role="status">{now}</p>
     </section>

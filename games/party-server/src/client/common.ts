@@ -16,9 +16,6 @@ const inWeChat = () => /MicroMessenger/i.test(navigator.userAgent);
 
 /** The phone's language, as the whole site goes by (Steve, 2026-11-14); in WeChat, Chinese; once switched, that. */
 let lang: Lang = (() => {
-  // (a short turn for another game speaks that game's: bit.html)
-  const page = document.documentElement;
-  if (page.classList.contains("bit")) return page.lang === "en" ? "en" : "zh";
   try {
     const saved = localStorage.getItem("party:lang");
     if (saved === "zh" || saved === "en") return saved;

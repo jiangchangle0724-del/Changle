@@ -37,7 +37,7 @@ describe("the last look before publishing", () => {
     ]);
     expect(events.map((e) => e.id)).toEqual(["k1", "k2", "k3", "k4", "k5", "k6", "e1"]);
     expect(events.find((e) => e.id === "e1")!.end).toBeNull();
-    expect(held).toEqual({ noName: 1, overAYear: 1, pass: 5, own: 2, adult: 0, online: 0, trial: 0, shut: 0, endDropped: 1 });
+    expect(held).toEqual({ noName: 1, overAYear: 1, pass: 5, own: 2, adult: 0, online: 0, trial: 0, shut: 0, council: 0, run: 0, endDropped: 1 });
     expect(heldNote(held)).toBe("held back 9: 5 passes or packages, 1 over a year, 1 with no name, 2 for a company's own people; 1 end before its start dropped");
   });
 
@@ -88,10 +88,37 @@ describe("the last look before publishing", () => {
     expect(heldNote(held)).toBe("held back 2: 2 at a library that's shut that day");
   });
 
+  it("a stage show's run of weeks by its first and last day isn't on every day between (Showpass's Sleeping Beauty, 30 December 2026)", () => {
+    const run = (id: string, title: string, start: string, end: string, category: PublicEvent["category"]) => ({ ...ev(id, title, start, end), category });
+    const { events, held } = gate([
+      run("showpass-season:1579719", "Ballet of Lights: Sleeping Beauty in a Sparkling Show", "2026-12-12T17:00:00-07:00", "2027-02-13T19:30:00-07:00", "shows"),
+      // the theatre's own evening; lights, a dinner cruise and a festival of three days; a museum's exhibition
+      run("michael-j-fox-theatre:x@2027-01-10", "Kzemos Events presents Ballet of Lights: Sleeping Beauty", "2027-01-10", "2027-01-10", "shows"),
+      run("showpass-season:1", "Astra Lumina at Stanley Park", "2026-11-08T17:45:00-07:00", "2026-12-31T21:15:00-07:00", "arts"),
+      run("showpass-season:2", "Dinner with Santa – Christmas Dinner Cruise", "2026-12-04", "2027-02-02", "food"),
+      run("showpass-season:3", "Vancouver Tattoo & Arts Festival 2027", "2027-01-08T17:00:00-07:00", "2027-01-10T19:00:00-07:00", "shows"),
+    ]);
+    expect(events.map((e) => e.id)).toEqual(["michael-j-fox-theatre:x@2027-01-10", "showpass-season:1", "showpass-season:2", "showpass-season:3"]);
+    expect(heldNote(held)).toBe("held back 1: 1 a show's run without its days");
+  });
+
+  it("a council's own meeting isn't an outing", () => {
+    const { events, held } = gate([ev("s1", "Regular Council Meeting - Public Hearing", "2027-01-11"), ev("s2", "Parks Committee Meeting", "2027-01-12"), ev("k1", "Toastmasters Meeting", "2027-01-12"), ev("k2", "Youth Council Trivia Night", "2027-01-12")]);
+    expect(events.map((e) => e.id)).toEqual(["k1", "k2"]);
+    expect(heldNote(held)).toBe("held back 2: 2 a council's own meeting");
+  });
+
+  it("an end that is the start says nothing (Evergreen's \"19:00 to 19:00\")", () => {
+    const at = "2027-01-09T19:00:00-07:00";
+    const { events, held } = gate([ev("e", "Tilden Webb & Jodi Proznick: Piano & Bass", at, at), { ...ev("d", "ARTsBirthday", "2027-01-10", "2027-01-10"), allDay: true }]);
+    expect(events.map((e) => e.end)).toEqual([null, "2027-01-10"]);
+    expect(heldNote(held)).toBeNull();
+  });
+
   it("says nothing when nothing was held back", () => {
     const { events, held } = gate([ev("k", "Jazz Night", "2026-12-05T20:00:00-07:00", "2026-12-05T23:00:00-07:00")]);
     expect(events).toHaveLength(1);
     expect(heldNote(held)).toBeNull();
-    expect(heldNote({ noName: 0, overAYear: 2, pass: 1, own: 0, adult: 0, online: 0, trial: 0, shut: 0, endDropped: 2 })).toBe("held back 3: 1 pass or package, 2 over a year; 2 ends before their starts dropped");
+    expect(heldNote({ noName: 0, overAYear: 2, pass: 1, own: 0, adult: 0, online: 0, trial: 0, shut: 0, council: 0, run: 0, endDropped: 2 })).toBe("held back 3: 1 pass or package, 2 over a year; 2 ends before their starts dropped");
   });
 });

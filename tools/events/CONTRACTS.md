@@ -105,14 +105,16 @@ split is asked again (migration 0014), and its `concerts` once more (0015). Whoe
 `concerts` whose name is classical or choral (a choir, a symphony, the Messiah, "classical"…) is
 published as `shows`, but a quartet at a jazz club isn't (24 December 2026).
 A night out that a seller's label puts under `food` or `outdoors` (Eventbrite's organizers choose it: a
-club's guest list, a drag brunch, a cruise party; 24 December 2026) is what its name says (`withName`).
+club's guest list, a drag brunch, a cruise party; 24 December 2026) is what its name says (`withName`); so is a class,
+an exhibition's opening or a game that a label puts under `shows` (30 December: "Pottery Handbuilding Workshop").
 An event nobody gave a category (the source's labels said nothing, the AI answered none: 42 of 812
 on 10 December 2026) is published in the one its name says, if it says (`src/kind.ts`, the first of:
 for children `family`; comedy, stand-up, improv, a musical, a choir `shows`; "vs", hockey, a hike, a
 run club `outdoors`; a tribute, live music, jazz `concerts`; a DJ, a rave `nightlife`; a tasting,
 brunch, dim sum `food`; a festival, a market, a parade `festivals`; an exhibition, a film, knitting,
 a book club `arts`; a language exchange, trivia, board games `social`), else in the one the Chinese
-name the AI wrote says (`kindFromChinese`, 25 December 2026: 「SHIELD / BRYNA MAEVE 音乐演出」). A class, a clinic or tech
+name the AI wrote says (`kindFromChinese`, 25 December 2026: 「SHIELD / BRYNA MAEVE 音乐演出」), else, when it begins at
+21:00 or later, in `nightlife` (30 December). A class, a clinic or tech
 help says none and stays without; "holiday" and "Christmas" say nothing. And a story time or baby
 time filed elsewhere, by its source's labels or by the AI, is `family` (Steve's own choice stays). Nothing is written back: the stored category stays.
 `career` since 3 December 2026 (Steve, 2 December: career events, "WorkBC, MOSAIC…"; `src/career.ts`):
@@ -324,6 +326,10 @@ place, within 90 minutes, sharing a word of the name that isn't only the kind of
 And since 24 December a tourism board's run of days (`TOURISM_BOARDS`) that the show's own people list, over
 other days or night by night ("Jack and the Beanstalk", five listings), is left out, its link under theirs; and a
 town for a place is no place to compare (the West End's Polar Bear Swim is English Bay's, and says so).
+Since 30 December a tourism board's listing with the very same start and end as somebody's own is that event when the
+names share a word of their own at one place, or two within a kilometre of each other (Visit Coquitlam's "Light up the
+Lake – Lights at Lafarge", at the lake, and the city's "Park Spark: Light up the Lake!", on the plaza beside it), and a
+tourism board's page is the last one kept.
 A group with two listings from one source that aren't each other's twins (a doubleheader joined
 through another source's listing) isn't merged. A twin's link isn't put in `alsoOn`. The publish row's
 note counts them; KV `events:merges` keeps the last publish's, each with why. How many the list
@@ -403,7 +409,11 @@ before its start is dropped and the event kept. The publish
 row's note says how many ("held back 10: 8 passes or packages, 2 over a year"). Since 24 December also: a sex, fetish
 or strip night whoever lists it, what's only online (its source's mark, its venue or a "(virtual)" in its name; a
 career talk stays, with 线上 for its place), a ticket seller's own test, and what's
-at a public library on a day they're all shut (a circle that meets "every Friday", on Christmas Day). An end that can't
+at a public library on a day they're all shut (a circle that meets "every Friday", on Christmas Day). Since 30 December
+also: a council's or a committee's own meeting, and a stage show's run of more than 14 days that Showpass gives by its
+first and last day only (it stood in the list on every day between them; the theatre's own listing has its evenings).
+An end that is the start itself ("19:00 to 19:00") isn't shown, and a hall booked from 07:00 to 22:00 is a day without
+hours (`bookedAllDay`, `src/time.ts`: the PNE's calendar). An end that can't
 be the night's is put right when it's stored (`nightsEnd`, `src/time.ts`): a party "till 31 January 00:30" is over the
 morning after, a club night a day long has no end said, a show or a concert "19:30 to 20:45" tomorrow ends
 tonight. A venue or an

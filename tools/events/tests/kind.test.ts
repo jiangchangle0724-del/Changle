@@ -108,6 +108,39 @@ describe("a night out a seller files under food or the outdoors", () => {
     expect(withName("food", "Karaoke & Hot Pot Night", "steve")).toBe("food");
   });
 
+  it("on the stage by its source's label, a class or a game by its name (30 December 2026)", () => {
+    expect(withName("shows", "2-Day Introduction to Life Drawing - 18+", "rule")).toBe("arts");
+    expect(withName("shows", "CHARCUTERIE BOARD - Pottery Handbuilding Workshop - JAN 9", "rule")).toBe("arts");
+    expect(withName("shows", "'Joyful January' - Opening Reception", "rule")).toBe("arts");
+    expect(withName("shows", "Sanctuary Dungeons & Dragons (D&D)", "rule")).toBe("social");
+    // a show is one, and so is what its name says nothing of, or something else on a stage
+    for (const t of ["NYE at TIC", "Choral Evensong", "National Theatre Live: Les Liaisons Dangereuses", "Paint Night Improv", "A Family Christmas Carol"]) expect(withName("shows", t, "rule")).toBe("shows");
+    expect(withName("shows", "The Drawing Room", "ai")).toBe("shows");
+  });
+
+  it("what begins at nine or later and says nothing is a night out", () => {
+    const late = (title: string, titleZh: string | null, start: string) => withName(null, title, null, titleZh, start);
+    expect(late("REAL LOVE", "REAL LOVE", "2027-01-09T22:00:00-07:00")).toBe("nightlife");
+    expect(late("Roxy Rush", "Roxy Rush 返校派对", "2027-01-07T21:00:00-07:00")).toBe("nightlife");
+    expect(late("Saturna & Friends at SUBculture Saturdays", "SUBculture Saturdays: Saturna 与好友演出", "2027-01-09T21:30:00-07:00")).toBe("nightlife");
+    expect(late("Open Mic", "脱口秀开放麦", "2027-01-07T21:00:00-07:00")).toBe("shows");
+    for (const start of ["2027-01-11T19:30:00-07:00", "2027-01-11", "2027-01-11T00:30:00-07:00"]) expect(late("Emergence", null, start)).toBeNull();
+  });
+
+  it("and more of what the Chinese name says", () => {
+    const said = (title: string, titleZh: string) => withName(null, title, null, titleZh);
+    expect(said("Teen Colouring Club", "青少年涂色俱乐部")).toBe("arts");
+    expect(said("Tiny Night", "微型绘画之夜")).toBe("arts");
+    expect(said("Medieval, Medievalism, and Manga", "中世纪、中世纪主义与漫画讲座")).toBe("arts");
+    expect(said("Health Talk with Dr Handford", "Handford 医生的健康讲座")).toBeNull();
+    expect(said("Books and Blocks", "Books and Blocks 书籍与积木")).toBe("family");
+    expect(said("Dairy Barn Day Pass", "EcoFarm Discovery Centre 入场券")).toBe("family");
+    expect(said("[+19] Gaymers @ Numbers Cabaret", "Gaymers 游戏社交聚会")).toBe("social");
+    expect(said("【FREE】No-Gi Brazilian Jiu-Jitsu", "免费 No-Gi 巴西柔术体验课")).toBe("outdoors");
+    expect(said("Neal Ryan Performance", "Neal Ryan 现场表演")).toBe("concerts");
+    expect(said("Caulfield School of Dance: Preview Show", "Caulfield School of Dance 预览演出")).toBe("shows");
+  });
+
   it("a jigsaw called jazz is no concert", () => {
     expect(kindFromName("Christmas Break Fun - Jigsaw Puzzle Jazz!")).toBe("social");
   });
@@ -130,6 +163,8 @@ describe("a venue or an address that names no place", () => {
     expect(shown("The Cabinet | Room 4390 – SFU School for the Contemporary Arts", "The Cabinet | Room 4390 – SFU School for the Contemporary Arts, 149 W. Hastings St., Vancouver")).toEqual(["The Cabinet | Room 4390 – SFU School for the Contemporary Arts", "149 W. Hastings St., Vancouver"]);
     expect(shown("1240 Thurlow St", "1240 Thurlow Street, Vancouver, BC V6E 1M8")).toEqual(["1240 Thurlow Street", "1240 Thurlow Street, Vancouver, BC V6E 1M8"]);
     expect(shown("War Memorial Gymnasium", "War Memorial Gymnasium, Vancouver, BC")).toEqual(["War Memorial Gymnasium", null]);
+    expect(shown("Pot Spot Studio, Gore Avenue, Vancouver, BC, Canada", "721 Gore Avenue")).toEqual(["Pot Spot Studio, Gore Avenue", "721 Gore Avenue"]);
+    expect(shown("West Gym, Burnaby, BC", null)).toEqual(["West Gym", null]);
     // as they are: a room, a floor, a name with a number in it, a place with no street
     for (const [venue, address] of [["Vancouver Art Gallery · 2nd Floor", "750 Hornby Street"], ["Arena 5 at the ARENAS at Langley Events Centre", "7888 200 Street"], ["Hall 2, Level 1", null], ["4940 No. 3 Road · Unit 304", "4940 No. 3 Road"], ["Stanley Park", null], [null, "610 Pipeline Rd"]] as const) expect(shown(venue, address)).toEqual([venue, address]);
     expect(shown("???", "-")).toEqual([null, null]);

@@ -334,7 +334,7 @@ export const GUIDE: Part[] = [
           { zh: "选一本。名字写得不一样的，先问你是不是同一个人，点「是 TA，加进来」或者「不是」。", en: "Pick a ledger. When a name is written differently, it asks whether it's the same person: “Yes, bring it in” or “No”." },
           { zh: "不想导的那几笔点一下去掉，再点最下面的按钮。", en: "Untick anything you don't want, then tap the button at the bottom." },
         ],
-        note: { zh: "导入以后，旧的那本就算清了，谁都不会转两次。不想要了，点开那一笔，点「撤销导入」。", en: "The old ledger then counts as settled, so nobody pays twice. Changed your mind? Open that line and tap “Undo import”." },
+        note: { zh: "谁转给谁，和旧的那本一样。导入以后，那本就算清了，谁都不会转两次。不想要了，点开那一笔，点「撤销导入」。", en: "Who pays whom stays as it was in the old ledger, which then counts as settled, so nobody pays twice. Changed your mind? Open that line and tap “Undo import”." },
         shots: ["import"],
       },
       {

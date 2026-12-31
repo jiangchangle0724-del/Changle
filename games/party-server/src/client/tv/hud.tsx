@@ -9,7 +9,6 @@ import type { Results, Team } from "../../shared/protocol";
 import { starsOf } from "../../shared/stars";
 import { tr } from "../common";
 import { Hall } from "../hall";
-import { coverWith } from "./solo";
 import { awardName, partName, teamName, teamOutcome, teamPoints, teamWinsLine } from "../words";
 
 export interface HudPlayer {
@@ -102,21 +101,6 @@ export interface HudView {
   flat: boolean;
   /** one phone by itself: its own page, over this one, has the lobby and the results (tv/solo.ts) */
   solo: boolean;
-  /** a song's short turn, over another game (tv/bit.ts) */
-  bit: BitView | null;
-}
-
-export interface BitView {
-  /** changes when what it says does */
-  key: string;
-  /** the song is on its way; it waits for the one tap an iPhone or Safari wants on the video */
-  loading: boolean;
-  tap: boolean;
-  /** the two moves are being taught */
-  lesson: boolean;
-  onStop: () => void;
-  onSkip: () => void;
-  onDrums: () => void;
 }
 
 export interface Stickers {
@@ -429,26 +413,6 @@ function ResultsBoard({ v, r, fresh }: { v: HudView; r: Results; fresh: boolean 
   );
 }
 
-/** A short turn on a phone: what there is to press, along the bottom (on a TV the phones have it). */
-function BitBar({ b, song, mute }: { b: BitView; song: HudView["song"]; /** the page may not sound yet: any tap on it lets it (an iPhone, when no tap began this) */ mute: boolean }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => coverWith("bar", ref.current?.getBoundingClientRect().height ?? 0));
-  return (
-    <div class="bit-bar" ref={ref}>
-      <button type="button" class="bit-btn" onClick={b.onStop}>{tr("不跳了", "Stop")}</button>
-      {mute ? (
-        <button type="button" class="bit-btn is-main">{tr("打开声音", "Turn on the sound")}</button>
-      ) : b.loading ? (
-        <button type="button" class="bit-btn is-late" onClick={b.onDrums}>{tr("不放歌，用鼓点跳", "No song, just drums")}</button>
-      ) : b.lesson ? (
-        <button type="button" class="bit-btn is-main" onClick={b.onSkip}>{tr("会了，直接跳", "Skip to the dance")}</button>
-      ) : (
-        <p class="bit-song">{song?.title}</p>
-      )}
-    </div>
-  );
-}
-
 /** Something everybody has to know: a pause, a stuck video, the room over. */
 function Notice({ title, text, children }: { title: string; text?: string; children?: ComponentChildren }) {
   return (
@@ -486,15 +450,7 @@ export function Hud({ v, from, fresh, tagsRef }: { v: HudView; from: Stickers | 
       {v.mood === "lobby" && !v.solo && <Lobby v={v} />}
       {v.mood === "title" && <Title v={v} />}
       {running && <Dance v={v} from={from} />}
-      {v.mood === "results" && v.results && !v.solo && !v.bit && <ResultsBoard v={v} r={v.results} fresh={fresh} />}
-      {v.bit && v.mood === "results" && (
-        <div class="bit-bow">
-          <p class="phase">{tr("跳得漂亮！", "Great dancing!")}</p>
-          {v.song && <p class="results-song">{v.song.title}</p>}
-        </div>
-      )}
-      {v.bit?.tap && <p class="bit-tap">{tr("点一下视频，歌才能出声", "Tap the video so the song can play")}</p>}
-      {v.bit && v.solo && (v.mood === "title" || running) && <BitBar b={v.bit} song={v.song} mute={v.setup === "sound"} />}
+      {v.mood === "results" && v.results && !v.solo && <ResultsBoard v={v} r={v.results} fresh={fresh} />}
       {v.solo && v.mood === "dance" && <div class="solo-line"><span class="solo-word" /><span class="tag-stars solo-stars"><i /></span></div>}
       {v.mood === "calibrating" && v.calibrate && !v.solo && (
         <Notice title={tr("量电视的延迟：跟着声音点", "Measuring the TV's delay: tap with the sound")} text={v.calibrate.text}>
@@ -509,7 +465,7 @@ export function Hud({ v, from, fresh, tagsRef }: { v: HudView; from: Stickers | 
           <button type="button" class="veil-btn" onClick={() => location.reload()}>{tr("再试一次", "Try again")}</button>
         </Notice>
       )}
-      {v.mood === "connecting" && !v.bit && <Notice title={tr("连接中……", "Connecting…")} />}
+      {v.mood === "connecting" && <Notice title={tr("连接中……", "Connecting…")} />}
       <p class="cheer" aria-live="polite">{v.cheer}</p>
       {v.setup === "sound" && !v.solo && (
         <div class="ask"><b>{tr("点一下屏幕，打开声音", "Tap the screen to turn the sound on")}</b><span>{tr("这台设备只当舞台，点这一下就好。选歌、开始都在手机上。", "This device is only the stage: one tap, and everything else is on the phones.")}</span></div>

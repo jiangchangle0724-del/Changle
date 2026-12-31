@@ -40,7 +40,7 @@
  *    undo each other, and an edit to the lines keeps whoever had a line it still has.
  */
 import { isCategory } from "./categories";
-import { isItemId, MAX_ITEMS, MAX_MEMBERS, problem, soundLate, soundMoves, soundOffset, type CarriedMove, type Expense, type Item, type Late, type Ledger, type Member, type Split, type Transfer } from "./core";
+import { isItemId, MAX_ITEMS, MAX_MEMBERS, problem, soundLate, soundMoves, soundOffset, type CarriedMove, type Entry, type Expense, type Item, type Late, type Ledger, type Member, type Split, type Transfer } from "./core";
 import { addMember, addTransfer, claimLine, DETAIL_MAX, DETAILS, editExpense, isDay, keptLines, LEDGER_NAME_MAX, NAME_MAX, NOTE_MAX, PAY_MAX, putBack, removeMember, renameLedger, renameMember, setCode, setLate, setPay, settleThroughMember, setWorld, soundExtras, takeOut, tidy, type ExpenseEdit } from "./ops";
 import { isWorldName, type World } from "./worlds";
 
@@ -90,7 +90,9 @@ export type Change =
   /** 小世界: the ledger shows this one (worlds.ts); null, the one its name asks for again */
   | { do: "world"; world: World | null }
   /** 过几天没转加利息 (core/late.ts): these days and this rate, from this moment; null, none */
-  | { do: "late"; late: Late | null };
+  | { do: "late"; late: Late | null }
+  /** something brought from another ledger before an entry kept the transfers it stands for (until 2026-12-25) is told them, by a phone that has both ledgers (carry.ts, movesThere): nobody owes anything else for it */
+  | { do: "moves"; entry: string; moves: CarriedMove[] };
 
 /**
  * A change as it travels: with an id of its own, so it counts once, and when the phone made it.
@@ -141,7 +143,7 @@ export function applyChange(l: Ledger, c: Change): Ledger | null {
       if (e.carried) {
         const { from, name, moves } = e.carried;
         if (moves && !soundMoves(moves, e, l)) return null;
-        kept.carried = { from, name: tidy(name, LEDGER_NAME_MAX), ...(moves ? { moves: moves.map((m) => ({ tick: m.tick, from: m.from, to: m.to, amount: m.amount })) } : {}) };
+        kept.carried = { from, name: tidy(name, LEDGER_NAME_MAX), ...(moves ? { moves: moves.map(keptMove) } : {}) };
       }
       // (an amount changed between two people; or one of them paying for the other)
       if (e.offset) {
@@ -204,8 +206,19 @@ export function applyChange(l: Ledger, c: Change): Ledger | null {
       return moved(setWorld(l, c.world));
     case "late":
       return moved(setLate(l, c.late));
+    case "moves": {
+      // (only one that doesn't say them yet. They have to come to it, and whatever was paid of it by itself so far has to be one of them)
+      const e = find(c.entry);
+      if (e?.kind !== "expense" || !e.carried || e.carried.moves || e.gone !== undefined || !soundMoves(c.moves, e, l)) return null;
+      const moves = c.moves.map(keptMove);
+      if (l.entries.some((t) => t.kind === "transfer" && t.part === e.id && t.gone === undefined && !moves.some((m) => m.from === t.from && m.to === t.to && m.amount === t.amount))) return null;
+      return { ...l, entries: l.entries.map((x): Entry => (x === e ? { ...e, carried: { from: e.carried!.from, name: e.carried!.name, moves } } : x)) };
+    }
   }
 }
+
+/** One of the transfers something brought over stands for, with just what is kept of it. */
+const keptMove = ({ tick, from, to, amount }: CarriedMove): CarriedMove => ({ tick, from, to, amount });
 
 /**
  * What became of a change the server was sent: it counted just now ("new"); it had been sent
@@ -506,6 +519,10 @@ function asChange(x: Record<string, unknown>): Change | null {
       // (days or a rate that can't be chosen aren't a change: no phone sends them, and a rate past the most isn't lawful)
       const to = asLate(x.late);
       return x.late === null || to ? { do: "late", late: to } : null;
+    }
+    case "moves": {
+      const moves = asMoves(x.moves);
+      return moves && isId(x.entry) ? { do: "moves", entry: x.entry, moves } : null;
     }
     default:
       return null;

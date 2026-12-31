@@ -193,6 +193,9 @@ export function holds(l: Ledger, c: Change): boolean {
       return (l.world ?? null) === c.world;
     case "late":
       return c.late ? !!l.late && l.late.days === c.late.days && l.late.rate === c.late.rate : l.late === undefined;
+    // (the page tells an entry what it stands for by itself: nothing anybody did is lost without it)
+    case "moves":
+      return true;
   }
 }
 

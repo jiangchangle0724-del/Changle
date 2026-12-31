@@ -127,6 +127,8 @@ export function buyerOrder(order: Order): BuyerOrder {
     ...(order.ref ? { ref: order.ref } : {}),
     // (税和小费, T73: only where there are any)
     ...(order.rates ? { gst: order.gst ?? 0, pst: order.pst ?? 0, tip: order.tip ?? 0, rates: order.rates } : {}),
+    ...(order.short ? { short: order.short } : {}),
+    ...(order.ifOut ? { ifOut: order.ifOut } : {}),
   };
 }
 
@@ -157,6 +159,7 @@ export function orderPage(book: OfferBook, order: Order, now: number): OrderPage
     point: book.points.find((p) => p.id === order.pickupId) ?? null,
     rule: book.rules.find((r) => r.id === order.ruleId) ?? null,
     mayChange: buyerMayChange(book, order, now),
+    ...(order.short && order.status !== "cancelled" && order.paidAt === null && order.pickedAt === null ? { mayCancel: true as const } : {}),
     now,
   };
 }

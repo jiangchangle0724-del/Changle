@@ -129,7 +129,9 @@ Worker's Deployments page.
   yesterday: every source in the list read to the end that day or since, the run published, and at
   least half as many events as the median of the runs before it. If not, it opens an issue in this
   repository that mentions Steve (so GitHub emails him); a later day with other problems adds a
-  comment, the same problems again add nothing; a good day closes the issue. The job signs in with
+  comment, the same problems again add nothing; a good day closes the issue. A source that usually finds under 40
+  events gets a week when its site itself is down (403, 429, 5xx, no answer: nothing to mend here), one that finds
+  under 8 three days whatever the trouble; a site that said when it's back is in `BACK_ON`. The job signs in with
   its own GitHub token (`issues: write` only): nothing to set. `npm run health -- --dry-run` judges and
   prints without touching any issue.
 

@@ -543,7 +543,7 @@ export class Session {
       case "START_LEARNING": {
         if (!this.isHost(by)) return this.send(from, { t: "error", code: "not_host", message: `player ${by} is not the host` });
         const id = String(a.routineId).slice(0, 64);
-        const show = id === TEST_ROUTINE.id && !this.opts.testRoutines ? null : buildShow(id, a.mode === "dance" || a.mode === "bit" ? a.mode : "learn");
+        const show = id === TEST_ROUTINE.id && !this.opts.testRoutines ? null : buildShow(id, a.mode === "dance" ? "dance" : "learn");
         if (!show) return this.send(from, { t: "error", code: "no_routine", message: `unknown routine ${id}` });
         // (the dance starts at once: measuring the TV's delay is the host's to choose, from the
         // lobby, 校准电视延迟. Steve, 2026-11-12: pick a song, and it plays)

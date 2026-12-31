@@ -7412,6 +7412,120 @@ async function importing() {
   await pc.locator("#split-settle .split-due").first().waitFor();
   ok((await planOf(pc)).length === 9, `nine to pay (${(await planOf(pc)).length})`);
   await c.close();
+
+  // 5. the old one is settled through one person (Steve, 2026-12-26: 新的账单的算法和旧账单的算法没有保持一致): the same transfers here, line for line
+  const d = await phone(390, 664, "zh");
+  await d.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => undefined);
+  const pd = await open(d, true);
+  const its = pd.getByRole("dialog");
+  const go = its.locator(".ui-sheet-footer .ui-button-primary");
+  const goes = () => pd.waitForFunction(`document.querySelector("dialog[open] .ui-sheet-footer .ui-button-primary")?.disabled === false`);
+  const lines = async (page = pd) => (await page.getByRole("dialog").locator(".split-pick").allInnerTexts()).map(flat);
+  type Entry = { id: string; kind: string; carried?: { moves?: { from: string; to: string; amount: number }[] }; moved?: object };
+  const onIt = async (id: string) => (await onServer(pd, id, (await keptBy(pd)).held.find((h) => h.server.id === id)!.key)).ledger as unknown as { hub?: string; members: { id: string; name: string }[]; entries: Entry[] };
+  await start(pd, "生日局", ["阿甲", "阿乙", "阿丙"]);
+  await synced(pd);
+  // you are owed 70 and 阿甲 30; through you, 阿乙 and 阿丙 pay you 50 each and you pay 阿甲. (In the fewest, one of them would pay 阿甲)
+  await spend(pd, "120");
+  await pd.locator(".split-dock .split-dock-way", { hasText: t("waySentence") }).click();
+  await its.locator("textarea").fill("蛋糕 80 阿甲付的 大家平分");
+  await its.locator(".ui-sheet-footer .ui-button-primary").click();
+  await closed(pd);
+  await pd.getByRole("tab", { name: t("settle") }).click();
+  const fewest = await planOf(pd);
+  await pd.getByRole("radiogroup", { name: t("settleWay") }).getByRole("radio", { name: t("wayHub") }).click();
+  await pd.locator(".split-hub-line").waitFor();
+  await synced(pd);
+  const through = await planOf(pd);
+  const want = [say("zh", "paysYou", { from: "阿乙" }), say("zh", "paysYou", { from: "阿丙" }), say("zh", "youPay", { to: "阿甲" })];
+  ok(through.length === 3 && want.every((w) => through.some((x) => x.startsWith(w))) && !want.every((w) => fewest.some((x) => x.startsWith(w))), `the old ledger, all to you (${through.join(" | ")}; in the fewest: ${fewest.join(" | ")})`);
+  await back(pd);
+  await start(pd, "圣诞局", ["阿甲", "阿乙", "阿丙"], true);
+  await its.getByRole("heading", { name: t("importCame") }).waitFor();
+  await goes();
+  const asIs = flat(await its.innerText());
+  const same3 = (all: string[]) => all.length === 3 && [["阿乙", "$50.00"], ["阿丙", "$50.00"], ["阿甲", "$30.00"]].every(([who, much]) => all.some((x) => x.includes(who) && x.includes("你") && x.includes(much)));
+  ok(same3(await lines()) && flat(await go.innerText()) === say("zh", "carryDo", { amount: "$100.00" }) && asIs.includes(say("zh", "passedOn", { who: "你", amount: "$30.00" })) && asIs.includes(say("zh", "carryHub", { who: "你" })), `the sheet: the same three, why they come to $100, and that everyone will pay you here too (${asIs})`);
+  await nap(400);
+  await pd.screenshot({ path: join(out, "import-hub-zh-390x664.png") });
+  await axe("all to one person there", pd);
+  await go.click();
+  await closed(pd);
+  const hubRow = pd.locator("#split-list .split-row", { hasText: say("zh", "carriedTitle", { name: "生日局" }) });
+  await hubRow.waitFor();
+  await synced(pd);
+  const newId = path(pd).split("/").pop()!;
+  const meThere = (await onIt(newId)).members[0].id;
+  const toast = flat(await pd.locator(".ui-toast").innerText());
+  ok(toast.includes(say("zh", "carryDoneHub", { who: "你" })) && (await onIt(newId)).hub === meThere, `imported: said so, and the server has it (${toast})`);
+  await pd.locator(".ui-toast").getByRole("button", { name: t("undo"), exact: true }).click();
+  await hubRow.waitFor({ state: "detached" });
+  await synced(pd);
+  ok(!(await onIt(newId)).hub, "撤销 takes both back");
+  await pd.mouse.move(200, 640);
+  await pd.locator(".ui-toast").waitFor({ state: "detached" });
+  // again, as a page from before 2026-12-25's evening sent it: without the transfers it stands for. In English, on the narrowest phone
+  let bare = 0;
+  await d.route("**/split/api/ledgers/*/changes", async (route) => {
+    const body = JSON.parse(route.request().postData() ?? "{}") as { changes?: { change: { do: string; expense?: Entry } }[] };
+    for (const { change } of body.changes ?? [])
+      if (change.do === "expense" && change.expense?.carried?.moves) {
+        delete change.expense.carried.moves;
+        bare++;
+      }
+    await route.continue({ postData: JSON.stringify(body) });
+  });
+  await pd.evaluate(() => {
+    const settings = JSON.parse(localStorage.getItem("lazysusan.settings.v1") ?? "{}");
+    localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ ...settings, lang: "en" }));
+  });
+  await pd.setViewportSize({ width: 320, height: 568 });
+  await pd.reload();
+  await pd.locator(".split-import-button").click();
+  await goes();
+  await its.getByText(say("en", "carryHub", { who: "you" })).scrollIntoViewIfNeeded();
+  await nap(400);
+  await pd.screenshot({ path: join(out, "import-hub-en-320x568.png") });
+  const tight = await room(pd);
+  ok(tight.small >= 44 && tight.wide <= 0, `in English at 320: ${JSON.stringify(tight)}`);
+  await go.click();
+  await closed(pd);
+  const row5 = pd.locator("#split-list .split-row", { hasText: say("en", "carriedTitle", { name: "生日局" }) });
+  await row5.waitFor();
+  await pd.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held.every((h) => !h.waiting.length && (h.server.name !== "圣诞局" || h.server.entries.some((e) => e.carried && e.gone === undefined && e.carried.moves)))`);
+  const told = (await onIt(newId)).entries.find((e) => e.carried && !("gone" in e))!;
+  ok(bare === 1 && told.carried!.moves!.length === 3 && told.carried!.moves!.filter((m) => m.to === meThere && m.amount === 5000).length === 2, `an entry without its transfers: this phone, which has the old ledger too, tells it them (${JSON.stringify(told.carried!.moves!.map((m) => m.amount))})`);
+  await d.unroute("**/split/api/ledgers/*/changes");
+  await row5.click();
+  await its.getByRole("heading", { name: say("en", "carriedTitle", { name: "生日局" }) }).waitFor();
+  const opened = flat(await its.innerText());
+  ok((await lines()).length === 3 && opened.includes(say("en", "passedOn", { who: "you", amount: "$30.00" })) && flat(await its.locator(".split-figure").innerText()) === "$100.00", `opened: the old ledger's three (${opened})`);
+  await its.locator(".split-pick", { hasText: "阿乙" }).click();
+  await its.getByText(say("en", "partCount", { n: 3, paid: 1 })).waitFor();
+  ok(flat(await its.locator(".split-figure").innerText()) === "$50.00", `阿乙 paid you: 1 of 3, and $50 left of it (${flat(await its.locator(".split-figure").innerText())})`);
+  await nap(400);
+  await pd.screenshot({ path: join(out, "import-hub-part-en-320x568.png") });
+  await axe("the old ledger's transfers, one paid", pd);
+  await nap(700);
+  await its.locator(".split-pick", { hasText: "阿乙" }).click();
+  await its.getByText(say("en", "partCount", { n: 3, paid: 1 })).waitFor({ state: "detached" });
+  await pd.keyboard.press("Escape");
+  await closed(pd);
+  await synced(pd);
+  // with nothing answering, it can't be told: it is shown so all the same
+  await pd.evaluate((key) => {
+    const kept = JSON.parse(localStorage.getItem(key)!) as { held: { server: { entries: Entry[] } }[] };
+    for (const h of kept.held) for (const e of h.server.entries) if (e.carried) delete e.carried.moves;
+    localStorage.setItem(key, JSON.stringify(kept));
+  }, KEPT);
+  await d.route(API, (route) => route.abort("internetdisconnected"));
+  await d.routeWebSocket(/\/split\/api\//, (ws) => ws.close());
+  await pd.reload();
+  await row5.click();
+  await its.locator(".split-pick").first().waitFor();
+  const alone = await lines();
+  ok(alone.length === 3 && alone.filter((x) => x.includes("$50.00")).length === 2 && alone.some((x) => x.includes("$30.00")) && !(await keptBy(pd)).held.some((h) => h.waiting.length), `no signal: the same three (${alone.join(" | ")})`);
+  await d.close();
 }
 
 // ---------- manual: 怎么用 ----------

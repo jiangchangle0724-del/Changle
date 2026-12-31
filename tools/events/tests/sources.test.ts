@@ -166,3 +166,17 @@ describe("Showpass: what anyone can go to", () => {
     expect(showpassOpen(["Richmond Sockeyes Season Packages", "Flex Pack - 5 Games", "Richmond Sockeyes v. Delta Ice Hawks"].map(sold)).map((e) => e.title)).toEqual(["Richmond Sockeyes v. Delta Ice Hawks"]);
   });
 });
+
+describe("the PNE's calendar", () => {
+  const ics = (lines: string[][]) => ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//PNE//EN", ...lines.flatMap((l) => ["BEGIN:VEVENT", ...l, "END:VEVENT"]), "END:VCALENDAR"].join("\r\n");
+  const game = (uid: string, from: string, to: string) => [`UID:${uid}`, `DTSTART;TZID=America/Vancouver:${from}`, `DTEND;TZID=America/Vancouver:${to}`, "SUMMARY:Vancouver Goldeneyes 2026-27 Season", "LOCATION:Pacific Coliseum\\, 100 North Renfrew Street\\, Vancouver\\, BC\\, V5K 3N7\\, Canada", "URL:https://pne.ca/event/goldeneyes/"];
+  it("a rink booked from 07:00 to 22:00 is a day whose hour isn't said yet; its own id stays (12 January 2027)", () => {
+    const w = { from: "2026-12-30", to: "2027-01-12", fromMs: fromVan("2026-12-30"), toMs: fromVan("2027-01-13") };
+    const { events } = SOURCE_BY_ID.pne.parse(ics([game("a", "20270105T193000", "20270105T223000"), game("b", "20270112T070000", "20270112T220000")]), 0, w as never) as { events: NormalizedEvent[] };
+    expect(events.map((e) => [e.start, e.end ?? null, !!e.allDay, !!e.timeTBD])).toEqual([
+      ["2027-01-05T19:30:00-07:00", "2027-01-05T22:30:00-07:00", false, false],
+      ["2027-01-12", null, true, true],
+    ]);
+    expect(events[1].sourceEventId).toContain("b");
+  });
+});

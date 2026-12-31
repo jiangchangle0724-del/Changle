@@ -12,7 +12,7 @@ import { visitKind } from "./review";
 import type { Waiter } from "./line";
 import type { TableWant } from "./table";
 import { toHand, type Morning } from "./morning";
-import { amountChanged } from "./summary";
+import { amountChanged, dueOf, owesBack } from "./summary";
 import { dollars } from "./money";
 import type { Sale } from "./sale";
 import { vancouverHour } from "./time";
@@ -43,7 +43,7 @@ export interface PushSub {
   auth: string;
 }
 /** `soon`: 预约提醒, the time the buyer booked starts within the hour (src/server/push.ts remindSlots). */
-export type OrderEvent = "confirmed" | "paid" | "arrived" | "sent" | "cancelled" | "soon";
+export type OrderEvent = "confirmed" | "paid" | "arrived" | "sent" | "cancelled" | "soon" | "short" | "back";
 /** A good a phone kept, as it stands now (src/server/store.ts lookGoods). */
 export interface KeptNow {
   offerId: string;
@@ -170,7 +170,18 @@ export function orderMessage(event: OrderEvent, lang: PushLang, book: OfferBook,
     if (event === "confirmed") return zh ? ["商家确认了你的订单", joined(where, `付款时在备注里写订单号 ${order.code}`, door)] : ["Your order is confirmed", joined(where, `Put ${order.code} in the payment note`, door)];
     if (event === "paid") return zh ? ["商家收到了你的付款", where] : ["The merchant got your payment", where];
     if (event === "sent") return zh ? ["已寄出", `${where}${order.track ? ` · 单号 ${order.track}` : ""}`] : ["Posted", `${where}${order.track ? ` · Tracking ${order.track}` : ""}`];
-    if (event === "cancelled") return zh ? ["订单被取消了", `${where} · ${order.code}`] : ["Your order was cancelled", `${where} · ${order.code}`];
+    // (有一样没货了, T198: what isn't there, and what it comes to now; and what was too much, given back)
+    if (event === "short") {
+      const gone = (order.short?.lines ?? []).map((line) => line.name).slice(-2).join(zh ? "、" : ", ");
+      const total = `${order.final === null ? "≈ " : ""}${dollars(dueOf(order))}`;
+      return zh ? ["店家改了你的订单", joined(book.shop.name, gone && `${gone} 没货了`, `现在一共 ${total}`)] : ["The shop changed your order", joined(book.shop.name, gone && `Out of ${gone}`, `Now ${total}`)];
+    }
+    if (event === "back") return zh ? [`店家说退给你 ${dollars(order.short?.back ?? 0)} 了`, `${where} · ${order.code}`] : [`The shop says it gave you back ${dollars(order.short?.back ?? 0)}`, `${where} · ${order.code}`];
+    if (event === "cancelled") {
+      // (paid for already, T198: what's to come back to them)
+      const back = owesBack(order);
+      return zh ? ["订单被取消了", joined(where, order.code, back > 0 && `店家会退给你 ${dollars(back)}`)] : ["Your order was cancelled", joined(where, order.code, back > 0 && `The shop will give you back ${dollars(back)}`)];
+    }
     // the goods are in
     if (order.how === "pickup") {
       const line = joined(place?.name, booked, said || (booked ? "" : place?.hours), door);

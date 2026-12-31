@@ -4,7 +4,7 @@
  */
 import type { T } from "../i18n";
 import type { House, Rank, Suit } from "../data/rogue13";
-import type { Cat } from "../data/prompts";
+import type { Cat, Fest } from "../data/prompts";
 import type { Had } from "../data/wheelNight";
 import type { Twist } from "./prompts";
 import type { Verdict, WhoTally } from "./whodid";
@@ -163,7 +163,9 @@ export type Fx =
   /** 打碟's 照片墙: a player's photo is on the big screen's wall */
   | "photo"
   /** 戏精大赏: a rose (data [0, cast index, the actor's roses, tomatoes this act]) or a tomato ([1, …]) from the house */
-  | "toss";
+  | "toss"
+  /** 顶住了: how somebody's glass is held, several times a second (data: how far it leans to its right edge and to its bottom one, 1 standing on it; what is left in it; how near it is to running over; 1 once they are there) */
+  | "lean";
 
 /** `say`: the penalty itself when the game names it ("15 push-ups"), shown instead of the drink. */
 /** `times`: with the table's own penalty, how many times it's done (7-8-9's pot); none is once ("two" is twice). */
@@ -196,8 +198,8 @@ export type RoomEvent =
   | { k: "loud"; pid: string; s: Style; t?: string; r?: [string, number]; v?: string; at?: number }
   /** `pid` has put a mood on (SeatView.feel keeps it) */
   | { k: "feel"; pid: string; f: Feel }
-  /** 流氓十三张's 小姐: `pid` has had her over to whoever `pen` landed on, and she says `line` (games/rogueLady.tsx) */
-  | { k: "lady"; pid: string; pen: string; line: string }
+  /** 流氓十三张's 小姐: `pid`, who drew the 2, is her, has come over to whoever `pen` landed on, and says `line` (games/rogueLady.tsx). `by`: the drinker whose phone asked, if it wasn't hers */
+  | { k: "lady"; pid: string; pen: string; line: string; by?: string }
   /** 放烟花: over every screen at the table, from `at` (server time), for `pid` or for everyone */
   | { k: "fire"; by: string; say: FireSay; at: number; pid?: string; /** 跨年, 除夕: `at` is that midnight (shared/dj/midnight.ts names it), and the last ten seconds are counted out */ eve?: string }
   /** `pid`'s finger on the sky: a rocket of theirs goes up there (shares of the screen, from the top left), or `w` flies there */
@@ -686,7 +688,10 @@ export type PromptsView = {
   next?: string;
   /** cards dealt this game, with the one that's out (12-22) */
   n?: number;
-  card: (T & { cat?: Cat }) | null;
+  card: (T & { cat?: Cat; /** one of 限定's (12-30) */ season?: Fest }) | null;
+  /** 限定 (12-30): whose nights these are, if they have cards here, and whether the host lets them in */
+  fest?: Fest | null;
+  festive?: boolean;
   /** the card that's out is one someone at the table wrote, or one the AI wrote for tonight; how many of those are still to come (12-22) */
   own?: boolean;
   ai?: boolean;
@@ -820,6 +825,14 @@ export type SuperView = {
   title: T;
   /** written by the host rather than drawn from the deck */
   custom: boolean;
+  /**
+   * AI 写你们的奖 (party/superlatives/oursLines.ts): this title was written about "one" of the people here, or about them "all";
+   * who, only at the reveal once it has been told (`{ x: "tell" }`, or a few seconds later by itself). `made`: how many of
+   * them are still to come. Absent from an older server.
+   */
+  ours?: "" | "one" | "all";
+  about?: string | null;
+  made?: number;
   /** this ballot's number: a vote names it (`g: { x: "vote", target, ballot }`), and one for an older ballot is dropped */
   ballot: number;
   endsAt: number;
@@ -1798,8 +1811,9 @@ export type Action =
   /** the host turning the lazy Susan, a few times a second while it moves (RoomEvent "turn") */
   | { a: "turn"; g: GameId; f: number; v: number }
   | { a: "drank"; pen: string }
-  | { a: "buddy"; pen: string }
-  /** 流氓十三张: have 小姐 over to whoever is drinking, with this to say (RoomEvent "lady") */
+  /** a drinker calls their buddy, who drinks too; in 流氓十三张 the buddy is 小姐, and this is what she says as she comes (RoomEvent "lady") */
+  | { a: "buddy"; pen: string; line?: string }
+  /** 流氓十三张: she says something, asked by whoever is her, or by those she drinks with once they have called her */
   | { a: "lady"; pen: string; line: string }
   | { a: "penalty"; text: string }
   | { a: "g"; g: GameAction };

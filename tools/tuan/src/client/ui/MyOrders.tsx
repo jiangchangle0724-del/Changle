@@ -42,14 +42,14 @@ export function MyOrders() {
 }
 
 const VIEW_WORDS: Record<DeskView, Key> = { do: "wbDo", confirm: "wbConfirm", pay: "wbPay", hand: "wbHand", all: "wbEvery" };
-const PART_WORDS: Record<DeskPart, Key> = { here: "wbPartHere", said: "saidPart", issue: "issueChipOpen", claimed: "wbPartClaimed", confirm: "wbConfirm", weigh: "wbPartWeigh", today: "wbPartToday", paid: "wbPay", later: "wbPartLater" };
+const PART_WORDS: Record<DeskPart, Key> = { here: "wbPartHere", said: "saidPart", issue: "issueChipOpen", owes: "wbPartOwes", claimed: "wbPartClaimed", confirm: "wbConfirm", weigh: "wbPartWeigh", today: "wbPartToday", paid: "wbPay", later: "wbPartLater" };
 const NONE_WORDS: Record<Exclude<DeskView, "do">, Key> = { confirm: "wbNoneConfirm", pay: "wbNonePay", hand: "wbNoneHand", all: "wbNoneYet" };
 
 /** What a card's one button does. `both`: paid and handed over at once, for someone paying as they pick up. */
 type Act = "confirm" | "paid" | "hand" | "both";
-/** …for an order in this view: at a pickup, handing over comes before anything else. null: nothing here (an open problem, or a weight to enter, is done on its own page; a message is answered over the list). */
-function actOf(order: DeskOrder, view: DeskView, part: DeskPart | null): Act | "weigh" | "issue" | "said" | null {
-  if (part === "said") return "said";
+/** …for an order in this view: at a pickup, handing over comes before anything else. null: nothing here (an open problem, a weight to enter, or money to give back, is done on its own page; a message is answered over the list). */
+function actOf(order: DeskOrder, view: DeskView, part: DeskPart | null): Act | "weigh" | "issue" | "said" | "owes" | null {
+  if (part === "said" || part === "owes") return part;
   if (part === "claimed") return "paid";
   if (order.status === "cancelled") return order.issue ? "issue" : null;
   const handing = order.pickedAt === null && (view === "hand" || part === "here" || part === "today");
@@ -62,12 +62,13 @@ function actOf(order: DeskOrder, view: DeskView, part: DeskPart | null): Act | "
 /** The moves it takes: an order paid for or handed over is confirmed along the way. */
 const movesOf = (order: DeskOrder, act: Act): ("confirm" | "paid" | "hand")[] => [...(order.status === "new" ? (["confirm"] as const) : []), ...(act === "paid" || act === "both" ? (["paid"] as const) : []), ...(act === "hand" || act === "both" ? (["hand"] as const) : [])];
 
-function actWord(order: DeskOrder, act: Act | "weigh" | "issue" | "said"): string {
+function actWord(order: DeskOrder, act: Act | "weigh" | "issue" | "said" | "owes"): string {
   const amount = plainDollars(order.due);
   if (act === "confirm") return t("confirm");
   if (act === "weigh") return t("wbWeigh");
   if (act === "issue") return t("wbAnswer");
   if (act === "said") return t("saidReply");
+  if (act === "owes") return t("soGoGive");
   if (act === "paid") return t("wbGot", { m: amount });
   if (act === "both") return t(order.how === "delivery" ? "wbGotSent" : "wbGotHanded", { m: amount });
   return t(order.post ? "wbPosted" : order.how === "delivery" ? "wbSent" : "wbHanded");
@@ -558,6 +559,7 @@ function Card({ order, list, several, act, view, now, busy, done, fresh, came, a
           <div class="wb-order-foot">
             <span class="wb-order-states">
               {order.issue && <span class="chip chip-bad">{t("issueChipOpen")}</span>}
+              {!!order.owes && <span class="chip chip-bad">{t("soOwesChip", { m: money(order.owes) })}</span>}
               {gone ? (
                 <span class="chip chip-bad">{t("statusCancelled")}</span>
               ) : (
@@ -574,7 +576,7 @@ function Card({ order, list, several, act, view, now, busy, done, fresh, came, a
                 <button type="button" class="btn btn-primary btn-sm wb-order-act" aria-busy={answering ? "true" : undefined} aria-label={t("wbActOf", { act: word, name: whoOf(order) })} onClick={onSaid}>
                   {word}
                 </button>
-              ) : act === "weigh" || act === "issue" ? (
+              ) : act === "weigh" || act === "issue" || act === "owes" ? (
                 <a class="btn btn-quiet btn-sm wb-order-act" href={orderHref(order)}>
                   {word}
                   <IconNext size={16} />

@@ -5,7 +5,7 @@
 // handed over.
 import type { Order } from "./types";
 
-export const STEP_KINDS = ["placed", "changed", "confirmed", "paid", "unpaid", "picked", "unpicked", "track", "weighed", "cancelled", "issue", "answered", "settled", "reviewed", "here", "out"] as const;
+export const STEP_KINDS = ["placed", "changed", "confirmed", "paid", "unpaid", "picked", "unpicked", "track", "weighed", "cancelled", "issue", "answered", "settled", "reviewed", "here", "out", "short", "back"] as const;
 export type StepKind = (typeof STEP_KINDS)[number];
 
 /** Something that happened to an order. */
@@ -15,7 +15,7 @@ export interface Step {
   /** who did it: its buyer, or one of its shop's people (`name`: theirs, "" when nobody wrote it down) */
   who: "buyer" | "shop";
   name: string;
-  /** a detail: a tracking number (track), a problem's kind (issue), the cents given back (answered), the stars (reviewed), the line a buyer added (here); "" for none */
+  /** a detail: a tracking number (track), a problem's kind (issue), the cents given back (answered), the stars (reviewed), the line a buyer added (here), what wasn't there (short, in no language), the cents given back for it (back); "" for none */
   note: string;
 }
 

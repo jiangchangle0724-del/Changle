@@ -138,7 +138,7 @@ function TvCards({ v, sound }: { v: PromptsView; sound: boolean }) {
         <div className="tvpr-main is-row">
           <div className="tvpr-deck">
             <PromptDeck>
-              <CoverCard mode={v.mode} lang={lang} family={family} how={never ? tx("偷偷选做过没做过，一张脸一张脸翻开", "Answer in secret, then the faces turn over one by one") : tx("偷偷点一个人，看谁点了谁", "Secretly tap someone, then see who picked whom")} />
+              <CoverCard mode={v.mode} lang={lang} family={family} fest={v.festive !== false ? v.fest : null} how={never ? tx("偷偷选做过没做过，一张脸一张脸翻开", "Answer in secret, then the faces turn over one by one") : tx("偷偷点一个人，看谁点了谁", "Secretly tap someone, then see who picked whom")} />
             </PromptDeck>
           </div>
           {hands ? (

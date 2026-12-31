@@ -99,6 +99,7 @@ export const FIRST = {
   newTitle: { zh: "正在建保险库", en: "Creating your vault" },
 
   // ---------- the vault, open ----------
+  greetNewYear: { zh: "新年好", en: "Happy New Year" },
   greetLate: { zh: "夜深了", en: "Up late" },
   greetMorning: { zh: "早上好", en: "Good morning" },
   greetNoon: { zh: "中午好", en: "Good afternoon" },
