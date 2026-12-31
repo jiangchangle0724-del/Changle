@@ -2700,8 +2700,8 @@ try {
   await title(page, "Transactions").waitFor();
   await only.getByRole("heading").getByText("Eating out", { exact: true }).waitFor();
   await only.getByText("October 2026", { exact: true }).waitFor();
-  // The earlier invented cafe line contributes $4.50 alongside the new $400 dinner.
-  assert.equal(await only.locator(".ledger-only-amount").innerText(), "$404.50");
+  // The bakery's line of before contributes $4.50 alongside the new $400 dinner, and the sample's one at an A&W, which the app knows by itself, $9.75.
+  assert.equal(await only.locator(".ledger-only-amount").innerText(), "$414.25");
   await page.goBack();
   await title(page, "Month in review").waitFor();
   await railLanguage(page, "中文");

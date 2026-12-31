@@ -28,9 +28,10 @@ const PLACES: Record<string, string> = {
   education: "UNIVERSITY, UNIVERSITE, TUITION, DRIVING SCHOOL, LANGUAGE SCHOOL, TUTORING, LEARNING CENTRE, LEARNING CENTER",
   family: "PRESCHOOL, CHILDCARE, CHILD CARE, DAYCARE, DAY CARE",
   gifts: "FLORIST, FLORISTS, FLOWERS",
-  housing: "STRATA PLAN, SELF STORAGE, MINI STORAGE, PROPERTY MANAGEMENT",
-  // people file what goes on their animals apart, and a restaurant's supplies are no meal: beside one of these, no word is sure
-  "": "VET, VETERINARY, VETERINARIAN, ANIMAL, PET, PETS, DOG, DOGS, CAT, CATS, SUPPLY, SUPPLIES, EQUIPMENT",
+  housing: "RENT, LANDLORD, STRATA, SELF STORAGE, MINI STORAGE, PROPERTY MANAGEMENT",
+  // people file what goes on their animals apart, a restaurant's supplies are no meal, and what is had by "RENT A" is no
+  // home: beside one of these, no word is sure
+  "": "RENT A, VET, VETERINARY, VETERINARIAN, ANIMAL, PET, PETS, DOG, DOGS, CAT, CATS, SUPPLY, SUPPLIES, EQUIPMENT",
 };
 
 /** The ones that are people's names too: money sent to a Mercedes or a Mr. Burger is not a car, nor a meal. */
