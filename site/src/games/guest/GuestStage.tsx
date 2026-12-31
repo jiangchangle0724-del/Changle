@@ -102,6 +102,14 @@ export function GuestStage({
     return () => window.clearTimeout(id);
   }, [playing]);
   useBackCloses(playing && settled && !tv, () => over.current("done"));
+  // a phone that is the big screen (tv/Watch.tsx) shows the TV's picture made small. A dance takes all of that phone instead, laid out as on
+  // any phone: its video stays as large as it has to be, and the stage is drawn no larger than it is seen. (undefined: not looked yet)
+  const spot = useRef<HTMLSpanElement>(null);
+  const [turn, setTurn] = useState<Element | null | undefined>(tv && guest.game === "dance" ? undefined : null);
+  useLayoutEffect(() => {
+    if (turn === undefined) setTurn(spot.current?.closest(".watch-turn") ?? null);
+  }, [turn]);
+  const big = tv && !turn;
   // (whoever plays with a keyboard is in here too, and back at their button after)
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -114,15 +122,16 @@ export function GuestStage({
   }, [playing, tv]);
 
   const stage = (
-    <div ref={box} className="tg-stage" tabIndex={tv ? undefined : -1} data-on={playing || undefined} data-tv={tv || undefined} style={lightOf(guest)} role={tv ? undefined : "dialog"} aria-modal={(playing && !tv) || undefined} aria-label={guestName(guest, bit.lang)} aria-hidden={!playing || undefined} inert={!playing || undefined}>
+    <div ref={box} className="tg-stage" tabIndex={tv ? undefined : -1} data-on={playing || undefined} data-tv={big || undefined} data-in={!!turn || undefined} style={lightOf(guest)} role={tv ? undefined : "dialog"} aria-modal={(playing && !tv) || undefined} aria-label={guestName(guest, bit.lang)} aria-hidden={!playing || undefined} inert={!playing || undefined}>
       {guest.game === "dance" ? (
-        <Dance ref={dance} song={guest.song} guest={guest} lang={bit.lang} people={bit.people} by={by} tv={tv} sound={bit.sound} playing={playing} go={go} onGo={onGo} onOver={(how) => over.current(how)} />
+        <Dance ref={dance} song={guest.song} guest={guest} lang={bit.lang} people={bit.people} by={by} tv={tv} big={big} sound={bit.sound} playing={playing} go={go} onGo={onGo} onOver={(how) => over.current(how)} />
       ) : (
         playing && <Piece key={bit.seed} guest={guest} {...bit} tv={tv} onOver={(how) => over.current(how)} />
       )}
     </div>
   );
-  return tv ? stage : createPortal(stage, document.body);
+  if (turn === undefined) return <span ref={spot} hidden />;
+  return big ? stage : createPortal(stage, turn ?? document.body);
 }
 
 /** One of this site's own. Its file didn't come (no line just now, or a new version went up under this page): say so, and back to the card. */
@@ -190,9 +199,9 @@ const ON_A_PHONE = 8;
 /** a page that has played is changed for a fresh one this long after (making its stage is heavy, and the card is just coming back) */
 const FRESH_MS = 1500;
 
-type DanceProps = { song: string; guest: Guest; lang: Lang; people: GuestPerson[]; by?: string; tv: boolean; sound: boolean; playing: boolean; go: boolean; onGo?: () => void; onOver: (how: TruthShown) => void; ref: Ref<GuestHandle> };
+type DanceProps = { song: string; guest: Guest; lang: Lang; people: GuestPerson[]; by?: string; /** nobody taps here: it begins when the table says so */ tv: boolean; /** laid out for a TV, which asks for the taps it needs itself */ big: boolean; sound: boolean; playing: boolean; go: boolean; onGo?: () => void; onOver: (how: TruthShown) => void; ref: Ref<GuestHandle> };
 
-function Dance({ song, guest, lang, people, by, tv, sound, playing, go, onGo, onOver, ref }: DanceProps) {
+function Dance({ song, guest, lang, people, by, tv, big, sound, playing, go, onGo, onOver, ref }: DanceProps) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [take, setTake] = useState(0);
   const [is, setIs] = useState<ActStep | "coming" | "lost">("coming");
@@ -215,11 +224,11 @@ function Dance({ song, guest, lang, people, by, tv, sound, playing, go, onGo, on
     const host: ActHost = {
       ask: () => {
         const { song, people, lang, sound, by } = live.current;
-        return { dance: song, who: (tv ? people : people.slice(0, ON_A_PHONE)).map(({ id, name, color, hat }) => ({ id, name, color, hat })), lang, sound, by };
+        return { dance: song, who: (big ? people : people.slice(0, ON_A_PHONE)).map(({ id, name, color, hat }) => ({ id, name, color, hat })), lang, sound, by };
       },
       // (it came after their tap: it may begin by itself where sound can. An iPhone's is lent to the song by now, lendSound, and the page's
       // own wants a tap, which Wait has a button for)
-      on: () => live.current.playing && (tv || !live.current.sound || audioRunning()),
+      on: () => live.current.playing && (big || !live.current.sound || audioRunning()),
       audio: () => {
         const b = audioRunning() ? bus() : null;
         return b && { ctx: b.c, clock: () => performance.now() };
@@ -236,13 +245,14 @@ function Dance({ song, guest, lang, people, by, tv, sound, playing, go, onGo, on
     return () => {
       if (here.partyAct === host) delete here.partyAct;
     };
-  }, [tv]);
+  }, [big]);
 
-  // a big screen has no tap of its own to begin in
+  // a big screen has no tap of its own to begin in (a phone that is one asks for it, when its sound can't start without)
+  const byItself = tv && (big || !sound || audioRunning());
   useEffect(() => {
-    if (playing && tv && is === "wait") start();
+    if (playing && byItself && is === "wait") start();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playing, tv, is]);
+  }, [playing, byItself, is]);
   useEffect(() => {
     if (playing && go && (is === "title" || is === "learn")) page()?.skip();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -281,12 +291,12 @@ function Dance({ song, guest, lang, people, by, tv, sound, playing, go, onGo, on
         ref={frame}
         className="tg-frame"
         // (no names in its address: it asks for them)
-        src={`/party/act${tv ? "?tv" : ""}`}
+        src={`/party/act${big ? "?tv" : ""}`}
         title={guestName(guest, lang)}
         allow="autoplay; fullscreen; encrypted-media; screen-wake-lock"
         data-up={up || undefined}
       />
-      {playing && !up && <Wait guest={guest} lang={lang} tv={tv} lost={is === "lost"} onAgain={fresh} onStart={is === "wait" && !tv ? start : undefined} onQuit={() => onOver("done")} />}
+      {playing && !up && <Wait guest={guest} lang={lang} tv={big} lost={is === "lost"} onAgain={fresh} onStart={is === "wait" && !byItself ? start : undefined} onQuit={() => onOver("done")} />}
     </>
   );
 }

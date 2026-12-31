@@ -285,6 +285,11 @@
   position: absolute;
   z-index: 20;
 }
+/* (all of a phone that is the big screen, lying on its side with the picture: tv/Watch.tsx) */
+.tg-stage[data-in] {
+  position: absolute;
+  z-index: 10;
+}
 /* (the table's code would lie over it) */
 :has(> .tvtd .tg-stage[data-on]) > .tv-corner {
   opacity: 0;
