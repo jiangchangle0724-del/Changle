@@ -2,7 +2,7 @@ import { Check, CirclePlay, Clapperboard, Mic, MonitorX, PartyPopper, Play } fro
 import { useState } from "react";
 import { haptic } from "../../lib/sfx";
 import { afterTap } from "../../lib/tick";
-import { EVE_STEPS, LAMP_CHARS, type EveSong, type EveStep } from "../../shared/eve";
+import { EVE_STEPS, LAMP_CHARS, lampCut, type EveSong, type EveStep } from "../../shared/eve";
 import { useStore } from "../../store";
 import { Button } from "../../ui/Button";
 import { Sheet } from "../../ui/Sheet";
@@ -51,7 +51,7 @@ export function LampSheet({ open, onClose, year }: { open: boolean; onClose: () 
     >
       <div className="eve-write">
         <Lantern text={says || (zh ? "写在这里" : "Your wish")} />
-        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={LAMP_CHARS} placeholder={zh ? `${year} 想要什么？` : `What do you want from ${year}?`} aria-label={zh ? "你的愿望" : "Your wish"} enterKeyHint="done" onKeyDown={(e) => e.key === "Enter" && says && save()} />
+        <input value={text} onChange={(e) => setText(lampCut(e.target.value))} maxLength={LAMP_CHARS} placeholder={zh ? `${year} 想要什么？` : `What do you want from ${year}?`} aria-label={zh ? "你的愿望" : "Your wish"} enterKeyHint="done" onKeyDown={(e) => e.key === "Enter" && says && save()} />
         <div className="eve-ideas">
           {IDEAS.map((i) => (
             <button key={i.en} type="button" onClick={() => setText(i[lang])}>
