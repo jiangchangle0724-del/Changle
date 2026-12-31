@@ -1,4 +1,4 @@
-import { ListMusic, Mic, Plus, Shuffle } from "lucide-react";
+import { ListMusic, Mic, Plus, Shuffle, Users } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { themeOf, unbroken, type OurTheme } from "../../data/ourThemes";
 import { subOf, type Rec, type RecordId } from "../../data/records";
@@ -45,6 +45,8 @@ type Props = {
   /** 一人一首: the question it asks tonight, and another one */
   theme?: OurTheme;
   onTheme?: () => void;
+  /** the record in front isn't for everybody here: what's wrong with it, and the one that is */
+  other?: { say: string; go: string; onGo: () => void };
   /** only watching (online: the host is choosing) */
   disabled?: boolean;
   children?: ReactNode;
@@ -55,7 +57,7 @@ type Props = {
  * it. How it's played is one line above the button, as in every game (How.tsx). Two taps to play: the
  * site's card, and 放这张.
  */
-export function Shelf({ recs, at, onAt, onOpen, singer, onSinger, singerOpen, onSingerOpen, mix, onMix, say, refs, people, alone = false, onAlone, looksBy, theme, onTheme, disabled = false, children }: Props) {
+export function Shelf({ recs, at, onAt, onOpen, singer, onSinger, singerOpen, onSingerOpen, mix, onMix, say, refs, people, alone = false, onAlone, looksBy, theme, onTheme, other, disabled = false, children }: Props) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const rec = recs.find((r) => r.id === at) ?? recs[0];
@@ -95,6 +97,12 @@ export function Shelf({ recs, at, onAt, onOpen, singer, onSinger, singerOpen, on
               <Shuffle size={15} aria-hidden="true" />
               {zh ? "换一题" : "Another"}
             </em>
+          </button>
+        ) : other ? (
+          <button type="button" className="hw-pill" onClick={other.onGo}>
+            <Users size={17} aria-hidden="true" />
+            <span>{other.say}</span>
+            <em>{other.go}</em>
           </button>
         ) : rec.kind === "ours" && theme ? (
           <p>{zh ? `每人放一首：${theme.zh}` : unbroken(themeOf(theme, null, false))}</p>

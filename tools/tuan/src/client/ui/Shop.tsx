@@ -504,7 +504,7 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
           </Fragment>
         )
       : () => null,
-    about: shop.about
+    about: hasPart("about", shop, look)
       ? () => (
           <section class="shop-part" key="about" data-part="about">
             <h2 class="shop-part-title">{t("shopAbout")}</h2>
@@ -807,7 +807,8 @@ const TOLD_WORDS = { gallery: "shopGallery", hours: "shopHours", about: "shopAbo
 type Look = ShopPage["shop"]["look"];
 
 function hasPart(part: Told, shop: ShopPage["shop"], look: Look): boolean {
-  if (part === "about") return !!shop.about.trim();
+  // (the same words as its line's, which stands under its name: said once)
+  if (part === "about") return !["", shop.tagline.trim()].includes(shop.about.trim());
   if (part === "gallery") return look.gallery.length > 0;
   if (part === "hours") return !!look.hours.trim();
   return !!(shop.contact || shop.pay || shop.pays?.ways.length);
