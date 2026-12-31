@@ -34,7 +34,9 @@ function YearBars({ c, year, at, onAt }: { c: ReportCurrency; year: string; at: 
   const ref = useRef<HTMLDivElement>(null);
   const held = useRef<{ pointer: number; first: number; was: number | null; moved: boolean } | null>(null);
   const [width, height] = useSize(ref, [320, 132]);
-  const top = Math.max(1, ...c.income.months, ...c.spending.months), base = height - 20, slot = width / 12;
+  // (where the records do not say what came in, a little interest is no answer: what went out stands alone)
+  const came = c.income.months.map((amount, i) => (c.known[i] ? amount : 0));
+  const top = Math.max(1, ...came, ...c.spending.months), base = height - 20, slot = width / 12;
   const y = (amount: number): number => base - Math.max(0, amount) / top * (base - 8);
   const over = (clientX: number): number => { const box = ref.current!.getBoundingClientRect(); return columnAt(clientX - box.left, box.width, 12); };
   const key = (event: KeyboardEvent): void => {
@@ -73,7 +75,7 @@ function YearBars({ c, year, at, onAt }: { c: ReportCurrency; year: string; at: 
         const x = slot * (i + 0.5), wide = Math.min(26, slot * 0.72), thin = Math.min(12, slot * 0.34);
         return <g key={i} class={at === i ? "is-at" : at === null ? undefined : "is-dim"}>
           <rect class="glance-slot" x={slot * i + 1} y={0} width={slot - 2} height={height} rx={8} />
-          <path class="glance-in" d={bar(x - wide / 2, wide, base, y(c.income.months[i]!))} />
+          <path class="glance-in" d={bar(x - wide / 2, wide, base, y(came[i]!))} />
           <path class="glance-out" d={bar(x - thin / 2, thin, base, y(c.spending.months[i]!))} />
           <text class="glance-day" x={x} y={height - 5} text-anchor="middle">{i + 1}</text>
         </g>;

@@ -203,7 +203,7 @@ export const FIRST = {
   monthSpent: { zh: "{month}花了", en: "Spent in {month}" },
   monthReturned: { zh: "{month}退回", en: "Back in {month}" },
   monthBack: { zh: "{month}退回的比花的多", en: "More came back than went out in {month}" },
-  monthBlind: { zh: "没有发工资那个账户的账单，还不知道收入和结余。", en: "No statement from the account you're paid into, so money in isn't known." },
+  monthBlind: { zh: "账单里没看到工资，还不知道收入和结余。", en: "No pay in these statements, so what came in isn't known yet." },
   monthNothing: { zh: "这个月还没有账。", en: "Nothing in the records for this month yet." },
   storyThen: { zh: "上个月这时", en: "this time last month" },
   storyThenSame: { zh: " {month}同期", en: "the same days of {month}" },

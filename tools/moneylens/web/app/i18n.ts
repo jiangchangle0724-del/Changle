@@ -318,7 +318,7 @@ const STRINGS = {
   reportWholeAgain: { zh: "看全年", en: "The whole year" },
   reportKept: { zh: "{when}留下了", en: "Kept in {when}" },
   reportOver: { zh: "{when}多花了", en: "Overspent in {when}" },
-  reportPart: { zh: "有几个月没有发工资那个账户的账单，就没算留下多少", en: "Some months have no statement from the account you're paid into, so what was kept isn't worked out" },
+  reportPart: { zh: "有几个月的账单里没看到工资，就没算留下多少", en: "Some months' statements show no pay, so what was kept isn't worked out" },
   reportMonths: { zh: "每个月的收入和支出，{currency}", en: "Each month's money in and out, {currency}" },
   reportTable: { zh: "整张表", en: "The whole table" },
   reportMost: { zh: "花得最多：{month}，{amount}", en: "Most spent: {month}, {amount}" },
