@@ -278,7 +278,7 @@ function Figured({ f, result, p, words, ways }: { f: AskFigure; result: Answered
 }
 
 /** Where things stand. */
-function Stands({ told, p, words, ways, accounts }: { told: Told; p: Pieces; words: Words; ways: Ways; accounts: readonly string[] }) {
+function Stands({ told, known, p, words, ways, accounts }: { told: Told; known?: Day; p: Pieces; words: Words; ways: Ways; accounts: readonly string[] }) {
   const { today, own, categoryText } = words, goTo = (place: WayTo, name: Key, at?: CalendarAt) => ({ go: () => ways.to(place, at), more: t(name) });
   /** The calendar, on the day the answer is about, or on its whole month. */
   const calendar = (day: Day, whole = false) => goTo("coming", "comingTitle", { month: monthOf(day), picked: whole ? null : day });
@@ -338,10 +338,10 @@ function Stands({ told, p, words, ways, accounts }: { told: Told; p: Pieces; wor
     case "then": {
       const go = goTo("coming", "comingTitle"), { bill, other, on, why } = told, about = p.name || p.where.replace(/^在\s*| at /, "").trim();
       if (bill && other) return <Card said={tidied(t("askBillNext", { name: about }))} figure={dayText(bill.day, today)} word {...calendar(bill.day)}
-        story={amounts(t(other.kind === "credit" ? "askFromCard" : "askFromOther", { amount: amountText(bill.amount, other.currency), name: heldName(other.name) }))} />;
-      if (other) return <Card said={t("askThenOther", { name: heldName(other.name) })} figure={other.balance === null ? t("askNotKnown") : amountText(other.balance, other.currency)} value={other.balance ?? 0} word={other.balance === null} {...goTo("worth", "worthTitle")} />;
+        story={amounts(tidied(t(other.kind === "credit" ? "askFromCard" : "askFromOther", { amount: amountText(bill.amount, other.currency), name: heldName(other.name) })))} />;
+      if (other) return <Card said={tidied(t("askThenOther", { name: heldName(other.name) }))} figure={other.balance === null ? t("askNotKnown") : amountText(other.balance, other.currency)} value={other.balance ?? 0} word={other.balance === null} {...goTo("worth", "worthTitle")} />;
       if (on > told.last) return <Card said={t("askThenFar", { day: dayText(told.last, today) })} {...go} />;
-      if (!told.thens.length) return <Card said={t("askThenNone")} {...go} />;
+      if (!told.thens.length) return <Card said={known ? t("askThenOld", { day: dayText(known, today) }) : t("askThenNone")} {...go} />;
       return <>{told.thens.map((x) => {
         const { currency, items, daily, balance } = x, money = (n: number): string => amountText(n, currency), sum = (list: readonly Item[]): number => list.reduce((n, d) => n + d.amount, 0);
         const came = sum(items.filter((d) => d.kind === "pay")), gone = sum(items.filter((d) => d.kind !== "pay")), least = Math.min(...daily);
@@ -380,7 +380,7 @@ function Stands({ told, p, words, ways, accounts }: { told: Told; p: Pieces; wor
     case "bills": case "payday": {
       const go = goTo("coming", "comingTitle"), pay = told.about === "payday", about = p.name || p.where.replace(/^在\s*| at /, "").trim();
       const open = (currency: string) => pay ? undefined : (merchant: string): void => ways.spent({ merchant, currency });
-      if (!told.ahead.length) return <Card said={pay ? t("askPayNone") : about ? tidied(t("askBillNone", { name: about })) : t("askBillsNone", { day: dayText(told.to, today) })} {...go} />;
+      if (!told.ahead.length) return <Card said={pay ? t("askPayNone") : about ? tidied(t("askBillNone", { name: about })) : t("askBillsNone", { day: dayText(told.to, today) })} story={known && t("askKnownTo", { day: dayText(known, today) })} {...go} />;
       return <>{told.ahead.map(({ currency, items }) => {
         const next = items[0]!, sum = items.reduce((n, d) => n + d.amount, 0);
         if (pay || about) return <Card key={currency} said={pay ? t("askPayNext") : tidied(t("askBillNext", { name: about }))} figure={dayText(next.day, today)} word light={pay ? "pay" : null} {...calendar(next.day)}
@@ -405,8 +405,8 @@ export function Answer({ result, accounts, words, ways }: { result: Extract<AskR
     return tidied(t("askNothing", { ...p, time: p.time || (result.when ? whenSaid(result.when, words.today) : "") }));
   };
   return <div class="ask-answer dash-arrive" ref={root}>
-    {result.status === "told" ? <Stands told={result.told} p={p} words={words} ways={ways} accounts={accounts} />
-      : result.results.length === 0 ? <Card said={none()} />
+    {result.status === "told" ? <Stands told={result.told} known={result.known} p={p} words={words} ways={ways} accounts={accounts} />
+      : result.results.length === 0 ? <Card said={none()} story={result.known && t("askKnownTo", { day: dayText(result.known, words.today) })} />
         : result.results.map((f) => <Figured key={f.currency} f={f} result={result} p={p} words={words} ways={ways} />)}
   </div>;
 }

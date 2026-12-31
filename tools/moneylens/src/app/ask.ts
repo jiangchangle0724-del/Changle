@@ -26,7 +26,7 @@ import { onceFor } from "./once";
 import { inOne, rawOf } from "./onemoney";
 import { lineMerchant } from "./overview";
 import { inCategories, queryIndex, queryLines } from "./query";
-import { allKnown, FRESH_DAYS, paidOver, reachOf, wholeBy, type Reach } from "./reach";
+import { allKnown, FRESH_DAYS, paidOver, reachOf, stoppedAt, wholeBy, type Reach } from "./reach";
 import { nextOf, seriesOf, type Known, type Series } from "./series";
 import { nearTwice, twice, type Shown } from "./transactions";
 import { before, nextDay, unitOf, type Unit, type When } from "./when";
@@ -108,11 +108,12 @@ export type Told =
   /** What the account pay lands in will have: on a day, after a bill, or on its lowest day up to one. `last`: as far as that can be told; `other`: the account the bill comes from, when it is not that one; `enough`: whether there is enough for it is what was asked. */
   | { about: "then"; why: "day" | "bill" | "enough"; on: Day; last: Day; thens: Then[]; bill?: Due | Move; enough?: boolean; other?: HomeAccount }
   | { about: "card"; ahead: { currency: string; items: Move[] }[]; owed: HomeAccount[] };
+/** `known`: the last day the records tell of, where that is why there is nothing to tell: what is asked about begins after it, or nothing has come in for two months. */
 export type AskResult =
   | { status: "unknown"; word?: string; help?: boolean }
   | { status: "ambiguous"; number: string }
-  | { status: "told"; told: Told; chips: Chip[] }
-  | { status: "answer"; intent: Intent; chips: Chip[]; income: boolean; results: AskFigure[]; when?: When };
+  | { status: "told"; told: Told; chips: Chip[]; known?: Day }
+  | { status: "answer"; intent: Intent; chips: Chip[]; income: boolean; results: AskFigure[]; when?: When; known?: Day };
 
 type Index = ReturnType<typeof queryIndex>;
 function ledger(store: Store, today: Day): Index {
@@ -378,8 +379,8 @@ function standOf(asked: Asked, store: Store, today: Day, index: Index, answer: (
   /** What is left to spend; where the home says nothing of it, why. */
   const left = (lefts: Left[], more: { cost?: { amount: number; currency: string }; daily: boolean }): AskResult => {
     if (lefts.length) return answer({ about: "left", lefts, ...more });
-    const all = leftToSpend(store, today), late = all.find(isLeft);
-    return answer({ about: "left", lefts, none: late ? { missing: "recent", through: late.through } : { missing: all.flatMap((l) => isLeft(l) ? [] : [l.missing])[0] ?? "pay" }, ...more });
+    const all = leftToSpend(store, today), late = all.find((l) => isLeft(l) || l.missing === "recent"), why = all.flatMap((l) => (isLeft(l) || l.missing === "recent" ? [] : [l.missing]))[0];
+    return answer({ about: "left", lefts, none: late && "through" in late ? { missing: "recent", through: late.through } : { missing: why ?? "pay" }, ...more });
   };
   const priced = parts.filter((p) => p.kind === "amount" && p.amount!.from !== undefined && p.amount!.from === p.amount!.to);
   const bare = rest.filter((p) => /^\d+(?:\.\d+)?$/.test(p.text)), prices = priced.length + bare.length;
@@ -460,7 +461,8 @@ export function ask(question: string, book: Store, today: Day): AskResult {
   }));
   if (!parts.length && has("help")) return { status: "unknown", help: true };
 
-  const stands = standOf(asked, store, today, index, (told) => ({ status: "told", told, chips: chips.filter((c) => c.kind !== "text") }));
+  const stopped = stoppedAt(reach, today), last = allKnown(reach, today);
+  const stands = standOf(asked, store, today, index, (told) => ({ status: "told", told, chips: chips.filter((c) => c.kind !== "text"), ...(stopped ? { known: stopped } : {}) }));
   if (stands) return stands;
 
   // ---- from here on it is about lines
@@ -547,7 +549,7 @@ export function ask(question: string, book: Store, today: Day): AskResult {
   const paid = paidOver(store, reach, { entries: index.rows.map((r) => ({ ...r.txn, currency: r.account.currency, category: r.classified.category })), kindOf: (id) => index.kinds.get(id) });
   const blind = (part = false): AskResult => ({ status: "told", told: { about: "blind", part }, chips });
   const answer = (results: AskFigure[], of: Intent = intent!, at = when): AskResult => income && !results.length && !paid(index.rows[0]?.account.currency ?? "CAD", at?.from ?? "", at?.to ?? today) ? blind()
-    : { status: "answer", intent: of, chips, income, results, ...(at ? { when: at } : {}) };
+    : { status: "answer", intent: of, chips, income, results, ...(at ? { when: at } : {}), ...(!results.length && at && at.from > last ? { known: last } : {}) };
   const each = (rows: Shown[], figure: (lines: Line[], currency: string) => AskFigure | null, list?: Part[]): AskFigure[] =>
     [...group(money(rows, list), (l) => l.currency)].flatMap(([currency, lines]) => figure(lines, currency) ?? []).filter((f) => f.ids.length);
   const made = (lines: Line[], value: number, more: Partial<AskFigure> = {}): AskFigure => ({ currency: lines[0]?.currency ?? "", value, ...evidence(lines), bars: [], ...more });

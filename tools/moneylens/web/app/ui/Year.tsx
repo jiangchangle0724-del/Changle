@@ -169,7 +169,7 @@ function Told({ story, store, lang, close }: { story: YearStory; store: Store; l
         <Said>{t("yearStart", { n: story.lines, petals: bloom.petals, worth: roundText(worth, currency) })}</Said>
       </>}
       {step === "months" && <>
-        <p class="year-small">{t("yearMonths", { n: months.length })}</p>
+        <p class="year-small">{t("yearMonths", { n: months.filter((m) => m.lines > 0).length })}</p>
         <h2 class={large(amount(whole.spending))}><Counted to={whole.spending} currency={currency} /></h2>
         <Said>{t("yearMonthsWhy")}</Said>
       </>}

@@ -10,12 +10,12 @@ import { isMinor } from "../core/money";
 import type { Value } from "../vault/records";
 import type { Store } from "../vault/sync";
 import { accounts, BOOK, bookOf } from "./ledger";
-import { usualKnown, usualOf, type Usual } from "./insightBasics";
+import { usualKnown, usualOf, usualSpan, type Usual } from "./insightBasics";
 import { rounded } from "./steps";
 import { inOne, moneyOf, oneOf, rawOf } from "./onemoney";
 import type { Changed } from "./transactions";
 
-export { usualOf, type Usual };
+export { usualOf, usualSpan, type Usual };
 
 export type Budget = { id: string; category: string; currency: string; amount: number; made: string };
 export type Progress = {

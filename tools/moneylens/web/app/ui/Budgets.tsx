@@ -1,7 +1,7 @@
 import { countUsage } from "./usage";
 // Monthly amounts, edited under their category row. Vault lifetime follows Ledger.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { budgetsOf, firstBudgets, progressOf, removeBudget, setBudget, usualOf } from "../../../src/app/budgets";
+import { budgetsOf, firstBudgets, progressOf, removeBudget, setBudget, usualOf, usualSpan } from "../../../src/app/budgets";
 import { budgetStep, rounded } from "../../../src/app/steps";
 import { inOne } from "../../../src/app/onemoney";
 import { overviewData } from "../../../src/app/overview";
@@ -14,6 +14,7 @@ import type { Store, Synced } from "../../../src/vault/sync";
 import { listed, type SharePick, type Changed } from "../../../src/app/transactions";
 import { getLang, t } from "../i18n";
 import { amountText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { monthName } from "./charts";
 import { Chevron, Swatch } from "./glyphs";
 import { Info } from "./Info";
 import { BudgetMeter, budgetSpent, budgetWords, percent, Ring } from "./meters";
@@ -106,17 +107,18 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
   const store = room && typeof room === "object" ? room.store : null;
   // (what is added up is told in one currency; what is changed is the book itself: onemoney.ts)
   const book = store && inOne(store);
-  const usual = useMemo(() => store ? usualOf(store, today) : [], [store, version, today]);
+  const [usual, span] = useMemo(() => store ? [usualOf(store, today), usualSpan(store, today)] as const : [[], null] as const, [store, version, today]);
   const { totals, recent } = useMemo(() => {
     if (!book) return { totals: {}, recent: {} };
     const first = `${monthOf(today)}-01` as Day;
-    const { entries, kindOf } = overviewData(book, { from: addMonths(today, -3), to: today, asOf: today });
+    const { entries, kindOf } = overviewData(book, { from: span ? `${span.from}-01` : addMonths(today, -3), to: today, asOf: today });
     return {
       totals: summarize(entries, kindOf, { from: first, to: today }),
       // A purchase counts even if refunded or too small for a rounded average. The average still uses complete months.
       recent: summarize(entries.filter((e) => e.amount < 0), kindOf),
     };
-  }, [book, version, today]);
+  }, [book, version, today, span]);
+  const lately = span ? t("budgetsSpan", { from: monthName(span.from), to: monthName(span.to) }) : t("budgetsLately");
   if (!store || !book) return <Shell back={back} heading="budgetsTitle">
     {room === "taken" || room === "broken" ? <Note tone="error">{t(room === "taken" ? "cacheTaken" : "roomBroken")}</Note> : <p class="hint" role="status">{t("working")}</p>}
   </Shell>;
@@ -167,7 +169,7 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
           <Swatch category={c.id} />
           <span class="budget-name">{name(c)}</span>
           <span class="budget-words">{p ? budgetWords(p) : t("budgetsSetOne")}</span>
-          {(p || average !== undefined) && <span class="budget-spent">{p ? budgetSpent(p) : t("budgetsUsual", { amount: amountText(average!, currency) })}</span>}
+          {(p || average !== undefined) && <span class="budget-spent">{p ? budgetSpent(p) : t("budgetsUsual", { lately, amount: amountText(average!, currency) })}</span>}
           {p && <BudgetMeter p={p} />}
         </button>
         {editing && <form class="budget-editor" id={panel} noValidate onSubmit={(e) => {
@@ -224,7 +226,7 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
     {offered.length > 1 && <section class="wallet-front budget-start" aria-labelledby="budget-start">
       <span class="wallet-light" aria-hidden="true" />
       <h2 class="sub" id="budget-start">{t("budgetsStart")}</h2>
-      <p>{t("budgetsStartWhy", { n: offered.length, amount: amountText(offered.reduce((sum, u) => sum + u.amount, 0), currency) })}</p>
+      <p>{t("budgetsStartWhy", { lately, n: offered.length, amount: amountText(offered.reduce((sum, u) => sum + u.amount, 0), currency) })}</p>
       <button type="button" class="btn btn-primary" onClick={() => {
         const set = offered.filter(({ category, amount }) => setBudget(store, { category, currency, amount }).ok).map((u) => u.category);
         setFailed(set.length < offered.length);
@@ -240,7 +242,7 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
     {first.length > 0 && list(first)}
     {rest.length > 0 && <>
       <button type="button" class="btn btn-quiet btn-block budget-other" aria-expanded={expanded} aria-controls={expanded ? "budget-others" : undefined} onClick={() => setOther(!expanded)}>
-        {t("budgetsOther", { n: rest.length })}<span aria-hidden="true">{expanded ? "▴" : "▾"}</span>
+        {t(span ? "budgetsOtherOld" : "budgetsOther", { n: rest.length })}<span aria-hidden="true">{expanded ? "▴" : "▾"}</span>
       </button>
       {expanded && list(rest, "budget-others")}
     </>}

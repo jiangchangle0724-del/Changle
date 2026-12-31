@@ -58,6 +58,7 @@ function tell(store: Store, year: string, today: Day): YearStory | null {
   const lines = all.filter((l) => held.get(l.account) === currency);
   const data = overviewData(store, { from: first, to: last, asOf: last }, lines.map((txn) => ({ txn, currency })));
   const months = monthsOf(data, currency, last, Number(last.slice(5, 7)), paidOver(store, reachOf(store, last), data));
+  while (months.at(-1)?.lines === 0) months.pop();
   if (lines.length < LINES || months.filter((m) => m.spending > 0).length < MONTHS) return null;
   const total = summarize(data.entries, data.kindOf)[currency]!;
   const whole: MonthSum = { month: year, spending: total.spending, income: total.income, net: total.net, lines: lines.length, shares: sharesOf(total, data.kindOf),

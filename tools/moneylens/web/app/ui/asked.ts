@@ -15,7 +15,7 @@ const zh = (): boolean => getLang() === "zh";
 /** Whether words that were typed can stand in a sentence of this page: those of the other language, or in traditional characters, are said again in its own. */
 const ours = (text: string): boolean => /\p{Script=Han}/u.test(text) === zh() && (!zh() || plainly(text) === text.toLowerCase());
 /** One space where there were several and between Chinese and figures or letters, none at the ends, and a capital to begin with. */
-export const tidied = (text: string): string => text.replace(/([a-z0-9])(?=\p{Script=Han})|(\p{Script=Han})(?=[a-z0-9$])/giu, "$& ").replace(/\s+/g, " ").replace(/ ([,.])/g, "$1").trim().replace(/^[a-z]/, (c) => c.toUpperCase());
+export const tidied = (text: string): string => text.replace(/([a-z0-9])(?=\p{Script=Han})|(\p{Script=Han})(?=[a-z0-9$])/giu, "$& ").replace(/ +/g, " ").replace(/ ([,.])/g, "$1").trim().replace(/^[a-z]/, (c) => c.toUpperCase());
 
 /** A stretch of time by its name: the month, the day, the year, "last week", or its two ends. */
 export function whenName(when: When, today: Day): string {

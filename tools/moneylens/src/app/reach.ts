@@ -66,9 +66,18 @@ export function reachOf(store: Store, today: Day, lines: readonly Txn[] = txns(s
 /** An account with a line or a statement in the last two months is in use. */
 export const inUse = (reach: Reach, today: Day): boolean => daysBetween(reach.to, today) <= IN_USE_DAYS;
 
-/** The day that every account in use is known to (chequing accounts and cards; in one currency, or in all): today, when there is none. */
+const spent = (reach: ReadonlyMap<string, Reach>, currency?: string): Reach[] => [...reach.values()].filter((r) => (currency === undefined || r.currency === currency) && r.spending && !r.excluded);
+/**
+ * Somebody is back after months away: none of the accounts money is spent from has been heard of for two, and this is
+ * the last day that any of them tells of. Null while one is in use, or where there is none.
+ */
+export function stoppedAt(reach: ReadonlyMap<string, Reach>, today: Day, currency?: string): Day | null {
+  const held = spent(reach, currency);
+  return held.some((r) => inUse(r, today)) ? null : held.map((r) => r.to).sort().at(-1) ?? null;
+}
+/** The day that every account in use is known to (chequing accounts and cards; in one currency, or in all); with none in use, where they all stopped; today, when there is none. */
 export const allKnown = (reach: ReadonlyMap<string, Reach>, today: Day, currency?: string): Day =>
-  [...reach.values()].filter((r) => (currency === undefined || r.currency === currency) && r.spending && !r.excluded && inUse(r, today)).map((r) => r.seen).sort()[0] ?? today;
+  spent(reach, currency).filter((r) => inUse(r, today)).map((r) => r.seen).sort()[0] ?? stoppedAt(reach, today, currency) ?? today;
 /** Whether a month that is over is in the records to its end, when they go as far as `known`. */
 export const wholeBy = (month: string, known: Day): boolean => addDays(addMonths(`${month}-01`, 1), -1 - FRESH_DAYS) <= known;
 
