@@ -52,5 +52,65 @@
     "take": {"outfit": "club", "dance": "itsme5", "fps": 24, "blinks": [1.2, 3.1, 5.4, 7.2], "smile": 0.3, "wide": 0.08},
     "look": {"eye": 1.08},
     "wears": "club"
+  },
+  "idol": {
+    "take": {"outfit": "club", "dance": "own-idol", "fps": 24, "secs": 54.83333333, "skirt": {"keep": 110, "air": 1.0}, "blinks": [1.4, 3.9, 6.1, 9.0, 11.7, 14.6, 16.2, 19.4, 22.3, 25.0, 27.9, 30.1, 33.4, 36.2, 38.8, 41.0, 44.1, 46.9, 49.2, 52.3], "smile": 0.34, "wide": 0.08},
+    "look": {"eye": 1.08, "least": 10},
+    "samples": 10,
+    "wears": "club",
+    "parts": 4
+  },
+  "sway": {
+    "take": {"outfit": "party", "dance": "own-sway", "fps": 24, "secs": 19.16666667, "skirt": {"keep": 60, "air": 1.0}, "blinks": [1.1, 3.6, 6.0, 8.9, 11.2, 14.1, 16.8], "smile": 0.5, "wide": 0.08, "heed": 0.3},
+    "look": {"eye": 1.08, "least": 10},
+    "samples": 10,
+    "wears": "party",
+    "parts": 2
+  },
+  "idolb": {
+    "take": {"outfit": "club", "dance": "own-idolb", "fps": 24, "secs": 27.41666667, "skirt": {"keep": 110, "air": 1.0}, "blinks": [0.9, 3.3, 5.2, 8.4, 10.7, 13.1, 15.4, 18.6, 20.9, 23.8, 26.1], "smile": 0.34, "wide": 0.08},
+    "look": {"eye": 1.08, "least": 10},
+    "samples": 10,
+    "wears": "club",
+    "parts": 2
+  },
+  "silly": {
+    "take": {"outfit": "party", "dance": "own-silly", "fps": 24, "secs": 18.41666667, "skirt": {"keep": 60, "air": 1.0}, "blinks": [1.3, 3.8, 5.9, 8.6, 11.8, 14.0, 16.9], "smile": 0.6, "wide": 0.08, "heed": 0.3},
+    "look": {"eye": 1.08, "least": 10},
+    "samples": 10,
+    "wears": "party",
+    "parts": 2
+  },
+  "cool": {
+    "take": {"outfit": "club", "dance": "own-cool", "fps": 24, "secs": 13.04166667, "skirt": {"keep": 110, "air": 1.0}, "blinks": [1.0, 3.7, 5.8, 8.9, 11.4], "smile": 0.35, "wide": 0.08, "heed": 0.35},
+    "look": {"eye": 1.08, "least": 10},
+    "samples": 10,
+    "wears": "club",
+    "parts": 1
+  },
+  "sway-qipao": {
+    "take": {"outfit": "qipao", "dance": "own-sway", "fps": 24, "secs": 19.16666667, "blinks": [1.1, 3.6, 6.0, 8.9, 11.2, 14.1, 16.8], "smile": 0.5, "wide": 0.08, "heed": 0.3, "skirt": {"keep": 40, "air": 1.0}},
+    "look": {"eye": 1.08, "least": 10},
+    "samples": 10,
+    "wears": "qipao",
+    "parts": 2,
+    "as": "sway"
+  },
+  "silly-qipao": {
+    "take": {"outfit": "qipao", "dance": "own-silly", "fps": 24, "secs": 18.41666667, "blinks": [1.3, 3.8, 5.9, 8.6, 11.8, 14.0, 16.9], "smile": 0.6, "wide": 0.08, "heed": 0.3, "skirt": {"keep": 40, "air": 1.0}},
+    "look": {"eye": 1.08, "least": 10},
+    "samples": 10,
+    "wears": "qipao",
+    "parts": 2,
+    "as": "silly"
+  },
+  "sway-cloud": {
+    "take": {"outfit": "cloud", "dance": "own-sway", "fps": 24, "secs": 19.16666667, "blinks": [1.1, 3.6, 6.0, 8.9, 11.2, 14.1, 16.8], "smile": 0.4, "wide": 0.08, "heed": 0.3},
+    "look": {"eye": 1.08, "least": 10},
+    "samples": 10,
+    "wears": "cloud",
+    "parts": 2,
+    "as": "sway",
+    "grade": {"q": 82}
   }
 }

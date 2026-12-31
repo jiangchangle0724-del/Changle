@@ -54,8 +54,9 @@ describe("the real steps", () => {
   it("hands never jump, and the end of a move runs into its start", () => {
     const bad: string[] = [];
     const ids = [...new Set([...animatedMoves(), ...Object.keys(SONG_ANIMS), ...Object.keys(PARTY_ANIMS), ...Object.keys(NY_ANIMS), ...Object.keys(EXERCISE_ANIMS), ...Object.keys(HUAGU_ANIMS)])];
-    // (the exercise's first eights lead into one another, from the arms down to the arms up: never danced twice over)
-    const once = new Set(["gb-ready-1", "gb-ready-2"]);
+    // (the exercise's first eights lead into one another, from the arms down to the arms up: never danced twice over;
+    // nor is a figure that goes on from the one before it, the feet still apart)
+    const once = new Set(["gb-ready-1", "gb-ready-2", ...ids.filter((id) => moveAnim(id)?.joins)]);
     for (const id of ids) {
       let was = poseOf(move(id), 0, 0);
       let worst = 0;

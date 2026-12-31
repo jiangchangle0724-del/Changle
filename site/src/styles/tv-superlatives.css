@@ -140,10 +140,12 @@
 .aw.is-tv .aw-env-body {
   width: 520px;
 }
+/* (as wide as there is up to the envelope: a long name goes on two lines, and not in under it) */
 .tvs-host {
   position: absolute;
-  left: 150px;
+  left: 100px;
   bottom: 132px;
+  width: 420px;
   z-index: 3;
   display: flex;
   flex-direction: column;
@@ -166,6 +168,9 @@
 }
 .tvs-host strong {
   font: 800 52px / 1.1 var(--font-display);
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 /* the title hangs over there meanwhile: the card comes up as high as it likes */

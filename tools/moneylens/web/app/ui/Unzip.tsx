@@ -34,8 +34,8 @@ export async function unzipped(files: readonly File[], here: () => boolean, ask:
   return out;
 }
 
-/** The question itself. `give`: the password as typed, or null to leave this file out. */
-export function Locked({ name, wrong, tries, give }: { name: string; wrong: boolean; /** how many were given so far */ tries: number; give: (password: string | null) => void }) {
+/** The question itself, of a zip or of a PDF. `give`: the password as typed, or null to leave this file out. */
+export function Locked({ name, pdf, wrong, tries, give }: { name: string; pdf?: boolean; wrong: boolean; /** how many were given so far */ tries: number; give: (password: string | null) => void }) {
   const input = useRef<HTMLInputElement>(null), [empty, setEmpty] = useState(false), said = wrong || empty;
   useEffect(() => { setEmpty(false); input.current?.focus(); input.current?.select(); }, [tries]);
   return <form class="panel" onSubmit={(e) => {
@@ -45,9 +45,9 @@ export function Locked({ name, wrong, tries, give }: { name: string; wrong: bool
     if (password) give(password);
     else setEmpty(true), input.current!.focus();
   }}>
-    <h2 class="sub">{t("unzipTitle")}</h2>
+    <h2 class="sub">{t(pdf ? "pdfLockTitle" : "unzipTitle")}</h2>
     <p class="facts"><span>{name}</span></p>
-    <p class="hint" id="unzip-lead">{t("unzipLead")}</p>
+    <p class="hint" id="unzip-lead">{t(pdf ? "pdfLockLead" : "unzipLead")}</p>
     <div class="field">
       <label class="field-label" for="unzip-password">{t("unzipPassword")}</label>
       <input ref={input} id="unzip-password" name="unzip-password" autoComplete="off" autoCapitalize="off" autoCorrect="off" spellcheck={false} enterkeyhint="go" maxLength={99}

@@ -308,7 +308,7 @@ export function useWide(from: 900 | 1200 = 900): boolean {
   return wide;
 }
 
-type Place = "home" | "shops" | "cart" | "me";
+export type Place = "home" | "shops" | "cart" | "me";
 export const TabBar = ({ at }: { at: Place }) => <Places at={at} class="tabbar" />;
 /** `at`: the one that's open, if any. */
 function Places({ at, class: kind }: { at?: Place; class: "tabbar" | "bar-places" }) {
@@ -424,6 +424,23 @@ export function Skeleton() {
       <span class="ghost-card" />
     </div>
   );
+}
+
+/** A token as the stylesheet has it (an easing, a corner). */
+export const token = (name: string): string => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+/** …a duration, in ms. (The built stylesheet writes 400ms as .4s: read as a bare number, a motion was over before its second frame.) */
+export function ms(name: string): number {
+  const said = token(name);
+  const n = parseFloat(said);
+  return !Number.isFinite(n) ? 300 : said.endsWith("ms") ? n : n * 1000;
+}
+
+/** What marks the lit one in a row (a line under it, a dark pill behind it) goes to it: it slides there from the last one, and it's simply there at first (and while a page gone back to is still finding its place). */
+export function inkTo(ink: HTMLElement | null, on: HTMLElement) {
+  if (!ink) return;
+  ink.style.setProperty("--ink-x", `${on.offsetLeft}px`);
+  ink.style.setProperty("--ink-w", `${on.offsetWidth}px`);
+  if (ink.dataset.slides === undefined) setTimeout(() => void (ink.dataset.slides = ""), 400);
 }
 
 /**

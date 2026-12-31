@@ -782,7 +782,7 @@ try {
   const readers = await readerStarts;
   assert.match(new URL(readers.url()).pathname, /^\/assets\/reader-[A-Za-z0-9]+\.js$/);
   const readerEnds = new Promise<"ended">((resolve) => readers.once("close", () => resolve("ended")));
-  await page.getByText("这不像导出的账单。网页和老式的 .xls 表格读不了。", { exact: true }).waitFor();
+  await page.getByText("这不像导出的账单，里面没有能读的交易。", { exact: true }).waitFor();
   await page.getByRole("button", { name: "换一个文件" }).waitFor();
   // and a file past the readers' limit, before a byte of it is read
   await page.setInputFiles("#statement-file", { name: "video.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(10 * 1024 * 1024 + 1) });
@@ -4453,10 +4453,18 @@ try {
         text("Previous balance", 50, 110), ending(`$${before}.00`, 300, 110), text("Purchases", 50, 124), ending("$30.00", 300, 124), text("New balance", 50, 138), ending(`$${before + 30}.00`, 300, 138),
         text("Date", 50, 180), text("Description", 150, 180), ending("Amount ($)", 400, 180),
         text(inWords(first), 50, 196), text("PEARBELL GROCER", 150, 196), ending("18.00", 400, 196), text(inWords(mid), 50, 210), text("DUSKFOG COFFEE", 150, 210), ending("12.00", 400, 210),
-      ] }])) };
+      ] }], "fern0612")) };
     });
     await demo.getByRole("button", { name: "导入账单", exact: true }).click();
     await demo.setInputFiles("#statement-file", months.filter((_, i) => i !== 2));
+    // (each has a password, the same one, as a bank that sends them by email does: it is asked for once)
+    await demo.getByRole("heading", { name: "这份 PDF 要密码", exact: true }).waitFor();
+    await demo.locator("#unzip-password").fill("fern");
+    await demo.keyboard.press("Enter");
+    await demo.getByText("密码不对。对着那条消息再输一次。", { exact: true }).waitFor();
+    await screen(demo, "import-pdf-password-zh");
+    await demo.locator("#unzip-password").fill("fern0612 ");
+    await demo.keyboard.press("Enter");
     await demo.getByRole("heading", { name: "4 份账单", exact: true }).waitFor();
     await demo.locator(".import-go").getByRole("button", { name: /^一起存进保险库/ }).click();
     await demo.getByRole("heading", { name: "存好了", exact: true }).waitFor();

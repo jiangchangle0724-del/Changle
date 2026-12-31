@@ -3,7 +3,7 @@ table is a 团子 in their own colour, in a few moods.
 
     python rogue.py A 2 camera …      these cards (a rank, or a way's id)
     python rogue.py cards             all of them
-    python rogue.py seats             everyone's 团子, 15 colours, every mood
+    python rogue.py seats             everyone's 团子, 20 colours, every mood
     python rogue.py garden            the three gardens' own pictures
     python rogue.py crown             last deck's king's crown
     python rogue.py pass              the bathroom pass by itself (抢票)
@@ -517,7 +517,7 @@ def snatch():
 
 # ---------------------------------------------------------------- everyone at the table
 # the site's own faces' colours, in their order (AV_COLORS in src/account/Avatar.tsx)
-COLORS = ["#b072ff", "#4be38f", "#ffb82e", "#31b9ff", "#ff5fa2", "#b6e83a", "#ff6b5e", "#8c86ff", "#2ed3d9", "#ff8c42", "#e765f0", "#5b9bff", "#f5df3b", "#22d3a6", "#ff9cc5"]
+COLORS = ["#b072ff", "#4be38f", "#ffb82e", "#31b9ff", "#ff5fa2", "#b6e83a", "#ff6b5e", "#8c86ff", "#2ed3d9", "#ff8c42", "#e765f0", "#5b9bff", "#f5df3b", "#22d3a6", "#ff9cc5", "#f6f2ff", "#c07a3a", "#2fb53c", "#b9c6f6", "#2a9797"]
 DOWN = [[(-0.55, -0.04, 0.50), (-0.74, -0.14, 0.38), (-0.70, -0.30, 0.22)], [(0.55, -0.04, 0.50), (0.74, -0.14, 0.38), (0.70, -0.30, 0.22)]]
 UP = [[(-0.55, 0, 0.66), (-0.82, -0.02, 0.88), (-0.82, -0.04, 1.20)], [(0.55, 0, 0.66), (0.82, -0.02, 0.88), (0.82, -0.04, 1.20)]]
 SEATS = {

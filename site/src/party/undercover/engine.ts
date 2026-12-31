@@ -66,10 +66,10 @@ type Puppet = {
   /** a look stolen at somebody, instead of where everyone looks */
   glance: string | null;
   /** what was last written, so nothing is written twice */
-  shown: Record<"t" | "k" | "s" | "f" | "z" | "l" | "e" | "al" | "ar" | "o", string>;
+  shown: Record<"t" | "k" | "s" | "f" | "z" | "l" | "e" | "al" | "ar" | "o" | "mid", string>;
   bias: number;
 };
-const NOTHING = { t: "", k: "", s: "", f: "", z: "", l: "", e: "", al: "", ar: "", o: "" };
+const NOTHING = { t: "", k: "", s: "", f: "", z: "", l: "", e: "", al: "", ar: "", o: "", mid: "" };
 
 type Turn =
   | { kind: "rest" }
@@ -211,7 +211,8 @@ export class StageEngine {
       this.vars.style.setProperty("--uc-cx", `${this.room.cx.toFixed(1)}px`);
       this.vars.style.setProperty("--uc-cy", `${this.room.cy.toFixed(1)}px`);
       this.vars.style.setProperty("--uc-name", `${name.toFixed(0)}px`);
-      this.vars.toggleAttribute("data-tight", name < 60);
+      // (a TV's words are bigger, and so is what they need)
+      this.vars.toggleAttribute("data-tight", name < (this.room.wide ? 92 : 60));
       // the room behind is drawn 3.1 rings wide (tall screens) or 5.2 (wide ones): bigger when that isn't enough
       const { R, cx, cy, wide } = this.room;
       const half = Math.max(cx, this.frame.w - cx);
@@ -625,6 +626,12 @@ export class StageEngine {
     if (p.shown.k !== nt) {
       p.shown.k = nt;
       el.name.style.transform = nt;
+    }
+    // (whoever stands in the middle has nobody's name beside theirs)
+    const mid = p.id === (this.shot.kind === "close" ? this.shot.id : this.shot.kind === "ring" ? this.shot.centre : null) ? "1" : "";
+    if (p.shown.mid !== mid) {
+      p.shown.mid = mid;
+      el.name.toggleAttribute("data-mid", !!mid);
     }
     // how big they are here, for what hangs over the head and for the part a thumb can press
     const su = (Math.round(s / 2) * 2).toFixed(0);

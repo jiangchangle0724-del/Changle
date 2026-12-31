@@ -43,7 +43,8 @@ function RingOf({ v, seat, name, sound }: { v: PassView; seat: (pid: string) => 
   const { tx } = useLang();
   const n = v.order.length;
   const small = n > 9;
-  const face = small ? 70 : 92;
+  const crowd = n > 14;
+  const face = crowd ? 58 : small ? 70 : 92;
   const was = useRef(v.step);
   useEffect(() => {
     if (was.current === v.step) return;
@@ -64,7 +65,7 @@ function RingOf({ v, seat, name, sound }: { v: PassView; seat: (pid: string) => 
           : tx("画自己挑的词，不能写字", "Draw your word. No letters")
         : tx("看上一个人的画，写下来", "Look at the last person's drawing, and write it down");
   return (
-    <div className="tvps-table" data-small={small ? "" : undefined} style={{ "--face": `${face}px` } as CSSProperties}>
+    <div className="tvps-table" data-small={small ? "" : undefined} data-crowd={crowd ? "" : undefined} style={{ "--face": `${face}px` } as CSSProperties}>
       <i className="tvps-oval" />
       {v.phase !== "word" &&
         v.order.map((_, book) => {
@@ -73,7 +74,7 @@ function RingOf({ v, seat, name, sound }: { v: PassView; seat: (pid: string) => 
           const on = v.done.includes(v.order[(book + v.step) % n]);
           return (
             <span key={book} className="tvps-pane" data-on={on ? "" : undefined} style={{ transform: `translate(${(x * 0.75).toFixed(1)}px, ${(y * 0.6).toFixed(1)}px)`, transitionDelay: `${(book % 5) * 45}ms` }}>
-              {on ? <Check size={small ? 30 : 40} strokeWidth={3.2} /> : <Pencil size={small ? 26 : 34} strokeWidth={2.2} />}
+              {on ? <Check size={crowd ? 24 : small ? 30 : 40} strokeWidth={3.2} /> : <Pencil size={crowd ? 20 : small ? 26 : 34} strokeWidth={2.2} />}
             </span>
           );
         })}

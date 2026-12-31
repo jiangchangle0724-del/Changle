@@ -2,6 +2,7 @@
 
     python undercover.py all                 every picture, into site/public/art/undercover/v1
     python undercover.py skins wear          some of them
+    python undercover.py skins:15 arms:15    the bodies and arms of the colours from this one on
     python undercover.py --draft wear        small and quick, into scripts/art/out/uc only
 
 They are laid over each other in the page (site/src/party/undercover/), so what stands where is
@@ -22,7 +23,7 @@ from models import INK, W, fedora, headphones, sd_box, sd_cap, sd_ell, sdf_mesh,
 OUT = os.path.join(HERE, "out", "uc")
 ART = os.path.join(HERE, "../../public/art/undercover/v1")
 # SEAT_COLORS of src/shared/looks.ts, in its order
-COLORS = ["#b072ff", "#4be38f", "#ffb82e", "#31b9ff", "#ff5fa2", "#b6e83a", "#ff6b5e", "#8c86ff", "#2ed3d9", "#ff8c42", "#e765f0", "#5b9bff", "#f5df3b", "#22d3a6", "#ff9cc5"]
+COLORS = ["#b072ff", "#4be38f", "#ffb82e", "#31b9ff", "#ff5fa2", "#b6e83a", "#ff6b5e", "#8c86ff", "#2ed3d9", "#ff8c42", "#e765f0", "#5b9bff", "#f5df3b", "#22d3a6", "#ff9cc5", "#f6f2ff", "#c07a3a", "#2fb53c", "#b9c6f6", "#2a9797"]
 PITCH = 24
 FRAME, MID = 1.62, 0.56
 WEAR_FRAME, WEAR_MID = 2.40, 0.98
@@ -117,23 +118,23 @@ def skin_of(c):
     return mat("skin", c, rough=0.34, coat=0.55, sss=0.0 if c == "#000000" else 0.18)
 
 
-def skins():
+def skins(since=0):
     for lit, light_it in (("lit", lamp_light), ("dim", dark_light)):
         got = []
         for c in (WHITE, "#000000"):
             reset(); light_it(); body(skin_of(c)); camera(PITCH, FRAME, (0, 0, MID)); got.append(shot(f"skin-{lit}-{'w' if c == WHITE else 'k'}", 480, 96))
         for i, c in enumerate(COLORS):
-            save(tint(*got, c), f"skin/{i}-{lit}", 400 if not draft else 200)
+            if i >= since: save(tint(*got, c), f"skin/{i}-{lit}", 400 if not draft else 200)
 
 
-def arms(moods=False):
+def arms(moods=False, since=0):
     """one arm hanging from its shoulder; the page turns it. ARM units tall, the shoulder ARM_TOP down from its top edge"""
     got = []
     for c in (WHITE, "#000000"):
         reset(); lamp_light(); m = skin_of(c); tube([(0, 0, 0.98), (0, 0, 0.62)], 0.100, m); camera(0, 0.66, (0, 0, 0.80)); got.append(shot(f"arm-{'w' if c == WHITE else 'k'}", 260, 64))
     # (and in the colours a mood turns them, feels.py's: src/online/table/Felt.tsx has the rest of them)
     felt = {"rage": "#e3122c", "rich": "#ffc62e", "frozen": "#8fd8ff", "stone": "#86849a", "ghost": "#e9e4ff"}
-    for i, c in felt.items() if moods else enumerate(COLORS):
+    for i, c in felt.items() if moods else [*enumerate(COLORS)][since:]:
         im = tint(*got, c)
         k = im.width / 0.66
         im = im.crop((round(im.width / 2 - 0.12 * k), 0, round(im.width / 2 + 0.12 * k), im.height))
@@ -471,5 +472,6 @@ if __name__ == "__main__":
     for n in list(JOBS) if "all" in names else names:
         t = time.time()
         if n in WEAR: wear([n])
+        elif ":" in n: {"skins": lambda k: skins(k), "arms": lambda k: arms(since=k)}[n.split(":")[0]](int(n.split(":")[1]))
         else: JOBS[n]()
         print("drew", n, round(time.time() - t), "s", flush=True)

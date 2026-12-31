@@ -47,6 +47,6 @@ export const meterAt = (x: Meter, now: number) => x.m * Math.exp(-Math.max(0, no
 /** `n` more throws into it. */
 export const meterAdd = (x: Meter, n: number, now: number): Meter => ({ m: meterAt(x, now) + n, at: now });
 /** How much fills it, for so many players with their phones on. */
-export const fillOf = (players: number) => BOIL.base + BOIL.each * Math.max(0, Math.min(15, players) - 1);
+export const fillOf = (players: number) => BOIL.base + BOIL.each * Math.max(0, Math.min(20, players) - 1);
 /** Whether the meter rests: just after the last one. */
 export const resting = (last: number, now: number) => last > 0 && now - last < BOIL.restMs;

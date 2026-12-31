@@ -11,7 +11,6 @@ import {
   FIRE_SAYS,
   THROWS,
   REACTIONS,
-  seatsAt,
   type Action,
   type ErrorCode,
   type Fx,
@@ -28,7 +27,7 @@ import { maskDanmu } from "../dj/danmu";
 import { midnightOk } from "../dj/midnight";
 import { EVE_STEPS, EVE_TOLD_MS, eveKey, eveView, FILM_MOST, isNye, LAMP_CHARS, lampCut, STEP_IN_MS, stepAfter, TEST_IN_MS, type EveData, type EveHas, type EveStep } from "../eve";
 import { SFX, SFX_TIMES } from "../dj/sfx";
-import { freeColor, isHat, seedColor, type Hat } from "../looks";
+import { freeColor, isHat, SEAT_COLORS, seedColor, type Hat } from "../looks";
 import { FEELS, LOUD, READY, STYLES, VOICED, type Feel } from "../loud";
 import { clean, intIn, num, t, type Api, type GameDef } from "./api";
 import { GAMES } from "./games";
@@ -227,11 +226,6 @@ export class RoomEngine {
     if (d.game && !GAMES[d.game.id as GameId]) d.game = null;
   }
 
-  /** How many may sit down, with what is on the table or at its front. */
-  private get chairs() {
-    return seatsAt(this.d.game?.id ?? ONLINE_GAMES[this.d.front]);
-  }
-
   /** The colours of everyone at the table but this one. */
   private colorsBut(pid: string) {
     return this.d.seats.flatMap((s) => (s.id !== pid && s.c !== undefined ? [s.c] : []));
@@ -296,12 +290,12 @@ export class RoomEngine {
     let seat = d.seats.find((s) => s.id === pid);
     let back = false;
     if (!seat) {
-      if (d.seats.length >= this.chairs) return "full";
+      if (d.seats.length >= MAX_SEATS) return "full";
       seat = { id: pid, name: uniqueName(d.seats, pid, name), on: true, at: now };
       this.playing = true;
       if (who) Object.assign(seat, { uid: who.uid, av: who.av, ac: who.ac, fg: who.fg ?? 0, fr: who.fr });
       // the colour this phone wore last time, or its account's, if nobody here has it
-      seat.c = freeColor(this.colorsBut(pid), intIn(look?.c, 0, 14) ?? who?.ac ?? seedColor(pid));
+      seat.c = freeColor(this.colorsBut(pid), intIn(look?.c, 0, SEAT_COLORS.length - 1) ?? who?.ac ?? seedColor(pid));
       if (isHat(look?.h)) seat.h = look.h;
       d.seats.push(seat);
       // (someone who left and sits down again may have taken another chair)
@@ -637,7 +631,7 @@ export class RoomEngine {
       }
       case "look": {
         // a colour someone else has stays theirs
-        const c = a.c === undefined ? null : intIn(a.c, 0, 14);
+        const c = a.c === undefined ? null : intIn(a.c, 0, SEAT_COLORS.length - 1);
         if (c !== null && !this.colorsBut(pid).includes(c)) seat.c = c;
         if (a.h === null) delete seat.h;
         else if (isHat(a.h)) seat.h = a.h;
@@ -1131,15 +1125,38 @@ export class RoomEngine {
   /* ---------------- views ---------------- */
 
   view(pid: string): RoomView {
+    return { ...this.common(), ...this.own(pid) };
+  }
+
+  /**
+   * How the table looks to each of them, as JSON. With twenty phones and a big screen what they all see alike (the seats,
+   * most of it) is worked out and put into words once, not twenty-one times.
+   */
+  views(): (pid: string) => string {
+    const all = JSON.stringify(this.common()).slice(1);
+    const api = this.api();
+    return (pid) => `${JSON.stringify(this.own(pid, api)).slice(0, -1)},${all}`;
+  }
+
+  /** What is one phone's alone: its game. */
+  private own(pid: string, api = this.api()): Pick<RoomView, "you" | "game" | "eve"> {
     const d = this.d;
     const gd = this.gameDef();
     // a big screen has no seat: every game's view is drawn for one id, and a watcher's id is
     // nobody's, so it sees what the table sees and no one's secrets (each game's view keeps a
     // phone's own word, token, hand or pick to that phone)
-    const detail = !!gd && !!d.game;
+    return {
+      you: pid,
+      game: gd && d.game ? gd.def.view(d.game.s, pid, api) : null,
+      ...(d.eve && eveKey(this.h.now(), this.h.anyDay) ? { eve: eveView(d.eve, pid) } : {}),
+    };
+  }
+
+  /** What everybody at the table sees alike. */
+  private common(): Omit<RoomView, "you" | "game" | "eve"> {
+    const d = this.d;
     return {
       code: d.code,
-      you: pid,
       host: d.host,
       seats: d.seats.map((s) => ({
         ...(s.uid ? { id: s.id, name: s.name, on: s.on, uid: s.uid, av: s.av ?? 0, ac: s.ac ?? 0, fg: s.fg ?? 0, ...(s.fr ? { fr: s.fr } : {}) } : { id: s.id, name: s.name, on: s.on }),
@@ -1152,12 +1169,10 @@ export class RoomEngine {
       penalty: d.penalty,
       front: d.front,
       ...(d.placed && this.players().every((s) => d.placed!.includes(s.id)) ? { placed: true } : {}),
-      game: detail && gd && d.game ? gd.def.view(d.game.s, pid, this.api()) : null,
       playing: d.game?.id ?? null,
       screens: d.screens ?? 0,
       ...(d.mute ? { mute: true } : {}),
       ...(d.hush ? { hush: true } : {}),
-      ...(d.eve && eveKey(this.h.now(), this.h.anyDay) ? { eve: eveView(d.eve, pid) } : {}),
       // (only the lobby shows it, and a game sends views many times a minute)
       ...(!d.game && d.night?.games.length ? { night: this.nightView(d.night) } : {}),
       v: d.v,
@@ -1190,7 +1205,7 @@ export class RoomEngine {
       online: this.onlineCount(),
       host: hostSeat?.name ?? "",
       game: d.game?.id ?? null,
-      full: d.seats.length >= this.chairs,
+      full: d.seats.length >= MAX_SEATS,
       screens: d.screens ?? 0,
       ...(this.gameDef()?.def.out ? { out: this.h.now() - d.touched } : {}),
       table: d.seats.map((s) => ({ c: s.c ?? 0, on: s.on, ...(s.h ? { h: s.h } : {}), ...(s.id === d.host ? { host: true } : {}) })),

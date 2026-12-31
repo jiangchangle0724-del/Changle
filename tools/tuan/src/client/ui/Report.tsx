@@ -14,11 +14,11 @@ import { UNITS, type KeptSource, type Unit } from "../../engine/types";
 import { getMyReport } from "../api";
 import { amountOf, getLang, minuteText, t, unitName, type Key } from "../i18n";
 import { saveCsv } from "../save";
-import { money, Skeleton, Toast, useLang, useTitle } from "./common";
+import { money, ms, Skeleton, Toast, useLang, useTitle } from "./common";
 import { floorWord, timesText, timesWord } from "./Desk";
 import { EarnedCard, stayed, useCosts } from "./Earned";
 import { IconDownload } from "./icons-my";
-import { BackLink, useMerchant, onReturn, TroublePanel } from "./My";
+import { BackLink, ShopName, useMerchant, onReturn, TroublePanel } from "./My";
 
 const BYS: readonly ReportBy[] = ["day", "week", "month"];
 const BY_WORDS: Record<ReportBy, Key> = { day: "reportByDay", week: "reportByWeek", month: "reportByMonth" };
@@ -42,11 +42,12 @@ function useCounted(value: number): number {
       return;
     }
     // (as long as the page's emphasis, twice over)
-    const ms = 2 * (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--dur-emphasis")) || 400);
-    const start = performance.now();
+    const span = 2 * ms("--dur-emphasis");
+    // (timed by the frames' own clock: that can stand before now, and a sum counted from before it began was millions below zero)
+    let start: number | undefined;
     const was = from.current;
     let frame = requestAnimationFrame(function step(now) {
-      const p = Math.min(1, (now - start) / ms);
+      const p = Math.min(1, Math.max(0, now - (start ??= now)) / span);
       setShown(Math.round(was + (value - was) * (1 - (1 - p) ** 3)));
       if (p < 1) frame = requestAnimationFrame(step);
     });
@@ -98,7 +99,7 @@ export function Report({ slug }: { slug: string }) {
         <BackLink or={`${BASE}/my/shop`} />
       </header>
       <section class="hero">
-        {page && <p class="shop-name">{page.name}</p>}
+        <ShopName slug={slug} name={page?.name} none={!!trouble} />
         <h1>{t("reportTitle")}</h1>
         <p>{t("reportLead")}</p>
         {page?.demo && <p class="hint">{t("reportDemo")}</p>}

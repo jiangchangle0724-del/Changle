@@ -99,6 +99,7 @@ test("a PDF past the limits, or not readable, is refused (IMP-4, T-11)", async (
   // one that needs a password
   const locked: PdfLib = { getDocument: () => ({ promise: Promise.reject(Object.assign(new Error("No password given"), { name: "PasswordException" })), destroy: async () => {} }) };
   assert.deepEqual(await pdfPages(locked, one), { ok: false, error: "locked" });
+  assert.deepEqual(await pdfPages(locked, one, {}, "fern"), { ok: false, error: "locked", wrong: true });
   // a scan has pages and no text
   assert.equal(await error(makePdf([{ runs: [] }, { runs: [] }])), "no-text");
   // not a PDF inside, or cut short
@@ -128,3 +129,12 @@ test("a run of text longer than any line of a statement is cut before it leaves 
   assert.deepEqual(read.pages[0]!.runs.map((run) => run.text.length), [MAX_RUN_CHARS, 4]);
 });
 
+test("a statement with a password opens with it, and with no other", async () => {
+  const pages = [{ runs: [{ text: "Willow Savings", x: 72, y: 72 }, { text: "$1,204.17", x: 300, y: 90 }] }], shut = makePdf(pages, "fern0612");
+  assert.ok(!Buffer.from(shut).includes("Willow"), "what it says is not in it as it stands");
+  assert.deepEqual(await pdfPages(lib, shut), { ok: false, error: "locked" });
+  assert.deepEqual(await pdfPages(lib, shut, {}, "fern"), { ok: false, error: "locked", wrong: true });
+  assert.deepEqual(await pdfPages(lib, shut, {}, "fern0612"), await pdfPages(lib, makePdf(pages)));
+  // (one that anyone may open, and only its maker may change, asks for nothing)
+  assert.deepEqual(await pdfPages(lib, makePdf(pages, "")), await pdfPages(lib, makePdf(pages)));
+});

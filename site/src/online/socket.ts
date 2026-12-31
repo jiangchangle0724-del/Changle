@@ -157,10 +157,10 @@ export class RoomSocket {
     // signed in? the table learns who you are (face, history) from the session, never from the name
     const auth = sessionToken() || undefined;
     if (this.as.screen) {
-      ws.send(JSON.stringify({ t: "hello", pid: this.pid, name: "", create: this.create, screen: true, game: this.as.game } satisfies ClientMsg));
+      ws.send(JSON.stringify({ t: "hello", pid: this.pid, name: "", create: this.create, screen: true, game: this.as.game, many: true } satisfies ClientMsg));
       return;
     }
-    ws.send(JSON.stringify({ t: "hello", pid: this.pid, name: this.name, create: this.create, auth, key: phoneKey() || undefined, look: lookOf() } satisfies ClientMsg));
+    ws.send(JSON.stringify({ t: "hello", pid: this.pid, name: this.name, create: this.create, auth, key: phoneKey() || undefined, look: lookOf(), many: true } satisfies ClientMsg));
   }
 
   /** Try again right away (after "opened elsewhere", or a tap on the banner). */
@@ -248,12 +248,17 @@ export class RoomSocket {
         this.h.onBytes?.(e.data);
         return;
       }
-      let msg: ServerMsg;
+      let said: ServerMsg | ServerMsg[];
       try {
-        msg = JSON.parse(String(e.data)) as ServerMsg;
+        said = JSON.parse(String(e.data)) as ServerMsg | ServerMsg[];
       } catch {
         return;
       }
+      // (at a big table what comes thick and fast comes several at once: worker/index.ts, `tell`)
+      if (!Array.isArray(said)) take(said);
+      else for (const msg of said) if (this.ws === ws) take(msg);
+    };
+    const take = (msg: ServerMsg) => {
       if (msg.t === "pong") {
         const rtt = Date.now() - msg.c;
         this.bestRtt *= 1.15; // let a better path win later

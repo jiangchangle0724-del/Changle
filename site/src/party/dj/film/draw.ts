@@ -28,15 +28,26 @@ vec4 her( sampler2D t, vec2 p ) {
   const float dust = 3. / 255.; c = max( c - dust, 0. ) / ( 1. - dust ); r = max( r - dust, 0. ) / ( 1. - dust ); w = clamp( ( w - 2. * dust ) / ( 1. - 3. * dust ), 0., 1. );
   vec3 l = r * mix( left, right, smoothstep( .36, .64, p.x ) ) * ( 1. + .35 * lift ); return vec4( 1. - ( 1. - c ) * ( 1. - min( l, .98 ) ), w );
 }
-// how far what's at p goes till the next frame (in frames' widths and heights)
-vec2 goes( vec2 p ) {
-  vec2 h = .75 / tex; vec2 q = vec2( clamp( p.x * .25, h.x, .25 - h.x ), clamp( cut.x + cut.y + p.y * cut.z, cut.x + cut.y + h.y, 1. - h.y ) );
+// how far what's at p goes till the next frame (in frames' widths and heights); from .5 on in the strip, how far the quickest thing goes that passes p on its way there
+vec2 goes( vec2 p, float at ) {
+  vec2 h = .75 / tex; vec2 q = vec2( clamp( p.x * .25, h.x, .25 - h.x ) + at, clamp( cut.x + cut.y + p.y * cut.z, cut.x + cut.y + h.y, 1. - h.y ) );
   vec2 u = ( vec2( texture( a, q ).g, texture( a, q + vec2( .25, 0. ) ).g ) * 255. - 128. ) / 127.; return sign( u ) * u * u * far * apart / ( tex * vec2( 1., cut.x ) );
 }
-// her now: between two frames, each brought to where she is by then
+float unlike( vec4 A, vec4 B ) { return smoothstep( .18, .55, max( abs( A.a - B.a ), dot( abs( A.rgb - B.rgb ), vec3( .8 ) ) ) ); }
+// her now: between two frames, each brought to where she is by then. (Dec 31: laid over each other, a hand that goes further than its own size in a frame
+// was there twice, half see-through: still where it had been, and already where it was going)
 vec4 now( vec2 p ) {
   if ( tween <= 0. ) return her( a, p );
-  vec2 v = goes( p ); v = goes( p - tween * v ); return mix( her( a, p - tween * v ), her( b, p + ( 1. - tween ) * v ), tween );
+  // something quick passes here: is it here just now?
+  vec2 v = goes( p, .5 ); float fast = length( v * frame.zw );
+  if ( fast > 4. ) {
+    vec2 s = p - tween * v;
+    if ( length( ( goes( s, 0. ) - v ) * frame.zw ) < 2. + .3 * fast ) { vec4 A = her( a, s ), B = her( b, p + ( 1. - tween ) * v ); return mix( A, B, mix( tween, smoothstep( .3, .7, tween ), unlike( A, B ) ) ); }
+  }
+  // what's here from the first frame has gone by now: only the second knows what was behind it. And what's here in the second alone hasn't come yet
+  v = goes( p, 0. ); v = goes( p - tween * v, 0. ); vec4 A = her( a, p - tween * v ), B = her( b, p + ( 1. - tween ) * v );
+  float gone = smoothstep( 3., 9., length( ( goes( p - tween * v, 0. ) - v ) * frame.zw ) );
+  return mix( A, B, mix( mix( tween, smoothstep( .8, 1., tween ), unlike( A, B ) ), 1., gone ) );
 }
 void main() {
   vec2 px = uv * size; vec2 p = ( px - frame.xy ) / frame.zw; float mid = frame.x + frame.z * .5; float m = frame.w / ${HIGH_M};   // (m: pixels to a metre)

@@ -1,7 +1,7 @@
 import { isTab, turnOf } from "./turn";
 import { BASE } from "../base";
 import { seen } from "./pictures";
-import { pushStep } from "./step";
+import { placed, pushStep, stays } from "./step";
 
 /** Whether an address is a merchant's page (what those read is src/client/nav-my.ts, which a buyer never downloads). */
 export const inMy = (path: string) => path === BASE + "/my" || path.startsWith(BASE + "/my/");
@@ -212,6 +212,7 @@ export function navigate(
         title.focus({ preventScroll: true });
         focused = true;
       }
+      placed();
       scrollTo(0, at.y);
       const by = card();
       if (by) {
@@ -317,6 +318,14 @@ export function navigate(
           : Array.from(document.querySelectorAll<HTMLElement>("a.good .good-pic")).find(el =>
               el.closest("a")?.pathname === saved.tile && inSight(el));
         if (!target) return;
+        // (its page still to come: the picture stays where it grew to)
+        const small = picture.querySelector("img");
+        if (small && target.matches(".ghost-cover")) {
+          const img = target.appendChild(new Image());
+          img.className = "cover-img";
+          img.decoding = "sync";
+          img.src = small.currentSrc || small.src;
+        }
         target.style.viewTransitionName = "good-pic";
         const clear = () => { target.style.viewTransitionName = ""; };
         void running.finished.then(clear, clear);
@@ -381,7 +390,9 @@ export function navigate(
     open(new URL(a.href), false, a);
   }
   function pop(event: PopStateEvent) {
-    if (address() !== shown) move(true, history.state?.y ?? 0, event.hasUAVisualTransition === true);
+    if (address() === shown) return;
+    stays();
+    move(true, history.state?.y ?? 0, event.hasUAVisualTransition === true);
   }
   document.addEventListener("pointerdown", down);
   document.addEventListener("click", click);

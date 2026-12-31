@@ -15,7 +15,9 @@ export type StrikeState = {
   who: number;
   sky: boolean;
   many: number;
+  /** which end somebody is at. At a table of more than sixteen a few have none: they look on this time (`sat`: the match they last did) */
   sides: Record<string, StrikeSide>;
+  sat?: Record<string, number>;
   /** matches so far, and the one on now or just over: `men` are the 2n places, gold first, the house (null) in some */
   round: number;
   seed: number;
@@ -48,13 +50,26 @@ const LOST_MS = 6000;
 const HUB_REST = 5000;
 
 const at = (s: StrikeState, side: StrikeSide, api: Api) => api.ids().filter((p) => s.sides[p] === side);
-/** The emptier end. */
+/** The emptier end; neither, when there is somebody at every spout there can be. */
 function sit(s: StrikeState, pid: string, api: Api) {
   const n = (x: StrikeSide) => at(s, x, api).filter((p) => p !== pid).length;
-  s.sides[pid] = n("gold") <= n("jade") ? "gold" : "jade";
+  const side = n("gold") <= n("jade") ? "gold" : "jade";
+  if (n(side) < END_MAX) s.sides[pid] = side;
+  else delete s.sides[pid];
+}
+/**
+ * More people than spouts: some look on for a match, and are in the next one. It is for those it has been longest for,
+ * the last to come first; so nobody does twice before everybody has once.
+ */
+function turns(s: StrikeState, api: Api) {
+  const ids = api.ids();
+  const since = (p: string) => s.sat?.[p] ?? 0;
+  const out = [...ids].reverse().sort((a, b) => since(a) - since(b)).slice(0, Math.max(0, ids.length - 2 * END_MAX));
+  for (const p of out) delete s.sides[p];
+  for (const p of ids) if (!out.includes(p) && !s.sides[p]) sit(s, p, api);
 }
 function deal(s: StrikeState, api: Api) {
-  api.shuffle(api.ids()).forEach((p, i) => (s.sides[p] = SIDES[i % 2]));
+  api.shuffle(api.ids().filter((p) => s.sides[p])).forEach((p, i) => (s.sides[p] = SIDES[i % 2]));
 }
 /** Nobody at one end while two stand at the other, or more than there is room for: moved over, the last to come first. */
 function even(s: StrikeState, api: Api) {
@@ -98,6 +113,7 @@ function start(s: StrikeState, api: Api) {
   s.men = lineup(at(s, "gold", api), at(s, "jade", api), s.n);
   s.phase = "play";
   s.round += 1;
+  for (const p of api.ids()) if (!s.sides[p]) (s.sat ??= {})[p] = s.round;
   s.seed = 1 + api.int(0x7ffffff);
   s.at = api.now + SOON;
   s.result = null;
@@ -151,6 +167,7 @@ function rest(s: StrikeState, api: Api) {
   s.phase = "ready";
   s.men = [];
   s.result = null;
+  turns(s, api);
 }
 
 export const strikeGame: GameDef<StrikeState> = {
@@ -159,6 +176,7 @@ export const strikeGame: GameDef<StrikeState> = {
   watcherActs: ["line"],
   init(api) {
     const s: StrikeState = { phase: "ready", mode: "duel", who: 0, sky: false, many: 1, sides: {}, round: 0, seed: 1, n: 1, men: [], at: 0, lines: [], hub: "", term: 0, hubAt: 0, hidden: [], lost: {}, result: null, wins: { gold: 0, jade: 0, both: 0 } };
+    turns(s, api);
     deal(s, api);
     for (const p of api.ids()) line(s, p);
     crown(s, api);
@@ -224,7 +242,9 @@ export const strikeGame: GameDef<StrikeState> = {
         return;
       }
       case "again":
-        if (host && s.phase === "end") start(s, api);
+        if (!host || s.phase !== "end") return;
+        turns(s, api);
+        start(s, api);
         return;
       case "stop":
         if (host && !ready) rest(s, api);
@@ -261,8 +281,15 @@ export const strikeGame: GameDef<StrikeState> = {
     s.hidden = s.hidden.filter((p) => p !== pid);
     delete s.sides[pid];
     delete s.lost[pid];
-    // (the house takes over; on the last screen it stays who it was)
-    if (s.phase === "play") s.men = s.men.map((p) => (p === pid ? null : p));
+    if (s.sat) delete s.sat[pid];
+    // somebody who was looking on has the place; else the house does (on the last screen it stays who it was)
+    const next = api.ids().find((p) => p !== pid && !s.sides[p]);
+    if (next && s.phase === "ready") sit(s, next, api);
+    if (s.phase === "play") {
+      const i = s.men.indexOf(pid);
+      if (i >= 0) s.men = s.men.map((p) => (p === pid ? (next ?? null) : p));
+      if (i >= 0 && next) s.sides[next] = SIDES[i < s.n ? 0 : 1];
+    }
     if (pid === s.hub) crown(s, api, pid);
   },
   reseat: () => true,

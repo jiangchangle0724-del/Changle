@@ -9,6 +9,8 @@
 
 /* The Worker allows only same-origin styles. The inline boot takes its colors from this page. */
 #tuan-boot{position:fixed;inset:0;z-index:999;display:grid;place-content:center;justify-items:center;gap:var(--space-3);padding:var(--gutter);text-align:center;background:var(--color-bg);color:var(--color-text);font-family:system-ui;font-weight:600;line-height:1.5}
+/* (the merchants' pages are on grey, and so is what opens them) */
+#tuan-boot[data-grey]{background:var(--color-surface)}
 #tuan-boot svg:first-child{transform-origin:50% 90%;filter:drop-shadow(0 3px 5px color-mix(in srgb,var(--night) 20%,transparent))}
 #tuan-boot svg+svg{background:var(--type-tool);color:var(--color-on-accent);border-radius:var(--r-field);padding:10px;box-sizing:content-box}
 #tuan-boot div{position:relative;text-wrap:balance}
@@ -951,6 +953,10 @@ a.shop-name {
   height: 8px;
   border-radius: var(--r-pill);
   background: var(--gel);
+}
+/* (a merchant page's, till it's known: its line is kept for it) */
+.shop-name[data-coming]::before {
+  visibility: hidden;
 }
 .hero .hint {
   font-size: var(--text-sm);
@@ -8909,7 +8915,7 @@ html[data-tabs] .tabbar {
     transform: scale(0.8);
   }
 }
-/* a picture shows once it has come (main.tsx marks it), rather than drawing in line by line */
+/* a picture shows once it has come (pictures.ts marks it), rather than drawing in line by line */
 img {
   transition: opacity var(--dur-enter) var(--ease-out);
 }
@@ -8973,6 +8979,12 @@ img.photo-waiting[data-in] {
 }
 .ghost {
   border-radius: var(--r-small);
+}
+/* (on a grey page the cards are white, and so is what stands for them: grey on grey, only the light passing over showed) */
+.page-grouped > .ghosts > .ghost,
+.page-grouped > .home-block > .ghosts > .ghost {
+  background-color: var(--color-sheet);
+  background-image: linear-gradient(100deg, var(--color-sheet) 35%, var(--color-surface) 50%, var(--color-sheet) 65%);
 }
 .ghost-sheet {
   display: flex;
@@ -12793,9 +12805,7 @@ article[data-decided] {
   margin: 0 auto;
   padding-inline: var(--gutter);
 }
-[data-read] > .page:not(:has(> [data-waiting], > .wb-body > [data-waiting])) {
-  animation: fade var(--dur-enter) var(--ease-out);
-}
+/* (read, it's there: the page faded in whole from nothing till 2026-12-31, its heading and its bar with it, which was a flash) */
 
 /* ---------- 套餐 (T69; src/engine/meal.ts) ---------- */
 /* what's in one, small under its name: on the cart, checkout, the order, the merchant's lists */
@@ -17702,6 +17712,11 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
     transform var(--dur-enter) var(--ease-out),
     width var(--dur-enter) var(--ease-out);
 }
+/* (there from the first frame: light words with nothing dark behind them yet can't be read) */
+.tab-ink:not([data-slides]),
+.wb-views-ink:not([data-slides]) {
+  transition: none;
+}
 .wb-view {
   position: relative;
   display: inline-flex;
@@ -20426,6 +20441,13 @@ div:has(> .gift-stage) + .gift-hint {
 /* on the order's card: money to give back */
 .wb-owes {
   background: color-mix(in oklab, var(--color-warning) 26%, var(--color-paper));
+}
+/* 定制 (T205): given back, or not to be, side by side */
+.back-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  margin-inline-start: auto;
 }
 /* 有一样不够 (T200): the orders it doesn't go round to, a line each, ticked to be changed */
 .ne-row {

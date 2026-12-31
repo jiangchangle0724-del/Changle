@@ -935,19 +935,23 @@ export function step(g: Table) {
     }
     if (!open) continue;
     if (S.fire) {
-      S.idle = 0;
+      S.idle = S.load.length || S.scoop >= 0 ? 0 : S.idle + dt;
       if (S.scoop < 0 && S.wait <= 0) {
         if (S.load.length) {
-          shoot(g, S);
-          S.wait = g.size.rate;
+          // (not on the way there: a finger put down somewhere else used to send the first ones where it had been)
+          if (S.want - S.aim < 0.2 && S.aim - S.want < 0.2) {
+            shoot(g, S);
+            S.wait = g.size.rate;
+          }
         } else {
           S.wait = 0.16;
           say(g, { k: "dry", s: S.s, m: S.i });
         }
       }
     } else S.idle += dt;
-    // let go, and the spout dips into the fire: the beads lying at its foot come up, the whitest first
-    if (S.scoop < 0 && !S.fire && S.idle > 0.07 && S.load.length < g.size.hold) {
+    // let go, and the spout dips into the fire: the beads lying at its foot come up, the whitest first. (Empty and still held,
+    // it does so by itself, only later: a spout that did nothing seemed broken)
+    if (S.scoop < 0 && S.idle > (S.fire ? 0.4 : 0.07) && S.load.length < g.size.hold) {
       let any = false;
       for (const b of g.beads)
         if (b.on === FIRE && b.to === S.i) {
@@ -1030,15 +1034,21 @@ export function step(g: Table) {
         b.vx -= 1.72 * vn * nx;
         b.vz -= 1.72 * vn * nz;
         if (vn > -1.2) continue;
-        const took = l.own !== b.by && b.T >= l.h * 0.85 && open;
+        // a bead with some fire in it lights a lantern that isn't hotter than itself, and has none left then: one bead, one
+        // lantern. (While each of them took every lantern it rolled past, the whole lane changed hands every five seconds,
+        // and the last five decided it.)
+        const { T } = b;
+        const took = l.own !== b.by && T > 0.12 && T >= l.h * 0.85 && open;
+        if (l.own === b.by) l.h = Math.max(l.h, T);
         if (took) {
           if (l.own >= 0) g.count[l.own]--;
           l.own = b.by;
+          l.h = T;
+          b.T = 0;
           g.count[b.by]++;
           g.men[b.man].lit++;
         }
-        if (l.own === b.by) l.h = Math.max(l.h, b.T);
-        say(g, { k: "lamp", i: g.lamps.indexOf(l), s: b.by, m: b.man, b: b.id, x: l.x, z: l.z, nx, nz, f: -vn, T: b.T, took });
+        say(g, { k: "lamp", i: g.lamps.indexOf(l), s: b.by, m: b.man, b: b.id, x: l.x, z: l.z, nx, nz, f: -vn, T, took });
       }
     const home = (b.z > L + 0.12 || b.z < -L - 0.12) && b.free > 0.12;
     if (home || b.free > g.size.life) {
@@ -1206,7 +1216,7 @@ export function step(g: Table) {
   }
   if (g.mode === LAMP) {
     for (const l of g.lamps) {
-      if (l.h > 0) l.h = Math.max(0, l.h - dt * 0.16);
+      if (l.h > 0) l.h = Math.max(0, l.h - (dt * 0.32) / (1 + g.n)); // (the more people, the longer one holds)
     }
     g.left -= dt;
     if (g.left <= 0) {

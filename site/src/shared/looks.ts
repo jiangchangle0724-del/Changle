@@ -3,8 +3,13 @@
  * pictures are public/art/v1/guest (docs/ART.md); the rooms server hands out the colours.
  */
 
-/** The gel palette, by number: a seat's colour, an account's avatar colour. As many as seats at a table. */
-export const SEAT_COLORS = ["#b072ff", "#4be38f", "#ffb82e", "#31b9ff", "#ff5fa2", "#b6e83a", "#ff6b5e", "#8c86ff", "#2ed3d9", "#ff8c42", "#e765f0", "#5b9bff", "#f5df3b", "#22d3a6", "#ff9cc5"];
+/**
+ * The gel palette, by number: a seat's colour, an account's avatar colour. As many as seats at a table. The last five
+ * (pearl, caramel, grass, silver blue, deep teal) are for a table past fifteen: a smaller one keeps to the first.
+ */
+export const SEAT_COLORS = ["#b072ff", "#4be38f", "#ffb82e", "#31b9ff", "#ff5fa2", "#b6e83a", "#ff6b5e", "#8c86ff", "#2ed3d9", "#ff8c42", "#e765f0", "#5b9bff", "#f5df3b", "#22d3a6", "#ff9cc5", "#f6f2ff", "#c07a3a", "#2fb53c", "#b9c6f6", "#2a9797"];
+/** How many of them anybody may be given before a table runs out of them. */
+export const FIRST_COLORS = 15;
 
 /** What a guest can wear (guest/hat-<name>). The host's crown is not one of them: it comes with the table. */
 export const HATS = ["party", "chef", "steamer", "egg", "phones", "shades", "bow", "bunny", "cat", "sprout", "flower", "beanie", "halo", "horns", "santa", "ram"] as const;
@@ -30,12 +35,14 @@ const apart = (a: number, b: number) => Math.hypot(...LABS[a].map((v, i) => v - 
  * least like any at the table (so three people are never two pinks and a rose).
  */
 export function freeColor(taken: readonly number[], like: number): number {
-  const n = SEAT_COLORS.length;
-  const want = ((Math.trunc(like) % n) + n) % n;
+  const all = SEAT_COLORS.length;
+  const want = ((Math.trunc(like) % all) + all) % all;
   if (!taken.length || !taken.includes(want)) return want;
+  // (all of the first ones gone: then the last five)
+  const n = SEAT_COLORS.slice(0, FIRST_COLORS).some((_, i) => !taken.includes(i)) ? FIRST_COLORS : all;
   let best = want;
   let far = -1;
-  for (let k = 1; k < n; k++) {
+  for (let k = 0; k < n; k++) {
     const c = (want + k) % n;
     if (taken.includes(c)) continue;
     const d = Math.min(...taken.map((t) => apart(c, t)));
@@ -48,5 +55,5 @@ export function freeColor(taken: readonly number[], like: number): number {
 export function seedColor(seed: string) {
   let h = 0;
   for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-  return h % SEAT_COLORS.length;
+  return h % FIRST_COLORS;
 }

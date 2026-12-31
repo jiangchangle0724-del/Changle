@@ -21,7 +21,7 @@ import { plainOf, useAlike } from "../alike";
 import { ApiFail, deskPath, getDesk, moveOrder, moveOrders } from "../api";
 import { clockSpan, type Key, said, saidAt, slotDayWords, t } from "../i18n";
 import { replaceAddress } from "../nav";
-import { IconCheck, IconClock, IconClose, IconNext, IconPeople, IconPin, IconPlus, IconSearch, money, qtyText, Skeleton } from "./common";
+import { IconCheck, IconClock, IconClose, IconNext, IconPeople, IconPin, IconPlus, IconSearch, inkTo, money, qtyText, Skeleton } from "./common";
 import { confetti } from "./confetti";
 import { Desk, isTaking, makesNow, notNews, sellsGoods, type DeskAt } from "./Desk";
 import { goodsSaid, offerState, TroublePanel, useMerchant } from "./My";
@@ -63,14 +63,16 @@ function actOf(order: DeskOrder, view: DeskView, part: DeskPart | null): Act | "
 const movesOf = (order: DeskOrder, act: Act): ("confirm" | "paid" | "hand")[] => [...(order.status === "new" ? (["confirm"] as const) : []), ...(act === "paid" || act === "both" ? (["paid"] as const) : []), ...(act === "hand" || act === "both" ? (["hand"] as const) : [])];
 
 function actWord(order: DeskOrder, act: Act | "weigh" | "issue" | "said" | "owes"): string {
-  const amount = plainDollars(order.due);
+  // (weighed again after it was paid for, T204: only the difference is still to come, or to go back)
+  const [still, back] = [order.still ?? order.due, order.still !== undefined && order.still < 0];
+  const amount = plainDollars(Math.abs(still) || order.due);
   if (act === "confirm") return t("confirm");
   if (act === "weigh") return t("wbWeigh");
   if (act === "issue") return t("wbAnswer");
   if (act === "said") return t("saidReply");
   if (act === "owes") return t("soGoGive");
-  if (act === "paid") return t("wbGot", { m: amount });
-  if (act === "both") return t(order.how === "delivery" ? "wbGotSent" : "wbGotHanded", { m: amount });
+  if (act === "paid") return back ? t("soGaveBack") : t("wbGot", { m: amount });
+  if (act === "both") return t(order.how === "delivery" ? (back ? "wbBackSent" : "wbGotSent") : back ? "wbBackHanded" : "wbGotHanded", { m: amount });
   return t(order.post ? "wbPosted" : order.how === "delivery" ? "wbSent" : "wbHanded");
 }
 // (one written down at an example shop, only to try it, has no page: its list)
@@ -468,8 +470,7 @@ function Views({ view, counts, onPick }: { view: DeskView; counts: Record<DeskVi
   useLayoutEffect(() => {
     const on = row.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
     if (!row.current || !on) return;
-    ink.current?.style.setProperty("--ink-x", `${on.offsetLeft}px`);
-    ink.current?.style.setProperty("--ink-w", `${on.offsetWidth}px`);
+    inkTo(ink.current, on);
     const { scrollLeft, clientWidth } = row.current;
     if (on.offsetLeft < scrollLeft || on.offsetLeft + on.offsetWidth > scrollLeft + clientWidth) row.current.scrollLeft = on.offsetLeft - (clientWidth - on.offsetWidth) / 2;
   }, [view, numbers]);
@@ -565,8 +566,8 @@ function Card({ order, list, several, act, view, now, busy, done, fresh, came, a
               ) : (
                 <>
                   {order.status === "new" && act !== "confirm" && <span class="chip chip-new">{t("statFresh")}</span>}
-                  {order.recheck && <span class="chip chip-bad">{t("wbRecheck")}</span>}
-                  {(order.paidAt !== null || view !== "pay") && <span class={order.paidAt !== null ? "chip chip-good" : "chip"}>{t(order.paidAt !== null ? "statPaid" : "wbUnpaid")}</span>}
+                  {order.recheck && <span class="chip chip-bad">{order.still ? t(order.still < 0 ? "soOwesChip" : "wbStill", { m: money(Math.abs(order.still)) }) : t("wbRecheck")}</span>}
+                  {(order.paidAt !== null || (view !== "pay" && order.still === undefined)) && <span class={order.paidAt !== null ? "chip chip-good" : "chip"}>{t(order.paidAt !== null ? "statPaid" : "wbUnpaid")}</span>}
                   {order.pickedAt !== null && <span class="chip chip-good">{t(order.post ? "wbWasPosted" : order.how === "delivery" ? "wbWasSent" : "wbWasHanded")}</span>}
                 </>
               )}

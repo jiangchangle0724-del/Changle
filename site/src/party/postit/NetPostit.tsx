@@ -14,7 +14,7 @@ import { useWatching } from "../../online/players";
 import { bringIntoView } from "../../online/useActionsInView";
 import type { PostitReply, PostitView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
-import { POSTIT_ART, warm } from "./art";
+import { POSTIT_ART, warm, whoArt } from "./art";
 import { DeckSheet, MIX } from "./DeckPicker";
 import { BUZZ, buzz, paper as sound, tick } from "./feel";
 import { markerReady } from "./paper/marker";
@@ -44,10 +44,10 @@ export function NetPostit({ v, onLeave }: { v: PostitView; onLeave: () => void }
   useYourTurn(mine);
 
   // the pen, and everybody's picture
-  const looks = people.map((p) => `${p.color % 15}/${p.paper}`).join();
+  const looks = people.map((p) => `${p.color}/${p.paper}`).join();
   useEffect(() => {
     void markerReady();
-    warm(...looks.split(",").flatMap((x) => [`${POSTIT_ART}/who-${x.split("/")[0]}.webp`, `${POSTIT_ART}/stuck-${x.split("/")[1]}.webp`]));
+    warm(...looks.split(",").flatMap((x) => [whoArt(Number(x.split("/")[0])), `${POSTIT_ART}/stuck-${x.split("/")[1]}.webp`]));
   }, [looks]);
 
   // they have just got it: their own note is theirs to take off (once: not again after a reload). It comes
@@ -162,7 +162,7 @@ function Little({ people, on, zh, label }: { people: Sitter[]; on: (p: Sitter) =
     <ul className="pi-little" lang={zh ? "zh-CN" : "en"}>
       {people.map((p) => (
         <li key={p.id} className={on(p) ? "is-on" : ""}>
-          <img src={`${POSTIT_ART}/who-${p.color % 15}.webp`} alt={label(p, on(p))} width={480} height={480} decoding="async" draggable={false} />
+          <img src={whoArt(p.color)} alt={label(p, on(p))} width={480} height={480} decoding="async" draggable={false} />
           {on(p) && <img className="pi-little-note" src={`${POSTIT_ART}/stuck-${p.paper}.webp`} alt="" width={480} height={480} decoding="async" draggable={false} />}
         </li>
       ))}

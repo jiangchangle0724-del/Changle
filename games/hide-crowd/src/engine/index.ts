@@ -34,9 +34,9 @@ export const MIN_CROWD_LEFT = 11;
 export const MIN_PLAYERS = 2;
 /**
  * A room's most: everyone at a changle.ca table. (Steve's Christmas party was fifteen at one table, 2026-12-25; the
- * game took eight, and nobody picked it.)
+ * game took eight, and nobody picked it. Twenty since 2026-12-31.)
  */
-export const MAX_PLAYERS = 15;
+export const MAX_PLAYERS = 20;
 /**
  * How many hunt each other in a round, however many are here: with more of them in the crowd, a punch at whoever
  * stands nearest finds a player every other time, and looking first is no use (DESIGN.md has the measuring). Everyone
@@ -44,8 +44,10 @@ export const MAX_PLAYERS = 15;
  * (modes.ts fieldFor).
  */
 export const FIELD = 8;
-/** the most bodies on the floor */
+/** the most bodies on the floor… */
 export const FLOOR_FULL = 26;
+/** …or, with more than fifteen people in the round, them and the passers-by there always are */
+export const floorFor = (people: number): number => Math.max(FLOOR_FULL, people + MIN_CROWD_LEFT);
 export const PLAYER_SPEED = 13;
 export const NPC_SPEED = 7.4;
 export const SIMULATION_STEP_MS = 50;
@@ -147,10 +149,10 @@ export function knockoutPath(players: number): number[] {
 /**
  * How many passers-by a round has: fewer when more play, so a room of eight isn't packed (the floor
  * stays the same size: Steve, 2026-11-26). 2 to 4 players: 18; 8: 14. A whole table of them (木头人): what the
- * floor has room for, 11 beside fifteen.
+ * floor has room for, 11 beside fifteen or more.
  */
 export function crowdFor(players: number): number {
-  return Math.min(Math.max(14, Math.min(NPC_COUNT, 22 - players)), FLOOR_FULL - players);
+  return Math.min(Math.max(14, Math.min(NPC_COUNT, 22 - players)), floorFor(players) - players);
 }
 /**
  * The crowd thins in a round's last half minute, as the Steam original's robots run out of battery:
@@ -796,9 +798,9 @@ function gather(players: PlayerSeed[], now: number, seed: number, arena: ArenaId
   let nextSlot = 0;
   // the tricksters take passers-by's places (as many bodies as ever: the floor is no fuller), always leaving the
   // crowd most of its passers-by: with so many of them that it wouldn't, a few more come (seven beside eight players,
-  // or thirteen beside a final's two: 26 bodies, a full floor)
+  // or thirteen beside a final's two: 26 bodies, a full floor; past fifteen people 11 passers-by beside all of them)
   const wanted = options.tricksters?.length ?? 0;
-  const crowd = options.crowd ?? Math.min(Math.max(crowdFor(players.length), wanted ? wanted + MIN_CROWD_LEFT : 0), FLOOR_FULL - players.length);
+  const crowd = options.crowd ?? Math.min(Math.max(crowdFor(players.length), wanted ? wanted + MIN_CROWD_LEFT : 0), floorFor(players.length + wanted) - players.length);
   const tricksters = (options.tricksters ?? []).slice(0, Math.max(0, crowd - MIN_CROWD_LEFT));
   // (木头人: as many of the crowd wait at the start as there's room for beside its players)
   const atStart = Math.min(AT_THE_START, positions.length - players.length);
@@ -921,7 +923,9 @@ export function addEvent(state: MatchState, t: MatchEvent["t"], actor: string | 
   if (more.body !== undefined) event.body = more.body;
   if (more.n !== undefined) event.n = more.n;
   state.events.push(event);
-  if (state.events.length > 18) state.events.splice(0, state.events.length - 18);
+  // (with more than fifteen people more happens at once)
+  const keep = state.characters.length > FLOOR_FULL ? 24 : 18;
+  if (state.events.length > keep) state.events.splice(0, state.events.length - keep);
 }
 
 /** Still getting ready: everyone walks about, nothing else counts yet. */

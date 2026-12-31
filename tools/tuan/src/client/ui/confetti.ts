@@ -29,9 +29,11 @@ export function confetti(from: Element | null): void {
     const speed = 7 + Math.random() * 7;
     return { x: x0, y: y0, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, turn: Math.random() * Math.PI, spin: (Math.random() - 0.5) * 0.35, flip: Math.random() * Math.PI, w: 6 + Math.random() * 4, h: 9 + Math.random() * 5, color: colors[n % colors.length] };
   });
-  const start = performance.now();
-  let last = start;
+  // (by the frames' own clock, which can stand before now)
+  let start: number | undefined;
+  let last = 0;
   const frame = (now: number) => {
+    if (start === undefined) start = last = now;
     // (steps measured in 60ths of a second: the same fall on a 120 Hz screen)
     const step = Math.min((now - last) / 16.7, 3);
     last = now;

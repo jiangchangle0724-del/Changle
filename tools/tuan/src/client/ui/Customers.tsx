@@ -17,7 +17,7 @@ import { IconCheck, money, Sheet, Skeleton, useLang, useTitle } from "./common";
 import { About, NoteForm, SaveNote } from "./CustomerNote";
 import { GiftSheet } from "./Gifts";
 import { IconPhone } from "./icons-my";
-import { BackLink, useMerchant, onReturn, TroublePanel } from "./My";
+import { BackLink, ShopName, useMerchant, onReturn, TroublePanel } from "./My";
 import { phoneLink, phoneText } from "./sheets";
 
 type Sort = "last" | "orders" | "spent";
@@ -88,7 +88,7 @@ export function Customers({ slug }: { slug: string }) {
         <BackLink or={`${BASE}/my/shop`} />
       </header>
       <section class="hero">
-        {page && <p class="shop-name">{page.name}</p>}
+        <ShopName slug={slug} name={page?.name} none={!!trouble} />
         <h1>{t("custTitle")}</h1>
         <p>{t("custLead")}</p>
       </section>

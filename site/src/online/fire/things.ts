@@ -3,7 +3,7 @@
  * 香槟等等一系列庆祝的东西」): streamers curl down, a mug of beer splashes, a cork goes and the foam after it, a cake sticks to the
  * glass, a balloon goes up in its owner's colour, a rose comes apart into petals, snowballs, a shower of gold, a present. And
  * what is in the air of the place all the while: snow, bubbles, paper, hearts (`Air`). All of it on one canvas over everybody,
- * so that fifteen people can throw at once. The rockets have a sky of their own (sky.ts).
+ * so that twenty people can throw at once. The rockets have a sky of their own (sky.ts).
  */
 import { ART, art } from "../../lib/art";
 import type { Throw } from "../../shared/protocol";

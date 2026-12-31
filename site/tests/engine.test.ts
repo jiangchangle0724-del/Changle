@@ -247,13 +247,15 @@ test("looks: a colour nobody else at the table has, a hat from the list", () => 
   ok(seat("b").c !== 4 && seat("b").h === undefined, "pink is taken; a hat that isn't one is none");
   // the next colour looks nothing like the first (pink's neighbours are rose, orchid and coral)
   ok(![14, 10, 6].includes(seat("b").c!), "and the colour given instead looks nothing like it");
-  for (let i = 0; i < 13; i++) ok(eng.hello(`n${i}`, `N${i}`, false) === null, `n${i} sits`);
+  for (let i = 0; i < 18; i++) ok(eng.hello(`n${i}`, `N${i}`, false) === null, `n${i} sits`);
   const all = eng.view("a").seats.map((s) => s.c);
-  ok(all.length === 15 && new Set(all).size === 15, "fifteen people, fifteen colours");
+  ok(all.length === 20 && new Set(all).size === 20, "twenty people, twenty colours");
+  ok(all.slice(0, 15).every((c) => c! < 15), "and the first fifteen have the ones furthest apart");
+  ok(eng.hello("late", "Late", false) !== null && eng.view("a").seats.length === 20, "the twenty-first finds the table full");
   eng.act("b", { a: "look", c: 4 });
   ok(seat("b").c !== 4, "nobody takes a colour someone has");
   eng.act("n0", { a: "leave" });
-  const free = [...Array(15).keys()].find((c) => !eng.view("a").seats.some((s) => s.c === c))!;
+  const free = [...Array(20).keys()].find((c) => !eng.view("a").seats.some((s) => s.c === c))!;
   eng.act("b", { a: "look", c: free, h: "cat" });
   ok(seat("b").c === free && seat("b").h === "cat", "a free one, and a hat");
   eng.act("b", { a: "look", h: null });
@@ -261,7 +263,7 @@ test("looks: a colour nobody else at the table has, a hat from the list", () => 
   eng.hello("b", "B", false, null, { c: 4, h: "ram" });
   ok(seat("b").c === free && seat("b").h === undefined, "back after a drop: the seat keeps its looks");
   const { table } = eng.info();
-  ok(table.length === 14 && table.filter((x) => x.host).length === 1 && !JSON.stringify(table).includes("name"), "the place card sees who is there, without names");
+  ok(table.length === 19 && table.filter((x) => x.host).length === 1 && !JSON.stringify(table).includes("name"), "the place card sees who is there, without names");
   // a table stored before seats had colours
   const old = freshRoom("OLDE", clock);
   old.host = "x";
@@ -2283,6 +2285,17 @@ ucTest("undercover: 快局 from eight at the table: everyone writes at once, one
   const small = setup(7);
   small.act("p0", { a: "start", game: "undercover" });
   ok(small.view<V>("p0").pace === "full", "seven play a full game unless they say otherwise");
+  const big = setup(20);
+  big.act("p0", { a: "start", game: "undercover" });
+  ok(big.view<V>("p0").uc === 3 && big.view<V>("p0").quick, "twenty at the table: a quick game with three");
+  big.g("p0", "config", { pace: "full" });
+  ok(big.view<V>("p0").uc === 4, "and four in a full one");
+  big.g("p0", "config", { uc: 9 });
+  ok(big.view<V>("p0").uc === 4, "no more than that");
+  const fifteen = setup(15);
+  fifteen.act("p0", { a: "start", game: "undercover" });
+  fifteen.g("p0", "config", { pace: "full", uc: 4 });
+  ok(fifteen.view<V>("p0").uc === 3, "fifteen have three at most, as before");
 
   // everyone at once, and nobody sees a line before they're all in
   const t = begin(12);
@@ -3240,8 +3253,10 @@ test("king: what the phones here have heard on other nights comes last", () => {
   const v = (id = "p0") => t.view<V>(id);
   // (no night of its own in July)
   clock = Date.parse("2027-07-01T20:00:00-07:00");
-  const pool = KING_COMMANDS.filter((c) => !c.season && c.heat <= 2).map((c) => c.id);
-  const fresh = new Set(pool.filter((_, i) => i % 5 === 0));
+  const orders = KING_COMMANDS.filter((c) => !c.season && c.heat <= 2);
+  const pool = orders.map((c) => c.id);
+  // (one in five is new to them; another game's turns are only a few at one heat: one in two of those)
+  const fresh = new Set(orders.filter((c, i) => i % (c.play ? 2 : 5) === 0).map((c) => c.id));
   const half = pool.filter((id) => !fresh.has(id));
   t.g("p2", "met", { ids: [...half.slice(0, half.length / 2), "no-such-order", 7, null] });
   t.g("p3", "met", { ids: half.slice(half.length / 2 - 3) });
@@ -7227,6 +7242,65 @@ test("limbo: nobody plays on alone when the others have gone home, or with nobod
   ok(u.view<V<"limbo">>("p0").phase === "result", "between two bars");
   u.act("p1", { a: "leave" });
   ok(u.view<V<"limbo">>("p0").phase === "end" && u.view<V<"limbo">>("p0").winner === "p2", "the same between two bars");
+});
+
+test("limbo: hundreds of made-up evenings: whatever the phones say, late, twice or not at all, and whoever comes and goes, nothing contradicts itself and nobody is stuck", () => {
+  // (the tests after this one go on from the dice and the clock as they were)
+  const was = [seed, clock];
+  const pick = <T,>(all: readonly T[]) => all[Math.floor(host.rand() * all.length)];
+  const wrong = new Map<string, number>();
+  let ends = 0;
+  for (let evening = 0; evening < 400; evening++) {
+    const t = setup(2 + Math.floor(host.rand() * 7));
+    const here = [...t.ids];
+    t.act("p0", { a: "start", game: "limbo" });
+    const mode = pick(LIMBO_MODES);
+    t.g("p0", "mode", { mode });
+    for (const id of t.ids) {
+      if (host.rand() < 0.9) t.g(id, "sensor", { on: true });
+      if (host.rand() < 0.2) t.g(id, "ease", { on: true });
+    }
+    t.g("p0", "go");
+    let since = clock;
+    let bar = "";
+    for (let n = 0; n < 900; n++) {
+      const v = t.view<V<"limbo"> | null>(here[0]);
+      if (v?.id !== "limbo" || v.phase === "ready") break;
+      const no = (what: string) => wrong.set(`${what} (${mode})`, (wrong.get(`${what} (${mode})`) ?? 0) + 1);
+      if (v.alive.some((id) => v.out.includes(id))) no("in and out at once");
+      if (v.passed.some((id) => v.failed.includes(id))) no("under it and not under it");
+      if (v.phase !== "end" && v.alive.length < 2) no(`${v.phase} for ${v.alive.length}`);
+      if (Object.values(v.best).some((deg) => !Number.isInteger(deg))) no("a phone is told a decimal");
+      if (v.phase === "end") {
+        ends++;
+        if (v.winner && !v.alive.includes(v.winner)) no("a winner who is out");
+        if (v.alive.length === 1 && v.winner !== v.alive[0]) no("one left who didn't win");
+        break;
+      }
+      const now = `${v.phase}${v.level}${v.startAt}`;
+      if (now !== bar) [bar, since] = [now, clock];
+      else if (clock - since > 60_000) {
+        no(`stuck in ${v.phase}`);
+        break;
+      }
+      const who = pick(here);
+      const r = host.rand();
+      if (r < 0.25) t.g(who, "best", { deg: host.rand() * 95 });
+      else if (r < 0.4) t.g(who, "lean", { deg: host.rand() * 95 });
+      else if (r < 0.5) t.g(who, "step", { n: pick([1, 2, 3, 4, 9, -1]) });
+      else if (r < 0.62) t.g(who, "pass", { deg: v.angle + host.rand() * 5, gap: host.rand() * 6 });
+      else if (r < 0.68) t.g(who, "fail", { deg: host.rand() * v.angle, fell: host.rand() < 0.3 });
+      else if (r < 0.74) t.g(who, "lock", { deg: host.rand() * 90 });
+      else if (r < 0.75 && here.length > 1) {
+        t.act(who, { a: "leave" });
+        here.splice(here.indexOf(who), 1);
+      } else if (r < 0.76) t.g(who, pick(["again", "mode", "go", "judge", "nonsense"]), { mode: "classic", pid: pick(here), ok: true, deg: "x", n: null });
+      else t.advance(200 + host.rand() * 2500);
+    }
+  }
+  ok(!wrong.size, `something is wrong in those evenings: ${[...wrong].map(([what, n]) => `${what} ×${n}`).join(", ")}`);
+  ok(ends > 300, `most of them come to an end (${ends})`);
+  [seed, clock] = was;
 });
 
 test("limbo: the phone is the judge: two measuring phones to start, the others watch that game", () => {

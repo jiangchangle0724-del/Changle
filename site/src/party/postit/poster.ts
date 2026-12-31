@@ -2,7 +2,7 @@ import encodeQR from "qr";
 import { MARKED } from "../../data/postit";
 import { seatArt } from "../../games/rogueArt";
 import type { T } from "../../i18n";
-import { load, noteArt, paperHex, POSTIT_ART, type PaperColor } from "./art";
+import { load, noteArt, paperHex, POSTIT_ART, whoArt, type PaperColor } from "./art";
 import { fit, line, LINE, pieces, writeWord } from "./paper/ink";
 import { INK, markerReady } from "./paper/marker";
 import { drawInk } from "./paper/scribbled";
@@ -97,7 +97,7 @@ export async function paintPoster({ lang, rows, words, paper, deck, when = new D
   const [note, crown, ...faces] = await Promise.all([
     load(noteArt(paper)),
     load("/art/v1/rogue/crown.webp"),
-    ...order.map((r) => load(r.score === top && top > 0 ? seatArt(r.color, "cheer") : `${POSTIT_ART}/who-${r.color % 15}.webp`)),
+    ...order.map((r) => load(r.score === top && top > 0 ? seatArt(r.color, "cheer") : whoArt(r.color))),
     markerReady().then(() => null),
     document.fonts?.load(`800 60px "Unbounded Variable"`).then(() => null, () => null),
   ]);
@@ -188,7 +188,7 @@ export async function paintTable({ lang, table, when = new Date() }: TableInput)
   const zh = lang === "zh";
   const [crown, bodies, notes] = await Promise.all([
     load("/art/v1/rogue/crown.webp"),
-    Promise.all(table.map((p) => load(`${POSTIT_ART}/who-${((p.color % 15) + 15) % 15}.webp`))),
+    Promise.all(table.map((p) => load(whoArt(p.color)))),
     Promise.all(table.map((p) => load(`${POSTIT_ART}/stuck-${p.paper}.webp`))),
     markerReady(),
     document.fonts?.load(`800 60px "Unbounded Variable"`).catch(() => null),

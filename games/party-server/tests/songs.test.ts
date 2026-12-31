@@ -52,8 +52,10 @@ const VIDEO_MS: Record<string, number> = {
   "song-bai-xin-nian": 218_861,
   "song-huan-le-zhong-guo-nian": 259_621,
   "song-celebration": 257_401,
-  // (the school exercises, 2026-12-30)
+  // (the school exercises, 2026-12-30 and 31)
   "song-qi-cai-yang-guang": 278_781,
+  "song-wu-dong-qing-chun": 278_741,
+  "song-fang-fei-li-xiang": 282_261,
 };
 
 /** A room with its speaker and Ann (the host) in. */
@@ -93,16 +95,19 @@ describe("a song as a show", () => {
   });
 
   it("a song whose parts go at speeds of their own: every beat where its part puts it, from the first to the last, and back again", () => {
-    const song = songById("song-qi-cai-yang-guang")!;
-    const at = songTimes(song);
-    assert.equal(at.length, song.beats + 1);
-    assert.equal(at[0], 0);
-    // (the film's cut short where the jumps end)
-    for (let b = 0; b < song.beats; b++) assert.ok(at[b + 1]! - at[b]! > 300 && at[b + 1]! - at[b]! < 530, `beat ${b}: ${Math.round(at[b + 1]! - at[b]!)} ms`);
-    for (const [b, bpm, ms] of song.tempos!) {
-      assert.ok(Math.abs(at[b]! + song.firstBeatMs - ms) < 1e-6, `the part at ${b} starts where it does in the video`);
-      assert.ok(Math.abs(at[b + 9]! - at[b + 8]! - 60000 / bpm) < 1e-6, `at ${bpm}`);
+    const drills = ["song-qi-cai-yang-guang", "song-wu-dong-qing-chun", "song-fang-fei-li-xiang"].map((id) => songById(id)!);
+    for (const song of drills) {
+      const at = songTimes(song);
+      assert.equal(at.length, song.beats + 1);
+      assert.equal(at[0], 0);
+      // (the films are cut short where the jumps end, and one in the middle of a section)
+      for (let b = 0; b < song.beats; b++) assert.ok(at[b + 1]! - at[b]! > 300 && at[b + 1]! - at[b]! < 550, `${song.id} beat ${b}: ${Math.round(at[b + 1]! - at[b]!)} ms`);
+      for (const [b, bpm, ms] of song.tempos!) {
+        assert.ok(Math.abs(at[b]! + song.firstBeatMs - ms) < 1e-6, `${song.id}: the part at ${b} starts where it does in the video`);
+        assert.ok(Math.abs(at[b + 9]! - at[b + 8]! - 60000 / bpm) < 1e-6, `${song.id} at ${bpm}`);
+      }
     }
+    const song = drills[0]!, at = songTimes(song);
     // a steady song's are all alike
     const steady = songTimes(SONG);
     for (const b of [0, 1, 100, SONG.beats]) assert.ok(Math.abs(steady[b]! - (b * 60000) / SONG.bpm) < 1e-6);
@@ -121,7 +126,7 @@ describe("a song as a show", () => {
   });
 
   it("every song's dance is laid along the song: its parts add up to it, whole 8-counts of moves there are", () => {
-    assert.equal(SONGS.length, 26);
+    assert.equal(SONGS.length, 28);
     for (const song of SONGS) {
       const steps = song.dance;
       assert.equal(steps.reduce((n, [, k]) => n + k, 0), song.beats, song.id);
