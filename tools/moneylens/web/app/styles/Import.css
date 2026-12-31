@@ -167,6 +167,7 @@ label.btn {
 
 /* that it is saved, and beside it the flower it makes (LoneFlower.tsx) */
 .saved-said { display: grid; gap: var(--space-4); }
+.saved-said .lead { word-break: keep-all; overflow-wrap: anywhere; } /* (beside the flower a line is short: it ends where the sentence pauses) */
 .saved-said.has-flower { grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
 .saved-said.has-flower > :not(.saved-flower) { grid-column: 1; }
 .saved-flower { grid-area: 1 / 2 / span 3; align-self: center; inline-size: calc(var(--space-12) * 3.5); block-size: calc(var(--space-12) * 3.75); touch-action: pan-y pinch-zoom; }
