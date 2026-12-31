@@ -202,6 +202,9 @@ function amongAlike(store: Store, statement: ParsedStatement, layout: CsvLayout,
   return { several: left.map((one) => one.account), not };
 }
 
+/** Can the currency a file was read in be only what most are in? A bank's OFX says it; a CSV or a PDF that names another is in that one. */
+const saysNoCurrency = (statement: ParsedStatement): boolean => statement.parser !== "ofx" && statement.account.currency === "CAD" && !statement.account.wallet;
+
 /**
  * One open match only. A number that failed to match must never fall back to a layout. After the numbers accounts go by
  * come those of files the person put into one (`number` on an import; undone, it is forgotten), then the balances.
@@ -250,9 +253,12 @@ export function whose(store: Store, statement: ParsedStatement, layout?: CsvLayo
     if (found.length === 1) return { to: "existing", account: found[0]!, because: "number" };
     const learnt = found.length ? [] : closest(having(fits, (one) => one.number === last4));
     if (learnt.length === 1) return { to: "existing", account: learnt[0]!, because: "number" };
+    // (most files say no currency, and are read as Canadian dollars: the account in another one that has this very number is it)
+    const abroad = found.length || learnt.length || !saysNoCurrency(statement) ? [] : open.filter((account) => account.currency !== "CAD" && account.last4 === last4 && (!told || (account.kind === "credit") === (told === "credit")) && (!said || bankOf(account) === null || bankOf(account) === said));
+    if (abroad.length === 1) return { to: "existing", account: abroad[0]!, because: "number" };
     several = found.length ? found : learnt;
   } else if (statement.parser === "csv" && layout) {
-    const alike = amongAlike(store, statement, layout, open.filter((account) => laidOut(account, layout)), crowd);
+    const alike = amongAlike(store, statement, layout, open.filter((account) => laidOut(account, layout) && (account.currency === statement.account.currency || saysNoCurrency(statement))), crowd);
     if (alike.is) return { to: "existing", account: alike.is, because: alike.because! };
     several = alike.several;
     not = alike.not;
