@@ -7,7 +7,7 @@ import { usePenaltyText, useStore } from "../store";
 import { useRoom, useRoomEvent } from "./RoomContext";
 import { SeatFace } from "./People";
 import { Drinkers } from "../games/rogueDrinkers";
-import { KissMark, Lady, LadyButton, ladyHeard, ladyNext, ladySaid, useLady } from "../games/rogueLady";
+import { KissMark, Lady, LadyButton, LadyFace, ladyHeard, ladyNext, ladySaid, useLady } from "../games/rogueLady";
 import { ladyLine, warmLady } from "../games/rogueLadyVoice";
 import { tableColors } from "./games/rogueColors";
 import { useStampOf } from "./ownStamp";
@@ -42,41 +42,47 @@ export function NetPenaltyLayer() {
   // (七八九 shows the drinking itself, behind the words)
   const own = useStampOf(pen?.id);
 
-  // 流氓十三张: whoever has to drink, anyone at the table can have 小姐 over (games/rogueLady.tsx). Every phone with this
-  // stamp up sees her; she speaks on the big screen when there is one, else on the phone that asked.
-  const hosted = room?.playing === "rogue" && !!pen && pen.kind !== "safe";
+  // 流氓十三张: whoever drew the 2 is 小姐 (games/rogueLady.tsx). On a stamp of somebody else's she can come over: from
+  // her own phone, or when one of those drinking calls their buddy. Every phone with this stamp up sees her; she
+  // speaks on the big screen when there is one, else on the phone that asked.
+  const hosted = room?.playing === "rogue" && !!pen?.buddy && pen.kind !== "safe";
+  const amHer = hosted && pen.buddy === me;
   const lady = useLady(hosted ? penId : null);
   const alone = sound && !room?.screens;
+  // (her words are here before anybody drinks: she speaks at the first tap)
+  const there = room?.game?.id === "rogue" && !!room.game.holders.buddy;
   useEffect(() => {
-    if (!hosted) return;
+    if (!there) return;
     ladyNext(custom);
     if (alone) warmLady(lang, "more");
-  }, [hosted, alone, custom, lang]);
+  }, [there, alone, custom, lang]);
   useRoomEvent((e) => {
-    if (e.k !== "lady" || e.pid === me) return;
+    if (e.k !== "lady" || (e.by ?? e.pid) === me) return;
     ladyHeard(e.line, custom);
     if (hosted && e.pen === penId) lady.say(e.line, false);
   });
   const askedAt = useRef(0);
-  const askLady = () => {
-    if (!pen || performance.now() - askedAt.current < 700) return;
+  /** She comes over with something to say: `a`, "buddy" the first time a drinker calls her. */
+  const askLady = (a: "buddy" | "lady") => {
+    if (!pen || (a === "lady" && performance.now() - askedAt.current < 700)) return;
     askedAt.current = performance.now();
     const line = ladyNext(custom);
     lady.say(line, alone);
-    act({ a: "lady", pen: pen.id, line });
+    act({ a, pen: pen.id, line });
     ladySaid(custom);
   };
 
   // a phone that is only watching lets the stamp go by itself (a game that shows the drinking itself takes
-  // it away when they are done: this is only in case it doesn't); with 小姐 on, once she has finished
+  // it away when they are done: this is only in case it doesn't); with 小姐 on, once she has finished; and
+  // whoever is her has time to come over
   const long = !!own;
   const said = lady.now ? `${lady.now.n}${lady.now.talking}` : "";
   useEffect(() => {
     if (!pen || mine || lady.now?.talking) return;
-    const id = window.setTimeout(() => dismissPen(pen.id), pen.kind === "safe" ? 2600 : long ? 40_000 : said ? 3000 : 4200);
+    const id = window.setTimeout(() => dismissPen(pen.id), pen.kind === "safe" ? 2600 : long ? 40_000 : amHer ? 9000 : said ? 3000 : 4200);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pen, mine, long, said, dismissPen]);
+  }, [pen, mine, long, said, amHer, dismissPen]);
 
   // 流氓十三张: the next player draws without waiting, and the new card takes other people's stamps off this phone
   const deal = room?.game?.id === "rogue" ? room.game.left : null;
@@ -123,8 +129,8 @@ export function NetPenaltyLayer() {
   const buddyName = pen.buddy ? nameOf(pen.buddy) : "";
   const canBuddy = mine && !!pen.buddy && pen.buddy !== me && called !== pen.id;
 
-  const askHer = hosted ? <LadyButton here={!!lady.now} onAsk={askLady} small={mine} /> : null;
-  const company = hosted ? { button: askHer, stage: lady.now && ladyLine(lady.now.id) ? <Lady id={lady.now.id} n={lady.now.n} lang={lang} /> : null } : undefined;
+  const askHer = amHer || (hosted && mine && called === pen.id) ? <LadyButton here={!!lady.now} onAsk={() => askLady("lady")} small={mine} /> : null;
+  const company = hosted ? { button: askHer, stage: lady.now && ladyLine(lady.now.id) ? <Lady {...lady.now} lang={lang} name={buddyName} /> : null } : undefined;
 
   const actions = mine && own?.button ? (
     own.button
@@ -157,11 +163,11 @@ export function NetPenaltyLayer() {
             type="button"
             className="btn btn-penalty stamp-done"
             onClick={() => {
-              act({ a: "buddy", pen: pen.id });
+              askLady("buddy");
               setCalled(pen.id);
-              haptic([10, 20, 10]);
             }}
           >
+            <LadyFace />
             {custom ? ui("callBuddyPenalty", { name: buddyName }) : ui("callBuddy", { name: buddyName })}
           </button>
         )}

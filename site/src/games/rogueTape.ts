@@ -4,6 +4,7 @@
  * browser's speech voice would stop the page's music on an iPhone (WebKit bugs 218815, 273511).
  */
 import type { Bus } from "../lib/audio/engine";
+import { oops } from "../lib/oops";
 
 /** Where each line is in its file: seconds in, seconds long. */
 export type Tape = { file: string; lines: Record<string, [number, number]> };
@@ -11,29 +12,54 @@ export type Tape = { file: string; lines: Record<string, [number, number]> };
 const kept = new Map<string, AudioBuffer | Promise<AudioBuffer | null>>();
 const keyOf = (b: Bus, tape: Tape) => `${tape.file}@${b.c.sampleRate}`;
 
-/** Fetch a tape before it is needed. */
+const pause = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
+/** A tape that was lost is asked for once more after `AGAIN_MS`; so is one with nothing to show for itself after `SLOW_MS` (an iPhone may never settle a promise: WebKit bug 281566). */
+const AGAIN_MS = 1200;
+const SLOW_MS = 12_000;
+/** With neither here by then, it is given up. */
+const OVER_MS = 60_000;
+
+async function get(b: Bus, file: string): Promise<AudioBuffer> {
+  const res = await fetch(file);
+  const type = res.headers.get("content-type") ?? "";
+  if (!res.ok || !/audio|octet/.test(type)) throw new Error(`answered ${res.status} ${type}`);
+  return b.c.decodeAudioData(await res.arrayBuffer());
+}
+
+/** Whichever comes first, however late: a slow phone's first one isn't thrown away. */
+async function twice(ask: () => Promise<AudioBuffer>): Promise<AudioBuffer> {
+  const first = ask();
+  const well = await Promise.race([first.then(() => true, () => pause(AGAIN_MS)), pause(SLOW_MS)]);
+  if (well) return first;
+  return new Promise((ok, no) => {
+    first.then(ok, () => {});
+    ask().then(ok, (e: unknown) => first.then(ok, () => no(e)));
+    void pause(OVER_MS).then(() => no(new Error("it was never read")));
+  });
+}
+
+/** Fetch a tape before it is needed. One that can't be had is told of (lib/oops.ts), and asked for again next time. */
 export function fetchTape(b: Bus, tape: Tape): Promise<AudioBuffer | null> {
   const key = keyOf(b, tape);
   const had = kept.get(key);
   if (had) return Promise.resolve(had);
-  const get = async () => {
-    try {
-      const res = await fetch(tape.file);
-      if (!res.ok || !/audio|octet/.test(res.headers.get("content-type") ?? "")) return null;
-      return await b.c.decodeAudioData(await res.arrayBuffer());
-    } catch {
+  const p = twice(() => get(b, tape.file)).then(
+    (buf) => {
+      kept.set(key, buf);
+      return buf;
+    },
+    (e: unknown) => {
+      kept.delete(key);
+      oops("error", new Error(`${tape.file} can't be played: ${e instanceof Error ? e.message : String(e)}`));
       return null;
-    }
-  };
-  const p = get().then((buf) => {
-    // (one that never came is asked for again next time)
-    if (buf) kept.set(key, buf);
-    else kept.delete(key);
-    return buf;
-  });
+    },
+  );
   kept.set(key, p);
   return p;
 }
+
+/** The same for somebody who is about to speak: it, or nothing if it isn't here within `ms`. */
+export const tapeWithin = (b: Bus, tape: Tape, ms: number) => Promise.race([fetchTape(b, tape), pause(ms).then(() => null)]);
 
 /** A tape, if it is here; if not it is asked for, for next time. */
 export function tapeOf(b: Bus, tape: Tape): AudioBuffer | null {
@@ -49,8 +75,11 @@ const mouths: { hush: () => void; left: () => number }[] = [];
 /** Somebody who says one thing at a time. */
 export function speaker(loud: number, room: number) {
   let talking: { src: AudioBufferSourceNode; gain: GainNode; until: number } | null = null;
+  // (everything said and every hush counts: who waited for a tape sees whether the moment has gone)
+  let turn = 0;
   /** Stop in the middle of a word: the table has moved on. */
   const hush = () => {
+    turn++;
     const t = talking;
     talking = null;
     if (!t) return;
@@ -68,6 +97,11 @@ export function speaker(loud: number, room: number) {
     hush,
     /** How much of it is still to come, in milliseconds. */
     left: () => (talking ? Math.max(0, (talking.until - talking.src.context.currentTime) * 1000) : 0),
+    /** From now on: whether nothing else has been said here, and nobody has hushed it, since. */
+    mark() {
+      const mine = turn;
+      return () => turn === mine;
+    },
     /** Say a line `after` seconds from now, over whatever was being said; false if its tape isn't here yet. */
     say(b: Bus, tape: Tape, line: string, after = 0): boolean {
       const buf = tapeOf(b, tape);

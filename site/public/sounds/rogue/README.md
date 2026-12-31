@@ -1,7 +1,7 @@
 # 流氓十三张的录音
 
 - `lady2-zh.mp3`、`lady2-en.mp3`，和它们的 `-more`：小姐的台词（Steve 2026-12-24：「声音还不够性感，多设几句台词」）。
-  第一份是抽到 2 时的招呼和喊陪酒时的应声；`-more` 是有人喝的时候点「小姐」她说的，有人要喝了才下载。
+  第一份是抽到 2 时的招呼和喊陪酒时的应声；`-more` 是别人喝的时候点「小姐」她说的，有人拿到 2 了就下载。
   声音是 MiniMax `speech-2.8-hd`，用 Steve 的账号录的（中文 `wumei_yujie` 妩媚御姐，英文 `English_AttractiveGirl`）：
   每句怎么停、在哪笑写在 `site/scripts/rogue_lady_voices.ts`，在 GitHub 的「rogue lady voices」里跑，**要花他的余额**
   （一种语言全部重录大约 0.05 到 0.09 美元），先问他。录好以后 `site/scripts/rogue_lady.py --from` 剪齐、调响度、
