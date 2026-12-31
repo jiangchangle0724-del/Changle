@@ -15,18 +15,20 @@
  * Written like all the others (truthDare.ts: how, and how far 特辣 goes). Their places start at 3000 (truthFestive.ts: cardAt), so new
  * ones go at the end here too. How long it takes is the game's own business: no card names a time.
  */
-import type { T } from "../i18n";
+import type { Lang, T } from "../i18n";
 import type { Season } from "../shared/season";
 import type { Heat, Prompt } from "./truthDare";
 
-export type GuestGame = "dance" | "freeze" | "crack" | "topoff" | "draw" | "act";
+export type GuestGame = "dance" | "freeze" | "crack" | "topoff" | "draw" | "act" | "tune";
 /**
  * What there is to draw: a word of the game's own, one of three (`word`); somebody here, whom they choose (`who`); something the card asks
  * them for, which only they know (`own`, with `ask`); somebody's portrait, and nothing to guess (`look`); a word again, with a finger on
  * somebody instead of on the board (`skin`), or on the board against somebody's back, who alone may guess (`back`).
  */
 export type DrawWhat = "word" | "who" | "own" | "look" | "skin" | "back";
-export type Guest = { game: "dance"; song: string } | { game: "draw"; what: DrawWhat; ask?: string } | { game: "act"; play: string } | { game: "freeze" | "crack" | "topoff" };
+export type Guest = { game: "dance"; song: string } | { game: "draw"; what: DrawWhat; ask?: string } | { game: "act"; play: string } | { game: "tune"; how: TuneHow } | { game: "freeze" | "crack" | "topoff" };
+/** 猜歌名, three songs: one alone has to name them, two race for them, or the whole table does */
+export type TuneHow = "solo" | "duel" | "all";
 export type GuestCard = Prompt & { guest: Guest; season?: Season };
 
 /** A song as the card and the list name it, and its colours on 一起跳's stage (games/party-server/src/shared/themes.ts). `cny`: a New Year song. */
@@ -107,6 +109,7 @@ function lent(g: string): Guest {
   const [game, what, ask] = g.split(":");
   if (game === "draw") return { game, what: what as DrawWhat, ...(ask ? { ask } : {}) };
   if (game === "act") return { game, play: what };
+  if (game === "tune") return { game, how: what as TuneHow };
   return game === "freeze" || game === "crack" || game === "topoff" ? { game } : { game: "dance", song: has(DANCE_SONGS, g) ? g : `song-${g}` };
 }
 
@@ -230,17 +233,40 @@ export const GUEST_DARES: GuestCard[] = [
     ["act:pool", "和旁边的人肩膀贴着肩膀，演一段《最后一晚》，最后要真的捧住 TA 的脸。你先笑，你认罚。", "Sit shoulder to shoulder with the person next to you and act out “The Last Night.” At the end, really hold their face. If you laugh first, you take the penalty."],
     ["act:library", "贴着左边的人的耳朵，把一封情书念给 TA 听，只许用最轻的声音。你先笑，你认罚。", "Put your mouth close to the ear of the person on your left and read them a love letter, as softly as you can. If you laugh first, you take the penalty."],
   ]),
+  // 猜歌名 (2026-12-31)
+  ...cards(1, [
+    ["tune:solo", "听前奏猜歌名！一共三首，至少猜中两首。没做到，认罚。", "Name that tune! Three songs play. Get at least two right, or take the penalty."],
+    ["tune:duel", "和对面的人抢答猜歌名，一共三首。谁输了，谁认罚。", "Race the person across from you to name three songs. Whoever loses takes the penalty."],
+    ["tune:all", "全桌抢答猜歌名，一共三首！谁一首都没抢到，谁认罚。", "The whole table races to name three songs. Anyone who doesn't get a single one takes the penalty."],
+    ["tune:solo", "听前奏猜歌名，一共三首。猜中不到两首，就让右边的人大声念出你最近听过的歌。不给看，认罚。", "Three songs play. Name at least two. If you can't, the person on your right reads out the last songs you listened to. Won't show them? Take the penalty."],
+  ]),
+  ...cards(2, [
+    ["tune:duel", "和右边的人抢答猜歌名，一共三首。输的人看着赢的人的眼睛，唱一句情歌。不敢唱，认罚。", "Race the person on your right to name three songs. The loser looks the winner in the eye and sings one line of a love song, or takes the penalty."],
+    ["tune:duel", "和左边的人抢答猜歌名，一共三首。输的人给赢的人捏肩膀，捏到下一轮开始。不捏就认罚。", "Race the person on your left to name three songs. The loser rubs the winner's shoulders until the next round starts, or takes the penalty."],
+    ["tune:solo", "听前奏猜歌名，一共三首。猜中不到两首，就告诉大家哪首歌会让你想起前任，为什么。不敢说，认罚。", "Three songs play. Name at least two. If you can't, tell everyone which song reminds you of your ex, and why. Or take the penalty."],
+    ["tune:duel", "和对面的人抢答猜歌名，一共三首。输的人回答赢的人一个问题，问什么都行。不敢答，认罚。", "Race the person across from you to name three songs. The winner asks the loser anything they like. Answer it, or take the penalty."],
+  ]),
+  ...cards(3, [
+    ["tune:duel", "和对面的人抢答猜歌名，一共三首。你输了，就坐到 TA 腿上，等下一轮转完才许起来。不敢就认罚。", "Race the person across from you to name three songs. If you lose, sit on their lap until the next round is over. Too shy? Take the penalty."],
+    ["tune:duel", "和左边的人抢答猜歌名，一共三首。你输了，就在 TA 脖子上亲一下。不敢就认罚。", "Race the person on your left to name three songs. If you lose, kiss their neck. Too shy? Take the penalty."],
+    ["tune:solo", "听前奏猜歌名，一共三首。猜中不到两首，就让右边的人在你身上挑一个地方亲一下。不敢就认罚。", "Three songs play. Name at least two. If you can't, the person on your right picks a spot on you and kisses it. Too shy? Take the penalty."],
+    ["tune:duel", "和右边的人抢答猜歌名，一共三首。你输了，就放一首慢歌，贴着 TA 跳到副歌唱完。不敢就认罚。", "Race the person on your right to name three songs. If you lose, put on a slow song and dance pressed up against them until the chorus ends. Too shy? Take the penalty."],
+  ]),
 ];
 
 /** One of them, as another phone names it (the rooms server checks what it is sent): null for anything that isn't. */
 export function guestOf(x: unknown): Guest | null {
-  const g = x && typeof x === "object" ? (x as { game?: unknown; song?: unknown; what?: unknown; ask?: unknown; play?: unknown }) : {};
+  const g = x && typeof x === "object" ? (x as { game?: unknown; song?: unknown; what?: unknown; ask?: unknown; play?: unknown; how?: unknown }) : {};
   if (g.game === "dance") return typeof g.song === "string" && has(DANCE_SONGS, g.song) ? { game: "dance", song: g.song } : null;
   if (g.game === "act") return typeof g.play === "string" && has(PLAYS, g.play) ? { game: "act", play: g.play } : null;
   if (g.game === "draw") {
     const what = (["word", "who", "look", "skin", "back"] as const).find((w) => w === g.what);
     if (what) return { game: "draw", what };
     return g.what === "own" && typeof g.ask === "string" && has(DRAW_ASKS, g.ask) ? { game: "draw", what: "own", ask: g.ask } : null;
+  }
+  if (g.game === "tune") {
+    const how = (["solo", "duel", "all"] as const).find((w) => w === g.how);
+    return how ? { game: "tune", how } : null;
   }
   return g.game === "freeze" || g.game === "crack" || g.game === "topoff" ? { game: g.game } : null;
 }
@@ -265,6 +291,7 @@ export const GUESTS: Record<GuestGame, { name: T; brings: T; go: T; done: T; won
   crack: { name: { zh: "憋住别笑", en: "Don't Crack" }, brings: { zh: "前置摄像头当裁判，画面不上传", en: "The front camera is the judge. Nothing is uploaded" }, go: { zh: "开始憋", en: "Start" }, done: { zh: "没憋完，再来一次？", en: "Stopped early. Try again?" }, won: { zh: "憋住了，没笑！", en: "Not even a smile!" }, lost: { zh: "笑了！认罚", en: "You laughed! Take the penalty" } },
   topoff: { name: { zh: "顶住了", en: "Top It Off" }, brings: { zh: "手机歪了，水就洒出来", en: "Tilt the phone and the water spills" }, go: { zh: "顶上去", en: "Start" }, done: { zh: "没走完，再来一次？", en: "Stopped early. Try again?" }, won: { zh: "没洒光，厉害！", en: "There's still some left. Nice!" }, lost: { zh: "洒光了！认罚", en: "All spilled! Take the penalty" } },
   draw: { name: { zh: "你画我猜", en: "Draw & Guess" }, brings: { zh: "你画，大家大声猜", en: "You draw, everyone shouts what it is" }, go: { zh: "开始画", en: "Draw it!" }, done: { zh: "没画完，再来一次？", en: "Stopped early. Try again?" }, won: { zh: "猜中了！", en: "They got it!" }, lost: { zh: "没猜中！认罚", en: "Nobody got it! Take the penalty" } },
+  tune: { name: { zh: "猜歌名", en: "Name That Tune" }, brings: { zh: "放三首歌，听出来就按", en: "Three songs play. Tap when you know one" }, go: { zh: "放歌", en: "Play!" }, done: { zh: "没猜完，再来一次？", en: "Stopped early. Try again?" }, won: { zh: "猜中了，过关！", en: "You know your songs!" }, lost: { zh: "没猜够两首！", en: "Fewer than two right!" } },
   act: { name: { zh: "戏精大赏", en: "Drama Queens" }, brings: { zh: "台词一句一句给你，照着演", en: "You get the lines one by one. Just act" }, go: { zh: "开演", en: "Action!" }, done: { zh: "演完了！谁笑了？", en: "What a show! Who laughed?" } },
 };
 /** ...and a drawing that isn't for the whole table to guess: somebody's portrait, or drawn on them. */
@@ -279,4 +306,15 @@ export function saysOf(g: Guest): { brings: T; done: T; won?: T; lost?: T } {
   const { brings, done, won, lost } = GUESTS[g.game];
   const own = g.game === "draw" ? DRAWN[g.what] : g.game === "act" ? PLAYS[g.play] : undefined;
   return { brings: own?.brings ?? brings, done: (own && "done" in own && own.done) || done, won: (own && "won" in own && own.won) || won, lost: (own && "lost" in own && own.lost) || lost };
+}
+
+/** Who won and who lost, for the line under the card (`names`: theirs, in order). One alone: the usual words. */
+export function racedSays(how: TuneHow, { win, lose }: { win: readonly string[]; lose: readonly string[] }, lang: Lang): string | undefined {
+  const zh = lang === "zh";
+  if (how === "solo") return undefined;
+  const list = (names: readonly string[]) => (names.length < 2 ? (names[0] ?? "") : zh ? names.join("、") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
+  if (!win.length) return zh ? "一首都没人猜出来！" : "Nobody got a single one!";
+  if (!lose.length) return how === "all" ? (zh ? "人人都抢到了！" : "Everybody got one!") : zh ? "打平了！" : "It's a tie!";
+  if (how === "all") return lose.length > 3 ? (zh ? `${lose.length}\u00a0个人没抢到！` : `${lose.length} of you didn't get one!`) : zh ? `没抢到：${list(lose)}` : `Didn't get one: ${list(lose)}`;
+  return zh ? `${list(win)} 赢了，${list(lose)} 输了！` : `${list(win)} won, ${list(lose)} lost!`;
 }

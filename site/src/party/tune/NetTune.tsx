@@ -1,5 +1,5 @@
 import { Check, ChevronRight, ListPlus, Mic, Play as PlayIcon, SkipForward, UserPlus, Volume2, X } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { themeBy, themesFor } from "../../data/ourThemes";
 import { labelArt, oneSided, REC, recOf, shelf, sleeveArt, type Rec, type RecordId } from "../../data/records";
 import { TUNES } from "../../data/tunes";
@@ -10,7 +10,7 @@ import { setLight } from "../../lib/motion";
 import { holdBackground } from "../../lib/music";
 import { heardSongs, loadPreview, rememberSong } from "../../lib/preview";
 import { haptic, sfx } from "../../lib/sfx";
-import { NetFrame, useFrame } from "../../online/NetFrame";
+import { NetFrame, useFrame, Within } from "../../online/NetFrame";
 import { usePlayers, useWatching } from "../../online/players";
 import { useCue, useRoom } from "../../online/RoomContext";
 import { NextDish } from "../../online/table/NextDish";
@@ -204,6 +204,7 @@ export function NetTune({ v, onLeave }: { v: TuneView; onLeave: () => void }) {
 function Play({ v, rec, song, looks, playing, told, from }: { v: TuneView; rec: Rec; song: ReturnType<typeof useNetSong>; looks: Map<string, Look>; playing: SeatView[]; /** the answer has had its moment */ told: boolean; from: { current: From | null } }) {
   const { room, me, isHost, g, nameOf, offset } = useRoom();
   const { lang, tvSound, setSound } = useStore();
+  const within = useContext(Within);
   const zh = lang === "zh";
   const say = useSaid();
   const penalty = usePenaltyText();
@@ -435,7 +436,7 @@ function Play({ v, rec, song, looks, playing, told, from }: { v: TuneView; rec: 
     ) : unknown ? (
       zh ? "没人听出来" : "Nobody knew it"
     ) : v.quiz && inGame ? (
-      zh ? `没猜到，${sip}` : `Missed it. ${sip}`
+      zh ? `没猜到${v.free ? "" : `，${sip}`}` : `Missed it.${v.free ? "" : ` ${sip}`}`
     ) : winners.length > 1 ? (
       zh ? `${winners.length} 个人答对了` : `${winners.length} got it`
     ) : winners.length ? (
@@ -450,12 +451,14 @@ function Play({ v, rec, song, looks, playing, told, from }: { v: TuneView; rec: 
   else if (missed)
     line = (
       <span className="tb-say">
-        <b style={{ color: looks.get(missed)?.color }}>{missed === me ? (zh ? "你" : "You") : nameOf(missed)}</b> {zh ? `答错了，${sip}` : `missed. ${sip}`}
+        <b style={{ color: looks.get(missed)?.color }}>{missed === me ? (zh ? "你" : "You") : nameOf(missed)}</b> {zh ? `答错了${v.free ? "" : `，${sip}`}` : `missed.${v.free ? "" : ` ${sip}`}`}
       </span>
     );
   else if (dj) line = judging ? (zh ? "放你的歌，谁抢到会亮在这里" : "Play your song. Whoever buzzes shows here") : locked ? (zh ? "这首你错过了，等下一首" : "You missed this one") : zh ? "听出来就拍！" : "Know it? Slap!";
   else if (!song.started) line = song.audio.status === "loading" ? (zh ? "歌在路上，马上就响" : "The song is on its way") : zh ? "听好了" : "Listen";
   else if (song.audio.dead || song.audio.lost) line = zh ? "这台手机没加载出来，听旁边的" : "It didn't load on this phone. Listen to theirs";
+  // (borrowed for one alone: the others have the four titles as well, and nothing to tap)
+  else if (v.once && v.quiz && !inGame && playing.length === 1) line = zh ? `${playing[0].name} 在猜，别说出来` : `${playing[0].name} is guessing. No hints!`;
   else if (own) line = v.quiz && mine === null ? (zh ? "这首是你放的，随便点一个" : "This one's yours. Tap any title") : zh ? "你放的这首，别露馅" : "It's yours. Don't let on";
   else if (mine !== null) line = <span className="tabular">{zh ? `选好了，等大家 ${v.answered.length}/${playing.length}` : `Picked. ${v.answered.length} of ${playing.length} in`}</span>;
   else if (locked) line = zh ? "这首你错过了，等下一首" : "You missed this one";
@@ -576,7 +579,7 @@ function Play({ v, rec, song, looks, playing, told, from }: { v: TuneView; rec: 
         {reveal && isHost && !whose?.open && (
           // (the host's own songs wait for the host)
           <button type="button" className={`btn btn-primary btn-lg btn-block nt-next tb-next ${(last && !v.once) || dj ? "" : "is-running"}`} onClick={() => g(last ? "end" : "go")}>
-            {last && v.once ? (zh ? "回大殿" : "Back to court") : last ? (zh ? "看结果" : "Scores") : zh ? (dj ? "放下一首" : "下一首") : "Next song"}
+            {last && v.once ? (within?.back?.[lang] ?? (zh ? "回大殿" : "Back to court")) : last ? (zh ? "看结果" : "Scores") : zh ? (dj ? "放下一首" : "下一首") : "Next song"}
             <ChevronRight size={20} aria-hidden="true" />
           </button>
         )}

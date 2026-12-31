@@ -38,7 +38,7 @@ const FrameCtx = createContext<Frame>({ openInvite: () => {}, openTable: () => {
 export const useFrame = () => useContext(FrameCtx);
 
 /** A game played for one turn inside another (国王游戏 borrows two: party/king/play/): a line of the other one's under the title, and its way back beside the ways out. */
-export const Within = createContext<{ strip?: ReactNode; way?: (close: () => void) => ReactNode } | null>(null);
+export const Within = createContext<{ strip?: ReactNode; way?: (close: () => void) => ReactNode; /** what the way back to it is called (回大殿) */ back?: T } | null>(null);
 
 /**
  * The frame every online screen sits in: back (leave), the title, who's at the table,

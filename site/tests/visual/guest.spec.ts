@@ -312,6 +312,71 @@ test('戏精大赏: the curtain goes up, the lines go back and forth, and they b
   await expect(page.getByRole('button', { name: '做到了' })).toBeVisible();
 });
 
+/** Half a minute of nothing much in place of every song's preview: they are Apple's, and this server has none. */
+async function songs(page: Page) {
+  const n = 8000 * 30;
+  const wav = Buffer.alloc(44 + n, 128);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(36 + n, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(8000, 24);
+  wav.writeUInt32LE(8000, 28);
+  wav.writeUInt16LE(1, 32);
+  wav.writeUInt16LE(8, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(n, 40);
+  await page.route(/audio-ssl\.itunes\.apple\.com/, route => route.fulfill({ body: wav, headers: { 'content-type': 'audio/wav', 'access-control-allow-origin': '*' } }));
+  await page.route(/mzstatic\.com|\/\/itunes\.apple\.com/, route => route.abort());
+}
+
+test('猜歌名, alone: three songs on the record player, and the card says whether it was two of them', async ({ page }) => {
+  await songs(page);
+  await table(page, { game: 'tune', how: 'solo' }, { sound: true });
+  await expect(page.locator('.td-guest-name')).toHaveText('猜歌名');
+  await page.getByRole('button', { name: '放歌' }).click();
+  const deck = page.locator('.tg-stage .tb');
+  for (let k = 1; k <= 3; k++) {
+    await expect(page.locator('.kp-bar strong')).toHaveText(`第 ${k} 首`);
+    await expect(page.locator('.tg-stage .fo button'), 'four titles, and nobody to slap').toHaveCount(4, { timeout: 20_000 });
+    await expect(page.locator('.tg-stage .bz button')).toHaveCount(0);
+    const boxes = await Promise.all((await page.locator('.tg-stage .fo button').all()).map(b => b.boundingBox()));
+    expect(boxes.every((b, i) => b!.height >= 44 && (!i || b!.y >= boxes[i - 1]!.y + boxes[i - 1]!.height - 1)), 'each of them can be tapped, and none lies over another').toBe(true);
+    await settled(page);
+    await page.getByRole('button', { name: '想不起来，看答案' }).click();
+    await expect(deck).toHaveAttribute('data-step', 'reveal', { timeout: 15_000 });
+    await settled(page);
+    await page.getByRole('button', { name: k < 3 ? '下一首' : '回到牌上', exact: true }).click();
+  }
+  await expect(stage(page)).toBeHidden();
+  await expect(page.locator('.td-guest-foot')).toContainText('没猜够两首！');
+  await expect(page.locator('.stamp-layer'), 'what it costs is on the card, not a stamp from the other game').toHaveCount(0);
+  await settled(page);
+  await page.getByRole('button', { name: '做到了' }).click();
+  await expect(page.locator('.td[data-phase="spin"]')).toBeVisible();
+});
+
+test("猜歌名, two of them: whoever is up and the one across, and the phone's own back is a way out", async ({ page }) => {
+  await songs(page);
+  await table(page, { game: 'tune', how: 'duel' }, { sound: true });
+  await page.getByRole('button', { name: '放歌' }).click();
+  const pads = page.locator('.tg-stage .bz button');
+  await expect(pads).toHaveCount(2, { timeout: 20_000 });
+  await expect(pads.nth(0)).toContainText('Ann');
+  await expect(pads.nth(1), "(this phone hasn't been told how they sit)").toContainText('对面的人');
+  await expect(page.locator('.tg-stage .tb')).toHaveAttribute('data-step', 'play', { timeout: 15_000 });
+  await settled(page);
+  await pads.nth(1).click();
+  await expect(page.locator('.tg-stage .tb-line')).toContainText('对面的人');
+  await expect(page.locator('.tg-stage .fo button')).toHaveCount(4);
+  await page.goBack();
+  await expect(stage(page)).toBeHidden();
+  await expect(page.locator('.td-guest-foot')).toContainText('没猜完');
+  await expect(page.locator('.td[data-phase="card"]')).toBeVisible();
+});
+
 test("a drawing for one person's eyes: on the board there is a clock and nothing else", async ({ page }) => {
   await flat(page);
   await table(page, { game: 'draw', what: 'skin' }, { heat: 3 });

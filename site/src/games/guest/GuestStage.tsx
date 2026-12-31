@@ -52,7 +52,8 @@ export type BitProps = {
   aside?: T;
   tell?: Tell;
   live?: TruthLive;
-  onOver: (how: TruthShown) => void;
+  /** `raced`: who won and who lost it, by name (猜歌名) */
+  onOver: (how: TruthShown, raced?: { win: string[]; lose: string[] }) => void;
 };
 
 const PARTS = {
@@ -61,8 +62,9 @@ const PARTS = {
   topoff: () => import("./TopoffBit"),
   draw: () => import("./DrawBit"),
   act: () => import("./ActBit"),
+  tune: () => import("./TuneBit"),
 };
-const Bits = { freeze: lazy(PARTS.freeze), crack: lazy(PARTS.crack), topoff: lazy(PARTS.topoff), draw: lazy(PARTS.draw), act: lazy(PARTS.act) };
+const Bits = { freeze: lazy(PARTS.freeze), crack: lazy(PARTS.crack), topoff: lazy(PARTS.topoff), draw: lazy(PARTS.draw), act: lazy(PARTS.act), tune: lazy(PARTS.tune) };
 
 /*
  * At a table with a big screen the phones are silent (online/oneSound.ts). What is heard from one all the same, while it plays: a dance or
@@ -72,7 +74,7 @@ const Bits = { freeze: lazy(PARTS.freeze), crack: lazy(PARTS.crack), topoff: laz
  */
 let ear: (() => void) | null = null;
 function openEar(guest: Guest) {
-  if (ear || guest.game === "crack" || guest.game === "draw" || guest.game === "act") return;
+  if (ear || guest.game === "crack" || guest.game === "draw" || guest.game === "act" || guest.game === "tune") return;
   if (guest.game === "topoff") {
     ear = ownEar();
     return;
@@ -165,7 +167,8 @@ export function GuestStage({
     const id = window.setTimeout(() => setSettled(true), 400);
     return () => window.clearTimeout(id);
   }, [playing]);
-  useBackCloses(playing && settled && !tv, () => over.current("done"));
+  // (猜歌名 has a way back of its own: party/king/play/Frame.tsx)
+  useBackCloses(playing && settled && !tv && guest.game !== "tune", () => over.current("done"));
   // a phone that is the big screen (tv/Watch.tsx) shows the TV's picture made small. A dance takes all of that phone instead, laid out as on
   // any phone: its video stays as large as it has to be, and the stage is drawn no larger than it is seen. (undefined: not looked yet)
   const spot = useRef<HTMLSpanElement>(null);
@@ -190,7 +193,7 @@ export function GuestStage({
       {guest.game === "dance" ? (
         <Dance ref={dance} song={guest.song} guest={guest} lang={bit.lang} people={bit.people} by={by} tv={tv} big={big} second={second} playing={playing} go={go} onGo={onGo} onOver={(how) => over.current(how)} />
       ) : (
-        playing && <Piece key={bit.seed} guest={guest} {...bit} sound={beside && guest.game === "freeze" ? ownSound : bit.sound} tv={tv} onOver={(how) => over.current(how)} />
+        playing && <Piece key={bit.seed} guest={guest} {...bit} sound={beside && guest.game === "freeze" ? ownSound : bit.sound} tv={tv} onOver={(how, raced) => over.current(how, raced)} />
       )}
     </div>
   );

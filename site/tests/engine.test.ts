@@ -1271,6 +1271,120 @@ test("truth: 串场, a scene: line by line on both players' phones and the TV", 
   ({ seed, clock } = was);
 });
 
+test("truth: 串场, three songs of 猜歌名: two race, one alone, or everybody; a wrong title costs nothing, and the card says who lost", () => {
+  type TV = Extract<GameView, { id: "truth" }>;
+  type N = Extract<GameView, { id: "tune" }>;
+  const was = { seed, clock };
+  const t = setup(4);
+  t.act("p0", { a: "start", game: "truth" });
+  const s = () => t.eng.d.game!.s as { decks: Record<string, number[]>; race?: { s: { song: { id: number } } } | null };
+  const v = (pid = "p3") => t.view<TV>(pid);
+  const n = (pid = "p3") => v(pid).play!.v as N;
+  const clocks = () => t.eng.d.timers.filter((x) => x.key.startsWith("g:p:")).length;
+  const song = () => s().race!.s.song.id;
+  const wrong = (pid: string) => n(pid).choices!.find((x) => x.id !== song())!.id;
+  const into = (pid: string, x: string, rest: Record<string, unknown> = {}) => t.g(pid, "in", { g: { x, ...rest } });
+  /** the next card is that one, and it's `to`'s */
+  const card = (how: string, to: string) => {
+    const at = 3000 + GUEST_DARES.findIndex((c) => c.guest.game === "tune" && c.guest.how === how);
+    s().decks.dare1 = [...s().decks.dare1.filter((i) => i !== at), at];
+    t.act(v().spinner, { a: "spin", scope: "truth", index: t.ids.indexOf(to), delta: 720, duration: 1 });
+    clock += 1200;
+    t.g(to, "pick", { kind: "dare" });
+    ok(v().guest?.game === "tune" && v().chosen === to && !v().play, `a card for ${to}: ${how}`);
+  };
+
+  /* ———— the two of them ———— */
+  card("duel", "p1");
+  for (const bad of [{}, { with: "p1" }, { with: "nobody" }, { with: 3 }]) t.g("p1", "show", { on: "phone", ...bad });
+  ok(!v().play && !v().show, "a race wants somebody to race");
+  t.g("p2", "show", { on: "phone", with: "p3" });
+  ok(!v().play, "and it's for whoever was picked to start");
+  t.g("p1", "show", { on: "tv", with: "p3", rec: "ktv", guest: { game: "crack" } });
+  ok(v().play?.game === "tune" && v().play!.who.join() === "p1,p3" && n().phase === "listen" && n().total === 3 && !n().quiz && n().pool === "#ktv" && !!n().audio, "three songs on every screen, off the record the phone asked for");
+  ok(n().once === true && n().free === true && v().show?.guest.game === "tune" && v().show?.on === "phone", "and then back to the card; a wrong title is free");
+  ok((t.eng.view("tvscreen01").game as TV).play?.v?.id === "tune", "on the TV too");
+  const paid = t.pens().length;
+  t.advance(4000);
+  into("p2", "buzz");
+  into("p0", "buzz");
+  ok(n().phase === "listen", "the others only listen");
+  into("p1", "buzz");
+  ok(n().phase === "answer" && n("p1").choices?.length === 4, "p1 hits it, and has four titles");
+  into("p1", "answer", { choice: wrong("p1") });
+  ok(n().phase === "listen" && n().locked.join() === "p1" && t.pens().length === paid, "wrong: out of this song, and nobody drinks");
+  into("p3", "buzz");
+  into("p3", "answer", { choice: song() });
+  ok(n().phase === "reveal" && n().correct === "p3" && n().scores.p3 > 0, "right: a point");
+  for (const x of ["play", "showOver", "showGo"]) t.g("p2", x, { off: true });
+  ok(!!v().play?.v, "somebody who only listens doesn't stop it");
+  t.advance(7100);
+  ok(n().round === 2 && n().phase === "listen", "the next one comes by itself");
+  t.advance(33_000);
+  ok(n().phase === "reveal" && n().correct === null, "nobody knew that one");
+  into("p1", "go");
+  ok(n().round === 3, "whoever was picked moves it on");
+  t.advance(33_000);
+  t.advance(7100);
+  ok(!v().play && !v().show && v().phase === "card" && v().shown === "lost" && v().raced?.win.join() === "p3" && v().raced?.lose.join() === "p1" && !clocks() && t.pens().length === paid, "three songs: the card again, which says who won and who lost");
+
+  /* ———— stopped, or somebody gone ———— */
+  t.g("p1", "show", { on: "phone", with: "p2", rec: "no such record" });
+  ok(v().play?.who.join() === "p1,p2" && n().pool === "#hits" && !v().raced, "once more, against somebody else, off the hits when there's no such record");
+  t.g("p0", "play", { off: true });
+  ok(!v().play && !v().show && v().shown === "done" && !v().raced && !clocks(), "the host stops it: it doesn't count");
+  t.g("p1", "show", { on: "phone", with: "p2" });
+  t.g("p1", "showOver");
+  ok(!v().play && v().shown === "done", "or whoever was picked does, from an older page too");
+  t.g("p1", "show", { on: "phone", with: "p2" });
+  t.act("p2", { a: "leave" });
+  t.ids.splice(t.ids.indexOf("p2"), 1);
+  ok(!v().play && v().phase === "card" && v().shown === "done" && !clocks(), "one of the two has left the table: nobody's race");
+  t.g("p1", "show", { on: "phone", with: "p3" });
+  t.g("p0", "skip", { at: "card:p1" });
+  ok(v().phase === "spin" && !v().play && !v().show && !v().raced && !clocks(), "the host skips the card in the middle of it: nothing of it is left");
+
+  /* ———— one alone ———— */
+  const alone = "p3";
+  card("solo", alone);
+  t.g(alone, "show", { on: "phone", with: "p0" });
+  ok(v().play?.who.join() === alone && n().quiz && n(alone).choices?.length === 4, "one alone has the four titles from the start");
+  const heard: number[] = [];
+  for (let k = 0; k < 3; k++) {
+    ok(!heard.includes(song()), "another song every time");
+    heard.push(song());
+    t.advance(3000);
+    into(alone, "answer", { choice: k === 1 ? wrong(alone) : song() });
+    into(alone, "go");
+  }
+  ok(!v().play && v().shown === "won" && v().raced?.win.join() === alone && !v().raced?.lose.length, "two of three: through");
+  t.g(alone, "done");
+
+  /* ———— everybody ———— */
+  card("all", "p1");
+  t.g("p1", "show", { on: "phone" });
+  ok(v().play?.who.join() === t.ids.join() && !n().quiz, "everybody at the table is in it");
+  for (let k = 0; k < 3; k++) {
+    ok(!heard.includes(song()), "no song twice in an evening");
+    t.advance(3000);
+    into("p0", "buzz");
+    into("p0", "answer", { choice: song() });
+    into("p1", "go");
+  }
+  ok(v().shown === "lost" && v().raced?.win.join() === "p0" && v().raced?.lose.join() === "p1,p3" && t.pens().length === paid, "whoever got none is named on the card");
+  // the end of the evening, in the middle of one
+  t.g("p1", "show", { on: "phone" });
+  t.g("p0", "end");
+  ok(v().phase === "end" && !v().play && !v().show && !clocks(), "结算 in the middle of the songs: they stop");
+  t.g("p0", "back");
+  // whoever was picked leaves in the middle of one
+  card("all", "p1");
+  t.g("p1", "show", { on: "phone" });
+  t.act("p1", { a: "leave" });
+  ok(v().phase === "spin" && !v().play && !v().show && !clocks(), "whoever was picked is gone, and so are the songs");
+  ({ seed, clock } = was);
+});
+
 test("truth: a table that was going when cards went up gets them too", () => {
   const was = { seed, clock };
   const t = setup(3);

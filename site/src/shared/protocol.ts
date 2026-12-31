@@ -341,6 +341,10 @@ export type TruthView = {
   shown?: TruthShown;
   /** the piece that is playing now (for a card, or because the host asked for one between two spins) */
   show?: TruthShow;
+  /** ...when that's 猜歌名: the song game itself, as this phone sees it, and who is in it (the same as in 国王游戏, `KingView.play`) */
+  play?: { at: number; game: "tune"; who: string[]; v: TuneView | null };
+  /** ...and who won and who lost the last of those */
+  raced?: { win: string[]; lose: string[] };
   /** its place in its kind's list, for the phones that see it to remember they've met it (shared/truthMet.ts) */
   card?: number;
   /** 结算: the countries this game's cards came from, by flag */
@@ -1252,8 +1256,10 @@ export type TuneView = {
   mood: string;
   /** the pool the host picked has no songs: pick another */
   noSongs: boolean;
-  /** a few songs in the middle of another game (国王游戏), and then back to it */
+  /** a few songs in the middle of another game (国王游戏, 真心话大冒险), and then back to it */
   once?: boolean;
+  /** ...where a wrong title costs nothing: what losing does is on the dare's card */
+  free?: boolean;
   /** quiz: who has answered (not what), this phone's own pick, and at the reveal everyone who got it */
   answered: string[];
   mine: number | null;
