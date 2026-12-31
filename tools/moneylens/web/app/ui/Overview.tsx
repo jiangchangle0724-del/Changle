@@ -119,7 +119,7 @@ export function Overview({ vault, at, chosen, back, report, review, spent, locke
         </section>
         {/* (on a wide screen the cards of one side stand together, however tall the other side is) */}
         <div class="overview-beside">
-        <section class="panel overview-days" aria-labelledby={`days-${c.currency}`}>
+        <section class="panel" aria-labelledby={`days-${c.currency}`}>
           <h2 class="sub" id={`days-${c.currency}`}>{t("overviewDays")}</h2>
           <Rhythm current={c.current} previous={c.previous} month={view.month!} currency={c.currency} ended={view.month !== monthOf(today) || c.current.length < Number(today.slice(8))} />
         </section>
