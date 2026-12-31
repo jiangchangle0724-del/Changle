@@ -8,6 +8,7 @@ import { useRoom } from "../../../online/RoomContext";
 import type { PassPage, PassView } from "../../../shared/drawPass";
 import type { SeatView } from "../../../shared/protocol";
 import { RoundTag, TvClock, TvShow, useConfetti, useLang, useSeats } from "../../../tv/show";
+import { usePenaltyText } from "../../../store";
 import { Light, type LightHandle } from "../friend/Light";
 import { LapEnd } from "../LapEnd";
 import { linesOf } from "../lines";
@@ -233,7 +234,7 @@ export function TvPass({ v, sound }: { v: PassView; sound: boolean }) {
 function Telling({ v, neon, board, seat, by, sound }: { v: PassView; neon: Neon | null; board: React.RefObject<HTMLDivElement | null>; seat: (pid: string) => SeatView | undefined; by: (p: PassPage) => string; sound: boolean }) {
   const { tx } = useLang();
   const { room } = useRoom();
-  const custom = !!room?.penalty.trim();
+  const { isCustom: custom, text: pen } = usePenaltyText();
   const s = v.show!;
   const light = useRef<LightHandle>(null);
   useTelling(v, neon, light, sound, sound);
@@ -268,7 +269,7 @@ function Telling({ v, neon, board, seat, by, sound }: { v: PassView; neon: Neon 
             {guilty.length ? (
               <div className="tvps-two">
                 <Clink who={guilty.map((p, i) => (p.dango ? <DangoFace key={i} size={96} /> : <SeatFace key={i} seat={seat(p.by)} size={96} />))} size={74} hit={hit} dry={custom || !two.length} />
-                <b>{!two.length ? tx("从这儿歪了", "This is where it went off") : custom ? tx("从这儿歪了，受罚", "It went off here: the penalty") : two.length > 1 ? tx("从这儿歪了，碰一杯", "It went off here. Cheers!") : tx("从这儿歪了，喝一口", "It went off here: a sip")}</b>
+                <b>{!two.length ? tx("从这儿歪了", "This is where it went off") : custom ? tx(`从这儿歪了：${pen}`, `It went off here: ${pen}`) : two.length > 1 ? tx("从这儿歪了，碰一杯", "It went off here. Cheers!") : tx("从这儿歪了，喝一口", "It went off here: a sip")}</b>
               </div>
             ) : (
               <div className="tvps-two">

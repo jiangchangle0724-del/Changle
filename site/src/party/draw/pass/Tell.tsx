@@ -14,6 +14,7 @@ import { lit, mainColor } from "../neon/show";
 import { Replay } from "../Replay";
 import { drawSound } from "../sound";
 import { sparks } from "../useLights";
+import { wide } from "../Word";
 import { Clink, useClink } from "./Clink";
 import { DangoFace } from "./Dango";
 import { HaButton, Laughs, useLaughs, useOthersLaugh } from "./Ha";
@@ -159,7 +160,7 @@ export function Tell({ v, neon, board, nameOf }: { v: PassView; neon: Neon | nul
   const { me, isHost, g, room } = useRoom();
   const { lang } = useStore();
   const zh = lang === "zh";
-  const custom = usePenaltyText().isCustom;
+  const { isCustom: custom, text: pen } = usePenaltyText();
   const s = v.show!;
   const light = useRef<LightHandle>(null);
   useTelling(v, neon, light, isHost || s.owner === me);
@@ -178,7 +179,7 @@ export function Tell({ v, neon, board, nameOf }: { v: PassView; neon: Neon | nul
   const cheers = () => {
     if (!two.length) return zh ? "从这儿歪了" : "This is where it went off";
     const other = two.find((id) => id !== me);
-    if (custom) return two.includes(me) ? (two.length > 1 ? (zh ? `你和${nameOf(other!)}一起受罚` : `You and ${nameOf(other!)}: the penalty`) : zh ? "你带歪的，受罚" : "Your doing: the penalty") : zh ? "从这儿歪了，受罚" : "It went off here: the penalty";
+    if (custom) return two.includes(me) ? (two.length > 1 ? (zh ? `你和${nameOf(other!)}：${pen}` : `You and ${nameOf(other!)}: ${pen}`) : zh ? `你带歪的：${pen}` : `Your doing: ${pen}`) : zh ? `从这儿歪了：${pen}` : `It went off here: ${pen}`;
     if (two.includes(me)) return two.length > 1 ? (zh ? `你和${nameOf(other!)}，碰一杯！` : `You and ${nameOf(other!)}: cheers!`) : zh ? "你带歪的，喝一口" : "Your doing: have a sip";
     return two.length > 1 ? (zh ? "从这儿歪了，碰一杯" : "It went off here. Cheers!") : zh ? "从这儿歪了，喝一口" : "It went off here: a sip";
   };
@@ -243,7 +244,7 @@ export function Tell({ v, neon, board, nameOf }: { v: PassView; neon: Neon | nul
             guilty.length ? (
               <div>
                 <Clink who={guilty.map((p) => <By key={p.by} p={p} size={36} nameOf={nameOf} />)} size={26} hit={hit} dry={custom || !two.length} />
-                <strong>{cheers()}</strong>
+                <strong style={{ "--w": wide(cheers()).toFixed(1) } as CSSProperties}>{cheers()}</strong>
               </div>
             ) : (
               <div>

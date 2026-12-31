@@ -453,7 +453,9 @@
 }
 .dgp-verdict strong {
   color: var(--gel-amber);
-  font-size: var(--text-lg);
+  /* (the table's own penalty can be long: --w is how wide the line is, in letters as tall as wide) */
+  font-size: min(var(--text-lg), calc((100vw - 40px) / var(--w, 1)));
+  white-space: nowrap;
   font-weight: 800;
   text-align: center;
 }

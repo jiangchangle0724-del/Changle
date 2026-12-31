@@ -176,7 +176,7 @@
   filter: drop-shadow(0 0 18px var(--ink));
 }
 .tvps-over .dgp-said {
-  --room: 600px;
+  --room: 560px;
   text-shadow:
     0 0 8px var(--said),
     0 0 30px var(--said),
@@ -201,6 +201,8 @@
   gap: 12px;
 }
 .tvps-two b {
+  max-width: 640px;
+  text-wrap: balance;
   color: var(--ink);
   font-size: 44px;
   font-weight: 900;
