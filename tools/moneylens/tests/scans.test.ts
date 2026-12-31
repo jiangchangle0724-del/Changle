@@ -58,7 +58,7 @@ const amounts = ({ statement }: { statement: ParsedStatement }): number[] => sta
 
 test("what a reading leaves out or takes for another letter is as it was printed again", () => {
   const cases: [string, string][] = [
-    ["Statement period:May1,2026 toMay31,2026", "Statement period: May 1, 2026 to May 31, 2026"], ["fromJune1toJune30,2026", "from June 1 to June 30, 2026"], ["Transdate", "Trans date"], ["Cheguing", "Chequing"], ["CHEGUE 118", "CHEQUE 118"], ["22026-03-01 PAYBYSTONE PARKING", "2026-03-01 PAYBYSTONE PARKING"], ["Openingbalance", "Opening balance"], ["Accountnumber000-1234567", "Account number 000-1234567"],
+    ["Statement period:May1,2026 toMay31,2026", "Statement period: May 1, 2026 to May 31, 2026"], ["fromJune1toJune30,2026", "from June 1 to June 30, 2026"], ["Transdate", "Trans date"], ["Cheguing", "Chequing"], ["CHEGUE 118", "CHEQUE 118"], ["22026-03-01 PAYBYSTONE PARKING", "2026-03-01 PAYBYSTONE PARKING"], ["Jun @1", "Jun 01"], ["Previous ba lance", "Previous balance"], ["0ctober 1，2026", "October 1, 2026"], ["Trans da te", "Trans da te"], ["Openingbalance", "Opening balance"], ["Accountnumber000-1234567", "Account number 000-1234567"],
     ["JUL01", "JUL 01"], ["3Feb", "3 Feb"], ["15JAN15JAN", "15 JAN 15 JAN"], ["2026-07-282026-07-28OAKLEDGE", "2026-07-28 2026-07-28 OAKLEDGE"], ["Dec31,2026", "Dec 31, 2026"], ["l2 Jul", "12 Jul"], ["Jul 3O", "Jul 30"], ["lOJan", "10 Jan"], ["31 Decernber 2026", "31 December 2026"], ["Januar 1, 2026", "January 1, 2026"],
     ["S45.10", "$45.10"], ["S1,234.5O", "$1,234.50"], ["1.234.56", "1,234.56"], ["$1,234,56", "$1,234.56"], ["1.234,56", "1.234,56"], ["12,345,678.90", "12,345,678.90"], ["64. 66", "64.66"], ["1, 234. 56", "1,234.56"], ["O.99", "0.99"],
     // what is none of it stays as it is
@@ -105,6 +105,16 @@ test("what the reader finds twice, a point it passed over, a month a letter shor
   // the period, and the name of the balance in the box beside it, found as one line
   const glued = one(shot(account().flatMap((set) => (set.text === "Closing balance" ? [] : set.text.startsWith("Statement period") ? [{ ...set, text: `${set.text} Closing balance`, w: 330 + width("Closing balance", 9) - 40 }] : [set]))));
   assert.deepEqual([glued.statement.closing, glued.statement.to], [first + total, "2026-12-31"]);
+});
+
+test("a day found as two pieces, one found with a speck before it, and an amount cut short at its end are where their columns are", () => {
+  const as = (text: string, change: (set: Set) => Set[]) => one(shot(account().flatMap((set) => (set.text === text ? change(set) : [set])))), days_ = ({ statement }: { statement: ParsedStatement }) => statement.lines.map((line) => line.posted);
+  // "Dec 2" and "20", the one set over the other; "Dec" and "20" side by side; a day that begins six points early
+  assert.deepEqual(days_(as("Dec 20", (set) => [{ ...set, text: "Dec 2", w: set.w - 4 }, { ...set, text: "20", x: set.x + set.w - 9.5, w: 9.5 }])), days);
+  const apart = as("Dec 20", (set) => [{ ...set, text: "Dec", w: 15 }, { ...set, text: "20", x: set.x + 19, w: 9.5 }]);
+  assert.deepEqual([days_(apart), apart.where.some((place) => place?.unsure)], [days, false]);
+  assert.deepEqual(days_(as("Dec 20", (set) => [{ ...set, x: set.x - 6, w: set.w + 6 }])), days);
+  assert.deepEqual(amounts(as("42.60", (set) => [{ ...set, w: set.w - 5 }])), want);
 });
 
 test("a page gone down by hand is one page again, in whatever order its pictures come, and each line is there once", () => {

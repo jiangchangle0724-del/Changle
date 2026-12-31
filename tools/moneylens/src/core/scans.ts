@@ -28,7 +28,7 @@ const MONTH = "(?:jan(?:uary|vier)?|feb(?:ruary)?|f[ée]v(?:rier)?|mar(?:ch|s)?|
 /** Where a reading runs together what a day is written with, in the order they are parted: "2026to", "toMay", "3Feb", "May31", ",2026", "2026-12-282026-12-28". */
 const PARTED = [/(\d)(?=(?:to|through|and|au)(?:\b|[a-z]))/gi, new RegExp(`\\b(to|from|and|au|du|period:?)(?=${MONTH}(?:\\b|\\d))`, "gi"), new RegExp(`(\\d)(?=${MONTH}(?:\\b|\\d))`, "gi"), new RegExp(`\\b(${MONTH}\\.?)(?=\\d)`, "gi"), /(\d,)(?=(?:19|20)\d\d(?:\D|$))/g, /((?:19|20)\d\d-[01]\d-[0-3]\d)(?=\S)/g];
 /** A day of the month with a letter in it that is a digit: "l2 Jul", "Jul 3O". */
-const DAY_FIRST = new RegExp(`^([\\dlIi|O]{1,2})(?= ?${MONTH}\\b)`, "i"), DAY_LAST = new RegExp(`\\b(${MONTH}\\.? ?)([\\dlIi|O]{1,2})(?=$|[ ,])`, "i");
+const DAY_FIRST = new RegExp(`^([\\dlIi|O@]{1,2})(?= ?${MONTH}\\b)`, "i"), DAY_LAST = new RegExp(`\\b(${MONTH}\\.? ?)([\\dlIi|O@]{1,2})(?=$|[ ,])`, "i");
 /** A month's name a letter short or wrong, with a day and its comma after it, or a day before it and its year after: "Januar 1, 2026", "31 Decernber 2026". */
 const NEAR_MONTH = /\b([A-Za-zÀ-ÿ]{4,10})(?= ?\d{1,2}, ?\d)|(\d{1,2} ?)([A-Za-zÀ-ÿ]{4,10})(?= ?20\d\d\b)/g, MONTHS = "january february march april may june july august september october november december janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split(" ");
 function monthMended(word: string): string {
@@ -37,7 +37,9 @@ function monthMended(word: string): string {
   const near = MONTHS.filter((month) => month.length > 3 && (month === low || oneOff(month, low)));
   return near.length === 1 ? near[0]![0]!.toUpperCase() + near[0]!.slice(1) : word;
 }
-const digits = (text: string): string => text.replace(/[lIi|]/g, "1").replace(/O/g, "0");
+const digits = (text: string): string => text.replace(/[lIi|]/g, "1").replace(/[O@]/g, "0");
+/** The words a statement's sums and columns are found by, with a space seen within one: a typewriter's thin letters have as much about them as its words ("ba lance"). */
+const BROKEN = new RegExp(`\\b(?:${"balance previous opening closing statement account period number withdrawals? deposits? description amount payments? transaction posting purchases?".split(" ").map((word) => word.replace(/([a-z])(?=[a-z])/g, "$1 ?")).join("|")})\\b`, "gi");
 /** Words a statement's names are made of, each as the names use it. */
 const NAMES = new Set(("account activity amount amounts and available balance bank card cardholder cash category charges cheque cheques chequing closing credit credits current date debit debits deposit deposits description details due ending fee fees from in interest limit "
   + "direct fund funds insurance loan minimum mobile monthly money mortgage new number on online opening other out owing paid payment payments payroll period post posted posting previous purchase purchases received refund rent savings sent service spend statement summary "
@@ -68,7 +70,7 @@ function amountMended(word: string): string {
 /** Text as it was printed, as far as the way a statement writes tells: spaces between its words and in its days, a digit taken for a letter, the marks of an amount. */
 export function mended(text: string): string {
   // (a digit of the day before it, seen again: no year has five)
-  const apart = text.normalize("NFKC").replace(/^\d(?=20\d\d-\d\d-\d\d\b)/, "").replace(/\b(che)g(?=u(?:es?|ing)\b)/gi, (_, head: string) => head + (head === "CHE" ? "Q" : "q")).replace(/[A-Za-z]{6,}/g, (run) => wordsIn(run)?.join(" ") ?? run).replace(/([A-Za-z]{4,})(?=\d)/g, (run) => (NAMES.has(run.toLowerCase()) ? `${run} ` : run));
+  const apart = text.normalize("NFKC").replace(/^\d(?=20\d\d-\d\d-\d\d\b)/, "").replace(/\b0(?=ct(?:ober|obre)?\b)/gi, "O").replace(BROKEN, (word) => word.replace(/ /g, "")).replace(/\b(che)g(?=u(?:es?|ing)\b)/gi, (_, head: string) => head + (head === "CHE" ? "Q" : "q")).replace(/[A-Za-z]{6,}/g, (run) => wordsIn(run)?.join(" ") ?? run).replace(/([A-Za-z]{4,})(?=\d)/g, (run) => (NAMES.has(run.toLowerCase()) ? `${run} ` : run));
   const right = apart.replace(DAY_FIRST, digits).replace(DAY_LAST, (_, month: string, day: string) => month + digits(day)).replace(NEAR_MONTH, (_, first: string | undefined, day: string, last: string) => (first ? monthMended(first) : day + monthMended(last)));
   // (and a space seen after the point of an amount, or after the mark of its thousands, is none)
   return PARTED.reduce((said, where) => said.replace(where, "$1 "), right).replace(/(\d,) (?=\d{3}[.,] ?\d\d(?!\d))/g, "$1").replace(/(\d[.,]) (?=\d\d(?!\d))(?!\d\d[ /.-]\d)/g, "$1")
@@ -92,6 +94,34 @@ function daysMended(runs: readonly PdfRun[]): PdfRun[] {
     if (near) put.set(run, run.text.replace(month, near.month));
   }
   return runs.map((run) => (put.has(run) ? { ...run, text: put.get(run)! } : run));
+}
+
+const DAY_BEGUN = new RegExp(`^${MONTH}\\.? ?[0-3]$`, "i");
+/** A day found as two pieces set over each other, "Mar 2" and "29": it is one, "Mar 29". */
+function daysJoined(runs: readonly PdfRun[]): PdfRun[] {
+  const taken = new Set<PdfRun>(), joined = new Map<PdfRun, PdfRun>();
+  for (const run of runs) {
+    if (!DAY_BEGUN.test(run.text)) continue;
+    const rest = runs.find((one) => one !== run && /^\d{1,2}$/.test(one.text) && Math.abs(one.y - run.y) < run.h * 0.6 && one.x > run.x && one.x < run.x + run.w + run.h * 0.2);
+    if (!rest || (rest.text.length === 2 && rest.text[0] !== run.text.at(-1))) continue;
+    taken.add(rest);
+    joined.set(run, { ...run, text: run.text + rest.text.slice(-1), w: Math.max(run.w, rest.x + rest.w - run.x) });
+  }
+  return taken.size ? runs.flatMap((run) => (taken.has(run) ? [] : [joined.get(run) ?? run])) : [...runs];
+}
+/** What begins, or an amount that ends, a little off the place where many others of its column do is taken from there: a speck was read with it, or its first letter was passed over. */
+function squaredUp(runs: readonly PdfRun[]): PdfRun[] {
+  const end = (run: PdfRun): number => run.x + run.w, amounts = runs.filter((run) => AN_AMOUNT.test(run.text) && !/\p{L}{3}/u.test(run.text));
+  /** The place many others are at, where this one is near it and not there itself. */
+  const place = (at: number, near: number, others: readonly number[]): number | undefined => {
+    const count = (x: number): number => others.filter((one) => Math.abs(one - x) < 2).length;
+    return count(at) > 2 ? undefined : others.filter((one) => Math.abs(one - at) < near && count(one) > 3).sort((a, b) => Math.abs(a - at) - Math.abs(b - at))[0];
+  };
+  const lefts = runs.filter((run) => !amounts.includes(run)).map((run) => run.x), rights = amounts.map(end);
+  return runs.map((run) => {
+    const amount = amounts.includes(run), at = amount ? place(end(run), run.h * 0.9, rights) : place(run.x, run.h * 0.9, lefts);
+    return at === undefined ? run : amount ? { ...run, w: Math.max(1, at - run.x) } : { ...run, x: at, w: Math.max(1, end(run) - at) };
+  });
 }
 
 const A_DAY = new RegExp(`^(?:20\\d\\d-\\d\\d-\\d\\d|\\d{1,2} ?${MONTH}|${MONTH}\\.? ?\\d{1,2})\\b`, "i");
@@ -198,7 +228,7 @@ export function leafOf({ pieces, height, fall }: Pick<Shot, "pieces" | "height" 
     if (p.sure < SURE && /\d/.test(text)) low.push(run.y);
     return [run];
   });
-  return { page: { width: PAGE, height: height * PAGE, runs: pointsMended(dotsMended(daysMended(onceEach(runs.flatMap(namesApart)))), (run) => low.push(run.y)) }, low, parts: [{ shot, from: -Infinity, down: 0, ...(slant.by || slant.more ? { slant: { ...slant, about: height / 2 } } : {}) }] };
+  return { page: { width: PAGE, height: height * PAGE, runs: pointsMended(dotsMended(daysMended(squaredUp(onceEach(daysJoined(runs.flatMap(namesApart)))))), (run) => low.push(run.y)) }, low, parts: [{ shot, from: -Infinity, down: 0, ...(slant.by || slant.more ? { slant: { ...slant, about: height / 2 } } : {}) }] };
 }
 
 /** A page's rows, as two pictures of them are told to be of one: their numbers, and their letters. */
@@ -299,7 +329,11 @@ const HAS_DAY = new RegExp(`${A_DAY.source}|^\\d{1,2}[/.-]\\d{1,2}(?:[/.-]\\d{2,
  * otherwise goes by the day.
  */
 function daysDoubted(lines: readonly ParsedLine[], places: ReadonlyMap<ParsedLine, Place>, pages: readonly PdfPage[]): Set<number> {
-  const own = lines.map((line) => { const place = places.get(line); return !place || pages[place.page]!.runs.some((run) => isOn(run.y, place) && HAS_DAY.test(run.text) && !AN_AMOUNT.test(run.text)); });
+  const own = lines.map((line) => {
+    const place = places.get(line), row = place ? pages[place.page]!.runs.filter((run) => isOn(run.y, place)).sort((a, b) => a.x - b.x).map((run) => run.text) : [];
+    // (a day can be found as two pieces, "Mar" and "29"; and an amount is none, "12.28")
+    return !place || HAS_DAY.test(row.slice(0, 2).join(" ")) || row.some((text) => HAS_DAY.test(text) && !AN_AMOUNT.test(text));
+  });
   const each = lines.some(({ posted }, i) => i > 0 && own[i]! && own[i - 1]! && posted === lines[i - 1]!.posted), bare = each ? own.flatMap((has, i) => (has ? [] : [i])) : [];
   const turn = lines.flatMap(({ posted }, i) => { const [before, after] = [lines[i - 1]?.posted, lines[i + 1]?.posted]; return before && after && before <= after && (posted < before || posted > after) ? [i] : []; });
   return new Set([...bare, ...(turn.length <= Math.max(1, lines.length * 0.06) ? turn : [])]);
