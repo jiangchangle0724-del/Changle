@@ -25,7 +25,7 @@ import { DurableObject } from "cloudflare:workers";
 import { cutOff, doorOf, mayPass, Pace, pageFor, sealed, smallBody, tooFast, type Limiter } from "../../../../site/worker/guard";
 import { COORDS } from "../client/art/coords";
 import { WORLD_IDS, type WorldId } from "../engine/world";
-import type { ClientMsg, Settings } from "../room/protocol";
+import { LINE_ASK, LINE_OK, type ClientMsg, type Settings } from "../room/protocol";
 import { Room, type Opening, type RoomEnv, type RoomState, type SaveFile } from "../room/room";
 import { triviaSources } from "../room/trivia";
 import { WEATHER_TTL, parseWeather, weatherUrls, type WeatherReport } from "../room/weather";
@@ -237,6 +237,8 @@ export class RoomDO extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    // ("is my line still up?": answered without waking the room)
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(LINE_ASK, LINE_OK));
     ctx.blockConcurrencyWhile(async () => {
       const st = await ctx.storage.get<RoomState>("room");
       if (!st) return;
