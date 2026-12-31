@@ -156,7 +156,7 @@ ok(`1 to ${MOST} stars come to rest in the jar, and no shaking gets one out`);
     }
   for (const s of ["狼人杀", "掼蛋", "adjust the volume", "a quiz about dogs", "桌上冰球", ""]) assert.equal(already(s), null, s);
   assert.equal(already("能不能加个分账的")?.href, "/split");
-  for (const s of ["想要一个看八字的", "能抽塔罗牌吗", "紫微斗数", "a tarot reading", "an MBTI test"]) assert.equal(already(s)?.name.en, "Worth the Climb", s);
+  for (const s of ["想要一个看八字的", "想知道我的正缘长什么样", "what does my soulmate look like", "能抽塔罗牌吗", "紫微斗数", "a tarot reading", "an MBTI test"]) assert.equal(already(s)?.name.en, "Worth the Climb", s);
   assert.ok(TOOLS_HERE.length > 5 && TOOLS_HERE.every((t) => madeAt(t.to) === t.to), "whatever the owner can say a wish became, the server takes");
   assert.equal(gameAt("/tools"), null);
   ok(`all ${open.length} games are known by both their names; what we don't have isn't claimed`);
