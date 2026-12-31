@@ -50,8 +50,18 @@ async function simulator() {
     say(String(e).split("\n")[0]);
   }
   say("booted");
-  // (Safari's first start shows its own welcome: over with on a page of no interest)
-  simctl("openurl", d.udid, `${BASE}/party/licences.txt`);
+  // (Safari's first start shows its own welcome: over with on a page of no interest. A phone that has just come up
+  // may refuse the first time or two)
+  for (let k = 0; ; k++) {
+    try {
+      simctl("openurl", d.udid, `${BASE}/party/licences.txt`);
+      break;
+    } catch (e) {
+      say(String(e).split("\n")[0]);
+      if (k > 6) throw e;
+      await wait(15000);
+    }
+  }
   await wait(30000);
   return {
     open: (url) => void simctl("openurl", d.udid, url),
