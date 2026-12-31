@@ -231,6 +231,11 @@ export type ClientMsg =
   | { t: "again" }
   | { t: "ping" };
 
+/** What a page on screen sends every few seconds to find out whether its line is still up, and what comes
+ * back: the server's own doing (server/worker.ts), so the room sleeps through it. */
+export const LINE_ASK = "?";
+export const LINE_OK = "!";
+
 export type ServerMsg =
   | { t: "view"; view: RoomView }
   | { t: "toast"; key: string; vars?: Record<string, string | number> }

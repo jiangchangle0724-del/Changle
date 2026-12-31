@@ -62,7 +62,7 @@ marks["app.css"] = markOf(css);
 // The city photos and recordings (credited in src/client/media.ts), the game's music (scripts/music.mjs),
 // the 3D board's models and their pictures (scripts/toys). Pages fetch them when they're needed, so they
 // ship as files beside the game and stay out of the single-file pages.
-for (const kind of ["photos", "sounds", "music", "3d", "flat"]) {
+for (const kind of ["photos", "sounds", "music", "3d", "flat", "year"]) {
   await mkdir(`${out}/${kind}`, { recursive: true });
   const names = (await readdir(`src/client/media/${kind}`)).filter((f) => !f.startsWith(".")).sort();
   for (const f of names) await copyFile(`src/client/media/${kind}/${f}`, `${out}/${kind}/${f}`);

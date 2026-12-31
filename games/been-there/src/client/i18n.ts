@@ -549,6 +549,15 @@ const S = {
   log_idle: ["{team} 太久没动，电脑替他们走了这一步", "{team} took too long, so the computer made that move for them"],
   touchdownFirst: ["第一次来到这里", "First time here"],
   localTime: ["当地时间 {time}", "Local time {time}"],
+  // (around December 31: ui/Midnight.tsx)
+  yearCount: ["{cities}跨年倒数", "New Year in {cities}"],
+  yearNow: ["{cities} {year} 了！", "It's {year} in {cities}!"],
+  yearNext: ["棋盘也跨年：{cities}还有 {left}", "New Year on the board: {cities} in {left}"],
+  yearLeft: ["离跨年还有 {left}", "{left} to New Year"],
+  yearHere: ["已经是 {year} 年了", "It's already {year} there"],
+  spanHM: ["{h} 小时 {m} 分", "{h} h {m} min"],
+  spanH: ["{h} 小时", "{h} h"],
+  spanM: ["{m} 分钟", "{m} min"],
   wx_clear: ["晴", "Clear"],
   wx_cloudy: ["多云", "Partly cloudy"],
   wx_overcast: ["阴", "Overcast"],
@@ -914,6 +923,9 @@ export const tx = (text: Text) => text[lang];
 
 /** "：" in Chinese, ": " in English. */
 export const colon = () => (lang === "zh" ? "：" : ": ");
+
+/** Several names in a row: "里约、纽约", "Rio, New York and Paris". */
+export const spell = (names: string[]) => (lang === "zh" || names.length < 2 ? names.join("、") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 
 export const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 

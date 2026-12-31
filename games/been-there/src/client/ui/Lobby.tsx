@@ -20,6 +20,7 @@ import { send, update } from "../store";
 import { FaceRing } from "./Hud";
 import { HowTo } from "./HowTo";
 import { sawLobby } from "./JoinIn";
+import { MidnightCall, MidnightNext } from "./Midnight";
 import { HouseIcon, RobotIcon, ShareIcon, TeamIcon } from "./icons";
 import { WatchTv } from "./Settings";
 import { Switch } from "./Switch";
@@ -105,6 +106,7 @@ export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
         <LangButton />
       </header>
       <div class="lobby-card">
+        <MidnightNext />
         <GameTitle />
         <p class="lobby-goal">{t(v.settings.mode === "target" ? "goalLine_target" : "goalLine_time", targets(v))}</p>
         {(kept || room) && (
@@ -253,6 +255,7 @@ export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
       {team && <TeamSheet v={v} team={team} demo={demo} onClose={() => setPicked(null)} />}
       {rules && <RulesSheet v={v} onClose={() => setRules(false)} />}
       {howTo && <HowTo onClose={() => setHowTo(false)} />}
+      <MidnightCall v={v} />
     </main>
   );
 }
