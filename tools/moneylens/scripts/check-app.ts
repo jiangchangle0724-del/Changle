@@ -800,7 +800,7 @@ try {
   await page.getByText("新的 3 笔，没有重复。").waitFor();
   await page.getByText("文件里没有能对的余额，没法核对这些交易。").waitFor();
   // (money out, as the person said, and the date as it was read)
-  const shownLines = await page.locator("ul.lines").innerText();
+  const shownLines = said(await page.locator("ul.lines").innerText());
   assert.match(shownLines, /Maple Bakery\n-\$4\.50/); // (what it is, then its amount: as the transactions read)
   assert.match(shownLines, /10 月 1 日/);
   await page.getByText("存进：新账户「支票账户 1」", { exact: true }).waitFor();
@@ -3640,7 +3640,7 @@ try {
     await title(demo, "看板").waitFor();
     const running = demo.locator(".overview-hero .month-line"), hero = demo.locator(".overview-hero");
     assert.equal(await running.getAttribute("role"), "slider");
-    assert.equal(await running.getAttribute("aria-valuetext"), "11 月 28 日：这个月累计 $3,225.93，上个月同一天 $2,936.78");
+    assert.equal(said(await running.getAttribute("aria-valuetext")), "11 月 28 日：这个月累计 $3,225.93，上个月同一天 $2,936.78");
     assert.equal(await hero.locator(".month-story").innerText(), "比上个月这时多花 $289.15。", "the overview says what the home says");
     await running.focus();
     await demo.keyboard.press("Home");
