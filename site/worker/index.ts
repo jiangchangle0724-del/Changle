@@ -3,6 +3,7 @@
  * hands each phone only what that phone may see, and survives phones locking or dropping.
  */
 import { DurableObject } from "cloudflare:workers";
+import { VIDEO } from "../src/shared/dj/step";
 import { youtube } from "./youtube";
 import { freshRoom, RoomEngine, type Output, type Profile, type RoomData } from "../src/shared/engine/room";
 import { CODE_RE, LINE_ASK, LINE_OK, type ClientMsg, type ErrorCode, type ServerMsg } from "../src/shared/protocol";
@@ -215,6 +216,7 @@ async function fetchRates(): Promise<Fx> {
 /** where the edge keeps the owner's edits to the site's words (GET /copy) */
 const copyKey = () => new Request("https://rooms.changle.ca/__copy/v1");
 const doorsKey = () => new Request("https://rooms.changle.ca/__doors/v1");
+const stepKey = (video: string) => new Request(`https://rooms.changle.ca/__step/${encodeURIComponent(video)}`);
 
 async function fx(req: Request, ctx: ExecutionContext) {
   const cache = (caches as unknown as { default: Cache }).default;
@@ -332,6 +334,18 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
     ctx.waitUntil(cache.put(copyKey(), keep));
     return cors(res, req, "public, max-age=60");
   }
+  // 打碟: where a song's beats fall, as somebody tapped them (steps.ts): from the edge for a few minutes
+  if (path === "/step" && req.method === "GET") {
+    const video = url.searchParams.get("v") ?? "";
+    if (!VIDEO.test(video)) return cors(json({ error: "v" }, 400), req);
+    const cache = (caches as unknown as { default: Cache }).default;
+    const key = stepKey(video);
+    const hit = await cache.match(key);
+    if (hit) return cors(hit, req, "public, max-age=60");
+    const res = json(await hub.step(video));
+    ctx.waitUntil(cache.put(key, new Response(res.clone().body, { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=300" } })));
+    return cors(res, req, "public, max-age=60");
+  }
   // which tools ask for a sign-in at the door (src/shared/doors.ts): kept and dropped as the words are
   if (path === "/doors" && req.method === "GET") {
     const cache = (caches as unknown as { default: Cache }).default;
@@ -419,6 +433,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
       r.status === 200 && /^\/(avatar|figure)\//.test(path),
     );
   if (path === "/admin/copy" && req.method === "POST" && r.status === 200) ctx.waitUntil((caches as unknown as { default: Cache }).default.delete(copyKey()));
+  if (path === "/step" && r.status === 200) ctx.waitUntil((caches as unknown as { default: Cache }).default.delete(stepKey(String((body as { v?: unknown }).v))));
   if (path === "/admin/doors" && r.status === 200) ctx.waitUntil((caches as unknown as { default: Cache }).default.delete(doorsKey()));
   if (path === "/admin/traps/in" && r.status === 200) ctx.waitUntil(hub.shutNets().then((nets) => shutOut.learn(nets)));
   let res = json(r.json ?? {}, r.status);

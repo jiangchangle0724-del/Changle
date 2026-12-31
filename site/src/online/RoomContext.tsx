@@ -77,6 +77,8 @@ type RoomApi = {
   strokes: StrokeStore;
   nameOf: (pid: string | null | undefined) => string;
   reconnect: () => void;
+  /** Set this page's idea of the server's clock as well as it can be, over the next second and a half (socket.ts). */
+  clock: () => void;
   leave: () => void;
   rename: (name: string) => void;
   /** Penalties waiting to be shown, oldest first. */
@@ -332,6 +334,7 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
     };
   }, []);
   const now = useCallback(() => Date.now() + offsetRef.current, []);
+  const clock = useCallback(() => sock.current?.clock(), []);
   const reconnect = useCallback(() => {
     if (!sock.current || sock.current.status === "stopped") startSocket(false);
     else sock.current.kick();
@@ -385,13 +388,14 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
       strokes,
       nameOf,
       reconnect,
+      clock,
       leave,
       rename,
       pens,
       drank,
       dismissPen,
     }),
-    [code, me, screen, status, room, stopped, offset, now, act, g, stroke, sendStroke, on, mute, sendBytes, bytesWaiting, onBytes, strokes, nameOf, reconnect, leave, rename, pens, drank, dismissPen],
+    [code, me, screen, status, room, stopped, offset, now, act, g, stroke, sendStroke, on, mute, sendBytes, bytesWaiting, onBytes, strokes, nameOf, reconnect, clock, leave, rename, pens, drank, dismissPen],
   );
 
   return (

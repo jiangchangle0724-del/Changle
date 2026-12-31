@@ -31,6 +31,7 @@ import { openFree, purseOf, type Free, type FreeOff } from "./aiFree";
 import { aiGloss } from "./aiGloss";
 import { aiWords } from "./aiWords";
 import { eventReport, eventSchema, recordEvent } from "./events";
+import { keepStep, readStep, stepSchema } from "./steps";
 import { oopsFixed, oopsLately, oopsReport, oopsSchema, recordOops } from "./oops";
 import { caught, letIn, ring, shutNow, SHUT_MOST, trapTables, type Hit } from "./traps";
 import { cameBy, dropAsk, friendAskTables, markOf, noteAsk, reaches, waitingFor, whoIsAt } from "./friendAsks";
@@ -289,6 +290,7 @@ export class Hub extends DurableObject<HubEnv> {
     // 一本正经: how each card plays, and the cards players flag (worker/straightface.ts)
     sfSchema(q);
     eventSchema(this.sql);
+    stepSchema(this.sql);
     oopsSchema(this.sql);
     aiSchema(q);
     // what signing in counts while the hub sleeps, and the phones an account knows (worker/signGates.ts)
@@ -355,6 +357,8 @@ export class Hub extends DurableObject<HubEnv> {
     const b = (c.body ?? {}) as Record<string, unknown>;
     if (path === "/ev" && m === "POST") return recordEvent(this.sql, c.ip, b);
     if (path === "/oops" && m === "POST") return recordOops(this.sql, c.ip, b);
+    // 打碟 · 教她踩拍子: where a song's beats fall, from a big screen whose table tapped them
+    if (path === "/step" && m === "POST") return !this.allow(`step:${c.ip}`, 60, 3600_000) ? err(429, "slow") : keepStep(this.sql, b, Date.now()) ? ok({ ok: true }) : err(400, "step");
     const me = c.token ? await this.session(c.token) : null;
     // `owner`: it's his account (let in while the site is paused, no limits on the AI). `master`: and
     // his rights are open on this phone (see `unlocked`): nobody else's data or pages without that
@@ -1314,6 +1318,11 @@ export class Hub extends DurableObject<HubEnv> {
     } catch {
       return STANDING;
     }
+  }
+
+  /** 打碟: where a video's song has its beats, if anybody ever tapped them. */
+  async step(video: string) {
+    return readStep(this.sql, video) ?? {};
   }
 
   /** The owner's edits to the site's words, for every page (lib/copy.ts). */
