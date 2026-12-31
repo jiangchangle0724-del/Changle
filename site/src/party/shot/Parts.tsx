@@ -191,6 +191,7 @@ export function Shoot({ cam, line, name, zh, gel, still, sound, onSnap, onDone, 
       if (how === "still") {
         m.nudged(now);
         if (sound) nudgeSound();
+        haptic([40, 60, 40]);
       }
       const due = plan[pics.length];
       if (due !== undefined && t >= due && (how !== "fast" || t >= due + PATIENCE)) {

@@ -278,7 +278,10 @@ function PosterFoot({ send, zh }: { send: Send; zh: boolean }) {
 /** The film's place: what it shows as it is being made, going by at whatever speed this phone draws it; then the film. */
 function FilmView({ film, why, zh, on, screen, onAgain, onPoster }: { film: Film; /** what went wrong, for whoever looks into it */ why: string; zh: boolean; on: boolean; screen: RefObject<HTMLCanvasElement | null>; onAgain: () => void; onPoster: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
-  const [quiet, setQuiet] = useState(false);
+  // (at a table with a big screen nothing on a phone sounds by itself, this neither; its own button still turns it on)
+  const { tvSound } = useStore();
+  const [asked, setQuiet] = useState<boolean | null>(null);
+  const quiet = asked ?? tvSound;
   const [blank, setBlank] = useState(false);
   const made = typeof film === "object" ? film : null;
   const none = film === "failed" || film === "never";

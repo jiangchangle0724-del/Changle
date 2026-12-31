@@ -58,7 +58,7 @@ export interface Env extends LyriaEnv, SceneEnv, TagEnv {
 }
 
 /** `screen`: a TV or computer showing the table, with no seat at it; `late`: a phone let in to its seat by its name (Room.opens) */
-type Attachment = { pid: string; screen?: boolean; late?: boolean };
+type Attachment = { pid: string; screen?: boolean; late?: boolean; /** a big screen its browser won't let be heard yet */ deaf?: boolean };
 
 const IDLE_RECHECK = 30 * 60 * 1000; // a table that is over (RoomEngine.over: five hours without playing) but for someone still connected: check every half hour
 const LIGHT_SAVE_MS = 10_000; // a light change (a 🔥) is stored with the next save, or after this long
@@ -539,21 +539,28 @@ export class Room extends DurableObject<Env> {
     const live = new Set(socks.filter((s) => !s.screen).map((s) => s.pid));
     for (const seat of data.seats) seat.on = live.has(seat.id);
     data.screens = socks.filter((s) => s.screen).length;
+    data.unheard = this.unheard();
     this.engine = new RoomEngine(data, { now: () => Date.now(), rand: () => Math.random(), anyDay: this.env.DEV_ANY_DAY === "1" });
     return this.engine;
   }
 
   private sockets() {
-    const out: { ws: WebSocket; pid: string; screen: boolean; late: boolean }[] = [];
+    const out: { ws: WebSocket; pid: string; screen: boolean; late: boolean; deaf: boolean }[] = [];
     for (const ws of this.ctx.getWebSockets()) {
       const a = ws.deserializeAttachment() as Attachment | null;
-      if (a?.pid) out.push({ ws, pid: a.pid, screen: !!a.screen, late: !!a.late });
+      if (a?.pid) out.push({ ws, pid: a.pid, screen: !!a.screen, late: !!a.late, deaf: !!a.deaf });
     }
     return out;
   }
 
   private screenCount(except?: WebSocket) {
     return this.sockets().filter((s) => s.screen && s.ws !== except).length;
+  }
+
+  /** Not one of the big screens here can be heard yet. */
+  private unheard(except?: WebSocket) {
+    const all = this.sockets().filter((s) => s.screen && s.ws !== except);
+    return all.length > 0 && all.every((s) => s.deaf);
   }
 
   private send(ws: WebSocket, msg: ServerMsg) {
@@ -701,15 +708,22 @@ export class Room extends DurableObject<Env> {
           /* gone */
         }
       }
-      engine.setScreens(this.screenCount());
+      engine.setScreens(this.screenCount(), undefined, this.unheard());
       await this.commit(engine.flush());
       this.send(ws, { t: "strokes", list: engine.d.strokes });
       return;
     }
 
     if (!att.pid) return;
-    // a big screen only watches, except what the game on it listens to (the DJ booth's speaker);
-    // anything the game didn't take costs nothing
+    // a big screen only watches, except what the game on it listens to (the DJ booth's speaker), and whether it can be
+    // heard; anything the game didn't take costs nothing
+    if (att.screen && msg.t === "ears") {
+      if (!!att.deaf === (msg.on === false)) return;
+      ws.serializeAttachment({ ...att, deaf: msg.on === false } satisfies Attachment);
+      engine.setScreens(this.screenCount(), undefined, this.unheard());
+      await this.commit(engine.flush());
+      return;
+    }
     if (att.screen) {
       if (msg.t === "act" && msg.a?.a === "g") {
         const took = engine.screenAct(att.pid, msg.a.g);
@@ -792,7 +806,7 @@ export class Room extends DurableObject<Env> {
     if (att.screen) {
       // (back on another line already: it never went)
       const back = this.sockets().some((s) => s.screen && s.pid === att.pid && s.ws !== ws);
-      engine.setScreens(this.screenCount(ws), back ? undefined : att.pid);
+      engine.setScreens(this.screenCount(ws), back ? undefined : att.pid, this.unheard(ws));
       await this.commit(engine.flush());
       return;
     }
@@ -898,7 +912,7 @@ export class Room extends DurableObject<Env> {
       if (s.screen) continue;
       if (seat) engine.setOnline(seat.id, false);
     }
-    engine.setScreens(this.screenCount());
+    engine.setScreens(this.screenCount(), undefined, this.unheard());
     await this.commit(engine.flush());
   }
 

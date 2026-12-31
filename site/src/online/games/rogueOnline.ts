@@ -11,6 +11,7 @@ import type { Mood } from "../../games/rogueArt";
 import { TURN_MS } from "../../games/rogueBig";
 import { cupCall, hostCalls, hostSays, hushHost, useHost, warmHost, type Table } from "../../games/rogueHost";
 import { ladyHello, warmLady } from "../../games/rogueLadyVoice";
+import { playPower, playSting, stingOf } from "../../games/rogueSounds";
 import type { Person } from "../../games/rogueLog";
 import type { TableSeat } from "../../games/rogueTable";
 import type { RogueView, SeatView } from "../../shared/protocol";
@@ -23,6 +24,20 @@ const RIFFLE_MS = 1050;
 /** A card that is kept, or that asks its drawer to pick somebody, is read for this long before it goes. */
 const KEEP_MS = 2700;
 const PICK_MS = 2000;
+
+/** The card's moment, on every screen that sounds (`on`): its power's cue or its kind's sting, as it lands. */
+export function useCardSting({ up, rule, cardKey }: ReturnType<typeof useOnlineTable>, on = true) {
+  const openedOn = useRef(cardKey);
+  useEffect(() => {
+    if (!on || !up || !rule || cardKey === openedOn.current) return;
+    // (小姐's hello is the host's screen's to say: below)
+    if (rule.power === "buddy") return;
+    const sting = stingOf(rule);
+    const id = window.setTimeout(() => (rule.power ? playPower(rule.power) : sting && playSting(sting)), TURN_MS);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [up, cardKey]);
+}
 
 /**
  * The host's voice at a table online (games/rogueHost.ts): `speaks` says which moments are this screen's

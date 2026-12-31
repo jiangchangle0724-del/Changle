@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { audioRunning } from "../../lib/audio/engine";
+import { audioRunning, kickAudio } from "../../lib/audio/engine";
 import { haptic, sfx } from "../../lib/sfx";
 import { CUE_MS, gearAt, LONGEST, type Gear, type Stretch } from "../../shared/spill/rules";
-import { kickAudio } from "../freeze/sound";
 import { cue, startTune } from "./sound";
 
 export type Beat = { gear: Gear | null; /** the change that is half a second away */ soon: Gear | null; /** 3, 2, 1 before the music */ count: number };

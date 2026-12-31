@@ -66,6 +66,9 @@ function save(s: Settings) {
 }
 
 type Store = Settings & {
+  /** at a table whose big screen has the sound (online/SoundElsewhere.tsx): then `sound` is off, and this is the phone's own switch, as ever */
+  ownSound: boolean;
+  tvSound: boolean;
   setLang: (l: Lang) => void;
   setSound: (on: boolean) => void;
   setMusic: (on: boolean) => void;
@@ -88,7 +91,7 @@ type Store = Settings & {
   tr: (s: T) => string;
 };
 
-const StoreContext = createContext<Store | null>(null);
+export const StoreContext = createContext<Store | null>(null);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<Settings>(load);
@@ -119,6 +122,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Store>(
     () => ({
       ...state,
+      ownSound: state.sound,
+      tvSound: false,
       setLang: (lang) => {
         theirs = undefined;
         setState((s) => ({ ...s, lang, customPenalty: penaltyIn(lang, s.customPenalty) }));

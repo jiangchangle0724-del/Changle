@@ -2,7 +2,7 @@ import { Hand, RotateCcw, SkipForward } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import { Toggle } from "../../games/Setup";
-import { refreshAudio, unlockAudio } from "../../lib/audio/engine";
+import { ownEar, refreshAudio, unlockAudio } from "../../lib/audio/engine";
 import { confetti } from "../../lib/confetti";
 import { reduced } from "../../lib/motion";
 import { holdBackground } from "../../lib/music";
@@ -31,7 +31,7 @@ import { HostButton, HostRow, Waiting } from "./common";
 /** 顶住了 at a table (rules: shared/engine/games/topoff.ts): your own phone is your glass, and the rest watch two tubs. */
 export function NetTopOff({ v, onLeave }: { v: TopoffView; onLeave: () => void }) {
   const { room, me, isHost, g, nameOf, now } = useRoom();
-  const { lang, sound } = useStore();
+  const { lang, sound, tvSound } = useStore();
   const zh = lang === "zh";
   const custom = usePenaltyText().isCustom;
   const players = usePlayers();
@@ -86,7 +86,10 @@ export function NetTopOff({ v, onLeave }: { v: TopoffView; onLeave: () => void }
     if (stale) g("settle", { on: false });
   }, [stale, g]);
 
-  const { ml, pouring } = useTubs(v.tubs, sound && !on && !room?.screens, most);
+  // (from before 躺好了: the tap that wakes this phone's sound is that one)
+  useEffect(() => (tvSound && carrying ? ownEar() : undefined), [tvSound, carrying]);
+
+  const { ml, pouring } = useTubs(v.tubs, sound && !on, most);
   const over = v.phase === "end";
   const [shown, setShown] = useState(false);
   const paper = useRef<HTMLCanvasElement>(null);
@@ -181,6 +184,7 @@ export function NetTopOff({ v, onLeave }: { v: TopoffView; onLeave: () => void }
       limit={v.limit}
       goAt={start}
       sound={sound}
+      ear={sound || tvSound}
       onSettle={(x) => g("settle", { on: x })}
       onLeft={(left) => g("w", { left })}
       onEnd={(x) => g("end", { ...x, heat: v.heat })}

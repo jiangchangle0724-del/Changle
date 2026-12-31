@@ -156,6 +156,10 @@ notices: `oops("error", e)`. A standalone app can send the same to `POST https:/
   box for that reason (`site/src/lib/ownScroll.ts`); a new page needs nothing for it, and `tests/visual/pinned.spec.ts` pulls
   every one. Ask a finger for its `clientY`, never its `pageY`. An app of its own does the same: docs/DESIGN.md.
 * Motion uses token durations and easings; with reduced motion, nothing slides or shakes.
+* One table, one loudspeaker (Steve, 2026-12-26): with a big screen at the table only the big screen makes a sound, and the
+  phones only buzz. Play every sound through `bus()` or `sfx`; what plays by itself (a voice, an `<audio>`, a film) asks
+  `isHushed()` or `useStore().tvSound` first; a sound the phones make needs its twin in the game's `Tv…` view. The rule and
+  its few exceptions are in `docs/DESIGN.md`; `tests/one-sound.test.ts` and `scripts/autopilot/ears.mjs` listen.
 * The home page's first download has a CI budget (`site/scripts/budget.ts`); load new parts later.
 * Motion on the home page uses the browser's own animations (`site/src/lib/motion.ts`); GSAP
   (`lib/anim.ts`) is for games only, so it stays out of the home page's download.

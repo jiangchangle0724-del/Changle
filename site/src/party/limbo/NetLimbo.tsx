@@ -16,7 +16,7 @@ import { usePenaltyText, useStore } from "../../store";
 import { useSecondsLeft } from "../common";
 import { enableSensors, perfAt, useSensorStatus, useWakeLock } from "../sensors";
 import type { Word } from "./Backdrop";
-import { QUIET, coaching, useCoach } from "./coach";
+import { QUIET, coaching, gotIt, useCoach, useOwnCoach } from "./coach";
 import { EaseCard, EaseMark, EaseOffer } from "./EaseSwitch";
 import { EASE_MARK, easeSeen, easeWord, easedHere, keepEase, namesOf, onSharedBar } from "./ease";
 import { CueSign, EdgeRing, readBlind, readFollow, readPose, readWalk, type Reading } from "./Cue";
@@ -53,7 +53,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
   // the dance floor has its own music: the lounge music waits
   useEffect(() => holdBackground(), []);
   const { room, me, isHost, g, nameOf, now } = useRoom();
-  const { lang } = useStore();
+  const { lang, tvSound } = useStore();
   const custom = usePenaltyText().isCustom;
   const zh = lang === "zh";
   const seats = useMemo(() => room?.seats ?? [], [room?.seats]);
@@ -102,6 +102,8 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
   useEffect(() => {
     if (!watching && sensors === "on" && !v.sensors.includes(me)) g("sensor", { on: true });
   }, [watching, sensors, v.sensors, me, g]);
+  // (with a big screen the game is heard there, and here only what whoever wears this phone has to know)
+  useOwnCoach(tvSound && !watching && v.phase !== "end", sensors === "on");
 
   // the calypso keeps playing level after level, a gear up each bar, on the same grid on every phone
   const playing = v.musicAt > 0 && (live || v.phase === "result");
@@ -217,7 +219,8 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
     (deg) => {
       g("lock", { deg });
       haptic([12, 30, 12]);
-      sfx.correct();
+      if (tvSound) gotIt();
+      else sfx.correct();
     },
     stood.standing,
   );

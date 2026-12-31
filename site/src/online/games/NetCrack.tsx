@@ -29,7 +29,7 @@ import { HostButton, HostRow, joinNames, Waiting } from "./common";
 /** 憋住别笑 with a phone each (rules: shared/engine/games/crack.ts). The phone watches its owner and only ever says that they laughed. */
 export function NetCrack({ v, onLeave }: { v: CrackView; onLeave: () => void }) {
   const { room, me, isHost, g, nameOf, now } = useRoom();
-  const { lang, sound } = useStore();
+  const { lang, sound, tvSound } = useStore();
   const zh = lang === "zh";
   const custom = usePenaltyText().isCustom;
   const players = usePlayers();
@@ -153,7 +153,7 @@ export function NetCrack({ v, onLeave }: { v: CrackView; onLeave: () => void }) 
     heard.current = v.fell.length;
   }, [v.fell, me, sound]);
   const [speaker, setSpeaker] = useState<boolean | null>(null);
-  const loud = speaker ?? (isHost && !room?.screens);
+  const loud = !tvSound && (speaker ?? isHost);
   useTension(v.phase === "play" && begun && !paused, sound, sitting.heads, loud);
 
   /* ---- how it went ---- */
@@ -182,7 +182,7 @@ export function NetCrack({ v, onLeave }: { v: CrackView; onLeave: () => void }) 
   const speakerRow = (
     <button type="button" className="ck-quiet" aria-pressed={loud} onClick={() => (sfx.tap(), setSpeaker(!loud))}>
       {loud ? <Volume2 size={16} aria-hidden="true" /> : <VolumeX size={16} aria-hidden="true" />}
-      {loud ? (zh ? "音乐从这部手机放" : "Music plays from this phone") : room?.screens ? (zh ? "音乐从大屏放" : "Music plays from the big screen") : zh ? "这部手机不放音乐" : "No music from this phone"}
+      {loud ? (zh ? "音乐从这部手机放" : "Music plays from this phone") : zh ? "这部手机不放音乐" : "No music from this phone"}
     </button>
   );
   /** the camera, or people's eyes: how this phone's owner is watched */
@@ -215,8 +215,9 @@ export function NetCrack({ v, onLeave }: { v: CrackView; onLeave: () => void }) 
           </Stands>
           <LobbyFoot
             zh={zh}
-            says={[loud ? (zh ? "音乐从这部手机放" : "Music plays from this phone") : room?.screens ? (zh ? "音乐从大屏放" : "Music plays from the big screen") : zh ? "这部手机不放音乐" : "No music from this phone"]}
-            settings={<Toggle label={zh ? "音乐从这部手机放" : "Music from this phone"} note={room?.screens ? (zh ? "有大屏，不开就从大屏放" : "There's a big screen: off, and it plays there") : zh ? "关掉就得有别的手机放" : "Off, and another phone has to play it"} on={loud} onChange={setSpeaker} />}
+            says={[loud ? (zh ? "音乐从这部手机放" : "Music plays from this phone") : zh ? "这部手机不放音乐" : "No music from this phone"]}
+            // (a big screen has it, and no phone: online/oneSound.ts)
+            settings={!tvSound && <Toggle label={zh ? "音乐从这部手机放" : "Music from this phone"} note={zh ? "关掉就得有别的手机放" : "Off, and another phone has to play it"} on={loud} onChange={setSpeaker} />}
             start={able.length < 2 ? (zh ? `还差 ${2 - able.length} 个人准备好` : `${2 - able.length} more to get ready`) : able.length < players.length ? (zh ? `${able.length} 个人，开始` : `Start with ${able.length}`) : zh ? "开始" : "Start"}
             quiet={!how && !watching}
             ready={able.length >= 2}
@@ -225,7 +226,7 @@ export function NetCrack({ v, onLeave }: { v: CrackView; onLeave: () => void }) 
           >
             {!watching && !on && how !== "eyes" && <Private zh={zh} />}
             {watchMe && <div className="ck-me">{watchMe}</div>}
-            {!isHost && <div>{speakerRow}</div>}
+            {!isHost && !tvSound && <div>{speakerRow}</div>}
           </LobbyFoot>
         </div>
       </NetFrame>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
-import { burst, bus, crash, ctxTimeAt, snare, tom, tone, type Bus } from "../../lib/audio/engine";
+import { burst, bus, crash, ctxTimeAt, isHushed, snare, tom, tone, type Bus } from "../../lib/audio/engine";
 import { GROOVES, playStep, v, type Style } from "../../lib/music";
 import { sfx } from "../../lib/sfx";
 import type { Grid } from "./coach";
@@ -127,8 +127,10 @@ export function useLimboMusic(playing: boolean, level: number, anchor: () => num
   const grid = useRef<Grid | null>(null);
   useEffect(() => {
     if (!playing) return;
-    const h = startLimboMusic(level, { startPerf: anchor() });
-    grid.current = h?.grid ?? null;
+    const startPerf = anchor();
+    const h = startLimboMusic(level, { startPerf });
+    // (the big screen has the band: the coach on this phone keeps its time all the same)
+    grid.current = h?.grid ?? (isHushed() ? { originPerf: startPerf, beatMs: (60 / limboStyle(level).bpm) * 1000 } : null);
     return () => h?.stop(0.4);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playing, level]);
@@ -173,10 +175,10 @@ export function barRises() {
   tone(b, { at: 0.6, f: 1175, type: "triangle", peak: 0.07, attack: 0.004, decay: 0.2, wet: 0.35 });
 }
 
-/** Walking under it (走过去), the `n`th step: the foot, and a note for it, do mi so do, so everybody hears how far they are with their eyes on something else. */
+/** Walking under it (走过去), the `n`th step: the foot, and a note for it, do mi so do, so everybody hears how far they are with their eyes on something else. (On the phone that counts them it is the coach's: coach.ts) */
 const STEP_NOTES = [0, 4, 7, 12, 16, 19];
 export function footstep(n: number) {
-  const b = bus();
+  const b = bus(true);
   if (!b) return;
   const f = 523.25 * 2 ** (STEP_NOTES[Math.min(n, STEP_NOTES.length) - 1] / 12);
   tom(b, { peak: 0.55, pitch: 0.75 });

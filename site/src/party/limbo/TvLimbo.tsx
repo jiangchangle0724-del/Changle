@@ -11,7 +11,8 @@ import { perfAt } from "../sensors";
 import type { Word } from "./Backdrop";
 import { EASE_MARK, onSharedBar } from "./ease";
 import { barAsk, barTag, holdLine, modeName, spotLine, stepsOf, variantLine } from "./guide";
-import { clank, footstep, useLimboMusic } from "./music";
+import { WALK_CHEER, cheerFor, groanFor, groanForFall, preloadHype } from "./hype";
+import { barDrops, clank, crowdFor, footstep, riser, useLimboMusic, whoops } from "./music";
 import { reduced } from "../../lib/motion";
 import { blindLine, useLinger, useMoment } from "./parts";
 import { highlights, takeLight, takeWord, useNetTape, useReplay } from "./replay";
@@ -29,8 +30,9 @@ const HOW_MS = 3000;
  * under the bar with their names over their heads, leaning as their phones say; in the sky one giant
  * word for the room (the count, the bar's angle, who's out, the champion), and along the foot of the
  * screen the one line that says what this bar asks. In a blind round nobody's angle shows until it is
- * over. On the screen that plays the show it sounds like the phones: the count in, the calypso, a
- * chime for each one under, a groan for each one who isn't.
+ * over. It is the one that sounds the game (the phones only coach whoever they are on: NetLimbo.tsx): the count
+ * in, the calypso, the bar coming down, a chime for each one under with the crowd and the announcer after it, a
+ * groan for each one who isn't.
  */
 export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
   const { zh, tx } = useLang();
@@ -67,12 +69,38 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
     if (sound && live && !open && count > 0 && count <= 3 && count !== lastCount.current) sfx.countdown(count);
     lastCount.current = count;
   }, [sound, count, open, live]);
+  useCue(sound && live && !open && count > 0 && count <= 3, () => riser(2.6, v.level));
   useCue(live && open, () => {
     if (sound) sfx.gong("small", 0.7);
   });
-  useArrivals(v.passed, sound, () => sfx.correct());
-  // (walking under, who came up half way hit the bar)
-  useArrivals(v.failed, sound, () => (walking && v.steps?.[v.failed[v.failed.length - 1]] ? clank() : sfx.sadTrombone(0.7)));
+  // the announcer, after the chime or the groan. (Several go under at the same moment: he says it once, and the crowd is one crowd)
+  const lang = zh ? "zh" : "en";
+  useEffect(() => {
+    if (playing) preloadHype(lang);
+  }, [playing, lang]);
+  const called = useRef(-Infinity);
+  const call = (after: number, line: () => void) => {
+    const at = performance.now();
+    if (at - called.current < 1800) return false;
+    called.current = at;
+    window.setTimeout(line, after);
+    return true;
+  };
+  useArrivals(v.passed, sound, () => {
+    sfx.correct();
+    const { angle, level } = played.current;
+    if (call(320, () => cheerFor(angle + (walking ? WALK_CHEER : 0), lang))) crowdFor(level);
+  });
+  // (over backwards: down, the splash as the stage lands them; walking under, who came up half way hit the bar)
+  useArrivals(v.failed, sound, () => {
+    const who = v.failed[v.failed.length - 1];
+    const over = !!v.fell?.includes(who);
+    const down = over || (walking && !!v.steps?.[who]);
+    if (over) whoops();
+    else if (down) clank();
+    else sfx.sadTrombone(0.7);
+    call(down ? 1150 : 700, () => (down ? groanForFall(lang) : groanFor(lang)));
+  });
   // ...and everybody's steps, as their phones count them
   const steps = useRef<Record<string, number>>({});
   useEffect(() => {
@@ -88,6 +116,11 @@ export default function TvLimbo({ v, sound }: TvViewProps<LimboView>) {
   if (live) played.current = { angle: v.angle, level: v.level };
   const how = useMoment(afterBar, HOW_MS) || lingering;
   const shown = how ? played.current : { angle: v.angle, level: v.level };
+  const lastLevel = useRef(shown.level);
+  useEffect(() => {
+    if (sound && shown.level > lastLevel.current && !lobby) barDrops();
+    lastLevel.current = shown.level;
+  }, [shown.level, lobby, sound]);
 
   const fell = blind ? [] : (v.fell ?? []);
   /** under the bar and out all the same: at the floor, the slowest of a bar everyone got under */

@@ -12,7 +12,7 @@ import { AV_COLORS } from "../../account/Avatar";
 import { TimerArc } from "../../components/TimerArc";
 import { CUP_ALL, perRank, POWER_RANK, ROGUE_MS, ruleFor, type Power, type Rule } from "../../data/rogue13";
 import { seatArt } from "../../games/rogueArt";
-import { BigCard, TURN_MS } from "../../games/rogueBig";
+import { BigCard } from "../../games/rogueBig";
 import { askOf, canShoot, Opening, releaseShot, SavePhoto, Snapshot, useEye, useViewfinder, Viewfinder, type Shot } from "../../games/rogueCamera";
 import { Deck, type DeckHandle, type Spot } from "../../games/rogueDeck";
 import { HouseContext } from "../../games/rogueCards";
@@ -23,7 +23,7 @@ import { RogueLog } from "../../games/rogueLog";
 import { Faces, GardenPick, SevensStart } from "../../games/rogueParts";
 import { Dial, gardenArt, GARDENS } from "../../games/rogueRound";
 import { ShakeHint, useShakeToShuffle } from "../../games/rogueShake";
-import { playPower, playSting, stingOf, warmHi } from "../../games/rogueSounds";
+import { warmHi } from "../../games/rogueSounds";
 import { RoundTable } from "../../games/rogueTable";
 import { warmCards } from "../../games/rogueWarm";
 import { UI, type T } from "../../i18n";
@@ -34,7 +34,7 @@ import { NetFrame } from "../NetFrame";
 import { useReached, useRoom, useRoomEvent } from "../RoomContext";
 import { usePlayers, useWatching } from "../players";
 import { HostButton, useYourTurn } from "./common";
-import { useHostOnline, useOnlineTable } from "./rogueOnline";
+import { useCardSting, useHostOnline, useOnlineTable } from "./rogueOnline";
 import "../../games/GameShell.css"; // (the line above the first card and its sheet: `.game-setup`)
 import "../../styles/rogue-play.css";
 import "../../styles/rogue-net.css";
@@ -74,7 +74,7 @@ const onlineHow = (rule: Rule, custom: boolean): T | undefined => (custom ? ONLI
 const SLOW_MS = 12000;
 
 export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) {
-  const { me, isHost, g, nameOf, offset, pens, room } = useRoom();
+  const { me, isHost, g, nameOf, offset, pens } = useRoom();
   const { tr, lang, sound } = useStore();
   const zh = lang === "zh";
   const pen = usePenaltyText();
@@ -95,21 +95,9 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
     warmCards(house);
   }, [house]);
 
-  /* ---------------- the card's moment: its power's cue or its kind's sting, as it lands ---------------- */
-  const openedOn = useRef(tb.cardKey);
-  useEffect(() => {
-    if (!up || !rule || tb.cardKey === openedOn.current) return;
-    // (小姐's hello is the host's screen's to say: rogueOnline.ts)
-    if (rule.power === "buddy") return;
-    const sting = stingOf(rule);
-    const id = window.setTimeout(() => (rule.power ? playPower(rule.power) : sting && playSting(sting)), TURN_MS);
-    return () => window.clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [up, tb.cardKey]);
-
-  // one voice for the table: the big screen's when there is one, else the phone the moment belongs to
-  const alone = sound && !room?.screens;
-  useHostOnline(v, tb, { lang, custom }, { card: alone && drawer, power: alone && v.interrupt?.by === me, deck: alone && isHost });
+  useCardSting(tb);
+  // one voice for the table: the big screen's when there is one (`sound` is off here then), else the phone the moment belongs to
+  useHostOnline(v, tb, { lang, custom }, { card: sound && drawer, power: sound && v.interrupt?.by === me, deck: sound && isHost });
 
   /* ---------------- where the card comes from, and where it goes ---------------- */
   const root = useRef<HTMLDivElement>(null);
@@ -451,7 +439,7 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
             sober={custom}
             dim={!!big}
           >
-            {tb.cup && <KingsCup {...tb.cup} per={per} next={tb.kings === 1} sound={alone && drawer} wait={pens.length > 0} />}
+            {tb.cup && <KingsCup {...tb.cup} per={per} next={tb.kings === 1} sound={sound && drawer} wait={pens.length > 0} />}
             {middle ?? <Deck ref={top} remaining={v.left} played={tb.pile} canDraw={mine && !ask} onDraw={draw} onPile={() => setLogOpen(true)} shuffling={shuffling} />}
           </RoundTable>
           <div ref={hand} className="rgp-hand" inert={!!big || (!!round && !up)}>

@@ -5,7 +5,7 @@
  * end of the hold.
  */
 import { useEffect, useMemo, useRef } from "react";
-import { audioRunning, onAudioReset } from "../../lib/audio/engine";
+import { audioRunning, kickAudio, onAudioReset } from "../../lib/audio/engine";
 import { haptic, sfx } from "../../lib/sfx";
 import { useRoom } from "../../online/RoomContext";
 import { songBpm } from "../../shared/engine/games/freezeRound";
@@ -14,7 +14,6 @@ import type { Lang } from "../../i18n";
 import { perfAt } from "../sensors";
 import { atEase, gotcha, woodWave } from "./club/noise";
 import { startFreezeGroove, type FreezeGroove } from "./groove";
-import { kickAudio } from "./sound";
 import { warm } from "./tape";
 import { usePart, type Tempo } from "./usePart";
 import { loadVoice, roundLead, say, sayRound } from "./voice";

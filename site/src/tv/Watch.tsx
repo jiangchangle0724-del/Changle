@@ -6,6 +6,7 @@ import { audioRunning } from "../lib/audio/engine";
 import { unlockAudio } from "../lib/sfx";
 import { setSoundEnabled } from "../lib/sound";
 import { howToMirror } from "../online/mirror";
+import { pickSound, soundsHere, usePicked } from "../online/oneSound";
 import { useRoom } from "../online/RoomContext";
 import { DANCE } from "../party/dance/link";
 import { HANGON } from "../party/hangon/link";
@@ -38,14 +39,15 @@ import "./states.css";
 /**
  * A phone that only watches: what the big screen shows, full screen, to mirror to a TV: the game, or
  * between games the lobby (no `v`), with the code for everyone who is still to sit down. Held sideways it fills the screen; held upright it lies on its side, so turning the
- * phone reads it, rotation lock or not. The screen stays awake. The show's sounds play here when
- * no big screen is showing this table (this phone is likely the one on the TV), or when asked to.
+ * phone reads it, rotation lock or not. The screen stays awake. It is the table's one loudspeaker when
+ * no big screen is showing this table (this phone is likely the one on the TV), or when asked to be; else it is as
+ * silent as every other phone (online/oneSound.ts).
  * A few buttons fade in at a tap: language, sound, and the ways off it (ways.tsx): 变回玩家, and 退出, which
  * leaves the table (this phone has a seat at it, unlike a TV).
  */
 export default function Watch({ v }: { v?: GameView }) {
   const { room, act, status, me, leave } = useRoom();
-  const { lang, setLang, sound, setSound } = useStore();
+  const { lang, setLang, sound, ownSound, setSound } = useStore();
   const zh = lang === "zh";
   useWakeLock(true);
   useStage();
@@ -54,17 +56,16 @@ export default function Watch({ v }: { v?: GameView }) {
     return () => document.documentElement.classList.remove("watch-mode");
   }, []);
 
-  // whether this phone plays the show: by itself, when there is no big screen; a tap decides otherwise
-  const [pick, setPick] = useState<boolean | null>(null);
-  const want = pick ?? (room?.screens ?? 0) === 0;
+  // whether this phone sounds the table: by itself, when there is no big screen; a tap decides otherwise
+  const want = soundsHere(room, usePicked());
   const armed = useArmed();
   const showSound = want && sound && armed;
   // (it is the TV then: the music that a TV plays)
   useRoomMusic(showSound, v?.id ?? room?.playing ?? null);
   const toggleSound = () => {
-    if (want && sound) return setPick(false);
-    setPick(true);
-    if (!sound) {
+    if (want && sound) return pickSound(false);
+    pickSound(true);
+    if (!ownSound) {
       setSound(true);
       setSoundEnabled(true);
     }

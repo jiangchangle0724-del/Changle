@@ -1724,6 +1724,8 @@ export type RoomView = {
   placed?: boolean;
   /** big screens (a TV or computer) showing this table right now */
   screens: number;
+  /** ...and none of them can be heard yet: a browser wants one tap on the page first (the phones are silent: online/oneSound.ts) */
+  unheard?: boolean;
   /** the host has turned 弹幕 and sounds off for now */
   hush?: boolean;
   /** the evening so far; in the lobby only, and only once a game has been finished */
@@ -1802,6 +1804,8 @@ export type ClientMsg =
   /** `key`: what shows this phone is the one that sat down as `pid` (which everyone at the table knows); the server keeps its fingerprint */
   | { t: "hello"; pid: string; name: string; create?: boolean; auth?: string; screen?: boolean; game?: string; look?: { c?: number; h?: string }; key?: string }
   | { t: "act"; a: Action }
+  /** a big screen: whether it can be heard. Off while its browser still wants a tap; one whose sound was turned off on purpose says nothing */
+  | { t: "ears"; on: boolean }
   | { t: "stroke"; op: StrokeOp }
   | { t: "ping"; c: number };
 

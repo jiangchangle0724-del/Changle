@@ -11,6 +11,7 @@
  * 273511).
  */
 import { useEffect, useRef, useState } from "react";
+import { isHushed } from "../../lib/audio/core";
 import { onAir } from "../../shared/dj/deck";
 import type { DjView } from "../../shared/protocol";
 import type { Speaker } from "./speaker/speaker";
@@ -65,6 +66,7 @@ export function primeVoice() {
 
 /** Said over the music, which dips under it (`low`: a song playing whole too, as it comes on). */
 function speakOver(text: string, voice: SpeechSynthesisVoice, speaker: Speaker | null, low?: (on: boolean) => void) {
+  if (isHushed()) return;
   const u = new SpeechSynthesisUtterance(text);
   u.voice = voice;
   u.lang = voice.lang;

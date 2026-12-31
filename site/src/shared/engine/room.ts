@@ -65,8 +65,9 @@ export type RoomData = {
   night?: NightView;
   /** a big screen opened this table (it can exist before anyone sits down) */
   tv?: { id: string; at: number } | null;
-  /** big screens connected right now */
+  /** big screens connected right now, and whether they all still wait for the tap that lets them be heard */
   screens?: number;
+  unheard?: boolean;
   /** the host has turned 弹幕 and sounds off for now */
   hush?: boolean;
   v: number;
@@ -421,10 +422,14 @@ export class RoomEngine {
     return null;
   }
 
-  /** How many big screens are watching (the phones go quiet and point at the TV). `gone`: the one whose line just closed. */
-  setScreens(n: number, gone?: string) {
-    if ((this.d.screens ?? 0) !== n) {
+  /**
+   * How many big screens are watching (the phones go quiet and point at the TV). `gone`: the one whose line just closed.
+   * `unheard`: not one of them can sound yet (their browsers want a tap).
+   */
+  setScreens(n: number, gone?: string, unheard = false) {
+    if ((this.d.screens ?? 0) !== n || !!this.d.unheard !== unheard) {
       this.d.screens = n;
+      this.d.unheard = unheard;
       this.out.changed = true;
     }
     const def = gone && this.d.game ? this.gameDef()?.def : null;
@@ -1008,6 +1013,7 @@ export class RoomEngine {
       game: detail && gd && d.game ? gd.def.view(d.game.s, pid, this.api()) : null,
       playing: d.game?.id ?? null,
       screens: d.screens ?? 0,
+      ...(d.screens && d.unheard ? { unheard: true } : {}),
       ...(d.hush ? { hush: true } : {}),
       // (only the lobby shows it, and a game sends views many times a minute)
       ...(!d.game && d.night?.games.length ? { night: this.nightView(d.night) } : {}),

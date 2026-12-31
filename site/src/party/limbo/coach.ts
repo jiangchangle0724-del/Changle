@@ -1,5 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
-import { bus, clave, ctxTimeAt, tone, voice, type Bus } from "../../lib/audio/engine";
+import { bus, clave, ctxTimeAt, isHushed, ownEar, tone, tryAudio, voice, type Bus } from "../../lib/audio/engine";
 import { haptic } from "../../lib/sfx";
 import { FOLLOW_DEG } from "../../shared/engine/games/limbo";
 import type { LimboKind } from "../../shared/protocol";
@@ -157,7 +157,7 @@ export type Coach = { stop: () => void };
  * sixteenth grid. Returns the way to stop it (the hum fades, the music comes back up).
  */
 export function startCoach(read: () => Coaching, grid?: Grid, lang: Lang = "zh"): Coach {
-  const b = bus();
+  const b = bus(true);
   if (!b) return { stop() {} };
   const beat = (grid?.beatMs ?? DEFAULT_BEAT_MS) / 1000;
   const sixteenth = beat / 4;
@@ -264,6 +264,26 @@ export function startCoach(read: () => Coaching, grid?: Grid, lang: Lang = "zh")
       }
     },
   };
+}
+
+/** Blind lean: the phone has their angle now, and they can't see that it has. */
+export function gotIt() {
+  const b = bus(true);
+  if (!b) return;
+  tone(b, { f: 784, type: "triangle", peak: 0.2, attack: 0.004, decay: 0.09, wet: 0.2 });
+  tone(b, { at: 0.1, f: 1175, type: "triangle", peak: 0.22, attack: 0.004, decay: 0.2, wet: 0.25 });
+}
+
+/**
+ * This phone is on somebody's chest, screen out: with the table's sound on the big screen the coach is still heard, by
+ * them (lib/audio/core.ts `ownEar`). Nothing else on this phone is. `ready`: it feels them lean, and nobody has to touch
+ * it any more: where its sound still waits for a tap, that is said now (components/SoundNudge.tsx).
+ */
+export function useOwnCoach(on: boolean, ready: boolean) {
+  useEffect(() => (on ? ownEar() : undefined), [on]);
+  useEffect(() => {
+    if (on && ready && isHushed()) tryAudio();
+  }, [on, ready]);
 }
 
 /** Coach while `on`, saying whatever `now` asks for; `grid` (read when it starts) puts the cues on the music. */

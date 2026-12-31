@@ -23,7 +23,7 @@ const BOARDING_MS = 1800;
  */
 export function NetTrip({ v, onLeave }: { v: TripView; onLeave: () => void }) {
   const { room, me, isHost, g, act, nameOf } = useRoom();
-  const { lang, sound } = useStore();
+  const { lang, ownSound } = useStore();
   const zh = lang === "zh";
   const table = room?.code ?? "";
   const watching = useWatching();
@@ -40,7 +40,7 @@ export function NetTrip({ v, onLeave }: { v: TripView; onLeave: () => void }) {
   const here = useRef(true);
 
   const go = (code: string) => {
-    handOff(nameOf(me), lang, sound);
+    handOff(nameOf(me), lang, ownSound);
     markWent(code);
     window.location.assign(tripUrl(code, table));
   };

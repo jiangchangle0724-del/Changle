@@ -4,6 +4,8 @@
  * anywhere. A phone with no voice for the language gets squeaks instead (sound.ts: babble).
  */
 
+import { isHushed } from "../../lib/audio/core";
+
 const can = () => typeof window !== "undefined" && "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined";
 
 // (some browsers load their voices late: asked for early, they are there when 团子 opens its mouth)
@@ -36,7 +38,7 @@ export function wakeVoice() {
 
 /** Say it now, over whatever was being said. False: this phone can't. `low`: 团子 is sorry. */
 export function say(text: string, zh: boolean, low = false): boolean {
-  if (!can()) return false;
+  if (!can() || isHushed()) return false;
   try {
     const voice = voiceFor(zh);
     if (!voice) return false;

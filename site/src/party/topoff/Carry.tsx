@@ -24,9 +24,10 @@ const TELL = [1, 0.75, 0.5, 0.25, 0];
 /**
  * One trip, on the phone that is the glass: laid down and still, 3, 2, 1, up, there, and into the tub. The screen
  * is for the people around; whoever carries it goes by ear. `goAt` (this phone's clock, 0 for not yet) comes from
- * outside: the one phone sets it as soon as it lies still, a table once both do.
+ * outside: the one phone sets it as soon as it lies still, a table once both do. `sound`: the game is heard from here;
+ * `ear`: what only they need, which it says to them with a big screen at the table as well.
  */
-export function Carry({ zh, glass, side, team, name, limit, goAt, onSettle, onLeft, onEnd, onAway, onQuit, sound }: { zh: boolean; glass: Glass; side: Side; /** there are two teams */ team: boolean; name?: string; limit: number; goAt: number; onSettle: (on: boolean) => void; onLeft?: (share: number) => void; onEnd: (t: { end: End; ml: number; ms: number }) => void; /** the page went away in the middle, or came back */ onAway: (on: boolean) => void; /** not this time */ onQuit: () => void; sound: boolean }) {
+export function Carry({ ear, zh, glass, side, team, name, limit, goAt, onSettle, onLeft, onEnd, onAway, onQuit, sound }: { zh: boolean; glass: Glass; side: Side; /** there are two teams */ team: boolean; name?: string; limit: number; goAt: number; onSettle: (on: boolean) => void; onLeft?: (share: number) => void; onEnd: (t: { end: End; ml: number; ms: number }) => void; /** the page went away in the middle, or came back */ onAway: (on: boolean) => void; /** not this time */ onQuit: () => void; sound: boolean; ear: boolean }) {
   const cup = useRef<Cup>(null as unknown as Cup);
   cup.current ??= new Cup();
   const feels = useSensorStatus() === "on";
@@ -54,7 +55,7 @@ export function Carry({ zh, glass, side, team, name, limit, goAt, onSettle, onLe
     c.watch((on) => {
       if (at.current !== "place" && at.current !== "count") return;
       setStill(on);
-      if (sound) settledSound(on);
+      if (ear) settledSound(on);
       haptic(on ? 15 : [30, 40, 30]);
       say.current.onSettle(on);
     });
@@ -120,7 +121,7 @@ export function Carry({ zh, glass, side, team, name, limit, goAt, onSettle, onLe
     if (stage !== "run") return;
     const c = cup.current;
     hand.current = handJudge();
-    const quiet = sound ? drips(() => c.danger) : () => {};
+    const quiet = ear ? drips(() => c.danger) : () => {};
     let ticked = limit;
     let splashed = c.splashedAt;
     let told = 0;
@@ -132,7 +133,7 @@ export function Carry({ zh, glass, side, team, name, limit, goAt, onSettle, onLe
       ticked = s;
       if (c.splashedAt !== splashed) {
         splashed = c.splashedAt;
-        if (splashed > 0 && sound) splashSound();
+        if (splashed > 0 && ear) splashSound();
       }
       if (hand.current.held(now)) lose.current("hand");
       else if (s <= 0) lose.current("late");
@@ -164,7 +165,7 @@ export function Carry({ zh, glass, side, team, name, limit, goAt, onSettle, onLe
     if (poured.current) return;
     poured.current = true;
     const share = cup.current.left;
-    if (sound) splashSound(0.8);
+    if (ear) splashSound(0.8);
     haptic([40, 30, 40, 30, 40, 30, 40]);
     cup.current.tip();
     const from = performance.now();
@@ -198,7 +199,7 @@ export function Carry({ zh, glass, side, team, name, limit, goAt, onSettle, onLe
     if (x === "hand") return lose.current("hand");
     if (x !== "warn") return;
     setWarned(true);
-    if (sound) warnSound();
+    if (ear) warnSound();
     haptic([60, 60, 60]);
   };
   const lift = () => hand.current.up();
@@ -257,7 +258,7 @@ export function Carry({ zh, glass, side, team, name, limit, goAt, onSettle, onLe
             onClick={() => {
               cup.current.trust();
               setStill(true);
-              if (sound) settledSound(true);
+              if (ear) settledSound(true);
               onSettle(true);
             }}
           >

@@ -21,6 +21,7 @@ import { ScreenHints } from "../ui/ScreenHints";
 import { useRoom } from "./RoomContext";
 import { GameExitSheet, LeaveSheet, TableSheet } from "./TableSheet";
 import { TvSheet } from "./TvSheet";
+import { Unheard, useUnheard } from "./Unheard";
 import { SoundNudge } from "../components/SoundNudge";
 import { LateSheet } from "../components/ScreenGuard";
 import { pageAgain } from "../ui/footEdge";
@@ -72,6 +73,7 @@ export function NetFrame({
   const { room, me, act, isHost, screen: bigScreen } = useRoom();
   const { ui, lang, setLang } = useStore();
   const watching = !!room?.game && !!room.seats.find((s) => s.id === me)?.watch;
+  const unheard = useUnheard();
   const [tableOpen, setTableOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
@@ -150,7 +152,7 @@ export function NetFrame({
           </div>
         </header>
         <ConnectionBanner />
-        {gid && !bigScreen && <SoundNudge lang={lang} />}
+        {gid && !bigScreen && (unheard ? <Unheard /> : <SoundNudge lang={lang} />)}
         {watching && (
           <div className="watch-strip" role="status">
             <Eye size={15} aria-hidden="true" />

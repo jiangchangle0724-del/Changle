@@ -61,6 +61,8 @@ type RoomApi = {
   now: () => number;
   isHost: boolean;
   act: (a: Action) => void;
+  /** a big screen tells the table whether it can be heard */
+  ears: (on: boolean) => void;
   g: (x: string, rest?: Record<string, unknown>) => void;
   /** Draw on this phone's plate and send it to the table. */
   stroke: (op: StrokeOp) => void;
@@ -271,6 +273,7 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
     },
     [act],
   );
+  const ears = useCallback((on: boolean) => void sock.current?.send({ t: "ears", on }), []);
   const stroke = useCallback(
     (op: StrokeOp) => {
       strokes.apply(op);
@@ -338,6 +341,7 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
       now,
       isHost: !!room && room.host === me,
       act,
+      ears,
       g,
       stroke,
       sendStroke,
@@ -354,7 +358,7 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
       drank,
       dismissPen,
     }),
-    [code, me, screen, status, room, stopped, offset, now, act, g, stroke, sendStroke, on, sendBytes, bytesWaiting, onBytes, strokes, nameOf, reconnect, leave, rename, pens, drank, dismissPen],
+    [code, me, screen, status, room, stopped, offset, now, act, ears, g, stroke, sendStroke, on, sendBytes, bytesWaiting, onBytes, strokes, nameOf, reconnect, leave, rename, pens, drank, dismissPen],
   );
 
   return (

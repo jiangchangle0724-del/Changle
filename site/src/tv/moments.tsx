@@ -6,9 +6,10 @@ import { useRoom, useRoomEvent } from "../online/RoomContext";
 import { useStore } from "../store";
 
 /**
- * The game's moments that every phone at the table sounds (a card dealt, a reveal, a right answer,
- * the win), sounded on the big screen too while it shows a game's own view. A phone that only
- * watches hears them already, as every phone does, so the views themselves never play these.
+ * The game's moments that every phone at the table sounds when there is no big screen (useTableSounds: a card dealt, a
+ * reveal, a right answer, somebody drinking up, the win), sounded here while it shows a game's own view: with one there
+ * the phones are silent (online/oneSound.ts). A phone that is the big screen has them from useTableSounds itself, so the
+ * views never play these.
  */
 export function useScreenFx(on: boolean) {
   const { room } = useRoom();
@@ -16,6 +17,8 @@ export function useScreenFx(on: boolean) {
   useRoomEvent((e) => {
     if (!on) return;
     if (e.k === "react") return sfx.reaction(e.r, 0.9);
+    // (七八九: everybody has heard it go down already)
+    if (e.k === "drank" && room?.game?.id !== "dice") return sfx.gulps(2, 0.7);
     if (e.k !== "fx") return;
     switch (e.fx) {
       case "start":

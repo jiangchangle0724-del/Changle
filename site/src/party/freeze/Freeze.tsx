@@ -5,7 +5,7 @@ import { GameShell, usePenalty } from "../../games/GameShell";
 import { NextUp } from "../../games/NextUp";
 import { Resume, useKeepProgress } from "../../games/Resume";
 import { GAME_BY_ID } from "../../games/registry";
-import { audioRunning } from "../../lib/audio/engine";
+import { audioRunning, kickAudio } from "../../lib/audio/engine";
 import { randInt } from "../../lib/random";
 import { holdBackground } from "../../lib/music";
 import { personColor } from "../../lib/people";
@@ -24,7 +24,7 @@ import { CountIn, cutSign, HoldBar, HowTo, litSign, MirrorHint, mirrorSign, Opti
 import { useFreezeFilm } from "./film/Keep";
 import { clipsToKeep, type Take } from "./film/script";
 import type { Clip } from "./film/shoot";
-import { kickAudio, SoundLine } from "./sound";
+import { SoundLine } from "./sound";
 import { holdAwards, type Shot } from "./shots";
 import { FreezeEnd } from "./Strip";
 import { warm } from "./tape";

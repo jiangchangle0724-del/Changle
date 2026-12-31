@@ -33,7 +33,7 @@ export const sideName = (side: "red" | "clear", zh: boolean) => (side === "red" 
 /** 端稳了 with a phone each (rules: shared/engine/games/spill.ts). The phone judges itself and only says that it spilled, and when. */
 export function NetSpill({ v, onLeave }: { v: SpillView; onLeave: () => void }) {
   const { room, me, isHost, g, nameOf, now } = useRoom();
-  const { lang, sound } = useStore();
+  const { lang, sound, tvSound } = useStore();
   const zh = lang === "zh";
   const custom = usePenaltyText().isCustom;
   const players = usePlayers();
@@ -79,7 +79,7 @@ export function NetSpill({ v, onLeave }: { v: SpillView; onLeave: () => void }) 
   const stretches = useMemo(() => v.stretches, [v.round, v.musicAt]); // eslint-disable-line react-hooks/exhaustive-deps
   // the big screen plays the tune when there is one; without one, the host's phone. Anyone may
   const [speaker, setSpeaker] = useState<boolean | null>(null);
-  const loud = speaker ?? (isHost && !room?.screens);
+  const loud = !tvSound && (speaker ?? isHost);
   const beat = useGears({ on: v.phase === "play", start, stretches, music: loud, sound, onChange: (to) => to === "slow" && bowl.current.swirl() });
 
   useEffect(() => {
@@ -183,7 +183,7 @@ export function NetSpill({ v, onLeave }: { v: SpillView; onLeave: () => void }) 
   const left = v.in.filter((p) => !v.fell.some((f) => f.pid === p));
   const mySide = v.sides[me];
 
-  const hears = loud ? (zh ? "音乐从这部手机放" : "music from here") : room?.screens ? (zh ? "音乐从大屏放" : "music on the big screen") : zh ? "这部手机不放音乐" : "no music here";
+  const hears = !tvSound && (loud ? (zh ? "音乐从这部手机放" : "music from here") : zh ? "这部手机不放音乐" : "no music here");
   /** these people with their bowls, on one stand or on their team's */
   const crowd = (ids: string[], join = false) => {
     const stand = (people: string[], side?: "red" | "clear") => (
@@ -204,7 +204,7 @@ export function NetSpill({ v, onLeave }: { v: SpillView; onLeave: () => void }) 
   const speakerRow = (
     <button type="button" className="sp-quiet" aria-pressed={loud} onClick={() => (sfx.tap(), setSpeaker(!loud))}>
       {loud ? <Volume2 size={16} aria-hidden="true" /> : <VolumeX size={16} aria-hidden="true" />}
-      {loud ? (zh ? "音乐从这部手机放" : "Music plays from this phone") : room?.screens ? (zh ? "音乐从大屏放" : "Music plays from the big screen") : zh ? "这部手机不放音乐" : "No music from this phone"}
+      {loud ? (zh ? "音乐从这部手机放" : "Music plays from this phone") : zh ? "这部手机不放音乐" : "No music from this phone"}
     </button>
   );
 
@@ -229,7 +229,8 @@ export function NetSpill({ v, onLeave }: { v: SpillView; onLeave: () => void }) 
             settings={
               <>
                 {players.length >= TEAMS_FROM ? <Toggle label={zh ? "分两队" : "Two teams"} note={zh ? "一队的碗全空了就输" : "A team loses when all its bowls are empty"} on={v.teams} onChange={(on) => g("teams", { on })} /> : <p className="sp-note">{zh ? `${TEAMS_FROM} 个人起可以分两队` : `Two teams from ${TEAMS_FROM} people`}</p>}
-                <Toggle label={zh ? "音乐从这部手机放" : "Music from this phone"} note={room?.screens ? (zh ? "有大屏，不开就从大屏放" : "There's a big screen: off, and it plays there") : zh ? "关掉就得有别的手机放" : "Off, and another phone has to play it"} on={loud} onChange={setSpeaker} />
+                {/* (a big screen has it, and no phone: online/oneSound.ts) */}
+                {!tvSound && <Toggle label={zh ? "音乐从这部手机放" : "Music from this phone"} note={zh ? "关掉就得有别的手机放" : "Off, and another phone has to play it"} on={loud} onChange={setSpeaker} />}
               </>
             }
             onMix={v.teams ? () => g("mix") : undefined}
@@ -241,7 +242,7 @@ export function NetSpill({ v, onLeave }: { v: SpillView; onLeave: () => void }) 
           >
             <Safety zh={zh} />
             {!watching && <PickUp zh={zh} />}
-            {!isHost && <div>{speakerRow}</div>}
+            {!isHost && !tvSound && <div>{speakerRow}</div>}
           </LobbyFoot>
         </div>
       </NetFrame>

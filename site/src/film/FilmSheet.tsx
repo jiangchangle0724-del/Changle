@@ -11,6 +11,7 @@ import { oops } from "../lib/oops";
 import { haptic, sfx } from "../lib/sfx";
 import { useWakeLock } from "../lib/wakeLock";
 import { canShareFile, saveFile, shareFile } from "../split/share";
+import { useStore } from "../store";
 import { Button } from "../ui/Button";
 import { Sheet } from "../ui/Sheet";
 import type { Shooting } from "./filming";
@@ -156,7 +157,10 @@ export function FilmSheet(p: {
 /** The film's place: what it shows as it is being made, going by at whatever speed this phone draws it; then the film. */
 function Screen({ film, made, none, silent, on, zh, screen, why, onAgain }: { film: State; made: Made | null; none: boolean; /** nothing here writes sound */ silent: boolean; on: boolean; zh: boolean; screen: React.RefObject<HTMLCanvasElement | null>; why: string; onAgain: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
-  const [quiet, setQuiet] = useState(false);
+  // (at a table with a big screen nothing on a phone sounds by itself, this neither; its own button still turns it on)
+  const { tvSound } = useStore();
+  const [asked, setQuiet] = useState<boolean | null>(null);
+  const quiet = asked ?? tvSound;
   const [blank, setBlank] = useState(false);
   /** the film itself can be seen: what was under it can go */
   const [seen, setSeen] = useState(false);

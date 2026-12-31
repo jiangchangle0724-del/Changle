@@ -19,7 +19,7 @@ import { Bi, TvClock, TvShow, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
 import { SeatFace } from "../People";
 import { NetDial } from "./NetRogue";
-import { useHostOnline, useOnlineTable } from "./rogueOnline";
+import { useCardSting, useHostOnline, useOnlineTable } from "./rogueOnline";
 import "../../styles/rogue-play.css";
 import "../../styles/tv-rogue.css";
 
@@ -40,6 +40,7 @@ export default function TvRogue({ v, sound }: TvViewProps<RogueView>) {
   const { house, rule, up, shuffling, light, held, seats, sat, colors, people } = tb;
   // the big screen speaks for the table, once its sound has been turned on
   useHostOnline(v, tb, { lang, custom }, { card: sound, power: sound, deck: sound });
+  useCardSting(tb, sound);
   const root = useRef<HTMLDivElement>(null);
   const hand = useRef<HTMLDivElement>(null);
   const top = useRef<DeckHandle>(null);

@@ -8,7 +8,8 @@ export const ME = 'visual-phone';
 /**
  * A table of four that goes by the real rules (src/shared/engine), for a phone or a TV of the tests: `does` is somebody at it
  * doing something on their own phone, `asked` what this one has asked for (that part isn't played: a test does it if it wants),
- * `says` what a big screen opened by the test tells the room. `tv`: there is one at the table already.
+ * `says` what a big screen opened by the test tells the room. `tv`: there is one at the table already; `big`: one comes or
+ * goes, or can't be heard yet; `ears` what one opened by the test has told the table of its own sound.
  */
 export async function table(page: Page, CODE: string, { tv = false } = {}) {
   let seed = 7;
@@ -21,24 +22,29 @@ export async function table(page: Page, CODE: string, { tv = false } = {}) {
   room.flush();
   const lines = new Map<WebSocketRoute, string>();
   const asked: Action[] = [];
-  let big = '';
+  const ears: boolean[] = [];
+  let screen = '';
+  let unheard = false;
+  room.setScreens(tv ? 1 : 0);
+  room.flush();
   const tell = (out = room.flush()) => {
     for (const [ws, pid] of lines) {
       for (const e of out.events) ws.send(JSON.stringify({ t: 'event', e, now: clock() }));
-      ws.send(JSON.stringify({ t: 'room', now: clock(), room: { ...room.view(pid), screens: pid === ME && !tv ? 0 : 1 } }));
+      ws.send(JSON.stringify({ t: 'room', now: clock(), room: { ...room.view(pid), screens: pid === ME && !tv ? 0 : 1, ...(unheard ? { unheard } : {}) } }));
     }
   };
   await page.route(/rooms\.changle\.ca\/room\/\w+\/info/, route => route.fulfill({ json: room.info() }));
   await page.routeWebSocket('**/*', ws => {
     ws.onMessage(raw => {
       if (raw === '?') return ws.send('!');
-      const m = JSON.parse(String(raw)) as { t: string; c?: number; pid: string; screen?: boolean; a?: Action };
+      const m = JSON.parse(String(raw)) as { t: string; c?: number; pid: string; screen?: boolean; a?: Action; on?: boolean };
       if (m.t === 'ping') ws.send(JSON.stringify({ t: 'pong', c: m.c, s: clock() }));
       if (m.t === 'act' && m.a) asked.push(m.a);
+      if (m.t === 'ears') ears.push(!!m.on);
       if (m.t !== 'hello') return;
       if (m.screen) {
         room.screenHello(m.pid, false);
-        big = m.pid;
+        screen = m.pid;
       }
       lines.set(ws, m.pid);
       tell();
@@ -58,8 +64,14 @@ export async function table(page: Page, CODE: string, { tv = false } = {}) {
   /** the big screen tells the room something */
   const says = (g: { x: string; [k: string]: unknown }) => {
     more += 200;
-    room.screenAct(big, g);
+    room.screenAct(screen, g);
     tell();
   };
-  return { does, asked, says };
+  const big = (on: boolean, deaf = false) => {
+    tv = on;
+    unheard = deaf;
+    room.setScreens(on ? 1 : 0);
+    tell();
+  };
+  return { does, asked, says, big, ears };
 }

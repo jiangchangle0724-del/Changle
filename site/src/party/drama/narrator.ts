@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { ACTS, type ShowLine } from "../../data/dramaVoiceWords";
 import { MOODS } from "../../data/dramaKit";
+import { isHushed } from "../../lib/audio/core";
 import type { DramaView } from "../../shared/protocol";
 import { hushVoice, sceneLine, stepLine, tell, warmVoice, type Line } from "./voice";
 
@@ -65,9 +66,12 @@ export function tongueOf(text: string, screen: Lang): Lang {
   return han > latin ? "zh" : latin > han ? "en" : screen;
 }
 
-/** Say it now, cutting off whatever was being said (a line that comes late is no use), or after it (`queue`). `screen`: the screen's language. */
-export function speak(text: string, screen: Lang, queue = false) {
-  if (!canSpeak() || !text.trim()) return;
+/**
+ * Say it now, cutting off whatever was being said (a line that comes late is no use), or after it (`queue`). `screen`: the
+ * screen's language. `own`: asked for by the hand that holds this phone, and heard whatever the big screen plays.
+ */
+export function speak(text: string, screen: Lang, queue = false, own = false) {
+  if (!canSpeak() || !text.trim() || (isHushed() && !own)) return;
   const lang = tongueOf(text, screen);
   try {
     const s = window.speechSynthesis;
