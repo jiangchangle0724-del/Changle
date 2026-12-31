@@ -9,8 +9,8 @@
  * expense each (几张小票, Receipts.tsx) or this one's photos. A receipt read that looks like one
  * already recorded says so in place of the line under the amount (twins.ts).
  */
-import { Camera, Check, ChevronDown, ChevronRight, CircleAlert, CopyPlus, ListChecks, MessageSquareText, Minus, Plus, Trash2, Undo2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Camera, Check, ChevronDown, ChevronRight, CircleAlert, CopyPlus, ListChecks, MessageSquareText, Minus, Plus, Trash2, Undo2, UserPlus } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import { haptic } from "../lib/sound";
 import type { Lang } from "../i18n";
@@ -23,10 +23,10 @@ import { Sheet } from "../ui/Sheet";
 import { Tabs } from "../ui/Tabs";
 import { useToast } from "../ui/Toast";
 import { MAX_FILES } from "./changes";
-import { expensesOf, fromMinor, MAX_SHARES, nextRot, portions, toMinor, type Decimals, type Expense, type Ledger, type Member } from "./core";
+import { expensesOf, fromMinor, MAX_MEMBERS, MAX_SHARES, nextRot, portions, toMinor, type Decimals, type Expense, type Ledger, type Member } from "./core";
 import { isKnown } from "./currencies";
 import { CurrencyPills } from "./CurrencyPills";
-import { abroad, amountOf, blankDraft, changed, draftLike, draftOf, draftProblem, extrasOf, extrasOver, newExpense, paidOf, payersOf, payersProblem, payIn, rated, readInto, saying, shareBy, sharers, splitOf, spreadRest, startedFrom, typeFor, withRest, type Draft, type How, type Kept } from "./draft";
+import { abroad, amountOf, blankDraft, changed, draftLike, draftOf, draftProblem, extrasOf, extrasOver, newExpense, paidOf, payersOf, payersProblem, payIn, rated, readInto, saying, shareBy, sharers, splitOf, spreadRest, startedFrom, typeFor, withOneMore, withRest, type Draft, type How, type Kept } from "./draft";
 import { currencyName, currencyShort, dayBefore, decimalsOf, localDay, money, typed } from "./format";
 import { asAmountText, press, totalOf, type Key } from "./input";
 import { doneLeaves, enterGoesTo } from "./keys";
@@ -45,7 +45,7 @@ import { useMember } from "./member";
 import { nextPayer } from "./next";
 import { expenseHistory, localCurrency, looksOff, partsNow, preview, suggestNames } from "./smart";
 import { SentenceSheet } from "./Sentence";
-import { AddPersonSheet, Sharing } from "./Sharing";
+import { AddPerson, AddPersonSheet, Sharing } from "./Sharing";
 import { dropPhoto, readingOn, readItems, readPhoto, record, sendPhoto } from "./syncing";
 import { joinBill, sameBill, saidOf, twinIn } from "./twins";
 import { say, type Word } from "./words";
@@ -114,6 +114,8 @@ export function AddExpense({ ledger, me, editing, payer, like, told, title, lang
   const rot = useMemo(() => editing?.rot ?? nextRot(ledger), [ledger, editing]);
   // (whatever changes, by amounts whoever nobody typed a figure for takes up the rest: draft.ts, withRest)
   const setDraft = (to: Draft | ((d: Draft) => Draft)) => setRaw((d) => withRest(typeof to === "function" ? to(d) : to, ledger, rot));
+  // (and whoever came in just now takes theirs up once the ledger has them)
+  useEffect(() => setDraft((d) => d), [ledger.members.length]);
   // Only an editable ledger opens AddExpense. Freeze the suggestions as it opens, even across a meal boundary.
   const [suggestions] = useState(() => (editing ? [] : suggestNames(ledger, Date.now(), lang)));
   const [here, setHere] = useState(() => {
@@ -699,7 +701,7 @@ export function AddExpense({ ledger, me, editing, payer, like, told, title, lang
           setSheet(null);
         }}
       />
-      <AddPersonSheet open={sheet === "person"} onClose={() => setSheet(null)} ledger={ledger} lang={lang} onAdded={(id) => setDraft((d) => ({ ...d, among: [...d.among, id] }))} />
+      <AddPersonSheet open={sheet === "person"} onClose={() => setSheet(null)} ledger={ledger} lang={lang} onAdded={(ids) => setDraft((d) => ids.reduce(withOneMore, d))} />
       <CurrencySheet open={sheet === "currency"} onClose={() => setSheet(null)} ledger={ledger} lang={lang} value={draft.currency} onPick={pickCurrency} />
       <RateSheet open={sheet === "rate" && away} onClose={() => setSheet(null)} ledger={ledger} lang={lang} draft={draft} fx={fx} onChange={setDraft} />
       <DetailsSheet
@@ -1212,11 +1214,24 @@ function ShareSheet({
   // 按小票: whose taps they are (you, to start with), and how asking for the lines went
   const [who, setWho] = useState(me ?? draft.payer);
   const [asking, setAsking] = useState<"busy" | "none" | "off" | "member" | null>(null);
+  /** 加人: somebody who isn't in the ledger yet, in place of the list (Steve, 2026-12-30: 分给谁这里应该还可以加新玩家) */
+  const [adding, setAdding] = useState(false);
   useEffect(() => {
     if (open) setWho(me ?? draft.payer);
     else setAsking(null);
+    setAdding(false);
     // (each time it opens: for you again)
   }, [open]);
+  // back from it: whoever came in is at the foot of the list, and the list goes there
+  const list = useRef<HTMLUListElement>(null);
+  const came = useRef(false);
+  useLayoutEffect(() => {
+    if (adding || !came.current) return;
+    came.current = false;
+    const last = list.current?.lastElementChild;
+    last?.scrollIntoView({ block: "nearest" });
+    last?.querySelector<HTMLElement>("button, input")?.focus({ preventScroll: true });
+  }, [adding]);
   const askItems = async () => {
     if (!photo) return;
     setAsking("busy");
@@ -1256,6 +1271,34 @@ function ShareSheet({
             ? say(lang, "nobody")
             : say(lang, "addsUp");
 
+  // (the same sheet, which stays where it is)
+  if (adding)
+    return (
+      <Sheet
+        open={open}
+        onClose={onClose}
+        lang={lang}
+        category="tool"
+        title={say(lang, "addPerson")}
+        footer={
+          <Button tone="quiet" block onClick={() => setAdding(false)}>
+            {say(lang, "back")}
+          </Button>
+        }
+      >
+        <AddPerson
+          open
+          ledger={ledger}
+          lang={lang}
+          onAdded={(ids) => {
+            haptic(10);
+            onChange(ids.reduce(withOneMore, draft));
+            came.current = true;
+            setAdding(false);
+          }}
+        />
+      </Sheet>
+    );
   return (
     <Sheet
       open={open}
@@ -1272,9 +1315,17 @@ function ShareSheet({
             </p>
           )}
           {lines && !!amount && <ClaimTotal lines={lines} ledger={ledger} who={who} me={me} amount={amount} split={splitOf(draft, decimals)} rot={rot} lang={lang} />}
-          <Button block onClick={onClose}>
-            {say(lang, "ok")}
-          </Button>
+          {/* (at the thumb, however long the list is) */}
+          <div className="split-adjust-ends">
+            {everyone.length < MAX_MEMBERS && (
+              <Button tone="quiet" icon={UserPlus} onClick={() => setAdding(true)}>
+                {say(lang, "addOne")}
+              </Button>
+            )}
+            <Button block onClick={onClose}>
+              {say(lang, "ok")}
+            </Button>
+          </div>
         </>
       }
     >
@@ -1294,7 +1345,7 @@ function ShareSheet({
       {abroad(draft, ledger) && !!amount && <p className="split-note split-shared-on">{say(lang, "sharedOn", { amount: money(amount, ledger.currency, lang) })}</p>}
       {draft.how === "equal" && (
         <>
-          <ul className="split-people">
+          <ul className="split-people" ref={list}>
             {ledger.members.map((m) => {
               const inIt = draft.among.includes(m.id);
               return (
@@ -1320,7 +1371,7 @@ function ShareSheet({
       )}
       {draft.how === "shares" && (
         <>
-          <ul className="split-people">
+          <ul className="split-people" ref={list}>
             {ledger.members.map((m) => {
               const n = draft.shares[m.id] ?? 0;
               const set = (to: number) => onChange({ ...draft, shares: { ...draft.shares, [m.id]: Math.max(0, Math.min(MAX_SHARES, to)) } });
@@ -1345,7 +1396,7 @@ function ShareSheet({
         </>
       )}
       {draft.how === "exact" && (
-        <ul className="split-people split-amounts">
+        <ul className="split-people split-amounts" ref={list}>
           {ledger.members.map((m) => (
             <li key={m.id} className={`split-person${taking.includes(m.id) ? "" : " is-out"}`}>
               <Face name={m.name} ledger={ledger} id={m.id} />

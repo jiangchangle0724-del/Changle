@@ -1,7 +1,7 @@
 /** 记一笔's suggestions, live portions and quiet warnings. Run with npx tsx tests/split-smart.test.ts. */
 import assert from "node:assert/strict";
 import { fromMinor, portions, toMinor, type Entry, type Expense, type Ledger } from "../src/split/core";
-import { blankDraft, draftOf, draftProblem, shareBy, spreadRest, typeFor, withRest, type Draft } from "../src/split/draft";
+import { blankDraft, draftOf, draftProblem, shareBy, sharers, spreadRest, typeFor, withOneMore, withRest, type Draft } from "../src/split/draft";
 import { familiar, nameOnce, namesIn } from "../src/split/familiar";
 import { money } from "../src/split/format";
 import { guessed } from "../src/split/kinds";
@@ -256,6 +256,14 @@ console.log("ok   what was recorded alone is offered to everyone, once others ar
   const old = draftOf(bill("x", { amount: 12850, split: { how: "exact", amounts: { a: 2000, b: 10850 } } }), four);
   assert.equal(old.rest, undefined);
   assert.equal(draftProblem(withRest(typeFor(old, "a", "30"), four), four)?.what, "sum");
+
+  // someone added to the ledger from 分给谁 is in on it, whichever way it is shared: evenly, with one share, or with what the typed ones leave
+  const five: Ledger = { ...four, members: [...four.members, { id: "e", name: "e" }] };
+  assert.deepEqual(sharers(withOneMore(whole, "e"), five, 2), ["a", "b", "c", "d", "e"]);
+  assert.deepEqual(withOneMore({ ...whole, how: "shares", shares: { a: 2, b: 1 } }, "e").shares, { a: 2, b: 1, e: 1 });
+  const joined = withRest(withRest(withOneMore(two, "e"), four), five); // (asked first of the ledger as it was, a moment before they are in it)
+  assert.deepEqual([joined.amounts.e, draftProblem(joined, five)], ["33.33", null]);
+  assert.equal(draftProblem(withRest(withOneMore(draftOf(bill("x", { amount: 12850, split: { how: "exact", amounts: { a: 2000, b: 10850 } } }), four), "e"), five), five), null, "everyone's typed, and it comes to the whole: nothing is left for them, and nothing is wrong");
 
   // each typed what they ate, and the bill has tax and tip on it: spread in proportion, to the cent
   const ate = ["a", "b", "c", "d"].reduce((d, id, i) => typeFor(d, id, ["20", "30", "25", "25"][i]), exact);

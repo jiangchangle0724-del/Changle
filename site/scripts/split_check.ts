@@ -6623,6 +6623,20 @@ async function hubbing() {
   ok(coloured === 0, `on a view link no one is 你, so no amount takes the colour of coming or going (${coloured})`);
   await pb.screenshot({ path: join(out, "hub-view-zh-390x664.png") });
   await b.close();
+  // 最少几笔 and back again: still whoever was picked, not the one owed the most (Steve, 2026-12-30: 再回来就又变成另一个人了); after the page is opened again too
+  for (const fresh of [false, true]) {
+    await way.getByRole("radio", { name: t("wayFewest") }).click();
+    await pa.locator(".split-hub-line").waitFor({ state: "detached" });
+    if (fresh) {
+      await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held.every((h) => !h.waiting.length)`);
+      await pa.reload();
+      await pa.getByRole("tab", { name: t("settle") }).click();
+      await way.waitFor();
+    }
+    await way.getByRole("radio", { name: t("wayHub") }).click();
+    await pa.locator(".split-hub-line").waitFor();
+    ok((await pa.locator(".split-hub-line").innerText()).includes("都转给阿甲"), `最少几笔 and back${fresh ? ", the page opened again in between" : ""}: still 都转给阿甲`);
+  }
   // 换人: you collect
   await pa.locator(".split-hub-change").click();
   await sheet.getByRole("heading", { name: t("hubPick") }).waitFor();
@@ -11190,6 +11204,40 @@ async function beginning() {
   await pa.screenshot({ path: join(out, "begin-expense.png") });
   await known.filter({ hasText: "Mary Ann" }).click();
   await closed(pa);
+  // and from 分给谁 itself (Steve, 2026-12-30: 分给谁这里应该还可以加新玩家), whichever way it is shared: in on it, and in sight
+  await pa.getByRole("button", { name: re(t("sharedBy")) }).click();
+  const share = pa.getByRole("dialog");
+  const adds = share.getByRole("button", { name: t("addOne"), exact: true });
+  await adds.click();
+  await share.getByRole("heading", { name: t("addPerson") }).waitFor();
+  await pa.waitForTimeout(300);
+  await pa.screenshot({ path: join(out, "begin-share-add.png") });
+  await share.getByRole("button", { name: t("back"), exact: true }).click();
+  await share.getByRole("heading", { name: t("sharedBy") }).waitFor();
+  await adds.click();
+  await share.locator("form input").fill("小卯、小辰");
+  await share.locator("form input").press("Enter");
+  await share.getByRole("heading", { name: t("sharedBy") }).waitFor();
+  const inEven = await share.locator(".split-people > li").evaluateAll((all) => all.map((li) => `${li.querySelector(".split-person-name")?.textContent} ${li.querySelector("button")?.getAttribute("aria-checked")}`));
+  ok(inEven.length === 6 && inEven.slice(-2).join() === "小卯 true,小辰 true", `分给谁, 加人: two at once, in on it (${inEven.join(", ")})`);
+  await share.getByRole("radio", { name: t("shares") }).click();
+  await adds.click();
+  await share.locator("form input").fill("小巳");
+  await share.locator("form").getByRole("button", { name: t("add"), exact: true }).click();
+  await share.locator(".split-stepper").first().waitFor();
+  const held = await share.locator(".split-stepper output").allTextContents();
+  ok(held.length === 7 && held.at(-1)?.trim() === "1", `by shares: one share to begin with (${held.join()})`);
+  await share.getByRole("radio", { name: t("amounts") }).click();
+  await adds.click();
+  await share.locator("form input").fill("小午");
+  await share.locator("form input").press("Enter");
+  const hinted = await share.locator(".split-person-field input").last().getAttribute("placeholder");
+  ok((await share.locator(".split-person-field input").count()) === 8 && hinted !== "0", `by amounts: they take their part of what nobody typed (${hinted})`);
+  const room = await share.locator(".ui-sheet-footer .ui-button").evaluateAll((all) => all.map((b) => Math.round(b.getBoundingClientRect().height)));
+  ok(room.length === 2 && room.every((h) => h >= 44), `加人 and 好了 at the thumb (${room.join()})`);
+  await share.getByRole("radio", { name: t("evenly") }).click();
+  await share.getByRole("button", { name: t("ok"), exact: true }).click();
+  await closed(pa);
   await button(pa, "done").click();
   await pa.locator(".split-keys").waitFor({ state: "hidden" });
   const latest = async () => (await keptBy(pa)).held.find((h) => h.server.name === "周五火锅")!;
@@ -11197,7 +11245,7 @@ async function beginning() {
     await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held.every((h) => h.waiting.length === 0)`);
     return (await latest()).server.members.map((m) => m.name).join("|");
   };
-  ok((await inIt()) === "Check|阿乙|阿甲|Mary Ann", `记一笔, 加人: Mary Ann from the other ledger, in it and in on the expense (${await inIt()})`);
+  ok((await inIt()) === "Check|阿乙|阿甲|Mary Ann|小卯|小辰|小巳|小午", `记一笔, 加人: Mary Ann from the other ledger and those added in 分给谁, in it and in on the expense (${await inIt()})`);
   await pa.getByRole("button", { name: t("more"), exact: true }).click();
   await sheet.getByRole("button", { name: re(t("members")) }).click();
   await sheet.locator("#split-add-person").waitFor();
@@ -11206,7 +11254,7 @@ async function beginning() {
   await sheet.locator("#split-add-person").fill("小庚、小辛");
   await sheet.locator("#split-add-person").press("Enter");
   await known.filter({ hasText: "小己" }).click();
-  ok((await inIt()) === "Check|阿乙|阿甲|Mary Ann|小庚|小辛|小己", `成员: two typed at once, and one tapped (${await inIt()})`);
+  ok((await inIt()) === "Check|阿乙|阿甲|Mary Ann|小卯|小辰|小巳|小午|小庚|小辛|小己", `成员: two typed at once, and one tapped (${await inIt()})`);
   await a.close();
 }
 
