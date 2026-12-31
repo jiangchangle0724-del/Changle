@@ -39,7 +39,8 @@ and tests). The decisions taken, where it stands and what is next: `docs/briefs/
 | `dedupe.ts` | Duplicates across overlapping files of one account (ACC-3), two kinds of file that go by two days included |
 | `transfers.ts` | Pairing moves between the user's own accounts and card payments (ACC-4), by what the two lines say of each other and what the person said of two like them; the vault's side is `src/app/moves.ts` |
 | `how.ts` | A line's wording taken apart: how its money moved, and whom it went to or came from; whether that is an account of the user's own (`betweenOwn`) or a credit card (`paysACard`) |
-| `kinds.ts` | What tells one kind of account from another where its statement does not say: what the lines of a bank account, of a savings account and of a card are called |
+| `currency.ts` | The currency a PDF statement says its amounts are in, by what its account is called or what it says of all of them |
+| `kinds.ts` | What tells one kind of account from another where its statement does not say: what the lines of a bank account, of a savings account and of a card are called, and which way what is paid goes beside what is bought (`whoPays`) |
 | `aft.ts` | What an automatic payment is for, by the national code or description it carries ("PAY/PAY", "Insurance") |
 | `trade.ts` | What kind of merchant the bank itself says a line's is ("Grocery Stores, Supermarkets"), and the category that is |
 | `packed.ts` | The merchants the app knows as it downloads them, taken apart (`scripts/pack.mjs` packs them at build time, a third of the size) |
@@ -693,6 +694,10 @@ Most people's "bank statement" is a PDF. A PDF has no columns, only text at plac
   (`kinds.ts`: pay, fees and transfers are an account's, "thank you" is a card's), and the way what
   was bought is printed to have gone. A card named in a line ("Visa Debit purchase", a card paid) or
   offered beside is none: taken for one, a bank account's statement had all its signs the wrong way.
+- The amounts are in Canadian dollars unless the statement says otherwise: in its account's name ("U.S.
+  Dollar Chequing Account"), beside "Currency", in the names of its columns or in a line about all of
+  them (`currency.ts`). A purchase abroad, a rate and an offer say one too, and are not asked. A file
+  that says none goes to the account with its number, whatever that one is in (`whose.ts`).
 - Which kind of bank account it is, is what it is called there: beside its number, by a name that ends
   in "account" or stands over the number, or beside "Account type". A bank can have "savings" in
   its own name, and offers some.

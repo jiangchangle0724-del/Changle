@@ -7010,6 +7010,17 @@ test("limbo walk under: down to the bar and four steps, told to the table as the
   t.advance(1600);
   const last = t.pens().at(-1)!;
   ok(last.who.join() === "p0" && last.note?.zh === "林波舞：走到一半，碰杆了" && t.pens()[0].note?.zh === "林波舞：没过去", `and the cards say how it went (${t.pens().map((p) => p.note?.zh).join(" / ")})`);
+  // (what took a step has tried, whatever its phone got to say of the lean)
+  const w = setup(2);
+  w.act("p0", { a: "start", game: "limbo" });
+  w.g("p0", "mode", { mode: "walk" });
+  for (const p of ["p0", "p1"]) w.g(p, "sensor", { on: true });
+  w.g("p0", "go");
+  countedIn(w);
+  w.g("p1", "step", { n: 1 });
+  w.g("p1", "fail", { deg: 2 });
+  w.advance(23_000);
+  ok(w.view<V<"limbo">>("p0").winner === "p1", "one step, and up into it at once: closer than somebody who stood there");
   // and steps are nothing at another bar
   const c = setup(2);
   c.act("p0", { a: "start", game: "limbo" });
@@ -7018,6 +7029,90 @@ test("limbo walk under: down to the bar and four steps, told to the table as the
   countedIn(c);
   c.g("p1", "step", { n: 2 });
   ok(Object.keys(c.view<V<"limbo">>("p0").steps!).length === 0, "a classic bar counts none");
+});
+
+test("limbo: with nobody under the last bar, the closest is told to a tenth, and of two just as close whoever lasted longer has it", () => {
+  const start = (n: number, mode = "classic") => {
+    const t = setup(n);
+    t.act("p0", { a: "start", game: "limbo" });
+    t.g("p0", "mode", { mode });
+    for (let i = 0; i < n; i++) t.g(`p${i}`, "sensor", { on: true });
+    t.g("p0", "go");
+    countedIn(t);
+    return { t, view: () => t.view<V<"limbo">>("p0") };
+  };
+  {
+    const { t, view } = start(3);
+    t.g("p0", "best", { deg: 18.3 });
+    t.g("p1", "best", { deg: 18.4 });
+    t.g("p2", "best", { deg: 12 });
+    t.g("p1", "best", { deg: 17 });
+    t.advance(16_000);
+    ok(view().phase === "end" && view().winner === "p1" && view().alive.join() === "p1", "18.4 beats 18.3, whoever sat first");
+    ok(view().best.p0 === 18 && view().best.p1 === 18, "and nobody is shown the decimals");
+  }
+  {
+    // to the tenth the same at the end of the time: both of them take it, and neither goes missing
+    const { t, view } = start(3);
+    for (const p of ["p0", "p2"]) t.g(p, "best", { deg: 15.5 });
+    t.g("p1", "best", { deg: 9 });
+    t.advance(16_000);
+    ok(view().phase === "end" && view().alive.join() === "p0,p2" && view().out.join() === "p1", "a dead heat: both are in it at the end");
+  }
+  {
+    // a moving bar, both with it as far down as it goes, and then they lose it: the one who kept up longer
+    const { t, view } = start(2, "moving");
+    t.advance(3000);
+    t.g("p0", "fail", { deg: 20 });
+    t.advance(2000);
+    t.g("p1", "fail", { deg: 20 });
+    ok(view().phase === "end" && view().winner === "p1" && view().out.join() === "p0", "the same depth: p1 was with it longer");
+  }
+  {
+    // standing there isn't trying: nobody is the closest, and the bar is played again
+    const { t, view } = start(2);
+    t.g("p0", "best", { deg: 1.2 });
+    t.advance(16_000);
+    ok(view().phase === "result" && view().alive.length === 2, "a degree of standing about wins nothing");
+  }
+});
+
+test("limbo: the time runs out on somebody who is holding it: they may finish, and nobody has longer than that", () => {
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "limbo" });
+  for (const p of ["p0", "p1", "p2"]) t.g(p, "sensor", { on: true });
+  t.g("p0", "go");
+  const view = () => t.view<V<"limbo">>("p0");
+  countedIn(t, view().endsAt - view().startAt + 400);
+  ok(view().phase === "go", "0.4 s after the time is up the bar is still open");
+  t.g("p1", "pass", { deg: 21 });
+  t.advance(400);
+  ok(view().phase === "end" && view().winner === "p1", "a pass that comes then counts, and that was it");
+});
+
+test("limbo: nobody plays on alone when the others have gone home, or with nobody there at all", () => {
+  const start = () => {
+    const t = setup(4);
+    t.act("p0", { a: "start", game: "limbo" });
+    for (const p of ["p1", "p2"]) t.g(p, "sensor", { on: true });
+    t.g("p0", "go");
+    countedIn(t);
+    return t;
+  };
+  const t = start();
+  t.act("p1", { a: "leave" });
+  let v = t.view<V<"limbo">>("p0");
+  ok(v.phase === "end" && v.winner === "p2", "of two at the bar one leaves: the other has it");
+  t.advance(40_000);
+  ok(t.view<V<"limbo">>("p0").phase === "end", "and no other bar comes down");
+  t.g("p0", "again");
+  ok(t.view<V<"limbo">>("p0").phase === "ready", "the host starts another");
+  const u = start();
+  u.g("p1", "pass", { deg: 22 });
+  u.g("p2", "pass", { deg: 22 });
+  ok(u.view<V<"limbo">>("p0").phase === "result", "between two bars");
+  u.act("p1", { a: "leave" });
+  ok(u.view<V<"limbo">>("p0").phase === "end" && u.view<V<"limbo">>("p0").winner === "p2", "the same between two bars");
 });
 
 test("limbo: the phone is the judge: two measuring phones to start, the others watch that game", () => {

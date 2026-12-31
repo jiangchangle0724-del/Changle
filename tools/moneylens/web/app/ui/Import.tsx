@@ -31,7 +31,8 @@ import type { Store, Synced } from "../../../src/vault/sync";
 import { endPdfReader } from "../../../src/web/pdfload";
 import { endReader, readIn } from "../../../src/web/readerload";
 import { getLang, t, type Key } from "../i18n";
-import { amountText, Head, kindText, moneyText, Note, Title, todayHere, useLang } from "./common";
+import { amountText, Head, kindText, moneyText, Note, sentences, Title, todayHere, useLang } from "./common";
+import { currencyName } from "./rates";
 import { StepBar } from "./pickers";
 import { Sign, SIGN, Swatch } from "./glyphs";
 import { EnterEntry } from "./Dashboard";
@@ -225,7 +226,8 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     if (found.to === "existing") return { held: found.account, because: found.because };
     // Generate the default in this page's language, checking translated names for collisions too.
     const account = found.account;
-    const label = account.institution && getLang() === "en" ? kindText(account.kind).toLowerCase() : kindText(account.kind, account.wallet);
+    const kind = account.institution && getLang() === "en" ? kindText(account.kind).toLowerCase() : kindText(account.kind, account.wallet);
+    const label = account.currency === "CAD" || account.wallet ? kind : getLang() === "zh" ? `${currencyName(account.currency)}${kind}` : `${account.currency} ${kind}`;
     const base = t("importAutoName", { institution: account.institution ? `${account.institution} ` : "", kind: label, number: account.last4 ? ` ·${account.last4}` : "" });
     let n = account.institution || account.last4 || account.wallet ? 0 : 1;
     let name = `${base}${n ? ` ${n}` : ""}`;
@@ -280,7 +282,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
   };
 
   const show = (target: Target, statement: ParsedStatement, layout?: CsvLayout, text?: string, why?: string): void => {
-    const corrected = "fresh" in target ? { ...statement, account: { ...statement.account, currency: target.fresh.currency } } : statement;
+    const corrected = { ...statement, account: { ...statement.account, currency: currencyOf(target) } };
     // (a new account holds nothing: the preview is made for no account, so that no line is taken for one it already has)
     const shown = preview(store, corrected, "held" in target ? target.held.id : "");
     setStep({ at: "preview", target, why, statement: corrected, layout, text, shown, alsoNew: [], without: [] });
@@ -686,7 +688,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
       return (
         <Shell back={leave} at={1}>
           {step.editing ? <AccountStep
-            held={accounts(store).filter((account) => !account.closed && account.currency === step.statement.account.currency && account.wallet === step.statement.account.wallet)}
+            held={accounts(store).filter((account) => !account.closed && (account.currency === step.statement.account.currency || (step.statement.parser !== "ofx" && !account.wallet)) && account.wallet === step.statement.account.wallet)}
             target={step.target}
             next={(target) => void changeTarget(step, target)}
             cancel={() => setStep({ ...step, editing: false })}
@@ -749,7 +751,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
             </section>
           )}
           <Note tone={(step.sent === "savedSent" || step.sent === "demoSaved") ? "done" : "warn"}>{t(step.sent, { why: step.why ?? "" })}</Note>
-          {step.unread && <Note tone="warn">{t("manyUnread", { n: step.unread.length })} {[...new Set(step.unread)].map((why) => t(REFUSED[why])).join(" ")}</Note>}
+          {step.unread && <Note tone="warn">{sentences(t("manyUnread", { n: step.unread.length }), ...[...new Set(step.unread)].map((why) => t(REFUSED[why])))}</Note>}
           {/* (lines left to sort: sorting them is what makes the charts tell the truth, so it is the way on; done is quiet) */}
           {kept && left > 0 && sort ? <>
             <button type="button" class="btn btn-primary btn-block" onClick={sort}>{t("importSortNow", { n: left })}</button>
@@ -1201,7 +1203,7 @@ function PreviewView({ store, step, book, toggle, amend, held, keep, cancel, cha
       {statement.unread > 0 && !shots && <Unread statement={statement} adds={r.status === "reconciled"} />}
       {statement.warnings.includes("pending-left-out") && <p class="hint">{t("previewPending")}</p>}
       {statement.warnings.includes("investment-left-out") && <p class="hint">{t("previewInvestment")}</p>}
-      <p class="hint">{countsText(shown.counts)}{taking > 0 && shown.fills.length > 0 && <> {t("previewFillsToo", { n: shown.fills.length })}</>}</p>
+      <p class="hint">{sentences(countsText(shown.counts), ...(taking > 0 && shown.fills.length > 0 ? [t("previewFillsToo", { n: shown.fills.length })] : []))}</p>
       {/* (this file says what kind of merchant each is, which the lines here already did not have) */}
       {taking === 0 && shown.fills.length > 0 && <Note tone="done">{t("previewFills", { n: shown.fills.length })}</Note>}
       {shots && <p class="hint">{t("shotsTap")}</p>}

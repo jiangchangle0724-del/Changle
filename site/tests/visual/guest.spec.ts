@@ -225,7 +225,17 @@ test('木头人: the club with everybody in it, and out of it again', async ({ p
   await expect(page.getByRole('button', { name: '做到了' })).toBeVisible();
 });
 
+/** the wall without its light, as on a phone that can't draw it: CI's machines have no graphics card, and take half a minute over a minute's drawing */
+const flat = (page: Page) =>
+  page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+      return kind === 'webgl2' ? null : (get as (...a: unknown[]) => unknown).call(this, kind, ...rest);
+    } as typeof get;
+  });
+
 test('你画我猜: a word only they may see, a minute to draw it, and the card says whether anybody got it', async ({ page }) => {
+  await flat(page);
   await table(page, { game: 'draw', what: 'word' });
   await expect(page.locator('.td-guest-foot')).toContainText('你画，大家大声猜');
   await page.getByRole('button', { name: '开始画' }).click();
@@ -303,6 +313,7 @@ test('戏精大赏: the curtain goes up, the lines go back and forth, and they b
 });
 
 test("a drawing for one person's eyes: on the board there is a clock and nothing else", async ({ page }) => {
+  await flat(page);
   await table(page, { game: 'draw', what: 'skin' }, { heat: 3 });
   await page.getByRole('button', { name: '开始画' }).click();
   await page.getByRole('button', { name: '掀开看看' }).click();

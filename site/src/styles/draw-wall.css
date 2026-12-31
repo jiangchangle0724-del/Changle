@@ -1362,7 +1362,8 @@
 }
 
 /* a phone on its side: the board on the left as tall as the screen allows, the rest beside it */
-@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+/* (480px: a small phone whose browser makes the page itself shorter for the keyboard is wider than it is tall too, and still upright) */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 480px) and (pointer: coarse) {
   :where(html:not([data-turned])) :is(.game-body, .net-body) > .dg {
     display: grid;
     grid-template: auto auto 1fr / auto minmax(0, 1fr);

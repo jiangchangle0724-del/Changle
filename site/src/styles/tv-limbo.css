@@ -50,6 +50,11 @@ body:has(.tv-gate) .tvlb-free {
   animation: lbs-fade 0.4s both;
 }
 
+/* (who still owes a sip, in the corner: over the line, not on it) */
+:is(.tv-canvas, .watch-canvas):has(.tvlb-line) .tv-owed {
+  bottom: 104px;
+}
+
 /* the blind round: who has locked, then everyone's angle against the target */
 .tvlb-locked,
 .tvlb-locks {

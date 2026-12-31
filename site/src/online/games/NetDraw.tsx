@@ -20,9 +20,12 @@ import { Tiles } from "../../party/draw/Tiles";
 import { useFuse } from "../../party/draw/useFuse";
 import { useLights } from "../../party/draw/useLights";
 import { useTyping } from "../../party/draw/useTyping";
+import { NetPass } from "../../party/draw/pass/NetPass";
+import { wantPass, wantsPass } from "../../party/draw/pass/want";
 import { Wall } from "../../party/draw/Wall";
 import { Word } from "../../party/draw/Word";
 import { DIFF_NAMES, WordCards } from "../../party/draw/WordCards";
+import { PASS_MIN } from "../../shared/drawPass";
 import { BACK_MS } from "../../shared/kingPlay";
 import { DRAW_GUESS_MAX, DRAW_ROUND_MS, INK_COLORS, type DrawView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
@@ -102,6 +105,11 @@ function Lately({ said }: { said: { key: number; who: string; text: string }[] }
   );
 }
 
+/** 你画我猜 at a table: one draws and the others guess, or, when the host has asked for it, 传画 (party/draw/pass): everyone draws and hands it on. */
+export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
+  return v.pass ? <NetPass v={v.pass} onLeave={onLeave} /> : <OneDraws v={v} onLeave={onLeave} />;
+}
+
 /**
  * 你画我猜 online: the same wall and the same rows as on one phone (games/DrawGuess.tsx). The drawer's
  * phone has the pens; everyone else's shows the lines as they are drawn, and what they guess goes up
@@ -110,7 +118,7 @@ function Lately({ said }: { said: { key: number; who: string; text: string }[] }
  * `v.once`: one word in the middle of 国王游戏 (party/king/play/): no points and no next drawer, what it costs is for the
  * court to say, and it goes back there by itself. Whoever isn't in it looks on.
  */
-export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
+function OneDraws({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
   const { code, me, isHost, g, act, nameOf, offset, room, strokes, screen } = useRoom();
   const { ui, tr, lang } = useStore();
   const zh = lang === "zh";
@@ -344,10 +352,21 @@ export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
   ) : (
     <p>
       {zh
-        ? `轮到的人从三个词里点一个（简单、中等、困难各一个，不满意可以换一批），只有他的手机看得到，然后画一分钟，画板四周烧着的灯管就是时间。他画的每一笔都实时出现在大家的手机上。其他人在自己手机上猜，猜的字会冒在头像上面。过了一半时间会提示是哪一类（比如动物），还会给你一排字，不想打字就按顺序点。最后 15 秒再亮出一个字。猜得接近，你自己的手机上会说「差一点」，别人看不到。猜中得分：简单 1、中等 2、困难 3，第一个猜中的得两倍。画的人也得分：第一个人猜中时得 1、2、3 分，之后每多一个人猜中再加 1 分。猜得差不多（时钟猜钟表），画的人点一下那条就算对。没人猜中，画的人${custom ? "受罚" : "喝"}。画歪了不要紧：画完一笔手指停住不动，它会自己变直、变圆；两根手指一起点一下是撤销。每人画一次算一圈，一圈画完看领奖台、这一圈的奖和所有的画，画可以存成图片。`
-        : `The drawer taps one of three words (one easy, one medium, one hard, or once three others); only their phone shows them. They draw for a minute, the tube round the board burning down as the clock, and every stroke appears live on every phone. Everyone else guesses on their own phone, and each guess pops up over their head. Halfway through, everyone is told what kind of thing it is (an animal, say) and gets pieces to tap in order instead of typing; with 15 seconds left a letter shows too. A guess that's nearly right says "So close", on your phone only. A right guess scores 1, 2 or 3 by difficulty, and the first one scores twice that. The drawer scores 1, 2 or 3 for the first right guess, and 1 more for each one after it. Close enough (plane for airplane)? The drawer taps that guess to count it. Nobody gets it? The drawer ${custom ? "takes the penalty" : "drinks"}. Can't draw? Hold still at the end of a line and it turns into a true line, circle or shape; two fingers tapped together undo. Once everyone has drawn, the lap ends with a podium, a few awards and all its drawings, which you can save as pictures.`}
+        ? `轮到的人从三个词里点一个（简单、中等、困难各一个，不满意可以换一批），只有他的手机看得到，然后画一分钟，画板四周烧着的灯管就是时间。他画的每一笔都实时出现在大家的手机上。其他人在自己手机上猜，猜的字会冒在头像上面。过了一半时间会提示是哪一类（比如动物），还会给你一排字，不想打字就按顺序点。最后 15 秒再亮出一个字。猜得接近，你自己的手机上会说「差一点」，别人看不到。猜中得分：简单 1、中等 2、困难 3，第一个猜中的得两倍。画的人也得分：第一个人猜中时得 1、2、3 分，之后每多一个人猜中再加 1 分。猜得差不多（时钟猜钟表），画的人点一下那条就算对。没人猜中，画的人${custom ? "受罚" : "喝"}。画歪了不要紧：画完一笔手指停住不动，它会自己变直、变圆；两根手指一起点一下是撤销。每人画一次算一圈，一圈画完看领奖台、这一圈的奖和所有的画，画可以存成图片。${PASS_MIN} 个人以上，每圈开画之前房主还可以点「传画」：所有人一起画，画一个传一个地猜下去，最后看每个词变成了什么。`
+        : `The drawer taps one of three words (one easy, one medium, one hard, or once three others); only their phone shows them. They draw for a minute, the tube round the board burning down as the clock, and every stroke appears live on every phone. Everyone else guesses on their own phone, and each guess pops up over their head. Halfway through, everyone is told what kind of thing it is (an animal, say) and gets pieces to tap in order instead of typing; with 15 seconds left a letter shows too. A guess that's nearly right says "So close", on your phone only. A right guess scores 1, 2 or 3 by difficulty, and the first one scores twice that. The drawer scores 1, 2 or 3 for the first right guess, and 1 more for each one after it. Close enough (plane for airplane)? The drawer taps that guess to count it. Nobody gets it? The drawer ${custom ? "takes the penalty" : "drinks"}. Can't draw? Hold still at the end of a line and it turns into a true line, circle or shape; two fingers tapped together undo. Once everyone has drawn, the lap ends with a podium, a few awards and all its drawings, which you can save as pictures. With ${PASS_MIN} or more, the host can also tap Pass It On before a lap begins: everyone draws at once, each drawing goes round to be read and drawn again, and at the end you see what every word turned into.`}
     </p>
   );
+
+  // before a lap's first word, whoever runs the table may have everyone draw at once instead (传画: party/draw/pass)
+  const fresh = isHost && !watching && !once && v.phase === "pick" && !v.drew?.length;
+  const enough = players.length >= PASS_MIN;
+  // (picked on the game's card already: it goes there by itself)
+  const [asked] = useState(wantsPass);
+  useEffect(() => {
+    if (!fresh || !asked || !enough || !wantsPass()) return;
+    wantPass(false);
+    g("way", { w: "pass" });
+  }, [fresh, asked, enough, g]);
 
   if (v.phase === "final")
     return (
@@ -382,6 +401,15 @@ export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
   const drawing = v.phase === "draw";
   // the phone that draws, or has just drawn (when a drawer leaves, `drawer` is already the next one)
   const hand = drawer && !v.left;
+  const other = fresh && !enough && asked ? (
+    <p className="dgp-few">{zh ? `传画要 ${PASS_MIN} 个人，还差 ${PASS_MIN - players.length} 个` : `Pass It On takes ${PASS_MIN}: ${PASS_MIN - players.length} more to come`}</p>
+  ) : fresh && enough && (
+    <button type="button" className="btn dgp-way" onClick={() => (haptic(14), g("way", { w: "pass" }))}>
+      <b>{zh ? "传画" : "Pass It On"}</b>
+      <small>{zh ? "一起画，传着猜" : "all draw at once"}</small>
+      <i>{zh ? "新玩法" : "New"}</i>
+    </button>
+  );
   // what the foot shows: the pens and what they are guessing, the pieces to tap, or everyone and one row
   const cover = drawing && drawer ? "pens" : tapping ? "tiles" : null;
   return (
@@ -526,15 +554,21 @@ export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
             <div className="dg-rack" key={result ? `next-${shown}` : `${v.phase}-${solved}`}>
               {v.phase === "pick" &&
                 (drawer ? (
-                  !v.rerolled && (
-                    <button type="button" className="btn btn-ghost" onClick={() => g("reroll")}>
-                      <RefreshCw size={18} aria-hidden="true" />
-                      {zh ? "换三个（一次）" : "Three others (once)"}
-                    </button>
-                  )
+                  <>
+                    {!v.rerolled && (
+                      <button type="button" className="btn btn-ghost" onClick={() => g("reroll")}>
+                        <RefreshCw size={18} aria-hidden="true" />
+                        {other ? (zh ? "换三个" : "Reroll") : zh ? "换三个（一次）" : "Three others (once)"}
+                      </button>
+                    )}
+                    {other}
+                  </>
                 ) : runs ? (
                   // a drawer who's away: the host takes one of their three words for them, unseen
-                  <HostButton onClick={() => g("pick", { any: true })}>{zh ? `替 ${nameOf(v.drawer)} 随便挑一个` : `Pick any word for ${nameOf(v.drawer)}`}</HostButton>
+                  <>
+                    <HostButton onClick={() => g("pick", { any: true })}>{zh ? `替 ${nameOf(v.drawer)} 随便挑一个` : `Pick any word for ${nameOf(v.drawer)}`}</HostButton>
+                    {other}
+                  </>
                 ) : (
                   <p className="dg-line">{!once ? (zh ? "第一个猜中的，分数翻倍" : "First to get it scores double") : watching ? (zh ? "这一出你看戏" : "You watch this one") : zh ? "准备好，一开画就猜" : "Get ready to guess"}</p>
                 ))}

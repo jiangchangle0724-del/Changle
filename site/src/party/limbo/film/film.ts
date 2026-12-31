@@ -1,4 +1,5 @@
 import type { AudioCodec, VideoCodec } from "mediabunny";
+import { pieces } from "../../../film/pieces";
 import type { StagePerson } from "../Stage";
 import { SHOW, hourAt, showAt } from "../hours";
 import { limboStyle } from "../music";
@@ -151,7 +152,7 @@ function saying(reel: Reel, { shot, take, i }: Now): Say {
 /** Everything the film says, for the typefaces. */
 const wordsOf = (r: Reel) => ["LIMBO", r.word, r.tag.name ?? "", r.tag.text, r.day, ...r.people.map((p) => p.name), ...r.clips.flatMap((c) => c.title), "过了摔了没过差你能仰多低？林波舞一部手机就能玩精彩回放Under!Splash!Missed short How low can you go?one phone is all it takes · Best moments changle.ca"].join("");
 
-export type Shooting = { signal: AbortSignal; /** how far it is (0 to 1) */ progress(p: number): void };
+export type Shooting = { signal: AbortSignal; /** how far it is (0 to 1) */ progress(p: number): void; /** it's going to be a silent one: nothing here writes sound */ silent?(): void };
 
 /** One go at it, this way. (`mark`: where it has got to, for whoever has to find out why it didn't come out.) */
 async function shoot(reel: Reel, script: Script, on: HTMLCanvasElement, way: Way, codec: VideoCodec, sound: AudioCodec | null, type: { display: string; body: string }, mark: { at: string }, { signal, progress }: Shooting): Promise<Blob> {
@@ -237,7 +238,7 @@ async function shoot(reel: Reel, script: Script, on: HTMLCanvasElement, way: Way
       // (a film without its sound is better than none)
       const mix = await soon(filmSound(script, reel, heard), STUCK_S * 2).catch(() => hush(script.total));
       check(false);
-      await soon(band.add(mix));
+      for (const piece of pieces(mix)) await soon(band.add(piece));
       band.close();
     }
     mark.at = "the end";
@@ -278,7 +279,11 @@ async function soundOf(): Promise<AudioCodec | null> {
   };
   try {
     if (await soon(writes(), 10).catch(() => false)) return "aac";
-    const { registerAacEncoder } = await import("@mediabunny/aac-encoder");
+    // (over whatever connection a bar has: asked for twice)
+    const { registerAacEncoder } = await import("@mediabunny/aac-encoder").catch(async () => {
+      await new Promise((r) => window.setTimeout(r, 1500));
+      return import("@mediabunny/aac-encoder");
+    });
     registerAacEncoder();
     return (await soon(writes(), 15)) ? "aac" : null;
   } catch {
@@ -293,6 +298,7 @@ export async function makeFilm(reel: Reel, on: HTMLCanvasElement, how: Shooting)
   let most = 0;
   const work: Shooting = { signal: how.signal, progress: (p) => how.progress((most = Math.max(most, p))) };
   const [type, sound] = await Promise.all([typefaces(wordsOf(reel)), soundOf()]);
+  if (!sound) how.silent?.();
   const script = filmScript(reel.clips, limboStyle(Math.max(3, reel.level)).bpm);
   /** what went wrong with each way */
   const notes: string[] = [];

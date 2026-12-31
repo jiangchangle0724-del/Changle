@@ -4342,7 +4342,7 @@ try {
     const toCheck = demo.locator(".many-row").filter({ hasText: "是哪种账户只是猜的" });
     for (const [name, lines] of [["支票账户 1", 3], ["储蓄账户 1", 2]] as const) {
       const rows = demo.getByRole("region", { name, exact: true });
-      await rows.getByText("看着都是一个账户的。看好一份，另外 1 份就能一起存。", { exact: true }).waitFor();
+      await rows.getByText("看好一份，另外 1 份跟着一起存。", { exact: true }).waitFor();
       assert.deepEqual((await rows.locator(".many-row").allInnerTexts()).map((text) => said(text).replace(/\s+/g, " ").trim()), [`9 月 ${lines === 3 ? "3 日 – 29" : "15 日 – 28"} 日 是哪种账户只是猜的 看一眼`, `10 月 ${lines === 3 ? "3 日 – 29" : "15 日 – 28"} 日 ${lines} 笔新的`]);
     }
     await screen(demo, "demo-many-zh");
