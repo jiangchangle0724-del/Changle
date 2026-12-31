@@ -1108,6 +1108,7 @@ def levels(browser):
                 until(lambda: guests[0].locator(".bz.is-live").count() == 1, 15000)
                 guests[0].locator(".bz-pad").dispatch_event("pointerdown")
                 until(lambda: view(host)["phase"] == "answer", 4000)
+                guests[0].wait_for_timeout(600)  # (lifting.ts)
             ok(titles_up(everyone if quiz else [guests[0]]) is not None, f"[levels] song {n}: four titles")
             v = view(guests[0])
             ok(v["choices"] and all(c["a"] == "" and c["ae"] == "" for c in v["choices"]), f"[levels] song {n}: the table is sent titles only")
@@ -1229,6 +1230,7 @@ def snap(browser):
         until(lambda: guests[0].locator(".bz.is-live").count() == 1, 8000)
         guests[0].locator(".bz-pad").dispatch_event("pointerdown")
         if until(lambda: view(host)["phase"] == "answer", 3000):
+            guests[0].wait_for_timeout(600)  # (a title touched in the 0.45 s after a buzz doesn't count: lifting.ts)
             titles_up([guests[0]], 4000)
             v = view(guests[0])
             guests[0].locator(".fo-one").nth(ids_of(v).index(right_choice(v))).click()
@@ -1886,7 +1888,7 @@ def ours_net(browser):
         go_on(host)
     ok(until(lambda: all(g.locator(".fin-songs li").count() == 3 for g in everyone), 9000) is not None, "[ours net] the last screen, on every phone")
     ok(until(lambda: all(n in tv.locator(".tvt-songs").inner_text() for n in ("Mia", "Jay")), 5000) is not None, "[ours net] and on the TV, whose each was")
-    host.wait_for_timeout(3000)
+    until(lambda: host.locator(".stamp-layer").count() > 0, 5000)  # (last place's stamp comes 3.6 s after the game's end; a draw has none)
     clear_stamps(everyone)
     first = view(host)["ours"]["theme"]
     host.locator(".nt-acts .btn-primary").click()
