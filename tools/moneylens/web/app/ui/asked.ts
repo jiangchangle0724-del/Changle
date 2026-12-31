@@ -6,7 +6,7 @@ import type { When } from "../../../src/app/when";
 import { monthOf, type Day } from "../../../src/core/dates";
 import { getLang, t, type Key } from "../i18n";
 import { inSentence } from "./category";
-import { monthName, monthText } from "./charts";
+import { monthSaid } from "./charts";
 import { dayText } from "./meters";
 
 export type Answered = Extract<AskResult, { status: "answer" }>;
@@ -20,7 +20,7 @@ export const tidied = (text: string): string => text.replace(/([a-z0-9])(?=\p{Sc
 /** A stretch of time by its name: the month, the day, the year, "last week", or its two ends. */
 export function whenName(when: When, today: Day): string {
   if (when.days && when.from < "1901") return t(when.days === "weekend" ? "askWeekend" : "askWeekday");
-  if (when.unit === "month") return when.from.slice(0, 4) === today.slice(0, 4) ? monthName(monthOf(when.from)) : monthText(monthOf(when.from));
+  if (when.unit === "month") return monthSaid(monthOf(when.from), today);
   if (when.unit === "day") return dayText(when.from, today);
   if (when.unit === "year") return t("askYearOf", { year: when.from.slice(0, 4) });
   if (when.unit === "week" && when.back! < 2) return t(when.back === 0 ? "askWeekNow" : "askWeekLast");

@@ -7,6 +7,7 @@ import type { AccountKind, Wallet } from "../../../src/core/model";
 import { exponentOf } from "../../../src/core/money";
 import { getLang, onLang, setLang, t, type Key } from "../first-words";
 import type { Trouble } from "../../../src/vault/sync";
+import { parted } from "./sentence";
 
 /** Re-render when the language changes. */
 export function useLang() {
@@ -189,7 +190,7 @@ export function Note({ tone = "plain", quiet = false, children }: { tone?: "plai
   return (
     <p class={`note note-${tone}${quiet ? " sr-only" : ""}`} role={tone === "error" ? "alert" : "status"}>
       {tone === "done" ? <IconCheck /> : tone !== "plain" && <IconWarn />}
-      <span>{children}</span>
+      <span>{[children].flat().map((part) => (typeof part === "string" ? parted(part) : part))}</span>
     </p>
   );
 }
