@@ -2,6 +2,8 @@
 // to do on each count, and what to keep in mind, in Chinese and English. The real steps are in
 // realsteps.ts; here the songs' own moves, worked out from the songs' videos. Mirrored like the coach: "right" is your right. The TV shows them
 // beside the coach, the count being danced lit up (client/words.ts); /party/moves shows them whole.
+import { EXERCISE_STEPS } from "./exercise";
+import { KEMUSAN_STEPS } from "./kemusan";
 import { REAL_STEPS, type Cue } from "./realsteps";
 import { SONG_PARTS, cueOf } from "./songcues";
 
@@ -134,7 +136,7 @@ const OWN: Readonly<Record<string, Steps>> = {
     ],
     tip: ["转过去就对着新的方向从头再跳；老师会转回来面对大家", "After the turn you face a new way and start again from the top; the coach turns back to face you"],
   },
-  // 科目三 (一笑江湖): 拐 is an ankle rolled out, no weight on it; 摇花手 is the wrists flipping
+  // 科目三 (一笑江湖): the salute (the dance itself: kemusan.ts)
   "kms-bow": {
     ready: ["双脚并拢站直", "Feet together, stand tall"],
     counts: [
@@ -143,86 +145,6 @@ const OWN: Readonly<Record<string, Steps>> = {
       [6, 8, "慢慢起来", "Come back up, slowly"],
     ],
     tip: ["像武侠片里抱拳行礼，开场和结尾各一次", "A kung fu salute: once at the start, once at the end"],
-  },
-  "kms-swing": {
-    ready: ["双脚分开一点，膝盖放松，双手松松地放在胸前", "Feet a little apart, knees soft, hands loose in front of your chest"],
-    counts: [
-      [1, 1, "双手一起往右摆，同时右脚踝往外一拐（脚外侧点地，膝盖跟着出去）", "Both hands swing right as your right ankle rolls out (the outside of the foot touches down, the knee goes out with it)"],
-      [2, 2, "手腕翻一下，脚收回来", "Flip your wrists, foot back in"],
-      [3, 3, "双手往左摆，左脚踝往外拐", "Hands swing left, left ankle rolls out"],
-      [4, 4, "收回来", "Back in"],
-      [5, 8, "同 1-4", "Same again"],
-    ],
-    tip: ["拐的那只脚不要踩实，只是轻轻点一下；手腕一直翻（摇花手）", "Don't put weight on the rolled foot, just tip it; keep the wrists flipping (the twirling hands)"],
-  },
-  "kms-roll-throw": {
-    ready: ["双脚分开，双手放在胸前", "Feet apart, hands in front of your chest"],
-    counts: [
-      [1, 4, "两只手在胸前互相绕圈，绕两圈", "Roll your hands round each other in front of your chest, twice"],
-      [5, 5, "双手一起往右甩出去，右脚踝一拐", "Throw both hands out to the right, right ankle rolling out"],
-      [6, 8, "停住，再慢慢收回来", "Hold it, then bring them back"],
-    ],
-  },
-  "kms-guai": {
-    ready: ["双手松松地垂在身体前面", "Hands hanging loose in front of you"],
-    counts: [
-      [1, 1, "右脚踝往外拐，膝盖跟着出去", "Roll your right ankle out, the knee going out with it"],
-      [2, 2, "收回来", "Back"],
-      [3, 3, "左脚踝往外拐", "Roll your left ankle out"],
-      [4, 4, "收回来", "Back"],
-      [5, 8, "同 1-4", "Same again"],
-    ],
-    tip: ["只用脚外侧轻轻点地，不压上去；膝盖一甩一甩的就对了", "Only tip the outside of the foot, no weight on it: the knees swinging out is the look"],
-  },
-  "kms-open-up": {
-    ready: ["双手往两边打开，和肩一样高", "Arms open out to the sides, at shoulder height"],
-    counts: [
-      [1, 1, "右脚拐", "Right ankle rolls out"],
-      [2, 2, "收", "Back"],
-      [3, 3, "左脚拐", "Left ankle"],
-      [4, 4, "收", "Back"],
-      [5, 5, "双手举过头顶摇花手，右脚交叉到左脚前面拐一下", "Hands up over your head, twirling; the right foot crosses in front of the left and rolls out"],
-      [6, 6, "收", "Back"],
-      [7, 7, "左脚交叉到右脚前面拐一下", "The left foot crosses in front of the right and rolls out"],
-      [8, 8, "收", "Back"],
-    ],
-  },
-  "kms-open-guai": {
-    ready: ["双手往两边打开，不动", "Arms open out to the sides, held still"],
-    counts: [
-      [1, 1, "右脚拐", "Right ankle out"],
-      [2, 2, "收", "Back"],
-      [3, 3, "左脚拐", "Left ankle out"],
-      [4, 4, "收", "Back"],
-      [5, 8, "同 1-4", "Same again"],
-    ],
-  },
-  "kms-cross": {
-    ready: ["双脚分开一点", "Feet a little apart"],
-    counts: [
-      [1, 1, "两只小臂在胸前交叉成 X，右脚拐", "Cross your forearms in an X at your chest, right ankle out"],
-      [2, 2, "双手往两边打开", "Open your arms out"],
-      [3, 3, "交叉，左脚拐", "Cross, left ankle out"],
-      [4, 4, "打开", "Open"],
-      [5, 8, "同 1-4", "Same again"],
-    ],
-  },
-  "kms-xiao": {
-    ready: ["双脚分开一点", "Feet a little apart"],
-    counts: [
-      [1, 4, "交叉、打开、交叉、打开（和上一个动作一样）", "Cross, open, cross, open (as in the move before)"],
-      [5, 5, "右手举到右上方，右脚拐", "Right hand up high on the right, right ankle out"],
-      [6, 6, "右手从上往下斜着削到左下方", "Sweep the right hand down across you to the lower left"],
-      [7, 7, "左手举到左上方，左脚拐", "Left hand up high on the left, left ankle out"],
-      [8, 8, "左手削到右下方", "Sweep the left hand down to the lower right"],
-    ],
-  },
-  "kms-slow-xiao": {
-    ready: ["和销手一样，只是慢下来", "Like the sweeps, slowed down"],
-    counts: [
-      [1, 4, "左脚拐住，右手从右上方慢慢削下来", "Left ankle rolled out and held, the right hand sweeps slowly down from the upper right"],
-      [5, 8, "换右脚拐，左手慢慢削", "Now the right ankle, the left hand sweeping slowly"],
-    ],
   },
   // 最炫民族风: the square dance
   "zx-swing": {
@@ -1106,6 +1028,8 @@ const OWN: Readonly<Record<string, Steps>> = {
 /** Each move's steps, by its id. */
 export const STEPS: Readonly<Record<string, Steps>> = {
   ...REAL_STEPS,
+  ...KEMUSAN_STEPS,
+  ...EXERCISE_STEPS,
   ...Object.fromEntries(
     Object.entries(OWN).map(([id, s]) => {
       const { cue, ...parts } = SONG_PARTS[id] ?? {};

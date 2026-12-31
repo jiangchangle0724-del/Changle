@@ -1,11 +1,12 @@
 // What a teacher calls when only the feet are practised, and when only the hands are (lesson.ts): a word
 // a count (CUES, realsteps.ts), round and round. A move whose own call says both at once ("right, clap")
 // needs one for each half. The feet's words are checked against the steps the coach dances (tests/lesson.test.ts).
+import { EXERCISE_HALVES } from "./exercise";
+import { KEMUSAN_HALVES } from "./kemusan";
 import type { Cue } from "./realsteps";
 
 const TOUCH = "right tap left tap";
 const OUT_HOME = "right home left home";
-const ANKLES = "flick home";
 
 const SAID: Readonly<Record<string, readonly [feet: string, hands: string]>> = {
   "march-clap": ["right left", "open clap"],
@@ -48,9 +49,12 @@ const SAID: Readonly<Record<string, readonly [feet: string, hands: string]>> = {
   "cs-tube": ["right left right left right left down up", "right left right left right left down up"],
   "horse-ride": ["right left right hop left right left hop", "down down"],
   "horse-lasso": ["right left right hop left right left hop", "turn turn"],
-  "kms-swing": [ANKLES, "right _ left _"],
-  "kms-open-up": [ANKLES, "open _ _ _ up flip flip flip"],
-  "kms-cross": [ANKLES, "cross open"],
+  "hg-cart": ["right left", "right _ _ _ left _ _ _"],
+  "hg-flash": ["right together hold hold left together hold hold", "open home hold hold"],
+  "hg-kick": ["squat hold curl hold kick hold hold together", "down hold hold hold raise hold hold home"],
+  "hg-kick-l": ["squat hold curl hold kick hold hold together", "down hold hold hold raise hold hold home"],
+  "hg-bear": ["up out up cross", "raise shake"],
+  "hg-tiger": ["big hold hold together", "raise hold hold in"],
   "zx-raise": [OUT_HOME, "up in"],
   "zx-push-walk": ["forward forward forward together back back back together", "push in"],
   "zx-oath": [OUT_HOME, "fist in"],
@@ -72,4 +76,8 @@ const SAID: Readonly<Record<string, readonly [feet: string, hands: string]>> = {
 };
 
 const words = (line: string): (Cue | null)[] => line.split(" ").map((c) => (c === "_" ? null : (c as Cue)));
-export const HALVES: Readonly<Record<string, { feet: (Cue | null)[]; hands: (Cue | null)[] }>> = Object.fromEntries(Object.entries(SAID).map(([id, [feet, hands]]) => [id, { feet: words(feet), hands: words(hands) }]));
+export const HALVES: Readonly<Record<string, { feet: (Cue | null)[]; hands: (Cue | null)[] }>> = {
+  ...Object.fromEntries(Object.entries(SAID).map(([id, [feet, hands]]) => [id, { feet: words(feet), hands: words(hands) }])),
+  ...KEMUSAN_HALVES,
+  ...EXERCISE_HALVES,
+};
