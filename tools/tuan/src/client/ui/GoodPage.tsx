@@ -1,3 +1,4 @@
+import { fetched } from "../again";
 import { track } from "../track";
 // A good's own page (/tuan/t/<group buy>/<good>), as a shop's product page is on Shopify or Taobao:
 // its pictures edge to edge, what it is and costs, its options, how it gets to the buyer, what
@@ -6,7 +7,7 @@ import { track } from "../track";
 // cart, the weight picker and checkout are its group buy's (Offer.tsx OfferView), so whatever is
 // added here is in that group buy's cart, and the bar along the bottom is that cart's.
 import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { GoodTalk, OfferPage, PublicItem, PublicQuestion, ShopGood } from "../../api";
 import { BASE } from "../../base";
 import { lineAmount } from "../../engine/money";
@@ -14,6 +15,7 @@ import { fullName, weighed } from "../../engine/types";
 import { QUESTION_MAX } from "../../engine/questions";
 import { ApiFail, askQuestion, getHome, getShop, keepGood, keptGoods, photoUrl, seeGood } from "../api";
 import { came } from "../came";
+import { useHalfway } from "../halfway";
 import { keptToo } from "./push";
 import { amountOf, leftText, packPrice, said, soldWords, t, whenText } from "../i18n";
 import { multiText, Perks } from "./Deals";
@@ -30,7 +32,7 @@ import { firstFree, Slip } from "./Slip";
 import { usePickup } from "./Ways";
 import { WaitButton } from "./Wait";
 import { OfferView } from "./Offer";
-import { Allergens, brandStyle, IconCheck, IconClock, IconNext, initial, Keep, KindIcon, kindWord, money, Note, Price, priceSuffix, qtyText, Roll, Sheet, Stepper, TopBar, Translated, Was } from "./common";
+import { Allergens, brandStyle, IconCheck, IconClock, IconNext, initial, Keep, KindIcon, kindWord, money, Note, Price, priceSuffix, priceText, qtyText, Roll, Sheet, Stepper, TopBar, Translated, Was } from "./common";
 
 /** Orders a good needs before its page says how many it has had. */
 const SOLD_FROM = 3;
@@ -110,9 +112,9 @@ export function GoodPage(props: GoodPageProps) {
   const here = { offerId: page.offer.id, itemId: item.id, name, photo: item.photo, price: item.price, unit: item.unit };
   useEffect(() => {
     track({ kind: "view", page: "good", shop: page.shop.slug, offer: page.offer.id, item: item.id });
-    // (最近看过, T177: on this phone alone)
-    seeGood(here, page.items.filter((one) => one.name === item.name && one.section === item.section).map((one) => one.id));
   }, [item.id]);
+  // (最近看过, T177: on this phone alone; noted as it's drawn, since whoever chose one may step straight back)
+  useLayoutEffect(() => seeGood(here, page.items.filter((one) => one.name === item.name && one.section === item.section).map((one) => one.id)), [item.id]);
   // kept on this phone (我的 lists it), and what it cost then: cheaper now, it says so
   const [saved, setSaved] = useState(keptGoods);
   const kept = saved.find((one) => one.offerId === page.offer.id && one.itemId === item.id) ?? null;
@@ -145,6 +147,8 @@ export function GoodPage(props: GoodPageProps) {
           name={said(name)}
           by={said(page.shop.name)}
           link={link}
+          price={priceText(item.price, item.unit)}
+          photo={item.photo}
           color={page.shop.look.color}
           page="good"
           parts={({ goodFlyer }) => goodFlyer({ good: item, shop: page.shop, stars: talk?.stars, closesAt: store || !open ? null : page.offer.closesAt, points: page.points, rules: page.rules, link, from: "friend" })}
@@ -375,7 +379,7 @@ function NearSoon({ offerId, itemId }: { offerId: string; itemId: string }) {
   const foot = useRef<HTMLParagraphElement>(null);
   const [part, setPart] = useState<typeof import("./Near") | null>(null);
   useEffect(() => {
-    const get = () => void import("./Near").then(setPart, () => undefined);
+    const get = () => void fetched(() => import("./Near"), true).then(setPart, () => undefined);
     if (!foot.current || typeof IntersectionObserver === "undefined") return get();
     const watch = new IntersectionObserver(([{ isIntersecting }]) => {
       if (!isIntersecting) return;
@@ -514,7 +518,7 @@ function QuestionItem({ question: one }: { question: PublicQuestion }) {
 
 /** A question of one's own about the good: a line, sent; it waits for an answer, seen on this phone. */
 function AskSheet({ offerId, itemId, name, onClose, onAsked }: { offerId: string; itemId: string; name: string; onClose: () => void; onAsked: (question: PublicQuestion) => void }) {
-  const [words, setWords] = useState("");
+  const [words, setWords, sent] = useHalfway(`ask.${offerId}.${itemId}`, "");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   async function send(event: Event) {
@@ -523,7 +527,9 @@ function AskSheet({ offerId, itemId, name, onClose, onAsked }: { offerId: string
     setBusy(true);
     setProblem(null);
     try {
-      onAsked(await askQuestion(offerId, itemId, words));
+      const got = await askQuestion(offerId, itemId, words);
+      sent();
+      onAsked(got);
     } catch (e) {
       const why = e instanceof ApiFail ? e.code : "failed";
       setProblem(t(why === "limit" ? "askLimit" : why === "network" ? "netDown" : "failed"));

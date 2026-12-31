@@ -13,11 +13,13 @@ import { vancouverDay } from "../../engine/time";
 import { ApiFail, newKey } from "../api";
 import { sendShopCustomPhoto, writeDown, type WrittenInput } from "../api-custom";
 import { cents, centsText } from "../cents";
+import { halfway, leave } from "../halfway";
 import { getLang, t, type Key } from "../i18n";
 import { Calendar } from "./Calendar";
 import { IconClose, IconPhoto, Sheet } from "./common";
 import { PickPictures, readyAll, type Ready } from "./Chat";
 import { tick as felt } from "./haptic";
+import { LeftHere } from "./Unsaved";
 
 const GOT: Record<WrittenInput["got"], Key> = { none: "cwGotNone", deposit: "cwGotSome", all: "cwGotAll" };
 type Bad = "name" | "day" | "price" | "deposit" | "phone" | "address";
@@ -26,9 +28,13 @@ type Bad = "name" | "day" | "price" | "deposit" | "phone" | "address";
 export function WriteSheet({ slug, plan, now, example, onClose, onWritten }: { slug: string; plan: CustomPlan; now: number; example: boolean; onClose: () => void; onWritten: (one: ShopCustom, lost: number) => void }) {
   const lang = getLang();
   const today = vancouverDay(now);
-  const [form, setForm] = useState({ name: "", kind: plan.kinds[0].id, day: "", price: "", got: "none" as WrittenInput["got"], deposit: "", words: "", phone: "", how: (plan.pickup ? "pickup" : "delivery") as WrittenInput["how"], address: "" });
+  const blank = { name: "", kind: plan.kinds[0].id, day: "", price: "", got: "none" as WrittenInput["got"], deposit: "", words: "", phone: "", how: (plan.pickup ? "pickup" : "delivery") as WrittenInput["how"], address: "" };
+  // (one shut half written is there again, as long as this tab is: halfway.ts. A kind that's gone or a day that's past is picked again)
+  const kept = `made.${slug}`;
+  const [left, setLeft] = useState(() => halfway<typeof blank>(kept, true));
+  const [form, setForm] = useState(() => ({ ...blank, ...left, kind: plan.kinds.find((one) => one.id === left?.kind)?.id ?? blank.kind, day: left && left.day >= today ? left.day : "", how: left && plan[left.how] ? left.how : blank.how }));
   const [bad, setBad] = useState<ReadonlySet<Bad>>(new Set());
-  const [picking, setPicking] = useState(true);
+  const [picking, setPicking] = useState(!form.day);
   const [pics, setPics] = useState<Ready[]>([]);
   const [reading, setReading] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -37,7 +43,9 @@ export function WriteSheet({ slug, plan, now, example, onClose, onWritten }: { s
   const key = useRef(newKey());
   const box = useRef<HTMLDivElement>(null);
   const set = (more: Partial<typeof form>, ...fixed: Bad[]) => {
+    const next = { ...form, ...more };
     setForm((was) => ({ ...was, ...more }));
+    leave(kept, JSON.stringify(next) === JSON.stringify(blank) ? null : next, true);
     setSaid(null);
     if (fixed.length) setBad((was) => new Set([...was].filter((one) => !fixed.includes(one))));
   };
@@ -70,10 +78,14 @@ export function WriteSheet({ slug, plan, now, example, onClose, onWritten }: { s
     }
     felt();
     const input: WrittenInput = { kind: form.kind, name: form.name.trim(), phone: form.phone.trim(), day: form.day, price: good, deposit, got: form.got, how: form.how, address: form.address.trim(), words: form.words.trim() };
-    if (example) return onWritten(exampleOf(input), 0);
+    if (example) {
+      leave(kept, null, true);
+      return onWritten(exampleOf(input), 0);
+    }
     setBusy(t("cwSaving"));
     try {
       const { custom } = await writeDown(slug, { ...input, key: key.current });
+      leave(kept, null, true);
       let lost = 0;
       for (const [at, pic] of pics.entries()) {
         setBusy(t("cfSendingPic", { n: at + 1, of: pics.length }));
@@ -114,7 +126,18 @@ export function WriteSheet({ slug, plan, now, example, onClose, onWritten }: { s
       }
     >
       <div class="stack" ref={box}>
-        <p class="hint">{t("cwLead")}</p>
+        {left ? (
+          <LeftHere
+            onFresh={() => {
+              leave(kept, null, true);
+              setLeft(null);
+              setForm(blank);
+              setPicking(true);
+            }}
+          />
+        ) : (
+          <p class="hint">{t("cwLead")}</p>
+        )}
         <label class="field">
           <span class="field-label">{t("cwName")}</span>
           <input type="text" name="who" maxLength={40} autocomplete="off" placeholder={t("cwNameHint")} value={form.name} aria-invalid={bad.has("name") ? "true" : undefined} onInput={(event) => set({ name: event.currentTarget.value }, "name")} />

@@ -44,7 +44,7 @@ export interface Ev {
   z?: number;
   /** A library's program: many, alike. */
   lib?: 1;
-  /** Who it's for and where it's held, a letter each: k kids, i indoors, o outdoors, n newcomers, s students. */
+  /** Who it's for and where it's held, a letter each: k kids, i indoors, o outdoors, n newcomers, s students, w online. */
   q?: string;
 }
 

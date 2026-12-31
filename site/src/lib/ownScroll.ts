@@ -18,14 +18,17 @@ const CLASS = "is-boxed";
 /** where the page was left, for when it is opened again by the back button or a reload */
 const LEFT = "changle.box";
 
-// (.box-more: always a pixel more than the screen, or on a page with nothing to scroll a finger would move the window
-// instead. .box-top: under the phone's clock the page fades out, as an iPhone has it where the window scrolls.
-// A page 林波舞 has turned back upright is in a box already: styles/limbo.css)
+// (.box-more: at its top a page is always a pixel more than the screen, or with nothing to scroll a finger would move the
+// window instead. Further down it has plenty; with the pixel there as well, a page that got shorter would stop one down. .box-top: under the phone's clock the page fades out, as an iPhone has it where the window scrolls.
+// A page 林波舞 has turned back upright is in a box already: styles/limbo.css. The overflow gives way to anybody's own: a
+// page under an open sheet is held still by it, `html.has-sheet body` in 跟一单 and 约时间)
 const STYLE = `
 html.${CLASS} { overflow: hidden; }
-html.${CLASS}:not([data-turned]) > body { position: fixed; inset: 0; width: auto; height: auto; min-height: 0; overflow: hidden auto; overscroll-behavior-y: none; }
+html.${CLASS}:not([data-turned]) > body { position: fixed; inset: 0; width: auto; height: auto; min-height: 0; overscroll-behavior-y: none; }
+:where(html.${CLASS}:not([data-turned])) > body { overflow: hidden auto; }
 html.${CLASS}.is-near > body { overscroll-behavior-y: auto; }
 .box-more { position: absolute; top: 0; left: 0; width: 1px; height: calc(100% + 1px); visibility: hidden; pointer-events: none; }
+html.is-down .box-more { height: 100%; }
 .box-top { position: fixed; inset: 0 0 auto; z-index: 2; height: env(safe-area-inset-top, 0px); background: inherit; -webkit-mask-image: linear-gradient(black 60%, transparent); mask-image: linear-gradient(black 60%, transparent); opacity: 0; transition: opacity var(--dur-press, 0.15s); pointer-events: none; }
 html.is-under .box-top { opacity: 1; }
 `;
@@ -74,7 +77,7 @@ export function boxPage() {
     const el = document.createElement("i");
     el.className = name;
     el.setAttribute("aria-hidden", "true");
-    body.append(el);
+    body.appendChild(el);
   }
 
   const y = window.scrollY;
@@ -82,12 +85,21 @@ export function boxPage() {
   const to = window.scrollTo;
   own = { y: () => (asked ? (asked.call(window) as number) : 0), to: (top) => Reflect.apply(to, window, [{ top, left: 0, behavior: "instant" }]) };
   html.classList.add(CLASS);
+  /** until when a hand moves the page: a finger on the glass and the throw after it, a trackpad */
+  let hand = 0;
+  const mark = () => {
+    // (on that pixel, whatever took it there, the page is at its top. A finger may pull at it, and a throw has to begin somewhere)
+    const bare = hand !== Infinity && body.scrollHeight - body.clientHeight <= 1;
+    if (body.scrollTop > 0 && body.scrollTop <= 1 && (bare || performance.now() > hand)) body.scrollTop = 0;
+    html.classList.toggle("is-under", body.scrollTop > 4);
+    html.classList.toggle("is-down", body.scrollTop > 1);
+  };
   body.scrollTop = y;
   own.to(0);
 
   // ---------- what the window is asked, and told ----------
   const stand = (on: object, name: string, get: () => unknown, set?: (v: number) => void) => Object.defineProperty(on, name, { configurable: true, enumerable: true, get, set });
-  for (const name of ["scrollY", "pageYOffset"]) stand(window, name, () => body.scrollTop);
+  for (const name of ["scrollY", "pageYOffset"]) stand(window, name, () => (body.scrollTop > 1 ? body.scrollTop : 0));
   stand(document, "scrollingElement", () => body);
   stand(html, "scrollTop", () => body.scrollTop, (v) => (body.scrollTop = v));
   stand(html, "scrollHeight", () => body.scrollHeight);
@@ -96,11 +108,17 @@ export function boxPage() {
   window.scrollBy = move("scrollBy");
   const moved = (e: Event) => {
     if (e.target !== body) return;
-    html.classList.toggle("is-under", body.scrollTop > 4);
+    mark();
     document.dispatchEvent(new Event(e.type, { bubbles: true }));
   };
   for (const what of ["scroll", "scrollend"]) body.addEventListener(what, moved, { passive: true });
-  html.classList.toggle("is-under", y > 4);
+  const touch = (e: TouchEvent) => {
+    hand = e.touches.length ? Infinity : performance.now() + 1000;
+    if (!e.touches.length) mark();
+  };
+  for (const what of ["touchstart", "touchend", "touchcancel"] as const) window.addEventListener(what, touch, { passive: true, capture: true });
+  window.addEventListener("wheel", () => (hand = Math.max(hand, performance.now() + 300)), { passive: true });
+  mark();
   // (zoomed in with two fingers, the edge of the page hands a finger on to the window, or the bar at its foot could never be reached)
   const v = window.visualViewport;
   v?.addEventListener("resize", () => html.classList.toggle("is-near", v.scale > 1.01));

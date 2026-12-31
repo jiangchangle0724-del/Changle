@@ -34,7 +34,7 @@
  * the rest say how long they are (可惜没如果's first hit was a twelve-minute film).
  */
 import { otherList } from "./playlists";
-import { hitsOf, KARAOKE, listHitsOf, playableOf, songQueries, timed, tracksOf, unescape, whyNot, YT_ID, YT_LIST, type YtHit, type YtNo } from "../src/shared/dj/youtube";
+import { hitsOf, KARAOKE, lessOf, listHitsOf, playableOf, songQueries, timed, tracksOf, unescape, wholeFirst, whyNot, YT_ID, YT_LIST, type YtHit, type YtNo } from "../src/shared/dj/youtube";
 
 const clip = (s: unknown, n: number) => (typeof s === "string" ? unescape(s).replace(/\s+/g, " ").trim().slice(0, n) : "");
 
@@ -107,9 +107,15 @@ export async function youtube(path: string, url: URL, env: Env, ctx: ExecutionCo
   const free = url.searchParams.get("free") === "1";
   const at = any || free ? new Request(`${key.url}&${any ? "any" : "free"}=1`) : key;
   const hit = await cache.match(at);
+  const kept = hit ? ((await hit.clone().json().catch(() => null)) as { hits?: unknown[]; out?: { id?: string }[]; less?: number } | null) : null;
+  // nothing at all by these words (lessOf): asked with a little less of them, once (`less`: it was; `bare`: kept before Dec 26, it wasn't)
+  const less = lessOf(q);
+  const none = (x: { hits?: unknown[]; out?: unknown[] } | null) => !!x && !x.hits?.length && !x.out?.length;
+  const bare = !!less && none(kept) && !kept?.less;
   // (kept before Dec 25, one that left some out didn't say their ids: asked again)
-  if (hit && !((await hit.clone().json().catch(() => null)) as { out?: { id?: string }[] } | null)?.out?.some((x) => !x.id)) return hit;
-  const r = await dataApi(env, "search", { part: "snippet", type: "video", ...(any ? { safeSearch: "none" } : { videoEmbeddable: "true", videoSyndicated: "true", safeSearch: free ? "none" : "moderate" }), maxResults: free || KTV.test(q) ? "12" : "6", q });
+  if (hit && !bare && !kept?.out?.some((x) => !x.id)) return hit;
+  const ask = (words: string) => dataApi(env, "search", { part: "snippet", type: "video", ...(any ? { safeSearch: "none" } : { videoEmbeddable: "true", videoSyndicated: "true", safeSearch: free ? "none" : "moderate" }), maxResults: free || KTV.test(q) ? "12" : "6", q: words });
+  const r = await ask(bare ? less : q);
   if (!r.ok) {
     // the key's searches for the day are used up ({ quota }), or the key can't search at all (not a
     // key, or the YouTube Data API not switched on for it: as good as no key): answers the phones can
@@ -117,7 +123,16 @@ export async function youtube(path: string, url: URL, env: Env, ctx: ExecutionCo
     if (![400, 403, 429].includes(r.status)) return send({ error: "search" }, 502);
     return new Response(JSON.stringify(r.quota ? { quota: true } : { nokey: true }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
   }
-  const res = send(await lookedAt(env, hitsOf(r.data)));
+  let found = await lookedAt(env, hitsOf(r.data));
+  let tried = bare;
+  if (less && !tried && none(found)) {
+    const r2 = await ask(less);
+    // (the day's searches ran out on this one: not kept, so it's asked again tomorrow)
+    if (!r2.ok) return new Response(JSON.stringify(found), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    found = await lookedAt(env, hitsOf(r2.data));
+    tried = true;
+  }
+  const res = send(tried ? { ...found, hits: wholeFirst(found.hits, q), less: 1 } : found);
   ctx.waitUntil(cache.put(at, res.clone()));
   return res;
 }

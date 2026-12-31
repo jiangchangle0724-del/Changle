@@ -16,6 +16,7 @@ describe("a game's name in Chinese", () => {
     expect(gameInChinese("Abbotsford Canucks vs. Henderson Silver Knights")).toBe("冰球赛：阿伯茨福德加人队对阵 Henderson Silver Knights");
     expect(gameInChinese("Vancouver Giants vs. Kelowna Rockets")).toBe("冰球赛：温哥华巨人队对阵 Kelowna Rockets");
     expect(gameInChinese("Vancouver Goldeneyes vs. Seattle Torrent")).toBe("女子冰球赛：Vancouver Goldeneyes 对阵 Seattle Torrent");
+    expect(gameInChinese("Langley Rivermen vs. Chilliwack Chiefs")).toBe("冰球赛：Langley Rivermen 对阵 Chilliwack Chiefs");
     expect(gameInChinese("Vancouver Whitecaps FC vs. Seattle Sounders FC")).toBe("足球赛：温哥华白帽队对阵 Seattle Sounders FC");
   });
 

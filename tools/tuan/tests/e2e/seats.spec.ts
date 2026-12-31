@@ -97,13 +97,13 @@ test("a time freed while it's looked at is picked; taken again, it says so and s
   const link = `/tuan/s/${slug}/book?kind=snooker&day=${TOMORROW()}&long=120&at=${at(19)}`;
   // (a notification's link, and somebody was faster)
   await page.goto(link);
-  const card = page.getByRole("group", { name: "19:00 is full" });
+  const card = page.getByRole("group", { name: "7 pm is full" });
   await expect(card).toBeVisible();
   await fits(page, "a full time, in English");
   await card.getByRole("button", { name: "Tell me if it opens up" }).click();
   await expect(card.getByRole("button", { name: "Noted: we'll tell you" })).toBeVisible();
   await page.reload();
-  await expect(page.locator(".toast")).toContainText("19:00 was taken again");
+  await expect(page.locator(".toast")).toContainText("7 pm was taken again");
   // a shorter stay fits before somebody who comes at eight
   await drop(request, theirs);
   const later = await book(request, slug, 20);
@@ -112,8 +112,8 @@ test("a time freed while it's looked at is picked; taken again, it says so and s
   // …and then the whole of it is free
   await drop(request, later);
   await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-  await expect(slot(page, "19:00")).toHaveAttribute("aria-pressed", "true");
-  await expect(page.locator(".toast")).toContainText("19:00 just opened up");
+  await expect(slot(page, "7 pm")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".toast")).toContainText("7 pm just opened up");
   await expect(card).toHaveCount(0);
 
   // the day after, all of it taken

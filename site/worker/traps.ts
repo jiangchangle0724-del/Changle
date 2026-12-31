@@ -32,7 +32,8 @@ export const PATHS = ["/api/users", "/api/export", "/api/admin", "/api/v1", "/ap
 export const HIDDEN = ["/admin-backup", "/api/internal"] as const;
 /** The forms with a box nobody sees: signing in here, sending in an event (玩什么), asking to open a shop (温村好物), a new ledger (两清). */
 export const FORMS = ["sign-in", "event", "shop", "ledger"] as const;
-export type Trap = (typeof PATHS)[number] | (typeof HIDDEN)[number] | (typeof FORMS)[number];
+export type FormTrap = (typeof FORMS)[number];
+export type Trap = (typeof PATHS)[number] | (typeof HIDDEN)[number] | FormTrap;
 
 /** The routes that bring them here (wrangler.jsonc has the same, and tests/traps.test.ts looks). */
 export const ROUTES = [...PATHS, ...HIDDEN].map((path) => `changle.ca${path}*`);

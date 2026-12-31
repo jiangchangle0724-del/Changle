@@ -26,15 +26,15 @@ describe("a morning's word", () => {
   it("says how much there is to hand over, then what it's made of", () => {
     const full = day({ pick: 5, pickAt: at(11, 30), bring: 3, made: 1, booked: 2, bookedAt: at(13), closing: 1, closes: { title: "周日烘焙", at: at(20) }, waiting: 2 });
     expect(morningMessage("zh", full)).toEqual({ t: "今天要交 9 单", b: "5 单来取，11:30 起 · 3 单要送 · 1 个定制 · 2 个预约，13:00 起 · 周日烘焙 20:00 截单 · 2 单等你确认", u: "/tuan/my", g: "morning" });
-    expect(morningMessage("en", full)).toMatchObject({ t: "9 to hand over today", b: "5 pickups from 11:30 · 3 deliveries · 1 made to order · 2 bookings from 13:00 · 周日烘焙 closes at 20:00 · 2 to confirm" });
-    expect(morningMessage("en", day({ pick: 1, pickAt: at(9), bring: 1, closing: 2, closes: { title: "a", at: at(18) } })).b).toBe("1 pickup from 09:00 · 1 delivery · 2 group buys close");
+    expect(morningMessage("en", full)).toMatchObject({ t: "9 to hand over today", b: "5 pickups from 11:30 am · 3 deliveries · 1 made to order · 2 bookings from 1 pm · 周日烘焙 closes at 8 pm · 2 to confirm" });
+    expect(morningMessage("en", day({ pick: 1, pickAt: at(9), bring: 1, closing: 2, closes: { title: "a", at: at(18) } })).b).toBe("1 pickup from 9 am · 1 delivery · 2 group buys close");
   });
 
   it("or what else the day holds: bookings, group buys closing, what waits to be confirmed", () => {
     expect(morningMessage("zh", day({ booked: 6, bookedAt: at(13), waiting: 1 }))).toMatchObject({ t: "今天有 6 个预约", b: "第一个 13:00 · 1 单等你确认" });
-    expect(morningMessage("en", day({ booked: 1, bookedAt: at(13) }))).toMatchObject({ t: "1 booking today", b: "The first at 13:00" });
+    expect(morningMessage("en", day({ booked: 1, bookedAt: at(13) }))).toMatchObject({ t: "1 booking today", b: "The first at 1 pm" });
     expect(morningMessage("zh", day({ closing: 2, closes: { title: "周日烘焙", at: at(20) } }))).toMatchObject({ t: "今天有 2 个团截单", b: "周日烘焙 20:00 截单" });
-    expect(morningMessage("en", day({ closing: 1, closes: { title: "Sunday bake", at: at(20) }, waiting: 3 }))).toMatchObject({ t: "1 group buy closes today", b: "Sunday bake closes at 20:00 · 3 to confirm" });
+    expect(morningMessage("en", day({ closing: 1, closes: { title: "Sunday bake", at: at(20) }, waiting: 3 }))).toMatchObject({ t: "1 group buy closes today", b: "Sunday bake closes at 8 pm · 3 to confirm" });
     expect([morningMessage("zh", day({ waiting: 2 })), morningMessage("en", day({ waiting: 1 }))].map(({ t, b }) => [t, b])).toEqual([["有 2 单等你确认", "点开看看"], ["1 waiting for your word", "Tap to have a look"]]);
     // (到货告诉我, T126: said along with the rest; by itself it's no reason to ring)
     expect(morningMessage("zh", day({ pick: 2, wanted: 5 })).b).toBe("2 单来取 · 5 人等到货");

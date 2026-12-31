@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { badgeScore, buyerBadges, healthOf, shopBadges, type ShopFacts } from "../src/engine/badges";
 
-const none: ShopFacts = { health: 0, sales: 0, orders: 0, visits: 0, made: 0, books: false, makes: false, goods: 0, pictured: 0, stars: null, reviews: 0, regulars: 0, days: 0 };
+const none: ShopFacts = { health: 0, sales: 0, orders: 0, visits: 0, made: 0, books: false, makes: false, goods: 0, pictured: 0, stars: null, reviews: 0, usual: null, answered: 0, regulars: 0, days: 0 };
 const level = (facts: Partial<ShopFacts>, id: string) => shopBadges({ ...none, ...facts }).find((badge) => badge.id === id)!;
 
 describe("卫生许可", () => {
@@ -20,7 +20,7 @@ describe("卫生许可", () => {
 describe("a shop's badges", () => {
   it("start at nothing, each with the way to its first level", () => {
     const badges = shopBadges(none);
-    expect(badges.map((badge) => badge.id)).toEqual(["health", "sales", "orders", "goods", "photos", "stars", "regulars", "years"]);
+    expect(badges.map((badge) => badge.id)).toEqual(["health", "sales", "orders", "goods", "photos", "stars", "quick", "regulars", "years"]);
     expect(badges.every((badge) => badge.level === 0)).toBe(true);
     expect(level({}, "sales").next).toEqual({ need: 100_000, have: 0 });
     expect(badgeScore(badges)).toBe(0);
@@ -48,6 +48,16 @@ describe("a shop's badges", () => {
     expect(level({ stars: 4.9, reviews: 9 }, "stars")).toMatchObject({ level: 0, next: { need: 10, have: 9 } });
     expect(level({ stars: 4.7, reviews: 60 }, "stars")).toMatchObject({ level: 0, next: null });
     expect(level({ stars: null, reviews: 2 }, "stars").next).toEqual({ need: 10, have: 2 });
+  });
+
+  it("回得快: soon enough, from ten answers on; for a shop that has orders or bookings to answer", () => {
+    expect(level({ usual: 5, answered: 9 }, "quick")).toEqual({ id: "quick", level: 0, top: 3, next: { need: 10, have: 9 } });
+    expect(level({ usual: 60, answered: 10 }, "quick")).toEqual({ id: "quick", level: 1, top: 3, next: null });
+    expect(level({ usual: 25, answered: 20 }, "quick").level).toBe(2);
+    expect(level({ usual: 3, answered: 20 }, "quick").level).toBe(3);
+    expect(level({ usual: 61, answered: 20 }, "quick")).toMatchObject({ level: 0, next: null });
+    const has = (facts: Partial<ShopFacts>) => shopBadges({ ...none, ...facts }).some((badge) => badge.id === "quick");
+    expect([has({}), has({ books: true }), has({ books: true, answered: 1 }), has({ makes: true })]).toEqual([true, false, true, false]);
   });
 
   it("are the ones it can earn: goods for a shop that sells, visits for one that takes bookings, custom orders for one that makes them", () => {

@@ -699,7 +699,8 @@ html[data-standalone] .foot,
   overscroll-behavior: contain;
 }
 .info-sheet::backdrop { background: color-mix(in oklab, var(--night) 32%, transparent); }
-html:has(.info-sheet[open]) { overflow: hidden; }
+/* (the page under it stands still, also where it scrolls in a box of its own: site/src/lib/ownScroll.ts) */
+html:has(.info-sheet[open]), html.is-boxed:has(.info-sheet[open]) > body { overflow: hidden; }
 @media (max-width: 899px) {
   .info-sheet { margin: auto auto max(var(--safe-bottom), var(--space-4)); }
   .info-sheet .sub { touch-action: pinch-zoom; cursor: grab; }

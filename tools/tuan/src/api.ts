@@ -14,6 +14,7 @@ import type { PresentRefusal, PresentState, Wrap } from "./engine/present";
 import type { PartyState, Share } from "./engine/party";
 import type { CustomerNote } from "./engine/customers";
 import type { Announcement } from "./engine/announce";
+import type { Pace } from "./engine/answers";
 import type { Away } from "./engine/away";
 import type { InviteTerms } from "./engine/invite";
 import type { Issue } from "./engine/issue";
@@ -32,6 +33,7 @@ import type { Color, ShopLook } from "./engine/look";
 import type { OfferKind } from "./engine/types";
 import type { Place } from "./engine/route";
 import type { Run } from "./engine/run";
+import type { IfOut, Short, ShortAsk } from "./engine/short";
 import type { AdPlace, Spot } from "./engine/top";
 import type { Give } from "./engine/give";
 import type { Growth } from "./engine/growth";
@@ -71,7 +73,7 @@ export interface Same {
 }
 
 export type ApiErrorCode =
-  | "off" | "ai"
+  | "off" | "ai" | "again"
   | RefusalCode
   | OfferError
   | ShopError
@@ -165,6 +167,8 @@ export interface ShopCard extends Pick<Shop, "pays" | "permits"> {
   away?: Away | null;
   /** 卫生许可 (src/engine/badges.ts): Van Finds checked its health permit as it stands; every page that shows its permits says so */
   permitChecked?: true;
+  /** 一般多久确认 (T188, src/engine/answers.ts): it usually answers within so many waking minutes; absent: too few to say, or slower than a day */
+  pace?: Pace;
 }
 
 export interface PublicItem {
@@ -502,7 +506,7 @@ export interface BookingNow {
 }
 /** The page someone books on (GET /tuan/api/shops/<slug>/booking). */
 export interface BookPage extends BookingNow {
-  shop: Pick<ShopCard, "slug" | "name" | "kind" | "look" | "contact" | "demo" | "away">;
+  shop: Pick<ShopCard, "slug" | "name" | "kind" | "look" | "contact" | "demo" | "away" | "pace">;
   now: number;
 }
 /** 店里的大屏 (T87, src/engine/screen.ts; GET /tuan/api/shops/<slug>/screen), for everyone in the room: the page people book on, the numbers called (the last one first) and those that wait. Nobody's name. */
@@ -552,7 +556,7 @@ export interface MyBooking {
 }
 export interface BookingPage extends VisitSaid {
   booking: MyBooking;
-  shop: Pick<ShopCard, "slug" | "name" | "contact" | "demo"> & { color: Color; logo: string | null; look: Pick<ShopLook, "wechat" | "phone" | "email" | "instagram"> };
+  shop: Pick<ShopCard, "slug" | "name" | "contact" | "demo" | "pace"> & { color: Color; logo: string | null; look: Pick<ShopLook, "wechat" | "phone" | "email" | "instagram"> };
   /** where to come, how long the place is kept for someone late (minutes), and what people should know */
   address: string;
   /** 门牌 (T111): where exactly, once it's confirmed and until it's over; "": there's one, told then; absent: none given, or it's over */
@@ -803,6 +807,8 @@ export interface MineCard {
   run?: { gone: number; ahead: number };
   /** 订单留言 (T144): its shop wrote on it since its buyer looked */
   told?: true;
+  /** 有一样没货了 (T198): its shop changed what's in it, and it's still to come */
+  short?: true;
 }
 
 /** 我的: the orders this phone holds, and for each number they were placed with: 集点卡, each shop's card; 店铺券, the coupons shops sent it. */
@@ -1321,7 +1327,7 @@ export interface MyReview extends PublicReview {
 }
 
 /** A shop as its own people see it to change what it says about itself. */
-export interface MyShopPage {
+export interface MyShopPage extends Partial<HelpersPage> {
   shop: ShopCard;
   status: ShopStatus;
   /** Shown on the tool's home. */
@@ -1334,17 +1340,17 @@ export interface MyShopPage {
   invite?: InviteTerms | null;
   /** 店铺公告: the notice it hung, with its last day (one whose day has passed too, to hang again), or none */
   notice?: Announcement | null;
-  /** 店员账号: its helpers, in the order they were added (src/engine/helpers.ts) */
-  helpers?: Helper[];
   /** 帮人开店 (T122): its link, while it waits to be taken (the site's owner alone) */
   give?: Give;
   /** for a helper: how the shop is paid isn't theirs to change (T171) */
   helps?: true;
 }
 
-/** 店员账号: a shop's helpers after one was added or taken out (POST /tuan/api/my/shops/<slug>/helpers). */
+/** 店员账号: a shop's helpers, in the order they were added (src/engine/helpers.ts); so too after one was added, changed or taken out. */
 export interface HelpersPage {
   helpers: Helper[];
+  /** for a helper who manages them: which one they are, and the rights they have, the only ones they can give (T173). Whoever runs the shop gives any. */
+  me?: Pick<Helper, "email" | "rights">;
 }
 
 /** Placing an order, and changing one (the phone number of an order can't be changed). */
@@ -1384,6 +1390,8 @@ export interface OrderInput {
   near?: string[];
   /** 送礼物 (T158): it's for somebody else, and the card that goes with it */
   to?: ToInput;
+  /** 万一没货 (T199): what they'd like then; none for being asked */
+  ifOut?: IfOut;
   /** 一起点 (T169): everybody's goods are ordered, as that one has them now, by the phone that started it (`key`); `lines` are what this page showed of them */
   party?: { token: string; key: string };
 }
@@ -1550,13 +1558,17 @@ export interface BuyerOrder {
   ref?: string;
   /** 送礼物 (T158): who it's for, and the card; `took`: they chose when and where themselves, and what they typed is between them and the shop */
   to?: { name: string; words: string; phone: string; took: boolean };
+  /** 有一样没货了 (T198): what its shop took off it since they last changed it, and what was too much on one that's paid for */
+  short?: Short;
+  /** 万一没货 (T199): what they said they'd like then */
+  ifOut?: IfOut;
 }
 
 export interface OrderPage {
   amountChanged?: boolean;
   order: BuyerOrder;
   offer: { id: string; kind: OfferKind; title: string; closesAt: number; state: OfferState; arrived: Arrived | null };
-  shop: Pick<ShopCard, "slug" | "name" | "contact" | "pay" | "pays" | "permits" | "invite"> & {
+  shop: Pick<ShopCard, "slug" | "name" | "contact" | "pay" | "pays" | "permits" | "invite" | "pace"> & {
     permit?: string;
     /** 示例店 (T72): the order is only a demo */
     demo?: boolean;
@@ -1573,8 +1585,14 @@ export interface OrderPage {
   /** 门牌 (T111): where exactly it's picked up, once the shop has confirmed it and until it's in their hands; "": there's one, told then; absent: none given, or it's over */
   door?: string;
   rule: DeliveryRule | null;
-  /** the buyer may still change or cancel it themselves */
+  /** the buyer may still change or cancel it themselves; `mayCancel`: its shop changed it (T198), so they may call it off, its list closed or not */
   mayChange: boolean;
+  mayCancel?: true;
+  /**
+   * 你的单，只认你的账号 (T174): it was placed from an account this phone isn't signed in to, so the page says where it is and what's
+   * in it, not whose it is. Nobody's signed in (`out`), somebody else is (`other`), or it can't be told just now (`busy`)
+   */
+  hidden?: "out" | "other" | "busy";
   /** (on the buyer's own page) their review of it, or null; and whether they may write one now: it's in their hands and has none */
   review?: { stars: number; words: string; reply: string; photos: string[]; at: number; ref?: string; helpful?: number } | null;
   mayReview?: boolean;
@@ -1918,7 +1936,10 @@ export type OrderMove =
   | { do: "track"; track: string }
   | { do: "cancel" }
   /** what the scale said, for the weighed things in it (null: not weighed after all) */
-  | { do: "weigh"; lines: { itemId: string; actual: number | null }[] };
+  | { do: "weigh"; lines: { itemId: string; actual: number | null }[] }
+  /** 有一样没货了 (T198, src/engine/short.ts): how much of some of its goods there still is, and what goes in their place; and what was too much on a paid one, given back */
+  | ({ do: "short" } & ShortAsk)
+  | { do: "gaveback" };
 
 /** What a merchant does to a group buy. */
 /** What a merchant does to a group buy: open it, close it, say the goods are in (with a line on when and where), or take that back; `opennow`: 定时开团, open one put up ahead without waiting for its time. */

@@ -82,7 +82,7 @@
 .ui-tile-line {
   color: var(--color-text-2);
   font: 500 var(--text-sm) / var(--leading) var(--font-text);
-  text-wrap: pretty;
+  text-wrap: balance;
 }
 
 /* ---------- grid: the picture above, the names under it ---------- */

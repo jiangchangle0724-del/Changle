@@ -46,9 +46,27 @@ export class Member extends WorkerEntrypoint {
   }
 }
 
+/** The rooms server's door on the traps (site/worker/trapsDoor.ts): the networks shut out, as a test says, and what was told of. */
+let shut: string[] = [];
+let rung: unknown[] = [];
+export class Traps extends WorkerEntrypoint {
+  async shut(): Promise<string[]> {
+    return shut;
+  }
+  async ring(hit: unknown): Promise<void> {
+    rung.push(hit);
+  }
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
+    if (url.pathname === "/test/traps") {
+      const told = rung;
+      rung = [];
+      shut = url.searchParams.getAll("shut");
+      return Response.json(told);
+    }
     if (url.pathname === "/test/mails") {
       const sent = mails;
       mails = [];

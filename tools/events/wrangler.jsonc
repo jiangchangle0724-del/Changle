@@ -54,7 +54,9 @@
   // owner gets into /go/admin (src/owner.ts), and its mail door, to tell the owner a submission came in
   "services": [
     { "binding": "ROOMS", "service": "changle-rooms" },
-    { "binding": "MAIL", "service": "changle-rooms", "entrypoint": "Mail" }
+    { "binding": "MAIL", "service": "changle-rooms", "entrypoint": "Mail" },
+    // which networks the site has shut out for now (site/worker/trapsTool.ts)
+    { "binding": "TRAPS", "service": "changle-rooms", "entrypoint": "Traps" }
   ],
   // The schema files are part of the Worker (applied by src/schema.ts).
   "rules": [{ "type": "Text", "globs": ["**/*.sql"], "fallthrough": true }],

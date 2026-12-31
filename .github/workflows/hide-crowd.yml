@@ -7,9 +7,9 @@ name: hide-crowd
 on:
   push:
     branches: [main]
-    paths: ["games/hide-crowd/**", ".github/workflows/hide-crowd.yml", "site/src/styles/tokens.css", "site/src/games/registry.ts", "site/worker/guard.ts", "site/scripts/headers.mjs"]
+    paths: ["games/hide-crowd/**", ".github/workflows/hide-crowd.yml", "site/src/styles/tokens.css", "site/src/games/registry.ts", "site/src/lib/still.ts", "site/src/lib/unstick.ts", "site/src/lib/ownScroll.ts", "site/worker/guard.ts", "site/scripts/headers.mjs"]
   pull_request:
-    paths: ["games/hide-crowd/**", ".github/workflows/hide-crowd.yml", "site/src/styles/tokens.css", "site/src/games/registry.ts", "site/worker/guard.ts", "site/scripts/headers.mjs"]
+    paths: ["games/hide-crowd/**", ".github/workflows/hide-crowd.yml", "site/src/styles/tokens.css", "site/src/games/registry.ts", "site/src/lib/still.ts", "site/src/lib/unstick.ts", "site/src/lib/ownScroll.ts", "site/worker/guard.ts", "site/scripts/headers.mjs"]
 
 # (a job reads the code, and changes nothing in the repository)
 permissions:

@@ -7,9 +7,9 @@ name: party
 on:
   push:
     branches: [main]
-    paths: ["games/party-base/**", "games/party-server/**", "games/dance/**", ".github/workflows/party.yml", "site/worker/guard.ts", "site/worker/files.ts", "site/scripts/headers.mjs"]
+    paths: ["games/party-base/**", "games/party-server/**", "games/dance/**", ".github/workflows/party.yml", "site/src/lib/still.ts", "site/src/lib/unstick.ts", "site/src/lib/ownScroll.ts", "site/worker/guard.ts", "site/worker/files.ts", "site/scripts/headers.mjs"]
   pull_request:
-    paths: ["games/party-base/**", "games/party-server/**", "games/dance/**", ".github/workflows/party.yml", "site/worker/guard.ts", "site/worker/files.ts", "site/scripts/headers.mjs"]
+    paths: ["games/party-base/**", "games/party-server/**", "games/dance/**", ".github/workflows/party.yml", "site/src/lib/still.ts", "site/src/lib/unstick.ts", "site/src/lib/ownScroll.ts", "site/worker/guard.ts", "site/worker/files.ts", "site/scripts/headers.mjs"]
 
 # (a job reads the code, and changes nothing in the repository)
 permissions:

@@ -25,6 +25,7 @@ import { useLayoutEffect, useState } from "preact/hooks";
 import { BASE } from "../base";
 import { OFFER_RE } from "../engine/ids";
 import { merchantRoute, type MerchantRoute } from "../engine/routes";
+import { fetched, reopened } from "./again";
 import { address, inMy, navigate, partsOf } from "./nav";
 import { merchantDrawable, warmMerchant } from "./nav-my";
 import { getDesk, getMy, getMyOffer, getMyDoc, prepareMerchant, restoreSession, session, shopShown, signedAsBefore } from "./api";
@@ -37,7 +38,7 @@ import { knows, ownWords, t, type Key } from "./i18n";
 import "./oops";
 import "./saying";
 import { TopBar, useLang } from "./ui/common";
-import { startApp } from "./ui/install";
+import { holdStill, startApp } from "./ui/install";
 import { enterLook, lookAgainAt, lookingAt, stopLooking } from "./look";
 import { LookBar } from "./ui/LookBar";
 import { Frame, useWide } from "./ui/Frame";
@@ -66,7 +67,7 @@ function view<M>(file: string, load: () => Promise<M>, draw: (page: M, at: At) =
       const page = scriptMy<M>(file);
       return page ? draw(page, at) : null;
     },
-    open: async (at: At): Promise<VNode> => draw(scriptMy<M>(file) ?? (await load()), at),
+    open: async (at: At): Promise<VNode> => draw(scriptMy<M>(file) ?? (await fetched(load, true)), at),
   };
 }
 const editor = () => import("./ui/Editor");
@@ -199,7 +200,7 @@ function MyPage({ path }: { path: string }) {
       if (token !== session()) return location.reload();
       if (!now) setPage(view);
       if (token && route !== null && TABS.has(route)) fetchPlaces();
-    }, () => { if (!gone) setFailed(true); });
+    }, async () => { if (!gone && !(await reopened()) && !gone) setFailed(true); });
     return () => { gone = true; };
   }, []);
   if (failed) return <div class="page"><TopBar /><div class="empty">
@@ -283,6 +284,7 @@ addEventListener("storage", event => {
 startApp(true);
 if (matchMedia("(hover: hover) and (pointer: fine)").matches) void import("./ui/arrows").then(({ rowArrows }) => rowArrows(), () => {});
 document.documentElement.addEventListener("click", () => {});
+holdStill();
 document.addEventListener("click", event => {
   const summary = event.target instanceof Element ? event.target.closest("summary") : null;
   const fold = summary?.parentElement;

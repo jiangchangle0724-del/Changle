@@ -1729,18 +1729,18 @@ test.describe("T42 · this week's pickups", () => {
     const found = page.locator(".goods > li.good-cell", { hasText: name });
     await expect(found).toHaveCount(1);
     await expect(found.locator("ul")).toHaveCount(0);
-    await expect(found).toContainText("Sat 11:00 pickup");
+    await expect(found).toContainText("Sat 11 am pickup");
     await expect(found).toContainText("Order by");
     await expect(found).not.toContainText("11:30");
     await found.locator(`a[href^="${match.url}/"]`).click();
-    await expect(page.locator(".slip")).toContainText("Pickup from 11:00");
+    await expect(page.locator(".slip")).toContainText("Pickup from 11 am");
     await expect(page.locator(".slip")).toContainText("2 slots left");
     await dock(page).getByRole("button", { name: "Buy now" }).click();
     // On Saturday both today and next Saturday can be offered. (T157: with one time a day, its day is all there is to pick, and its hours are said)
     await expect(page.locator(".slot")).toHaveCount(0);
     await page.locator(".slot-day").last().click();
     await expect(page.locator(".slot-day").last()).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator(".checkout-part", { has: page.locator(".slot-days") }).getByRole("status")).toContainText(/11:00.*11:30/);
+    await expect(page.locator(".checkout-part", { has: page.locator(".slot-days") }).getByRole("status")).toContainText("11 am to 11:30 am");
     await typeWho(page, "Sky", "6045550167");
     await send(page);
     await expect(page).toHaveURL(ORDER_URL);

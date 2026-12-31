@@ -424,8 +424,18 @@ svg[data-hot="yes"] .sn-rope {
   .sn-net .sn-slap {
     min-height: 120px;
   }
+  /* (before it's lit: who starts on the left, the card whole on the right. One under the other it went under the button) */
+  .sn-over:has(> .sn-fuse) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    place-items: center;
+    max-width: 780px;
+    gap: var(--space-2) var(--space-6);
+  }
   .sn-over > .sn-fuse {
-    width: min(100%, 300px);
+    grid-row: 1 / 4;
+    grid-column: 2;
+    width: 100%;
   }
   .sn-over > img {
     width: 110px;

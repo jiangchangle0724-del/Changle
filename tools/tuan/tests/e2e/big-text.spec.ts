@@ -4,7 +4,7 @@
 // this WebKit is a computer's, which knows no such thing.
 import { expect, test, type Page } from "@playwright/test";
 import { SESSION } from "../accounts.ts";
-import { fits, order, phone, putAway, shopOf, start, still, typeWho } from "./help.ts";
+import { as, fits, order, phone, putAway, shopOf, start, still, typeWho, word } from "./help.ts";
 
 test.skip(({ browserName }) => browserName !== "chromium", "a computer's WebKit has no text-size-adjust");
 test.afterEach(putAway);
@@ -90,6 +90,24 @@ for (const lang of ["zh", "en"] as const) {
     await page.locator(".ticket-code").waitFor();
     await reads(page, "an order");
     expect(id).toBeTruthy();
+  });
+
+  // (T186: "10:30 pm" is a longer word than "22:30")
+  test(`a hall's times to pick with bigger words (${lang})`, async ({ browser, request }) => {
+    const slug = `big-${word()}`;
+    const made = await request.post("/tuan/api/admin/shops", { headers: as(SESSION.owner), data: { slug, name: "八号台球（测试）", kind: "play", contact: "微信 hall-test", members: ["leader@example.com"] } });
+    expect(made.status(), await made.text()).toBe(200);
+    const kinds = [{ id: "pool", name: "中式八球", note: "", count: 3, price: 1800, seats: 6, minutes: null }];
+    const saved = await request.post(`/tuan/api/my/shops/${slug}/booking`, { headers: as(SESSION.leader), data: { on: true, unit: "table", shared: 0, week: Array.from({ length: 7 }, () => ({ from: 0, to: 1440 })), shut: [], step: 30, least: 60, most: 240, lead: 0, ahead: 14, hold: 15, gap: 0, ask: false, live: true, address: "", note: "", kinds } });
+    expect(saved.status(), await saved.text()).toBe(200);
+    for (const width of [320, 375]) {
+      const page = await phone(browser, { viewport: { width, height: 667 }, locale, isMobile: true, hasTouch: true });
+      await page.goto(`/tuan/s/${slug}/book`);
+      await page.locator(".slot-day").nth(1).click();
+      await page.locator(".book-slot").first().waitFor();
+      await reads(page, `a hall's times at ${width}`);
+      await page.close();
+    }
   });
 
   test(`a shop with bigger words (${lang}): its four places, a new group buy, and an order's card`, async ({ browser, request }) => {

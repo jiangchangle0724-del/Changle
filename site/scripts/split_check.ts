@@ -136,7 +136,7 @@
  *                                           page, a new ledger and its ⋯; every topic opened, with its steps and its
  *                                           pictures; one by its address; the chips; its link sent on; back in one step
  *                                           however much was opened; no signal
- *   npx tsx scripts/split_check.ts friends  friends on changle.ca: picked while starting a ledger and invited
+ *   npx tsx scripts/split_check.ts friends  friends on changle.ca: picked while starting a ledger, or added to one that is going, and invited
  *                                           as it is made, invited from the invitation, told in the chat; their
  *                                           invitations joined, turned down, and out of date once the link
  *                                           changed; signed out, a locked ledger, an account with no friends
@@ -3497,7 +3497,7 @@ async function friends() {
     ((await page.evaluate(`fetch("/split/api/me/invites", { headers: { authorization: "Bearer ${sessionOf(account)}" } }).then((r) => r.json())`)) as { invites: { ledger: string; name: string; member?: string; from: { id: string; name: string } }[] }).invites;
   const sheet = (page: Page) => page.locator("dialog[open]");
   /** a friend's face in the invitation: one button, their name and what it says */
-  const friendly = (page: Page, name: string, said: "friendInvited" | "inviteShort") => sheet(page).locator(".split-friend-row").getByRole("button", { name: `${name} ${t(said)}`, exact: true });
+  const friendly = (page: Page, name: string, said: "friendInvited" | "inviteShort" | "add") => sheet(page).locator(".split-friend-row").getByRole("button", { name: `${name} ${t(said)}`, exact: true });
 
   const ctx = await phone(390, 664, "zh");
   const steve = await signIn(ctx);
@@ -3555,6 +3555,14 @@ async function friends() {
   await page.getByRole("dialog").getByRole("button", { name: t("personEdit"), exact: true }).click();
   await page.getByRole("dialog").getByText(t("addPerson")).waitFor();
   ok(true, "a face opens their statement, and from there the people");
+  // and there a friend can be put in a ledger that is going already: one tap adds the person, and invites them as that person
+  await sheet(page).getByText(t("friendsAddHead")).waitFor();
+  await friendly(page, "Jason", "add").click();
+  await friendly(page, "Jason", "friendInvited").waitFor();
+  const roster = (await keptBy(page)).held[0].server.members;
+  const jason = roster.filter((m) => m.name === "Jason");
+  ok(jason.length === 1 && (await waitingFor(page, friendOf(steve, "Jason")))[0]?.member === jason[0].id, "among the people, a friend tapped is in the ledger, once, and invited as that person");
+  ok((await friendly(page, "小王", "friendInvited").isDisabled()) && !roster.some((m) => m.name === "小王"), "one invited earlier is said to be, and isn't put in by the way");
   await page.keyboard.press("Escape");
   await closed(page);
   await page.locator(".split-seats").getByRole("button", { name: t("inviteShort"), exact: true }).click();

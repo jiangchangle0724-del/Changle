@@ -12,11 +12,10 @@ import { openAt } from "../../engine/booking";
 import { lineOpen } from "../../engine/line";
 import { phoneDigits, phoneText, TAIL_RE } from "../../engine/phone";
 import { mapUrl, whereTo } from "../../engine/place";
-import { clockOf } from "../../engine/slots";
 import { ApiFail, booted, getBook, getNumber, newKey, numbersNow, numberTail, rememberNumber, savedMe, saveMe } from "../api";
 import { leaveLine, takeNumber } from "../api-line";
 import { came } from "../came";
-import { t, type Key } from "../i18n";
+import { clockText, type Key, t } from "../i18n";
 import { lookHref } from "../look";
 import { go, replaceAddress } from "../nav";
 import { aboutText, useClock, whenIn } from "./clock";
@@ -434,7 +433,7 @@ export function NumberView({ code, fresh }: { code: string; fresh: boolean }) {
   const past = !live;
   const say: Record<NonNullable<typeof status>, [string, ComponentChildren]> = {
     waiting: [ahead ? t("lnAhead", { n: ahead }) : t("lineNext"), !ahead ? t("lnNextLine") : about ? t("lnAbout", { time: aboutText(about) }) : t("lnNoGuess")],
-    called: [t("lineTurn"), now < until ? t("lnCalledLine", { n: ticket.no, time: clockOf(until) }) : t("lnLateLine")],
+    called: [t("lineTurn"), now < until ? t("lnCalledLine", { n: ticket.no, time: clockText(until) }) : t("lnLateLine")],
     seated: [t("lnSeated"), ""],
     left: [t("lnLeft"), ""],
     gone: [t("lnGone"), t("lnGoneLine")],
@@ -488,7 +487,7 @@ export function NumberView({ code, fresh }: { code: string; fresh: boolean }) {
                 {ticket.name} · ···· {ticket.tail}
               </p>
               <p class="hint">
-                {t("lnTaken", { time: clockOf(ticket.createdAt) })} · <span class="code">{ticket.code}</span>
+                {t("lnTaken", { time: clockText(ticket.createdAt) })} · <span class="code">{ticket.code}</span>
               </p>
               {status === "seated" && <Stamp word={t("lnSat")} />}
               {(status === "gone" || status === "left" || status === "over") && <Stamp word={t(status === "gone" ? "lnMissed" : status === "left" ? "lnGaveUp" : "lnEnded")} bad />}

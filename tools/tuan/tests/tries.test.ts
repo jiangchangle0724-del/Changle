@@ -67,9 +67,30 @@ describe("wrong tries, sixty at the same moment", () => {
   it("at one order after another, from one place: thirty, and that network is let in no further", async () => {
     const codes = each(60, () => makeCode(Math.random, 6));
     expect(tally(await Promise.all(codes.map((code) => call(`/orders/${code}`, { tail: "0151", from: "198.18.8.1" }, far(env.DB)))))).toEqual({ "404 notfound": 30, "429 limit": 30 });
-    // (as many in one go as 我的 asks for)
-    const many = () => call("/orders/mine", { body: { orders: each(20, () => ({ code: makeCode(Math.random, 6), tail: "0151" })) }, from: "198.18.8.2" }, far(env.DB));
-    expect(tally(await Promise.all(each(5, many)))).toEqual({ ok: 2, "429 limit": 3 });
+    // (several in one go, as 我的 asks for them)
+    const theirs = [await place("604-555-0153"), await place("604-555-0154"), await place("604-555-0155")];
+    const many = (n: number) => call("/orders/mine", { body: { orders: theirs.map((code) => ({ code, tail: String(2000 + n) })) }, from: "198.18.8.2" }, far(env.DB));
+    expect(tally(await Promise.all(each(15, many)))).toEqual({ ok: 10, "429 limit": 5 });
+  });
+
+  it("what a phone remembers that's gone since is one try a day each, however often it asks", async () => {
+    const code = await place("604-555-0156");
+    const gone = each(9, () => ({ code: makeCode(Math.random, 6), tail: "0156" }));
+    const mine = () => call<{ orders: { code: string }[] }>("/orders/mine", { body: { orders: [...gone, { code, tail: "0156" }] }, from: "198.18.8.5" }, far(env.DB));
+    for (const { data } of await Promise.all(each(12, mine))) expect(data.orders.map((one) => one.code)).toEqual([code]);
+    for (let opened = 0; opened < 5; opened++) expect(said(await call("/foryou", { body: { orders: gone, shops: [], goods: [] }, from: "198.18.8.5" }))).toBe("ok");
+    expect(await triesAt(gone[0].code)).toBe(1);
+    expect(said(await call(`/orders/${code}`, { tail: "0156", from: "198.18.8.5" }))).toBe("ok");
+  });
+
+  it("a page left open on one that's gone, or with digits that aren't its, asks all evening: that's one try", async () => {
+    const [code, gone] = [await place("604-555-0157"), makeCode(Math.random, 6)];
+    for (const one of [code, gone]) expect(tally(await Promise.all(each(40, () => call(`/orders/${one}`, { tail: "9999", from: "198.18.8.6" }, far(env.DB)))))).toEqual({ "404 notfound": 40 });
+    expect([await triesAt(code), await triesAt(gone)]).toEqual([1, 1]);
+    expect(said(await call(`/orders/${code}`, { tail: "0157", from: "198.18.8.6" }))).toBe("ok");
+    // (from another network it's another one's guess)
+    await call(`/orders/${code}`, { tail: "9999", from: "198.18.8.7" });
+    expect(await triesAt(code)).toBe(2);
   });
 
   it("at a coupon's code: thirty", async () => {
@@ -90,15 +111,26 @@ describe("the counting itself", () => {
   it("says how many there were before, and counts a code nobody was ever given as well", async () => {
     const code = makeCode(Math.random, 6);
     expect([...(await tried(env.DB, "orders", "find:tries-1", [[code, "0101"]], 30, now))]).toEqual([]);
-    expect(Object.fromEntries(await tried(env.DB, "orders", "find:tries-1", [[code, "0101"], ["not a code", "0101"]], 30, now))).toEqual({ "find:tries-1": 1, [`tail:${code}`]: 1 });
-    expect(Object.fromEntries(await tried(env.DB, "orders", "find:tries-1", [[code, "0101"]], 30, now))).toEqual({ "find:tries-1": 3, [`tail:${code}`]: 2 });
+    expect(Object.fromEntries(await tried(env.DB, "orders", "find:tries-1", [[code, "0102"], ["not a code", "0101"]], 30, now))).toEqual({ "find:tries-1": 1, [`tail:${code}`]: 1 });
+    expect(Object.fromEntries(await tried(env.DB, "orders", "find:tries-1", [[code, "0103"]], 30, now))).toEqual({ "find:tries-1": 3, [`tail:${code}`]: 2 });
     // (what isn't a code counts for its network alone)
     expect(await triesAt("not a code")).toBe(0);
   });
   it("counts no further for a network that has had its day's worth, nor against the code it aims at", async () => {
     const code = makeCode(Math.random, 6);
-    for (const had of [undefined, 1, 2, 2]) expect((await tried(env.DB, "orders", "find:tries-2", [[code, "0101"]], 2, now)).get("find:tries-2")).toBe(had);
+    const guesses = async () => (await env.DB.prepare("SELECT COUNT(*) AS n FROM gates WHERE key LIKE 'guess:%'").first<number>("n")) ?? 0;
+    const before = await guesses();
+    for (const [n, had] of [undefined, 1, 2, 2, 2, 2].entries()) expect((await tried(env.DB, "orders", "find:tries-2", [[code, `010${n}`]], 2, now)).get("find:tries-2")).toBe(had);
     expect(await triesAt(code)).toBe(2);
+    // (and writes nothing more down for it)
+    expect((await guesses()) - before).toBeLessThanOrEqual(2);
+  });
+  it("neither the code nor the digits of a guess are in what's kept of it", async () => {
+    const code = makeCode(Math.random, 6);
+    await tried(env.DB, "orders", "find:tries-4", [[code, "4711"]], 30, now);
+    const { results } = await env.DB.prepare("SELECT key FROM gates WHERE key LIKE 'guess:%'").all<{ key: string }>();
+    expect(results.length).toBeGreaterThan(0);
+    for (const { key } of results) expect(key).toMatch(/^guess:[0-9a-f]{32}$/);
   });
   it("takes one while there's one left", async () => {
     expect((await Promise.all(each(9, () => take(far(env.DB), "code:tries-3", 4, now)))).filter(Boolean)).toHaveLength(4);

@@ -22,6 +22,7 @@ const SHOP_HOW: Record<Exclude<ShopBadgeId, "health">, Key> = {
   goods: "shopHowGoods",
   photos: "shopHowPhotos",
   stars: "shopHowStars",
+  quick: "shopHowQuick",
   regulars: "shopHowRegulars",
   years: "shopHowYears",
 };

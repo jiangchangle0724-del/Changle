@@ -6,6 +6,7 @@ import type { NightView, SeatView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { Art } from "../../ui/Art";
 import { canShare } from "../share";
+import { AddHere } from "./AddHere";
 import { nightAwards, nightLength } from "./nightAwards";
 import { Sitter } from "./Sitter";
 
@@ -80,6 +81,7 @@ export function NightSheet({ open, onClose, night, seats }: { open: boolean; onC
             </li>
           ))}
         </ul>
+        <AddHere seats={seats} />
         <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => void send()} disabled={busy}>
           {canShare() ? <Share2 size={19} aria-hidden="true" /> : <Download size={19} aria-hidden="true" />}
           {canShare() ? (zh ? "发战绩图" : "Share the picture") : zh ? "存战绩图" : "Save the picture"}

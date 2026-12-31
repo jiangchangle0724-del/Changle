@@ -281,6 +281,7 @@
   font-weight: 800;
   text-align: center;
   text-shadow: var(--breath);
+  text-wrap: balance;
   pointer-events: none;
 }
 .dg-skip {

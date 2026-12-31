@@ -7,7 +7,7 @@
 // These are the words a buyer's pages use (the merchant's pages use some too); the ones only the
 // merchant's pages use come with those pages (src/client/i18n-my.ts), so a buyer never downloads
 // them.
-import { slotText, weekdayOf } from "../engine/slots";
+import { clockOf, slotText, spanOf, timeText, weekdayOf } from "../engine/slots";
 import { roundedCount } from "../engine/hot";
 import { amountIn, unitNames } from "../engine/label";
 import { weighed, type OrderStatus, type Unit } from "../engine/types";
@@ -22,7 +22,9 @@ import type { LINE_STRINGS } from "./i18n-line";
 import type { PRESENT_STRINGS } from "./i18n-present";
 import type { PARTY_STRINGS } from "./i18n-party";
 import type { REFER_STRINGS } from "./i18n-refer";
+import type { FILE_STRINGS } from "./i18n-file";
 import type { MOMENT_STRINGS } from "./i18n-moments";
+import type { SHORT_STRINGS } from "./i18n-short";
 import type { MAKE_STRINGS } from "./i18n-make";
 import type { RUN_STRINGS } from "./i18n-run";
 import type { SCREEN_STRINGS } from "./i18n-screen";
@@ -62,8 +64,9 @@ const STRINGS = {
   privacyTitle: { zh: "隐私说明", en: "Privacy" },
   privacyCount: { zh: "我们统计页面浏览、搜索次数和结果数、加购物车、结算、下单（商品金额向下取整到十元）、收藏店铺、分享、播放开店视频和点击开店，还有首页「为你推荐」最前面的商品、「类似商品」里推广的商品被看到和点开几次。我们还记录随机生成的设备和会话编号、城市、语言和访问来源。", en: "We count page views, searches and result counts, cart additions, checkouts, orders (goods rounded down to $10), saved shops, shares, video plays and taps to open a shop, and how often the goods at the front of For you on home, and the promoted ones under a similar good, are seen and opened. We also record random device and session IDs, city, language and how you arrived." },
   privacyOrders: { zh: "搜索词与访问记录分开保存 30 天，不向任何人显示谁搜过什么。疑似电话号码、邮箱、地址或订单码的词一律不保存，不写入地址栏或最近搜索，也不发给 Claude。其他词可能交给 Claude 查找近义词，至少有 5 台设备搜过才会列在增长报告里。过滤可能遗漏，请勿搜索个人信息。订单、预约和排队取号会另行保留你填写的内容，方便店家交货和叫你。登录下单时，订单还会记着是哪个 changle.ca 账号下的，换了手机才找得到；店家看不到这个账号。", en: "We keep search terms separately from visits for 30 days. We never show anyone who searched for what. We never save terms that look like phone numbers, email addresses, street addresses or order codes, put them in the address bar or recent searches, or send them to Claude. We may send other terms to Claude for synonyms. Only terms searched on at least 5 devices appear in growth reports. The filter can miss details, so keep personal information out of searches. Orders, bookings and numbers in a line separately keep what you enter, so the shop can deliver or call you. An order placed while signed in also keeps which changle.ca account it's from, so you can find it on another phone. The shop doesn't see that account." },
-  privacySeen: { zh: "你最近看过的商品只记在这台手机上，留一个月，在「我的」里随时可以清除。打开「我的」时，我们查一下它们现在的价钱和有没有货，不记是谁查的。", en: "The items you viewed are remembered on this phone alone, for a month, and you can clear them in Me at any time. When you open Me, we look up what they cost now and whether they're in stock, and don't note who asked." },
-  privacyPhotos: { zh: "新上传的售后照片仅供凭订单号和手机尾号验证的买家及有处理权限的本店成员查看。旧照片的原链接仍可访问。", en: "Only buyers verified by order code and the last four phone digits and shop members with handling rights can view new problem photos. Old photo links still work." },
+  privacySeen: { zh: "你最近看过的商品只记在这台手机上，留一个月，在「我的」里随时可以清除。打开「我的」时，我们查一下它们现在的价钱和有没有货，不记是谁查的。你下过的单，还有每家店最近一单里有什么，也存在这台手机上，下次可以照着再来一份。写到一半没发出去的（留言、评价、下单时填的），也只留在这台手机上，发出去就删，没发的两天后删。", en: "The items you viewed are remembered on this phone alone, for a month, and you can clear them in Me at any time. When you open Me, we look up what they cost now and whether they're in stock, and don't note who asked. Your orders, and what was in the latest one at each shop, are kept on this phone too, so you can have the same again. What you've started writing and haven't sent (a message, a review, what you fill in at checkout) stays on this phone alone, and is deleted once it's sent, or after two days." },
+  privacyOwn: { zh: "登录以后下的单，姓名、微信、地址、留言和照片只有下单的账号和那家店看得到。别人有订单号和电话后四位，只看得到单子到哪一步、买了什么。", en: "On an order placed while signed in, the name, WeChat, address, messages and photos are shown to that account and the shop alone. The code and the last four digits show anyone else only where it stands and what's in it." },
+  privacyPhotos: { zh: "售后照片只有买家和有处理权限的本店成员看得到。旧照片的原链接仍可访问。", en: "Only the buyer and shop members with handling rights can see problem photos. Old photo links still work." },
   privacyCustom: { zh: "定制时你发的图和留言，只有你和那家店看得到，也不会交给 AI。图片 13 个月后自动删除。", en: "The pictures and messages you send for something made to order are seen by you and that shop alone, and never go to an AI. Pictures are deleted after 13 months." },
   privacyTalk: { zh: "你和店家在订单上的留言和图片，只有你和那家店看得到，不翻译，也不会交给 AI。最后一句写下 180 天后，连图片一起自动删除。", en: "What you and a shop write and send each other on an order, pictures too, is seen by the two of you alone. It isn't translated and never goes to an AI, and all of it is deleted 180 days after the last message." },
   privacyDoor: { zh: "有的店只写大概位置。它的具体门牌只给确认过的客人看，写在他自己的票上，取完货或结束后就不再显示。门牌不翻译，不进搜索，也不会交给 AI。", en: "Some shops show only a rough area. Their exact address appears on the ticket of someone they've said yes to, until it's picked up or over. It's never translated, searched or sent to an AI." },
@@ -415,6 +418,10 @@ const STRINGS = {
   goodCopyLink: { zh: "复制链接", en: "Copy link" },
   // ---------- a good, a group buy or a shop as a picture to send on (T166, T167, ui/ShareSheet.tsx, ui/flyers.ts) ----------
   shareTitle: { zh: "分享给朋友", en: "Share with a friend" },
+  // (friends on changle.ca, by their faces: ui/ToFriends.tsx)
+  toFriends: { zh: "点一下，发给好友", en: "Tap a friend to send it" },
+  toFriendsSent: { zh: "发了", en: "Sent" },
+  toFriendsAgain: { zh: "再点一次", en: "Try again" },
   picHold: { zh: "长按图片，发给朋友或存到手机", en: "Press and hold the picture to send or save it" },
   picBusy: { zh: "正在画图", en: "Drawing the picture" },
   picOf: { zh: "{name}的分享图", en: "A picture of {name} to share" },
@@ -475,6 +482,9 @@ const STRINGS = {
   againPriceReview: { zh: "价格变了，请再看一眼", en: "Prices changed. Review again" },
   againReplace: { zh: "替换购物车", en: "Replace cart" },
   againAdded: { zh: "已加入购物车", en: "Added to cart" },
+  // (T187: over a shop's goods, for whoever has ordered there before)
+  lastTime: { zh: "照上次的来一份", en: "Same as last time" },
+  lastGone: { zh: "{names}没有了", en: "{names}: not available" },
   againReplaced: { zh: "已替换购物车", en: "Cart replaced" },
   againRoom: { zh: "还能加 {add}，替换后共 {replace}", en: "Add up to {add}, or replace with {replace}" },
   againReview: { zh: "库存或价格有变，请再看一眼。", en: "Stock or prices changed. Please review the updates." },
@@ -855,6 +865,9 @@ const STRINGS = {
   note: { zh: "备注（选填）", en: "Note (optional)" },
   notePlaceholder: { zh: "有什么要交代商家的", en: "Anything the merchant should know" },
   payNow: { zh: "现在不用付钱。下单后按商家写的方式付款。", en: "Nothing to pay now. After ordering, pay the way the merchant says." },
+  mayStill: { zh: "付款前可以自己改、自己取消。", en: "Until it's paid for, you can change or cancel it yourself." },
+  mayStillGroup: { zh: "截单前、付款前，可以自己改、自己取消。", en: "Until it closes or is paid for, you can change or cancel it yourself." },
+  payNowPace: { zh: "现在不用付钱。{pace}，然后按商家写的方式付款。", en: "Nothing to pay now. {pace}; then pay the way they say." },
   place: { zh: "提交订单 · {m}", en: "Place order · {m}" },
   saveChange: { zh: "保存修改 · {m}", en: "Save changes · {m}" },
   placing: { zh: "正在提交", en: "Sending" },
@@ -888,6 +901,14 @@ const STRINGS = {
   // where an order is, at the top of its page (Order.tsx stageOf), and what changed while it was open
   stageWaitConfirm: { zh: "等商家确认", en: "Waiting for the shop" },
   stageWaitConfirmLine: { zh: "确认以后，这里会自己更新。", en: "This updates by itself once they confirm." },
+  // 一般多久确认 (T188: src/client/ui/pace.ts)
+  pace10: { zh: "一般 10 分钟内确认", en: "The shop usually confirms within 10 minutes" },
+  pace30: { zh: "一般半小时内确认", en: "The shop usually confirms within half an hour" },
+  pace60: { zh: "一般 1 小时内确认", en: "The shop usually confirms within an hour" },
+  pace180: { zh: "一般 3 小时内确认", en: "The shop usually confirms within 3 hours" },
+  pace720: { zh: "一般一天内确认", en: "The shop usually confirms within a day" },
+  paceBy: { zh: "{pace}，大约 {when} 前。确认以后，这里会自己更新。", en: "{pace}, so by about {when}. This updates by itself once they do." },
+  paceLate: { zh: "比平时久了一点，可以联系店家问问。确认以后，这里会自己更新。", en: "This is taking longer than usual: you can ask the shop. It updates by itself once they confirm." },
   stageWaitWeight: { zh: "先别转账，等店家称好", en: "Wait for the final weight before paying" },
   stageWeightReady: { zh: "称好了，请核对金额", en: "Weighed, check the amount" },
   checkWeightPayment: { zh: "商家在核对金额", en: "The shop is checking the amount" },
@@ -943,6 +964,24 @@ const STRINGS = {
   livePaid: { zh: "商家收到了你的付款", en: "The merchant got your payment" },
   liveArrived: { zh: "到货了！", en: "The goods are in!" },
   liveDone: { zh: "订单完成了", en: "Your order is done" },
+  liveShort: { zh: "店家改了这一单", en: "The shop changed your order" },
+  liveBack: { zh: "店家说钱退给你了", en: "The shop says it's given you your money back" },
+  shortTitle: { zh: "有东西没货了，店家改了这一单", en: "Something ran out, so the shop changed your order" },
+  shortNone: { zh: "没货了", en: "ran out" },
+  shortFewer: { zh: "只有 {q}（你点了 {was}）", en: "only {q} left (you ordered {was})" },
+  shortPut: { zh: "换成了 {name} × {q}", en: "Instead: {name} × {q}" },
+  shortNow: { zh: "现在一共 {m}，原来 {was}", en: "Now {m}, was {was}" },
+  shortGive: { zh: "你多付了 {m}，店家会退给你。", en: "You've paid {m} too much. The shop will give it back." },
+  shortGave: { zh: "你多付的 {m}，店家说已经退给你了。", en: "The shop says it's given back the {m} you paid too much." },
+  shortChip: { zh: "店家改过", en: "Changed by the shop" },
+  goneGive: { zh: "你付过的 {m}，店家会退给你。", en: "You paid {m}. The shop will give it back." },
+  goneGave: { zh: "你付过的 {m}，店家说已经退给你了。", en: "The shop says it's given back the {m} you paid." },
+  shortNot: { zh: "不想要了，取消这一单", en: "Cancel the order instead" },
+  ifOut: { zh: "万一有一样没货", en: "If something runs out" },
+  ifOutAsk: { zh: "先问我", en: "Ask me first" },
+  ifOutLeave: { zh: "去掉它", en: "Leave it out" },
+  ifOutAlike: { zh: "换差不多的", en: "Swap in something similar" },
+  ifOutNone: { zh: "整单不要了", en: "Cancel the order" },
   liveCancelled: { zh: "订单被取消了", en: "Your order was cancelled" },
   seq: { zh: "第 {n} 位", en: "No. {n}" },
   statusCancelled: { zh: "已取消", en: "Cancelled" },
@@ -950,6 +989,12 @@ const STRINGS = {
   tailLabel: { zh: "下单电话的后四位", en: "Last four digits of the phone number you ordered with" },
   tailWrong: { zh: "订单号或电话后四位不对。", en: "The code or the last four digits don't match." },
   tailLocked: { zh: "试错太多次，这一单今天打不开了。明天再试，或者联系商家。", en: "Too many wrong tries: this order stays shut today. Try tomorrow, or ask the merchant." },
+  // 你的单，只认你的账号 (T174)
+  hiddenTitle: { zh: "是你的单吗？", en: "Is this your order?" },
+  hiddenWhy: { zh: "登录下单时的账号，就看得到姓名、地址和留言，也能改单和评价。", en: "Sign in to the account you ordered with to see its name, address and messages, and to change or review it." },
+  hiddenOther: { zh: "它是用另一个账号下的。登录那个账号，才看得到姓名、地址和留言，才能改单和评价。", en: "It was placed from another account. Sign in to that one to see its name, address and messages, and to change or review it." },
+  hiddenBusy: { zh: "这会儿查不到你登录的是哪个账号，等一下再打开。", en: "We can't check your sign-in just now. Open this again in a moment." },
+  hiddenGo: { zh: "登录", en: "Sign in" },
   payTitle: { zh: "付款", en: "To pay" },
   payMemo: { zh: "如果转账，请备注订单号", en: "For transfers, include your order number" },
   payWait: { zh: "有按重量卖的商品：等商家称重后告诉你实际金额再付。", en: "Something here is sold by weight: wait for the merchant to weigh it and tell you the amount." },
@@ -995,6 +1040,7 @@ const STRINGS = {
   bGoods: { zh: "陈列", en: "On the shelf" },
   bPhotos: { zh: "图文俱全", en: "All pictured" },
   bStars: { zh: "好评", en: "Top rated" },
+  bQuick: { zh: "回得快", en: "Quick to answer" },
   bRegulars: { zh: "回头客", en: "Regulars" },
   bYears: { zh: "老店", en: "Years open" },
   bShops: { zh: "探店", en: "Shops tried" },
@@ -1014,6 +1060,7 @@ const STRINGS = {
   bGoodsAt: { zh: "陈列 {n} 个单品", en: "{n} goods on the shelf" },
   bPhotosAt: { zh: "{n} 件都有图", en: "{n} goods, all pictured" },
   bStarsAt: { zh: "{n} 条评价 {stars} 星以上", en: "{stars}★ or more from {n} reviews" },
+  bQuickAt: { zh: "{n} 分钟内确认", en: "Answers within {n} minutes" },
   bRegularsAt: { zh: "{n} 位回头客", en: "{n} regulars" },
   bMonthsAt: { zh: "开店 {n} 个月", en: "{n} months open" },
   bYearsAt: { zh: "开店 {n} 年", en: "{n} year(s) open" },
@@ -1128,7 +1175,7 @@ const STRINGS = {
   myLink: { zh: "商家入口", en: "For merchants" },
 } as const;
 
-export type Key = keyof typeof STRINGS | keyof typeof REFER_STRINGS | keyof typeof MOMENT_STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS | keyof typeof SCREEN_STRINGS | keyof typeof TABLE_STRINGS | keyof typeof HALL_STRINGS | keyof typeof RUN_STRINGS | keyof typeof INSTALL_STRINGS | keyof typeof PASTE_STRINGS | keyof typeof GIVE_STRINGS | keyof typeof PARTY_STRINGS | keyof typeof LABEL_STRINGS | keyof typeof WRITE_STRINGS | keyof typeof CHAIN_STRINGS | keyof typeof OWE_STRINGS | keyof typeof BILL_STRINGS | keyof typeof COST_STRINGS | keyof typeof PREP_STRINGS | keyof typeof WEEK_STRINGS | keyof typeof TALK_STRINGS | keyof typeof PRESENT_STRINGS;
+export type Key = keyof typeof STRINGS | keyof typeof SHORT_STRINGS | keyof typeof REFER_STRINGS | keyof typeof FILE_STRINGS | keyof typeof MOMENT_STRINGS | keyof typeof MY_STRINGS | keyof typeof SELL_STRINGS | keyof typeof BOOK_STRINGS | keyof typeof LINE_STRINGS | keyof typeof CUSTOM_STRINGS | keyof typeof MAKE_STRINGS | keyof typeof SCREEN_STRINGS | keyof typeof TABLE_STRINGS | keyof typeof HALL_STRINGS | keyof typeof RUN_STRINGS | keyof typeof INSTALL_STRINGS | keyof typeof PASTE_STRINGS | keyof typeof GIVE_STRINGS | keyof typeof PARTY_STRINGS | keyof typeof LABEL_STRINGS | keyof typeof WRITE_STRINGS | keyof typeof CHAIN_STRINGS | keyof typeof OWE_STRINGS | keyof typeof BILL_STRINGS | keyof typeof COST_STRINGS | keyof typeof PREP_STRINGS | keyof typeof WEEK_STRINGS | keyof typeof TALK_STRINGS | keyof typeof PRESENT_STRINGS;
 type Line = { readonly zh: string; readonly en: string };
 const lines: Record<string, Line> = { ...STRINGS };
 /** The merchant's pages bring their own words (src/client/i18n-my.ts), and so do the 开店 page (src/client/i18n-sell.ts) and 在线预约's (src/client/i18n-book.ts), 排队等位's (src/client/i18n-line.ts), 送礼物's (src/client/i18n-present.ts) and 定制's (src/client/i18n-custom.ts, and i18n-make.ts for the shop's side), and 送货路线's (src/client/i18n-run.ts). */
@@ -1261,8 +1308,16 @@ export function packPrice(unit: Unit, written: string, from = false): string {
 }
 /** 已售: a count as a shop window rounds it (87, 300+, 1万+). */
 export const soldWords = (n: number): string => roundedCount(n, lang);
-/** 预约时间: a booked time, as the order and the merchant's list say it ("12月5日 周六 11:00–11:30"). */
-export const slotWords = (slot: { at: number; end: number }): string => slotText(slot, lang);
+// Times of day, in the reader's language (T186): "20:00", "8 pm", and never cut between the two.
+const oneLine = (time: string): string => time.replace(/ (?=[ap]m\b)/g, "\u00a0");
+/** A moment's time. `whole`: on a clock's own face, "8:00 pm". */
+export const clockText = (ms: number, whole = false): string => oneLine(clockOf(ms, lang, whole));
+/** From one to the other: "14:00–16:30", "2–4:30 pm". */
+export const clockSpan = (from: number, to: number): string => oneLine(spanOf(from, to, lang));
+/** So many minutes into a day; past its end, the next day's. */
+export const minuteText = (minutes: number, whole = false): string => oneLine(timeText(Math.floor(minutes / 60) % 24, minutes % 60, lang, whole));
+/** 预约时间: a booked time, as the order and the merchant's list say it ("12月5日 周六 11:00–11:30", "Sat Dec 5, 11–11:30 am"). */
+export const slotWords = (slot: { at: number; end: number }): string => oneLine(slotText(slot, lang));
 /** 预约时间, a day to pick at checkout: 今天 / 明天 / its weekday, and its date ("12月5日", "Dec 5"). */
 export function slotDayWords(day: string, today: string): { top: string; date: string } {
   const [, month, date] = day.split("-").map(Number);
@@ -1288,14 +1343,11 @@ export function dayText(ms: number): string {
   const d = new Date(ms - 7 * 3_600_000);
   return lang === "zh" ? `${d.getUTCMonth() + 1}月${d.getUTCDate()}日 ${WEEKDAYS.zh[d.getUTCDay()]}` : `${WEEKDAYS.en[d.getUTCDay()]}, ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
 }
-/** A moment, the same way: "11月18日 周三 20:00", "Wed, Nov 18, 20:00". */
-export function whenText(ms: number): string {
-  const d = new Date(ms - 7 * 3_600_000);
-  const time = `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
-  return lang === "zh" ? `${dayText(ms)} ${time}` : `${dayText(ms)}, ${time}`;
-}
-/** When somebody wrote: the hour alone today ("23:43"), else the day with it. */
-export const saidAt = (ms: number, now = Date.now()): string => (dayText(ms) === dayText(now) ? whenText(ms).slice(-5) : whenText(ms));
+const hourText = (ms: number): string => minuteText(Math.floor((ms - 7 * 3_600_000) / 60_000) % 1440);
+/** A moment, the same way: "11月18日 周三 20:00", "Wed, Nov 18, 8 pm". */
+export const whenText = (ms: number): string => (lang === "zh" ? `${dayText(ms)} ${hourText(ms)}` : `${dayText(ms)}, ${hourText(ms)}`);
+/** When somebody wrote: the hour alone today ("23:43", "11:43 pm"), else the day with it. */
+export const saidAt = (ms: number, now = Date.now()): string => (dayText(ms) === dayText(now) ? hourText(ms) : whenText(ms));
 /** How long is left: "2 天 3 小时", "45 分钟". */
 export function leftText(ms: number): string {
   const minutes = Math.max(1, Math.ceil(ms / 60_000));

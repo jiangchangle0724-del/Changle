@@ -5,7 +5,7 @@
 // common), then their names are weighed. Cheap on purpose: the publish step has 10 ms of CPU for
 // 800 events and more, so no similarity() (src/dedupe.ts, 13 to 16 µs a pair) for every pair.
 import { DAY_ONLY_IDS, TOURISM_BOARDS } from "./sources";
-import { onlyTown } from "./towns";
+import { doorOf, onlyTown } from "./towns";
 import type { PublicEvent } from "./types";
 
 /** Another source's listing of an event merged into it. */
@@ -40,6 +40,8 @@ const PLACE_STOP = new Set([
   "mountain", "cabaret", "nightclub", "ballroom", "brewing", "brewery", "taproom", "taphouse", "restaurant", "kitchen",
   "hotel", "casino", "conference", "convention", "coliseum", "forum", "art", "arts", "cultural", "museum", "market", "mall",
   "house", "company", "co", "city", "village", "hill", "island", "westminster", "abbotsford", "chilliwack", "for",
+  // (two boats: the Burrard Queen and the Queen of Diamonds)
+  "queen",
 ]);
 
 const isYear = (w: string) => w.length === 4 && /^20[23]\d$/.test(w);
@@ -84,6 +86,7 @@ interface Card {
 interface Words {
   title(c: Card): string[];
   place(c: Card): Place;
+  door(c: Card): string | null;
 }
 
 /** A word the two places' names share that few places have; or, with none, most of the shorter name. */
@@ -93,6 +96,15 @@ function samePlace(a: Place, b: Place): string | null {
   if (a.few.length || b.few.length || !a.all.length || !b.all.length) return null;
   const shared = a.all.filter((w) => b.all.includes(w));
   return shared.length / Math.min(a.all.length, b.all.length) >= 0.75 ? shared.join(" ") : null;
+}
+
+/**
+ * One street and number, whatever each calls the place (the Convention Centre's "East Building" and
+ * Showpass's "999 Canada Place", 26 December 2026). Says less than a name: a pier's boats share one too.
+ */
+function sameDoor(a: Card, b: Card, words: Words): string | null {
+  const door = words.door(a);
+  return door !== null && door === words.door(b) ? door : null;
 }
 
 /**
@@ -121,7 +133,9 @@ function sameEvent(a: Card, b: Card, words: Words): string | null {
   // the place first: it's what rules most pairs out, and the names' words are only worked out after
   // (between two sources, a town or a part of one is no place to go by: the West End's Polar Bear Swim is English Bay's)
   const somewhere = !!a.e.venue && !!b.e.venue && (one || !(words.place(a).town || words.place(b).town));
-  const place = somewhere ? samePlace(words.place(a), words.place(b)) : null;
+  const named = somewhere ? samePlace(words.place(a), words.place(b)) : null;
+  const door = somewhere && !named ? sameDoor(a, b, words) : null;
+  const place = named ?? door;
   if (!place && somewhere) return null;
   const [ta, tb] = [words.title(a), words.title(b)];
   const shared = ta.filter((w) => tb.includes(w));
@@ -137,6 +151,11 @@ function sameEvent(a: Card, b: Card, words: Words): string | null {
     const framed = long.every((w) => short.includes(w) || FRAMING.has(w));
     return samePl && shared.length >= 2 && overlap === 1 && framed ? `listed twice by ${a.source}: same time, same place, name ${shared.length}/${shorter}` : null;
   }
+  // two parties of one night at one place share the night's words ("NAZAARA NEW YEAR'S EVE 2027" and a boat's
+  // "New Year's Eve Boat Party", off the same pier): the names have to share more than those, two words by the
+  // street alone, or one be all in the other
+  const own = shared.filter((w) => !NIGHT_WORDS.has(w)).length;
+  if (place && own < (door ? 2 : 1) && !(overlap === 1 && (named || own))) return null;
   if (place && dayAndTime) return shared.length >= 2 && overlap >= 0.6 ? `same place ("${place}"), a day read and a time, name ${shared.length}/${shorter}` : null;
   if (place) {
     // the same place: most of the shorter name's words in the other's
@@ -146,12 +165,14 @@ function sameEvent(a: Card, b: Card, words: Words): string | null {
   }
   // no place in common to go by (one online, one with no place): the same time and nearly the same name,
   // and one that says more than what day it is (every "New Year's Eve Party" of a town isn't one)
-  if (!somewhere && minutes === 0 && shared.length >= 2 && overlap >= 0.8 && shared.filter((w) => !NIGHT_WORDS.has(w)).length >= 2) return `same time, name ${shared.length}/${shorter}, no place to compare`;
+  if (!somewhere && minutes === 0 && shared.length >= 2 && overlap >= 0.8 && own >= 2) return `same time, name ${shared.length}/${shorter}, no place to compare`;
   return null;
 }
 
 /** It says a place to go to, not only a town. */
 const placed = (e: PublicEvent) => !!e.venue && !onlyTown(e.venue);
+/** The place's name is only its street ("999 Canada Place"). */
+const onlyStreet = (e: PublicEvent) => !!e.venue && doorOf(e.venue) !== null && doorOf(e.venue) === doorOf(e.address);
 
 /** What a concert or a club night is: its kind, and the words that only say what kind of night it is. */
 const NIGHT_KINDS = new Set(["concerts", "nightlife"]);
@@ -175,7 +196,7 @@ function musicNight(a: Card, b: Card, words: Words): string | null {
   if (!NIGHT_KINDS.has(a.e.category ?? "") || !NIGHT_KINDS.has(b.e.category ?? "")) return null;
   const minutes = Math.abs(a.ms - b.ms) / 60_000;
   if (minutes > 90 || (a.e.area && b.e.area && a.e.area !== b.e.area)) return null;
-  const place = a.e.venue && b.e.venue ? samePlace(words.place(a), words.place(b)) : null;
+  const place = a.e.venue && b.e.venue ? (samePlace(words.place(a), words.place(b)) ?? sameDoor(a, b, words)) : null;
   if (!place) return null;
   const tb = words.title(b);
   const word = words.title(a).find((w) => tb.includes(w) && !NIGHT_WORDS.has(w) && !/^\d+$/.test(w));
@@ -200,6 +221,7 @@ export function mergeDuplicates(events: PublicEvent[]): { events: PublicEvent[];
   }));
   const titles = new Map<string, string[]>();
   const places = new Map<string, Place>();
+  const doors = new Map<string, string | null>();
   const words: Words = {
     title(c) {
       let t = titles.get(c.e.title);
@@ -214,6 +236,12 @@ export function mergeDuplicates(events: PublicEvent[]): { events: PublicEvent[];
         places.set(venue, (p = { few: all.filter((w) => !PLACE_STOP.has(w)), all, town: onlyTown(venue) }));
       }
       return p;
+    },
+    door(c) {
+      const address = c.e.address ?? "";
+      let d = doors.get(address);
+      if (d === undefined) doors.set(address, (d = doorOf(address)));
+      return d;
     },
   };
   // blocking: by day, then by start time within it
@@ -334,6 +362,7 @@ export function mergeDuplicates(events: PublicEvent[]): { events: PublicEvent[];
         [keep.venue, keep.address, keep.area] = [o.venue, o.address, o.area ?? keep.area];
         if (o.lat !== undefined) [keep.lat, keep.lon] = [o.lat, o.lon];
       }
+      if (onlyStreet(keep) && placed(o) && !onlyStreet(o)) keep.venue = o.venue;
       keep.venue ??= o.venue;
       keep.address ??= o.address;
       keep.area ??= o.area;

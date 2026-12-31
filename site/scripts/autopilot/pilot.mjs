@@ -98,9 +98,24 @@ export async function sitters(code, count) {
   return () => all.forEach((ws) => ws.close());
 }
 
+/** A drink stands in front of everything until it's drunk. */
+const drinks = async (page) => {
+  const glass = page.getByRole("button", { name: /我喝了|做到了|完成了|I drank|Done it/ });
+  // (it fills for a moment before it can be pressed, and another may stand behind it)
+  for (let i = 0; i < 4 && (await glass.count()); i++) {
+    await glass.last().click({ timeout: 1500 }).catch(() => {});
+    await page.waitForTimeout(400);
+  }
+};
+
 /** The host puts a game on the table and starts it. */
 export async function start(host, game) {
-  await host.locator(".ui-tile", { hasText: game }).first().click({ timeout: 10_000 });
+  const tile = host.locator(".ui-tile", { hasText: game }).first();
+  // (the last game's sip can come once everybody is back at the table)
+  await tile.click({ timeout: 5000 }).catch(async () => {
+    await drinks(host);
+    await tile.click({ timeout: 10_000 });
+  });
   await host.waitForTimeout(900);
   // (the one that is on the table already only has 开始 on its card, or 再来一局)
   const this_ = host.getByRole("button", { name: /^就玩这个|^Let's play this/ });
@@ -122,9 +137,7 @@ export async function back(host) {
       await host.touchscreen.tap(shut.x, shut.y).catch(() => {});
       await host.waitForTimeout(500);
     }
-    // (a drink stands in front of everything until it's drunk)
-    const drink = host.getByRole("button", { name: /我喝了|做到了|完成了|I drank|Done it/ });
-    if (await drink.count()) await drink.last().click({ timeout: 1500 }).catch(() => {});
+    await drinks(host);
     await host.waitForTimeout(500);
     // (a glass on the forehead has the whole screen, 大厅 under it: its arrow first)
     const seen = await pressable(host).catch(() => []);
@@ -146,8 +159,8 @@ export async function back(host) {
 /* ---------------- looking and pressing ---------------- */
 
 /** What a finger could press right now: on top, in sight, switched on. */
-export const pressable = (page) =>
-  page.evaluate(() => {
+export const pressable = (page, { beside = false } = {}) =>
+  page.evaluate((beside) => {
     const W = innerWidth;
     const H = innerHeight;
     // (a sheet can lie on another one, and the one in front needn't be the last on the page: whichever a finger would touch)
@@ -156,7 +169,8 @@ export const pressable = (page) =>
       const at = [0.5, 0.2, 0.8].map((k) => document.elementFromPoint((Math.max(r.left, 0) + Math.min(r.right, W)) / 2, Math.max(r.top, 0) + (Math.min(r.bottom, H) - Math.max(r.top, 0)) * k));
       return r.height > 0 && at.some((hit) => hit && d.contains(hit));
     };
-    const dialog = [...document.querySelectorAll("dialog[open], [role=dialog], [role=alertdialog]")].reverse().find(front);
+    // (`beside`: what can be touched next to it as well)
+    const dialog = beside ? null : [...document.querySelectorAll("dialog[open], [role=dialog], [role=alertdialog]")].reverse().find(front);
     const out = [];
     for (const e of (dialog ?? document).querySelectorAll("button, a[href], [role=button], [role=radio], [role=tab], input, textarea, canvas")) {
       const r = e.getBoundingClientRect();
@@ -180,7 +194,7 @@ export const pressable = (page) =>
       });
     }
     return out;
-  });
+  }, beside);
 
 /** The ways out of a game, and what isn't the game: the sound, the camera, saving, sharing, signing in. */
 const NOT_THE_GAME = /大厅|退出|^Home|^Back to|Bring everyone|Share|Save|Download|Copy|Big screen|To the TV|Sign (in|up)|Settings|How to play|Rules|Mute|Sound|Camera|Mic|Record|Photo|中文|离开|结束这局|换个游戏|不玩了|关闭|English|^EN$|^中$|分享|存|下载|复制|投到电视|打赏|反馈|登录|注册|Leave|Exit|Close|设置|怎么玩|规则|静音|声音|相机|摄像|麦克风|录|拍照/;
@@ -233,27 +247,51 @@ export async function press(page, tried) {
   return `点「${t.text}」`;
 }
 
-/** What is wrong with a page as it stands: words that should never be read, a page wider than the screen, a button off its side. */
+/**
+ * What is wrong with a page as it stands: words that should never be read, a page wider than the screen, a button off its side,
+ * somebody's name cut by the screen's edge (on the big screen by any of the four) that is still there at the next look:
+ * who a penalty lands on is in the picture (tests/visual/tv-stamp.spec.ts). One that only passes, on its way in or out, is not.
+ */
 export const wrong = (page) =>
   page
-    .evaluate(() => {
-      const out = [];
-      const bad = /.{0,20}(这里出了点问题|Something went wrong|出错了|undefined|\bNaN\b|\[object).{0,20}/.exec(document.body.innerText);
-      if (bad) out.push(`says 「${bad[0]}」`);
-      const wide = document.documentElement.scrollWidth - innerWidth;
-      if (wide > 1) out.push(`${wide}px too wide`);
-      for (const e of document.querySelectorAll("button, h1, h2")) {
-        const r = e.getBoundingClientRect();
-        if (!r.width || !r.height || r.top > innerHeight || r.bottom < 0 || (r.left > -2 && r.right < innerWidth + 2)) continue;
-        if (getComputedStyle(e).visibility === "hidden" || e.closest("[aria-hidden=true], .lazy-susan")) continue;
+    .evaluate(
+      ([names, big]) => {
+        const out = [];
+        const bad = /.{0,20}(这里出了点问题|Something went wrong|出错了|undefined|\bNaN\b|\[object).{0,20}/.exec(document.body.innerText);
+        if (bad) out.push(`says 「${bad[0]}」`);
+        const wide = document.documentElement.scrollWidth - innerWidth;
+        if (wide > 1) out.push(`${wide}px too wide`);
         // (a row that scrolls sideways has more to the right)
-        let o = e.parentElement;
-        while (o && o !== document.body && getComputedStyle(o).overflowX === "visible") o = o.parentElement;
-        if (!o || o === document.body) out.push(`off the side: ${(e.innerText || e.getAttribute("aria-label") || e.className).slice(0, 24)}`);
-      }
-      return out.slice(0, 5);
+        const boxed = (e, by = /auto|scroll|hidden|clip/) => {
+          let o = e.parentElement;
+          while (o && o !== document.body && !by.test(getComputedStyle(o).overflowX)) o = o.parentElement;
+          return !!o && o !== document.body;
+        };
+        for (const e of document.querySelectorAll("button, h1, h2")) {
+          const r = e.getBoundingClientRect();
+          if (!r.width || !r.height || r.top > innerHeight || r.bottom < 0 || (r.left > -2 && r.right < innerWidth + 2)) continue;
+          if (getComputedStyle(e).visibility === "hidden" || e.closest("[aria-hidden=true], .lazy-susan")) continue;
+          if (!boxed(e)) out.push(`off the side: ${(e.innerText || e.getAttribute("aria-label") || e.className).slice(0, 24)}`);
+        }
+        const cut = [];
+        const words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        for (let n = words.nextNode(); n; n = words.nextNode()) {
+          const name = names.find((x) => n.data.includes(x));
+          const e = n.parentElement;
+          if (!name || e.closest("[aria-hidden=true], .lazy-susan") || e.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) === false) continue;
+          const r = e.getBoundingClientRect();
+          const out = r.left < -3 || r.right > innerWidth + 3 || (big && (r.top < -3 || r.bottom > innerHeight + 3));
+          if (out && r.width && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight && (big || !boxed(e, /auto|scroll/))) cut.push(`a name cut by the edge: ${name} at ${Math.round(r.left)},${Math.round(r.top)}`);
+        }
+        return { out: out.slice(0, 5), cut };
+      },
+      [[...NAMES, ...SITTERS], page.who === "TV"],
+    )
+    .then(({ out, cut }) => {
+      const still = cut.filter((x) => page.cut?.includes(x));
+      page.cut = cut;
+      return [...out, ...still].map((x) => `${page.who}: ${x}`);
     })
-    .then((all) => all.map((x) => `${page.who}: ${x}`))
     .catch(() => [`${page.who}: the page is gone`]);
 
 /** What a page says, to see whether anything happens on it. */

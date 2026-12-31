@@ -13,6 +13,7 @@ import type { ShopLook } from "./look";
 import type { PayWays } from "./pay";
 import type { PresentTo } from "./present";
 import type { PartyOf } from "./party";
+import type { IfOut, Short } from "./short";
 import type { Permits } from "./permits";
 import type { Multi } from "./multi";
 import type { Sale } from "./sale";
@@ -73,6 +74,8 @@ export interface Shop {
   notice?: Announcement | null;
   /** 休息几天 (T112, src/engine/away.ts): the days it's away, whenever they were, or none */
   away?: Away | null;
+  /** 一般多久确认 (T188, src/engine/answers.ts): how long the latest waited for its word, as its row keeps them; none yet: absent */
+  answers?: string;
 }
 
 export type OfferStatus = "draft" | "open" | "closed";
@@ -270,6 +273,10 @@ export interface Order {
   to?: PresentTo;
   /** 一起点 (T169, src/engine/party.ts): who had what of it, where several people filled it; absent for most */
   party?: PartyOf;
+  /** 有一样没货了 (T198, src/engine/short.ts): what its shop took off it since its buyer last changed it; absent for most */
+  short?: Short;
+  /** 万一没货 (T199): what they'd like then, where they said */
+  ifOut?: IfOut;
   /** 税和小费 (T73, src/engine/tax.ts): cents of GST and PST, and the tip; with the rates it was charged at. Absent: none */
   gst?: number;
   pst?: number;

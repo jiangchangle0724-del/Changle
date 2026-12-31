@@ -79,7 +79,7 @@ export function evOf(e: PublicEvent, lang: Lang, shared: Set<string>): Ev {
     ev.z = Math.round(e.lon * 1e5) / 1e5;
   }
   if (LIBRARY.test(e.id) || AT_A_LIBRARY.test(e.venue ?? "")) ev.lib = 1;
-  const q = e.tags.map((tag) => TAG[tag] ?? "").join("");
+  const q = e.tags.map((tag) => TAG[tag] ?? "").join("") + (e.online ? "w" : "");
   if (q) ev.q = q;
   return ev;
 }

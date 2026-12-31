@@ -103,8 +103,11 @@ export function farOf(e: Ev, w: Pick<World, "lang" | "me">): string {
 }
 
 const plain = (s: string) => s.toLowerCase().replace(/[\s.,]/g, "");
+/** On a screen, nowhere to go (a career talk by Zoom). */
+const isOnline = (e: Ev) => !!e.q?.includes("w");
 /** "Orpheum · 温哥华市": the place, then the area; the area alone when the place only names it ("Vancouver"). */
 export const placeOf = (e: Ev, lang: Lang) => {
+  if (isOnline(e)) return lang === "zh" ? "线上" : "Online";
   const place = e.v ?? e.d;
   const area = e.r ? AREA_LABEL[e.r] : null;
   return [place && !(area && plain(place) === plain(area[1])) ? place : null, area ? of(area, lang) : null].filter(Boolean).join(" · ");
@@ -396,7 +399,9 @@ export function eventHtml(e: Ev, day: string, w: World, h: 1 | 2): string {
       ? `<li class="fact"><a href="${esc(mapsLink(e))}" target="_blank" rel="noopener noreferrer">${I.PIN}<div><b>${esc(e.v ?? e.d!)}</b><small>${esc([far ? (zh ? `离你 ${far}` : `${far} away`) : "", venueIsStreet || !e.v ? "" : (e.d ?? ""), e.r ? of(AREA_LABEL[e.r], lang) : ""].filter(Boolean).join(" · ") || t("在地图上看", "See it on a map"))}</small></div><em>${t("怎么去", "Directions")}</em></a></li>`
       : town || e.r
         ? `<li class="fact">${I.PIN}<div><b>${esc(placeOf(e, lang))}</b><small>${t("具体地点见主办方的页面", "The exact place is on the organiser's page")}</small></div></li>`
-        : `<li class="fact">${I.PIN}<div><b>${t("地点见主办方的页面", "Place on the organiser's page")}</b></div></li>`) +
+        : isOnline(e)
+          ? `<li class="fact">${I.PIN}<div><b>${esc(placeOf(e, lang))}</b><small>${t("怎么参加见主办方的页面", "How to join is on the organiser's page")}</small></div></li>`
+          : `<li class="fact">${I.PIN}<div><b>${t("地点见主办方的页面", "Place on the organiser's page")}</b></div></li>`) +
     `<li class="fact">${I.TAG}<div><b class="${e.f ? "free-ink" : ""}">${esc(price || t("票价见主办方的页面", "Price on the organiser's page"))}</b><small>${esc([of(CATEGORY_LABEL[e.c ?? "social"], lang), e.l === "zh" ? t("中文活动", "In Chinese") : e.l === "both" ? t("中英双语", "Chinese and English") : ""].filter(Boolean).join(" · "))}</small></div></li>`;
   const also = (e.also ?? []).map(([name, url]) => (url ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(name)}</a>` : esc(name)));
   return (

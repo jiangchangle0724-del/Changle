@@ -1,6 +1,7 @@
 import { ImageDown, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import { Choice, Toggle } from "../../games/Setup";
+import { Clauses } from "../../home/wish/Clauses";
 import { haptic, sfx } from "../../lib/sfx";
 import { trackShare } from "../../lib/track";
 import { GLASS_IDS, GLASSES, LIMITS, type Awards, type Glass, type Pose } from "../../shared/topoff/rules";
@@ -15,7 +16,9 @@ export function Safety({ zh, pose, pillow = false }: { zh: boolean; pose: Pose; 
       <ShieldCheck aria-hidden="true" />
       <ul>
         {safety(pose, pillow).map((s) => (
-          <li key={s.en}>{s[zh ? "zh" : "en"]}</li>
+          <li key={s.en}>
+            <Clauses>{s[zh ? "zh" : "en"]}</Clauses>
+          </li>
         ))}
       </ul>
     </section>
@@ -25,7 +28,9 @@ export function Steps({ zh, pose }: { zh: boolean; pose: Pose }) {
   return (
     <ol className="tio-steps">
       {steps(pose, zh).map((s) => (
-        <li key={s}>{s}</li>
+        <li key={s}>
+          <Clauses>{s}</Clauses>
+        </li>
       ))}
     </ol>
   );

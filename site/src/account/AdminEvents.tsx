@@ -44,9 +44,11 @@ const tools: Record<string, T> = {
   "prompts-who": { zh: "我从来没有 · 谁干的", en: "Never Have I Ever · Who Did It" },
   // (你画我猜's drawings that are sent as links: party/draw/friend/send.ts)
   "draw-friend": { zh: "画给朋友猜", en: "Draw for a friend" },
+  // (would you like an account? account/ThirdTime.tsx)
+  third: { zh: "第三次来，问要不要注册", en: "Third visit: an account?" },
 };
 /** whose toy stands for it, where that isn't its own id */
-const toys: Record<string, string> = { "hide-today": "hide", "prompts-who": "bag-left" };
+const toys: Record<string, string> = { "hide-today": "hide", "prompts-who": "bag-left", third: "king" };
 const toy = (id: string) => toys[id] ?? id;
 /** What people do in a tool, in order. One that counts any of the three in the middle gets its steps shown (grow-C1-events.md). */
 const steps = {
@@ -78,9 +80,23 @@ const own: Record<string, Partial<Record<StepName, T>>> = {
     set: { zh: "画好一幅", en: "Drew one" },
     share: steps.share,
   },
+  third: {
+    open: { zh: "问了", en: "Asked" },
+    fill: { zh: "去注册了", en: "Went to sign up" },
+  },
 };
 /** The steps a tool on its own address counts ("<tool>-<step>", worker/tool.ts), in order. One that isn't here shows its id, last. */
 const inner: Record<string, T> = {
+  // 见山's rooms, as its front page has them
+  "jian-bazi": { zh: "进了命盘", en: "Opened the birth chart" },
+  "jian-bazi-done": { zh: "看到解读", en: "Got to its reading" },
+  "jian-coins": { zh: "进了问卦", en: "Opened the coins" },
+  "jian-coins-done": { zh: "问到一卦", en: "Got an answer" },
+  "jian-cards": { zh: "进了抽牌", en: "Opened the cards" },
+  "jian-cards-done": { zh: "牌翻开了", en: "Turned their cards" },
+  "jian-mirror": { zh: "进了照镜子", en: "Opened the mirror" },
+  "jian-mirror-done": { zh: "照完一面", en: "Got a result there" },
+  // and its mountain
   "jian-done": { zh: "画成了", en: "Mountain drawn" },
   "jian-hit": { zh: "一眼认出自己", en: "Knew their lines at once" },
   "jian-wrong": { zh: "第一次挑错", en: "Picked wrong the first time" },
@@ -88,8 +104,6 @@ const inner: Record<string, T> = {
   "jian-miss": { zh: "重写后还是挑错", en: "Picked wrong again" },
   "jian-claude": { zh: "让 Claude 写了", en: "Claude wrote" },
   "jian-poster": { zh: "做成一张图", en: "Made a picture" },
-  "jian-bazi": { zh: "打开八字", en: "Opened the birth chart" },
-  "jian-bazi-done": { zh: "看完八字", en: "Read it to the end" },
 };
 /** A step whose share tells more than its number: of it and this other one, how many were it. */
 const against: Record<string, string> = { "jian-hit": "jian-wrong" };

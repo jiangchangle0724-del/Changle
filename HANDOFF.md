@@ -14,7 +14,7 @@ Content files and local scripts: `site/README.md` (Chinese).
 | Address | Code | Runs on | Goes live |
 | --- | --- | --- | --- |
 | changle.ca: the party games (a game's card at `/g/<slug>`, the game at `/g/<slug>/play`), tables at `/t/<CODE>`, tools tab, accounts, big screen at `/tv`, DJ booth at `/dj` (addresses: `site/src/router.ts`) | `site/` (Vite, React, TypeScript) | Cloudflare Pages project `changle` | by itself when a PR touching `site/` is merged into `main` |
-| jian.changle.ca: 见山 · Worth the Climb (six questions draw a mountain, and a birth chart is read). Its code is private and not in this repository; here are only its card on the Tools tab (`site/src/tools/JianCard.tsx`), the way in for a member once the free ones from Claude there are used up, changle.ca/tools/jian (`site/src/tools/Jian.tsx`), and what the rooms server's `Tool` entrypoint does for it | not here | Worker `jian` | by hand, from its own project |
+| jian.changle.ca: 见山 · Worth the Climb (a birth chart read three ways, I Ching coins, tarot, personality tests, and a mountain drawn from six questions). Its code is private and not in this repository; here are only its card on the Tools tab (`site/src/tools/JianCard.tsx`), the way in for a member once the free ones from Claude there are used up, changle.ca/tools/jian (`site/src/tools/Jian.tsx`), and what the rooms server's `Tool` entrypoint does for it | not here | Worker `jian` | by hand, from its own project |
 | rooms.changle.ca: online tables, accounts, friends, chat, wishlist, avatar drawing, the owner's edits to the site's words (`/api/copy`, `src/shared/copy.ts`), and the mail other changle.ca Workers send (the `Mail` entrypoint, `site/worker/mail.ts`: service bindings only, no public address), and the few words from Claude and the counting a tool on its own address asks for (the `Tool` entrypoint, `site/worker/tool.ts`: the same, no public address; the Claude key, the month's cap and who is a member stay here, and a tool on another domain gets a day's pass for a member, not the account); an account deleted here, it tells 两清 (a service binding, `SPLIT`, to the `split` Worker's `Internal` entrypoint), which lets go of that account's receipt photos and ledgers | `site/worker/`, plus what it bundles from the site: `site/src/shared/` (game rules, protocol), `site/src/data/` (question banks) and `site/src/i18n.ts` | Cloudflare Worker `changle-rooms` (Durable Objects) | by itself on merge when any of those (or `site/package-lock.json`) change (Workers Builds) |
 | changle.ca/trip: 到此一游 | `games/been-there/` | Worker `been-there` | by itself on merge (Cloudflare Workers Builds) |
 | changle.ca/hide: 藏在人群里 · Hide in the Crowd | `games/hide-crowd/` | Worker `hide-crowd` (Durable Objects) | by itself on merge when `games/hide-crowd/*` changes, once Steve has connected it (`games/hide-crowd/README.md`) |
@@ -260,6 +260,19 @@ server asks there for its 22 cities too (玩什么 asks MET itself: `tools/event
 page with its own bar) has its own, `docs/briefs/price.md`, and reads photos of price tags through the rooms server
 (`site/worker/aiTag.ts`).
 
+**What somebody sees before the app is there.** A page people come to by a link has its first picture in its own HTML, so on a
+phone's slow data it stands there in a second and not in three or four; the app takes over in the same place. Most are drawn by
+nobody: `site/scripts/openingDrawn.ts` lists the addresses, and while the site is built Node draws each with the app's own
+components (`scripts/draw/page.ts`: any address the router knows, in either language, for a phone that keeps what you say it
+keeps). One more page: a line in `SPOTS`, its `finish: withDrawn(…)` in `postbuild.ts`, a line in
+`tests/visual/drawn.spec.ts`, which measures both pictures against each other. What goes by the hour, by the phone or by a
+measurement in the browser is written in by `OWN` there. Effects never run in Node: a component that reads the browser while it draws
+(and not in an effect) can only find what `page.ts` gives it; if it can't be drawn, the build says so (`NO FIRST PICTURE`), the page goes
+without, and that test fails. A page that only the server can fill (我的, a profile, a chat) has the app's own waiting shape
+(`PageLoading`) and, what counts for more, its files asked for beside the app's. An address with no line there gets `index.html`: nothing
+to see until the app is here (`data-away` keeps the home page's picture off it). The table, the TV, the wish jar, a friend's drawing, 一个人当裁判 and the games' cards have
+older ones of their own (`openings.ts`, `opening*.ts`, `cards.ts`).
+
 Every app on changle.ca shares one browser storage, sign-in included, so each says what its pages may
 load and run (a Content-Security-Policy). The site's is `site/scripts/csp.ts`, written into
 `dist/_headers` by the build: something new from outside (a picture, a sound, an API) is let in there,
@@ -267,6 +280,8 @@ and `node site/scripts/csp_check.mjs` opens every page and lists what was turned
 site writes its own in its build, with `site/scripts/headers.mjs` (`games/*/scripts`, `tools/suibian/scripts/build.mjs`);
 约时间, 温村好物, 玩什么 and MoneyLens set theirs in the Worker. Never load a script from another address without
 adding it there first.
+The site's own files (`/assets/`, `/art/`, sounds, models) don't carry that policy or a page's other headers: they are nobody's
+page, and over HTTP/3 it came along in full with every one of them (`site/public/_headers`, the rules after `/*`).
 
 Every server has the same guard at its door, `site/worker/guard.ts`: how often one network may ask, before
 a room is woken (`mayPass` with the `ratelimits` in its `wrangler.jsonc`; each `namespace_id` is used once
@@ -278,7 +293,9 @@ A few addresses of changle.ca lead nowhere, and a form or two has a box nobody s
 whoever goes there is written down in the back office (安全 → 陷阱), and their network is shut out of the
 servers for a while. A new page never takes one of those addresses (the test looks); a new form that writes
 to a server may have the box (`site/src/ui/BlankBox.tsx`). Somebody who can't sign in and shouldn't be shut
-out: 放行, in that list.
+out: 放行, in that list. 温村好物, 两清 and 玩什么 mind the same list (`site/worker/trapsTool.ts`, bound as
+`TRAPS`): such a network still looks at everything there, and does no more without a sign-in. A change to those
+shared files goes out for a tool with that tool's next deploy.
 
 The back office can be locked with a passkey (`site/worker/passkeys.ts`; the owner adds one in 后台 →
 安全): from then on a sign-in alone opens none of it, on any phone, till his face or fingerprint has,

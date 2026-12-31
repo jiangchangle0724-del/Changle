@@ -27,6 +27,7 @@
   color: var(--color-text-2);
   font-size: var(--text-sm);
   line-height: var(--leading);
+  text-wrap: balance;
 }
 .set-item .seg {
   background: var(--color-bg);
@@ -52,6 +53,7 @@
   font-size: var(--text-sm);
   font-weight: 500;
   line-height: 1.4;
+  text-wrap: balance;
 }
 .set-step {
   min-height: 56px;

@@ -8,6 +8,7 @@ import type { OrderPage } from "../../api";
 import { ISSUE_KINDS, ISSUE_PHOTOS_MAX, ISSUE_WORDS_MAX, type Issue, type IssueKind } from "../../engine/issue";
 import { ApiFail } from "../api";
 import { raiseIssue, uploadIssuePhoto } from "../api-order";
+import { useHalfway } from "../halfway";
 import { type Key, said, t, whenText } from "../i18n";
 import { IconCheck, Lines, money, Sheet } from "./common";
 import { PrivatePicture } from "./PrivatePicture";
@@ -93,7 +94,7 @@ export function IssuePanel({ page, code, tail, onPage }: { page: OrderPage; code
 function IssueSheet({ page, code, tail, onPage, onClose }: { page: OrderPage; code: string; tail: string; onPage: (page: OrderPage) => void; onClose: () => void }) {
   const [kind, setKind] = useState<IssueKind | null>(null);
   const [items, setItems] = useState<ReadonlySet<string>>(() => new Set());
-  const [words, setWords] = useState("");
+  const [words, setWords, sent] = useHalfway(`issue.${code}`, "");
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const [photos, setPhotos] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
@@ -106,7 +107,9 @@ function IssueSheet({ page, code, tail, onPage, onClose }: { page: OrderPage; co
     setBusy(true);
     setProblem(null);
     try {
-      onPage(await raiseIssue(code, tail, { kind, items: [...items], words, photos }));
+      const got = await raiseIssue(code, tail, { kind, items: [...items], words, photos });
+      sent();
+      onPage(got);
     } catch (e) {
       const why = e instanceof ApiFail ? e.code : "failed";
       setProblem(t(why === "issued" ? "issueDone" : why === "late" ? "issueLate" : why === "network" ? "netDown" : "failed"));

@@ -13,6 +13,7 @@ import type { WriteInput } from "../engine/write";
 import type { StampTerms } from "../engine/stamps";
 import type { Right } from "../engine/helpers";
 import type { GiftTerms } from "../engine/gifts";
+import type { LastOrder } from "../engine/again";
 import type { PayWays } from "../engine/pay";
 import type { XhsInput } from "../engine/xhs";
 import type { SeatWanted } from "../engine/seats";
@@ -409,8 +410,10 @@ export interface Mine {
   /** where it stood when last looked at (T78): its ticket is drawn at once, with no network too */
   card?: MineCard;
 }
+/** 示例店 (their addresses begin so): what a visitor did there is cleared away after a week (src/server/demo.ts). A phone lets go of it too, or it would go on asking for it, each a wrong try. */
+const cleared = (slug: string | undefined, since: number) => !!slug?.startsWith("demo-") && Date.now() - since > 7 * 86_400_000;
 export function myOrders(): Mine[] {
-  return readJson<Mine[]>("tuan.orders", []).filter((o) => o && typeof o.code === "string" && typeof o.tail === "string");
+  return readJson<Mine[]>("tuan.orders", []).filter((o) => o && typeof o.code === "string" && typeof o.tail === "string" && !cleared(o.card?.shop?.slug, o.at));
 }
 /** An order just placed, or opened: newest first, thirty at most. */
 export function rememberOrder(page: OrderPage, tail: string): void {
@@ -437,6 +440,36 @@ export function rememberOrder(page: OrderPage, tail: string): void {
   };
   const mine: Mine = { code: order.code, tail, offerId: offer.id, title: offer.title, shop: shop.name, at: order.createdAt, card };
   write("tuan.orders", JSON.stringify([mine, ...myOrders().filter((o) => o.code !== mine.code)].slice(0, 30)));
+  noteLast(page);
+}
+
+// ---------- 照上次的来一份 (T187, src/engine/again.ts): what was in the last order at each shop, on this phone alone ----------
+
+type LastAt = LastOrder & { slug: string };
+const LAST_KEPT = 20;
+const lastOrders = (): LastAt[] => readJson<LastAt[]>("tuan.last", []).filter((one) => one && typeof one.slug === "string" && typeof one.at === "number" && Array.isArray(one.lines));
+/** The latest one at its shop is kept, the shops ordered from latest first; one that's called off isn't. */
+function noteLast({ order, offer, shop, hidden }: OrderPage): void {
+  // (looked at by its code and four digits, and not known to be one's own: T174)
+  if (hidden) return;
+  const all = lastOrders();
+  const had = all.find((one) => one.slug === shop.slug);
+  if (had && had.code !== order.code && (had.at > order.createdAt || order.status === "cancelled")) return;
+  const rest = all.filter((one) => one.slug !== shop.slug);
+  const lines = order.lines.map(({ itemId, name, unit, qty, price }) => ({ itemId, name, unit, qty, price }));
+  const last: LastAt = { slug: shop.slug, code: order.code, offerId: offer.id, at: order.createdAt, done: order.picked, lines };
+  write("tuan.last", JSON.stringify((order.status === "cancelled" ? rest : [last, ...rest]).slice(0, LAST_KEPT)));
+}
+export function lastAt(slug: string): LastOrder | null {
+  const last = lastOrders().find((one) => one.slug === slug);
+  // (我的 looks at how each order stands: in their hands by now, though its own page wasn't opened since)
+  return last ? { ...last, done: last.done || !!myOrders().find((one) => one.code === last.code)?.card?.picked } : null;
+}
+/** An order from before this was kept: asked for once, for the next time its shop is looked at. */
+export async function recallLast(slug: string): Promise<void> {
+  if (lastAt(slug)) return;
+  const mine = myOrders().filter((one) => one.card?.shop.slug === slug && one.card.status !== "cancelled").sort((a, b) => b.at - a.at)[0];
+  if (mine) await getOrder(mine.code, mine.tail).then(noteLast, () => undefined);
 }
 /** The orders of the account signed in here that this phone hasn't got (placed from another one): kept with its own, newest first. True when there were any. */
 export function keepAccountOrders(orders: AccountOrders["orders"]): boolean {
@@ -506,6 +539,30 @@ function accountToken(): string {
  * own address, where the tests answer for the site.
  */
 export const accountServer = (): string => (/(^|\.)changle\.ca$/.test(location.hostname) ? "https://rooms.changle.ca" : "");
+
+/** A friend on changle.ca, as the site's own list has them (site/src/account/me/people.ts). `av`: their picture's number, 0 without one. */
+export type SiteFriend = { id: string; name: string; av: number };
+/** Whoever is signed in here: their friends on the site, whoever they last wrote with first. None signed out, or when it can't be asked: it's one more way to pass something on. */
+export async function siteFriends(): Promise<SiteFriend[]> {
+  const token = accountToken();
+  if (!token) return [];
+  try {
+    const res = await fetch(`${accountServer()}/api/friends`, { headers: { authorization: `Bearer ${token}` }, cache: "no-store" });
+    const { friends } = (await res.json()) as { friends?: SiteFriend[] };
+    return res.ok && Array.isArray(friends) ? friends : [];
+  } catch {
+    return [];
+  }
+}
+export const facePicture = ({ id, av }: SiteFriend): string | null => (av > 0 ? `${accountServer()}/api/avatar/${id}?v=${av}` : null);
+/** A message in the chat of two friends, from whoever is signed in here. */
+export async function tellFriend(id: string, body: string): Promise<boolean> {
+  try {
+    return (await fetch(`${accountServer()}/api/chat/${id}`, { method: "POST", headers: { authorization: `Bearer ${accountToken()}`, "content-type": "application/json" }, body: JSON.stringify({ body }) })).ok;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * No sign-in on this phone: Safari wipes a site's storage after a week away. The rooms server keeps
@@ -643,6 +700,12 @@ export function merchant<T>(path: string, fresh = false): Promise<T> {
   return request;
 }
 
+/**
+ * How a request says whose it is, about an order (or a booking, or what's made to order): the last four digits of the number
+ * it was placed with; and this phone's sign-in, if there is one, since an order placed from an account is that account's (T174).
+ */
+export const tailWords = (tail: string): Record<string, string> => ({ [TAIL_HEADER]: tail, ...(accountToken() ? { [ACCOUNT_HEADER]: accountToken() } : {}) });
+
 export async function ask<T>(path: string, init: { method?: "GET" | "POST"; body?: unknown; tail?: string; /** 送礼物: the key a gift's giver's phone made for it */ key?: string; signedIn?: boolean; /** with the buyer's own sign-in, if there is one */ account?: boolean; signal?: AbortSignal; kept?: () => void; /** the count of changes the page has already (`merchant`) */ since?: string } = {}): Promise<T> {
   // 示例店的商家后台 only looks: a change isn't even sent (the server would refuse it too)
   if (init.method === "POST" && init.signedIn && lookingAt()) throw new ApiFail("demo");
@@ -653,7 +716,7 @@ export async function ask<T>(path: string, init: { method?: "GET" | "POST"; body
       signal: init.signal,
       headers: {
         ...(init.body === undefined ? {} : { "content-type": "application/json" }),
-        ...(init.tail ? { [TAIL_HEADER]: init.tail } : {}),
+        ...(init.tail ? tailWords(init.tail) : {}),
         ...(init.key ? { [KEY_HEADER]: init.key } : {}),
         // (a merchant's own pages only: a buyer's sign-in goes in a header of its own)
         ...(init.signedIn ? { authorization: `Bearer ${session()}` } : {}),
@@ -807,7 +870,7 @@ export interface HeldBooking {
   card: BookingCard;
 }
 export const BOOKINGS_KEPT = 20;
-export const myBookings = (): HeldBooking[] => readJson<HeldBooking[]>("tuan.bookings", []).filter((one) => one && typeof one.code === "string" && typeof one.tail === "string" && typeof one.card?.at === "number");
+export const myBookings = (): HeldBooking[] => readJson<HeldBooking[]>("tuan.bookings", []).filter((one) => one && typeof one.code === "string" && typeof one.tail === "string" && typeof one.card?.at === "number" && !cleared(one.card.shop?.slug, one.card.end ?? one.card.at));
 export const bookingTail = (code: string): string | null => myBookings().find((one) => one.code === code)?.tail ?? null;
 export function keepBookings(cards: readonly BookingCard[]): void {
   const now = new Map(cards.map((card) => [card.code, card]));
@@ -862,7 +925,7 @@ export interface HeldCustom {
   card: CustomCard;
 }
 export const CUSTOMS_KEPT = 20;
-export const myCustoms = (): HeldCustom[] => readJson<HeldCustom[]>("tuan.customs", []).filter((one) => one && typeof one.code === "string" && typeof one.tail === "string" && typeof one.card?.day === "string");
+export const myCustoms = (): HeldCustom[] => readJson<HeldCustom[]>("tuan.customs", []).filter((one) => one && typeof one.code === "string" && typeof one.tail === "string" && typeof one.card?.day === "string" && !cleared(one.card.shop?.slug, Date.parse(one.card.day)));
 export const customTail = (code: string): string | null => myCustoms().find((one) => one.code === code)?.tail ?? null;
 export function keepCustoms(cards: readonly CustomCard[]): void {
   const now = new Map(cards.map((card) => [card.code, card]));

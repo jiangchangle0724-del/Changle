@@ -50,6 +50,9 @@ it("where and when it's picked up", () => {
   expect(places("取货点：Metrotown / Richmond Brighouse")).toEqual(["Metrotown | burnaby |  | ", "Richmond Brighouse | richmond |  | "]);
   // an area on one line, and where in it on another
   expect(places("Burnaby pickup Saturday 2-5pm\nPickup: Metrotown Burnaby")).toEqual(["Metrotown Burnaby | burnaby |  | Saturday 2-5pm"]);
+  // (what somebody does there, and no place)
+  expect(places("Strawberry daifuku $18\nMade the morning you pick up")).toEqual([]);
+  expect(places("Everything is ready for you to pick up at Metrotown, Saturday 2pm")).toEqual(["Metrotown | burnaby |  | Saturday 2pm"]);
   expect(places("周六列治文自取\n取货：8181 Cambie Rd, Richmond")).toEqual(["列治文 | richmond | 8181 Cambie Rd, Richmond | 周六"]);
   // (T164) each at its own time, under a heading, by what's near; what's said of when, by itself
   expect(places("自取：Coquitlam（1月4日 周一 17:30-19:00）；Surrey Central（1月5日 周二）")).toEqual(["Coquitlam | tri-cities |  | 1月4日 周一 17:30-19:00", "Surrey Central | surrey-delta |  | 1月5日 周二"]);

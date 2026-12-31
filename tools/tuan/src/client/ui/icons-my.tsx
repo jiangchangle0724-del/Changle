@@ -4,7 +4,7 @@ import { svg } from "./common";
 
 export const IconLink = () => svg(22, <path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1" />, 2);
 export const IconChat = () => svg(22, <path d="M6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4h0A2.5 2.5 0 0 1 4 13.5v-7A2.5 2.5 0 0 1 6.5 4zM8 8.5h8M8 12h5" />, 2);
-export const IconNote = () => svg(22, <path d="M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 8h8M8 12h8M8 16h5" />, 2);
+export const IconNote = ({ size = 22 }: { size?: number }) => svg(size, <path d="M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 8h8M8 12h8M8 16h5" />, 2);
 /** 发朋友圈: nine pictures */
 export const IconNine = () => svg(22, <path d="M4.500 4.500h3.500v3.500h-3.500zM10.250 4.500h3.500v3.500h-3.500zM16 4.500h3.500v3.500h-3.500zM4.500 10.250h3.500v3.500h-3.500zM10.250 10.250h3.500v3.500h-3.500zM16 10.250h3.500v3.500h-3.500zM4.500 16h3.500v3.500h-3.500zM10.250 16h3.500v3.500h-3.500zM16 16h3.500v3.500h-3.500z" />, 1.600);
 export const IconPoster = () => svg(22, <path d="M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3zM20 15.5l-4.5-4.5L6 20M9.5 8.5v0" />, 2);

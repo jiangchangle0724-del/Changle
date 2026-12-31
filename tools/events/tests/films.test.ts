@@ -41,6 +41,7 @@ describe("three words of the stage", () => {
   it("a panto is no mime, sketch comedy isn't drawn, burlesque isn't a strip show", () => {
     expect(stageWords("充满笑声的圣诞主题哑剧演出。", "Jack and the Beanstalk")).toBe("充满笑声的圣诞主题童话喜剧演出。");
     expect(stageWords("Kevin McDonald：即兴到素描喜剧工作坊", "From Improv to Sketch Comedy Workshop")).toBe("Kevin McDonald：即兴到短喜剧工作坊");
+    expect(stageWords("角色素描实验室：素描喜剧", "Character Sketch Lab: Sketch Comedy")).toBe("角色短剧实验室：短喜剧");
     expect(stageWords("跨年脱衣舞表演秀。", "The Cheesecake Burlesque Revue")).toBe("跨年艳舞表演秀。");
     expect(stageWords("街头哑剧。", "Mime in the Park")).toBe("街头哑剧。");
     expect(stageWords("咖啡馆素描与社交聚会", "Sketching at a café")).toBe("咖啡馆素描与社交聚会");

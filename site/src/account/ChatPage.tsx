@@ -13,7 +13,9 @@ import { Skeleton } from "../ui/Skeleton";
 import { useLastTable } from "../online/lastTable";
 import { Seated } from "../online/table/BackToTable";
 import { CALL_LASTS, callTo, tableIn } from "../shared/calls";
+import { linksIn, passedIn } from "../shared/passed";
 import { readSticker, stickerOf, type MoveId } from "../shared/toy";
+import { PassedOn } from "./PassedOn";
 import { TableCall } from "./TableCall";
 import { curtain, Sticker } from "./toy/Sticker";
 import { StickerTray } from "./toy/StickerTray";
@@ -311,6 +313,7 @@ export function ChatPage({ id, onBack }: { id: string; onBack: () => void }) {
               const endsRun = !next || next.from !== m.from || next.at - m.at > GAP || new Date(next.at).toDateString() !== new Date(m.at).toDateString();
               const startsRun = stamp || prev.from !== m.from;
               const emoji = bigEmoji(m.body);
+              const passed = passedIn(m.body);
               return (
                 <li key={m.k ?? m.id} data-mid={m.id} className={`chat-line ${mine ? "is-mine" : "is-theirs"} ${startsRun ? "starts" : ""} ${endsRun ? "ends" : ""}`}>
                   {stamp && (
@@ -323,13 +326,15 @@ export function ChatPage({ id, onBack }: { id: string; onBack: () => void }) {
                     <StickerLine body={m.body} lang={lang} fresh={m.fresh} />
                   ) : tableIn(m.body) ? (
                     <TableCall code={tableIn(m.body)!} at={m.at} mine={mine} name={me?.name ?? ""} lang={lang} />
+                  ) : passed ? (
+                    <PassedOn it={passed} lang={lang} />
                   ) : emoji ? (
                     <span className="bubble-emoji" title={clockOf(m.at, lang)}>
                       {m.body.trim()}
                     </span>
                   ) : (
                     <span className="bubble" title={clockOf(m.at, lang)}>
-                      {m.body}
+                      {linksIn(m.body).map((p, i) => (typeof p === "string" ? p : <a key={i} href={p.path}>{p.said}</a>))}
                     </span>
                   )}
                   {m.state === "failed" && (

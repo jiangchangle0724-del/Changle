@@ -820,7 +820,7 @@ export function CustomTicket({ code, fresh, lost, asked = false }: { code: strin
         />
 
         {/* (T100) they have it: how it turned out, with a picture of it if they like */}
-        <ReviewForm mine={page.review ?? null} may={page.mayReview === true} ask="reviewAskMade" asked={asked} send={async (review) => take(await reviewCustom(code, tail, review))} photo={(large, small, medium) => sendCustomShot(code, tail, large, small, medium)}>
+        <ReviewForm of={code} mine={page.review ?? null} may={page.mayReview === true} ask="reviewAskMade" asked={asked} send={async (review) => take(await reviewCustom(code, tail, review))} photo={(large, small, medium) => sendCustomShot(code, tail, large, small, medium)}>
           {page.review && (
             <ul class="reviews">
               <ReviewItem review={{ ...page.review, name: custom.name, goods: "" }} helpful="count" />
@@ -833,6 +833,7 @@ export function CustomTicket({ code, fresh, lost, asked = false }: { code: strin
             {t("talkTitle")}
           </h2>
           <Talk
+            code={code}
             notes={notes}
             mine="buyer"
             theirs={shop.name}

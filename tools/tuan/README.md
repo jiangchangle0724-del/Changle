@@ -75,6 +75,15 @@ the shop), and 我的 on any phone signed in to that account has its orders (`PO
 held before it signed in join them). An account deleted at changle.ca unties them (`Internal.accountGone`). Bookings, a
 place in a line, a table's code and custom orders ask nobody to sign in.
 
+**你的单，只认你的账号** (T174, 2026-12-26: `findMine` and `strangersPage`, `orders.sealed` from `0105_sealed.sql`). An order placed
+from an account is that account's, and on a phone signed in to it its page is as it always was. Its code and the last four
+digits alone, which the shop's people have too and a friend who picks it up may be given, show where it stands, what's in it,
+how it's paid and where it's picked up; not whose it is (王**, no WeChat, address or note) nor what the two of them wrote.
+Changing it, calling it off, writing on it, a review, a problem and its pictures are refused; 我到了 and 通知我 are for whoever
+comes for it. Such a page says why (`hidden`: nobody's signed in, somebody else is, or it can't be told just now) and offers the
+sign-in, which the site's own cookie may still have (`restoreSession`). An order placed with nobody signed in (the switch off, an example shop's, one a shop wrote down) opens whole
+by its code and digits, as ever. One whose account was deleted is nobody's: it shows no more than that to anyone.
+
 Every page is in Chinese and English, with a switch at the top right. A phone starts in the
 language it last chose here (`tuan.lang`); else in Chinese inside WeChat, whatever the phone's
 own language (group buys go round WeChat groups); else in the phone's language. What a merchant
@@ -288,7 +297,23 @@ the Worker before the app's, so it's drawn whole with the first frame; the other
 fetched once the phone has nothing else to do, so going on to them waits for nothing; those few people
 open (在线预约, 排队等位, 定制, a gift, a table's own page, the 开店 page), as a link to one is pressed. A good's
 own page is drawn by its group buy's (`OfferView`), so its script (`ui/GoodPage.tsx`) brings that one; a group
-buy's page and its checkout do without it (T158). The build (`scripts/build.mjs`) sorts out the rest:
+buy's page and its checkout do without it (T158).
+
+Checkout (`ui/Checkout.tsx`) is a script of its own too (T189): most of who opens a group buy's link in WeChat looks at
+the goods first, and what they wait for is 10 KB lighter without it. It's asked for as soon as the cart has something in
+it (and with the other usual pages, once the phone is idle), so it's there by the time 去结算 is tapped. An address that
+opens at checkout (`?go=checkout`, `?go=again`, `?change=`: `buyerScript`) brings both. With no network for it, checkout says so and can be
+asked for again. That takes an address of its own (`src/client/again.ts`, which every page and every sheet fetched later goes
+through; a rule in `design.test.mjs` sees to it): most browsers remember a script that failed, and don't ask for it twice while the page is open (Chrome until late
+in 2026). `checkout-upgrade.spec.ts` holds both pages to a weight.
+
+A page can also be older than the site (T196): left open in WeChat for a day, it asks for scripts by names that went with
+the last deploy, and no asking again brings them. So when a script won't come, `again.ts` looks whether the page's own
+is still there (`HEAD`); where it isn't, the page is opened again, at the address the tap was going to, 去结算 too.
+Once a minute at most (`tuan.renewed`), and never for what nobody has tapped yet. What was being written is kept
+(写到一半的, below), and the cart is. `renewed.spec.ts`.
+
+The build (`scripts/build.mjs`) sorts out the rest:
 
 - what several pages share goes in a few files, not a crumb for every pair of them (`GROUPS`);
 - the words are written in one list (`src/client/i18n.ts`) and each goes with the code that says it
@@ -491,6 +516,10 @@ from it and the `sold` it saw, so an order that comes in while they type comes o
   goods on one sheet, a number each, without the editor: from 今天 (有人等到货, and what's running low) and
   商品. What's sold out and waited for comes first. A save moves the list's revision on (`items.stock`), so an
   editor open elsewhere hears before it saves over it.
+* **一起涨价或降价** (T194, 2026-12-26; `src/engine/raise.ts`, `Raise` in `ui/Editor.tsx`), in the editor's one list of every price
+  and stock (一起改价钱和库存): all of them, or a part of the shop at a time, so many percent up or down, each worked out from the
+  price it has now and rounded the way that was written (`raised`: $22 in halves, $8.99 to another nine). A price typed by hand
+  stays as typed, the same percent again puts them back, and each row says what it was. Kept with the rest when the list's saved.
 * **每天早上自动补货** (`items.daily`, `0088_waits.sql`): a shop's own good that's made every morning is there
   again every morning, as much of it as ticked, whatever was left: the timer's first run of the day on
   Vancouver's clock (`fillDaily`). Sold out before then, its page says 今天的卖完了 and how much there is
@@ -525,8 +554,9 @@ from it and the `sold` it saw, so an order that comes in while they type comes o
   from the group and the pages. A card says only what the group
   buy's own page already shows: the order count is left out where the list of who's in is off.
   The search and the kinds of shop work on the phone, over what came.
-- **A buyer** signs in to nothing. An order opens with its 6-character code and the last four
-  digits of the phone number it was placed with (sent in the `x-tail` header). A wrong code and a
+- **A buyer** who isn't signed in opens an order with its 6-character code and the last four
+  digits of the phone number it was placed with (sent in the `x-tail` header; one placed from an
+  account opens whole only to that account: 你的单，只认你的账号, above). A wrong code and a
   wrong number get the same answer. While the group buy is open, and until the order is marked
   paid or handed over, the buyer can change or cancel it.
 - **A merchant** signs in with their changle.ca account (email code), right on the merchant's
@@ -616,7 +646,7 @@ carefully (`src/server/notify.ts`):
 | What | How many |
 | --- | --- |
 | Orders one network may send in a day | 300 |
-| Wrong tries at orders from one network in a day | 30 |
+| Wrong tries at orders from one network in a day (the same one again isn't another) | 30 |
 | Wrong tries at one order in a day, from anywhere (then it's locked until tomorrow) | 30 |
 | Sessions that turn out to be nobody's, from one network in a day | 60 |
 | Mails a day for the whole tool (the rooms server's allowance); for one group buy | 60; one every half hour |
@@ -638,6 +668,11 @@ one, and placing an order takes about seven.
 
 Vancouver time is UTC-7 all year: B.C. stopped changing its clocks on 8 March 2026.
 `src/engine/time.ts` has the offset once (the same rule as 约时间).
+
+A time of day is written as each language does (T186): "20:00" in Chinese, "8 pm" and "2–4:30 pm" in English, on the pages,
+in mail and on a phone's notifications. The engine asks which (`clockOf(ms, lang)`, `spanOf`, in `src/engine/slots.ts`); a page
+uses `clockText`, `clockSpan` and `minuteText` from `src/client/i18n.ts`, which know the reader's language and never let a line
+end between "8" and "pm". A clock's own face keeps its minutes ("8:00 pm"); an exported file has 24 hours in both.
 
 ## Run it
 
@@ -812,6 +847,25 @@ scrolls sideways.
   isn't there, nor one that's kept, which stands on the same page already. An example shop's says 示例, there and among the goods kept (`LookedGood.shop.demo`, which is also how the
   timer knows whose goods have no news).
 * A word at the foot of 我的 and of the carts stands over the tabs, not on them (`.page-tabs .toast-wrap`).
+
+## 照上次的来一份
+
+Somebody who has ordered at a shop finds that order over its goods, one tap from the cart (T187, 2026-12-26;
+`ui/LastTime.tsx`, `src/engine/again.ts`): on the shop's page, and in its next group buy, where last week's goods are known
+by their names. It says what was in it, what that comes to now (with 多件优惠 and 满减, as the bar under the page and
+checkout say it) and what of it can't be had.
+
+* It's there once the last order is over with: handed over, or three days old where nobody marked it (`OVER_AFTER`). Not in
+  the very group buy that order was in, nor while there's something in the cart as the page is opened, nor for a gift, a
+  shop on its days off or a page that's only looked at.
+* No more of a good than there is, in whole steps of it. A good that's gone, sold out, or sold by another unit now is named
+  under the strip. Where the shop has more goods than its page has at first and one wasn't found among them, nothing is
+  said to be gone, and the tap goes by way of 再来一单, which has the whole list.
+* The phone keeps what was in the latest order at each of twenty shops (`tuan.last`, written as the order's page is read;
+  the privacy page says so), so the strip is there from the first drawing and nothing moves. An order from before this is
+  asked for once, for the next time. The server knows nothing of it.
+* The bar under a shop's page takes the 满减 off its sum as well (`priceCart`, as the cart and checkout do). Until T187 it
+  said 已减 $5 under a sum that hadn't. A group buy's bar says 再买 $12 减 $5 too now, as a shop's has.
 
 ## 为你推荐
 
@@ -1405,7 +1459,27 @@ draws them). Nothing of them is kept: they're read off what the shop has done, s
 of date or bought. A shop has the ones it can earn (T105): 订单, 陈列 and 图文俱全 for one that sells
 goods, 接待 for one that takes bookings (a visit counts once it's over, booked or opened on the spot),
 定制 for one that makes to order (once collected). 销售额 adds up all three; 回头客 are the numbers
-that had anything there twice. An example hall's visits are made up, as its board is.
+that had anything there twice. 回得快 is how soon it answers (below), from ten answers on. An example hall's visits
+are made up, as its board is.
+
+## 一般多久确认
+
+How soon a shop answers, for whoever is about to order and whoever is waiting (T188, 2026-12-26;
+`src/engine/answers.ts`, `ui/pace.ts`), as an ETA is on Uber.
+
+* What counts is the shop's first word on an order or a booking that waits for one: confirmed, called off, marked paid or
+  handed over, from its page, a notification or many at once (`noteWaits` in the worker). Not what its buyer calls off,
+  nor what the shop wrote down itself. An order its buyer changed waits from the change.
+* Only 9 in the morning to 9 at night counts, Vancouver: an order placed at midnight and answered at breakfast was
+  answered at once.
+* The shop's row keeps the latest, in minutes (`shops.answers`, "12,5,40,"): one short write an answer, and nothing to add
+  up when a page is read. It says what two in three of the latest twenty took, in round amounts (10 minutes, half an hour,
+  an hour, three, a day), from five answers on. Slower than a day, it says nothing.
+* Said at checkout beside 现在不用付钱 (and until when it's still the buyer's to change or call off: `buyerMayChange`), with the shop's contact, and while an order or a booking waits: 「一般半小时内确认，
+  大约 15:20 前」, worked out from when it was placed. Past that it says it's taking longer and to ask the shop (an example
+  shop never does: nobody's there).
+* 回得快 has three levels: within an hour, half an hour, ten minutes. A shop that gets slow loses them. An example shop's
+  answers are made up, and stay as they are.
 
 ## 单子再多也不慢
 
@@ -1714,6 +1788,38 @@ both sides read (no more than the order came to): the money itself goes however 
 comes off what the order comes to (退款入账, below). The buyer's page shows the problem with its answer,
 and keeps itself up to date while it waits.
 
+## 有一样没货了
+
+Something in an order ran out after it was placed. Till 2026-12-26 all a shop could do was call the whole order off; a delivery
+app's shop takes the one good off, or puts something else in, and the rest goes ahead (T198; `src/engine/short.ts`,
+`ui/ShortSheet.tsx`, `migrations/0107_short.sql`).
+
+* **On the order's card** (under 更多 in a list) 缺货，改这一单 opens the order's goods: 没货了 on one, how much of it there still is
+  (counted by whole ones; what's weighed is there or it isn't), and 去掉 or 换成别的 out of the same list. What it comes to then is
+  said before it's sent, worked out by the same rules on the phone and on the server. An order that waited for its shop's word
+  is confirmed by it. With nothing left of it, it's an order to cancel, and the sheet says so. It's the right `cancel`, till it's
+  handed over; after that, what wasn't in it is 订单有问题.
+* **It only ever comes to less.** The 满减 and the code they had stay theirs (they did order enough), 多件优惠 goes by how many there
+  are now, delivery costs no more, and the taxes and the tip follow. What's put in is never dearer than what it stands in for:
+  its price is brought down to it (`shorten`).
+* **The shelf** moves with it. 店里也标成卖完 (on to begin with): there's no more of what came off, so nobody else can order it;
+  unticked, it's back on the shelf. A good that's so many for each day (每天最多做几份) isn't marked: that's a count of its own.
+  A list being edited meanwhile hears of it.
+* **Paid for already**: it stays paid, and what's too much is written down on the order till the shop says 退好了 (asked twice:
+  its buyer is told). Until then it's a part of its own among what's to be done on 订单 (有钱要退). The money goes however the shop
+  sends it. Marked paid anew, or not paid after all, there's nothing to give back. **An order that was paid for and is called
+  off** goes the same way, for all it came to (`calledOff`): the sheet that asks says so, and so do its buyer's page and phone.
+* **The buyer** sees what was changed right under where their order stands, with the shop's own line and what it came to before;
+  their phone is told, if it asked to be, and 我的 has 店家改过 on it. The shop has a text to send whoever's in WeChat (复制给客人).
+  It isn't what they ordered any more, so while it isn't paid they may cancel it, its list closed or not. If they change it
+  themselves, it's theirs again and nothing's said of it.
+* **万一有一样没货** (T199): with two goods or more, checkout asks what they'd like then: 先问我 (as it is when nobody says), 去掉它,
+  换差不多的, or 整单不要了 (`orders.if_out`). It's on the order's card, and the sheet opens with it said, and with 换成别的 chosen where
+  that's what they said. It's a wish and not a rule: nothing happens by itself.
+
+`POST /tuan/api/my/orders/<code>` with `{ do: "short", lines: [{ itemId, qty, put? }], words, out }`, `qty` how much there still is and
+`put` what goes in its place, and `{ do: "gaveback" }`. 订单动态 has both.
+
 ## 订单留言
 
 As a delivery app's order has a way to write to the other side (Steve's "继续", 2026-12-24, T144; `src/engine/talk.ts`,
@@ -1743,7 +1849,7 @@ the shop gave either.
   their order's page has 发转账截图给店家: the picture picked there is in the sheet as it opens, a tap from being sent. The phone
   makes them ready (`ui/photos.ts`: smaller, and nothing of where they were taken goes along). Each is kept before its message
   goes (`POST …/pictures`, in KV under `talk/`) and belongs to one order, its sender and one message (`order_pictures`). No
-  address opens one: the buyer asks with their order's last four, the shop's people with their sign-in (`ui/PrivatePicture.tsx`).
+  address opens one: the buyer asks with their order's last four (and as the account it's from), the shop's people with their sign-in (`ui/PrivatePicture.tsx`).
   The lists say [图片] and a notice says 发来了图片; neither shows it. They go with the messages, out of KV too, and one whose
   message was never sent goes the next day. Tapped, a picture opens over the whole page (`PhotoSheet` is drawn on `<body>`), and
   a private one is as tall as there's room for: a phone's screenshot is there to be read.
@@ -1881,7 +1987,38 @@ second thing an empty editor offers, after 加商品, a new group buy's and a sh
   name, knows the menu's own title and its parts (热菜, Soups), and leaves out the numbers that only count. Where there
   aren't as many prices as names it can't tell which is missing, so none is used and the sheet says so: a price short
   would otherwise put every other one on the wrong dish.
-- **What else it says** (`src/engine/terms.ts`), each a line with a tick: the group buy's name, when it closes (the next
+- **A price list that's a file** (T190, 2026-12-26): 选文件, or dropped on the box on a computer, here and on the 开店 page. Excel's
+  .xlsx, Word's .docx, a .csv in any of the characters Excel writes one in, and the web pages many a system calls .xls. It becomes
+  the text its rows would be if they had been copied (`src/engine/table-file.ts`: no library, a zip of XML files, `office.ts`; fetched
+  with its words, `ui/table-text.ts` and `i18n-file.ts`, once a file's been chosen), and goes on from there. Nothing of it is sent.
+  What's hidden in it stays hidden, a column, a row or a sheet. An old .xls, a scan, a picture, Numbers and a protected file each say
+  what to do instead.
+- **One that's a PDF** (T192, 2026-12-26): a price list saved from Excel, a menu printed from a page or laid out by a designer. A PDF
+  says where each letter goes and nothing else, so its rows are made again. `src/engine/pdf-file.ts` takes the file apart (its
+  objects, looked for rather than looked up, since the file's own table of them is often wrong), `pdf.ts` finds what's written on each
+  page and where (its fonts, turned pages, what's cut off by a window), and `pdf-rows.ts` puts it in rows: as a table, by the gaps no line
+  crosses; as a menu, one column of the page after the other; each photo's words together. It tries every way, and keeps the one
+  `readList` makes the most goods of. A price at the right of its column beside a `$` at the left of the next, a name that goes on
+  on a second line or is cut off by the next column, a kind in the middle of its rows, page numbers and a title said on every
+  page, `⻥` for `鱼`: each has a test in `tests/pdf-list.test.ts`. No library (the usual one is half a megabyte): 13 KB, fetched when a PDF is
+  chosen. Beside pdf.js on the 272 of Mozilla's own test files that have something to read, 216 say the same, and none stops it.
+  A long list is known by its first pages, and a page that doesn't say its columns goes on with the table before it.
+  Where a font doesn't say what its letters are, nothing can be read, there or here.
+- **The photos in it** (T191, 2026-12-26) go to their goods, and from there are sent as the ones picked by hand are. Excel keeps one
+  floating over the cells, by the corners it's held at (it belongs to the row its middle is in), or in a cell, which it and WPS
+  each write in their own way (`src/engine/table-pictures.ts`); Word's are in its table's cells or between its lines, over their goods or
+  under them; a PDF's are beside their words or over them, all to the same side (`marked` in `pdf-rows.ts`), and come out as the JPEG they
+  were or as a .bmp (`pdf-pictures.ts`). In the text one is 〔3〕, where it stands: `readTable` and `withPictures` give a good its number,
+  and one that's nobody's, a logo, isn't kept. One in a hidden column stays hidden; one that would be blurry is said to be. On the 开店
+  page they're in the shop it would be, and wait on that phone with the list (`keepPictures` in `src/client/list.ts`).
+- **Which column is which** (`readTable`, `COLUMNS` in `paste.ts`): by its heading, in either language, or by what's in it where
+  there's none. The heading may stand under a title; a line across the table, a kind said once, or the heading over the names
+  (`热菜 | 价格`) is a part of the shop; sizes may each have a column, also under one `价格`; two lists side by side are read one after the
+  other. What it cost the shop (进价, 批发价, `Cost per item`) is never taken for a price where there's another, and the sheet says it was left
+  out. A list of who ordered what is no list of goods. It knows the files Shopify, Square and WooCommerce write: options on rows of
+  their own, a sale price beside the regular one, pictures' rows, and fifty columns nobody reads (`bareRows`).
+- **What else it says** (`src/engine/terms.ts`), each a line with a tick: the group buy's name (on a line of its own, or in the
+  brackets most lists start with: `【周末家常菜】周六自提`), when it closes (the next
   such day in Vancouver; the time that stands by the word), pickup places with their area and hours, what bringing it
   costs, area by area where the list says so. A home kitchen's street and number goes where only confirmed customers
   read it (门牌, T111), not on the public page. A page that has places already is offered them unticked.
@@ -1963,6 +2100,16 @@ Every settings page of the back office does the same with a change until it's sa
 save. A change is kept on this phone as it's made and is back when the page is opened again (上次改的还没保存), unless
 the shop has changed since: a plan is one thing (`useEdits`), 装修店铺 goes field by field (`LeftFields`). A tap on a
 link to another page is held and asked about (`useLeaving`): saved on the way, it goes on to where it was going.
+
+## 写到一半的
+
+What somebody is writing is on their phone till it's sent (T197, `src/client/halfway.ts`): checkout as a whole (who, where, a
+note, a gift's card), a message on an order or on something made to order, a review with its stars, a question about a good
+and an answer to one, a problem being told and the shop's answer, a price for something made to order, a booking, a gift
+being taken. A call, a stray tap beside the sheet, a page WeChat put away: opened again, the box has it. Sent, it's gone;
+left for two days, it goes by itself; twelve of them at most. Nothing of it is sent anywhere (the privacy page says so).
+What a shop writes down of somebody else, 记一单 with their name and number, is that tab's alone (`sessionStorage`), and the
+sheet says 上次写到一半的，还在 with 重新写 beside it. Pictures picked aren't kept. `halfway.spec.ts`.
 
 ## 定时开团和开团提醒
 
@@ -2126,6 +2273,11 @@ What came in a day, a week or a month at a time, as a shop admin's sales report 
   in one after another, a finger on them (tapped or slid) names one; pickup against delivery; the
   goods, each with a bar of its share of the best; and both as spreadsheets (`periodsCsv`,
   `goodsCsv`, the same rules as the orders' file).
+- **代收的税和小费** (T195, 2026-12-26; `Taxes`, `quartersOf`, `TaxPart`): what checkout put on top, which `sales` never
+  counts: GST, PST and tips over the stretch, in the sales file a column each, and by calendar quarter where the report goes by
+  month, as returns are filed (a quarter whose start isn't in the twelve months is left out). By the day of the order, cancelled ones
+  not in it, and money given back not taken off: the site only adds up, and the page says to ask an accountant. Nothing of it
+  shows at a shop that charges none.
 - **The way in**: a tile on the merchant's home for each shop.
 - **A shop that takes bookings** has what its tables came to there too (台面, above).
 
@@ -2241,6 +2393,11 @@ A shop's own people add helpers (Steve's "继续", 2026-12-10, as a shop admin's
   buyer does). Each change of them is told to everyone who runs the shop, at once on their phones and by mail with what
   buyers see now and whose account made it (`tellPaid`, `paidNotice`), six times a day at most: money sent to somebody
   else's account doesn't come back.
+- **A helper who manages the others gives only what they have** (T173, Steve's call, 2026-12-26: 「只能给别人自己有的权限」).
+  Each right of 管理店员's own goes both ways; one they haven't got stays as the owner left it, neither given nor taken
+  (`given`, the same on the page and in `moveHelper`), and nobody changes their own. Such a page says whose it is
+  (`HelpersPage.me`): the rights that aren't theirs are grey, 经理 reads 你有的都给, and their own row has no 权限.
+  Whoever runs the shop gives any. Two changes to one helper at once are one after the other (`changeHelper`).
 
 ## 店认人，不认邮箱
 
@@ -2441,7 +2598,7 @@ merchants (看看怎么开店) and the line under a shop's and a group buy's pag
   shop on a phone, before any sign-up: its goods (each a little picture of the phone's own until there's a photo), when it
   closes, where it's picked up (`ui/TryList.tsx`, by the rules of 把接龙搬过来, fetched when the box is touched). 就用这几样
   开店 goes on to the application and keeps the list on this phone for a month (`src/client/list.ts`): the ways to sell say
-  it's here, and the first empty editor opens with it, once by itself.
+  it's here, and the first empty editor opens with it, once by itself. A price list that's a file does the same (T190).
 - **Its own script and words**: `main.tsx` loads it only at `/tuan/sell`, with its words
   (`src/client/i18n-sell.ts`, checked by `tests/design.test.mjs` like the other two lists), so no
   other page downloads them.
@@ -2452,8 +2609,10 @@ merchants (看看怎么开店) and the line under a shop's and a group buy's pag
   film a piece at a time, which plain files can't answer, so those addresses go to the Worker
   (`run_worker_first`), which answers the piece asked for (`src/server/media.ts`: 206, a year in the
   phone's cache); the service worker leaves them alone. To change a film: film it again, then
-  `ffmpeg -i <film> -vf scale=720:1280,format=yuv420p -c:v libx264 -profile:v main -level 3.1 -preset veryfast -crf 25 -movflags +faststart -c:a aac -b:a 96k <name>.mp4`
-  and take its first picture from a frame that shows the tool.
+  `npm run demo -- small` (demo/README.md) makes the page's copies and the picture each shows until it's played.
+- **A post it made** (T185): under the films, the example kitchen's own nine pictures from 发朋友圈, in one
+  (`media/post-*.jpg`, fetched once it's near), with its code to scan. What comes with a shop starts with the five things
+  everybody asks about; the rest is behind 还有 6 样.
 - **For search and links sent on**: search engines may list it (and the sitemap does), its title and
   line are in both languages, and a link to it shows `/tuan/share/sell.jpg` (`src/client/share/`).
 - **发给开店的朋友** (T180, `ui/SellShare.tsx`, `openFlyer` in `ui/flyers.ts`): both pages for merchants, this one and the halls',

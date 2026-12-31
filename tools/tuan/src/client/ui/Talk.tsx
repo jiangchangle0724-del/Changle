@@ -5,6 +5,7 @@ import type { MyQuestion, MyReview } from "../../api";
 import { ANSWER_MAX } from "../../engine/questions";
 import { REPLY_MAX } from "../../engine/review";
 import { answerReview, ApiFail, getMyQuestions, getMyReviews, hideAnswer, moveQuestion } from "../api";
+import { useHalfway } from "../halfway";
 import { t, whenText } from "../i18n";
 import { Sheet, Skeleton } from "./common";
 import { ReviewItem } from "./Reviews";
@@ -92,14 +93,16 @@ const waits = (one: MyQuestion): boolean => !one.hidden && !one.answers.some((an
 /** One question on its shop's desk: the shop's answer to write or change; it or a buyer's answer hidden or shown. */
 function DeskQuestion({ question: one, onDone }: { question: MyQuestion; onDone: (got: { questions: MyQuestion[] }) => void }) {
   const ours = one.answers.find((answer) => answer.shop);
-  const [answer, setAnswer] = useState(ours?.words ?? "");
+  const [answer, setAnswer, sent] = useHalfway(`said.${one.id}`, ours?.words ?? "");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  async function send(move: () => Promise<{ questions: MyQuestion[] }>) {
+  async function send(move: () => Promise<{ questions: MyQuestion[] }>, what?: "answer") {
     setBusy(true);
     setFailed(false);
     try {
-      onDone(await move());
+      const got = await move();
+      if (what === "answer") sent();
+      onDone(got);
     } catch {
       setFailed(true);
     }
@@ -139,7 +142,7 @@ function DeskQuestion({ question: one, onDone }: { question: MyQuestion; onDone:
         <textarea name="answer" rows={2} maxLength={ANSWER_MAX} value={answer} onInput={(event) => setAnswer(event.currentTarget.value)} />
       </label>
       <div class="row">
-        <button type="button" class="btn btn-primary btn-sm" disabled={busy || answer.trim() === (ours?.words ?? "")} onClick={() => void send(() => moveQuestion(one.id, { answer }))}>
+        <button type="button" class="btn btn-primary btn-sm" disabled={busy || answer.trim() === (ours?.words ?? "")} onClick={() => void send(() => moveQuestion(one.id, { answer }), "answer")}>
           {t(ours ? "askChange" : "askAnswer")}
         </button>
         <button type="button" class="btn btn-quiet btn-sm" disabled={busy} onClick={() => void send(() => moveQuestion(one.id, { hidden: !one.hidden }))}>
@@ -157,14 +160,16 @@ function DeskQuestion({ question: one, onDone }: { question: MyQuestion; onDone:
 
 /** One review on its shop's desk: its answer to write or change; taken down or put back by the site's owner. */
 function DeskReview({ review, owner, onDone }: { review: MyReview; owner: boolean; onDone: (review: MyReview) => void }) {
-  const [reply, setReply] = useState(review.reply);
+  const [reply, setReply, sent] = useHalfway(`reply.${review.code}`, review.reply);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   async function send(move: { reply?: string; hidden?: boolean }) {
     setBusy(true);
     setFailed(false);
     try {
-      onDone(await answerReview(review.code, move));
+      const got = await answerReview(review.code, move);
+      if (move.reply !== undefined) sent();
+      onDone(got);
     } catch {
       setFailed(true);
     }

@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { BoardPage, BookingPage } from "../../src/api.ts";
+import { vancouverDay } from "../../src/engine/time.ts";
 import { SESSION } from "../accounts.ts";
 import { as, fits, phone, putAway, shopOnly, word } from "./help.ts";
 
@@ -48,6 +49,8 @@ async function noted(request: APIRequestContext, slug: string, minutes: number, 
   expect(sent.status(), await sent.text()).toBe(201);
   return ((await sent.json()) as { booking: { code: string } }).booking.code;
 }
+/** So many minutes ago was yesterday, and is on yesterday's board: there's nobody late today yet. */
+const wasYesterday = (minutes: number) => vancouverDay(Date.now() - minutes * 60_000) !== vancouverDay(Date.now());
 const boardOf = async (request: APIRequestContext, slug: string, query = "") => (await (await request.get(`/tuan/api/my/shops/${slug}/bookings${query}`, { headers: as(SESSION.leader) })).json()) as BoardPage;
 const tile = (page: Page, n: number) => page.locator(".board-room").first().locator(".board-tile").nth(n - 1);
 
@@ -243,6 +246,7 @@ test("whoever booked comes, whoever walks in gets a table, and a table's bill is
 });
 
 test("someone late, and a hall that says yes to each booking itself", async ({ browser, request }) => {
+  test.skip(wasYesterday(20), "a day's first twenty minutes");
   const slug = await hall(request, { ask: true });
   await noted(request, slug, -5, { name: "陈太", place: 2 });
   await noted(request, slug, -20, { name: "Kevin", place: 3 });

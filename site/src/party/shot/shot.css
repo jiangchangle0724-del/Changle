@@ -960,6 +960,10 @@
   .sh-way > .stand-line {
     display: none;
   }
+  /* (the picture has the left of the screen, not of the steps: it lay on them. styles/landscape.css) */
+  .sh-floor:has(> .side-picture) {
+    position: static;
+  }
   .sh-demo {
     max-width: none;
   }

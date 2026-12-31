@@ -9,13 +9,12 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { BookingCard, BookingNow } from "../../api";
 import { BASE } from "../../base";
-import { bookingClock, dayNow, dayOf, freeNow, openAt, soonest, spareNow, type BookingKind, type BookingPlan, type BookingUnit } from "../../engine/booking";
+import { dayNow, dayOf, freeNow, openAt, soonest, spareNow, type BookingKind, type BookingPlan, type BookingUnit } from "../../engine/booking";
 import { plainDollars } from "../../engine/money";
-import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { getBook, keepBookings, leaveSeats, LINE_MOVED, lookBookings, lookSeats, myBookings, numbersNow, seatsHere } from "../api";
 import { bookingAhead } from "../going";
-import { getLang, said, t } from "../i18n";
+import { clockSpan, clockText, getLang, said, t } from "../i18n";
 import { aboutText, longText, useClock, whenIn, whenShort } from "./clock";
 import { brandStyle, IconClock, IconNext } from "./common";
 import { StubDay } from "./Ticket";
@@ -98,7 +97,7 @@ export function BookCard({ slug, booking, now }: { slug: string; booking: Bookin
         </h2>
         <span class="book-hours">
           <IconClock size={16} />
-          {open.open ? (open.until - clock > 24 * 3_600_000 ? t("bookRound") : t("bookTill", { time: clockOf(open.until) })) : open.next !== null ? t("bookOpens", { when: whenIn(open.next, clock) }) : ""}
+          {open.open ? (open.until - clock > 24 * 3_600_000 ? t("bookRound") : t("bookTill", { time: clockText(open.until) })) : open.next !== null ? t("bookOpens", { when: whenIn(open.next, clock) }) : ""}
         </span>
       </div>
       <div class="panel book-panel">
@@ -133,7 +132,7 @@ export function BookCard({ slug, booking, now }: { slug: string; booking: Bookin
               {next.map((one) => (
                 <a key={one.at} class="slot book-time" href={`${book}?at=${one.at}&kind=${one.kind}`}>
                   {/* (00:30 tonight is still tonight there) */}
-                  {dayOf(plan, one.at) === dayNow(plan, clock) ? clockOf(one.at) : whenShort(one.at, clock)}
+                  {dayOf(plan, one.at) === dayNow(plan, clock) ? clockText(one.at) : whenShort(one.at, clock)}
                 </a>
               ))}
             </div>
@@ -241,7 +240,7 @@ export function MySeats() {
                   <strong class="mine-ticket-shop">{one.shop}</strong>
                 </span>
                 <span class="mine-ticket-what">
-                  {one.at === null ? t("seatAnyTime") : bookingClock(one.at, one.at + one.minutes * 60_000)} · {one.what}
+                  {one.at === null ? t("seatAnyTime") : clockSpan(one.at, one.at + one.minutes * 60_000)} · {one.what}
                 </span>
                 <span class="mine-ticket-end">
                   <span class={free.has(one.token) ? "chip chip-good" : "chip chip-new"}>{t(free.has(one.token) ? "seatFreeNow" : "seatStillFull")}</span>
@@ -276,7 +275,7 @@ function BookingTicket({ card, now }: { card: BookingCard; now: number }) {
           <strong class="mine-ticket-shop">{card.shop.name}</strong>
         </span>
         <span class="mine-ticket-what">
-          {bookingClock(card.at, card.end)} · {card.what}
+          {clockSpan(card.at, card.end)} · {card.what}
         </span>
         <span class="mine-ticket-end">
           <span class={card.status === "new" ? "chip chip-new" : "chip chip-good"}>{t(card.status === "new" ? "bkChipWait" : card.status === "here" ? "bkChipHere" : "bkChipOk")}</span>

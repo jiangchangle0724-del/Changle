@@ -580,6 +580,21 @@ function release() {
   spare = 0;
   stopListening();
 }
+/**
+ * Once the step of a sheet that has just closed is out of the history. (A step back asked for while that one is still under
+ * way is the same one on an iPhone: the page would stay where it was. Said late, or not at all: then without it.)
+ */
+export function afterSheets(then: () => void) {
+  if (!stepsBack) return then();
+  const go = () => {
+    clearTimeout(late);
+    removeEventListener("popstate", came);
+    then();
+  };
+  const came = () => setTimeout(() => stepsBack || go());
+  const late = setTimeout(go, 600);
+  addEventListener("popstate", came);
+}
 /** A sheet comes: it takes a step left behind, or adds its own (now, or once a step back has happened). */
 function opened(open: Open) {
   sheets.push(open);

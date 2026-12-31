@@ -1770,6 +1770,7 @@ li.is-ready .dm-roster-state {
   color: var(--color-text-2);
   font-size: var(--text-sm);
   line-height: var(--leading);
+  text-wrap: balance;
 }
 
 /* ---------- 朗读: how to read it, the words, the reader's card, the line over the words ---------- */
@@ -2005,6 +2006,7 @@ li.is-ready .dm-roster-state {
   color: var(--haze);
   font-size: var(--text-sm);
   line-height: var(--leading);
+  text-wrap: balance;
 }
 
 /* ---------- 台下送花、扔番茄、飘弹幕 (toss.tsx) ---------- */

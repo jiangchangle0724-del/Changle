@@ -44,7 +44,7 @@ test("a new shop's whole shelf from one paste: looked over, its photos picked at
   await expect(field(page, "paste-price-3-1")).toHaveValue("48");
   await expect(sheet).not.toContainText("小美");
   // what else it says is offered with a tick; the line that's neither is there to read
-  await expect(sheet.locator(".choice")).toHaveText(["送货：大温地区满 $60.00 起送 · 免运费"]);
+  await expect(sheet.locator(".choice")).toHaveText(["团名：周末小厨房", "送货：大温地区满 $60.00 起送 · 免运费"]);
   await sheet.getByText("没放进来的 1 行").click();
   await expect(sheet.getByText("【周末小厨房】周六自取🥟")).toBeVisible();
   await fits(page, "the goods read out of it");
@@ -98,6 +98,28 @@ test("a menu that's a picture: how its words get here, two columns matched up, a
     await expect(field(page, `paste-name-${at}`)).toHaveValue(name);
     await expect(field(page, `paste-price-${at}-0`)).toHaveValue(price);
   }
+});
+
+test("a list with its name in brackets names the group buy; when it closes and where it's had go with it, and no line is left over", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  const page = await phone(browser, { ...merchant, viewport: { width: 390, height: 844 } });
+  await page.goto(`/tuan/my/new/${slug}`);
+  await page.getByRole("button", { name: /群里有现成的接龙/ }).click();
+  const sheet = page.getByRole("dialog");
+  await field(page, "paste").fill("【周末家常菜】周六自提🥟\n1. 手工水饺 50个/袋 $22\n2. 糯米鸡 2个/份 $12\n周五晚8点截单，周六下午2-5点本拿比Metrotown自提");
+  await button(page, "看看这 2 样").click();
+  await expect(sheet.locator(".choice")).toHaveText(["团名：周末家常菜", /周五 20:00 截单/, /本拿比Metrotown.*周六下午2-5点/]);
+  await expect(sheet.locator(".paste-left")).toHaveCount(0);
+  await button(page, "加上这 2 样").click();
+  await expect(page.locator(".toast")).toHaveText("加好了 2 样，时间地点也填了，再看一眼就能保存");
+  // what was said of one step goes with it; the last one says what there is, and nothing of what there isn't
+  const next = page.locator(".dock").getByRole("button", { name: "下一步" });
+  await next.click();
+  await expect(page.locator(".toast")).toHaveCount(0, { timeout: 1500 });
+  await next.click();
+  await expect(page.locator(".row-btn").first()).toContainText("周末家常菜");
+  await expect(page.locator(".row-btn").nth(1).locator(".hint")).toHaveText("自提点 1 个");
+  await fits(page, "a pasted group buy, looked over");
 });
 
 test("the sheet closed by a slip is as it was when it's opened again", async ({ browser, request }) => {

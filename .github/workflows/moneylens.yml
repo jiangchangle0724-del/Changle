@@ -10,9 +10,9 @@ name: moneylens
 on:
   push:
     branches: [main]
-    paths: ["tools/moneylens/**", ".github/workflows/moneylens.yml"]
+    paths: ["tools/moneylens/**", ".github/workflows/moneylens.yml", "site/src/lib/still.ts", "site/src/lib/unstick.ts", "site/src/lib/ownScroll.ts"]
   pull_request:
-    paths: ["tools/moneylens/**", ".github/workflows/moneylens.yml"]
+    paths: ["tools/moneylens/**", ".github/workflows/moneylens.yml", "site/src/lib/still.ts", "site/src/lib/unstick.ts", "site/src/lib/ownScroll.ts"]
 
 # One run per change: a branch's pushes are checked through its pull request, and main after each
 # merge. A newer push to the same pull request stops the older run (HANDOFF.md, CI).

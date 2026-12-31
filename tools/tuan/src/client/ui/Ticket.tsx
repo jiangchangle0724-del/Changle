@@ -8,11 +8,11 @@ import { useEffect, useState } from "preact/hooks";
 import type { MineCard, OrderPage } from "../../api";
 import { BASE } from "../../base";
 import { mapUrl, whereTo } from "../../engine/place";
-import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
+import { fetched } from "../again";
 import { photoUrl } from "../api";
 import { orderGoing } from "../going";
-import { dayText, inWeChat, pickupStage, slotDayWords, t, type Key } from "../i18n";
+import { clockSpan, dayText, inWeChat, type Key, pickupStage, slotDayWords, t } from "../i18n";
 import { Copyable, CopyButton, IconCalendar, IconNext, IconPin, IconTalk, Lines, brandStyle, initial, money, svg } from "./common";
 import { QR_OPTIONS, qrPath } from "./qr";
 import { IconParcel, IconVan } from "./Slip";
@@ -36,7 +36,7 @@ export function StubDay({ day, now }: { day: string; now: number }) {
   );
 }
 
-const span = (slot: NonNullable<Booked>): string => `${clockOf(slot.at)}–${clockOf(slot.end)}`;
+const span = (slot: NonNullable<Booked>): string => clockSpan(slot.at, slot.end);
 
 /** Whose it is: the shop's logo (or its first character) on its color, its name; `end`, at the other end. */
 export function TicketHead({ name, logo, end }: { name: string; logo?: string | null; end?: ComponentChildren }) {
@@ -255,6 +255,7 @@ export function MineTicket({ card, now = Date.now() }: { card: MineCard; now?: n
           ) : (
             <span class={card.arrived || card.run ? "chip chip-good" : card.status === "new" ? "chip chip-new" : "chip"}>{standing(card)}</span>
           )}
+          {card.short && !card.told && <span class="chip chip-new">{t("shortChip")}</span>}
           {/* (on its way: how many doors are before theirs takes the room, and nobody asks for the code) */}
           {!card.run && <span class="code">{card.code}</span>}
         </span>
@@ -269,7 +270,7 @@ export function QrCode({ text, label }: { text: string; label: string }) {
   const [drawn, setDrawn] = useState<{ size: number; path: string } | null>(null);
   useEffect(() => {
     let live = true;
-    void import("uqr").then(({ encode }) => {
+    void fetched(() => import("uqr")).then(({ encode }) => {
       if (!live) return;
       const qr = encode(text, QR_OPTIONS);
       setDrawn({ size: qr.size, path: qrPath(qr.data) });

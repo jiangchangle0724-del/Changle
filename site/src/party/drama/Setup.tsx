@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { GROUPS } from "../../data/dramaKit";
 import { CSET_NAME } from "../../data/dramaClassicSets";
 import { readKind, RSET_NAME } from "../../data/dramaReadingKinds";
+import { Clauses } from "../../home/wish/Clauses";
 import type { T } from "../../i18n";
 import { reduced } from "../../lib/anim";
 import { haptic } from "../../lib/sfx";
@@ -124,7 +125,9 @@ function Poster({ b, on, lit = true, big, line, onLit, onPick }: { b: Bill; on: 
       <PosterCast b={b} on={on} />
       <span className="dm-bill-text">
         <strong>{zh ? b.title.zh : b.title.en}</strong>
-        <span>{zh ? (line ?? b.line).zh : (line ?? b.line).en}</span>
+        <span>
+          <Clauses>{zh ? (line ?? b.line).zh : (line ?? b.line).en}</Clauses>
+        </span>
       </span>
     </>
   );

@@ -33,6 +33,10 @@ const TEST_QUOTA = 300_000;
  */
 const TEST_READ_BUDGET = 20_000;
 
+/** A network the stand-in says is shut out; and what its door on the traps was told of since last asked (tests/rooms). */
+const OUT = "203.0.113.99";
+const traps = async (...shut: string[]) => (await (await fetch(`${API}/test/traps`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ shut }) })).json()) as { trap: string; ua: string }[];
+
 before(async () => {
   // (with the stand-in rooms server beside it, which says whose the test sessions are: tests/rooms)
   server = spawn("npx", ["wrangler", "dev", "-c", "wrangler.jsonc", "-c", "tests/rooms/wrangler.jsonc", "--port", String(PORT), "--ip", "127.0.0.1", "--var", "ALLOW_TEST_SETTINGS:1", "--var", `TEST_QUOTA:${TEST_QUOTA}`, "--var", "FAKE_READ:1", "--var", `TEST_READ_BUDGET:${TEST_READ_BUDGET}`, "--persist-to", kept], {
@@ -43,7 +47,7 @@ before(async () => {
   const until = Date.now() + 90_000;
   for (;;) {
     try {
-      if ((await fetch(`${API}/nothing`)).status === 404) return;
+      if ((await fetch(`${API}/nothing`)).status === 404) return void (await traps(OUT));
     } catch {
       // not up yet
     }
@@ -1604,4 +1608,27 @@ test("朋友自己留的邮箱: whose ledger it has to be, and who may", async (
   assert.equal((await call("GET", `/ledgers/${own.id}`, own.key)).status, 200);
   assert.equal((await call("PUT", `/me/ledgers/${own.id}`, own.key, { me: "s" }, amy.headers)).status, 200);
   assert.deepEqual((await askedOf(own.id, own.key)).data.from, null, "also when somebody of that very id comes back to it");
+});
+
+test("a network the site has shut out makes no ledger without a sign-in, and goes on with those it has; the box nobody sees makes none anywhere", async () => {
+  const make = (more: Record<string, string>, body: object = {}) => call<{ error?: string }>("POST", "/ledgers", newKey(), { id: newId(), name: "聚餐", currency: "CAD", members: three, ...body }, more);
+  const out = { "cf-connecting-ip": OUT };
+  const refused = await make(out);
+  assert.deepEqual([refused.status, refused.data.error], [429, "limit"]);
+  assert.equal((await make({ ...out, ...someone() })).status, 201);
+  const [id, key] = [newId(), newKey()];
+  assert.equal((await call("POST", "/ledgers", key, { id, name: "聚餐", currency: "CAD", members: three })).status, 201);
+  assert.equal((await call("GET", `/ledgers/${id}`, key, undefined, out)).status, 200);
+  assert.equal((await call("POST", `/ledgers/${id}/changes`, key, { changes: [expense("e1")] }, out)).status, 200);
+  // (a phone asking again for the one it has made already gets it)
+  assert.equal((await call("POST", "/ledgers", key, { id, name: "聚餐", currency: "CAD", members: three }, out)).status, 200);
+
+  await traps(OUT);
+  const robot = await make({ "user-agent": "HeadlessChrome/140" }, { subject: "Best SEO offers" });
+  assert.deepEqual([robot.status, robot.data.error], [400, "again"]);
+  // (as the page tells of it: the box and nothing else)
+  assert.equal((await call("POST", "/ledgers", null, { subject: "x" })).status, 400);
+  const told = await traps(OUT);
+  assert.deepEqual(told.map((one) => one.trap), ["ledger", "ledger"]);
+  assert.equal(told[0].ua, "HeadlessChrome/140");
 });

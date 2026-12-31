@@ -12,6 +12,7 @@ import { bagsOf } from "../../engine/party";
 import { askedOf, comesFor } from "../../engine/present";
 import { slotOf } from "../../engine/slots";
 import { dueOf, type PlaceTotal } from "../../engine/summary";
+import { fetched } from "../again";
 import { amountOf, slotWords, t, type Key } from "../i18n";
 import { Sheet, Stepper, useLang } from "./common";
 import { tick } from "./haptic";
@@ -159,7 +160,7 @@ export function LabelSheet({ page, place, onClose }: { page: MyOfferPage; place?
         printed={`${kind}/${gone}/${all}/${orders.map((order) => `${order.code}${order.rev}${order.paidAt ?? ""}`).join()}`}
         size={[Math.round(paper[0] * 150), Math.round(paper[1] * 150)]}
         paper={paper}
-        draw={async (n, fine) => (await import("./labels")).drawLabels({ kind, labels, page: n, used: gone, shop: page.shop.name, more: (left) => t("lbMore", { n: left }), fine })}
+        draw={async (n, fine) => (await fetched(() => import("./labels"))).drawLabels({ kind, labels, page: n, used: gone, shop: page.shop.name, more: (left) => t("lbMore", { n: left }), fine })}
       />
     </Sheet>
   );

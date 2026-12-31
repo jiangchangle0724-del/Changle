@@ -276,6 +276,12 @@ export function splitTitle(title: string): { name: string; place: string | null 
 /** A room of the building the posts are of, not a place of its own: Gateway Theatre's "Mainstage" and "Studio B". */
 const ROOM = /^(the )?((main|upper|lower|east|west|north|south) ?)?(stage|studios?|theatre|lobby|hall|ballroom|building|level|floor|gallery|auditorium|room|lounge|foyer)( [a-z\d]{1,3})?$/i;
 
+/** "999 Canada Place" → "canada place": the street without its number. */
+const street = (address: string) => address.split(",")[0].replace(/^\D{0,2}\d+[a-z]?\s+/i, "").trim().toLowerCase();
+
+/** It names a room of `home`: with no address of its own, or one on the same street (the Convention Centre's East Building). */
+const roomOf = (home: Place, said: string, address: string | null) => ROOM.test(said) && (!address || street(address) === street(home.address ?? ""));
+
 /**
  * The event a post makes: its page, its name, its picture, and when and where its words say. `home`:
  * a single place's posts (an attraction's), where an event is that names no place of its own.
@@ -298,7 +304,7 @@ export function eventOf(source: string, p: Post, r: Reading, city: string, home?
     timeTBD: false,
     status: "scheduled",
     place:
-      home && (!said || (ROOM.test(said) && !r.address))
+      home && (!said || roomOf(home, said, r.address))
         ? { ...home, name: said ? `${home.name} · ${said}` : home.name, address: r.address ?? home.address }
         : { name: said ?? r.address ?? city, address: r.address, city: r.city ?? city },
     online: false,

@@ -226,6 +226,8 @@ export async function fits(page: Page, where: string): Promise<void> {
       const target = el.matches('input[type="radio"], input[type="checkbox"]') ? (el.closest("label") ?? el) : el;
       const box = target.getBoundingClientRect();
       if (box.width === 0 && box.height === 0) continue;
+      // (a box nobody sees, on a form: there's nothing to tap)
+      if (el.tabIndex < 0 && el.closest('[aria-hidden="true"]')) continue;
       if (box.width < 43.5 || box.height < 43.5) small.push(`${name(el)} ${Math.round(box.width)}×${Math.round(box.height)}`);
     }
     const wide: string[] = [];

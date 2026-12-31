@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { HomeShop } from "../../api";
 import { BASE } from "../../base";
 import { getHome } from "../api";
-import { getLang, t, type Key } from "../i18n";
+import { getLang, minuteText, t, type Key } from "../i18n";
 import { lookHref } from "../look";
 import { IconCalendar, IconCheck, IconNext, Stars, svg, TopBar, useLang, useTitle } from "./common";
 import { SellFriend, SellShare } from "./SellShare";
@@ -39,6 +39,8 @@ interface Scene {
   shut?: true;
 }
 const on = (says: string): Table => ({ is: "on", says });
+/** A time of the evening's, in the reader's language; a ticket's number as it is. */
+const clock = (at: string, whole = false): string => (/:/.test(at) ? minuteText(Number(at.split(":")[0]) * 60 + Number(at.split(":")[1]), whole) : at);
 const FREE: Table = { is: "free" };
 const EVENING: Scene[] = [
   { at: "18:40", tables: [on("1:12"), on("0:35"), { is: "soon", says: "19:00" }, on("2:05"), FREE, on("0:18")], rings: true },
@@ -107,7 +109,7 @@ function Floor({ scene }: { scene: Scene }) {
         )}
       </g>
       <text class="hall-time" x="364" y="47" font-size="21">
-        {scene.at}
+        {clock(scene.at, true)}
       </text>
       {scene.tables.map((table, n) => (
         <g key={n} class="hall-table" data-is={table.is} data-game={n} transform={`translate(${SPOTS[n].join(" ")})`}>
@@ -145,7 +147,7 @@ function Floor({ scene }: { scene: Scene }) {
           </text>
           {table.says && (
             <text class="hall-says" x={WIDE - 14} y={HIGH - 15} font-size="16">
-              {table.says}
+              {table.is === "soon" ? clock(table.says) : table.says}
             </text>
           )}
         </g>
@@ -186,9 +188,9 @@ const CARDS: (() => ComponentChildren)[] = [
         {t("hlFree")}
       </p>
       <p class="eve-times">
-        <span>18:45</span>
-        <span data-on="">19:00</span>
-        <span>19:30</span>
+        <span>{clock("18:45")}</span>
+        <span data-on="">{clock("19:00")}</span>
+        <span>{clock("19:30")}</span>
       </p>
       <p class="eve-ok">
         <IconCheck size={16} />
@@ -325,7 +327,7 @@ function Evening() {
       <ol ref={list} class="hall-steps">
         {TELLS.map(([title, line], n) => (
           <li key={title} class="hall-step" data-now={n === at ? "" : undefined}>
-            <p class="hall-at">{EVENING[n].at}</p>
+            <p class="hall-at">{clock(EVENING[n].at)}</p>
             <h3>{t(title)}</h3>
             <p>{t(line)}</p>
             <div class="hall-card" aria-hidden="true">

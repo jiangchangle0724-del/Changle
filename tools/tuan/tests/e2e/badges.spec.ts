@@ -125,10 +125,10 @@ test("the merchant's home: its badges, and the wall of them all with the way to 
   await expect(page.locator(".wb-card-name")).toHaveText(name);
   const chip = page.locator(".badge-chip");
   await expect(chip).toContainText("店铺勋章");
-  await expect(chip).toContainText("2/8");
+  await expect(chip).toContainText("2/9");
   await chip.click();
   const wall = page.getByRole("dialog");
-  await expect(wall.locator(".badge-cell")).toHaveCount(8);
+  await expect(wall.locator(".badge-cell")).toHaveCount(9);
   await expect(wall.locator(".badge-cell", { hasText: "已登记卫生许可" })).toBeVisible();
   await wall.locator(".badge-cell", { hasText: "销售额" }).click();
   const detail = page.getByRole("dialog").last();
@@ -157,12 +157,12 @@ test("the merchant's home cheers a badge newly earned, on a phone that saw the s
   await expect(cheer.locator(".badge-cheer-big")).toHaveText("卫生许可 · 已核实");
   await expect(cheer).toContainText(`${name} 拿到了新勋章`);
   await cheer.getByRole("button", { name: "看全部勋章" }).click();
-  await expect(page.getByRole("dialog").locator(".badge-cell")).toHaveCount(8);
+  await expect(page.getByRole("dialog").locator(".badge-cell")).toHaveCount(9);
   await expect(page.getByRole("dialog").locator(".badge-cell", { hasText: "卫生许可 · 已核实" })).toBeVisible();
   // seen: not cheered again
   await page.reload();
   await expect(page.locator(".wb-name")).toHaveText(name);
   await page.locator(".tabbar-tab", { hasText: "店铺" }).click();
-  await expect(page.locator(".badge-chip")).toContainText("1/8");
+  await expect(page.locator(".badge-chip")).toContainText("1/9");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });

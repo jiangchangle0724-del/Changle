@@ -63,7 +63,7 @@ export function ordersCsv(book: OfferBook, orders: readonly Order[], words: CsvW
         // (what deals took off: 满减 and a code, src/engine/deals.ts; what the shop gave back for a problem, 退款入账; 税和小费, T73; what's to collect is after all of them)
         ...(at === 0 ? [money(order.fee), order.off ? money(order.off) : "", order.refunded ? money(order.refunded) : ""] : Array<string>(3).fill("")),
         ...(taxed ? (at === 0 ? [order.gst ? money(order.gst) : "", order.pst ? money(order.pst) : "", order.tip ? money(order.tip) : ""] : Array<string>(3).fill("")) : []),
-        ...(at === 0 ? [money(dueOf(order)), order.paidAt !== null ? words.yes : "", order.pickedAt !== null ? words.yes : "", text(order.track), vancouverClock(order.createdAt), order.slotAt != null && order.slotEnd != null ? `${vancouverClock(order.slotAt)}–${clockOf(order.slotEnd)}` : ""] : Array<string>(6).fill("")),
+        ...(at === 0 ? [money(dueOf(order)), order.paidAt !== null ? words.yes : "", order.pickedAt !== null ? words.yes : "", text(order.track), vancouverClock(order.createdAt), order.slotAt != null && order.slotEnd != null ? `${vancouverClock(order.slotAt)}–${clockOf(order.slotEnd, "zh")}` : ""] : Array<string>(6).fill("")),
       ]);
     });
   }

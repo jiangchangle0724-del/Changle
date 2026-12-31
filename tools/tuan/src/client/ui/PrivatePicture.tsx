@@ -3,8 +3,7 @@
 // and it stays in the page that asked. The page permits data: pictures, so it's drawn as one.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { BASE } from "../../base";
-import { TAIL_HEADER } from "../../api";
-import { session } from "../api";
+import { session, tailWords } from "../api";
 import { t } from "../i18n";
 
 /** The last few drawn, so one opened large, or drawn again as its page changes, is there at once. */
@@ -32,9 +31,7 @@ export function PrivatePicture({ path, tail, small, alt }: { path: string; tail?
     if (kept) return;
     const controller = new AbortController();
     const { signal } = controller;
-    const headers = new Headers();
-    if (tail) headers.set(TAIL_HEADER, tail);
-    else headers.set("authorization", `Bearer ${session()}`);
+    const headers = tail ? tailWords(tail) : { authorization: `Bearer ${session()}` };
     const fail = () => {
       if (!signal.aborted) setFailed(true);
     };

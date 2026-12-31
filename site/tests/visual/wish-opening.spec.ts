@@ -31,6 +31,8 @@ for (const { width, height, isMobile, lang } of sizes)
       const at = app ? '#root' : '#shell';
       if (app) await expect(page.locator('#root .wish-row:not(.is-blank)')).toBeVisible();
       await expect(page.locator('#shell')).toHaveCount(app ? 0 : 1);
+      // (a slow machine asks before the page's own script has put the words there: until then the title is empty)
+      await expect(page.locator(`${at} .wish-title`)).not.toBeEmpty();
       await page.evaluate(() => document.fonts.ready);
       const seen = await page.evaluate(([where, ...parts]) => parts.map(part => {
         const el = document.querySelector(`${where} ${part}`);

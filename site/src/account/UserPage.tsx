@@ -30,6 +30,30 @@ type Data = { user: PublicUser; relation: Relation; stats: Stats; recent: Histor
 /** who it is, for someone without an account: the name and the face */
 type Hello = { id: string; name: string; av: number; ac: number; figure?: boolean; toy?: Toy };
 
+/**
+ * 「登录，加 X 好友」 means it: once they are in, the request goes by itself. Google's sign-in leaves the page and comes back to it, so
+ * whom they were adding waits in this tab, for as long as a sign-up takes.
+ */
+const ADDING = "changle.adding";
+const PATIENCE = 20 * 60_000;
+function startAdding(id: string) {
+  try {
+    sessionStorage.setItem(ADDING, JSON.stringify([id, Date.now()]));
+  } catch {
+    /* no storage: they tap 加好友 once more */
+  }
+}
+function wasAdding(id: string) {
+  try {
+    const [who, at] = JSON.parse(sessionStorage.getItem(ADDING) ?? "[]") as [string?, number?];
+    if (who !== id) return false;
+    sessionStorage.removeItem(ADDING);
+    return Date.now() - at! < PATIENCE;
+  } catch {
+    return false;
+  }
+}
+
 /** /u/:id: someone else's page (what a scanned 名片 opens): their 公仔 says hello, and what you can do about them. */
 export function UserPage({ id, onBack }: { id: string; onBack: () => void }) {
   return (
@@ -75,19 +99,6 @@ function Profile({ id, onBack }: { id: string; onBack: () => void }) {
     if (color) setLight(color);
   }, [color]);
 
-  if (missing || (failed && !who))
-    return (
-      <div className="screen me">
-        <TopBar onBack={onBack} />
-        <EmptyState
-          tone={missing ? "neutral" : "error"}
-          title={missing ? (zh ? "找不到这个人" : "This profile doesn't exist") : zh ? "没连上，检查一下网络" : "Couldn't connect. Check your connection"}
-          action={missing ? undefined : { label: zh ? "再试一次" : "Try again", onClick: () => void load() }}
-        />
-      </div>
-    );
-  if (!who || !color) return <PageLoading lang={lang} />;
-
   const act = async (method: "POST" | "DELETE", path: string, then?: () => void) => {
     setBusy(true);
     try {
@@ -101,12 +112,37 @@ function Profile({ id, onBack }: { id: string; onBack: () => void }) {
       setBusy(false);
     }
   };
+  const rel = status === "in" ? d?.relation : undefined;
+  useEffect(() => {
+    if (rel && wasAdding(id) && (rel === "none" || rel === "received")) void act("POST", `/friends/${id}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rel, id]);
 
-  const rel = d?.relation;
+  if (missing || (failed && !who))
+    return (
+      <div className="screen me">
+        <TopBar onBack={onBack} />
+        <EmptyState
+          tone={missing ? "neutral" : "error"}
+          title={missing ? (zh ? "找不到这个人" : "This profile doesn't exist") : zh ? "没连上，检查一下网络" : "Couldn't connect. Check your connection"}
+          action={missing ? undefined : { label: zh ? "再试一次" : "Try again", onClick: () => void load() }}
+        />
+      </div>
+    );
+  if (!who || !color) return <PageLoading lang={lang} />;
+
   let main: ReactNode = null;
   if (status === "out")
     main = (
-      <Button size="lg" block icon={UserPlus} onClick={() => openSignIn()}>
+      <Button
+        size="lg"
+        block
+        icon={UserPlus}
+        onClick={() => {
+          startAdding(id);
+          openSignIn();
+        }}
+      >
         {zh ? `登录，加 ${who.name} 好友` : `Sign in to add ${who.name}`}
       </Button>
     );

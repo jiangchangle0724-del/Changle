@@ -15,8 +15,8 @@ export const SITE = "http://changle.ca";
 export const DIR = new URL(".", import.meta.url).pathname.replace(/\/$/, "");
 export const OUT = `${DIR}/out`;
 const FONTS = new URL("../src/client/fonts", import.meta.url).pathname;
-/** Playwright's own Chromium, or this computer's Chrome with PW_CHROME=1 (as the phone-in-a-browser tests do). */
-const CHANNEL = process.env.PW_CHROME ? { channel: "chrome" } : {};
+/** Playwright's own Chromium (whole: its small headless one won't take the site for a safe one, below), or this computer's Chrome with PW_CHROME=1 (as the phone-in-a-browser tests do). */
+const CHANNEL = { channel: process.env.PW_CHROME ? "chrome" : "chromium" };
 export const ENC = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-r", String(FPS), "-video_track_timescale", "15360"];
 const CAP_H = SY - 14;
 
@@ -25,16 +25,20 @@ export const SESSION = { owner: "demo-session-owner-0000000", amei: "demo-sessio
 /** The videos' language: `npm run demo -- en` films the app in English, with English captions. */
 export const LANG = process.argv.includes("en") ? "en" : "zh";
 
-/** The app's own words (src/client/i18n.ts and i18n-my.ts), in the videos' language: what the phones show and the film taps. */
+/** `npm run demo -- dry`: every step taken and nothing drawn or encoded, to see in a minute or two whether the pages still go that way. */
+export const DRY = process.argv.includes("dry");
+
+/** The app's own words (src/client/i18n.ts and the other i18n files), in the videos' language: what the phones show and the film taps. */
 const WORDS = new Map();
-for (const file of ["../src/client/i18n.ts", "../src/client/i18n-my.ts"]) {
-  const text = fs.readFileSync(new URL(file, import.meta.url), "utf8");
+const CLIENT = new URL("../src/client/", import.meta.url);
+for (const file of fs.readdirSync(CLIENT).filter((name) => /^i18n.*\.ts$/.test(name))) {
+  const text = fs.readFileSync(new URL(file, CLIENT), "utf8");
   for (const [, key, zh, en] of text.matchAll(/^\s+(\w+): \{ zh: "((?:[^"\\]|\\.)*)", en: "((?:[^"\\]|\\.)*)" \}/gm)) WORDS.set(key, { zh: JSON.parse(`"${zh}"`), en: JSON.parse(`"${en}"`) });
 }
 export function say(key, vars = {}) {
   const words = WORDS.get(key);
   if (!words) throw new Error(`no words for ${key}`);
-  return words[LANG].replace(/\{(\w+)\}/g, (all, name) => (name in vars ? String(vars[name]) : all));
+  return words[LANG].replace(/\{(\w+)\}/g, (all, name) => (name in vars ? String(vars[name]) : all)).replace(/\(s\)/g, vars.n === 1 ? "" : "s"); // (as t() does)
 }
 
 // ---------- the API, as a phone or the owner would call it ----------
@@ -69,14 +73,14 @@ body { font-family: "Figtree", "Noto Sans CJK SC", sans-serif; color: #0e0c22; -
 .cap-row { display: flex; align-items: center; gap: 22px; }
 .num { width: 76px; height: 76px; border-radius: 50%; background: #0e0c22; color: #ffcf6b; display: grid; place-items: center; font-family: "Unbounded"; font-weight: 700; font-size: 40px; flex-shrink: 0; }
 .title { font-size: 64px; font-weight: 900; letter-spacing: 1px; line-height: 1.15; }
-.title-en { font-size: 56px; font-weight: 800; letter-spacing: 0; max-width: 900px; }
+.title-en { font-size: 56px; font-weight: 800; letter-spacing: 0; max-width: 900px; text-wrap: balance; }
 .sub { font-size: 30px; font-weight: 600; color: rgba(14, 12, 34, 0.66); letter-spacing: 0.2px; }
 .card { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 90px; }
 .brand { font-family: "Unbounded"; font-weight: 700; font-size: 34px; letter-spacing: 1px; display: flex; align-items: center; gap: 16px; }
-.mark { width: 64px; height: 64px; border-radius: 18px; background: #0e0c22; color: #ffcf6b; display: grid; place-items: center; font-family: "Noto Sans CJK SC"; font-weight: 900; font-size: 34px; }
+.mark { width: 64px; height: 64px; border-radius: 18px; }
 .big { font-size: 150px; font-weight: 900; line-height: 1.08; margin-top: 64px; letter-spacing: 4px; }
-.big-en { font-size: 104px; font-weight: 800; line-height: 1.04; margin-top: 64px; letter-spacing: -1px; }
-.lead { font-size: 50px; font-weight: 700; margin-top: 40px; line-height: 1.4; }
+.big-en { font-size: 104px; font-weight: 800; line-height: 1.04; margin-top: 64px; letter-spacing: -1px; text-wrap: balance; }
+.lead { font-size: 50px; font-weight: 700; margin-top: 40px; line-height: 1.4; text-wrap: balance; }
 .en { font-size: 34px; font-weight: 600; color: rgba(14, 12, 34, 0.62); margin-top: 18px; }
 .pill { margin-top: 80px; padding: 22px 46px; border-radius: 999px; background: #0e0c22; color: #fff; font-family: "Unbounded"; font-weight: 600; font-size: 42px; letter-spacing: 1px; }
 .foot { position: absolute; left: 0; right: 0; bottom: 110px; text-align: center; font-size: 30px; font-weight: 600; color: rgba(14, 12, 34, 0.6); }
@@ -85,6 +89,7 @@ const dots = `<span class="dot" style="left:-120px;top:520px;width:340px;height:
 
 let painter = null;
 async function paint(html, file, { width = W, height = H, transparent = false } = {}) {
+  if (DRY) return file;
   painter ??= await (await chromium.launch(CHANNEL)).newPage();
   await painter.setViewportSize({ width, height });
   const page = `${OUT}/paint.html`;
@@ -111,7 +116,7 @@ export const captionLayer = (name, { n, zh, en }) =>
     { height: CAP_H, transparent: true },
   );
 export const cardLayer = (name, inner) => paint(`<div class="bg">${dots}<div class="card">${inner}</div></div>`, `${OUT}/card-${name}.png`);
-export const brandHtml = `<div class="brand"><span class="mark">好</span><span><span class="zh" style="font-weight:900">温村好物</span> Van Finds</span></div>`;
+export const brandHtml = `<div class="brand"><img class="mark" src="file://${new URL("../src/client/icons/icon-192.png", import.meta.url).pathname}" alt="" /><span><span class="zh" style="font-weight:900">温村好物</span> Van Finds</span></div>`;
 
 // ---------- encoding ----------
 function run(args) {
@@ -119,6 +124,7 @@ function run(args) {
 }
 /** A card held still, `secs` long; optional fade out at its end (into black? no: kept for the next file to cross). */
 export function cardScene(png, secs, file) {
+  if (DRY) return file;
   const tmp = file.replace(/\.mp4$/, ".part.mp4");
   run(["-framerate", String(FPS), "-i", png, "-vf", `format=yuv420p,loop=-1:1,trim=duration=${secs}`, ...ENC, tmp]);
   fs.renameSync(tmp, file);
@@ -137,6 +143,7 @@ export function lastFrame(mp4, png) {
   return png;
 }
 export function concat(files, file) {
+  if (DRY) return file;
   const list = `${OUT}/list.txt`;
   fs.writeFileSync(list, files.map((one) => `file '${one}'`).join("\n"));
   const tmp = file.replace(/\.mp4$/, ".part.mp4");
@@ -240,12 +247,13 @@ export class Film {
     this.frame = 0; // the film's frame, across scenes
     this.page = null;
     this.sounds = [];
+    this.stills = 0;
     this.cap = null;
   }
   async launch() {
-    // (a Chinese phone: dates and times in fields read the Chinese way)
+    // (a Chinese phone: dates and times in fields read the Chinese way; the site as safe as over HTTPS, or keys and the clipboard aren't there)
     const locale = LANG === "zh" ? ["zh_CN", "zh-CN"] : ["en_CA", "en-CA"];
-    this.browser = await chromium.launch({ ...CHANNEL, env: { ...process.env, LANG: `${locale[0]}.UTF-8`, LANGUAGE: `${locale[0]}:${LANG}`, LC_ALL: `${locale[0]}.UTF-8` }, args: ["--autoplay-policy=no-user-gesture-required", "--hide-scrollbars", `--lang=${locale[1]}`, `--host-resolver-rules=MAP changle.ca 127.0.0.1:${PORT}`] });
+    this.browser = await chromium.launch({ ...CHANNEL, env: { ...process.env, LANG: `${locale[0]}.UTF-8`, LANGUAGE: `${locale[0]}:${LANG}`, LC_ALL: `${locale[0]}.UTF-8` }, args: ["--autoplay-policy=no-user-gesture-required", "--hide-scrollbars", `--lang=${locale[1]}`, `--host-resolver-rules=MAP changle.ca 127.0.0.1:${PORT}`, `--unsafely-treat-insecure-origin-as-secure=${SITE}`] });
   }
   /** A phone: signed in as `session` (or not), its clock ours, already at `url`. */
   async phone(url, { session, human = true, before } = {}) {
@@ -258,13 +266,16 @@ export class Film {
     if (human) await context.addInitScript(() => Object.defineProperty(navigator, "webdriver", { get: () => false }));
     if (before) await context.addInitScript(before);
     await context.addInitScript(helper);
-    // (no visitor statistics from a script's browser: AGENTS.md)
+    // (no visitor statistics from a script's browser, nor anything else from the site itself: AGENTS.md)
     await context.route("**/{cdn-cgi/rum,beacon.min.js}*", (route) => route.abort());
+    await context.route("https://rooms.changle.ca/**", (route) => route.abort());
     const page = await context.newPage();
     await page.clock.install({ time: Date.now() });
     await page.clock.pauseAt(Date.now() + 1000);
     page.on("pageerror", (error) => console.log(`[${this.name}] page error:`, error.message));
-    page.on("console", (message) => message.type() === "error" && console.log(`[${this.name}] console:`, message.text()));
+    page.on("console", (message) => message.type() === "error" && !/ERR_FAILED|Cross-Origin-Opener-Policy/.test(message.text()) && console.log(`[${this.name}] console:`, message.text()));
+    page.on("requestfailed", (request) => !request.url().startsWith("https://rooms.changle.ca/") && console.log(`[${this.name}] no answer:`, request.method(), request.url(), request.failure()?.errorText));
+    page.on("response", async (response) => response.status() >= 400 && console.log(`[${this.name}] ${response.status()}:`, response.request().method(), response.url(), (await response.text().catch(() => "")).slice(0, 200)));
     await page.goto(`${SITE}${url}`);
     await this.settle(page);
     return page;
@@ -281,18 +292,28 @@ export class Film {
     this.page = page;
   }
   async cut(name, cap, { fromCard } = {}) {
+    if (DRY) {
+      // (the last picture of the scene before it, to look at)
+      if (this.dry) await this.still(this.dry);
+      this.dry = name;
+      return console.log(`[${this.name}] ${name} at ${(this.frame / FPS).toFixed(1)}s`);
+    }
     if (this.scene) this.files.push(await this.scene.end());
     const file = `${OUT}/${this.name}-${String(this.files.length).padStart(2, "0")}-${name}.mp4`;
     this.scene = new Scene(file, { cap, prevCap: this.cap, fromCard });
     this.cap = cap;
   }
+  /** The phone as it is now, on its own: what a dry run leaves to look at. */
+  async still(name) {
+    await this.page.screenshot({ path: `${OUT}/dry-${LANG}-${this.name}-${String(++this.stills).padStart(2, "0")}-${name}.jpg`, type: "jpeg", quality: 80 }).catch((error) => console.log(`[${this.name}] no picture of ${name}: ${error.message.split("\n")[0]}`));
+  }
   async shot() {
     const page = this.page;
     await page.clock.runFor(DT);
     await page.evaluate(([dt, f]) => window.__demo.step(dt, f), [DT, this.frame]);
-    const jpeg = await page.screenshot({ type: "jpeg", quality: 92 });
-    await this.scene.write(jpeg);
     this.frame++;
+    if (DRY) return;
+    await this.scene.write(await page.screenshot({ type: "jpeg", quality: 92 }));
   }
   async hold(ms) {
     for (let t = 0; t < ms; t += DT) await this.shot();
@@ -356,12 +377,29 @@ export class Film {
       const k = i / n;
       const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
       await page.evaluate(([top, f]) => { scrollTo(0, top); window.__demo.step(0, f); }, [from + (to - from) * e, this.frame]);
-      await this.scene.write(await page.screenshot({ type: "jpeg", quality: 92 }));
+      if (!DRY) await this.scene.write(await page.screenshot({ type: "jpeg", quality: 92 }));
       this.frame++;
     }
   }
+  /** Scroll what's in a sheet, eased: down to its end, or so many pixels on. */
+  async slide(box, by = Infinity, ms = 900) {
+    const [from, end] = await box.evaluate((el) => [el.scrollTop, el.scrollHeight - el.clientHeight]);
+    const to = Math.min(end, from + by);
+    const n = Math.max(1, Math.round(ms / DT));
+    for (let i = 1; i <= n; i++) {
+      const k = i / n;
+      const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      await box.evaluate((el, y) => (el.scrollTop = y), from + (to - from) * e);
+      await this.shot();
+    }
+  }
+  /** A page still turning takes no tap: film it to its end. */
+  async turned() {
+    for (let t = 0; t < 2000 && (await this.page.evaluate(() => "flip" in document.documentElement.dataset)); t += DT) await this.shot();
+  }
   async tap(locator, { hold = 360, bring = true } = {}) {
     await locator.waitFor({ state: "visible" });
+    await this.turned();
     if (bring) await this.bring(locator);
     const box = await locator.boundingBox();
     const x = box.x + box.width / 2, y = box.y + box.height / 2;
@@ -374,10 +412,20 @@ export class Film {
   /** Tap what takes the phone to another page: the tap is filmed, the page's loading isn't (a cut to the new one, drawn). */
   async tapAway(locator, url, { settle = 120 } = {}) {
     await locator.waitFor({ state: "visible" });
+    await this.turned();
     const box = await locator.boundingBox();
     await this.page.evaluate(([x, y]) => window.__demo.tap(x, y), [box.x + box.width / 2, box.y + box.height / 2]);
     await this.hold(120);
-    await Promise.all([this.page.waitForURL(url, { timeout: 15000 }), locator.click({ timeout: 5000, noWaitAfter: true })]);
+    await locator.click({ timeout: 5000, noWaitAfter: true });
+    // (its clock is ours: what the page waits for on the way only comes as we let it run)
+    for (let t = 0; !url.test(this.page.url()); t += 100) {
+      if (t > 20000) {
+        await this.page.screenshot({ path: `${OUT}/debug-${this.name}.png` }).catch(() => {});
+        throw new Error(`[${this.name}] still at ${this.page.url()}, not ${url}`);
+      }
+      // (a page that goes while its time is run takes the running with it)
+      await this.settle(this.page, 100).catch((error) => { if (!/Execution context was destroyed/.test(error.message)) throw error; });
+    }
     await this.page.waitForLoadState("load");
     await this.settle(this.page, settle);
   }
@@ -395,6 +443,12 @@ export class Film {
     this.sounds.push(...list);
   }
   async end(endCard) {
+    if (DRY) {
+      await this.still(this.dry);
+      console.log(`[${this.name}] done at ${(this.frame / FPS).toFixed(1)}s`);
+      await this.browser.close();
+      return [];
+    }
     this.files.push(await this.scene.end());
     this.scene = null;
     if (endCard) {

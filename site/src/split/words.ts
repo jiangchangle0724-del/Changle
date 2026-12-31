@@ -108,6 +108,7 @@ export const W = {
   moveInIdle: { zh: "{n} 笔谁也不欠谁的，没搬。", en: "Left behind: {n} that nobody owes anybody for." },
   moveInOdd: { zh: "{n} 笔的数对不上，没搬。", en: "Left behind: {n} that didn't add up." },
   startIt: { zh: "开账本", en: "Start the ledger" },
+  startAgain: { zh: "没建成，再点一次", en: "That didn't go through. Press once more" },
   nameTaken: { zh: "已经有人叫这个名字了", en: "Someone already has that name" },
   full: { zh: "一个账本最多 {n} 人", en: "A ledger holds {n} people at most" },
   remove: { zh: "去掉 {who}", en: "Remove {who}" },
@@ -421,6 +422,7 @@ export const W = {
   // inviting friends on changle.ca: from the ledger, and while starting one
   inviteShort: { zh: "邀请", en: "Invite" },
   friendsHead: { zh: "网站上的好友", en: "Your friends on changle.ca" },
+  friendsAddHead: { zh: "点一下，把好友加进来", en: "Tap a friend to add them" },
   friendInvited: { zh: "已邀请", en: "Invited" },
   friendIn: { zh: "已在账本里", en: "Already in" },
   friendsMore: { zh: "还有 {n} 位", en: "{n} more" },

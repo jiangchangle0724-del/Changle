@@ -59,6 +59,101 @@
   margin: 0;
   font-size: var(--text-md);
 }
+/* 加好友 (AddHere.tsx): whoever sits here and isn't a friend yet, a tap each, or one for all of them */
+.add-here {
+  display: grid;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+}
+.add-here-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--tap);
+}
+.add-here h3 {
+  margin: 0;
+  font-size: var(--text-md);
+}
+.add-here-all {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  border-radius: var(--r-pill);
+  background: var(--color-text);
+  color: var(--color-bg);
+  font-weight: 800;
+  white-space: nowrap;
+}
+.add-here-all svg {
+  width: 18px;
+  height: 18px;
+}
+.add-here ul {
+  display: flex;
+  gap: var(--space-1);
+  /* (to the edges of its panel, so it's plain there are more) */
+  margin: 0 calc(-1 * var(--space-3));
+  padding: 0 var(--space-3);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  list-style: none;
+  scrollbar-width: none;
+}
+.add-here li button {
+  display: grid;
+  justify-items: center;
+  width: 80px;
+  font-size: var(--text-sm);
+}
+.add-here-face {
+  position: relative;
+  display: grid;
+  transition: transform var(--dur-exit) var(--ease-pop);
+}
+.add-here li button:active .add-here-face {
+  transform: scale(0.92);
+}
+.add-here-face .guest {
+  width: 78px;
+  margin: -8px 0 -2px;
+}
+.add-here-face > svg {
+  position: absolute;
+  right: 4px;
+  bottom: 2px;
+  width: 26px;
+  height: 26px;
+  padding: 4px;
+  border: 3px solid var(--color-surface);
+  border-radius: 50%;
+  background: var(--color-text);
+  color: var(--color-bg);
+  stroke-width: 4;
+}
+.add-here .is-gone .add-here-face > svg {
+  background: var(--color-success);
+}
+.add-here .is-going .add-here-face {
+  opacity: 0.6;
+}
+.add-here li b {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.add-here .is-gone b {
+  color: var(--color-success);
+}
+.add-here .is-failed b {
+  color: var(--color-warning);
+}
 /* 换主人: everybody else at the table, waving */
 .ts-heir {
   display: grid;

@@ -1,5 +1,5 @@
 import { env } from "cloudflare:test";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/worker";
 import { LIVE_KEY } from "../src/publish";
 import { ensureSchema } from "../src/schema";
@@ -32,6 +32,13 @@ async function reset() {
   await ensureSchema(env.DB);
   for (const { name } of (await env.CACHE.list()).keys) await env.CACHE.delete(name);
 }
+/** A network the stand-in says is shut out (asked for once, by the first thing sent in); and what its door on the traps was told of since last asked. */
+const OUT = "203.0.113.66";
+const traps = async (...shut: string[]) => (await (await env.ROOMS.fetch(`https://rooms.changle.ca/test/traps?${shut.map((net) => `shut=${net}`).join("&")}`)).json()) as { trap: string; net: string }[];
+beforeAll(async () => {
+  await caches.default.delete("https://rooms.changle.ca/__shut/v1");
+  await traps(OUT);
+});
 beforeEach(reset);
 afterEach(() => vi.restoreAllMocks());
 
@@ -95,6 +102,19 @@ describe("POST /go/api/submit", () => {
     expect(await post("/go/api/submit", { text: "x".repeat(3001) })).toMatchObject({ status: 400, body: { error: "too long" } });
     expect(await post("/go/api/submit", { text: "buy now", website: "spam.example" })).toMatchObject({ status: 200, body: { ok: true } });
     expect(await rows()).toEqual([]);
+  });
+
+  it("the box nobody sees: filled in, nothing is kept and it's told, and a page is asked once more; a network that's shut out sends nothing", async () => {
+    const shut = await call("/go/api/submit", { method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": OUT }, body: JSON.stringify({ text: "x" }) });
+    expect(shut).toMatchObject({ status: 429, body: { error: "limit" } });
+    expect(await post("/go/api/submit", { text: "buy now", subject: "SEO" })).toMatchObject({ status: 400, body: { error: "again" } });
+    expect(await rows()).toEqual([]);
+    expect(await traps()).toMatchObject([{ trap: "event", net: "203.0.113.7" }]);
+    expect(await post("/go/api/submit", { text: "一场小演出", subject: "" })).toMatchObject({ status: 200, body: { ok: true } });
+    expect(await rows()).toHaveLength(1);
+    const page = (await call("/go/submit?lang=en")).body as string;
+    expect(page).toContain('name="subject" tabindex="-1"');
+    expect(page).toContain("Press once more");
   });
 
   it("ten a day from one network", async () => {

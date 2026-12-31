@@ -22,8 +22,9 @@ import { HOW } from "../src/games/how";
 import { GAMES } from "../src/games/registry";
 import type { Lang } from "../src/i18n";
 import { RULES_TEXT } from "../src/lib/ahead";
-import { gameTitle, pathOf } from "../src/router";
+import { gameTitle, pathOf, type Route } from "../src/router";
 import { WORLDS, type World } from "../src/split/worlds";
+import { titleOf } from "../src/titles";
 import { TOOLS, type ToolId } from "../src/tools/ids";
 import { csp } from "./csp";
 import { drawCards } from "./cards";
@@ -32,6 +33,7 @@ import { collectionGuide, gameGuide, GUIDE_CSS, homeGuide, toolGuide } from "./g
 import { type Built, filesOf, openings, withOpening } from "./openings";
 import { openingGuess } from "./openingGuess";
 import { openingSerious, SERIOUS } from "./openingSerious";
+import { openingsDrawn } from "./openingDrawn";
 import { openingWish, WISH_LIGHT } from "./openingWish";
 
 const SITE = "https://changle.ca";
@@ -173,7 +175,14 @@ for (const g of GAMES.filter((g) => !g.hidden)) {
     },
   );
 }
-inEach("/tools", { title: `工具 Tools · ${NAME}`, description: "随便吃什么、哪个更划算、汇率、世界时钟。What to eat, which is the better buy, currency, world clock.", image: picture("default") }, PAGES["/tools"]);
+// (these have their first picture in them, drawn by the app's own components: openingDrawn.ts)
+const drawn = await openingsDrawn(html, built);
+/** The page with it, and with more to read under it where there is some. */
+const withDrawn = (id: string) => (body: string, lang?: Lang, guide?: string) => {
+  const first = drawn.of(id, lang);
+  return (first ? withOpening(body, first, drawn.light(id)) : body).replace("</body>", () => `${guide ?? ""}\n  </body>`);
+};
+inEach("/tools", { title: `工具 Tools · ${NAME}`, description: "随便吃什么、哪个更划算、汇率、世界时钟。What to eat, which is the better buy, currency, world clock.", image: picture("default"), head: drawn.head("tools") }, PAGES["/tools"], { finish: withDrawn("tools") });
 const TOOL_WORDS: Record<ToolId, string> = {
   currency: "实时汇率：加元、人民币、美元、港元一起换算，能加税和小费，能看一年走势。Live exchange rates, tax and tip added, and a year's trend.",
   clock: "世界时间：每个城市一扇窗，看得到那边的天气和灯。拖一下全世界一起转，一键找出大家都醒着的时间，定不下来就让大家投票。World clock: a window on every city's sky and weather. Drag to turn the world, or find when everyone is awake and let them vote on it.",
@@ -182,9 +191,8 @@ const TOOL_WORDS: Record<ToolId, string> = {
 const toolIds = Object.keys(TOOLS) as ToolId[];
 // (their walls: src/styles/day.css, and src/tools/price/price.css for 哪个更划算)
 const BRIGHT: Record<ToolId, { mark: string; bar: string }> = { currency: { mark: "day", bar: "#fffaf1" }, clock: { mark: "day", bar: "#fffaf1" }, price: { mark: "price", bar: "#fff9ee" } };
-const TOOL_FILES: Record<ToolId, string> = { currency: "Currency", clock: "WorldClock", price: "PricePage" };
 for (const id of toolIds) {
-  inEach(`/tools/${id}`, { title: `${TOOLS[id].zh} ${TOOLS[id].en} · ${NAME}`, description: TOOL_WORDS[id], image: picture(id) ?? picture("default"), bright: BRIGHT[id], head: early("screens", "ToolsTab", TOOL_FILES[id]) }, PAGES[`/tools/${id}`], { guide: (lang) => toolGuide(id, lang) });
+  inEach(`/tools/${id}`, { title: `${TOOLS[id].zh} ${TOOLS[id].en} · ${NAME}`, description: TOOL_WORDS[id], image: picture(id) ?? picture("default"), bright: BRIGHT[id], head: drawn.head(id) }, PAGES[`/tools/${id}`], { guide: (lang) => toolGuide(id, lang), finish: withDrawn(id) });
 }
 // 两清 · All Square at /split (a ledger's own address, /split/<id>, is this page too, so an invite link's
 // preview in a chat says 两清: public/_redirects; it isn't indexed: public/_headers)
@@ -192,13 +200,29 @@ const SPLIT = { title: `两清 All Square · ${NAME}`, description: "一起出�
 // (the number goes up when a picture changes: Cloudflare and the chat apps keep a picture by its address, and
 // a picture asked for before it was live is kept as the page that answered in its place, for a day)
 const splitCard = (world: World | "guide") => `${SITE}/og/split/${world}.jpg?v=1`;
-inEach("/split", { ...SPLIT, image: splitCard("table"), head: early("screens", "SplitApp") }, PAGES["/split"]);
+inEach("/split", { ...SPLIT, image: splitCard("table"), head: drawn.head("split") }, PAGES["/split"], { finish: withDrawn("split") });
 // (a link to a ledger names its little world, /split/<id>/snow, and a chat shows that world with it:
 // one page each, which nobody visits by its own address. The pictures: scripts/split_cards.ts)
 for (const world of WORLDS.filter((w) => w !== "table"))
-  write(`split-in/${world}.html`, page({ path: null, title: "两清 · 一起记账 All Square", description: "谁付了什么、该给谁多少，点开就看。不用下载，也不用注册。See who paid for what and who owes whom. No app, no sign-up.", image: splitCard(world), head: early("screens", "SplitApp") }));
+  write(`split-in/${world}.html`, withDrawn("ledger")(page({ path: null, title: "两清 · 一起记账 All Square", description: "谁付了什么、该给谁多少，点开就看。不用下载，也不用注册。See who paid for what and who owes whom. No app, no sign-up.", image: splitCard(world), head: drawn.head("ledger") })));
 // (and 怎么用, its manual, at /split/guide: for search engines as well. Its picture is split_cards.ts's too)
 write("split-in/guide.html", page({ path: "/split/guide", title: "两清怎么用 · How All Square works", description: "每个功能是做什么的、怎么点，一步一步，都有图：记账、结清、代付、导入上一本、提醒。What everything in it is for and how to do it, step by step, with pictures.", image: splitCard("guide"), head: early("screens", "SplitApp", "Manual") }));
+// 我的, somebody's profile and a chat (public/_redirects): the app's own waiting shape from the first moment, and their files beside the
+// app's instead of after them. They answered with index.html, whose first picture is the home page's: it was there for a blink, and then
+// nothing for two seconds and more on a phone's data (2026-12-26). And 隐私说明 and 使用规则, whose words are there without any script
+const theirs = (id: string, kind: "me" | "user" | "chat") => {
+  const [zh, en] = LANGS.map((lang) => titleOf({ kind, id: "" } as Route, lang).split(" · ")[0]);
+  write(`${id}.html`, withDrawn(id)(page({ path: null, title: `${zh} ${en} · ${NAME}`, description: homeDescription, image: picture("default"), head: [`<meta name="robots" content="noindex" />`, ...drawn.head(id)] })));
+};
+theirs("me", "me");
+theirs("u", "user");
+theirs("chat", "chat");
+for (const [id, title, description] of [
+  ["privacy", "隐私说明 Privacy", "changle.ca 知道你什么、存在哪、存多久，怎么拿走、怎么删掉。What changle.ca knows about you, where it is kept and for how long, and how to take it with you or delete it."],
+  ["terms", "使用规则 The rules", "在 changle.ca 玩的规矩。The rules for playing on changle.ca."],
+])
+  write(`${id}.html`, withDrawn(id)(page({ path: `/${id}`, title: `${title} · ${NAME}`, description, image: picture("default"), head: drawn.head(id) })));
+
 // An online table (/t/ABCD is this page) and the big screen (/tv, /tv/ABCD): public/_redirects. Each has a first
 // picture of its own (openings.ts), and a link to one says what it is in a chat.
 const opening = openings(html, built);
@@ -304,9 +328,10 @@ inEach(
     title: `跨年夜 New Year's Eve · ${NAME}`,
     description: "点一下天空，放一朵烟花。今晚玩什么已经挑好，零点在电视上一起倒数。Tap the sky for fireworks, pick tonight's games, and count down together on the TV.",
     image: `${picture("nye")}?v=2027`, // (scripts/nye_og.mjs)
-    head: early("screens", "Nye"),
+    head: drawn.head("nye"),
   },
   PAGES["/nye"],
+  { finish: withDrawn("nye") },
 );
 inEach(
   "/cny",
@@ -314,22 +339,23 @@ inEach(
     title: `年夜饭游戏包 · Lunar New Year games · ${NAME}`,
     description: "点一下，放一挂鞭炮，接住红包看看写了什么。年夜饭的游戏已经挑好，零点在电视上一起倒数。Light the firecrackers, catch a red envelope, pick games for the family dinner, and count down together on the TV.",
     image: picture("cny"), // (scripts/cny_og.mjs)
-    head: early("screens", "Cny"),
+    head: drawn.head("cny"),
   },
   PAGES["/cny"],
+  { finish: withDrawn("cny") },
 );
 for (const { id, seo } of COLLECTIONS) {
   const path = pathOf({ kind: "collection", id });
-  inEach(path, { ...seo, image: picture("default"), head: early("screens", "CollectionPage") }, PAGES[path], { guide: (lang) => collectionGuide(id, lang) });
+  inEach(path, { ...seo, image: picture("default"), head: drawn.head(`games/${id}`) }, PAGES[path], { guide: (lang) => collectionGuide(id, lang), finish: withDrawn(`games/${id}`) });
 }
 console.log(`postbuild: ${listed.length / 3} pages for search engines (${shown.length} games), each once in the reader's language, once in Chinese and once in English; and 许愿罐, 心里有数, 见山, the table and the big screen`);
 
 const paths = [...listed, "/split/guide", "/wish", "/tools/finance", "/eat", "/trip", "/go", "/tuan/"];
 write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((path) => `  <url><loc>${SITE}${esc(path)}</loc></url>`).join("\n")}\n</urlset>\n`);
 
-// The pages' policy (csp.ts), with the fingerprints of the scripts written in index.html, t.html, tv.html, wish.html, guess.html, 一本正经's play.html and the cards themselves and
+// The pages' policy (csp.ts), with the fingerprints of the scripts written in index.html, t.html, tv.html, wish.html, guess.html, 一本正经's play.html, the pages with a drawn first picture and the cards themselves and
 // of the Tools tab's list of pages to get ready (lib/ahead.ts): any other script written into a page doesn't run.
-const inline = [...[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]), opening.table.script, opening.tv.script, ...cards.scripts, wishOpening.script, guessOpening.script, serious.script, RULES_TEXT].map((text) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`);
+const inline = [...[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]), opening.table.script, opening.tv.script, ...cards.scripts, wishOpening.script, guessOpening.script, drawn.script, serious.script, RULES_TEXT].map((text) => `'sha256-${createHash("sha256").update(text).digest("base64")}'`);
 const headers = readFileSync(join(dist, "_headers"), "utf8");
 if (!headers.includes("{{csp}}")) throw new Error("dist/_headers has no {{csp}} to fill in: did public/_headers change?");
 // (local runs against a rooms server of their own: the pages may ask that one)
@@ -337,6 +363,10 @@ const local = (process.env.VITE_ROOMS_URL ?? "").trim().replace(/\/$/, "");
 write("_headers", headers.replace("{{csp}}", csp(inline, local ? `${local.replace(/^ws/, "http")} ${local.replace(/^http/, "ws")}` : undefined)));
 const long = readFileSync(join(dist, "_headers"), "utf8").split("\n").find((line) => line.length > 2000);
 if (long) throw new Error(`dist/_headers: a line of ${long.length} characters (Cloudflare Pages drops one over 2,000): ${long.slice(0, 80)}…`);
+const rules = headers.split("\n").filter((line) => /^(?:\/|https:)/.test(line));
+const twice = rules.find((rule, i) => rules.indexOf(rule) !== i);
+if (twice) throw new Error(`public/_headers has ${twice} twice: Cloudflare keeps what the second says, in the place of the first`);
+if (rules.indexOf("/assets/*") < rules.indexOf("/*")) throw new Error("public/_headers: /assets/* has to come after /*, to take a page's own headers off the files again");
 
 // 戏精大赏's book, a page a scene: a phone at the table fetches the one that's on (src/party/drama/book.ts)
 for (const s of SCENES) write(pagePath(s.id), JSON.stringify(pageOf(s.id)));

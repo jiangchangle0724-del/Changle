@@ -6,9 +6,12 @@ import { track as trackEvent } from "../track";
 // and, while the group buy is open, changing or cancelling it. It opens with the last four digits of
 // the phone number it was placed with: this phone remembers them for its own orders, anyone else is
 // asked. It keeps itself up to date while it can still move (asked again every 20 seconds it's in
-// sight, and as it comes back in sight): what changed is said, and its step fills in.
+// sight, and as it comes back in sight): what changed is said, and its step fills in. One placed from
+// an account says whose it is, and is changed, written on and reviewed, on a phone signed in to that
+// account (T174, `hidden`); any other with its code and four digits sees where it stands.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { TAIL_HEADER, type OrderPage, type TalkPage } from "../../api";
+import { signedIn, signInAt } from "../../../../../site/src/lib/door";
+import type { OrderPage, TalkPage } from "../../api";
 import { BASE } from "../../base";
 import { TAIL_RE } from "../../engine/phone";
 import { weighed } from "../../engine/types";
@@ -20,9 +23,11 @@ import { cardIn } from "../../engine/present";
 import { dueOf } from "../../engine/summary";
 import { readThrough } from "../../engine/talk";
 import { go, replaceAddress } from "../nav";
-import { ApiFail, getOffer, getOrderHere, getShop, photoUrl, pickupIcsUrl, rememberOrder, previewCart, tailOf } from "../api";
-import { answerQuestion, cancelOrder, getTalk, keepMyRef, reviewOrder, sendTalk, uploadReviewPhoto } from "../api-order";
+import { ApiFail, getOffer, getOrderHere, getShop, photoUrl, pickupIcsUrl, rememberOrder, restoreSession, previewCart, tailOf } from "../api";
+import { answerQuestion, cancelOrder, getTalk, gotOrder, keepMyRef, reviewOrder, sendTalk, uploadReviewPhoto } from "../api-order";
+import { useHalfway } from "../halfway";
 import { amountOf, getLang, inviteRewardText, inviteValidity, paymentHint, pickupStage, said, saidAt, slotWords, t, whenText, type Key } from "../i18n";
+import { waitText } from "./pace";
 import { confetti } from "./confetti";
 import { DealLines } from "./Deals";
 import { IconPresent } from "./Stamps";
@@ -103,6 +108,37 @@ function InvitePanel({ page }: { page: OrderPage }) {
   );
 }
 
+/** 有一样没货了 (T198): what its shop took off it or put in, what it comes to now, what's to come back to them, and the way out. */
+function ShortPanel({ page, due, onCancel }: { page: OrderPage; due: number; onCancel: () => void }) {
+  const { short, final } = page.order;
+  if (!short || page.order.status === "cancelled") return null;
+  return (
+    <section class="panel" aria-labelledby="short-title">
+      <h2 class="panel-title" id="short-title">
+        {t("shortTitle")}
+      </h2>
+      <ul class="short-lines">
+        {short.lines.map((line, at) => (
+          <li key={at}>
+            <span>
+              <strong>{line.name}</strong> {line.now ? t("shortFewer", { q: amountOf(line.unit, line.now), was: amountOf(line.unit, line.was) }) : t("shortNone")}
+            </span>
+            {line.put && <span>{t("shortPut", { name: line.put.name, q: amountOf(line.put.unit, line.put.qty) })}</span>}
+          </li>
+        ))}
+      </ul>
+      {short.words && <Lines class="short-words" text={short.words} />}
+      {short.now !== short.was && <p>{t("shortNow", { m: `${final === null ? "≈ " : ""}${money(due)}`, was: money(short.was) })}</p>}
+      {short.back && <p>{t(short.backAt ? "shortGave" : "shortGive", { m: money(short.back) })}</p>}
+      {page.mayCancel && (
+        <button type="button" class="link-btn" onClick={onCancel}>
+          {t("shortNot")}
+        </button>
+      )}
+    </section>
+  );
+}
+
 /** 商品问答: once in their hands, questions others asked about its goods, each to answer once. */
 function AnswerPanel({ page, code, tail, onPage }: { page: OrderPage; code: string; tail: string; onPage: (page: OrderPage) => void }) {
   const asked = page.asked ?? [];
@@ -121,7 +157,7 @@ function AnswerPanel({ page, code, tail, onPage }: { page: OrderPage; code: stri
 }
 
 function AnswerItem({ question: one, code, tail, onPage }: { question: NonNullable<OrderPage["asked"]>[number]; code: string; tail: string; onPage: (page: OrderPage) => void }) {
-  const [words, setWords] = useState("");
+  const [words, setWords, sent] = useHalfway(`answer.${one.id}`, "");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   async function send() {
@@ -129,7 +165,9 @@ function AnswerItem({ question: one, code, tail, onPage }: { question: NonNullab
     setBusy(true);
     setProblem(null);
     try {
-      onPage(await answerQuestion(code, tail, one.id, words));
+      const got = await answerQuestion(code, tail, one.id, words);
+      sent();
+      onPage(got);
     } catch (e) {
       setProblem(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed"));
       setBusy(false);
@@ -261,6 +299,8 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
       setKept(here);
       setTail(withTail);
       rememberOrder(got, withTail);
+      // (Safari forgets a sign-in after a week away; the site's own cookie may still have it)
+      if (got.hidden === "out" && !signedIn()) void restoreSession().then(() => void (signedIn() && open(withTail)));
     } catch (e) {
       const why = e instanceof ApiFail ? e.code : "failed";
       setProblem(t(why === "notfound" ? "tailWrong" : why === "locked" ? "tailLocked" : why === "limit" ? "limit" : why === "network" ? "netDown" : "failed"));
@@ -297,7 +337,8 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
       if (document.hidden || stopped) return;
       try {
         const { page: got, kept: here } = await getOrderHere(code, tail);
-        if (stopped) return;
+        // (open as its account's, it stays so while whose sign-in this is can't be told)
+        if (stopped || (got.hidden && shown.current && !shown.current.hidden)) return;
         setKept(here);
         const said = shown.current && changeOf(shown.current, got);
         setPage(got);
@@ -363,6 +404,8 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
   const { order, offer, shop, point, rule } = page;
   const gone = order.status === "cancelled";
   const stage = stageOf(page);
+  // (while it waits for the shop's word: until about when to expect it, T188, from when it was placed or last changed)
+  const stageLine = stage.line === t("stageWaitConfirmLine") ? waitText(shop, Math.max(order.createdAt, order.updatedAt), Date.now(), stage.line) : stage.line;
   const pickup = !gone && !order.picked && order.how === "pickup";
   const received = !gone && order.picked && (rule?.kind !== "post" || !!order.receivedAt);
   // (still to be had, at a place or a time)
@@ -377,11 +420,7 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
   async function gotParcel() {
     setBusy(true);
     try {
-      const response = await fetch(`${BASE}/api/orders/${code}/received`, {
-        method: "POST", headers: { "content-type": "application/json", [TAIL_HEADER]: tail }, body: "{}",
-      });
-      if (!response.ok) throw new Error();
-      setPage(await response.json() as OrderPage);
+      setPage(await gotOrder(code, tail));
     } catch {
       setToast(t("failed"));
     } finally {
@@ -469,8 +508,8 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
         )}
         <div class="stage" data-state={gone ? "gone" : received ? "done" : undefined} aria-live="polite">
           <h1 class="stage-title" key={stage.title}>{t(stage.title)}</h1>
-          {stage.line && <Lines key={stage.line} class="stage-line" text={stage.line} />}
-          {!gone && rule?.kind === "post" && order.picked && !order.receivedAt && (
+          {stageLine && <Lines key={stageLine} class="stage-line" text={stageLine} />}
+          {!gone && !page.hidden && rule?.kind === "post" && order.picked && !order.receivedAt && (
             <button type="button" class="btn btn-primary" disabled={busy || kept} onClick={() => void gotParcel()}>{t("gotParcel")}</button>
           )}
           {/* (what's next is to pay, and how is a screen below on a phone: T150) */}
@@ -498,11 +537,24 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
 
       {/* (a word from the shop nobody here has read comes before anything else) */}
       {said?.fresh && strip}
+      <ShortPanel page={page} due={due} onCancel={() => setAsking(true)} />
       {/* (休息几天, T112: nobody's there on those days, and this has no time of its own) */}
       <Rests away={shop.away} now={page.now} />
       <Ticket page={page} fresh={fresh}>
         {pickup && !order.to && mayHere(page, page.now) && <HerePanel page={page} code={code} tail={tail} onPage={setPage} say={setToast} />}
       </Ticket>
+      {/* 你的单，只认你的账号 (T174): what this phone isn't shown, and how to be */}
+      {page.hidden && (
+        <section class="panel stack" aria-labelledby="hidden-title">
+          <h2 class="panel-title" id="hidden-title">{t("hiddenTitle")}</h2>
+          <p class="hint">{t(page.hidden === "out" ? "hiddenWhy" : page.hidden === "other" ? "hiddenOther" : "hiddenBusy")}</p>
+          {page.hidden === "out" && (
+            <a class="btn btn-quiet btn-block" href={signInAt(`${BASE}/o/${code}`)}>
+              {t("hiddenGo")}
+            </a>
+          )}
+        </section>
+      )}
       {/* 送礼物 (T158): who it's for, and what the card says */}
       {order.to && (
         <section class="panel gift-for">
@@ -552,6 +604,7 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
       {/* in their hands: what they think of it (src/engine/review.ts) */}
       {!shop.demo && (
         <ReviewForm
+          of={code}
           mine={page.review ?? null}
           may={page.mayReview === true}
           ask="reviewAsk"
@@ -731,7 +784,7 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
         }}
       />
 
-      {!gone && !received &&
+      {!gone && !received && !page.hidden &&
         (page.mayChange ? (
           <div class="row">
             {/* (a gift somebody took by its link is theirs to say when and where) */}
@@ -836,7 +889,8 @@ const LIVE_MS = 20_000;
 function stageOf({ order, offer, rule, amountChanged, run, talk }: OrderPage): { title: Key; line: string } {
   // (说付过了, T150: it's the shop's turn)
   const claimed = !order.paid && !!talk?.state?.saidPaid;
-  if (order.status === "cancelled") return { title: "stageCancelled", line: "" };
+  // (paid for already, T198: what's to come back to them)
+  if (order.status === "cancelled") return { title: "stageCancelled", line: order.short?.back ? t(order.short.backAt ? "goneGave" : "goneGive", { m: money(order.short.back) }) : "" };
   const post = order.how === "delivery" && rule?.kind === "post";
   if (order.picked && post) return order.receivedAt ? { title: "parcelDelivered", line: t("stageThanks") } : { title: "stageSent", line: "" };
   if (order.picked) return { title: order.how === "pickup" ? "stagePicked" : "stageDelivered", line: t("stageThanks") };
@@ -865,6 +919,9 @@ function changeOf(was: OrderPage, now: OrderPage): Key | null {
   if (now.run && !was.run) return now.run.ahead ? "liveOut" : "stageNext";
   if (now.run && !now.run.ahead && was.run?.ahead) return "stageNext";
   if (now.offer.arrived && !was.offer.arrived) return "liveArrived";
+  // (有一样没货了, T198: more to know than that it's confirmed, which it is by that)
+  if (now.order.short && now.order.short.at !== was.order.short?.at) return "liveShort";
+  if (now.order.short?.backAt && !was.order.short?.backAt) return "liveBack";
   if (now.order.paid && !was.order.paid) return "livePaid";
   if (now.order.status === "confirmed" && was.order.status !== "confirmed") return "liveConfirmed";
   // 订单有问题: its shop answered (or answered again)

@@ -11,9 +11,9 @@ import { BASE } from "../../base";
 import { can } from "../../engine/helpers";
 import type { Pulse } from "../../engine/pulse";
 import { booksFirst } from "../../engine/shop";
-import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
-import { dayText, slotDayWords, t, type Key } from "../i18n";
+import { fetched } from "../again";
+import { clockSpan, clockText, dayText, type Key, slotDayWords, t } from "../i18n";
 import { ApplyIntro, Asked, mayApply } from "./Apply";
 import { AwayBar } from "./AwayBar";
 import { LowRows, useStock } from "./StockBar";
@@ -81,10 +81,12 @@ function TodayAt({ desk }: { desk: DeskAt }) {
   // order's toast would, which would sit over its buttons
   const [cheer, setCheer] = useState(false);
   useEffect(() => {
-    if (owner || !cheerDue(shop, Date.now())) return;
-    setCheer(true);
-    say(null);
+    if (!owner && cheerDue(shop, Date.now())) setCheer(true);
   }, [shop.firstAt, shop.status, shop.rights, shop.slug, owner]);
+  // (the desk rings for that order after this, with its own words: they go as the sheet comes)
+  useEffect(() => {
+    if (cheer) say(null);
+  }, [cheer]);
   // (the asking, as the merchant who sent it sees it: the owner answers it under 站长)
   const asked = owner ? undefined : shop.application;
   const declined = asked?.state === "declined";
@@ -229,7 +231,7 @@ function TodayAt({ desk }: { desk: DeskAt }) {
 function Promoted({ slug }: { slug: string }) {
   const [part, setPart] = useState<typeof import("./PromoNews") | null>(null);
   useEffect(() => {
-    const timer = setTimeout(() => void import("./PromoNews").then(setPart, () => undefined), 600);
+    const timer = setTimeout(() => void fetched(() => import("./PromoNews"), true).then(setPart, () => undefined), 600);
     return () => clearTimeout(timer);
   }, []);
   return part && <part.PromoNews slug={slug} />;
@@ -238,7 +240,7 @@ function Promoted({ slug }: { slug: string }) {
 /** 帮人开店 (T122): over a shop that waits to be taken, for the site's owner alone, so its script comes only here. */
 function Given(props: Parameters<typeof import("./Give").GiveCard>[0]) {
   const [part, setPart] = useState<typeof import("./Give") | null>(null);
-  useEffect(() => void import("./Give").then(setPart, () => props.say(t("netDown"))), []);
+  useEffect(() => void fetched(() => import("./Give")).then(setPart, () => props.say(t("netDown"))), []);
   return part && <part.GiveCard {...props} />;
 }
 
@@ -302,7 +304,7 @@ function Next({ next, now }: { next: Pulse["next"]; now: number }) {
                 </span>
                 <span class="wb-next-what">
                   <strong>
-                    {clockOf(one.at)}–{clockOf(one.end)}
+                    {clockSpan(one.at, one.end)}
                   </strong>
                   <span class="hint">{one.place}</span>
                 </span>
@@ -447,7 +449,7 @@ function Floor({ shop, now }: { shop: MyShop; now: number }) {
         <a key={one.code} class="floor-one" href={`${board}?see=${one.code}`}>
           <strong>
             {vancouverDay(one.at) !== vancouverDay(now) && <small>{nextDayWord(one.at, now)}</small>}
-            {clockOf(one.at)}
+            {clockText(one.at)}
           </strong>
           <span>
             {one.name || t("floorNext")}

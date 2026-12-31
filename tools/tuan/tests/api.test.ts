@@ -3,11 +3,11 @@
 // Every test starts its own shop and group buy, and comes from a network of its own.
 import { STAMP_CODE } from "../src/engine/stamps";
 import { ordersCsv } from "../src/engine/csv";
-import { sheetOrder, CLERK, HELPERS_MAX, MANAGER } from "../src/engine/helpers";
+import { sheetOrder, CLERK, HELPERS_MAX, MANAGER, given } from "../src/engine/helpers";
 import { orderMessage } from "../src/engine/push";
 import { sampleBook } from "./sample";
 import { dueOf } from "../src/engine/summary";
-import { insertOrder, replaceOrder, loadBook, orderByCode, membersOf } from "../src/server/store";
+import { changeHelper, insertOrder, replaceOrder, loadBook, orderByCode, membersOf } from "../src/server/store";
 import { GIFT_CODE } from "../src/engine/gifts";
 import { INVITE_GIFTS_MAX } from "../src/engine/invite";
 import type { CustomerNote } from "../src/engine/customers";
@@ -1731,7 +1731,7 @@ describe("T36 · agreed price and appointment", () => {
     const at = Date.parse(iso);
     expect(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Tokyo", weekday: "short" }).format(at)).toBe("Sun");
     const slot = { at, end: at + 1800000 };
-    expect(slotText(slot, "en")).toBe(`${day}, 23:30–00:00`);
+    expect(slotText(slot, "en")).toBe(`${day}, 11:30 pm–12 am`);
     const shop = await start({ items });
     const placed = await place(shop, [["Maple test bag", 1000]], { name: "Test Cedar", phone: "6045550139" });
     const { code } = placed.data.order;
@@ -3463,7 +3463,7 @@ describe("the pages", () => {
 
   it("brings the opened page's own script and styles, and no other page's (T93)", async () => {
     const at = await start();
-    const opened = { "/tuan/": "home", "/tuan/shops": "shops", [`/tuan/t/${at.id}`]: "offer", [`/tuan/t/${at.id}?go=checkout`]: "offer", "/tuan/o/k7m2pq": "order", [`/tuan/s/${at.slug}`]: "shop", "/tuan/me": "me", "/tuan/cart": "me", "/tuan/b/K7M2PQ": "book", "/tuan/q/K7M2PQ": "line", "/tuan/c/K7M2PQ": "custom", "/tuan/sell": "sell", "/tuan/privacy": "privacy", "/tuan/nothing/here": "" };
+    const opened = { "/tuan/": "home", "/tuan/shops": "shops", [`/tuan/t/${at.id}`]: "offer", [`/tuan/t/${at.id}?go=checkout`]: "checkout", [`/tuan/t/${at.id}?go=again`]: "checkout", [`/tuan/t/${at.id}?change=K7M2PQ`]: "checkout", [`/tuan/t/${at.id}?item=nothing`]: "offer", "/tuan/o/k7m2pq": "order", [`/tuan/s/${at.slug}`]: "shop", "/tuan/me": "me", "/tuan/cart": "me", "/tuan/b/K7M2PQ": "book", "/tuan/q/K7M2PQ": "line", "/tuan/c/K7M2PQ": "custom", "/tuan/sell": "sell", "/tuan/privacy": "privacy", "/tuan/nothing/here": "" };
     for (const [path, name] of Object.entries(opened)) {
       const { html } = await open(path);
       const marked = [...html.matchAll(/<(link|script)[^>]* data-for="([^"]*)"[^>]*>/g)];
@@ -4857,7 +4857,7 @@ describe("手机推送", () => {
     // more than an hour before: nothing yet
     expect(await look(slot.at - 2 * 3_600_000)).toEqual([]);
     // within the hour: said once, with the hours and where
-    expect(await look(slot.at - 50 * 60_000)).toEqual([{ t: "快到你约的取货时间了", b: `温哥华西区 · ${clockOf(slot.at)}–${clockOf(slot.end)}`, u: `/tuan/o/${told}`, g: `order-${told}` }]);
+    expect(await look(slot.at - 50 * 60_000)).toEqual([{ t: "快到你约的取货时间了", b: `温哥华西区 · ${clockOf(slot.at, "zh")}–${clockOf(slot.end, "zh")}`, u: `/tuan/o/${told}`, g: `order-${told}` }]);
     expect(await look(slot.at - 40 * 60_000)).toEqual([]);
     const tells = await env.DB.prepare("SELECT code, slot_told FROM orders WHERE offer_id = ? ORDER BY seq").bind(at.id).all<{ code: string; slot_told: number | null }>();
     expect(tells.results.map((row) => [row.code, row.slot_told])).toEqual([
@@ -5188,8 +5188,8 @@ describe("手机推送", () => {
     expect(to(all, gone.endpoint)).toEqual([]);
     const [first] = to(all, zh.endpoint);
     expect(first.headers).toMatchObject({ urgency: "high" });
-    expect(await zh.read(first)).toEqual({ t: `${clockOf(opensAt)} 开团：周六草莓团`, b: `大米团（测试） · 截单 ${momentText((await page(at)).offer.closesAt, "zh")}`, u: `/tuan/t/${at.id}`, g: `opens-${at.id}` });
-    expect((await en.read(to(all, en.endpoint)[0])).t).toBe(`Opens at ${clockOf(opensAt)}: 周六草莓团`);
+    expect(await zh.read(first)).toEqual({ t: `${clockOf(opensAt, "zh")} 开团：周六草莓团`, b: `大米团（测试） · 截单 ${momentText((await page(at)).offer.closesAt, "zh")}`, u: `/tuan/t/${at.id}`, g: `opens-${at.id}` });
+    expect((await en.read(to(all, en.endpoint)[0])).t).toBe(`Opens at ${clockOf(opensAt, "en")}: 周六草莓团`);
     // once: the phones are let go and the group buy marked told
     expect(await remindOpens(env, opensAt + 60_000)).toBe(0);
     expect(await pushed()).toEqual([]);
@@ -5292,7 +5292,7 @@ describe("手机推送", () => {
     await pushed();
     // (three minutes off: the run now tells, with the time)
     expect(await remindOpens(env, Date.now())).toBe(1);
-    expect(await heard()).toEqual([`${clockOf(opensAt)} 开团：周六草莓团`]);
+    expect(await heard()).toEqual([`${clockOf(opensAt, "zh")} 开团：周六草莓团`]);
     expect(await toldOf(at)).toBe(1);
     // saved as it is: still told
     expect(said(await send({}))).toBe("ok");
@@ -5468,24 +5468,92 @@ describe("店员账号 (a shop's helpers)", () => {
     expect(said(await setRights(at, "leader@example.com", [], help))).toBe("404 notfound");
     expect(said(await setRights(at, "absent@example.com", [], help))).toBe("404 notfound");
     expect(said(await setRights(at, other, [false], help))).toBe("400 bad");
-    const changed = await setRights(at, other, ["talk", "page", "talk"], help);
+    const changed = await setRights(at, other, ["talk", "page", "talk"]);
     expect(changed.data.helpers.find((one) => one.email === other)?.rights).toEqual(["page", "talk"]);
 
     const second = { session: SESSION.helper2 };
     const settings = await get<MyShopPage>(shop, second);
     expect(settings.data.shop.slug).toBe(at.slug);
     expect(settings.data.helpers).toBeUndefined();
+    expect(settings.data.me).toBeUndefined();
     expect(said(await get(panel, second))).toBe("403 forbidden");
     expect(said(await setRights(at, HELPER, MANAGER, second))).toBe("403 forbidden");
     expect(said(await get(`${shop}/reviews`, second))).toBe("ok");
     expect(said(await get(`${shop}/questions`, second))).toBe("ok");
     expect(said(await get(`${shop}/report`, second))).toBe("403 forbidden");
     expect(said(await get(`${shop}/customers`, second))).toBe("403 forbidden");
-    expect(said(await setRights(at, other, ["customers", "numbers"], help))).toBe("ok");
+    expect(said(await setRights(at, other, ["customers", "numbers"]))).toBe("ok");
     expect(said(await get(`${shop}/report`, second))).toBe("ok");
     expect(said(await get(`${shop}/customers`, second))).toBe("ok");
     expect(said(await get(`${shop}/gifts`, second))).toBe("ok");
     expect(said(await get(`${shop}/reviews`, second))).toBe("403 forbidden");
+    // (one who manages them takes them out too)
+    expect((await helpers(at, "remove", other, help)).data.helpers.map((one) => one.email)).toEqual([HELPER]);
+    expect(said(await get(`${shop}/report`, second))).toBe("403 forbidden");
+  });
+
+  it("只能给自己有的 (T173): one who manages the others gives and takes only what they have themselves, and never changes their own", async () => {
+    const at = await start();
+    const panel = `/my/shops/${at.slug}/helpers`;
+    const other = "helper2@example.com";
+    const second = { session: SESSION.helper2 };
+    const rightsOf = (page: HelpersPage, email: string) => page.helpers.find((one) => one.email === email)?.rights;
+    const add = (email: string, rights: unknown, sent: Sent) => post<HelpersPage>(panel, { do: "add", email, rights }, sent);
+
+    // whoever runs the shop gives any, and isn't told of a limit
+    const first = await add(HELPER, ["handle", "people"], lead);
+    expect(first.data.me).toBeUndefined();
+    expect(rightsOf(first.data, HELPER)).toEqual(["handle", "people"]);
+    expect((await get<MyShopPage>(`/my/shops/${at.slug}`, lead)).data.me).toBeUndefined();
+    // …a helper is: which one they are, and what they have to give
+    expect((await get<HelpersPage>(panel, help)).data.me).toEqual({ email: HELPER, rights: ["handle", "people"] });
+
+    // not to themselves, not one at a time, not by way of a second account
+    expect(said(await setRights(at, HELPER, MANAGER, help))).toBe("403 forbidden");
+    expect(said(await setRights(at, HELPER, ["handle", "people", "customers"], help))).toBe("403 forbidden");
+    expect(rightsOf((await add(other, MANAGER, help)).data, other)).toEqual(["handle", "people"]);
+    expect(rightsOf((await setRights(at, other, MANAGER, help)).data, other)).toEqual(["handle", "people"]);
+    expect(rightsOf((await setRights(at, HELPER, MANAGER, second)).data, HELPER)).toEqual(["handle", "people"]);
+    expect(said(await get(`/my/shops/${at.slug}/customers`, help))).toBe("403 forbidden");
+    expect(said(await get(`/my/shops/${at.slug}/customers`, second))).toBe("403 forbidden");
+    // (asking again to add one that's there changes nothing, as ever)
+    expect(rightsOf((await add(other, [], help)).data, other)).toEqual(["handle", "people"]);
+
+    // what the owner gave beyond that stays: it isn't theirs to take, while what is theirs goes both ways
+    expect(said(await setRights(at, other, ["handle", "customers", "people"]))).toBe("ok");
+    expect(rightsOf((await setRights(at, other, [], help)).data, other)).toEqual(["customers"]);
+    expect(rightsOf((await setRights(at, other, ["handle", "numbers"], help)).data, other)).toEqual(["handle", "customers"]);
+    // one without 处理订单 can't give that one either
+    expect(said(await setRights(at, HELPER, ["people"]))).toBe("ok");
+    expect(rightsOf((await helpers(at, "add", "third@example.com", help)).data, "third@example.com")).toEqual([]);
+
+    // with every right, they give every right (经理), and still not to themselves
+    expect(said(await setRights(at, HELPER, MANAGER))).toBe("ok");
+    const settings = await get<MyShopPage>(`/my/shops/${at.slug}`, help);
+    expect(settings.data).toMatchObject({ helps: true, me: { email: HELPER, rights: MANAGER } });
+    expect(rightsOf((await setRights(at, other, MANAGER, help)).data, other)).toEqual(MANAGER);
+    expect(said(await setRights(at, HELPER, CLERK, help))).toBe("403 forbidden");
+  });
+
+  it("of two who change the same helper at once, neither undoes the other", async () => {
+    const at = await start();
+    const other = "helper2@example.com";
+    expect(said(await post(`/my/shops/${at.slug}/helpers`, { do: "add", email: other, rights: ["customers"] }, lead))).toBe("ok");
+    // a helper gives 处理订单; between what was read and what's written, the owner takes 顾客资料 away
+    const id = await shopId(at);
+    let cut = false;
+    const slow = {
+      prepare: (sql: string) => {
+        const made = env.DB.prepare(sql);
+        if (cut || !sql.startsWith("UPDATE")) return made;
+        cut = true;
+        return { bind: (...args: unknown[]) => ({ run: async () => (await changeHelper(env.DB, id, other, () => []), made.bind(...args).run()) }) };
+      },
+    } as unknown as D1Database;
+    expect(await changeHelper(slow, id, other, (was) => given(["handle", "people"], ["handle"], was))).toBe(true);
+    expect(cut).toBe(true);
+    expect((await get<HelpersPage>(`/my/shops/${at.slug}/helpers`, lead)).data.helpers).toMatchObject([{ email: other, rights: ["handle"] }]);
+    expect(await changeHelper(env.DB, id, "absent@example.com", () => MANAGER)).toBe(false);
   });
 
   it("see the shop's orders and what waits to be done, and confirm, mark paid and handed over, weigh and give tracking numbers; with their name on what they did", async () => {
@@ -6468,6 +6536,12 @@ describe("税和小费 (T73)", () => {
     const both = await place(at, [["五常大米", 1000]]);
     // 5% and 7% of $38
     expect(both.data.order).toMatchObject({ gst: 190, pst: 266 });
+    // (T195: in the sales report, beside the sales, which are what the goods came to; one called off isn't in it)
+    const gone = (await place(at, [["五常大米", 1000]], { tip: 500 })).data.order;
+    expect((await move(gone.code, { do: "cancel" })).status).toBe(200);
+    const { report } = (await get<ReportPage>(`/my/shops/${at.slug}/report?by=month`, { session: SESSION.leader })).data;
+    expect(report.taxes).toEqual({ gst: 190, pst: 266, tip: 0 });
+    expect(report.periods[11]).toMatchObject({ sales: 3800, taxes: { gst: 190, pst: 266, tip: 0 } });
     const plain = await start();
     const order = (await place(plain, [["五常大米", 1000]])).data.order;
     expect(order.gst).toBeUndefined();
@@ -6544,7 +6618,7 @@ describe("勋章 (T75)", () => {
     const mine = (await get<MyHome>("/my", { session: SESSION.leader })).data.shops.find((one) => one.slug === at.slug)!;
     expect(mine.badges?.find((badge) => badge.id === "orders")).toEqual({ id: "orders", level: 1, top: 4, next: { need: 50, have: 1 } });
     expect(mine.badges?.find((badge) => badge.id === "sales")).toEqual({ id: "sales", level: 0, top: 4, next: { need: 100_000, have: 3800 } });
-    expect(mine.badges?.map((badge) => badge.id)).toEqual(["health", "sales", "orders", "goods", "photos", "stars", "regulars", "years"]);
+    expect(mine.badges?.map((badge) => badge.id)).toEqual(["health", "sales", "orders", "goods", "photos", "stars", "quick", "regulars", "years"]);
   });
 
   it("home puts the shops with more badges first (examples still last)", async () => {

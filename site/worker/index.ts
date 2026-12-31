@@ -224,7 +224,12 @@ async function trapped(req: Request, env: Env, ctx: ExecutionContext, url: URL):
   const trap = trapAt(url.pathname);
   if (trap) ctx.waitUntil(rung(req, env, ctx, trap).catch((e) => console.error("trap", e)));
   const res = await fetch(req).catch(() => null);
-  return res && res.status < 500 ? res : new Response("not found", { status: 404, headers: { ...ANSWER_HEADERS, "Cache-Control": "no-store" } });
+  if (!res || res.status >= 500) return new Response("not found", { status: 404, headers: { ...ANSWER_HEADERS, "Cache-Control": "no-store" } });
+  // (to a program that can't unpack an answer, the site itself doesn't say how it may be packed)
+  if ((req.cf as { clientAcceptEncoding?: string } | undefined)?.clientAcceptEncoding) return res;
+  const plain = new Response(res.body, res);
+  plain.headers.delete("Vary");
+  return plain;
 }
 
 /**

@@ -82,6 +82,47 @@ test("a phone sends the picture by itself, or the link; in WeChat it's a long pr
   await expect(there.getByRole("link", { name: "保存图片" })).toHaveCount(0);
 });
 
+test("friends on changle.ca are there by their faces: a tap sends it to their chat, and they get what it is, where, and its picture", async ({ browser, request }) => {
+  const { id } = await start(request);
+  const good = (await offerOf(request, id)).items[0];
+  const page = await phone(browser, { session: SESSION.visitor });
+  const told: { to: string; body: string; as: string | undefined }[] = [];
+  let up = false;
+  await page.route("**/api/friends", (route) => route.fulfill({ json: { friends: [{ id: "uaaaaaaaaaaaa", name: "小安", av: 0 }, { id: "ubbbbbbbbbbbb", name: "阿本", av: 3 }], incoming: [], outgoing: [], blocked: [] } }));
+  await page.route("**/api/avatar/**", (route) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>' }));
+  await page.route("**/api/chat/*", (route) => {
+    const ask = route.request();
+    told.push({ to: ask.url().split("/").pop()!, body: (ask.postDataJSON() as { body: string }).body, as: ask.headers().authorization });
+    return route.fulfill(up ? { json: { message: {} } } : { status: 503, json: { error: "server" } });
+  });
+  await page.goto(`/tuan/t/${id}/${good.id}`);
+  await page.getByRole("button", { name: "分享" }).click();
+  const sheet = page.getByRole("dialog", { name: "分享给朋友" });
+  const row = sheet.getByRole("region", { name: "点一下，发给好友" });
+  await expect(row.getByRole("button")).toHaveCount(2);
+  await row.getByRole("button", { name: "阿本" }).click();
+  await expect(row.getByText("再点一次")).toBeVisible();
+  up = true;
+  await row.getByRole("button", { name: "阿本" }).click();
+  await expect(row.getByText("发了")).toBeVisible();
+  await row.getByRole("button", { name: "阿本" }).click();
+  expect(told.length).toBe(2);
+  expect(told[1]).toEqual({ to: "ubbbbbbbbbbbb", as: `Bearer ${SESSION.visitor}`, body: expect.stringMatching(new RegExp(`^${good.name} · \\$[\\d.]+ / .+ · 大米团（测试） https://changle\\.ca/tuan/t/${id}/${good.id}\\?from=friend`)) });
+  await fits(page, "friends to send it to");
+  await still(page);
+  expect((await new AxeBuilder({ page }).include(".sheet").analyze()).violations.map(({ id: rule }) => rule)).toEqual([]);
+
+  // (nobody signed in: nothing of it, and nobody is asked)
+  const guest = await phone(browser);
+  const asked: string[] = [];
+  guest.on("request", (r) => /api\/friends/.test(r.url()) && asked.push(r.url()));
+  await guest.goto(`/tuan/t/${id}/${good.id}`);
+  await guest.getByRole("button", { name: "分享" }).click();
+  await expect(guest.getByRole("dialog", { name: "分享给朋友" }).locator(".poster-img")).toBeVisible({ timeout: 15_000 });
+  await expect(guest.locator(".to-friends")).toHaveCount(0);
+  expect(asked).toEqual([]);
+});
+
 test("a group buy and a shop are sent on the same way, from the top of their pages", async ({ browser, request, baseURL }) => {
   const { id, slug } = await start(request);
   const page = await phone(browser);
@@ -160,4 +201,23 @@ test("the pages for merchants go to a friend as a picture: what opening a shop c
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
   }
+});
+
+test("a tunnel as the sheet is opened: its scripts didn't come, and the next tap asks for them again", async ({ page, request, browserName }) => {
+  const { url } = await start(request);
+  await page.goto(url);
+  const share = page.getByRole("button", { name: "分享" }).first();
+  await expect(share).toBeVisible();
+  const [script, failed] = [/\/tuan\/assets\/[^/]+\.js/, new Set<string>()];
+  await page.route(script, (route) => {
+    failed.add(route.request().url());
+    return route.abort();
+  });
+  await share.click();
+  await expect(page.getByText("连不上，看看网络再试一次")).toBeVisible();
+  await page.unroute(script);
+  // (most browsers go on saying no to an address that failed: so this one does. Safari asks again)
+  if (browserName === "chromium") await page.route((address) => failed.has(address.href), (route) => route.abort());
+  await share.click();
+  await expect(page.getByRole("dialog", { name: "分享给朋友" }).locator(".poster-img")).toBeVisible({ timeout: 15_000 });
 });

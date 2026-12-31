@@ -1,4 +1,5 @@
 import { UserRound, Wine } from "lucide-react";
+import { Clauses } from "../home/wish/Clauses";
 import { Art } from "./Art";
 import { labels } from "./labels";
 import type { TileProps } from "./types";
@@ -27,7 +28,7 @@ export function Tile({ name, lang, art, category, players, minutes, drinking, is
           <span lang={lang === "zh" ? "zh-CN" : "en"}>{name[lang]}</span>
           <small lang={other === "zh" ? "zh-CN" : "en"}>{name[other]}</small>
         </span>
-        {line && <span className="ui-tile-line">{line}</span>}
+        {line && <span className="ui-tile-line">{lang === "zh" ? <Clauses>{line}</Clauses> : line}</span>}
         {players && (
           <span className="ui-tile-meta">
             {/* short enough for one line of a small card: 2–15 人 · 10 分钟, and in English a little person for the word */}

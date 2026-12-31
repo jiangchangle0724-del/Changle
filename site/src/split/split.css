@@ -125,6 +125,10 @@
 .split-world.is-here {
   opacity: 1;
 }
+/* (it was up already in the page's own first picture: it doesn't come up a second time. scripts/openingDrawn.ts) */
+[data-opened] .split-world {
+  transition: none;
+}
 
 /* the worlds to pick from: a picture and a word each, three across on a sheet (换小世界), or in one row
    that slides sideways while a ledger is being started */

@@ -3,6 +3,7 @@
 // the merchant, nobody else.
 import { goodTaxes } from "./tax";
 import { announcedNow } from "./announce";
+import { paceOf } from "./answers";
 import { awaySaid, type Away } from "./away";
 import { healthOf } from "./badges";
 import { perDay } from "./days";
@@ -22,7 +23,12 @@ export const awayOf = (shop: Pick<Shop, "away">, now: number): { away?: Away } =
   const away = awaySaid(shop.away, now);
   return away ? { away } : {};
 };
-export const cardOf = (shop: Shop, now: number): ShopCard => ({ demo: shop.demo ?? false, slug: shop.slug, name: shop.name, kind: shop.kind, about: shop.about, contact: shop.contact, pay: shop.pay, pays: shop.pays, permit: shop.permit, permits: shop.permits, tagline: shop.tagline, look: shop.look, stamps: shop.stamps ?? null, invite: shop.invite ?? null, notice: announcedNow(shop.notice, now), ...awayOf(shop, now), ...(healthOf(shop.permits, shop.permit, shop.checkedAt ?? null) === 2 ? { permitChecked: true as const } : {}) });
+/** 一般多久确认 (T188), where there's enough to say it. */
+export const paceIn = (shop: Pick<Shop, "answers">): Pick<ShopCard, "pace"> => {
+  const pace = paceOf(shop.answers);
+  return pace ? { pace } : {};
+};
+export const cardOf = (shop: Shop, now: number): ShopCard => ({ demo: shop.demo ?? false, slug: shop.slug, name: shop.name, kind: shop.kind, about: shop.about, contact: shop.contact, pay: shop.pay, pays: shop.pays, permit: shop.permit, permits: shop.permits, tagline: shop.tagline, look: shop.look, stamps: shop.stamps ?? null, invite: shop.invite ?? null, notice: announcedNow(shop.notice, now), ...awayOf(shop, now), ...(healthOf(shop.permits, shop.permit, shop.checkedAt ?? null) === 2 ? { permitChecked: true as const } : {}), ...paceIn(shop) });
 
 /** paused: its shop isn't taking orders; soon: 定时开团, put up and still to open (src/engine/opens.ts). */
 export const stateOf = (book: Pick<OfferBook, "shop" | "offer">, now: number): OfferState => (book.shop.status !== "live" ? "paused" : isOpen(book, now) ? "open" : isSoon(book.offer, now) ? "soon" : "closed");
@@ -121,6 +127,8 @@ export function buyerOrder(order: Order): BuyerOrder {
     ...(order.ref ? { ref: order.ref } : {}),
     // (税和小费, T73: only where there are any)
     ...(order.rates ? { gst: order.gst ?? 0, pst: order.pst ?? 0, tip: order.tip ?? 0, rates: order.rates } : {}),
+    ...(order.short ? { short: order.short } : {}),
+    ...(order.ifOut ? { ifOut: order.ifOut } : {}),
   };
 }
 
@@ -140,6 +148,8 @@ export function orderPage(book: OfferBook, order: Order, now: number): OrderPage
       pays: shop.pays, permits: shop.permits, permit: shop.permit || undefined,
       // (示例店, T72: its orders are only a demo)
       ...(shop.demo ? { demo: true } : {}),
+      // (一般多久确认, T188: while it waits for the shop's word)
+      ...(order.status === "new" ? paceIn(shop) : {}),
       look: wechat || phone || email || instagram ? { wechat, phone, email, instagram } : undefined,
       color,
       logo,
@@ -149,6 +159,7 @@ export function orderPage(book: OfferBook, order: Order, now: number): OrderPage
     point: book.points.find((p) => p.id === order.pickupId) ?? null,
     rule: book.rules.find((r) => r.id === order.ruleId) ?? null,
     mayChange: buyerMayChange(book, order, now),
+    ...(order.short && order.status !== "cancelled" && order.paidAt === null && order.pickedAt === null ? { mayCancel: true as const } : {}),
     now,
   };
 }

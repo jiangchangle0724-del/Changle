@@ -75,15 +75,23 @@ export function tagAt(rel: Rel, L: Layout) {
 /** The name on the rail in front of them, and what they are saying. */
 export function Tag({ rel, who, L, side, turn, note, bubble }: { rel: Rel; who: Who; L: Layout; side: "us" | "them"; turn: boolean; note?: string; bubble: Bubble | null }) {
   const { x, y } = tagAt(rel, L);
-  // (with a word added it is wider: beside the screen's edge it starts at the edge instead of standing over the seat)
-  const edge = !!note && (rel === 1 ? x < 84 : rel === 3 && L.w - x < 84);
-  const at: CSSProperties = edge ? { [rel === 1 ? "left" : "right"]: 8, top: y, transform: "translateY(-50%)" } : { left: x, top: y };
+  const beside = rel === 1 || rel === 3;
+  const tag = (
+    <p className={`eu-tag is-${side} ${turn ? "is-turn" : ""} ${who.away ? "is-away" : ""} ${note ? "has-note" : ""}`} style={beside ? undefined : { left: x, top: y }}>
+      <b>{who.name}</b>
+      {note && <small>{note}</small>}
+    </p>
+  );
   return (
     <>
-      <p className={`eu-tag is-${side} ${turn ? "is-turn" : ""} ${who.away ? "is-away" : ""} ${note ? "has-note" : ""}`} style={at}>
-        <b>{who.name}</b>
-        {note && <small>{note}</small>}
-      </p>
+      {/* over the seat; at the sides a long name, or one with a word added, goes in from the screen's edge instead of out over it */}
+      {beside ? (
+        <div className="eu-tag-side" style={{ [rel === 1 ? "left" : "right"]: 8, top: y, minWidth: 2 * ((rel === 1 ? x : L.w - x) - 8) }}>
+          {tag}
+        </div>
+      ) : (
+        tag
+      )}
       <Say rel={rel} bubble={bubble} L={L} hat={!!who.look} />
     </>
   );

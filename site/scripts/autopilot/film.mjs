@@ -1,6 +1,7 @@
 // Pictures for eyes: a one-phone game played for a while, a picture of every new screen, and all of them on one sheet.
 //   node scripts/autopilot/film.mjs [seconds=60] [dont-spill,say-next]      the one-phone games, by the name in their address
 //   node scripts/autopilot/film.mjs first [顶住了,端稳了]                     the first screen of a table's games: host, guest, big screen
+// FROM=18: played on past the first eighteen new screens, and the pictures begin there: a game's middle and its end.
 // The other scripts say whether a game breaks; whether it looks right somebody has to look (README.md).
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { BASE, SOLO_GAMES, TABLE_GAMES, asked, back, bigScreen, errorsOf, open, phone, press, sit, sitters, start } from "./pilot.mjs";
@@ -8,6 +9,7 @@ import { BASE, SOLO_GAMES, TABLE_GAMES, asked, back, bigScreen, errorsOf, open, 
 const EN = process.env.IN === "en";
 const NAMES = EN ? ["Amy", "Bo", "Christopher", "Dee", "Eve"] : ["小明", "阿杰", "老王", "Kevin", "欧阳娜娜子"];
 const MOST = 18;
+const FROM = Number(process.env.FROM ?? 0);
 const first = process.argv[2] === "first";
 const { ms, games } = first ? { ms: 0, games: process.argv[3] ? process.argv[3].split(",") : TABLE_GAMES } : asked(60, SOLO_GAMES);
 const OUT = "local-shots/film";
@@ -58,6 +60,7 @@ if (first) {
       const says = await p.evaluate(() => document.body.innerText.replace(/\d+/g, "#").replace(/\s+/g, " ").slice(0, 160)).catch(() => "");
       if (seen.has(says) || shots.length >= MOST) return;
       seen.add(says);
+      if (seen.size <= FROM) return;
       shots.push(await shoot(p, `${dir}/${String(shots.length).padStart(2, "0")}.jpg`));
     };
     await look();

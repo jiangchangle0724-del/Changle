@@ -3,6 +3,13 @@ export const standalone = (): boolean =>
   matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 export const onIPhone = (): boolean => /\biPhone\b/.test(navigator.userAgent);
 
+/** On an iPhone the tabs at the foot stay there, whatever its keyboard did: opened from the home screen, the page scrolls in a
+ * box of its own (site/src/lib/ownScroll.ts, the whole site's; it loads later, and nowhere else). Only an iPhone or an iPad
+ * has a word for "opened from the home screen". */
+export function holdStill(): void {
+  if ("standalone" in navigator) void import("../../../../../site/src/lib/still").then((still) => still.keepStill(), () => undefined);
+}
+
 function platform(): "safari" | "chrome" | null {
   if (standalone()) return null;
   const ua = navigator.userAgent;

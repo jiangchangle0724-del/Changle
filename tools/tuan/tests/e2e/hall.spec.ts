@@ -37,6 +37,8 @@ test("an evening goes by under the hall: a table opened, a line, a number called
   await expect(page).toHaveTitle("台球厅、KTV、美甲：在线预约和开台 · 温村好物");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("人来了没位置？让他先看好再来");
   await expect(page.getByRole("link", { name: "免费开一家" }).first()).toHaveAttribute("href", "/tuan/my/apply?book");
+  // (the example hall's own pages come a moment later, a ball rolling in with them: measured once it's there)
+  await expect(page.locator(".hall-look .token")).toBeVisible();
   await fits(page, "the halls' page");
   const clock = page.locator(".hall-time");
   const floor = page.locator(".hall-floor");

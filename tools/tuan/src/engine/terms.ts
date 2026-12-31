@@ -159,6 +159,8 @@ function feesIn(line: string): { areas: string[]; fee: number }[] {
 
 const CLOSES = /截单|截單|截止|截团|截團|结单|收单|停止接龙|接[龙龍](?:到|至)|(?:接[龙龍]|下单|预[订定]|报名)[^,，。]{0,14}(?:结束|結束|为止|為止)|之?前(?:接[龙龍]|下单|下單|预[订定]|报名|付款)|deadline|(?:pre-?)?orders? (?:by|before|until|till|due|no later than)|orders? close|\bclos(?:es?|ing)\b(?! time)|截(?=\s*(?:$|[,，。;；)）]))|cut ?-?off|last call/i;
 const PICKS = /自提|自取|取货|取貨|取餐|提货|提貨|交货|交貨|面交|来取|來取|\p{L}取(?=\s*(?:$|[,，。;；()（）]))|pick ?-?up|\bcollect(?:ion)?\b|meet ?-?up/iu;
+/** "Made the morning you pick up", "text us before you pick up": somebody does it, and what stands before that isn't where. */
+const SOMEBODY = /[^,;:.(]*(?<![a-z])(?:you|we|i|they|to|can|please|must) (?=pick ?-?up)/i;
 /** A line that says where, by itself: "地址：列治文 No.3 Rd". */
 const WHERE = /^(?:地址|地点|地點|店址|位置|location|address|where)\s*[:：]/i;
 const BRINGS = /送货|送貨|配送|外送|运费|運費|邮费|免运|免運|包邮|起送|deliver|shipping/i;
@@ -252,7 +254,8 @@ export function termsOf(text: string, now: number): Terms {
       }
       continue;
     }
-    const here = placeIn(line);
+    const spot = line.replace(SOMEBODY, "");
+    const here = placeIn(spot);
     // ("Pickup at Steveston Village. Fri 4-7 / Sat 10-1": its hours, by themselves)
     if (here.time && !here.place && before.length && !PICKS.test(line) && !brings(line)) {
       for (const point of before) point.hours ||= here.time;
@@ -262,7 +265,7 @@ export function termsOf(text: string, now: number): Terms {
     listing = under;
     if ((PICKS.test(line) || WHERE.test(line) || under) && !/\$/.test(line)) {
       // "列治文/本拿比 周日 11:00", "Coquitlam（周一 5点）；Surrey（周二）": places, each at its own time or all at one
-      const pieces = line.split(SEVERAL).map(placeIn).filter(({ place, time }) => place || time);
+      const pieces = spot.split(SEVERAL).map(placeIn).filter(({ place, time }) => place || time);
       if (!pieces.length) listing = true;
       const several = pieces.length > 1 && pieces.every(({ place }) => isPlace(place));
       const times = pieces.filter(({ time }) => time);
