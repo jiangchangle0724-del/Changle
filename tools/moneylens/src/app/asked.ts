@@ -8,10 +8,9 @@ import { daysBetween, type Day } from "../core/dates";
 import type { AccountKind } from "../core/model";
 import { fold } from "../core/text";
 import type { Store } from "../vault/sync";
-import { DICTIONARY } from "./dictionary";
-import { ZH_NAMES } from "./dictionary-zh";
 import { onceFor } from "./once";
 import { amountAt, queryIndex, within, type Index } from "./query";
+import { DICTIONARY, ZH_NAMES } from "./shops";
 import { plainly } from "./simplified";
 import type { Shown } from "./transactions";
 import { before, covers, endAt, NUMBER, whenAt, type When } from "./when";
@@ -176,7 +175,7 @@ const wordy = (c: string | undefined): boolean => c !== undefined && /[a-z0-9]/i
 /** Whether a word is cut in two at `n`. */
 const cuts = (s: string, n: number): boolean => wordy(s[n - 1]) && wordy(s[n]);
 
-/** The names of the shops the app knows (dictionary.ts), in both languages: one that is asked about and was never paid is said so. */
+/** The names of the shops the app knows (shops.ts), in both languages: one that is asked about and was never paid is said so. */
 let brands: ReadonlySet<string> | undefined;
 const brandKeys = (): ReadonlySet<string> => brands ??= new Set(DICTIONARY.flatMap((e) => [e.name, ZH_NAMES[e.name] ?? ""]).filter((s) => s.length > 1).map((s) => key(fold(s))));
 

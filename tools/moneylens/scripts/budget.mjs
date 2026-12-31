@@ -10,10 +10,12 @@
 // sum on it goes through. The rates, their table and what is said of them load later, for such a book only.
 // 2026-12-24: Chinese names and words are filed by themselves (src/core/han.ts), 2.4 KB of words that every sum by
 // category goes by, and a way to write a line down by hand beside the home's hello (its sheet loads when it is opened).
+// 2026-12-31: the merchants the app knows come beside the opening of a vault, in a file of their own (pack.mjs), 17 KB
+// less before the first screen: 108,099 bytes. The limit comes down with it, to some 3% above.
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 
-const BUDGET = { js: 125_500, css: 13_489 };
+const BUDGET = { js: 111_500, css: 13_489 };
 
 // esbuild names both entry points and lazy screens as entries. Start at the app
 // and follow only static imports, counting a chunk shared by several files once.

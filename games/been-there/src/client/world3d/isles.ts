@@ -48,6 +48,8 @@ const GROW = { hz: 1.9, damp: 0.36, mark: 0.12, flag: 0.45 };
 const OPEN = { wait: 0.9, each: 0.16 };
 /** A plate that's for sale. */
 const CREAM = "#fff6e4";
+/** The ring in the water round an island having its New Year. */
+const FEAST = "#ffc95c";
 
 interface IslesHead extends Head {
   /** Every joint's name, in order: tray, isle0 (the bank's) to isle8, chest, lid, … `plate-<city>`,
@@ -91,6 +93,9 @@ export interface IslesIn {
   /** The latest flight: from where to where (city ids), changing `key` for each, the team (its colour:
    * `kind`), and when it takes off (performance.now ms; none, at once). */
   flight: { from: string; to: string; key: string | number; kind: number; at?: number } | null;
+  /** Cities whose landmark is up whoever has them, or nobody: the real ones are having their New Year
+   * (client/midnight.ts), and each has a ring of gold in the water round its island. */
+  up?: readonly string[] | null;
 }
 
 /** A thing chasing where it should be, and going past it a little on the way. */
@@ -485,10 +490,11 @@ export class Isles {
     for (const c of this.cities.values()) {
       const age = s - c.since;
       const owned = c.color ? 1 : 0;
-      const up = owned && age < GROW.mark ? 0 : owned;
+      const shown = f.up?.includes(c.id) ? 1 : 0;
+      const up = shown || (owned && age < GROW.mark ? 0 : owned);
       const pole = owned && age < GROW.flag ? 0 : owned * (c.down ? 0.62 : 1);
       if (!c.up.still(up)) busy = true;
-      c.up.step(up, dt, owned ? GROW.hz : 1.6, owned ? GROW.damp : 1);
+      c.up.step(up, dt, up ? GROW.hz : 1.6, up ? GROW.damp : 1);
       c.pole.step(pole, dt, 2.3, owned ? 0.42 : 1);
       if (!c.dip.still(0)) busy = true;
       c.dip.step(0, dt, 3.2, 0.3);
@@ -602,8 +608,9 @@ export class Isles {
 
     // The ring in the water: round the island of the team on turn, or one that's all a team's own.
     for (let i = 1; i < this.rings.length; i++) {
-      const here = this.near === i && !!f.on;
-      const color = here ? this.o.teams[f.on!.kind] : this.sets[i];
+      const feast = !!f.up?.some((id) => this.cities.get(id)?.isle === i);
+      const here = feast || (this.near === i && !!f.on);
+      const color = feast ? FEAST : here ? this.o.teams[f.on!.kind] : this.sets[i];
       const want = this.wants[i];
       if (color) {
         const c = LOOK.set(color);
