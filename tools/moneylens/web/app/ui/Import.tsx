@@ -32,6 +32,7 @@ import { endPdfReader } from "../../../src/web/pdfload";
 import { endReader, readIn } from "../../../src/web/readerload";
 import { getLang, t, type Key } from "../i18n";
 import { amountText, Head, kindText, moneyText, Note, Title, todayHere, useLang } from "./common";
+import { currencyName } from "./rates";
 import { StepBar } from "./pickers";
 import { Sign, SIGN, Swatch } from "./glyphs";
 import { EnterEntry } from "./Dashboard";
@@ -225,7 +226,8 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     if (found.to === "existing") return { held: found.account, because: found.because };
     // Generate the default in this page's language, checking translated names for collisions too.
     const account = found.account;
-    const label = account.institution && getLang() === "en" ? kindText(account.kind).toLowerCase() : kindText(account.kind, account.wallet);
+    const kind = account.institution && getLang() === "en" ? kindText(account.kind).toLowerCase() : kindText(account.kind, account.wallet);
+    const label = account.currency === "CAD" || account.wallet ? kind : getLang() === "zh" ? `${currencyName(account.currency)}${kind}` : `${account.currency} ${kind}`;
     const base = t("importAutoName", { institution: account.institution ? `${account.institution} ` : "", kind: label, number: account.last4 ? ` ·${account.last4}` : "" });
     let n = account.institution || account.last4 || account.wallet ? 0 : 1;
     let name = `${base}${n ? ` ${n}` : ""}`;
@@ -280,7 +282,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
   };
 
   const show = (target: Target, statement: ParsedStatement, layout?: CsvLayout, text?: string, why?: string): void => {
-    const corrected = "fresh" in target ? { ...statement, account: { ...statement.account, currency: target.fresh.currency } } : statement;
+    const corrected = { ...statement, account: { ...statement.account, currency: currencyOf(target) } };
     // (a new account holds nothing: the preview is made for no account, so that no line is taken for one it already has)
     const shown = preview(store, corrected, "held" in target ? target.held.id : "");
     setStep({ at: "preview", target, why, statement: corrected, layout, text, shown, alsoNew: [], without: [] });
@@ -686,7 +688,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
       return (
         <Shell back={leave} at={1}>
           {step.editing ? <AccountStep
-            held={accounts(store).filter((account) => !account.closed && account.currency === step.statement.account.currency && account.wallet === step.statement.account.wallet)}
+            held={accounts(store).filter((account) => !account.closed && (account.currency === step.statement.account.currency || (step.statement.parser !== "ofx" && !account.wallet)) && account.wallet === step.statement.account.wallet)}
             target={step.target}
             next={(target) => void changeTarget(step, target)}
             cancel={() => setStep({ ...step, editing: false })}
