@@ -216,7 +216,7 @@ export const GUEST_DARES: GuestCard[] = [
   ]),
   ...cards(3, [
     ["draw:who", "画出在座你最想亲的人，让全桌猜是谁。没人猜中，认罚。", "Draw the person here you most want to kiss. Everyone guesses who it is. If nobody gets it, take the penalty."],
-    ["draw:own:spot", "画出你最想被亲的地方，让全桌猜。第一个猜中的人可以亲那里一下，你不敢就认罚。", "Draw the place where you most want to be kissed. The first person to guess it can kiss you there. If you don't dare, take the penalty."],
+    ["draw:own:spot", "画出你最想被亲的地方，让全桌猜。猜中了，左边的人亲那里一下。不敢画，就认罚。", "Draw where you most want to be kissed, and everyone guesses. If someone gets it, the person on your left kisses you there. Too shy to draw it? Take the penalty."],
     ["draw:own:drawer", "画一样你床头抽屉里的东西，让全桌猜是什么。没人猜中，认罚。", "Draw one thing that's in your bedside drawer. Everyone guesses what it is. If nobody gets it, take the penalty."],
     ["draw:own:night", "画出你最疯狂的一个晚上，让全桌猜发生了什么。没人猜中，认罚。", "Draw the wildest night of your life. Everyone guesses what happened. If nobody gets it, take the penalty."],
     ["draw:word", "坐到对面的人腿上画，画完才许下来。没人猜中，你认罚。", "Sit on the lap of the person across from you and draw your secret word from there. If nobody guesses it, you take the penalty."],

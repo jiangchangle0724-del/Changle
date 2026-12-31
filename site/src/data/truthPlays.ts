@@ -121,7 +121,7 @@ const SCRIPTS: Record<string, PlayScript> = {
   ]),
   weather: script([role("气象主播", "The weather host", "host"), role("今晚的高温区", "Tonight's hot spot")], ["news", "jazz"], 2, [
     [0, "（微笑，看镜头）观众朋友们晚上好，现在播送今晚的体温预报。", "(smiling at the camera) Good evening, everyone. Here is tonight's temperature forecast.", "newsjingle"],
-    [0, "（指着 TA）受暧昧气流影响，对面的人脸上正在升温。", "(pointing at them) A warm, flirty wind is blowing. The face across from me is getting hotter.", "wind"],
+    [0, "（指着 TA）受暧昧气流影响，对面的人脸上正在升温。", "(pointing at them) A warm, flirty wind is blowing. The face across from me is getting hotter.", "gust"],
     [0, "（走近，仔细看）耳朵附近有点发红，预计很快就会扩散到脖子。", "(coming closer to look) The ears are a little red. Soon, it will reach the neck."],
     [0, "（看着 TA 的眼睛）湿度百分之九十。请大家不要和 TA 对视太久。", "(looking into their eyes) Humidity is at ninety percent. Please don't look into these eyes for too long.", "heartbeat"],
     [0, "（压低声音）今晚十二点以后，局部地区可能有人靠近。", "(in a low voice) After midnight, somebody may move closer in some areas.", "thunderfar"],

@@ -753,6 +753,36 @@
 .tg-tvdraw .tvdr-who .tvtd-face {
   flex: none;
 }
+/* (no code in the corner here: the side goes all the way down) */
+.tg-tvdraw .tvdr-side {
+  bottom: 40px;
+}
+.tg-tvfaces {
+  --face: calc(440px / var(--cols));
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  gap: 22px 12px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.tg-tvfaces > li {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-size: 28px;
+  font-weight: 800;
+}
+.tg-tvfaces > li > :first-child {
+  width: var(--face);
+  height: var(--face);
+}
+.tg-tvfaces > li > span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 @media (orientation: landscape) and (max-height: 520px) {
   /* (a phone on its side: the board on the left as tall as the screen allows) */
   .tg-draw {

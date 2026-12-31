@@ -155,7 +155,7 @@ export default function ActBit({ guest, lang, heat, people, who, sound, seed, on
           {ways && <p className="tg-act-line">{zh ? `「${line.say.zh}」` : `“${line.say.en}”`}</p>}
           {table && script.roles.length > 1 && others.length > 1 && !partner && (
             <div className="tg-act-mates" role="radiogroup" aria-label={tx(script.roles[1].name)}>
-              <p>{zh ? `谁来演「${script.roles[1].name.zh}」？` : `Who plays ${script.roles[1].name.en.replace(/^The /, "the ")}?`}</p>
+              <p>{ways ? (zh ? "跟谁比？" : "Who are you up against?") : zh ? `谁来演「${script.roles[1].name.zh}」？` : `Who plays ${script.roles[1].name.en.replace(/^The /, "the ")}?`}</p>
               <div>
                 {others.map((q) => (
                   <button key={q.id} type="button" role="radio" aria-checked={mate?.id === q.id} onClick={() => (haptic(8), sfx.tap(), setMate(q))}>

@@ -17,6 +17,7 @@ import { Wall } from "../../party/draw/Wall";
 import { Word } from "../../party/draw/Word";
 import { DRAW_ROUND_MS, type TruthLive } from "../../shared/protocol";
 import { RoundTag, TvClock, TvShow } from "../../tv/show";
+import { Dumpling } from "../TruthDumpling";
 import type { FollowProps } from "./GuestFollow";
 import { dareOf } from "./TruthGuest";
 import "../../styles/draw.css";
@@ -89,7 +90,7 @@ function Clue({ live, guest, by, zh, shown }: { live: TruthLive | undefined; gue
 }
 
 /** 你画我猜 for a dare, on every screen but the one it's drawn on: the drawing, line by line, and a minute to shout. */
-export default function DrawWatch({ show, lang, by, face, tv, sound, second, onQuit, onHide }: FollowProps) {
+export default function DrawWatch({ show, lang, by, face, people, tv, sound, second, onQuit, onHide }: FollowProps) {
   const zh = lang === "zh";
   const guest = show.guest as Drawing;
   const live = show.live;
@@ -148,6 +149,17 @@ export default function DrawWatch({ show, lang, by, face, tv, sound, second, onQ
           </div>
           {live?.step === "draw" && (live.hint ? <p className="tg-shout">{zh ? says.zh : says.en}</p> : guest.what !== "look" && <p className="tg-shout">{zh ? "大声猜！" : "Shout it out!"}</p>)}
           {over && shown && live.word && <p className="tg-shout">{live.step === "won" ? (zh ? "猜中了！" : "They got it!") : zh ? "没人猜中，认罚！" : "Nobody got it. Take the penalty!"}</p>}
+          {/* (whom it can be) */}
+          {guest.what === "who" && live?.step === "draw" && (
+            <ul className="tg-tvfaces" style={{ "--cols": people.length > 15 ? 7 : people.length > 8 ? 5 : 4 } as CSSProperties}>
+              {people.map((p) => (
+                <li key={p.id}>
+                  <Dumpling color={p.color} wear={{ hat: p.hat }} face="idle" />
+                  <span>{p.name}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </aside>
       </TvShow>
     );
