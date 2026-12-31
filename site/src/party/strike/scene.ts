@@ -477,6 +477,8 @@ export class Scene {
   /** Put words in the air. `wide`: how much of the screen they may take, `y`: where their middle sits (-1 to 1), `stay`: seconds (-1: for good). */
   private write(lines: string[], { wide = 0.7, tall = 0.42, y = 0.3, side = 0, stay = 1.6, span = 0.5, hold = 0.55, key = "", turn = false } = {}) {
     if (key) this.words = this.words.filter((w) => w.key !== key);
+    // (two goals on top of one another, or the last one and how it ended: what still hangs there makes room)
+    for (const w of this.words) if (w.stay >= 0) w.stay = Math.min(w.stay, w.age);
     this.words.push({ lines, font: this.face(), gap: this.gap(), wide, tall, y, side, stay, span, hold, age: 0, key, turn });
   }
   private placed(): Word[] {
