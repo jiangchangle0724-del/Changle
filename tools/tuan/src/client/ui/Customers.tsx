@@ -19,6 +19,7 @@ import { GiftSheet } from "./Gifts";
 import { IconPhone } from "./icons-my";
 import { BackLink, ShopName, useMerchant, onReturn, TroublePanel } from "./My";
 import { phoneLink, phoneText } from "./sheets";
+import { useSome } from "./some";
 
 type Sort = "last" | "orders" | "spent";
 const SORTS: readonly Sort[] = ["last", "orders", "spent"];
@@ -62,6 +63,8 @@ export function Customers({ slug }: { slug: string }) {
     const found = (page?.customers ?? []).filter((one) => (!tag || one.tags.includes(tag)) && (!wanted || [one.name, one.wechat, one.note].some((text) => plainOf(text).includes(wanted)) || (digits.length >= 3 && one.phone.includes(digits))));
     return [...found].sort(ORDER_BY[sort]);
   }, [page, typed, sort, tag, alike]);
+  // (hundreds of them are drawn a part at a time)
+  const { some: drawn, end } = useSome<HTMLSpanElement>(typed.trim() ? "" : `${slug} customers ${sort} ${tag ?? ""}`, shown.length);
   const open = page?.customers.find((one) => one.key === editing) ?? null;
   /** A customer's note kept: on their row, and the shop's tags counted again. */
   const kept = (key: string, note: CustomerNote) =>
@@ -136,13 +139,14 @@ export function Customers({ slug }: { slug: string }) {
           </div>
           {shown.length ? (
             <ul class="customers">
-              {shown.map((one) => (
+              {shown.slice(0, drawn).map((one) => (
                 <CustomerRow key={one.key} customer={one} picked={picked.has(one.key)} onPick={!some ? null : one.orders > 0 ? (on) => pick(one.key, on) : false} onOpen={() => setEditing(one.key)} />
               ))}
             </ul>
           ) : (
             <p class="hint">{t("custNoneFound")}</p>
           )}
+          {drawn < shown.length && <span ref={end} aria-hidden="true" />}
           {page.total > page.customers.length && <p class="hint">{t("custMore", { n: page.customers.length })}</p>}
         </section>
       )}

@@ -12,7 +12,7 @@ import { fetched, reopened } from "../again";
 import { script, type AppPage, type PageScripts } from "../came";
 import { hasPages } from "../has";
 import { t } from "../i18n";
-import { Ghosts, type Place, TabBar, TopBar } from "./common";
+import { Ghosts, Nothing, type Place, TabBar, TopBar, useLang } from "./common";
 
 interface Pages<T> {
   (): Promise<T>;
@@ -82,6 +82,7 @@ function apart<K extends AppPage>(name: K, load: () => Promise<unknown>): { page
     { ready },
   );
   function Lazy({ render, at, paying }: Wait & { render: (pages: T) => ComponentChildren }) {
+    useLang();
     const [got, setGot] = useState<{ pages: T } | null>(() => {
       const here = ready();
       return here && { pages: here };
@@ -96,12 +97,7 @@ function apart<K extends AppPage>(name: K, load: () => Promise<unknown>): { page
       <div class={cover ? "page page-cover page-room" : at === "home" || at === "shops" ? "page page-home page-tabs page-room" : at ? "page page-home page-tabs page-grouped page-room page-mid" : "page page-grouped page-room page-mid"} data-waiting={failed ? undefined : ""}>
         <TopBar at={at} />
         {failed ? (
-          <div class="empty">
-            <p>{t("netDown")}</p>
-            <button type="button" class="btn btn-quiet" onClick={() => location.reload()}>
-              {t("retry")}
-            </button>
-          </div>
+          <Nothing say={t("netDown")} onAgain={() => location.reload()} />
         ) : (
           <Ghosts kind={cover ?? "list"} />
         )}

@@ -436,3 +436,19 @@ describe("T65 07 · equal transfers", () => {
     expect(matchNotices([{ ...notice, codes: [orders[0].code] }], orders)).toMatchObject([{ kind: "sure", code: orders[0].code }]);
   });
 });
+
+describe("one weighed again after it was paid for (T204)", () => {
+  const notice = { ...empty, name: "Hannah", deposited: true, codes: ["K7M2QX"] };
+  const order: OpenOrder = { code: "K7M2QX", name: "Hannah", state: "unpaid", due: 5203, had: 5000 };
+  it("waits for the rest, not for the whole again", () => {
+    expect(matchNotices([{ ...notice, amount: 203 }], [order])).toMatchObject([{ kind: "sure", code: "K7M2QX" }]);
+    expect(matchNotices([{ ...notice, amount: 203, codes: [] }], [order])).toMatchObject([{ kind: "look", why: "name" }]);
+    expect(matchNotices([{ ...notice, amount: 5203 }], [order])).toMatchObject([{ kind: "look", why: "amount" }]);
+  });
+  it("waits for nothing where it comes to no more than they paid", () => {
+    for (const due of [5000, 819]) {
+      expect(matchNotices([{ ...notice, amount: due }], [{ ...order, due }])).toMatchObject([{ kind: "already" }]);
+      expect(matchNotices([{ ...notice, amount: due, codes: [] }], [{ ...order, due }])).toMatchObject([{ kind: "none", same: 0 }]);
+    }
+  });
+});

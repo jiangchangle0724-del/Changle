@@ -23,7 +23,7 @@ import { cardIn } from "../../engine/present";
 import { dueOf } from "../../engine/summary";
 import { readThrough } from "../../engine/talk";
 import { go, replaceAddress } from "../nav";
-import { ApiFail, getOffer, getOrderHere, getShop, photoUrl, pickupIcsUrl, rememberOrder, restoreSession, previewCart, tailOf } from "../api";
+import { ApiFail, failWord, getOffer, getOrderHere, getShop, photoUrl, pickupIcsUrl, previewCart, rememberOrder, restoreSession, tailOf } from "../api";
 import { answerQuestion, cancelOrder, getTalk, gotOrder, keepMyRef, reviewOrder, sendTalk, uploadReviewPhoto } from "../api-order";
 import { useHalfway } from "../halfway";
 import { amountOf, getLang, inviteRewardText, inviteValidity, paymentHint, pickupStage, said, saidAt, slotWords, t, whenText, type Key } from "../i18n";
@@ -169,7 +169,7 @@ function AnswerItem({ question: one, code, tail, onPage }: { question: NonNullab
       sent();
       onPage(got);
     } catch (e) {
-      setProblem(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed"));
+      setProblem(t(failWord(e)));
       setBusy(false);
     }
   }
@@ -421,8 +421,8 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
     setBusy(true);
     try {
       setPage(await gotOrder(code, tail));
-    } catch {
-      setToast(t("failed"));
+    } catch (e) {
+      setToast(t(failWord(e)));
     } finally {
       setBusy(false);
     }
@@ -437,7 +437,7 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
       const got = await sendTalk(code, tail, { ready: "paid" });
       setPage((had) => had && { ...had, talk: { open: got.open, state: readThrough(got.notes) } });
     } catch (e) {
-      setToast(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed"));
+      setToast(t(failWord(e)));
     } finally {
       setBusy(false);
     }
@@ -763,7 +763,7 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
 
       {(shop.look || shop.contact) && (
         <section class="panel">
-          <Reach look={shop.look} contact={shop.contact} />
+          <Reach look={shop.look} contact={shop.contact} heading="h2" />
         </section>
       )}
       {/* (over with: the way to write waits down here, by how else to reach them) */}

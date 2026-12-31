@@ -5,7 +5,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { ReportMove } from "../../api";
 import { BASE } from "../../base";
 import type { ReportSeen } from "../../engine/reports";
-import { ApiFail, moveReport } from "../api";
+import { failWord, moveReport } from "../api";
 import { t, whenText, type Key } from "../i18n";
 import { Lines } from "./common";
 import { WHY_WORDS } from "./ReportSheet";
@@ -26,7 +26,7 @@ export function Reports({ reports, onReports }: { reports: readonly ReportSeen[]
     try {
       onReports((await moveReport(id, what)).reports);
     } catch (e) {
-      setProblem(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed");
+      setProblem(failWord(e));
     }
     setBusy("");
   }

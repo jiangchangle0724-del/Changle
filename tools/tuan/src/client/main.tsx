@@ -27,6 +27,7 @@ import { picturesCome, preload } from "./pictures";
 import { getLang, t } from "./i18n";
 import { hasPages } from "./has";
 import { track } from "./track";
+import { Nothing } from "./ui/common";
 import { Guard } from "./ui/Guard";
 import { NotFound } from "./ui/NotFound";
 import { bookPages, checkoutPages, customPages, goodPages, homePages, LazyBook, LazyCustom, LazyGood, LazyHome, LazyLine, LazyMe, LazyOffer, LazyOrder, LazyParty, LazyPresent, LazyPrivacy, LazyShop, LazyShops, LazyTable, linePages, mePages, offerPages, orderPages, pagesOf, partyPages, presentPages, privacyPages, restOfPages, shopPages, shopsPages, tablePages } from "./ui/lazy";
@@ -264,10 +265,7 @@ const root = document.getElementById("app")!;
 function unavailable() {
   render(
     <div class="page">
-      <div class="empty">
-        <p>{t("netDown")}</p>
-        <button type="button" class="btn btn-quiet" onClick={() => location.reload()}>{t("retry")}</button>
-      </div>
+      <Nothing say={t("netDown")} onAgain={() => location.reload()} />
     </div>,
     root,
   );

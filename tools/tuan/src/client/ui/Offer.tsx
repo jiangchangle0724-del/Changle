@@ -41,7 +41,7 @@ import { checkoutPages } from "./lazy";
 import { SectionTabs } from "./Tabs";
 import { HowSheet } from "./Ways";
 import { WaitBell, WaitButton, type Waiting } from "./Wait";
-import { Allergens, Announce, ArrivedNote, awayWords, EmptyArt, Ghosts, IconBack, IconClock, IconNext, IconPlus, kindWord, LangSwitch, Lines, MealNote, money, Note, PayHow, PermitsLine, Price, priceSuffix, priceText, qtyText, Reach, Rests, Roll, Sheet, Stepper, Toast, TopBar, Translated, useDrawn, useLang, useTitle, Was } from "./common";
+import { Allergens, Announce, ArrivedNote, awayWords, EmptyArt, Ghosts, IconBack, IconClock, IconNext, IconPlus, kindWord, LangSwitch, Lines, MealNote, money, Note, Nothing, PayHow, PermitsLine, Price, priceSuffix, priceText, qtyText, Reach, Rests, Roll, Sheet, Stepper, Toast, TopBar, Translated, useDrawn, useLang, useTitle, Was } from "./common";
 
 /** Its checkout (Checkout.tsx), a script of its own (T189): asked for as soon as it's `likely`, so it's here by the time it opens. */
 function useCheckout(likely: boolean) {
@@ -238,30 +238,32 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
     }
   }
 
+  /** Its page, and what the order being changed holds: both from the start again, where the network let it down. */
+  const opened = useRef(true);
+  async function begin() {
+    const got = await load();
+    if (!opened.current || !got || !changeCode) return;
+    // changing an order placed from this phone: the cart starts as what the order holds
+    const tail = tailOf(changeCode);
+    try {
+      if (!tail) throw new ApiFail("notfound");
+      const order = await getOrder(changeCode, tail);
+      if (!opened.current) return;
+      if (order.offer.id !== offerId || !order.mayChange) throw new ApiFail("paid");
+      setChanging(order);
+      // A refresh must not undo edits made since this page opened.
+      setCartState(current => !resume && current === cart ? quantities(order) : current);
+    } catch {
+      if (opened.current) go(`${BASE}/o/${changeCode}`, { replace: true });
+    }
+  }
   useLayoutEffect(() => {
-    let active = true;
-    void (async () => {
-      const got = await load();
-      if (!active || !got || !changeCode) return;
-      // changing an order placed from this phone: the cart starts as what the order holds
-      const tail = tailOf(changeCode);
-      try {
-        if (!tail) throw new ApiFail("notfound");
-        const order = await getOrder(changeCode, tail);
-        if (!active) return;
-        if (order.offer.id !== offerId || !order.mayChange) throw new ApiFail("paid");
-        setChanging(order);
-        // A refresh must not undo edits made since this page opened.
-        setCartState(current => !resume && current === cart ? quantities(order) : current);
-      } catch {
-        if (active) go(`${BASE}/o/${changeCode}`, { replace: true });
-      }
-    })();
+    void begin();
     const timer = setInterval(() => setTick((n) => n + 1), 30_000);
     // (what's said of a good is a page's extra: without it, the page is still the good's)
     if (goodId) getGood(offerId, goodId).then(setTalk, () => undefined).then(() => setTalkDue(false));
     const enough = setTimeout(() => setTalkDue(false), TALK_WAIT);
-    return () => { active = false; clearInterval(timer); clearTimeout(enough); };
+    return () => { opened.current = false; clearInterval(timer); clearTimeout(enough); };
   }, []);
 
   // (looked at again after a while: what's left, and for how much)
@@ -399,12 +401,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
       <div class={problem ? "page page-room page-mid" : "page page-cover page-room"}>
         <TopBar />
         {problem ? (
-          <div class="empty">
-            <p>{t(problem === "network" ? "netDown" : "failed")}</p>
-            <button type="button" class="btn btn-quiet" onClick={() => void load()}>
-              {t("retry")}
-            </button>
-          </div>
+          <Nothing say={t(problem === "network" ? "netDown" : "failed")} onAgain={begin} />
         ) : (
           <Ghosts kind="offer" />
         )}
@@ -929,7 +926,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
       {sections.map((name, at) => (
         <section key={name} id={`sec-${at}`} class="section">
           {/* (the first is right under its own name in the row, T140) */}
-          {sections.length > 1 && <h2 class={at ? "section-title" : "hidden-words"}>{name || t("all")}</h2>}
+          <h2 class={at ? "section-title" : "hidden-words"}>{name || t(sections.length > 1 ? "all" : "goods")}</h2>
           <ul class="items">
             {rowsOf(page.items.filter((item) => item.section === name)).map((row) => {
               // (a good with options shows the one chosen, else the first that can be had)
@@ -1111,7 +1108,7 @@ function ItemRow({ item, store, options, qtyOf, onChoose, qty, before, room, ope
         {open &&
           !gone &&
           (byWeight ? (
-            <button type="button" class={`add${qty ? " add-has" : ""}`} aria-label={t("choose", { name: fullName(item) })} onClick={onPick}>
+            <button type="button" class={`add${qty ? " add-has" : ""}`} aria-label={[qty && qtyText(item.unit, qty), t("choose", { name: fullName(item) })].filter(Boolean).join(" · ")} onClick={onPick}>
               {qty ? qtyText(item.unit, qty) : <IconPlus />}
             </button>
           ) : qty ? (
@@ -1171,7 +1168,7 @@ function Look({ from, item, options, qtyOf, onChoose, qty, before, open, gone, c
       {/* all of the picture, edge to edge, on a blur of itself */}
       {pictures.length > 1 ? (
         <div class="gallery">
-          <div class="gallery-track" onScroll={(event) => setSeen(Math.round(event.currentTarget.scrollLeft / Math.max(1, event.currentTarget.clientWidth)))}>
+          <div class="gallery-track" role="group" aria-label={fullName(item)} tabIndex={0} onScroll={(event) => setSeen(Math.round(event.currentTarget.scrollLeft / Math.max(1, event.currentTarget.clientWidth)))}>
             {pictures.map((id, at) => (
               <div key={id} class="look-frame gallery-slide" ref={at === 0 ? frame : undefined} style={{ "--look-bg": `url("${photoUrl(id, true)}")` }}>
                 <SmallPicture id={id} />

@@ -34,7 +34,7 @@ import type { IfOut, ShortAsk } from "../../engine/short";
 import { nextSlot, slotGroups, slotOf } from "../../engine/slots";
 import { vancouverClock, vancouverDay } from "../../engine/time";
 import { fullName, quantity, UNITS, weighed, weightOf, type Order, type Unit } from "../../engine/types";
-import { answerIssue, copyText, ApiFail, getMyOffer, getOrderSteps, moveOffer, moveOrder, moveOrders } from "../api";
+import { answerIssue, ApiFail, copyText, failWord, getMyOffer, getOrderSteps, moveOffer, moveOrder, moveOrders } from "../api";
 import { leave, useHalfway } from "../halfway";
 import { amountOf, clockSpan, inWeChat, type Key, saidAt, slotDayWords, slotWords, t, unitName, whenText } from "../i18n";
 import { saveCsv } from "../save";
@@ -58,7 +58,7 @@ import { useWrite } from "./WriteDoor";
 import { useSoon } from "./soon";
 import { TalkStrip } from "./TalkStrip";
 import { WeeklyStrip, weekToast } from "./EveryWeek";
-import { BackLink, goodsSaid, offerState, useMerchant, onReturn, stateLine, stateWord, troubleOf, TroublePanel } from "./My";
+import { BackLink, changedBy, goodsSaid, offerState, useMerchant, onReturn, stateLine, stateWord, troubleOf, TroublePanel } from "./My";
 import { ding, DingRow } from "./ding";
 import { dingOn } from "../api";
 import { type MyOfferPage, orderPhone, caseText, dueAll, goodsText, ordersAt, phoneLink, phoneText, placeText, wayOf } from "./sheets";
@@ -507,7 +507,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       setPage(await moveOffer(offerId, move));
       setArriving(false);
     } catch (e) {
-      setToast(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed"));
+      setToast(t(failWord(e)));
     }
     setBusy(null);
   }
@@ -522,7 +522,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       setPage(got);
       done = true;
     } catch (e) {
-      setToast(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed"));
+      setToast(t(failWord(e)));
     }
     setBusy(null);
     setOpening(false);
@@ -537,7 +537,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
       setPage(got);
       setToast(weekToast(got, !!page?.offer.weekly));
     } catch (e) {
-      setToast(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed"));
+      setToast(t(failWord(e)));
     }
     setBusy(null);
   }
@@ -1589,7 +1589,7 @@ function PickSheet({ page, first, placeName, busy, render, warning, onPaid, onPi
         <>
           <h3>{identity(order)}</h3>
           {warning.has(order.code) && <p role="alert" class="problem">{warning.get(order.code)}</p>}
-          {amountChanged(order) && <p class="problem">{changedBy(order)}</p>}
+          {amountChanged(order) && <p class="problem">{changedBy(order.had?.cents, dueOf(order))}</p>}
           <ul class="sum-lines">
             {order.lines.map(line => (
               <li key={line.itemId}>
@@ -2125,7 +2125,7 @@ function OrderCard({
         </p>
       )}
       {!detail && warning && <p role="alert" class="problem">{warning}</p>}
-      {!gone && amountChanged(order) && <p class="problem">{changedBy(order)}</p>}
+      {!gone && amountChanged(order) && <p class="problem">{changedBy(order.had?.cents, dueOf(order))}</p>}
       {(!gone || listed) && (
         <div class="order-acts">
           <div class="row">
@@ -2212,13 +2212,6 @@ function OrderCard({
   );
 }
 
-/** 称重后金额变了 (T204): what they had paid, what it comes to now, and which way the difference goes. */
-function changedBy(order: Order): string {
-  const still = stillToCome(order);
-  if (still === null || !order.had) return t("amountToCheck");
-  return t(still < 0 ? "stillBack" : still ? "stillMore" : "stillEven", { had: money(order.had.cents), due: money(dueOf(order)), d: money(Math.abs(still)) });
-}
-
 /** 万一没货 (T199): what they said they'd like then. */
 const IF_OUT_WORDS: Record<Exclude<IfOut, "">, Key> = { drop: "ifOutDrop", swap: "ifOutSwap", cancel: "ifOutCancel" };
 
@@ -2274,7 +2267,7 @@ function StepsSheet({ order, post, onClose }: { order: Order; post: boolean; onC
     let gone = false;
     getOrderSteps(order.code)
       .then((got) => gone || setSteps(got.steps))
-      .catch((e) => gone || setProblem(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed")));
+      .catch((e) => gone || setProblem(t(failWord(e))));
     return () => {
       gone = true;
     };

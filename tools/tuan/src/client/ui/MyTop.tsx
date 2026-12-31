@@ -183,7 +183,7 @@ function Put({ slug, page, onPage, onSay }: { slug: string; page: TopPage; onPag
         <h2 class="panel-title" id="up-when">
           {t("upWhen")}
         </h2>
-        <div class="slot-days" role="group" aria-labelledby="up-when" data-scroll-row="days">
+        <div class="slot-days" role="group" aria-labelledby="up-when" data-scroll-row="days" tabIndex={good ? undefined : 0}>
           {page.days.map(({ day, spot: free, left, mine, away }) => {
             const { top, date } = slotDayWords(day, page.today);
             const has = there.has(day);

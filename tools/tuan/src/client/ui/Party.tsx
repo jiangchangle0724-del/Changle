@@ -11,7 +11,7 @@ import { COLORS, type Color } from "../../engine/look";
 import { plainDollars } from "../../engine/money";
 import { PARTY_NAME, PARTY_PEOPLE } from "../../engine/party";
 import { vancouverDay } from "../../engine/time";
-import { ApiFail, booted, type Cart, getOffer, getShop, photoUrl, saveCart, savedCart } from "../api";
+import { ApiFail, booted, type Cart, failWord, getOffer, getShop, photoUrl, saveCart, savedCart } from "../api";
 import { useLookAgain } from "../back";
 import { came } from "../came";
 import { clockSpan, type Key, said, slotDayWords, t, whenText } from "../i18n";
@@ -19,7 +19,7 @@ import { go, replaceAddress } from "../nav";
 import { myParties } from "../going";
 import { calledHere, getParty, inParty, lookParty, moveParty, partyKey, partyOrdered, picked, putPart, startParty } from "../parties";
 import { DemoBanner } from "./ShopParts";
-import { afterSheets, brandStyle, CopyButton, EmptyArt, Ghosts, IconCheck, IconClock, IconDown, IconNext, IconPin, IconPlus, IconShare, Lines, money, qtyText, Roll, Sheet, Toast, TopBar, Translated, useLang, useTitle } from "./common";
+import { afterSheets, brandStyle, CopyButton, EmptyArt, Ghosts, IconCheck, IconClock, IconDown, IconNext, IconPin, IconPlus, IconShare, Lines, money, Nothing, qtyText, Roll, Sheet, Toast, TopBar, Translated, useLang, useTitle } from "./common";
 import { SpendNudge } from "./Deals";
 import { tick as felt } from "./haptic";
 import { Nowhere } from "./NotFound";
@@ -59,7 +59,7 @@ function useParty(token: string, watch: boolean) {
         setPage(got);
         setTrouble(null);
       },
-      (e) => setTrouble(e instanceof ApiFail && e.code === "notfound" ? "none" : e instanceof ApiFail && e.code === "network" ? "netDown" : "failed"),
+      (e) => setTrouble(e instanceof ApiFail && e.code === "notfound" ? "none" : failWord(e)),
     );
   useEffect(() => void load(), [token]);
   useLookAgain(() => void load(), 3_000);
@@ -80,17 +80,12 @@ function useParty(token: string, watch: boolean) {
   return { page, setPage, trouble, load };
 }
 
-function Waiting({ trouble, onAgain }: { trouble: Key | null; onAgain: () => void }) {
+function Waiting({ trouble, onAgain }: { trouble: Key | null; onAgain: () => unknown }) {
   return (
     <div class="page page-grouped page-room page-mid" data-waiting={trouble ? undefined : ""}>
       <TopBar />
       {trouble ? (
-        <div class="empty">
-          <p>{t(trouble)}</p>
-          <button type="button" class="btn btn-quiet" onClick={onAgain}>
-            {t("retry")}
-          </button>
-        </div>
+        <Nothing say={t(trouble)} onAgain={onAgain} />
       ) : (
         <Ghosts kind="list" />
       )}
@@ -284,7 +279,7 @@ export function PartyView({ token, fresh }: { token: string; fresh: boolean }) {
   const host = page?.parts[0].name ?? "";
   useTitle(!page ? t("ptTitle") : page.me?.host ? t("ptYours") : page.state === "open" && !page.me ? t("ptCalls", { name: host }) : t("ptWith", { name: host }));
   if (trouble === "none") return <Nowhere title={t("ptNoSuch")} line={t("ptNoSuchLine")} />;
-  if (!page) return <Waiting trouble={trouble} onAgain={() => void load()} />;
+  if (!page) return <Waiting trouble={trouble} onAgain={load} />;
   return (
     <>
       {page.shop.demo && <DemoBanner slug={page.shop.slug} />}
@@ -391,7 +386,7 @@ function Open({ page, onPage, onAgain, fresh }: { page: PartyPage; onPage: (page
     } catch (e) {
       // (ordered or over meanwhile: its page says so)
       if (e instanceof ApiFail && (e.code === "taken" || e.code === "over" || e.code === "bad")) await onAgain();
-      else setToast(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed"));
+      else setToast(t(failWord(e)));
       setAsking(null);
     } finally {
       setBusy(false);
@@ -640,7 +635,7 @@ function Ordered({ page, order, onPage }: { page: PartyPage; order: PartyOrder; 
     try {
       onPage(await moveParty(token, "paid", { id: part.id, on: !part.paid }));
     } catch (e) {
-      setToast(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed"));
+      setToast(t(failWord(e)));
     } finally {
       setBusy(null);
     }
@@ -825,7 +820,7 @@ export function PickView({ token }: { token: string }) {
     if (over) back(token, t(page.state === "ordered" ? "ptLate" : "ptOver"));
   }, [over]);
   if (trouble === "none") return <Nowhere title={t("ptNoSuch")} line={t("ptNoSuchLine")} />;
-  if (!page || over) return <Waiting trouble={trouble} onAgain={() => void load()} />;
+  if (!page || over) return <Waiting trouble={trouble} onAgain={load} />;
   const mine = page.parts.find((part) => part.id === page.me?.id);
   start.current ??= picked.of(token) ?? (mine ? cartOf(mine) : {});
   const put: NonNullable<Together["put"]>["go"] = async (cart) => {
@@ -879,7 +874,7 @@ export function PayView({ token }: { token: string }) {
     if (away) back(token);
   }, [away]);
   if (trouble === "none") return <Nowhere title={t("ptNoSuch")} line={t("ptNoSuchLine")} />;
-  if (!page || away) return <Waiting trouble={trouble} onAgain={() => void load()} />;
+  if (!page || away) return <Waiting trouble={trouble} onAgain={load} />;
   const cart: Cart = {};
   for (const { goods } of page.parts) for (const { itemId, qty } of goods) cart[itemId] = (cart[itemId] ?? 0) + qty;
   const eating = page.parts.filter((part) => part.goods.length);

@@ -7,6 +7,7 @@ import { BASE } from "../../base";
 import { dayAfter } from "../../engine/time";
 import { getPromoNews, photoUrl } from "../api";
 import { slotDayWords, t } from "../i18n";
+import { useToday } from "./clock";
 import { IconNext, useLang } from "./common";
 import { signOf } from "./standin";
 
@@ -35,10 +36,11 @@ export function PromoNews({ slug }: { slug: string }) {
   useLang();
   const [news, setNews] = useState<PromoNews | null>(() => getPromoNews.kept(slug));
   const [quiet, setQuiet] = useState(false);
+  const day = useToday();
   useEffect(() => {
     // (without it the page is whole: nothing's said of it)
     getPromoNews(slug).then(setNews, () => undefined);
-  }, []);
+  }, [day]);
   if (!news) return null;
   const page = (at: string, good = "") => `${BASE}/my/s/${slug}/top${at === "near" || good ? "?" : ""}${[at === "near" && "at=near", good && `good=${good}`].filter(Boolean).join("&")}`;
   if (news.goods.length)

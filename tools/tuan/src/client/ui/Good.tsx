@@ -173,7 +173,7 @@ export function Good({ good, options = null, offerId, as = "tile", shop, qty = 0
       {onMore && onLess && left && good.most >= good.least && (
         <div class="good-buy">
           {options || weighed(good.unit) ? (
-            <button type="button" class={qty ? "add add-has" : "add"} aria-haspopup="dialog" aria-busy={choosing || undefined} aria-label={t(options ? "optsLabel" : "choose", { name })} onClick={(event) => onChoose?.(event.currentTarget)}>
+            <button type="button" class={qty ? "add add-has" : "add"} aria-haspopup="dialog" aria-busy={choosing || undefined} aria-label={[qty && qtyText(good.unit, qty), t(options ? "optsLabel" : "choose", { name })].filter(Boolean).join(" · ")} onClick={(event) => onChoose?.(event.currentTarget)}>
               {qty ? qtyText(good.unit, qty) : <IconPlus />}
             </button>
           ) : qty ? (
