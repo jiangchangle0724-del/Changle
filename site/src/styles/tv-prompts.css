@@ -69,6 +69,11 @@
   font-weight: 800;
 }
 
+/* (twenty faces in a row, clear of the table's sign in the corner) */
+.tvpr-answered[data-crowd] .tvx-face-in + .tvx-face-in {
+  margin-left: -20px;
+}
+
 /* ---------- the reveal ---------- */
 .tvpr.is-reveal .tvpr-main {
   top: 116px;

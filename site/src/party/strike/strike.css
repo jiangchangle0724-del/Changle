@@ -837,6 +837,10 @@ html.tv-mode:has(.sk-tv:not([data-phase="ready"])) .tv-gate:not(.is-lobby) {
 .sk-tv-lobby > .sk-tv-stands:has(li[data-back]) > .stand {
   flex-basis: 500px;
 }
+/* (one more line under them) */
+.sk-tv-lobby:has(> .sk-tv-out) > .sk-tv-stands > .stand {
+  flex-basis: 440px;
+}
 /* (seven or eight on one stand make it so tall that what is under it would leave the screen) */
 .sk-tv-end > .sk-tv-stands:has(li:nth-child(7)) > .stand {
   flex-basis: 450px;

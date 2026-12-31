@@ -94,6 +94,14 @@
   width: 62px;
   min-height: 78px;
 }
+/* (seven in a row: three rows, and a small phone has them all) */
+.dm-casting.is-staged ul.is-crowd:has(li:nth-child(16)) li {
+  width: calc((100% - 6 * var(--space-1)) / 7);
+  min-height: 72px;
+}
+.dm-casting.is-staged ul.is-crowd:has(li:nth-child(16)) strong {
+  font-size: var(--text-xs);
+}
 .dm-casting li strong {
   max-width: 100%;
   overflow: hidden;

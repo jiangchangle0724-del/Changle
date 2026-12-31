@@ -147,6 +147,10 @@
   background: var(--color-text);
   color: var(--color-bg);
 }
+/* (so many on one stand that a phone has a letter's room for each: only whose phone it is) */
+.net-screen .stand[data-full] li:not([data-me]) .stand-tag {
+  display: none;
+}
 .stand-join {
   position: relative;
   z-index: 4;

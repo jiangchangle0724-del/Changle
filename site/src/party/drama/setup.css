@@ -546,11 +546,19 @@ button.dm-who-one {
 .tvd .tvd-casting li:not(.is-lit, .is-in, .is-out) {
   opacity: 0.75;
 }
+/* (two rows of them stand higher up: what the lower ones play is over the edge of the stage, not on its gold) */
+.tvd .tvd-casting .dm-casting:has(.is-crowd) {
+  gap: 24px;
+}
+.tvd .tvd-casting .dm-casting:has(.is-crowd) h2 {
+  font-size: 72px;
+}
 .tvd .tvd-casting ul.is-crowd {
-  gap: 34px 12px;
+  gap: 18px 12px;
 }
 .tvd .tvd-casting ul.is-crowd li {
   width: 136px;
+  min-height: 180px;
 }
 .tvd .tvd-casting li strong {
   font-size: 32px;

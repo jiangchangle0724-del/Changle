@@ -98,9 +98,9 @@ export function Casting({ v, ids, actors, nameOf, face, startedAt, now, sound, o
     ticked.current = hop;
   });
   const palace = stageOf(v).kind === "palace";
-  // (a crowd stands smaller: twenty of them in four rows on a phone, in two on the TV)
+  // (a crowd stands smaller: twenty of them in three rows on a phone, in two on the TV)
   const crowd = ids.length > (staged ? 12 : 16);
-  const big = crowd && staged ? 42 : size;
+  const big = crowd && staged ? (ids.length > 15 ? 36 : 42) : size;
   return (
     <section className={`dm-casting ${staged ? "is-staged" : ""}`} aria-live="polite" onClick={onSkip}>
       {!staged && <LotsTitle n={n} done={landed >= n} />}
