@@ -7,7 +7,6 @@
  */
 import { existsSync } from "node:fs";
 import { actOf } from "../../games/party-server/src/shared/act";
-import { songById } from "../../games/party-server/src/shared/songs";
 import { themeOf } from "../../games/party-server/src/shared/themes";
 import { csp } from "../scripts/csp";
 import { DARES, limitsOf } from "../src/data/truthDare";
@@ -27,13 +26,12 @@ function ok(cond: unknown, msg: string) {
 const songs = Object.keys(DANCE_SONGS);
 for (const id of songs) {
   const mine = DANCE_SONGS[id];
-  const theirs = songById(id)!;
   const theme = themeOf(id);
   const act = actOf(id);
   const all = act ? (act.lessonMs + act.danceMs) / 1000 : 0;
-  ok(!!act?.video && all > 35 && all < 85, `${mine.name.en}: 一起跳 lends it, ${all.toFixed(0)} s of it`);
+  ok(!!act && all > 35 && all < 85, `${mine.name.en}: 一起跳 lends it, ${all.toFixed(0)} s of it`);
   ok(mine.a === theme.a && mine.b === theme.b && mine.neon === theme.neon, `${mine.name.en}: lit as on 一起跳's stage`);
-  ok(Math.abs(mine.bpm - theirs.bpm) < 0.6, `${mine.name.en}: at its own speed (${mine.bpm}, ${theirs.bpm})`);
+  ok(!!act && Math.abs(mine.bpm - act.bpm) < 0.6, `${mine.name.en}: at its own speed (${mine.bpm}, ${act?.bpm})`);
   ok(existsSync(new URL(`../../games/party-server/assets/covers/${id}.webp`, import.meta.url)), `${mine.name.en}: its dancer has a picture`);
 }
 

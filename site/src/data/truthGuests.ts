@@ -44,6 +44,8 @@ export const DANCE_SONGS: Record<string, DanceSong> = {
   "song-levitating": song("Levitating", "Levitating", "Dua Lipa", 103, "#b072ff", "#1f1a78", "#2ed3d9"),
   "song-cant-stop-the-feeling": song("Can't Stop the Feeling", "Can't Stop the Feeling", "Justin Timberlake", 113, "#5fc8ff", "#2a4fd8", "#ffd23d"),
   "song-ketchup": song("The Ketchup Song", "The Ketchup Song", "Las Ketchup", 92.5, "#ff7a4d", "#a3123a", "#ffd23d"),
+  "song-qi-cai-yang-guang": song("广播体操", "Morning Exercises", "七彩阳光", 130, "#7cc4ff", "#2a7a4f", "#ffd84a"),
+  "flash-step": song("闪身步", "Flash Step", "安徽花鼓灯", 126, "#ff5a45", "#6e0f2a", "#ffc23d"),
   "song-gong-xi-fa-cai": song("恭喜发财", "Gong Xi Fa Cai", "刘德华", 132, "#ff8a3d", "#b3101f", "#ffd24a", true),
   "song-hao-yun-lai": song("好运来", "Hao Yun Lai", "祖海", 112, "#ffa24a", "#c21a3a", "#ffe08a", true),
   "song-bai-xin-nian": song("拜新年", "Bai Xin Nian", "凤凰传奇", 106, "#ff7a6d", "#a3123f", "#ffd24a", true),
@@ -51,9 +53,9 @@ export const DANCE_SONGS: Record<string, DanceSong> = {
 };
 
 type Line = readonly [guest: string, zh: string, en: string];
-/** `guest`: a song without its "song-", or one of the other games. (The space in 江南 Style is one a line can't end at.) */
+/** `guest`: a song without its "song-" (a practice dance has none), or one of the other games. (The space in 江南 Style is one a line can't end at.) */
 const cards = (heat: Heat, lines: readonly Line[], season?: Season): GuestCard[] =>
-  lines.map(([g, zh, en]) => ({ zh, en, heat, guest: g === "freeze" || g === "crack" || g === "topoff" ? { game: g } : { game: "dance", song: `song-${g}` }, ...(season ? { season } : {}) }));
+  lines.map(([g, zh, en]) => ({ zh, en, heat, guest: g === "freeze" || g === "crack" || g === "topoff" ? { game: g } : { game: "dance", song: Object.hasOwn(DANCE_SONGS, g) ? g : `song-${g}` }, ...(season ? { season } : {}) }));
 
 export const GUEST_DARES: GuestCard[] = [
   ...cards(1, [
@@ -122,6 +124,14 @@ export const GUEST_DARES: GuestCard[] = [
     ["hao-yun-lai", "和左边的人搂着跳一段《好运来》，跳完在 TA 耳边悄悄说出你的新年愿望。", "Put your arms around the person on your left and dance “Hao Yun Lai,” a New Year song. Then whisper your New Year wish in their ear."],
     ["bai-xin-nian", "和对面的人跳一段《拜新年》，每拜一次，就亲一下 TA 的脸。", "Dance “Bai Xin Nian,” a New Year song, with the person across from you. Every time you bow, kiss them on the cheek."],
   ], "cny"),
+  // on any night again: 一起跳's two new ones (2026-12-31)
+  ...cards(1, [
+    ["qi-cai-yang-guang", "全桌起立，做一段广播体操！你站最前面领操，大声喊一二三四。谁偷懒，谁认罚。", "Everybody up for “Morning Exercises,” the routine kids do at school in China! You stand in front, lead, and count out loud. Anyone who gets lazy takes the penalty."],
+    ["flash-step", "学一段《闪身步》！你跳在最前面，全桌跟着你闪。谁闪得最慢，谁认罚。", "Learn the “Flash Step,” from a folk dance in China! You dance in front and everyone follows you. Whoever is the slowest takes the penalty."],
+  ]),
+  ...cards(2, [
+    ["qi-cai-yang-guang", "站到左边的人身后，贴着 TA 的背，一起做一段广播体操，两个人要像一个人。谁先做错，谁认罚。", "Stand behind the person on your left, up against their back, and do “Morning Exercises” together like one person. The first one to get it wrong takes the penalty."],
+  ]),
 ];
 
 /** One of them, as another phone names it (the rooms server checks what it is sent): null for anything that isn't. */
