@@ -1,10 +1,10 @@
 // 团子: a player's face in this game. changle.ca's mascot is a little dice dumpling (骰子团子); here every
-// player is one, in a flavour of their own (fifteen: a whole table), hiding inside a person of the
+// player is one, in a flavour of their own (twenty: a whole table), hiding inside a person of the
 // crowd. The same drawing everywhere: the lobby, the scores and the results (ui/Dango.tsx, as SVG), and over
 // the crowd in the 3D view and on the shared picture (paintDango, on a canvas). One square, 58 by 58.
 
 /** how many flavours there are: a full room (the engine's MAX_PLAYERS; tests/room.test.ts checks) */
-export const FLAVOURS = 15;
+export const FLAVOURS = 20;
 /** the first eight show a die's one on their foreheads, the others its two: a colour never has to tell two of them apart by itself */
 export const pipsOf = (seat: number): 1 | 2 => (seat % FLAVOURS < 8 ? 1 : 2);
 
@@ -163,7 +163,7 @@ export function paintDango(context: CanvasRenderingContext2D, x: number, y: numb
   context.restore();
 }
 
-/** The colours for a flavour, read from the page (styles.css, --seat-0 to --seat-14), and its pips. */
+/** The colours for a flavour, read from the page (styles.css, --seat-0 to --seat-19), and its pips. */
 export function dangoPaint(seat: number, rim?: string): DangoPaint {
   const style = getComputedStyle(document.documentElement);
   const read = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;

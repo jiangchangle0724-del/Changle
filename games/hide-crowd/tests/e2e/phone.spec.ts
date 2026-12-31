@@ -344,22 +344,22 @@ test("in WeChat, no button that would do nothing: the link goes by its own menu,
   noErrors(steve, mia);
 });
 
-test("sixteen at a table for fifteen: the last waits at the door, and is in by itself when somebody leaves", async ({ browser, request }) => {
+test("twenty-one at a table for twenty: the last waits at the door, and is in by itself when somebody leaves", async ({ browser, request }) => {
   const code = await newRoom(request, { table: "ABCD" });
-  const fifteen = await phone(browser, "fifteen");
-  await fifteen.goto("/hide/");
-  const { hangUp } = await moreAtTable(fifteen, code, Array.from({ length: 15 }, (_, n) => `P${n + 1}`));
+  const twenty = await phone(browser, "twenty");
+  await twenty.goto("/hide/");
+  const { hangUp } = await moreAtTable(twenty, code, Array.from({ length: 20 }, (_, n) => `P${n + 1}`));
   const last = await phone(browser, "小九", "zh", { size: { width: 390, height: 844 } });
   await last.goto(`/hide/r/${code}?table=ABCD`);
   const says = last.locator(".notice-text");
-  await expect(says).toHaveText("满 15 个人了。有人走了，你就自动进来。");
+  await expect(says).toHaveText("满 20 个人了。有人走了，你就自动进来。");
   await expect(last.locator(".notice-body .btn-primary")).toHaveText("回到这桌");
   await shot(last, "door-full");
   // (it asks now and then, and stays where it is while they're all here)
   await last.waitForTimeout(6_000);
-  await expect(says).toHaveText("满 15 个人了。有人走了，你就自动进来。");
+  await expect(says).toHaveText("满 20 个人了。有人走了，你就自动进来。");
   await hangUp(3);
-  await until(last, (v) => v.phase === "lobby" && v.players.length === 15 && v.players.some((player) => player.you && player.name === "小九"), 12_000);
+  await until(last, (v) => v.phase === "lobby" && v.players.length === 20 && v.players.some((player) => player.you && player.name === "小九"), 12_000);
   await expect(last.locator(".seats")).toContainText("小九");
   noErrors(last);
 });

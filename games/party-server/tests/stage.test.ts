@@ -136,7 +136,7 @@ describe("players", () => {
 
   it("each has a place in the picture beside the coach, whatever the screen", () => {
     for (const wide of [1.9, 2.4, 2.74, 3.3])
-      for (let n = 1; n <= 15; n++) {
+      for (let n = 1; n <= 20; n++) {
         const w = wings(Array.from({ length: n }, (_, k) => (k % 2 ? -1 : 1)), wide);
         assert.ok(w.every((s) => Math.abs(s.x) > 0.8 && Math.abs(s.x) < wide * 1.35), `${n} at ${wide}`);
         apart(w, 0.25);
@@ -146,7 +146,7 @@ describe("players", () => {
   });
 
   it("stand on the coach's right in a lesson, and in a row round the star at the end", () => {
-    for (let n = 1; n <= 15; n++) {
+    for (let n = 1; n <= 20; n++) {
       const r = rows(n, 2.74);
       assert.ok(r.every((s) => s.x > 1.2 && s.x < 3.2));
       apart(r, 0.25);

@@ -109,7 +109,8 @@ export const REACTIONS = ["happy", "shock", "sad", "curious", "smug"] as const;
 export type ReactionId = (typeof REACTIONS)[number];
 
 export const MAX_TEAMS = 6;
-export const MAX_TEAM_SIZE = 3;
+/** (six teams of them: a full table at changle.ca, twenty people) */
+export const MAX_TEAM_SIZE = 4;
 
 export interface Settings {
   mode: Mode;

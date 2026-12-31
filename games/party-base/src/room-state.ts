@@ -12,7 +12,8 @@ export class RoomError extends Error {
   }
 }
 
-export const MAX_PLAYERS = 15;
+/** Everyone at a changle.ca table (Steve, 2026-12-31: twenty). */
+export const MAX_PLAYERS = 20;
 export const DEFAULT_SESSION_MINUTES = 30;
 /**
  * BEAT_MOVED moves the dance's beat 0 by at most this much: a video late to start, held up by an ad,

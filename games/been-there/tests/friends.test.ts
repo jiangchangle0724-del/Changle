@@ -88,18 +88,21 @@ test("friends who come in take the computers' places, whoever opened it first; m
   come(5, "Di");
   come(6, "Ed");
   assert.equal(room.st.teams.length, MAX_TEAMS);
-  // Six teams of people: from there on they go in together, the smallest team first, three to a team.
+  // Six teams of people: from there on they go in together, the smallest team first, four to a team: a full table at changle.ca, twenty people, is in.
   come(7, "Fay");
   come(8, "Gus");
   assert.equal(room.st.teams.length, MAX_TEAMS);
   const on = (n: number) => room.st.teams.findIndex((t) => t.id === view(n).you.team);
   assert.deepEqual([on(1), on(7), on(2), on(8)], [0, 0, 1, 1]);
-  for (let n = 9; n <= 18; n++) come(n);
-  assert.deepEqual(room.st.teams.map((t) => view(1).teams.find((x) => x.id === t.id)!.members.length), [3, 3, 3, 3, 3, 3]);
+  const sizes = () => room.st.teams.map((t) => view(1).teams.find((x) => x.id === t.id)!.members.length);
+  for (let n = 9; n <= 20; n++) come(n);
+  assert.deepEqual(sizes(), [4, 4, 3, 3, 3, 3]);
+  for (let n = 21; n <= 24; n++) come(n);
+  assert.deepEqual(sizes(), [4, 4, 4, 4, 4, 4]);
   assert.deepEqual(toasts, []);
-  come(19);
-  assert.deepEqual(toasts, [[id(19), "tableFull"]]);
-  assert.equal(view(19).you.team, null);
+  come(25);
+  assert.deepEqual(toasts, [[id(25), "tableFull"]]);
+  assert.equal(view(25).you.team, null);
   // (the same phone asking again, a tap gone twice, doesn't take a second place)
   const two = open();
   two.come(1);
