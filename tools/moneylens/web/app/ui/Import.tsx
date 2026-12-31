@@ -104,6 +104,7 @@ const REFUSED: Record<Refusal, Key> = {
   "no-text": "refusedNoText",
   "no-pdf-reader": "refusedNoPdfReader",
   "no-reader": "refusedNoReader",
+  "for-others": "refusedForOthers",
   "not-a-bill": "refusedNotABill",
   "no-payments": "refusedNoPayments",
   "no-picture": "refusedNoPicture",

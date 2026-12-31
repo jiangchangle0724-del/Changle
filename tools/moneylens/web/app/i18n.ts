@@ -815,6 +815,7 @@ const STRINGS = {
   shotLeave: { zh: "不要这一笔", en: "Leave it out" },
   shotTake: { zh: "还是要这一笔", en: "Keep it after all" },
   shotLeft: { zh: "不存", en: "Left out" },
+  refusedForOthers: { zh: "这是支付宝或微信给别人看的那种证明，没读出来。回到它们的账单里再下载一次，选「用于个人对账」。", en: "This is the kind Alipay or WeChat Pay makes for others to see, and it couldn't be read. Download it again there, and choose the one for personal bookkeeping." },
   refusedNotABill: { zh: "没看出支付宝或微信的账单。打开它们的「账单」页截图，再选进来。", en: "This doesn't look like an Alipay or WeChat Pay bill. Take screenshots of the app's list of bills, and choose those." },
   refusedNoPayments: { zh: "是账单，但没有一笔是完整的。截图时让名字、时间和金额都露出来。", en: "It's a bill, but no payment on it is whole. Names, times and amounts all have to show." },
   refusedNoPicture: { zh: "有一张图打不开。选原来的截图（PNG 或 JPG）再试。", en: "One of the pictures can't be opened. Try the original screenshot (PNG or JPG)." },

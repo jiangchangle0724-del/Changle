@@ -35,6 +35,7 @@ and tests). The decisions taken, where it stands and what is next: `docs/briefs/
 | `zip.ts`, `zippass.ts` | A zip's list and what is in it, and the two ways one is locked with a password |
 | `xlsx.ts` | An Excel workbook's first sheet as CSV text |
 | `walletfile.ts` | The files Alipay and WeChat Pay export of a person's own payments |
+| `walletpdf.ts` | The PDF the two apps make of the same payments for others to see: its ruled table put back in cells, then read as those files are |
 | `reconcile.ts` | Opening balance plus lines equals closing balance, to the cent (ACC-2) |
 | `dedupe.ts` | Duplicates across overlapping files of one account (ACC-3), two kinds of file that go by two days included |
 | `transfers.ts` | Pairing moves between the user's own accounts and card payments (ACC-4), by what the two lines say of each other and what the person said of two like them; the vault's side is `src/app/moves.ts` |
