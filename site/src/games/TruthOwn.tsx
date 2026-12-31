@@ -76,10 +76,10 @@ export function TruthOwn({
           {list
             ? zh
               ? "你们自己出的题先抽，抽完再抽题库里的。题存在这台手机上，下次打开还在。"
-              : "Your own cards come up before the built-in ones, and stay on this phone for next time."
+              : "Your own cards come up first. This phone keeps them for next time."
             : zh
               ? "每个人都能往牌堆里放题，谁也看不到是谁出的。大家出的先抽，不会抽到自己出的那张。"
-              : "Anyone can add cards and nobody sees who wrote them. They come up first, and never to whoever wrote them."}
+              : "Anyone can add cards. Nobody knows who wrote them. They come up first, but never for the person who wrote them."}
         </p>
         <Tabs
           variant="segmented"
@@ -102,29 +102,29 @@ export function TruthOwn({
               kind === "truth"
                 ? zh
                   ? "一个你一直想问大家的问题"
-                  : "A question you're dying to ask"
+                  : "A question you really want to ask"
                 : zh
                   ? "一件你想看别人做的事"
-                  : "Something you'd love to see someone do"
+                  : "Something you want to see someone do"
             }
             onChange={(e) => setText(e.target.value)}
           />
         </label>
         <Button type="submit" tone="primary" block icon={Plus} disabled={!words || full}>
-          {added ? (zh ? "放进去了，再来一张" : "In the pile. Another?") : zh ? "放进牌堆" : "Add to the pile"}
+          {added ? (zh ? "放进去了，再来一张" : "Added. One more?") : zh ? "放进牌堆" : "Add this card"}
         </Button>
-        {full && <p className="own-lead">{zh ? `最多 ${OWN_MAX} 张，先抽掉一些再加。` : `The pile is full (${OWN_MAX}). Play some first.`}</p>}
+        {full && <p className="own-lead">{zh ? `最多 ${OWN_MAX} 张，先抽掉一些再加。` : `You can add ${OWN_MAX} cards at most. Play some of them first.`}</p>}
 
         {counts && (
           <p className="own-count" aria-live="polite">
             {zh
               ? `牌堆里有大家出的 ${counts.truth} 张真心话、${counts.dare} 张大冒险${counts.mine ? `，其中 ${counts.mine} 张是你出的` : ""}。`
-              : `In the pile: ${counts.truth} ${counts.truth === 1 ? "truth" : "truths"} and ${counts.dare} ${counts.dare === 1 ? "dare" : "dares"} from the table${counts.mine ? `, ${counts.mine} of them yours` : ""}.`}
+              : `Added so far: ${counts.truth} ${counts.truth === 1 ? "truth" : "truths"} and ${counts.dare} ${counts.dare === 1 ? "dare" : "dares"}${counts.mine ? `. You wrote ${counts.mine} of them` : ""}.`}
           </p>
         )}
         {onClear && total > 0 && (
           <Button tone="quiet" block onClick={onClear}>
-            {zh ? "清空大家出的题" : "Clear the table's cards"}
+            {zh ? "清空大家出的题" : "Delete all added cards"}
           </Button>
         )}
 

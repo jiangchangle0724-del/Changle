@@ -6,6 +6,8 @@ Disallow: /go/api/
 Disallow: /tuan/api/
 Disallow: /trip/api/
 Disallow: /split/api/
+Disallow: /admin-backup/
+Disallow: /api/internal/
 Content-signal: search=yes, ai-input=no, ai-train=no
 
 # Search engines may index changle.ca. No AI may train on it, or fetch it for someone to copy.
@@ -37,6 +39,57 @@ User-agent: Webzio-Extended
 User-agent: omgili
 User-agent: omgilibot
 User-agent: img2dataset
+User-agent: DeepSeekBot
+User-agent: KimiBot
+User-agent: Kimi-User
+User-agent: Kimi-Agent
+User-agent: MoonshotBot
+User-agent: QwenBot
+User-agent: TongyiBot
+User-agent: ChatGLM-Spider
+User-agent: DoubaoBot
+User-agent: Hunyuan
+User-agent: ERNIEBot
+User-agent: YiyanBot
+User-agent: MiniMaxAgent
+User-agent: Manus-User
+User-agent: Devin
+User-agent: Cursor
+User-agent: Trae
+User-agent: opencode
+User-agent: NovaAct
+User-agent: Amzn-User
+User-agent: Google-Agent
+User-agent: GoogleAgent-Mariner
+User-agent: GoogleAgent-URLContext
+User-agent: Google-GeminiNotebook
+User-agent: Google-NotebookLM
+User-agent: NotebookLM
+User-agent: Gemini-Deep-Research
+User-agent: GrokBot
+User-agent: xAI-Grok
+User-agent: PhindBot
+User-agent: Liner-User
+User-agent: kagi-fetcher
+User-agent: ExaBot
+User-agent: ExaUser
+User-agent: TavilyBot
+User-agent: FirecrawlAgent
+User-agent: Crawl4AI
+User-agent: LinkupBot
+User-agent: ApifyBot
+User-agent: ApifyWebsiteContentCrawler
+User-agent: CloudflareBrowserRenderingCrawler
+User-agent: TikTokSpider
+User-agent: YandexAdditional
+User-agent: YandexAdditionalBot
+User-agent: SBIntuitionsBot
+User-agent: ICC-Crawler
+User-agent: Cotoyogi
+User-agent: ImagesiftBot
+User-agent: VelenPublicWebCrawler
+User-agent: LAIONDownloader
+User-agent: laion-huggingface-processor
 Disallow: /
 
 Sitemap: https://changle.ca/sitemap.xml

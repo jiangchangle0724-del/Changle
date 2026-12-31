@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { askOver, codeIn, draftAccount, enter, keep, leave, open, standing, type Ask, type AccountDraft, type Entered } from "../../../src/app/door";
 import { CONSENT_ITEMS, type ConsentItem } from "../../../src/core/consent";
-import { WalletArt } from "./art";
+import { DoorArt } from "./art";
 import type { OpenVault } from "../../../src/vault/crypto";
 import { accounts, imports, sameAccounts, txns, unsureMoves } from "../../../src/app/ledger";
 import type { AccountKind } from "../../../src/core/model";
@@ -18,7 +18,7 @@ import type { Lifted } from "./Accounts";
 import { askedLast, ledgerPositionIn, lineSheetStep, type LedgerPosition, type LedgerPick } from "./ledger-shared";
 import { openRoom } from "./room";
 import { beginUsage, countUsage, rememberSource } from "./usage";
-import { Dashboard, HomeWays } from "./Dashboard";
+import { Dashboard, HomeWays, Year } from "./Dashboard";
 import { netWorth } from "../../../src/app/balances";
 import { WorthInfo } from "./Worth";
 import { onIPhone, standalone } from "./install";
@@ -353,7 +353,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
         {over === "budgets" && view.at === "open" && <Budgets vault={view.vault} at={budgetPosition} remember={setBudgetPosition} spent={spent} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "goals" && view.at === "open" && <Goals vault={view.vault} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "rules" && view.at === "open" && <RulesNames vault={view.vault} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
-        {over === "report" && view.at === "open" && <Report vault={view.vault} at={reportPosition} remember={keepReport} spent={spent} back={unlay} review={review} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
+        {over === "report" && view.at === "open" && <Report vault={view.vault} Year={Year} at={reportPosition} remember={keepReport} spent={spent} back={unlay} review={review} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "overview" && view.at === "open" && <Overview vault={view.vault} at={overviewMonth} chosen={keepMonth} back={unlay} report={() => (setReportPosition(undefined), lay("report"))} review={review} spent={spent} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "review" && view.at === "open" && <Review vault={view.vault} month={reviewMonth} picked={setReviewMonth} spent={spent} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "privacy" && view.at === "open" && <Privacy vault={view.vault} ask={ask} survey={() => lay("survey")} read={(document) => lay(`doc-${document}`)} back={unlay} erase={() => lay("erase")} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
@@ -437,9 +437,10 @@ const OFFERS = [["outImport", "outImportWhy", MARK.export], ["outSee", "outSeeWh
 function SignedOut({ note }: { note?: Key }) {
   return (
     <section class="hero door">
-      <WalletArt />
+      <DoorArt />
       <div class="door-words">
         <Title>{t("outTitle")}</Title>
+        <p class="lead">{t("outLead")}</p>
         {note && <Note tone={note === "outLeft" ? "plain" : "warn"}>{t(note)}</Note>}
         <a class="btn btn-primary btn-lg btn-block" href="/enter">
           {t("signIn")}
@@ -521,6 +522,9 @@ function heldOf(store: Store): Held[] {
     });
 }
 
+/** The vault this page has asked the server about: until then, one with nothing in it may only be on its way. */
+let heard = "";
+
 /** The first room behind the door: the vault is open, its records are read from this device's cache, and brought into line with the server once. */
 function Home({ ask, worth, balanceBack, calendar, calendarBack, survey, vault, note, locked, gone, signedOut, importing, ledger, overview, privacy, budgets, goals, sort, review, spent }: { ask: Ask; worth: () => void; balanceBack?: () => void; calendar: () => void; calendarBack?: () => void; survey: () => void; vault: OpenVault; note?: Key; locked: () => void; gone: () => void; signedOut: () => void; ledger: (account: string | null, card?: Lifted) => void; overview: (month?: string) => void; privacy: () => void; budgets: () => void; goals: () => void; importing: () => void; sort: () => void; review: (month: string) => void; spent: (share: LedgerPick) => void }) {
   const [room, setRoom] = useState<Room | null>(null);
@@ -562,6 +566,7 @@ function Home({ ask, worth, balanceBack, calendar, calendarBack, survey, vault, 
         setRoom({ cache, sync: "syncing", accounts: heldOf(store) });
         const remote = new HttpRemote();
         const result = await store.sync(remote);
+        heard = vault.id;
         if (over) return;
         // Optional statistics never hold up the wallet. Ignore a late module if its room has closed.
         if (result.ok) void import("../../../src/app/research")
@@ -626,7 +631,7 @@ function Home({ ask, worth, balanceBack, calendar, calendarBack, survey, vault, 
       {room?.cache === "none" && <Note>{t("cacheNone")}</Note>}
       {store && <SameCards store={store} changed={() => void changed()} ledger={() => ledger(null)} />}
       {store && <UnsureMoves store={store} changed={() => void changed()} />}
-      <Dashboard invite={store && <SurveyInvite ask={ask} imports={imports(store).length} answer={survey} signedOut={signedOut} />} vault={vault} worth={worth} store={store} importing={importing} ledger={ledger} overview={overview} privacy={privacy} budgets={budgets} goals={goals} sort={sort} review={review} spent={spent} calendar={calendar} />
+      <Dashboard invite={store && <SurveyInvite ask={ask} imports={imports(store).length} answer={survey} signedOut={signedOut} />} vault={vault} worth={worth} store={store} coming={sync === "syncing" && heard !== vault.id} importing={importing} ledger={ledger} overview={overview} privacy={privacy} budgets={budgets} goals={goals} sort={sort} review={review} spent={spent} calendar={calendar} />
     </section>
   );
 }

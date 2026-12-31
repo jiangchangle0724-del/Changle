@@ -71,6 +71,7 @@ def main():
         # at a table their seat carries the frame (it goes round their own face: this one is still a 骰子团子)
         v.goto(wc.BASE + "/")
         v.locator(".dock-join").tap()
+        v.locator(".way.is-own").tap()
         v.locator(".join-open").tap()
         v.wait_for_url(re.compile(r"/t/[A-Z0-9]{4}"), timeout=10000)
         try:

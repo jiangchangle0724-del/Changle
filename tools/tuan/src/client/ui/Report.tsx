@@ -8,11 +8,11 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { FloorSales, ReportPage, ReportSource } from "../../api";
 import { BASE } from "../../base";
 import { floorCsv } from "../../engine/floor";
-import { averageOf, changeOf, goodsCsv, periodsCsv, type ReportBy, type ReportPeriod, type ReportWords } from "../../engine/report";
+import { averageOf, changeOf, goodsCsv, periodsCsv, quartersOf, type ReportBy, type ReportPeriod, type ReportWords, type Taxes } from "../../engine/report";
 import { vancouverClock } from "../../engine/time";
 import { UNITS, type KeptSource, type Unit } from "../../engine/types";
 import { getMyReport } from "../api";
-import { amountOf, t, unitName, type Key } from "../i18n";
+import { amountOf, getLang, minuteText, t, unitName, type Key } from "../i18n";
 import { saveCsv } from "../save";
 import { money, Skeleton, Toast, useLang, useTitle } from "./common";
 import { floorWord, timesText, timesWord } from "./Desk";
@@ -167,6 +167,7 @@ export function Report({ slug }: { slug: string }) {
               {t("reportExport")}
             </button>
           </section>
+          <TaxPart report={report} />
           </div>
           <div>
           <section class="panel">
@@ -299,7 +300,7 @@ function Hours({ hours }: { hours: number[] }) {
   const top = Math.max(...shown.map((one) => one.n));
   const runs = shown.slice(0, -2).map((_, at) => shown[at].n + shown[at + 1].n + shown[at + 2].n);
   const peak = runs.length ? runs.indexOf(Math.max(...runs)) : 0;
-  const clock = (hour: number) => `${String(hour % 24).padStart(2, "0")}:00`;
+  const clock = (hour: number) => minuteText(hour * 60);
   return (
     <section class="panel">
       <h2 class="panel-title">{t("reportFloorWhen")}</h2>
@@ -308,7 +309,7 @@ function Hours({ hours }: { hours: number[] }) {
         {shown.map(({ hour, n }, at) => (
           <li key={hour} data-peak={at >= peak && at < peak + 3 ? "" : undefined} style={{ "--h": n / top }}>
             <span class="rep-hour" />
-            <span>{at % 2 ? "" : hour}</span>
+            <span>{at % 2 ? "" : getLang() === "en" ? hour % 12 || 12 : hour}</span>
           </li>
         ))}
       </ol>
@@ -397,6 +398,40 @@ export function Sources({ sources }: { sources: ReportSource[] }) {
   );
 }
 
+/** 代收的税和小费 (T195): what checkout added on top for the shop, over the stretch; and by quarter, as returns are filed, where the report goes by month. */
+function TaxPart({ report }: { report: ReportPage["report"] }) {
+  const { taxes } = report;
+  if (!taxes) return null;
+  const kinds = ([["gst", "itemTaxGst"], ["pst", "itemTaxPst"], ["tip", "tipLine"]] satisfies [keyof Taxes, Key][]).filter(([kind]) => taxes[kind] > 0);
+  const quarters = quartersOf(report).filter((one) => one.orders > 0);
+  return (
+    <section class="panel" aria-labelledby="rep-tax">
+      <h2 class="panel-title" id="rep-tax">
+        {t("reportTax")}
+      </h2>
+      <div class="rep-nums rep-taxes">
+        {kinds.map(([kind, word]) => (
+          <p key={kind}>
+            <strong>{money(taxes[kind])}</strong>
+            <span class="hint">{t(word)}</span>
+          </p>
+        ))}
+      </div>
+      {quarters.length > 0 && (
+        <ol class="rep-quarters">
+          {quarters.map((one) => (
+            <li key={`${one.year}-${one.quarter}`}>
+              <strong>{t("reportQuarter", { y: one.year, q: one.quarter })}{one.now && <span class="hint"> · {t("reportSoFar")}</span>}</strong>
+              <span>{[`${t("reportColSales")} ${money(one.sales)}`, ...kinds.map(([kind, word]) => `${t(word)} ${money(one.taxes[kind])}`)].join(" · ")}</span>
+            </li>
+          ))}
+        </ol>
+      )}
+      <p class="hint">{t(report.by === "month" ? "reportTaxLead" : "reportTaxMonths")}</p>
+    </section>
+  );
+}
+
 /** Pickup against delivery: one bar in two parts, and each in words. */
 function Split({ report }: { report: ReportPage["report"] }) {
   const { pickup, delivery } = report.how;
@@ -416,6 +451,7 @@ function Split({ report }: { report: ReportPage["report"] }) {
 
 const words = (): ReportWords => ({
   periods: [t("reportColPeriod"), t("reportColOrders"), t("reportColSales"), t("reportColAvg")],
+  taxes: [t("itemTaxGst"), t("itemTaxPst"), t("tipLine")],
   goods: [t("reportColItem"), t("reportColUnit"), t("reportColSold"), t("reportColOrders"), t("reportColAmount")],
   costs: [t("reportColCost"), t("reportColEarned")],
   unit: Object.fromEntries(UNITS.map((unit) => [unit, unitName(unit)])) as Record<Unit, string>,

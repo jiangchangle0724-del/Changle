@@ -1,0 +1,337 @@
+/* 庆祝's places (says.ts, PLACES): a picture each (scripts/art/parties.py), what sways and flashes in it, the tray of
+   things to throw, and 干杯's beer, which comes up over everybody. */
+.fire.is-screen {
+  --full: calc(900px + 2 * var(--out-y, 0px));
+}
+.fire[data-place="toast"] {
+  --glow: var(--gel-amber);
+}
+.fire[data-place="xmas"] {
+  --glow: var(--gel-cyan);
+}
+.fire[data-place="congrats"] {
+  --glow: var(--gel-vermilion);
+}
+.fire[data-place="welcome"] {
+  --glow: var(--gel-violet);
+}
+.fire[data-place="thanks"] {
+  --glow: var(--gel-coral);
+}
+.fire-place,
+.fire-place img,
+.fire-place::before,
+.fire-place::after,
+.fire-lights,
+.fire-air {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+/* (its shades stay under the words) */
+.fire-place {
+  isolation: isolate;
+}
+.fire-place img {
+  max-width: none;
+  object-fit: cover;
+  object-position: 50% 74%;
+}
+.fire-place[data-late] {
+  opacity: 0;
+}
+/* the lights are down while everyone counts; and it is always darker where the words hang, and at their feet */
+.fire-place::before,
+.fire-place::after {
+  content: "";
+  z-index: 1;
+  pointer-events: none;
+}
+.fire-place::before {
+  background: var(--night);
+  opacity: 0;
+}
+.fire[data-step="count"] .fire-place::before {
+  opacity: 0.62;
+}
+.fire-place::after {
+  background: linear-gradient(color-mix(in oklab, var(--night) 66%, transparent), transparent 40%, transparent 74%, color-mix(in oklab, var(--night) 52%, transparent));
+}
+.fire-air,
+.fire-lights {
+  overflow: hidden;
+  pointer-events: none;
+}
+.fire[data-place]:not([data-place="newyear"]) .fire-words strong,
+.fire[data-place]:not([data-place="newyear"]) .fire-name {
+  text-shadow:
+    0 0.04em 0 color-mix(in oklab, var(--night) 60%, transparent),
+    0 0 0.5em color-mix(in oklab, var(--night) 82%, transparent),
+    0 0 0.42em var(--glow);
+}
+
+/* ---------- 恭喜: four beams from up in the rig ---------- */
+.fire[data-place="congrats"] .fire-lights i,
+.fire[data-place="birthday"] .fire-lights i {
+  position: absolute;
+  top: -6%;
+  left: calc(var(--i) * 26% + 4%);
+  width: 26%;
+  height: 112%;
+  background: linear-gradient(color-mix(in oklab, var(--gel-honey) 55%, transparent), transparent 86%);
+  clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%);
+  opacity: 0.34;
+  mix-blend-mode: screen;
+  transform-origin: 50% 0;
+}
+.fire[data-place="birthday"] .fire-lights i {
+  background: linear-gradient(color-mix(in oklab, var(--gel-pink) 55%, transparent), transparent 80%);
+  opacity: 0.26;
+}
+.fire[data-place="birthday"] .fire-lights i:nth-child(even) {
+  background: linear-gradient(color-mix(in oklab, var(--gel-cyan) 55%, transparent), transparent 80%);
+}
+/* ---------- 干杯: the lamps over the bar ---------- */
+.fire[data-place="toast"] .fire-lights i {
+  position: absolute;
+  top: -8%;
+  left: calc(var(--i) * 30% - 12%);
+  width: 34%;
+  height: 46%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--gel-amber) 50%, transparent), transparent);
+  mix-blend-mode: screen;
+  opacity: 0.55;
+}
+/* ---------- 欢迎你: lenses in the crowd on both sides ---------- */
+.fire[data-place="welcome"] .fire-lights i {
+  position: absolute;
+  top: calc(34% + (var(--i) * 37 - 111) * 0.16%);
+  left: calc(4% + var(--i) * 14.6%);
+  width: 190px;
+  height: 190px;
+  margin: -95px;
+  background:
+    radial-gradient(closest-side, white 0 7%, color-mix(in oklab, white 45%, transparent) 16%, transparent 46%),
+    linear-gradient(transparent 48.4%, white 50%, transparent 51.6%),
+    linear-gradient(90deg, transparent 48.4%, white 50%, transparent 51.6%);
+  -webkit-mask-image: radial-gradient(closest-side, black, transparent);
+  mask-image: radial-gradient(closest-side, black, transparent);
+  opacity: 0;
+}
+
+/* ---------- 干杯: the beer ---------- */
+.fire-beer {
+  --bubble: 58px;
+  position: absolute;
+  inset: 0 -14%;
+  transform: translateY(calc(102% - var(--level) * 104%));
+  pointer-events: none;
+}
+.fire.is-screen .fire-beer {
+  --bubble: 116px;
+}
+.fire-beer b {
+  position: absolute;
+  inset: calc(var(--bubble) * 0.74) 0 -20%;
+  background: linear-gradient(color-mix(in oklab, var(--gel-amber) 72%, transparent), color-mix(in oklab, var(--gel-tangerine) 84%, transparent) 46%, color-mix(in oklab, var(--gel-tangerine) 78%, var(--night)));
+}
+/* (its head: three rows of froth, one before the other, lit from above) */
+.fire-beer i {
+  --froth: radial-gradient(closest-side, white 58%, color-mix(in oklab, var(--gel-honey) 20%, white) 80%, color-mix(in oklab, var(--gel-amber) 40%, white) 97%, transparent);
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  /* (it drifts by seven of them before it comes round) */
+  right: calc(-8 * var(--bubble));
+  left: 0;
+  height: calc(var(--bubble) * 1.12);
+  background:
+    var(--froth) calc(var(--bubble) * 0.18) calc(var(--bubble) * 0.58) / calc(var(--bubble) * 0.5) calc(var(--bubble) * 0.5) repeat-x,
+    var(--froth) calc(var(--bubble) * 0.38) calc(var(--bubble) * 0.26) / calc(var(--bubble) * 0.7) calc(var(--bubble) * 0.7) repeat-x,
+    var(--froth) 0 0 / var(--bubble) var(--bubble) repeat-x,
+    linear-gradient(white, white) 0 calc(var(--bubble) * 0.46) / 100% calc(var(--bubble) * 0.4) no-repeat;
+}
+/* (up to their necks in it, and then they float) */
+.fire[data-place="toast"] .fire-people {
+  translate: 0 calc(-1 * max(0px, (var(--level) - var(--dry, 0.19)) * var(--full)));
+}
+.fire.is-screen[data-place="toast"] {
+  --dry: 0.12;
+}
+.fire-brim {
+  position: absolute;
+  top: 34%;
+  left: 50%;
+  font: 900 calc(1.5 * var(--text-4xl)) / 1.1 var(--font-display);
+  white-space: nowrap;
+  text-shadow:
+    0 0.05em 0 color-mix(in oklab, var(--night) 60%, transparent),
+    0 0 0.4em var(--gel-tangerine);
+  transform: translateX(-50%) rotate(-5deg);
+  pointer-events: none;
+}
+.fire.is-screen .fire-brim {
+  font-size: calc(4.6 * var(--text-4xl));
+}
+
+/* ---------- the tray ---------- */
+.fire-tray {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3) calc(env(safe-area-inset-bottom, 0px) + var(--space-2));
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  background: linear-gradient(transparent, color-mix(in oklab, var(--night) 78%, transparent) 34%);
+}
+.fire .fire-tray,
+.fire .fire-tray * {
+  touch-action: pan-x;
+}
+.fire-tray::-webkit-scrollbar {
+  display: none;
+}
+.fire-tray button {
+  position: relative;
+  display: grid;
+  flex: none;
+  justify-items: center;
+  width: 68px;
+  padding: var(--space-1) 0 6px;
+  border-radius: var(--r-field);
+  background: color-mix(in oklab, var(--color-surface) 82%, transparent);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+}
+.fire-tray button[aria-pressed="true"] {
+  background: var(--color-text);
+  color: var(--color-on-accent);
+}
+.fire-tray img {
+  width: 44px;
+  height: 44px;
+}
+.fire-tray b {
+  white-space: nowrap;
+}
+/* (they stand over the tray, and the keepsake is up in the other corner) */
+.fire:not(.is-screen) .fire-people {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 112px);
+}
+.fire:not(.is-screen) .fire-keep {
+  top: calc(env(safe-area-inset-top, 0px) + var(--space-3));
+  right: auto;
+  bottom: auto;
+  left: var(--space-3);
+  min-height: var(--tap-crowded);
+  padding: 0 var(--space-4);
+  font-size: var(--text-sm);
+  transform: none;
+}
+.fire:not(.is-screen) .fire-words {
+  top: calc(env(safe-area-inset-top, 0px) + 11svh);
+}
+
+/* a phone on its side */
+@media (orientation: landscape) and (max-height: 520px) {
+  .fire:not(.is-screen) .fire-words {
+    top: 5svh;
+  }
+  .fire:not(.is-screen) .fire-people {
+    bottom: 74px;
+  }
+  .fire-tray {
+    justify-content: safe center;
+  }
+  .fire-tray button {
+    width: 58px;
+    padding-bottom: 2px;
+  }
+  .fire-tray img {
+    width: 30px;
+    height: 30px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fire-place,
+  .fire-place::before {
+    transition: opacity calc(1.5 * var(--dur-emphasis));
+  }
+  .fire-beer {
+    transition: transform calc(3 * var(--dur-emphasis)) cubic-bezier(0.34, 1.4, 0.5, 1);
+  }
+  .fire-beer[data-over] {
+    transition: transform calc(5 * var(--dur-emphasis)) var(--ease-in-out, ease-in-out);
+  }
+  .fire-beer i {
+    animation: fire-foam 21s linear infinite;
+  }
+  .fire[data-place="toast"] .fire-people {
+    transition: translate calc(3 * var(--dur-emphasis)) cubic-bezier(0.34, 1.4, 0.5, 1);
+  }
+  .fire-brim {
+    animation: fire-brim calc(1.6 * var(--dur-emphasis)) var(--ease-pop) backwards;
+  }
+  .fire[data-place="congrats"] .fire-lights i,
+  .fire[data-place="birthday"] .fire-lights i {
+    animation: fire-beam calc(5.2s + var(--i) * 1.1s) ease-in-out calc(var(--i) * -1.9s) infinite alternate;
+    will-change: rotate;
+  }
+  .fire[data-place="toast"] .fire-lights i {
+    animation: fire-lamp calc(2.8s + var(--i) * 0.7s) ease-in-out calc(var(--i) * -1.3s) infinite alternate;
+    will-change: opacity;
+  }
+  /* (seven of them in 4.9 s: never three flashes in a second) */
+  .fire[data-place="welcome"] .fire-lights i {
+    animation: fire-lens 4.9s linear calc(var(--i) * -2.1s) infinite;
+    will-change: opacity;
+  }
+}
+/* (seven: all three rows come round together) */
+@keyframes fire-foam {
+  to {
+    transform: translateX(calc(-7 * var(--bubble)));
+  }
+}
+@keyframes fire-brim {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) rotate(8deg) scale(0.3);
+  }
+}
+@keyframes fire-beam {
+  from {
+    rotate: -17deg;
+  }
+  to {
+    rotate: 17deg;
+  }
+}
+@keyframes fire-lamp {
+  from {
+    opacity: 0.38;
+  }
+  to {
+    opacity: 0.72;
+  }
+}
+@keyframes fire-lens {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  1.2% {
+    opacity: 1;
+    transform: none;
+  }
+  5% {
+    opacity: 0;
+    transform: none;
+  }
+}

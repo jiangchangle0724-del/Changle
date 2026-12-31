@@ -24,6 +24,7 @@
 //                        the run, or read at once when the run has gone past the library (src/arrival.ts)
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { doorOf, mayPass, networkOf, smallBody, tooFast } from "../../../site/worker/guard";
+import { isRobot, isShutOut } from "../../../site/worker/trapsTool";
 import { refreshWeather, WEATHER_KEY, type Weather } from "./weather";
 import { locateStep, placesCount, placeVenues, type VenueRow } from "./geo";
 import { AI_CRON, catchUp, translateStep } from "./ai";
@@ -154,8 +155,12 @@ async function republish(env: Env, ctx?: ExecutionContext): Promise<void> {
 /** POST /go/api/submit: an event sent in (src/submit.ts); the owner is told by mail, after the answer. */
 async function submitted(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
   if (Number(req.headers.get("content-length") ?? 0) > 2_500_000) return json({ error: "too big" }, 413);
+  // (a network that came to one of the site's traps, site/worker/traps.ts: nothing is taken from it for now)
+  if (await isShutOut(req, env.TRAPS, ctx)) return json({ error: "limit" }, 429);
   const body = await smallBody(req, 2_500_000);
   if (!body) return json({ error: "json" }, 400);
+  // (a box nobody sees: a page a phone filled in by itself empties it, and asks once more)
+  if (isRobot(req, env.TRAPS, ctx, "event", body)) return json({ error: "again" }, 400);
   await ensureSchema(env.DB);
   const r = await receive(env, body, networkOf(req.headers.get("cf-connecting-ip")) || "unknown");
   if (!r.ok) return json({ error: r.error }, r.status);

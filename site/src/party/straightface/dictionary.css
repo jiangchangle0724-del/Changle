@@ -369,6 +369,7 @@
   color: var(--entry-ink-2);
   font-size: var(--text-sm);
   line-height: 1.6;
+  text-wrap: balance;
 }
 .entry-fact b {
   margin-inline-end: var(--space-1);

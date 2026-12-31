@@ -3,13 +3,14 @@ import { holdBackground } from "../../lib/music";
 import { sfx } from "../../lib/sfx";
 import { useSecondsLeft } from "../../party/common";
 import { Fuse } from "../../party/saynext/Fuse";
-import { Answers, AwardList, awardLines, CardFace, Wins } from "../../party/saynext/Parts";
+import { Answers, AwardList, awardLines, CardFace } from "../../party/saynext/Parts";
 import { kindName, sideName } from "../../party/saynext/say";
+import { Team, useHot } from "../../party/saynext/Team";
+import { seated } from "../../party/stand/LobbyFoot";
 import type { SaynextView } from "../../shared/protocol";
-import { cardOf, SIDES } from "../../shared/saynext/rules";
+import { cardOf, type Side } from "../../shared/saynext/rules";
 import { RoundTag, TvShow, useConfetti, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
-import { SeatFace } from "../People";
 import { useRoom } from "../RoomContext";
 import { useFuse } from "./NetSayNext";
 
@@ -45,24 +46,8 @@ function Floor({ v, sound }: { v: SaynextView; sound: boolean }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [over]);
   const who = (p: string | null | undefined) => name(p ?? "") || (zh ? "走了的人" : "someone");
-  const team = (side: (typeof SIDES)[number]) => (
-    <section key={side} data-side={side} data-now={(!!t && t.phase !== "end" && t.turn === side) || undefined}>
-      <h3>{sideName(side, zh)}</h3>
-      <ul>
-        {v.teams[side].map((p) => {
-          const s = players.find((x) => x.id === p);
-          return (
-            s && (
-              <li key={p} data-called={t?.called === p || undefined}>
-                <SeatFace seat={s} size={56} />
-                <span>{s.name}</span>
-              </li>
-            )
-          );
-        })}
-      </ul>
-    </section>
-  );
+  const hot = useHot(burning);
+  const team = (side: Side) => <Team side={side} people={seated(players, v.teams[side])} t={t ?? { phase: "ready", turn: side, called: null }} wins={t?.wins[side]} hot={hot} won={over ? v.winner : null} zh={zh} />;
   const head = !t
     ? zh ? "接上一句，别让引线烧完" : "Say what comes next, before the fuse runs out"
     : over
@@ -79,15 +64,12 @@ function Floor({ v, sound }: { v: SaynextView; sound: boolean }) {
   return (
     <div className="sn-tv-floor" data-side={t?.turn}>
       <h2 className="tabular">{head}</h2>
-      <div className="sn-tv-mid sn-teams">
+      <div className="sn-tv-mid">
         {team("left")}
         {!t ? (
           <img src="/art/v1/saynext/lit.webp" alt="" width={560} height={560} draggable={false} />
         ) : t.phase === "boom" || over ? (
-          <div className="sn-tv-boom">
-            <img src={over ? "/art/v1/saynext/lit.webp" : "/art/v1/saynext/boom.webp"} alt="" width={560} height={560} draggable={false} />
-            <Wins wins={t.wins} zh={zh} />
-          </div>
+          <img src={over ? "/art/v1/saynext/lit.webp" : "/art/v1/saynext/boom.webp"} alt="" width={560} height={560} draggable={false} />
         ) : (
           <Fuse burning={burning} side={t.turn}>
             <CardFace t={t} zh={zh} />
@@ -97,7 +79,6 @@ function Floor({ v, sound }: { v: SaynextView; sound: boolean }) {
       </div>
       {t?.phase === "boom" && <Answers t={t} zh={zh} />}
       {over && v.awards && <AwardList lines={awardLines(v.awards, (p) => who(p), zh)} />}
-      {t && !over && t.phase !== "boom" && <Wins wins={t.wins} zh={zh} now={t.turn} />}
     </div>
   );
 }

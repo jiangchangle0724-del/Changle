@@ -10,7 +10,8 @@ async function recap(page: Page) {
   await page.addInitScript(roster => {
     localStorage.setItem('lazysusan.settings.v1', JSON.stringify({ lang: 'zh', players: roster, sound: false }));
     const table = roster.map(p => p.id + ':' + p.name).join('|');
-    const data = { heat: 1, phase: 'spin', kind: 'truth', prompt: null, chosen: null };
+    // (this game counts its penalties itself; the shell's own count, `dots`, tells it that a game is under way)
+    const data = { heat: 1, phase: 'spin', kind: 'truth', prompt: null, chosen: null, tally: { [roster[0].id]: { p: 2 } } };
     localStorage.setItem('changle.game.truth', JSON.stringify({ v: 1, at: Date.now(), table, dots: { [roster[0].name]: 2 }, data }));
     // (an app's own browser has no share sheet; neither has a headless one everywhere)
     Object.defineProperty(navigator, 'share', { value: undefined });
@@ -56,6 +57,8 @@ test('a picture that did not come leaves its place empty, and comes later', asyn
   const lost = page.locator('img[data-lost]');
   await expect(lost.first()).toBeAttached();
   await expect(lost.first()).toBeHidden();
+  await page.locator('.dock-join').click();
+  await page.locator('.way.is-one').click();
   await expect(page.locator('.crew .guest').first(), 'someone is there all the same').toBeVisible();
   gone = false;
   await expect(lost).toHaveCount(0, { timeout: 15_000 });

@@ -233,7 +233,7 @@ export function QueueList({ v, me, g, zh, ask, host, open, settings, go, plan }:
               type="button"
               onClick={() => {
                 window.clearTimeout(timer.current);
-                ask.add({ t: gone.text ?? "", a: gone.artist ?? "", ...(gone.yt ? { yt: gone.yt } : {}), ...(gone.song !== undefined ? { song: gone.song } : {}) });
+                ask.add({ t: gone.text ?? "", a: gone.artist ?? "", ...(gone.yt ? { yt: gone.yt } : {}), ...(gone.song !== undefined ? { song: gone.song } : {}), ...(gone.sing ? { ktv: true } : {}) });
                 setGone(null);
               }}
             >

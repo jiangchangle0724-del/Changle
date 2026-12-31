@@ -42,7 +42,7 @@ test("B07 · saving the box does not save the single or claim a price drop", asy
   const { id, url } = await start(request, { items: rolls });
   const { items } = await offerOf(request, id);
   await page.goto(`${url}/${items[0].id}`);
-  const heart = page.locator(".detail-acts .keep");
+  const heart = page.locator(".detail-acts .keep[aria-pressed]");
   await heart.click();
   await expect(heart).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("radio", { name: "单个" }).click();
@@ -123,7 +123,7 @@ test("R03 · reduced motion changes the heart state without a beat", async ({ pa
   const { id, url } = await start(request);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(`${url}/${(await offerOf(request, id)).items[0].id}`);
-  const heart = page.locator(".detail-acts .keep");
+  const heart = page.locator(".detail-acts .keep[aria-pressed]");
   await heart.click();
   await expect(heart).toHaveAttribute("aria-pressed", "true");
   await expect(heart.locator("svg")).toHaveCSS("animation-name", "none");

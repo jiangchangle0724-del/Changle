@@ -2,7 +2,7 @@
  * The pictures a chat shows with a link to 两清 (public/og/split/<world>.jpg, 1200 x 630): the ledger's
  * little world in its own light, and what is behind the link in a line. One for each world, since a
  * link to a ledger says which it stands on (src/split/invite.ts, scripts/postbuild.ts); the plain one is
- * /split's own. Drawn by a browser out of the site itself, so the type and the colours are the page's.
+ * /split's own, and `guide` its manual's. Drawn by a browser out of the site itself, so the type and the colours are the page's.
  *
  *   npx vite                                 (in another terminal)
  *   npx tsx scripts/split_cards.ts           [--base http://127.0.0.1:5173] [world…]
@@ -13,6 +13,7 @@ import { chromium } from "@playwright/test";
 import { mkdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { LEAD } from "../src/split/manualWords";
 import { W } from "../src/split/words";
 import { WORLDS } from "../src/split/worlds";
 
@@ -29,12 +30,14 @@ await page.route("**/{cdn-cgi/rum,beacon.min.js}*", (r) => r.abort());
 await page.goto(`${base}/split`);
 await page.locator(".split-page").waitFor();
 
-for (const world of WORLDS.filter((w) => !wanted.length || wanted.includes(w))) {
-  const plain = world === "table";
-  const big = plain ? W.firstTitle.zh.replace("，", "，<br>") : W.cardTitle.zh.replace("，", "，<br>");
-  const small = plain ? W.firstTitle.en.replace("? ", "?<br>") : W.cardTitle.en;
+for (const name of [...WORLDS, "guide" as const].filter((w) => !wanted.length || wanted.includes(w))) {
+  const guide = name === "guide";
+  const world = guide ? "table" : name;
+  const plain = name === "table";
+  const big = guide ? LEAD.title.zh : plain ? W.firstTitle.zh.replace("，", "，<br>") : W.cardTitle.zh.replace("，", "，<br>");
+  const small = guide ? LEAD.title.en : plain ? W.firstTitle.en.replace("? ", "?<br>") : W.cardTitle.en;
   // (coming in by a link needs no sign-up; starting a ledger of your own does, so 两清's own picture doesn't say so)
-  const how = plain ? W.cardHow : W.ticketHow;
+  const how = guide ? LEAD.card : plain ? W.cardHow : W.ticketHow;
   await page.evaluate(
     ({ html }) => {
       document.body.innerHTML = html;
@@ -67,8 +70,8 @@ for (const world of WORLDS.filter((w) => !wanted.length || wanted.includes(w))) 
     await document.fonts.ready;
   });
   await page.waitForTimeout(200);
-  const file = join(out, `${world}.jpg`);
+  const file = join(out, `${name}.jpg`);
   await page.screenshot({ path: file, type: "jpeg", quality: 86 });
-  console.log(world, Math.round(statSync(file).size / 1024), "KB");
+  console.log(name, Math.round(statSync(file).size / 1024), "KB");
 }
 await browser.close();

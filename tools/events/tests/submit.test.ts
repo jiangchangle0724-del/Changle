@@ -1,5 +1,5 @@
 import { env } from "cloudflare:test";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/worker";
 import { LIVE_KEY } from "../src/publish";
 import { ensureSchema } from "../src/schema";
@@ -32,6 +32,13 @@ async function reset() {
   await ensureSchema(env.DB);
   for (const { name } of (await env.CACHE.list()).keys) await env.CACHE.delete(name);
 }
+/** A network the stand-in says is shut out (asked for once, by the first thing sent in); and what its door on the traps was told of since last asked. */
+const OUT = "203.0.113.66";
+const traps = async (...shut: string[]) => (await (await env.ROOMS.fetch(`https://rooms.changle.ca/test/traps?${shut.map((net) => `shut=${net}`).join("&")}`)).json()) as { trap: string; net: string }[];
+beforeAll(async () => {
+  await caches.default.delete("https://rooms.changle.ca/__shut/v1");
+  await traps(OUT);
+});
 beforeEach(reset);
 afterEach(() => vi.restoreAllMocks());
 
@@ -97,11 +104,42 @@ describe("POST /go/api/submit", () => {
     expect(await rows()).toEqual([]);
   });
 
+  it("the box nobody sees: filled in, nothing is kept and it's told, and a page is asked once more; a network that's shut out sends nothing", async () => {
+    const shut = await call("/go/api/submit", { method: "POST", headers: { "content-type": "application/json", "cf-connecting-ip": OUT }, body: JSON.stringify({ text: "x" }) });
+    expect(shut).toMatchObject({ status: 429, body: { error: "limit" } });
+    expect(await post("/go/api/submit", { text: "buy now", subject: "SEO" })).toMatchObject({ status: 400, body: { error: "again" } });
+    expect(await rows()).toEqual([]);
+    expect(await traps()).toMatchObject([{ trap: "event", net: "203.0.113.7" }]);
+    expect(await post("/go/api/submit", { text: "一场小演出", subject: "" })).toMatchObject({ status: 200, body: { ok: true } });
+    expect(await rows()).toHaveLength(1);
+    const page = (await call("/go/submit?lang=en")).body as string;
+    expect(page).toContain('name="subject" tabindex="-1"');
+    expect(page).toContain("Press once more");
+  });
+
   it("ten a day from one network", async () => {
     const e = { ...env, AI: ai("nothing") } as unknown as Env;
     for (let i = 0; i < 10; i++) expect(await receive(e, { text: `event ${i}` }, "203.0.113.9", NOW)).toMatchObject({ ok: true });
     expect(await receive(e, { text: "one more" }, "203.0.113.9", NOW)).toMatchObject({ ok: false, status: 429 });
     expect(await receive(e, { text: "another network" }, "198.51.100.1", NOW)).toMatchObject({ ok: true });
+    // (and ten more the next day)
+    expect(await receive(e, { text: "tomorrow" }, "203.0.113.9", NOW + 86_400_000)).toMatchObject({ ok: true });
+  });
+
+  it("…however many are sent at the same moment; and a hundred a day from everyone", async () => {
+    const e = { ...env, AI: ai("nothing") } as unknown as Env;
+    const at = async (length: number, from: (n: number) => string) => (await Promise.all(Array.from({ length }, (_, n) => receive(e, { text: `event ${n}` }, from(n), NOW)))).filter((one) => one.ok).length;
+    expect(await at(40, () => "203.0.113.9")).toBe(10);
+    expect(await at(120, (n) => `198.51.100.${n}`)).toBe(90);
+    expect(await rows()).toHaveLength(100);
+    // nothing's written to KV for it: the day's writes there are few, and the morning's list needs them
+    expect((await env.CACHE.list({ prefix: "submit" })).keys).toEqual([]);
+  });
+
+  it("a poster that can't be kept isn't said to be", async () => {
+    const e = { ...env, AI: ai("nothing"), CACHE: { put: async () => Promise.reject(new Error("KV put() limit exceeded for the day.")) } } as unknown as Env;
+    await expect(receive(e, { image: PNG }, "203.0.113.9", NOW)).rejects.toThrow("limit exceeded");
+    expect(await rows()).toEqual([]);
   });
 });
 

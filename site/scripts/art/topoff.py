@@ -70,8 +70,35 @@ def drop():
     cyl(0.40, 0.05, (1.80, -0.12, 0.03), b=0.022, m=d); drops(((1.36, -0.3, 0.66, 0.08), (2.14, -0.2, 0.34, 0.07), (1.44, -0.4, 0.10, 0.06)))
 
 
+def tub():
+    """a team's tub: thick clear glass with a gold lip and two gold rings, empty. The page draws the water behind it
+    (src/party/topoff/Tubs.tsx has the same numbers: inside it is 0.80 wide at 0.13 and 0.99 at 1.42)"""
+    g = mat("glass", "#e9f5ff", rough=0.03, coat=1, sss=0, alpha=0.13); gold = mat("gold", "gold", rough=0.16, metal=0.92, coat=0.6, sss=0)
+    lathe(round_profile([(0, 0.0), (0.82, 0.0), (0.88, 0.07), (1.07, 1.42), (0.99, 1.42), (0.80, 0.14), (0, 0.13)], 0.035), g, 200)
+    torus(1.03, 0.058, (0, 0, 1.42), m=gold)
+    # (only the front of the foot: the far side of it is behind the water)
+    tube([(0.845 * math.sin(a), -0.845 * math.cos(a), 0.035) for a in [math.radians(t) for t in range(-90, 91, 5)]], 0.030, gold, bez=False)
+    for k in (0.25, 0.5, 0.75):  # a line for every quarter, in front
+        z = 0.13 + 1.29 * k; r = 0.88 + 0.19 * (z - 0.07) / 1.35 + 0.004
+        tube([(r * math.sin(a), -r * math.cos(a), z) for a in [0.42 + 0.05 * i for i in range(9 if k == 0.5 else 6)]], 0.014, mat("line", "#ffffff", rough=0.3, coat=0.5, emit=0.35), bez=False)
+    for sx in (-1, 1):
+        ball(0.085, (sx * 1.04, -0.05, 1.12), m=gold); torus(0.19, 0.036, (sx * 1.10, -0.10, 0.94), (90, 0, 24 * sx), m=gold)
+
+
+def calm(im, name):
+    """clear glass comes out grainy: its flat parts are smoothed, its edges kept (else the tub is 78 KB)"""
+    if name != "tub": return im
+    import numpy as np
+    from scipy.ndimage import median_filter
+    a = np.asarray(im).astype("float32"); soft = np.stack([median_filter(a[..., i], 9) for i in range(4)], -1)
+    keep = np.clip(np.abs(a - soft).max(-1, keepdims=True) / 40 - 0.6, 0, 1)  # (an edge, a glint)
+    a = a * keep + soft * (1 - keep)
+    a[..., 3] *= 0.42 + 0.58 * np.clip((a[..., 3] - 130) / 80, 0, 1)  # (the glass thinner, the gold as it is: the water shows its colour)
+    return Image.fromarray(a.round().astype("uint8"), "RGBA")
+
+
 # name: (what, pitch, how wide the frame, where it looks (x, z), drawn at, kept at)
-SHOTS = dict(carry=(carry, 14, 2.95, (0.08, 1.16), 800, 560), lie=(lie, 38, 3.2, (0.05, 0.55), 800, 560), drop=(drop, 18, 3.75, (0.50, 0.95), 800, 560))
+SHOTS = dict(carry=(carry, 14, 2.95, (0.08, 1.16), 800, 560), lie=(lie, 38, 3.2, (0.05, 0.55), 800, 560), drop=(drop, 18, 3.75, (0.50, 0.95), 800, 560), tub=(tub, 14, 2.90, (0.0, 0.72), 800, 560))
 
 if __name__ == "__main__":
     args = sys.argv[1:]; draft = "--draft" in args
@@ -80,5 +107,5 @@ if __name__ == "__main__":
         make, pitch, wide, (x, z), big, small = SHOTS[name]; start = time.time()
         reset(); studio(); bounce(color="#8f86c8"); make(); camera(pitch, wide, (x, 0, z))
         png = f"{OUT}/topoff-{name}.png"; render(png, big // 2 if draft else big, 16 if draft else 48)
-        if not draft: Image.open(png).convert("RGBA").resize((small, small), Image.LANCZOS).save(f"{ART}/{name}.webp", "WEBP", quality=80, alpha_quality=84, method=6)
+        if not draft: calm(Image.open(png).convert("RGBA").resize((small, small), Image.LANCZOS), name).save(f"{ART}/{name}.webp", "WEBP", quality=80, alpha_quality=84, method=6)
         print("drew", name, round(time.time() - start), "s", flush=True)

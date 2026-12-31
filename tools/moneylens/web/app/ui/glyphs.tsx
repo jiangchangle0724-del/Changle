@@ -80,6 +80,7 @@ export const MARK = {
   export: "M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5M4.5 16v2.5a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5V16",
   key: `${circle(8, 15.5, 4)}M10.8 12.7 19 4.5M16 7.5l2.5 2.5M13.5 10l2 2`,
   mail: `${box(3, 5.5, 18, 13, 2)}M3.5 7l8.5 6.5L20.5 7`,
+  year: circle(12, 12, 2.4) + [12, 6.4, 17.3, 10.3, 15.3, 16.5, 8.7, 16.5, 6.7].map((x, i, all) => (i % 2 ? "" : circle(x, all[i + 1] ?? 10.3, 3))).join(""),
   agreed: "M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10.5a.5.5 0 0 1-.5-.5V4a.5.5 0 0 1 .5-.5ZM14 3.5V8h4M9 14l2 2 4-4",
   dot: circle(12, 12, 3),
   /** something said: what a person thinks of it (More.tsx) */

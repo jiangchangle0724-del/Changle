@@ -5,13 +5,12 @@ import type { ComponentChildren, RefObject } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { HomeShop } from "../../api";
 import { BASE } from "../../base";
-import { areas } from "../../engine/areas";
-import { clockOf } from "../../engine/slots";
+import { calledAreas } from "../../engine/areas";
 import { vancouverDay } from "../../engine/time";
 import { SHOP_KINDS, type ShopKind } from "../../engine/types";
 import { otherNames, plainOf } from "../alike";
 import { photoUrl } from "../api";
-import { getLang, said, slotDayWords, t } from "../i18n";
+import { clockText, getLang, said, slotDayWords, t } from "../i18n";
 import { replaceAddress } from "../nav";
 import { seen, whenNear } from "../pictures";
 import { brandStyle, IconSearch, initial, KindIcon, kindWord } from "./common";
@@ -20,17 +19,14 @@ export const DAY = 24 * 60 * 60 * 1000;
 /** Between a name and its tag: a space goes when the line breaks there, where a margin would push the tag in. */
 export const GAP = "\u2002";
 
-/** The areas (src/engine/areas.ts) as people call them, each once; one that isn't said is left out. */
-export function areaNames(ids: readonly string[]): string[] {
-  const lang = getLang();
-  return areas.filter((area) => area.id !== "other" && ids.includes(area.id)).map((area) => ("short" in area ? area.short : area)[lang]);
-}
+/** The areas (src/engine/areas.ts) as people call them here, in the reader's language. */
+export const areaNames = (ids: readonly string[]): string[] => calledAreas(ids, getLang());
 
 /** A moment as short as it can be said: 今天 20:00, 周五 20:00 within the week; further on, its date. */
 export function shortWhen(at: number, now: number): string {
   const day = vancouverDay(at);
   const { top, date } = slotDayWords(day, vancouverDay(now));
-  return at - now < 6.5 * DAY ? `${top} ${clockOf(at)}` : date;
+  return at - now < 6.5 * DAY ? `${top} ${clockText(at)}` : date;
 }
 
 /** What's typed finds a name as its merchant wrote it, and as it's read here. */

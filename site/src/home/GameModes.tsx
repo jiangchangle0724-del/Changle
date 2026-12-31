@@ -1,11 +1,8 @@
-import { Bot, Gavel, Play, RadioTower, Send, Smartphone, Sparkles, Tv, UserPlus } from "lucide-react";
+import { Bot, Gavel, RadioTower, Send, Smartphone, Sparkles, Tv } from "lucide-react";
 import { MemberMark } from "../account/MemberMark";
-import { HINTS } from "../games/hints";
 import { HOW } from "../games/how";
 import type { GameMeta } from "../games/registry";
 import { useReady } from "../games/ahead";
-import { fill } from "../i18n";
-import { afterTap, Tick } from "../lib/tick";
 import { SOLO_FOR_MEMBERS } from "../party/draw/members";
 import { go } from "../router";
 import { ONLINE_GAMES } from "../shared/protocol";
@@ -13,18 +10,13 @@ import { FRAMES } from "../games/rules/frames";
 import { RuleStrip } from "../games/rules/RuleStrip";
 import { usePenaltyText, useStore } from "../store";
 import { Guide } from "../ui/Guide";
-import { quickSeats, type ModeProps } from "./GameSheet";
+import type { ModeProps } from "./GameSheet";
+import { Clauses } from "./wish/Clauses";
+import { Ways } from "./Ways";
 
 const words = {
-  onePhone: { zh: "一部手机玩", en: "Play on this phone" },
-  onePhoneHint: { zh: "大家传着同一部手机", en: "Pass one phone around" },
-  everyonePhone: { zh: "每人用自己的手机", en: "Everyone on their own phone" },
+  everyonePhone: { zh: "大家用自己的手机玩", en: "Everyone on their own phone" },
   everyonePhoneHint: { zh: "开一桌，发链接或二维码", en: "Open a table, share the link or QR" },
-  quickStart: { zh: "马上开始", en: "Start now" },
-  quickStartHint: { zh: "不用填名字，按 1–{n} 号玩，一部手机传着玩", en: "No names needed: seats 1–{n}, one phone passed around" },
-  quickStartFill: { zh: "再补 {k} 个号码位就开始，一部手机传着玩", en: "Adds {k} numbered seats and starts, one phone passed around" },
-  addNames: { zh: "先写名字", en: "Add names first" },
-  addNamesHint: { zh: "名字写上，轮到谁一眼就知道", en: "With names, everyone sees whose turn it is" },
   soonBody: { zh: "这个游戏正在做，很快就能玩。想早点玩到，去许愿罐说一声。", en: "This one is being built and lands soon. Want it sooner? Say so in the wish jar." },
 } as const;
 
@@ -56,12 +48,7 @@ export function Modes({
   primeAudio,
   tvHelp,
   toggleHelp,
-  need,
-  seats,
-  onPlay,
-  onQuickStart,
-  onOnline,
-  onAddPeople,
+  onWay,
   onWishlist,
 }: Props) {
   const { ui, tr, lang } = useStore();
@@ -98,7 +85,7 @@ export function Modes({
           <RadioTower size={22} />
           <span>
             <strong>{zh ? "用手机玩" : "Play on phones"}</strong>
-            <small>{tr(g.stage.phone.note)}</small>
+            <small><Clauses>{tr(g.stage.phone.note)}</Clauses></small>
           </span>
         </button>
       )}
@@ -106,7 +93,7 @@ export function Modes({
         <Tv size={22} />
         <span>
           <strong>{g.stage.mirror ? (zh ? "这台手机/电脑投屏电视" : "Mirror this phone or computer to the TV") : zh ? "电视或电脑当舞台" : "A TV or computer is the stage"}</strong>
-          {g.stage.note && <small>{tr(g.stage.note)}</small>}
+          {g.stage.note && <small><Clauses>{tr(g.stage.note)}</Clauses></small>}
         </span>
       </button>
       {tvHelp && (
@@ -129,7 +116,7 @@ export function Modes({
         <Smartphone size={22} />
         <span>
           <strong>{zh ? "用手机加入" : "Join from your phone"}</strong>
-          <small>{zh ? "舞台已经开了：扫码，或者输大屏上的 4 位房间码" : "The stage is up: scan in, or type the 4-character code on it"}</small>
+          <small><Clauses>{zh ? "舞台已经开了：扫码，或者输大屏上的 4 位房间码" : "The stage is up: scan in, or type the 4-character code on it"}</Clauses></small>
         </span>
       </button>
     </div>
@@ -142,70 +129,30 @@ export function Modes({
         <span>
           <strong>{phoneHere ? (zh ? "公用手机（投屏电视）" : "A shared phone (on the TV)") : zh ? "这台电脑当音箱" : "This computer is the speaker"}</strong>
           <small>
-            {phoneHere
-              ? zh
-                ? "横过来投到电视上，拿它放歌、点歌"
-                : "Sideways, mirrored to the TV: the music starts, and songs are picked on it"
-              : zh
-                ? "接上电视或音响，音乐马上开始"
-                : "Hook it up to the TV: the music starts at once"}
+            <Clauses>
+              {phoneHere
+                ? zh
+                  ? "横过来投到电视上，拿它放歌、点歌"
+                  : "Sideways, mirrored to the TV: the music starts, and songs are picked on it"
+                : zh
+                  ? "接上电视或音响，音乐马上开始"
+                  : "Hook it up to the TV: the music starts at once"}
+            </Clauses>
           </small>
         </span>
       </button>
-      <button type="button" className="mode-btn" onClick={() => onOnline(g.id)}>
+      <button type="button" className="mode-btn" onClick={() => onWay(g.id, "own")}>
         <RadioTower size={22} />
         <span>
           <strong>{tr(words.everyonePhone)}</strong>
-          <small>{tr(words.everyonePhoneHint)}</small>
+          <small><Clauses>{tr(words.everyonePhoneHint)}</Clauses></small>
         </span>
       </button>
     </div>
   ) : g.ready ? (
     <div className="game-card-modes">
-      {need > 0 ? (
-        // two taps from the board to a running game: no names, numbered seats (names already
-        // typed stay, the numbers carry on after them); naming people is the second button
-        <>
-          <button type="button" className="mode-btn mode-primary" onClick={() => afterTap(() => onQuickStart(g.id))}>
-            <Tick />
-            <Play size={22} />
-            <span>
-              <strong>{tr(words.quickStart)}</strong>
-              <small>
-                {need === (g.solo?.min ?? g.minPlayers)
-                  ? fill(tr(g.unnamed ?? words.quickStartHint), { n: quickSeats(g, seats) })
-                  : fill(tr(words.quickStartFill), { k: quickSeats(g, seats) - ((g.solo?.min ?? g.minPlayers) - need) })}
-              </small>
-            </span>
-          </button>
-          <button type="button" className="mode-btn" onClick={onAddPeople}>
-            <UserPlus size={22} />
-            <span>
-              <strong>{tr(words.addNames)}</strong>
-              <small>{tr(words.addNamesHint)}</small>
-            </span>
-          </button>
-        </>
-      ) : (
-        <button type="button" className="mode-btn mode-primary" onClick={() => afterTap(() => onPlay(g.id))}>
-          <Tick />
-          <Smartphone size={22} />
-          <span>
-            <strong>{tr(words.onePhone)}</strong>
-            <small>{tr(HINTS[g.id] ?? words.onePhoneHint)}</small>
-          </span>
-        </button>
-      )}
-      {/* a game the rooms server can't run yet (一本正经) is one phone only */}
-      {(ONLINE_GAMES as readonly string[]).includes(g.id) && (
-        <button type="button" className="mode-btn" onClick={() => onOnline(g.id)}>
-          <RadioTower size={22} />
-          <span>
-            <strong>{tr(words.everyonePhone)}</strong>
-            <small>{tr(words.everyonePhoneHint)}</small>
-          </span>
-        </button>
-      )}
+      {/* (最后一张 is every hand for itself: no way to play it on one phone) */}
+      <Ways onOne={g.id === "lastcard" ? undefined : () => onWay(g.id, "one")} onOwn={(ONLINE_GAMES as readonly string[]).includes(g.id) ? () => onWay(g.id, "own") : undefined} />
       {/* 你画我猜 for one: 团子 does the guessing (party/draw/Solo.tsx), or a friend who gets the drawing as a link (party/draw/friend) */}
       {g.id === "draw" && (
         <div className="mode-pair">
@@ -215,14 +162,14 @@ export function Modes({
               <strong>
                 {zh ? "画给团子猜" : "For Dumpling"} {SOLO_FOR_MEMBERS && <MemberMark lang={lang} />}
               </strong>
-              <small>{zh ? "一个人玩，它边看边猜" : "Play solo: it guesses as you draw"}</small>
+              <small><Clauses>{zh ? "一个人玩，它边看边猜" : "Play solo: it guesses as you draw"}</Clauses></small>
             </span>
           </button>
           <button type="button" className="mode-btn" onClick={() => (primeAudio(), go({ kind: "game", id: "draw", guess: true }))}>
             <Send size={22} />
             <span>
               <strong>{zh ? "画给朋友猜" : "For a friend"}</strong>
-              <small>{zh ? "画一幅，发个链接过去" : "Draw one and send it as a link"}</small>
+              <small><Clauses>{zh ? "画一幅，发个链接过去" : "Draw one and send it as a link"}</Clauses></small>
             </span>
           </button>
         </div>
@@ -233,7 +180,7 @@ export function Modes({
           <Gavel size={22} />
           <span>
             <strong>{zh ? "一个人：你当裁判" : "Solo: be the judge"}</strong>
-            <small>{zh ? "三个人都说知道，只有一个没瞎编。五个词，两分钟" : "Three swear they know. One really does. Five words, two minutes"}</small>
+            <small><Clauses>{zh ? "三个人都说知道，只有一个没瞎编。五个词，两分钟" : "Three swear they know. One really does. Five words, two minutes"}</Clauses></small>
           </span>
         </button>
       )}
@@ -242,7 +189,7 @@ export function Modes({
           <Tv size={22} />
           <span>
             <strong>{zh ? "电视当大屏幕" : "On a big screen"}</strong>
-            <small>{zh ? "电视或电脑放整场演出，大家用手机写和投票" : "A TV or computer runs the show. Phones write and vote."}</small>
+            <small><Clauses>{zh ? "电视或电脑放整场演出，大家用手机写和投票" : "A TV or computer runs the show. Phones write and vote."}</Clauses></small>
           </span>
         </button>
       )}
@@ -252,7 +199,7 @@ export function Modes({
           <Tv size={22} />
           <span>
             <strong>{zh ? "这台手机投屏到电视" : "Cast this phone to the TV"}</strong>
-            <small>{zh ? "横过来投屏，电视放整场戏和配乐，这台手机不参加" : "Turn it sideways and cast it: the TV shows the whole show with its music. This phone doesn't play."}</small>
+            <small><Clauses>{zh ? "横过来投屏，电视放整场戏和配乐，这台手机不参加" : "Turn it sideways and cast it: the TV shows the whole show with its music. This phone doesn't play."}</Clauses></small>
           </span>
         </button>
       )}
@@ -262,7 +209,7 @@ export function Modes({
           <Tv size={22} />
           <span>
             <strong>{zh ? "这块屏幕当大屏" : "Use this as the big screen"}</strong>
-            <small>{zh ? "接上电视更好，大家扫码入座，用手机玩" : "Better on a TV. Everyone scans to sit down and plays on their phone"}</small>
+            <small><Clauses>{zh ? "接上电视更好，大家扫码入座，用手机玩" : "Better on a TV. Everyone scans to sit down and plays on their phone"}</Clauses></small>
           </span>
         </button>
       )}

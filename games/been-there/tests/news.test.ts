@@ -139,6 +139,20 @@ test("the Dubai Shopping Festival sells Dubai at 25% off", () => {
   assert.equal((s.pending as { price: number }).price, Math.round(priceOf(s, dubai) * 0.75));
 });
 
+test("a city bought at the festival's price costs no card: only a points card is spent on one, by a team that has it", () => {
+  const buy = (keep: string[], price: number) => {
+    const s = newsGame(3, 5);
+    s.news = { id: "dsf", until: 99 };
+    s.ps[0].keep = [...keep];
+    s.pending = { k: "buy", who: 0, at: at("dubai"), price: Math.round(priceOf(s, at("dubai")) * price) };
+    assert.ok(act(s, 0, { yes: true }));
+    return s.ps[0].keep;
+  };
+  assert.deepEqual(buy(["waiver", "koi"], 0.75), ["waiver", "koi"]);
+  assert.deepEqual(buy(["points", "koi"], 0.6), ["koi"]);
+  assert.deepEqual(buy(["koi"], 1), ["koi"]);
+});
+
 test("the lobby switch reaches the game", () => {
   const h = { seed: 1 };
   const env: RoomEnv = { now: () => 1_700_000_000_000, random: () => random(h) };

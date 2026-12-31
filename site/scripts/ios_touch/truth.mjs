@@ -132,14 +132,12 @@ export default async (h) => {
   await h.wait(700);
 
   // the hottest: a red room and embers, and a card kept as a picture
-  await h.tap(".td-setup");
-  h.check(await h.seen(".td-heat button", 4000), "这局怎么玩 opens");
+  await h.tap(".td-heat button", 2);
+  h.check(await h.seen(".td-grown-done button", 4000), "特辣 asks whether everyone is an adult");
   await h.wait(600);
   await settled("dialog[open]");
-  await h.tap(".td-heat button", 2);
-  await h.wait(300);
-  await h.shot("9-setup");
-  await h.tap(".game-setup-done button");
+  await h.shot("9-grown-ups");
+  await h.tap(".td-grown-done button", -1);
   await h.wait(1200);
   h.check((await h.js(`document.querySelector(".truth-room").dataset.heat`)) === "3", "特辣: the room turns red");
   h.say("the hottest room at rest:", await h.fps(), "fps");

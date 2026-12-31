@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { BULBS, NEAR_R, OUTER, smearOf, type Painter } from "./engine";
+import { BULBS, NEAR_R, OUTER, smearOf, type Extra, type Painter, type Show } from "./engine";
 import { ENAMEL, NIGHT, NO_SPOT, towardWords, wordsAt, type Spot } from "./face";
 import type { Ring } from "../../shared/wheelSpin";
 
@@ -21,7 +21,7 @@ const ARM = PIVOT - PEG_R;
 /** how far the disc's middle stands out: a shallow dome, so the light slides over it as the eye moves */
 const DOME = 0.05;
 const DEG = Math.PI / 180;
-const FOV = 34;
+export const FOV = 34;
 
 /** A colour as the page writes it, 0 to 1 each. */
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number];
@@ -37,7 +37,7 @@ export type World = Painter & {
 };
 
 /** A soft round spot: the bulbs' halos, the glow, the shadows. */
-function spot(stops: [number, string][], size = 128) {
+export function spot(stops: [number, string][], size = 128) {
   const c = document.createElement("canvas");
   c.width = c.height = size;
   const g = c.getContext("2d")!;
@@ -91,7 +91,7 @@ function studio(renderer: THREE.WebGLRenderer) {
 }
 
 /** An outline of (radius, height), from the middle outwards, spun round the wheel's axis; its top faces +z. */
-function spun(points: [number, number][], steps = 160) {
+export function spun(points: [number, number][], steps = 160) {
   const g = new THREE.LatheGeometry(
     [...points].reverse().map(([r, z]) => new THREE.Vector2(r, z)),
     steps,
@@ -101,7 +101,7 @@ function spun(points: [number, number][], steps = 160) {
 }
 
 /** Round off an outline's corners. */
-function soft(points: [number, number][], r: number, n = 5): [number, number][] {
+export function soft(points: [number, number][], r: number, n = 5): [number, number][] {
   const out: [number, number][] = [points[0]];
   for (let i = 1; i < points.length - 1; i++) {
     const [a, b, c] = [points[i - 1], points[i], points[i + 1]].map(([x, y]) => new THREE.Vector2(x, y));
@@ -183,6 +183,26 @@ function drop(w: number, up: number, down: number) {
   return s;
 }
 
+/** What the end of the night (finale/deep.ts) works with: the wheel as it stands here, and the materials it is made of. */
+export type Kit = {
+  scene: THREE.Scene;
+  eye: THREE.PerspectiveCamera;
+  /** the whole wheel, to be laid on its back; what is behind it; the flapper; 骰子团子, looking ahead and up */
+  rig: THREE.Group;
+  back: THREE.Group;
+  flap: THREE.Group;
+  hosts: THREE.Mesh[];
+  gold: THREE.MeshStandardMaterial;
+  /** what the disc's face is made of */
+  face: THREE.MeshPhysicalMaterial;
+  picture: (more?: THREE.MeshBasicMaterialParameters) => THREE.MeshBasicMaterial;
+  added: (map: THREE.Texture) => THREE.MeshBasicMaterial;
+  /** put a picture on the graphics chip before it is seen, so that the moment it is seen doesn't wait for it */
+  warm: (map: THREE.Texture) => void;
+  /** the canvas, and where the wheel's box on the page is in it (its middle, and the radius out to the frame's edge) */
+  size: () => { W: number; H: number; px: number; py: number; pr: number };
+};
+
 export function createWorld(canvas: HTMLCanvasElement): World {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -205,6 +225,10 @@ export function createWorld(canvas: HTMLCanvasElement): World {
   const color = new THREE.Color();
   const v3 = new THREE.Vector3();
 
+  const rig = new THREE.Group();
+  const back = new THREE.Group();
+  scene.add(rig, back);
+
   /* ---------- behind it: the light of the moment, and the party out of focus ---------- */
   const glowMat = added(
     spot(
@@ -221,7 +245,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), glowMat);
   glow.position.z = -0.5;
   glow.renderOrder = -10;
-  scene.add(glow);
+  back.add(glow);
   const haze = spot([
     [0, "rgba(255,255,255,0.42)"],
     [0.66, "rgba(255,255,255,0.56)"],
@@ -238,13 +262,13 @@ export function createWorld(canvas: HTMLCanvasElement): World {
     const r = 1.2 + 2.2 * Math.sqrt((i + 0.5) / LAMPS);
     return { x: r * Math.cos(a) * 0.95, y: r * Math.sin(a) * 1.35, z: -1.4 - (i % 5) * 0.5, s: 0.16 + 0.44 * (((i * 7) % 11) / 11), p: i * 1.7, c: new THREE.Color(["#ff5fa2", "#ffb82e", "#31b9ff", "#b072ff", "#ff8c42", "#2ed3d9"][i % 6]) };
   });
-  scene.add(lamps);
+  back.add(lamps);
 
   /* ---------- the disc ---------- */
   const disc = new THREE.Group();
   const flipper = new THREE.Group();
   flipper.add(disc);
-  scene.add(flipper);
+  rig.add(flipper);
   const light = { a: { value: 0 }, at: { value: 0 }, half: { value: 0 }, k: { value: 0 }, spot: { value: new THREE.Vector2(0.5, 0.3) }, tint: { value: new THREE.Vector3() }, pop: { value: 0 }, smear: { value: 0 } };
   const faceMat = new THREE.MeshPhysicalMaterial({ roughness: 0.5, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.12, envMapIntensity: 0.32, emissive: "#ffffff", emissiveIntensity: 0.34 });
   faceMat.onBeforeCompile = (sh) => {
@@ -304,10 +328,10 @@ export function createWorld(canvas: HTMLCanvasElement): World {
   lip.position.z = 0.004;
   disc.add(lip);
   // the disc's back, seen for a moment as it turns over
-  const back = new THREE.Mesh(new THREE.CircleGeometry(1, 96), lacquer);
-  back.rotation.y = Math.PI;
-  back.position.z = -0.012;
-  disc.add(back);
+  const rear = new THREE.Mesh(new THREE.CircleGeometry(1, 96), lacquer);
+  rear.rotation.y = Math.PI;
+  rear.position.z = -0.012;
+  disc.add(rear);
   const pegGeo = new THREE.CapsuleGeometry(0.0195, 0.075, 6, 16);
   pegGeo.rotateX(Math.PI / 2);
   pegGeo.translate(0, 0, 0.047);
@@ -322,7 +346,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
 
   /* ---------- the frame: gold, lacquer, gold, and a line of pink light behind ---------- */
   const frame = new THREE.Group();
-  scene.add(frame);
+  rig.add(frame);
   frame.add(new THREE.Mesh(spun(soft([[1.028, -0.01], [1.032, 0.05], [1.06, 0.062], [1.125, 0.062], [1.153, 0.05], [1.162, -0.07]], 0.02), 200), lacquer));
   for (const r of [1.034, 1.153]) {
     const m = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0145, 14, 200), gold);
@@ -362,7 +386,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
   );
   shade.position.z = DOME + 0.012;
   shade.renderOrder = 1;
-  scene.add(shade);
+  rig.add(shade);
 
   /* ---------- the bulbs ---------- */
   const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0205, 14, 10), new THREE.MeshBasicMaterial({ toneMapped: false }), BULBS);
@@ -395,7 +419,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
 
   /* ---------- the hub, with 骰子团子 on it ---------- */
   const hub = new THREE.Group();
-  scene.add(hub);
+  rig.add(hub);
   hub.add(new THREE.Mesh(spun(soft([[0.0, 0.13], [0.13, 0.122], [0.172, 0.1], [0.186, 0.06], [0.186, 0.0]], 0.02), 96), lacquer));
   const hubRing = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.017, 16, 96), gold);
   hubRing.position.z = 0.07;
@@ -414,7 +438,7 @@ export function createWorld(canvas: HTMLCanvasElement): World {
   /* ---------- the flapper ---------- */
   const flap = new THREE.Group();
   flap.position.set(0, PIVOT, 0.1);
-  scene.add(flap);
+  rig.add(flap);
   const bezel = new THREE.Mesh(new THREE.ExtrudeGeometry(drop(0.078, 0.082, 0.19), { depth: 0.016, bevelEnabled: true, bevelSize: 0.011, bevelThickness: 0.011, bevelSegments: 5, curveSegments: 26 }), gold);
   const body = new THREE.Mesh(
     new THREE.ExtrudeGeometry(drop(0.064, 0.068, 0.164), { depth: 0.014, bevelEnabled: true, bevelSize: 0.009, bevelThickness: 0.013, bevelSegments: 6, curveSegments: 26 }),
@@ -487,6 +511,9 @@ export function createWorld(canvas: HTMLCanvasElement): World {
   faceMat.map = faceMat.emissiveMap = texOf(blank);
   bits.setColorAt(0, color.set("#ffffff"));
   lamps.setColorAt(0, color.set("#000000"));
+  /** the end of the night, while it is on */
+  let extra: Extra | null = null;
+  let now: Show | null = null;
 
   return {
     resize(w, h, dpr) {
@@ -640,12 +667,31 @@ export function createWorld(canvas: HTMLCanvasElement): World {
         bits.instanceMatrix.needsUpdate = true;
         if (bits.instanceColor) bits.instanceColor.needsUpdate = true;
       }
+      extra?.draw(look, dt);
       renderer.render(scene, eye);
+    },
+    open(show) {
+      if (show === now) return;
+      now = show;
+      extra?.dispose();
+      extra = null;
+      if (!show) return;
+      void import("./finale/deep")
+        .then((m) => {
+          if (now !== show) return;
+          extra = m.stage({ scene, eye, rig, back, flap, hosts, gold, face: faceMat, picture, added, warm: (map) => renderer.initTexture(map), size: () => ({ W, H, px, py, pr }) }, show);
+          // (what comes on with the bang is made ready while the lights go out)
+          void renderer.compileAsync(scene, eye).catch(() => {});
+        })
+        .catch(() => {});
     },
     busy: () => flying.length > 0,
     warm: () => renderer.compileAsync(scene, eye),
     info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles }),
     dispose() {
+      now = null;
+      extra?.dispose();
+      extra = null;
       scene.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return;
         o.geometry.dispose();

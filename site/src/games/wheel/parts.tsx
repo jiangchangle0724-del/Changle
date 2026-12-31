@@ -1,4 +1,4 @@
-import { Image as Picture, SlidersHorizontal } from "lucide-react";
+import { Flag, Image as Picture, SlidersHorizontal } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { DareTimer } from "../../components/DareTimer";
@@ -78,12 +78,12 @@ export function GoButton({ wheel, disabled, sound, onGo, children }: { wheel: Wh
  * What's on, in the line every game has over its button (GameShell `setup`): the wheel's name and what
  * isn't as usual. It opens the shelf; without `onOpen` (online, someone else's table) it only says it.
  */
-export function WheelName({ slices, heat, fate, wrote = false, away, disabled, onOpen, onKeep }: { slices: readonly Slice[]; heat: Heat; /** a second spin picks who does it */ fate: boolean; /** everyone put a slice in */ wrote?: boolean; away: boolean; disabled?: boolean; onOpen?: () => void; /** a phone that can't change it can still take it home, as a picture */ onKeep?: () => void }) {
+export function WheelName({ slices, heat, fate, wrote = false, away, disabled, onOpen, onKeep, onEnd }: { slices: readonly Slice[]; heat: Heat; /** a second spin picks who does it */ fate: boolean; /** everyone put a slice in */ wrote?: boolean; away: boolean; disabled?: boolean; onOpen?: () => void; /** a phone that can't change it can still take it home, as a picture */ onKeep?: () => void; /** 结束, for whoever runs the game, once there is something to sum up */ onEnd?: () => void }) {
   const { tr, ui, lang } = useStore();
   const zh = lang === "zh";
   const spicy = heat === 2 && slices.some((x) => x.kind === "truth" || x.kind === "dare");
   const says = [tr(wheelName(slices, wrote)), spicy && ui("spicy"), fate && (zh ? "命运点名" : "fate picks who")];
-  if (!spicy && !fate && presetOf(slices) && onOpen) says.push(zh ? "也能大家来写" : "or fill it together");
+  if (!spicy && !fate && !onEnd && presetOf(slices) && onOpen) says.push(zh ? "也能大家来写" : "or fill it together");
   const line = says.filter(Boolean).join(" · ");
   return (
     <div className={`wheel-pick ${away ? "is-away" : ""}`}>
@@ -92,6 +92,12 @@ export function WheelName({ slices, heat, fate, wrote = false, away, disabled, o
         <span className="game-setup-says">{line}</span>
         <span className="game-setup-change">{onOpen ? (zh ? "换" : "Change") : zh ? "存图" : "Save"}</span>
       </button>
+      {onEnd && (
+        <button type="button" className="game-setup wheel-end" disabled={disabled} onClick={onEnd}>
+          <Flag aria-hidden="true" />
+          <span>{zh ? "结束" : "End"}</span>
+        </button>
+      )}
     </div>
   );
 }

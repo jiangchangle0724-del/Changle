@@ -10,7 +10,10 @@
  *  7. A screen that can't keep up is found out in seconds, and one hiccup isn't one.
  */
 import { existsSync } from "node:fs";
-import { COMMANDS, commandText, HEATS, offerThree, ownText, poolFor, seasonOf, type Season } from "../src/data/king";
+import { COMMANDS, commandText, fateText, HEATS, offerThree, ownText, poolFor, seasonOf, type Season } from "../src/data/king";
+import { HOT } from "../src/data/kingHot";
+import { PLACES } from "../src/data/kingWorld";
+import { durationOf } from "../src/lib/duration";
 import { bitsOf, linesOf, plainWords } from "../src/party/king/words";
 import { makePace } from "../src/party/king/stage/pace";
 import { dealHand, holderOf, kingOf, most } from "../src/party/king/table";
@@ -57,7 +60,7 @@ ok(again > 20 && again < 110, `the king of a moment ago can be king again, seldo
 ok(most({ a: 2, b: 3, c: 3 }).ids.join() === "b,c" && most({}).n === 0, "most of something, ties and all");
 
 // 3. the orders
-ok(COMMANDS.length >= 150 && new Set(COMMANDS.map((c) => c.id)).size === COMMANDS.length, `${COMMANDS.length} orders, each with an id of its own`);
+ok(COMMANDS.length >= 700 && new Set(COMMANDS.map((c) => c.id)).size === COMMANDS.length, `${COMMANDS.length} orders, each with an id of its own`);
 ok(new Set(COMMANDS.map((c) => c.zh)).size === COMMANDS.length && new Set(COMMANDS.map((c) => c.en)).size === COMMANDS.length, "no order twice");
 for (const h of HEATS) ok(poolFor(h, 3).length >= 60, `heat ${h}: ${poolFor(h, 3).length} to draw from`);
 const blanks = (s: string) => ["{a}", "{b}", "{c}"].filter((x) => s.includes(x)).length;
@@ -65,10 +68,41 @@ const words = COMMANDS.flatMap((c) => [c, ...(c.custom ? [c.custom] : [])].map((
 ok(words.every(({ c, t }) => blanks(t.zh) === c.people && blanks(t.en) === c.people), "every order has the blanks it says, in both languages");
 ok(words.every(({ t }) => t.zh.length <= 52 && t.en.length <= 125), "short enough to read out");
 ok(COMMANDS.filter((c) => c.heat === 1).every((c) => !c.custom && !/喝|酒|杯|抱|牵手|按摩|捏肩/.test(c.zh)), "a mild order has nobody drink or hold anybody");
-ok(COMMANDS.every((c) => !/憋气|一口干|干杯|蒙眼|背着|公主抱|脱/.test(c.zh) && !/hold (their|your) breath|down(s|ed)? (it|the)|blindfold|piggyback|strip/i.test(c.en)), "nothing with held breath, a downed glass, a blindfold, lifting or undressing");
+const says = (zh: RegExp, en: RegExp, list = words) => list.filter(({ t }) => zh.test(t.zh) || en.test(t.en)).map(({ c }) => c.id);
+const none = (bad: string[], msg: string) => ok(!bad.length, `${msg} ${bad.slice(0, 6).join(" ")}`);
+none(says(/憋气|一口干|干杯|背着|公主抱|抱起来|灌醉/, /hold (their|your) breath|\bdown(s|ed)? (it|the|your|a) (glass|drink|beer|shot)|piggyback|carry|get (them|someone|her|him) drunk/i), "nothing with held breath, a downed glass or lifting anyone, at any heat");
+none(says(/蒙上?眼|脱/, /blindfold|\bstrip\b|take(s)? off .*(jacket|sock|shirt)/i, words.filter(({ c }) => c.heat < 3)), "blindfolds and a jacket off are for 特辣 only");
+// how far 特辣 goes (kingHot.ts): kisses, laps and a jacket off, never what's under the clothes, sex, pain or anyone under age
+none(says(/胸|乳|下体|私处|裆|大腿内侧|裸|脱光|脱(衣服|裤|上衣|内)|做爱|上床|高潮|自慰|口交(?!杯)|呻吟|扇耳光|掐|鞭(?!炮)/, /breast|nipple|chest|crotch|genital|groin|naked|nude|topless|undress|have sex|make love|orgasm|moan|masturbat|slap (him|her|them)|choke|hurt/i), "nothing under the clothes, no sex and no pain");
+none(says(/学生|高中|初中|校服|未成年|少女|少年|小孩|小朋友|萝莉|正太|岁/, /student|high school|schoolgirl|schoolboy|teenage|\bteens?\b|\bminor\b|underage|\bkids?\b|child|years old/i, words.filter(({ c }) => c.heat === 3)), "and nobody under age in it");
+none(says(/拍(下来|照|视频)|录(像|下来|视频)|发(抖音|小红书|朋友圈)/, /take (a|the) (photo|picture|video)|film (it|them)|record (it|them)|post (it|them)/i, words.filter(({ c }) => /^([a-z]{2}|w)-/.test(c.id))), "nobody takes pictures of the bold ones");
 ok(COMMANDS.every((c) => existsSync(new URL(`../public/art/v1/thumb/${c.toy}.webp`, import.meta.url))), "every order's picture is there");
 // (a picture of somebody else's phone is as far as it goes: nobody outside the room hears from them)
 ok(COMMANDS.every((c) => !/给.{0,6}(发|打电话)|群发|发朋友圈/.test(c.zh.replace(/发给暗恋对象的开场白|假装打给/, "")) && !/\b(texts?|sends?|calls?|posts?) (them|him|her|their|a friend)\b/i.test(c.en.replace("pretends to call their crush", ""))), "and nobody outside the room gets a message");
+
+// where one comes from (kingWorld.ts): every one says so, its flag is there, and the world is a big one
+const abroad = COMMANDS.filter((c) => c.from);
+ok(abroad.length >= 130 && COMMANDS.filter((c) => c.id.startsWith("w-")).every((c) => c.from), `${abroad.length} orders say which country they come from, from ${new Set(abroad.map((c) => c.from!.flag)).size} of them`);
+ok(abroad.every((c) => existsSync(new URL(`../public/art/flags/${c.from!.flag}.svg`, import.meta.url)) && c.from!.place.zh && c.from!.place.en && c.from!.name.zh.length <= 9 && c.from!.name.en.length <= 28), "with its flag, the place and what it's called there, short enough for a card");
+ok(Object.values(PLACES).every((p) => abroad.some((c) => c.from!.place.zh === p.zh)), "no country on the list without an order");
+ok(HEATS.every((h) => abroad.filter((c) => c.heat === h).length >= 30), "and there are some for every table, the family's too");
+ok(HOT.length >= 400 && HOT.every(([id]) => COMMANDS.find((c) => c.id === id)?.heat === 3), `${HOT.length} new ones for 特辣`);
+
+// 天意: every way the reels can stop reads well, is short enough, stays within its heat and says one time in both languages
+const fates = COMMANDS.filter((c) => c.fate);
+const turns = fates.flatMap((c) => {
+  const { reels } = c.fate!;
+  const all = reels.reduce<number[][]>((sets, reel) => sets.flatMap((set) => reel.map((_, i) => [...set, i])), [[]]);
+  return all.map((at) => ({ c, t: fateText(c.fate!, at) }));
+});
+ok(fates.length === 12 && turns.length > 2500 && new Set(turns.map(({ t }) => t.zh)).size === turns.length, `${fates.length} orders left to the reels come out ${turns.length} ways, no two alike`);
+const wrong = turns.filter(({ c, t }) => /\{[xyz]\}/.test(t.zh + t.en) || blanks(t.zh) !== c.people || blanks(t.en) !== c.people || t.zh.length > 52 || t.en.length > 125 || (durationOf(t) === null) !== !/秒/.test(t.zh) || /  |,,|\. \./.test(t.en));
+ok(!wrong.length, `each with its blanks, short enough, and its time read right ${wrong.slice(0, 3).map(({ t }) => `${t.zh} / ${t.en}`).join(" | ")}`);
+none(says(/憋气|一口气|一口干|干杯|喝|酒(?!店)|背着|公主抱|抱起来|灌醉|胸|乳|下体|私处|裆|裸|脱|做爱|上床|高潮|呻吟|掐|鞭|学生|孩|少女|少年/, /breath|drink|sip|carry|breast|nipple|chest|crotch|naked|nude|undress|have sex|make love|moan|slap|choke|hurt|student|\bkids?\b|child|teen/i, turns), "and nothing in any of them that isn't in the others");
+none(says(/抱|牵|亲|吻|咬|舔|摸|搂|贴|喂/, /kiss|hug|hold(s|ing) hands|bite|lick|stroke|feed|cheek/i, turns.filter(({ c }) => c.heat === 1)), "a family's reels have nobody touch");
+ok(HEATS.every((h) => fates.filter((c) => c.heat === h).length >= 3), "three or more at every heat");
+const wide = fates.flatMap((c) => c.fate!.reels.flat()).filter((t) => t.zh.length > 10 || t.en.length > 28);
+ok(!wide.length, `what's on a reel goes on one line of a phone ${wide.map((t) => t.en).join(", ")}`);
 
 // 4. three to choose from
 let fine = true;
@@ -86,6 +120,49 @@ for (let k = 0; k < 240; k++) {
   used.splice(0, Math.max(0, used.length - 60));
 }
 ok(fine, `always three, no two alike, one for a single number, at least two at the table's heat (${Math.round((hot / 720) * 100)}% of them)`);
+// a hot table's three: of three different sorts, and about every other time one of them from another country
+const sort = (id: string) => /^([a-z]{2}|w)-/.exec(id)?.[1] ?? id;
+for (const heat of HEATS) {
+  let same = 0;
+  let from = 0;
+  const had: string[] = [];
+  for (let k = 0; k < 60; k++) {
+    const three = offerThree(heat, 3, had, rand);
+    if (new Set(three.map((c) => sort(c.id))).size !== 3) same++;
+    if (three.some((c) => c.from)) from++;
+    had.push(three[0].id);
+  }
+  ok(same === 0 && from >= 18 && from <= 42, `heat ${heat}: never two of a sort, and ${from} times in sixty one from abroad`);
+}
+// sixty rounds a night and nothing comes back, neither what was given nor what was passed over
+const night: string[] = [];
+let twice = 0;
+for (let k = 0; k < 60; k++) {
+  const three = offerThree(3, 3, night, rand, "xmas");
+  twice += three.filter((c) => night.includes(c.id) && !c.fate).length;
+  night.push(...three.map((c) => c.id));
+}
+ok(twice === 0, `sixty rounds at 特辣, ${night.length} orders seen, none of them twice (but for 天意, which is another one every time)`);
+// next week, the same friends: what they've heard before waits until there's nothing new, then the longest ago comes first
+const heard: string[] = [];
+const back: number[] = [];
+for (let week = 0; week < 12; week++) {
+  const tonight: string[] = [];
+  let n = 0;
+  for (let k = 0; k < 30; k++) {
+    const three = offerThree(3, 3, tonight, rand, undefined, heard);
+    n += three.filter((c) => heard.includes(c.id)).length;
+    tonight.push(...three.map((c) => c.id));
+    // (met.ts: one left to the reels isn't remembered)
+    if (!three[0].fate) heard.push(three[0].id);
+  }
+  back.push(n);
+}
+ok(back.slice(0, 8).every((n) => n === 0) && back.every((n) => n < 30), `twelve nights of thirty rounds at 特辣: how many of ninety had been heard on another night: ${back.join(" ")}`);
+const mildOnes = poolFor(1, 3).map((c) => c.id);
+let late = 0;
+for (let k = 0; k < 60; k++) late += offerThree(1, 3, [], rand, undefined, mildOnes).filter((c) => !c.from && !c.fate && mildOnes.indexOf(c.id) > 50).length;
+ok(late === 0, "a table that has heard every mild one gets those from longest ago");
 // a night with orders of its own: one of the three is the night's, as long as there are any new ones
 const at = (date: string) => seasonOf(Date.parse(`${date}:00-07:00`));
 ok(

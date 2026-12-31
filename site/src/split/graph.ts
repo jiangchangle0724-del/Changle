@@ -15,7 +15,7 @@
  * him, and took the rest for forgotten). Past eight lines it is a crowd's (`crowdOf`): a row to a line, the name beside a
  * smaller face, the amounts under each other, and each line from there to whoever is paid.
  */
-import { alongside, settlement, sinceSquare, type Ledger, type Settlement, type Step } from "./core";
+import { alongside, offsetEnds, settlement, sinceSquare, type Ledger, type Settlement, type Step } from "./core";
 
 /**
  * The box the picture is laid out in (SVG units: on a phone about one each to a pixel), its parts'
@@ -61,6 +61,19 @@ export function pictured(plan: Settlement, ledger?: Ledger): Settlement {
     } else if (steps.length + paid.length < GRAPH.full && level([...steps, ...paid, t])) paid.push({ from: t.from, to: t.to, amount: t.amount, paid: t.id, ...(t.late ? { late: t.late } : {}) });
   }
   return paid.length || ticked.size || plan.others.length ? { ...plan, steps: [...steps, ...paid.reverse()], others: [] } : plan;
+}
+
+/** 替别人付 (cover.ts): whoever comes with whom, by the one who pays for them. They have no transfer of their own in the picture, so their face is drawn small at that one's. */
+export function companions(plan: Settlement, l: Ledger): Map<string, string[]> {
+  const by = new Map<string, string[]>();
+  for (const s of plan.steps)
+    for (const c of s.changed ?? []) {
+      const e = l.entries.find((x) => x.id === c.id);
+      if (e?.kind !== "expense" || !e.covers || c.by <= 0 || offsetEnds(e).from !== s.from) continue;
+      const all = by.get(s.from) ?? [];
+      if (!all.includes(e.payer)) by.set(s.from, [...all, e.payer]);
+    }
+  return by;
 }
 
 /** Can these be drawn in three columns, those who pay, those who do both, those who are paid: nobody who does both pays another who does. */

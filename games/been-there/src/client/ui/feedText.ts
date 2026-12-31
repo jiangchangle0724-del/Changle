@@ -3,7 +3,8 @@ import { BOARD, CITIES, TRASH_QUIZ, newsById, worldById, type GameEvent, type Of
 import { FORFEITS } from "../../room/party";
 import type { FeedItem, RoomView } from "../../room/protocol";
 import { cardById, cardTitle, money, spaceName, t, tx, type Key } from "../i18n";
-import { seatName } from "./common";
+import { CHARACTERS } from "../art/characters";
+import { seatName, teamOf } from "./common";
 import { worldLine } from "./worldText";
 
 const QUIZ = TRASH_QUIZ.flatMap((b, bin) => b.items.map((item) => ({ bin, item })));
@@ -195,6 +196,8 @@ export function feedText(v: RoomView, f: FeedItem): string | null {
       return t("log_joined", { name: f.name });
     case "left":
       return t("log_left", { name: f.name });
+    case "took":
+      return t("log_took", { team: seatName(v, f.seat), was: tx(CHARACTERS[(teamOf(v, f.seat)?.color ?? 0) % CHARACTERS.length].name) });
     case "autoplay": {
       const team = seatName(v, f.seat);
       if (f.why === "away") return t(f.on ? "log_autoplayAway" : "log_autoplayBack", { team });

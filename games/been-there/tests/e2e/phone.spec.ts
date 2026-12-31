@@ -172,9 +172,12 @@ test("地图大小：小、中、大，记在这台手机上；大地图用手�
   await expect(p.page.locator(".sheet-bg:not([hidden])")).toHaveCount(0);
 
   // A drag moves the map under the finger, toward wherever there's more of it to see. (From a map at
-  // rest: it eases over to the team on turn, and keeps watching its token for a few seconds.)
+  // rest: it eases over to the team on turn, and keeps watching its token for a few seconds; and it has yet to
+  // set off when it's asked right after the city's sheet has gone, so it's looked at twice: WebKit on GitHub,
+  // 12-26, 55 px of its own way down during the drag.)
   await expect(p.page.locator(".stage .board-pan.moving")).toHaveCount(0, { timeout: 10_000 });
-  const before = await board(p.page);
+  await p.page.waitForTimeout(400);
+  const before = await steady(p.page);
   const dx = before.board.right - before.win.right > before.win.left - before.board.left ? -90 : 90;
   const dy = before.board.bottom - before.win.bottom > before.win.top - before.board.top ? -60 : 60;
   const cx = before.win.left + before.win.width / 2;

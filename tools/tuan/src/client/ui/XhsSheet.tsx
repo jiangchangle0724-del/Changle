@@ -3,15 +3,32 @@ import type { AiXhs, MyOfferPage, ShopPage } from "../../api";
 import { XHS_GOODS, type XhsInput, XHS_TITLE_MAX, xhsPost, xhsText, type XhsWords } from "../../engine/xhs";
 import { useMerchant } from "./My";
 import { ApiFail, getMy, getShop, writeXhs } from "../api";
+import { BASE } from "../../base";
 import { t } from "../i18n";
 import { CopyButton, kindWord, Sheet, useLang } from "./common";
 import { IconLink, IconNote } from "./icons-my";
-import type { PosterParts } from "./poster";
-import { PosterPicture } from "./PosterView";
-import { shopLine, shopParts } from "./ShopPoster";
+import type { FlyerParts } from "./flyer";
+import { dated, shopLine } from "./flyers";
+import { flyerOf, PosterPicture } from "./PosterView";
+import { closesWords, shopLink, shopParts } from "./ShopPoster";
 
 /** A shop's page as words to type (a post's picture and text carry no link and no code): Steve, 2026-12-13. */
 export const addressOf = (slug: string): string => `changle.ca/tuan/s/${slug}`;
+
+/** A picture as 小红书 takes one: no code and no link on it, but the shop's address as words to type; and no word it takes amiss. */
+export const xhsFlyer = (parts: FlyerParts, slug: string): FlyerParts => ({
+  ...parts,
+  code: null,
+  find: `${t("posterOpen")} · ${t("picDay", { day: dated(Date.now()) })}`,
+  address: addressOf(slug),
+  name: xhsText(parts.name),
+  detail: parts.detail.split("\n").map(xhsText).join("\n"),
+  shop: xhsText(parts.shop),
+  facts: parts.areas ? [t("picPlaces", { places: parts.areas })] : [],
+  items: parts.items.map((item) => ({ ...item, name: xhsText(item.name) })),
+  more: (n) => t("xhsMore", { n }),
+  brand: t("posterBrand"),
+});
 
 export const xhsWords = (): XhsWords => ({
   buyTitle: (shop, title) => t("xhsBuyTitle", { shop, title }),
@@ -73,7 +90,7 @@ export function XhsButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-type Group = { page: MyOfferPage; parts: PosterParts };
+type Group = { page: MyOfferPage; parts: FlyerParts };
 
 export function XhsSheet({ slug, group, onClose }: { slug: string; group?: Group; onClose: () => void }) {
   useLang();
@@ -96,7 +113,7 @@ export function XhsSheet({ slug, group, onClose }: { slug: string; group?: Group
   );
 }
 
-function Post({ page, parts }: { page: MyOfferPage | ShopPage; parts: PosterParts }) {
+function Post({ page, parts }: { page: MyOfferPage | ShopPage; parts: FlyerParts }) {
   const { shop } = page;
   const { page: home } = useMerchant("/my", getMy);
   const ai = home?.ai && home.shops.some(s => s.slug === shop.slug && s.rights.includes("page"));
@@ -110,7 +127,7 @@ function Post({ page, parts }: { page: MyOfferPage | ShopPage; parts: PosterPart
       title: "offer" in page ? page.offer.title : null,
       line: shop.tagline || firstSentence(shopLine(shop)),
       goods: parts.items,
-      when: "offer" in page ? parts.closes : page.store ? t("xhsAnyDay") : null,
+      when: "offer" in page ? closesWords(page.offer, page.now) : page.store ? t("xhsAnyDay") : null,
       pickup: places?.points.map((point) => point.name + " " + point.address) ?? [],
       delivery: rules.filter((rule) => rule.kind === "area").map((rule) => rule.label),
       posts: rules.some((rule) => rule.kind === "post"),
@@ -125,28 +142,12 @@ function Post({ page, parts }: { page: MyOfferPage | ShopPage; parts: PosterPart
     };
     return { input, draft: xhsPost(facts, xhsWords()) };
   });
-  const link = new URL(parts.link);
+  const link = new URL("offer" in page ? `${location.origin}${BASE}/t/${page.offer.id}` : shopLink(shop.slug));
   link.searchParams.set("from", "xhs");
-
-  async function draw() {
-    const { drawPoster } = await import("./poster");
-    return drawPoster({
-      ...parts,
-      code: false,
-      more: (n) => t("xhsMore", { n }),
-      find: t("posterOpen"),
-      address: addressOf(shop.slug),
-      shop: xhsText(parts.shop),
-      title: xhsText(parts.title),
-      closes: xhsText(parts.closes),
-      story: xhsText(parts.story ?? ""),
-      items: parts.items.map((item) => ({ ...item, name: xhsText(item.name) })),
-    });
-  }
 
   return (
     <div class="stack">
-      <PosterPicture name={parts.title} draw={draw} />
+      <PosterPicture name={parts.name} draw={() => flyerOf(xhsFlyer(parts, shop.slug))} />
       <XhsFields initial={draft} write={ai ? () => writeXhs(shop.slug, input, draft) : undefined} />
       <CopyButton label={t("copyLink")} text={link.href} icon={<IconLink />} />
     </div>

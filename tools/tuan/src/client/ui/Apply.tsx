@@ -377,6 +377,7 @@ export function Flow({ start, draftKey = "", again = false, email, resume, onIn,
   const [expired, setExpired] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const unseen = useRef<HTMLInputElement>(null);
   const mark = useRef<HTMLSpanElement>(null);
   const moved = useRef(false);
 
@@ -468,7 +469,10 @@ export function Flow({ start, draftKey = "", again = false, email, resume, onIn,
     setBusy(true);
     setProblem(null);
     try {
-      await (taking?.send ?? applyForShop)({ ...typed, slug, pays, declared: declarationOf(typed.kind) });
+      // (the box nobody sees: emptied as it goes, so a phone that filled it in by itself gets through the second time)
+      const subject = unseen.current?.value;
+      if (unseen.current) unseen.current.value = "";
+      await (taking?.send ?? applyForShop)({ ...typed, slug, pays, declared: declarationOf(typed.kind), ...(subject ? { subject } : {}) });
       if (!start) dropApply(draftKey);
       setBusy(false);
       return turn("sent", null, slug);
@@ -482,7 +486,7 @@ export function Flow({ start, draftKey = "", again = false, email, resume, onIn,
       if (code === "signin") return setExpired(true);
       setProblem({
         field: code === "declare" ? "declare" : "send",
-        text: taking?.refused(code) ?? t(code === "declare" ? "applyErrDeclare" : code === "applied" ? "applyErrApplied" : code === "limit" ? "limit" : code === "network" ? "netDown" : code === "down" ? "signInStale" : "editErrFailed"),
+        text: taking?.refused(code) ?? t(code === "declare" ? "applyErrDeclare" : code === "applied" ? "applyErrApplied" : code === "limit" ? "limit" : code === "again" ? "applyErrAgain" : code === "network" ? "netDown" : code === "down" ? "signInStale" : "editErrFailed"),
       });
     }
   }
@@ -702,6 +706,10 @@ export function Flow({ start, draftKey = "", again = false, email, resume, onIn,
                   <textarea name="note" rows={4} maxLength={600} placeholder={t(place ? "applyNotePlace" : "applyNoteHint")} value={typed.note} onInput={(event) => set({ note: event.currentTarget.value })} />
                 </label>
               )}
+              {/* a robot fills in whatever it finds: nobody sees this one (site/worker/traps.ts) */}
+              <div class="hidden-words" aria-hidden="true">
+                <input ref={unseen} type="text" name="subject" tabIndex={-1} autocomplete="off" />
+              </div>
               <label class="choice choice-tick apply-declare">
                 <input
                   type="checkbox"

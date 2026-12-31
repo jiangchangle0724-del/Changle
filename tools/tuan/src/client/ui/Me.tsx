@@ -6,24 +6,27 @@
 // (T113, Steve 2026-12-22: orders, bookings and what's being made, on home before), then every group buy's and shop's cart with
 // something in it, what it holds and comes to, the way to checkout, and to empty it.
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { CouponsPage, GiftView, LookPage, MineCard, NewsPage, ShopNews, StampView } from "../../api";
+import type { CouponsPage, GiftView, LookedGood, LookPage, MineCard, NewsPage, ShopGood, ShopNews, StampView } from "../../api";
 import { BASE } from "../../base";
 import { useLookAgain } from "../back";
 import { priceCart } from "../../engine/order";
 import { ORDER_RE, tidyOrderCode } from "../../engine/ids";
 import { PRESENT_MS } from "../../engine/present";
+import { MILLI } from "../../engine/money";
 import { fullName } from "../../engine/types";
 import { dropPresent, getPresent, myPresents, presentOrdered } from "../presents";
-import { accountOrders, keepAccountOrders, allCarts, ApiFail, BACK_MS, type Cart, claimedEvery, dropClaimed, getOffer, keepGood, keepStands, keptCards, type KeptGood, keptGoods, lookCoupons, lookGoods, lookMine, markLooked, myBookings, myCustoms, myOrders, photoUrl, saveCart, most, settle, shopNews, seatsHere } from "../api";
+import { keepAccountOrders, allCarts, ApiFail, type Cart, getOffer, keepGood, keptCards, type KeptGood, keptGoods, lookMine, myBookings, myCustoms, myOrders, photoUrl, saveCart, most, seenGoods, setSeen, settle, seatsHere } from "../api";
+import { accountOrders, BACK_MS, claimedEvery, dropClaimed, keepStands, LOOK_MAX, lookCoupons, lookGoods, markLooked, shopNews } from "../api-me";
 import { signedIn, signInAt } from "../../../../../site/src/lib/door";
 import { CartLines } from "./CartLines";
 import { GiftTicket, MyCoupon, SpendNudge } from "./Deals";
 import { came } from "../came";
-import { orderGoing, underWay } from "../going";
-import { dayText, t, whenText } from "../i18n";
+import { myParties, orderGoing, partyGoing, underWay } from "../going";
+import { dropParty, getParty } from "../parties";
+import { dayText, said, t, whenText } from "../i18n";
 import { go } from "../nav";
 import { Good, tilesOf } from "./Good";
-import { brandStyle, EmptyArt, Ghosts, IconNext, initial, Keep, kindWord, money, priceText, qtyText, Stars, TabBar, Toast, TopBar, useLang, useTitle, Was } from "./common";
+import { brandStyle, EmptyArt, Ghosts, IconNext, IconPeople, initial, Keep, kindWord, money, priceText, qtyText, Stars, TabBar, Toast, TopBar, useLang, useTitle, Was } from "./common";
 import { BadgeCheer, BadgeWall, buyerHow, freshBadges, mayCheer, seeBadges, type BadgeView } from "./Badges";
 import { SaleTag } from "./Sale";
 import { IconPresent, StampCard } from "./Stamps";
@@ -34,15 +37,18 @@ import { Visits } from "./Visits";
 import { InstallCard } from "./install";
 import { pushCan, PushToggle } from "./push";
 
+const isAt = (a: { offerId: string; itemId: string }, b: { offerId: string; itemId: string }) => a.offerId === b.offerId && a.itemId === b.itemId;
 function inputs() {
   const mine = myOrders();
   const kept = keptCards();
   const goods = keptGoods();
+  const seen = seenGoods();
   return {
-    mine, kept, goods, claims: claimedEvery(),
+    mine, kept, goods, seen, claims: claimedEvery(),
     orders: mine.map(({ code, tail }) => ({ code, tail })),
     slugs: kept.map(shop => shop.slug),
-    items: goods.map(({ offerId, itemId }) => ({ offerId, itemId })),
+    // (one look for the goods kept and those seen)
+    items: [...goods, ...seen.filter((one) => !goods.some((other) => isAt(one, other)))].slice(0, LOOK_MAX).map(({ offerId, itemId }) => ({ offerId, itemId })),
   };
 }
 
@@ -58,6 +64,12 @@ export function warmMe() {
 
 /** The orders before that 我的 lists at first; the rest at a tap. */
 const PAST_SHOWN = 5;
+
+/** One seen lately, as a tile takes it: as it stands now, till then as it was seen. */
+const tileOf = (one: KeptGood, now: LookedGood | undefined): ShopGood => {
+  const { name, variant, price, compareAt, sale, unit, photo, left } = now ?? { ...one, variant: "", compareAt: null, sale: null, left: true };
+  return { id: one.itemId, name, variant, price, compareAt, sale, unit, photo, left, section: "", multi: null, step: MILLI, least: MILLI, most: MILLI };
+};
 
 /** 我的. Signed in to changle.ca (下单先登录), the orders its account placed from another phone join this one's. */
 export function Me() {
@@ -143,20 +155,33 @@ function MePage({ onOrder }: { onOrder: () => void }) {
     const timer = setTimeout(() => setToast(null), 3500);
     return () => clearTimeout(timer);
   }, [toast]);
-  // the goods kept, and how they stand now (a gone one: null)
+  // the goods kept and those seen, and how they stand now (a gone one: null)
   const [goods, setGoods] = useState(input.goods);
+  const [seen, putSeen] = useState(input.seen);
+  // (最近看过 cleared, T177: said, and put back at a tap)
+  const [wiped, setWiped] = useState<KeptGood[] | null>(null);
+  const wipe = (left: KeptGood[], was: KeptGood[] | null) => {
+    setSeen(left);
+    putSeen(left);
+    setWiped(was);
+  };
+  useEffect(() => {
+    if (!wiped) return;
+    const timer = setTimeout(() => setWiped(null), 5000);
+    return () => clearTimeout(timer);
+  }, [wiped]);
   const [looked, setLooked] = useState<LookPage | null>(() => lookGoods.kept(items));
   // A heart can be cleared before the lookup returns. Match against the original request.
-  const indexOf = (one: KeptGood) => items.findIndex(item => item.offerId === one.offerId && item.itemId === one.itemId);
+  const indexOf = (one: KeptGood) => items.findIndex(item => isAt(item, one));
   const current = (one: KeptGood) => looked?.goods[indexOf(one)];
   useEffect(() => {
     let active = true;
-    if (goods.length)
+    if (items.length)
       lookGoods(items).then(
         (got) => {
           if (!active) return;
           // (what was out and can be had now came back: 到货了, for a few days)
-          setGoods(markLooked(keptGoods().map(one => got.goods[indexOf(one)] ?? null)));
+          if (goods.length) setGoods(markLooked(keptGoods().map(one => got.goods[indexOf(one)] ?? null)));
           setLooked(got);
         },
         () => undefined,
@@ -187,6 +212,11 @@ function MePage({ onOrder }: { onOrder: () => void }) {
       );
   }, []);
   const gone = goods.filter(one => current(one) === null);
+  // 最近看过 (T177): as they stand now; what's gone isn't there, nor what's among the goods kept, on this same page
+  const lately = seen.flatMap((one) => {
+    const now = current(one);
+    return now === null || goods.some((other) => isAt(one, other)) ? [] : [{ one, now }];
+  });
   async function removeSaved(one: KeptGood, row: HTMLLIElement) {
     keepGood(one, false);
     row.dataset.removing = "";
@@ -257,7 +287,7 @@ function MePage({ onOrder }: { onOrder: () => void }) {
                   </span>
                   <span class="good-name">{name}</span>
                   <span class="good-price">{priceText(price, unit)} <Was price={price} compareAt={now?.compareAt ?? null} /></span>
-                  {now && <span class="good-shop">{now.shop.name}</span>}
+                  {now && <span class="good-shop">{now.shop.demo ? `${now.shop.name} · ${t("topExample")}` : now.shop.name}</span>}
                   {now && (!now.left ? <span class="item-tag">{t("goodSoldOut")}</span> : <SaleTag sale={now.sale} />)}
                   {cheaper ? <span class="item-tag item-tag-deal good-note">{t("goodCheaper", { m: money(one.price - price) })}</span>
                     : back && <span class="item-tag item-tag-back good-note">{t("meBack")}</span>}
@@ -404,6 +434,30 @@ function MePage({ onOrder }: { onOrder: () => void }) {
       )}
 
       {!savedFirst && saved}
+      {lately.length > 0 && (
+        <section class="home-block" aria-labelledby="me-seen">
+          <div class="row-between">
+            <h2 class="home-title" id="me-seen">
+              {t("seenTitle")}
+            </h2>
+            <button type="button" class="link-btn" onClick={() => wipe([], seen)}>
+              {t("searchClear")}
+            </button>
+          </div>
+          <ul class="goods goods-row goods-seen">
+            {lately.map(({ one, now }) => (
+              <Good
+                key={`${one.offerId}:${one.itemId}`}
+                good={tileOf(one, now)}
+                offerId={one.offerId}
+                shop={now && said(now.shop.name)}
+                aside={now?.shop.demo && t("topExample")}
+                note={now?.left && now.price < one.price ? t("seenCheaper", { m: money(one.price - now.price) }) : undefined}
+              />
+            ))}
+          </ul>
+        </section>
+      )}
       <InstallCard say={setToast} />
 
       {news && news.shops.length > 0 && (
@@ -537,7 +591,11 @@ function MePage({ onOrder }: { onOrder: () => void }) {
       <p class="foot">
         <a class="link-btn" href={`${BASE}/privacy`}>{t("privacyLink")}</a>
       </p>
-      <Toast text={toast} />
+      <Toast
+        text={wiped ? t("cleared") : toast}
+        action={wiped ? t("undo") : undefined}
+        onAction={() => wiped && wipe(wiped, null)}
+      />
       <TabBar at="me" />
     </div>
   );
@@ -675,6 +733,44 @@ export function Carts() {
   return <CartsPage key={round} />;
 }
 
+/** 一起点 (T169): the orders this phone fills with others, still open; and what it owes whoever paid for one. */
+function MyParties() {
+  const [list, setList] = useState(() => myParties().filter((one) => partyGoing(one)));
+  useEffect(() => {
+    if (!list.length) return;
+    const again = () => setList(myParties().filter((one) => partyGoing(one)));
+    void Promise.all(list.map(({ token }) => getParty(token).catch((e) => void (e instanceof ApiFail && e.code === "notfound" && dropParty(token))))).then(again);
+  }, []);
+  if (!list.length) return null;
+  return (
+    <section class="home-block" aria-labelledby="cart-parties">
+      <h2 class="home-title" id="cart-parties">
+        {t("togMine")}
+      </h2>
+      <ul class="mine-tickets">
+        {list.map(({ token, host, by, shop, color, state, owe }) => (
+          <li key={token}>
+            <a class="ticket mine-ticket" style={brandStyle(color)} href={`${BASE}/p/${token}`}>
+              <span class="ticket-day">
+                <IconPeople size={26} />
+              </span>
+              <span class="mine-ticket-words">
+                <strong class="mine-ticket-shop">{shop}</strong>
+                <span class="mine-ticket-what">{host ? t("togYours") : t("togTheirs", { name: by })}</span>
+                <span class="mine-ticket-end">
+                  <span class={state === "open" ? "chip chip-new" : "chip chip-good"}>{t(state === "open" ? "togFilling" : "togOrdered")}</span>
+                  {owe > 0 && <strong class="mine-ticket-due">{money(owe)}</strong>}
+                </span>
+              </span>
+              <IconNext size={16} />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function CartsPage() {
   useLang();
   useTitle(t("tabCart"));
@@ -701,6 +797,7 @@ function CartsPage() {
       </section>
       {/* 进行中的 (T113): what's ordered, booked or being made, over what isn't ordered yet */}
       <MyNumbers />
+      <MyParties />
       <OrdersGoing short={carts.length > 0} onLooked={() => setGoing(underWay() > 0)} />
       <MyBookings />
       <MyCustoms />

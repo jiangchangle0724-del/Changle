@@ -16,6 +16,9 @@ export function sameAsCounted(path: string, session: string | undefined, data: u
   had.set(`${session} ${path}`, { rev, answer: bare(data) });
 }
 
+/** How many wrong tries at a code are counted (src/server/gate.ts, `tried`). */
+export const triesAt = async (code: string): Promise<number> => (await env.DB.prepare("SELECT SUM(used) AS n FROM gates WHERE key = ?").bind(`tail:${code}`).first<number>("n")) ?? 0;
+
 interface Tallied {
   id: string;
   orders: number;

@@ -1,0 +1,410 @@
+/* 怎么用, 两清's manual (Manual.tsx): something to read, so quiet round the words, with the pieces of real screens as its pictures */
+.split-manual {
+  padding-bottom: calc(var(--safe-bottom) + var(--space-8));
+}
+.split-manual h2 {
+  margin: 0;
+  font: 800 var(--text-xl) / var(--leading-tight) var(--font-display);
+  text-wrap: balance;
+}
+.split-manual-lead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) calc(var(--space-12) * 2.75);
+  align-items: center;
+  gap: var(--space-2);
+  margin-block: var(--space-2) var(--space-6);
+}
+.split-manual-lead > div {
+  grid-area: 1 / 1;
+}
+.split-manual-lead h2 {
+  font-size: var(--text-2xl);
+}
+/* (its name in English is four words, beside the picture) */
+.split-manual-lead h2:lang(en) {
+  font-size: var(--text-xl);
+}
+.split-manual-lead p {
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-2);
+  line-height: var(--leading);
+  text-wrap: pretty;
+}
+.split-manual-lead .split-world {
+  grid-area: 1 / 2;
+  width: 100%;
+  height: auto;
+}
+
+/* 三步就会: three screens side by side, each a tap to the topic that says more */
+.split-manual-quick {
+  padding: var(--space-4) var(--space-3) var(--space-3);
+  border-radius: var(--r-panel);
+  background: var(--color-sheet);
+}
+.split-manual-quick h2 {
+  padding-inline: var(--space-1);
+  font-size: var(--text-lg);
+}
+.split-manual-quick ol {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: quick;
+}
+.split-manual-quick li {
+  counter-increment: quick;
+}
+.split-manual-quick button {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  width: 100%;
+  height: 100%;
+  padding: var(--space-1);
+  border: 0;
+  border-radius: var(--r-field);
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.split-manual-quick button:active {
+  background: var(--color-raised);
+}
+.split-manual-little {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--r-small);
+  background: radial-gradient(circle at 50% 40%, color-mix(in oklab, var(--type-tool) 12%, transparent), transparent 70%), var(--color-bg);
+  overflow: hidden;
+}
+.split-manual-little text {
+  text-anchor: middle;
+}
+.split-manual-face circle {
+  fill: var(--tone);
+  stroke: var(--color-bg);
+  stroke-width: 2px;
+}
+/* (each text says its colour twice: fill paints it, color is what a contrast check reads) */
+.split-manual-face text {
+  fill: var(--color-on-accent);
+  color: var(--color-on-accent);
+  font: 800 var(--text-xs) / 1 var(--font-text);
+}
+.split-manual-more circle,
+.split-manual-more path {
+  fill: none;
+  stroke: var(--color-text-2);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.split-manual-more circle {
+  stroke-dasharray: 3 3.28;
+}
+.split-manual-sum {
+  fill: var(--color-text);
+  font: 800 var(--text-lg) / 1 var(--font-display);
+}
+.split-manual-each {
+  fill: var(--color-text);
+  font: 800 var(--text-xs) / 1 var(--font-display);
+}
+.split-manual-line {
+  fill: none;
+  stroke: var(--tone);
+  stroke-width: 2px;
+}
+.split-manual-tip {
+  fill: var(--tone);
+}
+.split-manual-step-words {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: var(--leading);
+  text-wrap: balance;
+}
+.split-manual-step-words > span {
+  display: inline-block;
+}
+/* (its number, on the corner of the picture) */
+.split-manual-quick button::before {
+  content: counter(quick);
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  display: grid;
+  place-items: center;
+  width: calc(var(--space-6) - var(--space-1));
+  height: calc(var(--space-6) - var(--space-1));
+  border-radius: var(--r-pill);
+  color: var(--color-on-accent);
+  background: var(--type-tool);
+  font: 800 var(--text-xs) / 1 var(--font-display);
+}
+
+/* what one wants to do, a chip each: they stay at the top while the page goes by under them */
+.split-manual-chips {
+  position: sticky;
+  z-index: 4;
+  top: var(--safe-top);
+  margin: var(--space-6) calc(-1 * var(--gutter)) 0;
+  background: linear-gradient(to bottom, var(--color-bg) 82%, transparent);
+}
+.split-manual-chips > div {
+  position: relative;
+  display: flex;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--gutter) var(--space-4);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.split-manual-chips > div::-webkit-scrollbar {
+  display: none;
+}
+.split-manual-chips button {
+  flex: none;
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--r-pill);
+  color: var(--color-text-2);
+  background: var(--color-raised);
+  font: 700 var(--text-sm) / var(--leading-tight) var(--font-text);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color var(--dur-exit) var(--ease-out),
+    background var(--dur-exit) var(--ease-out);
+}
+.split-manual-chips button[aria-current="true"] {
+  color: var(--color-on-accent);
+  background: var(--type-tool);
+}
+
+.split-manual-part {
+  padding-block: var(--space-4);
+}
+.split-manual-part > ul {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.split-manual-fold {
+  border-radius: var(--r-panel);
+  background: var(--color-sheet);
+}
+.split-manual-fold > button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: calc(var(--tap) + var(--space-3));
+  padding: var(--space-3);
+  border: 0;
+  border-radius: var(--r-panel);
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.split-manual-fold > button:active {
+  background: var(--color-raised);
+}
+.split-manual-fold > button > svg {
+  flex: none;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  color: var(--color-text-2);
+  transition: transform var(--dur-enter) var(--ease-out);
+}
+.split-manual-fold.is-open > button > svg {
+  transform: rotate(180deg);
+}
+.split-manual-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  align-self: start;
+  width: calc(var(--tap) - var(--space-1));
+  aspect-ratio: 1;
+  border-radius: var(--r-small);
+  color: var(--type-tool);
+  background: color-mix(in oklab, var(--type-tool) 14%, transparent);
+}
+.split-manual-icon svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+.split-manual-name {
+  display: grid;
+  flex: 1;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.split-manual-name,
+.split-manual-name strong {
+  line-height: var(--leading-tight);
+  text-wrap: balance;
+}
+.split-manual-name small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+  text-wrap: pretty;
+}
+/* it slides open, and shut again from wherever it is */
+.split-manual-how {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--dur-enter) var(--ease-out);
+}
+.split-manual-fold.is-open > .split-manual-how {
+  grid-template-rows: 1fr;
+}
+.split-manual-how > div {
+  min-height: 0;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .split-manual-how,
+  .split-manual-fold > button > svg {
+    transition: none;
+  }
+}
+.split-manual-steps {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-1) var(--space-4) var(--space-4) var(--space-3);
+  list-style: none;
+  counter-reset: step;
+}
+.split-manual-steps li {
+  display: grid;
+  grid-template-columns: calc(var(--tap) - var(--space-1)) minmax(0, 1fr);
+  gap: var(--space-3);
+  line-height: var(--leading);
+  counter-increment: step;
+}
+/* (the words are one column, the number another: what is quoted inside stays in its line) */
+.split-manual-steps li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: var(--space-6);
+  height: var(--space-6);
+  border-radius: var(--r-pill);
+  color: var(--type-tool);
+  background: color-mix(in oklab, var(--type-tool) 14%, transparent);
+  font: 800 var(--text-sm) / 1 var(--font-display);
+}
+/* (what a button says stays in one piece: a line ends before it, not in it. Manual.tsx, pieces) */
+.split-manual-steps b,
+.split-manual-note b {
+  color: var(--type-tool);
+  font-weight: 700;
+}
+.split-manual-steps b > span,
+.split-manual-note b > span {
+  white-space: nowrap;
+}
+/* a piece of a real screen: as wide as the line is, never taller than half a phone, and lifted off the panel it lies on */
+.split-manual-shot {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0 var(--space-3) var(--space-4);
+}
+.split-manual-shot svg {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: calc(var(--space-12) * 9);
+  /* (rounder than the sheets in them are, so no corner of what is behind one shows) */
+  border-radius: var(--r-tile);
+  background: var(--color-bg);
+  box-shadow:
+    0 0 0 1px var(--color-line),
+    var(--shadow-float);
+}
+/* where to tap: a ring round it, and another that goes out from it */
+.split-manual-shot rect {
+  fill: none;
+  stroke: var(--type-tool);
+  stroke-width: 2px;
+}
+.split-manual-shot rect.is-wave {
+  stroke-width: 3px;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: split-manual-tap calc(var(--dur-emphasis) * 4.5) var(--ease-out) infinite;
+}
+@keyframes split-manual-tap {
+  0% {
+    opacity: 0.9;
+    transform: none;
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(1.08, 1.28);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .split-manual-shot rect.is-wave {
+    display: none;
+  }
+}
+.split-manual-note {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0 var(--space-3) var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--r-field);
+  color: var(--color-text-2);
+  background: var(--color-raised);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+}
+.split-manual-note > svg {
+  flex: none;
+  width: var(--text-lg);
+  height: var(--text-lg);
+  margin-block-start: 2px;
+  color: var(--type-tool);
+}
+.split-manual-answer {
+  margin: 0;
+  padding: 0 var(--space-3) var(--space-4);
+  color: var(--color-text-2);
+  line-height: var(--leading);
+}
+.split-manual-end {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-6);
+}
+@media (max-width: 359px) {
+  .split-manual-lead {
+    grid-template-columns: minmax(0, 1fr) calc(var(--space-12) * 2);
+  }
+  .split-manual-steps li {
+    grid-template-columns: var(--space-6) minmax(0, 1fr);
+  }
+}

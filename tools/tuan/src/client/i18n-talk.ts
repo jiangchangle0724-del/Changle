@@ -20,7 +20,7 @@ export const TALK_STRINGS = {
   // ---------- on an order ----------
   otBuyer: { zh: "给{shop}留言", en: "Message {shop}" },
   otShop: { zh: "和{name}的留言", en: "Messages with {name}" },
-  otNone: { zh: "有事写在这里，{shop}回了会显示在这里。", en: "Write here. {shop}'s answer will show up here too." },
+  otNone: { zh: "有事写在这里，也可以发图片，{shop}回了会显示在这里。", en: "Write here, or send a picture. {shop}'s answer will show up here too." },
   otNoneShop: { zh: "写给顾客，对方打开订单就看得到。", en: "Write to your customer: they read it on their order." },
   otReady: { zh: "常用的话，点一下就发", en: "Ready to send, a tap each" },
   otSeen: { zh: "对方看过了", en: "Seen" },

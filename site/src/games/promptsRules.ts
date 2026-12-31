@@ -1,9 +1,9 @@
 /*
- * What 我从来没有 on one phone (PromptDecks.tsx) keeps between games: which cards this phone has
- * dealt, so a table that plays every week meets new ones first, and the cards the table wrote itself
- * (the same ideas as truth or dare's, truthRules.ts).
+ * What this phone keeps of 我从来没有 between games: which cards it has met, played on it alone
+ * (PromptDecks.tsx) or at an online table (NetPrompts.tsx), so people who play every week meet new ones
+ * first; and the cards the table wrote itself (the same ideas as truth or dare's, truthRules.ts).
  */
-import type { Mode, Prompt } from "../data/prompts";
+import { CARDS, type Mode, type Prompt } from "../data/prompts";
 import type { T } from "../i18n";
 import { shuffle } from "../lib/random";
 import { fitCard } from "../shared/prompts";
@@ -29,23 +29,33 @@ function writeSeen(seen: Seen) {
   }
 }
 
-/** A card this phone has dealt: the next games deal the others first. */
+/** A card this phone has met, the latest last: the next games deal the others first. */
 export function markSeen(mode: Mode, card: T) {
   const seen = readSeen();
-  if (seen[mode].includes(card.zh)) return;
-  seen[mode].push(card.zh);
+  if (seen[mode].at(-1) === card.zh) return;
+  seen[mode] = [...seen[mode].filter((zh) => zh !== card.zh), card.zh];
   writeSeen(seen);
+}
+
+/** The most of a list a phone counts as met: past that, the ones longest ago are old friends, and as good as new. */
+const MOST = 0.75;
+/** What this phone has met, as places in the list (one that has since been reworded is new again). */
+export function metPlaces(mode: Mode): number[] {
+  const cards = CARDS[mode];
+  const at = new Map(cards.map((c, i) => [c.zh, i]));
+  const places = readSeen()[mode].flatMap((zh) => at.get(zh) ?? []);
+  return places.slice(-Math.floor(MOST * cards.filter((c) => !c.off).length));
 }
 
 /**
  * The order to deal `cards` in (places in the list, dealt from the end; the ones put away left out):
- * the ones this phone hasn't dealt in earlier games first. Once every card of the list has come up,
- * the phone forgets them (that list's only) and starts over.
+ * the ones this phone hasn't met first, and after those the ones it met longest ago. Once every card of
+ * the list has come up, the phone forgets them (that list's only) and starts over.
  */
 export function freshFirst(mode: Mode, cards: readonly (T & { off?: boolean })[]): number[] {
-  const seen = new Set(readSeen()[mode]);
+  const when = new Map(readSeen()[mode].map((zh, k) => [zh, k]));
   const places = cards.map((_, i) => i).filter((i) => !cards[i].off);
-  const fresh = places.filter((i) => !seen.has(cards[i].zh));
+  const fresh = places.filter((i) => !when.has(cards[i].zh));
   if (!fresh.length) {
     const all = readSeen();
     const mine = new Set(cards.map((c) => c.zh));
@@ -53,7 +63,7 @@ export function freshFirst(mode: Mode, cards: readonly (T & { off?: boolean })[]
     writeSeen(all);
     return shuffle(places);
   }
-  return [...shuffle(places.filter((i) => seen.has(cards[i].zh))), ...shuffle(fresh)];
+  return [...places.filter((i) => when.has(cards[i].zh)).sort((a, b) => when.get(cards[b].zh)! - when.get(cards[a].zh)!), ...shuffle(fresh)];
 }
 
 /* ---------- 自己出题 ---------- */

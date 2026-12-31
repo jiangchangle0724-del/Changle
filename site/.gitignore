@@ -15,6 +15,7 @@ dist-xhs/
 local-shots/straightface*/
 # what the autopilot saw (scripts/autopilot)
 local-shots/autopilot/
+local-shots/film/
 # what the simulated iPhone photographed (scripts/ios_touch.mjs)
 ios-touch/
 # 最佳称号's voice auditions (scripts/superlatives_voices.ts --try)

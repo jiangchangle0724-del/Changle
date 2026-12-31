@@ -151,11 +151,23 @@ describe("推上首页", () => {
     expect((await ask([day(1)])).data.got).toEqual([day(1)]);
   });
 
-  it("an example shop isn't there, and says so", async () => {
+  it("an example shop isn't there: its page is made up, says so, and takes nothing", async () => {
     const at = await shop();
     await env.DB.prepare("UPDATE shops SET demo = 1 WHERE slug = ?").bind(at.slug).run();
-    expect((await call<TopPage>("GET", at.top, { session: SESSION.leader })).data.why).toBe("demo");
-    expect((await call<ApiError>("POST", at.top, { session: SESSION.leader, body: { offerId: at.offer.offer.id, itemId: at.item("五常"), days: [today] } })).status).toBe(403);
+    for (const place of ["home", "near"] as const) {
+      const path = `${at.top}${place === "near" ? "?at=near" : ""}`;
+      // (whoever looks round its back office sees the same)
+      for (const session of [SESSION.leader, `tuan-look--${at.slug}`.padEnd(20, "-")]) {
+        const { status, data } = await call<TopPage>("GET", path, { session });
+        expect([status, data.why, data.sample, data.place, data.goods.length]).toEqual([200, null, true, place, 4]);
+        expect(data.days.every((one) => one.spot === "free" && one.left > 0)).toBe(true);
+        expect(data.up.map((one) => one.days.some((its) => its.day === today))).toEqual([true, false]);
+        expect(data.up.every((one) => one.seen > one.opened && one.opened > one.sold && one.sold > 0)).toBe(true);
+      }
+      expect(await call<ApiError>("POST", path, { session: SESSION.leader, body: { offerId: at.offer.offer.id, itemId: at.item("五常"), days: [today] } })).toEqual({ status: 409, data: { error: "demo" } });
+    }
+    expect(await home()).toEqual({ best: [], picks: [] });
+    expect((await env.DB.prepare("SELECT (SELECT COUNT(*) FROM promos WHERE offer_id = ?1) + (SELECT COUNT(*) FROM near_promos WHERE offer_id = ?1) AS n").bind(at.offer.offer.id).first())!.n).toBe(0);
   });
 
   it("a full day keeps three places for members, three a month each", async () => {

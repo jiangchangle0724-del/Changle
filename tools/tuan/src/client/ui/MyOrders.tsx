@@ -14,17 +14,17 @@ import { saidPaidIn } from "../../engine/talk";
 import { plainDollars } from "../../engine/money";
 import { waitingHere } from "../../engine/here";
 import { ORDER_RE } from "../../engine/ids";
-import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { weighed } from "../../engine/types";
+import { fetched } from "../again";
 import { plainOf, useAlike } from "../alike";
 import { ApiFail, deskPath, getDesk, moveOrder, moveOrders } from "../api";
-import { said, saidAt, slotDayWords, t, type Key } from "../i18n";
+import { clockSpan, type Key, said, saidAt, slotDayWords, t } from "../i18n";
 import { replaceAddress } from "../nav";
-import { IconCheck, IconClock, IconClose, IconNext, IconPin, IconPlus, IconSearch, money, qtyText, Skeleton } from "./common";
+import { IconCheck, IconClock, IconClose, IconNext, IconPeople, IconPin, IconPlus, IconSearch, money, qtyText, Skeleton } from "./common";
 import { confetti } from "./confetti";
-import { Desk, makesNow, notNews, sellsGoods, type DeskAt } from "./Desk";
-import { goodsSaid, TroublePanel, useMerchant } from "./My";
+import { Desk, isTaking, makesNow, notNews, sellsGoods, type DeskAt } from "./Desk";
+import { goodsSaid, offerState, TroublePanel, useMerchant } from "./My";
 import { useShopTalk } from "./ShopTalk";
 import { useWrite } from "./WriteDoor";
 import { TalkStrip } from "./TalkStrip";
@@ -121,7 +121,7 @@ function Made({ slug }: { slug: string }) {
   const [lost, setLost] = useState(false);
   const bring = () => {
     setLost(false);
-    import("./CustomDesk").then(
+    fetched(() => import("./CustomDesk")).then(
       (got) => setPart((customs = got)),
       () => setLost(true),
     );
@@ -168,6 +168,8 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
   }, [sure]);
 
   const now = page?.now ?? home.now;
+  /** There's something to order: a list that's up, or things made to order. */
+  const selling = isTaking(shop, now) || shop.offers.some((offer) => offerState(offer, now) === "soon") || !!shop.custom?.on;
   const orders = page?.orders ?? [];
   // (a card settling stands where it was)
   const standing = useMemo(() => orders.map((order) => settling.get(order.code) ?? order), [orders, settling]);
@@ -423,9 +425,10 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
         ) : !counts.all ? (
           <div class="wb-done">
             <h2>{t("wbNoneYet")}</h2>
-            <p class="hint">{t("wbNoneYetLine")}</p>
-            <a class="btn btn-primary" href={`${BASE}/my/shop?open=poster`}>
-              {t("shopPoster")}
+            {/* (nothing to order yet: that comes first) */}
+            <p class="hint">{t(selling ? "wbNoneYetLine" : "wbNoneSell")}</p>
+            <a class="btn btn-primary" href={selling ? `${BASE}/my/shop?open=poster` : `${BASE}/my/goods`}>
+              {t(selling ? "shopPoster" : "firstSell")}
             </a>
           </div>
         ) : (
@@ -451,7 +454,7 @@ function headOf(group: DeskGroup, view: DeskView, now: number): string {
     const where = post ? t("post") : how === "delivery" ? `${t("delivery")} · ${said(name)}` : said(name);
     if (!slot) return [where, said(hours)].filter(Boolean).join(" · ");
     const { top, date } = slotDayWords(vancouverDay(slot.at), today);
-    return `${vancouverDay(slot.at) === today ? top : `${date} ${top}`} ${clockOf(slot.at)}–${clockOf(slot.end)} · ${where}`;
+    return `${vancouverDay(slot.at) === today ? top : `${date} ${top}`} ${clockSpan(slot.at, slot.end)} · ${where}`;
   }
   return t(VIEW_WORDS[view]);
 }
@@ -515,6 +518,13 @@ function Card({ order, list, several, act, view, now, busy, done, fresh, came, a
                 {[order.to.name ? t("giftFor", { name: order.to.name }) : t("giftHid"), order.to.words && t("giftCard", { words: order.to.words })].filter(Boolean).join(" · ")}
               </span>
             )}
+            {/* 一起点 (T169) */}
+            {order.party && order.party.length > 1 && (
+              <span class="wb-order-note wb-order-gift">
+                <IconPeople size={16} />
+                {order.party.some(Boolean) ? t("pyDesk", { n: order.party.length, names: order.party.join(t("homeAnd")) }) : t("pyOrder", { n: order.party.length })}
+              </span>
+            )}
             <span class="wb-order-where">
               {here ? (
                 <span class="wb-order-here">
@@ -525,9 +535,9 @@ function Card({ order, list, several, act, view, now, busy, done, fresh, came, a
                 <>
                   {slot && timed ? <IconClock size={14} /> : <IconPin size={14} />}
                   <span>
-                    {slot && day && timed && `${day.top} ${clockOf(slot.at)}–${clockOf(slot.end)} · `}
+                    {slot && day && timed && `${day.top} ${clockSpan(slot.at, slot.end)} · `}
                     {order.post ? t("post") : order.how === "delivery" ? `${t("delivery")}${order.place ? ` ${said(order.place)}` : ""}` : order.place}
-                    {several && ` · ${list ? said(list) : t("shopGoods")}`}
+                    {several && list && ` · ${said(list)}`}
                   </span>
                 </>
               )}

@@ -121,6 +121,12 @@ export async function servePhoto(req: Request, env: Env, ctx: ExecutionContext |
 export const issuePhotoKey = (id: string, small: boolean): string => `issue/${id}${small ? "/s" : ""}`;
 /** 定制 (T83): what someone wants made, and what the two of them send each other on it. Only they see these (worker.ts customPicture). */
 export const customPhotoKey = (id: string, small: boolean): string => `custom/${id}${small ? "/s" : ""}`;
+/** 留言里的图 (T162): what a buyer and the shop send each other on an order, for the two of them alone (worker.ts talkPicture). */
+export const talkPhotoKey = (id: string, small: boolean): string => `talk/${id}${small ? "/s" : ""}`;
+/** …and these are over with. (What one day's round can't get to goes by itself.) */
+export async function dropTalkPhotos(env: Env, ids: readonly string[]): Promise<void> {
+  await Promise.all(ids.slice(0, 100).flatMap((id) => [env.PHOTOS.delete(talkPhotoKey(id, false)), env.PHOTOS.delete(talkPhotoKey(id, true))]));
+}
 /** Called only after checking the order and its submitted problem. Bypass the public cache even for legacy pictures. */
 export const serveIssuePhoto = (env: Env, id: string, small: boolean, legacy: boolean): Promise<Response> => servePrivate(env, (legacy ? photoKey : issuePhotoKey)(id, small));
 

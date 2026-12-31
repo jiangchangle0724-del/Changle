@@ -6,7 +6,7 @@ import { haptic, sfx } from "../lib/sfx";
 import type { Mood } from "../online/table/mood";
 import { SEAT_COLORS, type Hat } from "../shared/looks";
 import { type Ctx, guestPics, inks, load, mix, pen, person } from "./posterKit";
-import { drinking, heading, others, performance, played, scan, stories } from "./recapWords";
+import { drinking, heading, others, performance, picked, played, scan, stories } from "./recapWords";
 import { GAME_BY_ID, type GameId } from "./registry";
 
 export { fitName } from "./posterKit";
@@ -15,12 +15,12 @@ export { fitName } from "./posterKit";
 export type Score = { name: string; count: number; c?: number; h?: Hat };
 type Quote = { zh: string; en: string };
 
-/** What everyone paid with: a drink, the table's own penalty (`true`), or a finger for each thing they have done. */
-type Paid = boolean | "stories";
+/** What everyone paid with: a drink, the table's own penalty (`true`), a finger for each thing they have done, or being picked by the wheel. */
+type Paid = boolean | "stories" | "picked";
 
 /** Everyone by what they paid, the most first, with their place and what it is called. */
 export function rankRecap<S extends Score>(scores: readonly S[], custom: Paid) {
-  const titles = custom === "stories" ? stories : custom ? performance : drinking;
+  const titles = custom === "stories" ? stories : custom === "picked" ? picked : custom ? performance : drinking;
   const sorted = [...scores].sort((a, b) => b.count - a.count);
   let place = 0;
   return sorted.map((s, i) => {

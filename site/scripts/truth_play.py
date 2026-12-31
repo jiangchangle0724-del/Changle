@@ -67,10 +67,14 @@ def close(pg):
 
 
 def heat(pg, h):
-    """1 温和, 2 辣, 3 特辣"""
-    setup(pg)
+    """1 温和, 2 辣, 3 特辣: the keys over the table (the first time on a phone 特辣 asks whether everyone is an adult)"""
     pg.locator(".td-heat button").nth(h - 1).click()
-    close(pg)
+    pg.wait_for_timeout(250)
+    if h == 3 and pg.locator(".td-grown-done").count():
+        pg.locator(".td-grown-done button").last.click()
+        pg.wait_for_selector(".td-grown-done", state="detached")
+    pg.wait_for_selector(f'.td-heat[data-heat="{h}"]')
+    pg.wait_for_timeout(100)
 
 
 def more(pg, name):

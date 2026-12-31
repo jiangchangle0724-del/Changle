@@ -4,7 +4,7 @@
 
 | 卡 | 做什么 | 来自 | 状态 |
 | --- | --- | --- | --- |
-| [M1](M1-playthrough.md) | 每个一部手机的游戏在 CI 里自动玩几轮：手机尺寸上查报错和布局 | 12-17 OpenGame | 卡写好了，等 Codex 额度（12-26 恢复）再发 |
+| [M1](M1-playthrough.md) | 每个一部手机的游戏在 CI 里自动玩几轮：手机尺寸上查报错和布局 | 12-17 OpenGame | 收起了：12-24 起有 `site/scripts/autopilot/`，不用再发 |
 
 发给 Codex（GPT-6.3 Astra，Ultra 档），一次一张：
 

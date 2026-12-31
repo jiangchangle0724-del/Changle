@@ -194,8 +194,9 @@ const GIVE_UP_MS = 6000;
 const GIVE_UP_AD_MS = 45_000;
 /** Going straight on with its sound up: no time passing for this long is an ad, muted till it's over. */
 const AD_MS = 700;
-/** A start asked for and nothing seen: this browser wants a tap. */
+/** A start asked for and nothing seen: this browser wants a tap. (Stopped again as its sound came on: sooner said) */
 const BLOCKED_MS = 2500;
+const STOPPED_MS = 900;
 /**
  * Straight on with its sound up, and nothing seen for this long: once more, muted till its picture moves, as the night's
  * first song starts (a browser that lets this player play may still not have that; or the network's slow). Twice, or
@@ -768,6 +769,13 @@ export class Tube {
     }
   }
 
+  /** This page was tapped (any browser but Safari lets its videos play with sound from then on): the one that waited for it starts. */
+  again() {
+    if (this.gone || this.step !== "tap" || !this.going || tapFirst()) return;
+    this.armed = true;
+    this.start();
+  }
+
   /** The song is heard. */
   private heard(t: number, now: number) {
     this.learn(t, now);
@@ -933,6 +941,8 @@ export class Tube {
         // asked, and nothing: the browser won't start it by itself (a slow network gets longer)
         if (this.step !== "start") return;
         if (this.loudStart && age > LOUD_MS && st !== BUFFERING) return this.quieter();
+        // (its sound came on, and the browser stopped it there: the night's first, nobody having touched the page)
+        if (!this.proved && !this.loudStart && st === PAUSED && age > STOPPED_MS) return this.blocked();
         if ((age > BLOCKED_MS && st !== BUFFERING && !this.loudStart) || age > 20_000) this.blocked();
         return;
       }

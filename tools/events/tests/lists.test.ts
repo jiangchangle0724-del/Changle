@@ -54,10 +54,10 @@ const READ: Record<string, string[]> = {
     "2026-12-23T10:30 → 2026-12-23T11:00 | Adult Sensory Storytime | City of Langley Library, 20399 Douglas Crescent, Langley |  | free",
   ],
   surrey: [
-    "2026-12-23 | Celebrate A Life | South Surrey, Surrey",
-    "2026-12-23 | Jack and the Beanstalk | Whalley and City Centre, Surrey",
-    "2026-12-25 | Game Night at Skating at Civic Plaza | Surrey Civic Plaza, 13450 104 Avenue, Surrey",
     "2026-12-26 | Game Night at Skating at Civic Plaza | Surrey Civic Plaza, 13450 104 Avenue, Surrey",
+    "2026-12-26 | Jack and the Beanstalk | Whalley and City Centre, Surrey",
+    "2026-12-31 | New Years Eve Family Disco | Cloverdale, Surrey",
+    "2026-12-31 | The Cheesecake Burlesque Revue | Surrey Civic Theatres, Surrey",
   ],
   "new-westminster": [
     "2026-11-27 → 2027-02-08 | Bright in the Park | New Westminster",

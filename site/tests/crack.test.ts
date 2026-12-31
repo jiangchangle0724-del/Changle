@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { DARES, dealer, JOKES } from "../src/data/crack";
 import { calibration, laughJudge, seated, sitters, type Crack, type Face } from "../src/party/crack/judge";
-import { CALM_MS, Sitting } from "../src/party/crack/sitting";
+import { CALM_MS, GRIN_MS, Sitting } from "../src/party/crack/sitting";
 import { afterDuel, awards, AWAY_MS, callers, DECK, LEAD_MS, LINE_MS, LONGEST, seatTwo, STONE, VOTE_MS, type Chair } from "../src/shared/crack/rules";
 import { freshRoom, RoomEngine } from "../src/shared/engine/room";
 import type { Action, CrackView, PenaltyEvent, RoomEvent } from "../src/shared/protocol";
@@ -98,6 +98,37 @@ test("a whole sitting: the chairs, three seconds, then one laughs; not a laugh a
   run(3000, {}, {});
   run(1000, LAUGHING, {});
   assert.deepEqual(said, [1, 0]);
+});
+
+test("a laugh isn't somebody's face at rest: the three seconds wait for it to pass; a slow phone needs no longer", () => {
+  const s = new Sitting(1);
+  const said: string[] = [];
+  s.onReady = () => (said.push("ready"), s.arm());
+  s.onCrack = (_, c) => void said.push(c.why);
+  let t = 0;
+  const run = (ms: number, f: Partial<Face> | null, step = 42) => {
+    for (const end = t + ms; t < end; t += step) s.feed(f ? [face(f)] : [], t);
+  };
+  run(300, {});
+  s.learn();
+  run(CALM_MS + 2000, LAUGHING);
+  assert.ok(s.laughing && !s.known && s.heads.current[0].hiding === "grin", "told to stop first");
+  run(CALM_MS + 100, {});
+  assert.deepEqual(said, ["ready"]);
+  assert.equal(s.heads.current[0].hiding, null);
+  run(1000, LAUGHING);
+  assert.deepEqual(said, ["ready", "laugh"], "and caught the moment it comes back");
+  // a mouth that turns up by nature is no laugh, and somebody who never stops is taken as they are
+  s.learn();
+  run(CALM_MS + 100, { smile: 0.6 });
+  assert.equal(said.filter((x) => x === "ready").length, 2);
+  s.learn();
+  run(GRIN_MS + CALM_MS + 200, LAUGHING);
+  assert.equal(said.filter((x) => x === "ready").length, 3);
+  // two looks a second: eight of them
+  s.learn();
+  run(4400, {}, 500);
+  assert.equal(said.filter((x) => x === "ready").length, 4);
 });
 
 test("the prompts: enough of them, no two alike, nobody's looks and no hands on anybody", () => {

@@ -8,11 +8,11 @@ import { Art } from "../../ui/Art";
 import { useRoom } from "../RoomContext";
 import { Sitter } from "../table/Sitter";
 import { lastFire, warmFire } from "./Fireworks";
-import { SAYS, tonight } from "./says";
+import { placeCard, SAYS, tonight } from "./says";
 import "./fire-sheet.css";
 
 /**
- * 放烟花: who for, then what for; the second tap sets them off. Or the other way round: 生日快乐 with nobody
+ * 庆祝: who for, then what for; the second tap starts it, on every screen. Or the other way round: 生日快乐 with nobody
  * chosen asks whose it is, and that tap does. `to`: whoever it opened from, null for everyone.
  */
 export function FireSheet({ to, onClose }: { to: string | null | undefined; onClose: () => void }) {
@@ -58,7 +58,7 @@ export function FireSheet({ to, onClose }: { to: string | null | undefined; onCl
   };
   const ask = whose && !who && !wait;
   return (
-    <Sheet open={open} onClose={onClose} title={ask ? (zh ? "谁过生日？" : "Whose birthday?") : zh ? "放烟花" : "Fireworks"}>
+    <Sheet open={open} onClose={onClose} title={ask ? (zh ? "谁过生日？" : "Whose birthday?") : zh ? "庆祝一下" : "Celebrate"}>
       <div className="fire-pick" data-ask={ask || undefined}>
         <div className="fire-who" ref={row} role={ask ? "group" : "radiogroup"} aria-label={ask ? (zh ? "谁过生日" : "Whose birthday") : zh ? "给谁" : "For whom"}>
           {!ask && (
@@ -86,6 +86,7 @@ export function FireSheet({ to, onClose }: { to: string | null | undefined; onCl
         <div className="fire-says">
           {tonight(who !== null).map((say) => (
             <button key={say} type="button" className="fire-say" disabled={wait > 0} aria-pressed={asks(say) ? ask : undefined} onClick={() => choose(say)}>
+              <img className="fire-card" src={placeCard(say)} alt="" width={360} height={240} draggable={false} />
               <Art name={SAYS[say].art} />
               <b>{SAYS[say].say[lang]}</b>
               <Tick />
@@ -93,7 +94,7 @@ export function FireSheet({ to, onClose }: { to: string | null | undefined; onCl
           ))}
         </div>
         <p className="hint" role="status">
-          {wait > 0 ? (zh ? `刚放完，${wait} 秒后再来` : `Just had some. Again in ${wait} s`) : ask ? (zh ? "点一下过生日的人，马上就放" : "Tap whoever it is, and off they go") : zh ? "每台手机和电视一起放，人人都能点" : "On every phone and the TV at once. Everyone can tap"}
+          {wait > 0 ? (zh ? `刚庆祝完，${wait} 秒后再来` : `Just had one. Again in ${wait} s`) : ask ? (zh ? "点一下过生日的人，马上开始" : "Tap whoever it is, and it begins") : zh ? "电视和每台手机一起来，人人都能扔" : "On the TV and every phone at once. Everyone can throw"}
         </p>
       </div>
     </Sheet>

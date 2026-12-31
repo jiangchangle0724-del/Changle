@@ -22,6 +22,16 @@ export const performance = {
   zero: { zh: "全身而退", en: "Got away clean" },
 };
 
+/** 命运转盘's own end of the night, where what's counted is how often the wheel picked them */
+export const picked = {
+  podium: [
+    { zh: "天选之人", en: "The Chosen One" },
+    { zh: "转盘的老熟人", en: "The wheel's regular" },
+    { zh: "也没躲过", en: "Didn't get away" },
+  ],
+  zero: { zh: "今晚的锦鲤", en: "Luckiest tonight" },
+};
+
 /** 我从来没有's 全家版, where what's counted is the fingers folded, for things they have done */
 export const stories = {
   podium: [

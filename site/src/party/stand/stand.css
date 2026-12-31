@@ -1,0 +1,351 @@
+/*
+ * People on stands (Stand.tsx, docs/ART.md: stand): what 接头暗号, 端稳了, 接得上, 追着镜头跑, 顶住了 and 憋住别笑 are
+ * waited for on, on phones and on the big screen. Everything in a stand is a share of its width (cqi), so one stand is
+ * the same picture at any size: a unit of the drum (its radius is 2) is 22.22 of them.
+ */
+.stand {
+  --team: var(--gel);
+  position: relative;
+  flex: none;
+  width: var(--stand, 100%);
+  margin: 0;
+  container-type: inline-size;
+  text-align: center;
+}
+.stand-name {
+  position: relative;
+  z-index: 3;
+  margin: 0;
+  color: color-mix(in oklab, var(--team) 86%, var(--color-text));
+  font: 900 max(var(--text-md), 8.4cqi) / 1.2 var(--font-display);
+  text-shadow: 0 0 0.6em color-mix(in oklab, var(--team) 80%, transparent);
+}
+.stand-box {
+  position: relative;
+  /* (a second row needs more air, on every stand beside it too) */
+  height: calc(var(--box, 72) * 1cqi);
+  isolation: isolate;
+}
+.stand-drum {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: -1;
+  isolation: isolate;
+}
+.stand-drum > img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+/* the team's colour, laid into the pale top: the light on it stays */
+.stand-drum > i {
+  position: absolute;
+  inset: 0;
+  background: var(--team);
+  mix-blend-mode: multiply;
+  -webkit-mask: url("/art/v1/stand/round-top.webp") 0 0 / 100% 100% no-repeat;
+  mask: url("/art/v1/stand/round-top.webp") 0 0 / 100% 100% no-repeat;
+}
+.stand-beam {
+  position: absolute;
+  inset: 0 6% 24%;
+  z-index: -2;
+  background: linear-gradient(to bottom, transparent, color-mix(in oklab, var(--team) 34%, transparent) 88%, transparent);
+  clip-path: polygon(34% 0, 66% 0, 100% 100%, 0 100%);
+  opacity: 0.75;
+}
+.stand[data-dark] .stand-drum,
+.stand[data-dark] .stand-who {
+  filter: brightness(0.5) saturate(0.7);
+}
+.stand[data-dark] .stand-beam {
+  opacity: 0;
+}
+.stand ul {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* somebody's feet are at 86.7% of their picture, on the drum at --x across and --y back */
+.stand li {
+  position: absolute;
+  left: calc(50cqi + 22.22cqi * var(--x));
+  bottom: calc((29.55 + 10.09 * var(--y) - 6.33 * var(--s)) * 1cqi);
+  width: calc(47.56cqi * var(--s));
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+}
+.stand li > button {
+  position: absolute;
+  inset: 0 18%;
+  display: block;
+  border-radius: var(--r-panel);
+}
+.stand li > button > .stand-who {
+  position: absolute;
+  inset: 0 -28.1%;
+}
+.stand-who {
+  position: absolute;
+  inset: 0;
+  transition: filter var(--dur-enter);
+}
+.stand-who::before {
+  content: "";
+  position: absolute;
+  inset: 80% 20% 7%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--color-bg) 62%, transparent), transparent);
+}
+.stand-tag {
+  position: absolute;
+  left: 50%;
+  top: 91%;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  /* (as far as the next one's) */
+  max-width: max(calc(27cqi * var(--w)), 4em);
+  padding: 0.16em 0.6em 0.2em;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-bg) 74%, transparent);
+  color: var(--color-text);
+  font-size: max(var(--text-xs), 5.2cqi);
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.stand-tag b {
+  overflow: hidden;
+  font-weight: inherit;
+  text-overflow: ellipsis;
+}
+.stand-tag svg {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+}
+.stand li[data-back] .stand-tag {
+  top: auto;
+  bottom: 94%;
+}
+/* (a long row: every other name a step further off, and all of them get twice the room) */
+.stand ul:has([data-off]) .stand-tag {
+  max-width: calc(40cqi * var(--w));
+}
+.stand li[data-off] .stand-tag {
+  translate: 0 104%;
+}
+.stand li[data-back][data-off] .stand-tag {
+  translate: 0 -104%;
+}
+.stand li[data-me] .stand-tag {
+  background: var(--color-text);
+  color: var(--color-bg);
+}
+.stand-join {
+  position: relative;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  margin-top: calc(-1 * var(--space-1));
+  padding: 0 var(--space-4);
+  border-radius: var(--r-pill);
+  color: color-mix(in oklab, var(--team) 80%, var(--color-text));
+  font-size: var(--text-sm);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ side by side, under the game's toy */
+.stands {
+  --n: 2;
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 200px;
+  /* from one edge of the screen to the other */
+  margin-inline: calc(-1 * var(--gutter));
+  container-type: size;
+}
+.stands:has(.stand:only-child) {
+  --n: 1;
+}
+.stands-row {
+  /* as wide as there is room for beside each other, and no taller than the scene */
+  --stand: min(51cqw, 76cqh);
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: center;
+  /* (in the middle of the scene when the toy has no room over it) */
+  margin-block: auto;
+}
+.stands-row:has(> .stand:only-child) {
+  --stand: min(94cqw, 104cqh, 460px);
+}
+.stand:has(li[data-back]),
+.stands-row:has(li[data-back]) {
+  --box: 84;
+}
+/* three or four teams: two and two */
+.stands-row:has(> .stand:nth-child(3)) {
+  --stand: min(50cqw, 50cqh);
+  flex-wrap: wrap;
+  width: calc(2.05 * var(--stand));
+}
+.stands-hero {
+  position: relative;
+  flex: 1 1 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  width: 100%;
+  min-height: 0;
+  place-items: center;
+}
+.stands-hero > img {
+  width: auto;
+  max-width: 62cqw;
+  height: 100%;
+  max-height: 240px;
+  min-height: 0;
+  object-fit: contain;
+}
+/* (no room for it: the people are what the screen is for) */
+@container (max-height: 300px) {
+  .stands-hero:not(:has(video, [role="status"])) {
+    display: none;
+  }
+}
+/* over one stand it needs a share of the height; a crowd gets that instead */
+@container (min-height: 300.1px) {
+  .stands-hero + .stands-row:has(> .stand:only-child) {
+    --stand: min(94cqw, 72cqh, 460px);
+  }
+}
+
+/* the big screen: nothing smaller than 22px of its stage */
+.tvx .stand-tag {
+  font-size: max(24px, 5.4cqi);
+}
+
+/* ------------------------------------------------------------------ a game's first screen at a table: one page of it */
+.stand-lobby {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--space-3);
+  text-align: center;
+}
+.stand-lobby > h2 {
+  margin: 0;
+  font: 900 var(--text-xl) / 1.3 var(--font-display);
+  text-wrap: balance;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+/* on one phone: what it is, in a sentence over the scene, and how to change sides under it */
+.stand-line {
+  max-width: 24em;
+  margin: 0 auto;
+  color: var(--color-text-2);
+  line-height: var(--leading);
+  text-wrap: balance;
+}
+.stand-teaming {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  text-align: start;
+}
+.stand-mix {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-surface) 82%, transparent);
+  color: var(--color-text);
+  font-weight: 700;
+}
+.stand-foot {
+  display: grid;
+  flex: none;
+  gap: var(--space-3);
+}
+.stand-foot > .stand-two {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.stand-foot > .stand-two:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* (over the reactions, 64px of them, with a page longer than the screen behind it) */
+.stand-foot[data-follow="no"] {
+  position: sticky;
+  bottom: calc(var(--safe-bottom) + 64px);
+  z-index: 4;
+  padding-block: var(--space-3) var(--space-1);
+  background: linear-gradient(to top, var(--color-bg) 82%, transparent);
+}
+
+/* the smallest phones: the button matters more than the scene */
+@media (max-height: 640px) {
+  .stands {
+    min-height: 164px;
+  }
+}
+
+/* a phone on its side: the scene has the left of the screen (landscape.css), all of its height */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .stand-lobby {
+    justify-content: center;
+  }
+  .stands.side-picture {
+    gap: 0;
+  }
+  .stand-foot[data-follow="no"] {
+    bottom: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .stand li {
+    animation: stand-up var(--dur-emphasis) var(--ease-pop) calc(var(--i) * 45ms) backwards;
+  }
+  .stands-hero > img {
+    animation: stand-float 4.6s ease-in-out infinite;
+  }
+}
+@keyframes stand-up {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -26%);
+  }
+}
+@keyframes stand-float {
+  50% {
+    transform: translateY(-3.5%);
+  }
+}

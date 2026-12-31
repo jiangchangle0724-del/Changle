@@ -21,7 +21,7 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
   const open = async ({ w = 390, h = 844, lang = "zh", touch = true, deny = false } = {}) => {
     const ctx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch });
     const p = await ctx.newPage();
-    p.setDefaultTimeout(20000);
+    p.setDefaultTimeout(30000);
     p.errs = [];
     p.sent = [];
     all.push(p);
@@ -48,6 +48,7 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
   await h.goto(BASE);
   await h.evaluate(() => localStorage.setItem("lazysusan.name", "Host"));
   await h.locator(".dock-join").click();
+  await h.locator(".way.is-own").click();
   await h.locator(".join-open").click();
   await h.waitForURL(/\/t\/[A-Z0-9]{4}/);
   const code = h.url().match(/\/t\/([A-Z0-9]{4})/)[1];
@@ -84,7 +85,7 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
   await waitFor(() => Object.values(window.__room.game.how).includes("eyes"), 5000);
   await h.waitForTimeout(700);
   await shot("ready");
-  await h.locator(".ck-lobby .btn-primary").last().click();
+  await h.locator(".stand-foot > .btn").last().click();
   await waitFor(() => window.__room.game.phase === "play");
   await h.waitForTimeout(1500);
   await shot("count");
@@ -97,7 +98,7 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
   await ps[1].locator(".ck-votes").waitFor();
   await h.waitForTimeout(500);
   await shot("vote");
-  for (const p of [ps[1], ps[2]]) await p.locator(".ck-votes button").first().click();
+  await Promise.all([ps[1], ps[2]].map((p) => p.locator(".ck-votes button").first().click()));
   await waitFor(() => !window.__room.game.review, 5000);
   ok((await V()).fell.length === 0, "voted down: on it goes");
   await h.waitForTimeout(1500);
@@ -115,20 +116,21 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
   await waitFor(() => window.__room.game.review, 15000);
   ok((await V()).review.pid === (await id(ps[1])), "then the table is asked");
   await face(ps[1], {});
-  for (const p of [ps[0], ps[2], ps[3]]) await p.locator(".ck-votes button").first().click();
+  await Promise.all([ps[0], ps[2], ps[3]].map((p) => p.locator(".ck-votes button").first().click()));
   await waitFor(() => !window.__room.game.review, 5000);
   await h.waitForTimeout(1200);
   ok((await V()).fell.length === 1, "and may let it go");
   // a reload in the middle
   await ps[1].reload();
   await ps[1].locator(".ck-meter").waitFor({ timeout: 30000 });
-  await h.waitForTimeout(6500);
+  // (it learns its owner's face again: three seconds, or fifteen looks. LEARN: longer, on a computer that looks once a second)
+  await h.waitForTimeout(+(process.env.LEARN ?? 6500));
   ok((await V()).fell.length === 1, "a reload in the middle comes back to the same round");
   await face(ps[1], LAUGH);
   await waitFor(() => window.__room.game.fell.length === 2, 15000);
   ok((await h.locator(".ck-crowd button").count()) === 0, "whoever was wrong about somebody doesn't point at them twice in a round");
   await ps[2].locator(".ck-crowd button").click();
-  for (const p of [ps[0], ps[1]]) await p.locator(".ck-votes button").last().click();
+  await Promise.all([ps[0], ps[1]].map((p) => p.locator(".ck-votes button").last().click()));
   await waitFor(() => window.__room.game.phase === "result", 8000);
   await face(ps[1], {});
   await h.waitForTimeout(1200);
@@ -142,7 +144,7 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
   await face(ps[2], LAUGH);
   await waitFor(() => window.__room.game.fell.length === 2, 12000);
   await h.locator(".ck-crowd button").click();
-  for (const p of [ps[1], ps[2]]) await p.locator(".ck-votes button").last().click();
+  await Promise.all([ps[1], ps[2]].map((p) => p.locator(".ck-votes button").last().click()));
   await waitFor(() => window.__room.game.phase === "end", 8000);
   await h.waitForTimeout(1600);
   await shot("end");

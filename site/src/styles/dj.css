@@ -21,7 +21,6 @@
   --spin: 0deg;
   position: absolute;
   inset: 0;
-  overflow: hidden;
   background: #07040c;
   color: var(--moon);
 }
@@ -66,10 +65,12 @@
   --flash-k: 1.3;
 }
 
+/* (a screen of another shape than the video's, an iPad: the sky, the lamps and the floor go on to its edges, past the
+   stage's: tv/stageOf.ts) */
 .dj-sky,
 .dj-sky::after {
   position: absolute;
-  inset: 0;
+  inset: calc(-1 * var(--out-y, 0px)) calc(-1 * var(--out-x, 0px));
   pointer-events: none;
 }
 .dj-sky {
@@ -99,7 +100,7 @@
 /* moving heads up in the rig: they sweep slowly and flare with the kick */
 .dj-beams {
   position: absolute;
-  inset: 0;
+  inset: calc(-1 * var(--out-y, 0px)) calc(-1 * var(--out-x, 0px)) 0;
   pointer-events: none;
 }
 .dj-beams span {
@@ -137,9 +138,9 @@
    is the sky's). The speaker test page still tips a plane back in 3D (.dj-plane, below). */
 .dj-grid {
   position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 100%;
+  left: calc(-1 * var(--out-x, 0px));
+  bottom: calc(-1 * var(--out-y, 0px));
+  width: calc(100% + 2 * var(--out-x, 0px));
   height: 69px;
   pointer-events: none;
 }
@@ -166,10 +167,10 @@
 
 .dj-flash {
   position: absolute;
-  left: 0;
-  top: 0;
-  width: 50%;
-  height: 50%;
+  left: calc(-1 * var(--out-x, 0px));
+  top: calc(-1 * var(--out-y, 0px));
+  width: calc(50% + var(--out-x, 0px));
+  height: calc(50% + var(--out-y, 0px));
   transform: scale(2);
   transform-origin: 0 0;
   z-index: 15;
@@ -535,7 +536,7 @@
 /* the dancer, on the left all night: only her, no card and no words (Steve on Nov 14) */
 .dj-coach {
   position: absolute;
-  top: 120px;
+  top: calc(120px + var(--out-y, 0px));
   left: 8px;
   /* (behind the floor's dancers when she walks the stage) */
   z-index: 3;
@@ -548,7 +549,7 @@
 .dj-coach.is-over {
   z-index: 41;
   top: auto;
-  bottom: 0;
+  bottom: calc(-1 * var(--out-y, 0px));
   left: 0;
   transform: scale(0.8);
   transform-origin: left bottom;
@@ -580,6 +581,22 @@
   display: block;
   width: 100% !important;
   height: 100% !important;
+}
+/* where the film can't be played (DancerLoop.tsx): a picture as high as her place, wider than it, in a pool of light */
+.dj-coach-loop {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: auto;
+  max-width: none;
+  height: 100%;
+  translate: -50% 0;
+  opacity: 0;
+  background: radial-gradient(46% 7% at 50% 90%, color-mix(in oklab, var(--gel) 34%, transparent), transparent);
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+.dj-coach-loop.is-here {
+  opacity: 1;
 }
 .dj-coach-svg.is-off {
   visibility: hidden;

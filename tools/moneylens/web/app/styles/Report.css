@@ -9,18 +9,24 @@
 .glance-bars { display: block; width: 100%; height: 100%; }
 .glance-slot { fill: transparent; }
 .is-at > .glance-slot { fill: var(--color-raised); }
-.glance-in { fill: color-mix(in oklab, var(--success-ink) 26%, var(--color-paper)); }
-.glance-out { fill: var(--cobalt); }
+.glance-in { fill: color-mix(in oklab, var(--gel-mint) 52%, var(--color-paper)); }
+.glance-out { fill: color-mix(in oklab, var(--gel-blue) 80%, var(--cobalt)); }
 .is-dim > :is(.glance-in, .glance-out) { opacity: 0.5; }
 .glance-day { fill: var(--color-text-2); font-size: var(--text-xs); font-weight: 600; font-variant-numeric: tabular-nums; }
 .is-at > .glance-day { fill: var(--color-text); }
 .glance-facts { align-content: center; min-height: calc(var(--space-12) * 2); margin: var(--space-2) 0 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; line-height: 1.6; }
 .glance-facts > .btn { min-height: var(--tap-crowded); }
 
+/* (the year told in petals, beside the year chosen) */
+.report-story { flex: none; }
+.report-story .glyph { width: var(--icon-sm); height: var(--icon-sm); }
+@media (max-width: 480px) { .report-story { flex: 1 1 100%; } }
+@media print { .report-story { display: none; } }
+
 /* a category's year: its months as small bars under its name; pressed, its months in figures */
 .year-bars { grid-area: bar; display: block; width: 100%; height: var(--space-6); }
 .year-slot { fill: var(--color-line); }
-.year-bar { fill: currentColor; }
+.year-bar { fill: var(--petal, currentColor); }
 .year-line > .chevron { transition: rotate var(--dur-enter) var(--ease-out); }
 .year-line[aria-expanded="false"] > .chevron { rotate: 90deg; }
 .year-line[aria-expanded="true"] > .chevron { rotate: -90deg; }

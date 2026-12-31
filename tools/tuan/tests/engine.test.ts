@@ -680,7 +680,7 @@ describe("filling cases", () => {
 
 describe("T44 · a weighed quote", () => {
   it("estimates five 100 g units at the current price", async () => {
-    const { labelAt } = await import("../src/engine/label");
+    const { labelAt } = await import("../src/engine/quote");
     const good = { unit: "g" as const, price: 400, sale: { from: 1, until: 3, price: 300 } };
     expect(labelAt(good, 2, "zh").estimate(5000)).toBe("$3 / 100 克，500 克预估 $15");
     expect(labelAt(good, 2, "en").estimate(5000)).toBe("$3 / 100 g, 500 g estimated at $15");
@@ -778,7 +778,7 @@ describe("the mail that tells the merchant", () => {
     const booked = { ...order(5), slotAt: vancouverTime("2026-12-05", 11, 0), slotEnd: vancouverTime("2026-12-05", 11, 30) };
     const told = ordersNotice(book(), [booked], 1, 1).text;
     expect(told).toContain("第 5 位 买家5：五常大米 10kg ×2，$76.00，自提 温哥华西区，约 12月5日 周六 11:00–11:30");
-    expect(told).toContain("pickup at 温哥华西区, booked Sat Dec 5, 11:00–11:30");
+    expect(told).toContain("pickup at 温哥华西区, booked Sat Dec 5, 11–11:30 am");
   });
 
   it("shortens long orders, and never passes the door's limits", () => {

@@ -4,7 +4,9 @@
 import "../i18n-talk";
 import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { fetched } from "../again";
 import { ApiFail } from "../api";
+import { useHalfway } from "../halfway";
 import { saidAt, t } from "../i18n";
 import { IconClose, IconPhoto, svg } from "./common";
 import { PhotoRow } from "./Reviews";
@@ -22,7 +24,7 @@ export interface Ready {
 let picked = 0;
 /** Pictures off the phone made ready, one after another (a phone hasn't the memory for six at once); the ones that won't open are left out, and counted. */
 export async function readyAll(files: readonly File[], each: (one: Ready) => void): Promise<number> {
-  const { readyPhoto } = await import("./photos");
+  const { readyPhoto } = await fetched(() => import("./photos"));
   let bad = 0;
   for (const file of files) {
     try {
@@ -90,7 +92,7 @@ export function ChatList({ notes, mine, theirs, empty, image, seen = false, had 
         return (
           // (by its place: one on its way and the same one there are one)
           <li key={at} class={own ? "talk-note talk-mine" : "talk-note"} data-going={note.going ? "" : undefined} data-new={at >= had ? "" : undefined}>
-            {image && note.photos && <PhotoRow photos={note.photos} name={t("talkPics")} image={image} />}
+            {image && note.photos && <PhotoRow photos={note.photos} name={own ? t("talkMine") : theirs} title={t("talkPics")} image={image} />}
             {note.words && (
               <p class={note.aside ? "talk-words hint" : "talk-words"} translate={false}>
                 {note.words}
@@ -108,15 +110,17 @@ export function ChatList({ notes, mine, theirs, empty, image, seen = false, had 
   );
 }
 
-/** The field to write one, and its button. `photos`: pictures may go with it, so many at a time; `lines`: what's said most, each a tap to send. */
-export function ChatBox({ most, send, photos, lines = [], onLine }: {
+/** The field to write one, and its button. `photos`: pictures may go with it, so many at a time (`first`: picked already, on the page it's opened from); `lines`: what's said most, each a tap to send. */
+export function ChatBox({ of, most, send, photos, lines = [], onLine }: {
+  /** whose words these are, kept under it till they're sent (halfway.ts) */
+  of: string;
   most: number;
   send: (note: { words: string; photos: string[] }) => Promise<void>;
-  photos?: { most: number; send: (large: Blob, small: Blob) => Promise<{ id: string }> };
+  photos?: { most: number; first?: readonly File[]; send: (large: Blob, small: Blob, look: string) => Promise<{ id: string }> };
   lines?: readonly { key: string; words: string }[];
   onLine?: (key: string) => Promise<void>;
 }) {
-  const [words, setWords] = useState("");
+  const [words, setWords] = useHalfway(`talk.${of}`, "");
   const [pics, setPics] = useState<Ready[]>([]);
   const [reading, setReading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -138,6 +142,9 @@ export function ChatBox({ most, send, photos, lines = [], onLine }: {
     if (bad) setProblem(t("talkPhotoBad"));
     else if (files.length > room) setProblem(t("talkPhotoMost", { n: photos.most }));
   }
+  useEffect(() => {
+    if (photos?.first?.length) void add([...photos.first]);
+  }, []);
   async function going(work: () => Promise<void>) {
     setBusy(true);
     setProblem(null);
@@ -154,7 +161,7 @@ export function ChatBox({ most, send, photos, lines = [], onLine }: {
     if (busy || reading || (!words.trim() && !pics.length)) return;
     await going(async () => {
       const ids: string[] = [];
-      if (photos) for (const pic of pics) ids.push((await photos.send(pic.large, pic.small)).id);
+      if (photos) for (const pic of pics) ids.push((await photos.send(pic.large, pic.small, pic.url)).id);
       await send({ words: words.trim(), photos: ids });
       setWords("");
       setPics([]);

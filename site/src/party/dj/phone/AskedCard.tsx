@@ -11,37 +11,40 @@ import { Sheet } from "../../../ui/Sheet";
 import { haptic } from "../../../lib/sfx";
 import { Cover } from "../art";
 import { giftTag } from "../deck/words";
-import { singIt, type Ask, type G } from "./ask";
+import { NO_KTV, singIt, type Ask, type G, type NoTube } from "./ask";
+import { IN_PLACE } from "./youtube";
 
 /** how long the card stays if nobody touches it, and once the song's on */
 const STAY_MS = 9000;
 const AIRED_MS = 2600;
 
 /** 我来唱 on or off for a song of theirs: finding its karaoke video, or already theirs to sing. */
-function SingButton({ r, g, zh, big = false }: { r: ReqView; g: G; zh: boolean; big?: boolean }) {
+function SingButton({ r, g, zh, big = false, told }: { r: ReqView; g: G; zh: boolean; big?: boolean; /** what came of it: its KTV version, or why it's the original (null: not theirs to sing any more) */ told?: (how: "ktv" | NoTube | null) => void }) {
   const [busy, setBusy] = useState(false);
-  const [own, setOwn] = useState(false);
+  const [own, setOwn] = useState<NoTube | null>(null);
   const press = () => {
     if (busy) return;
     haptic(12);
     if (r.sing) {
       g("dress", { id: r.id, sing: false });
-      setOwn(false);
+      setOwn(null);
+      told?.(null);
       return;
     }
     setBusy(true);
     void singIt(g, r).then((how) => {
       setBusy(false);
-      setOwn(how === "own");
+      setOwn(how === "ktv" ? null : how);
+      told?.(how);
     });
   };
-  const said = busy ? (zh ? "在找 KTV 版…" : "Finding karaoke…") : r.sing ? (own ? (zh ? "你来唱（原版）" : "You sing (original)") : zh ? "你来唱" : "You sing") : zh ? "我来唱" : "I'll sing";
+  const said = busy ? (zh ? "在找 KTV 版…" : "Finding karaoke…") : r.sing ? (zh ? "你来唱" : "You sing") : zh ? "我来唱" : "I'll sing";
   return (
     <button type="button" className={`djr-act${big ? " is-big" : ""}`} aria-pressed={!!r.sing} onClick={press} disabled={!r.yt && !r.find}>
       {busy ? <Loader2 className="djr-spin" size={20} aria-hidden="true" /> : <Mic size={20} aria-hidden="true" />}
       <span>
         {said}
-        {big && <small>{zh ? "电视出歌词，全场给你喝彩" : "Lyrics on the TV, cheers from the room"}</small>}
+        {big && <small>{own && r.sing ? NO_KTV[own][zh ? "zh" : "en"] : zh ? "电视出歌词，全场给你喝彩" : "Lyrics on the TV, cheers from the room"}</small>}
       </span>
     </button>
   );
@@ -52,6 +55,8 @@ export function AskedCard({ ask, g, zh, gift }: { ask: Ask; g: G; zh: boolean; g
   const n = last ? ask.line.findIndex((r) => r.key === last.key) : -1;
   const r = n >= 0 ? ask.line[n] : null;
   const [held, setHeld] = useState(false);
+  /** 我来唱 pressed here: what came of it */
+  const [sung, setSung] = useState<{ key: string; how: "ktv" | NoTube | null } | null>(null);
   const dismiss = useRef(ask.dismiss);
   dismiss.current = ask.dismiss;
   const key = last?.key ?? null;
@@ -64,12 +69,17 @@ export function AskedCard({ ask, g, zh, gift }: { ask: Ask; g: G; zh: boolean; g
   const p = last.pick;
   const dressed = r && (r.to || r.bday) ? giftTag(r, zh) : null;
   const where = ask.aired ? (zh ? "开始放了" : "It's on") : !r ? (zh ? "正在点…" : "Asking…") : n === 0 ? (zh ? "点上了，下一首就是它" : "It's in: up next") : zh ? `点上了，前面还有 ${n} 首` : `It's in: ${n} ahead of it`;
+  // (KTV 模式: whether it's the KTV version, first)
+  const how = sung && sung.key === last.key ? sung.how : (last.ktv ?? null);
+  const ktv = how === "ktv" ? (zh ? "KTV 版" : "Karaoke") : how ? NO_KTV[how][zh ? "zh" : "en"] : null;
   return (
     <section key={last.key} className="djr-asked" role="status" onPointerDown={() => setHeld(true)}>
       <div className="djr-asked-top">
         <Cover yt={r?.yt ?? p.yt} name={p.t} />
         <span className="djr-asked-text">
           <b>{p.t}</b>
+          {ktv && <span className={how === "ktv" ? "djr-asked-ktv" : "djr-asked-own"}>{ktv}</span>}
+          {p.kept && <span className="djr-asked-own">{IN_PLACE[p.kept][zh ? "zh" : "en"]}</span>}
           <span>{dressed ?? where}</span>
         </span>
         <button type="button" className="djr-asked-x" onClick={ask.dismiss} aria-label={zh ? "收起" : "Close"}>
@@ -79,7 +89,7 @@ export function AskedCard({ ask, g, zh, gift }: { ask: Ask; g: G; zh: boolean; g
       <div className="djr-acts" hidden={ask.aired}>
         {r ? (
           <>
-            <SingButton r={r} g={g} zh={zh} />
+            <SingButton key={r.id} r={r} g={g} zh={zh} told={(x) => setSung({ key: last.key, how: x })} />
             <button type="button" className="djr-act" aria-pressed={!!dressed} onClick={() => gift(r)}>
               <Gift size={20} aria-hidden="true" />
               <span>{zh ? "点给谁" : "Dedicate"}</span>

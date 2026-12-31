@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   look:
-    if: github.event.label.name == 'ios-suibian' && github.event.pull_request.head.repo.full_name == github.repository
+    if: ${{ !github.event.repository.private && (github.event.label.name == 'ios-suibian' && github.event.pull_request.head.repo.full_name == github.repository) }}
     # (the newer arm Macs are few and every chat waits for them; an Intel one comes at once, with the same simulators)
     runs-on: macos-26-intel
     # (a slow one took 24 before the first number)

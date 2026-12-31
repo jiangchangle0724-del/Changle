@@ -93,7 +93,6 @@ def table(tvb, phb, names, tv_zone="America/Vancouver"):
         g.locator(".join-card button[type=submit]").click()
         ok(until(lambda: g.evaluate("() => !!window.__room"), 15000), f"{n} is in")
         phones.append(g)
-    tv.get_by_role("button", name=L("开始派对", "Start the party")).first.click()
     ok(until(lambda: deck(tv).get("grid"), 25000), "the sound's on")
     return tv, phones
 

@@ -2,9 +2,9 @@
 // and nobody hears of a demo shop. Made-up shops and goods only.
 import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
-import { CLOSE_SOON, FILL_TO, OPEN_LATER, SALE_AGAIN, VISITS_KEPT, clearDemoVisits, demoGoods, freshenDemos } from "../src/server/demo";
+import { CLOSE_SOON, FILL_TO, OPEN_LATER, SALE_AGAIN, VISITS_KEPT, clearDemoVisits, freshenDemos } from "../src/server/demo";
 import { ensureSchema } from "../src/server/schema";
-import { opensDue, untoldGifts } from "../src/server/store";
+import { lookGoods, opensDue, untoldGifts } from "../src/server/store";
 
 const DAY = 86_400_000;
 const WEEK = 7 * DAY;
@@ -186,6 +186,7 @@ describe("示例店不过期", () => {
     const gifts = (await untoldGifts(db, now - DAY, 50)).map((one) => one.id);
     expect(gifts).toContain("plain-gift");
     expect(gifts).not.toContain("demo-gift");
-    expect([...(await demoGoods(db, ["demo-1-ending", "plain-1-ending", "nothing"]))]).toEqual(["demo-1-ending"]);
+    const goods = await lookGoods(db, [{ offerId: "demo-1", itemId: "demo-1-ending" }, { offerId: "plain-1", itemId: "plain-1-ending" }], now);
+    expect([...goods.values()].map((one) => [one.itemId, one.shop.demo])).toEqual([["demo-1-ending", true], ["plain-1-ending", undefined]]);
   });
 });

@@ -2,6 +2,7 @@
 // stand-in for the rooms server (tests/rooms): from nothing; from the last one; one that has
 // orders; what the page says when something is wrong; a form half written and come back to; and
 // a small phone.
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { toField, vancouverClock } from "../../src/engine/time.ts";
 import { SESSION } from "../accounts.ts";
@@ -191,7 +192,9 @@ test("a delivery-only group buy can clear its first pickup point, further points
   await expect(field(page, "point-name")).toHaveAttribute("aria-invalid", "true");
   await field(page, "point-address").fill("");
   await nextStep(page);
-  await expect(page.locator(".row-btn").nth(1)).toContainText("自提点 0 个");
+  // (no pickup point: only the areas are counted)
+  await expect(page.locator(".row-btn").nth(1)).toContainText("送货区 3 个");
+  await expect(page.locator(".row-btn").nth(1)).not.toContainText("自提点");
   await page.locator(".dock").getByRole("button", { name: "开始接单" }).click();
   await expect(page).toHaveURL(ID);
   expect((await offerOf(request, ID.exec(page.url())![1])).points).toEqual([]);
@@ -203,13 +206,13 @@ test("a merchant starts a group buy from nothing, and buyers see it as it was wr
   await page.goto("/tuan/my");
   const shop = page.locator(".page-desk", { hasText: name });
   await shop.locator(".tabbar-tab", { hasText: "商品" }).click();
-  await expect(shop.getByText("还没有开过团。")).toBeVisible();
-  await shop.locator(".tabbar-tab", { hasText: "今天" }).click();
+  // (nothing yet: the same ways to sell as on 今天)
   await shop.getByRole("link", { name: "周末卖一批" }).click();
   await expect(page).toHaveURL(new RegExp(`/tuan/my/new/${slug}$`));
   await expect(page.locator(".hero h1")).toHaveText("开一个团");
   await expect(page.locator(".shop-name")).toHaveText(name);
-  await expect(page.getByText("还没有商品。")).toBeVisible();
+  // nothing on it yet: adding something is what the page asks for
+  await expect(page.locator(".btn-primary")).toHaveText(["加商品"]);
   // nothing to start from: this shop has had no group buy
   await expect(page.getByRole("button", { name: /照上一团/ })).toHaveCount(0);
 
@@ -273,7 +276,7 @@ test("a merchant starts a group buy from nothing, and buyers see it as it was wr
   await expect(page.locator(".sheet .problem")).toHaveText("要是 0.5 的整数倍。");
   await field(page, "item-stock").fill("");
   await done(page).click();
-  await expect(row(page, "手切羊肉片")).toContainText("$16.99/lb · 蛋肉 · 一箱 30");
+  await expect(row(page, "手切羊肉片")).toContainText("$16.99 / lb · 蛋肉 · 一箱 30");
 
   // the second: when it closes, and where the goods are picked up or brought; the phone's back
   // button is a step back, the page's address the same
@@ -822,7 +825,7 @@ test("on a shop's page its goods go into the cart from their tiles and the cart 
   // its poster is its shop's
   await merchant.getByRole("button", { name: "生成海报" }).click();
   await expect(merchant.locator("img.poster-img")).toBeVisible({ timeout: 15_000 });
-  await expect(merchant.getByRole("link", { name: "保存图片" })).toHaveAttribute("download", `${name} 海报.png`);
+  await expect(merchant.getByRole("link", { name: "保存图片" })).toHaveAttribute("download", `${name} 海报.jpg`);
   await merchant.keyboard.press("Escape");
   // everything handed over: nothing to get ready
   await request.post(`/tuan/api/my/orders/${(await sheets(request, id)).orders.find((one) => one.pickedAt === null)?.code}`, { headers: as(SESSION.leader), data: { do: "picked", on: true } });
@@ -955,7 +958,7 @@ test("a good's price before: the merchant writes it, buyers see it struck throug
   await again.getByRole("button", { name: "再来一单" }).click();
   await expect(again).toHaveURL(new RegExp(`/tuan/t/${id}$`));
   await expect(again.locator(".bar-brand")).toHaveText("确认订单");
-  await expect(again.locator(".sum-lines li")).toHaveText([/五常大米 10kg\s*× 2\s*\$76\.00/]);
+  await expect(again.locator(".sum-lines li")).toHaveText([/五常大米 10kg\s*×\s2\s*\$76\.00/]);
   await expect(again.locator(".sums-saved")).toHaveText(/−\$14\.00/);
 });
 
@@ -1185,8 +1188,11 @@ test("a good's own page: its price, options and what buyers say; added there it'
   const eggs = (await offerOf(request, id)).items.find((item) => item.name === "土鸡蛋 30 枚")!;
   await expect(buyer.locator(".detail-more .good", { hasText: "土鸡蛋 30 枚" })).toHaveAttribute("href", `/tuan/t/${id}/${eggs.id}`);
   // its link, to send on
-  await buyer.getByRole("button", { name: "复制链接" }).click();
+  await buyer.getByRole("button", { name: "分享" }).click();
+  await buyer.getByRole("dialog", { name: "分享给朋友" }).getByRole("button", { name: "复制链接" }).click();
   expect(await copied(buyer)).toBe(`${baseURL}/tuan/t/${id}/${long.id}`);
+  await buyer.keyboard.press("Escape");
+  await expect(buyer.locator(".sheet")).toHaveCount(0);
   await fits(buyer, "a good's own page");
   // checkout from here; back is the good again
   await buyer.locator(".dock").getByRole("button", { name: "去结算" }).click();
@@ -1227,6 +1233,39 @@ test("prices and stock together: the merchant changes them in one list, what's w
   expect(items.map((item) => [item.name, item.price])).toEqual([["五常大米 10kg", 3600], ["东北珍珠米 15lb", 2250], ["黄小米 2lb", 880], ["土鸡蛋 30 枚", 1250], ["手切羊肉片", 1699]]);
   // (30 there now, whatever's been ordered)
   expect(items[0].left).toBe(30_000);
+});
+
+test("everything up or down together: by so many percent, one part of the shop by another, one typed by hand left as it is", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  const id = await storeOf(request, slug);
+  const page = await phone(browser, { session: SESSION.leader, viewport: { width: 320, height: 640 } });
+  await page.goto(`/tuan/my/t/${id}/edit`);
+  await page.getByRole("button", { name: "一起改价钱和库存" }).click();
+  const [sheet, prices] = [page.locator(".sheet"), page.locator('[name^="bulk-price-"]')];
+  const now = () => prices.evaluateAll((all) => all.map((one) => (one as HTMLInputElement).value));
+  const before = await now();
+  expect(before).toEqual(["38", "22.50", "8.80", "13.50", "16.99"]);
+  const by = (name: string) => sheet.getByRole("button", { name, exact: true });
+  await by("+5%").click();
+  expect(await now()).toEqual(["40", "23.50", "9.20", "14.25", "17.99"]);
+  await expect(sheet.locator(".bulk-row").first()).toContainText("原来 $38.00");
+  await fits(page, "every price up together");
+  expect((await new AxeBuilder({ page }).include(".sheet").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.map((one) => one.id)).toEqual([]);
+  // the same again puts them back; one's own number, down; what's typed by hand stays
+  await by("+5%").click();
+  expect(await now()).toEqual(before);
+  await field(page, "bulk-price-0").fill("39");
+  await by("自己填").click();
+  await field(page, "raise-own").fill("-7");
+  expect(await now()).toEqual(["39", "21", "8.20", "12.50", "15.99"]);
+  // one part of the shop by another
+  await field(page, "raise-part").selectOption("米面");
+  await by("+10%").click();
+  expect(await now()).toEqual(["39", "25", "9.70", "12.50", "15.99"]);
+  await done(page).click();
+  await page.getByRole("button", { name: "保存" }).click();
+  await expect(page).toHaveURL(new RegExp(`/tuan/my/t/${id}$`));
+  expect((await offerOf(request, id)).items.map((item) => item.price)).toEqual([3900, 2500, 970, 1250, 1599]);
 });
 
 test("goods kept on a phone: a heart on a good's page, 我的 lists them as they are now, cheaper ones said so, gone ones cleared", async ({ browser, request }) => {
@@ -1348,6 +1387,8 @@ test("满减 and codes: the merchant sets them in the editor; buyers see the 满
   await buyer.goto(`/tuan/t/${id}`);
   await expect(buyer.locator(".hero .perk-deal strong")).toHaveText("满 $50 减 $5");
   await buyer.getByRole("button", { name: "加一份 五常大米 10kg" }).click();
+  // (on the bar as well, while the goods are being picked)
+  await expect(buyer.locator(".dock-goal")).toHaveText("再买 $12 减 $5");
   await buyer.locator(".dock-cart").click();
   await expect(buyer.locator(".sheet .save-nudge")).toHaveText("再买 $12.00 减 $5.00");
   // 凑单: the goods that fill it, the nearest above first; one tap and it's in

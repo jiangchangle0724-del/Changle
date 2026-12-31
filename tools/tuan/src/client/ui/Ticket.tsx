@@ -8,11 +8,11 @@ import { useEffect, useState } from "preact/hooks";
 import type { MineCard, OrderPage } from "../../api";
 import { BASE } from "../../base";
 import { mapUrl, whereTo } from "../../engine/place";
-import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
+import { fetched } from "../again";
 import { photoUrl } from "../api";
 import { orderGoing } from "../going";
-import { dayText, inWeChat, pickupStage, slotDayWords, t, type Key } from "../i18n";
+import { clockSpan, dayText, inWeChat, type Key, pickupStage, slotDayWords, t } from "../i18n";
 import { Copyable, CopyButton, IconCalendar, IconNext, IconPin, IconTalk, Lines, brandStyle, initial, money, svg } from "./common";
 import { QR_OPTIONS, qrPath } from "./qr";
 import { IconParcel, IconVan } from "./Slip";
@@ -36,7 +36,7 @@ export function StubDay({ day, now }: { day: string; now: number }) {
   );
 }
 
-const span = (slot: NonNullable<Booked>): string => `${clockOf(slot.at)}–${clockOf(slot.end)}`;
+const span = (slot: NonNullable<Booked>): string => clockSpan(slot.at, slot.end);
 
 /** Whose it is: the shop's logo (or its first character) on its color, its name; `end`, at the other end. */
 export function TicketHead({ name, logo, end }: { name: string; logo?: string | null; end?: ComponentChildren }) {
@@ -159,14 +159,16 @@ export function Door({ door, place, soon }: { door: string | undefined; /** what
 
 /**
  * 怎么去、加到日历 (T110), under a ticket still to be used: the map, where its place is an address, and its time on the
- * phone's calendar (WeChat's own browser can't take a calendar file). `children`: another button beside them (订单留言, T144).
- * None of them: nothing.
+ * phone's calendar (WeChat's own browser can't take a calendar file). `bell`: being told as it moves (push.tsx, T159), first.
+ * `children`: another button beside them (订单留言, T144). None of them: nothing.
  */
-export function ThereAndThen({ place, ics, children }: { /** what a map can be asked for; "" for none, or where its 门牌 leads there */ place: string; ics: string | null; children?: ComponentChildren }) {
+export function ThereAndThen({ place, ics, bell, children }: { /** what a map can be asked for; "" for none, or where its 门牌 leads there */ place: string; ics: string | null; bell?: ComponentChildren; children?: ComponentChildren }) {
   const then = ics !== null && !inWeChat();
-  if (!place && !then && !children) return null;
+  const n = [place, then, bell, children].filter(Boolean).length;
+  if (!n) return null;
   return (
-    <div class="book-acts" data-n={[place, then, children].filter(Boolean).length}>
+    <div class="book-acts" data-n={n}>
+      {bell}
       {then && (
         <a class="btn btn-quiet" href={ics}>
           <IconCalendar />
@@ -267,7 +269,7 @@ export function QrCode({ text, label }: { text: string; label: string }) {
   const [drawn, setDrawn] = useState<{ size: number; path: string } | null>(null);
   useEffect(() => {
     let live = true;
-    void import("uqr").then(({ encode }) => {
+    void fetched(() => import("uqr")).then(({ encode }) => {
       if (!live) return;
       const qr = encode(text, QR_OPTIONS);
       setDrawn({ size: qr.size, path: qrPath(qr.data) });

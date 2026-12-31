@@ -12,6 +12,7 @@ import { personColor } from "../lib/people";
 import { track } from "../lib/track";
 import { GameHeader } from "../ui/GameHeader";
 import { RosterChip } from "../ui/RosterChip";
+import { NameFace } from "../party/common";
 import { ScreenHints } from "../ui/ScreenHints";
 import type { GameHeaderProps } from "../ui/types";
 import { useGameRun } from "./GameRun";
@@ -257,7 +258,7 @@ export function GameShell({
             const state = roster.out?.includes(p.id) ? "out" : roster.turn === p.id ? "turn" : "idle";
             return (
               <div role="listitem" key={p.id} data-turn={state === "turn" || undefined}>
-                <RosterChip name={p.name} lang={lang} size="seat" color={personColor(i)} state={state} drinks={dots[p.name] ?? 0} />
+                <RosterChip name={p.name} lang={lang} size="seat" face={<NameFace name={p.name} size={players.length > 6 ? 32 : 36} />} color={personColor(i)} state={state} drinks={dots[p.name] ?? 0} />
               </div>
             );
           })}

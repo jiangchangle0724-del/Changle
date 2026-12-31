@@ -1,5 +1,7 @@
 import { memo, useLayoutEffect, useRef, type CSSProperties } from "react";
 import { AV_COLORS } from "../../account/Avatar";
+import { CHANGED, useFeel } from "../../online/table/feel";
+import { FeltFace, FeltFire, FeltOff, FeltSkin } from "../../online/table/Felt";
 import { UC_ART, type Member } from "./cast";
 import type { Parts, Pose, StageEngine } from "./engine";
 import { Face, type FaceName } from "./Face";
@@ -20,6 +22,9 @@ export type Look = {
   /** no name under them */
   nameless?: boolean;
 };
+
+/** faces that say nothing about the game: a mood they have put on may take their place */
+const AT_EASE: FaceName[] = ["calm", "happy", "think", "sly", "worry", "cool"];
 
 const img = (path: string, className: string) => <img key={path} className={className} src={`${UC_ART}/${path}.webp`} alt="" draggable={false} decoding="async" />;
 
@@ -59,25 +64,34 @@ export const Puppet = memo(function Puppet({
   const uc = look.role === "uc";
   const blank = look.role === "blank";
   const face: FaceName = blank ? "blank" : (look.face ?? "calm");
+  // the mood they have on: all over them until their side is known, and on their face while the game has nothing to say with it
+  const mood = useFeel(who.feel);
+  const feel = blank ? undefined : mood;
+  const turned = feel && CHANGED.includes(feel) ? feel : color;
+  const felt = feel && !look.role && !look.out && AT_EASE.includes(face) && (look.pose ?? "rest") !== "cover";
   const style = { "--c": AV_COLORS[color], "--i": index } as CSSProperties;
   return (
-    <div ref={root} className="uc-p" data-id={id} data-out={look.out || undefined} data-role={look.role ?? undefined} data-pose={look.pose ?? "rest"} style={style}>
+    <div ref={root} className="uc-p" data-id={id} data-out={look.out || undefined} data-role={look.role ?? undefined} data-pose={look.pose ?? "rest"} data-felt={feel} data-felt-face={felt || undefined} style={style}>
       <span ref={shadow} className="uc-p-shadow" />
       <div ref={fig} className="uc-p-fig">
         <div className="uc-p-idle">
           <div className="uc-p-skin">
+            {feel && <FeltFire f={feel} className="uc-felt" />}
             {look.out && img("wear/cage-back", "uc-wear uc-cage")}
-            <img ref={left} className="uc-arm is-left" src={`${UC_ART}/arm/${color}.webp`} alt="" draggable={false} decoding="async" />
-            <img ref={right} className="uc-arm is-right" src={`${UC_ART}/arm/${color}.webp`} alt="" draggable={false} decoding="async" />
+            <img ref={left} className="uc-arm is-left" src={`${UC_ART}/arm/${turned}.webp`} alt="" draggable={false} decoding="async" />
+            <img ref={right} className="uc-arm is-right" src={`${UC_ART}/arm/${turned}.webp`} alt="" draggable={false} decoding="async" />
             {img(`skin/${color}-lit`, "uc-body")}
             <img ref={dim} className="uc-body" src={`${UC_ART}/skin/${color}-dim.webp`} alt="" draggable={false} decoding="async" />
+            {feel && <FeltSkin f={feel} className="uc-felt" />}
             {uc && img("wear/mask", "uc-wear uc-put-on")}
           </div>
           <Face face={face} eyes={eyes} />
+          {feel && felt && <FeltFace f={feel} className="uc-felt" />}
           <div className="uc-p-skin">
             {uc ? img("wear/fedora", "uc-wear uc-put-on") : look.role === "judge" ? img("wear/wig", "uc-wear uc-put-on") : hat && !blank ? img(`wear/${hat}`, "uc-wear uc-hat") : null}
             {look.out && img("wear/cage-front", "uc-wear uc-cage")}
           </div>
+          {feel && <FeltOff f={feel} className="uc-felt" />}
         </div>
       </div>
       {onTap && <button type="button" className="uc-p-hit" data-copy-off onClick={() => onTap(id)} aria-label={tapLabel ? `${who.name}, ${tapLabel}` : who.name} />}

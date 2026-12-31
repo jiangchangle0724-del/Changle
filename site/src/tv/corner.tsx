@@ -80,7 +80,7 @@ export function TvCorner({ room, on, chip = true, gel, sound }: { room: RoomView
   return (
     <>
       {corner && !up && !there && (
-        <button type="button" className="tv-corner" aria-label={zh ? `桌号 ${code}，点开二维码` : `Table ${code}: show the QR code`} onClick={() => setAsked(true)}>
+        <button type="button" className="tv-corner" aria-label={zh ? `${siteHost()} ${code}，这桌的桌号，点开二维码` : `${siteHost()} ${code}, this table: show the QR code`} onClick={() => setAsked(true)}>
           <span className="tv-corner-more" aria-hidden="true">
             <QrCode size={26} strokeWidth={2.4} />
           </span>

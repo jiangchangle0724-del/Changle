@@ -29,8 +29,8 @@ export const soundLate = (x: Pick<Late, "days" | "rate">) => whole(x.days, 1, LA
 /** The day in B.C. a moment falls on, counted from 1970. */
 export const bcDay = (ms: number) => Math.floor((ms - 7 * 3_600_000) / 86_400_000);
 
-/** When what is owed last changed: the last expense recorded, or taken out; 0 when there has been none. */
-export const changedAt = (l: Ledger): number => l.entries.reduce((at, e) => (e.kind === "expense" ? Math.max(at, e.at, e.gone ?? 0) : at), 0);
+/** When what is owed last changed: the last expense recorded, or taken out; 0 when there has been none. (Not for what two people change between them: the rest have waited as long as they had.) */
+export const changedAt = (l: Ledger): number => l.entries.reduce((at, e) => (e.kind === "expense" && !e.offset ? Math.max(at, e.at, e.gone ?? 0) : at), 0);
 
 /** The last day to pay with nothing added; null while it isn't switched on. */
 export const graceDay = (l: Ledger): number | null => (l.late ? bcDay(Math.max(l.late.since, changedAt(l))) + l.late.days : null);

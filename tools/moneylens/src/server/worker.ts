@@ -152,11 +152,17 @@ const PUSH_MAX = 4 + HEAD_MAX + LIMITS.batchBytes;
 const JSON_TYPE = "application/json";
 const BYTES_TYPE = "application/octet-stream";
 
-/** On every answer (SEC-1). The policy is that of an answer with nothing to load: the app's page has its own (`PAGE_POLICY`). */
+/**
+ * On every answer (SEC-1). The policy is that of an answer with nothing to load: the app's page has its own (`PAGE_POLICY`).
+ * A page that opened this one, or that this one opened, has no hold on it (the opener policy); and nothing here asks the
+ * phone for its camera, microphone or place (a picture of a statement comes from the phone's own picker), so nothing can.
+ */
 const HEADERS: Readonly<Record<string, string>> = {
   "Cache-Control": "no-store, no-transform",
   "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Resource-Policy": "same-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), gyroscope=(), accelerometer=(), payment=(), usb=(), serial=(), hid=(), midi=(), browsing-topics=()",
   "Referrer-Policy": "no-referrer",
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
   "X-Content-Type-Options": "nosniff",

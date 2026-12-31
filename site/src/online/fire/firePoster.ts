@@ -21,8 +21,10 @@ const SHORE = 1000;
 export type Kept = { pic: HTMLCanvasElement; water: number };
 
 /** This table's fireworks as a picture: their own sky, over the city, with everyone under it. */
-export async function drawFire({ kept, row, back, one, middle, host, top, year, words, toy: held, crowd, lang }: {
+export async function drawFire({ kept, place, row, back, one, middle, host, top, year, words, toy: held, crowd, lang }: {
   kept: Kept | null;
+  /** the picture of where it was (says.ts), if it wasn't over the city */
+  place?: string;
   /** as they stood on the phone */
   row: SeatView[];
   back: { left: SeatView[]; right: SeatView[] };
@@ -53,7 +55,7 @@ export async function drawFire({ kept, row, back, one, middle, host, top, year, 
     if (s.h && !(s.id === host && TUCKED.includes(s.h))) names.add(`hat-${s.h}`);
   }
   const [city, toy, guests, qr, minis] = await Promise.all([
-    load(`${ART}/tv/city.webp`),
+    load(place ?? `${ART}/tv/city.webp`),
     load(art("hero", held)),
     Promise.all([...names].map(async (n) => [n, await load(art("guest", n))] as const)),
     QRCode.toCanvas(LINK, { margin: 3, scale: 6, errorCorrectionLevel: "M", color: { dark: ink, light: token("color-paper") } }),
@@ -74,42 +76,56 @@ export async function drawFire({ kept, row, back, one, middle, host, top, year, 
   c.fillStyle = night;
   c.fillRect(0, 0, W, H);
 
-  // the city, its water starting on the shore (73.5% down its picture), melting into the night above and below
-  const high = 520;
-  const wide = (high * 2160) / 640;
-  const far = document.createElement("canvas");
-  far.width = W;
-  far.height = high;
-  const f = far.getContext("2d")!;
-  f.drawImage(city, W / 2 - wide * 0.46, 0, wide, high);
-  f.globalCompositeOperation = "destination-in";
-  const edge = f.createLinearGradient(0, 0, 0, high);
-  edge.addColorStop(0, "transparent");
-  edge.addColorStop(0.26, "black");
-  edge.addColorStop(0.8, "black");
-  edge.addColorStop(1, "transparent");
-  f.fillStyle = edge;
-  f.fillRect(0, 0, W, high);
-  c.drawImage(far, 0, SHORE - high * 0.735);
+  if (place) {
+    // the place itself, all of the picture, dimmed where the words are and at the foot; what flew about in it over that
+    const cover = (pic: CanvasImageSource, w: number, h: number, low = 0.5) => {
+      const k = Math.max(W / w, H / h);
+      c.drawImage(pic, (W - w * k) / 2, (H - h * k) * low, w * k, h * k);
+    };
+    cover(city, city.width, city.height, 0.72);
+    const dim = c.createLinearGradient(0, 0, 0, H);
+    for (const [at, a] of [[0, 0.62], [0.3, 0.12], [0.62, 0], [0.86, 0.5], [1, 0.86]] as const) dim.addColorStop(at, `rgba(10,7,20,${a})`);
+    c.fillStyle = dim;
+    c.fillRect(0, 0, W, H);
+    if (kept) cover(kept.pic, kept.pic.width, kept.pic.height);
+  } else {
+    // the city, its water starting on the shore (73.5% down its picture), melting into the night above and below
+    const high = 520;
+    const wide = (high * 2160) / 640;
+    const far = document.createElement("canvas");
+    far.width = W;
+    far.height = high;
+    const f = far.getContext("2d")!;
+    f.drawImage(city, W / 2 - wide * 0.46, 0, wide, high);
+    f.globalCompositeOperation = "destination-in";
+    const edge = f.createLinearGradient(0, 0, 0, high);
+    edge.addColorStop(0, "transparent");
+    edge.addColorStop(0.26, "black");
+    edge.addColorStop(0.8, "black");
+    edge.addColorStop(1, "transparent");
+    f.fillStyle = edge;
+    f.fillRect(0, 0, W, high);
+    c.drawImage(far, 0, SHORE - high * 0.735);
 
-  // their own sky, laid so that its water meets this one; further down were the rockets still leaving their hands
-  if (kept) {
-    const { pic, water } = kept;
-    const k = Math.max(W / pic.width, SHORE / (pic.height * water));
-    const sky = document.createElement("canvas");
-    sky.width = W;
-    sky.height = SHORE + 160;
-    const s = sky.getContext("2d")!;
-    s.drawImage(pic, (W - pic.width * k) / 2, SHORE - pic.height * water * k, pic.width * k, pic.height * k);
-    s.globalCompositeOperation = "destination-in";
-    const shore = s.createLinearGradient(0, SHORE + 10, 0, SHORE + 160);
-    shore.addColorStop(0, "black");
-    shore.addColorStop(1, "transparent");
-    s.fillStyle = shore;
-    s.fillRect(0, 0, W, SHORE + 160);
-    c.globalCompositeOperation = "lighter";
-    c.drawImage(sky, 0, 0);
-    c.globalCompositeOperation = "source-over";
+    // their own sky, laid so that its water meets this one; further down were the rockets still leaving their hands
+    if (kept) {
+      const { pic, water } = kept;
+      const k = Math.max(W / pic.width, SHORE / (pic.height * water));
+      const sky = document.createElement("canvas");
+      sky.width = W;
+      sky.height = SHORE + 160;
+      const s = sky.getContext("2d")!;
+      s.drawImage(pic, (W - pic.width * k) / 2, SHORE - pic.height * water * k, pic.width * k, pic.height * k);
+      s.globalCompositeOperation = "destination-in";
+      const shore = s.createLinearGradient(0, SHORE + 10, 0, SHORE + 160);
+      shore.addColorStop(0, "black");
+      shore.addColorStop(1, "transparent");
+      s.fillStyle = shore;
+      s.fillRect(0, 0, W, SHORE + 160);
+      c.globalCompositeOperation = "lighter";
+      c.drawImage(sky, 0, 0);
+      c.globalCompositeOperation = "source-over";
+    }
   }
 
   /* ---------- what it says ---------- */
@@ -129,7 +145,7 @@ export async function drawFire({ kept, row, back, one, middle, host, top, year, 
     line(top!, 196, 168, 900);
     line(words, 330, zh ? 118 : 92, 960, pink);
   } else {
-    if (top) line(top, 158, 72, 820);
+    if (top) line(top, 134, 72, 820);
     line(words, top ? 292 : 236, zh ? 148 : 116, 960, pink);
   }
 
@@ -177,7 +193,7 @@ export async function drawFire({ kept, row, back, one, middle, host, top, year, 
   c.fillStyle = soft;
   c.font = `700 29px ${body}`;
   const when = recapDate(Date.now()).replaceAll("-", ".");
-  c.fillText(zh ? `${when}，${people} 部手机一起放的` : `${when}. Set off from ${people} ${people === 1 ? "phone" : "phones"}`, 58, foot + 110);
+  c.fillText(zh ? `${when}，${people} 部手机一起${place ? "庆祝" : "放"}的` : `${when}. ${place ? "Celebrated on" : "Set off from"} ${people} ${people === 1 ? "phone" : "phones"}`, 58, foot + 110);
 
   const blob = await new Promise<Blob>((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error("no picture"))), "image/png"));
   return new File([blob], `changle-${recapDate(Date.now())}.png`, { type: "image/png" });

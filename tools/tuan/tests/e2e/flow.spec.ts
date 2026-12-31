@@ -1232,11 +1232,16 @@ test("拼单: an order's page sends its group buy to friends; a friend's page sa
   await expect(panel.getByRole("heading", { name: "邀请朋友参团" })).toBeVisible();
   await expect(panel.locator(".invite-line")).toHaveText("把这个团发给朋友，从你的链接下的单会显示在这里");
   await expect(panel.locator(".invite-face")).toHaveText(["我", "+"]);
+  // (a picture to send, with the same link in its code, or the link by itself)
   await panel.getByRole("button", { name: "发给朋友" }).click();
+  await expect(buyer.getByRole("img", { name: "本周大米团 · 周五到货的分享图" })).toBeVisible({ timeout: 15_000 });
+  await buyer.getByRole("button", { name: "发链接" }).click();
   const shared = await buyer.evaluate(() => (window as unknown as { shared?: ShareData }).shared);
   const link = `${new URL(buyer.url()).origin}/tuan/t/${id}?from=${mine.order.ref}`;
   expect(shared?.url).toBe(link);
   expect(shared?.text).toBe("一起在 大米团（测试） 下单吧");
+  await buyer.keyboard.press("Escape");
+  await expect(buyer.locator(".sheet")).toHaveCount(0);
   await fits(buyer, "an order's page, inviting friends");
 
   // a friend opens it: whose link it is, then orders
@@ -1250,7 +1255,8 @@ test("拼单: an order's page sends its group buy to friends; a friend's page sa
   const theirs = friend.locator(".invite");
   await expect(theirs).toContainText("你是跟 王*美 一起拼的");
   // (no share sheet on this phone: its own link, copied)
-  await theirs.getByRole("button", { name: "复制邀请链接" }).click();
+  await theirs.getByRole("button", { name: "发给朋友" }).click();
+  await friend.getByRole("dialog", { name: "分享给朋友" }).getByRole("button", { name: "复制链接" }).click();
   expect(await copied(friend)).toMatch(new RegExp(`/tuan/t/${id}\\?from=[0-9a-f]{12}$`));
   expect(await copied(friend)).not.toBe(link);
 
@@ -1438,7 +1444,7 @@ test("grams priced per 100 g settle at the actual weight", async ({ browser, req
   const page = await phone(browser);
   await page.goto(url);
   const tea = row(page, "茉莉花茶");
-  await expect(tea).toContainText("$4.50/100 g");
+  await expect(tea).toContainText("$4.50 / 100 g");
   await tea.getByRole("button", { name: "选重量：茉莉花茶" }).click();
   const picker = page.getByRole("dialog");
   await expect(picker.locator(".step-n")).toHaveText("100 g");
@@ -1723,18 +1729,18 @@ test.describe("T42 · this week's pickups", () => {
     const found = page.locator(".goods > li.good-cell", { hasText: name });
     await expect(found).toHaveCount(1);
     await expect(found.locator("ul")).toHaveCount(0);
-    await expect(found).toContainText("Sat 11:00 pickup");
+    await expect(found).toContainText("Sat 11 am pickup");
     await expect(found).toContainText("Order by");
     await expect(found).not.toContainText("11:30");
     await found.locator(`a[href^="${match.url}/"]`).click();
-    await expect(page.locator(".slip")).toContainText("Pickup from 11:00");
+    await expect(page.locator(".slip")).toContainText("Pickup from 11 am");
     await expect(page.locator(".slip")).toContainText("2 slots left");
     await dock(page).getByRole("button", { name: "Buy now" }).click();
     // On Saturday both today and next Saturday can be offered. (T157: with one time a day, its day is all there is to pick, and its hours are said)
     await expect(page.locator(".slot")).toHaveCount(0);
     await page.locator(".slot-day").last().click();
     await expect(page.locator(".slot-day").last()).toHaveAttribute("aria-pressed", "true");
-    await expect(page.locator(".checkout-part", { has: page.locator(".slot-days") }).getByRole("status")).toContainText(/11:00.*11:30/);
+    await expect(page.locator(".checkout-part", { has: page.locator(".slot-days") }).getByRole("status")).toContainText("11 am to 11:30 am");
     await typeWho(page, "Sky", "6045550167");
     await send(page);
     await expect(page).toHaveURL(ORDER_URL);

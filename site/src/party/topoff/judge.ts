@@ -46,6 +46,15 @@ const OVER_MS = 260;
 
 export const tiltOf = (up: Up) => degreesApart(up, [0, 0, 1]);
 
+/** Which way is up, seen from a phone for which `level` counts as lying flat: the turn that lays `level` flat, done to `up`. */
+export function seenFrom(level: Up, up: Up): Up {
+  const [x, y, z] = level;
+  const along = x * up[0] + y * up[1] + z * up[2];
+  // (standing on its head from there: any way round will do)
+  const k = (along + up[2]) / Math.max(1e-6, 1 + z);
+  return [up[0] - x * k, up[1] - y * k, up[2] - (z + 1) * k + 2 * along];
+}
+
 /** Lying flat enough and still: then it may count down. Feed every reading; true while it lies well, `steady` ms of it. */
 export function settling(need = 1400) {
   let since = -1;

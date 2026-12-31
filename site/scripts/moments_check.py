@@ -58,6 +58,7 @@ def main():
         a.goto(BASE)
         a.wait_for_selector(".dock-join")
         a.click(".dock-join")
+        a.click(".way.is-own")
         a.wait_for_selector(".join-open")
         a.click(".join-open")
         a.wait_for_selector(".lobby .rt-seat", timeout=10000)

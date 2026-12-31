@@ -15,7 +15,7 @@ import { Budgets, type BudgetPosition } from "./Budgets";
 import { Goals } from "./Goals";
 import { RulesNames } from "./RulesNames";
 import { Report, type ReportPosition } from "./Report";
-import { Dashboard, HomeWays } from "./Dashboard";
+import { Dashboard, HomeWays, Year } from "./Dashboard";
 import { Worth } from "./WorthDetails";
 import { Coming } from "./Coming";
 import { netWorth } from "../../../src/app/balances";
@@ -111,7 +111,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
             ledger={(id) => moveTo(() => { setLedgerPosition(undefined); setShare(null); setAccount(id); setCard(null); lay("ledger"); })} />
         </Shell>
         : laid === "rules" ? <RulesNames {...props} />
-        : laid === "report" ? <Report {...props} at={reportPosition} remember={setReportPosition} spent={spent} review={(m) => (setMonth(m), lay("review"))} />
+        : laid === "report" ? <Report {...props} Year={Year} at={reportPosition} remember={setReportPosition} spent={spent} review={(m) => (setMonth(m), lay("review"))} />
         : laid === "review" ? <Review {...props} month={month} picked={setMonth} spent={spent} />
         : laid === "overview" ? <Overview {...props} at={overviewMonth} chosen={setOverviewMonth} spent={spent} report={() => (setReportPosition(undefined), lay("report"))} review={(m) => (setMonth(m), lay("review"))} />
         : laid === "privacy" ? <Privacy {...props} erase={stay} />

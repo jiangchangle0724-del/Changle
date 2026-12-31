@@ -311,7 +311,7 @@ if (process.argv.includes("--screenshots")) {
       await show();
       await expect(sheet.getByRole("tab", { name: zh ? "AI 出题" : "AI cards" })).toHaveAttribute("aria-selected", "true");
       await sheet.getByRole("textbox").fill(zh ? "同学聚会" : "Class reunion");
-      await sheet.getByRole("button", { name: zh ? "出 10 张" : "Deal 10" }).click();
+      await sheet.getByRole("button", { name: zh ? "出 10 张" : "Write 10 cards" }).click();
       await expect(sheet).toBeHidden();
       await show();
       await expect(sheet).toContainText(zh ? "会员不限次" : "Unlimited for members");
@@ -330,7 +330,7 @@ if (process.argv.includes("--screenshots")) {
       await expect(sheet.getByRole("tab", { name: zh ? "自己写" : "Write your own" })).toHaveAttribute("aria-selected", "true");
       await sheet.getByRole("tab", { name: zh ? "AI 出题" : "AI cards" }).click();
       await expect(sheet.getByRole("link", { name: zh ? "看看会员" : "See membership" })).toHaveAttribute("href", "/member");
-      await expect(sheet.getByRole("button", { name: zh ? "出 10 张" : "Deal 10" })).toHaveCount(0);
+      await expect(sheet.getByRole("button", { name: zh ? "出 10 张" : "Write 10 cards" })).toHaveCount(0);
       await picture(`test-results/ai-members-${lang}.png`, "for someone who isn't a member");
       await page.close();
     }

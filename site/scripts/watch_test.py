@@ -1107,10 +1107,11 @@ def t_truth(t):
         TD.pick(chosen, kind)
         ok(t.wait_phase("card"), f"truth: a {kind} card ({r})")
         prompt = view(chosen)["prompt"]
-        ok(until(lambda: t.tv.locator(f".tvtd-card.is-{kind}").count() == 1, 4000), f"truth: the card face down, {kind}")
+        # the card is the whole room's: turned over on the screens as on the phones, in both languages
+        for pg in t.screens:
+            ok(until(lambda: pg.locator(f".tvtd-word[data-kind={kind}] .prompt-text").count() == 1 and TD.words(pg) == prompt["zh"], 6000), f"truth: the {kind} on {pg._name}")
+            ok(pg.locator(".tvtd-also").inner_text().strip() == prompt["en"], f"truth: ...and in English under it, on {pg._name}")
         t.tv.wait_for_timeout(700)
-        # read out at the table first: not one word of it on a screen
-        no_secrets(t, [prompt["zh"], prompt["en"]], f"truth card {r}")
         shot(t.screens if r == 0 else [t.tv], f"td-0{3 + r}-card")
         if r == 0:
             TD.done(chosen)

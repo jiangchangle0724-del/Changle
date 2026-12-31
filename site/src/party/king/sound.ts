@@ -189,6 +189,20 @@ export function playCoin(i: number, off = false) {
   note(b, "marimba", { f: midiHz(off ? 67 : [72, 76, 79][i] ?? 79), peak: 0.16 });
 }
 
+/** 天意: a reel goes by one more, and then it stops (the last with a flourish). */
+export function playReel(k: number) {
+  const b = bus();
+  if (b) clack(b, 1.2 + (k % 3) * 0.07, 0.05);
+}
+export function playReelStop(i: number, last: boolean) {
+  haptic(last ? [16, 30, 24] : 12);
+  const b = bus();
+  if (!b) return;
+  taiko(b, 1.18 + i * 0.1, 0.3);
+  note(b, "marimba", { f: midiHz([72, 76, 79][i] ?? 79), peak: 0.22 });
+  if (last) [79, 84, 88].forEach((m, k) => note(b, "pluck", { f: midiHz(m), at: 0.1 + k * 0.06, peak: 0.1, dur: 0.5 }));
+}
+
 /** The edict unrolled. */
 export function playUnroll() {
   const b = bus();

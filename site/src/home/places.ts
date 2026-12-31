@@ -4,6 +4,7 @@
  * your page ask the server for what they show, so they start from the top each time.)
  */
 import { bare } from "../i18n";
+import type { GameId } from "../games/registry";
 import type { Place } from "./Dock";
 
 const KEEPS: Place[] = ["party", "tools"];
@@ -42,6 +43,24 @@ export function toPlace() {
 export function dishAtFront(id: string) {
   front = id;
   kept = "";
+}
+
+/** The game at the front of the table now, or as it was left: 开局 starts with that one. */
+export const dishNow = () => front || kept;
+
+/**
+ * 开局 is one sheet, the bar's (Dock.tsx): the button under the table, where there is one, and the ways to play on a game's card
+ * open that one too. `at`: one of the two ways is chosen already, for this `game`. `onPlay`, `onClosed`: whoever asked wants to
+ * start it their own way, and to know when the sheet has gone.
+ */
+export type Start = { at?: "one" | "own"; game?: GameId; onPlay?: (id: GameId) => void; onClosed?: () => void };
+let door: ((how: Start) => void) | undefined;
+export const startHere = (how: Start) => door?.(how);
+export function onStartHere(open: (how: Start) => void) {
+  door = open;
+  return () => {
+    if (door === open) door = undefined;
+  };
 }
 
 /** A card opened by its address: the table under it is turned to that game, so closing the card leaves it in front. */

@@ -1,6 +1,6 @@
-import { CARDS, catAt, CATS, DEPTH, FAMILY_ALL, isCat, isFamily, MILD, SHOWS, SPICY_FROM, type Cat, type Mode } from "../../../data/prompts";
+import { askFor, CARDS, catAt, CATS, DEPTH, FAMILY_ALL, isCat, isFamily, isHot, LISTED, MILD, SHOWS, SPICY_FROM, toDo, type Cat, type Mode } from "../../../data/prompts";
 import type { PromptsTally, PromptsView } from "../../protocol";
-import { asFingers, CARD_ROOM, counted, deal, FAMILY_FINGERS, fitCard, fillWho, fold, hasWho, leftIn, pickWho, promptsFlips, twistFor, WHO_MIN, type Fingers } from "../../prompts";
+import { asFingers, CARD_ROOM, counted, deal, FAMILY_FINGERS, fitCard, fillWho, fold, hasWho, joinIn, leftIn, metBy, oldTwist, pickWho, placesIn, PROMPTS_LOT, promptsFlips, twistFor, WHO_MIN, type Fingers, type Twist } from "../../prompts";
 import { clean, range, type Api, type GameDef } from "../api";
 import { WHO_PLAYERS } from "../../whodid";
 import { huntAct, huntLeave, huntView, newHunt, pauseHunt, tell, type Hunt } from "./whodid";
@@ -39,6 +39,11 @@ type S = {
   result: PromptsView["result"];
   /** the places (in CARDS) not dealt yet, per game: every category, dealt from the end */
   piles?: Partial<Record<Mode, number[]>>;
+  /** how long each list was the last time its pile was looked at (none in a room from before 12-25: LISTED) */
+  listed?: Partial<Record<Mode, number>>;
+  /** how many here have met each card on other nights, a digit a place, and whose phones have said so this game */
+  met?: Partial<Record<Mode, string>>;
+  told?: string[];
   /** 点名卡: the player the card that's out names (they sit it out), and the one named before */
   who?: string | null;
   lastWho?: string | null;
@@ -51,11 +56,12 @@ type S = {
   /** the AI's for tonight, sent over by the host's phone: waiting, per game, and the one that's out */
   ai?: Partial<Record<Mode, Written[]>>;
   aiCard?: Written | null;
-  /** 加料卡: the one that's out, whether the host has them on, how long ago the last one was and which */
-  twist?: "double" | "flip" | null;
+  /** 加料卡: the one that's out, whether the host has them on, how long ago the last one was and which; and what 追问 has asked tonight */
+  twist?: Twist | null;
   twists?: boolean;
   twistAgo?: number;
-  lastTwist?: "double" | "flip" | null;
+  lastTwist?: Twist | null;
+  asked?: string[];
   hunting?: boolean;
   hunt?: Hunt | null;
 };
@@ -115,15 +121,17 @@ function draw(s: N, api: Api) {
     s.own = null;
     const cards = CARDS[s.mode];
     const piles = (s.piles ??= {});
-    const pile = (piles[s.mode] ??= api.shuffle(range(cards.length)));
+    const laid = piles[s.mode];
+    const pile = laid ?? (piles[s.mode] = api.shuffle(range(cards.length)));
+    if (laid) joinIn(pile, s.listed?.[s.mode] ?? LISTED[s.mode], cards.length, (n) => api.int(n));
+    s.listed = { ...s.listed, [s.mode]: cards.length };
     // 点名卡 only with three or more players: the one named sits the card out
-    s.card = deal(pile, cards, s.packs, (a) => api.shuffle([...a]), null, (i) => ids.length >= WHO_MIN || !hasWho(cards[i]), { n, depth: (i) => DEPTH[catAt(cards[i], s.packs)], random: () => api.rand() });
+    s.card = deal(pile, cards, s.packs, (a) => api.shuffle([...a]), null, (i) => ids.length >= WHO_MIN || !hasWho(cards[i]), { n, depth: (i) => DEPTH[catAt(cards[i], s.packs)], random: () => api.rand(), met: (i) => Number(s.met?.[s.mode]?.[i] ?? 0) });
     s.who = hasWho(cards[s.card]) ? pickWho(ids, s.lastWho ?? null, () => api.rand()) : null;
     if (s.who) s.lastWho = s.who;
   }
-  // 加料卡: 双倍 and 反转 (连坐 needs a hand to pull someone in with; phones answer in secret)
   const ago = (s.twistAgo ?? 0) + 1;
-  const twist = s.twists === false || s.fingers || s.who ? null : (twistFor(n, ago, s.lastTwist ?? null, 2, () => api.rand()) as "double" | "flip" | null);
+  const twist = s.twists === false || s.fingers || s.who ? null : twistFor(n, ago, s.lastTwist ?? null, { mode: s.mode, players: ids.length, hot: isHot(s.packs), online: true, custom: !!api.customPenalty }, () => api.rand());
   s.twist = twist;
   s.twistAgo = twist ? 0 : ago;
   if (twist) s.lastTwist = twist;
@@ -174,10 +182,24 @@ function reveal(s: N, api: Api) {
     if (!flip) s.tally = counted(s.tally ?? {}, top, "v");
     guilty = top;
   }
+  // 替罪羊: one of them, by lot, drinks two for all; 最慢: whoever chose last does too (and whoever never did)
+  const lot = s.twist === "one" && guilty.length > 1;
+  if (lot) guilty = [guilty[api.int(guilty.length)]];
+  if (s.twist === "last") {
+    const said = Object.keys(s.mode === "never" ? s.ans : s.votes).filter((id) => players.includes(id));
+    const none = players.filter((id) => !said.includes(id) && !(s.mode === "never" && id === s.who));
+    const slow = none.length ? none : said.slice(-1);
+    s.result.slow = slow;
+    guilty = [...guilty, ...slow.filter((id) => !guilty.includes(id))];
+  }
+  if (s.twist === "ask" && guilty.length) {
+    s.result.ask = askFor(s.mode, cardOf(s)?.cat, s.asked ?? [], () => api.rand());
+    s.asked = [...(s.asked ?? []), s.result.ask.zh];
+  }
   s.result.drink = guilty;
   // the stamp waits until every answer has flipped and everyone has seen what they came to
   // (谁最有可能 has more to look at: who picked whom)
-  const delay = promptsFlips(players.length) + (s.mode === "never" ? 1100 : 1700);
+  const delay = promptsFlips(players.length) + (s.mode === "never" ? 1100 : 1700) + (lot ? PROMPTS_LOT : 0);
   // 数手指: each one caught folds a finger; whoever folds their last one finishes their drink, after
   // the others' sip, and the next card starts a new game
   const fingers = s.fingers ?? 0;
@@ -196,7 +218,9 @@ function reveal(s: N, api: Api) {
     return;
   }
   const rest = guilty.filter((id) => !out.includes(id));
-  if (rest.length) api.penalty(rest, s.twist === "double" ? "two" : "sip", noteFor(s, api), { delay });
+  // (a 加料卡 with something to do says so on the stamp, where the card's words are otherwise)
+  const does = toDo(s.twist, s.mode, s.result.ask, !!api.customPenalty);
+  if (rest.length) api.penalty(rest, s.twist === "double" || s.twist === "one" ? "two" : "sip", does ?? noteFor(s, api), { delay });
   if (out.length) api.penalty(out, "full", { zh: `${fingers} 根手指都弯下去了，这局结束`, en: `All ${fingers} fingers down. Game over.` }, { delay: rest.length ? delay + 600 : delay });
   api.fx("reveal");
 }
@@ -236,6 +260,7 @@ export const prompts: GameDef<S> = {
       votes: {},
       result: null,
       piles: {},
+      listed: { never: CARDS.never.length, likely: CARDS.likely.length },
       n: 0,
       slips: [],
       twists: true,
@@ -310,6 +335,13 @@ export const prompts: GameDef<S> = {
         if (!host || !s.aiCard || s.phase !== "answer") return;
         draw(s, api);
         api.fx("card", pid);
+        return;
+      }
+      case "met": {
+        // the cards this phone has met on other nights, once a game: the ones nobody here has come first
+        if (!api.has(pid) || s.told?.includes(pid)) return;
+        s.told = [...(s.told ?? []), pid];
+        for (const m of ["never", "likely"] as const) s.met = { ...s.met, [m]: metBy(s.met?.[m], placesIn(g[m], CARDS[m].length), CARDS[m].length) };
         return;
       }
       case "twists": {
@@ -410,7 +442,8 @@ export const prompts: GameDef<S> = {
       ai: !!s.aiCard,
       aiLeft: s.ai?.[s.mode]?.length ?? 0,
       who: s.who ?? null,
-      twist: s.twist ?? null,
+      twist: oldTwist(s.twist),
+      trick: s.twist ?? null,
       twists: s.twists !== false,
       endsAt: s.endsAt,
       answered: s.mode === "never" ? Object.keys(s.ans) : Object.keys(s.votes),
@@ -422,6 +455,7 @@ export const prompts: GameDef<S> = {
         likely: (s.slips ?? []).filter((x) => x.mode === "likely").length,
         mine: (s.slips ?? []).filter((x) => x.by === pid).length,
       },
+      knows: !api.has(pid) || !!s.told?.includes(pid),
       fingers: s.fingers ?? 0,
       lost: s.lost ?? {},
       tally: s.tally ?? {},

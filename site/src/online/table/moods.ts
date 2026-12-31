@@ -1,6 +1,8 @@
 /** The pictures of people's own 公仔 at a table (shared/seat.ts), as the page and the night's poster draw them. */
 import { API } from "../../config";
 import { SEAT, SEAT_MOODS, type SeatMood } from "../../shared/seat";
+import type { Feel } from "../../shared/loud";
+import { ACTS } from "./feel";
 import { plain } from "./mood";
 
 /** A 公仔's moods, see-through behind, and how far down its picture the top of its head is (a crown sits there). */
@@ -71,3 +73,20 @@ export function drawMood(g: CanvasRenderingContext2D, m: Moods, mood: SeatMood, 
 }
 /** Where the crown goes: drawn for a 团子, whose head begins at `HEAD` of its picture, it's put on top of this one's, a little smaller. (guest.css does the same.) */
 export const CROWN = { head: 0.37, sink: 0.02, size: 0.82 };
+
+/** The same, filling a canvas of its own, in the light of a mood they have put on (feel.ts): their colours turn, their light and their folds stay. */
+export function drawFelt(g: CanvasRenderingContext2D, m: Moods, mood: SeatMood, feel: Feel | undefined, size: number) {
+  g.clearRect(0, 0, size, size);
+  drawMood(g, m, mood, 0, 0, size);
+  const [colour, much] = (feel && ACTS[feel].tint) ?? [];
+  if (!colour) return;
+  g.globalCompositeOperation = "color";
+  g.globalAlpha = much!;
+  g.fillStyle = colour;
+  g.fillRect(0, 0, size, size);
+  // (only where they are)
+  g.globalCompositeOperation = "destination-in";
+  g.globalAlpha = 1;
+  drawMood(g, m, mood, 0, 0, size);
+  g.globalCompositeOperation = "source-over";
+}

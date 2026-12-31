@@ -9,11 +9,13 @@
  *     older page still lands where it says; the turn moves on by itself; a second spin picks someone.
  *     大家来写: every phone puts its slices on, nobody hears whose is whose until one lands.
  *     Tonight's luck says so when somebody is on a streak, and nothing the rest of the time.
+ *     被抽中几次: every landing counts for whom it came down on, and only for them; 结束 and the ways back.
  *  4. A wheel sent as a link or in a picture's code comes back as it was, the code has few enough dots to scan,
  *     the links people already have still open, and one somebody made up can't do harm.
  */
 import jsQR from "jsqr";
 import QRCode from "qrcode";
+import { cameDown, fallsOn, hitsOf, landed, namesNext, wentRound, type Hads } from "../src/data/wheelNight";
 import { cutLabel, DEFAULT_SLICES, eachOf, IDEAS, LABEL_WIDE, NO_LUCK, widthOf, WIDTHS, withLuck, WRITTEN, type Slice } from "../src/data/wheel";
 import { NEAR_R, Wheel } from "../src/games/wheel/engine";
 import { along, towardWords, wordsAt, type Spot } from "../src/games/wheel/face";
@@ -519,6 +521,79 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
   ok(play(["sip", "sip", "again", "dare", "sip", "sip"]).every((x) => !x), "a dare does");
   ok(play(["all", "all"])[0].startsWith("今晚第一次全桌喝") && !play(["all", "all"])[1], "the first round for the whole table, and only the first");
   ok([...play(["sip", "sip", "sip", "all"], true)].every((x) => !/喝|drink|round/i.test(x)), "a table with its own penalty is never told it drinks");
+}
+
+/* ---------- 被抽中几次, and 结束 (src/data/wheelNight.ts) ---------- */
+{
+  const slice = (id: string) => DEFAULT_SLICES.find((x) => x.id === id)!;
+  const own: Slice = { id: "own-sing-1", kind: "custom", label: { zh: "唱", en: "Sing" } };
+  const four = ["a", "b", "c", "d"];
+  const on = (id: string, doer = "a", ids = four) => fallsOn(slice(id), doer, ids)?.join("") ?? "?";
+  ok([on("sip"), on("two"), on("full"), on("truth"), on("dare"), on("all"), on("neighbors"), on("neighbors", "c"), on("pick"), on("safe"), on("again")].join() === "a,a,a,a,a,abcd,db,bd,?,,", "whom each slice comes down on, at a table of four");
+  ok(fallsOn(own, "b", four)?.join("") === "b" && on("neighbors", "a", ["a", "b"]) === "b" && on("pick", "a", ["a", "b"]) === "b" && on("neighbors", "a", ["a"]) === "a" && on("pick", "a", ["a"]) === "a" && on("all", "a", ["a"]) === "a", "with two it can only be the other one; alone it's theirs");
+  ok(["sip", "neighbors", "truth"].every((id) => namesNext(slice(id), 3)) && !["safe", "again", "all", "pick"].some((id) => namesNext(slice(id), 3)) && !namesNext(slice("sip"), 1), "a second spin says who only where one person does it");
+  let had: Hads = {};
+  had = landed(had, { slice: slice("neighbors"), doer: "a", who: ["d", "b"], author: "c" });
+  had = landed(had, { slice: slice("safe"), doer: "b", who: [] });
+  had = landed(had, { slice: own, doer: "c", who: ["c"], author: "c" });
+  had = cameDown(landed(had, { slice: slice("pick"), doer: "a", who: [] }), ["b"], slice("pick"));
+  had = wentRound(wentRound(had, "a", -1500), "a", 700);
+  ok(JSON.stringify(had) === JSON.stringify({ d: { drink: 1 }, b: { drink: 2, safe: 1 }, c: { put: 1, did: 1 }, a: { far: 4.1 } }) && four.map((x) => hitsOf(had[x])).join() === "0,2,1,1", `it counts for them and nobody else, whose slice it was, and the best spin (${JSON.stringify(had)})`);
+
+  // the same at an online table
+  type V = Extract<GameView, { id: "wheel" }>;
+  let clock = 1_900_000_000_000;
+  const eng = new RoomEngine(freshRoom("ENDS", clock), { now: () => clock, rand } as never);
+  for (let i = 0; i < 4; i++) eng.hello(`p${i}`, `P${i}`, i === 0);
+  const act = (pid: string, x: string, more: Record<string, unknown> = {}) => (eng.act(pid, { a: "g", g: { x, ...more } }), void eng.flush());
+  const wait = (ms: number) => ((clock += ms), eng.due(), void eng.flush());
+  eng.act("p0", { a: "start", game: "wheel" });
+  const v = (pid = "p1") => eng.view(pid).game as V;
+  const force = (id: string) => {
+    eng.act(v().turn, { a: "spin", scope: "wheel", index: v().slices.findIndex((x) => x.id === id), delta: 900, duration: 2 });
+    wait(v().revealAt - clock + SHOW + 20);
+  };
+  const hits = () => ["p0", "p1", "p2", "p3"].map((id) => hitsOf(v().had?.[id])).join("");
+  act("p0", "finish");
+  ok(v().phase === "spin", "nothing to sum up before the first spin");
+  force("sip"); // p0's
+  const h1 = hits();
+  wait(4600);
+  force("neighbors"); // p1's: p0 and p2
+  const h2 = hits();
+  wait(4600);
+  force("pick"); // p2 points at p3
+  const h3 = hits();
+  act("p2", "pick", { target: "p3" });
+  const h4 = hits();
+  wait(4600);
+  force("all"); // p3's
+  ok([h1, h2, h3, h4, hits()].join() === "1000,2010,2010,2011,3122" && v().had!.p3.all === 1, `each number goes up as it comes down on them: ${[h1, h2, h3, h4, hits()].join(" ")}`);
+  ok((v().had!.p0.far ?? 0) > 0 && v().night!.spins === 4, "and how far the best spins went");
+  act("p1", "finish");
+  ok(v().phase === "result", "only the host ends it");
+  const at = clock;
+  act("p0", "finish");
+  ok(v().phase === "end" && v().over?.at === at && v().over!.ms > 15_000 && v().over!.ms < 40_000 && v().turn === "p0" && v().result === null && hits() === "3122", `结束: the summary, on every screen from the same moment (${v().over?.ms} ms of play)`);
+  act("p0", "skip");
+  act("p0", "reset");
+  act("p0", "slices", { slices: DEFAULT_SLICES });
+  eng.act("p0", { a: "spin", scope: "wheel", index: 1, delta: 900, duration: 2 });
+  wait(9000);
+  ok(v().phase === "end", "nothing else happens meanwhile");
+  eng.act("p0", { a: "leave" } as Action);
+  eng.flush();
+  ok(v().phase === "end" && v().turn === "p1" && !v().had?.p0, "somebody leaves: the summary stays, without them");
+  const host = eng.view("p1").host;
+  act("p2", host === "p2" ? "nothing" : "back");
+  ok(v().phase === "end", "only the host goes on");
+  act(host, "back");
+  ok(v().phase === "spin" && v().over === null && v().turn === "p1" && hitsOf(v().had?.p2) === 2, "接着转: the numbers are still there");
+  force("sip");
+  act(host, "finish");
+  ok(v().over!.ms < 60_000, "the time it stood still doesn't count");
+  act(host, "again");
+  ok(v().phase === "spin" && v().night!.spins === 0 && Object.keys(v().had ?? {}).length === 0 && v().slices.length === DEFAULT_SLICES.length, "再来一局: the same wheel, everybody at none");
 }
 
 /* ---------- 4. a wheel as a link, and as a code to scan ---------- */

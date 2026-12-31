@@ -176,26 +176,27 @@ with sync_playwright() as p:
     tv.add_init_script("localStorage.setItem('lazysusan.settings.v1', %s); window.__djAnyGl = true; window.__ytConf = { length: 200 };" % json.dumps(json.dumps({"lang": LANG, "sound": True, "music": False, "customPenalty": "", "players": []})))
     tv.set_default_timeout(60000)
 
-    print("== the TV, before anyone presses anything")
+    print("== the TV opens straight into the party")
     tv.goto(BASE + "dj", wait_until="domcontentloaded")
     tv.wait_for_url(re.compile(r"/tv/[A-Z0-9]{4}"), timeout=30000)
     code = re.search(r"/tv/([A-Z0-9]{4})", tv.url).group(1)
-    ok(until(lambda: tv.locator(".tvx-disc-label svg").count() == 1, 15000), "the code to scan is on the record")
-    tv.wait_for_timeout(1200)
-    top = tv.evaluate("() => { const r = document.querySelector('.tvx-disc-label .tvx-qr').getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e.closest('.tvx-qr'); }")
-    ok(top, "nothing stands over it")
-    ok(tv.locator(".tvx-code b").inner_text() == code, f"the table's code beside it ({code})")
-    try:
+
+    def reads():
+        """what a camera reads off the TV's picture"""
         import cv2
         import numpy as np
         img = cv2.imdecode(np.frombuffer(tv.screenshot(), np.uint8), cv2.IMREAD_COLOR)
-        said, _, _ = cv2.QRCodeDetector().detectAndDecode(img)
-        ok(said.endswith(f"/t/{code}?from=qr"), f"a camera reads it off the TV's picture ({said})")
+        return cv2.QRCodeDetector().detectAndDecode(img)[0]
+    ok(until(lambda: (deck(tv).get("song") or {}).get("yt") and tv.evaluate("() => window.__yt?.state") == 1, 20000), "a song of the DJ's plays, nobody having pressed anything")
+    ok(tv.locator(".tvx-start").count() == 0 and tv.locator(".dj-wake").count() == 0, "nothing to press")
+    ok(tv.locator(".tvx-join svg").count() == 1 and code in tv.locator(".tvx-join").inner_text(), f"the code to scan is there from the start ({code})")
+    try:
+        got = reads()
+        ok(got.endswith(f"/t/{code}?from=qr"), f"a camera reads it off the TV's picture ({got})")
     except ImportError:
         print("   (no cv2 here: the code isn't read back)")
-    ok(tv.evaluate("() => document.activeElement?.classList.contains('tvx-start')"), "开始 is what a remote's OK would press")
-    shot(tv, "01-tv-before")
-    axe(tv, "the TV before the start")
+    shot(tv, "01-tv-open")
+    axe(tv, "the TV as it opens")
 
     phones = []
     for name in ("Amy", "Ben", "Cat"):
@@ -206,9 +207,16 @@ with sync_playwright() as p:
         ok(until(lambda: g.locator(".djr-tabs").count() == 1, 20000), f"{name} sits down: the three tabs")
         phones.append(g)
     amy, ben, cat = phones
-    ok(until(lambda: tv.locator(".dj-dancer, .dj-f3-tag").count() == 3, 15000), "each of them a 团子 on the TV, before the music")
-    tv.keyboard.press("Enter")
-    ok(until(lambda: deck(tv).get("grid"), 30000), "OK pressed: the night starts")
+
+    print("== the DJ's own picks turned off, none on: the record")
+    ben.evaluate("() => { for (const x of [{ x: 'autonext', on: false }, { x: 'next' }]) window.__ws.send(JSON.stringify({ t: 'act', a: { a: 'g', g: x } })); }")
+    ok(until(lambda: tv.locator(".tvx-disc-label svg").count() == 1, 15000), "the code to scan is on the record")
+    tv.wait_for_timeout(1200)
+    top = tv.evaluate("() => { const r = document.querySelector('.tvx-disc-label .tvx-qr').getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e.closest('.tvx-qr'); }")
+    ok(top, "nothing stands over it")
+    ok(tv.locator(".tvx-code b").inner_text() == code, f"the table's code beside it ({code})")
+    ok(until(lambda: tv.locator(".dj-dancer, .dj-f3-tag").count() == 3, 15000), "each of them a 团子 on the TV")
+    ok(until(lambda: deck(tv).get("grid"), 30000), "the DJ plays")
     ok(until(lambda: tv.evaluate("() => window.__floor3dIs") == "on", 30000), f"the crowd in 3D ({tv.evaluate('() => window.__floor3dIs')})")
     ok(until(lambda: tv.locator(".dj-f3-tag").count() == 3 and tv.locator(".dj-floor").count() == 0, 8000), "the drawn ones give way")
     tv.wait_for_timeout(1500)

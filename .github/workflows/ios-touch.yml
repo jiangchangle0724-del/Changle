@@ -38,7 +38,7 @@ concurrency:
 jobs:
   # built on Linux, as Cloudflare does (see ios-look.yml)
   build:
-    if: github.event_name == 'workflow_dispatch' || (github.event.label.name == 'ios-touch' && github.event.pull_request.head.repo.full_name == github.repository)
+    if: ${{ !github.event.repository.private && (github.event_name == 'workflow_dispatch' || (github.event.label.name == 'ios-touch' && github.event.pull_request.head.repo.full_name == github.repository)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -71,6 +71,7 @@ jobs:
           retention-days: 1
 
   touch:
+    if: ${{ !github.event.repository.private }}
     needs: build
     # (macos-latest is where a finger got through a whole night of 打碟 on 2026-12-24; xcode-27, found by the wish jar's
     # chat, is an image of its own with the newest iPhone and a queue of its own: a line "ios-mac: xcode-27" in the pull

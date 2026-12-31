@@ -12,6 +12,7 @@ import type { PublicReview } from "../../api";
 import { getShopReviews, keepVote, photoUrl, reviewedHere, votedHelpful, voteHelpful } from "../api";
 import { dayText, listSaid, t } from "../i18n";
 import { IconStar, Lines, Sheet, Stars, svg } from "./common";
+import { onBody } from "./onbody";
 
 /** A thumb up: 有用, filled once said. */
 const IconThumb = ({ filled }: { filled: boolean }) =>
@@ -134,7 +135,8 @@ function PhotoSheet({ title, shots, first, caption = false, onClose }: { title: 
   const shown = shots[Math.min(seen, shots.length - 1)];
   // (the n-th of its own review's pictures, as its small one says)
   const nth = (shot: Shot) => (shot.review.photos ?? []).indexOf(shot.photo) + 1;
-  return (
+  // (over the whole page, wherever it's opened from: a message in another sheet, T162)
+  return onBody(
     <Sheet title={title} onClose={onClose}>
       <div class="gallery">
         <div class="gallery-track" ref={track} onScroll={(event) => setSeen(Math.round(event.currentTarget.scrollLeft / Math.max(1, event.currentTarget.clientWidth)))}>
@@ -165,8 +167,8 @@ function PhotoSheet({ title, shots, first, caption = false, onClose }: { title: 
   );
 }
 
-/** Pictures in a row, small, each opening them all large (订单有问题: the pictures of what went wrong; `name`: whose they are). */
-export function PhotoRow({ photos, name, image }: { image: IssueImage; photos: readonly string[]; name: string }) {
+/** Pictures in a row, small, each opening them all large (订单有问题: the pictures of what went wrong; `name`: whose they are; `title`: what the large ones are headed, else that). */
+export function PhotoRow({ photos, name, title, image }: { image: IssueImage; photos: readonly string[]; name: string; title?: string }) {
   const [looking, setLooking] = useState<number | null>(null);
   if (!photos.length) return null;
   // (the large view reads a review: these are shown as one's, with nothing else of it)
@@ -182,7 +184,7 @@ export function PhotoRow({ photos, name, image }: { image: IssueImage; photos: r
           </li>
         ))}
       </ul>
-      {looking !== null && <PhotoSheet title={t("reviewPhotosOf", { name })} shots={photos.map((photo) => ({ photo, review, image }))} first={looking} onClose={() => setLooking(null)} />}
+      {looking !== null && <PhotoSheet title={title ?? t("reviewPhotosOf", { name })} shots={photos.map((photo) => ({ photo, review, image }))} first={looking} onClose={() => setLooking(null)} />}
     </>
   );
 }

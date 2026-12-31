@@ -1,9 +1,9 @@
 // 预约时间 at checkout, and as a gift is taken (送礼物, T158): the day, then the time; and the head of each part to fill in.
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
-import { clockOf, type SlotDay } from "../../engine/slots";
+import { type SlotDay } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
-import { slotDayWords, slotWords, t } from "../i18n";
+import { clockSpan, clockText, slotDayWords, slotWords, t } from "../i18n";
 import { IconCheck } from "./common";
 
 /** A part of checkout to fill in: its number (styles.css counts them), or a tick once it is. */
@@ -73,7 +73,7 @@ export function SlotPicker({ door, days, now, first, none, picked, kept, takenUp
             </div>
             {single && (
               <p class="hint" role="status">
-                {days.every((one) => isFull(one.slots[0])) && picked === null ? t("slotNone") : t(door ? "slotAnyDoor" : "slotAnyTime", { from: clockOf(open.from ?? open.at), to: clockOf(open.end) })}
+                {days.every((one) => isFull(one.slots[0])) && picked === null ? t("slotNone") : t(door ? "slotAnyDoor" : "slotAnyTime", { from: clockText(open.from ?? open.at), to: clockText(open.end) })}
               </p>
             )}
             {!single && shown?.slots.every(isFull) && <p role="status" class="hint">{t("slotDayFull")}</p>}
@@ -85,7 +85,7 @@ export function SlotPicker({ door, days, now, first, none, picked, kept, takenUp
                 return (
                   <button type="button" key={slot.at} class="slot" aria-pressed={picked === slot.at} disabled={full && picked !== slot.at} aria-label={`${slotWords(slot)}${full ? ` · ${t("slotFull")}` : ""}`} onClick={() => onPick(slot.at)}>
                     <span class="slot-time">
-                      {clockOf(slot.at)}–{clockOf(slot.end)}
+                      {clockSpan(slot.at, slot.end)}
                     </span>
                     {full && <span class="slot-full">{t("slotFull")}</span>}
                   </button>

@@ -511,6 +511,21 @@ html.tv-mode:not(.is-still) .tv-gate:not(.is-lobby) {
 }
 
 /* ---------- a penalty, stamped across the screen as on the phones (components.css .stamp-*) ---------- */
+/* (the dark behind it stays where it is and goes out there, when the words go down into the corner) */
+.tv-stamp-dark {
+  position: absolute;
+  inset: 0;
+  z-index: 28;
+  background:
+    radial-gradient(70% 60% at 50% 46%, color-mix(in oklab, var(--stop) 34%, transparent) 0%, transparent 72%),
+    color-mix(in oklab, var(--night) 90%, transparent);
+  pointer-events: none;
+}
+.tv-stamp-dark.is-safe {
+  background:
+    radial-gradient(70% 60% at 50% 46%, color-mix(in oklab, var(--go) 30%, transparent) 0%, transparent 72%),
+    color-mix(in oklab, var(--night) 90%, transparent);
+}
 .tv-stamp {
   position: absolute;
   inset: 0;
@@ -521,16 +536,8 @@ html.tv-mode:not(.is-still) .tv-gate:not(.is-lobby) {
   justify-content: center;
   gap: 36px;
   padding: 80px 120px;
-  background:
-    radial-gradient(70% 60% at 50% 46%, color-mix(in oklab, var(--stop) 34%, transparent) 0%, transparent 72%),
-    color-mix(in oklab, var(--night) 90%, transparent);
   color: var(--moon);
   pointer-events: none;
-}
-.tv-stamp.is-safe {
-  background:
-    radial-gradient(70% 60% at 50% 46%, color-mix(in oklab, var(--go) 30%, transparent) 0%, transparent 72%),
-    color-mix(in oklab, var(--night) 90%, transparent);
 }
 .tv-stamp-flash {
   position: absolute;
@@ -541,29 +548,25 @@ html.tv-mode:not(.is-still) .tv-gate:not(.is-lobby) {
 .tv-stamp.is-safe .tv-stamp-flash {
   background: var(--go);
 }
+/* (what makes room for 流氓十三张's hostess, rogue-lady.css: the row and the words in it are GSAP's to move, and it writes
+   `translate: none` on whatever it moves) */
+.tv-stamp-in {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: inherit;
+  width: 100%;
+}
 /* whoever it landed on, on their feet */
 .tv-stamp-who {
   --fig-h: 330px;
+  --name-w: 420px;
+  --name: 44px;
   display: flex;
-  flex-wrap: wrap;
   justify-content: center;
-  gap: 18px 26px;
-  max-width: 760px;
   margin: 0;
   padding: 0;
   list-style: none;
-}
-.tv-stamp-who.n2 {
-  --fig-h: 260px;
-  flex-wrap: nowrap;
-}
-.tv-stamp-who:is(.n3, .n4) {
-  --fig-h: 200px;
-  max-width: 620px;
-}
-.tv-stamp-who.nmany {
-  --fig-h: 150px;
-  max-width: 660px;
 }
 .tv-stamp-who li {
   display: flex;
@@ -576,20 +579,18 @@ html.tv-mode:not(.is-still) .tv-gate:not(.is-lobby) {
   height: var(--fig-h);
 }
 .tv-stamp-who b {
-  max-width: 420px;
+  max-width: var(--name-w);
   overflow: hidden;
-  font: 800 44px / 1.15 var(--font-display);
+  font: 800 var(--name) / 1.15 var(--font-display);
   letter-spacing: -0.02em;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.tv-stamp-who.nmany b {
-  max-width: 170px;
-  font-size: 26px;
-}
 .tv-stamp-who .tv-stamp-more {
+  flex: none;
   align-self: center;
   font: 800 34px / 1.2 var(--font-display);
+  white-space: nowrap;
 }
 .tv-stamp-row {
   position: relative;
@@ -620,13 +621,49 @@ html.tv-mode:not(.is-still) .tv-gate:not(.is-lobby) {
     0 0 130px color-mix(in oklab, currentColor 35%, transparent);
 }
 .tv-stamp-big.en-display {
-  font-size: 230px;
+  font-size: 190px;
 }
 .tv-stamp.is-custom .tv-stamp-row {
   gap: 50px;
 }
 .tv-stamp.is-custom .tv-stamp-who {
   --fig-h: 200px;
+}
+/* two or more: all of them in a row over the word, each over their own name. (Beside it there is only room for one:
+   with three the first name and the last of the drinkers were off the screen, with "Drink" even two.) */
+.tv-stamp.is-many {
+  padding: 60px 80px;
+}
+.tv-stamp.is-many .tv-stamp-row {
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 100%;
+  gap: 26px 60px;
+}
+.tv-stamp.is-many .tv-stamp-who {
+  --fig-h: 224px;
+  flex: 0 0 100%;
+  gap: 24px;
+}
+.tv-stamp.is-many .tv-stamp-who:is(.n3, .n4) {
+  --fig-h: 210px;
+  --name-w: 340px;
+  --name: 40px;
+}
+.tv-stamp.is-many .tv-stamp-who:is(.n5, .n6) {
+  --fig-h: 176px;
+  --name-w: 220px;
+  --name: 32px;
+  gap: 20px;
+}
+.tv-stamp.is-many .tv-stamp-who:is(.n7, .n8) {
+  --fig-h: 146px;
+  --name-w: 168px;
+  --name: 26px;
+  gap: 12px;
+}
+.tv-stamp.is-many .tv-stamp-big.zh-display {
+  font-size: 270px;
 }
 .tv-stamp.is-custom .tv-stamp-big {
   max-width: 860px;

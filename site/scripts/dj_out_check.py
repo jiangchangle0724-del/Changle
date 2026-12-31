@@ -2,11 +2,12 @@
 an iPhone as the TV and two phones.
 
 YouTube shows some videos to signed-in adults alone, and some owners keep theirs off other sites. On a phone: a link of
-one says so and goes on the 歌单 all the same; so does another app's link of a song with no video that plays here (looked
+one asks for the same song from a video that plays here, by itself, with that very one a tap away (Dec 26); none that does,
+or no search left, and it says why and goes on the 歌单 all the same; so does another app's link of a song with no video that plays here (looked
 for once more, with nothing left out), and one that comes up in a search says what it is. On the TV its turn has a button
 in the video's place, a plain link to it on YouTube; the phones say to tap it, and hold nothing they can't. Back too soon,
 the button's there again; back after it, the next song is on, the DJ never heard between. That page loaded again
-meanwhile, as an iPhone does: 接着放, and on. Nobody taps: the night goes on without it.
+meanwhile, as an iPhone does: on by itself. Nobody taps: the night goes on without it.
 
 Needs the two local servers (site/README.md). YouTube's player stands in (dj_night.py), its own page too.
 usage: python3 scripts/dj_out_check.py [zh|en]
@@ -16,10 +17,10 @@ from urllib.parse import parse_qs, urlparse
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(__file__))
-from dj_night import BASE, L, OUT, ask, deck, fails, new_tv, ok, open_tv, right_place, said, shot, sit, until, vid, yt  # noqa: E402
+from dj_night import BASE, L, OUT, ask, deck, fails, new_tv, no_picks, ok, open_tv, right_place, said, shot, sit, until, vid, yt  # noqa: E402
 
 IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1"
-AGE, KEPT, WILD = "ageageage01", "keptkept_02", "wildwild_03"
+AGE, KEPT, WILD, ALONE, SPENT = "ageageage01", "keptkept_02", "wildwild_03", "alonealon04", "spentspen05"
 HDR = {"Access-Control-Allow-Origin": "*", "Content-Type": "application/json"}
 searched = []
 
@@ -30,9 +31,17 @@ def yt_more(route):
     q = {k: x[0] for k, x in parse_qs(u.query).items()}
     say = lambda body, status=200: route.fulfill(status=status, body=json.dumps(body), headers=HDR)
     if u.path.endswith("/yt/info") and q.get("id") == AGE:
-        return say({"error": "none", "why": "age", "t": "Loud Band - Not For Kids (Official Video)", "a": "Loud Band"}, 404)
+        return say({"error": "none", "why": "age", "t": "Loud Band - Not For Kids (Uncensored) ft. Somebody Else", "a": "Loud Band"}, 404)
+    if u.path.endswith("/yt/info") and q.get("id") in (ALONE, SPENT):
+        return say({"error": "none", "why": "age", "t": f"Loud Band - {'Nowhere Else' if q['id'] == ALONE else 'All Spent'}", "a": "Loud Band"}, 404)
     if u.path.endswith("/yt/search"):
         searched.append((q["q"], "any" in q))
+        if "Not For Kids" in q["q"]:  # somebody's take on it first, a teaser, then the song
+            return say({"hits": [{"id": vid("nk cover"), "t": "Not For Kids (Loud Band cover)", "a": "Somebody", "s": 200}, {"id": vid("nk teaser"), "t": "Loud Band - Not For Kids", "a": "Loud Band", "s": 20}, {"id": vid("nk words"), "t": "Loud Band - Not For Kids (Lyrics)", "a": "Words", "s": 210}], "out": [{"id": AGE, "t": "Loud Band - Not For Kids (Uncensored)", "a": "Loud Band", "why": "age"}]})
+        if "Nowhere Else" in q["q"]:
+            return say({"hits": [{"id": vid("else"), "t": "Loud Band - Something Else", "a": "Loud Band"}]})
+        if "All Spent" in q["q"]:
+            return say({"quota": True})
         if "Only There" in q["q"]:  # nothing of it plays here, and the first look doesn't even say so
             return say({"hits": [{"id": vid("else"), "t": "Loud Band - Something Else", "a": "Loud Band"}], "out": [{"id": KEPT, "t": "Loud Band - Only There", "a": "Loud Band", "why": "site"}] if "any" in q else []})
         if q["q"] == "wild night":
@@ -56,20 +65,37 @@ with sync_playwright() as p:
     amy, ben = sit(phones_in, code, "Amy"), sit(phones_in, code, "Ben")
     for g in (amy, ben, tv):
         g.route("http://127.0.0.1:8787/api/yt/**", yt_more)
-    tv.locator(".tvx-start").tap()
-    ok(until(lambda: deck(tv).get("grid"), 30000), "the night starts")
+    ok(until(lambda: deck(tv).get("grid"), 30000), "the night's on")
+    no_picks(ben)
     on = lambda: deck(tv).get("song") or {}
     waiting = lambda: [r for r in ([deck(amy).get("up")] + (deck(amy).get("reqs") or [])) if r]
 
-    print("== a link of a video for signed-in adults")
+    print("== a link of a video for signed-in adults: the same song from one that plays here")
+    ask(ben, "a song first")
+    ok(until(lambda: on().get("yt") == vid("a song first"), 15000), "(Ben's is on)")
     box = amy.locator(".djr-search input")
     box.fill(f"https://youtu.be/{AGE}?si=abc")
-    ok(until(lambda: L("照样点", "Add it anyway") in said(amy, ".djr-found .ui-empty"), 8000), f"it says why, and that it plays all the same ({said(amy, '.djr-found')})")
-    ok(L("只给登录的成年人看", "signed-in adults") in said(amy, ".djr-found h2") and "Not For Kids" in said(amy, ".djr-found .ui-empty-body"), "(its name, and why)")
-    ok(L("找同一首歌", "Find the same song") in said(amy, ".djr-found .djr-more"), "or the same song from another video")
+    ok(until(lambda: any(r.get("yt") == vid("nk words") for r in waiting()), 9000), f"asked for by itself: the song itself, not somebody's cover of it, nor a teaser ({[r.get('ytT') for r in waiting()]})")
+    ok([r.get("text") for r in waiting()] == ["Not For Kids"] and searched == [("Loud Band - Not For Kids", False)], f"by the song's name, one search ({searched}, {[(r.get('text'), r.get('artist')) for r in waiting()]})")
+    ok(L("原视频限成年人看，换了能放的", "for signed-in adults. This one plays here") in said(amy, ".djr-asked-text"), f"the card says so ({said(amy, '.djr-asked-text')})")
+    ok(L("要原来那个", "Want that very video") in said(amy, ".djr-found .djr-more"), "that very video is a tap away")
+    shot(amy, "out-1-swap")
+    amy.wait_for_timeout(700)
+    amy.locator(".djr-found .djr-more", has_text=L("要原来那个", "Want that very video")).click()
+    ok(until(lambda: [r.get("yt") for r in waiting()] == [AGE] and waiting()[0].get("out"), 8000), f"tapped: that one in its place ({[(r.get('yt'), r.get('out')) for r in waiting()]})")
+
+    print("== none of it plays here, or no search left: why, and it goes on all the same")
+    for this, name in ((SPENT, "All Spent"), (ALONE, "Nowhere Else")):
+        box.fill(f"https://youtu.be/{this}")
+        ok(until(lambda: L("照样点", "Add it anyway") in said(amy, ".djr-found .ui-empty"), 9000), f"it says that it plays all the same ({said(amy, '.djr-found')})")
+        ok(L("只给登录的成年人看", "signed-in adults") in said(amy, ".djr-found h2") and name in said(amy, ".djr-found .ui-empty-body"), "(its name, and why)")
     shot(amy, "out-1-link")
     amy.locator(".djr-found .ui-empty button").click()
-    ok(until(lambda: on().get("yt") == AGE and on().get("out"), 25000), "照样点: on the 歌单, and its turn comes")
+    ok(until(lambda: [r.get("yt") for r in waiting()] == [AGE, ALONE] and waiting()[1].get("out"), 8000), "照样点: on the 歌单")
+    amy.wait_for_timeout(700)
+    amy.evaluate("(id) => window.__ws.send(JSON.stringify({ t: 'act', a: { a: 'g', g: { x: 'unreq', id } } }))", waiting()[1]["id"])
+    tv.evaluate("() => window.__yt.end()")
+    ok(until(lambda: on().get("yt") == AGE and on().get("out"), 25000), "its turn comes")
     ok(until(lambda: tv.locator(".tvx-out").count() == 1, 4000), "the TV has a button for it, in the video's place")
     link = tv.locator(".tvx-out a.tvx-start")
     ok(link.get_attribute("href") == f"https://www.youtube.com/watch?v={AGE}" and link.get_attribute("target") == "_blank", "a plain link to it on YouTube, this page left as it is")
@@ -148,8 +174,7 @@ with sync_playwright() as p:
     tv.wait_for_timeout(11000)
     tv.reload(wait_until="domcontentloaded")
     ok(until(lambda: on().get("yt") == KEPT, 20000), "the page loads again, the same song on")
-    tv.locator(".tvx-start").first.tap()
-    ok(until(lambda: on().get("yt") == WILD, 15000), f"接着放: straight on with the next ({on().get('yt')})")
+    ok(until(lambda: on().get("yt") == WILD, 20000), f"by itself: straight on with the next ({on().get('yt')})")
 
     print("== nobody taps")
     ok(until(lambda: tv.locator(".tvx-out").count() == 1, 8000), "its button")

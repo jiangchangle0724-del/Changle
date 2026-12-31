@@ -23,6 +23,12 @@
 /* (what the amount and the day come to, as they are chosen) */
 .goal-tried { padding: var(--space-3) var(--space-4); border-radius: var(--r-field); background: color-mix(in oklab, var(--gel-mint) 13%, var(--color-sheet)); font-weight: 600; font-variant-numeric: tabular-nums; }
 .goal-remove { min-height: var(--tap-crowded); margin-inline-start: auto; padding-inline: var(--space-3); color: var(--color-danger); font-size: var(--text-sm); font-weight: 700; }
+/* its plant at the end of the row, as far grown as it has come (goalstage.ts): one canvas for all of them */
+.goal-beds { position: relative; }
+.goal-garden { position: absolute; inset-block: 0; inset-inline-end: var(--space-2); width: calc(var(--space-12) * 2); pointer-events: none; }
+.goal-garden > canvas { display: block; width: 100%; height: 100%; }
+.is-planted .list .list-item.goal-row { grid-template-columns: minmax(0, 1fr); padding-inline-end: calc(var(--space-12) * 2 + var(--space-2)); }
+.goal-share { font-size: var(--text-2xl); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 /* none yet: one to start from */
 .goal-start { justify-items: start; gap: var(--space-2); padding-top: var(--space-4); }
 .goal-start .btn { margin-top: var(--space-2); }

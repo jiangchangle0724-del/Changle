@@ -198,13 +198,3 @@ export async function clearDemoVisits(db: D1Database, now: number): Promise<numb
   ]);
   return done[3].results.length;
 }
-
-/** Of these goods, the ones a demo shop sells (a phone that kept one hears nothing of it). */
-export async function demoGoods(db: D1Database, ids: readonly string[]): Promise<Set<string>> {
-  if (!ids.length) return new Set();
-  const { results } = await db
-    .prepare(`SELECT i.id FROM items i JOIN offers f ON f.id = i.offer_id WHERE f.shop_id IN (${DEMO}) AND i.id IN (${ids.map(() => "?").join(", ")})`)
-    .bind(...ids)
-    .all<{ id: string }>();
-  return new Set(results.map((row) => row.id));
-}

@@ -97,8 +97,14 @@ def sit(browser, code, name):
     return g
 
 
+def no_picks(ben):
+    """(a phone's) no songs of the DJ's own choosing, the one it opened the night with neither"""
+    tell(ben, "autonext", on=False)
+    tell(ben, "next")
+
+
 def open_tv(tv):
-    """changle.ca/dj on it: the table's code"""
+    """changle.ca/dj on it: the table's code. (The night's on by itself, on a song of the DJ's, since Dec 25)"""
     tv.goto(BASE + "dj", wait_until="domcontentloaded")
     tv.wait_for_url(re.compile(r"/tv/[A-Z0-9]{4}"), timeout=30000)
     return re.search(r"/tv/([A-Z0-9]{4})", tv.url).group(1)

@@ -74,7 +74,7 @@ export function DeckPad({ v }: { v: DjView }) {
   const gel = GAME_BY_ID.dj.gel;
   // (the 歌单's order: one player's two songs 10 minutes apart)
   useTicker(live, 4000);
-  const ask = useAsk({ v, me, g });
+  const ask = useAsk({ v, me, g, code });
 
   const [tab, setTab] = useState<Tab>("songs");
   // each tab keeps its place on the page

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import {
-  averageOf, changeOf, goodsCsv, periodOf, periodsCsv, reportFrom, reportOf, reportSince,
+  averageOf, changeOf, goodsCsv, periodOf, periodsCsv, quartersOf, reportFrom, reportOf, reportSince,
   type ReportDay, type ReportWords,
 } from "../src/engine/report";
 import { vancouverTime } from "../src/engine/time";
@@ -71,6 +71,7 @@ it("rounds averages and percentage changes only for display", () => {
 
 const words: ReportWords = {
   periods: ["period", "orders", "sales", "average"],
+  taxes: ["GST", "PST", "tip"],
   goods: ["item", "unit", "sold", "orders", "amount"],
   costs: ["cost", "earned"],
   unit: { each: "件", box: "盒", bag: "袋", pack: "包", portion: "份", lb: "磅", kg: "公斤", g: "克", oz: "盎司" },
@@ -124,4 +125,24 @@ it("puts what goods cost, and what stayed, in the file once one has a cost", () 
   const goods = [{ name: "大米", unit: "bag" as const, qty: 2000, orders: 2, amount: 7600, known: { sold: 7600, cost: 5000 } }, { name: "饺子", unit: "bag" as const, qty: 1000, orders: 1, amount: 2200 }];
   expect(goodsCsv(goods, words).split("\r\n").slice(0, 3)).toEqual(["\uFEFFitem,unit,sold,orders,amount,cost,earned", "大米,袋,2,2,76.00,50.00,26.00", "饺子,袋,1,1,22.00,,"]);
   expect(goodsCsv([goods[1]], words).split("\r\n")[0]).toBe("\uFEFFitem,unit,sold,orders,amount");
+});
+
+it("代收的税和小费 (T195): with each period and in all, by quarter where it goes by month, and in the spreadsheet; nothing where none was charged", () => {
+  const taxed = (day: string, sales: number, gst: number, pst = 0, tip = 0): ReportDay => ({ ...row(day), sales, taxes: { gst, pst, tip } });
+  const days = [taxed("2026-12-12", 10_000, 500, 700, 150), row("2026-12-11"), taxed("2026-10-03", 4_000, 200), taxed("2026-09-30", 6_000, 300, 420), taxed("2026-07-01", 2_000, 100), taxed("2026-01-31", 1_000, 50), taxed("2025-12-31", 9_000, 450)];
+  const month = reportOf(days, "month", now);
+  expect(month.taxes).toEqual({ gst: 1_150, pst: 1_120, tip: 150 });
+  expect(month.periods.at(-1)).toEqual({ day: "2026-12-01", sales: 10_101, orders: 4, taxes: { gst: 500, pst: 700, tip: 150 } });
+  expect(quartersOf(month).map(({ year, quarter, sales, taxes: { gst, pst, tip }, now: soFar }) => [year, quarter, sales, gst, pst, tip, soFar])).toEqual([
+    [2026, 4, 14_101, 700, 700, 150, true],
+    [2026, 3, 8_000, 400, 420, 0, false],
+    [2026, 2, 0, 0, 0, 0, false],
+    [2026, 1, 1_000, 50, 0, 0, false],
+  ]);
+  const lines = periodsCsv(month, words).split("\r\n");
+  expect([lines[0], lines[9], lines[12]]).toEqual(["\uFEFFperiod,orders,sales,average,GST,PST,tip", "2026-09,2,60.00,30.00,3.00,4.20,0.00", "2026-12,4,101.01,25.25,5.00,7.00,1.50"]);
+  // (in February the first months shown are the end of a quarter whose start isn't: that one's left out)
+  expect(quartersOf(reportOf([], "month", vancouverTime("2027-02-10", 9 * 60))).map(({ year, quarter, now: soFar }) => [year, quarter, soFar])).toEqual([[2027, 1, true], [2026, 4, false], [2026, 3, false], [2026, 2, false]]);
+  expect(quartersOf(reportOf(days, "week", now))).toEqual([]);
+  expect(reportOf([row("2026-12-12")], "month", now)).not.toHaveProperty("taxes");
 });

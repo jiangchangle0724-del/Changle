@@ -9,6 +9,7 @@ export const HIDES: Record<Exclude<Hiding, null>, T> = {
   gone: { zh: "人呢？回到画面里", en: "Come back into the picture" },
   turned: { zh: "脸转过来", en: "Face the phone" },
   covered: { zh: "手放下来", en: "Hands off your mouth" },
+  grin: { zh: "先收住，还没记住你平时的脸", en: "Straight face first. Still learning yours" },
 };
 export const DARK: T = { zh: "太暗了，开盏灯", en: "Too dark. Turn on a light" };
 

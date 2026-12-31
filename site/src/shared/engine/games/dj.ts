@@ -9,13 +9,13 @@
  * And it runs the beginner deck: the decks and the fader, the pads, the build-up and the drop, the
  * picks, and songs asked for by name, each loaded on the deck off the air for the next drop.
  */
-import { DJ_SONGS } from "../../../data/djSongs";
 import { SONG_ROWS } from "../../../data/songs";
 import { ENERGY, FAKE_MIX, heatLean, LEAN_MS, mixFor, playing } from "../../dj/curve";
 import { fillOf, meterAdd, resting, TOSS } from "../../dj/boil";
 import { DANMU, DANMU_READY, maskDanmu } from "../../dj/danmu";
 import { ahead, mostSay, midnightOk, wants } from "../../dj/midnight";
 import { PLAN } from "../../dj/plan";
+import { relayHints } from "../../dj/relayHints";
 import { other, relayAct, relayLeave, relayTimer, relayView, type RelayHelp, type RelayState } from "../../dj/relay";
 import { SFX, SFX_TIMES } from "../../dj/sfx";
 import { aim, beatAt, beatMsOf, chargeNow, cued, deckWeights, freshDeck, grade, hasB, leader, offAir, onAir, reaim, reqOrder, rested, styleOn } from "../../dj/deck";
@@ -290,7 +290,8 @@ function songOver(s: RoomState, api: Api, soon = false, between = false) {
   // 唱歌模式: the big screen's 唱完了 (who sang, the cheers); the video back in its corner
   const was = d.song;
   if (was?.sing) {
-    d.sung = { id: was.id, by: was.by, n: was.cheers ?? 0, at: api.now };
+    // (one skipped as it began, or that never played: nobody sang)
+    if (api.now - was.at >= DECK.sungMs) d.sung = { id: was.id, by: was.by, n: was.cheers ?? 0, at: api.now };
     // (on the night's list too, for the poster's 麦霸)
     const h = d.heard.find((x) => x.id === was.id);
     if (h) h.cheers = was.cheers ?? 0;
@@ -318,6 +319,19 @@ function straight(s: RoomState, api: Api): boolean {
   api.clear("drop");
   land(s, api);
   return true;
+}
+
+/**
+ * The night's first song asked for (Dec 25: the TV opens straight into the party, on a song of the DJ's own choosing):
+ * with only those played so far (not a list someone had the DJ pick), it goes on now, not after the one playing: 点一首，马上放.
+ */
+function cutIn(s: RoomState, api: Api) {
+  const d = s.deck;
+  if (!s.juke || !d.song || d.paused || d.drop || !d.up || d.up.auto || d.up.find || !(d.up.yt || (d.up.local && !d.local))) return;
+  if (!d.heard.every((r) => r.auto && !r.plan)) return;
+  // (one nobody heard, the TV still waiting for its tap: not on the night's list)
+  if (!d.song.len) d.heard = d.heard.slice(0, -1);
+  songOver(s, api, true);
 }
 
 /** The recap's record (今晚回顾): what's on the air, kept each time it changes. */
@@ -416,8 +430,11 @@ function retarget(s: RoomState, r: SongReq | null) {
 /** Whether another video can be looked for in the place of one that won't play: once a song, by the
  *  name it goes by. (One from another app's playlist was found by its name to begin with.) Two of those
  *  refused as well, and it's YouTube that won't play on this screen, whatever the video: no more
- *  searches for it, they're the whole site's (till one does play: `len`). */
-const mend = (r: SongReq, d: RoomState["deck"]) => !!r.text && !r.lost && !r.from && (d.lostN ?? 0) < 2;
+ *  searches for it, they're the whole site's (till one does play: `len`). Theirs to sing: its next KTV
+ *  version, `singTries` videos in all. */
+const mend = (r: SongReq, d: RoomState["deck"]) => !!r.text && (d.lostN ?? 0) < 2 && (r.sing ? (r.tries ?? 0) < DECK.singTries - 1 : !r.lost && !r.from);
+/** What `r` is while another video is looked for in the place of `yt`. */
+const mended = (r: SongReq, yt: string): SongReq => ({ ...r, find: true, lost: yt, ...(r.sing ? { tries: (r.tries ?? 0) + 1 } : {}) });
 
 /** `r` is up next: its style (or the host's song) on the deck off the air, the picks waiting for it. */
 function putUp(s: RoomState, r: SongReq, api: Api) {
@@ -609,7 +626,11 @@ function ask(s: RoomState, by: string, g: { [k: string]: unknown }, api: Api, ea
   d.reqs.push(r);
   // (the TV's chip, "Mia 点了一首歌": not for the speaker's own pick; one for a whole playlist)
   if (!r.auto && chip) api.fx("req", by);
+  const first = !d.heard.length && !d.song && !d.up;
   nextReq(s, api);
+  // (the DJ's opening song: on at once; and the first one asked for takes its place)
+  if (r.auto && first) straight(s, api);
+  else cutIn(s, api);
   return true;
 }
 
@@ -618,7 +639,7 @@ function ask(s: RoomState, by: string, g: { [k: string]: unknown }, api: Api, ea
  * 歌单, its video to be found on YouTube when it's up next (`find`). Both word-filtered: the whole
  * table reads them. Checked as a song asked for by name otherwise (room on the 歌单, theirs).
  */
-function named(s: RoomState, by: string, one: unknown, from: "ne" | "qq" | "sp" | "am", api: Api): boolean {
+function named(s: RoomState, by: string, one: unknown, from: "ne" | "qq" | "sp" | "am", sing: boolean, api: Api): boolean {
   if (!Array.isArray(one)) return false;
   const text = maskDanmu(cleanAsk(one[0], REQ_CHARS.max));
   const artist = maskDanmu(cleanAsk(one[1], 60));
@@ -626,7 +647,7 @@ function named(s: RoomState, by: string, one: unknown, from: "ne" | "qq" | "sp" 
   const d = s.deck;
   const theirs = d.reqs.filter((r) => r.by === by).length + (d.up?.by === by ? 1 : 0);
   if (s.phase === "end" || d.reqs.length >= DECK.reqMax || theirs >= DECK.reqEach) return false;
-  const r: SongReq = { id: trackId(s, api), by, text, ...(artist ? { artist } : {}), from, find: true, style: styleForRequest(`${text} ${artist}`), track: trackFor(text), at: api.now };
+  const r: SongReq = { id: trackId(s, api), by, text, ...(artist ? { artist } : {}), from, find: true, ...(sing ? { sing: true as const } : {}), style: styleForRequest(`${text} ${artist}`), track: trackFor(text), at: api.now };
   d.reqAt[by] = api.now;
   d.reqs.push(r);
   nextReq(s, api);
@@ -722,6 +743,7 @@ function carryOn(s: RoomState, api: Api): boolean {
   if (d.song) {
     d.song = { ...d.song, at: d.song.at + held };
     api.timer("song", d.song.at + wholeMs(s));
+    cutIn(s, api);
   } else if (d.up && !d.drop) api.timer("req", api.now + (s.juke ? DECK.jukeGapMs : DECK.reqWaitMs));
   return true;
 }
@@ -1014,20 +1036,14 @@ function unplan(s: RoomState, by: string, host: boolean, g: { [k: string]: unkno
 
 /* ------------------------------------------------------------------ 禁词接歌 (relay.ts, Dec 24) */
 
-/** What the game asks of the booth: the music held while they sing, songs to help with, a typed word filtered. */
+/** What the game asks of the booth: the music held while they sing, songs to sing from, a typed word filtered. */
 const relayHelp = (s: RoomState, api: Api): RelayHelp => ({
   hold: () => control(s, "pause", api),
   go: () => void control(s, "play", api),
-  songs: () => relaySongs(s.relay?.deck ?? "zh"),
+  hints: (r, ban) => relayHints(r.deck, r.card, r.say, ban),
   filter: maskDanmu,
   past: s.relayPast,
 });
-
-/** Songs, [title, singer], the best known first: the booth's own, what charted in the cards' language, the rest in it. */
-function* relaySongs(deck: "zh" | "en"): Generator<readonly [string, string]> {
-  for (const [, title, singer] of DJ_SONGS) yield [title, singer];
-  for (const hit of [1, 0]) for (const x of SONG_ROWS) if (x[9] === hit && (deck === "en" ? x[4] === 1 : x[4] === 0 || x[4] === 2)) yield [x[1], x[2]];
-}
 
 /** How long everyone looks at why a round was lost before its team drinks. */
 const RELAY_LOOK_MS = 5200;
@@ -1294,7 +1310,7 @@ export const dj: GameDef<RoomState> = {
         const list = Array.isArray(g.yt) ? g.yt.slice(0, DECK.reqEach) : from && Array.isArray(g.names) ? g.names.slice(0, DECK.reqEach) : [];
         if (!list.length || (s.deck.reqAt[pid] ?? -Infinity) > api.now - DECK.reqGapMs) return api.quiet();
         let n = 0;
-        for (const one of list) if (from ? named(s, pid, one, from, api) : ask(s, pid, { yt: one }, api, DECK.reqEach, false, false)) n++;
+        for (const one of list) if (from ? named(s, pid, one, from, g.sing === true, api) : ask(s, pid, { yt: one }, api, DECK.reqEach, false, false)) n++;
         if (!n) return api.quiet();
         api.fx("req", pid);
         return;
@@ -1656,6 +1672,10 @@ export const dj: GameDef<RoomState> = {
         if (s.phase !== "wait") return false;
         // (a night of the host's songs needs some)
         s.source = g.source === "lyria" ? "lyria" : g.source === "local" && s.crate.length ? "local" : "fake";
+        // (the one that plays from now on, before it has given any bars: a screen opened after it stays quiet)
+        s.deck.gridFrom = sid;
+        s.deck.speakerAt = api.now;
+        s.deck.goneAt = 0;
         begin(s, api);
         return true;
       }
@@ -1832,6 +1852,7 @@ export const dj: GameDef<RoomState> = {
         // (nothing on: the room has waited enough)
         if (d.up.lost && d.up.yt && s.juke && !d.song && !d.paused && playing(s.phase)) autoDrop(s, api, "req", DECK.ctlBeats);
         else if (s.juke) api.timer("req", api.now + DECK.jukeWaitMs);
+        cutIn(s, api);
         return true;
       }
       case "photo": {
@@ -1943,11 +1964,25 @@ export const dj: GameDef<RoomState> = {
         const there = g.out === true;
         if (!fromSpeaker(s, sid, api)) return false;
         const no = d.up?.id === g.id ? d.up : d.song?.id === g.id ? d.heard.at(-1) : null;
-        if (no?.lost && no.yt && no.id === g.id) d.lostN = (d.lostN ?? 0) + 1;
+        // (a song to sing counts once, when it has no more to try: a KTV version refused says little of the screen)
+        if (no?.lost && no.yt && no.id === g.id && !(no.sing && mend(no, d))) d.lostN = (d.lostN ?? 0) + 1;
+        // the DJ's own choosing (歌单空了自动续歌, its list, the one that opens the night): nobody asked for this one, so
+        // another of its songs takes its place, no search spent on it and no trip to YouTube
+        const own = !!no?.auto && !no.first && (!d.drop || !!d.drop.quiet);
+        if (own && d.up?.id === g.id) {
+          d.up = null;
+          if (d.drop) {
+            d.drop = null;
+            api.clear("drop");
+          }
+          nextReq(s, api);
+          if (d.up && !d.song && !d.paused && s.juke) autoDrop(s, api, "req", DECK.ctlBeats);
+          return true;
+        }
         if (d.up && d.up.id === g.id && d.up.yt) {
           const { yt: _yt, ytT: _ytT, ...rest } = d.up;
           if (mend(d.up, d) && (!d.drop || d.drop.quiet)) {
-            d.up = { ...rest, find: true, lost: d.up.yt };
+            d.up = mended(rest, d.up.yt);
             // (one player, one video: with a song on, the next is first tried between the two, its quiet
             // switch on the way already. That waits for the other video, the DJ playing on)
             if (d.drop) {
@@ -1960,12 +1995,13 @@ export const dj: GameDef<RoomState> = {
         }
         if (!d.song?.yt || d.song.id !== g.id) return false;
         const on = d.heard.at(-1);
-        if (on?.id === d.song.id && on.yt && !on.out && !d.paused && !d.drop && (there || mend(on, d))) {
+        if (own && on?.id === d.song.id) d.heard = d.heard.slice(0, -1);
+        else if (on?.id === d.song.id && on.yt && !on.out && !d.paused && !d.drop && (there || mend(on, d))) {
           const { yt, ytT: _t, ...rest } = on;
           // (nobody heard it: it goes back up next, and what was up next waits right after it)
           d.heard = d.heard.slice(0, -1);
           if (d.up) d.reqs.unshift({ ...d.up, back: true });
-          putUp(s, mend(on, d) ? { ...rest, find: true, lost: yt } : { ...on, out: true }, api);
+          putUp(s, mend(on, d) ? mended(rest, yt) : { ...on, out: true }, api);
         }
         // (one that never played: not straight on, or a TV YouTube plays nothing on would go through the whole list)
         songOver(s, api, false, true);
@@ -2007,7 +2043,7 @@ export const dj: GameDef<RoomState> = {
     norm(s);
     if (key === "relay" && s.relay) {
       const was = s.relay.at;
-      if (!relayTimer(s.relay, api)) return;
+      if (!relayTimer(s.relay, api, relayHelp(s, api))) return;
       relaySaid(s, was, api);
       if (s.relay.at === "over" && s.relay.out) api.won(s.relay.teams[other(s.relay.out.side)]);
       return;
@@ -2045,6 +2081,8 @@ export const dj: GameDef<RoomState> = {
     if (key === "song") {
       // (nobody's there to say it ended, and nobody heard it: the night waits for its TV)
       if (s.deck.goneAt) stand(s, s.deck.goneAt, api);
+      // (its video still waits for the TV's tap: nobody has heard any of it)
+      else if (s.deck.tap && s.deck.song && !s.deck.song.len) api.timer("song", api.now + 60_000);
       else songOver(s, api);
       return;
     }
@@ -2149,6 +2187,8 @@ export const dj: GameDef<RoomState> = {
       first: { list: s.first.list, done: s.first.done, on: s.first.on, ...(s.first.here ? { off: tableClock(s, api) ?? undefined } : {}) },
       plan: s.plan,
       relay: s.relay && relayView(s.relay, pid, api.online(pid)),
+      // (its line is still open, whether or not it has said anything lately)
+      ...(playing(s.phase) && !api.has(pid) && s.deck.gridFrom && s.deck.gridFrom !== pid && !s.deck.goneAt ? { other: true } : {}),
     };
   },
 

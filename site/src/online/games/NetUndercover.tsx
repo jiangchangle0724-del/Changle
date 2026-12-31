@@ -19,7 +19,7 @@ import { Stamp } from "../../party/undercover/Stamp";
 import { useVerdict } from "../../party/undercover/useVerdict";
 import { brief, Hints, Name, Say, useFree, WordPairCards } from "../../party/undercover/Words";
 import { NO_PAIR, WriteWords, type OwnPair } from "../../party/undercover/WriteWords";
-import { isPair, MAX_REDEALS, READ_MS, saidBefore, saysWord, WRITE_MS } from "../../shared/engine/games/undercover";
+import { isPair, MAX_REDEALS, READ_MS, saidBefore, saysWord, toCatch, WRITE_MS } from "../../shared/engine/games/undercover";
 import type { UcRole, UndercoverView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
@@ -567,8 +567,8 @@ export function NetUndercover({ v, onLeave }: { v: UndercoverView; onLeave: () =
               : quick
                 ? (v.side ?? 1) > 1
                   ? zh
-                    ? `一人一票，票最多的 ${v.side} 个一起逮捕`
-                    : `One vote each. The ${v.side} with the most are arrested`
+                    ? `票最多的 ${v.side} 个一起逮捕，抓对 ${toCatch(v.side ?? 1)} 个平民就赢`
+                    : `The top ${v.side} are arrested. Get ${toCatch(v.side ?? 1)} right and the civilians win`
                   : zh
                     ? "点一句可疑的"
                     : "Tap the line that sounds off"

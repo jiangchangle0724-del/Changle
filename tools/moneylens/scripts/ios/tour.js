@@ -8,8 +8,18 @@
   const notes = [], say = (zh, en) => (lang === "zh" ? zh : en);
   let at = "start";
   const note = (what, where) => { if (!notes.some((n) => n.what === what && n.where === where)) notes.push({ at, what, where }); };
-  addEventListener("error", (e) => note("an error", String(e.message)));
+  // (a size that changed while sizes were being told is told with the next picture: the browser says so as an error)
+  addEventListener("error", (e) => { if (!/^ResizeObserver loop/.test(e.message)) note("an error", String(e.message)); });
   addEventListener("unhandledrejection", (e) => note("an error", String(e.reason)));
+  // (how long each picture of a flower took while one moved, on every screen: what a phone will do no worse than)
+  const pace = {};
+  let before = 0;
+  requestAnimationFrame(function count(now) {
+    if (before && document.querySelector("canvas[data-moving]")) (pace[at] ??= []).push(Math.round(now - before));
+    before = now;
+    requestAnimationFrame(count);
+  });
+  const paces = () => Object.fromEntries(Object.entries(pace).map(([where, took]) => [where, { frames: took.length, middle: [...took].sort((a, b) => a - b)[took.length >> 1], longest: Math.max(...took) }]));
   const pause = (ms) => new Promise((done) => setTimeout(done, ms * slow));
   const until = async (find, what) => {
     for (let i = 0; i < 80; i++) { const found = find(); if (found) return found; await pause(100); }
@@ -71,8 +81,22 @@
     if (!wide) await step("more", async () => { await tab("更多", "More"); await picture("more"); });
     for (const [name, zh, en] of [["goals", "目标", "Goals"], ["rules", "规则和商家名", "Rules and merchant names"], ["overview", "看板", "Overview"], ["report", "年度报告", "Year report"], ["privacy", "隐私和数据", "Privacy and data"]])
       await step(name, async () => { if (wide) await tab(zh, en); else { await tab("更多", "More"); await row(zh, en); } await picture(name); await down(); await picture(`${name}-2`); });
+    // (the flowers: the year's story to its picture, and a month gone by with its own)
+    const place = async (zh, en) => { if (wide) await tab(zh, en); else { await tab("更多", "More"); await row(zh, en); } };
+    await step("year", async () => {
+      await place("年度报告", "Year report"); await press("main button", say("开成什么花", "in bloom"));
+      const next = () => document.querySelector("dialog.year [data-on]");
+      await until(next, "the year's story");
+      for (let i = 1; next(); i++) { await pause(2600); await picture(`year-${i}`); next().click(); await pause(300); }
+      await pause(2600); await picture("year-picture"); history.back(); await pause(900);
+    });
+    await step("review", async () => {
+      await place("看板", "Overview"); (await until(() => document.querySelector(`[aria-label="${say("上个月", "Month before")}"]`), "the month before")).click(); await pause(700);
+      await press("main button", say("小结", "in review")); await pause(2600); await picture("review");
+      await press(".review-cover button", say("存成图", "Keep it")); await pause(2600); await picture("review-picture"); history.back(); await pause(900);
+    });
     await step("import", async () => { await tab("导入账单", "Import"); await picture("import"); await choose(new File([await (await fetch("/__statement.pdf")).blob()], "statement.pdf", { type: "application/pdf" })); await until(() => document.querySelector("ul.lines"), "lines of the PDF"); await picture("import-pdf"); });
     await step("import-many", async () => { await tab("首页", "Home"); await tab("导入账单", "Import"); await choose(csv("a.csv", "10"), csv("b.csv", "11")); await until(() => document.querySelector(".many-list .many-row"), "list of statements"); await picture("import-many"); });
   }
-  addEventListener("load", () => tour().catch((e) => note("stopped", String(e.message ?? e))).then(() => fetch("/__report", { method: "POST", body: JSON.stringify({ lang, screen: `${innerWidth}x${innerHeight} (${devicePixelRatio}x)`, agent: navigator.userAgent, notes }, null, 1) })));
+  addEventListener("load", () => tour().catch((e) => note("stopped", String(e.message ?? e))).then(() => fetch("/__report", { method: "POST", body: JSON.stringify({ lang, screen: `${innerWidth}x${innerHeight} (${devicePixelRatio}x)`, agent: navigator.userAgent, pace: paces(), notes }, null, 1) })));
 })();

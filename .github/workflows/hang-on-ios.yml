@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   look:
-    if: github.event.label.name == 'ios-hang-on' && github.event.pull_request.head.repo.full_name == github.repository
+    if: ${{ !github.event.repository.private && (github.event.label.name == 'ios-hang-on' && github.event.pull_request.head.repo.full_name == github.repository) }}
     # xcode-27：最新的 iPhone（iOS 27），自己排一条队，多半几分钟就轮到（许愿罐那边试出来的）。别的 arm 要排一两个小时；
     # Intel 的没有显卡，拍一张要一分多钟，横过来那一步四次都没走成（12-22）。
     runs-on: xcode-27

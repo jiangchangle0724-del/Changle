@@ -12,6 +12,7 @@ import type { Applied, Deal } from "./deals";
 import type { ShopLook } from "./look";
 import type { PayWays } from "./pay";
 import type { PresentTo } from "./present";
+import type { PartyOf } from "./party";
 import type { Permits } from "./permits";
 import type { Multi } from "./multi";
 import type { Sale } from "./sale";
@@ -72,6 +73,8 @@ export interface Shop {
   notice?: Announcement | null;
   /** 休息几天 (T112, src/engine/away.ts): the days it's away, whenever they were, or none */
   away?: Away | null;
+  /** 一般多久确认 (T188, src/engine/answers.ts): how long the latest waited for its word, as its row keeps them; none yet: absent */
+  answers?: string;
 }
 
 export type OfferStatus = "draft" | "open" | "closed";
@@ -267,6 +270,8 @@ export interface Order {
   sample?: true;
   /** 送礼物 (T158, src/engine/present.ts): who it's for, where that isn't its buyer; absent for most */
   to?: PresentTo;
+  /** 一起点 (T169, src/engine/party.ts): who had what of it, where several people filled it; absent for most */
+  party?: PartyOf;
   /** 税和小费 (T73, src/engine/tax.ts): cents of GST and PST, and the tip; with the rates it was charged at. Absent: none */
   gst?: number;
   pst?: number;

@@ -145,6 +145,7 @@ def main():
         for g in (host, ben, tv):
             shot(g, "04-vote")
         ok(host.locator(".uc-lines button:disabled").count() == 1, "all but your own can be tapped")
+        ok("抓对 1 个平民就赢" in text(host), "it says what it takes to win")
 
         # the most votes: an undercover (4), then a civilian (3), then one for somebody else
         u, c = ucs[0], next(x for x in civs if x != me(host))

@@ -47,9 +47,10 @@ export interface Api {
   /**
    * This action changed nothing the table needs to hear now: send nothing, store nothing (a tap the
    * game turned away, or one it keeps to add a moment later). Anything it did keep goes out with
-   * the next change.
+   * the next change. `keep`: store that now, all the same (a room nobody touches for ten seconds is
+   * put to sleep, and wakes up with what was stored).
    */
-  quiet(): void;
+  quiet(keep?: boolean): void;
 }
 
 export interface GameDef<S> {

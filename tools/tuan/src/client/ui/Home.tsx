@@ -23,7 +23,8 @@ import { homeRow, onceAShop } from "../../engine/foryou";
 import { weekdayOf } from "../../engine/slots";
 import { plainDollars } from "../../engine/money";
 import { SHOP_KINDS, type ShopKind } from "../../engine/types";
-import { booted, forgetSearches, getForYou, getGoods, getHome, goodsQuery, keptGoods, keptShops, myOrders, pickupArgs, recentSearches, rememberSearch, searchGoods, searchAlso } from "../api";
+import { booted, getHome, keptGoods, keptShops, myOrders } from "../api";
+import { forgetSearches, getForYou, getGoods, goodsQuery, pickupArgs, recentSearches, rememberSearch, searchGoods, searchAlso } from "../api-home";
 import { leftText, said, t } from "../i18n";
 import { AllGoods, nameOf } from "./AllGoods";
 import { MyNumbers } from "./BookCard";
@@ -32,7 +33,8 @@ import { brandStyle, kindWord, TabBar, TopBar, useLang, useTitle } from "./commo
 import { DayStrip, freeDays, matchesFor, pickupHere, PickupLine, PickupSheet, usePickup } from "./Ways";
 import { tilesOf } from "./Good";
 import { QuickGood } from "./Quick";
-import { countedAs, openedTop, saidOf, TileMark, useFront, useSeen, YoursTile, type Front } from "./Top";
+import { countedAs, openedAt, useSeen } from "./seen";
+import { asideOf, saidOf, TileMark, useFront, YoursTile, type Front } from "./Top";
 import { heardNow, SaleClock, saleNow, saleState } from "./Sale";
 
 /** How long typing rests before the server is asked for goods. */
@@ -449,7 +451,7 @@ export function Home({ search }: { search: URLSearchParams }) {
           </div>
           <ul data-scroll-row="sales" class={deals.length > 2 ? "goods goods-row" : "goods"}>
             {deals.map(({ good, options }) => (
-              <QuickGood slug={good.shop.slug} filtered={pickup.active} pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} />
+              <QuickGood slug={good.shop.slug} filtered={pickup.active} pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} aside={asideOf(undefined, demo.has(good.shop.slug))} />
             ))}
           </ul>
         </section>
@@ -464,7 +466,7 @@ export function Home({ search }: { search: URLSearchParams }) {
           </h2>
           <ul class="goods">
             {finds.map(({ good, options }, at) => (
-              <QuickGood slug={good.shop.slug} filtered={pickup.active} pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} mark={words} first={at < 3} color={colors.get(good.shop.slug)} badge={<TileMark said={undefined} demo={demo.has(good.shop.slug)} />} wide />
+              <QuickGood slug={good.shop.slug} filtered={pickup.active} pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} mark={words} first={at < 3} color={colors.get(good.shop.slug)} aside={asideOf(undefined, demo.has(good.shop.slug))} wide />
             ))}
           </ul>
           {found?.q === q && found.key === key && found.page.more && <p class="hint">{t("searchMore", { n: found.page.goods.length })}</p>}
@@ -477,7 +479,7 @@ export function Home({ search }: { search: URLSearchParams }) {
           <p class="hint" id="home-also">{t("searchAlso", { terms: also.terms.join(" · ") })}</p>
           <ul class="goods goods-also">
             {extra.map(({ good, options }) => (
-              <QuickGood slug={good.shop.slug} filtered={pickup.active} pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} badge={<TileMark said={undefined} demo={demo.has(good.shop.slug)} />} wide />
+              <QuickGood slug={good.shop.slug} filtered={pickup.active} pickup={tileTime(good)} key={`${good.offerId}:${good.id}`} good={good} options={options} offerId={good.offerId} shop={good.store ? good.shop.name : `${good.shop.name} · ${t("searchGroup")}`} aside={asideOf(undefined, demo.has(good.shop.slug))} wide />
             ))}
           </ul>
         </section>
@@ -548,7 +550,7 @@ function ForYou({ page, front, demo }: { page: HomePage; front: Front; demo: Rea
     [front, mine, page],
   );
   const row = useRef<HTMLUListElement>(null);
-  useSeen(row, front);
+  useSeen(row, "home", front, front.goods.length > 0);
   if (mine && !tiles.length) return null;
   return (
     <section class="home-block" aria-labelledby="home-for-you" aria-busy={mine === null}>
@@ -569,8 +571,9 @@ function ForYou({ page, front, demo }: { page: HomePage; front: Front; demo: Rea
               offerId={good.offerId}
               shop={"why" in good ? `${good.shop.name} · ${t(WHY[good.why])}` : good.shop.name}
               first={at < 3}
-              badge={<TileMark said={said} demo={demo.has(good.shop.slug)} />}
-              {...(said ? { mine: countedAs(good), onOpen: () => openedTop(good), onAdd: () => openedTop(good) } : {})}
+              aside={asideOf(said, demo.has(good.shop.slug))}
+              badge={<TileMark said={said} />}
+              {...(said ? { mine: countedAs(good), onOpen: () => openedAt("home", good), onAdd: () => openedAt("home", good) } : {})}
             />
           );
         })}

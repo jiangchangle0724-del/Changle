@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { AV_COLORS, Avatar, seatColor } from "../account/Avatar";
 import { API } from "../config";
+import { useFeel } from "../online/table/feel";
 import { Guest, type Mood } from "../online/table/Guest";
 import type { SeatView } from "../shared/protocol";
 import { useBigScreen } from "./bigScreen";
@@ -15,12 +16,13 @@ import "../styles/figures.css";
 export function Figure({ seat, className = "", mood, crown }: { seat: SeatView; className?: string; mood?: Mood; crown?: boolean }) {
   const [broken, setBroken] = useState(false);
   const big = useBigScreen();
+  const feel = useFeel(seat.feel);
   const color = AV_COLORS[seatColor(seat)];
   const src = seat.uid && seat.fg && !broken ? `${API}/figure/${seat.uid}/cut?v=${seat.fg}` : null;
   if (big && !src)
     return (
       <span className={`fig fig-guest ${className}`}>
-        <Guest c={seatColor(seat)} hat={seat.h} crown={crown} mood={seat.on ? mood : "sleep"} />
+        <Guest c={seatColor(seat)} hat={seat.h} crown={crown} mood={seat.on ? mood : "sleep"} feel={feel} />
       </span>
     );
   return (

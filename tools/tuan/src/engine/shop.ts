@@ -37,7 +37,7 @@ export type ShopWords = Pick<NewShop, "name" | "kind" | "about" | "contact" | "p
 
 export type ShopError = "bad" | "slug" | "name" | "members";
 export type ReadShop = { ok: true; shop: NewShop } | { ok: false; error: ShopError };
-export type WordsError = "bad" | "name" | "payemail" | "vouch";
+export type WordsError = "bad" | "name" | "payemail" | "vouch" | "payown";
 export type ReadWords = { ok: true; words: ShopWords } | { ok: false; error: WordsError };
 
 /** A merchant saving their shop or applying again. Only the server dates a statement. */

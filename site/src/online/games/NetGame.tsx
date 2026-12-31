@@ -3,9 +3,9 @@ import { PageLoading } from "../../games/GameLoading";
 import { GAME_BY_ID } from "../../games/registry";
 import type { GameView } from "../../shared/protocol";
 import { useStore } from "../../store";
-import { watchable } from "../../tv/views";
 import { Skeleton } from "../../ui/Skeleton";
 import { NetFrame } from "../NetFrame";
+import { isTv } from "../onTv";
 import { useRoom } from "../RoomContext";
 import { leaving } from "../table/menu";
 import { loadScreen, screenOf } from "./screens";
@@ -22,8 +22,7 @@ export function NetGame({ view, onLeave }: { view: GameView; onLeave: () => void
   // a seat that only watches sees the game as the big screen does, to mirror to a TV (the game's
   // own phone screen doesn't run under it: its music and its jumps elsewhere are the screen's now);
   // not the host's, though: the game waits on the host's buttons (NetFrame says so)
-  // (木头人蹦迪's camera is a watching phone that judges: it gets the game's own screen)
-  if (watchable(view.id) && room?.host !== me && room?.seats.some((s) => s.id === me && s.watch) && !(view.id === "freeze" && view.cam === me))
+  if (isTv(room, me))
     return (
       <Suspense fallback={<PageLoading lang={lang} />}>
         <Watch v={view} />

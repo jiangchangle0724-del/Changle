@@ -2,7 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, us
 import { art } from "../../lib/art";
 import { haptic } from "../../lib/homeAudio";
 import { reduced } from "../../lib/motion";
-import { festive } from "../../lib/skin";
+import { skin } from "../../lib/skin";
 import { afterTap, Tick } from "../../lib/tick";
 import { hostHat } from "../../online/table/season";
 import { nyeNow } from "../../router";
@@ -10,8 +10,8 @@ import { Snowing } from "../../season/Snowing";
 import { JarStage, type JarStar } from "./jar/stage";
 import { starNote } from "./notes";
 
-/** the table and the glass: at Christmas the jar has a ribbon round its neck and a peppermint for a lid (scripts/art/xmas.py) */
-const pictures = () => (festive() ? "/art/xmas/v1/jar" : "/art/v1/jar");
+/** the table and the glass: on a feast the jar stands on that feast's table, dressed for it (scripts/art/xmas.py, newyear.py) */
+const pictures = () => (skin() ? `/art/${skin()}/v1/jar` : "/art/v1/jar");
 /** the table's picture has been on this page before: it doesn't come up again each time somebody looks in */
 let seen = false;
 type Mood = "idle" | "blink" | "left" | "wave" | "cheer" | "dizzy" | "wow" | "point";
@@ -72,7 +72,7 @@ export const Jar = forwardRef<
   const [held, setHeld] = useState(false);
   const [mood, setMood] = useState<Mood>("idle");
   /** what he wears in the middle of the front page's table, he wears here */
-  const [hat] = useState(() => (festive() ? "santa" : hostHat(nyeNow())));
+  const [hat] = useState(() => (skin() === "xmas" ? "santa" : hostHat(nyeNow())));
   const moodEnds = useRef(0);
   const says = useRef({ onOut, onOff, onIn, onShaken });
   says.current = { onOut, onOff, onIn, onShaken };

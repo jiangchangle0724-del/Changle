@@ -16,7 +16,7 @@ import { loadScreen } from "./games/screens";
 import { amid, first } from "./names";
 import { NetFrame, useFrame } from "./NetFrame";
 import { read, write } from "./phone";
-import { useRoom } from "./RoomContext";
+import { useRoom, useRoomEvent } from "./RoomContext";
 import { canShare, useInvite } from "./share";
 import { CallCard } from "./table/CallCard";
 import { EveCard } from "./fire/eve";
@@ -140,6 +140,15 @@ function LobbyTable() {
     return () => window.clearTimeout(serving.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // somebody said 想玩: the table turns to it by itself (shared/engine/room.ts), and the host, who only has to start it, hears that
+  useRoomEvent((e) => {
+    if (e.k !== "spin" || e.scope !== "lobby" || e.by === host) return;
+    window.clearTimeout(serving.current);
+    settled();
+    if (!isHost) return;
+    haptic([8, 30, 8]);
+    sfx.pop();
+  });
 
   // the first time: yours is the one you can dress up
   useEffect(() => {
@@ -193,6 +202,11 @@ function LobbyTable() {
   const wishFor = (id: GameId) => {
     const next = mine?.want === id ? null : id;
     act({ a: "want", game: next });
+    // (everyone's table turns to it, this one at once)
+    if (next) {
+      setOwn(id !== front);
+      table.current?.go(place(id));
+    }
     haptic(next ? [8, 30, 8] : 6);
     if (next) sfx.pop();
     else sfx.tap();
@@ -313,7 +327,7 @@ function LobbyTable() {
             {zh ? `${fans.map((s) => (s.id === me ? "你" : s.name)).slice(0, 2).join("、")}${fans.length > 2 ? ` 等 ${fans.length} 人` : ""}想玩` : fans.length === 1 ? (fans[0].id === me ? "You want this" : `${fans[0].name} wants this`) : `${fans.length} want this`}
           </p>
         )}
-        {mine && !calling && <Emotes seat={mine} onFire={frame.openFire} />}
+        {mine && !calling && <Emotes seat={mine} onFire={frame.openFire} onLoud={frame.openLoud} />}
       </div>
 
       {casting && (
@@ -411,7 +425,7 @@ function LobbyTable() {
             <p className="lobby-wait">
               {own ? (
                 <button type="button" className="link-btn" onClick={() => { setOwn(false); table.current?.go(place(front)); }}>
-                  {zh ? `${first(hostName)}选的是${GAME_BY_ID[front].name.zh}，转回去` : `${hostName} has ${GAME_BY_ID[front].name.en} up. Go back`}
+                  {zh ? `大家在看${GAME_BY_ID[front].name.zh}，转回去` : `Everyone's at ${GAME_BY_ID[front].name.en}. Go back`}
                 </button>
               ) : zh ? (
                 `等${amid(hostName)}开始`

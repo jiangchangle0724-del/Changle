@@ -35,6 +35,7 @@ budget stays as it is). Paste the output into the PR.
 | `open` | (tools, 2026-12-22) a friend's phone has the shared link open for the first time | the tool's id: `when`, `eat`, `split`, `tuan`, `wish` |
 | `fill` | (tools) that friend does their part for the first time: fills in, votes, orders. Counted as well as `join`, which doesn't say where | the tool's id |
 | `set` | (tools) it's decided: the time is set, the place chosen | the tool's id |
+| `open`, `fill` with `third` | the third and the tenth visit somebody makes by themselves (2026-12-26): it was asked whether they'd like an account, and they went to sign up | `third` |
 | `open`, `fill`, `set`, `share` with `draw-friend` | 你画我猜's 画给朋友猜 (2026-12-23): a friend opened a drawing for the first time, guessed it or gave up, drew one (to begin with, or to send back), sent it on | `draw-friend` |
 | `step` | how far people get inside a tool on its own address. Only through the rooms server's door for tools (`site/worker/tool.ts`); a page that sends it is not counted | `<tool>-<step>`, which the tool's own server checks |
 | `pay` | back from Stripe's Checkout with a confirmed payment (the member page's `paid` state turns into "in") | the plan: `month`, `year`, `life` |

@@ -26,27 +26,30 @@ test.describe('an iPhone', () => {
   test('a tap ticks, and does its one thing once', async ({ page }) => {
     await withSwitches(page);
     await page.goto('/');
-    const count = page.locator('.crew output');
-    await expect(count).toHaveText('5 人');
-    await page.getByRole('button', { name: '多一个人' }).tap();
-    await expect(count).toHaveText('6 人');
-    await page.getByRole('button', { name: '少一个人' }).tap();
-    await expect(count).toHaveText('5 人');
-    expect(await ticks(page)).toBe(2);
     // a switch goes over, and stays over
     const family = page.locator('.library-head .ui-switch');
     await family.tap();
     await expect(family).toHaveAttribute('aria-pressed', 'true');
     await family.tap();
     await expect(family).toHaveAttribute('aria-pressed', 'false');
-    expect(await ticks(page)).toBe(4);
-    // the button that takes itself off the page ticks before it goes
-    await page.locator('.pick-start').tap();
-    await expect(page).toHaveURL(/\/g\/[\w-]+\/play$/);
+    expect(await ticks(page)).toBe(2);
+    // 开局, round one phone: one more of us, and one fewer
+    await page.locator('.dock-join').tap();
+    await page.locator('.way.is-one').tap();
+    const count = page.locator('.crew output');
+    await expect(count).toHaveText('5 人');
+    await page.getByRole('button', { name: '多一个人' }).tap();
+    await expect(count).toHaveText('6 人');
+    await page.getByRole('button', { name: '少一个人' }).tap();
+    await expect(count).toHaveText('5 人');
     expect(await ticks(page)).toBe(5);
+    // the button that takes itself off the page ticks before it goes
+    await page.locator('.start-go').tap();
+    await expect(page).toHaveURL(/\/g\/[\w-]+\/play$/);
+    expect(await ticks(page)).toBe(6);
     // one entry in the history, not two: back is the home page again
     await page.goBack();
-    await expect(page.locator('.pick-start')).toBeVisible();
+    await expect(page.locator('.pick-name')).toBeVisible();
   });
 
   test('the wish jar: a star out, wanted, and home again, a tick each', async ({ page }) => {
@@ -86,6 +89,6 @@ test.describe('an iPhone', () => {
 test('anything else has no switches under its buttons', async ({ page }) => {
   await withSwitches(page);
   await page.goto('/');
-  await expect(page.locator('.pick-start')).toBeVisible();
+  await expect(page.locator('.pick-name')).toBeVisible();
   await expect(page.locator('button label')).toHaveCount(0);
 });

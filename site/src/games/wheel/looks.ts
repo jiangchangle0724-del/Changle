@@ -58,9 +58,9 @@ export function slicesOf<S extends Pick<Slice, "id" | "kind">>(list: readonly S[
 
 /** The disc's other side: everyone's name on the colour they have all night (lib/people.ts), each with 骰子团子 in a mood of its own. */
 const MOODS = ["idle", "wave", "wow", "cheer", "left", "dizzy", "right", "blink"];
-export function facesOf(people: readonly { name: string; color?: string; mood?: "idle" | "cheer" }[]): StageSlice[] {
+export function facesOf(people: readonly { name: string; color?: string; mood?: "idle" | "cheer"; /** 被抽中几次, as it is said */ plate?: string }[]): StageSlice[] {
   const colors = colorsFor(people.length);
-  return people.map((p, i) => ({ label: p.name, color: p.color ?? colors[i], pic: `/art/v1/mascot/${p.mood ?? MOODS[i % MOODS.length]}.webp` }));
+  return people.map((p, i) => ({ label: p.name, color: p.color ?? colors[i], pic: `/art/v1/mascot/${p.mood ?? MOODS[i % MOODS.length]}.webp`, ...(p.plate ? { plate: p.plate } : {}) }));
 }
 
 /** Which landing sound a slice gets. */

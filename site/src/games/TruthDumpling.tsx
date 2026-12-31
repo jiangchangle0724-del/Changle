@@ -1,8 +1,11 @@
 import { useState, type CSSProperties } from "react";
 import { art } from "../lib/art";
 import { AV_COLORS } from "../lib/people";
+import { CHANGED, useFeel } from "../online/table/feel";
+import { FeltFace, FeltFire, FeltOff, FeltSkin } from "../online/table/Felt";
 import { TUCKED } from "../online/table/mood";
 import type { Hat } from "../shared/looks";
+import type { SeatView } from "../shared/protocol";
 
 /**
  * 骰子团子 at this table: everyone's own, in the color they have all evening (lib/people.ts), a toy like the
@@ -37,7 +40,7 @@ export const bodyOf = (color: string | undefined, pose: Pose) => {
 };
 
 /** What they put on in the lobby (shared/looks.ts), and the host's crown. */
-export type Wear = { hat?: Hat | null; crown?: boolean };
+export type Wear = { hat?: Hat | null; crown?: boolean; /** at a table: the mood they have put on (shared/loud.ts) */ feel?: SeatView["feel"] };
 type Worn = Hat | "crown";
 export const wornBy = (w: Wear | undefined): Worn[] => {
   const hat = w?.hat && !(w.crown && TUCKED.includes(w.hat)) ? w.hat : null;
@@ -126,6 +129,7 @@ export function Dumpling({ color, face, wear, className = "" }: { color?: string
   const worn = wornBy(wear);
   const bodies = POSES.map((pose) => ({ pose, src: bodyOf(color, pose) }));
   const got = bodies.map(({ src }) => !!src && here.has(src));
+  const feel = useFeel(wear?.feel);
   return (
     <span
       className={`td-doll ${className}`}
@@ -134,9 +138,11 @@ export function Dumpling({ color, face, wear, className = "" }: { color?: string
       data-shades={worn.includes("shades") ? "" : undefined}
       // (until its picture is here, and where one never comes: the body drawn flat)
       data-body={got.every(Boolean) ? "all" : got[0] ? "rest" : undefined}
+      data-felt={feel}
       aria-hidden="true"
       style={color ? ({ "--dp": color } as CSSProperties) : undefined}
     >
+      {feel && <FeltFire f={feel} className="dp-hat" />}
       {FLAT}
       {bodies.map(
         ({ pose, src }, i) =>
@@ -155,10 +161,15 @@ export function Dumpling({ color, face, wear, className = "" }: { color?: string
             />
           ),
       )}
+      {/* (a mood that turns their colour: over their own, in the same pose, for the arms; the body is the lobby's) */}
+      {feel && CHANGED.includes(feel) && POSES.map((pose) => <img key={`${feel}-${pose}`} src={`/art/v1/truth/${feel}-${pose}.webp`} className={`dp-body dp-${pose} felt-skin`} alt="" draggable={false} decoding="async" />)}
+      {feel && <FeltSkin f={feel} className="dp-hat" />}
       {FACES}
+      {feel && <FeltFace f={feel} className="dp-hat" />}
       {worn.map((name) => (
         <img key={name} src={hatArt(name)} className="dp-hat" data-hat={name} alt="" draggable={false} decoding="sync" />
       ))}
+      {feel && <FeltOff f={feel} className="dp-hat" />}
     </span>
   );
 }

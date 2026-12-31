@@ -86,10 +86,13 @@ import { Teacher } from './teacher';
 import { beckon, bestRun, keepRun, Recorder, Shadow, stamp, type Run } from './shadow';
 import { Today } from './today';
 import type { Results } from '../net/protocol';
+import { keepStill } from '../../../../site/src/lib/still';
 
 // 在哪儿连按两下都不放大（两根手指照样能放大）。iPhone 的 Safari 只在点到"有人听点击"的东西附近时
 // 才看 touch-action（页面样式给每个元素都设了），所以让整页自己听着。
 document.documentElement.addEventListener('click', () => {});
+// iPhone 的键盘收起来以后，钉在屏幕上的东西会画高一截：整页装进框里滚，就不会了（site/src/lib/unstick.ts）
+keepStill();
 secondFinger();
 // 安卓的 Chrome 自己弹「添加到主屏幕」会盖住手柄，不让它弹（想加的人从浏览器菜单加）
 addEventListener('beforeinstallprompt', (e) => e.preventDefault());
@@ -1428,6 +1431,28 @@ function backToTable(end: boolean): void {
   setTimeout(() => location.assign(tableHome()), end ? 400 : 0);
 }
 $('fatalTableBtn').addEventListener('click', () => backToTable(false));
+/**
+ * 桌上把这局收了（主人在自己手机上回了桌子，按「结束这局」）：大屏和还在这儿的手机跟着回去。以前只有他一个人回去，
+ * 电视和别人还在大厅里等他（12-25 照着线上的桌子走才看到）。五秒问一次桌子在玩什么，连着两次都不是抓紧了才算；
+ * 没问到的、桌子没了的不算。十个人一桌，坐不下的留在桌上，主人不在时桌子临时归他们：他们按的也不算，这边还在玩。
+ * 手机局不问：主人的手机就是主机，他按「回桌上」本来就是大家一起回。
+ */
+if (tableNo && !phoneMode) {
+  let owner: unknown;
+  let moved = 0;
+  setInterval(() => {
+    void fetch(`https://rooms.changle.ca/room/${tableNo}/info`, { cache: 'no-store', credentials: 'omit' })
+      .then((r) => (r.ok ? (r.json() as Promise<{ exists?: unknown; game?: unknown; host?: unknown }>) : null))
+      .then((t) => {
+        if (!t || t.exists !== true || lastFatal) return;
+        if (t.game === 'hangon') {
+          owner ??= t.host;
+          moved = 0;
+        } else if (t.host === owner && ++moved === 2) backToTable(true);
+      })
+      .catch(() => undefined);
+  }, 5000);
+}
 
 // ---------- 阶段 ----------
 function onPhase(next: Phase): void {

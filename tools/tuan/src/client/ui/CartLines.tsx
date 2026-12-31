@@ -4,9 +4,11 @@
 import type { PublicItem } from "../../api";
 import { type Multi, multiCents, multiNeed } from "../../engine/multi";
 import { fullName } from "../../engine/types";
+import { BASE } from "../../base";
 import { photoUrl } from "../api";
+import { myParties, partyGoing } from "../going";
 import { t } from "../i18n";
-import { initial, MealNote, money, priceText, qtyText, Stepper } from "./common";
+import { IconNext, IconPeople, initial, MealNote, money, priceText, qtyText, Stepper } from "./common";
 import { daysOf } from "./Days";
 import { multiText } from "./Deals";
 import { tick } from "./haptic";
@@ -17,6 +19,23 @@ type Item = Pick<PublicItem, "id" | "name" | "variant" | "meal" | "photo" | "pri
 function MultiNote({ multi, price, qty }: { multi: Multi; price: number; qty: number }) {
   const cents = multiCents(multi, price, qty);
   return <span class={cents > 0 ? "cart-multi cart-multi-got" : "cart-multi"}>{cents > 0 ? t("multiGot", { deal: multiText(multi), m: money(cents) }) : t("multiMore", { n: multiNeed(multi, qty), deal: multiText(multi) })}</span>;
+}
+
+/** 一起点 (T169): under what's in the cart, the way to have friends fill it too (ui/Party.tsx); or back to the one started from here that isn't ordered yet. */
+export function TogetherDoor({ offerId }: { offerId: string }) {
+  const open = myParties().find((one) => one.offerId === offerId && one.host && one.state === "open" && partyGoing(one));
+  return (
+    <a class="together" href={open ? `${BASE}/p/${open.token}` : `${BASE}/p/new/${offerId}`}>
+      <span class="together-mark" aria-hidden="true">
+        <IconPeople />
+      </span>
+      <span class="together-words">
+        <strong>{t(open ? "togOpen" : "togDoor")}</strong>
+        <span class="hint">{t(open ? "togOpenLine" : "togDoorLine")}</span>
+      </span>
+      <IconNext size={16} />
+    </a>
+  );
 }
 
 /** `mostOf`: the most of a good this buyer can take now. */

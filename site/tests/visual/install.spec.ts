@@ -36,9 +36,9 @@ test.describe('an iPhone', () => {
     await page.goto('/');
     const card = page.locator('.home-offer');
     await expect(card).toBeVisible();
-    // it stands under tonight's people, over nothing
-    const [crew, box, games] = await Promise.all(['.crew', '.home-offer', '.library'].map(async s => (await page.locator(s).boundingBox())!));
-    expect(box.y).toBeGreaterThanOrEqual(crew.y + crew.height);
+    // it stands under the game at the front, over nothing
+    const [pick, box, games] = await Promise.all(['.pick', '.home-offer', '.library'].map(async s => (await page.locator(s).boundingBox())!));
+    expect(box.y).toBeGreaterThanOrEqual(pick.y + pick.height);
     expect(box.y + box.height).toBeLessThanOrEqual(games.y);
     await card.getByRole('button', { name: '不用了' }).click();
     await expect(card).toHaveCount(0);

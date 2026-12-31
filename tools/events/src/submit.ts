@@ -244,8 +244,8 @@ export async function readSubmission(env: SubmitEnv, s: { link: string | null; t
 export type Received = { ok: true; id: string; draft: Draft | null; link: string | null; text: string | null; hasImage: boolean } | { ok: false; status: number; error: string };
 
 /**
- * A submission as the form sends it (JSON): checked, counted against the day's allowance (per network
- * and in all), kept with its poster, and read. The honeypot field `website` is for programs that
+ * A submission as the form sends it (JSON): checked, kept if the day's allowance (per network and in
+ * all) isn't used up, with its poster, and read. The honeypot field `website` is for programs that
  * fill every field in: they're thanked and nothing is kept.
  */
 export async function receive(env: SubmitEnv, body: unknown, network: string, now = Date.now()): Promise<Received> {
@@ -263,27 +263,29 @@ export async function receive(env: SubmitEnv, body: unknown, network: string, no
   if (image && image[2].length * 0.75 > LIMITS.image) return { ok: false, status: 413, error: "image too big" };
   if (!link && !text && !image) return { ok: false, status: 400, error: "empty" };
 
-  const day = vanParts(now).date;
   const net = (await sha256(`events:${network}`)).slice(0, 16);
-  const [mine, all] = await Promise.all([env.CACHE.get(`submit:${day}:${net}`), env.CACHE.get(`submit:${day}`)]);
-  if (Number(mine ?? 0) >= LIMITS.perNetwork || Number(all ?? 0) >= LIMITS.perDay) return { ok: false, status: 429, error: "limit" };
-  await Promise.all([
-    env.CACHE.put(`submit:${day}:${net}`, String(Number(mine ?? 0) + 1), { expirationTtl: 2 * 86_400 }),
-    env.CACHE.put(`submit:${day}`, String(Number(all ?? 0) + 1), { expirationTtl: 2 * 86_400 }),
-  ]);
-
   const id = [...crypto.getRandomValues(new Uint8Array(8))].map((x) => x.toString(36).padStart(2, "0")).join("").slice(0, 12);
+  // Counted in the statement that puts it in, so however many are sent at the same moment, the day's ten are ten.
+  const put = await env.DB.prepare(
+    `INSERT INTO submissions (id, created_at, lang, link, text, has_image, contact, network)
+     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8
+      WHERE (SELECT COUNT(*) FROM submissions WHERE created_at >= ?9 AND network = ?8) < ?10
+        AND (SELECT COUNT(*) FROM submissions WHERE created_at >= ?9) < ?11`,
+  )
+    .bind(id, new Date(now).toISOString(), lang, link, text, image ? 1 : 0, contact, net, new Date(fromVan(vanParts(now).date)).toISOString(), LIMITS.perNetwork, LIMITS.perDay)
+    .run();
+  if (!put.meta.changes) return { ok: false, status: 429, error: "limit" };
   if (image) {
-    const bytes = fromBase64(image[2]);
-    await env.CACHE.put(imageKey(id), bytes, { expirationTtl: IMAGE_DAYS * 86_400, metadata: { type: `image/${image[1]}` } });
+    try {
+      await env.CACHE.put(imageKey(id), fromBase64(image[2]), { expirationTtl: IMAGE_DAYS * 86_400, metadata: { type: `image/${image[1]}` } });
+    } catch (e) {
+      // (its poster can't be kept: nor is it, and whoever sent it is told)
+      await env.DB.prepare("DELETE FROM submissions WHERE id = ?1").bind(id).run();
+      throw e;
+    }
   }
   const read = await readSubmission(env, { link, text }, now);
-  await env.DB.prepare(
-    `INSERT INTO submissions (id, created_at, lang, link, text, has_image, contact, network, read_from, draft, read_error)
-     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)`,
-  )
-    .bind(id, new Date(now).toISOString(), lang, link, text, image ? 1 : 0, contact, net, read.from, read.draft ? JSON.stringify(read.draft) : null, read.error)
-    .run();
+  await env.DB.prepare("UPDATE submissions SET read_from = ?2, draft = ?3, read_error = ?4 WHERE id = ?1").bind(id, read.from, read.draft ? JSON.stringify(read.draft) : null, read.error).run();
   return { ok: true, id, draft: read.draft, link, text, hasImage: !!image };
 }
 

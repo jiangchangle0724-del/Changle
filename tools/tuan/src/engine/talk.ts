@@ -2,6 +2,7 @@
 // shop's people write to each other on an order, from the moment it's placed until two weeks after it's over. What's said
 // most has a line ready, a tap away, which each of the two reads in their own language; anything else is typed, and stays
 // as it was written (nobody translates it, and no AI sees it). Pure rules; src/server/talks.ts keeps what's written.
+import { PHOTO_RE } from "./ids";
 import { cleanLines } from "./text";
 import type { Order } from "./types";
 
@@ -9,6 +10,8 @@ import type { Order } from "./types";
 export const TALK_WORDS = 300;
 export const TALK_MOST = 100;
 export const TALK_A_DAY = 40;
+/** Pictures with one message (T162): what a payment came to, what's wrong with something, where the door is. */
+export const TALK_PICTURES = 3;
 /** What's written goes this long after the last word. */
 export const TALK_KEPT = 180 * 86_400_000;
 /** It stays open so long after the order was handed over or called off; and one nobody ticked off, so long after it was placed. */
@@ -45,18 +48,24 @@ const BUYERS: readonly ReadyLine[] = ["ok", "paid", "late", "time", "where", "wh
 const SHOPS: readonly ReadyLine[] = ["yes", "no", "ready", "way", "left", "pay", "nopay", "got", "out", "bye"];
 export const isReady = (key: unknown): key is ReadyLine => typeof key === "string" && Object.hasOwn(READY, key);
 
-/** What was written: a line that was ready (`ready`), or words. */
+/** What was written: a line that was ready (`ready`), or words; or neither, only pictures. */
 export interface Said {
   byShop: boolean;
   ready: ReadyLine | null;
   words: string;
   at: number;
+  /** how many pictures came with it */
+  pics?: number;
 }
-export interface TalkNote extends Said {
+export interface TalkNote extends Omit<Said, "pics"> {
   id: string;
+  /** the pictures that came with it: only the two of them see these */
+  photos?: string[];
   /** 示例店: a visitor's own words, kept from whoever looks around its back office */
   hid?: true;
 }
+/** (示例店的商家后台) …as anybody else may know of it: that something was written, and nothing of what. */
+export const hushed = ({ byShop, ready, at }: Said): Said => ({ byShop, ready, words: "", at });
 /** Where an order's writing stands, for one of the two: how many there are, the last of them, and whether the other wrote since they looked. */
 export interface TalkState {
   n: number;
@@ -71,6 +80,12 @@ export function saidPaidIn(notes: readonly Pick<Said, "byShop" | "ready" | "at">
   let at: number | undefined;
   for (const note of notes) at = note.byShop ? (note.ready === "nopay" ? undefined : at) : note.ready === "paid" ? note.at : at;
   return at;
+}
+
+/** …and where it all stands once whoever asks has read them. */
+export function readThrough(notes: readonly TalkNote[]): TalkState | null {
+  const last = notes[notes.length - 1];
+  return last ? { n: notes.length, last: { ...last, pics: last.photos?.length }, fresh: false, saidPaid: saidPaidIn(notes) } : null;
 }
 
 export const readyWords = (key: ReadyLine, lang: "zh" | "en"): string => READY[key][lang];
@@ -100,10 +115,13 @@ export function readyFor(side: TalkSide, order: Pick<Standing, "status" | "how" 
   return [...answers, ...(pickup ? (["ready"] as const) : (["way", "left"] as const)), order.paidAt === null ? "pay" : "got", "out"];
 }
 
-/** A message as it was sent: one of that side's ready lines, or words (300 at most, lines kept); null for neither. */
-export function readTalk(input: Record<string, unknown> | null, side: TalkSide): Pick<Said, "ready" | "words"> | null {
+/** A message as it was sent: one of that side's ready lines, or words (300 at most, lines kept), or pictures (kept before it, by their ids), with words or without; null for none of them. */
+export function readTalk(input: Record<string, unknown> | null, side: TalkSide): (Pick<Said, "ready" | "words"> & { photos?: string[] }) | null {
   if (!input) return null;
   if (input.ready !== undefined) return isReady(input.ready) && (side === "buyer" ? BUYERS : SHOPS).includes(input.ready) ? { ready: input.ready, words: "" } : null;
-  const words = cleanLines(input.words, TALK_WORDS);
-  return words ? { ready: null, words } : null;
+  const sent = input.photos ?? [];
+  if (!Array.isArray(sent) || sent.length > TALK_PICTURES || !sent.every((id): id is string => typeof id === "string" && PHOTO_RE.test(id))) return null;
+  const photos = [...new Set(sent)];
+  const words = cleanLines(input.words, TALK_WORDS) ?? "";
+  return words || photos.length ? { ready: null, words, ...(photos.length && { photos }) } : null;
 }

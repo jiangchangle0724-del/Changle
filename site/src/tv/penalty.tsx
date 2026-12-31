@@ -1,5 +1,5 @@
 import { Check } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Figure } from "../components/Figure";
 import { Glass } from "../components/Glass";
 import { Drinkers } from "../games/rogueDrinkers";
@@ -66,6 +66,8 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
   }, [deal]);
   const cur = queue[0] ?? null;
   const ref = useRef<HTMLDivElement>(null);
+  // the dark behind the words, by itself: they go down into the corner, and it goes out where it is
+  const dark = useRef<HTMLDivElement>(null);
   const [level, setLevel] = useState(1);
   const { safe, custom, big, second } = usePenaltyWords(cur, room);
   // 七八九 shows it itself, behind the words
@@ -100,7 +102,7 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
     const tl = gsap.timeline();
     if (el && !still) {
       const q = gsap.utils.selector(el);
-      tl.fromTo(el, { opacity: 0 }, { opacity: 1, duration: 0.18 })
+      tl.fromTo(dark.current ? [dark.current, el] : el, { opacity: 0 }, { opacity: 1, duration: 0.18 })
         .fromTo(q(".tv-stamp-flash"), { opacity: safe ? 0.55 : 0.9 }, { opacity: 0, duration: 0.7, ease: "power2.out" }, 0.06)
         .fromTo(q(".tv-stamp-who li"), { y: 260, scale: 0.7, opacity: 0 }, { y: 0, scale: 1, opacity: 1, duration: 0.5, ease: "back.out(1.7)", stagger: 0.06 }, 0.04)
         .fromTo(q(".tv-stamp-seal"), { scale: 2.6, rotate: -16, opacity: 0 }, { scale: 1, rotate: -5, opacity: 1, duration: 0.42, ease: "back.out(2.2)" }, 0.1)
@@ -118,6 +120,7 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
     leave.current = () => {
       leave.current = null;
       // down into the corner it waits in; 免罪 just goes
+      if (dark.current && !still) gsap.to(dark.current, { opacity: 0, duration: 0.34, ease: "power1.in" });
       if (el && !still) gsap.to(el, { opacity: 0, scale: safe ? 1 : 0.3, x: safe ? 0 : -560, y: safe ? 0 : 330, duration: 0.34, ease: "power2.in", onComplete: next });
       else next();
     };
@@ -139,7 +142,12 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
   const colors = cur && (room.playing === "rogue" || room.playing === "superlatives" || room.playing === "truth" || room.playing === "king") && !safe ? tableColors(playersOf(room.seats)) : null;
   const before = level === (cur?.glass?.[0] ?? 1);
   // (more than eight would stand too small to tell apart: the count says the rest)
-  const shown = seats.slice(0, 8);
+  const shown = seats.slice(0, seats.length > 8 ? 7 : 8);
+  // one stands beside the word; two or more in a row over it, each over their own name
+  const many = shown.length > 1;
+  const gulp = custom ? "wow" : cur?.kind === "full" && room.game?.id === "rogue" && room.game.house?.K === "cup" ? "cup" : "drink";
+  // (their hats stay on where they do on the phones: Overlays.tsx)
+  const drinking = (who: SeatView[], from = 0) => <Drinkers colors={who.map((s) => colors?.[s.id] ?? 0)} mood={gulp} hats={room.playing === "superlatives" ? who.map((s) => s.h) : undefined} from={from} />;
   return (
     <>
       <div className="tv-owed" role="status">
@@ -148,42 +156,45 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
         ))}
       </div>
       {cur && (
-        <div className={`tv-stamp ${safe ? "is-safe" : ""} ${custom ? "is-custom" : ""} ${scene ? "is-scene" : ""}`} ref={ref} role="status" key={cur.id}>
-          <i className="tv-stamp-flash" aria-hidden="true" />
-          <div className="tv-stamp-row">
-            <ul className={`tv-stamp-who n${shown.length > 4 ? "many" : shown.length}`}>
-              {shown.map((s) => (
-                <li key={s.id}>
-                  {!colors && (
-                    <span className="tv-stamp-fig">
-                      <Figure seat={s} mood={safe ? "cheer" : before ? "wow" : cur.kind === "full" ? "dizzy" : "squeeze"} />
-                    </span>
-                  )}
-                  <b>{s.name}</b>
-                </li>
-              ))}
-              {seats.length > shown.length && <li className="tv-stamp-more">{lang === "zh" ? `还有 ${seats.length - shown.length} 人` : `and ${seats.length - shown.length} more`}</li>}
-              {!seats.length && cur.kind === "everyone" && <li className="tv-stamp-more">{ui("everyone")}</li>}
-            </ul>
-            <div className="tv-stamp-seal">
-              <span className={`tv-stamp-big ${lang === "zh" && !custom ? "zh-display" : "en-display"}`}>{big}</span>
-              {second && <span className="tv-stamp-second">{second}</span>}
-            </div>
-            {colors ? (
-              <div className="tv-stamp-glass">
-                <Drinkers colors={cur.who.map((id) => colors[id] ?? 0)} mood={custom ? "wow" : cur.kind === "full" && room.game?.id === "rogue" && room.game.house?.K === "cup" ? "cup" : "drink"} />
-              </div>
-            ) : (
-              glass && (
-                <div className="tv-stamp-glass">
-                  <Glass level={level} size={180} />
+        <Fragment key={cur.id}>
+          {!scene && <div className={`tv-stamp-dark ${safe ? "is-safe" : ""}`} ref={dark} aria-hidden="true" />}
+          <div className={`tv-stamp ${safe ? "is-safe" : ""} ${custom ? "is-custom" : ""} ${scene ? "is-scene" : ""} ${many ? "is-many" : ""}`} ref={ref} role="status">
+            <i className="tv-stamp-flash" aria-hidden="true" />
+            <div className="tv-stamp-in">
+              <div className="tv-stamp-row">
+                <ul className={`tv-stamp-who n${shown.length}`}>
+                  {shown.map((s, i) => (
+                    <li key={s.id}>
+                      {!colors ? (
+                        <span className="tv-stamp-fig">
+                          <Figure seat={s} mood={safe ? "cheer" : before ? "wow" : cur.kind === "full" ? "dizzy" : "squeeze"} />
+                        </span>
+                      ) : (
+                        many && drinking([s], i)
+                      )}
+                      <b>{s.name}</b>
+                    </li>
+                  ))}
+                  {seats.length > shown.length && <li className="tv-stamp-more">{lang === "zh" ? `还有 ${seats.length - shown.length} 人` : `and ${seats.length - shown.length} more`}</li>}
+                  {!seats.length && cur.kind === "everyone" && <li className="tv-stamp-more">{ui("everyone")}</li>}
+                </ul>
+                <div className="tv-stamp-seal">
+                  <span className={`tv-stamp-big ${lang === "zh" && !custom ? "zh-display" : "en-display"}`}>{big}</span>
+                  {second && <span className="tv-stamp-second">{second}</span>}
                 </div>
-              )
-            )}
+                {colors
+                  ? !many && <div className="tv-stamp-glass">{drinking(shown)}</div>
+                  : glass && (
+                      <div className="tv-stamp-glass">
+                        <Glass level={level} size={180} />
+                      </div>
+                    )}
+              </div>
+              {/* what brought it on (the award, the slice of the wheel), as under the phones' stamp */}
+              {cur.note && <p className="tv-stamp-note">{t(lang, cur.note)}</p>}
+            </div>
           </div>
-          {/* what brought it on (the award, the slice of the wheel), as under the phones' stamp */}
-          {cur.note && <p className="tv-stamp-note">{t(lang, cur.note)}</p>}
-        </div>
+        </Fragment>
       )}
       <TvLady room={room} sound={sound} />
     </>

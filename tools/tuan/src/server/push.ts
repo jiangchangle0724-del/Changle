@@ -16,7 +16,6 @@ import { lineIn } from "../engine/words";
 import { missed } from "./faults";
 import { backTomorrow, loadBook, lookGoods, markGiftsTold, markReviewsAsked, markSlotsTold, markVisitsAsked, membersOf, opensDue, ordersOf, promoPhones, reviewsDue, slotsSoon, untoldGifts, visitsDue } from "./store";
 import { vancouverDay } from "../engine/time";
-import { demoGoods } from "./demo";
 import { markMornings, morningsDue, morningsOf } from "./morning";
 import { wordsOn } from "./words";
 
@@ -572,13 +571,13 @@ export async function tellKeepers(env: Env, now: number, most = KEEPERS_PER_RUN)
   if (!results.length) return;
   await db.prepare(`UPDATE push_subs SET looked_at = ? WHERE rowid IN (${results.map(() => "?").join(", ")})`).bind(now, ...results.map((row) => row.at)).run();
   const wanted = [...new Set(results.map((row) => row.ref))].map((ref) => ({ offerId: ref.split(":")[0], itemId: ref.split(":")[1] ?? "" }));
-  const [looked, demo] = await Promise.all([lookGoods(db, wanted, now), demoGoods(db, wanted.map((good) => good.itemId))]);
+  const looked = await lookGoods(db, wanted, now);
   const sends: { sub: KeptSub; message: PushMessage }[] = [];
   const marks: D1PreparedStatement[] = [];
   for (const row of results) {
     const good = looked.get(row.ref);
     // (a 示例店's goods have no news; the phone keeps them)
-    if (good && demo.has(good.itemId)) continue;
+    if (good?.shop.demo) continue;
     if (!good) {
       marks.push(db.prepare("DELETE FROM push_subs WHERE kind = 'good' AND ref = ? AND endpoint = ?").bind(row.ref, row.endpoint));
       continue;

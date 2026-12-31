@@ -7,6 +7,7 @@
 }
 .who {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   align-content: center;
   gap: var(--space-2);
@@ -24,6 +25,40 @@
 .who-face {
   position: relative;
   display: grid;
+}
+/* them, standing on the line their name is under: in a guest's picture (online/table/guest.css) the feet are at 86.7%, the
+   sides are air and so is the top, for the hat. What takes up room here is the body */
+.who-figure {
+  --fig: 88px;
+  position: relative;
+  display: block;
+  width: calc(var(--fig) * 0.62);
+  height: calc(var(--fig) * 0.68);
+}
+.who-figure > * {
+  position: absolute;
+  bottom: calc(var(--fig) * -0.12);
+  left: calc(var(--fig) * -0.19);
+  width: var(--fig);
+  height: var(--fig);
+}
+.who-picker.is-many .who-figure {
+  --fig: 66px;
+}
+.who:has(.who-figure) {
+  gap: var(--space-1);
+}
+/* a small phone and a long table: the last row is there too, name and all */
+@media (max-height: 640px) and (orientation: portrait) {
+  .who-picker.is-many .who-figure {
+    --fig: 58px;
+  }
+  .who-picker.is-many .who:has(.who-figure) {
+    padding-block: 6px;
+  }
+}
+.who:has(.who-figure) .who-check {
+  bottom: 0;
 }
 .who-name {
   max-width: 100%;

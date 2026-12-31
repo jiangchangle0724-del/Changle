@@ -783,6 +783,10 @@
   flex: 1;
   min-width: 0;
 }
+/* ("投 大鹏展翅九万…" on one line) */
+.uc-buttons > .btn {
+  padding-inline: var(--space-3);
+}
 .uc-form {
   display: flex;
   gap: var(--space-2);

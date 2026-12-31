@@ -61,6 +61,8 @@ const say = (...a) => {
 
 /** First thing on every page of the runner's own copy: it keeps every error, and listens to what goes to the loudspeaker. */
 const ear = () => {
+  // (a page that is to think it was opened from the home screen: hand.open(path, { store: { "touch.app": "1" } }))
+  if (localStorage.getItem("touch.app")) Object.defineProperty(navigator, "standalone", { value: true });
   const said = (window.touchErrors = []);
   const keep = (x) => said.length < 20 && said.push(String(x?.stack ?? x).slice(0, 400));
   addEventListener("error", (e) => (e.error || e.message) && keep(e.error ?? e.message));

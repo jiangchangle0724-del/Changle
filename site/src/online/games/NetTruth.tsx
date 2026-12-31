@@ -2,13 +2,14 @@ import { AnimatePresence } from "motion/react";
 import { Armchair, Dices, Ear, PenLine, Plus, RefreshCw, ShieldCheck, Trophy } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { seatColor } from "../../account/Avatar";
-import { SAY_NO, saysNo, type Limit } from "../../data/truthDare";
+import { sayNo, saysNo, type Limit } from "../../data/truthDare";
 import { durationOf } from "../../lib/duration";
 import { reduced } from "../../lib/motion";
 import { haptic } from "../../lib/sfx";
 import { UI } from "../../i18n";
 import { useWakeLock } from "../../party/sensors";
 import { useBackCloses } from "../../router";
+import { heldCounts } from "../../split/held";
 import type { TruthTally, TruthView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { Button, Pill, Sheet } from "../../ui";
@@ -16,29 +17,33 @@ import { seatArt, warm } from "../../games/rogueArt";
 import { CardWords, kindName, TruthCard, TruthFuse, TruthPicks, type CardHandle, type CardKind, type Slots } from "../../games/TruthCard";
 import type { Face } from "../../games/TruthDumpling";
 import { amongThem, FeastPill, useFeast } from "../../games/TruthFest";
+import { worldSays } from "../../games/TruthFrom";
+import { TruthFinale } from "../../games/TruthFinale";
 import { TruthLimits, readLimits, writeLimits } from "../../games/TruthLimits";
 import { TruthOwn } from "../../games/TruthOwn";
 import { TruthRecap } from "../../games/TruthRecap";
 import { carryFrom, useCarry, useKeyFocus, useNoDoubleTap, WhoUp } from "../../games/TruthReveal";
 import { More } from "../../games/Setup";
 import { TruthRules } from "../../games/TruthRules";
-import { HeatChoice, heatName, TruthSetup } from "../../games/TruthSetup";
+import { EndButton, EndChoice, HeatBar, heatNote, TruthSetup, useGrownUps, useTurned } from "../../games/TruthSetup";
 import { useShot, type Kept } from "../../games/TruthShot";
 import { hop, seatUnder, TruthTable, type SeatMoves } from "../../games/TruthTable";
 import { WhisperCoin, WhisperNamed, WhisperNames, WhisperRead } from "../../games/TruthWhisper";
 import { fairSeats } from "../../shared/truthFair";
 import { TruthRoom, useSpinMood, type RoomMood } from "../../games/TruthRoom";
-import { meant, meantSays } from "../../games/truthRules";
+import { markMet, meant, meantSays, readMet } from "../../games/truthRules";
 import { truthSfx } from "../../games/truthSound";
 import { NetFrame } from "../NetFrame";
 import { useReached, useRoom } from "../RoomContext";
 import { useNetSpin } from "../useNetSpin";
 import { HostButton, useYourTurn, Waiting } from "./common";
-import { hueOf, Sits, sitting, toyOf, useBottleAt, useRing, useRises, useSway, wearOf } from "./truthSeat";
+import { hueOf, Sits, sitting, timesOf, toyOf, useBottleAt, useRested, useRing, useRises, useSway, wearOf } from "./truthSeat";
 import "../../games/TruthDare.css";
 
 /** The cork's way up and down (TruthTable), after which the two cards come up. */
 const CORK_MS = 430;
+/** Whoever was picked has pressed nothing for this long: the host can pick for them (their phone may be dark, flat or lost). */
+const FOR_THEM_MS = 8000;
 
 /**
  * 真心话大冒险 online: the same table, cards and whisper as on one phone (games/TruthDare.tsx), on
@@ -46,12 +51,13 @@ const CORK_MS = 430;
  * phone, and the card turns over on all of them together.
  */
 export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) {
-  const { room, me, isHost, g, nameOf } = useRoom();
+  const { room, me, isHost, g, nameOf, now } = useRoom();
   const { ui, tr, lang, sound } = useStore();
   const zh = lang === "zh";
   const custom = usePenaltyText().isCustom;
   const feast = useFeast();
   useWakeLock(true);
+  useEffect(() => heldCounts(), []);
   // the ring is the players, slot for slot as the server counts them (someone just watching isn't on it).
   // Whoever holds this phone is at the bottom of it, as at the real table: the others are where they are
   const { seats, placed, sit } = useRing();
@@ -61,7 +67,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
 
   // the bottle rests where it last pointed. A phone that comes back in the middle of a spin hasn't
   // seen it turn: there it waits at whoever spins it, or it would know before everyone else
-  const stopped = useReached(v.revealAt);
+  const stopped = useRested(v.revealAt);
   const watched = useRef(false);
   const chosenAt = v.chosen ? seats.findIndex((s) => s.id === v.chosen) : -1;
   const rest = useBottleAt(seats, v.phase === "choose" && !stopped && !watched.current && !reduced() ? v.spinner : v.chosen, v.spinner);
@@ -88,6 +94,16 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
   const choosing = v.phase === "choose" && landed;
   useYourTurn(mySpin);
   useYourTurn(choosing && chosenMe);
+
+  /** the host may pick for whoever the bottle picked: their own phone hasn't, for a good while */
+  const [forThem, setForThem] = useState(false);
+  const waitsOn = choosing && isHost && !chosenMe ? v.chosen : null;
+  useEffect(() => {
+    setForThem(false);
+    if (!waitsOn) return;
+    const id = window.setTimeout(() => setForThem(true), FOR_THEM_MS);
+    return () => window.clearTimeout(id);
+  }, [waitsOn]);
 
   /* ---------- everyone where they really sit (the host puts them there, for the whole table) ---------- */
   const mayArrange = isHost && mySeat >= 0 && seats.length > 2 && v.phase === "spin" && !table.spinning;
@@ -117,6 +133,12 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
       }
     : undefined;
   const landings = Object.values(v.picked ?? {}).reduce((n, x) => n + x, 0);
+  /** 结算: the host has ended it; and, when the film is over, the scoreboard has taken the table's place */
+  const over = v.phase === "end";
+  const [board, setBoard] = useState(false);
+  useEffect(() => {
+    if (!over) setBoard(false);
+  }, [over]);
   /** they were all in their places, and then somebody new sat down */
   const sat = useRef(placed);
   if (placed) sat.current = true;
@@ -151,6 +173,12 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
     setSeen(false);
     setAsked(false);
   }, [cardKey, v.phase]);
+
+  const { pick: pickHeat, gate } = useGrownUps((h) => {
+    g("heat", { heat: h });
+    if (sound) truthSfx.beat(h);
+  });
+  const newHeat = useTurned(v.heat);
 
   /* ---------- the table ---------- */
   const stage = useRef<HTMLDivElement>(null);
@@ -304,7 +332,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
      a whisper is nobody else's business */
   const shot = useShot();
   const picture: Kept | null =
-    open && !secret && v.prompt && chosenSeat ? { kind: kind as "truth" | "dare", heat: v.heat, words: v.own ? { zh: v.prompt.zh, en: v.prompt.zh } : v.prompt, color: hueOf(chosenSeat), wear: wearOf(chosenSeat, room?.host), toy: toyOf(chosenSeat), name: chosenSeat.name, dry: custom, feast: v.season } : null;
+    open && !secret && v.prompt && chosenSeat ? { kind: kind as "truth" | "dare", heat: v.heat, words: v.own ? { zh: v.prompt.zh, en: v.prompt.zh } : v.prompt, color: hueOf(chosenSeat), wear: wearOf(chosenSeat, room?.host), toy: toyOf(chosenSeat), name: chosenSeat.name, dry: custom, feast: v.season, world: v.from } : null;
   const lying = useRef<{ card: Kept | null; id: string; was: TruthTally | undefined } | null>(null);
   if (v.phase === "card" && v.chosen && (picture || secret)) lying.current = { card: picture, id: v.chosen, was: v.tally?.[v.chosen] };
   useEffect(() => {
@@ -341,10 +369,10 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
     },
   );
   const whole = useRef<HTMLDivElement>(null);
-  useKeyFocus(whole, `${v.phase}-${showing}-${open}-${asked}-${!!coin}`);
-  const { early, guard } = useNoDoubleTap(`${v.phase}-${open}-${cardKey}-${asked}-${v.named}-${!!coin}-${arranging}`);
+  useKeyFocus(whole, `${v.phase}-${showing}-${open}-${asked}-${!!coin}-${board}`);
+  const { early, guard } = useNoDoubleTap(`${v.phase}-${open}-${cardKey}-${asked}-${v.named}-${!!coin}-${arranging}-${forThem}-${board}`);
   const seconds = v.prompt && !secret ? durationOf(v.prompt) : null;
-  const doneWord = v.kind === "truth" ? (zh ? "答完了" : "Answered") : zh ? "做到了" : "Done it";
+  const doneWord = v.kind === "truth" ? (zh ? "答完了" : "I answered") : zh ? "做到了" : "I did it";
   const pass = () => {
     mood.current = "hit";
     g("pass");
@@ -364,20 +392,26 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
     if (sent.current || !v.limits) return;
     sent.current = true;
     if (!v.limits.length && mine.length) g("limits", { list: mine });
+    // ...and the cards this phone has met, on any evening: the table deals the others first
+    g("met", { list: readMet() });
   }, [v.limits, mine, g]);
+  // (whatever it shows it has met now, somebody else's too)
+  useEffect(() => {
+    if (v.kind && v.card !== undefined) markMet(v.kind, v.card);
+  }, [v.kind, v.card]);
   const setMyLimits = (list: Limit[]) => {
     setMine(list);
     writeLimits({ ...readLimits(), me: list });
     g("limits", { list });
   };
 
-  const roomMood: RoomMood = v.phase === "spin" || (v.phase === "choose" && !landed) ? spinMood : v.phase === "choose" ? "picked" : secret && !v.named ? "secret" : "card";
+  const roomMood: RoomMood = v.phase === "spin" || over || (v.phase === "choose" && !landed) ? spinMood : v.phase === "choose" ? "picked" : secret && !v.named ? "secret" : "card";
   const host = room?.host;
   const rises = useRises(seats, host);
   const ring = useMemo(
-    () => seats.map((s, i) => ({ id: s.id, name: s.name, color: hueOf(s), ...sitting(s, host), rise: rises[i], dots: v.tally?.[s.id]?.p, away: !s.on, me: s.id === me })),
+    () => seats.map((s, i) => ({ id: s.id, name: s.name, color: hueOf(s), ...sitting(s, host), rise: rises[i], dots: v.tally?.[s.id]?.p, times: timesOf(v, s.id, up), away: !s.on, me: s.id === me })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [seats, v.tally, me, host, rises.join()],
+    [seats, v.tally, v.picked, v.phase, up, me, host, rises.join()],
   );
   const people = seats.map((s) => ({ id: s.id, name: s.name, face: <Sits seat={s} host={host} /> }));
   const namedAt = v.named ? seats.findIndex((s) => s.id === v.named) : -1;
@@ -401,14 +435,20 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
   // way to slip a card into the pile while someone else is up)
   const skip = (x: string, at: string) => <HostButton onClick={() => g(x, { at })}>{ui("skip")}</HostButton>;
   const buttons =
-    arranging ? (
+    over ? (
+      !board ? null : isHost ? (
+        <EndChoice onBack={() => g("back")} onAgain={() => g("again")} />
+      ) : (
+        <Waiting>{zh ? "等桌主：接着玩，还是再来一局" : "Waiting for the host: keep playing or start again"}</Waiting>
+      )
+    ) : arranging ? (
       <Button size="lg" onClick={seated}>
-        {zh ? "坐好了" : "All seated"}
+        {zh ? "坐好了" : "Done"}
       </Button>
     ) : v.phase === "spin" ? (
       mySpin ? (
         <Button size="lg" onClick={() => table.flick()} disabled={table.spinning}>
-          {table.spinning ? ui("spinning") : zh ? "轮到你转瓶子" : "Your spin"}
+          {table.spinning ? ui("spinning") : zh ? "轮到你转瓶子" : "Your turn to spin"}
         </Button>
       ) : (
         <>
@@ -433,20 +473,30 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
       </>
     ) : v.phase === "choose" ? (
       <>
-        <Waiting>{zh ? `等 ${nameOf(v.chosen)} 选一张` : `${nameOf(v.chosen)} is picking a card`}</Waiting>
-        {addCards}
+        <Waiting>
+          {forThem ? (
+            <span>
+              <span className="td-bit">{zh ? `${nameOf(v.chosen)} 的手机没反应？` : `${nameOf(v.chosen)}'s phone isn't working?`}</span> <span className="td-bit">{zh ? "你替 TA 点一张" : "Tap a card for them"}</span>
+            </span>
+          ) : zh ? (
+            `等 ${nameOf(v.chosen)} 选一张`
+          ) : (
+            `Waiting for ${nameOf(v.chosen)} to pick a card`
+          )}
+        </Waiting>
+        {!forThem && addCards}
         {skip("skip", `choose:${v.chosen}`)}
       </>
     ) : fating ? (
-      <Waiting>{zh ? "听天由命……" : "Left to chance…"}</Waiting>
+      <Waiting>{zh ? "听天由命……" : "Random pick…"}</Waiting>
     ) : secret && v.named ? (
       !coin ? (
-        <Waiting>{zh ? "看好了……" : "Here it goes…"}</Waiting>
+        <Waiting>{zh ? "看好了……" : "Watch the coin…"}</Waiting>
       ) : (
         <>
           {mayPay && v.named === me && (
             <Button tone="danger" size="lg" onClick={() => g("peek")}>
-              {zh ? "认罚看题" : "Pay to see it"}
+              {zh ? "认罚看题" : "Penalty to see it"}
             </Button>
           )}
           {chosenMe ? (
@@ -460,10 +510,10 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
                   {mayPay
                     ? zh
                       ? `${nameOf(v.named)} 认罚就能看到问题`
-                      : `${nameOf(v.named)} can take a penalty to see it`
+                      : `${nameOf(v.named)} can take the penalty to see it`
                     : zh
                       ? `等 ${nameOf(v.chosen)} 开始下一轮`
-                      : `Waiting for ${nameOf(v.chosen)} to move on`}
+                      : `Waiting for ${nameOf(v.chosen)} to start the next round`}
                 </Waiting>
                 {skip("done", `card:${v.chosen}`)}
               </>
@@ -474,14 +524,14 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
     ) : chosenMe ? (
       secret ? (
         asked ? (
-          <p className="td-says">{zh ? "大声说出一个名字，再点一下是谁" : "Say a name out loud, then tap who"}</p>
+          <p className="td-says">{zh ? "大声说出一个名字，再点一下是谁" : "Say a name out loud, then tap that person"}</p>
         ) : (
           <>
             <Button tone="danger" size="lg" onClick={pass}>
-              {ui("pass")}
+              {zh ? "放弃，认罚" : "Take the penalty"}
             </Button>
             <Button size="lg" disabled={!seen} onClick={() => setAsked(true)}>
-              {zh ? "看完了" : "Got it"}
+              {zh ? "看完了" : "I've read it"}
             </Button>
           </>
         )
@@ -495,7 +545,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
               pass();
             }}
           >
-            {ui("pass")}
+            {zh ? "放弃，认罚" : "Take the penalty"}
           </Button>
           <Button
             size="lg"
@@ -518,10 +568,10 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
             : v.kind === "truth"
               ? zh
                 ? `听 ${nameOf(v.chosen)} 说`
-                : `Over to ${nameOf(v.chosen)}`
+                : `Listen to ${nameOf(v.chosen)}`
               : zh
                 ? `看 ${nameOf(v.chosen)} 做`
-                : `Over to ${nameOf(v.chosen)}`}
+                : `Watch ${nameOf(v.chosen)}`}
         </Waiting>
         {addCards}
         {skip("done", `card:${v.chosen}`)}
@@ -539,13 +589,13 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
         mine={chosenMe}
       />
       {coin === "open" && v.prompt ? <CardWords text={tr(v.prompt)} /> : <WhisperCoin landed={coin} lang={lang} named={mayPay && v.named !== me ? nameOf(v.named) : undefined} />}
-      {coin === "open" && v.prompt && <p className="td-note">{zh ? "问题公开了，大家都能看" : "Out in the open: everyone sees it"}</p>}
+      {coin === "open" && v.prompt && <p className="td-note">{zh ? "问题公开了，大家都能看" : "Now everyone can see the question"}</p>}
     </div>
   ) : chosenMe && v.prompt ? (
     asked ? (
-      <WhisperNames people={people} lang={lang} ask={zh ? "你说的是谁？" : "Whom did you name?"} onPick={(who) => g("name", { who })} />
+      <WhisperNames people={people} lang={lang} ask={zh ? "你说的是谁？" : "Who did you name?"} onPick={(who) => g("name", { who })} />
     ) : (
-      <WhisperRead text={tr(v.prompt)} says={zh ? "一个关于在座的人的问题，只有你看得到" : "A question about the people here. Only you will see it."} lang={lang} onRead={() => setSeen(true)} />
+      <WhisperRead text={tr(v.prompt)} says={zh ? "一个关于在座的人的问题，只有你看得到" : "A question about the people here. Only you will see it."} lang={lang} onRead={() => setSeen(true)} world={v.from} />
     )
   ) : (
     <div className="td-hush">
@@ -560,71 +610,90 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
     <NetFrame title={UI.gameTruth} rules={<TruthRules lang={lang} net />} onLeave={onLeave}>
       <TruthRoom heat={v.heat} mood={roomMood} flash={pop} />
       <div ref={whole} onClickCapture={guard} className="td is-net" data-phase={v.phase} data-up={showing ? "" : undefined} data-heat={v.heat}>
-        <div ref={stage} className="td-stage" inert={showing || undefined}>
-          <TruthTable
-            seats={ring}
-            slots={count}
-            rotation={table.rotation}
-            turn={turn}
-            sway={sway}
-            heat={v.heat}
-            dry={custom}
-            lang={lang}
-            picked={v.phase === "card" || choosing ? v.chosen : null}
-            pop={pop}
-            onBonk={() => {
-              if (sound) truthSfx.bonk();
-              haptic(chosenMe ? [18, 40, 18] : 12);
-              rise();
-            }}
-            behind={showing}
-            grab={mySpin && !table.spinning}
-            handlers={hands}
-            cheer={cheer}
-            moves={moves}
-          />
-        </div>
+        {!board && <HeatBar heat={v.heat} away={v.phase !== "spin" || table.spinning} onPick={isHost ? pickHeat : undefined} />}
+        {!board && (
+          <div ref={stage} className="td-stage" inert={showing || over || undefined}>
+            <TruthTable
+              seats={ring}
+              slots={count}
+              rotation={table.rotation}
+              turn={turn}
+              sway={sway}
+              heat={v.heat}
+              dry={custom}
+              lang={lang}
+              picked={v.phase === "card" || choosing ? v.chosen : null}
+              pop={pop}
+              onBonk={() => {
+                if (sound) truthSfx.bonk();
+                haptic(chosenMe ? [18, 40, 18] : 12);
+                rise();
+              }}
+              behind={showing}
+              grab={mySpin && !table.spinning}
+              handlers={hands}
+              cheer={cheer}
+              moves={moves}
+            />
+          </div>
+        )}
         <div className="td-hint" aria-live="polite">
           {v.phase !== "spin" || table.spinning ? null : arranging ? (
-            zh ? "瓶子就真的指着那个人，每部手机上都是" : "Then the bottle points at them, on every phone"
+            zh ? "瓶子就真的指着那个人，每部手机上都是" : "Then the bottle points at the real person, on every phone"
+          ) : newHeat ? (
+            heatNote(v.heat, zh)
           ) : nudged ? (
-            zh ? "再用力一点" : "Harder than that"
+            zh ? "再用力一点" : "A little harder"
           ) : askSeats ? (
             <button type="button" className="td-hotter td-ask-seats" onClick={() => setArranging(true)}>
               <Armchair aria-hidden="true" />
-              {zh ? "让小人坐到真实的位置" : "Match your real seats"}
+              {zh ? "让小人坐到真实的位置" : "Put everyone in their real seat"}
             </button>
           ) : seatsSaid ? (
-            zh ? "座位对上了，瓶子真的指着那个人" : "Real seats now: it points right at them"
+            zh ? "座位对上了，瓶子真的指着那个人" : "Real seats: the bottle now points at the real person"
           ) : mySpin ? (
             zh ? "拨一下瓶子，或点一下" : "Flick the bottle, or tap it"
           ) : null}
         </div>
         {arranging ? (
           <p className="td-seat-says" role="status">
-            {zh ? "你在最下面，把别人拖到 TA 真实坐的位置" : "You're at the bottom. Drag the others to where they really sit"}
+            {zh ? "你在最下面，把别人拖到 TA 真实坐的位置" : "You are at the bottom. Drag the others to where they really sit"}
           </p>
         ) : (
-          <TruthSetup
-            away={v.phase !== "spin" || table.spinning}
-            says={[heatName(v.heat, zh), amongThem(feast, lang), waiting > 0 ? (zh ? `加了 ${waiting} 题` : `${waiting} of the table's own`) : !!v.slips && (zh ? "能自己加题" : "add cards")]}
-          >
-            {isHost ? (
-              <HeatChoice heat={v.heat} onPick={(h) => g("heat", { heat: h })} />
-            ) : (
-              <p className="set-note">{zh ? `尺度现在是「${heatName(v.heat, zh)}」，由桌主定` : `The heat is ${heatName(v.heat, zh)}. The host sets it`}</p>
-            )}
-            <div className="set-list">
-              {v.slips && <More icon={<PenLine aria-hidden="true" />} label={zh ? "加题" : "Add cards"} note={zh ? "没人知道是谁写的，加的先抽到" : "Nobody sees who wrote them, and they come up first"} count={waiting} onOpen={() => setOwnOpen(true)} />}
-              {v.limits && <More icon={<ShieldCheck aria-hidden="true" />} label={zh ? "我的底线" : "My limits"} note={zh ? "不想碰的，轮到你就跳过" : "What you'd rather skip never comes to you"} count={mine.length} onOpen={() => setLimitsOpen(true)} />}
-              {v.limits && <More icon={<Trophy aria-hidden="true" />} label={zh ? "这局小结" : "This game so far"} note={zh ? "谁被转到最多，谁认罚最多" : "Who came up most, who paid most"} onOpen={() => setRecapOpen(true)} />}
-              {mayArrange && (
-                <More icon={<Armchair aria-hidden="true" />} label={zh ? "排座位" : "Real seats"} note={zh ? "照真实的位置坐，瓶子就真的指着人" : "Seat everyone as you really sit, and it points at them"} onOpen={() => setArranging(true)} />
-              )}
-            </div>
-          </TruthSetup>
+          !board && (
+            <TruthSetup
+              away={v.phase !== "spin" || table.spinning}
+              says={[zh ? `${seats.length} 个人` : `${seats.length} people`, amongThem(feast, lang) ?? worldSays(lang), waiting > 0 ? (zh ? `加了 ${waiting} 题` : `${waiting} ${waiting === 1 ? "card" : "cards"} added`) : feast ? worldSays(lang) : !!v.slips && (zh ? "能自己加题" : "add cards")]}
+            >
+              <div className="set-list">
+                {v.slips && <More icon={<PenLine aria-hidden="true" />} label={zh ? "加题" : "Add cards"} note={zh ? "没人知道是谁写的，加的先抽到" : "Nobody knows who wrote them. They come up first"} count={waiting} onOpen={() => setOwnOpen(true)} />}
+                {v.limits && <More icon={<ShieldCheck aria-hidden="true" />} label={zh ? "我的底线" : "My limits"} note={zh ? "不想碰的，轮到你就跳过" : "You never get the cards you turn off"} count={mine.length} onOpen={() => setLimitsOpen(true)} />}
+                {v.limits && <More icon={<Trophy aria-hidden="true" />} label={zh ? "这局小结" : "This game so far"} note={zh ? "谁被转到最多，谁认罚最多" : "Who got picked the most, who took the most penalties"} onOpen={() => setRecapOpen(true)} />}
+                {mayArrange && (
+                  <More icon={<Armchair aria-hidden="true" />} label={zh ? "排座位" : "Real seats"} note={zh ? "照真实的位置坐，瓶子就真的指着人" : "Put everyone where they really sit. Then the bottle points at them"} onOpen={() => setArranging(true)} />
+                )}
+              </div>
+            </TruthSetup>
+          )
         )}
-        {!arranging && shot.onTable}
+        {!arranging && !over && isHost && landings > 0 && <EndButton away={v.phase !== "spin" || table.spinning} onEnd={() => g("end")} />}
+        {!arranging && !over && shot.onTable}
+        {over && (
+          <TruthFinale
+            key={v.endAt}
+            guests={ring.map((p, i) => ({ id: p.id, name: p.name, color: p.color, me: p.me, face: <Sits seat={seats[i]} host={host} /> }))}
+            picked={v.picked ?? {}}
+            tally={v.tally ?? {}}
+            been={v.been}
+            heat={v.heat}
+            dry={custom}
+            lang={lang}
+            since={now() - (v.endAt ?? 0)}
+            sound={sound}
+            table={stage}
+            onBoard={() => setBoard(true)}
+          />
+        )}
 
         <div ref={scene} className="td-scene" aria-live="polite" data-kind={open ? kind : undefined}>
           {showing && (
@@ -636,15 +705,15 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
             >
               {v.rand && !v.season && (
                 <Pill icon={Dices} tone="neutral">
-                  {zh ? "听天由命" : "Left to chance"}
+                  {zh ? "听天由命" : "Random pick"}
                 </Pill>
               )}
-              {v.own && <Pill tone="warning">{zh ? "大家出的" : "From the table"}</Pill>}
+              {v.own && <Pill tone="warning">{zh ? "大家出的" : "Your group's card"}</Pill>}
               {v.season && open && <FeastPill season={v.season} lang={lang} />}
             </WhoUp>
           )}
           {showing && !open && (
-            <TruthPicks lang={lang} slots={slots} onPick={chosenMe && v.phase === "choose" ? (k) => g("pick", { kind: k }) : undefined} fate={fating ? (kind as "truth" | "dare") : null} onFate={() => setFated(true)} />
+            <TruthPicks lang={lang} slots={slots} onPick={(chosenMe || forThem) && v.phase === "choose" ? (k) => g("pick", { kind: k }) : undefined} fate={fating ? (kind as "truth" | "dare") : null} onFate={() => setFated(true)} />
           )}
           <AnimatePresence>
             {open && (v.prompt || secret) && (
@@ -657,10 +726,11 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
                 from={flown.current.from}
                 text={v.prompt ? (v.own ? v.prompt.zh : tr(v.prompt)) : ""}
                 yes={doneWord}
-                no={zh ? "认罚" : "I'll pay"}
+                no={zh ? "认罚" : "Penalty"}
                 onSwipe={secret || !chosenMe ? undefined : (dir) => (dir > 0 ? done() : pass())}
                 waits
                 feast={v.season}
+                world={!secret || coin === "open" ? v.from : undefined}
                 corner={
                   <span className="td-corner">
                     {chosenMe && v.swapLeft && !v.named && !asked && (
@@ -673,7 +743,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
                   </span>
                 }
                 who={whom && { faces: whom.who.map((s) => <Sits seat={s} host={host} />), says: meantSays(whom, zh, me), me: meansMe }}
-                note={v.kind === "dare" && v.prompt && saysNo(v.prompt.zh) ? tr(SAY_NO) : undefined}
+                note={v.kind === "dare" && v.prompt && saysNo(v.prompt.zh) ? tr(sayNo(v.prompt.zh)) : undefined}
                 foot={seconds !== null && v.prompt ? <TruthFuse key={v.prompt.zh} seconds={seconds} lang={lang} /> : undefined}
               >
                 {secret ? whisper : undefined}
@@ -687,6 +757,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
         </div>
       </div>
 
+      {gate}
       <TruthOwn
         open={ownOpen}
         onClose={() => setOwnOpen(false)}

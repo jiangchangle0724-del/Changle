@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addDays, type Day } from "../src/core/dates";
 import { findRecurring } from "../src/core/recurring";
-import { setGoal } from "../src/app/goals";
+import { setGoal } from "../src/app/goalset";
 import { monthPlan } from "../src/app/calendar";
 import { billDays, dayOfSlot, isLeft, leftData, leftToSpend, payDays, paysOf, type Left, type Line } from "../src/app/left";
 import { comingRound, seriesOf } from "../src/app/series";

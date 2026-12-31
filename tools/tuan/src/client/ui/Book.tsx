@@ -12,22 +12,23 @@ import "../i18n-book";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { BookingPage, BookPage } from "../../api";
 import { BASE } from "../../base";
-import { bookingClock, bookingDays, bookingPrice, BOOKINGS_PER_PHONE, dayNow, dayOf, lengthsOf, roomOf, startTimes, usualLength, type BookingPlan, type Held } from "../../engine/booking";
+import { bookingDays, bookingPrice, BOOKINGS_PER_PHONE, dayNow, dayOf, lengthsOf, roomOf, startTimes, usualLength, type BookingPlan, type Held } from "../../engine/booking";
 import { TAIL_RE, phoneDigits, phoneText } from "../../engine/phone";
-import { clockOf } from "../../engine/slots";
 import { whereTo } from "../../engine/place";
 import { vancouverDay } from "../../engine/time";
 import { ApiFail, booted, bookingTail, getBook, getBooking, leaveSeats, newKey, savedMe, saveMe, seatsHere } from "../api";
 import { bookingIcsUrl, changeBooking, placeBooking, rememberBooking, reviewBooking, sendBookingShot } from "../api-book";
 import { came } from "../came";
-import { getLang, t, type Key } from "../i18n";
+import { useHalfway } from "../halfway";
+import { clockSpan, clockText, getLang, type Key, t } from "../i18n";
+import { paceText, waitText } from "./pace";
 import { lookHref } from "../look";
 import { go, replaceAddress } from "../nav";
 import { longText, priceLine, unitCount, useClock, WaitHere, whenIn } from "./BookCard";
 import { brandStyle, Ghosts, IconBack, IconCheck, IconPin, IconPlus, initial, LangSwitch, Lines, money, Reach, Rests, Sheet, Toast, TopBar, Translated, useLang, useTitle, useWide } from "./common";
 import { confetti } from "./confetti";
 import { tick as felt } from "./haptic";
-import { PushToggle } from "./push";
+import { pushCan, PushToggle } from "./push";
 import { ReviewForm } from "./ReviewForm";
 import { FullTime, SeatButton } from "./SeatWait";
 import { Door, QrCode, Stamp, StubDay, ThereAndThen, TicketHead } from "./Ticket";
@@ -146,17 +147,15 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
   const [picked, setPicked] = useState<Picked>(() => ({ ...firstPick(plan, held, page.now, asked.at || !was ? asked : { at: was.booking.at, kind: was.booking.kind }), people: was?.booking.people ?? 0 }));
   const kind = plan.kinds.find((one) => one.id === picked.kind) ?? plan.kinds[0];
   const me = useMemo(savedMe, []);
-  const [name, setName] = useState(was?.booking.name ?? me.name);
-  const [phone, setPhone] = useState(me.phone);
-  const [note, setNote] = useState("");
-  const [noteOpen, setNoteOpen] = useState(false);
-  const [whoOpen, setWhoOpen] = useState(() => !was && (!me.name.trim() || !phoneDigits(me.phone)));
+  const [{ name, phone, note }, setTyped, sent] = useHalfway(`book.${was ? was.booking.code : shop.slug}`, { name: was?.booking.name ?? me.name, phone: me.phone, note: "" });
+  const [noteOpen, setNoteOpen] = useState(!!note);
+  const [whoOpen, setWhoOpen] = useState(() => !was && (!me.name.trim() || !phoneDigits(me.phone) || name !== me.name || phone !== me.phone));
   const [problems, setProblems] = useState<{ time?: string; name?: string; phone?: string; form?: string }>({});
   const [tries, setTries] = useState(0);
   const [busy, setBusy] = useState(false);
   // 有位告诉我 (T128): the full time looked at (one this phone was told of, and somebody was faster, straight away), and a word about it
   const [full, setFull] = useState<number | null>(() => (asked.minutes && asked.at !== null && picked.at === null ? asked.at : null));
-  const [toast, setToast] = useState<string | null>(() => (full !== null && seatsHere().some((one) => one.slug === shop.slug && one.at === full) ? t("seatGone", { time: clockOf(full) }) : null));
+  const [toast, setToast] = useState<string | null>(() => (full !== null && seatsHere().some((one) => one.slug === shop.slug && one.at === full) ? t("seatGone", { time: clockText(full) }) : null));
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(null), 3500);
@@ -198,7 +197,7 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
     if (full === null || !times.some((one) => one.at === full && one.free > 0)) return;
     setPicked((had) => ({ ...had, at: full }));
     setFull(null);
-    if (freed) setToast(t("seatFreed", { time: clockOf(full) }));
+    if (freed) setToast(t("seatFreed", { time: clockText(full) }));
   }, [times, full]);
 
   const set = (next: Partial<Picked>) => {
@@ -234,6 +233,7 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
     if (!was) saveMe({ ...me, name: name.trim(), phone });
     try {
       const got = was && tail ? await changeBooking(was.booking.code, tail, { do: "move", ...wanted }) : await placeBooking(shop.slug, { key: newKey(), ...wanted, name: name.trim(), phone, note: note.trim() });
+      sent();
       rememberBooking(got);
       // (they have their time: what they still waited for there that day is somebody else's to have)
       leaveSeats((one) => one.slug === shop.slug && one.day === picked.day);
@@ -255,7 +255,7 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
   }
 
   const today = vancouverDay(now);
-  const when = time ? `${dayWord(picked.day, vancouverDay(time.at), today)} ${bookingClock(time.at, time.end)}` : "";
+  const when = time ? `${dayWord(picked.day, vancouverDay(time.at), today)} ${clockSpan(time.at, time.end)}` : "";
   // (on a computer it's under what the booking comes to, beside the rest: T99)
   const foot = (
     <>
@@ -364,7 +364,7 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
           {!was && waits && picked.day === dayNow(plan, now) && <WaitHere slug={shop.slug} plan={plan} waits={[waits]} />}
           {atMost !== null && picked.at !== null && (
             <div class="book-atmost" role="status">
-              <p>{t("bookAtMost", { time: clockOf(picked.at), long: longText(atMost) })}</p>
+              <p>{t("bookAtMost", { time: clockText(picked.at), long: longText(atMost) })}</p>
               <button type="button" class="btn btn-quiet btn-sm" onClick={() => set({ minutes: atMost })}>
                 {t("bookUseThat", { long: longText(atMost) })}
               </button>
@@ -389,8 +389,7 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
                   type="button"
                   class="link-btn"
                   onClick={() => {
-                    setName(t("demoName"));
-                    setPhone(`604555${String(100 + Math.floor(Math.random() * 100)).padStart(4, "0")}`);
+                    setTyped({ name: t("demoName"), phone: `604555${String(100 + Math.floor(Math.random() * 100)).padStart(4, "0")}`, note });
                     setProblems({});
                   }}
                 >
@@ -408,12 +407,12 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
             <>
               <label class="field">
                 <span class="field-label">{t("name")}</span>
-                <input type="text" name="name" maxLength={30} autocomplete="name" placeholder={t("namePlaceholder")} value={name} aria-invalid={problems.name ? "true" : undefined} onInput={(event) => (setName(event.currentTarget.value), setProblems(({ name: _n, ...rest }) => rest))} />
+                <input type="text" name="name" maxLength={30} autocomplete="name" placeholder={t("namePlaceholder")} value={name} aria-invalid={problems.name ? "true" : undefined} onInput={(event) => (setTyped({ name: event.currentTarget.value, phone, note }), setProblems(({ name: _n, ...rest }) => rest))} />
                 {problems.name && <span class="problem">{problems.name}</span>}
               </label>
               <label class="field">
                 <span class="field-label">{t("phone")}</span>
-                <input type="tel" name="phone" inputMode="tel" maxLength={24} autocomplete="tel" placeholder={t("phonePlaceholder")} value={phone} aria-invalid={problems.phone ? "true" : undefined} onInput={(event) => (setPhone(event.currentTarget.value), setProblems(({ phone: _p, ...rest }) => rest))} />
+                <input type="tel" name="phone" inputMode="tel" maxLength={24} autocomplete="tel" placeholder={t("phonePlaceholder")} value={phone} aria-invalid={problems.phone ? "true" : undefined} onInput={(event) => (setTyped({ name, phone: event.currentTarget.value, note }), setProblems(({ phone: _p, ...rest }) => rest))} />
                 {problems.phone && <span class="problem">{problems.phone}</span>}
               </label>
             </>
@@ -435,7 +434,7 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
             (noteOpen ? (
               <label class="field">
                 <span class="field-label">{t("note")}</span>
-                <textarea name="note" rows={2} maxLength={200} placeholder={t("notePlaceholder")} value={note} onInput={(event) => setNote(event.currentTarget.value)} />
+                <textarea name="note" rows={2} maxLength={200} placeholder={t("notePlaceholder")} value={note} onInput={(event) => setTyped({ name, phone, note: event.currentTarget.value })} />
               </label>
             ) : (
               <button type="button" class="link-btn more-btn" onClick={() => setNoteOpen(true)}>
@@ -456,7 +455,7 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
           <p class="hint">{price !== null ? t("bookPay", { m: money(price) }) : t("bookPayThere")}</p>
           {kind.price !== null && kind.minutes === null && billText(plan) && <p class="hint">{t("bookBilled", { rule: billText(plan) })}</p>}
           {plan.hold > 0 && <p class="hint">{t("bookHold", { n: plan.hold })}</p>}
-          {plan.ask && <p class="hint">{t("bookAsks")}</p>}
+          {plan.ask && <p class="hint">{page.shop.pace ? `${t("bookAsks")} ${paceText(page.shop.pace)}` : t("bookAsks")}</p>}
           {plan.note && <Lines class="hint" text={plan.note} />}
           <Translated of={[page.shop.name, page.shop.away?.say, plan.address, plan.note, ...plan.kinds.flatMap((one) => [one.name, one.note])]} />
           {wide && foot}
@@ -594,7 +593,7 @@ export function BookingView({ code, fresh, moved, asked = false }: { code: strin
   const over = gone || booking.status === "done" || booking.status === "noshow";
   const coming = booking.status === "new" || booking.status === "confirmed";
   const title: Key = gone ? "bkStageGone" : booking.status === "new" ? "bkStageWait" : booking.status === "here" ? "bkStageHere" : booking.status === "done" ? "bkStageDone" : booking.status === "noshow" ? "bkStageMissed" : "bkStageOk";
-  const line = gone ? (booking.byShop ? t("bkByShop") : "") : booking.status === "new" ? t("bkWaitLine") : booking.status === "confirmed" ? (now < booking.at ? t("bkIn", { time: untilText(now, booking.at) }) : t("bkNow")) : "";
+  const line = gone ? (booking.byShop ? t("bkByShop") : "") : booking.status === "new" ? waitText(shop, booking.createdAt, now, t("bkWaitLine")) : booking.status === "confirmed" ? (now < booking.at ? t("bkIn", { time: untilText(now, booking.at) }) : t("bkNow")) : "";
   const people = booking.people > 1 ? t("bookPeopleN", { n: booking.people }) : booking.people === 1 ? t("bookPeopleOne") : "";
   const again = `${BASE}/s/${shop.slug}/book?kind=${booking.kind}`;
   return (
@@ -636,7 +635,7 @@ export function BookingView({ code, fresh, moved, asked = false }: { code: strin
               <div class="ticket-when">
                 <StubDay day={vancouverDay(booking.at)} now={now} />
                 <div class="ticket-facts fact">
-                  <strong class="ticket-time">{bookingClock(booking.at, booking.end)}</strong>
+                  <strong class="ticket-time">{clockSpan(booking.at, booking.end)}</strong>
                   {/* (after midnight: the night it belongs to, so nobody comes a day late) */}
                   {booking.day !== vancouverDay(booking.at) && <span class="chip">{dayWord(booking.day, vancouverDay(booking.at), vancouverDay(now))}</span>}
                   <h2 class="ticket-place">{[booking.what, people].filter(Boolean).join(" · ")}</h2>
@@ -666,6 +665,7 @@ export function BookingView({ code, fresh, moved, asked = false }: { code: strin
 
         {/* (T100) it's over: how it was */}
         <ReviewForm
+          of={code}
           mine={page.review ?? null}
           may={page.mayReview === true}
           ask="reviewAskVisit"
@@ -684,10 +684,11 @@ export function BookingView({ code, fresh, moved, asked = false }: { code: strin
             {t("bkTable")}
           </a>
         )}
-        {coming && (
-          <ThereAndThen place={page.door ? "" : whereTo(page.address) || page.address} ics={bookingIcsUrl(shop.slug, booking, getLang())} />
-        )}
-        {live && !shop.demo && <PushToggle where={{ kind: "booking", code: booking.code, tail }} label={t("pushMe")} say={setToast} />}
+        <ThereAndThen
+          place={coming && !page.door ? whereTo(page.address) || page.address : ""}
+          ics={coming ? bookingIcsUrl(shop.slug, booking, getLang()) : null}
+          bell={live && !shop.demo && pushCan() !== "no" && <PushToggle where={{ kind: "booking", code: booking.code, tail }} label={t("pushMe")} say={setToast} />}
+        />
 
         {!over && (
           <section class="panel">

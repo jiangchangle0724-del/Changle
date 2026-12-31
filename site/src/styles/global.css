@@ -305,6 +305,16 @@ p {
 }
 
 /* ---------- buttons ---------- */
+/* Chinese that ends its lines between clauses (home/wish/Clauses.tsx): only one too long for a line is cut */
+.clauses:lang(zh) {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+/* (the owner's words in their place, lib/copyPatch.ts: the pieces hold nothing together any more) */
+.clauses[data-said] > span {
+  white-space: normal !important;
+}
+
 .btn {
   position: relative;
   display: inline-flex;
@@ -319,6 +329,7 @@ p {
   letter-spacing: 0.005em;
   line-height: 1.15;
   text-align: center;
+  text-wrap: balance; /* (a long name in it doesn't leave its last character on a line alone) */
   user-select: none;
   -webkit-user-select: none;
   transition:
@@ -864,4 +875,10 @@ canvas:is([class$="-confetti"], [class$="-paper"], [class$="-bits"]):not([width]
     user-select: text;
     -webkit-touch-callout: default;
   }
+}
+
+/* index.html answers every address without a page of its own too: the home page's first picture isn't for those, not even for the moment
+   until the script under it takes it away (on a phone's data the page comes in pieces) */
+[data-away] .shell-front {
+  display: none;
 }

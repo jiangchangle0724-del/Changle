@@ -203,15 +203,16 @@ export function Speakers({ people, at, tagged, onTag, backing }: { people: Who[]
             haptic(8);
             sfx.pop();
           }}
-          onDrag={(_, i) => {
-            const id = faceAt(i.point.x - window.scrollX, i.point.y - window.scrollY);
+          // (by where the finger is on the screen: its place on the page is another matter in lib/ownScroll.ts)
+          onDrag={(e) => {
+            const id = faceAt((e as PointerEvent).clientX, (e as PointerEvent).clientY);
             setOver((was) => {
               if (id && id !== was) haptic(6);
               return id;
             });
           }}
-          onDragEnd={(_, i) => {
-            const id = faceAt(i.point.x - window.scrollX, i.point.y - window.scrollY);
+          onDragEnd={(e) => {
+            const id = faceAt((e as PointerEvent).clientX, (e as PointerEvent).clientY);
             setOver(null);
             window.setTimeout(() => (dragged.current = false), 60);
             if (id) stick(id);

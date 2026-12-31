@@ -176,6 +176,7 @@ def main():
         until(lambda: pg.locator(".ui-sheet").count() == 0 or not pg.locator(".ui-sheet").first.is_visible())
         tap(pg, "都说完了", "All done")
         pg.wait_for_timeout(500)
+        ok(T("抓对 1 个，平民就赢", "get 1 right and the civilians win") in text(pg), "before anybody points: how many go, and how many have to be right")
         shot(pg, "05-open")
         tap(pg, "再说一圈", "Another lap")
         ok(speaking(pg) and T("第 2 轮", "Round 2") in text(pg), "another lap, for a table that isn't sure")

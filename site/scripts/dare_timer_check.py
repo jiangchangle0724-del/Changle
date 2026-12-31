@@ -49,6 +49,8 @@ def open_game(pg, base, module, narrow, path):
       const [name, test] = narrow;
       const keep = m[name].filter((c) => new RegExp(test).test(c.zh));
       m[name].splice(0, m[name].length, ...keep);
+      // (truth or dare's first card is one from around the world: none of those here)
+      if (module.endsWith('truthDare.ts')) (await import('/src/data/truthWorld.ts')).WORLD_DARES.splice(0);
     }""", [module, narrow])
     pg.evaluate("path => { history.pushState({ inSite: true }, '', path); dispatchEvent(new Event('changle:navigate')); }", path)
 

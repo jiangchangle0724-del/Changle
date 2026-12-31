@@ -59,6 +59,7 @@
   align-self: center;
 }
 @media (min-width: 900px) {
-  .ask-sheet { margin: auto; border-radius: var(--r-sheet); }
+  /* (it stands in the middle: nothing of it goes on below) */
+  .ask-sheet { margin: auto; border-radius: var(--r-sheet); box-shadow: var(--shadow-sheet); }
   .ask-sheet .sheet-handle { visibility: hidden; }
 }

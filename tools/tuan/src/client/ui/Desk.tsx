@@ -176,77 +176,6 @@ export function FloorBar({ now: { free, soon, busy } }: { now: FloorNow }) {
 
 /** It makes things to order (or still has some to finish), and this account works them. */
 export const makesNow = (shop: MyShop): boolean => !!shop.custom && (shop.custom.on || shop.custom.open > 0) && can(shop.rights, "handle");
-/** Whoever waits for a word, and whoever says they've paid (T150), in a line. */
-const saidLine = ({ talks = 0, claims = 0 }: MyShop): string => [talks > claims && t("saidDoorLine", { n: talks - claims }), claims > 0 && t("claimDoorLine", { n: claims })].filter(Boolean).join(" · ");
-/** 订单留言 (T144), on 今天: the way to the orders whose buyer wrote and waits for a word, or for their payment to be found. */
-export const SaidDoor = ({ shop }: { shop: MyShop }) => (
-  <a class="book-door" data-fresh="" href={`${BASE}/my/orders`}>
-    <span class="book-door-n" aria-hidden="true">
-      {shop.talks}
-    </span>
-    <span class="book-door-what">
-      <strong>{t(shop.talks === shop.claims ? "claimDoor" : "saidDoor")}</strong>
-      <span class="hint">{shop.talks === shop.claims ? t("claimDoorCheck") : saidLine(shop)}</span>
-    </span>
-    <IconNext size={18} />
-  </a>
-);
-const SENT = "tuan.rolled";
-function sentOf(): string[] {
-  try {
-    const kept: unknown = JSON.parse(localStorage.getItem(SENT) ?? "[]");
-    return Array.isArray(kept) ? kept.filter((one): one is string => typeof one === "string") : [];
-  } catch {
-    return [];
-  }
-}
-/** 每周都开 (T154), on 今天: a group buy that put itself up has nobody in it yet: the way to send it to its group chat, till this phone has been there. */
-export function RolledDoor({ shop, now }: { shop: MyShop; now: number }) {
-  const [sent, setSent] = useState(sentOf);
-  const offer = can(shop.rights, "goods") ? shop.offers.find((one) => one.rolled && !one.orders && !sent.includes(one.id) && ["open", "soon"].includes(offerState(one, now))) : undefined;
-  if (!offer) return null;
-  const going = () => {
-    const kept = [offer.id, ...sent].slice(0, 20);
-    setSent(kept);
-    try {
-      localStorage.setItem(SENT, JSON.stringify(kept));
-    } catch {
-      // (a phone that keeps nothing: it's said again)
-    }
-  };
-  return (
-    <a class="book-door" data-fresh="" href={`${BASE}/my/t/${offer.id}?new`} onClick={going}>
-      <span class="book-door-n" aria-hidden="true">
-        <IconChat />
-      </span>
-      <span class="book-door-what">
-        <strong>{t("rolledDoor")}</strong>
-        <span class="hint">{`${offer.title} · ${stateLine(offer, offerState(offer, now))}`}</span>
-      </span>
-      <IconNext size={18} />
-    </a>
-  );
-}
-
-/** 定制 (T83), on 今天: the way to what the shop's been asked to make (订单's other list): how many wait for its price or an answer, how many are due by tomorrow. */
-export function CustomDoor({ shop }: { shop: MyShop }) {
-  const { custom } = shop;
-  if (!custom || !makesNow(shop)) return null;
-  const n = custom.fresh || custom.due;
-  return (
-    <a class="book-door" data-fresh={custom.fresh > 0 ? "" : undefined} href={`${BASE}/my/orders?of=made`}>
-      <span class="book-door-n" aria-hidden="true">
-        {n || <IconMade size={22} />}
-      </span>
-      <span class="book-door-what">
-        <strong>{t("madeDoor")}</strong>
-        <span class="hint">{custom.fresh > 0 ? t("madeDoorFresh", { n: custom.fresh }) : custom.due > 0 ? t("madeDoorDue", { n: custom.due }) : custom.open > 0 ? t("madeDoorOpen", { n: custom.open }) : t("madeDoorNone")}</span>
-      </span>
-      <IconNext size={18} />
-    </a>
-  );
-}
-
 /** A shop's face: its logo, or its name's first letter on its color. */
 export const Face = ({ shop }: { shop: Pick<MyShop, "name" | "look"> }) => (
   <span class="wb-face" style={brandStyle(shop.look.color)} aria-hidden="true">
@@ -265,7 +194,8 @@ function shopLine(shop: MyShop): string {
   const shut = shutWord(shop);
   if (shut) return t(shut);
   if (fresh) return t("offerFresh", { n: fresh });
-  if (shop.talks) return saidLine(shop);
+  const { talks = 0, claims = 0 } = shop;
+  if (talks) return talks > claims ? t("saidDoorLine", { n: talks - claims }) : t("claimDoorLine", { n: claims });
   if (shop.booking?.wants) return t("doorWants", { n: shop.booking.wants });
   if (shop.booking?.fresh) return t("doorFresh", { n: shop.booking.fresh });
   if (shop.booking?.waiting) return t("doorWaiting", { n: shop.booking.waiting });

@@ -1,0 +1,135 @@
+@import "./skin.css";
+/*
+ * 过年: the Lunar New Year skin (Steve, 2026-12-24: 「新年皮肤到1月20 号，然后中国新年皮肤」), January 21 to the
+ * lanterns: red lacquer, gold paper-cuts, a branch of plum blossom hung with lanterns, tangerines round the table,
+ * petals coming down. Its pictures are drawn by scripts/art/spring.py (docs/ART.md). The music is lib/feasts.ts. How
+ * it's worn: skin.css. (The page of the day itself, /cny, has its own: season/cny.css.)
+ */
+:root[data-skin="cny"] {
+  --cny-vermilion: #ff5a3a;
+  --cny-lacquer: #dc2a1d;
+  --cny-wine: #a3121c;
+  --cny-leaf: #ffcf6e;
+  --cny-amber: #ff9a3c;
+  --cny-cream: #fff1cf;
+  --cny-blush: #ffb3c4;
+
+  --skin-garland: url("/art/cny/v1/garland.webp");
+  --skin-lights-a: url("/art/cny/v1/lights-a.webp");
+  --skin-lights-b: url("/art/cny/v1/lights-b.webp");
+  --skin-hat: url("/art/cny/v1/hat.webp");
+  --skin-table: url("/art/cny/v1/table.webp");
+  --skin-inlay: url("/art/cny/v1/inlay.svg");
+  --skin-bulbs: url("/art/v1/table/bulbs-cny.svg");
+  --skin-edge: url("/art/cny/v1/petals.webp");
+  --skin-jar: url("/art/cny/v1/jar/scene.webp");
+  --skin-jar-blur: url("data:image/webp;base64,UklGRtIEAABXRUJQVlA4WAoAAAAQAAAARwAANAAAQUxQSIYBAAART6CobSM2VQz32vsiIjCUGZwvkHNtb9tWkH3imVD6ZoKpm0Wmbr1tPVmT2+/Wi8b0cHYTfm8sEpzuGtH/CYD/QYWImEoTaSLKk1hD1rkVsiaBOr16YWb+dzmfycE9+89XH/9UvATyqjrMERH1L5/JdY5R01vsNeXac5ZGmp2GHFg3yhlI6AwhoibrEihHtS6T67hcv7HGNeWKHDWhpsLQeAIkIkQqTJ7AUk4aMbdEJoEjIkQkcgkKR5SP2B2X25lD1OOImnYm5IrLiz8v/vXf5/1zKXtx+bviWn89LqGeOLacEOhxvJ+M2mJJvxpzJ8I+i+jK8FJET8gvhPWF+DjohKW/ToTciPFyyKPcYoCq5P4FbHHCrK79mKBZtzWUu27VnbD8F6hXct4HwKMYfw3piL1shqhKqHpthUDXC31tBG2xbDkG4Q/lfZz/2oDILT+I41mI3u1xOQjz3IqD7Yof/FPI4meQ3PnZ54CSGyD87cuQy+HB66+jp4l/IJ61L8YUIGQAWRBWUDggJgMAALAPAJ0BKkgANQA/CWasUCulJCK02JtpcCEJbADJRGe6OPR6Ctuhzqfon3ib0K/1m60j/D0ERtYVTPWyVa0n24AsoYeM+R/n9/jToKuzcA008Eguq7iKm6NuSgxY454U/jE0bMvKgOv0k/ZSpu39a1XE4DSRKseT9jSdDN6yL54bjO87nC8AAP79mYC/9UZYcGd+Nb9OwCRuzLSOMzp/DPrg9yG8EO8wlayYQ8bSyYu+qhl3wn4Ppvr9k6jC8fvAFIHCaAIQt3Yhle2poTuBSKvgOOGjN1sqkHcOoDGXbwl7KMV3HPXcAuVC7afJ5ZQBRpeuRaXJxIzZY71FCUl1VtDxhcdIoFuXsrOHqULH+BJOi0/pPpiL/ILd3PXrRRh9clK1PSuC3PgCo+UPgi734MPalWoWMLtWikzsX4wiPnYwreW/Z+wo4qLKRUUhed7M+UYyKfQuyFqOvwU+HoXmESSMUzljsNYx2L+vJR0oy9g5+BdSzBHt0u1V5x4mogzfh2S6i9wCZZaO+zPjc7aTS7MLcvfKalygEiEdXqXWDoYh0DN8xAgttor4Dla+9co7cFteR/AJ2LlgXMNx/2kdgRTe+cbmCDTsX5NogpoARueYifSw7bG8tf4dA4W9zuncOR9l/f+iQwM839wYcb5UbQ2Jb6D7LIfeLnaeb5QxhJj+Xf6clNege8SKG1YHVFUqph3zcHEBF94oZrLfvAO5raD6UNy2i93hkXsE59EwQi4AMJtLj6PVo+knziDrXlijCO81Ip+DIA1gQPfEmoEe/lOu9VXSEO3QeY3H6Xr8qJs68Ejqfyf9WISeDu0Kf9Fm//fAyulNaHBWuCbDcv5vXTC+3Jf/7bEM+JGTrPv7lyRd14eLJ0KYDEwxUMKFQ6XfrxAWXA0wBAGCjXt4YWaXyZoya7rUDa4Bw4Z+z2XpvVGWbzzasMEVn+6jPz6KVK/ZC1pgxKc3mi/l4xogkhEtFD1hEo1s6OWXN9QkJftHSbh8NCf0Z32h5fkfNc0ZsBcuR9nOgo74AQ5P6VOugt1WDANiTruOQXWxxUhrpEuc9Kz/Q3YCSgAA");
+  --skin-go: linear-gradient(180deg, var(--cny-vermilion), var(--cny-lacquer) 44%, var(--cny-wine));
+  --skin-go-text: var(--cny-cream);
+  --skin-go-glow: color-mix(in oklab, var(--cny-vermilion) 70%, transparent);
+  --skin-tag: linear-gradient(180deg, color-mix(in oklab, var(--cny-lacquer) 88%, var(--night)), var(--cny-wine));
+  --skin-tag-edge: color-mix(in oklab, var(--cny-leaf) 75%, transparent);
+  --skin-tag-small: var(--cny-leaf);
+}
+/* wine for violet, each as dark as the one it stands in for, so every word reads as it did */
+:root[data-skin="cny"]:has(.home, .lobby-screen, .screen.me, .signin-page, .member-page, .tv-lobby) {
+  --night: #1c0609;
+  --night-2: #26080d;
+  --dusk: #2f0c13;
+  --dusk-2: #40131b;
+  --dusk-3: #521c25;
+  --line: #6a322f;
+  --line-soft: rgba(255, 207, 150, 0.17);
+  --haze: #d3c0b4;
+  --fog: #a08a80;
+}
+/* a lantern's light above, blossom and gold out of focus below */
+:root[data-skin="cny"]:has(.home, .lobby-screen, .screen.me, .signin-page, .member-page) .room-light {
+  background:
+    radial-gradient(90% 46% at 50% -8%, color-mix(in oklab, var(--cny-amber) 36%, transparent), color-mix(in oklab, var(--cny-amber) 10%, transparent) 48%, transparent 76%),
+    radial-gradient(80% 42% at 0% 104%, color-mix(in oklab, var(--cny-lacquer) 24%, transparent), transparent 70%),
+    radial-gradient(70% 40% at 100% 108%, color-mix(in oklab, var(--cny-leaf) 13%, transparent), transparent 70%),
+    var(--night);
+}
+:root[data-skin="cny"] .jar-glow {
+  background:
+    radial-gradient(closest-side, color-mix(in srgb, var(--cny-amber) 26%, transparent), transparent 62%),
+    radial-gradient(closest-side, color-mix(in srgb, var(--cny-lacquer) 18%, transparent), transparent);
+}
+/* the one button that matters is a red envelope, a thread of gold round it */
+:root[data-skin="cny"] :is(.hero, .wish-go) .pick-start {
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in oklab, var(--cny-leaf) 62%, transparent),
+    0 10px 30px -10px var(--skin-go-glow);
+}
+/* (its fruit hangs a little lower than Christmas's greenery: what is said under the table stands in front of it) */
+:root[data-skin="cny"] .hero .pick-name {
+  text-shadow: 0 0 var(--space-3) var(--night), 0 0 var(--space-1) var(--night), 0 1px 2px var(--night);
+}
+@media (orientation: portrait) and (min-height: 700px) {
+  :root[data-skin="cny"] .hero .pick {
+    padding-top: 6px;
+  }
+}
+/* a lantern in a draught, not a bulb that winks */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-skin="cny"] :is(.home, .lobby-screen, .screen.me, .signin-page, .member-page)::after {
+    animation: lantern-breathes calc(6 * var(--dur-emphasis)) ease-in-out infinite alternate;
+  }
+}
+@keyframes lantern-breathes {
+  from,
+  30% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.18;
+  }
+}
+
+/* ---------- the way to a friend's table: a lantern on the bar ---------- */
+@media (max-width: 899px) and (min-height: 521px) {
+  :root[data-skin="cny"] .dock-join .dock-icon {
+    isolation: isolate;
+    background: none;
+    color: var(--night);
+  }
+  /* (it is eight tenths of its picture across, its middle a little under the picture's) */
+  :root[data-skin="cny"] .dock-join .dock-icon::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: -20%;
+    left: -12.5%;
+    width: 125%;
+    aspect-ratio: 1;
+    background: url("/art/cny/v1/dock.webp") 50% 50% / contain no-repeat;
+  }
+  /* the lamp inside it, so that what stands on it can be read */
+  :root[data-skin="cny"] .dock-join .dock-icon::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, color-mix(in oklab, var(--cny-leaf) 60%, var(--cny-cream)) 38%, color-mix(in srgb, var(--cny-amber) 62%, transparent) 64%, transparent 92%);
+  }
+}
+
+/* ---------- the big screen's room (tv/room.css): the kumquat tree and the blossom stand where the first two lanterns would hang, the others are red ---------- */
+:root[data-skin="cny"] .room-lantern,
+:root[data-skin="cny"] .room-lantern > i {
+  display: none;
+}
+:root[data-skin="cny"] .room-lantern::before {
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--cny-amber) 46%, transparent), transparent);
+}
+:root[data-skin="cny"] .room-lantern ~ .room-lantern ~ .room-lantern {
+  display: block;
+}
+:root[data-skin="cny"] .room-lantern > img {
+  content: url("/art/cny/v1/lantern-fu.webp");
+}
+:root[data-skin="cny"] .room-lantern ~ .room-lantern ~ .room-lantern ~ .room-lantern > img {
+  content: url("/art/cny/v1/lantern-chun.webp");
+}

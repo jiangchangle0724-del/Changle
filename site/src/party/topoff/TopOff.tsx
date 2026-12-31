@@ -1,8 +1,8 @@
-import { ArrowLeftRight, Hand, RotateCcw, Shuffle } from "lucide-react";
+import { Hand, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useGameRun } from "../../games/GameRun";
 import { GameShell, usePenalty } from "../../games/GameShell";
-import { GameToy } from "../../games/GameToy";
+import { Clauses } from "../../home/wish/Clauses";
 import { NextUp } from "../../games/NextUp";
 import { GAME_BY_ID } from "../../games/registry";
 import { Resume, useKeepProgress } from "../../games/Resume";
@@ -22,7 +22,8 @@ import { Trouble } from "../spill/Parts";
 import { sensorTrouble } from "../spill/say";
 import { Carry } from "./Carry";
 import { AwardList, awardLines, PillowRow, Safety, SettingsRows, settingsSay, SharePoster, Steps, type Settings } from "./Parts";
-import { END, homeTitle, mlSay, rulesText, sideName } from "./say";
+import { Stand, standers, Stands, Teaming } from "../stand/Stand";
+import { END, homeTitle, mlSay, rulesText, SIDE_COLOR, sideName } from "./say";
 import { Tubs, useTubs } from "./Tubs";
 
 type Teams = Record<Side, string[]>;
@@ -78,6 +79,7 @@ function TopOffGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
   const trips = solo ? 1 : teams ? tripsOf([teams.pink.length, teams.mint.length]) : each;
   const all = solo ? 1 : trips * 2;
   const nameOf = (id: string | null) => players.find((p) => p.id === id)?.name ?? "";
+  const tonight = standers(players);
   const turn = (k: number): { side: Side; pid: string | null } => {
     if (solo) return { side: "mint", pid: players.length === 1 ? players[0].id : null };
     const side = k % 2 ? other(first) : first;
@@ -192,38 +194,29 @@ function TopOffGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
           </button>
         }
       >
-        <GameToy id="topoff">{zh ? "手机就是一杯水。顶在头上，不许扶，走到终点倒进桶里" : "Your phone is a glass of water. Balance it on your head, no hands, and pour it out at the finish"}</GameToy>
-        <Safety zh={zh} pose={set.pose} pillow={pillow} />
-        {!solo && teams && (
-          <div className="tio-teams">
-            {SIDES.map((side) => (
-              <section key={side} data-side={side}>
-                <h3>{sideName(side, zh)}</h3>
-                <ul>
-                  {teams[side].map((id) => (
-                    <li key={id}>
-                      <button
-                        type="button"
-                        disabled={teams[side].length < 2}
-                        aria-label={zh ? `${nameOf(id)}换到${sideName(other(side), true)}` : `Move ${nameOf(id)} to ${sideName(other(side), false)}`}
-                        onClick={() => {
-                          sfx.tap();
-                          setTeams({ ...teams, [side]: teams[side].filter((x) => x !== id), [other(side)]: [...teams[other(side)], id] });
-                        }}
-                      >
-                        {nameOf(id)}
-                        <ArrowLeftRight size={14} aria-hidden="true" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ))}
-            <button type="button" className="sp-quiet" onClick={() => (sfx.shuffle(), setTeams(split(shuffle(players).map((p) => p.id))))}>
-              <Shuffle size={16} aria-hidden="true" /> {zh ? "重新分队" : "Shuffle the teams"}
-            </button>
-          </div>
-        )}
+        <div className="stand-lobby">
+          <p className="stand-line"><Clauses>{zh ? "手机就是一杯水。顶在头上，不许扶，走到终点倒进桶里" : "Your phone is a glass of water. Balance it on your head, no hands, and pour it out at the finish"}</Clauses></p>
+          <Stands hero="/art/v1/topoff/carry.webp">
+            {!solo &&
+              teams &&
+              SIDES.map((side) => (
+                <Stand
+                  key={side}
+                  color={SIDE_COLOR[side]}
+                  name={sideName(side, zh)}
+                  people={teams[side].flatMap((id) => tonight.find((p) => p.id === id) ?? [])}
+                  wear={() => "glass"}
+                  label={(p) => (teams[side].length < 2 ? undefined : zh ? `${p.name}换到${sideName(other(side), true)}` : `Move ${p.name} to ${sideName(other(side), false)}`)}
+                  onPerson={(id) => {
+                    sfx.tap();
+                    setTeams({ ...teams, [side]: teams[side].filter((x) => x !== id), [other(side)]: [...teams[other(side)], id] });
+                  }}
+                />
+              ))}
+          </Stands>
+          {!solo && teams && <Teaming zh={zh} onMix={() => setTeams(split(shuffle(players).map((p) => p.id)))} />}
+          <Safety zh={zh} pose={set.pose} pillow={pillow} />
+        </div>
       </GameShell>
     );
 
@@ -242,6 +235,8 @@ function TopOffGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
           <img src="/art/v1/topoff/lie.webp" alt="" width={560} height={560} draggable={false} />
           <h2>
             {!solo && <i>{sideName(up.side, zh)}</i>}
+            {/* (the line may end here: a name is never cut in two) */}
+            <wbr />
             {who(up, log.length) || (zh ? "该你了" : "You're up")}
           </h2>
           <Steps zh={zh} pose={set.pose} />
@@ -253,7 +248,7 @@ function TopOffGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
               </button>
             </>
           ) : (
-            trouble && <p className="sp-note">{zh ? "这部手机感应不到动作，剩多少由大家说了算。" : "This phone can't feel itself move, so everybody says how much is left."}</p>
+            trouble && <p className="sp-note"><Clauses>{zh ? "这部手机感应不到动作，剩多少由大家说了算。" : "This phone can't feel itself move, so everybody says how much is left."}</Clauses></p>
           )}
         </div>
         {phase === "carry" && (

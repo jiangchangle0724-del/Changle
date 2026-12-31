@@ -85,6 +85,37 @@ def desk():
     group(c.objs, (0.84, -0.66, 0.0), (0, 0, -18), 0.98)
 
 
+# 特辣: 骰子团子 with horns on, up to no good, and a chili to go with it
+def imp():
+    from party import small_heart
+    red = mat("imp", "#ff2f4e", rough=0.30, coat=0.7, sss=0.18); horn = mat("horn", "#2a1038", rough=0.16, coat=1.0); ink = INK()
+    with Collect() as c:
+        box((1.18, 1.04, 1.12), (0, 0, 0.58), r=0.36, m=red, seg=14)
+        for s in (-1, 1):
+            ball(0.15, (s * 0.26, -0.10, 0.06), (1, 1.25, 0.55), red)
+            tube([(s * 0.31, -0.06, 1.02), (s * 0.50, -0.08, 1.24), (s * 0.40, -0.10, 1.50)], 0.135, horn, bez=True, radii=[1.0, 0.66, 0.06])
+        # one eye open, the other one winking; half a smile with a tooth in it
+        ball(0.090, (0.25, -0.50, 0.63), (1, 0.45, 1.18), ink); ball(0.032, (0.222, -0.538, 0.672), (1, 0.6, 1), mat("glint", "white", rough=0.1, emit=0.6))
+        tube([(-0.345, -0.51, 0.60), (-0.25, -0.515, 0.67), (-0.155, -0.51, 0.60)], 0.026, ink, bez=True)
+        for s, a, b in ((1, 0.80, 0.735), (-1, 0.795, 0.75)): tube([(s * 0.36, -0.50, a), (s * 0.15, -0.525, b)], 0.022, ink)
+        tube([(-0.13, -0.512, 0.44), (0.02, -0.520, 0.385), (0.17, -0.510, 0.50)], 0.024, ink, bez=True)
+        shape([(-0.045, 0.01), (0.045, 0.01), (0.004, -0.085)], 0.04, 0.010, (0.095, -0.548, 0.418), (90, 22, 0), mat("fang", "#ffffff", rough=0.2, coat=1))
+        for s in (-1, 1): ball(0.10, (s * 0.43, -0.485, 0.45), (1.15, 0.28, 0.66), mat("blush2", "#ff8fb4", rough=0.5, coat=0.2))
+        # the tail, with a heart for its point
+        tube([(0.28, 0.46, 0.20), (0.96, 0.44, 0.02), (1.16, 0.30, 0.60), (0.90, 0.24, 0.98)], 0.062, red, bez=True, radii=[1.0, 0.95, 0.85, 0.75])
+        small_heart(0.17, (0.87, 0.20, 1.12), "#ff2f4e", (0, -14, 0))
+        # one hand on its hip, the other holds the chili up
+        tube([(0.55, -0.05, 0.56), (0.78, -0.12, 0.40), (0.60, -0.30, 0.30)], 0.085, red, bez=True)
+        tube([(-0.55, -0.02, 0.62), (-0.82, -0.12, 0.72), (-0.86, -0.22, 0.98)], 0.085, red, bez=True)
+        chili = mat("chili", "#ff7a1a", rough=0.12, coat=1.0, sss=0.12); stem = mat("stem", "#35c46a", rough=0.3, coat=0.8)
+        with Collect() as k:
+            tube([(0, 0, 0.62), (0.03, 0, 0.36), (-0.02, 0, 0.10), (-0.20, 0, -0.10)], 0.135, chili, bez=True, radii=[1.0, 0.98, 0.62, 0.05])
+            ball(0.135, (0, 0, 0.62), (1, 1, 0.62), chili, 32); ball(0.12, (0, 0, 0.68), (1.05, 1.05, 0.42), stem, 32)
+            tube([(0, 0, 0.70), (0.03, 0, 0.82), (0.11, 0, 0.90)], 0.034, stem, bez=True)
+        group(k.objs, (-0.86, -0.34, 0.80), (0, -16, 0), 1.05)
+    group([o for o in c.objs if o.parent is None], (0.0, 0.08, 0), (0, -4, 6), 0.96)
+
+
 # 自己出题: a pencil halfway through a card
 def pencil():
     with Collect() as c:
@@ -121,4 +152,4 @@ def count(up):
     g = hand_glove("mint", {3: (0, 4), 2: (0, 1, 4), 1: (0, 1, 2, 4)}[up]); g.scale = (1.28, 1.10, 1.28); g.rotation_euler = (math.radians(-10), math.radians(-5), math.radians(8)); g.location = (-0.04, 0, -0.18)
 
 
-CARDS = {n: (f, "mint") for n, f in dict(cozy=cozy, abroad=abroad, desk=desk, pencil=pencil, oracle=oracle, **{f"count-{n}": (lambda n=n: count(n)) for n in (1, 2, 3)}).items()}
+CARDS = {n: (f, "mint") for n, f in dict(cozy=cozy, abroad=abroad, desk=desk, imp=imp, pencil=pencil, oracle=oracle, **{f"count-{n}": (lambda n=n: count(n)) for n in (1, 2, 3)}).items()}

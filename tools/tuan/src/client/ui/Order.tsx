@@ -6,22 +6,28 @@ import { track as trackEvent } from "../track";
 // and, while the group buy is open, changing or cancelling it. It opens with the last four digits of
 // the phone number it was placed with: this phone remembers them for its own orders, anyone else is
 // asked. It keeps itself up to date while it can still move (asked again every 20 seconds it's in
-// sight, and as it comes back in sight): what changed is said, and its step fills in.
+// sight, and as it comes back in sight): what changed is said, and its step fills in. One placed from
+// an account says whose it is, and is changed, written on and reviewed, on a phone signed in to that
+// account (T174, `hidden`); any other with its code and four digits sees where it stands.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { TAIL_HEADER, type OrderPage, type TalkPage } from "../../api";
+import { signedIn, signInAt } from "../../../../../site/src/lib/door";
+import type { OrderPage, TalkPage } from "../../api";
 import { BASE } from "../../base";
 import { TAIL_RE } from "../../engine/phone";
 import { weighed } from "../../engine/types";
-import { PushChip, PushToggle, usePush } from "./push";
+import { pushCan, PushChip, PushToggle, usePush } from "./push";
 import { lookHref } from "../look";
 import { ANSWER_MAX } from "../../engine/questions";
 import { whereTo } from "../../engine/place";
 import { cardIn } from "../../engine/present";
 import { dueOf } from "../../engine/summary";
-import { saidPaidIn } from "../../engine/talk";
+import { readThrough } from "../../engine/talk";
 import { go, replaceAddress } from "../nav";
-import { answerQuestion, ApiFail, cancelOrder, copyText, getOrderHere, getTalk, keepMyRef, photoUrl, pickupIcsUrl, rememberOrder, previewCart, reviewOrder, sendTalk, tailOf, uploadReviewPhoto } from "../api";
-import { amountOf, getLang, inviteRewardText, inviteValidity, paymentHint, pickupStage, saidAt, slotWords, t, whenText, type Key } from "../i18n";
+import { ApiFail, getOffer, getOrderHere, getShop, photoUrl, pickupIcsUrl, rememberOrder, restoreSession, previewCart, tailOf } from "../api";
+import { answerQuestion, cancelOrder, getTalk, gotOrder, keepMyRef, reviewOrder, sendTalk, uploadReviewPhoto } from "../api-order";
+import { useHalfway } from "../halfway";
+import { amountOf, getLang, inviteRewardText, inviteValidity, paymentHint, pickupStage, said, saidAt, slotWords, t, whenText, type Key } from "../i18n";
+import { waitText } from "./pace";
 import { confetti } from "./confetti";
 import { DealLines } from "./Deals";
 import { IconPresent } from "./Stamps";
@@ -30,45 +36,17 @@ import { JustBefore, NextCart, useLeft } from "./NextCart";
 import { HerePanel, mayHere } from "./Here";
 import { ReviewForm } from "./ReviewForm";
 import { ReviewItem } from "./Reviews";
+import { ShareDoor } from "./ShareDoor";
 import { useSoon } from "./soon";
 import { TalkStrip } from "./TalkStrip";
 import { Road, Ticket, ThereAndThen } from "./Ticket";
-import { CopyButton, Ghosts, IconCheck, IconCopy, IconDown, IconShare, IconTalk, initial, Lines, MealNote, money, PayHow, qtyText, Reach, Rests, Sheet, TaxLines, Toast, TopBar, Translated, useLang, useTitle } from "./common";
+import { CopyButton, Ghosts, IconCheck, IconDown, IconNext, IconPeople, IconPhoto, IconShare, IconTalk, initial, Lines, MealNote, money, PayHow, qtyText, Reach, Rests, Sheet, TaxLines, Toast, TopBar, Translated, useLang, useTitle } from "./common";
 
 /** Keep the success announcement separate from the label that returns after two seconds. */
-function OrderCopy({ text, invite = false }: { text: string; invite?: boolean }) {
-  const [state, setState] = useState<"idle" | "done" | "manual">("idle");
-  useEffect(() => {
-    if (state !== "done") return;
-    const timer = setTimeout(() => setState("idle"), 2000);
-    return () => clearTimeout(timer);
-  }, [state]);
-  async function copy() {
-    const ok = await copyText(text);
-    setState(ok ? "done" : "manual");
-    if (ok && invite) trackEvent({ kind: "share", page: "order", what: "link" });
-  }
-  return (
-    <div class="copy">
-      <button type="button" class="btn btn-quiet btn-sm" onClick={() => void copy()}>
-        {state === "done" ? <IconCheck size={18} /> : <IconCopy />}
-        {state !== "done" && t(invite ? "inviteCopy" : "copyCode")}
-        <span aria-live="polite">{state === "done" && <span class="order-copied">{t("orderCopied")}</span>}</span>
-      </button>
-      {state === "manual" && (
-        <label class="copy-manual">
-          <span>{t("copyByHand")}</span>
-          <input type="text" readOnly value={text} onFocus={event => event.currentTarget.select()} />
-        </label>
-      )}
-    </div>
-  );
-}
-
 /**
- * 拼单: this group buy, sent to friends from the order's own link (the phone's share sheet, else the
- * link copied, as WeChat wants); who ordered from it, their names kept short; whose link it came from.
- * Once the group buy no longer takes orders, only who came.
+ * 拼单: this group buy, sent to friends as a picture or the order's own link (ShareSheet.tsx); who
+ * ordered from it, their names kept short; whose link it came from. Once the group buy no longer takes
+ * orders, only who came.
  */
 function InvitePanel({ page }: { page: OrderPage }) {
   const { order, offer, shop } = page;
@@ -87,14 +65,6 @@ function InvitePanel({ page }: { page: OrderPage }) {
   if (!order.ref || (!open && !invited.count)) return null;
   const link = `${location.origin}${BASE}${store ? `/s/${shop.slug}` : `/t/${offer.id}`}?from=${order.ref}`;
   const named = invited.names.slice(0, 3).join(t("homeAnd"));
-  const share = async () => {
-    try {
-      await navigator.share({ title: `${shop.name} · ${offer.title}`, text: t("inviteText", { shop: shop.name }), url: link });
-      trackEvent({ kind: "share", page: "order", what: "link" });
-    } catch {
-      // (put away without sending: nothing to do)
-    }
-  };
   return (
     <section class="panel invite">
       <h2 class="panel-title">{t(store ? "inviteShop" : "inviteTitle")}</h2>
@@ -120,15 +90,20 @@ function InvitePanel({ page }: { page: OrderPage }) {
       {open && validity && <p class="hint">{validity}</p>}
       {invited.rewarded ? <p class="hint">{t("inviteRewarded", { n: invited.rewarded })}</p> : null}
       {page.joined && <p class="hint">{t(store ? "joinedFromShop" : "joinedFrom", { name: page.joined })}</p>}
-      {open &&
-        (typeof navigator.share === "function" ? (
-          <button type="button" class="btn btn-primary btn-block" onClick={() => void share()}>
-            <IconShare />
-            {t("inviteSend")}
-          </button>
-        ) : (
-          <OrderCopy text={link} invite />
-        ))}
+      {open && (
+        <ShareDoor
+          name={said(store ? shop.name : offer.title)}
+          by={store ? "" : said(shop.name)}
+          link={link}
+          words={t("inviteText", { shop: shop.name })}
+          page="order"
+          parts={async ({ offerFlyer, shopFlyer }) => (store ? shopFlyer(await getShop(shop.slug), link) : offerFlyer(await getOffer(offer.id), link))}
+          class="btn btn-primary btn-block"
+        >
+          <IconShare />
+          {t("inviteSend")}
+        </ShareDoor>
+      )}
     </section>
   );
 }
@@ -151,7 +126,7 @@ function AnswerPanel({ page, code, tail, onPage }: { page: OrderPage; code: stri
 }
 
 function AnswerItem({ question: one, code, tail, onPage }: { question: NonNullable<OrderPage["asked"]>[number]; code: string; tail: string; onPage: (page: OrderPage) => void }) {
-  const [words, setWords] = useState("");
+  const [words, setWords, sent] = useHalfway(`answer.${one.id}`, "");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   async function send() {
@@ -159,7 +134,9 @@ function AnswerItem({ question: one, code, tail, onPage }: { question: NonNullab
     setBusy(true);
     setProblem(null);
     try {
-      onPage(await answerQuestion(code, tail, one.id, words));
+      const got = await answerQuestion(code, tail, one.id, words);
+      sent();
+      onPage(got);
     } catch (e) {
       setProblem(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed"));
       setBusy(false);
@@ -253,6 +230,8 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
   const [talk, setTalk] = useState<typeof import("./OrderTalk") | null>(null);
   const { coming: talkComing, get: getTalkSheet } = useSoon(() => import("./OrderTalk"), !!page?.talk?.open);
   const openTalk = () => getTalkSheet((part) => setTalk(part), () => setToast(t("netDown")));
+  // (T162: a screenshot of what they sent, picked on this page, is in the sheet as it opens)
+  const [shots, setShots] = useState<File[]>([]);
   // 收据 (T149): the same way
   const [bill, setBill] = useState<typeof import("./BillSheet") | null>(null);
   const { coming: billComing, get: getBill } = useSoon(() => import("./BillSheet"), false);
@@ -289,6 +268,8 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
       setKept(here);
       setTail(withTail);
       rememberOrder(got, withTail);
+      // (Safari forgets a sign-in after a week away; the site's own cookie may still have it)
+      if (got.hidden === "out" && !signedIn()) void restoreSession().then(() => void (signedIn() && open(withTail)));
     } catch (e) {
       const why = e instanceof ApiFail ? e.code : "failed";
       setProblem(t(why === "notfound" ? "tailWrong" : why === "locked" ? "tailLocked" : why === "limit" ? "limit" : why === "network" ? "netDown" : "failed"));
@@ -325,7 +306,8 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
       if (document.hidden || stopped) return;
       try {
         const { page: got, kept: here } = await getOrderHere(code, tail);
-        if (stopped) return;
+        // (open as its account's, it stays so while whose sign-in this is can't be told)
+        if (stopped || (got.hidden && shown.current && !shown.current.hidden)) return;
         setKept(here);
         const said = shown.current && changeOf(shown.current, got);
         setPage(got);
@@ -391,6 +373,8 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
   const { order, offer, shop, point, rule } = page;
   const gone = order.status === "cancelled";
   const stage = stageOf(page);
+  // (while it waits for the shop's word: until about when to expect it, T188, from when it was placed or last changed)
+  const stageLine = stage.line === t("stageWaitConfirmLine") ? waitText(shop, Math.max(order.createdAt, order.updatedAt), Date.now(), stage.line) : stage.line;
   const pickup = !gone && !order.picked && order.how === "pickup";
   const received = !gone && order.picked && (rule?.kind !== "post" || !!order.receivedAt);
   // (still to be had, at a place or a time)
@@ -405,11 +389,7 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
   async function gotParcel() {
     setBusy(true);
     try {
-      const response = await fetch(`${BASE}/api/orders/${code}/received`, {
-        method: "POST", headers: { "content-type": "application/json", [TAIL_HEADER]: tail }, body: "{}",
-      });
-      if (!response.ok) throw new Error();
-      setPage(await response.json() as OrderPage);
+      setPage(await gotOrder(code, tail));
     } catch {
       setToast(t("failed"));
     } finally {
@@ -424,7 +404,7 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
     setBusy(true);
     try {
       const got = await sendTalk(code, tail, { ready: "paid" });
-      setPage((had) => had && { ...had, talk: { open: got.open, state: { n: got.notes.length, last: got.notes[got.notes.length - 1], fresh: false, saidPaid: saidPaidIn(got.notes) } } });
+      setPage((had) => had && { ...had, talk: { open: got.open, state: readThrough(got.notes) } });
     } catch (e) {
       setToast(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed"));
     } finally {
@@ -497,8 +477,8 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
         )}
         <div class="stage" data-state={gone ? "gone" : received ? "done" : undefined} aria-live="polite">
           <h1 class="stage-title" key={stage.title}>{t(stage.title)}</h1>
-          {stage.line && <Lines key={stage.line} class="stage-line" text={stage.line} />}
-          {!gone && rule?.kind === "post" && order.picked && !order.receivedAt && (
+          {stageLine && <Lines key={stageLine} class="stage-line" text={stageLine} />}
+          {!gone && !page.hidden && rule?.kind === "post" && order.picked && !order.receivedAt && (
             <button type="button" class="btn btn-primary" disabled={busy || kept} onClick={() => void gotParcel()}>{t("gotParcel")}</button>
           )}
           {/* (what's next is to pay, and how is a screen below on a phone: T150) */}
@@ -531,6 +511,18 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
       <Ticket page={page} fresh={fresh}>
         {pickup && !order.to && mayHere(page, page.now) && <HerePanel page={page} code={code} tail={tail} onPage={setPage} say={setToast} />}
       </Ticket>
+      {/* 你的单，只认你的账号 (T174): what this phone isn't shown, and how to be */}
+      {page.hidden && (
+        <section class="panel stack" aria-labelledby="hidden-title">
+          <h2 class="panel-title" id="hidden-title">{t("hiddenTitle")}</h2>
+          <p class="hint">{t(page.hidden === "out" ? "hiddenWhy" : page.hidden === "other" ? "hiddenOther" : "hiddenBusy")}</p>
+          {page.hidden === "out" && (
+            <a class="btn btn-quiet btn-block" href={signInAt(`${BASE}/o/${code}`)}>
+              {t("hiddenGo")}
+            </a>
+          )}
+        </section>
+      )}
       {/* 送礼物 (T158): who it's for, and what the card says */}
       {order.to && (
         <section class="panel gift-for">
@@ -545,12 +537,26 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
           </div>
         </section>
       )}
+      {/* 一起点 (T169): what each one's share of it comes to, on its own page */}
+      {page.party && (
+        <a class="together together-order" href={`${BASE}/p/${page.party.token}`}>
+          <span class="together-mark" aria-hidden="true">
+            <IconPeople />
+          </span>
+          <span class="together-words">
+            <strong>{page.party.people > 1 ? t("togOrder", { n: page.party.people }) : t("togMine")}</strong>
+            <span class="hint">{t("togOrderLine")}</span>
+          </span>
+          <IconNext size={16} />
+        </a>
+      )}
       {/* (T110: still to be picked up, or brought at a time: where, and when; on its way, that's now) */}
       {/* (订单留言, T144: what's been written; before that, the way to write, with these) */}
       {!said?.fresh && strip}
       <ThereAndThen
         place={toUse && pickup && !page.door ? whereTo(point?.address) : ""}
         ics={toUse && order.slot ? pickupIcsUrl(shop.slug, order.slot, order.how, pickup ? (point?.id ?? "") : "", getLang()) : null}
+        bell={live && !kept && !shop.demo && pushCan() !== "no" && <PushToggle where={{ kind: "order", code: order.code, tail }} label={t("pushMe")} say={setToast} />}
       >
         {writable && !said && !received && !gone && (
           <button type="button" class="btn btn-quiet" aria-busy={talkComing ? "true" : undefined} onClick={openTalk}>
@@ -559,8 +565,6 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
           </button>
         )}
       </ThereAndThen>
-      {/* (told on the phone, locked or not, as it moves: push.tsx) */}
-      {live && !kept && !shop.demo && <PushToggle where={{ kind: "order", code: order.code, tail }} label={t("pushMe")} say={setToast} />}
       </div>
 
       <div class="room-main">
@@ -568,6 +572,7 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
       {/* in their hands: what they think of it (src/engine/review.ts) */}
       {!shop.demo && (
         <ReviewForm
+          of={code}
           mine={page.review ?? null}
           may={page.mayReview === true}
           ask="reviewAsk"
@@ -614,13 +619,33 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
               </div>
               {/* 我付好了 (T150): sent away (cash is handed over as it's picked up), the shop is told to look for it */}
               {claimed ? (
-                <div class="i-paid" role="status">
-                  <strong>
-                    <IconCheck size={18} />
-                    {t("iPaidSaid", { when: saidAt(claimed) })}
-                  </strong>
-                  <span class="hint">{t("iPaidLine")}</span>
-                </div>
+                <>
+                  <div class="i-paid" role="status">
+                    <strong>
+                      <IconCheck size={18} />
+                      {t("iPaidSaid", { when: saidAt(claimed) })}
+                    </strong>
+                    <span class="hint">{t("iPaidLine")}</span>
+                  </div>
+                  {writable && said?.last?.ready === "paid" && (
+                    <label class="btn btn-quiet btn-block photo-pick" aria-busy={talkComing ? "true" : undefined}>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        aria-label={t("iPaidShot")}
+                        onChange={(event) => {
+                          const files = [...(event.currentTarget.files ?? [])];
+                          event.currentTarget.value = "";
+                          if (!files.length) return;
+                          setShots(files);
+                          openTalk();
+                        }}
+                      />
+                      <IconPhoto size={20} />
+                      {t("iPaidShot")}
+                    </label>
+                  )}
+                </>
               ) : (
                 maySayPaid && (
                   <button type="button" class={order.status === "confirmed" ? "btn btn-primary btn-block" : "btn btn-quiet btn-block"} disabled={busy} aria-busy={busy} onClick={() => void sayPaid()}>
@@ -661,10 +686,13 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
         </ul>
         <Translated of={[shop.name, ...order.lines.map((line) => line.name), point?.name, point?.address, rule?.label]} />
         <dl class="sums">
-          <div>
-            <dt>{t(waits ? "goodsEstimate" : "goods")}</dt>
-            <dd>{money(order.final === null ? order.goods : order.final - order.fee)}</dd>
-          </div>
+          {/* (nothing taken off or put on: the total says it) */}
+          {(order.how === "delivery" || order.deals.length > 0 || !!(order.gst || order.pst || order.tip || order.refunded)) && (
+            <div>
+              <dt>{t(waits ? "goodsEstimate" : "goods")}</dt>
+              <dd>{money(order.final === null ? order.goods : order.final - order.fee)}</dd>
+            </div>
+          )}
           {order.how === "delivery" && (
             <div>
               <dt>{t("fee")}</dt>
@@ -724,7 +752,7 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
         }}
       />
 
-      {!gone && !received &&
+      {!gone && !received && !page.hidden &&
         (page.mayChange ? (
           <div class="row">
             {/* (a gift somebody took by its link is theirs to say when and where) */}
@@ -785,13 +813,17 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
         <talk.OrderTalk
           side="buyer"
           name={shop.name}
-          order={{ status: order.status, how: order.how, pickedAt: order.picked ? page.now : null, paidAt: order.paid ? page.now : null }}
+          order={{ code: order.code, status: order.status, how: order.how, pickedAt: order.picked ? page.now : null, paidAt: order.paid ? page.now : null }}
           open={page.talk.open}
           was={said?.last ?? null}
           get={() => getTalk(code, tail)}
           put={(note) => sendTalk(code, tail, note)}
-          onPage={(got) => setPage((had) => had && { ...had, talk: { open: got.open, state: got.notes.length ? { n: got.notes.length, last: got.notes[got.notes.length - 1], fresh: false, saidPaid: saidPaidIn(got.notes) } : null } })}
-          onClose={() => setTalk(null)}
+          onPage={(got) => setPage((had) => had && { ...had, talk: { open: got.open, state: readThrough(got.notes) } })}
+          pictures={{ tail, first: shots }}
+          onClose={() => {
+            setTalk(null);
+            setShots([]);
+          }}
           foot={(got) =>
             shop.demo ? null : unreadLong(got) && (shop.look?.phone || shop.look?.wechat) ? (
               <p class="talk-tell">

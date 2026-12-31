@@ -62,20 +62,6 @@
 .fig-guest ~ :is(.moment-crown, .moment-sash, .moment-medal) {
   display: none;
 }
-/* and small, for a face (SeatFace): standing in a round of their colour, hat and ears out over its edge */
-.avatar.seat-guest {
-  position: relative;
-  overflow: visible;
-  background: radial-gradient(circle at 50% 22%, color-mix(in oklab, var(--tc) 46%, var(--color-bg)), color-mix(in oklab, var(--tc) 16%, var(--color-bg)));
-}
-.seat-guest .guest {
-  position: absolute;
-  left: 50%;
-  bottom: -19%;
-  width: 164%;
-  transform: translateX(-50%);
-}
-
 /* a burst of confetti from a point */
 .confetti {
   position: absolute;

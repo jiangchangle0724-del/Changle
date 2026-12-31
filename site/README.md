@@ -35,7 +35,7 @@
 
 **大屏幕**：电视或电脑的浏览器打开 `changle.ca/tv`，屏幕上出现桌号和二维码，大家用手机扫码入座。神回复会在大屏幕上整场演出（开场、对决、投票揭晓、比分、颁奖），手机变成遥控器；其他游戏（最佳称号、谁是卧底、猜歌名、戏精大赏、真心话大冒险、命运转盘、七八九、流氓十三张、国王游戏、我从来没有、额头便利贴、木头人蹦迪、尤克牌、你画我猜、林波舞、最后一张）在大屏幕上也有自己的画面（轮到谁、谁投了票、揭晓、领奖台），不会出现任何人的词、手牌和票，真心话大冒险的题目也等被指到的人念出来，额头便利贴上还没猜出来的词、你画我猜的词（这一轮结束前）也不会上屏；到此一游开始以后，大屏幕自己去它的大屏页面，打碟时大屏幕就是音箱。已经开好的桌，在大屏幕上打开 `changle.ca/tv/桌号`。按 M 静音。座位设成「只看」的手机，在这些游戏里整屏显示大屏画面，横过来投屏到电视就行。
 
-**打碟 · DJ Booth**（还没放上首页，只有这个地址）：电视或电脑打开 `changle.ca/dj`，这台设备就是音箱。点「开始派对」开始放歌；大家扫码入座，手机按 🔥，大屏上看得到是谁按的，人跟着拍子跳；主人在手机上把一晚拖到暖场、推高、顶点、收尾，每场最长 4 小时。现在放的是「试音版 DJ」：在音箱上用网站自己的乐器现场录的浩室，125 BPM；接 Google 的 Lyria 是下一步。只测声音、不开桌：`changle.ca/dj/test`。方案在仓库根目录的 `docs/dj-booth.md`，各部分怎么接在 `src/shared/dj/CONTRACTS.md`。
+**打碟 · DJ Booth**（还没放上首页，只有这个地址）：电视或电脑打开 `changle.ca/dj`，这台设备就是音箱。一打开就开始放歌（12-25 起没有开始页；iPhone、iPad 和 Safari 要点一下视频才出声）；大家扫码入座，手机按 🔥，大屏上看得到是谁按的，人跟着拍子跳；主人在手机上把一晚拖到暖场、推高、顶点、收尾，每场最长 4 小时。现在放的是「试音版 DJ」：在音箱上用网站自己的乐器现场录的浩室，125 BPM；接 Google 的 Lyria 是下一步。只测声音、不开桌：`changle.ca/dj/test`。方案在仓库根目录的 `docs/dj-booth.md`，各部分怎么接在 `src/shared/dj/CONTRACTS.md`。
 
 **藏在人群里 · Hide in the Crowd**（`changle.ca/hide`，首页卡片 `changle.ca/g/hide-in-the-crowd`）：每人用自己的手机控制人群里的一个人，混在 18 个电脑带着走的路人里；走得像路人就没人认得出，认出对手就出拳，打中得 1 分，打到路人自己愣一下。先到 5 分、或者 3 分钟后分最多的赢；还有三种别的玩法（烫手团子、抢皇冠、木头人）和淘汰挑战赛（8 个人打五关，人不够电脑来补）；每局结束被认出最多的人喝一口（主人可以关掉，桌上设的惩罚会跟过去）。从一张桌开始：主人选它，大家的手机和大屏自己过去，玩完回到这桌。大屏显示整个人群，不标出谁是真人。2 到 8 人；一部手机就是闯关（一张地图 32 关），或者自己挑玩法跟电脑玩。代码在本仓库的 `games/hide-crowd`，桌上的接入在 `src/party/hide/`。
 
@@ -57,7 +57,7 @@
 - `src/data/undercover.ts` 卧底词组
 - `src/data/drawGuess.ts` 你画我猜词库
 - `src/data/passphrase.ts` 接头暗号的词（日常和温哥华两包，中英文各写各的，另有一张同义对照给混合局用；`tests/passphrase.test.ts` 查数量、重复和长短）
-- `src/data/king.ts` 国王的圣旨（150 道，三档尺度；画面、3D 大殿和声音在 `src/party/king/`）
+- `src/data/king.ts` 国王的圣旨（三档尺度，一共 741 道：连着 `kingHot.ts` 特辣 18+、`kingWorld.ts` 各国玩法、`kingFate.ts` 天意转轮；画面、3D 大殿和声音在 `src/party/king/`）
 - `src/data/drama.ts` 戏精大赏的剧本、秘密任务、对决台词和惩罚，以及玩家剧本留空时随机发的小秘密和反转（图片在 `public/drama/`；玩家投稿的剧本在服务器上，不在这里）。联机的手机和大屏不带剧本库（服务器发牌）：画面只从 `dramaKit.ts`、`dramaReadingKinds.ts`、`dramaClassicSets.ts` 拿种类、演法、情绪这些小东西。演技 PK 的每个演法（`dramaKit.ts` 的 `PK_STYLES`）带三样：`how` 怎么演（小学生能看懂的话）、`demo` 把「外面下雨了」用这个演法说一遍、`see` 视频搜索词（中文搜 B 站，英文搜 YouTube，换平台改 `pkSeeUrl`）。中文和英文是分开写的，不是互相翻译：中文用中文观众熟的东西（琼瑶剧、宫斗剧、电视购物），英文用英语观众熟的（肥皂剧、白雪公主的皇后、电视广告）；同一个演法两边的名字意思要对得上，因为一桌人可能有人看中文、有人看英文
 - `src/data/prompts.ts` 我从来没有 / 谁最有可能
 - `src/data/rogue13.ts` 十三张牌的规则
@@ -115,7 +115,7 @@ npx tsx tests/routes.test.ts        # 每个页面的网址，和以前带 # 的
 npx tsx tests/drama-stage.test.ts   # 戏精大赏：每个角色都有戏服、画得出来，每种表情都有脸；联机的手机和大屏不带着整个剧本库
 npx tsx --import ./tests/support/cloudflare.mjs tests/ai-scene.test.ts # 现编一出：AI 交的剧本怎么读、怎么查、第二稿和用量
 npx tsx tests/duration.test.ts      # 带时间的大冒险和国王命令：读出几秒，中英文说的时间一样
-npx tsx tests/king.test.ts          # 国王游戏：150 道圣旨（三档、几个人、中英文、不许有的词）、发签（多一支是国王自己的）、三选一、留影图上的断行
+npx tsx tests/king.test.ts          # 国王游戏：741 道圣旨和天意的每一种结果（三档、几个人、中英文、不许有的词、哪国的）、发签（多一支是国王自己的）、三选一、留影图上的断行
 npx tsx tests/hide.test.ts          # 藏在人群里在桌上的替身规则：主人开局、只开一次
 npx tsx tests/split.test.ts         # 两清的算账：尾差、净额、最少转账，1 万个随机账本
 npx tsx tests/split-second.test.ts  # 两清的算账再算一遍：Codex 只照规则另写的一份（tests/split/second.ts），同一批 1 万个账本上和 core 逐项对比
@@ -161,6 +161,7 @@ python3 scripts/drama_finale_check.py # 戏精大赏的谢幕：颁奖、合影�
 python3 scripts/drama_toss_check.py # 戏精大赏台下扔玫瑰番茄；旁白和灯光是 drama_lights_check.py，录像回放是 drama_replay_check.py
 python3 scripts/tune_quiz_check.py  # 猜歌名选择题连玩 20 首（单机和联机），看报错和内存
 python3 scripts/dj_party_check.py   # 打碟：一台电视三部手机走完一整晚（可加 en、webkit、--axe）
+node scripts/older_phone.mjs /tmp/older # 停在 iOS 15 的旧 iPhone 上是什么样：把 dist 抄一份，那种手机读不懂的写法弄坏、没有的功能拿掉，说出哪些文件在那里整块不跑；再 npx vite preview --outDir /tmp/older --port 4179 打开看，别的检查也能用 --base 指过去
 ```
 
 ## 视觉回归与无障碍（ui-C6）

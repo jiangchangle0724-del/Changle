@@ -2,7 +2,7 @@
 // places; 全部商品, home's list that goes on; the kinds that follow the reader down it; and 商家, its search by what a shop
 // sells and what a shop offers, a tap each. Made-up shops only.
 import { expect, test, type Page } from "@playwright/test";
-import { fits, phone, putAway, shopOf, start, still, storeOf, word } from "./help.ts";
+import { fits, phone, putAway, shopOf, start, still, storeOf, turned, word } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -31,7 +31,7 @@ test("home has goods and no shops, 商家 has the shops; one turns into the othe
   });
   await place(page, "商家").click();
   await expect(page).toHaveURL("/tuan/shops");
-  await expect(page.locator("html")).toHaveAttribute("data-flip", "tab");
+  await turned(page, "tab");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("商家");
   await expect(page.locator(`a.store[href="/tuan/s/${slug}"]`)).toBeVisible();
   await expect(place(page, "商家")).toHaveAttribute("aria-current", "page");

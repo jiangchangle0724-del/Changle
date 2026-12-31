@@ -180,7 +180,7 @@ function ShotSheet({ kept, onClose }: { kept: Kept | null; onClose: () => void }
           {made ? (
             <img key={made.url.length} src={made.url} alt={zh ? "这张题卡的图片" : "A picture of this card"} width={1080} height={1440} />
           ) : (
-            <span role="status">{made === null ? (zh ? "这台手机画不出来，截个屏也行。" : "This phone couldn't draw it. A screenshot works too.") : zh ? "正在画…" : "Drawing it…"}</span>
+            <span role="status">{made === null ? (zh ? "这台手机画不出来，截个屏也行。" : "This phone can't make the picture. A screenshot works too.") : zh ? "正在画…" : "Drawing it…"}</span>
           )}
         </div>
         {hint && <p className={`hint${loud ? " is-loud" : ""}`}>{hint}</p>}
@@ -190,12 +190,12 @@ function ShotSheet({ kept, onClose }: { kept: Kept | null; onClose: () => void }
           onPick={setCode}
           options={[
             { value: true, label: zh ? "发给朋友" : "To friends" },
-            { value: false, label: zh ? "发小红书" : "In public" },
+            { value: false, label: zh ? "发小红书" : "Public post" },
           ]}
           note={
             code
-              ? zh ? "带二维码，朋友长按就能玩" : "With a code, so they can play too"
-              : zh ? "那边不让放二维码，这张没有，名字也没写" : "No code and no name on it"
+              ? zh ? "带二维码，朋友长按就能玩" : "It has a QR code, so your friends can play too"
+              : zh ? "那边不让放二维码，这张没有，名字也没写" : "No QR code and no names on it"
           }
         />
         <input

@@ -1,82 +1,57 @@
 // A shop as a poster to send on (the shop's card under 店铺, MyShopTab.tsx; its own goods'
-// page, MyOffer.tsx), drawn by poster.ts in the shop's own colour. Only the merchant's pages load this.
-import type { ShopCard, ShopPage } from "../../api";
+// page, MyOffer.tsx), drawn by flyer.ts in the shop's own colour. Only the merchant's pages load this.
+import { useEffect, useState } from "preact/hooks";
+import type { ShopPage } from "../../api";
 import { BASE } from "../../base";
 import { getShop } from "../api";
-import { labelAt } from "../../engine/label";
-import { vancouverClock, vancouverDay } from "../../engine/time";
-import { dayText, t, getLang } from "../i18n";
-import { BRAND_TOKENS, kindWord, money } from "./common";
+import { vancouverDay } from "../../engine/time";
+import { fullName } from "../../engine/types";
+import { t, whenText } from "../i18n";
+import { bookable } from "./BookCard";
+import { makes } from "./CustomCard";
+import type { FlyerParts } from "./flyer";
+import { goodFlyer, shopFlyer, type Sold, type Whose } from "./flyers";
 import { tilesOf } from "./Good";
-import type { PosterParts } from "./poster";
-import { PosterView } from "./PosterView";
+import { flyerOf, type PosterGood, PosterView } from "./PosterView";
 
 /** A shop's address to send on. */
 export const shopLink = (slug: string) => `${location.origin}${BASE}/s/${slug}`;
 
-/** Its line, or the first sentence of its story. */
-export function shopLine(shop: Pick<ShopCard, "tagline" | "about">): string {
-  return shop.tagline || (/^[^。！？!?\n]*[。！？!?]?/.exec(shop.about.trim())?.[0] ?? "").trim();
-}
+/** "截单 11月21日 周五 20:00", or when one that's to open does */
+export const closesWords = ({ closesAt, opensAt }: { closesAt: number; opensAt?: number | null }, now: number): string =>
+  opensAt != null && now < opensAt ? t("posterOpens", { when: whenText(opensAt) }) : t("posterCloses", { when: whenText(closesAt) });
 
+/** When a cover or a post was made. */
 export const posterHeading = (shop: string, now: number) => `${t("posterMade", { day: vancouverDay(now) })} · ${shop}`;
 
-// Keep the date on the two-line name, leaving the single price line for the complete quote.
-export function posterItem(name: string, item: Parameters<typeof labelAt>[0] & { photo: string | null }, now: number, from = false) {
-  const { price, per, until } = labelAt(item, now, getLang());
-  const end = until === null ? "" : t("posterSaleEnd", { end: vancouverClock(until).slice(5) });
-  const m = money(price).replace(/\.00$/, "");
-  return { name: end ? `${end} · ${name}` : name, price: from ? t("priceFrom", { m, unit: per }) : `${m} / ${per}`, photo: item.photo };
-}
+/** A shop's picture: its goods, its group buys, or what it makes to order and what can be booked there. */
+export const shopParts = (page: ShopPage): FlyerParts =>
+  shopFlyer(page, shopLink(page.shop.slug), "poster", [...(page.custom ? makes(page.custom) : []), ...(page.booking ? bookable(page.booking.plan) : [])]);
 
-export function shopParts(page: ShopPage): PosterParts {
-  const now = Date.now();
-  const { shop } = page;
-  const accent = getComputedStyle(document.documentElement).getPropertyValue(BRAND_TOKENS[shop.look.color] ?? BRAND_TOKENS.amber).trim();
-  // (a good with options is one tile: its lowest price, "起" where they differ)
-  const goods = tilesOf((page.store?.goods ?? []).filter((good) => good.left))
+/** Each good alone, its options together, as a picture of its own: the ones with a photo first. */
+export function posterGoods(goods: (Sold & { id: string; left: boolean })[], whose: Omit<Whose, "link" | "from">, closesAt: number | null, offerId: string): PosterGood[] {
+  return tilesOf(goods)
     .map(({ good, options }) => {
-      const all = options ?? [good];
-      const prices = all.map((one) => labelAt(one, now, getLang()).price);
-      const low = Math.min(...prices);
-      const cheapest = all[prices.indexOf(low)];
-      return posterItem(good.name, { ...cheapest, photo: all.find((one) => one.photo)?.photo ?? null }, now, prices.some((price) => price !== low));
+      const photo = (options ?? [good]).find((one) => one.photo)?.photo ?? null;
+      const link = `${location.origin}${BASE}/t/${offerId}/${good.id}`;
+      return { id: good.id, name: options ? good.name : fullName(good), photo, parts: () => goodFlyer({ ...whose, good, options, closesAt, link, from: "poster" }) };
     })
     .sort((a, b) => Number(b.photo !== null) - Number(a.photo !== null));
-  const buys = page.offers.filter((offer) => offer.state === "open");
-  const items = goods.length
-    ? goods
-    : buys.map((offer) => ({ name: offer.title, price: t("posterCloses", { when: dayText(offer.closesAt) }), photo: offer.photo }));
-  const line = shopLine(shop);
-  return {
-    shop: posterHeading(kindWord(shop.kind), now),
-    title: shop.name,
-    closes: line || (page.store ? t("storeOpen") : ""),
-    story: shop.about.trim().slice(shop.tagline ? 0 : line.length).trim(),
-    items,
-    more: (n) => t("posterMore", { n }),
-    link: shopLink(shop.slug),
-    scan: t("posterScanShop"),
-    brand: t("posterBrand"),
-    cover: shop.look.cover,
-    logo: shop.look.logo,
-    accent,
-    tiles: true,
-  };
 }
 
-/** A shop as a poster to send on, in its own colour: its cover and logo, its kind, name and line, a
-    few of its own goods (the ones with a picture first) or else its group buys taking orders, and a
-    code to scan to its page. */
+/** A shop as a picture to send on (flyers.ts), or any one of its goods. */
 export function ShopPoster({ slug, name, onClose }: { slug: string; name: string; onClose: () => void }) {
+  const [asked] = useState(() => getShop(slug));
+  const [page, setPage] = useState<ShopPage | null>(null);
+  useEffect(() => void asked.then(setPage, () => undefined), [asked]);
+  const store = page?.store;
   return (
     <PosterView
       name={name}
+      color={page?.shop.look.color}
       onClose={onClose}
-      draw={async () => {
-        const [{ drawPoster }, page] = await Promise.all([import("./poster"), getShop(slug)]);
-        return drawPoster(shopParts(page));
-      }}
+      goods={page && store ? posterGoods(store.goods.filter((good) => good.left), { shop: page.shop, stars: page.reviews.stars, points: store.points, rules: store.rules }, null, store.id) : []}
+      draw={async () => flyerOf(shopParts(await asked))}
     />
   );
 }

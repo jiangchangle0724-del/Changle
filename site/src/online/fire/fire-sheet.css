@@ -59,9 +59,23 @@
   background: var(--color-surface);
   box-shadow: var(--shadow-flat);
 }
+.fire-say > :not(.tick, .fire-card) {
+  z-index: 1;
+}
 .fire-say img {
   width: 88px;
   height: 88px;
+}
+/* its own place behind it, darker towards the word */
+.fire-say .fire-card {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+  -webkit-mask-image: linear-gradient(black 44%, color-mix(in oklab, black 22%, transparent));
+  mask-image: linear-gradient(black 44%, color-mix(in oklab, black 22%, transparent));
 }
 /* 谁过生日？: the cake stays lit, the rest step back, and the people are what there is to tap */
 .fire-say[aria-pressed="true"] {

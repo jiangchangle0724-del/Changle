@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DANCE_BEATS, DANCES, lookOf, LOOKS, OUTFITS } from "../src/party/dj/dancer/dances";
 import { filmAt, filmFile, type FilmId, filmRate, FILMS, FILMS_MADE, idleFilm } from "../src/party/dj/film/films";
+import { loopFile } from "../src/party/dj/DancerLoop";
 import { readFilm, Reel, type FilmFile, type Picture } from "../src/party/dj/film/reel";
 
 let failed = 0;
@@ -55,10 +56,17 @@ for (const f of FILMS) {
 }
 ok(heaviest < 9e6, `none heavier than a TV should fetch for one dance (the heaviest ${(heaviest / 1e6).toFixed(1)} MB)`);
 const there = existsSync(dir) ? readdirSync(dir) : [];
-const used = FILMS.map((f) => `${f.id}.film`);
+// (`loop`: the small pictures for a screen that can't play the films, DancerLoop.tsx)
+const used = [...FILMS.map((f) => `${f.id}.film`), "loop"];
+for (const look of LOOKS) {
+  const path = join(here, "public", loopFile(look).split("?")[0]);
+  const u = existsSync(path) ? readFileSync(path) : null;
+  // (VP8X with its animation bit, and see-through)
+  ok(u && u.toString("latin1", 8, 16) === "WEBPVP8X" && (u[20] & 0x02) > 0 && (u[20] & 0x10) > 0 && u.length < 2.5e6, `${look}: a small animated picture of her for a screen that can't (${u ? (u.length / 1e6).toFixed(1) : "no"} MB)`);
+}
 ok(there.every((f) => used.includes(f)), `nothing in the folder the page doesn't use (${there.filter((f) => !used.includes(f)).join(", ") || "none"})`);
 const made = createHash("sha256");
-for (const f of [...used].sort()) if (existsSync(join(dir, f))) made.update(f).update(readFileSync(join(dir, f)));
+for (const f of FILMS.map((x) => `${x.id}.film`).sort()) if (existsSync(join(dir, f))) made.update(f).update(readFileSync(join(dir, f)));
 const now = made.digest("hex").slice(0, 8);
 ok(FILMS_MADE === now, `their addresses are this making of them (films.ts: FILMS_MADE = "${now}")`);
 

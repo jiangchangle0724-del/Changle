@@ -56,7 +56,7 @@ export async function sawGive(db: D1Database, key: string, now: number): Promise
  * The shop is theirs: its address and words as they left them, open, and run by their account, with the declaration they
  * ticked kept as any other shop's (applications). "gone": somebody was a moment quicker, or its link ran out.
  */
-export async function takeGive(db: D1Database, shopId: string, key: string, app: NewApplication, email: string, now: number): Promise<"ok" | "taken" | "gone"> {
+export async function takeGive(db: D1Database, shopId: string, key: string, app: NewApplication, { id: uid, email }: { id: string; email: string }, now: number): Promise<"ok" | "taken" | "gone"> {
   const { slug, words, declared } = app;
   // (only where the first statement gave it to this account, just now)
   const theirs = "EXISTS (SELECT 1 FROM gives WHERE shop_id = ?1 AND taken_at = ?2 AND email = ?3)";
@@ -67,8 +67,8 @@ export async function takeGive(db: D1Database, shopId: string, key: string, app:
         .prepare(`UPDATE shops SET status = 'live', slug = ?4, name = ?5, kind = ?6, category = ?7, about = ?8, contact = ?9, pay = ?10, permit = ?11, tagline = ?12, pays = ?13, permits = ?14, look = COALESCE(?15, look)
           WHERE id = ?1 AND status = 'pending' AND ${theirs}`)
         .bind(shopId, now, email, slug, words.name, legacyKind(words.kind), words.kind, words.about, words.contact, words.pay, words.permit, words.tagline, ...factsOf(words), app.look ? storedLook(app.look) : null),
-      db.prepare(`INSERT INTO shop_members (shop_id, email, added_at) SELECT ?1, ?3, ?2 WHERE ${theirs} ON CONFLICT (shop_id, email) DO UPDATE SET role = 'full'`).bind(shopId, now, email),
-      db.prepare(`INSERT INTO applications (shop_id, email, note, declared, state, sent_at, decided_at) SELECT ?1, ?3, '', ?4, 'accepted', ?2, ?2 WHERE ${theirs}`).bind(shopId, now, email, declared),
+      db.prepare(`INSERT INTO shop_members (shop_id, email, uid, added_at) SELECT ?1, ?3, ?4, ?2 WHERE ${theirs} ON CONFLICT (shop_id, email) DO UPDATE SET role = 'full'`).bind(shopId, now, email, uid),
+      db.prepare(`INSERT INTO applications (shop_id, email, uid, note, declared, state, sent_at, decided_at) SELECT ?1, ?3, ?5, '', ?4, 'accepted', ?2, ?2 WHERE ${theirs}`).bind(shopId, now, email, declared, uid),
     ]);
     return taken.meta.changes ? "ok" : "gone";
   } catch (e) {

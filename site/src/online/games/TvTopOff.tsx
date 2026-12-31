@@ -3,13 +3,15 @@ import { holdBackground } from "../../lib/music";
 import { sfx } from "../../lib/sfx";
 import { useSecondsLeft } from "../../party/common";
 import { AwardList, awardLines, Safety } from "../../party/topoff/Parts";
-import { END, mlSay, sideName } from "../../party/topoff/say";
+import { seated } from "../../party/stand/LobbyFoot";
+import { Stand } from "../../party/stand/Stand";
+import { Runner } from "../../party/topoff/Runner";
+import { END, mlSay, SIDE_COLOR, sideName } from "../../party/topoff/say";
 import { Tubs, useTubs } from "../../party/topoff/Tubs";
 import type { TopoffView } from "../../shared/protocol";
 import { GLASSES, SIDES, type Side } from "../../shared/topoff/rules";
 import { RoundTag, TvShow, useConfetti, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
-import { SeatFace } from "../People";
 import { useRoom } from "../RoomContext";
 
 /** 顶住了 on the big screen: two tubs, and what is left in the glasses on their way to them. */
@@ -55,7 +57,7 @@ function Floor({ v, sound }: { v: TopoffView; sound: boolean }) {
     const seat = players.find((s) => s.id === pid);
     return (
       <div className="tio-lane">
-        {seat && <SeatFace seat={seat} size={72} />}
+        <Runner seat={seat} end={trip?.end} going={v.phase === "run"} />
         <strong>{name(pid)}</strong>
         {trip ? (
           <em>{trip.end === "home" ? `+${mlSay(trip.ml)}` : END[trip.end].title[zh ? "zh" : "en"]}</em>
@@ -88,24 +90,9 @@ function Floor({ v, sound }: { v: TopoffView; sound: boolean }) {
       <h2 className="tabular" data-late={(v.phase === "run" && left <= 10) || undefined}>{head}</h2>
       {v.phase === "ready" ? (
         <>
-          <div className="tio-teams">
+          <div className="tio-tv-stands">
             {SIDES.map((side) => (
-              <section key={side} data-side={side}>
-                <h3>{sideName(side, zh)}</h3>
-                <ul>
-                  {v.teams[side].map((p) => {
-                    const s = players.find((x) => x.id === p);
-                    return (
-                      s && (
-                        <li key={p}>
-                          <SeatFace seat={s} size={56} />
-                          <span>{s.name}</span>
-                        </li>
-                      )
-                    );
-                  })}
-                </ul>
-              </section>
+              <Stand key={side} color={SIDE_COLOR[side]} name={sideName(side, zh)} people={seated(players, v.teams[side])} wear={() => "glass"} />
             ))}
           </div>
           <Safety zh={zh} pose={v.pose} />

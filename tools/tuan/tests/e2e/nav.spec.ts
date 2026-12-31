@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { SESSION } from "../accounts.ts";
 import type { ShopPage } from "../../src/api";
-import { ELSEWHERE, ORDER_URL, phone, putAway, shopOnly, start, still, storeOf, typeWho } from "./help.ts";
+import { ELSEWHERE, ORDER_URL, phone, putAway, shopOnly, start, still, storeOf, turned, typeWho } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -47,7 +47,7 @@ for (const locale of ["zh-CN", "en-CA"]) {
     await link.click();
     await expect(page).toHaveURL(shop);
     expect(await sameDocument(page)).toBe(true);
-    await expect(page.locator("html")).toHaveAttribute("data-flip", "push");
+    await turned(page, "push");
     await expect(page.locator("h1")).toHaveText(name);
     await expect(page).toHaveTitle(new RegExp(name));
     await settled(page);
@@ -59,7 +59,7 @@ for (const locale of ["zh-CN", "en-CA"]) {
     await settled(page);
     await page.goBack();
     await expect(page).toHaveURL(shop);
-    await expect(page.locator("html")).toHaveAttribute("data-flip", "pop");
+    await turned(page, "pop");
     await expect(page.locator("h1")).toHaveText(name);
     await settled(page);
     await page.goBack();
@@ -73,7 +73,7 @@ for (const locale of ["zh-CN", "en-CA"]) {
     await tab(page, "shops").click();
     await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
     await tab(page, "cart").click();
-    await expect(page.locator("html")).toHaveAttribute("data-flip", "tab");
+    await turned(page, "tab");
     await expect(page.locator("h1")).toHaveText(locale === "zh-CN" ? "购物车" : "Cart");
     expect(await sameDocument(page)).toBe(true);
   });
@@ -237,7 +237,7 @@ test("the shop link pops to the kept shelves and scroll while the refresh is hel
   }
   await page.goForward();
   await expect(page).toHaveURL(good);
-  await expect(page.locator("html")).toHaveAttribute("data-flip", "pop");
+  await turned(page, "pop");
   await expect(page.locator(".page-good h1")).toBeVisible();
   expect(await sameDocument(page)).toBe(true);
 });
@@ -419,10 +419,11 @@ test.describe("T66 #14 merchant startup", () => {
     const page = await phone(browser, { session: SESSION.owner });
     await page.goto("/tuan/my/owner");
     await expect(page.locator(".panel-title").first()).toBeVisible();
-    await page.route("**/assets/*.js", route => route.abort());
+    const scripts = /\/tuan\/assets\/[^/]+\.js/;
+    await page.route(scripts, route => route.abort());
     await page.locator('a[href="/tuan/my/owner/weekly"]').first().click();
     await expect(page.getByRole("button", { name: "再试一次" })).toBeVisible();
-    await page.unroute("**/assets/*.js");
+    await page.unroute(scripts);
     await page.getByRole("button", { name: "再试一次" }).click();
     await expect(page.locator(".xhs-body")).toBeEditable();
     for (const [suffix, label] of [["", "正在读订单"], ["/edit", "正在打开商品"]]) {
@@ -486,7 +487,8 @@ test.describe("T66 #14 merchant entry failure", () => {
   test("a blocked first merchant script shows the network error and retries the same address", async ({ browser, request }) => {
     const shop = await shopOnly(request);
     const page = await phone(browser, { session: SESSION.leader });
-    const script = /\/tuan\/assets\/my-[A-Z0-9]+\.js$/;
+    // (by the address it's asked for a second time, too: src/client/again.ts)
+    const script = /\/tuan\/assets\/my-[A-Z0-9]+\.js/;
     let blocked = 0;
     await page.route(script, route => {
       blocked++;

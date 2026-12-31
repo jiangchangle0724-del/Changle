@@ -1,9 +1,10 @@
 import { SUBS_PER_ORDER, type PushSub, type PushLang } from "../engine/push";
 import type { NewEvent } from "../engine/events";
 import { dueOf, taxesNow } from "../engine/summary";
+import { ANSWERS_CHARS, ANSWERS_KEPT, keptAs, usualOf } from "../engine/answers";
 import { badgeScore, healthOf, shopBadges, type BuyerFacts, type ShopFacts } from "../engine/badges";
 import type { Permits } from "../engine/permits";
-import type { AiBulkEvent, AiBulkPeriod, CheckedPayment, GiftsPage, GrowthPage, OwnerTask, OwnerTasks } from "../api";
+import type { AiBulkEvent, AiBulkPeriod, CheckedPayment, GiftsPage, GrowthPage, NewcomersPage, OwnerTask, OwnerTasks } from "../api";
 import { sha256 } from "./gate";
 import { BASE } from "../base";
 // Everything kept in D1 (the tables are in migrations/), read and written here and nowhere else.
@@ -55,6 +56,7 @@ import { NO_PAY, readPayWays } from "../engine/pay";
 import { mealFits, mealOf, readMeal, type MealLine } from "../engine/meal";
 import { readPermitKinds } from "../engine/permits";
 import { toIn, type PresentTo } from "../engine/present";
+import { partyIn, type PartyOf } from "../engine/party";
 import type { NewShop, ShopPatch, ShopWords } from "../engine/shop";
 import { keptSource, legacyKind, WRITTEN, weighed, type Arrived, type DeliveryRule, type How, type Item, type Offer, type OfferBook, type OfferKind, type OfferStatus, type Order, type OrderLine, type OrderStatus, type PickupPoint, type Roster, type RuleKind, type Shop, type ShopKind, type Source, type Unit } from "../engine/types";
 import { ROSTER_SHOWN, type RosterEntry } from "../engine/view";
@@ -117,6 +119,7 @@ const shopOf = (r: Row): Shop => ({
   away: awayIn(r.away_from, r.away_until, r.away_say),
   ...(r.created_at !== undefined ? { createdAt: num(r.created_at) } : {}),
   ...(r.permit_checked_at !== undefined ? { checkedAt: numOrNull(r.permit_checked_at) } : {}),
+  ...(r.answers ? { answers: text(r.answers) } : {}),
 });
 /** The merchant's word that the goods are in, as a group buy's row keeps it. */
 const arrivedOf = (r: Row): Arrived | null => (r.arrived_at === null || r.arrived_at === undefined ? null : { at: num(r.arrived_at), note: text(r.arrived_note) });
@@ -164,7 +167,7 @@ const itemOf = (r: Row): Item & { pack?: string } => ({
 });
 
 export async function shopBySlug(db: D1Database, slug: string): Promise<Shop | null> {
-  const row = await db.prepare(`SELECT id, slug, name, ${KIND}, about, contact, pay, permit, pays, permits, status, tagline, look, stamps, invite_gift, notice, away_from, away_until, away_say, demo, created_at, permit_checked_at FROM shops WHERE slug = ?`).bind(slug).first<Row>();
+  const row = await db.prepare(`SELECT id, slug, name, ${KIND}, about, contact, pay, permit, pays, permits, status, tagline, look, stamps, invite_gift, notice, away_from, away_until, away_say, demo, answers, created_at, permit_checked_at FROM shops WHERE slug = ?`).bind(slug).first<Row>();
   return row ? shopOf(row) : null;
 }
 
@@ -179,7 +182,7 @@ export async function loadBook(db: D1Database, of: string | { order: string }): 
   const [offers, items, points, rules] = await db.batch<Row>([
     db
       .prepare(
-        `SELECT f.id AS offer_id, f.kind AS offer_kind, f.title, f.note, f.status AS offer_status, f.closes_at, f.opens_at, f.roster, f.arrived_at, f.arrived_note, f.deals, f.slots, f.weekly, f.series, s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.pays, s.permits, s.status, s.tagline, s.look, s.stamps, s.invite_gift, s.notice, s.away_from, s.away_until, s.away_say, s.demo, s.permit_checked_at FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ${which}`,
+        `SELECT f.id AS offer_id, f.kind AS offer_kind, f.title, f.note, f.status AS offer_status, f.closes_at, f.opens_at, f.roster, f.arrived_at, f.arrived_note, f.deals, f.slots, f.weekly, f.series, s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.pays, s.permits, s.status, s.tagline, s.look, s.stamps, s.invite_gift, s.notice, s.away_from, s.away_until, s.away_say, s.demo, s.answers, s.permit_checked_at FROM offers f JOIN shops s ON s.id = f.shop_id WHERE f.id = ${which}`,
       )
       .bind(id),
     db.prepare(`SELECT id, section, name, variant, detail, photo, more_photos, price, compare_at, sale_price, sale_from, sale_until, multi_n, multi_pct, COALESCE(weight_unit, unit) AS unit, step, least, stock, per_buyer, case_qty, sold, allergens, pack, meal, taxed, daily, days FROM items WHERE offer_id = ${which} ORDER BY pos`).bind(id),
@@ -329,7 +332,7 @@ export async function offerHead(db: D1Database, offerId: string): Promise<{ titl
 // The last unpaid step distinguishes a scale correction from an intentional unmark.
 // Both are recorded in the same transaction as the mark itself.
 const recheck = (code: string) => `(SELECT note FROM order_steps WHERE order_code = ${code} AND kind = 'unpaid' ORDER BY id DESC LIMIT 1) = 'weighed'`;
-const ORDER_COLS = `code, offer_id, seq, name, phone, wechat, how, pickup_id, rule_id, address, note, status, paid_at, picked_at, track, goods, fee, final, off, deals, deal_code, pieces, rev, created_at, updated_at, slot_at, slot_end, agreement, gift_id, ref, invited_by, refunded, here_at, here_note, received_at, here_seen_at, sample, gst, pst, tip, gst_rate, pst_rate, present, COALESCE(json_extract(agreement, '$.rule.kind') = 'post', EXISTS (SELECT 1 FROM delivery_rules d WHERE d.id = rule_id AND d.kind = 'post')) AS is_post, CASE WHEN paid_at IS NULL THEN ${recheck("code")} END AS recheck`;
+const ORDER_COLS = `code, offer_id, seq, name, phone, wechat, how, pickup_id, rule_id, address, note, status, paid_at, picked_at, track, goods, fee, final, off, deals, deal_code, pieces, rev, created_at, updated_at, slot_at, slot_end, agreement, gift_id, ref, invited_by, refunded, here_at, here_note, received_at, here_seen_at, sample, gst, pst, tip, gst_rate, pst_rate, present, party, COALESCE(json_extract(agreement, '$.rule.kind') = 'post', EXISTS (SELECT 1 FROM delivery_rules d WHERE d.id = rule_id AND d.kind = 'post')) AS is_post, CASE WHEN paid_at IS NULL THEN ${recheck("code")} END AS recheck`;
 const LINE_COLS = "order_code, item_id, name, unit, price, qty, actual, meal, taxed";
 /** …read order by order, for many at once: `l`, after the orders they're of, however they come (withLines puts them in their places). */
 const LINES_OF = `${LINE_COLS}, pos`.replace(/\w+/g, "l.$&");
@@ -376,6 +379,7 @@ const orderOf = (r: Row, lines: OrderLine[]): Order => ({
   post: num(r.is_post) === 1,
   ...(num(r.sample ?? 0) === 1 ? { sample: true } : {}),
   ...(r.present ? { to: toIn(r.present) ?? undefined } : {}),
+  ...(r.party ? { party: partyIn(r.party) ?? undefined } : {}),
   // (税和小费, T73: only where there are any)
   ...(num(r.gst ?? 0) || num(r.pst ?? 0) || num(r.tip ?? 0) || num(r.gst_rate ?? 0) || num(r.pst_rate ?? 0)
     ? { gst: num(r.gst), pst: num(r.pst), tip: num(r.tip), rates: { gst: num(r.gst_rate), pst: num(r.pst_rate) } }
@@ -742,12 +746,13 @@ export async function reportDaysOf(db: D1Database, shopId: string, since: number
               SUM(CASE WHEN ${standing} THEN 1 ELSE 0 END) AS orders, SUM(CASE WHEN ${standing} THEN ${due} ELSE 0 END) AS sales,
               SUM(CASE WHEN ${standing} AND o.paid_at IS NOT NULL THEN ${due} ELSE 0 END) AS paid, SUM(CASE WHEN ${standing} THEN o.off ELSE 0 END) AS off,
               SUM(CASE WHEN ${standing} THEN o.refunded ELSE 0 END) AS refunded, SUM(CASE WHEN ${standing} THEN o.fee ELSE 0 END) AS fee,
-              SUM(CASE WHEN ${standing} THEN 0 ELSE 1 END) AS cancelled
+              SUM(CASE WHEN ${standing} THEN 0 ELSE 1 END) AS cancelled,
+              SUM(CASE WHEN ${standing} THEN o.gst ELSE 0 END) AS gst, SUM(CASE WHEN ${standing} THEN o.pst ELSE 0 END) AS pst, SUM(CASE WHEN ${standing} THEN o.tip ELSE 0 END) AS tip
        FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ? AND o.created_at >= ? GROUP BY day, o.how`,
     )
     .bind(shopId, since)
     .all<Row>();
-  return results.map((r) => ({ day: text(r.day), how: r.how === "delivery" ? "delivery" : "pickup", orders: num(r.orders), sales: num(r.sales), paid: num(r.paid), off: num(r.off), refunded: num(r.refunded), fee: num(r.fee), cancelled: num(r.cancelled) }));
+  return results.map((r) => ({ day: text(r.day), how: r.how === "delivery" ? "delivery" : "pickup", orders: num(r.orders), sales: num(r.sales), paid: num(r.paid), off: num(r.off), refunded: num(r.refunded), fee: num(r.fee), cancelled: num(r.cancelled), ...(num(r.gst) || num(r.pst) || num(r.tip) ? { taxes: { gst: num(r.gst), pst: num(r.pst), tip: num(r.tip) } } : {}) }));
 }
 
 const notRefunded = "(o.refunded=0 OR o.refunded < COALESCE(o.final,o.goods+o.fee)-o.off)";
@@ -1274,15 +1279,15 @@ export function refusedByTable(e: unknown): false {
  * buy filled up, the same order arrived twice at once, or (once in a great while) its code was
  * taken. Nothing is kept then, and the caller reads again to say which.
  */
-export async function insertOrder(db: D1Database, offerId: string, key: string, taken: Taken, code: string, limits: OrderLimits, now: number, deal: Pick<CodeDeal, "uses" | "once"> | null = null, slotCap = 0, stamp: StampGuard | null = null, giftId: string | null = null, invitedBy: string | null = null, source: Source | null = null, book: OfferBook, sample = false, to: PresentTo | null = null): Promise<{ inserted: boolean; first: boolean }> {
+export async function insertOrder(db: D1Database, offerId: string, key: string, taken: Taken, code: string, limits: OrderLimits, now: number, deal: Pick<CodeDeal, "uses" | "once"> | null = null, slotCap = 0, stamp: StampGuard | null = null, giftId: string | null = null, invitedBy: string | null = null, source: Source | null = null, book: OfferBook, sample = false, to: PresentTo | null = null, party: (PartyOf & { rev: number }) | null = null): Promise<{ inserted: boolean; first: boolean }> {
   // (asked on its own, it's the last one of an index)
   const last = "(SELECT COALESCE(MAX(seq), 0) FROM orders WHERE offer_id = ?2)";
   try {
     const done = await db.batch([
       db
         .prepare(
-          `INSERT INTO orders (code, offer_id, seq, client_key, name, phone, phone_key, wechat, how, pickup_id, rule_id, address, note, status, goods, fee, final, pieces, rev, created_at, updated_at, off, deals, deal_code, slot_at, slot_end, gift_id, ref, invited_by, source, agreement, sample, gst, pst, tip, gst_rate, pst_rate, present)
-           SELECT ?1, ?2, ${last} + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'new', ?13, ?14, ?15, ?16, 0, ?17, ?17, ?19, ?20, ?21, ?24, ?25, ?29, lower(hex(randomblob(6))), ?30, ?31, ?35, ?37, ?38, ?39, ?40, ?41, ?42, ?43
+          `INSERT INTO orders (code, offer_id, seq, client_key, name, phone, phone_key, wechat, how, pickup_id, rule_id, address, note, status, goods, fee, final, pieces, rev, created_at, updated_at, off, deals, deal_code, slot_at, slot_end, gift_id, ref, invited_by, source, agreement, sample, gst, pst, tip, gst_rate, pst_rate, present, party)
+           SELECT ?1, ?2, ${last} + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 'new', ?13, ?14, ?15, ?16, 0, ?17, ?17, ?19, ?20, ?21, ?24, ?25, ?29, lower(hex(randomblob(6))), ?30, ?31, ?35, ?37, ?38, ?39, ?40, ?41, ?42, ?43, ?44
            WHERE (?18 IS NULL OR ${last} < ?18)
              AND ${/* (a gift's was looked at as it was wrapped, T158) */ to?.took ? "1" : withinLimits("?2", "?6", "?32", "?33", "?34", limits)}
              AND ${stillPriced("?2", "?36")}
@@ -1290,9 +1295,10 @@ export async function insertOrder(db: D1Database, offerId: string, key: string, 
              AND (?21 = '' OR ((?22 IS NULL OR (SELECT COUNT(*) FROM orders WHERE offer_id = ?2 AND deal_code = ?21 AND deal_code != '' AND status != 'cancelled') < ?22)
                AND (?23 = 0 OR NOT EXISTS (SELECT 1 FROM orders WHERE offer_id = ?2 AND deal_code = ?21 AND deal_code != '' AND phone_key = ?6 AND status != 'cancelled'))))
              AND (?24 IS NULL OR ?26 = 0 OR (SELECT COUNT(*) FROM orders WHERE offer_id = ?2 AND slot_at = ?24 AND status != 'cancelled') < ?26)
-             AND (?27 IS NULL OR (SELECT COUNT(*) FROM offers g JOIN orders o ON o.offer_id = g.id WHERE g.shop_id = (SELECT shop_id FROM offers WHERE id = ?2) AND o.phone_key = ?6 AND o.deal_code = ?21 AND o.status != 'cancelled' AND o.created_at >= ?27) < ?28)`,
+             AND (?27 IS NULL OR (SELECT COUNT(*) FROM offers g JOIN orders o ON o.offer_id = g.id WHERE g.shop_id = (SELECT shop_id FROM offers WHERE id = ?2) AND o.phone_key = ?6 AND o.deal_code = ?21 AND o.status != 'cancelled' AND o.created_at >= ?27) < ?28)
+             AND (?45 IS NULL OR EXISTS (SELECT 1 FROM parties WHERE token = ?45 AND rev = ?46 AND order_code IS NULL AND over_at IS NULL))`,
         )
-        .bind(code, offerId, key, taken.name, taken.phone, taken.phoneKey, taken.wechat, taken.how, taken.pickupId, taken.ruleId, taken.address, taken.note, taken.goods, taken.fee, taken.final, taken.pieces, now, limits.max, taken.off, JSON.stringify(taken.deals), taken.dealCode, deal?.uses ?? null, deal?.once ? 1 : 0, taken.slot?.at ?? null, taken.slot?.end ?? null, slotCap, stamp?.since ?? null, stamp?.earned ?? 0, giftId, invitedBy, source, linesJson(taken), limits.day?.from ?? null, limits.day?.until ?? null, agreementOf(taken), pricingInputs(book, taken, now), sample ? 1 : 0, taken.gst, taken.pst, taken.tip, taken.rates.gst, taken.rates.pst, to && JSON.stringify(to)),
+        .bind(code, offerId, key, taken.name, taken.phone, taken.phoneKey, taken.wechat, taken.how, taken.pickupId, taken.ruleId, taken.address, taken.note, taken.goods, taken.fee, taken.final, taken.pieces, now, limits.max, taken.off, JSON.stringify(taken.deals), taken.dealCode, deal?.uses ?? null, deal?.once ? 1 : 0, taken.slot?.at ?? null, taken.slot?.end ?? null, slotCap, stamp?.since ?? null, stamp?.earned ?? 0, giftId, invitedBy, source, linesJson(taken), limits.day?.from ?? null, limits.day?.until ?? null, agreementOf(taken), pricingInputs(book, taken, now), sample ? 1 : 0, taken.gst, taken.pst, taken.tip, taken.rates.gst, taken.rates.pst, to && JSON.stringify(to), party && JSON.stringify({ token: party.token, parts: party.parts } satisfies PartyOf), party?.token ?? null, party?.rev ?? null),
       // 卖出第一单: only a successful insert can be the shop's first. Count in this batch,
       // before another order can arrive. Shops with older sales keep their null timestamp.
       // (What a shop wrote down itself, 记一单, isn't its first here.)
@@ -1304,6 +1310,8 @@ export async function insertOrder(db: D1Database, offerId: string, key: string, 
       ).bind(code, now),
       db.prepare(`${INSERT_LINES} WHERE EXISTS (SELECT 1 FROM orders WHERE code = ?1)`).bind(code, linesJson(taken)),
       db.prepare(moveStock("+")).bind(code),
+      // (一起点, T169: from here on nobody puts anything in it any more)
+      ...(party ? [db.prepare("UPDATE parties SET order_code = ?1, ordered_at = ?3, rev = rev + 1 WHERE token = ?2 AND EXISTS (SELECT 1 FROM orders WHERE code = ?1)").bind(code, party.token, now)] : []),
     ]);
     return { inserted: done[0].meta.changes > 0, first: done[1].meta.changes > 0 };
   } catch (e) {
@@ -1313,11 +1321,15 @@ export async function insertOrder(db: D1Database, offerId: string, key: string, 
 
 /** 下单先登录: an order is found again from any phone signed in to the account it was placed from. `own`: one of the shop's own people placed it (热门 15 doesn't count it). */
 export async function keepAccount(db: D1Database, code: string, account: string, own: boolean): Promise<void> {
-  await db.prepare("UPDATE orders SET account = ?2, own = ?3 WHERE code = ?1").bind(code, account, own ? 1 : 0).run();
+  await db.prepare("UPDATE orders SET account = ?2, own = ?3, sealed = 1 WHERE code = ?1").bind(code, account, own ? 1 : 0).run();
 }
-/** Orders a phone held before it signed in, the account's from now on (each one nobody's until then). */
+/** The account an order was placed from, which it's sealed to (T174): "" where that's been deleted since; null for an order that isn't. */
+export async function sealedTo(db: D1Database, code: string): Promise<string | null> {
+  return db.prepare("SELECT COALESCE(account, '') AS account FROM orders WHERE code = ? AND sealed = 1").bind(code).first<string>("account");
+}
+/** Orders a phone held before it signed in, the account's from now on (each one nobody's until then: never one whose account is gone). */
 export async function claimOrders(db: D1Database, codes: string[], account: string): Promise<void> {
-  await db.prepare("UPDATE orders SET account = ?2 WHERE account IS NULL AND code IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(codes), account).run();
+  await db.prepare("UPDATE orders SET account = ?2 WHERE account IS NULL AND sealed = 0 AND code IN (SELECT value FROM json_each(?1))").bind(JSON.stringify(codes), account).run();
 }
 /** An account deleted: its orders are no account's. Returns how many there were. */
 export async function forgetAccount(db: D1Database, account: string): Promise<number> {
@@ -1326,6 +1338,7 @@ export async function forgetAccount(db: D1Database, account: string): Promise<nu
   const [orders] = await db.batch([
     db.prepare("UPDATE orders SET account = NULL WHERE account = ?1").bind(account),
     db.prepare("UPDATE promos SET account = '' WHERE account = ?1").bind(account),
+    db.prepare("UPDATE near_promos SET account = '' WHERE account = ?1").bind(account),
     db.prepare("UPDATE presents SET account = NULL WHERE account = ?1").bind(account),
     db.prepare("UPDATE runs SET account = '', who = '', ended_at = COALESCE(ended_at, ?2) WHERE account = ?1").bind(account, Date.now()),
   ]);
@@ -1434,6 +1447,11 @@ export async function markOrder(db: D1Database, order: Order, mark: { status?: "
   return done.meta.changes > 0;
 }
 
+/** 一般多久确认 (T188): how long these waited for the shop's word, put before the ones it's known by already. */
+export async function noteAnswers(db: D1Database, shopId: string, waits: readonly number[]): Promise<void> {
+  if (waits.length) await db.prepare("UPDATE shops SET answers = substr(?2 || answers, 1, ?3) WHERE id = ?1").bind(shopId, keptAs(waits.slice(0, ANSWERS_KEPT)), ANSWERS_CHARS).run();
+}
+
 /** An old notification must not acknowledge a later arrival. */
 export async function seeHere(db: D1Database, code: string, here: number, now: number): Promise<void> {
   await db.prepare("UPDATE orders SET here_seen_at = ? WHERE code = ? AND here_at = ? AND here_seen_at IS NULL AND picked_at IS NULL AND status != 'cancelled'").bind(now, code, here).run();
@@ -1505,7 +1523,8 @@ export async function unclaimNotice(db: D1Database, offerId: string, now: number
 
 /** The first accounts that run a shop, by email, in the order the owner listed them; `helpers`: its helpers too, after them (店员账号: src/engine/helpers.ts). */
 export async function membersOf(db: D1Database, shopId: string, limit: number, helpers = false): Promise<string[]> {
-  return (await db.prepare(`SELECT email FROM shop_members WHERE shop_id = ?${helpers ? "" : " AND role = 'full'"} ORDER BY role = 'helper', rowid LIMIT ?`).bind(shopId, limit).all<{ email: string }>()).results.map((r) => r.email);
+  // (none put aside, src/server/whose.ts: nobody's email has a space in it)
+  return (await db.prepare(`SELECT email FROM shop_members WHERE shop_id = ? AND instr(email, ' ') = 0${helpers ? "" : " AND role = 'full'"} ORDER BY role = 'helper', rowid LIMIT ?`).bind(shopId, limit).all<{ email: string }>()).results.map((r) => r.email);
 }
 
 /** Group buys with orders their merchant hasn't been told of, and no notice since `before`. */
@@ -1772,7 +1791,7 @@ const SHOPS_SHOWN = 60;
 const shownShops = (db: D1Database, now: number, narrow?: Availability, weekly = false): D1PreparedStatement => {
   const shopsIn = matching(narrow, "id", true);
   return db
-    .prepare(`SELECT id, slug, name, ${KIND}, about, tagline, look, demo, created_at, permit, permits, permit_checked_at, away_from, away_until,
+    .prepare(`SELECT id, slug, name, ${KIND}, about, tagline, look, demo, answers, created_at, permit, permits, permit_checked_at, away_from, away_until,
       (SELECT f.id FROM offers f WHERE f.shop_id = shops.id AND f.kind = 'store' AND f.status = 'open' AND ${HAD(now, "shops")}) AS store_id
       FROM shops WHERE status = 'live' AND listed = 1 ${weekly ? "AND demo = 0" : ""} ${shopsIn.sql} ORDER BY created_at DESC LIMIT ${SHOPS_SHOWN}`)
     .bind(...shopsIn.args);
@@ -1837,7 +1856,7 @@ export async function goodsInTurn(db: D1Database, turns: readonly Turn[], now: n
   return { goods: results.map((row) => foundGood(row, now)), total: num(results[0]?.total), whose: new Map(results.map((row) => [text(row.offer_id), text(row.shop_id)])) };
 }
 /** What can be had this moment: `f` a list taking orders, `s` its shop, `i` a good some of which is left (`?1`: now). */
-const goodsHad = (now: number, narrow: string): string => `f.status = 'open' AND (f.kind = 'store' OR f.closes_at > ?1) AND ${OPENED.replace("?", "?1")} AND ${HAD(now)} AND (i.stock IS NULL OR i.stock - i.sold >= i.least) ${narrow}`;
+export const goodsHad = (now: number, narrow: string): string => `f.status = 'open' AND (f.kind = 'store' OR f.closes_at > ?1) AND ${OPENED.replace("?", "?1")} AND ${HAD(now)} AND (i.stock IS NULL OR i.stock - i.sold >= i.least) ${narrow}`;
 /** …the kinds of shop that have some, for home's row of them. */
 export async function kindsSelling(db: D1Database, turns: readonly Turn[], now: number, available?: Availability): Promise<ShopKind[]> {
   if (!turns.length) return [];
@@ -2176,16 +2195,24 @@ export async function addHelper(db: D1Database, shopId: string, email: string, n
   await db.prepare("INSERT OR IGNORE INTO shop_members (shop_id, email, added_at, role, rights) VALUES (?, ?, ?, 'helper', ?)").bind(shopId, email, now, JSON.stringify(rights)).run();
 }
 
-/** Match the role in the write itself, even if the account was just promoted. */
-export async function changeHelper(db: D1Database, shopId: string, email: string, rights: readonly Right[] | null): Promise<boolean> {
-  const statement = rights === null
-    ? db.prepare("DELETE FROM shop_members WHERE shop_id = ? AND email = ? AND role = 'helper'").bind(shopId, email)
-    : db.prepare("UPDATE shop_members SET rights = ? WHERE shop_id = ? AND email = ? AND role = 'helper'").bind(JSON.stringify(rights), shopId, email);
-  return (await statement.run()).meta.changes > 0;
+/**
+ * A helper taken out (null), or what they may do as `say` has it, given what it was. The role is matched in the write itself,
+ * even if the account was just promoted; so is what it was, so that of two changes at once neither undoes the other.
+ */
+export async function changeHelper(db: D1Database, shopId: string, email: string, say: ((was: readonly Right[]) => readonly Right[]) | null): Promise<boolean> {
+  const one = "WHERE shop_id = ? AND email = ? AND role = 'helper'";
+  if (!say) return (await db.prepare(`DELETE FROM shop_members ${one}`).bind(shopId, email).run()).meta.changes > 0;
+  for (let tries = 0; tries < 5; tries++) {
+    const was = await db.prepare(`SELECT rights FROM shop_members ${one}`).bind(shopId, email).first<string>("rights");
+    if (was === null) return false;
+    const rights = JSON.stringify(say(storedRights(was)));
+    if ((await db.prepare(`UPDATE shop_members SET rights = ? ${one} AND rights = ?`).bind(rights, shopId, email, was).run()).meta.changes > 0) return true;
+  }
+  return false;
 }
 
 // A shop with the application it came from, shared by the merchant and owner lists.
-const shopApplied = (extra = "") => `SELECT ${extra} s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.pays, s.permits, s.status, s.tagline, s.look, s.first_order_at, s.created_at, s.listed, s.demo, s.permit_checked_at, s.away_from, s.away_until, s.away_say,
+const shopApplied = (extra = "") => `SELECT ${extra} s.id, s.slug, s.name, ${S_KIND}, s.about, s.contact, s.pay, s.permit, s.pays, s.permits, s.status, s.tagline, s.look, s.first_order_at, s.created_at, s.listed, s.demo, s.answers, s.permit_checked_at, s.away_from, s.away_until, s.away_say,
     a.email AS a_email, a.note AS a_note, a.state AS a_state, a.reply AS a_reply, a.sent_at AS a_sent_at
   FROM shops s LEFT JOIN applications a ON a.shop_id = s.id`;
 
@@ -2379,15 +2406,15 @@ export async function runsOrAsked(db: D1Database, email: string): Promise<boolea
 }
 
 /** A new application: its shop, still pending and run by the account that asked, and the asking. False when the shop's address is taken. */
-export async function insertApplication(db: D1Database, app: NewApplication, email: string, shopId: string, now: number): Promise<boolean> {
+export async function insertApplication(db: D1Database, app: NewApplication, who: { id: string; email: string }, shopId: string, now: number): Promise<boolean> {
   const { slug, words, note, declared } = app;
   try {
     await db.batch([
       db
         .prepare("INSERT INTO shops (id, slug, name, kind, category, about, contact, pay, permit, tagline, status, created_at, pays, permits, look) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?)")
         .bind(shopId, slug, words.name, legacyKind(words.kind), words.kind, words.about, words.contact, words.pay, words.permit, words.tagline, now, ...factsOf(words), app.look ? storedLook(app.look) : ""),
-      db.prepare("INSERT INTO shop_members (shop_id, email, added_at) VALUES (?, ?, ?)").bind(shopId, email, now),
-      db.prepare("INSERT INTO applications (shop_id, email, note, declared, state, sent_at) VALUES (?, ?, ?, ?, 'waiting', ?)").bind(shopId, email, note, declared, now),
+      db.prepare("INSERT INTO shop_members (shop_id, email, uid, added_at) VALUES (?, ?, ?, ?)").bind(shopId, who.email, who.id, now),
+      db.prepare("INSERT INTO applications (shop_id, email, uid, note, declared, state, sent_at) VALUES (?, ?, ?, ?, ?, 'waiting', ?)").bind(shopId, who.email, who.id, note, declared, now),
     ]);
     return true;
   } catch (e) {
@@ -3125,12 +3152,12 @@ const EARLY_DAYS = 30;
 const SAMPLE_PAST = { visits: 236, took: 684_000, again: 19, buyers: 58 };
 
 /** What a shop's row says for its badges (its permits, when it came, the owner's check). */
-export const badgeInput = (row: Row) => ({ id: text(row.id), createdAt: num(row.created_at), permits: shopFacts(row).permits, permit: text(row.permit), checkedAt: numOrNull(row.permit_checked_at) });
+export const badgeInput = (row: Row) => ({ id: text(row.id), createdAt: num(row.created_at), permits: shopFacts(row).permits, permit: text(row.permit), checkedAt: numOrNull(row.permit_checked_at), answers: text(row.answers ?? "") });
 
 /** What each of these shops has done, for its badges: from what's kept of its orders, visits and custom orders (offer_tally, came_tally, src/server/past.ts), not from the orders themselves. */
 export async function shopFactsOf(
   db: D1Database,
-  shops: readonly { id: string; createdAt: number; permits?: Permits; permit: string; checkedAt: number | null }[],
+  shops: readonly { id: string; createdAt: number; permits?: Permits; permit: string; checkedAt: number | null; answers?: string }[],
   now: number,
   said?: ReturnType<typeof reviewSums>,
 ): Promise<Map<string, ShopFacts>> {
@@ -3167,6 +3194,7 @@ export async function shopFactsOf(
       pictured: num(l.get(shop.id)?.pictured ?? 0),
       stars: said.stars,
       reviews: said.reviews,
+      ...usualOf(shop.answers ?? ""),
       regulars: (pasts.get(shop.id)?.again ?? 0) + sample.again,
       days: Math.max(0, Math.floor((now - shop.createdAt) / DAY_MS)),
     } satisfies ShopFacts];
@@ -3373,7 +3401,7 @@ export async function lookGoods(db: D1Database, wanted: { offerId: string; itemI
   if (!wanted.length) return new Map();
   const { results } = await db
     .prepare(
-      `SELECT i.id, i.offer_id, i.name, i.variant, i.photo, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, COALESCE(i.weight_unit, i.unit) AS unit, i.stock, i.sold, i.least, f.status AS offer_status, f.kind AS offer_kind, f.closes_at, f.opens_at, s.slug, s.name AS shop_name, s.status AS shop_status
+      `SELECT i.id, i.offer_id, i.name, i.variant, i.photo, i.price, i.compare_at, i.sale_price, i.sale_from, i.sale_until, COALESCE(i.weight_unit, i.unit) AS unit, i.stock, i.sold, i.least, f.status AS offer_status, f.kind AS offer_kind, f.closes_at, f.opens_at, s.slug, s.name AS shop_name, s.status AS shop_status, s.demo
        FROM items i JOIN offers f ON f.id = i.offer_id JOIN shops s ON s.id = f.shop_id
        WHERE i.id IN (${wanted.map(() => "?").join(", ")}) AND f.status != 'draft' AND s.status != 'pending'`,
     )
@@ -3392,7 +3420,7 @@ export async function lookGoods(db: D1Database, wanted: { offerId: string; itemI
       ...pricedAt({ price: num(row.price), compareAt: numOrNull(row.compare_at), sale: saleOf(row) }, now),
       unit: row.unit as Unit,
       left: open && stocked,
-      shop: { slug: text(row.slug), name: text(row.shop_name) },
+      shop: { slug: text(row.slug), name: text(row.shop_name), ...(num(row.demo) ? { demo: true as const } : {}) },
     });
   }
   return found;
@@ -3607,6 +3635,28 @@ export async function searchCounts(db: D1Database, now: number) {
     .bind(firstSearchDay(now), vancouverDay(now)).all<{ q: string; found: number; devices: number }>();
   const list = (flag: number) => results.filter(row => row.found === flag).map(({ q, devices }) => ({ q, devices }));
   return { helped: list(1), missing: list(0) };
+}
+
+const COMING_DAYS = 30;
+/** Who looks at the pages for merchants, and how far they go (T184): each phone or computer once, and once a source. */
+export async function newcomersOf(db: D1Database, now: number): Promise<NewcomersPage> {
+  const from = now - COMING_DAYS * DAY_MS;
+  const { results } = await db
+    .prepare(
+      `WITH each AS (
+        SELECT device, source, MAX(kind = 'view') AS seen, MAX(kind = 'sell' AND what = 'try') AS tried, MAX(kind = 'sell' AND what = 'open') AS opened
+        FROM events WHERE at >= ?1 AND page = 'sell' AND kind IN ('view', 'sell') GROUP BY device, source
+      ) SELECT NULL AS source, COUNT(DISTINCT CASE WHEN seen THEN device END) AS seen, COUNT(DISTINCT CASE WHEN tried THEN device END) AS tried,
+          COUNT(DISTINCT CASE WHEN opened THEN device END) AS opened,
+          (SELECT COUNT(*) FROM shops s JOIN applications a ON a.shop_id = s.id WHERE ${nonExample} AND s.created_at >= ?1) AS applied FROM each
+        UNION ALL SELECT source, SUM(seen), SUM(tried), SUM(opened), 0 FROM each GROUP BY source`,
+    )
+    .bind(from)
+    .all<Row>();
+  const counts = (row: Row) => ({ seen: num(row.seen), tried: num(row.tried), opened: num(row.opened) });
+  const all = results.find((row) => row.source === null)!;
+  const sources = results.filter((row) => row.source !== null).map((row) => ({ source: text(row.source) as Source, ...counts(row) }));
+  return { days: COMING_DAYS, ...counts(all), applied: num(all.applied), sources: sources.sort((a, b) => b.seen - a.seen || a.source.localeCompare(b.source)) };
 }
 
 type Panels = GrowthPage["events"][number];

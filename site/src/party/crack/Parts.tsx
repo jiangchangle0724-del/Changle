@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type MutableRefObject, type ReactNode } fr
 import { trackShare } from "../../lib/track";
 import { handOut } from "../../lib/handOut";
 import { reduced } from "../../lib/motion";
+import { Clauses } from "../../home/wish/Clauses";
 import { haptic, sfx } from "../../lib/sfx";
 import type { Lang } from "../../i18n";
 import { camDown, camTrouble } from "../camera/engine";
@@ -160,7 +161,7 @@ export function CamNote({ cam, zh }: { cam: FaceCam; zh: boolean }) {
 export const Private = ({ zh }: { zh: boolean }) => (
   <p className="ck-private">
     <ShieldCheck size={20} aria-hidden="true" />
-    <span>{PRIVATE[zh ? "zh" : "en"]}</span>
+    <Clauses>{PRIVATE[zh ? "zh" : "en"]}</Clauses>
   </p>
 );
 
@@ -252,6 +253,7 @@ export function SharePoster({ make }: { make: () => Poster }) {
     <button
       type="button"
       className="btn btn-ghost"
+      data-follow="no"
       disabled={state === "busy"}
       onClick={() => {
         setState("busy");

@@ -1,6 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { countHit, widthOf, type Hits, type Luck, type Slice } from "../data/wheel";
+import { landed, type Had, type Hads } from "../data/wheelNight";
 import type { Lang } from "../i18n";
 import { handOut } from "../lib/handOut";
 import { oops } from "../lib/oops";
@@ -16,51 +17,41 @@ import "./wheel.css";
  * of wheels and the maker in games/wheel/Shop.tsx.
  */
 
-export type WheelSliceLike = Pick<Slice, "id" | "kind" | "label">;
-
-/** What each person's spins came to tonight (one phone keeps it with the game). */
-type Had = { safe: number; drink: number; dare: number; truth: number; all: number; /** things to do, in the table's own words (or an AI's) */ did?: number; /** 大家来写: slices of theirs that came up for somebody else */ put?: number };
-export type WheelStats = { spins: number; by: Record<string, Had>; luck?: Luck; /** how often each slice came up */ hits?: Hits };
+/** What each person's spins came to tonight (one phone keeps it with the game): `by` their id. */
+export type WheelStats = { spins: number; by: Hads; luck?: Luck; /** how often each slice came up */ hits?: Hits; /** when the first one landed */ began?: number };
 
 export const emptyStats = (): WheelStats => ({ spins: 0, by: {} });
 
-const NONE: Had = { safe: 0, drink: 0, dare: 0, truth: 0, all: 0 };
+/** A game kept from before the counts went by id: they went by name. */
+export const byId = (stats: WheelStats, players: readonly { id: string; name: string }[]): WheelStats => ({
+  ...stats,
+  by: Object.fromEntries(Object.entries(stats.by).map(([who, had]) => [players.find((p) => p.id === who || p.name === who)?.id ?? who, had])),
+});
 
-/** One landing added to the stats: `name` spun, `slice` came up, which `author` had put on. */
-export function countLanding(stats: WheelStats, name: string, slice: WheelSliceLike, author?: string | null): WheelStats {
-  const mine = stats.by[name] ?? NONE;
-  const next = { ...mine };
-  if (slice.kind === "safe") next.safe++;
-  else if (slice.kind === "truth") next.truth++;
-  else if (slice.kind === "dare") next.dare++;
-  else if (slice.kind === "custom") next.did = (next.did ?? 0) + 1;
-  else if (slice.id === "all") next.all++;
-  else if (slice.kind === "drink" && slice.id !== "pick" && slice.id !== "neighbors") next.drink++;
-  const by = { ...stats.by, [name]: next };
-  if (author && author !== name) by[author] = { ...(by[author] ?? NONE), put: (by[author]?.put ?? 0) + 1 };
-  return { ...stats, spins: stats.spins + (slice.kind === "again" ? 0 : 1), by, hits: countHit(stats.hits, slice) };
+/** One landing added to the stats: `doer` has to do what `slice` says, it comes down on `who` (nobody yet, while they pick), and `author` had put it on. */
+export function countLanding(stats: WheelStats, slice: Slice, doer: string, who: readonly string[], author?: string | null): WheelStats {
+  return { ...stats, spins: stats.spins + (slice.kind === "again" ? 0 : 1), by: landed(stats.by, { slice, doer, who, author }), hits: countHit(stats.hits, slice), began: stats.began ?? Date.now() };
 }
 
-/** Somebody had a thing to do tonight: then what the wheel handed out weren't all drinks. */
-export const someDid = (stats: WheelStats) => Object.values(stats.by).some((h) => !!h.did);
+/** Somebody had something to do or to tell tonight: then what the wheel handed out weren't all drinks. */
+export const someDid = (stats: WheelStats) => Object.values(stats.by).some((h) => !!(h.did || h.truth || h.dare));
 
 /** The wheel's own lines in the tally: how many spins, and who the wheel favoured or picked on. */
-export function WheelRecap({ stats, lang, slices, tonight }: { stats: WheelStats; lang: Lang; slices: Slice[]; tonight: Tonight }) {
+export function WheelRecap({ stats, lang, slices, tonight, players }: { stats: WheelStats; lang: Lang; slices: Slice[]; tonight: Tonight; players: readonly { id: string; name: string }[] }) {
   const zh = lang === "zh";
-  const names = Object.keys(stats.by);
   const awards: { key: keyof Had; zh: string; en: string }[] = [
     { key: "put", zh: "最会整人（塞的格子中得最多）", en: "Got everyone (their slices came up most)" },
     { key: "did", zh: "节目最多（要做的事中得最多）", en: "Star of the show (most things to do)" },
     { key: "safe", zh: "转盘最偏心（免罪最多）", en: "The wheel's favourite (most Safe)" },
-    { key: "drink", zh: "今晚最惨（自己喝最多）", en: "Roughest night (drank the most)" },
+    { key: "drink", zh: "今晚最惨（喝得最多）", en: "Roughest night (drank the most)" },
     { key: "all", zh: "害全桌喝最多", en: "Made the whole table drink most" },
     { key: "dare", zh: "大冒险最多", en: "Most dares" },
     { key: "truth", zh: "真心话最多", en: "Most truths" },
   ];
   const lines = awards
     .map((a) => {
-      const top = Math.max(0, ...names.map((n) => stats.by[n][a.key] ?? 0));
-      return { a, top, who: top > 0 ? names.filter((n) => stats.by[n][a.key] === top) : [] };
+      const top = Math.max(0, ...players.map((p) => stats.by[p.id]?.[a.key] ?? 0));
+      return { a, top, who: top > 0 ? players.filter((p) => stats.by[p.id]?.[a.key] === top).map((p) => p.name) : [] };
     })
     .filter((l) => l.top > 0);
   if (!stats.spins) return <p className="wheel-recap-lead">{zh ? "还没转几把，玩一会儿再来看。" : "Not much to tell yet. Spin a few more."}</p>;

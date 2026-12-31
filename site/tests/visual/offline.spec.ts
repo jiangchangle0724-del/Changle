@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, players, test } from './fixtures';
+import { expect, play, players, test } from './fixtures';
 
 /* What a phone has used stays on it (scripts/sw.template.js): without a signal, and after an update of the site. */
 test.use({ serviceWorkers: 'allow' });
@@ -16,13 +16,13 @@ const used = (page: Page) => page.evaluate(async () => (await (await caches.open
 test('a game played before opens without a signal', async ({ page, context }) => {
   await page.addInitScript(roster => localStorage.setItem('lazysusan.settings.v1', JSON.stringify({ lang: 'zh', players: roster, sound: false })), players);
   await worker(page);
-  await page.locator('.pick-start').click();
+  await play(page);
   await expect(page.locator('.game-body')).toBeVisible();
   await expect.poll(async () => (await used(page)).some(f => f.startsWith('/assets/TruthDare-'))).toBe(true);
   await page.waitForLoadState('networkidle');
   await context.setOffline(true);
   await page.goto('/');
-  await expect(page.locator('.pick-start')).toBeVisible();
+  await expect(page.locator('.pick-name')).toBeVisible();
   await page.goto('/g/truth-or-dare/play');
   await expect(page.locator('.game-body')).toBeVisible();
 });

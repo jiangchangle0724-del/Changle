@@ -25,7 +25,7 @@ import { tick } from "./haptic";
 import { SaleTag } from "./Sale";
 
 /** Goods as tiles: one alone, or every one of a name that is one of its options, where the first of them stands (`key`: which goods are one good). The only one of its options here is a good by itself: there's nothing to choose. */
-export function tilesOf<T extends ShopGood>(goods: T[], key: (good: T) => string = (good) => good.name): { good: T; options: T[] | null }[] {
+export function tilesOf<T extends Pick<ShopGood, "name" | "variant" | "left">>(goods: T[], key: (good: T) => string = (good) => good.name): { good: T; options: T[] | null }[] {
   const tiles: { good: T; options: T[] | null }[] = [];
   const named = new Map<string, T[]>();
   for (const good of goods) {
@@ -82,13 +82,15 @@ interface GoodProps {
   color?: Color;
   /** a tile half the screen wide (全部商品, what a search found): its picture's medium copy, the small one is too soft there */
   wide?: boolean;
+  /** a word beside its shop's name: 示例, 推广 (Top.tsx `asideOf`) */
+  aside?: string;
   /** 热门 15 (Top.tsx): what stands on its picture, what it's counted by, and what opening it does besides */
   badge?: ComponentChildren;
   mine?: string;
   onOpen?: () => void;
 }
 
-export function Good({ good, options = null, offerId, as = "tile", shop, qty = 0, onMore, onLess, onChoose, choosing = false, mark = [], note, noteBack = false, when = [], first = false, color, wide = false, badge, mine, onOpen }: GoodProps) {
+export function Good({ good, options = null, offerId, as = "tile", shop, qty = 0, onMore, onLess, onChoose, choosing = false, mark = [], note, noteBack = false, when = [], first = false, color, wide = false, aside, badge, mine, onOpen }: GoodProps) {
   const drawn = useDrawn();
   // (its own page: src/client/ui/GoodPage.tsx)
   const details = `${BASE}/t/${offerId}/${good.id}`;
@@ -151,7 +153,14 @@ export function Good({ good, options = null, offerId, as = "tile", shop, qty = 0
         {rank > 0 && rank <= RANKED && left && <span class="good-rank">{t("hotRank", { n: rank })}</span>}
         {/* (已售: once enough orders have had it, rounded as a shop window rounds it) */}
         {(good.ordered ?? 0) >= SOLD_SHOWN && <span class="good-sold">{t("soldTile", { n: soldWords(good.ordered ?? 0) })}</span>}
-        {shop && <span class="good-shop">{shop}</span>}
+        {shop &&
+          (aside ? (
+            <span class="good-shop good-shop-said">
+              <span>{shop}</span> <span class="good-aside">{aside}</span>
+            </span>
+          ) : (
+            <span class="good-shop">{shop}</span>
+          ))}
         {/* (哪几天有, T155: where every option of it is had on the same days) */}
         {good.days && all.every((one) => maskOf(one.days) === maskOf(good.days)) && <span class="hint good-when">{daysOf(good)}</span>}
         {when.map((line) => (

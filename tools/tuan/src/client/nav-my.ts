@@ -2,7 +2,7 @@
 // finger comes down on a link to it, and whether this phone already has enough of it to draw it whole.
 import type { MyHome } from "../api";
 import { OFFER_RE, SLUG_RE } from "../engine/ids";
-import { asPressed, deskPath, getDesk, getGrowth, getHelpers, getMy, getMyCustomers, getMyDoc, getMyOffer, getMyPayments, getMyReport, getMyShop, getMyTop, session, shopShown } from "./api";
+import { asPressed, deskPath, getDesk, getGrowth, getHelpers, getMy, getMyCustomers, getMyDoc, getMyOffer, getMyPayments, getMyReport, getMyShop, getMyTop, session, shopShown, topPath } from "./api";
 import { boardPath, getBoard, getBookSetup } from "./api-book";
 import { getCustoms, getCustomSetup, getShopCustom } from "./api-custom";
 import { getRun, runPath } from "./api-run";
@@ -36,7 +36,7 @@ function readFor(url: URL): Promise<unknown> | undefined {
   // (定制, T83: a made-up one comes out of its example shop's list)
   if (sub === "customs") return one && !one.startsWith("S-") ? getShopCustom(one) : getCustoms(id);
   if (sub === "custom") return getCustomSetup(id);
-  if (sub === "top") return getMyTop(id);
+  if (sub === "top") return getMyTop(id, url.searchParams.get("at") === "near" ? "near" : "home");
   if (sub === "run") return getRun(id);
   return url.searchParams.get("helpers") === "1" ? getHelpers(id) : getMyShop(id);
 }
@@ -63,7 +63,7 @@ function merchantReads(url: URL): string[] {
   if (sub === "booking") return [`/my/shops/${id}/booking`];
   if (sub === "customs") return [one && !one.startsWith("S-") ? `/my/customs/${one}` : `/my/shops/${id}/customs`];
   if (sub === "custom") return [`/my/shops/${id}/custom`];
-  if (sub === "top") return [`/my/shops/${id}/top`];
+  if (sub === "top") return [topPath(id, url.searchParams.get("at") === "near" ? "near" : "home")];
   if (sub === "run") return [runPath(id)];
   return [url.searchParams.get("helpers") === "1" ? `/my/shops/${id}/helpers` : `/my/shops/${id}`];
 }

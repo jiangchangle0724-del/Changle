@@ -4,6 +4,7 @@ import { freshRoom, RoomEngine } from "../src/shared/engine/room";
 import type { Action, PenaltyEvent, RoomEvent, ShotView } from "../src/shared/protocol";
 import { jointsOf } from "../src/party/freeze/poses";
 import { mark, mover, off, STILL_MS, verdict, type Body } from "../src/party/shot/judge";
+import { firstJob, holdSteps, HOW_TO_PICK, LOOK_AWAY, nextSay, nextTurnSay, othersSay, placeSay, waitSteps } from "../src/party/shot/say";
 import { armsApart, flip, SHOT_POSES, type ShotPose } from "../src/shared/shot/poses";
 import { all, awards, losers, moments, mostOf, move, PATIENCE, PICS, pointsOf, randomLine, scoreOf, SHOOT_MS, split, squadsFor, standings, type Pic, type Spot, type Turn } from "../src/shared/shot/rules";
 
@@ -139,6 +140,37 @@ test("a phone whipped round takes no picture, one that stands still is told, one
   assert.equal(run(4600, 4600 + STILL_MS + 900, 1, 0.05), "still");
   m.nudged(8200);
   assert.equal(m.now(8200), "ok");
+});
+
+test("everybody is told what to do, in both languages: whose turn it is, who picks, who holds the phone", () => {
+  const width = (x: string) => [...x].reduce((n, c) => n + (c > "\u2e80" ? 2 : 1), 0);
+  for (const zh of [true, false])
+    for (const still of [true, false]) {
+      for (const k of [0, 1]) {
+        const { title, does } = firstJob(k, still, zh);
+        assert.ok(title && does.length === 3, "three things each before the first turn");
+        for (const d of does) assert.ok(width(d) <= (zh ? 17 : 23), `two squads side by side on a phone: ${d}`);
+      }
+      assert.ok(firstJob(2, still, zh).does.length, "a third squad isn't left standing");
+      for (const sound of [true, false]) {
+        const steps = holdSteps(zh ? "蓝队" : "Blue", still, sound, zh);
+        assert.equal(steps.length, 3);
+        assert.ok(/蓝队|Blue/.test(steps[0]), "which way to turn the phone");
+        assert.equal(/音乐|music/.test(steps[2]), sound, "no music to wait for with the sound off");
+        assert.equal(/横着走|sideways/.test(steps[2]), !still, "on the spot nobody is told to walk");
+      }
+      assert.equal(waitSteps(still, zh).length, 3);
+      assert.ok(nextSay(still, zh));
+    }
+  for (const lang of ["zh", "en"] as const) assert.ok(/10/.test(LOOK_AWAY[lang]) && HOW_TO_PICK[lang], "and why the squad that is up looks away");
+  assert.deepEqual([othersSay(0, 2, true), othersSay(1, 2, true), othersSay(1, 3, true)], ["蓝队", "红队", "别的队"]);
+  assert.deepEqual([nextTurnSay(1, 2, true), nextTurnSay(1, 2, false), nextTurnSay(2, 3, false)], ["下一轮：蓝队追，红队拿手机", "Next: Blue runs, Red films", "Next: Yellow runs, the others film"]);
+  const row = (n: number, zh: boolean) => Array.from({ length: n }, (_, i) => placeSay(i, n, zh));
+  assert.deepEqual(row(2, true), ["左边", "右边"]);
+  assert.deepEqual(row(3, true), ["左边", "中间", "右边"]);
+  assert.deepEqual(row(5, true), ["最左边", "左边第 2 个", "中间", "右边第 2 个", "最右边"]);
+  assert.deepEqual(row(4, false), ["on the far left", "second from the left", "second from the right", "on the far right"]);
+  for (let n = 1; n < 6; n++) for (const zh of [true, false]) assert.equal(new Set(row(n, zh)).size, n, "no two share a place");
 });
 
 /* ---------------------------------------------------------------- at a table */

@@ -1,0 +1,115 @@
+/* Foil confetti (Confetti.tsx): it falls where the snow does (snow.css), and turns over as it goes. */
+.confetti i {
+  opacity: 1;
+}
+.confetti b,
+.year-goes b {
+  width: var(--w);
+  height: var(--h);
+  border-radius: var(--round);
+  background: linear-gradient(115deg, color-mix(in oklab, var(--tint) 62%, var(--color-paper)), var(--tint) 46%, color-mix(in oklab, var(--tint) 70%, var(--night)));
+}
+.confetti b {
+  animation:
+    snow-sway var(--swing) ease-in-out infinite alternate,
+    confetti-flip var(--flip) linear infinite;
+}
+@keyframes confetti-flip {
+  from {
+    rotate: var(--axis) 0deg;
+  }
+  to {
+    rotate: var(--axis) 360deg;
+  }
+}
+
+/* ---------- the year goes by: over everything, and nothing in it can be tapped ---------- */
+.year-goes {
+  --wide: min(23.5vw, 17vh, 150px);
+  --tall: calc(var(--wide) * 288 / 208);
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  overflow: hidden;
+  pointer-events: none;
+}
+.year-goes > span {
+  position: absolute;
+  top: 100%;
+  left: calc(50% + (var(--i) - 2) * var(--wide));
+  width: var(--wide);
+  animation: year-rises 6.4s cubic-bezier(0.32, 0.36, 0.62, 0.88) calc(var(--i) * 170ms + 250ms) both;
+}
+.year-goes img {
+  display: block;
+  width: 100%;
+  height: auto;
+  transform-origin: 50% 118%;
+  animation: year-sways 1.9s ease-in-out calc(var(--i) * -430ms) infinite alternate;
+}
+/* its ribbon */
+.year-goes > span::after {
+  content: "";
+  position: absolute;
+  top: 97%;
+  left: 50%;
+  width: 1.5px;
+  height: calc(var(--tall) * 0.8);
+  background: linear-gradient(var(--ny-champagne), transparent);
+}
+@keyframes year-rises {
+  to {
+    transform: translateY(calc(-100vh - var(--tall) * 2));
+  }
+}
+@keyframes year-sways {
+  from {
+    transform: rotate(-4.5deg) translateX(-3px);
+  }
+  to {
+    transform: rotate(4.5deg) translateX(3px);
+  }
+}
+/* thrown from beyond the lower corners: across at one speed, up and over and down */
+.year-goes > i {
+  position: absolute;
+  top: 86%;
+  left: calc(50% + var(--side) * 52%);
+  animation: thrown-across var(--long) cubic-bezier(0.12, 0.62, 0.42, 1) var(--late) both;
+}
+.year-goes b {
+  display: block;
+  animation:
+    thrown-over var(--long) var(--late) both,
+    thrown-turns var(--long) linear var(--late) both;
+}
+@keyframes thrown-across {
+  to {
+    transform: translateX(calc(var(--side) * -1 * var(--across)));
+  }
+}
+@keyframes thrown-over {
+  from {
+    animation-timing-function: cubic-bezier(0.16, 0.84, 0.44, 1);
+  }
+  42% {
+    opacity: 1;
+    transform: translateY(calc(-1 * var(--up)));
+    animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.7);
+  }
+  84% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(16vh);
+  }
+}
+@keyframes thrown-turns {
+  from {
+    rotate: var(--axis) 0deg;
+  }
+  to {
+    rotate: var(--axis) var(--turns);
+  }
+}

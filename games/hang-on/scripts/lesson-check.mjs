@@ -208,7 +208,25 @@ await run('叫陪练', async () => {
   await A.ctx.close();
 
   // ---------------------------------------------------------------- 每日一关：带路的那个也是他，不能一个画面里两个
-  const D = await device('每日一关', { ready: (ctx) => ctx.route('**/hang-on/api/daily*', (r) => r.abort()) });
+  // （每天是哪一关会换，换到开头那段跟不上带路的一关，站在起点摔三次他就不来问：日子定在 2026-12-25 中午那一关）
+  const D = await device('每日一关', {
+    ready: async (ctx) => {
+      await ctx.addInitScript(() => {
+        const D = Date;
+        const off = D.parse('2026-12-25T20:00:00Z') - D.now();
+        globalThis.Date = class extends D {
+          constructor(...a) {
+            if (a.length) super(...a);
+            else super(D.now() + off);
+          }
+          static now() {
+            return D.now() + off;
+          }
+        };
+      });
+      await ctx.route('**/hang-on/api/daily*', (r) => r.abort());
+    },
+  });
   const d = await D.open(`/hang-on/?${process.env.SHOTS ? '' : 'render=0&'}fest=none&phone=1&daily=1`);
   await quiet(d);
   await d.waitForFunction(() => hangOn.stage.ghost?.name === '陪练', null, { timeout: 10000 });

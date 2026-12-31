@@ -8,6 +8,8 @@ import { byPenalty, t, type Api, type GameDef } from "../api";
  */
 type S = {
   lang: Lang;
+  /** somebody has said which */
+  said?: true;
   kind: Kind | "mix";
   sound: boolean;
   teams: Record<Side, string[]>;
@@ -96,6 +98,7 @@ export const saynextGame: GameDef<S> = {
         if (!host || x) return;
         if (g.lang === "zh" || g.lang === "en") {
           s.lang = g.lang;
+          s.said = true;
           if (s.kind !== "mix" && !KINDS_OF[s.lang].includes(s.kind)) s.kind = "mix";
         }
         if (g.kind === "mix" || (KINDS.includes(g.kind as Kind) && KINDS_OF[s.lang].includes(g.kind as Kind))) s.kind = g.kind as Kind | "mix";
@@ -188,6 +191,6 @@ export const saynextGame: GameDef<S> = {
   },
   view(s): SaynextView {
     const x = s.table;
-    return { id: "saynext", lang: s.lang, kind: s.kind, sound: s.sound, teams: s.teams, table: x, votes: Object.keys(s.votes).length, voted: x?.phase === "vote" ? s.votes : {}, voteEnd: s.voteEnd, nextAt: s.nextAt, winner: x?.phase === "end" ? winner(x) : null, awards: x?.phase === "end" ? awards(x) : null };
+    return { id: "saynext", lang: s.lang, ...(!x && !s.said && { fresh: true as const }), kind: s.kind, sound: s.sound, teams: s.teams, table: x, votes: Object.keys(s.votes).length, voted: x?.phase === "vote" ? s.votes : {}, voteEnd: s.voteEnd, nextAt: s.nextAt, winner: x?.phase === "end" ? winner(x) : null, awards: x?.phase === "end" ? awards(x) : null };
   },
 };

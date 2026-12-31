@@ -246,6 +246,7 @@ export function didOf(path: string, b: Body, idOf: (email: string) => string): D
     /\/(\d+)$/.exec(path)?.[1] ? `#${/\/(\d+)$/.exec(path)![1]}` : "",
     word(b.code, 8),
     who ? "" : word(b.name),
+    word(b.net, 45),
     typeof b.on === "boolean" ? (b.on ? "on" : "off") : "",
     b.end === true ? "end" : b.life === true ? "life" : Number(b.months) > 0 ? `${Number(b.months)}m` : "",
     word(b.status, 12),

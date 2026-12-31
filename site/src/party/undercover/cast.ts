@@ -4,10 +4,11 @@
  */
 import { seatColor } from "../../account/Avatar";
 import { freeColor, type Hat as Worn } from "../../shared/looks";
+import type { SeatView } from "../../shared/protocol";
 import { isXmas, PROPS, propsOf, type Prop } from "../dj/crowd/moves";
 
 export type Hat = Prop;
-export type Member = { id: string; name: string; /** by number, 0 to 14 (shared/looks.ts) */ color: number; hat: Hat | null };
+export type Member = { id: string; name: string; /** by number, 0 to 14 (shared/looks.ts) */ color: number; hat: Hat | null; /** online: the mood they have put on (shared/loud.ts) */ feel?: SeatView["feel"] };
 
 export const UC_ART = "/art/undercover/v1";
 
@@ -28,7 +29,7 @@ export function castOf(players: { id: string; name: string; c?: number; h?: Worn
   });
 }
 
-type Seat = Parameters<typeof seatColor>[0] & { name: string; h?: Worn };
+type Seat = Parameters<typeof seatColor>[0] & Pick<SeatView, "name" | "h" | "feel">;
 
 /** Online: the seat's own colour and what it chose to wear; the host has the crown. (A rooms server from before 2026-12-21 gives no colours: then nobody has the same one here.) */
 export function castOnline(seats: Seat[], host: string | undefined, now = new Date()): Member[] {
@@ -38,6 +39,6 @@ export function castOnline(seats: Seat[], host: string | undefined, now = new Da
     const color = freeColor(taken, seatColor(s));
     taken.push(color);
     const hat = s.h && s.id !== host ? (WORN[s.h] ?? null) : (hats.get(s.id) ?? null);
-    return { id: s.id, name: s.name, color, hat };
+    return { id: s.id, name: s.name, color, hat, feel: s.feel };
   });
 }

@@ -62,8 +62,9 @@ export function count(e: "start" | "again" | "share", m: Mode, i = "trip") {
 }
 
 let started = false;
-/** A one-phone game begins. (One started at a table is counted there; one more of the same evening is an "again".) */
-export function countStart() {
-  if (!started) count("start", "one");
+/** A game begins on one phone, or in a room of friends. (One started at a table is counted there; one more of the
+ * same evening is an "again".) */
+export function countStart(m: Mode) {
+  if (!started) count("start", m);
   started = true;
 }

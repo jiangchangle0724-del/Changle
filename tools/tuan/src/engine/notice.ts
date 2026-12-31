@@ -5,6 +5,7 @@
 import { bookingWhen } from "./booking";
 import { amountIn } from "./label";
 import { dollars, MILLI } from "./money";
+import type { Paid, PayWay } from "./pay";
 import type { Pulse } from "./pulse";
 import type { VisitKind } from "./review";
 import { slotOf, slotText, dayWords } from "./slots";
@@ -85,6 +86,33 @@ export function bookingNotice(shop: string, one: { what: string; at: number; end
       "",
       `New booking at ${shop}: ${en}.`,
       ask ? "It waits for you to confirm: open the board from the link below." : "The place is held for them: open the board from the link below.",
+    ].join("\n"),
+  };
+}
+
+const WAYS: Record<PayWay, readonly [string, string]> = { cash: ["现金", "Cash"], etransfer: ["e-Transfer", "e-Transfer"], wechat: ["微信", "WeChat Pay"], alipay: ["支付宝", "Alipay"], card: ["刷卡", "Card"] };
+/**
+ * 收款方式改了 (T171): for everyone who runs the shop, whoever changed it. Money sent to somebody else's account doesn't come
+ * back, so a change nobody there made has to be seen the same hour. `by`: whose account changed it.
+ */
+export function paidNotice(shop: string, by: string, { pay, pays }: Paid): { subject: string; text: string } {
+  const shown = (n: 0 | 1): string[] => {
+    const ways = (pays?.ways ?? []).map((way) => WAYS[way][n] + (way === "etransfer" && pays?.email ? ` ${pays.email}` : ""));
+    return [ways.join(n ? ", " : "、"), clip(pay, 300)].filter(Boolean);
+  };
+  const none = (lines: string[], word: string) => (lines.length ? lines : [word]);
+  return {
+    subject: clip(`温村好物 收款方式改了 · How you're paid has changed · ${shop}`, SUBJECT_MAX),
+    text: [
+      `「${shop}」的收款方式刚才改了，是 ${by} 改的。顾客现在看到的是：`,
+      ...none(shown(0), "（没写怎么付款）"),
+      "",
+      "是你们自己改的，就不用管。不是的话，马上点下面的链接改回来，再去 changle.ca「我的」里退出其他手机，换掉邮箱的密码。",
+      "",
+      `How ${shop} is paid was changed just now, by ${by}. Buyers now see:`,
+      ...none(shown(1), "(nothing on how to pay)"),
+      "",
+      "If it was one of you, there's nothing to do. If not, change it back from the link below right away, then sign out your other phones on changle.ca (Me) and change your mailbox's password.",
     ].join("\n"),
   };
 }

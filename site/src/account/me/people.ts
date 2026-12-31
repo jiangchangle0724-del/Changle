@@ -4,7 +4,11 @@ import { api } from "../../lib/api";
 import { useAccount, useLive, type PublicUser } from "../AccountContext";
 
 export type FriendRow = PublicUser & { last: { from: string; body: string; at: number } | null; unread: number };
-export type Lists = { friends: FriendRow[]; incoming: PublicUser[]; outgoing: PublicUser[]; blocked: PublicUser[] };
+/** Asked by an address or a number: what's left of it to know it by. Whether anybody is there isn't known (worker/friendAsks.ts). */
+export type Waits = { id: string; said: string; at: number };
+/** `by`: they found you by your address or number */
+export type Asker = PublicUser & { by?: "email" | "phone" };
+export type Lists = { friends: FriendRow[]; incoming: Asker[]; outgoing: PublicUser[]; blocked: PublicUser[]; /** (none from a rooms server before Dec 26, 2026) */ asks?: Waits[] };
 export type Relation = "self" | "friends" | "sent" | "received" | "none" | "blocked";
 export type Found = PublicUser & { relation: Relation };
 /** someone who finished a game at your table lately: when, and how many times */

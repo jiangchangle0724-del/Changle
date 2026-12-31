@@ -30,6 +30,9 @@
 :is(.pd-card, .pd-pick).is-spicy {
   --c: var(--stop);
 }
+:is(.pd-card, .pd-pick).is-extreme {
+  --c: color-mix(in oklab, var(--stop) 78%, var(--gel-tangerine));
+}
 /* (全家版's: never on the same table as those above) */
 :is(.pd-card, .pd-pick).is-home {
   --c: var(--gel-pink);
@@ -113,6 +116,18 @@
     inset 0 0 0 1.5px color-mix(in oklab, var(--stop) 62%, transparent),
     inset 0 -4px 0 color-mix(in srgb, var(--stop) 30%, transparent);
 }
+/* 特辣: deep red all over, the light on the little devil */
+.pd-card.is-extreme {
+  --ink: var(--moon);
+  --mark: color-mix(in oklab, var(--gel-honey) 82%, var(--stop));
+  background:
+    radial-gradient(82% 68% at 80% 8%, color-mix(in oklab, var(--gel-tangerine) 34%, var(--stop)), transparent 72%),
+    linear-gradient(165deg, color-mix(in oklab, var(--stop) 62%, var(--night)), color-mix(in oklab, var(--stop) 46%, var(--night)) 52%, color-mix(in oklab, var(--stop) 30%, var(--night)));
+  box-shadow:
+    0 26px 50px -18px color-mix(in oklab, var(--stop) 78%, transparent),
+    inset 0 0 0 1.5px color-mix(in oklab, var(--stop) 88%, transparent),
+    inset 0 -4px 0 color-mix(in srgb, var(--night) 30%, transparent);
+}
 /* 小节目: the lights are down, but for the one on the star */
 .pd-card.is-show {
   --c: var(--gel-honey);
@@ -145,6 +160,10 @@
 .pd-card.is-show .pd-rays::before {
   background: repeating-conic-gradient(from 8deg at 64% 34%, color-mix(in srgb, var(--gel-honey) 80%, transparent) 0 7deg, transparent 7deg 18deg);
   opacity: 0.34;
+}
+.pd-card.is-extreme .pd-rays::before {
+  background: repeating-conic-gradient(from 8deg at 64% 34%, color-mix(in srgb, var(--gel-honey) 70%, transparent) 0 7deg, transparent 7deg 18deg);
+  opacity: 0.26;
 }
 .pd-card.is-spicy .pd-rays::before {
   background: repeating-conic-gradient(from 8deg at 64% 34%, color-mix(in srgb, var(--stop) 70%, transparent) 0 7deg, transparent 7deg 18deg);
@@ -194,6 +213,10 @@
 .pd-card.is-spicy .pd-cat {
   background: var(--stop);
   color: var(--night);
+}
+.pd-card.is-extreme .pd-cat {
+  background: var(--night);
+  color: var(--gel-honey);
 }
 .pd-card.is-show .pd-cat {
   background: var(--gel-honey);
@@ -297,6 +320,9 @@
 :is(.pd-card.is-spicy, .pd-card.is-show) .pd-other {
   color: var(--haze);
 }
+.pd-card.is-extreme .pd-other {
+  color: color-mix(in oklab, var(--moon) 86%, var(--stop));
+}
 /* 点名卡: the player it names, under a highlighter */
 .pd-who {
   padding: 0 0.12em;
@@ -306,6 +332,10 @@
 }
 .pd-card.is-spicy .pd-who {
   background: var(--stop);
+  color: var(--night);
+}
+.pd-card.is-extreme .pd-who {
+  background: var(--gel-honey);
   color: var(--night);
 }
 /* Chinese breaks between words, never inside one (words() marks where) */
@@ -535,12 +565,18 @@
   box-shadow: none;
   color: var(--night);
 }
+/* (the little devil is red itself: its tile is its card's deep red) */
+.pd-pick.is-extreme[aria-pressed="true"] {
+  background: linear-gradient(165deg, color-mix(in oklab, var(--stop) 60%, var(--night)), color-mix(in oklab, var(--stop) 40%, var(--night)));
+  box-shadow: inset 0 0 0 1.5px var(--stop);
+  color: var(--moon);
+}
 .pd-pick[aria-pressed="true"] img {
   opacity: 1;
   filter: none;
   scale: 1;
 }
-/* the eighth: not a 分类 to turn on, a card to write */
+/* the last: not a 分类 to turn on, a card to write */
 .pd-pick.is-write {
   position: relative;
   background: none;
@@ -553,6 +589,20 @@
   opacity: 1;
   filter: none;
   scale: 1;
+}
+/* (under two rows of four it has a row of its own) */
+.pd-cats:not(.is-family) > .pd-pick.is-write {
+  grid-column: 1 / -1;
+  grid-auto-flow: column;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 56px;
+  padding-block: var(--space-1);
+}
+.pd-cats:not(.is-family) > .pd-pick.is-write img {
+  width: 40px;
+  height: 40px;
 }
 .pd-pick em {
   position: absolute;

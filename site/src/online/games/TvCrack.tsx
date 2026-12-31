@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { JOKES } from "../../data/crack";
 import { holdBackground } from "../../lib/music";
 import { sfx } from "../../lib/sfx";
+import { FaceOf } from "../../party/crack/Faces";
 import type { Head } from "../../party/crack/Parts";
 import { PRIVATE, seconds } from "../../party/crack/say";
 import { pfft } from "../../party/crack/sound";
@@ -12,7 +13,6 @@ import { awards, LINE_MS, LINES, order } from "../../shared/crack/rules";
 import type { CrackView } from "../../shared/protocol";
 import { joinNames, RoundTag, TvShow, useConfetti, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
-import { SeatFace } from "../People";
 import { useRoom } from "../RoomContext";
 import "../../party/crack/crack.css";
 
@@ -89,8 +89,7 @@ function Floor({ v, sound }: { v: CrackView; sound: boolean }) {
           const gold = v.phase === "end" && winners.includes(p);
           return (
             <li key={p} data-state={fell ? "out" : "in"}>
-              <img src={`/art/v1/crack/${gold ? "stone" : fell || (v.phase === "end" && !gold) ? "burst" : v.review?.pid === p ? "strain" : "calm"}.webp`} alt="" width={330} height={330} draggable={false} />
-              <span className="ck-face"><SeatFace seat={seat} size={64} /></span>
+              <FaceOf who={{ id: p, name: seat.name, seat }} doing={v.phase === "ready" && !v.how[p] ? "off" : gold ? "stone" : fell || v.phase === "end" ? "burst" : v.review?.pid === p ? "strain" : "calm"} />
               <b>{seat.name}</b>
               <em>
                 {v.phase === "ready"

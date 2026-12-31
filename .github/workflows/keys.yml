@@ -1,0 +1,30 @@
+# Nothing shaped like a key goes into this public repository (site/scripts/keys.mjs): the lines a pull request adds,
+# whatever folder they're in. A few seconds; it reads only the script and the files that changed.
+name: keys
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keys-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  keys:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # (the merge GitHub makes of the change and main: what it adds is what isn't in its first parent)
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+          filter: blob:none
+          sparse-checkout: site/scripts
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: git diff --unified=0 --no-color --no-ext-diff HEAD^1 HEAD | node site/scripts/keys.mjs

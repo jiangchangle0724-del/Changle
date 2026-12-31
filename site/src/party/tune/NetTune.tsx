@@ -73,7 +73,7 @@ export function NetTune({ v, onLeave }: { v: TuneView; onLeave: () => void }) {
   const dj = v.mode === "dj";
   // (the DJ plays the songs, so the DJ isn't guessing)
   const playing = useMemo(() => players.filter((s) => !dj || s.id !== host), [players, dj, host]);
-  const seatKey = `${host}|${(room?.seats ?? []).map((s) => `${s.id}:${s.c}:${s.h}`).join()}`;
+  const seatKey = `${host}|${(room?.seats ?? []).map((s) => `${s.id}:${s.c}:${s.h}:${s.feel?.until ?? ""}`).join()}`;
   const looks = useMemo(() => looksOfSeats(room?.seats ?? [], host), [seatKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const song = useNetSong(v, true);
   const rec = v.ours ? REC.ours : recOf(v.mode, v.pool);

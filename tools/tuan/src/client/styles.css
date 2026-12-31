@@ -90,15 +90,15 @@ html {
   text-size-adjust: 100%;
 }
 /* Nothing but a field can be selected, pressing and holding brings up no menu, and a double tap
-   never zooms (as on changle.ca); two fingers still zoom. WeChat's own text-size setting is kept
-   from stretching the layout: the type sizes are rem, so the browser's setting still applies. */
+   never zooms (as on changle.ca); two fingers still zoom. Whoever has made the words bigger in WeChat
+   (设置 → 字体大小, 关怀模式) has them bigger here too (T161): WeChat writes it on the body, and nothing
+   here takes it back. Every font grows and nothing else does, so no box may count on a size of its words. */
 body {
   margin: 0;
   min-height: 100vh;
   min-height: 100dvh;
   font-size: var(--text-md);
   line-height: var(--leading);
-  -webkit-text-size-adjust: 100% !important;
   -webkit-tap-highlight-color: transparent;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
@@ -226,6 +226,15 @@ h1[tabindex="-1"]:focus {
   font-weight: 800;
   letter-spacing: -0.02em;
 }
+/* (its name on one line, whatever size the words are) */
+.bar-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bar:has(> .bar-hall) > .bar-brand {
+  min-width: 0;
+}
 /* the way back to changle.ca's front page: the house and its word */
 .bar-hall {
   display: inline-flex;
@@ -265,7 +274,8 @@ h1[tabindex="-1"]:focus {
 .mark-sea {
   stroke: var(--color-paper);
 }
-.bar-lang {
+.bar-lang,
+.bar-share {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -278,6 +288,13 @@ h1[tabindex="-1"]:focus {
   font-size: var(--text-sm);
   font-weight: 700;
   white-space: nowrap;
+}
+
+/* 分享 (ShareDoor.tsx): a round one, beside the language */
+.bar-share {
+  justify-content: center;
+  min-width: var(--tap);
+  margin-left: auto;
 }
 
 /* ---------- words ---------- */
@@ -486,6 +503,16 @@ button[aria-busy="true"]::after {
   border-radius: var(--r-pill);
   border: 2px solid currentColor;
   border-right-color: transparent;
+}
+/* (a round one has no padding to spare: it's in its picture's place) */
+:is(.icon-btn, .talk-send)[aria-busy="true"]::after {
+  inset: 0;
+  width: var(--space-4);
+  height: var(--space-4);
+  margin: auto;
+}
+:is(.icon-btn, .talk-send)[aria-busy="true"] svg {
+  visibility: hidden;
 }
 @media (prefers-reduced-motion: no-preference) {
   button[aria-busy="true"]::after {
@@ -712,6 +739,10 @@ html.has-sheet body {
 }
 .sheet-foot {
   padding: var(--space-3) var(--space-4) calc(var(--safe-bottom) + var(--space-4));
+}
+/* (what's wrong, said over its button) */
+.sheet-foot > p + .btn {
+  margin-top: var(--space-2);
 }
 @keyframes fade {
   from {
@@ -1067,7 +1098,7 @@ a.shop-name {
 }
 /* ("Tomorrow": a wider stub, and a size down) */
 .slip-day[data-long] {
-  font-size: var(--text-md);
+  font-size: var(--text-sm);
 }
 .slip:has(.slip-day[data-long]) {
   --slip-tear: 5.5rem;
@@ -1077,6 +1108,7 @@ a.shop-name {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: var(--leading-tight);
+  white-space: nowrap;
 }
 .slip-body {
   display: flex;
@@ -1368,9 +1400,9 @@ a.shop-name {
   align-items: center;
   justify-content: center;
   gap: 2px;
-  width: 3.25rem;
+  min-width: 3.25rem;
   height: 4rem;
-  padding-bottom: 6px;
+  padding: 0 6px 6px;
   border-radius: var(--r-field);
   background: var(--color-surface);
   color: var(--color-text-2);
@@ -1769,6 +1801,76 @@ a.shop-name {
   gap: var(--space-3);
 }
 /* the poster to send on (MyOffer.tsx): the one picture a long press may save or send, as WeChat does */
+/* 发给好友 (ToFriends.tsx): friends on changle.ca by their faces, in a row that slides; a tap sends it, and the face says so */
+.to-friends {
+  display: grid;
+  gap: var(--space-2);
+}
+.to-friends > h3 {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.to-friends > ul {
+  position: relative;
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  list-style: none;
+  scrollbar-width: none;
+}
+.to-friends button {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  width: 72px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.to-friends [data-how="going"] {
+  opacity: 0.6;
+}
+.to-friends-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--type-tool) 40%, var(--color-paper));
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+.to-friends-face > img {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--r-pill);
+  object-fit: cover;
+}
+.to-friends-face > svg {
+  position: absolute;
+  right: -4px;
+  bottom: -2px;
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  border-radius: var(--r-pill);
+  background: var(--color-success);
+  color: var(--color-paper);
+}
+.to-friends-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .poster-img {
   display: block;
   width: 100%;
@@ -1776,6 +1878,152 @@ a.shop-name {
   border-radius: var(--r-panel);
   box-shadow: var(--shadow-flat);
   -webkit-touch-callout: default;
+}
+/* …where it comes, once it's drawn: its place is there before it, in the shop's pale colour, and it's fed out of the top, as
+   a ticket out of a machine (ShareSheet.tsx, PosterView.tsx) */
+.drawn {
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  aspect-ratio: 3 / 4;
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--brand, var(--type-tool)) 18%, var(--color-paper));
+  overflow: hidden;
+}
+.drawn > p {
+  place-self: center;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  animation: drawing-wait calc(var(--dur-emphasis) * 3) ease-in-out infinite alternate;
+}
+@keyframes drawing-wait {
+  to {
+    opacity: 0.45;
+  }
+}
+.drawn > .poster-img {
+  box-shadow: none;
+  animation: fed-out calc(var(--dur-emphasis) * 1.4) var(--ease-out);
+}
+@keyframes fed-out {
+  from {
+    transform: translateY(-101%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drawn > p {
+    animation: none;
+  }
+  .drawn > .poster-img {
+    animation: fade var(--dur-enter) var(--ease-out);
+  }
+}
+/* what the picture is of (PosterView.tsx): all there is, or any one good */
+.pick-goods {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-3);
+  margin-inline: calc(var(--space-4) * -1);
+  padding: var(--space-1) var(--space-4);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.pick-good {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  gap: var(--space-2);
+  width: 4rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-2);
+  font: inherit;
+  font-size: var(--text-xs);
+}
+.pick-good[aria-pressed="true"] {
+  color: var(--color-text);
+  font-weight: 700;
+}
+.pick-pic {
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  font-size: var(--text-2xl);
+  overflow: hidden;
+  transition: transform var(--dur-press) var(--ease-out);
+}
+.pick-good[aria-pressed="true"] .pick-pic {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+.pick-good:active .pick-pic {
+  transform: scale(0.95);
+}
+.pick-pic > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* (all of them: a poster's four tiles) */
+.pick-all {
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-1);
+  padding: var(--space-3);
+}
+.pick-all > i {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--r-small);
+  background: var(--color-text);
+  opacity: 0.8;
+}
+.pick-name {
+  width: 100%;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pick-good:disabled {
+  opacity: 0.45;
+}
+.pick-good[aria-pressed="true"]:disabled {
+  opacity: 1;
+}
+/* 发朋友圈 (T181, Moments.tsx): its pictures as Moments lays them, three across, and four two by two */
+.nine {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nine[data-n="4"] {
+  grid-template-columns: repeat(2, 1fr);
+  width: 67%;
+}
+.nine > li {
+  aspect-ratio: 1;
+  border-radius: var(--r-small);
+  background: color-mix(in oklab, var(--brand) 18%, var(--color-paper));
+  overflow: hidden;
+}
+.nine img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  -webkit-touch-callout: default;
+  animation: fade var(--dur-enter) var(--ease-out);
 }
 .xhs-label {
   display: flex;
@@ -2022,6 +2270,73 @@ a.shop-name {
   box-shadow: inset 0 0 0 2px var(--press);
   color: var(--color-text);
 }
+/* 照上次的来一份 (T187): the last order here over its goods, all of it one tap from the cart */
+.last-time {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-tile);
+  background: color-mix(in oklab, var(--brand, var(--type-tool)) 16%, var(--color-paper));
+  color: var(--color-text);
+  text-align: start;
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.last-time:active {
+  transform: scale(0.985);
+}
+.last-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.last-pics {
+  display: flex;
+  flex-shrink: 0;
+}
+.last-pics img {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-pill);
+  outline: 2px solid var(--color-paper);
+  object-fit: cover;
+}
+.last-pics img + img {
+  margin-inline-start: calc(var(--space-4) * -1);
+}
+.last-what {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.last-names {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.last-sum {
+  font-weight: 700;
+}
+.last-put {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: var(--r-pill);
+  background: var(--press);
+  color: var(--on-press);
+}
+.last-time[data-done] .last-put {
+  background: var(--color-success);
+  color: var(--night);
+}
 /* 到货告诉我 (T126): where the + was on what's sold out, a quiet bell; asked for, a tick in ink */
 .add.add-wait {
   min-width: var(--tap);
@@ -2050,6 +2365,7 @@ a.shop-name {
 }
 .step {
   display: grid;
+  flex-shrink: 0;
   place-items: center;
   width: var(--tap-crowded);
   height: var(--tap-crowded);
@@ -2483,6 +2799,25 @@ html[data-merchant] .rates button.tab[aria-pressed="true"]::before {
 .cust-pick input:checked + .tick svg {
   opacity: 1;
   transform: none;
+}
+/* …and one that isn't this person's to tick (权限, T173): as it is, and grey */
+.choice-tick:has(input:disabled),
+html[data-merchant] .choice-tick:has(input:disabled) {
+  background: none;
+  box-shadow: none;
+  color: var(--color-text-2);
+  cursor: default;
+  transform: none;
+}
+html[data-merchant] .choice-tick:has(input:disabled)::before {
+  opacity: 0;
+}
+.choice-tick input:disabled + .tick {
+  border-color: var(--color-line);
+}
+.choice-tick input:disabled:checked + .tick {
+  border-color: var(--color-text-3);
+  background: var(--color-text-3);
 }
 .choice-tick:has(input:focus-visible),
 .cust-pick:has(input:focus-visible) {
@@ -3454,7 +3789,6 @@ button.choice .choice-what {
 }
 .receipt-head .stage-title,
 .receipt-head .stage-line,
-.order-copied,
 .review-saved {
   animation: fade var(--dur-enter) var(--ease-out);
 }
@@ -4155,6 +4489,14 @@ button.choice .choice-what {
   object-fit: cover;
   background: var(--color-surface);
 }
+/* 套餐's photo, just made of what's in it (T182) */
+.meal-photo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
 .photo-empty {
   display: grid;
   place-items: center;
@@ -4180,6 +4522,109 @@ button.choice .choice-what {
   pointer-events: none;
 }
 .photo-pick:has(input:focus-visible) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+/* 帮你提亮 (T178, PhotoLight.tsx): what was done to a dark one, and the way back */
+.photo-lit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.photo-lit svg {
+  color: var(--gel-ink);
+}
+/* 调照片 (T178, Retouch.tsx): the picture in its square; held, lines at its thirds to set it by */
+.retouch {
+  position: relative;
+  width: min(100%, 46vh);
+  margin-inline: auto;
+}
+.retouch canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  cursor: grab;
+  touch-action: none;
+}
+.retouch canvas[data-held] {
+  cursor: grabbing;
+}
+.retouch-thirds {
+  --thirds: transparent 33.2%, color-mix(in oklab, var(--color-paper) 80%, transparent) 33.2% 33.5%, transparent 33.5% 66.5%, color-mix(in oklab, var(--color-paper) 80%, transparent) 66.5% 66.8%, transparent 66.8%;
+  position: absolute;
+  inset: 0;
+  border-radius: var(--r-panel);
+  background: linear-gradient(var(--thirds)), linear-gradient(to right, var(--thirds));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+.retouch canvas[data-held] + .retouch-thirds {
+  opacity: 1;
+}
+.retouch-turn {
+  position: absolute;
+  right: var(--space-2);
+  bottom: var(--space-2);
+  background: color-mix(in oklab, var(--color-paper) 88%, transparent);
+  box-shadow: var(--shadow-float);
+}
+/* a slider: what's on its left is had */
+.slide {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+}
+.slide input {
+  --rail: linear-gradient(to right, var(--press) var(--at), var(--color-line) var(--at));
+  width: 100%;
+  min-height: var(--tap-crowded);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.slide input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--rail);
+}
+.slide input::-webkit-slider-thumb {
+  width: 28px;
+  height: 28px;
+  margin-top: -11px;
+  border: 5px solid var(--color-sheet);
+  border-radius: var(--r-pill);
+  background: var(--press);
+  box-shadow: var(--shadow-float);
+  -webkit-appearance: none;
+}
+.slide input::-moz-range-track {
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: var(--rail);
+}
+.slide input::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 5px solid var(--color-sheet);
+  border-radius: var(--r-pill);
+  background: var(--press);
+  box-shadow: var(--shadow-float);
+}
+.slide input:focus-visible {
+  border-radius: var(--r-pill);
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
@@ -4590,7 +5035,8 @@ button.choice .choice-what {
   z-index: 2;
 }
 .page-cover .bar-brand,
-.page-cover .bar-lang {
+.page-cover .bar-lang,
+.page-cover .bar-share {
   padding: 0 var(--space-3);
   border-radius: var(--r-pill);
   background: color-mix(in oklab, var(--night) 62%, transparent);
@@ -4668,6 +5114,8 @@ button.choice .choice-what {
 }
 .tabs-line .tab,
 .tabs-line .tab[aria-current="true"] {
+  /* (a part named in one word, 汤, is as wide as a finger) */
+  min-width: var(--tap);
   min-height: var(--tap-crowded);
   padding: 0 var(--space-3);
   border-radius: 0;
@@ -4679,6 +5127,58 @@ button.choice .choice-what {
 }
 .tabs-line .tab[aria-current="true"] {
   color: var(--color-text);
+}
+/* 哪天要 (T159, Days.tsx), first in the row of a menu's parts: the day picked, and the rest of them behind it. The parts go by under it */
+.tabs-line:has(> .day-pick) {
+  padding-left: 0;
+}
+.day-pick {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  min-height: var(--tap-crowded);
+  padding: 0 var(--space-1) 0 var(--side);
+  background: var(--color-bg);
+}
+/* (the names fade as they go under it; the line under the lit one doesn't) */
+.day-pick::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: var(--space-1);
+  left: 100%;
+  width: var(--space-3);
+  background: linear-gradient(to right, var(--color-bg), transparent);
+  pointer-events: none;
+}
+.day-pick-in {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 6px var(--space-3);
+  border-radius: var(--r-pill);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-flat);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    background-color var(--dur-exit) var(--ease-out),
+    color var(--dur-exit) var(--ease-out);
+}
+.day-pick:active .day-pick-in {
+  transform: scale(0.96);
+}
+.day-pick[aria-pressed="true"] .day-pick-in {
+  background: var(--press);
+  box-shadow: none;
+  color: var(--on-press);
 }
 .tab-ink {
   --ink-x: 0;
@@ -4955,6 +5455,11 @@ button.choice .choice-what {
   max-height: 52vh;
   border-radius: 0;
   background: none;
+}
+/* (one only some may see is there to be read, a phone's own screenshot too: whole, and as tall as there's room for) */
+.look-frame .look-whole {
+  max-height: 68vh;
+  aspect-ratio: auto;
 }
 /* a good with more pictures: a row to swipe through, one at a time, edge to edge as one picture is,
    which one of how many on its corner */
@@ -5489,6 +5994,34 @@ button.choice .choice-what {
 .bulk-row:last-child {
   border-bottom: 0;
 }
+/* the name, and what it was before all of them went up or down together (T194) */
+.bulk-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+}
+.bulk-head .hint {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.bulk-raise {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: var(--space-3) 0 0;
+  padding: 0 0 var(--space-4);
+  border: 0;
+  border-bottom: 1px solid var(--color-line-soft);
+}
+.bulk-raise .seg-btn {
+  font-variant-numeric: tabular-nums;
+}
+.bulk-raise .hint {
+  margin: 0;
+}
 .bulk-fields {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -5691,6 +6224,14 @@ button.choice .choice-what {
   background-repeat: no-repeat;
   text-overflow: ellipsis;
 }
+/* what's said of it, as far as two lines of it */
+.paste-said {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
 .paste-had {
   color: var(--gel-ink);
   font-size: var(--text-sm);
@@ -5765,12 +6306,19 @@ button.choice .choice-what {
   cursor: pointer;
 }
 .paste-left ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
   margin: var(--space-2) 0 0;
   padding: 0;
   list-style: none;
   color: var(--color-text-2);
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
+}
+.paste-left ul + p {
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
 }
 /* on the merchant's home, under a shop's tiles: the way to its reviews, its stars on the right; and to 商家发券 */
 .how-chip .rating {
@@ -6032,6 +6580,9 @@ button.choice .choice-what {
    the page, which leaves room for it under its last words */
 .page-tabs {
   padding-bottom: calc(var(--tap-crowded) + var(--safe-bottom) + var(--space-8));
+}
+.page-tabs .toast-wrap {
+  bottom: calc(var(--tap-crowded) + var(--safe-bottom) + var(--space-6));
 }
 .tabbar {
   position: fixed;
@@ -7352,6 +7903,10 @@ button.choice .choice-what {
   grid-auto-flow: column;
   grid-auto-columns: calc((100% - var(--space-3) * 2) / 2.3);
 }
+/* 最近看过 (T177), on 我的: smaller, three in sight */
+.goods-seen {
+  grid-auto-columns: 7.5rem;
+}
 .stores-row {
   flex-direction: row;
   gap: var(--space-3);
@@ -7472,6 +8027,25 @@ button.choice .choice-what {
   font-size: var(--text-xs);
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+/* (推广, 示例 beside it: the name is what gets shorter) */
+.good-shop-said {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.good-shop-said > :first-child {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.good-aside {
+  flex-shrink: 0;
+  padding: 0 6px;
+  border: 1px solid var(--type-tool);
+  border-radius: var(--r-pill);
+  color: var(--color-text);
+  font-weight: 700;
 }
 .goods-also > li:nth-child(2) { --at: 1; }
 .goods-also > li:nth-child(3) { --at: 2; }
@@ -7594,23 +8168,20 @@ button.choice .choice-what {
 .good-tag-sale {
   top: var(--space-2);
   bottom: auto;
+  overflow: hidden;
+  max-width: calc(100% - var(--space-4));
   background: var(--stop);
   color: var(--color-on-danger);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-/* what's said of a tile in 为你推荐 (Top.tsx): a best seller's place on a medal and how many bought it; 推广 and 示例, small, at
-   the picture's other end, over the + (T130) */
+/* what's said of a tile in 为你推荐 (Top.tsx): a best seller's place on a medal and how many bought it */
 .good-tag-said {
   background: var(--color-paper);
   color: var(--color-text);
 }
-.good-tag-far {
-  top: var(--space-2);
-  right: var(--space-2);
-  bottom: auto;
-  left: auto;
-}
 /* (− 1 + stands along the picture's foot: nothing looks out from behind it) */
-.good-cell:has(.stepper) .good-tag-said:not(.good-tag-far) {
+.good-cell:has(.stepper) .good-tag-said {
   display: none;
 }
 .medal-place {
@@ -7639,6 +8210,7 @@ button.choice .choice-what {
 .good:has(.medal-place) :is(.good-tag-sale, .good-note) {
   right: var(--space-2);
   left: auto;
+  max-width: calc(100% - var(--space-4) - var(--space-8) - var(--space-1));
 }
 /* (the row's last tile: the way there for a merchant) */
 .good-yours .good-pic {
@@ -8480,7 +9052,8 @@ html:has(.page-grouped) {
 /* a page of its own that only goes back and has a name (checkout): its name in the middle, as a phone's are */
 .page-grouped .bar:has(.bar-back):has(.bar-brand) {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  /* (as wide as what's in them at least: at large text sizes the name moves over, not under the button) */
+  grid-template-columns: minmax(min-content, 1fr) auto minmax(min-content, 1fr);
 }
 .page-grouped .bar:has(.bar-back):has(.bar-brand) .bar-brand {
   grid-column: 2;
@@ -10396,6 +10969,30 @@ html[data-step="back"]::view-transition-new(apply-step) {
   font-size: var(--text-lg);
   font-variant-numeric: tabular-nums;
 }
+/* 代收的税和小费 (T195): as many as were charged, then a quarter a line */
+.rep-taxes {
+  grid-template-columns: repeat(auto-fit, minmax(min-content, 1fr));
+  padding-top: 0;
+  border-top: 0;
+}
+.rep-quarters {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rep-quarters li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--color-line-soft);
+  font-variant-numeric: tabular-nums;
+}
+.rep-quarters .hint {
+  font-weight: 500;
+}
 /* the hours of the day people come in (T86): a bar each, the busiest three lit */
 .rep-hours {
   display: flex;
@@ -10741,6 +11338,14 @@ html[data-step="back"]::view-transition-new(apply-step) {
   font-weight: 800;
   line-height: 1;
 }
+.try-pic img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
 .try-plus {
   position: absolute;
   inset-inline-end: var(--space-2);
@@ -10819,6 +11424,42 @@ html[data-step="back"]::view-transition-new(apply-step) {
   text-align: center;
   text-wrap: balance;
 }
+/* a post it made: whose it is, what they say, and its nine pictures, as a friend sees them */
+.sell-post {
+  display: grid;
+  grid-template-columns: var(--tap) minmax(0, 1fr);
+  gap: var(--space-3);
+  align-self: center;
+  width: min(100%, 420px);
+  margin: 0;
+  padding: var(--space-4);
+  border-radius: var(--r-tile);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-float);
+}
+.sell-post-who {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: var(--r-field);
+  background: var(--press);
+  color: var(--on-press);
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+.sell-post figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.sell-post img {
+  grid-column: 1 / -1;
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--r-small);
+}
 /* the three steps, a line joining each number to the next */
 .sell-steps {
   display: flex;
@@ -10888,6 +11529,25 @@ html[data-step="back"]::view-transition-new(apply-step) {
 }
 .sell-gets li:last-child {
   border-bottom: 0;
+}
+.sell-more {
+  text-align: center;
+}
+.sell-more .sell-gets {
+  margin-top: var(--space-3);
+  text-align: start;
+}
+.sell-more summary {
+  list-style: none;
+}
+.sell-more summary::-webkit-details-marker {
+  display: none;
+}
+.sell-more summary svg {
+  transform: rotate(90deg);
+}
+.sell-more[open] summary {
+  display: none;
 }
 .sell-ico {
   display: grid;
@@ -10991,6 +11651,27 @@ html[data-step="back"]::view-transition-new(apply-step) {
   }
 }
 
+/* 发给开店的朋友 (T180, SellShare.tsx): who it's for, and the picture to send them */
+.sell-friend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-6);
+  border-radius: var(--r-tile);
+  background: color-mix(in oklab, var(--type-tool) 16%, var(--color-paper));
+}
+.sell-friend > div {
+  flex: 1 1 11rem;
+}
+.sell-friend h2 {
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+.sell-friend p {
+  color: var(--color-text-2);
+}
 /* from the 开店 page to the halls' (T94) */
 .sell-hall {
   display: flex;
@@ -12778,7 +13459,7 @@ article[data-decided] {
 .book-long .stepper {
   flex: 0 0 auto;
   justify-content: space-between;
-  width: 11.5rem;
+  min-width: 11.5rem;
 }
 .book-long .step {
   width: var(--tap-crowded);
@@ -12789,7 +13470,7 @@ article[data-decided] {
 }
 @media (max-width: 359px) {
   .book-long .stepper {
-    width: 10.25rem;
+    min-width: 10.25rem;
   }
 }
 .book-part {
@@ -12936,7 +13617,15 @@ article[data-decided] {
 .book-acts[data-n="3"] {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.book-acts[data-n="3"] > .btn {
+/* (the bell among them looks as they do; on, it's as any that's on) */
+.book-acts > .ding {
+  justify-content: center;
+  font-size: var(--text-md);
+}
+.book-acts > .ding[aria-pressed="false"] {
+  color: var(--color-text);
+}
+.book-acts[data-n="3"] > :is(.btn, .ding) {
   flex-direction: column;
   justify-content: flex-start;
   gap: var(--space-1);
@@ -13681,6 +14370,16 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
 .talk-mine .review-photos {
   justify-content: flex-end;
 }
+/* (a picture in a message is there to be read: large when it comes alone) */
+.talk .review-photo {
+  width: 6rem;
+  height: 6rem;
+  border-radius: var(--r-field);
+}
+.talk li:only-child > .review-photo {
+  width: 9rem;
+  height: 9rem;
+}
 .talk-words {
   margin: 0;
   padding: var(--space-2) var(--space-4);
@@ -13763,7 +14462,7 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
   color: var(--on-press);
   transition: opacity var(--dur-exit) var(--ease-out);
 }
-.talk-send:disabled {
+.talk-send:disabled:not([aria-busy="true"]) {
   opacity: 0.35;
 }
 /* 订单留言 (T144, OrderTalk.tsx): the room of its sheet, as tall whatever's in it, so nothing moves as it's read; the newest by the field */
@@ -16020,6 +16719,15 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
 .wb-list-words strong:first-child {
   line-height: 1.35;
 }
+/* 推广战报 (T183): the numbers of a day */
+.promo-numbers {
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+/* (words that stay together: they go to the next line whole. A box of its own: kept on a line by nowrap, Safari lets them out by a pixel or two) */
+.whole {
+  display: inline-block;
+}
 .wb-list:active,
 .wb-row:active,
 .wb-pick:active,
@@ -16132,6 +16840,19 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
 }
 .wb-row > svg:last-child {
   color: var(--color-text-3);
+}
+/* 等你回的 (T159, Waits.tsx): the lines where somebody waits for the shop's word */
+.wb-row[data-hot] {
+  font-weight: 800;
+}
+.wb-row[data-hot] > svg:first-child {
+  color: var(--gel-ink);
+}
+.wb-row small {
+  display: block;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
 }
 .wb-row-low {
   color: var(--gel-ink);
@@ -16416,10 +17137,13 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
 .wb-ranked li > :first-child {
   flex: 1 1 0;
 }
+/* (one width for them all, so the names line up) */
 .wb-ranked li::before {
   content: counter(rank);
+  width: 1ch;
   color: var(--color-text-2);
   font-weight: 800;
+  text-align: center;
 }
 
 /* what came in: ink, a bar a day, today's lit */
@@ -16588,7 +17312,7 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
 .wb-way .hint {
   color: color-mix(in oklab, var(--night) 72%, var(--color-paper));
 }
-/* (推上首页: across both, its words beside its picture) */
+/* (推广商品: across both, its words beside its picture) */
 .wb-way-wide {
   grid-column: 1 / -1;
   flex-direction: row;
@@ -16604,7 +17328,7 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
   display: grid;
   gap: 2px;
 }
-/* 推上首页 (MyTop.tsx): the goods to pick from, three across, and what the shop has there */
+/* 推广商品 (MyTop.tsx): the goods to pick from, three across, and what the shop has there */
 .up-goods {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(5.75rem, 1fr));
@@ -16641,6 +17365,13 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
   font-weight: 700;
   line-height: 1.35;
   overflow-wrap: anywhere;
+}
+/* (the group buy it's in, on one line) */
+.up-from {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-xs);
 }
 .slot-day .up-left {
   font-size: var(--text-xs);
@@ -17179,6 +17910,7 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
   flex: 1 1 auto;
   color: var(--color-text-2);
   font-size: var(--text-sm);
+  white-space: nowrap;
 }
 .wb-order-due {
   flex-shrink: 0;
@@ -17923,16 +18655,45 @@ div:has(> .gift-stage) + .gift-hint {
   flex-direction: column;
   gap: var(--space-4);
 }
-/* …at checkout: the row that says it's one, and what's said of it */
-.gift-ask {
+/* …at checkout: the button that says it's one, on the ticket's head (T159), and what's said of it */
+.gift-pick {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  min-height: var(--tap);
+  margin-right: calc(var(--space-1) * -1);
+  cursor: pointer;
+}
+.gift-pick input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.gift-pick-in {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  min-height: 72px;
-  margin: 0 var(--space-4);
-  padding: var(--space-3) 0;
-  border-bottom: 2px dashed var(--color-line);
-  cursor: pointer;
+  gap: 6px;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-paper) 84%, var(--brand));
+  color: var(--night);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-exit) var(--ease-out),
+    color var(--dur-exit) var(--ease-out);
+}
+.gift-pick:has(input:checked) .gift-pick-in {
+  background: var(--press);
+  color: var(--on-press);
+}
+.gift-pick:has(input:focus-visible) .gift-pick-in {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
 .gift-ask-mark {
   display: grid;
@@ -17943,9 +18704,6 @@ div:has(> .gift-stage) + .gift-hint {
   border-radius: var(--r-pill);
   background: color-mix(in oklab, var(--gel-rose) 34%, var(--color-paper));
   color: color-mix(in oklab, var(--gel-pink) 58%, var(--night));
-}
-.gift-ask .choice-what {
-  flex: 1;
 }
 /* …on the shop's card of the order, and on its list */
 .gift-order {
@@ -17984,9 +18742,6 @@ div:has(> .gift-stage) + .gift-hint {
   flex: 1;
   min-width: 0;
 }
-.gift-ask .tick {
-  order: 1;
-}
 .gift-head {
   display: flex;
   align-items: center;
@@ -18005,6 +18760,362 @@ div:has(> .gift-stage) + .gift-hint {
 }
 .gift-lines::-webkit-scrollbar {
   display: none;
+}
+
+/* ---------- 一起点 (T169, Party.tsx): everybody at one table ---------- */
+.party-page {
+  --gel: var(--brand);
+}
+.party-hero {
+  padding-bottom: var(--space-4);
+}
+.party-hero h1 {
+  font-size: var(--text-2xl);
+  overflow-wrap: anywhere;
+}
+/* the table: a tray in its shop's color, a plate for each */
+.party-table {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-4) var(--space-2);
+  margin: var(--space-4) 0 0;
+  padding: var(--space-6) var(--space-3) var(--space-4);
+  border-radius: var(--r-sheet);
+  outline: 2px solid color-mix(in oklab, var(--brand) 34%, var(--color-paper));
+  outline-offset: calc(var(--space-2) * -1);
+  background: color-mix(in oklab, var(--brand) 20%, var(--color-paper));
+  list-style: none;
+}
+.party-seat {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-2);
+  width: 4.6rem;
+  min-width: 0;
+}
+.party-plate {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: var(--r-pill);
+  background: var(--color-paper);
+  color: var(--color-text-2);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 800;
+  box-shadow: var(--shadow-float);
+}
+.party-plate > img {
+  width: 60px;
+  height: 60px;
+  border-radius: var(--r-pill);
+  object-fit: cover;
+}
+.party-plate[data-empty] {
+  background: color-mix(in oklab, var(--color-paper) 60%, transparent);
+  box-shadow: none;
+}
+/* (the free place: a tap calls somebody to it) */
+.party-plate-free {
+  padding: 0;
+  border: 2px dashed color-mix(in oklab, var(--brand) 60%, var(--night));
+  background: transparent;
+  color: color-mix(in oklab, var(--brand) 40%, var(--night));
+  box-shadow: none;
+}
+.party-face {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-pill);
+  background: var(--brand);
+  color: var(--on-brand);
+  font-family: var(--font-text);
+  font-size: var(--text-sm);
+  font-weight: 800;
+}
+.party-plate > .party-face {
+  position: absolute;
+  right: calc(var(--space-1) * -1);
+  bottom: calc(var(--space-1) * -1);
+  outline: 2px solid var(--color-paper);
+}
+.party-more {
+  position: absolute;
+  top: calc(var(--space-1) * -1);
+  left: calc(var(--space-1) * -1);
+  min-width: 24px;
+  padding: 2px var(--space-1);
+  border-radius: var(--r-pill);
+  background: var(--color-text);
+  color: var(--color-paper);
+  font-family: var(--font-text);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+.party-who {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.party-table[data-many] {
+  gap: var(--space-3) var(--space-1);
+}
+.party-table[data-many] .party-seat {
+  width: 3.9rem;
+}
+.party-table[data-many] .party-plate {
+  width: 56px;
+  height: 56px;
+  font-size: var(--text-lg);
+}
+.party-table[data-many] .party-plate > img {
+  width: 46px;
+  height: 46px;
+}
+.party-table[data-many] .party-plate > .party-face {
+  width: 24px;
+  height: 24px;
+  font-size: var(--text-xs);
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* (somebody sits down: their plate is put on the table) */
+  .party-seat {
+    animation: party-sit var(--dur-emphasis) var(--ease-pop) backwards;
+  }
+  .party-seat:nth-child(2) {
+    animation-delay: calc(var(--dur-exit) / 2);
+  }
+  .party-seat:nth-child(3) {
+    animation-delay: var(--dur-exit);
+  }
+  .party-seat:nth-child(n + 4) {
+    animation-delay: var(--dur-enter);
+  }
+}
+@keyframes party-sit {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--space-6) * -1)) scale(0.7);
+  }
+}
+.party-lead {
+  margin: 0;
+  color: var(--color-text-2);
+}
+.party-page > .party-trouble {
+  margin: 0;
+}
+/* who picked what, one under another */
+.party-parts {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.party-parts > li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4) 0;
+}
+.party-parts > li + li {
+  border-top: 1px solid var(--color-line-soft);
+}
+.party-parts > li:first-child {
+  padding-top: var(--space-1);
+}
+.party-part-top,
+.party-bill summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap);
+}
+.party-name {
+  flex: 1 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--space-2);
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.party-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-3);
+}
+.party-end {
+  min-height: var(--tap);
+}
+/* picking one's own: whose order it goes into */
+.party-into {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-field);
+  background: color-mix(in oklab, var(--brand) 16%, var(--color-paper));
+  color: var(--color-text);
+}
+/* starting one: how it goes, in three lines */
+.party-how {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 var(--space-6);
+  padding: 0;
+  list-style: none;
+}
+.party-how > li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+.party-step {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--space-12);
+  height: var(--space-12);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--brand) 24%, var(--color-paper));
+  color: color-mix(in oklab, var(--brand) 30%, var(--night));
+}
+/* ordered: what one owes whoever paid */
+.party-owe {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-4);
+  text-align: center;
+}
+.party-owe > strong {
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  letter-spacing: -0.03em;
+  line-height: var(--leading-tight);
+}
+.party-owe small {
+  font-family: var(--font-text);
+  font-size: var(--text-md);
+  letter-spacing: 0;
+}
+.party-place {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+}
+.party-place .hint {
+  display: block;
+}
+.party-place > svg {
+  flex: none;
+  margin-top: 0.3em;
+}
+.party-bill > li {
+  flex-flow: row wrap;
+  align-items: flex-start;
+}
+/* (where a name and its button haven't room for each other, the button goes under) */
+.party-bill details {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.party-bill summary {
+  cursor: pointer;
+  list-style: none;
+}
+.party-bill summary::-webkit-details-marker {
+  display: none;
+}
+.party-bill summary > svg {
+  flex: none;
+  margin-left: calc(var(--space-2) * -1);
+  color: var(--color-text-2);
+  transition: transform var(--dur-enter) var(--ease-out);
+}
+.party-bill details[open] > summary > svg {
+  transform: rotate(180deg);
+}
+.party-bill details > .sum-lines {
+  margin-top: var(--space-2);
+}
+/* …and for whoever did: whose money they have */
+.party-got {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--r-pill);
+  background: var(--color-paper);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.party-got[aria-pressed="true"] {
+  border-color: transparent;
+  background: color-mix(in oklab, var(--color-success) 24%, var(--color-paper));
+  color: var(--success-ink);
+}
+/* the way into one, from a cart, and from the order it became */
+.together {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--r-field);
+  background: color-mix(in oklab, var(--type-tool) 14%, var(--color-paper));
+  color: var(--color-text);
+  text-decoration: none;
+}
+.together-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--type-tool) 40%, var(--color-paper));
+  color: var(--gel-ink);
+}
+.together-words {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.together-order {
+  border-radius: var(--r-panel);
+}
+/* …and on its shop's card of that order: whose bag each thing goes in */
+.bags-order {
+  background: color-mix(in oklab, var(--type-tool) 18%, var(--color-paper));
 }
 
 /* ---------- a buyer's pages on a computer (T99) ----------
@@ -18099,7 +19210,8 @@ div:has(> .gift-stage) + .gift-hint {
     color: var(--color-text);
     font-size: var(--text-lg);
   }
-  .page-room > .bar .bar-lang {
+  .page-room > .bar .bar-lang,
+  .page-room > .bar .bar-share {
     background: var(--color-surface);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -18139,6 +19251,9 @@ div:has(> .gift-stage) + .gift-hint {
   .page-room.page-tabs {
     padding-bottom: var(--space-12);
   }
+  .page-room.page-tabs .toast-wrap {
+    bottom: var(--space-8);
+  }
   .page-room > .tabbar,
   .page-room > .mini {
     display: none;
@@ -18147,6 +19262,9 @@ div:has(> .gift-stage) + .gift-hint {
     top: var(--head);
     margin: 0;
     padding: 0;
+  }
+  .page-room .day-pick {
+    padding-left: 0;
   }
 
   /* home */
@@ -18318,6 +19436,10 @@ div:has(> .gift-stage) + .gift-hint {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
     gap: var(--space-8) var(--space-4);
+  }
+  /* (类似商品: six, in even rows) */
+  .page-room .goods.goods-near {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .page-room .stores:not(.stores-row) {
     display: grid;
@@ -18532,6 +19654,13 @@ div:has(> .gift-stage) + .gift-hint {
   .page-room.sell:not(.hall) > .sell-hero + .sell-block {
     grid-column: 2;
   }
+  /* (the film, and the post it ends with beside it) */
+  .page-room.sell:not(.hall) > .sell-hero + .sell-block + .sell-block {
+    grid-column: 1;
+  }
+  .page-room.sell:not(.hall) > .sell-hero + .sell-block + .sell-block + .sell-block {
+    grid-column: 2;
+  }
   .page-room .sell-steps {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -18643,9 +19772,6 @@ div:has(> .gift-stage) + .gift-hint {
   .page-form > .checkout-ticket > .checkout-part {
     padding: var(--space-6) var(--space-8);
   }
-  .page-form > .checkout-ticket > .gift-ask {
-    padding: var(--space-3) var(--space-8);
-  }
   .page-form > .checkout-ticket > .ticket-head {
     margin-top: var(--space-2);
   }
@@ -18716,6 +19842,9 @@ div:has(> .gift-stage) + .gift-hint {
   }
   .page-room .goods-row:has(> :nth-child(5)) {
     grid-auto-columns: calc((100% - var(--space-4) * 4) / 5);
+  }
+  .page-room .goods.goods-near {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
   /* (three or fewer: the words beside the picture) */
   .page-room .goods-row:not(:has(> :nth-child(4))) {

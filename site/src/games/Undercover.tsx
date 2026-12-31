@@ -763,7 +763,24 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
           <Hints tips={hintsOf(speaker)} lang={lang} />
         </Say>
       );
-    if (phase === "talk") return <Say k={`open-${round}`} over={forgot} head={zh ? "都说完了，谁最可疑？" : "That's everyone. Who sounds off?"} sub={zh ? "随便聊，差不多了就一起指" : "Talk it over, then point together"} />;
+    if (phase === "talk")
+      return (
+        <Say
+          k={`open-${round}`}
+          over={forgot}
+          head={zh ? "都说完了，谁最可疑？" : "That's everyone. Who sounds off?"}
+          sub={
+            // (快局: how many go, and how many of them have to be right, before anybody points)
+            together > 1
+              ? zh
+                ? `每人指一个，被指最多的\u00a0${together}\u00a0个一起逮捕。抓对 ${toCatch(sideIn)} 个，平民就赢`
+                : `Everyone points at one person. The top ${together} are arrested: get ${toCatch(sideIn)} right and the civilians win`
+              : zh
+                ? "随便聊，差不多了就一起指"
+                : "Talk it over, then point together"
+          }
+        />
+      );
     if (phase === "vote" && together > 1) {
       const more = together - suspects.length;
       return more > 0 ? (

@@ -64,7 +64,7 @@ export default function TvTune({ v, sound }: TvViewProps<TuneView>) {
   useEffect(() => (sound ? holdBackground() : undefined), [sound]);
 
   // everyone in the colour and the hat they have on the phones (the DJ plays the songs, so isn't guessing)
-  const seatKey = `${host}|${dj}|${seats.map((s) => `${s.id}:${s.c}:${s.h}:${s.on}:${s.watch}:${s.name}`).join()}`;
+  const seatKey = `${host}|${dj}|${seats.map((s) => `${s.id}:${s.c}:${s.h}:${s.on}:${s.watch}:${s.name}:${s.feel?.until ?? ""}`).join()}`;
   const looks = useMemo(() => looksOfSeats(seats, host), [seatKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useFigures(looks);
   const floor = useMemo(() => seats.filter((s) => players.some((p) => p.id === s.id) && (!dj || ready || s.id !== host)), [seatKey, ready]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -363,8 +363,21 @@
 .uc-arm {
   transition: filter 200ms ease-out;
 }
-.uc-p[data-dim] :is(.uc-hat, .uc-arm) {
+.uc-p[data-dim] :is(.uc-hat, .uc-arm, .uc-felt) {
   filter: brightness(0.6) saturate(0.85);
+}
+/* the mood they have put on, in the lobby's pictures (online/table/Felt.tsx): the same body, so in its place */
+.uc-felt {
+  position: absolute;
+  top: calc(var(--u) * -1.8684);
+  left: calc(var(--u) * -1.0751);
+  width: calc(var(--u) * 2.1502);
+  max-width: none;
+  height: calc(var(--u) * 2.1502);
+}
+.uc-p[data-felt-face] .uc-face > :not(.uc-night),
+.uc-stage[data-light="off"] .uc-felt.felt-face {
+  opacity: 0;
 }
 .uc-body {
   width: calc(var(--u) * 1.62);

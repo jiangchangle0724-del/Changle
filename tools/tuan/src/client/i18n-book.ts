@@ -341,6 +341,7 @@ export const BOOK_STRINGS = {
   bsFrom: { zh: "开门", en: "opens" },
   bsTo: { zh: "关门", en: "closes" },
   bsNextDay: { zh: "次日 {time}", en: "{time} +1 day" },
+  bsMidnight: { zh: "24:00", en: "midnight" },
   bsShut: { zh: "特别休息的日子", en: "Days you're closed" },
   bsShutPick: { zh: "选一天休息", en: "Pick a day to close" },
   bsShutAdd: { zh: "加一天休息", en: "Add a day" },

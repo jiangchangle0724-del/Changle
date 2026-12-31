@@ -312,7 +312,7 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
     throw new Error("none" in last ? `nothing at ${css} [${i}] (${last.none} of them)` : `${css} [${i}] can't be pressed: ${last.over} is there`);
   };
   const felt = async (was, what) => {
-    for (let k = 0; k < 14; k++) {
+    for (let k = 0, end = Date.now() + 3000 * patience; k < 14 || Date.now() < end; k++) {
       // (a press that took the page somewhere else was felt)
       const n = await js("window.touchDowns", 5000).catch(() => null);
       if (n === null || n !== was) return true;
@@ -333,10 +333,22 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
       return false;
     },
     tap: async (css, i, offset) => {
+      // (a press can be seconds on its way on a Mac that stalls. Pressed again, the second one comes down on whatever the
+      // first has brought up: so a look first at whether it has come after all)
+      let before = null;
+      const late = async () => before !== null && (await js("window.touchDowns", 8000).catch(() => before)) !== before && (say("felt after all:", css), true);
       for (let k = 0; k < 3; k++) {
-        const p = await spot(css, i, offset);
+        const p = await spot(css, i, offset).catch(async (e) => {
+          if (await late()) return null;
+          throw e;
+        });
+        if (!p || (await late())) return;
         await finger({ do: "tap", x: p.x, y: p.y });
-        if (!(await felt(p.downs, css))) continue;
+        if (!(await felt(p.downs, css))) {
+          before = p.downs;
+          continue;
+        }
+        before = null;
         const [hx, hy] = (await js("window.touchAt", 8000).catch(() => null)) ?? [p.cx, p.cy];
         if (Math.hypot(hx - p.cx, hy - p.cy) > 8) {
           // (it came down beside it: the page lies somewhere else than it says, and now we know where)

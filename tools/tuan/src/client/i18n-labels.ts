@@ -4,7 +4,7 @@ import { addStrings } from "./i18n";
 
 export const LABEL_STRINGS = {
   lbTitle: { zh: "打印袋子标签", en: "Print bag labels" },
-  lbLead: { zh: "一单一张，贴在袋子上：几号、是谁的、去哪里、装了什么、付了没有。", en: "One for each order, to stick on its bag: its number, whose it is, where it goes, what's in it, and whether it's paid." },
+  lbLead: { zh: "一单一张（一起点的一人一张），贴在袋子上：几号、是谁的、去哪里、装了什么、付了没有。", en: "One for each order (one a person where people ordered together), to stick on the bag: its number, whose it is, where it goes, what's in it, and whether it's paid." },
   lbWhich: { zh: "打印哪些", en: "Which orders" },
   lbHere: { zh: "这一处 · {n} 张", en: "This one · {n}" },
   lbAll: { zh: "全部 · {n} 张", en: "All · {n}" },
@@ -24,6 +24,7 @@ export const LABEL_STRINGS = {
   lbPaid: { zh: "已付", en: "Paid" },
   lbDue: { zh: "未付 {m}", en: "Owes {m}" },
   lbWeigh: { zh: "待称重", en: "To weigh" },
+  lbWith: { zh: "{name}这一单 {all} 个人分开装，这是第 {n} 袋", en: "{name}'s order is for {all} people. This is bag {n}" },
   lbMore: { zh: "还有 {n} 样", en: "{n} more" },
 } as const;
 

@@ -76,7 +76,7 @@ function BillSheet({ bill, onClose }: { bill: Bill; onClose: () => void }) {
         made && kept ? (
           <div class="row">
             {share && (
-              <button type="button" class="btn btn-quiet grow" onClick={share}>
+              <button type="button" class="btn btn-quiet grow" onClick={() => void share()}>
                 {t("rctShare")}
               </button>
             )}

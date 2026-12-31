@@ -59,7 +59,7 @@ for (const width of [390, 320]) for (const lang of ["zh", "en"]) {
       expect((await qr.boundingBox())!.width).toBeGreaterThanOrEqual(216);
       // its ticket: when and where over the tear, the code under it
       await expect(page.locator(".ticket-foot")).toContainText(code);
-      await expect(page.locator(".order-time")).toHaveText("11:00–11:30");
+      await expect(page.locator(".order-time")).toHaveText(zh ? "11:00–11:30" : "11–11:30 am");
       await above(page.getByText(/Blue gate/), qr);
       await above(page.locator(".order-time"), qr);
       await above(qr, page.locator(".pay-how"));
@@ -70,7 +70,7 @@ for (const width of [390, 320]) for (const lang of ["zh", "en"]) {
         const state = ready ? (zh ? "可以取货了" : "Ready for pickup") : (zh ? "已确认，等到货" : "Confirmed. Waiting for items");
         await page.goto("/tuan/me");
         await expect(page.locator(".mine-ticket .chip")).toHaveText(state);
-        await expect(page.locator(".mine-ticket")).toContainText("11:00–11:30 · Star");
+        await expect(page.locator(".mine-ticket")).toContainText(zh ? "11:00–11:30 · Star" : "11–11:30 am · Star");
         await fitsExactly(page);
         await page.locator(".mine-ticket").click();
         await expect(page.locator(".stage-title")).toHaveText(state);
@@ -137,7 +137,7 @@ for (const width of [390, 320]) for (const lang of ["zh", "en"]) {
       const { items } = await offerOf(request, id);
       await page.goto(url + "/" + items[0].id);
       await page.getByRole("radio", { name: "大盒" }).click();
-      await page.locator(".detail-acts .keep").click();
+      await page.locator(".detail-acts .keep[aria-pressed]").click();
       await page.goto("/tuan/me");
       const first = page.locator(".home-block h2").first();
       const title = zh ? "收藏的商品 · 1" : "Saved items · 1";
@@ -252,7 +252,8 @@ test("05 another phone earns one coupon on handover, before any review", async (
   await page.addInitScript(() => Object.defineProperty(navigator, "share", { value: undefined, configurable: true }));
   await open(page, code);
   await expect(page.locator(".invite-reward")).toHaveText("朋友首单拿到货，你得 $5.25 券");
-  await page.getByRole("button", { name: "复制邀请链接" }).click();
+  await page.getByRole("button", { name: "发给朋友" }).click();
+  await page.getByRole("dialog", { name: "分享给朋友" }).getByRole("button", { name: "复制链接" }).click();
   const friend = await phone(browser);
   await friend.goto((await copied(page))!);
   await expect(friend.locator(".invite-from")).toContainText("小*");

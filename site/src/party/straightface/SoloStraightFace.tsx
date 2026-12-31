@@ -14,6 +14,7 @@ import { afterTap, Tick } from "../../lib/tick";
 import { track } from "../../lib/track";
 import type { Lang } from "../../i18n";
 import { fetchFaces, Guest } from "../../online/table/Guest";
+import { RoundFace } from "../../online/table/RoundFace";
 import { SEAT_COLORS, type Hat } from "../../shared/looks";
 import { mulberry32 } from "../../shared/straightface/rng";
 import { useStore } from "../../store";
@@ -33,7 +34,6 @@ import { S } from "./text";
 import { CAST, THING, warmSolo, warmVerdict } from "./things";
 import { useFromTheTop } from "./fromTheTop";
 import { Worn, type Who } from "./who";
-import "../../styles/figures.css";
 import "../../styles/party.css";
 import "./straightface.css";
 import "./night.css";
@@ -50,9 +50,9 @@ const person = (id: string, name: string, c: number, hat?: Hat): Who => ({
   name,
   color: SEAT_COLORS[c],
   face: (size, bare) => (
-    <span className="avatar seat-guest" style={vars({ width: `${size}px`, height: `${size}px`, "--tc": SEAT_COLORS[c] })}>
+    <RoundFace c={c} size={size}>
       <Guest c={c} hat={bare ? undefined : hat} />
-    </span>
+    </RoundFace>
   ),
 });
 

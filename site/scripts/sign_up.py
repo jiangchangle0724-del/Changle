@@ -67,6 +67,7 @@ def open_table(page, base):
     """A table of one's own, from the bar's 入座. Its code."""
     page.goto(base)
     page.locator(".dock-join").click(timeout=15000)
+    page.locator(".way.is-own").click(timeout=15000)
     page.locator(".join-open").click(timeout=15000)
     page.wait_for_url(re.compile(r"/t/[A-Z0-9]{4}$"), timeout=15000)
     page.wait_for_selector(".lobby [data-seat]", timeout=15000)

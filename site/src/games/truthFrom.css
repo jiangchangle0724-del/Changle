@@ -1,0 +1,408 @@
+/* Truth or dare from around the world (TruthFrom.tsx): the card is an airmail letter. */
+
+/* ---------- the stripes along its edge ---------- */
+.td-airmail {
+  --wide: 9px;
+  --step: 11px;
+  position: absolute;
+  inset: 0;
+  padding: var(--wide);
+  border-radius: inherit;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--stop) 0 var(--step),
+    var(--color-paper) 0 calc(var(--step) * 2),
+    var(--gel-blue) 0 calc(var(--step) * 3),
+    var(--color-paper) 0 calc(var(--step) * 4)
+  );
+  /* (only the edge of it: the middle is cut out) */
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+/* (the printed line would run along it) */
+.td-face[data-world]::after {
+  display: none;
+}
+.td-face[data-world] {
+  padding-block: calc(var(--space-4) + var(--space-1));
+}
+
+/* ---------- where it comes from, over the words ---------- */
+.td-from {
+  --stamp: 54px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 0 var(--space-3) var(--space-1);
+  /* (torn along here: under it is what to do now) */
+  border-bottom: 2px dashed color-mix(in oklab, var(--night) 30%, transparent);
+}
+.td-from p {
+  margin: 0;
+}
+.td-from-says {
+  flex: 1;
+  min-width: 0;
+}
+.td-from-name {
+  font-size: var(--text-lg);
+  font-weight: 800;
+  line-height: 1.25;
+}
+.td-from-name b {
+  margin-right: 0.2em;
+  font-family: var(--font-display);
+  font-weight: 900;
+}
+/* (each in one piece: the second line starts with what it's called, not in the middle of a country) */
+.td-from-name :is(b, span) {
+  display: inline-block;
+}
+.td-from-why {
+  margin-top: 3px !important;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.42;
+  line-break: strict;
+  text-wrap: pretty;
+}
+:lang(en) .td-from-why {
+  line-height: 1.32;
+}
+
+/* the stamp, a little askew, and the postmark over its corner */
+.td-from-stamp {
+  position: relative;
+  flex: none;
+  align-self: center;
+  width: var(--stamp);
+  aspect-ratio: 52 / 60;
+  rotate: -5deg;
+}
+.td-from-stamp > svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  filter: drop-shadow(0 2px 3px color-mix(in oklab, var(--night) 45%, transparent));
+}
+.td-from-paper {
+  fill: var(--color-paper);
+}
+.td-from-frame {
+  fill: none;
+  stroke: color-mix(in oklab, var(--night) 26%, transparent);
+}
+.td-from-stamp > img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 65.4%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--night) 18%, transparent);
+  translate: -50% -50%;
+}
+.td-from-mark {
+  position: absolute;
+  left: -19%;
+  bottom: -11%;
+  display: grid;
+  place-items: center;
+  width: 56%;
+  aspect-ratio: 1;
+  border: 2px solid var(--night);
+  border-radius: 50%;
+  color: var(--night);
+  outline: 1.5px dashed var(--night);
+  outline-offset: -6px;
+  opacity: 0.62;
+  rotate: 14deg;
+}
+.td-from-mark svg {
+  width: 38%;
+  height: 38%;
+  fill: currentColor;
+}
+
+/* a card with room to spare: where it's from can be read across the table too */
+@container td-card (min-height: 520px) and (min-width: 330px) {
+  .td-from {
+    --stamp: 70px;
+    gap: var(--space-4);
+    padding-bottom: var(--space-4);
+  }
+  .td-from-name {
+    font-size: var(--text-xl);
+  }
+  .td-from-why {
+    font-size: var(--text-md);
+  }
+}
+/* a short card: a smaller stamp, smaller words, nothing between them and the task */
+@container td-card (max-height: 360px) {
+  .td-face[data-world] {
+    padding-block: var(--space-3) calc(var(--space-4) + 1px);
+  }
+  .td-from {
+    --stamp: 40px;
+    gap: var(--space-2);
+    padding-bottom: var(--space-1);
+  }
+  .td-from-name {
+    font-size: var(--text-md);
+  }
+  .td-from-why {
+    margin-top: 0 !important;
+    font-size: var(--text-xs);
+    line-height: 1.35;
+  }
+}
+@container td-card (max-height: 250px) {
+  .td-face[data-world] {
+    padding-block: var(--space-2) var(--space-3);
+  }
+  .td-from {
+    --stamp: 32px;
+  }
+  .td-from-mark {
+    display: none;
+  }
+  .td-from-name {
+    font-size: var(--text-sm);
+  }
+}
+
+/* no room for all of it (a small phone, a phone on its side): in the card's head, the rest a tap away */
+.td-from-line {
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: var(--tap);
+  margin-left: calc(var(--space-1) * -1);
+  color: var(--night);
+  font-size: var(--text-md);
+  font-weight: 800;
+}
+.td-from-one {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  height: 26px;
+  overflow: hidden;
+}
+.td-from-one > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+.td-from-line img {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--color-paper);
+  border-radius: 50%;
+}
+.td-from-line b {
+  overflow: hidden;
+  font-weight: 900;
+  line-height: 26px;
+  text-overflow: ellipsis;
+}
+.td-from-line em {
+  flex: none;
+  font-style: normal;
+  line-height: 26px;
+}
+.td-from-line svg {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+  stroke-width: 2.6;
+}
+@container td-card (max-width: 290px) {
+  .td-from-line {
+    font-size: var(--text-sm);
+  }
+}
+/* (the two buttons beside it are their pictures only: they have their names for whoever is read to) */
+.td-face-top:has(.td-from-line) .td-swap {
+  gap: 0;
+  justify-content: center;
+  width: var(--tap);
+  padding: 0;
+  font-size: 0;
+}
+.td-face-top:has(.td-from-line) .td-swap > span {
+  display: none;
+}
+.td-face-top:has(.td-from-line) .td-swap svg {
+  display: block;
+  width: var(--text-lg);
+  height: var(--text-lg);
+}
+.td-from-more {
+  position: absolute;
+  inset: calc(var(--space-3) + var(--tap)) var(--space-4) auto;
+  z-index: 3;
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--r-field);
+  background: var(--color-paper);
+  box-shadow: 0 var(--space-2) var(--space-6) color-mix(in oklab, var(--night) 45%, transparent);
+  color: var(--night);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: normal;
+}
+.td-from-more b {
+  display: block;
+  font-weight: 900;
+}
+
+/* as the card lands: stuck on, and then the postmark (with truthSfx.stamped) */
+@media (prefers-reduced-motion: no-preference) {
+  .td-flip[data-turning] :is(.td-from-stamp, .td-from-mark) {
+    opacity: 0;
+  }
+  .td-flip:not([data-turning]) .td-from-stamp {
+    animation: td-stuck 0.2s cubic-bezier(0.5, 0, 0.9, 0.5) 0.12s backwards;
+  }
+  .td-flip:not([data-turning]) .td-from-mark {
+    animation: td-marked 0.16s cubic-bezier(0.5, 0, 0.9, 0.5) 0.34s backwards;
+  }
+}
+@keyframes td-stuck {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) rotate(-16deg) scale(1.7);
+  }
+}
+@keyframes td-marked {
+  from {
+    opacity: 0;
+    transform: scale(2);
+  }
+}
+
+/* ---------- 结算: the countries it went to ---------- */
+.td-been {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
+  margin: 0;
+  color: var(--haze);
+  font-size: clamp(var(--text-xs), 3.35vw, var(--text-sm));
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.td-been > svg {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  color: var(--gel-honey);
+}
+.td-been span {
+  display: inline-flex;
+  min-width: 0;
+}
+.td-been img {
+  flex: none;
+  width: 1.5em;
+  height: 1.5em;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--night);
+}
+.td-been img + img {
+  margin-left: -0.3em;
+}
+
+/* ---------- on the big screen, in its own pixels ---------- */
+.tf-board[data-tv] .td-been {
+  gap: 12px;
+  font-size: 28px;
+}
+.tvtd-word .td-face[data-world] {
+  padding: 40px 48px 38px;
+}
+.tvtd-word .td-airmail {
+  --wide: 16px;
+  --step: 20px;
+}
+/* (which kind it is says the line over the card, and how hot the corner of the screen: the room is the words') */
+.tvtd-word .td-face[data-world] .td-face-top {
+  position: absolute;
+  top: 38px;
+  right: 44px;
+  min-height: 0;
+}
+.tvtd-word .td-face[data-world] .kind-tag {
+  display: none;
+}
+.tvtd-word .td-face[data-world]:has(.ui-pill) .td-from-name {
+  padding-right: 210px;
+}
+.tvtd-word .td-from {
+  --stamp: 108px;
+  gap: 28px;
+  padding: 0 0 16px 6px;
+  border-bottom-width: 4px;
+  text-align: left;
+}
+.tvtd-word .td-from-name {
+  font-size: 40px;
+  line-height: 1.2;
+}
+:lang(en) .tvtd-word .td-from-name {
+  font-size: 34px;
+}
+.tvtd-word .td-from-name small {
+  display: inline-block;
+  margin-left: 0.6em;
+  color: color-mix(in oklab, var(--night) 74%, transparent);
+  font-size: 24px;
+  font-weight: 700;
+}
+.tvtd-word .td-from-why {
+  margin-top: 4px !important;
+  font-size: 27px;
+  line-height: 1.34;
+}
+:lang(en) .tvtd-word .td-from-why {
+  font-size: 25px;
+  line-height: 1.28;
+}
+.tvtd-word .td-from-mark {
+  border-width: 3px;
+  outline-width: 2.5px;
+  outline-offset: -10px;
+}
+/* (it turns over for 0.7 s: the stamp waits, with its sound) */
+@media (prefers-reduced-motion: no-preference) {
+  .tvtd-word .td-flip:not([data-turning]) .td-from-stamp {
+    animation-delay: 0.44s;
+  }
+  .tvtd-word .td-flip:not([data-turning]) .td-from-mark {
+    animation-delay: 0.66s;
+  }
+}
+/* (the other language gives way to the words themselves) */
+.tvtd-word .td-face[data-world] .tvtd-also {
+  font-size: 24px;
+  line-height: 1.3;
+}
+.tvtd-word .td-face[data-world] .td-note {
+  padding-block: 8px;
+  font-size: 23px;
+}

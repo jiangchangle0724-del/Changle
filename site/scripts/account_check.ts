@@ -119,8 +119,7 @@ await b.waitForTimeout(1500);
 await shot(b, "user-out");
 await button(b, "登录，加 Annie 好友").click();
 await signUp(b, "Ben", "男");
-await button(b, "加好友").click();
-check(await soon(b, () => button(b, "已发送，点这里撤回").isVisible()), "B: asked, right from the card's page");
+check(await soon(b, () => button(b, "已发送，点这里撤回").isVisible()), "B: signed up right there, and she is asked without another tap");
 await shot(b, "user-asked");
 const ben = await meOf(b);
 

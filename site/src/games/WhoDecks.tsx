@@ -1,7 +1,7 @@
 import { Hand, PenLine, Undo2 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import { FAMILY_ALL, MILD, type Cat, type Mode, type Way } from "../data/prompts";
+import { FAMILY_ALL, isHot, MILD, type Cat, type Mode, type Way } from "../data/prompts";
 import { UI, type T } from "../i18n";
 import { art } from "../lib/art";
 import { confetti } from "../lib/confetti";
@@ -13,7 +13,7 @@ import { Guest } from "../online/table/Guest";
 import { payers, WHO_PLAYERS, WHO_SHAKE, whoAwards } from "../shared/whodid";
 import { usePenaltyText, useStore } from "../store";
 import { GameShell, usePenalty } from "./GameShell";
-import { CatTiles, PromptDeck, Stamp, Titles, toggled } from "./PromptCard";
+import { CatTiles, HotNote, hotSays, PromptDeck, Stamp, Titles, toggled } from "./PromptCard";
 import { Countdown } from "./PromptCount";
 import { PromptOwn } from "./PromptOwn";
 import { PromptPeople } from "./PromptPeople";
@@ -273,8 +273,8 @@ export function WhoDecks<K extends object>({ onBack, saved, kept, packs, onPacks
   const setup = {
     says: [
       wayName("who", lang),
-      family ? (zh ? "全家版" : "Family") : packs.includes("spicy") ? (zh ? "带辣" : "Spicy included") : packs.length === MILD.length && (zh ? "不带辣" : "Nothing spicy"),
-      packs.length < (family ? FAMILY_ALL : MILD).length && !packs.includes("spicy") && (zh ? `${packs.length} 类题` : `${packs.length} categor${packs.length > 1 ? "ies" : "y"}`),
+      family ? (zh ? "全家版" : "Family") : hotSays(packs, lang) || (packs.length === MILD.length && (zh ? "不带辣" : "Nothing spicy")),
+      packs.length < (family ? FAMILY_ALL : MILD).length && !isHot(packs) && (zh ? `${packs.length} 类题` : `${packs.length} categor${packs.length > 1 ? "ies" : "y"}`),
     ],
     children: (close: () => void) => (
       <>
@@ -292,7 +292,7 @@ export function WhoDecks<K extends object>({ onBack, saved, kept, packs, onPacks
         <section className="set-item">
           <h3 className="set-label">{zh ? "翻哪些题来挑" : "Cards to look through"}</h3>
           <CatTiles packs={packs} onToggle={(c) => onPacks(toggled(packs, c))} />
-          {packs.includes("spicy") && <p className="set-note">{zh ? "辣是大胆的成人题" : "Spicy cards are bold, for adults only"}</p>}
+          <HotNote packs={packs} />
           {family && <p className="set-note">{zh ? "全家模式开着：不喝酒，也没有大人的题" : "Family mode is on: no drinks, nothing for adults only"}</p>}
         </section>
       </>

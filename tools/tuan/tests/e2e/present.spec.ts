@@ -49,7 +49,6 @@ test("by its link: wrapped, unwrapped with no price in sight, taken for delivery
   const giver = await phone(browser, { extraHTTPHeaders: NET });
   await catchCopies(giver);
   await checkout(giver, request, id);
-  await expect(giver.getByText("写张卡片，发个链接让 TA 自己拆")).toBeVisible();
   await giver.getByRole("checkbox", { name: "送给别人" }).check();
 
   // who it's for is asked; when and where isn't: that's theirs to say

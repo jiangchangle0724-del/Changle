@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { GrowthPage } from "../../api";
+import type { GrowthPage, NewcomersPage } from "../../api";
 import { vancouverDay, vancouverTime } from "../../engine/time";
 import { BASE } from "../../base";
 import type { GrowthBy } from "../../engine/growth";
-import { getGrowth } from "../api";
+import { getGrowth, getNewcomers } from "../api";
 import { t, type Key } from "../i18n";
 import { money, Skeleton, useLang, useTitle } from "./common";
 import { BackLink, useMerchant, onReturn, TroublePanel } from "./My";
@@ -142,7 +142,7 @@ function Figures({ by }: { by: GrowthBy }) {
         </div>
         <p>{t(by === "week" ? "growthFunnelWeek" : "growthFunnelMonth", { a: total.applied, o: total.opened, s: total.sold })}</p>
         {now.waiting > 0 && <a class="btn btn-quiet" href={`${BASE}/my`}>{t("growthWaiting", { n: now.waiting })}</a>}
-        <p class="hint">{t("growthFunnelHint")}</p>
+        <Coming />
       </section>
       <section class="panel">
         <h2 class="panel-title">{t("growthShopsTitle")}</h2>
@@ -175,6 +175,46 @@ function Figures({ by }: { by: GrowthBy }) {
       <Sources sources={page.sources} />
       {page.events?.[index] && <Activity range={`${current.day} – ${end}`} ongoing={!next} counts={page.events[index]} searches={page.events.at(-1)?.searches} />}
     </>
+  );
+}
+
+/** 谁在看开店页 (T184): how many looked at the pages for merchants, how far they went, and what brought them. */
+function Coming() {
+  const [page, setPage] = useState<NewcomersPage | null>(null);
+  useEffect(() => void getNewcomers().then(setPage, () => undefined), []);
+  if (!page) return null;
+  return (
+    <div class="stack" data-coming="">
+      <h3>{t("growthComing", { n: page.days })}</h3>
+      {!page.seen ? (
+        <p class="hint">{t("growthComingNone")}</p>
+      ) : (
+        <>
+          <table class="sheet-table">
+            <thead>
+              <tr>
+                <th scope="col">{t("growthFrom")}</th>
+                <th scope="col">{t("growthSaw")}</th>
+                <th scope="col">{t("growthTried")}</th>
+                <th scope="col">{t("growthTapped")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[{ ...page, source: null }, ...page.sources].map((row) => (
+                <tr key={row.source ?? ""}>
+                  <th scope="row">{t(row.source === null ? "growthAll" : row.source === "friend" ? "growthFromFriend" : sourceLabels[row.source])}</th>
+                  <td>{row.seen}</td>
+                  <td>{row.tried}</td>
+                  <td>{row.opened}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p>{t("growthAsked", { n: page.applied })}</p>
+        </>
+      )}
+      <p class="hint">{t("growthComingHint")}</p>
+    </div>
   );
 }
 

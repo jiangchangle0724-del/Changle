@@ -2,6 +2,9 @@ import { Crown } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Avatar } from "../account/Avatar";
 import { gsap, reduced } from "../lib/anim";
+import { personHue } from "../lib/people";
+import { Guest } from "../online/table/Guest";
+import { RoundFace } from "../online/table/RoundFace";
 import type { Player } from "../store";
 import { useStore } from "../store";
 
@@ -31,10 +34,17 @@ export function PassCurtain({ name, note, onReady }: { name: string; note?: stri
   );
 }
 
-/** A player's face on the one-phone games: a letter on the color they have everywhere tonight (lib/people.ts). */
-export function NameFace({ name, size = 40 }: { name: string; size?: number }) {
-  const i = useStore().players.findIndex((p) => p.name === name);
-  return <Avatar name={name} ac={i < 0 ? undefined : i} size={size} />;
+/** A player's face in the one-phone games: themselves, in the color and the hat they have everywhere tonight (lib/crowd.ts). `bare`: without the hat, where a game puts something else on them. */
+export function NameFace({ name, size = 40, bare = false }: { name: string; size?: number; bare?: boolean }) {
+  const { players } = useStore();
+  const i = players.findIndex((p) => p.name === name);
+  if (i < 0) return <Avatar name={name} size={size} />;
+  const c = personHue(i);
+  return (
+    <RoundFace c={c} size={size}>
+      <Guest c={c} hat={bare ? undefined : players[i].h} later />
+    </RoundFace>
+  );
 }
 
 export type Row = { id: string; name: string; score: number; face: ReactNode; note?: ReactNode };

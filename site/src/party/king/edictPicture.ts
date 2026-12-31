@@ -8,6 +8,7 @@
 import QRCode from "qrcode";
 import { recapDate, recapLink } from "../../games/recapPoster";
 import type { Lang, T } from "../../i18n";
+import type { KingFrom } from "../../shared/protocol";
 import crownPic from "./art/crown.webp";
 import litTall from "./art/lit-tall.webp";
 import { PICTURE, type Guest, type Still, type Summoned } from "./Court";
@@ -20,6 +21,8 @@ export type EdictPicture = {
   lang: Lang;
   /** the order's words, and who's in them (their own names, whoever holds the phone) */
   words: T;
+  /** the country the order comes from */
+  from?: KingFrom;
   people: (Named | undefined)[];
   king: { id: string; name: string };
   /** the court: photographed, or (null) who's in it, to be painted */
@@ -176,7 +179,7 @@ function seal(c: Pen, x: number, y: number, s: number) {
 }
 
 /** The gold silk with the order on it. Its top. */
-function edict(c: Pen, p: EdictPicture) {
+function edict(c: Pen, p: EdictPicture, flag: HTMLImageElement | null) {
   const zh = p.lang === "zh";
   const bits = bitsOf(p.words, p.lang, p.people.some(Boolean));
   const most = SILK.w - 124;
@@ -192,7 +195,9 @@ function edict(c: Pen, p: EdictPicture) {
   };
   let t = set(68);
   for (const size of [62, 56, 50, 45, 40, 36, 33, 30]) if (!t.fits) t = set(size);
-  const h = 66 + 46 + 10 + t.tall + 112;
+  // (where it comes from goes between the king's name and his words)
+  const label = p.from ? 50 : 0;
+  const h = 66 + 46 + label + 10 + t.tall + 112;
   const { x, w } = SILK;
   const y = SILK.foot - h;
 
@@ -259,7 +264,23 @@ function edict(c: Pen, p: EdictPicture) {
   c.font = `800 34px ${TEXT}`;
   const lord = fit(c, p.king.name, 300);
   say(c, zh ? `奉天承运，国王${pad}${lord}${pad}诏曰` : `By order of King ${lord}`, W / 2, y + 66 + 20, c.font, red, "center");
-  const top = y + 66 + 46 + 10;
+  if (p.from) {
+    const mid = y + 66 + 46 + 28;
+    const [place, name] = [p.from.place[p.lang], p.from.name[p.lang]];
+    const bold = `900 30px ${TEXT}`;
+    const plain = `700 30px ${TEXT}`;
+    c.font = bold;
+    const first = c.measureText(place).width;
+    c.font = plain;
+    const rest = c.measureText(name).width;
+    const mark = flag ? 48 : 0;
+    let at = W / 2 - (mark + first + 14 + rest) / 2;
+    if (flag) c.drawImage(flag, at, mid - 18, 36, 36);
+    at += mark;
+    say(c, place, at, mid, bold, INK);
+    say(c, name, at + first + 14, mid, plain, INK);
+  }
+  const top = y + 66 + 46 + label + 10;
   t.lines.forEach((l, n) => {
     const mid = top + (n + 0.5) * t.size * 1.5;
     let at = W / 2 - t.line(l) / 2;
@@ -329,7 +350,7 @@ export async function paintEdict(p: EdictPicture): Promise<HTMLCanvasElement> {
   c.fillStyle = dusk;
   c.fillRect(0, 0, W, H);
   if (p.still && !p.photo) for (const t of p.still.tags) tag(c, t.name, t.color, t.x, t.y, p.still.tags.length > 1 ? 300 : 460);
-  edict(c, p);
+  edict(c, p, p.from ? await load(`/art/flags/${p.from.flag}.svg`).catch(() => null) : null);
   if (p.photo) {
     // it was the king's idea: the crown hangs on the corner of the photo
     const crown = await load(crownPic);

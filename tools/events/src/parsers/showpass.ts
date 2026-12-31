@@ -106,6 +106,9 @@ function placeOf(item: SpItem): Place | null {
   };
 }
 
+/** A game by both its sides: the Langley Rivermen list theirs as "vs. Chilliwack Chiefs". */
+const bothSides = (title: string, home: string | null) => (home && /^vs\.?\s/i.test(title) ? `${home} ${title}` : title);
+
 /**
  * Every event on a page that this answer is the one for (`from`): "events" what lasts less than a
  * day, not a timed-entry slot or a rink's session; "discovery" what lasts longer, not a series (its
@@ -140,7 +143,7 @@ export function parseShowpass(page: SpPage, source: string, from: "events" | "di
       source,
       sourceEventId: String(id),
       url: web(item.frontend_details_url) ?? web(item.external_link) ?? `https://www.showpass.com/${item.slug ?? ""}/`,
-      title,
+      title: bothSides(title, str(item.venue?.name)),
       description: plainText(item.description_without_html),
       start: tbd ? start.slice(0, 10) : start,
       end: tbd ? (lastDay && lastDay > start.slice(0, 10) ? lastDay : null) : lasts > 0 ? vanIso(endMs) : null,

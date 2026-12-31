@@ -5,6 +5,8 @@ export type StageSlice = {
   color: string;
   /** the picture of its toy */
   pic: string | null;
+  /** a few letters on a plate under the toy (how often a name has been picked) */
+  plate?: string;
 };
 
 const pictures = new Map<string, Promise<HTMLImageElement | null>>();

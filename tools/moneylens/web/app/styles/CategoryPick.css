@@ -41,7 +41,7 @@
   width: var(--tap);
   height: var(--tap);
   border-radius: var(--r-pill);
-  background: color-mix(in oklab, currentColor 13%, var(--color-paper));
+  background: color-mix(in oklab, var(--petal, currentColor) 30%, var(--color-paper));
   transition: background-color var(--dur-press) var(--ease-out);
 }
 .tile-sign .glyph {

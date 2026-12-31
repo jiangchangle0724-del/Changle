@@ -1,0 +1,93 @@
+/*
+ * 追着镜头跑: a player in a pose (Poser.tsx): their own head, as at the table, and a body drawn in their colour with
+ * the same soft edge and light as theirs has.
+ */
+.poser {
+  --c: var(--sh, var(--color-text));
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 120 / 140;
+}
+.poser > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.poser :is(polyline, .poser-edge) {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.poser-edge {
+  stroke: color-mix(in oklab, var(--c) 46%, var(--color-bg));
+}
+.poser-fill {
+  stroke: color-mix(in oklab, var(--c) 90%, var(--color-bg));
+}
+.poser-light {
+  stroke: color-mix(in oklab, var(--c) 46%, var(--color-text));
+  opacity: 0.55;
+}
+.poser-hand {
+  fill: color-mix(in oklab, var(--c) 82%, var(--color-text));
+}
+.poser-shoe {
+  fill: color-mix(in oklab, var(--c) 40%, var(--color-text));
+  stroke: color-mix(in oklab, var(--c) 46%, var(--color-bg));
+  stroke-width: 1.4;
+}
+.poser > svg .poser-block {
+  fill: color-mix(in oklab, var(--c) 92%, var(--color-bg));
+}
+.poser-eye {
+  fill: var(--color-bg);
+}
+.poser-floor {
+  fill: color-mix(in oklab, var(--sh, var(--c)) 34%, transparent);
+}
+.poser-head {
+  position: absolute;
+  /* (the middle of the head in a guest's picture) */
+  transform: translate(-50%, -62.7%);
+  transform-origin: 50% 62.7%;
+}
+
+/* whoever films (Filming): the arm keeps still under the phone, and the two of them go after the others together */
+.filming {
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--filming, 116px);
+  aspect-ratio: 1;
+}
+.filming > :not(img) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.filming > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.filming .guest-arm {
+  animation: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .filming {
+    animation: filming calc(3 * var(--dur-emphasis)) ease-in-out infinite alternate;
+  }
+}
+@keyframes filming {
+  from {
+    transform: translateX(-7%) rotate(-3deg);
+  }
+  to {
+    transform: translateX(7%) rotate(3deg);
+  }
+}

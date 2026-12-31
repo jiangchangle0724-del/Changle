@@ -1,3 +1,4 @@
+import { BottleWine } from "lucide-react";
 import type { MotionValue } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { Heat } from "../data/truthDare";
@@ -5,6 +6,7 @@ import type { Lang } from "../i18n";
 import { art } from "../lib/art";
 import { landing } from "../lib/flight";
 import { EASE, play, reduced } from "../lib/motion";
+import { safely } from "../lib/safely";
 import { haptic } from "../lib/sfx";
 import type { Season } from "../shared/season";
 import { bottlePicture, LaidBottle, LaidTable } from "./TruthBottle";
@@ -362,7 +364,7 @@ function DrawnBottle({ rotation, sway, points, turn, host, ...looks }: { rotatio
       }, 60);
     };
     show();
-    const turns = [rotation.on("change", show), sway?.on("change", show)];
+    const turns = [rotation.on("change", safely(show)), sway?.on("change", safely(show))];
     return () => {
       for (const off of turns) off?.();
       window.clearTimeout(idle);
@@ -384,6 +386,8 @@ export type TableSeat = {
   rise?: number;
   /** penalties so far */
   dots?: number;
+  /** how often the bottle has picked them this game (the one it is on its way to isn't counted before it's there) */
+  times?: number;
   away?: boolean;
   /** this phone's own player */
   me?: boolean;
@@ -631,7 +635,7 @@ export function TruthTable({
     // (someone came or left: whatever the last table was doing is over)
     calm();
     look(last);
-    const off = rotation.on("change", (r) => {
+    const follow = (r: number) => {
       const t = performance.now();
       const dt = Math.max(1, t - lastT);
       const speed = Math.abs(r - last) > 90 && dt < 40 ? 0 : (Math.abs(r - last) / dt) * 1000;
@@ -652,7 +656,8 @@ export function TruthTable({
       }
       window.clearTimeout(idle);
       idle = window.setTimeout(calm, 170);
-    });
+    };
+    const off = rotation.on("change", safely(follow));
     return () => {
       off();
       window.clearTimeout(idle);
@@ -900,6 +905,13 @@ export function TruthTable({
                 {!!p.dots && !moves?.on && (
                   <span className="td-seat-dots tabular" role="img" aria-label={lang === "zh" ? `受罚 ${p.dots} 次` : `${p.dots} ${p.dots === 1 ? "penalty" : "penalties"}`}>
                     {p.dots}
+                  </span>
+                )}
+                {!!p.times && !moves?.on && (
+                  // (a new number is a new badge: it lands with a bump)
+                  <span key={`x${p.times}`} className="td-seat-times tabular" role="img" aria-label={lang === "zh" ? `被抽中 ${p.times} 次` : `picked ${p.times} ${p.times === 1 ? "time" : "times"}`}>
+                    <BottleWine aria-hidden="true" />
+                    {p.times}
                   </span>
                 )}
                 {cheer?.id === p.id && <Sparks key={cheer.n} />}

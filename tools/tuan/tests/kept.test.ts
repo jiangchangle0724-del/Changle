@@ -111,3 +111,23 @@ describe("没变就不重读 (T104)", () => {
     }
   });
 });
+
+describe("示例店: what a phone did there", async () => {
+  type Held = { code: string };
+  const { myOrders, myBookings, myCustoms } = await vi.importActual<{ myOrders(): Held[]; myBookings(): Held[]; myCustoms(): Held[] }>("../src/client/api");
+  const [ago, day] = [(days: number) => Date.now() - days * 86_400_000, (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10)];
+  const at = (slug: string) => ({ shop: { slug } });
+  const codes = (all: Held[]) => all.map(({ code }) => code);
+
+  it("is let go after a week, when it's gone there too; a real shop's stays", () => {
+    const local = new Map<string, unknown>([
+      ["tuan.orders", [{ code: "NEW", tail: "0101", at: ago(6), card: at("demo-granny") }, { code: "GONE", tail: "0101", at: ago(8), card: at("demo-granny") }, { code: "REAL", tail: "0101", at: ago(80), card: at("granny-demo") }, { code: "BARE", tail: "0101", at: ago(80) }]],
+      ["tuan.bookings", [{ code: "NEW", tail: "0101", card: { ...at("demo-hall"), at: ago(5), end: ago(5) } }, { code: "GONE", tail: "0101", card: { ...at("demo-hall"), at: ago(9), end: ago(9) } }, { code: "REAL", tail: "0101", card: { ...at("hall"), at: ago(80), end: ago(80) } }]],
+      ["tuan.customs", [{ code: "NEW", tail: "0101", card: { ...at("demo-cloud-bakery"), day: day(3) } }, { code: "GONE", tail: "0101", card: { ...at("demo-cloud-bakery"), day: day(9) } }, { code: "REAL", tail: "0101", card: { ...at("cakes"), day: day(80) } }]],
+    ]);
+    vi.stubGlobal("localStorage", { getItem: (key: string) => (local.has(key) ? JSON.stringify(local.get(key)) : null) });
+    expect(codes(myOrders())).toEqual(["NEW", "REAL", "BARE"]);
+    expect(codes(myBookings())).toEqual(["NEW", "REAL"]);
+    expect(codes(myCustoms())).toEqual(["NEW", "REAL"]);
+  });
+});

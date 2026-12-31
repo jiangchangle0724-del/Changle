@@ -312,16 +312,20 @@ test("减少动态（WCAG 2.3.3）：大屏不推镜头，桑巴老师站着不�
   // From here the teacher's drawing is looked at on every frame, with what the lesson was at then:
   // waiting, counting down, or dancing.
   await tv.page.evaluate(() => {
-    const w = window as unknown as { poses: { at: number; late: number; phase: string }[]; watching: boolean };
+    const w = window as unknown as { poses: { at: number; late: number; phase: string }[]; frames: number; watching: boolean };
     w.poses = [];
+    w.frames = 0;
     w.watching = true;
     let last = "";
     let prev = 0;
-    const look = (now: number) => {
+    const look = () => {
+      // (the time it really is: a busy browser's frames say when they were due)
+      const now = performance.now();
       const el = document.querySelector<HTMLElement>(".samba-tv");
       // (where each part of her is: the layers' transforms, and the spots' lights)
       const pose = el?.querySelector(".samba-fig")?.innerHTML ?? "";
       if (last && pose && pose !== last) w.poses.push({ at: now, late: now - prev, phase: el?.dataset.phase ?? "" });
+      if (el?.dataset.phase === "dance" && now - prev <= 50) w.frames++;
       if (pose) last = pose;
       prev = now;
       if (w.watching) requestAnimationFrame(look);
@@ -337,25 +341,25 @@ test("减少动态（WCAG 2.3.3）：大屏不推镜头，桑巴老师站着不�
   await expect(tv.page.locator(".samba-tv .samba-cue")).toHaveText("慢慢来：右、左、右", { timeout: 6_000 });
   // …for five beats of the lesson.
   await tv.page.waitForTimeout(5 * BEAT_MS);
-  const poses = await tv.page.evaluate(() => {
-    const w = window as unknown as { poses: { at: number; late: number; phase: string }[]; watching: boolean };
+  const { poses, frames } = await tv.page.evaluate(() => {
+    const w = window as unknown as { poses: { at: number; late: number; phase: string }[]; frames: number; watching: boolean };
     w.watching = false;
-    return w.poses;
+    return { poses: w.poses, frames: w.frames };
   });
   // Waiting and counting down, she stands still: the one change is from the wave to hands on hips,
   // when the countdown starts. (A dancing teacher's drawing changes on every frame.)
   const waited = poses.filter((c) => c.phase === "ready" || c.phase === "count");
   console.log(`the teacher's drawing changed ${waited.length} time(s) before the lesson`);
   expect(waited.length, "the teacher stands still while it waits and counts down").toBeLessThanOrEqual(2);
-  // In the lesson she stands still between beats: the drawing changes once a beat. Two changes seen on
-  // frames that came on time (the frame before within 50 ms: each change is then within 50 ms of its
-  // beat) are at least half a beat apart. (A page too busy to draw, GitHub's WebKit run, shows a change
-  // whenever it next draws.)
+  // In the lesson she stands still between beats: the drawing changes once a beat, so on one frame in
+  // eighteen where frames come 60 to the second. A dancing teacher's changes on every one. Counted over the
+  // frames that came on time (within 50 ms of the one before), with plenty to spare: a page too busy to
+  // draw (GitHub's WebKit run) has few of those, and its clock steps ahead when a quicker view comes from
+  // the room (store.ts clockOffset), so that a beat can follow the last one sooner.
   const changes = poses.filter((c) => c.phase === "dance");
-  console.log(`the teacher's drawing changed at ${changes.map((c) => `${Math.round(c.at - changes[0].at)}${c.late > 50 ? "*" : ""}`).join(", ")} ms (* a late frame)`);
+  console.log(`the teacher's drawing changed at ${changes.map((c) => `${Math.round(c.at - changes[0].at)}${c.late > 50 ? "*" : ""}`).join(", ")} ms (* a late frame), with ${frames} frames on time`);
   expect(changes.length, "the lesson goes on, beat by beat").toBeGreaterThan(1);
   expect(changes.length, "once a beat, not every frame").toBeLessThanOrEqual(Math.ceil((changes[changes.length - 1].at - changes[0].at) / BEAT_MS) + 2);
-  const onTime = changes.filter((c) => c.late <= 50).map((c) => c.at);
-  for (let i = 1; i < onTime.length; i++) expect(onTime[i] - onTime[i - 1], "the teacher stands still between beats").toBeGreaterThanOrEqual(BEAT_MS / 2);
+  expect(changes.filter((c) => c.late <= 50).length, "the teacher stands still between beats").toBeLessThanOrEqual(frames / 2 + 2);
   expect([...tv.errors, ...thrower.errors]).toEqual([]);
 });

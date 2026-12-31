@@ -17,7 +17,7 @@ export function isSfxEnabled() {
   return isEnabled();
 }
 
-/** What a season adds to the sounds of the front page (season/Xmas.tsx). */
+/** What a season adds to the sounds of the front page (season/tune.ts). */
 export const extra: { tick?: () => void } = {};
 
 export const homeSfx = {

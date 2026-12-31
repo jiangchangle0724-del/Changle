@@ -31,9 +31,13 @@ export const RELAY = {
   firstMs: 20_000,
   /** a different word, this many times a round */
   swaps: 3,
-  /** 救命: once a round for each team, this many songs */
-  helps: 1,
-  helpSongs: 3,
+  /** songs to sing from, on the phones of the team whose turn it is: this many, others with every line, and others again
+   *  this often a line (Steve on Dec 25: "确保每次都有提示三首歌"; till then once a round, when asked) */
+  hints: 3,
+  others: 3,
+  /** one of them listened to ("点一下也可以听一下这首歌高潮的片段"): the line has this much longer, for this many of them */
+  hearMs: 10_000,
+  hears: 3,
   /** 「不算」 shows this long, and can't be said again before */
   nopeMs: 3500,
   /** the word was sung and the turn passed on at once: it can still be called this long */
@@ -50,6 +54,10 @@ export const other = (x: Side): Side => (x === "a" ? "b" : "a");
 
 /** Why a round ended: the word was sung, or nobody sang in time. */
 export type RelayOut = { side: Side; who: string; why: "ban" | "time"; by?: string; at: number };
+
+/** A song with the word in it, to sing from: and its half minute on Apple Music (id, path, shop, the second its best part starts). */
+export type RelaySong = { t: string; a: string; id?: number; p?: string; s?: string; at?: number };
+const keyOf = (x: RelaySong) => (x.id ? String(x.id) : x.t);
 
 export type RelayState = {
   at: "ready" | "sing" | "out" | "over";
@@ -87,9 +95,11 @@ export type RelayState = {
   /** came later, or were watching: into the smaller team as the next round starts */
   late: string[];
   swaps: number;
-  helps: Record<Side, number>;
-  /** 救命: songs with the word in their name, for the team that asked */
-  help: { side: Side; songs: { t: string; a: string }[] } | null;
+  /** the songs this line's team can sing from, which of them were listened to (`by` whom, last), and in this line: how
+   *  many songs gave it time, how often they asked for others */
+  help: { side: Side; songs: RelaySong[]; heard: number[]; used: number; more: number; by?: string; at?: number } | null;
+  /** the ones already given this round */
+  given?: string[];
   nope: { by: string; at: number } | null;
   out: RelayOut | null;
   /** the cards already seen, so none comes twice in a night */
@@ -99,7 +109,7 @@ export type RelayState = {
 };
 
 /** What a phone or the big screen is told: a team's own word is left out while it can still be sung. */
-export type RelayView = Omit<RelayState, "bans" | "seen" | "help" | "held"> & { bans: Partial<Record<Side, string>>; help: { side: Side; songs?: { t: string; a: string }[] } | null };
+export type RelayView = Omit<RelayState, "bans" | "seen" | "help" | "held" | "given"> & { bans: Partial<Record<Side, string>>; help: { side: Side; songs?: RelaySong[]; heard?: number[]; used?: number; more?: number; by?: string; at?: number } | null };
 
 export const sideOf = (r: Pick<RelayState, "teams">, pid: string): Side | null => (r.teams.a.includes(pid) ? "a" : r.teams.b.includes(pid) ? "b" : null);
 
@@ -154,23 +164,40 @@ const inName = (w: string) => {
   return /^[\x20-\x7e]+$/.test(w) ? `(?<![a-z])${plain}(?:e?s)?(?![a-z])` : plain;
 };
 
-/** The first songs 救命 can give for a card, `most` of them, from `[title, singer]`s: the word is in the name, the team's forbidden one isn't. */
-export function helpFrom(songs: Iterable<readonly [string, string]>, say: string, like: string | undefined, ban: string, most = Infinity): { t: string; a: string }[] {
+/** The first songs with a word in their name, `most` of them, from `[title, singer, …]`s: the team's forbidden one isn't in it. (For words someone set themselves; a card's own are looked up: relayHints.ts) */
+export function helpFrom<S extends readonly [string, string, ...unknown[]]>(songs: Iterable<S>, say: string, like: string | undefined, ban: string, most = Infinity): { t: string; a: string; of: S }[] {
   const re = new RegExp(like ?? inName(say), "iu");
   const no = ban ? new RegExp(inName(ban), "iu") : null;
-  const out: { t: string; a: string }[] = [];
+  const out: { t: string; a: string; of: S }[] = [];
   const have = new Set<string>();
-  for (const [t, a] of songs) {
+  for (const of of songs) {
+    const [t, a] = of;
     const name = t.replace(/[(（\[【].*$/u, "").trim();
     const low = name.toLowerCase();
     if (!name || have.has(low) || !re.test(name) || no?.test(name)) continue;
     have.add(low);
-    if (out.push({ t: name, a }) >= most) break;
+    if (out.push({ t: name, a, of }) >= most) break;
   }
   return out;
 }
 
-const cardOf = (r: Pick<RelayState, "card" | "deck">) => RELAY_CARDS[r.deck].find((c) => c.id === r.card);
+type Hints = Pick<RelayHelp, "hints">;
+
+/** The team whose turn it is has songs to sing from: of the best known they haven't had this round, none with the word they mustn't sing in that line. */
+function give(r: RelayState, its: Hints, api: Pick<Api, "shuffle">, more = 0, used = 0) {
+  const all = its.hints(r, r.bans[r.turn]);
+  let fresh = all.filter((x) => !r.given?.includes(keyOf(x)));
+  if (fresh.length < RELAY.hints) {
+    // (every one of them given: round again, the last few not at once)
+    const last = r.given?.slice(-RELAY.hints) ?? [];
+    fresh = all.filter((x) => !last.includes(keyOf(x)));
+    if (fresh.length < RELAY.hints) fresh = all;
+    r.given = [];
+  }
+  const songs = api.shuffle(fresh.slice(0, RELAY.hints * 3)).slice(0, RELAY.hints);
+  r.given = [...(r.given ?? []), ...songs.map(keyOf)];
+  r.help = { side: r.turn, songs, heard: [], used, more };
+}
 
 /** Into the smaller team (red, when they're even). */
 function into(r: RelayState, pid: string) {
@@ -202,36 +229,36 @@ function ready(r: RelayState, first: Side, api: Api) {
   r.from = api.now;
   r.till = api.now + (r.round === 1 ? RELAY.firstMs : RELAY.readyMs);
   r.chain = 0;
-  r.helps = { a: RELAY.helps, b: RELAY.helps };
-  r.help = null;
+  r.given = [];
   r.nope = null;
   r.out = null;
   r.prev = null;
+  r.help = null;
   api.timer("relay", r.till);
 }
 
-/** `who` sings for `side`, from now. */
-function sing(r: RelayState, side: Side, who: string, api: Api) {
+/** `who` sings for `side`, from now, with three songs to sing from. */
+function sing(r: RelayState, side: Side, who: string, api: Api, its: Hints) {
   r.at = "sing";
   r.turn = side;
   r.who = who;
   r.from = api.now;
   r.till = api.now + lineMs(r.pace, r.chain);
-  r.help = null;
   r.nope = null;
   r.out = null;
+  give(r, its, api);
   api.timer("relay", r.till);
 }
 
 /** The line was sung: the other team's turn, `to` picked by whoever sang (else whoever has sung least). */
-function sung(r: RelayState, to: unknown, api: Api) {
+function sung(r: RelayState, to: unknown, api: Api, its: Hints) {
   r.sung[r.who] = (r.sung[r.who] ?? 0) + 1;
   r.last[r.turn] = r.who;
   r.prev = { side: r.turn, who: r.who, at: api.now };
   r.chain += 1;
   r.best = Math.max(r.best, r.chain);
   const side = other(r.turn);
-  sing(r, side, typeof to === "string" && pickable(r, side).includes(to) ? to : nextFor(r, side, api), api);
+  sing(r, side, typeof to === "string" && pickable(r, side).includes(to) ? to : nextFor(r, side, api), api, its);
 }
 
 /** The round is over: `r.turn`'s team sang what it mustn't, or had nothing to sing. */
@@ -251,8 +278,8 @@ function lost(r: RelayState, why: RelayOut["why"], by: string | undefined, api: 
 const cleanWord = (v: unknown, max: number) => (typeof v === "string" ? Array.from(v.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, "").replace(/\s+/g, " ").trim()).slice(0, max).join("") : "");
 
 export type RelayDo = { do?: unknown; [k: string]: unknown };
-/** What the booth does for the game: hold the music and let it go on, songs to help with, the drinks. */
-export type RelayHelp = { hold: () => boolean; go: () => void; songs: () => Iterable<readonly [string, string]>; filter: (text: string) => string; past: RelayPast };
+/** What the booth does for the game: hold the music and let it go on, songs for the round's word (without `ban` in the line it's in), the best known first. */
+export type RelayHelp = { hold: () => boolean; go: () => void; hints: (r: Pick<RelayState, "deck" | "card" | "say">, ban: string) => RelaySong[]; filter: (text: string) => string; past: RelayPast };
 /** Tonight's games before this one: the cards seen, and the longest round. */
 export type RelayPast = { seen: string[]; best: number };
 
@@ -292,7 +319,6 @@ export function relayAct(r: RelayState | null, pid: string, g: RelayDo, api: Api
       prev: null,
       late: [],
       swaps: RELAY.swaps,
-      helps: { a: RELAY.helps, b: RELAY.helps },
       help: null,
       nope: null,
       out: null,
@@ -330,12 +356,12 @@ export function relayAct(r: RelayState | null, pid: string, g: RelayDo, api: Api
     }
     case "go":
       if (r.at !== "ready") return undefined;
-      sing(r, r.turn, r.who, api);
+      sing(r, r.turn, r.who, api, its);
       return r;
     case "sung":
       // (whoever sang, or their team for them: a finger free of the mic; the host for a phone that died)
       if (r.at !== "sing" || (mine !== r.turn && !host) || g.who !== r.who) return undefined;
-      sung(r, g.to, api);
+      sung(r, g.to, api, its);
       return r;
     case "caught": {
       // (the other team, who know the word, or anyone watching; the line before too, for a moment: whoever sang it
@@ -359,18 +385,31 @@ export function relayAct(r: RelayState | null, pid: string, g: RelayDo, api: Api
       r.nope = { by: pid, at: api.now };
       return r;
     case "help": {
-      if (r.at !== "sing" || mine !== r.turn || r.helps[r.turn] < 1) return undefined;
-      // (the best known come first: a few of those, others only when there aren't enough)
-      const all = helpFrom(its.songs(), r.say, cardOf(r)?.like, r.bans[r.turn], RELAY.helpSongs * 3);
-      r.helps[r.turn] -= 1;
-      r.help = { side: r.turn, songs: api.shuffle(all).slice(0, RELAY.helpSongs) };
+      // (others: none of the three will do)
+      const more = r.help?.more ?? 0;
+      if (r.at !== "sing" || mine !== r.turn || more >= RELAY.others) return undefined;
+      give(r, its, api, more + 1, r.help?.used);
+      return r;
+    }
+    case "hear": {
+      // one of them listened to: the line waits for it, once a song, three songs at most
+      const h = r.help;
+      const i = g.i;
+      if (r.at !== "sing" || mine !== r.turn || !h || typeof i !== "number" || !h.songs[i] || h.heard?.includes(i)) return undefined;
+      h.heard = [...(h.heard ?? []), i];
+      if ((h.used ?? 0) >= RELAY.hears) return r;
+      h.used = (h.used ?? 0) + 1;
+      h.by = pid;
+      h.at = api.now;
+      r.till += RELAY.hearMs;
+      api.timer("relay", r.till);
       return r;
     }
     case "undo": {
       // (it wasn't sung after all, or it was, and nobody pressed: the round goes on with the other team)
       if (r.at !== "out" || !r.out || (mine === r.out.side && !host)) return undefined;
       r.score[other(r.out.side)] -= 1;
-      sung(r, null, api);
+      sung(r, null, api, its);
       return r;
     }
     case "join":
@@ -392,8 +431,8 @@ export function relayAct(r: RelayState | null, pid: string, g: RelayDo, api: Api
 }
 
 /** The game's timer: reading is over, a line's time is up, or the last round has been looked at. True: something changed. */
-export function relayTimer(r: RelayState, api: Api): boolean {
-  if (r.at === "ready") sing(r, r.turn, r.who, api);
+export function relayTimer(r: RelayState, api: Api, its: Hints): boolean {
+  if (r.at === "ready") sing(r, r.turn, r.who, api, its);
   else if (r.at === "sing") lost(r, "time", undefined, api);
   else if (r.at === "out" && r.out && r.score[other(r.out.side)] >= r.win) r.at = "over";
   else return false;
@@ -401,7 +440,7 @@ export function relayTimer(r: RelayState, api: Api): boolean {
 }
 
 /** Someone left the table: out of their team; their line is the next one's; a team with nobody left ends the game (null). */
-export function relayLeave(r: RelayState, pid: string, api: Api, its: Pick<RelayHelp, "go">): RelayState | null {
+export function relayLeave(r: RelayState, pid: string, api: Api, its: Pick<RelayHelp, "go" | "hints">): RelayState | null {
   const side = sideOf(r, pid);
   r.late = r.late.filter((p) => p !== pid);
   if (!side) return r;
@@ -414,17 +453,20 @@ export function relayLeave(r: RelayState, pid: string, api: Api, its: Pick<Relay
   }
   if (r.who === pid && r.at !== "out") {
     r.who = nextFor(r, side, api);
-    if (r.at === "sing") sing(r, side, r.who, api);
+    if (r.at === "sing") sing(r, side, r.who, api, its);
   }
   return r;
 }
 
 /** What `pid` may know: `seat`, they sit at this table (a big screen doesn't, and shows nobody's word). */
 export function relayView(r: RelayState, pid: string, seat: boolean): RelayView {
-  const { bans, seen: _seen, help, held: _held, ...rest } = r;
+  const { bans, seen: _seen, help, held: _held, given: _given, ...rest } = r;
   const mine = sideOf(r, pid);
   const told: Partial<Record<Side, string>> = {};
   if (r.at === "out" || r.at === "over") Object.assign(told, bans);
   else if (seat) for (const side of ["a", "b"] as const) if (mine !== side) told[side] = bans[side];
-  return { ...rest, bans: told, help: help && { side: help.side, ...(mine === help.side ? { songs: help.songs } : {}) } };
+  // (the songs for whoever sings from them; everyone's told that one's being listened to, or the clock would seem to run back.
+  // `helps`: a page from before Dec 25 looks for it)
+  const { songs, ...about } = help ?? { songs: [] };
+  return { ...rest, ...{ helps: { a: 0, b: 0 } }, bans: told, help: help && ({ ...about, ...(mine === help.side ? { songs } : {}) } as RelayView["help"]) };
 }

@@ -2,10 +2,13 @@ import { useReducedMotion } from "motion/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AV_COLORS, seatColor } from "../account/Avatar";
 import { widthOf } from "../data/wheel";
+import { hitsOf } from "../data/wheelNight";
+import { timesOver } from "../games/wheel/Crew";
 import { Wheel } from "../games/wheel/engine";
 import { facesOf, slicesOf, soundOf } from "../games/wheel/looks";
 import { wheelSfx } from "../games/wheel/sound";
 import { haptic, sfx } from "../lib/sfx";
+import type { Lang } from "../i18n";
 import type { WheelSliceView, WheelView } from "../shared/protocol";
 import { ringOf, SHOW, turn, type Ring } from "../shared/wheelSpin";
 import { useRoom } from "./RoomContext";
@@ -34,7 +37,7 @@ function whenUp(wheel: Wheel, ring: Ring, then: () => void) {
  * (`v.fate`) comes after the disc has turned over. The phone whose turn it is spins at once and tells
  * the table; it doesn't wait to hear it back.
  */
-export function useNetWheel({ v, label, dry, hand, sound, vol }: { v: WheelView; label: (s: WheelSliceView) => string; /** the table plays for a penalty of its own */ dry: boolean; /** this phone's hand may spin it now */ hand: boolean; sound: boolean; vol: number }) {
+export function useNetWheel({ v, label, lang, dry, hand, sound, vol }: { v: WheelView; label: (s: WheelSliceView) => string; lang: Lang; /** the table plays for a penalty of its own */ dry: boolean; /** this phone's hand may spin it now */ hand: boolean; sound: boolean; vol: number }) {
   const { now, nameOf, g, room, me } = useRoom();
   const still = useReducedMotion() ?? false;
   const sizes = useMemo(() => v.slices.map(widthOf), [v.slices]);
@@ -60,7 +63,7 @@ export function useNetWheel({ v, label, dry, hand, sound, vol }: { v: WheelView;
   const faces = writing
     ? facesOf(people.map((id) => ({ name: nameOf(id), color: colorOf(id), mood: done(id) ? "cheer" : "idle" })))
     : names
-      ? facesOf(names.list.map((id) => ({ name: nameOf(id), color: colorOf(id) })))
+      ? facesOf(names.list.map((id) => ({ name: nameOf(id), color: colorOf(id), plate: hitsOf(v.had?.[id]) ? timesOver(hitsOf(v.had?.[id]), lang) : undefined })))
       : what;
   // (the table's own wheel stays the same side when one of its slices is changed: only new words on it)
   const side = writing ? "write" : names ? `who${names.at}` : v.wrote ? `ours${v.wrote}` : JSON.stringify(v.slices);

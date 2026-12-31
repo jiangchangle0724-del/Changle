@@ -1,4 +1,4 @@
-import { test as base, expect } from '@playwright/test';
+import { test as base, expect, type Page } from '@playwright/test';
 import { me, table, tables } from './tables';
 
 /** The moment every picture is taken at. */
@@ -106,3 +106,15 @@ export const test = base.extend<{ isolatedNetwork: void }>({
   }, { auto: true }],
 });
 export { expect };
+
+/** 开局 as anyone gets there: the bar's button, then everybody round this one phone (home/Ways.tsx). What to play, how many, and `.start-go`. */
+export async function onePhone(page: Page) {
+  await page.locator('.dock-join').click();
+  await page.locator('.way.is-one').click();
+  await expect(page.locator('.start-go')).toBeVisible();
+}
+/** … and off it goes, with the game at the front of the table. */
+export async function play(page: Page) {
+  await onePhone(page);
+  await page.locator('.start-go').click();
+}

@@ -1,7 +1,7 @@
 import { GAMES } from "../src/games/registry";
 import { hourAt, nearest, skyOver, sunOver } from "../src/tv/daylight";
 import { neonSize } from "../src/tv/NeonSign";
-import { BLUR, LANTERNS, roomArt, xmasRoom } from "../src/tv/roomArt";
+import { BLUR, LANTERNS, roomArt, feastRoom } from "../src/tv/roomArt";
 import { FAIR } from "../src/tv/weather";
 
 /**
@@ -98,7 +98,8 @@ export function openings(html: string, built: Built): { table: Opening; tv: Open
           shell.querySelector(".room-air").style.setProperty("--sky", sky[dawn ? 2 : 1]);
           if (hour !== "night") shell.querySelector(".room-stars").remove();
           shell.querySelector(".room-city").src = ${JSON.stringify(roomArt("city-night"))}.replace("night", hour);
-          shell.querySelector(".room-walls").src = (document.documentElement.dataset.skin === "xmas" ? ${JSON.stringify({ night: xmasRoom("night"), dusk: xmasRoom("dusk"), day: xmasRoom("day") })} : ${JSON.stringify({ night: roomArt("room-night"), dusk: roomArt("room-dusk"), day: roomArt("room-day") })})[hour];
+          var worn = document.documentElement.dataset.skin;
+          shell.querySelector(".room-walls").src = worn ? ${JSON.stringify(feastRoom("xmas", "night")).replace(/xmas/, '" + worn + "').replace(/\.webp"$/, '" + (hour === "night" ? "" : "-" + hour) + ".webp"')} : ${JSON.stringify({ night: roomArt("room-night"), dusk: roomArt("room-dusk"), day: roomArt("room-day") })}[hour];
           var blur = shell.querySelector(".room-soft > img");
           blur.style.background = "url(" + ${JSON.stringify(BLUR)}[hour] + ") 0 0 / 100% 100%";
           blur.src = hour === "night" ? ${JSON.stringify(roomArt("soft"))} : ${JSON.stringify(roomArt("soft-day"))}.replace("day", hour);`;
@@ -168,7 +169,7 @@ export function openings(html: string, built: Built): { table: Opening; tv: Open
 
 /** The page with its opening in it, and the room lit as the app lights it (or the light would glide there in front of everyone). */
 export function withOpening(page: string, opening: Opening, light = gel): string {
-  const lit = page.replace('<html lang="zh-CN">', `<html lang="zh-CN" style="--light: ${light}">`).replace('<div id="root"></div>', () => opening.root);
+  const lit = page.replace(/<html lang="(zh-CN|en)"/, `$& style="--light: ${light}"`).replace('<div id="root"></div>', () => opening.root);
   if (!lit.includes("--light") || !lit.includes('id="shell"')) throw new Error("no first picture in the page: did index.html change?");
   return lit;
 }

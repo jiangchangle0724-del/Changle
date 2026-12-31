@@ -1,0 +1,111 @@
+@import "./skin.css";
+/*
+ * 零点: the New Year skin (Steve, 2026-12-24: 「圣诞的皮肤持续到29 号，然后切换新年皮肤到1月20 号」), December 30 to
+ * January 20: ink and champagne, the table a clock at two minutes to midnight, balloons, foil confetti, a mirror ball.
+ * Its pictures are drawn by scripts/art/newyear.py (docs/ART.md). The music is lib/feasts.ts. How it's worn: skin.css.
+ */
+:root[data-skin="newyear"] {
+  --ny-champagne: #ffe9c2;
+  --ny-gold: #ffcb6b;
+  --ny-amber: #e79a35;
+  --ny-rose: #ff9bb2;
+  --ny-silver: #e6ecfa;
+  --ny-ink: #1c2357;
+
+  --skin-garland: url("/art/newyear/v1/garland.webp");
+  --skin-lights-a: url("/art/newyear/v1/lights-a.webp");
+  --skin-lights-b: url("/art/newyear/v1/lights-b.webp");
+  --skin-hat: url("/art/newyear/v1/hat.webp");
+  --skin-table: url("/art/newyear/v1/table.webp");
+  --skin-inlay: url("/art/newyear/v1/inlay.svg");
+  --skin-bulbs: url("/art/v1/table/bulbs-nye.svg");
+  --skin-edge: url("/art/newyear/v1/confetti.webp");
+  --skin-jar: url("/art/newyear/v1/jar/scene.webp");
+  --skin-jar-blur: url("data:image/webp;base64,UklGRvwEAABXRUJQVlA4WAoAAAAQAAAARwAANAAAQUxQSGgBAAART6CobSM2VQz9rhsRERj2Y9WQKwCMIlWZPayc7EG/gnYraOfWubUOpcOWOFPik+9lZyaDvNdG9H8C4H9QIiL6ipPa0Esx+KVMitSDXJ4510TqYHpI8MExqYP1vQtN/eDxcy5EARifVR7kAhrfhIfupC6Z9ACFKQWPpSEuPcgyrMNS8GUpYoJxUqRFgy8PsTZP4yZfgSZMPYRhTYyJj6QOveSpqWjyFSka85QvL1cvHp+erg5myiZTsTpzrsmo5gIOeU+uVSfDG7mrLqdx4lQtLs8sVAlh98pD8w27Nybqt8o119i32GrYLBJ7h0X0xrclTBnxV4EJPvjGwCw1nypN48RfhabIgxKmcQ/UsLj9Dtkx3xZYvrGpGWExtca1FdtAxKOqIbC/5+k9cXgkrdyoNbKLejZeyfFKH+0JcF5U2uaOlB4AzvTjg0jpLxdz8wfbLSyQHy9cj32sVWpeNgWwy0AGCQSJAFdWUDggbgMAAHAQAJ0BKkgANQA/EWasUCwkpCKxmixxgCIJbADIuRR7X6KNulz1HoA3lreS/8B/x8El24675pZcrLI0x7Pay9hyVIMkhJcHMOoAoQEON/v2/W7qmCtDLWEkoeLg5Oob7gbDD1f0uvCdVb8J9rY8SPsGB6lHEQN0scr5wVHXAvgKxSp0nJKVt1NesieAAP7n4Ab7UBk+D+BNBrTLOWlb3qi+TFU98RbgfZm/2uUv61SfvC/VO0+xNg9Q3E11/Dwtv6hxxw4cm1e3w/u3z5ZOOqUcFA9Gi/G6X3Gj8noWPUYAYtrtS5E4DcDt3OPfmK8NXKOQljVkLgN3molvFv5SP5Oitf+UEgaANtLLVS5ejNwPj9JZV8zw6p+KHvNNp594qU4IYG8Bu6P4+fd5/TYuRYYv9hDTd1F+zUuLVbrpgmqDRYP9r7LDy1AW7DTEgBNHqHMo8Mejl+ejHhDJypKA0vvcyh+OZQJHPd8MQ5KKUwJYuU29JMtreez8BnW9kHLPltZ2LP/nyO/FOx3O9RlhBFtCsjMfbLA7PY8it82CINJFW9tTH5AmWq3/jABseDeoExA3uUfeiLswqHWhhoCtcuAPmSGnsq3/DmO5MTkTuDwATKLQQh3k9KHjaPzz/w5PR3WB1aLo76Ma72f0tIdCy07eDpVggDhknNprYZdi8HpFAOJSjBo8ZxGYYt0dFtsFCViO/OwTln1BOYybxj7DNwlrEUzr8Q1lVPNTHaS4KdlvZUj24dZL+F53PqQVRTrSnjttOCbcZry0c4mW9UScnGsq8gPMR8vU3uec16p3vf/LOHhzLP1ajISnOBQJSye59iNxcnJJCcvsAAlcXT776OXXvUOUgQM4dG7MvrV7UHv1YGUvZOTbKgCJ9i0augHbBxLVSEMOGpe6HxX4//88iC+hwk1BkXdfS5NkfjkC8IMonpGLWcMgF4FDE559f//DDhSFRpop2u7B71GoDm/HFv00hIdlzlc/aukOb8fxI+YOaUmbS4SJg6/7SIY4YdPlfZHmxBlcd5I85NV36T934gQhBt5Fz6/pCHXDTE113Ra3yfJU7m1J/DaDcFfYvbJ+mrmD58J3GHyIQxOQAVGatlVyB/yl74LWxQ99YHT4weArs7t33Czp/O3OhWF0Qnvgt9URzh6q9c/yMaJqeAAA");
+  --skin-go: linear-gradient(180deg, color-mix(in oklab, var(--ny-champagne) 70%, var(--color-paper)), var(--ny-gold) 46%, var(--ny-amber));
+  --skin-go-text: var(--night);
+  --skin-go-glow: color-mix(in oklab, var(--ny-gold) 60%, transparent);
+  --skin-tag: linear-gradient(180deg, color-mix(in oklab, var(--ny-ink) 88%, var(--color-paper)), color-mix(in oklab, var(--ny-ink) 70%, var(--night)));
+  --skin-tag-edge: color-mix(in oklab, var(--ny-gold) 75%, transparent);
+  --skin-tag-small: var(--ny-gold);
+}
+/* the last minutes of a year: ink for violet, each as dark as the one it stands in for, so every word reads as it did */
+:root[data-skin="newyear"]:has(.home, .lobby-screen, .screen.me, .signin-page, .member-page, .tv-lobby) {
+  --night: #090b17;
+  --night-2: #0d1020;
+  --dusk: #13172c;
+  --dusk-2: #1c2140;
+  --dusk-3: #282f58;
+  --line: #474c74;
+  --line-soft: rgba(255, 226, 178, 0.16);
+  --haze: #d2cdc6;
+  --fog: #94909b;
+}
+/* the ballroom's lights above, rose and blue out of focus below */
+:root[data-skin="newyear"]:has(.home, .lobby-screen, .screen.me, .signin-page, .member-page) .room-light {
+  background:
+    radial-gradient(90% 46% at 50% -8%, color-mix(in oklab, var(--ny-gold) 38%, transparent), color-mix(in oklab, var(--ny-gold) 11%, transparent) 48%, transparent 76%),
+    radial-gradient(80% 42% at 0% 104%, color-mix(in oklab, var(--ny-rose) 16%, transparent), transparent 70%),
+    radial-gradient(70% 40% at 100% 108%, color-mix(in oklab, var(--gel-blue) 18%, transparent), transparent 70%),
+    var(--night);
+}
+:root[data-skin="newyear"] .jar-glow {
+  background:
+    radial-gradient(closest-side, color-mix(in srgb, var(--ny-gold) 26%, transparent), transparent 62%),
+    radial-gradient(closest-side, color-mix(in srgb, var(--ny-rose) 14%, transparent), transparent);
+}
+
+/* (its balloons hang a little lower than Christmas's greenery: what is said under the table stands in front of them) */
+:root[data-skin="newyear"] .hero .pick-name {
+  text-shadow: 0 0 var(--space-3) var(--night), 0 0 var(--space-1) var(--night), 0 1px 2px var(--night);
+}
+@media (orientation: portrait) and (min-height: 700px) {
+  :root[data-skin="newyear"] .hero .pick {
+    padding-top: 6px;
+  }
+}
+
+/* ---------- the way to a friend's table: a gold mirror ball on the bar ---------- */
+@media (max-width: 899px) and (min-height: 521px) {
+  :root[data-skin="newyear"] .dock-join .dock-icon {
+    isolation: isolate;
+    background: none;
+    color: var(--night);
+  }
+  /* (the ball is eight tenths of its picture across, its middle a little under the picture's) */
+  :root[data-skin="newyear"] .dock-join .dock-icon::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: -20%;
+    left: -12.5%;
+    width: 125%;
+    aspect-ratio: 1;
+    background: url("/art/newyear/v1/dock.webp") 50% 50% / contain no-repeat;
+  }
+  /* lit from inside, so that what stands on it can be read */
+  :root[data-skin="newyear"] .dock-join .dock-icon::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, var(--ny-champagne) 42%, color-mix(in srgb, var(--ny-gold) 58%, transparent) 66%, transparent 94%);
+  }
+}
+
+/* ---------- the big screen's room (tv/room.css): the clock stands where the first two lanterns would hang, and mirror balls hang for the others ---------- */
+:root[data-skin="newyear"] .room-lantern,
+:root[data-skin="newyear"] .room-lantern::before,
+:root[data-skin="newyear"] .room-lantern > i {
+  display: none;
+}
+:root[data-skin="newyear"] .room-lantern ~ .room-lantern ~ .room-lantern {
+  display: block;
+}
+:root[data-skin="newyear"] .room-lantern > img {
+  content: url("/art/newyear/v1/ball-silver.webp");
+}
+:root[data-skin="newyear"] .room-lantern ~ .room-lantern ~ .room-lantern ~ .room-lantern > img {
+  content: url("/art/newyear/v1/ball-gold.webp");
+}

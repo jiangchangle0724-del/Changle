@@ -70,6 +70,7 @@ import {
   type Thanks,
   type ToRemind,
 } from "../room/protocol";
+import { isRobot, isShutOut } from "../../../../site/worker/trapsTool";
 import { friendOf, sessionOf, sha256, whoIs, type Who } from "./who";
 
 export interface Env {
@@ -87,6 +88,8 @@ export interface Env {
   MAIL?: Fetcher;
   /** the rooms server's door on membership (site/worker/member.ts), its `Member` entrypoint: who may have a receipt read (src/server/member.ts) */
   MEMBER?: Fetcher;
+  /** the rooms server's door on the traps (site/worker/trapsTool.ts), its `Traps` entrypoint: which networks are shut out for now */
+  TRAPS?: Fetcher;
   /** local runs and tests only: "1" lifts a network's daily allowances (not an account's) */
   ALLOW_TEST_SETTINGS?: string;
   /** with ALLOW_TEST_SETTINGS only: an account's room for files, in bytes, smaller than QUOTA, for the tests to fill */
@@ -379,6 +382,8 @@ async function testOnly(req: Request, env: Env, what: string | undefined): Promi
   // (the stand-in's mail door: what it sent since last asked; and how it answers from now on, `is` "open", "full", "down" or "once")
   if (what === "mails") return env.ROOMS.fetch(new Request("https://rooms.split.invalid/test/mails"));
   if (what === "door" && typeof input.is === "string") return env.ROOMS.fetch(new Request(`https://rooms.split.invalid/test/door?is=${encodeURIComponent(input.is)}`));
+  // (the stand-in's door on the traps: what it was told of since last asked, and which networks are shut out from now on)
+  if (what === "traps") return env.ROOMS.fetch(new Request(`https://rooms.split.invalid/test/traps?${(Array.isArray(input.shut) ? input.shut : []).map((net) => `shut=${encodeURIComponent(String(net))}`).join("&")}`));
   if (what === "loose" && ledger && file) {
     await env.FILES.put(fileKey(ledger, file), new Uint8Array([0xff, 0xd8, 0xff, 0]), { httpMetadata: { contentType: "image/jpeg" } });
     return json({ ok: true });
@@ -847,6 +852,9 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
   const ownerHash = owner !== null && KEY_RE.test(owner) ? await sha256(owner) : null;
 
   if (parts.length === 1 && req.method === "POST") {
+    const input = await body(req);
+    // (a box nobody sees, on the new ledger's form: a page a phone filled in by itself empties it, and asks once more)
+    if (isRobot(req, env.TRAPS, ctx, "ledger", input)) return refuse("again", 400);
     if (!keyHash) return refuse("key", 403);
     // (an owner's key that isn't one makes no ledger: better than a ledger its maker can't lock)
     if (owner !== null && !ownerHash) return refuse("bad", 400);
@@ -856,7 +864,6 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
     // account itself, once it can.
     const said = await signedIn(req, env, ctx);
     const who = said instanceof Response ? null : said;
-    const input = await body(req);
     if (!input || typeof input.id !== "string" || !ID_RE.test(input.id)) return refuse("bad", 400);
     const id = input.id;
     const stub = env.LEDGERS.get(env.LEDGERS.idFromName(id));
@@ -873,6 +880,8 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
       return json({ seq: there.seq, ledger: there.ledger } satisfies Snapshot);
     }
     if (there.error !== "gone") return refuse("exists", 409);
+    // (a network that came to one of the site's traps makes none without a sign-in; the ledgers it has go on)
+    if (!who && (await isShutOut(req, env.TRAPS, ctx))) return refuse("limit", 429);
     if (!(await allowed(req, env, "make", MAKES_PER_DAY))) return refuse("limit", 429);
     if (who && !(await accountOf(env, who.id).take(today(), STARTS_PER_DAY))) return refuse("limit", 429);
     const made = await stub.create({ id, name: input.name, currency: input.currency, members: input.members, keyHash, ownerHash, now: Date.now() });

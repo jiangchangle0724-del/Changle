@@ -1,6 +1,9 @@
 /* 放烟花 (FireShow.tsx): one sky for everyone at the table, over the city the big screen looks out on. */
 .fire {
   --gone: 520ms;
+  /* how high the screen is (干杯's beer), and the light round the words: places.css */
+  --full: 100svh;
+  --glow: var(--gel-pink);
   /* the city's picture is 27:8, its water begins 73.5% down it, and that is where the sky's own water is (WATER) */
   --city: max(clamp(200px, 38svh, 420px), 33vw);
   position: fixed;
@@ -236,10 +239,12 @@
   }
 }
 
-/* the big screen: the stage is 1600 across and at least 900 high */
+/* the big screen: the stage is 1600 across and at least 900 high, and the sky covers all of the screen, past the stage's
+   edges too (tv/stageOf.ts); the city is as wide as it is */
 .fire.is-screen {
-  --city: 560px;
+  --city: max(560px, var(--screen-w, 1600px) * 0.31);
   position: absolute;
+  inset: calc(-1 * var(--out-y, 0px)) calc(-1 * var(--out-x, 0px));
 }
 .fire.is-screen .fire-city {
   transform: translateX(-50%);

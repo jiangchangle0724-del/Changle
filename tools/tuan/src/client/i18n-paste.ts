@@ -5,24 +5,37 @@ import { addStrings } from "./i18n";
 export const PASTE_STRINGS = {
   // ---------- the list, as it is ----------
   psTitle: { zh: "把接龙搬过来", en: "Bring your list over" },
-  psLead: { zh: "群里的接龙、菜单、表格里的几行，整段贴进来。名字、价钱、规格自动分好，你看一眼就能放进店里。", en: "Paste a whole group-chat list, a menu, or rows from a spreadsheet. Names, prices and sizes are sorted out for you to look over." },
+  psLead: { zh: "群里的接龙、菜单整段贴进来，或者选一个 Excel、PDF 文件。名字、价钱、规格自动分好，你看一眼就能放进店里。", en: "Paste a whole group-chat list or a menu, or choose an Excel or PDF file. Names, prices and sizes are sorted out for you to look over." },
   psList: { zh: "接龙或菜单", en: "Your list" },
   psHint: { zh: "1. 手工水饺 50个/袋 $22\n2. 梅菜扣肉 $18/份\n3. 芝士蛋糕 6寸$36 8寸$48", en: "1. Pork dumplings (50 pcs) $22\n2. Braised pork $18\n3. Cheesecake 6\" $36 / 8\" $48" },
   psPaste: { zh: "粘贴", en: "Paste" },
+  // …or a price list that's a file (T190)
+  psFile: { zh: "选文件", en: "Choose a file" },
+  psFileLine: { zh: "Excel、Word、PDF、CSV 都行，Shopify 和 Square 导出的也行。文件只在这里读，不会传出去。", en: "Excel, Word, PDF or CSV, and what Shopify and Square export. The file is read right here and sent nowhere." },
+  psReading: { zh: "正在读…", en: "Reading…" },
   psNoPaste: { zh: "长按上面的框，选「粘贴」", en: "Press and hold the box above, then choose Paste." },
   psShow: { zh: "看个例子", en: "Show me an example" },
   psExample: { zh: "【周末小厨房】周六自取\n1. 手工猪肉白菜水饺（50个/袋）$22\n2. 梅菜扣肉 $18/份\n3. 红烧狮子头 4个 原价$20 特价$16\n4. 巴斯克芝士蛋糕 6寸$36 8寸$48\n5. 牛腱 $18.99/磅 限量10磅\n满$60免费送货，周五晚8点截单", en: "Weekend kitchen, pickup Saturday\n1. Pork and cabbage dumplings (50 pcs) $22\n2. Braised pork belly $18\n3. Lion's head meatballs (4 pcs) was $20 now $16\n4. Basque cheesecake 6\" $36 / 8\" $48\n5. Beef shank $18.99/lb\nFree delivery over $60" },
   psFound: { zh: "认出 {n} 样", en: "{n} good(s) found" },
   psNone: { zh: "没认出商品。每样后面写上价钱，比如「水饺 $22」。", en: "No goods found. Put a price after each one, like Dumplings $22." },
   psFirst: { zh: "先把接龙贴进来", en: "Paste your list first" },
+  // …or it's a picture, whose words the phone can take off it (T160)
+  psPicture: { zh: "菜单是张图片？", en: "Is your menu a picture?" },
+  psPictureChat: { zh: "微信里：点开图片，长按，选「提取文字」，把字选上，复制。", en: "In WeChat: open the picture, press and hold it, tap Extract Text, pick the words and copy them." },
+  psPicturePhone: { zh: "iPhone 相册里：按住图上的一个字，点「全选」，再点「拷贝」。", en: "In iPhone Photos: press and hold a word in it, tap Select All, then Copy." },
+  psPicturePaper: { zh: "印在纸上的：先拍一张。", en: "On paper: take a photo of it first." },
+  psPictureThen: { zh: "回到这里点「粘贴」。名字一列、价钱一列的菜单也对得上。", en: "Then come back and tap Paste. Names in one column and prices in another are matched up." },
+  psUneven: { zh: "{n} 行名字、{m} 个价钱，对不上，怕放错就都没放。把不是商品的行删掉，或者补上少的价钱。", en: "{n} line(s) of names but {m} price(s), so none were matched. Take out lines that aren't goods, or add the missing prices." },
   psNext: { zh: "看看这 {n} 样", en: "Look over {n} good(s)" },
 
   // ---------- what was read out of it ----------
   psLook: { zh: "看一眼，哪里不对直接改", en: "Look them over, and change anything that's off" },
   psText: { zh: "改文字", en: "Edit the text" },
+  psUnused: { zh: "没放进去的列：{list}。顾客看不到。", en: "Columns left out: {list}. Buyers won't see them." },
   psPics: { zh: "一次选好照片", en: "Add all the photos" },
   psPicsLine: { zh: "按顺序一样放一张，放错了点一下就能换", en: "One for each, in order. Tap one to move it." },
   psSending: { zh: "照片在传，第 {n} 张，共 {of} 张", en: "Sending photo {n} of {of}" },
+  psSmall: { zh: "有 {n} 张图比较小，放大会糊。有大图的话，点一下换掉。", en: "{n} photo(s) are small and may look blurry. Tap one to change it." },
   psTooMany: { zh: "照片比商品多，多的 {n} 张没用上", en: "More photos than goods: {n} not used" },
   psPicOf: { zh: "{name}的照片", en: "Photo of {name}" },
   psPicAdd: { zh: "给{name}放照片", en: "Add a photo of {name}" },

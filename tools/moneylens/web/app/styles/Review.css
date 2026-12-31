@@ -80,7 +80,7 @@
   border-radius: var(--r-pill);
 }
 .change-pair rect {
-  fill: currentColor;
+  fill: var(--petal, currentColor);
 }
 .change-pair .change-usual {
   fill: var(--color-line);

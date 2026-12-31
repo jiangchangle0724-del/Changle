@@ -8,7 +8,7 @@ const DOES: readonly Point[] = [
   { icon: FileSpreadsheet, zhName: "导入账单", enName: "Import statements", zh: "从银行网站下载的 PDF、CSV、Excel、OFX/QFX，还有支付宝、微信的账单截图。几张卡、几个月的一次选好就行，是哪个账户从文件里认。", en: "The PDF, CSV, Excel and OFX/QFX files your bank's website gives you, and screenshots of Alipay and WeChat Pay bills. Several cards and months at once: it tells from each file which account it is for." },
   { icon: Coins, zhName: "现金和外币", enName: "Cash and other currencies", zh: "付了现金，几秒钟记一笔。人民币、美元按当天央行的汇率换成加元，合在一起算。", en: "Paid in cash? Write it down in seconds. Yuan and US dollars are turned into Canadian dollars at the central bank's rate for that day, and counted together." },
   { icon: Tags, zhName: "自动分类", enName: "Filed by itself", zh: "认得的商家自动分好。分错了改一次，以后同样的都照着分。", en: "Merchants it knows are filed for you. Correct one once, and the same ones follow from then on." },
-  { icon: ChartPie, zhName: "一眼看清", enName: "Clear at a glance", zh: "这个月花了多少、还能花多少、钱去了哪、接下来哪天进账哪天扣钱。每月有小结，每年有报告。", en: "What this month came to, what is left to spend, where it went, and which days pay comes in and bills go out. A review of each month, a report for each year." },
+  { icon: ChartPie, zhName: "一眼看清", enName: "Clear at a glance", zh: "这个月花了多少、还能花多少、钱去了哪、哪些每个月都在扣、接下来哪天进账哪天扣钱。", en: "What this month came to, what is left to spend, where it went, what is charged every month, and which days pay comes in and bills go out." },
   { icon: MessageCircleQuestion, zhName: "直接问", enName: "Just ask", zh: "「上个月外食花了多少」「房租什么时候扣」，中文英文都行，在你自己的手机上算。", en: "\"How much did I spend on dining last month\", \"when is rent due\". In English or Chinese, worked out on your own phone." },
   { icon: Target, zhName: "预算和目标", enName: "Budgets and goals", zh: "每类每月花多少、一个账户存到多少，走到哪一步一眼看到。", en: "How much for each category a month, how much for an account to reach, and how far along each one is." },
   { icon: Download, zhName: "账是你的", enName: "The records are yours", zh: "随时导出成表格，也随时能全部清空。", en: "Export them to a spreadsheet, or erase them all, at any time." },
@@ -45,10 +45,13 @@ function Points({ points, zh }: { points: readonly Point[]; zh: boolean }) {
 export function FinanceIntro({ zh }: { zh: boolean }) {
   return (
     <div className="finance-intro">
+      {/* (its pictures are drawn by the stylesheet: this page itself loads nothing) */}
+      <div className="finance-flower" aria-hidden="true" />
+      <h2 className="finance-title">{zh ? "花掉的钱，开成一朵花" : "Your spending, in bloom"}</h2>
       <p className="finance-lead">
         {zh
-          ? "把银行账单变成一本看得懂的账：钱花在哪、每个月进出多少、哪些是定期扣的。"
-          : "Your bank statements, turned into a ledger you can read: where the money went, what came in and went out each month, and what gets charged again and again."}
+          ? "把银行账单变成一本看得懂的账，一个月开一朵花。一瓣是花掉的一小笔，颜色是花在哪；一籽是留下的一小笔。"
+          : "Your bank statements, turned into a ledger you can read. Every month is a flower: a petal is so much spent, coloured by what it went on, and a seed is so much kept."}
       </p>
       <a className="ui-button ui-button-primary ui-button-lg ui-button-block" href={`${MONEY}/demo`}>
         <span className="ui-button-content">
@@ -57,8 +60,18 @@ export function FinanceIntro({ zh }: { zh: boolean }) {
         </span>
       </a>
       <p className="finance-note">{zh ? "演示不用登录，里面的账都是编的，什么都不会送到服务器。" : "No sign-in. The money in it is invented, and nothing is sent to the server."}</p>
-      {/* (the demo's home as it looks, drawn by the stylesheet: this page itself loads nothing) */}
+      {/* (the demo's home as it looks) */}
       <div className={zh ? "finance-look finance-look-zh" : "finance-look"} aria-hidden="true" />
+      <section aria-labelledby="finance-year">
+        <h2 id="finance-year">{zh ? "一年，合成一朵" : "A year, one flower"}</h2>
+        <p>
+          {zh
+            ? "十二月起，看你的一年怎么开出来：花得最多的月份、去得最多的一家、留下了多少。最后那朵能存成图，发给朋友。图上没有金额，除非你想写；也不会有商家的名字。"
+            : "From December, watch your year open: the biggest month, the place you went to most, what stayed. The flower at the end is a picture to keep or to send. No amounts on it unless you want them, and never a merchant's name."}
+        </p>
+        {/* (and the picture it ends with) */}
+        <div className={zh ? "finance-year finance-year-zh" : "finance-year"} aria-hidden="true" />
+      </section>
       <section aria-labelledby="finance-does">
         <h2 id="finance-does">{zh ? "能做什么" : "What it does"}</h2>
         <Points points={DOES} zh={zh} />

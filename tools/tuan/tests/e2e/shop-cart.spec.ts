@@ -71,6 +71,9 @@ test("emptied there, it can be put back at once; the goods that fill it up to th
   await first.getByRole("button").click();
   await expect(cart.locator(".save-nudge")).toHaveText("已减 $5.00");
   await expect(cart.getByRole("link", { name: /^去结算/ })).toHaveText("去结算 · $46.50");
+  // (the bar under it says the same: what's off is off its sum as well, T187)
+  await expect(page.locator(".dock-total")).toHaveText("$46.50");
+  await expect(page.locator(".dock-goal")).toHaveText("已减 $5");
   await cart.getByRole("button", { name: "清空" }).click();
   await expect(cart.getByText("清空了")).toBeVisible();
   await expect(cart.locator(".cart-line")).toHaveCount(0);

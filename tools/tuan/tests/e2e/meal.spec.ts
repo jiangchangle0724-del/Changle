@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { MyOfferDoc, OrderPage } from "../../src/api";
 import { SESSION } from "../accounts.ts";
+import { JPEG_BASE64 } from "../photo.ts";
 import { as, fits, offerOf, phone, putAway, shopOnly, start, storeOf, unfold } from "./help.ts";
 
 test.afterEach(putAway);
@@ -99,6 +100,51 @@ test.describe("套餐", () => {
     const buyer = await phone(browser, { locale: "en-CA" });
     await buyer.goto(`/tuan/t/${id}`);
     await expect(buyer.locator(".meal-note")).toHaveCount(0);
+  });
+
+  test("one with no photo has one made of its goods' photos, at a tap (T182)", async ({ browser, request }) => {
+    const { id, slug } = await start(request);
+    // two of its goods have a photo each (one small picture, twice: a byte after its end makes it another)
+    const photos: string[] = [];
+    for (const more of [[], [0]]) {
+      const buffer = Buffer.concat([Buffer.from(JPEG_BASE64, "base64"), Buffer.from(more)]);
+      const file = { name: "a.jpg", mimeType: "image/jpeg", buffer };
+      photos.push(((await (await request.post(`/tuan/api/my/shops/${slug}/photos`, { headers, multipart: { large: file, small: file } })).json()) as { id: string }).id);
+    }
+    expect(new Set(photos).size).toBe(2);
+    const doc = (await (await request.get(`/tuan/api/my/offers/${id}/doc`, { headers })).json()) as MyOfferDoc;
+    const pictured = doc.items.map((item) => ({ ...item, photo: item.name === "黄小米 2lb" ? photos[0] : item.name === "土鸡蛋 30 枚" ? photos[1] : null }));
+    expect((await request.post(`/tuan/api/my/offers/${id}/doc`, { headers, data: sent(doc, pictured) })).ok()).toBe(true);
+    const merchant = await phone(browser, { session: SESSION.leader, viewport: { width: 320, height: 700 } });
+    await merchant.goto(`/tuan/my/t/${id}/edit`);
+    await merchant.getByRole("button", { name: "加商品", exact: true }).click();
+    await field(merchant, "item-name").fill("早餐套餐");
+    await field(merchant, "item-price").fill("30");
+    await unfold(merchant, "套餐");
+    await field(merchant, "item-meal").check();
+    const make = merchant.getByRole("button", { name: "用里面几样的照片拼一张" });
+    await field(merchant, "meal-pick").selectOption("土鸡蛋 30 枚");
+    // (one photo is that good's own: nothing to put together yet)
+    await expect(make).toHaveCount(0);
+    await field(merchant, "meal-pick").selectOption("黄小米 2lb");
+    await make.click();
+    await expect(merchant.locator(".meal-photo")).toContainText("拼好了，这就是套餐的照片");
+    await expect(make).toHaveCount(0);
+    await fits(merchant, "a 套餐's photo, made");
+    await done(merchant).click();
+    await merchant.getByRole("button", { name: "保存" }).click();
+    await expect(merchant).toHaveURL(new RegExp(`/tuan/my/t/${id}$`));
+    const { items } = (await (await request.get(`/tuan/api/my/offers/${id}/doc`, { headers })).json()) as MyOfferDoc;
+    const made = items.find((item) => item.name === "早餐套餐")!.photo!;
+    expect(photos).not.toContain(made);
+    // a square picture of its own
+    const size = await merchant.evaluate(async (src) => {
+      const image = new Image();
+      image.src = src;
+      await image.decode();
+      return [image.naturalWidth, image.naturalHeight];
+    }, `/tuan/img/${made}`);
+    expect(size).toEqual([1200, 1200]);
   });
 
   test("on a shop's own goods, its tile says 套餐 and what's in it, on one line at 320 px", async ({ browser, request }) => {

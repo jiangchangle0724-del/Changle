@@ -110,7 +110,7 @@ export function documentOf(o: { lang: Lang; body: string; head: Head; world?: Wo
     `<!doctype html><html lang="${zh ? "zh-CN" : "en"}" data-lang="${o.lang}" data-sky="${isNight(h) ? "night" : "day"}"${data} style="--sky-top:${top}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">` +
     `${head.index ? "" : '<meta name="robots" content="noindex">'}<meta name="theme-color" content="${top}"><title>${esc(title)}</title><meta name="description" content="${esc(description)}">${appHead(o.lang)}${preview}${alternates}` +
     `<script>${FIRST}</script>${o.first ? `<link rel="preload" as="image" href="${o.first}" fetchpriority="high">` : ""}<style>${CSS}</style>` +
-    `${o.script === false ? "" : `<script type="module" src="/go/a/${names.app}"></script>`}</head><body>${o.world ? BOOT : ""}${o.body}<p class="toast" role="status" aria-live="polite"></p></body></html>`
+    `<script type="module" src="/go/a/${o.script === false ? names.plain : names.app}"></script></head><body>${o.world ? BOOT : ""}${o.body}<p class="toast" role="status" aria-live="polite"></p></body></html>`
   );
 }
 

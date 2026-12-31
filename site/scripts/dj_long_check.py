@@ -42,8 +42,7 @@ with sync_playwright() as p:
     tv = new_tv(tv_in)
     code = open_tv(tv)
     amy, ben = sit(phones_in, code, "Amy"), sit(phones_in, code, "Ben")
-    tv.locator(".tvx-start").click()
-    ok(until(lambda: deck(tv).get("grid"), 30000), "the night starts")
+    ok(until(lambda: deck(tv).get("grid"), 30000), "the night's on")
     keeps = {"the TV": watch(tv), "a phone": watch(amy)}
     half, missed = {}, []
     for i in range(1, SONGS + 1):
@@ -75,7 +74,6 @@ with sync_playwright() as p:
     tv.set_viewport_size({"width": 960, "height": 540})
     tv.add_init_script("window.__djAnyGl = true; window.__djFilms = false;")
     open_tv(tv)
-    tv.locator(".tvx-start").click()
     her = lambda: tv.evaluate("() => window.__coach3d") or {}
     ok(until(lambda: her().get("outfit"), 60000), "she's on the stage")
     keep = watch(tv)
@@ -99,7 +97,6 @@ with sync_playwright() as p:
     tv.set_viewport_size({"width": 960, "height": 540})
     tv.add_init_script("window.__djAnyGl = true;")
     open_tv(tv)
-    tv.locator(".tvx-start").click()
     film = lambda: tv.evaluate("() => window.__film") or {}
     ok(until(lambda: film().get("is") == "on", 60000), "her film's on")
     keep = watch(tv)

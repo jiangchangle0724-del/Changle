@@ -34,7 +34,7 @@ import { CATEGORY_WORD, dayLabel, extrasText, nameFor, namesOf, spentOn } from "
 import { DETAIL_MAX, DETAILS, isDay, NOTE_MAX, type Detail } from "./ops";
 import { CATEGORIES, CATEGORY_GEL, type Category } from "./categories";
 import { guessed } from "./kinds";
-import { Bar, Face, KIND_ICONS, Keypad, TodaysRates, useSwipeDelete } from "./parts";
+import { Bar, Face, KIND_ICONS, Keypad, TodaysRates, useRealKeys, useSwipeDelete } from "./parts";
 import { megabytes, TROUBLE_WORD, WARN_AT } from "./photos";
 import { PhotoButton, PhotoPicker, PhotosSheet } from "./Photos";
 import { asRateText, lastPaidIn, settled, todaysRate } from "./rates";
@@ -356,20 +356,7 @@ export function AddExpense({ ledger, me, editing, payer, like, told, title, lang
     if (fx && draft.asking) setDraft((d) => rated(d, ledger, fx.rates, noRates));
   }, [fx, draft.asking]);
 
-  // a real keyboard types the amount too (a computer, or a phone with one attached)
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (sheet || photos || e.metaKey || e.ctrlKey || e.altKey) return;
-      const at = e.target as HTMLElement | null;
-      if (at && (at.tagName === "INPUT" || at.tagName === "TEXTAREA")) return;
-      if (/^[0-9.+]$/.test(e.key)) type(e.key as Key);
-      else if (e.key === "Backspace") type("back");
-      else return;
-      e.preventDefault();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
+  useRealKeys(!sheet && !photos, type);
 
   const save = () => {
     const to = saying(draft, ledger);

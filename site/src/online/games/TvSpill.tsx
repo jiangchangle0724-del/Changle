@@ -3,15 +3,16 @@ import { useEffect, useMemo, useRef } from "react";
 import { sfx } from "../../lib/sfx";
 import { holdBackground } from "../../lib/music";
 import { perfAt } from "../../party/sensors";
+import { bowlOf } from "../../party/spill/Bowls";
 import { GearSign, Safety } from "../../party/spill/Parts";
 import { seconds } from "../../party/spill/say";
 import { sloshSound, splashSound } from "../../party/spill/sound";
 import { useGears } from "../../party/spill/useGears";
+import { Someone } from "../../party/stand/Stand";
 import { awards, order } from "../../shared/spill/rules";
 import type { SpillView } from "../../shared/protocol";
 import { joinNames, RoundTag, TvShow, useConfetti, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
-import { SeatFace } from "../People";
 import { useRoom } from "../RoomContext";
 import { sideName } from "./NetSpill";
 
@@ -78,15 +79,12 @@ function Floor({ v, sound }: { v: SpillView; sound: boolean }) {
         {shown.map((p) => {
           const seat = players.find((s) => s.id === p);
           const fell = v.phase === "play" ? v.fell.find((f) => f.pid === p) : v.phase === "result" ? last?.fell.find((f) => f.pid === p) : undefined;
-          const gold = winners.includes(p);
-          const state = gold ? "gold" : fell || v.phase === "end" ? "empty" : "full";
           if (!seat) return null;
+          const { wear, mood } = bowlOf(v, p, beat.gear === "fast");
           return (
-            <li key={p} data-state={state} data-side={v.teams ? v.sides[p] : undefined} data-asleep={(v.phase === "ready" && !v.sensors.includes(p)) || undefined}>
-              <span className="sp-tv-bowl">
-                <img src={`/art/v1/spill/${state === "gold" ? "gold" : "bowl"}.webp`} alt="" width={720} height={720} draggable={false} />
-                {state === "full" && <i />}
-                <SeatFace seat={seat} size={84} />
+            <li key={p} data-side={v.teams ? v.sides[p] : undefined} data-asleep={(v.phase === "ready" && !v.sensors.includes(p)) || undefined} data-run={(v.phase === "play" && !fell && beat.gear === "fast") || undefined}>
+              <span className="sp-tv-who">
+                <Someone who={{ id: p, name: seat.name, seat }} wear={wear} mood={mood} />
               </span>
               <b>{seat.name}</b>
               <em>

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""追着镜头跑's three pictures for its card (看图就会, src/games/rules/frames.ts): its own stick figures and 团子 on
+"""追着镜头跑's three pictures for its card (看图就会, src/games/rules/frames.ts): the players in its poses and its 团子 on
 额头便利贴's stage (shot_stage.tsx).
 
-  python3 scripts/art/shot_how.py [address] [pose run in] [zh en]     the site must be running (npm run dev); Playwright and Pillow here
+  python3 scripts/art/shot_how.py [address] [line run in] [zh en]     the site must be running (npm run dev); Playwright and Pillow here
 
-Writes public/art/v1/how/shot-{pose,run,in}.{zh,en}.webp, 1080 x 454. A picture that is live is never changed
+Writes public/art/v1/how/shot-{line,run,in}.{zh,en}.webp, 1080 x 454. A picture that is live is never changed
 in place (docs/ART.md): give the new one a new name. DRAFT=<folder> puts them there instead, to look at.
 """
 import io, json, os, sys
@@ -14,7 +14,7 @@ from playwright.sync_api import sync_playwright
 
 ARGS = sys.argv[1:]
 BASE = next((a for a in ARGS if a.startswith("http")), "http://127.0.0.1:5173")
-NAMES = ("pose", "run", "in")
+NAMES = ("line", "run", "in")
 WANT = [a for a in ARGS if a in NAMES] or list(NAMES)
 LANGS = [a for a in ARGS if a in ("zh", "en")] or ["zh", "en"]
 OUT = os.environ.get("DRAFT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../public/art/v1/how")
@@ -22,10 +22,10 @@ PIC = "/art/v1/shot/"
 
 # 540 x 227, taken at twice that; whatever matters is within x 46 to 494 and y 40 to 187 (postit_how.py says why)
 SHOTS = {
-    "pose": {
+    "line": {
         "floor": 150, "beams": [{"x": 270, "w": 280, "a": 0.55}],
         "figures": [{"c": 3, "pose": "cheer", "x": 80, "foot": 198, "size": 122}, {"c": 8, "pose": "wow", "x": 462, "foot": 198, "size": 122, "flip": True}],
-        "sheet": {"x": 270, "y": 44, "w": 256, "h": 132, "poses": [5, 6, 25], "pick": 1},
+        "sheet": {"x": 270, "y": 44, "w": 256, "h": 132, "poses": [{"pose": 5, "c": 4, "h": "flower"}, {"pose": 6, "c": 9, "h": "beanie"}, {"pose": 25, "c": 10, "h": "sprout"}], "pick": 1},
     },
     "run": {
         "floor": 150, "beams": [{"x": 330, "w": 300, "a": 0.55}],

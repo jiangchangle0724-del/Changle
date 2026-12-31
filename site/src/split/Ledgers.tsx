@@ -17,7 +17,7 @@ import { Skeleton } from "../ui/Skeleton";
 import { useToast } from "../ui/Toast";
 import { balances, expensesOf, spent, transfersOf, type Ledger } from "./core";
 import { change, timings } from "./reveal";
-import { FirstTime } from "./FirstTime";
+import { FirstTime, HowTo, toGuide } from "./FirstTime";
 import { SAMPLE } from "./sample";
 import { money, signedMoney } from "./format";
 import { balanceLabel, lastChange, overall } from "./glance";
@@ -159,6 +159,7 @@ export function Ledgers({ onBack }: { onBack: () => void }) {
               </Button>
             </div>
           )}
+          <HowTo lang={lang} />
         </>
       ) : (
         empty && <FirstTime lang={lang} />
@@ -174,13 +175,16 @@ export function Ledgers({ onBack }: { onBack: () => void }) {
           {say(lang, "start")}
         </Button>
         {empty && (
-          <div className={status === "out" ? "split-pair" : undefined}>
-            <Button tone="quiet" block onClick={() => turn("next", () => go({ kind: "split", id: SAMPLE }), true)}>
+          <div className="split-first-more">
+            <Button tone="quiet" onClick={() => turn("next", () => go({ kind: "split", id: SAMPLE }), true)}>
               {say(lang, "trySample")}
+            </Button>
+            <Button tone="quiet" onClick={toGuide}>
+              {say(lang, "guide")}
             </Button>
             {/* someone with ledgers already, on a phone that doesn't know them */}
             {status === "out" && (
-              <Button tone="quiet" block onClick={() => openSignIn()}>
+              <Button tone="quiet" onClick={() => openSignIn()}>
                 {say(lang, "signInMine")}
               </Button>
             )}

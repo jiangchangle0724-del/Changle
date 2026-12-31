@@ -17,25 +17,116 @@ export const PRIVATE = {
   en: "Photos stay on this phone. Close the page and they're gone, unless you save them.",
 };
 export const SAFE = {
-  zh: ["先把地上清空", "只横着走，不倒退", "离楼梯和桌角远一点"],
-  en: ["Clear the floor first", "Go sideways, never backwards", "Keep away from stairs and table corners"],
+  zh: "先清空地上。只横着走，不倒退，离楼梯和桌角远一点",
+  en: "Clear the floor first. Go sideways, never backwards, and keep away from stairs and table corners",
 };
 
+/* ------------------------------------------------------------------ who does what, now */
+/*
+ * Steve, 2026-12-26, with the old line-up screen in front of him: 「有点难理解这个游戏怎么玩，能不能告诉各个玩家具体他们要怎么玩」,
+ * and why the squad that is up mayn't look. So every screen says it to whoever it is for: the squad that is up, the
+ * ones who pick for them, and whoever holds the phone (who can't see its screen once it is turned round: they are
+ * told everything before that).
+ */
+/** Everybody who isn't up: the other squad by name, or all of them. */
+export const othersSay = (up: number, squads: number, zh: boolean) => (squads === 2 ? squadName(1 - up, zh) : zh ? "别的队" : "Everyone else");
+/** (beside what they do, where there's little room) */
+export const othersTag = (up: number, squads: number, zh: boolean) => (squads === 2 || zh ? othersSay(up, squads, zh) : "The rest");
+export const othersGel = (up: number, squads: number) => (squads === 2 ? squadGel(1 - up) : "var(--color-text-2)");
+
+/** Before the first turn: what each squad does in it. The first one runs, the next one has the phone, the rest help. (Two side by side on a phone: a line each.) */
+export function firstJob(squad: number, still: boolean, zh: boolean): { title: string; does: string[] } {
+  if (squad === 0)
+    return zh
+      ? { title: "先追", does: ["先背过身去", "10 秒记住动作", still ? "站着别动，别散" : "摆着动作追镜头"] }
+      : { title: "runs first", does: ["Turn your backs", "10 seconds to learn it", still ? "Hold it, stay put" : "Hold it and chase"] };
+  if (squad === 1)
+    return zh
+      ? { title: "先拿手机", does: ["给他们挑动作", "把屏幕给他们看", still ? "站着，慢慢转手机" : "拿着手机横着走"] }
+      : { title: "films first", does: ["Pick their poses", "Show them the screen", still ? "Slowly turn the phone" : "Walk off sideways"] };
+  return zh ? { title: "先帮忙", does: ["一起挑动作", "很快轮到你们"] } : { title: "helps first", does: ["Help pick the poses", "You're up soon"] };
+}
+export const FIRST_NOTE = {
+  zh: "手机随时拍 3 张，看照片算分，再换过来",
+  en: "The phone takes 3 photos without warning. Add up the points, then swap",
+};
+/** (nobody has put in a name: people are their seats' numbers) */
+export const SEATS_NOTE = {
+  zh: "不知道自己几号？从拿手机的人往左数",
+  en: "Which seat are you? Count left from whoever has the phone",
+};
+
+/** While the poses are being picked: why the squad that is up looks away. */
+export const LOOK_AWAY = {
+  zh: "背过身去，先别看。等下只给 10 秒记，现在看就太容易了",
+  en: "Turn round, no peeking. You'll get 10 seconds to learn it, and looking now makes it too easy",
+};
+export const HOW_TO_PICK = {
+  zh: "点小人换动作，点箭头换左右",
+  en: "Tap a figure to change the pose. The arrows swap places",
+};
+/** Whoever holds the phone, before they turn it round. */
+export function holdSteps(team: string, still: boolean, sound: boolean, zh: boolean): string[] {
+  return zh
+    ? [
+        `屏幕朝着${team}，喊他们转过来`,
+        `先别动，让${team}记 10 秒`,
+        `${sound ? "音乐一响" : "他们记完"}${still ? "，人别走，手机慢慢左右转" : "就走：慢慢横着走，也能举高、放低"}`,
+      ]
+    : [
+        `Point the screen at ${team} and tell them to turn round`,
+        `Stand still. ${team} gets 10 seconds to learn it`,
+        `${sound ? "When the music starts" : "When they've got it"}, ${still ? "stay put and slowly turn the phone from side to side" : "move: slowly sideways, up and down too"}`,
+      ];
+}
+export const holdNote = (sound: boolean, zh: boolean) =>
+  zh ? `想办法让他们出画。走太快它不拍${sound ? "，站着不动它会嘀嘀催你" : ""}` : `Try to lose them. Too fast and it won't shoot${sound ? ", stand still and it beeps at you" : ""}`;
+/** The squad that is up, with the poses in front of them: what comes next. */
+export const nextSay = (still: boolean, zh: boolean) =>
+  still
+    ? zh ? "等下镜头会转，人别动，动作别散" : "Next the camera starts turning. Stay put and hold it"
+    : zh ? "等下镜头会走。摆着动作跟上，别出画" : "Next the camera walks off. Hold your pose, keep up, stay in the picture";
+/** The same squad, each on a phone of their own, while the others pick. */
+export function waitSteps(still: boolean, zh: boolean): string[] {
+  return zh
+    ? ["看清自己站哪、摆什么，10 秒记住", still ? "放下手机，摆好站着，20 秒别动" : "放下手机，摆着动作追 20 秒", "它随时拍，一共 3 张。人在画面里、动作没散，就有分"]
+    : ["See where you stand and what to do. You get 10 seconds", still ? "Put this down, take your pose and hold it for 20 seconds" : "Put this down, hold the pose and run after the camera for 20 seconds", "It takes 3 photos without warning. Be in them, pose and all, and you score"];
+}
+/** Somebody's place in the line, as the picture shows it. */
+export function placeSay(i: number, n: number, zh: boolean): string {
+  const last = n - 1;
+  if (n > 2 && i * 2 === last) return zh ? "中间" : "in the middle";
+  const left = i * 2 < last;
+  const k = left ? i : last - i;
+  if (k === 0) return zh ? (n < 4 ? (left ? "左边" : "右边") : left ? "最左边" : "最右边") : n < 4 ? (left ? "on the left" : "on the right") : left ? "on the far left" : "on the far right";
+  return zh ? `${left ? "左" : "右"}边第 ${k + 1} 个` : `second from the ${left ? "left" : "right"}`;
+}
+/** Between two turns: who does what in the one that comes. */
+export const nextTurnSay = (up: number, squads: number, zh: boolean) =>
+  zh ? `下一轮：${squadName(up, true)}追，${othersSay(up, squads, true)}拿手机` : `Next: ${squadName(up, false)} runs, ${squads === 2 ? `${squadName(1 - up, false)} films` : "the others film"}`;
+export const POINTS_NOTE = {
+  zh: "入镜 1 分，动作对再加 1 分，全队都对再加 3 分",
+  en: "1 point for being in it, 1 more for the pose, 3 more if you all got both",
+};
+
+/** The rules, to read in one go: what the two sides do comes first. */
 export function rulesText(lang: Lang, custom: boolean): string[] {
   return lang === "zh"
     ? [
-        "分 2 到 4 队，每队 2 到 5 人。轮到一队，别的队给他们每个人排好位置，挑一个动作。",
-        "这一队有 10 秒记住。然后对手派一个人拿着手机，屏幕朝他们，20 秒里左右上下地走。全队跟着跑，动作不能散。",
-        "手机自己挑时候拍，不倒数，一共三张。晃得太快它不拍，站着不动它会催。",
+        "分 2 到 4 队，每队 2 到 5 人。一队摆动作追镜头，别的队挑动作、拿手机，拍完就换。",
+        "轮到你们追：先背过身去。动作亮出来只给 10 秒记，提前看就太容易了。然后摆着动作跟着镜头跑 20 秒，人别出画，动作别散。",
+        "轮到你们拿手机：给对面每人挑一个动作，排好左右。派一个人拿手机，屏幕一直朝着他们，先站 10 秒让他们记，再慢慢横着走，也能举高、放低，想办法让他们出画。走太快它不拍，站着不动它会催。",
+        "手机自己挑时候拍，不倒数，一共三张。",
         "每张照片：入镜 1 分，动作也对再加 1 分，全队都入镜又都对，再加 3 分。拿不准的，大家看照片定。",
         `每队拍完比总分，人数不一样就比得分率。最低的队${custom ? "全队受罚" : "一人一口"}。`,
         "先清空地上。只横着走，不倒退，离楼梯远一点。地方小就开「原地版」：人不走，只有镜头转。",
         "照片只在拍照的那部手机里，不上传。",
       ]
     : [
-        "Two to four squads of two to five. When a squad is up, the others put them in a line and give each of them a pose.",
-        "The squad has 10 seconds to learn it. Then one of the others carries the phone around for 20, screen towards them, and the whole squad has to stay in the picture without dropping their poses.",
-        "The phone takes three photos whenever it likes, with no countdown. Whip it round and it won't shoot; stand still and it complains.",
+        "Two to four squads of two to five. One squad holds poses and chases the camera. The others pick the poses and carry the phone. Then you swap.",
+        "When it's your turn to run: turn round first. You get 10 seconds to learn your poses, and peeking makes it too easy. Then hold them and chase the camera for 20 seconds. Stay in the picture and keep your pose.",
+        "When it's your turn to film: pick a pose for each of them and put them in order. One of you holds the phone, screen towards them the whole time. Stand still for 10 seconds while they learn it, then walk sideways, slowly, up and down too, and try to lose them. Too fast and it won't shoot. Stand still and it complains.",
+        "The phone takes three photos whenever it likes, with no countdown.",
         "In each photo you get a point for being in it and one more for the right pose. Everybody in and everybody right is worth three extra. If the phone can't tell, look at the photo and decide.",
         `Highest total wins; squads of different sizes are compared by the share of points they got. The lowest squad ${custom ? "takes the penalty" : "takes a sip each"}.`,
         "Clear the floor first. Go sideways, never backwards, and stay away from stairs. Not much room? Turn on On the spot: nobody walks, only the camera turns.",

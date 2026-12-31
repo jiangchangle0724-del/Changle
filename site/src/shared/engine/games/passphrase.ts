@@ -23,6 +23,8 @@ type S = {
   /** three people, two captains: the one who guesses for both */
   shared: string | null;
   how: { lang: WordLang; van: boolean; timer: boolean; three: Three };
+  /** somebody has said which language the words are in */
+  said?: true;
   table: Table | null;
   /** who points at which card (-1: that'll do) */
   votes: Record<string, number>;
@@ -197,7 +199,10 @@ export const passphrase: GameDef<S> = {
       /* ---- before a game (and between two) */
       case "how": {
         if (!host || live) return;
-        if (g.lang === "zh" || g.lang === "en" || g.lang === "mix") s.how.lang = g.lang;
+        if (g.lang === "zh" || g.lang === "en" || g.lang === "mix") {
+          s.how.lang = g.lang;
+          s.said = true;
+        }
         if (typeof g.van === "boolean") s.how.van = g.van;
         if (g.three === "together" || g.three === "duel") {
           s.how.three = g.three;
@@ -378,6 +383,7 @@ export const passphrase: GameDef<S> = {
       phase: b?.phase ?? "setup",
       ...s.how,
       ...(b && { lang: b.lang }),
+      ...(!b && !s.said && { fresh: true as const }),
       coop: b ? b.coop : mode(s, api) === "coop",
       shared: s.shared,
       gift: b?.gift ?? false,

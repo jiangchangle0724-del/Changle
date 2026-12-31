@@ -49,7 +49,7 @@ export function track(event: NewEvent) {
 addEventListener("pagehide", flush);
 
 // CopyButton announces success only after the clipboard write succeeds.
-export function watchLink(button: Element, page: "order" | "good") {
+export function watchLink(button: Element, page: "good" | "buy" | "shop" | "order" | "sell") {
   const status = button.querySelector("[aria-live]");
   if (!status || disabled()) return;
   const observer = new MutationObserver(() => {

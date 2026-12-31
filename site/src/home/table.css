@@ -227,6 +227,31 @@
   opacity: 0.5;
 }
 
+/* where the bar is by the thumb, its 开局 is the start (Hero.tsx): under the game only the two that go with it */
+@media (max-width: 899px) and (orientation: portrait), (max-width: 899px) and (min-height: 521px) {
+  .hero .pick-go {
+    display: flex;
+    justify-content: center;
+  }
+  .hero .pick-start {
+    display: none;
+  }
+  .hero .pick-side {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    width: auto;
+    min-width: 136px;
+    min-height: var(--tap-crowded);
+    padding: 0 var(--space-4);
+    border-radius: var(--r-pill);
+    background: color-mix(in oklab, var(--color-surface) 82%, transparent);
+    box-shadow: var(--shadow-flat);
+    font-size: var(--text-md);
+  }
+}
+
 .pick-hint {
   position: absolute;
   top: calc(-1 * var(--space-8));

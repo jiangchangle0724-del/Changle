@@ -91,7 +91,9 @@ if (process.argv.includes("--screenshots")) {
         const players = names.map((name, i) => ({ name, id: "p" + i }));
         const table = players.map(p => p.id + ":" + p.name).join("|");
         const dots = { 小夏: 7, Milo: 5, 蓝莓: 4, Kai: 3, 桃子: 3, Jo: 2, Coco: 1 };
-        const data = { heat: 1, phase: "spin", kind: "truth", prompt: null, chosen: null };
+        // (this game counts its penalties itself, by seat: the shell's own `dots` only say that a game is under way)
+        const tally = Object.fromEntries(players.map((p) => [p.id, { p: (dots as Record<string, number>)[p.name] ?? 0 }]));
+        const data = { heat: 1, phase: "spin", kind: "truth", prompt: null, chosen: null, tally };
         localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ lang, players, sound: false, family: lang === "en" }));
         localStorage.setItem("changle.game.truth", JSON.stringify({ v: 1, at: Date.now(), table, dots, data }));
         for (const key of ["entered", "hint.rotate.seen", "hint.toolbar.seen"]) sessionStorage.setItem("changle." + key, "1");

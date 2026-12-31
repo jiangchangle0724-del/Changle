@@ -96,8 +96,8 @@ const WHO = `
         // a photograph with words in it
         var photo = page.getAttribute("data-photo");
         if (photo) soon("image", photo + (zh ? ".zh" : ".en") + ".webp");
-        // people or a penalty of their own, or a computer: the ways to play are others, and wait for the app
-        if ((saved.players || []).length || saved.customPenalty || saved.family || matchMedia("(min-width: 900px) and (hover: hover)").matches) page.setAttribute("data-knows", "");
+        // a penalty of their own, the family's edition, or a computer: what is on the card is another thing, and waits for the app
+        if (saved.customPenalty || saved.family || matchMedia("(min-width: 900px) and (hover: hover)").matches) page.setAttribute("data-knows", "");
       })();
     `;
 

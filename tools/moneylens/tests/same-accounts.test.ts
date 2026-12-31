@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ParsedStatement } from "../src/core/model";
-import { goalsOf, setGoal } from "../src/app/goals";
+import { goalsOf } from "../src/app/goals";
+import { setGoal } from "../src/app/goalset";
 import { accounts, BOOK, imports, preview, save, txns } from "../src/app/ledger";
 import { mergeAccounts, sameAccounts, twice } from "../src/app/transactions";
 import { MemoryCache } from "../src/vault/memory";

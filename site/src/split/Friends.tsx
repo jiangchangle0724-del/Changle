@@ -5,7 +5,7 @@
  * (tools/split/src/room/protocol.ts).
  */
 import { Check, CircleAlert, LogIn, Plus, X } from "lucide-react";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import { Avatar } from "../account/Avatar";
 import type { Lang } from "../i18n";
@@ -61,21 +61,24 @@ const TROUBLE: Partial<Record<Asked, Word>> = { away: "friendAway", friends: "fr
  * sideways; a tap invites them, and the face says once it has. Signed out, a line saying signing in
  * brings them; with none, nothing at all. `ready`: the server has the ledger (until then nobody can be invited).
  * `onLeave`: the sheet closes, for the site's sign-in, which is drawn under any sheet still open.
+ * `add`: where people are added to a ledger that is going already (Steve, 2026-12-25: 「在两清那边添加账单后把好友加进来」): a tap puts
+ * them in it, by their name there, and invites them as that person. Signed out there is nothing of it there.
  */
-export function FriendsToInvite({ ledger, lang, open, ready, onLeave }: { ledger: Ledger; lang: Lang; open: boolean; ready: boolean; onLeave: () => void }) {
+export function FriendsToInvite({ ledger, lang, open, ready, onLeave, add }: { ledger: Ledger; lang: Lang; open: boolean; ready: boolean; onLeave?: () => void; add?: (name: string) => string | undefined }) {
   const { openSignIn } = useAccount();
   const { friends, status, retry } = useFriends(open);
   useInvites();
+  const head = useId(); // (the invitation sheet and the people's own can both be there)
   const [trouble, setTrouble] = useState<{ who: string; asked: Asked } | null>(null);
   // each time it opens: nothing gone wrong
   useLayoutEffect(() => {
     if (open) setTrouble(null);
   }, [open]);
-  if (status === "loading" || (Array.isArray(friends) && !friends.length)) return null;
+  if (status === "loading" || (Array.isArray(friends) && !friends.length) || (add && (status !== "in" || !Array.isArray(friends)))) return null;
   if (status !== "in")
     return (
-      <section className="split-friends" aria-labelledby="split-friends-head">
-        <h3 id="split-friends-head" className="split-friends-head">
+      <section className="split-friends" aria-labelledby={head}>
+        <h3 id={head} className="split-friends-head">
           {say(lang, "friendsHead")}
         </h3>
         <p className="split-note">{say(lang, "friendsSignIn")}</p>
@@ -84,7 +87,7 @@ export function FriendsToInvite({ ledger, lang, open, ready, onLeave }: { ledger
           size="sm"
           icon={LogIn}
           onClick={() => {
-            onLeave();
+            onLeave?.();
             openSignIn();
           }}
         >
@@ -94,14 +97,14 @@ export function FriendsToInvite({ ledger, lang, open, ready, onLeave }: { ledger
     );
   const invite = async (friend: Person) => {
     setTrouble(null);
-    const { asked } = await inviteFriend(ledger.id, friend, lang, memberFor(ledger, friend.name));
+    const { asked } = await inviteFriend(ledger.id, friend, lang, memberFor(ledger, friend.name) ?? add?.(friend.name));
     if (TROUBLE[asked]) setTrouble({ who: friend.name, asked });
   };
   const why = trouble && TROUBLE[trouble.asked];
   return (
-    <section className="split-friends" aria-labelledby="split-friends-head">
-      <h3 id="split-friends-head" className="split-friends-head">
-        {say(lang, "friendsHead")}
+    <section className="split-friends" aria-labelledby={head}>
+      <h3 id={head} className="split-friends-head">
+        {say(lang, add ? "friendsAddHead" : "friendsHead")}
       </h3>
       {friends === null ? (
         <p className="split-note" role="status">
@@ -128,7 +131,7 @@ export function FriendsToInvite({ ledger, lang, open, ready, onLeave }: { ledger
                       <span className="split-friend-mark">{done ? <Check aria-hidden="true" /> : <Plus aria-hidden="true" />}</span>
                     </span>
                     <span className="split-friend-name">{f.name}</span>
-                    <span className="split-friend-said">{say(lang, asked === "sent" ? "friendInvited" : asked === "in" ? "friendIn" : "inviteShort")}</span>
+                    <span className="split-friend-said">{say(lang, asked === "sent" ? "friendInvited" : asked === "in" ? "friendIn" : add ? "add" : "inviteShort")}</span>
                   </button>
                 </li>
               );

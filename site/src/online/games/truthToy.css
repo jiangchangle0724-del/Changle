@@ -1,5 +1,5 @@
 /* someone's own 公仔 round the bottle (TruthToy.tsx): in the box the lobby's people have, as the hats are (TruthDare.css, .dp-hat) */
-.td-toy > :is(canvas, img) {
+.td-toy > :is(canvas, .td-toy-crown) {
   position: absolute;
   top: -38.9%;
   left: -21.2%;
@@ -13,7 +13,7 @@
   mask-image: linear-gradient(black 80%, transparent 94%);
 }
 /* the host's, on top of whatever this one wears (moods.ts, CROWN) */
-.td-toy > img {
+.td-toy > .td-toy-crown {
   transform: translateY(var(--crown, 0%)) scale(0.82);
   transform-origin: 50% 37%;
 }

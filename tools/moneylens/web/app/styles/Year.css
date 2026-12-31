@@ -1,0 +1,100 @@
+/* ---------- the year told in petals (Year.tsx, yearstage.ts): the whole screen, a scene at a time ---------- */
+.year {
+  --text-year: clamp(2.75rem, 13.5vw, 5.5rem);
+  --text-cover: clamp(5.5rem, 33vw, 13rem);
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  color: var(--color-text);
+  background: var(--color-paper);
+  overscroll-behavior: none;
+}
+.year:focus { outline: none; }
+.year::backdrop { background: var(--color-paper); }
+.year-scene.year-scene { position: absolute; inset: 0; overflow: hidden; color: var(--color-text); }
+.year-scene { --sky: var(--gel-periwinkle); }
+/* the light of each scene, which changes slowly into the next one's; white behind the flower */
+.year-sky { position: absolute; inset: 0; background-color: color-mix(in oklab, var(--sky) 30%, var(--color-paper)); transition: background-color calc(var(--dur-emphasis) * 2.5) linear; }
+.year-sky::after { content: ""; position: absolute; inset: 0; background: radial-gradient(85% 48% at 50% 63%, var(--color-paper), transparent); }
+.is-months { --sky: var(--gel-cyan); }
+:is(.is-month, .is-year, .is-place):is(.year-scene) { --sky: var(--petal, var(--gel-violet)); }
+.is-week { --sky: var(--gel-coral); }
+.is-kept { --sky: var(--gel-amber); }
+.is-back { --sky: var(--gel-pink); }
+.petal.is-top { --petal: var(--gel-coral); }
+.petal.is-day { --petal: var(--gel-periwinkle); }
+
+.year-stage, .year-touch { position: absolute; inset: 0; width: 100%; height: 100%; }
+.year-stage { pointer-events: none; transition: opacity var(--dur-emphasis) var(--ease-out); }
+/* (the blossom falls before the words, and its shadow on them) */
+.is-fall > .year-stage { z-index: 1; }
+.is-poster > .year-stage { opacity: 0; }
+.year-touch { touch-action: none; cursor: pointer; }
+.is-poster > .year-touch { display: none; }
+
+.year-top { position: absolute; z-index: 2; inset-inline: var(--gutter); top: calc(var(--safe-top) + var(--space-3)); display: grid; gap: var(--space-1); }
+.year-steps { display: flex; gap: var(--space-1); }
+.year-steps i { flex: 1; height: 3px; border-radius: var(--r-pill); background: color-mix(in oklab, var(--night) 14%, transparent); transition: background-color var(--dur-emphasis) var(--ease-out); }
+.year-steps .is-past { background: var(--color-text); }
+.year-close { justify-self: end; display: grid; place-items: center; width: var(--tap-crowded); height: var(--tap-crowded); margin-inline-end: calc(var(--space-3) * -1); border-radius: var(--r-pill); }
+.year-close .glyph { width: var(--icon-sm); height: var(--icon-sm); }
+
+.year-words { position: absolute; inset-inline: var(--space-6); top: calc(var(--safe-top) + var(--space-12) + var(--space-6)); display: grid; justify-items: start; gap: var(--space-2); pointer-events: none; }
+.year-words > * { animation: year-rise calc(var(--dur-emphasis) * 1.75) var(--ease-out) backwards; }
+.year-words > :nth-child(2) { animation-delay: calc(var(--dur-exit) * 0.6); }
+.year-words > :nth-child(3) { animation-delay: calc(var(--dur-exit) * 1.2); }
+@keyframes year-rise { from { opacity: 0; transform: translateY(var(--space-6)); } }
+.year-words :is(button, label) { pointer-events: auto; }
+.year-huge { font-size: var(--text-cover); font-weight: 800; letter-spacing: -0.06em; line-height: 0.96; }
+.year-big { font-size: var(--text-year); font-weight: 800; letter-spacing: -0.045em; line-height: 1.05; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; text-wrap: balance; }
+.is-place .year-big { display: -webkit-box; overflow: hidden; font-size: var(--text-3xl); -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.year-small { color: var(--color-text-2); font-size: var(--text-lg); font-weight: 600; }
+.year-body { max-width: 24em; color: var(--color-text-2); font-size: var(--text-md); font-variant-numeric: tabular-nums; word-break: keep-all; overflow-wrap: anywhere; text-wrap: pretty; }
+.year-title { font-size: var(--text-2xl); font-weight: 800; letter-spacing: -0.03em; line-height: var(--leading-tight); }
+
+/* the words that stand beside petals (their places are set as those move) */
+.year-spots { position: absolute; inset: 0; list-style: none; pointer-events: none; animation: year-seen var(--dur-emphasis) var(--ease-out) calc(var(--dur-emphasis) * 2) backwards; }
+@keyframes year-seen { from { opacity: 0; } }
+.year-spots li { position: absolute; top: 0; left: 0; }
+.year-spots span { position: absolute; transform: translate(-50%, var(--space-2)); color: var(--color-text-2); font-size: var(--text-sm); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.year-spots.is-week span { transform: translate(-50%, -50%); }
+.year-spots .is-top { color: var(--color-text); font-weight: 800; }
+
+/* what the year's flower is made of: each a petal, its name and its part */
+.year-parts { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); list-style: none; }
+.year-parts button { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--tap); padding-inline: var(--space-3) var(--space-4); border-radius: var(--r-pill); color: var(--color-text); background: color-mix(in oklab, var(--color-paper) 72%, transparent); font-size: var(--text-sm); font-variant-numeric: tabular-nums; transition: background-color var(--dur-enter) var(--ease-out); }
+.year-parts i { width: var(--space-3); height: var(--space-3); border-radius: var(--r-pill); background: var(--petal); }
+.year-parts [aria-pressed="true"] { background: color-mix(in oklab, var(--petal) 45%, var(--color-paper)); }
+
+.year-ways { position: absolute; z-index: 2; inset-inline: var(--gutter); bottom: calc(var(--safe-bottom) + var(--space-6)); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.year-way { display: grid; place-items: center; width: var(--tap-crowded); height: var(--tap-crowded); border-radius: var(--r-pill); transition: opacity var(--dur-enter) var(--ease-out); }
+.year-way .glyph { width: var(--icon-sm); height: var(--icon-sm); }
+.year-way:disabled { opacity: 0; }
+
+/* the picture to take along */
+.is-poster > .year-words { display: block; inset-inline: var(--gutter); bottom: calc(var(--safe-bottom) + var(--space-4)); }
+.year-keep { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto auto; justify-items: center; align-content: center; gap: var(--space-3); width: 100%; height: 100%; }
+.year-keep .keep-picture { max-height: min(100%, 36rem); }
+
+/* (beside the flower, where there is room) */
+@media (min-width: 861px) {
+  .year-sky::after { background: radial-gradient(42% 62% at 68% 50%, var(--color-paper), transparent); }
+  .year-words { inset-inline: 7vw auto; top: 50%; width: 33vw; transform: translateY(-50%); }
+  .is-fall > .year-words { width: 80vw; }
+  .is-place .year-big { font-size: var(--text-4xl); }
+  .year-ways { inset-inline: 7vw auto; gap: var(--space-4); flex-direction: row-reverse; bottom: 9vh; }
+  .is-poster > .year-words { inset-inline: var(--gutter); top: calc(var(--space-12) + var(--space-6)); bottom: var(--space-6); width: auto; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .year-sky, .year-stage, .year-steps i, .year-parts button, .year-way { transition: none; }
+  .year-words > *, .year-spots { animation: none; }
+  /* (blossom that stands still stands behind the words) */
+  .is-fall > .year-stage { z-index: auto; }
+}

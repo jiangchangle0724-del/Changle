@@ -1,4 +1,4 @@
-import { Hand, RotateCcw, Shuffle, SkipForward } from "lucide-react";
+import { Hand, RotateCcw, SkipForward } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import { Toggle } from "../../games/Setup";
@@ -15,14 +15,15 @@ import { sensorTrouble } from "../../party/spill/say";
 import { Carry } from "../../party/topoff/Carry";
 import { AwardList, awardLines, Safety, SettingsRows, settingsSay, SharePoster, Steps } from "../../party/topoff/Parts";
 import type { Poster } from "../../party/topoff/poster";
-import { END, mlSay, rulesText, sideName } from "../../party/topoff/say";
+import { END, mlSay, rulesText, SIDE_COLOR, sideName } from "../../party/topoff/say";
+import { LobbyFoot, seated } from "../../party/stand/LobbyFoot";
+import { Stand, Stands } from "../../party/stand/Stand";
+import { Runner } from "../../party/topoff/Runner";
 import { Tubs, useTubs } from "../../party/topoff/Tubs";
 import type { TopoffView } from "../../shared/protocol";
 import { GLASSES, other, SIDES, type Side } from "../../shared/topoff/rules";
 import { usePenaltyText, useStore } from "../../store";
-import { Sheet } from "../../ui/Sheet";
 import { NetFrame } from "../NetFrame";
-import { SeatFace } from "../People";
 import { usePlayers, useWatching } from "../players";
 import { useRoom } from "../RoomContext";
 import { HostButton, HostRow, Waiting } from "./common";
@@ -47,7 +48,6 @@ export function NetTopOff({ v, onLeave }: { v: TopoffView; onLeave: () => void }
   const [down, setDown] = useState(-1);
   const [eyes, setEyes] = useState(false);
   const [asking, setAsking] = useState(false);
-  const [settings, setSettings] = useState(false);
   const on = carrying && down === v.heat && !(v.phase === "run" && mine?.st !== "run");
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
@@ -107,10 +107,6 @@ export function NetTopOff({ v, onLeave }: { v: TopoffView; onLeave: () => void }
 
   const hostName = nameOf(room?.host);
   const call = (p: string | null) => (p === me ? (zh ? "你" : "You") : nameOf(p ?? "")) || (zh ? "走了的人" : "someone who left");
-  const seat = (p: string, size: number) => {
-    const s = room?.seats.find((x) => x.id === p);
-    return s && <SeatFace seat={s} size={size} />;
-  };
   const mySide = SIDES.find((s) => v.teams[s].includes(me)) ?? null;
   const canFoul = (side: Side) => isHost || mySide === other(side);
   const frame = { title: GAME_BY_ID.topoff.name, rules: rulesText(lang, custom).map((r) => <p key={r}>{r}</p>), onLeave };
@@ -119,56 +115,30 @@ export function NetTopOff({ v, onLeave }: { v: TopoffView; onLeave: () => void }
   if (v.phase === "ready")
     return (
       <NetFrame {...frame}>
-        <div className="tio-lobby">
-          <img className="tio-pic" src="/art/v1/topoff/carry.webp" alt="" width={560} height={560} draggable={false} />
+        <div className="stand-lobby">
           <h2>{zh ? "顶着手机走到终点，不许扶" : "Phone on your head, all the way there. No hands"}</h2>
-          <div className="tio-teams">
+          <Stands hero="/art/v1/topoff/carry.webp">
             {SIDES.map((side) => (
-              <section key={side} data-side={side}>
-                <h3>{sideName(side, zh)}</h3>
-                <ul>
-                  {v.teams[side].map((p) => {
-                    const s = players.find((x) => x.id === p);
-                    return (
-                      s && (
-                        <li key={p}>
-                          <SeatFace seat={s} size={28} />
-                          <span>{s.name}</span>
-                        </li>
-                      )
-                    );
-                  })}
-                </ul>
-                {!watching && mySide !== side && (
-                  <button type="button" className="sp-quiet" onClick={() => (sfx.tap(), g("side", { side }))}>
-                    {zh ? "我去这队" : "Join this team"}
-                  </button>
-                )}
-              </section>
+              <Stand key={side} color={SIDE_COLOR[side]} name={sideName(side, zh)} people={seated(players, v.teams[side])} wear={() => "glass"} me={{ id: me, name: zh ? "你" : "You" }} join={!watching && mySide !== side ? { says: zh ? "我去这队" : "Join", go: () => (sfx.tap(), g("side", { side })) } : undefined} />
             ))}
-          </div>
-          <Safety zh={zh} pose={v.pose} />
-          {isHost ? (
-            <>
-              <div className="tio-fix">
-                <button type="button" className="sp-quiet" onClick={() => (sfx.shuffle(), g("mix"))}>
-                  <Shuffle size={16} aria-hidden="true" /> {zh ? "重新分队" : "Shuffle the teams"}
-                </button>
-                <button type="button" className="sp-quiet" onClick={() => (sfx.tap(), setSettings(true))}>
-                  {settingsSay(v, zh).join(zh ? "，" : ", ")}
-                </button>
-              </div>
-              <button type="button" className="btn btn-primary btn-lg btn-block" disabled={players.length < 2} onClick={() => g("go")}>
-                {players.length < 2 ? (zh ? "还差 1 个人" : "One more to go") : zh ? "开始" : "Start"}
-              </button>
-              <Sheet open={settings} onClose={() => setSettings(false)} lang={lang} title={zh ? "这局怎么走" : "This relay"}>
+          </Stands>
+          <LobbyFoot
+            zh={zh}
+            says={settingsSay(v, zh)}
+            settings={
+              <>
                 <SettingsRows zh={zh} value={v} onChange={(s) => g("set", s)} />
                 <Toggle label={zh ? "两队同时走" : "Both at once"} note={zh ? "关掉就一队一个轮着来，人手不够看护时用" : "Off: one after the other, when there aren't enough people to walk alongside"} on={v.both} onChange={(both) => g("set", { both })} />
-              </Sheet>
-            </>
-          ) : (
-            <Waiting>{zh ? `等主人 ${hostName} 开始` : `Waiting for ${hostName} to start`}</Waiting>
-          )}
+              </>
+            }
+            onMix={() => g("mix")}
+            start={players.length < 2 ? (zh ? "还差 1 个人" : "One more to go") : zh ? "开始" : "Start"}
+            ready={players.length >= 2}
+            onStart={() => g("go")}
+            waiting={zh ? `等主人 ${hostName} 开始` : `Waiting for ${hostName} to start`}
+          >
+            <Safety zh={zh} pose={v.pose} />
+          </LobbyFoot>
         </div>
       </NetFrame>
     );
@@ -254,7 +224,7 @@ export function NetTopOff({ v, onLeave }: { v: TopoffView; onLeave: () => void }
     const away = v.away[pid];
     return (
       <div className="tio-lane">
-        {seat(pid, 40)}
+        <Runner seat={room?.seats.find((x) => x.id === pid)} end={t?.end} going={v.phase === "run"} />
         <strong>{call(pid)}</strong>
         {t ? (
           <em>{t.end === "home" ? `+${mlSay(t.ml)}` : END[t.end].title[zh ? "zh" : "en"]}</em>

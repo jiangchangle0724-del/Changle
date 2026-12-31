@@ -23,7 +23,7 @@ concurrency:
 
 jobs:
   look:
-    if: github.event.label.name == 'ios-moneylens' && github.event.pull_request.head.repo.full_name == github.repository
+    if: ${{ !github.event.repository.private && (github.event.label.name == 'ios-moneylens' && github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: macos-15-intel
     timeout-minutes: 60
     defaults:

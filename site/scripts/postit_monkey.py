@@ -244,6 +244,7 @@ def table(browser, seed, seconds):
     host = phone(browser)
     host.goto(BASE, wait_until="domcontentloaded")
     host.locator(".dock-join").click()
+    host.locator(".way.is-own").click()
     host.evaluate("(n) => localStorage.setItem('lazysusan.name', n)", NAMES[0])
     time.sleep(0.5)
     host.locator(".join-open").click()

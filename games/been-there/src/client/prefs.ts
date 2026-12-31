@@ -64,6 +64,14 @@ export const prefs = {
   set name(v: string) {
     set("bt.name", v);
   },
+  /** The traveler this phone last played as (its colour, 0 to 5), or null: it asks for that one again. */
+  get look(): number | null {
+    const v = Number(get("bt.look") ?? NaN);
+    return Number.isInteger(v) && v >= 0 && v < 6 ? v : null;
+  },
+  set look(v: number | null) {
+    set("bt.look", v === null ? "" : String(v));
+  },
   get lang(): Lang {
     const v = get("bt.lang");
     if (v === "zh" || v === "en") return v;

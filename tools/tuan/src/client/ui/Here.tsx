@@ -5,7 +5,8 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { OrderPage } from "../../api";
 import { HERE_AGAIN_MS, HERE_NOTE_MAX } from "../../engine/here";
-import { ApiFail, sayHere } from "../api";
+import { ApiFail } from "../api";
+import { sayHere } from "../api-order";
 import { t } from "../i18n";
 
 /** A time booked counts as near from two hours before it starts to two hours after it ends. */

@@ -14,7 +14,9 @@ export function useScreenFx(on: boolean) {
   const { room } = useRoom();
   const { lang } = useStore();
   useRoomEvent((e) => {
-    if (!on || e.k !== "fx") return;
+    if (!on) return;
+    if (e.k === "react") return sfx.reaction(e.r, 0.9);
+    if (e.k !== "fx") return;
     switch (e.fx) {
       case "start":
         sfx.drum(0.8);

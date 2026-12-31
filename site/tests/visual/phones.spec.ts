@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, players, test } from './fixtures';
+import { expect, onePhone, play, players, test } from './fixtures';
 
 /*
  * The front door on real phones, by numbers (no pictures): a phone's screen is a good deal shorter inside
@@ -33,12 +33,9 @@ for (const lang of ['zh', 'en']) for (const [phone, width, height] of SCREENS) {
     await open(page, lang, []);
     const bar = await box(page, '.dock');
     const join = await box(page, '.dock-join .dock-icon');
-    const start = await box(page, '.pick-start');
-    expect(start.y + start.height, 'the button that starts a game is clear of the bar').toBeLessThanOrEqual(Math.min(bar.y, join.y));
-    if (height > 480) {
-      const seats = await box(page, '.seats');
-      expect(seats.y + seats.height, 'and so is the row of people').toBeLessThanOrEqual(Math.min(bar.y, join.y));
-    }
+    const two = await box(page, '.pick-go');
+    expect(two.y + two.height, 'the two buttons under the game are clear of the one that starts it').toBeLessThanOrEqual(Math.min(bar.y, join.y));
+    await expect(page.locator('.hero .pick-start'), 'which is the only one').toBeHidden();
     const tag = await box(page, '.season-tag');
     const right = await box(page, '.home-head-right');
     expect(tag.height, "the season's invitation stands in the bar, on a line or two").toBeLessThanOrEqual(46);
@@ -57,12 +54,67 @@ for (const [phone, width, height] of [['iPhone', 844, 340], ['iPhone SE', 667, 3
     // (somebody's first look, with the hint)
     await page.addInitScript(() => sessionStorage.removeItem('changle.entered'));
     await open(page, 'zh', players);
-    const [bar, name, hint, start, seats] = await Promise.all(['.dock', '.pick-name', '.pick-hint', '.pick-start', '.seats'].map((what) => box(page, what)));
+    const [bar, name, hint, start] = await Promise.all(['.dock', '.pick-name', '.pick-hint', '.pick-start'].map((what) => box(page, what)));
     expect(name.y, 'its name is under the bar at the top').toBeGreaterThanOrEqual(bar.y + bar.height);
     expect(hint.y, 'and so is the hint').toBeGreaterThanOrEqual(bar.y + bar.height);
-    expect(start.y + start.height).toBeLessThanOrEqual(seats.y);
-    expect(seats.y + seats.height, 'the row of people is whole').toBeLessThanOrEqual(height);
+    expect(start.y + start.height, 'the button that starts it is whole').toBeLessThanOrEqual(height);
+    // it asks the same as the bar's
+    await page.locator('.pick-start').click();
+    await expect(page.locator('.way')).toHaveCount(2);
   });
+
+/* 开局 asks one question at a time: each of them on the smallest phones too, with what it takes to go on in sight. */
+for (const lang of ['zh', 'en']) for (const [phone, width, height] of SCREENS)
+  test(`开局 fits ${phone} (${lang})`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page, lang, []);
+    const fits = async (what: string, goOn: string) => {
+      const sheet = await box(page, '.sheet');
+      expect(sheet.y, `${what}: the table is still there behind it`).toBeGreaterThan(20);
+      expect(await page.evaluate(() => { const body = document.querySelector('.sheet-body')!; return body.scrollWidth - body.clientWidth; }), `${what}: nothing sticks out sideways`).toBeLessThanOrEqual(0);
+      const last = page.locator(goOn).last();
+      await last.scrollIntoViewIfNeeded();
+      await expect(last, `${what}: the way on can be reached`).toBeInViewport({ ratio: 0.99 });
+    };
+    await page.locator('.dock-join').click();
+    await fits('the two ways', '.way');
+    await page.locator('.way.is-one').click();
+    await fits('one phone', '.start-go');
+    await page.locator('.start-back').click();
+    await page.locator('.way.is-own').click();
+    await fits('is there a TV', '.start-row');
+    await page.locator('.start-row.join-tv').click();
+    await fits('this one on the TV', '.btn.join-tv');
+    // (the phone's own back button goes a question back too)
+    await page.goBack();
+    await page.locator('.start-row').last().click();
+    await fits("the TV's own browser", '.start-step .btn');
+    await page.goBack();
+    await expect(page.locator('.start-row')).toHaveCount(3);
+    await page.goBack();
+    await expect(page.locator('.way')).toHaveCount(2);
+    await page.goBack();
+    await expect(page.locator('.sheet')).toHaveCount(0);
+    expect(new URL(page.url()).pathname).toBe('/');
+  });
+
+test('a way to play, chosen on a card: the card steps aside, and is back when the start sheet goes', async ({ page }) => {
+  await open(page, 'zh', players);
+  await page.locator('[data-tile="king"] button').click();
+  await page.locator('.way.is-one').click();
+  await expect(page.locator('.start-game[aria-checked="true"]')).toContainText('国王游戏');
+  await expect(page.locator('.game-card')).toHaveCount(0);
+  await page.goBack();
+  await expect(page.locator('.game-card')).toBeVisible();
+  await expect(page).toHaveURL(/\/g\/kings-game$/);
+  await page.locator('.way.is-one').click();
+  await page.locator('.start-go').click();
+  await expect(page).toHaveURL(/\/g\/kings-game\/play$/);
+  // (the card's place in the history is the game's now: back is the table)
+  await page.goBack();
+  await expect(page.locator('.pick-name')).toBeVisible();
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/');
+});
 
 // (a transition of a thousandth of a second is still one, on every element there is, for whatever changes: while one ran, an
 // iPhone set to less motion drew a box before and after things with nothing there, and a keypad's keys moved up by one)
@@ -94,9 +146,11 @@ test('each place is where it was left', async ({ page }) => {
 test('counting people needs no names, and seats speak the language on now', async ({ page }) => {
   await open(page, 'zh', [1, 2, 3, 4].map(n => ({ id: `seat-${n}`, name: `Seat ${n}` })));
   await expect.poll(() => names(page)).toEqual(['1号', '2号', '3号', '4号']);
+  await onePhone(page);
   await page.getByRole('button', { name: '多一个人' }).click();
   await expect.poll(() => names(page)).toEqual(['1号', '2号', '3号', '4号', '5号']);
   await expect(page.locator('.crew-one:not(.is-gone)')).toHaveCount(5);
+  await page.locator('.sheet-close').click();
   await page.locator('.home-head-right > :last-child').click();
   await expect.poll(() => names(page)).toEqual(['Seat 1', 'Seat 2', 'Seat 3', 'Seat 4', 'Seat 5']);
 });
@@ -135,21 +189,22 @@ test("the phone's back button comes back to the games before it leaves the site"
 
 test('a game started from the table goes back to the table, not off the site', async ({ page }) => {
   await page.goto('/');
-  const start = page.locator('.pick-start');
-  await start.click();
+  await play(page);
   await expect(page).toHaveURL(/\/play$/);
   await expect(page.locator('.game-body')).toBeVisible();
   // (the phone's own button, or a swipe from the edge: the home page has to have an entry of its own under the game)
   await page.goBack();
-  await expect(start).toBeVisible();
+  await expect(page.locator('.pick-name')).toBeVisible();
+  await expect(page.locator('.sheet')).toHaveCount(0);
   expect(new URL(page.url()).pathname).toBe('/');
 });
 
-test('whoever stands on the home page is who sits down in the game', async ({ page }) => {
+test('whoever stands on the start sheet is who sits down in the game', async ({ page }) => {
   await open(page, 'zh', []);
+  await onePhone(page);
   const hats = await page.locator('.crew-one img[src*="/hat-"]').evaluateAll((all) => all.map((i) => /hat-(\w+)/.exec((i as HTMLImageElement).src)![1]));
   expect(new Set(hats).size).toBe(4);
-  await page.locator('.pick-start').click();
+  await page.locator('.start-go').click();
   await expect(page.locator('.game-screen')).toBeVisible();
   expect((await kept(page)).map((p) => p.h)).toEqual(hats);
 });
@@ -158,10 +213,12 @@ test.describe('who is here', () => {
   test.use({ reducedMotion: 'no-preference' });
   test('names, hats and places, round a small table', async ({ page, context }) => {
     await open(page, 'zh', [1, 2, 3, 4].map(n => ({ id: `seat-${n}`, name: `Seat ${n}` })));
+    await onePhone(page);
     await page.getByRole('button', { name: '写上名字' }).click();
     const seat = (n: number) => page.locator('.wr-seat:not(.is-gone)').nth(n - 1);
     const field = page.locator('.who-field input');
-    const sheet = page.locator('.sheet');
+    // (it comes up over 开局, and that is there again once it is done)
+    const sheet = page.locator('.sheet', { has: page.locator('.who-field') });
     await seat(4).waitFor();
     await page.waitForTimeout(700);
     // a tap, and the name; then on to the next one without; the last two at once
@@ -220,7 +277,7 @@ test.describe('a sheet follows the finger', () => {
   test.use({ reducedMotion: 'no-preference' });
   test('down with it, back when it is put down, away when it is pulled far enough', async ({ page, context }) => {
     await open(page, 'zh', players);
-    await page.locator('.crew-who').click();
+    await page.locator('.dock-join').click();
     const sheet = page.locator('.sheet');
     const still = () => page.waitForFunction(() => !document.querySelector('.sheet')?.getAnimations().length && !/held/.test(document.querySelector('.sheet')!.className));
     await sheet.waitFor();
@@ -234,7 +291,7 @@ test.describe('a sheet follows the finger', () => {
       Promise.all([touch('touchStart', from), ...Array.from({ length: steps }, (_, i) => touch('touchMove', from + (by * (i + 1)) / steps))]);
     const top = (await sheet.boundingBox())!.y;
     // from the middle of it, not only by its handle
-    const middle = (await box(page, '.who-hint')).y + 6;
+    const middle = (await box(page, '.sit-code .field-label')).y + 6;
     await drag(middle, 80, 8);
     await expect.poll(async () => Math.round((await sheet.boundingBox())!.y - top)).toBe(80);
     await page.waitForTimeout(150);

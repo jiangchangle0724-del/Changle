@@ -3,6 +3,8 @@ import type { Kind, Side } from "../../shared/saynext/rules";
 
 /** 接得上's words (docs/briefs/saynext.md): each language its own. */
 export const sideName = (s: Side, zh: boolean) => (s === "left" ? (zh ? "橙队" : "Orange") : zh ? "紫队" : "Violet");
+/** 橙 and 紫, wherever a team is seen */
+export const SIDE_COLOR: Record<Side, string> = { left: "var(--gel-tangerine)", right: "var(--gel-violet)" };
 export const KIND: Record<Kind, { zh: string; en: string; short?: { zh: string; en: string }; /** the rule, in one line under the card */ rule: { zh: string; en: string } }> = {
   idiom: { zh: "成语接龙", en: "Idiom chain", short: { zh: "成语", en: "Idioms" }, rule: { zh: "最后一个字，接着开头", en: "Start with the last character" } },
   shape: { zh: "叠词轮着说", en: "Doubled words", short: { zh: "叠词", en: "Doubled" }, rule: { zh: "一人一个，说过的不算", en: "One each, no repeats" } },

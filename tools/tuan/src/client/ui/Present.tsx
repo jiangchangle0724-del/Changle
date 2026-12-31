@@ -11,13 +11,13 @@ import { TAIL_RE, phoneDigits } from "../../engine/phone";
 import { mapUrl, whereTo } from "../../engine/place";
 import { cardIn } from "../../engine/present";
 import { POSTCODE_RE } from "../../engine/order";
-import { clockOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import type { How } from "../../engine/types";
 import { ApiFail, booted, photoUrl, savedMe, saveMe } from "../api";
 import { useLookAgain } from "../back";
 import { came } from "../came";
-import { getLang, inWeChat, slotDayWords, t, whenText, type Key } from "../i18n";
+import { halfway, leave } from "../halfway";
+import { clockSpan, getLang, inWeChat, type Key, slotDayWords, t, whenText } from "../i18n";
 import { getPresent, justWrapped, myPresents, noteUnwrapped, openPresent, presentOrdered, seeMyPresent, setPresentPush, takeBackPresent, takePresent, unwrapped } from "../presents";
 import { brandStyle, CopyButton, Ghosts, IconCheck, IconCopy, IconNext, IconShare, initial, Lines, money, qtyText, Reach, Sheet, Toast, TopBar, Translated, useLang, useTitle } from "./common";
 import { confetti } from "./confetti";
@@ -216,13 +216,16 @@ function Take({ page, take, onPage, onAgain }: { page: PresentPage; take: NonNul
   const rulesOf = (way: Way) => take.rules.filter((rule) => (rule.kind === "post") === (way === "post"));
   const ways: Way[] = [...(take.points.length ? (["pickup"] as const) : []), ...(rulesOf("delivery").length ? (["delivery"] as const) : []), ...(rulesOf("post").length ? (["post"] as const) : [])];
   const one = <T extends { id: string }>(list: readonly T[]): string => (list.length === 1 ? list[0].id : "");
-  const [form, setForm] = useState({ how: ways[0], pickupId: one(take.points), ruleId: one(rulesOf(ways[0])), address: me.address, slot: null as number | null, name: me.name, phone: me.phone, note: "" });
+  // (what they typed is on this phone till it's sent: halfway.ts)
+  const kept = `present.${page.token}`;
+  const [form, setForm] = useState(() => ({ how: ways[0], pickupId: one(take.points), ruleId: one(rulesOf(ways[0])), address: me.address, slot: null as number | null, name: me.name, phone: me.phone, note: "", ...halfway<Record<"address" | "name" | "phone" | "note", string>>(kept) }));
   const [problems, setProblems] = useState<Problems>({});
   const [busy, setBusy] = useState(false);
   const sheet = useRef<HTMLFormElement>(null);
   const { how, pickupId, ruleId, address, slot, name, phone, note } = form;
   const set = (change: Partial<typeof form>) => {
     setForm((was) => ({ ...was, ...change }));
+    leave(kept, { address, name, phone, note, ...Object.fromEntries(Object.entries(change).filter(([field]) => field in { address, name, phone, note })) });
     setProblems(({ form: _form, ...was }) => Object.fromEntries(Object.entries(was).filter(([field]) => !(field in change) && !(field === "where" && ("pickupId" in change || "ruleId" in change || "how" in change)))));
   };
   const booking = take.slots !== null && how !== "post";
@@ -252,6 +255,7 @@ function Take({ page, take, onPage, onAgain }: { page: PresentPage; take: NonNul
     try {
       const got = await takePresent(page.token, { name: name.trim(), phone, how: how === "pickup" ? "pickup" : "delivery", ...(how === "pickup" ? { pickupId } : { ruleId, address: address.trim() }), ...(booking && slot !== null ? { slot } : {}), note });
       saveMe({ ...me, name: name.trim(), phone, ...(how === "pickup" ? {} : { address: address.trim() }) });
+      leave(kept, null);
       confetti(sheet.current?.querySelector('button[type="submit"]') ?? null);
       scrollTo({ top: 0, behavior: "instant" });
       onPage(got);
@@ -350,7 +354,7 @@ function Take({ page, take, onPage, onAgain }: { page: PresentPage; take: NonNul
       )}
       <div class="dock">
         <p class="dock-when">
-          {picked && <strong>{`${slotDayWords(vancouverDay(picked.at), vancouverDay(page.now)).top} ${clockOf(picked.from ?? picked.at)}–${clockOf(picked.end)}`}</strong>}
+          {picked && <strong>{`${slotDayWords(vancouverDay(picked.at), vancouverDay(page.now)).top} ${clockSpan(picked.from ?? picked.at, picked.end)}`}</strong>}
           <span>{t("gfFree", { name: page.from })}</span>
         </p>
         <button type="submit" class="btn btn-primary btn-block" disabled={busy}>

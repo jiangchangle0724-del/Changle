@@ -12,6 +12,7 @@ import { Avatar } from "../account/Avatar";
 import type { Lang } from "../i18n";
 import { haptic } from "../lib/sound";
 import { track } from "../lib/track";
+import { BlankBox, boxed } from "../ui/BlankBox";
 import { savedName, saveName } from "../online/config";
 import { go } from "../router";
 import { Button } from "../ui/Button";
@@ -27,6 +28,7 @@ import { justStarted, pickFriends } from "./invites";
 import { enterGoesTo } from "./keys";
 import { Known } from "./Known";
 import { MoveIn } from "./MoveIn";
+import { toldOfBox } from "./net";
 import { LEDGER_NAME_MAX, NAME_MAX, startLedger, tidy } from "./ops";
 import { keepInSight, useKeyboardUp } from "./parts";
 import { markOf, TONES } from "./people";
@@ -129,8 +131,14 @@ function StartLedger({ open, onClose, onMoveIn, lang }: { open: boolean; onClose
     setOthers([...others, { name: theirs, friend }]);
   };
 
+  /** the box nobody sees was filled in: not made yet (a phone that did it by itself gets it with the next press) */
+  const unseen = useRef<HTMLInputElement>(null);
+  const [again, setAgain] = useState(false);
   const start = () => {
     if (!ready) return;
+    const box = boxed(unseen);
+    setAgain(!!box.subject);
+    if (box.subject) return toldOfBox(box);
     const mine = newId();
     const people = everyoneElse.map((o) => ({ ...o, id: newId() }));
     const ledger = startLedger(newId(), name, currency, [{ id: mine, name: me }, ...people.map(({ id, name: n }) => ({ id, name: n }))]);
@@ -154,9 +162,16 @@ function StartLedger({ open, onClose, onMoveIn, lang }: { open: boolean; onClose
       category="tool"
       title={say(lang, "start")}
       footer={
-        <Button size={typing ? "md" : "lg"} block disabled={!ready} onClick={start}>
-          {say(lang, "startIt")}
-        </Button>
+        <>
+          {again && (
+            <p className="split-note" role="status">
+              {say(lang, "startAgain")}
+            </p>
+          )}
+          <Button size={typing ? "md" : "lg"} block disabled={!ready} onClick={start}>
+            {say(lang, "startIt")}
+          </Button>
+        </>
       }
     >
       <div className={`split-form split-start is-world-${world}${typing ? " is-typing" : ""}`}>
@@ -256,6 +271,7 @@ function StartLedger({ open, onClose, onMoveIn, lang }: { open: boolean; onClose
             />
           )}
         </div>
+        <BlankBox box={unseen} />
         {/* (a group that has been on Splitwise until now: it needn't start from nothing) */}
         <button type="button" className="split-field split-menu-row" onClick={onMoveIn}>
           <Import aria-hidden="true" />

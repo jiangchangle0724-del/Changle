@@ -1,21 +1,26 @@
 // 站长 (T81), of 商家后台's places (Desk.tsx): the site's owner alone. What to do first (Owner.tsx's
-// FirstThings), what broke (Faults.tsx), the shops asking to open (Review.tsx), 帮人开店 (Give.tsx), and the panel that sets
-// shops up by hand.
+// FirstThings), what broke (Faults.tsx), the shops asking to open (Review.tsx), 帮人开店 (Give.tsx), what's promoted
+// (Promos.tsx), and the panel that sets shops up by hand.
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { MyHome } from "../../api";
+import type { MyHome, PromosPage } from "../../api";
 import type { FaultSeen } from "../../engine/faults";
-import { getFaults } from "../api";
+import { getFaults, getPromos } from "../api";
 import { t } from "../i18n";
 import { Desk } from "./Desk";
 import { Faults } from "./Faults";
 import { GivePanel } from "./Give";
 import { FirstThings, OwnerPanel } from "./Owner";
+import { Promos } from "./Promos";
 import { Review } from "./Review";
 
 export function SiteTab() {
   const focusNext = useRef(false);
   const [faults, setFaults] = useState<FaultSeen[] | null>(null);
-  useEffect(() => void getFaults().then((page) => setFaults(page.faults), () => undefined), []);
+  const [promos, setPromos] = useState<PromosPage | null>(null);
+  useEffect(() => {
+    void getFaults().then((page) => setFaults(page.faults), () => undefined);
+    void getPromos().then(setPromos, () => undefined);
+  }, []);
   const site = (home: MyHome, load: () => Promise<void>, loading: boolean) => (
     <>
       <FirstThings home={home} loading={loading} focusNext={focusNext} />
@@ -31,7 +36,9 @@ export function SiteTab() {
         />
       )}
       <GivePanel home={home} />
+      {!!promos?.goods.length && <Promos page={promos} onPage={setPromos} />}
       <OwnerPanel home={home} onChange={() => void load()} />
+      {promos && !promos.goods.length && <p class="hint">{t("adsNone")}</p>}
       {faults && !faults.length && <p class="hint">{t("faultsNone")}</p>}
     </>
   );

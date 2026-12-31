@@ -52,12 +52,14 @@ test("held sideways, an iPhone's island hides nothing: the map, the day's level,
   const picture = (await me.locator(".today-place").boundingBox())!;
   expect(name.y).toBeGreaterThan(picture.y);
   await shot(me, "island-today");
-  // in the round, the line about Safari's bars keeps off the big dumpling's face, and comes once the count is over
+  // in the round, the line about Safari's bars comes once the count is over: under the top bar, but in 木头人, where the big
+  // dumpling's face is up there, down between the thumbs (the day decides which it is)
   await me.locator(".today-buttons .btn-primary").tap();
   await until(me, (v) => v.phase === "playing" && !!v.game && v.game.readyMs > 0);
   await expect(me.locator(".bars-hint")).toHaveCount(0);
   await expect(me.locator(".bars-hint")).toBeVisible();
-  expect((await me.locator(".bars-hint").boundingBox())!.y).toBeGreaterThan(292 / 2);
+  const statues = (await me.locator(".play.is-mode-statues").count()) > 0;
+  expect((await me.locator(".bars-hint").boundingBox())!.y > 292 / 2).toBe(statues);
   await clearOfTheIsland(me);
   await shot(me, "island-round");
   noErrors(me);

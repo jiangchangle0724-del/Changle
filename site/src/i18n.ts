@@ -48,7 +48,7 @@ export const UI = {
   adultsOnly: { zh: "仅限成年人", en: "Adults only" },
   mild: { zh: "温和", en: "Mild" },
   spicy: { zh: "辣", en: "Spicy" },
-  heat: { zh: "尺度", en: "Heat" },
+  heat: { zh: "尺度", en: "Level" },
   // Game names (one-phone screens read these)
   gameRogue: { zh: "流氓十三张", en: "Rogue Thirteen" },
   gameTruth: { zh: "真心话大冒险", en: "Truth or Dare" },

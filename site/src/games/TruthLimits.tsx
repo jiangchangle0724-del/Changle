@@ -6,19 +6,19 @@ import "./TruthDare.css";
 
 const NAMES: Record<Limit, { zh: string; en: string }> = {
   touch: { zh: "不碰身体", en: "No touching" },
-  phone: { zh: "不动手机", en: "Phone stays mine" },
-  love: { zh: "不聊感情", en: "No love life" },
-  hot: { zh: "不要特辣", en: "Not extreme" },
-  mild: { zh: "只要温和", en: "Keep it mild" },
+  phone: { zh: "不动手机", en: "Not my phone" },
+  love: { zh: "不聊感情", en: "No love questions" },
+  hot: { zh: "不要特辣", en: "No Extreme" },
+  mild: { zh: "只要温和", en: "Only Mild" },
 };
 
 /** What each limit skips, in a line. */
 const WHAT: Record<Limit, { zh: string; en: string }> = {
-  touch: { zh: "跳过要碰到别人的大冒险", en: "skips dares that touch someone" },
-  phone: { zh: "跳过要给大家看手机、用手机发消息的题", en: "skips showing your phone or sending from it" },
-  love: { zh: "跳过前任、暗恋、约会这类题", en: "skips exes, crushes and dates" },
-  hot: { zh: "大家玩特辣，你只抽辣的", en: "spicy cards even at an extreme table" },
-  mild: { zh: "大家玩辣的，你也只抽温和的", en: "mild cards even at a spicy table" },
+  touch: { zh: "跳过要碰到别人的大冒险", en: "no dares where you touch someone" },
+  phone: { zh: "跳过要给大家看手机、用手机发消息的题", en: "no showing your phone or sending messages from it" },
+  love: { zh: "跳过前任、暗恋、约会这类题", en: "nothing about exes, crushes or dates" },
+  hot: { zh: "大家玩特辣，你只抽辣的", en: "you get Spicy cards when everyone plays Extreme" },
+  mild: { zh: "大家玩辣的，你也只抽温和的", en: "you get Mild cards when everyone plays Spicy" },
 };
 
 /** What each limit skips, a line each. */
@@ -65,7 +65,7 @@ export function TruthLimits({ open, onClose, lang, limits, onChange }: { open: b
     <Sheet open={open} onClose={onClose} lang={lang} title={zh ? "我的底线" : "My limits"}>
       <div className="limits-form">
         <p className="own-lead">
-          {zh ? "只有你自己看得到。抽到你的时候，会跳过你关掉的题。" : "Only you can see these. When it's your turn, the cards you switch off are skipped."}
+          {zh ? "只有你自己看得到。抽到你的时候，会跳过你关掉的题。" : "Only you can see this. You will never get the cards you turn off."}
         </p>
         <LimitPills lang={lang} on={limits} onChange={onChange} />
         <LimitsWhat lang={lang} />

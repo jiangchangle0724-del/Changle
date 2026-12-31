@@ -13,16 +13,15 @@ import { BOIL, TOSS_FACES } from "../../../shared/dj/boil";
 import type { DjView } from "../../../shared/protocol";
 import { useMeter } from "../meter";
 
-/** the stage's own pixels (tv/Frame scales it to the screen) */
-const W = 1600;
-const H = 900;
+/** The canvas's size in the stage's own pixels (tv/Frame scales it to the screen): the whole screen's, past the stage's edges where it goes on (an iPad). */
+const sizeOf = (c: HTMLCanvasElement | null) => ({ W: c?.offsetWidth || 1600, H: c?.offsetHeight || 900 });
 /** faces in the air at most: the oldest go first */
 const MOST = 90;
 /** a face's picture as it's kept, in pixels */
 const FACE = 224;
 const G = 1500;
 
-/** Where the top of someone's 团子 is, in the stage's pixels (null: not on the floor). */
+/** Where the top of someone's 团子 is on the canvas (null: not on the floor). */
 function headAt(stage: HTMLCanvasElement | null, pid: string): { x: number; y: number } | null {
   const root = stage?.parentElement;
   if (!stage || !root) return null;
@@ -31,7 +30,7 @@ function headAt(stage: HTMLCanvasElement | null, pid: string): { x: number; y: n
   if (!el) return null;
   const s = stage.getBoundingClientRect();
   const b = el.getBoundingClientRect();
-  const k = s.width / W || 1;
+  const k = s.width / sizeOf(stage).W || 1;
   return { x: (b.left + b.width / 2 - s.left) / k, y: (b.top - s.top) / k };
 }
 
@@ -72,7 +71,9 @@ export function TossLayer({ v, zh, nameOf, fires, light, covered, onBoil }: { v:
     const c = canvas.current;
     const x = c?.getContext("2d");
     if (!c || !x) return;
-    const k = c.width / W;
+    const { W, H } = sizeOf(c);
+    const k = light ? 0.5 : 1;
+    if (c.width !== Math.round(W * k) || c.height !== Math.round(H * k)) Object.assign(c, { width: Math.round(W * k), height: Math.round(H * k) });
     let last = performance.now();
     const frame = (t: number) => {
       const dt = Math.min(0.05, (t - last) / 1000);
@@ -116,7 +117,7 @@ export function TossLayer({ v, zh, nameOf, fires, light, covered, onBoil }: { v:
       else raf.current = 0;
     };
     raf.current = requestAnimationFrame(frame);
-  }, []);
+  }, [light]);
 
   const [boil, setBoil] = useState(0);
   const paper = useRef<HTMLCanvasElement>(null);
@@ -131,6 +132,7 @@ export function TossLayer({ v, zh, nameOf, fires, light, covered, onBoil }: { v:
         const lately = t - (said.current.get(e.pid) ?? -1e9) < 2500;
         said.current.set(e.pid, t);
         const from = wide.current ? null : headAt(canvas.current, e.pid);
+        const { W, H } = sizeOf(canvas.current);
         for (let i = 0; i < e.n; i++) {
           const hard = e.v * (0.85 + Math.random() * 0.3);
           // (its owner's head, up to between a third and most of the way to the top; or the bottom edge)
@@ -210,7 +212,7 @@ export function TossLayer({ v, zh, nameOf, fires, light, covered, onBoil }: { v:
         <small>{zh ? "全场热度" : "Room heat"}</small>
         <span ref={word} className="tabular" />
       </div>
-      <canvas ref={canvas} className="tvx-toss" width={light ? W / 2 : W} height={light ? H / 2 : H} aria-hidden="true" />
+      <canvas ref={canvas} className="tvx-toss" aria-hidden="true" />
       <canvas ref={paper} className="tvx-paper" aria-hidden="true" />
       {boil > 0 && (
         <div key={boil} className={`tvx-boil${zh ? "" : " is-en"}`} role="status" aria-label={zh ? "全场沸腾！" : "The room's on fire!"}>

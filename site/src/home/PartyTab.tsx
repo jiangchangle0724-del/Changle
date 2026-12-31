@@ -1,7 +1,7 @@
 import { Users } from "lucide-react";
 import { lazy, memo, startTransition, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { fits, kindFor, onTheTable } from "../games/menu";
-import { readPlayed, rememberPlayed } from "../games/played";
+import { readPlayed } from "../games/played";
 import { GAME_BY_ID, isNewGame, type GameId, type GameMeta } from "../games/registry";
 import type { T } from "../i18n";
 import { takeOff } from "../lib/flight";
@@ -15,14 +15,11 @@ import { Guide } from "../ui/Guide";
 import { Tile } from "../ui/Tile";
 import "../ui/base.css";
 import { Hero } from "./Hero";
-import { LateSheet } from "../components/ScreenGuard";
 import { cameBack } from "./back";
-import { GameSheet, quickSeats } from "./GameSheet";
-import { placeLeft, turnTo } from "./places";
+import { GameSheet } from "./GameSheet";
+import { placeLeft, startHere, turnTo } from "./places";
 
-const PlayersSheet = lazy(() => import("../components/PlayersSheet").then((m) => ({ default: m.PlayersSheet })));
 const InstallCard = lazy(() => import("./InstallCard"));
-const OnlineSheet = lazy(() => import("../online/OnlineSheet").then((m) => ({ default: m.OnlineSheet })));
 
 type Filter = "all" | "drink" | "dry" | "body" | "online";
 const FILTERS: { key: Filter; label: T; drinkWord?: boolean }[] = [
@@ -46,24 +43,14 @@ export function PartyTab({
   onPlay: (id: GameId) => void;
   onWishlist: () => void;
 }) {
-  const { players, fillSeats, setCount, family } = useStore();
+  const { family } = useStore();
   // Shared tokens have exact copies in other apps. Only the Lunar New Year needs the lacquer palette.
   const cny = homeSeason(nyeNow()) === "cny";
   useEffect(() => {
     if (cny) import("../season/cny.css").catch(() => {});
   }, [cny]);
-  // Load the roster editor on first use, then keep it for the closing slide and unfinished names.
-  const [playersOpen, setPlayersOpen] = useState<boolean>();
-  // Like the roster, undefined means never opened. Keep the sheet mounted after it closes.
-  const [online, setOnline] = useState<{ open: boolean; game?: GameId }>();
-  // (fetched while the page is idle, so the first tap opens it at once)
-  useEffect(() => {
-    const id = setTimeout(() => {
-      import("../components/PlayersSheet").catch(() => {});
-      import("../online/OnlineSheet").catch(() => {});
-    }, 2500);
-    return () => clearTimeout(id);
-  }, []);
+  /** a way to play was chosen on a game's card: the card steps aside while 开局 goes on from there, and is back when that sheet closes */
+  const [aside, setAside] = useState(false);
 
   useState(() => card && turnTo(card));
   const board = useMemo(() => onTheTable(family), [family]);
@@ -75,14 +62,6 @@ export function PartyTab({
     if (card) setLight(GAME_BY_ID[card].gel, 0.4);
   }, [card]);
 
-  const play = (id: GameId) => {
-    rememberPlayed(id);
-    onPlay(id);
-  };
-  const quickStart = (id: GameId, n?: number) => {
-    fillSeats(quickSeats(GAME_BY_ID[id], n));
-    play(id);
-  };
   const openFrom = useCallback(
     (g: GameMeta, at?: Element | null) => {
       takeOff(at);
@@ -90,16 +69,14 @@ export function PartyTab({
     },
     [onCard],
   );
-  const need = sheet ? Math.max(0, (sheet.solo?.min ?? sheet.minPlayers) - players.length) : 0;
 
   return (
     <div className="party">
       <Hero
         board={board}
         played={played}
-        onStart={quickStart}
+        onStart={(id) => startHere({ game: id })}
         onOpen={(g) => openFrom(g, document.querySelector(".susan-dish[data-front] .susan-toy"))}
-        onPeople={() => setPlayersOpen(true)}
       />
       {again && (
         <Suspense fallback={<div style={{ height: 96 }} />}>
@@ -108,30 +85,15 @@ export function PartyTab({
       )}
       <Library board={board} onOpen={openFrom} onWishlist={onWishlist} />
 
-      {/* the card steps aside while its online sheet is up; back closes that sheet and shows the card again */}
       <GameSheet
-        game={online?.open ? null : sheet}
-        need={need}
+        game={aside ? null : sheet}
         onClose={() => onCard(null)}
-        onPlay={play}
-        onQuickStart={quickStart}
-        onAddPeople={() => {
-          if (!players.length) setCount(4);
-          setPlayersOpen(true);
+        onWay={(id, at) => {
+          setAside(true);
+          startHere({ at, game: id, onPlay, onClosed: () => setAside(false) });
         }}
-        onOnline={(id) => setOnline({ open: true, game: id })}
         onWishlist={onWishlist}
       />
-      {playersOpen !== undefined && (
-        <LateSheet open={playersOpen} onClose={() => setPlayersOpen(false)}>
-          <PlayersSheet open={playersOpen} onClose={() => setPlayersOpen(false)} />
-        </LateSheet>
-      )}
-      {online && (
-        <LateSheet open={online.open} onClose={() => setOnline({ open: false })}>
-          <OnlineSheet open={online.open} game={online.game} onClose={() => setOnline({ open: false })} />
-        </LateSheet>
-      )}
     </div>
   );
 }

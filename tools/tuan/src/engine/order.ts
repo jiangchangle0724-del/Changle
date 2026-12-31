@@ -37,6 +37,9 @@ export type OrderLimits = ReturnType<typeof orderLimits>;
 
 /** Made by the buyer's phone, one per order it sends: sending it twice makes one order (the server checks it, not takeOrder). */
 export const KEY_RE = /^[A-Za-z0-9_-]{16,64}$/;
+/** …and for an order that comes of a link (送礼物, 一起点) the server's own, of that link: everybody it was sent to knows it, so none of their phones may send one like it. */
+export const linkKey = (kind: "present" | "party", token: string): string => `${kind}-${token}`;
+export const isLinkKey = (key: string): boolean => /^(?:present|party)-/.test(key);
 
 export interface PricedLine {
   itemId: string;

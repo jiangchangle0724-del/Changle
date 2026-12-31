@@ -1,14 +1,15 @@
 /**
- * What stands on the stage in the pictures of 追着镜头跑 (shot_how.py): the game's own stick figures on a phone, and
+ * What stands on the stage in the pictures of 追着镜头跑 (shot_how.py): the players doing the game's own poses on a phone, and
  * its 团子 (public/art/v1/shot). The stage and the people are 额头便利贴's (postit_stage.tsx).
  */
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { Stick } from "../../src/party/shot/Parts";
+import { Poser } from "../../src/party/shot/Poser";
+import type { Hat } from "../../src/shared/looks";
 import { draw, type Shot } from "./postit_stage";
 
 type Thing = { pic: string; x: number; y: number; w: number; turn?: number };
-export type ShotShot = Shot & { sheet?: { x: number; y: number; w: number; h: number; poses: number[]; pick?: number }; things?: Thing[]; said?: { zh: string; en: string; x: number; y: number; size: number; gel: string }[]; dashes?: { x: number; y: number; w: number }[] };
+export type ShotShot = Shot & { sheet?: { x: number; y: number; w: number; h: number; poses: { pose: number; c: number; h?: Hat }[]; pick?: number }; things?: Thing[]; said?: { zh: string; en: string; x: number; y: number; size: number; gel: string }[]; dashes?: { x: number; y: number; w: number }[] };
 
 export async function drawShot(shot: ShotShot, zh: boolean) {
   await draw(shot, zh);
@@ -21,11 +22,11 @@ export async function drawShot(shot: ShotShot, zh: boolean) {
     createRoot(on).render(
       <>
         {s && (
-          <div style={{ position: "absolute", left: s.x - s.w / 2, top: s.y, width: s.w, height: s.h, display: "grid", gridTemplateColumns: `repeat(${s.poses.length}, 1fr)`, gap: 8, padding: 10, boxSizing: "border-box", borderRadius: 20, border: "5px solid var(--color-text)", background: "var(--color-bg)", color: "var(--gel-cyan)" }}>
+          <div style={{ position: "absolute", left: s.x - s.w / 2, top: s.y, width: s.w, height: s.h, display: "grid", gridTemplateColumns: `repeat(${s.poses.length}, minmax(0, 1fr))`, gap: 8, padding: 10, boxSizing: "border-box", borderRadius: 20, border: "5px solid var(--color-text)", background: "var(--color-bg)", color: "var(--gel-cyan)" }}>
             {s.poses.map((p, i) => (
-              <span key={p} style={{ display: "grid", placeItems: "center", borderRadius: 12, background: `color-mix(in oklab, ${i === s.pick ? "var(--gel-amber)" : "var(--gel-cyan)"} 24%, var(--color-bg))`, color: i === s.pick ? "var(--gel-amber)" : undefined }}>
-                <span style={{ width: Math.min(s.h - 40, (s.w - 40) / s.poses.length) }}>
-                  <Stick pose={p} />
+              <span key={i} style={{ display: "grid", placeItems: "center", borderRadius: 12, background: `color-mix(in oklab, ${i === s.pick ? "var(--gel-amber)" : "var(--gel-cyan)"} 24%, var(--color-bg))`, color: i === s.pick ? "var(--gel-amber)" : undefined }}>
+                <span style={{ width: s.h - 40, margin: "0 -30px" }}>
+                  <Poser pose={p.pose} who={{ id: `${i}`, name: "", c: p.c, h: p.h }} />
                 </span>
               </span>
             ))}

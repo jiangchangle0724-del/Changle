@@ -100,6 +100,13 @@ import m0096 from "../../migrations/0096_weekly.sql";
 import m0097 from "../../migrations/0097_days.sql";
 import m0098 from "../../migrations/0098_example_portions.sql";
 import m0099 from "../../migrations/0099_presents.sql";
+import m0100 from "../../migrations/0100_talk_pictures.sql";
+import m0101 from "../../migrations/0101_parties.sql";
+import m0102 from "../../migrations/0102_whose.sql";
+import m0103 from "../../migrations/0103_near.sql";
+import m0104 from "../../migrations/0104_example_sets.sql";
+import m0105 from "../../migrations/0105_sealed.sql";
+import m0106 from "../../migrations/0106_answers.sql";
 
 // (a file that has been applied on the live database is never edited again: a change is a new file, added here)
 const MIGRATIONS: [name: string, sql: string][] = [
@@ -202,6 +209,13 @@ const MIGRATIONS: [name: string, sql: string][] = [
   ["0097_days", m0097],
   ["0098_example_portions", m0098],
   ["0099_presents", m0099],
+  ["0100_talk_pictures", m0100],
+  ["0101_parties", m0101],
+  ["0102_whose", m0102],
+  ["0103_near", m0103],
+  ["0104_example_sets", m0104],
+  ["0105_sealed", m0105],
+  ["0106_answers", m0106],
 ];
 
 /** A migration file as statements: comments dropped, split at each ";", a trigger whole, up to its END. (No ";" inside a string or a comment in these files.) */

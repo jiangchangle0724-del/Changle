@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   look:
-    if: github.event.label.name == 'ios-hide' && github.event.pull_request.head.repo.full_name == github.repository
+    if: ${{ !github.event.repository.private && (github.event.label.name == 'ios-hide' && github.event.pull_request.head.repo.full_name == github.repository) }}
     # (whichever queue is shorter: on 2026-12-24 the ordinary arm Macs took minutes, and the ones with the newest
     # iPhone half an hour, once never. Those: "ios-mac: xcode-27" in the pull request. The Intel ones have no graphics
     # chip: hang-on-ios.yml)
