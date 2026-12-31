@@ -268,7 +268,7 @@ function Telling({ v, neon, board, seat, by, sound }: { v: PassView; neon: Neon 
             <SaidText said={last.said ?? ""} most={6} rows={2} className="is-last" />
             {guilty.length ? (
               <div className="tvps-two">
-                <Clink who={guilty.map((p, i) => (p.dango ? <DangoFace key={i} size={96} /> : <SeatFace key={i} seat={seat(p.by)} size={96} />))} size={74} hit={hit} dry={custom || !two.length} />
+                <Clink who={guilty.map((p, i) => (p.dango ? <DangoFace key={i} size={96} /> : <SeatFace key={i} seat={seat(p.by)} size={96} />))} size={74} hit={hit} drinks={guilty.map((p) => !custom && two.includes(p))} />
                 <b>{!two.length ? tx("从这儿歪了", "This is where it went off") : custom ? tx(`从这儿歪了：${pen}`, `It went off here: ${pen}`) : two.length > 1 ? tx("从这儿歪了，碰一杯", "It went off here. Cheers!") : tx("从这儿歪了，喝一口", "It went off here: a sip")}</b>
               </div>
             ) : (

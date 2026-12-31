@@ -16,14 +16,14 @@ export function useClink(loud: boolean) {
   return hit;
 }
 
-/** The two it went wrong between, face to face, each with a glass (`dry`: the table has a penalty of its own, or nobody drinks): they clink on `hit`. */
-export function Clink({ who, size, hit, dry }: { who: ReactNode[]; size: number; hit: number; dry: boolean }) {
+/** The two it went wrong between, face to face, with a glass each (`drinks`: which of them; nobody, when the table has a penalty of its own): they clink on `hit`. */
+export function Clink({ who, size, hit, drinks }: { who: ReactNode[]; size: number; hit: number; drinks: boolean[] }) {
   return (
     <span className="dgp-clink" data-hit={hit ? "" : undefined}>
       {who.map((one, i) => (
         <span key={i} className={i ? "dgp-side is-right" : "dgp-side"}>
           {one}
-          {!dry && (
+          {drinks[i] && (
             <span className="dgp-glass" key={hit}>
               <Glass level={hit ? 0.62 : 0.94} size={size} />
             </span>

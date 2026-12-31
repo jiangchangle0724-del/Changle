@@ -230,7 +230,7 @@ export function Tell({ v, neon, board, nameOf }: { v: PassView; neon: Neon | nul
                 transition={{ type: "spring", stiffness: 420, damping: 20 }}
               >
                 <By p={took} size={36} nameOf={nameOf} />
-                <SaidText said={took.said ?? ""} most={7} rows={2} />
+                <SaidText said={took.said ?? ""} most={7} rows={3} />
                 {took.ok && <Check size={24} strokeWidth={3.4} aria-label={zh ? "对了" : "right"} />}
               </motion.p>
             )}
@@ -243,7 +243,7 @@ export function Tell({ v, neon, board, nameOf }: { v: PassView; neon: Neon | nul
           {s.over ? (
             guilty.length ? (
               <div>
-                <Clink who={guilty.map((p) => <By key={p.by} p={p} size={36} nameOf={nameOf} />)} size={26} hit={hit} dry={custom || !two.length} />
+                <Clink who={guilty.map((p) => <By key={p.by} p={p} size={36} nameOf={nameOf} />)} size={26} hit={hit} drinks={guilty.map((p) => !custom && !p.dango && two.includes(p.by))} />
                 <strong style={{ "--w": wide(cheers()).toFixed(1) } as CSSProperties}>{cheers()}</strong>
               </div>
             ) : (

@@ -444,6 +444,9 @@
 .dgp-side.is-right {
   flex-direction: row-reverse;
 }
+.dgp-verdict .dgp-by b {
+  max-width: calc(50vw - 92px);
+}
 .dgp-side:not(.is-right) .dgp-by {
   flex-direction: row-reverse;
 }
