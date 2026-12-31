@@ -6,6 +6,7 @@ import { newMind, think } from "../src/party/strike/bots";
 import { HubSide, Rewind, Seat, type Shown } from "../src/party/strike/net";
 import { Pace } from "../src/party/strike/pace";
 import * as S from "../src/party/strike/sim";
+import { spout } from "../src/party/strike/stage";
 import { freshRoom, RoomEngine } from "../src/shared/engine/room";
 import { ONLINE_GAMES, type Action, type PenaltyEvent, type StrikeView } from "../src/shared/protocol";
 import { SIDES } from "../src/shared/strike/rules";
@@ -63,7 +64,7 @@ if (!netOnly) {
   console.log("Strike While Hot: the rules");
   // one table, to the last bit, for good: a phone with an older page and one with a newer must not disagree about what
   // happened. If a rule is changed on purpose, put in what this prints, and count WIRE_VERSION up (shared/strike/wire.ts).
-  const KNOWN = [3874624365, 3582662348, 2448662001, 2466269740, 3560529799, 1722086829, 4266349934, 1290126998, 1616244518, 1459988981];
+  const KNOWN = [1675607171, 3842069508, 1168463162, 2278455789, 1899704607, 3548600661, 984491112, 979803257, 1309656837, 689691105];
   const marks = [0, 1, 2, 3, 4].flatMap((mode) => [1, 8].map((n) => scripted(7 + mode, n, mode, 1800)));
   ok(marks.join() === KNOWN.join(), `the same table as ever: ${marks.join(", ")}`);
   ok(
@@ -72,6 +73,94 @@ if (!netOnly) {
   );
   for (const x of [-20, -3.2, -1.6, -0.4, 0, 0.7, 1.6, 3.1, 9, 200])
     ok(Math.abs(S.sin(x) - Math.sin(x)) < 1e-9 && Math.abs(S.cos(x) - Math.cos(x)) < 1e-9, `sin and cos of ${x}`);
+  {
+    // lanterns: one bead lights one and has nothing left; a cold one lights none; a minute isn't decided by its last five seconds
+    const g = S.newGame({ seed: 6, n: 1, mode: S.LAMP });
+    const minds = g.men.map((_, i) => newMind(50 + i));
+    const lit = new Map<number, number>();
+    let twice = 0;
+    let cold = 0;
+    let all = 0;
+    let end = 0;
+    while (g.over < 0 && g.k < 6000) {
+      S.tick(
+        g,
+        g.men.map((_, i) => think(g, i, minds[i], 0.3, S.TICK)),
+      );
+      for (const e of g.events.splice(0)) {
+        if (e.k === "shot") lit.delete(e.b!);
+        if (e.k !== "lamp" || !e.took) continue;
+        all++;
+        if (g.left < 5) end++;
+        if (e.T! <= 0.12) cold++;
+        if (lit.has(e.b!)) twice++;
+        lit.set(e.b!, 1);
+      }
+    }
+    ok(all > 30 && !twice && !cold && end < all * 0.25, `one bead lights one lantern, a cold one none (${all} lit, ${end} of them in the last five seconds, ${twice} twice, ${cold} cold)`);
+  }
+  {
+    // held down for good: it runs dry, waits a moment, scoops by itself and fires on; let go, and it scoops sooner
+    const until = (what: string, held: (t: number, empty: number) => boolean) => {
+      const g = S.newGame({ seed: 11, n: 1, mode: S.DUEL });
+      let empty = -1;
+      for (let t = 0; t < 1800; t++) {
+        S.tick(g, [S.hand(0.35, held(t, empty)), S.hand(-0.2, t % 90 < 60)]);
+        for (const e of g.events.splice(0)) if (e.k === what && e.m === 0 && empty >= 0) return g.t - empty;
+        if (empty < 0 && t > 120 && !g.men[0].load.length && g.beads.some((b) => b.on === S.FIRE && b.to === 0)) empty = g.t; // (the table's own time: a goal slows it)
+      }
+      return 99;
+    };
+    const kept = until("loaded", () => true);
+    const quick = until("loaded", (_, empty) => empty < 0);
+    ok(kept < 1.2 && quick < kept - 0.1, `an empty spout loads itself, sooner if the finger lets go (${kept.toFixed(2)} s, ${quick.toFixed(2)} s)`);
+    ok(until("shot", () => true) < 1.4, "and fires on");
+  }
+  {
+    // the spout as it is drawn, and the bead that leaves it: the same way, and out of its mouth (gold's was drawn mirrored
+    // until Steve saw it, 2026-12-31)
+    let worst = 0;
+    let off = 0;
+    let shots = 0;
+    for (const n of [1, 4, 8])
+      for (const want of [-S.TURN, -0.6, -0.2, 0, 0.3, 0.75, S.TURN]) {
+        const g = S.newGame({ seed: 3, n, mode: S.DUEL });
+        const seen = new Set<number>();
+        for (let t = 0; t < 400 && seen.size < g.men.length; t++) {
+          S.tick(
+            g,
+            g.men.map(() => S.hand(want, t > 60)),
+          ); // (once they have turned there)
+          for (const e of g.events.splice(0)) {
+            if (e.k !== "shot" || seen.has(e.m!)) continue;
+            seen.add(e.m!);
+            shots++;
+            const M = spout(g.men[e.m!], g.size.k);
+            const big = Math.hypot(M[8], M[10]);
+            const way = [M[8] / big, M[10] / big];
+            worst = Math.max(worst, Math.hypot(way[0] - e.dx!, way[1] - e.dz!));
+            const from = [e.x! - M[12], e.z! - M[14]];
+            off = Math.max(off, Math.abs(from[0] * way[1] - from[1] * way[0]), from[0] * way[0] + from[1] * way[1] < 0.3 ? 9 : 0);
+          }
+        }
+      }
+    ok(shots === 7 * 26 && worst < 0.02 && off < 0.05, `every spout points where its beads go (${shots} shots, ${worst.toFixed(3)}, ${off.toFixed(3)})`);
+    // a finger put down on the other side: nothing leaves before the spout has turned to it, and that is soon
+    const g = S.newGame({ seed: 4, n: 1, mode: S.DUEL });
+    for (let t = 0; t < 300; t++) S.tick(g, [S.hand(-0.8, false), S.REST]);
+    g.events.length = 0;
+    let first = -1;
+    let stray = 0;
+    for (let t = 0; t < 40; t++) {
+      S.tick(g, [S.hand(0.8, true), S.REST]);
+      for (const e of g.events.splice(0))
+        if (e.k === "shot" && e.m === 0) {
+          if (first < 0) first = t;
+          stray = Math.max(stray, Math.abs(Math.asin(e.dx!) - 0.8));
+        }
+    }
+    ok(first >= 0 && first < 13 && stray < 0.23, `and none leaves before it has turned to the finger (${first} ticks, ${stray.toFixed(2)} off at most)`);
+  }
   {
     const g = S.newGame({ seed: 5, n: 8, mode: S.DUEL, sky: true });
     const r = S.rng(3);
@@ -586,8 +675,10 @@ if (!process.argv[2] || process.argv[2] === "pace") {
     took?: number;
     /** something else keeps it busy for so many seconds at first */
     busy?: number;
+    /** and it stands still for 120 ms every so many seconds: a sound unpacked, a message come in */
+    hiccup?: number;
   };
-  const phone = ({ points, fixed, hz = 60, took, busy = 0 }: Phone) => {
+  const phone = ({ points, fixed, hz = 60, took, busy = 0, hiccup = 0 }: Phone) => {
     const gap = 1000 / hz;
     let now = 0;
     let last = 0;
@@ -602,7 +693,8 @@ if (!process.argv[2] || process.argv[2] === "pace") {
           const ms = now - last;
           if (!p.due(ms, rest)) continue;
           last = now;
-          const cost = points * p.quality ** 2 + fixed + (now < busy * 1000 ? 25 : 0);
+          const stuck = hiccup && Math.floor(now / (hiccup * 1000)) !== Math.floor((now - ms) / (hiccup * 1000)) ? 120 : 0;
+          const cost = points * p.quality ** 2 + fixed + (now < busy * 1000 ? 25 : 0) + stuck;
           free = now + cost;
           at.push(now);
           p.drew(ms, took ?? cost, rest);
@@ -620,7 +712,16 @@ if (!process.argv[2] || process.argv[2] === "pace") {
   ok(near(phone({ points: 4, fixed: 2, hz: 120 }).run(10).fps, 120), "a glass that can show more gets more");
   const mid = phone({ points: 20, fixed: 5, took: 5 });
   mid.run(6);
-  ok(near(mid.run(5).fps, 60) && mid.quality > 0.65, `a middling one draws sixty with fewer points (${mid.quality.toFixed(2)})`);
+  const often = mid.run(40).fps;
+  ok(often > 58 && mid.quality > 0.65, `a middling one draws sixty with fewer points (${mid.quality.toFixed(2)}, ${often.toFixed(1)})`);
+  const jumpy = phone({ points: 6, fixed: 3, hiccup: 1.7 });
+  jumpy.run(60);
+  ok(jumpy.quality === 1 && !jumpy.half, `one that stands still for a moment now and then keeps all its points (${jumpy.quality.toFixed(2)})`);
+  const slowly = phone({ points: 6, fixed: 3, busy: 4 });
+  slowly.run(4);
+  const least = slowly.quality;
+  slowly.run(40);
+  ok(least < 1 && slowly.quality === 1 && !slowly.half && near(slowly.run(5).fps, 60), `and one that was slow while it loaded has them back (${least.toFixed(2)} to ${slowly.quality})`);
   const weak = phone({ points: 40, fixed: 6 });
   weak.run(10);
   ok(near(weak.run(5).fps, 60) && weak.quality >= 0.42, `a weak one with fewer still (${weak.quality.toFixed(2)})`);

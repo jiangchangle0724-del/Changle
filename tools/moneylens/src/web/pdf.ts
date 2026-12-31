@@ -28,6 +28,8 @@ export type PdfRead =
        * with the file, which another program may open without complaint.
        */
       cause?: string;
+      /** With "locked": it was given a password, and that was not its own. */
+      wrong?: true;
     };
 
 /** The part of PDF.js this file uses. */
@@ -51,7 +53,8 @@ export type PdfLimits = { bytes?: number; pages?: number; ms?: number; runs?: nu
 /** How long the reader is waited on to let a file go. */
 const LET_GO_MS = 1000;
 
-export async function pdfPages(lib: PdfLib, bytes: Uint8Array, limits: PdfLimits = {}): Promise<PdfRead> {
+/** `password`: what the person says opens it. It goes to PDF.js's worker with the file, and is kept by neither. */
+export async function pdfPages(lib: PdfLib, bytes: Uint8Array, limits: PdfLimits = {}, password?: string): Promise<PdfRead> {
   if (bytes.length > (limits.bytes ?? MAX_FILE_BYTES)) return { ok: false, error: "too-big" };
   let task: Task | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -61,6 +64,7 @@ export async function pdfPages(lib: PdfLib, bytes: Uint8Array, limits: PdfLimits
   const read = async (): Promise<PdfRead> => {
     task = lib.getDocument({
       data: bytes.slice(), // PDF.js takes the buffer it is given: it gets a copy
+      ...(password === undefined ? {} : { password }),
       isEvalSupported: false,
       disableFontFace: true,
       useSystemFonts: false,
@@ -104,7 +108,7 @@ export async function pdfPages(lib: PdfLib, bytes: Uint8Array, limits: PdfLimits
     return await Promise.race([read(), late]);
   } catch (e) {
     const name = (e as { name?: unknown } | null)?.name;
-    if (name === "PasswordException") return { ok: false, error: "locked" };
+    if (name === "PasswordException") return { ok: false, error: "locked", ...(password === undefined ? {} : { wrong: true }) };
     return { ok: false, error: "malformed", ...(typeof name === "string" && /^[A-Za-z]{1,40}$/.test(name) ? { cause: name } : {}) };
   } finally {
     clearTimeout(timer);

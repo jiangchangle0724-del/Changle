@@ -10,6 +10,7 @@ import { Button } from "../../ui/Button";
 import { Sheet } from "../../ui/Sheet";
 import type { Sending } from "./friend/send";
 import { forget, keep, thereIs, type Made, type Picture } from "./keep";
+import { chainShape } from "./pass/chainShape";
 
 export type { Picture };
 
@@ -17,7 +18,8 @@ export type { Picture };
 function useGuessLink(picture: Picture | null) {
   const [link, setLink] = useState<{ send: () => Promise<Sending> } | null>(null);
   const [sent, setSent] = useState<Sending | null>(null);
-  const one = picture && picture.what !== "street" ? picture.pieces[0] : undefined;
+  // (a page of a book of 传画 is no riddle: it goes with the rest of its book)
+  const one = picture && picture.what !== "street" && !picture.pieces[0]?.chain ? picture.pieces[0] : undefined;
   const zh = picture?.zh ?? true;
   const open = !!picture;
   useEffect(() => {
@@ -114,7 +116,7 @@ export function PictureSheet({ picture, onClose }: { picture: Picture | null; on
       onClose={onClose}
       lang={zh ? "zh" : "en"}
       gel={GAME_BY_ID.draw.gel}
-      title={whole ? (zh ? "你们的这条街" : "Your street") : zh ? "这块招牌" : "This sign"}
+      title={whole ? (zh ? "你们的这条街" : "Your street") : last.current?.pieces[0]?.chain ? (zh ? "从头到尾" : "From start to finish") : zh ? "这块招牌" : "This sign"}
       footer={
         (made && !weChat) || guess.link ? (
           <div className="st-ways">
@@ -138,7 +140,7 @@ export function PictureSheet({ picture, onClose }: { picture: Picture | null; on
         ) : (
           <>
             {/* (its own shape from the start, so nothing jumps when the picture arrives) */}
-            <div className="st-picture-frame" data-whole={whole ? "" : undefined}>
+            <div className="st-picture-frame" data-whole={whole ? "" : undefined} data-long={last.current?.pieces[0]?.chain && !whole ? chainShape(last.current.pieces[0].chain) : undefined}>
               {made ? <img src={made.url} alt={whole ? (zh ? "这一圈所有的画，挂在一条街上" : "All of the lap's drawings on one street") : zh ? "这幅画做成的霓虹招牌" : "The drawing as a neon sign"} width={1080} height={made.h} /> : <span role="status">{zh ? "正在通电…" : "Turning it on…"}</span>}
             </div>
             {hint && <p className={`hint ${weChat || unshared ? "is-loud" : ""}`}>{hint}</p>}

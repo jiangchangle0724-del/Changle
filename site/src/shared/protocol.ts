@@ -19,6 +19,7 @@ import type { Plan } from "./dj/plan";
 import type { RelayView } from "./dj/relay";
 import type { CrateSong, DeckState, DjPhase, Mix, Source, SongReq, StyleId, Track } from "./dj/types";
 import type { LcColor, LcPending } from "./lastcard/cards";
+import type { PassView } from "./drawPass";
 import type { BestLine, How, TitleId } from "./punchline";
 import type { SongCard } from "./songs";
 import type { Owner, Team, Three, Turn, WordLang } from "./passphrase/rules";
@@ -170,6 +171,8 @@ export type Fx =
   | "cheer"
   /** 打碟's 照片墙: a player's photo is on the big screen's wall */
   | "photo"
+  /** 你画我猜's 传画: somebody is laughing at the page that's up (data [so many times]) */
+  | "ha"
   /** 戏精大赏: a rose (data [0, cast index, the actor's roses, tomatoes this act]) or a tomato ([1, …]) from the house */
   | "toss"
   /** 顶住了: how somebody's glass is held, several times a second (data: how far it leans to its right edge and to its bottom one, 1 standing on it; what is left in it; how near it is to running over; 1 once they are there) */
@@ -286,7 +289,24 @@ export type TruthTally = { t?: number; d?: number; s?: number; p?: number; n?: n
  * 串场: a piece of another game, played in the middle of this one (data/truthGuests.ts): which, where it plays (the big screens, or the
  * phone of `by`), since when, and whether somebody has asked it to get on with it (the lesson skipped).
  */
-export type TruthShow = { guest: Guest; on: "tv" | "phone"; by: string; at: number; go?: boolean };
+export type TruthShow = { guest: Guest; on: "tv" | "phone"; by: string; at: number; go?: boolean; /** whatever is left to chance in it, the same on every screen */ seed?: number; live?: TruthLive };
+/**
+ * ...and one that their phone plays while every other screen follows (你画我猜, 戏精大赏): how far along it is, as that phone says.
+ * `draw`: they are drawing, until `ends`; `won`, `lost`: somebody has got it, or nobody did. `play`: the play is on; `bow`: it's over, and they take their bow.
+ */
+export type TruthLive = {
+  step: "draw" | "won" | "lost" | "play" | "bow";
+  /** since when, on the table's clock */
+  at: number;
+  ends?: number;
+  /** how long the word is, while they guess: its characters (and letters among them), and the English as blanks */
+  hint?: { zh: number; latin: number; en: string };
+  /** ...and the word, once it's out */
+  word?: T;
+  /** the line the play is on, and who has the other part */
+  line?: number;
+  with?: string;
+};
 /** How it went: over, or (憋住别笑, 顶住了) held out or not. */
 export type TruthShown = "done" | "won" | "lost";
 export type TruthView = {
@@ -643,12 +663,16 @@ export type DrawView = {
   /** At the lap's end: its rounds, in order, and its awards. */
   rounds?: { round: number; drawer: string; word: T; solved: string[]; left: boolean }[] | null;
   awards?: DrawAward[] | null;
+  /** 传画 is on (everyone draws at once, drawPass.ts): this is all there is to look at, and the rest of the view waits */
+  pass?: PassView | null;
 };
 
 /** 你画我猜: the longest guess a phone sends and the rooms server keeps (every answer fits, with room to spare). */
 export const DRAW_GUESS_MAX = 40;
 /** 你画我猜: one round's clock, online as on one phone (the game's card says a minute). */
 export const DRAW_ROUND_MS = 60_000;
+/** ...and in 真心话大冒险, where it is borrowed for a dare: 3, 2, 1 before the clock runs, which starts with the count. */
+export const TRUTH_DRAW_COUNT_MS = 2100;
 
 /** One of the three orders a king may pick from (its words still have {a} {b} {c} in them). */
 /** Where an order comes from: a flag (public/art/flags/<flag>.svg), its place, and what it's called there (data/kingWorld.ts). */

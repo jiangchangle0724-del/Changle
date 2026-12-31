@@ -119,6 +119,24 @@
     }
     return `${codec} ${width}x${height}${more ? ` ${Object.values(more)}` : ""}: ${out} of 30, ${Math.round(bytes / 1000)} KB, ${Math.round(performance.now() - t)} ms${bad && ` ${bad}`}`;
   };
+  /** When each packet of two seconds of a tone is to be heard, as Safari's own encoder says it (on Linux it says the same of all of them: src/film/pieces.ts). */
+  const packets = async () => {
+    if (typeof AudioEncoder !== "function") return "no AudioEncoder";
+    const times = [];
+    let bad = "";
+    try {
+      const enc = new AudioEncoder({ output: (x) => times.push(x.timestamp), error: (e) => (bad ||= String(e)) });
+      enc.configure({ codec: "mp4a.40.2", sampleRate: 48000, numberOfChannels: 2, bitrate: 160000 });
+      const n = 96000;
+      const data = Float32Array.from({ length: n * 2 }, (_, i) => Math.sin((i % n) / 20) * 0.3);
+      enc.encode(new AudioData({ format: "f32-planar", sampleRate: 48000, numberOfFrames: n, numberOfChannels: 2, timestamp: 0, data }));
+      await Promise.race([enc.flush(), wait(8000).then(() => (bad ||= "never ends"))]);
+      enc.close();
+    } catch (e) {
+      bad ||= String(e);
+    }
+    return `two seconds of sound at once: ${times.length} packets at ${new Set(times).size} different times${bad && ` ${bad}`}`;
+  };
   /** The film as Safari shows it, at three moments. */
   const seen = async (v) => {
     const pics = [];
@@ -156,6 +174,8 @@
     await until(() => $(".lb-board"), 90000);
     await wait(1500);
     log.push(`game over after ${(performance.now() / 1000).toFixed(0)}s, ${$(".lbs").className}`);
+    step = "the sound's packets";
+    log.push(await packets());
     step = "making the film";
     const t = performance.now();
     const took = () => ((performance.now() - t) / 1000).toFixed(0);

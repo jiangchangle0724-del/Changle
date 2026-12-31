@@ -9,11 +9,11 @@
 import { entriesOf, MOST_BYTES, unpacked } from "./zip";
 
 /** How many of its rows and columns are read at most. */
-const MOST_ROWS = 60_000, MOST_COLUMNS = 100;
+export const MOST_ROWS = 60_000, MOST_COLUMNS = 100;
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
 /** XML's text as it reads. */
-const said = (xml: string): string => xml.replace(/&(#x[\da-f]{1,6}|#\d{1,7}|\w{1,6});/gi, (whole, name: string) => {
+export const said = (xml: string): string => xml.replace(/&(#x[\da-f]{1,6}|#\d{1,7}|\w{1,6});/gi, (whole, name: string) => {
   if (name[0] !== "#") return ENTITIES[name] ?? whole;
   const code = name[1] === "x" || name[1] === "X" ? parseInt(name.slice(2), 16) : Number(name.slice(1));
   return code > 0 && code < 0x110000 ? String.fromCodePoint(code) : "";
@@ -38,18 +38,23 @@ const wordsOf = (xml: string): string => xml.split(/<(?:\w+:)?rPh[\s>]/).flatMap
   return [...parts(end, "t")].map(([, text]) => said(text));
 }).join("");
 
+/** Does a number shown so read as a day or a time? By the number of a format every Excel has, or by the workbook's own ("yyyy-mm-dd"). */
+export const showsDay = (id: number, own: string | undefined): boolean => {
+  const format = own?.replace(/"[^"]*"|\[[^\]]*\]|\\./g, "");
+  return format !== undefined ? /[ymdhs]/i.test(format) && !/[#0]/.test(format.replace(/s+\.0+/gi, "")) : (id >= 14 && id <= 22) || (id >= 27 && id <= 36) || (id >= 45 && id <= 47) || (id >= 50 && id <= 58);
+};
 /** Which of the workbook's styles show a number as a day or a time. */
 function daysOf(xml: string): boolean[] {
-  const own = new Map([...parts(xml, "numFmt")].map(([a]) => [attribute(a, "numFmtId"), said(attribute(a, "formatCode") ?? "").replace(/"[^"]*"|\[[^\]]*\]|\\./g, "")]));
+  const own = new Map([...parts(xml, "numFmt")].map(([a]) => [attribute(a, "numFmtId"), said(attribute(a, "formatCode") ?? "")]));
   const [cells] = parts(xml, "cellXfs");
   return cells ? [...parts(cells[1], "xf")].map(([a]) => {
-    const id = attribute(a, "numFmtId") ?? "0", n = Number(id), format = own.get(id);
-    return format !== undefined ? /[ymdhs]/i.test(format) && !/[#0]/.test(format.replace(/s+\.0+/gi, "")) : (n >= 14 && n <= 22) || (n >= 27 && n <= 36) || (n >= 45 && n <= 47) || (n >= 50 && n <= 58);
+    const id = attribute(a, "numFmtId") ?? "0";
+    return showsDay(Number(id), own.get(id));
   }) : [];
 }
 
 /** A day (and a time) kept as a number of days, as Excel does. */
-function dayText(days: number, from1904: boolean): string {
+export function dayText(days: number, from1904: boolean): string {
   const at = new Date(Math.round((days + (from1904 ? 1_462 : days < 60 ? 1 : 0) - 25_569) * 86_400) * 1000);
   if (Number.isNaN(at.getTime())) return String(days);
   const iso = at.toISOString();
@@ -58,7 +63,10 @@ function dayText(days: number, from1904: boolean): string {
 }
 /** "AB12" as a column's place, from 0. */
 const columnOf = (ref: string): number => [.../^[A-Z]{1,3}/.exec(ref)?.[0] ?? ""].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1;
-const quoted = (text: string): string => (/[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text);
+export const quoted = (text: string): string => (/[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text);
+
+/** A number without what counting in halves leaves behind it (45.10 kept as 45.099999999999994). */
+export const plainly = (n: number): string => String(Math.round(n * 1e6) / 1e6);
 
 export type SheetRead = { ok: true; text: string } | { ok: false; why: "locked" | "no-sheet" };
 
@@ -87,7 +95,7 @@ export function sheetText(bytes: Uint8Array): SheetRead {
         while (cells.length < column) cells.push("");
         const n = Number(raw);
         cells[column] = kind === "s" ? strings[n] ?? "" : kind === "inlineStr" ? wordsOf(inside) : kind !== "n" || raw === "" || !Number.isFinite(n) ? raw
-          : days[Number(attribute(a, "s") ?? 0)] ? dayText(n, from1904) : String(Math.round(n * 1e6) / 1e6);
+          : days[Number(attribute(a, "s") ?? 0)] ? dayText(n, from1904) : plainly(n);
       }
       rows.push(cells.map(quoted).join(","));
     }

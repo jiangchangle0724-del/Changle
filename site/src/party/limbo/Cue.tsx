@@ -123,6 +123,7 @@ let compass = false;
  * on it waits for the phone to leave that chest first (unless it's the `same` player again: somebody
  * practising alone). `can` is false on a phone that can't tell. `on`, `off` and `taken` go up each time
  * it goes onto a chest, comes off again before the lean, and is taken off the last player's after it.
+ * `again()`: wherever it is now, it has to be read and put on a chest once more.
  */
 export function useChest(on: boolean, stage: "ready" | "count" | "play" | "done", turn: number, same = false) {
   const [st, setSt] = useState({ can: compass, k: 0, on: 0, off: 0, taken: 0 });
@@ -172,5 +173,9 @@ export function useChest(on: boolean, stage: "ready" | "count" | "play" | "done"
     window.addEventListener("deviceorientation", read);
     return () => window.removeEventListener("deviceorientation", read);
   }, [on]);
-  return st;
+  const again = useRef(() => {
+    hand.current.again();
+    setSt((s) => ({ ...s, k: 0 }));
+  }).current;
+  return { ...st, again };
 }

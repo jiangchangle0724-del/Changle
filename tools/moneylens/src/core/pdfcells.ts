@@ -3,7 +3,7 @@
  * of names over a table. How they make a statement is pdfstatement.ts; how a row set over several lines is put on one,
  * pdfrows.ts.
  */
-import { dayNumber, parseDay, type DateStyle, type Day } from "./dates";
+import { WEEKDAY, dayNumber, parseDay, type DateStyle, type Day } from "./dates";
 import { parseAmount } from "./money";
 import type { PdfLine, PdfRun } from "./pdftext";
 import { tidy } from "./text";
@@ -17,8 +17,11 @@ const CELL_GAP = 0.7;
 /** The least a space is of the type's height: a quarter in the narrowest of the usual fonts, a hair less as it is measured. */
 const SPACE = 0.2;
 
+/** A Chinese character printed as the radical it is made of, which some files name instead ("⽀" for 支): those whose own name does not say so, each before its character. */
+const RADICALS = "⼾户⺒巳⺝月⺟母⺠民⺩王⺫目⺬示⺮竹⺶羊⻁虎⻄西⻅见⻆角⻉贝⻋车⻑長⻓长⻔门⻗雨⻘青⻙韦⻚页⻛风⻜飞⻝食⻢马⻣骨⻤鬼⻥鱼⻦鸟⻧卤⻨麦⻩黄⻪黾⻬齐⻮齿⻰龙⻱龜⻳龟";
+const asWritten = (radical: string): string => { const at = RADICALS.indexOf(radical); return at < 0 ? radical.normalize("NFKC") : RADICALS[at + 1]!; };
 /** Print has many dashes ("–$200.00", "Dec 1 — Dec 31") and letters set as one ("ﬁ"): read as the plain ones. */
-export const typed = (text: string): string => text.replace(/[\u2010-\u2015\u2212\ufe58\ufe63\uff0d]/g, "-").replace(/[\ufb00-\ufb06]/g, (joined) => joined.normalize("NFKC"));
+export const typed = (text: string): string => text.replace(/[\u2010-\u2015\u2212\ufe58\ufe63\uff0d]/g, "-").replace(/[\ufb00-\ufb06]/g, (joined) => joined.normalize("NFKC")).replace(/[\u2e80-\u2fdf]/g, asWritten);
 
 export function cellsOf(line: Pick<PdfLine, "runs">, gap = CELL_GAP): Cell[] {
   const cells: (Cell & { runs: PdfRun[] })[] = [];
@@ -66,13 +69,18 @@ export type Money = { value: number; minus: boolean; way: "CR" | "DR" | null };
 export function endAmount(words: readonly string[], currency: string, decimal: "." | ","): { money: Money; used: number } | null {
   let at = words.length - 1;
   let way: Money["way"] = null;
+  // (a mark that sends to a note under the table, and the statement's own currency, after the number: "45.10 *", "45.10 CAD")
+  while (at > 0 && (/^[*†‡§^]+$/.test(words[at]!) || isOwn(words[at]!, currency)) && /\d[.,]\d\d\W*$/.test(words[at - 1]!)) at--;
   const marked = /^(cr|dr|od)\.?$/i.exec(words[at] ?? "");
   if (marked && at > 0) {
     way = marked[1]!.toLowerCase() === "cr" ? "CR" : "DR";
     at--;
   }
-  let text = words[at];
+  let text = words[at]?.replace(/(\d\)?)[*†‡§^]+$/, "$1").replace(/^[<[](.*\d)[>\]]$/, "($1)");
   if (text === undefined) return null;
+  // (a minus set apart after the number: "45.10 -")
+  if (/^[-−]$/.test(text) && at > 0 && /\d[.,]\d\d$/.test(words[at - 1]!)) text = `${words[--at]}-`;
+  if (decimal === ".") text = text.replace(/(\d)['’](?=\d{3})/g, "$1,");
   // a currency sign set apart, after the number ("83,58 $")
   if (text === "$" && at > 0) text = `${words[--at]} $`;
   // "CR" written against the number: "73.45CR"
@@ -85,18 +93,26 @@ export function endAmount(words: readonly string[], currency: string, decimal: "
   // thousands set apart by spaces, where a comma is the decimal sign: "1 234,56"
   if (decimal === ",") while (at > 0 && /^[-+($]*\d{1,3}$/.test(words[at - 1]!) && /^\d{3}(?!\d)/.test(text)) text = `${words[--at]} ${text}`;
   // a sign or a currency sign set apart, before the number: "$ 83.58", "- 83.58"
-  if (at > 0 && /^(?:[-+−(]?[A-Z]{0,3}\$|[-+−])$/.test(words[at - 1]!)) text = `${words[--at]}${text}`;
+  // (or both: "- $ 83.58")
+  for (let n = 0; n < 2 && at > 0 && /^(?:[-+−(]?[A-Z]{0,3}\$|[-+−])$/.test(words[at - 1]!) && !/^[-+−(]/.test(text); n++) text = `${words[--at]}${text}`;
   const value = parseAmount(text, currency, { decimal });
   if (value === null) return null;
   return { money: { value: Math.abs(value), minus: value < 0, way }, used: words.length - at };
 }
 
+/** Is this word the statement's own currency? */
+const isOwn = (word: string, currency: string): boolean => { const said = word.toUpperCase(); return said === currency || (currency === "CAD" && said === "CDN"); };
+
 /** A cell that is one amount and nothing else. */
 export function amountOf(cell: Cell, currency: string, decimal: "." | ","): Money | null {
-  // ("= $3,664.79", under a sum)
-  const words = cell.text.replace(/^=\s*/, "").split(" ");
+  // ("= $3,664.79", under a sum; "CR 45.10"; "CAD 45.10")
+  let words = cell.text.replace(/^=\s*/, "").split(" "), way: Money["way"] = null;
+  for (let first = words[0]!; words.length > 1 && (isOwn(first, currency) || (!way && /^[cd]r\.?$/i.test(first))); first = words[0]!) {
+    if (!isOwn(first, currency)) way = /^c/i.test(first) ? "CR" : "DR";
+    words = words.slice(1);
+  }
   const got = endAmount(words, currency, decimal);
-  return got && got.used === words.length ? got.money : null;
+  return got && got.used === words.length ? { ...got.money, way: got.money.way ?? way } : null;
 }
 
 export type NumberRole = "amount" | "out" | "in" | "balance";
@@ -125,15 +141,23 @@ export function balanceOf(money: Money, credit: boolean): number {
 export type Written = { raw: string; full: boolean; numbers: boolean };
 
 export const WORD = "[A-Za-z\\u00C0-\\u017F]{3,9}";
-export const DATE_FORMS: readonly { form: RegExp; full: boolean; numbers: boolean }[] = [
+const YEAR = "(?:19|20)\\d\\d", NTH = "(?:1er|\\d{1,2})", NO_LETTER = "(?![A-Za-z\\u00C0-\\u017F])";
+/** `apart`: two numbers with little between them, which can be anything's ("24 07", "7-11"): a line's second day only where its first is written so too. */
+export const DATE_FORMS: readonly { form: RegExp; full: boolean; numbers: boolean; apart?: true }[] = [
   // (two days in columns so narrow that they touch are two: "2026-11-032026-11-04")
   { form: /^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}(?:(?!\d)|(?=\d{4}[-/.]\d\d[-/.]\d\d(?!\d)))/, full: true, numbers: true },
   { form: /^\d{1,2}[-/.]\d{1,2}[-/.](?:\d{4}|\d{2})(?:(?!\d)|(?=\d\d[-/.]\d\d[-/.]\d{4}(?!\d)))/, full: true, numbers: true },
-  { form: new RegExp(`^${WORD}\\.? ?\\d{1,2},? \\d{4}(?!\\d)`), full: true, numbers: false },
-  { form: new RegExp(`^(?:1er|\\d{1,2})[ -]${WORD}\\.?,?[ -]\\d{4}(?!\\d)`), full: true, numbers: false },
-  { form: new RegExp(`^${WORD}\\.? ?\\d{1,2}(?![\\d/]|[.,]\\d)`), full: false, numbers: false },
-  { form: new RegExp(`^(?:1er|\\d{1,2})[ -]${WORD}\\.?(?![A-Za-z\\u00C0-\\u017F])`), full: false, numbers: false },
+  // ("20261205", "2026 12 05", "05 12 2026")
+  { form: new RegExp(`^${YEAR}(?:[01]\\d[0-3]\\d| [01]\\d [0-3]\\d)(?!\\d)`), full: true, numbers: true },
+  { form: new RegExp(`^\\d\\d \\d\\d ${YEAR}(?!\\d)`), full: true, numbers: true },
+  // ("Dec 5, 2026", "Dec-05-2026", "DEC 05/26"; "5 Dec 2026", "05DEC2026", "05-DEC-26", "05DEC26"; "2026 Dec 05")
+  { form: new RegExp(`^${WORD}\\.?[ -]?\\d{1,2}(?:(?:,? |-)\\d{4}|/\\d\\d)(?![\\d/])`), full: true, numbers: false },
+  { form: new RegExp(`^${NTH}[ -]?${WORD}\\.?(?:,?[ -]?\\d{4}|-?\\d\\d)(?!\\d)`), full: true, numbers: false },
+  { form: new RegExp(`^${YEAR}[ -]${WORD}\\.?[ -]\\d{1,2}(?!\\d)`), full: true, numbers: false },
+  { form: new RegExp(`^${WORD}\\.?[ -]?\\d{1,2}(?![\\d/]|[.,]\\d)`), full: false, numbers: false },
+  { form: new RegExp(`^${NTH}[ -]?${WORD}\\.?${NO_LETTER}`), full: false, numbers: false },
   { form: /^\d{1,2}\/\d{1,2}(?![\d/]|[.,]\d)/, full: false, numbers: true },
+  { form: /^(?:\d\d \d\d|\d{1,2}-\d{1,2})(?![\d/-]|[.,]\d)/, full: false, numbers: true, apart: true },
 ];
 
 /** Is this one real day, in some year and some order? (2000 has a 29th of February.) */
@@ -144,15 +168,16 @@ export const isDate = (written: Written): boolean => {
   return parseDay(whole, "MDY") !== null || parseDay(whole, "DMY") !== null;
 };
 
-/** The dates a text starts with, at most `most` of them, and what follows them. */
-export function leadingDates(text: string, most: number): { dates: Written[]; rest: string } {
+/** The dates a text starts with, at most `most` of them, and what follows them. `after`: the date that stands before the text. */
+export function leadingDates(text: string, most: number, after?: Written): { dates: Written[]; rest: string } {
   const dates: Written[] = [];
   let rest = text;
   while (dates.length < most) {
     let found: Written | null = null;
-    for (const { form, full, numbers } of DATE_FORMS) {
-      const m = form.exec(rest);
-      if (!m) continue;
+    const said = rest.replace(WEEKDAY, ""), before = dates[dates.length - 1] ?? after;
+    for (const { form, full, numbers, apart } of DATE_FORMS) {
+      const m = form.exec(said);
+      if (!m || (apart && before && !(form.exec(before.raw)?.[0] === before.raw && before.raw.includes("-") === m[0].includes("-")))) continue;
       const written = { raw: m[0], full, numbers };
       if (!isDate(written)) continue;
       found = written;
@@ -161,7 +186,7 @@ export function leadingDates(text: string, most: number): { dates: Written[]; re
     if (!found) break;
     dates.push(found);
     // (a comma after the day is the day's: its year may stand on the next line)
-    rest = rest.slice(found.raw.length).replace(/^,(?=\s|$)/, "").trimStart();
+    rest = said.slice(found.raw.length).replace(/^,(?=\s|$)/, "").trimStart();
   }
   return { dates, rest };
 }
@@ -193,11 +218,14 @@ export function dayOf(written: Written, style: DateStyle, end: Day | undefined):
   if (!end) return null;
   const year = Number(end.slice(0, 4));
   for (const y of [year, year - 1]) {
-    const day = written.numbers ? parseDay(`${written.raw}/${y}`, style) : parseDay(`${written.raw} ${y}`, "MDY");
+    const day = dayIn(written, style, y);
     if (day && dayNumber(day) <= dayNumber(end) + AFTER_END) return day;
   }
   return null;
 }
+
+/** The day a date without its year is in this one. */
+export const dayIn = ({ raw, numbers }: Written, style: DateStyle, year: number): Day | null => (numbers ? parseDay(`${raw}/${year}`, style) : parseDay(`${raw} ${year}`, "MDY"));
 
 // ---------------------------------------------------------------------------------------------
 // The row of column names
@@ -223,16 +251,20 @@ export type Columns = {
 /** What a card's two columns are called. "Payments" beside anything else can be money out. */
 const BOUGHT = /^(?:charges?|purchases?|achats?)\b/, PAID_IN = /^(?:your )?payments?\b|^paiements?\b/;
 
+/** One column for both ways, by a name that says both: "Debit/Credit", "Deposits & withdrawals". */
+const BOTH_WAYS = /\b(?:withdrawals?|debits?|retraits?)\b ?(?:\/|&|and|or|et|ou) ?(?:deposits?|credits?|depots?)\b|\b(?:deposits?|credits?|depots?)\b ?(?:\/|&|and|or|et|ou) ?(?:withdrawals?|debits?|retraits?)\b/;
 export const numberRole = (text: string): NumberRole | null =>
-  /withdraw|debit|deduct|retrait|sortie|(?:paid|funds|money) out|支出|借方/.test(text)
-    ? "out"
-    : /deposit|credit|\badded\b|depot|entree|(?:paid|funds|money) in\b|存入|收入|贷方/.test(text)
-      ? "in"
-      : /balance|solde|余额/.test(text)
-        ? "balance"
-        : /amount|montant|金额/.test(text)
-          ? "amount"
-          : null;
+  BOTH_WAYS.test(text)
+    ? "amount"
+    : /withdraw|debit|deduct|retrait|sortie|(?:paid|funds|money) out|支出|借方/.test(text)
+      ? "out"
+      : /deposit|credit|\badded\b|depot|entree|(?:paid|funds|money) in\b|存入|收入|贷方/.test(text)
+        ? "in"
+        : /balance|solde|余额/.test(text)
+          ? "balance"
+          : /amount|montant|金额/.test(text)
+            ? "amount"
+            : null;
 
 /** Does a cell have a letter in it, or the sign for a number? What has none stands under no name and is no name: a page's number, a mark in the margin. */
 export const lettered = (cell: Cell): boolean => /[\p{L}#]/u.test(cell.text);
@@ -285,8 +317,27 @@ export function namesApart(cell: Cell): Cell[] {
 const DAYS_PAIRED = /^trans(?:action)?\.?(?: date)? post(?:ed|ing)?\.?(?: date)?$|^post(?:ed|ing)?\.?(?: date)? trans(?:action)?\.?(?: date)?$/;
 const DESCRIBED = /description|detail|particular|transaction|activity|libelle|operation|说明|摘要|交易/;
 
-/** A row of column names: short cells, a date first, and a column of money to its right. `above` is the line over it, which may finish the names ("POSTING" over "DATE"). */
+/** What some tables call a column that most call otherwise: each is the whole of its name, and is any word where the usual ones make a table. */
+const OTHER_NAMES: readonly (readonly [RegExp, string])[] = [
+  [/^(?:posted|processed|day|when|jour)$/, "Date"],
+  [/^(?:dr|out|outgoing|spent|less|decreases?|subtractions?|money spent|(?:amount|taken|cash) out)$/, "Withdrawals"],
+  [/^(?:cr|in|incoming|received|receipts?|plus|increases?|additions?|money (?:added|received)|(?:amount|put|cash) in)$/, "Deposits"],
+  [/^(?:amt|value|sum|cad|usd|cdn|(?:c|us)?\$|\+ ?\/ ?-)$/, "Amount"], [/^bal$/, "Balance"],
+];
+
+/**
+ * A row of column names: short cells, a date first, and a column of money to its right. `above` is the line over it,
+ * which may finish the names ("POSTING" over "DATE"). By the names most tables have; and by the others some have, where
+ * those make a table and the usual ones none, or one with a column of money less.
+ */
 export function columnsOf(row: readonly Cell[], above: readonly Cell[]): Columns | null {
+  const usual = namedColumns(row, above), other = row.map((cell) => { const said = plain(cell.text).replace(/ ?\((?:\$|cad|usd|cdn)\)$|\.$/, ""), name = OTHER_NAMES.find(([form]) => form.test(said))?.[1]; return name ? { ...cell, text: name } : cell; });
+  if (other.every((cell, i) => cell === row[i])) return usual;
+  const named = namedColumns(other, above);
+  return named && (!usual || named.numbers.length > usual.numbers.length) ? named : usual;
+}
+
+function namedColumns(row: readonly Cell[], above: readonly Cell[]): Columns | null {
   const cells = row.flatMap(datesApart);
   if (cells.length < 3) return null;
   // (two days side by side can be named without the word: "Trans.  Post  Description  Amount")

@@ -99,7 +99,7 @@ test("the import's code touches no storage of the browser, no network of its own
     // (and what reads pictures, 24 December 2026: only its worker fetches, and only the three files the build wrote down)
     "web/app/ui/pictures.ts", "web/app/ui/Shots.tsx", "src/web/ocrload.ts", "src/ocr/reader.ts", "src/core/shots.ts",
     // (and what opens a zip, with its password)
-    "web/app/ui/Unzip.tsx", "src/core/zip.ts", "src/core/zippass.ts", "src/core/xlsx.ts", "src/core/walletfile.ts"]) assert.doesNotMatch(code(path), forbidden, path);
+    "web/app/ui/Unzip.tsx", "src/core/zip.ts", "src/core/zippass.ts", "src/core/xlsx.ts", "src/core/walletfile.ts", "src/core/walletpdf.ts"]) assert.doesNotMatch(code(path), forbidden, path);
   const ocr = code("web/app/ocr.ts");
   assert.deepEqual([ocr.match(/\bfetch\s*\([^)]*\)/g), ocr.match(/\[files\.[^\]]*\]/g)], [["fetch(url)"], ["[files.wasm, files.find, files.read]"]]);
   assert.doesNotMatch(ocr.replace("fetch(url)", ""), forbidden);
@@ -403,7 +403,7 @@ test("finding 3 (fixed: the readers run in a worker of the page's own, with a cl
   assert.ok(file.length <= 10 * 1024 * 1024);
   const screen = code("web/app/ui/Import.tsx") + code("web/app/ui/reading.ts");
   assert.doesNotMatch(screen, /\b(?:readFile|readPages|reread|readStatementFile|readCsvAs|readPdfStatement)\s*\(/);
-  assert.equal((screen.match(/readIn\(\{ op: "(?:file|pages|again)"/g) ?? []).length, 5);
+  assert.equal((screen.match(/readIn\(\{ op: "(?:file|pages|again)"/g) ?? []).length, 6);
   assert.match(code("src/web/readerload.ts"), /export const READ_MS = 30_000;/);
 });
 

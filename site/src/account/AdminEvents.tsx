@@ -44,6 +44,8 @@ const tools: Record<string, T> = {
   "prompts-who": { zh: "我从来没有 · 谁干的", en: "Never Have I Ever · Who Did It" },
   // (你画我猜's drawings that are sent as links: party/draw/friend/send.ts)
   "draw-friend": { zh: "画给朋友猜", en: "Draw for a friend" },
+  // (你画我猜 with everyone drawing at once: party/draw/pass)
+  "draw-pass": { zh: "传画", en: "Pass It On" },
   // (would you like an account? account/ThirdTime.tsx)
   third: { zh: "第三次来，问要不要注册", en: "Third visit: an account?" },
 };

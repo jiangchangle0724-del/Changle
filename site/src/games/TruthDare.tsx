@@ -48,7 +48,7 @@ import { hop, seatUnder, TruthTable, type SeatMoves } from "./TruthTable";
 import { WhisperCoin, WhisperNamed, WhisperNames, WhisperRead } from "./TruthWhisper";
 import { TruthRoom, useSpinMood, useTruthBed, type RoomMood } from "./TruthRoom";
 import { truthSfx } from "./truthSound";
-import { freshFirst, markMet, meant, meantSays, readOwn, readSeating, seatedTonight, writeOwn, writeSeating, type OwnCard, type Seating } from "./truthRules";
+import { asideOf, freshFirst, markMet, meant, meantSays, readOwn, readSeating, seatedTonight, writeOwn, writeSeating, type OwnCard, type Seating } from "./truthRules";
 import "./TruthDare.css";
 
 type Phase = "spin" | "choose" | "card";
@@ -662,6 +662,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const picture = phase === "card" ? cardNow() : null;
   /** 左边的人, 对面的人…: who that is */
   const whom = phase === "card" && kind !== "secret" && words && realSeats ? meant(words.zh, players, who?.id) : null;
+  const personOf = (p: (typeof players)[number]) => ({ id: p.id, name: p.name, color: colorOf(p.id), hat: p.h });
 
   // each moment's buttons, always at the bottom by the thumb (the main one on the right)
   const buttons =
@@ -964,7 +965,9 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
           heat={heat}
           who={who?.name ?? ""}
           // (whoever is up comes on first, beside the teacher)
-          people={[...players].sort((a, b) => Number(b.id === who?.id) - Number(a.id === who?.id)).map((p) => ({ id: p.id, name: p.name, color: colorOf(p.id), hat: p.h }))}
+          people={[...players].sort((a, b) => Number(b.id === who?.id) - Number(a.id === who?.id)).map(personOf)}
+          partner={whom?.who.length === 1 ? personOf(whom.who[0]) : undefined}
+          aside={words ? asideOf(words.zh) : undefined}
           sound={sound}
           seed={show?.at ?? 0}
           onOver={(how) => {
