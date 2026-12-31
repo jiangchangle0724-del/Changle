@@ -9,7 +9,8 @@ export const ME = 'visual-phone';
  * A table of four that goes by the real rules (src/shared/engine), for a phone or a TV of the tests: `does` is somebody at it
  * doing something on their own phone, `asked` what this one has asked for (that part isn't played: a test does it if it wants),
  * `says` what a big screen opened by the test tells the room, `heard` whether anything can be heard from it (and `mutes` what it has
- * said of that itself). `tv`: there is one at the table already; `big`: one comes or goes, or can't be heard yet.
+ * said of that itself). `tv`: there is one at the table already; `big`: one comes or goes, or can't be heard yet. `lay`: the game is
+ * at this point now, which would take a test many turns to get to.
  */
 export async function table(page: Page, CODE: string, { tv = false } = {}) {
   let seed = 7;
@@ -77,5 +78,9 @@ export async function table(page: Page, CODE: string, { tv = false } = {}) {
     room.setMute(!is);
     tell();
   };
-  return { does, asked, says, big, heard, mutes };
+  const lay = (part: object) => {
+    Object.assign(room.d.game!.s as object, part);
+    tell();
+  };
+  return { does, asked, says, big, heard, mutes, lay };
 }

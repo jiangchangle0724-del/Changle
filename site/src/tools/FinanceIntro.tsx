@@ -9,7 +9,7 @@ const DOES: readonly Point[] = [
   { icon: Coins, zhName: "现金和外币", enName: "Cash and other currencies", zh: "付了现金，几秒钟记一笔。人民币、美元按当天央行的汇率换成加元，合在一起算。", en: "Paid in cash? Write it down in seconds. Yuan and US dollars are turned into Canadian dollars at the central bank's rate for that day, and counted together." },
   { icon: Tags, zhName: "自动分类", enName: "Filed by itself", zh: "认得的商家自动分好。分错了改一次，以后同样的都照着分。", en: "Merchants it knows are filed for you. Correct one once, and the same ones follow from then on." },
   { icon: ChartPie, zhName: "一眼看清", enName: "Clear at a glance", zh: "这个月花了多少、还能花多少、钱去了哪、哪些每个月都在扣、接下来哪天进账哪天扣钱。", en: "What this month came to, what is left to spend, where it went, what is charged every month, and which days pay comes in and bills go out." },
-  { icon: MessageCircleQuestion, zhName: "直接问", enName: "Just ask", zh: "「上个月外食花了多少」「房租什么时候扣」，中文英文都行，在你自己的手机上算。", en: "\"How much did I spend on dining last month\", \"when is rent due\". In English or Chinese, worked out on your own phone." },
+  { icon: MessageCircleQuestion, zhName: "直接问", enName: "Just ask", zh: "「上个月外食花了多少」「房租什么时候扣」，中文英文都行，在你自己的设备上算。", en: "\"How much did I spend on dining last month\", \"when is rent due\". In English or Chinese, worked out on your own device." },
   { icon: Target, zhName: "预算和目标", enName: "Budgets and goals", zh: "每类每月花多少、一个账户存到多少，走到哪一步一眼看到。", en: "How much for each category a month, how much for an account to reach, and how far along each one is." },
   { icon: Download, zhName: "账是你的", enName: "The records are yours", zh: "随时导出成表格，也随时能全部清空。", en: "Export them to a spreadsheet, or erase them all, at any time." },
 ];

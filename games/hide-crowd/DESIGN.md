@@ -27,14 +27,14 @@ It is one of changle.ca's games, so it wears two looks, one inside the other:
 
 | Screen | What it shows |
 | --- | --- |
-| Phone, lobby | Either way up (a guest scans the code with the phone upright and is in at once); sideways, who's in on the left, where to hide on the right. The table's code, and how to open the big screen or how many watch; the eight places at the table (`ui/Seats.tsx`), each player's 团子 with their name, yours glad and with a swap on it (a tap changes its flavour), and in the first empty place a plus, 叫人来 (Asking someone in, below); the whole-match and penalty switches (the host's; lines for everyone else); on an iPhone in Safari, a line about playing full screen; the four places as pictures (`ArenaVote`: the 团子 of whoever picked each stand on it); how to play in three little films (`ui/Frames.tsx`). Start under the thumb (the host; one short, it reads 还差 1 人，叫人来 and opens the same sheet) or "waiting for the host". With a big screen up, a stick and a fist either side of it (`ui/WarmPad.tsx`): you're already in the crowd there (Warming up, below). |
+| Phone, lobby | Either way up (a guest scans the code with the phone upright and is in at once); sideways, who's in on the left, where to hide on the right. The table's code, and how to open the big screen or how many watch; the places at the table (`ui/Seats.tsx`: eight, and from then on one more than there are people), each player's 团子 with their name, yours glad and with a swap on it (a tap changes its flavour), and in the first empty place a plus, 叫人来 (Asking someone in, below); the whole-match and penalty switches (the host's; lines for everyone else); on an iPhone in Safari, a line about playing full screen; the four places as pictures (`ArenaVote`: the 团子 of whoever picked each stand on it); how to play in three little films (`ui/Frames.tsx`). Start under the thumb (the host; one short, it reads 还差 1 人，叫人来 and opens the same sheet) or "waiting for the host". With a big screen up, a stick and a fist either side of it (`ui/WarmPad.tsx`): you're already in the crowd there (Warming up, below). |
 | Phone, a round | Sideways, the only way it's played: the arena fills the screen. Along the top everyone's 团子 with their points (`ui/Heads.tsx`: you first, or in a knockout in their order with the cut as a line; the leader crowned; a face glad after a tag, dizzy after being spotted, asleep while its phone is away; a point flies up into the chip it goes to), the clock with what the round's played to under it, the menu and full screen. The stick under the left thumb, Punch (big, the gel, a ring round it when it would reach someone), Blend in and Distract under the right (`ui/Controls.tsx`). The foot of the screen, between the thumbs, is the one place the game talks to you: the crowd's order as a moment comes (停下，看海 · 渡轮鸣笛了, a line running out with it, `ui/Order.tsx`), how you did once it's over (跟上了, or 大家都停着，就你在动), a word about you (打到路人了，愣一下), the side quest's four spots while you're at one, a first round's tip; a second one stands on the first. Over the crowd, high up, only the calls: who got whom. Your own body has your 团子 over it (below). |
 | Phone, upright in a round | The same picture, lying on its side in the page (below, "Held upright"), and for three seconds a word over it: 手机横过来拿, with a phone turning. A phone that turns its page by itself is then as if it had been held sideways all along. |
 | Phone, the full-screen guide (an iPhone in Safari) | Safari on an iPhone can't make a page full screen (an iPad's can: there the full-screen button does it), so the game shows the two ways round it (`ui/HomeScreen.tsx`): quickest, Safari's page menu (the three lines at the left of the address bar, aA or ··· on older iOS) and Hide Toolbar, which leaves a sliver of address and gives the game the rest; all of the screen, changle.ca on the Home Screen. A little iPhone acts out the four taps to the Home Screen (Share, Add to Home Screen, Open as Web App and Add, the Home Screen with the new icon), two and a half seconds each, and the step it's on lights up beside it; with reduced motion it holds the first scene. It opens from the lobby's line, the menu and the full-screen button (until 2026-12-21 it opened by itself over an iPhone's first lobby, before its owner had seen what they'd come to). Inside WeChat or another app's browser, a first step says to open the page in Safari. Added from the game, the Home Screen gets changle.ca itself (the site's manifest, icon and name 开席), never the room. |
 | Phone, a round in Safari's bars (an iPhone) | When Safari's toolbar and tab bar take part of the screen (held sideways, the page is over 60 points shorter than the screen), a line under the top bar (in 木头人 at the foot, between the thumbs: the big dumpling's face is up there) shows the page menu's icon and says to choose Hide Toolbar, with More ways (the guide) and a close button. It comes once the round's count is over, and goes when the bars do, after 15 s, or for good when closed (Steve, 2026-11-12, from an iPhone in Safari). |
 | Phone, joined mid-round | The arena and the scores, and "you're watching this round, you're in the next one". |
 | Phone, end of a round | The last blow lands in slow motion; when someone won, the crowd makes a ring round them and dances while the camera comes round to their face (4.3 s in all; 1.4 s without a winner). Then the penalty stamp (when the host has penalties on: whoever takes it as their 团子, dizzy and swaying, the word, how much), then the result **over** the party, which goes on beside it: who won, big, over the picture, with whom you spotted and who spotted you as 团子; and one card, best first, a face, the round's title (火眼金睛 Eagle Eye, 隐身大师 Ghost, …) beside the name it belongs to, tags as pips, how often spotted (and the match's points). It plays in quickly; a tap shows it all at once. Under it the host's next round, the button saying where it goes (下一场 · 列治文夜市), 换个场地, and the poster; for the others "waiting for the host" and the poster. Sideways the card stands on the right and the winner dances on the left; upright the card is at the foot and the winner over it. |
-| Big screen, lobby | A 1920 x 1080 stage over a game being played: four computer players hide in the places behind it, round after round (Steve, 2026-12-02: bold; `openDemo` in `practice.ts`, 45-second rounds run in the page, silent; none with reduced motion). Since 2026-12-21 each place stands there as its own title picture (`titleShot` in `ui/cinema.ts`): the camera low by the crowd, drifting, what's behind the place in sight, from sunset into the night; the middle of the place shows between the title and the code to scan, the crowd between the title and the players. The title, how to play in three little films, one line on what the round's played to and what the last one takes; the QR code, big, with the table's code under it; along the bottom the eight places at the table, the four arenas with who picked each, "waiting for the host" and "click for sound" until someone has clicked (a browser plays nothing before). Once someone's in, the crowd behind it is theirs to warm up in (below): while anyone plays, the title steps back into its corner, the films and the goal wait, and the floor has the middle of the screen. |
+| Big screen, lobby | A 1920 x 1080 stage over a game being played: four computer players hide in the places behind it, round after round (Steve, 2026-12-02: bold; `openDemo` in `practice.ts`, 45-second rounds run in the page, silent; none with reduced motion). Since 2026-12-21 each place stands there as its own title picture (`titleShot` in `ui/cinema.ts`): the camera low by the crowd, drifting, what's behind the place in sight, from sunset into the night; the middle of the place shows between the title and the code to scan, the crowd between the title and the players. The title, how to play in three little films, one line on what the round's played to and what the last one takes; the QR code, big, with the table's code under it; along the bottom the places at the table, the four arenas with who picked each, "waiting for the host" and "click for sound" until someone has clicked (a browser plays nothing before). Once someone's in, the crowd behind it is theirs to warm up in (below): while anyone plays, the title steps back into its corner, the films and the goal wait, and the floor has the middle of the screen. |
 | Big screen, a round | The arena at the screen's own size, and over it: the clock in the middle of the top with what the round's played to, the players either side of it (their 团子, big, names, a pip a point); along the bottom the crowd's moment, or "nobody is marked" for a round's first eight seconds; in a knockout, the tricksters in the corner with the punches each has drawn. In the drill, the stage's count big over the back of the crowd; a player's distraction turns the camera towards the swing for a moment. The announcer's calls, big, high over the crowd (see "The announcer"). |
 | Big screen, end of a round | The last blow in slow motion, the ring round the winner with the word 胜利 / VICTORY over it, the crowd's cheer and a dance tune, the round's best moment again, the penalty stamp for seven seconds, then the results over the party the way a phone has them: who won on the left over the winner dancing, the card on the right, what's next under it (but nothing about who spotted whom). |
 | Phone, the menu (⋯) | Language, sound, music, reduced motion, full screen (on an iPhone: the full-screen guide instead), this device as the big screen, where the art comes from, the way back to the table (in a round too; the host's asks first, since it takes everyone back), and the rules. |
@@ -52,10 +52,12 @@ and 1280 x 720.
 Steve, 2026-12-21: 「设计美观，触摸交互，用户体验，是否使用简单轻松易懂」. Until then a player was a name and
 the gel, the same green for everyone: on the big screen you couldn't tell whose point it was, on a phone
 you hunted for a small green 你 after every fall, and the calls were three lines of text. Now each player
-is one of eight 团子 (`src/client/dango.ts` has the drawing, the site's mascot 骰子团子's cousins: an
+is one of fifteen 团子 (`src/client/dango.ts` has the drawing, the site's mascot 骰子团子's cousins: an
 original, drawn in code), and it's the same one everywhere:
 
-* **A colour and a flavour**: 草莓, 汽水, 芒果, 抹茶, 香芋, 橘子, 椰蓉, 巧克力 (`--seat-0` to `--seat-7`), given
+* **A colour and a flavour**: 草莓, 汽水, 芒果, 抹茶, 香芋, 橘子, 椰蓉, 巧克力 (`--seat-0` to `--seat-7`), and for more
+  than eight people 蓝莓, 山楂, 薄荷, 毛豆, 黄豆粉, 薰衣草, 芝麻 (`--seat-8` to `--seat-14`), whose foreheads show a
+  die's two instead of its one: no two are told apart by colour alone. Each is given
   by the room as you sit down (`Member.seat`), kept while you're in it, never two alike. In the lobby a
   tap on your own takes the next free one.
 * **A face** for what's happening: calm, glad, dizzy, fierce, sly, asleep. In the lobby, along the top of
@@ -773,6 +775,9 @@ someone who made one mistake. What does is a fist that's no use for a while, and
   says who is dizzy (`z`), never whose fist is sore.
 * **With the hot dumpling in hand** there's the dizziness and no sore fist: its fuse is price enough, and they have
   to be rid of it. **In the lobby's warm-up** a short daze, as before: that's for fooling about.
+* **With six or more hunting it's four, eight, twelve and sixteen seconds** in a row, remembered for forty
+  (`SORE_CROWDED`, 2026-12-30): in a full crowd there's always somebody close by, and the ones who are dizzy get
+  hit. One masher among eight comes first in 17% of rounds then (by luck alone 13), two among eight in 28 (25).
 * The computers pay it too. The levels were measured again (sixteen tries each, forty for the last): on the whole
   they are as hard as they were (a beginner gets through 70% as before, someone with the idea 79%, a good player
   79%), but the last one, the gauntlet against seven sharp ones, is a last one now: a beginner gets through 55%,
@@ -895,7 +900,7 @@ not enough to play; perhaps a knockout challenge, or more ways to play. So a roo
 is everything above, three others, or 淘汰挑战赛, which goes through all of them. The rules are `engine/modes.ts`;
 a round of one opens on a card (`ModeCard`, `CARD_MS`, 4.6 s before the count): its little film, its name, what it
 is in two sentences, how it's won. A computer takes any empty place (`room/computers.ts`: three levels, named after
-the flavours), so all of it can be played alone, with a friend, or by eight.
+the flavours), so all of it can be played alone, with a friend, or by eight (more than eight: the next section).
 
 * **烫手团子 Hot Dumpling.** A burning 团子 lands on someone; its fuse (18 to 26 s) runs for everyone to see, whose
   hands it's in is said by name, and which body that is only on their own phone. They feel where the nearest player
@@ -916,7 +921,11 @@ the flavours), so all of it can be played alone, with a friend, or by eight.
 * **淘汰挑战赛 The Gauntlet** (`room/gauntlet.ts`): eight in it, whoever is missing played by computers; five stages,
   8 → 6 → 4 → 3 → 2 → 1, each another way to play in another place, all four coming up, never one twice running;
   about ten minutes. The road is a row of marks on the card and the results (`Road`). The evening falls over the five
-  stages (`clockOf`). The next stage starts by itself 16 s after a stage ends, or when the host says.
+  stages (`clockOf`). The next stage starts by itself 16 s after a stage ends (20 with a big screen up:
+  `NEXT_STAGE_TV_MS`), or when the host says. Between two stages the big screen's replay is only what's right round
+  the blow and its penalty stands 4.5 s, not 7: with both at full length the next stage began before the results
+  ever came up (found 2026-12-30, `tests/replay.test.ts`). Every countdown counts from when the room said it, not
+  from when the results came up.
 * **复活 A comeback** (`comebacks`): the first time one of the people doesn't make it through, they stay in, in the
   place of the last computer that did. A first evening against computers used to be able to end in its first stage.
   The card says whether yours is still there. Not in the final, and not once only people are left.
@@ -928,6 +937,42 @@ the flavours), so all of it can be played alone, with a friend, or by eight.
   the list of every field a view may have in `tests/stress/checks.ts`).
 * **On the floor** (`ui/modeFx.ts`): the ring of fire, the burning 团子, the burst, the crown and its glint, the big
   dumpling, the two lines, the bubbles. Without WebGL, plain marks (`ui/ModeFlat.tsx`).
+
+## A whole table: up to fifteen (2026-12-30)
+
+On Christmas night there were fifteen people at Steve's table and a television, and this game wasn't played once: it
+took eight, and the table's menu leaves out what not everyone can play. Now everyone at the table is in it, all the
+time (`MAX_PLAYERS` 15), without the round itself getting any bigger.
+
+* **Eight hunt at a time** (`FIELD`), everyone else is a trickster in the crowd, and the next round's eight are
+  whoever has waited longest (`Room.field`). Measured with make-believe people: with all fifteen hunting at once,
+  walking up to whoever is nearest and hitting them wins 93% of rounds, and a round is over in 22 seconds. With eight
+  hunting and seven tricking a brawl lasts about 134 s, the hot dumpling 204, the crown 160, and one who hits whoever
+  is nearest comes first in 15% of rounds (13 by luck).
+* **The floor holds 26 bodies at the most** (`FLOOR_FULL`): eight hunters, seven tricksters and eleven passers-by.
+* **木头人 takes them all** (`fieldFor`): nobody has to be told from anybody there. About 90 s.
+* **淘汰挑战赛 starts with it** when they're more than eight: everyone walks across twice, the first eight home go on
+  (15 → 8 → 6 → 4 → 2 → 1), then four more stages. 8 to 11 minutes, as before.
+* **The way back** (`wildCard`): in a stage four or more go through from, the last place is for the trickster who
+  drew the most punches; with none drawn it's whoever's it would have been. So the seven who went out in the first
+  two minutes have something to play for: it happens in about half the stages that allow it. The bar's line
+  (前 N 名晋级) says one fewer as soon as a trickster has it (`cutNow`), the trickster's phone says 复活名额是你的！, the
+  big screen has them in the light, the results put them in the last place over the line (复活, 骗到 2 拳), and whoever
+  it would have been is 被顶掉.
+* **One way to play by itself**: 混战 with the whole-match switch on is all four places instead of a knockout, so
+  everyone hunts about twice; a tag is a point and so is a punch a trickster draws, and everyone stands in the one
+  table. Between rounds a phone says 下一场你上场 or 下一场你当捣蛋鬼，再下一场上场; the big screen names the next eight;
+  the lobby says 捣蛋鬼 under whoever begins as one.
+* **A time across is walked** (木头人): whoever reaches the far line runs on off the floor and in again at the near
+  side (`goRound`), and whoever's sent back walks back. They used to swap bodies with a passer-by at the start, and
+  with nobody standing there the next time across counted as they stood: 11% of them with eight people, 29% with
+  fifteen (`NOT_YET`; now none). The levels that walk are as hard as they were.
+* **On screen**: more than eight in the lobby stand five to a row (eight on the big screen, whose warm-up floor
+  makes room for the second row); walking across, the top bar is a face each with how far they've got under it, and
+  on the big screen the eight who'd go on stand left of the clock, the others right; results of more than eight rows
+  scroll on a phone and stand closer on the big screen, all in sight; the poster has three columns.
+* **What it costs**: a frame is 5 KB before it's compressed (4 with eight people), twenty a second to each of sixteen
+  screens; the room's step and its sixteen frames take about a millisecond.
 
 ## Levels: 闯关 (2026-12-22)
 
@@ -1063,11 +1108,11 @@ Legendary for the count, and Final Round, Qualified, Eliminated, Champion and Ov
 knockout), fetched once the sound is unlocked, which the first touch in the lobby does (`useSoundReady`
 in `Room.tsx`: before 2026-12-10 only a touch during a round did, so its opening whistle was often
 missed and the first calls came before their lines; `loadVoices`, `say`; a line whose fetch failed is
-asked for again with the next call). The big screen says every call; a phone says the calls about
-it (its tags, or a tag on it), or every call when the room has no big screen that can be heard: a
-big screen tells the room once its sound is unlocked and on (`ears`, the view's `speakers`), so
-beside one nobody has clicked, or a muted one, the phones are the announcer. Until the files have
-loaded, the synthesised stab plays instead. An iPhone leaves the sound "interrupted" after a call,
+asked for again with the next call). The big screen says every call, and with one in the room the
+phones make no sound at all, they buzz (Steve, 2026-12-26: one room, one loudspeaker; `setElsewhere`);
+with none, every phone says every call. A big screen tells the room once its sound is unlocked and on
+(`ears`, the view's `speakers`): until then the host's phone says 大屏还没有声音：去点一下大屏. Until the files
+have loaded, the synthesised stab plays instead. An iPhone leaves the sound "interrupted" after a call,
 the lock screen or a moment in another app: the next touch brings it back (`unlockAudio` resumes
 whatever isn't running, not only what is suspended).
 
@@ -1370,7 +1415,7 @@ trademark, and keep it within the budgets. Look at it in the real crowd on a pho
 ## What a design change has to keep
 
 1. **Nothing marks a player** on the big screen or in any phone's data (above).
-2. **A round is played sideways** (844 x 390, and 667 x 375 with eight players): nothing scrolls
+2. **A round is played sideways** (844 x 390, 667 x 375 with eight players, 568 x 320 with a whole table): nothing scrolls
    sideways, every button is at least 44 px, the penalty stamp fits; held upright, the picture lies on
    its side in the page and is the same one; the lobby and the results read either way up; nothing lies under an
    iPhone's island, with Safari's bars open too (`tests/e2e/phone.spec.ts`, `turned.spec.ts`, `island.spec.ts`).

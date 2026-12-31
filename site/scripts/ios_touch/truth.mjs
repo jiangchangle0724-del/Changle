@@ -6,7 +6,7 @@
  * landing be heard, does a thrown card go where it was thrown, is every button and word on the screen.
  */
 const main = ".td-dock .ui-button";
-const words = `(document.querySelector(".td-cardbox .prompt-text")?.innerText ?? "").replace(/\\u200b/g, "")`;
+const words = `(document.querySelector(".td-cardbox .prompt-text")?.innerText ?? "").replace(/[\\u200b\\u2060]/g, "")`;
 const names = `[...document.querySelectorAll(".td-seat-name")].map((e) => e.textContent)`;
 /** whose seat the mouth points at, and how many degrees beside them */
 const points = `(() => {

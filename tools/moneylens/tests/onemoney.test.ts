@@ -2,7 +2,8 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { balancesOn, netWorth } from "../src/app/balances";
-import { budgetsOf, removeBudget, setBudget } from "../src/app/budgets";
+import { budgetsOf } from "../src/app/budgets";
+import { removeBudget, setBudget } from "../src/app/budgetset";
 import { homeOf } from "../src/app/home";
 import { accounts, BOOK, groupOf, txns } from "../src/app/ledger";
 import { mixOf } from "../src/app/mix";

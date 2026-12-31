@@ -1,6 +1,7 @@
 // The result as a picture to send to friends (分享战报), on the board every poster has (posterBoard.ts): the winner
 // dancing in the middle of the crowd, photographed in the arena that moment (ui/snapshot.ts), who won,
 // everyone's points and titles with their 团子, and a code that leads to the game.
+import { FIELD, MAX_PLAYERS } from "../engine";
 import type { RoomView } from "../room/protocol";
 import { dangoPaint, hatOf, paintDango } from "./dango";
 import { other, t } from "./i18n";
@@ -42,7 +43,7 @@ export async function makePoster(view: RoomView): Promise<File> {
   const [picture, board] = await Promise.all([photo(W, PHOTO), blankBoard()]);
   const { context, token, display, text, veil } = board;
   const [night, moon, gel, body] = ["color-bg", "color-text", "gel", "font-text"].map(token);
-  const players = everyone(view).slice(0, 8);
+  const players = everyone(view).slice(0, MAX_PLAYERS);
   const star = players[0];
   if (picture) {
     context.drawImage(picture, 0, 0, W, PHOTO);
@@ -71,10 +72,11 @@ export async function makePoster(view: RoomView): Promise<File> {
   const played = view.result?.knockout?.table || view.result?.knockout?.nextMode ? "gauntlet" : view.result?.mode ?? "classic";
   if (played !== "classic") text(t(PLAY_NAME[played]), 64, PHOTO - 152, 46, gel, 700, display);
 
-  // everyone: one column for a small table, two for a big one
+  // everyone: one column for a small table, two for a big one, three (and no titles) for more than eight
   const awards = new Map(resultAwards(view).map((award) => [award.seat, award]));
   const quest = view.result?.knockout?.done || view.result?.match?.done ? null : view.game?.arena ?? null;
-  const columns = players.length > 4 ? 2 : 1;
+  const dense = players.length > FIELD;
+  const columns = dense ? 3 : players.length > 4 ? 2 : 1;
   const rows = Math.ceil(players.length / columns);
   const top = PHOTO + 14;
   const step = Math.min(rows < 4 ? 82 : 66, 250 / rows);
@@ -92,10 +94,10 @@ export async function makePoster(view: RoomView): Promise<File> {
     paintDango(context, x + 28, y + 2, Math.min(50, step - 10), index === 0 ? "happy" : "calm", dangoPaint(player.seat, index === 0 ? night : undefined), false, hatOf(player.seat));
     // (a number is big; how far they got is said in smaller letters)
     const long = [...player.value].length > 4;
-    text(player.value, x + wide, y, long ? 28 : 40, index === 0 ? night : gel, long ? 170 : 110, display, "right");
-    const award = awards.get(player.seat);
-    const named = columns === 1 ? 360 : award ? 190 : long ? 200 : 300;
-    text(player.name, x + 68, y, 36, ink, named);
+    const said = text(player.value, x + wide, y, dense ? (long ? 22 : 30) : long ? 28 : 40, index === 0 ? night : gel, dense ? 110 : long ? 170 : 110, display, "right");
+    const award = dense ? undefined : awards.get(player.seat);
+    const named = dense ? wide - 54 - said - 14 : columns === 1 ? 360 : award ? 190 : long ? 200 : 300;
+    text(player.name, x + (dense ? 54 : 68), y, dense ? 28 : 36, ink, named);
     if (award) {
       context.font = `800 36px ${body}`;
       const after = x + 68 + Math.min(named, context.measureText(player.name).width) + 18;

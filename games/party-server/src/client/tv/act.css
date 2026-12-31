@@ -81,6 +81,12 @@
     transform: translate(-50%, 5px);
   }
 }
+/* (an iPad that is the TV, or a Mac's Safari: asked for in the TV's own way, and clear of the song's name) */
+.act:not(.solo) body[data-step="title"] .ask {
+  left: auto;
+  right: var(--edge);
+  margin: 0;
+}
 /* (the move's card makes room for it) */
 .act.solo body.is-tap .card,
 .act.solo body.is-tap .now {
@@ -205,11 +211,23 @@
 .act.solo .flat-coach {
   bottom: calc(var(--bottom, 14%) + 14%);
 }
+/* (on a TV without it: no pictures of the move to leave room for; the row is beside the steps and the song's
+   name, and over the counts while they learn, not under any of them) */
+.act:not(.solo) .is-flat .strip,
+.act:not(.solo) .is-flat .next .pic {
+  display: none;
+}
+.act:not(.solo) .flat-crowd {
+  left: 31%;
+}
+.act:not(.solo) .is-lesson .flat-crowd {
+  bottom: 14%;
+}
 /* (while the song's name is up, theirs are under it) */
-.act.solo .flat-crowd {
+.act .flat-crowd {
   transition: opacity 260ms;
 }
-.act.solo body:not(.is-run) .flat-crowd {
+.act body:not(.is-run) .flat-crowd {
   opacity: 0;
 }
 

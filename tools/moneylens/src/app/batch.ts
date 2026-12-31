@@ -50,7 +50,7 @@ export type Item = { key: number; drop?: string; name?: string } & (
   | { at: "refused"; why: Refusal }
   | { at: "unclear"; text: string; table: Table }
   | ({ at: "found" } & Found)
-  | { at: "saved"; account: string; from?: string; to?: string; added: number; skipped: number; filled: number }
+  | { at: "saved"; account: string; importId?: string; from?: string; to?: string; added: number; skipped: number; filled: number }
 );
 export type FoundItem = Item & { at: "found" };
 
@@ -138,8 +138,8 @@ export const saveFound = (store: Store, found: Found): Saved =>
   save(store, found.shown, { account: "held" in found.target ? found.target.held.id : { name: found.target.fresh.name, kind: found.target.fresh.kind }, ...(found.layout ? { layout: found.layout } : {}) });
 
 /** What saving it left in the list. */
-export const savedItem = (item: Item, account: string, statement: ParsedStatement, { added, skipped, filled }: { added: number; skipped: number; filled: number }): Item =>
-  ({ key: item.key, ...(item.drop ? { drop: item.drop } : {}), at: "saved", account, ...spanOf(statement), added, skipped, filled });
+export const savedItem = (item: Item, account: string, statement: ParsedStatement, { added, skipped, filled, importId }: { added: number; skipped: number; filled: number; importId?: string }): Item =>
+  ({ key: item.key, ...(item.drop ? { drop: item.drop } : {}), at: "saved", account, ...(importId ? { importId } : {}), ...spanOf(statement), added, skipped, filled });
 
 /**
  * Saves every one that can go in as it is, oldest first, and makes the rest ready again. Each is made ready anew just

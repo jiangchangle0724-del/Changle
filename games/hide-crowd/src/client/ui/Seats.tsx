@@ -1,7 +1,8 @@
-// The lobby's eight places: everyone who's in, each their 团子 in its own flavour with their name, and the
-// empty ones still waiting. Your own is a button: a tap takes the next flavour nobody has. So is the first
-// empty one: it calls whoever's missing (InviteSheet.tsx).
-import { MAX_PLAYERS } from "../../engine";
+// The lobby's places: everyone who's in, each their 团子 in its own flavour with their name, and the empty
+// ones still waiting (eight in all; with more people, one more than there are, up to a whole table). Your own
+// is a button: a tap takes the next flavour nobody has. So is the first empty one: it calls whoever's missing
+// (InviteSheet.tsx). With more people than a round takes, whoever begins as a trickster says so.
+import { FIELD, MAX_PLAYERS } from "../../engine";
 import type { ClientMsg, RoomView } from "../../room/protocol";
 import { t } from "../i18n";
 import { Icon } from "./chrome";
@@ -10,15 +11,18 @@ import { DANGO_BODY } from "../dango";
 
 export function Seats(props: { view: RoomView; send?: (message: ClientMsg) => void; onInvite?: () => void }) {
   const { view, send } = props;
-  const empty = Math.max(0, MAX_PLAYERS - view.players.length);
+  const here = view.players.length;
+  const places = Math.max(FIELD, Math.min(MAX_PLAYERS, here + (props.onInvite ? 1 : 0)));
+  const empty = Math.max(0, places - here);
+  const tricks = (seat: number) => !!view.turns && !view.turns.includes(seat);
   return (
-    <ul class="seats" aria-label={t("players")}>
+    <ul class={`seats${places > FIELD ? " is-table" : ""}`} aria-label={t("players")}>
       {view.players.map((player) => {
         const inside = (
           <>
             {/* (keyed by the flavour: a new one drops in) */}
             <span class="seat-face" key={player.seat}>
-              <Dango seat={player.seat} mood={player.online ? (player.you ? "happy" : "calm") : "asleep"} />
+              <Dango seat={player.seat} mood={!player.online ? "asleep" : player.you ? "happy" : tricks(player.seat) ? "sly" : "calm"} />
               {player.you && send && (
                 <i class="seat-swap">
                   <Icon name="swap" size={14} />
@@ -26,7 +30,7 @@ export function Seats(props: { view: RoomView; send?: (message: ClientMsg) => vo
               )}
             </span>
             <span class="seat-name">{player.name}</span>
-            <small class="seat-tag">{!player.online ? t("away") : [player.you ? t("you") : "", player.host ? t("host") : ""].filter(Boolean).join(" · ")}</small>
+            <small class="seat-tag">{!player.online ? t("away") : [player.you ? t("you") : "", player.host ? t("host") : "", tricks(player.seat) ? t("trickster") : ""].filter(Boolean).join(" · ")}</small>
           </>
         );
         return (

@@ -18,7 +18,7 @@ import { getLang, t } from "../first-words";
 import { Accounts, type Lifted } from "./Accounts";
 import { Ahead } from "./Ahead";
 import { DoorArt } from "./art";
-import { Spend, monthName } from "./charts";
+import { Spend, monthName, monthSaid } from "./charts";
 import { todayHere, useLang } from "./common";
 import { Chevron, MARK, Sign, Swatch } from "./glyphs";
 import { askedLast, type LedgerPick } from "./ledger-shared";
@@ -52,7 +52,7 @@ export function WayIn({ sign, said, why, go }: { sign?: string; said: string; wh
     <button type="button" class="sort-prompt" onClick={go} aria-describedby={id}>
       {sign ? <Sign d={sign} /> : <Swatch category={null} />}
       <span class="sort-prompt-text">
-        <span>{said}</span>
+        <span>{parted(said)}</span>
         <span id={id} aria-hidden="true">{parted(why)}</span>
       </span>
       <Chevron />
@@ -229,7 +229,7 @@ export function Dashboard({ store, coming, vault, worth, importing, ledger, over
     <div class="dash-side">
       {of && month && <section class="panel dashboard-spend" aria-labelledby="dash-where">
         <h2 class="panel-head"><button type="button" class="panel-go" onClick={() => overview(month)}>
-          <span class="sub" id="dash-where">{t("whereTitle", { month: monthName(month) })}{many ? ` · ${currency}` : ""}</span>
+          <span class="sub" id="dash-where">{t("whereTitle", { month: monthSaid(month) })}{many ? ` · ${currency}` : ""}</span>
           <span class="panel-more">{t("whereAll")}</span><Chevron />
         </button></h2>
         <Spend rows={shares} total={total} currency={currency} categoryText={categoryText} most={5} onAt={point} rest={() => overview(month)} open={spent ? (category) => spent({ month, currency, category }) : undefined} />

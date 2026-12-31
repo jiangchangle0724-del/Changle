@@ -23,8 +23,9 @@ const PAD = 14, TOP = 12, BOTTOM = 22;
 /**
  * The month ends known and today's point, from the first one known, as a line that a finger, the pointer or the keys run
  * along (the figure over it follows, `onAt`). Each hole ends a path, even between equal values, over a thin dotted
- * baseline (C74), and only today's point and a lone known month get a dot. With two or fewer known points there is no
- * line: the figure and its change say it all.
+ * baseline (C74), and a dotted line leads over it to where the next begins: statements end on days of their own, so that
+ * the last month's end is seldom known. Only today's point and a lone known month get a dot. With two or fewer known
+ * points there is no line: the figure and its change say it all.
  */
 function Trend({ net, at, onAt }: { net: Net; at: number | null; onAt: (index: number | null) => void }) {
   const id = useId();
@@ -67,6 +68,7 @@ function Trend({ net, at, onAt }: { net: Net; at: number | null; onAt: (index: n
     <svg class="month-line-svg" viewBox={`0 0 ${width} ${height}`} aria-hidden="true" focusable="false">
       <defs><linearGradient id={`${id}-fill`} x1="0" x2="0" y1="0" y2="1"><stop class="month-line-stop-top" offset="0" /><stop class="month-line-stop-end" offset="1" /></linearGradient></defs>
       {known.length < last - first + 1 && <path class="worth-base" d={`M${x(first)} ${base}H${x(last)}`} />}
+      {runs.slice(1).map((run, i) => <path key={i} class="worth-bridge" d={`M${runs[i]!.at(-1)!.map(round).join(",")}L${run[0]!.map(round).join(",")}`} />)}
       {runs.map((run, i) => <g key={i}>
         {run.length > 1 && <path d={`${smoothPath(run)}L${round(run.at(-1)![0])},${base}L${round(run[0]![0])},${base}Z`} fill={`url(#${id}-fill)`} />}
         {run.length > 1 ? <path class="month-line-now" d={smoothPath(run)} pathLength={1} /> : <circle class="month-line-dot" cx={run[0]![0]} cy={run[0]![1]} r={3} />}
@@ -79,23 +81,28 @@ function Trend({ net, at, onAt }: { net: Net; at: number | null; onAt: (index: n
   </div>;
 }
 
-/** What one currency comes to, how far it has moved, and its last months. */
-function Total({ net, data }: { net: Net; data: WorthData }) {
+const turned = (n: number | null): number | null => (n === null ? null : -n);
+
+/** What one currency comes to, how far it has moved, and its last months. Of cards alone, it is what is owed on them. */
+function Total({ net: held, data }: { net: Net; data: WorthData }) {
   const [at, setAt] = useState<number | null>(null);
-  const rows = data.holdings.filter(({ account, counted }) => counted === net.currency && !account.excluded), known = rows.filter((h) => h.worth !== null);
+  const rows = data.holdings.filter(({ account, counted }) => counted === held.currency && !account.excluded), known = rows.filter((h) => h.worth !== null);
+  const owed = rows.length > 0 && rows.every(({ account }) => account.kind === "credit");
+  const net: Net = owed ? { ...held, today: turned(held.today), change: turned(held.change), months: held.months.map((m) => ({ ...m, amount: turned(m.amount) })) } : held;
   const then = at === null || at >= net.months.length ? null : net.months[at]!;
   const amount = then ? then.amount : net.today;
   const points = [...net.months.map((m) => m.amount), net.today].filter((v) => v !== null).length;
   return <section class={at === null ? "wallet-front worth-total" : "wallet-front worth-total is-running"} aria-label={`${t("worthTitle")} · ${net.currency}`}>
     <span class="wallet-light" aria-hidden="true" />
-    <p class="month-name">{then ? t("worthMonthEnd", { month: monthText(then.on.slice(0, 7)) }) : t("worthNow")}{data.totals.length > 1 && ` · ${net.currency}`}</p>
+    <p class="month-name">{then ? t("worthMonthEnd", { month: monthText(then.on.slice(0, 7)) }) : t(owed ? "worthCards" : "worthNow")}{data.totals.length > 1 && ` · ${net.currency}`}</p>
     {net.today === null
       // (never a part of it as the whole: what is known is said to be a part, and what is missing is next)
-      ? <p class="worth-partial">{known.length ? t("worthPartial", { n: known.length, amount: amountText(known.reduce((sum, h) => add(sum, h.worth!), 0), net.currency), missing: rows.length - known.length }) : t("worthInvite")}</p>
+      ? <p class="worth-partial">{known.length ? t("worthPartial", { n: known.length, amount: amountText(known.reduce((sum, h) => add(sum, owed ? -h.worth! : h.worth!), 0), net.currency), missing: rows.length - known.length }) : t("worthInvite")}</p>
       : <p class="wallet-amount"><Figure text={amount === null ? "" : amountText(amount, net.currency)} value={amount ?? 0} read="worth-amount" minor /></p>}
     {net.today !== null && <p class="month-story">{then ? moneyText(add(net.today, -(then.amount ?? 0)), net.currency) + t("worthSince")
       : net.asOf ? t("worthAsOfAll", { day: dayText(net.asOf, todayHere()) }) : net.change === null ? t("worthNoChange") : t("worthChange", { change: moneyText(net.change, net.currency) })}</p>}
     {points > 2 && <Trend net={net} at={at} onAt={setAt} />}
+    {owed && <p class="hint">{t("worthOnlyCards")}</p>}
     <details class="worth-history">
       <summary>{t("worthHistory")}</summary>
       <dl>{net.months.map(({ on, amount }) => <div key={on}>

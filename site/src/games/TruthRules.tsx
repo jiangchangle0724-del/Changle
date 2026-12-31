@@ -1,4 +1,4 @@
-import { Armchair, Dices, Ear, Hand, ImageDown, Layers, Plane, RefreshCw, ShieldCheck, Thermometer, type LucideIcon } from "lucide-react";
+import { Armchair, Dices, Ear, Hand, ImageDown, Layers, Music2, Plane, RefreshCw, ShieldCheck, Thermometer, type LucideIcon } from "lucide-react";
 import type { Lang } from "../i18n";
 import { LAND_COUNT } from "./TruthFrom";
 import "./TruthDare.css";
@@ -51,6 +51,17 @@ const rulesFor = (net: boolean): Rule[] => [
     icon: Plane,
     zh: ["世界各地的玩法", `有些题来自别的国家，一共 ${LAND_COUNT} 个：卡片边上是红白蓝条纹，上面写着哪个国家、叫什么、当地人怎么玩，虚线下面是你要做的。`],
     en: ["From around the world", `Some cards come from other countries, ${LAND_COUNT} in all. They have red, white and blue stripes. The top says which country it is, what it's called and what people do there. What you have to do is under the dashed line.`],
+  },
+  {
+    icon: Music2,
+    zh: [
+      "串场",
+      `有些大冒险要借别的游戏来玩，卡片边上有一圈灯泡。比如跳《江南 Style》：按「开始跳」，老师先教两招，再放歌一起跳，跳完回到这张卡。${net ? "有电视就在电视上放。桌主也能随时来一段：" : "不用等抽到，随时能来一段："}点大按钮上面那一行，选「全桌来一段」。`,
+    ],
+    en: [
+      "Guest games",
+      `Some dares are played with another game. They have light bulbs around the card. For “Gangnam Style,” tap “Start the dance.” A coach teaches you two moves and then plays the song. After that, you are back at your card. ${net ? "If there is a big screen, it plays there. The host can also start one at any time:" : "You can also start one at any time:"} tap the line above the big button and choose “Dance break.”`,
+    ],
   },
   {
     icon: ImageDown,

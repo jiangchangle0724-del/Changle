@@ -1,6 +1,6 @@
 // A player's 团子 on the page (dango.ts has the drawing): in the lobby, along the top of a round, in the
 // calls and on the results. Its flavour is the seat the room gave them; its face follows what happens to them.
-import { DANGO_LINE, DANGO_RIB, dangoShapes, FLAVOURS, hatOf, type DangoMood, type Hat } from "../dango";
+import { DANGO_LINE, DANGO_RIB, dangoShapes, FLAVOURS, hatOf, pipsOf, type DangoMood, type Hat } from "../dango";
 import { t, type Key } from "../i18n";
 
 export const flavourKey = (seat: number): Key => `flavour${((seat % FLAVOURS) + FLAVOURS) % FLAVOURS}` as Key;
@@ -18,7 +18,7 @@ export function Dango(props: { seat: number; mood?: DangoMood; crown?: boolean; 
       style={seatStyle(seat)}
       {...(props.label ? { role: "img", "aria-label": t(flavourKey(seat)) } : { "aria-hidden": "true" })}
     >
-      {dangoShapes(mood, crown, hat).map((shape, index) => (
+      {dangoShapes(mood, crown, hat, pipsOf(seat)).map((shape, index) => (
         <path key={index} class={`dango-${shape.ink}`} d={shape.d} {...(shape.ink === "line" || shape.ink === "shine" ? { "stroke-width": DANGO_LINE } : shape.ink === "rib" ? { "stroke-width": DANGO_RIB } : {})} />
       ))}
     </svg>

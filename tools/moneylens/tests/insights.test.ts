@@ -1,7 +1,9 @@
 // Invented records only (SEC-12).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { budgetsOf, progressOf, setBudget, usualOf } from "../src/app/budgets";
+import { usualOf } from "../src/app/average";
+import { budgetsOf, progressOf } from "../src/app/budgets";
+import { setBudget } from "../src/app/budgetset";
 import { hasActivity } from "../src/app/insightBasics";
 import { dismissInsight, insightsOf, restoreKind, visibleInsights, type Insight } from "../src/app/insights";
 import { BOOK, groupOf, setBalance, setExcluded } from "../src/app/ledger";

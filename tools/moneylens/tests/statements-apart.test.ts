@@ -4,10 +4,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ask, type AskFigure } from "../src/app/ask";
+import { usualKnown, usualOf } from "../src/app/average";
 import { cardsAhead, monthPlan } from "../src/app/calendar";
 import { homeOf } from "../src/app/home";
-import { usualKnown, usualOf } from "../src/app/insightBasics";
 import { insightsOf } from "../src/app/insights";
+import type { Standing } from "../src/app/month";
 import { accounts, groupOf } from "../src/app/ledger";
 import { openLedger } from "../src/app/relationships";
 import { reviewDue } from "../src/app/reviewDue";
@@ -90,14 +91,14 @@ test("what the account will have starts from its own statement", async () => {
 
 test("a month is set against another over the days the statements cover, in Ask as on the home", async () => {
   for (const ends of [APART, TOGETHER, { bank: "2026-11-30", a: "2026-12-03", b: "2026-12-18" }]) {
-    const store = await household(ends), standing = homeOf(store, today, 6).months[0]!.standing("2026-12");
+    const store = await household(ends), standing = homeOf(store, today, 6).months[0]!.standing("2026-12") as Standing;
     const f = figure(store, "这个月比上个月多花了多少", today);
-    assert.equal(f.value - (f.same ?? f.baseline!), standing!.by, JSON.stringify(ends));
+    assert.equal(f.value - (f.same ?? f.baseline!), standing.by, JSON.stringify(ends));
     assert.equal(f.partial === true, ends !== TOGETHER);
     assert.equal(f.sameOf, "then");
     // the other way round it is the same difference
     const turned = figure(store, "上个月比这个月多花了多少", today);
-    assert.deepEqual([turned.baseline! - (turned.same ?? turned.value), turned.sameOf], [standing!.by, "now"]);
+    assert.deepEqual([turned.baseline! - (turned.same ?? turned.value), turned.sameOf], [standing.by, "now"]);
     // and what is usual is taken over the same days too: every month here is the same, but for a dollar on the power
     const usual = figure(store, "这个月比平时多吗", today);
     assert.ok(Math.abs(usual.value - usual.baseline!) <= 200, `${usual.value} ${usual.baseline}`);

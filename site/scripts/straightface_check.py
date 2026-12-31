@@ -75,7 +75,8 @@ class Game:
             check(False, f"[{self.tag}] {name}: as wide as the phone, nothing smaller than a thumb ({m})")
 
     def text(self):
-        return self.pg.evaluate("() => document.body.innerText")
+        # (without the marks that say where a line of Chinese may end: Words.tsx)
+        return self.pg.evaluate("() => document.body.innerText.replace(/[\\u200b\\u2060]/g, '')")
 
     def main(self):
         """The main button, as soon as it can be pressed."""
@@ -106,7 +107,7 @@ class Game:
         pg.mouse.down()
         pg.wait_for_selector(".part", timeout=4000)
         pg.wait_for_timeout(700)
-        part, said = pg.locator(".part").get_attribute("data-part"), pg.locator(".part").inner_text()
+        part, said = pg.locator(".part").get_attribute("data-part"), re.sub("[\u200b\u2060]", "", pg.locator(".part").inner_text())
         cut = pg.evaluate("() => { const e = document.querySelector('.part'); return e.scrollHeight - e.clientHeight; }")
         if shots:
             self.snap(f"held-{part}")
@@ -191,7 +192,7 @@ class Game:
         self.snap("gavel", 430) if shots else None
         check(self.until("show"), f"{at} the gavel comes down, the books come out")
         # (asked in one go: with three at the table the show may be over by the last picture)
-        early = "(m) => (document.querySelector('.sf-phase')?.dataset.phase ?? '').startsWith('show') && document.body.innerText.includes(m)"
+        early = "(m) => (document.querySelector('.sf-phase')?.dataset.phase ?? '').startsWith('show') && document.body.innerText.replace(/[\\u200b\\u2060]/g, '').includes(m)"
         told = pg.evaluate(early, self.meaning)
         if shots:
             # the book the judge named fills the screen, all of it on the screen, the line over it (in one go: it moves on)

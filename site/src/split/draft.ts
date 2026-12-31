@@ -13,7 +13,7 @@ import { allot, convert, boughtOf, fromMinor, isAmount, problem, toMinor, type D
 import { isKnown } from "./currencies";
 import { dayBefore, decimalsOf, localDay } from "./format";
 import { press, type Key } from "./input";
-import { NOTE_MAX, tidy, type ExpenseEdit } from "./ops";
+import { NOTE_MAX, staying, tidy, type ExpenseEdit } from "./ops";
 import type { Said } from "./sentence";
 import { lastPaidIn, paidInOf, RECENT, settled, startingRate, todaysRate } from "./rates";
 import type { Category } from "./categories";
@@ -103,7 +103,8 @@ export function blankDraft(l: Ledger, me: string | undefined, now: number): Draf
     untouched: false,
     payer: me && everyone.includes(me) ? me : everyone[0],
     how: "equal",
-    among: everyone,
+    // (but whoever isn't counted from here on)
+    among: staying(l),
     shares: {},
     amounts: {},
     note: "",
@@ -160,7 +161,12 @@ export function draftOf(e: Expense, l: Ledger): Draft {
  * outside the draft).
  */
 export function draftLike(e: Expense, l: Ledger, now: number): Draft {
-  return { ...draftOf(e, l), date: localDay(now) };
+  const d = draftOf(e, l);
+  // (whoever isn't counted from here on isn't in the next one either, unless it was only theirs)
+  const here = new Set(staying(l));
+  const among = d.among.filter((id) => here.has(id));
+  const shares = Object.fromEntries(Object.entries(d.shares).filter(([id]) => here.has(id)));
+  return { ...d, date: localDay(now), ...(among.length ? { among } : {}), ...(Object.values(shares).some((n) => n > 0) ? { shares } : {}) };
 }
 
 /**

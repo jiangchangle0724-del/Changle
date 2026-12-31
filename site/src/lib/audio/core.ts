@@ -349,13 +349,14 @@ export function renewAudio() {
  * stopped till it's given back. Steve on Dec 24, his iPhone on the TV: "为什么放一会会自动停下来": a tap on the
  * page, the window's focus coming back, or the little sound of someone sitting down started ours again, the
  * phone took the sound from the song, and the song stopped. Elsewhere both play, and nothing changes.
+ * `goesOn`: ours is running, and the page in here plays through it (一起跳's dances): it does, and nobody else touches it.
  */
-export function lendSound(on: boolean) {
+export function lendSound(on: boolean, goesOn = false) {
   if (lent === on || (on && !isIOS())) return;
   lent = on;
   if (on) {
     disarm();
-    park();
+    if (!goesOn) park();
   } else if (document.visibilityState === "visible") wake();
   tell();
 }

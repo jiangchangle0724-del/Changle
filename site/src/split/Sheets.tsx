@@ -6,7 +6,7 @@
  * it again, and a new invitation; the language; and last what can't be taken back: taking the ledger
  * off this phone (signed in: off my ledgers), and its owner deleting it for everyone.
  */
-import { BookDown, BookOpenText, ChevronRight, CircleAlert, CloudCheck, CloudOff, FileSpreadsheet, HardDrive, History, Hourglass, ListX, Lock, LockOpen, LogIn, Orbit, Pencil, RefreshCw, Sparkles, Trash2, UserPlus, Users, X } from "lucide-react";
+import { BookDown, BookOpenText, ChevronRight, CircleAlert, CloudCheck, CloudOff, FileSpreadsheet, HardDrive, History, Hourglass, ListX, Lock, LockOpen, LogIn, Orbit, RefreshCw, Sparkles, Trash2, UserPlus, Users } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useAccount } from "../account/AccountContext";
 import { LangTab } from "../components/TopBar";
@@ -14,25 +14,19 @@ import type { Lang } from "../i18n";
 import { reduced } from "../lib/motion";
 import { Button } from "../ui/Button";
 import { Sheet } from "../ui/Sheet";
-import { Face } from "./parts";
-import { PayCodeSet } from "./PaymentCode";
-import { MAX_MEMBERS, type Ledger } from "./core";
+import type { Ledger } from "./core";
+import { EveryoneSheet } from "./Everyone";
 import { ExportSheet } from "./ExportSheet";
 import { toGuide } from "./FirstTime";
-import { FriendsToInvite } from "./Friends";
 import { HistorySheet } from "./HistorySheet";
-import { freshNames } from "./familiar";
 import { InviteSheet } from "./Join";
-import { Known } from "./Known";
 import { MailRow } from "./Mails";
 import { OwnMailRow } from "./OwnMail";
 import type { OwnMail } from "./ownMail";
-import { LEDGER_NAME_MAX, NAME_MAX, PAY_MAX, inAnyEntry, nameTaken, tidy } from "./ops";
-import { Sentences } from "./parts";
+import { LEDGER_NAME_MAX, tidy } from "./ops";
 import { StorageSheet } from "./StorageSheet";
-import { newId } from "./store";
 import { canGoBack, sendAllBack } from "./carrying";
-import { eraseLedger, iAm, lockLedger, record, rekeyLedger, removeLedger } from "./syncing";
+import { eraseLedger, lockLedger, record, rekeyLedger, removeLedger } from "./syncing";
 import { WORLD_WORD } from "./lines";
 import { say } from "./words";
 import { worldOf } from "./worldname";
@@ -389,8 +383,7 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
       <HistorySheet open={history} onClose={() => setHistory(false)} ledger={ledger} me={me} lang={lang} />
       <ExportSheet open={exporting} onClose={() => setExporting(false)} ledger={ledger} lang={lang} />
       <StorageSheet open={storage} onClose={() => setStorage(false)} ledger={ledger.id} lang={lang} />
-      <Sheet open={!!people} onClose={() => onPeople(false)} lang={lang} category="tool" title={say(lang, "members")}>
-        <People ledger={ledger} me={me} lang={lang} start={typeof people === "string" ? people : undefined} open={!!people} made={made} />
+      <EveryoneSheet open={!!people} start={typeof people === "string" ? people : undefined} onClose={() => onPeople(false)} ledger={ledger} me={me} lang={lang} made={made}>
         {onMails && (
           <MailRow
             ledger={ledger}
@@ -412,197 +405,8 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
             }}
           />
         )}
-      </Sheet>
+      </EveryoneSheet>
       <InviteSheet open={inviting !== null} onClose={() => onInviting(null)} ledger={ledger} me={me} inviteKey={inviteKey} ready={made} lang={lang} change={inviting === "change"} changing={changing} away={away} onRekey={() => rekeyLedger(ledger.id)} onSent={onInviteSent} />
     </>
-  );
-}
-
-/**
- * Who is in the ledger. At rest a line is a name, and their 收款方式 under it when they have said.
- * Opened, it is that person's name and 收款方式 to change, "this is me", and taking them off the
- * ledger (only someone no entry names yet, and never the last one).
- * In a locked ledger the people are as they are. A line is still there to tap, for "this is me":
- * that is this phone's own business, and changes nothing in the ledger.
- */
-function People({ ledger, me, lang, start, open: up, made }: { ledger: Ledger; me: string | undefined; lang: Lang; /** whose line it comes up with, open */ start?: string; /** the sheet it stands in is open */ open: boolean; /** the server has the ledger: friends can be invited */ made: boolean }) {
-  const [next, setNext] = useState("");
-  /** whose line is open, and their name and 收款方式 as they are being typed */
-  const [open, setOpen] = useState<{ id: string; name: string; pay: string } | null>(null);
-  useEffect(() => {
-    const m = start ? ledger.members.find((x) => x.id === start) : undefined;
-    if (m) setOpen({ id: m.id, name: m.name, pay: m.pay ?? "" });
-  }, [start]);
-  // (several names at once, as in 开一个账本)
-  const here = ledger.members.map((m) => m.name);
-  const room = MAX_MEMBERS - here.length;
-  const full = room <= 0;
-  const fresh = freshNames(next, here, room);
-  const taken = !full && !fresh.length && !!tidy(next, NAME_MAX);
-  const add = (names: string[]) => {
-    for (const name of names) record(ledger.id, { do: "member", member: { id: newId(), name } });
-    if (names.length) setNext("");
-  };
-  /** A friend from the site, put in the ledger as they're invited to it. */
-  const addFriend = (name: string) => {
-    const known = tidy(name, NAME_MAX);
-    if (full || !known) return undefined;
-    const id = newId();
-    record(ledger.id, { do: "member", member: { id, name: known } });
-    return id;
-  };
-  const locked = ledger.locked !== undefined;
-  if (locked)
-    return (
-      <div className="split-form">
-        <ul className="split-people">
-          {ledger.members.map((m) => (
-            <li key={m.id}>
-              {m.id === me ? (
-                <div className="split-person is-still">
-                  <Face name={m.name} ledger={ledger} id={m.id} />
-                  <span className="split-person-name">
-                    {m.name}
-                    <small>{say(lang, "you")}</small>
-                  </span>
-                </div>
-              ) : (
-                <button type="button" className="split-person" onClick={() => iAm(ledger.id, m.id)}>
-                  <Face name={m.name} ledger={ledger} id={m.id} />
-                  <span className="split-person-name">{m.name}</span>
-                  <span className="split-person-part">{say(lang, "thisIsMe")}</span>
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-        <p className="split-note">{say(lang, "lockedPeople")}</p>
-      </div>
-    );
-  return (
-    <div className="split-form">
-      <ul className="split-people">
-        {ledger.members.map((m) => {
-          if (open?.id !== m.id)
-            return (
-              <li key={m.id}>
-                <button type="button" className="split-person" onClick={() => setOpen({ id: m.id, name: m.name, pay: m.pay ?? "" })}>
-                  <Face name={m.name} ledger={ledger} id={m.id} />
-                  <span className="ui-visually-hidden">{`${say(lang, "renamePerson")} `}</span>
-                  <span className="split-person-text">
-                    <span className="split-person-name">
-                      {m.name}
-                      {m.id === me && <small>{say(lang, "you")}</small>}
-                    </span>
-                    {m.pay && <span className="split-person-pay">{m.pay}</span>}
-                  </span>
-                  <Pencil aria-hidden="true" />
-                </button>
-              </li>
-            );
-          const to = tidy(open.name, NAME_MAX);
-          const clash = !!to && nameTaken(ledger, to, m.id);
-          const pay = tidy(open.pay, PAY_MAX);
-          // why this one stays on the ledger, when they do (you yourself always stay, and need no telling)
-          const stays = m.id === me ? "" : ledger.members.length <= 1 ? say(lang, "lastOne") : inAnyEntry(ledger, m.id) ? say(lang, "hasEntries") : "";
-          return (
-            <li key={m.id}>
-              <form
-                className="split-person-edit"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!to || clash) return;
-                  // (refused only when another phone took the name a moment ago: the line stays open and says so)
-                  const named = to === m.name || record(ledger.id, { do: "rename", member: m.id, name: to });
-                  const paid = pay === (m.pay ?? "") || record(ledger.id, { do: "pay", member: m.id, pay });
-                  if (named && paid) setOpen(null);
-                }}
-              >
-                <div>
-                  <span className="field">
-                    <input
-                      value={open.name}
-                      onChange={(e) => setOpen({ ...open, name: e.target.value })}
-                      maxLength={NAME_MAX}
-                      aria-label={say(lang, "renamePerson")}
-                      aria-describedby="split-rename-note"
-                      aria-invalid={clash}
-                      enterKeyHint="done"
-                      autoComplete="off"
-                      // (tapped on its line, the name is what is changed; come from somebody's face, the keyboard waits)
-                      autoFocus={open.id !== start}
-                    />
-                    <Button tone="quiet" size="sm" type="submit" disabled={!to || clash}>
-                      {say(lang, "save")}
-                    </Button>
-                  </span>
-                  <p id="split-rename-note" className="split-note split-rename-note" role="status">
-                    {clash && say(lang, "nameTaken")}
-                  </p>
-                </div>
-                {/* 收款方式: shown to whoever pays them; anyone in the ledger can put it right, as with a name */}
-                <label className="split-person-pay-field">
-                  <span>{say(lang, "payLabel")}</span>
-                  <input value={open.pay} onChange={(e) => setOpen({ ...open, pay: e.target.value })} maxLength={PAY_MAX} placeholder={say(lang, "payHint")} inputMode="email" autoComplete="off" enterKeyHint="done" />
-                </label>
-                <p className="split-note">
-                  <Sentences text={say(lang, "payNote")} lang={lang} />
-                </p>
-                {/* 收款码: put on from a picture of it, as anyone in the ledger can put a 收款方式 right */}
-                <PayCodeSet ledger={ledger} member={m} me={me} lang={lang} />
-                {m.id !== me && (
-                  <div className="split-person-acts">
-                    <Button
-                      tone="quiet"
-                      size="sm"
-                      onClick={() => {
-                        iAm(ledger.id, m.id);
-                        setOpen(null);
-                      }}
-                    >
-                      {say(lang, "thisIsMe")}
-                    </Button>
-                    {!stays && (
-                      <Button
-                        tone="quiet"
-                        size="sm"
-                        icon={X}
-                        onClick={() => {
-                          if (record(ledger.id, { do: "remove", member: m.id })) setOpen(null);
-                        }}
-                      >
-                        {say(lang, "remove", { who: m.name })}
-                      </Button>
-                    )}
-                  </div>
-                )}
-                {stays && <p className="split-note">{stays}</p>}
-              </form>
-            </li>
-          );
-        })}
-      </ul>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          add(fresh);
-        }}
-      >
-        <label htmlFor="split-add-person" className="field-label">
-          {say(lang, "addPerson")}
-        </label>
-        <span className="field">
-          <input id="split-add-person" value={next} onChange={(e) => setNext(e.target.value)} maxLength={NAME_MAX * 8} placeholder={say(lang, "nameHint")} enterKeyHint="done" autoComplete="off" aria-describedby="split-add-person-note" />
-          <Button tone="quiet" size="sm" type="submit" disabled={!fresh.length}>
-            {say(lang, "add")}
-          </Button>
-        </span>
-        <Known here={here} room={room} ledger={ledger.id} onAdd={add} lang={lang} />
-        <p className="split-note" id="split-add-person-note" role="status">
-          {taken ? say(lang, "nameTaken") : full ? say(lang, "full", { n: MAX_MEMBERS }) : ""}
-        </p>
-      </form>
-      <FriendsToInvite ledger={ledger} lang={lang} open={up} ready={made} add={addFriend} />
-    </div>
   );
 }

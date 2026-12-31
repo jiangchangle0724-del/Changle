@@ -30,6 +30,7 @@
 | 接得上 Say Next | 两队中间一根引线：接上一个，拍给对面，越接越快；成语接龙、叠词、首字母造句，英文另有三种；一部手机或每人一部 | 2–12 |
 | 顶住了 Top It Off | 手机是一杯水，平放额头不许扶，站起来走到终点倒进自己队的桶，桶更满的队赢；一部手机接力，或者两队同时走；一个人破纪录 | 1–10 |
 | 憋住别笑 Don't Crack | 两个人对着手机坐好，其他人照提示逗，谁先笑谁输，前置摄像头当裁判，画面不出手机；一对全场；或者每人的手机看自己的脸 | 2–10 |
+| 趁热打铁 Strike While Hot | 按住手机打烧红的铁珠，把铁饼撞进对面的炉子；五种玩法，每边 1 到 8 个炉口，空的电脑打；一部手机一个人或两个人，每人一部最多 16 个人 | 1–16 |
 | 一本正经 In All Seriousness | 一个冷门词，每人一本词典，只有老实人那本印了释义，其他人现编，裁判找老实人。400 张卡、21 个词包，中文局 11 个、英文局 6 个、都能玩 4 个，开局按桌上的语言选好；词典、讲台和团子是自己画的 3D。一部手机传着玩，或者联机每人一部、电视当大屏 | 3 到 9 |
 | 最后一张 Last Card | 没有单机，只能每人用自己的手机：每人 7 张，跟颜色、数字或符号出牌，有跳过、反转、+2、变色、+4，剩一张要喊「最后一张！」，先出完的赢。还没上首页：手机打开 `changle.ca/g/last-card/play` 开一桌 | 2 到 10 |
 
@@ -93,7 +94,7 @@ Resend，收下每封信），再在 `worker/.dev.vars` 里写 `DEV_MAIL_URL=htt
 打碟的 Lyria 本地不连 Google：先跑 `node scripts/fake_lyria.mjs`（一个假的 Lyria），再在 `worker/.dev.vars` 里写
 `DEV_LYRIA_URL=ws://127.0.0.1:8790` 和 `DEV_LYRIA_ANYONE=1`（任何桌子都能试）；跑别的打碟检查时把它关掉（不写，或写 0）。
 打碟的检查：电视的布局和左边跳舞的女生用 `python3 scripts/dj_dancer_check.py`，手机传歌和视频用 `python3 scripts/dj_film_check.py`，
-电视断网、刷新、开第二块屏用 `python3 scripts/dj_rough_check.py`，iPhone 当电视时歌会不会自己停、一首接一首中间空多久用 `python3 scripts/dj_iphone_sound_check.py`，只能在 YouTube 里放的歌用 `python3 scripts/dj_out_check.py`，一整晚内存涨不涨用 `python3 scripts/dj_long_check.py`。
+电视断网、刷新、开第二块屏用 `python3 scripts/dj_rough_check.py`，iPhone 当电视时歌会不会自己停、一首接一首中间空多久用 `python3 scripts/dj_iphone_sound_check.py`，iPad 当电视时第一首等人点、暂停就一直停着用 `python3 scripts/dj_ipad_check.py`（改过暂停和播放，再跑 `npx tsx scripts/dj_fingers.ts`：几百台一起乱点；真的 iPad 是什么样，在 PR 上贴 `ios-ipad` 标签，苹果的模拟器走一遍，`scripts/ios_dj/ipad/`），只能在 YouTube 里放的歌用 `python3 scripts/dj_out_check.py`，一整晚内存涨不涨用 `python3 scripts/dj_long_check.py`。
 新页面走完一整晚用 `python3 scripts/dj_party_check.py` 检查；跨年和春节的零点倒数用 `python3 scripts/dj_midnight_check.py`
 检查，服务器要加 `--var DEV_ANY_DAY:1` 启动（哪天都能过零点，只有本地认）。
 点歌页的歌（`src/data/djSongs.ts`）用 `npx tsx scripts/dj_songs/make.ts` 从 `scripts/dj_songs/wanted.txt` 做出来：加一行歌名再跑一遍，它去 YouTube 找视频，也会说哪首的视频没了（一个月跑一次）。在加拿大放不了的、不像一首歌那么长的（混进过十小时的合集）也会说。

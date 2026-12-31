@@ -5,9 +5,9 @@
 // sits above the controls. A phone that joined during the round watches until the next one.
 import type { ComponentChildren } from "preact";
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { ARENA, ARENAS, BLEND_COOLDOWN_MS, DIZZY_MS, MATCH_MS, PUNCH_COOLDOWN_MS, PUNCH_OUT_MS, PUNCH_WINDUP_MS, READY_MS, STALL_REACH, STALLS, reachTo, topOf, type ArenaId } from "../../engine";
+import { ARENA, ARENAS, BLEND_COOLDOWN_MS, DIZZY_MS, MATCH_MS, PUNCH_COOLDOWN_MS, PUNCH_OUT_MS, PUNCH_WINDUP_MS, READY_MS, STALL_REACH, STALLS, fieldFor, reachTo, topOf, type ArenaId } from "../../engine";
 import { dayIn } from "../../room/daily";
-import type { AvatarView, ClientMsg, EventView, GameView, MeView, RoomView } from "../../room/protocol";
+import type { AvatarView, ClientMsg, EventView, GameView, MeView, PlayerView, RoomView } from "../../room/protocol";
 import type { DangoMood } from "../dango";
 import { t, type Key } from "../i18n";
 import { Arena } from "./Arena";
@@ -20,7 +20,7 @@ import { Coach, intoRound, useCoach } from "./Coach";
 import { Heads, useFaces } from "./Heads";
 import { LevelGoals } from "./Levels";
 import { Stopwatch } from "./Today";
-import { cardUp, ModeCard } from "./ModeCard";
+import { cardUp, ModeCard, peopleHere } from "./ModeCard";
 import { BeatCall, ModeCallBanner, ModeLineCard, modeLine, modeNotice, modeShow, staring, useModeCalls, useModeLine, useModeSounds } from "./modes";
 import { Order } from "./Order";
 import { QUESTS } from "./quest";
@@ -187,10 +187,10 @@ export function roundLine(view: RoomView, game: GameView, short = false): string
 }
 
 /**
- * A trickster's round starts with who they are now and what to do, in the middle, for a few seconds
- * (each stage they play as one).
+ * A trickster's round starts with who they are now, what to do and what it's worth to them (`worth`), in the
+ * middle, for a few seconds (each stage they play as one).
  */
-function TricksterIntro(props: { round: number; out?: boolean }) {
+function TricksterIntro(props: { round: number; out?: boolean; worth: Key | null }) {
   const [shown, setShown] = useState(true);
   useEffect(() => {
     setShown(true);
@@ -202,6 +202,7 @@ function TricksterIntro(props: { round: number; out?: boolean }) {
     <div class="trick-intro" role="status">
       <strong>{t(props.out ? "outNow" : "trickIntro")}</strong>
       <span>{t(props.out ? "outNowWhy" : "trickIntroWhy")}</span>
+      {props.worth && <b>{t(props.worth)}</b>}
     </div>
   );
 }
@@ -209,9 +210,20 @@ function TricksterIntro(props: { round: number; out?: boolean }) {
 /** How long a trickster's round opens with what they are. */
 const TRICK_INTRO_MS = 6_000;
 
+/** What a trickster's round can bring them: 淘汰挑战赛's way back in, or (more people here than a round takes) that they play the next one. */
+function trickWorth(view: RoomView, game: GameView, out: boolean): Key | null {
+  if (view.knockout?.wild) return "trickIntroWild";
+  return !out && !view.knockout && peopleHere(view) > fieldFor(game.mode) ? "trickIntroTurn" : null;
+}
+
+/** Under a trickster's clock: what to do, and in a stage with a way back, whether it's theirs as it stands. */
+function trickLine(view: RoomView, you: PlayerView | undefined): string {
+  return t(you?.wild ? "trickLineHave" : view.knockout?.wild ? "trickLineWild" : "trickLine");
+}
+
 /** A phone that isn't in the round: why (out of the knockout, or joined while one is on), or just watching. */
 function watchingLine(view: RoomView): string {
-  if (view.knockout?.modes && !view.knockout.done) return view.knockout.out ? t("gauntletWatching", { i: view.knockout.out }) : t("gauntletLate");
+  if (view.knockout?.modes && !view.knockout.done) return view.knockout.out ? t("gauntletWatching", { i: view.knockout.out }) : t(view.players.some((player) => player.bot && player.inRound) ? "gauntletLate" : "gauntletLateTable");
   if (view.knockout?.out) return t("koWatching", { i: view.knockout.out });
   if (view.knockout && !view.knockout.done) return t("koLate");
   return t("watching");
@@ -435,7 +447,7 @@ export function Play(props: {
           >
             {game.overtime ? t("otClock") : clockText(game.phase === "playing" ? seconds : 0)}
           </div>}
-          {(!view.level || view.knockout) && <span class="hud-goal">{trickster && !game.overtime ? t("trickLine") : roundLine(view, game, true)}</span>}
+          {(!view.level || view.knockout) && <span class="hud-goal">{trickster && !game.overtime ? trickLine(view, you) : roundLine(view, game, true)}</span>}
           {props.net?.slow && (
             <p class="hud-line" role="status">
               <Icon name="signal" size={14} />
@@ -466,7 +478,7 @@ export function Play(props: {
       <CalloutBanner callout={callout} />
       <OvertimeBanner shown={overtime} />
       <FooledBanner shown={fooled} />
-      {trickster && game.phase === "playing" && !card && <TricksterIntro key={you?.fallen ? "out" : "in"} round={view.round} out={you?.fallen} />}
+      {trickster && game.phase === "playing" && !card && <TricksterIntro key={you?.fallen ? "out" : "in"} round={view.round} out={you?.fallen} worth={trickWorth(view, game, !!you?.fallen)} />}
       {classic && me && !trickster && game.phase === "playing" && game.readyMs <= 0 && !ordered && !tip && (atSpot || quested) && <Quest me={me} arena={game.arena} />}
       {/* (once it's off: until then its place has the count) */}
       {props.fullGuide && game.phase === "playing" && game.readyMs <= 0 && <BarsHint onMore={props.fullGuide} wait={!!tip} />}

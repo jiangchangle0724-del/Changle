@@ -10,6 +10,7 @@ import type { Clip } from "../data/dramaClips";
 import type { Twist } from "./prompts";
 import type { Verdict, WhoTally } from "./whodid";
 import type { From } from "../data/truthWorld";
+import type { Guest } from "../data/truthGuests";
 import type { Words } from "../data/undercover";
 import type { DanmuLine } from "./dj/danmu";
 import type { FirstSong } from "./dj/midnight";
@@ -26,6 +27,7 @@ import type { Awards as ShotAwards, Pic as ShotPic, Spot as ShotSpot, Standing a
 import type { Awards as SaynextAwards, Kind as SaynextKind, Side as SaynextSide, Table as SaynextTable } from "./saynext/rules";
 import type { Awards as TopoffAwards, Glass, Pose as TopoffPose, Side as TopoffSide, Trip as TopoffTrip } from "./topoff/rules";
 import type { StraightFaceView } from "./straightface/types";
+import type { Best as StrikeBest, Outcome as StrikeOutcome, StrikeMode, StrikeSide } from "./strike/rules";
 import type { Feel, Style } from "./loud";
 import type { Hat } from "./looks";
 import type { Season } from "./season";
@@ -34,6 +36,8 @@ import type { EveHas, EveSong, EveStep, EveView } from "./eve";
 export const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/;
 export const MAX_SEATS = 15;
+/** Chairs with this game on the table, or at its front: 趁热打铁 is eight a side, a phone each. */
+export const seatsAt = (game: string | null | undefined) => (game === "strike" ? 16 : MAX_SEATS);
 
 export type GameId =
   | "truth"
@@ -64,12 +68,13 @@ export type GameId =
   | "saynext"
   | "shot"
   | "dance"
-  | "hangon";
+  | "hangon"
+  | "strike";
 /**
  * Every game, in the same spectrum order as the front door's board. New games that aren't on the
  * board yet go on the end (a table's `front` is an index into this list).
  */
-export const ONLINE_GAMES: GameId[] = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon", "passphrase", "spill", "crack", "topoff", "saynext", "shot"];
+export const ONLINE_GAMES: GameId[] = ["truth", "rogue", "trip", "superlatives", "king", "drama", "postit", "limbo", "prompts", "euchre", "dice", "freeze", "wheel", "undercover", "tune", "punchline", "draw", "dj", "hide", "lastcard", "straightface", "dance", "hangon", "passphrase", "spill", "crack", "topoff", "saynext", "shot", "strike"];
 export const ONLINE_MIN: Record<GameId, number> = {
   truth: 2,
   drama: 1,
@@ -100,6 +105,7 @@ export const ONLINE_MIN: Record<GameId, number> = {
   shot: 4,
   dance: 1,
   hangon: 1,
+  strike: 1,
 };
 
 export type PenaltyKind = "sip" | "two" | "full" | "everyone" | "safe";
@@ -266,6 +272,13 @@ export type RogueView = {
 export const TRUTH_FLIP_MS = 1600;
 /** Truth or dare, this game so far, per player: truths answered, dares done, whispers answered, passes, times named in a whisper. */
 export type TruthTally = { t?: number; d?: number; s?: number; p?: number; n?: number };
+/**
+ * 串场: a piece of another game, played in the middle of this one (data/truthGuests.ts): which, where it plays (the big screens, or the
+ * phone of `by`), since when, and whether somebody has asked it to get on with it (the lesson skipped).
+ */
+export type TruthShow = { guest: Guest; on: "tv" | "phone"; by: string; at: number; go?: boolean };
+/** How it went: over, or (憋住别笑, 顶住了) held out or not. */
+export type TruthShown = "done" | "won" | "lost";
 export type TruthView = {
   id: "truth";
   /** 1 mild, 2 spicy, 3 extreme (特辣) */
@@ -293,6 +306,11 @@ export type TruthView = {
   season?: Season;
   /** ...or one from around the world (data/truthWorld.ts): from where, and what people do there */
   from?: From;
+  /** ...or one played with a piece of another game: which, and, once it has been played, how it went */
+  guest?: Guest;
+  shown?: TruthShown;
+  /** the piece that is playing now (for a card, or because the host asked for one between two spins) */
+  show?: TruthShow;
   /** its place in its kind's list, for the phones that see it to remember they've met it (shared/truthMet.ts) */
   card?: number;
   /** 结算: the countries this game's cards came from, by flag */
@@ -435,6 +453,29 @@ export type SpillView = {
   wins: Record<string, number>;
   champions: string[];
   nextAt: number;
+};
+
+/** 趁热打铁: every phone runs the table by itself (party/strike); this is who stands where, and which phone hands the hands round. */
+export type StrikeView = {
+  id: "strike";
+  phase: "ready" | "play" | "end";
+  mode: StrikeMode;
+  /** how well the house plays (0 to 2), does the weather turn, spouts at each end at least */
+  who: number;
+  sky: boolean;
+  many: number;
+  sides: Record<string, StrikeSide>;
+  /** spouts at each end */
+  n: number;
+  /** the match on now, or just over: the 2n places, gold first, null where the house stands; `at`: when its clock starts (the table's) */
+  match: { round: number; seed: number; at: number; lead: number; men: (string | null)[] } | null;
+  /** this phone's or screen's own number, and whose each number is ("" for a screen, or somebody who has left) */
+  line: number;
+  lines: string[];
+  hub: string;
+  term: number;
+  result: (StrikeOutcome & { best: { k: StrikeBest; i: number; v: number }[] }) | null;
+  wins: { gold: number; jade: number; both: number };
 };
 
 /** 接头暗号 */
@@ -1715,6 +1756,7 @@ export type GameView =
   | UndercoverView
   | PassphraseView
   | SpillView
+  | StrikeView
   | CrackView
   | TopoffView
   | SaynextView

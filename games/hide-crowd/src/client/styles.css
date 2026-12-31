@@ -106,7 +106,9 @@
   --look-skin: #e8b48c;
   --look-ink: #1b1d2e;
   /* a player's colour: which 团子 they are (src/client/dango.ts): strawberry, soda, mango, matcha, taro,
-     orange, coconut, cocoa. What's written on one is in the night's colour, as on any gel */
+     orange, coconut, cocoa; and for a table of more than eight, blueberry, hawthorn, mint, edamame, kinako,
+     lavender, sesame (as far from the first eight and from each other as seven more could be, and all light
+     enough to read on the night). What's written on one is in the night's colour, as on any gel */
   --seat-0: var(--gel-pink);
   --seat-1: var(--gel-cyan);
   --seat-2: var(--gel-lemon);
@@ -115,6 +117,13 @@
   --seat-5: var(--gel-tangerine);
   --seat-6: var(--moon);
   --seat-7: #b5784a;
+  --seat-8: #5570ff;
+  --seat-9: #f0463c;
+  --seat-10: #2a9d8f;
+  --seat-11: #a3a63a;
+  --seat-12: #e0c08a;
+  --seat-13: #d3b8ff;
+  --seat-14: #7f7d96;
   --dango-cheek: rgba(255, 77, 109, 0.5);
   --dango-shine: rgba(255, 255, 255, 0.6);
   /* the big screen's own sizes, read from across a room: the lobby's title (and a longer one, in
@@ -620,7 +629,7 @@ a {
   stroke-dasharray: 7 7;
   stroke-linecap: round;
 }
-/* the lobby's eight places (ui/Seats.tsx) */
+/* the lobby's places (ui/Seats.tsx) */
 .seats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -638,6 +647,20 @@ a {
   gap: 2px;
   min-width: 0;
   text-align: center;
+}
+/* (more than eight people: five to a row, so that a whole table is in sight) */
+.seats.is-table {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-1);
+}
+.seats.is-table .seat-name {
+  font-size: var(--text-xs);
+}
+.seats.is-table .seat-swap {
+  right: -12px;
+  bottom: -5px;
+  width: 20px;
+  height: 20px;
 }
 :is(.seat-own, .seat-call) {
   width: 100%;
@@ -1404,6 +1427,18 @@ button.arena-option:active {
   display: flex;
   flex-direction: row-reverse;
 }
+/* (a whole table's votes: a few faces, and how many) */
+.arena-voters-more {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  margin-inline-start: var(--space-1);
+  padding-inline: var(--space-1);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-bg) 78%, transparent);
+  font-size: var(--text-sm);
+}
 .arena-voters .dango {
   width: 28px;
   margin-inline-start: -8px;
@@ -1421,6 +1456,9 @@ button.arena-option:active {
   }
   .has-warm .lobby :is(.seat-face, .seat.is-empty .dango) {
     width: 42px;
+  }
+  .has-warm .lobby .seats.is-table :is(.seat-face, .seat.is-empty .dango) {
+    width: 36px;
   }
   .has-warm .lobby-settings {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1926,6 +1964,73 @@ button.arena-option:active {
   .heads.is-many:not(.has-names) .head-you {
     display: none;
   }
+  /* (a trickster's own count needs the room: the others' points are their business) */
+  .play.is-trickster .heads.is-many .head {
+    padding: 0 2px;
+  }
+  .play.is-trickster .heads.is-many :is(.head-score, .head-pips) {
+    display: none;
+  }
+}
+/* (a whole table walking across, 淘汰挑战赛's first stage: a face each, how far they've got under it, and their
+   place once they're home) */
+.heads.is-table:not(.has-names) {
+  gap: 2px;
+  padding: 0 var(--space-2);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-bg) 66%, transparent);
+}
+.heads.is-table:not(.has-names) .head {
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-1);
+  width: 31px;
+  height: 42px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.heads.is-table:not(.has-names) .head-face {
+  width: 25px;
+  border-radius: var(--r-small);
+}
+.heads.is-table:not(.has-names) .is-you .head-face {
+  outline: 2px solid var(--color-text);
+  outline-offset: 1px;
+}
+.heads.is-table:not(.has-names) .head-you {
+  display: none;
+}
+.heads.is-table:not(.has-names) .head-pips i {
+  width: 5px;
+  height: 5px;
+}
+.heads.is-table:not(.has-names) .head-score {
+  position: absolute;
+  right: -2px;
+  bottom: 0;
+  min-width: 17px;
+  padding: 2px 3px;
+  border-radius: var(--r-pill);
+  background: var(--color-success);
+  color: var(--color-on-accent);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+@media (max-width: 760px) {
+  .heads.is-table:not(.has-names) {
+    gap: 0;
+    padding: 0 var(--space-1);
+  }
+  .heads.is-table:not(.has-names) .head {
+    width: 22px;
+  }
+  .heads.is-table:not(.has-names) .head-face {
+    width: 18px;
+  }
+  .heads.is-table:not(.has-names) .head-cut {
+    margin: 0 2px;
+  }
 }
 @keyframes head-bounce {
   30% {
@@ -2211,6 +2316,10 @@ button.arena-option:active {
 .trick-intro span {
   font: 700 var(--text-sm) / var(--leading) var(--font-text);
 }
+/* (and what it's worth to them) */
+.trick-intro b {
+  font: 800 var(--text-md) / var(--leading-tight) var(--font-text);
+}
 .hud-trick {
   display: inline-flex;
   flex: none;
@@ -2231,6 +2340,15 @@ button.arena-option:active {
   display: inline-block;
   font: 800 var(--text-lg) / 1 var(--font-display);
   animation: point-pop var(--dur-emphasis) var(--ease-pop);
+}
+/* (a small phone, eight in the round and a trickster watching them: the sly face and its count say it) */
+@media (max-width: 620px) {
+  .hud-trick span {
+    display: none;
+  }
+  .play.is-trickster .heads.is-many .head-face {
+    width: 24px;
+  }
 }
 .play.is-trickster .move-punch {
   background: var(--gel-orchid);
@@ -2254,6 +2372,21 @@ button.arena-option:active {
   background: color-mix(in oklab, var(--color-bg) 72%, transparent);
   font-weight: 700;
 }
+/* (a longer line about them, or a whole table's: over their faces, not beside them) */
+.trick-row.is-tall {
+  display: grid;
+  gap: var(--space-2);
+  /* (the crowd's moment has the middle of the foot) */
+  max-width: 540px;
+  padding: var(--space-3) var(--space-6) var(--space-4);
+  border-radius: var(--r-tile);
+}
+.trick-row-all {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
 .trick-row-label {
   color: var(--gel-orchid);
   font: 800 var(--text-sm) / var(--leading-tight) var(--font-display);
@@ -2270,12 +2403,23 @@ button.arena-option:active {
 .result-trickster b {
   color: var(--gel-orchid);
 }
+/* (whoever would come back for it, as it stands) */
+.trick-row-who.is-back {
+  padding: 2px var(--space-4) 2px var(--space-2);
+  border-radius: var(--r-pill);
+  background: var(--color-warning);
+  color: var(--color-on-accent);
+}
+.trick-row-who.is-back b,
+.result-trickster.is-back b {
+  color: inherit;
+}
 /* the results: the punches a stage's tricksters drew; the next stage's line for one who's out */
 .result-tricksters {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-1) var(--space-2);
   margin: var(--space-3) 0;
   animation: fade-in var(--dur-enter) var(--ease-out) both;
@@ -2289,7 +2433,7 @@ button.arena-option:active {
 .result-trickster {
   display: inline-flex;
   gap: var(--space-1);
-  align-items: baseline;
+  align-items: center;
   padding: 2px var(--space-2);
   border-radius: var(--r-pill);
   background: var(--color-surface);
@@ -2297,6 +2441,16 @@ button.arena-option:active {
 }
 .result-trickster.is-you {
   box-shadow: inset 0 0 0 2px var(--gel-orchid);
+}
+/* (back in the gauntlet for it) */
+.result-trickster.is-back {
+  background: var(--color-warning);
+  color: var(--color-on-accent);
+}
+.result-trickster i {
+  font-size: var(--text-xs);
+  font-style: normal;
+  font-weight: 800;
 }
 .result-trick-next {
   max-width: 100%;
@@ -2312,6 +2466,36 @@ button.arena-option:active {
   text-shadow: none;
   animation: fade-in var(--dur-enter) var(--ease-out) both;
   animation-delay: calc(var(--dur-emphasis) * 2);
+}
+/* (the next round is theirs to play) */
+.result-trick-next.is-up {
+  background: var(--color-success);
+  color: var(--color-on-accent);
+}
+/* the big screen, with more people here than a round takes: whoever plays the next one */
+.result-turns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-3) 0 0;
+  font-weight: 700;
+  animation: fade-in var(--dur-enter) var(--ease-out) both;
+  animation-delay: calc(var(--dur-emphasis) * 2);
+}
+.result-turns-label {
+  flex: 1 0 100%;
+  color: var(--color-success);
+  font-weight: 800;
+}
+.result-turn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.result-turn .dango {
+  width: 36px;
 }
 @media (prefers-reduced-motion: reduce) {
   .trick-intro {
@@ -3705,6 +3889,33 @@ html.is-tv body::before {
   margin: 0;
   border-width: 4px;
 }
+/* (a whole table: two rows of four either side, the eight who'd go on on the left) */
+.tv-bar.is-table .heads {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.tv-bar.is-table .head {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  justify-items: start;
+  gap: 4px 8px;
+  width: auto;
+  height: 62px;
+  padding: 0 8px;
+}
+.tv-bar.is-table .head-face {
+  grid-row: 1 / span 2;
+  width: 42px;
+}
+.tv-bar.is-table .head-name:last-child {
+  grid-row: 1 / span 2;
+}
+.tv-bar.is-table .head-score {
+  position: static;
+  font-size: var(--text-md);
+}
 .tv-clock {
   display: grid;
   justify-items: center;
@@ -3851,6 +4062,29 @@ html.is-tv body::before {
 }
 .tv-result .result-table :is(th, td) {
   padding-block: 9px;
+}
+/* (a whole table, or the next round's eight under it: closer rows, so that all of it is in sight) */
+.tv-result .result-table.is-table,
+.tv-result.has-turns .result-table {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-md);
+}
+.tv-result .result-table.is-table :is(th, td),
+.tv-result.has-turns .result-table :is(th, td) {
+  padding-block: 2px;
+  line-height: 1.4;
+}
+.tv-result .result-table.is-table .result-face,
+.tv-result.has-turns .result-face {
+  width: 34px;
+}
+.tv-result .result-table.is-table .result-stamp {
+  padding-block: 1px;
+}
+/* (ten and up: two figures, side by side) */
+.result-table.is-table .result-place {
+  width: 1.6em;
+  white-space: nowrap;
 }
 .tv-result .result-next {
   font-size: var(--text-md);
@@ -5399,6 +5633,9 @@ html.is-tv body::before {
 .mode-card-spare.is-spent {
   color: var(--color-danger);
 }
+.mode-card-spare.is-trick {
+  color: var(--gel-orchid);
+}
 .mode-card-goal {
   padding: var(--space-1) var(--space-4);
   border-radius: var(--r-pill);
@@ -5568,6 +5805,10 @@ button.play-option:active {
   font-weight: 600;
   line-height: 1.5;
   text-wrap: pretty;
+}
+/* (more people here than a round of it takes: how they all get to play) */
+.play-line.is-turns {
+  color: var(--color-success);
 }
 @media (orientation: landscape) and (min-width: 640px) {
   .play-options {
@@ -6145,6 +6386,15 @@ button.play-option:active {
 }
 .result-table.is-board td {
   white-space: nowrap;
+}
+/* (the trickster who's back in for the punches they drew: in the last place that goes on, over the line) */
+.result-table tr.is-back {
+  background: color-mix(in oklab, var(--color-warning) 14%, transparent);
+}
+.result-table tr.is-back td {
+  color: var(--gel-orchid);
+  font-size: var(--text-sm);
+  font-weight: 800;
 }
 .result-yours {
   margin-top: var(--space-2);

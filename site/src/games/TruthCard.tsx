@@ -2,6 +2,7 @@ import { Ear, Flame, MessageCircleQuestionMark, Pause, Play, RotateCcw, Zap } fr
 import { animate, motion, useIsPresent, useMotionValue, useTransform } from "motion/react";
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type Ref } from "react";
 import type { Heat } from "../data/truthDare";
+import type { Guest } from "../data/truthGuests";
 import type { From } from "../data/truthWorld";
 import type { Lang } from "../i18n";
 import { durationLabel } from "../lib/duration";
@@ -11,7 +12,8 @@ import type { Season } from "../shared/season";
 import { Dumpling } from "./TruthDumpling";
 import { Garland } from "./TruthFest";
 import { Airmail, TruthFrom, TruthFromLine, useFolded } from "./TruthFrom";
-import { fitLines, marked, phrasesOf, unmarked } from "./truthRules";
+import { Bulbs, TruthGuest, TruthGuestLine } from "./guest/TruthGuest";
+import { fitLines, glued, marked, phrasesOf, unmarked } from "./truthRules";
 import { truthSfx } from "./truthSound";
 import "./TruthDare.css";
 
@@ -225,13 +227,19 @@ function useFit(text: string) {
       words.style.maxWidth = "";
       const set = (size: number) => (words.style.fontSize = `${size}px`);
       const fits = () => words.offsetHeight <= h + 1 && words.scrollWidth <= w + 1;
-      if (phrasesOf(says)) {
+      const chinese = !!phrasesOf(says);
+      // (a text with spaces needs no rule of its own, and Safari with that one parts a quote from its marks: truthRules.ts QUOTED)
+      words.style.wordBreak = chinese ? "" : "normal";
+      if (chinese) {
         set(hi);
         const leading = (parseFloat(getComputedStyle(words).lineHeight) || hi * 1.36) / hi;
         const { size, wide } = fitLines(says, w, h, { max: hi, min: least, leading });
         words.style.maxWidth = `min(100%, ${(wide + 0.15).toFixed(2)}em)`;
         const node = words.firstChild;
-        if (node && words.childNodes.length === 1) node.nodeValue = marked(says, wide);
+        if (node && words.childNodes.length === 1) {
+          node.nodeValue = marked(says, wide);
+          if (glued(node.nodeValue)) words.style.wordBreak = "normal";
+        }
         set(size);
         // (as good as the guess is, the browser has the last word)
         for (let s = size; !fits() && s > least; s--) set(s - 1);
@@ -292,6 +300,7 @@ export function TruthCard({
   waits = false,
   feast,
   world,
+  guest,
   also,
   yes,
   no,
@@ -317,6 +326,8 @@ export function TruthCard({
   feast?: Season;
   /** it comes from another country (TruthFrom.tsx): from where, over the words */
   world?: From;
+  /** it's played with a piece of another game (guest/TruthGuest.tsx): which, on a stage over the words */
+  guest?: Guest;
   /** (on the big screen: its name in the other language too) */
   also?: boolean;
   /** what letting go to the right and to the left would do */
@@ -331,7 +342,7 @@ export function TruthCard({
   /** on its way out it still lies over the next one for a moment: nothing on it may be pressed or thrown any more */
   const here = useIsPresent();
   const [turning, setTurning] = useState(!!from && !reduced());
-  const { face, folded } = useFolded(!!world && !also, `${lang} ${text}`);
+  const { face, folded } = useFolded((!!world || !!guest) && !also, `${lang} ${text}`);
   const x = useMotionValue(0);
   const rotate = useTransform(x, (v) => v * 0.045);
   const y = useTransform(x, (v) => Math.abs(v) * 0.06);
@@ -470,12 +481,15 @@ export function TruthCard({
         }}
       >
         <div ref={flip} className="td-flip" data-turning={turning ? "" : undefined}>
-          <article ref={face} className="td-card td-face" data-kind={kind} data-heat={heat} data-fest={feast} data-world={world ? "" : undefined}>
+          <article ref={face} className="td-card td-face" data-kind={kind} data-heat={heat} data-fest={feast} data-world={world ? "" : undefined} data-guest={guest?.game}>
             {feast && <Garland season={feast} />}
             {world && <Airmail />}
+            {guest && <Bulbs />}
             <header className="td-face-top">
               {world && folded ? (
                 <TruthFromLine from={world} lang={lang} kind={NAMES[kind][lang]} />
+              ) : guest && folded ? (
+                <TruthGuestLine guest={guest} lang={lang} kind={NAMES[kind][lang]} />
               ) : (
                 <span className={`kind-tag ${kind}`}>
                   <KindIcon kind={kind} />
@@ -493,6 +507,7 @@ export function TruthCard({
               {corner}
             </header>
             {world && !folded && <TruthFrom from={world} lang={lang} also={also} />}
+            {guest && !folded && <TruthGuest guest={guest} lang={lang} also={also} />}
             {children ?? <CardWords text={text ?? ""} />}
             {who && (
               <p className="td-whom" data-me={who.me ? "" : undefined}>

@@ -728,8 +728,23 @@ function stand(s: RoomState, at: number, api: Api): boolean {
   const d = s.deck;
   if (d.still || !playing(s.phase)) return false;
   d.still = true;
-  // (held already by someone at the table: from then)
+  // (held already by someone at the table: from then, and it stays held when a screen is back)
   if (hold(s, api)) d.paused = Math.min(api.now, Math.max(at, d.song?.at ?? 0));
+  else d.keep = true;
+  return true;
+}
+
+/**
+ * A screen plays the night again: on from where it stood. Somebody at the table had paused it before the screen went (an
+ * iPad left on 暂停 goes dark, or loads its page again): it stays paused till a 播放 (Steve on Dec 26: "视频点了暂停过一会却会
+ * 自动播放").
+ */
+function backOn(s: RoomState, api: Api): boolean {
+  const d = s.deck;
+  if (!d.still) return false;
+  if (!d.keep) return carryOn(s, api);
+  d.still = false;
+  delete d.keep;
   return true;
 }
 
@@ -740,6 +755,7 @@ function carryOn(s: RoomState, api: Api): boolean {
   const held = api.now - d.paused;
   d.paused = 0;
   d.still = false;
+  delete d.keep;
   if (d.song) {
     d.song = { ...d.song, at: d.song.at + held };
     api.timer("song", d.song.at + wholeMs(s));
@@ -1721,7 +1737,7 @@ export const dj: GameDef<RoomState> = {
         const back = d.goneAt > 0 || d.still;
         d.goneAt = 0;
         // (it gives the bars, so it plays: the night goes on, whether or not its page said 播放)
-        if (d.still) carryOn(s, api);
+        if (d.still) backOn(s, api);
         if (d.gridFrom === sid && api.now - d.gridSetAt < DECK.gridGapMs) return back;
         const next = { at: Math.round(at), bar: Math.round(bar), bpm: Math.round(bpm * 100) / 100 };
         const was = d.grid;
@@ -1878,7 +1894,8 @@ export const dj: GameDef<RoomState> = {
           s.deck.gridFrom = sid;
           s.deck.speakerAt = api.now;
           s.deck.goneAt = 0;
-          return carryOn(s, api);
+          // (`press`: somebody's finger on 接着放 there, not its page going on by itself)
+          return g.press === true ? carryOn(s, api) : backOn(s, api);
         }
         return !s.deck.still && control(s, g.x === "songskip" ? "next" : g.x, api);
       }
@@ -2209,6 +2226,6 @@ const SONG_ID = /^[a-z0-9]{1,12}$/i;
  * only to them and the host; now everyone reads it, word-filtered as it came in: `fromYt`, `ask`.)
  */
 function deckView(s: RoomState): DeckView {
-  const { pending: _pending, padAt: _padAt, voteAt: _voteAt, reqAt: _reqAt, mixAt: _mixAt, gridFrom: _gridFrom, speakerAt: _speakerAt, goneAt: _goneAt, decksAt: _decksAt, srcAt: _srcAt, crateAt: _crateAt, ctlAt: _ctlAt, lostN: _lostN, ...rest } = s.deck;
+  const { pending: _pending, padAt: _padAt, voteAt: _voteAt, reqAt: _reqAt, mixAt: _mixAt, gridFrom: _gridFrom, speakerAt: _speakerAt, goneAt: _goneAt, decksAt: _decksAt, srcAt: _srcAt, crateAt: _crateAt, ctlAt: _ctlAt, lostN: _lostN, keep: _keep, ...rest } = s.deck;
   return rest;
 }

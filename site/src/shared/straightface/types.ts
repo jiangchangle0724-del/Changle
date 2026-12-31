@@ -10,6 +10,7 @@
  * `privateView` returns, big screens only what `publicView` returns.
  */
 import type { T } from "../../i18n";
+import type { Season } from "../season";
 
 export type Level = 1 | 2 | 3;
 export type Role = "judge" | "honest" | "bluffer";
@@ -31,6 +32,8 @@ export interface Card {
   source: string;
   /** 18+: sexual or drug content only. Alcohol vocabulary is NOT adult. */
   adult?: boolean;
+  /** which New Year it belongs to (../season.ts): on those nights it comes up first, and the other's words wait for theirs */
+  when?: Season;
 }
 
 /**
@@ -79,6 +82,8 @@ export interface GameOptions {
   /** empty = all packs */
   packs: string[];
   allowAdult: boolean;
+  /** the nights the game is played on (../season.ts seasonOf): the first word is about them, and every third after it */
+  season?: Season;
 }
 
 export type Phase =

@@ -1,5 +1,7 @@
 import { Dices, Flame } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { GuestStage } from "../../games/guest/GuestStage";
+import { dareOf, GuestFoot, watchSays } from "../../games/guest/TruthGuest";
 import { CardArt, TruthCard, TruthPicks, type CardKind, type Slots } from "../../games/TruthCard";
 import type { Face } from "../../games/TruthDumpling";
 import { FeastPill } from "../../games/TruthFest";
@@ -10,6 +12,7 @@ import { WhisperCoin } from "../../games/TruthWhisper";
 import { meant, meantSays } from "../../games/truthRules";
 import { truthSfx } from "../../games/truthSound";
 import { sayNo, saysNo } from "../../data/truthDare";
+import { forAll } from "../../data/truthGuests";
 import { reduced } from "../../lib/motion";
 import type { TruthView } from "../../shared/protocol";
 import { usePenaltyText } from "../../store";
@@ -17,6 +20,7 @@ import { Pill } from "../../ui";
 import { Bi, RoundTag, TvShow, useLang, useSeats } from "../../tv/show";
 import { useScreenSpin } from "../../tv/spin";
 import type { TvViewProps } from "../../tv/views";
+import { isTv } from "../onTv";
 import { useReached, useRoom } from "../RoomContext";
 import { hueOf, Sits, sitting, timesOf, useBottleAt, useRested, useRises, useSway } from "./truthSeat";
 import "../../styles/tv-truth.css";
@@ -35,7 +39,7 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
   const { zh, tx, tr, other } = useLang();
   const lang = zh ? "zh" : "en";
   const { players, name } = useSeats();
-  const { room, now } = useRoom();
+  const { room, me, now, g } = useRoom();
   const host = room?.host;
   const custom = usePenaltyText().isCustom;
   const count = Math.max(2, players.length);
@@ -163,6 +167,12 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
   const tableBox = useRef<HTMLDivElement>(null);
   const mood: RoomMood = over || v.phase === "spin" || (v.phase === "choose" && !landed) ? spinMood : v.phase === "choose" ? "picked" : v.kind === "secret" && !v.named ? "secret" : "card";
 
+  /** 串场: a piece of another game (games/guest/): it waits behind its card, and plays over the whole screen once their phone starts it */
+  const show = v.show;
+  const lent = show?.on === "tv" ? show.guest : words && v.guest && forAll(v.guest) ? v.guest : null;
+  /** this is somebody's phone, and there is a TV as well: the TV is what's heard (online/oneSound.ts) */
+  const second = isTv(room, me) && (room?.screens ?? 0) > 0;
+
   /** 悄悄话: who said whose name */
   const named = v.kind === "secret" && v.named && (
     <p className="tvtd-line tvtd-named">
@@ -229,6 +239,7 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
           text={tr(words)}
           feast={feast}
           world={v.from}
+          guest={v.guest}
           also
           tags={
             <>
@@ -242,7 +253,12 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
             </>
           }
           note={kind === "dare" && saysNo(words.zh) ? tr(sayNo(words.zh)) : undefined}
-          foot={other(words) !== tr(words) ? <p className="tvtd-also" lang={zh ? "en" : "zh"}>{other(words)}</p> : undefined}
+          foot={
+            <>
+              {other(words) !== tr(words) && <p className="tvtd-also" lang={zh ? "en" : "zh"}>{other(words)}</p>}
+              {v.guest && (v.shown || show) && <GuestFoot guest={v.guest} shown={v.shown} watch={show ? watchSays(show, name(show.by), zh) : undefined} lang={lang} />}
+            </>
+          }
         />
       </div>
     );
@@ -331,6 +347,25 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
           sound={sound}
           table={tableBox}
           onBoard={() => setBoard(true)}
+        />
+      )}
+      {lent && (
+        <GuestStage
+          key={lent.game === "dance" ? lent.song : lent.game}
+          tv
+          guest={lent}
+          by={v.phase === "card" ? dareOf(name(v.chosen), lang) : undefined}
+          playing={show?.on === "tv"}
+          second={second}
+          go={show?.go}
+          onGo={() => g("showGo", { at: show?.at })}
+          lang={lang}
+          heat={v.heat}
+          who={name(v.chosen)}
+          people={[...players].sort((a, b) => Number(b.id === v.chosen) - Number(a.id === v.chosen)).map((s) => ({ id: s.id, name: s.name, color: hueOf(s), hat: s.h }))}
+          sound={sound}
+          seed={show?.at ?? 0}
+          onOver={() => g("showOver", { at: show?.at })}
         />
       )}
     </TvShow>

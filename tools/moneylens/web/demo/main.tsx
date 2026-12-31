@@ -11,6 +11,7 @@ import { t } from "../app/i18n";
 import { setDemoRoom } from "../app/ui/room";
 import { holdStill, standalone } from "../app/ui/install";
 import { followLetters } from "../app/ui/letters";
+import { styled } from "../app/screenStyles";
 
 document.documentElement.toggleAttribute("data-standalone", standalone());
 followLetters();
@@ -32,6 +33,7 @@ async function start(): Promise<void> {
   setDemoRoom({ vault, store, remote, sample: () => new File([
     `Date,Description,Debit,Credit\n${today},灯籽示例店 LANTERNSEED SAMPLE,12.50,\n${today},灯籽示例退款 LANTERNSEED SAMPLE REFUND,,2.00\n`,
   ], "demo-statement.csv", { type: "text/csv" }) });
+  await styled();
   render(<Demo vault={vault} store={store} />, place());
 }
 void start().catch(() => render(<main><Note tone="error">{t("roomBroken")}</Note><p>{t("demoNotice")}</p></main>, place()));

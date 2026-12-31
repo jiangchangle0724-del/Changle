@@ -31,7 +31,8 @@ export type GameId =
   | "hide"
   | "lastcard"
   | "dance"
-  | "hangon";
+  | "hangon"
+  | "strike";
 
 /** What every screen may need about a game. Its icon is in icons.ts and its how-to lines in how.ts: the home page's first download carries neither. */
 export type GameMeta = {
@@ -94,9 +95,10 @@ export type GameMeta = {
   newUntil?: string;
   /**
    * one-phone play needs a different number of names (0: none, the game asks for itself), or works differently:
-   * what it then says under the button is in hints.ts, which loads with the card
+   * what it then says under the button is in hints.ts, which loads with the card. `max`: more than that can't at once
+   * (it isn't what more people round one phone are told to play next)
    */
-  solo?: { min: number };
+  solo?: { min: number; max?: number };
   /** 马上开始's line where people without a name aren't called 1号, 2号… (`{n}`: how many it starts with) */
   unnamed?: T;
 };
@@ -398,7 +400,8 @@ export const GAMES: GameMeta[] = [
     name: t("藏在人群里", "Hide in the Crowd"),
     blurb: t("混进人群，认出对手先出拳", "Blend into the crowd. Spot a rival, punch first."),
     minPlayers: 2,
-    maxPlayers: 8,
+    // (eight in a round; the others trick them, and take the next one: games/hide-crowd, Steve's party of 2026-12-25)
+    maxPlayers: 15,
     gel: "#7be55c",
     category: "online",
     minutes: 10,
@@ -474,6 +477,22 @@ export const GAMES: GameMeta[] = [
       phone: { url: "/hang-on/?phone=1", note: t("不用电视，大家都在自己手机上玩", "No TV needed. Everyone plays on their own phone.") },
     },
     newUntil: "2026-12-11",
+  },
+  {
+    // 趁热打铁 (2026-12-31): two forges, a lane between them, and up to eight people at each end (the table: src/party/strike; who stands where: src/shared/strike/rules.ts)
+    id: "strike",
+    family: true,
+    slug: "strike-while-hot",
+    name: t("趁热打铁", "Strike While Hot"),
+    blurb: t("按住手机打烧红的铁珠，把铁饼撞进对面的炉子", "Fire red-hot beads and knock the iron into the other forge."),
+    minPlayers: 1,
+    maxPlayers: 16,
+    gel: "#ff6a1f",
+    category: "body",
+    minutes: 5,
+    ready: true,
+    newUntil: "2027-01-31",
+    solo: { min: 0, max: 2 },
   },
   {
     // 接头暗号 (2026-12-24): one phone in the middle, or every phone its own (rules: src/shared/passphrase/rules.ts)

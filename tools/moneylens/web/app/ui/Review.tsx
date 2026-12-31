@@ -10,7 +10,7 @@ import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t } from "../i18n";
 import { categoryClass, Spend, monthName, monthText } from "./charts";
-import { amountText, moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { amountText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { PeriodPick } from "./pickers";
 import { Figure } from "./figure";
 import { Chevron, Swatch } from "./glyphs";
@@ -19,7 +19,7 @@ import { BudgetMeter } from "./meters";
 import { Rhythm } from "./pace";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 import type { Stage } from "./bloomstage";
-import { Blooms, Light, MonthKeep, Story } from "./MonthCard";
+import { Blooms, CameIn, Light, MonthKeep, spentWords, Story } from "./MonthCard";
 import { Info } from "./Info";
 
 /** The most categories named where the money went; the rest are one row, which shows them. */
@@ -138,7 +138,7 @@ function MonthTold({ vault, r, month, many, categoryText, spent }: { vault: stri
         <Light shares={r.shares} />
         <div class="month-top">
           <p class="month-name">
-            {t("reviewSpentIn", { month: monthName(month) })}
+            {r.spending < 0 ? spentWords(month, r.spending) : t("reviewSpentIn", { month: monthName(month) })}
             {many ? ` · ${r.currency}` : ""}
           </p>
           {flower && <button type="button" class="more-link" aria-haspopup="dialog" onPointerDown={() => void MonthKeep.preload().catch(() => {})} onClick={() => keep(true)}>
@@ -146,20 +146,11 @@ function MonthTold({ vault, r, month, many, categoryText, spent }: { vault: stri
           </button>}
         </div>
         <p class="wallet-amount">
-          <Figure text={amount(r.spending)} value={r.spending} minor />
+          <Figure text={amount(Math.abs(r.spending))} value={r.spending} minor />
         </p>
         {r.standing && <Story standing={r.standing} month={month} currency={r.currency} categoryText={categoryText} />}
         {r.shares.some((s) => s.amount > 0) && <Blooms of={vault} months={told} month={month} currency={r.currency} categoryText={categoryText} open={spent ? (category) => spent({ month, currency: r.currency, category }) : undefined} alone={setFlower} />}
-        <dl class="overview-totals wallet-totals">
-          <div>
-            <dt>{t("overviewIn")}</dt>
-            <dd>{amount(r.income)}</dd>
-          </div>
-          <div>
-            <dt>{t("overviewNet")}</dt>
-            <dd>{moneyText(r.net, r.currency)}</dd>
-          </div>
-        </dl>
+        <CameIn sum={r} currency={r.currency} />
         {keeping && <MonthKeep stage={flower} month={month} of={r} currency={r.currency} back={() => keep(false)} />}
       </article>
 

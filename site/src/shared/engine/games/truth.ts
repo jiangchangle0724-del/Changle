@@ -1,7 +1,8 @@
 import { heatFor, LIMITS, limitsOf, promptText, type Heat, type Limit } from "../../../data/truthDare";
 import { cardAt, dealsNow, deckSizes, freshest, grown, placesOf, type CardKind as Kind } from "../../../data/truthFestive";
+import { forAll, guestOf } from "../../../data/truthGuests";
 import { fromOf } from "../../../data/truthWorld";
-import { TRUTH_FLIP_MS, type TruthTally, type TruthView } from "../../protocol";
+import { TRUTH_FLIP_MS, type GameAction, type TruthShow, type TruthShown, type TruthTally, type TruthView } from "../../protocol";
 import { seasonOf } from "../../season";
 import { headStart } from "../../truthFair";
 import { packMet, unpackMet, type Met } from "../../truthMet";
@@ -15,6 +16,8 @@ export const SLIP_MAX = 40;
 export const SLIP_TEXT = 60;
 /** 悄悄话: how long the coin spins before everyone sees how it landed (ms). */
 export const FLIP_MS = TRUTH_FLIP_MS;
+/** 串场: no piece of another game lasts this long; one that never said it was over is (its screen was shut, say). */
+const SHOW_MS = 5 * 60_000;
 
 type S = {
   heat: Heat;
@@ -56,6 +59,9 @@ type S = {
   been: string[];
   /** the cards each phone here has met, on any evening (shared/truthMet.ts): the ones nobody knows are dealt first */
   met: Record<string, Met>;
+  /** 串场: the piece of another game that is playing, and how the one on the card went */
+  show: TruthShow | null;
+  shown: TruthShown | null;
   /** before decks by kind (a room started earlier): the current heat's truths and dares */
   tDeck?: number[];
   dDeck?: number[];
@@ -99,6 +105,9 @@ function fill(s: S, api: Api) {
   s.tally ??= {};
   s.been ??= [];
   s.met ??= {};
+  s.show ??= null;
+  s.shown ??= null;
+  if (s.show && api.now - s.show.at > SHOW_MS) s.show = null;
   if (!s.decks) {
     s.decks = {};
     if (s.tDeck) s.decks[`truth${s.heat}`] = s.tDeck;
@@ -130,6 +139,23 @@ function backToSpin(s: S, spinner: string) {
   s.rand = false;
   s.named = null;
   s.coin = null;
+  s.show = null;
+  s.shown = null;
+}
+
+/** It's over, or stopped: the card is there again (or the bottle), and says how it went. `at`: which one it was, so a late word from the last one ends nothing. */
+function showOver(s: S, g: GameAction): boolean {
+  if (!s.show || (g.at !== undefined && g.at !== s.show.at)) return false;
+  s.show = null;
+  if (s.phase === "card") s.shown = g.how === "won" || g.how === "lost" ? g.how : "done";
+  return true;
+}
+
+/** On with it: they know the moves, or the lesson is over by itself. */
+function showGo(s: S, g: GameAction): boolean {
+  if (!s.show || s.show.go || (g.at !== undefined && g.at !== s.show.at)) return false;
+  s.show.go = true;
+  return true;
 }
 
 const clear = (tags: Limit[], limits: Limit[]) => !tags.some((t) => limits.includes(t));
@@ -142,6 +168,8 @@ const clear = (tags: Limit[], limits: Limit[]) => !tags.some((t) => limits.inclu
 function deal(s: S, kind: Kind, to: string, api: Api) {
   const limits = s.limits[to] ?? [];
   s.kind = kind;
+  s.show = null;
+  s.shown = null;
   if (kind !== "secret") {
     const slips = s.slips.filter((x) => x.k === kind && x.by !== to && clear(limitsOf(x.text, kind), limits));
     if (slips.length) {
@@ -200,14 +228,22 @@ export const truth: GameDef<S> = {
       tally: {},
       been: [],
       met: {},
+      show: null,
+      shown: null,
     };
+  },
+  // 串场: a big screen, or a phone that is one, says when the lesson is over and the dance begins, and when all of it is
+  watcherActs: ["showGo", "showOver"],
+  screen(s, _sid, g) {
+    if (s.show?.on !== "tv") return false;
+    return g.x === "showOver" ? showOver(s, g) : g.x === "showGo" && showGo(s, g);
   },
   act(s, pid, g, api) {
     fill(s, api);
     const host = api.isHost(pid);
     switch (g.x) {
       case "spin": {
-        if (s.phase !== "spin" || (pid !== s.spinner && !host)) return;
+        if (s.phase !== "spin" || s.show || (pid !== s.spinner && !host)) return;
         const ids = api.ids();
         const index = intIn(g.index, 0, ids.length - 1);
         const duration = num(g.duration, 0.3, 6.5);
@@ -274,6 +310,24 @@ export const truth: GameDef<S> = {
         api.penalty([pid], "sip");
         count(s, pid, "p");
         backToSpin(s, pid);
+        return;
+      }
+      case "show": {
+        // 串场: the card brings a piece of another game, or the host asks for one between two spins. What everybody plays is on
+        // the big screen when there is one (their phone knows); what's for the one picked is on their own phone
+        // (off the big screen and onto their own phone, should nobody see it there)
+        if (s.show && !(s.show.on === "tv" && g.on === "phone")) return;
+        const onCard = s.phase === "card" && s.kind && s.prompt !== null ? (cardAt(s.kind, s.prompt)?.guest ?? null) : null;
+        const guest = s.phase === "spin" && host ? guestOf(g.guest) : onCard;
+        if (!guest || (s.phase === "card" && pid !== s.chosen && !(host && forAll(guest))) || (s.phase === "spin" && !forAll(guest))) return;
+        s.show = { guest, on: g.on === "tv" && forAll(guest) ? "tv" : "phone", by: pid, at: api.now };
+        return;
+      }
+      case "showGo":
+      case "showOver": {
+        // whoever runs it, or the phone that is the big screen
+        if (!s.show || !(host || pid === s.chosen || pid === s.show.by || (!api.has(pid) && s.show.on === "tv"))) return;
+        (g.x === "showGo" ? showGo : showOver)(s, g);
         return;
       }
       case "add": {
@@ -355,6 +409,7 @@ export const truth: GameDef<S> = {
     fill(s, api);
     delete s.met[pid];
     level(s, api);
+    if (s.show?.by === pid && s.show.on === "phone") s.show = null;
     if (s.spinner === pid) s.spinner = api.ids()[0] ?? "";
     if (s.chosen === pid) backToSpin(s, s.spinner);
     // (the one a whisper named has gone, and the card would say nobody: on to the next spin)
@@ -381,6 +436,8 @@ export const truth: GameDef<S> = {
       own: s.own !== null,
       ...(p?.season && !unheard ? { season: p.season } : {}),
       ...(p?.from && !unheard ? { from: fromOf(p, api.customPenalty) } : {}),
+      ...(p?.guest && !unheard ? { guest: p.guest, ...(s.shown ? { shown: s.shown } : {}) } : {}),
+      ...(s.show ? { show: s.show } : {}),
       ...(p && s.prompt !== null && !unheard ? { card: s.prompt } : {}),
       slips: {
         truth: s.slips.filter((x) => x.k === "truth").length,

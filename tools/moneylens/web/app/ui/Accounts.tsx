@@ -10,6 +10,7 @@ import { amountText, kindText, moneyText } from "./common";
 import { Chevron } from "./glyphs";
 import { heldName } from "./MerchantName";
 import { dayText } from "./meters";
+import { parted } from "./sentence";
 
 /** A card lifted out of the row: what the account's transactions show at their head while they are read. */
 export type Lifted = { id: string; name: string; kind: AccountKind; wallet?: Wallet; currency: string; index: number; figure?: string; said?: string };
@@ -28,23 +29,27 @@ export const standsUnder = (a: Pick<HomeAccount, "kind" | "wallet" | "asOf" | "d
   a.due?.next ? t("cardNext", { day: dayText(a.due.next.ready, today) }) : a.asOf ? t("cardKnown", { day: dayText(a.asOf, today) }) : kindText(a.kind, a.wallet);
 
 export function Accounts({ accounts, worth, today, open, go }: { accounts: HomeAccount[]; worth: Net[]; today: Day; open: (id: string, card: Lifted) => void; go: () => void }) {
-  const known = worth.filter((net) => net.today !== null), only = known.length === 1 ? known[0]! : null;
+  const known = worth.filter((net) => net.today !== null), only = known.length === 1 ? known[0]! : null, missing = worth.reduce((n, net) => n + (net.missing ?? 0), 0);
+  // (with nothing but cards here it is what is owed on them, not what the person has)
+  const owed = accounts.every((a) => a.kind === "credit"), way = owed ? -1 : 1;
   // (what to say under the heading: how far it has moved, how old it is, or what is missing)
-  const said = !known.length ? t(worth.length ? "worthInvite" : "worthNone")
-    : known.length < worth.length ? t("worthIncomplete")
-    : only ? only.asOf ? t("worthAsOf", { day: dayText(only.asOf, today) }) : only.change === null ? null : t("worthChange", { change: moneyText(only.change, only.currency) }) : null;
+  const said = !worth.length ? t("worthNone")
+    : missing && accounts.some((a) => a.balance !== null) ? t("worthMissing", { n: missing })
+    : missing ? t("worthInvite")
+    : only ? only.asOf ? t("worthAsOf", { day: dayText(only.asOf, today) }) : only.change === null ? null : t("worthChange", { change: moneyText(way * only.change, only.currency) }) : null;
   return <section class="accounts worth-card" aria-labelledby="dash-worth">
     <h2 class="panel-head">
       <button type="button" class="panel-go" onClick={go}>
-        <span class="sub"><span id="dash-worth">{t("worthTitle")}</span></span>
-        <span class="accounts-total">{known.map((net) => <span key={net.currency}>{amountText(net.today!, net.currency)}</span>)}</span>
+        <span class="sub"><span id="dash-worth">{t(owed ? "worthCards" : "worthTitle")}</span></span>
+        <span class="accounts-total">{known.map((net) => <span key={net.currency}>{amountText(way * net.today!, net.currency)}</span>)}</span>
         <Chevron />
       </button>
     </h2>
-    {said && <p class="hint accounts-said">{said}</p>}
+    {said && <p class="hint accounts-said">{parted(said)}</p>}
     <ul class="wallet-cards">{accounts.map((a, i) => {
-      const figure = amountText(a.balance ?? a.spent, a.currency);
-      const under = a.balance === null ? t("monthSpent", { month: monthName(a.month) }) : standsUnder(a, today);
+      // (with no balance known, what went out this month; or came back, where that was more)
+      const figure = a.balance === null && a.spent < 0 ? moneyText(-a.spent, a.currency) : amountText(a.balance ?? a.spent, a.currency);
+      const under = a.balance === null ? t(a.spent < 0 ? "monthReturned" : "monthSpent", { month: monthName(a.month) }) : standsUnder(a, today);
       const due = a.due && (a.due.missing.length > 0 || a.due.behind);
       const name = heldName(a.name);
       return <li key={a.id} class={`wallet-card ${cardClass(i)}`}>

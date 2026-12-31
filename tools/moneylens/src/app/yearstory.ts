@@ -12,6 +12,7 @@ import { monthsOf, sharesOf, type MonthSum } from "./month";
 import { onceFor } from "./once";
 import { inOne } from "./onemoney";
 import { lineMerchant, overviewData, type Share } from "./overview";
+import { paidOver, reachOf } from "./reach";
 
 export type YearStory = {
   year: string;
@@ -56,10 +57,13 @@ function tell(store: Store, year: string, today: Day): YearStory | null {
   if (currency === undefined) return null;
   const lines = all.filter((l) => held.get(l.account) === currency);
   const data = overviewData(store, { from: first, to: last, asOf: last }, lines.map((txn) => ({ txn, currency })));
-  const months = monthsOf(data, currency, last, Number(last.slice(5, 7)));
+  const months = monthsOf(data, currency, last, Number(last.slice(5, 7)), paidOver(store, reachOf(store, last), data));
+  while (months.at(-1)?.lines === 0) months.pop();
   if (lines.length < LINES || months.filter((m) => m.spending > 0).length < MONTHS) return null;
   const total = summarize(data.entries, data.kindOf)[currency]!;
-  const whole: MonthSum = { month: year, spending: total.spending, income: total.income, net: total.net, lines: lines.length, shares: sharesOf(total, data.kindOf) };
+  const whole: MonthSum = { month: year, spending: total.spending, income: total.income, net: total.net, lines: lines.length, shares: sharesOf(total, data.kindOf),
+    // (what was kept of a year is only known where every month of it says what came in)
+    ...(months.some((m) => m.lines > 0 && m.known === false) ? { known: false as const } : {}) };
 
   // what they chose to spend: each line by its category, and where
   const book = bookOf(store), places = new Map<string, NonNullable<YearStory["place"]>>(), days = new Map<Day, { amount: number; at: Map<string, number> }>();
@@ -122,9 +126,9 @@ function dayOf(days: ReadonlyMap<Day, { amount: number; at: ReadonlyMap<string, 
 }
 
 /** What the flower of a year, or of a month, means. */
-export function meaningOf(year: Pick<MonthSum, "shares" | "income" | "net">): string {
+export function meaningOf(year: Pick<MonthSum, "shares" | "income" | "net" | "known">): string {
   const chosen = year.shares.filter((s): s is Share & { category: string } => s.amount > 0 && s.category !== null && s.category !== "other" && !DUE.has(s.category));
-  if (year.income > 0 && year.net * 5 >= year.income * 2) return "kept";
+  if (year.known !== false && year.income > 0 && year.net * 5 >= year.income * 2) return "kept";
   const sum = chosen.reduce((sum, s) => sum + s.amount, 0);
   return chosen[0] && chosen[0].amount * 100 >= sum * 28 ? chosen[0].category : "mixed";
 }
