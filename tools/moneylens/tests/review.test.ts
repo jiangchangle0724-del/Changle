@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setBudget } from "../src/app/budgetset";
 import { readFile } from "../src/app/importing";
-import { preview, save } from "../src/app/ledger";
+import { preview, save } from "../src/app/incoming";
 import { reviewDue, reviewOf, reviewable } from "../src/app/review";
 import { MemoryCache } from "../src/vault/memory";
 import { Store } from "../src/vault/sync";

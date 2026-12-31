@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { build } from "esbuild";
-import { BOOK, groupOf, txns, unsureMoves } from "../src/app/ledger";
+import { BOOK, groupOf, txns } from "../src/app/ledger";
+import { unsureMoves } from "../src/app/moves";
 import { overviewOf } from "../src/app/overview";
 import { openLedger, reconcileRelationships } from "../src/app/relationships";
 import { answerMove, choose, joinAccounts, listed, setUnpaired } from "../src/app/transactions";
