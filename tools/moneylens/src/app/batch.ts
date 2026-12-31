@@ -169,6 +169,9 @@ function named(store: Store, items: readonly Item[], kin: ReadonlyMap<number, Ki
   }
   return items.map((item) => (item.at === "found" && "fresh" in item.target && kin.has(item.key) ? { ...item, target: { ...item.target, fresh: all.get(kin.get(item.key)!.group)! } } : item));
 }
+/** Does the name of a file say its account is in US dollars? A CSV hardly ever does itself; some banks, and people, call the file so. */
+export const saysUsDollars = (name: string): boolean => /(?:^|[^a-z])(?:usd|us[ _-]?dollars?|us\$)(?![a-z])|美元|美金/i.test(name);
+
 /** Reads a CSV file's text again: as this kind of account, in this currency, with this layout. */
 type Again = (text: string, as: { kind: AccountKind; currency: string; layout?: CsvLayout }) => Promise<Reading>;
 
@@ -198,7 +201,8 @@ export async function ready(store: Store, read: Read, suggest: Suggest, again: A
     const reading = await again(read.text, { kind: target.fresh.kind, currency: target.fresh.currency, layout: kin.layout });
     if (reading.is === "read" && reading.statements.length === 1) statement = reading.statements[0]!, layout = reading.layout;
   }
-  if ("fresh" in target) statement = { ...statement, account: { ...statement.account, currency: target.fresh.currency } };
+  // (what a file does not say of its currency, its account does)
+  statement = { ...statement, account: { ...statement.account, currency: currencyOf(target) } };
   // (a new account holds nothing: the preview is made for no account, so that no line is taken for one it already has)
   const shown = preview(store, statement, "held" in target ? target.held.id : "");
   const questions = layout && read.text !== undefined ? questionsOf(statement) : [];
