@@ -18,6 +18,8 @@ export interface Foot {
   yaw: number;
   /** toes up (+) or pointed down (-) */
   pitch: number;
+  /** tipped over onto its outer edge, the sole turned in (科目三's 拐) */
+  edge?: number;
 }
 
 export interface Pose {
@@ -117,7 +119,7 @@ export function over(base: Pose, part: Part): Pose {
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const lerp3 = (a: V3, b: V3, t: number): V3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
-const lerpFoot = (a: Foot, b: Foot, t: number): Foot => ({ x: lerp(a.x, b.x, t), z: lerp(a.z, b.z, t), lift: lerp(a.lift, b.lift, t), yaw: lerp(a.yaw, b.yaw, t), pitch: lerp(a.pitch, b.pitch, t) });
+const lerpFoot = (a: Foot, b: Foot, t: number): Foot => ({ x: lerp(a.x, b.x, t), z: lerp(a.z, b.z, t), lift: lerp(a.lift, b.lift, t), yaw: lerp(a.yaw, b.yaw, t), pitch: lerp(a.pitch, b.pitch, t), ...(a.edge || b.edge ? { edge: lerp(a.edge ?? 0, b.edge ?? 0, t) } : {}) });
 
 /** Between two poses (t 0 to 1). A foot that travels lifts off the floor on the way. */
 export function mix(a: Pose, b: Pose, t: number, arc = true): Pose {
@@ -182,10 +184,11 @@ export interface Key {
 
 /**
  * A loop of key frames `len` beats long, as a pose at any beat position (it wraps round: the last
- * key runs into the first). Each key is a part laid over `base`.
+ * key runs into the first). Each key is a part laid over `base`; one before the loop's first beat (what
+ * the hands do on the way to it) is at its end.
  */
 export function keys(base: Pose, len: number, list: [number, Part, Ease?][]): (p: number) => Pose {
-  const ks: Key[] = list.map(([at, part, ease]) => ({ at, pose: over(base, part), ease: ease ?? "smooth" })).sort((a, b) => a.at - b.at);
+  const ks: Key[] = list.map(([at, part, ease]) => ({ at: at < 0 ? at + len : at, pose: over(base, part), ease: ease ?? "smooth" })).sort((a, b) => a.at - b.at);
   return (p: number) => {
     const q = ((p % len) + len) % len;
     let i = ks.length - 1;
@@ -210,6 +213,19 @@ export function groove(p: Pose, frac: number, amount: number): Pose {
   p.cPitch += 0.03 * amount * down;
   p.hPitch += 0.06 * amount * down;
   return p;
+}
+
+/** The same pose on the other side: left for right, everything. */
+export function flipped(p: Pose): Pose {
+  const v = (a: V3): V3 => [-a[0], a[1], a[2]];
+  const f = (a: Foot): Foot => ({ ...a, x: -a.x, yaw: -a.yaw });
+  return {
+    ...p,
+    rx: -p.rx, turn: -p.turn, px: -p.px, yaw: -p.yaw, roll: -p.roll, cYaw: -p.cYaw, cRoll: -p.cRoll, hYaw: -p.hYaw, hRoll: -p.hRoll,
+    hR: v(p.hL), hL: v(p.hR), pR: v(p.pL), pL: v(p.pR), qR: v(p.qL), qL: v(p.qR), eR: v(p.eL), eL: v(p.eR),
+    sR: [...p.sL], sL: [...p.sR],
+    fR: f(p.fL), fL: f(p.fR),
+  };
 }
 
 const ANGLES = ["px", "py", "pz", "yaw", "pitch", "roll", "cYaw", "cPitch", "cRoll", "hYaw", "hPitch", "hRoll"] as const;

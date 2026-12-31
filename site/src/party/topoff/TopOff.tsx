@@ -262,6 +262,7 @@ function TopOffGame({ onBack, saved }: { onBack: () => void; saved: Kept | null 
             limit={set.limit}
             goAt={goAt}
             sound={sound}
+            ear={sound}
             onSettle={(on) => setGoAt(on ? performance.now() + COUNT_MS + 500 : 0)}
             onEnd={ended}
             onAway={(on) => on && setPhase("call")}

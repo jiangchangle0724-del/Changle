@@ -114,6 +114,21 @@ with sync_playwright() as p:
         ok(until(lambda: not pg.locator(".dm-film-here").is_visible() and pg.locator(".dm-film-row button").count() == 2, 4000), "that's the scene: 再看一遍, or 重新定长短")
         words = pg.locator(".dm-film-open small").inner_text()
         ok(any(c.isdigit() for c in words), f"and it says how far ({words})")
+        # 重新定长短, and this time nobody says stop
+        pg.locator(".dm-film-row button").nth(1).click()
+        ok(until(lambda: pg.locator(".dm-film-here").count() == 1, 5000), "重新定长短: all of it again")
+        if pg.evaluate("() => !!window.__player && !!document.querySelector('.fake-yt')"):
+            until(lambda: pg.evaluate("() => window.__player.getPlayerState()") == 1, 3000)
+            pg.evaluate("() => window.__player._s(0)")
+            ok(until(lambda: pg.locator(".fake-yt").count() == 0, 4000), "played to its end")
+            pg.wait_for_timeout(600)
+            words = pg.locator(".dm-film-open small").inner_text()
+            ok(words == ("整段都演" if zh else "all of it"), f"all of it is the scene ({words})")
+            shoot(pg, "3whole")
+        else:
+            pg.wait_for_timeout(6500)
+            pg.locator(".dm-film-here").click()
+            pg.wait_for_timeout(600)
         cast = lambda: pg.locator(".dm-ng-team").first.locator("li small").all_inner_texts()
         c0 = cast()
         pg.locator(".dm-ng-spin").first.click()

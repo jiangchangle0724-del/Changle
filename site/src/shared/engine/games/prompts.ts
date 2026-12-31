@@ -1,4 +1,4 @@
-import { askFor, CARDS, catAt, CATS, DEPTH, FAMILY_ALL, isCat, isFamily, isHot, LISTED, MILD, SHOWS, SPICY_FROM, toDo, type Cat, type Mode } from "../../../data/prompts";
+import { askFor, CARDS, catAt, CATS, DEPTH, FAMILY_ALL, festAt, isCat, isFamily, isHot, isTonights, leadIn, LISTED, MILD, SHOWS, SPICY_FROM, toDo, type Cat, type Fest, type Mode } from "../../../data/prompts";
 import type { PromptsTally, PromptsView } from "../../protocol";
 import { asFingers, CARD_ROOM, counted, deal, FAMILY_FINGERS, fitCard, fillWho, fold, hasWho, joinIn, leftIn, metBy, oldTwist, pickWho, placesIn, PROMPTS_LOT, promptsFlips, twistFor, WHO_MIN, type Fingers, type Twist } from "../../prompts";
 import { clean, range, type Api, type GameDef } from "../api";
@@ -24,6 +24,8 @@ export const PROMPT_AI = 10;
 type S = {
   mode: Mode;
   packs?: Cat[];
+  /** 限定: false once the host has turned the feast's cards off */
+  festive?: boolean;
   heat?: 1 | 2;
   decks?: unknown;
   fingers?: Fingers;
@@ -83,9 +85,9 @@ function norm(s: S): N {
 }
 
 const ANSWER_MS = 30_000;
-const cardOf = (s: S): { zh: string; en: string; cat?: Cat } | undefined => {
+const cardOf = (s: S): { zh: string; en: string; cat?: Cat; season?: Fest } | undefined => {
   const card = s.card === null ? undefined : CARDS[s.mode][s.card];
-  return s.aiCard ?? (s.own ? { zh: s.own, en: s.own } : card && { zh: card.zh, en: card.en, cat: catAt(card, s.packs ?? MILD) });
+  return s.aiCard ?? (s.own ? { zh: s.own, en: s.own } : card && { zh: card.zh, en: card.en, cat: catAt(card, s.packs ?? MILD), ...(card.season && { season: card.season }) });
 };
 /** in the order the switches show them; a table is a family one or it isn't */
 const ordered = (packs: Cat[]) => {
@@ -100,7 +102,8 @@ function noteFor(s: S, api: Api) {
   const name = s.who ? (api.nameOf?.(s.who) ?? "") : "";
   const zh = fillWho(c.zh, name || "TA", "zh");
   const en = fillWho(c.en, name || "them", "en");
-  return s.mode === "never" ? { zh: `我曾经${zh}`, en: `Never have I ever ${en}` } : { zh: `在座谁最有可能${zh}`, en: `Most likely to ${en}` };
+  const lead = leadIn(s.mode, c.season);
+  return { zh: `${lead.zh}${zh}`, en: `${s.mode === "likely" && !c.season ? "Most likely to" : lead.en} ${en}` };
 }
 
 /** The next card goes out: the AI's for tonight first; then one the table wrote, turn about with the deck's; or the deck's. */
@@ -125,8 +128,9 @@ function draw(s: N, api: Api) {
     const pile = laid ?? (piles[s.mode] = api.shuffle(range(cards.length)));
     if (laid) joinIn(pile, s.listed?.[s.mode] ?? LISTED[s.mode], cards.length, (n) => api.int(n));
     s.listed = { ...s.listed, [s.mode]: cards.length };
+    const fest = s.festive === false ? null : festAt(api.now);
     // 点名卡 only with three or more players: the one named sits the card out
-    s.card = deal(pile, cards, s.packs, (a) => api.shuffle([...a]), null, (i) => ids.length >= WHO_MIN || !hasWho(cards[i]), { n, depth: (i) => DEPTH[catAt(cards[i], s.packs)], random: () => api.rand(), met: (i) => Number(s.met?.[s.mode]?.[i] ?? 0) });
+    s.card = deal(pile, cards, s.packs, (a) => api.shuffle([...a]), null, (i) => ids.length >= WHO_MIN || !hasWho(cards[i]), { n, depth: (i) => DEPTH[catAt(cards[i], s.packs)], random: () => api.rand(), met: (i) => Number(s.met?.[s.mode]?.[i] ?? 0), tonight: (i) => isTonights(cards[i], s.packs, fest) });
     s.who = hasWho(cards[s.card]) ? pickWho(ids, s.lastWho ?? null, () => api.rand()) : null;
     if (s.who) s.lastWho = s.who;
   }
@@ -348,6 +352,11 @@ export const prompts: GameDef<S> = {
         if (host && typeof g.on === "boolean") s.twists = g.on;
         return;
       }
+      case "festive": {
+        // (the card that's out stays, like with 分类)
+        if (host && typeof g.on === "boolean") s.festive = g.on;
+        return;
+      }
       case "mode": {
         if (!host) return;
         if (g.mode === "who") {
@@ -437,7 +446,9 @@ export const prompts: GameDef<S> = {
       reader: s.reader,
       next: api.next(s.reader),
       n: s.n ?? 0,
-      card: c ? { zh: c.zh, en: c.en, ...(c.cat ? { cat: c.cat } : {}) } : null,
+      card: c ? { zh: c.zh, en: c.en, ...(c.cat ? { cat: c.cat } : {}), ...(c.season ? { season: c.season } : {}) } : null,
+      fest: festAt(api.now),
+      festive: s.festive !== false,
       own: !!s.own,
       ai: !!s.aiCard,
       aiLeft: s.ai?.[s.mode]?.length ?? 0,
@@ -469,7 +480,7 @@ export const prompts: GameDef<S> = {
       mode: "never",
       phase: h.phase === "guess" ? "answer" : h.phase === "told" ? "reveal" : "draw",
       n: h.n,
-      card: up && (h.phase === "guess" || h.phase === "told") ? { zh: up.zh, en: up.en, ...(up.cat && { cat: up.cat }) } : null,
+      card: up && (h.phase === "guess" || h.phase === "told") ? { zh: up.zh, en: up.en, ...(up.cat && { cat: up.cat }), ...(up.season && { season: up.season }) } : null,
       own: !!up && up.at === undefined,
       ai: false,
       who: null,

@@ -12,7 +12,7 @@ import { AV_COLORS } from "../../account/Avatar";
 import { TimerArc } from "../../components/TimerArc";
 import { CUP_ALL, perRank, POWER_RANK, ROGUE_MS, ruleFor, type Power, type Rule } from "../../data/rogue13";
 import { seatArt } from "../../games/rogueArt";
-import { BigCard, TURN_MS } from "../../games/rogueBig";
+import { BigCard } from "../../games/rogueBig";
 import { askOf, canShoot, Opening, releaseShot, SavePhoto, Snapshot, useEye, useViewfinder, Viewfinder, type Shot } from "../../games/rogueCamera";
 import { Deck, type DeckHandle, type Spot } from "../../games/rogueDeck";
 import { HouseContext } from "../../games/rogueCards";
@@ -23,7 +23,7 @@ import { RogueLog } from "../../games/rogueLog";
 import { Faces, GardenPick, SevensStart } from "../../games/rogueParts";
 import { Dial, gardenArt, GARDENS } from "../../games/rogueRound";
 import { ShakeHint, useShakeToShuffle } from "../../games/rogueShake";
-import { playPower, playSting, stingOf, warmHi } from "../../games/rogueSounds";
+import { warmHi } from "../../games/rogueSounds";
 import { RoundTable } from "../../games/rogueTable";
 import { warmCards } from "../../games/rogueWarm";
 import { UI, type T } from "../../i18n";
@@ -34,7 +34,7 @@ import { NetFrame } from "../NetFrame";
 import { useReached, useRoom, useRoomEvent } from "../RoomContext";
 import { usePlayers, useWatching } from "../players";
 import { HostButton, useYourTurn } from "./common";
-import { useHostOnline, useOnlineTable } from "./rogueOnline";
+import { useCardSting, useHostOnline, useOnlineTable } from "./rogueOnline";
 import "../../games/GameShell.css"; // (the line above the first card and its sheet: `.game-setup`)
 import "../../styles/rogue-play.css";
 import "../../styles/rogue-net.css";
@@ -43,7 +43,7 @@ const t = (zh: string, en: string): T => ({ zh, en });
 
 /** How each card plays when everyone has their own phone, by the rule's id (the classic ones, and the troublemaker's cousins). */
 const ONLINE_HOW: Record<string, T> = {
-  buddy: t("以后谁被罚，他的手机上会多一个喊陪酒的按钮，一按你就得陪他喝。有人喝的时候，谁都能点“小姐”请她过来。", "From now on, anyone who gets a penalty can call you from their phone, and you drink with them. While somebody drinks, anyone can have the hostess over."),
+  buddy: t("以后你就是小姐。谁被罚，他的手机上会多一个喊陪酒的按钮，一按你就得过去陪他喝。你自己的手机上也有“小姐”，点一下，过去说句好听的。", "From now on you’re the hostess. Whoever gets a penalty can call you from their phone, and you go over and drink with them. Your own phone has a Hostess button too: tap it to go and say something nice."),
   gardens: t("选一个园。从下一位开始，灯到谁谁说一样，说完在自己手机上按一下。", "Pick a garden. Starting with the next player, whoever the light is on names one, then taps their phone."),
   grab: t("数字一亮，所有人抢着按。两个人同时按到同一个数，两个都喝；最后没抢到的也喝。", "When the number lights up, everyone races to tap it. Two on the same number both drink; whoever is left drinks too."),
   camera: t("照相机牌在你手机上，什么时候点你挑，只能点一次。点了对准大家，镜头一开都定住。咔嚓一下，谁动了，你手机上的照片会用红笔圈出来。", "The camera card is on your phone, good for one shot, whenever you like. Tap it and point it at everyone: they hold still, click, and whoever moved is ringed in red on your photo."),
@@ -60,7 +60,7 @@ const JUDGE_HOW = t("玩完了，抽牌的人在桌上点出输的人；没人�
 
 /** The same, when the host has set the table's own penalty instead of drinking. */
 const ONLINE_HOW_CUSTOM: Record<string, T> = {
-  buddy: t("以后谁被罚，他的手机上会多一个喊陪罚的按钮，一按你就得陪他一起受罚。有人受罚的时候，谁都能点“小姐”请她过来。", "From now on, anyone who gets a penalty can call you from their phone, and you take it with them. While somebody pays, anyone can have the hostess over."),
+  buddy: t("以后你就是小姐。谁被罚，他的手机上会多一个喊陪罚的按钮，一按你就得过去陪他一起受罚。你自己的手机上也有“小姐”，点一下，过去说句好听的。", "From now on you’re the hostess. Whoever gets a penalty can call you from their phone, and you go over and take it with them. Your own phone has a Hostess button too: tap it to go and say something nice."),
   grab: t("数字一亮，所有人抢着按。两个人同时按到同一个数，两个都受罚；最后没抢到的也受罚。", "When the number lights up, everyone races to tap it. Two on the same number both take the penalty, and so does whoever is left."),
   nose: t("摸鼻子牌在你手机上，只能点一次。你一点，所有人都要在手机上摸鼻子，最慢的受罚。", "The nose card is on your phone, good for one tap. Tap it and everyone must touch theirs; the slowest takes the penalty."),
   wc: t("WC 票在你手机上。别人要去厕所，点一下那张票，受完罚再去。", "The pass is on your phone. Anyone else who needs the bathroom taps it on theirs and takes the penalty first."),
@@ -74,7 +74,7 @@ const onlineHow = (rule: Rule, custom: boolean): T | undefined => (custom ? ONLI
 const SLOW_MS = 12000;
 
 export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) {
-  const { me, isHost, g, nameOf, offset, pens, room } = useRoom();
+  const { me, isHost, g, nameOf, offset, pens } = useRoom();
   const { tr, lang, sound } = useStore();
   const zh = lang === "zh";
   const pen = usePenaltyText();
@@ -95,21 +95,9 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
     warmCards(house);
   }, [house]);
 
-  /* ---------------- the card's moment: its power's cue or its kind's sting, as it lands ---------------- */
-  const openedOn = useRef(tb.cardKey);
-  useEffect(() => {
-    if (!up || !rule || tb.cardKey === openedOn.current) return;
-    // (小姐's hello is the host's screen's to say: rogueOnline.ts)
-    if (rule.power === "buddy") return;
-    const sting = stingOf(rule);
-    const id = window.setTimeout(() => (rule.power ? playPower(rule.power) : sting && playSting(sting)), TURN_MS);
-    return () => window.clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [up, tb.cardKey]);
-
-  // one voice for the table: the big screen's when there is one, else the phone the moment belongs to
-  const alone = sound && !room?.screens;
-  useHostOnline(v, tb, { lang, custom }, { card: alone && drawer, power: alone && v.interrupt?.by === me, deck: alone && isHost });
+  useCardSting(tb);
+  // one voice for the table: the big screen's when there is one (`sound` is off here then), else the phone the moment belongs to
+  useHostOnline(v, tb, { lang, custom }, { card: sound && drawer, power: sound && v.interrupt?.by === me, deck: sound && isHost });
 
   /* ---------------- where the card comes from, and where it goes ---------------- */
   const root = useRef<HTMLDivElement>(null);
@@ -451,7 +439,7 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
             sober={custom}
             dim={!!big}
           >
-            {tb.cup && <KingsCup {...tb.cup} per={per} next={tb.kings === 1} sound={alone && drawer} wait={pens.length > 0} />}
+            {tb.cup && <KingsCup {...tb.cup} per={per} next={tb.kings === 1} sound={sound && drawer} wait={pens.length > 0} />}
             {middle ?? <Deck ref={top} remaining={v.left} played={tb.pile} canDraw={mine && !ask} onDraw={draw} onPile={() => setLogOpen(true)} shuffling={shuffling} />}
           </RoundTable>
           <div ref={hand} className="rgp-hand" inert={!!big || (!!round && !up)}>

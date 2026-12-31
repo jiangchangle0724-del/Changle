@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { RoomView } from "../../room/protocol";
 import { getLang, money, spaceName, t } from "../i18n";
 import { audioReady, isMuted, sfx } from "../sound";
-import { serverNow } from "../store";
+import { send, serverNow, useApp } from "../store";
 import { useWakeLock } from "../wake";
 import { Board, flightToFly, moodOf, reducedMotion } from "./Board";
 import { Countdown, GameTitle, TEAM_COLORS, moneyOrHidden, seatName, teamLabel, teamOf } from "./common";
@@ -26,6 +26,7 @@ import { Qr } from "./Lobby";
 import { CardFace, MoneyFx, TvDice, useFreshCard, useTableCard } from "./Moments";
 import { doublesKind } from "./Doubles";
 import { SetCall } from "./Sets";
+import { MidnightCall, MidnightNext, useMidnight } from "./Midnight";
 import { DealCall } from "./Deal";
 import { NewsBanner } from "./News";
 import { TvOn } from "./RulesOn";
@@ -53,6 +54,7 @@ export function Screen({ v }: { v: RoomView }) {
   // (a TV left on the board shouldn't go dark between turns)
   useWakeLock(true);
   useTvPage();
+  useEars();
   return (
     <>
       {v.phase === "lobby" ? <TvLobby v={v} /> : <TvGame v={v} />}
@@ -114,6 +116,7 @@ function TvLobby({ v }: { v: RoomView }) {
           {/* (a game takes two teams, a computer's counts: Lobby.tsx) */}
           {people.length === 0 ? t("tvNobody") : v.teams.length < 2 ? t("needTwo") : t("tvHostStarts", { name: host?.name || t("hostName") })}
         </p>
+        <MidnightNext big />
       </section>
       {v.teams.length > 0 && (
         <ul class="teams tv" aria-label={t("teams")}>
@@ -134,6 +137,7 @@ function TvLobby({ v }: { v: RoomView }) {
           })}
         </ul>
       )}
+      <MidnightCall v={v} big mid />
       <SoundHint />
     </main>
   );
@@ -208,7 +212,10 @@ function TvGame({ v }: { v: RoomView }) {
   // (a city's card or a question is up in the column: the board over it says only who's awaited)
   const brief = !!g.trivia || !!arrivedAt(v, landAt);
   const dance = useDanceClock(v);
-  const idle = useIdleWarn(v);
+  // (not while a city has its New Year: everyone's watching that, and it has the middle: ui/Midnight.tsx)
+  const eve = useMidnight();
+  const warn = useIdleWarn(v);
+  const idle = eve ? null : warn;
   // With the 3D board in its room a drawn card comes off the real deck on the table and is held up for
   // the room to read (world3d/cards.ts), not laid over the middle of the board: unless the middle is
   // showing something else (TvCenter, below: an auction, a quiz, the silence, the turn clock).
@@ -219,7 +226,7 @@ function TvGame({ v }: { v: RoomView }) {
     return (
       <main class="screen over big finale">
         <div class="tv-board" key="board">
-          <Board v={v} big finale={g.s.winner ?? 0} />
+          <Board v={v} big finale={g.s.winner ?? 0} over={<MidnightCall v={v} big />} />
         </div>
         {/* (the teams' place along the top, kept: the table stays the size it was) */}
         <div class="tv-top" data-hud="top" aria-hidden="true" />
@@ -238,6 +245,7 @@ function TvGame({ v }: { v: RoomView }) {
             <>
               <TvDice v={v} played={lastMove.current} />
               <SetCall v={v} big />
+              <MidnightCall v={v} big mid={!midBusy && (onTable || !card)} />
               <DealCall v={v} big />
               <WorldCard v={v} big />
             </>
@@ -292,6 +300,25 @@ function TvGame({ v }: { v: RoomView }) {
       <SoundHint />
     </main>
   );
+}
+
+/**
+ * The phones are silent for this screen (App.tsx, useQuiet): while its browser still wants a tap nobody hears anything,
+ * so the room is told, and the host's phone says to go and tap it. (Each line starts from "it can be heard": room.ts)
+ */
+function useEars() {
+  const open = useApp().status === "open";
+  useEffect(() => {
+    if (!open) return;
+    let deaf = false;
+    const id = setInterval(() => {
+      const now = !isMuted() && !audioReady();
+      if (now === deaf) return;
+      deaf = now;
+      send({ t: "ears", on: !now });
+    }, 1_500);
+    return () => clearInterval(id);
+  }, [open]);
 }
 
 /**

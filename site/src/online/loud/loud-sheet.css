@@ -215,6 +215,48 @@
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
+/* where it is heard, and what to do when it isn't: it stays at the foot while the list goes by under it (Heard.tsx) */
+.ld-heard {
+  position: sticky;
+  /* (over the sheet's own space at the foot, .sheet-body) */
+  bottom: -24px;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 var(--space-3);
+  margin: 0 -18px;
+  padding: 10px 18px 14px;
+  background: linear-gradient(to bottom, transparent, var(--dusk) 10px);
+}
+.ld-heard p {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-2);
+  font: 700 var(--text-sm) / 1.35 var(--font-text);
+}
+.ld-heard svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.ld-heard[data-off] p {
+  color: var(--color-warning);
+}
+.ld-heard > button:not(.btn) {
+  min-height: var(--tap);
+  color: var(--color-text);
+  font: 800 var(--text-sm) / 1.2 var(--font-text);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.ld-heard small {
+  grid-column: 1 / -1;
+  padding-bottom: var(--space-2);
+  color: var(--color-text-2);
+  font: 600 var(--text-sm) / var(--leading) var(--font-text);
+}
 .ld-host {
   margin-top: auto;
   padding-top: var(--space-2);

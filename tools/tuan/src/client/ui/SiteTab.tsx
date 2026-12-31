@@ -4,26 +4,31 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { MyHome, PromosPage } from "../../api";
 import type { FaultSeen } from "../../engine/faults";
-import { getFaults, getPromos } from "../api";
+import type { ReportSeen } from "../../engine/reports";
+import { getFaults, getPromos, getReports } from "../api";
 import { t } from "../i18n";
 import { Desk } from "./Desk";
 import { Faults } from "./Faults";
 import { GivePanel } from "./Give";
 import { FirstThings, OwnerPanel } from "./Owner";
 import { Promos } from "./Promos";
+import { Reports } from "./Reports";
 import { Review } from "./Review";
 
 export function SiteTab() {
   const focusNext = useRef(false);
   const [faults, setFaults] = useState<FaultSeen[] | null>(null);
   const [promos, setPromos] = useState<PromosPage | null>(null);
+  const [reports, setReports] = useState<ReportSeen[] | null>(null);
   useEffect(() => {
+    void getReports().then((page) => setReports(page.reports), () => undefined);
     void getFaults().then((page) => setFaults(page.faults), () => undefined);
     void getPromos().then(setPromos, () => undefined);
   }, []);
   const site = (home: MyHome, load: () => Promise<void>, loading: boolean) => (
     <>
       <FirstThings home={home} loading={loading} focusNext={focusNext} />
+      {!!reports?.length && <Reports reports={reports} onReports={setReports} />}
       {!!faults?.length && <Faults faults={faults} />}
       {!!home.applications?.length && (
         <Review
@@ -39,6 +44,7 @@ export function SiteTab() {
       {!!promos?.goods.length && <Promos page={promos} onPage={setPromos} />}
       <OwnerPanel home={home} onChange={() => void load()} />
       {promos && !promos.goods.length && <p class="hint">{t("adsNone")}</p>}
+      {reports && !reports.length && <p class="hint">{t("repNone")}</p>}
       {faults && !faults.length && <p class="hint">{t("faultsNone")}</p>}
     </>
   );

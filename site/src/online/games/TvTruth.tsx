@@ -69,7 +69,14 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
     truthSfx.cork();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [choosing]);
-  const rise = useCallback(() => setUp(true), []);
+  const risen = useRef(up);
+  risen.current = up;
+  const rise = useCallback(() => {
+    if (risen.current) return;
+    risen.current = true;
+    if (sound) truthSfx.dealt();
+    setUp(true);
+  }, [sound]);
   useEffect(() => {
     if (v.phase === "spin") setUp(false);
     else if (v.phase === "card") setUp(true);

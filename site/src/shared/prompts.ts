@@ -69,13 +69,25 @@ export const depthAt = (n: number, hot: 0 | 1 | 2 = 0) => (n % 4 === 3 ? 1.5 : M
 const heatOf = (packs: readonly string[]): 0 | 1 | 2 => (packs.includes("extreme") ? 2 : packs.includes("spicy") ? 1 : 0);
 /** How many of the next cards that fit are looked at for one of the right depth (a few would soon be only those passed over). */
 const LOOK = 40;
-/** How a game picks among them: how many cards it has dealt, how deep each place in the list goes, and its dice. `met`: how many here have met the card there on another night. */
-export type Pace = { n: number; depth: (i: number) => number; random?: () => number; met?: (i: number) => number };
+/**
+ * How a game picks among them: how many cards it has dealt, how deep each place in the list goes, and its dice. `met`: how
+ * many here have met the card there on another night. `tonight`: whether it's one of 限定's that comes at this table tonight.
+ */
+export type Pace = { n: number; depth: (i: number) => number; random?: () => number; met?: (i: number) => number; tonight?: (i: number) => boolean };
 
 /** What `deal` needs to know of a card. */
-type Listed = { cat: string; fam?: string; off?: boolean };
-/** Dealt at this table: by its own 分类, or as what it counts as at a family one (data/prompts.ts, `fam`). */
-export const suits = (card: Listed, packs: readonly string[]) => packs.includes(card.cat) || (!!card.fam && packs.includes(card.fam));
+type Listed = { cat: string; fam?: string; off?: boolean; season?: string };
+/** Dealt at this table: by its own 分类, or as what it counts as at a family one (data/prompts.ts, `fam`). (限定's have a rule of their own there, `isTonights`.) */
+export const suits = (card: Listed, packs: readonly string[]) => !card.season && (packs.includes(card.cat) || (!!card.fam && packs.includes(card.fam)));
+/** 限定: one card in this many is the feast's, from the first of either way to play. */
+export const FEST_EVERY = 3;
+/** The same for cards in a row (谁干的's, to look through): one of `theirs` and then the others, for as long as there are any of theirs. */
+export function woven<X>(theirs: readonly X[], others: readonly X[]): X[] {
+  const row: X[] = [];
+  const [a, b] = [[...theirs].reverse(), [...others].reverse()];
+  while (a.length || b.length) row.push(((row.length % FEST_EVERY === 0 && a.length) || !b.length ? a : b).pop()!);
+  return row;
+}
 
 /**
  * 分类: the next card for the categories in `packs`. `pile` holds the places (in `cards`) not dealt
@@ -84,7 +96,8 @@ export const suits = (card: Listed, packs: readonly string[]) => packs.includes(
  * `allow` can rule cards out for now (点名卡 with too few players): they stay in the pile. A card
  * that's been put away (`off`) is never dealt. With `pace` it's one of the next few, the likelier
  * the nearer it is to how deep the game is by now; and never one somebody here has met while there's
- * one nobody has.
+ * one nobody has. On a feast's nights every third to leave the pile is one of its own, from the first, as long as
+ * there's one nobody here has met.
  */
 export function deal(
   pile: number[],
@@ -95,7 +108,13 @@ export function deal(
   allow: (i: number) => boolean = () => true,
   pace?: Pace,
 ): number {
-  const fits = (i: number) => !!cards[i] && !cards[i].off && suits(cards[i], packs) && allow(i);
+  const festive = (i: number) => !!cards[i] && !!pace?.tonight?.(i) && allow(i);
+  const dealt = () => {
+    const left = new Set(pile);
+    return cards.filter((c, i) => !c.off && !left.has(i)).length;
+  };
+  const fest = !!pace?.tonight && dealt() % FEST_EVERY === 0 && pile.some((i) => festive(i) && !pace.met?.(i));
+  const fits = (i: number) => (fest ? festive(i) : !!cards[i] && !cards[i].off && suits(cards[i], packs) && allow(i));
   const coming = () => {
     let at: number[] = [];
     let least = Infinity;

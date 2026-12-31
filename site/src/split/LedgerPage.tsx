@@ -11,7 +11,7 @@
  * after the # (invite.ts). The ledger is read from the server, the key comes off the address, and
  * the page asks which of the people in the ledger this phone's owner is.
  */
-import { ArrowRightLeft, Camera, CircleAlert, CloudOff, CornerUpRight, Ellipsis, FileQuestion, Link2, Link2Off, Lock, MessageSquareText, Plus, ReceiptText, Search, Send, Stamp, WifiOff, X } from "lucide-react";
+import { ArrowRightLeft, Camera, ChevronRight, CircleAlert, CloudOff, CornerUpRight, Ellipsis, FileQuestion, Link2, Link2Off, Lock, MessageSquareText, Plus, ReceiptText, Search, Send, Stamp, WifiOff, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { useAccount } from "../account/AccountContext";
@@ -35,16 +35,14 @@ import { remember } from "./fly";
 import { localDay, money, signedMoney } from "./format";
 import { Checklist, useFirstSteps } from "./FirstTime";
 import { OneMore } from "./FromTable";
-import { balanceLabel } from "./glance";
 import { ImportButton, ImportSheet, useImports } from "./Import";
 import { keyFrom } from "./invite";
 import { doneStarting, invitePicked, wasStarted } from "./invites";
 import { draftLike, keptKey, pickUp, startedFrom, type Draft, type Kept } from "./draft";
 import { WhoStep } from "./Join";
-import { byDay, calledOf, dayLabel, lostLine, mine, nameFor, partOf, paysLine, spentOn, syncLine, transferLine } from "./lines";
-import { nextPayer } from "./next";
+import { balanceLabel, byDay, calledOf, dayLabel, inList, lostLine, mine, partOf, paysLine, spentOn, syncLine, transferLine, whereYouAre } from "./lines";
 import { CarriedSheet, CarryNudge, useSendBack } from "./Carry";
-import { endsOf } from "./carrying";
+import { endsOf, tellMoves } from "./carrying";
 import { dayCounted, lateDays, rateDay, rateYear } from "./interest";
 import { useDay } from "./Late";
 import { lookAgain, startedHere, thankSoon, useBookOpen } from "./mailbook";
@@ -52,7 +50,9 @@ import { MailSheet } from "./Mails";
 import { OwnMailRow, OwnMailSheet } from "./OwnMail";
 import { mayAsk, toldKnown, useOwnMail } from "./ownMail";
 import { PaidSheet, useTakeBack } from "./Paid";
-import { Bar, bringIntoSight, Face, useKeyboardUp, useRolling } from "./parts";
+import { Bar, bringIntoSight, useKeyboardUp, useRolling } from "./parts";
+import { PersonSheet } from "./People";
+import { outlayOf } from "./people";
 import { PhotoPicker } from "./Photos";
 import { MomentSheet } from "./MomentSheet";
 import { PictureSheet } from "./PictureSheet";
@@ -179,9 +179,8 @@ export function LedgerPage({ id }: { id: string }) {
     was.current = view;
   }
   /** 记一笔 is open: for a new expense (null), or to change the one with this id */
-  // (a new one can start with someone else as the one who paid: 谁该付下一笔)
-  // (or with what 一句话 has read so far)
-  const [entry, setEntry] = useState<{ edit: string | null; payer?: string; like?: string; told?: Draft } | null>(null);
+  // (a new one can start with what 一句话 has read so far)
+  const [entry, setEntry] = useState<{ edit: string | null; like?: string; told?: Draft } | null>(null);
   /** 一句话's sheet is open (SayIt.tsx) */
   const [saying, setSaying] = useState(false);
   const sayField = useRef<HTMLTextAreaElement>(null);
@@ -290,6 +289,11 @@ export function LedgerPage({ id }: { id: string }) {
   useEffect(() => {
     if (made && account) void invitePicked(id, lang);
   }, [made, account, id, lang]);
+  // what came from another ledger before it kept the transfers it stands for is told them (carrying.ts), once the server is
+  // heard from: nobody did anything, so nothing is left waiting on the phone for it
+  useEffect(() => {
+    if (sync.live && ledger && ledger.locked === undefined) tellMoves(ledger);
+  }, [ledger, sync.live]);
   // who pays whom: worked out again only when the ledger itself has changed
   const plan = useMemo(() => (ledger ? settlement(ledger) : null), [ledger]);
   const hasExpenses = !!ledger && expensesOf(ledger).length > 0;
@@ -415,11 +419,11 @@ export function LedgerPage({ id }: { id: string }) {
     setEntry(null);
     setReceipts(chosen.slice(0, RECEIPTS_MAX));
   }
-  const openEntry = (edit: string | null, payer?: string, like?: string, told?: Draft) =>
+  const openEntry = (edit: string | null, like?: string, told?: Draft) =>
     turn("up", () => {
       rollFrom.current = me ? (balances(ledger)[me] ?? 0) : 0;
       setSaying(false);
-      setEntry({ edit, payer, like, told });
+      setEntry({ edit, like, told });
     });
   // (the sheet up and the cursor in its field within the tap, as 搜索账目 does: an iPhone's keyboard comes for nothing less.
   // The list behind stays where it was: the sheet comes to the keyboard, nothing has to scroll to the field)
@@ -460,7 +464,6 @@ export function LedgerPage({ id }: { id: string }) {
         me={me}
         editing={editing}
         like={like}
-        payer={entry.payer}
         told={entry.told}
         kept={back}
         onKeep={(k) => (k ? kept.current.set(keptAs, k) : kept.current.delete(keptAs))}
@@ -469,7 +472,7 @@ export function LedgerPage({ id }: { id: string }) {
           setFresh((n) => n + 1);
         }}
         lang={lang}
-        onAgain={(e) => openEntry(null, undefined, e.id)}
+        onAgain={(e) => openEntry(null, e.id)}
         onClose={() =>
           turn("down", () => {
             rollFrom.current = null;
@@ -526,13 +529,13 @@ export function LedgerPage({ id }: { id: string }) {
       <SyncNote ledger={ledger} lost={held.lost} line={line} lang={lang} />
       {view === "list" ? (
         <section className={`split-panel${cameFrom.current ? ` is-from-${cameFrom.current}${flew.current ? " is-flying" : ""}` : ""}`} id="split-list" role="tabpanel" aria-labelledby="split-list-tab">
-          <Hero ledger={ledger} me={me} lang={lang} rollFrom={rollFrom.current} landed={landed.at(-1) ?? null} onAdd={locked ? undefined : (who) => openEntry(null, who)} onWorld={locked ? undefined : () => setWorlds(true)} />
+          <Hero ledger={ledger} me={me} lang={lang} rollFrom={rollFrom.current} landed={landed.at(-1) ?? null} mayChange={!locked} onWorld={locked ? undefined : () => setWorlds(true)} />
           {!locked && <CarryNudge carries={imports.due} lang={lang} onSee={(from) => setImporting({ from })} onLeave={imports.asked} />}
           {/* (one of the two at a time: a bill to record is no time to settle) */}
           {!locked &&
             hasExpenses &&
             (monthly.bill ? (
-              <MonthlyNudge bill={monthly.bill} ledger={ledger} lang={lang} onAdd={(draft) => openEntry(null, undefined, undefined, draft)} onLeave={monthly.leave} />
+              <MonthlyNudge bill={monthly.bill} ledger={ledger} lang={lang} onAdd={(draft) => openEntry(null, undefined, draft)} onLeave={monthly.leave} />
             ) : (
               <SettleNudge ledger={ledger} me={me} clear={plan.clear} lang={lang} onSee={() => { setLanded(NONE); setView("settle"); }} />
             ))}
@@ -555,7 +558,7 @@ export function LedgerPage({ id }: { id: string }) {
             from={landFrom}
             onLanded={clearLanding}
             onOpen={locked ? undefined : openRow}
-            onAgain={locked ? undefined : (again) => openEntry(null, undefined, again)}
+            onAgain={locked ? undefined : (again) => openEntry(null, again)}
             onDelete={locked ? undefined : deleteRow}
             onPaid={locked ? undefined : setPaid}
             onUndoPaid={locked ? undefined : takeBack}
@@ -624,7 +627,7 @@ export function LedgerPage({ id }: { id: string }) {
         me={me}
         lang={lang}
         field={sayField}
-        onEdit={(draft) => openEntry(null, undefined, undefined, draft)}
+        onEdit={(draft) => openEntry(null, undefined, draft)}
         onSaved={(ids, from) => {
           landFrom.current = from;
           setSaying(false);
@@ -672,12 +675,19 @@ export function LedgerPage({ id }: { id: string }) {
         ledger={ledger}
         me={me}
         lang={lang}
-        onCarried={(entry) => {
+        onCarried={({ entry, hub }) => {
           setView("list");
           setQuery("");
           setLanded([entry]);
-          const e = heldOf(id) && shown(heldOf(id)!).entries.find((x): x is Expense => x.id === entry && x.kind === "expense");
-          toast(say(lang, "carryDone"), e ? { action: { label: say(lang, "undo"), onClick: () => sendBack(e) } } : undefined);
+          /** the ledger as it is at that moment: somebody may have come along with it */
+          const now = () => shown(heldOf(id) ?? held);
+          const e = now().entries.find((x): x is Expense => x.id === entry && x.kind === "expense");
+          const undo = (e: Expense) => {
+            sendBack(e);
+            // (and everyone paying one person, which came with it, unless somebody has picked another way since)
+            if (hub && now().hub === hub) record(id, { do: "hub", member: null });
+          };
+          toast(hub ? say(lang, "carryDoneHub", { who: inList(now(), hub, me, lang) }) : say(lang, "carryDone"), e ? { action: { label: say(lang, "undo"), onClick: () => undo(e) } } : undefined);
         }}
       />
       <OffsetSheet ledger={ledger} id={offset} me={me} lang={lang} mayChange={!locked} onRemove={takeOut} onClose={() => setOffset(null)} />
@@ -909,9 +919,9 @@ function SettleNudge({ ledger, me, clear, lang, onSee }: { ledger: Ledger; me: s
 
 /**
  * The top of a ledger: its little world (worlds.ts) on the turntable, and beside it where you stand
- * and who should pay next. With nothing recorded yet, a word to begin with.
+ * and what you pay in all. With nothing recorded yet, a word to begin with.
  */
-export function Hero({ ledger, me, lang, rollFrom, landed, onAdd, onWorld }: { ledger: Ledger; me: string | undefined; lang: Lang; rollFrom: number | null; /** an expense just recorded: its world turns once for it */ landed?: string | null; onAdd?: (who: string) => void; /** 换小世界: a tap on it (nothing, where it can't be changed) */ onWorld?: () => void }) {
+export function Hero({ ledger, me, lang, rollFrom, landed, mayChange, onWorld }: { ledger: Ledger; me: string | undefined; lang: Lang; rollFrom: number | null; /** an expense just recorded: its world turns once for it */ landed?: string | null; /** not a locked ledger, nor one opened to look at */ mayChange?: boolean; /** 换小世界: a tap on it (nothing, where it can't be changed) */ onWorld?: () => void }) {
   const started = expensesOf(ledger).length > 0 || transfersOf(ledger).length > 0;
   return (
     <div className="split-hero">
@@ -927,7 +937,7 @@ export function Hero({ ledger, me, lang, rollFrom, landed, onAdd, onWorld }: { l
       {started ? (
         <div className="split-hero-said">
           <Standing ledger={ledger} me={me} lang={lang} rollFrom={rollFrom} />
-          <NextPayer ledger={ledger} me={me} lang={lang} onAdd={onAdd} />
+          <MyTotal ledger={ledger} me={me} lang={lang} mayChange={mayChange} />
         </div>
       ) : (
         <div className="split-standing">
@@ -940,9 +950,11 @@ export function Hero({ ledger, me, lang, rollFrom, landed, onAdd, onWorld }: { l
 }
 
 /**
- * Where you stand, then how much everyone spent. A viewer sees only the total.
+ * Where you stand, then how much everyone spent. A viewer sees only the total; somebody who is paid for (代付), who pays,
+ * and how much of it is theirs.
  */
 function Standing({ ledger, me, lang, rollFrom }: { ledger: Ledger; me: string | undefined; lang: Lang; rollFrom: number | null }) {
+  const at = whereYouAre(ledger, me, lang);
   const who = mine(ledger, me);
   const total = say(lang, "spent", { amount: signedMoney(spent(ledger), ledger.currency, lang) });
   // (one person alone owes nobody: what it came to, and that the others are to come in)
@@ -953,6 +965,12 @@ function Standing({ ledger, me, lang, rollFrom }: { ledger: Ledger; me: string |
         <>
           <p className="split-standing-lead">{total}</p>
           <p className="split-standing-sub">{say(lang, "aloneSub")}</p>
+        </>
+      ) : at?.by ? (
+        <>
+          <p className="split-standing-words">{at.words}</p>
+          <p className={`split-figure ${sizeClass(money(at.net, ledger.currency, lang))}`}>{money(at.net, ledger.currency, lang)}</p>
+          <p className="split-standing-sub">{total}</p>
         </>
       ) : who ? (
         <>
@@ -1024,32 +1042,47 @@ function Shift({ value, children }: { value: string; children: ReactNode }) {
 }
 
 /**
- * 谁该付下一笔 (next.ts): whoever owes the most, as their face and a word, under where you stand: a
- * tap starts 记一笔 with them as the one who paid. Nothing while nobody owes anybody; on a locked
- * ledger or a 查看链接 (no `onAdd`) it only says so. (How much they owe is under their own face,
- * Seats.tsx; here it is only read out.)
+ * 你一共付了多少 (people.ts, outlayOf; Steve, 2026-12-30: 改成我总共付了多少钱，记得也要加入替别人支付的金额), under where you stand:
+ * everything you pay for this ledger, and of what it is made up when it isn't only your own part. A tap opens your
+ * statement, with every line of it. (It took the place of 下一笔该谁付, which is still said where 谁付的 is picked.)
  */
-function NextPayer({ ledger, me, lang, onAdd }: { ledger: Ledger; me: string | undefined; lang: Lang; onAdd?: (who: string) => void }) {
-  const next = nextPayer(ledger);
-  if (!next) return null;
-  // (you in the middle of a line: lower case in English)
-  const who = next.id === mine(ledger, me) ? say(lang, "youInList") : nameFor(ledger, next.id, me, lang);
-  const owes = money(next.owes, ledger.currency, lang);
-  const said = (
-    <Shift value={next.id}>
-      <Face name={ledger.members.find((m) => m.id === next.id)?.name ?? ""} ledger={ledger} id={next.id} />
-      <strong className="split-next-text">{say(lang, "nextWho", { who })}</strong>
-      <span className="ui-visually-hidden">{say(lang, "nextWhy", { amount: owes })}</span>
-    </Shift>
-  );
-  return onAdd ? (
-    <button type="button" className="split-next" onClick={() => onAdd(next.id)}>
-      {said}
-      <span className="ui-visually-hidden">{say(lang, "nextAdd", { who })}</span>
-      <Plus aria-hidden="true" />
-    </button>
-  ) : (
-    <div className="split-next is-still">{said}</div>
+function MyTotal({ ledger, me, lang, mayChange }: { ledger: Ledger; me: string | undefined; lang: Lang; mayChange?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const who = mine(ledger, me);
+  const all = useMemo(() => (who ? outlayOf(ledger, who) : null), [ledger, who]);
+  if (!who || !all) return null;
+  const sum = (n: number) => money(n, ledger.currency, lang);
+  const { total, left, own, others, brought, lent } = all;
+  const parts = [
+    // (some of it paid already, some still to come)
+    ...(left && total > left ? [say(lang, "outlayPaid", { amount: sum(total - left) })] : []),
+    ...(others.length || brought || lent
+      ? [
+          ...(own ? [say(lang, "outlayOwn", { amount: signedMoney(own, ledger.currency, lang) })] : []),
+          ...others.map((o) => say(lang, "outlayFor", { who: inList(ledger, o.id, me, lang), amount: sum(o.amount) })),
+          ...(brought ? [say(lang, "outlayBrought", { amount: sum(brought) })] : []),
+          ...(lent ? [say(lang, "outlayLent", { amount: sum(lent) })] : []),
+        ]
+      : []),
+  ];
+  return (
+    <>
+      <button type="button" className="split-outlay" onClick={() => setOpen(true)}>
+        <strong>{say(lang, left ? "outlayDue" : "outlay", { amount: sum(total) })}</strong>
+        <ChevronRight aria-hidden="true" />
+        {parts.length > 0 && (
+          <span>
+            {parts.map((part, i) => (
+              <span key={i} className="split-part">
+                {part}
+                {i < parts.length - 1 && " \u00b7 "}
+              </span>
+            ))}
+          </span>
+        )}
+      </button>
+      <PersonSheet ledger={ledger} who={open ? who : null} onClose={() => setOpen(false)} me={me} lang={lang} mayChange={mayChange} />
+    </>
   );
 }
 

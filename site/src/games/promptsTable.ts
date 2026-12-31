@@ -4,7 +4,7 @@
  * tapped; and everything counted so far. Each move gives back a new table and leaves the old one
  * alone, so a card thrown by mistake can come back exactly as it was.
  */
-import { askFor, CARDS, catAt, DEPTH, isHot, LISTED, type Cat, type Mode, type Prompt } from "../data/prompts";
+import { askFor, CARDS, catAt, DEPTH, isHot, isTonights, LISTED, type Cat, type Fest, type Mode, type Prompt } from "../data/prompts";
 import type { T } from "../i18n";
 import { shuffle } from "../lib/random";
 import type { PromptsTally } from "../shared/protocol";
@@ -25,8 +25,8 @@ export type Dealt = {
   twist: Twist | null;
 };
 
-/** How this table plays (`custom`: its penalty is one of its own, not a drink). */
-export type House = { packs: readonly Cat[]; fingers: Fingers; twists: boolean; players: readonly string[]; custom?: boolean };
+/** How this table plays (`fest`: 限定, whose cards come up tonight, if any; `custom`: its penalty is one of its own, not a drink). */
+export type House = { packs: readonly Cat[]; fest?: Fest | null; fingers: Fingers; twists: boolean; players: readonly string[]; custom?: boolean };
 
 /** What the card that's up came to: who drinks, how many sips, and whether they were the only one or the whole table; 追问: what they're asked. */
 export type Paid = { who: string[]; times: number; kind: "some" | "only" | "all"; ask?: T; /** 替罪羊: everyone it was drawn from */ of?: string[] };
@@ -93,7 +93,7 @@ function dealt(t: Omit<Table, "next">, key: number, house: House, random: Dice):
   const named = house.players.length >= WHO_MIN;
   const cat = (i: number) => catAt(cards[i], house.packs);
   const met = new Set(t.met?.[mode]);
-  const at = deal(pile, cards, house.packs, shuffle, t.up.at, (i) => named || !hasWho(cards[i]), { n, depth: (i) => DEPTH[cat(i)], random, met: (i) => (met.has(i) ? 1 : 0) });
+  const at = deal(pile, cards, house.packs, shuffle, t.up.at, (i) => named || !hasWho(cards[i]), { n, depth: (i) => DEPTH[cat(i)], random, met: (i) => (met.has(i) ? 1 : 0), tonight: (i) => isTonights(cards[i], house.packs, house.fest ?? null) });
   const who = hasWho(cards[at]) ? pickWho(house.players, t.lastWho, random) : null;
   const card = cat(at) === cards[at].cat ? cards[at] : { ...cards[at], cat: cat(at) };
   return { ...rest, piles: { ...t.piles, [mode]: pile }, next: { ...blank, card, at, who, twist: who ? null : twist } };
@@ -204,7 +204,8 @@ function redealt(t: Table, house: House, random: Dice): Table {
 /** The rules changed: the card that's up stays, and the one under it too unless it no longer fits. */
 export function fit(t: Table, house: House, random: Dice = Math.random): Table {
   const { next } = t;
-  const stale = (next.from === "deck" && !!next.card && !house.packs.includes(next.card.cat)) || (!!next.twist && (!house.twists || !!house.fingers)) || (next.kind === "titles" && !!house.fingers);
+  const comes = (card: Prompt) => (card.season ? isTonights(card, house.packs, house.fest ?? null) : house.packs.includes(card.cat));
+  const stale = (next.from === "deck" && !!next.card && !comes(next.card)) || (!!next.twist && (!house.twists || !!house.fingers)) || (next.kind === "titles" && !!house.fingers);
   return stale ? redealt(t, house, random) : t;
 }
 

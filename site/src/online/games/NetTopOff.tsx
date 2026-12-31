@@ -2,7 +2,7 @@ import { Hand, RotateCcw, SkipForward } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import { Toggle } from "../../games/Setup";
-import { refreshAudio, unlockAudio } from "../../lib/audio/engine";
+import { ownEar, refreshAudio, unlockAudio } from "../../lib/audio/engine";
 import { confetti } from "../../lib/confetti";
 import { reduced } from "../../lib/motion";
 import { holdBackground } from "../../lib/music";
@@ -18,6 +18,7 @@ import type { Poster } from "../../party/topoff/poster";
 import { END, mlSay, rulesText, SIDE_COLOR, sideName } from "../../party/topoff/say";
 import { LobbyFoot, seated } from "../../party/stand/LobbyFoot";
 import { Stand, Stands } from "../../party/stand/Stand";
+import { farGlasses, useFar } from "../../party/topoff/FarGlass";
 import { Runner } from "../../party/topoff/Runner";
 import { Tubs, useTubs } from "../../party/topoff/Tubs";
 import type { TopoffView } from "../../shared/protocol";
@@ -28,10 +29,13 @@ import { usePlayers, useWatching } from "../players";
 import { useRoom } from "../RoomContext";
 import { HostButton, HostRow, Waiting } from "./common";
 
+/** the table hasn't answered in this long: what this phone has to say is said again */
+const AGAIN_MS = 1500;
+
 /** 顶住了 at a table (rules: shared/engine/games/topoff.ts): your own phone is your glass, and the rest watch two tubs. */
 export function NetTopOff({ v, onLeave }: { v: TopoffView; onLeave: () => void }) {
-  const { room, me, isHost, g, nameOf, now } = useRoom();
-  const { lang, sound } = useStore();
+  const { room, me, isHost, g, nameOf, now, status } = useRoom();
+  const { lang, sound, tvSound } = useStore();
   const zh = lang === "zh";
   const custom = usePenaltyText().isCustom;
   const players = usePlayers();
@@ -49,9 +53,11 @@ export function NetTopOff({ v, onLeave }: { v: TopoffView; onLeave: () => void }
   const [eyes, setEyes] = useState(false);
   const [asking, setAsking] = useState(false);
   const on = carrying && down === v.heat && !(v.phase === "run" && mine?.st !== "run");
+  const over = v.phase === "end";
+  const [shown, setShown] = useState(false);
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
-  }, [v.phase, carrying]);
+  }, [v.phase, carrying, shown]);
   // a trip being done again is a new one
   const tries = useRef(0);
   const was = useRef(v.phase);
@@ -86,23 +92,44 @@ export function NetTopOff({ v, onLeave }: { v: TopoffView; onLeave: () => void }
     if (stale) g("settle", { on: false });
   }, [stale, g]);
 
-  const { ml, pouring } = useTubs(v.tubs, sound && !on && !room?.screens, most);
-  const over = v.phase === "end";
-  const [shown, setShown] = useState(false);
+  // (from before 躺好了: the tap that wakes this phone's sound is that one)
+  useEffect(() => (tvSound && carrying ? ownEar() : undefined), [tvSound, carrying]);
+
+  // a line can go down just as they lie still, or just as they get there: said again until the table has it
+  const lies = useRef(false);
+  const ended = useRef<Record<string, unknown> | null>(null);
+  const state = `${v.phase} ${mine?.st}`;
+  useEffect(() => {
+    if (state !== "run run") ended.current = null;
+    if (!on) lies.current = false;
+    if (!on || (state !== "run run" && v.phase !== "place")) return;
+    let missed = 0;
+    const id = window.setInterval(() => {
+      if (ended.current) return g("end", ended.current);
+      missed = v.phase === "place" && lies.current !== (mine?.st === "set") ? missed + 1 : 0;
+      if (missed > 1) g("settle", { on: lies.current });
+    }, AGAIN_MS);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, on, g]);
+
+  const { ml, pouring } = useTubs(v.tubs, sound && !on, most);
+  const far = useFar(v);
+  // (the last ones are still to be poured: who has won is said when they are in)
   const paper = useRef<HTMLCanvasElement>(null);
   const won = over && !!v.winner && v.teams[v.winner].includes(me);
   useEffect(() => {
     if (!over) return setShown(false);
-    const id = window.setTimeout(() => {
-      setShown(true);
-      if (!won) return;
-      if (sound) sfx.win();
-      haptic([20, 40, 60]);
-      if (!reduced()) confetti(paper.current, { x: 0.5, y: 0.5, angle: -90, spread: 90, count: 130 });
-    }, 2600);
+    const id = window.setTimeout(() => setShown(true), 2600);
     return () => window.clearTimeout(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [over]);
+  useEffect(() => {
+    if (!shown || !won) return;
+    if (sound) sfx.win();
+    haptic([20, 40, 60]);
+    if (!reduced()) confetti(paper.current, { x: 0.5, y: 0.5, angle: -90, spread: 90, count: 130 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown]);
   const nextIn = useSecondsLeft(v.phase === "result" && v.nextAt ? v.nextAt : null, now);
 
   const hostName = nameOf(room?.host);
@@ -144,16 +171,16 @@ export function NetTopOff({ v, onLeave }: { v: TopoffView; onLeave: () => void }
     );
 
   /* ================================================================ how it ended */
-  if (over) {
+  if (over && shown) {
     const lines = v.awards ? awardLines(v.awards, call, zh) : [];
     const title = v.winner ? (zh ? `${sideName(v.winner, true)}赢了` : `${sideName(v.winner, false)} wins`) : zh ? "一样多，平手" : "Dead level";
     const poster = (): Poster => ({ lang, title, sub: zh ? "谁的桶更满" : "the fuller tub", ml: v.tubs, most, win: v.winner, lines: v.awards ? awardLines(v.awards, (p) => nameOf(p ?? "") || (zh ? "走了的人" : "someone"), zh) : [] });
     return (
       <NetFrame {...frame}>
         <canvas ref={paper} className="sp-confetti" aria-hidden="true" />
-        <div className="tio-land">
-          <Tubs zh={zh} ml={ml} most={most} pouring={pouring} win={shown ? v.winner : null} />
-          <h2 data-hide={!shown || undefined}>{title}</h2>
+        <div className="tio-land tio-watch">
+          <h2>{title}</h2>
+          <Tubs zh={zh} ml={ml} most={most} pouring={pouring} win={v.winner} />
           {isHost ? (
             <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => g("again")}>
               {zh ? "再来一局" : "Play again"}
@@ -161,7 +188,7 @@ export function NetTopOff({ v, onLeave }: { v: TopoffView; onLeave: () => void }
           ) : (
             <Waiting>{zh ? `等主人 ${hostName} 再开一局` : `Waiting for ${hostName} to go again`}</Waiting>
           )}
-          {shown && <AwardList lines={lines} />}
+          <AwardList lines={lines} />
           <SharePoster zh={zh} make={poster} />
         </div>
       </NetFrame>
@@ -181,9 +208,10 @@ export function NetTopOff({ v, onLeave }: { v: TopoffView; onLeave: () => void }
       limit={v.limit}
       goAt={start}
       sound={sound}
-      onSettle={(x) => g("settle", { on: x })}
-      onLeft={(left) => g("w", { left })}
-      onEnd={(x) => g("end", { ...x, heat: v.heat })}
+      ear={sound || tvSound}
+      onSettle={(x) => ((lies.current = x), g("settle", { on: x }))}
+      onNews={(x) => status === "open" && g("w", x)}
+      onEnd={(x) => ((ended.current = { ...x, heat: v.heat }), g("end", ended.current))}
       onAway={(x) => g("away", { on: x })}
       onQuit={() => (v.phase === "run" ? g("end", { end: "away", ml: 0, ms: 0, heat: v.heat }) : (g("settle", { on: false }), setDown(-1)))}
     />
@@ -232,12 +260,7 @@ export function NetTopOff({ v, onLeave }: { v: TopoffView; onLeave: () => void }
           <em>{r!.st === "set" ? (zh ? "放稳了" : "Steady") : zh ? "正在躺下" : "Getting down"}</em>
         ) : away ? (
           <em>{zh ? "掉线了，等 8 秒" : "Away: 8 seconds"}</em>
-        ) : (
-          <>
-            <i className="tio-cup" style={{ "--left": r!.left } as React.CSSProperties} />
-            <em className="tabular">{mlSay(Math.round(r!.left * full))}</em>
-          </>
-        )}
+        ) : null}
         {!watching && canFoul(side) && ((v.phase === "run" && r?.st === "run") || (v.phase === "result" && t?.end === "home")) && (
           <button type="button" className="tio-foul" onClick={() => (haptic(20), g("foul", { side }))}>
             <Hand size={18} aria-hidden="true" /> {zh ? "扶了！" : "Hands!"}
@@ -251,18 +274,21 @@ export function NetTopOff({ v, onLeave }: { v: TopoffView; onLeave: () => void }
     <NetFrame {...frame} dock={!on}>
       <div className="tio-watch" data-phase={v.phase}>
         <h2>
-          {v.phase === "result"
-            ? zh ? "倒进桶里" : "Into the tubs"
-            : v.phase === "place"
-              ? zh ? `${mates.map((r) => call(r.pid)).join("、")} 躺下放手机` : `${mates.map((r) => call(r.pid)).join(" & ")} getting down`
-              : zh ? "护着点，别碰手机" : "Walk alongside. Don't touch the phone"}
+          {over
+            ? zh ? "谁的桶更满？" : "Whose tub is fuller?"
+            : v.phase === "result"
+              ? heatLog.some((t) => t.end === "home") ? (zh ? "倒进桶里" : "Into the tubs") : zh ? "这趟没送到" : "Nothing got there"
+              : v.phase === "place"
+                ? zh ? `${mates.map((r) => call(r.pid)).join("、")} 躺下放手机` : `${mates.map((r) => call(r.pid)).join(" & ")} getting down`
+                : zh ? "护着点，别碰手机" : "Walk alongside. Don't touch the phone"}
         </h2>
-        <Tubs zh={zh} ml={ml} most={most} pouring={pouring} under={{ pink: tellTrip("pink"), mint: tellTrip("mint") }} />
+        <Tubs zh={zh} ml={ml} most={most} pouring={pouring} far={farGlasses({ far, v, ml, pouring, zh, name: call, none: on })} under={{ pink: tellTrip("pink"), mint: tellTrip("mint") }} />
         {v.phase === "result" && (
           <>
             <p className="sp-note">{zh ? `下一趟：${nexts}` : `Next: ${nexts}`}</p>
             {isHost ? (
-              <button type="button" className="btn btn-primary btn-lg btn-block" onClick={() => g("next")}>
+              // (it goes on by itself: a small phone stays with the tubs, and doesn't scroll down to this)
+              <button type="button" className="btn btn-primary btn-lg btn-block" data-follow="no" onClick={() => g("next")}>
                 {zh ? "下一趟" : "Next trip"}
                 {nextIn > 0 && <span className="tabular"> {nextIn}</span>}
               </button>
@@ -271,18 +297,20 @@ export function NetTopOff({ v, onLeave }: { v: TopoffView; onLeave: () => void }
             )}
           </>
         )}
-        <HostRow>
-          {v.phase === "result" ? (
-            <HostButton onClick={() => g("redo")}>
-              <RotateCcw size={16} aria-hidden="true" /> {zh ? "这趟重走" : "Redo this trip"}
-            </HostButton>
-          ) : (
-            <HostButton onClick={() => g("skip")}>
-              <SkipForward size={16} aria-hidden="true" /> {zh ? "跳过这趟" : "Skip this trip"}
-            </HostButton>
-          )}
-          <HostButton onClick={() => g("stop")}>{zh ? "不玩这局了" : "End this game"}</HostButton>
-        </HostRow>
+        {!over && (
+          <HostRow later>
+            {v.phase === "result" ? (
+              <HostButton onClick={() => g("redo")}>
+                <RotateCcw size={16} aria-hidden="true" /> {zh ? "这趟重走" : "Redo this trip"}
+              </HostButton>
+            ) : (
+              <HostButton onClick={() => g("skip")}>
+                <SkipForward size={16} aria-hidden="true" /> {zh ? "跳过这趟" : "Skip this trip"}
+              </HostButton>
+            )}
+            <HostButton onClick={() => g("stop")}>{zh ? "不玩这局了" : "End this game"}</HostButton>
+          </HostRow>
+        )}
       </div>
       {carry}
     </NetFrame>

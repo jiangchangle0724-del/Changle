@@ -10,7 +10,9 @@ export const TIME_ZONE: Record<string, string> = {
   mumbai: "Asia/Kolkata",
   dubai: "Asia/Dubai",
   lasvegas: "America/Los_Angeles",
-  vancouver: "America/Vancouver",
+  // (seven hours behind UTC the whole year since March 2026, which the tables of an older phone don't know:
+  // by its name they have it an hour behind all winter. The sign is this name's own way round.)
+  vancouver: "Etc/GMT+7",
   newyork: "America/New_York",
   tokyo: "Asia/Tokyo",
   beijing: "Asia/Shanghai",

@@ -179,6 +179,22 @@ test("a phone that is listening hears what another phone records", async () => {
   assert.deepEqual([await opened(newKey()), await opened(null), await opened(key, newId())], [false, false, false], "no live connection with the wrong key, with none, or to a ledger that isn't there");
 });
 
+test("which way everyone settles, kept as it is by whoever started it (Steve, 2026-12-30): with the owner's key along with the changes, and not without", async () => {
+  const [id, key, owner] = [newId(), newKey(), newKey()];
+  assert.equal((await call("POST", "/ledgers", key, { id, name: "周末", currency: "CAD", members: three }, { [OWNER_HEADER]: owner, ...someone() })).status, 201);
+  const way = (kept: boolean) => ({ id: newId(), at: Date.now(), change: { do: "way", member: null, kept } });
+  const hub = () => ({ id: newId(), at: Date.now(), change: { do: "hub", member: three[1].id } });
+  const sent = async (change: unknown, headers?: Record<string, string>) => {
+    const { status, data } = await call<Pushed>("POST", `/ledgers/${id}/changes`, key, { changes: [change] }, headers);
+    return [status, data.took?.join(), data.ledger?.hub ?? null, data.ledger?.kept ?? false];
+  };
+  for (const not of [undefined, { [OWNER_HEADER]: key }, { [OWNER_HEADER]: newKey() }, { [OWNER_HEADER]: "short" }]) assert.deepEqual(await sent(way(true), not), [200, "nothing", null, false], "not theirs to keep");
+  assert.deepEqual(await sent(way(true), { [OWNER_HEADER]: owner }), [200, "new", null, true], "its owner keeps it");
+  assert.deepEqual(await sent(hub()), [200, "nothing", null, true], "and nobody changes it");
+  assert.deepEqual(await sent(way(false), { [OWNER_HEADER]: owner }), [200, "new", null, false]);
+  assert.deepEqual(await sent(hub()), [200, "new", three[1].id, false], "until it is anybody's again");
+});
+
 test("the owner's two: the lock, and a new key for the invitation", async () => {
   const id = newId();
   const key = newKey();

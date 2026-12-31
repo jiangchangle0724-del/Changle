@@ -14,7 +14,8 @@ import { cleanItem, itemsIn, type ItemId } from '../items';
 import { cleanLook, randomLook, type Look } from '../look';
 import { PadLink, seatId } from '../net/pad-link';
 import { rttLevel } from '../net/latency';
-import { CODE_RE, type Cast, type FatalKey, type Menu, type MenuPerson, type PadCmd, type PadStatus, type RoomView } from '../net/protocol';
+import { TableWatch, type TableInfo } from '../host/table';
+import { CODE_RE, HOST_QUIET_MS, type Cast, type FatalKey, type Menu, type MenuPerson, type PadCmd, type PadStatus, type RoomView } from '../net/protocol';
 import { PLAYER_COLORS } from '../physics/config';
 import { installReports, watchCanvas, type ReportContext } from '../report';
 import { crowned, isFirst } from '../today';
@@ -33,7 +34,7 @@ import { openPause } from '../ui/pause';
 import { mountResults, type ResultsModel } from '../ui/results';
 import { secondFinger } from '../ui/second-finger';
 import { mountRotation } from '../ui/rotate';
-import { actionRow, enterFullscreen } from '../ui/settings';
+import { actionRow, enterFullscreen, type FarSound } from '../ui/settings';
 import { closeSheets, guardBack, onBack, sheetHost, type Sheet } from '../ui/sheet';
 import { mountThumb } from '../ui/thumb';
 import { bindControls } from './controls';
@@ -156,6 +157,25 @@ function backToTable(over?: string): void {
   }
   location.assign(`/t/${tableNo}`);
 }
+/**
+ * 桌子的主人（桌子带来的 `&host=1`）回桌上，是带着大屏和每部手机一起回：告诉主机结束这局，大家都会收到「这局结束了」、
+ * 各自回去。12-26 以前键上写着「结束，回到桌上」，其实只有他自己走（Steve：主人回去了，别的手机和大屏都没回去）。
+ * 别的人按只是自己走，这局照玩，键上也这么写。
+ */
+const tableHost = !!tableNo && params.get('host') === '1';
+let leading = false;
+function leaveTable(): void {
+  if (!tableHost) return backToTable();
+  if (leading) return;
+  leading = true;
+  const code = link?.code ?? joinPage.code;
+  send({ do: 'table' });
+  homeDirty = true;
+  // 大屏没答话（睡着了、关掉了）：自己先回去收桌，它醒来看到桌子不在玩了也会跟着回（host/main.ts）
+  setTimeout(() => backToTable(code), 2500);
+}
+/** 暂停、设置、大厅里那个键：按了是大家一起回（ends，要按两下），还是只有自己。 */
+const tableKey = tableNo ? { table: { go: leaveTable, ends: tableHost } } : {};
 
 const joinPage = mountJoin(frameEl, {
   code: (params.get('code') ?? '').toUpperCase().slice(0, 4),
@@ -274,7 +294,8 @@ function fatalLine(key: FatalKey): string {
 }
 function fatal(key: FatalKey): void {
   const code = link?.code ?? joinPage.code;
-  if (tableNo && (key === 'ended' || key === 'noRoom')) setTimeout(() => backToTable(code), 2500);
+  // 自己带大家回去的，不用再等着看「这局结束了」
+  if (tableNo && (key === 'ended' || key === 'noRoom')) setTimeout(() => backToTable(code), leading ? 250 : 2500);
   rememberJoin(null);
   if (slowTimer) clearTimeout(slowTimer);
   link?.close();
@@ -379,7 +400,7 @@ function frontFor(kind: 'join' | 'pad'): Front {
       rotation.toggle();
       homeDirty = true;
     },
-    ...(tableNo ? { table: { go: () => backToTable(), ends: false } } : {}),
+    ...tableKey,
     wardrobe: {
       look: () => look,
       color: () => myColor,
@@ -402,9 +423,10 @@ function frontFor(kind: 'join' | 'pad'): Front {
       easy: { on: () => assist, set: setAssist },
       touch: true,
       teach: true,
+      ...(kind === 'pad' ? farSound() : {}),
       links: () => [linkLine()],
       ...(needsFullHelp() ? { fullHelp: () => void openFullHelp() } : {}),
-      ...(tableNo ? { table: () => backToTable() } : {}),
+      ...tableKey,
     },
     board: {
       title: () => (menu?.daily ? boardTitle(menu.daily.day, menu.daily.name) : ''),
@@ -420,7 +442,38 @@ function linkLine(): { name: string; text: string; bad: boolean } {
   if (!conn.socket) return { name: tr('和房间', 'Room'), text: tr('断了，正在重连', 'Dropped, reconnecting'), bad: true };
   return { name: tr('和房主', 'To the host'), text: (conn.direct ? tr('直连', 'Direct') : tr('绕路', 'Relayed')) + ms, bad: rtt !== null && rttLevel(rtt) === 'bad' };
 }
+/** 大屏的声音（电视局）：手机上开关；浏览器还没让它响的时候写清楚要去点哪儿。手机局的声音就在这部手机上（undefined）。 */
+const farSound = (): { sound: () => FarSound | null } | Record<string, never> =>
+  room?.hostPlays
+    ? {}
+    : {
+        sound: () =>
+          menu?.sound
+            ? {
+                on: menu.sound !== 'off',
+                hint: menu.sound === 'tap' ? tr('还没出声：去点一下大屏的屏幕', 'Not playing yet: tap the big screen itself') : '',
+                set: (on) => send({ do: 'sound', on }),
+              }
+            : null,
+      };
 const offline = (now: number): boolean => !!link && entered && !conn.socket && now - downAt > 1200;
+/** 这一页什么时候回到眼前的：自己刚从外面回来，先等主机说句话。 */
+let hereAt = performance.now();
+document.addEventListener('visibilitychange', () => (hereAt = performance.now()));
+/** 主机不在：房间说它断了，或者好几秒没说一句话（手机切出去了、锁屏了，房间不一定马上知道）。 */
+const hostAway = (now: number): boolean =>
+  !!link && entered && !!room && !offline(now) && (!room.hostConnected || (conn.socket && now - Math.max(link.heardAt, hereAt) > HOST_QUIET_MS));
+/** 主机不在的时候，桌子的主人也许已经在桌上把这局收了：看到了就跟着回，不用在这儿干等（主机在的话是它看，host/table.ts）。 */
+if (tableNo) {
+  const watch = new TableWatch();
+  setInterval(() => {
+    if (!hostAway(performance.now()) || leading) return;
+    void fetch(`https://rooms.changle.ca/room/${tableNo}/info`, { cache: 'no-store', credentials: 'omit' })
+      .then((r) => (r.ok ? (r.json() as Promise<TableInfo>) : null))
+      .then((t) => t && watch.hear(t, () => false) === 'go' && backToTable(link?.code ?? joinPage.code))
+      .catch(() => undefined);
+  }, 5000);
+}
 
 function homeModel(m: Menu, r: RoomView, now: number): HomeModel {
   const sent = m.people ?? r.seats.map((s): MenuPerson => ({ seat: s.id, name: s.name, color: PLAYER_COLORS[s.color] ?? '#fff', look: cleanLook(null), ...(s.connected ? {} : { off: true }) }));
@@ -433,8 +486,10 @@ function homeModel(m: Menu, r: RoomView, now: number): HomeModel {
     ...(m.party?.on || itemsIn(m.mode) ? { item } : {}),
     code: r.code,
     audience: r.watchers,
-    ...(offline(now) ? { offline: true } : !r.hostConnected ? { offline: 'host' as const } : {}),
+    ...(offline(now) ? { offline: true } : hostAway(now) ? { offline: 'host' as const } : {}),
     ...(rotation.on ? { turned: true } : {}),
+    // 大屏的浏览器要人点过一下才肯响：没点之前写在主人的手机上（没有桌子的，写在第一个进来的人手机上）
+    ...(m.sound === 'tap' && (tableNo ? tableHost : r.seats.find((s) => s.connected)?.id === mySeat) ? { silent: true } : {}),
   };
 }
 
@@ -483,12 +538,14 @@ function sync(now = performance.now()): void {
   const phase = link && entered ? room?.phase : undefined;
   const play = phase === 'countdown' || phase === 'playing';
   if ((phase ?? '') !== shownPhase) {
+    const was = shownPhase;
     shownPhase = phase ?? '';
     document.body.dataset.phase = shownPhase;
-    // 换了一步：开着的纸收起来；开局把返回键垫好（src/ui/sheet.ts），竖着拿的把画面转过来
+    // 换了一步：开着的纸收起来；开局把返回键垫好（src/ui/sheet.ts），竖着拿的把画面转过来。
+    // 玩到一半才进来、出去了一下再回来的，没有倒数那一步，一进来就是在玩：一样要做（12-26 以前只认倒数，回来就是一团）
     closeSheets();
     emotes.close();
-    if (phase === 'countdown') {
+    if (play && was !== 'countdown' && was !== 'playing') {
       guardBack();
       rotation.play();
     }
@@ -501,9 +558,19 @@ function sync(now = performance.now()): void {
   front?.set(menu && room && phase === 'lobby' && menu.phase === 'lobby' ? homeModel(menu, room, now) : null);
   results.set(menu && phase === 'results' && menu.phase === 'results' ? resultsModel(menu) : null);
   const note = $('note');
-  const line = !link || !entered ? '' : offline(now) ? tr('断线了，正在重连…', 'Connection dropped. Reconnecting…') : room && !room.hostConnected ? tr('房主断线了，等他回来…', 'The host dropped out. Waiting for them…') : '';
+  const bad =
+    leading || !link || !entered
+      ? ''
+      : offline(now)
+        ? tr('断线了，正在重连…', 'Connection dropped. Reconnecting…')
+        : hostAway(now)
+          ? room?.hostPlays
+            ? tr('房主出去了一下，等他回来接着玩…', 'The host stepped away. Hold on, they pick up right here…')
+            : tr('大屏断了，等它回来…', 'The big screen dropped out. Waiting for it…')
+          : '';
+  const line = leading ? tr('大家一起回桌上…', 'Taking everyone back to the table…') : bad;
   note.hidden = !line;
-  note.className = play ? 'note bad' : 'note bad top';
+  note.className = `note${bad ? ' bad' : ''}${play ? '' : ' top'}`;
   if (note.textContent !== line) note.textContent = line;
 }
 
@@ -587,19 +654,20 @@ function openMenu(): void {
   menuSheet = openPause({
     stopped: () => false,
     touch: true,
+    ...farSound(),
     onClose: () => {
       menuSheet = null;
       keep.end(performance.now());
       controls.resume();
     },
     ...(canBack() ? { back: { start: !!view && view.sim.checkpoint < 0, go: () => press('back') } } : {}),
-    lobby: () => send({ do: 'lobby' }),
+    ...(hostAway(performance.now()) ? (tableNo ? {} : { leave: () => location.assign('/') }) : { lobby: () => send({ do: 'lobby' }) }),
     teach: () => {
       teachAgain();
       startCoach();
     },
     code: () => link?.code ?? '',
-    ...(tableNo ? { table: () => backToTable() } : {}),
+    ...tableKey,
     more: () => {
       const l = linkLine();
       return [

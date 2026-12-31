@@ -6,7 +6,10 @@
  *  - In the new ledger it is one expense (Expense.carried): whoever was owed paid it, whoever owed bears it, each just what
  *    they were owed or owed. It counts in the balances and in nothing that says what was spent. It keeps the transfers it
  *    stands for (`moves`), so that one of them can be paid by itself here (Transfer.part; 他临时给我转了上一份的钱).
+ *    They are the old ledger's own, one for one: whoever pays whom there pays them here (Steve, 2026-12-26: 新的账单的算法和
+ *    旧账单的算法没有保持一致). An entry from before they were kept is told them (movesThere).
  *  - In the old one, each transfer it stands for is ticked as taken there (Transfer.moved), so nobody pays twice.
+ *  - Settled through one person there (Ledger.hub), it goes on through them here, where that makes sense (hubAfter).
  *  - Undone, both go, and the old ledger is as it was, but for what was paid meanwhile: that is paid there.
  *
  * People are matched by name, and this phone's owner by who they said they are in each. Whoever isn't here by the same
@@ -15,8 +18,8 @@
  *
  * The sums and the choosing only: recording it in both is carrying.ts (tests/split-carry.test.ts).
  */
-import type { Change } from "./changes";
-import { boughtOf, expensesOf, isAmount, lateOn, MAX_MEMBERS, nextRot, paidBy, portionsOf, settle, settlement, squaredSince, transfersOf, type CarriedMove, type Expense, type Ledger, type Member, type Step, type Transfer } from "./core";
+import { applyChange, type Change } from "./changes";
+import { boughtOf, collectors, expensesOf, hubOf, isAmount, lateOn, MAX_MEMBERS, nextRot, paidBy, portionsOf, settle, settlement, soundMoves, squaredSince, transfersOf, type CarriedMove, type Expense, type Ledger, type Member, type Step, type Transfer } from "./core";
 import { addMember, fingerprint, nameTaken, paidId } from "./ops";
 
 /** Who this phone's owner is in each of the two, as far as they have said. */
@@ -157,7 +160,7 @@ export function lookOver(old: Ledger, into: Ledger, me: Mes, now = Date.now(), h
 }
 
 /** What each of them is owed (above zero) or owes in some transfers, the interest with it, by `as`; whoever comes to nothing isn't in it. */
-function netsOf(steps: Step[], as: (id: string) => string = (id) => id): Record<string, number> {
+function netsOf(steps: Paying[], as: (id: string) => string = (id) => id): Record<string, number> {
   const nets: Record<string, number> = {};
   for (const s of steps) {
     const owed = s.amount + (s.late ?? 0);
@@ -168,6 +171,23 @@ function netsOf(steps: Step[], as: (id: string) => string = (id) => id): Record<
   return nets;
 }
 const owedIn = (nets: Record<string, number>) => Object.values(nets).reduce((a, n) => a + Math.max(0, n), 0);
+
+/** Who pays whom, and how much: a step of a plan, one of the transfers brought over, or a payment. */
+type Paying = Pick<Step, "from" | "to" | "amount" | "late">;
+
+/** What some transfers come to: what whoever is owed in them gets in the end. */
+export const comesTo = (moves: Paying[]): number => owedIn(netsOf(moves));
+
+/**
+ * Money that only goes through somebody in some transfers: whoever is paid in one of them and pays on in another, and how
+ * much of it. It is in two of the lines and once in what they come to, so the page says so where it shows both.
+ */
+export function passing(moves: Paying[]): { who: string[]; amount: number } {
+  const sums = (of: "from" | "to") => moves.reduce((all, m) => all.set(m[of], (all.get(m[of]) ?? 0) + m.amount + (m.late ?? 0)), new Map<string, number>());
+  const [gets, gives] = [sums("to"), sums("from")];
+  const who = [...gets.keys()].filter((id) => gives.has(id));
+  return { who, amount: who.reduce((all, id) => all + Math.min(gets.get(id)!, gives.get(id)!), 0) };
+}
 
 /** What can go from `old` to `into` at this moment, or null when there is nothing. */
 export function carryOf(old: Ledger, into: Ledger, me: Mes, now = Date.now(), how: How = {}): Carry | null {
@@ -208,7 +228,7 @@ export const isNew = (l: Ledger, now = Date.now()): boolean => {
  */
 export function carryChanges(c: Carry, into: Ledger, say: { at: number; note: string; across?: (n: number) => number }): { members: Extract<Change, { do: "member" }>[]; expense: Extract<Change, { do: "expense" }>; ticks: Extract<Change, { do: "transfer" }>[] } | null {
   const { at, note, across = (n) => n } = say;
-  const there = c.join.reduce(addMember, into);
+  const there = c.join.reduce((l, m) => addMember(l, m), into);
   const own = c.steps.map((s) => ({ s, tick: paidId(c.from, s), from: c.who.get(s.from)!, to: c.who.get(s.to)!, amount: across(s.amount + (s.late ?? 0)) }));
   const id = `carry-${fingerprint([c.from.id, into.id, ...own.map((x) => x.tick).sort()].join("|"))}`;
   // (what each is owed or owes comes of the transfers as they are here: across a rate too, the cents of the two sides come out the same)
@@ -245,6 +265,20 @@ export function carryChanges(c: Carry, into: Ledger, say: { at: number; note: st
   };
 }
 
+/**
+ * 都转给一个人 (Ledger.hub) goes on in the new ledger as it was in the old: who it goes through here, or null when it stays as
+ * it is. Only where nobody has said which way yet, nobody has paid anybody here by the one it has, and they are somebody it
+ * makes sense to pay here too, with this in it (core/ledger.ts, collectors).
+ */
+export function hubAfter(c: Carry, into: Ledger, across?: (n: number) => number): string | null {
+  const hub = c.who.get(hubOf(c.from) ?? "");
+  if (hub === undefined || into.hub !== undefined || into.kept || transfersOf(into).some((t) => !t.moved)) return null;
+  const made = carryChanges(c, into, { at: 0, note: "", across });
+  if (!made) return null;
+  const after = [...made.members, made.expense].reduce((l, change) => applyChange(l, change) ?? l, into);
+  return after.members.length > 2 && collectors(after).some((x) => x.id === hub) ? hub : null;
+}
+
 /** The old ledger's ticks that went into one entry of the new one, still ticked. */
 export const ticksOf = (old: Ledger, entry: string): Transfer[] => old.entries.filter((e): e is Transfer => e.kind === "transfer" && e.gone === undefined && e.moved?.as === entry);
 
@@ -261,6 +295,28 @@ export function movesOf(l: Ledger, e: Expense): MoveNow[] {
     return paid ? { ...m, paid, squared: false } : { ...m, squared: since.has(m.from) };
   });
   return [...moves, ...made.map((t): MoveNow => ({ tick: "", from: t.from, to: t.to, amount: t.amount, paid: t, squared: false }))];
+}
+
+/**
+ * The transfers an entry from before it kept them stands for: the old ledger's own, read off its ticks there, on a phone
+ * that has both. (Worked out afresh, they were the fewest that come to it, and where that ledger was settled through
+ * somebody they were others than its own.) By name, as they were brought; somebody called something else since is known by
+ * what they left with. Null where that can't be: an entry that says them, other money, somebody who can't be told from
+ * another, or a payment of it by itself meanwhile that isn't one of them.
+ */
+export function movesThere(old: Ledger, into: Ledger, e: Expense, me: Mes): CarriedMove[] | null {
+  const ticks = ticksOf(old, e.id);
+  if (!e.carried || e.carried.moves || !ticks.length || old.currency !== into.currency) return null;
+  const { who } = whoIs(old, into, me, {});
+  const [paid, bears] = [paidBy(e), portionsOf(e, into)];
+  for (const [id, n] of Object.entries(netsOf(ticks))) {
+    if (who.has(id)) continue;
+    const same = into.members.filter((m) => (paid[m.id] ?? 0) - (bears[m.id] ?? 0) === n && ![...who.values()].includes(m.id));
+    if (same.length === 1) who.set(id, same[0].id);
+  }
+  const moves = ticks.map((t): CarriedMove => ({ tick: t.id, from: who.get(t.from) ?? "", to: who.get(t.to) ?? "", amount: t.amount + (t.late ?? 0) }));
+  const told = transfersOf(into).every((t) => t.part !== e.id || moves.some((m) => m.from === t.from && m.to === t.to && m.amount === t.amount));
+  return told && soundMoves(moves, e, into) ? moves : null;
 }
 
 function fewest(l: Ledger, e: Expense): CarriedMove[] {

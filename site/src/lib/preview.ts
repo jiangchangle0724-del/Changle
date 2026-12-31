@@ -4,7 +4,7 @@
  * song at the same moment (and the buzzer's sound ducks the music like any other cue). If a
  * phone can't decode the clip, a plain audio element plays it instead.
  */
-import { bus, ctxTimeAt, type Bus } from "./audio/engine";
+import { bus, ctxTimeAt, isHushed, type Bus } from "./audio/engine";
 
 /**
  * A decoded preview is ~11 MB of samples, and a phone tab that holds too many is closed by the phone:
@@ -85,8 +85,10 @@ export function loadPreview(url: string): Promise<AudioBuffer | null> {
     return p;
   }
   p = (async () => {
-    const b = bus();
-    if (!b) return null;
+    // (with the table's sound on the big screen this phone plays none of it, but it may still have to look into it: the
+    // host's finds where a song's one second is. A context that never sounds opens it as well)
+    const c = bus()?.c ?? (isHushed() && typeof OfflineAudioContext === "function" ? new OfflineAudioContext(2, 1, 44_100) : null);
+    if (!c) return null;
     // (a phone between two cell towers: once more, a moment later)
     const data = await bytesOf(url)
       .catch((e: unknown) => {
@@ -105,7 +107,7 @@ export function loadPreview(url: string): Promise<AudioBuffer | null> {
       });
     lost.delete(url);
     row = 0;
-    return await opened(b.c, data);
+    return await opened(c, data);
   })().catch(() => null);
   loads.set(url, p);
   // one that didn't work isn't kept: asked for again, it's tried again
@@ -224,6 +226,7 @@ export function playPreview(buf: AudioBuffer, opts: { startPerf?: number; offset
 
 /** The fallback: a plain audio element, started `delayMs` from now at `offset` seconds. */
 export function playElement(url: string, opts: { offset?: number; delayMs?: number; seconds?: number; volume?: number } = {}): PreviewHandle {
+  if (isHushed()) return { stop() {} };
   const el = new Audio();
   el.preload = "auto";
   el.src = url;

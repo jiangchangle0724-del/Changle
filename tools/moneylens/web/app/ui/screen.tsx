@@ -22,7 +22,7 @@ export function useNavigation(vault: string | null, depth: number) {
 
 // A failed module URL can stay failed in the browser's module map. Retry the
 // same build's file under a fresh URL, never a script from another build.
-async function checkBuild(): Promise<"changed" | "same" | "unknown"> {
+export async function checkBuild(): Promise<"changed" | "same" | "unknown"> {
   try {
     const response = await fetch(location.pathname, { cache: "no-store" });
     if (!response.ok) return "unknown";

@@ -14,8 +14,11 @@
  * Everybody is in it, however many they are (Steve, 2026-12-25: of fourteen who still had to pay he saw the six who pay
  * him, and took the rest for forgotten). Past eight lines it is a crowd's (`crowdOf`): a row to a line, the name beside a
  * smaller face, the amounts under each other, and each line from there to whoever is paid.
+ *
+ * Those who are one (代付, cover.ts; Steve, 2026-12-30: 在主界面会把他们两个人合成同一个) are one face in it, whichever of them
+ * paid what, and what one of them gave the other isn't drawn.
  */
-import { alongside, offsetEnds, settlement, sinceSquare, type Ledger, type Settlement, type Step } from "./core";
+import { alongside, headOf, settlement, sinceSquare, type Ledger, type Settlement, type Step } from "./core";
 
 /**
  * The box the picture is laid out in (SVG units: on a phone about one each to a pixel), its parts'
@@ -32,7 +35,7 @@ const CROWD = { row: 38, r: 14, many: 14, close: 33, small: 12, lane: 28, payee:
 /** Is a picture of this many transfers drawn? One is too (2026-12-21): with two people it is the whole of it, and it can be pushed across. */
 export const drawable = (transfers: number) => transfers >= 1 && transfers <= GRAPH.full;
 
-/** Your own transfers first (what you pay, then what comes to you), the others' after them, each lot in the plan's order. */
+/** Your own transfers first (what you pay, then what comes to you), the others' after them, each lot in the plan's order. `me`: you, or whoever pays for you. */
 export function mineFirst(plan: Settlement, me: string | undefined): Settlement {
   if (!me || plan.steps.length < 2) return plan;
   const rank = (s: Step) => (s.from === me ? 0 : s.to === me ? 1 : 2);
@@ -44,9 +47,18 @@ export function mineFirst(plan: Settlement, me: string | undefined): Settlement 
  * What is drawn of a plan: all of it, and beside it what has been paid already that isn't one of its steps (this round's:
  * since everyone was last square), the latest first, while there is room. Several from one to the same other are one line,
  * their sum. One that would send the picture round in a circle (somebody paid back, who now owes again) is left to the
- * list under it.
+ * list under it. Those who are one stand where whoever pays for them does.
  */
 export function pictured(plan: Settlement, ledger?: Ledger): Settlement {
+  const one = !!ledger?.entries.some((e) => e.kind === "expense" && e.covers && e.gone === undefined);
+  const all = drawnOf(plan, ledger);
+  if (!one || !ledger) return all;
+  const as = (s: Step): Step => ({ ...s, from: headOf(ledger, s.from), to: headOf(ledger, s.to) });
+  return { ...all, steps: all.steps.map(as).filter((s) => s.from !== s.to) };
+}
+
+function drawnOf(plan: Settlement, ledger?: Ledger): Settlement {
+  const who = (id: string) => (ledger ? headOf(ledger, id) : id);
   // (what was ticked on this visit keeps its place in the list, SettleView. Once the plan is worked out afresh it is no step of the
   // plan's own any more: in the picture it is one more that has been paid. Steve's of 12-24 had amounts over faces for want of this)
   const ticked = ledger && plan.steps.some((s) => s.paid) && settlement(ledger).others.length ? new Set(plan.steps.map((s) => s.paid)) : new Set();
@@ -54,26 +66,15 @@ export function pictured(plan: Settlement, ledger?: Ledger): Settlement {
   const made = ledger ? alongside(ledger, ticked.size ? { ...plan, others: sinceSquare(ledger).filter((t) => ticked.has(t.id) || plan.others.some((o) => o.id === t.id)) } : plan) : [];
   const paid: Step[] = [];
   for (const t of made.reverse()) {
-    const same = paid.find((s) => s.from === t.from && s.to === t.to);
+    const [from, to] = [who(t.from), who(t.to)];
+    if (from === to) continue;
+    const same = paid.find((s) => s.from === from && s.to === to);
     if (same) {
       same.amount += t.amount;
       same.late = (same.late ?? 0) + (t.late ?? 0);
-    } else if (steps.length + paid.length < GRAPH.full && level([...steps, ...paid, t])) paid.push({ from: t.from, to: t.to, amount: t.amount, paid: t.id, ...(t.late ? { late: t.late } : {}) });
+    } else if (steps.length + paid.length < GRAPH.full && level([...steps.map((s) => ({ from: who(s.from), to: who(s.to) })), ...paid, { from, to }])) paid.push({ from, to, amount: t.amount, paid: t.id, ...(t.late ? { late: t.late } : {}) });
   }
   return paid.length || ticked.size || plan.others.length ? { ...plan, steps: [...steps, ...paid.reverse()], others: [] } : plan;
-}
-
-/** 替别人付 (cover.ts): whoever comes with whom, by the one who pays for them. They have no transfer of their own in the picture, so their face is drawn small at that one's. */
-export function companions(plan: Settlement, l: Ledger): Map<string, string[]> {
-  const by = new Map<string, string[]>();
-  for (const s of plan.steps)
-    for (const c of s.changed ?? []) {
-      const e = l.entries.find((x) => x.id === c.id);
-      if (e?.kind !== "expense" || !e.covers || c.by <= 0 || offsetEnds(e).from !== s.from) continue;
-      const all = by.get(s.from) ?? [];
-      if (!all.includes(e.payer)) by.set(s.from, [...all, e.payer]);
-    }
-  return by;
 }
 
 /** Can these be drawn in three columns, those who pay, those who do both, those who are paid: nobody who does both pays another who does. */
@@ -108,12 +109,15 @@ const WIDE = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f
  * stays inside the picture at any size (2026-12-20; it was cut at five characters of either kind,
  * too wide in Chinese and too short in letters). The list under the picture says it whole.
  */
-export function nameUnder(name: string): string {
+export const nameUnder = (name: string): string => cutTo(name, 10);
+
+/** A name whole up to `most` letters' width, or as much of it as leaves room for "…". */
+export function cutTo(name: string, most: number): string {
   const chars = [...name.trim()];
   const width = (c: string) => (WIDE.test(c) ? 2 : 1);
-  if (chars.reduce((n, c) => n + width(c), 0) <= 10) return name.trim();
+  if (chars.reduce((n, c) => n + width(c), 0) <= most) return name.trim();
   let kept = "";
-  let room = 8;
+  let room = most - 2;
   for (const c of chars) {
     if (width(c) > room) break;
     room -= width(c);
@@ -122,8 +126,10 @@ export function nameUnder(name: string): string {
   return `${kept.trimEnd()}…`;
 }
 
-/** About how wide a name is under its face, in the picture's small type. */
-export const nameWide = (name: string): number => [...nameUnder(name)].reduce((w, c) => w + (WIDE.test(c) ? 12 : 6.8), 0);
+/** About how wide some words are in the picture's small type. */
+export const textWide = (text: string): number => [...text].reduce((w, c) => w + (WIDE.test(c) ? 12 : 6.8), 0);
+/** About how wide a name is under its face. */
+export const nameWide = (name: string): number => textWide(nameUnder(name));
 
 /** A point on a cubic curve. */
 const at = (t: number, p0: number, p1: number, p2: number, p3: number) => (1 - t) ** 3 * p0 + 3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t ** 2 * p2 + t ** 3 * p3;

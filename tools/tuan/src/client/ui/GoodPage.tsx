@@ -27,6 +27,7 @@ import { pickupMatch } from "../../engine/areas";
 import { timesFor } from "../../engine/days";
 import { daysLeft, daysOf } from "./Days";
 import { NextOne } from "./Opens";
+import { ReportDoor } from "./ReportDoor";
 import { ShareDoor } from "./ShareDoor";
 import { firstFree, Slip } from "./Slip";
 import { usePickup } from "./Ways";
@@ -367,6 +368,7 @@ export function GoodPage(props: GoodPageProps) {
       )}
 
       {!talkDue && <NearSoon key={item.name} offerId={page.offer.id} itemId={item.id} />}
+      {!talkDue && !page.shop.demo && <ReportDoor about={{ shop: page.shop.slug, good: `${page.offer.id}.${item.id}` }} name={`${page.shop.name} · ${item.name}`} word="rpGood" />}
 
       {props.children}
     </div>

@@ -10,6 +10,12 @@ const S = (process.env.SHOTS ?? "local-shots/autopilot") + "/";
 require("fs").mkdirSync(S, { recursive: true });
 const BASE = process.env.BASE ?? "http://127.0.0.1:5173";
 const HEAD = () => {
+  // (a line that is down without anybody knowing: the first thing said with `__lose` in it goes nowhere)
+  const send = WebSocket.prototype.send;
+  WebSocket.prototype.send = function (d) {
+    if (window.__lose && typeof d === "string" && d.includes(window.__lose)) return void (window.__lose = null);
+    return send.call(this, d);
+  };
   window.__head = { push: 0, twist: 0, weight: 9.8, beta: 5, gamma: 2 };
   if (window.__deaf) return;
   setInterval(() => {
@@ -99,12 +105,14 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
     return up;
   };
   // in the hand first: whichever side of the phone is low, that is where the water is
-  const hand = (await V()).up.map((r) => who(r.pid)).find((p) => p !== ps[3]);
+  const up0 = (await V()).up.map((r) => who(r.pid));
+  const hand = up0.find((p) => p !== ps[3]);
   await hand.locator(".tio-call .btn-primary").click();
   await hand.locator(".tio-carry").waitFor();
-  const wet = () =>
-    hand.evaluate(() => {
-      const from = document.querySelector(".tio-water");
+  // (which side of a glass is wet: the phone's own, or the picture of it beside its tub on another screen)
+  const wet = (p, glass) =>
+    p.evaluate((glass) => {
+      const from = document.querySelector(glass);
       const to = Object.assign(document.createElement("canvas"), { width: 20, height: 20 });
       const g = to.getContext("2d");
       g.drawImage(from, 0, 0, 20, 20);
@@ -112,15 +120,22 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
       const at = (x, y) => { const [r, gr, b, a] = g.getImageData(x, y, 1, 1).data; return a > 100 && Math.max(r, gr, b) > 90; };
       const side = (f) => [3, 13, 16].filter((k) => at(...f(k))).length >= 2;
       return { left: side((k) => [1, k]), right: side((k) => [18, k]), top: side((k) => [k, 1]), bottom: side((k) => [k, 18]) };
-    });
+    }, glass);
+  const its = (await V()).up.find((r) => who(r.pid) === hand).side;
+  const others = [["the big screen", tv], ["a friend's phone", ps.find((p) => !up0.includes(p))]];
   // (one of the three plays with the page on its side, its phone standing up: to the sensors it's the same)
   for (const [low, beta, gamma] of [["right", 0, 70], ["left", 0, -70], ["top", -70, 0], ["bottom", 70, 0]]) {
     await head(hand, { push: 0, twist: 0, beta, gamma });
     await h.waitForTimeout(2600);
-    const at = await wet();
+    const at = await wet(hand, ".tio-carry .tio-water");
     const dry = { right: "left", left: "right", top: "bottom", bottom: "top" }[low];
     ok(at[low] && !at[dry], `held with its ${low} side low, the water is there and not at the ${dry} (${JSON.stringify(at)})`);
+    for (const [name, p] of others) {
+      const far = await wet(p, `.tio-tub[data-side="${its}"] .tio-far .tio-water`);
+      ok(far[low] && !far[dry], `and so it is on ${name} (${JSON.stringify(far)})`);
+    }
     await hand.screenshot({ path: `${S}topoff-low-${low}.png` });
+    await tv.screenshot({ path: `${S}topoff-low-${low}-tv.png` });
   }
   await hand.locator(".tio-quit").click();
   await h.waitForTimeout(400);
@@ -144,6 +159,7 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
   await head(feels, { push: 0, twist: 0, beta: 34 });
   await h.waitForTimeout(2500);
   await shot("lean");
+  ok(await others[1][1].evaluate(() => (window.scrollTo(300, 0), window.scrollX === 0 && document.documentElement.scrollWidth <= innerWidth)), "what flies off a glass doesn't make a page wider");
   const pid = ids[ps.indexOf(feels)];
   const left = (await V()).up.find((r) => r.pid === pid).left;
   ok(left < 0.9 && left > 0.2, `leaning runs, and the table sees it (${left})`);
@@ -153,8 +169,11 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
   ok(await feels.locator(".tio-carry[data-warned]").count(), "a finger on the glass: a warning");
   await head(feels, { beta: 5 });
   await h.waitForTimeout(1700);
+  // (what it says when it is poured out is lost on the way: it says it again)
+  await feels.evaluate(() => (window.__lose = '"end":"home"'));
   await feels.locator(".tio-home").click();
   await h.waitForTimeout(700);
+  await shot("there");
   await head(feels, { beta: 80 });
   const other = up.find((p) => p !== feels);
   if (other === ps[3]) {
@@ -172,6 +191,8 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
   await shot("result");
   let v = await V();
   ok(v.log.length === 2 && v.tubs[v.log.find((t) => t.pid === pid).side] > 100, "what was left is in the tub");
+  ok((await feels.evaluate(() => window.__lose)) === null, "though the first word of it was lost");
+  ok((await tv.locator(".tio-far").count()) === 0 && (await others[1][1].locator(".tio-far").count()) === 0, "and the glasses have gone from beside the tubs");
   await h.locator(".tio-watch .btn-primary").click();
   await waitFor(() => window.__room.game.phase === "place" && window.__room.game.heat === 1);
   up = await lieDown();

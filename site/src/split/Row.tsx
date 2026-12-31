@@ -1,8 +1,8 @@
 /** An expense as its row in the list says it, there and wherever one is about to be recorded (SayIt.tsx). */
 import { CornerDownRight, Diff, HandCoins, Paperclip } from "lucide-react";
 import type { Lang } from "../i18n";
-import { movesOf } from "./carry";
-import type { Entry, Expense, Ledger } from "./core";
+import { comesTo, movesOf, passing } from "./carry";
+import { coveredBy, coverOf, type Entry, type Expense, type Ledger } from "./core";
 import { money, signedMoney } from "./format";
 import { rowPart } from "./glance";
 import { categoryOf } from "./kinds";
@@ -11,10 +11,15 @@ import { KindMark } from "./parts";
 import { paidInOf } from "./rates";
 import { say } from "./words";
 
+/** 代付 (cover.ts): what somebody has to pay in somebody else's place so far (below nothing: to get); nothing by a line that another took the place of. */
+const comesOf = (e: Expense, l: Ledger): number => (coverOf(l, e.payer)?.id === e.id ? coveredBy(l, e) : 0);
+
 /** What an expense's row (or a payment's) says at its end: the sum, and what it leaves you owed or owing. */
 export function RowValue({ e, ledger, me, lang }: { e: Entry; ledger: Ledger; me: string | undefined; lang: Lang }) {
   const part = rowPart(e, ledger, me);
   const refund = e.kind === "expense" && e.refund;
+  // (代付: what it comes to so far)
+  const amount = e.kind === "expense" && e.covers ? comesOf(e, ledger) : e.amount;
   const paid = e.kind === "expense" && paidInOf(e, ledger);
   const tone = part?.word === "rowLent" ? "is-owed"
     : part?.word === "rowBorrowed" ? "is-owing"
@@ -24,7 +29,7 @@ export function RowValue({ e, ledger, me, lang }: { e: Entry; ledger: Ledger; me
       <span className="split-row-amount">
         {refund && <span className="ui-visually-hidden">{say(lang, "refund")} </span>}
         {/* (a payment: with the interest paid on it, and how much that was) */}
-        {signedMoney(refund ? -e.amount : e.amount + (e.kind === "transfer" ? (e.late ?? 0) : 0), ledger.currency, lang)}
+        {signedMoney(refund ? -amount : Math.abs(amount) + (e.kind === "transfer" ? (e.late ?? 0) : 0), ledger.currency, lang)}
         {e.kind === "transfer" && !!e.late && <small>{say(lang, "lateIn", { amount: money(e.late, ledger.currency, lang) })}</small>}
         {paid && <small>{signedMoney(refund ? -paid.amount : paid.amount, paid.currency, lang)}</small>}
       </span>
@@ -37,12 +42,13 @@ export function RowValue({ e, ledger, me, lang }: { e: Entry; ledger: Ledger; me
   );
 }
 
-/** Of what was brought from another ledger, once some of it has been paid by itself: what is left, or that none is. */
+/** Of what was brought from another ledger, once some of it has been paid by itself: what is left, or that none is. (Where money goes through somebody, how many of the transfers: Carry.tsx says why.) */
 function leftOver(e: Expense, ledger: Ledger, lang: Lang): string {
   const moves = movesOf(ledger, e);
   if (!moves.some((m) => m.paid)) return "";
-  const left = moves.filter((m) => !m.paid && !m.squared).reduce((sum, m) => sum + m.amount, 0);
-  return ` · ${left ? say(lang, "partRow", { amount: money(left, ledger.currency, lang) }) : say(lang, "partAll")}`;
+  const open = moves.filter((m) => !m.paid && !m.squared);
+  const line = !open.length ? say(lang, "partAll") : passing(moves).amount ? say(lang, "partCount", { n: moves.length, paid: moves.length - open.length }) : say(lang, "partRow", { amount: money(comesTo(open), ledger.currency, lang) });
+  return ` · ${line}`;
 }
 
 /** All an expense's row says. `day`: the day it was spent, where no heading over it says so (SayIt.tsx). */
@@ -57,7 +63,7 @@ export function ExpenseRow({ e, ledger, me, lang, day }: { e: Expense; ledger: L
         <span className="split-row-text">
           <strong>{calledOf(e, lang)}</strong>
           <span>
-            {e.carried ? carriedLine(e, ledger, me, lang) : offsetLine(e, ledger, me, lang)}
+            {e.carried ? carriedLine(e, ledger, me, lang) : offsetLine(e, ledger, me, lang, e.covers ? comesOf(e, ledger) : 0)}
             {e.carried && leftOver(e, ledger, lang)}
           </span>
         </span>

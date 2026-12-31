@@ -1,18 +1,23 @@
 /**
- * 替别人付 (src/split/cover.ts): somebody makes somebody else's transfer too; one line of the ledger's between the two, in
- * what they owe and in nothing that was spent. Each transfer goes to whoever it was to, from the one who pays now, and
- * nobody else's changes (src/split/core/settle.ts, takeOver). Run with `npx tsx tests/split-cover.test.ts`.
+ * 代付 (src/split/cover.ts): somebody pays for somebody else, and the two are one here from then on (Steve, 2026-12-30:
+ * 点了代付后里面只会有一个谁替他付的选项，并且点完后在主界面会把他们两个人合成同一个): one sum, one transfer, one face, for what is
+ * bought later too, until they are split up again (src/split/core/ledger.ts, joined). And 你一共付了多少, with those you pay for in
+ * it (src/split/people.ts, outlayOf). Run with `npx tsx tests/split-cover.test.ts`.
  */
 import { accept, applyChange, parseSent, type Seen } from "../src/split/changes";
-import { afterCover, cameAsOne, coverLine, coverLines, othersOf, owes, takersOf } from "../src/split/cover";
-import { balances, boughtOf, changedAt, openOffsets, settle, settlement, spent, takeOver, type Expense, type Ledger, type Move, type Step } from "../src/split/core";
+import { afterCover, cameAsOne, coverLine, owes, takersOf } from "../src/split/cover";
+import { balances, boughtOf, changedAt, collectors, coveredBy, coverOf, headOf, hubOf, oneWith, ownParts, settle, settlement, spent, type Expense, type Ledger, type Step } from "../src/split/core";
 import { csvOf } from "../src/split/csv";
+import { rowPart } from "../src/split/glance";
+import { graphOf, pictured } from "../src/split/graph";
 import { historyOf } from "../src/split/history";
-import { calledOf, changedText, offsetLine, personLine, planText } from "../src/split/lines";
+import { calledOf, changedText, offsetLine, oneName, planText, standing, stepLine, whereYouAre } from "../src/split/lines";
 import { changedFor, changedOn, offsetOf, sidesOf } from "../src/split/offset";
 import { addExpense, startLedger } from "../src/split/ops";
-import { peopleOf } from "../src/split/people";
+import { reminderOf, stillOwing } from "../src/split/owing";
+import { outlayOf, peopleOf, statementOf } from "../src/split/people";
 import { pictureOf } from "../src/split/picture";
+import { reminderText } from "../src/split/remind";
 import { asLedger } from "../src/split/shape";
 
 let failed = 0;
@@ -30,92 +35,149 @@ const dinner = buy(buy(startLedger("L", "圣诞大餐", "CAD", people), "a", "s"
 const hub: Ledger = { ...dinner, hub: "s" };
 const steps = (l: Ledger) => settlement(l).steps.map((s) => `${s.from}>${s.to} ${s.amount}${s.paid ? " \u2713" : ""}`).sort();
 let made = 0;
-const as = () => ({ id: `c${++made}`, at: 9 });
-const cover = (l: Ledger, from: string, theirs: Pick<Step, "from" | "amount">[]) => afterCover(l, coverLines(l, from, theirs, as), from)!;
+const cover = (l: Ledger, from: string, to: string) => afterCover(l, coverLine(l, { from, to }, { id: `c${++made}`, at: 9 })!)!;
 const pay = (l: Ledger, id: string, from: string, to: string, amount: number) => applyChange(l, { do: "transfer", transfer: { id, at: 20, from, to, amount } })!;
-const of = (l: Ledger, from: string) => settlement(l).steps.filter((s) => !s.paid && s.from === from);
+const out = (l: Ledger, id: string) => applyChange(l, { do: "out", entry: id, at: 30 })!;
+const step = (l: Ledger, from: string) => settlement(l).steps.find((s) => !s.paid && s.from === from)!;
 
 // ---------- 1. one pays for the other ----------
 eq(steps(dinner), ["j>s 7000", "l>m 3000", "l>s 4000", "w>s 7000"], "as it was");
+const one = cover(dinner, "w", "j");
+eq([steps(one.ledger), one.who, one.own.length, one.around], [["l>m 3000", "l>s 4000", "w>s 14000"], "w", 1, []], "老王 pays for 阿杰: one transfer of the two to Steve, and 小林's stay as they were");
+eq(one.ledger.entries.at(-1), { kind: "expense", id: "c1", at: 9, payer: "j", amount: 7000, note: "", split: { how: "equal", among: ["w"] }, rot: 0, category: "other", offset: true, covers: true }, "one line: for whom, who pays, and what it came to then");
+eq([balances(one.ledger), spent(one.ledger), boughtOf(one.ledger).length, changedAt(one.ledger)], [{ s: 18000, m: 3000, j: 0, w: -14000, l: -7000 }, 35000, 2, changedAt(dinner)], "one sum for the two, and nothing that was spent; nobody's days start over");
+eq([ownParts(one.ledger), oneWith(one.ledger, "j"), headOf(one.ledger, "j"), coverOf(one.ledger, "j")?.id, oneWith(one.ledger, "s")], [{ s: 18000, m: 3000, j: -7000, w: -7000, l: -7000 }, ["w", "j"], "w", "c1", ["s"]], "whose is what of it is known, and who is one with whom");
+eq(settlement(out(one.ledger, "c1")), settlement(dinner), "split up again, everything is as it was");
+eq([steps(cover(dinner, "w", "l").ledger), cover(dinner, "w", "l").around], [["j>s 7000", "w>m 3000", "w>s 11000"], []], "for one with two to make: both go where they went, one of them on top of his own");
 {
-  const one = cover(dinner, "w", of(dinner, "j"));
-  eq([steps(one.ledger), one.own.length, one.around], [["l>m 3000", "l>s 4000", "w>s 14000"], 1, []], "老王 pays 阿杰's too: one transfer of the two to Steve, and 小林's stay as they were");
-  eq(one.ledger.entries.at(-1), { kind: "expense", id: "c1", at: 9, payer: "j", amount: 7000, note: "", split: { how: "equal", among: ["w"] }, rot: 0, category: "other", offset: true, covers: true }, "one line: for whom, who pays, how much");
-  eq([balances(one.ledger), spent(one.ledger), boughtOf(one.ledger).length, changedAt(one.ledger)], [{ s: 18000, m: 3000, j: 0, w: -14000, l: -7000 }, 35000, 2, changedAt(dinner)], "in what the two owe, and in nothing that was spent; nobody's days start over");
-  eq(steps(applyChange(one.ledger, { do: "out", entry: "c1", at: 10 })!), steps(dinner), "taken out, everything is as it was");
-  const two = cover(dinner, "w", of(dinner, "l"));
-  eq([steps(two.ledger), two.around], [["j>s 7000", "w>m 3000", "w>s 11000"], []], "for one with two to make: both go where they went, one of them on top of his own");
-  eq(steps(cover(dinner, "w", [...of(dinner, "j"), ...of(dinner, "l")]).ledger), ["w>m 3000", "w>s 18000"], "for the whole table");
-  eq(steps(cover(dinner, "w", of(dinner, "l").filter((s) => s.to === "m")).ledger), ["j>s 7000", "l>s 4000", "w>m 3000", "w>s 7000"], "for one of the two: that one, and no other");
-  eq(steps(cover(dinner, "s", of(dinner, "j")).ledger), ["l>m 3000", "l>s 4000", "w>s 7000"], "whoever it is to lets it go: nobody pays it");
-  eq(steps(cover(dinner, "m", of(dinner, "j")).ledger), ["l>m 3000", "l>s 4000", "m>s 7000", "w>s 7000"], "somebody who is owed: they make it, and what is theirs still comes to them, though two of the five would do with one transfer less");
-  eq([steps(cover(hub, "w", of(hub, "l")).ledger), steps(cover(hub, "m", of(hub, "w")).ledger)], [["j>s 7000", "s>m 3000", "w>s 14000"], ["j>s 7000", "l>s 7000", "m>s 4000"]], "everyone through one person: all of it through them");
+  const two = cover(one.ledger, "w", "l").ledger;
+  eq([steps(two), oneWith(two, "l")], [["w>m 3000", "w>s 18000"], ["w", "j", "l"]], "for two of them: three who are one");
+  eq([steps(out(two, "c1")), oneWith(out(two, "c1"), "l")], [["j>s 7000", "w>m 3000", "w>s 11000"], ["w", "l"]], "and one of the two split off again");
+}
+eq(steps(cover(dinner, "s", "j").ledger), ["l>m 3000", "l>s 4000", "w>s 7000"], "whoever it is to lets it go: nobody pays it, and the rest pay what they did");
+{
+  const got = cover(dinner, "m", "j");
+  eq([steps(got.ledger), got.around.map((s) => `${s.from}>${s.to} ${s.amount}`)], [["l>s 7000", "m>s 4000", "w>s 7000"], ["l>s 7000"]], "by somebody who is owed: as one they owe the difference, so they pay that, and don't pay and get paid; one transfer fewer in all");
+}
+eq([steps(cover(hub, "w", "l").ledger), steps(cover(hub, "m", "w").ledger)], [["j>s 7000", "s>m 3000", "w>s 14000"], ["j>s 7000", "l>s 7000", "m>s 4000"]], "everyone through one person: one transfer to them, of what the two come to");
+{
+  // (whoever everyone pays is paid for themselves: they pay the one who pays for him)
+  const l = { ...buy(dinner, "x", "l", 100000), hub: "s" };
+  const got = cover(l, "l", "s").ledger;
+  eq([hubOf(got), settlement(got).steps.every((s) => [s.from, s.to].includes("l")), settlement(got).steps.some((s) => [s.from, s.to].includes("s")), collectors(got).some((c) => c.id === "s")], ["l", true, false, false], "whoever everyone pays has somebody pay for them: then it goes through that one");
 }
 
-// ---------- 2. laid on a plan by itself ----------
+// ---------- 2. while it is there ----------
 {
-  const m = (from: number, to: number, amount: number): Move => ({ from, to, amount });
-  eq(takeOver([m(1, 0, 50), m(2, 0, 70)], m(2, 1, 50)), [m(2, 0, 120)], "the same person: one transfer");
-  eq(takeOver([m(1, 0, 50), m(2, 3, 70)], m(2, 1, 50)), [m(2, 0, 50), m(2, 3, 70)], "somebody else: one more of theirs");
-  eq(takeOver([m(1, 0, 50), m(1, 3, 20), m(2, 3, 70)], m(2, 1, 20)), [m(1, 0, 50), m(2, 3, 90)], "of two, the one of just that much");
-  eq(takeOver([m(1, 0, 50), m(1, 3, 20), m(2, 3, 70)], m(2, 1, 60)), [m(1, 3, 10), m(2, 0, 50), m(2, 3, 80)], "or the biggest first");
-  eq(takeOver([m(1, 0, 50)], m(0, 1, 50)), [], "to the one who pays: gone");
-  eq(takeOver([m(1, 0, 50), m(0, 2, 80)], m(2, 1, 50)), [m(0, 2, 30)], "to somebody who pays them: that much less comes");
-  eq(takeOver([m(1, 0, 50)], m(2, 1, 60)), [m(2, 0, 50), m(2, 1, 10)], "more than there was to pay: the rest as any amount between the two");
+  const more = buy(one.ledger, "d", "s", 5000);
+  eq([balances(more).w, balances(more).j, steps(more)], [-16000, 0, ["l>m 2000", "l>s 6000", "w>s 16000"]], "something bought after it: the two are one in that too");
+  const back = buy(one.ledger, "e", "j", 50000);
+  eq([balances(back).w, headOf(back, "j"), coveredBy(back, coverOf(back, "j")!)], [-14000 + 50000 - 2 * 10000, "w", 17000 - 50000], "and when the one paid for has paid for everybody: what comes to him comes to the other");
+  const cycle = applyChange(one.ledger, { do: "expense", expense: { ...coverLine(dinner, { from: "j", to: "w" }, { id: "t1", at: 9 })! } })!;
+  eq([headOf(cycle, "w"), headOf(cycle, "j"), steps(cycle)], ["j", "j", ["j>s 14000", "l>m 3000", "l>s 4000"]], "the other way round, from another phone: the later one counts, and 阿杰 pays for the two");
+  eq([steps(out(cycle, "t1")), headOf(out(cycle, "t1"), "j")], [steps(one.ledger), "w"], "that one taken out: the first again");
+  const other = applyChange(one.ledger, { do: "expense", expense: { ...coverLine(dinner, { from: "l", to: "j" }, { id: "t2", at: 9 })! } })!;
+  eq([oneWith(other, "j"), oneWith(other, "w"), balances(other)], [["l", "j"], ["w"], { s: 18000, m: 3000, j: 0, w: -7000, l: -14000 }], "somebody else pays for him now: the later one counts, as if the first had never been");
+  const chain = cover(one.ledger, "l", "w").ledger;
+  eq([oneWith(chain, "j"), steps(chain), coveredBy(chain, coverOf(chain, "w")!), coveredBy(chain, coverOf(chain, "j")!)], [["l", "j", "w"], ["l>m 3000", "l>s 18000"], 14000, 7000], "whoever pays for the one who pays: for both");
+  eq([coverLine(one.ledger, { from: "j", to: "w" }, { id: "n", at: 1 }), coverLine(one.ledger, { from: "w", to: "j" }, { id: "n", at: 1 })], [null, null], "two who are one already: nothing to make of it");
 }
 
-// ---------- 3. what can be asked for ----------
-eq(othersOf(dinner, "w").map((s) => `${s.from}>${s.to}`), ["j>s", "l>s", "l>m"], "whose he could pay: to the same person first, then the biggest");
-eq([takersOf(dinner, "j"), takersOf(dinner, "l", "m")], [["w", "l", "s", "m"], ["j", "w", "s", "m"]], "who could pay his: whoever pays the same person, whoever pays anybody, then the rest");
-eq([owes(dinner, "j"), owes(dinner, "s"), coverLine(dinner, { from: "w", to: "w", amount: 5 }, as()), coverLine(dinner, { from: "w", to: "j", amount: 0 }, as()), afterCover(dinner, [], "w")], [true, false, null, null, null], "nobody for themselves, nor for nothing");
-
-// ---------- 4. how it is said ----------
-{
-  const { ledger: l } = cover(dinner, "w", of(dinner, "j"));
-  const e = l.entries.at(-1) as Expense;
-  const step = settlement(l).steps.find((s) => s.from === "w")!;
-  eq([changedText(l, step, undefined, "zh"), changedText(l, step, "j", "zh"), changedText(l, step, "w", "en")], ["含阿杰的 $70.00", "含你的 $70.00", "incl. $70.00 for 阿杰"], "on the transfer: whose is in it");
-  eq([calledOf(e, "zh"), offsetLine(e, l, "w", "zh"), offsetLine(e, l, "w", "en"), offsetLine(e, l, "s", "en")], ["替别人付", "你替阿杰付", "Paid by you for 阿杰", "Paid by 老王 for 阿杰"], "its line under 账目");
-  ok(planText(l, settlement(l), "zh").includes("老王 给 Steve $140.00（含阿杰的 $70.00）"), "the plan as text says it");
-  ok(pictureOf(l, settlement(l), "zh", 5).rows.some((r) => r.status === "含阿杰的 $70.00"), "and the picture");
-  const rows = Object.fromEntries(peopleOf(l).map((p) => [p.id, [p.offset, p.covers, p.net]]));
-  eq([rows.w, rows.j, rows.s], [[0, -7000, -14000], [0, 7000, 0], [0, 0, 18000]], "in each one's sums it stands by itself");
-  ok(personLine(peopleOf(l)[2], "CAD", "zh").endsWith("别人替 TA 付 $70.00") && personLine(peopleOf(l)[3], "CAD", "zh").endsWith("TA 替别人付 $70.00"), "in words");
-  eq([changedOn(l, step), changedFor(l, "w")].map((all) => all.map((t) => [t.e.id, t.by])), [[[e.id, 7000]], [[e.id, 7000]]], "it can be taken off the transfer, or off all that he pays");
-  ok(csvOf(l, "zh").includes("替别人付"), "the file has it");
-  const log = historyOf(l, [{ seq: 1, at: 1, sent: { id: "h", at: 1, change: { do: "expense", expense: e } } }, { seq: 2, at: 2, sent: { id: "i", at: 2, change: { do: "out", entry: e.id, at: 2 } } }], [], "w", "zh", 9).map((x) => x.text);
-  eq(log, ["不替了：你替阿杰付 $70.00", "你替阿杰付 $70.00"], "and the record");
-  // with an amount changed on it as well
-  const both = applyChange(l, { do: "expense", expense: offsetOf(l, { sides: sidesOf(l, step, "s"), other: "s", way: "less", typed: 2000 }, { id: "o", at: 10, note: "" })! })!;
-  const now = settlement(both).steps.find((s) => s.from === "w")!;
-  eq([now.amount, changedText(both, now, undefined, "zh")], [12000, "减了 $20.00 · 含阿杰的 $70.00"], "with an amount changed on it too: both");
-  // some of it only: what is left is still theirs
-  const some = applyChange(dinner, { do: "expense", expense: coverLine(dinner, { from: "w", to: "j", amount: 5000 }, as())! })!;
-  const rest = settlement(some).steps.find((s) => s.from === "j")!;
-  eq([rest.amount, changedText(some, rest, undefined, "zh")], [2000, "老王付了 $50.00"], "some of it: the rest says who paid that");
-}
-
-// ---------- 5. with money already moving ----------
+// ---------- 3. with money already moving ----------
 {
   const paid = pay(dinner, "t1", "w", "s", 7000);
-  const after = cover(paid, "w", of(paid, "j")).ledger;
+  const after = cover(paid, "w", "j").ledger;
   eq(steps(after), ["l>m 3000", "l>s 4000", "w>s 7000", "w>s 7000 \u2713"], "his own is paid already: the other's is one more of his");
   const done = pay(after, "t2", "w", "s", 7000);
-  eq([steps(done), settlement(done).others, openOffsets(done)], [["l>m 3000", "l>s 4000", "w>s 7000 \u2713", "w>s 7000 \u2713"], [], []], "and ticked off as it is paid");
-  const whole = pay(cover(dinner, "w", of(dinner, "j")).ledger, "t3", "w", "s", 14000);
-  eq(steps(whole), ["l>m 3000", "l>s 4000", "w>s 14000 \u2713"], "both in one: ticked");
-  const square = pay(pay(whole, "t4", "l", "s", 4000), "t5", "l", "m", 3000);
+  eq([steps(done), settlement(done).others], [["l>m 3000", "l>s 4000", "w>s 7000 \u2713", "w>s 7000 \u2713"], []], "and ticked off as it is paid");
+  const whole = pay(one.ledger, "t3", "w", "s", 14000);
+  eq([steps(whole), balances(whole).w, ownParts(whole)], [["l>m 3000", "l>s 4000", "w>s 14000 \u2713"], 0, { s: 4000, m: 3000, j: 0, w: 0, l: -7000 }], "both in one: ticked, and that is behind them both");
+  eq([steps(pay(one.ledger, "t4", "j", "s", 14000)), settlement(pay(one.ledger, "t4", "j", "s", 14000)).others], [["l>m 3000", "l>s 4000", "w>s 14000 \u2713"], []], "whichever of the two made it");
+  eq(steps(out(whole, "c1")), ["j>w 7000", "l>m 3000", "l>s 4000"], "split up once it is paid: he owes it to whoever paid it for him");
+  const between = pay(one.ledger, "t5", "j", "w", 7000);
+  eq([steps(between), settlement(between).others.map((t) => t.id), balances(between).w, ownParts(between)], [steps(one.ledger), ["t5"], -14000, { s: 18000, m: 3000, j: 0, w: -14000, l: -7000 }], "what one gives the other is between them: nothing changes for anybody else, and it is no step");
+  const some = pay(one.ledger, "t6", "w", "s", 10000);
+  eq([balances(some).w, ownParts(some)], [-4000, { s: 8000, m: 3000, j: -4000, w: 0, l: -7000 }], "some of it paid: his own first, so what is left is the other's");
+  const square = pay(pay(whole, "t7", "l", "s", 4000), "t8", "l", "m", 3000);
   ok(settlement(square).clear, "all of it paid: 两清");
   const next = buy(square, "c", "s", 10000);
-  eq([steps(next).filter((s) => !s.includes("\u2713")), openOffsets(next)], [["j>s 2000", "l>s 2000", "m>s 2000", "w>s 2000"], []], "the next dinner: each their own again");
-  // a new expense while it stands: the line stays what it was, and each has their share of the new one
-  const more = buy(cover(dinner, "w", of(dinner, "j")).ledger, "d", "s", 5000);
-  eq([balances(more).j, balances(more).w], [-1000, -15000], "something bought after it: their own part of that is theirs");
+  eq(steps(next).filter((s) => !s.includes("\u2713")), ["l>s 2000", "m>s 2000", "w>s 4000"], "the next dinner: they are still one");
 }
 
-// ---------- 6. as it travels ----------
+// ---------- 4. who can be asked ----------
+eq([takersOf(dinner, "j"), takersOf(dinner, "l", "m"), takersOf(dinner, "j", undefined, "m"), takersOf(one.ledger, "l"), takersOf(one.ledger, "w")], [["w", "l", "s", "m"], ["j", "w", "s", "m"], ["m", "w", "l", "s"], ["w", "s", "m"], ["l", "s", "m"]], "who could pay his: whoever pays the same person, whoever pays anybody, then the rest; you before them all; two who are one, once");
+eq([owes(dinner, "j"), owes(dinner, "s"), owes(one.ledger, "j"), coverLine(dinner, { from: "w", to: "w" }, { id: "n", at: 1 }), coverLine(dinner, { from: "w", to: "s" }, { id: "n", at: 1 })], [true, false, false, null, null], "nobody for themselves, nor for somebody who owes nothing");
+
+// ---------- 5. how it is said ----------
 {
-  const line = coverLine(dinner, { from: "w", to: "j", amount: 7000 }, { id: "x", at: 9 })!;
+  const l = one.ledger;
+  const e = coverOf(l, "j")!;
+  const s = step(l, "w");
+  eq([oneName(l, "j", undefined, "zh"), oneName(l, "w", "j", "zh"), oneName(l, "j", "w", "en"), oneName(l, "s", "s", "zh"), oneName(cover(l, "w", "l").ledger, "l", undefined, "zh"), oneName(cover(l, "w", "l").ledger, "l", "l", "en")], ["老王和阿杰", "你和老王", "You & 阿杰", "你", "老王和另外 2 人", "You +2"], "by name, as one: you first, or else whoever pays");
+  eq([stepLine(l, s, undefined, "zh"), stepLine(l, s, "s", "zh"), stepLine(l, s, "s", "en"), stepLine(l, s, "w", "en"), stepLine(l, step(l, "l"), undefined, "zh")], ["老王和阿杰 给 Steve", "老王和阿杰 给 你", "老王 & 阿杰 pay you", "You & 阿杰 pay Steve", "小林 给 Steve"], "their transfer");
+  eq([changedText(l, s, undefined, "zh"), changedText(l, s, "j", "zh"), changedText(l, s, "w", "en")], ["含阿杰的 $70.00", "含你的 $70.00", "incl. $70.00 for 阿杰"], "and whose is in it");
+  const by = cover(dinner, "w", "l").ledger;
+  eq(settlement(by).steps.filter((x) => x.from === "w").map((x) => changedText(by, x, undefined, "zh")), ["含小林的 $40.00", "都是小林的"], "of two transfers, each says its own");
+  const owed = cover(dinner, "m", "j").ledger;
+  eq([changedText(owed, step(owed, "m"), undefined, "zh"), changedText(owed, step(owed, "m"), undefined, "en")], ["含阿杰的 $70.00 · 扣掉小美该收的 $30.00", "incl. $70.00 for 阿杰 · less $30.00 owed to 小美"], "more than all of it: and what comes off");
+  const three = cover(l, "w", "l").ledger;
+  eq(changedText(three, settlement(three).steps.find((x) => x.to === "s")!, undefined, "zh"), "含阿杰、小林的 $110.00", "of several, together");
+  eq(settlement(cover(dinner, "s", "j").ledger).steps.map((x) => changedText(l, x, undefined, "zh")), ["", "", ""], "several who pay somebody say nothing of it: each pays what they owe");
+  eq([calledOf(e, "zh"), offsetLine(e, l, "w", "zh"), offsetLine(e, l, "w", "en"), offsetLine(e, l, "s", "zh", -1)], ["代付", "你替阿杰付", "Paid by you for 阿杰", "老王替阿杰收"], "its line under 账目");
+  eq([rowPart(e, l, "w"), rowPart(e, l, "j"), rowPart(e, l, "s"), rowPart(e, buy(l, "d", "s", 5000), "w")], [{ word: "rowBorrowed", amount: 7000 }, { word: "rowLent", amount: 7000 }, { word: "rowNone", amount: 0 }, { word: "rowBorrowed", amount: 8000 }], "what it leaves each of the two, as things are now");
+  ok(planText(l, settlement(l), "zh").includes("老王和阿杰 给 Steve $140.00（含阿杰的 $70.00）") && planText(l, settlement(l), "en").includes("老王 & 阿杰 pay Steve $140.00 (incl. $70.00 for 阿杰)"), "the plan as text");
+  const row = pictureOf(l, settlement(l), "zh", 5).rows.find((r) => r.status === "含阿杰的 $70.00")!;
+  eq([row.from.name, row.from.mark, row.from.with, row.to.name, row.to.with], ["老王和阿杰", "王", { mark: "杰", tone: 2 }, "Steve", undefined], "and the picture: one coin for the two");
+  eq(pictureOf(three, settlement(three), "zh", 5).rows[0].from.with, { mark: "+2" }, "of three, how many more");
+  const drawn = graphOf(pictured(settlement(pay(l, "t", "j", "s", 14000)), pay(l, "t", "j", "s", 14000)), everyone, () => 60)!;
+  eq(drawn.nodes.map((n) => n.id).sort(), ["l", "m", "s", "w"], "on the page too, whichever of them paid: one face");
+  eq(pictured(settlement(pay(l, "t", "j", "w", 500)), pay(l, "t", "j", "w", 500)).steps.length, 3, "and nothing drawn of what one gave the other");
+  eq([standing(l, "j", "zh"), whereYouAre(l, "j", "zh")?.by, standing(l, "w", "zh"), standing(pay(l, "t", "w", "s", 14000), "j", "zh")], ["老王替你付 $70.00", "w", "你该给 $140.00", "你两清了"], "for whoever is paid for: who pays, and what of it is theirs");
+  const rows = Object.fromEntries(peopleOf(l).map((p) => [p.id, [p.share, p.net]]));
+  eq(rows, { s: [7000, 18000], m: [7000, 3000], w: [14000, -14000], l: [7000, -7000] }, "one row for the two under 每个人, with both their shares");
+  eq([statementOf(l, "w").expenses.map((x) => x.share), statementOf(l, "j").expenses.length], [[4000, 10000], 2], "and one statement");
+  eq([changedOn(l, s).map((t) => [t.e.id, t.by]), changedFor(l, "w")], [[[e.id, 7000]], []], "it can be taken off the transfer; an amount changed it is not");
+  const asked = stillOwing(l, "s", true).find((o) => o.who.id === "w")!;
+  eq([reminderText(reminderOf(l, asked, "s", "Steve", 1, "zh"), "zh").split("\n")[1], stillOwing(l, "s", true).map((o) => o.who.id)], ["里面有阿杰的 $70.00，说好由你一起付。", ["w", "l"]], "a reminder goes to whoever pays, and says whose is in it");
+  const table = csvOf(pay(l, "t9", "j", "w", 7000), "zh").trim().split("\r\n").map((line) => line.split(",").slice(-5).map(Number));
+  const sums = table.slice(1, -1).reduce((all, line) => all.map((n, i) => n + line[i]), [0, 0, 0, 0, 0]);
+  eq([table.at(-1), sums.map((n) => Math.round(n * 100) / 100)], [[180, 30, 0, -140, -70], [180, 30, 0, -140, -70]], "in the exported file each one's column comes to where they stand");
+  const log = historyOf(l, [{ seq: 1, at: 1, sent: { id: "h", at: 1, change: { do: "expense", expense: e } } }, { seq: 2, at: 2, sent: { id: "i", at: 2, change: { do: "out", entry: e.id, at: 2 } } }], [], "w", "zh", 9).map((x) => x.text);
+  eq(log, ["拆开了：你替阿杰付 $70.00", "你替阿杰付 $70.00"], "and the record");
+  // with an amount changed on it as well
+  const both = applyChange(l, { do: "expense", expense: offsetOf(l, { sides: sidesOf(l, s, "s"), other: "s", way: "less", typed: 2000 }, { id: "o", at: 10, note: "" })! })!;
+  eq([step(both, "w").amount, changedText(both, step(both, "w"), undefined, "zh")], [12000, "减了 $20.00 · 含阿杰的 $70.00"], "with an amount changed on it too: both");
+}
+
+// ---------- 6. 你一共付了多少 ----------
+{
+  const all = (l: Ledger, id: string) => {
+    const x = outlayOf(l, id);
+    if (x) eq(x.own + x.others.reduce((n, o) => n + o.amount, 0) + x.brought + x.lent, x.total, `(its parts add up: ${id})`);
+    return x && [x.total, x.left, x.own, x.others.map((o) => `${o.id} ${o.amount}`).join(), x.brought, x.lent];
+  };
+  const l = one.ledger;
+  eq([all(l, "l"), all(l, "w"), all(l, "s"), all(l, "j")], [[7000, 7000, 7000, "", 0, 0], [14000, 14000, 7000, "j 7000", 0, 0], [25000, 0, 7000, "", 0, 18000], null], "still to pay: his own; his own and the other's; what he paid at the till, most of it for the rest; and nothing for who is paid for");
+  const paid = pay(l, "t", "w", "s", 14000);
+  eq([all(paid, "w"), all(paid, "s")], [[14000, 0, 7000, "j 7000", 0, 0], [25000, 0, 7000, "", 0, 18000]], "once it is transferred: the same, and paid; what came back to the other takes nothing off what he paid");
+  const own = cover(dinner, "s", "j").ledger;
+  eq(all(own, "s"), [25000, 0, 7000, "j 7000", 0, 11000], "somebody who paid at the till pays for one of the others: that is in what he paid already, and no longer lent");
+  const mixed = buy(l, "x", "w", 5000);
+  eq(all(mixed, "w"), [5000 + 11000, 11000, 8000, "j 8000", 0, 0], "some at the till, the rest to transfer");
+  eq(all(buy(l, "y", "j", 1000), "j"), [1000, 0, 1000, "", 0, 0], "who is paid for, but bought something: that");
+  const middle = { ...dinner, hub: "m" };
+  const through = pay(pay(pay(middle, "p1", "j", "m", 7000), "p2", "w", "m", 7000), "p3", "l", "m", 7000);
+  eq(all(pay(through, "p4", "m", "s", 18000), "m"), [10000, 0, 7000, "", 0, 3000], "money that only goes through somebody is none of theirs");
+  const brought = applyChange(dinner, { do: "expense", expense: { kind: "expense", id: "z", at: 5, payer: "s", amount: 4200, note: "", split: { how: "equal", among: ["w"] }, rot: 0, category: "other", carried: { from: "old", name: "上一本" } } })!;
+  eq([all(brought, "w"), all(brought, "s")], [[7000 + 4200, 7000 + 4200, 7000, "", 4200, 0], [25000, 0, 2800, "", 0, 22200]], "what he owed in the ledger before is said by itself");
+  const back = applyChange(dinner, { do: "expense", expense: { kind: "expense", id: "r", at: 5, payer: "s", amount: 5000, note: "", split: { how: "equal", among: everyone }, rot: 0, category: "other", refund: true } })!;
+  eq(all(back, "s"), [20000, 0, 6000, "", 0, 14000], "a refund comes off what he paid");
+  eq(all(startLedger("N", "空的", "CAD", people), "s"), null, "nothing bought: nothing to say");
+}
+
+// ---------- 8. as it travels ----------
+{
+  const line = coverLine(dinner, { from: "w", to: "j" }, { id: "x", at: 9 })!;
   const sent = { id: "c1", at: 9, change: { do: "expense" as const, expense: line } };
   eq(parseSent(JSON.parse(JSON.stringify(sent))), sent, "the server reads it as it was sent");
   const log: Seen = new Map<string, boolean>();
@@ -126,66 +188,103 @@ eq([owes(dinner, "j"), owes(dinner, "s"), coverLine(dinner, { from: "w", to: "w"
   eq([kept(line).covers, kept({ ...line, covers: "yes" }).covers, kept(bare).covers], [true, undefined, undefined], "a phone reads it back; anything else in its place is as good as nothing");
 }
 
-// ---------- 7. who came as one before ----------
+// ---------- 9. who came as one before ----------
 {
-  const l = cover(dinner, "w", of(dinner, "j")).ledger;
+  const l = cover(dinner, "w", "j").ledger;
   eq([[...cameAsOne([dinner, l])], [...cameAsOne([applyChange(l, { do: "out", entry: l.entries.at(-1)!.id, at: 3 })!])]], [["老王|阿杰"], []], "by name, off the other ledgers; not one that was taken out");
 }
 
-// ---------- 8. two thousand tables ----------
+// ---------- 10. two thousand tables, against a second way of working it out ----------
 {
   let n = 7;
   const dice = () => (n = (n * 1103515245 + 12345) % 2147483648) / 2147483648;
   const pick = <T>(list: T[]) => list[Math.floor(dice() * list.length)];
   const names = Array.from({ length: 14 }, (_, i) => ({ id: `p${String(i).padStart(2, "0")}`, name: `P${i}` }));
   const key = (x: Step) => `${x.from}>${x.to} ${x.amount}`;
-  const count = { tried: 0, free: 0, sums: 0, back: 0, square: 0, near: 0, still: 0, fewer: 0, ticked: 0 };
-  let bad = "";
+  const count: Record<string, number> = {};
+  const wrong: string[] = [];
+  const note = (what: string, good: boolean) => {
+    count[what] = (count[what] ?? 0) + 1;
+    if (!good && wrong.length < 5) wrong.push(what);
+  };
+  /** each one's own by hand: what they paid, less an even share with the odd cents in turn, and the transfers */
+  const byHand = (l: Ledger) => {
+    const own = Object.fromEntries(l.members.map((m) => [m.id, 0]));
+    for (const e of l.entries) {
+      if (e.gone !== undefined || (e.kind === "expense" && e.covers)) continue;
+      if (e.kind === "transfer") {
+        own[e.from] += e.amount;
+        own[e.to] -= e.amount;
+        continue;
+      }
+      own[e.payer] += e.amount;
+      const among = l.members.map((m) => m.id).filter((id) => (e.split as { among: string[] }).among.includes(id));
+      among.forEach((id) => (own[id] -= Math.floor(e.amount / among.length)));
+      for (let i = 0; i < e.amount % among.length; i++) own[among[(e.rot + i) % among.length]] -= 1;
+    }
+    return own;
+  };
   for (let k = 0; k < 2000; k++) {
-    const some = names.slice(0, 3 + Math.floor(dice() * 12));
+    const some = names.slice(0, 3 + Math.floor(dice() * (dice() < 0.3 ? 12 : 5)));
     const ids = some.map((p) => p.id);
     let l = startLedger(`T${k}`, "桌", "CAD", some);
-    for (let i = 0; i < 1 + dice() * 5; i++) l = buy(l, `e${i}`, pick(ids), 100 + Math.floor(dice() * 40000), ids.filter(() => dice() < 0.9).concat(ids[0]).filter((x, j, all) => all.indexOf(x) === j));
+    const bought = () => (l = buy(l, `e${l.entries.length}`, pick(ids), 100 + Math.floor(dice() * 40000), ids.filter(() => dice() < 0.9).concat(ids[0]).filter((x, j, all) => all.indexOf(x) === j)));
+    for (let i = 0; i < 1 + dice() * 5; i++) bought();
     if (dice() < 0.3) l = { ...l, hub: pick(ids) };
-    for (const s of settlement(l).steps) if (dice() < 0.2) l = pay(l, `t${s.from}${s.to}`, s.from, s.to, s.amount);
-    for (let turn = 0; turn < 3; turn++) {
-      const plan = settlement(l).steps.filter((s) => !s.paid);
-      const who = pick(ids);
-      const theirs = othersOf(l, who).filter(() => dice() < 0.3);
-      if (!plan.length || !theirs.length) continue;
-      const got = cover(l, who, theirs);
-      count.tried++;
-      const [was, now] = [balances(l), balances(got.ledger)];
-      const freed = new Map<string, number>();
-      for (const s of theirs) freed.set(s.from, (freed.get(s.from) ?? 0) + s.amount);
-      const all = [...freed.values()].reduce((a, b) => a + b, 0);
-      if ([...freed].every(([id, much]) => now[id] === was[id] + much)) count.free++;
-      if (now[who] === was[who] - all && ids.every((id) => id === who || freed.has(id) || now[id] === was[id]) && spent(got.ledger) === spent(l)) count.sums++;
-      const gone = got.ledger.entries.slice(l.entries.length).reduce((x, e) => applyChange(x, { do: "out", entry: e.id, at: 9 })!, got.ledger);
-      if (JSON.stringify(steps(gone)) === JSON.stringify(steps(l))) count.back++;
-      const after = settlement(got.ledger);
-      const left = after.steps.filter((s) => !s.paid);
-      const nets = ids.map((id) => now[id]);
-      for (const x of left) {
-        nets[ids.indexOf(x.from)] += x.amount;
-        nets[ids.indexOf(x.to)] -= x.amount;
+    for (let turn = 0; turn < 6; turn++) {
+      const plan = settlement(l);
+      const open = plan.steps.filter((s) => !s.paid);
+      const what = dice();
+      if (what < 0.45) {
+        const who = pick(ids.filter((id) => owes(l, id)));
+        const from = who && pick(takersOf(l, who));
+        if (!who || !from) continue;
+        const line = coverLine(l, { from, to: who }, { id: `c${l.entries.length}`, at: 9 })!;
+        const got = afterCover(l, line)!;
+        note("the two are one", headOf(got.ledger, who) === headOf(got.ledger, from) && oneWith(got.ledger, who).includes(from));
+        note("split up, it is as it was", JSON.stringify(settlement(out(got.ledger, line.id))) === JSON.stringify(plan));
+        note("who has paid stays ticked", plan.steps.filter((s) => s.paid && headOf(got.ledger, s.from) !== headOf(got.ledger, s.to)).every((s) => settlement(got.ledger).steps.some((x) => x.paid === s.paid)));
+        note("others' change only where one of the two is owed and the other owes, or there are fewer for it", !got.around.length || balances(l)[headOf(l, from)] > 0 || settlement(got.ledger).steps.filter((s) => !s.paid).length < open.length);
+        l = got.ledger;
+      } else if (what < 0.85) {
+        if (!open.length) continue;
+        const s = pick(open);
+        l = pay(l, `t${l.entries.length}`, s.from, s.to, s.amount);
+        const now = settlement(l);
+        note("a payment ticks its transfer and no other changes", now.steps.some((x) => x.paid === `t${l.entries.length - 1}`) ? JSON.stringify(now.steps.filter((x) => !x.paid).map(key).sort()) === JSON.stringify(open.filter((x) => x !== s).map(key).sort()) : plan.others.length > 0 || l.entries.some((e) => e.kind === "transfer"));
+      } else bought();
+      const now = settlement(l);
+      const at = balances(l);
+      const own = byHand(l);
+      note("the sums, by hand", ids.every((id) => at[id] === (headOf(l, id) === id ? ids.filter((x) => headOf(l, x) === id).reduce((sum, x) => sum + own[x], 0) : 0)));
+      const left = now.steps.filter((s) => !s.paid);
+      const nets = { ...at };
+      for (const s of left) {
+        nets[s.from] += s.amount;
+        nets[s.to] -= s.amount;
       }
-      if (nets.every((v) => v === 0)) count.square++;
-      const covers = got.ledger.entries.filter((e) => e.kind === "expense" && e.covers).length;
-      const least = l.hub === undefined ? settle(ids.map((id) => now[id])).length : ids.filter((id) => id !== l.hub && now[id] !== 0).length;
-      if (left.length <= least + covers) count.near++;
-      // nobody else's changes: every transfer that is neither of whoever pays nor of whoever is paid for stays, but where there are fewer for it
-      const apart = (list: Step[]) => list.filter((s) => s.from !== who && s.to !== who && !freed.has(s.from)).map(key).join();
-      if (apart(plan) === apart(left)) count.still++;
-      else if (left.length < plan.length) count.fewer++;
-      else bad ||= `table ${k}, turn ${turn}: ${plan.map(key).join(" | ")} → ${left.map(key).join(" | ")} (${who} for ${[...freed.keys()].join()})`;
-      if (settlement(l).steps.filter((x) => x.paid).every((x) => after.steps.some((y) => y.paid === x.paid) || after.others.some((t) => t.id === x.paid))) count.ticked++;
-      l = got.ledger;
+      note("what is left squares everyone, between those who pay for themselves", Object.values(nets).every((v) => v === 0) && left.every((s) => s.amount > 0 && headOf(l, s.from) === s.from && headOf(l, s.to) === s.to && s.from !== s.to));
+      const through = hubOf(l);
+      note("in the fewest there can be", left.length === (through === undefined ? settle(ids.map((id) => at[id])).length : ids.filter((id) => id !== through && at[id] !== 0).length));
+      if (through === undefined) note("nobody pays and is paid", !left.some((s) => left.some((x) => x.to === s.from)));
+      const parts = ownParts(l);
+      note("each one's own comes to it", ids.every((id) => headOf(l, id) !== id || oneWith(l, id).reduce((sum, x) => sum + parts[x], 0) === at[id]));
+      for (const id of ids) {
+        const [first, e] = [headOf(l, id), coverOf(l, id)];
+        const mine = left.filter((s) => s.from === first || s.to === first);
+        if (!e || first === through || !mine.length || (mine[0].to === first && mine.length > 1)) continue;
+        note("and is what its transfers say", mine.reduce((sum, s) => sum + (s.changed ?? []).reduce((m, c) => m + (c.id === e.id ? (s.from === first ? -c.by : c.by) : 0), 0), 0) === parts[id]);
+      }
+      for (const id of ids) {
+        const x = outlayOf(l, id);
+        if (!x || headOf(l, id) !== id) continue;
+        const paid = l.entries.reduce((sum, e) => sum + (e.kind === "expense" && !e.offset && e.payer === id ? e.amount : 0), 0);
+        note("what somebody pays in all is what they paid at the till, or that and what they still do", x.total === Math.max(paid, x.own + x.others.reduce((sum, o) => sum + o.amount, 0)) || x.others.length < oneWith(l, id).length - 1);
+      }
+      note("nothing spent changes", spent(l) === l.entries.reduce((sum, e) => sum + (e.kind === "expense" && !e.offset ? e.amount : 0), 0));
     }
   }
-  const { tried, free, sums, back, square, near, still, fewer, ticked } = count;
-  eq([free, sums, back, square, near, ticked], [tried, tried, tried, tried, tried, tried], `${tried} at tables of up to fourteen: whoever is paid for has that much less, whoever pays that much more, nobody else is touched, taken out it is as it was, and who has paid stays ticked`);
-  eq([still + fewer, bad], [tried, ""], `nobody else's transfer changes (${still}; in the other ${fewer} there are fewer in all for it)`);
+  eq(wrong, [], Object.entries(count).map(([what, times]) => `${what} (${times})`).join("; "));
 }
 
 console.log(failed ? `\n${failed} FAILED` : "\nall passed");

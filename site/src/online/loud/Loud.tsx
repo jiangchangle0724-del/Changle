@@ -48,7 +48,8 @@ function Flying({ line: { seat, style, small, what, n }, place }: { line: Line; 
 /**
  * 弹幕 at every table (shared/loud.ts; Steve, 2026-12-25): lines with somebody's face on them fly across the top in their style, or slam down in
  * the middle; what has a voice is said, and 打碟's sounds are played. `screen`: a big screen. With one at the table all of it is there and
- * nowhere else (「在玩游戏有连接电视的情况下，这些音效弹幕都只会出现在电视大屏幕」); without one it is on everybody's phone.
+ * nowhere else (「在玩游戏有连接电视的情况下，这些音效弹幕都只会出现在电视大屏幕」); without one it is on everybody's phone. A big screen nobody
+ * has tapped yet makes no sound, and the phones don't either (oneSound.ts): 闹一闹 says to go and tap it (Heard.tsx).
  */
 export function Loud({ screen = false }: { screen?: boolean }) {
   const { room, me, now } = useRoom();

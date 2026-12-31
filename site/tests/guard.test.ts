@@ -172,7 +172,7 @@ assert.match(await keyPrint("k".repeat(24)), /^[0-9a-f]{32}$/);
 assert.ok(validPid(strangerId()));
 (globalThis as Record<string, unknown>).WebSocketRequestResponsePair = class {};
 
-type Sent = { t: string; pid?: string; code?: string; e?: { k: string; pid: string }; room?: { you: string; seats: { id: string; name: string; on: boolean }[] } };
+type Sent = { t: string; pid?: string; code?: string; e?: { k: string; pid: string }; room?: { you: string; screens: number; mute?: boolean; seats: { id: string; name: string; on: boolean }[] } };
 class Line {
   sent: Sent[] = [];
   at: unknown = { pid: "" };
@@ -205,6 +205,7 @@ function table() {
       await room.webSocketMessage(l as never, JSON.stringify({ t: "hello", pid, name, key, ...more }));
       return l;
     },
+    async says(l: Line, m: Record<string, unknown>) { await room.webSocketMessage(l as never, JSON.stringify(m)); },
     /** lines opened and left silent */
     crowd(n: number) { const more = Array.from({ length: n }, () => new Line()); lines.push(...more); return more; },
     async knock() {
@@ -322,6 +323,47 @@ const K = (x: string) => x.repeat(24);
   assert.ok(idle.every((l) => l.closed === 4008));
   assert.equal(ann.closed, 0);
   ok("lines that never say who they are don't keep anyone out of a table");
+}
+
+/* ---------------- a big screen that can't be heard ---------------- */
+
+{
+  const t = table();
+  const now = (l: Line) => { const r = l.sent.filter((m) => m.t === "room").at(-1)!.room!; return [r.screens, !!r.mute]; };
+  const ann = await t.hello("ann-id", "Ann", K("a"), { create: true });
+  const bob = await t.hello("bob-id", "Bob", K("b"));
+  const tv = await t.hello("tv-1", "", undefined, { screen: true });
+  assert.deepEqual(now(ann), [1, false]);
+  await t.says(tv, { t: "mute", on: true });
+  assert.deepEqual([now(ann), now(bob)], [[1, true], [1, true]]);
+  await t.says(tv, { t: "mute", on: false });
+  assert.deepEqual(now(ann), [1, false]);
+  ok("a TV nobody has tapped says so, and every phone at the table knows; from the tap on it is heard");
+  await t.says(tv, { t: "mute", on: true });
+  const two = await t.hello("tv-2", "", undefined, { screen: true });
+  assert.deepEqual(now(ann), [2, false]);
+  await t.leave(two);
+  assert.deepEqual(now(ann), [1, true]);
+  ok("with another TV that can be heard there is nothing for the phones to sound, till it goes");
+  // (the table's program put to sleep and woken: the lines are still open, and what they said is kept with them)
+  await t.wake();
+  await t.says(ann, { t: "act", a: { a: "react", r: "cheers" } });
+  await t.says(ann, { t: "act", a: { a: "penalty", text: "跳舞" } });
+  assert.deepEqual(now(ann), [1, true]);
+  await t.leave(tv);
+  assert.deepEqual(now(ann), [0, false]);
+  ok("it is still known when the table has slept, and gone with the TV");
+  // a phone that is the big screen: the same, and only while it is one
+  await t.says(bob, { t: "mute", on: true });
+  assert.deepEqual(now(ann), [0, false]);
+  await t.says(bob, { t: "act", a: { a: "watch", on: true } });
+  assert.deepEqual(now(ann), [0, true]);
+  await t.says(bob, { t: "mute", on: false });
+  assert.deepEqual(now(ann), [0, false]);
+  await t.says(bob, { t: "mute", on: true });
+  await t.says(bob, { t: "act", a: { a: "watch", on: false } });
+  assert.deepEqual(now(ann), [0, false]);
+  ok("a phone put on the TV says it too, and it counts only while it is there");
 }
 
 console.log(`\n${n} checks passed`);

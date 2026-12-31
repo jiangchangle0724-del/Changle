@@ -1,7 +1,7 @@
 import { Check, ChevronRight, ListPlus, Mic, Play as PlayIcon, SkipForward, UserPlus, Volume2, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { themeBy, themesFor } from "../../data/ourThemes";
-import { labelArt, REC, recOf, shelf, sleeveArt, type Rec, type RecordId } from "../../data/records";
+import { labelArt, oneSided, REC, recOf, shelf, sleeveArt, type Rec, type RecordId } from "../../data/records";
 import { TUNES } from "../../data/tunes";
 import { GAME_BY_ID } from "../../games/registry";
 import { soundAs } from "../../lib/audio/core";
@@ -16,7 +16,7 @@ import { useCue, useRoom } from "../../online/RoomContext";
 import { NextDish } from "../../online/table/NextDish";
 import { eachFor, OURS_LEAST } from "../../shared/ours";
 import type { SeatView, TuneView } from "../../shared/protocol";
-import { DEFAULT_POOL, type SongRow } from "../../shared/songs";
+import { firstMix, type SongRow } from "../../shared/songs";
 import { usePenaltyText, useStore } from "../../store";
 import { ToastProvider } from "../../ui/Toast";
 import { keepAsked, readAsked } from "./asked";
@@ -30,6 +30,7 @@ import { leaveShelf, useFlight, type From } from "./flight";
 import { Four } from "./Four";
 import { HowLine, type How } from "./How";
 import { HANDS_OFF, useLifting } from "./lifting";
+import { under, useSaid } from "./letters";
 import { looksOfSeats, type Look } from "./looks";
 import { NetGather } from "./NetGather";
 import { netResult } from "./netResult";
@@ -68,6 +69,7 @@ export function NetTune({ v, onLeave }: { v: TuneView; onLeave: () => void }) {
   const { lang } = useStore();
   const custom = usePenaltyText().isCustom;
   const zh = lang === "zh";
+  const say = useSaid();
   const players = usePlayers();
   const host = room?.host;
   const dj = v.mode === "dj";
@@ -93,6 +95,9 @@ export function NetTune({ v, onLeave }: { v: TuneView; onLeave: () => void }) {
 
   /* ---------- what this phone tells the table ---------- */
 
+  // whether it reads Chinese: what a table opens at is what everybody there knows (again, if the table has forgotten)
+  const asks = v.reads === "";
+  useEffect(() => g("reads", { zh }), [zh, asks]); // eslint-disable-line react-hooks/exhaustive-deps
   // this phone's recent songs go to the table once, so tonight's list is new to everyone
   const sentHeard = useRef(false);
   useEffect(() => {
@@ -127,9 +132,9 @@ export function NetTune({ v, onLeave }: { v: TuneView; onLeave: () => void }) {
   /* ---------- the last screen, and the poster ---------- */
 
   const result = useMemo<Result | null>(
-    () => (end ? netResult(v, rec, playing, looks, zh) : null),
+    () => (end ? netResult(v, rec, playing, looks, zh, say) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [end, v.log, v.cards, JSON.stringify(v.scores), zh, seatKey],
+    [end, say, v.log, v.cards, JSON.stringify(v.scores), zh, seatKey],
   );
 
   const center =
@@ -195,8 +200,9 @@ export function NetTune({ v, onLeave }: { v: TuneView; onLeave: () => void }) {
 
 function Play({ v, rec, song, looks, playing, told, from }: { v: TuneView; rec: Rec; song: ReturnType<typeof useNetSong>; looks: Map<string, Look>; playing: SeatView[]; /** the answer has had its moment */ told: boolean; from: { current: From | null } }) {
   const { room, me, isHost, g, nameOf, offset } = useRoom();
-  const { lang, setSound } = useStore();
+  const { lang, tvSound, setSound } = useStore();
   const zh = lang === "zh";
+  const say = useSaid();
   const penalty = usePenaltyText();
   const watching = useWatching();
   const dj = v.mode === "dj";
@@ -363,13 +369,14 @@ function Play({ v, rec, song, looks, playing, told, from }: { v: TuneView; rec: 
   const price = 3 - song.stage;
   const hand = v.buzzer ? looks.get(v.buzzer)?.color : undefined;
   const mood: DeckMood = answering ? "held" : reveal ? (winners.length ? "right" : "over") : missed ? "wrong" : song.hearing ? "play" : "idle";
-  const said = v.song ? { t: v.song.t, by: zh ? v.song.a : v.song.ae } : song.melody && v.tune >= 0 && TUNES[v.tune] ? { t: tuneChoice(v.tune, zh).t, by: tuneChoice(v.tune, zh).a } : null;
+  const called = v.song ? say(v.song.id, v.song.t) : null;
+  const said = v.song && called ? { t: called.t, by: under(called, zh ? v.song.a : v.song.ae) } : song.melody && v.tune >= 0 && TUNES[v.tune] ? { t: tuneChoice(v.tune, zh).t, by: tuneChoice(v.tune, zh).a } : null;
   const sip = penalty.isCustom ? penalty.text : penalty.sip;
   /** 一人一首: nobody knew it, so it's whoever brought it who drinks */
   const unknown = !!o && reveal && !winners.length;
 
   let line: ReactNode;
-  if (song.audio.status === "muted" && !reveal)
+  if (song.audio.status === "muted" && !tvSound && !reveal)
     line = (
       <button type="button" className="tb-unmute" onClick={() => setSound(true)}>
         <Volume2 size={18} aria-hidden="true" />
@@ -607,8 +614,8 @@ function Choose({ v, looks, people, onGone }: { v: TuneView; looks: Map<string, 
   const [today] = useState(() => new Date());
   // (today's record is for one, on a phone of their own)
   const many = people.length >= OURS_LEAST;
-  const recs = useMemo(() => shelf(zh, today, false, true), [zh, today]);
   const on = v.ours ? "ours" : recOf(v.mode, v.pool).id;
+  const recs = useMemo(() => shelf(zh, today, { daily: false, group: true, table: true, reads: navigator.languages, on }), [zh, today, on]);
   const frame = useFrame();
   // 一人一首: the questions as they come round on the host's phone
   const [asked, setAsked] = useState(readAsked);
@@ -621,9 +628,14 @@ function Choose({ v, looks, people, onGone }: { v: TuneView; looks: Map<string, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [at, setAt] = useState<RecordId>(on);
+  // (until the host touches it, the shelf goes along with the table: somebody whose phone is in English sits down, and it opens at what both know)
+  const touched = useRef(false);
+  useEffect(() => {
+    if (!touched.current) setAt(on);
+  }, [on]);
   const [singer, setSinger] = useState(v.pool.startsWith("@") ? v.pool.slice(1) : "");
   const [singing, setSinging] = useState(false);
-  const [mix, setMix] = useState(on === "mix" ? v.pool : DEFAULT_POOL);
+  const [mix, setMix] = useState(() => (on === "mix" ? v.pool : firstMix(zh)));
   const crate = useRef<HTMLDivElement>(null);
   const disc = useRef<HTMLSpanElement>(null);
   const deck = useRef<HTMLDivElement>(null);
@@ -662,6 +674,7 @@ function Choose({ v, looks, people, onGone }: { v: TuneView; looks: Map<string, 
   // the host's thumb goes past a dozen records in a second: the table sees where it stops
   const later = useRef(0);
   const flip = (id: RecordId) => {
+    touched.current = true;
     setAt(id);
     window.clearTimeout(later.current);
     later.current = window.setTimeout(() => show(id), 240);
@@ -670,7 +683,7 @@ function Choose({ v, looks, people, onGone }: { v: TuneView; looks: Map<string, 
 
   // the host's phone fetches today's charts from Apple (Apple turns servers away) and hands them in with the first song
   const charts = useRef<SongRow[]>([]);
-  const wantsCharts = REC[at].kind === "mix" || at === "world";
+  const wantsCharts = REC[at].kind === "mix" || at === "world" || at === "world-en";
   useEffect(() => {
     if (isHost && wantsCharts) void loadCharts().then((rows) => (charts.current = rows));
   }, [isHost, wantsCharts]);
@@ -702,6 +715,7 @@ function Choose({ v, looks, people, onGone }: { v: TuneView; looks: Map<string, 
       onOpen={open}
       singer={isHost ? singer : theirs}
       onSinger={(who) => {
+        touched.current = true;
         setSinger(who);
         setAt("singer");
         show("singer", who);
@@ -718,6 +732,7 @@ function Choose({ v, looks, people, onGone }: { v: TuneView; looks: Map<string, 
       people={people}
       theme={theme}
       onTheme={() => g("theme", { id: themes[(themes.indexOf(theme) + 1) % themes.length].id })}
+      other={isHost && v.reads === "both" && oneSided(REC[at], zh) ? { say: zh ? "有人用英文：放《中外都会》" : "For everyone here", go: zh ? "换" : "Common Ground", onGo: () => flip("both") } : undefined}
       disabled={!isHost}
     >
       <div className="nt-acts is-one">

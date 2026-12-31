@@ -192,7 +192,7 @@ def main():
         pg.wait_for_timeout(1200)
         ticks(pg)
         # (one left to the reels takes its time to say what it is)
-        pg.locator(".kg-offer:not(:has(.is-fate))").first.tap()
+        pg.locator(".kg-offer:not(:has(.is-fate, .is-dance))").first.tap()
         pg.wait_for_selector(".kg-numbers")
         pg.wait_for_timeout(300)
         check([t["why"] for t in ticks(pg)] == ["tap"], "an order ticks as it's picked")

@@ -3,7 +3,7 @@
 import { useState } from "preact/hooks";
 import { joinUrl } from "../base";
 import { copyText } from "../copy";
-import { inWeChat } from "../device";
+import { appleTouch, inWeChat } from "../device";
 import { t } from "../i18n";
 import { track } from "../track";
 import { Icon, Sheet } from "./chrome";
@@ -19,7 +19,9 @@ export function InviteSheet(props: { open: boolean; onClose: () => void; code: s
   const canSend = !weChat && typeof navigator.share === "function";
   const share = async () => {
     try {
-      await navigator.share({ title: t("title"), text: t("inviteText", { code }), url: sent });
+      // (an iPhone gets the link alone, the words as what it is called: with words beside it, Copy in its share sheet takes the words and leaves the link behind)
+      const text = t("inviteText", { code });
+      await navigator.share(appleTouch() ? { title: text, url: sent } : { title: t("title"), text, url: sent });
       track("share", "net");
     } catch {
       // (closed the share sheet)

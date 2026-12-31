@@ -1,20 +1,22 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { holdBackground } from "../../lib/music";
 import { sfx } from "../../lib/sfx";
 import { useSecondsLeft } from "../../party/common";
 import { AwardList, awardLines, Safety } from "../../party/topoff/Parts";
 import { seated } from "../../party/stand/LobbyFoot";
 import { Stand } from "../../party/stand/Stand";
+import { farGlasses, useFar } from "../../party/topoff/FarGlass";
 import { Runner } from "../../party/topoff/Runner";
 import { END, mlSay, SIDE_COLOR, sideName } from "../../party/topoff/say";
+import { countSound, endSound, goSound, lateTick } from "../../party/topoff/sound";
 import { Tubs, useTubs } from "../../party/topoff/Tubs";
 import type { TopoffView } from "../../shared/protocol";
 import { GLASSES, SIDES, type Side } from "../../shared/topoff/rules";
 import { RoundTag, TvShow, useConfetti, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
-import { useRoom } from "../RoomContext";
+import { useCue, useRoom } from "../RoomContext";
 
-/** 顶住了 on the big screen: two tubs, and what is left in the glasses on their way to them. */
+/** 顶住了 on the big screen: two tubs, what is left in the glasses on their way to them, and the count, the call and the clock for everybody. */
 export default function TvTopOff({ v, sound }: TvViewProps<TopoffView>) {
   const { zh } = useLang();
   return (
@@ -30,11 +32,27 @@ function Floor({ v, sound }: { v: TopoffView; sound: boolean }) {
   const { players, name } = useSeats();
   const burst = useConfetti();
   useEffect(() => holdBackground(), []);
-  const full = GLASSES[v.glass].ml;
-  const most = Math.max(1, v.trips) * full;
+  const most = Math.max(1, v.trips) * GLASSES[v.glass].ml;
+  const far = useFar(v);
   const { ml, pouring } = useTubs(v.tubs, sound, most);
   const left = useSecondsLeft(v.phase === "run" ? v.goAt + v.limit * 1000 : null, now);
   const count = useSecondsLeft(v.phase === "place" && v.goAt ? v.goAt : null, now);
+  // 3, 2, 1, 起！, the last ten seconds, and how each trip ends (whoever carries hears only their own glass: Carry.tsx)
+  const counted = useRef(0);
+  useEffect(() => {
+    if (sound && v.phase === "place" && v.goAt && count > 0 && count <= 3 && count !== counted.current) countSound(count);
+    counted.current = count;
+  }, [sound, v.phase, v.goAt, count]);
+  useCue(v.phase === "run", () => sound && goSound(zh));
+  useEffect(() => {
+    if (sound && v.phase === "run" && left > 0 && left <= 10) lateTick(left);
+  }, [sound, v.phase, left]);
+  const trips = useRef(v.log.length);
+  useEffect(() => {
+    for (const t of v.log.slice(trips.current)) if (sound) endSound(t.end);
+    trips.current = v.log.length;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v.log.length]);
   const over = v.phase === "end";
   const [shown, setShown] = useState(false);
   useEffect(() => {
@@ -64,10 +82,7 @@ function Floor({ v, sound }: { v: TopoffView; sound: boolean }) {
         ) : v.phase === "place" ? (
           <em>{r!.st === "set" ? (zh ? "放稳了" : "Steady") : zh ? "正在躺下" : "Getting down"}</em>
         ) : (
-          <>
-            <i className="tio-cup" style={{ "--left": r!.left } as React.CSSProperties} />
-            <em className="tabular">{mlSay(Math.round(r!.left * full))}</em>
-          </>
+          v.away[pid] && <em>{zh ? "掉线了" : "Away"}</em>
         )}
       </div>
     );
@@ -98,7 +113,7 @@ function Floor({ v, sound }: { v: TopoffView; sound: boolean }) {
           <Safety zh={zh} pose={v.pose} />
         </>
       ) : (
-        <Tubs big zh={zh} ml={ml} most={most} pouring={pouring} win={shown ? v.winner : null} under={{ pink: lane("pink"), mint: lane("mint") }} />
+        <Tubs big zh={zh} ml={ml} most={most} pouring={pouring} win={shown ? v.winner : null} far={farGlasses({ far, v, ml, pouring, zh, name })} under={{ pink: lane("pink"), mint: lane("mint") }} />
       )}
       {over && shown && v.awards && <AwardList lines={awardLines(v.awards, (p) => name(p ?? "") || (zh ? "走了的人" : "someone"), zh)} />}
     </div>

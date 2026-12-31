@@ -4,8 +4,9 @@
  */
 import type { T } from "../i18n";
 import type { House, Rank, Suit } from "../data/rogue13";
-import type { Cat } from "../data/prompts";
+import type { Cat, Fest } from "../data/prompts";
 import type { Had } from "../data/wheelNight";
+import type { Clip } from "../data/dramaClips";
 import type { Twist } from "./prompts";
 import type { Verdict, WhoTally } from "./whodid";
 import type { From } from "../data/truthWorld";
@@ -28,6 +29,7 @@ import type { StraightFaceView } from "./straightface/types";
 import type { Feel, Style } from "./loud";
 import type { Hat } from "./looks";
 import type { Season } from "./season";
+import type { EveHas, EveSong, EveStep, EveView } from "./eve";
 
 export const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/;
@@ -162,7 +164,9 @@ export type Fx =
   /** 打碟's 照片墙: a player's photo is on the big screen's wall */
   | "photo"
   /** 戏精大赏: a rose (data [0, cast index, the actor's roses, tomatoes this act]) or a tomato ([1, …]) from the house */
-  | "toss";
+  | "toss"
+  /** 顶住了: how somebody's glass is held, several times a second (data: how far it leans to its right edge and to its bottom one, 1 standing on it; what is left in it; how near it is to running over; 1 once they are there) */
+  | "lean";
 
 /** `say`: the penalty itself when the game names it ("15 push-ups"), shown instead of the drink. */
 /** `times`: with the table's own penalty, how many times it's done (7-8-9's pot); none is once ("two" is twice). */
@@ -195,10 +199,12 @@ export type RoomEvent =
   | { k: "loud"; pid: string; s: Style; t?: string; r?: [string, number]; v?: string; at?: number }
   /** `pid` has put a mood on (SeatView.feel keeps it) */
   | { k: "feel"; pid: string; f: Feel }
-  /** 流氓十三张's 小姐: `pid` has had her over to whoever `pen` landed on, and she says `line` (games/rogueLady.tsx) */
-  | { k: "lady"; pid: string; pen: string; line: string }
+  /** 流氓十三张's 小姐: `pid`, who drew the 2, is her, has come over to whoever `pen` landed on, and says `line` (games/rogueLady.tsx). `by`: the drinker whose phone asked, if it wasn't hers */
+  | { k: "lady"; pid: string; pen: string; line: string; by?: string }
   /** 放烟花: over every screen at the table, from `at` (server time), for `pid` or for everyone */
-  | { k: "fire"; by: string; say: FireSay; at: number; pid?: string; /** 跨年, 除夕: `at` is that midnight (shared/dj/midnight.ts names it), and the last ten seconds are counted out */ eve?: string }
+  | { k: "fire"; by: string; say: FireSay; at: number; pid?: string; /** 跨年, 除夕: `at` is that midnight (shared/dj/midnight.ts names it), and the last ten seconds are counted out */ eve?: string; /** that midnight only tried out beforehand (shared/eve.ts) */ test?: true; /** part of 零点节目: it comes over a game too */ over?: true }
+  /** 零点节目: `pid` has let their lantern go */
+  | { k: "lamp"; pid: string }
   /** `pid`'s finger on the sky: a rocket of theirs goes up there (shares of the screen, from the top left), or `w` flies there */
   | { k: "spark"; pid: string; x: number; y: number; w?: Throw }
   /** 拍一拍: `by` tapped `pid` on the head */
@@ -595,9 +601,12 @@ export const DRAW_ROUND_MS = 60_000;
 /** Where an order comes from: a flag (public/art/flags/<flag>.svg), its place, and what it's called there (data/kingWorld.ts). */
 export type KingFrom = { flag: string; place: T; name: T };
 /** `fate`: it's left to the reels (data/kingFate.ts), and its words only tease */
-export type KingOffer = { id: string; text: T; people: number; heat: number; toy: string; from?: KingFrom; fate?: boolean };
+/** `dance`: they dance it (data/kingDance.ts), taught on the spot; `all`: everyone does, and no numbers are called */
+export type KingOffer = { id: string; text: T; people: number; heat: number; toy: string; from?: KingFrom; fate?: boolean; dance?: string; all?: boolean };
 /** 天意: what's said until the ones called are found, the reels, and where each of them stops (`cmd.raw` has it all written out). */
 export type KingFate = { tease: T; reels: readonly (readonly T[])[]; at: number[] };
+/** Where a borrowed dance is: being taught, being danced, done. */
+export type KingDancing = "learn" | "dance" | "over";
 export type KingView = {
   id: "king";
   phase: "deal" | "crown" | "command";
@@ -607,7 +616,7 @@ export type KingView = {
   pulledIds: string[];
   king: string | null;
   /** `raw`: the words with {a} {b} {c} still in them; `toy`: its picture; `own`: the king's own words; `from`: the country it comes from; `id`: which order it is, for the phones to remember they've heard it */
-  cmd: { text: T; nums: number[]; raw?: T; id?: string; toy?: string; own?: boolean; from?: KingFrom; fate?: KingFate } | null;
+  cmd: { text: T; nums: number[]; raw?: T; id?: string; toy?: string; own?: boolean; from?: KingFrom; fate?: KingFate; dance?: string; all?: boolean } | null;
   stepped: Record<string, string>;
   refused: string[];
   myToken: number | "K" | null;
@@ -626,6 +635,11 @@ export type KingView = {
   offer?: KingOffer[] | null;
   /** who holds the numbers called, in the order they were called */
   called?: { n: number; id: string }[];
+  /**
+   * 一起跳: the stage is up over the court, since `at`: on the big screen (`tv`), or on `by`'s phone. `quick`: no teaching;
+   * `skip`: they've had enough of it, on with the music; `off`: that's it. `say`: how it's going, from whichever screen has it.
+   */
+  dance?: { at: number; by: string; tv?: boolean; quick?: boolean; skip?: boolean; off?: boolean; say?: KingDancing } | null;
   /** the last revolt this round: the crown tossed between the king and one who won't */
   revolt?: { who: string; wins: boolean; at: number } | null;
   /** the king of the hand before */
@@ -673,7 +687,10 @@ export type PromptsView = {
   next?: string;
   /** cards dealt this game, with the one that's out (12-22) */
   n?: number;
-  card: (T & { cat?: Cat }) | null;
+  card: (T & { cat?: Cat; /** one of 限定's (12-30) */ season?: Fest }) | null;
+  /** 限定 (12-30): whose nights these are, if they have cards here, and whether the host lets them in */
+  fest?: Fest | null;
+  festive?: boolean;
   /** the card that's out is one someone at the table wrote, or one the AI wrote for tonight; how many of those are still to come (12-22) */
   own?: boolean;
   ai?: boolean;
@@ -807,6 +824,14 @@ export type SuperView = {
   title: T;
   /** written by the host rather than drawn from the deck */
   custom: boolean;
+  /**
+   * AI 写你们的奖 (party/superlatives/oursLines.ts): this title was written about "one" of the people here, or about them "all";
+   * who, only at the reveal once it has been told (`{ x: "tell" }`, or a few seconds later by itself). `made`: how many of
+   * them are still to come. Absent from an older server.
+   */
+  ours?: "" | "one" | "all";
+  about?: string | null;
+  made?: number;
   /** this ballot's number: a vote names it (`g: { x: "vote", target, ballot }`), and one for an older ballot is dropped */
   ballot: number;
   endsAt: number;
@@ -1065,6 +1090,8 @@ export type TuneView = {
   mode: "songs" | "melody" | "dj";
   /** songs mode: what the table listens to, "language:category" (see SongPool in shared/songs.ts) */
   pool: string;
+  /** who's here, by what their phones read: all Chinese, none of them, some of each ("" until one has said; missing from a server from before it) */
+  reads?: "zh" | "en" | "both" | "";
   /** everyone answers at once from four titles, no buzzer */
   quiz: boolean;
   /** songs mode: the four titles come without their singers, the wrong ones by the same singer */
@@ -1333,7 +1360,7 @@ export type DramaNg = {
     turn: number;
     /** the teams that have rehearsed enough */
     ready: number[];
-    /** 就演到这里: how far into the original the scene goes, seconds (null: nobody has said) */
+    /** 就演到这里: how much of the original they do, from the scene's start, seconds (null: nobody has said) */
     to: number | null;
     /**
      * `wait`: the team is getting into place; `count`: three, two, one; `run`: the clock is going; `ng`: stopped, and back
@@ -1381,8 +1408,9 @@ export type DramaView = {
   /** 现场声: the story's own place, effects and music (absent from an older server: on) */
   scape?: boolean;
   /**
-   * 看原片: a famous scene's original is on, on the big screen. `n`: which of `classic.clips`; `from`, `at`: how far in
-   * it was (seconds), and since when it has been going from there; `say`: it wants a tap on the screen first, or it won't play
+   * 看原片: a famous scene's original is on, on the big screen. `n`: which of `classic.clips`; `from`, `at`: how far into
+   * the scene it was (seconds, from where the clip has it start), and since when it has been going from there; `say`: it
+   * wants a tap on the screen first, or it won't play
    */
   film?: { n: number; paused: boolean; vol: number; from: number; at: number; say: "tap" | "bad" | null; /** times it has been moved ten seconds on or back: the player goes to where it is now */ hops?: number; /** 不 NG 挑战: where the scene ends, seconds */ to?: number | null } | null;
   /** 名场面: played for stars, or as 不 NG 挑战 (absent from an older server, which has no such thing) */
@@ -1571,7 +1599,7 @@ export type DramaView = {
   /** whose stories come first: the groups the host picked (none: everyone's only) */
   groups?: DramaGroupKey[];
   /** the famous scene on now; `see` is what to search for to watch the original */
-  classic?: { id: string; set: "zh" | "en"; show: T; year: number; title: T; setup: T; beats: T[]; see: string; clips?: [id: string, seconds?: number][] } | null;
+  classic?: { id: string; set: "zh" | "en"; show: T; year: number; title: T; setup: T; beats: T[]; see: string; clips?: Clip[] } | null;
   /** 朗读: the set the host picked, and the kinds of piece on (none: every kind) */
   rset?: DramaReadSet;
   rkinds?: DramaReadKind[];
@@ -1724,8 +1752,12 @@ export type RoomView = {
   placed?: boolean;
   /** big screens (a TV or computer) showing this table right now */
   screens: number;
+  /** there is a big screen (or a phone that is one), and nothing can be heard from any: the phones are silent all the same (online/oneSound.ts), and the host's says to go and tap it */
+  mute?: boolean;
   /** the host has turned 弹幕 and sounds off for now */
   hush?: boolean;
+  /** 零点节目, on New Year's Eve (shared/eve.ts) */
+  eve?: EveView;
   /** the evening so far; in the lobby only, and only once a game has been finished */
   night?: NightView;
   v: number;
@@ -1772,6 +1804,15 @@ export type Action =
   | { a: "spark"; x: number; y: number; w?: Throw }
   /** the host's phone, a few seconds before the year turns where they are (`key`: which midnight, `at`: when) */
   | { a: "eve"; key: string; at: number }
+  /** 零点节目 (shared/eve.ts): this phone's wish for the year to come ("": none after all); `up`, the lantern let go */
+  | { a: "lamp"; t?: string; up?: true }
+  /**
+   * the host's hand on it: tried out from the countdown on (`test`), on to the next step, to that one, no more of it; `rest`: the wishes still on their phones go up now. `n`: the
+   * step it is said of (EveShow.n: said twice, once). `song`: which version of the song
+   */
+  | { a: "show"; go?: "test" | "next" | "stop" | "rest" | EveStep; n?: number; song?: EveSong }
+  /** a big screen, of 零点节目: what it has ready (null: nothing any more), and that step `done` is over on it */
+  | { a: "tv"; has?: EveHas | null; done?: number; /** the wishes that haven't gone up by themselves go now */ rest?: true; /** midnight is this near, and nobody's phone has said so */ key?: string; at?: number }
   /** how this phone's 团子 looks: a colour nobody else has, what it wears (null: nothing) */
   | { a: "look"; c?: number; h?: Hat | null }
   /** the game this player would like next (null: never mind) */
@@ -1783,8 +1824,9 @@ export type Action =
   /** the host turning the lazy Susan, a few times a second while it moves (RoomEvent "turn") */
   | { a: "turn"; g: GameId; f: number; v: number }
   | { a: "drank"; pen: string }
-  | { a: "buddy"; pen: string }
-  /** 流氓十三张: have 小姐 over to whoever is drinking, with this to say (RoomEvent "lady") */
+  /** a drinker calls their buddy, who drinks too; in 流氓十三张 the buddy is 小姐, and this is what she says as she comes (RoomEvent "lady") */
+  | { a: "buddy"; pen: string; line?: string }
+  /** 流氓十三张: she says something, asked by whoever is her, or by those she drinks with once they have called her */
   | { a: "lady"; pen: string; line: string }
   | { a: "penalty"; text: string }
   | { a: "g"; g: GameAction };
@@ -1803,6 +1845,8 @@ export type ClientMsg =
   | { t: "hello"; pid: string; name: string; create?: boolean; auth?: string; screen?: boolean; game?: string; look?: { c?: number; h?: string }; key?: string }
   | { t: "act"; a: Action }
   | { t: "stroke"; op: StrokeOp }
+  /** from a big screen: nothing can be heard from it (nobody has tapped it yet, or its sound is off), or now it can */
+  | { t: "mute"; on: boolean }
   | { t: "ping"; c: number };
 
 export type ErrorCode = "no-room" | "exists" | "full" | "kicked" | "bad" | "busy" | "paused" | "banned";

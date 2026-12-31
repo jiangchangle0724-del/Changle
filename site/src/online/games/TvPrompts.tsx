@@ -12,7 +12,7 @@ import { usePenaltyText } from "../../store";
 import { Bi, FacesIn, joinNames, RoundTag, TvBoard, TvClock, TvLineup, TvShow, useArrivals, useLang, useSeats, type Person } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
 import { prop } from "../../ui/props";
-import { useRoom } from "../RoomContext";
+import { useCue, useRoom } from "../RoomContext";
 import { TvWho } from "./TvWho";
 import "../../styles/tv-prompts.css";
 
@@ -90,6 +90,9 @@ function TvCards({ v, sound }: { v: PromptsView; sound: boolean }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draws]);
   const told = up && (!draws || drawn);
+  // a card with a twist; and everybody has
+  useCue(v.phase === "answer", () => sound && twist && window.setTimeout(() => sfx.rimshot(0.6), 120));
+  useCue(told && never && !!r && "all" in r && !!r.all, () => sound && sfx.cheer(1.6));
   const calls = family && told && !!r?.out?.length;
   const [staged, setStaged] = useState(false);
   useEffect(() => {
@@ -138,7 +141,7 @@ function TvCards({ v, sound }: { v: PromptsView; sound: boolean }) {
         <div className="tvpr-main is-row">
           <div className="tvpr-deck">
             <PromptDeck>
-              <CoverCard mode={v.mode} lang={lang} family={family} how={never ? tx("偷偷选做过没做过，一张脸一张脸翻开", "Answer in secret, then the faces turn over one by one") : tx("偷偷点一个人，看谁点了谁", "Secretly tap someone, then see who picked whom")} />
+              <CoverCard mode={v.mode} lang={lang} family={family} fest={v.festive !== false ? v.fest : null} how={never ? tx("偷偷选做过没做过，一张脸一张脸翻开", "Answer in secret, then the faces turn over one by one") : tx("偷偷点一个人，看谁点了谁", "Secretly tap someone, then see who picked whom")} />
             </PromptDeck>
           </div>
           {hands ? (
