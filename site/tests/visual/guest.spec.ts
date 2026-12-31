@@ -86,15 +86,20 @@ test('Gangnam Style comes over the table in the tap, and the card is back after 
 });
 
 test('a page that never comes says so, and there is a way on', async ({ page }) => {
-  await table(page, { game: 'dance', song: 'song-macarena' });
-  // (this server's own page is what comes for an address it doesn't have)
-  await page.route(ACT, route => route.fulfill({ status: 404, contentType: 'text/html', body: 'nothing here' }));
+  await table(page, { game: 'dance', song: 'song-macarena' }, { sound: true });
+  // nothing comes at all
+  await page.route(ACT, () => new Promise<void>(() => {}));
   await page.locator('.td-swap', { hasText: '换一张' }).waitFor();
   await page.reload();
   await page.getByRole('button', { name: '继续这局' }).click();
   await page.getByRole('button', { name: '开始跳' }).click();
   await expect(stage(page)).toContainText('马上上场');
   await expect(stage(page)).toContainText('没加载出来', { timeout: 20_000 });
+  // something does, and it isn't the stage: it says so at once
+  await page.route(ACT, route => route.fulfill({ status: 404, contentType: 'text/html', body: 'nothing here' }));
+  await page.getByRole('button', { name: '再试一次' }).click();
+  await expect(page.locator('.tg-frame').contentFrame().locator('body')).toHaveText('nothing here');
+  await expect(stage(page)).toContainText('没加载出来');
   await page.route(ACT, route => route.fulfill({ contentType: 'text/html', body: PAGE }));
   await page.getByRole('button', { name: '再试一次' }).click();
   // it begins by itself as soon as it is there

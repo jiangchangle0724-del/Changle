@@ -1739,7 +1739,7 @@ def guests(browser):
     ok(T.until(lambda: on(tv) and asked(tv) == ["go"], 6000), f"started: it's on the big screen ({asked(tv)})")
     said = frame(tv).evaluate("() => window.asked[0]")
     ok([w["name"] for w in said["who"]][0] == up._name and len(said["who"]) == 3 and said["by"] == f"{up._name} 的大冒险", f"everybody's on its stage, whoever was picked first ({[w['name'] for w in said['who']]}, {said.get('by')})")
-    ok(T.until(lambda: all("电视还没声音" in x.locator(".td-guest-foot").inner_text() for x in everyone), 4000), "nobody has clicked the TV yet: the phones say it can't be heard")
+    ok(T.until(lambda: all("电视还没有声音" in x.locator(".td-guest-foot").inner_text() for x in everyone), 4000), "nobody has clicked the TV yet: the phones say it can't be heard")
     tv.mouse.click(800, 450)
     ok(T.until(lambda: all("看电视" in x.locator(".td-guest-foot").inner_text() for x in everyone), 6000) and not any(on(x) for x in everyone), "clicked: they send everybody to the TV, and show nothing themselves")
     shot(up, "guest-tv-phone")

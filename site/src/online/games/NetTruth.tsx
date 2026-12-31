@@ -375,7 +375,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
   };
   /** may stop it, or have it get on with the dance */
   const runsIt = !!show && (chosenMe || isHost || show.by === me);
-  const showSays = show && (show.on === "tv" && room?.mute ? (zh ? "电视还没声音，去电视上点一下" : "The TV has no sound yet. Click on it once") : watchSays(show, show.by === me ? (zh ? "你" : "you") : nameOf(show.by), zh));
+  const showSays = show && (show.on === "tv" && room?.mute ? (zh ? "电视还没有声音，去点一下它" : "The TV is silent. Go and tap it once") : watchSays(show, show.by === me ? (zh ? "你" : "you") : nameOf(show.by), zh));
   /** what waits behind the card, or plays, on this phone (a big screen has its own) */
   const waits = cardGuest && chosenMe ? cardGuest : want;
   const stageGuest = lent?.guest ?? (waits && showsOn(waits) === "phone" ? waits : undefined);

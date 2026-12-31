@@ -24,11 +24,11 @@ export const guestName = (guest: Guest, lang: Lang) => (guest.game === "dance" ?
 /** Over the dance's title: whose dare it is. */
 export const dareOf = (name: string, lang: Lang) => (lang === "zh" ? `${name} 的大冒险` : `${name}'s dare`);
 
-/** Who comes on: a song's teacher in the clothes for it (一起跳's own pictures; its toy if they're out of reach), or the game's toy. */
-export function GuestPic({ guest, className }: { guest: Guest; className?: string }) {
+/** Who comes on: a song's teacher in the clothes for it (一起跳's own pictures; its toy if they're out of reach), or the game's toy. `later`: not before it's in view. */
+export function GuestPic({ guest, className, later = false }: { guest: Guest; className?: string; later?: boolean }) {
   const [lost, setLost] = useState(false);
   if (guest.game !== "dance" || lost) return <Art className={`${className ?? ""} is-toy`} name={guest.game} eager />;
-  return <img className={className} src={`/party/covers/${guest.song}.webp`} alt="" width={480} height={600} decoding="async" draggable={false} onError={() => setLost(true)} />;
+  return <img className={className} loading={later ? "lazy" : undefined} src={`/party/covers/${guest.song}.webp`} alt="" width={480} height={600} decoding="async" draggable={false} onError={() => setLost(true)} />;
 }
 
 /** The bulbs round the card's edge. */

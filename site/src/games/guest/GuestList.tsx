@@ -42,7 +42,7 @@ export function GuestList({ open, onClose, lang, season, want, onWant, onStart }
         {forNow(season).map((guest) => (
           <li key={guest.game === "dance" ? guest.song : guest.game}>
             <button type="button" className="tg-tile" style={lightOf(guest)} aria-pressed={sameGuest(want, guest)} onClick={() => onWant(guest)}>
-              <GuestPic guest={guest} />
+              <GuestPic guest={guest} later />
               <b>{guestName(guest, lang)}</b>
               <small>{guest.game === "dance" ? DANCE_SONGS[guest.song].by : zh ? "音乐一停就别动" : "Don't move when it stops"}</small>
             </button>

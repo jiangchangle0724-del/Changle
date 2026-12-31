@@ -20,6 +20,7 @@ import { Pill } from "../../ui";
 import { Bi, RoundTag, TvShow, useLang, useSeats } from "../../tv/show";
 import { useScreenSpin } from "../../tv/spin";
 import type { TvViewProps } from "../../tv/views";
+import { isTv } from "../onTv";
 import { useReached, useRoom } from "../RoomContext";
 import { hueOf, Sits, sitting, timesOf, useBottleAt, useRested, useRises, useSway } from "./truthSeat";
 import "../../styles/tv-truth.css";
@@ -38,7 +39,7 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
   const { zh, tx, tr, other } = useLang();
   const lang = zh ? "zh" : "en";
   const { players, name } = useSeats();
-  const { room, now, g } = useRoom();
+  const { room, me, now, g } = useRoom();
   const host = room?.host;
   const custom = usePenaltyText().isCustom;
   const count = Math.max(2, players.length);
@@ -169,6 +170,8 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
   /** 串场: a piece of another game (games/guest/): it waits behind its card, and plays over the whole screen once their phone starts it */
   const show = v.show;
   const lent = show?.on === "tv" ? show.guest : words && v.guest && forAll(v.guest) ? v.guest : null;
+  /** this is somebody's phone, and there is a TV as well: the TV is what's heard (online/oneSound.ts) */
+  const second = isTv(room, me) && (room?.screens ?? 0) > 0;
 
   /** 悄悄话: who said whose name */
   const named = v.kind === "secret" && v.named && (
@@ -353,6 +356,7 @@ export default function TvTruth({ v, sound }: TvViewProps<TruthView>) {
           guest={lent}
           by={v.phase === "card" ? dareOf(name(v.chosen), lang) : undefined}
           playing={show?.on === "tv"}
+          second={second}
           go={show?.go}
           onGo={() => g("showGo", { at: show?.at })}
           lang={lang}

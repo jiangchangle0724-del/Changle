@@ -4,13 +4,14 @@ import { createPortal } from "react-dom";
 import type { Heat } from "../../data/truthDare";
 import type { Guest } from "../../data/truthGuests";
 import type { Lang } from "../../i18n";
-import { audioRunning, bus, lendSound, refreshAudio, unlockAudio } from "../../lib/audio/core";
+import { audioRunning, bus, lendSound, ownEar, refreshAudio, unlockAudio } from "../../lib/audio/core";
 import { holdBackground } from "../../lib/music";
 import type { Hat } from "../../shared/looks";
 import type { TruthShown } from "../../shared/protocol";
 import { primeVoice } from "../../party/dj/announce";
 import { enableSensors } from "../../party/sensors";
 import { useBackCloses } from "../../router";
+import { useStore } from "../../store";
 import { Button } from "../../ui";
 import { GuestPic, guestName, lightOf } from "./TruthGuest";
 import "./guest.css";
@@ -44,6 +45,7 @@ export function GuestStage({
   playing,
   by,
   go = false,
+  second = false,
   tv = false,
   ref,
   onGo,
@@ -58,13 +60,46 @@ export function GuestStage({
   go?: boolean;
   /** the lesson is over (by itself, or skipped) */
   onGo?: () => void;
+  /** another big screen has the table's sound: this one dances along without */
+  second?: boolean;
   /** on the big screen: inside its picture, nothing to press */
   tv?: boolean;
   ref?: Ref<GuestHandle>;
 }) {
   const dance = useRef<GuestHandle>(null);
+  // At a table with a big screen the phones are silent (online/oneSound.ts). What is heard from one all the same, while it plays: 木头人,
+  // which somebody has just put on their phone because nobody can see the TV, and which is nothing without its music; and 顶住了, which tells
+  // whoever has the glass on their forehead how full it is. 憋住别笑 is quiet there. (A dance brings its own sound: Dance.)
+  const { tvSound, ownSound } = useStore();
+  const aloud = tvSound && !tv && guest.game === "freeze";
+  const ear = useRef<(() => void) | null>(null);
+  const openEar = () => {
+    if (ear.current || !tvSound || tv) return;
+    if (guest.game === "topoff") ear.current = ownEar();
+    if (!aloud) return;
+    // (its own music, and not the table's: that is the TV's still)
+    const hold = holdBackground();
+    const end = ownEar(true);
+    ear.current = () => {
+      end();
+      hold();
+    };
+  };
+  const closeEar = () => {
+    ear.current?.();
+    ear.current = null;
+  };
+  // (a big screen may come, or go, in the middle of it)
+  useEffect(() => {
+    if (!playing) return;
+    openEar();
+    return closeEar;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, tvSound]);
+  useEffect(() => closeEar, []);
   useImperativeHandle(ref, () => ({
     tap: () => {
+      openEar();
       unlockAudio();
       if (guest.game === "dance") {
         lendSound(true);
@@ -124,9 +159,9 @@ export function GuestStage({
   const stage = (
     <div ref={box} className="tg-stage" tabIndex={tv ? undefined : -1} data-on={playing || undefined} data-tv={big || undefined} data-in={!!turn || undefined} style={lightOf(guest)} role={tv ? undefined : "dialog"} aria-modal={(playing && !tv) || undefined} aria-label={guestName(guest, bit.lang)} aria-hidden={!playing || undefined} inert={!playing || undefined}>
       {guest.game === "dance" ? (
-        <Dance ref={dance} song={guest.song} guest={guest} lang={bit.lang} people={bit.people} by={by} tv={tv} big={big} sound={bit.sound} playing={playing} go={go} onGo={onGo} onOver={(how) => over.current(how)} />
+        <Dance ref={dance} song={guest.song} guest={guest} lang={bit.lang} people={bit.people} by={by} tv={tv} big={big} second={second} playing={playing} go={go} onGo={onGo} onOver={(how) => over.current(how)} />
       ) : (
-        playing && <Piece key={bit.seed} guest={guest} {...bit} tv={tv} onOver={(how) => over.current(how)} />
+        playing && <Piece key={bit.seed} guest={guest} {...bit} sound={aloud ? ownSound : bit.sound} tv={tv} onOver={(how) => over.current(how)} />
       )}
     </div>
   );
@@ -188,7 +223,7 @@ function Wait({ guest, lang, tv, lost = false, onAgain, onStart, onQuit }: { gue
  * `window.partyAct` here what to dance and who with, and says how far it is; `window.partyActPage` in there is what it can be told.
  */
 type ActStep = "wait" | "title" | "learn" | "cue" | "dance" | "over" | "gone";
-type ActAsk = { dance: string; who: { id: string; name: string; color: string; hat?: string }[]; lang: Lang; sound: boolean; by?: string };
+type ActAsk = { dance: string; who: { id: string; name: string; color: string; hat?: string }[]; lang: Lang; sound: boolean; quick?: boolean; by?: string };
 type ActHost = { ask(): ActAsk; on(): boolean; audio(): { ctx: AudioContext; clock: () => number } | null; at(step: ActStep): void };
 type ActPage = { go(): void; skip(): void; stop(): void; speak(lang: Lang): void };
 type Linked = Window & { partyAct?: ActHost; partyActPage?: ActPage };
@@ -199,14 +234,14 @@ const ON_A_PHONE = 8;
 /** a page that has played is changed for a fresh one this long after (making its stage is heavy, and the card is just coming back) */
 const FRESH_MS = 1500;
 
-type DanceProps = { song: string; guest: Guest; lang: Lang; people: GuestPerson[]; by?: string; /** nobody taps here: it begins when the table says so */ tv: boolean; /** laid out for a TV, which asks for the taps it needs itself */ big: boolean; sound: boolean; playing: boolean; go: boolean; onGo?: () => void; onOver: (how: TruthShown) => void; ref: Ref<GuestHandle> };
+type DanceProps = { song: string; guest: Guest; lang: Lang; people: GuestPerson[]; by?: string; /** nobody taps here: it begins when the table says so */ tv: boolean; /** laid out for a TV, which asks for the taps it needs itself */ big: boolean; second: boolean; playing: boolean; go: boolean; onGo?: () => void; onOver: (how: TruthShown) => void; ref: Ref<GuestHandle> };
 
-function Dance({ song, guest, lang, people, by, tv, big, sound, playing, go, onGo, onOver, ref }: DanceProps) {
+function Dance({ song, guest, lang, people, by, tv, big, second, playing, go, onGo, onOver, ref }: DanceProps) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [take, setTake] = useState(0);
   const [is, setIs] = useState<ActStep | "coming" | "lost">("coming");
-  const live = useRef({ song, lang, people, by, sound, playing, onGo, onOver });
-  live.current = { song, lang, people, by, sound, playing, onGo, onOver };
+  const live = useRef({ song, lang, people, by, second, playing, go, onGo, onOver });
+  live.current = { song, lang, people, by, second, playing, go, onGo, onOver };
   const page = () => {
     try {
       return (frame.current?.contentWindow as Linked | null | undefined)?.partyActPage;
@@ -223,12 +258,14 @@ function Dance({ song, guest, lang, people, by, tv, big, sound, playing, go, onG
     const here = window as Linked;
     const host: ActHost = {
       ask: () => {
-        const { song, people, lang, sound, by } = live.current;
-        return { dance: song, who: (big ? people : people.slice(0, ON_A_PHONE)).map(({ id, name, color, hat }) => ({ id, name, color, hat })), lang, sound, by };
+        const { song, people, lang, second, go, by } = live.current;
+        // (a dance is nothing without its music: it is heard where the rest of the game is kept quiet too. `quick`: a TV that comes back to one
+        // that was being danced already doesn't teach it again)
+        return { dance: song, who: (big ? people : people.slice(0, ON_A_PHONE)).map(({ id, name, color, hat }) => ({ id, name, color, hat })), lang, sound: !second, quick: go, by };
       },
       // (it came after their tap: it may begin by itself where sound can. An iPhone's is lent to the song by now, lendSound, and the page's
       // own wants a tap, which Wait has a button for)
-      on: () => live.current.playing && (big || !live.current.sound || audioRunning()),
+      on: () => live.current.playing && (big || live.current.second || audioRunning()),
       audio: () => {
         const b = audioRunning() ? bus() : null;
         return b && { ctx: b.c, clock: () => performance.now() };
@@ -248,7 +285,7 @@ function Dance({ song, guest, lang, people, by, tv, big, sound, playing, go, onG
   }, [big]);
 
   // a big screen has no tap of its own to begin in (a phone that is one asks for it, when its sound can't start without)
-  const byItself = tv && (big || !sound || audioRunning());
+  const byItself = tv && (big || second || audioRunning());
   useEffect(() => {
     if (playing && byItself && is === "wait") start();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -295,6 +332,8 @@ function Dance({ song, guest, lang, people, by, tv, big, sound, playing, go, onG
         title={guestName(guest, lang)}
         allow="autoplay; fullscreen; encrypted-media; screen-wake-lock"
         data-up={up || undefined}
+        // (something came, and it isn't the stage: no use waiting)
+        onLoad={() => !page() && setIs("lost")}
       />
       {playing && !up && <Wait guest={guest} lang={lang} tv={big} lost={is === "lost"} onAgain={fresh} onStart={is === "wait" && !byItself ? start : undefined} onQuit={() => onOver("done")} />}
     </>

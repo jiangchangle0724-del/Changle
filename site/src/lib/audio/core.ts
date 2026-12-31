@@ -104,6 +104,8 @@ let lent = false;
 /** the table's big screen has the sound (`hush`): this device keeps quiet; and what it says to its owner alone all the same (`ownEar`) */
 let hushed = false;
 let ears = 0;
+/** ...and how many of those let everything through (`ownEar(true)`) */
+let aloud = 0;
 /** nothing here may sound at all */
 const shut = () => hushed && !ears;
 
@@ -389,19 +391,24 @@ export function hush(on: boolean) {
  * What a phone says to its owner and nobody else while the big screen has the sound, where they can't see it: 林波舞's
  * coach from their chest, 顶住了's glass from their forehead. The sound may be awake for as long as it's wanted (from
  * before the tap it is to start in: an iPhone wants one), and only what asks for it by name (`bus(true)`) is heard.
- * Gives back the way to end it.
+ * `everything`: all it plays is, for a game somebody has put on this phone because nobody can see the big screen, and
+ * that is nothing without its music (真心话大冒险's 木头人). Gives back the way to end it.
  */
-export function ownEar(): () => void {
+export function ownEar(everything = false): () => void {
+  if (everything) aloud++;
   if (!ears++ && hushed) resound();
+  if (everything) tell();
   let over = false;
   return () => {
     if (over) return;
     over = true;
+    if (everything) aloud--;
     if (!--ears && hushed) silence();
+    if (everything) tell();
   };
 }
 /** The sound is the big screen's: not for this device to make. (`onAudioState` tells when that changes.) */
-export const isHushed = () => hushed;
+export const isHushed = () => hushed && !aloud;
 
 export function audioRunning() {
   return !!A && A.c.state === "running";
@@ -467,7 +474,7 @@ export function impulse(c: BaseAudioContext, seconds: number, decay: number) {
 
 /** The way in for every sound the site makes; null: none now. `own`: for this phone's owner alone, whatever the big screen plays (`ownEar`). */
 export function bus(own = false): Bus | null {
-  if (!enabled || lent || (hushed && !(own && ears)) || typeof window === "undefined") return null;
+  if (!enabled || lent || (isHushed() && !(own && ears)) || typeof window === "undefined") return null;
   try {
     if (!A) {
       const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
