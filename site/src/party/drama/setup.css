@@ -547,6 +547,9 @@ button.dm-who-one {
   opacity: 0.75;
 }
 /* (two rows of them stand higher up: what the lower ones play is over the edge of the stage, not on its gold) */
+.tvd .tvd-casting:has(.is-crowd) {
+  top: 100px;
+}
 .tvd .tvd-casting .dm-casting:has(.is-crowd) {
   gap: 24px;
 }
