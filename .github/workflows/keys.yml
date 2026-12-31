@@ -27,4 +27,8 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
+      # (is somebody having a party on the site right now? Then it says when to come back)
+      - run: node site/scripts/quiet-hours.mjs
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
       - run: git diff --unified=0 --no-color --no-ext-diff HEAD^1 HEAD | node site/scripts/keys.mjs

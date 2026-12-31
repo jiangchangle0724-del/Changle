@@ -19,6 +19,9 @@ the commands and the settings.
   `--only <part of a test file's name>` runs the ones it concerns). Put what it prints last in the PR; red there is red. The
   labels that start an iPhone or an Android phone do nothing then. The daily jobs go on, and Cloudflare builds and publishes
   every merge as before. Is it private? `gh api repos/jiangchangle0724-del/changle --jq .private`
+* Nothing goes live while people are playing: a red `keys` check that says "Not now" is a party on the site
+  (`site/scripts/quiet-hours.mjs` has the hours). Wait until it is over, run the check again, then merge.
+  An older green check doesn't count in those hours.
 * Once CI is green, merge the PR yourself and tell Steve what went live. Merging into `main` deploys
   (Cloudflare builds each part from GitHub, the rooms server too).
 * Ask Steve (the owner) first only for: anything that costs money, deletes data, changes Cloudflare
