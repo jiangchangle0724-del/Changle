@@ -66,6 +66,7 @@
   margin: 0;
   font-weight: 600;
 }
+.import-destination > .hint { flex-basis: 100%; font-weight: 400; }
 .import-name {
   display: inline-block;
   max-width: 100%;
@@ -247,6 +248,7 @@ label.btn {
 .many-name { display: flex; align-items: center; gap: var(--space-3); margin: 0; font-size: var(--text-md); font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
 .many-name > span:last-child { min-width: 0; }
 .many-new { display: inline-block; padding-inline: var(--space-2); border-radius: var(--r-pill); background: var(--color-raised); color: var(--color-text-2); font-size: var(--text-xs); }
+.many-follow { margin: 0; padding-bottom: var(--space-2); }
 .many-account > .import-maybe { padding-block: var(--space-2) var(--space-3); }
 .many-list { display: grid; list-style: none; }
 .many-list > li + li { border-top: 1px solid var(--color-line-soft); }

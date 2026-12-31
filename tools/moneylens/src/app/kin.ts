@@ -91,8 +91,8 @@ function between(a: ParsedStatement, b: ParsedStatement): Is {
     }
     const most = Math.max(mine.length, its.length);
     if (shared * 4 >= most * 3) return shared >= 3 || shared === a.lines.length || shared === b.lines.length ? "same" : "doubt";
-    // (one line each that the other does not have is enough: both would have it)
-    return (most > 1 && shared * 4 < most) || (!shared && mine.length > 0 && its.length > 0) ? "other" : "doubt";
+    // (a line each that the other does not have is enough: both would have both)
+    return (most > 1 && shared * 4 < most) || Math.min(mine.length, its.length) > shared ? "other" : "doubt";
   }
   const [first, then] = days[0]!.at(-1)! < days[1]![0]! ? [a, b] : [b, a], end = first.lines.map((line) => line.posted).sort().at(-1)!, start = then.lines.map((line) => line.posted).sort()[0]!;
   if (first.closing === undefined || then.opening === undefined) return null;
