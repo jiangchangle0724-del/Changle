@@ -288,6 +288,15 @@
   align-items: baseline;
   gap: 4px 14px;
 }
+/* (a whole table at once: smaller, so the button is still on a small phone's screen with them) */
+.stamp-names:has(.stamp-name:nth-child(8)) {
+  font-size: var(--text-xl);
+}
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .stamp-names:has(.stamp-name:nth-child(8)) {
+    font-size: var(--text-lg);
+  }
+}
 .stamp-name {
   display: inline-flex;
   align-items: center;

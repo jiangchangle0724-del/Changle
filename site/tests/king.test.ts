@@ -154,15 +154,15 @@ for (let week = 0; week < 12; week++) {
     const three = offerThree(3, 3, tonight, rand, undefined, heard);
     n += three.filter((c) => heard.includes(c.id)).length;
     tonight.push(...three.map((c) => c.id));
-    // (met.ts: one left to the reels isn't remembered)
-    if (!three[0].fate) heard.push(three[0].id);
+    // (met.ts: one left to the reels isn't remembered, nor a turn of another game: it's another one every time)
+    if (!three[0].fate && !three[0].play) heard.push(three[0].id);
   }
   back.push(n);
 }
 ok(back.slice(0, 8).every((n) => n === 0) && back.every((n) => n < 30), `twelve nights of thirty rounds at 特辣: how many of ninety had been heard on another night: ${back.join(" ")}`);
 const mildOnes = poolFor(1, 3).map((c) => c.id);
 let late = 0;
-for (let k = 0; k < 60; k++) late += offerThree(1, 3, [], rand, undefined, mildOnes).filter((c) => !c.from && !c.fate && !c.dance && mildOnes.indexOf(c.id) > 50).length;
+for (let k = 0; k < 60; k++) late += offerThree(1, 3, [], rand, undefined, mildOnes).filter((c) => !c.from && !c.fate && !c.dance && !c.play && mildOnes.indexOf(c.id) > 50).length;
 ok(late === 0, "a table that has heard every mild one gets those from longest ago");
 // a night with orders of its own: one of the three is the night's, as long as there are any new ones
 const at = (date: string) => seasonOf(Date.parse(`${date}:00-07:00`));
@@ -204,7 +204,20 @@ for (const heat of HEATS) {
     had.push(three[0].id);
     danced.push(...own);
   }
-  ok(good && danced.length >= 7 && danced.length <= 26, `heat ${heat}: a dance among the three ${danced.length} times in sixty, never two, and none of them twice`);
+  ok(good && danced.length >= 5 && danced.length <= 24, `heat ${heat}: a dance among the three ${danced.length} times in sixty, never two, and none of them twice`);
+  // a drawing or three songs, the same: at the table's own heat, and never beside another of the borrowed ones
+  const played = { draw: 0, tune: 0 };
+  const seen: string[] = [];
+  let sound = true;
+  for (let k = 0; k < 120; k++) {
+    const three = offerThree(heat, 3, k % 40 ? seen : [], rand);
+    const own = three.filter((c) => c.play);
+    if (own.length + three.filter((c) => c.dance).length > 1 || own.some((c) => c.heat !== heat)) sound = false;
+    if (own[0]) played[own[0].play!.game]++;
+    if (!(k % 40)) seen.length = 0;
+    seen.push(...three.map((c) => c.id));
+  }
+  ok(sound && Object.values(played).every((n) => n >= 6 && n <= 30), `heat ${heat}: ${played.draw} times in a hundred and twenty a drawing, ${played.tune} times three songs, at that heat`);
 }
 const gangnam = danceById("song-gangnam-style")!;
 ok(danceText(gangnam, 1).zh === "{a}号上台，跳一段《江南Style》。" && danceText(gangnam, 3).zh === "{a}号、{b}号、{c}号一起跳《江南Style》。" && danceText(gangnam, 5).zh === "{a}、{b}、{c}、{d}、{e}号一起跳《江南Style》。", "one, three or five numbers dance, in Chinese");

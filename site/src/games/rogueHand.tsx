@@ -3,6 +3,7 @@
  * its keeper's 团子 looking over its edge, and what a tap on it does. A card that can't be used again
  * turns grey. The one phone, every phone online and the TV show the same row.
  */
+import { HandGrab } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { memo, type CSSProperties, type ReactNode } from "react";
 import { AV_COLORS } from "../account/Avatar";
@@ -22,6 +23,8 @@ export type Held = {
   mine?: boolean;
   /** its one go has gone */
   used?: boolean;
+  /** somebody may come and take it (抢票) */
+  risky?: boolean;
   /** what a tap does, in two or three words; none: it works by itself (the buddy) or belongs to another phone */
   action?: ReactNode;
   onTap?: () => void;
@@ -52,7 +55,7 @@ export function handSpot(el: HTMLElement | null): Spot | null {
   return { x: last ? Math.min(r.right - 34, last.right + 34) : r.left + r.width / 2, y: r.top + 40, w: 54, tip: 0, turn: -4 };
 }
 
-const Kept = memo(function Kept({ rank, who, color, mine, used, action, onTap, disabled }: Held) {
+const Kept = memo(function Kept({ rank, who, color, mine, used, risky, action, onTap, disabled }: Held) {
   const { lang } = useStore();
   const custom = usePenaltyText().isCustom;
   const zh = lang === "zh";
@@ -63,6 +66,11 @@ const Kept = memo(function Kept({ rank, who, color, mine, used, action, onTap, d
         <i className="rgh-face" style={{ "--tc": AV_COLORS[color] } as CSSProperties}>
           <img src={seatArt(color, "idle")} alt="" draggable={false} />
         </i>
+        {risky && (
+          <i className="rgh-risk">
+            <HandGrab size={13} strokeWidth={2.6} />
+          </i>
+        )}
       </span>
       <span className="rgh-do">{used && !action ? (zh ? "用过了" : "Used") : action ?? who}</span>
     </>
