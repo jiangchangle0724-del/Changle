@@ -14,6 +14,8 @@ export const AWARDS_AI = {
   people: 2,
   /** titles they have had already, sent along so that the next ones are others */
   had: 30,
+  /** how long it may take over them: a table of fifteen is a page of writing (and the phone waits a little longer) */
+  ms: 12_000,
 };
 /** Where a Chinese title may break over two lines, when whoever wrote it has said so: nothing to see, and no width (party/superlatives/words.ts). */
 export const BREAK = "\u200b";

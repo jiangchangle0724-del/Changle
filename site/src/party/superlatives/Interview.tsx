@@ -1,5 +1,5 @@
 import { ArrowRight, Check } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import { reduced } from "../../lib/anim";
 import { AV_COLORS } from "../../lib/people";
@@ -14,6 +14,8 @@ import { TITLE, type OursProps } from "./Ours";
 import { HABITS, LIKE, WHY } from "./oursLines";
 import { play } from "./sounds";
 import "./ours.css";
+
+const Opened = lazy(() => import("./Opened"));
 
 /**
  * An interview about each of them: whoever is asked about stands in the light, an answer (typed, or one of the ready
@@ -109,6 +111,11 @@ export default function Interview({ open, onClose, ai, people, zh, family, spicy
 
   const shut = ai.off === "cap" || ai.off === "key";
   const many = awardsFor(spoken.length);
+  const look = ai.wrote && (
+    <Suspense>
+      <Opened wrote={ai.wrote} people={people} zh={zh} />
+    </Suspense>
+  );
   return (
     <Sheet
       open={open}
@@ -145,6 +152,7 @@ export default function Interview({ open, onClose, ai, people, zh, family, spicy
                 <p className="ours-note" role="status">
                   {done.total ? (zh ? `说到的人都有份，今晚颁 ${done.total} 个奖` : `One for everybody you wrote about: ${done.total} awards tonight`) : zh ? "写了什么、写的是谁，台上见" : "What they say, and about whom: on stage"}
                 </p>
+                {look}
               </>
             ) : (
               <Writing zh={zh} names={spoken.map((p) => p.name)} />
@@ -205,6 +213,7 @@ export default function Interview({ open, onClose, ai, people, zh, family, spicy
             <p className="ours-note" role="status">
               {ai.off && ai.off !== "limit" ? WHY[ai.off][lang] : zh ? "名字不会送出去，只送你写的这几句" : "Names stay on this phone. Only what you write goes out"}
             </p>
+            {look}
           </>
         )}
       </div>
