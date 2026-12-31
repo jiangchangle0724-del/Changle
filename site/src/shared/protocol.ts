@@ -37,9 +37,8 @@ import type { EveHas, EveSong, EveStep, EveView } from "./eve";
 
 export const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/;
-export const MAX_SEATS = 15;
-/** Chairs with this game on the table, or at its front: 趁热打铁 is eight a side, a phone each. */
-export const seatsAt = (game: string | null | undefined) => (game === "strike" ? 16 : MAX_SEATS);
+/** Chairs at a table, whatever is on it (Steve, 2026-12-31: twenty; it was fifteen). A game may take fewer at a time: `maxPlayers` in games/registry.ts. */
+export const MAX_SEATS = 20;
 
 export type GameId =
   | "truth"
@@ -1931,8 +1930,11 @@ export type StrokeOp =
 export type Stroke = { id: string; c: string; w: number; p: number[] };
 
 export type ClientMsg =
-  /** `key`: what shows this phone is the one that sat down as `pid` (which everyone at the table knows); the server keeps its fingerprint */
-  | { t: "hello"; pid: string; name: string; create?: boolean; auth?: string; screen?: boolean; game?: string; look?: { c?: number; h?: string }; key?: string }
+  /**
+   * `key`: what shows this phone is the one that sat down as `pid` (which everyone at the table knows); the server keeps its fingerprint.
+   * `many`: this page takes several messages at once, a list of them in one (a page from before 2026-12-31 gets each by itself).
+   */
+  | { t: "hello"; pid: string; name: string; create?: boolean; auth?: string; screen?: boolean; game?: string; look?: { c?: number; h?: string }; key?: string; many?: boolean }
   | { t: "act"; a: Action }
   | { t: "stroke"; op: StrokeOp }
   /** from a big screen: nothing can be heard from it (nobody has tapped it yet, or its sound is off), or now it can */

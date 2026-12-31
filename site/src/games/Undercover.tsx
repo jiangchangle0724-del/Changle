@@ -4,7 +4,7 @@ import { usePenaltyText, useStore, type Player } from "../store";
 import { pick, shuffle } from "../lib/random";
 import { BANKS, isWords, type Bank, type WordPair, type Words } from "../data/undercover";
 import { tipsFor } from "../data/ucTips";
-import { isPair, maxSide, maxUc, paceOf, toCatch, usualUc, type Pace } from "../shared/engine/games/undercover";
+import { isPair, maxSide, maxUc, mostUc, paceOf, toCatch, usualUc, type Pace } from "../shared/engine/games/undercover";
 import { haptic, sfx } from "../lib/sfx";
 import { confetti } from "../lib/confetti";
 import { reduced } from "../lib/motion";
@@ -208,7 +208,7 @@ function UndercoverGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
   const inIt = players.length - (writing ? 1 : 0);
   const blankFits = maxSide(inIt) >= 2;
   const blankIn = withBlank && blankFits;
-  const maxUndercovers = blankIn ? Math.min(3, maxSide(inIt) - 1) : maxUc(inIt);
+  const maxUndercovers = blankIn ? Math.min(mostUc(maxSide(inIt)), maxSide(inIt) - 1) : maxUc(inIt);
   const paceNow = paceOf(pace, inIt);
   const undercovers = Math.min(chosen ?? usualUc(inIt, paceNow, blankIn), maxUndercovers);
   const dealt = useRef(-1);

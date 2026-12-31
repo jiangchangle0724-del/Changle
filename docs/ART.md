@@ -20,8 +20,8 @@
   雨伞、帽子、跨年帽）、会滚的骰子、太阳月亮云。网址 `/go/a/v1/…`，同一个域名的别的页面也能直接用，比如 `/go/a/v1/toy/festivals.webp`。
 - `mascot/`：骰子团子的表情：idle blink left right wave cheer dizzy wow point。
 - `guest/`：坐在联机桌边的人（`site/scripts/art/guests.py`，网页里 `<Guest c={4} hat="cat" mood="cheer" />`，`site/src/online/table/Guest.tsx`）：
-  骰子团子换十五种颜色（`shared/looks.ts` 的 `SEAT_COLORS`，桌上没有两个人同色），头上戴一样东西。一层一张，都在同一个位置画的，叠起来就是一个人：
-  `body-0`…`body-14`、`arm-0`…`arm-14`（一只手，竖直向上，网页放到两边再转）、`face-*`（smile blink left right down happy wow dizzy squeeze）、
+  骰子团子换二十种颜色（`shared/looks.ts` 的 `SEAT_COLORS`，桌上没有两个人同色；`tests/twenty.test.ts` 数每一套图够不够二十个），头上戴一样东西。一层一张，都在同一个位置画的，叠起来就是一个人：
+  `body-0`…`body-19`、`arm-0`…`arm-19`（一只手，竖直向上，网页放到两边再转）、`face-*`（smile blink left right down happy wow dizzy squeeze）、
   `hat-*`（`HATS` 十六样加主人的 `crown`）。360 见方，脚在 86.7% 高的地方。加一顶帽子：`guests.py` 里画，`HATS` 末尾加名字，
   `online/table/DressUp.tsx` 的 `HAT_NAME` 写中英文。最佳称号的台上也戴它们（`party/superlatives/night/Hat.tsx`）。有季节的（圣诞帽、羊角帽）在 `online/table/season.ts` 的 `inSeason`。
   心情（`site/scripts/art/feels.py`，`shared/loud.ts` 的 `FEELS` 十二种）也在这一套里：`face-rage` 这样的脸，会变色的五种（暴怒、发财、冻住、石化、灵魂出窍）另有
@@ -47,11 +47,11 @@
 - `awards/`：最佳称号「颁奖夜」的舞台（`site/scripts/art/awards.py`，网页里用 `site/src/party/superlatives/art.ts`）：剧场竖的横的两张
   `stage-tall` `stage-wide`，幕布 `drape`，灯牌 `sign` 和轮流亮的两层灯泡 `sign-0` `sign-1`，信封分四层 `env-back` `env-front`
   `flap-out` `flap-in` 加火漆 `seal`（卡片夹在中间，真的能拉出来），领奖台 `podium` 和灯圈 `halo-0` `halo-1`，台下扔的 `tomato` `splat`
-  `slipper`；`who/` 里 15 种颜色的团子各三张：举奖杯的身子 `win`、举杯的那只手 `arm`（单独一层，会晃）、坐在台下的背影 `back`。
+  `slipper`；`who/` 里二十种颜色的团子各三张：举奖杯的身子 `win`、举杯的那只手 `arm`（单独一层，会晃）、坐在台下的背影 `back`。
   站在台上的团子借十三张牌桌的 `rogue/seat/`。游戏卡上的三张实拍和分享链接时的大图（`public/og/superlatives.png`）是 `superlatives_how.py` 用这些图拼的。
 - `postit/`：额头便利贴自己的（`site/scripts/art/postit.py`，网页里从 `site/src/party/postit/art.ts` 拿）：每本词一个小玩具
   `deck-animals`…（480），六种颜色的便利贴本 `pad-lemon`…（480）和单张 `note-lemon`…（320）；玩家的团子举着手看额头
-  `who-0`…`who-14`（十五种座位颜色，480），和贴在它额头上的便利贴 `stuck-lemon`…（同样大小，叠上去就位）。
+  `who-0`…`who-19`（二十种座位颜色，480），和贴在它额头上的便利贴 `stuck-lemon`…（同样大小，叠上去就位）。
 - `table/`：转桌的底盘 `base`、会转的金线 `inlay.svg`、一圈灯泡 `bulbs.svg`（真心话大冒险过节时用 `bulbs-xmas` `bulbs-nye` `bulbs-cny`）、菜还没端上来时的盖子 `cloche`、联机桌的桌号牌 `sign`。
 - `art/xmas/v1/`（和 `art/v1/` 并排）：圣诞皮肤（`site/scripts/art/xmas.py`）。12 月 17 到 29 日由 `site/src/styles/xmas.css` 换上，平时一张都不下载。
   `table`（墨绿漆、金边、底下一圈冷杉枝的转桌）、`inlay.svg`（金雪花）、`garland`（每页最上面那条冷杉，横着能一直接下去）和轮流亮的两层灯泡
@@ -159,7 +159,7 @@
 
 ## 谁是卧底的舞台
 
-`site/scripts/art/undercover.py` 画团子分局那一套（灯、转桌、房间、15 种颜色的团子、手、帽子、笼子、词卡），图在
+`site/scripts/art/undercover.py` 画团子分局那一套（灯、转桌、房间、二十种颜色的团子、手、帽子、笼子、词卡），图在
 `site/public/art/undercover/v1/`，自己一个版本号，不走 `lib/art.ts`。跟别的玩具不同，它们要叠在一起动，所以同一盏头顶的灯、
 说好的镜头（桌子往下看 30 度、离它 3.2 圈远；团子往下看 24 度），图的大小和网页里的算式（`src/party/undercover/layout.ts`、`stage.css`
 开头那段）对得上，改一边要改另一边。

@@ -187,7 +187,7 @@ export function Bye({ show, small = false }: { show: EveShow; small?: boolean })
     said.current = true;
     runs.done(show);
   }, [since, runs, show]);
-  const here = (room?.seats ?? []).filter((s) => !s.watch).slice(0, 15);
+  const here = (room?.seats ?? []).filter((s) => !s.watch);
   const y = show.key.slice(3);
   // (as for a photograph: many of them stand in rows, the host in the middle of the first)
   const rows = here.length > (small ? 12 : 13) ? 3 : here.length > (small ? 5 : 6) ? 2 : 1;

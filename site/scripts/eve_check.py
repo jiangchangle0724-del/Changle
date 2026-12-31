@@ -1,4 +1,4 @@
-"""跨年 at any table: from ten to nought on three phones and a TV at the same moment, whatever time their own clocks
+"""除夕 at any table (跨年 has a night of its own: scripts/autopilot/eve.mjs): from ten to nought on three phones and a TV at the same moment, whatever time their own clocks
 are on, in the lobby and over a game; and the evening's line in the lobby before it.
 Against the local dev servers, the rooms one started with `--var DEV_ANY_DAY:1` (HANDOFF.md). The pages' ?now= moves
 their clocks: the year turns about a minute after this starts.
@@ -11,7 +11,7 @@ from playwright.sync_api import sync_playwright
 BASE = os.environ.get("BASE", "http://127.0.0.1:5173").rstrip("/")
 SHOTS = os.environ.get("SHOTS", "")
 GAME = "game" in sys.argv[1:]
-MIDNIGHT = datetime.datetime(2027, 1, 1, 7, tzinfo=datetime.timezone.utc)  # Vancouver's: UTC-7 all year
+MIDNIGHT = datetime.datetime(2027, 2, 6, 7, tzinfo=datetime.timezone.utc)  # Vancouver's: UTC-7 all year
 bad = []
 # what the page shows and when, by the machine's own clock
 WATCH = """() => {
@@ -74,7 +74,7 @@ with sync_playwright() as p:
     ok(all([n for n in s if n.isdigit()] == [str(n) for n in range(10, 0, -1)] for s in seen), f"ten to one on every screen: {[len(s) for s in seen]}")
     apart = max(max(s.get(n, 0) for s in seen) - min(s.get(n, 0) for s in seen) for n in ("3", "2", "1", "on"))
     ok(apart < 700, f"together ({apart} ms apart at most, on this machine)")
-    ok(all("2027" in g.locator(".fire-words").inner_text() for g in everyone), "and then it is 2027")
+    ok(all("羊年" in g.locator(".fire-words").inner_text() for g in everyone), "and then it is the year of the goat")
     for g in everyone:
         g.wait_for_selector(".fire", state="detached", timeout=60000)
     ok((amy.locator(".lobby").count() == 0) == GAME, "it ends by itself, back where they were")

@@ -5,7 +5,7 @@ import { EASE, play } from "../../lib/motion";
 import { Guest, type Mood } from "../../online/table/Guest";
 import { Sitter, type Sits } from "../../online/table/Sitter";
 import { sfx } from "../../lib/sfx";
-import type { Hat } from "../../shared/looks";
+import { SEAT_COLORS, type Hat } from "../../shared/looks";
 import { places } from "./places";
 import "./stand.css";
 
@@ -17,7 +17,7 @@ export const worn = (name: Wear | Look | "bang") => (name === "crown" ? "/art/v1
 /** Somebody at a table (their seat), or one of the people on this phone (their colour and hat). */
 export type Stander = { id: string; name: string } & ({ seat: Sits } | { c: number; h?: Hat | null });
 /** The people of this phone as they stand: in the colour and the hat they have all over the site tonight. */
-export const standers = (people: readonly { id: string; name: string; c?: number; h?: Hat }[]): Stander[] => people.map((p, i) => ({ id: p.id, name: p.name, c: p.c ?? i % 15, h: p.h }));
+export const standers = (people: readonly { id: string; name: string; c?: number; h?: Hat }[]): Stander[] => people.map((p, i) => ({ id: p.id, name: p.name, c: p.c ?? i % SEAT_COLORS.length, h: p.h }));
 
 /** One person as the game has them now: what they carry, the face they make. As big as its box. */
 export function Someone({ who, wear, look, mood = "idle" }: { who: Stander; wear?: Wear; look?: Look; mood?: Mood }) {
@@ -66,7 +66,7 @@ export function Stand({ people, color, name, wear, look, mood, is: state, me, ta
   const at = places(people.length);
   const id = useId();
   return (
-    <section className="stand" role="group" aria-labelledby={name ? id : undefined} data-dark={lit ? undefined : ""} style={color ? ({ ["--team" as string]: color } as CSSProperties) : undefined}>
+    <section className="stand" role="group" aria-labelledby={name ? id : undefined} data-full={people.length > 12 || undefined} data-dark={lit ? undefined : ""} style={color ? ({ ["--team" as string]: color } as CSSProperties) : undefined}>
       {name && (
         <p className="stand-name" id={id}>
           {name}

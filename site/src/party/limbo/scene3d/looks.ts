@@ -26,7 +26,7 @@ const mix = (hex: string, to: string, k: number) => {
   return `#${((1 << 24) | (ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).slice(1)}`;
 };
 
-/** Everyone's colour, by id: the one they come with, or the next free one when it's taken (they repeat only past fifteen). */
+/** Everyone's colour, by id: the one they come with, or the next free one when it's taken (they repeat only past twenty). */
 export function tableColors(people: { id: string; color: number }[]): Record<string, string> {
   const used = new Set<number>();
   const out: Record<string, string> = {};

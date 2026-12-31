@@ -500,7 +500,7 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
   // AI 出题: for the game that's on, and next up
   const askAi = async (theme: string) => {
     const { mode } = live.current;
-    const cards = await ai.deal({ game: mode, spicy: isHot(packs), family, theme, players: Math.min(15, Math.max(1, players.length)) });
+    const cards = await ai.deal({ game: mode, spicy: isHot(packs), family, theme, players: Math.min(20, Math.max(1, players.length)) });
     if (!cards) return;
     setT(slip(live.current, "ai", mode, cards, house));
     if (sound) sfx.shuffle();

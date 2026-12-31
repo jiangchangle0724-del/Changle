@@ -30,8 +30,11 @@ export const padOf = (deck: string): PaperColor => {
 };
 
 /** The note each player's 团子 wears online, by its colour (shared/looks.ts, SEAT_COLORS): one it stands out on. */
-const WORN: PaperColor[] = ["lemon", "pink", "aqua", "lemon", "lime", "lilac", "aqua", "peach", "pink", "aqua", "lime", "peach", "lilac", "lemon", "aqua"];
-export const paperOn = (color: number): PaperColor => WORN[((color % 15) + 15) % 15];
+const WORN: PaperColor[] = ["lemon", "pink", "aqua", "lemon", "lime", "lilac", "aqua", "peach", "pink", "aqua", "lime", "peach", "lilac", "lemon", "aqua", "pink", "aqua", "peach", "lemon", "lemon"];
+export const paperOn = (color: number): PaperColor => WORN[((color % WORN.length) + WORN.length) % WORN.length];
+
+/** The 团子 of a colour holding still for its note. */
+export const whoArt = (color: number) => `${POSTIT_ART}/who-${((color % WORN.length) + WORN.length) % WORN.length}.webp`;
 
 /** A picture to draw with, or null if it never came. */
 export const load = (src: string) =>

@@ -4,7 +4,7 @@ spin, and their eyes follow the bottle.
 
 One more, `sip`, has its face and a mug: whoever paid, on a card kept as a picture (src/games/truthPicture.ts).
 
-    python truth.py               all of them: 15 colours and the mascot's own white (m), 4 poses
+    python truth.py               all of them: 20 colours and the mascot's own white (m), 4 poses
     python truth.py 3             one colour (a place in COLORS, or m)
     python truth.py 3 up          ...in one pose
     python truth.py rage          in the colour a mood turns them (feels.py): rage, rich, frozen, stone, ghost, 3 poses

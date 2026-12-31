@@ -150,7 +150,7 @@ with sync_playwright() as p:
     time.sleep(26)
     amy.locator(".emotes-btn").tap()
     amy.wait_for_timeout(500)
-    amy.locator(".emote-fire").tap()
+    amy.locator(".emote-fire:not(.emote-loud)").tap()
     say(amy, "Cheers" if EN else "干杯")
     amy.wait_for_selector('.fire[data-step="on"]', timeout=9000)
     ok(amy.locator(".fire-name").count() == 0 and amy.locator(".is-mid .fire-toy").count() == 1, "for everyone: no name, the toy in the middle")

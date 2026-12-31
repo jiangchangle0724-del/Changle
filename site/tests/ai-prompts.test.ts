@@ -55,7 +55,7 @@ assert.equal(requests.length, 0);
 console.log("ok   No key, no request.");
 
 env.ANTHROPIC_API_KEY = "test-only-placeholder";
-for (const bad of [{ ...table, game: "truth" }, { ...table, spicy: 1 }, { ...table, family: undefined }, { ...table, players: 16 }, { ...table, players: 2.5 }, { ...table, theme: "长".repeat(41) }, { ...table, theme: 7 }])
+for (const bad of [{ ...table, game: "truth" }, { ...table, spicy: 1 }, { ...table, family: undefined }, { ...table, players: 21 }, { ...table, players: 2.5 }, { ...table, theme: "长".repeat(41) }, { ...table, theme: 7 }])
   assert.equal((await call(bad)).status, 400, JSON.stringify(bad));
 assert.equal(requests.length, 0);
 console.log("ok   A request that isn't one is turned away before it costs anything.");

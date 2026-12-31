@@ -174,15 +174,15 @@ export async function aiAwards(
   if (!s.member && !s.master && s.left.ai === 0) return ok({ off: "limit" });
   const { spicy, family, had = [] } = body;
   const people = (Array.isArray(body.people) ? body.people : []).map((p: Record<string, unknown> | null) => ({
-    who: typeof p?.who === "string" && /^[A-O]$/.test(p.who) ? p.who : "",
+    who: typeof p?.who === "string" && /^[A-T]$/.test(p.who) ? p.who : "",
     line: text(p?.line, 1, AWARDS_AI.line) ?? "",
   }));
-  if (typeof spicy !== "boolean" || typeof family !== "boolean" || people.length < AWARDS_AI.people || people.length > 15 ||
+  if (typeof spicy !== "boolean" || typeof family !== "boolean" || people.length < AWARDS_AI.people || people.length > 20 ||
       people.some((p) => !p.who || !p.line) || new Set(people.map((p) => p.who)).size !== people.length ||
       !Array.isArray(had) || had.length > AWARDS_AI.had || !had.every((t) => text(t, 1, AWARDS_AI.zh * 2))) return bad(400, "bad");
   let said: unknown = null;
   const result = await ask(sql, g, master, now,
-    { system: SYSTEM, tool, maxTokens: 1800, ms: AWARDS_AI.ms, content: JSON.stringify({ spicy: spicy && !family, family, people, order: places(people), ...(had.length ? { had } : {}) }) + (had.length ? AGAIN : "") },
+    { system: SYSTEM, tool, maxTokens: 2400, ms: AWARDS_AI.ms, content: JSON.stringify({ spicy: spicy && !family, family, people, order: places(people), ...(had.length ? { had } : {}) }) + (had.length ? AGAIN : "") },
     (answer) => {
       said = wrote(answer);
       return checkedAwards(answer, people.map((p) => p.who), family, had as string[]);
