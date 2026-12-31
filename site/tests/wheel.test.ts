@@ -458,8 +458,8 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
   n.wait(4600);
   n.force(names(n.v()).indexOf("constructor"));
   ok(n.v().night!.top!.n === 2 && !JSON.stringify(n.v().night).includes("function"), "whatever somebody writes counts as itself");
-  n.g("p0", "slices", { slices: Array.from({ length: 20 }, (_, i) => ({ id: "own-star", kind: "custom", label: { zh: `第${i}`, en: `No. ${i}` } })) });
-  ok(n.v().slices.length === 16, "a friend's wheel of sixteen goes on whole");
+  n.g("p0", "slices", { slices: Array.from({ length: 25 }, (_, i) => ({ id: "own-star", kind: "custom", label: { zh: `第${i}`, en: `No. ${i}` } })) });
+  ok(n.v().slices.length === 21, "a friend's wheel of twenty-one goes on whole");
 
   // the host doesn't wait; phones that went away aren't waited for; whoever's turn it was leaves
   const w = table(3);
@@ -487,11 +487,11 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
   w.g("p1", "write");
   ok(w.v("p1").phase === "spin", "nor to begin");
 
-  const big = table(15);
+  const big = table(20);
   big.g("p0", "write");
-  for (let i = 0; i < 15; i++) big.g(`p${i}`, "put", { slices: [say(`第${i}个`)] });
+  for (let i = 0; i < 20; i++) big.g(`p${i}`, "put", { slices: [say(`第${i}个`)] });
   big.wait(1400);
-  ok(big.v().slices.length === 16, "fifteen people: fifteen slices and the way out");
+  ok(big.v().slices.length === 21, "twenty people: twenty slices and the way out");
 
   // the table's own penalty: no slice tells anyone to drink
   const dry = table(2);
@@ -642,13 +642,14 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
   ok(dots(wheelLink("寿星专场", made, "poster", "zh")) <= 77, `and still scans (${dots(wheelLink("寿星专场", made, "poster", "zh"))} across)`);
 
   const long = "一二三四五六七八九十一二三四五六七八";
-  const full = Array.from({ length: 20 }, (_, i) => ownSlice("star", { zh: long, en: "A line as long as thirty letter" }, i % 2 ? WIDTHS.big : WIDTHS.small));
+  const full = Array.from({ length: 24 }, (_, i) => ownSlice("star", { zh: long, en: "A line as long as thirty letter" }, i % 2 ? WIDTHS.big : WIDTHS.small));
   for (const from of ["friend", "poster"] as const) {
     const c = new URL(wheelLink(long, full, from, "zh")).searchParams.get("c")!;
     const big = readWheel(c)!;
     ok(/^[A-Za-z0-9_-]{1,2400}$/.test(c), `the longest wheel's link is one the page takes (${from}, ${c.length})`);
     ok(big.slices.length === WRITTEN.most && Array.from(big.name).length === NAME_MAX && Array.from(big.slices[0].label.zh).length === LABEL_WIDE && big.slices[0].label.en === big.slices[0].label.zh, "too many slices and too long words are cut; too much for two languages, it speaks the phone's");
   }
+  for (const n of [15, 16, 17, 21]) ok(readWheel(packWheel("", full.slice(0, n), "zh")!)?.slices.length === n, `${n} slices are ${n} slices again`);
   ok(readWheel(new URL(wheelLink("", full, "poster", "en")).searchParams.get("c")!)!.slices[0].label.zh.startsWith("A line as long"), "an English phone's in English");
   const odds = ["\u{1F600}笑", "a‮b", "Ça va?", "한국어 노래", "0123 + % \"", "「引号」（全角）"].map((x) => say(x));
   ok(readWheel(packWheel("\u{1F389}", odds, "zh", true))!.slices.map((x) => x.label.zh).join() === "\u{1F600}笑,a b,Ça va?,한국어 노래,0123 + % \",「引号」（全角）".replace("a b", readWheel(packWheel("", odds, "zh"))!.slices[1].label.zh), "any letters there are go through, and nothing invisible");
