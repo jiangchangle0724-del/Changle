@@ -198,7 +198,8 @@ export async function ready(store: Store, read: Read, suggest: Suggest, again: A
     const reading = await again(read.text, { kind: target.fresh.kind, currency: target.fresh.currency, layout: kin.layout });
     if (reading.is === "read" && reading.statements.length === 1) statement = reading.statements[0]!, layout = reading.layout;
   }
-  if ("fresh" in target) statement = { ...statement, account: { ...statement.account, currency: target.fresh.currency } };
+  // (what a file does not say of its currency, its account does)
+  statement = { ...statement, account: { ...statement.account, currency: currencyOf(target) } };
   // (a new account holds nothing: the preview is made for no account, so that no line is taken for one it already has)
   const shown = preview(store, statement, "held" in target ? target.held.id : "");
   const questions = layout && read.text !== undefined ? questionsOf(statement) : [];
