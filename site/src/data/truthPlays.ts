@@ -95,7 +95,7 @@ const SCRIPTS: Record<string, PlayScript> = {
     [0, "（深呼吸）好吧。其实我三站以前就该下车了。", "(taking a deep breath) OK. My stop was three stops ago."],
     [1, "（终于抬头，看着 TA 的眼睛）那你为什么不下？", "(finally looking up, into their eyes) Then why didn't you get off?", "heartbeat"],
     [0, "（往前一步）我怕一下车，就再也见不到你了。", "(one step closer) I was afraid I would never see you again."],
-    [1, "（忍住笑）这句话，你练了几站？", "(trying not to smile) How many stops did you practise that?"],
+    [1, "（忍住笑）这句话，你练了几站？", "(trying not to smile) How many stops did you practise that for?"],
     [0, "（伸出五根手指）五站。", "(holding up five fingers) Five."],
     [1, "（伸出手）走吧，下一站陪我下车。", "(holding out your hand) Come on. Get off with me at the next one.", "trainchime"],
   ]),
@@ -109,7 +109,7 @@ const SCRIPTS: Record<string, PlayScript> = {
     [0, "（凑到 TA 耳边）Wi-Fi 密码，改了吗？", "(close to their ear) Did you ever change the Wi-Fi password?", "badum"],
     [1, "（眼泪掉下来）没有。还是你的生日。", "(a tear falls) No. It's still your birthday."],
   ]),
-  hairpin: script([role("贵妃", "The royal consort", "queen"), role("侍卫", "The guard", "imperial guard")], ["palacenight", "mischief"], 5, [
+  hairpin: script([role("贵妃", "The Emperor's wife", "queen"), role("侍卫", "The guard", "imperial guard")], ["palacenight", "mischief"], 5, [
     [0, "（用扇子挡着脸）本宫的簪子丢了，你帮本宫找找。", "(hiding behind your fan) I have lost my hairpin. Help me find it."],
     [1, "（跪下，低着头）娘娘，簪子……就在您头上。", "(on one knee, head down) Your Highness, the hairpin... is in your hair."],
     [0, "（慢慢走近）是吗？那你抬起头，好好看看。", "(coming closer) Is it? Then look up. Take a good look.", "jewel"],
@@ -129,7 +129,7 @@ const SCRIPTS: Record<string, PlayScript> = {
     [0, "（对 TA 眨一下眼）这条预报准不准，就看你了。", "(winking at them) Will this forecast be right? That's up to you.", "shimmer"],
   ]),
   hotel: script([role("员工", "The employee", "office worker"), role("上司", "The manager", "boss")], ["jazz", "corporate"], 7, [
-    [0, "（放下行李）前台说，只剩一间房了。", "(putting down the bags) They say there's only one room left.", "deskbell"],
+    [0, "（放下行李）前台说，只剩一间房了。", "(putting down the bags) The front desk says there's only one room left.", "deskbell"],
     [1, "（很平静）没事，一间就一间。", "(calm) That's OK. One room is fine."],
     [0, "（咽口水）……也只有一张床。", "(swallowing) ...With only one bed."],
     [1, "（停了一下）床有多大？", "(after a moment) How big is the bed?", "awkward"],
