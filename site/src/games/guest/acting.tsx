@@ -180,8 +180,10 @@ export function usePlay({ guest, script, cast, seats, where, seed, lang, plays, 
 }
 
 /** The set with them on it; until the play begins the curtain is down, with its title on. */
-export function PlayStage({ p, step, sound, title, children }: { p: Playing; step: PlayStep; sound: boolean; /** on the curtain, before it opens */ title?: ReactNode; children?: ReactNode }) {
+export function PlayStage({ p, step, line, sound, title, children }: { p: Playing; step: PlayStep; line: number; sound: boolean; /** on the curtain, before it opens */ title?: ReactNode; children?: ReactNode }) {
   const open = step !== "title";
+  /** (a screen that's opened in the middle of it: the clapperboard was a while ago) */
+  const late = useRef(open && line > 0);
   const paper = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (step === "bow" && !reduced()) confetti(paper.current, { x: 0.5, y: 0.9, angle: -90, spread: 100, count: 110 });
@@ -192,7 +194,7 @@ export function PlayStage({ p, step, sound, title, children }: { p: Playing; ste
       <Cast actors={p.actors} speaking={p.who === null ? undefined : p.actors[p.who]?.pid} talking={p.talking} moods={p.moods} palace={stage.kind === "palace"} best={step === "bow" ? [] : undefined} />
       <Curtain open={open} sound={sound} />
       {!open && title && <div className="tg-act-title">{title}</div>}
-      {step === "play" && <Slate sound={sound} />}
+      {step === "play" && !late.current && <Slate sound={sound} />}
       <canvas ref={paper} className="tg-act-paper" aria-hidden="true" />
       {children}
     </Backdrop>

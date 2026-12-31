@@ -138,7 +138,7 @@ export default function ActBit({ guest, lang, heat, people, who, sound, seed, on
         )}
       </BitTop>
       <div className="tg-act-set">
-        <PlayStage p={p} step={step} sound={sound} title={<strong>{zh ? <Clauses>{`《${play.name.zh}》`}</Clauses> : play.name.en}</strong>} />
+        <PlayStage p={p} step={step} line={i} sound={sound} title={<strong>{zh ? <Clauses>{`《${play.name.zh}》`}</Clauses> : play.name.en}</strong>} />
       </div>
 
       {step === "title" && (

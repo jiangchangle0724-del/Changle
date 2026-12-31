@@ -35,7 +35,7 @@ export default function ActWatch({ show, lang, heat, by, people, sound, aside }:
   return (
     <TvShow game="drama" className={`tvd is-act tg-tvact`} phase="act" round={<RoundTag>{dareOf(by, lang)}</RoundTag>}>
       <div className="tvd-theatre is-act">
-        <PlayStage p={p} step={step} sound={sound} title={<strong>{zh ? `《${play.name.zh}》` : play.name.en}</strong>} />
+        <PlayStage p={p} step={step} line={i} sound={sound} title={<strong>{zh ? `《${play.name.zh}》` : play.name.en}</strong>} />
       </div>
       {step === "title" ? (
         <div className="tvd-sub is-free">

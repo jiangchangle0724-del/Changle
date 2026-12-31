@@ -1035,8 +1035,10 @@
 .tg-act-was:empty {
   display: none;
 }
+/* (Safari takes words that may not be cut, one after another, for one long word: a column that may be narrower than what is in it) */
 .tg-act-now {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4) var(--space-4);
   border-radius: var(--r-panel);
@@ -1088,6 +1090,7 @@
 }
 .tg-act-how {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   margin: 0;
   font-size: var(--text-md);
@@ -1288,6 +1291,9 @@
 /* (no code in the corner to leave room for: the words have the whole width) */
 .tg-tvact .tvd-sub {
   width: 1500px;
+}
+.tg-tvact .tvd-sub-words {
+  grid-template-columns: minmax(0, 1fr);
 }
 .tg-tvact .tvd-sub-say {
   font-size: 62px;
