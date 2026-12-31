@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { createPortal } from "react-dom";
 import { COMMANDS, commandText, fateText, offerThree, ownText, seasonOf, type Heat } from "../../data/king";
 import { danceById, danceText } from "../../data/kingDance";
-import { showPlay, showText, type Show as Put } from "../../data/kingPlay";
+import { showPlay, showText, type Show as Put } from "../../data/kingShow";
 import { isList } from "../../data/records";
 import { GameShell, usePenalty } from "../../games/GameShell";
 import { GAME_BY_ID } from "../../games/registry";

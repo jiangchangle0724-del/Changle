@@ -2,7 +2,7 @@
 import { Dices } from "lucide-react";
 import { useMemo } from "react";
 import { DANCES, type Dance } from "../../../data/kingDance";
-import { WAYS, WAY_NAMES, type Show, type Way } from "../../../data/kingPlay";
+import { WAYS, WAY_NAMES, type Show, type Way } from "../../../data/kingShow";
 import { isList, shelf } from "../../../data/records";
 import type { Lang, T } from "../../../i18n";
 import { haptic } from "../../../lib/sfx";

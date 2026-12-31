@@ -8,7 +8,7 @@ usage: python3 scripts/king_play_check.py [base_url] [zh|en] [one] [net] [tv] [w
   watch  the same with a phone that only watches lying there as the big screen
   gl     with the neon of 你画我猜's wall (a machine without a graphics card takes the whole minute over two lines)
 Without any of the four: all of them. Needs the site and its rooms server (HANDOFF.md). Apple's songs don't play here:
-every preview is the same made-up half minute. Pictures go to $SHOTS.
+every preview is the same made-up half minute. Pictures go to $SHOTS. ENGINE=webkit: in the iPhone's engine.
 """
 import json, os, re, subprocess, sys, time
 from playwright.sync_api import sync_playwright
@@ -611,7 +611,7 @@ def one(b, w=390, h=844, names=None, tag="one"):
 
 
 with sync_playwright() as p:
-    b = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
+    b = p.webkit.launch() if os.environ.get("ENGINE") == "webkit" else p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
     for what in WHAT:
         if what == "one":
             one(b)

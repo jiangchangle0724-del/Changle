@@ -1,7 +1,7 @@
 import { COMMANDS, commandText, fateText, offerThree, OWN_MAX, ownText, seasonOf, type Command, type Heat } from "../../../data/king";
 import { danceById, DANCERS, danceText } from "../../../data/kingDance";
 import type { Play } from "../../../data/kingKit";
-import { isWay, RACERS, showId, showPlay, showText, type Show } from "../../../data/kingPlay";
+import { isWay, RACERS, showId, showPlay, showText, type Show } from "../../../data/kingShow";
 import { isList } from "../../../data/records";
 import { fill, type T } from "../../../i18n";
 import { crew, due, readsOf, recordFor } from "../../kingPlay";

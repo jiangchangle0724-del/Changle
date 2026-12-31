@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { danceById, DANCERS, danceText, type Dance } from "../../data/kingDance";
 import { HEAT_NAMES, HEATS, OWN_MAX, ownText, type Heat } from "../../data/kingKit";
-import { RACERS, showText, type Show } from "../../data/kingPlay";
+import { RACERS, showText, type Show } from "../../data/kingShow";
 import type { Lang } from "../../i18n";
 import type { KingOffer } from "../../shared/protocol";
 import { Art } from "../../ui/Art";
