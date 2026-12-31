@@ -51,11 +51,11 @@ const ease = (x: number) => {
 /** How well the house plays: 学徒, 师傅, 宗师; and against one person alone at the millstone, which is all pushing. */
 /**
  * How good the apprentice, the smith and the master are. Somebody new, who only points at what comes and holds, beats the
- * apprentice six times in ten, the smith twice; somebody who leads and lets go in time beats the smith and has a match with
- * the master (measured with made-up players, 2026-12-31: the apprentice used to win three of four, and was the easiest one).
+ * apprentice six times in ten and the smith once; somebody who leads and lets go in time beats the smith and has a match
+ * with the master (made-up players, 2026-12-31: the apprentice used to win three in four, and was the easiest there is).
  */
 const SKILL = [0.08, 0.3, 0.95];
-const SKILL_DUEL = [-0.1, 0.15, 0.85];
+const SKILL_DUEL = [-0.1, 0.1, 0.85];
 const SKILL_MILL = [-0.06, 0.08, 0.5];
 const PENTA = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
 

@@ -938,8 +938,11 @@ export function step(g: Table) {
       S.idle = S.load.length || S.scoop >= 0 ? 0 : S.idle + dt;
       if (S.scoop < 0 && S.wait <= 0) {
         if (S.load.length) {
-          shoot(g, S);
-          S.wait = g.size.rate;
+          // (not on the way there: a finger put down somewhere else used to send the first ones where it had been)
+          if (S.want - S.aim < 0.2 && S.aim - S.want < 0.2) {
+            shoot(g, S);
+            S.wait = g.size.rate;
+          }
         } else {
           S.wait = 0.16;
           say(g, { k: "dry", s: S.s, m: S.i });

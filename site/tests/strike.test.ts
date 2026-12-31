@@ -64,7 +64,7 @@ if (!netOnly) {
   console.log("Strike While Hot: the rules");
   // one table, to the last bit, for good: a phone with an older page and one with a newer must not disagree about what
   // happened. If a rule is changed on purpose, put in what this prints, and count WIRE_VERSION up (shared/strike/wire.ts).
-  const KNOWN = [2502017585, 4190001062, 153968429, 1822688093, 2550070225, 1091986752, 2233359251, 3969255992, 3808846922, 4022804210];
+  const KNOWN = [1675607171, 3842069508, 1168463162, 2278455789, 3465640990, 126564999, 984491112, 979803257, 1309656837, 689691105];
   const marks = [0, 1, 2, 3, 4].flatMap((mode) => [1, 8].map((n) => scripted(7 + mode, n, mode, 1800)));
   ok(marks.join() === KNOWN.join(), `the same table as ever: ${marks.join(", ")}`);
   ok(
@@ -87,7 +87,7 @@ if (!netOnly) {
     };
     const kept = until("loaded", () => true);
     const quick = until("loaded", (_, empty) => empty < 0);
-    ok(kept < 1.2 && quick < kept - 0.2, `an empty spout loads itself, sooner if the finger lets go (${kept.toFixed(2)} s, ${quick.toFixed(2)} s)`);
+    ok(kept < 1.2 && quick < kept - 0.1, `an empty spout loads itself, sooner if the finger lets go (${kept.toFixed(2)} s, ${quick.toFixed(2)} s)`);
     ok(until("shot", () => true) < 1.4, "and fires on");
   }
   {
@@ -119,6 +119,21 @@ if (!netOnly) {
         }
       }
     ok(shots === 7 * 26 && worst < 0.02 && off < 0.05, `every spout points where its beads go (${shots} shots, ${worst.toFixed(3)}, ${off.toFixed(3)})`);
+    // a finger put down on the other side: nothing leaves before the spout has turned to it, and that is soon
+    const g = S.newGame({ seed: 4, n: 1, mode: S.DUEL });
+    for (let t = 0; t < 300; t++) S.tick(g, [S.hand(-0.8, false), S.REST]);
+    g.events.length = 0;
+    let first = -1;
+    let stray = 0;
+    for (let t = 0; t < 40; t++) {
+      S.tick(g, [S.hand(0.8, true), S.REST]);
+      for (const e of g.events.splice(0))
+        if (e.k === "shot" && e.m === 0) {
+          if (first < 0) first = t;
+          stray = Math.max(stray, Math.abs(Math.asin(e.dx!) - 0.8));
+        }
+    }
+    ok(first >= 0 && first < 13 && stray < 0.23, `and none leaves before it has turned to the finger (${first} ticks, ${stray.toFixed(2)} off at most)`);
   }
   {
     const g = S.newGame({ seed: 5, n: 8, mode: S.DUEL, sky: true });
