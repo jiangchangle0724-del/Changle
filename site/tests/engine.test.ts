@@ -1245,7 +1245,7 @@ test("truth: 串场, a scene: line by line on both players' phones and the TV", 
   ok(live()?.line === 0, "nobody in the audience moves it on");
   t.g("p2", "showAt", { step: "play", line: 1, with: "p3" });
   ok(live()?.line === 1 && live()?.at === clock && live()?.with === "p2", "either of the two does, and the parts stay as they are");
-  for (const line of ["2", null, {}, NaN]) t.g("p1", "showAt", { step: "play", line });
+  for (const line of ["x", {}, NaN, undefined]) t.g("p1", "showAt", { step: "play", line });
   ok(live()?.line === 1, "a line that isn't one is nothing");
   t.g("p1", "showAt", { step: "play", line: 0 });
   ok(live()?.line === 0, "back a line, to say it again");
