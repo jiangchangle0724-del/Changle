@@ -7,6 +7,7 @@
  */
 import type { AudioCodec, VideoCodec } from "mediabunny";
 import { busTo, type Bus } from "../lib/audio/engine";
+import { pieces } from "./pieces";
 
 export const RATE = 48_000;
 
@@ -161,7 +162,7 @@ async function shoot(roll: Roll, on: HTMLCanvasElement, way: Way, codec: VideoCo
       // (a film without its sound is better than none)
       const mix = await soon(roll.mix(), STUCK_S * 2).catch(() => hush(roll.secs));
       check();
-      await soon(band.add(mix));
+      for (const piece of pieces(mix)) await soon(band.add(piece));
       band.close();
     }
     mark.at = "the end";

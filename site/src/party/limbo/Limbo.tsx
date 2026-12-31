@@ -224,6 +224,8 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
+  /** at the bar, and holding it: the clock waits for that when it runs out */
+  const holding = useRef(false);
   // the clock for one attempt
   useEffect(() => {
     if (phase.k !== "try") return;
@@ -236,8 +238,9 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
           if (!blindLockRef.current()) blindVerdict(phase.i, undefined);
           return;
         }
-        // a moving bar ends when it stops: the phone says how it went, or without a sensor the table does
-        if (!moving) verdict(phase.i, false);
+        // a moving bar ends when it stops: the phone says how it went, or without a sensor the table does;
+        // and somebody down there with the hold running may finish it
+        if (!moving && !holding.current) verdict(phase.i, false);
       }
     }, 200);
     return () => window.clearInterval(id);
@@ -330,6 +333,7 @@ function LimboGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   // the attempt clock reads these when time runs out, long after it captured `verdict`
   const stepped = useRef(0);
   stepped.current = walk.n;
+  holding.current = kind === "classic" ? lean.over && lean.hold > 0 : (kind === "steady" || kind === "tilt") && pose.hold > 0;
   const leanBest = useRef(0);
   leanBest.current = kind === "classic" ? lean.best : moving ? follow.best : walking ? walk.best : pose.best;
   // the phone is on their chest: it says what the gauge shows

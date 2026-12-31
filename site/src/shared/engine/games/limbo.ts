@@ -230,6 +230,9 @@ export function barWindowMs(bar: LimboBar) {
  */
 export const shortOf = (bar: LimboBar, angle: number, best: number, steps = 0) => (bar.kind === "walk" ? Math.max(0, (bar.steps ?? WALK_STEPS) - steps) * 100 : 0) + angle - best;
 
+/** The time is up, and somebody is down there with their hold half done, or their phone has just said so: it may still finish, or get here (ms). */
+export const LAST_MS = 700;
+
 /** Less of a lean than this (degrees) is somebody standing there: they haven't tried, and can't be the closest. */
 export const TRIED_DEG = 4;
 
@@ -266,7 +269,8 @@ function startLevel(s: S, api: Api) {
   s.leans = {};
   s.steps = {};
   api.clear("next");
-  api.timer("end", s.endsAt);
+  // (a moving bar has stopped before that, and a blind lean is locked)
+  api.timer("end", s.endsAt + (s.mode === "blind" || s.bar.kind === "moving" ? 0 : LAST_MS));
 }
 
 /**

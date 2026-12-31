@@ -6751,6 +6751,19 @@ test("limbo: with nobody under the last bar, the closest is told to a tenth, and
   }
 });
 
+test("limbo: the time runs out on somebody who is holding it: they may finish, and nobody has longer than that", () => {
+  const t = setup(3);
+  t.act("p0", { a: "start", game: "limbo" });
+  for (const p of ["p0", "p1", "p2"]) t.g(p, "sensor", { on: true });
+  t.g("p0", "go");
+  const view = () => t.view<V<"limbo">>("p0");
+  countedIn(t, view().endsAt - view().startAt + 400);
+  ok(view().phase === "go", "0.4 s after the time is up the bar is still open");
+  t.g("p1", "pass", { deg: 21 });
+  t.advance(400);
+  ok(view().phase === "end" && view().winner === "p1", "a pass that comes then counts, and that was it");
+});
+
 test("limbo: nobody plays on alone when the others have gone home, or with nobody there at all", () => {
   const start = () => {
     const t = setup(4);
