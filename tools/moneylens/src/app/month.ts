@@ -7,15 +7,15 @@ import { summarize, type Entry, type Totals } from "../core/analytics";
 import type { CategoryKind } from "../core/classify";
 import { addDays, addMonths, daysBetween, monthOf, type Day } from "../core/dates";
 import type { Share } from "./overview";
-import { FRESH_DAYS } from "./reach";
+import { FRESH_DAYS, STARTS_BY, type Paid } from "./reach";
 
 type Line = Entry & { account: string };
 type Told = { entries: readonly Line[]; kindOf: (id: string) => CategoryKind | undefined };
-/** A month in one currency. `spending` is what went out up to today; `shares`, the whole month by category. */
-export type MonthSum = { month: string; spending: number; income: number; net: number; lines: number; shares: Share[] };
-
-/** A month whose first line comes later than this is only partly in the records. */
-export const STARTS_BY = 5;
+/**
+ * A month in one currency. `spending` is what went out up to today; `shares`, the whole month by category. `known`: false
+ * where the records do not say what came in (reach.ts, `paidOver`), so that nothing is said of what was kept either.
+ */
+export type MonthSum = { month: string; spending: number; income: number; net: number; lines: number; shares: Share[]; known?: false };
 
 const firstOf = (month: string): Day => `${month}-01`;
 const lastOf = (month: string): Day => addDays(addMonths(firstOf(month), 1), -1);
@@ -30,7 +30,7 @@ export function sharesOf(total: Totals | undefined, kindOf: Told["kindOf"]): Sha
 }
 
 /** The months up to this one, at most `most` of them, from the first of those that has a line in `currency`. */
-export function monthsOf({ entries, kindOf }: Told, currency: string, today: Day, most: number): MonthSum[] {
+export function monthsOf({ entries, kindOf }: Told, currency: string, today: Day, most: number, paid?: Paid): MonthSum[] {
   const now = monthOf(today);
   const byMonth = new Map<string, Line[]>();
   for (const e of entries) if (e.currency === currency) {
@@ -48,7 +48,7 @@ export function monthsOf({ entries, kindOf }: Told, currency: string, today: Day
     // (a line dated after today, which a statement may hold: in the month's categories, as in its transactions, but
     // not in what has gone out so far)
     const soFar = month === now ? summarize(list, kindOf, { to: today })[currency] : whole;
-    out.push({ month, spending: soFar?.spending ?? 0, income: soFar?.income ?? 0, net: soFar?.net ?? 0, lines: whole?.count ?? 0, shares: sharesOf(whole, kindOf) });
+    out.push({ month, spending: soFar?.spending ?? 0, income: soFar?.income ?? 0, net: soFar?.net ?? 0, lines: whole?.count ?? 0, shares: sharesOf(whole, kindOf), ...(paid?.(currency, firstOf(month), lastOf(month)) === false ? { known: false as const } : {}) });
   }
   return out;
 }

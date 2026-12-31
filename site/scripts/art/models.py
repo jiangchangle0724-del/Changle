@@ -1,6 +1,6 @@
 """One function per toy. Units: a toy is about 2 wide and 1.6 tall, stands on z = 0 and faces -Y."""
 from kit import *
-from fonts import CJK, SERIF, UNB
+from fonts import BRUSH, CJK, SERIF, UNB
 import numpy as np
 from skimage.measure import marching_cubes
 
@@ -731,7 +731,32 @@ def shot():
     with Collect() as c: own.toy()
     group([o for o in c.objs if o.parent is None], (-0.10, 0, 0.05), (0, 0, 0), 0.76)
 
-GAMES = dict(shot=(shot, "#a9c4ff"), saynext=(saynext, "#dbe24a"), topoff=(topoff, "#3df0c4"), crack=(crack, "#ffb3a1"), spill=(spill, "#5ad1ff"), passphrase=(passphrase, "#ff7352"), truth=(truth, "pink"), rogue=(rogue, "coral"), trip=(trip, "vermilion"), superlatives=(superlatives, "tangerine"), king=(king, "amber"), drama=(drama, "honey"), postit=(postit, "lemon"), limbo=(limbo, "lime"), prompts=(prompts, "mint"), euchre=(euchre, "jade"), dice=(dice, "aqua"), freeze=(freeze, "cyan"), wheel=(wheel, "blue"), undercover=(undercover, "periwinkle"), straightface=(straightface, "#9d7bff"), tune=(tune, "violet"), punchline=(punchline, "orchid"), draw=(draw, "rose"), dj=(dj, "#ff5ad8"), hide=(hide, "green"), dance=(dance, "#8f7bff"), hangon=(hangon, "#ff9f43"), lastcard=(lastcard, "#d36cff"))
+# 趁热打铁: the round iron 天 white-hot on the anvil, the hammer just off it, and the two sides' beads at its foot
+def strike():
+    iron = mat("anvil", "#4a4391", rough=0.26, coat=0.9, metal=0.35, sss=0)
+    hot = mat("hot", "#ff3600", rough=0.5, coat=0.45, sss=0, emit=0.34); white = mat("whitehot", "#ffc93a", rough=0.4, coat=0.3, sss=0, emit=1.5)
+    def f(X, Y, Z):
+        top = sd_box(X, Y, Z, (0.10, 0, 0.70), (0.66, 0.32, 0.13), 0.06); horn = sd_cap(X, Y, Z, (-0.44, 0, 0.71), (-1.04, 0, 0.79), 0.19, 0.055)
+        waist = sd_box(X, Y, Z, (0.08, 0, 0.40), (0.25, 0.22, 0.30), 0.10); foot = sd_box(X, Y, Z, (0.08, 0, 0.12), (0.58, 0.38, 0.12), 0.07)
+        return smin(smin(smin(top, horn, 0.10), waist, 0.16), foot, 0.14)
+    sdf_mesh(f, (-1.2, -0.5, -0.05), (0.9, 0.5, 0.95), 150, iron)
+    with Collect() as c:
+        lathe(round_profile([(0, 0), (0.44, 0), (0.47, 0.03), (0.47, 0.17), (0.44, 0.20), (0.375, 0.20), (0.355, 0.165), (0, 0.165)], 0.025), hot)
+        torus(0.412, 0.022, (0, 0, 0.200), m=white)
+        text("天", 0.66, 0.02, (0, 0.0, 0.185), m=white, face=BRUSH, b=0.006)
+    group(c.objs, (0.0, -0.10, 0.93), (38, -5, 6))
+    with Collect() as c:
+        steel = mat("head", "#dfe3ff", rough=0.2, coat=1.0, metal=0.25, sss=0)
+        cyl(0.205, 0.30, (0, 0, -0.20), b=0.05, m=steel); box((0.30, 0.30, 0.30), (0, 0, 0.02), r=0.05, m=steel); cyl(0.165, 0.20, (0, 0, 0.23), b=0.05, m=steel)
+        lathe([(0.2055, -0.125), (0.214, -0.115), (0.214, -0.075), (0.2055, -0.065)], mat("ring", "gold", rough=0.2, coat=1))
+        capsule((0.10, 0, 0.02), (1.02, 0, 0.02), 0.072, mat("handle", "jade", rough=0.3, coat=0.9)); capsule((0.62, 0, 0.02), (1.02, 0, 0.02), 0.090, mat("grip", "ink", rough=0.35, coat=0.9, sss=0))
+    group(c.objs, (0.40, -0.16, 1.66), (8, 38, -8), 0.98)
+    spark = mat("spark", "#ffd45e", rough=0.4, coat=0, sss=0, emit=1.9); ember = mat("ember", "#ff9a1f", rough=0.4, coat=0, sss=0, emit=1.0)
+    for x, z, k, r in ((-0.52, 1.42, 1.0, 10), (-0.80, 1.16, 0.62, 30), (-0.26, 1.72, 0.66, -12), (0.66, 1.10, 0.62, 24)): shape(star(0.115 * k, 0.034 * k, 4, 90 + r), 0.04, 0.012, (x, -0.34, z), (72, 0, 0), spark)
+    for a, b in (((-0.42, 1.20), (-0.62, 1.29)), ((-0.36, 1.36), (-0.50, 1.55)), ((-0.10, 1.48), (-0.13, 1.68)), ((0.52, 1.02), (0.74, 0.98)), ((-0.50, 1.03), (-0.72, 1.02))): tube([(a[0], -0.32, a[1]), (b[0], -0.32, b[1])], 0.017, ember)
+    for x, y, r, col in ((-0.74, -0.40, 0.17, "amber"), (-0.45, -0.62, 0.13, "jade"), (0.92, -0.34, 0.16, "jade"), (0.70, -0.62, 0.115, "amber")): ball(r, (x, y, r), m=mat("bead", col, rough=0.1, coat=1.0, sss=0.1))
+
+GAMES = dict(strike=(strike, "#ff6a1f"), shot=(shot, "#a9c4ff"), saynext=(saynext, "#dbe24a"), topoff=(topoff, "#3df0c4"), crack=(crack, "#ffb3a1"), spill=(spill, "#5ad1ff"), passphrase=(passphrase, "#ff7352"), truth=(truth, "pink"), rogue=(rogue, "coral"), trip=(trip, "vermilion"), superlatives=(superlatives, "tangerine"), king=(king, "amber"), drama=(drama, "honey"), postit=(postit, "lemon"), limbo=(limbo, "lime"), prompts=(prompts, "mint"), euchre=(euchre, "jade"), dice=(dice, "aqua"), freeze=(freeze, "cyan"), wheel=(wheel, "blue"), undercover=(undercover, "periwinkle"), straightface=(straightface, "#9d7bff"), tune=(tune, "violet"), punchline=(punchline, "orchid"), draw=(draw, "rose"), dj=(dj, "#ff5ad8"), hide=(hide, "green"), dance=(dance, "#8f7bff"), hangon=(hangon, "#ff9f43"), lastcard=(lastcard, "#d36cff"))
 TOOLS = dict(when=(calendar, "#ff5a6e"), go=(go, "amber"), eat=(bowl, "coral"), tuan=(shop, "#ff4d6d"), split=(split, "pink"), currency=(currency, "gold"), clock=(clock, "cyan"), price=(scale, "jade"), wish=(jar, "lemon"), tip=(beer, "amber"), join=(stool, "#ff4d6d"), finance=(abacus, "violet"), jian=(peaks, "jade"), nye=(nye, "gold"), cny=(lantern, "#ff2f3f"), vip=(vip, "gold"))
 ALL = {**GAMES, **TOOLS}
 

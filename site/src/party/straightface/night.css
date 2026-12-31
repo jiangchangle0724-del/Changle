@@ -21,6 +21,9 @@
   font-weight: 800;
   line-height: var(--leading-tight);
   text-wrap: balance;
+  /* (Chinese too breaks where it pauses: 并列第一， and then 一起喝一口) */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 .sf-night-tabs {
   justify-self: center;
@@ -91,6 +94,10 @@
 :lang(en) .sf-slip-who i::before,
 :lang(en) .sf-slip-who i::after {
   content: "";
+}
+/* (two lines of about the same length, never "half." by itself on the second) */
+.sf-slip :is(.entry-def, .sf-slip-use) {
+  text-wrap: balance;
 }
 .sf-slip-use {
   color: var(--entry-ink-2);

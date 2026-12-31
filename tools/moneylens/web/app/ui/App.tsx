@@ -367,7 +367,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
         }} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} sort={() => lay("sort")} />}
         {over === "sort" && view.at === "open" && <Sort vault={view.vault} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "budgets" && view.at === "open" && <Budgets vault={view.vault} at={budgetPosition} remember={setBudgetPosition} spent={spent} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
-        {over === "goals" && view.at === "open" && <Goals vault={view.vault} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
+        {over === "goals" && view.at === "open" && <Goals vault={view.vault} back={unlay} importing={() => lay("import")} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "rules" && view.at === "open" && <RulesNames vault={view.vault} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "report" && view.at === "open" && <Report vault={view.vault} Year={Year} at={reportPosition} remember={keepReport} spent={spent} back={unlay} review={review} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "overview" && view.at === "open" && <Overview vault={view.vault} at={overviewMonth} chosen={keepMonth} back={unlay} report={() => (setReportPosition(undefined), lay("report"))} review={review} spent={spent} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}

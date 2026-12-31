@@ -51,6 +51,7 @@ const NOTES = {
 };
 const [NOW_ID, THEN_ID, MEAL_ID, HOME_ID, TRIP_ID] = ["guideNewYearDinner0001", "guideBirthdayDinner001", "guideNewYearDishes0001", "guideOurFlat0000000001", "guideSkiWeekend0000001"];
 const KEY = "g".repeat(43);
+const OWN = "h".repeat(43);
 
 function tables(lang: Lang): { now: Ledger; then: Ledger; /** one with a receipt's lines on it */ meal: Ledger; /** a flat whose rent is due again */ home: Ledger; /** one with a list long enough to search */ trip: Ledger } {
   const [n, w] = [NAMES[lang], NOTES[lang]];
@@ -85,7 +86,7 @@ function tables(lang: Lang): { now: Ledger; then: Ledger; /** one with a receipt
 type Room = { seq: number; ledger: Ledger; seen: Map<string, boolean>; log: { seq: number; at: number; sent: Sent }[] };
 const user = (lang: Lang) => ({ id: "guideuser1", name: NAMES[lang].me, city: "", gender: "", bio: "", av: 0, ac: 2, handle: "noah", since: 0, email: "noah@example.com", phone: "", admin: false, member: { tier: "gift", until: null, since: 0 } });
 
-async function phone(lang: Lang, { signedIn = true, ledgers = [] as Ledger[], unknown = false } = {}): Promise<{ page: Page; close: () => Promise<void> }> {
+async function phone(lang: Lang, { signedIn = true, ledgers = [] as Ledger[], unknown = false, /** this phone started them */ starter = false } = {}): Promise<{ page: Page; close: () => Promise<void> }> {
   const ctx = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: SCALE, isMobile: true, hasTouch: true, locale: lang === "zh" ? "zh-CN" : "en-CA", timezoneId: "America/Vancouver", reducedMotion: "reduce", serviceWorkers: "block", userAgent: "changle-split-guide/1.0 (Linux; Android 14) Chrome Mobile" });
   const rooms = new Map<string, Room>(ledgers.map((ledger) => [ledger.id, { seq: 1, ledger, seen: new Map(), log: [] }]));
   let people = ledgers.flatMap((l) => l.members.filter((m) => m.id === "a" || m.id === "b").map((m) => ({ ledger: l.id, member: m.id, name: m.name, email: `${(lang === "zh" ? { a: "ajie", b: "xiaomei" } : { a: "leo", b: "emma" })[m.id as "a" | "b"]}@example.com` })));
@@ -117,7 +118,7 @@ async function phone(lang: Lang, { signedIn = true, ledgers = [] as Ledger[], un
       if (q.method() === "PUT") people = [...((q.postDataJSON() as { people?: typeof people })?.people ?? []), ...people];
       return json({ people, on: true });
     }
-    if (p.startsWith("/me/ledgers")) return json(q.method() === "GET" ? { ledgers: ledgers.map((l) => ({ id: l.id, key: KEY, owner: KEY, ...(unknown ? {} : { me: "me" }), name: l.name, at: NOW })) } : { ok: true });
+    if (p.startsWith("/me/ledgers")) return json(q.method() === "GET" ? { ledgers: ledgers.map((l) => ({ id: l.id, key: KEY, ...(starter ? { owner: OWN } : {}), ...(unknown ? {} : { me: "me" }), name: l.name, at: NOW })) } : { ok: true });
     if (p.startsWith("/me/")) return json({ invitations: [], ok: true });
     if (p === "/ledgers" && q.method() === "POST") {
       const made = q.postDataJSON() as { id: string; name: string; currency: string; members: Ledger["members"] };
@@ -170,7 +171,7 @@ async function phone(lang: Lang, { signedIn = true, ledgers = [] as Ledger[], un
         localStorage.setItem("changle.me", user);
       }
     },
-    [ledgers.length ? JSON.stringify({ held: ledgers.map((l) => ({ key: KEY, owner: KEY, made: true, seq: 1, server: l, waiting: [], lost: [], ...(signedIn ? { acct: user(lang).id } : {}) })), me: unknown ? {} : Object.fromEntries(ledgers.map((l) => [l.id, "me"])) }) : "", JSON.stringify({ lang }), signedIn ? "guide-made-up-session" : "", JSON.stringify(user(lang))] as const,
+    [ledgers.length ? JSON.stringify({ held: ledgers.map((l) => ({ key: KEY, ...(starter ? { owner: OWN } : {}), made: true, seq: 1, server: l, waiting: [], lost: [], ...(signedIn ? { acct: user(lang).id } : {}) })), me: unknown ? {} : Object.fromEntries(ledgers.map((l) => [l.id, "me"])) }) : "", JSON.stringify({ lang }), signedIn ? "guide-made-up-session" : "", JSON.stringify(user(lang))] as const,
   );
   const page = await ctx.newPage();
   page.setDefaultTimeout(15_000);
@@ -297,6 +298,15 @@ for (const lang of ["zh", "en"] as const) {
     await take(p, lang, "who", [p.locator(".split-who header"), p.locator(".split-who .split-people")], [p.locator(".split-who .split-person").nth(1)], { pad: 12 });
   });
 
+  await scene(["people"], { ledgers: [now] }, async (p) => {
+    await open(p);
+    await p.locator(".split-seats-all").click();
+    const d = dialog(p);
+    await d.locator(".split-roll-row").first().waitFor();
+    await d.locator("#split-add-person").fill(lang === "zh" ? "小林" : "Olivia");
+    await spare(p);
+    await take(p, lang, "people", [d], [by(d, "add"), d.locator(".split-roll-row").nth(2).locator(".ui-button-icon")], { top: 545 });
+  });
   await scene(["again"], { ledgers: [now] }, async (p) => {
     await p.goto(`${base}/split`);
     await by(p, "start").first().click();
@@ -392,14 +402,14 @@ for (const lang of ["zh", "en"] as const) {
   });
 
   // ----- settling -----
-  await scene(["settle", "hub"], { ledgers: [now] }, async (p) => {
+  await scene(["settle", "hub"], { ledgers: [now], starter: true }, async (p) => {
     await open(p, NOW_ID, "settle");
     const picture = p.locator("#split-settle svg.split-graph");
     const ways = p.getByRole("radiogroup", { name: t("settleWay") });
     await take(p, lang, "settle", [picture, ways], [], { pad: 10 });
     await ways.getByRole("radio", { name: t("wayHub") }).click();
     await p.waitForTimeout(600);
-    await take(p, lang, "hub", [picture, ways], [ways.getByRole("radio", { name: t("wayHub") })], { pad: 10 });
+    await take(p, lang, "hub", [picture, p.locator(".split-hub")], [ways.getByRole("radio", { name: t("wayHub") }), p.locator(".split-hub-keep .ui-switch > i")], { pad: 10 });
   });
   await scene(["statement"], { ledgers: [now] }, async (p) => {
     await open(p);
@@ -490,7 +500,7 @@ for (const lang of ["zh", "en"] as const) {
     const pay = dialog(p).locator(".split-person-pay-field input");
     await pay.fill(lang === "zh" ? "xiaobei@example.com" : "noah@example.com");
     await spare(p);
-    await take(p, lang, "person", [dialog(p)], [pay], { top: 480 });
+    await take(p, lang, "person", [dialog(p).locator(".split-person-edit")], [pay], { pad: 12 });
   });
   await scene(["menu", "world"], { ledgers: [now] }, async (p) => {
     await open(p);

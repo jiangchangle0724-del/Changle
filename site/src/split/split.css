@@ -1372,6 +1372,33 @@ button.split-hero-world:active > .split-turning {
 /* 一桌人 (Seats.tsx): everyone as their face, with where they stand under it, in one row that slides
    sideways when it is long; the empty seat at its end, 邀请, stays in sight. The ring says owed or
    owing too, and the sign before the sum, so the colour never says it alone */
+.split-seats-all {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: fit-content;
+  min-height: var(--tap);
+  margin-block: calc(-1 * var(--space-1));
+  padding: 0 var(--space-2) 0 0;
+  border: 0;
+  border-radius: var(--r-small);
+  color: var(--color-text);
+  background: transparent;
+  font: 700 var(--text-md) / var(--leading-tight) var(--font-text);
+  cursor: pointer;
+  transition: background var(--dur-exit) var(--ease-out);
+}
+.split-seats-all > strong {
+  font-weight: inherit;
+}
+.split-seats-all > svg {
+  width: var(--text-lg);
+  height: var(--text-lg);
+  color: var(--color-text-2);
+}
+.split-seats-all:active {
+  background: var(--color-raised);
+}
 .split-seats {
   position: relative;
   display: flex;
@@ -1895,15 +1922,25 @@ button.split-hero-world:active > .split-turning {
   height: var(--text-md);
   color: var(--color-text-2);
 }
-/* (it breaks between its parts, never inside one) */
+/* (it breaks between its parts, never inside one; the dot between two of them is the later one's, over the start of the
+   line, where it is cut off when that one starts a line) */
 .split-outlay .split-part {
+  padding-inline-start: var(--space-4);
   white-space: nowrap;
+}
+.split-outlay .split-part > i {
+  display: inline-block;
+  width: var(--space-4);
+  margin-inline-start: calc(-1 * var(--space-4));
+  font-style: normal;
+  text-align: center;
 }
 .split-outlay > span {
   display: flex;
   flex-wrap: wrap;
-  column-gap: var(--space-1);
   grid-column: 1 / -1;
+  margin-inline-start: calc(-1 * var(--space-4));
+  clip-path: inset(0 0 0 var(--space-4));
   color: var(--color-text-2);
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
@@ -2402,6 +2439,43 @@ html[data-split-turn="down"]::view-transition-new(root) {
   font-size: var(--text-sm);
   font-weight: 600;
   line-height: var(--leading);
+}
+/* 锁定这种转法: a switch for whoever started the ledger; for the others, a line with a lock */
+.split-hub-keep > .ui-switch {
+  align-items: center;
+  min-height: calc(var(--tap) + var(--space-3));
+}
+.split-hub-keep .ui-switch > span,
+.split-hub-kept {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.split-hub-keep span > span,
+.split-hub-kept > span {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+:is(.split-hub-keep, .split-hub-kept) svg {
+  flex: none;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  color: var(--color-text-2);
+}
+:is(.split-hub-keep, .split-hub-kept) strong {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: var(--leading-tight);
+}
+:is(.split-hub-keep, .split-hub-kept) small {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  line-height: var(--leading-tight);
+}
+.split-hub-kept {
+  margin: 0;
 }
 .split-hub-change {
   flex: none;
@@ -6001,6 +6075,113 @@ a.split-send-link {
   display: grid;
   gap: var(--space-2);
   padding: var(--space-3) 0;
+}
+/* 所有人 (Everyone.tsx): a line is the person, and the bin at its end */
+.split-form form > .split-note:empty {
+  margin: 0;
+  min-height: 0;
+}
+.split-roll {
+  margin-top: var(--space-1);
+}
+.split-roll-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.split-roll-row > .split-person {
+  flex: 1;
+  min-width: 0;
+}
+.split-roll-row > .ui-button-icon {
+  flex: none;
+  color: var(--color-text-2);
+}
+/* (as large as the pencil beside it) */
+.split-roll-row > .ui-button-icon svg {
+  width: calc(var(--icon-sm) - var(--space-1));
+  height: calc(var(--icon-sm) - var(--space-1));
+}
+/* (whoever can't go: their pencil stays under the others') */
+.split-roll-none {
+  flex: none;
+  width: var(--tap);
+}
+/* what was done a moment ago, at the sheet's foot, with 撤销 */
+.split-roll-done {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.split-roll-done > strong {
+  min-width: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+/* a question with a few answers, each a tap: what it does, and what comes of it under it */
+.split-answers {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+.split-answer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: calc(var(--tap) + var(--space-4));
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--r-panel);
+  color: var(--color-text);
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.split-answer:active {
+  transform: scale(0.98);
+}
+.split-answer > span {
+  display: grid;
+  flex: 1;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.split-answer strong {
+  font-size: var(--text-lg);
+  font-weight: 800;
+  line-height: var(--leading-tight);
+}
+.split-answer small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+.split-answer > svg {
+  flex: none;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  color: var(--color-text-2);
+}
+.split-answer.is-main {
+  border-color: transparent;
+  color: var(--on-gel);
+  background: var(--gel);
+}
+.split-answer.is-main small {
+  color: inherit;
+}
+.split-ask-sum {
+  margin-bottom: var(--space-3);
+  color: var(--color-text);
+  font-size: var(--text-md);
+}
+.split-ask-note {
+  margin-top: var(--space-4);
 }
 .split-person-acts {
   display: flex;

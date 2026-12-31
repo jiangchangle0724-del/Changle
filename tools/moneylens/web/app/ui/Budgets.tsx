@@ -1,7 +1,9 @@
 import { countUsage } from "./usage";
 // Monthly amounts, edited under their category row. Vault lifetime follows Ledger.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { budgetsOf, firstBudgets, progressOf, removeBudget, setBudget, usualOf } from "../../../src/app/budgets";
+import { usualOf, usualSpan } from "../../../src/app/average";
+import { budgetsOf, progressOf } from "../../../src/app/budgets";
+import { firstBudgets, removeBudget, setBudget } from "../../../src/app/budgetset";
 import { budgetStep, rounded } from "../../../src/app/steps";
 import { inOne } from "../../../src/app/onemoney";
 import { overviewData } from "../../../src/app/overview";
@@ -13,7 +15,8 @@ import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { listed, type SharePick, type Changed } from "../../../src/app/transactions";
 import { getLang, t } from "../i18n";
-import { amountText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { amountText, joined, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { monthName, monthSaid } from "./charts";
 import { Chevron, Swatch } from "./glyphs";
 import { Info } from "./Info";
 import { BudgetMeter, budgetSpent, budgetWords, percent, Ring } from "./meters";
@@ -106,22 +109,24 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
   const store = room && typeof room === "object" ? room.store : null;
   // (what is added up is told in one currency; what is changed is the book itself: onemoney.ts)
   const book = store && inOne(store);
-  const usual = useMemo(() => store ? usualOf(store, today) : [], [store, version, today]);
+  const currencies = book ? [...new Set(accounts(book).filter((a) => !a.closed).map((a) => a.currency))].sort() : [];
+  const currency = currencies.includes(selected) ? selected : currencies[0] ?? "";
+  const [usual, span] = useMemo(() => store ? [usualOf(store, today), usualSpan(store, today, currency)] as const : [[], null] as const, [store, version, today, currency]);
   const { totals, recent } = useMemo(() => {
     if (!book) return { totals: {}, recent: {} };
     const first = `${monthOf(today)}-01` as Day;
-    const { entries, kindOf } = overviewData(book, { from: addMonths(today, -3), to: today, asOf: today });
+    const { entries, kindOf } = overviewData(book, { from: span ? `${span.from}-01` : addMonths(today, -3), to: today, asOf: today });
     return {
       totals: summarize(entries, kindOf, { from: first, to: today }),
       // A purchase counts even if refunded or too small for a rounded average. The average still uses complete months.
       recent: summarize(entries.filter((e) => e.amount < 0), kindOf),
     };
-  }, [book, version, today]);
+  }, [book, version, today, span]);
+  // (one whole month is no average: it is said as that month's)
+  const once = span && span.from === span.to ? monthSaid(span.from) : null, lately = span ? t("budgetsSpan", { from: monthName(span.from), to: monthName(span.to) }) : t("budgetsLately");
   if (!store || !book) return <Shell back={back} heading="budgetsTitle">
     {room === "taken" || room === "broken" ? <Note tone="error">{t(room === "taken" ? "cacheTaken" : "roomBroken")}</Note> : <p class="hint" role="status">{t("working")}</p>}
   </Shell>;
-  const currencies = [...new Set(accounts(book).filter((a) => !a.closed).map((a) => a.currency))].sort();
-  const currency = currencies.includes(selected) ? selected : currencies[0] ?? "";
   const budgets = budgetsOf(book).filter((b) => b.currency === currency);
   const averages = new Map(usual.filter((u) => u.currency === currency).map((u) => [u.category, u.amount]));
   const amounts = new Map(budgets.map((b) => [b.category, b.amount]));
@@ -130,14 +135,15 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
   const [budgeted, spentAll] = standing.reduce(([a, s], p) => [a + p.amount, s + p.spent], [0, 0]);
   const overCount = standing.filter((p) => p.state === "over").length;
   const name = (c: { zh: string; en: string }): string => getLang() === "zh" ? c.zh : c.en;
+  const wentOut = (id: string): number => recent[currency]?.byCategory[id] ?? 0;
   const rows = bookOf(store).categories.filter((c) => c.kind === "expense").sort((a, b) => {
     const group = (id: string): number => amounts.has(id) ? 0 : averages.has(id) ? 1 : 2;
-    return group(a.id) - group(b.id) || (group(a.id) === 0 ? amounts.get(b.id)! - amounts.get(a.id)! : group(a.id) === 1 ? averages.get(b.id)! - averages.get(a.id)! : 0)
+    return group(a.id) - group(b.id) || (group(a.id) === 0 ? amounts.get(b.id)! - amounts.get(a.id)! : group(a.id) === 1 ? averages.get(b.id)! - averages.get(a.id)! : wentOut(b.id) - wentOut(a.id))
       || name(a).localeCompare(name(b), getLang() === "zh" ? "zh-CN" : "en") || a.id.localeCompare(b.id);
   });
   const first: typeof rows = [], rest: typeof rows = [];
   for (const c of rows) {
-    if (amounts.has(c.id) || recent[currency]?.byCategory[c.id]) first.push(c);
+    if (amounts.has(c.id) || wentOut(c.id)) first.push(c);
     else rest.push(c);
   }
   const expanded = other ?? rest.some((c) => c.id === open);
@@ -167,7 +173,7 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
           <Swatch category={c.id} />
           <span class="budget-name">{name(c)}</span>
           <span class="budget-words">{p ? budgetWords(p) : t("budgetsSetOne")}</span>
-          {(p || average !== undefined) && <span class="budget-spent">{p ? budgetSpent(p) : t("budgetsUsual", { amount: amountText(average!, currency) })}</span>}
+          {(p || average !== undefined) && <span class="budget-spent">{p ? budgetSpent(p) : once ? t("budgetsOnce", { month: once, amount: amountText(average!, currency) }) : t("budgetsUsual", { lately, amount: amountText(average!, currency) })}</span>}
           {p && <BudgetMeter p={p} />}
         </button>
         {editing && <form class="budget-editor" id={panel} noValidate onSubmit={(e) => {
@@ -181,7 +187,7 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
             <Stepper id={panel + "-amount"} field={field} value={value} currency={currency} step={budgetStep} invalid={invalid} describedBy={invalid ? panel + "-error" : undefined} change={(v) => { setValue(v); setInvalid(false); }} />
             {invalid && <p class="field-error" id={panel + "-error"} role="alert">{t("budgetsInvalid")}</p>}
           </div>
-          {average !== undefined && <button type="button" class="budget-average" onClick={() => { setValue(toDecimalString(average, currency)); setInvalid(false); }}>{t("budgetsAverage", { amount: amountText(average, currency) })}</button>}
+          {average !== undefined && <button type="button" class="budget-average" onClick={() => { setValue(toDecimalString(average, currency)); setInvalid(false); }}>{once ? t("budgetsAsIn", { month: once, amount: amountText(average, currency) }) : t("budgetsAverage", { amount: amountText(average, currency) })}</button>}
           {failed && <Note tone="error">{t("budgetsFailed")}</Note>}
           <div class="row">
             <button type="submit" class="btn btn-primary">{t("budgetsSave")}</button>
@@ -191,7 +197,7 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
               const removed = removeBudget(store, c.id, currency);
               if (!removed.ok && removed.why !== "unknown") return changed(c.id, removed);
               // Keep the row reachable when focus returns to it in the other group.
-              if (!recent[currency]?.byCategory[c.id]) setOther(true);
+              if (!wentOut(c.id)) setOther(true);
               changed(c.id, { ok: true });
             }}>{t("budgetsRemove")}</button>}
           </div>
@@ -224,7 +230,7 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
     {offered.length > 1 && <section class="wallet-front budget-start" aria-labelledby="budget-start">
       <span class="wallet-light" aria-hidden="true" />
       <h2 class="sub" id="budget-start">{t("budgetsStart")}</h2>
-      <p>{t("budgetsStartWhy", { n: offered.length, amount: amountText(offered.reduce((sum, u) => sum + u.amount, 0), currency) })}</p>
+      <p>{joined(t("budgetsStartWhy", { lately, n: offered.length, amount: amountText(offered.reduce((sum, u) => sum + u.amount, 0), currency) }))}</p>
       <button type="button" class="btn btn-primary" onClick={() => {
         const set = offered.filter(({ category, amount }) => setBudget(store, { category, currency, amount }).ok).map((u) => u.category);
         setFailed(set.length < offered.length);
@@ -240,7 +246,7 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
     {first.length > 0 && list(first)}
     {rest.length > 0 && <>
       <button type="button" class="btn btn-quiet btn-block budget-other" aria-expanded={expanded} aria-controls={expanded ? "budget-others" : undefined} onClick={() => setOther(!expanded)}>
-        {t("budgetsOther", { n: rest.length })}<span aria-hidden="true">{expanded ? "▴" : "▾"}</span>
+        {t(span ? "budgetsOtherOld" : "budgetsOther", { n: rest.length })}<span aria-hidden="true">{expanded ? "▴" : "▾"}</span>
       </button>
       {expanded && list(rest, "budget-others")}
     </>}

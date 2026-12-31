@@ -112,6 +112,7 @@
 
 ## 交给别的对话
 
+- 来自 真心话大冒险（2026-12-31）：有的大冒险借这里的舞厅，放三段音乐、停三次（`games/guest/FreezeBit.tsx`，手机和电视都有）。这里的文件没动；改舞厅或者音乐的用法时，跑一下 `tests/visual/guest.spec.ts`。
 - 房间对话（共用的 `site/src/shared/engine/room.ts`、`api.ts`）：12-02 加了 `GameDef.watcherActs`：只看的人平时不能做游戏里的动作，游戏可以列出几个例外。只有木头人用。
 - 大屏对话：2026-12-21 起 `TvFreeze.tsx` 和 `tv-freeze.css` 由这里管（整个换成了 3D 舞厅）。
 - 大屏对话（`site/src/tv/Watch.tsx`）：12-02 在只看的手机底下那排按钮里加了木头人的「当摄像头裁判」；`TvFreeze.tsx` 多了 `check` 阶段那一行字。

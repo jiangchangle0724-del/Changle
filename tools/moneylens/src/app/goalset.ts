@@ -3,8 +3,8 @@ import { isDay, type Day } from "../core/dates";
 import { isId, newId } from "../core/ids";
 import type { Value } from "../vault/records";
 import type { Store } from "../vault/sync";
+import { usualKnown, usualOf } from "./average";
 import { goalAccounts, nameOf, targetFits, timeOf } from "./goals";
-import { usualKnown, usualOf } from "./insightBasics";
 import { BOOK } from "./ledger";
 import { goalStep, rounded } from "./steps";
 import type { Changed } from "./transactions";
@@ -49,7 +49,7 @@ export function removeGoal(store: Store, id: string): Changed {
 }
 
 /** What is usually spent in a month, in one currency, and three months of it in round figures: a first goal, for a
- * month with no pay or a bill nobody saw coming. Null while one of the last three months has no lines to say it. */
+ * month with no pay or a bill nobody saw coming. Null while there is too little to say what is usual (`usualKnown`). */
 export function cushionOf(store: Store, today: Day, currency: string): { month: number; amount: number } | null {
   if (!usualKnown(store, today, currency)) return null;
   const month = usualOf(store, today).filter((u) => u.currency === currency).reduce((sum, u) => sum + u.amount, 0);

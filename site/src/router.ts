@@ -3,7 +3,8 @@
  *
  *   /                 home (party)          /g/<slug>          a game's card, over home
  *   /tools, /wish     the other home tabs   /g/<slug>/play     the game, on one phone (?c=: a link
- *   /tools/<tool>     a tool on its page                         of the game's own, 猜歌名's challenges)
+ *   /tools/<tool>     a tool on its page                         of the game's own: 猜歌名's challenges,
+ *                                                                接头暗号's key on a captain's phone)
  *                     (currency, clock, price; ?t=&c=… : a time or a sum someone sent)
  *                                                            /g/draw-and-guess/guess   画给朋友猜: a drawing that is its link (?c=)
  *   /games/<id>       games for an occasion

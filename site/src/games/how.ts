@@ -125,6 +125,16 @@ export const HOW: Record<GameId, { how: T; custom?: T; family?: T }> = {
       "Two teams with the phone in the middle, and a fuse burning on it. Say your answer out loud and slap the phone to send the fuse over, or slap a name and only that person may answer. You get ten seconds, then less every time, down to four. If it burns out on your side, you lose the round. Three kinds of card: Last Letter, Word Chain (rainbow, bow tie) and Initials, where you make a sentence from the letters. If an answer sounds wrong, stop the fuse and let everybody decide. Best of three, and the losing team takes the penalty.",
     ),
   },
+  strike: {
+    how: t(
+      "一条石道，两头各一座炉子。按住屏幕，从你的炉口往外打烧红的铁珠，把「天」「地」两块铁饼撞进对面的炉子。打空了就松手，从火里舀；等珠子烧白了再打，又快又重。五种玩法：抢天地、推磨、点灯，还有两边联手的打年兽和五行。一个人打学徒，两个人一部手机面对面，每人有手机就开一桌，最多 8 对 8，空着的炉口有人补上。输的那边一人一口。",
+      "A stone lane with a forge at each end. Hold the screen to fire red-hot beads from your spout and knock two lumps of iron, Heaven and Earth, into the other fire. Empty? Let go to scoop more, and wait until they glow white: they fly faster and hit harder. Five ways to play: Duel, Mill and Lamps, plus Nian and Five, where both ends work together. Take on the apprentice alone, share one phone face to face, or open a table with a phone each, up to 8 v 8. The house plays the empty spouts. The losing side takes a sip each.",
+    ),
+    custom: t(
+      "一条石道，两头各一座炉子。按住屏幕，从你的炉口往外打烧红的铁珠，把「天」「地」两块铁饼撞进对面的炉子。打空了就松手，从火里舀；等珠子烧白了再打，又快又重。五种玩法：抢天地、推磨、点灯，还有两边联手的打年兽和五行。一个人打学徒，两个人一部手机面对面，每人有手机就开一桌，最多 8 对 8，空着的炉口有人补上。输的那边全队受罚。",
+      "A stone lane with a forge at each end. Hold the screen to fire red-hot beads from your spout and knock two lumps of iron, Heaven and Earth, into the other fire. Empty? Let go to scoop more, and wait until they glow white: they fly faster and hit harder. Five ways to play: Duel, Mill and Lamps, plus Nian and Five, where both ends work together. Take on the apprentice alone, share one phone face to face, or open a table with a phone each, up to 8 v 8. The house plays the empty spouts. The losing side takes the penalty.",
+    ),
+  },
   topoff: {
     how: t(
       "手机就是一杯满满的水。躺在垫子上，把它平放在额头，手拿开，听到「起！」就站起来，仰着头走到终点。歪了就洒，越歪越快；手一扶、手机一掉，这趟白走。到了把手机一斜，剩下的倒进自己队的桶里，桶更满的队赢，输的队一人一口。一部手机接力就能玩，每人有手机就两队同时走。一个人也能破自己的纪录。",
@@ -181,12 +191,12 @@ export const HOW: Record<GameId, { how: T; custom?: T; family?: T }> = {
   },
   hide: {
     how: t(
-      "每人用自己的手机控制人群里的一个人，走得像电脑带着的路人，别人就认不出你。认出对手就出拳；打错了人，你会晕两秒，拳头还要歇一会儿。默认玩淘汰挑战赛：8 个上场，打 5 关，每关换一种玩法（混战、烫手团子、抢皇冠、木头人），淘汰几个，人不够电脑来补；也可以只玩一种。没过关的喝一口。电视上看全场，不标出谁是真人。",
-      "Everyone steers one person in a crowd of computer-run passers-by from their own phone. Walk like them and nobody can tell it's you. Spot a rival and punch; hit a passer-by and you stand there dizzy, your fist sore for a while. It opens on the Gauntlet: eight go in, five stages, each a different way to play (a brawl, a hot dumpling, a crown to grab, statues) with a few out, and computers in the empty places. Or play just one of them. Whoever doesn't get through takes a sip. The TV shows the whole crowd and never marks who's human.",
+      "每人用自己的手机控制人群里的一个人，走得像电脑带着的路人，别人就认不出你。认出对手就出拳；打错了人，你会晕两秒，拳头还要歇一会儿。默认玩淘汰挑战赛：8 个上场，打 5 关，每关换一种玩法（混战、烫手团子、抢皇冠、木头人），淘汰几个，人不够电脑来补；超过 8 个人就先一起走一关木头人，前 8 名过关，出局的人变捣蛋鬼，还能复活。也可以只玩一种。没过关的喝一口。电视上看全场，不标出谁是真人。",
+      "Everyone steers one person in a crowd of computer-run passers-by from their own phone. Walk like them and nobody can tell it's you. Spot a rival and punch; hit a passer-by and you stand there dizzy, your fist sore for a while. It opens on the Gauntlet: eight go in, five stages, each a different way to play (a brawl, a hot dumpling, a crown to grab, statues) with a few out, and computers in the empty places. More than eight of you? Everyone walks Statues first and eight go on; whoever's out turns trickster and can come back. Or play just one of them. Whoever doesn't get through takes a sip. The TV shows the whole crowd and never marks who's human.",
     ),
     custom: t(
-      "每人用自己的手机控制人群里的一个人，走得像电脑带着的路人，别人就认不出你。认出对手就出拳；打错了人，你会晕两秒，拳头还要歇一会儿。默认玩淘汰挑战赛：8 个上场，打 5 关，每关换一种玩法（混战、烫手团子、抢皇冠、木头人），淘汰几个，人不够电脑来补；也可以只玩一种。没过关的受罚。电视上看全场，不标出谁是真人。",
-      "Everyone steers one person in a crowd of computer-run passers-by from their own phone. Walk like them and nobody can tell it's you. Spot a rival and punch; hit a passer-by and you stand there dizzy, your fist sore for a while. It opens on the Gauntlet: eight go in, five stages, each a different way to play (a brawl, a hot dumpling, a crown to grab, statues) with a few out, and computers in the empty places. Or play just one of them. Whoever doesn't get through takes the penalty. The TV shows the whole crowd and never marks who's human.",
+      "每人用自己的手机控制人群里的一个人，走得像电脑带着的路人，别人就认不出你。认出对手就出拳；打错了人，你会晕两秒，拳头还要歇一会儿。默认玩淘汰挑战赛：8 个上场，打 5 关，每关换一种玩法（混战、烫手团子、抢皇冠、木头人），淘汰几个，人不够电脑来补；超过 8 个人就先一起走一关木头人，前 8 名过关，出局的人变捣蛋鬼，还能复活。也可以只玩一种。没过关的受罚。电视上看全场，不标出谁是真人。",
+      "Everyone steers one person in a crowd of computer-run passers-by from their own phone. Walk like them and nobody can tell it's you. Spot a rival and punch; hit a passer-by and you stand there dizzy, your fist sore for a while. It opens on the Gauntlet: eight go in, five stages, each a different way to play (a brawl, a hot dumpling, a crown to grab, statues) with a few out, and computers in the empty places. More than eight of you? Everyone walks Statues first and eight go on; whoever's out turns trickster and can come back. Or play just one of them. Whoever doesn't get through takes the penalty. The TV shows the whole crowd and never marks who's human.",
     ),
   },
   lastcard: {
@@ -195,8 +205,8 @@ export const HOW: Record<GameId, { how: T; custom?: T; family?: T }> = {
   },
   dance: {
     how: t(
-      "电视或电脑打开 changle.ca/party/screen 当舞台，大家扫码进来。电视上的 3D 老师先一段一段教，再跟着音乐一起跳，手里的手机知道你有没有踩在拍子上。6 支练习舞，还有一串热歌（江南Style、APT.、爱你……），零基础也能跳完一首。",
-      "Open changle.ca/party/screen on a TV or computer: that's the stage. Everyone scans in. A 3D coach on the TV teaches a few easy moves, then everyone dances to the music, and the phone in your hand knows if you're on the beat. Six practice dances and a set of hit songs (Gangnam Style, APT. and more). Anyone can finish a song.",
+      "电视或电脑打开 changle.ca/party/screen 当舞台，大家扫码进来。电视上的 3D 老师先一段一段教，再跟着音乐一起跳，手里的手机知道你有没有踩在拍子上。科目三、闪身步、第三套广播体操、江南Style……26 首歌加 7 支练习舞，零基础也能跳完一首。",
+      "Open changle.ca/party/screen on a TV or computer: that's the stage. Everyone scans in. A 3D coach on the TV teaches a few easy moves, then everyone dances to the music, and the phone in your hand knows if you're on the beat. Kemusan, the flash step, China's school exercises, Gangnam Style: 26 songs and seven practice dances. Anyone can finish one.",
     ),
   },
   hangon: {

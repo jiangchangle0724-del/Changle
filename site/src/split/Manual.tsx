@@ -7,7 +7,7 @@
  * Each of them has an address (/split/guide#cover), so one can be sent to a friend who asks. What it says is manualWords.ts,
  * the pictures scripts/split_manual_shots.ts; both come only with this page.
  */
-import { BellRing, BookDown, CalendarClock, Camera, ChevronDown, CircleCheck, CircleHelp, Coins, CopyPlus, Eye, HandCoins, HandHeart, HeartHandshake, History, ImageUp, Lightbulb, MailCheck, MessageSquareText, MessagesSquare, Orbit, PencilLine, PieChart, Plus, QrCode, ReceiptText, Repeat, Search, Settings2, Share2, Sparkles, Undo2, UserPlus, Users, UtensilsCrossed, Wallet, Waypoints, type LucideIcon } from "lucide-react";
+import { BellRing, BookDown, CalendarClock, Camera, ChevronDown, CircleCheck, CircleHelp, Coins, CopyPlus, Eye, HandCoins, HandHeart, HeartHandshake, History, ImageUp, Lightbulb, MailCheck, MessageSquareText, MessagesSquare, Orbit, PencilLine, PieChart, Plus, QrCode, ReceiptText, Repeat, Search, Settings2, Share2, Sparkles, Undo2, UserPen, UserPlus, Users, UtensilsCrossed, Wallet, Waypoints, type LucideIcon } from "lucide-react";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Lang, T } from "../i18n";
 import { reduced } from "../lib/motion";
@@ -33,6 +33,7 @@ import "./manual.css";
 const ICONS: Record<string, LucideIcon> = {
   start: Plus,
   invite: UserPlus,
+  people: UserPen,
   again: History,
   add: PencilLine,
   receipt: Camera,

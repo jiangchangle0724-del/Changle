@@ -261,6 +261,7 @@ try {
 // and fake replies, including the same cards as above. No preview server or live APIs.
 if (process.argv.includes("--screenshots")) {
   const { chromium, expect } = await import("@playwright/test");
+  const { existsSync } = await import("node:fs");
   const { resolve, sep } = await import("node:path");
   const browser = await chromium.launch();
   try {
@@ -287,7 +288,8 @@ if (process.argv.includes("--screenshots")) {
           return route.fulfill({ headers, json: path === "/api/status" ? { paused: false } : {} });
         }
         const file = resolve(dist, path === play ? "index.html" : "." + decodeURIComponent(path));
-        if (url.origin === origin && file.startsWith(dist + sep)) return route.fulfill({ path: file });
+        // (a dancer on a card is 一起跳's picture, /party/covers: another Worker's, and not in dist)
+        if (url.origin === origin && file.startsWith(dist + sep)) return existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
         return route.abort();
       });
       await page.addInitScript((lang) => {

@@ -1,0 +1,226 @@
+import type { Page } from '@playwright/test';
+import { GUEST_DARES, type Guest } from '../../src/data/truthGuests';
+import { deckSizes } from '../../src/data/truthFestive';
+import { expect, NOW, players, test } from './fixtures';
+
+/*
+ * 真心话大冒险, 串场 (src/games/guest/): a card brings a piece of another game over the table, and the card is there again after it. 一起跳's
+ * page (changle.ca/party/act) isn't on this server: a stand-in says what it says (games/party-server/src/client/act-link.ts), and
+ * remembers what it was asked.
+ */
+const PAGE = `<!doctype html><title>stand-in</title><script>
+  window.asked = [];
+  let step = '';
+  window.to = (s) => { step = s; parent.partyAct.at(s); };
+  window.partyActPage = {
+    go: () => { if (step !== 'wait') return; asked.push({ what: 'go', inTap: navigator.userActivation.isActive, through: parent.partyAct.audio()?.ctx.state, ...parent.partyAct.ask() }); to('title'); },
+    skip: () => { asked.push({ what: 'skip' }); to('cue'); },
+    stop: () => { if (step && step !== 'wait' && step !== 'over' && step !== 'gone') to('gone'); },
+    speak: () => {},
+  };
+  to('wait');
+  if (parent.partyAct.on()) partyActPage.go();
+</script>`;
+type Asked = { what: string; inTap?: boolean; /** the state of the sound it is lent */ through?: string; dance?: string; by?: string; who?: { name: string; color: string }[] };
+const ACT = /\/party\/act(\?|$)/;
+
+/** The game as this phone kept it, with this dare on the table: Ann is up. Null: the bottle is there to be spun. */
+async function table(page: Page, guest: Guest | null, { heat = 1, sound = false } = {}) {
+  const prompt = guest && GUEST_DARES.find(c => c.heat === heat && !c.season && JSON.stringify(c.guest) === JSON.stringify(guest));
+  const kept = {
+    v: 1, at: NOW, table: players.map(p => `${p.id}:${p.name}`).join('|'),
+    data: { heat, phase: prompt ? 'card' : 'spin', kind: 'dare', prompt, chosen: 1, last: 'p1', picked: { p1: 1 }, swapped: [], ownLeft: [], piles: { dare1: [1, 2, 3] }, sizes: deckSizes(), tally: {}, been: [] },
+  };
+  await page.addInitScript(([people, game, sound]) => {
+    if (window !== parent) return;
+    localStorage.setItem('lazysusan.settings.v1', JSON.stringify({ lang: 'zh', sound, music: false, players: people }));
+    localStorage.setItem('changle.game.truth', game as string);
+  }, [players, JSON.stringify(kept), sound] as const);
+  await page.route(ACT, route => route.fulfill({ contentType: 'text/html', body: PAGE }));
+  await page.goto('/g/truth-or-dare/play');
+  await page.getByRole('button', { name: '继续这局' }).click();
+  await expect(page.locator('.td')).toBeVisible();
+}
+const stage = (page: Page) => page.locator('.tg-stage');
+const dance = async (page: Page) => (await page.locator('.tg-frame').elementHandle())!.contentFrame();
+const asked = async (page: Page) => (await dance(page))!.evaluate(() => (window as unknown as { asked: Asked[] }).asked);
+/** the page in the frame is this far now */
+const says = async (page: Page, ...steps: string[]) => (await dance(page))!.evaluate(all => all.forEach(s => (window as unknown as { to: (s: string) => void }).to(s)), steps);
+/** (for 0.4 s after a change a tap does nothing: the second one of a double tap) */
+const settled = (page: Page) => page.waitForTimeout(550);
+/** a page that hasn't been used waits in the frame */
+const there = (page: Page) => expect.poll(async () => (await dance(page))?.evaluate(() => 'partyActPage' in window && (window as unknown as { asked: Asked[] }).asked.length).catch(() => null)).toBe(0);
+
+test('Gangnam Style comes over the table in the tap, and the card is back after it', async ({ page }) => {
+  await table(page, { game: 'dance', song: 'song-gangnam-style' });
+  await expect(page.locator('.td-face[data-guest="dance"] .td-guest-name')).toHaveText(/江南\sStyle/);
+  await there(page);
+  await expect(stage(page)).toBeHidden();
+  await page.getByRole('button', { name: '开始跳' }).click();
+  await expect(stage(page)).toBeVisible();
+  const [first] = await asked(page);
+  // (an iPhone lets sound out only when it begins inside the tap itself)
+  expect(first).toMatchObject({ what: 'go', inTap: true, dance: 'song-gangnam-style', by: 'Ann 的大冒险' });
+  expect(first.who!.map(p => p.name), 'whoever is up comes on first').toEqual(['Ann', '小明', 'Ben', '小雨', 'Cathy']);
+  expect(first.who!.every(p => /^#[0-9a-f]{6}$/i.test(p.color))).toBe(true);
+  expect(page.locator('.tg-frame'), 'no names in its address').not.toHaveAttribute('src', /Ann/);
+  await says(page, 'learn', 'cue', 'dance', 'over');
+  await expect(stage(page), 'the last cheer is part of it').toBeVisible();
+  await says(page, 'gone');
+  await expect(stage(page)).toBeHidden();
+  await expect(page.locator('.td-guest-foot')).toContainText('跳完了');
+  // once more, with a page that hasn't been used; and the phone's own back stops it without leaving the game
+  await there(page);
+  await settled(page);
+  await page.getByRole('button', { name: '再来一遍' }).click();
+  await expect(stage(page)).toBeVisible();
+  expect((await asked(page)).map(a => a.what)).toEqual(['go']);
+  await page.waitForTimeout(600);
+  await page.goBack();
+  await expect(stage(page)).toBeHidden();
+  await expect(page).toHaveURL(/\/g\/truth-or-dare\/play$/);
+  await settled(page);
+  await page.getByRole('button', { name: '做到了' }).click();
+  await expect(page.locator('.td[data-phase="spin"]')).toBeVisible();
+  await expect(page.locator('.tg-stage')).toHaveCount(0);
+});
+
+test('a page that never comes says so, and there is a way on', async ({ page }) => {
+  await table(page, { game: 'dance', song: 'song-macarena' }, { sound: true });
+  // nothing comes at all
+  await page.route(ACT, () => new Promise<void>(() => {}));
+  await page.locator('.td-swap', { hasText: '换一张' }).waitFor();
+  await page.reload();
+  await page.getByRole('button', { name: '继续这局' }).click();
+  await page.getByRole('button', { name: '开始跳' }).click();
+  await expect(stage(page)).toContainText('马上上场');
+  await expect(stage(page)).toContainText('没加载出来', { timeout: 20_000 });
+  // something does, and it isn't the stage: it says so at once
+  await page.route(ACT, route => route.fulfill({ status: 404, contentType: 'text/html', body: 'nothing here' }));
+  await page.getByRole('button', { name: '再试一次' }).click();
+  await expect(page.locator('.tg-frame').contentFrame().locator('body')).toHaveText('nothing here');
+  await expect(stage(page)).toContainText('没加载出来');
+  await page.route(ACT, route => route.fulfill({ contentType: 'text/html', body: PAGE }));
+  await page.getByRole('button', { name: '再试一次' }).click();
+  // it begins by itself as soon as it is there
+  await expect.poll(async () => (await asked(page).catch(() => [])).length).toBe(1);
+  await says(page, 'gone');
+  await expect(stage(page)).toBeHidden();
+  await expect(page.getByRole('button', { name: '做到了' })).toBeVisible();
+});
+
+/** An iPhone, and a page for the frame that comes when `send` says so. */
+async function late(page: Page, sound: boolean) {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'userAgent', { get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1' });
+    const w = window as unknown as { stops: number };
+    w.stops = 0;
+    const suspend = AudioContext.prototype.suspend;
+    AudioContext.prototype.suspend = function () {
+      w.stops++;
+      return suspend.call(this);
+    };
+  });
+  let send = () => {};
+  const coming = new Promise<void>(ok => (send = ok));
+  await table(page, { game: 'dance', song: 'song-ymca' }, { sound });
+  await page.route(ACT, async route => {
+    await coming;
+    await route.fulfill({ contentType: 'text/html', body: PAGE });
+  });
+  await page.reload();
+  await page.getByRole('button', { name: '继续这局' }).click();
+  await page.getByRole('button', { name: '开始跳' }).click();
+  await expect(stage(page)).toContainText('马上上场');
+  return send;
+}
+
+test("on an iPhone a dance plays through this page's sound, so a page that comes after the tap needs no other; and nothing here touches it then", async ({ page }) => {
+  const send = await late(page, true);
+  send();
+  await expect(page.locator('.tg-frame')).toHaveAttribute('data-up', 'true');
+  expect((await asked(page))[0]).toMatchObject({ what: 'go', through: 'running' });
+  // (stopped and started while the song plays, it would take the sound from it)
+  const stops = () => page.evaluate(() => (window as unknown as { stops: number }).stops);
+  await page.waitForTimeout(700);
+  const had = await stops();
+  // (the site does it at most once in a while, by the clock, which stands still here)
+  await page.clock.setFixedTime(NOW + 5000);
+  await page.evaluate(() => dispatchEvent(new Event('focus')));
+  await page.waitForTimeout(500);
+  expect(await stops()).toBe(had);
+  await page.clock.setFixedTime(NOW + 10_000);
+  await says(page, 'cue', 'dance', 'over', 'gone');
+  await expect(stage(page)).toBeHidden();
+  await expect.poll(stops, { message: 'its own again' }).toBeGreaterThan(had);
+});
+
+test("on an iPhone with this page's sound off, a page that comes after the tap asks for another: sound starts in a tap", async ({ page }) => {
+  const send = await late(page, false);
+  send();
+  await expect(stage(page)).toContainText('准备好了');
+  await stage(page).getByRole('button', { name: '开始' }).click();
+  await expect(page.locator('.tg-frame')).toHaveAttribute('data-up', 'true');
+  expect((await asked(page))[0]).toMatchObject({ what: 'go', inTap: true });
+});
+
+test('全桌来一段: any time between two spins, and the bottle goes on', async ({ page }) => {
+  await table(page, null);
+  await page.locator('.td-setup').click();
+  await page.getByRole('button', { name: /全桌来一段/ }).click();
+  const go = page.getByRole('dialog').getByRole('button', { name: /先挑一个|开始跳|放音乐/ });
+  await expect(go).toBeDisabled();
+  await expect(page.locator('.tg-tile').first()).toContainText('PSY');
+  // New Year's songs on New Year's nights
+  await expect(page.locator('.tg-tile', { hasText: '恭喜发财' })).toHaveCount(0);
+  await page.locator('.tg-tile', { hasText: '科目三' }).click();
+  await there(page);
+  await go.click();
+  await expect(stage(page)).toBeVisible();
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await page.waitForTimeout(700);
+  await expect(stage(page), 'the sheets it was started from close without it').toBeVisible();
+  const [first] = await asked(page);
+  expect(first).toMatchObject({ what: 'go', inTap: true, dance: 'song-yi-xiao-jiang-hu' });
+  expect(first.by, "nobody's dare: the whole table's").toBeUndefined();
+  await says(page, 'dance', 'over', 'gone');
+  await expect(stage(page)).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Ann 来转' })).toBeEnabled();
+});
+
+test('顶住了: a glass on their forehead, and the card says how it went', async ({ page }) => {
+  await table(page, { game: 'topoff' });
+  await page.getByRole('button', { name: '顶上去' }).click();
+  // (no motion sensor here: the others say when it lies still, when they're there, and how much is left)
+  await page.getByRole('button', { name: '放稳了' }).click();
+  await expect(page.locator('.tio-carry[data-stage="run"]')).toContainText('站起来，转一圈', { timeout: 8000 });
+  await page.getByRole('button', { name: '到了' }).click();
+  await page.getByRole('button', { name: '一半' }).click();
+  await expect(page.locator('.tg-verdict')).toContainText('还剩 150 ml', { timeout: 8000 });
+  await expect(page.locator('.td-guest-foot')).toContainText('没洒光', { timeout: 8000 });
+  await settled(page);
+  await page.getByRole('button', { name: '做到了' }).click();
+  await expect(page.locator('.td[data-phase="spin"]')).toBeVisible();
+});
+
+test('憋住别笑 without a camera: somebody watches, and taps', async ({ page }) => {
+  await table(page, { game: 'crack' });
+  await page.getByRole('button', { name: '开始憋' }).click();
+  await page.getByRole('button', { name: '不用摄像头' }).click();
+  await page.getByRole('button', { name: '开始', exact: true }).click();
+  await page.getByRole('button', { name: 'Ann 笑了' }).click();
+  await expect(page.locator('.tg-verdict')).toContainText('笑了');
+  await page.locator('.tg-verdict').click();
+  await expect(page.locator('.td-guest-foot')).toContainText('笑了！认罚');
+  await expect(page.getByRole('button', { name: '放弃，认罚' })).toBeVisible();
+});
+
+test('木头人: the club with everybody in it, and out of it again', async ({ page }) => {
+  await table(page, { game: 'freeze' });
+  await page.getByRole('button', { name: '放音乐' }).click();
+  await expect(page.locator('.tg-club')).toContainText('跳！音乐一停就别动', { timeout: 10_000 });
+  await expect(page.locator('.tg-stops li')).toHaveCount(3);
+  await page.getByRole('button', { name: '不玩了' }).click();
+  await expect(page.locator('.tg-club')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '做到了' })).toBeVisible();
+});

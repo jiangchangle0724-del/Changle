@@ -91,8 +91,8 @@ export function NetHide({ v, onLeave }: { v: HideView; onLeave: () => void }) {
       </p>
       <p>
         {zh
-          ? "默认玩淘汰挑战赛：8 个上场，打 5 关，每关换一种玩法、淘汰几个，人不够电脑来补，没过关能复活一次。也可以只玩一种，几分钟一局。没过关的人受罚。大屏放在电视上看全场，但不会标出谁是真人。"
-          : "It opens on the Gauntlet: eight go in, five stages, a different way to play in each and a few out, computers in the empty places, and you can come back once. Or pick just one way to play, a few minutes a round. Whoever doesn't get through takes the penalty. The big screen shows the whole crowd on a TV and never marks who's human."}
+          ? "默认玩淘汰挑战赛：8 个上场，打 5 关，每关换一种玩法、淘汰几个，人不够电脑来补，没过关能复活一次；超过 8 个人就先一起走一关木头人，前 8 名过关。出局的人当捣蛋鬼，骗到最多拳的能复活。也可以只玩一种，几分钟一局。没过关的人受罚。大屏放在电视上看全场，但不会标出谁是真人。"
+          : "It opens on the Gauntlet: eight go in, five stages, a different way to play in each and a few out, computers in the empty places, and you can come back once. More than eight of you? Everyone walks Statues first and eight go on. Whoever's out turns trickster, and the one who draws the most punches comes back. Or pick just one way to play, a few minutes a round. Whoever doesn't get through takes the penalty. The big screen shows the whole crowd on a TV and never marks who's human."}
       </p>
     </>
   );
@@ -188,6 +188,7 @@ export function NetHide({ v, onLeave }: { v: HideView; onLeave: () => void }) {
 function Card({ table }: { table: string }) {
   const { lang } = useStore();
   const zh = lang === "zh";
+  const { minPlayers, maxPlayers } = GAME_BY_ID.hide;
   return (
     <div className="hide-card" aria-hidden="true">
       <span className="hide-card-icon">
@@ -196,7 +197,7 @@ function Card({ table }: { table: string }) {
       <div className="hide-card-names">
         <strong>{zh ? "藏在人群里" : "Hide in the Crowd"}</strong>
         <span>{zh ? "Hide in the Crowd" : "藏在人群里"}</span>
-        <small>{zh ? "2 到 8 人 · 每人一部手机" : "2 to 8 players · a phone each"}</small>
+        <small>{zh ? `${minPlayers} 到 ${maxPlayers} 人 · 每人一部手机` : `${minPlayers} to ${maxPlayers} players · a phone each`}</small>
       </div>
       <div className="hide-card-table">
         <span>{zh ? "桌号" : "Table"}</span>

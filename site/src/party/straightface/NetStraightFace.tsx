@@ -30,11 +30,11 @@ import { WordLine } from "./Entry";
 import { cardStats, markSeen, seenCards, sendRound } from "./feedback";
 import { Night, type NightData, type NightRow } from "./Night";
 import { OwnForm } from "./own";
-import { aboutMinutes, levelName, LevelChoice, Options, useConfetti, usualRounds, type Choices } from "./parts";
+import { aboutMinutes, InSeason, levelName, LevelChoice, Options, useConfetti, usualRounds, type Choices } from "./parts";
 import { PartPage } from "./PartPage";
 import { Decide, Fan, Moment, Result, Talk, WordUp, type Word } from "./Round";
 import { useRoomSize } from "./room";
-import { useSay } from "./say";
+import { Said, useSay } from "./say";
 import { useSeatPeople } from "./seatWho";
 import { NightPicture, warmPicture } from "./share";
 import { useCalmSheet } from "./sheet";
@@ -42,6 +42,7 @@ import { BookShow, type Standing } from "./Show";
 import { cue } from "./sounds";
 import { GavelDown, OverAll, Speakers } from "./Stage";
 import { S } from "./text";
+import { tonight } from "./tonight";
 import { CAST, warmThings, warmVerdict } from "./things";
 import { useFromTheTop } from "./fromTheTop";
 import type { Who } from "./who";
@@ -142,7 +143,7 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
 
   // the host's phone puts in the packs for its own language until the host picks
   useEffect(() => {
-    if (isHost && phase === "setup" && v.setup.packs === null) g("config", { packs: defaultPacks(lang) });
+    if (isHost && phase === "setup" && v.setup.packs === null) g("config", { packs: defaultPacks(lang, tonight()) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isHost, phase, v.setup.packs, lang]);
 
@@ -218,7 +219,7 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
     <p className="sf-aside">{say(S.lateJoin)}</p>
   ) : (
     <p className="sf-aside">
-      {crowd.mine ? <strong>{say(S.crowdDone, { name: nameOf(crowd.mine) })}</strong> : say(crowd.canBet ? S.backHint : S.crowdWait)}
+      {crowd.mine ? <strong><Said t={S.crowdDone} name={nameOf(crowd.mine)} /></strong> : say(crowd.canBet ? S.backHint : S.crowdWait)}
       {crowd.count > 0 && (
         <>
           <br />
@@ -258,7 +259,7 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
   if (phase === "setup") {
     const n = Math.min(seated.length, MAX_PLAYERS);
     const extra = seated.length - n;
-    const choices: Choices = { level: v.setup.level, rounds: v.setup.rounds ?? usualRounds(n), vote: v.setup.bets, seeds: v.setup.seeds, own: v.setup.own, packs: (v.setup.packs ?? defaultPacks(lang)) as Pack[] };
+    const choices: Choices = { level: v.setup.level, rounds: v.setup.rounds ?? usualRounds(n), vote: v.setup.bets, seeds: v.setup.seeds, own: v.setup.own, packs: (v.setup.packs ?? defaultPacks(lang, tonight())) as Pack[] };
     const plan = Math.min(choices.rounds || n, n);
     const says = [levelName(say, choices.level), n >= MIN_PLAYERS && say(S.aboutMins, { r: plan, m: aboutMinutes(n, plan, true) }), choices.own && say(S.ownOn)].filter(Boolean).join(" · ");
     const w = v.writing;
@@ -285,6 +286,7 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
           <GameToy id="straightface">
             <strong className="sf-start">{say(S.startLine)}</strong>
             <span className="sf-start-more">{say(S.startLine2)}</span>
+            {!w?.mine && extra <= 0 && <InSeason packs={v.setup.packs} />}
           </GameToy>
           <Fan people={seated.slice(0, MAX_PLAYERS).map((s) => who(s.id))} />
           {extra > 0 && <p className="sf-aside">{say(choices.vote ? S.crowdOverflow : S.crowdOverflowQuiet, { k: extra })}</p>}
@@ -325,7 +327,7 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
           <p className="sf-aside">{says}</p>
           <Waiting>
             {count}
-            {n < MIN_PLAYERS ? say(S.needMore, { n: MIN_PLAYERS - n }) : say(S.waitDeal, { name: nameOf(room?.host) })}
+            {n < MIN_PLAYERS ? say(S.needMore, { n: MIN_PLAYERS - n }) : <Said t={S.waitDeal} name={nameOf(room?.host)} />}
           </Waiting>
         </>
       );
@@ -353,7 +355,7 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
       );
     } else {
       body = (
-        <WordUp word={word} readers={rowOf(v.players.filter((id) => id !== t.judgeId))} judge={judge} line={amJudge ? say(S.youJudge) : say(S.judgeSits, { name: judge.name })}>
+        <WordUp word={word} readers={rowOf(v.players.filter((id) => id !== t.judgeId))} judge={judge} line={amJudge ? say(S.youJudge) : <Said t={S.judgeSits} name={judge.name} />}>
           {aside}
         </WordUp>
       );
@@ -372,7 +374,7 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
         </Moment>
       );
       if (amJudge) row = main(say(S.judgeOpens), next);
-      else wait = <Waiting>{say(S.waitJudgeStart, { name: judge.name })}</Waiting>;
+      else wait = <Waiting><Said t={S.waitJudgeStart} name={judge.name} /></Waiting>;
     } else {
       const line = iSpeak ? say(S.explainHint) : my === idx + 1 ? say(S.youNext) : say(S.nthOf, { i: idx + 1, n: order.length });
       body = (
@@ -430,7 +432,7 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
           <p className="sf-lead">{say(S.betHint)}</p>
         </div>
       );
-    } else if (myBet) body = <Moment who={who(myBet)} as="honest" title={say(S.betDone, { name: nameOf(myBet) })} />;
+    } else if (myBet) body = <Moment who={who(myBet)} as="honest" title={<Said t={S.betDone} name={nameOf(myBet)} />} />;
     else
       body = (
         <Moment who={judge} as="judge" title={say(S.betsNow)} lead={mine?.wrote ? say(S.ownYours) : undefined}>
@@ -458,7 +460,7 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
       );
     } else {
       body = (
-        <Moment who={judge} as="judge" title={say(S.judgeDeciding, { name: judge.name })}>
+        <Moment who={judge} as="judge" title={<Said t={S.judgeDeciding} name={judge.name} />}>
           <Speakers people={rowOf(order)} at={order.length} tagged={null} backing={backing} />
           {aside}
         </Moment>
@@ -502,7 +504,7 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
           fresh={!late.current.yes}
           cardId={t.own ? null : v.cardId}
         >
-          {v.picked && <p className="sf-note">{say(S.masterPicked, { name: nameOf(f.accusedId), target: nameOf(v.picked) })}</p>}
+          {v.picked && <p className="sf-note"><Said t={S.masterPicked} name={nameOf(f.accusedId)} target={nameOf(v.picked)} /></p>}
           {backed.length > 0 && (
             <p className="sf-aside tabular">
               {audience && crowd?.mine && <strong>{say(crowd.mine === rv.honestId ? S.crowdRight : S.crowdWrong)} </strong>}
@@ -513,11 +515,11 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
       );
       const last = round >= t.roundsPlanned;
       if (v.master) {
-        wait = <Waiting>{say(S.masterPicking, { name: nameOf(v.master) })}</Waiting>;
+        wait = <Waiting><Said t={S.masterPicking} name={nameOf(v.master)} /></Waiting>;
         host = <HostButton onClick={() => g("round")}>{say(S.dontWait)}</HostButton>;
       } else {
         if (amJudge || isHost) row = main(last ? say(S.seeNight) : v.nextJudge ? say(S.nextRoundJudge, { name: nameOf(v.nextJudge) }) : say(S.nextRound), () => g("round"));
-        else wait = <Waiting>{say(S.waitNext, { name: judge.name })}</Waiting>;
+        else wait = <Waiting><Said t={S.waitNext} name={judge.name} /></Waiting>;
         if (!last)
           host = (
             <>
@@ -530,9 +532,9 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
   } else if (phase === "between" || phase === "lobby") {
     // (seldom seen: the next round is dealt as this one is done, unless somebody left just then)
     const next = who(v.nextJudge);
-    body = <Moment who={next} as="judge" title={v.nextJudge === me ? say(S.youJudgeNext) : say(S.nextRoundJudge, { name: next.name })} />;
+    body = <Moment who={next} as="judge" title={v.nextJudge === me ? say(S.youJudgeNext) : <Said t={S.nextRoundJudge} name={next.name} />} />;
     if (isHost || v.nextJudge === me) row = main(say(S.startRound, { n: round + 1 }), () => g("start"));
-    else wait = <Waiting>{say(S.waitStart, { name: next.name })}</Waiting>;
+    else wait = <Waiting><Said t={S.waitStart} name={next.name} /></Waiting>;
   } else if (phase === "finished" && t) {
     // the first place goes by score, then by who fooled a judge more often; then it is shared
     const board: NightRow[] = v.players.map((id) => ({ id, score: t.scores[id] ?? 0, place: 0 })).sort((a, b) => b.score - a.score || (v.fooled[b.id] ?? 0) - (v.fooled[a.id] ?? 0) || nameOf(a.id).localeCompare(nameOf(b.id)));
@@ -559,7 +561,7 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
         {isHost && main(say(S.playAgain), () => g("again"))}
       </>
     );
-    if (!isHost) wait = <Waiting>{say(S.waitAgain, { name: nameOf(room?.host) })}</Waiting>;
+    if (!isHost) wait = <Waiting><Said t={S.waitAgain} name={nameOf(room?.host)} /></Waiting>;
   }
 
   useFromTheTop(`${screen}-${round}`);
@@ -605,7 +607,7 @@ export default function NetStraightFace({ v, onLeave }: { v: StraightFaceView; o
           <Options
             online
             people={Math.min(seated.length, MAX_PLAYERS)}
-            value={{ level: v.setup.level, rounds: v.setup.rounds ?? usualRounds(Math.min(seated.length, MAX_PLAYERS)), vote: v.setup.bets, seeds: v.setup.seeds, own: v.setup.own, packs: (v.setup.packs ?? defaultPacks(lang)) as Pack[] }}
+            value={{ level: v.setup.level, rounds: v.setup.rounds ?? usualRounds(Math.min(seated.length, MAX_PLAYERS)), vote: v.setup.bets, seeds: v.setup.seeds, own: v.setup.own, packs: (v.setup.packs ?? defaultPacks(lang, tonight())) as Pack[] }}
             onChange={({ vote, ...c }) => {
               sfx.tap();
               g("config", vote === undefined ? c : { ...c, bets: vote });

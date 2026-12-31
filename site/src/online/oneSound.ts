@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
-import { hush } from "../lib/audio/core";
 import type { RoomView } from "../shared/protocol";
+import { quieten } from "./aloud";
 import { isTv } from "./onTv";
 
 /**
@@ -19,7 +19,7 @@ export function pickSound(on: boolean | null) {
   if (pick === on) return;
   pick = on;
   // (in the tap itself: an iPhone starts its sound nowhere else)
-  if (on) hush(false);
+  if (on) quieten(false);
   fns.forEach((f) => f());
 }
 const hear = (f: () => void) => {
@@ -59,6 +59,11 @@ export function useQuietDoor(waits: boolean) {
   }, [waits]);
 }
 
+/** The table's page is here: from now on it says when the music waits (`useQuietDoor` has had its turn by then). */
+export function useDoor() {
+  useEffect(() => void import("../lib/music").then((m) => window.setTimeout(m.openDoor)), []);
+}
+
 /** Keeps a phone at a table quiet while the big screen has the sound, and says whether it does. */
 export function useOneSound(room: RoomView | null, me: string): boolean {
   const picked = usePicked();
@@ -73,7 +78,7 @@ export function useOneSound(room: RoomView | null, me: string): boolean {
   }, [now, here]);
   const quiet = now || (held && !here);
   // (before anything on this screen makes its first sound: what plays starts after this)
-  useLayoutEffect(() => hush(quiet), [quiet]);
+  useLayoutEffect(() => quieten(quiet), [quiet]);
   // (no big screen any more: its button starts over the next time)
   useEffect(() => {
     if (!here) pickSound(null);
@@ -82,7 +87,7 @@ export function useOneSound(room: RoomView | null, me: string): boolean {
   useLayoutEffect(
     () => () => {
       pickSound(null);
-      hush(false);
+      quieten(false);
     },
     [],
   );

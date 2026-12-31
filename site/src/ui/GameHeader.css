@@ -33,6 +33,13 @@
     font-size: var(--text-md);
   }
 }
+/* (and one that is still too long with the house alone beside it: useTight.ts) */
+.ui-game-header[data-tight="small"] h1 {
+  font-size: var(--text-md);
+}
+.ui-game-header[data-tight="smaller"] h1 {
+  font-size: var(--text-sm);
+}
 .ui-game-header h1 span,
 .ui-game-header h1 small {
   overflow: hidden;

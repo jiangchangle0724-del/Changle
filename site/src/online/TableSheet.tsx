@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Sheet } from "../components/Sheet";
 import type { T } from "../i18n";
 import { setSoundEnabled } from "../lib/sound";
-import { MAX_SEATS, type SeatView } from "../shared/protocol";
+import { ONLINE_GAMES, seatsAt, type SeatView } from "../shared/protocol";
 import { useStore } from "../store";
 import { Art } from "../ui/Art";
 import { LangSwitch } from "../ui/LangSwitch";
@@ -49,7 +49,7 @@ export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress
               </li>
             );
           })}
-          {room.seats.length < MAX_SEATS && (
+          {room.seats.length < seatsAt(room.game?.id ?? ONLINE_GAMES[room.front]) && (
             <li>
               <button
                 type="button"

@@ -143,7 +143,7 @@ const HEAD = 24;
 /**
  * The month as a calendar: each day that has come as deep as what went out on it, today ringed, the days to come
  * empty; and under it, every day's running totals in a table. `current` and `previous` as for `MonthLine`.
- `ended`: a month gone by, told whole (Review.tsx): no day of it is today.
+ `ended`: a month gone by, told whole (Review.tsx), or one the statements stop in: no day of it is today.
  */
 export function Rhythm({ current, previous, month, currency, ended = false }: { current: readonly number[]; previous: readonly number[]; month: string; currency: string; ended?: boolean }) {
   const days = daysIn(month);

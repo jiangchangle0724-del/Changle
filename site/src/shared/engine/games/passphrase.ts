@@ -284,7 +284,8 @@ export const passphrase: GameDef<S> = {
         const trouble = troubleWith(word, b);
         if (trouble?.sure) return;
         const was = mark(b);
-        if (call(b, word, Number(g.n), trouble)) {
+        const aim = Array.isArray(g.aim) ? g.aim.slice(0, b.words.length).map(Number) : [];
+        if (call(b, word, Number(g.n), trouble, aim)) {
           onward(s, was, api);
           api.fx("called");
         }
@@ -397,7 +398,8 @@ export const passphrase: GameDef<S> = {
       team: b?.team ?? "red",
       left: b?.left ?? 0,
       waiting: b ? { red: waiting(b, "red"), blue: waiting(b, "blue") } : { red: 0, blue: 0 },
-      turns: b?.turns ?? [],
+      // (what a captain had in mind stays here until it can't help anybody)
+      turns: over ? b.turns : (b?.turns ?? []).map(({ aim: _, ...c }) => c),
       winner: b?.winner ?? null,
       why: b?.why ?? null,
       votes: { ...s.votes },

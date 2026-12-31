@@ -378,6 +378,9 @@ OIDC token, which the Worker checks against GitHub's public keys (`tools/events/
   (`site/src/party/passphrase/Passphrase.tsx`) and the rooms server (`site/src/shared/engine/games/passphrase.ts`).
   Who is behind which word leaves the server for the two captains' phones only, never for the others or the
   big screen (`tests/passphrase.test.ts` and `scripts/passphrase_check.cjs`, which reads what each phone receives).
+  With one phone the captains scan a code and have the key on theirs: all of it is in that link
+  (`party/passphrase/keycode.ts`, no server; new words go at the end of a list). While a game goes on it is one page and the
+  cards never move (`--rest` in `board.css`; `tests/visual/passphrase.spec.ts` measures it).
   It was 暗号上菜 · Order Up for some hours on 2026-12-24; `/g/order-up` goes to it (`public/_redirects`).
 
 * 端稳了 · Don't Spill (brief `docs/briefs/spill.md`): every phone is a bowl of soup, judged on that phone
@@ -405,6 +408,14 @@ OIDC token, which the Worker checks against GitHub's public keys (`tools/events/
   The water on its screen is a small fluid (`flow.ts`) in the phone's own axes: it runs to whichever side is lowest.
   The big screen and everybody else's phone draw the same glass from what it says (`far.ts`, `FarGlass.tsx`).
   `scripts/topoff_check.cjs` plays a whole relay with four phones, made-up sensors and a big screen.
+
+* 趁热打铁 · Strike While Hot (brief `docs/briefs/strike.md`): up to eight a side, a phone each. Every phone works the
+  whole table out for itself, to the same bit (`site/src/party/strike/sim.ts`), so your own shot leaves at once; only
+  hands travel, straight from phone to phone where it can be (`net.ts`, `link.ts`), else through the rooms server
+  (`strikeWire`). One phone hands the hands round, and the table names another when it goes
+  (`site/src/shared/engine/games/strike.ts`). After a change to the rules, the physics or the messages count up
+  `WIRE_VERSION` (`site/src/shared/strike/wire.ts`): pages opened before it load afresh. `scripts/strike_check.cjs`
+  plays a whole evening with real pages and a big screen, `scripts/strike_relay.ts` with sixteen phones and no page.
 
 * 憋住别笑 · Don't Crack (brief `docs/briefs/crack.md`): the front camera is the judge of a try-not-to-laugh game. A
   face model runs on the phone (`site/src/party/crack/cam.ts`; its engine is shared with 木头人蹦迪,

@@ -10,7 +10,7 @@ export const kindFor = (g: GameMeta, family: boolean): GameMeta["category"] => (
 export const fits = (g: GameMeta, n: number) => n >= (g.solo?.min ?? g.minPlayers) && n <= g.maxPlayers;
 
 /** Easy to start, fun at any size: what the table serves first. */
-const STARTERS: GameId[] = ["truth", "undercover", "king", "superlatives", "prompts", "draw", "rogue", "postit", "wheel", "dice", "tune", "drama", "passphrase", "saynext", "punchline", "limbo", "freeze", "spill", "topoff", "shot", "crack", "euchre", "trip"];
+const STARTERS: GameId[] = ["truth", "undercover", "king", "superlatives", "prompts", "draw", "rogue", "postit", "wheel", "dice", "tune", "drama", "strike", "passphrase", "saynext", "punchline", "limbo", "freeze", "spill", "topoff", "shot", "crack", "euchre", "trip"];
 
 /** Every game on the board, the ones that suit this many people first, what was played last further round. */
 export function menu(board: GameMeta[], n: number, played: GameId[]): GameMeta[] {
@@ -29,7 +29,7 @@ const kind = (g: GameMeta) => (g.category === "online" ? "brain" : g.category);
  * have just had, while there are others; and of different kinds, another kind than the last one first.
  */
 export function nextUp(after: GameId, n: number, played: GameId[], family: boolean, many = 3): GameMeta[] {
-  const can = menu(onTheTable(family), n, played).filter((g) => g.id !== after && fits(g, n) && !g.speaker && !g.stage);
+  const can = menu(onTheTable(family), n, played).filter((g) => g.id !== after && fits(g, n) && n <= (g.solo?.max ?? n) && !g.speaker && !g.stage);
   const fresh = can.filter((g) => !played.includes(g.id));
   const left = fresh.length >= many ? fresh : can;
   const kinds = [kind(GAME_BY_ID[after])];

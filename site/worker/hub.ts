@@ -111,6 +111,8 @@ const REVERT_WITHIN = 30 * 86_400_000;
 export const DRAWS_PER_MONTH = 20;
 const DRAWS_PER_IP = 40;
 const DRAWS_PER_DAY = 400;
+/** 趁热打铁's messages through the server in a day, all tables together (wireMeter): well under half of what the site has. */
+const WIRES_DAY = 800_000;
 /** Signed in stays signed in: a session lasts five years past the last time it was used. */
 const SESSION_TTL = 5 * 365 * 86400_000;
 const GENDERS = ["female", "male", "nonbinary", "private"];
@@ -1359,6 +1361,18 @@ export class Hub extends DurableObject<HubEnv> {
     );
     const r = this.one(`SELECT n FROM months WHERE k = 'lyria' AND month = ?`, month);
     return { used: Number(r?.n ?? 0), cap };
+  }
+
+  /** 趁热打铁's messages through the server today, all tables together: may there be more? (Room.mayPass) */
+  async wireMeter(add: number): Promise<boolean> {
+    const day = new Date().toISOString().slice(0, 10);
+    const n = Math.max(0, Math.min(100_000, Math.round(Number(add) || 0)));
+    this.sql.exec(
+      `INSERT INTO months (k, month, n, done) VALUES ('wires', ?, ?, 0) ON CONFLICT(k) DO UPDATE SET n = CASE WHEN month = excluded.month THEN n + excluded.n ELSE excluded.n END, month = excluded.month`,
+      day,
+      n,
+    );
+    return Number(this.one(`SELECT n FROM months WHERE k = 'wires' AND month = ?`, day)?.n ?? 0) < WIRES_DAY;
   }
 
   /** A table says who is at it (only when that changed). An empty table drops off the list. */

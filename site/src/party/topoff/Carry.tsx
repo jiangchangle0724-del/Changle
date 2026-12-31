@@ -32,7 +32,7 @@ export type News = { at: [number, number, number]; left: number; home?: boolean 
  * outside: the one phone sets it as soon as it lies still, a table once both do. `sound`: the game is heard from here;
  * `ear`: what only they need, which it says to them with a big screen at the table as well.
  */
-export function Carry({ ear, zh, glass, side, team, name, limit, goAt, onSettle, onNews, onEnd, onAway, onQuit, sound }: { zh: boolean; glass: Glass; side: Side; /** there are two teams */ team: boolean; name?: string; limit: number; goAt: number; onSettle: (on: boolean) => void; onNews?: (x: News) => void; onEnd: (t: { end: End; ml: number; ms: number }) => void; /** the page went away in the middle, or came back */ onAway: (on: boolean) => void; /** not this time */ onQuit: () => void; sound: boolean; ear: boolean }) {
+export function Carry({ ear, zh, glass, side, team, name, limit, goAt, run, onSettle, onNews, onEnd, onAway, onQuit, sound }: { zh: boolean; glass: Glass; side: Side; /** there are two teams */ team: boolean; name?: string; limit: number; goAt: number; /** what to do once it stands, when it isn't this game's own walk to the table (真心话大冒险's dares, games/guest/TopoffBit.tsx) */ run?: string; onSettle: (on: boolean) => void; onNews?: (x: News) => void; onEnd: (t: { end: End; ml: number; ms: number }) => void; /** the page went away in the middle, or came back */ onAway: (on: boolean) => void; /** not this time */ onQuit: () => void; sound: boolean; ear: boolean }) {
   const cup = useRef<Cup>(null as unknown as Cup);
   cup.current ??= new Cup();
   const feels = useSensorStatus() === "on";
@@ -236,7 +236,7 @@ export function Carry({ ear, zh, glass, side, team, name, limit, goAt, onSettle,
       : stage === "run"
         ? warned
           ? zh ? "别碰屏幕！再碰就算扶" : "Off the screen! Once more counts as holding"
-          : zh ? "走到终点，手先碰桌子" : "Get there. Touch the table first"
+          : (run ?? (zh ? "走到终点，手先碰桌子" : "Get there. Touch the table first"))
         : stage === "pour"
           ? zh ? "往桶里一斜" : "Tip it over the tub"
           : stage === "tell"

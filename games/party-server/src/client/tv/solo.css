@@ -430,12 +430,13 @@ html:not(.is-here) .solo-phone {
     font-size: 14px;
   }
   .solo .next .pic {
-    flex: 0 0 42px;
+    flex: 0 0 clamp(30px, 10.5vw, 42px);
   }
   .solo .next-name {
-    font-size: 15px;
+    font-size: clamp(13px, 4.1vw, 15px);
     line-height: 1.25;
     white-space: normal;
+    text-wrap: balance;
   }
   .solo .next-beats {
     flex: 0 0 22px;

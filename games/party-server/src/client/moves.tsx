@@ -166,7 +166,7 @@ function Room() {
           return (
             <button key={id ?? "library"} type="button" class={`room-song${id === song ? " is-on" : ""}`} aria-pressed={id === song} style={{ "--a": c.a, "--b": c.b, "--n": c.neon } as JSX.CSSProperties} onClick={() => ((song = id), choose(moveById(id ? songMoves(songById(id)!)[0]! : STEP_SHELVES[0]!.moves[0]!)!))}>
               <img src={cover(id ?? "square-easy")} alt="" width="480" height="600" loading="lazy" />
-              <span>{id ? songTitle(songById(id)!) : tr("真舞步", "Real steps")}</span>
+              <span><b>{id ? songTitle(songById(id)!) : tr("真舞步", "Real steps")}</b></span>
             </button>
           );
         })}

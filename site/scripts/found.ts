@@ -473,6 +473,32 @@ const WORDS: Partial<Record<GameId, Found>> = {
     like: ["hangon", "passphrase", "prompts"],
   },
 
+  strike: {
+    zh: {
+      title: "趁热打铁：打弹珠对战，最多 8 对 8，一部手机也能玩",
+      about: "两座炉子，一条石道。按住屏幕打出烧红的铁珠，把铁饼撞进对面的炉子。五种玩法，一个人、两个人、{max} 个人都能开，扫码就进，不用下载，免费。",
+      steps: ["按住屏幕就发射，手指到哪就打到哪。也可以左右倾斜手机来瞄准。", "珠子打空了就松手，从火里舀。等它烧白了再舀，打出去又快又重。", "把圆的「天」和方的「地」撞进对面的炉子，先进够的赢。", "人多就开一桌：每人用自己的手机扫码进来，分两边站，最多 8 对 8，空着的炉口由铺子里的人补上。"],
+      asks: [
+        ["一个人能玩吗？", "能。对手有三个：学徒、师傅、宗师。也能带着一队徒弟打 8 对 8。"],
+        ["两个人只有一部手机呢？", "把手机平放在桌上，一人一头，按住自己那半边就打。"],
+        ["五种玩法有什么不一样？", "抢天地是把铁饼撞进对面；推磨是两边对着推一块大磨盘；点灯是珠子碰到的灯归你，一分钟后灯多的赢；打年兽和五行是两边联手。"],
+        ["大家不在一起能玩吗？", "能。手机和手机直接连，自己打的珠子马上就出去，不用等别人。连不上的那台走服务器，稍微慢一点。"],
+      ],
+    },
+    en: {
+      title: "Strike While Hot: a marble battle for up to 8 v 8",
+      about: "Two forges and a stone lane. Fire red-hot beads and knock the iron into the other fire. Five ways to play, alone or up to {max} people, free, no app.",
+      steps: ["Hold the screen to fire. The beads go where your finger is, or tilt the phone to aim.", "Out of beads? Let go to scoop more out of the fire. Wait until they glow white: they fly faster and hit harder.", "Knock Heaven, the round one, and Earth, the square one, into the other forge. First to enough goals wins.", "With a crowd, open a table: everyone scans in on their own phone and picks an end, up to 8 v 8. The house plays the spouts nobody stands at."],
+      asks: [
+        ["Can I play alone?", "Yes, against an apprentice, a smith or a master. Or lead a crew of them in an 8 v 8."],
+        ["Two people and one phone?", "Lay it flat on the table, one of you at each end. Hold your own half to fire."],
+        ["What are the five ways to play?", "Duel is iron into the other fire. Mill is one big stone pushed from both ends. In Lamps every lantern you hit is yours, most after a minute wins. In Nian and Five both ends work together."],
+        ["Can we play from different homes?", "Yes. The phones talk straight to each other, and your own beads leave at once without waiting for anyone. A phone that can't be reached goes through the server, a touch slower."],
+      ],
+    },
+    like: ["hangon", "spill", "crack"],
+  },
+
   topoff: {
     zh: {
       title: "顶住了：手机当水杯顶在头上的接力游戏",
@@ -494,7 +520,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
         ["Does every step spill it?", "No. Footsteps don't count, and however the phone lay when it settled is level. Lean well away from that and it runs. The small glass is the easiest."],
       ],
     },
-    like: ["spill", "limbo", "shot"],
+    like: ["spill", "strike", "shot"],
   },
 
   crack: {
@@ -552,7 +578,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["分红蓝两队，每队一个队长。桌上 25 张词卡，排成五行五列。", "只有队长看得到底牌。他说一个词加一个数字：「海边，3」就是有 3 个词跟海边有关。", "队员商量着翻牌。翻到自己人接着翻，翻到平民或对方的特工就换对方。", "先找齐自己特工的队赢。谁翻到刺客，那队当场输。"],
       asks: [
         ["几个人最好玩？", "6 到 8 个人，分两队。2 个人可以合作；3 个人可以合作，也可以两个队长对决，中间那个人两边都帮。"],
-        ["要几部手机？", "一部就够：手机放桌子中间，队长按住才看得到底牌，松手就盖回去。各用各的手机更省事，底牌只在两个队长的手机上。"],
+        ["要几部手机？", "一部就能玩：手机放桌子中间，两个队长扫一下码，底牌就在他们自己的手机上，队长想暗号的时候谁都不用转头。不扫也行，队长按住这一部看，松手就盖回去。人人都拿手机的话，词卡在每个人手里，还能投到电视上。"],
         ["能用英文词玩吗？", "能。开局选中文、英文，或者中英混合：每张卡一种语言，两种各一半。界面是什么语言都行。"],
         ["暗号有什么规矩？", "只能是一个词，按意思来。中文不能有桌上词里的字，也不能用谐音；英文不能是桌上词的变形。手机会当场提醒，拿不准的由对方队长说了算。"],
       ],
@@ -563,7 +589,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["A red team and a blue, a captain each, and twenty-five word cards on the table.", 'Only the captains see the key. One word and one number: "Beach, 3" means three of your agents have to do with the beach.', "The team talks it over and turns cards. Your own agent: go on. A civilian or one of theirs: the turn goes over.", "The first team to find all its agents wins. Turn over the assassin and you lose on the spot."],
       asks: [
         ["How many people is best?", "Six to eight, in two teams. Two can play together; three can too, or be two captains with one agent guessing for both."],
-        ["Do we need a phone each?", "One is enough. It lies on the table, and the captain holds a button to see the key. With a phone each, the key is only ever on the two captains' phones."],
+        ["Do we need a phone each?", "One is enough. It lies on the table, and the two captains scan a code to get the key on their own phones, so nobody has to look away while they think. Or they hold a button on that one phone to see it. With a phone each, everyone has the cards in hand, and they can go on a TV too."],
         ["Can we play in two languages?", "Yes: English cards, Chinese cards, or half and half. The buttons stay in each phone's own language."],
         ["What counts as a clue?", "One word, by its meaning. No form of a word on the table and no compound with one inside. The phone checks as you type, and close calls go to the other captain."],
       ],
@@ -697,20 +723,22 @@ const WORDS: Partial<Record<GameId, Found>> = {
   hide: {
     zh: {
       title: "藏在人群里：混进电脑路人，认出真人",
-      about: "每人用自己的手机控制人群里的一个人，走得像电脑带的路人，别人就认不出你；认出对手就出拳。八个人打五关，人不够电脑来补，电视上看全场。一个人能闯 32 关。免费。",
+      about: "每人用自己的手机控制人群里的一个人，走得像电脑带的路人，别人就认不出你；认出对手就出拳。{min} 到 {max} 人都能玩，人不够电脑来补，电视上看全场。一个人能闯 32 关。免费。",
       steps: ["每人用自己的手机，控制人群里的一个人。", "走得像路人，别让人看出哪个是你。", "认出对手就出拳。打到路人，你会愣一下。", "淘汰挑战赛打 5 关，每关换一种玩法：混战、烫手团子、抢皇冠、木头人。"],
       asks: [
         ["一个人能玩吗？", "能，一台手机闯 32 关，越往后越难。"],
+        ["人很多能一起玩吗？", "能，最多 15 个人。先一起走一关木头人，前 8 名过关；出局的人混在路人里当捣蛋鬼，骗到最多拳的还能复活。"],
         ["每天有新的吗？", "有。「今日一关」每天换一个，所有人都一样，过了可以把时间发给朋友，看谁更快。"],
         ["看电视会不会看出谁是真人？", "不会。电视上看得到整个人群，不标出谁是真人。"],
       ],
     },
     en: {
       title: "Hide in the Crowd: blend in, spot the real players",
-      about: "Steer one person in a crowd of computer-run passers-by. Blend in, spot a rival, punch. Up to eight on their own phones, or 32 levels alone. Free, no app.",
+      about: "Steer one person in a crowd of computer-run passers-by. Blend in, spot a rival, punch. {min} to {max} on their own phones, or 32 levels alone. Free, no app.",
       steps: ["Everyone steers one person in the crowd from their own phone.", "Walk like a passer-by, so nobody can tell which one is you.", "Spot a rival and punch. Hit a passer-by and you're stunned.", "The Gauntlet has five stages, each a different game: a brawl, a hot dumpling, a crown to grab, statues."],
       asks: [
         ["Can I play alone?", "Yes. On one phone there are 32 levels, harder as you go."],
+        ["Can a big group play?", "Up to 15. Everyone walks Statues first and eight go on; whoever's out tricks them from the crowd, and the best trickster comes back."],
         ["Is there something new every day?", "Yes. Today's level changes every day and is the same for everyone. Send a friend your time to beat."],
         ["Does the TV give people away?", "No. It shows the whole crowd, and never marks who's human."],
       ],
@@ -759,7 +787,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
         ["Is it always co-op?", "No. Before you start you can pick Race, where the first to the top wins, or Last one hanging, with no second chances."],
       ],
     },
-    like: ["hide", "trip", "dance"],
+    like: ["strike", "hide", "dance"],
   },
 };
 

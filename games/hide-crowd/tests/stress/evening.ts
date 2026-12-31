@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { ARENAS, MAX_PLAYERS, MATCH_MS, OVERTIME_MS, MATCH_PLACES, READY_MS, SIMULATION_STEP_MS as step, knockoutPath } from "../../src/engine";
+import { ARENAS, FIELD, MAX_PLAYERS, MATCH_MS, OVERTIME_MS, MATCH_PLACES, READY_MS, SIMULATION_STEP_MS as step, knockoutPath } from "../../src/engine";
 import { Room, KNOCKOUT_FROM } from "../../src/room/room";
 import type { RoomView, ClientMsg } from "../../src/room/protocol";
 import { checkWire, crowd, events, Ledger } from "./checks";
@@ -20,7 +20,8 @@ const phone = (i: number) => "player-" + i;
 
 export function evening(seed: number, restore: boolean, expected?: string[]) {
   const pick = random(seed);
-  const count = 2 + pick(7);
+  // (one table in three is more than a round takes: they take turns)
+  const count = seed % 3 === 1 ? FIELD + 1 + pick(MAX_PLAYERS - FIELD) : 2 + pick(7);
   const screens = pick(3);
   // Some tables play the production clock with sleep gaps, others exercise every step
   // of short rounds with two rivals initially facing each other.
@@ -30,6 +31,7 @@ export function evening(seed: number, restore: boolean, expected?: string[]) {
   const phones = Array.from({ length: count }, (_, i) => phone(i));
   const tvs = Array.from({ length: screens }, (_, i) => "screen-" + i);
   const host = phones[0];
+  const places = count > FIELD ? ARENAS.length : MATCH_PLACES;
   const saves = [2 + pick(8), 50 + pick(12)];
   const trace: string[] = [];
   let tick = 0, now = 0, floor = 0, highest = 0;
@@ -53,9 +55,19 @@ export function evening(seed: number, restore: boolean, expected?: string[]) {
       assert(p.score >= (previous.get(id) ?? 0));
       if (!p.online || eliminated.has(id)) assert.equal(p.score, previous.get(id) ?? 0);
       previous.set(id, p.score);
-      if (v.match) assert.equal(p.total, (totals.get(id) ?? 0) + (v.phase === "over" ? p.score : 0));
+      if (v.match) assert.equal(p.total, (totals.get(id) ?? 0) + (v.phase === "over" ? p.score + (p.trickster ?? 0) : 0));
       if (eliminated.has(id)) assert.equal(p.out, eliminated.get(id));
     });
+  }
+
+  // With more people than a round takes, eight hunt and everyone else is a trickster: nobody just watches.
+  function parts(v: RoomView) {
+    const here = v.players.filter((p) => p.inRound || p.trickster !== undefined).length;
+    const hunting = v.players.filter((p) => p.inRound).length;
+    assert(hunting <= FIELD && here - hunting <= MAX_PLAYERS - hunting);
+    if (!v.knockout && here > FIELD) assert.equal(hunting, FIELD);
+    if (here < v.players.length) return;
+    if (v.players.length > FIELD) assert.equal(here - hunting, v.players.length - hunting);
   }
 
   // An expired clock must not strand the table, even on the first tick after sleep.
@@ -92,6 +104,7 @@ export function evening(seed: number, restore: boolean, expected?: string[]) {
       if (!v.game) continue;
       clock(v);
       standings(v);
+      parts(v);
       crowd(room, v, common.game!, id, ledger);
       highest = Math.max(highest, events(room, v, id, floor));
     }
@@ -154,7 +167,7 @@ export function evening(seed: number, restore: boolean, expected?: string[]) {
     } else if (v.match) {
       const m = v.result!.match!;
       assert.equal(m.index, stage);
-      assert.equal(m.done, stage === MATCH_PLACES);
+      assert.equal(m.done, stage === places);
       for (const [i, p] of v.players.entries()) totals.set(phones[i], p.total!);
       const top = Math.max(...totals.values());
       const leaders = v.players.filter(p => p.total === top);
@@ -267,8 +280,8 @@ export function evening(seed: number, restore: boolean, expected?: string[]) {
     for (const id of phones) send(id, { t: "vote", arena: ARENAS[pick(ARENAS.length)] });
     send(host, { t: "match", on: true });
     send(host, { t: "penalties", on: !penalties });
-    const path = count >= KNOCKOUT_FROM ? knockoutPath(count) : [];
-    const rounds = path.length ? path.length - 1 : MATCH_PLACES;
+    const path = count >= KNOCKOUT_FROM && count <= FIELD ? knockoutPath(count) : [];
+    const rounds = path.length ? path.length - 1 : places;
     for (let stage = 1; stage <= rounds; stage++) play(stage, path);
     assert(tick >= saves[1]);
     for (let i = count; i < MAX_PLAYERS; i++) join(phone(i));

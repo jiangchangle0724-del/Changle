@@ -21,6 +21,11 @@ export const REPLAY_AFTER_MS = 1_400;
 export const REPLAY_PACE = 0.5;
 /** a beat on the last frame before the replay gives way to the results */
 export const REPLAY_HOLD_MS = 700;
+/** between two stages of 淘汰挑战赛, whose next one starts by itself: only this much of it before the blow, and after */
+export const BRIEF_BEFORE_MS = 1_300;
+export const BRIEF_AFTER_MS = 800;
+/** how long one lasts at the most, there */
+export const BRIEF_REPLAY_MS = (BRIEF_BEFORE_MS + BRIEF_AFTER_MS) / REPLAY_PACE + REPLAY_HOLD_MS;
 
 /** what makes the best moment: the bigger the call, the better (a punch a trickster drew is a laugh) */
 const RANK: Record<TagCall | "fooled", number> = {
@@ -234,6 +239,12 @@ export interface Playing {
   hit: number;
   clip: Clip;
 }
+
+/** The part of a clip right round its blow. */
+export const brief = (clip: Clip): Clip => {
+  const frames = clip.frames.filter((frame) => frame.at >= clip.hitAt - BRIEF_BEFORE_MS && frame.at <= clip.hitAt + BRIEF_AFTER_MS);
+  return frames.length < 4 ? clip : { ...clip, frames };
+};
 
 /**
  * Plays `clip` once `go` (the round over and its last blow landed). Null before and after; `done` once

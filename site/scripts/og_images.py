@@ -21,6 +21,7 @@ OWN = {
     'kings-game',  # scripts/art/king_how.py
     'hang-on',  # games/hang-on/scripts/pictures.mjs
     'in-all-seriousness',  # scripts/art/serious_how.py
+    'strike-while-hot',  # scripts/strike_shots.py
 }
 
 

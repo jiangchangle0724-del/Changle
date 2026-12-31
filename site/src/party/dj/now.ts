@@ -44,14 +44,16 @@ export const clockOf = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${Stri
 export function usePlace(v: DjView, now: () => number, every = 500): { at: number; len: number | null } | null {
   const song = v.deck.song;
   const [, tick] = useState(0);
-  const on = !!song && !song.out && !v.deck.paused;
+  // (the TV waits for a tap before it plays: nothing moves yet, and the clock ran on under a black screen, Dec 26)
+  const waits = v.deck.tap && !v.deck.paused;
+  const on = !!song && !song.out && !v.deck.paused && !waits;
   useEffect(() => {
     if (!on) return;
     const id = window.setInterval(() => tick((n) => n + 1), every);
     return () => window.clearInterval(id);
   }, [on, every]);
   // (one on YouTube itself, out.ts: it doesn't say)
-  if (!song || song.out) return null;
+  if (!song || song.out || waits) return null;
   const at = Math.max(0, ((v.deck.paused || now()) - song.at) / 1000);
   return { at: song.len ? Math.min(at, song.len) : at, len: song.len ?? null };
 }
@@ -60,10 +62,11 @@ export function usePlace(v: DjView, now: () => number, every = 500): { at: numbe
 export function useBar(el: RefObject<HTMLElement | null>, v: DjView, now: () => number) {
   const song = v.deck.song;
   const held = v.deck.paused;
+  const waits = v.deck.tap && !held;
   useEffect(() => {
     const x = el.current;
     if (!x) return;
-    if (!song?.len) {
+    if (!song?.len || waits) {
       x.style.transform = "scaleX(0)";
       return;
     }
@@ -76,5 +79,5 @@ export function useBar(el: RefObject<HTMLElement | null>, v: DjView, now: () => 
     const id = window.setInterval(step, 500);
     return () => window.clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [song?.id, song?.at, song?.len, held]);
+  }, [song?.id, song?.at, song?.len, held, waits]);
 }

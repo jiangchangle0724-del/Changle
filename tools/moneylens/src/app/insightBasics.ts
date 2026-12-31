@@ -1,13 +1,8 @@
-import { summarize, type Entry } from "../core/analytics";
-import { addDays, addMonths, monthOf, type Day } from "../core/dates";
-import type { Store } from "../vault/sync";
-import { txns } from "./ledger";
-import { onceFor } from "./once";
-import { inOne } from "./onemoney";
-import { overviewData } from "./overview";
-import { allKnown, reachOf, wholeBy } from "./reach";
+import type { Entry } from "../core/analytics";
+import { monthOf, type Day } from "../core/dates";
+import type { overviewData } from "./overview";
 
-export const MIN_LINES = 20, USUAL_MONTHS = 3;
+export const MIN_LINES = 20;
 
 type ClassifiedMonth = ReturnType<typeof overviewData>;
 export function wholeMove(entry: Entry, kindOf: ClassifiedMonth["kindOf"]): boolean {
@@ -28,43 +23,4 @@ export function hasActivity(data: ClassifiedMonth, today: Day, excluded: Set<str
     counts.set(e.currency, count);
   }
   return false;
-}
-
-/** Shared three-month average: refunds and moves retain summarize's meaning. */
-export function usualAmount(sum: number): number { return Math.round(sum / USUAL_MONTHS); }
-export type Usual = { category: string; currency: string; amount: number };
-/** The three complete calendar months before this one, including months with no lines. */
-export const usualOf = (book: Store, today: Day): Usual[] => {
-  const store = inOne(book);
-  return onceFor(store, `usual ${today}`, () => averages(store, today));
-};
-
-/**
- * The month they are the three before: this one, or an earlier one while a statement with something of the month before
- * it is not in yet. Only where the records go back that far: until then, a month that is partly in is better than none.
- */
-function countedFrom(store: Store, today: Day): Day {
-  const now = `${monthOf(today)}-01`, known = allKnown(reachOf(store, today), today), held = new Set(txns(store).map((t) => monthOf(t.posted)));
-  let first = now;
-  while (!wholeBy(monthOf(addDays(first, -1)), known)) first = addMonths(first, -1);
-  return Array.from({ length: USUAL_MONTHS }, (_, i) => monthOf(addMonths(first, -i - 1))).every((m) => held.has(m)) ? first : now;
-}
-
-function averages(store: Store, today: Day): Usual[] {
-  const first = countedFrom(store, today);
-  const { entries, kindOf } = overviewData(store, { from: addMonths(first, -USUAL_MONTHS), to: addDays(first, -1), asOf: today });
-  const whole = summarize(entries, kindOf);
-  // (more refunds than spending, or a unit that rounds to nothing: no usual then, as no budget can be that amount)
-  return Object.entries(whole).flatMap(([currency, totals]) => Object.entries(totals.byCategory)
-    .filter(([category]) => kindOf(category) === "expense")
-    .map(([category, sum]) => ({ category, currency, amount: usualAmount(sum) }))
-    .filter((usual) => usual.amount > 0));
-}
-
-/** Whether each of those three months has any line in a currency: an average over a month not imported yet says too little. */
-export function usualKnown(book: Store, today: Day, currency: string): boolean {
-  const store = inOne(book);
-  const first = countedFrom(store, today);
-  const { entries } = overviewData(store, { from: addMonths(first, -USUAL_MONTHS), to: addDays(first, -1), asOf: today });
-  return new Set(entries.filter((e) => e.currency === currency).map((e) => monthOf(e.posted))).size === USUAL_MONTHS;
 }

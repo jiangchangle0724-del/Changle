@@ -19,6 +19,8 @@ const SAME_HELD_S = 2.5;
 /** The video this far from where the room has it: the room's told, at most this often. */
 const APART_MS = 600;
 const PLACE_GAP_MS = 3000;
+/** On an iPhone or iPad: how often it's looked at whether a finger has been on the video. */
+const TOUCH_LOOK_MS = 120;
 /** The room still has a song on this long after it ended here: said again. */
 const OVER_AGAIN_MS = 4000;
 /** what the DJ gave way to, for a song on YouTube itself (out.ts): no video of this player's */
@@ -220,18 +222,31 @@ export function TubePlayer({
   // a click on the video goes to YouTube's page inside it, and the keys would too from then on (F, M, a
   // remote's OK): this page has them back, and hears of the hand on the mouse (its buttons come up)
   useEffect(() => {
-    const out = () =>
-      window.setTimeout(() => {
-        const at = document.activeElement;
-        if (!(at instanceof HTMLIFrameElement) || !slot.current?.contains(at)) return;
+    const video = () => {
+      const at = document.activeElement;
+      return at instanceof HTMLIFrameElement && slot.current?.contains(at) ? at : null;
+    };
+    // (it stayed in there though asked back: one finger, not a new one at every look)
+    let kept = false;
+    const look = () => {
+      const at = video();
+      if (at && !kept) {
         // (a click on it: a stop right now is theirs, tube.ts)
         tube.current?.touched();
         at.blur();
         window.focus();
         window.dispatchEvent(new PointerEvent("pointermove"));
-      }, 0);
+      }
+      kept = !!at && !!video();
+    };
+    const out = () => window.setTimeout(look, 0);
     window.addEventListener("blur", out);
-    return () => window.removeEventListener("blur", out);
+    // (a page nobody has touched hasn't the focus on an iPhone or iPad: a finger in there blurs nothing, Dec 26. Looked at instead)
+    const id = appleTouch() ? window.setInterval(look, TOUCH_LOOK_MS) : 0;
+    return () => {
+      window.removeEventListener("blur", out);
+      window.clearInterval(id);
+    };
   }, []);
 
   // YouTube's player loads as soon as a song from YouTube is asked for, not on its drop
@@ -291,7 +306,7 @@ export function TubePlayer({
     const w = was.current;
     was.current = tubeSong ? { id: tubeSong.id, at: tubeSong.at, paused: held } : null;
     if (!tubeSong || !w || w.id !== tubeSong.id || w.at === tubeSong.at) return;
-    tube.current?.goTo(tubeSong.yt, ((d.paused || now()) - tubeSong.at) / 1000, w.paused === held ? SAME_S : SAME_HELD_S);
+    tube.current?.goTo(tubeSong.yt, ((d.paused || now()) - tubeSong.at) / 1000, w.paused === held ? SAME_S : SAME_HELD_S, w.paused === held);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tubeSong?.id, tubeSong?.at, held]);
 

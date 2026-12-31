@@ -150,14 +150,20 @@ img {
   .chip.hall > span {
     display: none;
   }
+  /* (beside the room's code, or the stars they've had, there's no room for the English name: read out only) */
+  .top:has(.top-room, .top-got) .brand:lang(en) {
+    font-size: 0;
+  }
 }
-/* the practice page in English: four things in one row, so its name gets the word's place */
+/* the practice page in English, and the songs of someone who has stars: four things in one row, so the name gets the word's place */
 @media (max-width: 480px) {
-  .room .chip.hall:lang(en) {
+  .room .chip.hall:lang(en),
+  .top:has(.top-got) .chip.hall:lang(en) {
     justify-content: center;
     padding: 0;
   }
-  .room .chip.hall:lang(en) > span {
+  .room .chip.hall:lang(en) > span,
+  .top:has(.top-got) .chip.hall:lang(en) > span {
     display: none;
   }
 }
@@ -166,6 +172,10 @@ img {
   .room .brand:lang(en) {
     font-size: 0;
   }
+}
+/* (a clause of a sentence stays on one line where there's room for it: whole.tsx, words.ts, start.tsx) */
+.clause {
+  display: inline-block;
 }
 .btn {
   display: grid;
@@ -179,6 +189,8 @@ img {
   color: var(--night);
   font-weight: 800;
   text-align: center;
+  /* (words too long for one line: two of a length, never one character by itself on the second) */
+  text-wrap: balance;
   text-decoration: none;
   transition: transform 120ms var(--ease-out), filter 120ms;
 }
@@ -560,6 +572,7 @@ img {
 }
 .lobby-head p {
   color: var(--color-text-2);
+  text-wrap: balance;
 }
 .btn.dice {
   grid-column: 2;
@@ -664,7 +677,7 @@ img {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   font-size: 15px;
   line-height: 1.22;
   font-weight: 800;
@@ -1463,6 +1476,7 @@ img {
   color: var(--night);
   font-weight: 700;
   text-align: center;
+  text-wrap: balance;
   box-shadow: var(--shadow-float);
   opacity: 0;
   transform: translateY(14px);
@@ -1756,9 +1770,6 @@ img {
   min-width: 0;
   text-wrap: pretty;
 }
-.room .coach-steps .clause {
-  display: inline-block;
-}
 .room .coach-steps li.is-now {
   background: #fff;
   color: var(--night);
@@ -1769,6 +1780,7 @@ img {
 }
 .steps-ready,
 .steps-tip {
+  text-wrap: balance;
   color: var(--color-text-2);
 }
 .room .steps-slip {
@@ -1814,13 +1826,18 @@ img {
 .room-song span {
   position: absolute;
   inset: auto 0 0;
-  overflow: hidden;
   padding: 18px 6px 7px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
   background: linear-gradient(transparent, color-mix(in oklab, var(--b) 60%, #000) 60%);
+}
+.room-song b {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   font-size: 12px;
+  line-height: 1.25;
   font-weight: 700;
+  text-wrap: balance;
 }
 .room-shelf h3 {
   margin: 0;
@@ -1962,6 +1979,14 @@ html.is-solo {
 .is-after .again-row {
   width: 100%;
 }
+/* (three to a row: a small phone's cards are no wider than a word) */
+.again-row .pick-text {
+  padding: 30px 5px 9px 6px;
+}
+.again-row .pick-name {
+  font-size: clamp(11px, 3.5vw, 15px);
+  text-wrap: balance;
+}
 /* what next: two pieces big enough to see from where they dance */
 .solo-next {
   display: grid;
@@ -1995,8 +2020,8 @@ html.is-solo {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  font-size: 22px;
+  -webkit-line-clamp: 3;
+  font-size: clamp(17px, 5.4vw, 22px);
   line-height: 1.18;
   font-weight: 800;
 }
@@ -2049,6 +2074,9 @@ html.is-solo {
 .pick.is-all::before {
   content: none;
 }
+.pick.is-all b {
+  text-wrap: balance;
+}
 .top-got {
   display: flex;
   align-items: center;
@@ -2097,6 +2125,7 @@ html.is-solo {
 }
 .solo-ready p {
   line-height: var(--leading);
+  text-wrap: balance;
 }
 .stand-back {
   max-width: 100%;
@@ -2192,8 +2221,16 @@ html.is-solo {
   padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
   background: rgba(14, 12, 34, 0.94);
 }
+/* (two by two: a lesson has four of them, and in one row the last ran off the side of the screen) */
 .solo-bar.is-paused {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: stretch;
+  gap: 8px;
   padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+}
+.solo-bar.is-paused > .btn {
+  padding-inline: 10px;
 }
 .solo-cam {
   flex: 0 0 auto;
@@ -2214,6 +2251,10 @@ html.is-solo {
   white-space: nowrap;
   text-overflow: ellipsis;
   font-weight: 700;
+}
+/* (the camera has nothing to say yet: its line is kept, or the buttons under it would jump when it does) */
+.solo-says span:empty::before {
+  content: "\200b";
 }
 .solo-tools {
   display: flex;
@@ -2271,12 +2312,48 @@ html.is-solo {
     justify-self: start;
     margin-top: 12px;
   }
+  /* (the bar over the column: the English name of the game needs the word's place) */
+  .is-solo .chip.hall:lang(en) {
+    justify-content: center;
+    padding: 0;
+  }
+  .is-solo .chip.hall:lang(en) > span {
+    display: none;
+  }
+  .again-row .pick-name {
+    font-size: 11.5px;
+  }
+  .solo-go {
+    padding-inline: 11px;
+  }
+  .solo-go > b {
+    font-size: 18px;
+  }
 }
-/* a phone on its side, getting ready: no room for the picture */
+/* (a phone on its side: the column's bar is narrow, and with the stars there's less again) */
+@media (orientation: landscape) and (min-width: 600px) and (max-width: 950px) {
+  .is-solo .top:has(.top-got) .brand:lang(en) {
+    font-size: 15px;
+  }
+}
+/* getting ready with little height (this page has what's under the song's video: a phone on its side, but a small one
+   upright too): no room for the drawing, and what the camera sees is smaller */
 @media (max-height: 420px) {
   .stand-back {
     display: none;
   }
+  .solo-look .cam-view {
+    height: 34vh;
+  }
+  .solo-ready-mid {
+    gap: 8px;
+  }
+  .solo-ready h1 {
+    font-size: var(--text-xl);
+  }
+}
+/* (on its side there's width enough for the words beside it) */
+@media (max-height: 420px) and (min-width: 440px) {
   .solo-look {
     position: absolute;
     left: var(--gutter);
@@ -2372,9 +2449,6 @@ html.is-solo {
   padding: 0 var(--gutter);
   text-align: center;
   text-wrap: balance;
-}
-.start-ways .clause {
-  display: inline-block;
 }
 .start-ways h1 {
   font-family: var(--font-display);
