@@ -62,7 +62,7 @@ export function wings(sides: readonly (1 | -1)[], wide: number): Spot[] {
 
 /** A lesson: everybody on the coach's right, in rows of three (of two, where three would run off the side), each row between the shoulders of the one before it. */
 export function rows(n: number, wide: number): Spot[] {
-  if (n > 2 && wide < 1.75) return Array.from({ length: n }, (_, i) => ({ x: Math.max(0.8, wide - 0.62) + (i % 2) * 0.42 - (Math.floor(i / 2) % 2) * 0.2, z: 0.34 - Math.floor(i / 2) * 0.95, s: 0.44 }));
+  if (n > 2 && wide < 1.75) return Array.from({ length: n }, (_, i) => ({ x: Math.max(0.74, wide - 0.76) + (i % 2) * 0.42 - (Math.floor(i / 2) % 2) * 0.2, z: 0.34 - Math.floor(i / 2) * 0.95, s: 0.44 }));
   const from = 1.32;
   const each = Math.max(0.36, (wide * 0.97 - 0.26 - from) / 2);
   const s = Math.min(n <= 3 ? 0.64 : 0.56, each * 1.1);

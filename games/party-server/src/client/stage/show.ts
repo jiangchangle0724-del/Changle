@@ -328,7 +328,9 @@ export class Show {
     // ---- everybody
     // (a small screen: the video takes the left side, so nobody stands behind it)
     const line: Line = m.scene === "results" ? "bow" : m.lesson || (m.sides[0] > 0.36 && m.scene !== "lobby") ? "class" : "wings";
-    const wide = this.view.tall * (this.w / Math.max(1, this.h)) * (line === "class" ? 0.5 - v.pan : 0.5 - Math.abs(v.pan));
+    const room = this.view.tall * (this.w / Math.max(1, this.h)) * (line === "class" ? 0.5 - v.pan : 0.5 - Math.abs(v.pan));
+    // (a phone on its side: two to a row in a lesson, near the coach, or the third would stand half off the screen)
+    const wide = line === "class" && this.h <= 480 && m.players.length > 2 ? Math.min(room, 1.74) : room;
     feet.push(...this.troupe.frame({ players: m.players, line, away: (m.scene === "title" && !this.reduced) || !!m.focus, star: m.star, scene: m.scene === "title" ? "still" : m.scene === "learn" ? "dance" : m.scene, doing: m.doing, p: m.p, move: this.flows.pose(m, this.secs), secs: this.secs, local: now, dt, wide, frac }));
     this.world.frame(dt, { at: m.beat, on: m.on, hype: m.hype, gold: m.gold }, m.lit, feet);
     this.stickers.tick();
