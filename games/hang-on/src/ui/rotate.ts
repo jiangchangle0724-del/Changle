@@ -9,7 +9,7 @@ import { h } from './dom';
 import { icon } from './icons';
 
 export interface Rotation {
-  /** 开局了：屏幕竖着的话从现在起转过来，提示一下怎么拿。 */
+  /** 开局了（玩到一半回来的也是）：屏幕竖着的话从现在起转过来，提示一下怎么拿。 */
   play(): void;
   /** 现在转着没有。 */
   readonly on: boolean;
@@ -29,6 +29,12 @@ export function mountRotation(frame: HTMLElement, changed: () => void): Rotation
     changed();
   };
   matchMedia('(orientation: portrait)').addEventListener('change', apply);
+  // 切出去再回来：手机在外面转过，或者回来的那一下系统把方向报错了，上面那一声不一定有。回来、窗口变大变小都再看一眼
+  // （12-26 Steve：主持人出去了一下再回来，摇杆和手套叠成一团）
+  for (const type of ['resize', 'orientationchange', 'pageshow', 'focus'] as const) addEventListener(type, apply);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') apply();
+  });
   return {
     play() {
       if (!want) {

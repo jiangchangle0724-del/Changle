@@ -8,11 +8,11 @@ import { ROUTINES, METRONOME_ID } from "../../shared/catalog";
 import { lookAt, lookName } from "../../shared/looks";
 import type { Results, Team } from "../../shared/protocol";
 import { buildShow, type Mode } from "../../shared/show";
-import { SONGS, festiveSeason, songById, type Song } from "../../shared/songs";
+import { HOT, SONGS, festiveSeason, songById, type Song } from "../../shared/songs";
 import { starsOf } from "../../shared/stars";
 import { getLang, tr } from "../common";
 import { Hall } from "../hall";
-import { awardName, danceName, difficultyName, remindWords, routineName, showMinutes, songArtist, songTitle, teamName, teamOutcome, teamPoints, teamWinsLine } from "../words";
+import { awardName, danceBy, danceName, difficultyName, remindWords, routineFrom, routineName, showMinutes, songTitle, teamName, teamOutcome, teamPoints, teamWinsLine } from "../words";
 import { starsInAll } from "./best";
 import { Face, Hold, Sheet, Slot, SongCard, Star, Stars, cover, face, themeVars } from "./bits";
 import { SoloAfter, SoloBar, SoloLobby, SoloReady } from "./solo";
@@ -190,16 +190,18 @@ export function Shelves({ v, d }: P) {
         </div>
       </section>
     );
-  const ids = (f: (s: Song) => boolean) => SONGS.filter(f).map((s) => s.id);
+  // (what everybody's dancing has a row of its own: nowhere else)
+  const ids = (f: (s: Song) => boolean) => SONGS.filter((s) => f(s) && !HOT.includes(s.id)).map((s) => s.id);
   const newYear = row(tr("过年就跳这些", "For the New Year"), "", ids((s) => !!s.festive));
   return (
     <div class="shelves picker">
       {host && row(tr("大家想跳", "Asked for"), "", wanted)}
+      {row(tr("全网都在跳", "Viral right now"), tr("还有小时候天天做的那套", "and a schoolyard classic"), HOT)}
       {festive && newYear}
       {row(tr("一看就会的名舞", "The famous dances"), tr("跳的就是原版", "the real moves"), ids((s) => !s.anthem && !s.festive))}
       {row(tr("派对金曲", "Party anthems"), tr("MV 里的招牌动作", "the moves from the videos"), ids((s) => !!s.anthem))}
       {!festive && newYear}
-      {row(tr("从零学舞步", "Real steps, from zero"), tr("自带音乐，没网也行", "with their own tunes"), ROUTINES.map((r) => r.id))}
+      {row(tr("从零学舞步", "Real steps, from zero"), tr("自带音乐，没网也行", "with their own tunes"), ROUTINES.map((r) => r.id).filter((id) => !HOT.includes(id)))}
     </div>
   );
 }
@@ -270,7 +272,8 @@ function DanceSheet({ v, d, id }: P & { id: string }) {
   const song = songById(id);
   const r = ROUTINES.find((x) => x.id === id);
   const title = song ? songTitle(song) : r ? routineName(r) : (danceName(id) ?? "");
-  const tags = song ? [song.festive ? tr("新年舞", "A New Year dance") : song.anthem ? tr("MV 招牌动作", "Moves from the video") : tr("原版舞", "Its own dance"), difficultyName(song.difficulty)] : r ? [difficultyName(r.difficulty)] : [];
+  const hot = id === "song-qi-cai-yang-guang" ? tr("童年回忆", "Schoolyard classic") : HOT.includes(id) ? tr("全网都在跳", "Viral") : null;
+  const tags = song ? [hot ?? (song.festive ? tr("新年舞", "A New Year dance") : song.anthem ? tr("MV 招牌动作", "Moves from the video") : tr("原版舞", "Its own dance")), difficultyName(song.difficulty)] : r ? [...(hot ? [hot] : []), difficultyName(r.difficulty)] : [];
   const n = ([0, 1] as const).map((t) => v.mates.filter((m) => m.team === t).length);
   const go = (m: Mode, label: string, note: string, cls: string) => {
     const show = buildShow(id, m);
@@ -286,7 +289,7 @@ function DanceSheet({ v, d, id }: P & { id: string }) {
       <div class="sheet-hero" style={themeVars(id)}>
         <div>
           <h2 class="sheet-title">{title}</h2>
-          {song && <p class="sheet-meta">{songArtist(song)}</p>}
+          {(song || (r && routineFrom(r))) && <p class="sheet-meta">{danceBy(id)}</p>}
           <p class="sheet-tags">{tags.map((t) => <span key={t}>{t}</span>)}</p>
         </div>
         <img src={cover(id)} alt="" width="480" height="600" />

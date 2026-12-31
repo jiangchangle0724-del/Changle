@@ -10,7 +10,7 @@ import type { RoomState } from "../../../party-base/src/index";
 import { METRONOME_ID, ROUTINES } from "../shared/catalog";
 import { LOOKS, lookAt, lookName } from "../shared/looks";
 import type { HostAction, How, Person, Results, RoutineInfo, ServerMsg, Team } from "../shared/protocol";
-import { PREVIEW_BEATS, anchorsOf, buildShow, danceStart, goldIn, nextChange, planRun, runKey, spotAt, type Mode, type RunBeat, type Show } from "../shared/show";
+import { PREVIEW_BEATS, anchorsOf, buildShow, danceStart, goldIn, msAt, nextChange, planRun, runKey, spotAt, type Mode, type RunBeat, type Show } from "../shared/show";
 import { SONGS, festiveSeason, songById } from "../shared/songs";
 import { starsOf } from "../shared/stars";
 import { BeatJudge, goldOk, ratingOf, type Batch, type Judged, type Verdict } from "../shared/taps";
@@ -450,7 +450,7 @@ function track() {
     const start = show && a ? danceStart(show, a) : null;
     // the same dance again from an 8-count: its bars from before it are kept, to send again after a reconnect
     const kept = show && a && show === old.show ? old.batches.filter((b) => b.from + b.offs.length <= a.fromBeat) : [];
-    tracking = { key, show, heard, zero: show && a && s && start !== null ? start - a.fromBeat * show.beatMs + s.audioOffsetMs : null, judge: null, last: null, recent: [], batches: kept, sent: 0 };
+    tracking = { key, show, heard, zero: show && a && s && start !== null ? start - msAt(show, a.fromBeat) + s.audioOffsetMs : null, judge: null, last: null, recent: [], batches: kept, sent: 0 };
     judgedShown = -1;
     streak = 0;
     if (show !== old.show) {
@@ -500,8 +500,10 @@ function judgeBeats(now: number) {
   const j = tracking.judge;
   if (!j) return;
   const judged = j.settle(now);
+  // (a beat stood still on goes as the one before it: that one's been said, here and over the player on the TV)
+  const said = (x: Judged) => x.beat.score && (!x.beat.held || camHow.run === tracking.heard);
   for (const x of judged) {
-    tracking.last = x;
+    if (said(x)) tracking.last = x;
     if (x.beat.part === "slow") {
       const s = slowly.get(x.beat.n!) ?? { hit: 0, of: 0 };
       slowly.set(x.beat.n!, { hit: s.hit + (x.verdict === "miss" ? 0 : 1), of: s.of + 1 });
@@ -517,7 +519,7 @@ function judgeBeats(now: number) {
     sock?.send({ t: "beats", from: b.from, offs: b.offs });
     tracking.sent += b.offs.length;
   }
-  for (const x of judged) if (x.beat.score) showVerdict(x);
+  for (const x of judged) if (said(x)) showVerdict(x);
 }
 
 // ---------- songs to offer
