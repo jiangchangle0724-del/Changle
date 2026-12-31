@@ -334,6 +334,7 @@ function view(): HudView {
     qr: "",
     // (a TV is asked for its taps as on its own page; a phone's are asked for over its buttons)
     setup: SOLO || step === "wait" ? "done" : ask.sound && !synth.running ? "sound" : wantsTap() ? "video" : "done",
+    tapSays: tr("点一下左上角的视频，放原曲", "Tap the top-left video for the song"),
     players: ask.who.map((w) => ({ id: w.id, name: w.name, color: w.color, isHost: false, adrift: false })),
     teams: null,
     demo: null,
