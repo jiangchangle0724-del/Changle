@@ -1038,6 +1038,11 @@ html[data-turned="cw"] .ui-game-menu {
   overscroll-behavior: contain;
   scrollbar-width: none;
 }
+/* (more of them below: the last one in sight fades away) */
+.lb-final[data-more] {
+  -webkit-mask-image: linear-gradient(black calc(100% - var(--space-8)), transparent);
+  mask-image: linear-gradient(black calc(100% - var(--space-8)), transparent);
+}
 .lb-record {
   align-self: center;
   margin: 0;
