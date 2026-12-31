@@ -560,7 +560,7 @@ function Calibrating({ v, d }: P) {
 }
 
 function Over({ v, d }: P) {
-  const text = v.over === "noRoom" ? tr("找不到这个房间，看看房间码对不对", "No room with that code: check it on the big screen") : v.over === "full" ? tr("房间满了（最多 15 人）", "The room is full (15 at most)") : v.over === "ended" ? tr("这一场结束了，跳得开心！", "That's a wrap: good dancing!") : tr("加入不了", "Couldn't join");
+  const text = v.over === "noRoom" ? tr("找不到这个房间，看看房间码对不对", "No room with that code: check it on the big screen") : v.over === "full" ? tr("房间满了（最多 20 人）", "The room is full (20 at most)") : v.over === "ended" ? tr("这一场结束了，跳得开心！", "That's a wrap: good dancing!") : tr("加入不了", "Couldn't join");
   return (
     <main class="over">
       <img src={face(v.look, v.over === "ended" ? "-b" : "-a")} alt="" width="400" height="480" />

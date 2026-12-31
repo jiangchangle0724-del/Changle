@@ -701,15 +701,15 @@ test("the host takes everyone back to the table: the room says so to every page"
   assert.equal(room.info(7).phase, "over");
 });
 
-test("room rejects invalid identities and takes a whole table of fifteen; a seat left behind frees up", () => {
+test("room rejects invalid identities and takes a whole table of twenty; a seat left behind frees up", () => {
   const room = Room.create("6789", 0, 3, {}, {});
   assert.equal(room.join("bad", "Guest", "en", "player", 1), "identity");
-  for (let i = 0; i < 15; i++) assert.equal(room.join("player-" + String(i).padStart(2, "0"), "P" + i, "en", "player", i + 2), "ok");
-  assert.equal(room.join("player-15", "Extra", "en", "player", 20), "full");
-  assert.equal(room.info(20).full, true);
+  for (let i = 0; i < 20; i++) assert.equal(room.join("player-" + String(i).padStart(2, "0"), "P" + i, "en", "player", i + 2), "ok");
+  assert.equal(room.join("player-20", "Extra", "en", "player", 25), "full");
+  assert.equal(room.info(25).full, true);
   room.presence("player-03", false, 30);
   assert.equal(room.info(35).full, false, "a phone waiting at the door is told so");
-  assert.equal(room.join("player-15", "Extra", "en", "player", 40), "ok", "someone who left gives up their seat");
+  assert.equal(room.join("player-20", "Extra", "en", "player", 40), "ok", "someone who left gives up their seat");
   assert.equal(room.info(45).full, true);
 });
 
@@ -838,7 +838,7 @@ test("everyone in a room is a colour of their own, theirs until they're gone; a 
   room.handle(ids[2], { t: "leave" }, 24);
   room.handle(ids[5], { t: "leave" }, 24);
   room.handle(ids[0], { t: "seat" }, 25);
-  assert.deepEqual(seats(), [2, 1, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
+  assert.deepEqual(seats(), [2, 1, 3, 4, ...Array.from({ length: MAX_PLAYERS - 6 }, (_, index) => index + 6)]);
   room.join("player-new", "New", "en", "player", 26);
   assert.equal(room.view(ids[0], "player", 27).players.at(-1)!.seat, 0);
   // the votes say whose they are; not during a round

@@ -539,7 +539,7 @@ test("淘汰挑战赛: computers fill it up to eight, the last of each stage go 
 test("淘汰挑战赛 for a whole table, to its end: everyone has a part in every stage, and tricksters come back", () => {
   let longest = 0;
   let comebacks = 0;
-  for (const [count, seed] of [[9, 1], [11, 2], [15, 3], [15, 4]] as const) {
+  for (const [count, seed] of [[9, 1], [11, 2], [15, 3], [20, 4]] as const) {
     const ids = Array.from({ length: count }, (_, index) => `person-number-${index}`);
     let stage = 0;
     let was = "";
@@ -555,7 +555,7 @@ test("淘汰挑战赛 for a whole table, to its end: everyone has a part in ever
         assert.equal(view.players.filter((player) => player.trickster !== undefined).length, count - path[stage - 1], "nobody just watches");
         assert.equal(view.knockout!.wild, path[stage] >= 4 ? true : undefined);
         assert.ok(!view.players.some((player) => player.bot));
-        assert.ok(game.avatars.length <= 26);
+        assert.ok(game.avatars.length <= Math.max(26, count + 11));
       }
       if (view.phase === "playing" && game.mode !== "statues" && game.readyMs <= 0) {
         for (const id of ids) if (thrown() < 0.02) room.handle(id, { t: "punch" }, now);
