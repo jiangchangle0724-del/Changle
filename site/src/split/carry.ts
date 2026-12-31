@@ -228,7 +228,7 @@ export const isNew = (l: Ledger, now = Date.now()): boolean => {
  */
 export function carryChanges(c: Carry, into: Ledger, say: { at: number; note: string; across?: (n: number) => number }): { members: Extract<Change, { do: "member" }>[]; expense: Extract<Change, { do: "expense" }>; ticks: Extract<Change, { do: "transfer" }>[] } | null {
   const { at, note, across = (n) => n } = say;
-  const there = c.join.reduce(addMember, into);
+  const there = c.join.reduce((l, m) => addMember(l, m), into);
   const own = c.steps.map((s) => ({ s, tick: paidId(c.from, s), from: c.who.get(s.from)!, to: c.who.get(s.to)!, amount: across(s.amount + (s.late ?? 0)) }));
   const id = `carry-${fingerprint([c.from.id, into.id, ...own.map((x) => x.tick).sort()].join("|"))}`;
   // (what each is owed or owes comes of the transfers as they are here: across a rate too, the cents of the two sides come out the same)
