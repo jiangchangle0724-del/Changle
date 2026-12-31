@@ -674,6 +674,23 @@ export class Garden {
     return out;
   }
 
+  /**
+   * How long it takes over all it was given to draw since `began` (ms), told once it has. Whatever else goes on, on the
+   * page or in another program, only makes that longer; a canvas whose memory was taken back is never told.
+   */
+  timed(began: number, told: (took: number) => void): void {
+    const { gl } = this, all = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (!all) return;
+    gl.flush();
+    const look = (): void => {
+      if (gl.isContextLost()) return;
+      if (gl.getSyncParameter(all, gl.SYNC_STATUS) !== gl.SIGNALED) return void setTimeout(look, 4);
+      gl.deleteSync(all);
+      told(performance.now() - began);
+    };
+    setTimeout(look);
+  }
+
   /** Gives the canvas back its memory. */
   leave(): void { this.gl.getExtension("WEBGL_lose_context")?.loseContext(); }
 }
