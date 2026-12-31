@@ -8,7 +8,7 @@ import { useAccount } from "../../account/AccountContext";
 import { API } from "../../config";
 import type { T } from "../../i18n";
 import { api } from "../../lib/api";
-import { AWARDS_AI } from "../../shared/awardsAi";
+import { AWARDS_AI, BREAK } from "../../shared/awardsAi";
 import type { Made } from "../../shared/engine/games/superlatives";
 import { dealOut, lettered, type Off, type Spoken, type Written } from "./oursLines";
 
@@ -21,7 +21,7 @@ const GIVEN = "changle.superlatives.ours";
 function given(more: readonly Written[] = []): string[] {
   try {
     const old: unknown = JSON.parse(localStorage.getItem(GIVEN) ?? "[]");
-    const all = [...(Array.isArray(old) ? old.filter((x): x is string => typeof x === "string" && x.length <= AWARDS_AI.zh * 2) : []), ...more.map((t) => t.zh)].slice(-AWARDS_AI.had);
+    const all = [...(Array.isArray(old) ? old.filter((x): x is string => typeof x === "string" && x.length <= AWARDS_AI.zh * 2) : []), ...more.map((t) => t.zh.replace(BREAK, ""))].slice(-AWARDS_AI.had);
     if (more.length) localStorage.setItem(GIVEN, JSON.stringify(all));
     return all;
   } catch {
@@ -96,7 +96,7 @@ export function useOursAi(wanted = true) {
     refresh,
     clear: () => setOff(null),
     /** This one shouldn't have been written: say so (only the title's words go). */
-    report: (t: T) => void api("/ai/flag", { body: { zh: t.zh, en: t.en }, keepalive: true }).catch(() => {}),
+    report: (t: T) => void api("/ai/flag", { body: { zh: t.zh.replace(BREAK, ""), en: t.en }, keepalive: true }).catch(() => {}),
   };
 }
 export type OursAi = ReturnType<typeof useOursAi>;
