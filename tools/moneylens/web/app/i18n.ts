@@ -1352,6 +1352,7 @@ const STRINGS = {
   whyUserPair: { zh: "这一笔是你自己分的。它和另一个账户上的一笔还是一对，所以总数里仍按转账算，不算收入，也不算支出。要按你分的算，先点下面的「这两笔不是同一次转账」。", en: "You filed this one yourself. It is still paired with a line on another account, so the totals count it as a move, neither income nor spending. To count it as you filed it, press “These are two separate transactions” below first." },
   whyRule: { zh: "描述里有「{words}」，按你的规则分的。", en: "Its description has the words {words}, so your rule filed it." },
   whyKind: { zh: "账单上写着「{words}」，按这个分的。", en: "The statement says “{words}”, so it was filed by that." },
+  whyMove: { zh: "账单上写着「{words}」，像是在你自己的账户之间转的钱，不算收入，也不算支出。其实是转给别人的，就在下面改。", en: "The statement says “{words}”, which reads as money moved between your own accounts, so it counts as neither income nor spending. If it went to someone else, change it below." },
   whyFunds: { zh: "这是付进{app}的钱。花在哪儿，{app}的账单里已经有了，所以这里不再算一次。不是的话就在下面改。", en: "This paid {app}, and {app}’s own bill has what it went on, so it isn’t counted again here. If that’s wrong, change it below." },
   whyMerchant: { zh: "商家「{name}」，按商家分的。", en: "The merchant is {name}, so it was filed by that." },
   whyCard: { zh: "看着是还信用卡的钱：从你自己的账户到卡上，不算收入，也不算支出。认错了就在下面改。", en: "This reads as a payment to a credit card: money from your own account to the card, counted as neither income nor spending. If that is wrong, choose a category below." },

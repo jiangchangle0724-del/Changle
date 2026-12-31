@@ -181,3 +181,43 @@ export function moveName(how: string): string {
   if (at < 0) return how;
   return how.slice(tokens[at > 0 && tokens[at - 1]!.word === "E" ? at - 1 : at]!.from).trim();
 }
+
+/** A move, in a bank's words; "TF" is one bank's whole word for it, with an account's number after it. */
+const A_MOVE = / (?:TRANSFER|TRANSFERS|TRANSFERT|TFR|TRF|TRSF|TRNSF|TRSFR|XFER|XFR|VIREMENT|TF(?= \d)) /;
+/** Money sent to somebody by their address. */
+const E_TRANSFER = / (?:E (?:TRANSFER|TRANSFERT|TFR|TRF)|ETRANSFER|ETFR|ETRF|ETRNSFR|EMT|EMAIL (?:MONEY )?(?:TRANSFER|TFR|TRF|TRFS)|INTERAC (?:TRANSFER|TFR|TRF|VIREMENT)|VIREMENT INTERAC) /;
+/** Are these words (folded, a space at either end) an e-transfer's? */
+export const isETransfer = (hay: string): boolean => E_TRANSFER.test(hay);
+/**
+ * What can stand beside a move's word and still name nobody: which way, by what means, and the kinds of account a
+ * person has of their own. ("Electronic" is not among them: "electronic funds transfer" is how a bill is paid, and pay.)
+ */
+const OWN = set(
+  "TRANSFER TRANSFERS TRANSFERT TFR TRF TRSF TRNSF TRSFR XFER XFR VIREMENT TF TO FROM VERS DE DU A AU IN OUT BETWEEN ENTRE AND ET DR CR FR DEBIT CREDIT MEMO REF NO " +
+  "ONLINE INTERNET MOBILE TELEPHONE TEL BRANCH BANKING BANK FUNDS CUSTOMER SCHEDULED AUTOMATIC AUTO RECURRING MB PC WWW WITHDRAWAL DEPOSIT EN LIGNE ACCESD MY OWN MON MES LINKED OVERDRAFT PROTECTION " +
+  "SAVINGS SAVING SAV CHEQUING CHECKING CHQ CHEQ CHK EPARGNE CHEQUES ACCOUNT ACCOUNTS ACCT ACCTS ACC COMPTE COMPTES CPT FOLIO FOLIOS INVESTMENT INVESTMENTS INVESTING TFSA CELI RRSP REER RESP REEE " +
+  "FHSA CELIAPP GIC CPG LOC LINE OF MARGE HIGH INTEREST JOINT US USD DOLLAR SELF",
+);
+/** ("funds transfer pay", "funds transfer credit": what was done stands after it) */
+const BY_FUNDS = / FUNDS TRANSFER (?:PAY|PAYROLL|PAYMENT|PRE|PREAUTHORIZED|DEBIT|CREDIT|DEPOSIT) /;
+/**
+ * Do these words (folded, a space at either end) say that money went to another account of the person's own, or came
+ * from one: a move that names nobody, only accounts, by their kind or their number ("TRANSFER TO SAVINGS", "TFR-TO
+ * 1234567", "TRSF FROM/DE ACCT/CPT 1234-XXXX-567")? One sent to an address is none, unless it says "self"; one to a
+ * card is a card's payment (`paysACard`).
+ */
+export function betweenOwn(hay: string): boolean {
+  if (!A_MOVE.test(hay) || BY_FUNDS.test(hay)) return false;
+  const self = hay.includes(" SELF ");
+  if (!self && isETransfer(hay)) return false;
+  return hay.trim().split(" ").every((word) => OWN.has(word) || /\d/.test(word) || /^X+$/.test(word) || OWN.has(unaccented(word)) || (self && (word === "E" || word === "INTERAC")));
+}
+
+/** A credit card named; and that it is paid, or money moved to it. A debit card's purchases name a card too, and are not that. */
+const CARD_NAMED = / (?:VISA|MASTERCARD|MASTER CARD|MC|AMEX|AMERICAN EXPRESS|CREDIT CARD|CREDIT CARDS|CR CARD|CARTE DE CR[EÉ]DIT) |信用卡/;
+const CARD_PAYING = / (?:PAYMENT|PAYMENTS|PAIEMENT|PAIEMENTS|PYMT|PMT|PAYT|PAY|TRANSFER|TRANSFERT|TFR|TRF|TRSF|XFER|XFR|VIREMENT) |还款|還款|还卡|還卡/;
+const CARD_BY_C = / (?:TRANSFER|TFR|TRF|TRSF) TO C C /;
+const DEBIT_CARD = / (?:VISA DEBIT|DEBIT VISA|MASTERCARD DEBIT|DEBIT MASTERCARD|DEBIT CARD|PURCHASE|ACHAT) /;
+export const namesACard = (hay: string): boolean => (CARD_NAMED.test(hay) || CARD_BY_C.test(hay)) && !DEBIT_CARD.test(hay);
+/** Do these words (folded, a space at either end), of money out of another account, say that a credit card was paid? */
+export const paysACard = (hay: string): boolean => namesACard(hay) && (CARD_PAYING.test(hay) || CARD_BY_C.test(hay)) && !isETransfer(hay);

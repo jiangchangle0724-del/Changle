@@ -17,7 +17,8 @@ import { alike, currencyOf, finishedDrops, isOpen, isPlain, kindOf, nameOf, read
 import type { Hints, Reading, Refusal, Table } from "../../../src/app/importing";
 import { sameLayout } from "../../../src/app/layouts";
 import { whose } from "../../../src/app/whose";
-import { accounts, bookOf, preview, save, takes, txns, type Preview } from "../../../src/app/ledger";
+import { accounts, bookOf, txns } from "../../../src/app/ledger";
+import { preview, save, takes, type Preview } from "../../../src/app/incoming";
 import { lineTitle, type Share } from "../../../src/app/overview";
 import { afterSaving, cameIn, type Came } from "../../../src/app/saving";
 import { parted } from "./sentence";
