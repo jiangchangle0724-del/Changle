@@ -34,14 +34,14 @@
 .psp-board {
   --gap: 6px;
   --rest: 322px;
-  --row: clamp(var(--low, 42px), calc((100vh - var(--safe-top) - var(--safe-bottom) - var(--rest) - 4 * var(--gap)) / 5), 96px);
+  --row: clamp(var(--low, 42px), calc((100vh - var(--safe-top) - var(--safe-bottom) - var(--rest) - 4 * var(--gap)) / 5), var(--high, 96px));
   position: relative;
   width: 100%;
   isolation: isolate;
 }
 @supports (height: 1dvh) {
   .psp-board {
-    --row: clamp(var(--low, 42px), calc((100dvh - var(--safe-top) - var(--safe-bottom) - var(--rest) - 4 * var(--gap)) / 5), 96px);
+    --row: clamp(var(--low, 42px), calc((100dvh - var(--safe-top) - var(--safe-bottom) - var(--rest) - 4 * var(--gap)) / 5), var(--high, 96px));
   }
 }
 .psp-grid {
@@ -137,12 +137,12 @@ button.psp-card:active {
  */
 :is(.psp-word, .psp-back) {
   --fill: 88cqi;
-  --most: min(var(--text-lg), var(--row) * 0.31);
+  --most: min(var(--text-lg) * var(--big, 1), var(--row) * 0.31);
   font-size: clamp(calc(var(--text-xs) * 0.84), calc(var(--fill) / var(--w)), calc(var(--most) / var(--shrink, 1)));
 }
 .psp-back {
   --fill: 80cqi;
-  --most: min(var(--text-sm), var(--row) * 0.23);
+  --most: min(var(--text-sm) * var(--big, 1), var(--row) * 0.23);
 }
 /* (two words, two lines) */
 :is(.psp-word, .psp-back)[data-two] {
@@ -156,7 +156,7 @@ button.psp-card:active {
 }
 .psp-board[data-own] .psp-word {
   --fill: 92cqi;
-  --most: min(var(--text-xl), var(--row) * 0.4);
+  --most: min(var(--text-xl) * var(--big, 1), var(--row) * 0.4);
 }
 .psp-board[data-own] .psp-card[data-owner] .psp-face {
   justify-content: flex-end;
@@ -164,7 +164,7 @@ button.psp-card:active {
 }
 .psp-board[data-own] .psp-card[data-owner] .psp-word {
   --fill: 86cqi;
-  --most: min(var(--text-lg), var(--row) * 0.32);
+  --most: min(var(--text-lg) * var(--big, 1), var(--row) * 0.32);
 }
 /* (a character fills its square to the edge, and a letter doesn't) */
 .psp-board[data-own] .psp-word:lang(zh) {
@@ -201,7 +201,7 @@ button.psp-card:active {
 }
 .psp-board .psp-card[data-owner][data-up] .psp-word {
   --fill: 82cqi;
-  --most: var(--text-sm);
+  --most: calc(var(--text-sm) * var(--big, 1));
 }
 .psp-who {
   position: absolute;
@@ -315,6 +315,13 @@ button.psp-card:active {
   }
 }
 
+/* a tablet in the middle of the table: there is room, and the people round it sit further away */
+@media (min-width: 700px) and (min-height: 760px) {
+  :is(.game-body, .net-body) > .psp-board {
+    --high: 132px;
+    --big: 1.6;
+  }
+}
 /* a small phone */
 @media (max-width: 350px) {
   .psp-board {
