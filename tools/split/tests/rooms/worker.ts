@@ -15,15 +15,18 @@ type Env = { SPLIT: { accountGone(account: string): Promise<{ files: number; lef
 type Notice = { app?: unknown; to?: unknown; by?: unknown; subject?: unknown; text?: unknown; link?: unknown; lang?: unknown };
 let mails: Notice[] = [];
 let door = "open";
+/** (with the door "full": when it has more) */
+let more: number | undefined;
 
 /**
  * The rooms server's mail door (site/worker/mail.ts), as 两清's reminders use it: a notice from
  * "split" that says who asked, to any address or to whoever asked ("self"). It sends nothing: it keeps what it was handed for the
- * tests to read (GET /test/mails), and answers as it is told to (GET /test/door?is=open|full|down, or once: the next one fails, the rest go).
+ * tests to read (GET /test/mails), and answers as it is told to (GET /test/door?is=open|full|down, or once: the next one fails, the rest go;
+ * full&in=<ms>: until then it has none, and says so).
  */
 export class Mail extends WorkerEntrypoint {
-  async send(notice: Notice | null): Promise<{ status: "sent" } | { status: "full" } | { status: "failed"; why: string }> {
-    if (door === "full") return { status: "full" };
+  async send(notice: Notice | null): Promise<{ status: "sent" } | { status: "full"; again?: number } | { status: "failed"; why: string }> {
+    if (door === "full") return { status: "full", ...(more === undefined ? {} : { again: more }) };
     if (door === "down") return { status: "failed", why: "mail" };
     if (door === "once") {
       door = "open";
@@ -74,6 +77,8 @@ export default {
     }
     if (url.pathname === "/test/door") {
       door = url.searchParams.get("is") || "open";
+      const wait = url.searchParams.get("in");
+      more = wait === null ? undefined : Date.now() + Number(wait);
       return Response.json({ door });
     }
     const other = /^\/api\/users\/([A-Za-z0-9_-]{1,64})$/.exec(url.pathname)?.[1];

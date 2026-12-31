@@ -28,7 +28,7 @@ const across = (n: number) => (n <= 7 ? n : Math.ceil(n / 2));
  * whoever guessed it is tapped right here (`onPick`): there is no list to open. Online each guess pops
  * up over the head of whoever typed it.
  */
-export function People({ seats, drawer, gain, onPick, says }: { seats: Seat[]; drawer?: string; gain?: Record<string, number> | null; onPick?: (id: string) => void; says?: string }) {
+export function People({ seats, drawer, gain, onPick, says, points = true }: { seats: Seat[]; drawer?: string; gain?: Record<string, number> | null; onPick?: (id: string) => void; says?: string; /** nobody's counting (国王游戏 borrows one word of this) */ points?: boolean }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const many = seats.length > 7;
@@ -68,10 +68,12 @@ export function People({ seats, drawer, gain, onPick, says }: { seats: Seat[]; d
                 )}
               </span>
               <span className="dg-name">{s.name}</span>
-              <span className="dg-pts tabular" data-none={s.pts ? undefined : ""}>
-                {s.pts}
-                <i>{zh ? " 分" : s.pts === 1 ? " pt" : " pts"}</i>
-              </span>
+              {points && (
+                <span className="dg-pts tabular" data-none={s.pts ? undefined : ""}>
+                  {s.pts}
+                  <i>{zh ? " 分" : s.pts === 1 ? " pt" : " pts"}</i>
+                </span>
+              )}
             </>
           );
           return (

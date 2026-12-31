@@ -5,6 +5,7 @@ import type { Hints, Reading, Refusal } from "../../../src/app/importing";
 import type { PdfPage } from "../../../src/core/pdftext";
 import { MAX_FILE_BYTES } from "../../../src/core/sniff";
 import { pdfPages } from "../../../src/web/pdf";
+import { saysUsDollars } from "../../../src/app/batch";
 import { endPdfReader, pdfReader } from "../../../src/web/pdfload";
 import { readIn } from "../../../src/web/readerload";
 
@@ -28,6 +29,7 @@ export async function readWhole(file: File, hints: Hints, here: () => boolean, p
     return refused("malformed");
   }
   if (!here()) return null;
+  if (!hints.kind && saysUsDollars(file.name)) hints = { ...hints, currency: "USD" };
   const first = await readIn({ op: "file", bytes, hints });
   if (!here()) return null;
   if (first.is !== "pdf") return { reading: first };

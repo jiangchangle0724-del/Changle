@@ -1,4 +1,5 @@
 import { Layers } from "lucide-react";
+import { AnimatePresence } from "motion/react";
 import { useRef, type CSSProperties, type ReactNode } from "react";
 import { AV_COLORS } from "../../account/Avatar";
 import type { T } from "../../i18n";
@@ -7,10 +8,11 @@ import { BigCard } from "../../games/rogueBig";
 import { Deck, type DeckHandle, type Spot } from "../../games/rogueDeck";
 import { HouseContext } from "../../games/rogueCards";
 import { cupLine, KingsCup } from "../../games/rogueCup";
-import { CUP_ALL, perRank } from "../../data/rogue13";
+import { canSnatch, CUP_ALL, perRank, SNATCH_MS } from "../../data/rogue13";
 import { Hand, handSpot, type Held } from "../../games/rogueHand";
 import { Podium } from "../../games/rogueLog";
 import { gardenArt, GARDENS } from "../../games/rogueRound";
+import { Snatch, useSnatchSound } from "../../games/rogueSnatch";
 import { RoundTable } from "../../games/rogueTable";
 import { awardsOf } from "../../games/rogueTitles";
 import type { RogueView } from "../../shared/protocol";
@@ -20,6 +22,7 @@ import type { TvViewProps } from "../../tv/views";
 import { SeatFace } from "../People";
 import { NetDial } from "./NetRogue";
 import { useCardSting, useHostOnline, useOnlineTable } from "./rogueOnline";
+import { useFight } from "./rogueSnatchNet";
 import "../../styles/rogue-play.css";
 import "../../styles/tv-rogue.css";
 
@@ -127,7 +130,7 @@ export default function TvRogue({ v, sound }: TvViewProps<RogueView>) {
       : rule?.kind === "cup" && v.drawer
         ? cupLine(zh, custom, tb.kings, v.cup ?? 0, name(v.drawer))
         : undefined;
-  const cards: Held[] = held.map((h) => ({ power: h.power, rank: h.rank, who: name(h.who), color: colors[h.who] ?? 0, used: h.used }));
+  const cards: Held[] = held.map((h) => ({ power: h.power, rank: h.rank, who: name(h.who), color: colors[h.who] ?? 0, used: h.used, risky: h.power === "wc" && canSnatch(house) && !h.used }));
   const front = Math.max(0, sat.findIndex((p) => p.id === (light ?? v.drawer ?? v.turn)));
 
   return (
@@ -176,10 +179,19 @@ export default function TvRogue({ v, sound }: TvViewProps<RogueView>) {
             {!over && <Hand cards={cards} />}
           </div>
         </div>
+        <Fight v={v} colors={colors} sound={sound} custom={custom} />
         <Photo v={v} sound={sound} face={(id) => <SeatFace seat={seat(id)} size={44} />} name={name} art={(id) => seatArt(colors[id] ?? 0, "wow")} />
       </TvShow>
     </HouseContext.Provider>
   );
+}
+
+/** 抢票: the two who are after the bathroom pass, side by side across the whole screen, and the sound of it for the room. */
+function Fight({ v, colors, sound, custom }: { v: RogueView; colors: Record<string, number>; sound: boolean; custom: boolean }) {
+  const { lang } = useLang();
+  const now = useFight(v, colors);
+  useSnatchSound(now, { hits: sound, voice: sound, lang, custom });
+  return <AnimatePresence>{now && <Snatch key="snatch" now={now} way="tv" clock={now.step === "dare" && v.interrupt ? <TvClock endsAt={v.interrupt.endsAt} total={SNATCH_MS.dare} sound={sound} size={130} /> : undefined} />}</AnimatePresence>;
 }
 
 /** The camera stops the whole table: its photo across the whole screen, developing as on the phones. */

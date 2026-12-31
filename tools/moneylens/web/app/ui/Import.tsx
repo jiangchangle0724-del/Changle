@@ -13,7 +13,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Ask } from "../../../src/app/door";
 import { flipped, layoutOf, mayImport, questionsOf, withDateOrder, type Picks, type Question } from "../../../src/app/answers";
 import { spentPetals } from "../../../src/app/bloom";
-import { alike, currencyOf, finishedDrops, isOpen, isPlain, kindOf, nameOf, ready, readyAgain, savedItem, saveTogether, type Item, type Target } from "../../../src/app/batch";
+import { currencyOf, finishedDrops, isOpen, isPlain, kindOf, nameOf, ready, readyAgain, savedItem, saveTogether, type Item, type Target } from "../../../src/app/batch";
 import type { Hints, Reading, Refusal, Table } from "../../../src/app/importing";
 import { sameLayout } from "../../../src/app/layouts";
 import { whose } from "../../../src/app/whose";
@@ -31,7 +31,8 @@ import type { Store, Synced } from "../../../src/vault/sync";
 import { endPdfReader } from "../../../src/web/pdfload";
 import { endReader, readIn } from "../../../src/web/readerload";
 import { getLang, t, type Key } from "../i18n";
-import { amountText, Head, kindText, moneyText, Note, Title, todayHere, useLang } from "./common";
+import { amountText, Head, kindText, moneyText, Note, sentences, Title, todayHere, useLang } from "./common";
+import { currencyName } from "./rates";
 import { StepBar } from "./pickers";
 import { Sign, SIGN, Swatch } from "./glyphs";
 import { EnterEntry } from "./Dashboard";
@@ -220,12 +221,13 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     today: today(),
   });
 
-  const suggest = (statement: ParsedStatement, layout?: CsvLayout): Target => {
-    const found = whose(store, statement, layout);
+  const suggest = (statement: ParsedStatement, layout?: CsvLayout, crowd?: boolean): Target => {
+    const found = whose(store, statement, layout, crowd);
     if (found.to === "existing") return { held: found.account, because: found.because };
     // Generate the default in this page's language, checking translated names for collisions too.
     const account = found.account;
-    const label = account.institution && getLang() === "en" ? kindText(account.kind).toLowerCase() : kindText(account.kind, account.wallet);
+    const kind = account.institution && getLang() === "en" ? kindText(account.kind).toLowerCase() : kindText(account.kind, account.wallet);
+    const label = account.currency === "CAD" || account.wallet ? kind : getLang() === "zh" ? `${currencyName(account.currency)}${kind}` : `${account.currency} ${kind}`;
     const base = t("importAutoName", { institution: account.institution ? `${account.institution} ` : "", kind: label, number: account.last4 ? ` ·${account.last4}` : "" });
     let n = account.institution || account.last4 || account.wallet ? 0 : 1;
     let name = `${base}${n ? ` ${n}` : ""}`;
@@ -280,7 +282,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
   };
 
   const show = (target: Target, statement: ParsedStatement, layout?: CsvLayout, text?: string, why?: string): void => {
-    const corrected = "fresh" in target ? { ...statement, account: { ...statement.account, currency: target.fresh.currency } } : statement;
+    const corrected = { ...statement, account: { ...statement.account, currency: currencyOf(target) } };
     // (a new account holds nothing: the preview is made for no account, so that no line is taken for one it already has)
     const shown = preview(store, corrected, "held" in target ? target.held.id : "");
     setStep({ at: "preview", target, why, statement: corrected, layout, text, shown, alsoNew: [], without: [] });
@@ -402,7 +404,9 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
       if (!made) return;
       items = items.flatMap((item) => (item.key === places[n]!.key ? made : [item]));
     }
-    list(alike(items));
+    // (all of them read: what they say of each other, too)
+    items = await readyAgain(store, items, suggest, again);
+    if (here()) list(items);
   };
 
   /** One of the list, opened to be looked at: its question, its columns, or its lines; saved from there, or gone back from. */
@@ -448,7 +452,9 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     if (!was) return toList();
     const made = await itemsOf(whole, { key: was.key, ...(was.drop ? { drop: was.drop } : {}), ...(was.name ? { name: was.name } : {}) }, () => alive.current);
     if (!made) return;
-    many.current = { ...many.current!, items: alike(items.flatMap((item) => (item === was ? made : [item]))) };
+    const now = await readyAgain(store, items.flatMap((item) => (item === was ? made : [item])), suggest, again);
+    if (!alive.current) return;
+    many.current = { ...many.current!, items: now };
     toList();
   };
 
@@ -555,6 +561,12 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
 
   /** Done, and back where the person came from; a vault that locked or went meanwhile is asked about again. */
   const done = (sent: Key): void => (sent === "savedLocked" ? ends.current.locked() : sent === "savedGone" ? ends.current.gone() : back());
+
+  /** How many more of the list are the new account's that the one being looked at is of: they go where it goes. */
+  const follows = (): number => {
+    const all = many.current?.items ?? [], own = all.find((item) => item.key === looking.current), name = own?.at === "found" && "fresh" in own.target ? nameOf(own.target) : null;
+    return name === null ? 0 : all.filter((item) => item !== own && item.at === "found" && "fresh" in item.target && nameOf(item.target) === name).length;
+  };
 
   /** The way back from a statement being looked at: to the list it is one of, or out. */
   const leave = looking.current === null ? back : toList;
@@ -676,13 +688,14 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
       return (
         <Shell back={leave} at={1}>
           {step.editing ? <AccountStep
-            held={accounts(store).filter((account) => !account.closed && account.currency === step.statement.account.currency && account.wallet === step.statement.account.wallet)}
+            held={accounts(store).filter((account) => !account.closed && (account.currency === step.statement.account.currency || (step.statement.parser !== "ofx" && !account.wallet)) && account.wallet === step.statement.account.wallet)}
             target={step.target}
             next={(target) => void changeTarget(step, target)}
             cancel={() => setStep({ ...step, editing: false })}
           /> : <PreviewView
             store={store}
             step={step}
+            follow={follows()}
             change={() => setStep({ ...step, editing: true })}
             into={(said) => {
               const held = accounts(store).find((account) => account.id === said), { target } = step;
@@ -738,7 +751,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
             </section>
           )}
           <Note tone={(step.sent === "savedSent" || step.sent === "demoSaved") ? "done" : "warn"}>{t(step.sent, { why: step.why ?? "" })}</Note>
-          {step.unread && <Note tone="warn">{t("manyUnread", { n: step.unread.length })} {[...new Set(step.unread)].map((why) => t(REFUSED[why])).join(" ")}</Note>}
+          {step.unread && <Note tone="warn">{sentences(t("manyUnread", { n: step.unread.length }), ...[...new Set(step.unread)].map((why) => t(REFUSED[why])))}</Note>}
           {/* (lines left to sort: sorting them is what makes the charts tell the truth, so it is the way on; done is quiet) */}
           {kept && left > 0 && sort ? <>
             <button type="button" class="btn btn-primary btn-block" onClick={sort}>{t("importSortNow", { n: left })}</button>
@@ -1130,7 +1143,7 @@ const readOn = (where: string): number => requestAnimationFrame(() => {
 });
 
 /** How each way of finding the account is said beside its name. */
-const INTO = { number: "importIntoNumber", layout: "importIntoLayout", balance: "importIntoBalance" } as const;
+const INTO = { number: "importIntoNumber", layout: "importIntoLayout", balance: "importIntoBalance", lines: "importIntoLines" } as const;
 
 function Into({ said, name }: { said: "importInto" | "importIntoNew" | (typeof INTO)[keyof typeof INTO]; name: string }) {
   const [, before, open, close, after] = /^(.*?)([「“]?)\n([」”]?)(.*)$/.exec(t(said, { name: "\n" }))!;
@@ -1145,8 +1158,8 @@ function Unread({ statement: { unread, unreadWords = [] }, adds }: { statement: 
   </div>;
 }
 
-function PreviewView({ store, step, book, toggle, amend, held, keep, cancel, change, into, listed }: {
-  store: Store;
+function PreviewView({ store, step, book, toggle, amend, held, keep, cancel, change, into, listed, follow }: {
+  store: Store; /** how many of the list go where this one goes (kin.ts) */ follow: number;
   /** which account it is, by its id, or that it is a new one (MaybeHeld.tsx) */ into: (said: string) => void; change: () => void; /** one of several: the way out is back to the list */ listed: boolean; step: Step & { at: "preview" }; book: ReturnType<typeof bookOf>;
   toggle: (i: number, list?: "alsoNew" | "without") => void; amend: (statement: ParsedStatement) => void; /** the account's lines so far */ held: readonly Txn[]; keep: () => void; cancel: () => void;
 }) {
@@ -1168,6 +1181,7 @@ function PreviewView({ store, step, book, toggle, amend, held, keep, cancel, cha
         <Into said={"fresh" in step.target ? "importIntoNew" : statement.account.wallet ? "importInto" : INTO[step.target.because as keyof typeof INTO] ?? "importInto"} name={nameOf(step.target)} />
         <button type="button" class="btn btn-quiet btn-small" onClick={change}>{t("importOtherAccount")}</button>
         <MaybeHeld target={step.target} say={into} />
+        {follow > 0 && <p class="hint">{t("previewFollow", { n: follow })}</p>}
       </div>
       <h2 class="sub">{t("previewTitle")}</h2>
       {statement.from && statement.to && <p class="facts"><span>{t("previewPeriod", { from: dayOf(statement.from), to: dayOf(statement.to) })}</span>
@@ -1189,7 +1203,7 @@ function PreviewView({ store, step, book, toggle, amend, held, keep, cancel, cha
       {statement.unread > 0 && !shots && <Unread statement={statement} adds={r.status === "reconciled"} />}
       {statement.warnings.includes("pending-left-out") && <p class="hint">{t("previewPending")}</p>}
       {statement.warnings.includes("investment-left-out") && <p class="hint">{t("previewInvestment")}</p>}
-      <p class="hint">{countsText(shown.counts)}{taking > 0 && shown.fills.length > 0 && <> {t("previewFillsToo", { n: shown.fills.length })}</>}</p>
+      <p class="hint">{sentences(countsText(shown.counts), ...(taking > 0 && shown.fills.length > 0 ? [t("previewFillsToo", { n: shown.fills.length })] : []))}</p>
       {/* (this file says what kind of merchant each is, which the lines here already did not have) */}
       {taking === 0 && shown.fills.length > 0 && <Note tone="done">{t("previewFills", { n: shown.fills.length })}</Note>}
       {shots && <p class="hint">{t("shotsTap")}</p>}

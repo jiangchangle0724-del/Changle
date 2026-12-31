@@ -3,7 +3,9 @@ import { KIND_NAMES, kindOf } from "../../../data/drawKinds";
 import { toSimplified } from "../../../data/t2s";
 import { DRAW_GUESS_MAX, DRAW_ROUND_MS, type DrawAward, type DrawView } from "../../protocol";
 import { clean, intIn, range, t, type Api, type GameDef } from "../api";
+import { PASS_MIN } from "../../drawPass";
 import { bankOf, type DrawBank } from "./drawBank";
+import { actPass, beginPass, passBooks, passSeats, passTimer, passView, type Pass } from "./drawPass";
 
 type D = 1 | 2 | 3;
 /** A round of this lap, for the lap's end: who drew what, who got it, how fast the first one did. */
@@ -57,6 +59,8 @@ type S = {
   upnext?: string | null;
   /** The lap's awards, at its end. */
   awards?: DrawAward[];
+  /** 传画 is on: everyone draws at once and hands it on (drawPass.ts). The rest of this waits until it's over. */
+  pass?: Pass | null;
 };
 
 const ROUND_MS = DRAW_ROUND_MS;
@@ -285,6 +289,36 @@ function nextRound(s: S, drawer: string, api: Api) {
   deal(s, api);
 }
 
+/** Another lap, the scores carried on: from the one after whoever drew last. */
+function anotherLap(s: S, api: Api) {
+  const last = s.log?.[s.log.length - 1]?.drawer ?? s.drawer;
+  s.lap = (s.lap ?? 1) + 1;
+  s.drew = [];
+  s.log = [];
+  s.nearBy = {};
+  s.awards = [];
+  const who = upNext(s, last, api) ?? api.ids()[0];
+  if (who) nextRound(s, who, api);
+}
+
+/**
+ * The host changes how the table plays: one draws and the others guess, or 传画. Only where nobody loses a word or a drawing
+ * by it: before one is chosen, or at the end.
+ */
+function changeWay(s: S, way: unknown, api: Api) {
+  if (way === "pass") {
+    if (s.pass || (s.phase !== "pick" && s.phase !== "final") || api.ids().length < PASS_MIN) return;
+    api.resetStrokes();
+    s.pass = beginPass(api);
+  } else if (way === "guess") {
+    if (!s.pass || (s.pass.phase !== "word" && s.pass.phase !== "end")) return;
+    api.clear("pass");
+    s.pass = null;
+    if (s.phase === "final") anotherLap(s, api);
+    else if (!api.has(s.drawer)) nextRound(s, upNext(s, s.drawer, api) ?? api.ids()[0] ?? "", api);
+  }
+}
+
 function endRound(s: S, api: Api, timedOut: boolean) {
   if (s.phase !== "draw") return;
   s.phase = "result";
@@ -354,6 +388,11 @@ export const draw: GameDef<S> = {
 
   act(s, pid, g, api) {
     const host = api.isHost(pid);
+    if (g.x === "way") {
+      if (host) changeWay(s, g.w, api);
+      return;
+    }
+    if (s.pass) return actPass(s.pass, pid, g, api);
     switch (g.x) {
       case "pick": {
         if (s.phase !== "pick" || (pid !== s.drawer && !host)) return;
@@ -459,23 +498,16 @@ export const draw: GameDef<S> = {
         return;
       }
       case "again": {
-        // another lap, the scores carried on: from the one after whoever drew last
-        if (s.phase !== "final" || !host) return;
-        const last = s.log?.[s.log.length - 1]?.drawer ?? s.drawer;
-        s.lap = (s.lap ?? 1) + 1;
-        s.drew = [];
-        s.log = [];
-        s.nearBy = {};
-        s.awards = [];
-        const who = upNext(s, last, api) ?? api.ids()[0];
-        if (who) nextRound(s, who, api);
+        if (s.phase === "final" && host) anotherLap(s, api);
         return;
       }
     }
   },
 
   timer(s, key, _d, api) {
-    if (key === "draw") endRound(s, api, true);
+    if (key === "pass") {
+      if (s.pass) passTimer(s.pass, api);
+    } else if (key === "draw") endRound(s, api, true);
     else if ((key === "hint1" || key === "hint2") && s.phase === "draw") {
       // more of the hint goes up: the kind halfway, a character with a quarter to go
       s.hints = key === "hint1" ? 1 : 2;
@@ -489,6 +521,11 @@ export const draw: GameDef<S> = {
 
   leave(s, pid, api) {
     // (the seat is already gone, or just watching now: api.ids() no longer has pid)
+    if (s.pass) {
+      passSeats(s.pass, api);
+      s.order = api.ids();
+      return;
+    }
     if (s.drawer === pid) {
       const next = after(s, pid, api);
       if (s.phase === "draw") {
@@ -525,11 +562,19 @@ export const draw: GameDef<S> = {
     s.order = api.ids();
   },
 
+  presence(s, _pid, _on, api) {
+    if (s.pass) passSeats(s.pass, api);
+  },
+
   canStroke(s, pid) {
     return s.phase === "draw" && pid === s.drawer;
   },
 
+  data: (s) => (s.pass ? passBooks(s.pass) : null),
+
   view(s, pid): DrawView {
+    // (a page opened before there was a 传画 sees somebody choosing a word)
+    if (s.pass) return { id: "draw", phase: "pick", drawer: s.drawer, d: 1, endsAt: 0, hint: null, word: null, guesses: [], solved: [], scores: s.scores, round: s.round, left: null, alone: false, choices: null, rerolled: true, pass: passView(s.pass, pid) };
     const w = s.word !== null ? DRAW_WORDS[s.word] : null;
     // (whoever has got it sees it again on their own phone; nobody learns anything they didn't type)
     const got = s.phase === "draw" && s.solved.includes(pid);

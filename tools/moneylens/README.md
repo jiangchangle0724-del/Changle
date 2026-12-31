@@ -36,9 +36,11 @@ and tests). The decisions taken, where it stands and what is next: `docs/briefs/
 | `xlsx.ts` | An Excel workbook's first sheet as CSV text |
 | `walletfile.ts` | The files Alipay and WeChat Pay export of a person's own payments |
 | `reconcile.ts` | Opening balance plus lines equals closing balance, to the cent (ACC-2) |
-| `dedupe.ts` | Duplicates across overlapping files of one account (ACC-3) |
+| `dedupe.ts` | Duplicates across overlapping files of one account (ACC-3), two kinds of file that go by two days included |
 | `transfers.ts` | Pairing moves between the user's own accounts and card payments (ACC-4), by what the two lines say of each other and what the person said of two like them; the vault's side is `src/app/moves.ts` |
 | `how.ts` | A line's wording taken apart: how its money moved, and whom it went to or came from; whether that is an account of the user's own (`betweenOwn`) or a credit card (`paysACard`) |
+| `currency.ts` | The currency a PDF statement says its amounts are in, by what its account is called or what it says of all of them |
+| `kinds.ts` | What tells one kind of account from another where its statement does not say: what the lines of a bank account, of a savings account and of a card are called |
 | `aft.ts` | What an automatic payment is for, by the national code or description it carries ("PAY/PAY", "Insurance") |
 | `trade.ts` | What kind of merchant the bank itself says a line's is ("Grocery Stores, Supermarkets"), and the category that is |
 | `packed.ts` | The merchants the app knows as it downloads them, taken apart (`scripts/pack.mjs` packs them at build time, a third of the size) |
@@ -265,7 +267,7 @@ change to `web/app/ui/motion.ts`, `sheet.ts` or what the styles say of a view tr
 | `web/app/ui/Consent.tsx` | Before first use: the five things agreed to, each a box of its own, the documents a tap away, "not for me" for whoever is not in BC or under 19 (CON-1 to CON-6). The texts are `legal/*.md` (drafts for counsel, English authoritative), taken in whole by the build (`web/app/legal.ts`); their hashes are `src/core/consent.ts`, checked against the files by `tests/consent.test.ts`; the record is `src/server/consent.ts`, and `vault/start` waits for it where `CONSENT` is "required" (wrangler.jsonc; assessment 1.22) |
 | `web/app/ui/Ledger.tsx` | The transactions: an account's lines, or every account's, searched; a category chosen for one, a rule made from one and taken back, a note (`src/app/transactions.ts`). Opened from a line of "where the money went" (the overview, the home, a month's review, a budget: `share`), only that category's lines of that month, under its total; a line filed elsewhere there stays in view (`listed`'s `share` and `keep`, `spentOn`). The category and the overview's month are kept with their steps of the browser's history, so a reload keeps them (`App.tsx`, `shareIn`, `monthIn`) |
 | `web/app/ui/Import.tsx` | Importing statements: the file, what it leaves open, the columns of a table two readings fit, the preview, the account, saving and sending |
-| `web/app/ui/Many.tsx` | Several statements at once (C80): the list, under their accounts; which go in with one press and which are looked at first is `src/app/batch.ts` |
+| `web/app/ui/Many.tsx` | Several statements at once (C80): the list, under their accounts; which go in with one press and which are looked at first is `src/app/batch.ts`; which files that name no account are one account's is `src/app/kin.ts` |
 | `web/app/ui/Ask.tsx`, `Answer.tsx`, `asked.ts` | Ask: a question in the person's own words, its answer as a card, and what is worth asking next. What a question says is read by `src/app/asked.ts` (with `when.ts` for times and `simplified.ts` for traditional characters), and worked out by `src/app/ask.ts` from the open ledger, on the device: no model, no request. A new way of saying something is a pattern in `asked.ts` and a line in `tests/ask-everyday.test.ts`; every question the page offers must be one it understands (the same test asks them all, in both languages) |
 | `web/app/ui/Enter.tsx` | 记一笔: a line written down by hand, in a sheet over the home, the transactions or the import page. Cash first, in any currency; what its words would file it under; what was written down before, a tap away (`src/app/entry.ts`) |
 | `web/app/ui/Money.tsx`, `rates.ts` | What of the home's month was in other currencies, how it is told in one, and the rates that is done by: asked of this server, kept on the device |
@@ -681,11 +683,24 @@ Most people's "bank statement" is a PDF. A PDF has no columns, only text at plac
   own lines show which. The line of the closing balance ends the table.
 - Money: a column of withdrawals or debits is money out, one of deposits or credits money in.
   With one column for both, "CR" is money in and "DR" money out; a plain number is money out on a
-  card's statement and money in on a bank account's; a minus or brackets turn it round. Whether
-  the statement is a card's is what the person said, or else what its first page says
-  ("Mastercard", "credit limit"); a table with money out and money in apart is never a card's. A
-  card's payments under a heading of their own are money in though they are plain numbers. Where a
-  balance stands after each line, a single column of amounts takes its signs from the balances.
+  card's statement and money in on a bank account's; a minus or brackets turn it round. A card's
+  payments under a heading of their own are money in though they are plain numbers. Where a
+  balance stands after each line, amounts printed without any sign take theirs from the balances.
+- Whether the statement is a card's or a bank account's is what the person said, or else what only
+  one of the two can be. First the balances: what is bought takes an account's down, and what is
+  owed on a card up (`byBalances`); that also tells a card's page that prints what was bought with a
+  minus. Then what the account is called, what only a card's page has ("credit limit", "minimum
+  payment"), what the columns are called ("Withdrawals", "Charges"), what the lines are
+  (`kinds.ts`: pay, fees and transfers are an account's, "thank you" is a card's), and the way what
+  was bought is printed to have gone. A card named in a line ("Visa Debit purchase", a card paid) or
+  offered beside is none: taken for one, a bank account's statement had all its signs the wrong way.
+- The amounts are in Canadian dollars unless the statement says otherwise: in its account's name ("U.S.
+  Dollar Chequing Account"), beside "Currency", in the names of its columns or in a line about all of
+  them (`currency.ts`). A purchase abroad, a rate and an offer say one too, and are not asked. A file
+  that says none goes to the account with its number, whatever that one is in (`whose.ts`).
+- Which kind of bank account it is, is what it is called there: beside its number, by a name that ends
+  in "account" or stands over the number, or beside "Account type". A bank can have "savings" in
+  its own name, and offers some.
 - The balances are read where the statement names them, a label and the amount beside it
   ("Previous balance", "New balance", "Total balance", "Opening balance"; a label, not a sentence
   that happens to start with one). A card's balance is what is owed: a balance below zero here,
