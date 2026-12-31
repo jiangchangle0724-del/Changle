@@ -40,7 +40,7 @@ and tests). The decisions taken, where it stands and what is next: `docs/briefs/
 | `transfers.ts` | Pairing moves between the user's own accounts and card payments (ACC-4), by what the two lines say of each other and what the person said of two like them; the vault's side is `src/app/moves.ts` |
 | `how.ts` | A line's wording taken apart: how its money moved, and whom it went to or came from; whether that is an account of the user's own (`betweenOwn`) or a credit card (`paysACard`) |
 | `currency.ts` | The currency a PDF statement says its amounts are in, by what its account is called or what it says of all of them |
-| `kinds.ts` | What tells one kind of account from another where its statement does not say: what the lines of a bank account, of a savings account and of a card are called |
+| `kinds.ts` | What tells one kind of account from another where its statement does not say: what the lines of a bank account, of a savings account and of a card are called, and which way what is paid goes beside what is bought (`whoPays`) |
 | `aft.ts` | What an automatic payment is for, by the national code or description it carries ("PAY/PAY", "Insurance") |
 | `trade.ts` | What kind of merchant the bank itself says a line's is ("Grocery Stores, Supermarkets"), and the category that is |
 | `packed.ts` | The merchants the app knows as it downloads them, taken apart (`scripts/pack.mjs` packs them at build time, a third of the size) |
