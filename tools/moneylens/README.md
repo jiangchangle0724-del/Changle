@@ -37,8 +37,8 @@ and tests). The decisions taken, where it stands and what is next: `docs/briefs/
 | `walletfile.ts` | The files Alipay and WeChat Pay export of a person's own payments |
 | `reconcile.ts` | Opening balance plus lines equals closing balance, to the cent (ACC-2) |
 | `dedupe.ts` | Duplicates across overlapping files of one account (ACC-3) |
-| `transfers.ts` | Pairing moves between the user's own accounts and card payments (ACC-4) |
-| `how.ts` | A line's wording taken apart: how its money moved, and whom it went to or came from |
+| `transfers.ts` | Pairing moves between the user's own accounts and card payments (ACC-4), by what the two lines say of each other and what the person said of two like them; the vault's side is `src/app/moves.ts` |
+| `how.ts` | A line's wording taken apart: how its money moved, and whom it went to or came from; whether that is an account of the user's own (`betweenOwn`) or a credit card (`paysACard`) |
 | `aft.ts` | What an automatic payment is for, by the national code or description it carries ("PAY/PAY", "Insurance") |
 | `trade.ts` | What kind of merchant the bank itself says a line's is ("Grocery Stores, Supermarkets"), and the category that is |
 | `packed.ts` | The merchants the app knows as it downloads them, taken apart (`scripts/pack.mjs` packs them at build time, a third of the size) |
@@ -206,7 +206,7 @@ asking the server, tested without a page; `src/app/idle.ts` is the fifteen minut
 device out; `src/app/erase.ts` asks for immediate erasure; `src/app/importing.ts` is what
 the import screen asks of the readers, `src/app/answers.ts` what it asks of the person (the
 questions a file leaves open, the columns the person names), `src/app/saving.ts` what it says
-once a statement is saved and sent, over `src/app/ledger.ts`. Assessments 1.10 to 1.12 have the
+once a statement is saved and sent, over `src/app/incoming.ts`. Assessments 1.10 to 1.12 have the
 reasons.
 
 The readers are not in the app's script, and neither is PDF.js (UX-7). The readers run in a
@@ -386,8 +386,9 @@ await store.flush();                                   // seal what changed and 
 
 ## A statement's way into the vault
 
-`src/app/ledger.ts` is the typed side of the store (`accounts`, `txns`, `imports`, `bookOf`) and
-the one way a statement is saved. Two steps, because the person has to see it first (IMP-6):
+`src/app/ledger.ts` is the typed side of the store (`accounts`, `txns`, `imports`, `bookOf`), and
+`src/app/incoming.ts` the one way a statement is saved; it loads with the screens that bring one in.
+Two steps, because the person has to see it first (IMP-6):
 
 ```ts
 const shown = preview(store, statement);               // changes nothing

@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ParsedStatement } from "../src/core/model";
-import { bookOf, preview, save, txns } from "../src/app/ledger";
+import { bookOf, txns } from "../src/app/ledger";
+import { preview, save } from "../src/app/incoming";
 import { queued, unsorted } from "../src/app/sorting";
 import { choose, chooseAndLearn, learnable, listed, makeRule, offerRule, ruleWords, takeBack } from "../src/app/transactions";
 import { MemoryCache } from "../src/vault/memory";

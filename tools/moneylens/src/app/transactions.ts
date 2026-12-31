@@ -24,7 +24,8 @@ import { lineMerchant } from "./overview";
 import { layoutsOf, numbers } from "./relationships";
 import { plain } from "../core/marks";
 import type { Store } from "../vault/sync";
-import { accounts, BOOK, bookOf, groupOf, imports, madeAt, sameAccounts, storedTxns, txns, unsureMoves } from "./ledger";
+import { accounts, BOOK, bookOf, groupOf, imports, madeAt, sameAccounts, storedTxns, txns } from "./ledger";
+import { pairSavedMoves, unsureMoves } from "./moves";
 import { onceFor } from "./once";
 import { tellerOf, type Told } from "./onemoney";
 import { DICTIONARY, ZH_NAMES } from "./shops";
@@ -356,13 +357,16 @@ const notWith = (txn: Value | undefined, id: string, add: boolean): string[] | u
 
 /**
  * The person's answer to two lines `unsureMoves` offers. Yes: one move, each keeps the other's id (as `pairSavedMoves`
- * writes them). No: these two are not one move, each names the other in `notWith`; either may still pair with another
- * line, a later statement's too (C46). Only a pair offered now: one already answered, or no longer free, is `invalid`.
+ * writes them), and so does every other pair worded like these two (`more`: how many): a move that comes back each month
+ * is asked about once. No: these two are not one move, each names the other in `notWith`; either may still pair with
+ * another line, a later statement's too (C46). Only a pair offered now: one already answered, or no longer free, is `invalid`.
  */
-export function answerMove(store: Store, out: string, into: string, same: boolean): Whole {
+export function answerMove(store: Store, out: string, into: string, same: boolean): Whole & { more?: number } {
   if (!unsureMoves(store).some((pair) => pair.out === out && pair.in === into)) return { ok: false, why: "invalid" };
-  return whole(same ? [changeStep(store, out, { pair: into }), changeStep(store, into, { pair: out })]
+  const done = whole(same ? [changeStep(store, out, { pair: into }), changeStep(store, into, { pair: out })]
     : [changeStep(store, out, { notWith: notWith(store.get(out), into, true) }), changeStep(store, into, { notWith: notWith(store.get(into), out, true) })]);
+  const more = done.ok && same ? pairSavedMoves(store) : 0;
+  return more ? { ...done, more } : done;
 }
 
 /** Keep apart a pair ("these are two separate transactions"), or undo that while both lines are still free. */
