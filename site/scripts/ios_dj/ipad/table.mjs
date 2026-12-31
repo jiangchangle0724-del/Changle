@@ -37,7 +37,12 @@ function tableOf(code) {
     waitUntil: () => {},
   };
   const room = new Room(ctx, { HUB: { idFromName: () => "hub", get: () => hub } });
-  const heard = (line, said) => (said === LINE_ASK ? line.send(LINE_OK) : void next(() => room.webSocketMessage(line, said)));
+  const heard = (line, said) => {
+    if (said === LINE_ASK) return line.send(LINE_OK);
+    next(() => room.webSocketMessage(line, said));
+    // (the big screen is here: no dancer, whose 3D is more than a Mac with a whole iPad on it has left)
+    if (!t.phone && /"screen":true/.test(said)) act(t, { x: "dancer", on: false });
+  };
   const t = { code, room, lines, next, heard, phone: null, deck: null };
   tables.set(code, t);
   return t;

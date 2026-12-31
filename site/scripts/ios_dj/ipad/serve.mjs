@@ -205,7 +205,12 @@ async function WALK() {
     await see("playing", 9);
     const f = slot().getBoundingClientRect();
     const mid = { do: "tap", ...onGlass(f.left + f.width / 2, f.top + f.height / 2) };
-    for (const n of [1, 2]) { await want({ ...mid, what: `one press ${n}` }); await see(`one press ${n}`, 12); }
+    for (const n of [1, 2, 3, 4]) {
+      // (from the third on this page has the keyboard first: does a finger on the video take it away, so that it's told?)
+      if (n > 2) { window.focus(); await sleep(300); }
+      await want({ ...mid, what: `one press ${n}` });
+      await see(`one press ${n}${n > 2 ? ", this page in focus before" : ""}`, 12);
+    }
     if (!playing()) { await phone("play"); await see("(a phone's play)", 8); }
     for (const n of [1, 2]) {
       const a = want({ ...mid, what: "twice" });

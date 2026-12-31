@@ -7,7 +7,7 @@
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd); SITE=$(cd "$HERE/../../.." && pwd)
 mkdir -p "$1"; OUT=$(cd "$1" && pwd); OLD=$(cd "$2" && pwd); NEW=$(cd "$3" && pwd)
-WORK=$(mktemp -d); SUMMARY=${GITHUB_STEP_SUMMARY:-/dev/null}
+WORK=$(mktemp -d)
 trap 'pkill -P $$ 2>/dev/null; xcrun simctl shutdown all 2>/dev/null' EXIT
 stamp() { echo "$(date +%T)  $*"; }
 XCODE=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
@@ -23,6 +23,7 @@ for runtime, devices in json.load(sys.stdin)["devices"].items():
         if d["name"].startswith("iPad"): found.append((int(m[1]), int(m[2]), "Pro 11" in d["name"], "Air 11" in d["name"], d["udid"], d["name"]))
 found.sort(); print(found[-1][4]); print(found[-1], file=sys.stderr)')
 stamp "starting"
+( while sleep 20; do date +%T; sysctl -n vm.swapusage; top -l 1 -o mem -n 7 -stats pid,command,cpu,mem 2>/dev/null | tail -7; done ) > "$OUT/load.log" 2>&1 &
 xcrun simctl boot "$ID"
 # (a name of its own for the page: YouTube is choosy about who shows its videos, and a bare number is nobody)
 NAME=tv.changle.ca; echo "127.0.0.1 $NAME" | sudo tee -a /etc/hosts > /dev/null || NAME=127.0.0.1
@@ -42,5 +43,5 @@ stamp "the finger is done"
 { echo "**The big screen on $(xcrun simctl list devices | grep "$ID" | sed 's/ (.*//;s/^ *//')**"; echo
   grep -o 'FINGER |.*' "$OUT/finger.log" | sed 's/^FINGER //'; echo
   grep -E "error:|Test Case.*(passed|failed)" "$OUT/finger.log" | sed 's/^/    /'; echo
-  grep -E '"page"|"step"|"missing"|"late"|"error"|"mac"|nopicture|by its number' "$OUT/said.log" | sed 's/^/    /'; } | tee -a "$SUMMARY"
+  grep -E '"page"|"step"|"missing"|"late"|"error"|"mac"|nopicture|by its number' "$OUT/said.log" | sed 's/^/    /'; } | tee -a "$OUT/summary.md"
 ls -la "$OUT" "$OUT/pictures"

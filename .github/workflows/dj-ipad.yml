@@ -74,7 +74,7 @@ jobs:
         # (two kinds of Mac, each with its own queue: whichever comes first answers)
         mac: [xcode-27, macos-latest]
     runs-on: ${{ matrix.mac }}
-    timeout-minutes: 60
+    timeout-minutes: 58
     defaults:
       run:
         working-directory: site
@@ -93,12 +93,48 @@ jobs:
         with:
           name: dj-ipad-dist-${{ github.run_id }}
           path: site/ipad-dist/
-      - run: bash scripts/ios_dj/ipad/run.sh dj-ipad ipad-dist/dist-old ipad-dist/dist-new
+      # (in the background, and what it saw sent on every few minutes: on Dec 26 both Macs went quiet in the middle of it, and
+      # took everything with them)
+      - name: The walk starts
+        run: |
+          mkdir -p dj-ipad
+          nohup bash scripts/ios_dj/ipad/run.sh dj-ipad ipad-dist/dist-old ipad-dist/dist-new > dj-ipad/run.log 2>&1 &
+          echo $! > walk.pid
         env:
-          STEPS: "${{ contains(github.ref, 'hand') && 'glass,new-hand' || '' }}"
+          STEPS: "${{ contains(github.ref, 'hand') && 'glass,new-hand' || 'glass,old-asked,new-asked,lab-stop,lab-cue,old-alone,new-alone,lab-roll' }}"
+      - run: bash scripts/ios_dj/ipad/wait.sh 540
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: dj-ipad-${{ matrix.mac }}-${{ github.run_id }}
+          name: dj-ipad-${{ matrix.mac }}-${{ github.run_id }}-1
+          path: site/dj-ipad/
+          retention-days: 14
+      - run: bash scripts/ios_dj/ipad/wait.sh 300
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dj-ipad-${{ matrix.mac }}-${{ github.run_id }}-2
+          path: site/dj-ipad/
+          retention-days: 14
+      - run: bash scripts/ios_dj/ipad/wait.sh 300
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dj-ipad-${{ matrix.mac }}-${{ github.run_id }}-3
+          path: site/dj-ipad/
+          retention-days: 14
+      - run: bash scripts/ios_dj/ipad/wait.sh 420
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dj-ipad-${{ matrix.mac }}-${{ github.run_id }}-4
+          path: site/dj-ipad/
+          retention-days: 14
+      - run: bash scripts/ios_dj/ipad/wait.sh 540
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dj-ipad-${{ matrix.mac }}-${{ github.run_id }}-5
+          path: site/dj-ipad/
+          retention-days: 14
+      - run: bash scripts/ios_dj/ipad/wait.sh 600
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dj-ipad-${{ matrix.mac }}-${{ github.run_id }}-6
           path: site/dj-ipad/
           retention-days: 14
