@@ -12,8 +12,10 @@
  * it), shown to whoever pays them; one line, and a member without one has none. `code` is the text
  * inside their 收款码 (2026-12-02: WeChat Pay, Alipay, UnionPay or PayPal; paycode.ts), drawn again
  * for whoever pays them. A 查看链接 gets neither (tools/split/src/room/ledger.ts, look).
+ * `away` (Steve, 2026-12-30: 可以一键删除…弹出一个选项问你是不是要apply 到所有的账单里面): not counted from here on. What
+ * they are in so far stands, and they settle up like anybody; what is recorded next starts without them (ops.ts, staying).
  */
-export type Member = { id: string; name: string; pay?: string; code?: string };
+export type Member = { id: string; name: string; pay?: string; code?: string; away?: true };
 
 /** Who an expense is shared between, and how. The ids are members' ids. */
 export type Split =
@@ -126,9 +128,10 @@ export type Expense = {
    */
   offset?: true;
   /**
-   * 替别人付 (Steve, 2026-12-25: 他愿意把别人的一起付了; cover.ts): an `offset` that is somebody paying for somebody else, on top of
-   * their own: whoever makes it up makes `payer`'s transfers in their place, to whoever they were to (settle.ts, takeOver).
-   * Only on an offset.
+   * 替别人付 (Steve, 2026-12-25: 他愿意把别人的一起付了; cover.ts): an `offset` that is somebody paying for somebody else. While it
+   * is there the two are one (2026-12-30: 把他们两个人合成同一个; ledger.ts, joined): whatever is `payer`'s to pay or to get, of what is
+   * bought later too, is that of whoever makes it up. `amount` is what it came to as it was made: shown nowhere but in
+   * the record, and nothing is worked out from it. Only on an offset.
    */
   covers?: true;
   /** when it was taken out, if it was: any number here means taken out (0 too), and it counts for nothing */
@@ -186,9 +189,14 @@ export type Ledger = {
   /**
    * 都转给一个人 (Steve, 2026-12-20): when set, the plan to settle up goes through this member
    * (settleThrough): everyone who owes pays them, and they pay everyone who is owed. Unset (or no
-   * longer on the roster): the fewest transfers. Anyone in the ledger can set it, for everyone.
+   * longer on the roster): the fewest transfers. Anyone in the ledger can set it, for everyone, until it is `kept`.
    */
   hub?: string;
+  /**
+   * 锁定怎么转 (Steve, 2026-12-30: 作为房主可以锁定用哪种方案结算，别人点开链接就能看到房主选的那种): whoever started the ledger
+   * settled which way it is, through `hub` or in the fewest transfers, and only they change it (changes.ts, way).
+   */
+  kept?: true;
   /**
    * 小世界 (2026-12-21): the little world picked for it, one of worlds.ts's. Unset (or one this side
    * doesn't know): the one its name asks for. Shown, and nothing more.
