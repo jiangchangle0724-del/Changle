@@ -414,6 +414,9 @@ export function shareBy(d: Draft, how: How, l: Ledger, decimals: Decimals, rot =
   return { ...d, how, amounts: Object.fromEntries(everyone.flatMap((id, i) => (parts[i] ? [[id, fromMinor(parts[i], decimals)]] : []))), rest: everyone.filter((id) => who.includes(id)) };
 }
 
+/** Someone who came into the ledger while it is being recorded, in on it too, the way it is shared: one more who shares it equally, with one share, or with what the typed amounts leave. */
+export const withOneMore = (d: Draft, id: string): Draft => (d.how === "shares" ? { ...d, shares: { ...d.shares, [id]: 1 } } : d.how === "exact" ? { ...d, rest: [...(d.rest ?? []), id] } : { ...d, among: [...d.among, id] });
+
 /**
  * 按金额, with the figures nobody typed worked out: they share what the typed ones leave, evenly, so
  * one figure changed (or the total) still comes to the whole. When everyone's is typed, or what is
@@ -432,7 +435,8 @@ export function withRest(d: Draft, l: Ledger, rot = 0): Draft {
   everyone.forEach((id, i) => {
     if (rest.includes(id)) amounts[id] = parts[i] ? fromMinor(parts[i], decimals) : "";
   });
-  return { ...d, amounts, rest };
+  // (somebody added this moment isn't on the roster asked of here yet: they keep their place, for when they are)
+  return { ...d, amounts, rest: [...rest, ...d.rest.filter((id) => !everyone.includes(id))] };
 }
 
 /** 按金额: one person's figure typed; emptied, they share the rest again. */
