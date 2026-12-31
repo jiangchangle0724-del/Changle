@@ -244,6 +244,9 @@ await test("straightface: the picture kept of a New Year's night says which nigh
     [[2027, 2, 21], "- / -"],
     [[2028, 1, 25], "2028年除夕 / Lunar New Year’s Eve 2028"],
   ] as const) ok(on(...(day as [number, number, number])) === said, `${day.join("-")}: ${on(...(day as [number, number, number]))}`);
+  // (most of them end after midnight, and it is still the same night)
+  ok(nightName(new Date(2027, 0, 1, 0, 40), "zh") === "2026年跨年夜" && nightName(new Date(2027, 0, 1, 11), "zh") === "2027年元旦", "twenty to one: still New Year's Eve");
+  ok(nightName(new Date(2027, 1, 6, 2, 10), "en") === "Lunar New Year’s Eve 2027" && nightName(new Date(2027, 1, 21, 1), "zh") === "2027年元宵节", "and so for the Lunar New Year");
 });
 
 await test("straightface: whatever a player reads has a printer's quotes, never a typewriter's", () => {
