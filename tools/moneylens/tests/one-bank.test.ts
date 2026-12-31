@@ -74,6 +74,8 @@ test("a person with one account is not asked, whatever a month brings; what does
   assert.equal(said(asked(store, csv(daily(9), closed - 1_234))), "Daily layout", "a line between the two files came in too late for the first");
   assert.equal(said(asked(store, csv([[month(9, 13), "KITEFIELD BOOKS", -2_200], [month(9, 19), "MOSSBANK FUEL", -5_100]], 90_000))), "? Daily", "nothing in it is like what the account has");
   assert.equal(said(asked(store, csv([[month(8, 27), "DUSKFOG COFFEE", -575]], 90_000))), "? Daily", "one line, a day after the last the account has");
+  assert.equal(said(asked(store, csv([[month(8, 12), "BILL PAYMENT PINWHEEL MOBILE", -5_500], [month(8, 28), "KITEFIELD BOOKS", -2_200]], 90_000))), "Daily layout", "one line it has, of an amount that is no round sum");
+  assert.equal(said(asked(store, csv([[month(8, 18), "TRANSFER TO SAVINGS", -20_000], [month(8, 28), "KITEFIELD BOOKS", -2_200]], 90_000))), "? Daily", "a round sum the same day can be another account's");
   // the same file once more is still its own
   assert.equal(said(asked(store, csv(daily(8), 50_000))), "Daily layout");
 });
