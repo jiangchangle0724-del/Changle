@@ -8,12 +8,12 @@ import { isOpen, isPlain, lookOf, nameOf, nothingNew, spanOf, type FoundItem, ty
 import type { Refusal } from "../../../src/app/importing";
 import { accounts } from "../../../src/app/ledger";
 import type { Store } from "../../../src/vault/sync";
-import { getLang, t, type Key } from "../i18n";
+import { t, type Key } from "../i18n";
 import { accountColour } from "./Accounts";
 import { heldName } from "./MerchantName";
-import { IconCheck, Note, todayHere } from "./common";
+import { IconCheck, Note } from "./common";
 import { Chevron } from "./glyphs";
-import { dayText } from "./meters";
+import { spanText } from "./span";
 
 const LOOKS: Record<Look, Key> = { failed: "manyFailed", asks: "manyAsks", whose: "manyWhose", guessed: "manyGuessed", mismatch: "manyMismatch", unread: "manyUnreadLines", doubt: "manyDoubt", likely: "manyLikely" };
 
@@ -22,16 +22,6 @@ type Of = FoundItem | (Item & { at: "saved" });
 type Group = { key: string; name: string; colour: string; fresh: boolean; items: Of[] };
 
 const daysOf = (item: Of): { from?: string; to?: string } => (item.at === "saved" ? item : spanOf(item.statement));
-
-/** The first and the last day, as they are said. */
-function spanText({ from, to }: { from?: string; to?: string }): string {
-  const today = todayHere();
-  if (!from || !to) return t("manyNoDays");
-  const first = dayText(from, today);
-  if (from === to) return first;
-  // (a month is said once: 「8 月 1 日 – 30 日」. An English day that says its year says both whole)
-  return from.slice(0, 7) === to.slice(0, 7) && (getLang() === "zh" || !/\d{4}/.test(first)) ? t("manySpanMonth", { from: first, day: Number(to.slice(8)) }) : t("manySpan", { from: first, to: dayText(to, today) });
-}
 
 function groupsOf(store: Store, items: readonly Item[]): Group[] {
   const held = accounts(store).filter((account) => !account.closed), groups = new Map<string, Group>();

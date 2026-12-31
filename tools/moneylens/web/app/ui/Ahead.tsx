@@ -51,7 +51,8 @@ function Sum({ left, today }: { left: Left; today: Day }) {
       {left.goals.map((g) => row(`goal-${g.id}`, <>{t("leftGoal")} · {heldName(g.name)}</>, -g.amount))}
       {row("left", t(left.left < 0 ? "leftOver" : "leftLabel"), left.left, true)}
     </dl>
-    <p>{left.perDay !== null && left.left >= 0 ? t("leftDays", { amount: money(left.perDay), n: left.daysLeft }) : t("leftHowThrough", { day: dayText(left.through, today) })}</p>
+    <p>{left.perDay === null || left.left < 0 ? t("leftHowThrough", { day: dayText(left.through, today) })
+      : left.daysLeft === 1 ? t("leftLast") + (getLang() === "zh" ? "。" : ".") : t("leftDays", { amount: money(left.perDay), n: left.daysLeft })}</p>
     <p class="hint">{t("leftHowFound")}</p>
   </>;
 }
@@ -96,7 +97,7 @@ export function Ahead({ left, items, currency, today, own, open, calendar }: {
     {left && <div class={`wallet-left${over ? " is-over" : ""}`}>
       <p class="wallet-left-words">
         <strong>{amountText(Math.abs(left.left), currency)}</strong>
-        <small>{left.perDay === null ? t("leftThrough", { day: dayText(left.through, today) }) : over ? "" : t("leftDaily", { amount: amountText(left.perDay, currency), n: left.daysLeft })}</small>
+        <small>{left.perDay === null ? t("leftThrough", { day: dayText(left.through, today) }) : over ? "" : left.daysLeft === 1 ? t("leftLast") : t("leftDaily", { amount: amountText(left.perDay, currency), n: left.daysLeft })}</small>
       </p>
       <Track left={left} />
     </div>}

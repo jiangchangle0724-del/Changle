@@ -66,6 +66,10 @@
   margin: 0;
   font-weight: 600;
 }
+.import-name {
+  display: inline-block;
+  max-width: 100%;
+}
 .import-destination .btn {
   min-height: var(--tap-crowded);
 }

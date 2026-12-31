@@ -17,7 +17,7 @@ import { dateText, downloadText, IconBin, Note, Shell, SyncLine, todayHere, useL
 import { WayIn } from "./Dashboard";
 import { MARK } from "./glyphs";
 import { heldName } from "./MerchantName";
-import { dayText } from "./meters";
+import { spanText } from "./span";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 
 type Undo = { removed: Txn[]; record: ImportRecord };
@@ -146,7 +146,7 @@ export function Privacy({ vault, ask, survey, read, back, erase, locked, gone, s
       if (alive.current) { setRecoverBusy(false); setVersion((v) => v + 1); }
     }
   };
-  const held = accounts(store), today = todayHere();
+  const held = accounts(store);
   const lines = txns(store);
   const history = imports(store).sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id));
   const importCounts = new Map<string, number>();
@@ -221,7 +221,7 @@ export function Privacy({ vault, ask, survey, read, back, erase, locked, gone, s
         const n = importCounts.get(r.id) ?? 0;
         return <li class="list-item privacy-import" key={r.id}>
           <span class="list-main">{heldName(held.find((a) => a.id === r.account)?.name ?? t("privacyUnknownAccount"))}</span>
-          <span class="list-sub">{r.from && r.to ? (r.from === r.to ? dayText(r.from, today) : t("privacyPeriod", { from: dayText(r.from, today), to: dayText(r.to, today) })) : dateText(Date.parse(r.at))} · <span>{t("privacyLines", { n })}</span></span>
+          <span class="list-sub">{r.from && r.to ? spanText(r) : dateText(Date.parse(r.at))}{"\u00a0· "}<span>{t("privacyLines", { n })}</span></span>
           {confirm === r.id ? <div class="privacy-section">
             <p role="status">{t("privacyConfirm", { n })}</p>
             <div class="row"><button type="button" class="btn btn-danger" onClick={() => take(r.id)}>{t("privacyDeleteConfirm")}</button><button type="button" class="btn btn-quiet" onClick={() => setConfirm(null)}>{t("privacyKeep")}</button></div>

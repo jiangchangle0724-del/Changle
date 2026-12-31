@@ -3860,6 +3860,12 @@ try {
     const demoLeft = demo.locator(".dashboard-coming");
     const leftWords = (await demoLeft.locator(".wallet-left-words").innerText()).replace(/\s+/g, " ");
     assert.match(leftWords, /^\$[\d,]+\.\d\d 每天约 \$[\d,]+\.\d\d，还有 3 天$/, leftWords);
+    // (on the last day of a month what is left is for that day: the same figure is not said twice)
+    const lastDay = await demo.context().newPage();
+    await lastDay.clock.setFixedTime(new Date("2026-11-30T12:00:00-08:00"));
+    await lastDay.goto(`${ORIGIN}/demo`);
+    await lastDay.locator(".wallet-left-words").getByText("今天是这个月最后一天", { exact: true }).waitFor();
+    await lastDay.close();
     await demoLeft.getByRole("heading", { name: "还能花", exact: true }).waitFor();
     await demoLeft.getByRole("button", { name: /还能花多少，怎么算的/ }).click();
     const leftSheet = demo.getByRole("dialog");
