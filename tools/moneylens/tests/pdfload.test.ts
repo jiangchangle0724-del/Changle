@@ -36,6 +36,7 @@ g.document = { createElement: () => new Fake(), head: { append: (tag: Fake) => t
 g.Worker = FakeWorker;
 g.PDF_SCRIPT = "/assets/pdf-AAAA1111.js";
 g.PDF_WORKER = "/assets/pdf-worker-BBBB2222.js";
+g.PDF_SCANS = "/assets/pdf-scans-CCCC3333.js";
 const loaded = (tag: Fake): void => {
   g.MoneyLensPdf = lib;
   tag.fire("load");
@@ -118,4 +119,33 @@ test("a start given up by an end does not undo the start after it: a screen aski
   FakeWorker.made.at(-1)!.fire("message", { data: PDF_UP });
   assert.deepEqual(await Promise.all([second, third]), [lib, lib]);
   fresh.endPdfReader();
+});
+
+test("a scan has a worker of its own, one at a time: asked for the other, the one that is there or coming ends", async () => {
+  const before = FakeWorker.made.length, made = (): FakeWorker[] => FakeWorker.made.slice(before), up = (): void => FakeWorker.made.at(-1)!.fire("message", { data: PDF_UP });
+  const text = pdfReader();
+  await settle();
+  up();
+  await text;
+  const scan = pdfReader(true);
+  assert.equal(made()[0]!.terminated, true);
+  await settle();
+  // (two screens at once: one worker, as for the other)
+  const also = pdfReader(true);
+  await settle();
+  up();
+  assert.deepEqual(await Promise.all([scan, also]), [lib, lib]);
+  assert.deepEqual(made().map((worker) => worker.url), ["/assets/pdf-worker-BBBB2222.js", "/assets/pdf-scans-CCCC3333.js"]);
+  assert.equal(lib.GlobalWorkerOptions.workerPort, made()[1]);
+  // back to a PDF with text while the scan's is still there; and one asked for while the other is still coming up
+  const next = pdfReader();
+  const given = assert.rejects(next, /no-pdf-reader/);
+  await settle();
+  const last = pdfReader(true);
+  await given;
+  await settle();
+  up();
+  assert.equal(await last, lib);
+  assert.deepEqual(made().map((worker) => [worker.url.slice(8, 17), worker.terminated]), [["pdf-worke", true], ["pdf-scans", true], ["pdf-worke", true], ["pdf-scans", false]]);
+  endPdfReader();
 });

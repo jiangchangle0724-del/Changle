@@ -113,6 +113,30 @@ test("a line with a digit it is not sure of is looked at twice more: two that ag
   assert.deepEqual(await of([["-16.27", 0.6], ["-16.21", 0.9], ["-16.24", 0.9]]), ["-16.27", true, 3]);
 });
 
+test("a sheet that lies on its side, or stands on its head, is told so before any of it is read; one that is only hard to read is read", async () => {
+  /** What is said of a picture with these lines on it. `heads`: which end of a line its mark is at, where it is read well. */
+  const told = async (lines: readonly (readonly [number, number, number, number])[], well: "left" | "right" | null, part = false) => {
+    const picture = blank(640, 640), turns: (number | undefined)[] = [];
+    for (const [x, y, x1, y1] of lines) ink(picture, x, y + 4, x1, y1 - 4), ink(picture, x, y - 2, x + 12, y1 + 2);
+    const run: Run = async (which, input, [, , high, wide]) => {
+      if (which === "find") return { data: mapOf(wide, high, lines.map((line) => line.map((n) => Math.round((n * wide) / 640)) as [number, number, number, number])), dims: [1, 1, high, wide] };
+      // (the mark is higher than the line: is there anything on the top rows at the left end?)
+      let left = 0, right = 0;
+      for (let y = 8; y < 14; y++) for (let x = 0; x < wide / 2; x++) (left += Number(input[(high + y) * wide + x]! < 0)), (right += Number(input[(high + y) * wide + wide - 1 - x]! < 0));
+      return saying("abab", well === null ? 0.5 : (left > right) === (well === "left") ? 0.97 : 0.45);
+    };
+    const pieces = await readPicture(picture, run, KNOWN, { leans: ({ turn }) => turns.push(turn), ...(part ? { keep: [0, 600] } : {}) });
+    return [turns, pieces.length];
+  };
+  const across = [60, 140, 220, 300, 380, 460].map((y) => [60, y, 560, y + 24] as const), down = across.map(([x, y, x1, y1]) => [y, x, y1, x1] as const);
+  assert.deepEqual(await told(across, "left"), [[undefined], 6]);
+  assert.deepEqual(await told(across, "right"), [[180], 0]);
+  assert.deepEqual(await told(across, null), [[undefined], 6]);
+  assert.deepEqual(await told(down, "left"), [[90], 0]);
+  // (a part of a long picture is a phone's own screen: that lies nowhere)
+  assert.deepEqual((await told(down, "left", true))[0], [undefined]);
+});
+
 test("a long picture goes in parts that cover it, each row's line read in one of them", () => {
   assert.deepEqual(slicesOf(1080, 2340), [{ from: 0, to: 2340, keep: [0, 2340] }]);
   const parts = slicesOf(1080, 20000);

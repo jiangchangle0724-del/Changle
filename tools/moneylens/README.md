@@ -874,6 +874,14 @@ reader. There is no second set of rules for what a statement is.
    yet under a heading of its own. `tabled` sets it out as the table it could be, one line for each, and everything after
    goes as for a statement. A shop's receipt is set the same way and is none: its words say so.
 
+8. **A scanned PDF** has no text, or a line the scanner put there. `readWhole` (`web/app/ui/reading.ts`) has its pages drawn
+   (`src/web/pdfdraw.ts`) and they are read as chosen pictures are. One with words of its own (what a scanner took each page
+   to say) is read by those first, and by its pictures where they do not agree with its balances; the better of the two is
+   shown (`better`). What scanners write is opened in a worker of its own, `web/app/pdfscans.ts`, asked for only then.
+9. **On its side or its head**: a phone held over a table cannot tell which way up a sheet is. `readPicture` says so before it
+   reads any of it (nearly all lines run down the picture; or the longest read a good deal better the other way up), and the
+   page turns it (`turned` in `pictures.ts`) and asks again.
+
 Days with no year on the page are the last such days there have been; a PDF that says no year is still refused.
 
 ## The payment apps' own files, Excel and zips

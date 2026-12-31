@@ -92,8 +92,12 @@ export function linesOn(map: Float32Array, w: number, h: number): Box[] {
   return boxes;
 }
 
-/** How much a page's lines fall for every dot across: at its top (`by`), and more or less of it going down (`more`, for every width of the page), as on a photograph taken from the side. */
-export type Fall = { by: number; more: number };
+/**
+ * How far the lines of a page fall for every dot across: `by` at its top, and so much `more` for every width further down.
+ * `turn`: instead, that the picture lies on its side or stands on its head, and has to be turned so far clockwise first
+ * (once on its feet it can still be on its head).
+ */
+export type Fall = { by: number; more: number; turn?: 90 | 180 };
 /** A page that leans less than this is read as it stands: a fifth of a line, over its whole width. */
 const LEVEL = 0.0025;
 /**
@@ -256,6 +260,13 @@ export function partsOf(ink: Uint8Array): [number, number][] {
 
 /** Less sure than this of a digit, a line is looked at again; or of all its characters, a long one. */
 const DOUBT = 0.9, UNSURE = 0.92;
+/** A line as `taken`, the other way up. */
+function onHead<T extends { w: number; wide: number; dots: Float32Array<ArrayBuffer>; ink: Uint8Array }>(line: T): T {
+  const { w, wide } = line, dots = new Float32Array(line.dots.length);
+  for (let c = 0; c < 3; c++) for (let y = 0; y < HIGH; y++) for (let x = 0; x < w; x++) dots[(c * HIGH + HIGH - 1 - y) * wide + w - 1 - x] = line.dots[(c * HIGH + y) * wide + x]!;
+  return { ...line, dots, ink: line.ink.slice().reverse() };
+}
+
 /** A box with so many dots more on every side of it, or fewer. */
 const grown = (box: Box, by: number, { width, height }: Picture): Box => ({ ...box, x: Math.max(0, box.x - by), y: Math.max(0, box.y - by), x1: Math.min(width, box.x1 + by), y1: Math.min(height, box.y1 + by) });
 
@@ -275,7 +286,8 @@ export function slicesOf(width: number, height: number): { from: number; to: num
  * Everything written on a picture, or on a part of one, from the top down, where it stands in widths of the picture.
  * `characters`: what the second network's answers stand for (the first is none). `keep`: only the lines whose middle is
  * between these rows. `went`: how far along it is, from 0 to 1, and what was just read. `leans`: told how far the page
- * leans, before any of it is read: each piece then stands where its middle is, as high as it is itself.
+ * leans, before any of it is read: each piece then stands where its middle is, as high as it is itself; or that it has
+ * to be turned first, and then none of it is read.
  */
 export async function readPicture(picture: Picture, run: Run, characters: readonly string[], { keep = [0, picture.height], went = () => undefined, leans = () => undefined }: { keep?: readonly [number, number]; went?: (part: number, piece?: Piece) => void; leans?: (fall: Fall) => void } = {}): Promise<Piece[]> {
   const { width, height } = picture, across = Math.min(width, 2 * LOOK, LOOK * Math.max(1, Math.sqrt((SCREEN * width) / height))), w = Math.max(32, Math.round(across / 32) * 32), h = Math.max(32, Math.round((height * w) / width / 32) * 32);
@@ -283,15 +295,16 @@ export async function readPicture(picture: Picture, run: Run, characters: readon
   const sx = width / w, sy = height / h;
   const boxes = linesOn(map, w, h).map((b): Box => ({ x: Math.max(0, b.x * sx), y: Math.max(0, b.y * sy), x1: Math.min(width, b.x1 * sx), y1: Math.min(height, b.y1 * sy), ...(b.lean === undefined ? {} : { lean: (b.lean * sy) / sx }) }))
     .filter((b) => (b.y + b.y1) / 2 >= keep[0] && (b.y + b.y1) / 2 < keep[1]).sort((a, b) => a.y - b.y || a.x - b.x);
+  // (one that lies on its side: nearly all its lines run down it. It is for the page to turn it, and to ask again)
+  const whole = keep[0] <= 0 && keep[1] >= height, long = boxes.filter((b) => Math.max(b.x1 - b.x, b.y1 - b.y) > 3 * Math.min(b.x1 - b.x, b.y1 - b.y));
+  if (whole && long.length > 4 && long.filter((b) => b.y1 - b.y > b.x1 - b.x).length > long.length * 0.7) return leans({ by: 0, more: 0, turn: 90 }), [];
   const fall = fallOf(boxes.map((b) => ({ ...b, x: b.x / width, y: b.y / width, x1: b.x1 / width, y1: b.y1 / width })));
-  leans(fall);
   // (a long line knows its own lean best; a short one leans as the page does there)
   for (const b of boxes) {
     const at = fall.by + (fall.more * (b.y + b.y1)) / 2 / width;
     if (!fall.by && !fall.more) delete b.lean;
     else if (b.lean === undefined || Math.abs(b.lean - at) > 0.01) b.lean = at;
   }
-  went(0.35);
   const pieces: Piece[] = [];
   /** One line as the second network takes it: dots of its height, and which of its columns have anything on them. */
   const lineOf = (box: Box, by = 1) => {
@@ -307,6 +320,15 @@ export async function readPicture(picture: Picture, run: Run, characters: readon
     const { data, dims } = await run("read", one.dots, [1, 3, HIGH, one.wide]);
     return wordsOf(data, dims[1]!, dims[2]!, characters, one.wide, one.ink);
   };
+  // (and one that stands on its head: its longest lines are read badly, and a good deal better the other way up)
+  if (whole) {
+    const widest = boxes.filter((b) => b.x1 - b.x > 4 * (b.y1 - b.y)).sort((a, b) => b.x1 - b.x - (a.x1 - a.x)).slice(0, 6).map((b) => lineOf(b));
+    const sureOf = async (lines: ReturnType<typeof lineOf>[]): Promise<number> => { let sum = 0; for (const line of lines) sum += (await said(line)).sure; return sum / lines.length; };
+    const sure = widest.length > 3 ? await sureOf(widest) : 1;
+    if (sure < 0.8 && (await sureOf(widest.map(onHead))) > sure + 0.1) return leans({ by: 0, more: 0, turn: 180 }), [];
+  }
+  leans(fall);
+  went(0.35);
   for (const [i, whole] of boxes.entries()) {
     const had = pieces.length;
     // (only a line that runs across: in a short one, the space before a time can be as wide)

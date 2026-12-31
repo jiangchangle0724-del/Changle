@@ -7,6 +7,7 @@
  * (web/app/pdfscans.ts). Limits: 10 MB, `MAX_DRAWN` pages, `PAGE_MS` for each.
  */
 import { MAX_FILE_BYTES } from "../core/sniff";
+import { pictureOf } from "./canvasfile";
 import { letGo, opening, type PdfError, type PdfLib, stoppedBy } from "./pdf";
 
 /** Each page is some seconds' reading: a statement has a handful. */
@@ -84,14 +85,11 @@ export async function pdfPictures(lib: PdfLib, bytes: Uint8Array, { name, lastMo
       const drawing = page.render({ canvas, viewport, background: "white", ...HOW });
       try {
         await timely(drawing.promise);
-        const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.94));
-        if (!blob) return { ok: false, error: "malformed" };
-        pictures.push(new File([blob], `${name.replace(/\.pdf$/i, "")}-${n}.jpg`, { type: "image/jpeg", lastModified }));
+        pictures.push(await pictureOf(canvas, `${name.replace(/\.pdf$/i, "")}-${n}.jpg`, lastModified));
       } catch (error) {
         drawing.cancel();
         throw error;
       } finally {
-        // (an iPhone counts a canvas against the page until it is let go of)
         canvas.width = canvas.height = 0;
         page.cleanup();
       }

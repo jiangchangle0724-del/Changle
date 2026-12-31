@@ -238,7 +238,11 @@ test("(reads the source) the screen reads only through the worker, and every one
   // a file read whole (reading.ts, since C80) asks whether the screen still waits after every step it waits for itself,
   // and hands back nothing once it does not; the screen's own readings look at `alive`, or are `went`, which looks itself
   assert.match(whole, /const first = await readIn\([^\n]*\n\s*if \(!here\(\)\) return null;/);
-  assert.match(whole, /await readIn\(\{ op: "pages"[^\n]*\n\s*return here\(\) \?/);
+  assert.match(whole, /await readIn\(\{ op: "pages"[^\n]*\n\s*if \(!here\(\)\) return null;/);
+  // (a scan's pages: whether it is one, and what was drawn of it)
+  assert.match(whole, /await isScan\([^\n]*\|\| !here\(\)\) return here\(\) \? own : null;/);
+  assert.match(whole, /const scan = await drawn\([^\n]*\n\s*return !here\(\) \? null :/);
+  assert.match(whole, /made = await pdfPictures\([^\n]*here \}\);\s*\n[\s\S]{0,120}endPdfReader\(\);\s*\n\s*if \(!here\(\)\) return null;/);
   assert.match(screen, /const reading = await pagesRead\(pages[^\n]*\n\s*if \(!alive\.current\) return;/);
   // (pages, a PDF's or those pictures were made into, are read again by one function; what is on pictures the first time asks whether the screen waits)
   assert.match(pictures, /export async function pagesRead\([^\n]*\n[^\n]*await readIn\(\{ op: "pages"/);

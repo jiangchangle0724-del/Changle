@@ -3,6 +3,7 @@
 // keeps no page from answering. Nothing of the file is kept but in this page's memory, and nothing of it is sent.
 import type { Hints, Reading, Refusal } from "../../../src/app/importing";
 import type { PdfPage } from "../../../src/core/pdftext";
+import { reconcile } from "../../../src/core/reconcile";
 import { MAX_FILE_BYTES } from "../../../src/core/sniff";
 import { pdfPages } from "../../../src/web/pdf";
 import { isScan, pdfPictures } from "../../../src/web/pdfdraw";
@@ -11,8 +12,23 @@ import { endPdfReader, pdfReader } from "../../../src/web/pdfload";
 import { readIn } from "../../../src/web/readerload";
 import { widestOf } from "./pictures";
 
-/** What a file holds; a PDF's comes with its pages' text, to be read again as another kind of account or currency; a scan's, with its pages as pictures, still to be read. */
+/**
+ * What a file holds; a PDF's comes with its pages' text, to be read again as another kind of account or currency. A
+ * scan's comes with its pages as pictures, still to be read: `reading` is then what its own words made, if it has any.
+ */
 export type Whole = { reading: Reading; pages?: readonly PdfPage[]; pictures?: readonly File[] };
+
+/** How well a file was read: not at all; as something; or as statements that all agree with their own balances. */
+const how = ({ reading }: Whole): number =>
+  reading.is !== "read" ? 0 : reading.statements.every((s) => !s.unread && reconcile(s.lines, s.opening, s.closing).status === "reconciled") ? 2 : 1;
+/**
+ * Of what a scan's pictures say and what its own words did, the better; the pictures where they are as good, since each
+ * line can be held against them. Where there is nothing in either, the file itself says why, unless nothing here can read pictures.
+ */
+export function better(pictures: Whole[], { pictures: _, ...own }: Whole): Whole[] {
+  const most = Math.max(...pictures.map(how)), unable = pictures.some(({ reading }) => reading.is === "refused" && reading.why === "no-picture-reader");
+  return how(own) > most || (!most && !unable && own.reading.is === "refused") ? [own] : pictures;
+}
 
 const refused = (why: Refusal): Whole => ({ reading: { is: "refused", why } });
 
@@ -28,7 +44,7 @@ async function drawn(file: File, bytes: Uint8Array, here: () => boolean, passwor
   }
   endPdfReader();
   if (!here()) return null;
-  return made.ok ? { ...refused("no-text"), pictures: made.pictures } : refused(made.error);
+  return made.ok ? { ...refused("no-text"), pictures: made.pictures } : refused(made.error === "too-long" ? "long-scan" : made.error);
 }
 
 /** For PDFs that ask for a password: those that opened one before, while the screen is there, and how the person is asked for another (`wrong`: the last one given was not it; null: it stays shut). */
@@ -80,7 +96,11 @@ export async function readWhole(file: File, hints: Hints, here: () => boolean, p
   }
   if (!here()) return null;
   const reading = await readIn({ op: "pages", pages: pages.pages, hints });
-  // (what it says is no statement: it can be a scan with a few words the scanner put there, or with what it took the page to say)
-  if (here() && reading.is === "refused" && reading.why !== "for-others" && (await isScan(lib, bytes, key)) && here()) return drawn(file, bytes, here, key);
-  return here() ? { reading, pages: pages.pages } : null;
+  if (!here()) return null;
+  const own: Whole = { reading, pages: pages.pages };
+  // (what it says is no statement, or one that does not agree with itself: it can be a scan all the same, with a line the scanner
+  // put there, or with what it took each page to say)
+  if (how(own) === 2 || (reading.is === "refused" && reading.why === "for-others") || !(await isScan(lib, bytes, key)) || !here()) return here() ? own : null;
+  const scan = await drawn(file, bytes, here, key);
+  return !here() ? null : scan?.pictures ? { ...own, pictures: scan.pictures } : own;
 }
