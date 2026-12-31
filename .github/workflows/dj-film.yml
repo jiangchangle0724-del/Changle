@@ -78,7 +78,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: |
-          sudo apt-get -qq update && sudo apt-get -qq install -y libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libice6 libgl1 libegl1 > /dev/null
+          sudo apt-get -qq update && sudo apt-get -qq install -y libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libice6 libgl1 libegl1 libcairo2 > /dev/null
           pip install -q bpy==5.3.1 numpy==2.5.3 scipy pillow opencv-python-headless OpenEXR playwright==1.63.0 cairocffi
       - uses: actions/download-artifact@v5
         with:

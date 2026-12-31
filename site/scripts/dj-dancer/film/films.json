@@ -87,5 +87,30 @@
     "samples": 10,
     "wears": "club",
     "parts": 1
+  },
+  "sway-qipao": {
+    "take": {"outfit": "qipao", "dance": "own-sway", "fps": 24, "secs": 19.16666667, "blinks": [1.1, 3.6, 6.0, 8.9, 11.2, 14.1, 16.8], "smile": 0.5, "wide": 0.08, "heed": 0.3, "skirt": {"keep": 40, "air": 1.0}},
+    "look": {"eye": 1.08, "least": 10},
+    "samples": 10,
+    "wears": "qipao",
+    "parts": 2,
+    "as": "sway"
+  },
+  "silly-qipao": {
+    "take": {"outfit": "qipao", "dance": "own-silly", "fps": 24, "secs": 18.41666667, "blinks": [1.3, 3.8, 5.9, 8.6, 11.8, 14.0, 16.9], "smile": 0.6, "wide": 0.08, "heed": 0.3, "skirt": {"keep": 40, "air": 1.0}},
+    "look": {"eye": 1.08, "least": 10},
+    "samples": 10,
+    "wears": "qipao",
+    "parts": 2,
+    "as": "silly"
+  },
+  "sway-cloud": {
+    "take": {"outfit": "cloud", "dance": "own-sway", "fps": 24, "secs": 19.16666667, "blinks": [1.1, 3.6, 6.0, 8.9, 11.2, 14.1, 16.8], "smile": 0.4, "wide": 0.08, "heed": 0.3},
+    "look": {"eye": 1.08, "least": 10},
+    "samples": 10,
+    "wears": "cloud",
+    "parts": 2,
+    "as": "sway",
+    "grade": {"q": 82}
   }
 }

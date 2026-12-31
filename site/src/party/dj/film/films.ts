@@ -38,7 +38,7 @@ export const RETIRED: readonly string[] = [];
 /** Which making of the films this is, in their addresses (tests/dancer-film.test.ts says what to write when they've changed). */
 export const FILMS_MADE = "64f8eb65";
 export const filmFile = (id: string) => `${DANCER_DIR}/film/${id}.film?v=${FILMS_MADE}`;
-/** What she wears in the films for each cut of the figure drawn on the page (the song's: dances.ts outfitFor). */
+/** What she wears in the films for a cut of the figure drawn on the page (the song's: dances.ts outfitFor) no film of a dance is in. */
 const WEARS: Record<string, string> = { gown: "silk-red", qipao: "silk-red" };
 /** A film's dance's own tempo. */
 const danceOf = (dance: string): { bpm: number; slow?: number } => {
@@ -60,21 +60,40 @@ export function filmRate(f: Pick<FilmId, "dance">, bpm: number): { rate: 1 | 0.5
   const rate = natural ?? (off(0.5) < off(1) ? 0.5 : 1);
   return { rate, off: natural === null ? off(rate) : 0 };
 }
-/** The dances for a song at `bpm`, never one all song: the look's that go naturally at its tempo; fewer than two of them, the look's two nearest. */
-function dancesFor(look: Look, bpm: number): string[] {
+/** What she wears in the films for a song's outfit (as dances.ts has it): the cut itself, or what goes for it. */
+const wearsFor = (outfit: string): string[] => {
+  const cut = cutOf(outfit);
+  return WEARS[cut] ? [cut, WEARS[cut]] : [cut];
+};
+/**
+ * The dances for a song at `bpm`, never one all song: the look's that go naturally at its tempo (fewer than two of them, the
+ * look's two nearest); of those the ones filmed in what this song wears, where there are two or more: she doesn't change in
+ * the middle of it.
+ */
+function dancesFor(look: Look, bpm: number, outfit: string): { dance: string; wears: string }[] {
   const own = [...new Set(FILMS.filter((f) => f.looks.includes(look)).map((f) => f.dance))].map((dance) => ({ dance, off: filmRate({ dance }, bpm).off }));
   const can = own.filter((x) => !x.off);
-  return (can.length > 1 ? can : own.sort((x, y) => x.off - y.off).slice(0, 2)).map((x) => x.dance);
+  const list = (can.length > 1 ? can : own.sort((x, y) => x.off - y.off).slice(0, 2)).map((x) => x.dance);
+  const filmed = (dance: string, w: string) => FILMS.some((f) => f.dance === dance && f.wears === w && f.looks.includes(look));
+  for (const w of wearsFor(outfit)) {
+    const in_ = list.filter((d) => filmed(d, w));
+    if (in_.length > 1) return in_.map((dance) => ({ dance, wears: w }));
+  }
+  return list.map((dance) => ({ dance, wears: wearsFor(outfit).find((w) => filmed(dance, w)) ?? FILMS.find((f) => f.dance === dance && f.looks.includes(look))!.wears }));
 }
 /** One turn of what she dances to a song: a film, how it goes to the song, and how many of the song's beats it's on. */
 type Turn = { film: FilmId; rate: 1 | 0.5; beats: number };
 /** Her turns over a song at `bpm`, one after another and round again: eight bars of each dance, all of a longer one; in what this song wears (`outfit`, as dances.ts has it) where it's been filmed in that. */
 function turnsFor(look: Look, bpm: number, outfit: string): Turn[] {
-  const cut = cutOf(outfit);
-  return dancesFor(look, bpm).flatMap((dance) => {
-    const those = FILMS.filter((f) => f.dance === dance);
-    const worn = those.filter((f) => f.wears === (WEARS[cut] ?? cut));
-    const on = worn.length ? worn : those.filter((f) => f.wears === those[0].wears);
+  // (asked for every picture: worked out once for each song)
+  const key = `${look} ${bpm} ${outfit}`;
+  if (key !== lastTurns.key) lastTurns = { key, turns: workOut(look, bpm, outfit) };
+  return lastTurns.turns;
+}
+let lastTurns: { key: string; turns: Turn[] } = { key: "", turns: [] };
+function workOut(look: Look, bpm: number, outfit: string): Turn[] {
+  return dancesFor(look, bpm, outfit).flatMap(({ dance, wears }) => {
+    const on = FILMS.filter((f) => f.dance === dance && f.wears === wears && f.looks.includes(look));
     const { rate } = filmRate({ dance }, bpm);
     // (a longer dance's eight bars are eight of its own: half-time they take the song sixteen)
     if (on[0].part) return [...on].sort((a, b) => a.part! - b.part!).map((film) => ({ film, rate, beats: (film.beats ?? DANCE_BEATS) / rate }));

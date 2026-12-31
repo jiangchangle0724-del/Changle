@@ -22,7 +22,7 @@ def long(name, only):
     x = np.load(take)['travel']; n = len(x)-1; m = n//P; assert n == m*P, (n, P); x = x-(x[:n].max()+x[:n].min())/2; at = lambda i: str(d/f'{i:03d}'); foot = None; OUT.mkdir(exist_ok=True)
     for k in range(P):
         if only and k+1 not in only: continue
-        a, z, over = k*m, (k+1)*m, int(k+1 < P); head = dict(id=f'{name}-{k+1}', dance=name, outfit=f['wears'], beats=h['take']//P, bpm=h['bpm'], over=over, travel=[round(float(v), 4) for v in x[a:z+over]], foot=f.get('foot') or foot)
+        a, z, over = k*m, (k+1)*m, int(k+1 < P); head = dict(id=f'{name}-{k+1}', dance=f.get('as', name), outfit=f['wears'], beats=h['take']//P, bpm=h['bpm'], over=over, travel=[round(float(v), 4) for v in x[a:z+over]], foot=f.get('foot') or foot)
         foot = film([at(i) for i in range(a, z+over)], str(OUT/f'{name}-{k+1}.film'), head, f.get('grade', {}), at(a-1) if a else None, at(z+1) if over else None)
 for name in [a for a in sys.argv[1:] if not a.startswith('--')]:
     name, _, only = name.partition(':')
