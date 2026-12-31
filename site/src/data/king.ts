@@ -1,5 +1,6 @@
 import type { Command, From, Heat, Season } from "./kingKit";
 import { danceText, DANCES } from "./kingDance";
+import { ORDERS } from "./kingPlay";
 import { FATE } from "./kingFate";
 import { HOT } from "./kingHot";
 import { LABELS, PLACES, WORLD, type PlaceId } from "./kingWorld";
@@ -48,7 +49,8 @@ const kindOf = (c: Command) => /^([a-z]{2}|w)-/.exec(c.id)?.[1];
  * table's own heat, and not three of a kind (one for a single number, one for two or more, and no two
  * of the same sort or with the same picture when it can help it). About every other time, one of the
  * three comes from another country; about every third time, one is left to the reels (天意: a new order
- * every time, so it may come round again a few rounds later); about every fourth time, one is a dance.
+ * every time, so it may come round again a few rounds later); about every third time, one is a turn of another
+ * game: a dance, a drawing or three songs to name.
  * On a night with orders of its own, one of the three is the night's until it has had them all.
  */
 export function offerThree(heat: Heat, most: number, used: readonly string[], rand: () => number, season?: Season, met: readonly string[] = []): Command[] {
@@ -88,9 +90,13 @@ export function offerThree(heat: Heat, most: number, used: readonly string[], ra
   if (season) take((c) => c.season === season && !old.has(c.id));
   if (rand() < 0.5) take((c) => !c.season && !!c.from, true);
   if (rand() < 0.34) take((c) => !!c.fate && !lately.has(c.id));
-  // (a dance is for any table, so it's never the second one that isn't at the table's own heat)
-  if (rand() < 0.3 && out.every((o) => o.heat === heat)) take((c) => !!c.dance && !old.has(c.id));
-  while (out.length < 3 && take((c) => !c.season && !c.fate && !c.dance));
+  if (rand() < 0.45) {
+    const which = rand();
+    if (which >= 0.45) take((c) => c.play?.game === (which < 0.72 ? "draw" : "tune") && c.heat === heat && !old.has(c.id));
+    // (a dance is for any table, so it's never the second one that isn't at the table's own heat)
+    else if (out.every((o) => o.heat === heat)) take((c) => !!c.dance && !old.has(c.id));
+  }
+  while (out.length < 3 && take((c) => !c.season && !c.fate && !c.dance && !c.play));
   // shuffled, so where one stands says nothing
   for (let i = out.length - 1; i > 0; i--) {
     const j = Math.floor(rand() * (i + 1));
@@ -335,8 +341,11 @@ export const COMMANDS: Command[] = [
   /* ————————————————————— 各国玩法 (kingWorld.ts) ————————————————————— */
   ...WORLD.map(([heat, id, toy, place, nameZh, nameEn, zh, en, zhOwn, enOwn]) => ({ ...heatOf(heat)(id, toy, zh, en, zhOwn, enOwn), from: originOf(place, nameZh, nameEn) })),
 
-  /* ————————————————————— 天意 (kingFate.ts) ————————————————————— */
+  /* ————————————————————— 一起跳 (kingDance.ts) ————————————————————— */
   ...DANCES.map((x): Command => ({ id: `dn-${x.id}`, toy: "dance", heat: 1, people: x.for === "all" ? 3 : x.for, ...danceText(x, x.for), dance: x.id, ...(x.for === "all" ? { all: true as const } : {}) })),
+  /* ————————————————————— a turn of another game (kingPlay.ts) ————————————————————— */
+  ...ORDERS,
+  /* ————————————————————— 天意 (kingFate.ts) ————————————————————— */
   ...FATE.map(({ id, heat, toy, tease, order, reels }) => ({
     ...heatOf(heat)(id, toy, tease[0], tease[1]),
     fate: { order: { zh: order[0], en: order[1] }, reels: reels.map((reel) => reel.map(([zh, en]) => ({ zh, en }))) },

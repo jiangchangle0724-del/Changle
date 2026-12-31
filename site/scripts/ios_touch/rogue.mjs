@@ -96,7 +96,7 @@ export default async (h) => {
   // Apple's own decoder on every tape of hers and the host's: is it all there?
   const tapes = await h.js(`(async () => {
     const c = new OfflineAudioContext(1, 1, 48000), out = [];
-    for (const f of ["lady2-zh", "lady2-zh-more", "lady2-en", "lady2-en-more", "host-zh", "host-en", "hi"]) {
+    for (const f of ["lady2-zh", "lady2-zh-more", "lady2-en", "lady2-en-more", "host-zh", "host-en", "host-zh-wc", "host-en-wc", "hi"]) {
       const t = performance.now();
       try {
         const r = await fetch("/sounds/rogue/" + f + ".mp3");

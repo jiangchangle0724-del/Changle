@@ -45,7 +45,9 @@ export default function TvDraw({ v, sound }: TvViewProps<DrawView>) {
     v.guesses.flatMap((g, i) => (g.ok ? [] : [g.n === undefined ? `i${i}` : `${g.n}`])),
     sound,
   );
-  const tag = <RoundTag>{tx(`第 ${v.round} 轮`, `Round ${v.round}`)}</RoundTag>;
+  // (one word in the middle of 国王游戏: no rounds, no points, and what it costs is for the court to say)
+  const once = !!v.once;
+  const tag = once ? undefined : <RoundTag>{tx(`第 ${v.round} 轮`, `Round ${v.round}`)}</RoundTag>;
   const drawer = seat(v.drawer);
   const { code, strokes, offset } = useRoom();
 
@@ -225,7 +227,7 @@ export default function TvDraw({ v, sound }: TvViewProps<DrawView>) {
       <TvShow game="draw" className="tvdr is-pick" phase={v.phase} set={wall} round={tag}>
         <div className="tvdr-pick">
           {drawer && <SeatFace seat={drawer} size={160} className="tvdr-face" />}
-          <h1 className="tvdr-head">{tx(`轮到 ${name(v.drawer)} 画`, `${name(v.drawer)} draws next`)}</h1>
+          <h1 className="tvdr-head">{once ? tx(`${name(v.drawer)} 来画`, `${name(v.drawer)} draws`) : tx(`轮到 ${name(v.drawer)} 画`, `${name(v.drawer)} draws next`)}</h1>
           <p className="tvdr-line">{tx("画的人在手机上从三个词里挑一个，只有他的手机看得到", "The drawer picks one of three words on their phone; only their phone shows them")}</p>
         </div>
       </TvShow>
@@ -247,7 +249,7 @@ export default function TvDraw({ v, sound }: TvViewProps<DrawView>) {
             <motion.div key={pop.id} className="tvdr-pop" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 1.08 }} transition={{ type: "spring", stiffness: 360, damping: 17 }}>
               <SeatFace seat={seat(pop.pid)} size={96} />
               <span className="tvdr-pop-name">{tx(`${name(pop.pid)} 猜中了！`, `${name(pop.pid)} got it!`)}</span>
-              <span className="tvdr-pop-pts tabular">+{pop.pts}</span>
+              {!once && <span className="tvdr-pop-pts tabular">+{pop.pts}</span>}
             </motion.div>
           )}
         </AnimatePresence>
@@ -294,7 +296,12 @@ export default function TvDraw({ v, sound }: TvViewProps<DrawView>) {
             </>
           )
         )}
-        {result && !shown ? null : result ? (
+        {result && !shown ? null : result && once ? (
+          <p className="tvdr-solved is-once">
+            {v.solved.length > 0 && <FacesIn seats={v.solved.map((pid) => seat(pid))} size={56} />}
+            {!v.left && !v.alone && <Bi t={v.solved.length ? { zh: "猜中了", en: "got it" } : { zh: "没人猜中", en: "Nobody got it" }} />}
+          </p>
+        ) : result ? (
           <TvBoard rows={rows} unit={tx("分", "pts")} max={6} className="tvdr-scores" />
         ) : (
           <ol className="tvdr-guesses">
