@@ -27,6 +27,8 @@ import { navigate } from "../router";
 
 // a phone that is mirrored to a TV shows the big screen's lobby between games (NetGame has it for the games)
 const Watch = lazy(() => import("../tv/Watch"));
+// New Year's Eve only (online/eve)
+const EvePhone = lazy(() => import("./eve/EvePhone").catch(() => ({ default: () => null })));
 // a penalty only ever comes out of a game
 const NetPenaltyLayer = lazy(() => import("./Overlays").then((m) => ({ default: m.NetPenaltyLayer })));
 
@@ -196,6 +198,11 @@ function Stage({ create, name, plays, onSeat, onExit, onRejoin, onForget }: { on
         {!mirrored && <Shouts />}
         {!mirrored && <Loud />}
         {!mirrored && <Fireworks />}
+        {!mirrored && room.eve?.show && (
+          <Suspense fallback={null}>
+            <EvePhone />
+          </Suspense>
+        )}
         <ToastLayer />
         {played.current && (
           <Suspense fallback={null}>

@@ -28,6 +28,7 @@ import type { StraightFaceView } from "./straightface/types";
 import type { Feel, Style } from "./loud";
 import type { Hat } from "./looks";
 import type { Season } from "./season";
+import type { EveHas, EveSong, EveStep, EveView } from "./eve";
 
 export const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/;
@@ -198,7 +199,9 @@ export type RoomEvent =
   /** 流氓十三张's 小姐: `pid` has had her over to whoever `pen` landed on, and she says `line` (games/rogueLady.tsx) */
   | { k: "lady"; pid: string; pen: string; line: string }
   /** 放烟花: over every screen at the table, from `at` (server time), for `pid` or for everyone */
-  | { k: "fire"; by: string; say: FireSay; at: number; pid?: string; /** 跨年, 除夕: `at` is that midnight (shared/dj/midnight.ts names it), and the last ten seconds are counted out */ eve?: string }
+  | { k: "fire"; by: string; say: FireSay; at: number; pid?: string; /** 跨年, 除夕: `at` is that midnight (shared/dj/midnight.ts names it), and the last ten seconds are counted out */ eve?: string; /** that midnight only tried out beforehand (shared/eve.ts) */ test?: true; /** part of 零点节目: it comes over a game too */ over?: true }
+  /** 零点节目: `pid` has let their lantern go */
+  | { k: "lamp"; pid: string }
   /** `pid`'s finger on the sky: a rocket of theirs goes up there (shares of the screen, from the top left), or `w` flies there */
   | { k: "spark"; pid: string; x: number; y: number; w?: Throw }
   /** 拍一拍: `by` tapped `pid` on the head */
@@ -1728,6 +1731,8 @@ export type RoomView = {
   unheard?: boolean;
   /** the host has turned 弹幕 and sounds off for now */
   hush?: boolean;
+  /** 零点节目, on New Year's Eve (shared/eve.ts) */
+  eve?: EveView;
   /** the evening so far; in the lobby only, and only once a game has been finished */
   night?: NightView;
   v: number;
@@ -1774,6 +1779,15 @@ export type Action =
   | { a: "spark"; x: number; y: number; w?: Throw }
   /** the host's phone, a few seconds before the year turns where they are (`key`: which midnight, `at`: when) */
   | { a: "eve"; key: string; at: number }
+  /** 零点节目 (shared/eve.ts): this phone's wish for the year to come ("": none after all); `up`, the lantern let go */
+  | { a: "lamp"; t?: string; up?: true }
+  /**
+   * the host's hand on it: tried out from the countdown on (`test`), on to the next step, to that one, no more of it; `rest`: the wishes still on their phones go up now. `n`: the
+   * step it is said of (EveShow.n: said twice, once). `song`: which version of the song
+   */
+  | { a: "show"; go?: "test" | "next" | "stop" | "rest" | EveStep; n?: number; song?: EveSong }
+  /** a big screen, of 零点节目: what it has ready (null: nothing any more), and that step `done` is over on it */
+  | { a: "tv"; has?: EveHas | null; done?: number; /** the wishes that haven't gone up by themselves go now */ rest?: true; /** midnight is this near, and nobody's phone has said so */ key?: string; at?: number }
   /** how this phone's 团子 looks: a colour nobody else has, what it wears (null: nothing) */
   | { a: "look"; c?: number; h?: Hat | null }
   /** the game this player would like next (null: never mind) */

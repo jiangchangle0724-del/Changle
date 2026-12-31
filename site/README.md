@@ -150,6 +150,7 @@ python3 scripts/party_test.py       # 七个新游戏，单机和联机
 python3 scripts/tv_test.py          # 大屏幕：开桌、扫码、整局神回复
 python3 scripts/to_tv_check.py      # 投到电视：输桌号、扫电视上的码、相机扫码进来，整桌搬上去
 python3 scripts/fire_check.py        # 放烟花：三部手机、一块电视、一部当电视的手机
+node scripts/autopilot/eve.mjs       # 跨年零点节目，一桌真页面从最后一分钟走到合影（房间服务器加 --var DEV_ANY_DAY:1；SHOTS=文件夹 存图）
 python3 scripts/eve_check.py         # 跨年零点，大厅里；加 game 是游戏里（房间服务器加 --var DEV_ANY_DAY:1）
 python3 scripts/watch_test.py       # 每个游戏自己的大屏画面：两台电视和一部只看的手机，每个阶段、没有秘密、没有报错
 python3 scripts/lastcard_check.py   # 最后一张：三部手机、一部只看的手机、两台电视，在手机上点着打两场，谁的手牌都不外泄

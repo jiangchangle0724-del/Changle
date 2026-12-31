@@ -1,20 +1,30 @@
-import { useEffect, useRef } from "react";
+import { CalendarClock, PenLine } from "lucide-react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { askWhere, hereOffset } from "../../lib/here";
+import { isNye } from "../../shared/eve";
 import { PREVIEW_MS, useMidnight } from "../../party/dj/midnight/clock";
 import { leftText, midnightNear } from "../../shared/dj/midnight";
 import { useStore } from "../../store";
 import { Art } from "../../ui/Art";
+import { useNye, type Nye } from "../eve/useNye";
 import { useRoom } from "../RoomContext";
 import type { Fire } from "./Fireworks";
 import "./eve.css";
+
+const LampSheet = lazy(() => import("../eve/EveSheets").then((m) => ({ default: m.LampSheet })));
+const EveDesk = lazy(() => import("../eve/EveSheets").then((m) => ({ default: m.EveDesk })));
 
 /**
  * 跨年 and 除夕 at any table (打碟 counts down by itself, with its first song). The table's midnight is
  * where its host is: their phone tells the room a few seconds before, so a guest's phone still on
  * another country's time, or an old TV's, turns the year with everyone else. A screen that has heard
  * nothing with eight seconds to go (the host's phone is asleep) goes by its own clock.
+ * New Year's Eve has its last minute too (FireShow.tsx), and more after it (../eve): the host's phone says it that much
+ * sooner, and when it hasn't, the big screen does.
  */
 const TELL_S = 12;
+const MINUTE_S = 61;
+const TV_S = 52;
 const ALONE_S = 8;
 /** the evening's line in the lobby, from eight o'clock */
 const EVENING_S = 4 * 3600;
@@ -33,7 +43,8 @@ export function useEve(screen: boolean, told: { current: string }, on: (fire: Fi
   useEffect(() => {
     if (!key || left < 1 || left > 70) return;
     warm();
-    if (left > TELL_S || left < 3 || told.current === key) return;
+    const nye = isNye(key);
+    if (left > (nye ? MINUTE_S : TELL_S) || left < 3 || told.current === key) return;
     const t = now() + PREVIEW_MS;
     const at = midnightNear(t, hereOffset(t));
     if (!at) return;
@@ -41,6 +52,9 @@ export function useEve(screen: boolean, told: { current: string }, on: (fire: Fi
     if (host && said.current !== key) {
       said.current = key;
       act({ a: "eve", key, at: moment });
+    } else if (screen && nye && left <= TV_S && said.current !== key) {
+      said.current = key;
+      act({ a: "tv", key, at: moment });
     } else if (left <= ALONE_S) {
       told.current = key;
       on({ say: "newyear", at: moment, by: "", eve: key });
@@ -69,6 +83,8 @@ export function useEvening() {
 
 export function EveCard() {
   const tonight = useEvening();
+  const nye = useNye();
+  if (nye) return <NyeCard nye={nye} />;
   if (!tonight) return null;
   return (
     <section className="eve-card">
@@ -78,6 +94,51 @@ export function EveCard() {
         <small>{tonight.how}</small>
       </span>
       <b className="tabular" role="timer">{tonight.left}</b>
+    </section>
+  );
+}
+
+/** New Year's Eve in the lobby: how long is left, this phone's wish for the year, and, the host's, what happens tonight (../eve). */
+function NyeCard({ nye }: { nye: Nye }) {
+  const { room, me } = useRoom();
+  const { lang } = useStore();
+  const zh = lang === "zh";
+  const [sheet, setSheet] = useState<"lamp" | "desk" | null>(null);
+  const [had, setHad] = useState<{ lamp?: true; desk?: true }>({});
+  const open = (s: "lamp" | "desk") => {
+    setHad((h) => ({ ...h, [s]: true }));
+    setSheet(s);
+  };
+  const mine = room?.eve?.lamps.find((l) => l.id === me);
+  const before = nye.left > 0;
+  // (here well before it is needed: a new version of the site in between takes the old files away)
+  useEffect(() => void import("../eve/EvePhone").catch(() => {}), []);
+  return (
+    <section className="eve-card">
+      <Art name="nye" />
+      <span>
+        <strong>{before ? (zh ? "零点一起跨年" : "Midnight together") : zh ? "新年快乐" : "Happy New Year"}</strong>
+        <small>{before ? (zh ? "倒数、烟花、放天灯、干杯、大合唱" : "Countdown, fireworks, lanterns, a toast, a song") : zh ? "想再来一段，主人的手机上能放" : "The host's phone can play any part again"}</small>
+      </span>
+      {before && <b className="tabular" role="timer">{leftText(nye.left)}</b>}
+      <div className="eve-acts">
+        {!mine?.up && (
+          <button type="button" className={mine ? "" : "is-first"} onClick={() => open("lamp")}>
+            <PenLine size={18} aria-hidden="true" />
+            {mine ? (zh ? "愿望写好了" : "Your wish is in") : zh ? `写 ${nye.y} 的愿望` : `Your ${nye.y} wish`}
+          </button>
+        )}
+        {room?.host === me && (
+          <button type="button" onClick={() => open("desk")}>
+            <CalendarClock size={18} aria-hidden="true" />
+            {zh ? "今晚的安排" : "Tonight's plan"}
+          </button>
+        )}
+      </div>
+      <Suspense fallback={null}>
+        {had.lamp && <LampSheet open={sheet === "lamp"} onClose={() => setSheet(null)} year={String(nye.y)} />}
+        {had.desk && <EveDesk open={sheet === "desk"} onClose={() => setSheet(null)} />}
+      </Suspense>
     </section>
   );
 }

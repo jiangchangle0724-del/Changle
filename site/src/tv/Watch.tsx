@@ -1,5 +1,5 @@
 import { Camera, Eye, Luggage, MonitorSpeaker, UsersRound, Volume2, VolumeX, WifiOff, type LucideIcon } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { GAME_BY_ID } from "../games/registry";
 import { audioRunning } from "../lib/audio/engine";
@@ -21,6 +21,7 @@ import { useStore } from "../store";
 import { useStage } from "./Frame";
 import { stageOf } from "./stageOf";
 import { Fireworks } from "../online/fire/Fireworks";
+import { nyeNear } from "../online/eve/useNye";
 import { Loud } from "../online/loud/Loud";
 import { Shouts } from "../online/table/Shouts";
 import { TvCorner } from "./corner";
@@ -36,6 +37,9 @@ import "../styles/tv-show.css";
 import { Skeleton } from "../ui/Skeleton";
 import "./states.css";
 
+// New Year's Eve only
+const EveTv = lazy(() => import("../online/eve/EveTv").catch(() => ({ default: () => null })));
+
 /**
  * A phone that only watches: what the big screen shows, full screen, to mirror to a TV: the game, or
  * between games the lobby (no `v`), with the code for everyone who is still to sit down. Held sideways it fills the screen; held upright it lies on its side, so turning the
@@ -46,7 +50,7 @@ import "./states.css";
  * leaves the table (this phone has a seat at it, unlike a TV).
  */
 export default function Watch({ v }: { v?: GameView }) {
-  const { room, act, status, me, leave } = useRoom();
+  const { room, act, status, me, leave, now } = useRoom();
   const { lang, setLang, sound, ownSound, setSound } = useStore();
   const zh = lang === "zh";
   useWakeLock(true);
@@ -106,6 +110,11 @@ export default function Watch({ v }: { v?: GameView }) {
             <Shouts screen />
             <Loud screen />
             <Fireworks screen />
+            {room && (nyeNear(now()) || room.eve?.show) && (
+              <Suspense fallback={null}>
+                <EveTv audio={showSound} lobby={!v && !room.playing} lead={want} />
+              </Suspense>
+            )}
             {/* (this phone already stamps a penalty out loud, as every phone at the table does) */}
             {room && <TvPenalties room={room} sound={false} />}
           </div>

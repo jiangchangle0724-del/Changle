@@ -52,6 +52,7 @@ ok(`every sound of the site asks at the gate first (${makers.length} files that 
 /** A film or a camera's picture: silent, or on the big screen, or it starts without its sound beside one. */
 const FILMS: Record<string, RegExp | string> = {
   "film/FilmSheet.tsx": /tvSound/,
+  "online/eve/EveTv.tsx": "the big screen's",
   "party/limbo/Keepsake.tsx": /tvSound/,
   "party/drama/TvReplay.tsx": "the big screen's",
   "party/postit/Replay.tsx": "only where one phone is the whole game",
