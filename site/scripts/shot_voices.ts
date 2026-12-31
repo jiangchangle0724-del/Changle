@@ -56,6 +56,8 @@ export const WORDS: Record<string, Line> = {
   last: line("还有最后一张！", "One photo to go!", 1.15, "surprised"),
   done1: line("停！都过来看照片！", "And, cut! Come and see the photos!"),
   done2: line("好，收工！看看谁没拍到！", "That's a wrap! Let's see who's missing!"),
+  // (no camera: there are no photos to come to)
+  doneEyes: line("停！大家来判！", "And, cut! You be the judges!"),
   // what the phone thinks of the three
   all: line("三张全对！一个都没少！", "Three out of three! Nobody missing!", 1.1, "surprised"),
   full: line("可以啊！全队都拍到了！", "Look at that! The whole squad's in it!"),
