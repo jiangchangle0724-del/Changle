@@ -29,10 +29,11 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
     p.on("response", (r) => r.status() >= 400 && !/api\/(ev|oops|me)|cdn-cgi/.test(r.url()) && p.gone.push(`${r.status()} ${r.url()}`));
     await p.addInitScript((s) => localStorage.getItem("lazysusan.settings.v1") ?? localStorage.setItem("lazysusan.settings.v1", s), JSON.stringify({ lang, sound: false, music: false, customPenalty: "", players: [] }));
     // (a machine without a graphics chip can't draw several of these at once, and then they all fall behind: this one works
-    // everything out and draws nothing, but for a moment when a picture of it is wanted)
+    // everything out and draws nothing, but for a moment when a picture of it is wanted. It draws until the match, though:
+    // the stone of the lane is painted once, when the game opens)
     if (still)
       await p.addInitScript(() => {
-        window.__draws = false;
+        window.__draws = true;
         const gl = WebGL2RenderingContext.prototype;
         for (const f of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"]) {
           const real = gl[f];
@@ -43,11 +44,12 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
       });
     return p;
   };
+  const draws = (p, on) => p.evaluate((x) => void (window.__draws = x), on);
   const shot = async (p, name) => {
     const quiet = await p.evaluate(() => window.__draws === false && (window.__draws = true));
     if (quiet) await p.waitForTimeout(2500);
     await p.screenshot({ path: `${S}${name}.png` });
-    if (quiet) await p.evaluate(() => (window.__draws = false));
+    if (quiet) await draws(p, false);
   };
   const text = async (p, s) => ((await p.locator(s).count()) ? (await p.locator(s).first().innerText()).replace(/\s+/g, " ").trim() : "");
   const phase = (p, want, most = 60000) =>
@@ -137,6 +139,7 @@ const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), consol
   ok(!!linked, `the table: the lobby says how they are linked (${await text(h, ".sk-linked")})`);
   await shot(h, "4-lobby");
   await shot(tv, "4-lobby-tv");
+  for (const p of [...ps, tv]) await draws(p, false);
   await h.locator(".sk .btn-primary").last().click();
   for (const p of ps) ok(await phase(p, "play"), "the table: a phone is in the match");
   // everybody keeps a finger on it, from side to side. Now and then: what does the plate at the top say on each? (The score

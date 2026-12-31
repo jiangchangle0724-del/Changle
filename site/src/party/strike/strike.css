@@ -827,12 +827,29 @@ html.tv-mode:has(.sk-tv:not([data-phase="ready"])) .tv-gate:not(.is-lobby) {
 .sk-tv-lobby > .sk-tv-stands:has(li[data-back]) > .stand {
   flex-basis: 500px;
 }
+/* (seven or eight on one stand make it so tall that what is under it would leave the screen) */
+.sk-tv-end > .sk-tv-stands:has(li:nth-child(7)) > .stand {
+  flex-basis: 450px;
+}
+/* (two by two, and a little higher: so they end above the corner where the table says who drinks) */
+.sk-tv-end {
+  bottom: 104px;
+}
 .sk-tv-end > .sk-best {
-  width: min(900px, 100%);
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+  width: min(1160px, 100%);
 }
 .sk-tv-end > .sk-best > li {
-  grid-template-columns: 1fr 1.4fr 1fr;
+  grid-column: auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-4);
   min-height: 60px;
+}
+.sk-tv-end > .sk-best > li:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: calc(50% - var(--space-1));
 }
 .sk-tv-end .sk-best :is(span, b, em) {
   font-size: var(--text-xl);
