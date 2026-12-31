@@ -295,7 +295,7 @@ function owings(t: string, plain: string, mentions: Mention[], me: string | unde
  * week, 0 for Sunday to 6 for Saturday (Date.getDay()), and `today` its date ("2026-12-22"), without
  * which no date is read. Never throws.
  */
-export function readSentence(text: string, people: { id: string; name: string }[], me: string | undefined, weekday: number, today?: string): Said {
+export function readSentence(text: string, people: { id: string; name: string; away?: true }[], me: string | undefined, weekday: number, today?: string): Said {
   try {
     return read(dictation(String(text ?? "").normalize("NFKC").slice(0, LONGEST)), people, me, weekday, today);
   } catch {
@@ -371,7 +371,7 @@ function beside(text: string, who: string, words: string[]): boolean {
  * What the list says it comes to is not an expense. Two or more sentences on one line, an amount in each, are a line
  * each too (a phone's microphone puts the full stops in). One line alone is one expense, whatever it says so far.
  */
-export function readLines(text: string, people: { id: string; name: string }[], me: string | undefined, weekday: number, today?: string): Lines {
+export function readLines(text: string, people: { id: string; name: string; away?: true }[], me: string | undefined, weekday: number, today?: string): Lines {
   const called = people.map((p) => p.name.trim().normalize("NFKC"));
   const names = new Map<string, string>([...S.me.map((w) => [w.toLowerCase(), me ?? ""] as const), ...people.map((p, i) => [called[i].toLowerCase(), p.id] as const)]);
   const whose = (w: string) => names.get(w.toLowerCase());
@@ -596,7 +596,7 @@ export function readLines(text: string, people: { id: string; name: string }[], 
 }
 
 /** The people named: each name where it stands (a Latin one only as a whole word), and 我, I, me. */
-function named(t: string, people: { id: string; name: string }[], me: string | undefined): Mention[] {
+function named(t: string, people: { id: string; name: string; away?: true }[], me: string | undefined): Mention[] {
   const found: Mention[] = [];
   for (const p of people) {
     const name = p.name.trim();
@@ -619,7 +619,7 @@ function named(t: string, people: { id: string; name: string }[], me: string | u
   return mentions;
 }
 
-function read(t: string, people: { id: string; name: string }[], me: string | undefined, weekday: number, today?: string): Said {
+function read(t: string, people: { id: string; name: string; away?: true }[], me: string | undefined, weekday: number, today?: string): Said {
   const said: Said = {};
   const used: Span[] = [];
   const free = (s: Span) => !used.some((u) => overlaps(u, s));
@@ -898,7 +898,9 @@ function read(t: string, people: { id: string; name: string }[], me: string | un
       all = true;
       use(s.from, s.to);
     }
-  const everyone = people.map((p) => p.id);
+  // (大家 is whoever is still counted; somebody left out from here on is in it by name)
+  const counted = people.filter((p) => !p.away);
+  const everyone = (counted.length ? counted : people).map((p) => p.id);
   // A headcount supplies a multiplier, never the identities of a subset.
   const sizes = new Set<number>();
   if (pair) sizes.add(2);
@@ -917,7 +919,7 @@ function read(t: string, people: { id: string; name: string }[], me: string | un
   const [size] = sizes;
   // (paid on someone's behalf, it is theirs alone, unless the line says who shares it)
   if (behalf.length && !but && !some && !all && !pair) some = ids(behalf);
-  const namedGroup = but ? everyone.filter((id) => !but.has(id)) : some ? everyone.filter((id) => some.has(id)) : undefined;
+  const namedGroup = but ? everyone.filter((id) => !but.has(id)) : some ? people.map((p) => p.id).filter((id) => some.has(id)) : undefined;
   const group = namedGroup ?? (selfTreat && said.payer ? [said.payer] : all || per || pair ? everyone : []);
   const conflict = sizes.size > 1 || (size !== undefined && !!namedGroup && size !== namedGroup.length);
   if (!uncertain && !conflict && group.length && (size === undefined || size === group.length)) said.among = [...new Set(group)];

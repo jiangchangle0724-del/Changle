@@ -264,21 +264,28 @@ export function ownParts(l: Ledger): Record<string, number> {
 }
 
 /**
- * The transfers made since everyone was last square, in the order they were recorded: this round's. (A ledger that
- * is kept for months has squared up before, and what was paid then is history. Square now: the round that just ended.)
+ * What was recorded since everyone was last square by paying one another, in the order it was: this round's. (A ledger that
+ * is kept for months has squared up before, and what happened then is history. Square now: the round that just ended.)
  */
-export function sinceSquare(l: Ledger): Transfer[] {
+export function roundOf(l: Ledger): (Expense | Transfer)[] {
   const made = transfersOf(l);
-  if (!made.length) return [];
-  const nets = standing(l);
   const all = [...expensesOf(l), ...made].sort((a, b) => a.at - b.at);
+  if (!made.length) return all;
+  const nets = standing(l);
   let from = 0;
+  let paid = false;
   all.slice(0, -1).forEach((e, i) => {
     nets.add(e);
-    if (nets.square()) from = i + 1;
+    paid ||= e.kind === "transfer";
+    if (!paid || !nets.square()) return;
+    from = i + 1;
+    paid = false;
   });
-  return all.slice(from).filter((e): e is Transfer => e.kind === "transfer");
+  return all.slice(from);
 }
+
+/** The transfers of this round, in the order they were recorded. */
+export const sinceSquare = (l: Ledger): Transfer[] => roundOf(l).filter((e): e is Transfer => e.kind === "transfer");
 
 /** Where everyone stands, one entry after another. */
 function standing(l: Ledger) {

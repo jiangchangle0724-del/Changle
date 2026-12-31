@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { bookOf } from "../../../src/app/ledger";
 import { MerchantName } from "./MerchantName";
+import { homeOf } from "../../../src/app/home";
 import { lineTitle, overviewOf, type CurrencyView, type Share } from "../../../src/app/overview";
 import { listed, type LinePick } from "../../../src/app/transactions";
 import { receivedFrom, spentOn } from "../../../src/core/analytics";
@@ -86,7 +87,8 @@ export function Overview({ vault, at, chosen, back, report, review, spent, locke
     return () => { alive.current = false; held?.release(); };
   }, [vault]);
   const today = todayHere();
-  const view = useMemo(() => room && typeof room === "object" ? overviewOf(room.store, { month, today }) : null, [room, version, month, today]);
+  // (until one is picked, on the month the home opens on)
+  const view = useMemo(() => room && typeof room === "object" ? overviewOf(room.store, { month: month ?? homeOf(room.store, today, 6).months[0]?.first, today }) : null, [room, version, month, today]);
   if (room === "taken" || room === "broken") return <Shell back={back} heading="overviewTitle"><Note tone={room === "taken" ? "warn" : "error"}>{t(room === "taken" ? "cacheTaken" : "roomBroken")}</Note></Shell>;
   if (room === null || view === null) return <Shell back={back} heading="overviewTitle"><p class="hint" role="status">{t("working")}</p></Shell>;
   const book = bookOf(room.store);

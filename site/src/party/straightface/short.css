@@ -95,6 +95,10 @@
 .sf[data-room~="small"] .sf-lobby:has(.sf-handed) .game-toy-art {
   width: clamp(80px, 100svh - 500px, 220px);
 }
+/* (more than nine at the table and a line at the top of the page: the toy is on the big screen as well) */
+.net-screen:has(.net-banner) .sf[data-room~="small"] .sf-lobby:has(> .sf-aside) .game-toy-art {
+  display: none;
+}
 /* the word goes up: fewer bars and smaller books, so that the judge is in sight too */
 .sf[data-room~="small"] .sf-word {
   gap: var(--space-3);

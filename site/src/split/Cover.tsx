@@ -167,7 +167,7 @@ export function useSplitUp(ledger: Ledger, lang: Lang): (who: string) => void {
 }
 
 /** Those who are one here, on their sheet: what of it is each one's own, who makes the transfers, and splitting one off again. Nothing for somebody on their own. */
-export function Together({ ledger, id, me, lang, mayChange }: { ledger: Ledger; id: string; me: string | undefined; lang: Lang; mayChange?: boolean }) {
+export function Together({ ledger, id, me, lang, mayChange, onApart }: { ledger: Ledger; id: string; me: string | undefined; lang: Lang; mayChange?: boolean; /** one split off: its sheet can go, with what was done and 撤销 on the page behind it */ onApart?: () => void }) {
   const split = useSplitUp(ledger, lang);
   const all = oneWith(ledger, id);
   if (all.length < 2) return null;
@@ -190,7 +190,15 @@ export function Together({ ledger, id, me, lang, mayChange }: { ledger: Ledger; 
                 </small>
               </span>
               {x !== head && mayChange && (
-                <Button tone="quiet" size="sm" icon={Split} onClick={() => split(x)}>
+                <Button
+                  tone="quiet"
+                  size="sm"
+                  icon={Split}
+                  onClick={() => {
+                    split(x);
+                    onApart?.();
+                  }}
+                >
                   <span aria-hidden="true">{say(lang, "coverApart")}</span>
                   <span className="ui-visually-hidden">{say(lang, "coverApartWho", { who: inList(ledger, x, me, lang) })}</span>
                 </Button>

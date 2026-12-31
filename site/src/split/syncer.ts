@@ -30,8 +30,8 @@ export interface Net {
   make(key: string, body: MakeBody, owner?: string): Promise<Reply<Snapshot>>;
   /** the ledger as it stands */
   read(id: string, key: string): Promise<Reply<Snapshot>>;
-  /** status 423: the ledger is locked, and something in `changes` is new to it */
-  push(id: string, key: string, changes: Sent[]): Promise<Reply<Pushed>>;
+  /** status 423: the ledger is locked, and something in `changes` is new to it. `owner`: the owner's key, on the phone that has it, for what only the owner changes (changes.ts, isOwners) */
+  push(id: string, key: string, changes: Sent[], owner?: string): Promise<Reply<Pushed>>;
   /** the owner changes the key that opens the ledger to `next` */
   rekey(id: string, owner: string, next: string): Promise<Reply<Snapshot>>;
   /** the owner locks the ledger, or opens it again */
@@ -245,7 +245,7 @@ export function syncer(opts: {
         const h = opts.read();
         if (!h?.waiting.length) break;
         const batch = toSend(h);
-        const got = await opts.net.push(h.server.id, h.key, batch);
+        const got = await opts.net.push(h.server.id, h.key, batch, h.owner);
         if (stopped) return;
         const data = got.data;
         if (got.status === 200 && data) {
