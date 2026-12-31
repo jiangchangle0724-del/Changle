@@ -173,10 +173,6 @@
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
   text-wrap: balance;
 }
-.dm-bill-text > span:lang(zh) {
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-}
 .dm-bill-cast {
   position: absolute;
   bottom: 4%;
@@ -600,7 +596,7 @@ button.dm-who-one {
     font-size: var(--text-lg);
   }
   /* (a column this narrow has no room for whole clauses) */
-  .dm.is-setup .dm-bill-text > span:lang(zh) {
+  .dm.is-setup .dm-bill-text .clauses {
     word-break: normal;
   }
   .dm.is-setup .dm-bill-cast {

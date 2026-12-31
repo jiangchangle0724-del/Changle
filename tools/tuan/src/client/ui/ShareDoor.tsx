@@ -11,7 +11,7 @@ import { onBody } from "./onbody";
 import type { SheetProps } from "./ShareSheet";
 import { useSoon } from "./soon";
 
-const fetchParts = () => Promise.all([fetched(() => import("./ShareSheet")), fetched(() => import("./flyers")), fetched(() => import("./flyer"))]);
+const fetchParts = (quietly: boolean) => Promise.all([fetched(() => import("./ShareSheet"), quietly), fetched(() => import("./flyers"), quietly), fetched(() => import("./flyer"), quietly)]);
 type Parts = Awaited<ReturnType<typeof fetchParts>>;
 
 /** `class` and `children`: another button than the round one at a page's top (an order's invitation, Order.tsx). */

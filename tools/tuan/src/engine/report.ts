@@ -6,6 +6,13 @@ export type ReportBy = "day" | "week" | "month";
 /** How many periods a report shows: 30 days, 12 weeks, 12 months. The one now is the last. */
 export const REPORT_SPAN: Record<ReportBy, number> = { day: 30, week: 12, month: 12 };
 
+/** 代收的税和小费 (T195), in cents: what checkout put on top of the orders that stand (none of it is in `sales`). */
+export interface Taxes {
+  gst: number;
+  pst: number;
+  tip: number;
+}
+
 /** What one Vancouver day's orders come to, for one way of getting them: as the server adds them up. A day with no orders has no row. */
 export interface ReportDay {
   /** "2026-12-12" */
@@ -22,6 +29,8 @@ export interface ReportDay {
   fee: number;
   /** orders cancelled */
   cancelled: number;
+  /** absent where none was charged */
+  taxes?: Taxes;
 }
 
 /** 赚了多少 (T151, src/engine/cost.ts): a day's goods whose cost was known, what they came to before deals and what they cost; and what the rest came to. */
@@ -39,6 +48,8 @@ export interface ReportPeriod {
   orders: number;
   /** cents that stayed, of the goods whose cost is known; absent where none of those were sold */
   earned?: number;
+  /** absent where none was charged */
+  taxes?: Taxes;
 }
 
 export interface Report {
@@ -52,6 +63,8 @@ export interface Report {
   how: Record<How, { sales: number; orders: number }>;
   /** 赚了多少 (T151): the periods' `earned` together, and the goods left out of it; absent till the shop has said what something costs */
   earned?: Earned;
+  /** 代收的税和小费 (T195): the periods' together; absent where there was none */
+  taxes?: Taxes;
 }
 
 /** One of the goods sold in the report's periods, as the server adds it up. */
@@ -70,8 +83,9 @@ export interface ReportGood {
 
 /** The words the files are written in. */
 export interface ReportWords {
-  /** 4 column names: period, orders, sales, average */
+  /** 4 column names: period, orders, sales, average; and three more where any was charged: GST, PST, tips */
   periods: readonly string[];
+  taxes: readonly string[];
   /** 5 column names: item, unit, sold, orders, comes to; and two more where costs are known: what they cost, what stayed */
   goods: readonly string[];
   costs: readonly string[];
@@ -106,6 +120,8 @@ export function stretchesOf(by: ReportBy, now: number): { today: string; first: 
 export const reportFrom = (by: ReportBy, now: number): number => vancouverTime(startOf(by, now, 1), 0);
 export const reportSince = (by: ReportBy, now: number): number => vancouverTime(startOf(by, now, 2), 0);
 
+const sumOf = (one: Taxes | undefined, more: Taxes): Taxes => ({ gst: (one?.gst ?? 0) + more.gst, pst: (one?.pst ?? 0) + more.pst, tip: (one?.tip ?? 0) + more.tip });
+
 export function reportOf(days: readonly ReportDay[], by: ReportBy, now: number, costs: readonly ReportCost[] = [], lacks = 0): Report {
   const { today, first, since, starts } = stretchesOf(by, now);
   const periods = starts.map((day): ReportPeriod => ({ day, sales: 0, orders: 0 }));
@@ -114,6 +130,7 @@ export function reportOf(days: readonly ReportDay[], by: ReportBy, now: number, 
   const total = { sales: 0, orders: 0, paid: 0, off: 0, refunded: 0, fee: 0, cancelled: 0 };
   const before = { sales: 0, orders: 0 };
   const how = { pickup: { sales: 0, orders: 0 }, delivery: { sales: 0, orders: 0 } };
+  let taxes: Taxes | undefined;
 
   for (const row of days) {
     if (row.day < since || row.day > today) continue;
@@ -127,6 +144,10 @@ export function reportOf(days: readonly ReportDay[], by: ReportBy, now: number, 
       sum.sales += row.sales;
       sum.orders += row.orders;
     }
+    if (row.taxes) {
+      period.taxes = sumOf(period.taxes, row.taxes);
+      taxes = sumOf(taxes, row.taxes);
+    }
     lessBy.set(period.day, (lessBy.get(period.day) ?? 0) + row.off + row.refunded);
     total.paid += row.paid;
     total.off += row.off;
@@ -134,7 +155,7 @@ export function reportOf(days: readonly ReportDay[], by: ReportBy, now: number, 
     total.fee += row.fee;
     total.cancelled += row.cancelled;
   }
-  if (!costs.length) return { by, periods, total, before, how };
+  if (!costs.length) return { by, periods, total, before, how, ...(taxes && { taxes }) };
   // (what stayed of a period: its goods with a cost, less what its deals took off and what was given back)
   const earned: Earned = { sold: 0, cost: 0, less: 0, lacks, lackSold: 0 };
   for (const row of costs) {
@@ -148,7 +169,32 @@ export function reportOf(days: readonly ReportDay[], by: ReportBy, now: number, 
     earned.cost += row.cost;
     earned.less += less;
   }
-  return { by, periods, total, before, how, earned };
+  return { by, periods, total, before, how, earned, ...(taxes && { taxes }) };
+}
+
+/** A quarter of the calendar, as a return is filed for: 1 to 4. */
+export interface Quarter {
+  year: number;
+  quarter: number;
+  sales: number;
+  orders: number;
+  taxes: Taxes;
+  /** it isn't over yet */
+  now: boolean;
+}
+/** A report by month, by quarter: the one now first, whole ones only before it. */
+export function quartersOf({ by, periods }: Pick<Report, "by" | "periods">): Quarter[] {
+  if (by !== "month") return [];
+  const out: (Quarter & { months: number })[] = [];
+  for (const { day, sales, orders, taxes } of periods) {
+    const [year, month] = day.split("-").map(Number);
+    const quarter = Math.ceil(month / 3);
+    const last = out[out.length - 1];
+    if (last?.year === year && last.quarter === quarter) Object.assign(last, { sales: last.sales + sales, orders: last.orders + orders, taxes: sumOf(last.taxes, taxes ?? { gst: 0, pst: 0, tip: 0 }), months: last.months + 1 });
+    else out.push({ year, quarter, sales, orders, taxes: sumOf(taxes, { gst: 0, pst: 0, tip: 0 }), now: false, months: 1 });
+  }
+  if (out.length) out[out.length - 1].now = true;
+  return out.filter((one) => one.now || one.months === 3).reverse().map(({ months: _, ...one }) => one);
 }
 
 export const averageOf = (sales: number, orders: number): number => orders ? Math.round(sales / orders) : 0;
@@ -167,9 +213,11 @@ export function csv(headers: readonly string[], rows: string[][]): string {
 }
 
 export function periodsCsv(report: Report, words: ReportWords): string {
-  return csv(words.periods, report.periods.map(({ day, orders, sales }) => [
+  const taxed = !!report.taxes;
+  return csv([...words.periods, ...(taxed ? words.taxes : [])], report.periods.map(({ day, orders, sales, taxes }) => [
     report.by === "month" ? day.slice(0, 7) : day,
     String(orders), moneyCell(sales), moneyCell(averageOf(sales, orders)),
+    ...(taxed ? [taxes?.gst ?? 0, taxes?.pst ?? 0, taxes?.tip ?? 0].map(moneyCell) : []),
   ]));
 }
 

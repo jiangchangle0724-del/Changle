@@ -58,7 +58,8 @@ export function Wanted({ one, image, name }: { one: Pick<CustomRequest, "answers
 }
 
 /** The messages on it, the newest last, and the field to write one. `mine`: which of the two is reading; `theirs`: what to call the other. */
-export function Talk({ notes, mine, theirs, empty, image, send, sendPhoto }: {
+export function Talk({ code, notes, mine, theirs, empty, image, send, sendPhoto }: {
+  code: string;
   notes: readonly CustomNote[];
   mine: "shop" | "buyer";
   theirs: string;
@@ -70,7 +71,7 @@ export function Talk({ notes, mine, theirs, empty, image, send, sendPhoto }: {
   return (
     <>
       <ChatList notes={notes} mine={mine} theirs={theirs} empty={empty} image={image} />
-      <ChatBox most={CUSTOM_NOTE_WORDS} send={send} photos={{ most: CUSTOM_NOTE_PHOTOS, send: sendPhoto }} />
+      <ChatBox of={`${mine}.${code}`} most={CUSTOM_NOTE_WORDS} send={send} photos={{ most: CUSTOM_NOTE_PHOTOS, send: sendPhoto }} />
     </>
   );
 }

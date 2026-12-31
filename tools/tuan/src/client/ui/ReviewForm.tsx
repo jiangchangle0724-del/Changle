@@ -10,6 +10,7 @@ import { REVIEW_PHOTOS_MAX, REVIEW_WORDS_MAX } from "../../engine/review";
 import { fetched } from "../again";
 import { ApiFail, photoUrl } from "../api";
 import { keepReviewed } from "../api-order";
+import { useHalfway } from "../halfway";
 import { t, type Key } from "../i18n";
 import { IconClose, IconPlus, IconStar, Lines, Stars } from "./common";
 
@@ -92,6 +93,8 @@ export function PhotoPicks({
 const STAR_WORDS: readonly Key[] = ["reviewStar1", "reviewStar2", "reviewStar3", "reviewStar4", "reviewStar5"];
 
 export interface Reviewing {
+  /** what it's of: what's written is kept under it till it's sent (halfway.ts) */
+  of: string;
   /** its review, or null while it has none; whether one may be written now */
   mine: (Pick<PublicReview, "stars" | "words" | "reply" | "photos"> & { ref?: string }) | null;
   may: boolean;
@@ -107,9 +110,8 @@ export interface Reviewing {
 }
 
 /** On the page of an order, a booking, something made to order or a table: their review, or, once it's over, the way to write one. */
-export function ReviewForm({ mine, may, ask, asked = false, send, photo, children }: Reviewing) {
-  const [stars, setStars] = useState(0);
-  const [words, setWords] = useState("");
+export function ReviewForm({ of, mine, may, ask, asked = false, send, photo, children }: Reviewing) {
+  const [{ stars, words }, setSaid, sent] = useHalfway(`review.${of}`, { stars: 0, words: "" });
   const [photos, setPhotos] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -164,6 +166,7 @@ export function ReviewForm({ mine, may, ask, asked = false, send, photo, childre
     setProblem(null);
     try {
       await send({ stars, words, photos });
+      sent();
     } catch (e) {
       const why = e instanceof ApiFail ? e.code : "failed";
       setProblem(t(why === "reviewed" ? "reviewDone" : why === "network" ? "netDown" : "failed"));
@@ -177,7 +180,7 @@ export function ReviewForm({ mine, may, ask, asked = false, send, photo, childre
         <legend class="hidden-words">{t("reviewStars")}</legend>
         {[1, 2, 3, 4, 5].map((n) => (
           <label key={n} class="star-pick" data-lit={n <= stars ? "" : undefined} style={{ "--n": n }}>
-            <input type="radio" name="stars" value={n} checked={stars === n} onChange={() => setStars(n)} />
+            <input type="radio" name="stars" value={n} checked={stars === n} onChange={() => setSaid({ stars: n, words })} />
             <IconStar size={36} filled={n <= stars} />
             <span class="hidden-words">{t("starsLabel", { n })}</span>
           </label>
@@ -191,7 +194,7 @@ export function ReviewForm({ mine, may, ask, asked = false, send, photo, childre
         <div class="stack review-more">
           <label class="field">
             <span class="field-label">{t("reviewWords")}</span>
-            <textarea name="words" rows={3} maxLength={REVIEW_WORDS_MAX} value={words} onInput={(event) => setWords(event.currentTarget.value)} />
+            <textarea name="words" rows={3} maxLength={REVIEW_WORDS_MAX} value={words} onInput={(event) => setSaid({ stars, words: event.currentTarget.value })} />
           </label>
           {/* up to three pictures, sent as each is picked */}
           {photo && <PhotoPicks photos={photos} max={REVIEW_PHOTOS_MAX} sending={sending} send={photo} onPhotos={setPhotos} onSending={setSending} onProblem={setProblem} />}

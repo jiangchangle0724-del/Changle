@@ -9,6 +9,7 @@ import { useStore } from "../../store";
 import type { DramaCall } from "./calls";
 import { StepsPill } from "./film";
 import { ASK_GAP_MS, extraAt, nextTurn, opener, type LiveCue } from "./cues";
+import { Clauses } from "../../home/wish/Clauses";
 import { Words } from "./Words";
 import { Ktv, ktvMs } from "./Ktv";
 import { canSpeak, speak, tongueOf } from "./narrator";
@@ -279,7 +280,7 @@ function FreeCard({ v, now, acting }: { v: DramaView; now: () => number; acting:
         <span className="dm-cue-secs tabular">{clockText(secs)}</span>
       </header>
       <p className="dm-cue-say" data-size="lg">
-        <Words text={acting ? (zh ? "台词念完了。想吵的接着吵，想认罪的快认。" : "That's the script. Keep arguing, or confess while you can.") : zh ? "台词念完了，看他们怎么收场。想好谁是坏人了吗？" : "The script's done. Watch them talk their way out. Got your suspect?"} />
+        <Clauses>{acting ? (zh ? "台词念完了。想吵的接着吵，想认罪的快认。" : "That's the script. Keep arguing, or confess while you can.") : zh ? "台词念完了，看他们怎么收场。想好谁是坏人了吗？" : "The script's done. Watch them talk their way out. Got your suspect?"}</Clauses>
       </p>
     </section>
   );

@@ -26,7 +26,7 @@ const tell = () => told.forEach((one) => one());
  * only there is it fetched: a page's first download has a budget (tests/e2e/checkout-upgrade.spec.ts).
  */
 export function holdStill(): void {
-  if ("standalone" in navigator) void fetched(() => import("../../../../../site/src/lib/still")).then((still) => still.keepStill(), () => undefined);
+  if ("standalone" in navigator) void fetched(() => import("../../../../../site/src/lib/still"), true).then((still) => still.keepStill(), () => undefined);
 }
 
 /** Once, as the page starts. `office`: the back office, which is an app of its own (its name, its icon, 今天 as it opens: my.webmanifest). */

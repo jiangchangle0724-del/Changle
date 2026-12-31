@@ -243,7 +243,7 @@ function Table({ page, place, wants, played, onSend, onReview, onSay }: { page: 
 
       {over && !stay ? (
         <>
-          <ReviewForm mine={over.stars ? { stars: over.stars, words: "", reply: "", photos: [] } : null} may={over.stars === null} ask="reviewAskVisit" send={(review) => onReview(over.at, review)} />
+          <ReviewForm of={`${shop.slug}.${over.at}`} mine={over.stars ? { stars: over.stars, words: "", reply: "", photos: [] } : null} may={over.stars === null} ask="reviewAskVisit" send={(review) => onReview(over.at, review)} />
           <a class="btn btn-quiet btn-block" href={`${BASE}/s/${shop.slug}/book`}>
             {t("tbOverBook")}
           </a>

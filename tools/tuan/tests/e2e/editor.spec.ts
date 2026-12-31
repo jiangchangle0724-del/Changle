@@ -2,6 +2,7 @@
 // stand-in for the rooms server (tests/rooms): from nothing; from the last one; one that has
 // orders; what the page says when something is wrong; a form half written and come back to; and
 // a small phone.
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { toField, vancouverClock } from "../../src/engine/time.ts";
 import { SESSION } from "../accounts.ts";
@@ -1232,6 +1233,39 @@ test("prices and stock together: the merchant changes them in one list, what's w
   expect(items.map((item) => [item.name, item.price])).toEqual([["五常大米 10kg", 3600], ["东北珍珠米 15lb", 2250], ["黄小米 2lb", 880], ["土鸡蛋 30 枚", 1250], ["手切羊肉片", 1699]]);
   // (30 there now, whatever's been ordered)
   expect(items[0].left).toBe(30_000);
+});
+
+test("everything up or down together: by so many percent, one part of the shop by another, one typed by hand left as it is", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  const id = await storeOf(request, slug);
+  const page = await phone(browser, { session: SESSION.leader, viewport: { width: 320, height: 640 } });
+  await page.goto(`/tuan/my/t/${id}/edit`);
+  await page.getByRole("button", { name: "一起改价钱和库存" }).click();
+  const [sheet, prices] = [page.locator(".sheet"), page.locator('[name^="bulk-price-"]')];
+  const now = () => prices.evaluateAll((all) => all.map((one) => (one as HTMLInputElement).value));
+  const before = await now();
+  expect(before).toEqual(["38", "22.50", "8.80", "13.50", "16.99"]);
+  const by = (name: string) => sheet.getByRole("button", { name, exact: true });
+  await by("+5%").click();
+  expect(await now()).toEqual(["40", "23.50", "9.20", "14.25", "17.99"]);
+  await expect(sheet.locator(".bulk-row").first()).toContainText("原来 $38.00");
+  await fits(page, "every price up together");
+  expect((await new AxeBuilder({ page }).include(".sheet").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.map((one) => one.id)).toEqual([]);
+  // the same again puts them back; one's own number, down; what's typed by hand stays
+  await by("+5%").click();
+  expect(await now()).toEqual(before);
+  await field(page, "bulk-price-0").fill("39");
+  await by("自己填").click();
+  await field(page, "raise-own").fill("-7");
+  expect(await now()).toEqual(["39", "21", "8.20", "12.50", "15.99"]);
+  // one part of the shop by another
+  await field(page, "raise-part").selectOption("米面");
+  await by("+10%").click();
+  expect(await now()).toEqual(["39", "25", "9.70", "12.50", "15.99"]);
+  await done(page).click();
+  await page.getByRole("button", { name: "保存" }).click();
+  await expect(page).toHaveURL(new RegExp(`/tuan/my/t/${id}$`));
+  expect((await offerOf(request, id)).items.map((item) => item.price)).toEqual([3900, 2500, 970, 1250, 1599]);
 });
 
 test("goods kept on a phone: a heart on a good's page, 我的 lists them as they are now, cheaper ones said so, gone ones cleared", async ({ browser, request }) => {

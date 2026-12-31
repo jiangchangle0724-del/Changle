@@ -186,7 +186,7 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
     let current = true;
     getMy().then(async ({ shops }) => {
       if (!shops.some((shop) => shop.slug === slug && shop.role === "full")) return;
-      const { previewLabel } = await fetched(() => import("../i18n-my"));
+      const { previewLabel } = await fetched(() => import("../i18n-my"), true);
       if (current && session() === token) setPreview(() => previewLabel);
     }).catch(() => {}); // If membership cannot be verified, show the ordinary buyer page.
     return () => { current = false; };

@@ -160,6 +160,23 @@ export function standIns(hits: readonly YtHit[], was: string, by: (h: YtHit) => 
   return hits.map((h, i) => ({ h, i, n: off(h) })).sort((x, y) => x.n - y.n || x.i - y.i).map((x) => x.h);
 }
 
+const HAN = /\p{Script=Han}{3,}/gu;
+/**
+ * What to ask YouTube when it answers `q` with nothing at all: every Chinese word of three characters or more less its last
+ * one (null: none to leave off). It does that to some names whatever is asked with them, a famous song's too: 辣台妹 found
+ * nothing, 頑童 辣台妹 neither, and 辣台 six videos of it (Steve on Dec 26: "我搜辣台妹就没有，辣台 就能找到").
+ */
+export function lessOf(q: string): string | null {
+  const less = q.replace(HAN, (w) => [...w].slice(0, -1).join(""));
+  return less === q ? null : less;
+}
+/** What that found, the ones with the whole of what was asked in their names first. */
+export function wholeFirst<T extends { t: string }>(hits: readonly T[], q: string): T[] {
+  const words = q.match(HAN) ?? [];
+  const has = (h: T) => words.every((w) => h.t.includes(w));
+  return [...hits.filter(has), ...hits.filter((h) => !has(h))];
+}
+
 /** What a title says of a video made to be sung to. */
 export const KARAOKE = "ktv|karaoke|kara\\s?oke|卡拉\\s*ok|伴奏|伴唱|导唱|導唱|消音|去人声|去人聲|カラオケ|노래방|instrumental|off vocal";
 const SUNG = new RegExp(`${KARAOKE}|sing[- ]?along`, "i");

@@ -6,6 +6,7 @@ import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { fetched } from "../again";
 import { ApiFail } from "../api";
+import { useHalfway } from "../halfway";
 import { saidAt, t } from "../i18n";
 import { IconClose, IconPhoto, svg } from "./common";
 import { PhotoRow } from "./Reviews";
@@ -110,14 +111,16 @@ export function ChatList({ notes, mine, theirs, empty, image, seen = false, had 
 }
 
 /** The field to write one, and its button. `photos`: pictures may go with it, so many at a time (`first`: picked already, on the page it's opened from); `lines`: what's said most, each a tap to send. */
-export function ChatBox({ most, send, photos, lines = [], onLine }: {
+export function ChatBox({ of, most, send, photos, lines = [], onLine }: {
+  /** whose words these are, kept under it till they're sent (halfway.ts) */
+  of: string;
   most: number;
   send: (note: { words: string; photos: string[] }) => Promise<void>;
   photos?: { most: number; first?: readonly File[]; send: (large: Blob, small: Blob, look: string) => Promise<{ id: string }> };
   lines?: readonly { key: string; words: string }[];
   onLine?: (key: string) => Promise<void>;
 }) {
-  const [words, setWords] = useState("");
+  const [words, setWords] = useHalfway(`talk.${of}`, "");
   const [pics, setPics] = useState<Ready[]>([]);
   const [reading, setReading] = useState(false);
   const [busy, setBusy] = useState(false);

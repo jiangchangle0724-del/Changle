@@ -116,9 +116,7 @@ export function Steps({ lines, gel }: { lines: readonly string[]; gel: string })
     <ol className="sh-steps" style={{ ["--sh" as string]: gel }}>
       {lines.map((l) => (
         <li key={l}>
-          <span>
-            <Clauses>{l}</Clauses>
-          </span>
+          <Clauses>{l}</Clauses>
         </li>
       ))}
     </ol>

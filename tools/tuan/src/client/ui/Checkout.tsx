@@ -233,8 +233,8 @@ export function Checkout({
   // phone last ordered (its pickup point too, where this group buy has one by that name). A place
   // is chosen already otherwise only where there's just one to choose.
   const [form, setForm] = useState<Typed>(
-    () =>
-      typed ?? {
+    () => {
+      const fresh: Typed = {
         how: firstWay,
         pickupId: changing?.point?.id ?? (page.points.length === 1 ? page.points[0].id : (page.points.find((point) => me.pickup && point.name === me.pickup)?.id ?? "")),
         ruleId: changing?.rule?.id ?? (rulesOf(firstWay).length === 1 ? rulesOf(firstWay)[0].id : ""),
@@ -250,7 +250,10 @@ export function Checkout({
         // (an order being changed keeps its tip, as an amount)
         tip: was?.tip ? "own" : 0,
         tipOwn: was?.tip ? (was.tip / 100).toFixed(2) : "",
-      },
+      };
+      // (left a day ago, the way they picked may be one this shop hasn't any more)
+      return !typed || ways.includes(typed.how) ? (typed ?? fresh) : { ...typed, how: fresh.how, pickupId: fresh.pickupId, ruleId: fresh.ruleId };
+    },
   );
   const { how, pickupId, ruleId, address, name, phone, wechat, note } = form;
   // 送礼物 (T158): `asks`: whoever it's for says when and where, from its link

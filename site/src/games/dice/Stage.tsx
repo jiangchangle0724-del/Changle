@@ -215,11 +215,16 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label,
       window.addEventListener("pagehide", away);
     }
 
+    /** (the tag went with the glass; in the still the glass is where the tag's own styles have it: it stayed behind, half a table off) */
+    const flatten = () => {
+      up = table.whole = false;
+      setDeep(false);
+      live.current.tag?.current?.style.removeProperty("transform");
+    };
     const fail = () => {
       failed = true;
       note(null);
-      up = table.whole = false;
-      setDeep(false);
+      flatten();
       setLive3d(false);
       gl?.dispose();
       gl = world.current = null;
@@ -326,8 +331,7 @@ export function DiceStage({ table, hand, onThrow, onPress, onTap, onNews, label,
       e.preventDefault();
       if (gone) return;
       if (canvasNo >= 3) return fail();
-      up = table.whole = false;
-      setDeep(false);
+      flatten();
       setCanvasNo(canvasNo + 1);
     };
     canvas.addEventListener("webglcontextlost", lost);

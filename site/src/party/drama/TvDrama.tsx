@@ -2,6 +2,7 @@ import { Check, Clapperboard, Eye, Feather, Film, Hand, Mic, Sparkles, Star } fr
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { GROUPS, KINDS, pkStyle } from "../../data/dramaKit";
 import { READ_PASS, readKind } from "../../data/dramaReadingKinds";
+import { Clauses } from "../../home/wish/Clauses";
 import { gsap, reduced } from "../../lib/anim";
 import { sfx } from "../../lib/sfx";
 import { SeatFace } from "../../online/People";
@@ -327,17 +328,19 @@ function Setup({ v, cam }: { v: DramaView; cam: Camera }) {
         {/* (ideas are coming in: nobody needs telling, and the slips want the room) */}
         {!v.own?.ideas.length && !v.ng && (
           <p className="tvd-note">
-            {v.own
-              ? zh
-                ? "拿出手机，丢一个点子：一个人、一件怪事、一句话。"
-                : "Phones out: throw in an idea. A person, a mishap, a sentence."
-              : alone
+            <Clauses>
+              {v.own
                 ? zh
-                  ? "一个人也能演：独角戏或者朗读，大家看着大屏幕一起喊答案。"
-                  : "One person can play too: monologues or readings. Everyone shouts the answer at the screen."
-                : keen.length
-                  ? zh ? "还想上台的，在手机上点「我要上台」" : "Want in? Tap “I'll act” on your phone"
-                  : zh ? "想上台的，在手机上点「我要上台」。没人点就抽签！" : "Tap “I'll act” on your phone to go on. Nobody? We'll draw lots!"}
+                  ? "拿出手机，丢一个点子：一个人、一件怪事、一句话。"
+                  : "Phones out: throw in an idea. A person, a mishap, a sentence."
+                : alone
+                  ? zh
+                    ? "一个人也能演：独角戏或者朗读，大家看着大屏幕一起喊答案。"
+                    : "One person can play too: monologues or readings. Everyone shouts the answer at the screen."
+                  : keen.length
+                    ? zh ? "还想上台的，在手机上点「我要上台」" : "Want in? Tap “I'll act” on your phone"
+                    : zh ? "想上台的，在手机上点「我要上台」。没人点就抽签！" : "Tap “I'll act” on your phone to go on. Nobody? We'll draw lots!"}
+            </Clauses>
           </p>
         )}
         <CameraPanel cam={cam} />

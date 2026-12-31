@@ -5,6 +5,8 @@ import { emptyCopy, type CopyMap } from "../shared/copy";
  * are exactly an edited text, now and whenever the page changes. An edit counts on pages in both
  * languages (the site often shows a name in both); where he edited the same words differently on
  * each, the page's language wins. A node keeps what it said before, so a reset puts it back.
+ * A sentence cut in pieces for its line breaks (home/wish/Clauses.tsx) is one text: the new words go
+ * in its first piece, and the others say nothing.
  */
 const was = new WeakMap<Text, string>();
 const wrote = new WeakMap<Text, string>();
@@ -18,9 +20,38 @@ const SKIP = "script,style,textarea,[contenteditable],[data-copy-off]";
 /** a text without the marks that say where its lines may end, or may not (a card's words: games/truthRules.ts, party/punchline/show/words.ts) */
 const bare = (s: string) => s.replace(/[\u200b\u2060]/g, "");
 
+const CUT = ".clauses";
+/** the sentence a node is a piece of, if it is one */
+const cutOf = (n: Text) => n.parentElement?.closest<HTMLElement>(CUT) ?? null;
+function piecesOf(e: Element): Text[] {
+  const out: Text[] = [];
+  each(e, (n) => out.push(n));
+  return out;
+}
+
 export const pageLang = (): "zh" | "en" => (document.documentElement.lang.startsWith("zh") ? "zh" : "en");
 
+function put(n: Text, to: string) {
+  was.set(n, n.nodeValue ?? "");
+  wrote.set(n, to);
+  n.nodeValue = to;
+}
+
+function swapCut(e: HTMLElement) {
+  const pieces = piecesOf(e);
+  if (pieces.every((n) => wrote.get(n) === n.nodeValue)) return;
+  // (React wrote over one of them: the others say what they said again, and all of it is looked at anew)
+  pieces.forEach(restore);
+  const core = pieces.map((n) => n.nodeValue).join("").trim();
+  const to = core ? words[bare(core)] : undefined;
+  const mine = to !== undefined && to !== core && !e.closest(SKIP);
+  e.toggleAttribute("data-said", mine);
+  if (mine) pieces.forEach((n, i) => put(n, i ? "" : to));
+}
+
 function swap(n: Text) {
+  const cut = cutOf(n);
+  if (cut) return swapCut(cut);
   const v = n.nodeValue ?? "";
   if (bare(wrote.get(n) ?? "\0") === bare(v)) return;
   // React wrote over a node we had changed: what it says now is the original
@@ -29,10 +60,7 @@ function swap(n: Text) {
   const core = v.trim();
   const to = core ? words[bare(core)] : undefined;
   if (to === undefined || to === core || n.parentElement?.closest(SKIP)) return;
-  const next = v.replace(core, to);
-  was.set(n, v);
-  wrote.set(n, next);
-  n.nodeValue = next;
+  put(n, v.replace(core, to));
 }
 
 function restore(n: Text) {
@@ -56,6 +84,7 @@ function relang() {
   // (our own writes below aren't news to the observer)
   watch?.disconnect();
   each(document.body, restore);
+  document.querySelectorAll(`${CUT}[data-said]`).forEach((e) => e.removeAttribute("data-said"));
   if (!Object.keys(words).length) return;
   each(document.body, swap);
   watch ??= new MutationObserver((records) => {
@@ -76,5 +105,10 @@ export function applyCopy(m: CopyMap) {
   }
 }
 
-/** What a piece of text said before an edit, spaces aside (for the editor, account/CopyEditor.tsx). */
-export const originalOf = (n: Text) => bare(was.get(n) ?? n.nodeValue ?? "").trim();
+const allOf = (n: Text) => {
+  const cut = cutOf(n);
+  return cut ? piecesOf(cut) : [n];
+};
+/** What a text says now, and what it said before an edit, spaces aside (for the editor, account/CopyEditor.tsx). */
+export const sayingOf = (n: Text) => bare(allOf(n).map((x) => x.nodeValue).join("")).trim();
+export const originalOf = (n: Text) => bare(allOf(n).map((x) => was.get(x) ?? x.nodeValue).join("")).trim();
