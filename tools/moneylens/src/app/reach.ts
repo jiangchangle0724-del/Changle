@@ -88,15 +88,18 @@ export const allKnown = (reach: ReadonlyMap<string, Reach>, today: Day, currency
  */
 export type Cover = { since?: Day; to?: Day; some?: true };
 
-/** The first day that statements tell of: where the first of them begins, or its first line. (What was written down by hand says nothing of the days around it, unless there is nothing else.) */
-export const begunOn = (store: Store, currency?: string): Day | null => onceFor(store, `begun ${currency ?? ""}`, () => {
+/**
+ * The first day that statements tell of: where the first of them begins, or its first line. What was written down by
+ * hand says nothing of the days around it: only where there is nothing else is it the first day of that (`byHand`).
+ */
+export const begunOn = (store: Store, currency?: string): { day: Day; byHand: boolean } | null => onceFor(store, `begun ${currency ?? ""}`, () => {
   const held = new Set(accounts(store).filter((a) => !a.closed && (currency === undefined || a.currency === currency)).map((a) => a.id));
   const files = imports(store).filter((i) => held.has(i.account)), told = files.length ? new Set(files.map((i) => i.account)) : held;
   let first: Day | null = null;
   const seen = (day: unknown): void => { if (isDay(day) && (first === null || day < first)) first = day; };
   for (const i of files) seen(i.from);
   for (const t of txns(store)) if (told.has(t.account)) seen(t.posted);
-  return first;
+  return first === null ? null : { day: first, byHand: files.length === 0 };
 });
 
 /** The last day that anything tells of: any account in use, or where they all stopped. */
@@ -111,7 +114,7 @@ export function knownTo(reach: ReadonlyMap<string, Reach>, today: Day, from: Day
 
 export function coverOf(store: Store, reach: ReadonlyMap<string, Reach>, today: Day, from: Day, to: Day, currency?: string): Cover | null {
   const begun = begunOn(store, currency), end = addDays(to < today ? to : today, -FRESH_DAYS);
-  const cover = { ...(begun !== null && begun > addDays(from, STARTS_BY - 1) ? { since: begun } : {}), ...knownTo(reach, today, end > from ? end : from, currency) };
+  const cover = { ...(begun && !begun.byHand && begun.day > addDays(from, STARTS_BY - 1) ? { since: begun.day } : {}), ...knownTo(reach, today, end > from ? end : from, currency) };
   return cover.since || cover.to ? cover : null;
 }
 /** Whether a month that is over is in the records to its end, when they go as far as `known`. */

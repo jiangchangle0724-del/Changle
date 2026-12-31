@@ -151,6 +151,11 @@ test("somebody new is told how much of a time the statements tell of: on the hom
   assert.deepEqual(cover("今年一共花了多少"), [1, { since: "2026-11-12", to: "2026-12-12" }]);
   assert.deepEqual(cover("去年花了多少"), [0, { since: "2026-11-12" }]);
   assert.deepEqual(cover("12 月 5 日花了多少"), [1, undefined], "a day they do tell of");
+  // what is only written down by hand is no statement that begins or ends
+  const hand = await empty(), cash = newId();
+  assert.ok(hand.add("account", "profile", { id: cash, kind: "chequing", name: "Cash", currency: "CAD", wallet: "cash" }).ok);
+  assert.ok(hand.add("txn", groupOf(cash), { id: newId(), account: cash, posted: "2026-12-10", description: "Night market", amount: -1_500, category: "dining" }).ok);
+  assert.deepEqual([homeOf(hand, TODAY, 6).months[0]!.standing("2026-12"), reportOf(hand, "2026").currencies[0]!.since], [null, undefined]);
   // seen while it is all there, there is nothing to add
   assert.equal(homeOf(store, "2026-12-13", 6).months[0]!.standing("2026-12"), null);
 });

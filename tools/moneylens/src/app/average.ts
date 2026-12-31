@@ -24,8 +24,8 @@ export const usualOf = (book: Store, today: Day): Usual[] => {
 
 /** The first whole month the statements tell of in a currency. */
 function firstWhole(store: Store, currency: string): string | null {
-  const begun = begunOn(store, currency);
-  return begun === null ? null : monthOf(Number(begun.slice(8)) <= STARTS_BY ? begun : addMonths(`${monthOf(begun)}-01`, 1));
+  const day = begunOn(store, currency)?.day;
+  return day === undefined ? null : monthOf(Number(day.slice(8)) <= STARTS_BY ? day : addMonths(`${monthOf(day)}-01`, 1));
 }
 
 /**

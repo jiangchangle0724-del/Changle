@@ -82,7 +82,7 @@ function draw(store: Store, year?: string): Report {
       unsortedIn: row((t) => t.unsortedIn), unsortedOut: row((t) => t.unsortedOut),
       movedOut: year.movedOut, movedIn: year.movedIn,
       known: MONTHS.map((_, i) => { const { from, to } = monthRange(chosen, i); return paid(currency, from, to); }),
-      ...(begun !== null && begun >= addDays(from, STARTS_BY) && begun <= to ? { since: begun } : {}),
+      ...(begun && !begun.byHand && begun.day >= addDays(from, STARTS_BY) && begun.day <= to ? { since: begun.day } : {}),
     };
   });
   return { years, year: chosen, currencies };
