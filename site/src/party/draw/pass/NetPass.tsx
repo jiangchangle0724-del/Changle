@@ -499,8 +499,11 @@ function GuessPage({ v, neon, board, secs, typing, me, nameOf }: Part) {
                 void ask()
                   .then(
                     (said) => {
-                      helped.current = true;
-                      setText(said);
+                      // (what they have written themselves stays: then 团子 only says what it thinks)
+                      if (!text.trim() || helped.current) {
+                        helped.current = true;
+                        setText(said);
+                      }
                       setSays({ key: tried.current.length, text: said });
                       drawSound.babble(said.length);
                     },
