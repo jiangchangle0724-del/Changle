@@ -16,7 +16,7 @@ import { maskNumbers, tidy } from "./text";
 /** A piece of text on a picture: its corners in widths of the picture, what it says, and how sure that is (0 to 1). */
 export type Piece = { x: number; y: number; x1: number; y1: number; text: string; sure: number };
 /** One picture. `day`: the day it was taken, as far as it is known (`dayTaken`); "今天" and a day with no year go by it. */
-export type Shot = { pieces: readonly Piece[]; height: number; day: Day };
+export type Shot = { pieces: readonly Piece[]; height: number; day: Day; /** how far a page on it leans (src/ocr/reader.ts), where it does */ fall?: { by: number; more: number } };
 
 /** A payment as one picture shows it. `at`: where its row stands, for showing that part of the picture. */
 export type Paid = {
@@ -233,7 +233,7 @@ function pageOf(shot: Shot, index: number): OnePage {
 // ---------------------------------------------------------------------------------------------
 
 /** How alike two readings of a name are, from 0 to 1, by the pairs of characters they share. */
-function alike(a: string, b: string): number {
+export function alike(a: string, b: string): number {
   const pairs = (s: string): string[] => { const t = plain(s).toUpperCase().replace(/…$/, ""); return t.length < 2 ? [t] : Array.from({ length: t.length - 1 }, (_, i) => t.slice(i, i + 2)); };
   const one = pairs(a), two = pairs(b), rest = [...two];
   let same = 0;
@@ -320,8 +320,13 @@ const kindOf = (p: Paid): string | undefined => (/信用卡/.test(p.name) ? unde
 /** How the app puts a payment to somebody before their name. */
 const HOW = /^(扫二维码付款|扫码付款|二维码收款|转账|微信红包|付款)[-—－]?(给|来自|发给)?/;
 
-/** Where on the pictures a line of the statement stands, and whether it was read with doubt. By the line's `ref`. */
-export type Where = { shot: number; y: number; y1: number; unsure?: boolean };
+/**
+ * Where on the pictures a line of the statement stands, and whether it was read with doubt. By `keyOf`. On a page as wide
+ * as a sheet of paper, `cuts` are the parts of the row that have something on them, from where to where across, and `lean`
+ * is how much the row falls for every dot across, about the middle of the picture. `reckoned`: its amount could not be
+ * read, or not right, and is what the statement's balances leave for it.
+ */
+export type Where = { shot: number; y: number; y1: number; unsure?: boolean; reckoned?: boolean; cuts?: [x: number, x1: number][]; lean?: number };
 
 /**
  * What a payment is known by, whichever picture or export it comes in with: its minute and how much it was, and which
@@ -358,18 +363,24 @@ function spanned(lines: readonly ParsedLine[]): { from?: Day; to?: Day } {
   return days.length ? { from: days[0]!, to: days.at(-1)! } : {};
 }
 
-/** A line put right by the person, who has its picture before them. It keeps its place and its minute, and is in no more doubt. */
+/** What a line of a statement read from pictures is kept by, with where it stands: its own `ref`, or its place among the others. */
+export const keyOf = (line: ParsedLine, index: number): string => line.ref ?? `#${index}`;
+
+/** A line put right by the person, who has its picture before them. It keeps its place and its minute, and is in no more doubt; nor is any other, once the statement's balances agree. */
 export function putRight(read: { statement: ParsedStatement; where: ReadonlyMap<string, Where> }, index: number, to: { posted: Day; amount: number; description: string }): { statement: ParsedStatement; where: Map<string, Where> } {
   const { statement } = read, line = statement.lines[index]!, others = new Set(statement.lines.flatMap((l, i) => (i !== index && l.ref ? [l.ref] : [])));
   const time = /^@\S+ (\S+)/.exec(line.ref ?? "")?.[1], ref = time === undefined ? line.ref : refOf(to.posted, time, to.amount, (r) => others.has(r));
-  const lines = statement.lines.map((l, i) => (i === index ? { ...l, ...to, ...(ref ? { ref } : {}) } : l)), where = new Map(read.where), was = where.get(line.ref ?? "");
-  if (was && ref) {
+  const lines = statement.lines.map((l, i) => (i === index ? { ...l, ...to, ...(ref ? { ref } : {}) } : l)), was = read.where.get(keyOf(line, index)), { opening, closing } = statement;
+  const agree = opening !== undefined && closing !== undefined && opening + lines.reduce((sum, l) => sum + l.amount, 0) === closing;
+  const where = new Map([...read.where].map(([key, { unsure, ...stands }]): [string, Where] => [key, { ...stands, ...(unsure && !agree ? { unsure } : {}) }]));
+  if (was) {
     const { unsure: _, ...stands } = was;
-    where.delete(line.ref!);
-    where.set(ref, stands);
+    where.delete(keyOf(line, index));
+    where.set(ref ?? keyOf(line, index), stands);
   }
-  const { from: _from, to: _to, ...rest } = statement;
-  return { where, statement: { ...rest, ...spanned(lines), lines, warnings: statement.warnings.filter((w) => w !== "read-with-doubt" || [...where.values()].some((one) => one.unsure)) } };
+  // (a bank's statement has a period of its own, whatever its lines are)
+  const { from: _from, to: _to, ...rest } = statement, span = statement.account.wallet || !statement.from || !statement.to ? spanned(lines) : { from: statement.from, to: statement.to };
+  return { where, statement: { ...rest, ...span, lines, warnings: statement.warnings.filter((w) => w !== "read-with-doubt" || [...where.values()].some((one) => one.unsure)) } };
 }
 
 /**

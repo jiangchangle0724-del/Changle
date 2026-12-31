@@ -283,7 +283,7 @@ change to `web/app/ui/motion.ts`, `sheet.ts` or what the styles say of a view tr
 | `src/app/bloom.ts`, `yearstory.ts`, `storyyear.ts` | What a petal is worth, how many there are and how they are shared; what the year's story says and when it is offered |
 | `web/app/ui/Survey.tsx`, `Owner.tsx`, `Research.tsx`, `bars.tsx` | The optional survey (answered with a tap) and what the owner sees: how much the app is used, what people wrote, the survey's and the statistics' totals, as named bars (`BarList`) |
 | `web/app/ui/reading.ts` | A chosen file read whole, in the readers' worker, with its clock: the one place a file's bytes are read |
-| `web/app/ui/pictures.ts`, `Shots.tsx` | Pictures of a payment app's bill: opened and read one after the other, shown as they are read; then what the preview says of them, and each line beside its part of the picture |
+| `web/app/ui/pictures.ts`, `Shots.tsx` | Pictures of a payment app's bill or of a bank's statement: opened and read one after the other, shown as they are read; then what the preview says of them, and each line beside its part of the picture |
 | `web/app/ui/room.ts` | This device's copy of the vault, opened, for the open vault and the import screen (one tab at a time) |
 | `web/app/ui/common.tsx` | The bar at the top, a field for a secret, the copy button, a note |
 | `web/app/i18n.ts` | Every word a person reads, in Chinese and English; those of the first download are in `first-words.ts`, those of the screen with the terms in `consent-words.ts` |
@@ -840,6 +840,31 @@ Kinds the apps file under become categories through `src/core/han.ts`; money tha
 
 To try it on more than the two pictures in `tests/pictures/` (drawn by `scripts/ocr/pictures.mjs`): draw your own. **Never
 a real one**, yours or anyone's, in the repository, an issue or a chat (SEC-12): try those in the app itself.
+
+## A bank's statement, from pictures of it
+
+A photograph of the paper, a scan, a screenshot of the PDF or of the bank's own page (31 December 2026). `readPictures`
+(`web/app/ui/pictures.ts`) tells each picture from the apps' bills (`readShots` finds none of their words on it) and gives
+what was read on it to the readers' worker (`op: "pictures"`), where `src/core/scans.ts` makes pages of it for the PDF
+reader. There is no second set of rules for what a statement is.
+
+1. **A page that leans** is not turned: `fallOf` (`src/ocr/reader.ts`) measures how much its lines fall for every dot
+   across, by its long lines first and then by what stands on one row (a day at one edge, an amount at the other), and how
+   that changes down the page; each line is cut out along its own lean (`straight`). `leafOf` then puts each piece where it
+   would stand were the page level.
+2. **What the reading leaves out** is put back where the way a statement writes tells (`mended`): the spaces between words
+   and in days, a digit taken for a letter, the marks of an amount. What was found twice is there once (`onceEach`), and an
+   amount without its point has it again where its column's others have theirs.
+3. **Several pictures**: one page gone down by hand is one page again (`joined`: rows both pictures have say how far it was
+   moved, in whatever order they were chosen); pages go with the statement they are of, by its number and its period.
+4. **What the balances say** (`reckonedOn`): where the lines do not come to what lies between the two balances, and one
+   amount explains it, because a balance beside it says so, because it can be a misreading of what is missing, or because a
+   row has a day and words and no amount, it is put there and marked. Where several could be it they are marked and stay.
+5. **Where each line stands** (`where`): the PDF reader says it to whoever asks (`PdfHints.places`). On a sheet as wide as
+   paper only the parts of the row with something on them are shown, side by side (`cuts`).
+6. **What is of no line and has an amount** is counted and said, never passed over.
+
+Days with no year on the page are the last such days there have been; a PDF that says no year is still refused.
 
 ## The payment apps' own files, Excel and zips
 

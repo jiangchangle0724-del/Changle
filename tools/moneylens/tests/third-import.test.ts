@@ -97,7 +97,7 @@ test("the import's code touches no storage of the browser, no network of its own
   // (since the fix of finding 3, the readers' worker and its loader too)
   for (const path of ["web/app/ui/Import.tsx", "web/app/ui/Many.tsx", "web/app/ui/reading.ts", "src/app/batch.ts", "web/app/ui/room.ts", "src/app/importing.ts", "src/app/answers.ts", "src/app/readerjob.ts", "src/app/ledger.ts", "src/core/marks.ts", "src/web/pdf.ts", "src/web/pdfload.ts", "src/web/readerload.ts", "web/app/pdfjs.ts", "web/app/reader.ts",
     // (and what reads pictures, 24 December 2026: only its worker fetches, and only the three files the build wrote down)
-    "web/app/ui/pictures.ts", "web/app/ui/Shots.tsx", "src/web/ocrload.ts", "src/ocr/reader.ts", "src/core/shots.ts",
+    "web/app/ui/pictures.ts", "web/app/ui/Shots.tsx", "src/web/ocrload.ts", "src/ocr/reader.ts", "src/core/shots.ts", "src/core/scans.ts",
     // (and what opens a zip, with its password)
     "web/app/ui/Unzip.tsx", "src/core/zip.ts", "src/core/zippass.ts", "src/core/xlsx.ts", "src/core/walletfile.ts", "src/core/walletpdf.ts"]) assert.doesNotMatch(code(path), forbidden, path);
   const ocr = code("web/app/ocr.ts");
@@ -399,9 +399,9 @@ test("finding 3 (fixed: the readers run in a worker of the page's own, with a cl
   const row = `${"2026-01-02,".repeat(99)}2026-01-02\n`;
   const file = bytesOf(row.repeat(Math.floor((10 * 1024 * 1024 - 1000) / row.length)));
   assert.ok(file.length <= 10 * 1024 * 1024);
-  const screen = code("web/app/ui/Import.tsx") + code("web/app/ui/reading.ts");
-  assert.doesNotMatch(screen, /\b(?:readFile|readPages|reread|readStatementFile|readCsvAs|readPdfStatement)\s*\(/);
-  assert.equal((screen.match(/readIn\(\{ op: "(?:file|pages|again)"/g) ?? []).length, 6);
+  const screen = code("web/app/ui/Import.tsx") + code("web/app/ui/reading.ts") + code("web/app/ui/pictures.ts");
+  assert.doesNotMatch(screen, /\b(?:readFile|readPages|readPictured|readScans?|reread|readStatementFile|readCsvAs|readPdfStatement)\s*\(/);
+  assert.equal((screen.match(/readIn\(\{ op: "(?:file|pages|pictures|again)"/g) ?? []).length, 6);
   assert.match(code("src/web/readerload.ts"), /export const READ_MS = 30_000;/);
 });
 

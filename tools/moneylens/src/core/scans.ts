@@ -1,0 +1,371 @@
+/**
+ * A bank's statement off pictures of it (31 December 2026): a scan, a photograph of the paper, screenshots of its PDF or
+ * of the bank's own page. What was read on them (src/ocr/reader.ts) is put on a page where it stands, as a PDF's text is
+ * (pdftext.ts), and the PDF reader does the rest (pdfstatement.ts): one set of rules for all of them.
+ *
+ * What is of pictures alone is here. What a reading leaves out or takes for another letter is put right where the way a
+ * statement writes tells. Pictures that go on from each other, a page gone down by hand, are made one page again, each
+ * line once. Pages are put with the statement they are of. And of every line it is known where on which picture it
+ * stands, so that the person can hold the one against the other; a row that became no line is said, never passed over.
+ */
+import type { ParsedLine, ParsedStatement, ReadResult } from "./model";
+import { type PdfHints, type Place, readPdfStatement } from "./pdfstatement";
+import { linesOf, type PdfPage, type PdfRun } from "./pdftext";
+import { alike, type Shot, type Where } from "./shots";
+import { maskNumbers, tidy } from "./text";
+
+/** A picture's width as a page of a PDF has it: a letter's, in points. */
+export const PAGE = 612;
+
+// ---------------------------------------------------------------------------------------------
+// What a reading says, as it was printed
+// ---------------------------------------------------------------------------------------------
+
+const MONTH = "(?:jan(?:uary|vier)?|feb(?:ruary)?|f[ée]v(?:rier)?|mar(?:ch|s)?|a[pv]r(?:il)?|ma[yi]|june?|juin|july?|juil(?:let)?|aug(?:ust)?|ao[uû]t|sept?(?:ember|embre)?|oct(?:ober|obre)?|nov(?:ember|embre)?|dec(?:ember)?|d[ée]c(?:embre)?)";
+/** Where a reading runs together what a day is written with, in the order they are parted: "2026to", "toMay", "3Feb", "May31". */
+const PARTED = [/(\d)(?=(?:to|through|and|au)(?:\b|[a-z]))/gi, new RegExp(`\\b(to|from|and|au|du|period:?)(?=${MONTH}(?:\\b|\\d))`, "gi"), new RegExp(`(\\d)(?=${MONTH}(?:\\b|\\d))`, "gi"), new RegExp(`\\b(${MONTH}\\.?)(?=\\d)`, "gi"), /(\d,)(?=(?:19|20)\d\d(?:\D|$))/g];
+/** A day of the month with a letter in it that is a digit: "l2 Jul", "Jul 3O". */
+const DAY_FIRST = new RegExp(`^([\\dlIi|O]{1,2})(?= ?${MONTH}\\b)`, "i"), DAY_LAST = new RegExp(`\\b(${MONTH}\\.? ?)([\\dlIi|O]{1,2})(?=$|[ ,])`, "i");
+/** A month's name a letter short or wrong, with a day and its comma after it, or a day before it and its year after: "Januar 1, 2026", "31 Decernber 2026". */
+const NEAR_MONTH = /\b([A-Za-zÀ-ÿ]{4,10})(?= ?\d{1,2}, ?\d)|(\d{1,2} ?)([A-Za-zÀ-ÿ]{4,10})(?= ?20\d\d\b)/g, MONTHS = "january february march april may june july august september october november december janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split(" ");
+function monthMended(word: string): string {
+  const low = word.toLowerCase().replace(/rn/g, "m");
+  if (MONTHS.includes(word.toLowerCase())) return word;
+  const near = MONTHS.filter((month) => month.length > 3 && (month === low || oneOff(month, low)));
+  return near.length === 1 ? near[0]![0]!.toUpperCase() + near[0]!.slice(1) : word;
+}
+const digits = (text: string): string => text.replace(/[lIi|]/g, "1").replace(/O/g, "0");
+/** Words a statement's names are made of, each as the names use it. */
+const NAMES = new Set(("account activity amount amounts and available balance bank card cardholder cash category charges cheque cheques chequing closing credit credits current date debit debits deposit deposits description details due ending fee fees from in interest limit "
+  + "direct fund funds insurance loan minimum mobile monthly money mortgage new number on online opening other out owing paid payment payments payroll period post posted posting previous purchase purchases received refund rent savings sent service spend statement summary "
+  + "thank to total trans transaction transactions transfer type unbilled visa withdrawal withdrawals you your").split(" "));
+
+/** "Openingbalance", "Transdate": the words it is made of, where all of it is such words; null for anything else. */
+function wordsIn(run: string): string[] | null {
+  const low = run.toLowerCase(), ways: (number[] | null)[] = [[]];
+  for (let end = 1; end <= low.length; end++) {
+    ways[end] = null;
+    // (the longest last word first: "in" is no word where "savings" is)
+    for (let from = 0; from <= end - 2; from++) if (ways[from] && NAMES.has(low.slice(from, end))) { ways[end] = [...ways[from]!, from]; break; }
+  }
+  const cuts = ways[low.length];
+  return cuts && cuts.length > 1 ? cuts.map((from, i) => run.slice(from, cuts[i + 1] ?? run.length)) : null;
+}
+
+/** An amount as it was printed: "1.234.56" with the marks of thousands and cents it has, "S45.1O" with its sign and its nought. */
+function amountMended(word: string): string {
+  if (!/^[-+(]*[$S]?-?[\dOolI][\dOolI.,]*[.,][\dOolI]{2}[)-]?$/.test(word) || !/\d/.test(word)) return word;
+  const right = digits(word.replace(/o/g, "0")).replace(/S/, "$"), parts = /^(\D*)(\d{1,3}(?:[.,]\d{3})+)([.,])(\d\d\D*)$/.exec(right);
+  if (!parts) return right;
+  const [, before, whole, mark, cents] = parts as unknown as [string, string, string, string, string], thousands = new Set(whole.replace(/\d/g, ""));
+  // (one mark parts the thousands and the other the cents: where they are not two, what parts the cents is what it is not)
+  return thousands.size === 1 && !thousands.has(mark) ? right : `${before}${whole.replace(/[.,]/g, ",")}.${cents}`;
+}
+
+/** Text as it was printed, as far as the way a statement writes tells: spaces between its words and in its days, a digit taken for a letter, the marks of an amount. */
+export function mended(text: string): string {
+  const apart = text.normalize("NFKC").replace(/[A-Za-z]{6,}/g, (run) => wordsIn(run)?.join(" ") ?? run).replace(/([A-Za-z]{4,})(?=\d)/g, (run) => (NAMES.has(run.toLowerCase()) ? `${run} ` : run));
+  const right = apart.replace(DAY_FIRST, digits).replace(DAY_LAST, (_, month: string, day: string) => month + digits(day)).replace(NEAR_MONTH, (_, first: string | undefined, day: string, last: string) => (first ? monthMended(first) : day + monthMended(last)));
+  // (and a space seen after the point of an amount, or after the mark of its thousands, is none)
+  return PARTED.reduce((said, where) => said.replace(where, "$1 "), right).replace(/(\d,) (?=\d{3}[.,] ?\d\d(?!\d))/g, "$1").replace(/(\d[.,]) (?=\d\d(?!\d))(?!\d\d[ /.-]\d)/g, "$1")
+    .split(/\s+/).map(amountMended).join(" ").trim();
+}
+
+const A_MONTH = new RegExp(`^${MONTH}$`, "i"), SHORT_DAY = /^(?:(\d{1,2}) ?([A-Za-z]{2,4})\.?|([A-Za-z]{2,4})\.? ?(\d{1,2}))$/;
+/** Is the one the other with a letter left out, put in or changed? */
+function oneOff(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  return [[1, 1], [1, 0], [0, 1]].some(([x, y]) => a.slice(i + x!) === b.slice(i + y!));
+}
+/** Days whose month was read a letter short or wrong ("11 Ju"): it is that of the nearest day on the page it can be. */
+function daysMended(runs: readonly PdfRun[]): PdfRun[] {
+  const days = runs.flatMap((run) => { const found = SHORT_DAY.exec(run.text), month = found?.[2] ?? found?.[3]; return month ? [{ run, month, right: A_MONTH.test(month) }] : []; });
+  const put = new Map<PdfRun, string>();
+  for (const { run, month } of days.filter((day) => !day.right)) {
+    const near = days.filter((day) => day.right && oneOff(day.month.toLowerCase(), month.toLowerCase())).sort((a, b) => Math.abs(a.run.y - run.y) - Math.abs(b.run.y - run.y))[0];
+    if (near) put.set(run, run.text.replace(month, near.month));
+  }
+  return runs.map((run) => (put.has(run) ? { ...run, text: put.get(run)! } : run));
+}
+
+const A_DAY = new RegExp(`^(?:20\\d\\d-\\d\\d-\\d\\d|\\d{1,2} ?${MONTH}|${MONTH}\\.? ?\\d{1,2})\\b`, "i");
+/** What was found twice, once: the end of a day by itself, or at the head of the words set close beside it ("2026-04-08", "8 Monthly fee"). */
+function onceEach(runs: readonly PdfRun[]): PdfRun[] {
+  const end = (run: PdfRun): number => run.x + run.w;
+  return runs.flatMap((run) => {
+    const over = runs.find((one) => one !== run && Math.abs(one.y - run.y) < run.h * 0.6 && one.x < run.x && end(one) - run.x > run.h * 0.2);
+    if (!over) return [run];
+    // (the one is within the other, and says nothing the other does not)
+    if (end(run) <= end(over) + run.h * 0.8 && (run.text.length < 3 || over.text.replace(/ /g, "").includes(run.text.replace(/ /g, "")))) return [];
+    // ("22026-12-08", beside a day that ends in 2)
+    const cut = [1, 2, 3].find((n) => over.text.endsWith(run.text.slice(0, n)) && A_DAY.test(run.text.slice(n)));
+    if (cut) return [{ ...run, text: run.text.slice(cut), x: end(over) + run.h * 0.2, w: Math.max(1, end(run) - end(over) - run.h * 0.2) }];
+    const [first, ...rest] = run.text.split(" ");
+    return rest.length && first!.length < 4 && over.text.endsWith(first!) ? [{ ...run, text: rest.join(" "), x: end(over) + run.h * 0.2, w: Math.max(1, end(run) - end(over) - run.h * 0.2) }] : [run];
+  });
+}
+
+/** What a page says in one box beside another set close is found as one line: the name of a balance begins its own again. */
+const NAMED_AFTER = /^(.{6,}?) ((?:new|closing|ending|opening|previous|beginning|starting) balance:?)$/i;
+const namesApart = (run: PdfRun): PdfRun[] => {
+  const [, before, name] = NAMED_AFTER.exec(run.text) ?? [];
+  if (!before || !name) return [run];
+  const from = (run.w * (before.length + 1)) / run.text.length;
+  // (as far apart as two cells of a table stand)
+  return [{ ...run, text: before, w: Math.max(1, from - run.h * 1.6) }, { ...run, text: name, x: run.x + from, w: run.w - from }];
+};
+
+const CENTS = /^[-+(]*\$?-?(?:\d{1,3}(?:[,. ]\d{3})+|\d+)[.,]\d\d[)-]?$/, WHOLE = /^([-+(]*\$?-?\d[\d,]*)(\d\d[)-]?)$/;
+/** Amounts whose point was passed over ("$11483"), where all the others of their column have theirs: put back, and told of. A yen sign among dollars is none. */
+function pointsMended(runs: readonly PdfRun[], told: (run: PdfRun) => void): PdfRun[] {
+  const all = runs.filter((run) => CENTS.test(run.text)), yen = runs.filter((run) => /^[-+]?[¥￥]/.test(run.text)).length;
+  return runs.map((run) => {
+    const text = yen * 4 < all.length ? run.text.replace(/^([-+]?)[¥￥](?=\d)/, "$1") : run.text, parts = CENTS.test(text) ? null : WHOLE.exec(text);
+    if (!parts || !/\d{3}/.test(text.replace(/,/g, "")) || all.filter((one) => Math.abs(one.x + one.w - run.x - run.w) < 6).length < 3) return text === run.text ? run : { ...run, text };
+    const right = { ...run, text: `${parts[1]}.${parts[2]}` };
+    told(right);
+    return right;
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Pictures as pages
+// ---------------------------------------------------------------------------------------------
+
+/** What stands on a page from `from` on down, until the next part, is what is on that picture, `down` further up. In points of the page. */
+export type Part = { shot: number; from: number; down: number };
+/** A statement's pages, made of pictures: on which picture each part of a page is; how far each picture leans; where something with a digit in it was read with doubt; and where an amount is what the balances leave for it (`reckonedOn`). */
+export type Scan = { pages: PdfPage[]; parts: Part[][]; falls: (Shot["fall"] | null)[]; low: Spot[]; reckoned?: Spot[] };
+type Spot = { page: number; y: number };
+
+/** Less sure than this of a line with a digit in it, it is to be looked at. */
+const SURE = 0.8;
+type Leaf = { page: PdfPage; low: number[]; parts: Part[] };
+
+/** A picture as a page: each piece where it would stand were the page level. */
+export function leafOf({ pieces, height, fall }: Pick<Shot, "pieces" | "height" | "fall">, shot = 0): Leaf {
+  const low: number[] = [], runs = pieces.flatMap((p): PdfRun[] => {
+    const text = mended(p.text), tall = p.y1 - p.y, middle = (p.y + p.y1) / 2, across = (p.x + p.x1) / 2, y = middle - (fall ? (fall.by + fall.more * middle) * (across - 0.5) : 0);
+    if (!text) return [];
+    // (a piece's box is a good deal higher than its type, and a little wider than its text)
+    const run = { text, x: (p.x + tall * 0.2) * PAGE, y: (y + tall * 0.22) * PAGE, w: Math.max(1, (p.x1 - p.x - tall * 0.4) * PAGE), h: tall * 0.6 * PAGE };
+    if (p.sure < SURE && /\d/.test(text)) low.push(run.y);
+    return [run];
+  });
+  return { page: { width: PAGE, height: height * PAGE, runs: pointsMended(daysMended(onceEach(runs.flatMap(namesApart))), (run) => low.push(run.y)) }, low, parts: [{ shot, from: -Infinity, down: 0 }] };
+}
+
+/** A page's rows, as two pictures of them are told to be of one: their numbers, and their letters. */
+type Row = { y: number; numbers: string; letters: string; money: boolean };
+const rowsOf = (page: PdfPage): Row[] => linesOf(page).map((line) => {
+  const text = line.runs.map((run) => run.text).join(" ");
+  return { y: line.y, numbers: (text.match(/\d+/g) ?? []).join(" "), letters: text.replace(/[^\p{L}]/gu, "").toLowerCase(), money: /\d[.,]\d\d(?!\d)/.test(text) };
+});
+const sameRow = (a: Row, b: Row): boolean => a.money && b.money && a.numbers === b.numbers && (a.letters === b.letters || alike(a.letters, b.letters) >= 0.6);
+
+/** Where the second of two pictures goes on from the first, one having been gone down to the other: how much further down its rows are than on it, and after which of them they are new. Null where they have none in common. */
+function jointOf(a: readonly Row[], b: readonly Row[]): { down: number; after: number; n: number } | null {
+  const pairs = a.flatMap((one, i) => b.flatMap((two, j) => (one.y - two.y > PAGE * 0.04 && sameRow(one, two) ? [{ i, j, down: one.y - two.y }] : [])));
+  let best: typeof pairs = [];
+  for (const { down } of pairs) {
+    const with_ = pairs.filter((pair) => Math.abs(pair.down - down) < PAGE * 0.012), [top, foot] = [with_[0]!, with_.at(-1)!];
+    // (one row alone says it only where it is the last of the one and the first of the other: the same purchase can be on both)
+    if (with_.length > best.length && (with_.length > 1 || !(a.slice(foot.i + 1).some((row) => row.money) || b.slice(0, top.j).some((row) => row.money)))) best = with_;
+  }
+  const last = best.at(-1);
+  if (!last) return null;
+  return { down: best.reduce((sum, pair) => sum + pair.down, 0) / best.length, after: b[last.j]!.y, n: best.length };
+}
+
+/** Pictures that go on from each other as one page; the others each its own. In the order they came in, or, of those that go on, the one their rows say. */
+function joined(leaves: readonly Leaf[]): Leaf[] {
+  if (leaves.length < 2) return [...leaves];
+  const rows = leaves.map((leaf) => rowsOf(leaf.page)), joints = leaves.flatMap((_, i) => leaves.flatMap((_, j) => { const joint = i === j ? null : jointOf(rows[i]!, rows[j]!); return joint ? [{ i, j, ...joint }] : []; }))
+    .sort((x, y) => y.n - x.n || Math.abs(x.j - x.i - 1) - Math.abs(y.j - y.i - 1) || x.down - y.down);
+  // (each goes on from one, and is gone on from by one: those with the most rows in common first)
+  const next = new Map<number, (typeof joints)[number]>(), taken = new Set<number>();
+  const end = (i: number): number => { const joint = next.get(i); return joint ? end(joint.j) : i; };
+  for (const joint of joints) if (!next.has(joint.i) && !taken.has(joint.j) && end(joint.j) !== joint.i) next.set(joint.i, joint), taken.add(joint.j);
+  return leaves.flatMap((first, i) => {
+    if (taken.has(i)) return [];
+    let whole: Leaf = first, at = i, down = 0;
+    for (let joint = next.get(at); joint; joint = next.get(at)) {
+      const more = leaves[joint.j]!, from = joint.after + 1, seam = from + (down += joint.down), move = (y: number): number => y + down;
+      whole = {
+        page: { width: PAGE, height: Math.max(seam, move(more.page.height)), runs: [...whole.page.runs.filter((run) => run.y <= seam), ...more.page.runs.filter((run) => run.y > from).map((run) => ({ ...run, y: move(run.y) }))] },
+        low: [...whole.low.filter((y) => y <= seam), ...more.low.filter((y) => y > from).map(move)], parts: [...whole.parts, { shot: more.parts[0]!.shot, from: seam, down }],
+      };
+      at = joint.j;
+    }
+    return [whole];
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Pages as statements
+// ---------------------------------------------------------------------------------------------
+
+const SUM = /\b(?:balance|total|sub-?total|solde|owing)\b|余额|合计|小计/i, AN_AMOUNT = /\d[.,]\d\d\D{0,4}$/;
+/** Does a row, or what was marked on one, belong to the line that stands there? */
+const isOn = (y: number, place: Place): boolean => y >= place.y - place.h * 0.4 && y <= place.y1 + place.h * 0.4;
+const sumOf = (lines: readonly ParsedLine[]): number => lines.reduce((sum, line) => sum + line.amount, 0);
+/** What rows of a page say that have an amount where its lines have theirs, and are none of them. */
+function missedOn(page: PdfPage, taken: readonly Place[]): string[] {
+  if (!taken.length) return [];
+  const isLine = (y: number): boolean => taken.some((place) => isOn(y, place)), rows = linesOf(page), [first, last] = [Math.min(...taken.map((place) => place.y)), Math.max(...taken.map((place) => place.y1))];
+  const ends = rows.filter((row) => isLine(row.y)).flatMap((row) => row.runs.filter((run) => AN_AMOUNT.test(run.text)).map((run) => run.x + run.w));
+  return rows.filter((row) => row.y > first && row.y < last && !isLine(row.y) && row.runs.some((run) => AN_AMOUNT.test(run.text) && ends.some((end) => Math.abs(end - run.x - run.w) < 9)))
+    .map((row) => row.runs.map((run) => run.text).join(" ")).filter((text) => !SUM.test(text));
+}
+
+/** What of a row has something on it, from where to where across, in widths: a sheet's row is mostly room, and too wide for a phone to show. */
+function cutsOf(page: PdfPage, place: Place): [number, number][] {
+  const cuts: [number, number][] = [];
+  for (const run of page.runs.filter((run) => isOn(run.y, place)).sort((a, b) => a.x - b.x)) {
+    const [x, x1] = [Math.max(0, (run.x - 5) / PAGE), Math.min(1, (run.x + run.w + 5) / PAGE)], last = cuts.at(-1);
+    if (last && x <= last[1] + 0.01) last[1] = Math.max(last[1], x1);
+    else cuts.push([x, x1]);
+  }
+  return cuts;
+}
+
+/** What became of some pages: the statements on them, and for each of their lines where on which picture it is. */
+export type ScanRead = { read: ReadResult; where: (Where | null)[][] };
+
+/** Reads the pages pictures were made into, as a PDF's. */
+export function readScan(scan: Scan, hints: PdfHints = {}): ScanRead {
+  const places = new Map<ParsedLine, Place>(), read = readPdfStatement(scan.pages, { ...hints, places });
+  if (!read.ok) return { read, where: [] };
+  const taken = read.statements.flatMap((statement) => statement.lines.flatMap((line) => places.get(line) ?? [])), missed = scan.pages.flatMap((page, n) => missedOn(page, taken.filter((place) => place.page === n)));
+  const where: (Where | null)[][] = [], statements = read.statements.map((statement, n): ParsedStatement => {
+    const { lines, opening, closing, from, to } = statement, agree = opening !== undefined && closing !== undefined && opening + sumOf(lines) === closing;
+    where.push(lines.map((line) => {
+      const place = places.get(line);
+      if (!place) return null;
+      const part = scan.parts[place.page]!.filter((one) => one.from < place.y).at(-1)!, fall = scan.falls[part.shot], lean = fall ? fall.by + (fall.more * (place.y - part.down)) / PAGE : 0;
+      // (sums that agree leave no doubt of a digit; of one worked out from them, the picture has to say)
+      const marked = (spots: readonly Spot[] = []): boolean => spots.some(({ page, y }) => page === place.page && isOn(y, place)), reckoned = marked(scan.reckoned), low = reckoned || (!agree && marked(scan.low));
+      return { shot: part.shot, y: Math.max(0, (place.y - part.down - place.h * 1.5) / PAGE), y1: (place.y1 - part.down + place.h * 0.8) / PAGE, cuts: cutsOf(scan.pages[place.page]!, place), ...(lean ? { lean } : {}), ...(low ? { unsure: true } : {}), ...(reckoned ? { reckoned } : {}) };
+    }));
+    // (what is on no line is said with the first of them: which account it is of is not known)
+    const more = n || agree ? [] : missed.filter((text) => !(statement.unreadWords ?? []).some((words) => text.includes(words.slice(-8)))).map((text) => tidy(maskNumbers(text), 80));
+    return {
+      // (a picture of a statement with its period on it is that statement; one of some lines is a list of them)
+      ...statement, parser: from && to ? "pdf" : "scan", unread: statement.unread + more.length, ...(more.length || statement.unreadWords ? { unreadWords: [...(statement.unreadWords ?? []), ...more].slice(0, 5) } : {}),
+      warnings: [...new Set([...statement.warnings, ...(more.length ? ["lines-left-out" as const] : []), ...(where[n]!.some((one) => one?.unsure) ? ["read-with-doubt" as const] : [])])],
+    };
+  });
+  return { read: { ...read, statements }, where };
+}
+
+// ---------------------------------------------------------------------------------------------
+// What the balances say of an amount that was read wrong, or not at all
+// ---------------------------------------------------------------------------------------------
+
+/** Digits a reading takes for each other. */
+const ALIKE = "17 27 38 35 56 68 06 08 89 49 39 09 14".split(" ");
+/** Can the one have been read as the other: a minus passed over, one digit taken for one like it, or one left out? In the smallest unit. */
+function misread(was: number, is: number): boolean {
+  if (is === -was) return true;
+  const [a, b] = [String(Math.abs(was)), String(Math.abs(is))];
+  if (Math.sign(was) !== Math.sign(is)) return false;
+  if (b.length === a.length + 1) return [...b].some((_, i) => b.slice(0, i) + b.slice(i + 1) === a);
+  const other = a.length === b.length ? [...a].flatMap((digit, i) => (digit === b[i] ? [] : [[digit, b[i]!].sort().join("")])) : [];
+  return other.length === 1 && ALIKE.includes(other[0]!);
+}
+
+/** An amount as others on its page are printed. */
+function printed(like: string, amount: number): string {
+  const mark = /[.,](?=\d\d\D*$)/.exec(like)?.[0] ?? ".", whole = String(Math.trunc(amount / 100)).replace(/\B(?=(\d{3})+$)/g, mark === "." ? "," : " ");
+  return like.replace(/\d[\d., ]*/, `${whole}${mark}${String(amount % 100).padStart(2, "0")}`);
+}
+
+/**
+ * Where the lines do not come to what lies between the two balances, and one amount explains it: one that can have been
+ * read for what is missing, or a row with a day and words whose amount could not be read. It is put there as it has to
+ * be, and marked, for the person to hold against the picture. Where several could be it, they are marked and stay.
+ */
+function reckonedOn(scan: Scan, hints: PdfHints): Scan {
+  const places = new Map<ParsedLine, Place>(), read = readPdfStatement(scan.pages, { ...hints, places }), [one] = read.ok ? read.statements : [];
+  if (!read.ok || read.statements.length !== 1 || one!.opening === undefined || one!.closing === undefined) return scan;
+  const { lines } = one!, short = one!.closing! - one!.opening! - sumOf(lines);
+  if (!short) return scan;
+  const fits = (pages: PdfPage[]): boolean => { const again = readPdfStatement(pages, hints), [now] = again.ok ? again.statements : []; return now?.opening === one!.opening && now?.closing === one!.closing && now!.opening! + sumOf(now!.lines) === now!.closing; };
+  const amountIn = (line: ParsedLine): { run: PdfRun; place: Place } | null => {
+    const place = places.get(line), run = place && scan.pages[place.page]!.runs.find((run) => isOn(run.y, place) && AN_AMOUNT.test(run.text) && !/\p{L}{3}/u.test(run.text) && Number(run.text.replace(/\D/g, "")) === Math.abs(line.amount));
+    return run ? { run, place: place! } : null;
+  };
+  /** The pages with these lines' amounts so many more, where that makes all of it agree. */
+  const put = (lines: readonly { line: ParsedLine; by: number }[]): PdfPage[] | null => {
+    const texts = new Map<PdfRun, string>();
+    for (const { line, by } of lines) {
+      const run = amountIn(line)?.run, is = line.amount + by;
+      if (!run) return null;
+      const text = printed(run.text, Math.abs(is));
+      texts.set(run, Math.sign(is) === Math.sign(line.amount) ? text : /^-/.test(text) ? text.slice(1) : `-${text}`);
+    }
+    const pages = scan.pages.map((page) => ({ ...page, runs: page.runs.map((run) => (texts.has(run) ? { ...run, text: texts.get(run)! } : run)) }));
+    return fits(pages) ? pages : null;
+  };
+  // (a balance beside every line says which of them it is, and leaves no doubt)
+  const beside = lines.flatMap((line, i) => { const before = i ? lines[i - 1]!.balance : one!.opening, by = line.balance === undefined || before === undefined ? 0 : line.balance - before - line.amount; return by ? [{ line, by }] : []; });
+  const sure = beside.length && beside.length < 5 && beside.reduce((sum, { by }) => sum + by, 0) === short ? put(beside) : null;
+  if (sure) return { ...scan, pages: sure };
+  const could = lines.filter((line) => misread(line.amount, line.amount + short) && amountIn(line)), pages = could.length === 1 ? put([{ line: could[0]!, by: short }]) : null;
+  const spots = could.map((line): Spot => { const { page, y } = places.get(line)!; return { page, y }; });
+  if (pages) return { ...scan, pages, reckoned: spots };
+  // a row whose amount is not there, or is no number: one alone
+  const told = lines.flatMap((line) => amountIn(line) ?? []), taken = [...places.values()];
+  const ends = told.reduce<number[]>((all, { run }) => (all.some((end) => Math.abs(end - run.x - run.w) < 9) ? all : [...all, run.x + run.w]), []), ofEnd = (run: PdfRun): boolean => ends.some((end) => Math.abs(end - run.x - run.w) < 9);
+  const worded = (run: PdfRun): boolean => /\p{L}{3}/u.test(run.text) && !A_DAY.test(run.text), bare = scan.pages.flatMap((page, n) => {
+    const here = taken.filter((place) => place.page === n);
+    return here.length ? linesOf(page).filter((row) => !here.some((place) => isOn(row.y, place)) && A_DAY.test(row.runs[0]!.text) && row.runs.some(worded) && !row.runs.some((run) => AN_AMOUNT.test(run.text) && ofEnd(run))).map((row) => ({ page: n, row })) : [];
+  });
+  if (bare.length === 1 && told.length) {
+    const { page, row } = bare[0]!, like = told[0]!.run.text.replace(/^-/, "");
+    for (const end of ends) for (const sign of ["", "-"]) {
+      const text = sign + printed(like, Math.abs(short)), w = text.length * row.h * 0.5, isIt = (run: PdfRun): boolean => row.runs.includes(run) && !worded(run) && run.x + run.w > end - w && run.x < end + 4;
+      const pages = scan.pages.map((had, n) => (n !== page ? had : { ...had, runs: [...had.runs.filter((run) => !isIt(run)), { text, x: end - w, y: row.y, w, h: row.h }] }));
+      if (fits(pages)) return { ...scan, pages, reckoned: [{ page, y: row.y }] };
+    }
+  }
+  return could.length > 1 && could.length < 5 ? { ...scan, low: [...scan.low, ...spots] } : scan;
+}
+
+/** The number of a page, as it says itself: "Page 2 of 4". */
+const numberOf = (page: PdfPage): number | undefined => { for (const { text } of page.runs) { const found = /\bpage ?(\d{1,2}) ?(?:of|de|sur|\/) ?\d{1,2}\b/i.exec(text); if (found) return Number(found[1]); } return undefined; };
+const agrees = ({ read }: ScanRead): boolean => read.ok && read.statements.every((s) => s.opening !== undefined && s.closing !== undefined && s.opening + sumOf(s.lines) === s.closing);
+
+/** Does a page begin another statement than those before it are of: another account's, or the next month's? */
+function begins(one: ScanRead, before: readonly ScanRead[]): boolean {
+  const said = ({ read }: ScanRead): ParsedStatement | undefined => (read.ok ? read.statements[0] : undefined), now = said(one), had = before.flatMap((read) => said(read) ?? []);
+  if (!now || !had.length) return false;
+  const differ = <T>(of: (statement: ParsedStatement) => T | undefined): boolean => of(now) !== undefined && had.some((statement) => of(statement) !== undefined && of(statement) !== of(now));
+  return differ((s) => s.account.last4) || differ((s) => s.from) || differ((s) => s.to) || (differ((s) => s.opening) && differ((s) => s.closing));
+}
+
+/** What is on some pictures, chosen together: a statement for each there is one of, with what its pages were made of. */
+export function readScans(shots: readonly Shot[], hints: PdfHints = {}): (ScanRead & { scan: Scan })[] {
+  const leaves = joined(shots.map((shot, i) => leafOf(shot, i))), falls = shots.map(({ fall }) => fall ?? null);
+  const scanOf = (some: readonly Leaf[]): Scan => ({ pages: some.map((leaf) => leaf.page), parts: some.map((leaf) => leaf.parts), falls, low: some.flatMap((leaf, page) => leaf.low.map((y) => ({ page, y }))) });
+  const readAll = (some: readonly Leaf[]): ScanRead & { scan: Scan } => { const scan = scanOf(some); return { ...readScan(scan, hints), scan }; };
+  const alone = leaves.map((leaf) => readAll([leaf])), groups: number[][] = [];
+  for (const [i, one] of alone.entries()) {
+    const group = groups.at(-1);
+    if (!group || begins(one, group.map((n) => alone[n]!))) groups.push([i]);
+    else group.push(i);
+  }
+  const whole = groups.flatMap((group) => {
+    if (group.length === 1) return [alone[group[0]!]!];
+    const numbers = group.map((n) => numberOf(leaves[n]!.page)), pages = group.map((n) => leaves[n]!);
+    if (numbers.every((n) => n !== undefined) && new Set(numbers).size === numbers.length) pages.sort((a, b) => numbers[group.indexOf(leaves.indexOf(a))]! - numbers[group.indexOf(leaves.indexOf(b))]!);
+    const whole = readAll(pages);
+    if (agrees(whole)) return [whole];
+    // (chosen the last page first; or each a statement of its own after all)
+    const turned = readAll([...pages].reverse());
+    return agrees(turned) ? [turned] : whole.read.ok ? [whole] : group.map((n) => alone[n]!);
+  });
+  return whole.map((one) => { const scan = one.read.ok && !agrees(one) ? reckonedOn(one.scan, hints) : one.scan; return scan === one.scan ? one : { ...readScan(scan, hints), scan }; });
+}

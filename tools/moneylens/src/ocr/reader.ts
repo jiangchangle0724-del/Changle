@@ -8,7 +8,8 @@ import type { Piece } from "../core/shots";
 
 /** A picture's pixels, four bytes each, as a canvas gives them. */
 export type Picture = { data: Uint8ClampedArray | Uint8Array; width: number; height: number };
-type Box = { x: number; y: number; x1: number; y1: number };
+/** Where a line is. `lean`: how much it falls for every dot across, about its middle; its box is as high as the line itself. */
+type Box = { x: number; y: number; x1: number; y1: number; lean?: number };
 /** Runs one of the two networks on what is given (dims: 1, 3, height, width). */
 export type Run = (network: "find" | "read", input: Float32Array, dims: readonly [number, number, number, number]) => Promise<{ data: Float32Array; dims: readonly number[] }>;
 
@@ -52,19 +53,22 @@ export function taken({ data, width, height }: Picture, box: Box, w: number, h: 
   return out;
 }
 
-/** The lines on a map of how likely each dot is text: each part that hangs together, grown from its middle to the whole line. */
+/** The lines on a map of how likely each dot is text: each part that hangs together, grown from its middle to the whole line. One long enough to say comes with how far it leans. */
 export function linesOn(map: Float32Array, w: number, h: number): Box[] {
   const seen = new Uint8Array(w * h), next = new Int32Array(w * h), boxes: Box[] = [];
   for (let i = 0; i < w * h; i++) {
     if (seen[i] || map[i]! < DOT) continue;
-    let n = 0, top = 1, x0 = w, x1 = 0, y0 = h, y1 = 0, sum = 0;
+    let n = 0, top = 1, x0 = w, x1 = 0, y0 = h, y1 = 0, sum = 0, xs = 0, ys = 0, xx = 0, xy = 0;
     next[0] = i;
     seen[i] = 1;
     const go = (k: number): void => { if (!seen[k] && map[k]! >= DOT) (seen[k] = 1, next[top++] = k); };
     while (top) {
       const k = next[--top]!, x = k % w, y = (k - x) / w;
+      const by = map[k]!;
       n++;
-      sum += map[k]!;
+      sum += by;
+      // (how sure it is of a dot says where between two of them the line runs)
+      xs += x * by, ys += y * by, xx += x * x * by, xy += x * y * by;
       if (x < x0) x0 = x;
       if (x > x1) x1 = x;
       if (y < y0) y0 = y;
@@ -74,10 +78,64 @@ export function linesOn(map: Float32Array, w: number, h: number): Box[] {
       if (y > 0) go(k - w);
       if (y < h - 1) go(k + w);
     }
-    const wide = x1 - x0 + 1, high = y1 - y0 + 1, by = (wide * high * REACH) / (2 * (wide + high));
-    if (n >= 12 && high >= 3 && sum / n >= LINE) boxes.push({ x: x0 - by, y: y0 - by, x1: x1 + 1 + by, y1: y1 + 1 + by });
+    const wide = x1 - x0 + 1, tall = y1 - y0 + 1;
+    if (n < 12 || tall < 3 || sum / n < LINE) continue;
+    // (a line that leans takes up more of the picture's height than it is high)
+    const lean = wide >= Math.max(36, tall * 3) ? (sum * xy - xs * ys) / (sum * xx - xs * xs) : undefined, high = Math.max(3, tall - (lean === undefined || Math.abs(lean) < LEVEL ? 0 : Math.abs(lean) * wide));
+    const by = (wide * high * REACH) / (2 * (wide + high)), middle = (y0 + y1 + 1) / 2;
+    boxes.push({ x: x0 - by, y: middle - high / 2 - by, x1: x1 + 1 + by, y1: middle + high / 2 + by, ...(lean === undefined ? {} : { lean }) });
   }
   return boxes;
+}
+
+/** How much a page's lines fall for every dot across: at its top (`by`), and more or less of it going down (`more`, for every width of the page), as on a photograph taken from the side. */
+export type Fall = { by: number; more: number };
+/** A page that leans less than this is read as it stands: a fifth of a line, over its whole width. */
+const LEVEL = 0.0025;
+/**
+ * How far a page leans. Its long lines say about how much, the longest best of all; what stands on one row across the page,
+ * a day here and an amount there, then says just how much. None, where the lines do not agree: that is writing put on a
+ * page at an angle. `lines`: in widths of the page.
+ */
+export function fallOf(lines: readonly Box[]): Fall {
+  const long = lines.flatMap((b) => (b.lean === undefined ? [] : [{ lean: b.lean, by: (b.x1 - b.x) ** 2 }])).sort((a, b) => a.lean - b.lean), all = long.reduce((sum, { by }) => sum + by, 0), fall: Fall = { by: 0, more: 0 };
+  let gone = 0;
+  if (long.length < 4) return fall;
+  const most = long.find(({ by }) => (gone += by) >= all / 2)!.lean, agreed = long.filter(({ lean }) => Math.abs(lean - most) < 0.025), said = agreed.reduce((sum, { by }) => sum + by, 0);
+  fall.by = agreed.reduce((sum, { lean, by }) => sum + lean * by, 0) / said;
+  if (said < all * 0.6 || Math.abs(fall.by) < LEVEL) return { by: 0, more: 0 };
+  const high = lines.map((b) => b.y1 - b.y).sort((a, b) => a - b)[lines.length >> 1]!;
+  for (let time = 0; time < 4; time++) {
+    const level = lines.map((b) => { const x = (b.x + b.x1) / 2, y = (b.y + b.y1) / 2; return { x, y: y - (fall.by + fall.more * y) * (x - 0.5) }; }).sort((a, b) => a.y - b.y);
+    // (what the rows still lean by, and how that changes down the page: the line through all of them that misses least)
+    let rows = 0, uu = 0, ut = 0, tt = 0, uv = 0, tv = 0;
+    for (let from = 0, to = 0; from < level.length; from = to) {
+      while (to < level.length && level[to]!.y - level[from]!.y < high * 0.5) to++;
+      const row = level.slice(from, to), x = row.reduce((sum, p) => sum + p.x, 0) / row.length, y = row.reduce((sum, p) => sum + p.y, 0) / row.length;
+      if (Math.max(...row.map((p) => p.x)) - Math.min(...row.map((p) => p.x)) < 0.3) continue;
+      rows++;
+      for (const p of row) { const u = p.x - x, v = p.y - y; uu += u * u, ut += u * u * y, tt += u * u * y * y, uv += u * v, tv += u * v * y; }
+    }
+    if (!rows) break;
+    const apart = uu * tt - ut * ut, both = rows >= 8 && apart > 1e-9;
+    fall.by += both ? (uv * tt - tv * ut) / apart : uv / uu;
+    if (both) fall.more += (uu * tv - ut * uv) / apart;
+  }
+  return fall;
+}
+
+/** What is in a box that leans, stood level: every column of it moved by how far the line has fallen there. */
+function straight({ data, width, height }: Picture, box: Box): Picture {
+  const w = Math.max(2, Math.ceil(box.x1 - box.x)), h = Math.max(2, Math.ceil(box.y1 - box.y)), out = new Uint8ClampedArray(w * h * 4);
+  for (let x = 0; x < w; x++) {
+    const sx = Math.min(width - 1, Math.max(0, Math.round(box.x + x))), down = box.y + (x - w / 2) * (box.lean ?? 0);
+    for (let y = 0; y < h; y++) {
+      const sy = Math.min(height - 1, Math.max(0, down + y)), top = Math.min(height - 2, sy | 0), b = sy - top, p = (top * width + sx) * 4, q = p + width * 4, o = (y * w + x) * 4;
+      for (let c = 0; c < 3; c++) out[o + c] = data[p + c]! * (1 - b) + data[q + c]! * b;
+      out[o + 3] = 255;
+    }
+  }
+  return { data: out, width: w, height: h };
 }
 
 /**
@@ -93,33 +151,49 @@ export function squared(boxes: Box[], width: number): void {
   }
 }
 
+/**
+ * How much room is a word's, on one line: where what stands between its letters and what stands between its words part.
+ * The letters of a narrow type stand close, and so do its words; in one as wide as a typewriter's a thin letter has more
+ * about it than a word has there. Where nothing parts them there is one word, or none can be told: only a wide gap is one.
+ */
+function roomOf(rooms: number[]): number {
+  rooms.sort((a, b) => a - b);
+  let least = 12, most = 2;
+  for (let i = 1; i < rooms.length; i++) {
+    const [under, over] = [rooms[i - 1]!, rooms[i]!];
+    if (over >= 6 && under < 12 && over - under > most) (most = over - under), (least = Math.min(12, Math.ceil((under + over) / 2)));
+  }
+  return least;
+}
+
 const LATIN = /[\p{Script=Latin}\d&'’.,)]/u, OPENS = /[\p{Script=Latin}\d&(]/u;
 /**
  * The characters the second network saw along a line (each column says which, or none; one that goes on is said once), with
- * the spaces it leaves out between English words put back where the line has room for one. `ink`: which columns of the
- * line have anything on them. `sure`: how sure it was of its characters together; `low`: of the digit it was least sure of.
+ * the spaces it leaves out between English words put back where the line has room for one: a good deal more than between
+ * the letters of its words, which a narrow type sets closer than a wide one. `ink`: which columns of the line have anything
+ * on them. `sure`: how sure it was of its characters together; `low`: of the digit it was least sure of.
  */
 export function wordsOf(map: Float32Array, steps: number, kinds: number, characters: readonly string[], wide: number, ink: Uint8Array): { text: string; sure: number; low: number } {
-  let text = "", last = 0, sum = 0, n = 0, at = 0, low = 1;
+  const seen: { said: string; room: number }[] = [];
+  let last = 0, sum = 0, at = 0, low = 1;
   for (let step = 0; step < steps; step++) {
     let best = 0, by = 0;
     for (let k = 0, p = step * kinds; k < kinds; k++, p++) if (map[p]! > by) (by = map[p]!, best = k);
     if (best !== 0 && best !== last) {
-      const said = characters[best] ?? "", here = ((step + 0.5) * wide) / steps, before = text.at(-1);
-      if (before && LATIN.test(before) && OPENS.test(said)) {
-        let run = 0, most = 0;
-        for (let x = Math.floor(at); x < here && x < ink.length; x++) (run = ink[x] ? 0 : run + 1), (most = Math.max(most, run));
-        if (most >= (/\d/.test(before + said) ? 14 : 12)) text += " ";
-      }
-      text += said;
+      const said = characters[best] ?? "", here = ((step + 0.5) * wide) / steps, before = seen.at(-1)?.said.at(-1);
+      let run = 0, most = -1;
+      if (before && LATIN.test(before) && OPENS.test(said)) for (let x = Math.floor(at), end = Math.min(here, ink.length); x < end; x++) (run = ink[x] ? 0 : run + 1), (most = Math.max(most, run));
+      seen.push({ said, room: most });
       sum += by;
       if (/\d/.test(said)) low = Math.min(low, by);
-      n++;
       at = here;
     }
     last = best;
   }
-  return { text: text.trim(), sure: n ? sum / n : 0, low };
+  // (within a number there is never a word's: a 1, or a point, has as much room about it in some types)
+  const within = (i: number): boolean => /\d/.test(seen[i]!.said) && /[\d.,]$/.test(seen[i - 1]!.said), least = roomOf(seen.flatMap(({ room }, i) => (room < 0 || within(i) ? [] : [room])));
+  const text = seen.map(({ said, room }, i) => (room >= 0 && room >= (within(i) ? 14 : least) ? ` ${said}` : said)).join("");
+  return { text: text.trim(), sure: seen.length ? sum / seen.length : 0, low };
 }
 
 /** Which columns of a line as `taken` have anything on them: what differs from the colour most of it is. */
@@ -146,10 +220,10 @@ export function partsOf(ink: Uint8Array): [number, number][] {
   return parts.filter(([from, to]) => to - from >= 3);
 }
 
-/** Less sure than this of a digit, a line is looked at again. */
-const DOUBT = 0.9;
+/** Less sure than this of a digit, a line is looked at again; or of all its characters, a long one. */
+const DOUBT = 0.9, UNSURE = 0.92;
 /** A box with so many dots more on every side of it, or fewer. */
-const grown = (box: Box, by: number, { width, height }: Picture): Box => ({ x: Math.max(0, box.x - by), y: Math.max(0, box.y - by), x1: Math.min(width, box.x1 + by), y1: Math.min(height, box.y1 + by) });
+const grown = (box: Box, by: number, { width, height }: Picture): Box => ({ ...box, x: Math.max(0, box.x - by), y: Math.max(0, box.y - by), x1: Math.min(width, box.x1 + by), y1: Math.min(height, box.y1 + by) });
 
 /** A long picture (a list sent on as one) in parts, each a little over the next: from which row to which, and the rows whose lines it is the one to read. */
 export function slicesOf(width: number, height: number): { from: number; to: number; keep: [number, number] }[] {
@@ -166,21 +240,30 @@ export function slicesOf(width: number, height: number): { from: number; to: num
 /**
  * Everything written on a picture, or on a part of one, from the top down, where it stands in widths of the picture.
  * `characters`: what the second network's answers stand for (the first is none). `keep`: only the lines whose middle is
- * between these rows. `went`: how far along it is, from 0 to 1, and what was just read.
+ * between these rows. `went`: how far along it is, from 0 to 1, and what was just read. `leans`: told how far the page
+ * leans, before any of it is read: each piece then stands where its middle is, as high as it is itself.
  */
-export async function readPicture(picture: Picture, run: Run, characters: readonly string[], { keep = [0, picture.height], went = () => undefined }: { keep?: readonly [number, number]; went?: (part: number, piece?: Piece) => void } = {}): Promise<Piece[]> {
+export async function readPicture(picture: Picture, run: Run, characters: readonly string[], { keep = [0, picture.height], went = () => undefined, leans = () => undefined }: { keep?: readonly [number, number]; went?: (part: number, piece?: Piece) => void; leans?: (fall: Fall) => void } = {}): Promise<Piece[]> {
   const { width, height } = picture, w = Math.max(32, Math.round(Math.min(LOOK, width) / 32) * 32), h = Math.max(32, Math.round((height * w) / width / 32) * 32);
   const { data: map } = await run("find", taken(picture, { x: 0, y: 0, x1: width, y1: height }, w, h, [0.485, 0.456, 0.406], [0.229, 0.224, 0.225]), [1, 3, h, w]);
   const sx = width / w, sy = height / h;
-  const boxes = linesOn(map, w, h).map((b) => ({ x: Math.max(0, b.x * sx), y: Math.max(0, b.y * sy), x1: Math.min(width, b.x1 * sx), y1: Math.min(height, b.y1 * sy) }))
+  const boxes = linesOn(map, w, h).map((b): Box => ({ x: Math.max(0, b.x * sx), y: Math.max(0, b.y * sy), x1: Math.min(width, b.x1 * sx), y1: Math.min(height, b.y1 * sy), ...(b.lean === undefined ? {} : { lean: (b.lean * sy) / sx }) }))
     .filter((b) => (b.y + b.y1) / 2 >= keep[0] && (b.y + b.y1) / 2 < keep[1]).sort((a, b) => a.y - b.y || a.x - b.x);
+  const fall = fallOf(boxes.map((b) => ({ ...b, x: b.x / width, y: b.y / width, x1: b.x1 / width, y1: b.y1 / width })));
+  leans(fall);
+  // (a long line knows its own lean best; a short one leans as the page does there)
+  for (const b of boxes) {
+    const at = fall.by + (fall.more * (b.y + b.y1)) / 2 / width;
+    if (!fall.by && !fall.more) delete b.lean;
+    else if (b.lean === undefined || Math.abs(b.lean - at) > 0.01) b.lean = at;
+  }
   squared(boxes, width);
   went(0.35);
   const pieces: Piece[] = [];
   /** One line as the second network takes it: dots of its height, and which of its columns have anything on them. */
-  const lineOf = (box: Box) => {
-    const w = Math.max(16, Math.min(WIDEST, Math.round((HIGH * (box.x1 - box.x)) / (box.y1 - box.y)))), wide = Math.max(HIGH, Math.ceil(w / 8) * 8);
-    const dots = taken(picture, box, w, HIGH, [0.5, 0.5, 0.5], [0.5, 0.5, 0.5], wide);
+  const lineOf = (box: Box, by = 1) => {
+    const w = Math.max(16, Math.min(WIDEST, Math.round((by * HIGH * (box.x1 - box.x)) / (box.y1 - box.y)))), wide = Math.max(HIGH, Math.ceil(w / 8) * 8);
+    const from = box.lean ? straight(picture, box) : picture, dots = taken(from, from === picture ? box : { x: 0, y: 0, x1: from.width, y1: from.height }, w, HIGH, [0.5, 0.5, 0.5], [0.5, 0.5, 0.5], wide);
     return { box, w, wide, dots, ink: inkOf(dots, w, HIGH, wide) };
   };
   const said = async (one: ReturnType<typeof lineOf>) => {
@@ -191,8 +274,17 @@ export async function readPicture(picture: Picture, run: Run, characters: readon
     const had = pieces.length;
     // (only a line that runs across: in a short one, the space before a time can be as wide)
     const line = lineOf(whole), parts = whole.x1 - whole.x > width * 0.6 ? partsOf(line.ink) : [], by = (whole.x1 - whole.x) / line.w;
-    for (const one of parts.length > 1 ? parts.map(([from, to]) => lineOf({ ...whole, x: Math.max(whole.x, whole.x + (from - 5) * by), x1: Math.min(whole.x1, whole.x + (to + 5) * by) })) : [line]) {
+    const part = ([from, to]: [number, number]): Box => {
+      const x = Math.max(whole.x, whole.x + (from - 5) * by), x1 = Math.min(whole.x1, whole.x + (to + 5) * by), down = ((x + x1 - whole.x - whole.x1) / 2) * (whole.lean ?? 0);
+      return { ...whole, x, x1, y: whole.y + down, y1: whole.y1 + down };
+    };
+    for (const one of parts.length > 1 ? parts.map((at) => lineOf(part(at))) : [line]) {
       let { text, sure, low } = await said(one);
+      // (a long line set close, or in a narrow type, is more than it can tell apart: it is given again, drawn wider, and then closer)
+      if (sure < UNSURE && one.w >= HIGH * 4) for (const again of [() => lineOf(one.box, 1.25), () => lineOf(grown(one.box, -0.1 * (one.box.y1 - one.box.y), picture))]) {
+        const look = await said(again());
+        if (look.sure > sure) ({ text, sure, low } = look);
+      }
       if (low < DOUBT) {
         // (a 1 can pass for a 7: a line with such a digit is looked at twice more, a little closer and from a little further, and is what two of the three say)
         const looks = [text];

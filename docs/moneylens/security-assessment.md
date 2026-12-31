@@ -3158,13 +3158,23 @@ WebAssembly, fetch the app's public files, and nothing more. It cannot reach `/a
 | Pictures of other people's bills | A person chooses them | As for any statement (ALLOW-4): the terms ask that the accounts are one's own |
 | Seeing that someone reads pictures | The first time, eleven megabytes are fetched | A network log shows that an address fetched the files that read pictures; they are the same for everyone and nothing says what was read |
 
+**A bank's statement** (31 December 2026: a photograph of the paper, a scan, a screenshot of its PDF or of the bank's own
+page) goes the same way: the same worker and policy, the same four files, the same page memory. What was read on it, text
+and where it stands, then goes to the readers' worker (`src/core/scans.ts`, `default-src 'none'`) and is read by the rules
+of a PDF's text (IMP-4), with the same limits and clock. A statement has a name, an address and full numbers on it, as its
+PDF has: they are read with the rest, held in memory while the lines are looked at, and never saved, since only the lines
+are, with numbers masked. Where the balances leave no choice, an amount that could not be read is worked out from them; it
+is marked, and shown beside its part of the picture before anything is saved. A picture that leads to a wrong figure is the
+threat it was (above); against it stand the statement's own balances, which a bill of an app does not have.
+
 **What the browser keeps.** The four files in its HTTP cache, as it keeps the app's others. Nothing in `localStorage`,
 nothing new in IndexedDB.
 
 **Tests.** `tests/shots.test.ts` (from pieces of text to payments: both apps, English, refunds, moves, cut rows,
 overlapping pictures, the month's total, a line put right), `tests/ocr.test.ts` (the reader around stand-ins for the
-networks, and the worker's loader), `tests/ledger.test.ts` (a bill, then the next picture of it), `tests/third-import.test.ts`
-(the policy, and what the code may touch), `scripts/check-app.ts` (two invented pictures through the real networks).
+networks, and the worker's loader), `tests/scans.test.ts` (a bank's statement: what a reading leaves out put right, a page
+that leans, pictures that go on from each other, amounts worked out), `tests/ledger.test.ts` (a bill, then the next picture of it), `tests/third-import.test.ts`
+(the policy, and what the code may touch), `scripts/check-app.ts` (three invented pictures through the real networks).
 
 ### 1.36 Excel workbooks and zips (IN-1 and IN-5 as amended, 24 December 2026)
 
