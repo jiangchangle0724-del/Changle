@@ -436,7 +436,7 @@ function Play({ v, rec, song, looks, playing, told, from }: { v: TuneView; rec: 
     ) : unknown ? (
       zh ? "没人听出来" : "Nobody knew it"
     ) : v.quiz && inGame ? (
-      zh ? `没猜到，${sip}` : `Missed it. ${sip}`
+      zh ? `没猜到${v.free ? "" : `，${sip}`}` : `Missed it.${v.free ? "" : ` ${sip}`}`
     ) : winners.length > 1 ? (
       zh ? `${winners.length} 个人答对了` : `${winners.length} got it`
     ) : winners.length ? (
@@ -451,7 +451,7 @@ function Play({ v, rec, song, looks, playing, told, from }: { v: TuneView; rec: 
   else if (missed)
     line = (
       <span className="tb-say">
-        <b style={{ color: looks.get(missed)?.color }}>{missed === me ? (zh ? "你" : "You") : nameOf(missed)}</b> {zh ? `答错了，${sip}` : `missed. ${sip}`}
+        <b style={{ color: looks.get(missed)?.color }}>{missed === me ? (zh ? "你" : "You") : nameOf(missed)}</b> {zh ? `答错了${v.free ? "" : `，${sip}`}` : `missed.${v.free ? "" : ` ${sip}`}`}
       </span>
     );
   else if (dj) line = judging ? (zh ? "放你的歌，谁抢到会亮在这里" : "Play your song. Whoever buzzes shows here") : locked ? (zh ? "这首你错过了，等下一首" : "You missed this one") : zh ? "听出来就拍！" : "Know it? Slap!";

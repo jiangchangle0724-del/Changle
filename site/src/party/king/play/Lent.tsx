@@ -1,4 +1,3 @@
-import { Crown } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { T } from "../../../i18n";
 import { loadScreen, screenOf } from "../../../online/games/screens";
@@ -75,7 +74,7 @@ export function Lent({ play, runs, order, home = COURT, onLeave }: { home?: Home
                 close();
               }}
             >
-              <Crown size={24} aria-hidden="true" />
+              <home.icon size={24} aria-hidden="true" />
               <span>
                 {home.exit[lang]}
                 <small>{home.drop[lang]}</small>

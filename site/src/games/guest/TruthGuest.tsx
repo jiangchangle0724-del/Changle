@@ -13,7 +13,7 @@ import "./guest.css";
  */
 
 /** those that aren't songs or plays, in their own games' colours */
-const LOOKS = { freeze: ["#ffb64a", "#5a2a0a", "#ffe08a"], crack: ["#ffd23d", "#8f1450", "#ff9ec9"], topoff: ["#5fc8ff", "#1f2f9e", "#7ff0ff"], draw: ["#ff5fa2", "#4a1a5c", "#7ff0ff"] } as const;
+const LOOKS = { freeze: ["#ffb64a", "#5a2a0a", "#ffe08a"], crack: ["#ffd23d", "#8f1450", "#ff9ec9"], topoff: ["#5fc8ff", "#1f2f9e", "#7ff0ff"], draw: ["#ff5fa2", "#4a1a5c", "#7ff0ff"], tune: ["#3fd8d0", "#2b1a7a", "#ffd84d"] } as const;
 /** a play's set, as 戏精大赏 has it */
 const setOf = (guest: Guest) => (guest.game === "act" ? `/drama/${PLAYS[guest.play].set === "pk" ? "pk" : `scene-${PLAYS[guest.play].set}`}.webp` : null);
 /** the light it comes on in, as the styles take it */
@@ -85,6 +85,7 @@ export function watchSays({ guest, on }: TruthShow, by: string, zh: boolean, tv 
     if (guest.what === "skin" || guest.what === "back") return zh ? "嘘！只有被画的人能猜" : "Shh! Only the one being drawn on may guess";
     return tv ? (zh ? "看电视，大声猜！" : "Watch the TV and shout it out!") : zh ? `${by} 在画，大声猜！` : `${by} is drawing. Shout it out!`;
   }
+  if (guest.game === "tune") return zh ? "听！这是什么歌？" : "Listen! What song is it?";
   if (guest.game === "crack") return zh ? `去逗 ${by} 笑！` : `Go make ${by} laugh!`;
   if (guest.game === "topoff") return zh ? `盯着 ${by}，看水洒了没！` : `Watch ${by}. Is the water spilling?`;
   const where = on === "tv" ? (zh ? "看电视" : "Watch the TV") : zh ? `看 ${by} 的手机` : `Watch ${by}'s phone`;

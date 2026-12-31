@@ -6,6 +6,7 @@ export const gotIt = (v: TuneView): string[] => (v.quiz ? v.right : v.correct ? 
 
 /** Who drinks to the song that's out: whoever missed it. One of their own: whoever brought it isn't one of those, and drinks when nobody knew it at all. */
 export function drinksTo(v: TuneView, pid: string): boolean {
+  if (v.free) return false;
   const got = gotIt(v);
   if (v.ours?.whose?.by?.includes(pid)) return !got.length;
   return v.quiz && !got.includes(pid) && (!v.ours || got.length > 0);

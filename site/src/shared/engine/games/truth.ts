@@ -119,7 +119,11 @@ function fill(s: S, api: Api) {
   s.show ??= null;
   s.shown ??= null;
   s.drawn ??= null;
-  if (s.show && api.now - s.show.at > SHOW_MS) s.show = s.race = null;
+  // (three songs with a whole table racing take longer, and their own clocks bring them to an end)
+  if (s.show && api.now - s.show.at > (s.race ? 4 : 1) * SHOW_MS) {
+    stopRace(s, api);
+    s.show = null;
+  }
   if (!s.decks) {
     s.decks = {};
     if (s.tDeck) s.decks[`truth${s.heat}`] = s.tDeck;
@@ -142,6 +146,8 @@ const readOut = (s: S) => (s.phase === "card" && s.kind && s.prompt !== null && 
 const songs = (s: S) => (s.had ??= { words: [], songs: [] });
 /** Whoever was picked runs it, or the host for them. */
 const runs = (s: S, api: Api) => (pid: string) => pid === s.chosen || api.isHost(pid);
+/** (a wrong title is a sip in 猜歌名 itself; here what losing costs is on the card) */
+const free = (api: Api): Api => ({ ...api, penalty: () => {} });
 /** The songs are over: back to the card, which says how it went. */
 function finish(s: S, api: Api) {
   const over = s.race?.over;
@@ -412,7 +418,7 @@ export const truth: GameDef<S> = {
           if (!who) return;
           const rec = typeof g.rec === "string" && isList(g.rec) ? g.rec : "hits";
           s.raced = null;
-          s.race = begin({ game: "tune", rec }, { called, who, ...(guest.how === "all" ? { all: true } : {}) }, songs(s), pid, runs(s, api), api);
+          s.race = begin({ game: "tune", rec }, { called, who, ...(guest.how === "all" ? { all: true } : {}) }, songs(s), pid, runs(s, api), free(api));
         }
         s.show = { guest, on: g.on === "tv" && forAll(guest) ? "tv" : "phone", by: pid, at: api.now, ...(seed === null ? {} : { seed }) };
         s.drawn = null;
@@ -424,7 +430,7 @@ export const truth: GameDef<S> = {
       }
       // a move in the song game, and the way out of it
       case "in": {
-        if (s.race?.s && g.g && typeof g.g === "object" && play(s.race, pid, g.g as GameAction, songs(s), runs(s, api), api)) finish(s, api);
+        if (s.race?.s && g.g && typeof g.g === "object" && play(s.race, pid, g.g as GameAction, songs(s), runs(s, api), free(api))) finish(s, api);
         return;
       }
       case "play": {
@@ -515,7 +521,7 @@ export const truth: GameDef<S> = {
     }
   },
   timer(s, key, data, api) {
-    if (s.race?.s && key.startsWith("p:") && tick(s.race, key.slice(2), data, songs(s), runs(s, api), api)) finish(s, api);
+    if (s.race?.s && key.startsWith("p:") && tick(s.race, key.slice(2), data, songs(s), runs(s, api), free(api))) finish(s, api);
   },
   // 你画我猜 for a dare: whoever was picked draws, as long as the clock is running
   canStroke: (s, pid) => s.show?.guest.game === "draw" && s.show.by === pid && s.show.live?.step === "draw",
@@ -532,7 +538,7 @@ export const truth: GameDef<S> = {
     fill(s, api);
     delete s.met[pid];
     level(s, api);
-    if (s.race?.s && gone(s.race, pid, songs(s), runs(s, api), api)) finish(s, api);
+    if (s.race?.s && gone(s.race, pid, songs(s), runs(s, api), free(api))) finish(s, api);
     if (s.show?.by === pid && s.show.on === "phone") s.show = null;
     // (the one with the other part: whoever is left has both parts' words)
     if (s.show?.live?.with === pid) delete s.show.live.with;
@@ -564,7 +570,7 @@ export const truth: GameDef<S> = {
       ...(p?.from && !unheard ? { from: fromOf(p, api.customPenalty) } : {}),
       ...(p?.guest && !unheard ? { guest: p.guest, ...(s.shown ? { shown: s.shown } : {}) } : {}),
       ...(s.show ? { show: s.show } : {}),
-      ...(s.race ? { play: { at: s.race.at, game: "tune", who: s.race.who, v: seen(s.race, pid, runs(s, api), api) as TuneView | null } } : {}),
+      ...(s.race ? { play: { at: s.race.at, game: "tune", who: s.race.who, v: s.race.s ? { ...(seen(s.race, pid, runs(s, api), api) as TuneView), free: true } : null } } : {}),
       ...(s.raced ? { raced: s.raced } : {}),
       ...(p && s.prompt !== null && !unheard ? { card: s.prompt } : {}),
       slips: {

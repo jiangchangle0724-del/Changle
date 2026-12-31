@@ -1251,8 +1251,10 @@ export type TuneView = {
   mood: string;
   /** the pool the host picked has no songs: pick another */
   noSongs: boolean;
-  /** a few songs in the middle of another game (国王游戏), and then back to it */
+  /** a few songs in the middle of another game (国王游戏, 真心话大冒险), and then back to it */
   once?: boolean;
+  /** ...where a wrong title costs nothing: what losing does is on the dare's card */
+  free?: boolean;
   /** quiz: who has answered (not what), this phone's own pick, and at the reveal everyone who got it */
   answered: string[];
   mine: number | null;

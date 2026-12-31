@@ -312,10 +312,10 @@ const lentWell = (pile: number[], everyday: (i: number) => boolean) => {
   const last = pile.length - [...pile].reverse().findIndex(everyday);
   const kind = (n: number) => {
     const game = cardAt("dare", pile[n])!.guest!.game;
-    return game === "dance" || game === "draw" || game === "act" ? game : "small";
+    return game === "dance" || game === "draw" || game === "act" || game === "tune" ? game : "small";
   };
   const kinds = at.map(kind);
-  return at.every((n, k) => n === k * 4 + 2 || n >= last) && new Set(kinds.slice(0, 4)).size === 4 && kinds.every((k, i) => !i || k !== kinds[i - 1] || kinds.slice(i).every((x) => x === k));
+  return at.every((n, k) => n === k * 4 + 2 || n >= last) && new Set(kinds.slice(0, 5)).size === 5 && kinds.every((k, i) => !i || k !== kinds[i - 1] || kinds.slice(i).every((x) => x === k));
 };
 for (const kind of ["truth", "dare", "secret"] as const)
   for (const heat of [1, 2, 3] as const) {

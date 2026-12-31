@@ -350,10 +350,10 @@ export function NetTruth({ v: view, onLeave }: { v: TruthView; onLeave: () => vo
   const guestStage = useRef<GuestHandle>(null);
   /** it plays on this phone: from the tap itself on (an iPhone gives the sound to a tap only), whatever the line says meanwhile */
   const [lent, setLent] = useState<{ guest: Guest; at: number } | null>(null);
-  // (猜歌名 isn't on anybody's phone: it's on all of them, RaceTable)
+  // (猜歌名 isn't on anybody's phone: it's on all of them)
   const onMine = show?.on === "phone" && show.by === me && show.guest.game !== "tune";
-  const race = v.play ?? (cardGuest?.game === "tune" ? null : undefined);
-  const raceHow = cardGuest?.game === "tune" ? cardGuest.how : "all";
+  /** 猜歌名, for this card: that game itself comes up on every screen (games/guest/RaceTable.tsx), and this table is out of sight meanwhile */
+  const race = [show?.guest, cardGuest].find((x) => x?.game === "tune") as Extract<Guest, { game: "tune" }> | undefined;
   const [away, setAway] = useState(false);
   /** whom they race, when the table hasn't said how it sits */
   const [rival, setRival] = useState(false);
@@ -959,23 +959,25 @@ export function NetTruth({ v: view, onLeave }: { v: TruthView; onLeave: () => vo
       </Sheet>
       {shot.sheet}
     </NetFrame>
-    <Sheet open={rival} onClose={() => setRival(false)} lang={lang} title={zh ? "跟谁抢？" : "Who are you racing?"}>
-      <div className="tg-act-mates">
-        <div>
-          {seats
-            .filter((s) => s.id !== me)
-            .map((s) => (
-              <button key={s.id} type="button" onClick={() => goRace(s.id)}>
-                <Sits seat={s} host={host} size={56} />
-                <span>{s.name}</span>
-              </button>
-            ))}
+    {race?.how === "duel" && (
+      <Sheet open={rival} onClose={() => setRival(false)} lang={lang} title={zh ? "跟谁抢？" : "Who are you racing?"}>
+        <div className="tg-act-mates">
+          <div>
+            {seats
+              .filter((s) => s.id !== me)
+              .map((s) => (
+                <button key={s.id} type="button" onClick={() => goRace(s.id)}>
+                  <Sits seat={s} host={host} size={56} />
+                  <span>{s.name}</span>
+                </button>
+              ))}
+          </div>
         </div>
-      </div>
-    </Sheet>
-    {race !== undefined && (
+      </Sheet>
+    )}
+    {race && (
       <Suspense fallback={null}>
-        <RaceTable play={v.play} how={raceHow} lang={lang} me={me ?? ""} nameOf={nameOf} runs={chosenMe || isHost} onAway={setAway} onLeave={onLeave} />
+        <RaceTable play={v.play} how={race.how} lang={lang} me={me ?? ""} nameOf={nameOf} runs={chosenMe || isHost} onAway={setAway} onLeave={onLeave} />
       </Suspense>
     )}
     </>

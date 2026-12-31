@@ -284,14 +284,14 @@ const GUEST_EVERY = 4;
 const GUEST_FIRST = 3;
 
 /**
- * The guests in turns: a song, a drawing, a scene, one of the small ones, each once in the order the shuffle has them, then round again;
+ * The guests in turns: a dance, a drawing, a scene, a race to name songs, one of the small ones, each once in the order the shuffle has them, then round again;
  * the same kind twice running only once it's the last there is. (Most are songs: as shuffled, an evening could be nothing else.)
  */
 function inTurns<X>(pile: X[], cardOf: (x: X) => Card | undefined): X[] {
   const kinds = new Map<string, X[]>();
   for (const x of pile) {
     const game = cardOf(x)?.guest?.game;
-    const kind = game === "dance" || game === "draw" || game === "act" ? game : "small";
+    const kind = game === "dance" || game === "draw" || game === "act" || game === "tune" ? game : "small";
     const same = kinds.get(kind);
     if (same) same.push(x);
     else kinds.set(kind, [x]);

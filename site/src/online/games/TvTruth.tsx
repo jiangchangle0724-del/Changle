@@ -308,9 +308,10 @@ export default function TvTruth({ v: sent, sound }: TvViewProps<TruthView>) {
     );
 
   return (
+    <>
     <TvShow
       game="truth"
-      className={`tvtd is-${v.phase}${words ? " has-word" : ""}`}
+      className={`tvtd is-${v.phase}${words ? " has-word" : ""}${away ? " is-away" : ""}`}
       phase={v.phase}
       set={<TruthRoom inline className="is-tv" heat={v.heat} mood={mood} flash={pop} />}
       round={
@@ -364,11 +365,6 @@ export default function TvTruth({ v: sent, sound }: TvViewProps<TruthView>) {
           onBoard={() => setBoard(true)}
         />
       )}
-      {race && (
-        <Suspense fallback={null}>
-          <RaceTv play={v.play} how={race} lang={lang} nameOf={name} sound={sound && !second} onAway={setAway} />
-        </Suspense>
-      )}
       {show && followed(show.guest) && (
         <GuestFollow
           key={show.at}
@@ -406,5 +402,11 @@ export default function TvTruth({ v: sent, sound }: TvViewProps<TruthView>) {
         />
       )}
     </TvShow>
+    {race && (
+      <Suspense fallback={null}>
+        <RaceTv play={v.play} how={race} lang={lang} nameOf={name} sound={sound && !second} onAway={setAway} />
+      </Suspense>
+    )}
+    </>
   );
 }

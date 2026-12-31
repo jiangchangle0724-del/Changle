@@ -19,22 +19,30 @@ export default function TuneBit({ guest, lang, people, partner, aside, onOver }:
   const [cast] = useState(() => {
     const all = people.map(person);
     if (how === "all") return all;
-    // (the one across the table, whom this phone can't name unless it has been told how they sit)
-    return how === "solo" ? all.slice(0, 1) : [all[0], partner ? person(partner) : { id: "them", name: aside ? aside[lang] : zh ? "对手" : "Them" }];
+    if (how === "solo") return all.slice(0, 1);
+    // (the one across the table, whom this phone can't name unless it has been told how they sit: in a colour of their own, as far from the
+    // other one's as there is)
+    const far = ((all[0].c ?? 0) + Math.floor(AV_COLORS.length / 2)) % AV_COLORS.length;
+    return [all[0], partner ? person(partner) : { id: "them", name: aside ? aside[lang] : zh ? "对手" : "Them", c: far }];
   });
   const [rec] = useState(() => recordFor(zh ? "zh" : "en", new Date(), Math.random));
   return (
-    <OneTune
-      people={cast}
-      rec={rec}
-      home={TRUTH_HOME}
-      onWrong={(_name, then) => then()}
-      onDone={({ scores, named }) => {
-        const r = raced(cast.map((p) => p.id), scores, { all: how === "all", named });
-        const name = (id: string) => cast.find((p) => p.id === id)?.name ?? "";
-        onOver(r.lose.includes(cast[0].id) ? "lost" : "won", { win: r.win.map(name), lose: r.lose.map(name) });
-      }}
-      onStop={() => onOver("done")}
-    />
+    // (a page of its own, with a page's margins, that scrolls when a small phone has to)
+    <div className="tg-tune">
+      <div className="app">
+        <OneTune
+          people={cast}
+          rec={rec}
+          home={TRUTH_HOME}
+          onWrong={(_name, then) => then()}
+          onDone={({ scores, named }) => {
+            const r = raced(cast.map((p) => p.id), scores, { all: how === "all", named });
+            const name = (id: string) => cast.find((p) => p.id === id)?.name ?? "";
+            onOver(r.lose.includes(cast[0].id) ? "lost" : "won", { win: r.win.map(name), lose: r.lose.map(name) });
+          }}
+          onStop={() => onOver("done")}
+        />
+      </div>
+    </div>
   );
 }

@@ -506,6 +506,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
     setKind(k);
     setShow(null);
     setShown(undefined);
+    setRaced(undefined);
     setDrawn((n) => n + 1);
     setSeen(false);
     setAsked(false);

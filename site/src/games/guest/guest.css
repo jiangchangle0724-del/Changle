@@ -1468,3 +1468,24 @@ html:lang(en) .tg-tvact .tvd-sub-say[data-long] {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ---------- 猜歌名, on one phone (TuneBit.tsx) ---------- */
+.tg-tune {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* ---------- 猜歌名, at a table: that game's own screen is up (RaceTable.tsx) ---------- */
+/* (the table goes out of sight and keeps its size: it's measured, and it's back in a minute) */
+.net-screen.is-truth.is-away {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  visibility: hidden;
+}
+.tvx.tvtd.is-away {
+  visibility: hidden;
+}

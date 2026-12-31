@@ -167,7 +167,8 @@ export function GuestStage({
     const id = window.setTimeout(() => setSettled(true), 400);
     return () => window.clearTimeout(id);
   }, [playing]);
-  useBackCloses(playing && settled && !tv, () => over.current("done"));
+  // (猜歌名 has a way back of its own: party/king/play/Frame.tsx)
+  useBackCloses(playing && settled && !tv && guest.game !== "tune", () => over.current("done"));
   // a phone that is the big screen (tv/Watch.tsx) shows the TV's picture made small. A dance takes all of that phone instead, laid out as on
   // any phone: its video stays as large as it has to be, and the stage is drawn no larger than it is seen. (undefined: not looked yet)
   const spot = useRef<HTMLSpanElement>(null);
