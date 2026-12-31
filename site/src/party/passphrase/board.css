@@ -412,6 +412,24 @@ button.psp-card:active {
 .psp-who-on > * + * {
   margin-left: -8px;
 }
+/* (and so many more) */
+.psp-who-on > * + b {
+  margin-left: -3px;
+}
+.psp-who-on b {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  align-self: center;
+  min-width: 20px;
+  height: 20px;
+  padding-inline: 3px;
+  border-radius: 10px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: 800 var(--text-xs) / 1 var(--font-text);
+}
 @keyframes psp-served {
   from {
     transform: scale(0.6);
@@ -1425,6 +1443,12 @@ button.psp-card:active {
 .psp-tv .psp-who-on {
   top: -12px;
   right: -10px;
+}
+.psp-tv .psp-who-on b {
+  min-width: 40px;
+  height: 40px;
+  border-radius: 20px;
+  font-size: 24px;
 }
 /* the night beside the building: what is going on, over the street */
 .psp-tv .psp-talk {

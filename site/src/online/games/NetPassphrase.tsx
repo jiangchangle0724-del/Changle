@@ -191,6 +191,7 @@ export function NetPassphrase({ v: now, onLeave }: { v: PassphraseView; onLeave:
         {who.slice(0, 3).map((p) => (
           <SeatFace key={p.id} seat={p} size={22} />
         ))}
+        {who.length > 3 && <b className="tabular">+{who.length - 3}</b>}
       </span>
     ) : null;
   };

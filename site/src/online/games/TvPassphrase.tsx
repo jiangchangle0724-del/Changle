@@ -110,6 +110,7 @@ function Desk({ v, looking, sound }: { v: PassphraseView; looking: boolean; soun
               {who.slice(0, 4).map((p) => (
                 <SeatFace key={p.id} seat={p} size={44} />
               ))}
+              {who.length > 4 && <b className="tabular">+{who.length - 4}</b>}
             </span>
           ) : null;
         }}
