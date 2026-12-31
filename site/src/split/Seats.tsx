@@ -1,13 +1,14 @@
 /**
  * 一桌人 (2026-12-21): everyone in the ledger as their face, you first, and under each one where they
- * stand: owed (+) or owing (−). A face opens that person's statement, and the last seat is empty: 邀请. It takes
+ * stand: owed (+) or owing (−). Over them how many they are, which opens everybody on one sheet, to add somebody or take
+ * somebody off (Everyone.tsx; Steve, 2026-12-30: 这里应该可以点进去看所有参与的人). A face opens that person's statement, and the last seat is empty: 邀请. It takes
  * the place of a pile of faces that only said how many there are. Those who are one (代付, cover.ts) have one seat:
  * one face of two colours, with what the two come to (Steve, 2026-12-30: 在主界面会把他们两个人合成同一个).
  *
  * An expense just recorded is seen being shared here: from whoever paid, a light goes to each one who
  * shares it, and what they stand at takes it in.
  */
-import { UserPlus } from "lucide-react";
+import { ChevronRight, UserPlus } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Lang } from "../i18n";
 import { reduced } from "../lib/motion";
@@ -20,13 +21,13 @@ import { OneFace, useLong } from "./parts";
 import { change, timings } from "./reveal";
 import { say } from "./words";
 
-export function Seats({ ledger, me, lang, landed, mayChange, onInvite, onEdit }: { ledger: Ledger; me: string | undefined; lang: Lang; landed?: string | null; mayChange?: boolean; onInvite?: () => void; onEdit?: (who: string) => void }) {
+export function Seats({ ledger, me, lang, landed, mayChange, onInvite, onEdit, onAll }: { ledger: Ledger; me: string | undefined; lang: Lang; landed?: string | null; mayChange?: boolean; onInvite?: () => void; onEdit?: (who: string) => void; /** everybody, on a sheet of their own */ onAll?: () => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const row = useRef<HTMLUListElement>(null);
   const nets = balances(ledger);
   const started = ledger.members.length > 1 && (expensesOf(ledger).length > 0 || transfersOf(ledger).length > 0);
-  // (those who are one sit where the first of them would)
-  const seats = [...new Set(seated(ledger, me).map((m) => headOf(ledger, m.id)))];
+  // (those who are one sit where the first of them would; somebody who isn't counted any more keeps their seat until they are square)
+  const seats = [...new Set(seated(ledger, me).filter((m) => !m.away || m.id === me || nets[headOf(ledger, m.id)]).map((m) => headOf(ledger, m.id)))];
   const latest = useRef(ledger);
   latest.current = ledger;
   useEffect(() => {
@@ -46,6 +47,13 @@ export function Seats({ ledger, me, lang, landed, mayChange, onInvite, onEdit }:
   const long = useLong(row, [ledger, lang]);
   return (
     <>
+      {onAll && (
+        <button type="button" className="split-seats-all" onClick={onAll}>
+          <strong>{say(lang, "people", { n: ledger.members.filter((m) => !m.away).length || ledger.members.length })}</strong>
+          <ChevronRight aria-hidden="true" />
+          <span className="ui-visually-hidden">{say(lang, "everyoneSee")}</span>
+        </button>
+      )}
       <ul className={`split-seats${long ? " is-long" : ""}`} ref={row}>
         {seats.map((id) => {
           const net = nets[id] ?? 0;
