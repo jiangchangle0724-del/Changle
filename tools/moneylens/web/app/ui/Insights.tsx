@@ -79,9 +79,9 @@ export function Noticed({ store, today, own, categoryText, many, open }: {
       const next = section.current?.querySelectorAll<HTMLButtonElement>(away ? ".insight-back" : ".insight-pick");
       (next?.[away ? 0 : index] ?? toggle.current)?.focus({ preventScroll: true });
     });
+    const remote = roomRemote();
     try {
       await store.flush();
-      const remote = roomRemote();
       const result = await store.sync(remote);
       // Re-enter through the normal door if this session ended on another device.
       if (section.current && (remote.signedOut !== null || remote.locked)) return location.reload();

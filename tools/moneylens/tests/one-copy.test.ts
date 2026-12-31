@@ -9,13 +9,13 @@ import { openCache } from "../src/web/idbcache";
 import { BOOK } from "../src/app/ledger";
 import { MemoryCache, MemoryRemote } from "../src/vault/memory";
 import { Store, type Remote, type Synced } from "../src/vault/sync";
-import { closeRoom, LINGER_MS, openRoom, priced, renewing, roomRemote, type Room } from "../web/app/ui/room";
+import { closeRoom, LINGER_MS, openRoom, priced, renewing, roomRemote, sendOn, type Room } from "../web/app/ui/room";
 import { idOf, testVault } from "./vaulthelp";
 
 const turns = async (n = 4): Promise<void> => { for (let i = 0; i < n; i++) await new Promise((resolve) => setImmediate(resolve)); };
 /** Waits for what the browser's cryptography does in its own time, without the clock (a test may have stopped it). */
 const until = async (holds: () => Promise<boolean>, what: string): Promise<void> => {
-  for (let i = 0; i < 500; i++) {
+  for (const start = process.hrtime.bigint(); process.hrtime.bigint() - start < 5_000_000_000n; ) {
     if (await holds()) return;
     await turns(1);
   }
@@ -193,6 +193,85 @@ test("what this device would not write is there on the next screen, which is tol
   });
 });
 
+test("with no screen left, the copy does not close on a change this device would not write: it stays until it is written, or the vault closes", async (t) => {
+  await inBrowser(t, async ({ locks, disk, refuse }) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const vault = await testVault();
+    const first = got(await openRoom(vault));
+    first.store.add("account", BOOK, account(1));
+    refuse("save");
+    first.release();
+    // (half a minute on a menu, and then more: the second review of #1856, finding 3)
+    for (let n = 0; n < 3; n++) {
+      t.mock.timers.tick(LINGER_MS);
+      await turns(40);
+      assert.equal(locks.size, 1);
+    }
+    const later = got(await openRoom(vault));
+    assert.equal(later.store, first.store);
+    assert.equal(later.store.list("account").length, 1);
+    refuse(null);
+    later.release();
+    t.mock.timers.tick(LINGER_MS);
+    await until(async () => locks.size === 0, "written, and then let go of");
+    assert.equal((await disk.load())!.chunks.length, 1);
+    // the vault closing does not wait for it
+    const again = got(await openRoom(vault));
+    again.store.add("account", BOOK, account(2));
+    refuse("save");
+    again.release();
+    closeRoom();
+    await until(async () => locks.size === 0, "let go of all the same");
+    t.mock.timers.reset();
+  });
+});
+
+test("a recovery that takes long holds the copy itself, whatever screen is shown: it is not closed under it, and what comes later still waits for it", async (t) => {
+  await inBrowser(t, async ({ locks, opens }) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const vault = await testVault(), server = new MemoryRemote(vault.id);
+    const privacy = got(await openRoom(vault));
+    privacy.store.add("account", BOOK, account(1));
+    let answer!: () => void;
+    const slow = new Promise<void>((resolve) => (answer = resolve));
+    const renewal = renewing(privacy.store.putBack({ pull: async (id, since) => { await slow; return server.pull(id, since); }, push: (id, writes) => server.push(id, writes) }));
+    privacy.release();
+    // (the second review of #1856, finding 4)
+    for (let n = 0; n < 2; n++) t.mock.timers.tick(LINGER_MS), await turns(20);
+    let here = false;
+    const coming = openRoom(vault).finally(() => (here = true));
+    t.mock.timers.tick(LINGER_MS);
+    await turns(20);
+    assert.deepEqual([here, opens(), locks.size], [false, 1, 1]);
+    answer();
+    const done = await renewal;
+    assert.deepEqual([done.ok, done.sent], [true, 1]);
+    const next = got(await coming);
+    assert.deepEqual([next.store === privacy.store, next.store.list("account").length, opens()], [false, 1, 2]);
+    next.release();
+    t.mock.timers.tick(LINGER_MS);
+    await until(async () => locks.size === 0, "let go of once nobody holds it");
+    t.mock.timers.reset();
+  });
+});
+
+test("a vault that closes while its copy is being opened: no screen gets it, whatever this device answers then, and nothing holds it", async (t) => {
+  await inBrowser(t, async ({ locks, refuse }) => {
+    const vault = await testVault();
+    for (const how of ["opens", "does not open", "keeps nothing"]) {
+      if (how === "does not open") refuse("load");
+      const locksWere = navigator.locks;
+      if (how === "keeps nothing") Object.defineProperty(navigator, "locks", { configurable: true, value: undefined });
+      const coming = [openRoom(vault), openRoom(vault)].map((room) => assert.rejects(room, how));
+      if (how === "keeps nothing") Object.defineProperty(navigator, "locks", { configurable: true, value: locksWere }); // (the second one would find it: the second review of #1856, finding 8)
+      closeRoom();
+      await Promise.all(coming);
+      refuse(null);
+      await until(async () => locks.size === 0, how);
+    }
+  });
+});
+
 test("while the records are put anew no other screen has them: one that comes waits for the end, and it and every later one opens the copy afresh", async (t) => {
   await inBrowser(t, async ({ hold, opens, locks }) => {
     const vault = await testVault(), remote = new MemoryRemote(vault.id);
@@ -279,6 +358,26 @@ test("a vault that closes does not wait for the server: all its screens still as
     await turns();
     assert.equal(asked.at(-1)!.aborted, false);
     again.release();
+  });
+});
+
+test("what is written down on a screen without a look at the server: whether this device has it is said, and it goes to the server of that vault or none", async (t) => {
+  await inBrowser(t, async ({ refuse }) => {
+    const signals: AbortSignal[] = [];
+    t.mock.method(globalThis, "fetch", async (_: unknown, init: RequestInit) => { signals.push(init.signal!); throw new TypeError("invented: no network"); });
+    const vault = await testVault();
+    const room = got(await openRoom(vault));
+    room.store.add("account", BOOK, account(1));
+    assert.equal(await sendOn(room.store), true, "kept, though not sent");
+    refuse("save");
+    room.store.add("account", BOOK, account(2));
+    assert.equal(await sendOn(room.store), false);
+    refuse(null);
+    // the vault closes while it is being written: what is asked then is asked for the vault that closed (the second review of #1856, finding 7)
+    const sending = sendOn(room.store);
+    closeRoom();
+    await sending;
+    assert.equal(signals.at(-1)!.aborted, true);
   });
 });
 

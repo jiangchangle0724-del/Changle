@@ -35,12 +35,15 @@ export function useRates(store: Store | null): void {
   useEffect(() => { if (store) void priced(store); }, [store, store?.changes]);
 }
 
-/** Something was written down by hand on a screen that does not look after the server itself: kept on this device and sent. */
-export async function sendOn(store: Store): Promise<void> {
-  try {
-    await store.flush();
-    await store.sync(roomRemote());
-  } catch { /* (kept here: it goes the next time a screen looks at the server) */ }
+/**
+ * Something was written down by hand on a screen that does not look after the server itself: kept on this device and
+ * sent. False: this device would not keep it (it stays in the open records, and is tried again with the next look).
+ */
+export async function sendOn(store: Store): Promise<boolean> {
+  const remote = roomRemote(); // (now: after a wait it could be the next vault's)
+  try { await store.flush(); } catch { return false; }
+  await store.sync(remote).catch(() => undefined); // (kept here: it goes the next time a screen looks at the server)
+  return true;
 }
 
 type ScreenRemote = Remote & { readonly signedOut: number | null; readonly locked: boolean };
@@ -75,21 +78,21 @@ export type Room = { store: Store; cache: "ok" | "none"; release: () => void };
  * the last one was still sending (on a dead network that took ten seconds, and then called this very page "another
  * tab"). Nothing is held that the open vault does not hold already: its key is there for as long as it is open.
  *
- * What a screen changed and this device would not write (a full disk) stays in these records: the next screen's own
- * look at the server tries to write it again first, and says so when it cannot.
+ * What a screen changed and this device would not write (a full disk) stays in these records, and they stay open for as
+ * long as that is so: the next screen's own look at the server tries to write it again first, and says so when it cannot.
  */
 type Opening = {
   vault: OpenVault;
   got: Promise<Room | "taken">;
-  /** how many screens hold it now */
-  screens: number;
+  /** how many screens hold it now, and works on all of its records (`renewing`) */
+  held: number;
   /** runs while none does (`LINGER_MS`) */
   idle?: ReturnType<typeof setTimeout>;
-  /** its records are being put anew (`renewing`): over once they are, or once that failed */
+  /** its records are being put anew: over once they are, or once that failed */
   renewed?: Promise<void>;
 };
 let open: Opening | null = null;
-/** How many times a vault has closed here: a screen that was still waiting for its copy then does not open it after all. */
+/** How many times a vault has closed here: a screen that was still waiting for its copy then does not get one after all. */
 let closings = 0;
 /** How long the copy stays open once no screen holds it (a menu, a page of words): then another tab may take it. */
 export const LINGER_MS = 30_000;
@@ -113,6 +116,23 @@ function close(which: Opening): void {
   void which.got.then((room) => room !== "taken" && room.release(), () => undefined);
 }
 
+function hold(which: Opening): void {
+  which.held++;
+  clearTimeout(which.idle);
+}
+/** With nobody left to hold it, it closes after a while: not under what still goes on, nor with a change only it has. */
+function leave(which: Opening): void {
+  if (--which.held || open !== which) return;
+  which.idle = setTimeout(async () => {
+    const room = await which.got, kept = room !== "taken" && (await room.store.settled().then(() => true, () => false));
+    // (a screen came meanwhile, or the vault closed)
+    if (which.held || open !== which) return;
+    if (kept) return close(which);
+    hold(which);
+    leave(which);
+  }, LINGER_MS);
+}
+
 /**
  * Closes the copy at once, for a vault that locked, was signed out of or erased: its records do not wait in memory, nor
  * for an answer from the server. (A request that is cut off is one whose answer is not known, as on a lost connection.)
@@ -127,11 +147,16 @@ export function closeRoom(): void {
 type Renewal = Promise<Synced>;
 /**
  * Work that puts all the records of the open copy anew (the server's taken in place of this device's, or the two put
- * together). A screen that comes while it goes on waits for its end, and it and every later one opens the copy afresh:
- * what it changed in the records as they were would be gone with them (the review of #1856, finding 1).
+ * together). It holds the copy itself, whatever screen is shown. A screen that comes while it goes on waits for its end,
+ * and it and every later one opens the copy afresh: what it changed in the records as they were would be gone with them
+ * (the review of #1856, finding 1).
  */
 export function renewing(work: Renewal): Renewal {
-  if (open) open.renewed = work.then(() => undefined, () => undefined);
+  const mine = open;
+  if (mine) {
+    hold(mine);
+    mine.renewed = work.then(() => leave(mine), () => leave(mine));
+  }
   return work;
 }
 
@@ -143,39 +168,36 @@ export async function openRoom(vault: OpenVault): Promise<Room | "taken"> {
     await priced(demo.store);
     return { store: demo.store, cache: "none", release: () => void demo!.store.flush() };
   }
-  const closed = closings;
+  const closed = closings, still = (): void => { if (closed !== closings) throw new Error("vault closed"); };
   while (open?.vault === vault && open.renewed) {
     const was: Opening = open;
     await was.renewed;
-    if (closed !== closings) throw new Error("vault closed");
+    still();
     if (open === was) close(was);
   }
   if (open && open.vault !== vault) close(open);
-  const joined = open !== null, mine = (open ??= { vault, got: take(vault), screens: 0 });
-  mine.screens++;
-  clearTimeout(mine.idle);
-  const forget = (): void => {
-    if (open === mine) open = null;
-  };
+  const joined = open !== null, mine = (open ??= { vault, got: take(vault), held: 0 });
+  hold(mine);
   let room: Room | "taken";
   try {
     room = await mine.got;
-    // (another tab has it, or this window keeps nothing: each screen asks for itself, as each always did, and one that
-    // came while the first was asking has a copy of its own in memory too)
-    if (room === "taken" || room.cache === "none") {
-      forget();
-      if (joined && room !== "taken") room = await take(vault);
-      if (room !== "taken") await priced(room.store);
-      return room;
-    }
   } catch (e) {
-    forget(); // (the next screen tries afresh)
+    if (open === mine) open = null; // (the next screen tries afresh)
     throw e;
   }
-  const { store, cache } = room;
+  still();
+  const alone = room === "taken" || room.cache === "none";
+  // (another tab has it, or this window keeps nothing: each screen asks for itself, as each always did, and one that came
+  // while the first was asking has a copy of its own in memory too)
+  if (alone && open === mine) open = null;
+  if (room === "taken") return room;
+  if (alone && joined) room = { ...room, store: await openLedger(vault, new MemoryCache()) };
   // (not while the copy is being taken: a vault that closes then would wait for the rates before it could let go of it.
   // And for every screen: a first line in another currency may have come since the copy was opened)
-  await priced(store);
+  await priced(room.store);
+  still();
+  if (alone) return room;
+  const { store, cache } = room;
   let gone = false;
   return {
     store,
@@ -185,7 +207,7 @@ export async function openRoom(vault: OpenVault): Promise<Room | "taken"> {
       gone = true;
       // (what this screen changed is written now, not when the copy closes)
       void store.flush().catch(() => undefined);
-      if (--mine.screens === 0 && open === mine) mine.idle = setTimeout(() => close(mine), LINGER_MS);
+      leave(mine);
     },
   };
 }

@@ -90,6 +90,8 @@ const blobOf = (db: Db, id: string): Uint8Array => fromSql(db.sql.exec(`SELECT b
 
 /** The id of the vault this database holds, or null when it holds none yet. */
 export const vaultHeld = (db: Db): string | null => vaultRow(db)?.id ?? null;
+/** How many chunks were ever written to it: a device that has read up to here has read all of it. */
+export const vaultCount = (db: Db): number | null => vaultRow(db)?.seq ?? null;
 
 /**
  * Says which vault this database is for, when it is for none yet. False: it already holds

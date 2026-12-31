@@ -148,6 +148,8 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
   const looking = useRef<number | null>(null);
   const keys = useRef(0);
   /** Each choice of files is a turn: what an earlier one still reads is let go of. */
+  /** This device would not write what was written down by hand here. */
+  const [unkept, setUnkept] = useState(false);
   const turn = useRef(0);
   /** Puts away what reads pictures, while it does. */
   const stop = useRef<(() => void) | null>(null);
@@ -579,6 +581,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
       return (
         <Shell back={leave} at={0}>
           {step.at === "file" && step.why && <Note tone="error">{t(REFUSED[step.why])}</Note>}
+          {unkept && <Note tone="error">{t("syncWhyDevice")}</Note>}
           {step.at === "reading" ? (
             <p class="hint" role="status">{t(step.pdf ? "importReadingPdf" : "importReading")}</p>
           ) : (
@@ -587,7 +590,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
             {step.at === "file" && <Statements store={store} />}
             {step.at === "file" && <section class="panel todo">
               <ShotsEntry chosen={start} />
-              <EnterEntry store={store} changed={() => void sendOn(store)} row={{ said: t("enterNoStatement"), why: t("enterNoStatementWhy") }} />
+              <EnterEntry store={store} changed={() => void sendOn(store).then((kept) => alive.current && setUnkept(!kept))} row={{ said: t("enterNoStatement"), why: t("enterNoStatementWhy") }} />
             </section>}
             {step.at === "file" && !isDemo() && <InboxPanel ask={ask} store={store} open={(file, drop) => {
               many.current = null;

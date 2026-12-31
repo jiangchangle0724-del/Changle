@@ -568,6 +568,17 @@ test("a merged chunk too large to seal: the sync says so, nothing is written, an
   await a.store.flush();
   await a.reopen();
   assert.equal(a.store.get(idOf(0))!.note, big);
+  // but what is changed in that chunk now is not kept, and a save says so (the second review of #1856, finding 5)
+  assert.deepEqual((await a.store.sync(a.net)).ok, false);
+  await a.store.flush();
+  const other = "m".repeat(3900);
+  assert.deepEqual(a.store.change(idOf(0), { note: other }), { ok: true });
+  await assert.rejects(a.store.flush(), /too large to keep/);
+  await assert.rejects(a.store.settled(), /too large to keep/);
+  a.store.add("txn", "t/elsewhere", txn(1));
+  await assert.rejects(a.store.flush());
+  assert.deepEqual((await Store.open(vault, a.cache)).list("txn").filter((one) => one.note === big || one.id === idOf(1)).length > 0, true, "the rest is written all the same");
+  assert.equal(a.store.get(idOf(0))!.note, other);
   // taking the change back lets the sync through
   a.store.change(idOf(0), { note: undefined });
   ok(await a.store.sync(a.net));

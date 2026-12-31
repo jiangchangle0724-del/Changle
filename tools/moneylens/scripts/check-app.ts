@@ -2298,7 +2298,8 @@ try {
   assert.ok(Number(await eraseWhat.locator("div").filter({ hasText: "交易" }).first().locator("dd").innerText()) > 0);
   const eraseExport = page.locator("#erase-export");
   await eraseExport.getByText("清空之前，先导出一份？", { exact: true }).waitFor();
-  await eraseExport.getByRole("status").waitFor();
+  const eraseOffer = page.locator('section[aria-labelledby="erase-export"]');
+  await eraseOffer.getByRole("status").waitFor();
   assert.equal(await page.getByRole("button", { name: "导出交易（CSV）", exact: true }).count(), 0);
   answers();
   await page.getByRole("button", { name: "导出交易（CSV）", exact: true }).waitFor();
@@ -2333,8 +2334,8 @@ try {
   await page.getByLabel("输入「清空」确认", { exact: true }).fill("清空");
   const erasures = times("vault/erase");
   await page.getByRole("button", { name: "现在清空", exact: true }).click();
-  await page.getByText("导出之后又进来了新的记录。", { exact: false }).waitFor();
-  assert.equal(times("vault/erase"), erasures);
+  await page.getByText("导出之后又有了新的改动。", { exact: false }).waitFor();
+  assert.equal(times("vault/erase"), erasures, "nothing is asked of the server that would erase it");
   await screen(page, "erase-newer");
   // (and taken out again there: what follows counts the lines)
   await taken.click();

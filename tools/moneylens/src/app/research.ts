@@ -27,9 +27,11 @@ export function researchMonths(store: Store, since: string, current: string): Co
   }
   return out;
 }
-/** How many times the record of what was sent was given up, by store: a contribution on its way then sends and writes no more. */
+/** How many times contributions on their way were given up, by store: such a one sends and writes no more. */
 const given=new WeakMap<Store,number>();
-export function forgetResearch(store:Store):void { given.set(store,(given.get(store)??0)+1);for(const row of store.list("research-digest")) store.remove(row.id); }
+export function dropContributions(store:Store):void { given.set(store,(given.get(store)??0)+1); }
+/** The record of what was sent goes (the person left the research, or the server says so), and with it what is on its way. */
+export function forgetResearch(store:Store):void { dropContributions(store);for(const row of store.list("research-digest")) store.remove(row.id); }
 async function digest(row:Contribution,answers:Demographics):Promise<string> {
   const bytes=new TextEncoder().encode(JSON.stringify([row,DIMENSIONS.map(d=>answers[d] ?? null)]));
   return [...new Uint8Array(await crypto.subtle.digest("SHA-256",bytes))].map(b=>b.toString(16).padStart(2,"0")).join("");

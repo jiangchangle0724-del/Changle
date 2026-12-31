@@ -121,6 +121,8 @@ type Slot = {
   sent?: Sealed;
   /** 恢复时使旧的在途写入失效。 Fence an old in-flight write during recovery. */
   fence?: boolean;
+  /** Something was changed in it here that the cache does not have yet. */
+  edited?: boolean;
 };
 
 const isVersion = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n >= 0;
@@ -313,6 +315,7 @@ export class Store {
       const next = new Map(slot.work);
       next.set(id, entry);
       slot.work = next;
+      slot.edited = true;
     }
     this.merged.delete(id);
     this.changes += 1;
@@ -326,6 +329,7 @@ export class Store {
       const next = new Map(slot.work);
       next.delete(id);
       slot.work = next;
+      slot.edited = true;
     }
     this.where.delete(id);
     this.many.delete(id);
@@ -348,6 +352,7 @@ export class Store {
     const next = new Map(slot.work);
     next.set(entry.value.id, entry);
     slot.work = next;
+    slot.edited = true;
     this.where.set(entry.value.id, slot.id);
     this.changes += 1;
   }
@@ -424,10 +429,16 @@ export class Store {
 
   // ---- keeping and sending
 
+  /** The server's count of versions up to which this device has read. */
+  get seen(): number {
+    return this.cursor;
+  }
+
   /**
    * Seals what changed and writes it to the cache, so that closing the page loses nothing. In turn; or sooner, by a sync
    * that is waiting for the server, which does it at once and goes on waiting (`page`): on a poor line that can take
-   * minutes, and what a person notes down in a shop has to be on the phone when it goes back into the pocket.
+   * minutes, and what a person notes down in a shop has to be on the phone when it goes back into the pocket. It fails
+   * where the cache will not take it, or where a merge has made its chunk too large to seal.
    */
   flush(): Promise<void> {
     const written = new Promise<void>((...ends) => void this.asked.push(ends));
@@ -439,7 +450,16 @@ export class Store {
   /** Does the flushes that are asked for, if any still are. It does not fail: they do. */
   private async write(): Promise<void> {
     const asked = this.asked.splice(0);
-    if (asked.length) await this.seal().then(() => asked.forEach(([done]) => done()), (why: unknown) => asked.forEach(([, failed]) => failed(why)));
+    if (asked.length) await this.keep().then(() => asked.forEach(([done]) => done()), (why: unknown) => asked.forEach(([, failed]) => failed(why)));
+  }
+
+  private async keep(): Promise<void> {
+    if ((await this.seal()).some((id) => this.slots.get(id)?.edited)) throw new Error("too large to keep");
+  }
+
+  /** When all that was asked of it before is done, with what changed since written: its cache can be closed then. It fails as `flush` does. */
+  settled(): Promise<void> {
+    return this.inTurn(() => this.keep());
   }
 
   /** Brings this device and the server to the same state: receives what changed there, merges, sends what changed here. */
@@ -533,6 +553,7 @@ export class Store {
   private async save(): Promise<void> {
     const put: Kept[] = [];
     const saved: string[] = [];
+    const whole: [Slot, Records][] = [];
     for (const id of this.touched) {
       const slot = this.slots.get(id);
       if (!slot) {
@@ -544,11 +565,13 @@ export class Store {
       if (!slot.local && differs(slot.work, slot.base?.content.records)) continue;
       put.push({ id, version: slot.version, ...(slot.base ? { base: slot.base.blob } : {}), ...(slot.local ? { local: slot.local.blob } : {}), ...(slot.sent ? { sent: slot.sent.blob } : {}) });
       saved.push(id);
+      if (!slot.local || slot.local.content.records === slot.work) whole.push([slot, slot.work]);
     }
     const drop = [...this.dropped].filter((id) => !this.slots.has(id));
     if (!put.length && !drop.length && this.cursor === this.savedCursor) return;
     await this.cache.save(this.vault.id, { cursor: this.cursor, put, drop });
     for (const id of saved) this.touched.delete(id);
+    for (const [slot, work] of whole) if (slot.work === work) slot.edited = false;
     this.dropped.clear();
     this.savedCursor = this.cursor;
   }

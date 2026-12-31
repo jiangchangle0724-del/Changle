@@ -13,7 +13,7 @@ import { amountText, Note, useLang } from "./common";
 import { Info } from "./Info";
 import { dayText } from "./meters";
 import { currencyName } from "./rates";
-import { priced, roomRemote } from "./room";
+import { priced, sendOn } from "./room";
 import { parted } from "./sentence";
 
 /** So many of a currency that what they are worth in another is a figure to go by: 1, 100 or 1,000 of them. */
@@ -33,8 +33,7 @@ export function MoneyNote({ store, month, today, changed }: { store: Store; mont
     if (!saved.ok) return;
     await priced(store);
     changed();
-    // (kept on this device, and sent on, as any change made on the home is)
-    try { await store.flush(); await store.sync(roomRemote()); } catch { /* (it stays on this device, and goes with the next sync) */ }
+    await sendOn(store); // (kept on this device, and sent on, as any change made on the home is)
   };
   const said = apart ? t("fxApart") : !one ? t("fxMissing") : mixed.length
     ? t("fxMixed", { parts: listed(mixed.map((m) => amountText(m.spent, m.currency))), told: amountText(mixed.reduce((sum, m) => sum + m.told, 0), main) }) : t("fxNone", { main: currencyName(main) });

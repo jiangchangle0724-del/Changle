@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { contributeResearch, forgetResearch, researchMonths } from "../src/app/research";
+import { contributeResearch, dropContributions, forgetResearch, researchMonths } from "../src/app/research";
 import type { Ask } from "../src/app/door";
 import { accounts, BOOK, groupOf } from "../src/app/ledger";
 import { newId } from "../src/core/ids";
@@ -102,6 +102,12 @@ test("leaving while a contribution is on its way: what was sent is not noted aga
   // joined again, it goes on as before
   await contributeResearch(store,ask,NOW);
   assert.equal(store.list("research-digest").length,24);assert.equal(sends,3);
+  // before a recovery puts the records anew, what is on its way is given up; what was noted before stays for the recovery to judge
+  store.add("txn",groupOf(idOf(1)),{id:newId(),account:idOf(1),posted:"2026-11-04",description:"INVENTED",amount:-375,category:"groceries"});
+  const hash=()=>store.list("research-digest").map(r=>r.hash).sort().join();const before=hash();
+  const again=contributeResearch(store,ask,NOW);while(sends<4)await new Promise(done=>setTimeout(done,1));
+  dropContributions(store);await again;
+  assert.equal(sends,4);assert.equal(hash(),before);
 });
 
 test("survey demographic deletion is queued independently; stale profile deliveries and stale sends cannot undo it",()=>{
