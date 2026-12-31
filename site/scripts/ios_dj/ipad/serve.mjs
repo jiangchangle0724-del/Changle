@@ -165,7 +165,8 @@ async function WALK() {
     return false;
   };
   if (s.startsWith("lab")) {
-    const VID = s.includes("own") ? "M7lc1UVf-VE" : "bu7nU9Mhpyo";
+    // (a talk of YouTube's own about this very player: most songs refuse to play for GitHub's machines, error 150)
+    const VID = "M7lc1UVf-VE";
     document.body.innerHTML = '<div style="margin:60px 20px;width:760px;height:430px;background:#333"><div id="p"></div></div>';
     const tag = document.createElement("script"); tag.src = "https://www.youtube.com/iframe_api"; document.head.append(tag);
     let ready = false;

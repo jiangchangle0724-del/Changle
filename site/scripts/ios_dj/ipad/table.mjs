@@ -71,7 +71,7 @@ const server = createServer((q, s) => {
   if (at === "phone" && tables.has(code)) {
     const t = tables.get(code);
     if (what === "sit") phoneAt(t);
-    if (what === "ask") act(t, { x: "req", yt: ["bu7nU9Mhpyo", "告白气球", "周杰伦"] });
+    if (what === "ask") act(t, { x: "req", yt: ["M7lc1UVf-VE", "告白气球", "周杰伦"] });
     if (what === "next" || what === "pause" || what === "play") act(t, { x: what });
     if (what === "on") act(t, { x: "seek", by: 30 });
     return void t.next(async () => { const d = t.deck; say({ song: d?.song && [d.song.text, d.song.yt, !!d.song.auto], up: d?.up && [d.up.text, d.up.yt], tap: !!d?.tap, paused: !!d?.paused, still: !!d?.still }); });
