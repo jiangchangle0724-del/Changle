@@ -68,6 +68,9 @@ export const WORDS: Record<string, Line> = {
   level: line("打平了！不服再来！", "It's a tie! Go again!"),
 };
 
+/** Words the old man's drawl bends into others (绿队 came out as 驴队, the donkeys): how they are read, tone by tone. */
+const TONES = ["绿队/(lv4)(dui4)", "照着/(zhao4)(zhe5)", "开拍/(kai1)(pai1)", "收工/(shou1)(gong1)"];
+
 const arg = (name: string) => {
   const i = process.argv.indexOf(name);
   return i < 0 ? undefined : process.argv[i + 1];
@@ -104,12 +107,14 @@ async function ask(path: string, body: unknown): Promise<Record<string, unknown>
 
 async function record(id: string, lang: Tongue) {
   const { speed, emotion, [lang]: text } = WORDS[id];
+  const tone = lang === "zh" ? TONES.filter((t) => text.includes(t.split("/")[0])) : [];
   const said = await ask("t2a_v2", {
     model: "speech-2.8-hd",
     text,
     stream: false,
     voice_setting: { voice_id: VOICE[lang], speed, vol: 1, pitch: 0, emotion },
     audio_setting: { sample_rate: 32000, format: "wav", channel: 1 },
+    ...(tone.length && { pronunciation_dict: { tone } }),
     language_boost: lang === "zh" ? "Chinese" : "English",
   });
   const sound = (said.data as { audio?: string } | undefined)?.audio;
