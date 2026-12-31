@@ -1675,6 +1675,8 @@ def guests(browser):
         try:
             return [a["what"] for a in f.evaluate("() => window.asked ?? []")] if f else None
         except Exception:
+            # (a frame that has been changed for a new one: Playwright hears of it only while it waits)
+            pg.wait_for_timeout(60)
             return None
 
     def on(pg):
@@ -1683,12 +1685,21 @@ def guests(browser):
     def button(pg, name):
         return pg.locator(".td-dock").get_by_role("button", name=name)
 
-    def table(place, big):
-        host, others, code = T.seat_table(browser, ["小明", "Ann", "Ben"])
+    def table(place, big, lies=False):
+        """`big`: with a TV. `lies`: the last of four phones lies on its side as the big screen (tv/Watch.tsx) instead."""
+        host, others, code = T.seat_table(browser, ["小明", "Ann", "Ben"] + (["Lu"] if lies else []))
+        phone_tv = others.pop() if lies else None
+        if phone_tv:
+            phone_tv.set_viewport_size({"width": 844, "height": 390})
+            phone_tv.locator(".table-btn").click()
+            phone_tv.locator(".ts-tv", has_text="投到电视").click()
+            phone_tv.locator(".cast-phone", has_text="我的手机").click()
+            T.until(lambda: any(s.get("watch") for s in T.room(host)["seats"]), 6000)
+            phone_tv.keyboard.press("Escape")
         everyone = [host] + others
         met = only(place)
         host.evaluate("m => localStorage.setItem('changle.truth.met.v2', JSON.stringify({ truth: '', dare: m, secret: '' }))", met)
-        tv = None
+        tv = phone_tv
         if big:
             ctx = browser.new_context(viewport={"width": 1600, "height": 900}, locale="zh-CN")
             tv = ctx.new_page()
@@ -1697,7 +1708,7 @@ def guests(browser):
             tv.on("pageerror", lambda e: tv._errs.append(str(e)))
         for x in everyone + ([tv] if tv else []):
             x.context.route(re.compile(r"/party/act(\?|$)"), lambda r: r.fulfill(content_type="text/html", body=ACT))
-        if tv:
+        if big:
             tv.goto(BASE + f"/tv/{code}", wait_until="networkidle")
         T.start_game(host, everyone, "truth")
         for x in everyone + ([tv] if tv else []):
@@ -1771,6 +1782,22 @@ def guests(browser):
     ok(T.until(lambda: not on(tv) and dock(spinner).last.is_enabled() and "转" in dock(spinner).last.inner_text(), 9000), "stopped: the bottle is there again, for the one who was to spin it")
     for x in everyone + [tv]:
         ok(not x._errs, f"guests: no page errors {x._errs[:2]}")
+        x.context.close()
+
+    # a phone that is the big screen: the dance takes all of it, laid out as on any phone, and not the TV's picture made small
+    host, everyone, tv, by = table(DANCE, False, lies=True)
+    up, rest = dare(host, everyone, by)
+    ok(T.until(lambda: asked(tv) == [], 9000), "a phone that is the big screen: the dance waits on it")
+    button(up, "开始跳").click()
+    ok(T.until(lambda: on(tv) and asked(tv) == ["go"], 6000), f"started from another phone ({asked(tv)})")
+    box = tv.locator(".tg-frame").bounding_box()
+    ok("?tv" not in frame(tv).url and [round(box[k]) for k in ("x", "y", "width", "height")] == [0, 0, 844, 390], f"over all of it, as on a phone ({frame(tv).url[-12:]}, {box})")
+    ok(not any(on(x) for x in everyone), "and on no other phone")
+    shot(tv, "guest-phone-tv")
+    frame(tv).evaluate("() => partyActPage.stop()")
+    ok(T.until(lambda: not on(tv) and button(up, "做到了").count() == 1, 6000), "stopped on that phone: the card is there again for everybody")
+    for x in everyone + [tv]:
+        ok(not x._errs, f"guests, a phone as the TV: no page errors {x._errs[:2]}")
         x.context.close()
 
     # no big screen: on the phone of whoever was picked
