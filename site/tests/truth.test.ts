@@ -196,7 +196,8 @@ ok(OWN_MAX === SLIP_MAX && OWN_TEXT === SLIP_TEXT, "one phone and the rooms serv
   ok(had.every((at) => next.slice(0, 3).includes(at)), "the next game deals the other cards first");
   ok(!!cardAt("dare", next.at(-1)!)!.from && !cardAt("dare", next.at(-2)!)!.from, "with those from around the world spread among them");
   markMet("truth", placesOf("truth", 3, undefined)[0]);
-  for (const at of mild) markMet("dare", at);
+  // (the three it has met already aren't dealt again: one of them last in the list would be the first of the new round)
+  for (const at of mild.filter((x) => !had.includes(x))) markMet("dare", at);
   ok(unpackMet(readMet().dare).size === 0 && unpackMet(readMet().truth).size === 1, "once every card of a heat has come up it starts over with those, and with nothing else");
   // a phone from before kept them by their words
   store.delete("changle.truth.met.v2");
