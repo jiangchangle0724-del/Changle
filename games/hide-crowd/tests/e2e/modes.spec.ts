@@ -1,7 +1,7 @@
 // The other ways to play, on real pages: the host picks one and everyone sees which; a card says what it
 // is; computers make up the number; and 淘汰挑战赛 goes from stage to stage by itself.
 import { expect } from "@playwright/test";
-import { bigTargets, newRoom, noErrors, noSideScroll, phone, screen, shot, test, until, view } from "./helpers";
+import { bigTargets, moreAtTable, newRoom, noErrors, noSideScroll, phone, screen, shot, test, until, view } from "./helpers";
 
 test("the host picks 烫手团子: the card says what it is, computers make up the number, and only its holder knows which body it's in", async ({ browser, request }) => {
   // (the first one in gets it first)
@@ -98,6 +98,73 @@ test("淘汰挑战赛: eight in the crowd, results with who's through, the next 
   // the second stage's results are left alone: the third starts by itself
   await until(steve, (v) => v.phase === "over" && v.result?.knockout?.stage === 2, 40_000);
   if (!(await view(steve))!.result!.knockout!.done) await until(tv, (v) => v.phase === "playing" && v.knockout?.stage === 3, 30_000);
+  noErrors(steve, mia, tv);
+});
+
+test("a whole table of eleven: everyone walks across first, eight go on, and whoever's out tricks them for the way back", async ({ browser, request }) => {
+  test.slow();
+  const code = await newRoom(request, { play: "gauntlet", test: { roundMs: 9_000, overtimeMs: 1_000 } });
+  const steve = await phone(browser, "Steve");
+  const mia = await phone(browser, "Mia", "en", { size: { width: 568, height: 320 } });
+  const tv = await screen(browser, 1280, 720);
+  await steve.goto(`/hide/r/${code}?flat=1`);
+  await mia.goto(`/hide/r/${code}?flat=1`);
+  await tv.goto(`/hide/tv/${code}?flat=1`);
+  await until(steve, (v) => v.players.length === 2);
+  const others = await phone(browser, "others");
+  await others.goto("/hide/");
+  await moreAtTable(others, code, ["小美", "阿强", "大伟", "Christopher Li", "豆豆", "王小明明明", "Kevin", "老张", "欧阳娜娜"]);
+  await until(steve, (v) => v.players.length === 11);
+  // the lobby: all of them, one more place to ask somebody into, and how they all get to play
+  await expect(steve.locator(".seats .seat:not(.is-empty)")).toHaveCount(11);
+  await expect(steve.locator(".seats .seat.is-empty")).toHaveCount(1);
+  await expect(steve.locator(".play-line")).toContainText("11 个人全上场");
+  await expect(mia.locator(".play-line")).toContainText("All 11 of you go in");
+  await expect(tv.locator(".tv-goal")).toContainText("11 个人全上场");
+  // (in 混战 they take turns: who tricks the others first is said under their name)
+  await steve.getByRole("radio", { name: /混战/ }).click();
+  await expect(steve.locator(".play-line.is-turns")).toContainText("11 个人：每场 8 个上场，其他 3 个当捣蛋鬼");
+  await expect(steve.locator(".seat-tag", { hasText: "捣蛋鬼" })).toHaveCount(3);
+  await steve.getByRole("radio", { name: /淘汰挑战赛/ }).click();
+  await bigTargets(steve);
+  await noSideScroll(mia);
+  await shot(steve, "phone-lobby-table");
+  await shot(tv, "tv-lobby-table");
+
+  await steve.getByRole("button", { name: "开始", exact: true }).click();
+  await until(steve, (v) => v.phase === "playing" && v.knockout?.stage === 1 && v.game?.mode === "statues");
+  expect((await view(steve))!.knockout!.path).toEqual([11, 8, 6, 4, 2, 1]);
+  await expect(steve.locator(".heads.is-table .head")).toHaveCount(11);
+  await expect(tv.locator(".tv-bar.is-table .is-left .head")).toHaveCount(8);
+  await expect(tv.locator(".tv-bar.is-table .is-right .head")).toHaveCount(3);
+  // (along the top of both phones, nobody's face lies under the clock)
+  for (const page of [steve, mia]) {
+    const faces = (await page.locator(".heads").boundingBox())!;
+    const clock = (await page.locator(".hud-time").boundingBox())!;
+    expect(faces.x + faces.width).toBeLessThanOrEqual(clock.x);
+  }
+  await shot(steve, "phone-table-walk");
+  await shot(tv, "tv-table-walk");
+
+  await until(steve, (v) => v.phase === "over", 40_000);
+  await expect(steve.locator("dialog.stamp, .result-table").first()).toBeVisible({ timeout: 15_000 });
+  if (await steve.locator("dialog.stamp").count()) await steve.getByRole("button", { name: "继续" }).click();
+  await expect(steve.locator(".result-table.is-table tbody tr")).toHaveCount(11);
+  await expect(steve.locator(".result-stamp.is-through")).toHaveCount(8);
+  // the big screen has time for them too, before the next stage begins by itself
+  await expect(tv.locator(".tv-result .result-table tbody tr")).toHaveCount(11, { timeout: 15_000 });
+  await tv.waitForTimeout(1_500);
+  expect(await tv.locator(".tv-result").evaluate((card) => card.getBoundingClientRect().bottom <= innerHeight && card.getBoundingClientRect().top >= 0)).toBe(true);
+  await shot(tv, "tv-table-result");
+
+  // the second stage: eight hunt, three trick them, and one of those who draws a punch would be back
+  await until(tv, (v) => v.phase === "playing" && v.knockout?.stage === 2, 30_000);
+  const second = (await view(tv))!;
+  expect(second.players.filter((player) => player.inRound)).toHaveLength(8);
+  expect(second.players.filter((player) => player.trickster !== undefined)).toHaveLength(3);
+  expect(second.knockout!.wild).toBe(true);
+  await expect(tv.locator(".trick-row .trick-row-who")).toHaveCount(3, { timeout: 12_000 });
+  await expect(tv.locator(".trick-row")).toContainText("骗到最多的复活");
   noErrors(steve, mia, tv);
 });
 

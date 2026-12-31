@@ -13,7 +13,7 @@ and then the stage counts three, two, one and the whole crowd punches at once), 
 Night Market, where tasting all four stalls scores 2 but lights each stall up for everyone, and
 where now and then someone throws firecrackers into the crowd: everyone gets clear, and a player
 who doesn't is knocked down for all to see.
-2 to 8 players, Chinese and English.
+2 to 15 players, eight in a round and the others tricking them, in turns; Chinese and English.
 
 How it looks, where the art comes from and what a design change has to keep: [DESIGN.md](DESIGN.md).
 

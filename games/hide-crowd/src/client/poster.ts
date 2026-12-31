@@ -94,9 +94,9 @@ export async function makePoster(view: RoomView): Promise<File> {
     paintDango(context, x + 28, y + 2, Math.min(50, step - 10), index === 0 ? "happy" : "calm", dangoPaint(player.seat, index === 0 ? night : undefined), false, hatOf(player.seat));
     // (a number is big; how far they got is said in smaller letters)
     const long = [...player.value].length > 4;
-    text(player.value, x + wide, y, dense ? (long ? 22 : 30) : long ? 28 : 40, index === 0 ? night : gel, dense ? 110 : long ? 170 : 110, display, "right");
+    const said = text(player.value, x + wide, y, dense ? (long ? 22 : 30) : long ? 28 : 40, index === 0 ? night : gel, dense ? 110 : long ? 170 : 110, display, "right");
     const award = dense ? undefined : awards.get(player.seat);
-    const named = dense ? 150 : columns === 1 ? 360 : award ? 190 : long ? 200 : 300;
+    const named = dense ? wide - 54 - said - 14 : columns === 1 ? 360 : award ? 190 : long ? 200 : 300;
     text(player.name, x + (dense ? 54 : 68), y, dense ? 28 : 36, ink, named);
     if (award) {
       context.font = `800 36px ${body}`;
