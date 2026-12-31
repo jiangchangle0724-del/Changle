@@ -65,7 +65,7 @@ Steve 的截图里炮筒往左、炮弹往右。逐帧看了一遍，找到的�
 - `node scripts/strike_check.cjs 5 duel 11`：真页面走一整晚，5 部手机、大屏，再加 11 部没有页面的凑满 16；掉线、回来、主人的手机走了、打完记分。
 - `npx tsx scripts/strike_relay.ts 16`：16 部全走服务器。
 - `node scripts/strike_live_check.cjs`：线上的 changle.ca 走一遍（卡片、一部手机、三部手机加大屏），不算进统计。上线当天全过：三部手机和大屏的比分看了 15 次，次次一样。刚发布的头几分钟别跑，新旧文件还在交替。
-- 苹果模拟器：`gh workflow run ios-touch.yml -f only=strike -f mac=xcode-27`。2026-12-31 在 iPhone 18 Pro（iOS 27）上一根手指打完一整局，每秒 55 帧，播报和鼓点听得见，没有报错。`macos-latest` 那种 Mac 太慢，常常排不上。
+- 苹果模拟器：`gh workflow run ios-touch.yml -f only=strike -f mac=xcode-27`。2026-12-31 大修以后在 iPhone 18 Pro（iOS 27）上一根手指打完一整局：全清晰度（一个点画四个像素），菜单后面每秒 60 帧，打的时候 59 帧，播报和鼓点听得见，没有报错。`macos-latest` 那种 Mac 太慢，常常排不上。
 - `node scripts/autopilot/ears.mjs 45 趁热打铁`：有大屏时只有大屏出声；`tables.mjs`、`accidents.mjs`、`solo.mjs` 也都过了（2026-12-31）。
 
 ## 还没试过的
