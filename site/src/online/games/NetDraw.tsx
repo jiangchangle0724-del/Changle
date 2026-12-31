@@ -20,9 +20,11 @@ import { Tiles } from "../../party/draw/Tiles";
 import { useFuse } from "../../party/draw/useFuse";
 import { useLights } from "../../party/draw/useLights";
 import { useTyping } from "../../party/draw/useTyping";
+import { NetPass } from "../../party/draw/pass/NetPass";
 import { Wall } from "../../party/draw/Wall";
 import { Word } from "../../party/draw/Word";
 import { WordCards } from "../../party/draw/WordCards";
+import { PASS_MIN } from "../../shared/drawPass";
 import { DRAW_GUESS_MAX, DRAW_ROUND_MS, INK_COLORS, type DrawView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { NetFrame } from "../NetFrame";
@@ -101,12 +103,17 @@ function Lately({ said }: { said: { key: number; who: string; text: string }[] }
   );
 }
 
+/** 你画我猜 at a table: one draws and the others guess, or, when the host has asked for it, 传画 (party/draw/pass): everyone draws and hands it on. */
+export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
+  return v.pass ? <NetPass v={v.pass} onLeave={onLeave} /> : <OneDraws v={v} onLeave={onLeave} />;
+}
+
 /**
  * 你画我猜 online: the same wall and the same rows as on one phone (games/DrawGuess.tsx). The drawer's
  * phone has the pens; everyone else's shows the lines as they are drawn, and what they guess goes up
  * over their heads. When the round ends the lights do the same on every phone at the table.
  */
-export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
+function OneDraws({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
   const { code, me, isHost, g, act, nameOf, offset, room, strokes, screen } = useRoom();
   const { ui, tr, lang } = useStore();
   const zh = lang === "zh";
@@ -369,6 +376,14 @@ export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
   const drawing = v.phase === "draw";
   // the phone that draws, or has just drawn (when a drawer leaves, `drawer` is already the next one)
   const hand = drawer && !v.left;
+  // before a lap's first word, whoever runs the table may have everyone draw at once instead (传画: party/draw/pass)
+  const other = isHost && !watching && v.phase === "pick" && !v.drew?.length && players.length >= PASS_MIN && (
+    <button type="button" className="btn dgp-way" onClick={() => (haptic(14), g("way", { w: "pass" }))}>
+      <b>{zh ? "传画" : "Pass It On"}</b>
+      <small>{zh ? "一起画，传着猜" : "all draw at once"}</small>
+      <i>{zh ? "新玩法" : "New"}</i>
+    </button>
+  );
   // what the foot shows: the pens and what they are guessing, the pieces to tap, or everyone and one row
   const cover = drawing && drawer ? "pens" : tapping ? "tiles" : null;
   return (
@@ -513,15 +528,21 @@ export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
             <div className="dg-rack" key={result ? `next-${shown}` : `${v.phase}-${solved}`}>
               {v.phase === "pick" &&
                 (drawer ? (
-                  !v.rerolled && (
-                    <button type="button" className="btn btn-ghost" onClick={() => g("reroll")}>
-                      <RefreshCw size={18} aria-hidden="true" />
-                      {zh ? "换三个（一次）" : "Three others (once)"}
-                    </button>
-                  )
+                  <>
+                    {!v.rerolled && (
+                      <button type="button" className="btn btn-ghost" onClick={() => g("reroll")}>
+                        <RefreshCw size={18} aria-hidden="true" />
+                        {other ? (zh ? "换三个" : "Reroll") : zh ? "换三个（一次）" : "Three others (once)"}
+                      </button>
+                    )}
+                    {other}
+                  </>
                 ) : isHost && !watching ? (
                   // a drawer who's away: the host takes one of their three words for them, unseen
-                  <HostButton onClick={() => g("pick", { any: true })}>{zh ? `替 ${nameOf(v.drawer)} 随便挑一个` : `Pick any word for ${nameOf(v.drawer)}`}</HostButton>
+                  <>
+                    <HostButton onClick={() => g("pick", { any: true })}>{zh ? `替 ${nameOf(v.drawer)} 随便挑一个` : `Pick any word for ${nameOf(v.drawer)}`}</HostButton>
+                    {other}
+                  </>
                 ) : (
                   <p className="dg-line">{zh ? "第一个猜中的，分数翻倍" : "First to get it scores double"}</p>
                 ))}

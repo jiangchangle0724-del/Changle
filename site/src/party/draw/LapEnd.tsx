@@ -5,16 +5,20 @@ import type { T } from "../../i18n";
 import { confetti } from "../../lib/confetti";
 import { reduced } from "../../lib/motion";
 import type { Line } from "./awards";
+import type { Chain } from "./pass/chain";
 import { PictureSheet, type Picture } from "./PictureSheet";
 import { Replay, type Ink } from "./Replay";
 import { StreetEnd } from "./Street";
 import { glows } from "./Wall";
 
 export type Placing = { id: string; name: string; pts: number; face?: ReactNode };
-export type Piece = { key: string; ink: readonly Ink[] | null; word: T; by: string; got: string[] };
+/** `note`: what is said of it in place of who guessed it, and `chain`: the whole book it is a page of (传画). */
+export type Piece = { key: string; ink: readonly Ink[] | null; word: T; by: string; got: string[]; note?: string; chain?: Chain };
 /** Played alone (画给团子猜): what 团子 makes of it, in place of the winners, and what the pictures say. */
 export type Alone = { title: string; pose: string; score: number; of: number; today: boolean };
-export type LapProps = { zh: boolean; lap: number; top: Placing[]; awards: Line[]; pieces: Piece[]; actions: ReactNode; alone?: Alone };
+/** The end of a round of 传画: laughs in place of points, and what this street and its pictures say then. */
+export type Passed = { title: string; none: string; about: string; laughs: (n: number) => string };
+export type LapProps = { zh: boolean; lap: number; top: Placing[]; awards: Line[]; pieces: Piece[]; actions: ReactNode; alone?: Alone; passed?: Passed };
 
 /**
  * The end of a lap (everyone has drawn once): the drawings as neon signs along a street in the rain,
@@ -42,7 +46,7 @@ export function LapEnd(p: LapProps) {
 }
 
 /** The podium: second, first and third side by side, first standing tallest. */
-function Podium({ top, zh }: { top: Placing[]; zh: boolean }) {
+function Podium({ top, zh, passed }: { top: Placing[]; zh: boolean; passed?: Passed }) {
   const order = [top[1], top[0], top[2]];
   return (
     <ol className="lap-podium" aria-label={zh ? "前三名" : "Top three"}>
@@ -59,7 +63,7 @@ function Podium({ top, zh }: { top: Placing[]; zh: boolean }) {
           >
             {p.face}
             <span className="lap-name">{p.name}</span>
-            <span className="lap-pts tabular">{zh ? `${p.pts} 分` : `${p.pts} ${p.pts === 1 ? "pt" : "pts"}`}</span>
+            <span className="lap-pts tabular">{passed ? passed.laughs(p.pts) : zh ? `${p.pts} 分` : `${p.pts} ${p.pts === 1 ? "pt" : "pts"}`}</span>
             <span className="lap-block tabular" aria-label={zh ? `第 ${place} 名` : `Place ${place}`}>
               {place}
             </span>
@@ -88,7 +92,7 @@ function PieceCard({ p, zh, onKeep }: { p: Piece; zh: boolean; onKeep: () => voi
         <span className={`lap-piece-word ${zh ? "zh-display" : "en-display"}`}>{word}</span>
         <span className="hint">
           {zh ? `${p.by} 画` : `by ${p.by}`}
-          {p.got.length ? (zh ? ` · ${p.got.join("、")} 猜中` : ` · got it: ${p.got.join(", ")}`) : zh ? " · 没人猜中" : " · nobody got it"}
+          {p.note ? ` · ${p.note}` : p.got.length ? (zh ? ` · ${p.got.join("、")} 猜中` : ` · got it: ${p.got.join(", ")}`) : zh ? " · 没人猜中" : " · nobody got it"}
         </span>
       </div>
       {p.ink && (
@@ -101,16 +105,16 @@ function PieceCard({ p, zh, onKeep }: { p: Piece; zh: boolean; onKeep: () => voi
 }
 
 /** The same without the street: the podium, the lap's awards, and its drawings to watch again or keep. */
-function Page({ zh, lap, top, awards, pieces, actions, alone }: LapProps) {
+function Page({ zh, lap, top, awards, pieces, actions, alone, passed }: LapProps) {
   const [picture, setPicture] = useState<Picture | null>(null);
-  const keep = (what: Picture["what"]) => setPicture({ what, zh, lap, alone, top: top.slice(0, 3).map(({ name, pts }) => ({ name, pts })), pieces: what === "street" ? pieces : [pieces[what]] });
+  const keep = (what: Picture["what"]) => setPicture({ what, zh, lap, alone, passed, top: top.slice(0, 3).map(({ name, pts }) => ({ name, pts })), pieces: what === "street" ? pieces : [pieces[what]] });
   return (
     <div className="lap-end stack">
       <header className="lap-head">
-        <h2 className={zh ? "zh-display" : "en-display"}>{alone ? alone.title : zh ? "这一圈画完了！" : "Everyone has drawn!"}</h2>
-        <p className="hint">{alone ? (zh ? "画给团子猜" : "Draw for Dumpling") : zh ? `第 ${lap} 圈 · ${pieces.length} 幅画` : `Lap ${lap} · ${pieces.length} ${pieces.length === 1 ? "drawing" : "drawings"}`}</p>
+        <h2 className={zh ? "zh-display" : "en-display"}>{(alone ?? passed)?.title ?? (zh ? "这一圈画完了！" : "Everyone has drawn!")}</h2>
+        <p className="hint">{passed ? passed.about : alone ? (zh ? "画给团子猜" : "Draw for Dumpling") : zh ? `第 ${lap} 圈 · ${pieces.length} 幅画` : `Lap ${lap} · ${pieces.length} ${pieces.length === 1 ? "drawing" : "drawings"}`}</p>
       </header>
-      {top.length > 0 && <Podium top={top.slice(0, 3)} zh={zh} />}
+      {top.length > 0 && <Podium top={top.slice(0, 3)} zh={zh} passed={passed} />}
       {awards.length > 0 && (
         <ul className="lap-awards">
           {awards.map((a) => (

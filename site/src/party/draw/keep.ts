@@ -2,7 +2,7 @@ import type { LapProps } from "./LapEnd";
 import { glows } from "./Wall";
 
 /** Which picture: the whole street, or one drawing (its place in `pieces` on the street). */
-export type Picture = { what: "street" | number; zh: boolean; lap: number; alone?: LapProps["alone"]; top: { name: string; pts: number }[]; pieces: LapProps["pieces"] };
+export type Picture = { what: "street" | number; zh: boolean; lap: number; alone?: LapProps["alone"]; passed?: LapProps["passed"]; top: { name: string; pts: number }[]; pieces: LapProps["pieces"] };
 
 export type Made = { file: File; url: string; h: number; /** with the street's own light, not drawn flat */ lit: boolean };
 
@@ -17,11 +17,11 @@ const kept = new Map<Picture["what"], Kept>();
 const alike = (a: Picture, b: Picture) =>
   a.zh === b.zh &&
   a.lap === b.lap &&
-  JSON.stringify([a.alone, a.top]) === JSON.stringify([b.alone, b.top]) &&
+  JSON.stringify([a.alone, a.passed, a.top]) === JSON.stringify([b.alone, b.passed, b.top]) &&
   a.pieces.length === b.pieces.length &&
   a.pieces.every((p, i) => {
     const q = b.pieces[i];
-    return p.ink === q.ink && p.word.zh === q.word.zh && p.word.en === q.word.en && p.by === q.by && p.got.join("\n") === q.got.join("\n");
+    return p.ink === q.ink && p.word.zh === q.word.zh && p.word.en === q.word.en && p.by === q.by && p.note === q.note && !p.chain === !q.chain && p.got.join("\n") === q.got.join("\n");
   });
 
 /** The picture as a data: address: what WeChat's long press saves and sends (it doesn't take a blob: one). */
@@ -39,7 +39,9 @@ export const brushes = () => import("./card");
 async function make(p: Picture): Promise<Made> {
   const { paintPoster, pictureOf } = await brushes();
   const whole = p.what === "street";
-  const { canvas, lit } = await paintPoster({ zh: p.zh, whole, lap: p.lap, alone: p.alone, top: p.top, pieces: p.pieces });
+  // (a page of a book of 传画: the whole book, from its word to what became of it)
+  const chain = whole ? undefined : p.pieces[0]?.chain;
+  const { canvas, lit } = chain ? await (await import("./pass/chain")).paintChain(chain, p.zh) : await paintPoster({ zh: p.zh, whole, lap: p.lap, alone: p.alone, passed: p.passed, top: p.top, pieces: p.pieces });
   const blob = await pictureOf(canvas);
   const url = await dataUrlOf(blob);
   const d = new Date();
