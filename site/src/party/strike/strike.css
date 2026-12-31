@@ -16,10 +16,6 @@
 }
 
 /* ---------- the picture ---------- */
-.app:has(.sk) {
-  /* (it reaches the edges by itself; while they play nothing scrolls) */
-  overflow-x: clip;
-}
 .sk-view {
   position: fixed;
   inset: 0;
