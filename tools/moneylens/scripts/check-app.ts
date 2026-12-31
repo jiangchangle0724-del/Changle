@@ -22,9 +22,9 @@ const ACCOUNT = "utestaaaa1";
 // Statements to import, all invented (SEC-12). One that leaves the order of the day and the month, and the way the money
 // went, to the person; one whose table two readings fit; a later one from the same bank; a card's PDF; and a bank's
 // file of everything, a chequing account and a card in one.
-const OPEN_CSV = "Date,Description,Amount\n10/01/2026,CAFE MAPLE,4.50\n10/02/2026,NORTH SHORE GROCER,82.17\n10/05/2026,PAYROLL MAPLE CO,2500.00\n";
+const OPEN_CSV = "Date,Description,Amount\n10/01/2026,MAPLE BAKERY,4.50\n10/02/2026,NORTH SHORE PRODUCE,82.17\n10/05/2026,PAYROLL MAPLE CO,2500.00\n";
 const UNCLEAR_CSV = "2026-10-11,BOOKSHOP,-21.00,3400.00,3500.00\n2026-10-12,BAKERY,-6.25,3393.75,3493.75\n2026-10-13,REFUND,15.00,3408.75,3508.75\n";
-const LATER_CSV = "Date,Description,Amount\n11/02/2026,CAFE MAPLE,4.50\n11/03/2026,TRANSIT PASS,98.00\n";
+const LATER_CSV = "Date,Description,Amount\n11/02/2026,MAPLE BAKERY,4.50\n11/03/2026,TRANSIT PASS,98.00\n";
 // one statement imported on two devices before either sent it; two of its lines are two real purchases alike
 const TWICE_CSV = "Date,Description,Amount\n11/10/2026,BAKERY ON MAIN,6.75\n11/10/2026,BAKERY ON MAIN,6.75\n11/12/2026,HARDWARE STORE,23.10\n";
 const CARD_OFX = cardV2();
@@ -789,7 +789,7 @@ try {
   const pushedBefore = times("sync/push");
   await page.setInputFiles("#statement-file", file("statement.csv", OPEN_CSV));
   await page.getByRole("heading", { name: "日期对吗？" }).waitFor();
-  await page.getByText("NORTH SHORE GROCER").waitFor();
+  await page.getByText("NORTH SHORE PRODUCE").waitFor();
   await screen(page, "import-ask-date");
   await page.getByRole("button", { name: "对", exact: true }).click();
   await page.getByRole("heading", { name: "钱的方向对吗？" }).waitFor();
@@ -799,7 +799,7 @@ try {
   await page.getByText("文件里没有能对的余额，没法核对这些交易。").waitFor();
   // (money out, as the person said, and the date as it was read)
   const shownLines = await page.locator("ul.lines").innerText();
-  assert.match(shownLines, /Cafe Maple\n-\$4\.50/); // (what it is, then its amount: as the transactions read)
+  assert.match(shownLines, /Maple Bakery\n-\$4\.50/); // (what it is, then its amount: as the transactions read)
   assert.match(shownLines, /10 月 1 日/);
   await page.getByText("存进：新账户「支票账户 1」", { exact: true }).waitFor();
   await railLanguage(page, "English");
@@ -840,8 +840,8 @@ try {
   await title(page, "分一分").waitFor();
   await page.getByText("还剩 2 笔没分", { exact: true }).waitFor();
   // C36: an unnamed line has a tidy title, with the original statement words below.
-  assert.equal(await page.locator("#sort-what").innerText(), "North Shore Grocer");
-  assert.equal(await page.locator(".sort-words").innerText(), "NORTH SHORE GROCER");
+  assert.equal(await page.locator("#sort-what").innerText(), "North Shore Produce");
+  assert.equal(await page.locator(".sort-words").innerText(), "NORTH SHORE PRODUCE");
   // (money out has spending's categories in sight, each a tile with room for a thumb; the last one opens the rest, by kind)
   const tiles = page.locator(".tile-choices .tile");
   assert.equal(await tiles.count(), 8);
@@ -856,8 +856,8 @@ try {
   assert.equal(await tiles.count(), 8);
   await page.getByRole("button", { name: "跳过", exact: true }).click();
   await page.getByText("还剩 1 笔，跳过了 1 笔", { exact: true }).waitFor();
-  assert.equal(await page.locator("#sort-what").innerText(), "Cafe Maple");
-  assert.equal(await page.locator(".sort-words").innerText(), "CAFE MAPLE");
+  assert.equal(await page.locator("#sort-what").innerText(), "Maple Bakery");
+  assert.equal(await page.locator(".sort-words").innerText(), "MAPLE BAKERY");
   await screen(page, "sort");
   await page.getByRole("button", { name: "返回", exact: true }).click();
   await homeTitle(page).waitFor();
@@ -875,7 +875,7 @@ try {
   await homeTitle(page).waitFor();
   // a line the account may hold already (the same day and amount, in other words): the person says whether it is new
   await page.getByRole("button", { name: "导入账单" }).click();
-  await page.setInputFiles("#statement-file", file("again.csv", "Date,Description,Amount\n10/02/2026,N SHORE GROCERY,82.17\n10/06/2026,CAFE MAPLE,4.50\n"));
+  await page.setInputFiles("#statement-file", file("again.csv", "Date,Description,Amount\n10/02/2026,N SHORE PRODUCE,82.17\n10/06/2026,MAPLE BAKERY,4.50\n"));
   await page.getByRole("heading", { name: "看一下再存" }).waitFor();
   await page.getByText("新的 1 笔，可能重复的 1 笔。").waitFor();
   await page.getByRole("button", { name: "存进保险库（1 笔）" }).waitFor();
@@ -2225,7 +2225,7 @@ try {
   const csvRows = readCsvDownload(csvText);
   assert.deepEqual(csvRows[0], ["日期", "账户", "描述", "附言", "金额", "币种", "分类", "分类来源", "备注", "拆分", "自己账户之间", "来源", "参考编号"]);
   assert.equal(csvRows.length, 35);
-  assert.ok(csvRows.some((row) => row[0] === "2026-10-01" && row[1] === "Maple 支票" && row[2] === "CAFE MAPLE" && row[4] === "-4.50" && row[5] === "CAD" && row[11] === "导入"));
+  assert.ok(csvRows.some((row) => row[0] === "2026-10-01" && row[1] === "Maple 支票" && row[2] === "MAPLE BAKERY" && row[4] === "-4.50" && row[5] === "CAD" && row[11] === "导入"));
   assert.ok(csvRows.some((row) => row[8] === "coffee with Sam"));
   const jsonComing = page.waitForEvent("download");
   await page.getByRole("button", { name: "导出分类、预算等（JSON）", exact: true }).click();
@@ -4083,7 +4083,7 @@ try {
       await enterLine(demo, { day: "2026-11-" + day, amount: day + ".50", what, under });
     // (the other three come in a file: one written down by hand is filed at once by what the quick sort would offer)
     await demo.getByRole("button", { name: "导入账单", exact: true }).click();
-    await demo.setInputFiles("#statement-file", file("wispfog.csv", "Date,Description,Amount\n2026-11-26,WISPFOG PARKING,-26.50\n2026-11-27,PAPERRAIL GREEN,-27.50\n2026-11-28,VELVETSPOON HARBOUR,-28.50\n"));
+    await demo.setInputFiles("#statement-file", file("wispfog.csv", "Date,Description,Amount\n2026-11-26,WISPFOG TRANSIT,-26.50\n2026-11-27,PAPERRAIL GREEN,-27.50\n2026-11-28,VELVETSPOON HARBOUR,-28.50\n"));
     await demo.getByRole("button", { name: "换一个账户", exact: true }).click();
     await demo.getByLabel("叫它什么").fill("Wispfog 卡");
     await demo.getByRole("button", { name: "用这个账户", exact: true }).click();
@@ -4118,7 +4118,7 @@ try {
     await review.click();
     await demo.locator(".sort-confirm").click();
     await demo.getByText("还剩 1 笔没分", { exact: true }).waitFor();
-    assert.match(await demo.locator("#sort-what").innerText(), /Wispfog Parking/i);
+    assert.match(await demo.locator("#sort-what").innerText(), /Wispfog Transit/i);
     assert.equal(await review.count(), 0);
     const guesses = demo.locator(".sort-guess .chip-category");
     assert.equal(await guesses.count(), 3);
