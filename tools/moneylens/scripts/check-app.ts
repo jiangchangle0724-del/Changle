@@ -4692,7 +4692,7 @@ try {
     assert.deepEqual((await lines()).map((line) => line.replace(/^.* /, "")), ["-$64.18", "-$5.75", "-$88.90", "-$32.15", "+$412.30", "-$61.20", "-$42.60", "-$71.34", "-$12.99", "-$114.83", "-$6.40", "-$29.75"]);
     await on.locator(".preview-line").filter({ hasText: "-$61.20" }).getByText("金额看不清，这个数是按余额算出来的。", { exact: true }).waitFor();
     await screen(on, "bill-photo-zh", true);
-    const stained = on.getByRole("button", { name: /^对着图看：Mossbank Fuel/ }), size = on.getByLabel("金额（加元）", { exact: true });
+    const stained = on.getByRole("button", { name: /^对着图看：Mossbank Fuel/ }), size = on.getByLabel("金额（加拿大元）", { exact: true });
     await stained.click();
     assert.equal(await size.inputValue(), "61.20");
     await size.fill("62.20");

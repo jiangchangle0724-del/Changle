@@ -1234,7 +1234,7 @@ function PreviewView({ store, step, book, toggle, amend, held, keep, cancel, cha
       ) : r.status === "reconciled" ? (
         <Note tone="done">{t("previewReconciled")}</Note>
       ) : r.status === "mismatch" ? (
-        <Note tone="warn">{t(shots ? "shotsMismatch" : "previewMismatch", { amount: moneyText(Math.abs(r.difference), currency) })}</Note>
+        <Note tone="warn">{t(shots ? "shotsMismatch" : "previewMismatch", { amount: amountText(Math.abs(r.difference), currency) })}</Note>
       ) : (
         <Note>{t(shots ? "shotsUnchecked" : "previewUnchecked")}</Note>
       )}
