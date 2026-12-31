@@ -487,7 +487,7 @@ function KingGame({ onBack, saved, heads }: { onBack: () => void; saved: Kept | 
               ))}
             </p>
           )}
-          {camera(g.phase === "call" && told && words && king ? { words, from: cmd?.from, people, king: { id: king, name: nameOf(king) }, guests, called, all } : null)}
+          {camera(g.phase === "call" && told && words && king ? { words, from: cmd?.from, people, king: { id: king, name: nameOf(king) }, guests, called, all, glad: ended && !over!.off ? ended.glad : undefined, drawing: over?.word && ink?.length ? { ink, word: over.word } : undefined } : null)}
         </div>
 
         <Court

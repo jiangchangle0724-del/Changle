@@ -312,7 +312,7 @@ export function NetKing({ v: latest, onLeave }: { v: KingView; onLeave: () => vo
             </p>
           )}
           {/* (in the picture everyone goes by their name, whoever's phone it is) */}
-          {camera(s.beat === "call" && told && words && v.king ? { words, from: v.cmd!.from, people: inBlanks(people.map((p, i) => ({ ...p, name: nameOf(s.called[i].id) }))), king: { id: v.king, name: nameOf(v.king) }, guests: s.guests, called: s.called, all } : null)}
+          {camera(s.beat === "call" && told && words && v.king ? { words, from: v.cmd!.from, people: inBlanks(people.map((p, i) => ({ ...p, name: nameOf(s.called[i].id) }))), king: { id: v.king, name: nameOf(v.king) }, guests: s.guests, called: s.called, all, glad: ended && !over!.off ? ended.glad : undefined, drawing: over?.word && ink?.length ? { ink, word: over.word } : undefined } : null)}
         </div>
 
         <Court

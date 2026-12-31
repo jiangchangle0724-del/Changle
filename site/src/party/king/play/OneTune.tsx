@@ -93,7 +93,7 @@ export function OneTune({ people, rec, onWrong, onDone, onStop }: { people: Pers
       ) : (
         <Unkept>
           <TuneActionHost.Provider value={host}>
-            <Table rec={r} tracks={tracks} rounds={total} dealt={dealt} way="whole" people={people} scores={scores} setScores={setScores} saved={null} keepWith={() => null} from={null} onRound={setRound} onWrong={onWrong} onDead={onDead} onEnd={end} back={zh ? "回大殿" : "Back to the court"} />
+            <Table rec={r} tracks={tracks} rounds={total} dealt={dealt} way="whole" people={people} scores={scores} setScores={setScores} saved={null} keepWith={() => null} from={null} onRound={setRound} onWrong={onWrong} onDead={onDead} onEnd={end} back={zh ? "回大殿" : "Back to court"} />
           </TuneActionHost.Provider>
         </Unkept>
       )}

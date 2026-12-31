@@ -9,6 +9,7 @@ usage: python3 scripts/king_play_check.py [base_url] [zh|en] [one] [net] [tv] [w
   gl     with the neon of 你画我猜's wall (a machine without a graphics card takes the whole minute over two lines)
 Without any of the four: all of them. Needs the site and its rooms server (HANDOFF.md). Apple's songs don't play here:
 every preview is the same made-up half minute. Pictures go to $SHOTS. ENGINE=webkit: in the iPhone's engine.
+ONLY=draw,tune,orders: those of a table's parts and no others.
 """
 import json, os, re, subprocess, sys, time
 from playwright.sync_api import sync_playwright
@@ -109,6 +110,22 @@ up = lambda pg: pg.evaluate(UP)
 TVUP = """() => ({
   court: !!document.querySelector('.tvk2:not(.is-away)'), draw: !!document.querySelector('.tvdr'), tune: !!document.querySelector('.tvt'),
   cloth: document.querySelector('.kp-cloth')?.dataset.at ?? null, say: document.querySelector('.tvk2:not(.is-away) .tvk2-say')?.innerText ?? null })"""
+
+
+def keepsake(pg, tag):
+    """留影 has the drawing in it too: hung in a gold frame, up at the right."""
+    pg.locator(".kg-keepit button").click()
+    made = until(lambda: pg.locator(".kg-keep img").count() == 1, 30)
+    at = made and pg.evaluate("""() => new Promise((done) => { const i = new Image(); i.onload = () => {
+      const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight;
+      const g = c.getContext('2d'); g.drawImage(i, 0, 0);
+      let dark = 0; for (let y = 90; y < 250; y += 8) for (let x = 850; x < 990; x += 8) { const [r, gr, b] = g.getImageData(x, y, 1, 1).data; if (r < 60 && gr < 60 && b < 90) dark++; }
+      done([c.width, c.height, dark]); }; i.src = document.querySelector('.kg-keep img').src; })""")
+    ok(bool(at) and at[:2] == [1080, 1440] and at[2] > 180, f"the keepsake has the drawing in it {at}")
+    pg.wait_for_timeout(500)
+    shot(pg, tag)
+    pg.keyboard.press("Escape")
+    ok(until(lambda: pg.locator(".ui-sheet[open]").count() == 0), "put away")
 
 
 def table(b, mode):
@@ -248,7 +265,7 @@ def drawing(phones, big, tag):
     shot(king, tag + "-5-word")
     shot(others[-1], tag + "-5-word")
     big and shot(big, tag + "-5-word")
-    btn(king, "回大殿", "Back to the court").click()
+    btn(king, "回大殿", "Back to court").click()
     ok(until(lambda: all(up(g)["court"] and not up(g)["draw"] and up(g)["cloth"] is None for g in phones), 12), "and the court's back on every phone")
     ok(until(lambda: L("猜中了", "They got it") in say(king)), f"it says how it came out: {say(king)} | {hint(king)}")
     king.wait_for_timeout(1800)
@@ -256,6 +273,7 @@ def drawing(phones, big, tag):
     shot(painter, tag + "-6-out")
     big and shot(big, tag + "-6-out")
     ok(king.locator(".kp-played .draw-replay").count() == 1, "the drawing hangs in the edict")
+    keepsake(painter, tag + "-6-keep")
     ok(btn(king, "有人不做", "Refused").count() == 0 and btn(king, "^下一轮", "^Next round").count() == 1, "nobody has anything left to do")
     # a rematch, and nobody gets it: the clock tapped twice
     btn(king, "不服，再来", "Rematch").click()
@@ -334,7 +352,7 @@ def race(phones, big, tag):
             shot(king, tag + "-5-last")
             shot(a, tag + "-5-last")
             big and shot(big, tag + "-5-last")
-            btn(king, "回大殿", "Back to the court").click()
+            btn(king, "回大殿", "Back to court").click()
         else:
             btn(king, "下一首", "Next song").click()
     ok(until(lambda: (view(king)["play"] or {}).get("over"), 12), "three songs, and it's over")
@@ -519,11 +537,12 @@ def one(b, w=390, h=844, names=None, tag="one"):
     pg.wait_for_selector(".is-timed", timeout=9000)
     pg.wait_for_timeout(500)
     shot(pg, tag + "-5-word")
-    btn(pg, "^回大殿", "^Back to the court").click()
+    btn(pg, "^回大殿", "^Back to court").click()
     ok(until(lambda: pg.evaluate(ONEUP)["court"] and not pg.evaluate(ONEUP)["frame"] and pg.evaluate(ONEUP)["cloth"] is None, 12), "back at court")
     pg.wait_for_timeout(1900)
     ok(L("猜中了", "They got it") in say(pg) and pg.locator(".kp-played .draw-replay").count() == 1, f"{say(pg)} | {hint(pg)}, and the drawing in the edict")
     shot(pg, tag + "-6-out")
+    keepsake(pg, tag + "-6-keep")
     ok(not pg.locator(".stamp-layer").count(), "nobody pays")
     # again, and nobody gets it
     btn(pg, "不服，再来", "Rematch").click()
@@ -597,7 +616,7 @@ def one(b, w=390, h=844, names=None, tag="one"):
         pg.wait_for_timeout(900)
         if k == 2:
             shot(pg, tag + "-t3-last")
-            btn(pg, "^回大殿", "^Back to the court").click()
+            btn(pg, "^回大殿", "^Back to court").click()
         else:
             btn(pg, "下一首", "Next song").click()
     ok(until(lambda: pg.evaluate(ONEUP)["court"] and not pg.evaluate(ONEUP)["frame"] and pg.evaluate(ONEUP)["cloth"] is None, 12), "back at court")
@@ -610,14 +629,15 @@ def one(b, w=390, h=844, names=None, tag="one"):
     pg.context.close()
 
 
-with sync_playwright() as p:
-    b = p.webkit.launch() if os.environ.get("ENGINE") == "webkit" else p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
-    for what in WHAT:
-        if what == "one":
-            one(b)
-            one(b, 360, 640, NAMES[:3], "small")
-        else:
-            online(b, what)
-    b.close()
-print("\n" + ("all passed" if not fails else f"{len(fails)} failed:\n  " + "\n  ".join(fails)))
-sys.exit(1 if fails else 0)
+if __name__ == "__main__":
+    with sync_playwright() as p:
+        b = p.webkit.launch() if os.environ.get("ENGINE") == "webkit" else p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required"])
+        for what in WHAT:
+            if what == "one":
+                one(b)
+                one(b, 360, 640, NAMES[:3], "small")
+            else:
+                online(b, what)
+        b.close()
+    print("\n" + ("all passed" if not fails else f"{len(fails)} failed:\n  " + "\n  ".join(fails)))
+    sys.exit(1 if fails else 0)

@@ -182,7 +182,9 @@
   margin: 0;
 }
 .tvdr-solved .tvx-bi {
+  flex: none;
   font-size: 30px;
+  white-space: nowrap;
 }
 .tvdr-scores {
   width: 100%;

@@ -297,7 +297,7 @@ export function OneDraw({ painter, guessers, had, onDone, onStop }: { painter: P
                 {zh ? "点错了" : "Oops"}
               </button>
               <button type="button" className="btn btn-lg btn-primary is-timed" style={{ "--next": `${BACK_MS}ms` } as CSSProperties} onClick={() => finish(won.id)}>
-                {zh ? "回大殿" : "Back to the court"}
+                {zh ? "回大殿" : "Back to court"}
                 <ArrowRight size={20} aria-hidden="true" />
               </button>
             </>

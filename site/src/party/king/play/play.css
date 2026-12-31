@@ -225,6 +225,14 @@
   visibility: hidden;
 }
 
+/* (a small phone: the arrow and the language beside it leave the name less room than the court's bar has) */
+@media (max-width: 374px) {
+  .kp-frame .bi-title > :first-child {
+    font-size: var(--text-sm);
+    white-space: nowrap;
+  }
+}
+
 /* ---------- the king's order, over the other game's screen ---------- */
 .kp-strip {
   display: flex;
@@ -274,9 +282,19 @@
 .net-screen:has(.kp-strip) .tb.is-net {
   --tt-w: min(var(--tb-wide), max(130px, 100svh - 64px - 40px - 14px - var(--nt-low) - 46px - 74px - var(--safe-bottom)));
 }
+/* (你画我猜's board gives some up too, on a small phone with a big table under it) */
+@media (orientation: portrait) {
+  .net-screen:has(.kp-strip) .dg.is-net .dg-stage {
+    min-height: 160px;
+  }
+}
 @media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .net-screen:has(.kp-strip) .tb.is-net {
     --tt-w: min(38vw, 100svh - 62px - 58px - var(--safe-bottom));
+  }
+  /* (and here, while the word's being picked, everyone's faces: they're back with the first line) */
+  .net-screen:has(.kp-strip) .dg.is-net[data-phase="pick"] .dg-people {
+    display: none;
   }
 }
 
@@ -288,6 +306,13 @@
 }
 .kg-edict:has(.kp-played) :is(.kg-proclaim, .kg-from) {
   display: none;
+}
+/* (a phone held sideways: who pays, in the line over it, matters more now than the size of this) */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .kg-edict:has(.kp-played) .kg-order {
+    font-size: var(--text-sm);
+    line-height: 1.45;
+  }
 }
 .kp-played {
   display: flex;

@@ -570,7 +570,7 @@ export function NetDraw({ v, onLeave }: { v: DrawView; onLeave: () => void }) {
                   {once ? (
                     (drawer && !v.left) || runs ? (
                       <button type="button" className="btn btn-lg btn-primary is-timed" style={{ "--next": `${BACK_MS}ms` } as CSSProperties} onClick={() => g("next")}>
-                        <span>{zh ? "回大殿" : "Back to the court"}</span>
+                        <span>{zh ? "回大殿" : "Back to court"}</span>
                         <ArrowRight size={20} aria-hidden="true" />
                       </button>
                     ) : (
