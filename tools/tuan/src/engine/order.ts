@@ -12,6 +12,7 @@ import { finalGoods, goodsOf, lineAmount, piecesOf, QTY_MAX } from "./money";
 import { centsOf, multiFor, multiKey } from "./multi";
 import { phoneDigits, phoneKey } from "./phone";
 import { priceAt } from "./sale";
+import { readIfOut, type IfOut } from "./short";
 import { asCompared, cleanLine, cleanLines } from "./text";
 import { goodTaxes, ratesOf, readTip, taxesOf, type Rates } from "./tax";
 import { fullName, weighed, type DeliveryRule, type PickupPoint, type How, type Item, type OfferBook, type OfferKind, type Order, type Unit } from "./types";
@@ -105,6 +106,8 @@ export interface Taken {
   pst: number;
   tip: number;
   rates: Rates;
+  /** 万一没货 (T199): what they'd like then */
+  ifOut: IfOut;
 }
 
 type Breakdown = Pick<Taken, "lines" | "deals" | "goods" | "fee" | "point" | "rule" | "slot"> & Partial<Pick<Taken, "gst" | "pst" | "tip">>;
@@ -345,7 +348,7 @@ export function takeGoods(input: unknown, book: OfferBook, now: number, had: Bef
     if (code.once && uses.mine > 0) return refuse("codeonce");
   }
   const { off, applied } = dealsFor(book.deals, left, code);
-  const basics = { name, phone, phoneKey: phoneKey(phone), wechat, note, lines, goods, off: goods - left + off, deals: [...multi, ...applied], dealCode: code?.code ?? "", pieces: piecesOf(lines) };
+  const basics = { name, phone, phoneKey: phoneKey(phone), wechat, note, lines, goods, off: goods - left + off, deals: [...multi, ...applied], dealCode: code?.code ?? "", pieces: piecesOf(lines), ifOut: readIfOut(raw.ifOut) };
   return { ok: true as const, raw, basics, ordered, want, weighedGoods, tax };
 }
 

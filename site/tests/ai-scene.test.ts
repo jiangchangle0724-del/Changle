@@ -189,6 +189,9 @@ const one = (t: { zh: string; en: string }, g: Lang) => ({ zh: t[g], en: t[g] })
   assert.ok(!("thinking" in sent) && sent.max_tokens === 11_000);
   assert.deepEqual(sent.output_config, { effort: "low" });
   brief = sent.system[0].text;
+  // told to hurry, last of all: it can't be told not to think
+  assert.match(brief, /every line in its place\.$/);
+  assert.ok(!/your notes/i.test(brief));
   assert.match(brief, /馆长 SAYS: （清嗓子）.*\nASKS 安保员: /);
   const [asked, reminder] = sent.messages[0].content.split("\n");
   assert.deepEqual(JSON.parse(asked), { ideas: table.ideas, actors: 3, level: "all", family: false, language: "Chinese" });
@@ -242,6 +245,7 @@ const one = (t: { zh: string; en: string }, g: Lang) => ({ zh: t[g], en: t[g] })
   const { lines } = await ask(table, "a-phone-with-holes");
   assert.deepEqual(requests.slice(from).map((r) => `${kind(r)} ${r.model === WRITER ? "slow" : "quick"}`), ["write slow", "mend quick"]);
   assert.deepEqual(requests.at(-1)!.thinking, { type: "disabled" });
+  assert.ok(brief.startsWith(requests.at(-1)!.system[0].text) && !/hardly think/.test(requests.at(-1)!.system[0].text));
   const [asked, had, more] = requests.at(-1)!.messages.map((m) => m.content);
   assert.equal(asked, requests[from].messages[0].content);
   assert.equal(had, holes);
