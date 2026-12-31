@@ -256,7 +256,7 @@ let use = "new";
 let glass = { o: [100, 220], a: [1, 0], b: [0, 1] };
 const wanted = [];
 const done = new Set();
-const walk = (process.env.STEPS || "glass,lab-cue-hand,lab-stop,new-asked,old-asked,new-hand").split(",");
+const walk = (process.env.STEPS || "glass,lab-stop,lab-cue-hand,new-hand,new-asked,old-asked").split(",");
 const note = (what) => appendFileSync(log, `${new Date().toISOString().slice(11, 21)} ${typeof what === "string" ? what : JSON.stringify(what)}\n`);
 const host = process.env.HOST_NAME ?? "127.0.0.1";
 const mac = (how, ...rest) => ipad && execFile("xcrun", ["simctl", how, ipad, ...rest], (e) => e && note({ mac: String(e).slice(0, 300) }));

@@ -1,16 +1,15 @@
-# 打碟's big screen on a real iPad's Safari, with the real YouTube: put the label `ios-ipad` on a pull request, and on Apple's
-# iPad simulator (and an iPhone's), a night opens by itself, a song is asked for from a phone, and a real finger taps the
-# video and then 下一曲 (site/scripts/ios_dj/ipad/: serve.mjs is the walk). It plays main's page ("old") and the branch's
-# ("new") one after the other. The run's summary says what YouTube's player did at each step; its artifact has a picture of
-# each (`gh run download`). Only a Mac can show this: what a muted video, un-muting it and a touch do to the sound is Safari's
-# own (Dec 26: the night's first song stayed a black picture). Free on a public repository. Nothing here blocks a merge.
+# 打碟's big screen in a real iPad's and iPhone's Safari, with the real YouTube: put the label `ios-ipad` on a pull request, and
+# on Apple's simulators YouTube's player is stopped, covered and pressed on a page of its own, then a night opens by itself, a
+# song is asked for from a phone, and a finger taps the video, pauses it and plays it on, and a phone does too
+# (site/scripts/ios_dj/ipad/: serve.mjs is the walk). It plays the branch's page ("new") and main's ("old"). The run's summary
+# says what YouTube's player did at each step; its artifacts have a picture of each (`gh run download`). Only a Mac can show
+# this: what a muted video, un-muting it and a touch do to the sound is Safari's own (Dec 26: the night's first song stayed a
+# black picture). Free on a public repository. Nothing here blocks a merge.
 name: dj ipad
 
 on:
   pull_request:
     types: [labeled]
-  push:
-    branches: ["claude/dj-ipad-*"]
 
 permissions:
   contents: read
@@ -18,13 +17,13 @@ permissions:
   pull-requests: write
 
 concurrency:
-  group: dj-ipad-${{ github.event.pull_request.number || github.ref }}-${{ github.event.label.name }}
+  group: dj-ipad-${{ github.event.pull_request.number }}-${{ github.event.label.name }}
   cancel-in-progress: true
 
 jobs:
   # built on Linux, as Cloudflare does
   build:
-    if: ${{ !github.event.repository.private && (github.event_name == 'push' || (github.event.label.name == 'ios-ipad' && github.event.pull_request.head.repo.full_name == github.repository)) }}
+    if: ${{ !github.event.repository.private && github.event.label.name == 'ios-ipad' && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -32,7 +31,6 @@ jobs:
         working-directory: site
     steps:
       - name: Take the label off, so putting it on again runs this again
-        if: github.event_name == 'pull_request'
         working-directory: .
         run: gh api -X DELETE "repos/$REPO/issues/$PR/labels/ios-ipad" || true
         env:
@@ -41,7 +39,7 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
           fetch-depth: 0
       - uses: actions/setup-node@v6
@@ -85,7 +83,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
@@ -107,7 +105,7 @@ jobs:
         env:
           DEVICE: ${{ matrix.device }}
           XCODE: ${{ matrix.xcode }}
-          STEPS: "${{ contains(github.ref, 'hand') && 'glass,lab-cue-hand,new-hand' || 'glass,lab-stop,new-asked,old-asked,lab-cue-hand' }}"
+          STEPS: glass,lab-stop,lab-cue-hand,new-hand,new-asked,old-asked
       - run: bash scripts/ios_dj/ipad/wait.sh 480
       - uses: actions/upload-artifact@v4
         with:
