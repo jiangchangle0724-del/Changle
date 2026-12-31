@@ -32,11 +32,13 @@ export function pieces(s: string): string[] {
   all.forEach((w, i) => {
     // (the last character before a comma doesn't start a line on its own: 一句|话，)
     const alone = i > 0 && w.length === 1 && han.test(w) && (i === all.length - 1 || /^[，。！？、：；”》）]/.test(all[i + 1])) && /[\u4e00-\u9fff]$/.test(all[i - 1]);
-    // (and a little word doesn't end one: 不|说, 全|桌; nor does one that has only just begun the clause: ，举|一个例子)
-    const led = i > 0 && han.test(w) && (/^[不没别全每各第最很太再就都只也还才一两三]$/.test(all[i - 1]) || (/^[\u4e00-\u9fff]$/.test(all[i - 1]) && i > 1 && /[，。！？、：；]$/.test(all[i - 2])));
+    // (nor does one start with a word that only leans on the one before: 不用|的那只手)
+    const leans = i > 0 && /^[的了着过得地吗呢吧]$/.test(w) && /[\u4e00-\u9fff]$/.test(all[i - 1]);
+    // (and a little word doesn't end one: 不|说, 全|桌, 抢|歌名, 没人|猜中; nor does one that has only just begun the clause: ，举|一个例子)
+    const led = i > 0 && han.test(w) && (/^[不没别全每各第最很太再就都只也还才一两三抢]$/.test(all[i - 1]) || /^[没有]人$/.test(out[out.length - 1]) || (/^[\u4e00-\u9fff]$/.test(all[i - 1]) && i > 1 && /[，。！？、：；]$/.test(all[i - 2])));
     // (nor is a title cut in two: 《第三|套广播体操》. One with spaces in it may be, there)
     const titled = i > 0 && !/\s/.test(w) && /《[^》\s]*$/.test(out[out.length - 1]);
-    if (alone || led || titled) out[out.length - 1] += w;
+    if (alone || led || leans || titled) out[out.length - 1] += w;
     else out.push(w);
   });
   return out;

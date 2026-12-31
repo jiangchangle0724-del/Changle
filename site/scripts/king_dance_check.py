@@ -122,10 +122,10 @@ def order(king, nums=(2, 3, 4), everyone=False, tag=None):
     """The king picks a dance from the sheet, calls the numbers (or everyone), and seals it."""
     king.wait_for_selector(".kg-offers", timeout=60000)
     king.wait_for_timeout(1000)
-    btn(king, "点支舞", "A dance").click()
+    btn(king, "点节目", "A show").click()
     king.wait_for_selector(".kg-dances")
     king.wait_for_timeout(700)
-    ok(king.locator(".kg-dances li").count() == len(glob.glob(COVERS)), "every dance there is, by its cover")
+    ok(king.locator('.kg-dances li img[src*="/party/covers/"]').count() == len(glob.glob(COVERS)), "every dance there is, by its cover")
     if tag:
         shot(king, tag + "-dances")
     king.locator(".kg-dances li button").filter(has=king.locator(f'img[src*="{SONG}"]')).click()

@@ -25,7 +25,7 @@ export type Show =
   /** the king thinks it over */
   | { at: "order"; king: string }
   /** the lamps look for the ones called, then they stand out front */
-  | { at: "call"; king: string; called: Summoned[]; /** everyone's called: no lamps go looking, they all come out */ all?: boolean; /** they've danced it */ danced?: boolean; /** seconds before the seal comes down (an edict that unrolls first) */ lag?: number; /** and more of them before the lamps go looking (a big screen goes first) */ wait?: number }
+  | { at: "call"; king: string; called: Summoned[]; /** everyone's called: no lamps go looking, they all come out */ all?: boolean; /** they've danced it */ danced?: boolean; /** another game has come out: the ones glad of it (the others of them aren't) */ won?: string[]; /** seconds before the seal comes down (an edict that unrolls first) */ lag?: number; /** and more of them before the lamps go looking (a big screen goes first) */ wait?: number }
   /** the crown is tossed between two of them */
   | { at: "toss"; king: string; rebel: string; wins: boolean; /** seconds they stand facing each other before it goes up (a big screen goes first) */ wait?: number }
   /** done as told: a bow and a cheer */
@@ -506,6 +506,8 @@ export function makeStage(o: {
     const called = [...s.called].sort((a, b) => (all ? Number(b.id === s.king) - Number(a.id === s.king) : 0)).map((c) => ({ ...c, p: people.get(c.id) })).filter((c): c is Summoned & { p: Person } => !!c.p);
     const spots = all ? everyone(Math.max(1, called.length), wide) : front(called.length, wide);
     const rest = other(king).filter((p) => !called.some((c) => c.p === p));
+    const over = s.danced || !!s.won;
+    const glad = (id: string) => (s.won ? s.won.includes(id) : !!s.danced);
     if (settle || calm) {
       enthroned(king, true);
       frame(shotOf(s), 0.7, true);
@@ -514,8 +516,8 @@ export function makeStage(o: {
         c.p.at(spots[i].x, 0, spots[i].z);
         c.p.turn(0, true);
         c.p.grow(1, true);
-        c.p.act(s.danced ? "cheer" : "stand", all || s.danced ? "happy" : c.p === king ? "wow" : "worried");
-        c.p.raise(all || s.danced ? null : slipOf(c.n, i));
+        c.p.act(glad(c.id) ? "cheer" : s.won ? "sulk" : "stand", glad(c.id) ? "happy" : s.won ? "sad" : all ? "happy" : c.p === king ? "wow" : "worried");
+        c.p.raise(all || over ? null : slipOf(c.n, i));
       });
       for (const b of beams) {
         b.k.to = 0;
@@ -528,12 +530,16 @@ export function makeStage(o: {
         b.k.to = 1;
         b.follow = c.p;
       });
-      if (s.danced) for (const p of rest) p.act("clap", "giggle");
+      if (over)
+        for (const p of rest) {
+          const theirs = !!s.won && glad(p.id);
+          p.act(theirs ? "cheer" : "clap", theirs ? "happy" : "giggle");
+        }
       o.onDone("call");
-      if (!s.danced) return;
+      if (!over) return;
       // (a bow for the ones who danced, and the king makes up his mind)
       yield 3.4;
-      for (const c of called) c.p.act("stand", "happy");
+      for (const c of called) c.p.act("stand", glad(c.id) ? "happy" : "sad");
       for (const p of rest) p.act("stand", "giggle");
       return;
     }
