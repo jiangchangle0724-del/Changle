@@ -9,7 +9,7 @@ import { CARDS, FAMILY_ALL, MILD } from "../src/data/prompts";
 import { freshRoom, RoomEngine } from "../src/shared/engine/room";
 import * as one from "../src/games/whoTable";
 import { WHO_GUESS_MS } from "../src/shared/engine/games/whodid";
-import { CARD_ROOM, fitCard, hasWho, roomTaken } from "../src/shared/prompts";
+import { CARD_ROOM, fitCard, hasWho, roomTaken, woven } from "../src/shared/prompts";
 import type { Action, GameView, PenaltyEvent, RoomEvent } from "../src/shared/protocol";
 import { DEEDS_EACH, judge, payers, whoCounted } from "../src/shared/whodid";
 
@@ -263,6 +263,47 @@ ok(t.hunt("p0").given === 0, "none of the deck's that have been handed in tonigh
   fam.advance(12_000);
   ok(fam.pens().length === 0 && Object.keys(fam.view().lost ?? {}).length === 0, "nobody drinks, and nobody folds a finger: they tell the story");
 }
+
+/* ---------- 限定: on New Year's nights some of the cards to look through are the feast's, read out with words of its own ---------- */
+
+{
+  const was = clock;
+  clock = Date.parse("2026-12-31T22:00:00-07:00");
+  const nye = CARDS.never.findIndex((c) => c.season === "nye" && c.cat === "party" && !hasWho(c));
+  const hot = CARDS.never.findIndex((c) => c.season === "nye" && c.cat === "extreme" && !hasWho(c));
+  const cny = CARDS.never.findIndex((c) => c.season === "cny" && c.cat === "party" && !hasWho(c));
+  const eve = table(3);
+  eve.g("p0", "mode", { mode: "who" });
+  for (const at of [cny, hot]) eve.g("p1", "hand", { at });
+  ok(eve.hunt().gave.length === 0, "not another feast's, nor a 特辣 one nobody asked for");
+  eve.ids.forEach((id, i) => eve.g(id, "hand", { at: i === 1 ? nye : plain[20 + i] }));
+  ok(eve.hunt().gave.length === 3 && eve.view("p2").fest === "nye", "New Year's own can be handed in");
+  for (let i = 0; i < 3; i++) {
+    eve.g("p0", "draw");
+    const { card } = eve.view("p2");
+    const theirs = card!.zh === CARDS.never[nye].zh;
+    ok(card!.season === (theirs ? "nye" : undefined), theirs ? "and says so to every phone when it's read out" : "(one of the others)");
+    const who = eve.by();
+    for (const id of eve.ids) eve.g(id, "guess", { target: id === who ? eve.ids.find((x) => x !== id)! : who });
+    eve.advance(12_000);
+    if (theirs) ok(eve.pens().at(-1)?.note?.zh === `过去这一年，我${card!.zh}` && eve.pens().at(-1)?.note?.en === `This past year, I have ${card!.en}`, `with its own words on the stamp too: ${eve.pens().at(-1)?.note?.zh}`);
+  }
+  const off = table(3);
+  off.g("p0", "festive", { on: false });
+  off.g("p0", "mode", { mode: "who" });
+  off.g("p1", "hand", { at: nye });
+  ok(off.hunt().gave.length === 0, "turned off: none");
+  clock = Date.parse("2027-01-05T20:00:00-07:00");
+  const after = table(3);
+  after.g("p0", "mode", { mode: "who" });
+  after.g("p1", "hand", { at: nye });
+  ok(after.hunt().gave.length === 0 && after.view().fest === null, "a week later: none");
+  clock = was;
+  const w = one.handIn(one.mine(one.begin(one.newTable())), four, { at: nye }, MILD);
+  ok(w.pile[0].season === "nye" && one.handIn(one.mine(one.begin(one.newTable())), four, { at: plain[0] }, MILD).pile[0].season === undefined, "and on one phone");
+}
+// one in three of those to look through, from the first; when either runs out, the rest of the other
+ok(woven([1, 2, 3], ["a", "b", "c", "d", "e"]).join("") === "1ab2cd3e" && woven([1, 2, 3], ["a"]).join("") === "1a23" && woven([], ["a", "b"]).join("") === "ab" && woven([1, 2], []).join("") === "12", "one in three, for as long as there are any");
 
 /* ---------- 4. one phone passed round ---------- */
 
