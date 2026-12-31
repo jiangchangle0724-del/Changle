@@ -86,7 +86,7 @@ const SCRIPTS: Record<string, PlayScript> = {
     [1, "（一步不退）因为只有我知道，您怕打雷。", "(not moving back) Because only I know that you're afraid of thunder.", "thunderfar"],
     [0, "（低声，靠得很近）说吧。我要怎么做，你才肯留下？", "(in a low voice, very close) Tell me. What do I have to do to make you stay?", "heartbeat"],
     [1, "（帮 TA 理一理领子）涨工资，不加班，还有，今晚陪我吃饭。", "(fixing their collar) More money. No more late nights. And have dinner with me tonight."],
-    [0, "（愣住，声音发抖）……前两条，我得先问问我妈。", "(frozen, voice shaking) ...I have to ask my mom about the first two.", "badum"],
+    [0, "（愣住，声音发抖）……前两条，我得回去问我妈。", "(frozen, voice shaking) ...I have to ask my mom about the first two.", "badum"],
   ]),
   train: script([role("一直偷看的人", "The one who keeps looking", "young man"), role("被看的人", "The one being looked at", "young woman")], ["tender", "romance"], 5, [
     [1, "（头也不抬）你已经看了我五站了。", "(not looking up) You've been looking at me for five stops.", "trainchime"],
@@ -239,9 +239,8 @@ export function scriptOf(id: string, heat: Heat, seed: number): PlayScript | und
   const say = lines[pick(lines.length)];
   const ways = PK_STYLES.filter((x) => (heat === 1 ? x.level === "all" : true));
   const how = Array.from({ length: id === "duel" ? 2 : 3 }, () => ways.splice(pick(ways.length), 1)[0]);
-  const me = role("你", "You", "singer");
   return {
-    roles: id === "duel" ? [me, role("对手", "The rival", "singer")] : [me],
+    roles: id === "duel" ? [role("一号选手", "Actor 1", "singer"), role("二号选手", "Actor 2", "singer")] : [role("大明星", "The star", "singer")],
     tune: ["game", "showtime"],
     turn: how.length,
     lines: how.map((x, i) => ({ by: id === "duel" ? (i as 0 | 1) : 0, say, how: { name: x.s, tip: x.how }, fx: i ? "applause" : "drumroll" })),

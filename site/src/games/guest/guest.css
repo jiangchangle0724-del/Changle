@@ -557,8 +557,9 @@
 }
 /* somebody here, for a word */
 .tg-draw-who {
+  --face: calc(min(76vw, 420px) / var(--cols) * 0.5);
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
   align-content: center;
   gap: var(--space-2);
   height: 100%;
@@ -578,14 +579,13 @@
   background: color-mix(in oklab, var(--night) 72%, transparent);
   box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--gel) 46%, transparent);
   color: var(--moon);
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
   font-weight: 800;
 }
 .tg-draw-who button:active {
   background: color-mix(in oklab, var(--gel) 34%, var(--night));
 }
 .tg-draw-who button > :first-child {
-  --face: 44px;
   width: var(--face);
   height: var(--face);
 }
@@ -806,16 +806,18 @@
   padding: max(var(--space-2), var(--safe-top)) var(--gutter) max(var(--space-4), var(--safe-bottom));
 }
 .tg-act-set {
+  --stage: min(66vw, 38svh, 380px);
   position: relative;
   flex: none;
 }
 .tg-act-set .dm-backdrop {
   width: 100%;
-  height: min(66vw, 38svh, 380px);
+  height: var(--stage);
   aspect-ratio: auto;
 }
+/* (as tall as there's room for between the names at their feet and the curtain's top) */
 .tg-act-set .dm-cast {
-  --fig-h: clamp(84px, min(33vw, 20svh), 200px);
+  --fig-h: calc((var(--stage) - 70px) * 0.68);
   bottom: 4%;
 }
 /* (the light on whoever speaks comes from under the curtain's top, not over it) */
@@ -1213,8 +1215,8 @@
   .tg-act {
     gap: var(--space-2);
   }
-  .tg-act-set .dm-backdrop {
-    height: min(50vw, 29svh);
+  .tg-act-set {
+    --stage: min(50vw, 30svh);
   }
   .tg-act-was {
     display: none;
@@ -1234,8 +1236,8 @@
     grid-row: 2 / -1;
     align-self: center;
   }
-  .tg-act-set .dm-backdrop {
-    height: min(32vw, 62svh);
+  .tg-act-set {
+    --stage: min(32vw, 62svh);
   }
   .tg-act > .tg-foot {
     grid-column: 2;

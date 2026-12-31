@@ -20,6 +20,7 @@ import { useLights } from "../../party/draw/useLights";
 import { Wall } from "../../party/draw/Wall";
 import { Word } from "../../party/draw/Word";
 import { WordCards } from "../../party/draw/WordCards";
+import { Words } from "../../party/drama/Words";
 import { useWakeLock } from "../../party/sensors";
 import { DRAW_ROUND_MS, INK_COLORS, TRUTH_DRAW_COUNT_MS, type TruthShown } from "../../shared/protocol";
 import { useStore } from "../../store";
@@ -134,12 +135,14 @@ function Board({ guest, lang, people, who, tell, plate, wire, onOver }: Boarded 
   };
   const begin = useCallback(() => {
     plate.current?.reset();
+    // (no board to clear: the last figure goes)
+    if (bare) neon?.set([], true);
     calm();
     setUp(false);
     setRound((n) => n + 1);
     drawSound.ready();
     setPhase("draw");
-  }, [calm, plate]);
+  }, [calm, plate, bare, neon]);
 
   // 3, 2, 1; the others' clock starts with it
   const begun = useRef(false);
@@ -197,7 +200,7 @@ function Board({ guest, lang, people, who, tell, plate, wire, onOver }: Boarded 
   const line = {
     word: own || lidOpen ? (what === "who" ? (zh ? "你要画谁？" : "Who will you draw?") : zh ? "点一个词" : "Tap a word") : zh ? `只有 ${who} 能看` : `Only ${who} may look`,
     ready: zh ? "记住了吗？" : "Got it?",
-    count: own ? (question ? tr(question) : zh ? "准备画……" : "Get ready…") : zh ? "手机放到大家都看得见的地方" : "Put it where everyone can see",
+    count: own || rival ? (question ? tr(question) : zh ? "准备画……" : "Get ready…") : zh ? "手机放到大家都看得见的地方" : "Put it where everyone can see",
   };
   const seen = useMemo(() => people.map((q) => ({ ...q, at: q.id })), [people]);
   const answer = subject && (phase === "show" || phase === "end") ? subject : null;
@@ -228,10 +231,10 @@ function Board({ guest, lang, people, who, tell, plate, wire, onOver }: Boarded 
     ) : phase === "draw" ? (
       <>
         <Button tone="quiet" size="lg" icon={what === "look" ? ThumbsDown : X} onClick={() => finish(false)}>
-          {what === "look" ? (zh ? "不像" : "Not at all") : rival ? (zh ? "TA 没猜中" : "They can't") : zh ? "没人猜中" : "Nobody did"}
+          {what === "look" ? (zh ? "不像" : "Not at all") : rival ? (zh ? "TA 没猜中" : "They can't") : zh ? "没人猜中" : "Nobody"}
         </Button>
         <Button size="lg" icon={what === "look" ? ThumbsUp : Check} onClick={() => finish(true)}>
-          {what === "look" ? (zh ? "像！" : "Yes!") : rival ? (zh ? "TA 猜中了" : "They got it") : zh ? "猜中了" : "Someone got it"}
+          {what === "look" ? (zh ? "像！" : "Yes!") : rival ? (zh ? "TA 猜中了" : "They got it") : zh ? "猜中了" : "Got it!"}
         </Button>
       </>
     ) : phase === "end" ? (
@@ -309,7 +312,7 @@ function Board({ guest, lang, people, who, tell, plate, wire, onOver }: Boarded 
             {!bare && <DrawingPlate ref={plate} neon={neon} tool={tool} disabled={!drawing || up || asking} label={tr(PLATE_LABELS.board)} wire={wire} onChange={setInkNow} />}
             {phase === "word" && what === "who" ? (
               <Lid own={own} open={lidOpen} onOpen={() => setLidOpen(true)}>
-                <ul className="tg-draw-who">
+                <ul className="tg-draw-who" style={{ "--cols": seen.length > 9 ? 4 : seen.length > 4 ? 3 : 2 } as CSSProperties}>
                   {seen.map((q) => (
                     <li key={q.id}>
                       <button type="button" onClick={() => chosen({ zh: q.name, en: q.name, at: q.id })}>
@@ -328,7 +331,9 @@ function Board({ guest, lang, people, who, tell, plate, wire, onOver }: Boarded 
             {phase === "ready" && subject && (
               <div className="tg-draw-ready">
                 <Word as="b" text={tr(subject)} most={6} className={zh ? "zh-display" : "en-display"} />
-                <p>{bare ? (zh ? "用手指画在 TA 身上，别让 TA 看到手机" : "Draw it on them with your finger. Don't let them see the phone") : zh ? "把手机贴到 TA 背上，再点「准备好了」" : "Hold the phone against their back, then tap Ready"}</p>
+                <p>
+                  <Words text={bare ? (zh ? "用手指画在 TA 身上，别让 TA 看到手机" : "Draw it on them with your finger. Don't let them see the phone") : zh ? "把手机贴到 TA 背上，再点「准备好了」" : "Hold the phone against their back, then tap Ready"} />
+                </p>
               </div>
             )}
             {phase === "count" && !neon && (
@@ -338,7 +343,9 @@ function Board({ guest, lang, people, who, tell, plate, wire, onOver }: Boarded 
             )}
             {drawing && bare && (
               <div className="tg-draw-ready">
-                <p>{up ? (zh ? "TA 猜中了吗？" : "Did they get it?") : zh ? "慢慢画，画几遍都行。TA 闭着眼睛猜！" : "Take it slow, and draw it as often as you like. They guess with their eyes closed!"}</p>
+                <p>
+                  <Words text={up ? (zh ? "TA 猜中了吗？" : "Did they get it?") : zh ? "慢慢画，多画几遍也行。TA 闭着眼睛猜！" : "Take it slow, and draw it as often as you like. They guess with their eyes closed!"} />
+                </p>
               </div>
             )}
             {drawing && !bare && inkNow.empty && !up && <p className="dg-tip">{question ? tr(question) : what === "look" ? (zh ? "画吧！画得越像越好" : "Draw! Make it look like them") : zh ? "画吧！不能写字，不能说话" : "Draw! No letters, no talking"}</p>}

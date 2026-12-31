@@ -72,22 +72,24 @@ export const DRAW_ASKS: Record<string, T> = {
 };
 
 /** A piece of 戏精大赏: its title, whose set it is played on (one of that game's scenes, data/dramaSets.ts), and the light on it. `two`: somebody else has lines in it too. */
-export type Play = { name: T; set: string; two?: true; a: string; b: string; neon: string; /** what the card asks once it has been played, where that isn't who laughed */ done?: T };
-const play = (zh: string, en: string, set: string, a: string, b: string, neon: string, two?: true, done?: T): Play => ({ name: { zh, en }, set, a, b, neon, ...(two ? { two } : {}), ...(done ? { done } : {}) });
+export type Play = { name: T; set: string; two?: true; a: string; b: string; neon: string; /** what the card asks once it has been played, where that isn't who laughed */ done?: T; /** ...and what it brings, where that isn't a script */ brings?: T };
+const play = (zh: string, en: string, set: string, a: string, b: string, neon: string, two?: true, done?: T, brings?: T): Play => ({ name: { zh, en }, set, a, b, neon, ...(two ? { two } : {}), ...(done ? { done } : {}), ...(brings ? { brings } : {}) });
+/** the same line another way each time: the phone says how */
+const EACH_WAY: T = { zh: "每一遍怎么演，手机告诉你", en: "Your phone tells you how to play each one" };
 export const PLAYS: Record<string, Play> = {
   dumpling: play("最后一个饺子", "The Last Dumpling", "love-rainy-umbrella", "#ff8f5a", "#5a1226", "#ffd27a", true),
   mom: play("几点了", "What Time Is It?", "family-mom-phone-locked", "#f2a65a", "#1f3a33", "#ffd98a", true),
   wild: play("客厅里的野生动物", "Wildlife of the Living Room", "ca-cottage-canoe", "#ff9d5c", "#16284a", "#ffc46b"),
   sell: play("直播间清仓", "Everything Must Go", "solo-livestream-shampoo", "#3fc9a0", "#0c3b33", "#ffd36b", undefined, { zh: "谁要买？举手！", en: "Who wants to buy? Hands up!" }),
   statue: play("镇馆之宝", "The Museum's Treasure", "solo-museum-guide", "#d9a35a", "#2c1626", "#9fe6c8", undefined, { zh: "TA 动了没有？", en: "Did they move?" }),
-  faces: play("一句话，三种演法", "One Line, Three Ways", "pk", "#ff6f91", "#3a1250", "#ffd23d", undefined, { zh: "演得像不像，全桌说了算", en: "Was it good? Everyone decides" }),
+  faces: play("一句话，三种演法", "One Line, Three Ways", "pk", "#ff6f91", "#3a1250", "#ffd23d", undefined, { zh: "演得像不像，全桌说了算", en: "Was it good? Everyone decides" }, EACH_WAY),
   boss: play("霸总和秘书", "The Boss and the Secretary", "office-boardroom-earring", "#8fb6e8", "#1c2f52", "#ffd98a", true),
   train: play("坐过站", "Missed My Stop", "office-skytrain-laptop", "#8f9fe0", "#1d2347", "#ff9ec9", true),
   wedding: play("前任的婚礼", "My Ex's Wedding", "love-wedding-plus-one", "#f0a7b8", "#2a1d4a", "#ffe0a3", true),
   hairpin: play("贵妃的簪子", "The Lost Hairpin", "palace-garden-love-letter", "#e87fc0", "#35124f", "#ffc46b", true),
   weather: play("今晚体温预报", "Tonight's Temperature", "solo-weather-report", "#5fb4ff", "#122a5c", "#ffb45a"),
   hotel: play("只剩一间房", "Only One Room Left", "love-hotel-welcome-back", "#5fc79a", "#0f3a2c", "#ffd98a", true),
-  duel: play("演技 PK", "Acting Duel", "pk", "#ff6f91", "#3a1250", "#ffd23d", true, { zh: "投票！谁演得好？", en: "Vote! Who was better?" }),
+  duel: play("演技 PK", "Acting Duel", "pk", "#ff6f91", "#3a1250", "#ffd23d", true, { zh: "投票！谁演得好？", en: "Vote! Who was better?" }, EACH_WAY),
   blackout: play("停电了", "Blackout", "family-building-blackout", "#5fc9a8", "#0c1f2a", "#ff9d5c", true),
   vampire: play("别咬脖子", "Not the Neck", "crime-manor-recording", "#d8465a", "#23101f", "#ffb45a", true),
   kissing: play("吻戏重拍", "The Kissing Scene", "show-rehearsal-leak", "#ff7f6b", "#4a1426", "#ffd27a", true, { zh: "谁先躲开的？", en: "Who moved away first?" }),
@@ -189,7 +191,7 @@ export const GUEST_DARES: GuestCard[] = [
     ["draw:word", "一笔画完！把抽到的词画出来，手一落下去就不许离开屏幕。没人猜中，认罚。", "One line only! Draw your secret word without lifting your finger off the screen. If nobody guesses it, take the penalty."],
     ["draw:who", "在座挑一个人画出来，让全桌猜是谁。只许画，不许指。没人猜中，认罚。", "Choose someone here and draw them. Everyone guesses who it is. No pointing! If nobody gets it, take the penalty."],
     ["draw:own:animal", "左边的人像什么动物？画出来让全桌猜。没人猜中，认罚。", "Which animal is the person on your left most like? Draw it and let everyone guess. If nobody gets it, take the penalty."],
-    ["draw:look", "给左边的人画一张头像，画完拿给 TA 看。TA 说不像，你认罚。", "Draw a picture of the person on your left, then show it to them. If they say it doesn't look like them, you take the penalty."],
+    ["draw:look", "给左边的人画一张头像。TA 看了说不像，你认罚。", "Draw a picture of the person on your left, then show it to them. If they say it doesn't look like them, you take the penalty."],
     ["act:dumpling", "和对面的人演一段苦情戏《最后一个饺子》，越惨越好，全程不许笑。谁先笑，谁认罚。", "Act out a sad love story with the person across from you: “The Last Dumpling.” Make it as sad as you can. The first one to laugh takes the penalty."],
     ["act:mom", "和旁边的人演一段《几点了》：你是半夜等门的妈妈，TA 是晚归的孩子。谁先笑，谁认罚。", "Act out “What Time Is It?” with the person next to you. You're the mom waiting up at night, and they come home late. The first one to laugh takes the penalty."],
     ["act:wild", "当野生动物纪录片的解说员，解说左边的人。你说什么，TA 就演什么。谁先笑，谁认罚。", "You are the voice of a wildlife film, and the person on your left is the animal. They act out whatever you say. The first one to laugh takes the penalty."],
@@ -202,7 +204,7 @@ export const GUEST_DARES: GuestCard[] = [
     ["draw:own:ex", "画一幅画，告诉大家你和前任为什么分手。全桌来猜，没人猜中，认罚。", "Draw the reason you and your ex broke up. Everyone guesses what happened. If nobody gets it, take the penalty."],
     ["draw:own:kiss", "画出你上次接吻的地方，让全桌猜是哪里。没人猜中，认罚。", "Draw the place where you had your last kiss. Everyone guesses where it was. If nobody gets it, take the penalty."],
     ["draw:word", "右边的人握着你的手一起画，但 TA 不知道你要画什么。没人猜中，你认罚。", "The person on your right holds your hand while you draw, but they don't know the secret word. If nobody guesses it, you take the penalty."],
-    ["draw:back", "把手机贴在左边的人背上画，只有 TA 能猜，全凭感觉。TA 猜不中，你认罚。", "Hold the phone against the back of the person on your left and draw on it. Only they can guess, just by the feel. If they can't, you take the penalty."],
+    ["draw:back", "把手机贴在左边的人背上画，只有 TA 能猜。猜不中，你认罚。", "Hold the phone against the back of the person on your left and draw on it. Only they can guess, just by the feel. If they can't, you take the penalty."],
     ["act:boss", "和对面的人演一段《霸总和秘书》，你是霸总，要多霸道有多霸道。谁先笑，谁认罚。", "Act out “The Boss and the Secretary” with the person across from you. You're the boss, so be as cool as you can. The first one to laugh takes the penalty."],
     ["act:train", "和旁边的人演两个在天车上偷看对方的陌生人，眼睛不许躲。谁先笑，谁认罚。", "You and the person next to you are strangers on the SkyTrain who can't stop looking at each other. Don't look away. The first one to laugh takes the penalty."],
     ["act:wedding", "和对面的人演一段《前任的婚礼》：今天 TA 结婚，你是不请自来的前任。谁先笑，谁认罚。", "Act out “My Ex's Wedding” with the person across from you. It's their big day, and you're the ex nobody invited. The first one to laugh takes the penalty."],
@@ -251,6 +253,19 @@ export const GUESTS: Record<GuestGame, { name: T; brings: T; go: T; done: T; won
   freeze: { name: { zh: "木头人蹦迪", en: "Freeze Dance" }, brings: { zh: "音乐会停三次，一停就别动", en: "The music stops three times. Don't move when it does" }, go: { zh: "放音乐", en: "Play the music" }, done: { zh: "谁动了？认罚！", en: "Who moved? Take the penalty!" } },
   crack: { name: { zh: "憋住别笑", en: "Don't Crack" }, brings: { zh: "前置摄像头当裁判，画面不上传", en: "The front camera is the judge. Nothing is uploaded" }, go: { zh: "开始憋", en: "Start" }, done: { zh: "没憋完，再来一次？", en: "Stopped early. Try again?" }, won: { zh: "憋住了，没笑！", en: "Not even a smile!" }, lost: { zh: "笑了！认罚", en: "You laughed! Take the penalty" } },
   topoff: { name: { zh: "顶住了", en: "Top It Off" }, brings: { zh: "手机歪了，水就洒出来", en: "Tilt the phone and the water spills" }, go: { zh: "顶上去", en: "Start" }, done: { zh: "没走完，再来一次？", en: "Stopped early. Try again?" }, won: { zh: "没洒光，厉害！", en: "There's still some left. Nice!" }, lost: { zh: "洒光了！认罚", en: "All spilled! Take the penalty" } },
-  draw: { name: { zh: "你画我猜", en: "Draw & Guess" }, brings: { zh: "你画，大家大声猜", en: "You draw, everyone shouts what it is" }, go: { zh: "开始画", en: "Start drawing" }, done: { zh: "没画完，再来一次？", en: "Stopped early. Try again?" }, won: { zh: "猜中了！", en: "They got it!" }, lost: { zh: "没猜中！认罚", en: "Nobody got it! Take the penalty" } },
-  act: { name: { zh: "戏精大赏", en: "Drama Queens" }, brings: { zh: "台词一句一句给你，照着演", en: "You get the lines one by one. Just act" }, go: { zh: "开演", en: "Start the show" }, done: { zh: "演完了！谁笑了？", en: "What a show! Who laughed?" } },
+  draw: { name: { zh: "你画我猜", en: "Draw & Guess" }, brings: { zh: "你画，大家大声猜", en: "You draw, everyone shouts what it is" }, go: { zh: "开始画", en: "Draw it!" }, done: { zh: "没画完，再来一次？", en: "Stopped early. Try again?" }, won: { zh: "猜中了！", en: "They got it!" }, lost: { zh: "没猜中！认罚", en: "Nobody got it! Take the penalty" } },
+  act: { name: { zh: "戏精大赏", en: "Drama Queens" }, brings: { zh: "台词一句一句给你，照着演", en: "You get the lines one by one. Just act" }, go: { zh: "开演", en: "Action!" }, done: { zh: "演完了！谁笑了？", en: "What a show! Who laughed?" } },
 };
+/** ...and a drawing that isn't for the whole table to guess: somebody's portrait, or drawn on them. */
+const ON_THEM = { brings: { zh: "只有 TA 能猜，别人不许提醒", en: "Only they may guess. No hints!" }, won: { zh: "TA 猜中了！", en: "They got it!" }, lost: { zh: "TA 没猜中！认罚", en: "They didn't get it! Take the penalty" } };
+const DRAWN: Partial<Record<DrawWhat, { brings: T; won: T; lost: T }>> = {
+  look: { brings: { zh: "给你一分钟，画得越像越好", en: "You have a minute. Make it look like them" }, won: { zh: "画得真像！", en: "It looks just like them!" }, lost: { zh: "一点也不像！认罚", en: "Nothing like them! Take the penalty" } },
+  skin: ON_THEM,
+  back: ON_THEM,
+};
+/** What a card says under its words, before it is played and after. */
+export function saysOf(g: Guest): { brings: T; done: T; won?: T; lost?: T } {
+  const { brings, done, won, lost } = GUESTS[g.game];
+  const own = g.game === "draw" ? DRAWN[g.what] : g.game === "act" ? PLAYS[g.play] : undefined;
+  return { brings: own?.brings ?? brings, done: (own && "done" in own && own.done) || done, won: (own && "won" in own && own.won) || won, lost: (own && "lost" in own && own.lost) || lost };
+}

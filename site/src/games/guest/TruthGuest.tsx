@@ -1,6 +1,6 @@
 import { RotateCcw, Smartphone } from "lucide-react";
 import { useState, type CSSProperties } from "react";
-import { DANCE_SONGS, GUESTS, PLAYS, type Guest } from "../../data/truthGuests";
+import { DANCE_SONGS, GUESTS, PLAYS, saysOf, type Guest } from "../../data/truthGuests";
 import type { Lang } from "../../i18n";
 import type { TruthShow, TruthShown } from "../../shared/protocol";
 import { Art } from "../../ui/Art";
@@ -80,7 +80,11 @@ export function TruthGuestLine({ guest, lang, kind }: { guest: Guest; lang: Lang
 /** While it plays somewhere else, what everybody else does. `by`: whose phone it is on. */
 export function watchSays({ guest, on }: TruthShow, by: string, zh: boolean, tv = false): string {
   if (guest.game === "act") return zh ? `看 ${by} 演！忍住别笑` : `Watch ${by} act. Try not to laugh`;
-  if (guest.game === "draw") return tv ? (zh ? "看电视，大声猜！" : "Watch the TV and shout it out!") : zh ? `${by} 在画，大声猜！` : `${by} is drawing. Shout it out!`;
+  if (guest.game === "draw") {
+    if (guest.what === "look") return zh ? `看看 ${by} 画得像不像！` : `See if ${by}'s picture looks like them!`;
+    if (guest.what === "skin" || guest.what === "back") return zh ? "嘘！只有被画的人能猜" : "Shh! Only the one being drawn on may guess";
+    return tv ? (zh ? "看电视，大声猜！" : "Watch the TV and shout it out!") : zh ? `${by} 在画，大声猜！` : `${by} is drawing. Shout it out!`;
+  }
   if (guest.game === "crack") return zh ? `去逗 ${by} 笑！` : `Go make ${by} laugh!`;
   if (guest.game === "topoff") return zh ? `盯着 ${by}，看水洒了没！` : `Watch ${by}. Is the water spilling?`;
   const where = on === "tv" ? (zh ? "看电视" : "Watch the TV") : zh ? `看 ${by} 的手机` : `Watch ${by}'s phone`;
@@ -90,8 +94,6 @@ export function watchSays({ guest, on }: TruthShow, by: string, zh: boolean, tv 
 
 /** Under the words: what the button brings; while it plays somewhere else, where to look; once it has been played, how it went, and the way to have it again. */
 export function GuestFoot({ guest, shown, watch, lang, onAgain, onPhone }: { guest: Guest; shown?: TruthShown; /** it's on: what to do meanwhile (watchSays) */ watch?: string; lang: Lang; onAgain?: () => void; /** nobody can see it there: onto this phone */ onPhone?: () => void }) {
-  const g = GUESTS[guest.game];
-  const done = (guest.game === "act" && PLAYS[guest.play].done) || g.done;
   if (watch)
     return (
       <div className="td-guest-foot" data-how="on">
@@ -104,9 +106,10 @@ export function GuestFoot({ guest, shown, watch, lang, onAgain, onPhone }: { gue
         )}
       </div>
     );
+  const says = saysOf(guest);
   return (
     <div className="td-guest-foot" data-how={shown}>
-      <p role={shown ? "status" : undefined}>{shown ? (g[shown] ?? done)[lang] : g.brings[lang]}</p>
+      <p role={shown ? "status" : undefined}>{(shown ? (says[shown] ?? says.done) : says.brings)[lang]}</p>
       {shown && onAgain && (
         <button type="button" className="td-swap" onClick={onAgain}>
           <RotateCcw aria-hidden="true" />

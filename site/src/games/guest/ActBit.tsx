@@ -13,6 +13,13 @@ import { Dumpling } from "../TruthDumpling";
 import { BitTop, type BitProps, type GuestPerson } from "./GuestStage";
 import { BOW_MS, byItself, lineMs, PlayStage, playOf, usePlay, useScript, useSince, whoColor, type Onstage, type PlayAt } from "./acting";
 
+const TIPS: Record<"solo" | "duo" | "faces" | "duel", T> = {
+  solo: { zh: "字亮到哪，你就念到哪。看到括号，就照着做动作！", en: "Read the words as they light up. What's in brackets, you do!" },
+  duo: { zh: "面对面站好。看到括号，就照着做动作！", en: "Stand face to face. What's in brackets, you do!" },
+  faces: { zh: "一遍比一遍夸张！", en: "Make each one bigger than the last!" },
+  duel: { zh: "同一句话，一人演一种。演完了，全桌投票！", en: "The same line, each in your own way. Then everybody votes!" },
+};
+
 /**
  * 戏精大赏 for a dare, on the phone of whoever was picked: a short piece, a line at a time, the way karaoke goes. The set is over the words,
  * with both of them on it as puppets in their costumes; the words of whoever has the line light up as they are said, what to do comes in
@@ -117,7 +124,7 @@ export default function ActBit({ guest, lang, heat, people, who, sound, seed, on
       {tx(script.roles[k].name) !== called(k) && <small>{tx(script.roles[k].name)}</small>}
     </span>
   );
-  const next = last ? (zh ? "演完了" : "That's all") : script.lines[i + 1].by === line.by ? (zh ? "下一句" : "Next line") : zh ? `轮到${spaced(called(after.by))}` : `${after.by === part ? "Your" : `${called(after.by)}'s`} turn`;
+  const next = last ? (zh ? "演完了" : "That's all") : script.lines[i + 1].by === line.by ? (zh ? "下一句" : "Next line") : zh ? `轮到${spaced(called(after.by))}` : `${after.by === part ? "Your" : after.by === 1 && !with_ ? "Their" : `${called(after.by)}'s`} turn`;
 
   return (
     <div className="tg-act" data-step={step} data-auto={auto || undefined}>
@@ -160,11 +167,7 @@ export default function ActBit({ guest, lang, heat, people, who, sound, seed, on
             </div>
           )}
           <p className="tg-act-tip">
-            {auto
-              ? zh ? "字亮到哪，你就念到哪。括号里的是动作，要做出来！" : "Read the words as they light up. What's in brackets, you do!"
-              : script.roles.length > 1
-                ? zh ? "面对面站好。括号里的是动作，要做出来！" : "Stand face to face. What's in brackets, you do!"
-                : zh ? "一遍比一遍夸张！" : "Make each one bigger than the last!"}
+            <Words text={tx(ways ? (script.roles.length > 1 ? TIPS.duel : TIPS.faces) : auto ? TIPS.solo : TIPS.duo)} />
           </p>
         </section>
       )}
@@ -177,7 +180,9 @@ export default function ActBit({ guest, lang, heat, people, who, sound, seed, on
             {line.how && (
               <p className="tg-act-how">
                 <b>{tx(line.how.name)}</b>
-                <Words text={tx(line.how.tip)} />
+                <span>
+                  <Words text={tx(line.how.tip)} />
+                </span>
               </p>
             )}
             <p className="tg-act-say" data-size={size > 40 ? "s" : size > 24 ? "m" : "l"}>
