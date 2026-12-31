@@ -6,6 +6,7 @@
 import { useState } from "preact/hooks";
 import type { OrderPage } from "../../api";
 import { ISSUE_KINDS, ISSUE_PHOTOS_MAX, ISSUE_WORDS_MAX, type Issue, type IssueKind } from "../../engine/issue";
+import { SILENT_MS } from "../../engine/reports";
 import { ApiFail } from "../api";
 import { raiseIssue, uploadIssuePhoto } from "../api-order";
 import { useHalfway } from "../halfway";
@@ -13,6 +14,7 @@ import { type Key, said, t, whenText } from "../i18n";
 import { IconCheck, Lines, money, Sheet } from "./common";
 import { PrivatePicture } from "./PrivatePicture";
 import { PhotoPicks } from "./ReviewForm";
+import { ReportDoor } from "./ReportDoor";
 import { PhotoRow } from "./Reviews";
 
 const KIND_WORDS: Record<IssueKind, Key> = { missing: "issueMissing", damaged: "issueDamaged", wrong: "issueWrong", other: "issueOther" };
@@ -66,6 +68,8 @@ export function IssuePanel({ page, code, tail, onPage }: { page: OrderPage; code
         </div>
         <IssueAnswered issue={mine} />
         {!mine.repliedAt && !mine.closed && <p class="hint">{t("issueWaitingHint")}</p>}
+        {/* (nobody at the shop has answered in two days: the site's owner may hear of it, T201) */}
+        {!mine.repliedAt && !mine.closed && page.now - mine.at > SILENT_MS && <ReportDoor about={{ order: code, tail }} name={page.shop.name} word="rpSilent" />}
       </section>
     );
   }
