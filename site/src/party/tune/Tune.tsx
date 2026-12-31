@@ -1,7 +1,7 @@
 import { ListPlus, Mic, Play } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { themeBy, themesFor } from "../../data/ourThemes";
-import { firstRec, REC, recOf, shelf, type RecordId } from "../../data/records";
+import { firstRec, REC, recOf, shelf, twinOf, type RecordId } from "../../data/records";
 import { useGameRun } from "../../games/GameRun";
 import { GameShell, usePenalty } from "../../games/GameShell";
 import { NextUp } from "../../games/NextUp";
@@ -16,7 +16,7 @@ import { seatNumber } from "../../lib/people";
 import { track as count } from "../../lib/track";
 import { useStaysLit } from "../../lib/wakeLock";
 import { differentOf, eachFor, OURS_LEAST } from "../../shared/ours";
-import { DEFAULT_POOL } from "../../shared/songs";
+import { firstMix } from "../../shared/songs";
 import { go } from "../../router";
 import { usePenaltyText, useStore } from "../../store";
 import { ToastProvider } from "../../ui/Toast";
@@ -30,6 +30,7 @@ import { Finale } from "./Finale";
 import { leaveShelf, type From } from "./flight";
 import { Gather, type GatherKept, type Put } from "./Gather";
 import { HowBody, howSays, keepHow, readHow, type How } from "./How";
+import { under, useSaid } from "./letters";
 import { looksOf } from "./looks";
 import { OurRules } from "./OurRules";
 import { Own, type OwnKept } from "./Own";
@@ -94,6 +95,7 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
   const { players, lang, family } = useStore();
   const custom = usePenaltyText().isCustom;
   const zh = lang === "zh";
+  const say = useSaid();
   const [alone, setAlone] = useState(saved?.game.alone ?? false);
   // one alone is 你, looking like the first one at the table (by name, when the table is only them and has it)
   const me = useMemo<Person>(() => {
@@ -103,15 +105,25 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
   const people = useMemo(() => (players.length > 1 && !alone ? players : [me]), [players, alone, me]);
   const [today] = useState(() => new Date());
   const many = people.length >= OURS_LEAST;
-  const recs = useMemo(() => shelf(zh, today, true, many).filter((r) => r.kind !== "own" || people.length > 1), [zh, today, people.length, many]);
 
   const [asked, setAsked] = useState<Challenge | null>(() => (saved ? null : code ? readChallenge(code) : null));
   const [phase, setPhase] = useState<"ask" | "shelf" | "gather" | "play" | "end">(saved ? (saved.gather ? "gather" : "play") : asked ? "ask" : "shelf");
   const [at, setAt] = useState<RecordId>(saved?.game.rec ?? firstRec(zh));
+  // (picked up again after the page turned to the other language: its record is still there)
+  const kept = saved?.game.rec;
+  const recs = useMemo(() => shelf(zh, today, { group: many, on: kept, reads: navigator.languages }).filter((r) => (r.kind !== "own" || people.length > 1) && (r.kind !== "ours" || many)), [zh, today, people.length, many, kept]);
   const [how, setHow] = useState<How>(readHow);
   const [singer, setSinger] = useState(saved?.game.pool.startsWith("@") ? saved.game.pool.slice(1) : "");
   const [singing, setSinging] = useState(false);
-  const [mix, setMix] = useState(DEFAULT_POOL);
+  const [mix, setMix] = useState(() => firstMix(zh));
+  // (the page turned to the other language: the record in front is that language's own)
+  const spoke = useRef(zh);
+  useEffect(() => {
+    if (spoke.current === zh) return;
+    spoke.current = zh;
+    setAt((id) => twinOf(id, zh));
+    setMix((m) => (m === firstMix(!zh) ? firstMix(zh) : m));
+  }, [zh]);
   const [daily, setDaily] = useState<DailyDone | null>(readDaily);
   // (down to two of them: nobody left to guess about, and the record goes back in its box)
   useEffect(() => {
@@ -171,7 +183,7 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
       return setDealt(true);
     }
     if (g.way === "tune") {
-      setTracks(dealTunes(g.total, g.seed));
+      setTracks(dealTunes(g.total, g.seed, zh));
       return setDealt(true);
     }
     try {
@@ -306,7 +318,8 @@ function TuneGame({ onBack, saved, code }: { onBack: () => void; saved: Kept | n
       songs: log.flatMap((r, i) => {
         const t = tracks.find((x) => x.id === r.id);
         if (!t) return [];
-        const c = t.url ? { t: t.t, a: t.by, ae: t.byEn } : tuneChoice(t.id, zh);
+        const said = say(t.id, t.t);
+        const c = t.url ? { t: said.t, a: t.by, ae: under(said, t.byEn) } : tuneChoice(t.id, zh);
         return [{ key: `${r.id}-${i}`, t: c.t, by: zh ? c.a : c.ae, art: t.art, link: t.link, got: got(r), from: r.by, saw: r.saw ? [r.saw] : [] }];
       }),
       worth: log.map((r) => ({ got: got(r) })),

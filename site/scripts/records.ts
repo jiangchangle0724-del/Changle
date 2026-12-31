@@ -30,7 +30,7 @@ for (const id of LISTS) {
   const want = new Set(ids[id] ?? []);
   const rows = SONG_ROWS.filter((r) => want.has(r[0]));
   if (rows.length !== want.size) console.warn(id, "lost", want.size - rows.length, "songs that aren't in the list");
-  out.push(`  ${id}: [${rows.map((r) => r[0]).join(",")}],`);
+  out.push(`  ${/\W/.test(id) ? `"${id}"` : id}: [${rows.map((r) => r[0]).join(",")}],`);
   fs.writeFileSync(
     path.join(DATA, "records", `${id}.ts`),
     `${head}import type { SongRow } from "../../shared/songs";\n\nconst rows: SongRow[] = [\n${rows.map((r) => `  ${JSON.stringify(r)},`).join("\n")}\n];\nexport default rows;\n`,

@@ -167,11 +167,12 @@ export function startersFor(f: Finder, lists: Record<string, readonly number[]>,
   const home = (s: Found) => (zh ? s.l === 0 || s.l === 2 : s.l === 1);
   const of = (ls: readonly string[]) => f.some(ls.flatMap((l) => lists[l] ?? []), zh);
   if (from !== "new") {
-    const all = of(from);
+    // (a page in English: that record's own English one, where there is one)
+    const all = of(zh ? from : from.map((l) => (lists[`${l}-en`] ? `${l}-en` : l)));
     const mine = mix(all.filter(home));
     if (mine.length >= 12) return mine;
     // (a page in English has few of its own on some of our records: then what everybody knows; but a carol stays a carol)
-    const more = zh || from.some((l) => APART.includes(l)) ? all.filter((s) => !home(s)) : of(["en"]).filter((s) => !mine.some((x) => x.id === s.id));
+    const more = zh || from.some((l) => APART.includes(l)) ? all.filter((s) => !home(s)) : of(["hits-en"]).filter((s) => !mine.some((x) => x.id === s.id));
     return [...mine, ...mix(more)];
   }
   const apart = new Set(APART.flatMap((l) => lists[l] ?? []));
@@ -185,7 +186,7 @@ export function startersFor(f: Finder, lists: Record<string, readonly number[]>,
   const rank = (s: Found) => (s.known ? 0 : s.l === 2 ? 2 : 1);
   const first = [0, 1].flatMap((k) => fresh.filter((s) => rank(s) === k));
   const seen = new Set(first.map((s) => s.id));
-  const rest = mix(of(zh ? ["hits", "ktv"] : ["en"])).filter((s) => home(s) && !seen.has(s.id));
+  const rest = mix(of(zh ? ["hits", "ktv"] : ["hits-en", "en"])).filter((s) => home(s) && !seen.has(s.id));
   return [...first, ...rest, ...fresh.filter((s) => rank(s) === 2)];
 }
 

@@ -37,7 +37,7 @@ export function SingerSheet({ open, onClose, current, onPick }: { open: boolean;
         </label>
         {!find && (
           <div className="tn-singer-langs" role="group" aria-label={zh ? "语言" : "Language"}>
-            {ORDER.map((l) => (
+            {(zh ? ORDER : [1, ...ORDER.filter((l) => l !== 1)]).map((l) => (
               <Pill key={l} kind="toggle" selected={tab === l} onToggle={() => setTab(l)}>
                 {zh ? LANGS[l].zh : LANGS[l].en}
               </Pill>

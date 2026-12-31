@@ -9,6 +9,7 @@ import { artUrl } from "../../shared/songs";
 import { useStore } from "../../store";
 import "../../ui/base.css";
 import { askApple, fold, loadFinder, startersFor, type Finder, type Found } from "./find";
+import { under, useSaid } from "./letters";
 import "./gather.css";
 import { wholeOf } from "./whole";
 
@@ -244,15 +245,16 @@ export function Picker({ ask, theme, taken = [], onPut, Act, other }: Props) {
 }
 
 function Row({ f, i, zh, taken, onPick }: { f: Found; i: number; zh: boolean; taken: boolean; onPick: () => void }) {
+  const said = useSaid()(f.id, f.t);
   const art = f.row ? artUrl(f.row[7], 100) : "";
   return (
     <li style={{ ["--i" as string]: Math.min(i, 8) } as CSSProperties}>
       <button type="button" className="pk-row" disabled={taken} onClick={onPick}>
         {art ? <img className="pk-art" src={art} alt="" loading="lazy" /> : <span className="pk-art pk-wax" style={{ ["--c" as string]: LABEL[f.l] ?? LABEL[7] } as CSSProperties} aria-hidden="true" />}
         <span className="pk-words">
-          <strong>{f.t}</strong>
+          <strong>{said.t}</strong>
           <small>
-            {zh ? f.a : f.ae}
+            {under(said, zh ? f.a : f.ae)}
             {f.y && !f.row ? <span className="tabular"> · {f.y}</span> : null}
           </small>
         </span>
@@ -266,6 +268,7 @@ function Row({ f, i, zh, taken, onPick }: { f: Found; i: number; zh: boolean; ta
 
 /** The one they've chosen, in its cover, before it goes in. */
 export function Chosen({ f, zh }: { f: Found; zh: boolean }) {
+  const said = useSaid()(f.id, f.t);
   const [art, setArt] = useState(f.row ? artUrl(f.row[7], 600) : "");
   const [bad, setBad] = useState(false);
   useEffect(() => {
@@ -286,8 +289,8 @@ export function Chosen({ f, zh }: { f: Found; zh: boolean }) {
         </span>
         <span className="pk-cover">{art && !bad ? <img src={art} alt="" draggable={false} onError={() => setBad(true)} /> : <img className="is-toy" src={sleeveArt(REC.ours)} alt="" draggable={false} />}</span>
       </span>
-      <strong>{f.t}</strong>
-      <small>{zh ? f.a : f.ae}</small>
+      <strong>{said.t}</strong>
+      <small>{under(said, zh ? f.a : f.ae)}</small>
     </div>
   );
 }

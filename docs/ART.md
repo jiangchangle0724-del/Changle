@@ -42,6 +42,7 @@
   （一张唱片，反光不转，网页只转中间的标签）、`arm`（唱臂，从转轴垂下来，网页来摆）。`python deck.py`，小样加 `--draft`。
 - `record/` 和 `label/`：猜歌名每张唱片的玩具，封套上一张大的（480）、唱片标签上一张小的（200），`site/scripts/art/records.py`：
   `python records.py ktv`，不写名字就全部。加一张唱片：在那里画一个，再到 `site/src/data/records.ts` 登记。
+  `both`（中外都会）是首页的 `duet` 缩小往下放的，免得盖住封套上的字。一张唱片的英文版（`hits-en`）用中文版的那个玩具（`art`）。
   它卡片上的三张图和分享图（`public/og/name-that-tune.png`）：先 `tune_shots.py` 拍游戏，再 `how_tune.py` 把画面、封套和人放进 3D 里画。
 - `awards/`：最佳称号「颁奖夜」的舞台（`site/scripts/art/awards.py`，网页里用 `site/src/party/superlatives/art.ts`）：剧场竖的横的两张
   `stage-tall` `stage-wide`，幕布 `drape`，灯牌 `sign` 和轮流亮的两层灯泡 `sign-0` `sign-1`，信封分四层 `env-back` `env-front`

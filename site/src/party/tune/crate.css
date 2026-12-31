@@ -198,6 +198,9 @@
 .sl.is-small .sl-name {
   font-size: var(--text-sm);
 }
+.sl.is-small .sl-name.is-wide {
+  font-size: var(--text-xs);
+}
 .sl.is-small .sl-name small {
   display: none;
 }

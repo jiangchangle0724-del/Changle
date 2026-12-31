@@ -1,6 +1,141 @@
 // Made by scripts/find_index.py from songs.ts: every song by its singer, to be found by typing (party/tune/find.ts).
 // ">singer<tab>in English", then a line a song: its id (base 36), a letter (language + 8 on a record + 16 on a chart), the year after 1900 (base 36), the title.
-export const FIND = `>Taylor Swift
+export const FIND = `>周杰伦	Jay Chou
+m3nskv o3a等你下课
+ii2v3p o38告白气球
+8v9nr8 o32烟花易冷
+quvyyz o30给我一首歌的时间
+quvzfr o30说好的幸福呢
+quvzfw o30稻香
+8v4zxj o2z青花瓷
+8vagct o2y退后
+8v4joq o2x夜曲
+8v4jos o2x发如雪
+8v4jov o2x枫
+8v4jrr o2x珊瑚海
+sgwqie o2x一路向北
+8v6t4r o2w七里香
+8v6t4v o2w搁浅
+8v0l0i o2v晴天
+8v7tb3 o2u半岛铁盒
+8uyr4l o2t爱在西元前
+8uyr4n o2t简单爱
+sh5u2w 83f圣诞星
+8v4zxh 82z牛仔很忙
+8v4zxi 82z彩虹
+8v4zxl 82z蒲公英的约定
+qux1zs 82z不能说的秘密
+8vagcq 82y听妈妈的话
+8vagcr 82y千里之外
+8vagcy 82y菊花台
+8v6t4y 82w园游会
+8v0l0g 82v以父之名
+8v0l0k 82v东风破
+8v7tbc 82u回到过去
+8uyr4p 82t开不了口
+8uyr4u 82t双截棍
+8uyr4v 82t安静
+8uzv2d 82s可爱女人
+8uzv2f 82s星晴
+8uzv2l 82s龙卷风
+33zh173 g3i那天下雨了
+mw5hdw g3a不爱我就拉倒
+ii2v3l g38不该
+fm833a g36手写的从前
+fm833f g36听见下雨的声音
+9pxdw5 g34明明就
+9pxdwa g34红尘客栈
+8v9nrd g32我落泪 . 情绪零碎
+quvzfp g30花海
+quvzfs g30兰亭序
+8v4zxn g2z我不配
+8v0l0l g2v你听得到
+8v7tb4 g2u暗号
+8uzv2m g2s反方向的钟
+fm8334 036算什么男人
+8v4zxq 02z最长的电影
+8v6t4s 02w借口
+8uzv2i 02s黑色幽默
+>陈奕迅	Eason Chan
+mxm3tx q35任我行
+nvjvqu q31陀飞轮
+nvc1vr o2z淘汰
+nvc1w3 o2z好久不见
+nv2n2c q2y最佳损友
+nvc1w1 o2y爱情转移
+sg3j0j q2y富士山下
+nvcjn6 q2x葡萄成熟时
+8z8pdb o2v十年
+b1nvsh q2u单车
+b1nvs9 q2s明年今日
+b1nvsi q2s人来人往
+qerxuj 83d孤勇者
+nvzf21 837陪你度过漫长岁月
+oq0ijm 835稳稳的幸福
+nvc1vx 82z红玫瑰
+nv2n42 a2y落花流水
+nvcjhd a2x夕阳无限好
+nvcjl0 a2x浮夸
+8z8g67 a2v岁月如歌
+8z8pdg 82v圣诞结
+aruyov 82u你的背包
+b1nvsf 82uLonely Christmas
+8z21w5 a2s防不胜防
+8z8g65 a2sK歌之王
+erdor6 a2r幸福摩天轮
+nj0v17 i37无条件
+nvlahf g33孤独患者
+onlhs5 i31沙龙
+b1nvsa i2v十面埋伏
+erimoe i2q我的快乐时代
+pgcqbt 23c是但求其爱
+mkw9b2 03a我们
+n4ezdr 23a渐渐
+ntvoqx 039谁来剪月光
+nwhlqo 038让我留在你身边
+nwhuqd 238四季
+nj1ad7 036你给我听好
+nvjr2m 233苦瓜
+nvlauv 033内疚
+nvjvn4 231无人之境
+nvjvqk 231一丝不挂
+nvl3e0 231七百年后
+nvbx36 22y不如不见
+nvbx4h 22y粤语残片
+8z8pdh 02t不如这样
+aruyoz 02tK歌之王
+s0vkny 02r婚礼的祝福
+erimog 22q天下无双
+erimoh 22q黄金时代
+erietx 22p与我常在
+erieu1 22p抱拥这分钟
+>邓丽君	Teresa Teng
+nvabyo 82e我只在乎你
+nusne2 82b独上西楼
+nusne7 82b但愿人长久
+nvbcam a2b漫步人生路
+nvcyho 829恰似你的温柔
+nvcaou 828你怎么说
+nvsj5a 828原乡人
+u04tqg 828在水一方
+nupb9g 827小城故事
+nuvbfz 827北国之春
+nvai80 827甜蜜蜜
+nvqusq 826何日君再来
+nvquxq 826夜来香
+u04tmp 826又见炊烟
+nfq213 825月亮代表我的心
+jaa9c0 822海韵
+e46mg7 821美酒加咖啡
+kbp7zi 821千言万语
+lhrftf 820南海姑娘
+m2lg78 81y路边的野花不要采
+9v8n2v 800贺新年
+mecnhx 800恭喜恭喜
+nvsrn2 02d偿还
+nfq21l 028雨夜花
+u04srp 028望春风
+>Taylor Swift
 up6zgz p3hThe Fate of Ophelia
 oa1kxn p3bCruel Summer
 st6cdr 93gFortnight
@@ -15,8 +150,10 @@ ntw9cs 936Bad Blood
 ntw96s 935Style
 ntw9cg 935Shake It Off
 ntw8tx 934I Knew You Were Trouble
+ntw8zt 934All Too Well
 ntw8zu 93422
 ntw8zw 934We Are Never Ever Getting Back Together
+ntvxgm 932Enchanted
 o0zthu 930Love Story
 o0ztib 930You Belong With Me
 341z2fn h3iI Knew It, I Knew You
@@ -28,29 +165,157 @@ oa1lcg 13bYou Need To Calm Down
 ntw9d0 136Wildest Dreams
 ntvxd5 132Back to December
 ntvsd6 12yOur Song
->周杰伦
-8v9nr8 o32烟花易冷
-8vagct o2y退后
-8uyr4l o2t爱在西元前
-sh5u2w 83f圣诞星
-8v4zxh 82z牛仔很忙
-8v4zxl 82z蒲公英的约定
-qux1zs 82z不能说的秘密
-8vagcr 82y千里之外
-8vagcy 82y菊花台
-8v6t4y 82w园游会
-8v0l0g 82v以父之名
-8v0l0k 82v东风破
-8v7tbc 82u回到过去
-8uyr4u 82t双截棍
-8uzv2l 82s龙卷风
-33zh173 g3i那天下雨了
-fm833a g36手写的从前
-9pxdwa g34红尘客栈
-8v9nrd g32我落泪 . 情绪零碎
-8v0l0l g2v你听得到
-8v7tb4 g2u暗号
-8uzv2m g2s反方向的钟
+>张学友	Jacky Cheung
+nvc1v9 a2q头发乱了
+nvqqcn a2p爱是永恒
+ntvr6v 82m一千个伤心的理由
+nvli6t a2m饿狼传说
+nvb69t a2l等你等到我心痛
+nvdr6z 82l吻别
+nvdr74 82l情网
+nvdrcb 82l一路上有你
+nvq8so 82l祝福
+nvc461 a2k还是觉得你最好
+nvmipj a2k分手总要在雨天
+nvmj3h a2k相思风雨中
+nvsfhg a2j每天爱你多一些
+ntuyvt a2i李香兰
+nvb8rs a2e遥远的她
+ntuzk4 a00太阳星辰
+rnkmzi 03f又十年
+nvb3cu 036用余生去爱
+nvdp6e 22v讲妳知
+nuy4vg 02u咖啡
+nurbtu 02t如果这都不算爱
+nuvngk 02r心如刀割
+nvr1nx 22r我应该
+nvr1o1 22r寂寞的男人
+nv0bdf 02q离人
+nvnqv2 02p想和你去吹吹风
+nvqqcy 22p怎么舍得你
+nvqqd7 22p原来只要共你活一天
+nv6bp2 22n离开以后
+nvbibb 02n人在雨中
+nvrc5o 02n忘记你我做不到
+nvrc5q 02n情书
+o9u5h3 22n你的名字 我的姓氏
+342m6h4 22n这么近
+ntvrdx 02l回头太难
+nvb68l 22l祗想一生跟你走
+nvdrcq 02l秋意浓
+nvmipw 22k真情流露
+nvcffc 22j壮志骄阳
+nvbj6b 22h夕阳醉了
+nvbcrh 02e月半弯
+nvcdhn 02e蓝雨
+nvn9jz 22d情已逝
+>刘德华	Andy Lau
+esmxp3 82x恭喜发财
+erek32 a2r木鱼与金鱼
+exrzri 82r笨小孩
+erhe98 82p冰雨
+erkpuv 82p中国人
+erlw1s 82n真永远
+erlw1w 82n今天
+erazby 82m忘情水
+erfdm4 82m天意
+erfr2i a2k独自去偷欢
+nvrckm a2k谢谢你的爱
+nusdnr 82j来生缘
+nvb9n7 a2j爱不完
+nvrck8 a2j一起走过的日子
+nvc8gj a2i可不可以
+ericcd a00常言道
+erej92 22y情义两心坚
+erhilj 02u练习
+erjiz1 22u如果有一天
+mivu13 22u无间道
+erf3mj 02s男人哭吧不是罪
+mivu18 22q你是我的女人
+opq5kl 02o相思成灾
+opq5ky 02o如果天有情
+erazc0 02m缠绵
+nuvy3m 02j我和我追逐的梦
+nvct12 02i如果妳是我的传说
+nvrcai 22i缘尽
+bzmfkd 22f情感的禁区
+>王菲	Faye Wong
+nur5rn q2p约定
+nvc1xe q2m暧昧
+o7bx05 q2m爱与痛的边缘
+qbcitn 83d如愿
+fzm04u 836匆匆那年
+33vaf9a 832传奇
+nvjr8h 831因为爱情
+fzf7vb a2s给自己的情书
+fyzubz 82q红豆
+fyzrn1 82p人间
+nur5rk a2p暗涌
+nvnk3o 82n我愿意
+o7bx0f a2m梦中人
+o7bx6p a2l冷战
+o7bx6w a2k容易受伤的女人
+tmv594 03h世界赠予我的
+qc3wha 23d湾
+j5gu14 038你在终点等我
+fzf3fr 02v将爱
+fzf3fx 02v旋木
+fzezn7 02t流年
+fzeznh 22t迷魂记
+fzf7v9 02s笑忘书
+fzf28f 02r当时的月亮
+fzf28g 02r催眠
+fzf28i 02r百年孤寂
+fzf28o 22r守望麦田
+fyzuc2 22q偿还
+fyzuc3 22q情诫
+fyzrmj 02p你快乐
+fyzrmk 02p闷
+fyzrn2 02p我也不想这样
+nvnk3s 02n但愿人长久
+nvs2xw 22n一人分饰两角
+nvcaej 02m天空
+nvcael 02m棋子
+nvcaen 02m天使
+nvcaev 02m矜持
+o7bx0g 22m天与地
+nvdmdc 22l执迷不悔
+o7bx0i 22l如风
+o7bx6s 22l季候风
+om1dnh 02l执迷不悔
+o7bx7j 22i多得他
+o7bx7v 22i静夜的单簧管
+o7bx85 22h无奈那天
+>林俊杰	JJ Lin
+uy6lz1 o37不为谁而作的歌
+tkj7kg o36可惜没如果
+s12hyq o35修炼爱情
+hpy41d o32她说
+hpyccu o31背对背拥抱
+hq3ee4 o2w江南
+riiuov 833那些你很冒险的梦
+hq3d82 830不潮不用花钱
+hq3d83 830小酒窝
+hqv6ts 830醉赤壁
+hq8puu 82z西界
+hpy8ql 82y曹操
+hqv60a 82x一千年以后
+hq3ee3 82w豆浆油条
+hq3ee9 82w美人鱼
+pbpkgt g3c交换余生
+uy6lz5 g37关键词
+tkj7kd g36手心的蔷薇
+v07ih5 03i我对缘分小心翼翼
+rhk16l 03d裹着心的光
+riqnra 03b将故事写成我们
+riqoiw 03b对的时间点
+lqe6la 039伟大的渺小
+lqe6lf 039黑夜问白天
+tkj7kb 036浪漫血液
+s12hyn 035因你而在
+hpy41g 032当你
+hq3d8a 030我还想她
+hpy41e 02y爱笑的眼睛
 >Sơn Tùng M-TP
 sxvsnw t3gĐừng Làm Trái Tim Anh Đau
 sx0y1b d3gChúng Ta Của Tương Lai
@@ -93,58 +358,6 @@ u3qksu 33hTAKEDOWN
 u3qkt5 33gStrategy
 r1tskh 33eTalk that Talk
 p28dvi 33cMORE & MORE
->邓丽君
-nvbcam a2b漫步人生路
-nvsj5a 828原乡人
-u04tqg 828在水一方
-nupb9g 827小城故事
-nuvbfz 827北国之春
-nvqusq 826何日君再来
-nvquxq 826夜来香
-u04tmp 826又见炊烟
-jaa9c0 822海韵
-e46mg7 821美酒加咖啡
-kbp7zi 821千言万语
-lhrftf 820南海姑娘
-m2lg78 81y路边的野花不要采
-9v8n2v 800贺新年
-mecnhx 800恭喜恭喜
->陈奕迅	陳奕迅
-mxm3tx q35任我行
-nvjvqu q31陀飞轮
-nv2n2c q2y最佳损友
-sg3j0j q2y富士山下
-nvcjn6 q2x葡萄成熟时
-b1nvsh q2u单车
-b1nvs9 q2s明年今日
-b1nvsi q2s人来人往
-nv2n42 a2y落花流水
-nvcjhd a2x夕阳无限好
-nvcjl0 a2x浮夸
-aruyov 82u你的背包
-8z8g65 a2sK歌之王
-erdor6 a2r幸福摩天轮
-nj0v17 i37无条件
-nvlahf g33孤独患者
-onlhs5 i31沙龙
-b1nvsa i2v十面埋伏
-erimoe i2q我的快乐时代
-pgcqbt 23c是但求其爱
-n4ezdr 23a渐渐
-ntvoqx 039谁来剪月光
-nwhuqd 238四季
-nj1ad7 036你给我听好
-nvjr2m 233苦瓜
-nvlauv 033内疚
-nvjvn4 231无人之境
-nvjvqk 231一丝不挂
-nvl3e0 231七百年后
-nvbx36 22y不如不见
-nvbx4h 22y粤语残片
-erimog 22q天下无双
-erimoh 22q黄金时代
-erietx 22p与我常在
-erieu1 22p抱拥这分钟
 >Beyond
 3c0gsf a2l海阔天空
 8xemeu a2l情人
@@ -166,30 +379,30 @@ nvayi9 22h真的爱妳
 nttf5d 22g喜欢妳
 nttfy7 22g旧日的足迹
 nttf5l 22e午夜怨曲
->周杰伦	周杰倫
-m3nskv o3a等你下课
-ii2v3p o38告白气球
-8v4zxj o2z青花瓷
-8v4jos o2x发如雪
-8v4jov o2x枫
-sgwqie o2x一路向北
-8v7tb3 o2u半岛铁盒
-8uyr4n o2t简单爱
-8v4zxi 82z彩虹
-8vagcq 82y听妈妈的话
-8uyr4p 82t开不了口
-8uzv2d 82s可爱女人
-8uzv2f 82s星晴
-mw5hdw g3a不爱我就拉倒
-ii2v3l g38不该
-9pxdw5 g34明明就
-quvzfp g30花海
-quvzfs g30兰亭序
-8v4zxn g2z我不配
-fm8334 036算什么男人
-8v4zxq 02z最长的电影
-8v6t4s 02w借口
-8uzv2i 02s黑色幽默
+>张国荣	Leslie Cheung
+nv2r7n 82s我
+nv4b61 a2r春夏秋冬
+2naq0u a2n今生今世
+nv572y a2n追
+nvdrr8 a2h风再起时
+nvax9r a2g奔向未来日子
+nvaj0o a2f共同渡过
+ercfl9 a2e当年情
+ercflb a2e有谁共鸣
+nuvt1b a2e倩女幽魂
+nvair4 a2e无心睡眠
+erl5yt a2cMonica
+erha6c a2b风继续吹
+nv2qnd 22v玻璃之情
+nuyb5o 22s大热
+nv2r7i 22r左右手
+pbdkj6 22r春夏秋冬 A Balloon's Journey
+ab19g2 22q这些年来
+ab19g5 22q最冷一天
+tp1kj9 22o有心人
+tp1kjs 22o怪你过份美丽
+nv2qdi 22n今生今世
+nv572v 22h寂寞夜晚
 >BLACKPINK
 u6d2fg b3hJUMP
 r3x74i b3ePink Venom
@@ -233,7 +446,79 @@ apypsb 030沿海公路的出口
 apyt11 02z安静了
 9486dd 02x月桂女神
 948pc2 02w我爱你
->米津玄師
+>五月天	Mayday
+j5wc0s 838后来的我们
+j5wc0u 838派对动物
+hvry7j 833OAOA
+hvs7j4 833干杯
+hvtr4i 830突然好想你
+hvtr4k 830你不是真正的快乐
+hw1euq 82z离开地球表面
+hw1eut 82x知足
+jyqyw4 82x恋爱ing
+31i1dr 82w倔强
+hu4m12 82v拥抱
+2hd44y 82s温柔
+tkcn0f 03g任性
+pknd7b 03c因为你 所以我
+oeplao 03b玫瑰少年
+j5wc0n 038如果我们不曾相遇
+j5wc0p 038好好
+hvk182 036将军令
+hvkeka 035伤心的人别听慢歌
+jyqys9 035入阵曲
+hvs7iz 033我不愿让你一个人
+2oj0dq 02r志明与春娇
+>梁静茹	Fish Leong
+q290xm o34爱久见人心
+i4b5pi o31情歌
+i54v3n o2z会呼吸的痛
+rzjo5t o2s勇气
+i4b5mw 831没有如果
+i54v3j 82z崇拜
+i42wl7 82y暖暖
+i42wlc 82y小手拉大手
+2i3pg1 82x丝路
+2i3pio 82x可惜不是你
+98hzcn 82w宁夏
+2zvvp9 82v分手快乐
+o6obho g3b慢冷
+o6obhm 03b我好吗
+q290xo 034偶阵雨
+98hzcp 02w燕尾蝶
+98hzcq 02w接受
+2zvrk1 02v听不到
+2zvv42 02t无条件为你
+2zvxty 02s如果有一天
+>Rihanna
+ntvegr p32S&M
+ntveh5 p32Only Girl
+nu0xzf p30Disturbia
+nu0xvr p2zDon't Stop The Music
+ntw0sf 938Work
+nfr10h 934Stay
+nvwtfm 934Diamonds
+ntsgpt 933We Found Love
+nu0xvp 92zUmbrella
+nturul 92ySOS
+ntuscc 92xPon de Replay
+rbf0mw 13eLift Me Up
+ntw7t5 138Desperado
+ntw7vf 138Same Ol’ Mistakes
+ntw7vi 138Never Ending
+ntw7vs 138Close to You
+ntw1ao 135Dancing In the Dark
+nv5tra 133Where Have You Been
+ntvegy 132Cheers
+ntvemj 132Skin
+ntstob 131Rude Boy
+nu0xzo 130Take a Bow
+nu0xvs 12zBreakin' Dishes
+nu0xz6 12zShut Up and Drive
+nu0xz7 12zHate That I Love You
+nu0xzc 12zRehab
+nturuy 12yUnfaithful
+>米津玄師	Kenshi Yonezu
 ue3ee9 c3hIRIS OUT
 s1k0y7 c3f地球儀
 r9c6yc c3eKICK BACK
@@ -249,6 +534,21 @@ ntt6ba c36アイネクライネ
 347tzcc 43i夜鷹
 sq8tug 43gさよーならまたいつか!- Sayonara
 ntt6f9 436メランコリーキッチン
+>The Beatles
+nu15tu 91yLet It Be
+nu15la 91xCome Together
+nu15pi 91xSomething
+nu15pp 91xHere Comes the Sun
+nu0hjx 91wHey Jude
+nu0ht9 91wOb-La-Di, Ob-La-Da
+nu15o3 91vAll You Need Is Love
+nu15o8 91tHelp!
+nu15vp 91tYesterday
+nu164w 91rTwist and Shout
+oa0udt 91rI Want to Hold Your Hand
+nu0hk6 11xDon't Let Me Down
+nu0hze 11wBlackbird
+nu15wd 11tIn My Life
 >IU
 sk57ma b3gLove wins all
 pndbmy b3dCelebrity
@@ -288,6 +588,29 @@ qej8ee 338BTS Cypher 4
 qfsvll 338Save ME
 qfsvev 337I NEED U
 qfsvl6 337Silver Spoon
+>王力宏	Leehom Wang
+p9thak o32你不知道的事
+ird543 o2x大城小爱
+q8x9l3 833依然爱你
+rysyj6 82z改变自己
+rysyj7 82z落叶归根
+ird4yy 82x花田错
+ird53z 82x盖世英雄
+ird540 82xKiss Goodbye
+ircy4n 82w心中的日月
+5623ut 82t唯一
+ircy4v g2w爱错
+ft0eu4 037你的爱
+ft0eu6 037就是现在
+p9thao 032需要人陪
+nyb8vm 030心跳
+nyb8wr 030另一个天堂
+rysyja 02z我们的歌
+ird545 02x第一个清晨
+ircy4s 02w一首简单的歌
+iqu1wy 02v你不在
+7rs77p 02t爱的就是你
+956eqm 02p在每一秒里都想见到妳
 >Katy Perry
 ojwc4k 93aCozy Little Christmas
 nttqz5 935Roar
@@ -390,47 +713,35 @@ nj0ayv 127Chiquitita
 4ghw4d 92aBeat It
 v5jqkg 92aBillie Jean
 32u6tw 927Don't Stop 'Til You Get Enough
->刘德华
-esmxp3 82x恭喜发财
-erek32 a2r木鱼与金鱼
-exrzri 82r笨小孩
-erhe98 82p冰雨
-erkpuv 82p中国人
-erlw1s 82n真永远
-erlw1w 82n今天
-erfr2i a2k独自去偷欢
-nusdnr 82j来生缘
-ericcd a00常言道
->张学友	張學友
-nvc1v9 a2q头发乱了
-nvqqcn a2p爱是永恒
-nvli6t a2m饿狼传说
-nvb69t a2l等你等到我心痛
-nvc461 a2k还是觉得你最好
-nvmipj a2k分手总要在雨天
-nvsfhg a2j每天爱你多一些
-ntuyvt a2i李香兰
-nvb8rs a2e遥远的她
-rnkmzi 03f又十年
-nvb3cu 036用余生去爱
-nvdp6e 22v讲妳知
-nurbtu 02t如果这都不算爱
-nvr1nx 22r我应该
-nvr1o1 22r寂寞的男人
-nv0bdf 02q离人
-nvnqv2 02p想和你去吹吹风
-nvqqcy 22p怎么舍得你
-nvqqd7 22p原来只要共你活一天
-nv6bp2 22n离开以后
-o9u5h3 22n你的名字 我的姓氏
-342m6h4 22n这么近
-ntvrdx 02l回头太难
-nvb68l 22l祗想一生跟你走
-nvmipw 22k真情流露
-nvcffc 22j壮志骄阳
-nvbj6b 22h夕阳醉了
-nvcdhn 02e蓝雨
-nvn9jz 22d情已逝
+>蔡依林	Jolin Tsai
+sj5l1w 82z特务J
+sj5l29 82z日不落
+sj5k2p 82y舞娘
+sj5k2q 82y马德里不思议
+sj5k2r 82y假装
+5m2tyr 82w倒带
+5atb5j 82v说爱你
+5atb5t 82v看我72变
+5atb6f 82v布拉格广场
+sc1ir6 03fSomeday, Somewhere
+nx2qjp 03a玫瑰少年
+nx2qjv 03a怪美的
+nx2qkc 03a你也有今天
+nx2qms 03a甜秘密
+nx2qo2 03a脑公
+nx2qoa 03a消极掰
+rz71ko 03a玫瑰少年
+fj48n5 036Play我呸
+fzo64m 036第三人称
+98duy8 034大艺术家
+5hvwvv 031花蝴蝶
+5hvwx6 031妥协
+6hd6br 02x天空
+6hd6bt 02x睁一只眼闭一只眼
+5m2txl 02w爱情36计
+5atbdt 02v骑士精神
+uk0b7s 02t你怎么连话都说不清楚
+uk0alh 02r我知道你很难过
 >Ariana Grande
 pxk478 p38Into You
 sjsg81 93gyes, and?
@@ -459,34 +770,30 @@ ntuh1y 136Best Mistake
 ntunbq 135Honeymoon Avenue
 ntunbt 135Right There
 ntunmx 135The Way
->Rihanna
-ntvegr p32S&M
-ntveh5 p32Only Girl
-nu0xzf p30Disturbia
-nu0xvr p2zDon't Stop The Music
-ntw0sf 938Work
-nfr10h 934Stay
-nvwtfm 934Diamonds
-ntsgpt 933We Found Love
-nu0xvp 92zUmbrella
-rbf0mw 13eLift Me Up
-ntw7t5 138Desperado
-ntw7vf 138Same Ol’ Mistakes
-ntw7vi 138Never Ending
-ntw7vs 138Close to You
-ntw1ao 135Dancing In the Dark
-nv5tra 133Where Have You Been
-ntvegy 132Cheers
-ntvemj 132Skin
-ntstob 131Rude Boy
-nu0xzo 130Take a Bow
-nu0xvs 12zBreakin' Dishes
-nu0xz6 12zShut Up and Drive
-nu0xz7 12zHate That I Love You
-nu0xzc 12zRehab
-nturul 12ySOS
-nturuy 12yUnfaithful
-ntuscc 12xPon de Replay
+>谭咏麟	Alan Tam
+nvatz9 a2j一生中最爱
+nvb9zd a2j讲不出再见
+o7cm32 a2g水中花
+nvc1dl a2d朋友
+nveowo a2c爱的根源
+o7clj7 a2c爱在深秋
+nv3ge0 a2b雾之恋
+o7clj1 a2b幻影
+nvnlbi a00难舍难分
+o7cekt 22m一首歌一个故事
+o7cltg 22m情凭谁来定错对
+nvcfrc 22h情义俩心知
+nvatyu 22f知心当玩偶
+o7cm9w 22f无边的思忆
+nvc0v6 22d暴风女神Lorelei
+nv3g6c 22c爱的替身
+nvblzg 22c情
+o7clp1 22c谁可改变
+nvbket 22b爱的逃兵
+nv94a6 229忘不了您
+nvattp 229雨丝! 情愁
+nvatsw 228小风波
+nvdoex 227相识非偶然
 >Justin Bieber
 pqi4j9 93dPeaches
 q1p1rs 93dSTAY
@@ -559,7 +866,7 @@ j7j29t 138Finesse
 345a3jd 126Fat Bottomed Girls
 3458vxx 623波西米亚狂想曲 · Bohemian Rhapsody
 345a3jc 122Killer Queen
->宇多田ヒカル
+>宇多田ヒカル	Hikaru Utada
 ntsk4e s2rFirst Love
 pimuwp c3dOne Last Kiss
 pfry0d c3a初恋
@@ -573,67 +880,111 @@ qc3cdi 43d君に夢中
 pfry0c 439あなた
 nmng6b 438道
 ny6p66 42tCan You Keep A Secret?
->The Beatles
-nu15tu 91yLet It Be
-nu15la 91xCome Together
-nu15pp 91xHere Comes the Sun
-nu0hjx 91wHey Jude
-nu0ht9 91wOb-La-Di, Ob-La-Da
-nu15o8 91tHelp!
-nu15vp 91tYesterday
-nu164w 91rTwist and Shout
-oa0udt 91rI Want to Hold Your Hand
-nu0hk6 11xDon't Let Me Down
-nu0hze 11wBlackbird
-nu15wd 11tIn My Life
->周杰伦	Jay Chou
-quvyyz o30给我一首歌的时间
-quvzfr o30说好的幸福呢
-quvzfw o30稻香
-8v4joq o2x夜曲
-8v4jrr o2x珊瑚海
-8v6t4r o2w七里香
-8v6t4v o2w搁浅
-8v0l0i o2v晴天
-8uyr4v 82t安静
-fm833f g36听见下雨的声音
->王菲
-nur5rn q2p约定
-o7bx05 q2m爱与痛的边缘
-33vaf9a 832传奇
-fzf7vb a2s给自己的情书
-nur5rk a2p暗涌
-o7bx0f a2m梦中人
-o7bx6p a2l冷战
-o7bx6w a2k容易受伤的女人
-qc3wha 23d湾
-j5gu14 038你在终点等我
-fzf3fr 02v将爱
-fzf3fx 02v旋木
-fzezn7 02t流年
-fzeznh 22t迷魂记
-fzf7v9 02s笑忘书
-fzf28f 02r当时的月亮
-fzf28g 02r催眠
-fzf28i 02r百年孤寂
-fzf28o 22r守望麦田
-fyzuc2 22q偿还
-fyzuc3 22q情诫
-fyzrmj 02p你快乐
-fyzrmk 02p闷
-fyzrn2 02p我也不想这样
-nvs2xw 22n一人分饰两角
-nvcaej 02m天空
-nvcael 02m棋子
-nvcaev 02m矜持
-o7bx0g 22m天与地
-nvdmdc 22l执迷不悔
-o7bx0i 22l如风
-o7bx6s 22l季候风
-om1dnh 02l执迷不悔
-o7bx7j 22i多得他
-o7bx7v 22i静夜的单簧管
-o7bx85 22h无奈那天
+>邓紫棋	G.E.M.
+sea03a o3f唯一
+ols1wc 83b句号
+niyvam 83a倒数
+jojcgo 838光年之外
+g0rrev 837多远都要在一起
+hf9a8f 837来自天堂的魔鬼
+f16fdn a36喜欢你
+3424gok 834泡沫
+34pj30j g3i自由的你
+r4s55v 03e让世界暂停一分钟
+r5b3du 03e天空没有极限
+po023n 03d平行世界
+qeytkb 03d两个你
+pdms85 03c孤独
+ongnle 03b摩天动物园
+onzjev 03b透明
+onzjew 03b很久以后
+onzjj6 03b差不多姑娘
+onzjj8 03b别勉强
+onzjjb 03b依然睡公主
+niyvap 03a另一个童话
+nskv9u 03a那一夜
+nwjyf6 03a岩石里的花
+nwjyjr 23a睡皇后
+hf0w3k 037盲点
+hf9m7t 037再见
+hf9mx8 037新的心跳
+hf9mxc 037一路逆风
+i61ta2 037你不是真正的快乐
+3423oy7 235睡公主
+3423oye 235寂寞星球的玫瑰
+3423pa7 235我的秘密
+3423vo9 035你把我灌醉
+3423jws 234泡沫
+u2pmbf 033我的秘密
+u2pmbg 233Where Did U Go
+>Adele
+qanzn9 93dEasy On Me
+9d694t 934Skyfall
+pjjtn8 933Set Fire to the Rain
+pjjtni 933Someone Like You
+pjjt29 932Rolling in the Deep
+pk2x4w 930Make You Feel My Love
+pjjvi0 92xHello
+pjjvif 92xWhen We Were Young
+qanzne 13dMy Little Love
+qanznj 13dOh My God
+qanztm 13dI Drink Wine
+qanzu5 13dTo Be Loved
+pjjvi2 137Send My Love
+pjjvi9 137I Miss You
+pjjvr1 137Remedy
+pjjvr6 137Water Under the Bridge
+pjjvrf 137Love in the Dark
+pjjvw9 137Million Years Ago
+pjjvwg 137All I Ask
+pjjt2a 133Rumour Has It
+pjjt2b 133Turning Tables
+pjjtn7 133Don't You Remember
+pjjtnf 133One and Only
+pjjtng 133Lovesong
+pk2wlz 130Chasing Pavements
+>张韶涵	Angela Chang
+8urivm 82z亲爱的那不是爱情
+8uyuxi 82z梦里花
+8uysj3 82y隐形的翅膀
+8uzevn 82w欧若拉
+8uzevo 82w手心的太阳
+8v6py2 82w寓言
+nvd1zf 82w快乐崇拜
+8v6pyb 82v遗失的美好
+usrd76 03g暮色回响
+s7sm6k 03c破茧
+snb01n 034淋雨一直走
+8urhyl 031看得最远的地方
+8urivl 02z不想懂得
+8urivo 02z头号甜心
+8uyuxj 02z不痛
+8uyuxk 02zC大调
+8uyske 02y口袋的天空
+8uyskg 02y喜欢你没道理
+8uzevy 02w猜不透
+8v6py4 02w我的最爱
+>陈慧娴	Priscilla Chan
+nvdtw5 a2k红茶馆
+nvdtqx a2j飘雪
+nvdtkc a2h夜机
+qza9xk a2h千千阙歌
+nusrdd a2g人生何处不相逢
+nusrfu a2g几时再见
+nvcc60 a2g傻女
+nuwsry a2e跳舞街
+t9ywjm 23g给亲爱的亲爱
+ra7dr5 23e早机
+nv6hye 236让一切随风
+nuylhz 22v情意结
+nuybj4 22s为你好
+nv4oli 22h千千阕歌
+nvdtk7 22f去吧
+nvdube 22e与泪抱拥
+nvdubm 22e痴情意外
+nvdtki 22d花店
+nvduij 22c玻璃窗的爱
+nvduio 22c逝去的诺言
 >Ed Sheeran
 jqp5w0 p37Shape of You
 pzj25g 93dBad Habits
@@ -654,7 +1005,27 @@ hd9j2o 136Don't
 7eus5j 133Lego House
 7eus5l 133Kiss Me
 7eus5m 133Give Me Love
->梅艳芳	梅豔芳
+>孙燕姿	Stefanie Sun
+eyy535 o2z我怀念的
+4n6hll o2y雨天
+48d9xd o2v我不难过
+4xx4mj o2s开始懂了
+8ylvkc o2s天黑黑
+eyy532 82z逆光
+8ylvk6 82v遇见
+4n8x3j 82t绿光
+mjqssy g3a半句再见
+tl0wcb 03h日落
+pmpqvp 03d余额
+nv7no6 036克卜勒
+nusav7 033当冬夜渐暖
+48da9b 02x第一天
+48da8g 02w我也很想他
+48dcgq 02u原来你什么都不要
+4xf21f 02t爱情字典
+4xx4m7 02s我要的幸福
+gdiexg 02s爱情证书
+>梅艳芳	Anita Mui
 fzow5j 82p女人花
 erir6v a2j亲密爱人
 ettxm0 a2j似是故人来
@@ -693,25 +1064,6 @@ szjapk 33gStray Kids
 tg0f2b 33gRailway
 sah1zs 33fMEGAVERSE
 qlii8k 33dDOMINO
->张国荣	張國榮
-nv4b61 a2r春夏秋冬
-2naq0u 82n今生今世
-nv572y a2n追
-nvdrr8 a2h风再起时
-ercfl9 a2e当年情
-ercflb a2e有谁共鸣
-nvair4 a2e无心睡眠
-erha6c a2b风继续吹
-nv2qnd 22v玻璃之情
-nuyb5o 22s大热
-nv2r7i 22r左右手
-pbdkj6 22r春夏秋冬 A Balloon's Journey
-ab19g2 22q这些年来
-ab19g5 22q最冷一天
-tp1kj9 22o有心人
-tp1kjs 22o怪你过份美丽
-nv2qdi 22n今生今世
-nv572v 22h寂寞夜晚
 >Coldplay
 ikgxps p30Viva La Vida
 hfhhbw 937Hymn for the Weekend
@@ -764,6 +1116,19 @@ rzs52x 33fNew Jeans
 s1q4v5 33fCool With You
 s1q50i 33fASAP
 r1psqa 33eHurt
+>Britney Spears
+gdo6t2 930Womanizer
+gdo6t3 930Circus
+bcw3a3 92zGimme More
+4604le 92vToxic
+4604mt 92vEverytime
+4fj707 92sOops!…I Did It Again
+pfhdd2 92sMy Only Wish (This Year)
+4fq9q0 92q...Baby One More Time
+4imf4k 12tI'm a Slave 4 U
+4fj734 12sLucky
+4imf4e 12r(You Drive Me) Crazy
+4imf4f 12rSometimes
 >Red Velvet
 qp1h1a b3eFeel My Rhythm
 of2t44 b3bUmpah Umpah
@@ -786,8 +1151,72 @@ pfbr67 936If You're Happy
 pfbrli 936The Wheels on the Bus
 pffdex 936BINGO
 pffdey 936Five Little Monkeys
+>Beyoncé
+sm8pgu 93gTEXAS HOLD 'EM
+actr1c 933Love On Top
+4w3oeb 930Halo
+4w3oi1 930Single Ladies
+4w8o3g 930If I Were a Boy
+4wp9cv 92yIrreplaceable
+3bu0ic 92vCrazy in Love
+348zgms 13iMORNING DEW
+qygoke 13eBREAK MY SOUL
+fjiqok 1367/11
+cwp91y 135Pretty Hurts
+cwp921 135Drunk In Love
+cwp92h 135Xo
+actr1d 133Party
+actr1f 133Countdown
+actr1i 133Dance For You
+actr1k 133I Care
+actrjk 1331+1
+actrjl 133End of Time
+actrjm 133Run the World
+actrjn 133Best Thing I Never Had
+4w8o3p 130Diva
+4w8o3q 130Sweet Dreams
+4wu5fp 130I'd Rather Go Blind
+4btaih 12yUpgrade U
+4btals 12yDeja Vu
+3bu0ni 12vNaughty Girl
+3bu0qo 12vBaby Boy
+3bu136 12vBe With You
+3bu1hl 12vMe, Myself and I
+3bu2e9 12vSpeechless
+3bu2zq 12vDangerously in Love 2
+>张惠妹	A-Mei
+uc1bu0 831好胆你就来
+uc195e 82z如果你也听说
+3bzwve 82y人质
+uob3cb 82s趁早
+uob5gh 82r我可以抱你吗
+uob5oe 82r三天三夜
+uobbg6 82p听海
+uc1975 g39连名带姓
+uufng9 03h我的存在就是爱你
+3486c4c 03c缓缓
+uc18o2 039偷故事的人
+uc18yc 039装醉
+uc18yg 039你说了算
+uc1978 039身后
+uc197s 039傲娇
+jlj3jj 038姊妹2016
+3485u5y 036这样你还要爱我吗
+3485u6f 036跳进来
+uc1av9 033我最亲爱的
+uc1bth 031掉了
+uc18x0 02z你是爱我的
+uc18x3 02z薇多莉亚的秘密
+3bzwz9 02y不像个大人
+3bzx2z 02y我要快乐
+4c1jnj 02w火
+4c1i3q 02v勇敢
+4d5bwa 02t真实
+4d5byx 02t记得
+uob5oc 02r别在伤口洒盐
+uob24y 02o最爱的人伤我最深
 >Lady Gaga
-of7eig r30Poker Face
+of7eig p30Poker Face
 tnb2pp 93hAbracadabra
 npzkjv 93aAlways Remember Us This Way
 ntukpc 933Born This Way
@@ -814,59 +1243,6 @@ ntulai 133The Edge of Glory
 oetu9a 131Monster
 of7ed3 131Alejandro
 nttqsg 130LoveGame
->蔡依林	Jolin Tsai
-sj5l29 82z日不落
-sj5k2q 82y马德里不思议
-sj5k2r 82y假装
-5m2tyr 82w倒带
-5atb5j 82v说爱你
-5atb5t 82v看我72变
-5atb6f 82v布拉格广场
-sc1ir6 03fSomeday, Somewhere
-nx2qjp 03a玫瑰少年
-nx2qjv 03a怪美的
-nx2qkc 03a你也有今天
-nx2qms 03a甜秘密
-nx2qo2 03a脑公
-nx2qoa 03a消极掰
-rz71ko 03a玫瑰少年
-fj48n5 036Play我呸
-fzo64m 036第三人称
-98duy8 034大艺术家
-5hvwvv 031花蝴蝶
-5hvwx6 031妥协
-6hd6br 02x天空
-6hd6bt 02x睁一只眼闭一只眼
-5m2txl 02w爱情36计
-5atbdt 02v骑士精神
-uk0b7s 02t你怎么连话都说不清楚
-uk0alh 02r我知道你很难过
->Adele
-qanzn9 93dEasy On Me
-9d694t 934Skyfall
-pjjtn8 933Set Fire to the Rain
-pjjtni 933Someone Like You
-pjjt29 932Rolling in the Deep
-pk2x4w 930Make You Feel My Love
-pjjvi0 92xHello
-qanzne 13dMy Little Love
-qanznj 13dOh My God
-qanztm 13dI Drink Wine
-qanzu5 13dTo Be Loved
-pjjvi2 137Send My Love
-pjjvi9 137I Miss You
-pjjvr1 137Remedy
-pjjvr6 137Water Under the Bridge
-pjjvrf 137Love in the Dark
-pjjvw9 137Million Years Ago
-pjjvwg 137All I Ask
-pjjt2a 133Rumour Has It
-pjjt2b 133Turning Tables
-pjjtn7 133Don't You Remember
-pjjtnf 133One and Only
-pjjtng 133Lovesong
-pk2wlz 130Chasing Pavements
-pjjvif 12xWhen We Were Young
 >Mrs. GREEN APPLE
 srepi7 s3gライラック
 rt6j98 s3fケセラセラ
@@ -892,6 +1268,27 @@ nwehml k3a僕のこと
 tu6x2s 43hクスシキ
 txve14 43h天国
 sy0hbv 43gコロンブス
+>薛之谦	Joker Xue
+tkhjhd o37演员
+tk77a0 83c天外来物
+tkhjji 838刚刚好
+tkhjt7 837绅士
+tkoii5 835丑八怪
+tkoii7 835你还要我怎样
+tl5sls 82y认真的雪
+tkhjjo g38我好像在哪见过你
+tkoiic g35其实
+tkhjsl 03g租购
+tk77lo 03b陪你去流浪
+tk77ur 03a怪咖
+tk7815 03a违背的青春
+tk8jbo 039动物世界
+tk8jbp 039暧昧
+tk8jbs 039像风一样
+tk8jbu 039高尚
+tkhjtd 037一半
+tkhk2k 037下雨了
+tkoiid 035方圆几里
 >IVE
 tjreei b3hREBEL HEART
 ssl73z b3gHEYA
@@ -911,6 +1308,25 @@ uznsrg 33iBANG BANG
 34x7fmu 33iGlow Motion
 tlkd19 33hATTITUDE
 uao1rc 33hXOXZ
+>杨千嬅	Miriam Yeung
+eywzur a2w处处吻
+eywzut a2w小城大事
+nuziwx a2u勇
+nuzixa a2u可惜我是水瓶座
+nuzims a2t野孩子
+erflsp a2s少女的祈祷
+erj7v5 a2p再见二丁目
+hjha3q 237最好的债
+eywzuv 22w炼金术
+nuzj5z 22v飞女正传
+ow84pd 02v花好月圆夜
+nuziwo 22u闪灵
+nuzixg 22u笑中有泪
+nvs15r 22u有爱错无放过
+ojpljh 22u杨千嬅
+nuzikc 22t姊妹
+nuzin4 22t假如让我说下去
+erfo40 22r千千阙歌
 >Mariah Carey
 3599rf3 92xWe Belong Together
 36sn5f 92pMy All
@@ -998,19 +1414,6 @@ p84y2h 33cDUMDi DUMDi
 o1w2ch 33bSeñorita
 oasyxq 33bUh-Oh
 nl6ikv 33aHANN
->五月天
-hvry7j 833OAOA
-hvs7j4 833干杯
-hvtr4k 830你不是真正的快乐
-hw1euq 82z离开地球表面
-jyqyw4 82x恋爱ing
-hu4m12 82v拥抱
-2hd44y 82s温柔
-pknd7b 03c因为你 所以我
-j5wc0n 038如果我们不曾相遇
-hvkeka 035伤心的人别听慢歌
-hvs7iz 033我不愿让你一个人
-2oj0dq 02r志明与春娇
 >Twins
 eyrur1 a2x你最红
 8zoc18 a2w饮歌
@@ -1034,73 +1437,15 @@ ip9l5u b38VERY NICE
 qacfvv 33dRock with you
 gj5vgq 337Adore U
 h6f0wu 337Mansae
->杨千嬅	Miriam Yeung
-eywzur a2w处处吻
-eywzut a2w小城大事
-nuziwx a2u勇
-nuzixa a2u可惜我是水瓶座
-nuzims a2t野孩子
-erflsp 82s少女的祈祷
-erj7v5 a2p再见二丁目
-ow84pd 02v花好月圆夜
-nvs15r 22u有爱错无放过
-erfo40 22r千千阙歌
->梁静茹	Fish Leong
-q290xm o34爱久见人心
-i4b5pi o31情歌
-i54v3n o2z会呼吸的痛
-rzjo5t o2s勇气
-i4b5mw 831没有如果
-2i3pio 82x可惜不是你
-98hzcn 82w宁夏
-o6obho g3b慢冷
-2zvv42 02t无条件为你
-2zvxty 02s如果有一天
->王菲	Faye Wong
-nvc1xe q2m暧昧
-qbcitn 83d如愿
-fzm04u 836匆匆那年
-nvjr8h 831因为爱情
-fyzubz 82q红豆
-fyzrn1 82p人间
-nvnk3o 82n我愿意
-tmv594 03h世界赠予我的
-nvnk3s 02n但愿人长久
-nvcaen 02m天使
->薛之谦	Joker Xue
-tkhjhd o37演员
-tk77a0 83c天外来物
-tkhjji 838刚刚好
-tkhjt7 837绅士
-tkoii5 835丑八怪
-tkoii7 835你还要我怎样
-tl5sls 82y认真的雪
-tkhjjo g38我好像在哪见过你
-tkoiic g35其实
-tk8jbp 039暧昧
->邓丽君	鄧麗君
-nvabyo 82e我只在乎你
-nusne2 82b独上西楼
-nusne7 82b但愿人长久
-nvcyho 829恰似你的温柔
-nvcaou 828你怎么说
-nvai80 827甜蜜蜜
-nfq213 825月亮代表我的心
-nvsrn2 02d偿还
-nfq21l 028雨夜花
-u04srp 028望春风
->邓紫棋	G.E.M.
-sea03a o3f唯一
-ols1wc 83b句号
-niyvam 83a倒数
-jojcgo 838光年之外
-g0rrev 837多远都要在一起
-hf9a8f 837来自天堂的魔鬼
-3424gok 834泡沫
-34pj30j g3i自由的你
-onzjj6 03b差不多姑娘
-u2pmbf 033我的秘密
->卓依婷
+>Michael Bublé
+b2tban 933It's Beginning to Look a Lot Like Christmas
+b2tbap 933Santa Claus Is Coming to Town
+b2tbat 933Holly Jolly Christmas
+b2tbaw 933Have Yourself a Merry Little Christmas
+b1y7ke 931Haven't Met You Yet
+b2xws9 92zEverything
+b1y7h5 92xHome
+>卓依婷	Timi Zhuo
 o7lhz2 831恭喜恭喜
 fvf5lh 830迎春花
 o6udcj 830祝福你
@@ -1108,47 +1453,70 @@ dd1eu2 82y新年好
 fv8w60 82t欢乐年年
 sg70e8 82j贺新年
 sg70vw 82j好预兆
->陈奕迅
-nvzf21 837陪你度过漫长岁月
-oq0ijm 835稳稳的幸福
-nvc1vx 82z红玫瑰
-8z8g67 a2v岁月如歌
-8z8pdg 82v圣诞结
-b1nvsf 82uLonely Christmas
-8z21w5 a2s防不胜防
->Beyoncé
-sm8pgu 93gTEXAS HOLD 'EM
-4w3oeb 930Halo
-4w3oi1 930Single Ladies
-4w8o3g 930If I Were a Boy
-4wp9cv 92yIrreplaceable
-3bu0ic 92vCrazy in Love
-348zgms 13iMORNING DEW
-qygoke 13eBREAK MY SOUL
-fjiqok 1367/11
-cwp91y 135Pretty Hurts
-cwp921 135Drunk In Love
-cwp92h 135Xo
-actr1c 133Love On Top
-actr1d 133Party
-actr1f 133Countdown
-actr1i 133Dance For You
-actr1k 133I Care
-actrjk 1331+1
-actrjl 133End of Time
-actrjm 133Run the World
-actrjn 133Best Thing I Never Had
-4w8o3p 130Diva
-4w8o3q 130Sweet Dreams
-4wu5fp 130I'd Rather Go Blind
-4btaih 12yUpgrade U
-4btals 12yDeja Vu
-3bu0ni 12vNaughty Girl
-3bu0qo 12vBaby Boy
-3bu136 12vBe With You
-3bu1hl 12vMe, Myself and I
-3bu2e9 12vSpeechless
-3bu2zq 12vDangerously in Love 2
+>张敬轩	Hins Cheung
+ehfx4w a36青春常驻
+nvn257 a32春秋
+nvn1q5 a31披星戴月
+om6n4c a2z酷爱
+nvd40u a2y过云雨
+pkxh1m 82u断点
+34dwsu3 i3i放弃的界限
+34e5isa i3i灵魂相愿
+ru6j4i i3f隐形游乐场
+shobw6 i3f青春告别式
+quntl4 23e赛勒斯的爱
+pkxh17 23d俏郎君
+pkxh1j 03d飘洋过海来看你
+lz3hlr 23a缺
+nsg2vp 23a百年树木
+nx4trt 23a明明他已离开妳
+nx4tyt 23a装睡的情人
+gsi0l3 237找对的人
+hbosi3 237过客别墅
+hnpmfm 237叮当可否不要老
+jwdd9c 237好时辰
+fc4gbb 236灵魂相认
+nutl49 233只是太爱你
+nvn2ln 233断点
+pkxh1n 033只是太爱你
+nvn1qe 230樱花树下
+nvn2gz 230吻得太逼真
+nvbmke 22z我的天
+ojgttm 22z骚灵情歌
+ojgtu6 02z无能为力
+nvd4d2 02yHurt So Bad
+om6n2c 22y余震
+om6n2h 22y笑忘书
+q1nbjg 22w无能为力
+>张杰	Jason Zhang
+jygpr6 839三生三世
+fosu91 836剑心
+qzc71y 835他不懂
+34yg91g 834逆战
+34yg90x 832这,就是爱
+qzc2na 830明天过后
+tzboyt 03h千万次想像
+s3zbfp 03f万物不如你
+s7mc4v 03f云之羽
+mcpuo6 03a如歌
+i9tqif 038我想
+ixduj1 038浮诛
+ixvtgb 038越爱越强
+qzc6ih 037听
+nwwnab 034爱我不敢说
+nwwnae 034殇
+nwwnaj 034下雨天
+nudsak 032下一个章节
+nudsal 032萤火虫
+nudsam 032我不听
+nudsan 032爱伊携带汝
+nudsao 032重播
+nudsap 032问号
+nudsaq 032你在哪里
+nudsar 032情人节
+nudsas 032爱上妳这件事情
+nudsat 032长大
+qzc2nc 030天下
 >Billie Eilish
 srqxl2 p3gBIRDS OF A FEATHER
 ntvh57 p38ocean eyes
@@ -1201,27 +1569,77 @@ ntu0sw 135Monster
 ntujgc 134On Top of the World
 ntuwzb 134It's Time
 ntux6j 134Bleeding Out
->谭咏麟	譚詠麟
-nvatz9 a2j一生中最爱
-nvb9zd a2j讲不出再见
-nveowo a2c爱的根源
-o7clj7 a2c爱在深秋
-nv3ge0 a2b雾之恋
-o7clj1 a2b幻影
-o7cekt 22m一首歌一个故事
-o7cltg 22m情凭谁来定错对
-nvcfrc 22h情义俩心知
-nvatyu 22f知心当玩偶
-o7cm9w 22f无边的思忆
-nvc0v6 22d暴风女神Lorelei
-nv3g6c 22c爱的替身
-nvblzg 22c情
-o7clp1 22c谁可改变
-nvbket 22b爱的逃兵
-nv94a6 229忘不了您
-nvattp 229雨丝! 情愁
-nvatsw 228小风波
-nvdoex 227相识非偶然
+>毛不易	Mao Buyi
+qgpdcp 83d无名的人
+upy7ig 83c入海
+ry01yk 83b一程山路
+mnkzma 83a不染
+sf8s8f 83a像我这样的人
+sf8s8i 83a消愁
+tploc4 03g只在今夜
+qqmizv 03e如你所想
+rb87ei 03e看得最远的地方
+q3aw0q 03d年岁
+ry01yj 03b水乡
+ry01yl 03b小王
+ry01ym 03b深夜一角
+ry01yp 03b东北民谣
+ry01yq 03b呓语
+mebyer 03a牧马城市
+npfedj 03a梅香如故
+sf8s89 03a平凡的一天
+sf8s8a 03a给你给我
+sf8s8c 03a一荤一素
+sf8s8e 03a想你想你
+sf8s8g 03a借
+sf8s8h 03a盛夏
+sf8s8k 03a如果有一天我变得很有钱
+sf8s8j 039芬芳一生
+>Eminem
+ntsynr 932Love the Way You Lie
+nkhijm 92wMockingbird
+nttt3f 92uWithout Me
+ntvk7j 92uLose Yourself
+ntvmkx 92sStan
+ntvmn1 92sThe Real Slim Shady
+sxo6mw 13gHoudini
+oq8tfh 13cGodzilla
+nq816o 13aLucky You
+nq8170 13aNot Alike
+nq8173 13aFall
+nr05hc 13aVenom
+ntvufm 139River
+ntulr4 135The Monster
+ntupuq 135Rap God
+ntsydz 132Not Afraid
+ntssp6 12xWe Made You
+nttt2x 12uCleanin' Out My Closet
+nttt8z 12u'Till I Collapse
+ntvmmz 12sThe Way I Am
+ntuvsj 12r'97 Bonnie & Clyde
+o1723e 12rIf I Had
+>王心凌	Cyndi Wang
+s98bbs 82y彩虹的微笑
+s98bh2 82y爱你
+s98bos 82x睫毛弯弯
+uk0azr 82xHoney
+s98c5b 82w第一次爱的人
+s98c5p 82v当你
+uicdsu 03h如果不是我的
+s8mdsf 03f对赌
+s8mdz9 03f感情用事
+s7c8d6 03a在青春迷失的咖啡馆
+s7c8dg 03a劈你的雷正在路上
+s7c8di 03a大眠
+s7c8tu 037远在眼前的你
+s7c8i8 036陈淑芬与林志豪
+s7c8o6 036从未到过的地方
+s7c8b7 034变成陌生人
+s7bm1j 033黏黏黏黏
+s7bm4z 033不哭
+s7bm8g 031心电心
+s98c03 02z那年夏天宁静的海
+s98bhq 02x我会好好的
 >Backstreet Boys
 4otttn 92rLarger Than Life
 4ottto 92rI Want It That Way
@@ -1242,27 +1660,7 @@ nu1bgm 13aChances
 50i0gi 12rShape of My Heart
 53qlv9 12pAll I Have to Give
 53qlww 12nI'll Never Break Your Heart
->刘德华	劉德華
-erazby 82m忘情水
-erfdm4 82m天意
-nvrckm a2k谢谢你的爱
-nvb9n7 a2j爱不完
-nvrck8 a2j一起走过的日子
-nvc8gj a2i可不可以
-erej92 22y情义两心坚
-erhilj 02u练习
-erjiz1 22u如果有一天
-mivu13 22u无间道
-erf3mj 02s男人哭吧不是罪
-mivu18 22q你是我的女人
-opq5kl 02o相思成灾
-opq5ky 02o如果天有情
-erazc0 02m缠绵
-nuvy3m 02j我和我追逐的梦
-nvct12 02i如果妳是我的传说
-nvrcai 22i缘尽
-bzmfkd 22f情感的禁区
->あいみょん
+>あいみょん	Aimyon
 l2c0rp s39君はロックを聴かない
 rqi52p c3f愛の花
 oxwixz c3c裸の心
@@ -1281,25 +1679,6 @@ or8hgn 43cさよならの今日に
 nxdjz4 43b恋をしたから
 og4we0 43b空の青さを知る人よ
 l2c0rr 439ふたりの世界
->陈慧娴	陳慧嫻
-nvdtw5 a2k红茶馆
-nvdtqx a2j飘雪
-nvdtkc a2h夜机
-nusrdd a2g人生何处不相逢
-nvcc60 a2g傻女
-nuwsry a2e跳舞街
-t9ywjm 23g给亲爱的亲爱
-ra7dr5 23e早机
-nv6hye 236让一切随风
-nuylhz 22v情意结
-nuybj4 22s为你好
-nv4oli 22h千千阕歌
-nvdtk7 22f去吧
-nvdube 22e与泪抱拥
-nvdubm 22e痴情意外
-nvdtki 22d花店
-nvduij 22c玻璃窗的爱
-nvduio 22c逝去的诺言
 >Sia
 nteaql 939Santa's Coming For Us
 nteaqp 939Snowman
@@ -1353,7 +1732,62 @@ r2aqk6 43eウタカタララバイ
 r2aqsw 43e風のゆくえ
 qb3yvd 43d阿修羅ちゃん
 pjczwd 43cレディメイド
->林子祥
+>郑秀文	Sammi Cheng
+erf43o a31不要惊动爱情
+3ipqcy a2u上一次流泪
+3ipq2r a2t终身美丽
+3c01we a2s眉飞色舞
+18m5hm 82o值得
+18m48a a2n舍不得你
+349u9op 23i陨石与地球
+oawyof 23b我们都是这样长大的
+3ipqbm 22s如何掉眼泪
+3ipqo7 22s煞科
+3bzrva 22p唯独你是不可取替
+18l4zy 22n为何又是这样错
+3ipq3d 22n默契
+3ipq6k 22n不拖不欠
+>莫文蔚	Karen Mok
+3bcu27 o2r阴天
+shcu4z o2r忽然之间
+uun9tf 839一生所爱
+uumoqv 837当你老了
+avkg4n 82s盛夏的果实
+2q9u2x 82q爱情
+uumppt 03a慢慢喜欢你
+uumpcq 036不散,不见
+8ubv5d 02y如果没有你
+2pc7l5 02s寂寞的恋人啊
+2xi9mj 02p他不爱我
+2xibob 02p电台情歌
+gveyex 02p广岛之恋
+>P!nk
+90prwb p34Just Give Me a Reason
+el2iks 932Raise Your Glass
+7l8j80 930So What
+a01q14 92yWho Knew
+56yhj5 92uJust Like a Pill
+o4reme 92tGet the Party Started
+o34nyf 13bLove Me Anyway
+kzou3t 139What About Us
+i827ze 138Just Like Fire
+90prwa 134Try
+o3wwo7 130Sober
+o3wwoi 130Please Don't Leave Me
+>周华健	Emil Wakin Chau
+2o0u21 82p朋友
+9wx7ng 82o难念的经
+2picfp 82m刀剑如梦
+2i2qyy 82l明天我要嫁给你
+2pibx5 82l花心
+9qnh85 82j让我欢喜让我忧
+2i3klp 02v一起吃苦的幸福
+2i10fw 02t有没有一首歌会让你想起我
+9qnh8c 02n爱相随
+2picb8 02m其实不想走
+9qnh87 02l孤枕难眠
+2pias3 02g我是真的付出我的爱
+>林子祥	George Lam
 3c0hqn a2j男儿当自强
 hu4t4l a2f敢爱敢做
 nv4feg a2d分分钟需要你
@@ -1378,18 +1812,18 @@ nv4feg a2d分分钟需要你
 8tcetl 12wNobody's Home
 8tceto 12wFall to Pieces
 57k3kd 12uThings I'll Never Say
->Britney Spears
-gdo6t2 930Womanizer
-4604le 92vToxic
-4604mt 92vEverytime
-4fj707 92sOops!…I Did It Again
-pfhdd2 92sMy Only Wish (This Year)
-4fq9q0 92q...Baby One More Time
-gdo6t3 130Circus
-4imf4k 12tI'm a Slave 4 U
-4fj734 12sLucky
-4imf4e 12r(You Drive Me) Crazy
-4imf4f 12rSometimes
+>Kelly Clarkson
+bx6k91 935Underneath the Tree
+7okjxl 933Stronger
+52hs6q 931My Life Would Suck Without You
+4k6lxe 92wBreakaway
+4k6lxg 92wSince U Been Gone
+4k6lxz 92wBecause of You
+i10dmt 137Piece by Piece
+9gmal2 134Catch My Breath
+51of6f 131Already Gone
+4k6lxs 12wBehind These Hazel Eyes
+512uph 12vMiss Independent
 >Madonna
 1irnse 92xHung Up
 1c438t 92iVogue
@@ -1414,7 +1848,7 @@ mqmfdo 434常套句
 mqnoh8 432365日
 mqn6kd 430GIFT
 mqlhw5 42wSign
->Official髭男dism
+>Official髭男dism	OFFICIAL HIGE DANDISM
 qxfam9 c3eミックスナッツ
 r98p18 c3eSubtitle
 puz5kk c3dCry Baby
@@ -1426,7 +1860,7 @@ n1yjse k3a115万キロのフィルム
 v5fvje 43iエルダーフラワー
 v7xz4b 43iスターダスト
 n1yjsf 43aノーダウト
->スピッツ
+>スピッツ	Spitz
 rsa8mz c3f美しい鰭
 o9d0ox c3b優しいあの子
 ntq49o c2q楓
@@ -1438,7 +1872,7 @@ ntqddk 42y魔法のコトバ
 nts0yx 42x春の歌
 ntupg8 42o渚
 nv7c4s 42l君が思い出になる前に
->李宗盛
+>李宗盛	Jonathan Lee
 hzc9jg 835山丘
 lzicti 82z我是一只小小鸟
 lzictr 82l真心英雄
@@ -1450,18 +1884,33 @@ lzicfr 02z我终于失去了你
 lzicfw 02z阴天
 v51rh1 02m我是真的爱你
 v51rh8 02m因为寂寞
->孙燕姿	Stefanie Sun
-eyy535 o2z我怀念的
-48d9xd o2v我不难过
-4xx4mj o2s开始懂了
-eyy532 82z逆光
-8ylvk6 82v遇见
-4n8x3j 82t绿光
-mjqssy g3a半句再见
-48da9b 02x第一天
-48da8g 02w我也很想他
-4xx4m7 02s我要的幸福
->毛阿敏
+>罗大佑	Lo Ta-You
+sh1116 82j滚滚红尘
+shifuo 82i东方之珠
+sgla3l 82g恋曲1990
+a73ugj 82a光阴的故事
+sggoh4 82a鹿港小镇
+sggomf 82a童年
+sr4wxz 02x绿岛小夜曲
+sglacu 02h野百合也有春天
+sgla37 02g爱人同志
+sggoew 02b亚细亚的孤儿
+sggomc 02a恋曲1980
+>Christina Aguilera
+6ninun 92yCandyman
+4mht82 92uFighter
+4mht8a 92uBeautiful
+4mht8f 92uDirrty
+ln2m2d 92rGenie In a Bottle
+ln2m2e 92rWhat a Girl Wants
+>One Direction
+h7ahk0 937Drag Me Down
+f4i4df 936Night Changes
+bhz319 935Best Song Ever
+bhz31a 935Story of My Life
+9hzj0j 934Little Things
+8cp3j9 933What Makes You Beautiful
+>毛阿敏	Mao A Min
 qyjk1c 82s永远是朋友
 ukqpv3 82m历史的天空
 qyjj9v 82i渴望
@@ -1498,7 +1947,7 @@ ntsjor 132Find Your Love
 oea6hv 132I Get Lonely
 >The Weeknd
 pi9ntf p3bBlinding Lights
-ntuvi4 r38Starboy
+ntuvi4 p38Starboy
 owg170 93cSave Your Tears
 nttwr9 937Can't Feel My Face
 ntulj3 937The Hills
@@ -1524,30 +1973,30 @@ sd0ge0 133D.D.
 sd0ge1 133Montreal
 sd0gku 133Next
 sd0gky 133Till Dawn
->Eminem
-ntsynr 932Love the Way You Lie
-nkhijm 92wMockingbird
-nttt3f 92uWithout Me
-ntvk7j 92uLose Yourself
-ntvmn1 92sThe Real Slim Shady
-sxo6mw 13gHoudini
-oq8tfh 13cGodzilla
-nq816o 13aLucky You
-nq8170 13aNot Alike
-nq8173 13aFall
-nr05hc 13aVenom
-ntvufm 139River
-ntulr4 135The Monster
-ntupuq 135Rap God
-ntsydz 132Not Afraid
-ntssp6 12xWe Made You
-nttt2x 12uCleanin' Out My Closet
-nttt8z 12u'Till I Collapse
-ntvmkx 12sStan
-ntvmmz 12sThe Way I Am
-ntuvsj 12r'97 Bonnie & Clyde
-o1723e 12rIf I Had
->黎明
+>容祖儿	Joey Yung
+8ymwj4 a33花千树
+8yvplc 82z小小
+8v0hbz a2w16号爱人
+8ysyx4 a2v我的骄傲
+cift12 a2t痛爱
+34olkuk i3i阳光普照
+n46udn i3a心之科学
+3423x0b 03e就让这大雨全都落下
+pheqcf 23c东京人寿
+jm0lwc 038第一百个我
+uimken 234连续剧
+cift0c 232破相
+8yxtdd 031这就是爱吗?
+cift0j 22x一拍两散
+cift0r 22x借过
+8v0hci 22v心淡
+8ysytw 22v习惯失恋
+8ysyxz 02v挥著翅膀的女孩
+cift0t 22v出卖
+8yxzui 02t习惯你
+cift0v 22t怯
+jm0lxw 02t说真的
+>黎明	Leon Lai
 5cyhse a2s全日爱
 5aihkh a2rSugar In the Marmalade
 nvcyq4 a2o情深说话未曾讲
@@ -1569,6 +2018,27 @@ nvcvgx 22k傻痴痴
 nvcwjv 02k堆积情感
 nvb4go 02j今夜妳会不会来
 nvcydu 22i无名份的浪漫
+>Olivia Rodrigo
+q61p8z p3ddeja vu
+s10rdr 93fvampire
+pt7z5p 93dtraitor
+pt7z7c 93ddrivers license
+pt7zhs 93dgood 4 u
+v9938x h3idrop dead
+v9938z h3istupid song
+v99397 h3ithe cure
+v99390 13ihoneybee
+v99391 13imaggots for brains
+v99398 13ibegged
+v9939b 13iless
+v9939d 13iexpectations
+s0sl8v 13flacy
+scwkal 13fCan’t Catch Me Now
+pt7z9f 13denough for you
+pt7z9l 13djealousy, jealousy
+pt7z9q 13dhope ur ok
+q61p95 13dfavorite crime
+okitxa 13bAll I Want
 >Sabrina Carpenter
 suhenq p3gEspresso
 u37ko7 93hManchild
@@ -1590,6 +2060,48 @@ pmufts 13dSkin
 nsjpxh 13aSue Me
 nvvpyf 139Why
 ntpr89 138Thumbs
+>古巨基	Leo Ku
+pc2kbu a2y爱得太迟
+nv3ap3 a2x劲歌金曲
+pcczzi a2x天才与白痴
+pcd5fu a2w爱与诚
+pcd5fs a2v必杀技
+mlba81 03a不老男孩
+nwjz5g 23a乱世情侣
+gkr8p6 037找到你是我最伟大的成功
+972fgq 234恋无可恋
+pc2kkp 030还是好朋友
+pc2kb8 22y重复犯错
+pcd04d 22w伤追人
+nv3b3c 22v任天堂流泪
+pcd5fx 22v爱神
+sjoc8r 02t好想好想
+sjoblu 02r喜欢
+sjobm3 02r许愿
+59qhfu 22q欢乐今宵
+59qhfw 22q友共情
+5m24r9 02p忘了时间的钟
+>李荣浩	Li Ronghao
+hqfyu4 o37不将就
+rdu059 83e乌梅子酱
+ncaxmu 83a年少有为
+sty4e8 835李白
+sty4ea 835模特
+szktgd 03g恋人
+qfyhff 03d对等关系
+u8vhai 03b麻雀
+n6u0pu 03a王牌冤家
+nsgttj 03a耳朵
+nsgttq 03a张家明和婉君
+l1s97o 039歌谣
+l789ak 039我看着你的时候
+ln19cs 039就这样
+ln19cy 039戒烟
+hqfytz 038满座
+hqfyu1 038爸爸妈妈
+hqfyty 037野生动物
+fh2c04 036喜剧之王
+fh2c08 036不搭
 >King Gnu
 s5tf33 c3fSPECIALZ
 qm33x9 c3eカメレオン
@@ -1609,6 +2121,25 @@ pfr699 43bTeenager Forever
 pfr69d 43b飛行艇
 pfr53w 43aPrayer X
 pfuugv 439Vinyl
+>LINKIN PARK
+9rj02x p2sIn the End
+e3dok5 931New Divide
+9riwqi 92zWhat I've Done
+8qm8zu 92vNumb
+9ritiw 92vBreaking the Habit
+t7ig2j h3gThe Emptiness Machine
+t7ig2l 13gHeavy Is the Crown
+jx32bw 139One More Light
+8kx6lt 134BURN IT DOWN
+9riwmj 12zLeave Out All the Rest
+9riwqh 12zShadow of the Day
+9ritiq 12vSomewhere I Belong
+9ritir 12vLying from You
+9ritiu 12vFaint
+9ritiv 12vFigure.09
+9rj02p 12sPapercut
+9rj02q 12sOne Step Closer
+9rj02u 12sCrawling
 >OneRepublic
 qtl6p2 93eI Ain't Worried
 ntuijf 935Counting Stars
@@ -1646,12 +2177,12 @@ ntprf4 131Hoedown Throwdown
 nv25ob 131When I Look At You
 ntsu41 1307 Things
 pms733 12zSee You Again
->李克勤
+>李克勤	Hacken Lee
 nvbbag a2t飞花
 nvcyoq a2k红日
 nvcym9 a2j护花使者
 nvadng a2h一生不变
-nvb0rk 82g月半小夜曲
+nvb0rk a2g月半小夜曲
 pe5zkc 23c为食熊猫
 nwtkso 235纸牌屋
 nuvxi3 22x情非首尔
@@ -1727,21 +2258,6 @@ pnj5we 13cWe're Good
 po6ihc 13cPhysical
 kbk5jm 138Hotter Than Hell
 kbk5jn 137Be the One
->林俊杰	林俊傑
-hpy41d o32她说
-riiuov 833那些你很冒险的梦
-hq3d83 830小酒窝
-hpy8ql 82y曹操
-hqv60a 82x一千年以后
-rhk16l 03d裹着心的光
-riqnra 03b将故事写成我们
-riqoiw 03b对的时间点
-lqe6la 039伟大的渺小
-tkj7kb 036浪漫血液
-s12hyn 035因你而在
-hpy41g 032当你
-hq3d8a 030我还想她
-hpy41e 02y爱笑的眼睛
 >Đức Phúc
 ufqykl d3hPhù Đổng Thiên Vương
 qm73fs d3eNgày Đầu Tiên
@@ -1756,19 +2272,32 @@ s5lpe3 53bHết Thương Cạn Nhớ
 o7iq4t 539Năm Ấy
 tc2fas 539Ta Còn Yêu Nhau
 qluykp 538Cũng Đành Thôi
->王力宏
-q8x9l3 833依然爱你
-rysyj6 82z改变自己
-ird53z 82x盖世英雄
-ird540 82xKiss Goodbye
-ircy4n 82w心中的日月
-ft0eu4 037你的爱
-ft0eu6 037就是现在
-p9thao 032需要人陪
-nyb8wr 030另一个天堂
-ircy4s 02w一首简单的歌
-iqu1wy 02v你不在
-956eqm 02p在每一秒里都想见到妳
+>Elvis Presley
+6f2xx3 91xSuspicious Minds
+3lkoqc 91pCan't Help Falling In Love
+3lknpz 91lJailhouse Rock
+b6n7g0 91lBlue Christmas
+3lknim 91kLove Me Tender
+3lkpwi 120Always On My Mind
+itlemz 120Burning Love
+3lkp1q 11xIn the Ghetto
+3lkp7o 11xKentucky Rain
+6f2xf6 11lAll Shook Up
+3lknep 11kHound Dog
+6f2xdd 11kHeartbreak Hotel
+>许冠杰	Samuel Hui
+nvdd1y a26财神到
+nvde6c a24半斤八两
+nvdevd a24浪子心声
+nvakxu a22天才与白痴
+nvdf9c a22双星情歌
+nvr9m4 22d最紧要好玩
+nvcnly 229印象
+nvddvw 226世事如棋
+nvdfjr 225打雀英雄传
+nvdeyt 224梨涡浅笑
+nvcryk 222铁塔凌云
+nvdffa 222天才白痴梦
 >Aimer
 qdiewi c3d残響散歌
 pfu99q c3aRef:rain
@@ -1793,7 +2322,7 @@ r2uqe3 53bMười Năm
 r2uqdn 53aAnh Đếch Cần Gì Nhiều Ngoài Em
 r2uqry 53aLộn Xộn 2
 qz0ekq 539Đi Theo Bóng Mặt Trời
->嵐
+>嵐	ARASHI
 okmvid c30One Love
 okmvjd c2zHappiness
 okn2ww c2zLove so sweet
@@ -1805,7 +2334,19 @@ okn3yx 436GUTS !
 okmvw9 433迷宮ラブソング
 oknaxs 432Monster
 q0r2cq 42zStill...
->藤井 風
+>王杰	Dave Wang
+3cubzq 82k英雄泪
+4cxsd6 82h是否我真的一无所有
+4cxse1 82g忘了你‧忘了我
+4cvqae 82f安妮
+4cxs62 82f一场游戏一场梦
+8zshar 22u我是真的爱上你
+8zsj5g 02s伤心 1999
+632o2j 02j为了爱梦一生
+3cubxy 02h孤星
+3cuc0e 02h上帝也哭泣
+4xe7ls 02h她的背影
+>藤井 風	Fujii Kaze
 snuzyh s3g満ちてゆく
 qnfo00 c3eまつり
 ppwugd c3d旅路
@@ -1819,7 +2360,7 @@ owc2aj 43c優しさ
 owc2an 43c罪の香り
 >LiSA
 pc0t31 c3c炎
-pfutmr b3bGurenge
+pfutmr c3bGurenge
 pfutwz c3bunlasting
 pfkcjy c39Catch the Moment
 pfus1a c35crossing field
@@ -1828,72 +2369,6 @@ q9hegc 43d往け
 qaalnq 43d明け星
 pfmkov 43aADAMAS
 pfus7b 436Rising Hope
->五月天	Mayday
-j5wc0s 838后来的我们
-j5wc0u 838派对动物
-hvtr4i 830突然好想你
-hw1eut 82x知足
-31i1dr 82w倔强
-tkcn0f 03g任性
-oeplao 03b玫瑰少年
-j5wc0p 038好好
-hvk182 036将军令
-jyqys9 035入阵曲
->张韶涵	Angela Chang
-8urivm 82z亲爱的那不是爱情
-8uysj3 82y隐形的翅膀
-8uzevn 82w欧若拉
-nvd1zf 82w快乐崇拜
-8v6pyb 82v遗失的美好
-usrd76 03g暮色回响
-snb01n 034淋雨一直走
-8urivo 02z头号甜心
-8uyuxk 02zC大调
-8uyske 02y口袋的天空
->林俊杰	JJ Lin
-uy6lz1 o37不为谁而作的歌
-tkj7kg o36可惜没如果
-s12hyq o35修炼爱情
-hpyccu o31背对背拥抱
-hq3ee4 o2w江南
-pbpkgt g3c交换余生
-uy6lz5 g37关键词
-tkj7kd g36手心的蔷薇
-v07ih5 03i我对缘分小心翼翼
-lqe6lf 039黑夜问白天
->毛不易	Mao Buyi
-qgpdcp 83d无名的人
-ry01yk 83b一程山路
-mnkzma 83a不染
-sf8s8f 83a像我这样的人
-sf8s8i 83a消愁
-mebyer 03a牧马城市
-npfedj 03a梅香如故
-sf8s89 03a平凡的一天
-sf8s8c 03a一荤一素
-sf8s8g 03a借
->王力宏	Leehom Wang
-p9thak o32你不知道的事
-ird543 o2x大城小爱
-rysyj7 82z落叶归根
-ird4yy 82x花田错
-5623ut 82t唯一
-ircy4v g2w爱错
-nyb8vm 030心跳
-rysyja 02z我们的歌
-ird545 02x第一个清晨
-7rs77p 02t爱的就是你
->陈奕迅	Eason Chan
-nvc1vr o2z淘汰
-nvc1w3 o2z好久不见
-nvc1w1 o2y爱情转移
-8z8pdb o2v十年
-qerxuj 83d孤勇者
-mkw9b2 03a我们
-nwhlqo 038让我留在你身边
-8z8pdh 02t不如这样
-aruyoz 02tK歌之王
-s0vkny 02r婚礼的祝福
 >L'Arc-en-Ciel
 pepn7i c2wREADY STEADY GO
 peph47 c2rDriver's High
@@ -1904,7 +2379,7 @@ pepn7p 42w瞳の住人
 pepotn 42q花葬
 pes1t4 42qDIVE TO BLUE
 pes32k 42qwinter fall
->孟庭苇	孟庭葦
+>孟庭苇	Mai Meng
 nuqofp 82l谁的眼泪在飞
 pt8u5h 82l风中有朵雨做的云
 nuwd5q 82k冬季到台北来看雨
@@ -1914,7 +2389,7 @@ nuya79 02m往事
 nuya7e 02m野百合也有春天
 nuya7f 02m木棉道
 nuwd5x 02k无声的雨
->小虎队	小虎隊
+>小虎队	The Little Tigers
 uk6w0b 82j蝴蝶飞呀
 uk6w0l 82j爱
 uk6vyu 82i红蜻蜓
@@ -1924,6 +2399,24 @@ uk6w9x 82h青苹果乐园
 uk6w3g 02i游侠儿
 uk6w3v 02i骊歌
 uk6tht 02h逍遥游
+>Fall Out Boy
+nttwxi 936Centuries
+ntt2dz 92zThnks Fr Th Mmrs
+nts9br 92xDance, Dance
+nts9by 92xSugar, We're Goin Down
+ntuorq 92xMy Songs Know What You Did In The Dark
+nttx0e 137Uma Thurman
+nttx21 136Immortals
+ntt27i 12zThis Ain't a Scene, It's an Arms Race
+>凤凰传奇	Phoenix Legend
+ssidqr 833中国味道
+r372pz 832荷塘月色
+r35lly 831最炫民族风
+s6vfjw 831奢香夫人
+r35ogr 82x月亮之上
+r372py 032我从草原来
+r35llz 031全是爱
+r35mlh 02z自由飞翔
 >Shakira
 ptmtsc 938Try Everything
 64pn03 932Waka Waka
@@ -1932,6 +2425,13 @@ u1x9nr 92xHips Don't Lie
 343351 92tWhenever, Wherever
 ugssrk 13hZoo
 ep7qy2 132Loca
+>Frank Sinatra
+nv80it 928New York, New York
+ntulp9 91xMy Way
+oehgql e1x我的路 · My Way
+nv834k 91tFly Me to the Moon
+f9w4vs 91aJingle Bells
+ntul8x 630带我飞向月球 · Fly Me to the Moon
 >SHINee
 gg1zbu b37View
 e4zv63 b34Sherlock
@@ -1951,43 +2451,25 @@ tg56wv b3gHOME SWEET HOME
 klvqsc b39Untitled, 2014
 manh52 b35CROOKED
 m4arh0 b31Heartbreaker
->One Direction
-h7ahk0 937Drag Me Down
-f4i4df 936Night Changes
-bhz319 935Best Song Ever
-bhz31a 935Story of My Life
-8cp3j9 933What Makes You Beautiful
 >ZARD
 3byg0b c2q運命のルーレット廻して
 q5pzk9 c2p永遠
 q5pwbr c2oマイ フレンド
 3byden c2l負けないで
 q5plic c2l揺れる想い
->刀郎
+>刀郎	Dao Lang
 tgzk7r 83f罗刹海市
 tgzk7s 83f花妖
 thkp17 82w2002年的第一场雪
 thkp6o 82w情人
 thkpco 82w冲动的惩罚
->刘欢
+>刘欢	Liu Huan
 v1ffb4 82s从头再来
 rdlcet 82q好汉歌
 tjols7 82l千万次的问
 qzaa3u 82i弯弯的月亮
 v1gl1l 82f少年壮志不言愁
->张国荣
-nv2r7n 82s我
-nvax9r a2g奔向未来日子
-nvaj0o a2f共同渡过
-nuvt1b 82e倩女幽魂
-erl5yt a2cMonica
->林俊杰
-hq3d82 830不潮不用花钱
-hqv6ts 830醉赤壁
-hq8puu 82z西界
-hq3ee3 82w豆浆油条
-hq3ee9 82w美人鱼
->林忆莲	林憶蓮
+>林忆莲	Sandy Lam
 eyy2ge 82s至少还有你
 3bzkov 82i爱上一个不回家的人
 3bzfhm a2h依然
@@ -2014,6 +2496,33 @@ tbt9zj 22l不必在乎我是谁
 3bzkow 22j疯了
 tbs0f3 22j没有你 还是爱你
 fsfviv 22g你是我的男人
+>潘玮柏	Will Pan
+oivr04 82y反转地球
+nuo2eo 82x不得不爱
+nuowdd 82v我的麦克风
+nvcdg4 82u壁虎漫步
+p7wleg 03c第二顺位
+paedab 03c巴比伦
+oglbnv 03b爱你 3000
+nfdve5 03aMoonlight
+l1clxr 039第三类接触
+l1clxu 039哑巴
+l1clxv 039根本没爱过
+l1cly0 039漫动作
+nv4iwj 036小丑
+nv4iwm 036王者之声
+nv4j3d 036打呼
+nwtpee 03424个比利
+nwtpnu 034忘记拥抱
+nwtpnz 034华丽进行曲
+nwtpo4 034专属于你
+rtov18 033触动
+ojq1ne 031双人舞
+rtoub1 030转机
+okc7j6 02z路太弯
+okc7j8 02z说你爱我
+nuo29t 02x谁是MVP
+nuowds 02v爱上未来的你
 >RADWIMPS
 p4a4rw s38スパークル
 rb2li7 c3eすずめ
@@ -2036,28 +2545,29 @@ pt5gvq 43d鋼の羽根
 qb42vr 43dTWILIGHT
 sjsr2z 43a正解
 pqr8gv 436カイコ
->Olivia Rodrigo
-q61p8z p3ddeja vu
-s10rdr 93fvampire
-pt7z7c 93ddrivers license
-pt7zhs 93dgood 4 u
-v9938x h3idrop dead
-v9938z h3istupid song
-v99397 h3ithe cure
-v99390 13ihoneybee
-v99391 13imaggots for brains
-v99398 13ibegged
-v9939b 13iless
-v9939d 13iexpectations
-s0sl8v 13flacy
-scwkal 13fCan’t Catch Me Now
-pt7z5p 13dtraitor
-pt7z9f 13denough for you
-pt7z9l 13djealousy, jealousy
-pt7z9q 13dhope ur ok
-q61p95 13dfavorite crime
-okitxa 13bAll I Want
->郭富城
+>飞儿乐团	F.I.R.
+8xgogc 82z月牙湾
+48da25 82x千年之恋
+48da2j 82wLydia
+48da6g 82w我们的爱
+q2ias1 03d爱在蔓延时
+o5gquq 03b自由之歌
+o5xfel 03b如果你说爱我
+nodoyd 03a星火
+i7l7ov 037心之火
+3edw1x 035天天夜夜
+8xo4xy 033亚特兰提斯
+8xo52k 033泪光闪烁
+8xo52r 033让爱重生
+5xsnwt 031荆棘里的花
+8xgog8 02z需要你的爱
+3edw1u 02y雨樱花
+48d9xk 02x无限
+48dacy 02x把爱放开
+48dan0 02x刺鸟
+48dah0 02w你的微笑
+4n66v8 02w我要飞
+>郭富城	Aaron Kwok
 3c29k9 a2m狂野之城
 sjodm2 82j我是不是该安静的走开
 sjog5l 82i对你爱不完
@@ -2078,25 +2588,67 @@ skecfc 02l我心狂野
 sjodrd 02j我想偷偷对你说我爱你
 sjogou 02j到底有谁能够告诉我
 sjog5t 02i伤心的话留到明天再说
->LINKIN PARK
-9rj02x p2sIn the End
-e3dok5 931New Divide
-9riwqi 92zWhat I've Done
-8qm8zu 92vNumb
-t7ig2j h3gThe Emptiness Machine
-t7ig2l 13gHeavy Is the Crown
-jx32bw 139One More Light
-8kx6lt 134BURN IT DOWN
-9riwmj 12zLeave Out All the Rest
-9riwqh 12zShadow of the Day
-9ritiq 12vSomewhere I Belong
-9ritir 12vLying from You
-9ritiu 12vFaint
-9ritiv 12vFigure.09
-9ritiw 12vBreaking the Habit
-9rj02p 12sPapercut
-9rj02q 12sOne Step Closer
-9rj02u 12sCrawling
+>陶喆	David Tao
+eyxpsc 82r找自己
+eyxpsd 82r小镇姑娘
+eyxpsf 82r普通朋友
+nf50a3 82p爱, 很简单
+eyxpxg g2x爱我还是他
+eyxpsl g2r天天
+nf50a1 g2p飞机场的10:30
+llcrzd 035那个女孩
+eyxjdo 02y太美丽
+eyxjdz 02y似曾相识
+eyxje0 02y今天妳要嫁给我
+eyxpxd 02x就是爱妳
+movepx 02v寂寞的季节
+f4kfz7 02u黑色柳丁
+f4kfze 02u蝴蝶
+f4kfzh 02u月亮代表谁的心
+f4kfzj 02u二十二
+nf50a4 02p沙滩
+nf50a6 02p望春风
+nf50ac 02p流沙
+>Harry Styles
+qpvldc p3eAs It Was
+k9y66x p39Sign of the Times
+oklwwn 93bWatermelon Sugar
+oklwwq 93bAdore You
+uxxois h3iAmerican Girls
+uxxoj1 h3iComing Up Roses
+uxxoip 13iAperture
+qpvld5 13eMusic For a Sushi Restaurant
+qpvlda 13eLate Night Talking
+qpvldg 13eMatilda
+qpvlfw 13eSatellite
+qpvlfy 13eLove Of My Life
+oklwwm 13bGolden
+oklwwr 13bLights Up
+oklwwu 13bCherry
+oklwwv 13bFalling
+oklwx2 13bFine Line
+k9y6i4 139Sweet Creature
+k9y6ii 139Kiwi
+>周兴哲	Eric Chou
+ny93t3 83b怎么了
+luny9c 839永不失联的爱
+ie40nf 838你,好不好?
+exsa0o 836以后别做朋友
+rwg3cd g3f挚友
+349swgw 03iAll For You
+savrqu 03f不喜欢没有你的地方
+qk5nkh 03e想知道你在想什么
+qar2tj 03d你不属于我
+oovje8 03c小时候的我们
+oovjee 03c受够
+oovjhm 03c我很快乐
+oovjhs 03c其实你并没那么孤单
+pj63xu 03c如果能幸福
+r1agkm 03c最后一堂课
+ny93ta 03b至少我还记得
+ny93tb 03b终于了解自由
+lrjigw 039如果雨之后
+it96k1 038爱情教会我们的事
 >Post Malone
 ofw3xt 93bCircles
 mpr05g 93aBetter Now
@@ -2135,6 +2687,42 @@ o9oaxa 91uScarborough Fair / Canticle
 o9oaxh 11uHomeward Bound
 o9oaxm 11uThe 59th Street Bridge Song
 3detw9 11sThe Sounds of Silence
+>许嵩	Vae Xu
+ffzh2r 82y玫瑰花的葬礼
+hpuyho 82y城府
+hpuyhr 82y清明雨上
+hpuyhx 82y有何不可
+ffynh2 g33天龙八部之宿敌
+ffyftm g32素颜
+tuye0q 03h野路
+smz0s8 03gFalling in Love
+imk6ol 038雅俗共赏
+imk6oq 038燕归巢
+f4n6hz 036惊鸿一面
+hpxywe 034幻听
+fycuel 033千百度
+ffyoqw 032半城烟沙
+hpvbin 031庐州月
+ffzh2j 02z断桥残雪
+hpuyhw 02y如果当时
+>那英	Na Ying
+34jribe 837默
+gfq15e 82q征服
+92egcq 82n白天不懂夜的黑
+34cm483 82n雾里看花
+34bzmho 03i缠
+4xbghw 02u爱上你等于爱上寂寞
+4xtzgb 02t一笑而过
+4xtzgc 02t我不是天使
+l0953g 02s心酸的浪漫
+l095un 02s出卖
+oiqc68 02r梦一场
+oiqc6g 02r愿赌服输
+gfq15f 02q不管有多苦
+gfq16d 02q梦醒了 String Version
+gfq16e 02q爱要有你才完美
+gfq16h 02q梦醒了
+96s57u 02m为你朝思暮想
 >Bon Jovi
 njdxry 92mAlways
 nttmma 92lIt's My Life
@@ -2183,6 +2771,36 @@ ojf0ik 53bEm Đây Chẳng Phải Thúy Kiều
 ojf0ir 53bLắm Mối Tối Ngồi Không
 ojf0j0 53bKẽo Cà Kẽo Kẹt
 ojf0j3 53bTứ Phủ
+>Phil Collins
+nrr1y2 92rYou'll Be In My Heart
+izve7t 92hAnother Day In Paradise
+izve6s 92cAgainst All Odds
+ht3461 929In the Air Tonight
+ntq3fr 12vOn My Way
+nrr1r7 12rStrangers Like Me
+ibkfv6 12hI Wish It Would Rain Down
+izve69 12gTwo Hearts
+izve6w 12gA Groovy Kind of Love
+i6a6yf 12dDon't Lose My Number
+i6a707 12dTake Me Home
+izve6b 12dSussudio
+i6a6ye 12cOne More Night
+hw5xk2 12aI Don't Care Anymore
+hw5xkg 12aYou Can't Hurry Love
+>Justin Timberlake
+j37cnk 938CAN'T STOP THE FEELING!
+6mpo8z 92ySexyBack
+46e8hs 92uCry Me a River
+46e8hy 92uRock Your Body
+sk84y4 13gSelfish
+m0at4k 13aSay Something
+nu87kz 135That Girl
+nu87l4 135Mirrors
+6mpobn 12zUntil The End Of Time
+33qcrz 12ySummer Love
+6mpo93 12yMy Love
+46e8hh 12uSeñorita
+46e8hj 12uLike I Love You
 >Vũ.
 pisis1 t3cBước Qua Mùa Cô Đơn
 qd8mye d3dBước Qua Nhau
@@ -2197,6 +2815,33 @@ od4ayn 53bHer Summer
 oodi4n 53aHành Tinh Song Song
 oog7bt 53aMùa Mưa Ngâu Nằm Cạnh
 oog7uv 535Phút Ban Đầu
+>陈小春	Jordan Chan
+nvdayb 830独家记忆
+5ainll a2w相依为命
+8tukwh 82v算你狠
+hcw6f5 a2p乱世巨星
+utefiw 03h街角的晚风
+nvkvqw 030我不是伟人
+5b6beu 02y神啊 救救我
+hcw69q 22w失恋王
+5ainne 22v啼笑姻缘
+5ainnq 22v献世
+5ainmq 22u一句到尾
+5ainjh 22t犯贱
+5ainos 22t取消资格
+>Lionel Richie
+o9zcbr 934Endless Love
+ntrpdo 92bStuck On You
+ntsftn 92bAll Night Long
+ntsftz 92bHello
+o9zcbw 12qLady
+o9zcbq 12lSail On
+ntsfu6 12dSay You, Say Me
+nvohet 62d说你说我 · Say You, Say Me
+nwrfyd 12bLove Will Find a Way
+ntrpdj 12aTruly
+ntsfqb 12aYou Are
+ntsfqy 12aMy Love
 >Mỹ Tâm
 oolmob d39Đừng Hỏi Em
 oolmrz d39Người Hãy Quên Em Đi
@@ -2222,30 +2867,6 @@ nvjnmp 53aNói Thương Nhau Đừng Làm Trái Tim Em Đau
 ny2yaw 538Gửi Anh Xa Nhớ
 sxm7g4 537Rằng Em Mãi Ở Bên
 sxlpo5 534Có Khi Nào Rời Xa
->Elvis Presley
-6f2xx3 91xSuspicious Minds
-3lkoqc 91pCan't Help Falling In Love
-3lknpz 91lJailhouse Rock
-b6n7g0 91lBlue Christmas
-3lkpwi 120Always On My Mind
-itlemz 120Burning Love
-3lkp1q 11xIn the Ghetto
-3lkp7o 11xKentucky Rain
-6f2xf6 11lAll Shook Up
-3lknep 11kHound Dog
-6f2xdd 11kHeartbreak Hotel
->P!nk
-90prwb p34Just Give Me a Reason
-el2iks 932Raise Your Glass
-7l8j80 930So What
-o4reme 92tGet the Party Started
-o34nyf 13bLove Me Anyway
-kzou3t 139What About Us
-i827ze 138Just Like Fire
-90prwa 134Try
-o3wwo7 130Sober
-o3wwoi 130Please Don't Leave Me
-a01q14 12yWho Knew
 >TOMORROW X TOGETHER
 rfr97i b3fSugar Rush Ride
 pyl9xs b3d0X1=LOVESONG
@@ -2281,17 +2902,6 @@ nu6fdv 130Amazing
 nu6fdw 130Love Lockdown
 nv17cw 12zI Wonder
 nv17nz 12zHomecoming
->Kelly Clarkson
-bx6k91 935Underneath the Tree
-7okjxl 933Stronger
-4k6lxg 92wSince U Been Gone
-4k6lxz 92wBecause of You
-i10dmt 137Piece by Piece
-9gmal2 134Catch My Breath
-51of6f 131Already Gone
-4k6lxe 12wBreakaway
-4k6lxs 12wBehind These Hazel Eyes
-512uph 12vMiss Independent
 >TAEYEON
 qlziml b3eINVU
 o3mnfo b3bFour Seasons
@@ -2303,62 +2913,18 @@ o3mnfg 33bBlue
 tug3ne 33b그대라는 시
 in6eoj 338Why
 jctxfu 33811:11
->周兴哲	Eric Chou
-ny93t3 83b怎么了
-luny9c 839永不失联的爱
-ie40nf 838你,好不好?
-exsa0o 836以后别做朋友
-rwg3cd g3f挚友
-349swgw 03iAll For You
-qar2tj 03d你不属于我
-oovjhm 03c我很快乐
-ny93tb 03b终于了解自由
-lrjigw 039如果雨之后
->周华健	周華健
-2o0u21 82p朋友
-2picfp 82m刀剑如梦
-2pibx5 82l花心
-9qnh85 82j让我欢喜让我忧
-2i3klp 02v一起吃苦的幸福
-2i10fw 02t有没有一首歌会让你想起我
-9qnh8c 02n爱相随
-2picb8 02m其实不想走
-9qnh87 02l孤枕难眠
-2pias3 02g我是真的付出我的爱
->李荣浩	Li Ronghao
-hqfyu4 o37不将就
-ncaxmu 83a年少有为
-sty4e8 835李白
-sty4ea 835模特
-szktgd 03g恋人
-qfyhff 03d对等关系
-u8vhai 03b麻雀
-nsgttj 03a耳朵
-ln19cy 039戒烟
-fh2c04 036喜剧之王
->王心凌	Cyndi Wang
-s98bh2 82y爱你
-s98bos 82x睫毛弯弯
-s98c5b 82w第一次爱的人
-s98c5p 82v当你
-s8mdz9 03f感情用事
-s7c8di 03a大眠
-s7c8b7 034变成陌生人
-s7bm4z 033不哭
-s98c03 02z那年夏天宁静的海
-s98bhq 02x我会好好的
->王杰	王傑
-4cxsd6 82h是否我真的一无所有
-4cxse1 82g忘了你‧忘了我
-4cvqae 82f安妮
-4cxs62 82f一场游戏一场梦
-8zshar 22u我是真的爱上你
-8zsj5g 02s伤心 1999
-632o2j 02j为了爱梦一生
-3cubxy 02h孤星
-3cuc0e 02h上帝也哭泣
-4xe7ls 02h她的背影
->蔡琴
+>姜育恒	Johnny Chiang
+udsm3m 82l梅花三弄
+uk6tkf 82l驿动的心
+uk6wdz 82l跟往事干杯
+uk6wbl 82h再回首
+9sv9az 032家后
+3de0qc 02n其实我真的很在乎
+uk6wg9 02h多年以后
+oa5n9c 02c最后的温柔
+qugswl 02c爱我
+qugt7l 02c串起又散落
+>蔡琴	Tsai Chin
 eyy6vv 82o渡口
 omh321 82c读你
 eyyhjh 829恰似你的温柔
@@ -2369,7 +2935,7 @@ qm7w7f 02o港都夜雨
 mke4wj 02i旧情绵绵
 4y2ox5 02c最后一夜
 sce7li 027抉择
->陈百强	陳百強
+>陈百强	Danny Chan
 3c876e a2d偏偏喜欢你
 3c877d a2d等
 3c87im a2d今宵多珍重
@@ -2380,18 +2946,17 @@ nwrlzv 22e凝望
 3c8737 22d涟漪
 3c877k 22d深爱着你
 3c87xs 22d恋爱预告
->陶喆	David Tao
-eyxpsc 82r找自己
-eyxpsd 82r小镇姑娘
-eyxpsf 82r普通朋友
-nf50a3 82p爱, 很简单
-eyxpxg g2x爱我还是他
-eyxpsl g2r天天
-nf50a1 g2p飞机场的10:30
-eyxjdz 02y似曾相识
-eyxpxd 02x就是爱妳
-nf50ac 02p流沙
->张雨生	張雨生
+>My Chemical Romance
+3gnxca 92yWelcome to the Black Parade
+3gnxl2 92yTeenagers
+df81xn 92wI'm Not Okay (I Promise)
+j4frm0 92wHelena
+3gnxn1 12yFamous Last Words
+j4fr1j 12yI Don't Love You
+j4fr3o 12yCancer
+j4fr41 12yDisenchanted
+j4frmc 12wThe Ghost of You
+>张雨生	Tom Chang
 4xvwdj 82l一天到晚游泳的鱼
 3cub8o 82k大海
 nw7n1m 82g天天想你
@@ -2401,26 +2966,6 @@ hl1du8 02m我期待
 5dkiei 02k带我去月球
 nw7zk4 02h没有烟抽的日子
 nwb46i 02h如果你冷
->梁静茹	梁靜茹
-i54v3j 82z崇拜
-i42wl7 82y暖暖
-i42wlc 82y小手拉大手
-2zvvp9 82v分手快乐
-o6obhm 03b我好吗
-q290xo 034偶阵雨
-98hzcp 02w燕尾蝶
-98hzcq 02w接受
-2zvrk1 02v听不到
->罗大佑	羅大佑
-sgla3l 82g恋曲1990
-a73ugj 82a光阴的故事
-sggoh4 82a鹿港小镇
-sggomf 82a童年
-sr4wxz 02x绿岛小夜曲
-sglacu 02h野百合也有春天
-sgla37 02g爱人同志
-sggoew 02b亚细亚的孤儿
-sggomc 02a恋曲1980
 >AKMU
 s5t4my b3fLove Lee
 ohmqk6 b3bHow can I love the heartbreak, you're the one I love
@@ -2430,13 +2975,14 @@ v7xj87 33iParadise of Rumors
 v7xj8b 33iJoy, Sorrow, A Beautiful Heart
 q37te3 33dNAKKA
 ls0q1k 336Give Love
->Frank Sinatra
-nv80it 928New York, New York
-ntulp9 91xMy Way
-nv834k 91tFly Me to the Moon
-f9w4vs 91aJingle Bells
-ntul8x 630带我飞向月球 · Fly Me to the Moon
-oehgql 61x我的路 · My Way
+>张碧晨	Diamond Zhang
+s6kont 83d光的方向
+qc8o92 838渡红尘
+qhmlz7 838开往早晨的午夜
+guy94h 837年轮
+v67e7g 03i众里寻他千百度
+rzwukt 03f你是我此生唯一所愿
+mfmeoe 03a听雪
 >SISTAR
 gpmubv b37Shake It
 ewky12 b36Touch My Body
@@ -2444,7 +2990,7 @@ ewky12 b36Touch My Body
 8xwaif b34Loving U
 imi4nt 338I Like That
 axa9iw 335Give It To Me
->浜崎あゆみ
+>浜崎あゆみ	Ayumi Hamasaki
 4sark7 c2yBLUE BIRD
 ixngpq c2tDearest
 4saqlt c2sSEASONS
@@ -2471,11 +3017,16 @@ jxrmk3 939Swalla
 g8vzg7 937Want to Want Me
 dwcatf 935Wiggle
 dwepb3 935Talk Dirty
->Michael Bublé
-b2tban 933It's Beginning to Look a Lot Like Christmas
-b2tbap 933Santa Claus Is Coming to Town
-b2tbat 933Holly Jolly Christmas
-b2tbaw 933Have Yourself a Merry Little Christmas
+>Julie Andrews
+pmxwws 91tDo-Re-Mi
+uf1s5u 91tThe Sound of Music
+ntrjn5 91sA Spoonful of Sugar
+nv13aj 91sSupercalifragilisticexpialidocious
+>Nelly Furtado
+pxrghv p2yManeater
+nut0g5 92ySay It Right
+pxrghx 92yPromiscuous
+ntsxyl 92sI'm Like a Bird
 >Pentatonix
 lfvjbx 938Hallelujah
 hckmzv 936Mary, Did You Know?
@@ -2486,72 +3037,72 @@ eij5gt 934Carol of the Bells
 kbwlqz 92cWhen Doves Cry
 sw0pcc 92cPurple Rain
 pjd08m 92a1999
->いきものがかり
+>Raffi
+ntrljw 92dApples and Bananas
+ntshw1 928Baby Beluga
+ntwhco 925Shake My Sillies Out
+nts1ue 924Down By the Bay
+>Simple Plan
+8c6jb8 933Summer Paradise
+g91mp 92wWelcome to My Life
+metk27 92uI'm Just a Kid
+metk2f 92uPerfect
+>Tina Turner
+c3uvb1 92nGoldenEye
+bj7wqs 92hThe Best
+soi47c 92cWhat's Love Got to Do with It
+nv88sr 91yProud Mary
+>いきものがかり	Ikimonogakari
 pfrex0 c34風が吹いている
 pfrp3a c32ありがとう
 pengdy c31YELL
 pengdv c30ブルーバード
->ヨルシカ
+>ヨルシカ	Yorushika
 sgwnhr c3g晴る
 pjwtpg c3d春泥棒
 r9p5vv c3bだから僕は音楽を辞めた
 r9p54d c3aただ君に晴れ
->倉木麻衣
+>倉木麻衣	Mai Kuraki
 lh4spf c39渡月橋 ~君 想ふ~
 18fwyt c2vTime after time ～花舞う街で～
 17xott c2sSecret of my heart
 17xojm c2rLove, Day After Tomorrow
->叶倩文
+>叶倩文	Sally Yeh
 3bzle6 82j潇洒走一回
 3c9e0y a2i珍重
 4e6z6d a2g祝福
 3c9dzw a2e零时十分
->宋祖英
+>宋祖英	Song Zu Ying
 3414w8s 82r爱我中华
 3414w93 82r小背篓
 3414w8q 82p辣妹子
 rgar36 82m好日子
->屠洪刚
+>屠洪刚	Tu Hong Gang
 sg8iuw 82w你
 sg8gj0 82r精忠报国
 sg8gs7 82o霸王别姬
 sg8h71 82o中国功夫
->张学友
-nvdr74 82l情网
-nvq8so 82l祝福
-nvmj3h a2k相思风雨中
-ntuzk4 a00太阳星辰
->张惠妹
-uc1bu0 831好胆你就来
-uob3cb 82s趁早
-uob5gh 82r我可以抱你吗
-uob5oe 82r三天三夜
->新时代小星星组合
+>新时代小星星组合	Xin Shi Dai Xiao Xing Xing Zu He
 r0cg0h 82p数鸭子
 ugkyfu 82i春天在哪里
 ugkyps 82i找朋友
 351lhpy 82e花仙子之歌
->杨钰莹
+>杨钰莹	Yang Yuying
 qwwoo1 82l心雨
 qlc0h8 82k轻轻地告诉你
 qzs2xe 82j风含情水含笑
 34152x8 82j我不想说
->胡歌
+>胡歌	Hu Ge
 hpgl8m 834指纹
 fgrcpp 831忘记时间
 9u49am 82x逍遥叹
 9u49au 82x六月的雨
->蒋大为
+>蒋大为	Jiang Dawei
 qw7103 82e牡丹之歌
 qw71hq 82e敢问路在何方
 uh3xk4 82b在那桃花盛开的地方
 uh3syj 828骏马奔驰保边疆
->郑秀文
-3ipqcy a2u上一次流泪
-3c01we a2s眉飞色舞
-18m5hm 82o值得
-18m48a a2n舍不得你
->MC 张天赋	MC 張天賦
+>MC 张天赋	MC Cheung Tinfu
 r1zcjj q3e老派约会之必要
 qb4yqz q3d记忆棉
 qrnvau a3e小心地滑
@@ -2578,29 +3129,103 @@ sctse6 23f救命稻草
 so7ate 23f七点半钟的阳光
 r7mhcl 23e干
 qgalxm 23d时候不早
->张敬轩	張敬軒
-ehfx4w a36青春常驻
-nvn257 a32春秋
-pkxh1m 82u断点
-34dwsu3 i3i放弃的界限
-34e5isa i3i灵魂相愿
-ru6j4i i3f隐形游乐场
-shobw6 i3f青春告别式
-pkxh17 23d俏郎君
-lz3hlr 23a缺
-nsg2vp 23a百年树木
-nx4tyt 23a装睡的情人
-gsi0l3 237找对的人
-hbosi3 237过客别墅
-hnpmfm 237叮当可否不要老
-jwdd9c 237好时辰
-fc4gbb 236灵魂相认
-pkxh1n 033只是太爱你
-nvbmke 22z我的天
-ojgttm 22z骚灵情歌
-om6n2c 22y余震
-om6n2h 22y笑忘书
-q1nbjg 22w无能为力
+>罗志祥	Show Lo
+db2syt 82y精舞门
+dby0w3 82y爱*转角
+db2fus 82w灰色空间
+nv7pay 037够了
+po7ptc 035爱投罗网
+po7pte 035未完的承诺
+po7ptl 035惜命命
+sj9ygj 035我的皇后
+pl141b 034有我在
+pl141i 034不具名的悲伤
+pl18z7 034闹翻天
+pl11dv 033独一无二
+pl11ej 033怕安静
+pl141q 031爱的主场秀
+pl141s 031习惯就好
+pl1421 031爱疯头
+pl1429 031爱不单行
+pl138w 030搞笑
+pl1391 030幸福不灭
+db29td 02z自我催眠
+pl16jd 02z我不会唱歌
+db2syx 02y好朋友
+dby0vs 02x呛司呛司
+db2fuk 02w恋爱达人
+db2fum 02w小丑鱼
+db2ojf 02v敢不敢
+>周深	Zhou Shen
+snv7j7 83g小美满
+q98u9i 83d光亮
+lucdcm 839大鱼
+34mlzli 03i大梦归
+udxrnb 03h我想你了
+svoaaf 03g少管我
+svsoqy 03g借过一下
+ta7xhj 03g虚构
+sdugb6 03f过客
+qt0gth 03e彼岸花
+r7f2zv 03e花开忘忧
+rz5uyq 03e如愿
+s0oi7y 03e余情
+prnfmu 03d要一起
+qd4xa9 03d以无旁骛之吻
+t5rkc1 03d若梦
+usq6t5 03d好好生活就是美好生活
+pk6klz 03c化身孤岛的鲸
+upxndd 03c起风了
+ol8pdw 03b愿得一心人
+ovy4fj 03b此生惟你
+ns0i20 03a梅香如故
+u2febw 03a云裳羽衣曲
+lucdci 039蓝色降落伞
+lucdhn 039一缕执念
+>告五人	Accusefive
+oophkg 83b带我去找夜生活
+pkhhp1 83b爱人错过
+old3wp 83a披星戴月的想你
+34ul1iv g3i旅行的天赋
+34kwbv0 03i在这里等你
+u580xy 03h愈合
+u580y5 03h黑夜狂奔
+tbilay 03g就说你想说的
+teg427 03g从未见过的海
+rmh96y 03f又到天黑
+rmh970 03f我想要占据你
+rmh971 03f一念之间
+qz7wqx 03e给你一瓶魔法药水
+qcyrs8 03d寂寞留白
+qgfsal 03d好不容易
+pjorjv 03c在这座城市遗失了你
+pjorjw 03c唯一
+pjork1 03c与海无关
+pkhenc 03a爱在夏天
+pkhdkp 039你要不要吃哈密瓜
+pkhdkq 039独角兽
+>林家谦	Terence Lam
+353rxhn a3f万一你是个好人
+pvkx6e a3c一人之境
+qc9nm0 a3b下一位前度
+u5gvn8 23h夏日之子
+uhlxv4 23h秋叶缘
+ussw0e 23h四月物语
+ussw0i 23h冬季限定
+szkp4y 23g有你听我的故事
+tcnkhk 03g普渡众生
+thtlgs 03g有色眼镜
+thtlm5 03g无人之镜
+selbtb 03f你的世界
+qmhn77 23e某种老朋友
+r39vgx 23e记得
+r39vgz 23e边一个发明了ENCORE
+pvkwxt 23d神奇的糊涂魔药
+q5li0g 23d难道喜欢处女座
+qemxn6 23d在空中的这一秒
+pvkx1q 23c拼命无恙
+pvkxfi 23c特伦斯梦游仙境
+pvkxh4 23c时光倒流一句话
 >ONE OK ROCK
 ueudjn s32Wherever you are
 ueudsw c34The Beginning
@@ -2643,6 +3268,69 @@ nwbyso 137Writing's On the Wall
 ntu5zs 136Make It to Me
 nttnuj 135Lay Me Down
 t60wom 135Money On My Mind
+>Westlife
+kdkk3l 92xYou Raise Me Up
+7pvuzs 92sMy Love
+4emrqc 92rFlying Without Wings
+nxqrxw 13bHello My Love
+5lgq3u 131What About Now
+5lgq51 131I'll See You Again
+3cmhks 12yThe Rose
+3cmhmu 12yTotal Eclipse of the Heart
+3cmhoz 12yAll Out of Love
+4ems6t 12uMandy
+6mp0i2 12tSafe
+kywq2g 12tWhy Do I Love You
+kywq53 12tI Wanna Grow Old with You
+kywq5i 12tWorld of Our Own
+487akp 12sWhat Makes a Man
+487bgu 12sSoledad
+487bgy 12sPuzzle of My Heart
+4emrs2 12rFool Again
+4emrum 12rSeasons In the Sun
+4emryk 12rMore Than Words
+>杨丞琳	Rainie Yang
+5qrqre o31雨爱
+565c0r 82y左边
+5b6bpi 82x暧昧
+olrjm8 03b删拾
+o9620b 039青春住了谁
+uc18q8 038年轮说
+uc18rc 038观众
+uc18vw 036失忆的金鱼
+uc1908 036其实我们值得幸褔
+9v1pkh 035为爱启程
+92z7e2 034少年维特的烦恼
+ud6grn 034天使之翼
+ud6grr 034勇敢很好
+7o9mp0 033仰望
+7o9mr6 033我们都傻
+5qrqry 031匿名的好友
+5avwbf 030带我走
+565by6 02y遇上爱
+5b6bpl 02x理想情人
+5b6bpo 02x只想爱你
+>田馥甄	Hebe Tien
+cbj55s o35你就不要想起我
+917w0v o32寂寞寂寞就好
+gtws9r 837小幸运
+34o2f45 g3i要去什么地方
+34o2f44 03i大船
+34o2f4c 03i值得纪念的垃圾
+pdb1k1 03c先知
+pdb23t 03c一一
+pdb2dq 03c无人知晓
+pdb2dv 03c讽刺的情书
+pdb2m3 03c悬日
+pdb2mf 03c或是一首歌
+mkvxky 03a爱了很久的朋友
+nlu5c0 03a自己的房间
+iquv9v 038余波荡漾
+cbj53b 035不醉不会
+cbj55u 035爱著爱著就永远
+9001od 033还是要幸福
+9007bo 033魔鬼中的天使
+917te2 032我想我不会爱你
 >Guns N' Roses
 msbm18 p2fSweet Child O' Mine
 ntvem9 92jNovember Rain
@@ -2663,26 +3351,6 @@ msbbjg 12fNightrain
 msbbjm 12fParadise City
 msblxa 12fMy Michelle
 msbm1c 12fRocket Queen
->Harry Styles
-qpvldc p3eAs It Was
-k9y66x p39Sign of the Times
-oklwwn 93bWatermelon Sugar
-uxxois h3iAmerican Girls
-uxxoj1 h3iComing Up Roses
-uxxoip 13iAperture
-qpvld5 13eMusic For a Sushi Restaurant
-qpvlda 13eLate Night Talking
-qpvldg 13eMatilda
-qpvlfw 13eSatellite
-qpvlfy 13eLove Of My Life
-oklwwm 13bGolden
-oklwwq 13bAdore You
-oklwwr 13bLights Up
-oklwwu 13bCherry
-oklwwv 13bFalling
-oklwx2 13bFine Line
-k9y6i4 139Sweet Creature
-k9y6ii 139Kiwi
 >Phan Mạnh Quỳnh
 ptz7ex d39Có Chàng Trai Viết Lên Cây
 uxsumx d38Khi Người Mình Yêu Khóc
@@ -2723,6 +3391,26 @@ n1g363 53aI Know U Know
 js60vj 539Đi Để Trở Về
 ioyx3q 538Day Dream
 ivfuh7 538Lalala
+>林宥嘉	Yoga Lin
+91rtxl o31说谎
+8x65ar 834浪费
+91zm91 830残酷月光
+tz6sf1 03h怪情歌
+sp9efo 03g谁不想
+sp9efw 03g一家人相亲相爱
+rszahp 03f我不是神 , 我只是平凡却直拗爱着你的人
+o3n511 03b别让我走远
+ohrohm 03b少女
+ilodsq 038天真有邪
+ilodsu 038一点点
+hjocul 037兜圈
+eceuva 036口的形状
+8x65aw 034傻子
+90lvea 033自然醒
+90m64z 033想自由
+91z9k2 030神秘嘉宾
+91ze6m 030伯乐
+9usotl 02z走钢索的人
 >Chappell Roan
 rpcsco p3cPink Pony Club
 sqglbs 93gGood Luck, Babe!
@@ -2761,6 +3449,44 @@ ldyfaw 13aChange
 ldyf2e 139How Long
 h22ttg 138Dangerously
 h22ttj 137Marvin Gaye
+>张信哲	Jeff Chang
+jb2si6 82s信仰
+jb2ybl 82n过火
+erucam 82l爱如潮水
+j2e5h1 036爱你的宿命
+jctsl0 02y做你的男人
+j5ws33 02w白月光
+jb2qdh 02r爱就一个字
+jb2uzb 02p用情
+jb2zs6 02o太想爱你
+bu6vu9 02n宽容
+erue81 02n我是真的爱你
+jb2ybf 02n不要对他说
+753kin 02m别怕我伤心
+753kis 02m有一点动心
+753kix 02l我真的愿意
+erue88 02k难以抗拒你容颜
+eruccl 02j让我忘记你的脸
+erue74 02h我们爱这个错
+>赵雷	Zhao Lei
+shh7wg 83e我记得
+shh7wi 83e程艾影
+shh7zt 838成都
+shh7wh 03e船长
+shh7wj 03e小行迹
+shh6iq 03b小人物
+shh7x3 038朵
+shh7zq 038阿刁
+shh7zr 038鼓楼
+shh7zv 038无法长大
+shh801 038八十年代的歌
+shh802 038再见北京
+shh90j 036少年锦时
+shh90l 036我们的时光
+shh90m 036理想
+shh90n 036三十岁的女人
+shhah5 033画
+shhah8 033南方姑娘
 >Kendrick Lamar
 tgklhl p3gNot Like Us
 tgisz7 93gluther
@@ -2779,6 +3505,42 @@ ntub3q 138untitled 06 l 06.30.2014.
 ntuvuy 137King Kunta
 ntuvv2 137Alright
 nttr7g 134Now Or Never
+>USHER
+f9xx0b 932DJ Got Us Fallin' in Love
+6dwlxi 92wYeah!
+4fvkyt 92tU Remind Me
+nycodt 134Climax
+nycohc 134Lemme See
+f9xwzo 132There Goes My Baby
+f9xwzr 132Omg
+5p7juo 131Hey Daddy
+4nprtr 130Love In This Club
+4nprtv 130Trading Places
+4npruj 130Love In This Club, Pt. II
+6dwm16 12wConfessions
+6dwm3g 12wBad Girl
+6dwm3n 12wThat's What It's Made For
+4fvl1w 12tU Got It Bad
+4m0mjl 12pYou Make Me Wanna...
+4m0mjr 12pNice & Slow
+>任贤齐	Richie Jen
+348a5id 82q伤心太平洋
+348a5in 82q对面的女孩看过来
+2nrq2v 82o心太软
+s56i63 03f好久不见
+erf0dq 032对折
+faf2ys 02v还有我
+up2ayd 02t再出发
+akqhx6 02s春天花会开
+hpupmw 02s小雪
+hqunqb 02s天涯
+ojswvc 02s流着泪的妳的脸
+pbwuhy 02s兄弟
+348a5ic 02r一个男人的眼泪
+ohv0ya 02q心情车站
+ohv0yg 02q任逍遥
+348a5ib 02q我是一只鱼
+2o20m8 02p很受伤
 >MAMAMOO
 o305h3 b3bgogobebe
 olvgod b3bHIP
@@ -2847,7 +3609,7 @@ dwddft 12fWhere Do Broken Hearts Go
 5ryf4s 12dYou Give Good Love
 5ryf4v 12dSaving All My Love for You
 tim9dp 12dHow Will I Know
->谢安琪	謝安琪
+>谢安琪	Kay Tse
 nuy99y a31年度之歌
 nvbp75 a30钟无艳
 nvijmt a30囍帖街
@@ -2864,6 +3626,39 @@ gou3u4 236家明
 gou3ug 236独家村
 nvkpeb 231载我走
 gvzx9c 22x我歌...故我在
+>郁可唯	Yisa Yu
+o3ugn8 83b路过人间
+qzc79r 835时间煮雨
+8zjo3i 832指望
+v67e2n 03i清清如我
+34ve4fo 03i风轻
+34ve4fq 03i过了
+jm0kac 038倒流
+eqls6q 036唯
+96drq4 034失恋事小
+8zkk4r 033伤不起
+8zkk4t 033微加幸福
+8zkk4y 033好朋友只是朋友
+8zjo3h 032暖心
+34ve43w 000银耳
+34ve4fl 000而后
+34ve4fn 000层层
+>Alicia Keys
+4vbc68 92zNo One
+sch8fm 92vIf I Ain't Got You
+340r9d0 92tFallin'
+pjz0pg 13bShow Me Love
+9apo2m 134Girl On Fire
+9mcvwg 134Brand New Me
+5n7pfz 131Try Sleeping With a Broken Heart
+5n7ph8 131Un-thinkable
+5n7pif 131Empire State of Mind, Pt. 2
+4vbc67 12zSuperwoman
+4vbc69 12zLike You'll Never See Me Again
+4vbc6d 12zTeenage Love Affair
+480vx4 12vYou Don't Know My Name
+480w2w 12vDiary
+48z1xt 12tA Woman's Worth
 >Bryan Adams
 ntsf6g 92g(Everything I Do) I Do It for You
 rpx71i 92dHeaven
@@ -2880,22 +3675,22 @@ rpx71h 12cRun To You
 ntq9jk 12bThis Time
 ntq9jn 12bStraight from the Heart
 ntq9jq 12bCuts Like a Knife
->Phil Collins
-nrr1y2 92rYou'll Be In My Heart
-izve7t 92hAnother Day In Paradise
-ht3461 929In the Air Tonight
-ntq3fr 12vOn My Way
-nrr1r7 12rStrangers Like Me
-ibkfv6 12hI Wish It Would Rain Down
-izve69 12gTwo Hearts
-izve6w 12gA Groovy Kind of Love
-i6a6yf 12dDon't Lose My Number
-i6a707 12dTake Me Home
-izve6b 12dSussudio
-i6a6ye 12cOne More Night
-izve6s 12cAgainst All Odds
-hw5xk2 12aI Don't Care Anymore
-hw5xkg 12aYou Can't Hurry Love
+>Céline Dion
+7xb0z6 92nBecause You Loved Me
+hhnl0m 92lThe Power of Love
+oi1ut8 92lMy Heart Will Go On
+oi1yut 12uI Surrender
+3bu0p3 12sI Drove All Night
+oi1yqa 12sI'm Alive
+oi1yxz 12sA New Day Has Come
+nzavk5 12rThat's the Way It Is
+pf72pc 12qO Holy Night
+7xb0uh 62p我心永恒 · My Heart Will Go On
+od6cem 12oIt's All Coming Back to Me Now
+od6cub 12oAll By Myself
+od6d0l 12oI Love You
+nzavgw 12kIf You Asked Me To
+od6bm1 12iWhere Does My Heart Beat Now
 >Shawn Mendes
 34nq5ml 938There's Nothing Holdin' Me Back
 34nq5mo 938Treat You Better
@@ -2928,6 +3723,22 @@ u2xu82 53aNgười Ta Có Thương Mình Đâu
 ry7rv9 52zMuốn Khóc Thật To
 spwv3l 52zĐông
 uvenre 52zBốn Chữ Lắm
+>汪苏泷	Silence Wang
+341gugv 834万有引力
+341guru 834有点甜
+341gyyu 832小星星
+345po6j 03i写故事的人
+34kwsae 03i路过晴朗
+tploc5 03h像晴天像雨天
+rzwube 03f只想把你偷偷藏好
+341g0st 03f我想念
+341gdcj 03d剑魂
+341gk58 03a忽而今夏
+341gg1w 037年轮
+341gw4a 036黑眼圈
+341gw4v 036晴
+341guwf 034第一首情歌
+341gze3 032慢慢懂
 >NCT 127
 t7su44 b3fFact Check
 t81w6h b3cKick It
@@ -2956,7 +3767,7 @@ odjm8b 33bBOOM
 mgxgjx 33aGO
 nq8pg4 33aWe Go Up
 iz60pn 338Chewing Gum
->卫兰	衛蘭
+>卫兰	Janice Vidal
 9pea01 q34街灯晚餐
 96kmqt q2x大哥
 96kmqv a30就算世界无童话
@@ -3009,32 +3820,6 @@ s1g4px b3dMONEY
 34w7u7o 33iCut U Off
 34w7u7p 33iSweat
 taoojj 33gMoonlit Floor
->Lionel Richie
-o9zcbr 934Endless Love
-ntsftn 92bAll Night Long
-ntsftz 92bHello
-o9zcbw 12qLady
-o9zcbq 12lSail On
-ntsfu6 12dSay You, Say Me
-nvohet 62d说你说我 · Say You, Say Me
-ntrpdo 12bStuck On You
-nwrfyd 12bLove Will Find a Way
-ntrpdj 12aTruly
-ntsfqb 12aYou Are
-ntsfqy 12aMy Love
->容祖儿	容祖兒
-8ymwj4 a33花千树
-8v0hbz a2w16号爱人
-cift12 a2t痛爱
-34olkuk i3i阳光普照
-n46udn i3a心之科学
-pheqcf 23c东京人寿
-uimken 234连续剧
-cift0c 232破相
-cift0j 22x一拍两散
-cift0r 22x借过
-cift0t 22v出卖
-cift0v 22t怯
 >Spice Girls
 bzf044 92pViva Forever
 q111uv 92oWannabe
@@ -3071,7 +3856,19 @@ jyos62 139Paris
 jd05o6 138All We Know
 hd9ias 137Roses
 nwqwvu 100This Feeling
->童安格
+>刘文正	Liu Wen Zheng
+ojmq1c 826兰花草
+ojmptq 81z迟到
+ojmq0w 81z三月里的小雨
+nv2zbr 031热线你和我
+nv2zbh 02b太阳一样
+nv2zei 02b爱像什么
+nv2zr1 02b耶利亚女郎
+pt93gl 029却上心头
+s0ubfb 026闪亮的日子
+ojmq0l 01z风儿轻轻吹
+ojmq0p 01z谁在眨眼睛
+>童安格	Angus Tung
 nvmrbc 82i把根留住
 nvb3zn 82h耶利亚女郎
 nvm2ty 82h其实你不懂我的心
@@ -3094,6 +3891,17 @@ nwpq3v 125If I Can't Have You
 nuscyb 123Nights on Broadway
 nwplpu 123Jive Talkin'
 nvt99m 11zHow Can You Mend a Broken Heart
+>Destiny's Child
+3leuk2 92tSurvivor
+livka1 92tBootylicious
+4eunre 92rSay My Name
+3fg1ec 12wSoldier
+3fg1eg 12wCater 2 U
+3fg1jc 12wGirl
+3fg1jm 12wIf
+3leunp 12tDangerously In Love
+4eunmb 12rBills, Bills, Bills
+4eunq3 12rJumpin', Jumpin'
 >ENHYPEN
 sz79v5 b3gXO
 rwks1z b3fBite Me
@@ -3127,17 +3935,6 @@ vajflu 33iCrescendo
 trh9fp 33hKNOW ABOUT ME
 uf7doi 33hBlue Valentine
 rxgx0p 33eDICE
->任贤齐	Richie Jen
-348a5id 82q伤心太平洋
-348a5in 82q对面的女孩看过来
-2nrq2v 82o心太软
-erf0dq 032对折
-up2ayd 02t再出发
-akqhx6 02s春天花会开
-hqunqb 02s天涯
-pbwuhy 02s兄弟
-ohv0yg 02q任逍遥
-348a5ib 02q我是一只鱼
 >光良	Michael Wong
 qezj7b 82y约定
 2qeeg1 82x童话
@@ -3160,50 +3957,6 @@ i2e31o 032继续
 i2e31p 032我们没有在一起
 2idkp3 02u当爱在靠近
 2jhruu 02t成全
->古巨基	Leo Ku
-pc2kbu a2y爱得太迟
-pcd5fu a2w爱与诚
-pcd5fs a2v必杀技
-mlba81 03a不老男孩
-gkr8p6 037找到你是我最伟大的成功
-pc2kkp 030还是好朋友
-sjoc8r 02t好想好想
-sjoblu 02r喜欢
-sjobm3 02r许愿
-5m24r9 02p忘了时间的钟
->告五人	Accusefive
-oophkg 83b带我去找夜生活
-pkhhp1 83b爱人错过
-old3wp 83a披星戴月的想你
-34kwbv0 03i在这里等你
-rmh970 03f我想要占据你
-rmh971 03f一念之间
-qz7wqx 03e给你一瓶魔法药水
-qgfsal 03d好不容易
-pjorjv 03c在这座城市遗失了你
-pjorjw 03c唯一
->张学友	Jacky Cheung
-ntvr6v 82m一千个伤心的理由
-nvdr6z 82l吻别
-nvdrcb 82l一路上有你
-nuy4vg 02u咖啡
-nuvngk 02r心如刀割
-nvbibb 02n人在雨中
-nvrc5o 02n忘记你我做不到
-nvrc5q 02n情书
-nvdrcq 02l秋意浓
-nvbcrh 02e月半弯
->张杰	Jason Zhang
-jygpr6 839三生三世
-fosu91 836剑心
-qzc71y 835他不懂
-tzboyt 03h千万次想像
-s3zbfp 03f万物不如你
-s7mc4v 03f云之羽
-mcpuo6 03a如歌
-ixduj1 038浮诛
-qzc6ih 037听
-qzc2nc 030天下
 >张震岳	A-Yue
 axwkfn 82z思念是一种病
 2po90y 82q自由
@@ -3215,17 +3968,6 @@ axwkjp 02x再见
 2j810o 02u一切再重来
 2j4f5k 02p爱的初体验
 2j4g42 02p秘密
->张韶涵	張韶涵
-8uyuxi 82z梦里花
-8uzevo 82w手心的太阳
-8v6py2 82w寓言
-s7sm6k 03c破茧
-8urhyl 031看得最远的地方
-8urivl 02z不想懂得
-8uyuxj 02z不痛
-8uyskg 02y喜欢你没道理
-8uzevy 02w猜不透
-8v6py4 02w我的最爱
 >方大同	Khalil Fong
 q4mtgj o36特别的人
 3n77e7 o2y爱爱爱
@@ -3237,40 +3979,7 @@ tb2shp 03g回留
 8xj94h 033好不容易
 8vqeng 031红豆
 56lcr3 030为妳写的歌
->林宥嘉	Yoga Lin
-91rtxl o31说谎
-8x65ar 834浪费
-91zm91 830残酷月光
-tz6sf1 03h怪情歌
-sp9efw 03g一家人相亲相爱
-ilodsq 038天真有邪
-hjocul 037兜圈
-8x65aw 034傻子
-90lvea 033自然醒
-90m64z 033想自由
->汪苏泷	Silence Wang
-341gugv 834万有引力
-341guru 834有点甜
-341gyyu 832小星星
-345po6j 03i写故事的人
-34kwsae 03i路过晴朗
-tploc5 03h像晴天像雨天
-rzwube 03f只想把你偷偷藏好
-341gk58 03a忽而今夏
-341gg1w 037年轮
-341gw4v 036晴
->田馥甄	Hebe Tien
-cbj55s o35你就不要想起我
-917w0v o32寂寞寂寞就好
-gtws9r 837小幸运
-34o2f45 g3i要去什么地方
-34o2f4c 03i值得纪念的垃圾
-pdb2dq 03c无人知晓
-pdb2m3 03c悬日
-cbj55u 035爱著爱著就永远
-9001od 033还是要幸福
-9007bo 033魔鬼中的天使
->草蜢
+>草蜢	Grasshopper
 nuwzn3 a2l宝贝, 对不起
 nvbsi5 a2i半点心
 nvbqa0 a2g失恋
@@ -3281,51 +3990,7 @@ nvbt34 22j忘情森巴舞
 nuxiba 22g世界会变得很美
 nvbsso 22g三分钟放纵
 nvbu4i 22g我们都是这样失恋的
->莫文蔚	Karen Mok
-3bcu27 o2r阴天
-shcu4z o2r忽然之间
-avkg4n 82s盛夏的果实
-uumppt 03a慢慢喜欢你
-uumpcq 036不散,不见
-8ubv5d 02y如果没有你
-2pc7l5 02s寂寞的恋人啊
-2xi9mj 02p他不爱我
-2xibob 02p电台情歌
-gveyex 02p广岛之恋
->许嵩	Vae Xu
-ffzh2r 82y玫瑰花的葬礼
-hpuyhr 82y清明雨上
-hpuyhx 82y有何不可
-ffyftm g32素颜
-imk6ol 038雅俗共赏
-f4n6hz 036惊鸿一面
-hpxywe 034幻听
-fycuel 033千百度
-hpvbin 031庐州月
-hpuyhw 02y如果当时
->赵雷	Zhao Lei
-shh7wg 83e我记得
-shh7wi 83e程艾影
-shh7zt 838成都
-shh7zq 038阿刁
-shh7zr 038鼓楼
-shh7zv 038无法长大
-shh802 038再见北京
-shh90l 036我们的时光
-shhah5 033画
-shhah8 033南方姑娘
->郁可唯	Yisa Yu
-o3ugn8 83b路过人间
-qzc79r 835时间煮雨
-8zjo3i 832指望
-v67e2n 03i清清如我
-8zkk4t 033微加幸福
-8zkk4y 033好朋友只是朋友
-8zjo3h 032暖心
-34ve43w 000银耳
-34ve4fl 000而后
-34ve4fn 000层层
->陈淑桦	陳淑樺
+>陈淑桦	Sarah Chen
 hb1hol 82m笑红尘
 2i409k 82i滚滚红尘
 hb1ho5 82h梦醒时分
@@ -3336,18 +4001,7 @@ hb1ho8 02j这样爱你对不对
 2i3znd 02i情关
 2i3zsq 02i一生守候
 2i3vdv 02h傲慢与偏见
->飞儿乐团	F.I.R.
-8xgogc 82z月牙湾
-48da25 82x千年之恋
-48da6g 82w我们的爱
-nodoyd 03a星火
-3edw1x 035天天夜夜
-8xo4xy 033亚特兰提斯
-8xo52k 033泪光闪烁
-48dacy 02x把爱放开
-48dah0 02w你的微笑
-4n66v8 02w我要飞
->高胜美	高勝美
+>高胜美	Alicia Kao
 pt93nn 82k青青河边草
 pt979s 82k千年等一回
 pt98dg 82j哭砂
@@ -3378,6 +4032,26 @@ ntsqxt 132Just Can't Get Enough
 ntsokr 131Meet Me Halfway
 nwx5nd 131Rock That Body
 nwpkw2 12qClap Your Hands
+>Jessie J
+ntu5oc 937Flashlight
+nttiua 933Price Tag
+nttjfd 933Domino
+ntvheg 13aI Got You
+nttnjd 136Burnin' Up
+nttnum 136Personal
+nttnux 136Masterpiece
+nttj31 133Who's Laughing Now
+nttj3k 133Who You Are
+>Lizzo
+r18cji 93eAbout Damn Time
+orzixm 939Truth Hurts
+j0rwy3 938Good as Hell
+rxq930 13fPink
+qs09od 13e2 Be Loved
+o0o9es 13bJerome
+mjgbjv 13aFitness
+orzixl 13aBoys
+orzixn 139Water Me
 >Noo Phước Thịnh
 nxkw4x d3aThương Em Là Điều Anh Không Thể Ngờ
 uc4s7v d39Chạm Khẽ Tim Anh Một Chút Thôi
@@ -3398,7 +4072,27 @@ c6tly0 134Feel This Moment
 7aefsm 133International Love
 7aefsf 132Hey Baby
 5euctf 131Hotel Room Service
->伍佰 & China Blue
+>The Killers
+nv3v87 p2vMr. Brightside
+ntvb1i 92yWhen You Were Young
+p8nmz7 92wSomebody Told Me
+ntuq1q 130Human
+ntvb1u 12yRead My Mind
+p8nmz3 12wJenny Was a Friend of Mine
+p8nmz5 12wSmile Like You Mean It
+p8nmz9 12wAll These Things That I've Done
+p8nmzd 12wChange Your Mind
+>blink-182
+ntucht 92vI Miss You
+pbz0k9 92tThe Rock Show
+nvsh2v 92rAll the Small Things
+s8ggqp 13fONE MORE TIME
+s9rwz5 138She's Out of Her Mind
+ntucmn 12vAlways
+ntub43 12tFirst Date
+nvabvc 12tStay Together for the Kids
+ntu7na 12rAdam's Song
+>伍佰 & China Blue	Wu Bai & China Blue
 dd59jb 82y妳是我的花朵
 dw5qts 82w突然的自我
 2kynop 82oLast Dance
@@ -3408,17 +4102,27 @@ dw5eyt 031如果这都不算爱
 2kynpa 02o挪威的森林
 2i4jd4 02m牵挂
 2i4jvi 02m浪人情歌
->姜育恒	姜育恆
-uk6tkf 82l驿动的心
-uk6wdz 82l跟往事干杯
-uk6wbl 82h再回首
-9sv9az 032家后
-3de0qc 02n其实我真的很在乎
-uk6wg9 02h多年以后
-oa5n9c 02c最后的温柔
-qugswl 02c爱我
-qugt7l 02c串起又散落
->费玉清	費玉清
+>信乐团	Shin Band
+dkdlhv 82v离歌
+dkcx2i 82u死了都要爱
+dpwx73 82uOne Night In 北京
+dkdpms 02w海阔天空
+dkdpmu 02w千年之恋
+dpwx7i 02w假如
+dkdlht 02v天高地厚
+dkdli5 02v不会消失的夜晚
+dkcx2j 02u一了百了
+>范晓萱	Mavis Fan
+8wiacv 82o雪人
+97h4ej 82o健康歌
+97h4em 82o豆豆龙
+8vf9rq 02r我要我们在一起
+8whoue 02q哭了
+8whouh 02q氧气
+9675lp 02p我爱洗澡
+boqf2l 02n自言自语
+boqf2m 02n眼泪
+>费玉清	Fei Yu-Ching
 4n5vlo 82y千里之外
 63rajk 82f一剪梅
 nvgagk 82c梦驼铃
@@ -3428,7 +4132,7 @@ gntzeo 02z橄榄树
 khjbvw 02k情深往事
 nvgakq 02b一翦梅
 4cvu3n 027晚安曲
->赵传	趙傳
+>赵传	Zhao Chuan
 eocu6n 82l爱要怎么说出口
 eocu8h 82i我是一只小小鸟
 hrcc6y 82g我很丑可是我很温柔
@@ -3438,6 +4142,25 @@ eocu7m 02i我终于失去了你
 94dk9a 02h你如何还能这样温柔
 2xc63s 02g英勇勋章
 eocu71 025当初应该爱你
+>齐秦	Chyi Chin
+nvbq4z 82f大约在冬季
+33v46l0 82f花祭
+33ve9iu 82d狼
+sqa1b5 03g别离曲
+olyzan 03b大约在冬季 2019
+lzs9vh 039鼓声若响
+nvb8xu 02l思慕的人
+33ve9ix 02d原来的我
+33ve9j4 02d不必勉强
+>50 Cent
+nvq35v 92xCandy Shop
+ntvndq 92vIn da Club
+ntvne6 92v21 Questions
+nvq36d 12xJust a Lil Bit
+nvq36a 12wDisco Inferno
+ntvndo 12vMany Men
+ntvndx 12vIf I Can't
+ntvne3 12vP.I.M.P.
 >ASIAN KUNG-FU GENERATION
 pepyyf c32ソラニン
 peq9vs c2wリライト
@@ -3465,15 +4188,6 @@ pvb615 43dなないろ
 pcc7rj 43cアカシア
 o80866 42zプラネタリウム
 o8086f 42xカルマ
->Fall Out Boy
-nttwxi 936Centuries
-nts9by 92xSugar, We're Goin Down
-ntuorq 92xMy Songs Know What You Did In The Dark
-nttx0e 137Uma Thurman
-nttx21 136Immortals
-ntt27i 12zThis Ain't a Scene, It's an Arms Race
-ntt2dz 12zThnks Fr Th Mmrs
-nts9br 12xDance, Dance
 >GLAY
 gewkg3 c2q誘惑
 gecqid c2pHOWEVER
@@ -3483,6 +4197,15 @@ gewkg8 42rWinter, again
 gehdrw 42pずっと2人で⋯
 gehdrx 42oグロリアス
 gehe6o 42o春を愛する人
+>Paramore
+9t589l 935Still Into You
+4v8s47 930Decode
+a032cb 92zMisery Business
+9t589i 135Ain't It Fun
+a02yzn 131The Only Exception
+a02yzs 131All I Wanted
+a032c9 12zThat's What You Get
+a032cf 12zCrushcrushcrush
 >Red Hot Chili Peppers
 fmz0zf 92tCan't Stop
 fo8isr 92rCalifornication
@@ -3492,7 +4215,7 @@ fmytpi 12yDani California
 fo8iss 12rScar Tissue
 fo8it0 12rOtherside
 fo8isq 12jGive It Away
->コブクロ
+>コブクロ	Kobukuro
 cqvk1r c32流星
 4trv9r c2z蕾
 nuf64i c2w桜
@@ -3501,7 +4224,7 @@ ijo3aa 437未来
 nuf658 42zここにしか咲かない花
 4trv5r 42y君という名の翼
 nuf657 42wMillion Films
->中島 美嘉
+>中島 美嘉	Mika Nakashima
 pe87jm c35僕が死のうと思ったのは
 34lo0jk c2x桜色舞うころ
 pe6r9c c2v雪の華
@@ -3510,7 +4233,7 @@ pfqsj8 432一番綺麗な私を
 pe76tr 430ORION
 pe9c8o 42uWILL
 pfqsf5 42tSTARS
->崔健
+>崔健	Cui Jian
 q81gqa 82h花房姑娘
 q81gxd 82h假行僧
 q81h2s 82h一无所有
@@ -3519,7 +4242,7 @@ qb81ow 02q时代的晚上
 qaos0y 02m红旗下的蛋
 q81h2l 02h出走
 q81h2u 02h不是我不明白
->福山 雅治
+>福山 雅治	Masaharu Fukuyama
 nw8e4m c33家族になろうよ
 nv940c c2v虹
 nv5uch c2s桜坂
@@ -3528,7 +4251,7 @@ seoqk8 43f想望
 nv7b0c 431最愛
 pehyoz 42rSquall
 pehz0t 42nHELLO
->老狼
+>老狼	Lao Lang
 heyls2 82n恋恋风尘
 heylsb 82n同桌的你
 heylsc 82n睡在我上铺的兄弟
@@ -3545,7 +4268,7 @@ v6z38o 42oDAHLIA
 v6z3i5 42mRusty Nail
 pf0p98 42jSilent Jealousy
 pf0pb4 42jSay Anything
->きゃりーぱみゅぱみゅ
+>きゃりーぱみゅぱみゅ	Kyary Pamyu Pamyu
 ax0eki c35にんじゃりばんばん
 7hz9ga c33PONPONPON
 i9agd2 c33つけまつける
@@ -3553,6 +4276,22 @@ i9agd2 c33つけまつける
 h23zgr 437Crazy Party Night 〜ぱんぷきんの逆襲〜
 ax0emi 435インベーダーインベーダー
 i9aggi 435キミに100パーセント
+>大张伟	Wowkie Da
+mpakx8 83a阳光彩虹小白马
+mw9ktc 83a葫芦娃
+r3q3sw 836倍儿爽
+s5poce 03f万物盛开法则
+pnz2ub 03d世上最美好的祈祷
+q58clw 03d满怀可爱所向披靡
+oo8t5u 03b我怎么这么好看!
+>杨宗纬	Aska Yang
+jygpk3 839凉凉
+s0zxi4 837一次就好
+nwe7c4 830洋葱
+sjoeic 035其实都没有
+sjoess 033那个男人
+nwe7ca 030对爱渴望
+9v1ryn 02z背叛
 >SUNMI
 nqv8mb b3aSiren
 l2gwfq b39Gashina
@@ -3567,26 +4306,12 @@ s3cyzs b2zTell Me
 s3cc97 338Why So Lonely
 s3i6ir 337Rewind
 s3dqxd 333Be My Baby
->凤凰传奇	鳳凰傳奇
-r372pz 832荷塘月色
-r35lly 831最炫民族风
-r35ogr 82x月亮之上
-r372py 032我从草原来
-r35llz 031全是爱
-r35mlh 02z自由飞翔
->张碧晨	張碧晨
-s6kont 83d光的方向
-qc8o92 838渡红尘
-guy94h 837年轮
-v67e7g 03i众里寻他千百度
-rzwukt 03f你是我此生唯一所愿
-mfmeoe 03a听雪
 >BABYMONSTER
 sqqkqy b3gSHEESH
 tbr5rb b3gDRIP
 sekpo6 b3fBATTER UP
-33v3r06 n3iCHOOM
-34ulocg n3iDESERVE
+33v3r06 j3iCHOOM
+34ulocg j3iDESERVE
 >Clean Bandit
 nreauj 939Symphony
 ngnrkx 938Rockabye
@@ -3603,6 +4328,11 @@ as3vgh p25Dreams
 3cfe9j 92fEverywhere
 9tot2b 924Go Your Own Way
 gbc1bm h25The Chain
+>John Williams
+1h5phg 92tHedwig's Theme
+ntund4 92lTheme from Jurassic Park
+mr4i3u 925Star Wars (Main Title)
+ntsc3h 123Main Title and First Victim
 >KATSEYE
 tx1l76 b3hGnarly
 tyhys1 b3hGabriela
@@ -3612,7 +4342,12 @@ szwl2x b3gTouch
 sgw0he b3gLove 119
 sxnrmq b3gBoom Boom Bass
 sdmj90 b3fGet A Guitar
-34uieqo n3iInsomnia
+34uieqo j3iInsomnia
+>侧田	Justin Lo
+eywx11 q2x命硬
+f62kqs a2x情歌
+fy114b a2x好人
+fdnol5 i2x美丽之最
 >AKB48
 d4h3hu c35恋するフォーチュンクッキー
 6drli8 c32ヘビーローテーション
@@ -3629,14 +4364,14 @@ nwx7m3 92wLonely
 pn5fl8 b3aTravel
 pmuiix b39Some
 nxercb b38Galaxy
+>Billy Joel
+2mjzke 92hWe Didn't Start the Fire
+2mjzbo 92bUptown Girl
+2mjyuz 921Piano Man
 >Bob Marley & The Wailers
 nttqgi 926Is This Love
 qvlz01 925Three Little Birds
 ntunva 922No Woman, No Cry
->Christina Aguilera
-4mht8a 92uBeautiful
-ln2m2d 92rGenie In a Bottle
-ln2m2e 92rWhat a Girl Wants
 >Creedence Clearwater Revival
 34dpjl1 p1xBad Moon Rising
 ntwc92 91yHave You Ever Seen The Rain
@@ -3645,6 +4380,10 @@ ntwovs 91xFortunate Son
 sndlwj b3gWelcome to the Show
 rxs3xh b3bTime of Our Life
 rxs6p4 b39You Were Beautiful
+>Dean Martin
+bz8rfk 91nBaby, It's Cold Outside
+34mjhsa 91nLet It Snow! Let It Snow! Let It Snow!
+bueo34 e1i摇摆 · Sway
 >Eve
 pctyxh c3c廻廻奇譚
 lph1qd c39ナンセンス文学
@@ -3653,6 +4392,18 @@ lph1qf c39ドラマツルギー
 pepzxy c32Sign
 pes5lo c2yCOLORS
 pepmmc c2wGO!!!
+>Fergie
+ntqcb3 92yBig Girls Don't Cry (Personal)
+qrwtn4 92yFergalicious
+qrwtr4 92yGlamorous
+>Johnny Cash
+o1060a 92uHurt
+45fukt 91rRing of Fire
+lc3t9f 91jFolsom Prison Blues
+>Journey
+2smbvb p29Don't Stop Believin'
+7vzgtc 92bFaithfully
+2mrnlb 929Open Arms
 >MISIA
 pfraou c3aアイノカタチ
 prmqdq c31逢いたくていま
@@ -3661,6 +4412,10 @@ pfr7f3 c2sEverything
 bf74l6 92wTake Me to Your Heart
 bid0ye 92nThat's Why (You Go Away)
 bid0w0 92l25 Minutes
+>Nelly
+ntryd0 92uHot In Herre
+ntrypo 92uDilemma
+ntsyzi 92sRide Wit Me
 >Nickelback
 mh5473 p2tHow You Remind Me
 3jnesp 92xPhotograph
@@ -3677,14 +4432,14 @@ e4z9jf b31Sorry, Sorry
 nwpp88 92pMan! I Feel Like a Woman!
 nwppgz 92pFrom This Moment On
 357p7r0 92pYou're Still the One
->Simple Plan
-8c6jb8 933Summer Paradise
-g91mp 92wWelcome to My Life
-metk2f 92uPerfect
 >The Cranberries
 secn0o p2mZombie
 ntryfz 92lLinger
 33w1f26 92kDreams
+>Train
+7183ec 931Hey, Soul Sister
+7183he 931Marry Me
+ps1ai4 92tDrops of Jupiter
 >Twenty One Pilots
 quyp5o 938Heathens
 g46lsy 937Stressed Out
@@ -3697,98 +4452,133 @@ nv7u0s 92fI Still Haven't Found What I'm Looking For
 pfc7dv c31again
 pfbmyd c2zCHE.R.RY
 pfcsvb c2yGood-bye days
->サザンオールスターズ
+>サザンオールスターズ	Southern All Stars
 fp5qoc c2sTSUNAMI
 fp5pvt c2i真夏の果実
 fo9jfy c27いとしのエリー
->井上あずみ
+>井上あずみ	Azumi Inoue
 6auupu c2gとなりのトトロ
 6auur3 c2gさんぽ
 6auuqx c2e君をのせて
->任然
+>任然	Renran
 t4xoz8 83c飞鸟和蝉
 sz049w 839无人之岛
 sz0626 838疑心病
->周慧敏
+>周慧敏	Vivian Chow
 nvmfum a00最爱
 nvmgbw a00痴心换情深
 nvmgcc a00自作多情
->回春丹
+>回春丹	Young Dan
 sey3lt 83f鲜花
 svnt3f 83d正义
 sey37a 83c艾蜜莉
->小蓓蕾组合
+>小蓓蕾组合	Xiao Bei Lei Zu He
 qmaxly 82s丢手绢
 qmbb6f 82s小兔子乖乖
 r4s8ev 82s粉刷匠
->幻彩超级组合
+>幻彩超级组合	Huan Cai Chao Ji Zu He
 341hdqo 82o蓝精灵
 341hfzj 82o歌声与微笑
 341hgh7 82o铁臂阿童木
->张杰
-34yg91g 834逆战
-34yg90x 832这,就是爱
-qzc2na 830明天过后
->成龙
+>成龙	Jackie Chan
 hswwg1 82m醉拳
 i22jr7 82l真心英雄
 2i2zce 82k壮志在我胸
->梁汉文
+>梁汉文	Edmond Leung
 firfyq a2v七友
 firfxw a2q缠绵游戏
 firfy5 a2q衣柜里的男人
->海来阿木
+>海来阿木	Hai Lai Amu
 tdoj94 83e别知己
 rki1lf 83c你的万水千山
 rki2di 83c点歌的人
->程响
+>程响	Echo
 qwjitz 83e可能
 pttipv 83c世界这么大还是遇见你
 qhj812 83c四季予你
->苏永康
+>苏永康	William So
 erfpah a2v那谁
 pz7ad4 82r爱一个人好难
 nv3t8n a2q越吻越伤心
->苏芮
+>苏芮	Julie Su
 4cvuqb 82l牵手
 nsl3po 82g奉献
 nux0t1 82b一样的月光
->莫文蔚
-uun9tf 839一生所爱
-uumoqv 837当你老了
-2q9u2x 82q爱情
->许冠杰
-nvdd1y a26财神到
-nvde6c a24半斤八两
-nvdf9c a22双星情歌
->谭咏麟
-o7cm32 a2g水中花
-nvc1dl a2d朋友
-nvnlbi a00难舍难分
->费翔
+>费翔	Kris Phillips
 qst69v 82f故乡的云
 qst6ps 82f冬天里的一把火
 qsuwlh 82f读你
->郑伊健
+>郑伊健	Ekin Cheng
 5pxqvw a2r极速
 8as46b 82q虫儿飞
 5pxr6a a2o友情岁月
->阿杜
+>阿杜	A-Do
 i23k9u 82u坚持到底
 i23k84 82t他一定很爱你
 i23kac 82t离别
->陈小春
-nvdayb 830独家记忆
-8tukwh 82v算你狠
-hcw6f5 a2p乱世巨星
->陈慧琳
+>陈慧琳	Kelly Chen
 nv2lsh a2t花花宇宙
 nv2m8d a2t不如跳舞
 ois3xp 82q记事本
->龙飘飘
+>龙飘飘	Long Piao-Piao
 34jyp85 835恭喜大家过新年
 34jyl3n 82t财神到
 34ka67m 82p恭喜恭喜
+>萧敬腾	Jam Hsiao
+uc9hle 831王妃
+uc9hrs 831新不了情
+349cymv 03i爱上你不是我决定
+uhmxfa 03h为爱狂欢
+sg3ps9 03f在无名指有你的名字
+qrku7h 03e阳光灿烂的日子
+pn6bxm 03d不完美的我
+p2qx46 03c猴笼
+piaf4t 03c萨哈星球
+n49k44 03a皮囊
+n49kg1 03a王妃 2.0
+n49kga 03a让我为你唱情歌
+n49kkm 03a你会在哪呢
+n49ko1 03a全是爱
+n49la7 03a发现
+n49lia 03a与海鸥交谈
+n49lii 03a我有多么喜欢你
+kkfh6q 039光线背后
+urd7hq 037袖手旁观
+urd7hr 037矜持
+urd7hv 037张三的歌
+urd7hw 037一次幸福的机会
+urd7hx 037亲密爱人
+urd7i0 037城里的月光
+f5ah24 036天敌
+ucpg00 033只能想念你
+ucpg2k 033怎么说我不爱你
+uc9hlh 031我不会爱
+uc9hlk 031阿飞的小蝴蝶
+uc9hrv 031无言花
+uc9hsp 031会痛的石头
+uc9hlf 030原谅我
+>蔡健雅	Tanya Chua
+b4om07 833Letting Go
+b4h1vz 831红色高跟鞋
+spz7bm 03g善良的我们
+sr0c10 03g芬兰距离
+rgn5b8 03f别让爱停摆 Love Will Empower Your Life
+nw2oyf 03a重来
+nw5qlb 03a遗书
+hdv1pr 037失语者
+biqxd4 035单恋曲
+biqxda 035坠落
+biqxej 035十万毫升泪水
+b4om05 033别找我麻烦
+b4h1vy 031抛物线
+b4h1w3 031若你碰到他
+b4gj29 02z达尔文
+b4gj2b 02z当你离开的时候
+b4gj2c 02z空白格
+b4gj2e 02z越来越不懂
+48da39 02x双栖动物
+4n68s9 02v无底洞
+4xd65z 02v陌生人
 >Dear Jane
 ouy6ig a3c银河修理员
 i0wyt9 a38哪里只得我共你
@@ -3810,27 +4600,26 @@ en09n8 236一去不返
 aphkv5 235无可避免
 by4xgy 235不许你注定一人
 o2k76j 234到此为止
->Westlife
-7pvuzs 92sMy Love
-4emrqc 92rFlying Without Wings
-nxqrxw 13bHello My Love
-5lgq3u 131What About Now
-5lgq51 131I'll See You Again
-3cmhks 12yThe Rose
-3cmhmu 12yTotal Eclipse of the Heart
-3cmhoz 12yAll Out of Love
-kdkk3l 12xYou Raise Me Up
-4ems6t 12uMandy
-6mp0i2 12tSafe
-kywq2g 12tWhy Do I Love You
-kywq53 12tI Wanna Grow Old with You
-kywq5i 12tWorld of Our Own
-487akp 12sWhat Makes a Man
-487bgu 12sSoledad
-487bgy 12sPuzzle of My Heart
-4emrs2 12rFool Again
-4emrum 12rSeasons In the Sun
-4emryk 12rMore Than Words
+>Lewis Capaldi
+nu96qa p3aSomeone You Loved
+okcxy4 93bBefore You Go
+va8xg4 13iStay Love
+u311y7 13hSurvive
+uinqgn 13hThe Day That I Die
+va8x5u 13hSomething In The Heavens
+ra8o8g 13fWish You The Best
+t4o7i9 13fLove The Hell Out Of You
+r2ohex 13eForget Me
+ra8o8r 13ePointless
+o0uo18 13bHold Me While You Wait
+o0uo1e 13bForever
+petu39 13bOne
+nu96q8 13aTough
+nw89ch 13aRush
+o0unwi 13aGrace
+ntvg14 139Mercy
+o0unwu 139Bruises
+petu3f 139Lost on You
 >Supper Moment
 kcjfep a35无尽
 jleuq1 a34小伙子
@@ -3850,7 +4639,7 @@ jlevlw 233是你令我再次找到心跳
 jlevno 233最安静的时候
 jlevnq 233懂得快乐
 jlev4r 232最后晚餐
->優里
+>優里	Yuuri
 pdo8if s3cドライフラワー
 qalebp c3dベテルギウス
 utgqp8 43i世界が終わりました
@@ -3869,9 +4658,28 @@ q6gbbx 43d夏音
 ot1eqs 43cかごめ
 pfrbjj 43cピーターパン
 omkz0h 43bかくれんぼ
->太极乐队
+>卢广仲	Crowd Lu
+p9tjnf 83c刻在我心底的名字
+m72r50 83a几分之几
+uf41m0 g3h太阳与地球
+tujy8z 03h愚人节快乐
+uf41lv 03h一夜一夜一夜
+uf41lw 03h以后
+qdnecr 03d狂迪
+o2gp2r 03b爱情怎么了吗
+khelva 039鱼仔
+m72r51 039明仔载
+e7utik 036大人中
+d4wer0 033慢灵魂
+d4wh3t 033不想去远方
+d7tf0d 031最寂寞的时候
+d7tabz 030早安, 晨之美!
+d7tac2 030Que te pasa 你在干嘛?
+d7tac9 030一百种生活
+d7tacf 030我爱你
+>太极乐队	Taichi
 18lgqm a2f留住我吧!
-tn46kj 82d红色跑车
+tn46kj a2d红色跑车
 gk0cr0 237缘
 gk0dm6 237乐与悲
 gk0dme 237沉默风暴
@@ -3888,7 +4696,45 @@ pb9iq4 22l一生不再说别离
 3c0egq 22k等玉人
 gk0cr3 22k欠
 nvbrs5 22e迷途
->达明一派	達明一派
+>朴树	Pu Shu
+nsedvu 839猎户星座
+nsedqx 836平凡之路
+nsedb3 039空帆船
+nsedbc 039好好地
+nsedr6 039清白之年
+hjnyg6 031世界尽头
+642zqb 02v我爱你,再见
+642zrd 02v傲慢的上校
+642zrj 02v今夜的滋味
+642zsm 02v生如夏花
+642zsn 02v且听风吟
+642zsp 02v她在睡梦中
+hl0cd1 02r在希望的田野上
+hl0cd3 02r那些花儿
+hl0cd5 02r旅途
+hl0cd7 02r白桦林
+hl0cdd 02r召唤
+hl0ctn 02r火车开往冬天
+>苏打绿	Sodagreen
+nv8zi3 82z无与伦比的美丽
+o5vaks 82y小情歌
+qcp3nj 037痛快的哀艳
+qcp42k 037下雨的夜晚
+ohkwni 035故事
+ohkwpx 035我好想你
+ohkwtp 035再遇见
+o5v6ha 033幸褔额度
+o5v6hf 033你被写在我的歌里
+o5v6hu 033喜欢寂寞
+o5v6x3 033当我们一起走过
+o5v6xl 033你在烦恼什么
+o647at 032十年一刻
+o6a20q 031他夏了夏天
+o6a210 031无眠
+rn6ny6 02z蓝眼睛
+o5vaii 02y小宇宙
+nv6jmi 02x频率
+>达明一派	Tat Ming Pair
 nuxy50 a2g石头记
 nvbrqe a2f今夜星光灿烂
 sarnp0 23d我的男朋友
@@ -3907,6 +4753,24 @@ onli2y 22g你还爱我吗?
 onlhfp 22f溜冰滚族
 nuxydc 22e一个人在途上
 nvbixn 22e迷惘夜车
+>Green Day
+3fcv0m 92wWake Me Up When September Ends
+j6ol50 92mBasket Case
+sapql9 13fDilemma
+ogjlub 13bFather of All...
+iv264s 138Bang Bang
+iv266l 138Still Breathing
+57wn8l 131Know Your Enemy
+57wnan 131Last Night On Earth
+57wnd7 13121 Guns
+3fcv15 12wWhatsername
+j7jtld 12wHoliday
+j7jtlj 12wGive Me Novacaine
+j6okfl 12sWaiting
+j6ol2w 12mWelcome to Paradise
+j6ol51 12mShe
+j6ol9q 12mWhen I Come Around
+j6oldt 12mIn the End
 >Hồ Ngọc Hà
 pznpxf d39Cả Một Trời Thương Nhớ
 pznpsp d37Destiny
@@ -3925,24 +4789,24 @@ juq2g9 538Chạy Theo Lý Trí
 ny2udc 537What is Love
 7rew8p 531Xin Hãy Thứ Tha
 q0ak88 530Tìm Lại Giấc Mơ
->USHER
-f9xx0b 932DJ Got Us Fallin' in Love
-6dwlxi 92wYeah!
-nycodt 134Climax
-nycohc 134Lemme See
-f9xwzo 132There Goes My Baby
-f9xwzr 132Omg
-5p7juo 131Hey Daddy
-4nprtr 130Love In This Club
-4nprtv 130Trading Places
-4npruj 130Love In This Club, Pt. II
-6dwm16 12wConfessions
-6dwm3g 12wBad Girl
-6dwm3n 12wThat's What It's Made For
-4fvkyt 12tU Remind Me
-4fvl1w 12tU Got It Bad
-4m0mjl 12pYou Make Me Wanna...
-4m0mjr 12pNice & Slow
+>汪峰	Wang Feng
+340t1ri 82x怒放的生命
+5pu05x 82w飞得更高
+hulfl9 037河流
+hulfla 037无处安放
+hulgfj 037亲爱的 今夜你在哪里
+mcimig 035一起摇摆
+mcimih 035生来彷徨
+mcimis 035加德满都的风铃
+mdziod 033存在
+mdzior 033流浪
+mdziqj 033地心
+5pu061 02w笑着哭
+642ztz 02u在雨中
+642zup 02u生来孤独
+6438s9 02s花火
+6438sq 02s美丽世界的孤儿
+6438t8 02s青春
 >Hozier
 sp7ybe 93gToo Sweet
 ew8jfl 935Take Me to Church
@@ -3977,6 +4841,23 @@ t3wofa 53fXóa Tên Anh Đi
 33xae2w 53fChúng Ta Rồi Sẽ Hạnh Phúc
 t488ch 53eNgôi Sao Cô Đơn
 qzyjqr 53cLà 1 Thằng Con Trai
+>Jason Mraz
+8fd4zb 933I Won't Give Up
+4lap6c 92xI'm Yours
+rkptwx 13fI Feel Like Dancing
+n3l4xn 13aLet's See What the Night Can Do
+n3l4xq 13aHave It All
+n3l4y1 13aMore Than Friends
+eip0qo 136Love Someone
+8fd4z9 134Living In the Moment
+8fd4ze 13493 Million Miles
+4lap6e 130Butterfly
+4lap6s 130A Beautiful Mess
+6vp8jp 12xWordplay
+f3eko0 12xLife Is Wonderful
+6vp8jw 12vGeek In the Pink
+i8u5l 12uYou and I Both
+i8u6o 12uThe Remedy
 >Perfume
 avk2kp c2zポリリズム
 avk2kt c2zチョコレイト・ディスコ
@@ -3994,23 +4875,6 @@ ogxubv 432ナチュラルに恋して
 avk2ku 430マカロニ
 avk2l0 430Puppy love
 ogxu7j 42yエレクトロ・ワールド
->潘玮柏	潘瑋柏
-oivr04 82y反转地球
-nvcdg4 82u壁虎漫步
-p7wleg 03c第二顺位
-paedab 03c巴比伦
-oglbnv 03b爱你 3000
-l1clxr 039第三类接触
-l1clxv 039根本没爱过
-l1cly0 039漫动作
-nv4iwm 036王者之声
-nwtpnz 034华丽进行曲
-nwtpo4 034专属于你
-ojq1ne 031双人舞
-okc7j6 02z路太弯
-okc7j8 02z说你爱我
-nuo29t 02x谁是MVP
-nuowds 02v爱上未来的你
 >Creepy Nuts
 sg8ot1 c3gBling-Bang-Bang-Born
 tarlnb c3gオトノケ
@@ -4069,7 +4933,7 @@ bj3bz1 12tVeridis Quo
 bj3c78 12tFace to Face
 biwp0f 12pAround the World
 biwoio 12nDa Funk
->中森明菜
+>中森明菜	Akina Nakamori
 4vii9k c2eDESIRE -情熱-
 exseyd c2aセカンド・ラブ
 g2oe5i 434スローモーション <30th anniversary mix>
@@ -4081,18 +4945,29 @@ exsakh 42c十戒
 exsc3d 42c北ウイング
 4vilmc 42b1/2の神話
 4vilnv 42a少女A
->王心凌
-s98bbs 82y彩虹的微笑
-uk0azr 82xHoney
-uicdsu 03h如果不是我的
-s8mdsf 03f对赌
-s7c8d6 03a在青春迷失的咖啡馆
-s7c8dg 03a劈你的雷正在路上
-s7c8tu 037远在眼前的你
-s7c8i8 036陈淑芬与林志豪
-s7c8o6 036从未到过的地方
-s7bm1j 033黏黏黏黏
-s7bm8g 031心电心
+>凤飞飞	Feng Fei Fei
+p3ei55 82i追梦人
+s0v95w 825我是一片云
+nvcctg 037今宵多珍重
+nvcctp 037心雨
+s0ublv 031雨夜花
+nxntiz 02k阮若打开心内门窗
+p3eifa 02i心肝宝贝
+ifmzc1 01z巧合
+ohttb5 01z流水年华
+ohw1qk 01z好好爱我
+ohw0mj 01y掌声响起
+>Boyz II Men
+nwu9vt 92nI'll Make Love to You
+34sdakk 92kEnd of the Road
+ntvzkn 12pDoin' Just Fine
+ntvzld 12p4 Seasons of Loneliness
+ntvzog 12pA Song for Mama
+ntw207 12mOn Bended Knee
+nwu9vy 12mWater Runs Dry
+ntsucg 12jPlease Don't Go
+nvtuti 12jMotownphilly
+o319sy 12jIt's So Hard to Say Goodbye to Yesterday
 >Calvin Harris
 f9gftp 936Summer
 sb2g7n 933Feel So Close
@@ -4104,7 +4979,7 @@ sc5lbi 134I Need Your Love
 sc5lbk 134Sweet Nothing
 sc5lbp 134Thinking About You
 sc5lbc 133Bounce
->Keung To 姜涛	Keung To 姜濤
+>Keung To 姜涛	Keung To
 qtlm0v a3e作品的说话
 oz6ffo a3c蒙着嘴说爱你
 udm94g 03h流浪星球
@@ -4126,84 +5001,18 @@ nttwvq 137Kill Em With Kindness
 nttwvv 137Hands To Myself
 nttww1 137Same Old Love
 ntmyom 136The Heart Wants What It Wants
->刘文正	劉文正
-ojmptq 81z迟到
-ojmq0w 81z三月里的小雨
-nv2zbr 031热线你和我
-nv2zbh 02b太阳一样
-nv2zei 02b爱像什么
-nv2zr1 02b耶利亚女郎
-pt93gl 029却上心头
-s0ubfb 026闪亮的日子
-ojmq0l 01z风儿轻轻吹
-ojmq0p 01z谁在眨眼睛
->卢广仲	Crowd Lu
-p9tjnf 83c刻在我心底的名字
-m72r50 83a几分之几
-uf41m0 g3h太阳与地球
-tujy8z 03h愚人节快乐
-uf41lv 03h一夜一夜一夜
-uf41lw 03h以后
-o2gp2r 03b爱情怎么了吗
-khelva 039鱼仔
-d7tabz 030早安, 晨之美!
-d7tacf 030我爱你
->古巨基
-nv3ap3 a2x劲歌金曲
-pcczzi a2x天才与白痴
-nwjz5g 23a乱世情侣
-972fgq 234恋无可恋
-pc2kb8 22y重复犯错
-pcd04d 22w伤追人
-nv3b3c 22v任天堂流泪
-pcd5fx 22v爱神
-59qhfu 22q欢乐今宵
-59qhfw 22q友共情
->周深	Zhou Shen
-snv7j7 83g小美满
-lucdcm 839大鱼
-34mlzli 03i大梦归
-r7f2zv 03e花开忘忧
-rz5uyq 03e如愿
-prnfmu 03d要一起
-t5rkc1 03d若梦
-upxndd 03c起风了
-ol8pdw 03b愿得一心人
-u2febw 03a云裳羽衣曲
->容祖儿	Joey Yung
-8yvplc 82z小小
-8ysyx4 a2v我的骄傲
-3423x0b 03e就让这大雨全都落下
-jm0lwc 038第一百个我
-8yxtdd 031这就是爱吗?
-8v0hci 22v心淡
-8ysytw 22v习惯失恋
-8ysyxz 02v挥著翅膀的女孩
-8yxzui 02t习惯你
-jm0lxw 02t说真的
->张信哲	Jeff Chang
-jb2ybl 82n过火
-erucam 82l爱如潮水
-j5ws33 02w白月光
-jb2qdh 02r爱就一个字
-jb2uzb 02p用情
-jb2zs6 02o太想爱你
-bu6vu9 02n宽容
-753kin 02m别怕我伤心
-753kis 02m有一点动心
-erue88 02k难以抗拒你容颜
->张惠妹	A-Mei
-uc195e 82z如果你也听说
-3bzwve 82y人质
-uc1975 g39连名带姓
-uc1av9 033我最亲爱的
-uc1bth 031掉了
-3bzx2z 02y我要快乐
-4c1i3q 02v勇敢
-4d5bwa 02t真实
-4d5byx 02t记得
-uob24y 02o最爱的人伤我最深
->星野源
+>关淑怡	Shirley Kwan
+9qvbs7 a2z三千年前
+nvc57w a2h难得有情人
+nvq7a8 22n忘记他
+nvq7aa 22n梦伴
+nvq7as 22n深夜港湾
+nvqpjk 22l一首独唱的歌
+oa5ffb 22j一切也愿意
+nvpz3g 22i缱绻星光下
+olydqg 22i患难建真情
+olye0r 22h星空下的恋人
+>星野源	Gen Hoshino
 j4h4ys c38恋
 glbbfh c37SUN
 34d4vpd 43i好き
@@ -4225,18 +5034,7 @@ glbtp8 433くだらないの中に
 3mbbog 02y天使忌妒的生活
 a8z3w0 02x世界唯一的妳
 svpmaw 02x数到五答应我
->杨丞琳	Rainie Yang
-5qrqre o31雨爱
-5b6bpi 82x暧昧
-o9620b 039青春住了谁
-uc18q8 038年轮说
-uc18rc 038观众
-uc18vw 036失忆的金鱼
-7o9mr6 033我们都傻
-5qrqry 031匿名的好友
-5avwbf 030带我走
-5b6bpl 02x理想情人
->松田 聖子
+>松田 聖子	Seiko Matsuda
 nvgfa4 c2oあなたに逢いたくて~Missing You~
 pey3ft c2a赤いスイートピー
 pey3md 42g抱いて…
@@ -4247,62 +5045,7 @@ pey4ft 429夏の扉
 pey3m9 428瑠璃色の地球
 pey40y 428青い珊瑚礁
 pf0sck 428大切なあなた
->林家谦	Terence Lam
-pvkx6e a3c一人之境
-qc9nm0 a3b下一位前度
-ussw0e 23h四月物语
-tcnkhk 03g普渡众生
-thtlgs 03g有色眼镜
-thtlm5 03g无人之镜
-selbtb 03f你的世界
-qmhn77 23e某种老朋友
-r39vgx 23e记得
-pvkwxt 23d神奇的糊涂魔药
->汪峰	Wang Feng
-340t1ri 82x怒放的生命
-5pu05x 82w飞得更高
-hulfl9 037河流
-hulfla 037无处安放
-mcimig 035一起摇摆
-mdziod 033存在
-mdziqj 033地心
-642ztz 02u在雨中
-6438s9 02s花火
-6438sq 02s美丽世界的孤儿
->潘玮柏	Will Pan
-nuo2eo 82x不得不爱
-nuowdd 82v我的麦克风
-nfdve5 03aMoonlight
-l1clxu 039哑巴
-nv4iwj 036小丑
-nv4j3d 036打呼
-nwtpee 03424个比利
-nwtpnu 034忘记拥抱
-rtov18 033触动
-rtoub1 030转机
->罗志祥	Show Lo
-db2syt 82y精舞门
-dby0w3 82y爱*转角
-po7ptc 035爱投罗网
-pl141i 034不具名的悲伤
-pl18z7 034闹翻天
-pl11dv 033独一无二
-pl141q 031爱的主场秀
-pl1429 031爱不单行
-db2syx 02y好朋友
-db2fuk 02w恋爱达人
->苏打绿	Sodagreen
-nv8zi3 82z无与伦比的美丽
-o5vaks 82y小情歌
-qcp42k 037下雨的夜晚
-ohkwpx 035我好想你
-ohkwtp 035再遇见
-o5v6hf 033你被写在我的歌里
-o5v6hu 033喜欢寂寞
-o5v6x3 033当我们一起走过
-o6a210 031无眠
-o5vaii 02y小宇宙
->辛晓琪	辛曉琪
+>辛晓琪	Winnie Hsin
 2ms1bz 82m领悟
 2n7gjj 82m味道
 2pbbfk 02t永远
@@ -4313,28 +5056,6 @@ o5vaii 02y小宇宙
 2ms1lw 02m别问旧伤口
 2ms1o2 02m深情难了
 97i59f 02h在你背影守候
->那英	Na Ying
-gfq15e 82q征服
-92egcq 82n白天不懂夜的黑
-34bzmho 03i缠
-4xbghw 02u爱上你等于爱上寂寞
-4xtzgb 02t一笑而过
-l0953g 02s心酸的浪漫
-l095un 02s出卖
-oiqc68 02r梦一场
-gfq15f 02q不管有多苦
-gfq16h 02q梦醒了
->郑秀文	鄭秀文
-erf43o a31不要惊动爱情
-3ipq2r a2t终身美丽
-349u9op 23i陨石与地球
-oawyof 23b我们都是这样长大的
-3ipqbm 22s如何掉眼泪
-3ipqo7 22s煞科
-3bzrva 22p唯独你是不可取替
-18l4zy 22n为何又是这样错
-3ipq3d 22n默契
-3ipq6k 22n不拖不欠
 >郭静	Claire Kuo
 8ur76t 831心墙
 8urb2g 830下一个天亮
@@ -4356,16 +5077,26 @@ svxy9g 53ethay mọi cô gái yêu anh
 sz60h1 53ctrời giấu trời mang đi
 sz60h7 53cex's hate me, Pt.2
 sz60r2 53cxuân, hạ, thu, đông rồi lại xuân
->Destiny's Child
-3leuk2 92tSurvivor
-4eunre 92rSay My Name
-3fg1ec 12wSoldier
-3fg1eg 12wCater 2 U
-3fg1jc 12wGirl
-3fg1jm 12wIf
-3leunp 12tDangerously In Love
-4eunmb 12rBills, Bills, Bills
-4eunq3 12rJumpin', Jumpin'
+>Arctic Monkeys
+b6dg7j p35Do I Wanna Know?
+ayshqp 935I Wanna Be Yours
+ayshqb 135No. 1 Party Anthem
+ayshqg 135Why'd You Only Call Me When You're High?
+ayshqn 135Snap Out of It
+ayshqo 135Knee Socks
+ayshny 134R U Mine?
+45qi8x 12zFluorescent Adolescent
+45qihb 12z505
+>Kings of Leon
+4su78b p30Sex On Fire
+4su78q 930Use Somebody
+34i9sis 13iMy Whole World
+34i9sm7 13iKOYSAR
+nqqr52 135Wait for Me
+7kdvmu 132Pyro
+4su768 130Closer
+4su78u 130Revelry
+nr6ae3 12zArizona
 >LMFAO
 ntpuc3 933Party Rock Anthem
 ntpuc4 933Sexy and I Know It
@@ -4396,27 +5127,17 @@ eyx10r 233陪着你走
 fdx0vk 231阿波罗
 fdx0vr 230小凉伴
 fdx0vx 230零度圣诞
->The Killers
-nv3v87 p2vMr. Brightside
-p8nmz7 92wSomebody Told Me
-ntuq1q 130Human
-ntvb1i 12yWhen You Were Young
-ntvb1u 12yRead My Mind
-p8nmz3 12wJenny Was a Friend of Mine
-p8nmz5 12wSmile Like You Mean It
-p8nmz9 12wAll These Things That I've Done
-p8nmzd 12wChange Your Mind
->孙燕姿	孫燕姿
-4n6hll o2y雨天
-8ylvkc o2s天黑黑
-tl0wcb 03h日落
-pmpqvp 03d余额
-nv7no6 036克卜勒
-nusav7 033当冬夜渐暖
-48dcgq 02u原来你什么都不要
-4xf21f 02t爱情字典
-gdiexg 02s爱情证书
->汪明荃
+>Sum 41
+ntqcdb 92tFat Lip
+ntvxxt 92tIn Too Deep
+ntsmp3 12zUnderclass Hero
+ntsmp4 12zWalking Disaster
+ntsmpg 12zWith Me
+nz8n4l 12wNo Reason
+nz8n4v 12wWe're All To Blame
+nz8ncg 12wPieces
+nvn5re 12sMakes No Difference
+>汪明荃	Liza Wang
 uh6xo4 a2a万水千山总是情
 uh6zw6 a2a勇敢的中国人
 ufev6a 237华丽转身
@@ -4426,16 +5147,6 @@ oc5fjr 22n冻咖啡
 uh70cv 229热咖啡
 uh6zw2 228用爱将心偷
 uh6zw4 228京华春梦
->许冠杰	許冠傑
-nvdevd a24浪子心声
-nvakxu a22天才与白痴
-nvr9m4 22d最紧要好玩
-nvcnly 229印象
-nvddvw 226世事如棋
-nvdfjr 225打雀英雄传
-nvdeyt 224梨涡浅笑
-nvcryk 222铁塔凌云
-nvdffa 222天才白痴梦
 >2Pac
 ntqdxx 92qChanges
 ntqdy1 92nCalifornia Love
@@ -4454,6 +5165,15 @@ fnqbi9 036拿走了什么
 d6q3jr 033幸福了 然后呢
 dagmzi 02z爱 请问怎么走
 da0zj2 02y失恋无罪
+>Jack Johnson
+ntukze 92xBetter Together
+ntukzn 92xBanana Pancakes
+ntukzp 12xGood People
+ntul2i 12xSitting, Waiting, Wishing
+ntul31 12xDo You Remember
+oay5fx 12xUpside Down
+ezy19z 12tFlake
+ezy1a1 12tBubble Toes
 >Lil Nas X
 psdm0v 93dMONTERO
 oa3whw 93aOld Town Road
@@ -4472,6 +5192,15 @@ hx66sk 138Growing Up
 99gu73 134Same Love
 99gu9j 134My Oh My
 99gu8g 133Wing$
+>Mandy Moore
+ntpwhq 932I See the Light
+ntpx3z 932When Will My Life Begin
+32v5p5 12uOnly Hope
+32v5nn 12tCry
+32v5s3 12tIt's Gonna Be Love
+535xsi 12tCrush
+535xre 12sI Wanna Be With You
+36x20w 12rCandy
 >TLC
 smlavf 92rNo Scrubs
 4gwbpg 92mWaterfalls
@@ -4481,7 +5210,7 @@ smlavf 92rNo Scrubs
 4gwbpe 12mRed Light Special
 49ylul 12kWhat About Your Friends
 49yn5z 12kBaby-Baby-Baby
->スキマスイッチ
+>スキマスイッチ	Sukimaswitch
 nw81yn c31ゴールデンタイムラバー
 nwc6f8 c2w奏
 nwbuwa 434ユリーカ
@@ -4490,25 +5219,7 @@ ntv3rn 42y藍
 nv3i5p 42yガラナ
 nv3i5z 42yボクノート
 nv7snl 42x全力少年
->信乐团	信樂團
-dkdlhv 82v离歌
-dkcx2i 82u死了都要爱
-dkdpms 02w海阔天空
-dkdpmu 02w千年之恋
-dpwx7i 02w假如
-dkdlht 02v天高地厚
-dkdli5 02v不会消失的夜晚
-dkcx2j 02u一了百了
->范晓萱	范曉萱
-8wiacv 82o雪人
-97h4ej 82o健康歌
-8vf9rq 02r我要我们在一起
-8whoue 02q哭了
-8whouh 02q氧气
-9675lp 02p我爱洗澡
-boqf2l 02n自言自语
-boqf2m 02n眼泪
->许巍	許巍
+>许巍	Xu Wei
 eyxdza 82w曾经的你
 eyxe23 82u蓝莲花
 stgdab 038生活不止眼前的苟且
@@ -4517,7 +5228,7 @@ eyxdz9 02w旅行
 eyxdun 02u完美生活
 eyxd5t 02t像风一样自由
 hj3jgb 02s故乡
->零点乐队	零點樂隊
+>零点乐队	Zero Point Band
 rjbkbh 82u相信自己
 pzys7a 82o爱不爱我
 ssdvvs 03a相爱的人不能在一起
@@ -4542,6 +5253,14 @@ pab2tv 536Bâng Khuâng
 rhoaaq 534Người Nào Đó
 quj5se 5332AM
 rlyqys 532Imma-heartbreaker
+>Owl City
+ntplaw 934When Can I See You Again?
+ntspxa 931Fireflies
+ntthh0 134Shooting Star
+o26zdl 132To the Sky
+ntszac 131Hello Seattle
+ntszam 131The Saltwater Room
+ntszid 131Vanilla Twilight
 >ZICO
 st5iis b3gSPOT!
 opw1c0 b3cAny Song
@@ -4550,14 +5269,14 @@ tug5rr 339Artist
 tufvyg 338BERMUDA TRIANGLE
 tug46d 338I Am You, You Are Me
 tufw4f 337Boys And Girls
->那英
-34jribe 837默
-34cm483 82n雾里看花
-4xtzgc 02t我不是天使
-oiqc6g 02r愿赌服输
-gfq16d 02q梦醒了 String Version
-gfq16e 02q爱要有你才完美
-96s57u 02m为你朝思暮想
+>孙楠	Sun Nan
+r3n0al 82u拯救
+v1f30b 82s你快回来
+u2yb6k 03h是我
+s17gq3 036千秋
+4y1axn 02w化学效应
+4y1b0s 02w燃烧
+4y1b3a 02w代表作
 >HyunA
 pmumkq b3dI'm Not Cool
 m7n31s b33Bubble Pop!
@@ -4579,6 +5298,13 @@ f1t5tm 336Mamma Mia
 mx9ak3 331Honey
 mx9cf9 331Mr.
 mx97uy 330Pretty Girl
+>Luke Combs
+s6rrla p3fFast Car
+mrnlyy p3aBeautiful Crazy
+usyq7i h3iSleepless in a Hotel Room
+usyq7p h3iBe By You
+rkbzpx h3fWhere the Wild Things Are
+mrnlzd h3aShe Got the Best of Me
 >Oasis
 p3g5uw p2nDon't Look Back in Anger
 p3hq05 p2nWonderwall
@@ -4593,21 +5319,7 @@ tudws6 335No.9
 tugvea 334SEXY LOVE
 tugygv 334DAY BY DAY
 tugy9e 332너 때문에 미쳐
->大张伟	大張偉
-mpakx8 83a阳光彩虹小白马
-r3q3sw 836倍儿爽
-s5poce 03f万物盛开法则
-pnz2ub 03d世上最美好的祈祷
-q58clw 03d满怀可爱所向披靡
-oo8t5u 03b我怎么这么好看!
->杨宗纬	楊宗緯
-jygpk3 839凉凉
-nwe7c4 830洋葱
-sjoeic 035其实都没有
-sjoess 033那个男人
-nwe7ca 030对爱渴望
-9v1ryn 02z背叛
->筷子兄弟
+>筷子兄弟	Chopsticks Brothers
 si1ft8 836小苹果
 si1fua 833老男孩
 3442vja 03i逍遥仙
@@ -4642,10 +5354,10 @@ r7kpsm d3aRời Bỏ
 33z6fkn 53gKén Cá Chọn Canh
 tohrzi 53cNếu Mai Này Xa Nhau
 >ILLIT
-soodgg v3gMagnetic
+soodgg r3gMagnetic
 tbh1l5 b3gCherish
-v7l48a n3iIt's Me
-34rkd8r n3iYou’re Under Arrest
+v7l48a j3iIt's Me
+34rkd8r j3iYou’re Under Arrest
 >MONO & Onionn
 r3dhw8 d3eEm Là
 r3dhwm d3eWaiting For You
@@ -4656,10 +5368,6 @@ tagy2x p3gtoxic till the end
 pqvbea b3dOn The Ground
 34o7zcr j3inew trick
 tagy2r 13gnumber one girl
->Dean Martin
-bz8rfk 91nBaby, It's Cold Outside
-34mjhsa 91nLet It Snow! Let It Snow! Let It Snow!
-bueo34 61i摇摆 · Sway
 >Fun.
 9xxi4t 934Some Nights
 81dj0j 933We Are Young
@@ -4667,22 +5375,25 @@ bueo34 61i摇摆 · Sway
 >JISOO
 to4piv b3hearthquake
 rrvol7 b3fFLOWER
-34wsl22 n3iADDICTED
+34wsl22 j3iADDICTED
 >MIRROR
 pstm40 a3dWARRIOR
 pzl5ox a3dBOSS
 nuhruh 23a一秒间
->Nelly Furtado
-nut0g5 92ySay It Right
-ntsxyl 92sI'm Like a Bird
-pxrghv h2yManeater
->李谷一
+>Richard Clayderman
+qqfh0a e27梦中的婚礼 · Mariage d'amour
+qq93hf e25水边的阿狄丽娜 · Ballade pour Adeline
+tymcdq 62n爱的协奏曲 · A Comme Amour
+>李谷一	Li Gu Yi
 uh3z4y 82c难忘今宵
 344uvon 827乡恋
 r091og 62r难忘今宵 · 難忘今宵
 >2PM
 rxp1ge b37My House
 rxyeyt b31Again & Again
+>3 Doors Down
+ntu0ep 92uHere Without You
+ntqg5g 92sKryptonite
 >Ace of Base
 rv0mn5 92lThe Sign
 fqm5lq 92kAll That She Wants
@@ -4695,15 +5406,45 @@ f415ny 927All Out of Love
 >Amy Winehouse
 nj0x79 92yRehab
 ntujs4 92yBack to Black
+>Angela Lansbury
+ntpgnv 92jBeauty and the Beast
+nunvc6 92jBe Our Guest
 >Aqua
 ntso52 92pDoctor Jones
 nvkre1 92pBarbie Girl
+>Aretha Franklin
+fftz82 91v(You Make Me Feel Like) A Natural Woman
+fhxh1a 91vRespect
+>Berlin Philharmonic Orchestra & Herbert von Karajan
+o0kxr5 e2l查拉图斯特拉如是说 · Also Sprach Zarathustra, Op. 30: Prelude
+nts5l0 e2c命运交响曲 · Symphony No. 5 in C Minor, Op. 67: I. Allegro con brio
+>Bill Withers
+6h81bg 920Lean on Me
+4ur6p1 91zAin't No Sunshine
+>Bonnie Tyler
+ovic1f 92cHolding Out for a Hero
+523qpw 92bTotal Eclipse of the Heart
 >Burl Ives
 ntto0u 91sA Holly Jolly Christmas
 nvuibv 91sRudolph the Red-Nosed Reindeer
 >CHAGE and ASKA
 6uv2b2 c2lYAH YAH YAH
 4xwr4e c2jSAY YES
+>Charles Segal
+p8r4tj e3cG 大调小步舞曲 · Minuet in G
+p8r4tm e3c土耳其进行曲 · Rondo Alla Turca
+>Cher
+17mi6r 92qBelieve
+ntvll1 92hIf I Could Turn Back Time
+>Chicago
+3750d3 92cYou're the Inspiration
+gxycb 924If You Leave Me Now
+>Christina Perri
+7qmg8k 933A Thousand Years
+8gjb10 932Jar of Hearts
+>Chuck Berry
+nvmc36 91mRun Rudolph Run
+nkjn7p 91jJohnny B. Goode
 >ClariS
 pfusnf c39ヒトリゴト
 pf8f83 c33コネクト
@@ -4719,6 +5460,12 @@ d097ba 935Turn Down for What
 >DOES
 pepuhr c30曇天
 pepq3i c2z修羅
+>Dolly Parton
+4of6di 9289 to 5
+hkixca 921Jolene
+>Donna Summer
+34ctc0a 927Hot Stuff
+njed29 926Last Dance
 >EXO-K
 eggdwc b36Overdose
 e4zuh4 b34Mama
@@ -4728,6 +5475,9 @@ o38hrg 926September
 >Enya
 1la9ew 92sOnly Time
 txsnnh 900Silent Night
+>Eric Clapton
+r99gdj 92kTears In Heaven
+ntszcv 925Wonderful Tonight
 >Evanescence
 s9leti p3fBring Me To Life
 ntqh3i 92vMy Immortal
@@ -4746,39 +5496,108 @@ mm0el1 91eFrosty the Snowman
 >George Michael
 4oaco4 92fFaith
 73z85s e2c无心快语 · Careless Whisper
+>Good Charlotte
+4rhyb2 92uThe Anthem
+4rhyb7 92uLifestyles of the Rich & Famous
+>Gorillaz
+bgyp6n 92xFeel Good Inc.
+e2eyj6 92tClint Eastwood
 >Gwen Stefani
 o2i27a 92yThe Sweet Escape
 onu5xu 92wHollaback Girl
 >HUNTR/X
 u3qksx b3hHow It’s Done
 u3qkt6 b3hTakedown
+>Heart
+c044i6 92fAlone
+377t1r 925Barracuda
+>Henry Mancini
+4xo7ge e2n月亮河 · Moon River
+4xnb5f 91rThe Pink Panther Theme
+>Hilary Duff
+ntpjhz 92vCome Clean
+nv8s2i 92vSo Yesterday
 >Irene Cara
 4ph8hc 92bFlashdance...What a Feeling
 td580v 928Fame
+>JAY-Z
+ntw69e 931Empire State of Mind
+ntpr9w 92v99 Problems
+>Jack Harlow
+sdm4sk 93fLovin On Me
+qu2h62 93eFirst Class
+>James Blunt
+btge6h 92wYou're Beautiful
+btge6k 92wGoodbye My Lover
+>Jennifer Lopez
+ntpj94 p33On the Floor
+4fc1iu 92uJenny from the Block
+>Joel Corry
+qb6ogq 93dI Wish
+p498sl 93cHead & Heart
+>John Mayer
+31qy88 92yWaiting On the World to Change
+4owo5a 92tYour Body Is a Wonderland
 >John Travolta
 ntuavq 926Summer Nights
 ntuavw 926You're the One That I Want
->Julie Andrews
-pmxwws 91tDo-Re-Mi
-uf1s5u 91tThe Sound of Music
+>Judy Garland
+njf7qh 913Over the Rainbow
+o2tduo e13彩虹之上 · Over the Rainbow
 >Kenny Loggins
 6phf76 92eDanger Zone
 6phf6z 92cFootloose
 >Kesha
 9sofr8 934Die Young
 6az8lm 931TiK ToK
+>Lea Salonga
+ntqej8 92qReflection
+ntqk4x 92kA Whole New World
+>Leona Lewis
+c4zuwv 935One More Sleep
+50sz6p 92zBleeding Love
 >Linked Horizon
 kcaofy c39心臓を捧げよ!
 b0zlo7 c35紅蓮の弓矢
+>London Philharmonic Orchestra & David Parry
+5lu312 e31女武神的骑行 · The Valkyrie: Ride of the Valkyries
+5lu33b e31威风堂堂进行曲 · Pomp and Circumstance, Op. 39: Land of Hope and Glory
+>MGMT
+4dlvca 92zElectric Feel
+ujm6bb 92zKids
 >MONSTA X
 pye9wl b3dGAMBLER
 nsvyux b3aShoot Out
+>Marvin Gaye
+s54cyz 921Let's Get It On
+nqaqzh 91vAin't No Mountain High Enough
+>Matchbox Twenty
+9lbfae 92uUnwell
+9lqbsc 92o3AM
+>Meat Loaf
+o0zmdo 92lI'd Do Anything for Love (But I Won't Do That)
+2korai 925Paradise By the Dashboard Light
+>Nat "King" Cole
+o2i3xt e1q秋叶 · Autumn Leaves
+bue087 91aThe Christmas Song (Merry Christmas to You)
+>Natasha Bedingfield
+nmwl8k 930Pocketful of Sunshine
+74bff1 92wUnwritten
+>Norah Jones
+qvin4t 92uDon't Know Why
+qvin5g 92uCome Away With Me
+>Outkast
+tco3ll 92vThe Way You Move
+tco4ay 92vHey Ya!
 >Rick Astley
 pspran 92fTogether Forever
 tbrts0 92fNever Gonna Give You Up
 >Ricky Martin
 36su57 92rLivin' la Vida Loca
 7d64ir 92qThe Cup of Life
+>Robbie Williams
+bz65i7 92sRock DJ
+c14zea 92pLet Me Entertain You
 >Ryan Gosling
 sh8p9d 93fI'm Just Ken
 ntupws 938City of Stars
@@ -4788,6 +5607,21 @@ pe9g2m c33サムライハート
 >Saja Boys, Andrew Choi, Neckwav, Danny Chung, KEVIN WOO, samUIL Lee & KPop Demon Hunters Cast
 u3qksz b3hSoda Pop
 u3qkt8 b3hYour Idol
+>Sarah Brightman
+bu0l3s e2s斯卡布罗集市（莎拉·布莱曼） · Scarborough Fair
+ntu88m e2n告别时刻 · Time To Say Goodbye
+>Savage Garden
+2lpez5 92rI Knew I Loved You
+2lrg9s 92pTruly Madly Deeply
+>Sean Paul
+1bvw0y 92xTemperature
+rc0v2q 92uGet Busy
+>Shaggy
+nts6d4 92sAngel
+nyvvac 92sIt Wasn't Me
+>Smash Mouth
+sdmo4u 92tI'm a Believer
+ntvtnx 92rAll Star
 >T-ARA
 tugvi2 b34Lovey-Dovey
 tuhatr b33Cry Cry
@@ -4800,18 +5634,27 @@ hkkjjx b2xRising Sun
 >The Countdown Kids
 2m6wqp 92rMary Had a Little Lamb
 2m6wqs 92qLondon Bridge Is Falling Down
+>The Fray
+6dlds3 92xOver My Head (Cable Car)
+dktjy8 92xHow to Save a Life
 >The Jackson 5
 ntvqwd 91yABC
 nv999f 91xI Want You Back
 >The Police
-ntqnao v2bEvery Breath You Take
+ntqnao p2bEvery Breath You Take
 nttak0 926Roxanne
->Tina Turner
-bj7wqs 92hThe Best
-soi47c 92cWhat's Love Got to Do with It
->Train
-7183ec 931Hey, Soul Sister
-ps1ai4 92tDrops of Jupiter
+>The Righteous Brothers
+ntsyv2 91tUnchained Melody
+ntmrc0 91sYou've Lost That Lovin' Feelin'
+>The Script
+4s3x1m 930The Man Who Can't Be Moved
+4s3x1n 930Breakeven
+>The Wiggles
+uy00ai 92mHot Potato
+uy00an 92mFruit Salad
+>Tom Jones
+nv3vus 91wDelilah
+nqassi 91tIt's Not Unusual
 >Vengaboys
 t1c38z 92qWe Like to Party!
 t1c391 92qBoom, Boom, Boom, Boom!!
@@ -4821,209 +5664,141 @@ pg8k18 c2k世界中の誰よりきっと
 >WINNER
 k80rbo b39REALLY REALLY
 ls1m4f b36Empty
+>Weezer
+ntut2a 92tIsland In the Sun
+nttayd 92mBuddy Holly
 >Wham!
 7w98l1 92cWake Me Up Before You Go-Go
 356ugkh 92cLast Christmas
+>Yiruma
+nru7n8 e2v雨的印记 · Kiss the Rain
+nrcznl e2t你的心河 · River Flows In You
 >iKON
 m5ks13 b3aLOVE SCENARIO
 nhx1wr b3aKILLING ME
->一青窈
+>一青窈	Yo Hitoto
 2g3ali c2wハナミズキ
 2ljghy c2uもらい泣き
->乃木坂46
+>乃木坂46	Nogizaka46
 pfjoqz c3a帰り道は遠回りしたくなる
 pfj8uk c39インフルエンサー
->侧田
-f62kqs a2x情歌
-fy114b a2x好人
->凤凰传奇
-ssidqr 833中国味道
-s6vfjw 831奢香夫人
->刘惜君
+>刘惜君	Sara Liu
 i53x6p 838直到那一天
 357orlt 832我很快乐
->南拳妈妈
+>南拳妈妈	Nan Quan Mama
 nu3n41 830下雨天
 ntzdg3 82x牡丹江
->周传雄
+>周传雄	Steve Chou
 rxbft1 82x寂寞沙洲冷
 4srpw3 82s黄昏
->周华健
-9wx7ng 82o难念的经
-2i2qyy 82l明天我要嫁给你
->大黒摩季
+>大黒摩季	Maki Ohguro
 onlbvg c2nら・ら・ら
 onlbva c2mあなただけ見つめてる
->奥華子
+>奥華子	Hanako Oku
 4cfgnp c2zガーネット
 9dtabk c2z変わらないもの
->姚贝娜
+>姚贝娜	Bella Yao
 ryo74p 835心火
 tjodrr 834红颜劫
->孙佳星
+>孙佳星	Sun Jia Xing
 qh4bak 82o种太阳
 qh4d8d 82o聪明的一休
->孙悦
+>孙悦	Sun Yue
 qxsdiv 82r欢乐中国年
 34cm455 82n祝你平安
->尹相杰
+>尹相杰	Yin Xiang Jie
 uh3t64 82n天不下雨天不刮风天上有太阳
 qb13c4 82m纤夫的爱
->平井堅
+>平井堅	Ken Hirai
 pekyq4 c2xPOP STAR
 pejxkj c2u大きな古時計
->张宇
+>张宇	Phil Chang
 eyy1vv 82r雨一直下
 f4kbgd 82q月亮惹的祸
->张敬轩
-nvn1q5 a31披星戴月
-nvd40u a2y过云雨
->弦子
+>弦子	Stringer
 qt3cby 82y舍不得
 tk09ix 82x醉清风
->手嶌葵
+>手嶌葵	Aoi Teshima
 7dfmy2 c33さよならの夏~コクリコ坂から~
 49wfin c2yテルーの唄
->李娜
+>李娜	Li Na
 riq5hx 82m青藏高原
 riq5ht 82i好人一生平安
->李春波
+>李春波	Li Chun Bo
 uraprj 82m一封家书
 urat5v 82l小芳
->李玉刚
+>李玉刚	Li Yugang
 suwmm3 838刚好遇见你
 ur49tr 830新贵妃醉酒
->李翊君
+>李翊君	Linda Lee
 nv2soa 82q雨蝶
 su3tco 82g萍聚
->潘越云
+>潘越云	Michelle Pan
 2wmd0o 82e最爱
 3mgh6q 82e野百合也有春天
->玉置浩二
+>玉置浩二	Koji Tamaki
 pf17v7 c2oメロディー
 pfaq6w c2o田園
->甘萍
+>甘萍	Gan Ping
 rby8bh 82m潮湿的心
 33zygwj 82m大哥,你好吗
->程琳
+>程琳	Cheng Lin
 uh3wox 82f信天游
 tltiin 82b熊猫咪咪
->童声
+>童声	Tong Sheng
 s1kl6d 82e拔萝卜
 s3zrqa 82e小毛驴
->罗大佑
-sh1116 82j滚滚红尘
-shifuo 82i东方之珠
->胡66
+>胡66	Hu 66
 rki2a3 83a浪人琵琶
 szldq4 839空空如也
->胡彦斌
+>胡彦斌	Tiger Hu
 eyx9vm 830月光
 f60wm7 82w红颜
->腾格尔
+>腾格尔	Tengger
 3414wqn 82g蒙古人
 34nvoow 800天堂
->范逸臣
+>范逸臣	Van Fan
 uob6x9 82y放生
 uob6fg 82uI BELIEVE
->蔡依林
-sj5l1w 82z特务J
-sj5k2p 82y舞娘
->郑智化
+>郑智化	Zhihua Zheng
 j3dl3w 82k水手
 j3dli6 82k星星点灯
->郭顶
+>郭顶	Guo Ding
 nvi63l 838凄美地
 nvi6a7 838水星记
->阎维文
+>阎维文	Yan Wei Wen
 v1gvnf 82t母亲
 qwx1ep 82e小白杨
->陈力
+>陈力	Chen Li
 r8sskr 82f葬花吟
 r8sskt 82f枉凝眉
->陈慧娴
-qza9xk a2h千千阙歌
-nusrfu a2g几时再见
->陈雪凝
+>陈雪凝	Xuening Chen
 t88w7l 83b绿色
 t88wca 83b你的酒馆对我打了烊
->隔壁老樊
+>隔壁老樊	Ge Bi Lao Fan
 q6g6pf 83b我曾
 q6g6pi 83b多想在平庸的生活拥抱你
->韩宝仪
+>韩宝仪	Han Bao Yi
 rs31g7 82u无奈的思绪
 r1lewx 82g粉红色的回忆
->音阙诗听
+>音阙诗听	Listening to Yinque's Poems
 og12b6 83b芒种
 riv59a 839红昭愿
->颜人中
+>颜人中	Ele Yan
 q7qy0p 83c夏夜最后的烟火
 us4yid 83b有些
->高凌风
+>高凌风	Frankie Kao
 bcmq4b 82i大眼睛
 ns0ea7 82a冬天里的一把火
->高橋洋子
+>高橋洋子	Yoko Takahashi
 pmk5bv c2p魂のルフラン
 pmk5bu c2n残酷な天使のテーゼ
->黄安
+>黄安	Ann Huang
 svj1em 82m样样红
 t78lcd 82l新鸳鸯蝴蝶梦
->齐秦
-33v46l0 82f花祭
-33ve9iu 82d狼
->齐豫
+>齐豫	Chyi Yu
 33uczey 827橄榄树
 33uczf4 827欢颜
->邓紫棋	鄧紫棋
-f16fdn a36喜欢你
-r4s55v 03e让世界暂停一分钟
-r5b3du 03e天空没有极限
-po023n 03d平行世界
-qeytkb 03d两个你
-pdms85 03c孤独
-ongnle 03b摩天动物园
-onzjev 03b透明
-onzjew 03b很久以后
-onzjj8 03b别勉强
-onzjjb 03b依然睡公主
-niyvap 03a另一个童话
-nskv9u 03a那一夜
-nwjyf6 03a岩石里的花
-nwjyjr 23a睡皇后
-hf0w3k 037盲点
-hf9m7t 037再见
-hf9mx8 037新的心跳
-hf9mxc 037一路逆风
-i61ta2 037你不是真正的快乐
-3423oy7 235睡公主
-3423oye 235寂寞星球的玫瑰
-3423pa7 235我的秘密
-3423vo9 035你把我灌醉
-3423jws 234泡沫
-u2pmbg 233Where Did U Go
->萧敬腾	蕭敬騰
-uc9hrs 831新不了情
-349cymv 03i爱上你不是我决定
-uhmxfa 03h为爱狂欢
-sg3ps9 03f在无名指有你的名字
-qrku7h 03e阳光灿烂的日子
-pn6bxm 03d不完美的我
-p2qx46 03c猴笼
-piaf4t 03c萨哈星球
-n49kg1 03a王妃 2.0
-n49kkm 03a你会在哪呢
-n49la7 03a发现
-n49lia 03a与海鸥交谈
-n49lii 03a我有多么喜欢你
-kkfh6q 039光线背后
-urd7hq 037袖手旁观
-urd7hr 037矜持
-urd7hv 037张三的歌
-urd7hx 037亲密爱人
-f5ah24 036天敌
-uc9hlh 031我不会爱
-uc9hrv 031无言花
-uc9hsp 031会痛的石头
 >Benson Boone
 siprjw p3gBeautiful Things
 344aagf 13iThe Time Of My Life
@@ -5044,26 +5819,6 @@ qt8ety 13eIn The Stars
 ray471 13eBefore You
 qztb0u 13dLet Me Go
 qztb7s 13dNIGHTS LIKE THESE
->Lewis Capaldi
-nu96qa p3aSomeone You Loved
-va8xg4 13iStay Love
-u311y7 13hSurvive
-uinqgn 13hThe Day That I Die
-va8x5u 13hSomething In The Heavens
-ra8o8g 13fWish You The Best
-t4o7i9 13fLove The Hell Out Of You
-r2ohex 13eForget Me
-ra8o8r 13ePointless
-o0uo18 13bHold Me While You Wait
-o0uo1e 13bForever
-okcxy4 13bBefore You Go
-petu39 13bOne
-nu96q8 13aTough
-nw89ch 13aRush
-o0unwi 13aGrace
-ntvg14 139Mercy
-o0unwu 139Bruises
-petu3f 139Lost on You
 >John Denver
 oink6n 91zTake Me Home, Country Roads
 87p7a5 129Some Days Are Diamonds
@@ -5156,90 +5911,56 @@ pw91wi 13cBroke
 odu1li 13bSomeone You Loved
 oi5qu1 13bI Can't Make You Love Me
 r4wldn 12xDon't Stop Believin'
->Jason Mraz
-4lap6c 92xI'm Yours
-rkptwx 13fI Feel Like Dancing
-n3l4xn 13aLet's See What the Night Can Do
-n3l4xq 13aHave It All
-n3l4y1 13aMore Than Friends
-eip0qo 136Love Someone
-8fd4z9 134Living In the Moment
-8fd4ze 13493 Million Miles
-8fd4zb 133I Won't Give Up
-4lap6e 130Butterfly
-4lap6s 130A Beautiful Mess
-6vp8jp 12xWordplay
-f3eko0 12xLife Is Wonderful
-6vp8jw 12vGeek In the Pink
-i8u5l 12uYou and I Both
-i8u6o 12uThe Remedy
->张惠妹	張惠妹
-uobbg6 82p听海
-uufng9 03h我的存在就是爱你
-3486c4c 03c缓缓
-uc18o2 039偷故事的人
-uc18yc 039装醉
-uc18yg 039你说了算
-uc1978 039身后
-uc197s 039傲娇
-jlj3jj 038姊妹2016
-3485u5y 036这样你还要爱我吗
-3485u6f 036跳进来
-uc18x0 02z你是爱我的
-uc18x3 02z薇多莉亚的秘密
-3bzwz9 02y不像个大人
-4c1jnj 02w火
-uob5oc 02r别在伤口洒盐
->罗志祥	羅志祥
-db2fus 82w灰色空间
-nv7pay 037够了
-po7pte 035未完的承诺
-po7ptl 035惜命命
-sj9ygj 035我的皇后
-pl141b 034有我在
-pl11ej 033怕安静
-pl141s 031习惯就好
-pl1421 031爱疯头
-pl138w 030搞笑
-pl1391 030幸福不灭
-db29td 02z自我催眠
-pl16jd 02z我不会唱歌
-dby0vs 02x呛司呛司
-db2fum 02w小丑鱼
-db2ojf 02v敢不敢
->周深
-q98u9i 83d光亮
-udxrnb 03h我想你了
-svoaaf 03g少管我
-svsoqy 03g借过一下
-ta7xhj 03g虚构
-sdugb6 03f过客
-qt0gth 03e彼岸花
-s0oi7y 03e余情
-qd4xa9 03d以无旁骛之吻
-usq6t5 03d好好生活就是美好生活
-pk6klz 03c化身孤岛的鲸
-ovy4fj 03b此生惟你
-ns0i20 03a梅香如故
-lucdci 039蓝色降落伞
-lucdhn 039一缕执念
->毛不易
-upy7ig 83c入海
-tploc4 03g只在今夜
-qqmizv 03e如你所想
-rb87ei 03e看得最远的地方
-q3aw0q 03d年岁
-ry01yj 03b水乡
-ry01yl 03b小王
-ry01ym 03b深夜一角
-ry01yp 03b东北民谣
-ry01yq 03b呓语
-sf8s8a 03a给你给我
-sf8s8e 03a想你想你
-sf8s8h 03a盛夏
-sf8s8k 03a如果有一天我变得很有钱
-sf8s8j 039芬芳一生
->花儿乐队	花兒樂隊
+>Vance Joy
+gwkizp 935Riptide
+uczqiz 13hDivine Feelings
+qpd5mk 13eClarity
+qpd5cr 13dMissing Piece
+lxdt3y 13aCall If You Need Me
+lxdt40 13aWe're Going Home
+lxdt42 13aSaturday Sun
+lxdt48 13aI'm With You
+lxdtep 13aCrashing Into You
+lxdt3z 139Lay It On Me
+gwkizn 136Mess Is Mine
+gwkizo 136Wasted Time
+gwkjas 136Georgia
+gwkjat 136Red Eye
+gwkjau 136First Time
+gwkjay 136Fire and the Flood
+>李宇春	Chris Lee
+hicp8d 831下个,路口,见
+tploc1 03h是你
+ufovqt 03h素人
+pwka79 03d软肋
+pwkadi 03d闭嘴跳舞
+pb0f4p 03c无价之姐
+pfwpjj 03c把我最爱的文字读给你听
+o8kkr0 03b作为怪物
+oe8qwp 03b给女孩
+oe8qwq 03b一而再再而三地喜欢你
+m3o9gy 039流行
+m3o9h9 039今天雨,可是我们在一起
+m3o9hc 039年轻气盛
+qzd59v 034再不疯狂我们就老了
+v479h1 030和你一样
+>胡夏	Hu Xia
+7ik67u 833那些年
+prhrf9 03d天涯尽处
+r9kdb5 03b我只喜欢你
+n1eppg 03a我们的爱没有错
+ny41x3 03a知否知否
+rquh0p 03a红墙叹
+ovyatj 039夏至未至
+g8lpv4 037替我照顾她
+g8lpxc 037你在哪里
+8akz9u 034燃点
+8akzed 034伤心童话
+8akzv1 034当你听我说
+6rgyc1 032爱 都是对的
+6rgyez 032爱夏
+6rgyhd 032数到三不哭
+>花儿乐队	The Flowers
 eyxc8h 82x嘻唰唰
 eyxfg7 02z穷开心
 eyxfg8 02z鹊桥汇
@@ -5268,21 +5989,7 @@ oa64zf 539Talk To Me
 objjuv 539Cho Ta Gần Hơn
 objjuz 539Em Sai Rồi Anh Xin Lỗi Em Đi
 objjzy 539Từ Hôm Nay
->Justin Timberlake
-j37cnk 938CAN'T STOP THE FEELING!
-sk84y4 13gSelfish
-m0at4k 13aSay Something
-nu87kz 135That Girl
-nu87l4 135Mirrors
-6mpobn 12zUntil The End Of Time
-33qcrz 12ySummer Love
-6mpo8z 12ySexyBack
-6mpo93 12yMy Love
-46e8hh 12uSeñorita
-46e8hj 12uLike I Love You
-46e8hs 12uCry Me a River
-46e8hy 12uRock Your Body
->洪嘉豪
+>洪嘉豪	Kaho Hung
 shhm0j q3g黑玻璃
 v5o3c7 i3i穿波鞋的恶魔
 34pv584 i3i戒糖失败
@@ -5308,18 +6015,18 @@ u3e7p0 53fthế giới thần tiên
 u3e7p4 53fnhững đốm sáng
 u3e7p9 53fnữ siêu anh hùng
 33z0yh2 53cThích Quá Rùi Nà
->蔡健雅
-b4om07 833Letting Go
-spz7bm 03g善良的我们
-rgn5b8 03f别让爱停摆 Love Will Empower Your Life
-nw2oyf 03a重来
-nw5qlb 03a遗书
-hdv1pr 037失语者
-biqxd4 035单恋曲
-b4om05 033别找我麻烦
-b4h1w3 031若你碰到他
-b4gj2b 02z当你离开的时候
-b4gj2e 02z越来越不懂
+>郑中基	Ronald Cheng
+pu2c6a a2x无赖
+fafwz7 i2w闭目入神
+f1tovz 02q不许人占有
+fafx1k 02q甲乙丙丁
+eyx19w 02p戒情人
+fafx1b 02p制造浪漫
+fafx1e 02p绝口不提! 爱你
+f1ujbs 02o别爱我
+f1ujbu 02o别让我心疼
+f4k5rc 02o你的眼睛背叛你的心
+nvrc5w 02o左右为难
 >Eagles
 aiirfe 924Hotel California
 aiiuki 127I Can't Tell You Why
@@ -5364,7 +6071,7 @@ dd4m8w 02v泪桥
 6a4jfc 02p被动
 6a4njd 02n爱情限时批
 69vwjh 02m浪人情歌
->伍思凯	伍思凱
+>伍思凯	Sky Wu
 jvswrc 82l生日快乐
 jv223s 02v这边 那边
 jv223h 02u爱的钢琴手
@@ -5375,17 +6082,17 @@ jv2and 02l分享
 jvswr7 02i特别的爱给特别的你
 jvswp5 02h爱到最高点
 jv21v8 02g爱要怎么说
->凤飞飞	鳳飛飛
-p3ei55 82i追梦人
-nvcctg 037今宵多珍重
-nvcctp 037心雨
-s0ublv 031雨夜花
-nxntiz 02k阮若打开心内门窗
-p3eifa 02i心肝宝贝
-ifmzc1 01z巧合
-ohttb5 01z流水年华
-ohw1qk 01z好好爱我
-ohw0mj 01y掌声响起
+>冯允谦	Jay Fung
+pif8l7 a3c地球来的人
+34qssxm i3i不在场
+t8ha4d 23g会再见的
+thggkl 23g你是我的回忆杀
+sbcx16 23f给你幸福 所以幸福
+ql2cq2 23e报复式浪漫
+qzcy4c 23e给缺席的人唱首歌
+pu2bb3 23d思念即地狱
+q85cpv 23d一步一悔过
+pgxdnm 23c远在眼前
 >动力火车	Power Station
 9bv2y8 82w当
 ptt5qk 03d我很好骗
@@ -5408,7 +6115,7 @@ rt99bm 02x后来的我们
 2pjfvk 02w明明很爱你
 2pcal0 02u最想念的季节
 2p6ume 02t疼妳的责任
->小田 和正
+>小田 和正	Kazumasa Oda
 pepdse c2jラブ・ストーリーは突然に
 pepdo2 438Yes-No
 pepd84 433今日も どこかで
@@ -5419,62 +6126,7 @@ pepdbe 42uキラキラ
 pepdbg 42u愛を止めないで
 pepdev 42u言葉にできない
 pepdbh 42tさよなら
->张敬轩	Hins Cheung
-om6n4c a2z酷爱
-quntl4 23e赛勒斯的爱
-pkxh1j 03d飘洋过海来看你
-nx4trt 23a明明他已离开妳
-nutl49 233只是太爱你
-nvn2ln 233断点
-nvn1qe 230樱花树下
-nvn2gz 230吻得太逼真
-ojgtu6 02z无能为力
-nvd4d2 02yHurt So Bad
->朴树	Pu Shu
-nsedqx 836平凡之路
-nsedbc 039好好地
-nsedr6 039清白之年
-hjnyg6 031世界尽头
-642zrj 02v今夜的滋味
-642zsm 02v生如夏花
-hl0cd3 02r那些花儿
-hl0cd5 02r旅途
-hl0cd7 02r白桦林
-hl0cdd 02r召唤
->李宇春	Chris Lee
-hicp8d 831下个,路口,见
-tploc1 03h是你
-pb0f4p 03c无价之姐
-pfwpjj 03c把我最爱的文字读给你听
-o8kkr0 03b作为怪物
-oe8qwp 03b给女孩
-oe8qwq 03b一而再再而三地喜欢你
-m3o9gy 039流行
-m3o9hc 039年轻气盛
-v479h1 030和你一样
->李荣浩	李榮浩
-rdu059 83e乌梅子酱
-n6u0pu 03a王牌冤家
-nsgttq 03a张家明和婉君
-l1s97o 039歌谣
-l789ak 039我看着你的时候
-ln19cs 039就这样
-hqfytz 038满座
-hqfyu1 038爸爸妈妈
-hqfyty 037野生动物
-fh2c08 036不搭
->杨丞琳	楊丞琳
-565c0r 82y左边
-olrjm8 03b删拾
-uc1908 036其实我们值得幸褔
-9v1pkh 035为爱启程
-92z7e2 034少年维特的烦恼
-ud6grn 034天使之翼
-ud6grr 034勇敢很好
-7o9mp0 033仰望
-565by6 02y遇上爱
-5b6bpo 02x只想爱你
->松原みき
+>松原みき	Miki Matsubara
 uqpj3g c27真夜中のドア〜stay with me
 rxps3i 42jTHE WINNER
 ryehlm 42jBACK TO PARADISE
@@ -5485,7 +6137,7 @@ uqpj3b 429Jazzy Night
 uqpjn0 429ニートな午後3時
 uqpj10 428あいつのブラウンシューズ
 uqpj5h 428It's So Creamy
->甄妮
+>甄妮	Jenny Tseng
 8zszs8 a2j鲁冰花
 8zszs7 22s明日话今天
 8zszrx 22q奋斗
@@ -5496,7 +6148,7 @@ uqpj5h 428It's So Creamy
 8dxh4u 22c无敌是爱
 8zszs4 229东方之珠
 8zszs9 227春雨弯刀
->竹内まりや
+>竹内まりや	Mariya Takeuchi
 phvet5 c2c元気を出して
 phvetr 42z人生の扉
 phveth 42qカムフラージュ
@@ -5507,7 +6159,7 @@ phveta 42hシングル・アゲイン
 phvet8 42f駅
 phvet3 42cプラスティック・ラブ
 pehgib 428September
->美空ひばり
+>美空ひばり	Hibari Misora
 4weqsy c2h川の流れのように
 4n95sg 42nリンゴの唄
 4n95qk 42l東京ブギウギ
@@ -5518,17 +6170,6 @@ pehgib 428September
 4mv6lx 41gお祭りマンボ
 4vsfah 41gリンゴ追分
 4vi7u8 41e東京キッド
->胡夏	Hu Xia
-7ik67u 833那些年
-prhrf9 03d天涯尽处
-r9kdb5 03b我只喜欢你
-n1eppg 03a我们的爱没有错
-ny41x3 03a知否知否
-rquh0p 03a红墙叹
-ovyatj 039夏至未至
-g8lpv4 037替我照顾她
-8akz9u 034燃点
-6rgyez 032爱夏
 >范玮琪	Christine Fan
 97pqnf 82w最初的梦想
 hpuylq 038很久很久以后
@@ -5540,50 +6181,6 @@ hpuylq 038很久很久以后
 8vetu8 02x没那么爱他
 8v6g3b 02u启程
 8vfbbk 02s到不了
->萧敬腾	Jam Hsiao
-uc9hle 831王妃
-n49k44 03a皮囊
-n49kga 03a让我为你唱情歌
-n49ko1 03a全是爱
-urd7hw 037一次幸福的机会
-urd7i0 037城里的月光
-ucpg00 033只能想念你
-ucpg2k 033怎么说我不爱你
-uc9hlk 031阿飞的小蝴蝶
-uc9hlf 030原谅我
->蔡健雅	Tanya Chua
-b4h1vz 831红色高跟鞋
-sr0c10 03g芬兰距离
-biqxda 035坠落
-biqxej 035十万毫升泪水
-b4h1vy 031抛物线
-b4gj29 02z达尔文
-b4gj2c 02z空白格
-48da39 02x双栖动物
-4n68s9 02v无底洞
-4xd65z 02v陌生人
->郑中基	Ronald Cheng
-pu2c6a a2x无赖
-f1tovz 02q不许人占有
-fafx1k 02q甲乙丙丁
-eyx19w 02p戒情人
-fafx1b 02p制造浪漫
-fafx1e 02p绝口不提! 爱你
-f1ujbs 02o别爱我
-f1ujbu 02o别让我心疼
-f4k5rc 02o你的眼睛背叛你的心
-nvrc5w 02o左右为难
->陈小春	陳小春
-5ainll a2w相依为命
-utefiw 03h街角的晚风
-nvkvqw 030我不是伟人
-5b6beu 02y神啊 救救我
-hcw69q 22w失恋王
-5ainne 22v啼笑姻缘
-5ainnq 22v献世
-5ainmq 22u一句到尾
-5ainjh 22t犯贱
-5ainos 22t取消资格
 >黄小琥	Tiger Huang
 8xo8u0 831没那么简单
 akymdv 035放心不下
@@ -5595,6 +6192,16 @@ nwn98o 02w你把我灌醉
 nwwvow 02u白天不懂夜的黑
 nwwot8 02t我的心里只有你没有他
 uoetvp 02i不只是朋友
+>Ashanti
+nvshzr 92uFoolish
+r53zwt 13eFalling For You
+pmxi4q 13d235
+nuntjn 130The Way That I Love You
+nuntpq 130Mother
+nvhq5w 12wDon't Let Them
+ntqd67 12vRock Wit U
+ntqd69 12vBreakup 2 Makeup
+ntqd6b 12vRain On Me
 >Carly Rae Jepsen
 ntuxi0 933Call Me Maybe
 345osxf 13iVersailles
@@ -5635,6 +6242,16 @@ nttqsq 135Ribs
 nttqss 135Buzzcut Season
 nttqsw 135Team
 nttqwh 135A World Alone
+>Megan Thee Stallion
+ou3htx 93cSavage
+34wayac h3iThin Ice
+sz3zt3 13gMamushi
+pzez2z 13dThot Shit
+ou3htz 13cCaptain Hook
+phm7iz 13cBody
+o7ae49 13bRealer
+o7ae4c 13bCash Shit
+o7ae4h 13bSimon Says
 >Radiohead
 rs503r p2kCreep
 icp1st 12zAll I Need
@@ -5645,16 +6262,6 @@ i5mzm4 12pKarma Police
 i5mzma 12pNo Surprises
 i5n0dt 12nHigh and Dry
 i5n0e5 12nFake Plastic Trees
->关淑怡	關淑怡
-nvc57w a2h难得有情人
-nvq7a8 22n忘记他
-nvq7aa 22n梦伴
-nvq7as 22n深夜港湾
-nvqpjk 22l一首独唱的歌
-oa5ffb 22j一切也愿意
-nvpz3g 22i缱绻星光下
-olydqg 22i患难建真情
-olye0r 22h星空下的恋人
 >BABYMETAL
 dgtksi c37ギミチョコ!!
 og0jte 43bDA DA DANCE
@@ -5718,6 +6325,15 @@ nufqda 935All of Me
 34ljupp 13iSail Off
 nufqg2 135You & I
 o03r4h 12wOrdinary People
+>Lana Del Rey
+nttlpx 934Summertime Sadness
+odz9xu 13bCinnamon Girl
+ntvhrc 139White Mustang
+rx6gth 138Say Yes To Heaven
+nttxvz 137Art Deco
+nttqol 136Ultraviolence
+ntukft 135Young and Beautiful
+nttlih 133Video Games
 >Panic! At the Disco
 mie7u7 93aHigh Hopes
 mie7po 13aHey Look Ma, I Made It
@@ -5727,15 +6343,6 @@ hddejp 137Emperor's New Clothes
 hddejq 137Death of a Bachelor
 5dwrvn 131New Perspective
 4kaw5k 130Nine In the Afternoon
->Paramore
-4v8s47 930Decode
-9t589i 135Ain't It Fun
-9t589l 135Still Into You
-a02yzn 131The Only Exception
-a02yzs 131All I Wanted
-a032c9 12zThat's What You Get
-a032cb 12zMisery Business
-a032cf 12zCrushcrushcrush
 >Quang Lê
 t3auh2 d2sSương Trắng Miền Quê Ngoại
 r17c07 533Về Đâu Mái Tóc Người Thương
@@ -5754,6 +6361,15 @@ uop0ok 23h流行病
 plhfuf 23d我在流浮山滴眼水.jpg
 p2tvnd 23c网络安全隐患
 pctpqa 23c~旋转with me*
+>The White Stripes
+pd0im9 92vSeven Nation Army
+pd0ik9 12zIcky Thump
+pd0ipp 12xBlue Orchid
+pd0imh 12vBall and Biscuit
+pd0isc 12vThe Hardest Button to Button
+pd0ihe 12tDead Leaves and the Dirty Ground
+pd0ihh 12tFell In Love With a Girl
+pd0ip4 12tWe're Going to Be Friends
 >Tones And I
 oeqawt 93bDance Monkey
 34b6mkj 13iHome To Me
@@ -5763,6 +6379,15 @@ pz9t5u 13dCloudy Day
 q1u2oz 13cFly Away
 oeqawx 13bJohnny Run Away
 oeqax0 13bNever Seen the Rain
+>Toni Braxton
+50e1yf 92oUn-Break My Heart
+4j0g44 12sJust Be A Man About It
+4j0g37 12rHe Wasn't Man Enough
+50e1yi 12oI Love Me Some Him
+8ph6iv 12oYou're Makin' Me High
+4rkf95 12lAnother Sad Love Song
+4rkf96 12lBreathe Again
+4rkf9g 12lYou Mean the World to Me
 >Tracy Chapman
 1bdd4z 92gFast Car
 4ui7kt 12nSmoke and Ashes
@@ -5790,7 +6415,7 @@ ju21vo 339Complex
 lub1l3 339SNOW
 qjijjl 337Eat
 qp67e8 337No Make Up
->叶丽仪	葉麗儀
+>叶丽仪	Frances Yip
 bzape0 a28上海滩
 nusbzm 238上海滩 无线电视剧
 c6cmsh 22o鳄鱼泪
@@ -5799,7 +6424,7 @@ nvollm 229女中豪杰
 nvollp 229献出真善美
 nusqta 228请不要再爱我
 nvollz 228万般情
->平井 堅
+>平井 堅	Ken Hirai
 pejyv0 c2w瞳をとじて
 pfr416 439僕の心をつくってよ
 pfr9co 439ノンフィクション
@@ -5808,16 +6433,7 @@ pekb63 433いとしき日々よ
 pek5rg 42z君の好きなとこ
 pejyuw 42w思いがかさなるその前に・・・
 pekmmb 42s楽園
->张信哲	張信哲
-jb2si6 82s信仰
-j2e5h1 036爱你的宿命
-jctsl0 02y做你的男人
-erue81 02n我是真的爱你
-jb2ybf 02n不要对他说
-753kix 02l我真的愿意
-eruccl 02j让我忘记你的脸
-erue74 02h我们爱这个错
->房东的猫	房東的貓
+>房东的猫	The Landlord's Cats
 t87ao3 839云烟成雨
 ttgp3j 03h日暮里
 qz7wr5 03e和宇宙的温柔关联
@@ -5826,16 +6442,7 @@ t87b4s 03a如常
 t87b5c 03a你是我最愚蠢的一次浪漫
 sl5yvp 039美好事物
 sl5yvq 039不知归期的故人
->朴树	朴樹
-nsedvu 839猎户星座
-nsedb3 039空帆船
-642zqb 02v我爱你,再见
-642zrd 02v傲慢的上校
-642zsn 02v且听风吟
-642zsp 02v她在睡梦中
-hl0cd1 02r在希望的田野上
-hl0ctn 02r火车开往冬天
->森山直太朗
+>森山直太朗	Naotaro Moriyama
 nwhqgo c2vさくら
 v9vh32 43i愛々
 ubjua7 43hあの世でね
@@ -5844,7 +6451,7 @@ nwe0wo 430生きてることが辛いなら
 nvbxuy 42w愛し君へ
 nwdx8s 42w生きとし生ける物へ
 nvsp33 42v夏の終わり
->水木年华	水木年華
+>水木年华	Shui Mu Nian Hua
 qp1ev4 82t一生有你
 t16klu 03g魂牵
 s8lb0o 03f四方
@@ -5853,7 +6460,7 @@ qp1i33 02z别哭,我最爱的人
 u0746b 02y完美世界
 qp1ggv 02w爱上你我很快乐
 qoyqwh 02u在他乡
->秦 基博
+>秦 基博	Motohiro Hata
 nwbq23 c36ひまわりの約束
 nv6uez 438スミレ
 nturcp 435Girl
@@ -5862,7 +6469,7 @@ nv9373 432アイ
 nv93dh 431Halation
 nv4llx 430虹が消えた日
 nv95a7 42z鱗
->逃跑计划	逃跑計劃
+>逃跑计划	Escape Plan
 pi6fen 834夜空中最亮的星
 uqifxa 03d海鸥
 uqifx9 03b你的爱情
@@ -5871,7 +6478,7 @@ pi6fei 034阳光照进回忆里
 pi6fek 034一万次悲伤
 pi6feo 034哪里是你的拥抱
 pi6feq 034再见 再见
->鹿先森乐队	鹿先森樂隊
+>鹿先森乐队	Sir Deer
 nw5rzh 838春风十里
 paoe9q 03c再唱一次这首歌好吗?
 nclwoq 03a之间
@@ -5880,14 +6487,6 @@ nw5rza 038我们拥抱亲吻相爱的人
 nw5rzd 038风云日记
 nw5rze 038你喜欢海却不喜欢山
 nw5rzi 038晚安
->50 Cent
-ntvndq 92vIn da Club
-nvq35v 12xCandy Shop
-nvq36d 12xJust a Lil Bit
-nvq36a 12wDisco Inferno
-ntvndo 12vMany Men
-ntvndx 12vIf I Can't
-ntvne3 12vP.I.M.P.
 >Dr. Dre
 nvtagy 92rStill D.R.E.
 nwhbhx 132I Need a Doctor
@@ -5896,6 +6495,14 @@ nvtau1 12rForgot About Dre
 nvtauh 12rThe Next Episode
 nvpyrm 12oBeen There Done That
 ntu4cs 12kNuthin' but a "G" Thang
+>Ellie Goulding
+ntubqo 937Love Me Like You Do
+nwcegk 138Still Falling for You
+nv61c8 137Something in the Way You Move
+nvasgp 137On My Mind
+nttrgs 135Burn
+nttrv3 135How Long Will I Love You
+nttqs0 134Anything Could Happen
 >Passenger
 i9k1yb 934Let Her Go
 kpfeuf 139Simple Song
@@ -5904,7 +6511,7 @@ iliemn 138Somebody's Love
 etf8el 136Heart's on Fire
 kkqrjx 134The Wrong Direction
 34a9czb 100Ghosts
->山下達郎
+>山下達郎	Tatsuro Yamashita
 lidvpj c2bクリスマス・イブ
 nchq6p 43aミライのテーマ
 nchq6q 43aうたのきしゃ
@@ -5912,7 +6519,7 @@ l1fc6g 439REBORN
 lidvpk 42vホワイト・クリスマス
 pg5m2h 426ノスタルジア・オブ・アイランド
 pg5m2l 426キスカ
->罗文	羅文
+>罗文	Roman Tam
 aruwcx a27狮子山下
 bta9qr 22y好歌献给你
 erdas4 22e几许风雨
@@ -5920,7 +6527,7 @@ nuvck3 22b激光中
 nuvcr0 22b愿望就是明天
 nuvvn7 229红绵
 bz6m43 228亲情
->霍尊
+>霍尊	Henry Huo
 p2fk23 836卷珠帘
 pfemju 03c不死鸟
 r31s2g 03c传闻
@@ -5928,14 +6535,13 @@ k1puod 039素颜
 hsgg17 038梨花落
 jlrcbh 038孤芳不自赏
 rqqwe7 038伊人如梦
->齐秦	齊秦
-nvbq4z 82f大约在冬季
-sqa1b5 03g别离曲
-olyzan 03b大约在冬季 2019
-lzs9vh 039鼓声若响
-nvb8xu 02l思慕的人
-33ve9ix 02d原来的我
-33ve9j4 02d不必勉强
+>Bad Bunny
+tjy4hs v3hDtMF
+tjy3ne n3hBAILE INoLVIDABLE
+tjy4hl n3hEoO
+qtq2o2 n3eEfecto
+pyxh0w n3dYonaguni
+otiuvv n3bVete
 >Mark Ronson
 fm01wv 936Uptown Funk
 o4td89 13bLate Night Feelings
@@ -5964,20 +6570,20 @@ s3yqoc 13fDELRESTO
 s9299b 13fFE!N
 ni66a4 13aYOSEMITE
 nif2uh 139BUTTERFLY EFFECT
->孙楠	孫楠
-r3n0al 82u拯救
-u2yb6k 03h是我
-s17gq3 036千秋
-4y1axn 02w化学效应
-4y1b0s 02w燃烧
-4y1b3a 02w代表作
->张靓颖	張靚穎
+>张靓颖	Jane Zhang
 tkd1pw 830画心
 ucnzy9 03h野心家
 tkd2ps 039十里桃花
 tkd2p9 035终于等到你
 tkd28a 034画心Ⅱ
 tkp3ox 031如果这就是爱情
+>韩红	Han Hong
+uh3wkj 82x天路
+qnrq5u 03e老韩
+hmdnv8 037一个人
+hmdnva 037远方的孩子
+hmdnve 037藏爱
+hmdnvm 037相遇
 >Cardi B
 mmj96t 939Bodak Yellow
 p8zhnj 13cWAP
@@ -6031,11 +6637,6 @@ r0mr81 53cBuồn Nốt Hôm Nay
 u4r031 13hF1
 pdalxl 136Cornfield Chase
 pdamlv 136No Time for Caution
->John Williams
-mr4i3u 925Star Wars (Main Title)
-1h5phg 12tHedwig's Theme
-ntund4 12lTheme from Jurassic Park
-ntsc3h 123Main Title and First Victim
 >Swedish House Mafia
 34fsiww 934Don't You Worry Child
 34fliz0 134Greyhound
@@ -6046,6 +6647,11 @@ ntuo7s 934Clarity
 obmci5 137I Want You To Know
 obmci6 137Beautiful Now
 nttqt9 134Stay the Night
+>sombr
+uas058 p3gback to friends
+uyas51 h3iHomewrecker
+3459y8w h3iMy Body Isn't Ready
+uas054 h3h12 to 12
 >BigDaddy & Emily
 sxhkqa d3bMượn Rượu Tỏ Tình
 slrmoo 53gYêu Nắm
@@ -6067,9 +6673,9 @@ r3dhwd d3eQuên Anh Đi
 tszawf 53hÔm Em Thật Lâu
 tcmbwa 53gChăm Hoa
 >Marshmello
-icx0qf f38Alone
-tdx78y 73bHere With Me
-kz0wqb 739Silence
+icx0qf 938Alone
+tdx78y 13bHere With Me
+kz0wqb 139Silence
 >Wren Evans
 pzuda1 d3dThích Em Hơi Nhiều
 tlu76e 53hCứu Lấy Âm Nhạc
@@ -6083,135 +6689,270 @@ teiuvk 13gBeyond
 >Idina Menzel
 ntpmq4 935Let It Go
 ituces 138Small World
->Judy Garland
-njf7qh 913Over the Rainbow
-o2tduo 613彩虹之上 · Over the Rainbow
->NANA & 中島 美嘉
+>NANA & 中島 美嘉	NANA & Mika Nakashima
 pe9cg5 c2xGLAMOROUS SKY
 pe9cg3 42y一色
->Nat "King" Cole
-bue087 91aThe Christmas Song (Merry Christmas to You)
-o2i3xt 61q秋叶 · Autumn Leaves
 >Shawn Mendes & Camila Cabello
 oaju82 93bSeñorita
 ntueuy 137I Know What You Did Last Summer
->侧田	側田
-eywx11 q2x命硬
-fdnol5 i2x美丽之最
->火箭少女101
+>张远	Zhang Yuan
+t7pabb 83c嘉宾
+u0y9ki g3h看着我的眼睛说
+>火箭少女101	Rocket Girls 101
 onos0g 83a卡路里
 syyrit 03b银河系DISCO
->甄妮 & 罗文	甄妮 & 羅文
+>甄妮 & 罗文	Jenny Tseng & Roman Tam
 bythog a2b铁血丹心
 bythpp 22b世间始终你好
+>许志安	Andy Hui
+r49w8v a2q上弦月
+nvsi8k i2y昨迟人
+>24kGoldn
+ps87c1 93cMood
+>2CELLOS
+jnv208 e39教父 · Love Theme
+>4 Non Blondes
+ntvjd8 92kWhat's Up?
 >5566
 u2unvx 82u我难过
 >AMEE & Ricky Star
 sz60qr d3csao anh chưa về nhà
 >Akon featuring Eminem
 nvr4mv 92ySmack That
+>Al Green
+g5audj 91zLet's Stay Together
 >Alanis Morissette
 h22wqo 92nIronic
+>All'Amore Ensemble
+5qkd25 e31匈牙利舞曲第五号 · Hungarian Dance No. 5, Brahms
+>André Previn & London Symphony Orchestra
+cpy7u3 e24天鹅湖 · Swan Lake, Op. 20, Act 1: No. 9, Finale
 >Andy Williams
 2u2fs2 91rIt's the Most Wonderful Time of the Year
->Angela Lansbury
-ntpgnv 92jBeauty and the Beast
->Aretha Franklin
-fhxh1a 91vRespect
+>Anika Noni Rose
+nfvqmj 931Almost There
+>Arpad Jóo & London Symphony Orchestra
+2z2snd e2d波莱罗 · Boléro
+>Artemas
+sptnjp 93gi like the way you kiss me
+>Arthur Rubinstein
+dgy5rm e20爱之梦 · Liebestraum No. 3
 >Audrey Hepburn
 f08zfh 91pMoon River
->B.B.クイーンズ
+>B.B.クイーンズ	B.B.QUEENS
 vb1z8a c2iおどるポンポコリン
 >BAAD
 s0f32j c2l君が好きだと叫びたい
->BabyBus中文
+>Baauer
+9xwg87 934Harlem Shake
+>BabyBus中文	BabyBus Zhong Wen
 tzdrvi 83h舒克和贝塔
 >Band Aid
 nwbcoc 92cDo They Know It's Christmas?
+>Barenaked Ladies
+7onm9i 92zBig Bang Theory Theme
+>Beach House
+gi4rg0 937Space Song
 >Bebe Rexha
 kp8khp 939Meant to Be
 >Ben E. King
 c7i3zt 91oStand By Me
 >Berlin
 nqag2q 92eTake My Breath Away
+>Bill Conti
+ntu1mg 925Gonna Fly Now
+>Bill Lee & Charmian Carr
+pmxlcx e1t雪绒花 · Edelweiss
+>Bill Medley
+47s7ud 92f(I've Had) The Time of My Life
 >Bing Crosby
 u9jmff 916White Christmas
+>Blue Swede
+fafbdd 921Hooked On a Feeling
 >Bobby Helms
 34px1jy 91lJingle Bell Rock
 >Bobby McFerrin
 bzkbe2 92gDon't Worry, Be Happy
+>Bonn Classical Philharmonic & Heribert Beissel
+4u7y1s e2z胡桃夹子进行曲 · The Nutcracker, Op. 71: III. March
 >Boyzone
 ndc494 92qNo Matter What
 >Brenda Lee
 nvqm8f 91mRockin' Around the Christmas Tree
+>Brian Hyland
+nzvet2 e1q以吻封缄 · Sealed with a Kiss
 >Bruce Springsteen
 se2uht 929Santa Claus Is Comin' to Town
+>Bruno Walter & Columbia Symphony Orchestra
+5tzefm e1q小夜曲 · Eine Kleine Nachtmusik: I. Allegro
+>Calum Scott
+nmo1nv 93aYou Are The Reason
 >Calvin Harris & Rihanna
 ibsud8 938This Is What You Came For
 >Cardi B, Bad Bunny & J Balvin
 mmj96y 93aI Like It
+>Carmen Monarcha
+jmu7c6 e38哈巴涅拉（卡门） · Habanera
 >Carolina Gaitán - La Gaita
 qdfh8g 93dWe Don't Talk About Bruno
+>Carrie Underwood
+3jtos1 92xBefore He Cheats
 >Celine Dion
 3faofj 92jBeauty and the Beast
->Cher
-17mi6r 92qBelieve
+>Chic
+nv4an4 926Le Freak
 >Chris Rea
 12l1gm 92eDriving Home for Christmas
->Christina Perri
-7qmg8k 933A Thousand Years
->Chuck Berry
-nvmc36 91mRun Rudolph Run
+>Chris Stapleton
+nttxlw p37Tennessee Whiskey
+>Cincinnati Pops Orchestra & Erich Kunzel
+qm4y2w e2f威廉·退尔序曲 · William Tell: Overture
+>Claudio Abbado & London Symphony Orchestra
+o0sam3 e26卡门序曲 · Carmen: Overture
+>Cliff Edwards
+8tmt00 914When You Wish Upon a Star
+>Coi Leray
+rifvpd 93fPlayers
+>Colbie Caillat
+nts6g3 92zBubbly
 >Coldplay X BTS
 q2inku b3dMy Universe
+>Connie Fisher & "The Sound of Music" London Palladium Cast
+nwu9tt e2y哆来咪 · Do-Re-Mi
+>Connie Francis
+r7pztl 91qPretty Little Baby
+>Consuelo Velasquez
+5khg2m e2h深深地吻我 · Bésame mucho
 >Coolio
 qjd5am 92nGangsta's Paradise
 >Corona
 348lidi 92lThe Rhythm of the Night
+>Craig David
+jz6b5z 92s7 Days
+>Crazy Town
+3d1iul 92rButterfly
 >DAOKO
 kwfexb c39打上花火
 >DAVICHI
 kxm2n8 b38This Love
 >DJ OZMA
 bwz0fe c2yアゲ♂アゲ♂EVERY☆騎士
+>Daddy Yankee
+tjc6ik 92wGasolina
 >Daft Punk, Pharrell Williams & Nile Rodgers
 a7frcu 935Get Lucky
+>Dan + Shay
+mvzp9g 93aSpeechless
 >Daniel Powter
 11zsv9 92xBad Day
+>Daniil Trifonov
+ntsy4o e38钟 · Grandes études de Paganini, S. 141: No. 3 in G-Sharp Minor "La campanella"
 >Darlene Love
 5k2g2o 91rChristmas (Baby Please Come Home)
+>Darude
+5lfzy3 92rSandstorm
+>Daughters of St. Paul
+g85wxv e2r圣母颂 · Ave Maria
 >David Guetta & Bebe Rexha
 r62nw8 93eI'm Good
+>David Kushner
+tpalw1 93fDaylight
 >Deep Purple
 i6ikhj 920Smoke On the Water
 >Demi Lovato
 rxfisa 935Let It Go
 >Diamie
 34cea1c 800哪吒传奇
+>Dick Van Dyke
+ntt9u0 91sChim Chim Cher-ee
+>Djo
+qzx10s 93eEnd of Beginning
+>Doechii
+tsr9lh 93hAnxiety
+>Domenico Modugno
+hfyc3w e2o飞翔 · Volare
+>Donny Osmond
+ntswy3 92qI'll Make a Man Out of You
+>Doris Day
+36paf3 e1k顺其自然 · Que Sera, Sera
+>Duffy
+nts6vr 930Mercy
 >EXID
 9zisi5 b36Up & Down
 >Eartha Kitt
 stmwcl 91hSanta Baby
+>Edith PIAF
+c0gt8v e2f玫瑰人生 · La vie en rose
+>Edvard Grieg
+91te67 e34山魔王的宫殿 · In the Hall of the Mountain King
+>Edward Maya
+5tki4i 931Stereo Love
+>Edwin McCain
+68cylr 92pI'll Be
 >Eiffel 65
 499iqv 92qBlue (Da Ba Dee)
+>Em Beihold
+qjlbdv 93eNumb Little Bug
+>Ennio Morricone
+pssqqe e2u天堂电影院 · Cinema Paradiso
+>Erik Satie
+e0pk3z e34裸体歌舞 第一号 · Gymnopedie No.1
+>Ernest Bour & SWR Symphony Orchestra
+86mnfj e34第四十交响曲 · Symphony No. 40 in G Minor, K. 550: I. Molto allegro
+>Etta James
+ntu6tv 91oAt Last
+>Eugene Ormandy & The Philadelphia Orchestra
+4geg9w e2g蓝色多瑙河 · The Blue Danube
 >Europe
 38z96x 92eThe Final Countdown
 >Eurythmics
 53i9hh 92aSweet Dreams (Are Made of This)
+>Evgeny Kissin, Herbert von Karajan & Berlin Philharmonic Orchestra
+o0svdm e2h第一钢琴协奏曲 · Piano Concerto No. 1 in B-Flat Minor, Op. 23: 1. Allegro Non Troppo E Molto Maestoso
+>Extreme
+nwrhgh 92iMore Than Words
 >F4
 4srpzl 82t流星雨
 >FIFTY FIFTY
 t59m36 b3eCupid
+>Faith Hill
+5bp6jo 92rBreathe
+>Felix Mendelssohn
+otn5va e2h婚礼进行曲 · Wedding March
+>Folk Academia
+33ybqyh e3i樱花 · Sakura Sakura
+>Foreigner
+4pei4t 92cI Want to Know What Love Is
 >Foster the People
 77fvi4 932Pumped Up Kicks
+>Fountains of Wayne
+bsc3nf 92vStacy's Mom
+>Frankie Valli
+5ys46s 926Grease
+>Franz Ferdinand
+581mus 92wTake Me Out
 >Gala
 4r83th 92oFreed From Desire
+>Garth Smith
+p4yit4 e3c阿拉伯风格曲 · Arabesque No. 1
+>Gary Portnoy
+4a9nr 92aWhere Everybody Knows Your Name
+>Gavin DeGraw
+4lczz4 92vI Don't Want to Be
+>Gheorghe Zamfir & James Last
+o0mfnq e2j孤独的牧羊人 · The Lonely Shepherd
 >Gloria Gaynor
 nvm1ds 926I Will Survive
+>Gnarls Barkley
+sssbwe 92yCrazy
 >Goose house
 pfcxdf c37光るなら
+>Gracie's Corner
+tbunse 93dABC Song
 >Gummy
 kxm43n b38You Are My Everything
+>Guy Lombardo
+njf0o9 91bAuld Lang Syne
 >HIEUTHUHAI & marzuz
 slc1d2 t3fExit Sign
 >HIEUTHUHAI, Negav & Kewtiie
@@ -6220,102 +6961,200 @@ slmkrj d3engủ một mình
 uvyb7r p3hGolden
 >Haddaway
 smu7ir 92lWhat Is Love
+>Hannah Montana
+ntsw11 92yThe Best of Both Worlds
+>Harold Faltermeyer
+o4abgn 92cAxel F
+>Hoobastank
+ntsp52 92vThe Reason
 >Huey Lewis & The News
 c043do 92dThe Power of Love
 >Hugh Jackman, Keala Settle, Zac Efron, Zendaya & The Greatest Showman Ensemble
 lhwg08 939The Greatest Show
+>Hélène Grimaud & Nitin Sawhney
+oi9kdl e3b格诺西安舞曲 · Gnossienne No. 1
 >Hòa Minzy & Masew
 romtx2 d3fThị Mầu
+>Icona Pop
+qw8jws 934I Love It
 >Idina Menzel & AURORA
 olre7f 93bInto the Unknown
 >Infinite
 pqs8ju b33Be Mine
->JAY-Z
-ntw69e 931Empire State of Mind
+>Ingrid Michaelson
+nqa8s5 e3a友谊地久天长 · Auld Lang Syne
+>Irish Music Duet
+8hvta1 e34丹尼男孩 · Danny Boy
 >JENNIE & Doechii
 tq4605 b3hExtraL
 >JENNIE (from BLACKPINK)
 nuf6xi b3aSOLO
->James Blunt
-btge6h 92wYou're Beautiful
+>Ja Rule
+mom3h6 92tAlways On Time
+>Jain
+jfmcov 937Makeba
+>James Malikey
+tdhx42 e3g天使爱美丽 · Comptine d’un autre été
 >Jason Mraz & Colbie Caillat
 4lap6d 930Lucky
->Jennifer Lopez
-ntpj94 v33On the Floor
+>Jason Weaver
+nv0hm0 92mI Just Can't Wait to Be King
+>Jemaine Clement
+ntpwh2 938Shiny
+>Jessica Darrow
+qdfh8f 93dSurface Pressure
 >Jessie J, Ariana Grande & Nicki Minaj
 nw958a 936Bang Bang
+>Jimmy Eat World
+nzb6eb 92tThe Middle
+>Joan Jett & The Blackhearts
+v4b1w2 929I Love Rock 'n' Roll
 >Jodi Benson
 ntqddc 92hPart of Your World
->Joel Corry
-qb6ogq 93dI Wish
+>Joe Hisaishi
+osabs2 e2u菊次郎的夏天 · Summer
+>Johann Debussy
+rge3uz e3d月光 · Clair De Lune
 >John Lennon
 ntuhw0 e1z想象 · Imagine
 >John Lennon & Yoko Ono
 ukrq9p 91zHappy Xmas (War Is Over)
+>Joji
+35248hg 93eGlimpse of Us
 >Jonas Brothers
 oklrym 93bLike It's Christmas
+>Jordin Sparks & Chris Brown
+4fqwux 92zNo Air
+>Joseito Fernandez
+kc6v86 e2r关塔那摩姑娘 · Guantanamera
+>Josh Gad
+ntpg6l 935In Summer
 >José Feliciano
 486qh3 91yFeliz Navidad
->Journey
-2smbvb v29Don't Stop Believin'
+>Julie Andrews, Charmian Carr, Heather Menzies, Nicholas Hammond, Duane Chase, Angela Cartwright, Debbie Turner & Kym Karath
+pmxwx3 e1t孤独的牧羊人（音乐之声） · The Lonely Goatherd
+>K-Ci & JoJo
+nwi4qz 92pAll My Life
 >KANA-BOON
 pfs1s3 c36シルエット
+>Kate Bush
+ugca4d 92dRunning Up That Hill (A Deal with God)
 >Keala Settle & The Greatest Showman Ensemble
 lhwg0k 939This Is Me
 >Kendrick Lamar, SZA
 ntvk3v 93aAll The Stars
 >Kep1er
 qgummf b3eWA DA DA
+>Kidsongs
+7ppb4a 92bItsy Bitsy Spider
+>Kim Carnes
+bsipq0 929Bette Davis Eyes
 >Kool & The Gang
 no0mj1 928Celebration
+>Kristen Bell & Idina Menzel
+ntpg3u 935For the First Time in Forever
 >Kristen Bell, Agatha Lee Monn & Katie Lopez
 ntpg3r 935Do You Want to Build a Snowman?
 >Kygo & Selena Gomez
 nw3h0b 939It Ain't Me
+>Kyle Dixon & Michael Stein
+iy03aa 938Stranger Things
+>Kylie Minogue
+c0fkms 92tCan't Get You Out of My Head
+>Kyu Sakamoto
+bnkul5 e2s上を向いて歩こう · Sukiyaki
 >LE SSERAFIM & Nile Rodgers
 rtpv7s b3fUNFORGIVEN
+>Lady A
+bxeyx5 931Need You Now
 >Lady Gaga & Bruno Mars
 t5fun0 p3gDie With A Smile
 >Lam Trường
 r96ji3 d2qTình Thôi Xót Xa
 >Laufey
 rtmr29 93fFrom The Start
->Lea Salonga
-ntqk4x 92kA Whole New World
->Leona Lewis
-c4zuwv 935One More Sleep
+>LeAnn Rimes
+1bdwek 92pHow Do I Live
+>Leonard Bernstein & Columbia Symphony Orchestra
+9tyhcn e1m蓝色狂想曲 · Rhapsody in Blue
+>Leslie Odom, Jr., Anthony Ramos, Daveed Diggs, Okieriete Onaodowan, Lin-Manuel Miranda, Phillipa Soo, Christopher Jackson & Original Broadway Cast of "Hamilton"
+gyduy3 937Alexander Hamilton
+>Lifehouse
+nvmdfc 92xYou and Me
 >Lil Nas X & Jack Harlow
 q35h6k 93dINDUSTRY BABY
+>Lola Young
+svjqru 93gMessy
+>London Philharmonic Orchestra & Christian Rainer
+55b29i e2s沉思曲 · Meditation from "Thais"
+>London Philharmonic Orchestra, David Parry, London Philharmonic Choir & The London Chorus
+5lu321 e31命运女神 · Carmina Burana: O Fortuna
+>London Symphony Orchestra
+4c2830 e2z花之圆舞曲 · Waltz of the Flowers
+>Lonestar
+4xno8q 92rAmazed
+>Los del Río
+pw7zo3 92lMacarena
 >Lou Bega
 lv4itg 92rMambo No. 5
 >Louis Armstrong
 ntt2k6 e1v多么美好的世界 · What a Wonderful World
+>Luciano Pavarotti
+ioqi6z e2t我的太阳 · O Sole Mio
+>Ludovico Einaudi
+sye13r e2w白云 · Nuvole Bianche
 >Luis Fonsi
 nwbwlk 939Despacito
 >Lynyrd Skynyrd
 ndttjx 922Sweet Home Alabama
+>M.I.A.
+4wgqp7 92zPaper Planes
 >MC Hammer
 bzfprl 92iU Can't Touch This
 >MOMOLAND
 m0e9ue b3aBboom Bboom
 >Mannheim Steamroller
 9jwori 92cDeck the Halls
+>Mark Ronson featuring Amy Winehouse
+4a9knw 92zValerie
 >Marshmello & Bastille
-sb6vnn f3aHappier
->Marvin Gaye
-nqaqzh 91vAin't No Mountain High Enough
+sb6vnn 93aHappier
 >Masked Wolf
 pxzjk1 93bAstronaut In The Ocean
+>Michael Levy
+q71l9s e2o让我们欢乐 · Hava Nagila
+>Michal Cohen
+udy0dk e3h孔雀舞曲 · PAVANE Fauré
+>Michelle Branch
+4z82hw 92tEverywhere
 >Miguel
 ntrrtt 939Remember Me
 >Min
 sius6d d39Ghen
+>Missy Elliott
+r3pr 92uWork It
+>Mitski
+s2jsp2 93fMy Love Mine All Mine
+>Munich Symphony Orchestra
+5p9w2q e31欢乐颂 · Ode to Joy
+>Måneskin
+lucxfn 939Beggin'
 >Natalie Imbruglia
 4qa416 92pTorn
+>Nathan Lane
+ntqjiu 92mHakuna Matata
+>National Philharmonic Baroque Ensemble
+19540u e2hG 弦上的咏叹调 · Air On The G String
+>Neapolitan Mandolins
+gknonh e2m缆车 · Funiculì funiculà
 >Neil Diamond
 nj1vb9 91xSweet Caroline
+>Nikolai Rimsky-Korsakov
+6ilccq e2z野蜂飞舞 · Flight of the Bumblebee
 >No Doubt
 ntubjp 92nDon't Speak
+>O-Zone
+sfr8s5 92vDragostea Din Tei
 >OSAD
 33xb364 d3aNgười Âm Phủ
 >Omoinotake
@@ -6324,16 +7163,30 @@ sj5nxn c3g幾億光年
 u6w9gh d3dEm Hát Ai Nghe
 >Orange & Binz
 nyt6hf d3bTình Nhân Ơi
->Outkast
-tco4ay 92vHey Ya!
+>Orquestra Symphonetta del Mexico
+b02uos e35蟑螂之歌 · La Cucaracha
 >Owl City & Carly Rae Jepsen
 nvwshi 934Good Time
+>Pachelbel String Quartet
+8nbbz8 e34卡农 · Pachelbel Canon in D
+>Papa Roach
+ooas0r 92sLast Resort
+>Pat Benatar
+bxegkj 928Hit Me With Your Best Shot
+>Paul Kenyon
+68f7rl e32C 大调前奏曲 · Prelude In C
 >Paul McCartney
 ntv1p1 927Wonderful Christmastime
+>Paul McCartney & Wings
+udebll 921Live and Let Die
 >Peabo Bryson
 ntroh5 92kA Whole New World
+>Percy Sledge
+zdejg 91uWhen a Man Loves a Woman
 >Phan Đinh Tùng
 rzc8fv d31Khúc Hát Mừng Sinh Nhật
+>Phantom Planet
+450p9l 92uCalifornia
 >Phil Harris
 aelwui 91vThe Bare Necessities
 >Phương Ly
@@ -6342,12 +7195,18 @@ s5oed6 d39Mặt Trời Của Em
 s2bqxq d3fVũ Trụ Có Anh
 >Pinkfong
 rga6xd 937Baby Shark
+>Pio Palumbo
+s5ik4k e3f夜曲 · Nocturne Op. 9 No. 2
 >Pitbull & Kesha
 c6tlyb 934Timber
 >Plain White T's
 nv0r5y 92xHey There Delilah
 >Post Malone & Swae Lee
 nwvplf p3aSunflower
+>Powfu
+ory3k1 93cdeath bed (coffee for your head)
+>Pyotr Ilyich Tchaikovsky
+otn5vj e2h糖梅仙子之舞 · Dance of the Sugar Plum Fairy
 >R.E.M.
 nj19ko 92jLosing My Religion
 >RHYDER
@@ -6358,90 +7217,208 @@ tbv8hp p3gAPT.
 nttbo1 933Main Title
 >Randy Newman
 o103zx 92nYou've Got a Friend in Me
+>Ravyn Lenae
+su8t57 p3gLove Me Not
 >Ray Parker Jr.
 ojs4i6 p2cGhostbusters
+>Rebecca Black
+radouk 933Friday
+>Redbone
+kzcwu0 921Come and Get Your Love
 >Rema & Selena Gomez
 r4pmuu 93eCalm Down
 >Richard Marx
 c05clj e2h此情可待 · Right Here Waiting
+>Ritchie Valens
+1yc78j e1m拉邦巴 · La Bamba
+>Riton
+pjtwvl 93dFriday
+>Robin Alciatore
+8djl7 e2u月光奏鸣曲 · Moonlight Sonata
 >Robin Thicke
 nv7sjq 935Blurred Lines
 >Robin Williams
 r7gqoj 92kFriend Like Me
+>Salt-N-Pepa
+o2d589 92fPush It
 >Sam Smith & Kim Petras
 r6asza 93eUnholy
+>Samovar Russian Folk Music Ensemble
+9t5a10 e2r喀秋莎 · Katyusha
 >Samuel E. Wright
 nv2qbn 92hUnder the Sea
 >Sarah McLachlan
 bcw3mo 92pAngel
->Sean Paul
-1bvw0y 92xTemperature
+>Scott Joplin
+4fnx8c e2k演艺人 · The Entertainer
+>Seal
+i56yb 92mKiss from a Rose
+>Semisonic
+nvo1p8 92qClosing Time
+>Sergio Mendes
+nvlj1p e2h无与伦比 · Mas Que Nada
 >Shaboozey
 sq7s23 p3gA Bar Song
 >Shakin' Stevens
 4570ej 92dMerry Christmas Everyone
 >Shane Filan
 kqjnyl 939Beautiful in White
+>Sharon, Lois & Bram
+rez5xy 926Skinnamarink
+>Shirley Bassey
+biwqvn 91sGoldfinger
+>Simple Minds
+nv9il1 92dDon't You (Forget About Me)
+>Sir Adrian Boult & London Symphony Orchestra
+bj7sba e1i绿袖子 · Fantasia on Greensleeves
+>Sir Mix-A-Lot
+buifbw 92kBaby Got Back
+>Sister Sledge
+3j6cvi 926We Are Family
 >Sixpence None the Richer
 j8orqd 92pKiss Me
 >Slade
 344v4uf 921Merry Xmas Everybody
->Smash Mouth
-ntvtnx 92rAll Star
+>Snow Patrol
+ntsgnk 92xChasing Cars
+>Sombr
+tswxmy 93hundressed
+>Sonny & Cher
+ofxpqn 91tI Got You Babe
+>Sophie Ellis-Bextor
+nvo8jc 92tMurder On the Dancefloor
+>Soulja Boy Tell'em
+nvo673 92zCrank That (Soulja Boy)
+>Stan Getz & João Gilberto
+nj0gre e1s伊帕内玛女孩 · The Girl from Ipanema
 >Stephanie Beatriz
 qdfh8d 93dThe Family Madrigal
 >Stephen Sanchez
 q5pd51 93eUntil I Found You
+>Steve Lacy
+349hmhd 93eBad Habit
+>Steven Mead
+4a3vli e2i今夜无人入睡 · Nessun Dorma
+>Strauss Festival Orchestra
+qqbm6 e2t拉德茨基进行曲 · Radetzky March
 >Sugar Ray
 4z76ro 92pFly
+>Surf Mesa
+ot9wur 93bily (i love you baby)
 >Survivor
 47ms82 92aEye of the Tiger
->TK from 凛として時雨
+>TK from 凛として時雨	TK from Ling tosite sigure
 pe7v3b c36unravel
 >TKANDZ
 ulfkfm 93hNow or Never
+>The B-52's
+uf3gni 92hLove Shack
 >The Black Eyed Peas
 nv5sf4 931Boom Boom Pow
+>The Cast of High School Musical
+nts7ru 92yWe're All In This Together
 >The Chainsmokers & Coldplay
 jyos3k 939Something Just Like This
+>The Choir & Orchestra of Pro Christe
+1c4wkf e1j哈利路亚 · Hallelujah Chorus
+>The Cure
+r270rg 92kFriday I'm In Love
+>The Foundations
+nszzmb 91wBuild Me Up Buttercup
 >The Goo Goo Dolls
 icntr0 p2qIris
 >The Lego Movie
 o2g0lg 935Everything Is AWESOME!!!
+>The Monkees
+2wu0ok 91uI'm a Believer
+>The Neapolitan Mandolins
+59v6wi e22桑塔露琪亚 · Santa Lucia
+>The Neighbourhood
+92nm9d p34Sweater Weather
+>The Proclaimers
+bh2b1w 92gI'm Gonna Be (500 Miles)
 >The Rembrandts
 667fc5 92nI'll Be There for You
->The Righteous Brothers
-ntsyv2 91tUnchained Melody
 >The Ronettes
 5k2g0y 91rSleigh Ride
+>The Royal Chorus Opera
+5ru8wy e31婚礼合唱 · The Bridal Chorus
+>The Russian Folk Ensemble
+o8u91a e2s卡林卡 · Kalinka
+>The Seekers
+bi2djm e1v丛林流浪 · Waltzing Matilda
+>The Sugarhill Gang
+3gg8or 927Rapper's Delight
+>The Temptations
+njeash 91sMy Girl
+>The Turtles
+1b341a 91vHappy Together
+>The Weather Girls
+2lodav 92bIt's Raining Men
+>They Might Be Giants
+qm552u 92sBoss of Me
+>Third Eye Blind
+2pvjq6 92pSemi-Charmed Life
 >Thurl Ravenscroft
 ntvza6 91uYou're a Mean One, Mr. Grinch
+>Timeless Music & Timeless Classical Music
+sefcjf e3f致爱丽丝 · Für Elise
+>Tom Odell
+o4z14v p34Another Love
+>Tommy Richman
+sxod0f 93gMILLION DOLLAR BABY
 >Toto
-32kkmc v2aAfrica
+32kkmc p2aAfrica
+>Trans-Siberian Orchestra
+j6avos 92oChristmas Eve / Sarajevo 12/24
+>Trio Huasteco, El
+5qq9k2 e2z可爱的天空 · Cielito lindo
+>Tyla
+s3l8mm 93fWater
+>Usher
+t771wq 92wBurn
 >V
 s4jmlh b3fLove Me Again
+>Van Morrison
+uerhcg 91vBrown Eyed Girl
 >Vanessa Carlton
 nturaf 92uA Thousand Miles
+>Vangelis
+nzv2x3 929Chariots of Fire
 >Vanilla Ice
 4u649o 92iIce Ice Baby
+>Vienna Walzer Orchestra, Sandro Cuturello & Ilija Marinkovic
+5voj46 e30查尔达什 · Czardas
 >Village People
 nvocwy 926Y.M.C.A.
 >Walk The Moon
 fwbylu 936Shut Up and Dance
 >Wanna One
 pyb5zg b39Energetic
+>Wheatus
+r4vw2k 92sTeenage Dirtbag
+>Will Smith
+2o61tq 92pMen In Black
 >Wiz Khalifa
 fzdjyq 937See You Again
 >X JAPAN (X)
 as3dxl c2h紅
+>Yellowcard
+c04wc1 92vOcean Avenue
+>Ylvis
+bey3uo 935The Fox (What Does the Fox Say?)
 >Yoon Mi-rae
 kxlsd9 b38Always
+>Yuko Nakamichi
+5adwzu e31土耳其进行曲（贝多芬） · Turkish March
 >Zac Efron & Zendaya
 lhwg0l 939Rewrite the Stars
 >Zedd & Alessia Cara
 nwcafp 939Stay
 >Zedd, Maren Morris & Grey
 nw958i 93aThe Middle
+>Ziv Zaifman, Hugh Jackman & Michelle Williams
+lhwg09 939A Million Dreams
 >a-ha
 63ffhe 92cTake On Me
 >fripSide
@@ -6460,211 +7437,175 @@ s7imbm c3f晩餐歌
 pk2xpn d3cĐi Về Nhà
 >Đen & MIN
 r2uqke d3bBài Này Chill Phết
->きただにひろし
+>Сергей Дижур
+c80hhs e32D 小调托卡塔与赋格 · Toccata and Fugue in D Minor, BWV 565
+>きただにひろし	Hiroshi Kitadani
 tacomk c2rウィーアー!
->こっちのけんと
+>こっちのけんと	Kocchi No Kento
 tao49t c3gはいよろこんで
->ピコ太郎
+>ピコ太郎	Pikotaro
 jlyjga c38PPAP
->万芳
+>万芳	Wanfang
 2mvkf7 82l新不了情
->不是花火呀
+>不是花火呀	Not fireworks
 rk0gjw 83dTA
->中央人民广播电台少年广播合唱团
+>中央人民广播电台少年广播合唱团	China National Radio Children's Choir
 v8bijq 82b让我们荡起双桨
->买辣椒也用券
+>买辣椒也用券	La Jiao
 slmhb4 83a起风了
->于淑珍
+>于淑珍	Yu Shu Zhen
 v8bji3 827我们的生活充满阳光
->井上陽水・安全地帯
+>井上陽水・安全地帯	Yosui Inoue & Anzen Chitai
 ntve83 c2e夏の終りのハーモニー
->井胧
+>井胧	Long Jing
 q3g0op 83d骁
->任贤齐, 光良 & 阿牛	任賢齊, 光良 & 阿牛
+>任贤齐, 光良 & 阿牛	Richie Jen, Michael Wong & Ah Niu
 avknb4 82s浪花一朵朵
->余佳运
+>余佳运	Jiayun Yu
 qp661t 838和你
->信乐团
-dpwx73 82uOne Night In 北京
->倍賞千恵子
+>倍賞千恵子	Chieko Baisho
 b2iddh c2w世界の約束
->儿歌慧宝
+>儿歌慧宝	Er Ge Hui Bao
 u4k1b4 83h我还有点小糊涂
->关淑怡
-9qvbs7 a2z三千年前
->冯允谦
-pif8l7 a3c地球来的人
->冯宝宝
+>冯宝宝	Petrina Fung
 q4cred 821泥娃娃
->凤飞飞
-s0v95w 825我是一片云
->刘大壮
+>刘大壮	Dazhuang Liu
 t5oz8j 83c我很好
->刘文正
-ojmq1c 826兰花草
->刘韵
+>刘韵	Liu Wun
 345ggj7 81y卖报歌
->包美圣
+>包美圣	Pao Mei Sheng
 gkraie 826捉泥鳅
->卢冠廷
+>卢冠廷	Lowell Lo
 nv4ecf 82n一生所爱
->叶佳修
+>叶佳修	Ye Chia-Show
 euq375 827外婆的澎湖湾
->周冰倩
+>周冰倩	Zhou Bing Qian
 r1px4g 82j真的好想你
->和田光司
+>和田光司	Koji Wada
 8lwsed c2rButter-Fly
->哈林
+>哈林	Harlem Yu
 5623p4 82t情非得已
->坂本 九
+>坂本 九	Kyu Sakamoto
 o88xt2 c1p上を向いて歩こう
->坂本真綾
+>坂本真綾	Maaya Sakamoto
 8zl0ew c2rプラチナ
->大嘴巴
+>大嘴巴	Da Mouth
 nuyk74 830国王皇后
->大张伟
-mw9ktc 83a葫芦娃
->大橋のぞみ
+>大橋のぞみ	Nozomi Ohashi
 4oshx2 c2z崖の上のポニョ
->姜涛
+>姜涛	Keung To
 ps6npw a3dMaster Class
->姜育恒
-udsm3m 82l梅花三弄
->孙楠
-v1f30b 82s你快回来
->安全地帯
+>安全地帯	Anzenchitai
 nvcndi c2bワインレッドの心
->小潘潘 & 小峰峰
+>小潘潘 & 小峰峰	Xiao Pan Pan & Xiao Feng Feng
 qkkx8o 83a学猫叫
->山野さと子
+>山野さと子	Satoko Yamano
 o8cscj c2nドラえもんのうた
->广州白云区少年宫合唱团
+>广州白云区少年宫合唱团	Guang Zhou Bai Yun Qu Shao Nian Gong He Chang Tuan
 34ubm4q 82g黑猫警长
->庞龙
+>庞龙	Pang Long
 v1rztk 82w两只蝴蝶
->张含韵
+>张含韵	Hanyun Zhang
 rjbm59 82x酸酸甜甜就是我
->张洪量
+>张洪量	Zhang Hong Liang
 tcjlpy 82l广岛之恋
->张碧晨
-qhmlz7 838开往早晨的午夜
->张美伦
+>张美伦	Chang Mei Lun
 sck1pl 800相亲相爱
->张远
-t7pabb 83c嘉宾
->影山ヒロノブ
+>影山ヒロノブ	Hironobu Kageyama
 34s09wz c2hCHA-LA HEAD-CHA-LA
->愛内里菜
+>愛内里菜	Rina Aiuchi
 18fklc c2s恋はスリル、ショック、サスペンス
->放課後ティータイム
+>放課後ティータイム	Ho-Kago Tea Time
 5c9m8k c31ふわふわ時間
->新时代合唱团
+>新时代合唱团	Xin Shi Dai He Chang Tuan
 33xnezo 82q采蘑菇的小姑娘
->新格合唱团
+>新格合唱团	Synco Chorus
 nz47ao 829新年好
->木村弓
+>木村弓	Yumi Kimura
 rnzy0f c2sいつも何度でも
->本名陽子
+>本名陽子	Yoko Honna
 b1mggh c2nカントリー・ロード
->朱晓琳
+>朱晓琳	Zhu Xiao Lin
 qsjq7q 82n小燕子
->李克勤 & 陈苑淇	李克勤 & 陳苑淇
+>李克勤 & 陈苑淇	Hacken Lee & Chen Yuan Qi
 nvbbf7 a2v合久必婚
->李双江
+>李双江	Li Shuangjiang
 qw31ny 822红星照我去战斗
->李蕙敏
+>李蕙敏	Amanda Lee
 oja49k a00活得比你好
->杨宗纬
-s0zxi4 837一次就好
->杨沛宜
+>杨沛宜	Yang Pei Yi
 fbf28l 832别看我只是一只羊
->松たか子
+>松たか子	Takako Matsu
 nvyf3r c2r夢のしずく
->松本梨香
+>松本梨香	Rica Matsumoto
 9nloo1 c2pめざせポケモンマスター
->松江儿童合唱团
+>松江儿童合唱团	Song Jiang Er Tong He Chang Tuan
 s0ud6n 82j世上只有妈妈好
->林依轮
+>林依轮	Allen Lin
 qw70ye 82l爱情鸟
->林家谦
-353rxhn a3f万一你是个好人
->梁静茹
-2i3pg1 82x丝路
->梦然
+>梦然	Miya
 ts376z 83b少年
->毛宁
+>毛宁	Mao Ning
 qwg8r9 82k涛声依旧
->洛可可
+>洛可可	Luo Ke Ke
 uzvczv 83h大头儿子小头爸爸
->温拿乐队
+>温拿乐队	The Wynners
 nvcy48 a2g千载不变
->潘美辰
+>潘美辰	Eagle Pan
 5m1w5s 82f我想有个家
->王杰
-3cubzq 82k英雄泪
->王梦昕
+>王梦昕	Wang Meng Xin
 r31nwh 83b哆啦A梦
->王琪
+>王琪	Qi Wang
 rk0h6h 83c可可托海的牧羊人
->王铮亮
+>王铮亮	Reno Wang
 ur4hkh 836时间都去哪儿了
->王雪晶
+>王雪晶	Wang Xue Jing
 oj8105 82o上学歌
->田震
+>田震	Zhen Tian
 j4gxux 82o野花
->祖海
+>祖海	Zu Hai
 pzf4k0 82w好运来
->羽泉
+>羽泉	Yu Quan
 sjspmb 82r最美
->臧天朔
+>臧天朔	Zang Tianshuo
 tlatus 82n朋友
->艾辰
+>艾辰	Chen Ai
 qt9e6x 83d错位时空
->花粥 & 王胜娚	花粥 & 王勝娚
+>花粥 & 王胜娚	Huazhou & Wang Sheng Nan
 s3vhgc 83a出山
->花粥 & 马雨阳	花粥 & 馬雨陽
+>花粥 & 马雨阳	Huazhou & Ma Yu-Yang
 s32zdo 83a盗将行
->范晓萱
-97h4em 82o豆豆龙
->薛家燕
+>薛家燕	Nancy Sit Ka Yin
 ockq5p 82t皆大欢喜
->要不要买菜
+>要不要买菜	Do you want to buy vegetables
 rk42eq 83b下山
->许冠杰 & 张国荣	許冠傑 & 張國榮
+>许冠杰 & 张国荣	Samuel Hui & Leslie Cheung
 nvbxcd a2g沉默是金
->许嵩
-hpuyho 82y城府
->许志安
-r49w8v a2q上弦月
->贝瓦儿歌
+>贝瓦儿歌	Beva nursery rhyme
 tc58sj 83e我是一个粉刷匠
->金莎
+>金莎	Kym Jin
 fms1jb 82x被风吹过的夏天
->银河小歌星
+>银河小歌星	Yin He Xiao Ge Xing
 to4hou 82f两只老虎
->银霞
+>银霞	Yin Shia
 sqq0ia 81y蜗牛与黄鹂鸟
->闻人听书_
+>闻人听书_	Wen Ren Ting Shu _
 qpawiy 83c一笑江湖
->阿肆
+>阿肆	ASi
 twtknn 83b热爱105°C的你
->陈星
+>陈星	Chen Xing
 qx5eqk 82o流浪歌
->陈红
+>陈红	Chen Hong
 qkx6qb 82s常回家看看
->韩磊
+>韩磊	Han Lei
 341h3lj 82w向天再借五百年
->韩红
-uh3wkj 82x天路
->风采姐妹
+>风采姐妹	Summer Grace
 ukg9yh 82l大团圆
->飞儿乐团
-48da2j 82wLydia
->飞轮海
+>飞轮海	Fahrenheit
 9tqhkv 82y只对你有感觉
->麦浚龙 & 谢安琪	麥浚龍 & 謝安琪
+>麦浚龙 & 谢安琪	Juno Mak & Kay Tse
 gw7eq3 a37罗生门
->黄诗扶
+>黄诗扶	Huang Shifu
 341gk79 83a九万字
 >Zach Bryan
 34u7di9 h3iLodi When
@@ -6688,7 +7629,28 @@ qsnqtq 13eSun to Me
 qsnqzl 13eOpen the Gate
 rcsdff 13eFifth of May
 pj2ysk 13bLetting Someone Go
->陈蕾	陳蕾
+>华晨宇	Hua Chenyu
+rjzg89 03e好想我回来啊
+rjzg8b 03e走,一起去看日出吧
+r16979 03c斗牛
+r1697b 03c疯人院
+r1697e 03c神树
+r169e4 03c新世界
+qzc4s3 03b与火星的孩子对话
+r1697a 03b好想爱这个世界啊
+qzc5lo 03a寒鸦少年
+qzbywi 039无聊人
+qzc5dh 039智商二五零
+s5x7w3 039齐天
+r168ze 038我的滑板鞋2016
+r167j9 037我管你
+r167ja 037国王与乞丐
+r167jb 037蜉蝣
+r167jd 037异类
+r167qz 037写给未来的孩子
+r168sc 036微光
+r168se 036烟火里的尘埃
+>陈蕾	Panther Chan
 34ts362 i3i翻风
 v3hqew 23i普通人
 v4owpb 23i完整的我
@@ -6708,7 +7670,7 @@ nzrq2m 23b当我迷失时听着的歌
 oiq6jz 23b荧光
 onq4su 23b相信一切是最好的安排
 m3gzse 23a娱乐人生
->中島みゆき
+>中島みゆき	Miyuki Nakajima
 fdcmox 436麦の唄
 rcr3w6 433荒野より
 4ay4tb 42z一期一会
@@ -6727,7 +7689,26 @@ rcpvx6 428ひとり上手
 rcprv5 425わかれうた
 rcprv6 425ホームにて
 rcqs2o 423時代
->吉田拓郎
+>八三夭	831
+uzu85m 03i你就是我无可替代
+uvgs0w 03d规则就是用来打破的
+uvgs9r 03d我不需要每一个人都爱我
+okt1zd 03b想见你想见你想见你
+u5wwaz 03b来互相伤害
+uvgt7c 03b马子狗
+mqioe6 03a致青春
+mx9d6a 03a一事无成的伟大
+lwu8w1 039眉飞色舞PLUS
+jn76wh 038干啦 干啦
+jn76wi 038老妈最常说的十句话
+fmkibo 036我怎么哭了
+fmkibs 036摇勒摇勒
+i9txx4 034东区东区
+i9txx9 034最好的结局
+i9txxc 034渴了
+i9txxf 034不是男人
+i9txxp 034最后的831
+>吉田拓郎	Takuro Yoshida
 2cs6tj 42r気持ちだよ
 ut4ds7 42p全部だきしめて
 dhgqk9 42n永遠の嘘をついてくれ
@@ -6746,7 +7727,7 @@ dcoben 41z結婚しようよ
 dhvws7 41yどうしてこんなに悲しいんだろう
 dhvwsf 41y元気です
 dhvwsg 41y唇をかみしめて
->尾崎豊
+>尾崎豊	Yutaka Ozaki
 pfemih 42j僕が僕であるために
 pfemik 42jOH MY LITTLE GIRL
 pffbio 42iロザーナ
@@ -6765,7 +7746,26 @@ pff789 42bはじまりさえ歌えない
 pff78a 42bI LOVE YOU
 pff78d 42b十七歳の地図
 pff78g 42b傷つけた人々へ
->長渕 剛
+>李健	Li Jian
+v1atud 03i人间共鸣
+svuklr 03g有生之年
+qgs78g 03b一念一生
+sra9rx 037美若黎明
+sra9y4 037假如爱有天意
+eyxbpz 033心升明月
+eyxbq1 033我始终在这里
+eyxbq4 033舍得
+eyxbq5 033珍爱深深
+eyxbq7 033贝加尔湖畔
+eyxd3d 031璀璨
+eyxd3e 031一往情深的恋人
+eyxd3i 031在每个想你的夜里
+eyxd3j 031故乡山川
+eyxd3m 031转眼瞬间
+stsz6r 02z风吹麦浪
+srdww4 02v传奇
+qrncie 02u矜持
+>長渕 剛	Tsuyoshi Nagabuchi
 nv1p19 433ひとつ
 ntq8q6 431蝉 semi
 1ozqlq 42xCLOSE YOUR EYES
@@ -6802,24 +7802,6 @@ ou1lm8 42dしゃぼん玉
 35kmjd 11rGirl from the North Country
 35kmzu 11rA Hard Rain's A-Gonna Fall
 35kn96 11rDon't Think Twice, It's All Right
->Green Day
-sapql9 13fDilemma
-ogjlub 13bFather of All...
-iv264s 138Bang Bang
-iv266l 138Still Breathing
-57wn8l 131Know Your Enemy
-57wnan 131Last Night On Earth
-57wnd7 13121 Guns
-3fcv0m 12wWake Me Up When September Ends
-3fcv15 12wWhatsername
-j7jtld 12wHoliday
-j7jtlj 12wGive Me Novacaine
-j6okfl 12sWaiting
-j6ol2w 12mWelcome to Paradise
-j6ol50 12mBasket Case
-j6ol51 12mShe
-j6ol9q 12mWhen I Come Around
-j6oldt 12mIn the End
 >Khánh Ly
 prkmji 52uCòn Tuổi Nào Cho Em
 prkkjr 52rĐêm Thấy Ta Là Thác Đổ
@@ -6838,7 +7820,7 @@ rzcruw 52dNắng Thủy Tinh
 prkepb 528Ngẫu Nhiên
 psahzu 522Thương Một Người
 r96ij9 51xGia Tài Của Mẹ
->さだまさし
+>さだまさし	Masashi Sada
 n05q0q 431いのちの理由
 4nzv1t 42w償い
 4nz2kx 42m関白失脚
@@ -6856,6 +7838,24 @@ jj53r2 426檸檬
 4nz2hn 425案山子
 5b7e4r 425つゆのあとさき
 5b7e8g 425雨やどり
+>陈粒	Chen Li
+u4zbil 03h果实
+33yacp6 03f日日
+o3y7vb 03b无所求必满载而归
+nf8cwu 03a望穿
+nf8dhc 03a空舞
+niftlb 038芳草地
+niftld 038怪不得
+niftlf 038小半
+niftlg 038桥豆麻袋
+niftlo 038大梦
+niftxj 038虚拟
+ndl4nt 037如也
+ndl4o2 037奇妙能力歌
+ndl4x2 037光
+ndl57j 037易燃易爆炸
+ndl57w 037绝对占有相对自由
+ndl5en 037走马
 >Hà Anh Tuấn
 v170xg 53iEm
 sxozrr 53gHoa Hồng
@@ -6890,24 +7890,7 @@ phk13m 231北欧是我们的死亡终站
 phk1ca 231边一个发明了返工
 phk1c8 230浪漫九龙塘
 phnbfn 22z悲伤的采购
->Vance Joy
-uczqiz 13hDivine Feelings
-qpd5mk 13eClarity
-qpd5cr 13dMissing Piece
-lxdt3y 13aCall If You Need Me
-lxdt40 13aWe're Going Home
-lxdt42 13aSaturday Sun
-lxdt48 13aI'm With You
-lxdtep 13aCrashing Into You
-lxdt3z 139Lay It On Me
-gwkizn 136Mess Is Mine
-gwkizo 136Wasted Time
-gwkjas 136Georgia
-gwkjat 136Red Eye
-gwkjau 136First Time
-gwkjay 136Fire and the Flood
-gwkizp 135Riptide
->井上陽水
+>井上陽水	Yosui Inoue
 nq0tt5 437リフレインが叫んでる
 nnswi5 42lMake-up Shadow
 nnswi9 42l5月の別れ
@@ -6924,7 +7907,7 @@ nq0rpn 420帰れない二人
 nq0rpy 420心もよう
 nq0u6z 420東へ西へ
 nq0wdu 420傘がない
->萧亚轩	蕭亞軒
+>萧亚轩	Elva Hsiao
 oo4jg0 03b当你和心跳一起出现
 etbgib 036不解释亲吻
 etbgih 036浪漫来袭
@@ -6941,38 +7924,6 @@ eyxqem 02s一个人的精彩
 eyxqep 02s窗外的天气
 eyxr76 02r突然想起你
 eyxr7c 02r最熟悉的陌生人
->Alicia Keys
-pjz0pg 13bShow Me Love
-9apo2m 134Girl On Fire
-9mcvwg 134Brand New Me
-5n7pfz 131Try Sleeping With a Broken Heart
-5n7ph8 131Un-thinkable
-5n7pif 131Empire State of Mind, Pt. 2
-4vbc67 12zSuperwoman
-4vbc68 12zNo One
-4vbc69 12zLike You'll Never See Me Again
-4vbc6d 12zTeenage Love Affair
-480vx4 12vYou Don't Know My Name
-480w2w 12vDiary
-sch8fm 12vIf I Ain't Got You
-48z1xt 12tA Woman's Worth
-340r9d0 12tFallin'
->Céline Dion
-oi1yut 12uI Surrender
-3bu0p3 12sI Drove All Night
-oi1yqa 12sI'm Alive
-oi1yxz 12sA New Day Has Come
-nzavk5 12rThat's the Way It Is
-pf72pc 12qO Holy Night
-7xb0uh 62p我心永恒 · My Heart Will Go On
-od6cem 12oIt's All Coming Back to Me Now
-od6cub 12oAll By Myself
-od6d0l 12oI Love You
-7xb0z6 12nBecause You Loved Me
-hhnl0m 12lThe Power of Love
-oi1ut8 12lMy Heart Will Go On
-nzavgw 12kIf You Asked Me To
-od6bm1 12iWhere Does My Heart Beat Now
 >Gareth.T
 royjw1 i3i国际孤独等级
 sevomz i3i紧急联络人
@@ -7021,7 +7972,7 @@ g5pzrj 238屋村仔, Pt. 1
 6339ol 22s今宵多珍重
 6339op 22s牛屎一族
 6339ot 22s反骨仔
->蓝奕邦	藍奕邦
+>蓝奕邦	Pong Nan
 u0x2sg 23h努力地生活
 t51dhm 23g男孩子!
 ry6big 23f情定唐人街
@@ -7037,7 +7988,7 @@ ergemi 22z赖床
 558x3b 22w热带鱼
 f10g4j 22w身体健康
 tett2z 22w三点冰室
->岑宁儿	岑寧兒
+>岑宁儿	Yoyo Sham
 34j9dzz 03i光透进来的地方
 qmqaqb 23e无常家
 qvzfzz 23e这里
@@ -7066,7 +8017,7 @@ qn5rm5 l3eChìm Sâu
 3445wkk 53iMột Cái Ôm
 340uy64 53fVa Vào Giai Điệu Này
 340uy6o 53fTại Vì Sao
->周国贤	周國賢
+>周国贤	Endy Chow
 r4gqiz 23e太平道
 q6xhot 23d尘世美
 oll701 23b逃生门
@@ -7080,20 +8031,6 @@ h4zz1r 237我们都不是无辜的
 3bzu5y 22w地下街
 3c3uh4 22w14天
 3c3ui1 22w目黑
->张杰	張傑
-nwwnab 034爱我不敢说
-nwwnae 034殇
-nwwnaj 034下雨天
-nudsak 032下一个章节
-nudsal 032萤火虫
-nudsam 032我不听
-nudsan 032爱伊携带汝
-nudsao 032重播
-nudsap 032问号
-nudsaq 032你在哪里
-nudsar 032情人节
-nudsas 032爱上妳这件事情
-nudsat 032长大
 >Jessi
 sbjvqc 33fGum
 qrk1yb 33eZOOM
@@ -7118,19 +8055,7 @@ rk7pn7 n3eJ'ai tout su
 rpwy8s n3eNamek
 rk81ys n3dPic et pic, alcool et drame
 d7t4bb n36J'oublie tout
->告五人
-34ul1iv g3i旅行的天赋
-u580xy 03h愈合
-u580y5 03h黑夜狂奔
-tbilay 03g就说你想说的
-teg427 03g从未见过的海
-rmh96y 03f又到天黑
-qcyrs8 03d寂寞留白
-pjork1 03c与海无关
-pkhenc 03a爱在夏天
-pkhdkp 039你要不要吃哈密瓜
-pkhdkq 039独角兽
->谢金燕	謝金燕
+>谢金燕	Jeannie Hsieh
 v9cbnz 03i电音舞曲大悲咒
 lv9yf7 039要发达
 lv9yf8 037蹦X趴
@@ -7142,7 +8067,7 @@ ic486z 02w含泪跳恰恰
 ic4879 02w苦酒落喉
 ic48a0 02w痴情一场空
 ibkslh 02q笑笑看一切
->谷村新司
+>谷村新司	Shinji Tanimura
 52et6m 631昴
 49obsa 42lサライ
 49ohoa 42l三都物語
@@ -7154,7 +8079,7 @@ nunowm 42g22歳
 1ccfs7 429群青
 4a7g5e 428昴 -すばる-
 nusymm 427陽はまた昇る
->Anson Lo 卢瀚霆	Anson Lo 盧瀚霆
+>Anson Lo 卢瀚霆	Anson Lo
 v7kslh 23i本命
 u1cblv 23h你都有今日
 uqaz7u 23h我的支持型伴侣
@@ -7176,17 +8101,6 @@ tuf0c7 32q야야야
 tufars 32pGet Up
 tufarv 32pKiller
 tui6qr 32pMissing You
->Boyz II Men
-ntvzkn 12pDoin' Just Fine
-ntvzld 12p4 Seasons of Loneliness
-ntvzog 12pA Song for Mama
-nwu9vt 12nI'll Make Love to You
-ntw207 12mOn Bended Knee
-nwu9vy 12mWater Runs Dry
-34sdakk 12kEnd of the Road
-ntsucg 12jPlease Don't Go
-nvtuti 12jMotownphilly
-o319sy 12jIt's So Hard to Say Goodbye to Yesterday
 >Byun Jin Sub
 scp6p9 337하루하루
 scp7qt 337미워서 미워질때
@@ -7572,7 +8486,7 @@ owmkcz 32f가리워진 길
 owmkjo 32f지난 날
 owmkjp 32f우울한 편지
 pa0jpb 32f사랑하기 때문에
->オフコース
+>オフコース	Off Course
 peifdf 42c君が、嘘を、ついた
 ntt3n1 42aYES-YES-YES
 bz4t66 429言葉にできない
@@ -7583,7 +8497,7 @@ ntt39u 427さよなら
 bwz9a8 426愛を止めないで
 bwzct0 425秋の気配
 bwzjbz 423眠れぬ夜
->キャンディーズ
+>キャンディーズ	Candies
 pexjzm 426微笑がえし
 pexjzk 425アン・ドゥ・トロワ
 pf1twb 425暑中お見舞い申し上げます
@@ -7594,7 +8508,7 @@ pf1tiu 424夏が来た!
 pf1snw 423年下の男の子
 pf1tak 423ハートのエースが出てこない
 pexjz6 421あなたに夢中
->テレサ・テン
+>テレサ・テン	Teresa Teng
 nuqh5j 42n別れても好きな人
 nvbq84 42m川の流れのように
 nvc1br 42mあなたと共に生きてゆく
@@ -7605,7 +8519,7 @@ nts8fg 42d愛人
 nts8fa 42cつぐない
 nvdogn 428空港
 nts8mg 426夜來香
->ピンク・レディー
+>ピンク・レディー	PINK LADY
 3f8tuo 426カメレオン・アーミー
 3f96n0 426モンスター
 4q8rlm 426サウスポー
@@ -7616,7 +8530,7 @@ nts8mg 426夜來香
 4q8rjo 425ウォンテッド
 3f94nc 424ペッパー警部
 3f96b4 424S・O・S
->マカロニえんぴつ
+>マカロニえんぴつ	Macaroni Empitsu
 34gieog k3i運命さがし
 or455e k3c恋人ごっこ
 qbglgk 43dなんでもないよ、
@@ -7627,39 +8541,6 @@ oes7t7 43bヤングアダルト
 ltri2l 439ミスター・ブルースカイ
 ltrib5 439洗濯機と君とラヂオ
 ft6ngi 437ワンドリンク別
->八三夭	831
-uzu85m 03i你就是我无可替代
-uvgs0w 03d规则就是用来打破的
-uvgs9r 03d我不需要每一个人都爱我
-okt1zd 03b想见你想见你想见你
-uvgt7c 03b马子狗
-mqioe6 03a致青春
-jn76wh 038干啦 干啦
-fmkibo 036我怎么哭了
-fmkibs 036摇勒摇勒
-i9txx4 034东区东区
->华晨宇	Hua Chenyu
-rjzg89 03e好想我回来啊
-r1697b 03c疯人院
-r1697a 03b好想爱这个世界啊
-qzbywi 039无聊人
-s5x7w3 039齐天
-r168ze 038我的滑板鞋2016
-r167j9 037我管你
-r167ja 037国王与乞丐
-r167jd 037异类
-r168se 036烟火里的尘埃
->华晨宇	華晨宇
-rjzg8b 03e走,一起去看日出吧
-r16979 03c斗牛
-r1697e 03c神树
-r169e4 03c新世界
-qzc4s3 03b与火星的孩子对话
-qzc5lo 03a寒鸦少年
-qzc5dh 039智商二五零
-r167jb 037蜉蝣
-r167qz 037写给未来的孩子
-r168sc 036微光
 >吴青峰	Wu Qing-feng
 34ishdo 03i晴天娃娃
 p0b6o9 03c再也不见
@@ -7671,7 +8552,7 @@ og0z1q 03b太空人
 og0z44 03b太空
 su5uka 03b起风了
 n5vr71 03a窗
->大滝詠一
+>大滝詠一	Eiichi Otaki
 pqk2nq 438熱き心に
 pqk2t4 438Tシャツに口紅
 pqk2t5 438探偵物語
@@ -7682,7 +8563,7 @@ pfefqj 42p幸せな結末
 pqk27k 429君は天然色
 pqk2i5 429恋するカレン
 pqk2i9 429さらばシベリア鉄道
->山口百恵
+>山口百恵	Momoe Yamaguchi
 pexz79 428さよならの向う側
 pexdgw 426プレイバック part 2
 pexyee 426絶体絶命
@@ -7693,7 +8574,7 @@ pexy7v 425秋桜
 peypp8 425夢先案内人
 pexdez 424横須賀ストーリー
 peypl6 422ひと夏の経験
->彭羚
+>彭羚	Cass Phang
 5aid1f 22u烂泥
 5aid3t 22u缠绵游戏
 5altft 22s无人驾驶
@@ -7715,7 +8596,7 @@ b4o6q6 032惧高症
 b4h77i 031失落沙洲
 b4h77k 031身骑白马
 b4h77l 031一样的月光
->徐小凤	徐小鳳
+>徐小凤	Paula Tsui
 7kaxwi 22i人生满希望
 d7ggji 22i夜风中
 nvbzd8 22e婚纱背后
@@ -7737,17 +8618,6 @@ eyy3e5 02u时间快转
 eyy3ed 02u街角的祝福
 f0pg7w 02t怎样
 f0phgv 02t你要的爱
->李健	Li Jian
-v1atud 03i人间共鸣
-qgs78g 03b一念一生
-sra9y4 037假如爱有天意
-eyxbpz 033心升明月
-eyxbq4 033舍得
-eyxbq5 033珍爱深深
-eyxbq7 033贝加尔湖畔
-stsz6r 02z风吹麦浪
-srdww4 02v传奇
-qrncie 02u矜持
 >李圣杰	Sam Lee
 r1nacm 030擦肩而过
 2yi7bb 02y眼底星空
@@ -7759,7 +8629,7 @@ r98b2b 02w手放开
 r98b2n 02w你们要快乐
 r98b2v 02w我懂了她
 r98bbe 02w不顾一切的爱
->杏里
+>杏里	Anri
 2cuw9w 42q夏の月
 2cskrl 42lドルフィン・リング
 2cskoh 42gスノーフレイクの街角
@@ -7770,7 +8640,7 @@ r98bbe 02w不顾一切的爱
 4oo8wu 42bRemember Summer Days
 2cun2f 42a思いきりアメリカン
 2cvaps 426オリビアを聴きながら
->松任谷由実
+>松任谷由実	Yumi Matsutoya
 nqyrg3 42mHello, my friend
 nqyrqa 42m春よ、来い
 nqyqdc 42l真夏の夜の夢
@@ -7781,17 +8651,6 @@ nqyqve 42cノーサイド
 nqyqlu 429守ってあげたい
 nqyodf 428恋人がサンタクロース
 nqyxsy 427DESTINY
->林家谦	林家謙
-u5gvn8 23h夏日之子
-uhlxv4 23h秋叶缘
-ussw0i 23h冬季限定
-szkp4y 23g有你听我的故事
-r39vgz 23e边一个发明了ENCORE
-q5li0g 23d难道喜欢处女座
-qemxn6 23d在空中的这一秒
-pvkx1q 23c拼命无恙
-pvkxfi 23c特伦斯梦游仙境
-pvkxh4 23c时光倒流一句话
 >梁咏琪	Gigi Leung
 34jh543 03i爱到越来越对的我们
 34jh57r 03i温柔的存在
@@ -7803,7 +8662,7 @@ sj5ime 02r中意他
 siuqoq 02q胆小鬼
 siuq7y 02p短发
 siusfa 02p有时候
->沢田研二
+>沢田研二	Kenji Sawada
 351l32 429ストリッパー
 3fvbju 427カサブランカ・ダンディ
 3fvceg 427憎みきれないろくでなし
@@ -7814,7 +8673,7 @@ siusfa 02p有时候
 2vufm5 425サムライ
 3fvm10 424コバルトの季節の中で
 2toj7a 423時の過ぎゆくままに
->浜田省吾
+>浜田省吾	Shogo Hamada
 pf87my 42x君と歩いた道
 pfaqtm 42e19のままさ
 pfaqts 42eJ.BOY
@@ -7825,18 +8684,7 @@ pfaqq2 429愛という名のもとに
 pfaqkr 428丘の上の愛
 pf8adg 425君に会うまでは
 pejsm2 424路地裏の少年
->田馥甄
-34o2f44 03i大船
-pdb1k1 03c先知
-pdb23t 03c一一
-pdb2dv 03c讽刺的情书
-pdb2mf 03c或是一首歌
-mkvxky 03a爱了很久的朋友
-nlu5c0 03a自己的房间
-iquv9v 038余波荡漾
-cbj53b 035不醉不会
-917te2 032我想我不会爱你
->緑黄色社会
+>緑黄色社会	Ryokuoushoku Shakai
 v85bxc 43i章
 34bytld 43i晴々
 to5nd1 43hPLAYER 1
@@ -7869,18 +8717,7 @@ sk769m 03a浪流连
 sk755m 039亲爱的无情孙小美
 sk755o 039日常
 sk755q 039浪子回头
->薛之谦	薛之謙
-tkhjsl 03g租购
-tk77lo 03b陪你去流浪
-tk77ur 03a怪咖
-tk7815 03a违背的青春
-tk8jbo 039动物世界
-tk8jbs 039像风一样
-tk8jbu 039高尚
-tkhjtd 037一半
-tkhk2k 037下雨了
-tkoiid 035方圆几里
->西城秀樹
+>西城秀樹	Hideki Saijoo
 vbrbf2 42lブーメラン ストリート
 33xtv89 42j走れ正直者
 vbrbfm 42eブルースカイ ブルー
@@ -7891,7 +8728,7 @@ vbrbf0 424若き獅子たち
 vbrb8t 422激しい恋
 vbrb8u 422傷だらけのローラ
 vbrb8p 421情熱の嵐
->角松敏生
+>角松敏生	Toshiki Kadomatsu
 twmyho 43hBlue Swell
 rub48s 43fAfter 5 Crash / Tokyo Tower / 初恋
 rvkme6 43fAfter 5 Crash / Tokyo Tower / 初恋 / I'll Do My Best
@@ -7913,28 +8750,6 @@ pehi4e 42aCRESCENT AVENTURE
 8zqwhp 02r要我怎么忘了他
 8zqwhr 02r如果一开始你爱上的人是我
 8zm94w 22p无声仿有声
->陈粒	Chen Li
-u4zbil 03h果实
-33yacp6 03f日日
-nf8dhc 03a空舞
-niftlf 038小半
-niftxj 038虚拟
-ndl4o2 037奇妙能力歌
-ndl4x2 037光
-ndl57j 037易燃易爆炸
-ndl57w 037绝对占有相对自由
-ndl5en 037走马
->陶喆
-llcrzd 035那个女孩
-eyxjdo 02y太美丽
-eyxje0 02y今天妳要嫁给我
-movepx 02v寂寞的季节
-f4kfz7 02u黑色柳丁
-f4kfze 02u蝴蝶
-f4kfzh 02u月亮代表谁的心
-f4kfzj 02u二十二
-nf50a4 02p沙滩
-nf50a6 02p望春风
 >韦礼安	WeiBird
 v2ywxd 03i反锁
 340ex3j 03i很久很久
@@ -7946,17 +8761,6 @@ dmzhv3 035在你身边
 8ukaiw 032有没有
 8ukajj 032因为爱
 8yrxls 031慢慢等
->飞儿乐团	飛兒樂團
-q2ias1 03d爱在蔓延时
-o5gquq 03b自由之歌
-o5xfel 03b如果你说爱我
-i7l7ov 037心之火
-8xo52r 033让爱重生
-5xsnwt 031荆棘里的花
-8xgog8 02z需要你的爱
-3edw1u 02y雨樱花
-48d9xk 02x无限
-48dan0 02x刺鸟
 >魏如萱	Waa Wei
 uw1inj 03i普通的日子
 tiurxt 03g你还是你吗
@@ -7968,16 +8772,6 @@ jdpuav 038你啊你啊
 eipskz 036好吗好吗
 ophnoa 033晚安晚安
 oqjqjn 030买你
->Arctic Monkeys
-b6dg7j h35Do I Wanna Know?
-ayshqb 135No. 1 Party Anthem
-ayshqg 135Why'd You Only Call Me When You're High?
-ayshqn 135Snap Out of It
-ayshqo 135Knee Socks
-ayshqp 135I Wanna Be Yours
-ayshny 134R U Mine?
-45qi8x 12zFluorescent Adolescent
-45qihb 12z505
 >Chế Linh
 rtaaxm 52pMùa Xuân Của Mẹ
 rtab04 52pMùa Xuân Lá Khô
@@ -8048,16 +8842,6 @@ p0ierp 53aDuyên Mình Lỡ
 s4ktdi 539Ta Còn Thuộc Về Nhau
 on0qcz 535Với Em Là Mãi Mãi
 ozg3du 535Ngại Ngùng
->Jessie J
-ntvheg 13aI Got You
-ntu5oc 137Flashlight
-nttnjd 136Burnin' Up
-nttnum 136Personal
-nttnux 136Masterpiece
-nttiua 133Price Tag
-nttj31 133Who's Laughing Now
-nttj3k 133Who You Are
-nttjfd 133Domino
 >Jhené Aiko
 34mxa5a h3iSo Good
 34mxa1w 13iGhost
@@ -8068,16 +8852,6 @@ nttmvq 136Wading
 nttmw5 136Promises
 nttn98 136Blue Dream
 ps4amj 133my mine
->Kings of Leon
-4su78b h30Sex On Fire
-34i9sis 13iMy Whole World
-34i9sm7 13iKOYSAR
-nqqr52 135Wait for Me
-7kdvmu 132Pyro
-4su768 130Closer
-4su78q 130Use Somebody
-4su78u 130Revelry
-nr6ae3 12zArizona
 >Lee Tzsche
 oi2vnx 33bYou're Beautiful
 dmsbm0 336Life Is Beautiful
@@ -8088,16 +8862,6 @@ opgjp3 32n공무도하가
 opgjn2 32lSomeday
 opgjn8 32lThe Wall
 quhdb3 32hLove You Love You
->Lizzo
-rxq930 13fPink
-qs09od 13e2 Be Loved
-r18cji 13eAbout Damn Time
-o0o9es 13bJerome
-mjgbjv 13aFitness
-orzixl 13aBoys
-orzixm 139Truth Hurts
-orzixn 139Water Me
-j0rwy3 138Good as Hell
 >Lệ Quyên & Lam Phương
 344hlbw 538Biển Tình
 344hlc7 538Trăm Nhớ Ngàn Thương
@@ -8178,7 +8942,7 @@ qme7d0 52zThành Phố Buồn
 vbp9f0 52xLâu Đài Tình Ái
 rrx52z 52vAi Đưa Em Về
 qme6wm 52sXin lỗi tình yêu
->アリス
+>アリス	Alice
 5bvsrn 428それぞれの秋
 5bvsrq 428狂った果実
 ntt6e7 427チャンピオン
@@ -8188,27 +8952,7 @@ nuvff9 427秋止符
 nuu3kk 426冬の稲妻
 ntt6qu 424遠くで汽笛を聞きながら
 ntt6ep 423今はもうだれも
->冯允谦	馮允謙
-34qssxm i3i不在场
-t8ha4d 23g会再见的
-thggkl 23g你是我的回忆杀
-sbcx16 23f给你幸福 所以幸福
-ql2cq2 23e报复式浪漫
-qzcy4c 23e给缺席的人唱首歌
-pu2bb3 23d思念即地狱
-q85cpv 23d一步一悔过
-pgxdnm 23c远在眼前
->周兴哲	周興哲
-savrqu 03f不喜欢没有你的地方
-qk5nkh 03e想知道你在想什么
-oovje8 03c小时候的我们
-oovjee 03c受够
-oovjhs 03c其实你并没那么孤单
-pj63xu 03c如果能幸福
-r1agkm 03c最后一堂课
-ny93ta 03b至少我还记得
-it96k1 038爱情教会我们的事
->大貫妙子
+>大貫妙子	Taeko Onuki
 qf2df6 42b夏に恋する女たち
 qf2ddu 42a色彩都市
 qf2ddx 42aピーターラビットとわたし
@@ -8218,7 +8962,7 @@ ohvjju 425Summer Connection
 ohvjjw 425くすりをたくさん
 ohvjjy 425都会
 ohvjjz 425からっぽの椅子
->张德兰	張德蘭
+>张德兰	Teresa Cheung
 pylkos 22v一水隔天涯
 tuc5le 22r人生于世
 tuc4lo 22b情义两心坚
@@ -8228,17 +8972,7 @@ tuc2bl 229相识也是缘份
 tubwq1 227网中人
 uh6b0x 226鲜花满月楼
 uh6b10 226愿君心记取
->林宥嘉
-sp9efo 03g谁不想
-rszahp 03f我不是神 , 我只是平凡却直拗爱着你的人
-o3n511 03b别让我走远
-ohrohm 03b少女
-ilodsu 038一点点
-eceuva 036口的形状
-91z9k2 030神秘嘉宾
-91ze6m 030伯乐
-9usotl 02z走钢索的人
->椎名林檎
+>椎名林檎	Sheena Ringo
 mwsbhx 439人生は夢だらけ
 mw7gn7 436JL005便で
 mw7bud 435孤独のあかつき
@@ -8248,7 +8982,7 @@ mwrx0h 42s本能
 mw78vn 42r丸ノ内サディスティック
 mwru1m 42q歌舞伎町の女王
 okj7m7 42q幸福論
->郷 ひろみ
+>郷 ひろみ	Hiromi Go
 q28spx 42n逢いたくてしかたない
 q29j4c 42m言えないよ
 q28zjp 42k僕がどんなに君を好きか、君は知らない
@@ -8258,7 +8992,7 @@ q28swt 428How many いい顔
 q28tdu 425禁猟区
 q28t1k 424あなたがいたから僕がいた
 q28xn4 422よろしく哀愁
->顽童MJ116	頑童MJ116
+>顽童MJ116	MJ116
 oja8jd 03b兵法
 mv5154 03a歹性底
 ns9yc0 03aGOOD VIBE
@@ -8268,7 +9002,7 @@ eqmwyo 02w生煎包
 f7y6yk 02w双手插口袋
 f7y6yl 02wMan In the Mirror
 f7y6yy 02wSing Forever
->黄品源	黃品源
+>黄品源	Huang Pinyuan
 ay5y1l 02y泪光闪闪
 2poj5h 02w白鹭鸶
 t5r8wv 02u小薇
@@ -8341,15 +9075,6 @@ t9n9ux 12oOne In A Million
 t9n9uz 12oIf Your Girl Only Knew
 t9n9v3 12o4 Page Letter
 47s83t 12mAt Your Best
->Ashanti
-r53zwt 13eFalling For You
-pmxi4q 13d235
-nuntjn 130The Way That I Love You
-nuntpq 130Mother
-nvhq5w 12wDon't Let Them
-ntqd67 12vRock Wit U
-ntqd69 12vBreakup 2 Makeup
-ntqd6b 12vRain On Me
 >At 17
 nv8q06 239迷恋
 erlpzf 231穷得只有爱
@@ -8764,15 +9489,6 @@ oml1qs 33bLullaby
 nx1w0l 339별 보러 가자
 nx1w0n 339톡
 nxjza3 336The Door
->Jack Johnson
-ntukze 12xBetter Together
-ntukzn 12xBanana Pancakes
-ntukzp 12xGood People
-ntul2i 12xSitting, Waiting, Wishing
-ntul31 12xDo You Remember
-oay5fx 12xUpside Down
-ezy19z 12tFlake
-ezy1a1 12tBubble Toes
 >James Taylor
 35dysz 125Your Smiling Face
 5akif9 124Shower the People
@@ -8944,15 +9660,6 @@ nvuekn 42oEnd of Sorrow
 ntqedb 42mTrue Blue
 nvts25 42mRosier
 3btjmz 42kDejavu
->Lana Del Rey
-odz9xu 13bCinnamon Girl
-ntvhrc 139White Mustang
-rx6gth 138Say Yes To Heaven
-nttxvz 137Art Deco
-nttqol 136Ultraviolence
-ntukft 135Young and Beautiful
-nttlpx 134Summertime Sadness
-nttlih 133Video Games
 >Leonard Cohen
 36prup 12gI'm Your Man
 36prux 12gEverybody Knows
@@ -9043,15 +9750,6 @@ nttqdg 12pEverything
 nttqe1 12nNot Gon' Cry
 ntu4n8 12mI'm Goin' Down
 nttpj1 12kReal Love
->Megan Thee Stallion
-34wayac h3iThin Ice
-sz3zt3 13gMamushi
-pzez2z 13dThot Shit
-ou3htz 13cCaptain Hook
-phm7iz 13cBody
-o7ae49 13bRealer
-o7ae4c 13bCash Shit
-o7ae4h 13bSimon Says
 >Monica
 5xir1p 132Everything to Me
 5xir68 132Love All Over Me
@@ -9079,15 +9777,6 @@ geqre5 12ySupermassive Black Hole
 geqred 12yKnights of Cydonia
 sdpws7 12vTime is Running Out
 sdpwzu 12vHysteria
->My Chemical Romance
-3gnxca 12yWelcome to the Black Parade
-3gnxl2 12yTeenagers
-3gnxn1 12yFamous Last Words
-j4fr1j 12yI Don't Love You
-j4fr3o 12yCancer
-j4fr41 12yDisenchanted
-j4frm0 12wHelena
-j4frmc 12wThe Ghost of You
 >My Hair is Bad
 tv9u72 43i愛着
 34a8yyy 43iダイヤモンド
@@ -9286,15 +9975,6 @@ qhz0wu 336Confession
 qi92z6 335Due to different time
 r0mboj 334Old Song
 qmp12u 333Little Star
->Sum 41
-ntsmp3 12zUnderclass Hero
-ntsmp4 12zWalking Disaster
-ntsmpg 12zWith Me
-nz8n4l 12wNo Reason
-nz8n4v 12wWe're All To Blame
-nz8ncg 12wPieces
-ntvxxt 12tIn Too Deep
-nvn5re 12sMakes No Difference
 >THE BLUE HEARTS
 rut1e5 43fSorrow
 m5jumm 43aHurricane
@@ -9358,15 +10038,6 @@ orxy46 13cSelfless
 4eldsx 12tSomeday
 4eldte 12tLast Nite
 4eldun 12tHard to Explain
->The White Stripes
-pd0ik9 12zIcky Thump
-pd0ipp 12xBlue Orchid
-pd0im9 12vSeven Nation Army
-pd0imh 12vBall and Biscuit
-pd0isc 12vThe Hardest Button to Button
-pd0ihe 12tDead Leaves and the Dirty Ground
-pd0ihh 12tFell In Love With a Girl
-pd0ip4 12tWe're Going to Be Friends
 >Tiakola
 3428i62 n3iMélo Décalé
 34mcoli n3iMode de vie
@@ -9385,15 +10056,6 @@ k3zvgl 239长相厮守
 l6nhp0 239回忆备份
 buwtvw 035你对我已经唔系好似以前咁
 p6tuju 232雪糕糯米糍
->Toni Braxton
-4j0g44 12sJust Be A Man About It
-4j0g37 12rHe Wasn't Man Enough
-50e1yf 12oUn-Break My Heart
-50e1yi 12oI Love Me Some Him
-8ph6iv 12oYou're Makin' Me High
-4rkf95 12lAnother Sad Love Song
-4rkf96 12lBreathe Again
-4rkf9g 12lYou Mean the World to Me
 >Trey Songz
 gmgv1c 137Slow Motion
 phoax5 132Love Faces
@@ -9448,15 +10110,6 @@ t3g0u1 23g不理痛
 tcloje 23g若果我们未曾遇过
 pwjdjw 23d年少轻狂
 pc0gd5 23c深夜告别练习
->blink-182
-s8ggqp 13fONE MORE TIME
-s9rwz5 138She's Out of Her Mind
-ntucht 12vI Miss You
-ntucmn 12vAlways
-ntub43 12tFirst Date
-nvabvc 12tStay Together for the Kids
-ntu7na 12rAdam's Song
-nvsh2v 12rAll the Small Things
 >coldrain
 348gv4f 43iEX-HUMANITY
 348gv4m 43iG.I.A.I.G
@@ -9502,7 +10155,7 @@ hmoci9 52yDem Buon Tinh Le
 hmod0n 52yThanh Pho Sau Lung
 hmodux 52yChuyen Hoa Sim
 t0kgv6 52yLại Nhớ Người Yêu
->かぐや姫
+>かぐや姫	KAGUYAHIME
 rqpnie 42d妹
 94tjyv 42222才の別れ
 94tjz7 422赤ちょうちん
@@ -9511,7 +10164,7 @@ rqpnie 42d妹
 94tjw0 420雪が降る日に
 94tjyt 420あの人の手紙
 qq21wi 420加茂の流れに
->ちゃんみな
+>ちゃんみな	Chanmina
 oa39zb k3bNever Grow Up
 uvhc4s 43iTEST ME
 34wwgj3 43iHistory
@@ -9520,7 +10173,7 @@ q8686r 43dハレンチ
 q86872 43d花火
 p6opbn 43cAngel
 u25hri 43bSAD SONG
->ふきのとう
+>ふきのとう	Fukinotou
 pewxa2 42sやさしさとして想い出として
 pexe1t 42s雨ふり道玄坂
 pexe1x 42s風来坊
@@ -9529,7 +10182,7 @@ pexe21 42s思い出通り雨
 pexe22 42s春雷
 pewx9x 426初恋
 pexdwn 422白い冬
->ゆず
+>ゆず	Yuzu
 hqe3sr 437OLA!!
 cook91 435表裏一体
 d74c2b 435雨のち晴レルヤ
@@ -9538,7 +10191,7 @@ k8q2ht 431虹
 6ze8w5 42rサヨナラバス
 6ze8we 42rいつか
 6zeaxv 42q夏色
->イルカ
+>イルカ	IRUKA
 94sgk4 42u時の子守唄
 94sgh2 42fFollow Me
 94sgk7 42f風にのせて
@@ -9547,7 +10200,7 @@ ozkali 427海岸通
 94sgk0 425雨の物語
 34v5ey8 423なごり雪
 ozkaeb 422あの頃のぼくは
->スガ シカオ
+>スガ シカオ	Shikao Suga
 34rxio8 43i迷路
 nv6a77 42y午後のパレード
 qdy8h4 42yProgress
@@ -9556,7 +10209,7 @@ nv82fh 42t夜空ノムコウ
 objk0k 42sAFFAIR
 nv8kk1 42q愛について
 nv6p2b 42p黄金の月
->ハンバート ハンバート
+>ハンバート ハンバート	Humbert Humbert
 ubzeau 43h笑ったり転んだり
 q85ss9 43d恋の顛末
 n8cwjq 43aひこうき雲
@@ -9565,7 +10218,7 @@ n8cwk3 43a虎
 ifq174 438夜明け
 ifq17e 438おなじ話
 ee58c1 436ぼくのお日さま
->万能青年旅店	萬能青年旅店
+>万能青年旅店	Omnipotent Youth Society
 pk66g1 03c山雀
 pg0fwv 032不万能的喜剧
 pg0fwx 032揪心的玩笑与漫长的白日梦
@@ -9574,7 +10227,7 @@ pg0fx0 032秦皇岛
 pg0fx1 032十万嬉皮
 pg0fx8 032在这颗行星所有的酒馆
 pg0fxb 032杀死那个石家庄人
->乃万
+>乃万	NINEONE
 t05hmk 03g烙印
 tjmvv1 03g一知半解
 rtekfo 03f雨一直下
@@ -9583,7 +10236,7 @@ qmxusv 03e没收
 psc0t2 03d今天的我已经打烊
 rctm9p 03d天赋
 r5dp0c 03b风的颜色
->二手玫瑰
+>二手玫瑰	Second Hand Rose
 rtnls4 03f小城夏天
 v4v1ty 03e情况不妙
 qeykn2 03d恋曲1980
@@ -9592,7 +10245,7 @@ bvj0b0 02y娱乐江湖
 bvj0b1 02yE 时代桃园
 bvj0b2 02y夜深了
 bvj0b6 02y跳大神
->低苦艾
+>低苦艾	Di Ku Ai
 twpb6c 039赶路人
 twpbed 037克里斯多夫的杀手梦
 twpbl3 037路过的人总是面带微笑
@@ -9601,16 +10254,7 @@ twpbl7 037河沿
 twpblj 037我以为你是因为下雨不来
 twpacp 036小草草
 twpacq 036小树树
->八三夭
-u5wwaz 03b来互相伤害
-mx9d6a 03a一事无成的伟大
-lwu8w1 039眉飞色舞PLUS
-jn76wi 038老妈最常说的十句话
-i9txx9 034最好的结局
-i9txxc 034渴了
-i9txxf 034不是男人
-i9txxp 034最后的831
->关正杰	關正傑
+>关正杰	Michael Kwan
 omcmd9 22b渔舟唱晚
 nvaa8f 22a万水千山纵横
 nvcc91 229一点烛光
@@ -9619,7 +10263,7 @@ nvljkr 228星
 nvlj8o 227残梦
 omcmdc 227天龙诀
 p8cw6w 227天蚕变
->农夫	農夫
+>农夫	Fama
 lbis3s 239返工咁辛苦为咩
 glx0cu 237好彩分手
 jdknf5 237返老还童
@@ -9628,7 +10272,7 @@ mrlad0 234重新找到你
 9ppq6h 230举高只手
 9ppomv 22z风生水起
 9ppq6w 22z学海无涯
->刺猬	刺蝟
+>刺猬	Hedgehog
 p6oelt 03c光阴·流年·夏恋
 ohcf0k 03b此生无可恋, 唯曲悦丹田
 mr6k2e 03a二十一世纪, 当我们还年轻时
@@ -9637,7 +10281,7 @@ mr6k2l 03a生之响往
 mr6k2o 03a火车驶向云外, 梦安魂于九霄
 twz1dx 033最后我们会一起去海边
 twz0gp 030白日梦蓝
->南こうせつ
+>南こうせつ	Kousetsu Minami
 oqj4yg 43c22才の別れ
 oh1tys 43b星降る夜
 ent29x 436からたちの小径
@@ -9646,7 +10290,7 @@ jjdaj1 42g妹
 ozp5i7 42g夢一夜
 qq242f 426時は流れて風が吹く
 qq20vz 425夏の少女
->卢凯彤	盧凱彤
+>卢凯彤	Ellen Loo
 o32t9b 03b光之外
 o32vc2 23b光
 odsfot 23b圆谎
@@ -9655,16 +10299,7 @@ j70w5v 038还不够远
 j70w5z 038卡带
 sawc10 037天色很暗
 sawq8n 237廿九岁的遗书
->卢广仲	盧廣仲
-qdnecr 03d狂迪
-m72r51 039明仔载
-e7utik 036大人中
-d4wer0 033慢灵魂
-d4wh3t 033不想去远方
-d7tf0d 031最寂寞的时候
-d7tac2 030Que te pasa 你在干嘛?
-d7tac9 030一百种生活
->叶蓓	葉蓓
+>叶蓓	Ye Bei
 ok92dz 039慢慢的爱
 ok92e1 039一起变老
 643002 02t双鱼
@@ -9673,7 +10308,7 @@ ok92e1 039一起变老
 hkebt7 02q在劫难逃
 hibzx7 02o白衣飘飘的年代
 qbmyrs 02o想把我唱给你听
->周云蓬	周雲蓬
+>周云蓬	Zhou Yunpeng
 r9kdfz 03e失明的城市
 r9kdg1 03e袜子
 r9kdg6 03e瓦尔登湖
@@ -9682,7 +10317,7 @@ r9kdg0 037寒号鸟
 r9kdg2 037表叔
 ra7bc9 032不会说话的爱情
 r9ked2 030九月
->周柏豪
+>周柏豪	Pakho Chau
 hxs6cu 238不可能
 g5r3s3 237百年不合
 dn08jp 236传闻
@@ -9691,7 +10326,7 @@ bezu08 235我的宣言
 scaj34 232我不要被你记住
 scamkk 231够钟
 scahww 22z六天
->周汤豪	周湯豪
+>周汤豪	NICKTHEREAL
 ubtmkl 03h我的i
 qhr6cn 03e爱上你算我贱
 r51g0v 03e我做的是爱不是梦
@@ -9700,7 +10335,7 @@ j9tcwj 038你是我的菜
 j9tcwn 038需要你的美
 j9tcwo 038帅到分手
 uc1cdp 032骂醒我
->唐朝乐队	唐朝樂隊
+>唐朝乐队	Tang Dynasty
 qqqtlc 02q演义
 atr8oy 02k梦回唐朝
 hujzoq 02k国际歌
@@ -9709,7 +10344,7 @@ qu15yl 02k天堂
 qu15yn 02k飞翔鸟
 qu15yo 02k世纪末之梦
 qu15yr 02k传说
->四分卫	四分衛
+>四分卫	Quarterback
 pvxh43 03a当我们不在一起
 bmpmef 035一首摇滚上月球
 bxxjgv 02x罚球线起跳
@@ -9718,7 +10353,7 @@ nwsmpx 02v再见吧!恶魔
 nxbyi7 02t项链
 nxbyi8 02t雨和眼泪
 dj34tt 02r起来
->宋冬野
+>宋冬野	Song Dongye
 343f6ro 03i与我交谈
 343f6rt 03i谢谢你
 twyxij 039郭源潮
@@ -9727,7 +10362,7 @@ twyxij 039郭源潮
 34jh97u 035卡比巴拉的海
 34jh97w 035安和桥
 34jh97q 034董小姐
->小娟&山谷里的居民	小娟&山谷裡的居民
+>小娟&山谷里的居民	Xiao Juan & Shan Gu Li De Ju Min
 34f0ejp 03a爱的路
 34f0ejw 03a河流
 34f0ek2 03a舞之魂
@@ -9736,7 +10371,7 @@ ukvsng 02z我俩永隔一江水
 ukvsno 02z春夏秋冬
 ukvsqg 02z野百合也有春天
 ukx511 02y海上花
->小尘埃	小塵埃
+>小尘埃	Lil' Ashes
 q8xmvq 23d第二次告白
 om65yj 23b周末爱丽丝
 n6b576 23a阿花的故事
@@ -9745,7 +10380,7 @@ n6b579 23a仙乐处处飘
 n6b57h 23a生命有价
 j4phv0 238卜卜卜
 gdcdyt 237陪着你走
->尧十三	堯十三
+>尧十三	Yao Shi San
 v0zpiu 03i他姐的
 34c7ews 03i20世纪末情歌
 twyy0j 03b很久
@@ -9754,7 +10389,7 @@ twpd6h 037旧情人, 我是时间的新欢
 twpdbm 037静夜
 twpdbr 037失之城
 twpdbx 037龙港秘密
->山崎まさよし
+>山崎まさよし	Masayoshi Yamazaki
 q6vw56 43d斉藤さん
 nw39zu 438空へ
 oapcu0 42z大きな玉ねぎの下で
@@ -9763,7 +10398,7 @@ nwbeeu 42q僕はここにいる
 nwbeey 42qお家へ帰ろう
 nv8bon 42pOne more time,One more chance
 nv8bjd 42oセロリ
->张悬	張懸
+>张悬	Deserts Chang
 9292ys 034玫瑰色的你
 9292yw 034如何
 92934k 034我想你要走了
@@ -9772,7 +10407,7 @@ nv8bjd 42oセロリ
 562hqb 02z喜欢
 4yokgn 02y宝贝
 4yokgu 02y无状态
->张玮玮	張瑋瑋
+>张玮玮	Zhang Wei Wei
 t9k7sq 03g沙木黎III
 s8spw0 034雾都孤儿
 s8spw1 034白银饭店
@@ -9781,7 +10416,7 @@ s8spw4 034水手
 s8spw8 034小路
 s8spw9 034哪一位上帝会原谅我们呢
 s8spzm 034一个人
->斉藤和義
+>斉藤和義	Kazuyoshi Saito
 po8377 43d上を向いて歩こう
 h340be 437攻めていこーぜ!
 bybzx0 435ワンモアタイム
@@ -9790,7 +10425,7 @@ bybzww 433やさしくなりたい
 3lqka5 42zウエディング・ソング
 l6xeha 42p歌うたいのバラッド
 l6xfn4 42n歩いて帰ろう
->新裤子乐队	新褲子樂隊
+>新裤子乐队	New Pants
 uh73zf 03h再会就是不再会
 tanvl2 03g写给小王子的
 rrfmq5 03f悲伤朋克
@@ -9799,25 +10434,7 @@ twpc3d 038你要跳舞吗
 twpce0 038我们最好的时光就是现在
 twpce5 038没有理想的人不伤心
 twpcji 038生活因你而火热
->李健
-svuklr 03g有生之年
-sra9rx 037美若黎明
-eyxbq1 033我始终在这里
-eyxd3d 031璀璨
-eyxd3e 031一往情深的恋人
-eyxd3i 031在每个想你的夜里
-eyxd3j 031故乡山川
-eyxd3m 031转眼瞬间
->杨千嬅	楊千嬅
-hjha3q 237最好的债
-eywzuv 22w炼金术
-nuzj5z 22v飞女正传
-nuziwo 22u闪灵
-nuzixg 22u笑中有泪
-ojpljh 22u杨千嬅
-nuzikc 22t姊妹
-nuzin4 22t假如让我说下去
->林一峰
+>林一峰	Yatfung
 ssqpbh 23g让我的河流回到你的双眼
 quf53o 23e谁若有力就抱紧
 qt66sw 03d一
@@ -9826,7 +10443,7 @@ qt8k1o 22w冷热之间
 qt8k8u 22w一支烟的时间
 qt8kgu 22w今天应该更高兴
 qt9qha 22v重回布拉格
->森山良子
+>森山良子	Ryoko Moriyama
 e1hatk 433Ale Ale Ale
 2msrvz 42t涙そうそう
 pf0zdt 42jこの広い野原いっぱい
@@ -9835,7 +10452,7 @@ pf0zdy 42j歌ってよ夕陽の歌を
 4piwtj 41x禁じられた恋
 pf0zgv 41xさとうきび畑
 pf0zh8 41v今日の日はさようなら
->海龟先生	海龜先生
+>海龟先生	Mr. Sea Turtle
 vbe8cu 03i假如春天来临
 twpb9f 03b龟波气功
 twpb9l 03b内人广林
@@ -9844,7 +10461,7 @@ twpbgm 039我
 twpa6t 034玛卡瑞纳
 twpadr 034男孩别哭
 twpadw 034微笑
->灭火器	滅火器
+>灭火器	Fire EX.
 upbfeh 03h今天的我
 pla962 03b自信勇敢咱的名
 ple1b1 03b海岛冒险王
@@ -9853,7 +10470,7 @@ e29h3u 036岛屿天光
 orges1 035心内话
 67islk 031晚安台湾
 67isqr 031海上的人
->焦迈奇	焦邁奇
+>焦迈奇	Maiqi Jiao
 pvpizc 03d健康恋情
 o5h1y0 03b我欢喜喜欢你
 o5h1y2 03b今天也想见到你
@@ -9862,7 +10479,7 @@ omwnid 03b爱你不是两三天
 pvaar3 03b你曾是少年
 o5h233 03a哗啦啦少年再见
 o5h235 03a我的名字
->王菀之
+>王菀之	Ivana Wong
 34gkr74 23i我好想你 • 一 一
 k6exr9 239突然一生人
 hw1gp3 235哥歌
@@ -9871,7 +10488,7 @@ escf96 233下次爱你
 erkz9c 231月亮说
 nvs8yb 22z手望
 nvs9hb 22x我真的受伤了
->痛仰乐队	痛仰樂隊
+>痛仰乐队	Miserable Faith
 twpafs 038冲锋队
 twpafy 038自由吧,电台
 re2bal 036扎西德勒
@@ -9880,7 +10497,7 @@ re2b8w 030再见杰克
 re2b8x 030公路之歌
 re2bi8 030西湖
 re2bib 030不要停止我的音乐
->盘尼西林	盤尼西林
+>盘尼西林	Penicillin
 ug9t0x 03h雨季
 soh9co 03g橘子花火
 qiqitj 03e夏夜晚风
@@ -9889,7 +10506,7 @@ ohs593 03b梦在黎明破晓时
 qd7kvv 039雨夜曼彻斯特
 qd7kvy 039再谈记忆
 qd7kvz 039与世界温暖相拥
->程璧
+>程璧	Cheng Bi
 lor3oh 039这是我安静的样子
 lor3on 039步履不停
 nmi2b0 039去海边
@@ -9898,7 +10515,7 @@ izg6b1 038我和小鸟和铃铛
 izg6b4 038当我寂寞的时候
 fb27r1 036春的临终
 fb27rb 036我的心里是满的
->窦唯	竇唯
+>窦唯	Dou Wei
 2ky4p2 02n窗外
 2ky4yd 02n艳阳天
 2mjk4v 02m明天更漫长
@@ -9907,16 +10524,7 @@ fb27rb 036我的心里是满的
 2mjlu7 02m噢!乖
 2mjm54 02m高级动物
 2mjmgu 02m上帝保佑
->苏打绿	蘇打綠
-qcp3nj 037痛快的哀艳
-ohkwni 035故事
-o5v6ha 033幸褔额度
-o5v6xl 033你在烦恼什么
-o647at 032十年一刻
-o6a20q 031他夏了夏天
-rn6ny6 02z蓝眼睛
-nv6jmi 02x频率
->草东没有派对	草東沒有派對
+>草东没有派对	No Party for Cao Dong
 rs5qug 03f床
 rs5quo 03f但
 o15pm5 03b还愿
@@ -9925,7 +10533,7 @@ rqa9rr 038大风吹
 rqa9rv 038艾玛
 rqa9sa 038山海
 rqa9yb 038情歌
->董事长乐团	董事長樂團
+>董事长乐团	The Chairman
 omlfxq 03b风中浮沉的花蕊
 j22tcm 038爱拚才会赢
 dxij7b 032爱我你会死
@@ -9934,7 +10542,7 @@ bmfudg 02y新男性的复仇
 aoaa5u 02s假漂泊的人
 aoaax2 02s你袂了解
 aoaaxa 02s袂见笑
->谢天笑	謝天笑
+>谢天笑	Tianxiao Xie
 puyub0 03d最好的安排
 twyy24 035与声音跳舞
 twyy3a 035脚步声在靠近
@@ -9943,7 +10551,7 @@ twyy5q 035不会改变
 twyy5w 035命运还是巧合
 p6ksg2 02x再次来临
 qoriil 02w冷血动物
->谢春花	謝春花
+>谢春花	Rae Xie
 34ww5df 03f不温柔又如何
 snadun 039我一定会爱上你
 snaduq 039只道寻常
@@ -9952,7 +10560,7 @@ snaduu 039俗人言
 snadux 039即便最了然
 snachx 038借我
 snaci8 038还想听你的故事
->赵照	趙照
+>赵照	Zhao Zhao
 oa2zm4 03b爸爸的山坡
 oewjbq 03b雨巷
 ohrir4 03b老子
@@ -9961,16 +10569,7 @@ sktgtf 03a平遥行
 mcgyjs 039唱一首悲伤的歌 就当我为你送行了
 mcgygy 038过期荷尔蒙
 ql6u4h 036当你老了
->赵雷	趙雷
-shh7wh 03e船长
-shh7wj 03e小行迹
-shh6iq 03b小人物
-shh7x3 038朵
-shh801 038八十年代的歌
-shh90j 036少年锦时
-shh90m 036理想
-shh90n 036三十岁的女人
->轮回乐队	輪迴樂隊
+>轮回乐队	Lun Hui Yue Dui
 t5ozw0 02p认真
 t5ozw2 02p花犄角
 t5ozw3 02p夜
@@ -9979,7 +10578,7 @@ t5ozw6 02p月残花落
 t5ozw7 02p春天
 t5ozw8 02p太阳 山歌
 tcgvkv 02p往事的河流
->软硬天师
+>软硬天师	SoftHard
 eyx2n6 22y好兄弟
 nvauhm 22l广播道Fans杀人事件
 nvauhr 22l点解要大家笠
@@ -9988,7 +10587,7 @@ nvauhx 22l中国制造
 nvaulh 22l老人院
 nvbr2f 22l只因喜欢Faye
 obb7km 22j川保久铃大战山本耀司
->达达乐队	達達樂隊
+>达达乐队	THE DADA
 uvj2jo 03i搬家 Little Zebra
 642zpk 02v不经意间
 642zpl 02v巴巴罗萨
@@ -9997,7 +10596,7 @@ uvj2jo 03i搬家 Little Zebra
 642zpq 02v浮出水面
 642zq8 02v收音机之恋
 hi23ds 02s节日快乐
->郑少秋	鄭少秋
+>郑少秋	Adam Cheng
 uh6xja 22o从不放弃
 uh6y87 22n笑看风云
 uh70gq 22l岁月无情
@@ -10006,7 +10605,7 @@ uh70f9 228轮流转
 uh703u 226倚天屠龙记
 uh70fb 226誓要入刀山
 uh70f8 224书剑恩仇录
->郝云	郝雲
+>郝云	Hao Yun
 nz8wh1 03b不安
 niew5q 03a望京
 mcbfuj 038四季不败
@@ -10015,7 +10614,7 @@ h36z5j 035灯火
 nutp8r 032突然想到理想这个词
 nutp94 032结了
 oiy444 032回到那一天
->陈冠希	陳冠希
+>陈冠希	Edison Chen
 8zu04b 22w香港地
 8zu04g 22w尼古丁
 8zu05m 22w战争
@@ -10024,7 +10623,7 @@ oiy444 032回到那一天
 8zu1ku 22v坏孩子的天空
 8zu1kw 22t越来越爱你
 8ztroe 22s极爱自己
->陈绮贞	陳綺貞
+>陈绮贞	Cheer Chen
 2im4eu g2u太聪明
 nw2u3f 03a残缺的彩虹
 nw2u3g 03a台北某个地方
@@ -10033,7 +10632,7 @@ dj3yq5 02x旅行的意义
 2im4k9 02u小步舞曲
 2im6rs 02s还是会寂寞
 2im8mp 02s告诉我
->面孔乐队	面孔樂隊
+>面孔乐队	The Face
 rj4zmf 03f黎明之前
 qbgwyc 03d观澜湖
 op6wmi 03c嘿
@@ -10042,7 +10641,16 @@ oo2ypy 03b过客
 mzpv6r 03a英雄
 n9949h 03a幻觉
 a2gurp 02k给我一点爱
->马𬱖	馬頔
+>马思唯	Masiwei
+tt6xbq 03h有空有空
+uibqwb 03hHotel Lobby
+rs2qx4 03f深蓝色太平洋
+rs2qx7 03f明天
+s2f2j6 03f说耍的
+s2f2q1 03fBabe
+r097rq 03e20岁的贷款
+r097rr 03e马医生
+>马𬱖	Ma Di
 qssx9f 03e好好说话
 twpc6o 036最后一次看不见那些人老去
 twpcco 036南山南
@@ -10051,7 +10659,7 @@ twpccx 036海咪咪小姐
 twpckm 036切尔西旅馆有没有8310
 twpckr 036孤鸟的歌
 twpcrs 036傲寒
->高橋優
+>高橋優	Yu Takahashi
 34d3njj 43i鳥
 qjcb6r 43eHIGH FIVE
 nrvn8c 43aプライド
@@ -10060,7 +10668,7 @@ nrvn88 439ロードムービー
 ghz3cn 437明日はきっといい日になる
 6xc9oc 433福笑い
 74xaml 432素晴らしき日常
->鸡蛋蒸肉饼	雞蛋蒸肉餅
+>鸡蛋蒸肉饼	GDJYB
 ut745s 03h草西
 ut74f5 03h一生
 ut74f4 03d而你我都知道一切回不去了
@@ -10069,7 +10677,7 @@ nv8pxw 239同党
 se5dlt 038迷惑
 se5dlu 038逃跑吧, 少年呀!
 se5dlx 038榴梿乜乜乜
->麦浚龙	麥浚龍
+>麦浚龙	Juno Mak
 funfcs 237念念不忘
 bx1w7o 231弱水三千
 bx1kpo 230借火
@@ -10078,7 +10686,7 @@ ci87bu 22x蒙
 ci87c1 22x如果可以待你好
 bx1kpe 22w耿耿于怀
 bx1kpb 22v没有人
->黄妍	黃妍
+>黄妍	Cath Wong
 uy1gei 23i枇杷
 vai3p9 23i派对后派对
 uhlzpy 23h其实我 不是那么的纯情
@@ -10096,7 +10704,7 @@ ud04gr 22o活着便精彩
 nttfgv 22h真的爱妳
 nttfh6 22h逝去日子
 nvbekc 22g旧日的足迹
->黄淑蔓	黃淑蔓
+>黄淑蔓	Feanna Wong
 uva5gr 23i喵!
 34r1pf8 23i饿
 qbiaoy 23d致未来的我
@@ -10185,7 +10793,7 @@ psbq1w 52wPhôi pha
 puovyg 52uKhát vọng
 puow6n 52uBài ca không quên
 puqmii 52pHà Nội mùa vắng những cơn mưa
->DJ松永
+>DJ松永	DJ Matsunaga
 faby9l 436はじまりのメロディー feat. サイプレス上野
 faby9o 436ミスターキャッチー feat. TOC
 faby9p 436すれ違い狂想曲 feat. コッペパン
@@ -10209,14 +10817,6 @@ svu317 53gSouls
 qa0uc4 53dThiên Hà Trước Hiên Nhà
 tkj264 53d03:01
 t3xy21 53bĐỉnh Núi Tuyết Của Nuối Tiếc
->Ellie Goulding
-nwcegk 138Still Falling for You
-ntubqo 137Love Me Like You Do
-nv61c8 137Something in the Way You Move
-nvasgp 137On My Mind
-nttrgs 135Burn
-nttrv3 135How Long Will I Love You
-nttqs0 134Anything Could Happen
 >GIRIBOY
 pdm76a 33cLet's Not Love Each Other
 o80r9b 33bTraffic Control
@@ -10297,7 +10897,7 @@ tuf1p8 32rRain
 rgf7ge 33eNOT SORRY
 rhgs4k 33eDEJAVU
 34bi58f 33dDay & Night
->Leo王
+>Leo王	Leo Wang
 uwv740 03i起风的时候
 nxml04 03a五千块
 nxml0a 03a神经兮兮
@@ -10361,14 +10961,6 @@ ju879u 139Distance
 33wjmg 12xIn the Dark
 33wjq9 12xSlow Dancin'
 33wj03 12wTouch
->Owl City
-ntplaw 134When Can I See You Again?
-ntthh0 134Shooting Star
-o26zdl 132To the Sky
-ntspxa 131Fireflies
-ntszac 131Hello Seattle
-ntszam 131The Saltwater Room
-ntszid 131Vanilla Twilight
 >Phi Nhung
 33yk6t0 53dBậu Ơi Đừng Khóc
 t3avzq 52wTrách Ai Vô Tình
@@ -10457,7 +11049,7 @@ u23bln 13hCrush
 jv2udj 139I Would Like
 jv2udk 139So Good
 jv2udr 139Ain't My Fault
->万晓利	萬曉利
+>万晓利	Wan Xiaoli
 spuovt 032北方的北方
 r31ts0 02z这一切没有想像的那么糟
 r31tsn 02z陀螺
@@ -10465,15 +11057,7 @@ r31tyv 02z达摩流浪者
 r31u4g 02z鸟语
 r31u4l 02z时光灯
 r31ts1 02u狐狸
->任贤齐	任賢齊
-s56i63 03f好久不见
-faf2ys 02v还有我
-hpupmw 02s小雪
-ojswvc 02s流着泪的妳的脸
-348a5ic 02r一个男人的眼泪
-ohv0ya 02q心情车站
-2o20m8 02p很受伤
->夏韶声	夏韶聲
+>夏韶声	Danny Summer
 gy1rw2 22y狮子山下
 gy1s63 22y陪着你走
 87y5u9 22i结他低泣时
@@ -10481,7 +11065,7 @@ gy1s63 22y陪着你走
 3bzfk5 22e永不放弃
 gy1r2q 22d交叉点
 gy1r2x 227童年时
->奥田民生
+>奥田民生	Tamio Okuda
 pyj65c 435風は西から
 pf8cjb 42t悲しくてやりきれない
 pf89xv 42sマシマロ
@@ -10489,7 +11073,7 @@ pf89wp 42qさすらい
 pf89wz 42p野ばら
 pfe6fh 42oイージュー★ライダー
 pfamhq 42m愛のために
->好妹妹
+>好妹妹	Good Meimei
 tefi9i 03g《草木不哀》(《大梦归离》影视剧入梦曲)
 qovj88 03e春日
 qhsatr 037西窗的雨
@@ -10497,7 +11081,7 @@ qe2fht 035一个人的北京
 qe2fqi 035你曾是少年
 qe2g0j 035我说今晚月光那么美,你说是的
 qdr8si 034你飞到城市另一边
->李佳隆
+>李佳隆	JelloRio
 t5zsch 03g白色月季
 rt5mv1 03f线
 s3u9ps 03f杜鹃
@@ -10505,7 +11089,7 @@ r02mpw 03e传奇
 r7vzpb 03e露西
 phwa61 03c还没离开
 pjizb6 03c回忆垃圾桶
->林二汶
+>林二汶	Eman Lam
 qbrl5h 23d自白的勇气
 sfgfwk 23dMy Dear, Best Friend
 oem5db 23b最后的信仰
@@ -10513,15 +11097,7 @@ nhgq1z 23a爱情是一种法国甜品
 n0l8je 238道成肉身
 n121dg 037只怕不够时间看你白头
 mj7rit 232无忘花
->汪峰	汪峯
-hulgfj 037亲爱的 今夜你在哪里
-mcimih 035生来彷徨
-mcimis 035加德满都的风铃
-mdzior 033流浪
-5pu061 02w笑着哭
-642zup 02u生来孤独
-6438t8 02s青春
->菅田 将暉
+>菅田 将暉	Masaki Suda
 plzy2y 43d星を仰ぐ
 pfk996 43c虹
 peomsg 43bまちがいさがし
@@ -10529,7 +11105,7 @@ pfrx0o 43aさよならエレジー
 pfrxhk 43aロングホープ・フィリア
 peole8 439見たこともない景色
 pfrx9d 439ばかになっちゃったのかな
->藤原さくら
+>藤原さくら	Sakura Fujiwara
 px58k5 43d君は天然色
 pbwrhj 43cSuper good
 jwcjl1 439春の歌
@@ -10537,7 +11113,7 @@ ka4jq9 439Someday
 ifnd5d 438Soup
 ifnd5e 438好きよ 好きよ 好きよ
 hlglsc 437「かわいい」
->蛋堡
+>蛋堡	Soft Lipa
 nyaxxh 035梅雨记
 b734va 033踩.脚.踏.车
 b734vy 033嘘……
@@ -10545,7 +11121,7 @@ holkjc 032过程
 holkje 032夜间漫游
 je7gxd 031少年维持着烦恼
 jho6i6 031收敛水
->谢帝	謝帝
+>谢帝	BO$$ X
 t3wzwp 03g驾到
 t3wzx0 03g拿范儿
 t3x04p 03g社区生活
@@ -10553,7 +11129,7 @@ t3x04s 03g社区阿姆
 t3x0fn 03gDOUBLE IT
 u2pw8s 03g彩虹
 syyv7n 03a老子明天不上班
->郑钧	鄭鈞
+>郑钧	Jun Zheng
 34gneij 03i绿皮火车
 uiybqb 02z私奔
 hj41rn 02m回到拉萨
@@ -10561,7 +11137,7 @@ hj41rr 02m极乐世界
 hj41rt 02m灰姑娘
 hj41ry 02m无为
 hj41rz 02m赤裸裸
->野孩子乐队	野孩子樂隊
+>野孩子乐队	Wild Children
 gr6c0o 036死之舞
 gr6c5i 036野孩子
 gr6c5k 036敕勒川
@@ -10569,7 +11145,7 @@ gr6c5p 036早知道
 gr6cbo 036旭日旅店
 gr6cbp 036眼望着北方
 gr6cbu 036啊朋友再见
->钟立风	鍾立風
+>钟立风	Zhong Li-Feng
 u5uzb9 03h青春
 t4jzla 03g生活的故事
 tggs2j 03c想像一朵未来的玫瑰
@@ -10577,15 +11153,7 @@ hkllc6 02y在路旁
 hkllc7 02y毛主席像章
 hkllc9 02y小妖
 hkllcf 02y再见了,最爱的人
->陈粒	陳粒
-o3y7vb 03b无所求必满载而归
-nf8cwu 03a望穿
-niftlb 038芳草地
-niftld 038怪不得
-niftlg 038桥豆麻袋
-niftlo 038大梦
-ndl4nt 037如也
->陈鸿宇	陳鴻宇
+>陈鸿宇	Chen Hong Yu
 t20bdz 03b这个与直觉相冲突的时代
 t20b4c 039一如年少模样
 t2093l 038途中
@@ -10593,7 +11161,7 @@ t2093o 038理想三旬
 t2093u 038早春的树
 t20anh 038额尔古纳
 t20ano 038行歌
->黄凯芹	黃凱芹
+>黄凯芹	Christopher Wong
 90i40q 22n倾心
 92geak 22k晚秋
 nus6ok 22k雨中的恋人们
@@ -10601,7 +11169,7 @@ nuxaop 22i情深缘浅
 nvd0ht 22h焚情
 nus6om 22f伤感的恋人
 okgfpl 22e再遇
->黑豹乐队	黑豹樂隊
+>黑豹乐队	Black Panther
 pg0nnb 03c够了够了
 mcgq1g 034一个人
 2xe9oz 02k无地自容
@@ -10637,13 +11205,6 @@ v8pvoa 43iRondo
 342v7ia 43iMissing
 34d4mto 43iWATCH ME feat. BIA
 34r3m0c 43iIt's not a bad life
->Bad Bunny
-tjy3ne n3hBAILE INoLVIDABLE
-tjy4hl n3hEoO
-tjy4hs n3hDtMF
-qtq2o2 n3eEfecto
-pyxh0w n3dYonaguni
-otiuvv n3bVete
 >Beenzino
 ojphq3 33bBlurry
 rry9hf 33bFashion Hoarder
@@ -10777,13 +11338,6 @@ mev1vp 13aOvernight
 mev26v 13aWassup
 mev2fq 13a44 More
 ntxojx 1391-800-273-8255
->Luke Combs
-usyq7i h3iSleepless in a Hotel Room
-usyq7p h3iBe By You
-rkbzpx h3fWhere the Wild Things Are
-s6rrla h3fFast Car
-mrnlyy h3aBeautiful Crazy
-mrnlzd h3aShe Got the Best of Me
 >M!LK
 ux2ojy k3i爆裂愛してる
 33ucxg1 k3iアイドルパワー
@@ -10798,13 +11352,6 @@ qd8mi6 33dLambo!
 qf2ukd 33dUPTOWN GIRL
 qjb8jg 33cAchoo
 qkdzz0 33cPart Time
->Mandy Moore
-32v5p5 12uOnly Hope
-32v5nn 12tCry
-32v5s3 12tIt's Gonna Be Love
-535xsi 12tCrush
-535xre 12sI Wanna Be With You
-36x20w 12rCandy
 >NINE PERCENT
 usrap3 03h你是我向流星许愿的原因
 q1a5gf 03d拜托了世界
@@ -10945,161 +11492,140 @@ pje7o7 532Ngọt Ngào
 pje7o4 52zBối Rối
 pqd63j 52zVì Ai Vì Anh
 pje7k7 52sCho Em Một Lần Yêu
->すりぃ
+>すりぃ	THREEE
 uszbnj 43iCATCH!!!
 s031ql 43f中毒性のチュウ
 poml2c 43dエゴロック
 poml2o 43dテレキャスタービーボーイ
 pvlvcp 43dあんずの花
 oy0q7h 43cジャンキーナイトタウンオーケストラ
->ハチ
+>ハチ	Hachi
 kz8fj6 439砂の惑星 feat.初音ミク
 hgr2qv 437ドーナツホール
 c0rxiz 432Mrs.Pumpkinの滑稽な夢
 c0te1h 432パンダヒーロー
 c0te1l 432結んで開いて羅刹と骸
 c0te1p 432マトリョシカ
->ピノキオピー
+>ピノキオピー	PinocchioP
 u48qos 43hT氏の話を信じるな
 qmefyh 43e魔法少女とチョコレゐト
 qwd9fl 43e転生林檎
 pyux0l 43dノンブレス・オブリージュ
 q88fo2 43d神っぽいな
 p9kvb3 43cアルティメットセンパイ
->倖田來未
+>倖田來未	Kumi Koda
 6h2bwv 432あなただけが
 ixmgo1 432Hey baby!
 4tjspb 430Moon Crying
 ixmo5l 42z愛のうた
 4i31cd 42xyou
 ixmsqq 42wキューティーハニー
->刘宇宁	劉宇寧
+>刘宇宁	Liu Yu Ning
 34kwsag g3i她
 34twka3 03i借名入局
 u06jcy 03h烽月
 usriqf 03f奉上
 s0oi1t 03e寻一个你
 oognq2 03b黑夜一束光
->周笔畅	周筆暢
+>周笔畅	Bibi Zhou
 s172ka 03c心火
 ktb70p 039用尽我的一切奔向你
 eyx8po 033对嘴
 eyxbmx 032单面镜
 usrh78 02y谁动了我的琴弦
 qzdden 02x笔记
->姜云升	姜雲升
+>姜云升	Jiang Yun Sheng
 syypqe 03e舞台上
 syyr8k 03e浪漫主义2.0
 342oart 03d浪漫主义
 v61bui 03b真没睡
 348bea9 03b围城
 v5zol0 03a这首歌没唱直接听
->小老虎
+>小老虎	J-Fever
 tv3uss 03h一盏不灭的灯
 tv3usu 03h苏丹的喜爱
 tv3usw 03h为什么泡在泳池里面
 tv3usy 03h姥姥走了
 kyhabe 039昆虫不懂哺乳动物的愁
 kyiudq 035伤心者
->尚雯婕
+>尚雯婕	Laure Shang
 34vaegu 03i枯荣
 tu27fe 03h刃
 tiddep 03gRiding the Wind
 rck3ir 03e生命的光亮
 ovy9tp 039爱过谁
 s2pdxh 036待我长发及腰
->新しい学校のリーダーズ
+>新しい学校のリーダーズ	ATARASHII GAKKO!
 34iame1 43iSweet Memories feat. アイナ・ジ・エンド
 sw1u8u 43gArigato
 sarumg 43fTokyo Calling
 plmdl2 43dNAINAINAI
 q337b8 43dPineapple Kryptonite
 ose7l7 43cオトナブルー
->时代少年团	時代少年團
+>时代少年团	TNT
 vala4j 03i摆脱地心引力
 34fi3ld 03i我们总是喜欢在夏天讨论永远
 su60fp 03f爱到1440
 qn4yd4 03e渐暖
 sky4fd 03c姐姐真漂亮
 sky68v 03c要你管
->杨和苏KeyNG	楊和蘇KeyNG
+>杨和苏KeyNG	KeyNG
 qzr45k 03e小丑女
 tksxdn 03e一千公里
 tktxzv 03c大反派
 tkty04 03c很久很久
 tkty59 03c十五.五十
 tkk11t 03b加冕
->王以太
+>王以太	Yitai Wang
 qzr45p 03e骄傲
 syyvxe 03b人间天堂
 syywsd 03b面对面的婚礼和并排的墓碑
 syywt0 03b阿司匹林
 33xmiyf 03a目不转睛
 33xmjgz 038童言无忌
->玖壹壹
+>玖壹壹	Nine One One
 nvqz5a 03a乡下来的
 hlzcsm 037嘻哈庄脚情
 hlzd21 037下辈子
 hlzd24 037明天再搁来
 os7jop 036痴情男子汉
 os7jot 036再会中港路
->硬糖少女303
+>硬糖少女303	Hard Candy Girls 303
 qvf2f8 03e最最重要
 qw7hie 03e狂飙
 r00e4p 03e按我的来
 r00e4q 03eBon-Us-郑乃馨/刘些宁/张艺凡
 r00e4r 03e别怕,未来会来
 vbdee9 03d集合时刻
->般若
+>般若	Hannya
 o3032q 43b黙ってやれ
 o3035v 43b大丈夫
 nu5kcu 438あの頃じゃねえ
 kh795p 436家族
 nu5kc2 431最ッ低のMC
 4lya0j 42xやっちゃった
->萨顶顶	薩頂頂
+>萨顶顶	Sa Ding Ding
 ta8h2h 03g花落无痕
 t4ixbq 03f星落凝成糖
 qqmizt 03e鱼跃而上
 mnl02q 03a左手指月
 nmjmlc 03a不染
 nv3ys3 032希然宁泊
->许嵩	許嵩
-ffynh2 g33天龙八部之宿敌
-tuye0q 03h野路
-smz0s8 03gFalling in Love
-imk6oq 038燕归巢
-ffyoqw 032半城烟沙
-ffzh2j 02z断桥残雪
->谭维维	譚維維
+>谭维维	Tan Wei Wei
 qwb2v3 03e孤注
 prhrfa 03d上阳赋
 syyqwd 03a永夜
 qzd9n3 032如果有来生
 lim70h 031天路
 qzco7y 02z雪落下的声音
->郁可唯
-34ve4fo 03i风轻
-34ve4fq 03i过了
-jm0kac 038倒流
-eqls6q 036唯
-96drq4 034失恋事小
-8zkk4r 033伤不起
->马思唯	Masiwei
-tt6xbq 03h有空有空
-uibqwb 03hHotel Lobby
-rs2qx4 03f深蓝色太平洋
-rs2qx7 03f明天
-r097rq 03e20岁的贷款
-r097rr 03e马医生
->黄明志	黃明志
+>黄明志	Namewee
 nx2gcw 03a一起飙高音
 nx2gcp 039泰国恰恰
 nx4pqn 038飘向北方
 nx4pqp 038不想上班
 nx4pqr 038Oh My God
 tsmgnf 035泰国情哥
->黄贯中	黃貫中
+>黄贯中	Paul Wong
 uvtkdu 23h可笑
 app9q6 235红黑红红黑
 app9q7 235年少无知
@@ -11328,91 +11854,73 @@ uu07x1 43iNew Nails
 udz9nd 43hICON
 ui1k1f 43h8UP
 t77ie9 43gMy Resort Pt. 2
->三代目 J SOUL BROTHERS from EXILE TRIBE
+>三代目 J SOUL BROTHERS from EXILE TRIBE	J SOUL BROTHERS III from EXILE TRIBE
 34o9csm 43iGalaxy Mode
 fudldd 436R.Y.U.S.E.I.
 fudldg 436C.O.S.M.O.S. ~秋桜~
 9o50f6 434花火
 k41oqi 433LOVE SONG
->张艺兴	張藝興
+>张艺兴	LAY
 uw51zw 03i大花轿
 usq5nj 03h听不见的歌
 34n2nn6 03c莲
 ogrp39 03b我不好
 nsxsx0 03a梦不落雨林
->李宇春
-ufovqt 03h素人
-pwka79 03d软肋
-pwkadi 03d闭嘴跳舞
-m3o9h9 039今天雨,可是我们在一起
-qzd59v 034再不疯狂我们就老了
->汪苏泷	汪蘇瀧
-341g0st 03f我想念
-341gdcj 03d剑魂
-341gw4a 036黑眼圈
-341guwf 034第一首情歌
-341gze3 032慢慢懂
->河图	河圖
+>河图	He Tu
 t3iso7 03c六耳
 rt3vq4 035风起天阑
 rt3vqk 035倾尽天下
 rt3rx7 032第三十八年夏至
 rt3qgc 031凤凰劫
->满舒克	滿舒克
+>满舒克	Young Jack
 prypxk 03d慢热
 usr718 03d流星撞进我口袋
 twpcok 03c漫步月球
 twpcyr 03b荡漾
 twpdlv 039做我的猫
->王一博
+>王一博	WANG YIBO
 34dzxt1 03h我在
 34dzqe4 03e像阳光那样
 r2au6j 03c【蓝忘机】《不忘》
 34dzmky 03c我的世界守则
 34dzsgo 03b无感
->胡夏
-g8lpxc 037你在哪里
-8akzed 034伤心童话
-8akzv1 034当你听我说
-6rgyc1 032爱 都是对的
-6rgyhd 032数到三不哭
->花粥
+>王嘉尔	Jackson Wang
+340ugtu 03iAlive
+qim81x 03e王嘉尔
+pnl06q 03d一个人
+pjie2l 03c过
+uwj7ja 03aFendiman
+>花粥	Huazhou
 s2uofc 03b归去来兮
 skyokw 03b落霜
 u6kq5w 03a纸短情长
 s32zjb 039遥不可及的你
 s33apn 034二十岁的某一天
->蔡徐坤
+>蔡徐坤	KUN
 tudzj6 03gRIDE OR DIE
 u43flz 03d迷
 u43fmb 03d梦
 u43fos 03d欲
 tudmb1 03c情人
->韩红	韓紅
-qnrq5u 03e老韩
-hmdnv8 037一个人
-hmdnva 037远方的孩子
-hmdnve 037藏爱
-hmdnvm 037相遇
->高尔宣	高爾宣
+>高尔宣	Osn
 qnc68x 03e野夏天
 tz8e0t 03eDrowning
 u06hvc 03dTill My Ride Comes
 o1p31t 03b最后一次
 oct7bx 03b#敢 有色眼光
->鹿晗
+>鹿晗	LuHan
 m8ygso 039时差 On call
 mbvu1c 037诺言
 mbvu2k 037致爱
 mbvu2l 037勋章
 u66ah9 036我们的明天
->黄旭	黃旭
+>黄旭	BooM
 tzw1w6 03h心碎双面胶
 r22un2 03e比个V
 r3hqzu 03e生存法则
 twpdue 03b月亮沙漏
 twpdzr 03bC的孤独
->黄龄	黃齡
+>黄龄	Isabelle Huang
 usq0ul 03h三拜红尘凉
 tc60g1 03g免我蹉跄苦
 uetlci 03f小雨
@@ -11518,7 +12026,7 @@ t5dein 53dVùng Lá Me Bay
 t2ln8s 52wLK Con Đường Xưa Em Đi & Xin Anh Giữ Trọn Tình Quê
 t2lndc 52wPhố Đêm
 t3ksh8 52uAnh Tiền Tuyến, Em Hậu Phương
->R指定
+>R指定	Rshitei
 tny3x0 437殺したいくらい愛してる
 tny3lx 436病ンデル彼女
 tlajkg 434波瀾万丈、椿唄
@@ -11563,22 +12071,17 @@ uxysq7 13iScience
 u2mcaf 132Some Chords
 u2mceq 132Raise Your Weapon
 u60xqe 130Ghosts 'n' Stuff
->sombr
-uyas51 h3iHomewrecker
-3459y8w h3iMy Body Isn't Ready
-uas054 h3h12 to 12
-uas058 h3gback to friends
->万妮达	万妮達
+>万妮达	Vinida Weng
 33uivl4 03i排尾后巷
 340g2lo 03i潜到海底说爱你
 ryms55 03f算了
 twp9tx 039场上称霸
->法老
+>法老	Pharaoh
 r4hhhn 03e雨季
 r4hiix 03e小河淌水1952
 r4hijd 03e回家part2
 pfj9b0 03c逃学威龙
->瘦子E.SO
+>瘦子E.SO	E.SO
 p61o2f 03c称赞她的美
 p61ob5 03c伯父
 p61ob8 03c太阳
@@ -11588,9 +12091,9 @@ uzv2js k3i剧薬中毒
 34c5n9d k3i恋、はじめました。
 to52t9 k3hとくべチュ、して
 >Abel Tesfaye
-tnw8jy n3hCry For Me
-osp1xd n3cSave Your Tears
-nttwr3 n37The Hills
+tnw8jy h3hCry For Me
+osp1xd h3cSave Your Tears
+nttwr3 h37The Hills
 >Arijit Singh
 oa9yau n3bTujhe Kitna Chahne Lage
 mb5ool n3aTera Yaar Hoon Main
@@ -11627,7 +12130,7 @@ t9wotq h3gweren't for the wind
 tqdgsx 13hStay
 nak2tl 13aLosing It
 uvptpt 131Rain
->GAI, 布瑞吉Bridge & 功夫胖
+>GAI, 布瑞吉Bridge & 功夫胖	GAI, Bridge & Kungfu-Pen
 r22umy 03e江湖儿女
 r2qx07 03e啥子声音
 r7a13p 03e三滴血
@@ -11647,7 +12150,7 @@ qibfgw 32bTis So Sweet to Walk With Jesus
 mr49rw 12uAcross the Stars
 mr4h4m 12rDuel of the Fates
 mr4i42 128The Imperial March
->KEY.L刘聪	KEY.L劉聰
+>KEY.L刘聪	KEY.L Liu Cong
 u71p14 03f未来等你
 u71p17 03f随身听2000
 u71p1d 03f午夜心碎台北
@@ -11711,10 +12214,6 @@ pf0a40 n3cDile a El
 p6wng4 43c第六感
 i14q9u 438ヒビカセ
 i14qa4 438No title
->Richard Clayderman
-tymcdq 62n爱的协奏曲 · A Comme Amour
-qqfh0a 627梦中的婚礼 · Mariage d'amour
-qq93hf 625水边的阿狄丽娜 · Ballade pour Adeline
 >RnBoi
 v143rx n3iELLE VOULAIT
 34qloyg n3iJ'assume
@@ -11763,35 +12262,31 @@ nypqpm n3bWhisky e Gelo
 r3mo23 32sSong of the Moon Light
 r3mo24 32sComing of Age Ceremony
 r3mo26 32sIllusion
->刘聪	劉聰
+>刘聪	KEY.L
 qzr45q 03e清风调
 r3hquk 03e未来等你
 r6d5zm 03e随身听2000
->派克特
+>派克特	PACT
 r02mq0 03eNow you know
 syyr5g 03d长安少年
 syyrst 03d村庄
->王以太 & 艾热AIR	王以太 & 艾熱AIR
+>王以太 & 艾热AIR	Yitai Wang & AIR
 34a14dj 03i周旋
 r5kb24 03d头头是道
 syyuq1 03d别怕变老
->王嘉尔	Jackson Wang
-qim81x 03e王嘉尔
-pnl06q 03d一个人
-uwj7ja 03aFendiman
->艾热AIR	艾熱AIR
+>艾热AIR	AIR
 u6q64n 03a巨人
 u6q64s 03a乌云中
 u6q6ad 03a星球坠落
->華夏民族樂團
+>華夏民族樂團	Hua Xia Min Zu Le Tuan
 qqltfk 62u春江花月夜
 rcgb7d 62p赛马 · 賽馬
 rcgbiu 62p步步高
->银临	銀臨
+>银临	Rachel
 qfg5t3 03a流光记
 m6b1vv 039不老梦
 sraauy 035腐草为萤
->陈奂仁 & 欧阳靖	陳奐仁 & 歐陽靖
+>陈奂仁 & 欧阳靖	Hanjin Tan & MC Jin
 p2ug1z 232买一送一
 p2ug22 232女朋友
 p2ug24 232慢走再见老朋友
@@ -11799,8 +12294,8 @@ p2ug24 232慢走再见老朋友
 34cb2x1 h3iAin't In LA
 34ktrll h3iNicole Kidman
 >ATEEZ
-33yx7k6 n3iBAD
-34s7flo n3iDrip
+33yx7k6 j3iBAD
+34s7flo j3iDrip
 >Anirudh Ravichander
 33yku9w n3iRaga of Revenge
 34wo0sy n3iRoddy Theme
@@ -11813,9 +12308,6 @@ uf4squ 13hSet Me Free
 >B Ray & Young H
 plr7j5 53cĐừng tin her
 t8t9x0 53aĐâu Muốn Sống Lâu
->Berlin Philharmonic Orchestra & Herbert von Karajan
-o0kxr5 62l查拉图斯特拉如是说 · Also Sprach Zarathustra, Op. 30: Prelude
-nts5l0 62c命运交响曲 · Symphony No. 5 in C Minor, Op. 67: I. Allegro con brio
 >Blacka
 34rdvw8 53eTRANH KHUYẾT
 34ofcy5 53dSÀI GÒN CÓ EM
@@ -11825,16 +12317,13 @@ u9sw79 53hCÁCH ĐIỆU
 >Bằng Kiều, Quang Lê & Đan Nguyên
 t2czvl 53aĐắp Mộ Cuộc Tình
 t0kgze 52yXin Gọi Nhau Là Cố Nhân
->CY陈宗泽	CY陳宗澤
+>CY陈宗泽	CY Chan
 34so98b i3i别人的地狱
 satsmx i3e滴滴金
 >Capper & LEGGO
 qnbnm2 03e柑橘乌云Please
 qnbnlq 03d纵容
->Charles Segal
-p8r4tj 63cG 大调小步舞曲 · Minuet in G
-p8r4tm 63c土耳其进行曲 · Rondo Alla Turca
->Creepy Nuts & 菅田 将暉
+>Creepy Nuts & 菅田 将暉	Creepy Nuts & Masaki Suda
 p8lin2 43c日曜日よりの使者
 pe9z5y 43cサントラ
 >Daichi Yamamoto & JJJ
@@ -11859,8 +12348,8 @@ ogslkv 33bPick Up Your Phone
 t5vmkx 53gWALK
 t6jfth 53gKIM PHÚT, KIM GIỜ
 >Hearts2Hearts
-v0ewjj n3iRUDE!
-34kwdwx n3iMoonride
+v0ewjj j3iRUDE!
+34kwdwx j3iMoonride
 >Hoàng Rob
 r2xvxl 538Mưa Bóng Mây
 r2xvxp 538Tiếng Vọng
@@ -11903,16 +12392,13 @@ oe5vmm 13bAll for Us
 >Leellamarz & TOIL
 qvm59v 33eDon′t do That
 rm24vy 33cGONE
->London Philharmonic Orchestra & David Parry
-5lu312 631女武神的骑行 · The Valkyrie: Ride of the Valkyries
-5lu33b 631威风堂堂进行曲 · Pomp and Circumstance, Op. 39: Land of Hope and Glory
 >Low G
 uj4wri 53hNhiều Hơn
 u5dnt5 53cTán Gái 606
 >Lân Nhã & Đức Trí
 sp99ey 53fNếu Như
 sp99f6 53fNgỡ Như
->MC 张天赋 & 洪嘉豪	MC 張天賦 & 洪嘉豪
+>MC 张天赋 & 洪嘉豪	MC Cheung Tinfu & Kaho Hung
 r43yg3 23e二损一
 qgan4n 23d圣诞很忙
 >MONO & EmceeDan
@@ -11948,7 +12434,7 @@ pa3pwn 538Đếm Ngày Xa Em
 >Park Ji Yoon
 p2xep3 33cAccompany
 pknb6d 338고백해
->Park Ji Yoon & 최선
+>Park Ji Yoon & 최선	Park Ji Yoon & Choeseon
 346b9pk 33iAs I Open My Eyes
 34v2lzf 33iOne Thing to Remember
 >Peso Pluma
@@ -11978,9 +12464,6 @@ pin73j 53cBLACKJACK
 >Sam Fender
 tf007m h3gPeople Watching
 q3yovf h3dSeventeen Going Under
->Sarah Brightman
-bu0l3s 62s斯卡布罗集市（莎拉·布莱曼） · Scarborough Fair
-ntu88m 62n告别时刻 · Time To Say Goodbye
 >Silk Sonic, Bruno Mars & Anderson .Paak
 qo9cbu 13dLeave The Door Open
 qo9ch1 13dSmokin Out The Window
@@ -11995,7 +12478,7 @@ uh8z0q h3hLoser
 rd9u6k 23eAlways Gotcha
 >The Weeknd, JENNIE & Lily Rose Depp
 s0hyrn h3fOne Of The Girls
-sg2jym 33fOne Of The Girls
+sg2jym 13fOne Of The Girls
 >Thịnh Suy & Lazii
 34gvvyj 53imục đích là gì
 345m1nk 53hThường
@@ -12020,9 +12503,6 @@ s0jy4d 533Hai Thế Giới
 >YUMDDA, Deepflow, Paloalto, The Quiett & Simon Dominic
 tvvj1w 33bI′MMA DO
 tvvjbt 33bJ2B
->Yiruma
-nru7n8 62v雨的印记 · Kiss the Rain
-nrcznl 62t你的心河 · River Flows In You
 >ZEEBRA
 4zzyzh 42sMR. DYNAMITE
 500ask 42q真っ昼間
@@ -12038,80 +12518,69 @@ qnaxho 33cCredit
 >tlinh & Low G
 t92lqt l3gPHÓNG ZÌN ZÌN
 t92lqg 53gNGÂN
->サカナクション
+>サカナクション	sakanaction
 tp8hmo k3h怪獣
 a01up7 k35夜の踊り子
->中田ヤスタカ
+>中田ヤスタカ	Yasutaka Nakata
 j2jsl2 438NANIMONO
 p4bnra 42zLIAR GAME
->井上陽水 & 奥田民生
+>井上陽水 & 奥田民生	Yosui Inoue & Tamio Okuda
 pf28cr 42pありがとう
 pf28cs 42pアジアの純真
->功夫胖
+>功夫胖	Kungfu-Pen
 v1mrpv 03i烟圈
 r02mpz 03e一代
->功夫胖 & GAI
+>功夫胖 & GAI	Kungfu-Pen & GAI
 v1mrpm 03i山歌王
 v1mrpy 03i玉兰
->叶丽仪 & 叶振棠	葉麗儀 & 葉振棠
+>叶丽仪 & 叶振棠	Frances Yip & Johnny Ip
 c05ouu 22e笑傲江湖
 p70gq1 229愿你待我真的好
->周璇
+>周璇	Zhou Xuan
 bzf0ib 614夜上海
 bzfiz5 614何日君再来 · 何日君再來
->布瑞吉Bridge
+>布瑞吉Bridge	Bridge
 u5czdl 03h祖师爷
 r02mps 03e后浪
->张国荣 & 梅艳芳	張國榮 & 梅豔芳
+>张国荣 & 梅艳芳	Leslie Cheung & Anita Mui
 nv579z 22u芳华绝代
 erl5yw 22c缘份
->张杰	張杰
-i9tqif 038我想
-ixvtgb 038越爱越强
->李克勤 & 容祖儿	李克勤 & 容祖兒
+>李克勤 & 容祖儿	Hacken Lee & Joey Yung
 nwc17n 237世界真细小
 8zhgio 22w刻不容缓
->林夕月
+>林夕月	Lin Xi Yue
 uzlwl9 03i放手还是挽留
 uzlwox 03i是我真的想你了
->林忆莲 & 王杰	林憶蓮 & 王傑
+>林忆莲 & 王杰	Sandy Lam & Dave Wang
 3dca3v 22h温柔的你
 fsfvhy 22g还有
->欧阳靖	歐陽靖
+>欧阳靖	MC Jin
 svmu30 23g自己是谁
 sgwnte 23f过山车
->王嘉尔
-340ugtu 03iAlive
-pjie2l 03c过
->范晓萱 & 100%乐团	范曉萱 & 100%樂團
+>范晓萱 & 100%乐团	Mavis Fan & 100%
 uqnlpf 03h过客
 uvnrgo 031管他什么音乐
->范梓谦 & 米爷	范梓謙 & 米爺
+>范梓谦 & 米爷	Fan Zi Qian & Mi Ye
 uu99xb 23i真心有病
 sou3m1 23g米酒
->董贞	董貞
+>董贞	CC Dong
 jygprk 039繁花
 srczo9 039我们的甜
->阿兰	阿蘭
+>阿兰	alan
 i7l7ou 037千古
 54doqw 031赤壁~大江东去~
->阿兰 AC	阿蘭 AC
+>阿兰 AC	A.lan AC
 344d2p4 03i漫漫长夜
 tdap1h 03g十万八千里
->陈健安	陳健安
+>陈健安	On Chan
 suj71j i3g恋爱脑之死
 o9jhuo i3b在错误的宇宙寻找爱
->马思唯
-s2f2j6 03f说耍的
-s2f2q1 03fBabe
 >(S)TRONG & Rhymastic
 uappf8 53hKho Báu
 >10CM & BIG Naughty
 r8cfns 33eJust 10 centimeters
 >21 Savage & Metro Boomin
 pdglvu 13cRunnin
->2CELLOS
-jnv208 639教父 · Love Theme
 >2NE1 & BIGBANG
 m58pob 331Lollipop
 >2pillz, GDucky & tlinh
@@ -12126,10 +12595,10 @@ l1au3c 139Please Shut Up
 34spisz n3iSUPERSTAR
 >AK-69 & ¥ellow Bucks
 ski5se 43gThe Mountain
->AK-69, 般若 & 青山テルマ
+>AK-69, 般若 & 青山テルマ	AK-69 & Hannya & Aoyama Thelma
 j0i5cm 438On Fire
 >ALLDAY PROJECT
-34ns56n n3iCRASH
+34ns56n j3iCRASH
 >AMEE & Hoàng Dũng
 sz60el 53ctừ thích thích thành thương thương
 >AMEE & Karik
@@ -12165,7 +12634,7 @@ r9jqyp n3eDil Nu
 >Abel Tesfaye & Anitta
 tdxg79 n3gSão Paulo
 >Abel Tesfaye & Playboi Carti
-ta1emy n3gTimeless
+ta1emy h3gTimeless
 >Aditya Rikhari
 sgynb0 n3fSahiba
 >Adèle Castillon
@@ -12180,8 +12649,6 @@ u03gj7 n3hSUPERESTRELLA
 6dwm4h 12wMy Boo
 >Alka Yagnik & Arijit Singh
 hpouf2 n37Agar Tum Saath Ho
->All'Amore Ensemble
-5qkd25 631匈牙利舞曲第五号 · Hungarian Dance No. 5, Brahms
 >Alok & Alan Walker
 qkq771 13eHeadlights
 >Alyssa Grace
@@ -12192,8 +12659,6 @@ v12ypy 53bAnh Đánh Rơi Người Yêu Này
 s82zb4 53fDa Money Team
 >Andree Right Hand, RHYDER & WOKEUP
 si3xbn 53gDân Chơi Sao Phải Khóc
->André Previn & London Symphony Orchestra
-cpy7u3 624天鹅湖 · Swan Lake, Op. 20, Act 1: No. 9, Finale
 >Anh Trai Vượt Ngàn Chông Gai & Hoàng Dũng
 348bepo 53iNửa Thập Kỷ x Ba Mươi Cái Chớp Mắt
 >Anh Trai Vượt Ngàn Chông Gai & Hoàng Rob
@@ -12258,10 +12723,6 @@ rca8ll n3eApna Bana Le
 ogk2vi n3bGhungroo
 >Arjan Dhillon & Qarn Mallhi
 34rzq4g h3iSaid & Done
->Arpad Jóo & London Symphony Orchestra
-2z2snd 62d波莱罗 · Boléro
->Arthur Rubinstein
-dgy5rm 620爱之梦 · Liebestraum No. 3
 >Ashe
 34jnxj4 h3iStop The Wedding!
 >Atif Aslam & Pritam
@@ -12280,7 +12741,7 @@ nwhsrp 134I Could Be the One
 340yc04 n3iLa pétasse
 >Aya Nakamura & La Rvfleuze
 33vl0qv n3hSexy Nana
->Ayase & R-指定
+>Ayase & R-指定	Ayase & R Shitei
 s0wgsa 43f飛天
 >Ayumu Imazu
 34qtk27 k3i結び
@@ -12344,8 +12805,6 @@ rt6n6k 536Nói Với Em
 tdp6w8 53gMưa thâm lặng giời
 >BigXthaPlug & Ava Max
 34ookya h3iBURN
->Bill Lee & Charmian Carr
-pmxlcx 61t雪绒花 · Edelweiss
 >Billie Eilish & Khalid
 mnakqn 13alovely
 >Binz & Đen
@@ -12364,8 +12823,6 @@ ilqf0h 338No Matter What
 5jcb8q 131Rosyln
 >Bon Jovi & Jennifer Nettles
 nttgrg 12xWho Says You Can't Go Home
->Bonn Classical Philharmonic & Heribert Beissel
-4u7y1s 62z胡桃夹子进行曲 · The Nutcracker, Op. 71: III. March
 >Booba & SDM
 slq5nm n3gDolce Camara
 >Bow Wow featuring Omarion
@@ -12374,15 +12831,11 @@ slq5nm n3gDolce Camara
 cg8lt 12qThe Boy Is Mine
 >Brandy, Tamia, Gladys Knight & Chaka Khan
 5c7j3d 12oMissing You
->Brian Hyland
-nzvet2 61q以吻封缄 · Sealed with a Kiss
 >Bruno Mars, Anderson .Paak & Silk Sonic
 qnizq1 13dLeave the Door Open
->Bruno Walter & Columbia Symphony Orchestra
-5tzefm 61q小夜曲 · Eine Kleine Nachtmusik: I. Allegro
 >Bryan Adams & Tina Turner
 nttuwh 12cIt's Only Love
->By2 & 法老
+>By2 & 法老	By2 & Pharaoh
 usrcwa 03h来电瑶
 >Bích Phương & Phúc Du
 u4wu0x 53ctừ chối nhẹ nhàng thôi
@@ -12412,7 +12865,7 @@ rxlpe3 53fcô ấy của anh ấy
 r5l32y 53eTừng Là Của Nhau
 >Bảo Anh & Đức Trí
 p7l09f 53aAi Khóc Nỗi Đau Này
->Bằng Kiều, Binz, Bùi Công Nam, Duy Khánh 周周, Thanh Duy & Thiên Minh
+>Bằng Kiều, Binz, Bùi Công Nam, Duy Khánh 周周, Thanh Duy & Thiên Minh	Bằng Kiều & Binz & Bùi Công Nam & Duy Khánh Zhou Zhou & Thanh Duy & Thiên Minh
 t463vu 53gDẫu Có Lỗi Lầm
 >C.O.S.A. & Ralph
 s0fb8e 43fDon't like summer
@@ -12454,8 +12907,6 @@ qnbnlc 03c无人区玫瑰
 r22umz 03e礼拜日 Life goes on
 >Cardi B & Bruno Mars
 o141sp 13bPlease Me
->Carmen Monarcha
-jmu7c6 638哈巴涅拉（卡门） · Habanera
 >Charlie Brown Jr.
 6qwez4 n31Só Os Loucos Sabem
 >Charlie Puth & Jung Kook
@@ -12464,8 +12915,6 @@ r0fotj 13eLeft and Right
 34nmi56 n3iBIR HAKEIM
 >Chi Pu & Hứa Kim Tuyền
 r6kwyy 53eSashimi
->Chris Stapleton
-nttxlw h37Tennessee Whiskey
 >Christon Gray
 nqxo5t 33aGray
 >Christopher Jackson, Lin-Manuel Miranda & Original Broadway Cast of "Hamilton"
@@ -12476,31 +12925,23 @@ ntpt7k 138Where You Are
 varknp n3iPUES YA NI PEDO
 >Chế Linh & Khanh Ly
 t35h7l 532Lk Một Cõi Đi Về, Thành Phố Buồn
->Cincinnati Pops Orchestra & Erich Kunzel
-qm4y2w 62f威廉·退尔序曲 · William Tell: Overture
->Claudio Abbado & London Symphony Orchestra
-o0sam3 626卡门序曲 · Carmen: Overture
 >Clean Bandit & Jess Glynne
 geo0g6 136Real Love
 >Cloonee, Prospa & Tristan Henry
 3485ljs h3iGood Girl
 >Cody Johnson
 345e4nh h3iTake Me Back
->Connie Fisher & "The Sound of Music" London Palladium Cast
-nwu9tt 62y哆来咪 · Do-Re-Mi
->Consuelo Velasquez
-5khg2m 62h深深地吻我 · Bésame mucho
 >Coogie & SURAN
 qux7o4 33bInto The Abyss
 >Craig Woolard
 gf2eek 337Woo
->Creepy Nuts (R指定 & DJ松永)
+>Creepy Nuts (R指定 & DJ松永)	Creepy Nuts (R Shitei & Dj Matsunaga)
 b7qwoa 435シラフで酔狂
->Creepy Nuts, Ayase & 幾田りら
+>Creepy Nuts, Ayase & 幾田りら	Creepy Nuts, Ayase & Lilas
 qo8lmt 43eばかまじめ
 >Crosby, Stills & Nash
 f0qf2a 12aSouthern Cross
->Crystal Kay feat. 安室奈美恵
+>Crystal Kay feat. 安室奈美恵	Crystal Kay feat. Amuro Namie
 nw94gt 437REVOLUTION
 >Cynthia Erivo & Ariana Grande
 uf8cpu 13hFor Good
@@ -12514,7 +12955,7 @@ uc55lb 53hYêu Em Dài Lâu
 puw1qz 53aCát bụi
 >DABO, ANARCHY & KREVA
 69be5g 432I Rep
->DAOKO × 中田ヤスタカ
+>DAOKO × 中田ヤスタカ	Daoko Nakata Yasutaka
 nu3uvh 43aぼくらのネットワーク
 >DAYOUNG & Jay Park
 34earzh 33iFLIRTY
@@ -12536,7 +12977,7 @@ s5divd 13fSUPPOSED TO BE LOVED
 qfe1qb 13dU Are My High
 >DOK2 & LEEHI
 v78zwx 33iYou & Me
->DOUBLE & 安室奈美恵
+>DOUBLE & 安室奈美恵	DOUBLE & Namie Amuro
 ndncxq 433BLACK DIAMOND
 >Da LAB & Tóc Tiên
 sxh1n5 53bNước Mắt Em Lau Bằng Tình Yêu Mới
@@ -12552,14 +12993,10 @@ a7frcr 135Lose Yourself to Dance
 pq3yt3 52yBiển mặn
 >Dangrangto
 33xbw1p n3fLove is
->Daniil Trifonov
-ntsy4o 638钟 · Grandes études de Paganini, S. 141: No. 3 in G-Sharp Minor "La campanella"
 >Danilo e Davi
 t3nulb n38Apaga Apaga Apaga
 >Datmaniac, Tuimi & CROW ON HYENAS
 tjzobe 53cComing Home
->Daughters of St. Paul
-g85wxv 62r圣母颂 · Ave Maria
 >Dave & Tems
 uk8w84 h3hRaindance
 >David Gray
@@ -12598,7 +13035,7 @@ u2ud3a h3hNo Broke Boys
 gni5wz 637寂静之声 · The Sound of Silence
 >Dj Son & Cao Minh Tri
 o5epxp 53bMake You Smile
->Doggie, Lil Howcy, 徐真真 & Dough-Boy
+>Doggie, Lil Howcy, 徐真真 & Dough-Boy	Doggie & Lil Howcy & Xu Zhen Zhen & Dough-Boy
 sk9ice 03gRefire再炬
 >Doja Cat & The Weeknd
 q0t1q9 13dYou Right
@@ -12606,14 +13043,10 @@ q0t1q9 13dYou Right
 gtua3f 137Define
 >Dom Dolla, Solomun & Skepta
 34o0il7 13iDANGER DANGER
->Domenico Modugno
-hfyc3w 62o飞翔 · Volare
 >Don Toliver
 uzbxcn h3iE85
 >Don Toliver, 21 Savage & 2 Chainz
 ryl9np 13fGivin' Up
->Doris Day
-36paf3 61k顺其自然 · Que Sera, Sera
 >Double2T & Masew
 upl3xj 53fÀ Lôi
 >Double2T, Hòa Minzy & DuongK
@@ -12648,16 +13081,12 @@ sh62vw 536Đã Từng
 r3vqbq 53eTim Vỡ
 >E-Girls
 huaqc0 434Follow Me
->EBiDAN (恵比寿学園男子部), 超特急, M!LK & 原因は自分にある。
+>EBiDAN (恵比寿学園男子部), 超特急, M!LK & 原因は自分にある。	EBiDAN (Ebisu Gakuen Danshi Bu) & Choutokkyuu & M!LK & Gen'In wa Jibun ni Aru.
 3469vdn k3iYes! 東京
 >Ed Sheeran & Justin Bieber
 o7ydw4 13bI Don't Care
 >Ed Sheeran & Travis Scott
 o7ydwi 13bAntisocial
->Edith PIAF
-c0gt8v 62f玫瑰人生 · La vie en rose
->Edvard Grieg
-91te67 634山魔王的宫殿 · In the Hall of the Mountain King
 >El Rabbanito
 34aw23p n3iDandy Hats
 >Elijah Kelley, John Travolta, Queen Latifah, Nikki Blonsky, Zac Efron, Amanda Bynes & Motion Picture Cast of Hairspray
@@ -12674,20 +13103,10 @@ qa0v3e 53cSinh Ra Đã Là Thứ Đối Lập Nhau
 o1726a 12rBad Guys Always Die
 >Emma Veary
 avuw7 62n阿里郎 · Arirang
->Ennio Morricone
-pssqqe 62u天堂电影院 · Cinema Paradiso
 >Erik & Kai Đinh
 345d4qi 53iVáy Cưới
 >Erik & MIN
 sunntg 53aĐừng Xin Lỗi Nữa
->Erik Satie
-e0pk3z 634裸体歌舞 第一号 · Gymnopedie No.1
->Ernest Bour & SWR Symphony Orchestra
-86mnfj 634第四十交响曲 · Symphony No. 40 in G Minor, K. 550: I. Molto allegro
->Eugene Ormandy & The Philadelphia Orchestra
-4geg9w 62g蓝色多瑙河 · The Blue Danube
->Evgeny Kissin, Herbert von Karajan & Berlin Philharmonic Orchestra
-o0svdm 62h第一钢琴协奏曲 · Piano Concerto No. 1 in B-Flat Minor, Op. 23: 1. Allegro Non Troppo E Molto Maestoso
 >FISHER & Jennifer Lopez
 t0ej04 13gWaiting for Tonight
 >FISHER & Kita Alexander
@@ -12696,14 +13115,10 @@ t0ekl2 13fAtmosphere
 v6u9f2 13iFavour
 >FISHER & bbyclose
 u68k64 13hBlackberries
->Faye 詹雯婷, 黄旭 & 王以太	Faye 詹雯婷, 黃旭 & 王以太
+>Faye 詹雯婷, 黄旭 & 王以太	Faye, BooM & Yitai Wang
 s9mqmj 03f友情岁月
->Felix Mendelssohn
-otn5va 62h婚礼进行曲 · Wedding March
 >Fishy
 t443at l3fvết thương
->Folk Academia
-33ybqyh 63i樱花 · Sakura Sakura
 >Fontaines D.C. & ROSALÍA
 34btymk h3iWhere Is Gone?
 >Fool's Garden
@@ -12728,19 +13143,19 @@ u4m1bf h3hBed on Fire
 t8zfku 33gOcean View
 >G.O.D. & ACHA
 v6l7j6 33iRINGO
->GAI & 布瑞吉Bridge
+>GAI & 布瑞吉Bridge	GAI & Bridge
 v54mo5 039你猜我猜不猜
->GAI, 功夫胖 & 艾福杰尼	GAI, 功夫胖 & 艾福傑尼
+>GAI, 功夫胖 & 艾福杰尼	GAI, Kungfu-Pen & After Journey
 v6r3hl 039虎山行
->GAI, 功夫胖, 盛宇 & 刘聪	GAI, 功夫胖, 盛宇 & 劉聰
+>GAI, 功夫胖, 盛宇 & 刘聪	GAI, Kungfu-Pen, DamnShine & KEY.L
 u5i5kf 03h仁义茶楼
->GAI, 盛宇 & Bridge
+>GAI, 盛宇 & Bridge	GAI, DamnShine & Bridge
 plyl0y 03a长河
->GAI, 艾福杰尼 & 功夫胖	GAI, 艾福傑尼 & 功夫胖
+>GAI, 艾福杰尼 & 功夫胖	GAI, After Journey & Kungfu-Pen
 sfdta2 039虎山行
->GALI & 万妮达	GALI & 万妮達
+>GALI & 万妮达	GALI & Vinida Weng
 rcszpr 03e狂恋
->GALI & 满舒克	GALI & 滿舒克
+>GALI & 满舒克	GALI & Young Jack
 twpcoi 03c稀有潇洒
 >GDucky
 qkao73 53dBreakfast
@@ -12768,12 +13183,8 @@ qy8d7y l3evaicaunoicokhiennguoithaydoi
 or78rf 13bFaith
 >Galantis & Hook N Sling
 ksjfg3 138Love On Me
->Gareth.T & MC 张天赋	Gareth.T & MC 張天賦
+>Gareth.T & MC 张天赋	Gareth.T & MC Cheung Tinfu
 v1k6or 23i金童子
->Garth Smith
-p4yit4 63c阿拉伯风格曲 · Arabesque No. 1
->Gheorghe Zamfir & James Last
-o0mfnq 62j孤独的牧羊人 · The Lonely Shepherd
 >Giao Linh & Hoang Nhung
 t5dey1 53cĐêm Buồn Phố Thị
 >Glenn Medeiros
@@ -12826,8 +13237,6 @@ nw91rj 137Starving
 34tkzez n3iAlfaaz
 >Hariharan
 l3fbzz n2kShree Hanuman Chalisa
->Henry Mancini
-4xo7ge 62n月亮河 · Moon River
 >Higher Brothers
 v3gkv4 03i人先出来
 >Hngle
@@ -12876,7 +13285,7 @@ lhwg0i 139The Other Side
 tfqipv 53gQUA TỪNG KHUNG HÌNH
 >Hye Young
 qibfc3 32bWhat a Friend We Have in Jesus
->Hye Young, Sun Hee, 윤정 & 현수
+>Hye Young, Sun Hee, 윤정 & 현수	Hye Young & Sun Hee & Yunjeong & Hyeonsu
 qibfcm 32bThe First Noel
 >HyeYoung Choi
 qtdq55 333첫눈을 기다리며
@@ -12888,8 +13297,6 @@ qiib24 52zCơn Mưa Tình Yêu
 sh9m2q 53fXin Lỗi
 >Hà Trần & Trần Tiến
 t4wvh0 52yQuê Nhà
->Hélène Grimaud & Nitin Sawhney
-oi9kdl 63b格诺西安舞曲 · Gnossienne No. 1
 >Hòa Minzy & Nguyen Van Chung
 ubb7mr 53hNỗi Đau Giữa Hòa Bình
 >Hòa Minzy & RHYDER
@@ -12919,7 +13326,7 @@ qmjcmh 53eMột Ngày Tôi Quên Hết
 >ILLENIUM & Teddy Swims
 r0ozcj 13eAll That Really Matters
 >ILLIT & HANA
-34ccg4u n3iI Got Your Back
+34ccg4u j3iI Got Your Back
 >IU & Kim Yuna
 7f2em9 333Ice Flower
 >Idina Menzel & Evan Rachel Wood
@@ -12928,10 +13335,6 @@ olredf 13bShow Yourself
 vbrswp n3iBAD TIMES
 >Imagine Dragons & JID
 qbmdyt 13dEnemy
->Ingrid Michaelson
-nqa8s5 63a友谊地久天长 · Auld Lang Syne
->Irish Music Duet
-8hvta1 634丹尼男孩 · Danny Boy
 >J Balvin & Bad Bunny
 obacjh n3bLA CANCIÓN
 >J Balvin, Dua Lipa, Bad Bunny & Tainy
@@ -12942,7 +13345,7 @@ px7azr 13dm y . l i f e
 rxt4t5 33cWhen We Disco
 >J.Y. Park, Stray Kids, ITZY & NMIXX
 smvypz 33gLike Magic
->JACE 陈凯咏 & Novel Fergus	JACE 陳凱詠 & Novel Fergus
+>JACE 陈凯咏 & Novel Fergus	JACE & Novel Fergus
 tyy0qm 23h西湖 Xihu
 >JADE
 t0ff0u h3gAngel Of My Dreams
@@ -12960,8 +13363,6 @@ s0hl9m 43fF&F
 g29iru 137Where Are Ü Now
 >James Arthur & Anne-Marie
 nsy4hi 13aRewrite the Stars
->James Malikey
-tdhx42 63g天使爱美丽 · Comptine d’un autre été
 >James Newton Howard & Hans Zimmer
 4peh91 130A Dark Knight
 >Jamie Miller
@@ -12990,10 +13391,6 @@ iha5lh 138Everything Changes
 v8n74m 33bAlguien Me Gusta
 >Jimmy Guzman
 34412mw n3iGramos
->Joe Hisaishi
-osabs2 62u菊次郎的夏天 · Summer
->Johann Debussy
-rge3uz 63d月光 · Clair De Lune
 >John Denver & Emmylou Harris
 88cmvh 12bWild Montana Skies
 >John Legend & Clipse
@@ -13016,16 +13413,10 @@ u48sfm 13hEdge of Desire
 twpam3 03a想把你留在这里
 >Jordan Sandhu, Sultaan, Kaptaan & Avvy Sra
 349nado n3iGod’s Favorite
->Jordin Sparks & Chris Brown
-4fqwux 12zNo Air
 >Josas
 34k2fp7 n3iDeliciosa
->Joseito Fernandez
-kc6v86 62r关塔那摩姑娘 · Guantanamera
 >João Gustavo e Murilo & Grelo
 34d6pn0 n3iPostinho de Gasolina
->Julie Andrews, Charmian Carr, Heather Menzies, Nicholas Hammond, Duane Chase, Angela Cartwright, Debbie Turner & Kym Karath
-pmxwx3 61t孤独的牧羊人（音乐之声） · The Lonely Goatherd
 >Jun Phạm, Trương Thế Vinh, Kiên Ứng, Hà Lê, BB Trần & HuyR
 t4640v 53gTình Yêu Ngủ Quên
 >Jung Kook & BTS
@@ -13057,7 +13448,7 @@ qo0lv5 53eChân Mây
 >K-ICM & Trung Quân
 qsd0bs 53eChơi Vơi
 >K/DA, League of Legends Music, i-dle & Mimi Webb
-34oegh6 n3iFIRESTARTER
+34oegh6 j3iFIRESTARTER
 >KAROL G & Tiësto
 slym7y 73gCONTIGO
 >KAROL G, Judeline & rusowsky
@@ -13100,10 +13491,10 @@ ufjm93 53dChưa Từng Vì Nhau
 34re0ky 53eKHẮC CỐT GHI TÂM
 >Kaskade & deadmau5
 u4qxm5 130I Remember
->KennyDoes, ふぁんく, KZ, KBD, テークエム, KOPERU, peko & R-指定
+>KennyDoes, ふぁんく, KZ, KBD, テークエム, KOPERU, peko & R-指定	KennyDoes, Funk, KZ, KBD, Take-M, KOPERU, Peko & R Shitei
 ohuwqo 43bトラボルタカスタム
 >Keshi
-34ty5at n3iMISS ME
+34ty5at h3iMISS ME
 >Khalid & Disclosure
 oqxokn 13cKnow Your Worth
 >Khanh Ly & Vũ Thành An
@@ -13118,7 +13509,7 @@ nvjck6 33aBeluga
 s5wuzi 33fCRAZY OUT THERE
 >Kid Milli, Jvcki Wai & Swings
 m50hkl 33aHyperreal
->Kim Sung Hyun, Danny Koo, Yoon Hyun Sang & 유빈
+>Kim Sung Hyun, Danny Koo, Yoon Hyun Sang & 유빈	Kim Sung Hyun & Danny Koo & Yoon Hyun Sang & Yubin
 ra3ggv 33dIf this is the last time
 >Kimiko Glenn, Jessie Mueller, Keala Settle & Waitress Original Broadway Cast Ensemble
 iha5k7 138When He Sees Me
@@ -13136,8 +13527,6 @@ hgxz4k h36No Flockin
 pa047y 43cT.K.N.Y.
 >Krish Rao
 34raqca n3iWake Up
->Kristen Bell & Idina Menzel
-ntpg3u 135For the First Time in Forever
 >Kristen Bell & Santino Fontana
 ntpg3w 135Love Is an Open Door
 >Kristen Bell, Idina Menzel, Josh Gad, Jonathan Groff & Cast of Frozen 2
@@ -13160,26 +13549,24 @@ mfo1zn 13aRemind Me to Forget
 p0xnla 13cLose Somebody
 >Kygo & Whitney Houston
 ob5yds 13bHigher Love
->Kyu Sakamoto
-bnkul5 62s上を向いて歩こう · Sukiyaki
 >L2B
 34rl84q n3iCYBERTESLA
 >LACAZETTE
 34v53he n3iARL
->LBI利比
+>LBI利比	LBI
 tm2tii g3h跳楼机
->LBI利比 & Tyson Yoshi
+>LBI利比 & Tyson Yoshi	LBI & Tyson Yoshi
 u3iylw 03hJumping Machine跳楼机
 >LEX & LANA
 sr53i3 43g明るい部屋
 >LEX x OZworld
 pihf81 43cNEVER LOSE
->LMF & 郑秀文	LMF & 鄭秀文
+>LMF & 郑秀文	LMF & Sammi Cheng
 3bzvvb 22s爱是…
 >Lady Gaga & Ariana Grande
 otmmaw 13cRain On Me
 >Lady Gaga & BLACKPINK
-otmmba 33cSour Candy
+otmmba 13cSour Candy
 >Lam Phương
 ofbdmq 52oMưa Lệ
 >Le Crime & TK
@@ -13194,12 +13581,8 @@ req0p7 33eWE
 5meb8u 331Carousel
 >Legião Urbana
 bst3ju n2eTempo Perdido
->Leonard Bernstein & Columbia Symphony Orchestra
-9tyhcn 61m蓝色狂想曲 · Rhapsody in Blue
 >Leslie Odom, Jr. & Lin-Manuel Miranda
 gydv08 137Dear Theodosia
->Leslie Odom, Jr., Anthony Ramos, Daveed Diggs, Okieriete Onaodowan, Lin-Manuel Miranda, Phillipa Soo, Christopher Jackson & Original Broadway Cast of "Hamilton"
-gyduy3 137Alexander Hamilton
 >LiSA & Uru
 pfbyki 43c再会
 >Lil Baby & Lil Durk
@@ -13230,12 +13613,6 @@ mev2fp 13aEveryday
 lmxsbl 139Broken People
 >Lona & Ricky Star
 qp2m6w 53eThích hay là yêu còn chưa biết
->London Philharmonic Orchestra & Christian Rainer
-55b29i 62s沉思曲 · Meditation from "Thais"
->London Philharmonic Orchestra, David Parry, London Philharmonic Choir & The London Chorus
-5lu321 631命运女神 · Carmina Burana: O Fortuna
->London Symphony Orchestra
-4c2830 62z花之圆舞曲 · Waltz of the Flowers
 >Los Dareyes De La Sierra
 u27r91 n3hFrecuencia
 >Lost Frequencies & Calum Scott
@@ -13252,10 +13629,6 @@ u5ggr1 53dAn Thần
 u5ggsa 53dDáng Xinh
 >Low G, GDucky, Gừng, RPT Orijinn & RPT T.C
 sgy5p8 53cLane Nào Bá Nhất
->Luciano Pavarotti
-ioqi6z 62t我的太阳 · O Sole Mio
->Ludovico Einaudi
-sye13r 62w白云 · Nuvole Bianche
 >Luis R Conriquez
 svdrca n3gMartes 13
 >LyLy & Karik
@@ -13270,7 +13643,7 @@ sp99ew 53fNhư Chưa Bắt Đầu
 u8pjmb 53hĐỪNG VỀ TRỄ
 >Lăng LD & Ricky Star
 tz7wih 53hLẤY CHỒNG ĐÀI LOAN
->MACCHO (from OZROSAURUS), NORIKIYO, 般若 & DABO
+>MACCHO (from OZROSAURUS), NORIKIYO, 般若 & DABO	MACCHO (from OZROSAURUS), NORIKIYO, Hannya & DABO
 7u9jp3 433Beats & Rhyme
 >MAKSIM
 kg27rx 62v克罗地亚狂想曲 · Croatian Rhapsody
@@ -13284,9 +13657,9 @@ tjjmjs 53cHẹn Gặp Em Dưới Ánh Trăng
 rv9b0j 33fHYBRID
 >MAZZEL
 34n1nsk n3iTouch
->MC HOTDOG, Gali & 黑豹乐队	MC HOTDOG, Gali & 黑豹樂隊
+>MC HOTDOG, Gali & 黑豹乐队	MC HotDog, Gali & Black Panther
 r47i4z 03e够了够了
->MC HOTDOG, 张震岳, 功夫胖 & 派克特	MC HOTDOG, 張震嶽, 功夫胖 & 派克特
+>MC HOTDOG, 张震岳, 功夫胖 & 派克特	MC HotDog, A-Yue Chang, Kungfu-Pen & PACT
 o8qowf 03b再见Hip-Hop
 >MC Jvila, Kayblack, Veigh & Vulgo FK
 34iy2gq n3iPuxa o Lança
@@ -13296,11 +13669,11 @@ o8qowf 03b再见Hip-Hop
 34rg3i5 n3iGeme Baixo
 >MC Leozinho Zs, MC Murilo MT, Mc DR, DJ Jhow Beats, MC RN DO CAPÃO & MC Pelourinho
 345ymb0 n3iTá Pedindo Toma
->MC 张天赋 & 姚焯菲	MC 張天賦 & 姚焯菲
+>MC 张天赋 & 姚焯菲	MC Cheung Tinfu & Chantel Yiu
 t0ccfd 23g谁能避开恋爱这事情
->MC 张天赋 & 蓝仔头	MC 張天賦 & 藍仔頭
+>MC 张天赋 & 蓝仔头	MC Cheung Tinfu & Lan Zai Tou
 qfhrkp 23d圣诞很忙
->MC 张天赋 & 陈蕾	MC 張天賦 & 陳蕾
+>MC 张天赋 & 陈蕾	MC Cheung Tinfu & Panther Chan
 sg4mmt i3f永久损毁
 >MIN, Dangrangto & antransax
 uiy1ep l3hchẳng phải tình đầu sao đau đến thế
@@ -13310,7 +13683,7 @@ qjb8hf 33cVVS
 bx03zo 434Strong
 >MK & Dom Dolla
 rnehel 13fRhyme Dust
->MOMO家族
+>MOMO家族	MOMO Jia Zu
 tgpnrd 63c茉莉花
 >MONO & 2pillz
 t68d0z 53gĐi Tìm Tình Yêu
@@ -13338,18 +13711,16 @@ tbgjmo 531LK Chiều Mưa Biên Giới & Mấy Dặm Sơn Khê
 oi53gm 13bThe Bones
 >Mark Ronson & RAYE
 u0s8mg 13hSuzanne
->Mark Ronson featuring Amy Winehouse
-4a9knw 12zValerie
 >Maroon 5 & LISA
-txuun5 33hPriceless
+txuun5 13hPriceless
 >Maroon 5 & Megan Thee Stallion
 pzfr2s 13dBeautiful Mistakes
 >Marshmello & Kane Brown
-su2vbt 73gMiles On It
+su2vbt 13gMiles On It
 >Marshmello & Khalid
-qwvul1 73eNumb
+qwvul1 13eNumb
 >Marshmello & Thomas Rhett
-v91vl1 73iWhere We Go
+v91vl1 13iWhere We Go
 >Martin Garrix & Bebe Rexha
 itblqq 138In the Name of Love
 >Martin Garrix & Dua Lipa
@@ -13390,10 +13761,6 @@ qzjgia 53eQuỳnh Hương
 e2hemv 12zLove Never Felt So Good
 >Michael Jackson & Mark Ronson
 npygth 13aMichael Jackson x Mark Ronson: Diamonds are Invincible
->Michael Levy
-q71l9s 62o让我们欢乐 · Hava Nagila
->Michal Cohen
-udy0dk 63h孔雀舞曲 · PAVANE Fauré
 >Migos, KAROL G, Snoop Dogg & Rock Mafia
 ogiqar 13bMy Family
 >Migos, Nicki Minaj & Cardi B
@@ -13426,8 +13793,6 @@ tatjgr 138There Will Be Time
 ukdq84 13iHere
 >Mumford & Sons & Hozier
 ukdq86 13hRubber Band Man
->Munich Symphony Orchestra
-5p9w2q 631欢乐颂 · Ode to Joy
 >Mạnh Quỳnh & Ha Thanh Xuan
 t0khp3 539Đẹp Lòng Người Yêu
 >Mạnh Quỳnh & Trường Vũ
@@ -13444,8 +13809,6 @@ mhuh0l 33aBuru Star
 3l726g 12rHate Me Now
 >Natanael Cano, Tito Double P, Victor Mendivil & Ovi
 34pgep4 n3iOLIVIA LA FLAKA
->National Philharmonic Baroque Ensemble
-19540u 62hG 弦上的咏叹调 · Air On The G String
 >Navaan Sandhu
 uf52qa n3hDeewane
 >Navaan Sandhu, Dhanda Nyoliwala, RXTRO & Sanya Dandona
@@ -13454,8 +13817,6 @@ uf52qa n3hDeewane
 uo3new n3hKhat
 >Ne-Yo featuring Jay-Z
 ntsfry 12zCrazy
->Neapolitan Mandolins
-gknonh 62m缆车 · Funiculì funiculà
 >Negav, Hải Đăng Doo, Gin Tuấn Kiệt, Ali Hoàng Dương, NICKY, Vũ Thịnh, Công Dương, isaac, HIEUTHUHAI, Đức Phúc, Erik, Quân A.P, Quang Hùng MasterD, Lou Hoàng, Pháp Kiều & WEAN
 sz5orr 53gI.C.O.N
 >Neil Young & Crazy Horse
@@ -13494,8 +13855,6 @@ ntv33k 139Bom Bidi Bom
 nwvpll 13aFamilia
 >Nicki Minaj & Ice Spice
 rxq9ba 132Barbie World
->Nikolai Rimsky-Korsakov
-6ilccq 62z野蜂飞舞 · Flight of the Bumblebee
 >Ninho & La Rvfleuze
 34r5x7h n3iBracelet
 >Ninho & Niska
@@ -13560,8 +13919,6 @@ nwhs3k 135If I Lose Myself
 ntpwgt 138We Know The Way
 >Orange & Hoàng Dũng
 34lgon3 53iCỨ THẾ
->Orquestra Symphonetta del Mexico
-b02uos 635蟑螂之歌 · La Cucaracha
 >Oscar Maydon & Fuerza Regida
 t9ir76 n3gTu Boda
 >Oscar Maydon & Peso Pluma
@@ -13572,22 +13929,18 @@ bxftd3 135Shine Your Way
 34oxs1u 13hGREEDY
 >PEDRO SAMPAIO, MC Meno K & Melody
 urkye8 n3hJETSKI
->PIZZALI & 高尔宣	PIZZALI & 高爾宣
+>PIZZALI & 高尔宣	PIZZALI & Osn
 tc0nd3 03g狠操俱乐部
 >PLAVE
-34ra4ua n3iStar Trace
+34ra4ua j3iStar Trace
 >PLK
 v30pua n3iPocahontas
->Pachelbel String Quartet
-8nbbz8 634卡农 · Pachelbel Canon in D
 >Panda & MJ Records
 uen2bv n3hEu Te Seguro
 >Parmish Verma, Kiran Bajwa & Starboy X
 348vz74 n3iBrabus
 >Pashanim
 34b141g n3iAugenblick
->Paul Kenyon
-68f7rl 632C 大调前奏曲 · Prelude In C
 >Peggy Gou & Lenny Kravitz
 saltu5 13fI Believe In Love Again
 >Peso Pluma & Blessd
@@ -13632,8 +13985,6 @@ u4o20c 53hHỀ
 f0ckap 636春之圆舞曲 · Spring Waltz
 >Pimmie, PARTYNEXTDOOR & Drake
 34oxrod 13hPIMMIE'S DILEMMA
->Pio Palumbo
-s5ik4k 63f夜曲 · Nocturne Op. 9 No. 2
 >Pitbull & Bon Jovi
 td3qlw 13gNow Or Never
 >Pjpo, Jombie & Lăng LD
@@ -13650,8 +14001,6 @@ r1g128 n3eKesariya
 hpldma n35Kabira
 >Prospa, Cloonee & Sybil
 v64bjj h3iFree Your Mind
->Pyotr Ilyich Tchaikovsky
-otn5vj 62h糖梅仙子之舞 · Dance of the Sugar Plum Fairy
 >Quang Hùng MasterD & Hino
 un3sic 53hMưa Đá
 >Quang Hùng MasterD & Tăng Duy Tân
@@ -13672,11 +14021,11 @@ qeq6zv 53dChân Tình
 34vmnfa l3i3 Phải 6 Đừng
 >Quốc Thiên
 346jitd l3iKẻ Say Tình 2
->R-指定
+>R-指定	R Shitei
 dxk04x 436R.I.P.
 >R2
 343nylm n3iSO MAWA
->RADWIMPS feat. 菅田将暉
+>RADWIMPS feat. 菅田将暉	RADWIMPS feat. Sugata Susumu Akira
 q3f4w3 43dうたかた歌
 >RAYE
 uxzuzq h3hWHERE IS MY HUSBAND!
@@ -13704,8 +14053,6 @@ uxtzp5 53cChim Sẻ Và Dâu Tây
 td2bwn n3gQué Pasaría...
 >Rauw Alejandro & Romeo Santos
 td2c8t n3gKhé?
->Ravyn Lenae
-su8t57 n3gLove Me Not
 >Reneé Rapp & Megan Thee Stallion
 sgxbum 13fNot My Fault
 >Reol & nqrse
@@ -13732,12 +14079,8 @@ t3dp7l 53dTình Bạn Diệu Kỳ
 u1lskp 53hCon thú ra
 >Rihanna and Kanye West and Paul McCartney
 nwf10m 137FourFiveSeconds
->Ritchie Valens
-1yc78j 61m拉邦巴 · La Bamba
 >RnBoi & Nono La Grinta
 uteavz n3iAVEC MOI
->Robin Alciatore
-8djl7 62u月光奏鸣曲 · Moonlight Sonata
 >Robin Schulz & Watermät
 34dycpb 13iTake It Slow
 >Robin Thicke featuring Pharrell Williams
@@ -13765,10 +14108,10 @@ n0da8a l39Vài Lần Đón Đưa
 >SOOBIN, 16 Typh, Hà Lê, Hà Trần & Lil Wuyn
 tgk2bi 53gTình Cờ
 >SOYEON
-34jdajb n3iI’m gonna TOESA
+34jdajb j3iI’m gonna TOESA
 >STELLA LEFTY
 v5xaqd h3iBoston
->STUTS & 大貫妙子
+>STUTS & 大貫妙子	STUTS & Taeko Onuki
 v7q0bp 43iおはよう
 >SUNI Hạ Linh, Dế Choắt (DC) & Hoàng Dũng
 33xb35j 53dNói Lời Hiển Nhiên
@@ -13794,10 +14137,6 @@ u44lok h3hRein Me In
 ox7h6s 13cI'm Ready
 >Sam Smith & Normani
 nxpete 13bDancing With A Stranger
->Samovar Russian Folk Music Ensemble
-9t5a10 62r喀秋莎 · Katyusha
->Scott Joplin
-4fnx8c 62k演艺人 · The Entertainer
 >Sean Kingston & Justin Bieber
 5ybbz6 132Eenie Meenie
 >Season 25
@@ -13806,8 +14145,6 @@ nxpete 13bDancing With A Stranger
 nwcjl5 139Wolves
 >Selena Gomez & Rauw Alejandro
 pncoq1 13dBaila Conmigo
->Sergio Mendes
-nvlj1p 62h无与伦比 · Mas Que Nada
 >Shakira & Beyoncé
 4btagi 12yBeautiful Liar
 >Shakira & Burna Boy
@@ -13828,7 +14165,7 @@ v6tju1 n3iJaiye Sajana
 phi9uq 13cMonster
 >Shawn Mendes & Tainy
 q5k7db 13dSummer Of Love
->ShiGGa Shay & 瘦子E.SO
+>ShiGGa Shay & 瘦子E.SO	SHIGGA SHAY & E.SO
 st5cgi 03gBO BEH ZAO 没马跑
 >Shiki & Obito
 34rxo2k 53g1000 Ánh Mắt
@@ -13864,8 +14201,6 @@ nq7kxv 139Electricity
 qmutk0 33dAt Night
 >Simon Dominic, GRAY & ONE
 qqh40k 338Comfortable
->Sir Adrian Boult & London Symphony Orchestra
-bj7sba 61i绿袖子 · Fantasia on Greensleeves
 >Siri Xander & Arra Aria Khayal
 34d5q88 n3iPesamale
 >SixTONES
@@ -13875,7 +14210,7 @@ bj7sba 61i绿袖子 · Fantasia on Greensleeves
 >Skrillex & Damian "Jr. Gong" Marley
 96juir 134Make It Bun Dem
 >Slayyyter
-34cr7tg n3ibrand new chanel$
+34cr7tg h3ibrand new chanel$
 >Snoop Dogg & Tha Eastsidaz
 49qsr7 12rG'd Up
 >Snoop Dogg & The Pussycat Dolls
@@ -13894,12 +14229,6 @@ t02ihm 53gNO FAR, NO STAR
 347b8a6 53iSánh Vibe
 >SpaceSpeakers, Rhymastic, Lil Wuyn, Kimmese, LIL KIM LOẠI, Kriss Ngo, Duy Sơn & KA
 347b8aa 53iChỉ Cần Em Muốn
->Stan Getz & João Gilberto
-nj0gre 61s伊帕内玛女孩 · The Girl from Ipanema
->Steven Mead
-4a3vli 62i今夜无人入睡 · Nessun Dorma
->Strauss Festival Orchestra
-qqbm6 62t拉德茨基进行曲 · Radetzky March
 >Summer Cem & BILLA JOE
 v18446 n3iKILLY MANJARO
 >Summer Cem & Shirin David
@@ -13918,7 +14247,7 @@ qjb85b 33cWant It
 33z7tfa 53iCome My Way
 >TERRY THE AKI-06 & Red Eye
 og18b6 43b裏庭独走最前線2019
->THE9-喻言
+>THE9-喻言	THE9-YUYAN
 pph6v3 03d蔷薇之巅
 >TUIDE
 34e17lz n3iSUN KISS
@@ -13931,7 +14260,7 @@ s9m1g7 n3fMOJABI GHOST
 >Tate McRae & Ali Gatie
 pdfpo9 13clie to me
 >Tears for Fears
-nttmtn n2dEverybody Wants to Rule the World
+nttmtn h2dEverybody Wants to Rule the World
 >Tech N9ne, Joey Cool, King Iso & Dwayne Johnson
 qa3ohx 13dFace Off
 >Teddy Swims & GIVĒON
@@ -13956,8 +14285,6 @@ o0zel6 130Can I Have This Dance
 ompybq 13bTakeaway
 >The Chainsmokers & XYLØ
 jd05k8 138Setting Fires
->The Choir & Orchestra of Pro Christe
-1c4wkf 61j哈利路亚 · Hallelujah Chorus
 >The Citizens of Halloween
 ntqedf h2lThis Is Halloween
 >The Daydream
@@ -13968,22 +14295,12 @@ tgk35f 53gKhế Ước
 bz59w8 h2yNaive
 >The Masked Singer & MAD LONG
 34w3ti9 n3iHOA VÀ VÁY
->The Neapolitan Mandolins
-59v6wi 622桑塔露琪亚 · Santa Lucia
->The Neighbourhood
-92nm9d h34Sweater Weather
 >The Quiett, Sik-K, Beenzino & CHANGMO
 qnyymm 33bThe Fearless Ones
 >The Quiett, WOOGIE, Simon Dominic, Nucksal, Jay Park, Loco, pH-1, CHANGMO, YUMDDA & Way Ched
 qy3hny 33dMentors
 >The Rish & Jubin Nautiyal
 u6787l n3hBarbaad
->The Royal Chorus Opera
-5ru8wy 631婚礼合唱 · The Bridal Chorus
->The Russian Folk Ensemble
-o8u91a 62s卡林卡 · Kalinka
->The Seekers
-bi2djm 61v丛林流浪 · Waltzing Matilda
 >The Weeknd & Gesaffelstein
 mjoh42 13aI Was Never There
 >The Weeknd & Lana Del Rey
@@ -14018,15 +14335,13 @@ ny5x7o 53aEm Không Thể
 u258gj 53hAAA
 >Timal
 343gufm n3iSicario
->Timeless Music & Timeless Classical Music
-sefcjf 63f致爱丽丝 · Für Elise
 >Tito Double P
 t4p6hg n3gEL LOKERON
 >Tito Double P & Chino Pacas
 t4p6vx n3gESCÁPATE
 >Tito Double P & Peso Pluma
 t6glii n3gDOS DÍAS
->Tizzy T & 万妮达	Tizzy T & 万妮達
+>Tizzy T & 万妮达	Tizzy T & Vinida Weng
 sg96r8 03f冷战
 >Tiên Tiên	Tien Tien & JustaTee
 t0mvje 53cCần Gì Hơn
@@ -14044,8 +14359,6 @@ p069si 137Split
 rwtw9p 13fOn My Soul
 >Tohji & BANVOX
 qu0gy4 43eSuper Ocean Man
->Tom Odell
-o4z14v n34Another Love
 >Tori Kelly & Pharrell Williams
 qca2v9 13dI Say A Little Prayer
 >Toryondacloud, 90sGodFather & Youngqueenz
@@ -14058,8 +14371,6 @@ n1g2s1 53aKrazy
 nxdm1y 53aDusted
 >Touliver, Rhymastic & Trà My Idol
 p85rdf 539September Flower
->Trio Huasteco, El
-5qq9k2 62z可爱的天空 · Cielito lindo
 >Trippie Redd & PARTYNEXTDOOR
 sb1kcj 13cExcitement
 >Trung Quân Idol
@@ -14106,7 +14417,7 @@ rinl5c n3fKomet
 sp99f0 53fCó Nhau Trọn Đời
 >VSTRA & Tyronee
 urvru7 n3hAi Ngoài Anh
->VaVa毛衍七
+>VaVa毛衍七	VaVaYanqi Mao
 rmmiay 03f只能
 >Vacra & La Rvfleuze
 34md9d5 n3iFille à Papa
@@ -14136,8 +14447,6 @@ u749p8 n3hMe Paseo
 34rlaja n3iMira Como Vengo
 >Victor Mendivil, Omar Camacho & $HUPE
 34rlade n3iAfr1n
->Vienna Walzer Orchestra, Sandro Cuturello & Ilija Marinkovic
-5voj46 630查尔达什 · Czardas
 >Vishal & Shekhar, KK & Shilpa Rao
 b4zwen n30Khuda Jaane
 >Vishal Mishra
@@ -14214,8 +14523,6 @@ tbnfuk 53aMột Ngày Khác
 t33yct 5372 5
 >Young Thug
 i3z1s1 h38Digits
->Yuko Nakamichi
-5adwzu 631土耳其进行曲（贝多芬） · Turkish March
 >ZICO & MINO
 pyou8b 337Okey Dokey
 >Zac Efron & Vanessa Hudgens
@@ -14230,10 +14537,8 @@ jv2udn 139Never Forget You
 umswr6 13hMidnight Sun
 >Zed
 34vd1h2 n3iWetin Day
->Zedd, アレッシア・カーラ & 中田ヤスタカ
+>Zedd, アレッシア・カーラ & 中田ヤスタカ	Zedd & Ares Shia/Kaara & Yasutaka Nakata
 ntqhl4 439ステイ
->Ziv Zaifman, Hugh Jackman & Michelle Williams
-lhwg09 139A Million Dreams
 >benny blanco, BTS & Snoop Dogg
 r1pnjd 13eBad Decisions
 >benny blanco, Halsey & Khalid
@@ -14248,7 +14553,7 @@ o1iaqi 13bI Can't Get Enough
 uflma9 n3hmelodrama
 >e-girls
 huaqc7 435CANDY SMILE
->icyball 冰球乐团	icyball 冰球樂團
+>icyball 冰球乐团	icyball
 uqblae g3h不在乎
 >isaac, HURRYKNG, Negav, Gin Tuấn Kiệt & Vũ Thảo My
 t4aeu1 53gNGÂN NGA
@@ -14262,7 +14567,7 @@ q0728a 33dHEAT
 qjb8l9 33cFreak
 >m-flo loves BoA
 j4h4dd 42wthe Love Bug
->m-flo loves Diggy MO' & しのだりょうすけ
+>m-flo loves Diggy MO' & しのだりょうすけ	m-flo loves Diggy MO' & Shinoda Ryousuke
 uz3qoj 43iGateWay
 >m-flo loves Maya
 t2j800 43iHyperNova
@@ -14272,13 +14577,13 @@ ue7b8x 43iARIGATTO
 1b3brx 42wlet go
 >m-flo loves ZICO, eill
 u0qt3n 43iEKO EKO
->m-flo loves melody.&山本領平
+>m-flo loves melody.&山本領平	m-flo loves melody. & Yamamoto Ryou Taira
 j4h4d2 42vmiss you
->m-flo loves 加藤ミリヤ
+>m-flo loves 加藤ミリヤ	M-flo Loves Katou Miriya
 1b3c9q 435ONE DAY
->m-flo loves 安室奈美恵
+>m-flo loves 安室奈美恵	M-flo Loves Amuro Namie
 44unv6 42zLuvotomy
->m-flo loves 日之内エミ & Ryohei
+>m-flo loves 日之内エミ & Ryohei	M-flo Loves Hi no Uchi Emi & Ryohei
 44uo6s 42ySummer Time Love
 >makko & The Chainsmokers
 34ghz78 n3iInundauswendig
@@ -14290,11 +14595,11 @@ uuaeju 33eRose
 34ums7c i3i渡我
 >nokdu, Yoon Hyun Sang, Kim Sung Hyun & Linzy
 ra3tva 33dzombie
->nokdu, Yoon Hyun Sang, 김솔다니엘 & Danny Koo
+>nokdu, Yoon Hyun Sang, 김솔다니엘 & Danny Koo	nokdu & Yoon Hyun Sang & Gimsoldaniel & Danny Koo
 ra3nqg 33dNo Surprises
 >pH-1, Kid Milli & Loopy
 q50fww 33aGood Day
->sica & 周国贤	sica & 周國賢
+>sica & 周国贤	sica & Endy Chow
 sjalpp 23g再见有时
 >tlinh & RPT MCK
 phc5av 53cEm Là Châu Báu
@@ -14302,7 +14607,7 @@ phc5av 53cEm Là Châu Báu
 u3e7tj 53fghệ iu dấu của em ơi
 >trf
 iqsq13 42lEZ DO DANCE
->wowaka(現実逃避P)
+>wowaka(現実逃避P)	Wowaka (Genjitsu Touhi P)
 gog9q2 432ローリンガール
 >Ái Vân, Bằng Kiều, Hà Trần, Hồng Nhung, Cẩm Vân, Khắc Triệu & NS Records
 r2n385 53aHoa Cỏ Mùa Xuân
@@ -14320,417 +14625,409 @@ soa4dw 53fMashup Giã Từ
 rmhrep 53fEm Đồng Ý
 >Đức Phúc, Erik, Phạm Anh Duy & Tage
 t1bjt6 53gTHI SĨ
->Сергей Дижур
-c80hhs 632D 小调托卡塔与赋格 · Toccata and Fugue in D Minor, BWV 565
->ちゃんみな & SKY-HI
+>ちゃんみな & SKY-HI	Chanmina & SKY-HI
 pgxw8l 43cHoly Moly Holy Night
->アイナ・ジ・エンド
+>アイナ・ジ・エンド	Aina The End
 u488ab k3h革命道中
->アリス&帽子屋[碓氷真澄、茅ヶ崎至(CV:白井悠介、浅沼晋太郎)]
+>アリス&帽子屋[碓氷真澄、茅ヶ崎至(CV:白井悠介、浅沼晋太郎)]	Alice & Boushiya [Usui Masumi & Chigasaki Itaru (CV: Shirai Yuusuke & Asanuma Shintarou)]
 la8t5p 439ワンダーランド・ア・ゴーゴー!!
->ザ・クロマニヨンズ
+>ザ・クロマニヨンズ	Za/Kuromaniyonzu
 rqhlhr 43fBoys Jump The Midnight
->テークエム, KennyDoes, KZ, ふぁんく, KBD, peko, KOPERU & R-指定
+>テークエム, KennyDoes, KZ, ふぁんく, KBD, peko, KOPERU & R-指定	Take-M, KennyDoes, KZ, Funk, KBD, Peko, KOPERU & R Shitei
 ohux1u 43b梅田ナイトフィーバー’19
->三代目 J Soul Brothers from EXILE TRIBE
+>三代目 J Soul Brothers from EXILE TRIBE	San Daime J Soul Brothers from EXILE Tribe
 i362b8 437starting over
->上海華夏樂團
+>上海華夏樂團	Film Symphony Orchestra of Shanghai
 aqb254 62i送别 · 送別
->五月天 阿信, 言承旭, 吴建豪, 周渝民 & 刘宇宁	五月天 阿信, 言承旭, 吳建豪, 周渝民 & 劉宇寧
+>五月天 阿信, 言承旭, 吴建豪, 周渝民 & 刘宇宁	Ashin Chen, Jerry Yan, Van Ness Wu, Vic Chou & Liu Yu Ning
 34vwhm4 03i今夜让我带你高飞远走
->任贤齐 & 徐怀钰	任賢齊 & 徐懷鈺
+>任贤齐 & 徐怀钰	Richie Jen & Yuki Hsu
 2zkctv 02s水晶
->任贤齐, 阿牛 & 光良	任賢齊, 阿牛 & 光良
+>任贤齐, 阿牛 & 光良	Richie Jen, Ah Niu & Michael Wong
 hu5bnh 02s浪花一朵朵
->兒歌慧寶
+>兒歌慧寶	Er Ge Hui Bao
 u48y83 63h让我们荡起双桨 · 讓我們蕩起雙槳
->关大洲 & 黄龄	關大洲 & 黃齡
+>关大洲 & 黄龄	Seven Kwan & Isabelle Huang
 r55b0f 03e星河叹
->关正杰 & 关菊英	關正傑 & 關菊英
+>关正杰 & 关菊英	Michael Kwan & Susanna Kwan
 nvbq00 22a俩忘烟水里
->关正杰 & 雷安娜	關正傑 & 雷安娜
+>关正杰 & 雷安娜	Michael Kwan & Annabelle Louie
 nvohhd 228人在旅途洒泪时
->刘德华 & Keung To 姜涛	劉德華 & Keung To 姜濤
+>刘德华 & Keung To 姜涛	Andy Lau & Keung To
 v9bz9d 22z没有翅膀的天使
->刘浩龙 & 谢安琪	劉浩龍 & 謝安琪
+>刘浩龙 & 谢安琪	Wilfred Lau & Kay Tse
 nvbpem 232沧海遗珠
->刘聪 & Kafe.Hu	劉聰 & Kafe.Hu
+>刘聪 & Kafe.Hu	KEY.L & Kafe.Hu
 rxennc 03c经济舱
->刘聪 & 万妮达	劉聰 & 万妮達
+>刘聪 & 万妮达	KEY.L & Vinida Weng
 r5kb25 03e两个世界
->刘至佳 & 姜云升	劉至佳 & 姜雲升
+>刘至佳 & 姜云升	Liu Zhi Jia & Jiang Yun Sheng
 txqpbf 03h所以呢
->力臻 Lagchun & The Hertz
+>力臻 Lagchun & The Hertz	Li Zhen Lagchun & The Hertz
 s7s4l8 23d千世爬行
->加山雄三, 加山雄三とザ・ヤンチャーズ, さだまさし, 森山良子, 南こうせつ & 谷村新司
+>加山雄三, 加山雄三とザ・ヤンチャーズ, さだまさし, 森山良子, 南こうせつ & 谷村新司	Yuzo Kayama, Yuzo Kayama and the Yanchers, Masashi Sada, Ryoko Moriyama, Kousetsu Minami & Shinji Tanimura
 65oway 432座・ロンリーハーツ親父バンド
->千昌夫
+>千昌夫	Qian Chang Fu
 qb9agx 632北国之春 · 北国の春
->古内東子 × KREVA
+>古内東子 × KREVA	Furuuchi Touko Kreva
 5h5ssv 431スロウビート
->古巨基 & Edan 吕爵安	古巨基 & Edan 呂爵安
+>古巨基 & Edan 吕爵安	Leo Ku & Edan Lui
 qyvzmo 22w飘流教室
->古巨基 & MC 张天赋	古巨基 & MC 張天賦
+>古巨基 & MC 张天赋	Leo Ku & MC Cheung Tinfu
 r69kro 22z自我安慰
->古巨基 & Tyson Yoshi
+>古巨基 & Tyson Yoshi	Leo Ku & Tyson Yoshi
 rg76jk 23e2nd Favourite 第二最爱
->古巨基 & 胡定欣
+>古巨基 & 胡定欣	Leo Ku & Nancy Wu
 o0rx7z 23a乱世情侣
->吴青峰 & 李宇春	吳青峰 & 李宇春
+>吴青峰 & 李宇春	Qing Feng Wu & Chris Lee
 v6r8yj 03i春雨里
->周兴哲 & 单依纯	周興哲 & 單依純
+>周兴哲 & 单依纯	Eric Chou & Yichun Shan
 pq83o2 03d爱我的时候
->周国贤 & GE	周國賢 & GE
+>周国贤 & GE	Endy Chow & GE
 34ahr71 23i瓮中之鳖
->周杰伦 & 五月天 阿信	周杰倫 & 五月天 阿信
+>周杰伦 & 五月天 阿信	Jay Chou & Wu Yue Tian A Xin
 ohagiz g3b说好不哭
->周柏豪 & 杨千嬅	周柏豪 & 楊千嬅
+>周柏豪 & 杨千嬅	Pakho Chau & Miriam Yeung
 34oajhu 23a背后女人
->周柏豪 & 郑融	周柏豪 & 鄭融
+>周柏豪 & 郑融	Pakho Chau & Stephanie Cheng
 scahvs 230一事无成
->夏韶声 & 苏芮	夏韶聲 & 蘇芮
+>夏韶声 & 苏芮	Danny Summer & Julie Su
 i3w8h7 22e车站
->大支, Leo王 & 熊仔
+>大支, Leo王 & 熊仔	Dwagie, Leo Wang & Kumachan
 pzf19p 03d凭什么
->姜育恒 & 叶欢	姜育恆 & 葉歡
+>姜育恒 & 叶欢	Johnny Chiang & Augustine Yeh
 48dbje 02m天天等 天天问
->孙燕姿 & 蔡健雅	孫燕姿 & 蔡健雅
+>孙燕姿 & 蔡健雅	Yanzi Sun & Tanya Chua
 48dbia 02x原点
->孟庭苇 & 李翊君	孟庭葦 & 李翊君
+>孟庭苇 & 李翊君	Mai Meng & E-Jun Lee
 nuqonq 02j红雨
->宇宙人
+>宇宙人	Cosmos People
 3453hkm g3i没有人像我一样
->安室奈美恵
+>安室奈美恵	Namie Amuro
 qg5m65 42vCome
->安室奈美恵 feat.VERBAL & Arkitec(MICBANDITZ)
+>安室奈美恵 feat.VERBAL & Arkitec(MICBANDITZ)	Amuro Namie feat.Verbal & Arkitec(MICBANDITZ)
 hchbhb 42vFish
->家入レオ, 大原櫻子 & 藤原さくら
+>家入レオ, 大原櫻子 & 藤原さくら	Leo Ieiri, Sakurako Ohara & Sakura Fujiwara
 l76nm9 439恋のはじまり
->家家
+>家家	Jia Jia
 josna8 g38家家酒
->容祖儿 & 周柏豪	容祖兒 & 周柏豪
+>容祖儿 & 周柏豪	Joey Yung & Pakho Chau
 cift0o 235天窗
->小宇 宋念宇
+>小宇 宋念宇	Xiao Yu
 d7v1ly g34过渡期
->小精灵, 法老 & 早安	小精靈, 法老 & 早安
+>小精灵, 法老 & 早安	Elfin, Pharaoh & Good morning
 s3f9l5 03f健将 PLUS
->小老虎 & Ours Samplus
+>小老虎 & Ours Samplus	J-Fever & Ours Samplus
 qwr6f8 03e再等等
->小老虎, 周士爵 & 也是福
+>小老虎, 周士爵 & 也是福	J-Fever, Shijue Zhou & Eddie Beatz
 quvvh8 03d让我们平静地走进黑夜
->布瑞吉Bridge & 张颜齐	布瑞吉Bridge & 張顏齊
+>布瑞吉Bridge & 张颜齐	Bridge & ZHANG YANQI
 r0p1ja 03e前无古人后无来者
->布瑞吉Bridge & 王齐铭	布瑞吉Bridge & 王齊銘
+>布瑞吉Bridge & 王齐铭	Bridge & Wang Qi Ming
 u5czsr 03h搏一搏
->布瑞吉Bridge, 刀脚 & 连麻	布瑞吉Bridge, 刀脚 & 連麻
+>布瑞吉Bridge, 刀脚 & 连麻	Bridge & Dao Jiao & Lian Ma
 u5cznf 03h顶梁柱
->张信哲 & 刘嘉玲	張信哲 & 劉嘉玲
+>张信哲 & 刘嘉玲	Jeff Chang & Carina Lau
 erucca 02m有一点动心
->张信哲 & 潘越云	張信哲 & 潘越雲
+>张信哲 & 潘越云	Jeff Chang & Michelle Pan
 2lzjpp 02g你是唯一
->张国荣, 谭咏麟, 李克勤, 黄耀明, 黄贯中, 陈晓东, 恭硕良, 张柏芝, 丁菲飞, 黄伊汶, 张燊悦 & 临记	張國榮, 譚詠麟, 李克勤, 黃耀明, 黃貫中, 陳曉東, 恭碩良, 張柏芝, 丁菲飛, 黃伊汶, 張燊悅 & 臨記
+>张国荣, 谭咏麟, 李克勤, 黄耀明, 黄贯中, 陈晓东, 恭硕良, 张柏芝, 丁菲飞, 黄伊汶, 张燊悦 & 临记	Leslie Cheung & Alan Tam & Hacken Lee & Huang Yao Ming & Paul Wong & Chen Xiao Dong & Gong Shuo Liang & Zhang Bai Zhi & 
 nvci9m 22t同步过冬
->张学友 & 林忆莲	張學友 & 林憶蓮
+>张学友 & 林忆莲	Jacky Cheung & Sandy Lam
 nuy58n 22u日与夜
->张学友 & 梅艳芳	張學友 & 梅豔芳
+>张学友 & 梅艳芳	Jacky Cheung & Anita Mui
 nuy55c 22u相爱很难
->张学友 & 高慧君	張學友 & 高慧君
+>张学友 & 高慧君	Jacky Cheung & Francesca Kao
 nv0b98 02q你最珍贵
->张德兰 & 倪秉郎	張德蘭 & 倪秉郎
+>张德兰 & 倪秉郎	Teresa Cheung & Ni Bing Lang
 tubze4 22b默默无言
->张杰 & HOYO-MiX	張杰 & HOYO-MiX
+>张杰 & HOYO-MiX	Jason Zhang & HOYO-MiX
 sjhfro 03g不眠之夜
->张杰 & 谢帝	張杰 & 謝帝
+>张杰 & 谢帝	Jason Zhang & BO$$ X
 qzc6la 037闹啥子嘛闹
->张碧晨 & 毛不易	張碧晨 & 毛不易
+>张碧晨 & 毛不易	Diamond Zhang & Mao Bu Yi
 rsv2o3 03f黑月光
->张艺兴 & 林俊杰	張藝興 & 林俊傑
+>张艺兴 & 林俊杰	LAY & JJ Lin
 34n2nvd 03h为你揭晓
->张艾嘉, 王新莲, 黄韵玲, 陈淑桦, 齐豫, 周华健, 文章, 潘越云, 纪宏仁, 郑华娟, 李宗盛, 唐晓诗, 许景淳 & 钱怀琪	張艾嘉, 王新蓮, 黃韻玲, 陳淑樺, 齊豫, 周華健, 文章, 潘越雲, 紀宏仁, 鄭華娟, 李宗盛, 唐曉詩, 許景淳 & 錢懷琪
+>张艾嘉, 王新莲, 黄韵玲, 陈淑桦, 齐豫, 周华健, 文章, 潘越云, 纪宏仁, 郑华娟, 李宗盛, 唐晓诗, 许景淳 & 钱怀琪	Zhang Ai Jia & Wang Xin Lian & Huang Yun Ling & Sarah Chen & Chyi Yu & Emil Wakin Chau & Wen Zhang & Michelle Pan & Ji H
 akqhja 032快乐天堂
->张远	張遠
-u0y9ki g3h看着我的眼睛说
->张雨生 & 陶晶莹	張雨生 & 陶晶瑩
+>张雨生 & 陶晶莹	Tom Chang & Matilda Tao
 uobakt 02m我期待
->张震岳, MC HOTDOG, 功夫胖 & 派克特	張震嶽, MC HOTDOG, 功夫胖 & 派克特
+>张震岳, MC HOTDOG, 功夫胖 & 派克特	A-Yue Chang, MC HotDog, Kungfu-Pen & PACT
 ns4sod 03a再见Hip-Hop
->弹壳Danko & 银临	彈殼Danko & 銀臨
+>弹壳Danko & 银临	Danko & Rachel
 qnl3hd 03e游园惊梦
->彭翊韬, 阙靖纹 & 高尔宣	彭翊韜, 闕靖紋 & 高爾宣
+>彭翊韬, 阙靖纹 & 高尔宣	Peng Yi Tao & Que Jing Wen & Osn
 i4gjwx 037那一页梦想
->徐真真 & 花粥
+>徐真真 & 花粥	Xu Zhen Zhen & Huazhou
 rv0is3 03a活该
->心有林夕
+>心有林夕	Xin You Lin Xi
 qww2eq 03d最怕你离我而去
->忧欢派对 & 小虎队	憂歡派對 & 小虎隊
+>忧欢派对 & 小虎队	You Huan Pai Dui & The Little Tigers
 uk6w9m 03h新年快乐
->成龙 & 蔡徐坤	成龍 & 蔡徐坤
+>成龙 & 蔡徐坤	Jackie Chan & KUN
 nz3ixp 03b一起笑出来
->房东的猫 & 钟立风	房東的貓 & 鍾立風
+>房东的猫 & 钟立风	The Landlord's Cats & Zhong Li-Feng
 t87b2p 03a远去的飞鸟
->晚安莉莉
+>晚安莉莉	Wan An Li Li
 v7yigo i3h我看见今晚的月色很美,你呢?
->曾沛慈
+>曾沛慈	Pets Tseng
 34ukma3 g3i牵挂
->李乐萱
+>李乐萱	Li Le Xuan
 s8h70k 63f康定情歌
->李佳薇
+>李佳薇	Jess Lee
 3483a7s g3i甲乙丙丁Strangers
->李克勤 & 周深
+>李克勤 & 周深	Hacken Lee & Zhou Shen
 oqaph4 03c不见就散
->李克勤 & 阿兰	李克勤 & 阿蘭
+>李克勤 & 阿兰	Hacken Lee & alan
 oaprxe 03b最完美的分手
->李克勤, 谭咏麟, 雷有辉, 许志安, 王祖蓝, 周励淇, 卢冠廷, 欧阳靖, 吕方, 李聪, 容祖儿, 邓建明, 侧田, 林峰, 小肥, 林欣彤, 刘恺威, Robynn & Kendy, 陈慧敏, 袁娅维, 吴业坤, 林夏薇, HANA菊梓乔, 叶晓粤, 小鳟鱼儿童合唱团, 王灏儿 & 银河新星青年合唱团	李克勤, 譚詠麟, 雷有輝, 許志安, 王祖藍, 周勵淇, 盧冠廷, 歐陽靖, 呂方, 李聰, 容祖兒, 鄧建明, 側田, 林峯, 小肥, 林欣彤, 劉愷威, Robynn & Kendy, 陳慧敏, 袁婭維, 吳業坤, 林夏薇, HANA菊梓喬, 葉曉粵, 小鱒魚兒童合唱團, 王灝兒 & 銀河新星青年合唱團
+>李克勤, 谭咏麟, 雷有辉, 许志安, 王祖蓝, 周励淇, 卢冠廷, 欧阳靖, 吕方, 李聪, 容祖儿, 邓建明, 侧田, 林峰, 小肥, 林欣彤, 刘恺威, Robynn & Kendy, 陈慧敏, 袁娅维, 吴业坤, 林夏薇, HANA菊梓乔, 叶晓粤, 小鳟鱼儿童合唱团, 王灏儿 & 银河新星青年合唱团	Hacken Lee, Alan Tam, Patrick Lui, Andy Hui, Wong Cho-Lam, Niki Chow, Lowell Lo, MC Jin, David Lui, Li Cong, Joey Yung, 
 naipou 23a共同家园
->李大奔 & 满舒克	李大奔 & 滿舒克
+>李大奔 & 满舒克	BENZO & Young Jack
 twz0dy 03c脉搏
->李宗盛 & 林忆莲	李宗盛 & 林憶蓮
+>李宗盛 & 林忆莲	Jonathan Lee & Sandy Lam
 6a3gah 02k当爱已成往事
->李志, 老狼 & 万晓利	李志, 老狼 & 萬曉利
+>李志, 老狼 & 万晓利	Li Zhi, Lao Lang & Wan Xiaoli
 nxzh9g 031结婚
->李香蘭
+>李香蘭	Li Xiang Lan
 c15tqi 61y夜来香 · 夜來香
->杨千嬅 & 蔡德才	楊千嬅 & 蔡德才
+>杨千嬅 & 蔡德才	Miriam Yeung & Jason Choi
 nuzix8 22u小飞侠
->杨和苏KeyNG & 张杰	楊和蘇KeyNG & 張杰
+>杨和苏KeyNG & 张杰	KeyNG & Jason Zhang
 tkty5l 03c下一段旅程
->杨和苏KeyNG & 张馨月	楊和蘇KeyNG & 張馨月
+>杨和苏KeyNG & 张馨月	KeyNG & Zhang Xin Yue
 tkk0yr 03b都走了
->杨坤 & VaVa毛衍七	楊坤 & VaVa毛衍七
+>杨坤 & VaVa毛衍七	Yang Kun & VaVaYanqi Mao
 ra1nm6 03d花衬衫
->杨青倩 & 顽童MJ116	楊青倩 & 頑童MJ116
+>杨青倩 & 顽童MJ116	Lena Yang & MJ116
 8zsiqu 031师父说
->林二汶 & 6号 RubberBand	林二汶 & 6號 RubberBand
+>林二汶 & 6号 RubberBand	Eman Lam & No.6 RubberBand
 o6v78n 23b超友谊
->林二汶 & 岑宁儿	林二汶 & 岑寧兒
+>林二汶 & 岑宁儿	Eman Lam & Yoyo Sham
 34hfmlm 238银发白
->林俊杰 & Honor of Kings	林俊傑 & Honor of Kings
+>林俊杰 & Honor of Kings	JJ Lin & Honor of Kings
 ui78wn 03h明日座标
->林夕
+>林夕	Albert Leung
 34d65yt 03i薄光
->林忆莲 & Blue Jeans	林憶蓮 & Blue Jeans
+>林忆莲 & Blue Jeans	Sandy Lam & Blue Jeans
 79n5lu 22g下雨天
->梁雁翎 & 黄凯芹	梁雁翎 & 黃凱芹
+>梁雁翎 & 黄凯芹	Annie Leung & Christopher Wong
 921tl6 22l哪里的天空不下雨
->梁静茹 & 艾怡良	梁靜茹 & 艾怡良
+>梁静茹 & 艾怡良	Fish Leong & Eve Ai
 oyykws 03c飘洋过海来看你
->椎名林檎 & 浮雲
+>椎名林檎 & 浮雲	Sheena Ringo & Ukigmo
 mw7d1f 437長く短い祭
->椎名林檎と中田ヤスタカ(CAPSULE)
+>椎名林檎と中田ヤスタカ(CAPSULE)	Shiina Ringo to Nakata Yasutaka (CAPSULE)
 mw7byd 435熱愛発覚中
->楊洪基
+>楊洪基	Hongji Yang
 qsplcs 632滚滚长江东逝水 · 滾滾長江東逝水
->殷承宗
+>殷承宗	Chengzong Yin
 qksj0q 634黄河 · 鋼琴協奏曲《黃河》:第一樂章:黃河船夫曲
->比莉 & 齐秦	比莉 & 齊秦
+>比莉 & 齐秦	Billie & Chyi Chin
 t7gxrr 02p是否你曾经偷偷地哭
->汪峰 & 黄勇	汪峯 & 黃勇
+>汪峰 & 黄勇	Wang Feng & Huang Yong
 boa0lm 02z北京北京
->汪明荃 & 郑少秋	汪明荃 & 鄭少秋
+>汪明荃 & 郑少秋	Liza Wang & Adam Cheng
 uh6y8c 22n紫钗恨
->汪苏泷 & 邓紫棋	汪蘇瀧 & 鄧紫棋
+>汪苏泷 & 邓紫棋	Silence Wang & G.E.M.
 345poke 03i让你知道
->沐黛兒
+>沐黛兒	Mu Dai Er
 seyfvq 63f高山流水
->法老 & 王以太
+>法老 & 王以太	Pharaoh & Yitai Wang
 vb7ir6 03i悬崖华尔兹
->法老, 小精灵, 万妮达 & 喉结蜥蜴	法老, 小精靈, 万妮達 & 喉結蜥蜴
+>法老, 小精灵, 万妮达 & 喉结蜥蜴	Pharaoh, Elfin, Vinida Weng & Adam's apple lizard
 shclki 03f阳光男孩阳光女孩 2023
->派伟俊 & Tyson Yoshi	派偉俊 & Tyson Yoshi
+>派伟俊 & Tyson Yoshi	Patrick Brasca & Tyson Yoshi
 sh5znl 03c忘记你
->派克特 & 董宝石	派克特 & 董寶石
+>派克特 & 董宝石	PACT & Gem
 syyq0w 03e你也是个Rapper
->湘南乃風&中田ヤスタカ
+>湘南乃風&中田ヤスタカ	Shounan no Kaze & Yasutaka Nakata
 onpnz2 43c一番歌
->潘文
+>潘文	Pan Wen
 qsj641 62p渔舟唱晚 · 漁舟唱晚
->火箭少女101李紫婷
+>火箭少女101李紫婷	Huo Jian Shao Nü 101 Li Zi Ting
 o851ua 03b凤翼
->火箭少女101段奥娟
+>火箭少女101段奥娟	Huo Jian Shao Nü 101 Duan Ao Juan
 s1733e 03b心底事
->王以太 & CREAM D
+>王以太 & CREAM D	Yitai Wang & CREAM D
 syywm8 03b艳阳天
->王以太 & 刘至佳	王以太 & 劉至佳
+>王以太 & 刘至佳	Yitai Wang & ChoCo
 usq4u1 03d危险派对
->王以太 & 姜云升	王以太 & 姜雲升
+>王以太 & 姜云升	Yitai Wang & Jiang Yun Sheng
 syypth 03d天选
->王以太, 派克特 & KIGGA张坤	王以太, 派克特 & KIGGA張坤
+>王以太, 派克特 & KIGGA张坤	Yitai Wang, PACT & Kigga
 syypay 03c见山
->王洛賓
+>王洛賓	Luobin Wang
 ryuabv 628在那遥远的地方 · 在那遙遠的地方
->王灏儿 & 卫兰	王灝兒 & 衛蘭
+>王灏儿 & 卫兰	JW & Janice Vidal
 96zaq4 232男人信什么
->王艳薇	王艷薇
+>王艳薇	Evangeline
 orrjll g3c离开我的依赖
->王识贤 & 谢金燕	王識賢 & 謝金燕
+>王识贤 & 谢金燕	Jason Wang & Jeannie Hsieh
 um3tjg 02t醉情人
->王靖雯
+>王靖雯	Shirley Wong
 nvueqw i2l季候风
->理想混蛋
+>理想混蛋	Bestards
 sbezwq g3f离开的一路上
->理想混蛋 & 高尔宣	理想混蛋 & 高爾宣
+>理想混蛋 & 高尔宣	Bestards & Osn
 34gqj7q 03i一样会爱上你
->盛宇 & 刘聪	盛宇 & 劉聰
+>盛宇 & 刘聪	DamnShine & KEY.L
 u52rvl 03h从前以后PT.1
->盛宇, GAI, 刘聪 & 功夫胖	盛宇, GAI, 劉聰 & 功夫胖
+>盛宇, GAI, 刘聪 & 功夫胖	DamnShine, GAI, KEY.L & Kungfu-Pen
 r6d5zp 03e江湖流
->盛宇, VAVA, 刘聪 & 万妮达	盛宇, VAVA, 劉聰 & 万妮達
+>盛宇, VAVA, 刘聪 & 万妮达	DamnShine, VAVA, KEY.L & Vinida Weng
 r2qx09 03e不得不撒
->盛宇, 杨和苏KeyNG, GAI, 万妮达, VAVA, 王以太, 刘聪, Capper, 早安, Tizzy T, MC HOTDOG, 布瑞吉Bridge, Gali, 功夫胖, 艾热AIR & 刘炫廷	盛宇, 楊和蘇KeyNG, GAI, 万妮達, VAVA, 王以太, 劉聰, Capper, 早安, Tizzy T, MC HOTDOG, 布瑞吉Bridge, Gali, 功夫胖, 艾熱AIR & 劉炫廷
+>盛宇, 杨和苏KeyNG, GAI, 万妮达, VAVA, 王以太, 刘聪, Capper, 早安, Tizzy T, MC HOTDOG, 布瑞吉Bridge, Gali, 功夫胖, 艾热AIR & 刘炫廷	DamnShine, KeyNG, GAI, Vinida Weng, VAVA, Yitai Wang, KEY.L, Capper, Good morning, Tizzy T, MC HotDog, Bridge, Gali, Kun
 r79zvr 03e一代
->等一下就回家 & 李佳隆
+>等一下就回家 & 李佳隆	Deng1xiajiuhuijia & JelloRio
 usridm 03e会不会是月光
->米津玄師 & 宇多田ヒカル
+>米津玄師 & 宇多田ヒカル	Kenshi Yonezu & Hikaru Utada
 ufjc5k k3hJANE DOE
->米津玄師 & 菅田 将暉
+>米津玄師 & 菅田 将暉	Kenshi Yonezu & Masaki Suda
 pful3r 439灰色と青
->米爷 & 黄淑蔓	米爺 & 黃淑蔓
+>米爷 & 黄淑蔓	Mi Ye & Feanna Wong
 34ahqv0 i3i旋转木马
->罗大佑 & 蒋志光	羅大佑 & 蔣志光
+>罗大佑 & 蒋志光	Lo Ta-You & Ram Chiang
 o8ub53 22i皇后大道东
->罗文 & 甄妮	羅文 & 甄妮
+>罗文 & 甄妮	Roman Tam & Jenny Tseng
 nvidzk 22b铁血丹心
->老狼 & 任素汐
+>老狼 & 任素汐	Lao Lang & Suxi Ren
 tt846r 038我要你
->肖战 & 王一博	肖戰 & 王一博
+>肖战 & 王一博	Xiao Zhan & WANG YIBO
 r2au32 03b【主题曲】《无羁》(合唱版)
->胡夏 & 郁可唯
+>胡夏 & 郁可唯	Fox Hu & Yisa Yu
 pucvvj 03a知否知否
->胡歌 & 阿兰	胡歌 & 阿蘭
+>胡歌 & 阿兰	Hu Ge & alan
 ibwnnv 033一念执着
->艾热AIR & A-Lin	艾熱AIR & A-Lin
+>艾热AIR & A-Lin	AIR & A-Lin
 utptih 03h天际线
->艾热AIR & 李佳隆	艾熱AIR & 李佳隆
+>艾热AIR & 李佳隆	AIR & JelloRio
 qzr137 03e星球坠落2022
->艾热AIR & 派克特	艾熱AIR & 派克特
+>艾热AIR & 派克特	AIR & PACT
 syyq0s 03c午夜伤心电台
->艾福杰尼 & 黄旭	艾福傑尼 & 黃旭
+>艾福杰尼 & 黄旭	After Journey & BooM
 o5pdgt 039说散就散
->艾薇
+>艾薇	Ai Wei
 tdun4m g3g不爱就不爱
->草蜢, 关淑怡, 汤宝如 & 刘小慧	草蜢, 關淑怡, 湯寶如 & 劉小慧
+>草蜢, 关淑怡, 汤宝如 & 刘小慧	Grasshopper, Shirley Kwan, Karen Tong & Winnie Lau
 nvbqgn 22x热力节拍Wou Bom Ba
->莫文蔚 & 黄品源	莫文蔚 & 黃品源
+>莫文蔚 & 黄品源	Karen Mok & Huang Pinyuan
 3bct5j 02r那么爱你为什么
->菅田 将暉 & 中村倫也
+>菅田 将暉 & 中村倫也	Masaki Suda & Tomoya Nakamura
 p9b9vu 43cサンキュー神様
->菅田 将暉 & 石崎ひゅーい
+>菅田 将暉 & 石崎ひゅーい	Masaki Suda & Huwie Ishizaki
 peon7w 43c糸
->華彥鈞
+>華彥鈞	Hua Yanjun
 r0weal 62n二泉映月
->萧敬腾 & 陈粒	蕭敬騰 & 陳粒
+>萧敬腾 & 陈粒	Jam Hsiao & Chen Li
 ugjnmk 03h慢慢蛮满
->董贞 & USERJOY GAMES	董貞 & USERJOY GAMES
+>董贞 & USERJOY GAMES	CC Dong & USERJOY GAMES
 s7t18k 02z出发
->蓝奕邦 & 邓小巧	藍奕邦 & 鄧小巧
+>蓝奕邦 & 邓小巧	Pong Nan & Tang Siu Hau
 r9pew7 22w自知之明
->蔡琴, 余天, 苏芮, 潘越云, 甄妮, 李建复, 林慧萍, 王芷蕾, 黄莺莺, 洪荣宏, 陈淑桦, 娃娃, 王梦麟, 李珮菁, 费玉清, 齐豫, 郑怡, 江蕙 & 杨林	蔡琴, 余天, 蘇芮, 潘越雲, 甄妮, 李建復, 林慧萍, 王芷蕾, 黃鶯鶯, 洪榮宏, 陳淑樺, 娃娃, 王夢麟, 李珮菁, 費玉清, 齊豫, 鄭怡, 江蕙 & 楊林
+>蔡琴, 余天, 苏芮, 潘越云, 甄妮, 李建复, 林慧萍, 王芷蕾, 黄莺莺, 洪荣宏, 陈淑桦, 娃娃, 王梦麟, 李珮菁, 费玉清, 齐豫, 郑怡, 江蕙 & 杨林	Tsai Chin & Yu Tian & Julie Su & Michelle Pan & Jenny Tseng & Li Jian Fu & Lin Hui Ping & Wang Zhi Lei & Huang Ying Ying
 og3ph1 02d明天会更好
->蛋堡 & 黄玠	蛋堡 & 黃玠
+>蛋堡 & 黄玠	Soft Lipa & Dadado Huang
 33vf2q5 034放个假
->触执毛	觸執毛
+>触执毛	Chu Zhi Mao
 nv8pxz 239青春残酷物语
->许志安	許志安
-nvsi8k i2y昨迟人
->许志安 & 韩红	許志安 & 韓紅
+>许志安 & 韩红	Andy Hui & Han Hong
 nyloi3 02x相爱多年
->许茹芸	許茹芸
+>许茹芸	Valen Hsu
 nuxkjl g2o泪海
->许茹芸, 齐秦, 熊天平 & 许美静	許茹芸, 齊秦, 熊天平 & 許美靜
+>许茹芸, 齐秦, 熊天平 & 许美静	Valen Hsu, Chyi Chin, Panda Hsiung & Mavis Hee
 nuwzgf 033星星是穷人的钻石
->谭咏麟 & 关淑怡	譚詠麟 & 關淑怡
+>谭咏麟 & 关淑怡	Alan Tam & Shirley Kwan
 nvshnc 22f明天你是否依然爱我
->谭咏麟, 张学友, 刘德华, 钟镇涛, 陈慧娴, 草蜢, 李克勤, 容祖儿, 杨千嬅, 雷有辉, 吕方, 张杰, 张靓颖, 伍珂玥, 梁汉文, 林峰, 卫兰, 李幸倪, AGA, 林晓峰, 吴若希, 胡鸿钧, 萧凯恩, Gigi 炎明熹 & Mike 曾比特	譚詠麟, 張學友, 劉德華, 鍾鎮濤, 陳慧嫻, 草蜢, 李克勤, 容祖兒, 楊千嬅, 雷有輝, 呂方, 張杰, 張靚穎, 伍珂玥, 梁漢文, 林峯, 衛蘭, 李幸倪, AGA, 林曉峰, 吳若希, 胡鴻鈞, 蕭凱恩, Gigi 炎明熹 & Mike 曾比特
+>谭咏麟, 张学友, 刘德华, 钟镇涛, 陈慧娴, 草蜢, 李克勤, 容祖儿, 杨千嬅, 雷有辉, 吕方, 张杰, 张靓颖, 伍珂玥, 梁汉文, 林峰, 卫兰, 李幸倪, AGA, 林晓峰, 吴若希, 胡鸿钧, 萧凯恩, Gigi 炎明熹 & Mike 曾比特	Alan Tam & Jacky Cheung & Andy Lau & Zhong Zhen Tao & Priscilla Chan & Grasshopper & Hacken Lee & Joey Yung & Miriam Yeu
 r0hmtj 23e前
->谭咏麟, 钟镇涛, 陈慧娴, 许志安, 梁汉文, 陈晓东, 李幸倪, 邓紫棋, AGA, 刘浩龙, 符致逸, 麦家瑜, 周殷廷, Gary 赵浚承, 罗钧满, Robynn & Kendy, 欧阳靖, Gold Mountain & Artem Ansheles	譚詠麟, 鍾鎮濤, 陳慧嫻, 許志安, 梁漢文, 陳曉東, 李幸倪, 鄧紫棋, AGA, 劉浩龍, 符致逸, 麥家瑜, 周殷廷, Gary 趙浚承, 羅鈞滿, Robynn & Kendy, 歐陽靖, Gold Mountain & Artem Ansheles
+>谭咏麟, 钟镇涛, 陈慧娴, 许志安, 梁汉文, 陈晓东, 李幸倪, 邓紫棋, AGA, 刘浩龙, 符致逸, 麦家瑜, 周殷廷, Gary 赵浚承, 罗钧满, Robynn & Kendy, 欧阳靖, Gold Mountain & Artem Ansheles	Alan Tam, Kenny Bee, Priscilla Chan, Andy Hui, Edmond Leung, Daniel Chan, Gin Lee, G.E.M., AGA, Wilfred Lau, Adrian Fu, 
 mtnfjq 23a我们的梦
->赵传 & 刘沁	趙傳 & 劉沁
+>赵传 & 刘沁	Zhao Chuan & Liu Qin
 966lhw 02m努力活着
->连诗雅	連詩雅
+>连诗雅	Shiga Lin
 u40hdd i34到此为止
->郎朗
+>郎朗	Lang Lang
 t8ial0 62y彩云追月 · 彩雲追月
->郑中基	鄭中基
-fafwz7 i2w闭目入神
->郑少秋 & 李芷玲	鄭少秋 & 李芷玲
+>郑少秋 & 李芷玲	Adam Cheng & Li Zhi Ling
 uh70eu 229爱在心内暖
->郑少秋 & 观塘身童合唱团	鄭少秋 & 觀塘身童合唱團
+>郑少秋 & 观塘身童合唱团	Adam Cheng & Guan Tang Shen Tong He Chang Tuan
 uh711t 22n天涯孤客
->郑融, 欧阳靖 & 庄冬昕 DDDEALER	鄭融, 歐陽靖 & 莊冬昕 DDDEALER
+>郑融, 欧阳靖 & 庄冬昕 DDDEALER	Stephanie Cheng, MC Jin & Ben Chong
 otujt5 230无谓情歌
->郑钧文, 黄浩纶 & 周明蓉	鄭鈞文, 黃浩綸 & 周明蓉
+>郑钧文, 黄浩纶 & 周明蓉	Zheng Jun Wen & Huang Hao Lun & Zhou Ming Rong
 l1brvn 039这一天
->郭富城, 郑秀文, 许志安 & 梁汉文	郭富城, 鄭秀文, 許志安 & 梁漢文
+>郭富城, 郑秀文, 许志安 & 梁汉文	Aaron Kwok, Sammi Cheng, Andy Hui & Edmond Leung
 ergkhy 22k火热动感La La La
->郭蘭英
+>郭蘭英	Guo Lan Ying
 qwg9ts 62r我的祖国 · 我的祖國
->郷 ひろみ & 樹木 希林
+>郷 ひろみ & 樹木 希林	Hiromi Go & Kirin Kiki
 q28ryd 426林檎殺人事件
->鄧建棟 & 王建華
+>鄧建棟 & 王建華	Deng Jiandong & Wang Jianhua
 qkkmki 630十面埋伏
->野孩子
+>野孩子	Ye Hai Zi
 sk5arj 03a敕勒川
->银临 & Aki阿杰	銀臨 & Aki阿傑
+>银临 & Aki阿杰	Rachel & Aki Ajie
 rz6elf 037牵丝戏
->银临 & 云の泣	銀臨 & 雲の泣
+>银临 & 云の泣	Rachel & Yun の Qi
 up40t9 035锦鲤抄
->银临 & 河图	銀臨 & 河圖
+>银临 & 河图	Rachel & He Tu
 m6b1vu 039是风动
->阿肆 & 林宥嘉
+>阿肆 & 林宥嘉	ASi & Yoga Lin
 twpcan 038致姗姗来迟的你
->陈奕迅 & eason and the duo band	陳奕迅 & eason and the duo band
+>陈奕迅 & eason and the duo band	Eason Chan & eason and the duo band
 nu9amk 23a我们万岁
->陈奕迅 & 王菲	陳奕迅 & 王菲
+>陈奕迅 & 王菲	Eason Chan & Faye Wong
 u4auza 033因为爱情
->陈慧娴 & 张学友	陳慧嫻 & 張學友
+>陈慧娴 & 张学友	Priscilla Chan & Jacky Cheung
 o9u5hd 22s接近
->陈慧琳 & 李克勤	陳慧琳 & 李克勤
+>陈慧琳 & 李克勤	Kelly Chen & Hacken Lee
 nvavy2 22v爱一个人
->陈星翰 & 瘦子E.SO	陳星翰 & 瘦子E.SO
+>陈星翰 & 瘦子E.SO	Starr Chen & E.SO
 sdpbwk 03f几点了还不睡觉
->陈芳语 & 瘦子E.SO	陳芳語 & 瘦子E.SO
+>陈芳语 & 瘦子E.SO	Kimberley & E.SO
 u2egam 03c邮票
->陈蕾 & 岑宁儿	陳蕾 & 岑寧兒
+>陈蕾 & 岑宁儿	Panther Chan & Yoyo Sham
 rdo4th 23e言之无物
->陈鸿宇 & 8082 Audio	陳鴻宇 & 8082 Audio
+>陈鸿宇 & 8082 Audio	Chen Hong Yu & 8082 Audio
 t6zjoa 03g看见
->陳佳迎
+>陳佳迎	Chen Jia Ying
 lyboaj 639梁祝
->韩红 & 林俊杰	韓紅 & 林俊傑
+>韩红 & 林俊杰	Han Hong & JJ Lin
 mq6s2t 03a飞云之下
->顽童MJ116 & 张震岳	頑童MJ116 & 張震嶽
+>顽童MJ116 & 张震岳	MJ116 & A-Yue Chang
 pqvyeu 03d慢飞
->颜人中 & VaVa毛衍七	顏人中 & VaVa毛衍七
+>颜人中 & VaVa毛衍七	Ele Yan & VaVaYanqi Mao
 ry93rk 03b祝你爱我到天荒地老
->風
+>風	Kaze
 94tko3 42k22才の別れ
->马也Crabbit	馬也Crabbit
+>马也Crabbit	Ma Ye_Crabbit
 33vehn3 g3e海屿你
->马也_Crabbit & Cole先生	馬也_Crabbit & Cole先生
+>马也_Crabbit & Cole先生	Ma Ye _Crabbit & Cole Xian Sheng
 rzobxs g3e海屿你
->鹿晗 & 黄子韬	鹿晗 & 黃子韜
+>鹿晗 & 黄子韬	LuHan & Z.TAO
 p61sbo 03c敏感
->麦浚龙 & 周国贤	麥浚龍 & 周國賢
+>麦浚龙 & 周国贤	Juno Mak & Endy Chow
 h6hvpu 237雷克雅未克
->黄伟文	黃偉文
+>黄伟文	Wyman Wong
 oezzv2 22p别看小我
->黄凯芹 & 余剑明	黃凱芹 & 余劍明
+>黄凯芹 & 余剑明	Christopher Wong & Yu Jian Ming
 nus6oo 22f流离所爱
->黄凯芹 & 周慧敏	黃凱芹 & 周慧敏
+>黄凯芹 & 周慧敏	Christopher Wong & Vivian Chow
 nus6sc 22g情未了
->黄奇斌	黃奇斌
+>黄奇斌	Ng KiPin
 u619og g3h若无你我欲去佗位
->黄旭 & Top Barry	黃旭 & Top Barry
+>黄旭 & Top Barry	BooM & Top Barry
 tzw1wd 03h出发的理由
->黄明昊 & 满舒克	黃明昊 & 滿舒克
+>黄明昊 & 满舒克	Justin & Young Jack
 twz05l 03c眠冬
->黄贯中, LMF, 郑中基, 邓建明 & 何超仪	黃貫中, LMF, 鄭中基, 鄧建明 & 何超儀
+>黄贯中, LMF, 郑中基, 邓建明 & 何超仪	Paul Wong, LMF, Ronald Cheng, Joey Tang & Josie Ho
 sqd8gh 23g一伙
->齐秦 & 莫文蔚	齊秦 & 莫文蔚
+>齐秦 & 莫文蔚	Chyi Chin & Karen Mok
 okmqqt 039可惜了
->齐豫 & 好妹妹	齊豫 & 好妹妹
+>齐豫 & 好妹妹	Chyi Yu & Good Meimei
 qai6nf 03a船歌
->齐雯 & 那英	齊雯 & 那英
+>齐雯 & 那英	Qi Wen & Na Ying
 bo9etj 034白天不懂夜的黑
->천영환 & Park Ji Yoon
+>천영환 & Park Ji Yoon	Cheonyeonghwan & Park Ji Yoon
 sv3hgr 33gChill!`;

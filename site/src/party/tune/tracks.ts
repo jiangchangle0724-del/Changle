@@ -3,7 +3,7 @@
  * titles, whole, so the game never goes back to the list (a reload picks it up with no internet at all
  * but the song itself), and a couple of spares for a song that turns out not to play.
  */
-import { TUNES } from "../../data/tunes";
+import { TUNES, tunesFor } from "../../data/tunes";
 import { heardSongs } from "../../lib/preview";
 import { shuffle } from "../../lib/random";
 import { deckOf, ourFour, OURS_MOST } from "../../shared/ours";
@@ -123,11 +123,12 @@ export async function dealOurs(put: { pid: string; found: Found }[], hard: boole
 }
 
 /** A game of the built-in tunes: nothing to load. */
-export function dealTunes(total: number, seed: number): Track[] {
-  const order = shuffle(TUNES.map((_, i) => i)).slice(0, total);
+export function dealTunes(total: number, seed: number, zh: boolean): Track[] {
+  const known = tunesFor(zh);
+  const order = shuffle(known).slice(0, total);
   return order.map((i) => {
     const dice = seeded(seed, i);
-    const rest = TUNES.map((_, k) => k).filter((k) => k !== i);
+    const rest = known.filter((k) => k !== i);
     const four = [i];
     while (four.length < 4) four.push(rest.splice(Math.floor(dice() * rest.length), 1)[0]);
     for (let a = 3; a > 0; a--) {

@@ -7,7 +7,7 @@ import { seeded } from "../../shared/songs";
  */
 export const DAILY_SONGS = 5;
 /** what the day's songs are drawn from, by the page's language */
-export const dailyPool = (zh: boolean) => (zh ? "#hits" : "#en");
+export const dailyPool = (zh: boolean) => (zh ? "#hits" : "#hits-en");
 
 /** the date on this phone, "2026-12-21": its own midnight is when a new record comes out */
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

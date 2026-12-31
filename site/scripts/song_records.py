@@ -7,6 +7,7 @@ list (src/data/songs.ts) or looked up on Apple's search, whichever has it.
     python3 scripts/song_records.py --write    add the new songs to src/data/songs.ts, then run `npx tsx scripts/records.ts`
 
 A line in a list is "singer: title | title". Lines that find nothing are printed at the end: fix the spelling or drop them.
+"title @1440662804" is that very recording, by its Apple id (where the first one found is made again years later).
 Needs pip's opencc-python-reimplemented.
 """
 import collections, glob, json, os, re, sys, time, urllib.parse, urllib.request
@@ -25,7 +26,7 @@ ART = re.compile(r"^https://is(\d)-ssl\.mzstatic\.com/image/thumb/(.+)/\d+x\d+bb
 SKIP = re.compile(
     r"(?<![a-z])live(?![a-z])|現場|现场|演唱會|演唱会|remix|\bmix\)|instrumental|伴奏|伴唱|純音樂|纯音乐|演奏|karaoke|\bdemo\b|acoustic|"
     r"\bversion\)|\bver\.|medley|reprise|\bintro\b|\boutro\b|interlude|commentary|鋼琴|钢琴|\bedit\)|sped up|slowed|orchestral|unplugged|a cappella|cover|tribute|"
-    r"dj ?版|dj ?何|抖音|女声版|男声版|八音盒|吉他版|originally performed|in the style of|lullaby|8.?bit|workout|オルゴール|カラオケ|カバー|歌っちゃ王", re.I)
+    r"re-?recorded|\brmx\b|dj ?版|dj ?何|抖音|女声版|男声版|八音盒|吉他版|originally performed|in the style of|lullaby|8.?bit|workout|オルゴール|カラオケ|カバー|歌っちゃ王", re.I)
 #: names Apple writes another way
 ALIAS = {
     "kesha": ["kesha", "ke$ha"], "prince": ["prince"], "伍佰 & china blue": ["wu bai", "伍佰"], "s.h.e": ["s.h.e"], "儿歌": [""], "群星": [""], "p!nk": ["pink", "p!nk"], "beyoncé": ["beyoncé", "beyonce"], "jay-z": ["jay-z", "jaÿ-z"], "girls' generation": ["girls generation", "少女時代", "소녀시대"],
@@ -56,6 +57,8 @@ by_title = collections.defaultdict(list)
 en_of, gender = {}, collections.defaultdict(collections.Counter)
 for r in rows:
     by_title[nt(r[1])].append(r)
+    if " · " in r[1]:  # (a world classic has both its names: 想象 · Imagine)
+        by_title[nt(r[1].split(" · ")[-1])].append(r)
     if r[3]:
         en_of.setdefault(na(r[2]), na(r[3]))
     if len(r) > 11 and r[11]:
@@ -88,8 +91,8 @@ def get(url):
         return json.load(open(key, encoding="utf-8"))
     if OFFLINE:
         return None
-    for i in range(7):
-        time.sleep(max(0, 4.4 - (time.time() - last)))
+    for i in range(14):
+        time.sleep(max(0, 3.3 - (time.time() - last)))
         last = time.time()
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "changle-song-list/1.0 (+https://changle.ca)"}), timeout=30) as r:
@@ -98,7 +101,7 @@ def get(url):
             return d
         except Exception as e:  # noqa: BLE001
             print("  again", str(e)[:80], file=sys.stderr, flush=True)
-            time.sleep(60 + 30 * i if "403" in str(e) else 8)
+            time.sleep(60 if "403" in str(e) and i > 7 else 1)  # (from a cloud address every other one is turned away: the next gets in)
     return None
 
 
@@ -119,7 +122,7 @@ def stores(rec, title, artist):
 MANY = collections.Counter()
 
 
-def find(rec, artist, title):
+def find(rec, artist, title, the=0):
     want, maybe = nt(title), None
     tries = [(st, False) for st in stores(rec, title, artist)]
     if MANY[(rec, artist)] >= 3 and artist not in ("儿歌", "群星"):
@@ -129,15 +132,19 @@ def find(rec, artist, title):
         term = {"term": artist, "attribute": "artistTerm", "limit": 200} if wide else {"term": f"{title} {who}".strip(), "limit": 40}
         q = urllib.parse.urlencode({**term, "entity": "song", "country": st})
         res = (get("https://itunes.apple.com/search?" + q) or {}).get("results", [])
-        short = 40_000 if rec in ("kids", "cny", "xmas") else 95_000
+        short = 40_000 if rec in ("kids", "cny", "xmas", "kids-en", "xmas-en") else 95_000
         ok = []
         for i, x in enumerate(res):
             if x.get("kind") != "song" or not str(x.get("previewUrl", "")).startswith("https://audio-ssl.itunes.apple.com/") or (x.get("trackTimeMillis") or 0) < short:
                 continue
             name = x.get("trackName", "")
-            if nt(name) != want or SKIP.search(name) or SKIP.search(x.get("collectionName", "")) or SKIP.search(x.get("artistName", "")):
-                continue
             who_ok = same_artist(artist, x.get("artistName", ""))
+            # (How Do I Live isn't a live one, Bill Medley isn't a medley, and a "Deluxe Version" of an album has the song itself)
+            album = re.sub(r"(deluxe|expanded|bonus track|special|anniversary|remastered|international|standard)\s+(edition|version)\)", "", x.get("collectionName", ""), flags=re.I)
+            if the and x.get("trackId") != the:
+                continue
+            if nt(name) != want or (not the and ((SKIP.search(name) and not SKIP.search(title)) or SKIP.search(album) or (SKIP.search(x.get("artistName", "")) and not who_ok))):
+                continue
             year = int((x.get("releaseDate") or "9999")[:4])
             ok.append(((0 if who_ok else 1, 0 if x.get("trackExplicitness") != "explicit" else 1, 1 if x.get("collectionArtistName") else 0, year, i), x, st, who_ok))
         ok.sort(key=lambda t: t[0])
@@ -181,7 +188,7 @@ def pack(x, store, rec, title, artist, right):
         k |= 2
     if y and y < OLD.get(l, 2003):
         k |= 1
-    if rec in ("screen",):
+    if rec in ("screen", "screen-en"):
         k |= 128
     name = artist if right and artist not in ("儿歌", "群星") else x["artistName"]
     if zh:
@@ -203,7 +210,8 @@ ids = {r[0] for r in rows}
 have = {}      # record -> ids
 new = {}       # id -> row
 lost = []
-ORDER = ["hits", "ktv", "y2k", "viral", "love", "canto", "gold", "en", "throwback", "kpop", "jpop", "screen", "xmas", "nye", "kids", "cny", "vpop"]
+ORDER = ["hits", "ktv", "y2k", "viral", "love", "canto", "gold", "en", "throwback", "kpop", "jpop", "screen", "xmas", "nye", "kids", "cny", "vpop",
+         "both", "hits-en", "ktv-en", "y2k-en", "viral-en", "love-en", "screen-en", "kids-en", "xmas-en", "nye-en", "classic-en"]
 only = [a for a in sys.argv[1:] if not a.startswith("--")]
 kept = json.load(open(os.path.join(HERE, "records", "ids.json"), encoding="utf-8"))
 for rec in ORDER:
@@ -226,6 +234,7 @@ for rec in ORDER:
         for title in (t.strip() for t in titles.split("|")):
             if not title:
                 continue
+            title, _, the = title.partition(" @")
             mine = [r for r in by_title.get(nt(title), []) if same_artist(artist, r[2], r[3])]
             if mine:
                 # (the earliest, and the singer's own rather than a duet)
@@ -233,7 +242,7 @@ for rec in ORDER:
                 if mine[0][0] not in got:
                     got.append(mine[0][0])
                 continue
-            x, st, right = find(rec, artist, title)
+            x, st, right = find(rec, artist, title, int(the or 0))
             if not x:
                 lost.append((rec, artist, title, "nothing"))
                 continue

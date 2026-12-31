@@ -5,7 +5,7 @@
  *   npx tsx tests/tune.test.ts
  */
 import { RECORD_IDS } from "../src/data/recordIds";
-import { firstRec, CRATE, isList, LISTS, poolOfRec, recOf, shelf } from "../src/data/records";
+import { firstRec, CRATE, homeRecs, isList, LISTS, oneSided, poolOfRec, REC, recOf, shelf, twinOf, type ShelfOf } from "../src/data/records";
 import { SONG_ROWS } from "../src/data/songs";
 import { challengeCode, readChallenge } from "../src/party/tune/challenge";
 import { dailyIds, dailySeed, DAILY_SONGS } from "../src/party/tune/daily";
@@ -62,8 +62,9 @@ for (const id of LISTS) {
   ok(phone.length >= (id === "hits" ? 100 : 20), `${id}: enough songs for a night`);
   ok(agree === some.length * 2 && four === some.length * 2, `${id}: the same four titles on a phone and on the server, easy and hard`);
   // (a record of one-song singers, carols or nursery songs, fills up with the record's other titles)
-  const few = ["xmas", "cny", "viral", "screen", "kids", "throwback"].includes(id);
-  ok(theirs >= some.length * (few ? 0.3 : 0.7), `${id}: hard, the four are the singer's own (${theirs} of ${some.length})`);
+  // (the English twins have more of those; an orchestra has none)
+  const least = id === "classic-en" ? 0 : /^(xmas|cny|viral|screen|kids|throwback|nye)|-en$/.test(id) ? 0.3 : 0.7;
+  ok(theirs >= some.length * least, `${id}: hard, the four are the singer's own (${theirs} of ${some.length})`);
   // (one song by two singers, or two songs of one name: a night deals the title once)
   ok(poolSize(songs, `#${id}`) >= songs.length * (id === "cny" ? 0.8 : 0.95), `${id}: hardly a title twice`);
 }
@@ -96,15 +97,39 @@ for (const id of LISTS) {
 
 /* the shelf through the year */
 {
-  const on = (d: string, zh = true, daily = true, group = false) => shelf(zh, new Date(`${d}T12:00:00`), daily, group).map((r) => r.id);
+  const on = (d: string, zh = true, daily = true, group = false, more: ShelfOf = {}) => shelf(zh, new Date(`${d}T12:00:00`), { daily, group, ...more }).map((r) => r.id);
+  const twins = CRATE.filter((r) => r.id.endsWith("-en")).length;
   ok(on("2026-12-21").slice(0, 3).join() === "daily,hits,xmas" && firstRec(true) === "hits" && !on("2026-12-21").includes("cny"), "December: it opens at 人人会唱, today's record on its left and 圣诞 on its right");
   ok(on("2027-02-06")[2] === "cny" && !on("2027-02-06").includes("xmas"), "New Year: 新年 there instead");
   ok(on("2026-12-21")[3] === "nye" && on("2026-12-31")[2] === "nye" && on("2027-01-03")[2] === "nye" && !on("2026-12-31").includes("xmas") && !on("2027-01-04").includes("nye") && !on("2026-12-19").includes("nye"), "跨年: from Dec 20, after 圣诞, then in its place, and over into January");
-  ok(!on("2027-06-01").some((x) => x === "xmas" || x === "nye" || x === "cny") && on("2027-06-01").length === CRATE.length - 4 && !on("2027-06-01").includes("ours"), "the rest of the year none of them, and everything else is there");
-  ok(on("2027-06-01", false)[1] === "en" && firstRec(false) === "en" && new Set(on("2027-06-01", false)).size === CRATE.length - 4, "an English phone starts at Pop Hits, nothing lost");
-  ok(on("2027-06-01", true, false)[1] === "hits" && !on("2027-06-01", true, false).includes("daily") && on("2027-06-01", true, false).length === CRATE.length - 5, "without the record of the day there's still one on either side");
-  ok(on("2026-12-24", true, true, true).slice(0, 3).join() === "ours,hits,xmas" && on("2026-12-24", true, true, true).includes("daily") && on("2026-12-24", false, false, true).slice(0, 2).join() === "ours,en", "with enough of them to guess whose: a song from each on its left, in place of the day's, which is for one");
+  ok(!on("2027-06-01").some((x) => x === "xmas" || x === "nye" || x === "cny") && on("2027-06-01").length === CRATE.length - twins - 4 && !on("2027-06-01").includes("ours") && !on("2027-06-01").some((x) => x.endsWith("-en")), "the rest of the year none of them, and everything else is there, once");
+  ok(on("2027-06-01", false).slice(0, 3).join() === "daily,hits-en,en" && firstRec(false) === "hits-en" && new Set(on("2027-06-01", false)).size === on("2027-06-01", false).length, "an English phone starts at its own Everybody Knows, then Pop Hits");
+  ok(on("2027-06-01", true, false)[1] === "hits" && !on("2027-06-01", true, false).includes("daily") && on("2027-06-01", true, false).length === CRATE.length - twins - 5, "without the record of the day there's still one on either side");
+  ok(on("2026-12-24", true, true, true).slice(0, 3).join() === "ours,hits,xmas" && on("2026-12-24", true, true, true).includes("daily") && on("2026-12-24", false, false, true).slice(0, 2).join() === "ours,hits-en", "with enough of them to guess whose: a song from each on its left, in place of the day's, which is for one");
   ok(CRATE.filter((r) => isList(r.id)).length === LISTS.length, "every list is on the shelf");
+
+  /* whose songs they are: what a phone that reads no Chinese is offered, it can sing along to */
+  const L = new Map(ALL.map((s) => [s.id, s]));
+  const chinese = (id: string) => (RECORD_IDS[id as keyof typeof RECORD_IDS] ?? []).filter((n) => [0, 2].includes(L.get(n)!.l) || /[\u3400-\u9fff]/.test(L.get(n)!.t.split(" · ").pop()!));
+  for (const day of ["2026-12-24", "2026-12-30", "2027-02-06", "2027-06-01"]) {
+    const en = shelf(false, new Date(`${day}T12:00:00`), { group: true, table: true });
+    ok(
+      en.filter((r) => isList(r.id) && r.of !== "zh" && r.id !== "jpop").every((r) => chinese(r.id).length === 0) && en.findIndex((r) => r.of === "zh") > 15,
+      `an English shelf on ${day}: not one Chinese song but on the ones that say so, and those are at the back`,
+    );
+    ok(new Set(en.map((r) => r.en)).size === en.length, `and no two on it with the same name`);
+    const zh = shelf(true, new Date(`${day}T12:00:00`), { group: true, table: true });
+    ok(new Set(zh.map((r) => r.zh)).size === zh.length && zh[2 + zh.filter((r) => r.season).length].id === "both", `a Chinese table on ${day}: what a foreign friend knows too comes right after the season's`);
+  }
+  ok(LISTS.filter((id) => id.endsWith("-en") || id === "both").every((id) => chinese(id).length === 0 && RECORD_IDS[id].length >= 45), "the English lists have no Chinese song, and enough of their own");
+  ok(CRATE.filter((r) => r.of === "zh" && isList(r.id)).every((r) => /C-Pop|Chin|Canto|Mando|Asia|Lunar/.test(r.en)), "and a Chinese one says so in its English name");
+  ok(new Set(CRATE.map((r) => r.en)).size === CRATE.length && new Set(CRATE.map((r) => r.zh)).size === CRATE.length, "no two records of one name, in either language");
+  ok(homeRecs(["ko-KR", "en-US"]).join() === "kpop" && homeRecs(["en-CA", "zh-Hans-CN", "ja"]).join() === "hits,jpop" && homeRecs(["zh-HK"]).join() === "canto" && homeRecs(["fr-CA"]).join() === "", "a second language the phone reads");
+  ok(on("2027-06-01", false, true, false, { reads: ["ko-KR"] })[2] === "kpop" && on("2027-06-01", false, true, false, { reads: ["en-CA", "zh-CN"] })[2] === "hits" && on("2027-06-01", true, true, false, { reads: ["zh-CN"] })[2] === "ktv", "brings that record up front");
+  ok(on("2027-06-01", true, false, true, { on: "hits-en" })[2] === "hits-en" && on("2027-06-01", false, false, true, { on: "love" })[2] === "love" && on("2027-06-01", false, false, true, { on: "kpop" }).filter((x) => x === "kpop").length === 1, "what somebody else's phone put on is there, once");
+  ok(twinOf("hits", false) === "hits-en" && twinOf("hits-en", true) === "hits" && twinOf("kpop", false) === "kpop" && twinOf("both", true) === "both" && twinOf("en", true) === "en" && CRATE.every((r) => twinOf(twinOf(r.id, false), true) === r.id.replace(/-en$/, "")), "a page turned to the other language has the same record in it");
+  ok(firstRec("both") === "both" && firstRec("zh") === "hits" && firstRec("en") === "hits-en", "and a table of both opens at what both know");
+  ok(oneSided(REC.hits, true) && oneSided(REC["hits-en"], false) && !oneSided(REC.both, true) && !oneSided(REC.kpop, true) && !oneSided(REC.en, true), "a record only one side of the table knows");
 }
 
 /* how everyone looks */

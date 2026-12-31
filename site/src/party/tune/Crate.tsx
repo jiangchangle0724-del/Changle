@@ -27,7 +27,7 @@ export function Sleeve({ rec, title, small = false, now = false, discRef }: { re
       )}
       <span className="sl-card">
         <span className="sl-rings" aria-hidden="true" />
-        <span className={`sl-name ${name.length > (zh ? 5 : 12) ? "is-long" : ""}`}>
+        <span className={`sl-name ${name.length > (zh ? 5 : 12) ? "is-long" : ""} ${!zh && /\w{10}/.test(name) ? "is-wide" : ""}`}>
           {name}
           {zh && !title && rec.zh !== rec.en && <small>{rec.en}</small>}
         </span>

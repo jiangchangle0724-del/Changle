@@ -1,7 +1,7 @@
 import { OUR_THEMES } from "../../../data/ourThemes";
-import { LISTEN_MS, STAGE_GAPS, TUNES } from "../../../data/tunes";
+import { LISTEN_MS, STAGE_GAPS, TUNES, tunesFor } from "../../../data/tunes";
 import { RECORD_IDS } from "../../../data/recordIds";
-import type { ListId } from "../../../data/records";
+import { firstRec, type ListId, type Reads } from "../../../data/records";
 import { SONG_ROWS } from "../../../data/songs";
 import { deckOf, eachFor, ourFour, OURS_LEAST, OURS_MOST, OURS_SONGS, type OurSong } from "../../ours";
 import type { TuneView } from "../../protocol";
@@ -20,7 +20,9 @@ import { range, t, type Api, type GameDef } from "../api";
  * One second (snap): every phone plays one second of the song, then three, then the rest, each from
  * the same spot (the hook the host's phone found in the preview); the points go 3, 2, 1 with them.
  * A record (pool "#<list>", src/data/records.ts): songs picked by hand because everyone knows them; a
- * table starts on 人人会唱, everyone answering at once.
+ * table starts on 人人会唱, everyone answering at once. Everyone here, that is: each phone says whether it
+ * reads Chinese (`reads`), and until the host picks one, a table that doesn't gets the English hits, and a
+ * table of both what both grew up with.
  * A singer special (pool "@<singer>"): only that singer's songs, the four titles all theirs (so no
  * singer on them). A game never plays a title twice, so a game of a small pool (one singer, a decade
  * in one category) is no longer than the songs it has.
@@ -36,6 +38,10 @@ type Mode = TuneView["mode"];
 type S = {
   mode: Mode;
   pool: SongPool;
+  /** whether each phone here reads Chinese, as it says itself (missing in rooms from before) */
+  reads?: Record<string, boolean>;
+  /** the host has picked a record, or one has been played: it isn't changed under them */
+  picked?: boolean;
   /** how many songs (by title) the pool has: a game of real songs is no longer than that */
   size?: number;
   /** everyone answers at once from four titles (no buzzer) */
@@ -120,8 +126,6 @@ const WHOSE_NEXT_MS = 6500;
 
 const CATALOG: Song[] = SONG_ROWS.map(fromRow);
 const CATALOG_IDS = new Set(CATALOG.map((x) => x.id));
-/** what a new table has on: the record everyone knows */
-const FIRST_POOL = "#hits";
 for (const [id, ids] of Object.entries(RECORD_IDS)) knowRecord(id as ListId, ids);
 const ON_RECORDS = new Set(Object.values(RECORD_IDS).flat());
 const mates = new Map<number, Song[]>();
@@ -169,6 +173,25 @@ const guessers = (s: S, api: Api) => {
   return players(s, api).filter((p) => !by.includes(p));
 };
 const sizeOf = (s: S) => poolSize(songsOf(s), s.pool);
+
+/** Who's at the table, by what their phones read ("" until one of them has said). */
+function readsOf(s: S, api: Api): Reads | "" {
+  const said = api.ids().flatMap((p) => s.reads?.[p] ?? []);
+  return !said.length ? "" : said.every(Boolean) ? "zh" : said.some(Boolean) ? "both" : "en";
+}
+/** A table nobody has picked a record for has the one everybody at it knows. */
+const OPENS = (["zh", "en", "both"] as const).map((r) => `#${firstRec(r)}`);
+function settle(s: S, api: Api) {
+  // (a room from before `picked` with another record on: somebody chose it)
+  if (s.picked || s.phase !== "ready" || s.mode !== "songs" || s.ours || !OPENS.includes(s.pool)) return;
+  const pool = `#${firstRec(readsOf(s, api) || "zh")}`;
+  if (s.pool === pool) return;
+  s.pool = pool;
+  s.next = null;
+  s.size = sizeOf(s);
+  s.noSongs = false;
+  pickFirst(s, api);
+}
 
 /**
  * One second, before the first song: pick it already, so every phone loads it while the table sets
@@ -240,9 +263,12 @@ function go(s: S, api: Api) {
     s.hook = s.snap ? (s.nextHook?.id === song.id ? s.nextHook.at : DEFAULT_HOOK_MS) : 0;
     s.nextHook = null;
   } else if (s.mode === "melody") {
-    if (!s.deck.length) s.deck = api.shuffle(range(TUNES.length));
+    // (the two only a Chinese table knows stay in the box when somebody here doesn't read it)
+    const known = tunesFor(readsOf(s, api) !== "en" && readsOf(s, api) !== "both");
+    s.deck = s.deck.filter((i) => known.includes(i));
+    if (!s.deck.length) s.deck = api.shuffle(known);
     s.tune = s.deck.pop()!;
-    const decoys = api.shuffle(range(TUNES.length).filter((i) => i !== s.tune)).slice(0, 3);
+    const decoys = api.shuffle(known.filter((i) => i !== s.tune)).slice(0, 3);
     s.options = api.shuffle([s.tune, ...decoys]);
     const t0 = api.now + LEAD_MS;
     s.stageAt = STAGE_GAPS.map((g) => t0 + g);
@@ -403,7 +429,7 @@ export const tune: GameDef<S> = {
   init(api) {
     return {
       mode: "songs",
-      pool: FIRST_POOL,
+      pool: `#${firstRec("zh")}`,
       quiz: true,
       hard: false,
       snap: false,
@@ -441,8 +467,14 @@ export const tune: GameDef<S> = {
   act(s, pid, g, api) {
     const host = api.isHost(pid);
     switch (g.x) {
+      case "reads": {
+        (s.reads ??= {})[pid] = g.zh === true;
+        settle(s, api);
+        return;
+      }
       case "mode": {
         if (!host || (s.phase !== "ready" && s.phase !== "reveal") || (g.mode !== "songs" && g.mode !== "melody" && g.mode !== "dj" && g.mode !== "ours")) return;
+        s.picked = true;
         if (g.mode === "ours") {
           if (s.phase !== "ready") return;
           s.mode = "songs";
@@ -459,6 +491,7 @@ export const tune: GameDef<S> = {
         const pool = samePool(g.pool);
         if (!host || (s.phase !== "ready" && s.phase !== "reveal") || !pool) return;
         if (s.pool !== pool) s.next = null;
+        s.picked = true;
         s.pool = pool;
         s.ours = null;
         s.size = sizeOf(s);
@@ -570,6 +603,7 @@ export const tune: GameDef<S> = {
         // (whose it was is still open: the host has heard enough)
         if (host && s.whose?.open && s.phase === "reveal") return tell(s, api);
         if (!host || (s.phase !== "ready" && s.phase !== "reveal")) return;
+        s.picked = true;
         // the host's phone brings today's charts from Apple; every row is checked, and only Apple's preview links play
         if (Array.isArray(g.charts) && g.charts.length) {
           // keep a few dozen of each language: the whole room is saved on every move
@@ -661,6 +695,8 @@ export const tune: GameDef<S> = {
     if (s.buzzer === pid && s.phase === "answer") resolve(s, api, false);
     s.locked = s.locked.filter((p) => p !== pid);
     delete s.answers[pid];
+    delete s.reads?.[pid];
+    settle(s, api);
     if (s.ours && s.phase === "gather") delete s.ours.put[pid];
     if (s.whose?.open) {
       delete s.whose.guesses[pid];
@@ -681,6 +717,7 @@ export const tune: GameDef<S> = {
       id: "tune",
       mode: s.mode,
       pool: s.pool,
+      reads: readsOf(s, api),
       quiz,
       hard: !!s.hard,
       snap: !!s.snap,
