@@ -8,7 +8,7 @@ import { fold } from "../src/core/text";
 import { DICTIONARY } from "../src/app/dictionary";
 import { HINTS } from "../src/app/hints";
 import { WORDS } from "../src/app/placewords";
-import { preview, save } from "../src/app/ledger";
+import { preview, save } from "../src/app/incoming";
 import { queued, unsorted } from "../src/app/sorting";
 import { chooseAndLearn, listed } from "../src/app/transactions";
 import { MemoryCache } from "../src/vault/memory";

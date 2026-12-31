@@ -192,6 +192,62 @@
   text-wrap: balance;
 }
 
+/* ---------- what is in it: for the site's owner alone (Opened.tsx) */
+.ours-in {
+  width: 100%;
+}
+.ours-in > summary {
+  display: grid;
+  place-content: center;
+  min-height: var(--tap);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-align: center;
+  list-style: none;
+  cursor: pointer;
+}
+.ours-in > summary > span {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.ours-in[open] > summary {
+  margin-bottom: var(--space-2);
+}
+.ours-in > summary::-webkit-details-marker {
+  display: none;
+}
+.ours-in small {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  line-height: 1.5;
+}
+.ours-in > ol {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ours-in li {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-3);
+  border-radius: var(--r-field);
+  background: var(--color-surface);
+}
+.ours-in li > b {
+  font-size: var(--text-lg);
+}
+.ours-in li > span {
+  font-size: var(--text-sm);
+}
+.ours-in .is-out > :is(b, span) {
+  color: var(--color-text-2);
+  text-decoration: line-through;
+}
+
 /* ---------- the envelope */
 .ours-post {
   align-self: center;

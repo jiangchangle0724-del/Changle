@@ -34,14 +34,14 @@
 .psp-board {
   --gap: 6px;
   --rest: 322px;
-  --row: clamp(var(--low, 42px), calc((100vh - var(--safe-top) - var(--safe-bottom) - var(--rest) - 4 * var(--gap)) / 5), var(--high, 96px));
+  --row: clamp(var(--low, 42px), calc((100vh - var(--safe-top) - var(--safe-bottom) - var(--rest) - var(--top, 0px) - 4 * var(--gap)) / 5), var(--high, 96px));
   position: relative;
   width: 100%;
   isolation: isolate;
 }
 @supports (height: 1dvh) {
   .psp-board {
-    --row: clamp(var(--low, 42px), calc((100dvh - var(--safe-top) - var(--safe-bottom) - var(--rest) - 4 * var(--gap)) / 5), var(--high, 96px));
+    --row: clamp(var(--low, 42px), calc((100dvh - var(--safe-top) - var(--safe-bottom) - var(--rest) - var(--top, 0px) - 4 * var(--gap)) / 5), var(--high, 96px));
   }
 }
 .psp-grid {
@@ -490,6 +490,18 @@ button.psp-card:active {
 }
 .game-screen:not(.has-actions) .psp-board {
   --rest: 252px;
+}
+/* a line over the game (the big screen has no sound yet, this phone has to be tapped for it): the cards make room for it */
+.net-screen:has(> .net-banner) .psp-board {
+  --top: 49px;
+}
+.net-screen:has(> .net-banner > .net-banner-btn) .psp-board {
+  --top: 70px;
+}
+@media (max-width: 359px) {
+  .net-screen:has(> .net-banner:not(:has(> .net-banner-btn)):lang(en)) .psp-board {
+    --top: 68px;
+  }
 }
 /* (the frame would put the game in the middle of whatever is left, and the cards go up and down with it) */
 .game-screen > .game-body:has(> .psp-board)::before {

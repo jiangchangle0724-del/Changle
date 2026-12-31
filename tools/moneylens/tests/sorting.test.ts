@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFile } from "../src/app/importing";
-import { accounts, BOOK, groupOf, preview, save } from "../src/app/ledger";
+import { accounts, BOOK, groupOf } from "../src/app/ledger";
+import { preview, save } from "../src/app/incoming";
 import { filedBy, offeredFor, unsorted } from "../src/app/sorting";
 import { choose, makeRule, offerRule, ruleWords, splitLine, takeBack } from "../src/app/transactions";
 import { newId } from "../src/core/ids";

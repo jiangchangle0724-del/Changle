@@ -8,8 +8,8 @@
 //    (2026-12-24), for it alone.
 //  - The thank-yous on their way. The account says it got a payment; two minutes later whoever made it gets a
 //    mail. The two minutes are for a payment marked by mistake: one taken back by then is not thanked for. One
-//    asked for by hand, from the payment itself, goes at once. A day whose mails are used up sends the rest the
-//    next day. No address is kept with a thank-you: it is looked up as the mail goes, so one taken off, or
+//    asked for by hand, from the payment itself, goes at once. With the site's mails used up, the rest go as soon as
+//    there are more. No address is kept with a thank-you: it is looked up as the mail goes, so one taken off, or
 //    switched off, in between isn't written to.
 //  - 过几天没转，自动提醒一次 (2026-12-24): the ledgers it is switched on in, after how many days, and whom it leaves out;
 //    and when each person of a ledger was last reminded, by hand or by itself. Off until somebody switches it on. When
@@ -22,18 +22,18 @@
 import { afresh, autoTime, nextLook, type AutoState, type Mark } from "../../../../site/src/split/autoplan";
 import { addressOf, nameKey, type Address } from "../../../../site/src/split/remind";
 
-/** On its way ("waiting"); today's mails are used up, so tomorrow ("later"); it went out; or it won't ("failed"). */
+/** On its way ("waiting"); the site has no mails left for now, so once it has ("later"); it went out; or it won't ("failed"). */
 export type ThankState = "waiting" | "later" | "sent" | "failed";
 /**
  * One thank-you: for which payment, in which language, how it stands, when to send it next, how often that was
  * tried, when it was asked for, and whether by hand. Once it went: whom it thanked (the person in the ledger), and for how much.
  */
 export type Thank = { ledger: string; transfer: string; lang: "zh" | "en"; state: ThankState; due: number; tries: number; at: number; hand?: true; who?: string; amount?: number };
-/** What came of sending one: it went; there is nothing to thank for any more (taken back, nobody to write to); the day's mails are used up; it can't go; or nothing answered. */
-export type Outcome = { is: "sent"; who: string; amount: number } | { is: "gone" | "full" | "no" | "down" };
+/** What came of sending one: it went; there is nothing to thank for any more (taken back, nobody to write to); no mails are left (`again`: until then, as the mail door says; else for today); it can't go; or nothing answered. */
+export type Outcome = { is: "sent"; who: string; amount: number } | { is: "full"; again?: number } | { is: "gone" | "no" | "down" };
 /** Automatic reminders switched on in a ledger: after how many days, in which language, whom they leave out, since when; when the ledger is to be looked at next, and how often nothing answered since the last look that did. */
 export type Auto = { ledger: string; days: number; lang: "zh" | "en"; skip: string[]; at: number; look: number; tries: number };
-/** What came of a look: all that was to go went (or there was nothing); the day's mails are used up; or something didn't answer. */
+/** What came of a look: all that was to go went (or there was nothing); no mails are left for now; or something didn't answer. */
 export type Looked = "done" | "full" | "down";
 
 export interface ThanksStore {
@@ -84,6 +84,13 @@ export const MAX_AUTOS = 50;
 
 /** The next day's mails, by the UTC day the counts go by, and a little into it. */
 const tomorrow = (now: number) => (Math.floor(now / DAY) + 1) * DAY + 5 * MINUTE;
+/** One that had to wait doesn't come in the night: from eight in the morning to ten in the evening in B.C. (UTC-7 all year). */
+const byDay = (at: number) => {
+  const hour = (at / (60 * MINUTE) + 17) % 24;
+  return hour >= 8 && hour < 22 ? at : Math.ceil(at + ((32 - hour) % 24) * 60 * MINUTE);
+};
+/** With no mails left: when there are more (`again`, as the mail door says; it can be later the same day), or the next day's. */
+export const later = (now: number, again?: number) => Math.min(tomorrow(now), again === undefined ? Infinity : Math.max(byDay(again), now + MINUTE));
 
 /** How one stands, and in how long it goes (none, once it has gone or won't). */
 export const standing = (t: Thank, now: number) => ({ state: t.state, in: t.state === "waiting" || t.state === "later" ? Math.max(0, t.due - now) : 0 });
@@ -204,7 +211,7 @@ export class ThanksRoom {
     const tries = thank.tries + 1;
     if (came.is === "gone") return this.store.drop(thank.ledger, thank.transfer);
     if (came.is === "sent") return this.store.put({ ...thank, state: "sent", tries, who: came.who, amount: came.amount });
-    if (came.is === "full" && now - thank.at < PATIENCE) return this.store.put({ ...thank, state: "later", due: tomorrow(now) });
+    if (came.is === "full" && now - thank.at < PATIENCE) return this.store.put({ ...thank, state: "later", due: later(now, came.again) });
     if (came.is === "down" && tries < TRIES) return this.store.put({ ...thank, state: "waiting", tries, due: now + AGAIN });
     this.store.put({ ...thank, state: "failed", tries });
   }
@@ -269,13 +276,13 @@ export class ThanksRoom {
     return this.store.autos().filter((a) => a.look <= now);
   }
 
-  /** One was looked at: again at the next day's hour; with the day's mails used up, once there are new ones; when something didn't answer, in a little while, a few times. (Nothing for one switched off meanwhile.) */
-  looked(ledger: string, came: Looked, now: number): void {
+  /** One was looked at: again at the next day's hour; with no mails left, once there are more (`again`, as the mail door says); when something didn't answer, in a little while, a few times. (Nothing for one switched off meanwhile.) */
+  looked(ledger: string, came: Looked, now: number, again?: number): void {
     const auto = this.store.autos().find((a) => a.ledger === ledger);
     if (!auto) return;
     const then = autoTime(nextLook(now));
-    const again = came === "down" && auto.tries + 1 < TRIES;
-    this.store.putAuto({ ...auto, look: came === "full" ? Math.min(then, tomorrow(now)) : again ? Math.min(then, now + AGAIN) : then, tries: again ? auto.tries + 1 : 0 });
+    const soon = came === "down" && auto.tries + 1 < TRIES;
+    this.store.putAuto({ ...auto, look: came === "full" ? Math.min(then, later(now, again)) : soon ? Math.min(then, now + AGAIN) : then, tries: soon ? auto.tries + 1 : 0 });
   }
 
   /** Those that went (or won't) long ago are forgotten. When to wake next: for the next one due, the next ledger to look at, or to forget; null when there is nothing. */
