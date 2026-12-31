@@ -50,16 +50,14 @@ export function AppNotices({ store, sync }: { store: Store; sync: () => Promise<
   useLayoutEffect(() => {
     if (update !== "waiting") return;
     let here = true;
-    // Store.flush queues behind any sync in progress. It never submits a form.
+    // Behind any sync in progress, and with what is still to be sent. It never submits a form.
     // Don't reload over unsent changes, a failed write or a newly opened screen.
-    void store.flush().then(async () => {
-      if (!here) return;
-      if (store.status().pending && clear()) await sync();
+    void sync().then(() => {
       if (!here) return;
       if (store.status().pending) setUpdate("failed");
       else if (clear()) location.reload();
       else setUpdate("idle");
-    }).catch(() => { if (here) setUpdate("failed"); });
+    });
     return () => { here = false; };
   }, [update, store]);
 
