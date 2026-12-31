@@ -1,9 +1,9 @@
 import { Camera, Eye, Luggage, MonitorSpeaker, UsersRound, Volume2, VolumeX, WifiOff, type LucideIcon } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { GAME_BY_ID } from "../games/registry";
 import { audioRunning } from "../lib/audio/engine";
-import { unlockAudio } from "../lib/sfx";
+import { onAudioState, soundBlocked, unlockAudio } from "../lib/sfx";
 import { setSoundEnabled } from "../lib/sound";
 import { howToMirror } from "../online/mirror";
 import { pickSound, soundsHere, usePicked } from "../online/oneSound";
@@ -25,6 +25,7 @@ import { Loud } from "../online/loud/Loud";
 import { Shouts } from "../online/table/Shouts";
 import { TvCorner } from "./corner";
 import { TvPenalties } from "./penalty";
+import { useTellMute } from "./mute";
 import { siteHost } from "./parts";
 import { Room } from "./Room";
 import { useRoomMusic } from "./roomMusic";
@@ -60,6 +61,8 @@ export default function Watch({ v }: { v?: GameView }) {
   const want = soundsHere(room, usePicked());
   const armed = useArmed();
   const showSound = want && sound && armed;
+  const blocked = useSyncExternalStore(onAudioState, soundBlocked, () => false);
+  useTellMute(!sound || !armed || blocked);
   // (it is the TV then: the music that a TV plays)
   useRoomMusic(showSound, v?.id ?? room?.playing ?? null);
   const toggleSound = () => {

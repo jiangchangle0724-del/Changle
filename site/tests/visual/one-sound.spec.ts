@@ -114,12 +114,12 @@ test('a big screen at the table: the phone makes no sound at all, in the lobby o
 test('the big screen sounds it, and tells the table while it can\'t be heard', async ({ page }) => {
   await listen(page);
   await shy(page);
-  const { does, ears } = await table(page, 'EARS', { tv: true });
+  const { does, mutes } = await table(page, 'EARS', { tv: true });
   await page.goto('/tv/EARS');
   await expect(page.locator('#shell')).toHaveCount(0);
-  await expect.poll(() => ears, { timeout: 10_000 }).toEqual([false]);
+  await expect.poll(() => mutes.at(-1), { timeout: 10_000 }).toBe(true);
   await page.touchscreen.tap(190, 420);
-  await expect.poll(() => ears).toEqual([false, true]);
+  await expect.poll(() => mutes.at(-1)).toBe(false);
   await expect.poll(() => radio(page), { timeout: 15_000 }).toMatch(/:/);
   await evening(page, does);
   expect((await heard(page)).length).toBeGreaterThan(20);

@@ -252,6 +252,12 @@ function silent() {
   return now.every((x) => Math.abs(x) < 1e-4);
 }
 
+/**
+ * `refreshAudio`, if nothing is to be heard right now (no music, nobody's last word). A game with a sound every few
+ * seconds never has the 20 quiet ones after which `bus` does it: between two turns, or before a line that mustn't be lost.
+ */
+export const refreshIfQuiet = (ms?: number): Promise<void> => (A && silent() ? refreshAudio(ms) : Promise.resolve());
+
 let installed = false;
 let wakeAt = 0;
 
@@ -324,6 +330,17 @@ export function soundAs(type: "playback" | "ambient" | "play-and-record") {
 
 /** Call from inside a tap when the person turns sound on, or to be sure audio is awake. */
 export function unlockAudio() {
+  onGesture();
+}
+
+/**
+ * Somebody says there is no sound, though all looks well from here: a new context, made inside their tap. (An iPhone that plays into
+ * nothing says it runs: see the top of this file. This is what 「没声音？」 does.)
+ */
+export function renewAudio() {
+  if (!enabled || lent) return;
+  rebuild();
+  arm();
   onGesture();
 }
 

@@ -35,6 +35,7 @@ import { useFullscreen } from "./fullscreen";
 import { JoinForm } from "./JoinForm";
 import { TvLoadingStage } from "./TvLoading";
 import { TvLobby } from "./TvLobby";
+import { useTellMute } from "./mute";
 import { AskWay, playHere, toHall, useAwake, useUnseen, Ways, type Way } from "./ways";
 import "./states.css";
 // the DJ booth brings the speaker (its own sound chain and music): only DJ tables load it
@@ -100,6 +101,7 @@ function TvScreen({ create, back, onFresh, onJoin, onAgain }: { create: boolean;
   const zh = lang === "zh";
   const gate = useSoundGate();
   const audio = gate.armed && sound;
+  useTellMute(!audio);
   const full = useFullscreen();
   // (the DJ booth asks for its own tap: it starts the speaker)
   const ask = askFor(gate, full, room?.playing === "dj");
@@ -111,8 +113,6 @@ function TvScreen({ create, back, onFresh, onJoin, onAgain }: { create: boolean;
   useScreenFx(audio && own);
   // (from the click that lets this screen make a sound)
   useRoomMusic(audio, on ?? null);
-  // the phones are silent for it, so while it can't be heard yet the host's says so (打碟 asks for its own tap)
-  useEars(sound && !gate.armed && on !== "dj");
 
   // a fresh code that turned out to be taken, or the last table gone: quietly try another
   useEffect(() => {
@@ -265,26 +265,6 @@ function TvUpright({ gate, play, turn, onWay }: { gate: Gate; play: boolean; /**
 }
 
 /* ------------------------------------------------------------------ sound: a TV needs one click first */
-
-/** Tells the table that this screen still waits for the click that lets it sound (`waits`), and when it has had it. */
-function useEars(waits: boolean) {
-  const { ears, status } = useRoom();
-  const told = useRef(false);
-  useEffect(() => {
-    if (status !== "open") return void (told.current = false);
-    if (!waits) {
-      if (told.current) ears(true);
-      told.current = false;
-      return;
-    }
-    // (a browser that lets the site play by itself has shown so by then)
-    const id = window.setTimeout(() => {
-      told.current = true;
-      ears(false);
-    }, 1500);
-    return () => window.clearTimeout(id);
-  }, [waits, status, ears]);
-}
 
 type Gate = { armed: boolean; sound: boolean; setSound: (on: boolean) => void };
 
