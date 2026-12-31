@@ -345,11 +345,16 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
   const [lent, setLent] = useState<{ guest: Guest; at: number } | null>(null);
   const onMine = show?.on === "phone" && show.by === me;
   const heard = useRef(false);
+  const begunHere = useRef(false);
   useEffect(() => {
-    if (!lent) heard.current = false;
-    else if (onMine) heard.current = true;
+    if (!lent) {
+      heard.current = false;
+      // (the page was opened again in the middle of it: back to the card, which can have it once more)
+      if (onMine && !begunHere.current) g("showOver", { at: show?.at });
+    } else if (onMine) heard.current = true;
     // (stopped from another phone)
     else if (heard.current) setLent(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lent, onMine]);
   /** 来一段, between two spins, for the host: the list, and which one */
   const [listing, setListing] = useState(false);
@@ -358,6 +363,7 @@ export function NetTruth({ v, onLeave }: { v: TruthView; onLeave: () => void }) 
     haptic(12);
     if (on === "phone") {
       guestStage.current?.tap();
+      begunHere.current = true;
       setLent({ guest, at: Date.now() });
     } else setWant(null);
     g("show", { on, guest });

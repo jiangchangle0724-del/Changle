@@ -114,7 +114,7 @@ export function GuestStage({
   }, [playing, tv]);
 
   const stage = (
-    <div ref={box} className="tg-stage" tabIndex={tv ? undefined : -1} data-on={playing || undefined} data-tv={tv || undefined} style={lightOf(guest)} role={tv ? undefined : "dialog"} aria-label={guestName(guest, bit.lang)} aria-hidden={!playing || undefined} inert={!playing || undefined}>
+    <div ref={box} className="tg-stage" tabIndex={tv ? undefined : -1} data-on={playing || undefined} data-tv={tv || undefined} style={lightOf(guest)} role={tv ? undefined : "dialog"} aria-modal={(playing && !tv) || undefined} aria-label={guestName(guest, bit.lang)} aria-hidden={!playing || undefined} inert={!playing || undefined}>
       {guest.game === "dance" ? (
         <Dance ref={dance} song={guest.song} guest={guest} lang={bit.lang} people={bit.people} by={by} tv={tv} sound={bit.sound} playing={playing} go={go} onGo={onGo} onOver={(how) => over.current(how)} />
       ) : (
@@ -225,6 +225,8 @@ function Dance({ song, guest, lang, people, by, tv, sound, playing, go, onGo, on
         return b && { ctx: b.c, clock: () => performance.now() };
       },
       at: (step) => {
+        // (a big screen nobody had clicked: the click its page asks for in there wakes this one's sound too, and the phones hear of it)
+        if (step === "wait") frame.current?.contentWindow?.addEventListener("pointerdown", () => unlockAudio());
         setIs(step);
         if (step === "cue" || step === "dance") live.current.onGo?.();
         if (step === "gone" && live.current.playing) live.current.onOver("done");
