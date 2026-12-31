@@ -37,7 +37,7 @@
  * statement of its own.
  */
 import { currencyNamed, currencySaid } from "./currency";
-import { dayNumber, parseDay, type DateStyle, type Day } from "./dates";
+import { addDays, dayNumber, parseDay, type DateStyle, type Day } from "./dates";
 import type { AccountKind, ParsedLine, ParsedStatement, ReadResult, Warning } from "./model";
 import { MAX_LINES } from "./ofx";
 import { said as takenApart } from "./how";
@@ -302,6 +302,33 @@ function opensNext(page: readonly Line[], next: readonly Line[] | undefined, n: 
   const amounts = ({ cells }: Line): boolean => cells.some((cell) => amountOf(cell, currency, decimal));
   const here = page.slice(n + 1, n + 3).find(amounts), line = here ?? (page.slice(n + 1).some(amounts) ? undefined : next?.slice(0, 8).find(amounts));
   return !!line && isLabel(plain(leadingDates(line.cells.filter((cell) => !amountOf(cell, currency, decimal)).map((cell) => cell.text).join(" "), 2).rest), OPENING);
+}
+
+/** How many days outside its period a statement's line can be from: a purchase before it that was posted in it. */
+const AROUND = 10;
+/**
+ * Which stands first in the lines' days where they are numbers and leave it open ("05/12/2026", on every line up to the
+ * 12th of a month): what another such day of the first page can only be ("31/12/2026"), or else the way that puts them all
+ * in the period, or before the day, which the page says in words. Null where it says neither, or both ways fit.
+ */
+function orderOf(laid: readonly (readonly Line[])[], days: readonly Written[]): DateStyle | null {
+  const texts = (laid[0] ?? []).map((line) => line.cells.map((cell) => cell.text).join(" ")), first = new Set<DateStyle>();
+  for (const text of texts) for (const [, a, , b] of text.matchAll(/(?:^|[^\d/.-])(\d{1,2})([/.-])(\d{1,2})\2(?:\d{4}|\d{2})(?![\d/.-])/g)) if (Number(a) > 12 !== Number(b) > 12) first.add(Number(a) > 12 ? "DMY" : "MDY");
+  if (first.size === 1) return [...first][0]!;
+  const day = texts.flatMap((text) => (/due|expir|effective|valid|before|after|until/i.test(text) || /\d[/.-]\d{1,2}[/.-]\d/.test(text) ? [] : fullDates(text, "MDY")))[0];
+  /** The days the statement is of, a period in numbers read the same way as the lines. */
+  const span = (style: DateStyle): readonly [Day, Day] | null => {
+    const range = texts.map((text) => rangeOf(text) ?? fullDates(text, style)).find((days) => days.length === 2);
+    return range ? [range[0]!, range[1]!] : day ? [addDays(day, -62), day] : null;
+  };
+  for (const slack of [0, AROUND]) {
+    const fits = (["MDY", "DMY"] as const).filter((style) => {
+      const [from, to] = span(style) ?? [];
+      return from && to && from < to && days.every((written) => { const at = dayOf(written, style, to); return at !== null && dayNumber(at) >= dayNumber(from) - slack && dayNumber(at) <= dayNumber(to) + slack; });
+    });
+    if (fits.length === 1) return fits[0]!;
+  }
+  return null;
 }
 
 /** `called`: its kind is only what an account is called over the table, not beside the number. `turned`: a card's, that prints what was bought with a minus. */
@@ -668,9 +695,10 @@ function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonl
   const numeric = found.flatMap((one) => one.row.dates).filter((written) => written.numbers && !/^\d{4}/.test(written.raw));
   const reads = (style: DateStyle): boolean => numeric.every((written) => parseDay(written.full ? written.raw : `${written.raw}/2000`, style) !== null);
   const [monthFirst, dayFirst] = [reads("MDY"), reads("DMY")];
-  const style: DateStyle = monthFirst || !dayFirst ? "MDY" : "DMY";
+  const told = numeric.length && monthFirst && dayFirst ? orderOf(laid, numeric) : null;
+  const style: DateStyle = told ?? (monthFirst || !dayFirst ? "MDY" : "DMY");
   const dateWarnings = new Set<Warning>();
-  if (numeric.length && monthFirst && dayFirst) dateWarnings.add("date-order-guessed");
+  if (numeric.length && monthFirst && dayFirst && !told) dateWarnings.add("date-order-guessed");
 
   // --- what the statement says of itself: its balances, its period, its number, and whether it is a card's
   const said: Said = { card: false };

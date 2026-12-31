@@ -706,6 +706,9 @@ Most people's "bank statement" is a PDF. A PDF has no columns, only text at plac
   that happens to start with one). A card's balance is what is owed: a balance below zero here,
   unless it says "CR". With no such labels, a balance after every line says both; where only the
   opening one has a label, the last balance printed is the closing one.
+- Which of two numbers is the month ("05/12"), where every line leaves it open, is what another day of the
+  first page can only be ("31/12/2026"), or the way that puts them all in the statement's period
+  (`orderOf`). Where it says none, the month is taken to stand first.
 - A date without a year takes the statement's: the latest year that does not put the line more
   than a week past the statement's date or the end of its period. A statement that gives neither
   has those lines counted as not read.
