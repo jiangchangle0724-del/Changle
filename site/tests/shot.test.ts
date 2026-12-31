@@ -216,6 +216,7 @@ test("what it says of the three pictures is never more than it knows", () => {
   assert.equal(remark([[o, o], [o, hm], [o, o]]), "full", "one of them is for people to decide: not three out of three yet");
   assert.equal(remark([[o, gone], [o, o], [gone, gone]]), "full");
   assert.equal(remark([[o, gone], [o, x], [o, x]]), "some");
+  assert.equal(remark([[hm, hm], [o, gone], [o, x]]), "some", "the first couldn't be looked at: no cheer for it");
   assert.equal(remark([[o, x], [x, o], [x, x]]), "poses");
 });
 

@@ -113,8 +113,10 @@ export function remark(pics: readonly Pic[]): Spoken | null {
   if (every.every((m) => !m.sure)) return null;
   if (every.every((m) => !m.seen)) return "none";
   if (every.every((m) => m.seen && m.ok && m.sure)) return "all";
-  if (pics.some(all)) return "full";
-  return every.some((m) => !m.seen) ? "some" : "poses";
+  // (a picture nothing is known of counts as right until people have looked: it is no reason to cheer)
+  if (pics.some((p) => all(p) && p.some((m) => m.sure))) return "full";
+  if (every.some((m) => !m.seen)) return "some";
+  return every.some((m) => !m.ok) ? "poses" : null;
 }
 /** Between two turns: who does what in the one that comes. */
 export const nextTurnSay = (up: number, squads: number, zh: boolean) =>
