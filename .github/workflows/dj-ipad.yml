@@ -55,6 +55,10 @@ jobs:
           npm run build && mv dist ../dist-old
           # (nothing here is in the walk, and it's two thirds of it)
           rm -rf ../dist-*/{sounds,models,drama,og}
+          # (what the stand-in player plays: five minutes of moving picture with a tone)
+          sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg > /dev/null
+          ffmpeg -v error -f lavfi -i testsrc2=size=640x360:rate=10:duration=300 -f lavfi -i sine=frequency=330:duration=300 -c:v libx264 -preset veryfast -crf 40 -g 20 -pix_fmt yuv420p -c:a aac -b:a 48k -movflags +faststart ../dist-new/zz-video.mp4
+          cp ../dist-new/zz-video.mp4 ../dist-old/
         env:
           VITE_ROOMS_URL: ws://127.0.0.1:4173/__rooms
       - uses: actions/upload-artifact@v4
@@ -105,7 +109,7 @@ jobs:
         env:
           DEVICE: ${{ matrix.device }}
           XCODE: ${{ matrix.xcode }}
-          STEPS: glass,lab-stop,lab-cue-hand,new-hand,new-asked,old-asked
+          STEPS: glass,lab-cue-hand,new-mock-hand,old-mock-hand,new-mock-asked,old-mock-asked
       - run: bash scripts/ios_dj/ipad/wait.sh 480
       - uses: actions/upload-artifact@v4
         with:
