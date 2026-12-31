@@ -336,6 +336,9 @@ try {
   await title(page, "Your spending, in bloom").waitFor();
   await page.getByRole("button", { name: "中文" }).click();
   await title(page, "花掉的钱，开成一朵花").waitFor();
+  // (the merchants the app knows are not asked for before there is a vault to open: src/app/shops.ts)
+  const shopsAsked = (on: Page): Promise<string[]> => on.evaluate(() => performance.getEntriesByType("resource").map((e) => new URL(e.name).pathname).filter((path) => path.startsWith("/assets/shops")));
+  assert.deepEqual(await shopsAsked(page), []);
 
   // ---- the server cannot be reached: said so, with a way to try again
   await page.route("**/api/vault", (route) => route.abort());
@@ -470,6 +473,20 @@ try {
   await noSecrets(page);
   await unreadable("reloaded");
   await screen(page, "reopened");
+
+  // ---- the merchants the app knows come beside the opening: without them no vault is shown, its lines would be filed
+  // wrong. Trying again asks for them once more, without the page being loaded again.
+  assert.equal((await shopsAsked(page)).length, 1);
+  await page.route("**/assets/shops-*.txt", (route) => route.abort());
+  await page.reload();
+  await title(page, "没连上").waitFor();
+  assert.equal(await homeTitle(page).count(), 0);
+  const loaded = await page.evaluate("performance.timeOrigin");
+  await page.unroute("**/assets/shops-*.txt");
+  await page.getByRole("button", { name: "再试一次" }).click();
+  await homeTitle(page).waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
+  assert.equal(await page.evaluate("performance.timeOrigin"), loaded);
 
   // No 15-minute lock. Advancing the browser's timer does not advance the server's session clock.
   await page.clock.install();

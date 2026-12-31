@@ -23,12 +23,11 @@ import { fold, tidy } from "../core/text";
 import { lineMerchant } from "./overview";
 import { layoutsOf, numbers } from "./relationships";
 import { plain } from "../core/marks";
-import { DICTIONARY } from "./dictionary";
-import { ZH_NAMES } from "./dictionary-zh";
 import type { Store } from "../vault/sync";
 import { accounts, BOOK, bookOf, groupOf, imports, madeAt, sameAccounts, storedTxns, txns, unsureMoves } from "./ledger";
 import { onceFor } from "./once";
 import { tellerOf, type Told } from "./onemoney";
+import { DICTIONARY, ZH_NAMES } from "./shops";
 export { sameAccounts } from "./ledger";
 
 /**
