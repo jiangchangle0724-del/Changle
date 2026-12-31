@@ -15,5 +15,7 @@ export const AWARDS_AI = {
   /** titles they have had already, sent along so that the next ones are others */
   had: 30,
 };
+/** Where a Chinese title may break over two lines, when whoever wrote it has said so: nothing to see, and no width (party/superlatives/words.ts). */
+export const BREAK = "\u200b";
 /** How many to ask for: everybody something was said about gets one, and there are some over. */
 export const awardsFor = (people: number) => Math.min(AWARDS_AI.most, Math.max(10, people + 2));
