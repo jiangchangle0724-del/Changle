@@ -233,6 +233,8 @@ export type RoomEvent =
 
 export type RoguePhase = "draw" | "pick" | "judge" | "done" | "garden-pick" | "garden" | "grab" | "sevens-start" | "sevens";
 export type RogueHolders = { buddy?: string; camera?: string; nose?: string; wc?: string; trouble?: string };
+/** 抢票, how it ended: one hand was slower, one was too early, nobody slapped at all, or the holder let them have it (or never answered). */
+export type SnatchEnd = "slow" | "early" | "nobody" | "given";
 export type RogueView = {
   id: "rogue";
   turn: string;
@@ -242,6 +244,8 @@ export type RogueView = {
   phase: RoguePhase;
   holders: RogueHolders;
   wcUsed: boolean;
+  /** 抢票: who has already been after the pass of whoever has it now (one try each; rooms from before it: nobody can) */
+  tried?: string[];
   reshuffled: boolean;
   /** the camera and the nose go once per card: which ones their current holder has used */
   used?: { camera?: boolean; nose?: boolean };
@@ -268,7 +272,12 @@ export type RogueView = {
   /** `opens`: when the number may be tapped */
   grab: { next: number; claimed: Record<string, number>; opens?: number; endsAt: number } | null;
   sevens: { n: number; speaker: string; endsAt: number; log: { pid: string; n: number; pass: boolean }[] } | null;
-  interrupt: { kind: "camera"; by: string; phase: "freeze" | "judge"; endsAt: number } | { kind: "nose"; by: string; endsAt: number; tapped: string[] } | null;
+  interrupt:
+    | { kind: "camera"; by: string; phase: "freeze" | "judge"; endsAt: number }
+    | { kind: "nose"; by: string; endsAt: number; tapped: string[] }
+    /** 抢票: `by` is after the pass `holder` had. "dare": will they take it up? "set": the word comes at `opens`; "done": `won` has it, and how fast each was (ms after the word) */
+    | { kind: "snatch"; by: string; holder: string; phase: "dare" | "set" | "done"; opens: number; endsAt: number; slaps: Record<string, number>; won?: string; why?: SnatchEnd }
+    | null;
 };
 
 /** 悄悄话: how long the coin spins before everyone sees how it landed (ms). */

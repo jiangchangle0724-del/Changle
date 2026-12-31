@@ -1,13 +1,21 @@
-import { cardsOf, customWay, fullDeck, POWER_RANK, RANKS, ROGUE_MS, ROGUE_NOTES as N, ruleFor, ruleWords, VARIANTS, type House, type Rank } from "../../../data/rogue13";
+import { canSnatch, cardsOf, customWay, fullDeck, POWER_RANK, RANKS, ROGUE_MS, ROGUE_NOTES as N, ruleFor, ruleWords, SNATCH_MS, tenseFor, VARIANTS, type House, type Rank } from "../../../data/rogue13";
 import type { T } from "../../../i18n";
-import type { RogueHolders, RoguePhase, RogueView } from "../../protocol";
+import type { RogueHolders, RoguePhase, RogueView, SnatchEnd } from "../../protocol";
 import { byPenalty, intIn, type Api, type GameDef } from "../api";
 
 const DECK = fullDeck();
 
 type Interrupt =
   | { kind: "camera"; by: string; phase: "freeze" | "judge"; endsAt: number }
-  | { kind: "nose"; by: string; endsAt: number; taps: Record<string, number> };
+  | { kind: "nose"; by: string; endsAt: number; taps: Record<string, number> }
+  | Snatch;
+
+/**
+ * 抢票 (Steve, 12-31): `by` is after the bathroom pass `holder` has. "dare": the holder takes them on, or gives it up;
+ * "set": both have a finger ready for the word, at `opens`; "done": everyone sees who has it (`won`) and why.
+ * `slaps`: how many ms after the word each of them was, by their own phone's clock, so that a slow line loses nobody the pass.
+ */
+type Snatch = { kind: "snatch"; by: string; holder: string; phase: "dare" | "set" | "done"; opens: number; endsAt: number; slaps: Record<string, number>; won?: string; why?: SnatchEnd };
 
 type S = {
   deck: number[];
@@ -17,6 +25,8 @@ type S = {
   phase: RoguePhase;
   holders: RogueHolders;
   wcUsed: boolean;
+  /** 抢票: who has already been after the pass, and off whom ("p2>p0"): everyone gets one try at each of its holders */
+  tried?: string[];
   reshuffled: boolean;
   garden: { kind: number; speaker: string; endsAt: number; said: number; last?: string } | null;
   /** `opens`: when the number may be tapped, once everyone has seen the card (tables from before this field: at once) */
@@ -86,6 +96,7 @@ function freshDeck(s: S, api: Api) {
   s.drawer = null;
   s.holders = {};
   s.wcUsed = false;
+  s.tried = [];
   s.used = {};
   s.log = [];
   s.tally = {};
@@ -188,6 +199,30 @@ function resolveNose(s: S, api: Api, timedOut: boolean) {
   if (tapped.length) penPower(s, api, [tapped[0][0]], N.noseSlow);
 }
 
+/** Whether `pid` may go after the pass now, and off whom: it is unused, its holder's phone is here, and they haven't tried that holder before. */
+function after(s: S, pid: string, api: Api) {
+  const holder = s.holders.wc;
+  if (!holder || holder === pid || s.wcUsed || !canSnatch(s.house) || !api.has(pid) || !api.online(holder)) return null;
+  return s.tried?.includes(`${pid}>${holder}`) ? null : holder;
+}
+
+/** The pass is somebody's again: everyone sees whose and why, then the loser pays (the timer below). */
+function settle(s: S, it: Snatch, won: string, why: SnatchEnd, api: Api) {
+  it.phase = "done";
+  it.won = won;
+  it.why = why;
+  it.endsAt = api.now + SNATCH_MS.won;
+  s.holders.wc = won;
+  api.timer("snatch", it.endsAt);
+}
+
+/** Both have slapped, or the clock has run out: the faster of them has it (as fast as each other: its holder keeps it). */
+function judge(s: S, it: Snatch, api: Api) {
+  const [a, h] = [it.slaps[it.by], it.slaps[it.holder]];
+  if (a === undefined && h === undefined) return settle(s, it, it.holder, "nobody", api);
+  settle(s, it, h === undefined || (a !== undefined && a < h) ? it.by : it.holder, "slow", api);
+}
+
 export const rogue: GameDef<S> = {
   id: "rogue",
   min: 2,
@@ -274,7 +309,10 @@ export const rogue: GameDef<S> = {
           case "hold": {
             const key = rule.power;
             if (key) s.holders[key] = drawer;
-            if (key === "wc") s.wcUsed = false;
+            if (key === "wc") {
+              s.wcUsed = false;
+              s.tried = [];
+            }
             // a new card is a new shot, whoever holds it
             if (key === "camera" || key === "nose") delete (s.used ??= {})[key];
             s.phase = "done";
@@ -315,6 +353,8 @@ export const rogue: GameDef<S> = {
         const written = id === "custom" ? customWay(g) : null;
         if (!host || !isRank(rank) || (!written && !VARIANTS[rank].some((r) => r.id === id))) return;
         if (s.card !== null && DECK[s.card].rank === rank && s.phase !== "draw" && s.phase !== "done") return;
+        // (two people have their hands over the pass)
+        if (rank === POWER_RANK.wc && s.interrupt?.kind === "snatch") return;
         const was = ruleOf(s, rank);
         const way = written ?? id;
         const now = ruleFor(rank, { [rank]: way });
@@ -509,12 +549,47 @@ export const rogue: GameDef<S> = {
         return;
       }
       case "wc": {
+        // (it can't be used up while somebody is after it)
+        if (s.interrupt?.kind === "snatch") return;
         if (pid === s.holders.wc && !s.wcUsed) {
           s.wcUsed = true;
           api.fx("wc", pid);
           return;
         }
         penPower(s, api, [pid], byPenalty(api, N.wc, N.wcCustom));
+        return;
+      }
+
+      /* 抢票: somebody is after the pass; its holder takes them on, or lets them have it; on the word both slap */
+      case "snatch": {
+        const holder = s.interrupt || inRound(s) ? null : after(s, pid, api);
+        if (!holder) return;
+        (s.tried ??= []).push(`${pid}>${holder}`);
+        s.interrupt = { kind: "snatch", by: pid, holder, phase: "dare", opens: 0, endsAt: api.now + SNATCH_MS.dare, slaps: {} };
+        api.timer("snatch", s.interrupt.endsAt);
+        return;
+      }
+      case "take": {
+        const it = s.interrupt;
+        if (it?.kind !== "snatch" || it.phase !== "dare" || pid !== it.holder) return;
+        if (g.no === true) return settle(s, it, it.by, "given", api);
+        it.phase = "set";
+        it.opens = api.now + tenseFor(api.rand());
+        it.endsAt = it.opens + SNATCH_MS.slap;
+        api.timer("snatch", it.endsAt);
+        return;
+      }
+      case "slap": {
+        const it = s.interrupt;
+        if (it?.kind !== "snatch" || it.phase !== "set" || (pid !== it.by && pid !== it.holder) || it.slaps[pid] !== undefined) return;
+        const gone = api.now - it.opens;
+        // too early: the other one has it (their own phone says so; its clock may be a little off ours, never that much)
+        if (g.early === true || gone < -400) return settle(s, it, pid === it.by ? it.holder : it.by, "early", api);
+        it.slaps[pid] = Math.round(Math.max(0, Math.min(typeof g.ms === "number" && Number.isFinite(g.ms) ? g.ms : gone, gone + 400)));
+        if (it.slaps[it.by] !== undefined && it.slaps[it.holder] !== undefined) return judge(s, it, api);
+        // the other one may have been faster on a slower line
+        it.endsAt = Math.min(it.endsAt, api.now + SNATCH_MS.line);
+        api.timer("snatch", it.endsAt);
         return;
       }
     }
@@ -541,15 +616,23 @@ export const rogue: GameDef<S> = {
       } else s.interrupt = null;
     } else if (key === "nose" && s.interrupt?.kind === "nose") {
       resolveNose(s, api, true);
+    } else if (key === "snatch" && s.interrupt?.kind === "snatch") {
+      const it = s.interrupt;
+      // (nobody took them on: the pass goes without a fight)
+      if (it.phase === "dare") return settle(s, it, it.by, "given", api);
+      if (it.phase === "set") return judge(s, it, api);
+      s.interrupt = null;
+      if (it.why === "slow" || it.why === "early") penPower(s, api, [it.won === it.by ? it.holder : it.by], it.why === "early" ? N.snatchEarly : N.snatchSlow);
     }
   },
 
   leave(s, pid, api) {
     for (const k of Object.keys(s.holders) as (keyof RogueHolders)[]) if (s.holders[k] === pid) delete s.holders[k];
-    if (s.interrupt && s.interrupt.by === pid) {
+    if (s.interrupt && (s.interrupt.by === pid || (s.interrupt.kind === "snatch" && s.interrupt.holder === pid))) {
       s.interrupt = null;
       api.clear("camera");
       api.clear("nose");
+      api.clear("snatch");
     }
     if (s.turn === pid) {
       s.turn = api.ids()[0] ?? "";
@@ -575,6 +658,7 @@ export const rogue: GameDef<S> = {
       phase: s.phase,
       holders: s.holders,
       wcUsed: s.wcUsed,
+      tried: (s.tried ?? []).filter((x) => x.endsWith(`>${s.holders.wc}`)).map((x) => x.slice(0, x.indexOf(">"))),
       used: s.used ?? {},
       reshuffled: s.reshuffled,
       stock: stockOf(s.deck),
@@ -589,7 +673,14 @@ export const rogue: GameDef<S> = {
       garden: s.garden,
       grab: s.grab ? { next: s.grab.next, claimed: s.grab.claimed, opens: s.grab.opens, endsAt: s.grab.endsAt } : null,
       sevens: s.sevens ? { n: s.sevens.n, speaker: s.sevens.speaker, endsAt: s.sevens.endsAt, log: s.sevens.log } : null,
-      interrupt: !it ? null : it.kind === "camera" ? { ...it } : { kind: "nose", by: it.by, endsAt: it.endsAt, tapped: Object.keys(it.taps) },
+      interrupt: !it
+        ? null
+        : it.kind === "nose"
+          ? { kind: "nose", by: it.by, endsAt: it.endsAt, tapped: Object.keys(it.taps) }
+          : // (how fast they were is for when it is over)
+            it.kind === "snatch" && it.phase !== "done"
+            ? { ...it, slaps: {} }
+            : { ...it },
     };
   },
 };
