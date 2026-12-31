@@ -404,9 +404,9 @@ export interface RoomView {
   players: PlayerView[];
   screens: number;
   /**
-   * the big screens whose sound can be heard (they say so: `ears`). A phone beside one leaves the
-   * announcer to it; with none, a big screen nobody has clicked or a muted one, every phone says
-   * every call itself
+   * the big screens whose sound can be heard (they say so: `ears`). The phones are silent beside a big
+   * screen whether it can be heard or not (client/sound.ts); while none can, the host's phone says to
+   * go and tap it
    */
   speakers: number;
   /** a big screen is up with a warm-up to play in while everyone's in the lobby */

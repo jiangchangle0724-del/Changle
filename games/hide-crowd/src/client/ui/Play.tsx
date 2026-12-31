@@ -342,7 +342,7 @@ export function Play(props: {
   // (今日一关: how long it's taking stands where the time left would)
   const timed = !!view.level && dayIn(view.level.id) !== null;
   useRoundSounds(game, seconds, { screen: false, music: !!props.music, final: !!view.knockout?.final, won: !!view.result?.winner });
-  useModeSounds(view, game, props.receivedAt, { screen: false, alone: (view.speakers ?? view.screens) === 0 });
+  useModeSounds(view, game, props.receivedAt, { screen: false, alone: view.screens === 0 });
   const me = game.me && { ...game.me, punchReadyAt, blendReadyAt };
   const classic = classicMode(game);
   const card = cardUp(game, props.receivedAt);
@@ -357,8 +357,8 @@ export function Play(props: {
   const call = useModeCalls(game, view.round);
   const line = useModeLine(game);
   const drill = useDrill(game, props.receivedAt);
-  // (the announcer is the big screen's, when one can be heard: a silent one, and the phones say every call)
-  const callout = useCallout(game.events, { screen: false, screens: view.speakers ?? view.screens }, view.round, props.generation, game.phase === "over" && props.landed);
+  // (the announcer is the big screen's, when there is one)
+  const callout = useCallout(game.events, { screen: false, screens: view.screens }, view.round, props.generation, game.phase === "over" && props.landed);
   useFinalCall(view, false);
   const overtime = useOvertimeCall(view.round, game, !!view.knockout?.final, false);
   const fooled = useFooledCall(view.round, game.events, { screen: false, screens: view.screens });
@@ -453,6 +453,12 @@ export function Play(props: {
               <Icon name="signal" size={14} />
               {/* (to the nearest ten: it's read, not watched) */}
               <span>{props.net.uneven ? t("lineUneven") : t("lineSlow", { ms: Math.round(props.net.ms / 10) * 10 })}</span>
+            </p>
+          )}
+          {view.you.host && !props.net?.slow && view.screens > 0 && view.speakers === 0 && (
+            <p class="hud-line" role="status">
+              <Icon name="sound" size={14} />
+              <span>{t("tvSilent")}</span>
             </p>
           )}
           {view.level && !view.knockout && <LevelGoals key={view.round} level={view.level} playing={game.phase === "playing"} ready={game.readyMs <= 0} />}
