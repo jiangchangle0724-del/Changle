@@ -244,11 +244,12 @@ const OPERATIONS: readonly (readonly Word[])[] = [["forecast"], ["yearly"], ["tr
 /** The time a question is about when it names one: everything else it says of time is a day of the week. */
 const timesOf = (parts: Part[]): Part[] => parts.filter((p) => p.kind === "time" && !p.when!.days);
 
-/** What a horizon ("下个月", "未来 10 天", "coming up") means from today; two weeks when nothing is said. */
-function horizonOf({ words, parts }: Asked, today: Day): { from: Day; to: Day } {
+/** What a horizon ("下个月", "未来 10 天") means from today. `open`: no end was said ("coming up"), and it is thirty days. */
+function horizonOf({ words, parts }: Asked, today: Day): { from: Day; to: Day; open?: true } {
   const next = words.get("next"), time = timesOf(parts)[0]?.when;
   if (time) return { from: today > time.from ? today : time.from, to: time.to };
-  if (!next) return { from: today, to: addDays(today, 30) };
+  const open = { from: today, to: addDays(today, 30), open: true } as const;
+  if (!next) return open;
   const days = /^(?:大后天|后天|明|听|(?:the )?(day after )?tomorrow)/.exec(next[0]);
   if (days) {
     const day = addDays(today, /^大/.test(days[0]) ? 3 : /^后/.test(days[0]) || days[1] ? 2 : 1);
@@ -269,7 +270,7 @@ function horizonOf({ words, parts }: Asked, today: Day): { from: Day; to: Day } 
     const monday = addDays(unitOf("week", 0, today).from, 7);
     return { from: monday, to: addDays(monday, 6) };
   }
-  return { from: today, to: addDays(today, 30) };
+  return open;
 }
 
 /** The accounts that are named, or none of them. */
@@ -412,9 +413,11 @@ function standOf(asked: Asked, store: Store, today: Day, index: Index, answer: (
     // (「上个月的账单」 is about what has gone out: lines)
     if (!now) return times.length === 1 && has("bills") && !rest.length ? null : no;
     if (rest.length || named.some((p) => p.not || p.kind === "account") || !only("bills", "next", "regular", "when", "left", "owe", "count", "have")) return no;
-    const { from, to } = horizonOf(asked, today), wanted = named.filter((p) => p.search === undefined), far = wanted.length && !has("next") ? addDays(today, 400) : to;
-    const due = billsAhead(store, today, index, wanted, from, far);
-    return answer({ about: "bills", from, to: far, ahead: wanted.length ? due.map((a) => ({ ...a, items: a.items.slice(0, 3) })) : due });
+    const { from, to, open } = horizonOf(asked, today), wanted = named.filter((p) => p.search === undefined), far = wanted.length && !has("next") ? addDays(today, 400) : to;
+    const due = (to: Day) => billsAhead(store, today, index, wanted, from, to), near = due(far);
+    // (none in the thirty days that nobody asked for: up to the next one there is)
+    const next = open && !near.length ? due(addDays(today, 62)).flatMap((a) => a.items.map((d) => d.day)).sort()[0] : undefined, ahead = next ? due(next) : near;
+    return answer({ about: "bills", from, to: next ?? far, ahead: wanted.length ? ahead.map((a) => ({ ...a, items: a.items.slice(0, 3) })) : ahead });
   }
   const accounts = named.filter((p) => p.kind === "account" && !p.not);
   const held = (told: "have" | "owe"): AskResult => {
