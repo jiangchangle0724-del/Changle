@@ -102,4 +102,12 @@ for f in range(len(Ms)):
     if f % (O.get('say', 40)*sub) == 0: d = np.linalg.norm(out[-1]-back(np.stack([up(skin(Ms[f], pts, cw))])[0]), axis=1); print(f//sub, round(time.time()-t0), 's', 'furthest from where it was cut', d.max().round(2), flush=True)
 X = np.stack(out[::sub]).astype(np.float32); a0 = len(X)-n; Y = X[a0:].copy(); k = min(14, n//4)
 for i in range(0 if own else k): f = (i+1)/(k+1); f = f*f*(3-2*f); Y[n-k+i] = X[a0+n-k+i]*(1-f)+X[a0-k+i]*f
-np.savez(TAKES/f'{argv[1]}.gown.npz', P=Y, Q=Q, uv=uvQ.astype(np.float32)); print('no loop' if own else 'loop closes to', np.linalg.norm(X[a0-1]-X[-1], axis=1).max().round(3), 'm; done', round(time.time()-t0), 's')
+# ---- is she in it? how much of the way round each thigh the cloth goes, just under the hip and halfway down (Dec 31: a hip pushed out quickly had come through its side, and a leg went bare all the dance)
+def round_leg(X, c):
+    t = X[Q]; d = t[..., 1]-c[1]; k = (d.min(1) < 0) & (d.max(1) >= 0); a_ = 0.
+    for t_, e_ in zip(t[k], d[k]):
+        p = [(t_[i]*(1-(q := e_[i]/(e_[i]-e_[(i+1) % 3])))+t_[(i+1) % 3]*q-c)[[0, 2]] for i in range(3) if (e_[i] < 0) != (e_[(i+1) % 3] < 0)]; N_ = np.cross(t_[1]-t_[0], t_[2]-t_[0]); a_ += np.arctan2(p[0][0]*p[1][1]-p[0][1]*p[1][0], p[0]@p[1])*np.sign(N_[2]*(p[1]-p[0])[0]-N_[0]*(p[1]-p[0])[1])
+    return abs(a_)/(2*np.pi)
+at_ = lambda f, b: B[f][names.index(b)][:3, :3]@REST[names.index(b)]+B[f][names.index(b)][:3, 3]; out_ = [(f, s_) for f in range(0, n, 4) for s_ in ('Left', 'Right') for k in (.12, .45) if round_leg(Y[f], at_(f, s_+'UpLeg')*(1-k)+at_(f, s_+'Leg')*k) < .55]
+if out_: sys.exit(f'she has come out of it: {out_[:6]}: more "meet" and "steps"')
+np.savez(TAKES/f'{argv[1]}.gown.npz', P=Y, Q=Q, uv=uvQ.astype(np.float32)); print('she is in it all the way;', 'no loop' if own else 'loop closes to', np.linalg.norm(X[a0-1]-X[-1], axis=1).max().round(3), 'm; done', round(time.time()-t0), 's')
