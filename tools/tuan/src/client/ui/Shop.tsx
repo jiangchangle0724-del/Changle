@@ -40,6 +40,7 @@ import { asWritten, type Key, said, t, translated, whenText } from "../i18n";
 import { paceText } from "./pace";
 import { DockGoal, Perks } from "./Deals";
 import { ShopCart } from "./ShopCart";
+import { ReportDoor } from "./ReportDoor";
 import { ShareDoor } from "./ShareDoor";
 import { Slip } from "./Slip";
 import { bookable, BookCard } from "./BookCard";
@@ -745,6 +746,8 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
           {t("footOpen")}
         </a>
       )}
+      {/* 告诉温村好物 (T201): only of a real shop that's open to anyone */}
+      {!page.waiting && !shop.demo && <ReportDoor about={{ shop: shop.slug }} name={shop.name} word="rpShop" />}
       </div>
 
       {/* the cart, as on a group buy's page: what's in it, or straight to checkout */}

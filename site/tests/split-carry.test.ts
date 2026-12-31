@@ -2,7 +2,7 @@
  * 上一本没转的带过来 (src/split/carry.ts): what is still to be paid in one ledger, settled in another. The sums, and the
  * changes as the server takes them. Run with `npx tsx tests/split-carry.test.ts`.
  */
-import { carryChanges, carryOf, duesOf, fromBefore, isNew, leftIn, lookOver, movesOf, paidThere, partPaid, ticksOf, type Told } from "../src/split/carry";
+import { carryChanges, carryOf, comesTo, duesOf, fromBefore, hubAfter, isNew, leftIn, lookOver, movesOf, movesThere, paidThere, partPaid, passing, ticksOf, type Told } from "../src/split/carry";
 import { accept, applyChange, parseSent, type Change, type Sent } from "../src/split/changes";
 import { balances, isAmount, settle, settlement, spent, transfersOf, type Expense, type Ledger, type Transfer } from "../src/split/core";
 import { csvOf } from "../src/split/csv";
@@ -212,6 +212,42 @@ const second = startLedger("dinner-02", "圣诞大餐", "CAD", people([["p0", "s
   const log = [bare, tell].map((change, i) => ({ seq: i + 1, at: 10 + i, sent: { id: `h${i}`, at: 10 + i, change: change as Change, by: undefined } }));
   eq(historyOf(now, log, [], undefined, "zh", 1000).map((x) => x.text), ["导入《生日》没转的 $90.00"], "the record says nothing of it: nobody did anything");
   ok(holds(now, tell) && holds(into, tell), "one that doesn't stick is nothing to tell anybody of");
+
+  // a phone that has both works it out from the old ledger's own ticks
+  const there = take(old, made.ticks);
+  const entry = into.entries[0] as Expense;
+  const called = (l: Ledger, names: Record<string, string>): Ledger => ({ ...l, members: l.members.map((m) => ({ ...m, name: names[m.id] ?? m.name })) });
+  eq(movesThere(there, into, entry, {}), moves, "a phone with both ledgers reads them off the old one: the transfers it was imported with");
+  eq([movesThere(there, called(into, { p2: "Camille" }), entry, {}), movesThere(there, called(into, { p0: "我" }), entry, { old: "s", into: "p0" })], [moves, moves], "somebody called something else since is known by what they left with, this phone's owner by who they are");
+  const even = addExpense({ ...lunch, id: "lunch-03" } as Ledger, { id: "e1", at: 100, payer: "a", amount: 9_000, note: "饭", split: { how: "exact", amounts: { s: 4_500, c: 4_500 } } });
+  const evened = carryChanges(carryOf(even, next, {})!, next, { at: 200, note: "x" })!;
+  const alikes = take(next, [{ ...evened.expense, expense: { ...evened.expense.expense, carried: { from: "lunch-03", name: "生日" } } }]);
+  const both = (names: Record<string, string>) => movesThere(take(even, evened.ticks), called(alikes, names), alikes.entries[0] as Expense, {});
+  eq([both({ p2: "Camille" })?.length, both({ p0: "Stefan", p2: "Camille" })], [2, null], "two of them who left with just as much: which is which can't be said, so nothing is");
+  eq([movesThere(old, into, entry, {}), movesThere(take(there, [{ do: "out", entry: made.ticks[0].transfer.id, at: 400 }]), into, entry, {}), movesThere(there, now, now.entries[0] as Expense, {}), movesThere(there, { ...into, currency: "USD" }, entry, {}), movesThere(there, take(into, [straight]), entry, {})], [null, null, null, null, null], "not without its ticks, nor with one of them taken back there; not told twice; not in other money; not over a payment that isn't one of them");
+  const slow = carryChanges(carryOf({ ...old, late: { days: 3, rate: 5, since: 100 } }, next, {}, 100 + 40 * 86_400_000)!, next, { at: 200, note: "x" })!;
+  const late = take(next, [{ ...slow.expense, expense: { ...slow.expense.expense, carried: { from: "lunch-01", name: "生日" } } }]);
+  ok(slow.ticks.every((t) => t.transfer.late) && canon(movesThere(take(old, slow.ticks), late, late.entries[0] as Expense, {})) === canon(slow.expense.expense.carried!.moves), "with the interest they had grown by");
+
+  // money that goes through somebody is in two of the lines, and once in what they come to
+  eq([comesTo(moves), passing(moves), passing(movesOf(into, entry)), passing([moves[0]])], [9_000, { who: ["p0"], amount: 5_000 }, { who: [], amount: 0 }, { who: [], amount: 0 }], "$140 in two lines comes to $90: $50 of it only goes through Steve");
+}
+
+// ---------- 5c. everyone pays one person in the old ledger: in the new one too, where that makes sense ----------
+{
+  const lunch = { ...startLedger("lunch-01", "生日", "CAD", people([["s", "Steve"], ["a", "Ann"], ["c", "Cam"]])), hub: "s" } as Ledger;
+  const old = addExpense(lunch, { id: "e1", at: 100, payer: "a", amount: 9_000, note: "饭", split: { how: "exact", amounts: { s: 4_000, c: 5_000 } } });
+  const next = startLedger("lunch-02", "圣诞", "CAD", people([["p0", "Steve"], ["p1", "Ann"], ["p2", "Cam"]]));
+  const dinner = (l: Ledger, payer: string, amount = 30_000) => addExpense(l, { id: "d1", at: 150, payer, amount, note: "大餐", split: { how: "equal", among: l.members.map((m) => m.id) } });
+  const after = (into: Ledger, from = old) => hubAfter(carryOf(from, into, {})!, into);
+  eq([after(dinner(next, "p0")), after(next), after(dinner(next, "p1"))], ["p0", null, null], "Steve is owed here too: everyone goes on paying him. Not where he'd only pass the money on");
+  eq([after(dinner(next, "p0"), { ...old, hub: undefined }), after({ ...dinner(next, "p0"), hub: "p1" }), after(addTransfer(dinner(next, "p0"), { id: "t1", at: 160, from: "p2", to: "p0", amount: 100 }))], [null, null, null], "nor where they didn't there, somebody here is picked already, or somebody has paid already");
+  const two = startLedger("lunch-04", "两个人", "CAD", people([["p0", "Steve"], ["p1", "Ann"]]));
+  eq(after(addExpense(two, { id: "d1", at: 150, payer: "p0", amount: 50_000, note: "", split: { how: "equal", among: ["p1"] } })), null, "nor between two, where there is one way only");
+  const c = carryOf(old, dinner(next, "p0"), {})!;
+  const made = carryChanges(c, dinner(next, "p0"), { at: 200, note: "x" })!;
+  const into = take(dinner(next, "p0"), [made.expense, { do: "hub", member: "p0" }]);
+  eq(settlement(into).steps.map((s) => `${s.from}>${s.to} ${s.amount}`), ["p1>p0 1000", "p2>p0 15000"], "and the plan there is all to him");
 }
 
 // ---------- 6. people under other names ----------
@@ -249,7 +285,7 @@ const second = startLedger("dinner-02", "圣诞大餐", "CAD", people([["p0", "s
 // ---------- 7. two thousand pairs of made-up ledgers ----------
 {
   const r = rng(1224);
-  let bad = "", went = 0, some = 0, parts = 0, calm = 0;
+  let bad = "", went = 0, some = 0, parts = 0, calm = 0, other = 0;
   for (let seed = 1; seed <= 2000 && !bad; seed++) {
     let old = randomLedger(seed);
     if (r() < 0.4) old = { ...old, hub: old.members[Math.floor(r() * old.members.length)].id };
@@ -285,6 +321,15 @@ const second = startLedger("dinner-02", "圣诞大餐", "CAD", people([["p0", "s
     const e = there.entries.at(-1) as Expense;
     const moves = movesOf(there, e);
     if (moves.length !== c.steps.length) bad ||= `seed ${seed}: it stands for ${c.steps.length}, and says ${moves.length}`;
+    // (from before it kept them: read off the old ledger they are the very same, and the server takes them)
+    const kept = e.carried!.moves!;
+    const bare = take(into, [{ do: "expense", expense: { ...m.expense.expense, carried: { from: old.id, name: old.name } } }]);
+    const read = movesThere(take(old, m.ticks), bare, bare.entries.at(-1) as Expense, {});
+    if (canon(read) !== canon(kept)) bad ||= `seed ${seed}: read off the old ledger as others than it was imported with`;
+    else if (canon(balances(take(bare, [{ do: "moves", entry: e.id, moves: read! }]))) !== canon(now[1])) bad ||= `seed ${seed}: told them, somebody owes something else`;
+    if (movesOf(bare, bare.entries.at(-1) as Expense).map((x) => `${x.from}>${x.to}`).sort().join() !== kept.map((x) => `${x.from}>${x.to}`).sort().join()) other++;
+    const all = kept.reduce((sum, x) => sum + x.amount, 0);
+    if (comesTo(kept) !== e.amount || all - comesTo(kept) !== passing(kept).amount) bad ||= `seed ${seed}: what goes through somebody isn't what the lines are over`;
     for (const move of moves) {
       if (r() < 0.5) continue;
       const [before, plan] = [balances(there), settlement(there)];
@@ -305,7 +350,7 @@ const second = startLedger("dinner-02", "圣诞大餐", "CAD", people([["p0", "s
     }
     if (movesOf(there, e).some((x) => x.paid && x.paid.amount !== x.amount)) bad ||= `seed ${seed}: a part marked wrong`;
   }
-  eq(bad, "", `2,000 pairs (${went} with something to bring, ${some} of them leaving some behind): what left the one is in the other to the cent; ${parts} of them paid by itself after that (for ${calm}, two transfers at most changed)`);
+  eq(bad, "", `2,000 pairs (${went} with something to bring, ${some} of them leaving some behind): what left the one is in the other to the cent; ${parts} of them paid by itself after that (for ${calm}, two transfers at most changed); told afterwards, an older entry says the old ledger's own (${other} said others)`);
 }
 
 console.log(failed ? `\n${failed} failure(s)` : "\nall passed");

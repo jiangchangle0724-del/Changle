@@ -3,7 +3,8 @@
 // sites show it).
 //
 // Every one has a dance of its own, laid along the song (`dance`), its parts placed from the song's timed
-// lyrics. Fourteen are famous: 江南Style's horse dance, Macarena, 科目三, 最炫民族风's square
+// lyrics. Fifteen are famous: 第三套全国中小学生广播体操《七彩阳光》, which everybody who went to school in China
+// knows by heart (section by section, as its film does it: shared/exercise.ts); 江南Style's horse dance, Macarena, 科目三, 最炫民族风's square
 // dance, 爱你's sweet steps, APT.'s hand stack, the Cupid Shuffle's line dance, the Cha-Cha Slide's calls,
 // Y.M.C.A.'s letters, Watch Me's whip and nae nae, the Ketchup Song's hands, Gee's crab step, 海草舞's
 // seaweed arms and 極楽浄土's kimono sleeves (the moves: shared/songmoves.ts). Six party anthems (Dynamite,
@@ -59,6 +60,12 @@ export interface Song {
    * TV moves the dance's beat along with it (songDrift), as it does when a video drifts.
    */
   drift?: readonly (readonly [beat: number, ms: number])[];
+  /**
+   * A song whose parts each go at a speed of their own (the school exercises: the kicks slower, the jumps
+   * faster): a part's first beat, its tempo, and when it is in the video (ms). Every beat of the dance is
+   * where the part it's in puts it (songTimes); `bpm` is the first part's.
+   */
+  tempos?: readonly (readonly [beat: number, bpm: number, ms: number])[];
   /** a New Year song: listed first from December to February (跨年, 春节) */
   festive?: true;
   difficulty: Difficulty;
@@ -79,7 +86,28 @@ const GANGNAM_VERSE: Step[] = [["gangnam-bounce", 24], ["horse-ride", 8], ["gang
 /** the build ("지금부터 갈 데까지 가볼까"), then the "Oppan" pickup: half a phrase, counted 5 to 8 */
 const GANGNAM_BUILD: Step[] = [["disco-point", 16], ["horse-ride", 4, 5]];
 
-const KEMUSAN: Step[] = [["kms-swing", 8], ["kms-roll-throw", 8], ["kms-guai", 8], ["kms-open-up", 8], ["kms-guai", 8], ["kms-open-guai", 8], ["kms-cross", 8], ["kms-xiao", 8], ["kms-slow-xiao", 8]];
+/**
+ * 科目三 as the video everybody learned it from has it (its first uploads of November 2023, watched half a beat
+ * at a time, 2026-12-30): one round of 48 counts, the hands swung and rolled, thrown up, crossed and opened,
+ * the flower hands, the table wiped, ta-da; and again. (Until then it went by steps written up in a magazine.)
+ */
+const KEMUSAN: Step[] = [["kms-swing", 8], ["kms-roll-throw", 8], ["kms-cross", 8], ["kms-open-up", 8], ["kms-open-guai", 8], ["kms-xiao", 8]];
+
+/**
+ * 七彩阳光: four eights to get ready, then eight sections of eight eights: a figure to the left and to
+ * the right, a second one to the left and to the right, and all four again.
+ */
+const QCYG_SECTION = (id: string, second: Step[] = [[`gb-${id}-2`, 8], [`gb-${id}-2-r`, 8]]): Step[] => {
+  const once: Step[] = [[`gb-${id}-1`, 8], [`gb-${id}-1-r`, 8], ...second];
+  return [...once, ...once];
+};
+const QCYG: Step[] = [
+  ["gb-ready-1", 8], ["gb-ready-2", 8], ["gb-ready-3", 8], ["gb-ready-4", 8],
+  ...["stretch", "chest", "kick", "side", "twist", "bend"].flatMap((id) => QCYG_SECTION(id)),
+  // (the second jump is the same to both sides)
+  ...QCYG_SECTION("jump", [["gb-jump-2", 16]]),
+  ...QCYG_SECTION("calm"),
+];
 
 const ZX_VERSE: Step[] = [["zx-raise", 16], ["zx-push-walk", 16], ["zx-oath", 16], ["zx-travel-clap", 16], ["zx-swing", 8]];
 const ZX_CHORUS: Step[] = [["zx-flower", 8], ["zx-reach-pull", 8], ["zx-wave-high", 16], ["zx-flower", 8], ["zx-reach-pull", 8], ["zx-wave-high", 16]];
@@ -642,18 +670,41 @@ export const SONGS: readonly Song[] = [
   },
   {
     id: "song-yi-xiao-jiang-hu",
-    title_zh: "一笑江湖（科目三）",
-    title_en: "Yi Xiao Jiang Hu (Kemusan)",
-    artist_zh: "闻人听書",
-    artist_en: "Wenren Tingshu",
+    title_zh: "科目三",
+    title_en: "Kemusan",
+    artist_zh: "一笑江湖 · 闻人听書",
+    artist_en: "Yi Xiao Jiang Hu · Wenren Tingshu",
     videoId: "b3rFbkFjRrA",
-    // (the bow at the end of the intro; the routine (the steps as written up in 數位時代, 2024)
-    // three times, 花手 through the breakdown, twice more, and a bow)
+    // (the bow at the end of the intro, the round nine times through, the ankles alone, and a bow)
     bpm: 130,
     firstBeatMs: 14794,
     beats: 456,
-    dance: [["kms-bow", 8], ...KEMUSAN, ...KEMUSAN, ...KEMUSAN, ["kms-swing", 8], ["kemusan-hand-twirl", 32], ...KEMUSAN, ...KEMUSAN, ...KEMUSAN.slice(0, 5), ["kms-bow", 8]],
+    dance: [["kms-bow", 8], ...Array.from({ length: 9 }, () => KEMUSAN).flat(), ["kms-guai", 8], ["kms-bow", 8]],
+    // (the ankles first: all the rest is danced on them)
+    teach: ["kms-guai", "kms-swing", "kms-roll-throw", "kms-cross", "kms-open-up", "kms-open-guai"],
     difficulty: "easy",
+  },
+  {
+    id: "song-qi-cai-yang-guang",
+    title_zh: "第三套广播体操",
+    title_en: "Morning Exercises",
+    artist_zh: "七彩阳光 · 全国小学生",
+    artist_en: "From China's schools",
+    videoId: "d45yMlMZFkc",
+    // (the teaching film, music and counting as every school played it; "预备节" ends at 19.8 s. Each
+    // section goes at a speed of its own: measured in the video three ways, 2026-12-30: the music's
+    // onsets, the picture on every count, and the voice counting, whose 三 and 七 fall on 3 and 7)
+    bpm: 130.03,
+    firstBeatMs: 19810,
+    beats: 544,
+    tempos: [
+      [0, 130.03, 19810], [32, 130.01, 34594], [96, 130.02, 64135], [160, 123.96, 93683],
+      [224, 133.96, 124598], [288, 129.99, 153246], [352, 129.99, 182786], [416, 145.98, 212376], [480, 117, 238473],
+    ],
+    dance: QCYG,
+    // (one from each half of it: enough to have the hang of the whole)
+    teach: ["gb-stretch-1", "gb-chest-1", "gb-kick-1", "gb-side-2", "gb-bend-1", "gb-jump-2"],
+    difficulty: "medium",
   },
   {
     id: "song-macarena",
@@ -1021,6 +1072,27 @@ const byId = new Map(SONGS.map((s) => [s.id, s]));
 export const songById = (id: string): Song | null => byId.get(id) ?? null;
 export const isSongId = (id: string) => id.startsWith(SONG_PREFIX);
 
+/**
+ * When each beat of a song's dance comes (ms from its first), and where the last one ends. A steady song's
+ * are all the same length; one whose parts have tempos of their own keeps to each part's, and what's left
+ * over (or short) where two parts are joined goes to the two beats before.
+ */
+export function songTimes(song: Song): number[] {
+  const parts = song.tempos ?? [[0, song.bpm, song.firstBeatMs] as const];
+  const out: number[] = [];
+  parts.forEach(([from, bpm, ms], i) => {
+    const next = parts[i + 1];
+    const n = (next?.[0] ?? song.beats) - from;
+    const at = ms - song.firstBeatMs;
+    const beat = 60000 / bpm;
+    for (let b = 0; b < n; b++) out.push(at + b * beat);
+    if (!next) out.push(at + n * beat);
+    // (the second to last beat is where it was; the last one halfway from it to the next part)
+    else if (n > 2) out[out.length - 1] = (out[out.length - 2]! + next[2] - song.firstBeatMs) / 2;
+  });
+  return out;
+}
+
 /** How late (ms) the song's beat comes from its grid at a beat of its dance: 0 for a steady song (Song.drift). */
 export function songDrift(song: Song, beat: number): number {
   const d = song.drift;
@@ -1035,6 +1107,12 @@ export function songDrift(song: Song, beat: number): number {
   }
   return d[d.length - 1]![1];
 }
+
+/**
+ * What everybody's dancing (Steve, 2026-12-26): 科目三, 闪身步·浪子踢球 (a practice dance: catalog.ts) and the
+ * school exercises. A row of their own on the phones, over the rest, and the first things the coach shows in the lobby.
+ */
+export const HOT: readonly string[] = [`${SONG_PREFIX}yi-xiao-jiang-hu`, "flash-step", `${SONG_PREFIX}qi-cai-yang-guang`];
 
 /** In December, January and February the New Year songs come first. */
 export const festiveSeason = (month: number) => month === 11 || month === 0 || month === 1;

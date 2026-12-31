@@ -1,7 +1,7 @@
 /** An expense as its row in the list says it, there and wherever one is about to be recorded (SayIt.tsx). */
 import { CornerDownRight, Diff, HandCoins, Paperclip } from "lucide-react";
 import type { Lang } from "../i18n";
-import { movesOf } from "./carry";
+import { comesTo, movesOf, passing } from "./carry";
 import type { Entry, Expense, Ledger } from "./core";
 import { money, signedMoney } from "./format";
 import { rowPart } from "./glance";
@@ -37,12 +37,13 @@ export function RowValue({ e, ledger, me, lang }: { e: Entry; ledger: Ledger; me
   );
 }
 
-/** Of what was brought from another ledger, once some of it has been paid by itself: what is left, or that none is. */
+/** Of what was brought from another ledger, once some of it has been paid by itself: what is left, or that none is. (Where money goes through somebody, how many of the transfers: Carry.tsx says why.) */
 function leftOver(e: Expense, ledger: Ledger, lang: Lang): string {
   const moves = movesOf(ledger, e);
   if (!moves.some((m) => m.paid)) return "";
-  const left = moves.filter((m) => !m.paid && !m.squared).reduce((sum, m) => sum + m.amount, 0);
-  return ` · ${left ? say(lang, "partRow", { amount: money(left, ledger.currency, lang) }) : say(lang, "partAll")}`;
+  const open = moves.filter((m) => !m.paid && !m.squared);
+  const line = !open.length ? say(lang, "partAll") : passing(moves).amount ? say(lang, "partCount", { n: moves.length, paid: moves.length - open.length }) : say(lang, "partRow", { amount: money(comesTo(open), ledger.currency, lang) });
+  return ` · ${line}`;
 }
 
 /** All an expense's row says. `day`: the day it was spent, where no heading over it says so (SayIt.tsx). */

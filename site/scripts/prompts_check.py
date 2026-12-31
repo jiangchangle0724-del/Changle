@@ -4,7 +4,7 @@ which the tidy scripts had walked past (docs/briefs/prompts.md).
 
 usage: python3 scripts/prompts_check.py [base_url] play  [seed] [steps] [390x664] [reduced] [family]
        python3 scripts/prompts_check.py [base_url] table [seed] [steps] [phones] [family]
-       python3 scripts/prompts_check.py [base_url] fit   [family] [tv] [390x664 ...]
+       python3 scripts/prompts_check.py [base_url] fit   [family] [fest] [tv] [390x664 ...]
        python3 scripts/prompts_check.py [base_url] flick
        python3 scripts/prompts_check.py [base_url] who   [seed] [steps] [390x664] [reduced] [family]
        python3 scripts/prompts_check.py [base_url] hunt  [seed] [steps] [phones] [family]
@@ -17,7 +17,7 @@ usage: python3 scripts/prompts_check.py [base_url] play  [seed] [steps] [390x664
   fit    every card in both languages, with and without a twist's flag, on a dozen screens and at the sizes the
          big screen lays them, and the ones that name somebody with short names and long: nothing past an edge or
          under the tag, no character left alone on a line. Run it after adding cards or changing how they are printed
-         (tv: at the big screen's sizes only)
+         (tv: at the big screen's sizes only; fest: 限定's cards only)
   family the same in 全家模式: 全家版's cards, its little acts, a finger for each card (the host's phone only, online)
   who    谁干的 on one phone, the same hands: handing in, taking back, skipping, pointing, a reload, away to the
          cards and back. Every ten steps the page fits the phone and the button leads on
@@ -171,7 +171,8 @@ def play(browser):
             elif a == "reload":
                 pg.wait_for_timeout(300)
                 pg.reload()
-                pg.wait_for_timeout(700)
+                pg.wait_for_selector(".game-resume .game-actions button, .pd-table", timeout=30000)
+                pg.wait_for_timeout(300)
                 r = pg.locator(".game-resume .game-actions button")
                 if r.count():
                     r.nth(min(rnd.choice([0, 1, 1, 1]), r.count() - 1)).click()
@@ -322,7 +323,7 @@ def table(browser):
 
 
 # every card, drawn by the game's own component in the deck that's on the screen
-MEASURE = """async ({ lang, names, family, size, only }) => {
+MEASURE = """async ({ lang, names, family, fest, size, only }) => {
   // (the page's own copies: Vite gives a file that changed since it started another address)
   const loaded = performance.getEntriesByType('resource').map((r) => r.name), at = (path) => loaded.find((n) => n.split('?')[0].endsWith(path)) ?? path;
   const [react, client, card, whoCard, data, store] = await Promise.all(['/deps/react.js', '/deps/react-dom_client.js', '/src/games/PromptCard.tsx', '/src/games/WhoCard.tsx', '/src/data/prompts.ts', '/src/store.tsx'].map((x) => import(at(x))));
@@ -339,19 +340,19 @@ MEASURE = """async ({ lang, names, family, size, only }) => {
   const packs = family ? data.FAMILY_ALL : data.CATS.map((x) => x.id), all = [];
   for (const mode of only === 'acts' ? [] : ['never', 'likely'])
     for (const c of data.CARDS[mode]) {
-      if (c.off || !packs.includes(data.catAt(c, packs))) continue;
+      if (c.off || (fest && !c.season) || !packs.includes(data.catAt(c, packs))) continue;
       const who = c.zh.includes('{who}');
       for (const name of who ? names : [''])
-        for (const twist of who || family || only === 'hands' ? [null] : [null, mode === 'never' ? 'one' : lang === 'en' ? 'last' : 'eyes']) all.push([c, name, twist, h(card.PromptCard, { mode, card: { zh: c.zh, en: c.en, cat: data.catAt(c, packs) }, lang, name, twist })]);
+        for (const twist of who || family || only === 'hands' ? [null] : [null, mode === 'never' ? 'one' : lang === 'en' ? 'last' : 'eyes']) all.push([c, name, twist, h(card.PromptCard, { mode, card: { zh: c.zh, en: c.en, cat: data.catAt(c, packs), season: c.season }, lang, name, twist })]);
     }
   // 谁干的: the same cards read out with somebody standing on them, and the longest anyone can write
-  const deed = (c) => all.push([c, '', 'who', h(whoCard.WhoCard, { card: { zh: c.zh, en: c.en, cat: 'life' }, lang, tag: lang === 'zh' ? '匿名 · 15 / 15' : 'Anonymous · 15 of 15' })]);
+  const deed = (c) => all.push([c, '', 'who', h(whoCard.WhoCard, { card: { zh: c.zh, en: c.en, cat: 'life', season: c.season }, lang, tag: lang === 'zh' ? '匿名 · 15 / 15' : 'Anonymous · 15 of 15' })]);
   if (only !== 'acts') {
-    for (const c of data.CARDS.never) if (!c.off && packs.includes(data.catAt(c, packs)) && !c.zh.includes('{who}')) deed(c);
+    for (const c of data.CARDS.never) if (!c.off && (!fest || c.season) && packs.includes(data.catAt(c, packs)) && !c.zh.includes('{who}')) deed(c);
     const long = lang === 'zh' ? '趁大家都睡着的时候偷偷把冰箱里最后一块蛋糕吃掉了，第二天还跟着一起找是谁吃的呢' : "told my mom I was at the library for three whole years and never set foot in it";
     deed({ zh: long, en: long });
   }
-  if (family && only !== 'hands') for (const c of data.SHOWS) for (const name of [...names, '外婆、小表妹和 Alexandra']) all.push([c, name, null, h(card.ShowCard, { lang, who: name, act: c })]);
+  if (family && !fest && only !== 'hands') for (const c of data.SHOWS) for (const name of [...names, '外婆、小表妹和 Alexandra']) all.push([c, name, null, h(card.ShowCard, { lang, who: name, act: c })]);
   for (const [c, name, twist, drawn] of all) {
     root.render(h(store.StoreProvider, null, h('div', { style: { display: 'contents' }, 'data-n': n }, drawn)));
     for (let k = 0; host.firstElementChild?.dataset.n !== String(n); k++) {
@@ -401,7 +402,7 @@ def fit(browser):
             # (with a card up: the three ways over the cover are gone, and the card has their room)
             pg.locator(".pd-main").tap()
             pg.wait_for_timeout(900)
-            r = pg.evaluate(MEASURE, {"lang": lang, "family": FAMILY, "size": size, "only": size[2] if size and len(size) > 2 else None, "names": ["Li", "阿杰", "Alexandra", "🐯虎妞", "STEVE WINWOOD", "温哥华最能喝的那个小王子"]})
+            r = pg.evaluate(MEASURE, {"lang": lang, "family": FAMILY, "fest": "fest" in ARGS, "size": size, "only": size[2] if size and len(size) > 2 else None, "names": ["Li", "阿杰", "Alexandra", "🐯虎妞", "STEVE WINWOOD", "温哥华最能喝的那个小王子"]})
             print(f"{'the big screen' if size else f'{w}x{h}, {n} people'}, {lang}: a card is {r['deck'][0]}x{r['deck'][1]}, {r['n']} looks, {r['room']}px to spare, {len(r['out'])} wrong", flush=True)
             for x in r["out"][:4]:
                 wrong(*x)
@@ -496,7 +497,8 @@ def who(browser):
             elif a == "reload":
                 pg.wait_for_timeout(300)
                 pg.reload()
-                pg.wait_for_timeout(700)
+                pg.wait_for_selector(".game-resume .game-actions button, .pd-table", timeout=30000)
+                pg.wait_for_timeout(300)
                 r = pg.locator(".game-resume .game-actions button")
                 if r.count():
                     r.last.click()

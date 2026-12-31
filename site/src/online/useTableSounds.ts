@@ -3,7 +3,7 @@ import { ladyComes } from "../games/rogueLadyVoice";
 import { playPower } from "../games/rogueSounds";
 import { haptic, sfx } from "../lib/sfx";
 import { useStore } from "../store";
-import { hasNoise } from "./onTv";
+import { hears } from "./onTv";
 import { useRoom, useRoomEvent } from "./RoomContext";
 
 /**
@@ -20,7 +20,7 @@ export function useTableSounds() {
     switch (e.k) {
       case "react":
         // (with a big screen in a game they are seen and heard there: table/Shouts.tsx, tv/moments.tsx)
-        if (room?.playing && !hasNoise(room, me)) return;
+        if (room?.playing && !hears(room, me)) return;
         sfx.reaction(e.r, e.pid === me ? 1 : 0.75);
         return;
       case "join":

@@ -3,6 +3,7 @@
 // on the phone by the server's own rules (src/engine/short.ts), so what it says is what it comes to.
 import "../i18n-short";
 import { useMemo, useState } from "preact/hooks";
+import { asMuch } from "../../engine/enough";
 import { MILLI } from "../../engine/money";
 import { leftOf } from "../../engine/order";
 import { priceAt } from "../../engine/sale";
@@ -23,12 +24,15 @@ interface Out {
   put?: { itemId: string; qty: number };
 }
 
-export function ShortSheet({ order, items, shop, now, busy, onClose, onSave, onCancel }: {
+export function ShortSheet({ order, items, shop, now, busy, others, onAll, onClose, onSave, onCancel }: {
   order: Order;
   items: readonly Item[];
   shop: Pick<Shop, "kind" | "pays">;
   now: number;
   busy: boolean;
+  /** 有一样不够 (T200): how many other orders still wait for a good of it, and all of them changed at once */
+  others: (itemId: string) => number;
+  onAll: (itemId: string) => void;
   onClose: () => void;
   /** what's to be changed; it answers why it couldn't be, where that's something to put right here */
   onSave: (ask: ShortAsk) => Promise<"gone" | null>;
@@ -52,15 +56,10 @@ export function ShortSheet({ order, items, shop, now, busy, onClose, onSave, onC
       return change ? { ...rest, [itemId]: { ...(one ?? { qty: 0, swap: false }), ...change } } : rest;
     });
   };
-  /** As much of it as isn't there, where there's that much of what goes in its place. */
-  const asMuch = (line: OrderLine, item: Item, qty: number): number => {
-    const missing = weighed(item.unit) ? line.qty - qty : weighed(line.unit) ? MILLI : line.qty - qty;
-    return Math.min(missing, leftOf(item) ?? missing);
-  };
   /** What can go in its place: there to be had, and at no more than it cost. */
   const instead = (line: OrderLine, out: Out) =>
     items.filter((item) => {
-      const qty = asMuch(line, item, out.qty);
+      const qty = asMuch(line, item, out.qty, leftOf(item));
       return standsIn(line, item) && qty > 0 && !outs[item.id] && shorten(order, { lines: [{ itemId: line.itemId, qty: out.qty, put: { itemId: item.id, qty } }], words: "", out: true }, goods, now).ok;
     });
   const waits = Object.values(outs).some((one) => one.swap && !one.put);
@@ -164,7 +163,7 @@ export function ShortSheet({ order, items, shop, now, busy, onClose, onSave, onC
                             value={out.put?.itemId ?? ""}
                             onChange={(event) => {
                               const item = items.find((one) => one.id === event.currentTarget.value);
-                              set(line.itemId, { put: item && { itemId: item.id, qty: asMuch(line, item, out.qty) } });
+                              set(line.itemId, { put: item && { itemId: item.id, qty: asMuch(line, item, out.qty, leftOf(item)) } });
                             }}
                           >
                             <option value="">{t("soSwapPick")}</option>
@@ -194,6 +193,11 @@ export function ShortSheet({ order, items, shop, now, busy, onClose, onSave, onC
                     ) : (
                       <p class="hint">{t("soSwapNone")}</p>
                     ))}
+                    {others(line.itemId) > 0 && (
+                      <button type="button" class="link-btn" onClick={() => onAll(line.itemId)}>
+                        {t("soOthers", { n: others(line.itemId) })}
+                      </button>
+                    )}
                   </div>
                 )}
               </li>

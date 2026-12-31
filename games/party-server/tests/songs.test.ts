@@ -1,17 +1,17 @@
 // The songs: a song as a show (its teaching, the video's intro, the count-in, the dance on its
 // beats), every one's beat measured in its video and its dance over before the video is, the
-// fourteen with their own dance laid along their parts, a room playing one (straight from a phone's
+// fifteen with their own dance laid along their parts, a room playing one (straight from a phone's
 // pick, on its measured beat; the speaker moving the beat to where the video really is), and the
 // coach's look for each. Run: npm test
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { LEAD_IN_MS, SONG_SYNC_MS, Session, type From } from "../src/server/session";
-import { anchorsOf, buildShow, danceStart, planRun } from "../src/shared/show";
+import { anchorsOf, beatAt, buildShow, danceStart, msAt, phraseStart, planRun } from "../src/shared/show";
 import { moveAnim } from "../src/client/coach/moves";
 import { BASE, exaggerate, over } from "../src/client/coach/pose";
 import { PLAIN, faceMoves, faceOf, songOfMove, styleOf } from "../src/client/coach/style";
 import { inLibrary, moveById } from "../src/shared/catalog";
-import { SONGS, festiveSeason, songBeat, songById, songDrift, songMoves } from "../src/shared/songs";
+import { SONGS, festiveSeason, songBeat, songById, songDrift, songMoves, songTimes } from "../src/shared/songs";
 import { STEPS } from "../src/shared/steps";
 
 const SPEAKER: From = { role: "speaker", playerId: null };
@@ -52,6 +52,8 @@ const VIDEO_MS: Record<string, number> = {
   "song-bai-xin-nian": 218_861,
   "song-huan-le-zhong-guo-nian": 259_621,
   "song-celebration": 257_401,
+  // (the school exercises, 2026-12-30)
+  "song-qi-cai-yang-guang": 278_781,
 };
 
 /** A room with its speaker and Ann (the host) in. */
@@ -84,14 +86,42 @@ describe("a song as a show", () => {
     for (const song of SONGS) {
       const beatMs = 60000 / song.bpm;
       // (a song that drifts ends that much later)
-      assert.ok(song.firstBeatMs + song.beats * beatMs + songDrift(song, song.beats) < VIDEO_MS[song.id]!, `${song.id} ends in time`);
+      assert.ok(song.firstBeatMs + songTimes(song)[song.beats]! + songDrift(song, song.beats) < VIDEO_MS[song.id]!, `${song.id} ends in time`);
       // (the count-in plays over the video's intro: it starts once the video has)
       assert.ok(song.firstBeatMs >= 4 * beatMs, `${song.id}: a count-in before its first beat`);
     }
   });
 
+  it("a song whose parts go at speeds of their own: every beat where its part puts it, from the first to the last, and back again", () => {
+    const song = songById("song-qi-cai-yang-guang")!;
+    const at = songTimes(song);
+    assert.equal(at.length, song.beats + 1);
+    assert.equal(at[0], 0);
+    // (the film's cut short where the jumps end)
+    for (let b = 0; b < song.beats; b++) assert.ok(at[b + 1]! - at[b]! > 300 && at[b + 1]! - at[b]! < 530, `beat ${b}: ${Math.round(at[b + 1]! - at[b]!)} ms`);
+    for (const [b, bpm, ms] of song.tempos!) {
+      assert.ok(Math.abs(at[b]! + song.firstBeatMs - ms) < 1e-6, `the part at ${b} starts where it does in the video`);
+      assert.ok(Math.abs(at[b + 9]! - at[b + 8]! - 60000 / bpm) < 1e-6, `at ${bpm}`);
+    }
+    // a steady song's are all alike
+    const steady = songTimes(SONG);
+    for (const b of [0, 1, 100, SONG.beats]) assert.ok(Math.abs(steady[b]! - (b * 60000) / SONG.bpm) < 1e-6);
+    // the show, the room and the pages go by the same times: a beat to its time and back
+    const show = buildShow(song.id, "dance")!;
+    assert.ok(Math.abs(show.danceMs - at[song.beats]!) < 1e-6);
+    for (const b of [-3, 0, 0.5, 63.25, 160, 415.5, 480, 543.9, 546]) assert.ok(Math.abs(beatAt(show, b >= 0 && b < song.beats ? msAt(show, Math.floor(b)) + (b % 1) * show.dance[Math.floor(b)]!.ms : b < 0 ? b * show.beatMs : show.danceMs + (b - song.beats) * show.beatMs) - b) < 1e-6, `beat ${b}`);
+    // from an eight in the middle: that beat is where the room put it, the last one as far on as in the film
+    const run = planRun(show, { leadStartAt: null, danceStartAt: 50_000, fromBeat: 416 }).filter((x) => x.stage === "dance");
+    assert.deepEqual([run[0]!.t, run[0]!.danceBeat], [50_000, 416]);
+    assert.ok(Math.abs(run.at(-1)!.t + run.at(-1)!.ms - (50_000 + at[544]! - at[416]!)) < 1e-6);
+    // 这一段再来, heard in the jumps: their eight, by the jumps' own tempo
+    const a = { leadStartAt: null, danceStartAt: 50_000, fromBeat: 0 };
+    assert.equal(phraseStart(show, a, 50_000 + at[437]! + 3), 432);
+    assert.equal(phraseStart(show, a, 50_000 + at[440]!), 440);
+  });
+
   it("every song's dance is laid along the song: its parts add up to it, whole 8-counts of moves there are", () => {
-    assert.equal(SONGS.length, 25);
+    assert.equal(SONGS.length, 26);
     for (const song of SONGS) {
       const steps = song.dance;
       assert.equal(steps.reduce((n, [, k]) => n + k, 0), song.beats, song.id);
@@ -372,6 +402,31 @@ describe("a room playing a song", () => {
     assert.ok(s.flush().out.some((o) => "msg" in o && o.msg.t === "state" && o.msg.routine?.heldAt === undefined));
     // and it ends with the song
     advance(late - was + GANGNAM.beats * (60000 / GANGNAM.bpm) + 5_000);
+    s.tick();
+    assert.equal(s.d.state.phase, "results");
+  });
+
+  it("the school exercises, whose sections each have a tempo: the room knows which beat it's on, takes the beats it has heard, and ends when they end", () => {
+    const song = songById("song-qi-cai-yang-guang")!;
+    const at = songTimes(song);
+    const { s, advance } = ready();
+    s.handle(ANN, { t: "act", action: { type: "START_LEARNING", routineId: song.id, mode: "dance" } });
+    s.handle(SPEAKER, { t: "songReady" });
+    advance(LEAD_IN_MS);
+    s.tick();
+    const start = s.d.state.routineStartAt!;
+    // speaker time is the room's clock less 995 s; to 10 ms after the last section's first beat (by the first section's tempo the room would think it six beats back)
+    let now = 5_000 + LEAD_IN_MS;
+    const to = (t: number) => (advance(t - now), (now = t));
+    to(start + at[480]! + s.d.state.audioOffsetMs + 10);
+    s.handle(ANN, { t: "beats", from: 476, offs: [0, 10, 20, 30] });
+    s.handle(ANN, { t: "beats", from: 484, offs: [0, 0, 0, 0] });
+    assert.equal(s.scores.offs[ANN.playerId!]![479], 30, "danced");
+    assert.equal(s.scores.offs[ANN.playerId!]![484], 9999, "not heard yet");
+    to(start + at[544]! - 500);
+    s.tick();
+    assert.equal(s.d.state.phase, "dancing", "to the last beat");
+    to(start + at[544]! + 5_000);
     s.tick();
     assert.equal(s.d.state.phase, "results");
   });

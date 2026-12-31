@@ -99,6 +99,7 @@ export const FIRST = {
   newTitle: { zh: "正在建保险库", en: "Creating your vault" },
 
   // ---------- the vault, open ----------
+  greetNewYear: { zh: "新年好", en: "Happy New Year" },
   greetLate: { zh: "夜深了", en: "Up late" },
   greetMorning: { zh: "早上好", en: "Good morning" },
   greetNoon: { zh: "中午好", en: "Good afternoon" },
@@ -225,6 +226,7 @@ export const FIRST = {
   aheadNone: { zh: "接下来两周没有固定的账单或工资。", en: "No regular bills or pay in the next two weeks." },
   aheadCalendar: { zh: "日历", en: "Calendar" },
   leftDaily: { zh: "每天约 {amount}，还有 {n} 天", en: "about {amount} a day for {n} {n:day|days}" },
+  leftLast: { zh: "今天是这个月最后一天", en: "Last day of the month" },
   leftKeySpent: { zh: "花了", en: "Spent" },
   leftKeyBills: { zh: "待扣", en: "Bills to come" },
   leftKeyGoals: { zh: "要存", en: "To save" },

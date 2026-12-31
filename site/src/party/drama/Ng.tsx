@@ -1,5 +1,6 @@
 import { Check, Clapperboard, Film, RotateCcw, Shuffle, Star, Timer } from "lucide-react";
 import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { clipRuns } from "../../data/dramaClips";
 import { NG_WHYS, NG_WHYS_SHORT, ngClock, ngSide, ngTime } from "../../data/dramaNg";
 import type { T } from "../../i18n";
 import { haptic } from "../../lib/sfx";
@@ -7,7 +8,7 @@ import { NG_CHECK, NG_MOST, NG_OUT, NG_WINDOW } from "../../shared/dramaTimes";
 import type { DramaNg, DramaNgRow, DramaView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { PuppetFace } from "./CueCard";
-import { FamousHere, minutes, mmss } from "./film";
+import { FamousHere, lasting, minutes, wholeOf } from "./film";
 import { inTeam } from "./NgBoard";
 import { Cast, type Actor, type Face } from "./parts";
 import type { Mood } from "./puppetArt";
@@ -145,7 +146,7 @@ function NgFilm({ v, a }: { v: DramaView; a: NgNow }) {
           <Film size={17} strokeWidth={2.4} />
         </i>
         <span>{first ? (here.tv ? (zh ? "电视放原片" : "Original on TV") : zh ? "先看原片" : "Watch it first") : zh ? "再看一遍" : "Once more"}</span>
-        <small>{first ? minutes(clips[0][1], zh) : zh ? `演到 ${mmss(a.to!)}` : `to ${mmss(a.to!)}`}</small>
+        <small>{first ? minutes(clipRuns(clips[0]), zh) : wholeOf(clips, a.to!) ? (zh ? "整段都演" : "all of it") : zh ? `演开头 ${lasting(a.to!, zh)}` : `the first ${lasting(a.to!, zh)}`}</small>
       </button>
       {!first && !here.on && (
         <button type="button" className="dm-steps-ask" onClick={() => here.open?.(true)}>

@@ -1,5 +1,6 @@
 import type { T } from "../i18n";
 import type { Twist } from "../shared/prompts";
+import { seasonOf } from "../shared/season";
 
 export type Mode = "never" | "likely";
 /** ...and 谁干的, the third way to play, which reads out what the table hands in (shared/whodid.ts) and has no list of its own. */
@@ -48,11 +49,53 @@ export const FAMILY_ALL: readonly Cat[] = FAMILY.map((x) => x.id);
 export const isCat = (x: unknown): x is Cat => [...CATS, ...FAMILY].some((k) => k.id === x);
 export const isFamily = (packs: readonly string[]) => packs.length > 0 && packs.every((p) => FAMILY.some((k) => k.id === p));
 
-/** `off`: put away. The card keeps its place in the list and is never dealt. `fam`: it suits a family table too, as this. */
-export type Prompt = T & { cat: Cat; fam?: Cat; off?: true };
+/**
+ * 限定 (2026-12-30): New Year's and Lunar New Year have cards of their own. They come on those nights only (shared/season.ts),
+ * one card in three (shared/prompts.ts, `deal`), unless the table turns them off, and read on from words of their own:
+ * New Year's looks back on the year with 我从来没有 and ahead with 谁最有可能. It's played on both sides of midnight, so a
+ * card of its never says 今年, 明年 or 去年, nor anything that's over once the clock strikes.
+ */
+export type Fest = "nye" | "cny";
+type Leads = Record<Mode, T>;
+export const FESTS: Record<Fest, { /** on its cards */ name: T; /** ...and on a 辣 one, before that word */ short: T; lead: Leads }> = {
+  nye: {
+    name: { zh: "跨年限定", en: "New Year's" },
+    short: { zh: "跨年", en: "New Year's" },
+    lead: { never: { zh: "过去这一年，我", en: "This past year, I have" }, likely: { zh: "新的一年，在座谁最有可能", en: "In the new year, who's most likely to" } },
+  },
+  cny: {
+    name: { zh: "过年限定", en: "Lunar New Year" },
+    short: { zh: "过年", en: "Lunar New Year" },
+    lead: { never: { zh: "过年的时候，我", en: "At Lunar New Year, I have" }, likely: { zh: "过年的时候，在座谁最有可能", en: "At Lunar New Year, who's most likely to" } },
+  },
+};
+const LEAD: Leads = { never: { zh: "我曾经", en: "Never have I ever" }, likely: { zh: "在座谁最有可能", en: "Who's most likely to" } };
+/** The words a card reads on from. */
+export const leadIn = (mode: Mode, season?: Fest): T => (season ? FESTS[season].lead : LEAD)[mode];
+/** ...and one of 谁干的's, which are things somebody has done: the same words as 我从来没有's, owned up to. */
+export const deedIn = (season?: Fest): T => (season ? leadIn("never", season) : { zh: "我曾经", en: "I have" });
+/** Whose nights these are, if they have cards here. */
+export function festAt(ms: number): Fest | null {
+  const now = seasonOf(ms);
+  return now === "nye" || now === "cny" ? now : null;
+}
+
+/** `off`: put away. The card keeps its place in the list and is never dealt. `fam`: it suits a family table too, as this. `season`: one of 限定's. */
+export type Prompt = T & { cat: Cat; fam?: Cat; off?: true; season?: Fest };
 /** What a card is at this table: its color, its toy and the word on it. */
 export const catAt = (card: Prompt, packs: readonly string[]): Cat => (isFamily(packs) && card.fam) || card.cat;
 const c = (zh: string, en: string, cat: Cat, fam?: Cat): Prompt => ({ zh, en, cat, ...(fam && { fam }) });
+/** 限定: a mild one, unless it says 辣 or 特辣 (`party` is for a phone that's still on the page from before them); `feast`: for a family table as well. */
+const of = (season: Fest) => (zh: string, en: string, as?: "spicy" | "extreme" | "feast"): Prompt => ({ zh, en, season, cat: as && as !== "feast" ? as : "party", ...(as === "feast" && { fam: as }) });
+const nye = of("nye");
+const cny = of("cny");
+/**
+ * Whether 限定's `card` comes at this table tonight (`fest`: whose cards it plays with, if any). At a family table those
+ * for them; at a friends' one 辣 and 特辣 where that's on, and the mild ones unless there's nothing mild on (a table that
+ * has kept only 特辣 means it).
+ */
+export const isTonights = (card: Prompt, packs: readonly string[], fest: Fest | null) =>
+  !!fest && card.season === fest && (isFamily(packs) ? !!card.fam : HOT.includes(card.cat) ? packs.includes(card.cat) : packs.some((p) => !(HOT as readonly string[]).includes(p)));
 /** Too mild to get a table talking (12-22). */
 const off = (zh: string, en: string, cat: Cat): Prompt => ({ zh, en, cat, off: true });
 
@@ -66,7 +109,8 @@ export const DEPTH: Record<Cat, number> = { life: 1, abroad: 1, work: 1, party: 
  * big and the other one small. 点名卡 carry {who}: the name of a player at the table, picked when
  * the card is dealt. The online rooms keep a card by its place in its list, so new cards
  * only ever go at the end, and one that's put away stays where it is, marked `off`. A fourth word on
- * a line is what the card counts as at a family table; without one it isn't dealt there. 12-02's cards
+ * a line is what the card counts as at a family table; without one it isn't dealt there. 限定's (`nye`,
+ * `cny`) read on from words of their own (FESTS), and a third word says what else they are. 12-02's cards
  * drew on lists people share online (flat.social, AhaSlides, Jotform and others) and on 豆包's web
  * search, rewritten for a table in Vancouver, and on our own.
  */
@@ -1028,6 +1072,140 @@ export const NEVER: Prompt[] = [
   c("趴着睡醒，脸上全是袖子印", "woken up from a nap with sleeve marks on my face", "school"),
   c("打扫卫生，把灰扫到柜子底下", "swept the dust under a cabinet", "school"),
   c("书包里放着一根香蕉，忘了一个星期", "forgotten a banana in my bag for a week", "school"),
+  // 限定 (2026-12-30): these read on from words of their own (FESTS, above)
+  nye("立的目标，一个都没做到", "not kept a single New Year's goal", "feast"),
+  nye("说要早睡，说了三百多遍", "said “I'm going to bed early tonight” about three hundred times", "feast"),
+  nye("想存钱，存到最后比年初还少", "tried to save money and ended up with less than I started with"),
+  nye("花钱报了一门课，上了不到三节", "paid for a class and gone to fewer than three lessons", "feast"),
+  nye("熬夜追完了一整部剧", "stayed up all night to finish a whole show", "feast"),
+  nye("买了一样东西，到现在还没拆", "bought something I still haven't opened", "feast"),
+  nye("买了好几本书，一本都没看完", "bought books and not finished a single one", "feast"),
+  nye("买了个会员，一次没用，扣了一整年", "paid for a subscription all year and never used it", "feast"),
+  nye("跟一个以前天天聊的人，慢慢不说话了", "slowly stopped talking to someone I used to text every day"),
+  nye("认识了一个特别合得来的新朋友", "made a new friend who already feels like an old one", "feast"),
+  nye("躲在洗手间里哭过", "cried in a bathroom"),
+  nye("因为别人的一句话，难过了好几天", "been sad for days because of one sentence"),
+  nye("把同一首歌听了上百遍", "played the same song a hundred times", "feast"),
+  nye("想辞职，想了不止十次", "thought about quitting my job more than ten times"),
+  nye("换了一份工作", "changed jobs"),
+  nye("生日那天，等一个人的消息等到半夜", "waited until midnight on my birthday for one person's message"),
+  nye("发了一条自己最得意的朋友圈，只有三个赞", "posted something I was really proud of and gotten three likes", "feast"),
+  nye("出去玩的钱，到现在还没还完", "taken a trip I'm still paying for"),
+  nye("去了一个一直想去的地方", "finally gone somewhere I'd always wanted to go", "feast"),
+  nye("学会了一道菜，做到大家都怕了", "learned one new dish and made it until everyone begged me to stop", "feast"),
+  nye("裤子扣不上了，怪烘干机", "blamed the dryer when my pants stopped fitting", "feast"),
+  nye("减了三斤，又胖了五斤", "lost three pounds and gained five", "feast"),
+  nye("有一整天什么都没干，还特别开心", "done nothing at all for a whole day and loved it", "feast"),
+  nye("头发剪坏了，戴了两个星期帽子", "gotten a haircut so bad that I wore a hat for two weeks", "feast"),
+  nye("生了病还跟大家说没事", "been sick and told everyone I was fine", "feast"),
+  nye("手机屏幕碎了，还接着用", "kept using a phone with a cracked screen", "feast"),
+  nye("丢了一样东西，现在想起来还心疼", "lost something I still think about", "feast"),
+  nye("做了一件以前一直不敢做的事", "done something I'd always been too scared to do", "feast"),
+  nye("说“下次一定”，一次都没去", "said “next time, for sure” and never gone", "feast"),
+  nye("翻到年初的照片，觉得自己老了", "looked at a photo from the start of the year and felt old", "feast"),
+  nye("拍了几千张照片，一张没洗出来", "taken thousands of photos and not printed one", "feast"),
+  nye("跟 AI 说的话，比跟有些朋友还多", "talked to an AI more than to some of my friends"),
+  nye("让一个人失望过，到现在没道歉", "let someone down and still not said sorry"),
+  nye("跟同一个人，为同一件事吵了三次", "had the same fight with the same person three times", "feast"),
+  nye("有一个节日是在飞机上过的", "spent a holiday on a plane"),
+  nye("连着好几天没出过门", "not left home for days in a row"),
+  nye("雪下了一厘米，就说出不了门", "stayed home because of half an inch of snow", "feast"),
+  nye("停好车，在车里又坐了半个小时", "parked at home and sat in the car for another half hour"),
+  nye("总觉得上个月还是夏天", "been sure that summer was only last month", "feast"),
+  nye("忙了一整年，想不起来忙了什么", "been busy all year and can't remember with what", "feast"),
+  nye("把“新年快乐”发错了群", "sent “Happy New Year” to the wrong group chat", "feast"),
+  nye("开始早起，坚持了三天", "started getting up early and kept it up for three days", "feast"),
+  nye("有一条消息，到现在都没敢回", "gotten a message I still haven't dared to answer"),
+  nye("心动过，一个字都没说", "had a crush and not said a word"),
+  nye("脱了单，又单了", "gotten into a relationship and out of it again"),
+  nye("因为一个人，开始注意打扮", "started dressing better because of someone"),
+  nye("被人问了不止五次“怎么还没对象”", "been asked “why are you still single?” more than five times"),
+  nye("以为遇到了对的人，结果不是", "thought I'd met the right person and been wrong"),
+  nye("一直没放下一个人", "not gotten over someone, all year long"),
+  nye("为了一个人，看完了一部自己不爱看的剧", "watched a whole show I didn't even like because of someone"),
+  nye("跟{who}聊过一次真心话", "had one real heart-to-heart with {who}", "feast"),
+  nye("给{who}写了一条消息，最后没发", "typed out a message to {who} and never sent it", "feast"),
+  nye("欠{who}一顿饭，还没请", "owed {who} a meal and still not paid up", "feast"),
+  nye("在{who}家蹭过三顿以上的饭", "eaten at {who}'s place more than three times", "feast"),
+  nye("因为有{who}，好过了很多", "had an easier time because of {who}", "feast"),
+  nye("跟{who}说好的事，一件都没做", "not done a single thing {who} and I said we'd do", "feast"),
+  nye("亲过的人不止一个", "kissed more than one person", "spicy"),
+  nye("跟刚认识的人回了家", "gone home with someone I'd just met", "spicy"),
+  nye("跟前任又见了面，见得不太清白", "met up with an ex, and not just to talk", "spicy"),
+  nye("跟网友聊着聊着，聊到了过夜", "gone from chatting online to staying the night", "spicy"),
+  nye("把交友软件删了又下，来回三次", "deleted and downloaded a dating app three times over", "spicy"),
+  nye("喝断片了，到现在不知道自己说了什么", "blacked out and still not found out what I said", "spicy"),
+  nye("喜欢上一个不该喜欢的人", "fallen for someone I really shouldn't have", "spicy"),
+  nye("收到过一张不能给别人看的照片", "gotten a photo I can't show anybody", "spicy"),
+  nye("带人回家，进门才想起没收拾房间", "brought someone home and remembered at the door how messy it was", "spicy"),
+  nye("早上醒来，想了三秒自己在谁家", "woken up and needed three seconds to remember whose place it was", "spicy"),
+  nye("说好“就当朋友”，当天就没守住", "said “let's just be friends” and broken it the same day", "spicy"),
+  nye("跟{who}单独待着的时候，有点紧张", "been a little nervous alone with {who}", "spicy"),
+  nye("有句话想问{who}，一直没敢问", "wanted to ask {who} something and never dared", "spicy"),
+  nye("睡过的人，一只手数不完", "slept with more people than I can count on one hand", "extreme"),
+  nye("床上从头到尾只有自己", "had nobody in my bed but me", "extreme"),
+  nye("跟前任睡了，还不止一次", "slept with an ex, and more than once", "extreme"),
+  nye("跟人睡了，在座的谁都不知道", "slept with someone that nobody here knows about", "extreme"),
+  nye("睡到了想睡的人，结果很失望", "finally slept with someone I'd wanted and been let down", "extreme"),
+  nye("在床上试了一件以前发誓绝不试的事", "tried something in bed I swore I'd never try", "extreme"),
+  nye("床头抽屉里多了一个会震的东西", "added something that vibrates to my bedside drawer", "extreme"),
+  nye("在自己家以外，做过不下三个地方", "had sex in at least three places that weren't my home", "extreme"),
+  nye("在床上破了自己的纪录", "broken a personal record in bed", "extreme"),
+  nye("因为床上的事，跟人冷战过", "stopped talking to someone over something in bed", "extreme"),
+  nye("发过的骚话，比工作邮件还多", "sent more dirty texts than work emails", "extreme"),
+  nye("一个月没碰过别人，差点憋坏了", "gone a month without sex and nearly lost my mind", "extreme"),
+  cny("叫不出亲戚是谁，就笑着喊“过年好”", "had no idea who a relative was, so just smiled and said “Happy New Year!”", "feast"),
+  cny("给了别人红包，忘了往里装钱", "given someone a red envelope and forgotten the money", "feast"),
+  cny("一天吃了五顿", "eaten five meals in one day", "feast"),
+  cny("初一不敢扫地，怕把财气扫走", "not dared to sweep the floor in case the luck went with it", "feast"),
+  cny("被鞭炮吓得跳起来", "jumped at the firecrackers", "feast"),
+  cny("看春晚看到睡着", "fallen asleep in front of the New Year gala", "feast"),
+  cny("隔着视频拜年，卡在最丑的表情", "frozen with my ugliest face on a New Year video call", "feast"),
+  cny("因为时差，拜年拜早了一天", "wished people a happy new year a day early because of the time difference", "feast"),
+  cny("抢红包太激动，手机差点掉进火锅", "nearly dropped my phone in the hot pot over a red envelope", "feast"),
+  cny("抢到群里最大的红包，马上不说话了", "gotten the biggest share in the group chat and gone very quiet", "feast"),
+  cny("压岁钱还没捂热，就打牌输光了", "lost my red envelope money at cards before the day was over"),
+  cny("为了转运，从里到外穿一身红", "worn red from the inside out for luck", "feast"),
+  cny("把用过的红包袋翻出来再用", "reused an old red envelope", "feast"),
+  cny("抢着买单，抢到桌子都在晃", "fought over the bill until the table shook", "feast"),
+  cny("为“福”字正着贴还是倒着贴吵起来", "argued about whether the “luck” sign goes right side up or upside down", "feast"),
+  cny("拜年进错了门", "walked into the wrong home to wish them a happy new year", "feast"),
+  cny("客人来之前，把乱的全塞进一个房间", "pushed all the mess into one room before the guests came", "feast"),
+  cny("大年初一睡到中午", "slept until noon on New Year's Day", "feast"),
+  cny("一个人在国外煮速冻饺子", "boiled frozen dumplings alone, far from home"),
+  cny("在视频里听见鞭炮声，突然特别想家", "heard firecrackers on a video call and gotten homesick"),
+  cny("说“对象忙，来不了”，其实没有对象", "said “my partner's busy” when there was no partner"),
+  cny("被问工资，少报了一半", "been asked what I make and cut it in half"),
+  cny("躲在厨房帮忙，其实是在躲问题", "helped in the kitchen just to hide from the questions", "feast"),
+  cny("带对象回家，亲戚轮流来看", "brought someone home and had the relatives come by to take a look"),
+  cny("在饭桌上被拿来跟别人家的孩子比", "been compared with somebody else's kid at dinner", "feast"),
+  cny("跟{who}抢同一个红包", "raced {who} for the same red envelope", "feast"),
+  cny("给{who}发过一分钱的红包", "sent {who} a red envelope with one cent in it", "feast"),
+  cny("在小时候的房间里偷偷接吻", "kissed someone in my childhood bedroom", "spicy"),
+  cny("走之前的那天晚上，偷偷去见了一个人", "met someone in secret the night before flying back", "spicy"),
+  cny("一边看春晚，一边跟人发暧昧消息", "flirted by text through the whole New Year gala", "spicy"),
+  cny("同一天收到前任和现任的拜年", "gotten New Year's wishes from an ex and a partner on the same day", "spicy"),
+  cny("说出去放烟花，其实去约会", "said “I'm off to see the fireworks” and gone on a date", "spicy"),
+  cny("在房间里做爱，隔壁一桌人在打麻将", "had sex in one room with a mahjong game going in the next", "extreme"),
+  cny("初一起晚了，原因说不出口", "gotten up late on New Year's Day for a reason I couldn't say out loud", "extreme"),
+  cny("饭吃到一半，跟人一起消失了二十分钟", "vanished with someone for twenty minutes in the middle of dinner", "extreme"),
+  // ...and more of the bold ones (12-30, late)
+  nye("暧昧了好几个月，最后什么都没发生", "flirted with someone for months and gotten nowhere", "spicy"),
+  nye("为了一次约会，准备了一整天", "spent a whole day getting ready for one date", "spicy"),
+  nye("半夜打车去见一个人", "taken a cab across town at midnight to see someone", "spicy"),
+  nye("睡了一个人，到现在不知道全名", "slept with someone whose full name I still don't know", "extreme"),
+  nye("学会了一个新姿势，当晚就用上了", "learned a new position and tried it the same night", "extreme"),
+  nye("订了一晚酒店，几乎没睡觉", "booked a hotel for one night and hardly slept", "extreme"),
+  nye("有一个只在半夜见面的人", "had someone I only ever saw after midnight", "extreme"),
+  nye("把“最后一次”说了三回，每次都在床上", "said “this is the last time” three times, in bed every time", "extreme"),
+  nye("买了一套只在床上穿的衣服", "bought an outfit that's only ever been worn in bed", "extreme"),
+  nye("说好只睡一次，后来睡了一整年", "agreed on one night together and kept it up all year", "extreme"),
+  nye("数过自己多少天没有性生活", "counted the days since I last had sex", "extreme"),
+  cny("视频拜年的时候，有人躲在镜头外面", "had somebody hide off camera during a New Year video call", "spicy"),
+  cny("收到一条新年祝福，心跳了一晚上", "gotten a New Year's text that kept my heart racing all night", "spicy"),
+  cny("守岁守到一半，跟人溜进了房间", "slipped off to a bedroom with someone before midnight", "extreme"),
+  cny("红包里装的不是钱，是一个套", "put a condom in a red envelope instead of money", "extreme"),
+  cny("老家的床一动就响，整晚没敢动", "not dared to move all night because the old bed creaked", "extreme"),
 ];
 
 /** Read as "在座谁最有可能……" / "Who's most likely to…". Everyone points; the most pointed-at drinks. */
@@ -1768,6 +1946,112 @@ export const LIKELY: Prompt[] = [
   c("一个月弄丢十支笔", "lose ten pens in a month", "school"),
   c("老师话还没说完就举手", "raise their hand before the question is finished", "school"),
   c("早上九点就问“中午吃什么”", "ask what's for lunch at nine in the morning", "school"),
+  // 限定 (2026-12-30): these read on from words of their own (FESTS, above)
+  nye("第一个放弃新年计划", "be the first to give up on their New Year's goals", "feast"),
+  nye("下次倒数的时候，人在洗手间", "be in the bathroom at the next countdown", "feast"),
+  nye("放完假第一天就请假", "take a day off right after the holidays", "feast"),
+  nye("到三月还把年份写错", "still be writing the wrong year in March", "feast"),
+  nye("到五月还没收圣诞树", "still have the Christmas tree up in May", "feast"),
+  nye("带新对象来，结果大家都认识", "bring a new partner that everybody already knows"),
+  nye("突然给大家发请帖", "send out wedding invitations out of nowhere"),
+  nye("来聚会的时候，突然抱着一个小宝宝", "turn up to a party with a baby in their arms"),
+  nye("养一只猫，到年底变成三只", "get one cat and end the year with three", "feast"),
+  nye("剪一个谁都认不出来的发型", "get a haircut nobody recognizes them with", "feast"),
+  nye("一月份就把一年的钱花完", "spend the whole year's money in January", "feast"),
+  nye("说戒奶茶，第二天就喝上了", "quit bubble tea and have one the next day", "feast"),
+  nye("一年换三份工作", "change jobs three times"),
+  nye("突然搬走，到了才告诉大家", "move away and tell everyone after they get there"),
+  nye("因为一件好笑的事上新闻", "end up on the news for something funny", "feast"),
+  nye("突然发财，请大家吃饭", "get rich and take everyone out for dinner", "feast"),
+  nye("买彩票中二十块，高兴一整天", "win twenty dollars in the lottery and be happy all day"),
+  nye("变化最大，到年底谁都认不出来", "change so much that nobody knows them by December", "feast"),
+  nye("一点都没变，还穿同一件外套", "not change at all, down to the jacket", "feast"),
+  nye("开始跑步，跑了两天", "take up running for exactly two days", "feast"),
+  nye("开一个账号，更新两次就停", "start a channel, post twice and stop", "feast"),
+  nye("跑完一个全程马拉松", "finish a full marathon", "feast"),
+  nye("发誓少看手机，发完誓就拿起手机", "swear to use their phone less, then pick it right up", "feast"),
+  nye("学会吉他，逢人就弹同一首", "learn the guitar and play everyone the same song", "feast"),
+  nye("丢三部手机", "lose three phones", "feast"),
+  nye("开始把“我们那个年代”挂在嘴边", "start saying “back in my day”", "feast"),
+  nye("把年假全花在看别人结婚上", "spend all their vacation days at other people's weddings"),
+  nye("失踪两个月，回来像什么都没发生", "vanish for two months and come back like nothing happened"),
+  nye("把今晚说的话全忘了", "forget everything they said tonight"),
+  nye("今晚许的愿，第一个实现", "be the first to have tonight's wish come true", "feast"),
+  nye("还在用这部旧手机", "still be using the same old phone", "feast"),
+  nye("迷上一个谁都没听过的爱好", "get obsessed with a hobby nobody has heard of", "feast"),
+  nye("搬三次家", "move three times", "feast"),
+  nye("跟{who}去旅行，吵着架回来", "take a trip with {who} and come home arguing", "feast"),
+  nye("跟{who}一起减肥，一起放弃", "go on a diet with {who} and give up together"),
+  nye("跟{who}变成室友", "end up as roommates with {who}", "feast"),
+  nye("拿{who}今晚的糗照当一整年表情包", "use tonight's silliest photo of {who} as a sticker all year", "feast"),
+  nye("跟{who}大吵一架，再和好", "have one big fight with {who} and make up", "feast"),
+  nye("替{who}保守一个大秘密", "keep a big secret for {who}", "feast"),
+  nye("下次倒数的时候，正跟人接吻", "be kissing somebody at the next countdown", "spicy"),
+  nye("在派对上，跟刚认识的人一起消失", "disappear from a party with someone they just met", "spicy"),
+  nye("半夜给前任发“新年快乐”", "text an ex “Happy New Year” in the middle of the night", "spicy"),
+  nye("一年谈三场恋爱", "go through three relationships in one year", "spicy"),
+  nye("最后跟在座的某个人在一起", "end up together with someone here", "spicy"),
+  nye("跟同一个前任第四次复合", "get back with the same ex for the fourth time", "spicy"),
+  nye("旅行时谈一场恋爱，到机场就结束", "have a vacation romance that ends at the airport", "spicy"),
+  nye("情人节同时约了两个人", "double-book Valentine's Day", "spicy"),
+  nye("跟一个大十岁的人谈恋爱", "date someone ten years older", "spicy"),
+  nye("第一个被人撞见在街上接吻", "be the first to get caught kissing on the street", "spicy"),
+  nye("借着酒劲跟{who}表白", "confess to {who} after a few drinks", "spicy"),
+  nye("跟{who}假装没什么，其实有什么", "pretend there's nothing going on with {who}", "spicy"),
+  nye("下次倒数的时候，正在床上忙", "be busy in bed at the next countdown", "extreme"),
+  nye("新年第一个周末，在别人床上醒来", "wake up in someone else's bed on the first weekend of the year", "extreme"),
+  nye("一月还没过完，就睡了三个人", "sleep with three people before January is over", "extreme"),
+  nye("一整年一次都没有，还说是自己选的", "go the whole year without sex and call it a choice", "extreme"),
+  nye("一月还没过完，就买了新玩具，床上用的", "buy a new toy for the bedroom before January is over", "extreme"),
+  nye("新年计划第一条写着“多做”", "write “more sex” at the top of their New Year's goals", "extreme"),
+  nye("到年底一数，睡过的人翻了一倍", "double their number by December", "extreme"),
+  nye("第一个因为床太响被房东找上门", "be the first to hear from the landlord about a noisy bed", "extreme"),
+  nye("把药店的套买断货", "buy every last condom in the pharmacy", "extreme"),
+  nye("下次跨年，睡{who}床上", "spend the next New Year's Eve in {who}'s bed", "extreme"),
+  cny("红包拿得最多", "get the most red envelopes", "feast"),
+  cny("发红包发到破产", "go broke giving out red envelopes", "feast"),
+  cny("群里潜水一年，发红包时第一个出现", "say nothing in the group chat all year and show up first for the red envelopes", "feast"),
+  cny("打麻将打到天亮，一分没赢", "play mahjong until sunrise and win nothing", "feast"),
+  cny("被催婚催得最惨", "get asked about marriage the most"),
+  cny("一口气说二十句吉祥话", "say twenty lucky phrases in one breath", "feast"),
+  cny("一个人吃掉三十个饺子", "eat thirty dumplings alone", "feast"),
+  cny("把春晚从头骂到尾", "complain about the gala from start to finish", "feast"),
+  cny("第一个被鞭炮声吓醒", "be the first one woken up by firecrackers", "feast"),
+  cny("拜年走错门，还坐下来喝了杯茶", "go to the wrong home to wish them a happy new year and stay for tea", "feast"),
+  cny("别人都放下筷子了，还在吃", "keep eating after everyone has put down their chopsticks", "feast"),
+  cny("替大家回答亲戚的问题", "answer the relatives' questions for everybody", "feast"),
+  cny("从初一到初七都在回工作消息", "answer work messages all through the holiday"),
+  cny("假期最后一天，写好辞职信", "write a resignation letter on the last day of the holiday"),
+  cny("行李箱里塞满腊肉，被海关拦下", "get stopped at customs with a suitcase full of cured meat", "feast"),
+  cny("带三个朋友回家蹭饭", "bring three friends home for a free dinner", "feast"),
+  cny("租一个对象带回家", "hire a fake partner to bring home"),
+  cny("唱新年歌唱到邻居来敲门", "sing New Year songs until the neighbors knock", "feast"),
+  cny("几句话把长辈哄得笑个不停", "keep the elders laughing all night", "feast"),
+  cny("教外国朋友过年，自己先讲错", "explain Lunar New Year to a friend and get it all wrong", "feast"),
+  cny("追着{who}要红包", "chase {who} around for a red envelope", "feast"),
+  cny("替{who}编一个对象，应付亲戚", "make up a partner for {who} to keep the relatives quiet"),
+  cny("跟{who}守岁守到天亮", "stay up until sunrise with {who}", "feast"),
+  cny("初二就溜出去见前任", "sneak out to see an ex on the second day", "spicy"),
+  cny("同学聚会喝多了，跟以前喜欢的人表白", "confess to an old crush after too many drinks at the reunion", "spicy"),
+  cny("躲在房间里，跟人视频到天亮", "hide in their room on a video call until sunrise", "spicy"),
+  cny("被亲戚看见脖子上的草莓", "have a relative notice the hickey on their neck", "spicy"),
+  cny("七天假，有五天没下床", "spend five days of the holiday in bed, and not sleeping", "extreme"),
+  cny("说“先回房睡了”，其实两个人都没睡", "say “we're off to bed” and not sleep at all", "extreme"),
+  // ...and more of the bold ones (12-30, late)
+  nye("第一个带着吻痕去上班", "be the first to show up at work with a hickey", "spicy"),
+  nye("一个季节换一个对象", "have a new partner every season", "spicy"),
+  nye("跟{who}的朋友在一起", "end up dating one of {who}'s friends", "spicy"),
+  nye("第一个用完一整盒套", "be the first to finish a whole box of condoms", "extreme"),
+  nye("跟在座的某个人睡了，还想瞒着大家", "sleep with someone here and try to hide it", "extreme"),
+  nye("换一张更结实的床", "have to buy a sturdier bed", "extreme"),
+  nye("情人节在酒店待到最后一分钟才退房", "stay in a hotel bed until the very last minute on Valentine's Day", "extreme"),
+  nye("给{who}发一张不该发的照片", "send {who} a photo they really shouldn't", "extreme"),
+  nye("午休溜回家，不是为了吃饭", "sneak home at lunchtime, and not to eat", "extreme"),
+  cny("半夜单独给一个人发大红包", "send one person a big red envelope in private at midnight", "spicy"),
+  cny("带对象来吃饭，介绍说是同事", "bring a date to dinner and introduce them as a coworker", "spicy"),
+  cny("给{who}的红包里塞一个套", "slip a condom into {who}'s red envelope", "extreme"),
+  cny("初一请假，理由是腰疼", "call in sick on New Year's Day with a sore back", "extreme"),
+  cny("拜年拜到一半，去开了个房", "get a hotel room in the middle of visiting relatives", "extreme"),
 ];
 
 export const CARDS: Record<Mode, readonly Prompt[]> = { never: NEVER, likely: LIKELY };
