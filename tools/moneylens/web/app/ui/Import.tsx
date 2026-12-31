@@ -148,9 +148,9 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
   const looking = useRef<number | null>(null);
   const keys = useRef(0);
   /** Each choice of files is a turn: what an earlier one still reads is let go of. */
+  const turn = useRef(0);
   /** This device would not write what was written down by hand here. */
   const [unkept, setUnkept] = useState(false);
-  const turn = useRef(0);
   /** Puts away what reads pictures, while it does. */
   const stop = useRef<(() => void) | null>(null);
   const ends = useRef({ locked, gone, signedOut });
