@@ -66,7 +66,7 @@ final class Finger: XCTestCase {
   func native(_ id: String, _ note: String) {
     let app = XCUIApplication(bundleIdentifier: id)
     let any = app.descendants(matching: .any)
-    let field = [app.textViews.firstMatch, app.textFields["messageBodyField"].firstMatch, app.textFields.firstMatch].first { $0.waitForExistence(timeout: 12) }
+    let field = [any.matching(identifier: "messageBodyField").firstMatch, app.textViews.firstMatch, app.textFields.firstMatch].first { $0.waitForExistence(timeout: 12) }
     guard let field else { return print("NATIVE \(note): no field in \(id), state \(app.state.rawValue)") }
     print("NATIVE \(note): the field before:", field.value ?? "nil", field.frame)
     field.press(forDuration: 1.3)
