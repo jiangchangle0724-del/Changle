@@ -103,7 +103,9 @@ export default function DrawWatch({ show, lang, by, face, people, tv, sound, sec
   const over = live && live.step !== "draw";
   const says = drawSays(guest, by);
   const waits = guest.what === "who" ? (zh ? `${by} 在想画谁` : `${by} is choosing someone`) : zh ? `${by} 在挑词` : `${by} is choosing a word`;
-  const plate = !bare && <NetPlate neon={neon} still={!!over && !!neon} />;
+  // (drawn on somebody's back: whoever has it there would see it here. It comes up when it's over)
+  const hidden = guest.what === "back" && !over;
+  const plate = !bare && !hidden && <NetPlate neon={neon} still={!!over && !!neon} />;
   const word = <Clue live={live} guest={guest} by={by} zh={zh} shown={shown} />;
   // (nothing is drawn where anyone can see it, or nothing yet: the lid, and who has it)
   const cover: ReactNode = !live ? (
@@ -111,10 +113,10 @@ export default function DrawWatch({ show, lang, by, face, people, tv, sound, sec
       <CoverDish />
       <p>{waits}</p>
     </div>
-  ) : bare && !over ? (
+  ) : hidden || (bare && !over) ? (
     <div className="tg-clue-wait">
       <Pencil aria-hidden="true" />
-      <p>{zh ? `${by} 正在用手指画` : `${by} is drawing with a finger`}</p>
+      <p>{hidden ? (zh ? `${by} 正在 TA 背上画` : `${by} is drawing on their back`) : zh ? `${by} 正在用手指画` : `${by} is drawing with a finger`}</p>
     </div>
   ) : null;
   const ink = { "--ink": color, ...(over && shown ? { "--gel": color } : {}) } as CSSProperties;
