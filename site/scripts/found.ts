@@ -473,6 +473,32 @@ const WORDS: Partial<Record<GameId, Found>> = {
     like: ["hangon", "passphrase", "prompts"],
   },
 
+  strike: {
+    zh: {
+      title: "趁热打铁：打弹珠对战，最多 8 对 8，一部手机也能玩",
+      about: "两座炉子，一条石道。按住屏幕打出烧红的铁珠，把铁饼撞进对面的炉子。五种玩法，一个人、两个人、{max} 个人都能开，扫码就进，不用下载，免费。",
+      steps: ["按住屏幕就发射，手指到哪就打到哪。也可以左右倾斜手机来瞄准。", "珠子打空了就松手，从火里舀。等它烧白了再舀，打出去又快又重。", "把圆的「天」和方的「地」撞进对面的炉子，先进够的赢。", "人多就开一桌：每人用自己的手机扫码进来，分两边站，最多 8 对 8，空着的炉口由铺子里的人补上。"],
+      asks: [
+        ["一个人能玩吗？", "能。对手有三个：学徒、师傅、宗师。也能带着一队徒弟打 8 对 8。"],
+        ["两个人只有一部手机呢？", "把手机平放在桌上，一人一头，按住自己那半边就打。"],
+        ["五种玩法有什么不一样？", "抢天地是把铁饼撞进对面；推磨是两边对着推一块大磨盘；点灯是珠子碰到的灯归你，一分钟后灯多的赢；打年兽和五行是两边联手。"],
+        ["大家不在一起能玩吗？", "能。手机和手机直接连，自己打的珠子马上就出去，不用等别人。连不上的那台走服务器，稍微慢一点。"],
+      ],
+    },
+    en: {
+      title: "Strike While Hot: a marble battle for up to 8 v 8",
+      about: "Two forges and a stone lane. Fire red-hot beads and knock the iron into the other fire. Five ways to play, alone or up to {max} people, free, no app.",
+      steps: ["Hold the screen to fire. The beads go where your finger is, or tilt the phone to aim.", "Out of beads? Let go to scoop more out of the fire. Wait until they glow white: they fly faster and hit harder.", "Knock Heaven, the round one, and Earth, the square one, into the other forge. First to enough goals wins.", "With a crowd, open a table: everyone scans in on their own phone and picks an end, up to 8 v 8. The house plays the spouts nobody stands at."],
+      asks: [
+        ["Can I play alone?", "Yes, against an apprentice, a smith or a master. Or lead a crew of them in an 8 v 8."],
+        ["Two people and one phone?", "Lay it flat on the table, one of you at each end. Hold your own half to fire."],
+        ["What are the five ways to play?", "Duel is iron into the other fire. Mill is one big stone pushed from both ends. In Lamps every lantern you hit is yours, most after a minute wins. In Nian and Five both ends work together."],
+        ["Can we play from different homes?", "Yes. The phones talk straight to each other, and your own beads leave at once without waiting for anyone. A phone that can't be reached goes through the server, a touch slower."],
+      ],
+    },
+    like: ["hangon", "spill", "crack"],
+  },
+
   topoff: {
     zh: {
       title: "顶住了：手机当水杯顶在头上的接力游戏",
@@ -494,7 +520,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
         ["Does every step spill it?", "No. Footsteps don't count, and however the phone lay when it settled is level. Lean well away from that and it runs. The small glass is the easiest."],
       ],
     },
-    like: ["spill", "limbo", "shot"],
+    like: ["spill", "strike", "shot"],
   },
 
   crack: {
@@ -761,7 +787,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
         ["Is it always co-op?", "No. Before you start you can pick Race, where the first to the top wins, or Last one hanging, with no second chances."],
       ],
     },
-    like: ["hide", "trip", "dance"],
+    like: ["strike", "hide", "dance"],
   },
 };
 

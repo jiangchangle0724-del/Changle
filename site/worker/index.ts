@@ -13,6 +13,8 @@ import { Hub, type Reply } from "./hub";
 import { LyriaRelay, type LyriaEnv, type LyriaWhy, type RelayMsg } from "./lyria";
 import { cleanChoices, drawPrompt, LIMITED } from "../src/shared/draw";
 import { decodeGot, decodePiece, encodeGot, encodePiece, PHONE_BYTES_MIN } from "../src/shared/dj/songwire";
+import { isWire, openWire, signWire, TALK } from "../src/shared/strike/wire";
+import type { StrikeState } from "../src/shared/engine/games/strike";
 import { songRows } from "./songRows";
 import { skyRoute } from "./sky";
 import { ANSWER_HEADERS, cutOff, isLocal, keyPrint, mayPass, networkOf, Pace, strangerId, type Limiter } from "./guard";
@@ -75,6 +77,9 @@ const HELLO_COST = 12;
 const PUT_OUT = "put-out";
 /** The lines one table takes: fifteen phones and their big screens, with room for the ones coming back. */
 const LINES_MAX = 80;
+/** 趁热打铁 through here: messages a table may pass on in a day, and how many between two words with the hub (strikeWire). */
+const WIRES_TABLE = 300_000;
+const WIRES_TOLD = 4_000;
 const ORIGINS = [/^https:\/\/(www\.)?changle\.ca$/, /^https:\/\/([a-z0-9-]+\.)?changle-ets\.pages\.dev$/];
 /** The site running on a computer by itself: only a server running there too answers it. */
 const LOCAL_PAGE = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
@@ -507,6 +512,8 @@ export class Room extends DurableObject<Env> {
   private alarmAt: number | undefined = undefined;
   /** the DJ booth's song files from phones: the bytes each phone sent the big screen this minute (songPiece) */
   private songBytes = new Map<string, { at: number; bytes: number }>();
+  /** 趁热打铁: what its phones have passed each other through here today (strikeWire) */
+  private wires = { day: "", n: 0, told: 0, off: false };
   /** how fast each line may talk (see PER_SECOND) */
   private pace = new Pace(BURST, PER_SECOND);
   /**
@@ -636,7 +643,7 @@ export class Room extends DurableObject<Env> {
   }
 
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
-    if (typeof raw !== "string") return this.songPiece(ws, raw);
+    if (typeof raw !== "string") return isWire(raw) ? this.strikeWire(ws, raw) : this.songPiece(ws, raw);
     if (raw.length > 32_000 || !this.mayTalk(ws)) return;
     let msg: ClientMsg;
     try {
@@ -793,6 +800,55 @@ export class Room extends DurableObject<Env> {
         } catch {
           /* gone */
         }
+  }
+
+  /**
+   * 趁热打铁's phones to each other (shared/strike/wire.ts): the words two of them need to talk straight from phone to
+   * phone, and the hands of whoever can't. Read only as far as whose it is and whom it is for; nothing is kept, stored
+   * or sent to anyone else. A seat reaches the hub's phone alone; the hub reaches everybody. A day has a limit.
+   */
+  private async strikeWire(ws: WebSocket, raw: ArrayBuffer) {
+    const att = ws.deserializeAttachment() as Attachment | null;
+    const w = att?.pid ? openWire(raw) : null;
+    if (!att?.pid || !w || !this.mayTalk(ws)) return;
+    const engine = await this.load();
+    if (engine.d.game?.id !== "strike") return;
+    const s = engine.d.game.s as StrikeState;
+    const from = s.lines.indexOf(att.pid);
+    if (from < 0 || w.term !== (s.term & 255) || (w.kind !== TALK && !(await this.mayPass()))) return;
+    const hub = s.lines.indexOf(s.hub);
+    const to = new Set((from === hub ? w.to.filter((i) => i !== from) : [hub]).flatMap((i) => s.lines[i] ?? []));
+    if (!to.size) return;
+    const out = signWire(raw, from);
+    for (const x of this.sockets())
+      if (to.has(x.pid))
+        try {
+          x.ws.send(out);
+        } catch {
+          /* gone */
+        }
+  }
+
+  /**
+   * One more of those today? Counted here, and every so often with the hub, which counts for all tables together: phones
+   * that can't reach each other mustn't use up the day of the whole site.
+   */
+  private async mayPass(): Promise<boolean> {
+    const w = this.wires;
+    const day = new Date().toISOString().slice(0, 10);
+    if (w.day !== day) this.wires = { day, n: 0, told: 0, off: false };
+    const c = this.wires;
+    c.n += 1;
+    if (c.n - c.told >= WIRES_TOLD) {
+      const add = c.n - c.told;
+      c.told = c.n;
+      try {
+        c.off = !(await this.hub().wireMeter(add));
+      } catch {
+        // (the hub is busy: asked again with the next lot)
+      }
+    }
+    return !c.off && c.n <= WIRES_TABLE;
   }
 
   async webSocketClose(ws: WebSocket, code: number) {

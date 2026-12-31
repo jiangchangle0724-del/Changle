@@ -268,6 +268,11 @@
     min-width: 0;
     padding: 0 var(--space-1);
   }
+  /* (where they may wrap, under the way to the next dish, the megaphone would have a row to itself) */
+  .react-dock.has-next > .react-btn:not(.react-loud) {
+    flex: 1 1 52px;
+    max-width: 66px;
+  }
 }
 @media (max-width: 340px) {
   .react-btn:not(.react-loud) {

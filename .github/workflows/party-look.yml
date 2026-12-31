@@ -1,6 +1,6 @@
 # 一起跳 (games/party-server) in Apple's own Safari, before it ships: put the label `party-look` on a pull
 # request and this plays a short dance on the Mac's own Safari (the TV) and an iPhone simulator (the host's
-# phone, then one phone by itself) and photographs each step. The pictures are the run's artifact
+# phone, then one phone by itself) and photographs each step on the iPhone. The pictures are the run's artifact
 # (`gh run download`). Free on a public repository. Nothing here blocks a merge.
 name: party look
 

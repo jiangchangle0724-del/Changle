@@ -1,0 +1,835 @@
+/*
+ * 趁热打铁 (docs/DESIGN.md): the whole screen is the table, drawn in 3D (party/strike/stage.ts). What is read lies over it:
+ * the menu by the thumb, the score at the top, a word of advice at the foot. Gold is the near forge, jade the far one.
+ */
+.sk,
+.sk-tv {
+  --gold: var(--gel-amber);
+  --jade: var(--gel-jade);
+  --glass: color-mix(in oklab, var(--night) 66%, transparent);
+}
+:is(.sk, .sk-tv) [data-side="gold"] {
+  --team: var(--gold);
+}
+:is(.sk, .sk-tv) [data-side="jade"] {
+  --team: var(--jade);
+}
+
+/* ---------- the picture ---------- */
+.sk-view {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--color-bg);
+}
+.sk-view > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: sk-in var(--dur-emphasis) var(--ease-out);
+}
+@keyframes sk-in {
+  from {
+    opacity: 0;
+  }
+}
+/* a finger on it is a hand on the spout, never a scroll */
+.sk[data-phase="play"] > .sk-view {
+  z-index: 1;
+}
+.sk[data-phase="play"] > .sk-view > canvas {
+  touch-action: none;
+  cursor: crosshair;
+}
+:is(.game-screen, .net-screen):has(.sk[data-phase="play"]) > :is(.ui-game-header, .topbar, .watch-strip, .net-banner) {
+  position: relative;
+  z-index: 2;
+}
+.game-screen.is-bleed:has(.sk) > .ui-game-header,
+.net-screen:has(.sk) > .topbar {
+  background: transparent;
+  backdrop-filter: none;
+}
+.is-bleed:has(.sk) .ui-game-status,
+.is-bleed:has(.sk) .ui-game-header h1 small {
+  display: none;
+}
+/* the name is cast over the menu, and while they play the score stands there */
+.is-bleed:has(.sk) .ui-game-header h1 span {
+  opacity: 0;
+}
+.is-bleed:has(.sk[data-phase="end"]) .ui-game-header h1 span {
+  opacity: 1;
+}
+.is-bleed:has(.sk) .game-foot {
+  background: none;
+}
+.is-bleed:has(.sk) .game-setup {
+  background: var(--glass);
+}
+.is-bleed:has(.sk) .game-actions > .btn {
+  padding-inline: var(--space-3);
+  white-space: nowrap;
+}
+.is-bleed:has(.sk) .btn-ghost {
+  background: color-mix(in oklab, var(--color-surface) 78%, transparent);
+}
+
+.sk {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  min-height: 0;
+}
+/* what is read at the foot lies on the night */
+.sk:not([data-phase="play"])::after {
+  content: "";
+  position: fixed;
+  inset: auto 0 0;
+  z-index: -1;
+  height: min(62dvh, 520px);
+  background: linear-gradient(to top, color-mix(in oklab, var(--night) 92%, transparent) 38%, transparent);
+  pointer-events: none;
+}
+
+/* ---------- the menu ---------- */
+.sk-menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: var(--page-max);
+  margin-inline: auto;
+  animation: sk-in var(--dur-emphasis) var(--ease-out);
+}
+.sk-modes {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--r-field);
+  background: var(--glass);
+}
+.sk-modes > button {
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-small);
+  background: none;
+  color: var(--color-text);
+  font: 700 var(--text-md) / 1 var(--font-text);
+  white-space: nowrap;
+}
+.sk-modes > [aria-checked="true"] {
+  background: var(--gel);
+  color: var(--on-gel);
+}
+.sk-what {
+  min-height: calc(2 * var(--leading) * var(--text-sm));
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+  text-align: center;
+  text-wrap: balance;
+}
+.sk-row {
+  display: flex;
+  gap: var(--space-2);
+}
+.sk-size {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 3px;
+  border-radius: var(--r-field);
+  background: var(--glass);
+}
+.sk-size > button {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border: 0;
+  border-radius: var(--r-small);
+  background: none;
+  color: var(--color-text);
+}
+.sk-size > button:disabled {
+  color: var(--color-text-3);
+}
+.sk-size > output {
+  min-width: 5.4em;
+  font-weight: 800;
+  text-align: center;
+  white-space: nowrap;
+}
+.sk-who {
+  flex: 1;
+  min-width: 0;
+  background: var(--glass);
+}
+.sk-who > button {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: var(--space-1);
+}
+:lang(en) .sk-who > button {
+  font-size: var(--text-sm);
+}
+/* (Apprentice, Smith and Master beside the stepper on a phone 360 wide) */
+@media (max-width: 400px) {
+  :lang(en) .sk-who > button {
+    font-size: var(--text-xs);
+  }
+  :lang(en) .sk-size > output {
+    min-width: 4em;
+  }
+}
+
+/* ---------- the score ---------- */
+.sk > .sk-plate {
+  position: fixed;
+  top: calc(var(--safe-top) + var(--bar-h) + var(--space-1));
+  left: 50%;
+  z-index: 2;
+  translate: -50% 0;
+}
+.sk-plate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  min-height: 40px;
+  padding: var(--space-1) var(--space-4);
+  border-radius: var(--r-pill);
+  background: var(--glass);
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.sk-plate b {
+  font: 800 var(--text-xl) / 1 var(--font-display);
+}
+.sk-plate [data-hurry] {
+  color: var(--color-danger);
+}
+.sk-end-of {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--team);
+}
+.sk-end-of[data-side="jade"] {
+  flex-direction: row-reverse;
+}
+.sk-name {
+  font-size: var(--text-sm);
+}
+/* the end this phone stands at */
+.sk-name[data-mine] {
+  text-decoration: underline 2px;
+  text-underline-offset: 4px;
+}
+.sk-mid {
+  min-width: 0.6em;
+  text-align: center;
+}
+.sk-dots {
+  display: flex;
+  gap: 5px;
+}
+.sk-end-of[data-side="gold"] > .sk-dots {
+  flex-direction: row-reverse;
+}
+.sk-dots > i,
+.sk-lives > i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--team, var(--gold)) 22%, var(--night));
+}
+.sk-dots > [data-on],
+.sk-lives > [data-on] {
+  background: var(--team, var(--gold));
+  box-shadow: 0 0 10px color-mix(in oklab, var(--team, var(--gold)) 80%, transparent);
+}
+.sk-lives {
+  display: flex;
+  gap: 5px;
+}
+.sk-hp {
+  width: min(38vw, 190px);
+  height: 10px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--gel-violet) 26%, var(--night));
+  overflow: hidden;
+}
+.sk-hp > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--gel-violet);
+  transform: scaleX(var(--hp));
+  transform-origin: left;
+}
+.sk-five {
+  display: flex;
+  gap: var(--space-2);
+  font-style: normal;
+}
+.sk-five > i {
+  color: color-mix(in oklab, var(--color-text) 60%, transparent);
+  font-style: normal;
+}
+.sk-five > [data-on] {
+  color: var(--k);
+  font-weight: 800;
+}
+.sk-five > [data-k="0"] {
+  --k: var(--gel-honey);
+}
+.sk-five > [data-k="1"] {
+  --k: var(--gel-lime);
+}
+.sk-five > [data-k="2"] {
+  --k: var(--gel-blue);
+}
+.sk-five > [data-k="3"] {
+  --k: var(--gel-coral);
+}
+.sk-five > [data-k="4"] {
+  --k: var(--gel-tangerine);
+}
+
+/* ---------- what the smith says, advice, the beads in hand ---------- */
+.sk > :is(.sk-line, .sk-tip, .sk-load, .sk-mine) {
+  position: fixed;
+  z-index: 2;
+  margin: 0;
+  pointer-events: none;
+}
+.sk > .sk-line {
+  top: calc(var(--safe-top) + var(--bar-h) + var(--space-12) + var(--space-1));
+  left: 50%;
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--gutter));
+  font: 800 var(--text-xl) / var(--leading-tight) var(--font-display);
+  text-align: center;
+  text-shadow: 0 1px 14px var(--night), 0 0 3px var(--night);
+  text-wrap: balance;
+  opacity: 0;
+  translate: -50% 0;
+  transition: opacity var(--dur-exit);
+}
+.sk > .sk-tip {
+  bottom: calc(var(--safe-bottom) + var(--space-8) + var(--space-3));
+  left: 50%;
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--gutter));
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--night) 82%, transparent);
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+  opacity: 0;
+  translate: -50% 0;
+  transition: opacity var(--dur-enter);
+}
+.sk > :is(.sk-line, .sk-tip)[data-on] {
+  opacity: 1;
+}
+.sk > .sk-tip.is-far {
+  top: calc(var(--safe-top) + var(--bar-h) + var(--space-12) + var(--space-1));
+  bottom: auto;
+  rotate: 180deg;
+}
+.sk > .sk-load {
+  bottom: calc(var(--safe-bottom) + var(--space-3));
+  left: 50%;
+  display: flex;
+  gap: 4px;
+  translate: -50% 0;
+}
+.sk-load > i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--night) 70%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--moon) 26%, transparent);
+}
+.sk-load > [data-heat] {
+  background: var(--heat);
+  box-shadow: none;
+}
+.sk-load > [data-heat="cold"] {
+  --heat: var(--color-text-3);
+}
+.sk-load > [data-heat="warm"] {
+  --heat: color-mix(in oklab, var(--stop) 78%, var(--night));
+}
+.sk-load > [data-heat="hot"] {
+  --heat: var(--gel-tangerine);
+}
+.sk-load > [data-heat="white"] {
+  --heat: color-mix(in oklab, var(--gel-honey) 34%, var(--moon));
+}
+.sk > .sk-mine {
+  padding: 3px var(--space-3);
+  border-radius: var(--r-pill);
+  background: var(--color-text);
+  color: var(--night);
+  font-size: var(--text-sm);
+  translate: -50% -140%;
+  animation: sk-in var(--dur-enter) var(--ease-out);
+}
+
+/* two people face to face: the bar's buttons stay out of the far one's fire */
+.sk[data-duo][data-phase="play"] > .sk-line {
+  top: 50%;
+  translate: -50% -50%;
+}
+
+/* ---------- how it ended ---------- */
+.sk-result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: var(--page-max);
+  margin-inline: auto;
+  text-align: center;
+  animation: sk-in var(--dur-emphasis) var(--ease-out);
+}
+.sk-result > h2 {
+  margin: 0;
+  font: 800 var(--text-xl) / 1.3 var(--font-display);
+  text-wrap: balance;
+}
+:lang(en) .sk-result > h2 {
+  font-size: var(--text-lg);
+}
+.sk-facts {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-8);
+  margin: 0;
+}
+.sk-facts dt {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.sk-facts dd {
+  margin: 2px 0 0;
+  font: 800 var(--text-xl) / 1.1 var(--font-display);
+}
+.sk-best {
+  display: grid;
+  gap: var(--space-1);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sk-best > li {
+  display: grid;
+  grid-template-columns: 6.2em 1fr auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: var(--space-1) var(--space-4);
+  border-radius: var(--r-field);
+  background: var(--glass);
+  text-align: start;
+}
+:lang(en) .sk-best > li {
+  grid-template-columns: 8.4em 1fr auto;
+}
+/* (one set of columns for all of them, each as wide as what stands in it) */
+@supports (grid-template-columns: subgrid) {
+  .sk-best {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .sk-best > li,
+  :lang(en) .sk-best > li {
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+  }
+}
+.sk-best span {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+}
+.sk-best b {
+  overflow: hidden;
+  color: var(--team);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sk-best em {
+  font-style: normal;
+  font-weight: 700;
+  text-align: end;
+}
+@media (max-width: 380px) {
+  .sk-best > li {
+    padding-inline: var(--space-3);
+  }
+}
+.sk-blind {
+  display: grid;
+  flex: 1;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-4);
+  text-align: center;
+}
+.sk-blind img {
+  width: min(56vw, 240px);
+  height: auto;
+}
+
+/* a phone on its side: the table from the side, everything else at its edges; the line above the buttons goes beside them */
+@media (max-height: 559px) and (orientation: landscape) {
+  .sk {
+    gap: var(--space-2);
+  }
+  .sk-menu,
+  .sk-result {
+    gap: var(--space-2);
+    max-width: 520px;
+  }
+  .sk-what {
+    min-height: 0;
+  }
+  .sk::after {
+    height: 76dvh;
+  }
+  .is-bleed:has(.sk) .game-foot {
+    display: flex;
+    gap: var(--space-2);
+    width: calc(100% + 2 * var(--gutter));
+    max-width: calc(520px + 2 * var(--gutter));
+    margin: var(--space-2) auto 0;
+    align-self: center;
+  }
+  .is-bleed:has(.sk) .game-foot > .game-setup {
+    flex: 0 1 200px;
+    min-width: 0;
+    margin: 0;
+  }
+  .is-bleed:has(.sk) .game-foot > .game-actions {
+    flex: 1;
+    padding: 0;
+  }
+  .sk-result > h2 {
+    font-size: var(--text-lg);
+  }
+  .sk-best {
+    grid-template-columns: 1fr 1fr;
+  }
+  .sk-best > li,
+  :lang(en) .sk-best > li {
+    grid-column: auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding-inline: var(--space-3);
+  }
+  /* (the score is up in the bar) */
+  .net-screen:has(.sk[data-phase="end"]) .topbar-title {
+    visibility: hidden;
+  }
+  .sk > .sk-plate {
+    top: calc(var(--safe-top) + var(--space-1));
+  }
+  .sk > .sk-line {
+    top: calc(var(--safe-top) + var(--space-12));
+  }
+}
+/* a computer's screen: the menu isn't a mile wide, the score is read from a chair */
+@media (min-width: 900px) and (min-height: 560px) {
+  .sk-plate b {
+    font-size: var(--text-2xl);
+  }
+  .sk > .sk-line {
+    font-size: var(--text-2xl);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sk-view > canvas,
+  .sk-menu,
+  .sk-result {
+    animation: none;
+  }
+}
+
+/* ---------- a phone each ---------- */
+.net-screen:has(.sk) > .topbar {
+  margin-bottom: 0;
+}
+.net-screen:has(.sk) .bi-title > :last-child {
+  display: none;
+}
+/* while they play the score stands there */
+.net-screen:has(.sk[data-phase="play"]) .topbar-title {
+  visibility: hidden;
+}
+.net-screen:has(.sk) > .react-dock {
+  margin-top: var(--space-2);
+  background: none;
+}
+.net-screen:has(.sk) > .react-dock::before {
+  content: none;
+}
+.net-screen:has(.sk) :is(.react-btn, .stand-join, .game-setup) {
+  background: color-mix(in oklab, var(--color-raised) 82%, transparent);
+}
+.sk.is-net[data-phase="ready"] {
+  justify-content: space-between;
+}
+/* (under the score, however short the screen: then the page is longer than it) */
+.sk.is-net[data-phase="end"] {
+  min-height: fit-content;
+  padding-top: calc(40px + var(--space-2));
+}
+/* the fire shows between the ways of playing and the people */
+.sk.is-net[data-phase="ready"]::after {
+  height: 100dvh;
+  background: linear-gradient(to top, color-mix(in oklab, var(--night) 90%, transparent) 24%, color-mix(in oklab, var(--night) 46%, transparent) 58%, color-mix(in oklab, var(--night) 26%, transparent));
+}
+.sk-modes[data-still] > :not([aria-checked="true"]) {
+  color: color-mix(in oklab, var(--color-text) 62%, transparent);
+}
+/* what each phone sets for itself */
+.sk-own {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-2);
+}
+.sk-own > button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: 56px;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-line);
+  border-radius: var(--r-field);
+  background: var(--glass);
+  color: var(--color-text-2);
+  font: 700 var(--text-xs) / 1.2 var(--font-text);
+}
+.sk-own > [aria-pressed="true"] {
+  border-color: var(--gel);
+  background: color-mix(in oklab, var(--gel) 24%, var(--glass));
+  color: var(--color-text);
+}
+/* (a short screen has no room for good news) */
+@media (max-height: 700px) {
+  .sk-linked {
+    display: none;
+  }
+}
+.sk-note {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+.sk-again {
+  display: flex;
+  gap: var(--space-3);
+  width: 100%;
+}
+.sk-again > .btn {
+  flex: 1;
+  min-width: 0;
+  padding-inline: var(--space-3);
+}
+.sk > :is(.sk-watching, .sk-gone) {
+  position: fixed;
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--gutter));
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-pill);
+  background: var(--glass);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  translate: -50% 0;
+  pointer-events: none;
+}
+.sk > .sk-watching {
+  bottom: calc(var(--safe-bottom) + var(--space-4));
+}
+.sk > .sk-gone {
+  bottom: calc(var(--safe-bottom) + var(--space-12) + var(--space-12));
+}
+.sk[data-phase="play"] > .host-row {
+  position: fixed;
+  inset: auto 0 calc(var(--safe-bottom) + var(--space-12) + var(--space-4));
+  z-index: 2;
+}
+
+/* ---------- the big screen (a 1600 by 900 stage: styles/tv-show.css) ---------- */
+.sk-tv .tvx-room {
+  display: none;
+}
+.sk-tv-view {
+  position: absolute;
+  inset: 0;
+  background: var(--color-bg);
+}
+.sk-tv-view > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.sk-tv > .tvx-top {
+  z-index: 3;
+}
+/* (the score has the top middle: what the TV itself asks for stands under the name) */
+html.tv-mode:has(.sk-tv:not([data-phase="ready"])) .tv-gate:not(.is-lobby) {
+  top: 128px;
+  right: auto;
+  left: 40px;
+  min-height: 48px;
+  padding: 0 20px;
+  font-size: 18px;
+}
+.sk-tv > .sk-plate {
+  position: absolute;
+  top: 28px;
+  left: 50%;
+  z-index: 3;
+  gap: var(--space-6);
+  min-height: 84px;
+  padding-inline: var(--space-8);
+  translate: -50% 0;
+}
+.sk-tv .sk-plate b {
+  font-size: var(--text-4xl);
+}
+.sk-tv .sk-name,
+.sk-tv .sk-five {
+  font-size: var(--text-2xl);
+}
+.sk-tv :is(.sk-dots, .sk-lives) > i {
+  width: 26px;
+  height: 26px;
+}
+.sk-tv .sk-hp {
+  width: 420px;
+  height: 22px;
+}
+.sk-tv-line {
+  position: absolute;
+  top: 132px;
+  left: 50%;
+  z-index: 3;
+  margin: 0;
+  font: 800 var(--text-3xl) / var(--leading-tight) var(--font-display);
+  text-shadow: 0 2px 20px var(--night), 0 0 4px var(--night);
+  white-space: nowrap;
+  opacity: 0;
+  translate: -50% 0;
+  transition: opacity var(--dur-exit);
+}
+.sk-tv-line[data-on] {
+  opacity: 1;
+}
+.sk-tv-names {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sk-tv-names > li {
+  position: absolute;
+  z-index: 2;
+  /* (as far as the edge of the screen, and no further) */
+  max-width: min(190px, calc(var(--room, 100%) - var(--space-3)));
+  overflow: hidden;
+  color: var(--team);
+  font-size: var(--text-xl);
+  font-weight: 800;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 10px var(--night), 0 0 3px var(--night);
+  white-space: nowrap;
+}
+.sk-tv-names > [data-side="gold"] {
+  translate: -100% -50%;
+}
+.sk-tv-names > [data-side="jade"] {
+  translate: 0 -50%;
+}
+.sk-tv-names > [data-house] {
+  color: color-mix(in oklab, var(--team) 60%, var(--color-text-2));
+  font-weight: 500;
+}
+.sk-tv-lobby,
+.sk-tv-end {
+  position: absolute;
+  inset: 110px 60px 40px;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4);
+  text-align: center;
+  text-shadow: 0 2px 18px var(--night);
+}
+.sk-tv-lobby > h2,
+.sk-tv-end > h2 {
+  margin: 0;
+  color: var(--team, var(--gel));
+  font: 800 var(--text-4xl) / 1.1 var(--font-display);
+}
+.sk-tv-lobby > p {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-weight: 700;
+}
+.sk-tv-stands {
+  display: flex;
+  justify-content: center;
+  gap: 120px;
+  width: 100%;
+}
+.sk-tv-stands > .stand {
+  flex: 0 1 560px;
+}
+.sk-tv-lobby > .sk-tv-stands:has(li[data-back]) > .stand {
+  flex-basis: 500px;
+}
+.sk-tv-end > .sk-best {
+  width: min(900px, 100%);
+}
+.sk-tv-end > .sk-best > li {
+  grid-template-columns: 1fr 1.4fr 1fr;
+  min-height: 60px;
+}
+.sk-tv-end .sk-best :is(span, b, em) {
+  font-size: var(--text-xl);
+}
+.sk-tv-end .sk-best em {
+  text-align: end;
+}
