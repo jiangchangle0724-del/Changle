@@ -128,14 +128,14 @@ async function round(h) {
   await h.wait(1600);
   await h.shot("9-lighting-up");
   h.check(await h.seen(".dgp-took", 12000), "and what it was taken for");
-  // (a laugh is over before a picture of the glass is taken: the loudest since the first tap is kept)
+  // the page has gone quiet, and then somebody laughs. (A laugh is over before a picture of the glass is taken, so the
+  // loudest since the first tap is kept)
+  const quiet = await h.until(`(window.touchHeard?.lately() ?? 0) < 0.01`, 4000);
   await h.js(`(() => { window.passLoud = 0; const f = () => { passLoud = Math.max(passLoud, window.touchHeard?.lately() ?? 0); requestAnimationFrame(f); }; f(); })()`);
-  await h.wait(900);
-  const before = await h.js("passLoud");
   for (let i = 0; i < 4; i++) await h.tap(".dgp-ha");
   await h.wait(300);
   const loud = await h.js("passLoud");
-  h.check(loud > 0.002, `the laugh can be heard (${loud.toFixed(3)}; before it ${before.toFixed(3)}; ${await h.js(`window.touchHeard?.states().join() ?? ""`)})`);
+  h.check(loud > 0.002, `the laugh can be heard (${loud.toFixed(3)}${quiet ? "" : ", but it wasn't quiet before"}; ${await h.js(`window.touchHeard?.states().join() ?? ""`)})`);
   await h.shot("10-laughing");
   h.check(await h.seen(".dgp-whole", 40000), "the whole of it");
   await h.wait(3200);
@@ -146,9 +146,12 @@ async function round(h) {
   if (!h.check(await h.seen(".st, .lap-end", 120000), "the round's end")) return;
   await h.wait(6000);
   await h.shot("12-the-street");
-  await h.drag(".st", [[-60, 0], [-190, 0]], 260);
-  await h.wait(2500);
-  await h.shot("13-one-of-them");
+  // (a phone without a graphics chip has a gallery there, and no street)
+  if (await h.seen(".st", 1000)) {
+    await h.drag(".st", [[-60, 0], [-190, 0]], 260);
+    await h.wait(2500);
+    await h.shot("13-one-of-them");
+  }
   h.say("errors on the page:", JSON.stringify(await h.errors()));
   h.check(!(await h.errors()).length, "and nothing went wrong on the page");
 }
