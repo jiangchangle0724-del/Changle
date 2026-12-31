@@ -15,6 +15,7 @@ import { useRoom } from "../RoomContext";
 import { useFeel } from "../table/feel";
 import { Sitter } from "../table/Sitter";
 import { warmVoice } from "./hear";
+import { Heard } from "./Heard";
 import { Words } from "./Words";
 import "./loud-sheet.css";
 
@@ -82,10 +83,11 @@ export default function LoudSheet({ open, onClose, at }: { open: boolean; onClos
   const tv = onTv(room);
   const off = !!room.hush;
 
-  const did = (what: string, ms: number) => {
+  /** `noise`: it is only to be heard, and a TV that can't be heard yet has none of it */
+  const did = (what: string, ms: number, noise = false) => {
     haptic(12);
     setWait({ what, ms });
-    if (tv) setSent((n) => n + 1);
+    if (tv && !(noise && room.mute)) setSent((n) => n + 1);
   };
   const line = (what: string, a: { t?: string; r?: [string, number] }) => {
     if (wait || off) return;
@@ -213,7 +215,7 @@ export default function LoudSheet({ open, onClose, at }: { open: boolean; onClos
                   onClick={() => {
                     if (wait || off) return;
                     act({ a: "sound", i });
-                    did(x.id, SFX_TIMES.gapMs);
+                    did(x.id, SFX_TIMES.gapMs, true);
                   }}
                 >
                   {zh ? x.zh : x.en}
@@ -238,6 +240,8 @@ export default function LoudSheet({ open, onClose, at }: { open: boolean; onClos
             <p className="hint">{zh ? "全桌都看得到，过五分钟自己消气。再点一下就收起来" : "Everyone sees it. It wears off in five minutes; tap it again to drop it"}</p>
           </>
         )}
+
+        {(tab === "voice" || tab === "sound") && !off && <Heard />}
 
         {isHost && !booth && (
           <div className="ld-host">

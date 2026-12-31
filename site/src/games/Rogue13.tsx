@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { usePenaltyText, useStore, type Player } from "../store";
 import { Deck as CardDeck, shuffle } from "../lib/random";
 import { personHue } from "../lib/people";
+import { refreshIfQuiet } from "../lib/audio/engine";
 import { haptic, sfx } from "../lib/sfx";
 import { cardsOf, CUP_ALL, cupNow, fullDeck, hasCup, KING, perRank, POWER_RANK, ROGUE_MS, ROGUE_NOTES, ruleFor, ruleWords, VARIANTS, type Card, type CustomWay, type Power, type Rank, type Rule } from "../data/rogue13";
 import { AV_COLORS } from "../account/Avatar";
@@ -20,7 +21,7 @@ import { RogueRules, RogueSetup, setupSays, useHouseStorage } from "./rogueHouse
 import { RogueLog, stockOf, type LogLine, type Person } from "./rogueLog";
 import { Drinkers } from "./rogueDrinkers";
 import { KissMark, useLadyHere } from "./rogueLady";
-import { hushLady, ladyComes, ladyHello, warmLady } from "./rogueLadyVoice";
+import { hushLady, ladyHello, warmLady } from "./rogueLadyVoice";
 import { Faces, GardenPick, SevensStart } from "./rogueParts";
 import { useSoloRound } from "./rogueRound";
 import { ShakeHint, useShakeToShuffle } from "./rogueShake";
@@ -107,7 +108,7 @@ export function Rogue13({ onBack }: { onBack: () => void }) {
 }
 
 function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }) {
-  const { players, swapPlayers, ui, tr, lang, sound } = useStore();
+  const { players, swapPlayers, ui, tr, lang, sound, family } = useStore();
   const zh = lang === "zh";
   const custom = usePenaltyText().isCustom;
   const [quick, setQuick] = useState(() => (saved ? !!saved.quick : quickKept()));
@@ -309,6 +310,8 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     setCard(null);
     setPhase("idle");
     turn.next();
+    // (an iPhone can lose its sound to somebody's notification and not say so, and this table is never quiet for long)
+    if (sound) void refreshIfQuiet();
   };
 
   const byId = (id: string) => players.find((p) => p.id === id);
@@ -333,26 +336,32 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const trouble = holderOf("trouble");
 
   /**
-   * The stamp. With a drinking buddy at the table it carries the call: whoever is penalized can shout
-   * for the buddy, who drinks too (on one phone that is said out loud, not tapped).
+   * 陪酒 is 小姐 (rogueLady.tsx): whoever drew the 2, and nobody else (Steve, 12-26: 只有抽到牌的玩家可以当小姐).
+   * On a stamp of somebody else's there is a button to have them over: they come on as her, and drink along.
    */
-  const toCome = useRef(0);
-  const lady = useLadyHere(penalty.call, custom);
+  const hostess = family ? null : (buddy ?? null);
+  // (everyone drinking already has them in it)
+  const comesTo = (call: PenaltyCall | null) => !!call && !!buddy && call.kind !== "safe" && call.kind !== "everyone" && !call.who.includes(buddy.name);
+  const lady = useLadyHere(penalty.call, custom, hostess?.name ?? null, comesTo(penalty.call));
+  const came = useRef(false);
   useEffect(() => {
-    if (!penalty.call || lady.now) window.clearTimeout(toCome.current);
-  }, [penalty.call, lady.now]);
+    if (lady.now) came.current = true;
+  }, [lady.now]);
+  /** the stamp's line as the card has it, before anything is said of the buddy */
+  const [own, setOwn] = useState<string | undefined>(undefined);
+  const noted = (first: string | undefined, then: string) => (first ? `${first} · ${then}` : then);
+  /** What the stamp says of whoever drinks along: how to call them, and (`now`) that they have come. */
+  const along = (who: string, now = false) => {
+    const does = custom ? (zh ? "陪着受罚" : "takes it with you") : zh ? "陪着喝" : "drinks with you";
+    if (now) return `${who} ${does}`;
+    if (hostess) return zh ? `点“小姐”，${who} 来${does}` : `Tap Hostess and ${who} ${does}`;
+    // (a family's table has no 小姐: it is said out loud)
+    return zh ? `喊一声“${custom ? "陪罚" : "陪酒"}”，${who} ${does}` : `Shout “buddy!” and ${who} ${does}`;
+  };
   const punish = (call: PenaltyCall, endsTurn: boolean) => {
-    // (everyone drinking already has the buddy in it)
-    const withBuddy = buddy && call.kind !== "safe" && call.kind !== "everyone" && !call.who.includes(buddy.name);
-    const line = !withBuddy
-      ? undefined
-      : custom
-        ? zh
-          ? `喊一声“陪罚”，${buddy.name} 陪着受罚`
-          : `Shout “buddy!” and ${buddy.name} takes it too`
-        : zh
-          ? `喊一声“陪酒”，${buddy.name} 陪着喝`
-          : `Shout “buddy!” and ${buddy.name} drinks too`;
+    const withBuddy = comesTo(call) ? buddy : undefined;
+    came.current = false;
+    setOwn(call.note);
     setTurnStamp(endsTurn);
     // the card's own penalty goes on its line of the log (a power's lands during another card: it stays off); every one counts in the deck's tally
     const hit = call.kind === "everyone" && !call.who.length ? players.map((p) => p.name) : call.who;
@@ -365,12 +374,11 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       });
     const ids = players.filter((p) => hit.includes(p.name)).map((p) => p.id);
     feel(ids, "wow", 900);
-    penalty.show(line ? { ...call, note: call.note ? `${call.note} · ${line}` : line } : call, () => {
+    penalty.show(withBuddy ? { ...call, note: noted(call.note, along(withBuddy.name)) } : call, () => {
       if (!custom) feel(ids, call.kind === "full" && cupOut ? "cup" : "drink", 2600);
+      if (!custom && withBuddy && came.current) feel([withBuddy.id], "drink", 2600);
       if (endsTurn) endTurn();
     });
-    // she answers for the buddy, once the stamp has landed (unless she has been asked over by then)
-    if (line && sound) toCome.current = window.setTimeout(() => ladyComes(table), 1400);
   };
 
   /** Who a card with only one answer lands on. */
@@ -799,7 +807,7 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
             </>
           ) : undefined
         }
-        company={lady.company}
+        company={lady.company && { ...lady.company, note: lady.now && hostess ? noted(own, along(hostess.name, true)) : undefined }}
         setup={fresh ? { says: setupSays(house, zh, quick), children: <RogueSetup house={house} onPick={pickWay} quick={quick} onQuick={resize} rules={rules} /> } : undefined}
       >
         <div ref={root} className={`rgp ${big_ ? "is-up" : ""} ${round.round ? "is-round" : ""}`}>
@@ -940,7 +948,7 @@ const ONE_PHONE_HOW_BY_ID: Record<string, T> = {
   cup: CUP_HOW,
 };
 const ONE_PHONE_HOW: Partial<Record<Power, T>> = {
-  buddy: { zh: "以后谁被罚，罚单上会提醒喊陪酒。罚单上还能点“小姐”，她来说句好听的。", en: "From now on every penalty reminds the table to call the buddy. Tap Hostess on it, and she has something nice to say." },
+  buddy: { zh: "以后你就是小姐。别人被罚的时候，点罚单上的“小姐”，你就过去说句好听的，陪他一起。", en: "From now on you’re the hostess. When somebody else gets a penalty, tap Hostess on it: over you come, with something nice to say, and you take it with them." },
   camera: { zh: "照相机牌摆在下面，只能用一次。点那张牌，对准大家，镜头一开都定住。咔嚓一下，谁动了，照片上用红笔圈出来，你点他。", en: "The camera card sits below, good for one shot. Tap it and point the phone at everyone: they hold still, click, and whoever moved is ringed in red on the photo. Touch them." },
   nose: { zh: "摸鼻子牌摆在下面，只能用一次。点那张牌，大家都摸鼻子，再点最后一个摸到的。", en: "The nose card sits below, good for one call. Tap it, everyone touches their nose, then touch whoever was last." },
   wc: { zh: "WC 票摆在下面。谁要去厕所，点那张牌，点自己。", en: "The pass sits below. Whoever needs to go taps it and touches themselves." },

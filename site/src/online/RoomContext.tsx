@@ -61,14 +61,14 @@ type RoomApi = {
   now: () => number;
   isHost: boolean;
   act: (a: Action) => void;
-  /** a big screen tells the table whether it can be heard */
-  ears: (on: boolean) => void;
   g: (x: string, rest?: Record<string, unknown>) => void;
   /** Draw on this phone's plate and send it to the table. */
   stroke: (op: StrokeOp) => void;
   /** Send only (the plate already drew it). */
   sendStroke: (op: StrokeOp) => void;
   on: (fn: (e: RoomEvent) => void) => () => void;
+  /** A big screen, or a phone that is one: nothing can be heard from it, or now it can (tv/mute.ts). */
+  mute: (on: boolean) => void;
   /** Binary messages: send (false when the line is down), how many bytes are still waiting to go, and listen (the DJ booth's song files). */
   sendBytes: (data: ArrayBuffer) => boolean;
   bytesWaiting: () => number;
@@ -273,7 +273,6 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
     },
     [act],
   );
-  const ears = useCallback((on: boolean) => void sock.current?.send({ t: "ears", on }), []);
   const stroke = useCallback(
     (op: StrokeOp) => {
       strokes.apply(op);
@@ -290,6 +289,7 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
       listeners.current.delete(fn);
     };
   }, []);
+  const mute = useCallback((m: boolean) => void sock.current?.send({ t: "mute", on: m }), []);
   const sendBytes = useCallback((data: ArrayBuffer) => sock.current?.sendBytes(data) ?? false, []);
   const bytesWaiting = useCallback(() => sock.current?.buffered ?? 0, []);
   const onBytes = useCallback((fn: (data: ArrayBuffer) => void) => {
@@ -341,11 +341,11 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
       now,
       isHost: !!room && room.host === me,
       act,
-      ears,
       g,
       stroke,
       sendStroke,
       on,
+      mute,
       sendBytes,
       bytesWaiting,
       onBytes,
@@ -358,7 +358,7 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
       drank,
       dismissPen,
     }),
-    [code, me, screen, status, room, stopped, offset, now, act, ears, g, stroke, sendStroke, on, sendBytes, bytesWaiting, onBytes, strokes, nameOf, reconnect, leave, rename, pens, drank, dismissPen],
+    [code, me, screen, status, room, stopped, offset, now, act, g, stroke, sendStroke, on, mute, sendBytes, bytesWaiting, onBytes, strokes, nameOf, reconnect, leave, rename, pens, drank, dismissPen],
   );
 
   return (

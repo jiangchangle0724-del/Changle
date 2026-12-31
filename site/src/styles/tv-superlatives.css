@@ -233,6 +233,10 @@
 .aw.is-tv .aw-flavor {
   padding: 4px 22px 7px;
 }
+.aw.is-tv .aw-flavor.is-told {
+  padding: 10px 36px 14px;
+  font-size: 48px;
+}
 .aw.is-tv .aw-house {
   position: absolute;
   inset: auto 300px 0 60px;

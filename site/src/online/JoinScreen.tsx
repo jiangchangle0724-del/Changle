@@ -62,7 +62,8 @@ export function JoinScreen({ code, onJoin, onBack }: { code: string; onJoin: (na
   const full = !!info?.full;
   // (as quiet as the phones that sit there already, when their big screen has the sound)
   useQuietDoor(!gone);
-  const tv = !!info?.screens;
+  // (till the table has said whether there is one, as if there were)
+  const tv = info ? !!info.screens : !failed;
   useEffect(() => {
     if (!tv) return;
     hush(true);

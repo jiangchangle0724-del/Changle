@@ -1,8 +1,15 @@
-/** 流氓十三张's 小姐: every line she may say has its words, its place on both tapes and its move; and at a table that doesn't drink she doesn't speak of it. */
+/**
+ * 流氓十三张's 小姐: every line she may say has its words, its place on both tapes and its move; at a table that doesn't
+ * drink she doesn't speak of it; and a tape that doesn't come the first time is asked for again, and told of.
+ */
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { mock } from "node:test";
 import { fileURLToPath } from "node:url";
 import { LADY_FILES, LADY_HI, LADY_MORE } from "../src/games/rogueLadyLines";
+import { fetchTape, tapeWithin } from "../src/games/rogueTape";
+import type { Bus } from "../src/lib/audio/engine";
+import { hear, type Wrong } from "../src/lib/oops";
 
 const PUBLIC = join(dirname(fileURLToPath(import.meta.url)), "../public");
 let failed = 0;
@@ -40,6 +47,73 @@ for (const move of moves) {
   ok(w === 6 * 440 && h === 4 * 600, `${move}: twenty-four frames, six across (${w} × ${h})`);
 }
 for (const small of ["heart", "lips", "face"]) ok(existsSync(join(PUBLIC, `art/v2/rogue/lady/${small}.webp`)), `${small}.webp is there`);
+
+/* ---------- a tape on its way to a phone (Steve on his iPhone, 12-26: 「我听不到这些声音」) ---------- */
+mock.timers.enable({ apis: ["setTimeout"] });
+/** so many seconds go by, and everything that waits for them gets its turn */
+const pass = async (s: number) => {
+  for (let k = 0; k < s * 10; k++) {
+    mock.timers.tick(100);
+    await new Promise((r) => setImmediate(r));
+  }
+};
+const told: Wrong[] = [];
+hear((w) => told.push(w));
+type Way = "comes" | "lost" | "page" | "unreadable" | "slow" | "hangs";
+/** A phone, and what becomes of each time it asks for a tape. (`slow`: it takes fifteen seconds to read it) */
+const phone = (...ways: Way[]) => {
+  let asked = 0;
+  let way: Way = "comes";
+  globalThis.fetch = (async () => {
+    way = ways[Math.min(asked++, ways.length - 1)];
+    if (way === "lost") throw new TypeError("Load failed");
+    return new Response("abc", { headers: { "content-type": way === "page" ? "text/html" : "audio/mpeg" } });
+  }) as typeof fetch;
+  const decodeAudioData = () => {
+    const which = asked;
+    if (way === "unreadable") return Promise.reject(new Error("Decoding failed"));
+    if (way === "hangs") return new Promise(() => {});
+    return new Promise((ok) => setTimeout(() => ok({ duration: 1, which }), way === "slow" ? 15_000 : 0));
+  };
+  return { b: { c: { sampleRate: 48000, decodeAudioData } } as unknown as Bus, asked: () => asked };
+};
+let n = 0;
+const tape = () => ({ file: `/t${n++}.mp3`, lines: {} });
+/** What came of it within so long. */
+const within = async (s: number, p: Promise<unknown>) => {
+  let got: unknown = "still waiting";
+  void p.then((x) => (got = x));
+  await pass(s);
+  return got;
+};
+{
+  const [{ b, asked }, t] = [phone("comes"), tape()];
+  const twice = [fetchTape(b, t), fetchTape(b, t)];
+  ok((await within(0.2, Promise.all(twice))) !== "still waiting" && asked() === 1, "a tape is fetched once, however often it is wanted");
+}
+for (const way of ["lost", "page", "unreadable", "hangs"] as const) {
+  const [{ b, asked }, t] = [phone(way, "comes"), tape()];
+  const got = await within(13, fetchTape(b, t));
+  ok(got && got !== "still waiting" && asked() === 2, `${way} the first time: asked for again, and there it is`);
+}
+{
+  const [{ b }, t] = [phone("slow"), tape()];
+  const p = fetchTape(b, t);
+  ok((await within(4.1, tapeWithin(b, t, 4000))) === null, "whoever is about to speak doesn't wait for ever");
+  ok(((await within(12, p)) as { which: number }).which === 1, "a phone that takes its time over it keeps the first one, however late");
+}
+{
+  told.length = 0;
+  const [{ b, asked }, t] = [phone("hangs", "hangs", "comes"), tape()];
+  ok((await within(75, fetchTape(b, t))) === null && told.length === 1, `never read, twice: told of once (${told.map(([, e]) => (e as Error).message)})`);
+  ok((await within(1, fetchTape(b, t))) && asked() === 3, "and whoever wants it next asks again");
+}
+{
+  told.length = 0;
+  const [{ b, asked }, t] = [phone("unreadable"), tape()];
+  ok((await within(2, fetchTape(b, t))) === null && asked() === 2 && told.length === 1, `can't be read, twice: known at once (${told.map(([, e]) => (e as Error).message)})`);
+}
+mock.timers.reset();
 
 if (failed) {
   console.error(`${failed} failed`);
