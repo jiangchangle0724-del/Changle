@@ -45,6 +45,15 @@
 .ours-pill:active {
   scale: 0.97;
 }
+/* (it is known a moment after the page is there whose it is: the trophy makes room for it, nothing jumps) */
+@media (prefers-reduced-motion: no-preference) {
+  .ours-pill {
+    animation: ours-says var(--dur-emphasis) var(--ease-out);
+  }
+  .aw-wait .game-toy-art {
+    transition: width var(--dur-emphasis) var(--ease-out);
+  }
+}
 @media (orientation: portrait), (min-height: 521px) {
   .aw-wait:has(> .ours-pill):has(+ .aw-front) .game-toy-art {
     width: clamp(96px, 100svh - 500px, min(296px, 78vw));
