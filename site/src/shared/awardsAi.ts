@@ -1,6 +1,6 @@
 /**
  * 最佳称号 · AI 写你们的奖: a table says a line about a few of its people, and the titles of the night are about
- * exactly that (worker/aiAwards.ts writes them, party/superlatives/ours.ts asks for them, the engine deals them).
+ * exactly that (worker/aiAwards.ts writes them, party/superlatives/oursAi.ts asks for them, the engine deals them).
  */
 export const AWARDS_AI = {
   /** fewer than `least` that will do is none; no more than `most` at a time (as many as there are letters for people) */

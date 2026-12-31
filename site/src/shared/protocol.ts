@@ -808,7 +808,7 @@ export type SuperView = {
   /** written by the host rather than drawn from the deck */
   custom: boolean;
   /**
-   * AI 写你们的奖 (party/superlatives/ours.ts): this title was written about "one" of the people here, or about them "all";
+   * AI 写你们的奖 (party/superlatives/oursLines.ts): this title was written about "one" of the people here, or about them "all";
    * who, only at the reveal once it has been told (`{ x: "tell" }`, or a few seconds later by itself). `made`: how many of
    * them are still to come. Absent from an older server.
    */

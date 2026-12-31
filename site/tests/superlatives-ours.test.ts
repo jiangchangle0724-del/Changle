@@ -1,6 +1,6 @@
 /** 最佳称号 · AI 写你们的奖: what leaves the phone, and the order the titles come in. npx tsx tests/superlatives-ours.test.ts */
 import assert from "node:assert/strict";
-import { dealOut, HABITS, lettered, LIKE } from "../src/party/superlatives/ours";
+import { dealOut, HABITS, lettered, LIKE } from "../src/party/superlatives/oursLines";
 import { AWARDS_AI } from "../src/shared/awardsAi";
 
 const p = (id: string, name: string, line = "") => ({ id, name, line });

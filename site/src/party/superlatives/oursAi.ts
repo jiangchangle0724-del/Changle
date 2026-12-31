@@ -10,7 +10,7 @@ import type { T } from "../../i18n";
 import { api } from "../../lib/api";
 import { AWARDS_AI } from "../../shared/awardsAi";
 import type { Made } from "../../shared/engine/games/superlatives";
-import { dealOut, lettered, type Off, type Spoken, type Written } from "./ours";
+import { dealOut, lettered, type Off, type Spoken, type Written } from "./oursLines";
 
 type Status = { on: boolean; left: number | null };
 /** how long it has (the server gives it 8 s) */

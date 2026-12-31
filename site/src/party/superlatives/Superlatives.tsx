@@ -34,7 +34,7 @@ import { Sign } from "./night/Sign";
 import { SlipTitle, SlipWinner } from "./night/Slip";
 import { Theatre, type Scene } from "./night/Theatre";
 import type { WinnerHandle } from "./night/Winner";
-import { OursPill, OursRow, OursSheet, tellTitle } from "./Ours";
+import { OursPill, OursRow, OursSheet } from "./Ours";
 import { useOursAi } from "./oursAi";
 import { Packs, packsSay } from "./Packs";
 import { FrontRow, nameless, useWhosHere } from "./People";
@@ -43,7 +43,7 @@ import { Offer, ProveScene, proveWords } from "./Prove";
 import { Retune, samePacks, type Taste } from "./Retune";
 import { modeName, modeNote, Rules, type Mode } from "./Rules";
 import { play } from "./sounds";
-import { askLine, BigName, drinksFor, FinaleScene, hitBy, Named, payLine, Said, Told, WinScene } from "./parts";
+import { askLine, BigName, drinksFor, FinaleScene, hitBy, Named, payLine, Said, tellTitle, Told, WinScene } from "./parts";
 import { onward, Parting, WrapRow } from "./Wrap";
 import "../../styles/party.css";
 
@@ -792,7 +792,7 @@ function SuperGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
       setup={setup}
       // (behind ⋯ on a phone: from anywhere in the night)
       right={[{ icon: Users, label: zh ? "谁来了" : "Who's here", onClick: () => whos.ask() }, ...(phase.k === "setup" || phase.k === "ceremony" ? [] : [{ icon: SlidersHorizontal, label: zh ? "题库和玩法" : "Packs and mode", onClick: () => setRetune(true) }])]}
-      title={GAME_BY_ID.superlatives.name} rules={<Rules zh={zh} custom={pen.isCustom} real={packs.includes("extreme")} />} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} drink={onStamp} recap={wrapping ? (keep) => <Parting {...wrapping} go={() => (keep(), wrap())} /> : undefined} status={phase.k === "setup" ? undefined : { kind: "round", current: ballot ? first + ballot.n : phase.k === "pass" || phase.k === "doors" ? first : round, total }} actions={actions} names={allBut(landed, players.map((p) => p.name), zh) ?? undefined} figure={drinkers.length ? <Drinkers colors={drinkers.map((s) => s.color)} hats={drinkers.map((s) => s.hat)} mood={pen.isCustom ? "wow" : "drink"} /> : undefined}>
+      title={GAME_BY_ID.superlatives.name} rules={<Rules zh={zh} custom={pen.isCustom} real={packs.includes("extreme")} ours={!!waiting || !!award.ours} />} onBack={onBack} penalty={penalty.call} onPenaltyDone={penalty.done} drink={onStamp} recap={wrapping ? (keep) => <Parting {...wrapping} go={() => (keep(), wrap())} /> : undefined} status={phase.k === "setup" ? undefined : { kind: "round", current: ballot ? first + ballot.n : phase.k === "pass" || phase.k === "doors" ? first : round, total }} actions={actions} names={allBut(landed, players.map((p) => p.name), zh) ?? undefined} figure={drinkers.length ? <Drinkers colors={drinkers.map((s) => s.color)} hats={drinkers.map((s) => s.hat)} mood={pen.isCustom ? "wow" : "drink"} /> : undefined}>
       <Theatre scene={scene} heat={heatOf(packs)} shut={covering || curtained} inner={body}>
         {phase.k === "setup" && (
           <div className="aw-wait">
