@@ -13,7 +13,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { CustomOffer, CustomPage } from "../../api";
 import { BASE } from "../../base";
-import { CUSTOM_ANSWER_MAX, CUSTOM_SENT_MAX, CUSTOM_WORDS_MAX, customFrom, customOver, CUSTOMS_PER_PHONE, quoteOver, type CustomAsk, type CustomMove } from "../../engine/custom";
+import { CUSTOM_ANSWER_MAX, CUSTOM_SENT_MAX, CUSTOM_WORDS_MAX, customFrom, customGot, customOver, customOwed, CUSTOMS_PER_PHONE, quoteOver, type CustomAsk, type CustomMove } from "../../engine/custom";
 import { plainDollars } from "../../engine/money";
 import { phoneDigits, phoneText, TAIL_RE } from "../../engine/phone";
 import { whereTo } from "../../engine/place";
@@ -638,6 +638,10 @@ export function CustomTicket({ code, fresh, lost, asked = false }: { code: strin
   const image = (id: string, small: boolean, alt: string) => <PrivatePicture path={`/customs/${code}/photos/${id}`} tail={tail} small={small} alt={alt} />;
   const over = customOver(custom.status);
   const gone = custom.status === "declined" || custom.status === "cancelled";
+  // (priced again after something was paid, T205: that counts towards its deposit, and all of it)
+  const got = customGot(custom);
+  const had = t("ctHad", { m: money(got) });
+  const first = !quote || !quote.deposit ? (got > 0 ? had : t("ctNoDeposit")) : quote.deposit > got ? t("ctDeposit", { m: money(quote.deposit - got) }) : had;
   const coming = custom.status === "agreed" || custom.status === "making" || custom.status === "ready";
   const expired = quoteOver(custom, page.now);
   // (送货路线, T118: once it's on its way, that's what it says, and how many doors are before theirs)
@@ -702,6 +706,8 @@ export function CustomTicket({ code, fresh, lost, asked = false }: { code: strin
             {line && <p class="stage-line" key={line}>{t(line)}</p>}
             {run && <p class="stage-line">{run.ahead ? t("wayAhead", { n: run.ahead }) : t("stageNextLine")}</p>}
             {custom.why && <Lines class="stage-line" text={custom.why} />}
+            {/* (what they had paid for one that's called off, T205) */}
+            {gone && got > 0 && <p class="stage-line">{t(custom.backAt ? "goneGave" : custom.byShop || custom.status === "declined" ? "goneGive" : "ctYouPaid", { m: money(got) })}</p>}
           </div>
           {run ? <Road {...run} /> : <MadeTrack status={custom.status} />}
         </section>
@@ -713,7 +719,8 @@ export function CustomTicket({ code, fresh, lost, asked = false }: { code: strin
               <strong key={quote.price}>{money(quote.price)}</strong>
             </p>
             <p class="made-quote-facts">
-              <span>{quote.deposit ? t("ctDeposit", { m: money(quote.deposit) }) : t("ctNoDeposit")}</span>
+              <span>{first}</span>
+              {got > 0 && first !== had && <span>{had}</span>}
               {!expired && <span>{t("ctUntil", { day: dayWords(quote.until, lang) })}</span>}
             </p>
             {custom.day !== custom.askedDay && <p class="made-newday">{t("ctNewDay", { day: dayWords(custom.day, lang) })}</p>}
@@ -752,7 +759,7 @@ export function CustomTicket({ code, fresh, lost, asked = false }: { code: strin
                   <span class="made-pay-tick" aria-hidden="true">
                     {(custom.depositAt !== null || custom.paidAt !== null) && <IconCheck size={14} />}
                   </span>
-                  {custom.depositAt !== null || custom.paidAt !== null ? t("ctDepositIn") : t("ctPayDeposit", { m: money(quote.deposit) })}
+                  {custom.depositAt !== null || custom.paidAt !== null ? t("ctDepositIn") : t("ctPayDeposit", { m: money(quote.deposit - got) })}
                 </li>
               )}
               {(custom.paidAt !== null || quote.price > quote.deposit) && (
@@ -760,10 +767,11 @@ export function CustomTicket({ code, fresh, lost, asked = false }: { code: strin
                   <span class="made-pay-tick" aria-hidden="true">
                     {custom.paidAt !== null && <IconCheck size={14} />}
                   </span>
-                  {custom.paidAt !== null ? t("ctPaidIn") : quote.deposit > 0 ? t("ctPayRest", { m: money(quote.price - quote.deposit) }) : t("ctPayAll", { m: money(quote.price) })}
+                  {custom.paidAt !== null ? t("ctPaidIn") : quote.deposit > 0 || got > 0 ? t("ctPayRest", { m: money(Math.min(customOwed(custom), quote.price - quote.deposit)) }) : t("ctPayAll", { m: money(quote.price) })}
                 </li>
               )}
             </ul>
+            {got > quote.price && <p class="hint">{t("ctTooMuch", { m: money(got - quote.price) })}</p>}
             {custom.paidAt === null && (
               <>
                 <PayHow shop={shop} heading={null} />
@@ -876,7 +884,7 @@ export function CustomTicket({ code, fresh, lost, asked = false }: { code: strin
               <p class="made-sum">
                 <strong>{custom.what}</strong>
                 <span>{dayWords(custom.day, lang)}</span>
-                <span>{quote.deposit ? t("ctDeposit", { m: money(quote.deposit) }) : t("ctNoDeposit")}</span>
+                <span>{first}</span>
               </p>
               <p class="hint">{t("ctYesBody")}</p>
             </div>

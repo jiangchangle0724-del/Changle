@@ -14,7 +14,10 @@ export interface Look {
   hat: Hat;
 }
 
-/** One more than a full room (party-base's 15 players), so there's always a free one to change to. */
+/**
+ * One more than a full room (party-base's 20 players), so there's always a free one to change to. Past the first
+ * sixteen a hat comes round again, on a colour none of the others has.
+ */
 export const LOOKS: readonly Look[] = [
   { zh: "草莓", en: "Strawberry", color: "#ff5fa2", hat: "leaf" },
   { zh: "汽水", en: "Soda", color: "#31b9ff", hat: "cap" },
@@ -32,6 +35,11 @@ export const LOOKS: readonly Look[] = [
   { zh: "焦糖", en: "Caramel", color: "#ffb82e", hat: "cowboy" },
   { zh: "葡萄", en: "Grape", color: "#e765f0", hat: "party" },
   { zh: "芝麻", en: "Sesame", color: "#a7a3cf", hat: "cat" },
+  { zh: "牛油果", en: "Avocado", color: "#2fb53c", hat: "cap" },
+  { zh: "海苔", en: "Seaweed", color: "#2a9797", hat: "bow" },
+  { zh: "红豆", en: "Red bean", color: "#c23b4e", hat: "bunny" },
+  { zh: "蜜瓜", en: "Melon", color: "#a5f0c8", hat: "party" },
+  { zh: "海盐", en: "Sea salt", color: "#b9d2ff", hat: "beanie" },
 ];
 
 export const lookAt = (k: number | undefined): Look => LOOKS[(((k ?? 0) % LOOKS.length) + LOOKS.length) % LOOKS.length]!;

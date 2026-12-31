@@ -16,10 +16,13 @@ export interface Play {
   skip?(): boolean;
   /** the next one, for a table that plays by itself */
   again?(): void;
+  /** nobody but this phone plays at it: it may stand still */
+  readonly own?: boolean;
 }
 
 export class Alone implements Play {
   r: Rewind;
+  readonly own = true;
   private ticks = 0;
   private readonly next?: () => Laid;
 

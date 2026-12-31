@@ -13,11 +13,33 @@ export function pushStep(state: unknown, url?: string | URL) {
   history.pushState(state, "", url);
 }
 
-/** At a popstate, before anything else. The browser reads it as soon as the event is over. */
+/** At a popstate, before anything else. WebKit reads it as soon as the event is over. */
 export function arrived() {
   history.scrollRestoration = "manual";
   setTimeout(() => { history.scrollRestoration = "auto"; });
 }
+
+/**
+ * At a popstate that leaves the page (or the checkout) on screen: it stays as it is till it goes. Chrome has read the
+ * restoration before the event (2026-12-31): as that ends it moves what's on screen to where the step arrived at was,
+ * and a page at its top showed its end before it slid away. It's put back before it's next painted, unless what's
+ * arrived at has been drawn by then and put in its place (`placed`). (Not at every popstate: a link to a place further
+ * down the same page is one too, and goes there.)
+ */
+export function stays() {
+  stands = scrollY;
+  setTimeout(back);
+  requestAnimationFrame(back);
+}
+let stands: number | null = null;
+function back() {
+  if (stands !== null && Math.abs(scrollY - stands) > 1) scrollTo({ top: stands, behavior: "instant" });
+  placed();
+}
+/** What's arrived at is on the screen, where it belongs. */
+export const placed = () => {
+  stands = null;
+};
 
 // (this module is loaded with the app's start, so this runs before the pages' own popstate listeners)
 addEventListener("popstate", arrived);

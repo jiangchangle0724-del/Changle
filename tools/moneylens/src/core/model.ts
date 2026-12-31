@@ -98,7 +98,8 @@ export type MonthSaid = { month: string; out?: number; in?: number };
 export type ImportError =
   | "empty"
   | "too-big"
-  | "not-a-statement" // a photo, an old .xls, a web page, anything that isn't a statement export
+  | "not-a-statement" // a photo, a web page with no statement in it, anything that isn't a statement export
+  | "locked-sheet" // an Excel workbook that asks for a password before it opens
   | "archive" // a zip that is no workbook, or one that asks for a password: the file in it is what is wanted
   | "pdf-not-yet" // a PDF handed over as bytes: its text has to be taken out first (web/pdf.ts), and is then read by pdfstatement.ts
   | "no-parser" // text, but not a table of dated amounts
@@ -196,7 +197,7 @@ export type Account = {
  * after the user's rules and names. "kind" is what the statement itself says a payment is for (pay, insurance), before
  * what its merchant usually is.
  */
-export type Source = "user" | "pair" | "rule" | "alias" | "card" | "funds" | "kind" | "dictionary" | "ai" | "none";
+export type Source = "user" | "pair" | "rule" | "alias" | "card" | "funds" | "move" | "kind" | "dictionary" | "ai" | "none";
 
 /** A transaction kept in the vault. */
 export type Txn = {

@@ -2,6 +2,7 @@
 // assets/people (each 团子's face, and it standing and jumping). Run it again after a costume, a pose (src/shared/signature.ts) or the dancer changes:
 //   node scripts/covers.cjs            all of them
 //   node scripts/covers.cjs ymca apt   only those whose id contains one of these
+//   node scripts/covers.cjs people 16  only the portraits, from the sixteenth look on
 //   SHEET=out.png node scripts/covers.cjs …   a sheet to choose a pose from: both moves, eight beats each
 const { chromium } = require("playwright");
 const esbuild = require("esbuild");
@@ -26,7 +27,8 @@ const BODY = [400, 480];
   await p.goto(`http://127.0.0.1:${srv.address().port}/`);
   await p.waitForFunction(() => window.ready === true, null, { timeout: 120000 });
   const pick = process.argv.slice(2);
-  const ids = (await p.evaluate(() => window.ids)).filter((id) => !pick.length || pick.some((x) => id.includes(x)));
+  const people = pick[0] === "people";
+  const ids = (await p.evaluate(() => window.ids)).filter((id) => !people && (!pick.length || pick.some((x) => id.includes(x))));
   const save = (file, url) => { const buf = Buffer.from(url.slice(url.indexOf(",") + 1), "base64"); fs.writeFileSync(file, buf); return buf.length; };
   if (process.env.SHEET) {
     const cells = [];
@@ -41,8 +43,8 @@ const BODY = [400, 480];
   } else {
     let sum = 0;
     for (const id of ids) sum += save(path.join(root, `assets/covers/${id}.webp`), await p.evaluate(([id, w, h]) => window.cover(id, w, h), [id, W, H]));
-    const n = pick.length ? 0 : await p.evaluate(() => window.looks);
-    for (let k = 0; k < n; k++) {
+    const n = pick.length && !people ? 0 : await p.evaluate(() => window.looks);
+    for (let k = people ? Number(pick[1] ?? 0) : 0; k < n; k++) {
       sum += save(path.join(root, `assets/people/${k}.webp`), await p.evaluate(([k, s]) => window.person(k, s, s), [k, FACE]));
       for (const up of [false, true]) sum += save(path.join(root, `assets/people/${k}-${up ? "b" : "a"}.webp`), await p.evaluate(([k, up, w, h]) => window.whole(k, up, w, h), [k, up, ...BODY]));
     }

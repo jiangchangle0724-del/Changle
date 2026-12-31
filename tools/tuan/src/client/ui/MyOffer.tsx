@@ -29,7 +29,7 @@ import { lineAmount, WEIGHT_MAX } from "../../engine/money";
 import { ARRIVED_NOTE_MAX } from "../../engine/offer";
 import { bookedPlaces, type BookedOrder, leftOf, orderFound, TRACK_MAX } from "../../engine/order";
 import { phoneKey, tailOf } from "../../engine/phone";
-import { amountChanged, dueOf, grossOf, owesBack, stopQuantities, summarize, weighPreview, type PlaceTotal } from "../../engine/summary";
+import { amountChanged, dueOf, grossOf, owesBack, stillToCome, stopQuantities, summarize, weighPreview, type PlaceTotal } from "../../engine/summary";
 import type { IfOut, ShortAsk } from "../../engine/short";
 import { nextSlot, slotGroups, slotOf } from "../../engine/slots";
 import { vancouverClock, vancouverDay } from "../../engine/time";
@@ -326,7 +326,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
 
   if (!page || !response) {
     return (
-      <div class="page">
+      <div class="page page-grouped">
         <TopBar />
         {trouble ? <TroublePanel trouble={trouble} onRetry={() => void load()} /> : <Skeleton />}
       </div>
@@ -1589,7 +1589,7 @@ function PickSheet({ page, first, placeName, busy, render, warning, onPaid, onPi
         <>
           <h3>{identity(order)}</h3>
           {warning.has(order.code) && <p role="alert" class="problem">{warning.get(order.code)}</p>}
-          {amountChanged(order) && <p class="problem">{t("amountToCheck")}</p>}
+          {amountChanged(order) && <p class="problem">{changedBy(order)}</p>}
           <ul class="sum-lines">
             {order.lines.map(line => (
               <li key={line.itemId}>
@@ -1912,6 +1912,8 @@ function OrderCard({
   const gone = order.status === "cancelled";
   const byWeight = order.lines.some((line) => weighed(line.unit));
   const amount = compactMoney(dueOf(order));
+  // (weighed again after it was paid for, T204: only the difference is still to come, or to go back)
+  const still = stillToCome(order);
   const Where = detail ? "h3" : "h2";
   const wait = t(post ? "sendFirst" : order.how === "delivery" ? "deliverFirst" : "handFirst");
   // 我付好了 (T150): they say so, and it isn't marked; when that's the last they wrote, it's looked for, not read
@@ -2123,7 +2125,7 @@ function OrderCard({
         </p>
       )}
       {!detail && warning && <p role="alert" class="problem">{warning}</p>}
-      {!gone && amountChanged(order) && <p class="problem">{t("amountToCheck")}</p>}
+      {!gone && amountChanged(order) && <p class="problem">{changedBy(order)}</p>}
       {(!gone || listed) && (
         <div class="order-acts">
           <div class="row">
@@ -2137,8 +2139,8 @@ function OrderCard({
                 {!detail && (order.paidAt !== null ? (
                   <span class="pick-paid"><IconCheck size={18} />{brief ? t("statPaid") : t("paidAmount", { amount })}</span>
                 ) : order.final !== null && (
-                  <button type="button" class={claims && order.status !== "new" ? "btn btn-primary btn-sm" : "btn btn-quiet btn-sm"} disabled={busy} aria-label={brief ? `${t("markPaidNow")} ${amount}` : undefined} onClick={onPaid}>
-                    {brief ? t("markPaidNow") : t("markPaid", { amount })}
+                  <button type="button" class={claims && order.status !== "new" ? "btn btn-primary btn-sm" : "btn btn-quiet btn-sm"} disabled={busy} aria-label={brief && still === null ? `${t("markPaidNow")} ${amount}` : undefined} onClick={onPaid}>
+                    {still !== null && still !== 0 ? (still < 0 ? t("soGaveBack") : t("wbGot", { m: money(still) })) : brief ? t("markPaidNow") : t("markPaid", { amount })}
                   </button>
                 ))}
                 {!detail && (order.pickedAt !== null ? (
@@ -2208,6 +2210,13 @@ function OrderCard({
       )}
     </li>
   );
+}
+
+/** 称重后金额变了 (T204): what they had paid, what it comes to now, and which way the difference goes. */
+function changedBy(order: Order): string {
+  const still = stillToCome(order);
+  if (still === null || !order.had) return t("amountToCheck");
+  return t(still < 0 ? "stillBack" : still ? "stillMore" : "stillEven", { had: money(order.had.cents), due: money(dueOf(order)), d: money(Math.abs(still)) });
 }
 
 /** 万一没货 (T199): what they said they'd like then. */

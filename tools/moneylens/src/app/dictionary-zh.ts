@@ -3,7 +3,8 @@
  * Chinese speakers in Greater Vancouver use, shown on Chinese pages (C29). Gathered by Kimi on 2026-11-29 from local
  * Chinese media and the businesses' own Chinese names, then checked by Claude: names people here say in English
  * (Tim Hortons, Save-On-Foods, Adobe, eBay, Agoda) and ones that were unsure or two-way (Foody World) are left out,
- * so those show in English. Public knowledge only; nothing is looked up when the app runs.
+ * so those show in English. Public knowledge only; nothing is looked up when the app runs. The last are no merchants: what
+ * banks call money moved between the person's own accounts (core/how.ts, `howName`).
  */
 export const ZH_NAMES: Readonly<Record<string, string>> = {
   "85°C Bakery Cafe": "85度C",
@@ -231,7 +232,7 @@ export const ZH_NAMES: Readonly<Record<string, string>> = {
   "Innisfree": "悦诗风吟",
   "Interest Charge": "利息费用",
   "Interest Earned": "利息收入",
-  "Interest Paid": "已付利息",
+  "Interest Paid": "利息收入",
   "iQIYI": "爱奇艺",
   "Japan Airlines": "日本航空",
   "JD.com": "京东",
@@ -548,4 +549,17 @@ export const ZH_NAMES: Readonly<Record<string, string>> = {
   "Youku": "优酷",
   "YVR Parking": "温哥华机场停车",
   "Zhangliang Malatang": "张亮麻辣烫",
+  "Transfer": "转账",
+  "Transfer In": "转入",
+  "Transfer Out": "转出",
+  "Transfer To Savings": "转到储蓄账户",
+  "Transfer From Savings": "从储蓄账户转来",
+  "Transfer To Chequing": "转到支票账户",
+  "Transfer From Chequing": "从支票账户转来",
+  "Account Transfer": "账户间转账",
+  "Funds Transfer": "转账",
+  "Internet Transfer": "网上转账",
+  "Online Transfer": "网上转账",
+  "Online Banking Transfer": "网上银行转账",
+  "Scheduled Transfer": "定期转账",
 };

@@ -24,7 +24,7 @@ const NAMES: Record<World, string[]> = {
   road: ["落日自驾", "加州公路", "拼车", "Road trip", "油费", "Utah"],
   sea: ["Tofino", "海边三天", "三亚", "Maui", "Bowen Island", "冲浪", "Galiano kayaking"],
   city: ["东京五日", "上海", "NYC", "Seattle weekend", "拉斯维加斯", "Tokyo 2027", "迪士尼"],
-  party: ["Ashley 生日", "小雪生日", "Amy's birthday", "生日派对", "婚礼份子", "Halloween"],
+  party: ["Emma 生日", "小雪生日", "Amy's birthday", "生日派对", "婚礼份子", "Halloween"],
   camp: ["Golden Ears 露营", "周末徒步", "Camping at Porteau", "野餐", "Hiking"],
   fly: ["日本机票", "欧洲两周", "Spring vacation", "蜜月", "Italy", "回国"],
   christmas: ["圣诞聚餐", "圣诞派对", "平安夜", "交换礼物", "Christmas dinner", "Xmas @ Amy's", "Secret Santa"],

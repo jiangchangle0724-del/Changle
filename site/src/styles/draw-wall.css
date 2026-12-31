@@ -408,6 +408,26 @@
 .dg-rack > .btn-ghost {
   background: var(--pane);
 }
+/* (国王游戏's one word: the court comes back by itself, and the button fills as it does) */
+.dg-rack > .btn.is-timed {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.dg-rack > .btn.is-timed::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgb(255 255 255 / 0.34);
+  transform-origin: 0 50%;
+  animation: dg-timed var(--next) linear both;
+}
+@keyframes dg-timed {
+  from {
+    transform: scaleX(0);
+  }
+}
 .dg-nobody {
   background: color-mix(in oklab, var(--stop) 16%, var(--pane));
   box-shadow: inset 0 0 0 2px var(--stop);
@@ -1342,7 +1362,8 @@
 }
 
 /* a phone on its side: the board on the left as tall as the screen allows, the rest beside it */
-@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+/* (480px: a small phone whose browser makes the page itself shorter for the keyboard is wider than it is tall too, and still upright) */
+@media (orientation: landscape) and (max-height: 520px) and (min-width: 480px) and (pointer: coarse) {
   :where(html:not([data-turned])) :is(.game-body, .net-body) > .dg {
     display: grid;
     grid-template: auto auto 1fr / auto minmax(0, 1fr);

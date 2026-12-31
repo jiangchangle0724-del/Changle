@@ -3,9 +3,10 @@ table is a 团子 in their own colour, in a few moods.
 
     python rogue.py A 2 camera …      these cards (a rank, or a way's id)
     python rogue.py cards             all of them
-    python rogue.py seats             everyone's 团子, 15 colours, every mood
+    python rogue.py seats             everyone's 团子, 20 colours, every mood
     python rogue.py garden            the three gardens' own pictures
     python rogue.py crown             last deck's king's crown
+    python rogue.py pass              the bathroom pass by itself (抢票)
     python rogue.py --draft K         small and quick, into scripts/art/out only
 
 They go to site/public/art/v1/rogue/. A picture already live never changes in place (phones keep it a year):
@@ -260,18 +261,28 @@ def sevens():
     ball(0.075, (-0.80, -0.35, 1.02), (0.8, 0.8, 1.25), mat("sweat", "#8fe3ff", rough=0.05, coat=1, trans=0.2)); ball(0.05, (-0.92, -0.30, 0.80), (0.8, 0.8, 1.25), mat("sweat", "#8fe3ff", rough=0.05, coat=1, trans=0.2))
 
 
+def throne(x=0.0, roll_at=(-0.98, -0.34, 0)):
+    """a toilet fit for a king: the tank, the bowl, the pink seat; and the roll beside it"""
+    ce = mat("ceram", "#bfe6ff", rough=0.12, coat=1.0, sss=0.1); seat = mat("seat", "#ff7fb4", rough=0.25, coat=0.95)
+    box((1.42, 0.34, 0.92), (x, 0.62, 1.12), r=0.12, m=ce); box((1.52, 0.42, 0.12), (x, 0.62, 1.62), r=0.055, m=ce); capsule((x - 0.62, 0.42, 1.44), (x - 0.46, 0.38, 1.40), 0.04, GOLD())
+    lathe(round_profile([(0, 0.0), (0.34, 0.0), (0.36, 0.08), (0.28, 0.24), (0.46, 0.50), (0.58, 0.62), (0, 0.62)], 0.05), ce, loc=(x, 0.02, 0)).scale = (1, 1.12, 1)
+    o = torus(0.47, 0.085, (x, 0.02, 0.64), m=seat); o.scale = (1.05, 1.16, 0.8)
+    def roll(): cyl(0.19, 0.30, (0, 0, 0.15), b=0.03, m=mat("tp", "#fffdf8", rough=0.8, coat=0)); cyl(0.075, 0.31, (0, 0, 0.155), b=0.01, m=mat("tpc", "#d9b38c", rough=0.8, coat=0)); box((0.02, 0.22, 0.26), (0.185, -0.10, 0.13), r=0.008, m=mat("tp", "#fffdf8", rough=0.8, coat=0))
+    put(roll, roll_at, (0, 0, -30), 1.0)
+
+
+def wc_ticket(loc=(0, 0, 0), lean=-14, k=0.50):
+    """the one bathroom pass, its face towards the eye, leaning over by `lean`"""
+    tk = put(ticket, loc, (0, 0, 0), k); tk.rotation_euler = (Matrix.Rotation(R(6), 4, "Z") @ Matrix.Rotation(R(84), 4, "X") @ Matrix.Rotation(R(lean), 4, "Z")).to_euler()
+    w = text("WC", 0.20, 0.010, (0, 0, 0), m=mat("wct", "#17142e", rough=0.3), face=UNB, b=0.002); w.matrix_world = tk.matrix_basis @ Matrix.Translation((-0.20, 0.0, 0.075)) @ Matrix.Diagonal((1.6, 1.6, 1.6, 1))
+
+
 @scene("wc", pitch=12, lens=44, width=3.0, target=(0.02, 0, 1.06))
 def wc():
     """8 WC 票: on the throne, the only ticket held high"""
-    ce = mat("ceram", "#bfe6ff", rough=0.12, coat=1.0, sss=0.1); seat = mat("seat", "#ff7fb4", rough=0.25, coat=0.95)
-    box((1.42, 0.34, 0.92), (0, 0.62, 1.12), r=0.12, m=ce); box((1.52, 0.42, 0.12), (0, 0.62, 1.62), r=0.055, m=ce); capsule((-0.62, 0.42, 1.44), (-0.46, 0.38, 1.40), 0.04, GOLD())
-    lathe(round_profile([(0, 0.0), (0.34, 0.0), (0.36, 0.08), (0.28, 0.24), (0.46, 0.50), (0.58, 0.62), (0, 0.62)], 0.05), ce, loc=(0, 0.02, 0)).scale = (1, 1.12, 1)
-    o = torus(0.47, 0.085, (0, 0.02, 0.64), m=seat); o.scale = (1.05, 1.16, 0.8)
+    throne()
     doll((0, -0.02, 0.60), 0.90, arms=[[(0.55, -0.02, 0.66), (0.84, -0.06, 0.90), (0.80, -0.08, 1.26)], [(-0.55, -0.04, 0.50), (-0.74, -0.34, 0.36), (-0.50, -0.58, 0.24)]], mood="blink+smile", feet=((-0.26, -0.50, -0.02), (0.26, -0.50, -0.02)))
-    tk = put(ticket, (0.80, -0.14, 1.96), (0, 0, 0), 0.50); tk.rotation_euler = (Matrix.Rotation(R(6), 4, "Z") @ Matrix.Rotation(R(84), 4, "X") @ Matrix.Rotation(R(-14), 4, "Z")).to_euler()
-    w = text("WC", 0.20, 0.010, (0, 0, 0), m=mat("wct", "#17142e", rough=0.3), face=UNB, b=0.002); w.matrix_world = tk.matrix_basis @ Matrix.Translation((-0.20, 0.0, 0.075)) @ Matrix.Diagonal((1.6, 1.6, 1.6, 1))
-    def roll(): cyl(0.19, 0.30, (0, 0, 0.15), b=0.03, m=mat("tp", "#fffdf8", rough=0.8, coat=0)); cyl(0.075, 0.31, (0, 0, 0.155), b=0.01, m=mat("tpc", "#d9b38c", rough=0.8, coat=0)); box((0.02, 0.22, 0.26), (0.185, -0.10, 0.13), r=0.008, m=mat("tp", "#fffdf8", rough=0.8, coat=0))
-    put(roll, (-0.98, -0.34, 0), (0, 0, -30), 1.0)
+    wc_ticket((0.80, -0.14, 1.96))
 
 
 @scene("me", pitch=9, lens=44, width=2.6, target=(0.02, 0, 0.78))
@@ -495,9 +506,18 @@ def cup_all():
     for x, z, r in ((0.84, 1.42, 0.046), (0.92, 1.62, 0.068), (0.80, 1.84, 0.040), (-0.80, 1.46, 0.042), (-0.88, 1.66, 0.060)): ball(r, (x, -0.30, z), m=lime, seg=24)
 
 
+@scene("snatch", pitch=10, lens=44, width=3.25, target=(0.12, 0, 1.06))
+def snatch():
+    """8 抢票: on the throne with the only ticket, and somebody already has the other end of it"""
+    throne(-0.44, (0.52, -0.62, 0))
+    doll((-0.44, -0.02, 0.60), 0.90, arms=[[(0.55, -0.04, 0.66), (0.80, -0.16, 0.90), (0.72, -0.30, 1.24)], [(-0.55, -0.04, 0.50), (-0.74, -0.34, 0.36), (-0.50, -0.58, 0.24)]], mood="wow+shout", look=(0.9, 0.7), feet=((-0.26, -0.50, -0.02), (0.26, -0.50, -0.02)))
+    wc_ticket((0.56, -0.38, 1.80), -8, 0.62)
+    doll((0.86, -0.40, 0.42), 0.72, "#7be36b", (0, 8, -12), [[(-0.52, -0.05, 0.72), (-0.76, -0.08, 1.06), (-0.52, -0.08, 1.52)], [(0.52, -0.05, 0.74), (0.66, -0.12, 1.12), (0.40, -0.16, 1.42), (-0.06, -0.16, 1.60)]], "happy+laugh", (-0.6, 0.6), "white", feet=((-0.32, -0.18, 0.00), (0.36, 0.06, 0.12)))
+
+
 # ---------------------------------------------------------------- everyone at the table
 # the site's own faces' colours, in their order (AV_COLORS in src/account/Avatar.tsx)
-COLORS = ["#b072ff", "#4be38f", "#ffb82e", "#31b9ff", "#ff5fa2", "#b6e83a", "#ff6b5e", "#8c86ff", "#2ed3d9", "#ff8c42", "#e765f0", "#5b9bff", "#f5df3b", "#22d3a6", "#ff9cc5"]
+COLORS = ["#b072ff", "#4be38f", "#ffb82e", "#31b9ff", "#ff5fa2", "#b6e83a", "#ff6b5e", "#8c86ff", "#2ed3d9", "#ff8c42", "#e765f0", "#5b9bff", "#f5df3b", "#22d3a6", "#ff9cc5", "#f6f2ff", "#c07a3a", "#2fb53c", "#b9c6f6", "#2a9797"]
 DOWN = [[(-0.55, -0.04, 0.50), (-0.74, -0.14, 0.38), (-0.70, -0.30, 0.22)], [(0.55, -0.04, 0.50), (0.74, -0.14, 0.38), (0.70, -0.30, 0.22)]]
 UP = [[(-0.55, 0, 0.66), (-0.82, -0.02, 0.88), (-0.82, -0.04, 1.20)], [(0.55, 0, 0.66), (0.82, -0.02, 0.88), (0.82, -0.04, 1.20)]]
 SEATS = {
@@ -605,6 +625,13 @@ def draw_crown(draft):
     webp(Image.open(png).convert("RGBA").resize((280, 280), Image.LANCZOS), os.path.join(ART, "crown.webp"), 84)
 
 
+def draw_pass(draft):
+    """抢票: the bathroom pass by itself, the prize two people have their hands over (.rgs-pass)"""
+    reset(); studio(key=430, rim=430); light("AREA", (0.6, -6.0, 1.6), (0, 0, 0.7), 30, "#ffffff", 4.0)
+    wc_ticket((0, 0, 0.7), 0, 1.0); camera(6, 1.62, (0, 0, 0.7)); png = f"{OUT}/pass.png"; quick(12 if draft else 40, 200 if draft else 640, png)
+    im = Image.open(png).convert("RGBA"); webp(im.crop(im.getbbox()), os.path.join(ART, "pass.webp"), 84)
+
+
 def draw_garden(draft):
     """the three gardens, for the buttons that choose one"""
     for name, fn, w, up in (("fruit", lambda: put(berry, (0, 0, 0.36), (-12, 10, 0), 1.0), 1.15, 0.36), ("veg", lambda: put(carrot, (-0.02, 0, 0), (2, 14, 0), 1.0), 1.55, 0.64), ("zoo", lambda: put(elephant, (0, 0.1, 0), (0, 0, -20), 1.0), 1.25, 0.42)):
@@ -627,5 +654,6 @@ if __name__ == "__main__":
                 for m in ms: draw_seat(q, m, draft)
         elif n == "garden": draw_garden(draft)
         elif n == "crown" and len(names) == 1: draw_crown(draft)
+        elif n == "pass": draw_pass(draft)
         else: draw_card(n, draft)
         print("drew", n, round(time.time() - t), "s", flush=True)

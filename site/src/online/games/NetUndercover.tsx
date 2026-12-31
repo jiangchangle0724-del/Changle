@@ -19,7 +19,7 @@ import { Stamp } from "../../party/undercover/Stamp";
 import { useVerdict } from "../../party/undercover/useVerdict";
 import { brief, Hints, Name, Say, useFree, WordPairCards } from "../../party/undercover/Words";
 import { NO_PAIR, WriteWords, type OwnPair } from "../../party/undercover/WriteWords";
-import { isPair, MAX_REDEALS, READ_MS, saidBefore, saysWord, toCatch, WRITE_MS } from "../../shared/engine/games/undercover";
+import { isPair, MAX_REDEALS, mostUc, READ_MS, saidBefore, saysWord, toCatch, WRITE_MS } from "../../shared/engine/games/undercover";
 import type { UcRole, UndercoverView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { Sheet } from "../../ui/Sheet";
@@ -798,7 +798,7 @@ export function NetUndercover({ v, onLeave }: { v: UndercoverView; onLeave: () =
         <ChoicesSheet open={choosing && v.phase === "setup"} onClose={() => setChoosing(false)} lang={lang}>
           <Choices
             now={now}
-            max={Math.min(3, v.maxSide - (v.blank ? 1 : 0))}
+            max={Math.min(mostUc(v.maxSide), v.maxSide - (v.blank ? 1 : 0))}
             // (a blank sits on the undercovers' side of the table, so it may take the place of one)
             blankFits={v.maxSide >= 2}
             zh={zh}

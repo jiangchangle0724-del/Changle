@@ -1,0 +1,427 @@
+/* 传画 on the big screen (party/draw/pass/TvPass.tsx), on the 1600x900 stage: the table while everyone is busy, then the books. */
+
+/* ---------- the table from above ---------- */
+.tvps-table {
+  position: absolute;
+  top: 490px;
+  left: 50%;
+  width: 0;
+  height: 0;
+}
+.tvps-oval {
+  position: absolute;
+  top: -240px;
+  left: -550px;
+  width: 1100px;
+  height: 480px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--night) 88%, transparent) 62%, color-mix(in oklab, var(--night) 60%, transparent));
+  box-shadow:
+    inset 0 0 0 3px color-mix(in oklab, var(--gel) 45%, transparent),
+    0 0 90px -16px var(--gel);
+}
+.tvps-seat {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 180px;
+  margin: calc(var(--face) / -2 - 14px) 0 0 -90px;
+}
+.tvps-seat b {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 27px;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  text-shadow:
+    0 0 12px var(--night),
+    0 2px 5px var(--night);
+  white-space: nowrap;
+}
+.tvps-seat[data-done] {
+  filter: drop-shadow(0 0 16px color-mix(in oklab, var(--go) 70%, transparent));
+}
+.tvps-seat[data-done] b {
+  color: var(--go);
+}
+/* a pane of glass in its tube: what is on it is nobody's business yet */
+.tvps-pane {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 92px;
+  margin: -46px 0 0 -46px;
+  border-radius: 18px;
+  background: color-mix(in oklab, var(--night) 60%, transparent);
+  box-shadow:
+    inset 0 0 0 4px color-mix(in oklab, var(--gel) 60%, var(--night)),
+    0 0 26px -6px var(--gel);
+  color: color-mix(in oklab, var(--gel) 60%, white);
+  transition:
+    box-shadow 400ms ease-out,
+    color 400ms ease-out;
+}
+.tvps-pane[data-on] {
+  box-shadow:
+    inset 0 0 0 4px white,
+    0 0 14px var(--gel),
+    0 0 48px var(--gel);
+  color: white;
+}
+.tvps-table[data-small] .tvps-pane {
+  width: 66px;
+  height: 66px;
+  margin: -33px 0 0 -33px;
+  border-radius: 14px;
+}
+.tvps-table[data-crowd] .tvps-pane {
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 11px;
+  box-shadow:
+    inset 0 0 0 3px color-mix(in oklab, var(--gel) 60%, var(--night)),
+    0 0 18px -6px var(--gel);
+}
+.tvps-table[data-crowd] .tvps-pane[data-on] {
+  box-shadow:
+    inset 0 0 0 3px white,
+    0 0 26px var(--gel);
+}
+.tvps-table[data-crowd] .tvps-seat {
+  gap: 0;
+  width: 150px;
+  margin: calc(var(--face) / -2 - 10px) 0 0 -75px;
+}
+.tvps-table[data-crowd] .tvps-seat b {
+  font-size: 21px;
+  line-height: 1.2;
+}
+.tvps-middle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 760px;
+  text-align: center;
+  translate: -50% -50%;
+}
+.tvps-middle > div {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+}
+.tvps-middle h1 {
+  margin: 0;
+  color: color-mix(in oklab, var(--gel) 24%, white);
+  font-family: var(--font-display);
+  font-size: 68px;
+  font-weight: 900;
+  line-height: 1.1;
+  text-shadow:
+    0 0 10px var(--gel),
+    0 0 40px var(--gel);
+}
+.tvps-middle p {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+}
+.tvps-steps {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+}
+.tvps-steps i {
+  min-width: 58px;
+  padding: 3px 14px;
+  border-radius: var(--r-pill);
+  background: var(--dusk-3);
+  color: var(--haze);
+  font-size: 22px;
+  font-style: normal;
+  font-weight: 800;
+}
+.tvps-steps i[data-at] {
+  background: var(--gel);
+  color: var(--night);
+}
+.tvps-steps i[data-at="past"] {
+  background: color-mix(in oklab, var(--gel) 30%, var(--night));
+  color: var(--moon);
+}
+
+/* ---------- a book is told ---------- */
+.tvps-board {
+  container-type: size;
+  left: 84px;
+  top: 138px;
+  width: 650px;
+}
+.tvps-board .dgp-big small {
+  font-size: 34px;
+}
+.tvps-board .dgp-big > .dgp-said {
+  --big: 150px;
+}
+.tvps-board .dgp-big.is-cover > span:not([class*="face"]) {
+  font-family: var(--font-display);
+  font-size: 58px;
+}
+.tvps-took {
+  bottom: -34px;
+  gap: 20px;
+  min-width: 380px;
+  padding: 14px 40px 14px 18px;
+  border-radius: 52px;
+}
+.tvps-took .dgp-said {
+  --big: 68px;
+  --room: 430px;
+}
+.tvps-over {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+}
+.tvps-over svg {
+  color: var(--ink);
+  filter: drop-shadow(0 0 18px var(--ink));
+}
+.tvps-over .dgp-said {
+  --room: 560px;
+  text-shadow:
+    0 0 8px var(--said),
+    0 0 30px var(--said),
+    0 0 70px var(--said);
+  color: color-mix(in oklab, var(--said) 26%, white);
+}
+.tvps-over .is-first {
+  --said: var(--gel-mint);
+  --big: 78px;
+}
+.tvps-over .is-last {
+  --said: var(--ink);
+  --big: 118px;
+}
+.tvps-two {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  margin: 14px 0 0;
+}
+.tvps-over .dgp-side {
+  gap: 12px;
+}
+.tvps-two b {
+  max-width: 640px;
+  text-wrap: balance;
+  color: var(--ink);
+  font-size: 44px;
+  font-weight: 900;
+  text-shadow: 0 0 16px var(--night);
+}
+.tvps-pages {
+  position: absolute;
+  top: 138px;
+  right: 60px;
+  bottom: 150px;
+  left: 812px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tvps-pages li {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 14px;
+  min-height: 74px;
+  padding: 6px 24px 6px 10px;
+  border-radius: 40px;
+  background: color-mix(in oklab, var(--night) 76%, transparent);
+  box-shadow: inset 0 0 0 2px var(--line);
+}
+.tvps-pages li[data-last] {
+  box-shadow:
+    inset 0 0 0 3px var(--gel),
+    0 0 30px -8px var(--gel);
+}
+.tvps-pages small {
+  flex: none;
+  width: 116px;
+  overflow: hidden;
+  color: var(--moon);
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tvps-pages small i {
+  display: block;
+  color: var(--haze);
+  font-size: 19px;
+  font-style: normal;
+}
+.tvps-pages .dgp-said {
+  --big: 46px;
+  --room: 380px;
+  text-align: start;
+}
+.tvps-pages .draw-replay {
+  width: 122px;
+  margin: 0;
+  border-radius: 16px;
+  background: color-mix(in oklab, var(--night) 80%, transparent);
+}
+.tvps-busy {
+  display: grid;
+  place-items: center;
+  width: 122px;
+  aspect-ratio: 1;
+  border-radius: 16px;
+  background: color-mix(in oklab, var(--night) 80%, transparent);
+  color: color-mix(in oklab, var(--gel) 60%, white);
+}
+.tvps-pages[data-many] .tvps-busy {
+  width: 92px;
+}
+.tvps-pages li:first-child .dgp-said {
+  color: color-mix(in oklab, var(--gel-mint) 60%, white);
+}
+.tvps-pages li[data-pic] {
+  border-radius: 28px;
+}
+.tvps-pages[data-many] li {
+  min-height: 62px;
+  padding-block: 3px;
+}
+.tvps-pages[data-many] .draw-replay {
+  width: 92px;
+}
+.tvps-pages[data-many] .dgp-said {
+  --big: 38px;
+}
+.tvps-pages[data-many] {
+  gap: 7px;
+}
+/* (a long one takes two lines in the height of one) */
+.tvps-pages .dgp-said[data-lines="2"] {
+  --big: 29px;
+}
+.tvps-pages[data-many] .dgp-said[data-lines="2"] {
+  --big: 25px;
+}
+.tvps-pages li[data-ok="yes"] .dgp-said {
+  color: var(--go);
+}
+.tvps-pages li[data-ok="off"] {
+  box-shadow:
+    inset 0 0 0 3px var(--gel-amber),
+    0 0 34px -8px var(--gel-amber);
+}
+.tvps-pages li[data-ok="off"] .dgp-said {
+  --room: 310px;
+  color: color-mix(in oklab, var(--gel-amber) 70%, white);
+}
+.tvps-pages em {
+  margin-inline-start: auto;
+  padding: 4px 16px;
+  border-radius: var(--r-pill);
+  background: var(--gel-amber);
+  color: var(--night);
+  font-size: 21px;
+  font-style: normal;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+/* laughter over the whole stage */
+.dgp-laughs.is-stage {
+  z-index: 5;
+}
+.dgp-laughs.is-stage b {
+  bottom: 40px;
+  font-size: calc(76px * var(--size));
+}
+
+.tvps-flat {
+  position: absolute;
+  inset: 130px 60px 40px;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tvps-pane {
+    transition:
+      transform 900ms cubic-bezier(0.5, -0.15, 0.3, 1.2),
+      box-shadow 400ms ease-out,
+      color 400ms ease-out;
+  }
+  .tvps-pane:not([data-on]) svg,
+  .tvps-busy svg {
+    animation: tvps-scribble 900ms ease-in-out infinite alternate;
+  }
+  .tvps-pane:nth-child(2n) svg {
+    animation-delay: -430ms !important;
+  }
+  .tvps-over > * {
+    animation: tvx-pop 0.5s var(--ease-pop) backwards;
+  }
+  .tvps-over > :nth-child(2) {
+    animation-delay: 160ms;
+  }
+  .tvps-over > :nth-child(3) {
+    animation-delay: 320ms;
+  }
+  .tvps-over > :nth-child(4) {
+    animation-delay: 900ms;
+  }
+  .tvps-pages em {
+    animation: tvx-pop 0.5s var(--ease-pop) 500ms backwards;
+  }
+  .dgp-laughs.is-stage b {
+    animation-name: tvps-ha;
+    animation-duration: 1500ms;
+  }
+}
+@keyframes tvps-scribble {
+  from {
+    transform: translate(-5px, 3px) rotate(-9deg);
+  }
+  to {
+    transform: translate(6px, -3px) rotate(9deg);
+  }
+}
+@keyframes tvps-ha {
+  0% {
+    opacity: 0;
+    transform: translateY(60px) scale(0.3);
+  }
+  14% {
+    opacity: 1;
+    transform: translateY(-60px) scale(1.15) rotate(calc(var(--turn) * 0.4));
+  }
+  70% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-640px) rotate(var(--turn));
+  }
+}

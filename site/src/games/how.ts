@@ -205,8 +205,8 @@ export const HOW: Record<GameId, { how: T; custom?: T; family?: T }> = {
   },
   dance: {
     how: t(
-      "电视或电脑打开 changle.ca/party/screen 当舞台，大家扫码进来。电视上的 3D 老师先一段一段教，再跟着音乐一起跳，手里的手机知道你有没有踩在拍子上。科目三、闪身步、第三套广播体操、江南Style……26 首歌加 7 支练习舞，零基础也能跳完一首。",
-      "Open changle.ca/party/screen on a TV or computer: that's the stage. Everyone scans in. A 3D coach on the TV teaches a few easy moves, then everyone dances to the music, and the phone in your hand knows if you're on the beat. Kemusan, the flash step, China's school exercises, Gangnam Style: 26 songs and seven practice dances. Anyone can finish one.",
+      "电视或电脑打开 changle.ca/party/screen 当舞台，大家扫码进来。电视上的 3D 老师先一段一段教，再跟着音乐一起跳，手里的手机知道你有没有踩在拍子上。科目三、闪身步、第三套广播体操、江南Style……28 首歌加 7 支练习舞，零基础也能跳完一首。",
+      "Open changle.ca/party/screen on a TV or computer: that's the stage. Everyone scans in. A 3D coach on the TV teaches a few easy moves, then everyone dances to the music, and the phone in your hand knows if you're on the beat. Kemusan, the flash step, China's school exercises, Gangnam Style: 28 songs and seven practice dances. Anyone can finish one.",
     ),
   },
   hangon: {

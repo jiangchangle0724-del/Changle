@@ -272,8 +272,11 @@ instead, `site/src/party/dj/`.)
   and `footwork.ts` makes the rest follow: the weight goes over the standing foot, the hips and
   the bounce with it, a foot swings round the other leg and never through it. What the arms do is key
   frames over that (`pose.ts`). `hits.ts` has six songs' own moves and the arms-only ones,
-  `moves.ts` a few more; `huagu.ts` 花鼓灯's (闪身步, 浪子踢球), and `exercise.ts` the school exercises: each
-  figure written once, started to the left, and mirrored for the one started to the right; the older songs' are key frames all through (`songmoves.ts`,
+  `moves.ts` a few more; `huagu.ts` 花鼓灯's (闪身步, 浪子踢球), and the three school exercises: `exercise.ts`
+  七彩阳光's, `exercise-wd.ts` 舞动青春's, `exercise-ff.ts` 放飞理想's, each figure written once, started to
+  the left, and mirrored for the one started to the right, on what `drill.ts` gives them (a straight arm stays
+  straight and swings round its shoulder; a kick is a straight leg; a lunge's hips go over its front leg;
+  `joins`: a figure that goes on from the one before it); the older songs' are key frames all through (`songmoves.ts`,
   `partymoves.ts`, `newyearmoves.ts`), but the feet of those that really step are on the same
   footwork since 12-23 (`songfeet.ts`: no more sliding on the spot). Every move starts with the right foot free and gives it back
   free, so any runs into any other: `flow.ts` sets off for the next one a little before the change, and
@@ -301,8 +304,8 @@ instead, `site/src/party/dj/`.)
   part is: the parts are balanced to about the same loudness in every tune).
 - **Songs** (`src/shared/songs.ts`): famous songs played on the TV from YouTube's own player
   (`src/client/tube.ts`: in sight in the top left corner, never covered, never downloaded; the
-  same rules as 打碟's player). Each has its dance laid along the song (`Song.dance`). Fifteen are
-  danced to their own famous dance: 第三套广播体操 (below), 江南Style's horse dance, Macarena, 科目三, 最炫民族风, 爱你, APT., the
+  same rules as 打碟's player). Each has its dance laid along the song (`Song.dance`). Seventeen are
+  danced to their own famous dance: the three sets of 第三套广播体操 (below), 江南Style's horse dance, Macarena, 科目三, 最炫民族风, 爱你, APT., the
   Cupid Shuffle, the Cha-Cha Slide, Y.M.C.A., Watch Me, the Ketchup Song, Gee, 海草舞; their moves are
   `src/shared/songmoves.ts` (the coach's key frames: `src/client/coach/songmoves.ts` and, for the
   eight added 11-12, `partymoves.ts`), each taught count by count (`src/shared/steps.ts`). A caller's
@@ -313,10 +316,12 @@ instead, `site/src/party/dj/`.)
   hip shake, the tour bus's disco point, little PSY's groove, the strut across the disco.
   科目三 was watched again half a beat at a time on 12-30, in the video that started it: the ankles tip on
   every beat under all of it, and the hands go round a phrase of 48 (`src/shared/kemusan.ts` has it in
-  words). 第三套全国中小学生广播体操《七彩阳光》 is its own teaching film, every section of it
-  (`src/shared/exercise.ts`: the figures' names, steps and calls; the ones started to the right are the
-  same words with left and right changed over). Its sections each go at a tempo of their own, 117 to
-  146: `Song.tempos` says where each starts and how fast, `songTimes` gives every beat its time, and the
+  words). The three sets of 第三套全国中小学生广播体操, 七彩阳光 (primary school), 舞动青春 and 放飞理想 (secondary
+  school), are their own teaching films, every section of each, looked at half a beat at a time
+  (`src/shared/exercise.ts`, `exercise-wd.ts`, `exercise-ff.ts`: the figures' names, steps and calls,
+  written with `figure.ts`; the ones started to the right are the same words with left and right changed
+  over). Their sections each go at a tempo of their own, 117 to 146, and count 1 is where the voice in the film
+  says 一: `Song.tempos` says where each starts and how fast, `songTimes` gives every beat its time, and the
   room and the pages turn beats into times and back with `msAt` and `beatAt` (`show.ts`), never by one
   tempo.
   Their parts were placed from the songs' timed lyrics. Six party anthems without a famous dance
@@ -360,7 +365,7 @@ instead, `site/src/party/dj/`.)
   `?behind`; `?still=<beat>` stops it there, and `window.coachShow(id, beat)` is for photographing it.
 - **`/party/join`**, a phone: `src/client/join.ts` is its clockwork (the clock, the sensors, the beats,
   what's true now as one `PhoneView`), `src/client/phone/` what it looks like (`ui.tsx`, `bits.tsx`,
-  `phone.css`). Coming in: pick a 团子 (16 of them, `src/shared/looks.ts`; its colour is yours all
+  `phone.css`). Coming in: pick a 团子 (21 of them, `src/shared/looks.ts`; its colour is yours all
   evening, here and on the TV), a name if you like, one button; that tap also turns the motion sensor
   on. Between dances: your 团子 moves as your hand does, so you see the phone follows you; the songs are
   shelves of pictures (`assets/covers`, the coach in each song's clothes). The host taps one and a
@@ -405,7 +410,7 @@ instead, `site/src/party/dj/`.)
   else (`phone/best.ts`); the results say 新纪录 when they beat it, and one phone by itself counts them
   all at the top.
 - **The pictures** are the stage's own dancers, photographed: `node scripts/covers.cjs [ids…]` (software
-  3D in Chromium, half a minute) draws `assets/covers/<song>.webp` and the 16 players' portraits,
+  3D in Chromium, half a minute) draws `assets/covers/<song>.webp` and the 21 players' portraits,
   `assets/people/<look>.webp` (face), `-a` (waving), `-b` (cheering), from `art/covers.ts`. Add a song:
   give it its two lobby moves and its cover pose in `src/shared/signature.ts`, then draw its cover.
 - **Our own counter** (`src/client/track.ts`, grow-C1): the TV counts a dance started (`start`, later
@@ -480,7 +485,11 @@ party): in a desktop browser that plays YouTube, `scripts/beats/record.js` plays
 silently and records how loud it is, and `scripts/beats/fit.js` fits the beat grid to it and shows
 where the music starts, breaks and ends (how to run them: the top of each). A data centre's
 browser can't play YouTube, so it's done on a computer at home (the built-in browser of Steve's
-Claude app, for the twenty so far).
+Claude app, for the first twenty). When that computer is asleep, look for the very same film on Bilibili: its
+own page plays in a data centre's browser, and the same two scripts' way of listening works there (舞动青春
+and 放飞理想, 2026-12-31; check that both uploads are one film: the same length, the same picture at the
+same second, and how far apart their clocks are). A film where a voice counts: count 1 is where it says 一,
+not the loudest beat before it. The first of the three was a beat early all through for that.
 
 `scripts/motion-check.cjs` (the same Worker) dances the short test dance with the motion sensor:
 Ann's phone gets a pretend hand (a bump of acceleration on every beat she hears), Bob taps late,

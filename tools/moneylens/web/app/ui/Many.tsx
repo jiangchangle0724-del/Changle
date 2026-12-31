@@ -12,7 +12,7 @@ import { t, type Key } from "../i18n";
 import { accountColour } from "./Accounts";
 import { MaybeHeld } from "./MaybeHeld";
 import { heldName } from "./MerchantName";
-import { IconCheck, Note } from "./common";
+import { IconCheck, Note, sentences } from "./common";
 import { Chevron } from "./glyphs";
 import { spanText } from "./span";
 
@@ -68,11 +68,14 @@ export function Many({ items, reading, done, store, refused, look, settle, keep,
     </li>;
   };
   const check = <span class="many-check">{t("manyCheck")}</span>;
-  /** `asked`: whose it is stands over it, for all of the account's at once. */
-  const statement = (item: Of, asked: boolean) => {
+  /** Those of a new account's that go in with the first of them once it is looked at (kin.ts): one is to be looked at, not each. */
+  const following = (group: Group): ReadonlySet<number> => new Set(group.fresh ? group.items.filter((item) => item.at === "found" && !nothingNew(item) && lookOf(item) === "guessed").slice(1).map((item) => item.key) : []);
+  /** `asked`: whose it is stands over it, for all of the account's at once. `follows`: it waits for the one above. */
+  const statement = (item: Of, asked: boolean, follows: boolean) => {
     if (item.at === "saved") return row(item, spanText(item), null, <span class="many-in"><IconCheck />{item.added === 0 && item.filled > 0 ? t("manyFilled", { n: item.filled }) : t("manySaved", { n: item.added })}</span>);
     const { counts } = item.shown;
     if (nothingNew(item)) return row(item, spanText(daysOf(item)), null, <span class="many-none">{t("manyAllHeld")}</span>);
+    if (follows) return row(item, spanText(daysOf(item)), null, <span class="many-none">{t("manyFresh", { n: counts.fresh })}</span>);
     const looks = lookOf(item), why = asked && looks === "whose" ? null : looks, held = counts.exact > 0 && <span>{t("manyHeld", { n: counts.exact })}</span>;
     return why
       ? row(item, spanText(daysOf(item)), <><span class="many-why">{t(why === "unread" && item.read.from === "shots" ? "manyCut" : why === "mismatch" && item.statement.off ? "manySumsOff" : why === "whose" && "fresh" in item.target ? "manyWhoseHeld" : LOOKS[why], { n: why === "unread" ? item.statement.unread : counts.likely })}</span>{held}</>, check)
@@ -85,11 +88,12 @@ export function Many({ items, reading, done, store, refused, look, settle, keep,
       <section class="panel many" aria-labelledby="many-title" aria-busy={!!reading}>
         <div role="status"><h2 class="sub" id="many-title">{reading ? t("manyReading", { n: reading.n, of: reading.of }) : t("manyTitle", { n: items.length })}</h2></div>
         {done.statements > 0 && <Note tone="done">{t("manyDone", { n: done.statements, added: done.added })}</Note>}
-        {groups.map((group) => (
+        {groups.map((group) => ({ ...group, follow: following(group) })).map((group) => (
           <section class="many-account" key={group.key} aria-label={group.name}>
             <h3 class="many-name"><span class={`statement-card ${group.colour}`} aria-hidden="true" /><span>{heldName(group.name)}{group.fresh && <> <span class="many-new">{t("manyNewAccount")}</span></>}</span></h3>
             {group.asked && <MaybeHeld target={group.asked} say={(into) => settle(group.items, into)} />}
-            <ul class="many-list">{group.items.map((item) => statement(item, !!group.asked))}</ul>
+            {group.follow.size > 0 && !reading && <p class="hint many-follow">{t("manyFollow", { n: group.follow.size })}</p>}
+            <ul class="many-list">{group.items.map((item) => statement(item, !!group.asked, group.follow.has(item.key)))}</ul>
           </section>
         ))}
         {files.length > 0 && <ul class="many-list">
@@ -97,7 +101,7 @@ export function Many({ items, reading, done, store, refused, look, settle, keep,
             : item.at === "refused" && row(item, item.name || t("manyFile"), <span class="many-why is-refused">{t(refused[item.why])}</span>, null))}
         </ul>}
         {waiting > 0 && <div class="many-waits" aria-hidden="true">{Array.from({ length: Math.min(waiting, 4) }, (_, n) => <span key={n} class="skeleton many-wait" />)}</div>}
-        {!reading && (waits > 0 || (plain.length > 0 && open.length > 0)) && <p class="hint">{open.length > waits && plain.length > 0 && t("manyLead")}{open.length > waits && plain.length > 0 && waits > 0 && " "}{waits > 0 && t("manyAskLead")}</p>}
+        {!reading && (waits > 0 || (plain.length > 0 && open.length > 0)) && <p class="hint">{sentences(...(open.length > waits && plain.length > 0 ? [t("manyLead")] : []), ...(waits > 0 ? [t("manyAskLead")] : []))}</p>}
       </section>
       {/* (over a phone's bar while the list is longer than the screen) */}
       {!reading && (plain.length > 0

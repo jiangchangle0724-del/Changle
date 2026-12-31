@@ -10,6 +10,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.overview-beside { display: contents; }
 
 .chart-ring-shell { display: grid; place-items: center; min-width: 0; width: 100%; max-width: calc(var(--tap) * 6); justify-self: center; }
 .chart-ring-shell > .chart-ring, .chart-ring-shell > .chart-ring-total { grid-area: 1 / 1; }
@@ -111,20 +112,19 @@
   .overview-currency {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-auto-flow: dense;
     align-items: start;
   }
   .overview-currency > * {
     grid-column: 1 / -1;
   }
-  .overview-currency > :is(.overview-where, .overview-shares, .overview-shares + .hint, .overview-flow-panel) {
-    grid-column: 1;
+  .overview-currency > :is(.overview-where, .overview-beside, .overview-again) {
+    grid-column: auto;
   }
-  .overview-currency > :is(.overview-days, .overview-merchants, .overview-again) {
-    grid-column: 2;
+  .overview-beside {
+    display: grid;
+    gap: var(--space-4);
+    min-width: 0;
   }
-  .overview-currency > .overview-where { grid-row: span 2; }
-  .overview-currency > .overview-again { grid-row: span 3; }
   .overview-hero {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);

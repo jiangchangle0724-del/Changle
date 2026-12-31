@@ -15,6 +15,8 @@ const TIPTOE = 24;
 /** an empty stool is offered until this many people are here */
 export const STOOL_UNTIL = 8;
 
+/** How far round each row goes at most, from its middle (degrees): any further and its ends are off the sides of a phone. */
+const ROUND = [71.75, 55];
 /** How close together they sit (degrees) and how big they are, by how many there are; past nine, two rows. */
 function plan(n: number): { step: number; size: number; two?: boolean } {
   if (n <= 3) return { step: 31, size: 1.06 };
@@ -22,7 +24,8 @@ function plan(n: number): { step: number; size: number; two?: boolean } {
   if (n <= 7) return { step: 24, size: 0.92 };
   if (n <= 8) return { step: 20.5, size: 0.8 };
   if (n <= 9) return { step: 18, size: 0.72 };
-  return { step: n <= 12 ? 24 : 20.5, size: 0.74, two: true };
+  // (past fifteen both rows are full, and everyone moves up)
+  return { step: n <= 12 ? 24 : 20.5, size: n <= 16 ? 0.74 : n <= 18 ? 0.7 : 0.66, two: true };
 }
 
 function row(n: number, step: number, r: number, size: number, back = false, shift = 0): Place[] {
@@ -50,10 +53,11 @@ export function places(n: number): Place[] {
   if (n <= 0) return [];
   const { step, size, two } = plan(n);
   if (!two) return outward(row(n, step, 1.66, size));
-  const front = Math.ceil((n + 1) / 2);
+  const front = n <= 15 ? Math.ceil((n + 1) / 2) : Math.ceil(n / 2);
   const back = n - front;
+  const [near, far] = [Math.min(step, (2 * ROUND[0]) / (front - 1)), Math.min(step * 0.86, (2 * ROUND[1]) / (back - 1))];
   // the second row looks over the shoulders of the first
-  return [...outward(row(front, step, 1.6, size)), ...outward(row(back, step * 0.86, 2.2, size * 1.04, true, (front - back) % 2 ? 0 : 0.5))];
+  return [...outward(row(front, near, 1.6, size)), ...outward(row(back, far, 2.2, size * 1.04, true, (front - back) % 2 ? 0 : 0.5))];
 }
 
 /** Who sits where: the host first, then everyone in the order they sat down, then the empty stool. */

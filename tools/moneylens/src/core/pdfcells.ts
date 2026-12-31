@@ -17,8 +17,11 @@ const CELL_GAP = 0.7;
 /** The least a space is of the type's height: a quarter in the narrowest of the usual fonts, a hair less as it is measured. */
 const SPACE = 0.2;
 
+/** A Chinese character printed as the radical it is made of, which some files name instead ("⽀" for 支): those whose own name does not say so, each before its character. */
+const RADICALS = "⼾户⺒巳⺝月⺟母⺠民⺩王⺫目⺬示⺮竹⺶羊⻁虎⻄西⻅见⻆角⻉贝⻋车⻑長⻓长⻔门⻗雨⻘青⻙韦⻚页⻛风⻜飞⻝食⻢马⻣骨⻤鬼⻥鱼⻦鸟⻧卤⻨麦⻩黄⻪黾⻬齐⻮齿⻰龙⻱龜⻳龟";
+const asWritten = (radical: string): string => { const at = RADICALS.indexOf(radical); return at < 0 ? radical.normalize("NFKC") : RADICALS[at + 1]!; };
 /** Print has many dashes ("–$200.00", "Dec 1 — Dec 31") and letters set as one ("ﬁ"): read as the plain ones. */
-export const typed = (text: string): string => text.replace(/[\u2010-\u2015\u2212\ufe58\ufe63\uff0d]/g, "-").replace(/[\ufb00-\ufb06]/g, (joined) => joined.normalize("NFKC"));
+export const typed = (text: string): string => text.replace(/[\u2010-\u2015\u2212\ufe58\ufe63\uff0d]/g, "-").replace(/[\ufb00-\ufb06]/g, (joined) => joined.normalize("NFKC")).replace(/[\u2e80-\u2fdf]/g, asWritten);
 
 export function cellsOf(line: Pick<PdfLine, "runs">, gap = CELL_GAP): Cell[] {
   const cells: (Cell & { runs: PdfRun[] })[] = [];
@@ -125,16 +128,26 @@ export function balanceOf(money: Money, credit: boolean): number {
 export type Written = { raw: string; full: boolean; numbers: boolean };
 
 export const WORD = "[A-Za-z\\u00C0-\\u017F]{3,9}";
-export const DATE_FORMS: readonly { form: RegExp; full: boolean; numbers: boolean }[] = [
+const YEAR = "(?:19|20)\\d\\d", NTH = "(?:1er|\\d{1,2})", NO_LETTER = "(?![A-Za-z\\u00C0-\\u017F])";
+/** `apart`: two numbers with little between them, which can be anything's ("24 07", "7-11"): a line's second day only where its first is written so too. */
+export const DATE_FORMS: readonly { form: RegExp; full: boolean; numbers: boolean; apart?: true }[] = [
   // (two days in columns so narrow that they touch are two: "2026-11-032026-11-04")
   { form: /^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}(?:(?!\d)|(?=\d{4}[-/.]\d\d[-/.]\d\d(?!\d)))/, full: true, numbers: true },
   { form: /^\d{1,2}[-/.]\d{1,2}[-/.](?:\d{4}|\d{2})(?:(?!\d)|(?=\d\d[-/.]\d\d[-/.]\d{4}(?!\d)))/, full: true, numbers: true },
-  { form: new RegExp(`^${WORD}\\.? ?\\d{1,2},? \\d{4}(?!\\d)`), full: true, numbers: false },
-  { form: new RegExp(`^(?:1er|\\d{1,2})[ -]${WORD}\\.?,?[ -]\\d{4}(?!\\d)`), full: true, numbers: false },
-  { form: new RegExp(`^${WORD}\\.? ?\\d{1,2}(?![\\d/]|[.,]\\d)`), full: false, numbers: false },
-  { form: new RegExp(`^(?:1er|\\d{1,2})[ -]${WORD}\\.?(?![A-Za-z\\u00C0-\\u017F])`), full: false, numbers: false },
+  // ("20261205", "2026 12 05", "05 12 2026")
+  { form: new RegExp(`^${YEAR}(?:[01]\\d[0-3]\\d| [01]\\d [0-3]\\d)(?!\\d)`), full: true, numbers: true },
+  { form: new RegExp(`^\\d\\d \\d\\d ${YEAR}(?!\\d)`), full: true, numbers: true },
+  // ("Dec 5, 2026", "Dec-05-2026", "DEC 05/26"; "5 Dec 2026", "05DEC2026", "05-DEC-26", "05DEC26"; "2026 Dec 05")
+  { form: new RegExp(`^${WORD}\\.?[ -]?\\d{1,2}(?:(?:,? |-)\\d{4}|/\\d\\d)(?![\\d/])`), full: true, numbers: false },
+  { form: new RegExp(`^${NTH}[ -]?${WORD}\\.?(?:,?[ -]?\\d{4}|-?\\d\\d)(?!\\d)`), full: true, numbers: false },
+  { form: new RegExp(`^${YEAR}[ -]${WORD}\\.?[ -]\\d{1,2}(?!\\d)`), full: true, numbers: false },
+  { form: new RegExp(`^${WORD}\\.?[ -]?\\d{1,2}(?![\\d/]|[.,]\\d)`), full: false, numbers: false },
+  { form: new RegExp(`^${NTH}[ -]?${WORD}\\.?${NO_LETTER}`), full: false, numbers: false },
   { form: /^\d{1,2}\/\d{1,2}(?![\d/]|[.,]\d)/, full: false, numbers: true },
+  { form: /^(?:\d\d \d\d|\d{1,2}-\d{1,2})(?![\d/-]|[.,]\d)/, full: false, numbers: true, apart: true },
 ];
+/** The day of the week, which some print before the day. */
+const WEEKDAY = /^(?:mon|tue|wed|thu|fri|sat|sun)(?:s|nes|rs|ur)?(?:day)?[.,]{0,2} /i;
 
 /** Is this one real day, in some year and some order? (2000 has a 29th of February.) */
 export const isDate = (written: Written): boolean => {
@@ -144,15 +157,16 @@ export const isDate = (written: Written): boolean => {
   return parseDay(whole, "MDY") !== null || parseDay(whole, "DMY") !== null;
 };
 
-/** The dates a text starts with, at most `most` of them, and what follows them. */
-export function leadingDates(text: string, most: number): { dates: Written[]; rest: string } {
+/** The dates a text starts with, at most `most` of them, and what follows them. `after`: the date that stands before the text. */
+export function leadingDates(text: string, most: number, after?: Written): { dates: Written[]; rest: string } {
   const dates: Written[] = [];
   let rest = text;
   while (dates.length < most) {
     let found: Written | null = null;
-    for (const { form, full, numbers } of DATE_FORMS) {
-      const m = form.exec(rest);
-      if (!m) continue;
+    const said = rest.replace(WEEKDAY, ""), before = dates[dates.length - 1] ?? after;
+    for (const { form, full, numbers, apart } of DATE_FORMS) {
+      const m = form.exec(said);
+      if (!m || (apart && before && !(form.exec(before.raw)?.[0] === before.raw && before.raw.includes("-") === m[0].includes("-")))) continue;
       const written = { raw: m[0], full, numbers };
       if (!isDate(written)) continue;
       found = written;
@@ -161,7 +175,7 @@ export function leadingDates(text: string, most: number): { dates: Written[]; re
     if (!found) break;
     dates.push(found);
     // (a comma after the day is the day's: its year may stand on the next line)
-    rest = rest.slice(found.raw.length).replace(/^,(?=\s|$)/, "").trimStart();
+    rest = said.slice(found.raw.length).replace(/^,(?=\s|$)/, "").trimStart();
   }
   return { dates, rest };
 }
@@ -193,11 +207,14 @@ export function dayOf(written: Written, style: DateStyle, end: Day | undefined):
   if (!end) return null;
   const year = Number(end.slice(0, 4));
   for (const y of [year, year - 1]) {
-    const day = written.numbers ? parseDay(`${written.raw}/${y}`, style) : parseDay(`${written.raw} ${y}`, "MDY");
+    const day = dayIn(written, style, y);
     if (day && dayNumber(day) <= dayNumber(end) + AFTER_END) return day;
   }
   return null;
 }
+
+/** The day a date without its year is in this one. */
+export const dayIn = ({ raw, numbers }: Written, style: DateStyle, year: number): Day | null => (numbers ? parseDay(`${raw}/${year}`, style) : parseDay(`${raw} ${year}`, "MDY"));
 
 // ---------------------------------------------------------------------------------------------
 // The row of column names
@@ -217,7 +234,11 @@ export type Columns = {
   aside: { x: number; right: number; trade: boolean }[];
   /** Where a column of cheques' or other numbers starts, between the date and the wording: no part of it either. */
   coded?: number;
+  /** Whose table it is, where its two columns of money are called what only one has: what was bought and paid (a card's), or taken out and put in (a bank account's). */
+  whose?: "card" | "account";
 };
+/** What a card's two columns are called. "Payments" beside anything else can be money out. */
+const BOUGHT = /^(?:charges?|purchases?|achats?)\b/, PAID_IN = /^(?:your )?payments?\b|^paiements?\b/;
 
 export const numberRole = (text: string): NumberRole | null =>
   /withdraw|debit|deduct|retrait|sortie|(?:paid|funds|money) out|支出|借方/.test(text)
@@ -289,6 +310,12 @@ export function columnsOf(row: readonly Cell[], above: readonly Cell[]): Columns
   const pair = [0, 1].find((i) => cells.length > i + 3 && DAYS_PAIRED.test(`${plain(cells[i]!.text)} ${plain(cells[i + 1]!.text)}`));
   if (pair !== undefined) for (const i of [pair, pair + 1]) if (!/date/i.test(cells[i]!.text)) cells[i] = { ...cells[i]!, text: `${cells[i]!.text} date` };
   const columns: Columns = { dates: [], description: null, numbers: [], after: false, aside: [] }, { dates } = columns;
+  // (a card's two columns: what was bought, or its debits, and payments; an account's, where payments stand beside deposits, has them for money out)
+  const names = cells.map((cell) => plain(cell.text)), at = (is: (name: string) => boolean): number => names.findIndex(is);
+  const payments = at((name) => PAID_IN.test(name) && numberRole(name) !== "out"), bought = at((name) => BOUGHT.test(name)), out = bought >= 0 ? bought : at((name) => numberRole(name) === "out"), into = at((name) => numberRole(name) === "in" && !PAID_IN.test(name));
+  const two = into < 0 && out >= 0 && payments >= 0 ? [out, payments] : bought >= 0 && into >= 0 ? [bought, into] : out < 0 && into >= 0 && payments >= 0 ? [payments, into] : [];
+  if (two.length && two[0] !== payments) columns.whose = "card";
+  else if (names.some((name) => /withdraw|retrait|(?:paid|funds|money) out/.test(name))) columns.whose = "account";
   for (const cell of cells) {
     const text = plain(cell.text);
     if (text.length > 32) continue;
@@ -299,7 +326,7 @@ export function columnsOf(row: readonly Cell[], above: readonly Cell[]): Columns
     // (a column's name can be set over two lines, "Amounts deducted" over "from your account ($)": what its own line
     // doesn't say, the two together may; never for the date or the descriptions, whose line above can say anything)
     const named = /\bdate\b|日期|description|detail|particular|transaction|activity|libelle|operation|说明|摘要|交易/.test(text);
-    const role = numberRole(text) ?? (named || !over ? null : numberRole(`${over} ${text}`));
+    const role = cell === cells[two[0]!] ? "out" : cell === cells[two[1]!] ? "in" : numberRole(text) ?? (named || !over ? null : numberRole(`${over} ${text}`));
     if (/\bdate\b|日期/.test(text) && !role) columns.dates.push({ x: cell.x, posted: /post|inscri|report|入账|记账/.test(`${over} ${text}`) });
     else if (role) columns.numbers.push({ role, x: cell.x, right: cell.right });
     else if (columns.description === null && DESCRIBED.test(text)) columns.description = cell.x;

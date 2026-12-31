@@ -95,7 +95,7 @@ test("a bank's statement in a workbook is read as its CSV is, layout and all", (
   }
 });
 
-test("what is no workbook is said to be a zip, and an old .xls is not one", () => {
+test("what is no workbook is said to be a zip, and an old one with nothing in it is no statement", () => {
   const hints = { currency: "CAD", today: "2026-12-21" };
   assert.deepEqual(readFile(zipOf([{ name: "a.csv", from: "x", lock: { password: "123456" } }]), hints), { is: "refused", why: "archive" });
   assert.deepEqual(readFile(zipOf([{ name: "a.pdf", from: "%PDF" }]), hints), { is: "refused", why: "archive" });

@@ -5,7 +5,7 @@
 export const AWARDS_AI = {
   /** fewer than `least` that will do is none; no more than `most` at a time (as many as there are letters for people) */
   least: 5,
-  most: 15,
+  most: 20,
   /** letters on the sign, and in what is said about one person */
   zh: 16,
   en: 48,
@@ -14,6 +14,8 @@ export const AWARDS_AI = {
   people: 2,
   /** titles they have had already, sent along so that the next ones are others */
   had: 30,
+  /** how long it may take over them: a table of twenty is a page of writing (and the phone waits a little longer) */
+  ms: 15_000,
 };
 /** Where a Chinese title may break over two lines, when whoever wrote it has said so: nothing to see, and no width (party/superlatives/words.ts). */
 export const BREAK = "\u200b";

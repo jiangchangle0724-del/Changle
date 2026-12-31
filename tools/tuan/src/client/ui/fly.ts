@@ -4,17 +4,9 @@
 // What's added to the cart flies there: a small round copy of its picture (or an ink dot) leaves the
 // button that added it, rises a little and drops along an arc into the cart bar, or into 购物车 among the
 // app's places where there's no bar (home, T130), which gives a small bump. An item's picture opened grows from its row into its place in the details sheet.
-const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+import { ms, token } from "./common";
 
-/** A token of the page's own (a duration, an easing), read from the stylesheet. */
-const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-/** A duration token in ms (the built stylesheet writes 400ms as .4s). */
-const ms = (name: string) => {
-  const value = token(name);
-  const n = parseFloat(value);
-  if (!Number.isFinite(n)) return 300;
-  return value.endsWith("ms") ? n : n * 1000;
-};
+const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Where the cart is on this page: its bar, else 购物车 among the app's places (along the bottom, or in the header on a computer: the one that's drawn). */
 const cartHere = () => document.querySelector<HTMLElement>(".dock-cart") ?? [...document.querySelectorAll<HTMLElement>("[data-cart]")].find((el) => el.offsetParent !== null);

@@ -3,7 +3,7 @@ const GROUP = "changle.group";
 export function readGroup() {
   try {
     const n = Number(localStorage.getItem(GROUP));
-    return n >= 1 && n <= 15 ? n : 4;
+    return n >= 1 && n <= 20 ? n : 4;
   } catch {
     return 4;
   }

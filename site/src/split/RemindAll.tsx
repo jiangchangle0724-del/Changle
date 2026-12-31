@@ -20,13 +20,14 @@ import { Switch } from "../ui/Switch";
 import { useToast } from "../ui/Toast";
 import { bcDay, type Ledger } from "./core";
 import { money } from "./format";
+import { whenInLine } from "./history";
 import { dueNow } from "./interest";
 import { askText, nameFor } from "./lines";
 import { remindAll, writeDown } from "./mailbook";
 import { MailLine, MailLook, useMails } from "./Mails";
 import { leftOf, reminderOf, type Owing } from "./owing";
 import { copyText, keepInSight, Sentences, useKeyboardUp } from "./parts";
-import { mailOf, markReminded, remindedAt, signedBy } from "./remind";
+import { mailOf, mailsAgain, markReminded, remindedAt, signedBy } from "./remind";
 import { remindedWhen } from "./Reminder";
 import type { ReminderCame } from "./shape";
 import { makeViewLink } from "./ViewLink";
@@ -110,6 +111,8 @@ function RemindAllSheet({ ledger, all, me, lang, now, ledgerKey, mails: can, onS
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   /** what came of each, and at which address (another one typed since: nothing is known of that) */
   const [came, setCame] = useState<Record<string, { to: string; is: ReminderCame }>>({});
+  /** with no mails left: from when one can go again */
+  const [again, setAgain] = useState("");
   /** none of it went: nothing answered, or the server said no */
   const [none, setNone] = useState<Word | null>(null);
   const [busy, setBusy] = useState(false);
@@ -171,12 +174,14 @@ function RemindAllSheet({ ledger, all, me, lang, now, ledgerKey, mails: can, onS
       if (!isOpen.current) toast(say(lang, why), { tone: "warning" });
       return;
     }
-    const sent = to.filter((o) => got[o.who.id] === "sent");
+    const { came: is, more } = got;
+    const sent = to.filter((o) => is[o.who.id] === "sent");
     // (reminded today already, from another phone: that is as good as known here now)
-    for (const o of to) if (got[o.who.id] === "sent" || (got[o.who.id] === "again" && !today(ledger.id, o.who.id))) markReminded(ledger.id, o.who.id, Date.now());
+    for (const o of to) if (is[o.who.id] === "sent" || (is[o.who.id] === "again" && !today(ledger.id, o.who.id))) markReminded(ledger.id, o.who.id, Date.now());
     onSent();
     setPicked({});
-    setCame((was) => ({ ...was, ...Object.fromEntries(people.map((p) => [p.member, { to: p.to, is: got[p.member] ?? "mail" }])) }));
+    setAgain(whenInLine(mailsAgain(more, Date.now()), Date.now(), lang));
+    setCame((was) => ({ ...was, ...Object.fromEntries(people.map((p) => [p.member, { to: p.to, is: is[p.member] ?? "mail" }])) }));
     if (sent.length) haptic(12);
     if (sent.length === to.length) {
       onClose();
@@ -230,7 +235,7 @@ function RemindAllSheet({ ledger, all, me, lang, now, ledgerKey, mails: can, onS
     const { id, name } = o.who;
     const is = cameOf(o);
     const on = goes(o);
-    const said = is === "sent" ? say(lang, "remindSentTo", { to: came[id].to }) : is ? say(lang, NO[is], { who: name }) : today(ledger.id, id) ? remindedWhen(ledger.id, id, lang) : "";
+    const said = is === "sent" ? say(lang, "remindSentTo", { to: came[id].to }) : is ? say(lang, NO[is], { who: name, when: again }) : today(ledger.id, id) ? remindedWhen(ledger.id, id, lang) : "";
     return (
       <MailLine
         key={id}

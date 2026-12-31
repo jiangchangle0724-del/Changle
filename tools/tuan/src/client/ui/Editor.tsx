@@ -18,7 +18,7 @@ import { fetched } from "../again";
 import { cents, centsText } from "../cents";
 import { listWaits } from "../list";
 import { replaceAddress } from "../nav";
-import { pushStep } from "../step";
+import { pushStep, stays } from "../step";
 import { BASE } from "../../base";
 import { CODE_RE, DEALS_MAX, PERCENT_MAX, typedCode, USES_MAX, type CodeDeal, type Deal, type SpendDeal } from "../../engine/deals";
 import { lineAmount, MILLI, QTY_MAX } from "../../engine/money";
@@ -52,7 +52,7 @@ import { photoProblem, sendGood } from "./photos-my";
 import { useSoon } from "./soon";
 import { useLeaving } from "./Unsaved";
 import { IconEye } from "./icons-my";
-import { BackLink, useMerchant, onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
+import { BackLink, ShopName, useMerchant, onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
 import { OpenedWhat } from "./Opened";
 import { Step as StepRow } from "./Step";
 
@@ -1764,6 +1764,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       setStep(to);
       setSaid(null);
       scrollTo(0, 0);
+      stays();
       if (to > 1) pushStep({ ...history.state, wiz: true });
     };
     window.addEventListener("popstate", onBack);
@@ -2262,7 +2263,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
         <BackLink or={offerId && status !== "draft" ? `${BASE}/my/t/${offerId}` : `${BASE}/my/goods`} word="wbOrders" />
       </header>
       <section class="hero">
-        {shop && <p class="shop-name">{shop.name}</p>}
+        <ShopName slug={slug} name={shop?.name} none={!!trouble || !!noShop} />
         <h1>{store ? t("shopGoods") : t(fresh ? "editNew" : "editChange")}</h1>
       </section>
 

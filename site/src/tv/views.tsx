@@ -88,7 +88,8 @@ export function publicView(v: GameView): GameView {
       return { ...v, mine: null };
     case "king":
       // who holds which number stays on each phone until its holder steps up for an order
-      return { ...v, myToken: null, pulled: false, offer: null };
+      // (and nobody's secrets of the game he has borrowed for a turn)
+      return { ...v, myToken: null, pulled: false, offer: null, ...(v.play?.v ? { play: { ...v.play, v: publicView(v.play.v) as NonNullable<typeof v.play.v> } } : {}) };
     case "prompts":
       return { ...v, mine: null };
     case "postit": {
@@ -102,7 +103,7 @@ export function publicView(v: GameView): GameView {
       return { ...v, hand: [], legal: [], mySeat: null };
     case "draw":
       // the word only at the round's end (the drawer's own phone has it before)
-      return { ...v, word: v.phase === "result" ? v.word : null };
+      return { ...v, word: v.phase === "result" ? v.word : null, pass: v.pass ? { ...v.pass, task: null } : v.pass };
     case "truth":
       // the card is everybody's (Steve, 2026-12-25); a whisper only once the coin has opened it
       return { ...v, prompt: v.kind === "secret" && v.coin !== "open" ? null : v.prompt };

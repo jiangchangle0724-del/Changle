@@ -3180,6 +3180,11 @@ sheet into the CSV text any other file is, `src/core/walletfile.ts` reads the tw
 go with the message that carried it. It is in no record, no storage and no request. A browser is told not to keep it
 (`autocomplete="off"`), and it opens nothing of MoneyLens's: it is the one the app made for that one file.
 
+**A PDF's password** (31 December 2026) is asked for on the same page. It goes with the file to PDF.js's worker, which
+opens the file with it: PDF.js has the PDF's own ciphers, and none was written here. Of several statements chosen
+together, what opened one is tried on the next, so it stays in the page's memory for as long as the import screen is
+there; it is in no record, no storage and no request.
+
 **Cryptography that is not the vault's.** `src/core/zippass.ts` has the old zip cipher, SHA-1, PBKDF2 and AES written
 out, because the browser's own cannot open these files (no ZipCrypto; AES counted from the other end) and answers later,
 where the readers answer at once. It only ever opens a file the person already has. The vault's own is

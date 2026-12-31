@@ -18,7 +18,7 @@ import { fullName, weighed, type How } from "../../engine/types";
 import { isAway } from "../../engine/away";
 import { shutLast, signedIn, signInAt, signInFirst } from "../../../../../site/src/lib/door";
 import { address, flip, go, replaceAddress } from "../nav";
-import { pushStep } from "../step";
+import { placed, pushStep, stays } from "../step";
 import { turnOf } from "../turn";
 import { ApiFail, booted, type Cart, mergeCart, most, settle, takePreview, claimedCoupons, getGood, getOffer, getOrder, getOrderHere, handOver, keepFrom, linesHere, newKey, photoUrl, rememberOrder, removeOrdered, saveCart, savedCart, tailOf } from "../api";
 import { amountOf, leftText, said, soldWords, t, whenText } from "../i18n";
@@ -180,11 +180,16 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
   useEffect(() => {
     if (page && !goodId) track({ kind: "view", page: "buy", shop: page.shop.slug, offer: offerId });
   }, [!!page]);
+  // (how far down the goods were as it came over them: back from it, for one more thing, they're there still)
+  const goodsAt = useRef(0);
   const setCheckout = (on: boolean, drawn = false) => {
     const turn = turnOf("goods", "checkout", { back: !on, uaDidIt: drawn, reduced: matchMedia("(prefers-reduced-motion: reduce)").matches });
+    if (on) goodsAt.current = scrollY;
     flip(turn, async () => {
       setScreen(on ? "checkout" : "goods");
       await Promise.resolve();
+      placed();
+      if (!on) scrollTo({ top: goodsAt.current, behavior: "instant" });
     });
   };
   const leaveCheckout = () => (together ? together.leave() : alone ? history.back() : setCheckout(false));
@@ -326,6 +331,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
     let byBack = false;
     const back = (event: PopStateEvent) => {
       byBack = true;
+      stays();
       setCheckout(false, event.hasUAVisualTransition === true);
     };
     window.addEventListener("popstate", back);
@@ -587,6 +593,7 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
       // Reuse the sheet's history entry and its usual dismissal animation. No intervening goods page.
       history.replaceState({ ...history.state, sheet: false, checkout: true }, "");
       setCart(next);
+      goodsAt.current = scrollY;
       setScreen("repeat");
       const scrim = button.closest<HTMLElement>(".scrim");
       if (scrim) scrim.click();

@@ -7,9 +7,11 @@ import type { Ink } from "../Replay";
 import { drawSound } from "../sound";
 import { beatsOf } from "./rules";
 
+/** `ms`: all of it in so long, whatever there is of it; `hush`: without its notes; `bare`: the tube round the board is somebody else's to burn (a clock) */
+export type LightHow = { ms?: number; hush?: boolean; bare?: boolean };
 export type LightHandle = {
   /** the lines light up one after another, as they were drawn; `onLine`: so many of them have begun */
-  play: (lines: readonly Ink[], onLine: (n: number) => void, onEnd: () => void) => void;
+  play: (lines: readonly Ink[], onLine: (n: number) => void, onEnd: () => void, how?: LightHow) => void;
   stop: () => void;
   /** all of them at once */
   show: (lines: readonly Ink[]) => void;
@@ -53,9 +55,12 @@ export const Light = forwardRef<LightHandle, { neon: Neon | null; gel: string }>
       live.current.neon?.set(lines, true);
       paint(lines);
     };
-    const play: LightHandle["play"] = (lines, onLine, onEnd) => {
+    const play: LightHandle["play"] = (lines, onLine, onEnd, { ms, hush, bare } = {}) => {
       show([]);
-      const beats = beatsOf(lines);
+      if (!lines.length) return onEnd();
+      const own = beatsOf(lines);
+      const pace = ms ? ms / own[own.length - 1].to : 1;
+      const beats = own.map((b) => ({ from: b.from * pace, to: b.to * pace }));
       const whole = beats[beats.length - 1].to;
       const still = reduced();
       let t = 0;
@@ -75,7 +80,8 @@ export const Light = forwardRef<LightHandle, { neon: Neon | null; gel: string }>
             n?.begin(c, w, p[0], p[1]);
             fed = 2;
             onLine(k + 1);
-            if (c === INK_ERASER) drawSound.off();
+            if (hush) void 0;
+            else if (c === INK_ERASER) drawSound.off();
             else drawSound.pen(c, p[1], true);
           }
           const f = still ? 1 : Math.min(1, (t - beats[k].from) / (beats[k].to - beats[k].from));
@@ -83,14 +89,15 @@ export const Light = forwardRef<LightHandle, { neon: Neon | null; gel: string }>
           if (to > fed) {
             n?.extend(p.slice(fed, to));
             fed = to;
-            if (c !== INK_ERASER) drawSound.pen(c, p[to - 1]);
+            if (c !== INK_ERASER && !hush) drawSound.pen(c, p[to - 1]);
           }
           if (f < 1) break;
           n?.finish();
           k++;
           fed = 0;
         }
-        if (n) {
+        if (n && bare) n.wake(120);
+        else if (n) {
           const left = Math.max(0, 1 - t / whole);
           Object.assign(n.look, { fuse: left, frameColor: live.current.gel, frame: 0.3, tip: still || !left ? 0 : 1.5 + 0.35 * Math.sin(now * 0.05) });
           const end = !still && left && now - sparked > 80 ? n.end() : null;

@@ -35,7 +35,8 @@ type Finding =
   | { kind: "new"; merchant: string; amount: number }
   | { kind: "stopped"; merchant: string; amount: number; due: Day }
   | { kind: "bill"; merchant: string; amount: number; due: Day; account: string; asOf: Day; balance: number; available: number }
-  | { kind: "forecast"; amount: number; last: number | null; budget: number | null }
+  /** `spent`: what is spent of it by now. */
+  | { kind: "forecast"; amount: number; spent: number; last: number | null; budget: number | null }
   | { kind: "unusual"; category: string; merchant: string; amount: number; usual: number }
   | { kind: "copies"; twice: number; nearTwice: number }
   | { kind: "weekly"; amount: number; category: string | null; average: number; change: number };
@@ -315,7 +316,7 @@ function findAll(store: Store, today: Day): Insight[] {
       const amount = total([now.spending, Math.round(variable * daysLeft / day), upcoming]);
       const last = summarize(entries, kindOf, { from: addMonths(first, -1), to: addDays(first, -1) })[currency]?.spending ?? null;
       const budget = total(budgets.filter((b) => b.currency === currency).map((b) => b.amount)) || null;
-      if (amount > 0) put({ kind: "forecast", amount, last, budget }, budget && amount > budget ? "notice" : "info",
+      if (amount > 0) put({ kind: "forecast", amount, spent: now.spending, last, budget }, budget && amount > budget ? "notice" : "info",
         amount, now.spending <= 0 && largestDue ? largestDue.pick : pick);
     }
   }
@@ -332,7 +333,8 @@ export function visibleInsights(store: Store, items: Insight[]) {
   const notices = store.list("notice");
   const hidden = new Set(notices.map((n) => n.dismissed));
   const muted = kinds.filter((kind) => notices.some((n) => n.muted === kind));
-  return { visible: items.filter((i) => !hidden.has(i.id) && !muted.includes(i.kind)), muted };
+  // (with nothing more to come, as on a month's last day, where it is heading is what the page says it has spent)
+  return { visible: items.filter((i) => !hidden.has(i.id) && !muted.includes(i.kind) && !(i.kind === "forecast" && i.amount === i.spent)), muted };
 }
 
 export function dismissInsight(store: Store, item: Insight, scope: "month" | "kind"): boolean {

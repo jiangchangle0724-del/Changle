@@ -24,7 +24,7 @@ import { repeatsName } from "../../../src/core/tidyname";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
-import { amountText, moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { amountText, moneyText, Note, sentences, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { CategoryPick } from "./CategoryPick";
 import { Chevron, Sign, SIGN, Swatch } from "./glyphs";
 import { accountColour, CardHead, standsUnder, type Lifted } from "./Accounts";
@@ -48,7 +48,7 @@ const totalText = (sums: Map<string, number>) => [...sums].map(([currency, value
 /** A page's last few lines come with it: never a button to show a handful more. */
 const SPILL = 20;
 
-const SOURCE: Record<Classified["source"], Key> = { user: "sourceUser", pair: "sourcePair", rule: "sourceRule", alias: "sourceAlias", card: "sourceCard", funds: "sourceFunds", kind: "sourceKind", dictionary: "sourceDictionary", ai: "sourceAi", none: "sourceNone" };
+const SOURCE: Record<Classified["source"], Key> = { user: "sourceUser", pair: "sourcePair", rule: "sourceRule", alias: "sourceAlias", card: "sourceCard", funds: "sourceFunds", move: "sourceKind", kind: "sourceKind", dictionary: "sourceDictionary", ai: "sourceAi", none: "sourceNone" };
 
 /** What the person can take back: the last category chosen, or the last rule made. */
 type Undo = { kind: "unpaired"; id: string; other: string } | { kind: "choice"; id: string; was: string | null; now: string | null } | { kind: "rule"; rule: Rule; changed: number }
@@ -747,8 +747,7 @@ function Line({ row, part, balance, merchantLines, all, open, toggle, categoryTe
           {/* what it is filed under comes first: that is what a line is mostly opened for */}
           {!txn.splits?.length && <CategoryPick legend={t("ledgerCategory")} usual={txn.amount < 0 ? usual.out : usual.in} groups={offeredFor(store, txn.amount)} current={current} pick={pick} />}
           <div class="line-why">
-            <p class="hint">{txn.splits?.length ? t("whySplit") : txn.pair !== undefined && classified.source === "user" ? t("whyUserPair") : why(classified, store)}
-              {txn.importId === undefined && <> {t("whyEntered")}</>}</p>
+            <p class="hint">{sentences(txn.splits?.length ? t("whySplit") : txn.pair !== undefined && classified.source === "user" ? t("whyUserPair") : why(classified, store), ...(txn.importId === undefined ? [t("whyEntered")] : []))}</p>
             {!txn.splits?.length && classified.source === "user" && <button type="button" class="more-link" onClick={() => pick(null)}>{t("ledgerBackToRules")}</button>}
           </div>
           {!txn.splits?.length && words !== null && current !== null && !offer && (
@@ -954,6 +953,8 @@ function why(classified: Classified, store: Store): string {
       return t("whyCard");
     case "funds":
       return t("whyFunds", { app: t(classified.by === "wechat" ? "wechat" : "alipay") });
+    case "move":
+      return t("whyMove", { words: classified.by ?? "" });
     case "kind":
       return t("whyKind", { words: classified.by ?? "" });
     case "alias":

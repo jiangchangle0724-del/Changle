@@ -2,11 +2,13 @@
 // can't be shown (Trouble), the way back from it, and how a group buy stands. The merchant's home is
 // Desk.tsx and its places: Today.tsx, MyOrders.tsx, MyGoods.tsx, MyShopTab.tsx, SiteTab.tsx.
 import { useCallback, useEffect, useState } from "preact/hooks";
-import type { MyOffer } from "../../api";
+import type { MyHome, MyOffer } from "../../api";
 import { BASE } from "../../base";
 import { weighed, type Unit } from "../../engine/types";
 import { ApiFail, session } from "../api";
 import { said, t, whenText, type Key } from "../i18n";
+import { cameMy } from "../came-my";
+import { kept } from "../kept";
 import { ApplyAsk } from "./Apply";
 import { IconBack, qtyText, useKept, useLang } from "./common";
 export { onReturn } from "../back";
@@ -37,6 +39,13 @@ export function useMerchant<T>(path: string | null, read: () => Promise<T>) {
     if (signedIn) return reload();
   }, [signedIn, reload]);
   return { page: trouble ? null : data, setPage: setData, trouble, load, loading, error };
+}
+
+/** The shop's name over a page's title. Till the page has it, what 商家后台 read last says it (`slug`); not known there either, its line is left
+ *  for it, or the title would move down as it comes. `none`: there's no page to wait for. */
+export function ShopName({ slug, name, none = false }: { slug: string | null; name: string | undefined; none?: boolean }) {
+  const known = name ?? kept<MyHome>("/my")?.shops.find((one) => one.slug === slug)?.name;
+  return known || !none ? <p class="shop-name" data-coming={known ? undefined : ""}>{known ?? "\u00a0"}</p> : null;
 }
 
 /** What a merchant's page says in place of its content. `home`: it's the merchant's home, where a shop is asked for. */
@@ -99,6 +108,9 @@ export function BackLink({ or, word }: { or: string; word?: Key }) {
     </a>
   );
 }
+
+// (a page whose script is still to come has its way back already: my.tsx)
+cameMy("My", { BackLink });
 
 /** What's in an order, in a line: 土鸡蛋 ×2、豆浆 */
 export const goodsSaid = (lines: readonly { name: string; unit: Unit; qty: number }[]): string => lines.map(({ name, unit, qty }) => (!weighed(unit) && qty === 1000 ? said(name) : `${said(name)} ×${qtyText(unit, qty)}`)).join(t("homeAnd"));

@@ -115,6 +115,7 @@ export function buyerOrder(order: Order): BuyerOrder {
     fee: order.fee,
     final: order.final,
     refunded: order.refunded,
+    ...(order.had && { had: order.had.cents }),
     off: order.off,
     deals: order.deals,
     createdAt: order.createdAt,

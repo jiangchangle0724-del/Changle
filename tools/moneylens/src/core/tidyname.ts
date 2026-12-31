@@ -14,21 +14,21 @@ const PLACES = [...PROVINCES, "CA", "CAN", "CANADA", ...CITIES].sort((a, b) => b
 const PLACE = new RegExp(`^(.+?)\\s+(?:(?:${CITIES.join("|")})(?:${PROVINCES.join("|")})?|(?:${PROVINCES.join("|")})(?:CAN?)?|CA|CAN|CANADA)$`, "i");
 const COUNTRY = new RegExp(` (${PROVINCES.join("|")})CAN?$`);
 const KEPT = new Set("BC CA US USA TD RBC BMO CIBC HSBC IGA KFC ATM PC TV UBC SFU BCAA ICBC CRA GST HST PST YVR IKEA".split(" "));
-const SMALL = new Set(["OF", "THE", "AND", "DE", "LA"]);
+const SMALL = new Set(["OF", "THE", "AND", "DE", "LA"]), HAN = /\p{Script=Han}/u;
 const edges = (name: string): string => name.replace(/^[-*,/.\s]+|[-*,/.\s]+$/g, "");
 
 function titleWord(word: string, index: number): string {
   if (word.includes("&") || KEPT.has(word)) return word;
   // (letters run together with Chinese: a few are the shop's own way of writing itself, 「KTV」 or 「A 店」; more are a name)
-  if (/\p{Script=Han}/u.test(word)) return word.replace(/[A-Z]{5,}/g, (name) => name[0] + name.slice(1).toLowerCase());
+  if (HAN.test(word)) return word.replace(/[A-Z]{5,}/g, (name) => name[0] + name.slice(1).toLowerCase());
   if (index > 0 && SMALL.has(word)) return word.toLowerCase();
   const lower = word.toLowerCase();
-  // A domain keeps just its first letter capital; apostrophes and hyphens have their own casing.
+  // A domain keeps just its first letter capital; apostrophes, hyphens and slashes have their own casing ("C/C").
   if (word.includes(".")) return lower.replace(/\p{L}/u, (letter) => letter.toUpperCase());
-  return lower.split("-").map((part) => part
+  return lower.split(/([-/])/).map((part) => part
     .replace(/^[^\p{L}\p{N}]*\p{L}/u, (letter) => letter.toUpperCase())
     .replace(/^(\p{L}')\p{L}/u, (start) => start.slice(0, -1) + start.slice(-1).toUpperCase())
-    .replace(/^Mc\p{L}/u, (start) => "Mc" + start.slice(2).toUpperCase())).join("-");
+    .replace(/^Mc\p{L}/u, (start) => "Mc" + start.slice(2).toUpperCase())).join("");
 }
 
 /** Does the bank just repeat the displayed name? Keep references, payment prefixes and unknown tails visible. */
@@ -50,7 +50,9 @@ export function tidyName(wording: string): string {
   let name = original.replace(PREFIX, "")
     .replace(/#\s*\d+\b/g, " ")
     .replace(/\b(?:STORE|NO\.?)\s+\d+\b/gi, " ")
-    .replace(/[\p{L}\p{N}]+/gu, (word) => word.length >= 4 && /\p{N}/u.test(word) ? " " : word)
+    // (a number with Chinese around it says something, 「第3分店」, and so does a card's as Alipay and WeChat write it, 「模型银行(4417)」)
+    .replace(/[\p{L}\p{N}]+/gu, (word, at: number, all: string) => HAN.test(word) || (HAN.test(all) && /^[(（]\d{4}[)）]/.test(all.slice(at - 1))) ? word.replace(/\d{6,}/, " ") : word.length >= 4 && /\p{N}/u.test(word) ? " " : word)
+    .replace(/[(（]\s*[)）]/g, " ")
     .replace(/\s+/g, " ").trim();
   // Longest places first, so North Vancouver loses both words; leave a name made only of a place.
   for (;;) {

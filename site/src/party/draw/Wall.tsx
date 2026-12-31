@@ -58,10 +58,11 @@ function spot(el: HTMLElement): [number, number] {
  * The brick wall behind the whole screen, with the board `at` (a square on the page) as the part you
  * draw on. `onNeon` gets the light board to draw with, or null where the board is drawn flat.
  * `inside`: the wall fills that element instead (the big screen's stage), its bricks as big as a wall
- * across the room needs them. `quiet`: nobody is about to draw, so the street the lap ends in may be made
+ * across the room needs them (`bricks`: as big as these, for a phone's own screen laid over another: 真心话大冒险
+ * borrows the wall for a dare, games/guest/DrawBit.tsx). `quiet`: nobody is about to draw, so the street the lap ends in may be made
  * meanwhile (neon/ahead.ts).
  */
-export function Wall({ at, onNeon, inside, quiet }: { at: RefObject<HTMLElement | null>; onNeon: (n: Neon | null) => void; inside?: RefObject<HTMLElement | null>; quiet: boolean }) {
+export function Wall({ at, onNeon, inside, bricks = STAGE_BRICKS, quiet }: { at: RefObject<HTMLElement | null>; onNeon: (n: Neon | null) => void; inside?: RefObject<HTMLElement | null>; bricks?: number; quiet: boolean }) {
   const calm = useRef(quiet);
   calm.current = quiet;
   useLayoutEffect(() => {
@@ -91,7 +92,7 @@ export function Wall({ at, onNeon, inside, quiet }: { at: RefObject<HTMLElement 
       // (the big screen's stage is laid out at one size and shown at another, on its side on a phone that
       // only watches: `k` screen pixels to one of its own)
       const k = inside ? Math.sqrt((c.width * c.height) / (canvas.offsetWidth * canvas.offsetHeight)) : 1;
-      if (inside) neon.resize(canvas.offsetWidth * k, canvas.offsetHeight * k, undefined, STAGE_BRICKS * k);
+      if (inside) neon.resize(canvas.offsetWidth * k, canvas.offsetHeight * k, undefined, bricks * k);
       else neon.resize(c.width, c.height);
       // (the board goes and comes back with the lap's end: watch the one that is there)
       if (at.current !== watched) {

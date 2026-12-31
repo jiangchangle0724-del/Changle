@@ -9,7 +9,7 @@ import "../i18n-make";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { CustomsPage, ShopCustom, ShopCustomPage } from "../../api";
 import { BASE } from "../../base";
-import { CUSTOM_AHEAD_MAX, CUSTOM_PRICE_MAX, customFrom, customOver, customOwed, daysTo, deskPart, moveCustom, QUOTE_DAYS, QUOTE_LEAST, quoteOver, sampleCustoms, type CustomDay, type CustomMove, type CustomNote, type CustomPlan, type SampleWords } from "../../engine/custom";
+import { CUSTOM_AHEAD_MAX, CUSTOM_PRICE_MAX, customBack, customFrom, customGot, customOver, customOwed, daysTo, deskPart, moveCustom, QUOTE_DAYS, QUOTE_LEAST, quoteOver, sampleCustoms, type CustomDay, type CustomMove, type CustomNote, type CustomPlan, type SampleWords } from "../../engine/custom";
 import type { CustomerNote } from "../../engine/customers";
 import { can } from "../../engine/helpers";
 import { plainDollars } from "../../engine/money";
@@ -197,7 +197,9 @@ function List({ slug, page, within, busy, newest, onMove, onWrite }: { slug: str
   const answer = part("answer").sort((a, b) => a.createdAt - b.createdAt);
   const make = part("make").sort((a, b) => a.day.localeCompare(b.day) || a.createdAt - b.createdAt);
   const wait = part("wait").sort((a, b) => a.day.localeCompare(b.day));
-  const over = part("over").sort((a, b) => b.updatedAt - a.updatedAt);
+  // (called off with money of theirs still here, T205: not over yet)
+  const back = part("over").filter((one) => customBack(one) > 0).sort((a, b) => a.updatedAt - b.updatedAt);
+  const over = part("over").filter((one) => !back.includes(one)).sort((a, b) => b.updatedAt - a.updatedAt);
   const today = vancouverDay(now);
   const days = [...new Set(make.map((one) => (one.day < today ? "" : one.day)))];
   const card = (one: ShopCustom, dated = false) => <Card key={one.code} slug={slug} one={one} now={now} dated={dated} came={one.fresh || one.code === newest} busy={busy !== null} onMove={(what) => void onMove(one, what)} />;
@@ -238,6 +240,14 @@ function List({ slug, page, within, busy, newest, onMove, onWrite }: { slug: str
           </section>
         );
       })}
+      {back.length > 0 && (
+        <section class="wb-group">
+          <h2 class="wb-part-title">
+            {t("wbPartOwes")} <span class="wb-part-n">{back.length}</span>
+          </h2>
+          <ul>{back.map((one) => card(one))}</ul>
+        </section>
+      )}
       {wait.length > 0 && (
         <section class="wb-group">
           <h2 class="wb-part-title">
@@ -246,7 +256,7 @@ function List({ slug, page, within, busy, newest, onMove, onWrite }: { slug: str
           <ul>{wait.map((one) => card(one))}</ul>
         </section>
       )}
-      {!answer.length && !make.length && !wait.length && (
+      {!answer.length && !make.length && !wait.length && !back.length && (
         <div class="wb-done">
           {over.length > 0 ? (
             <>
@@ -320,8 +330,9 @@ function Card({ slug, one, now, dated, came, busy, onMove }: { slug: string; one
               {!dated && <span class="chip">{dayName(one.day, now)}</span>}
               {one.fresh && one.status !== "new" && <span class="chip chip-new">{t("csFresh")}</span>}
               {(one.status === "agreed" || one.status === "making" || one.status === "ready") && one.quote && (
-                <span class={owed === 0 ? "chip chip-good" : "chip"}>{owed === 0 ? t("statPaid") : one.depositAt !== null ? t("csOwed", { m: plainDollars(owed) }) : t("wbUnpaid")}</span>
+                <span class={owed === 0 ? "chip chip-good" : "chip"}>{owed === 0 ? t("statPaid") : customGot(one) > 0 ? t("csOwed", { m: plainDollars(owed) }) : t("wbUnpaid")}</span>
               )}
+              {customBack(one) > 0 && <span class="chip chip-bad">{t("soOwesChip", { m: plainDollars(customBack(one)) })}</span>}
               {customOver(one.status) && <span class={one.status === "done" ? "chip chip-good" : "chip chip-bad"}>{t(STATUS_WORDS[one.status])}</span>}
               {one.status === "quoted" && one.unseen && <span class="chip">{t("csUnseen")}</span>}
             </span>
@@ -506,6 +517,7 @@ function One({ slug, page, sample, busy, asking, onAsk, onMove, onNote, onAbout,
   const over = customOver(status);
   const going = status === "agreed" || status === "making" || status === "ready";
   const owed = customOwed(one);
+  const [got, back] = [customGot(one), customBack(one)];
   const link = `${location.origin}${BASE}/c/${one.code}`;
   const tell = status === "quoted" && quote ? t("csSayQuoted", { shop: shop.name, what: one.what, m: money(quote.price), link }) : status === "ready" ? t("csSayReady", { shop: shop.name, what: one.what, link }) : "";
   // (a number only those who may see customers see whole)
@@ -573,7 +585,16 @@ function One({ slug, page, sample, busy, asking, onAsk, onMove, onNote, onAbout,
             )}
             <Tick on={one.paidAt !== null} disabled={busy} label={t("csPaidIn", { m: money(quote.price) })} onChange={(on) => void onMove({ do: "paid", on })} />
           </div>
-          {owed > 0 && <p class="hint">{t("csOwed", { m: money(owed) })}</p>}
+          {back > 0 ? <Back key={status} said={t("csTooMuch", { m: money(got), d: money(back) })} busy={busy} onMove={onMove} /> : owed > 0 && <p class="hint">{[got > 0 && one.got != null && t("csHad", { m: money(got) }), t("csOwed", { m: money(owed) })].filter(Boolean).join(" · ")}</p>}
+        </section>
+      )}
+      {/* (priced again after something was paid for it; or called off with that still here: T205) */}
+      {!going && got > 0 && status !== "done" && (
+        <section class="panel" aria-labelledby="made-money">
+          <h2 class="panel-title" id="made-money">
+            {t("csMoney")}
+          </h2>
+          {back > 0 ? <Back key={status} said={t("csGive", { m: money(back) })} keep busy={busy} onMove={onMove} /> : <p class="hint">{t(one.backAt ? "csGave" : "csHad", { m: money(got) })}</p>}
         </section>
       )}
 
@@ -694,6 +715,25 @@ function One({ slug, page, sample, busy, asking, onAsk, onMove, onNote, onAbout,
       {asking === "decline" && <WhySheet title="csDeclineTitle" body="csDeclineBody" go="csDecline" busy={busy} picks={["csWhyFull", "csWhyHard", "csWhyRest"]} onClose={() => onAsk(null)} onSend={(words) => void onMove({ do: "decline", words })} />}
       {asking === "cancel" && <WhySheet title="csCancelTitle" body="csCancelBody" go="csCancel" busy={busy} picks={[]} onClose={() => onAsk(null)} onSend={(words) => void onMove({ do: "cancel", words })} />}
     </>
+  );
+}
+
+/** What's to go back to them, till it has: each asked twice, since they're told. `keep`: it may be the shop's to keep, where the two of them said so. */
+function Back({ said, keep = false, busy, onMove }: { said: string; keep?: boolean; busy: boolean; onMove: (what: CustomMove) => void }) {
+  const [sure, setSure] = useState<"gaveback" | "keep" | null>(null);
+  const ask = (what: "gaveback" | "keep", word: Key, again: Key) => (
+    <button type="button" class="link-btn" disabled={busy} data-sure={sure === what ? "" : undefined} onClick={() => (sure === what ? onMove({ do: what }) : setSure(what))}>
+      {t(sure === what ? again : word)}
+    </button>
+  );
+  return (
+    <div class="wb-claimed wb-owes">
+      <span>{said}</span>
+      <span class="back-acts">
+        {ask("gaveback", "csGaveBack", "csGaveSure")}
+        {keep && ask("keep", "csKeep", "csKeepSure")}
+      </span>
+    </div>
   );
 }
 

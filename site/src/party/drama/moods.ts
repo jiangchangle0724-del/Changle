@@ -22,7 +22,7 @@ const READ_FACE: Record<DramaReadKind, Mood> = { cry: "sad", deadpan: "calm", br
 /** (read with a straight face: nothing moves it) */
 const STRAIGHT: DramaReadKind[] = ["deadpan", "anchor"];
 /** ...and for a moment, at what they've just said: its sound says what that was (data/dramaReadStaging.ts). */
-const HEARD_FACE: Record<string, Mood> = Object.fromEntries(
+export const HEARD_FACE: Record<string, Mood> = Object.fromEntries(
   (
     [
       ["cry", "sob sniff whine"],

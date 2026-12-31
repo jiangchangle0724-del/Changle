@@ -245,7 +245,8 @@ export function gate(sql: SqlStorage, env: AiEnv, account: string | undefined, d
 /** One forced-tool call to Haiku. The player pays a use only when `read` accepts the answer (never with `free`: the site's own errands, worker/wishes.ts). */
 export async function ask<T>(
   sql: SqlStorage, g: ReturnType<typeof gate>, master: boolean, now: number,
-  call: { system: string; tool: { name: string }; maxTokens: number; content: string },
+  /** `ms`: how long it may take, if not 8 s (its turn is held for 15) */
+  call: { system: string; tool: { name: string }; maxTokens: number; content: string; ms?: number },
   read: (answer: Answer) => T | null,
   tell = false,
   free = false,
@@ -253,7 +254,7 @@ export async function ask<T>(
   const { uid, key, month, capUsd, microUsd, day } = g;
   if (!reserve(sql, uid, microUsd, capUsd, now, HOLD, 15_000)) return { off: "error" };
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 8000);
+  const timer = setTimeout(() => controller.abort(), call.ms ?? 8000);
   try {
     const response = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
@@ -331,7 +332,7 @@ export async function aiCards(
 
   const { family, players, theme = "" } = body;
   if (typeof family !== "boolean" || typeof body.heat !== "number" || ![1, 2, 3].includes(body.heat) ||
-      typeof players !== "number" || !Number.isInteger(players) || players < 2 || players > 15 ||
+      typeof players !== "number" || !Number.isInteger(players) || players < 2 || players > 20 ||
       typeof theme !== "string" || Array.from(theme).length > 40) return bad(400, "bad");
   const heat = family ? 1 : body.heat;
 

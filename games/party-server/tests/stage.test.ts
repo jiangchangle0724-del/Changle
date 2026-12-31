@@ -136,7 +136,7 @@ describe("players", () => {
 
   it("each has a place in the picture beside the coach, whatever the screen", () => {
     for (const wide of [1.9, 2.4, 2.74, 3.3])
-      for (let n = 1; n <= 15; n++) {
+      for (let n = 1; n <= 20; n++) {
         const w = wings(Array.from({ length: n }, (_, k) => (k % 2 ? -1 : 1)), wide);
         assert.ok(w.every((s) => Math.abs(s.x) > 0.8 && Math.abs(s.x) < wide * 1.35), `${n} at ${wide}`);
         apart(w, 0.25);
@@ -146,7 +146,7 @@ describe("players", () => {
   });
 
   it("stand on the coach's right in a lesson, and in a row round the star at the end", () => {
-    for (let n = 1; n <= 15; n++) {
+    for (let n = 1; n <= 20; n++) {
       const r = rows(n, 2.74);
       assert.ok(r.every((s) => s.x > 1.2 && s.x < 3.2));
       apart(r, 0.25);
@@ -169,7 +169,7 @@ describe("the lobby's show", () => {
 
   it("starts the New Year's songs in their season", () => {
     assert.equal(demoOrder(true, [])[0], "song-gong-xi-fa-cai");
-    assert.deepEqual(demoOrder(false, []).slice(0, 4), [...HOT, "song-gangnam-style"]);
+    assert.deepEqual(demoOrder(false, []).slice(0, 4), [...HOT, "song-qi-cai-yang-guang", "song-gangnam-style"]);
     // (each of them once, every one with something to show)
     for (const season of [true, false]) assert.equal(new Set(demoOrder(season, [])).size, demoOrder(season, []).length);
     for (const id of HOT) assert.ok(signatureOf(id) && (SONGS.some((s) => s.id === id) || ROUTINES.some((r) => r.id === id)), id);

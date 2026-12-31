@@ -654,6 +654,7 @@
 }
 .ck-tv-floor h2 {
   font: 800 64px / 1.25 var(--font-display);
+  text-wrap: balance;
 }
 .ck-tv-line {
   max-width: 1360px;
@@ -682,6 +683,14 @@
 .ck-tv-row[data-many] li {
   width: 168px;
   font-size: 25px;
+}
+/* (seventeen to twenty: ten in a row, for a third row has no room under a question) */
+.ck-tv-row[data-full] {
+  gap: 12px 18px;
+}
+.ck-tv-row[data-full] li {
+  width: 134px;
+  font-size: 22px;
 }
 .ck-tv-row .ck-one {
   width: 118%;

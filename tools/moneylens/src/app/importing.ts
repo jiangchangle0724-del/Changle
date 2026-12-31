@@ -20,21 +20,26 @@
 import { csvPreview, readCsvAs } from "../core/anycsv";
 import type { Day } from "../core/dates";
 import type { AccountKind, CsvLayout, ImportError, ParsedStatement, ReadResult } from "../core/model";
-import { readPdfStatement } from "../core/pdfstatement";
+import { type PdfHints, readPdfStatement } from "../core/pdfstatement";
 import type { PdfPage } from "../core/pdftext";
 import { readStatementFile, textOf } from "../core/read";
 import { sniff } from "../core/sniff";
+import { isWalletPdf, readWalletPdf } from "../core/walletpdf";
 import type { PdfError } from "../web/pdf";
 import { kindOfCsv } from "./whose";
 
 /** A known kind when available (otherwise inferred from CSV evidence or PDF text), currency, today, and a kept layout. */
-export type Hints = { kind?: AccountKind; currency: string; today: Day; layout?: CsvLayout };
+export type Hints = { kind?: AccountKind; currency: string; today: Day; layout?: CsvLayout } & Answers;
+/** What the person says of what a PDF leaves open (a CSV's answers are in its layout): the order of its days' numbers, and that its amounts without a sign went out. */
+export type Answers = Pick<PdfHints, "days" | "turned">;
 
 /** The table of a CSV file whose layout the reader could not settle, as the person is shown it: cut down, with numbers masked (anycsv.ts). */
 export type Table = { delimiter: CsvLayout["delimiter"]; width: number; names: string[] | null; rows: string[][] };
 
 /** Why a file was not read: the reader's reason, a PDF's, no PDF reader in this browser, or no readers' worker (src/web/readerload.ts). */
 export type Refusal = ImportError | PdfError | "no-pdf-reader" | "no-reader"
+  /** A PDF of Alipay's or WeChat Pay's for others to see, that could not be read (walletpdf.ts). */
+  | "for-others"
   /** Of pictures (web/app/ui/pictures.ts): none of a payment app's bill, none with a payment whole on it, one that is no picture, nothing on this device that can read them. */
   | "not-a-bill" | "no-payments" | "no-picture" | "no-picture-reader";
 
@@ -70,7 +75,7 @@ export function readFile(bytes: Uint8Array, hints: Hints): Reading {
   const { text } = whole;
   if (!hints.kind && read.ok) {
     const table = csvPreview(text) ?? undefined;
-    const kinds = read.statements.map((statement) => kindOfCsv(statement, table, read.layout));
+    const kinds = read.statements.map((statement) => whole.kind ?? kindOfCsv(statement, table, read.layout));
     // Re-infer the layout too: changing the kind can reverse signs and printed balances.
     if (kinds.includes("credit")) return ofCsv(text, readStatementFile(bytes, hinted({ ...hints, kind: "credit" })));
     return ofCsv(text, { ...read, statements: read.statements.map((statement, i) => ({ ...statement, account: { ...statement.account, kind: kinds[i]! } })) });
@@ -80,8 +85,12 @@ export function readFile(bytes: Uint8Array, hints: Hints): Reading {
 
 /** Reads a PDF's pages, as PDF.js gave them (web/pdf.ts). */
 export function readPages(pages: readonly PdfPage[], hints: Hints): Reading {
-  const read = readPdfStatement(pages, { kind: hints.kind, currency: hints.currency });
-  return read.ok ? { is: "read", from: "pdf", statements: read.statements } : { is: "refused", why: read.error };
+  // (the statement Alipay or WeChat Pay makes for others to see, a PDF too: its payments are read as the file for one's own books is)
+  const wallet = readWalletPdf(pages);
+  if (wallet) return { is: "read", from: "pdf", statements: [wallet] };
+  const read = readPdfStatement(pages, { kind: hints.kind, currency: hints.currency, today: hints.today, days: hints.days, turned: hints.turned });
+  // (one of theirs that is set out in some other way: the file for one's own books can be read)
+  return read.ok ? { is: "read", from: "pdf", statements: read.statements } : { is: "refused", why: isWalletPdf(pages) ? "for-others" : read.error };
 }
 
 /** Reads a CSV file's text again with a layout: one the person corrected with an answer, or made by saying which column is which. */
