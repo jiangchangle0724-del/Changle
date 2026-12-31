@@ -175,7 +175,8 @@ export async function back(host) {
     await host.getByRole("button", { name: /^回大厅|^Back to the home page|^Home$/ }).first().click({ timeout: 4000 }).catch(() => {});
     await host.waitForTimeout(700);
     const table = host.getByRole("button", { name: /带大家一起回|Bring everyone back/ });
-    if (await table.count()) await table.last().click({ timeout: 3000 }).catch(() => {});
+    // (a 3D stage on every phone and no graphics chip: a frame of 趁热打铁 can take a second here, and a press waits for two)
+    if (await table.count()) await table.last().click({ timeout: 12_000 }).catch(() => {});
     await host.waitForTimeout(2200);
     if (await host.locator(".lobby-screen").count()) return true;
   }
