@@ -521,6 +521,7 @@ const page: ActPage = {
   go() {
     if (step !== "wait") return;
     ask = host?.ask() ?? ask;
+    tube.quiet = !ask.sound;
     soundOn();
     void awake.on();
     to("title");

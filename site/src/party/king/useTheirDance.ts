@@ -7,9 +7,10 @@ type Dancing = NonNullable<KingView["dance"]>;
 
 /**
  * An online table's dance as this screen has it: whether it's going on anywhere (`on`), whether this is the screen
- * that shows it (`open`), and what it tells the table as it goes. `mine`: this screen's the one for it.
+ * that shows it (`open`), and what it tells the table as it goes. `mine`: this screen's the one for it; `tells`: and
+ * the one that says how it's going.
  */
-export function useTheirDance(v: KingView, mine: (d: Dancing) => boolean) {
+export function useTheirDance(v: KingView, mine: (d: Dancing) => boolean, tells = true) {
   const { g } = useRoom();
   const d = v.dance ?? null;
   // (the last one this screen is done with; a page that comes when it's over doesn't start it again)
@@ -37,13 +38,13 @@ export function useTheirDance(v: KingView, mine: (d: Dancing) => boolean) {
     quick: quick.current.on,
     onStep: (step: ActStep) => {
       const say = step === "learn" || step === "dance" ? step : step === "over" || step === "gone" ? "over" : null;
-      if (open && say) g("dance", { at: serving.current, say });
+      if (open && say && tells) g("dance", { at: serving.current, say });
     },
     onClose: () => {
       const at = serving.current;
       serving.current = 0;
       if (at) setShut(at);
-      if (d && d.at === at && !d.off && d.say !== "over") g("dance", { at, say: "over" });
+      if (tells && d && d.at === at && !d.off && d.say !== "over") g("dance", { at, say: "over" });
       setTake((n) => n + 1);
     },
   };

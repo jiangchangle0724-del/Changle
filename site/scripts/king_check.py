@@ -146,7 +146,7 @@ def reels(pg, tag):
         for _ in range(60):
             if pg.locator(sel).count():
                 return pg.locator(sel).first
-            btn(pg, "换三道", "Three more").click()
+            btn(pg, "换三道", "3 more").click()
             pg.wait_for_timeout(300)
 
     ok(deal(".kg-offer .kg-from img"), "one of the three comes from another country")

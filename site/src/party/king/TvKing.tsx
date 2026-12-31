@@ -26,7 +26,7 @@ import "../../styles/tv-king.css";
 export default function TvKing({ v, sound }: TvViewProps<KingView>) {
   const { tx, lang, zh } = useLang();
   const { name } = useSeats();
-  const { now } = useRoom();
+  const { now, room } = useRoom();
   const pen = usePenaltyText();
   const s = useKingShow(v, null);
   const calm = reduced();
@@ -43,12 +43,13 @@ export default function TvKing({ v, sound }: TvViewProps<KingView>) {
   // an order that's a dance: 一起跳's stage comes up over all of this when the king says go
   const dance = danceById(v.cmd?.dance);
   const all = !!v.cmd?.all;
-  const theirs = useTheirDance(v, (d) => !!d.tv);
-  const left = s.called.filter((c) => !v.refused.includes(c.id)).length;
-  // (a phone that lies on its side as the big screen: the stage lies down with it)
+  // (a phone that lies on its side as the big screen: the stage lies down with it. Beside a real one it dances along, silent)
   const [turn, setTurn] = useState<Element | null>(null);
   const says = useRef<HTMLDivElement>(null);
   useEffect(() => setTurn(says.current?.closest(".watch-turn") ?? null), []);
+  const second = !!turn && (room?.screens ?? 0) > 0;
+  const theirs = useTheirDance(v, (d) => !!d.tv, !second);
+  const left = s.called.filter((c) => !v.refused.includes(c.id)).length;
 
   // how tall the edict turns out: the court shows above it
   const edict = useRef<HTMLDivElement>(null);
@@ -136,7 +137,8 @@ export default function TvKing({ v, sound }: TvViewProps<KingView>) {
           dance={dance.id}
           who={castOf(s.called, { all, king: v.king, guests: s.guests, name, out: v.refused })}
           lang={lang}
-          sound={sound}
+          // (a dance is nothing without its music, even on a TV kept quiet for the rest)
+          sound={!second}
           by={tx(`国王 ${name(v.king)} 有旨`, `By order of King ${name(v.king)}`)}
           tv={!turn}
           box={turn}
