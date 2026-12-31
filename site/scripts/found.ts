@@ -552,7 +552,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["分红蓝两队，每队一个队长。桌上 25 张词卡，排成五行五列。", "只有队长看得到底牌。他说一个词加一个数字：「海边，3」就是有 3 个词跟海边有关。", "队员商量着翻牌。翻到自己人接着翻，翻到平民或对方的特工就换对方。", "先找齐自己特工的队赢。谁翻到刺客，那队当场输。"],
       asks: [
         ["几个人最好玩？", "6 到 8 个人，分两队。2 个人可以合作；3 个人可以合作，也可以两个队长对决，中间那个人两边都帮。"],
-        ["要几部手机？", "一部就够：手机放桌子中间，队长按住才看得到底牌，松手就盖回去。各用各的手机更省事，底牌只在两个队长的手机上。"],
+        ["要几部手机？", "一部就能玩：手机放桌子中间，两个队长扫一下码，底牌就在他们自己的手机上，队长想暗号的时候谁都不用转头。不扫也行，队长按住这一部看，松手就盖回去。人人都拿手机的话，词卡在每个人手里，还能投到电视上。"],
         ["能用英文词玩吗？", "能。开局选中文、英文，或者中英混合：每张卡一种语言，两种各一半。界面是什么语言都行。"],
         ["暗号有什么规矩？", "只能是一个词，按意思来。中文不能有桌上词里的字，也不能用谐音；英文不能是桌上词的变形。手机会当场提醒，拿不准的由对方队长说了算。"],
       ],
@@ -563,7 +563,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
       steps: ["A red team and a blue, a captain each, and twenty-five word cards on the table.", 'Only the captains see the key. One word and one number: "Beach, 3" means three of your agents have to do with the beach.', "The team talks it over and turns cards. Your own agent: go on. A civilian or one of theirs: the turn goes over.", "The first team to find all its agents wins. Turn over the assassin and you lose on the spot."],
       asks: [
         ["How many people is best?", "Six to eight, in two teams. Two can play together; three can too, or be two captains with one agent guessing for both."],
-        ["Do we need a phone each?", "One is enough. It lies on the table, and the captain holds a button to see the key. With a phone each, the key is only ever on the two captains' phones."],
+        ["Do we need a phone each?", "One is enough. It lies on the table, and the two captains scan a code to get the key on their own phones, so nobody has to look away while they think. Or they hold a button on that one phone to see it. With a phone each, everyone has the cards in hand, and they can go on a TV too."],
         ["Can we play in two languages?", "Yes: English cards, Chinese cards, or half and half. The buttons stay in each phone's own language."],
         ["What counts as a clue?", "One word, by its meaning. No form of a word on the table and no compound with one inside. The phone checks as you type, and close calls go to the other captain."],
       ],
