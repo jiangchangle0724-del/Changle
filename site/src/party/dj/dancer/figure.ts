@@ -171,8 +171,9 @@ const _q = new THREE.Quaternion();
 const _e = new THREE.Euler(0, 0, 0, "YXZ");
 
 /** Her in an outfit, its file fetched (herself once for all of them). */
-export async function loadFigure(outfit: string): Promise<Her> {
+export async function loadFigure(outfit: string, tune?: (wear: FigFile) => void): Promise<Her> {
   const [me, wear] = await Promise.all([herself(), fetchZipped(figFile(outfit)).then(readFig)]);
+  tune?.(wear.file);
   return dressed(me, wear, outfit);
 }
 
@@ -480,7 +481,7 @@ export function dressed(me: Self, wear: Fig, outfit: string): Her {
     swing: (dt) => {
       rolls();
       root.updateMatrixWorld(true);
-      fingers(Math.min(dt, 0.1));
+      if (!moves.fingers()) fingers(Math.min(dt, 0.1));
       springs?.shift(_v.subVectors(root.position, was));
       was.copy(root.position);
       springs?.update(root, dt);

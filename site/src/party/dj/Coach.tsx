@@ -40,14 +40,14 @@ type Clock = { beat: () => number; energy: () => number; bpm: () => number };
  * she may walk the stage (no song's video in the middle, someone on the floor); `light`: an iPhone or
  * iPad as the speaker.
  */
-type Props = { clock: Clock; mood: Mood; look: Look; outfit?: string; roam?: boolean; light?: boolean; over: boolean };
+type Props = { clock: Clock; mood: Mood; look: Look; outfit?: string; /** which of her dances this song starts with (any number, the song's own) */ first?: number; roam?: boolean; light?: boolean; over: boolean };
 
 export function Coach(p: Props) {
   const [films] = useState(filmsHere);
   return films ? <Her {...p} /> : <OldCoach {...p} />;
 }
 
-function Her({ clock, look, outfit = "club", light = false, over }: Props) {
+function Her({ clock, look, outfit = "club", first = 0, light = false, over }: Props) {
   // which try of the film is on (0: none just now)
   const [film, setFilm] = useState(1);
   const [on, setOn] = useState(false);
@@ -60,6 +60,9 @@ function Her({ clock, look, outfit = "club", light = false, over }: Props) {
   const outfitNow = useRef(outfit);
   outfitNow.current = outfit;
   const [getOutfit] = useState(() => () => outfitNow.current);
+  const songFirst = useRef(first);
+  songFirst.current = first;
+  const [getFirst] = useState(() => () => songFirst.current);
   const stopped = (why: "slow" | "none" | "failed") => {
     setOn(false);
     setFilm(0);
@@ -96,7 +99,7 @@ function Her({ clock, look, outfit = "club", light = false, over }: Props) {
     <div className={`dj-coach ${over ? "is-over" : ""}`} aria-hidden="true">
       <div className="dj-coach-stage">
         {away && !on && <DancerLoop look={look} />}
-        {film > 0 && <DancerFilm key={film} clock={clock} look={getLook} outfit={getOutfit} light={light} onReady={() => setOn(true)} onFail={stopped} />}
+        {film > 0 && <DancerFilm key={film} clock={clock} look={getLook} outfit={getOutfit} first={getFirst} light={light} onReady={() => setOn(true)} onFail={stopped} />}
       </div>
     </div>
   );

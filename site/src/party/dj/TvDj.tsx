@@ -22,7 +22,7 @@ import { takePrimed } from "../../lib/primeAudio";
 import { primeVoice, useAnnounce, usePlanLine } from "./announce";
 import { useWakeLock } from "../sensors";
 import { Coach } from "./Coach";
-import { lookOf, outfitFor } from "./dancer/dances";
+import { lookOf, numberOf, outfitFor } from "./dancer/dances";
 import { loadYt } from "./tube";
 import { TubePlayer } from "./TubePlayer";
 import { moodOf, slowSong } from "../../shared/dj/dance";
@@ -362,6 +362,8 @@ export default function TvDj({ v }: { v: DjView }) {
   const look = lookOf(song ? own : null, !song && mood === "warm" ? "cool" : mood);
   // (her outfit: one of the look's, the same one for the same song; Steve on Nov 21: "不同的歌曲搭配不同的衣服和舞蹈")
   const outfit = outfitFor(look, song?.id ?? null);
+  // (and which of her dances it starts with)
+  const danceFirst = song ? numberOf(song.id) >>> 8 : 0;
   // (a whole song: how much they give it follows the song, not the DJ's stretch of the night)
   const slowNow = !!song && look === "sweet";
   const levelNow = song ? (look === "club" ? 0.85 : look === "party" ? 0.6 : 0.4) : ENERGY[stage].density;
@@ -536,7 +538,7 @@ export default function TvDj({ v }: { v: DjView }) {
         />
       )}
       {/* (all night, whole songs too: over the video when it's over the whole TV; the host can turn her off from their phone) */}
-      {live && v.phase !== "end" && v.dancer !== false && <Coach clock={coachClock} mood={mood} look={look} outfit={outfit} light={light} over={covered} />}
+      {live && v.phase !== "end" && v.dancer !== false && <Coach clock={coachClock} mood={mood} look={look} outfit={outfit} first={danceFirst} light={light} over={covered} />}
       {live && v.deck && (
         <TubePlayer
           v={v}
