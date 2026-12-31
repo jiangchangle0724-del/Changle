@@ -2,6 +2,8 @@
 import assert from "node:assert/strict";
 import { countWords, EXTRAS, PASS_WORDS, type Extra } from "../src/data/passphrase";
 import { keyCode, keyLink, readKey } from "../src/party/passphrase/keycode";
+import { isEve, lastDay, newYear } from "../src/party/passphrase/eve";
+import { slowSays, streakSays } from "../src/party/passphrase/say";
 import { VOICE } from "../src/party/passphrase/voice";
 import { agentOf, lineOf, LINES, neighbours, RADIO } from "../src/party/passphrase/who";
 import { freshRoom, RoomEngine } from "../src/shared/engine/room";
@@ -667,6 +669,28 @@ test("whoever opens has a line and a voice for it, and two in a row who look the
       if (/agent|wrong/.test(line)) said.set(`${agentOf(i)}`, line);
     }
   }
+});
+
+test("the night the year turns is the 31st and the 1st in B.C., and somebody slow is told so before midnight", () => {
+  const at = (utc: string) => Date.parse(utc);
+  for (const [utc, eve, last] of [
+    ["2026-12-31T06:59:00Z", false, false],
+    ["2026-12-31T07:01:00Z", true, true],
+    ["2027-01-01T06:59:00Z", true, true],
+    ["2027-01-01T07:01:00Z", true, false],
+    ["2027-01-02T07:01:00Z", false, false],
+  ] as const) {
+    assert.equal(isEve(at(utc)), eve, utc);
+    assert.equal(lastDay(at(utc)), last, utc);
+    assert.equal(newYear(at(utc)), 2027, utc);
+  }
+  assert.equal(slowSays("call", 19, true, false), null);
+  assert.match(slowSays("call", 80, true, true)!, /明年/);
+  assert.doesNotMatch(slowSays("call", 80, true, false)!, /明年/);
+  let was: string | null = null;
+  for (let s = 0; s < 400; s += 5) for (const phase of ["call", "pick"] as const) for (const zh of [true, false]) if (s < 20) assert.equal(slowSays(phase, s, zh, true), null); else was = slowSays(phase, s, zh, false) ?? was;
+  assert.ok(was);
+  for (const n of [2, 3, 4, 5, 9]) for (const zh of [true, false]) assert.ok(streakSays(n, zh), `${n} in a row`);
 });
 
 console.log(`${passed} passed`);

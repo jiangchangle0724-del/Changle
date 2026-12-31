@@ -32,6 +32,33 @@ export const ownerName = (o: Owner, zh: boolean) => (o === "civil" ? (zh ? "住�
 /** a clue's number: 0 and "as many as you like" too */
 export const numberSays = (n: number) => (n < 0 ? "∞" : String(n));
 
+/** So many found in one go, shouted over the building. */
+export const streakSays = (n: number, zh: boolean) => (zh ? ["二连敲!", "三连敲!", "四连敲!!", "神仙队长!!"] : ["Two in a row!", "Three in a row!", "Four in a row!!", "Unbelievable!!"])[Math.min(n, 5) - 2];
+
+/**
+ * Somebody takes their time, and after so many seconds there is something to say about it: to whoever waits, on the big screen
+ * and on their phones. `eve`: it is the last day of the year.
+ */
+const SLOW = {
+  call: [
+    [20, "让 TA 想一会儿，别偷看 TA 的手机", "Give them a minute. Eyes off their phone"],
+    [45, "总部：不急，我们先泡碗面", "HQ: no rush, we'll put the kettle on"],
+    [75, "总部：整栋楼都开始打哈欠了", "HQ: the whole building is yawning"],
+    [110, "总部：特工躲在窗帘后面，腿都站麻了", "HQ: our agents' legs have gone to sleep"],
+    [150, "总部：要不……先随便说一个？", "HQ: or… just say something?"],
+  ],
+  pick: [
+    [40, "总部：吵出结果了吗？", "HQ: have you stopped arguing yet?"],
+    [75, "总部：要不，举手表决", "HQ: a show of hands, maybe?"],
+    [110, "总部：对面那队在偷笑", "HQ: the other team is giggling"],
+  ],
+} as const;
+export const slowSays = (phase: keyof typeof SLOW, seconds: number, zh: boolean, eve: boolean) => {
+  if (eve && phase === "call" && seconds >= 75 && seconds < 110) return zh ? "总部：再想下去，就到明年了" : "HQ: think any longer and it's next year";
+  const line = [...SLOW[phase]].reverse().find(([from]) => seconds >= from);
+  return line ? line[zh ? 1 : 2] : null;
+};
+
 export const troubleSays = ({ what, word }: Problem, zh: boolean) => {
   switch (what) {
     case "empty":

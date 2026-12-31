@@ -1,7 +1,8 @@
-import { useEffect, useMemo } from "react";
+import { lazy, Suspense, useEffect, useMemo } from "react";
 import { holdBackground } from "../../lib/music";
 import { Agents } from "../../party/passphrase/Agents";
 import { Board, Killer, useArt } from "../../party/passphrase/Board";
+import { isEve, newYear, useSlow } from "../../party/passphrase/eve";
 import { Clue, Clues, Medals, Op, Score } from "../../party/passphrase/Parts";
 import { Night } from "../../party/passphrase/Scene";
 import { teamName, troubleSays, whySays, wonSays } from "../../party/passphrase/say";
@@ -14,6 +15,9 @@ import type { PassphraseView } from "../../shared/protocol";
 import { RoundTag, TvClock, TvShow, useConfetti, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
 import { SeatFace } from "../People";
+
+// the night the year turns only
+const Fireworks = lazy(() => import("../../party/passphrase/Fireworks").catch(() => ({ default: () => null })));
 
 /**
  * 接头暗号 on the big screen: the building with its twenty-five windows on the left, and on the right the night, the clue and,
@@ -35,6 +39,7 @@ export default function TvPassphrase({ v: now, sound }: TvViewProps<PassphraseVi
         <>
           <Night night={v.night} house={v.phase !== "setup"} />
           {v.phase !== "setup" && <img key={v.night ? "motel" : "town"} className="psp-wall" src={art(v.night ? "wall-motel" : "wall")} alt="" width={1060} height={900} />}
+          {v.phase !== "setup" && isEve() && <span className="psp-year" aria-hidden="true">{newYear()}</span>}
         </>
       }
       round={live ? <RoundTag>{zh ? `第 ${n} 轮` : `Round ${n}`}</RoundTag> : null}
@@ -63,18 +68,36 @@ function Desk({ v, looking, sound }: { v: PassphraseView; looking: boolean; soun
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [over]);
+  /* three in a row and more: paper in the team's colour too */
+  const streak = show.streak;
+  useEffect(() => {
+    if (!streak || streak.n < 3) return;
+    // (from either end of the words, not over them)
+    for (const side of [-1, 1]) burst({ x: 0.33 + side * 0.17, y: streak.i < 10 ? 0.9 : 0.16, angle: -90 + side * 42, spread: 70, count: 20 + 12 * Math.min(streak.n, 5), power: 24 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [streak?.key]);
+  // (somebody takes their time: there is something to say about it)
+  const slow = useSlow(v.phase === "pick" ? "pick" : "call", !looking && (v.phase === "call" || v.phase === "pick") ? `${v.words[0]}${v.phase}${v.turns.length}.${v.last?.at ?? 0}` : null, zh);
+  const eve = isEve() && (
+    <Suspense fallback={null}>
+      <Fireworks key={v.phase === "setup" ? "lobby" : "street"} busy={v.phase === "pick"} home={show.home} won={over && !(v.coop && v.winner !== "red") ? v.winner : null} sound={sound} />
+    </Suspense>
+  );
 
   if (v.phase === "setup")
     return (
-      <div className="psp-tv-lobby">
-        <h2>{v.coop ? (zh ? "人少就合作" : "All on one team") : zh ? "分红蓝两队，每队一个队长" : "Red and blue, a captain each"}</h2>
-        <div className="psp-tv-stands" data-three={!!v.shared || undefined}>
-          {([...(v.coop ? (["red"] as const) : TEAMS), ...(v.shared ? [null] : [])] as (Team | null)[]).map((team) => (
-            <Agents key={team ?? "both"} team={team} people={seated(players, players.filter((p) => (team ? v.teams[p.id] === team && p.id !== v.shared : p.id === v.shared)).map((p) => p.id))} captain={team && v.callers[team]} zh={zh} />
-          ))}
+      <>
+        {eve}
+        <div className="psp-tv-lobby">
+          <h2>{v.coop ? (zh ? "人少就合作" : "All on one team") : zh ? "分红蓝两队，每队一个队长" : "Red and blue, a captain each"}</h2>
+          <div className="psp-tv-stands" data-three={!!v.shared || undefined}>
+            {([...(v.coop ? (["red"] as const) : TEAMS), ...(v.shared ? [null] : [])] as (Team | null)[]).map((team) => (
+              <Agents key={team ?? "both"} team={team} people={seated(players, players.filter((p) => (team ? v.teams[p.id] === team && p.id !== v.shared : p.id === v.shared)).map((p) => p.id))} captain={team && v.callers[team]} zh={zh} />
+            ))}
+          </div>
+          <p>{zh ? "只有队长的手机看得到底牌。主人在手机上点「开始行动」" : "Only the captains' phones show the key. The host starts it from their phone"}</p>
         </div>
-        <p>{zh ? "只有队长的手机看得到底牌。主人在手机上点「开始行动」" : "Only the captains' phones show the key. The host starts it from their phone"}</p>
-      </div>
+      </>
     );
 
   /** the team's captain in the box of its score: their name, and themselves behind dark glasses */
@@ -91,6 +114,7 @@ function Desk({ v, looking, sound }: { v: PassphraseView; looking: boolean; soun
   const here = players.filter((p) => (v.teams[p.id] === v.team || p.id === v.shared) && p.id !== v.callers[v.team]);
   return (
     <>
+      {eve}
       <div className="psp-tv-table">
         <Board
           own
@@ -138,7 +162,10 @@ function Desk({ v, looking, sound }: { v: PassphraseView; looking: boolean; soun
               <Clues turns={v.turns} words={v.words} owners={v.shown} zh={zh} />
             </>
           ) : v.phase === "call" ? (
-            <h2>{zh ? `${name(v.callers[v.team])} 在想暗号` : `${name(v.callers[v.team])} is thinking of a clue`}</h2>
+            <>
+              <h2>{zh ? `${name(v.callers[v.team])} 在想暗号` : `${name(v.callers[v.team])} is thinking of a clue`}</h2>
+              {slow && <p key={slow} className="psp-hq">{slow}</p>}
+            </>
           ) : v.phase === "cover" ? (
             <h2>{zh ? `${name(v.callers[v.team])} 在替对方\u200b放走一个特工` : `${name(v.callers[v.team])} is letting an enemy agent go`}</h2>
           ) : v.phase === "rule" ? (
@@ -150,7 +177,7 @@ function Desk({ v, looking, sound }: { v: PassphraseView; looking: boolean; soun
             <>
               <Clue turn={turn} left={looking ? undefined : v.left} zh={zh} />
               {/* (each team is told once; then the room is for what was said before) */}
-              {v.turns.length <= 2 && !looking && <p>{zh ? `${teamName(v.team, true)}商量好，在手机上点同一扇窗` : `${teamName(v.team, false)}: agree, then tap the same window on your phones`}</p>}
+              {slow ? <p key={slow} className="psp-hq">{slow}</p> : v.turns.length <= 2 && !looking && <p>{zh ? `${teamName(v.team, true)}商量好，在手机上点同一扇窗` : `${teamName(v.team, false)}: agree, then tap the same window on your phones`}</p>}
             </>
           )}
           {/* (somebody always asks what the one before was) */}
