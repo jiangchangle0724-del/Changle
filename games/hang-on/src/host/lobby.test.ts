@@ -1,6 +1,6 @@
 // Exercise the actual host module's button listeners and the real Room phase machine.
 // Only browser surfaces (DOM, drawing, audio and transport) are replaced; no browser install is needed by npm test.
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FrontInput } from '../ui/front';
 import type { HomeModel } from '../ui/home';
 import type { ResultsActions, ResultsModel } from '../ui/results';
@@ -61,6 +61,11 @@ const harness = vi.hoisted(() => {
     sound: { blocked: false, muted: false, tell: () => {}, ask: null as string | null, go: null as ((a: string) => void) | null },
     /** 连上的时候这一局已经在玩了（主机页玩到一半重开）。 */
     midway: false,
+    /** 房间里一个别人都没有；回到自己房间的时候（没有另开），那是手机局的房间。 */
+    nobody: false,
+    plays: false,
+    /** 页面切出去的时候要叫的。 */
+    hides: [] as (() => void)[],
     /** 竖着拿的手机转过来：叫了几次。 */
     turned: 0,
     /** 结束这局以后去了哪儿。 */
@@ -91,10 +96,10 @@ vi.mock('../net/host-link', async () => {
       peers = new Map();
       forceRelay = false;
       socketOpen = true;
-      room = new Room(Room.create('ABCD', 1000, { hostPlays: !!harness.opened?.hostPlays }), () => 1000);
-      constructor(_code: string, private ev: { onRoom?(r: RoomView): void }) {
+      room = new Room(Room.create('ABCD', 1000, { hostPlays: harness.opened ? !!harness.opened.hostPlays : harness.plays }), () => 1000);
+      constructor(readonly code: string, private ev: { onRoom?(r: RoomView): void; onFatal?(key: string): void }) {
         this.room.connect({ role: 'host', seat: null });
-        this.room.connect({ role: 'pad', seat: 'pad-00000001' }, '阿一');
+        if (!harness.nobody) this.room.connect({ role: 'pad', seat: 'pad-00000001' }, '阿一');
         if (harness.midway) for (const type of ['START', 'PLAY'] as const) this.room.handle({ role: 'host', seat: null }, { t: 'act', action: { type } });
         this.room.flush();
         harness.send = action => this.act(action);
@@ -109,6 +114,7 @@ vi.mock('../net/host-link', async () => {
         this.room.handle({ role: 'host', seat: null }, { t: 'act', action });
         for (const out of this.room.flush().out) {
           if ('msg' in out && out.msg.t === 'room') this.ev.onRoom?.(out.msg.room);
+          if ('close' in out && out.close === 'host') this.ev.onFatal?.(out.key);
         }
       }
       close(): void {}
@@ -199,6 +205,7 @@ async function boot(search: string): Promise<void> {
   harness.opened = null;
   harness.turned = 0;
   harness.went = [];
+  harness.hides = [];
   Object.assign(harness.sound, { blocked: false, muted: false, tell: () => {}, ask: null, go: null });
   vi.stubGlobal('document', {
     getElementById(id: string) {
@@ -207,7 +214,7 @@ async function boot(search: string): Promise<void> {
     },
     createElement: () => new harness.Element(),
     querySelector: () => new harness.Element(),
-    addEventListener: () => {},
+    addEventListener: (type: string, f: () => void) => void (type === 'visibilitychange' && harness.hides.push(f)),
     documentElement: { addEventListener: () => {} },
     body: {
       style: { setProperty() {} },
@@ -1146,4 +1153,157 @@ it('叫陪练：他正做着的时候有朋友进来，这一局不能停着，�
   await settle();
   await frames(2);
   expect(harness.lesson!.open).toBe(false);
+});
+
+// ---------------------------------------------------------------- 主人出去再回来（12-31，carry.ts）
+describe('主人的手机就是主机：网页被系统收掉、又打开', () => {
+  class Store {
+    readonly m = new Map<string, string>();
+    getItem = (k: string): string | null => this.m.get(k) ?? null;
+    setItem = (k: string, v: string): void => void this.m.set(k, v);
+    removeItem = (k: string): void => void this.m.delete(k);
+  }
+  let tab: Store;
+  const kept = (): { code: string; others: boolean; pick: { level: string; side: string; tier: number }; party?: { at: number; on: boolean } } | null => JSON.parse(tab.getItem('hang-on:carry') ?? 'null');
+  /** 房间服务器怎么说。 */
+  let room: object;
+  let asked: string[];
+  /** 切出去、关页面的那一下（主机页在 document、window 上听着）。 */
+  const leavePage = (): void => harness.hides.forEach((f) => f());
+  const settle = async (): Promise<void> => {
+    for (let i = 0; i < 60; i++) await Promise.resolve();
+  };
+  /** 重新打开这一页；room：房间那边现在怎么样。 */
+  async function reopen(search: string, o: { midway?: boolean; nobody?: boolean; plays?: boolean } = {}): Promise<void> {
+    host.sim.destroy();
+    Object.assign(harness, { midway: !!o.midway, nobody: !!o.nobody, plays: o.plays ?? true });
+    await boot(search);
+    await settle();
+    Object.assign(harness, { midway: false, nobody: false, plays: false });
+  }
+  beforeEach(() => {
+    tab = new Store();
+    asked = [];
+    room = { exists: true, phase: 'playing' };
+    vi.stubGlobal('sessionStorage', tab);
+    vi.stubGlobal('localStorage', new Store());
+    vi.stubGlobal('fetch', async (url: string) => {
+      asked.push(url);
+      return { ok: url.includes('/api/rooms/'), json: async () => room };
+    });
+  });
+
+  it('回到原来的房间、原来那一关，大家重新倒数一次；不另开房间', async () => {
+    await reopen('?phone=1&fest=none');
+    expect(harness.opened).toEqual({ hostPlays: true });
+    host.setTier(1);
+    host.pickLevel(2);
+    await settle();
+    const was = host.level.id;
+    front().start();
+    expect(host.phase).toBe('countdown');
+    harness.send({ type: 'PLAY' });
+    expect(kept()).toMatchObject({ code: 'ABCD', others: true, pick: { level: was, side: 'multi', tier: 1 } });
+
+    await reopen('?phone=1&fest=none', { midway: true });
+    expect(asked).toContain('/hang-on/api/rooms/ABCD');
+    expect(harness.opened).toBeNull();
+    expect(host.level.id).toBe(was);
+    expect(host.phase).toBe('countdown');
+    expect(host.sim.level.id).toBe(was);
+    expect(host.sim.players).toHaveLength(2);
+    expect(harness.turned).toBeGreaterThan(0);
+  });
+
+  it('一个人玩的：回到大厅，还是那一关，等他自己按开始', async () => {
+    await reopen('?phone=1&fest=none', { nobody: true });
+    host.setTier(1);
+    host.pickLevel(1);
+    await settle();
+    const was = host.level.id;
+    front().start();
+    harness.send({ type: 'PLAY' });
+    expect(kept()).toMatchObject({ others: false, pick: { level: was } });
+    await reopen('?phone=1&fest=none', { midway: true, nobody: true });
+    expect(harness.opened).toBeNull();
+    expect(host.phase).toBe('lobby');
+    expect(host.level.id).toBe(was);
+    expect(host.sim.players).toHaveLength(1);
+  });
+
+  it('派对夜打到一半：比分都在，接着打该打的那一局', async () => {
+    await reopen('?phone=1&render=0&fest=none');
+    cmd({ do: 'party', on: true });
+    await settle();
+    front().start();
+    await playRound();
+    keys().next();
+    await settle();
+    harness.send({ type: 'PLAY' });
+    const party = (): { at: number; rows: { key: string; got: (number | null)[] }[]; rounds: { id: string }[] } => (host as unknown as { party: never }).party;
+    const before = JSON.parse(JSON.stringify(party())) as ReturnType<typeof party>;
+    expect(before.at).toBe(1);
+    expect(before.rows.map((r) => r.got.length)).toEqual([1, 1]);
+    await reopen('?phone=1&render=0&fest=none', { midway: true });
+    expect(harness.opened).toBeNull();
+    expect(party()).toEqual(before);
+    expect(host.phase).toBe('countdown');
+    expect(host.level.id).toBe(before.rounds[1]!.id);
+    expect(harness.elements.get('countLevel')!.textContent).toMatch(/^第 2 局 · /);
+  });
+
+  it('抢元宝打到第三局：谁赢了几局还算着', async () => {
+    await reopen('?phone=1&fest=none');
+    cmd({ do: 'mode', mode: 'gold' });
+    await settle();
+    front().start();
+    harness.send({ type: 'PLAY' });
+    const c = JSON.parse(tab.getItem('hang-on:carry')!) as { gold: object };
+    expect(c.gold).toMatchObject({ round: 1, wins: { 'pad-00000001': 0, local: 0 } });
+    tab.setItem('hang-on:carry', JSON.stringify({ ...c, gold: { round: 3, time: 40, wins: { 'pad-00000001': 0, local: 2 }, deaths: {} } }));
+    await reopen('?phone=1&fest=none', { midway: true });
+    expect(host.phase).toBe('countdown');
+    expect((host as unknown as { goldWins: number[] }).goldWins).toEqual([0, 2]);
+    // 只接这一场：再来一场从头算
+    harness.send({ type: 'PLAY' });
+    harness.send({ type: 'FINISH' });
+    keys().again();
+    expect((host as unknown as { goldWins: number[] }).goldWins).toEqual([0, 0]);
+  });
+
+  it('那个房间没了：照常开一个新的，记着的擦掉', async () => {
+    await reopen('?phone=1&fest=none');
+    leavePage();
+    expect(kept()?.code).toBe('ABCD');
+    room = { exists: false, phase: 'over' };
+    await reopen('?phone=1&fest=none');
+    expect(harness.opened).toEqual({ hostPlays: true });
+    expect(host.phase).toBe('lobby');
+  });
+
+  it('联机桌来的：码在地址里，不用问，关卡照样接着', async () => {
+    await reopen('?phone=1&fest=none&room=ABCD&table=T1');
+    host.setTier(1);
+    host.pickLevel(1);
+    await settle();
+    const was = host.level.id;
+    leavePage();
+    asked = [];
+    await reopen('?phone=1&fest=none&room=ABCD&table=T1');
+    expect(asked.filter((u) => u.includes('/api/rooms/'))).toEqual([]);
+    expect(harness.opened).toBeNull();
+    expect(host.level.id).toBe(was);
+  });
+
+  it('按左上角的大厅：房间跟着关，别人马上知道；不再认这个房间，也不闪一下「房间已经结束」', async () => {
+    await reopen('?phone=1&fest=none');
+    leavePage();
+    expect(kept()?.code).toBe('ABCD');
+    front().away!();
+    expect(host.link.room.view().phase).toBe('ended');
+    expect(kept()).toBeNull();
+    expect(harness.elements.get('fatal')!.hidden).toBe(true);
+    vi.advanceTimersByTime(400);
+    expect(harness.went).toEqual(['/']);
+  });
 });

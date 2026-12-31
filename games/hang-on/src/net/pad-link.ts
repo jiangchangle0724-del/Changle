@@ -91,6 +91,8 @@ export class PadLink {
   private item: ItemId | null = null;
   private achvs: AchvId[] | null = null;
   private assist = false;
+  /** 主机最后一次说话（什么都算，平常一秒四声 ping）是什么时候。 */
+  heardAt = performance.now();
 
   constructor(
     readonly code: string,
@@ -217,6 +219,7 @@ export class PadLink {
   }
 
   private onLink(data: LinkMsg, viaDirect: boolean): void {
+    this.heardAt = performance.now();
     switch (data.k) {
       case 'sdp':
         if (data.sdp.type === 'offer') void this.answer({ type: 'offer', sdp: data.sdp.sdp });

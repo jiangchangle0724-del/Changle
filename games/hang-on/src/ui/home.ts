@@ -74,6 +74,8 @@ export interface HomeActions {
   turn?(): void;
   /** 来追我（12-24）：看谁追过；不追了，自己玩；看有人来追过的那一条。 */
   chase?: { board(): void; leave(): void; news(): void };
+  /** 去首页（主机页：房间跟着关，别人的手机马上知道）；不写就是直接走，别人接着玩。 */
+  away?(): void;
   /** 联机桌：回到桌上。ends：大家一起回、这局结束（大屏、桌子主人的手机），要按两下。 */
   table?: TableWay;
 }
@@ -147,7 +149,7 @@ export function mountHome(parent: HTMLElement, kind: HomeKind, act: HomeActions)
   hall.hidden = !!act.table;
   let sure: ReturnType<typeof setTimeout> | null = null;
   const goHome = (): void => {
-    if (sure || (last?.people.length ?? 0) < 2) return location.assign('/');
+    if (sure || (last?.people.length ?? 0) < 2) return act.away ? act.away() : location.assign('/');
     hall.classList.add('armed');
     label(hall, tr('再按一下', 'Tap again'));
     sure = setTimeout(() => {

@@ -235,6 +235,13 @@ export function heightOf(total: number, people: number): number {
 }
 
 type Tally = Partial<Record<Stat, number>>;
+/** 一晚的账记下来的样子（主人出去再回来，src/host/carry.ts）。 */
+export interface PartyKept {
+  at: number;
+  rounds: PartyRound[];
+  rows: PartyRow[];
+  tallies: [string, Tally][];
+}
 
 /** 一晚上的账（主机上一份）。 */
 export class Party {
@@ -330,6 +337,17 @@ export class Party {
 
   view(on = true): PartyView {
     return { on, at: this.at, rounds: this.rounds, rows: this.rows.map((r) => ({ ...r, got: [...r.got] })) };
+  }
+
+  keep(): PartyKept {
+    return { at: this.at, rounds: this.rounds, rows: this.rows, tallies: [...this.tallies] };
+  }
+  static back(k: PartyKept): Party {
+    const p = new Party(k.rounds);
+    p.at = k.at;
+    p.rows.push(...k.rows);
+    for (const [key, t] of k.tallies) p.tallies.set(key, t);
+    return p;
   }
 }
 
