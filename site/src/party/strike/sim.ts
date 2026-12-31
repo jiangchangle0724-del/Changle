@@ -935,7 +935,7 @@ export function step(g: Table) {
     }
     if (!open) continue;
     if (S.fire) {
-      S.idle = 0;
+      S.idle = S.load.length || S.scoop >= 0 ? 0 : S.idle + dt;
       if (S.scoop < 0 && S.wait <= 0) {
         if (S.load.length) {
           shoot(g, S);
@@ -946,8 +946,9 @@ export function step(g: Table) {
         }
       }
     } else S.idle += dt;
-    // let go, and the spout dips into the fire: the beads lying at its foot come up, the whitest first
-    if (S.scoop < 0 && !S.fire && S.idle > 0.07 && S.load.length < g.size.hold) {
+    // let go, and the spout dips into the fire: the beads lying at its foot come up, the whitest first. (Empty and still held,
+    // it does so by itself, only later: a spout that did nothing seemed broken)
+    if (S.scoop < 0 && S.idle > (S.fire ? 0.4 : 0.07) && S.load.length < g.size.hold) {
       let any = false;
       for (const b of g.beads)
         if (b.on === FIRE && b.to === S.i) {

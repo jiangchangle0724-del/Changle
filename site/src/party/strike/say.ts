@@ -68,7 +68,7 @@ export const TIPS: Record<Tip, T> = {
   hold: { zh: "按住发射，手指到哪就打到哪", en: "Hold to fire. It goes where your finger is" },
   tilt: { zh: "按住发射，左右倾斜手机来瞄准", en: "Hold to fire. Tilt the phone left and right to aim" },
   mouse: { zh: "按住鼠标发射，指到哪就打到哪", en: "Hold the mouse button to fire. It goes where you point" },
-  scoop: { zh: "打空了，松手，从火里舀珠子", en: "Empty. Let go to scoop beads out of the fire" },
+  scoop: { zh: "打空了会自己舀，松手舀得更快", en: "Empty: it scoops by itself. Let go and it is quicker" },
   white: { zh: "等珠子烧白了再舀，又快又重", en: "Wait until they glow white: they hit harder" },
   side: { zh: "按住自己这半边发射，松手舀珠子", en: "Hold your half to fire. Let go to scoop" },
   mine: { zh: "亮着白圈的炉口是你的", en: "The spout with the white light is yours" },

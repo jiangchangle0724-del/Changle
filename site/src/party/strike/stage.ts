@@ -43,6 +43,8 @@ export type Look = {
   roar: number[];
   dim: number;
   muzzle: number[];
+  /** how brightly a line shows where each spout points (0: not at all; only the ones played here have it) */
+  guide: number[];
   lampFx: ArrayLike<number>;
   beast: Beast;
   flash: V3;
@@ -57,15 +59,37 @@ export type Look = {
   glow: number;
   /** the front row of people is not drawn: it would stand before the table */
   clear: boolean;
+  /** how much lower the near string of lanterns hangs (the score stands there on a phone with a notch) */
+  hang: number;
 };
-/** What a bead carries for the eyes alone: where it was last drawn, where it lies in its spout. */
-type Seen = Bead & { px?: number; pz?: number; sx?: number; was?: number; wm?: number };
+/**
+ * What a bead carries for the eyes alone: `px`, `pz` where it was last drawn on the lane; `sx`, `sy`, `sz` where it is drawn
+ * while it lies in a fire or waits in a row; `was`, `wm` where that was, and whose; `go` how far it has come from the fire
+ * (`fx`, `fy`, `fz`) to its row, 0 to 1; `hue` whose colour it has, 0 gold to 1 jade: in a fire it takes on that fire's.
+ */
+type Seen = Bead & {
+  px?: number;
+  pz?: number;
+  sx?: number;
+  sy?: number;
+  sz?: number;
+  was?: number;
+  wm?: number;
+  go?: number;
+  fx?: number;
+  fy?: number;
+  fz?: number;
+  hue?: number;
+};
 
 /** How deep the fire's trough is, the rail's width and height, half the size of the maps the lane keeps of itself. */
 const TROUGH = 1.7;
 const RAIL = 0.62;
 const HIGH = 0.46;
 const MAP = [6.4, 12.4];
+/** The near string of lanterns: how many, and where the middle one hangs. */
+const STRING = 9;
+export const LAMP_AT = [0, 5, -14.4];
 const VERT = `layout(location=0) in vec2 q; out vec2 uv; void main(){ uv=q*.5+.5; gl_Position=vec4(q,0.,1.); }`;
 
 // ---------- shared by every shader: the colours of hot metal, and the night around the table
@@ -120,11 +144,25 @@ const place = (x: number, y: number, z: number, a = 0, s = 1): M4 => {
   return new Float32Array([c, 0, q, 0, 0, s, 0, 0, -q, 0, c, 0, x, y, z, 1]);
 };
 const MIRROR = new Float32Array([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+/**
+ * Where a spout stands and which way it points: its mouth is at +z in its own frame, and its beads go exactly there (sim.ts,
+ * `shoot`: sideways by the sine of the aim, down the lane by its cosine). Gold's once leant the other way, mirrored, and
+ * went out like that (Steve, 2026-12-31): tests/strike.test.ts holds the two together now.
+ */
+export function spout(s: { s: number; x: number; aim: number; kick: number }, k: number): M4 {
+  const back = s.kick * 0.16 * k;
+  const big = 0.35 + 0.65 * k;
+  const way = s.s ? 1 : -1;
+  return place(s.x - Math.sin(s.aim) * back, 0.46 * (0.5 + 0.5 * big), -way * (L + 0.75 + Math.cos(s.aim) * back), s.s ? -s.aim : Math.PI + s.aim, big);
+}
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 
 /** Where to stand so that the whole lane fits between the margins, whatever the shape of the screen. */
-/** `room`: how much of the width the table takes from the side (a big screen has names beside it). */
-export function fit(asp: number, kind: View, room = 0.95): Cam {
+/**
+ * `room`: how much of the width the table takes from the side (a big screen has names beside it). `roof`: how much of the
+ * height is the page's own bar (0 to 1): two people on one phone each need the whole of their fire, the far one too.
+ */
+export function fit(asp: number, kind: View, room = 0.95, roof = 0): Cam {
   if (kind === "side") {
     // from the side, for a big screen: neither fire is nearer
     const fov = (34 * Math.PI) / 180;
@@ -158,7 +196,7 @@ export function fit(asp: number, kind: View, room = 0.95): Cam {
   const wide = Math.min(1, Math.max(0, (asp - 0.5) / 1.1));
   const pitch = duo ? 89.9 : mix(47, 35, wide);
   const fov = ((duo ? 36 : mix(50, 40, wide)) * Math.PI) / 180;
-  const box = duo ? [-0.975, 0.975, -0.955, 0.955] : [-0.97, 0.97, mix(-0.87, -0.93, wide), mix(0.6, 0.6, wide)];
+  const box = duo ? [-0.975, 0.975, -0.965, Math.min(0.955, 0.985 - 2 * roof)] : [-0.97, 0.97, mix(-0.87, -0.93, wide), mix(0.6, 0.6, wide)];
   const up = duo ? [0, 0, -1] : [0, 1, 0];
   const a = (pitch * Math.PI) / 180;
   const pts: V3[] = [];
@@ -373,7 +411,35 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
     gl.deleteFramebuffer(t.fb);
     if (t.rb) gl.deleteRenderbuffer(t.rb);
   };
-  const into = (t: Target | null, wipe = false) => {
+  /** The same size with several samples a point, for smooth edges (null: this phone has none that hold this much light). */
+  type Smooth = { fb: WebGLFramebuffer; w: number; h: number; color: WebGLRenderbuffer; rb: WebGLRenderbuffer };
+  let samples = (() => {
+    const all = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES) as Int32Array | null;
+    return Math.min(4, Math.max(0, ...(all ?? [])));
+  })();
+  function smoothed(w: number, h: number): Smooth | null {
+    if (samples < 2) return null;
+    const fb = gl.createFramebuffer();
+    const color = gl.createRenderbuffer();
+    const rb = gl.createRenderbuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, color);
+    gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.RGBA16F, w, h);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, color);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
+    gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.DEPTH_COMPONENT24, w, h);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+    const made = { fb, w, h, color, rb };
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) return made;
+    dropSmooth(made);
+    return null;
+  }
+  const dropSmooth = (t: Smooth) => {
+    gl.deleteFramebuffer(t.fb);
+    gl.deleteRenderbuffer(t.color);
+    gl.deleteRenderbuffer(t.rb);
+  };
+  const into = (t: { fb: WebGLFramebuffer; w: number; h: number } | null, wipe = false) => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, t ? t.fb : null);
     gl.viewport(0, 0, t ? t.w : canvas.width, t ? t.h : canvas.height);
     if (wipe) {
@@ -766,15 +832,17 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
         const nn = [(-(y1 - y0) / t) * e[0] * way, ((o1 - o0) / t) * way, (-(y1 - y0) / t) * e[1] * way];
         const v = (
           [
-            [a, off[i], o0, y0, run],
-            [b, off[j], o0, y0, run + len],
-            [a, off[i], o1, y1, run],
-            [b, off[j], o1, y1, run + len],
-          ] as [V3, V3, number, number, number][]
-        ).map(([p, f, o, y, u]) => {
+            [a, off[i], o0, y0],
+            [b, off[j], o0, y0],
+            [a, off[i], o1, y1],
+            [b, off[j], o1, y1],
+          ] as [V3, V3, number, number][]
+        ).map(([p, f, o, y]) => {
           const x = p[0] + f[0] * o;
           const z = p[1] + f[1] * o;
-          return [x, y, z, ...nn, ...(uvOf ? uvOf(x, z) : [u, o])];
+          // (how far along this side of the outline it is, measured straight across: at a corner the outer edge reaches further
+          // than the inner one, and the fret between them stood aslant when both had the same number)
+          return [x, y, z, ...nn, ...(uvOf ? uvOf(x, z) : [run + ((x - a[0]) * (b[0] - a[0]) + (z - a[1]) * (b[1] - a[1])) / len, o])];
         });
         out.push(...v[0], ...v[1], ...v[2], ...v[1], ...v[3], ...v[2]);
       }
@@ -959,10 +1027,11 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
   };
   const crowd = [strip(19.5, -1.4, 3.0, 2.6), strip(16.2, -1.4, 2.1, 2.2), strip(13.4, -1.6, 1.3, 1.8)];
   const town = strip(46, -3, 11.5, 1, 3.7);
+  const TONGUES = 13;
   const fires = shape([
     { data: QUAD, sizes: [2] },
-    { max: 2, sizes: [4] },
-  ]);
+    { max: TONGUES * 2, sizes: [4, 3] },
+  ]); // x z height width, side strength seed
   const splats = shape([
     { data: QUAD, sizes: [2] },
     { max: 520, sizes: [4, 4] },
@@ -996,7 +1065,7 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
     ),
     decay: make(
       VERT,
-      `in vec2 uv; out vec4 o; uniform sampler2D uMap; uniform float uDt; void main(){ vec2 e=1./vec2(textureSize(uMap,0)); vec4 c=texture(uMap,uv), b=(texture(uMap,uv+vec2(e.x,0.))+texture(uMap,uv-vec2(e.x,0.))+texture(uMap,uv+vec2(0.,e.y))+texture(uMap,uv-vec2(0.,e.y)))*.25; c=mix(c,b,min(.5,uDt*5.)); o=max(c*exp(-uDt*vec4(.95,.95,.35,1.))-uDt*.03,0.); }`,
+      `in vec2 uv; out vec4 o; uniform sampler2D uMap; uniform float uDt; void main(){ vec2 e=1./vec2(textureSize(uMap,0)); vec4 c=texture(uMap,uv), b=(texture(uMap,uv+vec2(e.x,0.))+texture(uMap,uv-vec2(e.x,0.))+texture(uMap,uv+vec2(0.,e.y))+texture(uMap,uv-vec2(0.,e.y)))*.25; c=mix(c,b,min(.5,uDt*5.)); o=max(c*exp(-uDt*vec4(1.55,1.55,.35,1.))-uDt*.03,0.); }`,
     ),
     trail: make(
       `layout(location=0) in vec2 q; layout(location=1) in vec4 aS; layout(location=2) in vec3 aT; out vec2 vQ; out vec4 vS; out vec3 vT; const vec2 MAP=vec2(${MAP}); void main(){ vec2 m=(aS.xy+aS.zw)*.5, d=aS.zw-aS.xy; float l=length(d); vec2 x=l>1e-4?d/l:vec2(1.,0.), y=vec2(-x.y,x.x); vQ=vec2(q.x*(l*.5+aT.x),q.y*aT.x); vS=vec4(l*.5,0.,0.,0.); vT=aT; gl_Position=vec4((m+x*vQ.x+y*vQ.y)/MAP,0.,1.); }`,
@@ -1037,18 +1106,24 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
     pool: make(
       `layout(location=0) in vec3 aP; uniform mat4 uVP; out vec3 vP; void main(){ vP=aP; gl_Position=uVP*vec4(aP,1.); }`,
       `in vec3 vP; out vec4 o; ${COMMON} ${NOISE} uniform sampler2D uLight;
-      void main(){ float s=vP.z<0.?1.:0.; vec2 p=vP.xz*vec2(.085,.13); float a=fbm(p+vec2(uTime*.012,s*.4)), b=fbm(p*2.3+a*.35-vec2(0.,uTime*.02)); float m=b*.6+a*.4, crust=smoothstep(.36,.56,m); float seam=smoothstep(.035,.0,abs(m-.60))*.5; float e=min(${G.toFixed(2)}-abs(vP.x),min(abs(vP.z)-${L.toFixed(2)},${(L + TROUGH).toFixed(2)}-abs(vP.z))); float t=(mix(.66,.21,crust)+seam*.42)*mix(.55,1.,smoothstep(0.,.4,e)); t*=s>.5?uRoar.y:uRoar.x; float sh=texture(uLight,lane(vP.xz)).a; o=vec4(ember(t,s)*mix(.62,.35,min(sh,1.)),1.); }`,
+      // a bed of coals: every lump has its own glow that comes and goes, dark on top, and the fire shows between them
+      vec2 h2(vec2 p){ vec2 q=vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))); return fract(sin(q)*43758.5453); }
+      void main(){ float s=vP.z<0.?1.:0.; vec2 p=vP.xz*3.1; float spot=smoothstep(.40,.66,fbm(vP.xz*vec2(.11,.16)+vec2(s*.4,-uTime*.021))); p+=(vec2(fbm(p*.11),fbm(p*.11+.5))-.5)*1.5; vec2 c=floor(p), f=p-c; float d1=9., d2=9., own=0.; for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++){ vec2 g=vec2(float(i),float(j)), h=h2(c+g), r=g+.15+.7*h-f; float d=dot(r,r); if(d<d1){ d2=d1; d1=d; own=h.x+h.y*3.7; } else d2=min(d2,d); } float gap=sqrt(d2)-sqrt(d1);
+        float breath=.5+.5*sin(uTime*(.7+.5*fract(own*5.1))+own*19.), body=smoothstep(.0,.30,gap+.05*spot), e=min(${G.toFixed(2)}-abs(vP.x),min(abs(vP.z)-${L.toFixed(2)},${(L + TROUGH).toFixed(2)}-abs(vP.z))); float t=mix(.40+.34*spot,.09+(.07+.20*fract(own*3.3))*breath+.17*spot,body)+.16*(fbm(p*.21)-.5); t*=mix(.5,1.,smoothstep(0.,.45,e))*(s>.5?uRoar.y:uRoar.x); float sh=texture(uLight,lane(vP.xz)).a; o=vec4(ember(t,s)*mix(.60,.34,min(sh,1.)),1.); }`,
     ),
     solid: make(
       SOLIDV,
-      `in vec3 vP,vN; in vec2 vU; out vec4 o; ${COMMON} ${LIT} uniform sampler2D uPic; uniform float uKind,uHeat,uTint,uSide,uMat; uniform vec4 uInk;
+      `in vec3 vP,vN; in vec2 vU; out vec4 o; ${COMMON} ${LIT} uniform sampler2D uPic; uniform float uKind,uHeat,uTint,uSide,uMat; uniform vec4 uInk,uScore;
       void main(){ if(uMirror>.5&&vP.y<.0) discard; vec3 n=normalize(vN), v=normalize(uEye-vP), glow=vec3(0.); vec3 base=vec3(.30,.27,.27), f0=vec3(.20,.17,.16); float rough=.6;
         if(uKind<.5){ // rails: dark stone, a bronze fret let into the top
-          float on=step(.5,n.y)*smoothstep(.10,.13,vU.y)*smoothstep(.53,.50,vU.y); float g=on*texture(uPic,vec2(vU.x*2.35,(vU.y-.115)/.395)).r; float s=smoothstep(3.,-3.,vP.z); float near=smoothstep(2.,10.,abs(vP.z)); base=mix(vec3(.20,.20,.25),vec3(.42,.24,.10),g); f0=mix(vec3(.05),vec3(.72,.44,.20),g); rough=mix(.75,.35,g); glow=ember(.30+.30*near,s)*g*(.10+.42*near*(s>.5?uRoar.y:uRoar.x)); }
+          float on=step(.5,n.y)*smoothstep(.10,.13,vU.y)*smoothstep(.53,.50,vU.y); float g=on*texture(uPic,vec2(vU.x*2.35,(vU.y-.115)/.395)).r; float s=smoothstep(3.,-3.,vP.z); float near=smoothstep(2.,10.,abs(vP.z)); float hole=0., ring=0., won=0.;
+          if(uScore.z>.5&&n.y>.5){ // the score, on both rails: a stud for every goal it takes, lit when it is in
+            vec2 q=vec2(abs(vP.x)-${(W + RAIL * 0.5).toFixed(3)},abs(vP.z)-.75); float i=clamp(floor(q.y/uScore.w+.5),0.,uScore.z-1.); q.y-=i*uScore.w; float d=length(q); hole=smoothstep(.150,.128,d); ring=smoothstep(.212,.190,d)-hole; won=step(i+.5,vP.z<0.?uScore.y:uScore.x)*(1.-.25*d/.13); g*=smoothstep(.225,.25,d); }
+          g=max(g,ring); base=mix(vec3(.20,.20,.25),vec3(.42,.24,.10),g)*(1.-.85*hole); f0=mix(vec3(.05),vec3(.72,.44,.20),g); rough=mix(.75,.35,g); glow=ember(.30+.30*near,s)*g*(1.-.7*ring)*(.10+.42*near*(s>.5?uRoar.y:uRoar.x))+ember(.80,vP.z<0.?1.:0.)*hole*won+vec3(.085,.054,.026)*ring*uDim+ember(.15,vP.z<0.?1.:0.)*hole*(1.-won)*.045; }
         else if(uKind<1.5){ // a puck: cast bronze, the character filled with whatever last hit it
           vec2 e=vec2(1./256.,0.); float r=texture(uPic,vU).r, top=step(.9,n.y); vec2 b=vec2(texture(uPic,vU+e.xy).r-texture(uPic,vU-e.xy).r,texture(uPic,vU+e.yx).r-texture(uPic,vU-e.yx).r); mat3 m=mat3(1.); n=normalize(n+top*vec3(-b.x,0.,-b.y)*.9); float ink=top*smoothstep(.45,.75,r); float s=clamp(uTint*.5+.5,0.,1.);
           base=mix(vec3(.40,.235,.11),vec3(.16,.30,.26),.35*(1.-r)*top); f0=vec3(.80,.50,.24); rough=.38; if(uMat>1.5){ base=vec3(.16,.30,.42); f0=vec3(.42,.55,.66); rough=.12; } else if(uMat>.5){ base=vec3(.40,.39,.43)*(1.15-.5*r); f0=vec3(.09); rough=.72; }
-          vec3 mine=mix(ember(.50+.34*uHeat,0.),ember(.50+.34*uHeat,1.),smoothstep(.40,.60,s)); glow=mix(mix(vec3(.80,.74,.62)*.55,uInk.rgb,uInk.a),mix(mine,uInk.rgb*1.3,uInk.a),min(1.,abs(uTint)*2.2))*ink*(1.+.9*uHeat)*(uMat>.5?0.:1.); if(uMat>1.5) glow=vec3(.05,.12,.19)*(.5+.5*n.y)+vec3(.30,.55,.75)*r*top*.35; glow+=mix(ember(uHeat*.54,0.),ember(uHeat*.54,1.),smoothstep(.4,.6,s))*uHeat*((1.-top)*.9+top*smoothstep(.2,.5,r)*(1.-ink)*.9+.12); }
+          vec3 mine=mix(ember(.50+.34*uHeat,0.),ember(.50+.34*uHeat,1.),smoothstep(.40,.60,s)); glow=mix(mix(vec3(.80,.74,.62)*.55,uInk.rgb,uInk.a),mix(mine,uInk.rgb*1.3,uInk.a),min(1.,abs(uTint)*2.2))*ink*(1.+.9*uHeat)*(uMat>.5?0.:1.); if(uMat>1.5) glow=vec3(.05,.12,.19)*(.5+.5*n.y)+vec3(.30,.55,.75)*r*top*.35; glow+=mix(ember(uHeat*.54,0.),ember(uHeat*.54,1.),smoothstep(.4,.6,s))*uHeat*((1.-top)*.9+top*smoothstep(.2,.5,r)*(1.-ink)*.9+.12)*(uMat>.5&&uMat<1.5?mix(.16,1.1,top*smoothstep(.2,.5,r)):1.); }
         else { // the spout
           base=vec3(.085,.045,.020); f0=vec3(.86,.54,.26); rough=.24; float hot=smoothstep(.60,.97,vU.x); glow=ember(uHeat*.72*hot,uSide)*hot*.45; if(vU.y>18.5) glow=ember(.35+uHeat*.75,uSide); }
         vec3 dir,l=lit(vP,n,dir); vec3 r=reflect(-v,n); float fr=pow(max(1.-max(dot(n,v),0.),0.),5.); vec3 h=normalize(v+dir); vec3 c=base*(l*.50+vec3(.42,.48,.74)*.050*uDim*(.5+.5*n.y))+l*f0*(pow(max(dot(n,h),0.),mix(90.,14.,rough))*1.5+.10*pow(max(1.-max(dot(n,v),0.),0.),2.));
@@ -1056,11 +1131,13 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
     ),
     ball: make(
       BALLV,
-      `in vec3 vP,vN; in vec3 vH; out vec4 o; ${COMMON} ${LIT} uniform float uLamp;
+      `in vec3 vP,vN; in vec3 vH; out vec4 o; ${COMMON} ${NOISE} ${LIT} uniform float uLamp;
       void main(){ if(uMirror>.5&&vP.y<.0) discard; vec3 n=normalize(vN), v=normalize(uEye-vP); float nv=max(dot(n,v),0.);
         if(uLamp>.5){ float a=atan(n.z,n.x), rib=.72+.28*abs(sin(a*7.)); float cap=smoothstep(.86,.93,abs(n.y)); float low=smoothstep(1.,-.6,n.y); vec3 c=mix(vec3(.62,.045,.012),vec3(1.,.23,.045)*1.35,pow(nv,1.5)*(.45+.55*low))*rib*vH.x*uDim; o=vec4(mix(c,vec3(.05,.03,.02),cap),1.); return; }
-        vec3 dir,l=lit(vP,n,dir); vec3 r=reflect(-v,n), h=normalize(v+dir); vec3 cold=vec3(.10,.11,.14)*(l*.5+.05)+l*pow(max(dot(n,h),0.),60.)*1.6+(night(r)*3.+forges(r))*mix(.42,1.,pow(max(1.-nv,0.),5.));
-        vec3 hot=ember(vH.x,vH.y)*mix(.42,1.,pow(nv,.8))*mix(.8,1.,vH.z); hot+=vec3(1.,.97,.9)*vH.z*smoothstep(.05,.5,vH.x)*(.35+.9*pow(max(1.-nv,0.),2.)); o=vec4(cold*(1.-smoothstep(.1,.7,vH.x))+hot,1.); }`,
+        // forged iron: grey and a little rough when it is cold, red at the edge and lighter at heart as it heats, white-hot through and through
+        vec3 dir,l=lit(vP,n,dir); vec3 r=reflect(-v,n), h=normalize(v+dir); float T=vH.x, skin=fbm(n.xz*.19+vP.xz*.11), rim=pow(max(1.-nv,0.),3.);
+        vec3 cold=vec3(.150,.150,.155)*(.7+.6*skin)*(l*.62+vec3(.42,.48,.74)*.09*uDim*(.5+.5*n.y))+l*pow(max(dot(n,h),0.),26.)*.85+(night(r)*1.2+forges(r)*.55)*mix(.30,.9,rim);
+        float t=T*(.80+.24*nv)-(skin-.5)*.34*(1.-T); vec3 hot=ember(t,vH.y)*mix(.55,1.,nv); vec3 edge=mix(vec3(1.,.80,.42),vec3(.55,1.,.90),vH.y)*vH.z*rim*2.*smoothstep(.12,.6,T); o=vec4(min(cold*(1.-smoothstep(.12,.62,T))+hot+edge,vec3(6.)),1.); }`,
     ),
     orb: make(
       `layout(location=0) in vec3 aP; layout(location=1) in vec4 aI; layout(location=2) in vec4 aC; layout(location=3) in vec4 aS; layout(location=4) in float aY; uniform mat4 uVP; out vec3 vP,vN,vL; out vec4 vC; out float vK; void main(){ float c=cos(aY), s=sin(aY); vec3 n=normalize(aP/aS.xyz), p=aP*aS.xyz*aI.w; vN=vec3(n.x*c+n.z*s,n.y,n.z*c-n.x*s); vP=vec3(p.x*c+p.z*s,p.y,p.z*c-p.x*s)+aI.xyz; vL=aP; vC=aC; vK=aS.w; gl_Position=uVP*vec4(vP,1.); }`,
@@ -1068,14 +1145,20 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
         if(vK>.5&&vK<1.5){ float a=atan(vL.z,vL.x), rib=.74+.26*abs(sin(a*6.)), cap=smoothstep(.86,.93,abs(vL.y)); o=vec4(mix(vC.rgb*vC.a*(.35+.9*pow(nv,1.4))*rib+vC.rgb*l*.25,vec3(.05,.035,.02)+l*.12,cap),1.); return; } // paper over a flame
         float shine=pow(max(dot(n,normalize(v+dir)),0.),vK>1.5?70.:9.)*(vK>1.5?1.6:.18); o=vec4(vC.rgb*(l*.62+amb*2.2)+l*shine+vC.rgb*vC.a+vC.rgb*pow(max(1.-nv,0.),2.5)*(vK>1.5?.1:.35)*(lum(l)+.25),1.); }`,
     ),
+    // where a spout points: dashes of light on the stone, from its mouth, fainter the further they are
+    guide: make(
+      `layout(location=0) in vec2 q; uniform mat4 uVP; uniform vec4 uAt; uniform vec4 uLine; out vec2 vQ; void main(){ vec2 d=uAt.zw, s=vec2(d.y,-d.x); float t=mix(uLine.x,uLine.y,q.y*.5+.5); vec2 p=uAt.xy+d*t+s*q.x*uLine.z; vQ=vec2(q.x,t); gl_Position=uVP*vec4(p.x,.018,p.y,1.); }`,
+      `in vec2 vQ; out vec4 o; uniform vec4 uLine; uniform vec4 uInk; void main(){ float k=fract(vQ.y*1.25)-.5; float a=smoothstep(.30,.20,abs(k))*smoothstep(1.,.25,abs(vQ.x))*smoothstep(uLine.x,uLine.x+.35,vQ.y)*(1.-smoothstep(uLine.x+.4,uLine.y,vQ.y)); o=vec4(uInk.rgb*a*uInk.a,0.); }`,
+    ),
     decal: make(
       `layout(location=0) in vec2 q; uniform mat4 uVP; uniform vec4 uAt; out vec2 vQ; void main(){ float c=cos(uAt.w), s=sin(uAt.w); vQ=q*.5+.5; vec2 d=q*uAt.z; gl_Position=uVP*vec4(uAt.x+d.x*c-d.y*s,.016,uAt.y+d.x*s+d.y*c,1.); }`,
       `in vec2 vQ; out vec4 o; uniform sampler2D uPic; uniform vec4 uInk; void main(){ o=vec4(uInk.rgb*texture(uPic,vQ).r*uInk.a,0.); }`,
     ),
     flame: make(
-      `layout(location=0) in vec2 q; layout(location=1) in vec4 aI; uniform mat4 uVP; uniform float uAcross; out vec3 vQ; out vec2 vS; void main(){ vQ=vec3(q.x,q.y*.5+.5,aI.y); vS=vec2(aI.z,aI.w); vec3 p=uAcross>.5?vec3(-1.2,-.25+vQ.y*aI.y,aI.x+q.x*${(TROUGH * 0.55).toFixed(2)}):vec3(q.x*${(G * 1.0).toFixed(2)},-.25+vQ.y*aI.y,aI.x); gl_Position=uVP*vec4(p,1.); }`,
-      `in vec3 vQ; in vec2 vS; out vec4 o; ${COMMON} ${NOISE} uniform float uMirror;
-      void main(){ float x=vQ.x*.5+.5, y=vQ.y, t=uTime; float a=fbm(vec2(x*.55+vS.x*.37,y*.16*vQ.z-t*.23)), b=fbm(vec2(x*1.4-vS.x*.2+a*.10,y*.34*vQ.z-t*.41)); float edge=smoothstep(0.,.10,x)*smoothstep(1.,.90,x); float h=(a*.62+b*.55)*edge; float f=smoothstep(.0,.42,h-.18-y*.78)*smoothstep(0.,.05,y+.03); o=vec4(ember(f*(.95-.5*y),vS.x)*f*.34*vS.y,0.); }`,
+      // one tongue of flame, turned to the eye: it licks up out of the coals, sways, and is gone at both ends (a sheet of fire right across had a white line where it stood in them)
+      `layout(location=0) in vec2 q; layout(location=1) in vec4 aA; layout(location=2) in vec3 aB; uniform mat4 uVP; uniform vec3 uEye; out vec2 vQ; out vec3 vB; void main(){ vQ=vec2(q.x,q.y*.5+.5); vB=aB; vec3 p=vec3(aA.x,-.26,aA.y); vec2 d=normalize(uEye.xz-p.xz+vec2(0.,1e-3)); p+=vec3(d.y,0.,-d.x)*q.x*aA.w+vec3(0.,vQ.y*aA.z,0.); gl_Position=uVP*vec4(p,1.); }`,
+      `in vec2 vQ; in vec3 vB; out vec4 o; ${COMMON} ${NOISE} uniform float uMirror;
+      void main(){ float y=vQ.y, t=uTime, a=fbm(vec2(vQ.x*.09+vB.z*.37,y*.15-t*.31+vB.z)), b=fbm(vec2(vQ.x*.21+vB.z*.71,y*.33-t*.59+vB.z*2.)); float x=vQ.x+((a-.5)*1.5+(b-.5)*.8)*(.25+y); float w=.74*pow(1.-y,.8)*(.45+.55*smoothstep(0.,.3,y)); float f=smoothstep(w,w*.1,abs(x))*smoothstep(0.,.34,y)*smoothstep(1.,.5,y+(b-.5)*.7); o=vec4(ember(f*(.74-.34*y),vB.x)*f*.42*vB.y,0.); }`,
     ),
     streak: make(
       `layout(location=0) in vec2 q; layout(location=1) in vec3 aP; layout(location=2) in vec3 aV; layout(location=3) in vec3 aT; uniform mat4 uVP; uniform vec2 uPx; uniform float uTail,uMirror,uScale,uThin; out vec2 vQ; out vec3 vT; float uVP_scale(float w){ return uScale/w; }
@@ -1100,14 +1183,15 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
     ),
     post: make(
       VERT,
-      `in vec2 uv; out vec4 o; uniform sampler2D uPic,uBloom; ${NOISE} uniform float uTime,uGlow,uHurt,uHaze; uniform vec2 uRes; uniform vec4 uHeatA; uniform vec3 uWash;
+      `in vec2 uv; out vec4 o; uniform sampler2D uPic,uBloom; ${NOISE} uniform float uTime,uGlow,uHurt,uHaze; uniform vec2 uRes; uniform vec4 uHeatA; uniform vec2 uHeatW; uniform vec3 uWash;
       vec3 film(vec3 x){ x=max(x-.0035,0.);  return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
-      void main(){ vec2 u=uv; vec2 far=(uv.yy-uHeatA.xz)/uHeatA.yw; float near=exp(-far.x*far.x)+exp(-far.y*far.y); vec2 w=vec2(fbm(uv*vec2(1.6,1.)+vec2(0.,-uTime*.32))-.5,fbm(uv*vec2(1.3,.8)+vec2(.4,-uTime*.27))-.5); u+=w*near*uHaze; vec2 k=(uv-.5)*uHurt; vec3 c=vec3(texture(uPic,u+k).r,texture(uPic,u).g,texture(uPic,u-k).b)+texture(uBloom,u).rgb*uGlow; c+=uWash; vec2 q=(uv-.5)*vec2(min(uRes.x/uRes.y,1.),1.); c*=1.-dot(q,q)*.95; c=film(c); c=pow(c,vec3(1./2.2)); c+=(fract(sin(dot(gl_FragCoord.xy+fract(uTime)*61.,vec2(12.9898,78.233)))*43758.5)-.5)*.022; o=vec4(c,1.); }`,
+      void main(){ vec2 u=uv; vec2 far=(uv.yy-uHeatA.xz)/uHeatA.yw; vec2 beside=smoothstep(uHeatW,uHeatW*.6,vec2(abs(uv.x-.5))); float near=exp(-far.x*far.x)*beside.x+exp(-far.y*far.y)*beside.y; vec2 w=vec2(fbm(uv*vec2(1.6,1.)+vec2(0.,-uTime*.32))-.5,fbm(uv*vec2(1.3,.8)+vec2(.4,-uTime*.27))-.5); u+=w*near*uHaze; vec2 k=(uv-.5)*uHurt; vec3 c=vec3(texture(uPic,u+k).r,texture(uPic,u).g,texture(uPic,u-k).b)+texture(uBloom,u).rgb*uGlow; c+=uWash; vec2 q=(uv-.5)*vec2(min(uRes.x/uRes.y,1.),1.); c*=1.-dot(q,q)*.95; c=film(c); c=pow(c,vec3(1./2.2)); c+=(fract(sin(dot(gl_FragCoord.xy+fract(uTime)*61.,vec2(12.9898,78.233)))*43758.5)-.5)*.022; o=vec4(c,1.); }`,
     ),
   };
 
   // ---------- pictures that depend on the size of the screen
-  let S: { w: number; h: number; main: Target; refl: Target; bloom: Target[] } | null = null;
+  let S: { w: number; h: number; main: Target; smooth: Smooth | null; refl: Target; bloom: Target[] } | null = null;
+  let proved = false;
   const HEATW = 208;
   const HEATH = 400;
   const heat = [target(HEATW, HEATH), target(HEATW, HEATH)];
@@ -1132,11 +1216,13 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
     canvas.width = w;
     canvas.height = h;
     if (S) {
+      if (S.smooth) dropSmooth(S.smooth);
       drop(S.main);
       drop(S.refl);
       S.bloom.forEach(drop);
     }
-    S = { w, h, main: target(w, h, { depth: true }), refl: target(w / 2, h / 2, { depth: true, mips: true }), bloom: [] };
+    const smooth = smoothed(w, h);
+    S = { w, h, smooth, main: target(w, h, { depth: !smooth }), refl: target(w / 2, h / 2, { depth: true, mips: true }), bloom: [] };
     for (let i = 1, bw = w / 2, bh = h / 2; i <= 6 && Math.min(bw, bh) > 6; i++, bw /= 2, bh /= 2) S.bloom.push(target(bw, bh));
   }
 
@@ -1219,7 +1305,7 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
 
   const LAMPS: V3[] = [];
   for (const [n, z, y, span, sag] of [
-    [9, -14.4, 5.0, 11.5, 1.5],
+    [STRING, LAMP_AT[2], LAMP_AT[1], 11.5, 1.5],
     [11, -21, 11.2, 20, 2.4],
   ])
     for (let i = 0; i < n; i++) {
@@ -1313,7 +1399,7 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
   function draw(v: Look) {
     if (!S || gl.isContextLost()) return;
     const { g, cam, time, lag, me, seat, dim, roar } = v;
-    const { main, refl, bloom } = S;
+    const { main, smooth, refl, bloom } = S;
     const wide = S.w;
     const high = S.h;
     const duo = v.view === "duo";
@@ -1343,7 +1429,9 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
     const cy = Math.cos(yaw);
     const sy = Math.sin(yaw);
     const eyeL = [cy * cam.eye[0] + sy * cam.eye[2], cam.eye[1], cy * cam.eye[2] - sy * cam.eye[0]];
+    const studs = Math.min(0.86, 5.6 / Math.max(1, v.win));
     shared = {
+      uScore: v.score ? [v.score[0], v.score[1], v.win, studs] : NOINK,
       uTime: time,
       uFlash: v.flash,
       uNoise: noise,
@@ -1357,48 +1445,123 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
     // what is where
     for (const s of [beads, lamps, splats, trails, streaks, fires, orbs]) s.live!.n = 0;
     const at = (o: Bead | Puck, e?: number[]) => [o.x + o.vx * lag + (e ? e[0] : 0), o.z + o.vz * lag + (e ? e[1] : 0)];
+    // (among others on my side, mine have a bright rim: alone I know which ones are mine)
+    const rim = n > 1 ? 1 : 0;
+    const soon = (k: number) => 1 - Math.exp(-v.dt * k);
+    const lying: Seen[][] = [[], []];
     for (const b of g.beads as Seen[]) {
-      if (b.on === LOAD || b.on > LYING) {
+      if (b.on === LYING) lying[b.side].push(b);
+      if (b.on !== LANE) {
         b.px = undefined;
         continue;
       }
-      const fly = b.on === LANE;
-      const up = fly && b.air > 0 ? b.air : 0;
-      const [x, z] = fly && !up ? at(b, v.err?.[b.id]) : [b.x, b.z];
-      const y = up ? R + 26 * up * up + 5 * up : fly ? R : -0.24 + R * 0.55;
+      const up = b.air > 0 ? b.air : 0;
+      const [x, z] = up ? [b.x, b.z] : at(b, v.err?.[b.id]);
+      const y = up ? R + 26 * up * up + 5 * up : R;
       const s = b.by;
-      const mine = b.man === me ? 1 : 0;
-      put(beads, x, y, z, R, b.T * 1.06, s, mine);
-      if (fly) {
-        const k = b.T * b.T;
-        if (!up) put(splats, x, z, (3.0 + 1.9 * k) * (0.55 + 0.45 * Z.k), 0, ...FIRE[s].map((c) => c * (0.1 + 0.86 * k) * thin), 0);
-        put(splats, x, z, 0.34 * (0.4 + 0.6 * Z.k), 1, 0, 0, 0, 0.75 * (1 - k));
-        if (!up && b.px !== undefined && Math.hypot(x - b.px, z - b.pz!) < 3)
-          put(trails, b.px, b.pz!, x, z, R * (mine ? 1.5 : 1.15), b.T * (mine ? 1.1 : 0.98 * (0.72 + 0.28 * thin)), s);
-        b.px = up ? undefined : x;
-        b.pz = z;
-      } else {
-        put(splats, x, z, 0.4 * Z.k, 1, 0, 0, 0, 0.7 * (1 - b.T));
-        b.px = undefined;
+      b.hue = s;
+      b.was = LANE;
+      put(beads, x, y, z, R, b.T * 1.06, s, b.man === me ? rim : 0);
+      const k = b.T * b.T;
+      if (!up) put(splats, x, z, (3.0 + 1.9 * k) * (0.55 + 0.45 * Z.k), 0, ...FIRE[s].map((c) => c * (0.1 + 0.86 * k) * thin), 0);
+      put(splats, x, z, 0.34 * (0.4 + 0.6 * Z.k), 1, 0, 0, 0, 0.75 * (1 - k));
+      if (!up && b.px !== undefined && Math.hypot(x - b.px, z - b.pz!) < 3)
+        put(trails, b.px, b.pz!, x, z, R * 0.95, b.T * (0.72 + 0.28 * thin), s);
+      b.px = up ? undefined : x;
+      b.pz = z;
+    }
+    // in the fire they lie beside one another (the table only knows whose foot they roll to), and take on its colour
+    for (const s of [0, 1]) {
+      const e = s ? -1 : 1;
+      const heap = lying[s];
+      for (const b of heap) {
+        if (b.was !== LYING || b.sx === undefined) {
+          b.sx = b.x;
+          b.sz = b.z;
+          b.sy = b.was === LANE ? R : -0.24 + R * 0.55;
+        }
+        b.was = LYING;
+        b.sx += (b.x - b.sx) * soon(9);
+        b.sz! += (b.z - b.sz!) * soon(7);
+        b.sy! += (-0.24 + R * 0.55 - b.sy!) * soon(16);
+        b.hue = (b.hue ?? s) + (s - (b.hue ?? s)) * soon(5);
+      }
+      const far = 2.02 * R;
+      for (let turn = 0; turn < 2; turn++)
+        for (let i = 0; i < heap.length; i++) {
+          const a = heap[i];
+          for (let j = i + 1; j < heap.length; j++) {
+            const b = heap[j];
+            let dx = b.sx! - a.sx!;
+            let dz = b.sz! - a.sz!;
+            const d2 = dx * dx + dz * dz;
+            if (d2 >= far * far) continue;
+            let d = Math.sqrt(d2);
+            if (d < 0.02) {
+              dx = Math.cos(a.id * 2.4 + b.id);
+              dz = Math.sin(a.id * 2.4 + b.id);
+              d = 1;
+            }
+            const k = ((far - Math.min(d, far)) * 0.5) / d;
+            a.sx! -= dx * k;
+            a.sz! -= dz * k;
+            b.sx! += dx * k;
+            b.sz! += dz * k;
+          }
+          a.sx = Math.min(G - R, Math.max(R - G, a.sx!));
+          a.sz = e * Math.min(L + TROUGH - R * 1.05, Math.max(L + R * 0.8, e * a.sz!));
+        }
+      for (const b of heap) {
+        put(beads, b.sx!, b.sy!, b.sz!, R, b.T * 1.06, b.hue!, b.to === me ? rim * 0.7 : 0);
+        put(splats, b.sx!, b.sz!, 0.4 * Z.k, 1, 0, 0, 0, 0.7 * (1 - b.T));
       }
     }
-    // loaded beads wait on the rail behind their spout, the next one in the middle: one row for one, two rows when it is crowded
-    const cols = n === 1 ? 99 : Math.max(3, Math.min(6, Math.floor((Z.gap * 0.96) / (2.1 * R))));
+    // loaded beads wait on the rail behind their spout, half of them on either side, and the row moves up as they are fired,
+    // one side and then the other: a bead never changes sides. In a crowd the rows turn back on themselves.
+    const half = n === 1 ? 6 : Math.max(2, Math.min(3, Math.floor((Z.gap * 0.96) / (4.2 * R))));
     const sp1 = n === 1 ? 0.5 : 2.12 * R;
     for (const m of g.men) {
       const e = m.s ? -1 : 1;
       const c = m.load.length;
-      const z0 = e * (L + TROUGH + (n === 1 ? 0.3 : 0.2));
+      const z0 = e * (L + TROUGH + (n === 1 ? 0.31 : 0.2));
       for (let i = 0; i < c; i++) {
-        const b = g.beads[m.load[c - 1 - i]] as Seen;
-        const j = i % cols;
-        const row = Math.floor(i / cols);
-        const to = m.x + (j & 1 ? 1 : -1) * Math.ceil(j / 2) * sp1;
-        b.sx = b.was === LOAD && b.wm === m.i && b.sx !== undefined ? b.sx + (to - b.sx) * Math.min(1, v.dt * 16) : to;
+        const q = c - 1 - i;
+        const b = g.beads[m.load[q]] as Seen;
+        const j = i >> 1;
+        const row = Math.floor(j / half);
+        const col = row & 1 ? half - 1 - (j % half) : j % half;
+        const tx = m.x + (q & 1 ? 1 : -1) * (0.5 + col) * sp1;
+        const ty = HIGH + R * 0.72;
+        const tz = z0 + e * row * 2.1 * R;
+        if (b.was === LYING && b.sx !== undefined) {
+          // out of the fire and into its row, one after another
+          b.go = -0.09 * i;
+          b.fx = b.sx;
+          b.fy = b.sy;
+          b.fz = b.sz;
+        } else if (b.was !== LOAD || b.wm !== m.i || b.sx === undefined) {
+          b.go = 1;
+          b.sx = tx;
+          b.sy = ty;
+          b.sz = tz;
+        }
         b.was = LOAD;
         b.wm = m.i;
-        put(beads, b.sx, HIGH + R * 0.7, z0 + e * row * 2.1 * R, R * 0.94, b.T * 1.02, m.s, m.i === me ? 0.6 : 0);
-        if (i < 7 && (n < 3 || !(i & 1))) put(splats, b.sx, z0, 1.1, 0, ...FIRE[m.s].map((q) => q * 0.2 * b.T * b.T * thin), 0);
+        if (b.go! < 1) {
+          b.go = Math.min(1, b.go! + v.dt * 4.6);
+          const k = Math.max(0, b.go);
+          const u = k * k * (3 - 2 * k);
+          b.sx = mix(b.fx!, tx, u);
+          b.sy = mix(b.fy!, ty, u) + Math.sin(k * Math.PI) * (0.5 + 0.35 * Z.k);
+          b.sz = mix(b.fz!, tz, u);
+        } else {
+          b.sx! += (tx - b.sx!) * soon(20);
+          b.sy = ty;
+          b.sz! += (tz - b.sz!) * soon(20);
+        }
+        b.hue = m.s;
+        put(beads, b.sx!, b.sy!, b.sz!, R * 0.94, b.T * 1.02, m.s, m.i === me ? rim * 0.7 : 0);
+        if (i < 7 && (n < 3 || !(i & 1))) put(splats, b.sx!, z0, 1.1, 0, ...FIRE[m.s].map((f) => f * 0.2 * b.T * b.T * thin), 0);
       }
       const lit = v.muzzle[m.i];
       if (lit > 0.03) {
@@ -1419,9 +1582,25 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
       const near = side ? 0.5 : s === seat ? 0 : 1;
       put(splats, 0, e * (L + 0.95), 9.5, 0, ...FIRE[s].map((c) => c * 1.35 * roar[s] * flick[s]), 0);
       for (const x of [-2.5, 2.5]) put(splats, x, e * (L + 0.8), 4.6, 0, ...FIRE[s].map((c) => c * 0.75 * roar[s] * flick[s]), 0);
-      put(fires, e * (L + mix(0.9, 1.35, near)), duo ? 0.01 : mix(0.75, 2.1 * (0.8 + 0.2 * roar[s]), near), s, Math.min(2.5, roar[s]));
+      if (duo) continue;
+      // (thin and lower over my own fire, so that I see what lies in it)
+      const tall = mix(1.15, 1.7, near) * (0.75 + 0.25 * Math.min(2.4, roar[s]));
+      for (let i = 0; i < TONGUES; i++) {
+        const u = (i + 0.5) / TONGUES;
+        const beat = 0.62 + 0.38 * Math.sin(time * (2.1 + (i % 5) * 0.43) + i * 2.6) * Math.sin(time * (1.3 + (i % 3) * 0.37) + i);
+        put(
+          fires,
+          (u * 2 - 1) * (G - 0.35) + Math.sin(i * 7.1) * 0.22,
+          e * (L + 0.42 + TROUGH * 0.62 * ((i * 0.618 + 0.1) % 1)),
+          tall * (0.66 + 0.5 * beat),
+          (0.72 + 0.28 * Math.sin(i * 3.7)) * mix(0.5, 1, near),
+          s,
+          Math.min(2.2, roar[s]) * (0.35 + 0.65 * beat) * mix(0.85, 1, near),
+          i * 0.731 + s * 3.3,
+        );
+      }
     }
-    for (const b of g.beads as Seen[]) if (b.on !== LOAD) b.was = b.on;
+    for (const b of g.beads as Seen[]) if (b.on > LYING) b.was = b.on;
     g.pucks.forEach((p, i) => {
       if (p.out >= 0) return;
       const [x, z] = at(p, v.perr?.[i]);
@@ -1449,7 +1628,7 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
       const k = v.lampFx[i];
       const j = l.own === 1;
       const bob = 0.29 + 0.1 * k;
-      const col = l.own < 0 ? [0.3, 0.07, 0.04] : j ? [0.05, 0.8, 0.66] : [1, 0.44, 0.09];
+      const col = l.own < 0 ? [0.3, 0.07, 0.04] : j ? [0.03, 0.56, 0.45] : [1, 0.4, 0.075];
       const e = l.own < 0 ? 0.55 : 0.8 + 1.1 * l.h + 1.6 * k;
       put(
         orbs,
@@ -1468,22 +1647,17 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
       put(splats, l.x, l.z, 0.5, 1, 0, 0, 0, 0.8);
       if (l.own >= 0) put(splats, l.x, l.z, 2.3 + 1.2 * k, 0, ...FIRE[l.own].map((c) => c * (0.2 + 0.34 * l.h + 0.9 * k)), 0);
     });
-    if (v.score) {
-      const { win } = v;
-      const gap = Math.min(0.86, 5.6 / win);
+    if (v.score)
       for (const s of [0, 1])
-        for (let i = 0; i < win; i++)
-          for (const e of [-1, 1]) {
-            const x = e * (W + RAIL * 0.5);
-            const z = (s ? -1 : 1) * (0.75 + i * gap);
-            const lit = i < v.score[s];
-            put(beads, x, HIGH + 0.02, z, 0.165, lit ? 0.8 + 0.1 * Math.sin(time * 5 + i * 2 + e) : 0, s, 0);
-            if (lit) put(splats, x - e * 0.4, z, 2.1, 0, ...FIRE[s].map((c) => c * 0.35), 0);
-          }
-    }
+        for (let i = 0; i < Math.min(v.win, v.score[s]); i++)
+          for (const e of [-1, 1]) put(splats, e * (W - 0.1), (s ? -1 : 1) * (0.75 + i * studs), 1.7, 0, ...FIRE[s].map((c) => c * 0.2), 0);
     for (const f of v.lights) put(splats, f.x, f.z, f.r, 0, f.c[0], f.c[1], f.c[2], 0);
-    for (const l of LAMPS)
-      put(lamps, l[0] + Math.sin(time * 0.9 + l[0]) * 0.08, l[1], l[2], l[3], 0.85 + 0.15 * Math.sin(time * 2.1 + l[0] * 3), 0, 0);
+    LAMPS.forEach((l, i) => {
+      // (from the side the score stands in the middle of the string, the name of the game at its end)
+      if (side && i < STRING && (i % (STRING - 1) === 0 || Math.abs(i - (STRING - 1) / 2) < 2)) return;
+      const y = l[1] - (i < STRING ? v.hang : 0);
+      put(lamps, l[0] + Math.sin(time * 0.9 + l[0]) * 0.08, y, l[2], l[3], 0.85 + 0.15 * Math.sin(time * 2.1 + l[0] * 3), 0, 0);
+    });
     const sp = v.sparks;
     const l = streaks.live!;
     l.n = Math.min(sp.n, NS);
@@ -1544,15 +1718,11 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
       });
       for (const s of g.men) {
         const b = g.beads[s.load[s.load.length - 1]];
-        const k = s.kick * 0.16 * Z.k;
-        const q0 = 0.35 + 0.65 * Z.k;
         const dip = s.scoop > 0 ? Math.sin((s.scoop / 0.32) * Math.PI) : 0;
-        const a = s.s ? -s.aim : Math.PI - s.aim;
-        const at0 = place(s.x - Math.sin(s.aim) * k, 0.46 * (0.5 + 0.5 * q0), (s.s ? -1 : 1) * (L + 0.75 + k), a, q0);
         const c = Math.cos(dip * 0.62);
         const q = Math.sin(dip * 0.62);
         const T = new Float32Array([1, 0, 0, 0, 0, c, q, 0, 0, -q, c, 0, 0, 0, 0, 1]);
-        use(P.solid, { uVP: vp, uM: mul(at0, T), uKind: 2, uHeat: b ? b.T : 0, uSide: s.s, uMirror: m, uPic: fret, uInk: NOINK });
+        use(P.solid, { uVP: vp, uM: mul(spout(s, Z.k), T), uKind: 2, uHeat: b ? b.T : 0, uSide: s.s, uMirror: m, uPic: fret, uInk: NOINK });
         paint(barrel);
       }
       if (orbs.live!.n) {
@@ -1570,7 +1740,7 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
       depth(true, false);
       blend("add");
       if (!duo) {
-        use(P.flame, { uVP: vp, uMirror: mirror, uAcross: side ? 1 : 0 });
+        use(P.flame, { uVP: vp, uMirror: mirror });
         paint(fires);
       }
       use(P.streak, { uVP: vp, uMirror: mirror, uPx: [2 / w, 2 / h], uScale: (h / 2) * proj[5], uTail: v.tail, uThin: Math.max(0.55, h / 1500) });
@@ -1583,7 +1753,7 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
     gl.bindTexture(gl.TEXTURE_2D, refl.tex);
     gl.generateMipmap(gl.TEXTURE_2D);
 
-    into(main, true);
+    into(smooth ?? main, true);
     depth(false, false);
     blend();
     const ty = Math.tan(cam.fov / 2);
@@ -1660,6 +1830,22 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
         paint(decal);
       }
     }
+    if (v.guide.some((k) => k > 0.01)) {
+      depth(true, false);
+      blend("add");
+      g.men.forEach((m, i) => {
+        const k = v.guide[i] ?? 0;
+        if (k <= 0.01) return;
+        const e = m.s ? -1 : 1;
+        use(P.guide, {
+          uVP: VP,
+          uAt: [m.x, e * (L + 0.75), Math.sin(m.aim), -e * Math.cos(m.aim)],
+          uLine: [1.25 * (0.35 + 0.65 * Z.k), 1.25 + 7 * Z.k, 0.075 * (0.5 + 0.5 * Z.k), 0],
+          uInk: [...(m.s ? [0.12, 0.95, 0.78] : [1, 0.52, 0.12]), 0.8 * k],
+        });
+        paint(decal);
+      });
+    }
     things(VP, false);
     glows(VP, 0, wide, high);
     depth(false, false);
@@ -1682,6 +1868,24 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
 
     // bloom, then film
     blend();
+    if (smooth) {
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, smooth.fb);
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, main.fb);
+      gl.blitFramebuffer(0, 0, wide, high, 0, 0, wide, high, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
+      if (!proved) {
+        // (a phone that says it can and can't: the next picture is drawn without)
+        proved = true;
+        if (gl.getError() !== gl.NO_ERROR && !gl.isContextLost()) {
+          samples = 0;
+          dropSmooth(smooth);
+          drop(main);
+          S.smooth = null;
+          S.main = target(wide, high, { depth: true });
+          return;
+        }
+      }
+    }
     let from = main;
     bloom.forEach((b, i) => {
       into(b);
@@ -1701,14 +1905,16 @@ export function stage(canvas: HTMLCanvasElement, { test = false } = {}) {
       const w = VP[7] * 0.4 + VP[11] * z + VP[15];
       return w > 0 ? ((VP[5] * 0.4 + VP[9] * z + VP[13]) / w) * 0.5 + 0.5 : -9;
     };
+    const broad = (z: number) => Math.abs((VP[0] * G) / Math.max(0.1, VP[7] * 0.4 + VP[11] * z + VP[15])) * 0.5;
     const e = seat ? -1 : 1;
     use(P.post, {
       uPic: main.tex,
       uBloom: bloom[0].tex,
       uGlow: v.glow,
       uHurt: v.hurt,
-      uHaze: duo || side ? 0 : 0.01,
-      uHeatA: [y(e * (L + 1)), 0.05, y(-e * (L + 1.5)), 0.06],
+      uHaze: duo || side ? 0 : 0.0032,
+      uHeatA: [y(e * (L + 0.5)), 0.045, y(-e * (L + 0.6)), 0.03],
+      uHeatW: [broad(e * L), broad(-e * L)],
       uRes: [wide, high],
       uWash: v.wash,
     });

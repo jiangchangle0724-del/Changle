@@ -39,7 +39,7 @@ import {
 } from "./sim";
 import { forge, type Forge } from "./sound";
 import { sparks } from "./sparks";
-import { fit, pick, shown, stage, turned, type Beast, type Cam, type Stage, type Word } from "./stage";
+import { fit, LAMP_AT, pick, shown, stage, turned, type Beast, type Cam, type Stage, type Word } from "./stage";
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -82,6 +82,7 @@ export type SceneOptions = {
   calm: () => boolean;
   ears: () => Ears;
   onHud: () => void;
+  /** how far down the page's own bar reaches (px) */ roof: () => number;
   /** the picture is lost and the phone won't give it back, or never could draw it */ onBlind: () => void;
 };
 export type Match = {
@@ -137,6 +138,8 @@ export class Scene {
 
   /* the eye */
   private asp = 0.5;
+  private roof = 0;
+  private hang = 0;
   private cams: { solo: Cam; duo: Cam; side: Cam };
   private cam: Cam;
   private fly = 1;
@@ -155,6 +158,7 @@ export class Scene {
   private shake = 0;
   private linger = 0;
   private muzzle: number[] = [];
+  private guide: number[] = [];
   private readonly lampFx = new Float32Array(40);
   private beast: Beast = { hurt: 0, jaw: 0, look: 0, gone: 0, rage: 0 };
   private stepIn = 0;
@@ -306,8 +310,7 @@ export class Scene {
     const j = this.here.indexOf(i);
     if (j >= 0) {
       if (!live) return REST;
-      const pressed = [...this.fingers.values()].includes(j) || (j === 0 && !this.duo && (this.keys.has(" ") || this.keys.has("ArrowUp")));
-      return hand(this.want[j], pressed && this.phase === "play");
+      return hand(this.want[j], this.pressed(j) && this.phase === "play");
     }
     const mind = this.minds[i];
     if (this.thought[i] !== g.k) {
@@ -320,6 +323,11 @@ export class Scene {
   };
 
   /* ---------------- the hands here ---------------- */
+
+  /** The j-th person on this device holds the trigger. */
+  private pressed(j: number) {
+    return [...this.fingers.values()].includes(j) || (j === 0 && !this.duo && (this.keys.has(" ") || this.keys.has("ArrowUp")));
+  }
 
   private wire() {
     const { canvas } = this;
@@ -334,7 +342,8 @@ export class Scene {
     const aim = (j: number, [x, y]: [number, number]) => {
       const M = this.g?.men[this.here[j]];
       if (!M) return;
-      const [px, pz] = pick(this.cam, this.asp, x, y);
+      // (as the table stands when nothing moves the eye: while it looked up after a goal, or shook, the same finger meant another aim)
+      const [px, pz] = pick(this.base(), this.asp, x, y);
       const d = Math.max(L + 0.75 - pz * (M.s ? -1 : 1), 2.4);
       this.want[j] = clamp(Math.atan2(px - M.x, d), -HAND_LIMIT, HAND_LIMIT);
     };
@@ -882,6 +891,9 @@ export class Scene {
     g.men.forEach((S, i) => {
       const to = S.fire && S.load.length && S.scoop < 0 ? 1 : 0;
       this.muzzle[i] += (to - this.muzzle[i]) * Math.min(1, dt * (to ? 16 : 6));
+      const j = this.phase === "play" ? this.here.indexOf(i) : -1;
+      const line = j < 0 ? 0 : this.pressed(j) ? 1 : 0.4;
+      this.guide[i] = (this.guide[i] ?? 0) + (line - (this.guide[i] ?? 0)) * Math.min(1, dt * 9);
     });
   }
 
@@ -911,7 +923,9 @@ export class Scene {
     }
     // a goal slows the flowers down for a moment
     const q = this.goal ? this.goal.q : 9;
-    fx.step(dt * (q < 0.11 ? 0 : q < 0.75 ? 1 : q < 1.9 && g.n < 3 ? mix(1, 0.34, ease((q - 0.75) / 0.35)) : mix(0.34, 1, ease((q - 1.9) / 0.5)) || 1));
+    // (and when play goes on they are out: a lane strewn with sparks hides the beads)
+    const tired = this.goal && !this.goal.last && q > 1.35 ? 2.4 : 0;
+    fx.step(dt * (q < 0.11 ? 0 : q < 0.75 ? 1 : q < 1.9 && g.n < 3 ? mix(1, 0.34, ease((q - 0.75) / 0.35)) : mix(0.34, 1, ease((q - 1.9) / 0.5)) || 1), dt * tired);
     this.shake *= Math.exp(-dt * 5.2);
     if (this.shake < 0.004) this.shake = 0;
     for (const w of this.words) w.age += dt;
@@ -1057,6 +1071,7 @@ export class Scene {
       roar: this.roar,
       dim: this.dim,
       muzzle: this.muzzle,
+      guide: this.guide,
       lampFx: this.lampFx,
       beast: this.beast,
       flash: lit(k * 1.1),
@@ -1076,6 +1091,7 @@ export class Scene {
       win: g.mode === MILL ? 2 : g.size.win,
       glow: (calm ? 0.1 : 0.17) * (g.n > 3 ? 0.85 : 1),
       clear: !menu && !c,
+      hang: this.side ? 0 : this.hang,
     });
   }
 
@@ -1085,11 +1101,18 @@ export class Scene {
     const { canvas, art } = this;
     const w = Math.max(1, canvas.clientWidth);
     const h = Math.max(1, canvas.clientHeight);
-    const most = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt((w > 900 ? 2.5e6 : 1.7e6) / (w * h)));
+    const most = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt((w > 900 ? 2.5e6 : 1.4e6) / (w * h)));
     const asp = w / h;
-    if (Math.abs(asp - this.asp) > 0.001) {
+    const roof = clamp(this.o.roof() / h, 0, 0.3);
+    if (Math.abs(asp - this.asp) > 0.001 || Math.abs(roof - this.roof) > 0.004) {
       this.asp = asp;
-      this.cams = { solo: fit(asp, "solo"), duo: fit(asp, "duo"), side: fit(asp, "side") };
+      this.roof = roof;
+      this.cams = { solo: fit(asp, "solo"), duo: fit(asp, "duo", 1, roof), side: fit(asp, "side") };
+      // the score stands under the bar, and the lanterns below that
+      const under = 1 - 2 * (roof + 70 / h);
+      const [x, y, z] = LAMP_AT;
+      this.hang = 0;
+      while (this.hang < 3 && shown(this.cams.solo, asp, x, y - this.hang, z)[1] > under) this.hang += 0.1;
       if (this.g) this.aspect();
       if (this.hud.mine) this.where();
     }
