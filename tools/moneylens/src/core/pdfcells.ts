@@ -3,7 +3,7 @@
  * of names over a table. How they make a statement is pdfstatement.ts; how a row set over several lines is put on one,
  * pdfrows.ts.
  */
-import { dayNumber, parseDay, type DateStyle, type Day } from "./dates";
+import { WEEKDAY, dayNumber, parseDay, type DateStyle, type Day } from "./dates";
 import { parseAmount } from "./money";
 import type { PdfLine, PdfRun } from "./pdftext";
 import { tidy } from "./text";
@@ -69,13 +69,18 @@ export type Money = { value: number; minus: boolean; way: "CR" | "DR" | null };
 export function endAmount(words: readonly string[], currency: string, decimal: "." | ","): { money: Money; used: number } | null {
   let at = words.length - 1;
   let way: Money["way"] = null;
+  // (a mark that sends to a note under the table, and the statement's own currency, after the number: "45.10 *", "45.10 CAD")
+  while (at > 0 && (/^[*†‡§^]+$/.test(words[at]!) || isOwn(words[at]!, currency)) && /\d[.,]\d\d\W*$/.test(words[at - 1]!)) at--;
   const marked = /^(cr|dr|od)\.?$/i.exec(words[at] ?? "");
   if (marked && at > 0) {
     way = marked[1]!.toLowerCase() === "cr" ? "CR" : "DR";
     at--;
   }
-  let text = words[at];
+  let text = words[at]?.replace(/(\d\)?)[*†‡§^]+$/, "$1").replace(/^[<[](.*\d)[>\]]$/, "($1)");
   if (text === undefined) return null;
+  // (a minus set apart after the number: "45.10 -")
+  if (/^[-−]$/.test(text) && at > 0 && /\d[.,]\d\d$/.test(words[at - 1]!)) text = `${words[--at]}-`;
+  if (decimal === ".") text = text.replace(/(\d)['’](?=\d{3})/g, "$1,");
   // a currency sign set apart, after the number ("83,58 $")
   if (text === "$" && at > 0) text = `${words[--at]} $`;
   // "CR" written against the number: "73.45CR"
@@ -88,18 +93,26 @@ export function endAmount(words: readonly string[], currency: string, decimal: "
   // thousands set apart by spaces, where a comma is the decimal sign: "1 234,56"
   if (decimal === ",") while (at > 0 && /^[-+($]*\d{1,3}$/.test(words[at - 1]!) && /^\d{3}(?!\d)/.test(text)) text = `${words[--at]} ${text}`;
   // a sign or a currency sign set apart, before the number: "$ 83.58", "- 83.58"
-  if (at > 0 && /^(?:[-+−(]?[A-Z]{0,3}\$|[-+−])$/.test(words[at - 1]!)) text = `${words[--at]}${text}`;
+  // (or both: "- $ 83.58")
+  for (let n = 0; n < 2 && at > 0 && /^(?:[-+−(]?[A-Z]{0,3}\$|[-+−])$/.test(words[at - 1]!) && !/^[-+−(]/.test(text); n++) text = `${words[--at]}${text}`;
   const value = parseAmount(text, currency, { decimal });
   if (value === null) return null;
   return { money: { value: Math.abs(value), minus: value < 0, way }, used: words.length - at };
 }
 
+/** Is this word the statement's own currency? */
+const isOwn = (word: string, currency: string): boolean => { const said = word.toUpperCase(); return said === currency || (currency === "CAD" && said === "CDN"); };
+
 /** A cell that is one amount and nothing else. */
 export function amountOf(cell: Cell, currency: string, decimal: "." | ","): Money | null {
-  // ("= $3,664.79", under a sum)
-  const words = cell.text.replace(/^=\s*/, "").split(" ");
+  // ("= $3,664.79", under a sum; "CR 45.10"; "CAD 45.10")
+  let words = cell.text.replace(/^=\s*/, "").split(" "), way: Money["way"] = null;
+  for (let first = words[0]!; words.length > 1 && (isOwn(first, currency) || (!way && /^[cd]r\.?$/i.test(first))); first = words[0]!) {
+    if (!isOwn(first, currency)) way = /^c/i.test(first) ? "CR" : "DR";
+    words = words.slice(1);
+  }
   const got = endAmount(words, currency, decimal);
-  return got && got.used === words.length ? got.money : null;
+  return got && got.used === words.length ? { ...got.money, way: got.money.way ?? way } : null;
 }
 
 export type NumberRole = "amount" | "out" | "in" | "balance";
@@ -146,8 +159,6 @@ export const DATE_FORMS: readonly { form: RegExp; full: boolean; numbers: boolea
   { form: /^\d{1,2}\/\d{1,2}(?![\d/]|[.,]\d)/, full: false, numbers: true },
   { form: /^(?:\d\d \d\d|\d{1,2}-\d{1,2})(?![\d/-]|[.,]\d)/, full: false, numbers: true, apart: true },
 ];
-/** The day of the week, which some print before the day. */
-const WEEKDAY = /^(?:mon|tue|wed|thu|fri|sat|sun)(?:s|nes|rs|ur)?(?:day)?[.,]{0,2} /i;
 
 /** Is this one real day, in some year and some order? (2000 has a 29th of February.) */
 export const isDate = (written: Written): boolean => {
@@ -240,16 +251,20 @@ export type Columns = {
 /** What a card's two columns are called. "Payments" beside anything else can be money out. */
 const BOUGHT = /^(?:charges?|purchases?|achats?)\b/, PAID_IN = /^(?:your )?payments?\b|^paiements?\b/;
 
+/** One column for both ways, by a name that says both: "Debit/Credit", "Deposits & withdrawals". */
+const BOTH_WAYS = /\b(?:withdrawals?|debits?|retraits?)\b ?(?:\/|&|and|or|et|ou) ?(?:deposits?|credits?|depots?)\b|\b(?:deposits?|credits?|depots?)\b ?(?:\/|&|and|or|et|ou) ?(?:withdrawals?|debits?|retraits?)\b/;
 export const numberRole = (text: string): NumberRole | null =>
-  /withdraw|debit|deduct|retrait|sortie|(?:paid|funds|money) out|支出|借方/.test(text)
-    ? "out"
-    : /deposit|credit|\badded\b|depot|entree|(?:paid|funds|money) in\b|存入|收入|贷方/.test(text)
-      ? "in"
-      : /balance|solde|余额/.test(text)
-        ? "balance"
-        : /amount|montant|金额/.test(text)
-          ? "amount"
-          : null;
+  BOTH_WAYS.test(text)
+    ? "amount"
+    : /withdraw|debit|deduct|retrait|sortie|(?:paid|funds|money) out|支出|借方/.test(text)
+      ? "out"
+      : /deposit|credit|\badded\b|depot|entree|(?:paid|funds|money) in\b|存入|收入|贷方/.test(text)
+        ? "in"
+        : /balance|solde|余额/.test(text)
+          ? "balance"
+          : /amount|montant|金额/.test(text)
+            ? "amount"
+            : null;
 
 /** Does a cell have a letter in it, or the sign for a number? What has none stands under no name and is no name: a page's number, a mark in the margin. */
 export const lettered = (cell: Cell): boolean => /[\p{L}#]/u.test(cell.text);
@@ -302,8 +317,27 @@ export function namesApart(cell: Cell): Cell[] {
 const DAYS_PAIRED = /^trans(?:action)?\.?(?: date)? post(?:ed|ing)?\.?(?: date)?$|^post(?:ed|ing)?\.?(?: date)? trans(?:action)?\.?(?: date)?$/;
 const DESCRIBED = /description|detail|particular|transaction|activity|libelle|operation|说明|摘要|交易/;
 
-/** A row of column names: short cells, a date first, and a column of money to its right. `above` is the line over it, which may finish the names ("POSTING" over "DATE"). */
+/** What some tables call a column that most call otherwise: each is the whole of its name, and is any word where the usual ones make a table. */
+const OTHER_NAMES: readonly (readonly [RegExp, string])[] = [
+  [/^(?:posted|processed|day|when|jour)$/, "Date"],
+  [/^(?:dr|out|outgoing|spent|less|decreases?|subtractions?|money spent|(?:amount|taken|cash) out)$/, "Withdrawals"],
+  [/^(?:cr|in|incoming|received|receipts?|plus|increases?|additions?|money (?:added|received)|(?:amount|put|cash) in)$/, "Deposits"],
+  [/^(?:amt|value|sum|cad|usd|cdn|(?:c|us)?\$|\+ ?\/ ?-)$/, "Amount"], [/^bal$/, "Balance"],
+];
+
+/**
+ * A row of column names: short cells, a date first, and a column of money to its right. `above` is the line over it,
+ * which may finish the names ("POSTING" over "DATE"). By the names most tables have; and by the others some have, where
+ * those make a table and the usual ones none, or one with a column of money less.
+ */
 export function columnsOf(row: readonly Cell[], above: readonly Cell[]): Columns | null {
+  const usual = namedColumns(row, above), other = row.map((cell) => { const said = plain(cell.text).replace(/ ?\((?:\$|cad|usd|cdn)\)$|\.$/, ""), name = OTHER_NAMES.find(([form]) => form.test(said))?.[1]; return name ? { ...cell, text: name } : cell; });
+  if (other.every((cell, i) => cell === row[i])) return usual;
+  const named = namedColumns(other, above);
+  return named && (!usual || named.numbers.length > usual.numbers.length) ? named : usual;
+}
+
+function namedColumns(row: readonly Cell[], above: readonly Cell[]): Columns | null {
   const cells = row.flatMap(datesApart);
   if (cells.length < 3) return null;
   // (two days side by side can be named without the word: "Trans.  Post  Description  Amount")

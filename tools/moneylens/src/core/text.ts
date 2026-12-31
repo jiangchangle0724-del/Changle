@@ -16,10 +16,12 @@ export function decodeText(bytes: Uint8Array, hint?: Charset): string {
   if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) return new TextDecoder("utf-8").decode(bytes.subarray(3));
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder("utf-16le").decode(bytes.subarray(2));
   if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder("utf-16be").decode(bytes.subarray(2));
-  if (hint && hint !== "utf-8") return new TextDecoder(hint).decode(bytes);
+  if (hint && hint !== "utf-8" && hint !== "windows-1252") return new TextDecoder(hint).decode(bytes);
   try {
+    // (also where a file says Windows-1252: "É" in UTF-8 is two bytes that no word in the other has side by side)
     return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   } catch {
+    if (hint === "windows-1252") return new TextDecoder(hint).decode(bytes);
     try {
       const text = new TextDecoder("gb18030", { fatal: true }).decode(bytes);
       if (/交易|金额|日期|支出|收入|余额|摘要/.test(text)) return text;

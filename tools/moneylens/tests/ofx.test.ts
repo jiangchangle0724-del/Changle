@@ -92,11 +92,15 @@ test("one file, two accounts; an investment account in it is left out and said s
   assert.equal(errorOf("OFXHEADER:100\n\n<OFX><INVSTMTMSGSRSV1><INVSTMTTRNRS><INVSTMTRS><CURDEF>CAD</INVSTMTRS></INVSTMTTRNRS></INVSTMTMSGSRSV1></OFX>"), "no-accounts");
 });
 
-test("amounts: a comma before the cents is read, a thousands mark is not guessed at", () => {
+test("amounts: a comma before the cents is read, thousands set apart where a point is before the cents, and no mark is guessed at", () => {
   const trn = (amount: string) => `<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261005<TRNAMT>${amount}<FITID>x${amount}<NAME>SHOP</STMTTRN>`;
   const s = one(bankV1({ lines: [trn("-12,34"), trn("+7"), trn("-.5"), trn("-3.10")].join("\n") }));
   assert.deepEqual(s.lines.map((l) => l.amount), [-1234, 700, -50, -310]);
-  const bad = one(bankV1({ lines: [trn("-3.10"), trn("1,234"), trn("1,234.56"), trn("12.345"), trn("abc"), trn("")].join("\n") }));
+  // (not in the format, and seen all the same: nothing about them is in doubt)
+  const loose = one(bankV1({ lines: [trn("-1,234.56"), trn("1,234,567.80"), trn("-$45.10"), trn("$7.00"), trn(" -3.10 ")].join("\n") }));
+  assert.deepEqual(loose.lines.map((l) => l.amount), [-123456, 123456780, -4510, 700, -310]);
+  assert.equal(loose.unread, 0);
+  const bad = one(bankV1({ lines: [trn("-3.10"), trn("1,234"), trn("12,34.56"), trn("12.345"), trn("abc"), trn("")].join("\n") }));
   assert.deepEqual(bad.lines.map((l) => l.amount), [-310]);
   assert.equal(bad.unread, 5);
   assert.deepEqual(bad.warnings, ["lines-left-out"]);
@@ -112,10 +116,19 @@ test("a line in another currency is not given an amount it doesn't have (ACC-6)"
 test("accents in an older export, and a file with no balance", () => {
   const french = one(latin1(bankV1({ lines: "<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261005<TRNAMT>-4.25<FITID>f1<NAME>CAFÉ DÉPÔT MONTRÉAL</STMTTRN>" })));
   assert.equal(french.lines[0]!.description, "CAFÉ DÉPÔT MONTRÉAL");
+  // UTF-8, under a head that says otherwise: "CAFÃ‰" was what it came to
+  assert.match(bankV1(), /CHARSET:\s*1252/);
+  assert.equal(one(bytesOf(bankV1({ lines: "<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20261005<TRNAMT>-4.25<FITID>f1<NAME>CAFÉ DÉPÔT MONTRÉAL</STMTTRN>" }))).lines[0]!.description, "CAFÉ DÉPÔT MONTRÉAL");
   const bare = one(bankV1({ tail: "" }));
   assert.equal(bare.closing, undefined);
   assert.deepEqual(bare.warnings, ["no-closing-balance"]);
   assert.equal(reconcile(bare.lines, 102992, bare.closing).status, "unchecked");
+});
+
+test("a file that keeps to the format less than it should: days with dashes, lines with no name", () => {
+  const trn = (day: string, type: string, rest = "") => `<STMTTRN><TRNTYPE>${type}<DTPOSTED>${day}<TRNAMT>-3.10<FITID>${day}${type}${rest}</STMTTRN>`;
+  const s = one(bankV1({ lines: [trn("2026-10-05", "DEBIT"), trn("2026-10-06T00:00:00", "FEE"), trn("20261007120000[-8:PST]", "CHECK", "<CHECKNUM>000017"), trn("20261008", "CHECK"), trn("20261009", "ODD"), trn("20261010", "INT", "<NAME>PEARBELL SAVERS")].join("\n") }));
+  assert.deepEqual(s.lines.map((l) => [l.posted, l.description, l.cheque]), [["2026-10-05", "Debit", undefined], ["2026-10-06", "Service fee", undefined], ["2026-10-07", "Cheque 17", "17"], ["2026-10-08", "Cheque", undefined], ["2026-10-09", "", undefined], ["2026-10-10", "PEARBELL SAVERS", undefined]]);
 });
 
 test("broken files are refused whole (T-11)", () => {

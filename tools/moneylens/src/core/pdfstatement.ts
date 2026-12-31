@@ -120,7 +120,7 @@ function moneyOf(cells: readonly Cell[], columns: Columns, currency: string, dec
   while (rest.length && Object.keys(money).length < columns.numbers.length) {
     const cell = rest[rest.length - 1]!;
     const words = cell.text.split(" ");
-    const got = endAmount(words, currency, decimal);
+    const whole = amountOf(cell, currency, decimal), got = whole ? { money: whole, used: words.length } : endAmount(words, currency, decimal);
     if (!got) break;
     const column = columns.numbers.filter((n) => !(n.role in money) && Math.abs(n.right - cell.right) <= reach).sort((a, b) => Math.abs(a.right - cell.right) - Math.abs(b.right - cell.right))[0];
     if (!column) break;
@@ -145,6 +145,9 @@ function moneyOf(cells: readonly Cell[], columns: Columns, currency: string, dec
 
 const OPENING = /^(?:(?:your )?(?:previous|prior|opening|beginning|starting|last)(?: statement| total| account)* balance|balance (?:(?:brought|carried) )?forward|(?:your )?balance (?:from|on) (?:your |the )?(?:last|previous|prior) statement|(?:votre )?(?:solde (?:precedent|anterieur|reporte|initial|d.ouverture|au debut|(?:du|au) (?:dernier releve|releve precedent))|ancien solde)|上期(?:账单)?余额|期初余额)/;
 const CLOSING = /^(?:(?:your |equals )?(?:new|closing|ending|final|statement|total)(?: new| statement| total| account)* balance|(?:votre )?(?:nouveau solde|solde (?:de cloture|final|de fermeture|total|a la fin|du releve))|本期(?:账单)?余额|期末余额)/;
+/** Anything called a balance, or what is owed; and what is no balance the account began or ended with. */
+const SOME_BALANCE = /\b(?:balance|owing|owed|solde)\b|\b(?:amount|total) due\b|\bbrought forward\b|\b(?:opening|closing) total\b|余额/;
+const OTHER_SUM = /\b(?:available|average|minimum|min|limit|transfers?|interest|overdraft|deposits?|withdrawals?|credits?|debits?|fees?|purchases?|payments?|promotional|advances?|past due|disponible|moyen)\b|可用|最低/;
 const PERIOD = /^(?:statement period|period covered|for the period|periode(?: du releve)?|账单周期)/;
 const DATED = /^(?:statement date|closing date|period ending|date du releve|账单日)/;
 const NUMBER = /^(?:(?:your )?(?:card|account) (?:number|no\.?|#)|numero de (?:carte|compte)|[卡账帐賬帳][号號]|账户号码|[賬帳]戶號碼)(?![a-z])/;
@@ -382,7 +385,7 @@ function yearOf(page: readonly Line[], days: readonly Written[], style: DateStyl
 }
 
 /** `called`: its kind is only what an account is called over the table, not beside the number. `turned`: a card's, that prints what was bought with a minus. */
-type Said = { opening?: Money; closing?: Money; period?: Day[]; dated?: Day; last4?: string; card: boolean; kind?: AccountKind; called?: boolean; turned?: boolean };
+type Said = { opening?: Money; closing?: Money; balances?: Money[]; period?: Day[]; dated?: Day; last4?: string; card: boolean; kind?: AccountKind; called?: boolean; turned?: boolean };
 
 /** Which way a line went by its words: in, out as nearly all do, or not to be told: a card is paid, and a bill is. */
 const wayOf = (words: string): number => (PAID.test(words) || /\b(?:thank you|merci|refund|return|rembours\w*|credits?)\b/.test(words) ? 0 : COMES_IN.test(words) ? 1 : -1);
@@ -451,15 +454,29 @@ function rangeOf(text: string, style?: DateStyle): [Day, Day] | null {
   return null;
 }
 
+/**
+ * The balances an account began and ended with, where the page calls one of them, or both, something the reader does not
+ * know ("Balance on December 1"): the two among all it calls a balance that lie exactly as far apart as the lines come to.
+ * Where none do, or more than one pair, they are as they were.
+ */
+function foundBalances(balances: readonly number[], sum: number, opening: number | undefined, closing: number | undefined): [number | undefined, number | undefined] {
+  const all = new Set(balances);
+  // (lines that come to nothing leave every balance where it was: one alone would seem to be both)
+  if (sum === 0) return [opening, closing];
+  if (opening !== undefined || closing !== undefined) return [opening ?? (all.has(closing! - sum) ? closing! - sum : undefined), closing ?? (all.has(opening! + sum) ? opening! + sum : undefined)];
+  const pairs = [...all].filter((one) => all.has(one + sum));
+  return pairs.length === 1 ? [pairs[0]!, pairs[0]! + sum] : [undefined, undefined];
+}
+
 /** The amount that stands by itself to the right of a label, on its line: the first, and not another label's ("Credit limit"). */
-function beside(cells: readonly Cell[], at: number, name: RegExp, currency: string, decimal: "." | ","): Money | undefined {
+function beside(cells: readonly Cell[], at: number, is: (label: string) => boolean, currency: string, decimal: "." | ","): Money | undefined {
   let label = plain(cells[at]!.text);
   for (const cell of cells.slice(at + 1)) {
     const money = amountOf(cell, currency, decimal);
     if (money) return money;
     // (a day can stand between, or the currency)
     label = `${label} ${plain(cell.text).replace(/^(?:[a-z]{0,3}\$|cad|usd)$/, "")}`;
-    if (!isLabel(label, name)) return undefined;
+    if (!is(label)) return undefined;
   }
   return undefined;
 }
@@ -741,6 +758,12 @@ function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonl
   if (!tables) return { ok: false, error: "layout-unclear" };
   if (found.length > MAX_LINES) return { ok: false, error: "too-long" };
 
+  // --- a column of its own for each way, in which most amounts have a minus: it says what the column does, and turns nothing round
+  for (const way of ["out", "in"] as const) {
+    const all = found.flatMap(({ row }) => row.money[way] ?? []);
+    if (all.filter(({ minus }) => minus).length * 2 > all.length) for (const { row } of found) if (row.money[way]) row.money[way] = { ...row.money[way], minus: !row.money[way].minus };
+  }
+
   // --- the order of month and day, where dates are written in numbers only (the page's own, where the lines' are not)
   const dated = found.flatMap((one) => one.row.dates), numeric = dated.filter((written) => written.numbers && !/^\d{4}/.test(written.raw));
   const reads = (style: DateStyle): boolean => numeric.every((written) => parseDay(written.full ? written.raw : `${written.raw}/2000`, style) !== null);
@@ -785,23 +808,27 @@ function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonl
          * The amount this label names: set against it in the same cell ("Closing balance $1,623.31"), beside it, or, in a
          * box whose names stand over their amounts, under it. There a name can take two lines ("Previous" over "balance").
          */
-        const named = (name: RegExp): Money | undefined => {
+        const named = (is: (label: string) => boolean): Money | undefined => {
           const words = cell.text.split(" "), got = endAmount(words, currency, decimal);
-          if (got && got.used < words.length) return isLabel(plain(words.slice(0, -got.used).join(" ")), name) ? got.money : undefined;
-          const next = isLabel(text, name) ? beside(line.cells, at, name, currency, decimal) : undefined;
+          if (got && got.used < words.length) return is(plain(words.slice(0, -got.used).join(" "))) ? got.money : undefined;
+          const next = is(text) ? beside(line.cells, at, is, currency, decimal) : undefined;
           if (next || line.cells.some((c) => amountOf(c, currency, decimal))) return next;
           let said = text, from: Line = line, over: Cell = cell;
           for (const down of page.slice(row + 1, row + 4)) {
             const beneath = down.y - from.y <= Math.max(from.h, 1) * 2.5 ? down.cells.find((c) => c.x <= over.right + 12 && c.right >= over.x - 12) : undefined;
             if (!beneath) return undefined;
             const money = amountOf(beneath, currency, decimal);
-            if (money) return isLabel(said, name) ? money : undefined;
+            if (money) return is(said) ? money : undefined;
             [said, from, over] = [`${said} ${plain(beneath.text)}`, down, beneath];
           }
           return undefined;
         };
-        said.opening ??= named(OPENING);
-        said.closing ??= named(CLOSING);
+        const opens = named((label) => isLabel(label, OPENING)), closes = named((label) => isLabel(label, CLOSING));
+        said.opening ??= opens;
+        said.closing ??= closes;
+        // (called something else, it can be one of them: the lines tell, `foundBalances`)
+        const some = opens ?? closes ?? named((label) => SOME_BALANCE.test(label) && !OTHER_SUM.test(label));
+        if (some) (said.balances ??= []).push(some);
         if (!said.period && PERIOD.test(text)) {
           // (the two days of a period can be set as one run or as three; what else stands on the line comes after them. The
           // first of them can leave the year to the second: then the next full day on the line is another one, a due date)
@@ -956,6 +983,7 @@ function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonl
       if (run && run.breaksAt === undefined) [opening, closing] = [opening ?? run.opening, closing ?? run.closing];
       else if (run && opening !== undefined && lines.at(-1)!.balance !== undefined) closing ??= run.closing;
     }
+    if (opening === undefined || closing === undefined) [opening, closing] = foundBalances((says.balances ?? []).map((one) => balanceOf(one, credit)), lines.reduce((sum, line) => sum + line.amount, 0), opening, closing);
     if (opening === undefined || closing === undefined) warnings.add("no-closing-balance");
     if (unread.length) warnings.add("lines-left-out");
     const last4 = heading.last4 ?? said.last4;

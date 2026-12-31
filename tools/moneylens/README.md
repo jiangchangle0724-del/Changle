@@ -710,6 +710,10 @@ Most people's "bank statement" is a PDF. A PDF has no columns, only text at plac
   that happens to start with one). A card's balance is what is owed: a balance below zero here,
   unless it says "CR". With no such labels, a balance after every line says both; where only the
   opening one has a label, the last balance printed is the closing one.
+- The columns are found by their names, and by the other names some tables have for them ("Out", "DR", "Posted", "Sum":
+  `OTHER_NAMES`) only where the usual ones make no table, or one with a column of money less. "Debit/Credit" is one
+  column for both ways. A column of its own for one way, in which most amounts have a minus, says it twice: a
+  withdrawal printed "-45.10" under "Withdrawals" went out.
 - A day is read as it is printed ("Dec 5", "DEC05", "05-Dec-26", "2026 Dec 05", "20261205", "12/05", "12 05"…:
   `DATE_FORMS`). Two bare numbers ("7-11", "24 07") are a line's second day only where its first is written so too.
 - Which of two numbers is the month ("05/12"), where every line leaves it open, is what the page calls it
