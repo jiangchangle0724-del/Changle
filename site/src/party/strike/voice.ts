@@ -1,6 +1,6 @@
 /**
  * 趁热打铁: where each recorded line is in its file (site/public/sounds/strike/): [first byte, how many, seconds]. The smith and
- * the people round the table are MiniMax voices, recorded 2026-12-26 with the commercial plan; made with voice/make.py.
+ * the people round the table are MiniMax voices, recorded 2026-12-26 with the commercial plan; made with scripts/strike_voice.py.
  */
 export const CLIPS: Record<"zh" | "en" | "crowd", Record<string, [from: number, bytes: number, seconds: number]>> = {
   zh: {
