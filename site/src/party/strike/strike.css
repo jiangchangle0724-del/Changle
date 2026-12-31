@@ -764,7 +764,8 @@ html.tv-mode:has(.sk-tv:not([data-phase="ready"])) .tv-gate:not(.is-lobby) {
 .sk-tv-names > li {
   position: absolute;
   z-index: 2;
-  max-width: 190px;
+  /* (as far as the edge of the screen, and no further) */
+  max-width: min(190px, calc(var(--room, 100%) - var(--space-3)));
   overflow: hidden;
   color: var(--team);
   font-size: var(--text-xl);

@@ -103,7 +103,7 @@ function Forges({ v, sound }: { v: StrikeView; sound: boolean }) {
           </p>
           <ul className="sk-tv-names">
             {spouts.map((at, i) => (
-              <li key={i} data-side={i < v.n ? "gold" : "jade"} data-house={!v.match?.men[i] || undefined} style={{ left: `${at.x}%`, top: `${at.y}%` }}>
+              <li key={i} data-side={i < v.n ? "gold" : "jade"} data-house={!v.match?.men[i] || undefined} style={{ left: `${at.x}%`, top: `${at.y}%`, ["--room" as string]: `${i < v.n ? at.x : 100 - at.x}%` }}>
                 {who(i)}
               </li>
             ))}
