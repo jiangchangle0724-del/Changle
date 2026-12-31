@@ -70,14 +70,14 @@ export function useTogether(v: StrikeView) {
 /** 趁热打铁 with a phone each (rules of the table: shared/engine/games/strike.ts; the game: party/strike). */
 export function NetStrike({ v, onLeave }: { v: StrikeView; onLeave: () => void }) {
   const { room, me, isHost, g, nameOf } = useRoom();
-  const { lang } = useStore();
+  const { lang, tvSound } = useStore();
   const zh = lang === "zh";
   const custom = usePenaltyText().isCustom;
   const players = usePlayers();
   const watching = useWatching();
-  // the big screen plays it all when there is one; without one, the host's phone. Anyone may
+  // the big screen plays it all when there is one, and the phones only buzz; without one, the host's phone. Anyone may
   const [speaker, setSpeaker] = useState<boolean | null>(null);
-  const loud = speaker ?? (isHost && !room?.screens);
+  const loud = !tvSound && (speaker ?? isHost);
   const [calm, setCalm] = useState(() => reduced());
   const [tilt, setTilt] = useState(false);
   const { box, scene, hud, blind } = useTable(calm, loud ? ALL : OWN);
@@ -168,9 +168,12 @@ export function NetStrike({ v, onLeave }: { v: StrikeView; onLeave: () => void }
   );
   const own = (
     <div className="sk-own" role="group" aria-label={zh ? "这部手机" : "This phone"}>
-      <Tile icon={loud ? Volume2 : VolumeX} on={loud} onChange={setSpeaker} says={zh ? "播报和鼓点从这部手机放" : "The caller and the drums play on this phone"}>
-        {zh ? "播报" : "Caller"}
-      </Tile>
+      {/* (a big screen has it, and no phone: online/oneSound.ts) */}
+      {!tvSound && (
+        <Tile icon={loud ? Volume2 : VolumeX} on={loud} onChange={setSpeaker} says={zh ? "播报和鼓点从这部手机放" : "The caller and the drums play on this phone"}>
+          {zh ? "播报" : "Caller"}
+        </Tile>
+      )}
       {!watching && (
         <Tile icon={Smartphone} on={tilt} onChange={askTilt}>
           {zh ? "倾斜瞄准" : "Tilt to aim"}

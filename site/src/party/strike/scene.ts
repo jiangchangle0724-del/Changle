@@ -587,6 +587,7 @@ export class Scene {
       if (g.n < 3 || mine) fx.drift((s ? -1 : 1) * (L + 0.8), s, 14);
     } else if (e.k === "dry" && near) {
       this.hit("dry", 1, { vol: 0.2 });
+      this.buzz([3, 40, 3]);
       if (!this.duo) this.coach("scoop");
     } else if (e.k === "loaded" && mine && e.n && !this.duo && this.seen.has("scoop") && T < 0.8) this.coach("white");
     else if (e.k === "land") {

@@ -37,6 +37,7 @@ changle.ca/g/strike-while-hot，2026-12-31 上线。一条石道两头各一座�
 
 - 一个打铁的老师傅，中英各 82 句，加围观的人喊的「好！哇！哎呀！加油！」。MiniMax 录的（中文 `Humorous_Elder`，英文 `Jovialman`，各自候选里的一号），录一次，玩的时候不花钱。
 - 改了或加了 `lines.ts` 里的一句，要重录那一句：GitHub 上跑「strike voices」（`--take --names 那一句`，全部重录约 0.36 美元，先问 Steve），下载回来交给 `site/scripts/strike_voice.py`；没重录的原样不动。
+- 谁出声：桌上有大屏时，所有声音都从大屏出来，手机只震动（Steve 12-26 定的，全站一样，`online/oneSound.ts`）。没有大屏时，播报、鼓点和全桌的声音从主人的手机放，别的手机只响自己打的那几下；「播报」按钮可以换到别的手机。
 - 换一个人来喊：`--try` 每个候选念一遍，Steve 说几号，改 `strike_voices.ts` 的 `VOICE` 再全部重录。
 
 ## 图
@@ -48,6 +49,8 @@ changle.ca/g/strike-while-hot，2026-12-31 上线。一条石道两头各一座�
 - `npx tsx tests/strike.test.ts`：规则、16 部手机在各种网络上（虚拟时间）、桌子、信封。`… net 40` 打印每种网络的数字。
 - `node scripts/strike_check.cjs 5 duel 11`：真页面走一整晚，5 部手机、大屏，再加 11 部没有页面的凑满 16；掉线、回来、主人的手机走了、打完记分。
 - `npx tsx scripts/strike_relay.ts 16`：16 部全走服务器。
+- `node scripts/strike_live_check.cjs`：线上的 changle.ca 走一遍（卡片、一部手机、三部手机加大屏），不算进统计。
+- `node scripts/autopilot/ears.mjs 45 趁热打铁`：有大屏时只有大屏出声；`tables.mjs`、`accidents.mjs`、`solo.mjs` 也都过了（2026-12-31）。
 
 ## 还没试过的
 
