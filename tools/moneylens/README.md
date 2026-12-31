@@ -45,6 +45,7 @@ and tests). The decisions taken, where it stands and what is next: `docs/briefs/
 | `classify.ts` | Categories, rules, merchant aliases, the dictionary, the words that say what kind of place one is, and their order (CLS-1 to CLS-3) |
 | `analytics.ts` | Income, spending and totals by category, per currency |
 | `recurring.ts` | Subscriptions and regular bills found in past transactions |
+| `rhythm.ts` | What comes round and on which day: every so many days, or on a day of the month (or two), and where a weekend or a holiday moves it; bills and pay go by the same |
 | `pdftext.ts` | The text of a PDF as runs with where they sit on the page, and those runs gathered into lines (IMP-4) |
 | `pdfcells.ts` | What such a statement is read from: the cells of a line, an amount and a day as printed, a row of column names |
 | `pdfrows.ts` | A table set as a web page sets one (names over several lines, the amounts beside the middle of them) put back in rows of one line |
@@ -472,8 +473,13 @@ and another's is new. So "nothing has come" is only ever said as far as the acco
   overview, the findings, Ask). Each series is judged as far as its own account is known
   (`seriesOf`), and the first charge or two at a new price belong to the series they carry on
   (`comingRound`). A new price is what it takes next from then on; one more than twice the usual,
-  or less than half of it, only once it has come twice (`costNext`). A next day that a statement not in yet may hold is never told as a day gone by
-  (`nextOf`).
+  or less than half of it, only once it has come twice. A bill that varies is told at its usual, its
+  last or what it was a year before, whichever has been the nearest so far (`costOf`). A next day
+  that a statement not in yet may hold is never told as a day gone by (`nextOf`). Lines are read
+  fourteen months back, and twenty-six for what is seldom charged (`seldomBefore` in
+  `overview.ts`): a yearly bill has to have come twice before it is due again.
+- `tests/coming-books.test.ts` makes up sixty households, paid and billed in every way it is done
+  in Canada, and asks that nearly all of what is due is told, near its day, and next to nothing else.
 - Setting one time against another is like for like: each account over the days of the later time
   that it is known for, and the same days of the earlier (`standingOf` in `src/app/month.ts`,
   `alike` in `src/app/ask.ts`). The home and Ask must give the same difference.
