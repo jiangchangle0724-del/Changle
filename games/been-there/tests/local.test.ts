@@ -340,6 +340,10 @@ test("every city has a time zone the browser knows: its local time now", () => {
   const noon = Date.UTC(2026, 10, 2, 12, 0);
   assert.equal(localClock("tokyo", noon)?.time, "21:00");
   assert.equal(localClock("newyork", noon)?.time, "07:00");
+  // (Vancouver, by no phone's table: seven hours behind UTC in January too, whatever the phone thinks)
+  assert.equal(localClock("vancouver", Date.UTC(2027, 0, 1, 6, 59))?.time, "23:59");
+  assert.equal(localClock("vancouver", Date.UTC(2027, 6, 1, 7, 0))?.time, "00:00");
+  assert.ok(!Object.values(TIME_ZONE).includes("America/Vancouver"));
 });
 
 test("prices in local money: every city's currency has a rate, rounded and written for each language", () => {

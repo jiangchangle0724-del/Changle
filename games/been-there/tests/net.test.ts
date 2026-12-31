@@ -1,14 +1,19 @@
 // A tap is never lost to a dead socket (client/net.ts): an answer the room doesn't answer within a
 // moment, or one tapped while the socket is down, brings a new socket at once, and goes again on it if
-// the room is still waiting for that question. A fake WebSocket and fake clocks stand in for the phone.
+// the room is still waiting for that question. And no phone sits on a dead line: a page on screen asks
+// whether it's up, and an attempt to connect that comes to nothing is given up and begun again.
+// A fake WebSocket and fake clocks stand in for the phone.
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, mock, test } from "node:test";
-import type { ClientMsg, ServerMsg } from "../src/room/protocol";
+import { LINE_ASK, LINE_OK, type ClientMsg, type ServerMsg } from "../src/room/protocol";
 
 class FakeSocket {
   static all: FakeSocket[] = [];
   readyState = 0;
   sent: ClientMsg[] = [];
+  /** How often it was asked whether it's up; and whether it says so (a room's server from before that doesn't). */
+  asks = 0;
+  answers = false;
   onopen: (() => void) | null = null;
   onmessage: ((e: { data: string }) => void) | null = null;
   onclose: (() => void) | null = null;
@@ -17,7 +22,9 @@ class FakeSocket {
     FakeSocket.all.push(this);
   }
   send(data: string) {
-    this.sent.push(JSON.parse(data));
+    if (data !== LINE_ASK) return void this.sent.push(JSON.parse(data));
+    this.asks++;
+    if (this.answers) this.onmessage?.({ data: LINE_OK });
   }
   close() {
     this.readyState = 3;
@@ -158,5 +165,116 @@ test("sent again once at most: an answer the room never answers doesn't keep ope
   }
   assert.equal(FakeSocket.all.length, 3, "the first socket, the one it went again on, and one more when that stayed quiet too");
   assert.deepEqual(FakeSocket.all[2].acts(), []);
+  conn.close();
+});
+
+/** A line that answers when it's asked, up and in its room; and what the page said of itself, in order. */
+async function online() {
+  const { connectWs } = await import("../src/client/net");
+  const said: string[] = [];
+  page.visibilityState = "visible";
+  const conn = connectWs("ABCD", { cid: "c", key: "k", name: "甲", lang: "zh", role: "player" }, { onMsg: () => {}, onStatus: (st) => said.push(st) });
+  const up = (s = FakeSocket.all.at(-1)!) => {
+    s.answers = true;
+    s.up();
+    s.say(view(5));
+    return s;
+  };
+  return { conn, said, up, last: () => FakeSocket.all.at(-1)! };
+}
+
+test("an attempt that comes to nothing is given up after six seconds, and the next ones in a row have longer", async () => {
+  const { conn, said, up, last } = await online();
+  up().drop();
+  mock.timers.tick(400);
+  assert.equal(FakeSocket.all.length, 2, "the line's lost: it tries again");
+  const made: number[] = [Date.now()];
+  for (let i = 0; i < 900; i++) {
+    const n = FakeSocket.all.length;
+    mock.timers.tick(50);
+    if (FakeSocket.all.length > n) made.push(Date.now());
+  }
+  const waits = made.slice(1).map((at, i) => at - made[i]);
+  assert.deepEqual(waits.map((w) => Math.round(w / 500) / 2), [6, 9, 14, 14], `${waits}`);
+  assert.equal(said.at(-1), "reconnecting", "all that while the page says so");
+  assert.ok(FakeSocket.all.slice(1, -1).every((s) => s.readyState === 3 && !s.onopen), "each let go of, and not listened to any more");
+  // (through at last: the count starts afresh)
+  up();
+  assert.equal(said.at(-1), "open");
+  last().drop();
+  mock.timers.tick(400);
+  const n = FakeSocket.all.length;
+  mock.timers.tick(5500);
+  assert.equal(FakeSocket.all.length, n);
+  mock.timers.tick(600);
+  assert.equal(FakeSocket.all.length, n + 1);
+  conn.close();
+  mock.timers.tick(60_000);
+  assert.equal(FakeSocket.all.length, n + 1, "gone from the room, nothing tries");
+});
+
+test("the network's back: an attempt from before it isn't waited for, and a line that's up is left alone", async () => {
+  const { conn, up, last } = await online();
+  up().drop();
+  mock.timers.tick(400);
+  const old = last();
+  listeners.online();
+  assert.equal(FakeSocket.all.length, 3);
+  assert.equal(old.readyState, 3);
+  up();
+  listeners.online();
+  assert.equal(FakeSocket.all.length, 3);
+  conn.close();
+});
+
+test("a line that has died without a word is found out in some ten seconds, with nobody tapping", async () => {
+  const { conn, said, up } = await online();
+  const line = up();
+  mock.timers.tick(120_000);
+  assert.equal(FakeSocket.all.length, 1, "one that answers is kept, however little happens in the room");
+  assert.ok(line.asks >= 28 && line.asks <= 31, `asked every four seconds (${line.asks})`);
+  line.answers = false;
+  const died = Date.now();
+  while (FakeSocket.all.length === 1 && Date.now() - died < 60_000) mock.timers.tick(100);
+  assert.ok(Date.now() - died <= 14_000, `${Date.now() - died} ms`);
+  assert.equal(said.at(-1), "connecting", "at once, not at the end of a wait");
+  conn.close();
+});
+
+test("a page that was busy for a while listens to what's waiting before it gives a line up; a hidden one asks nothing", async () => {
+  const { conn, up } = await online();
+  const line = up();
+  mock.timers.tick(4000);
+  // (nothing ran for twelve seconds: only the clock went on, and an ask's answer is waiting to be heard)
+  const clock = Date.now;
+  Date.now = () => clock() + 12_000;
+  line.answers = false;
+  mock.timers.tick(4000);
+  assert.equal(FakeSocket.all.length, 1);
+  line.answers = true;
+  line.say(view(5));
+  mock.timers.tick(20_000);
+  assert.equal(FakeSocket.all.length, 1);
+  Date.now = clock;
+  page.visibilityState = "hidden";
+  const asks = line.asks;
+  mock.timers.tick(20_000);
+  assert.equal(line.asks, asks);
+  page.visibilityState = "visible";
+  conn.close();
+});
+
+test("a room's server from before it could say so: its line has its pings, and forty seconds", async () => {
+  const { conn, first } = await connected();
+  const from = Date.now();
+  for (let i = 0; i < 6; i++) {
+    mock.timers.tick(10_000);
+    first.say({ t: "pong", now: 0 });
+  }
+  assert.ok(first.asks > 10);
+  mock.timers.tick(30_000);
+  assert.equal(FakeSocket.all.length, 1, `${Date.now() - from}`);
+  mock.timers.tick(30_000);
+  assert.equal(FakeSocket.all.length, 2);
   conn.close();
 });

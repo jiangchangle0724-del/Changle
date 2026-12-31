@@ -1,7 +1,8 @@
 # 我从来没有（prompts）现状
 
 - 现状：三种玩法（我从来没有、谁最有可能、谁干的），单机、联机、大屏、全家版都在。2026-12-25 晚按 Steve 聚会上的反馈上了四样：**特辣**（新分类，265 张，点上才出）；其他每类加题（又 572 张，朋友局从 612 张到 1352 张，全家版从 362 张到 628 张）；**每次都是没见过的**（手机记得见过哪些，联机先发在座都没见过的）；加料卡从 3 种变 10 种（追问、替罪羊、对视、交杯……，约五张来一张）。
+- **限定（2026-12-30）**：跨年（到 1 月 3 号）和过年（1 月 27 号到 2 月 20 号）各有自己的题，那几天三张来一张，题头换成「过去这一年，我……」「新的一年，在座谁最有可能……」，日子一过自己停；设置里能关。跨年 142 张，过年 64 张，1 月下旬给过年再补一批。
 - 特辣的底线：都是成年人、都愿意；床上的事直接说，不写动作细节；不写年纪小的、被逼的、醉到没法点头的、偷拍的，不拿身材和性取向开玩笑，不扯家人。`site/tests/prompts-hot.test.ts` 有词表守着。AI 出题最多到辣，不写特辣（没人先看过）。
 - 决定：盖章以后卡片留着，滑走才是下一张；辣和特辣点上才出；新卡只接在列表最后，旧卡只收起不删；朋友写的题不发给家里人；谁干的里服务器从不告诉别的手机是谁。
 - 待办：问 Steve 那桌人特辣够不够、哪些题没人笑（收起来就行）；找一家人玩全家版；看后台「数据」里 `prompts-who` 开了几轮。
-- 详细档案：`docs/briefs/prompts.md`。检查：`prompts-hot`、`prompts-met`、`whodid`、`engine`（prompts 开头的）四份测试，`net_test.py prompts`、`watch_test.py prompts`、`prompts_check.py`（`fit` 量每一张卡，`table`/`play` 乱点，`side` 横着拿，`iphone`、`who`、`hunt`，加 `family` 是全家版）；真手指：PR 里写 `ios-touch: prompts prompts-who`，贴标签 `ios-touch`。
+- 详细档案：`docs/briefs/prompts.md`。检查：`prompts-hot`、`prompts-fest`、`prompts-met`、`whodid`、`engine`（prompts 开头的）五份测试，`net_test.py prompts`、`watch_test.py prompts`、`prompts_check.py`（`fit` 量每一张卡，`table`/`play` 乱点，`side` 横着拿，`iphone`、`who`、`hunt`，加 `family` 是全家版）；真手指：PR 里写 `ios-touch: prompts prompts-who`，贴标签 `ios-touch`。
