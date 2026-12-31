@@ -11,3 +11,13 @@ Steve 12-30：「明天跨年到12点后要隆重一点我会给你一些我朋�
 - 朋友的照片、视频、成片：不进仓库，不上网站。
 - 打碟开着时不放这套，打碟有自己的倒数；「今晚的安排」里会说。除夕还是原来的倒数和烟花。
 - 查：`npx tsx tests/eve.test.ts`（规则）；`node scripts/autopilot/eve.mjs`（一桌真页面走一遍零点，房间服务器加 `--var DEV_ANY_DAY:1`）。
+
+## 跨年夜那一页（`/nye`，`site/src/season/`）
+
+Steve 12-30：「这个界面也要再深度优化更有趣一点」。
+
+- 天空有三样可以玩（`NyeSky.tsx`）：烟花（点一下一个，按住放个大的）、仙女棒（手指在天上写字，松开就炸成烟花）、天灯。点岸上的谁，谁跳起来喊一句。
+- 「零点，一桌人一起过」（`Nye.tsx` 的 `Plan`）：把七段说清楚，按「开一桌，一起跨年」直接开各用各手机的桌。
+- 新年签（`NyeSign.tsx`、`signs.ts`，二十四支，中英文）：摇一支，存成图发给朋友（`signPicture.ts`，二维码带 `?from=sign`）。
+- 过了零点，倒计时换成大大的 2027 和「新年快乐」。
+- 自带的第一张画在建站时画，倒计时按节前的日子画（`scripts/openingDrawn.ts` 的 `BEFORE`），以后改这一页要看 `tests/visual/drawn.spec.ts`；整页的检查是 `npx tsx tests/nye.test.ts`。
