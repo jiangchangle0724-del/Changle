@@ -3,7 +3,7 @@
  * rooms server and then talk straight from phone to phone (a WebRTC data channel, which loses a message now and then and
  * never waits for it). Whoever can't be reached that way, or not yet, goes through the server: a little later, and rarer.
  */
-import { GAME, openWire, sealWire, TALK } from "../../shared/strike/wire";
+import { GAME, openWire, sealWire, TALK, WIRE_VERSION } from "../../shared/strike/wire";
 
 /** Asked how a phone looks from outside, so that two in different homes can find each other (Cloudflare's, free, no account). On one Wi-Fi it isn't needed. */
 const ICE: RTCConfiguration = { iceServers: [{ urls: "stun:stun.cloudflare.com:3478" }] };
@@ -23,6 +23,8 @@ export type StarOptions = {
   post: (bytes: ArrayBuffer) => boolean;
   /** the game's own message from that phone, and whether it came straight */
   hear: (line: number, bytes: ArrayBuffer, direct: boolean) => void;
+  /** somebody at this table has a newer page than this one */
+  old?: () => void;
   /** tests: never straight */
   noDirect?: boolean;
 };
@@ -74,6 +76,7 @@ export class Star {
   take(raw: ArrayBuffer) {
     const w = openWire(raw);
     if (!w || w.term !== (this.o.term & 255) || this.closed) return;
+    if (w.version !== WIRE_VERSION) return void (w.version > WIRE_VERSION && this.o.old?.());
     if (w.kind === GAME) this.o.hear(w.from, w.body, false);
     else {
       let talk: Talk;

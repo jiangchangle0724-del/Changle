@@ -125,7 +125,9 @@ function end(s: StrikeState, o: Outcome, api: Api) {
         ? t("趁热打铁：年兽把火都吃光了", "Strike While Hot: the Nian ate the fires")
         : s.mode === "five"
           ? t("趁热打铁：一圈都没拼成", "Strike While Hot: not one ring finished")
-          : t("趁热打铁：你们的炉子输了", "Strike While Hot: your forge lost");
+          : o.over === 0
+            ? t("趁热打铁：青炉输了", "Strike While Hot: Jade lost")
+            : t("趁热打铁：金炉输了", "Strike While Hot: Gold lost");
     api.penalty(lost, "sip", why, { delay: SEEN });
   }
 }

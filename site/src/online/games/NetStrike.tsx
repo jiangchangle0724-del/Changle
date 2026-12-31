@@ -1,8 +1,9 @@
-import { Eye, Volume2, VolumeX } from "lucide-react";
+import { Eye, Smartphone, Volume2, VolumeX, ZapOff, type LucideIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import { Toggle } from "../../games/Setup";
 import { refreshAudio } from "../../lib/audio/engine";
+import { loadAfresh } from "../../lib/freshness";
 import { reduced } from "../../lib/motion";
 import { holdBackground } from "../../lib/music";
 import { sfx } from "../../lib/sfx";
@@ -40,7 +41,7 @@ export function useTogether(v: StrikeView) {
   const last = useRef(v);
   last.current = v;
   useEffect(() => {
-    const t = new Together({ post: sendBytes, act: g, now, noDirect: import.meta.env.DEV && !!(window as unknown as { __noDirect?: boolean }).__noDirect });
+    const t = new Together({ post: sendBytes, act: g, now, old: () => void loadAfresh(), noDirect: import.meta.env.DEV && !!(window as unknown as { __noDirect?: boolean }).__noDirect });
     net.current = t;
     if (import.meta.env.DEV) (window as unknown as { __net?: Together }).__net = t;
     t.update(last.current);
@@ -165,11 +166,20 @@ export function NetStrike({ v, onLeave }: { v: StrikeView; onLeave: () => void }
       {blind ? <Blind /> : children}
     </div>
   );
-  const speakerRow = (
-    <button type="button" className="sk-speaker" aria-pressed={loud} onClick={() => (sfx.tap(), setSpeaker(!loud))}>
-      {loud ? <Volume2 size={16} aria-hidden="true" /> : <VolumeX size={16} aria-hidden="true" />}
-      {loud ? (zh ? "播报和鼓点从这部手机放" : "The caller and the drums play here") : room?.screens ? (zh ? "播报和鼓点从大屏放" : "The caller plays on the big screen") : zh ? "这部手机只放自己的声音" : "Only your own shots play here"}
-    </button>
+  const own = (
+    <div className="sk-own" role="group" aria-label={zh ? "这部手机" : "This phone"}>
+      <Tile icon={loud ? Volume2 : VolumeX} on={loud} onChange={setSpeaker} says={zh ? "播报和鼓点从这部手机放" : "The caller and the drums play on this phone"}>
+        {zh ? "播报" : "Caller"}
+      </Tile>
+      {!watching && (
+        <Tile icon={Smartphone} on={tilt} onChange={askTilt} says={zh ? "倾斜手机来瞄准" : "Tilt the phone to aim"}>
+          {zh ? "倾斜瞄准" : "Tilt to aim"}
+        </Tile>
+      )}
+      <Tile icon={ZapOff} on={calm} onChange={setCalm} says={zh ? "少闪一点" : "Fewer flashes"}>
+        {zh ? "少闪一点" : "Fewer flashes"}
+      </Tile>
+    </div>
   );
   const others = v.lines.filter((p, i) => p && i !== v.line).length;
   const linked = useMemo(() => {
@@ -227,7 +237,6 @@ export function NetStrike({ v, onLeave }: { v: StrikeView; onLeave: () => void }
                   </div>
                   <p className="sk-note">{empty > 0 ? (zh ? `空着的 ${empty} 个炉口由${house}来打` : `The house (${house}) plays the ${empty} empty ${empty > 1 ? "spouts" : "spout"}`) : zh ? "每个炉口都有人" : "Somebody stands at every spout"}</p>
                   <Toggle label={zh ? "会变天" : "Weather"} note={zh ? "2 对 2 以上：下雪、下铁雨、熄灯" : "From 2 v 2: snow, iron rain, lights out"} on={v.sky} onChange={(sky) => g("set", { sky })} />
-                  <Mine zh={zh} calm={calm} onCalm={setCalm} tilt={tilt} onTilt={askTilt} />
                 </>
               }
               onMix={players.length > 1 ? () => g("mix") : undefined}
@@ -235,11 +244,8 @@ export function NetStrike({ v, onLeave }: { v: StrikeView; onLeave: () => void }
               onStart={() => g("go")}
               waiting={zh ? `等主人 ${hostName} 开炉` : `Waiting for ${hostName} to light up`}
             >
-              <div className="sk-quiet">
-                {speakerRow}
-                {linked && <span>{linked}</span>}
-              </div>
-              {!isHost && !watching && <Mine zh={zh} calm={calm} onCalm={setCalm} tilt={tilt} onTilt={askTilt} />}
+              {linked && <p className="sk-note sk-linked">{linked}</p>}
+              {own}
             </LobbyFoot>
           </>,
         )}
@@ -308,13 +314,13 @@ export function NetStrike({ v, onLeave }: { v: StrikeView; onLeave: () => void }
   );
 }
 
-/** What each phone sets for itself. */
-function Mine({ zh, calm, onCalm, tilt, onTilt }: { zh: boolean; calm: boolean; onCalm: (on: boolean) => void; tilt: boolean; onTilt: (on: boolean) => void }) {
+/** Something each phone sets for itself: on or off. */
+function Tile({ icon: Icon, on, onChange, says, children }: { icon: LucideIcon; on: boolean; onChange: (on: boolean) => void; says: string; children: string }) {
   return (
-    <div className="sk-own">
-      <Toggle label={zh ? "倾斜手机来瞄准" : "Tilt to aim"} on={tilt} onChange={onTilt} />
-      <Toggle label={zh ? "少闪一点" : "Fewer flashes"} on={calm} onChange={onCalm} />
-    </div>
+    <button type="button" aria-pressed={on} aria-label={says} onClick={() => (sfx.tap(), onChange(!on))}>
+      <Icon size={20} aria-hidden="true" />
+      {children}
+    </button>
   );
 }
 

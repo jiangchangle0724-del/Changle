@@ -105,7 +105,7 @@ export const UI = {
   later: { zh: "等会儿", en: "Later" },
   drankMark: { zh: "喝了", en: "drank" },
   doneMark: { zh: "做完了", en: "done" },
-  errFull: { zh: "这桌坐满了，最多 15 人。", en: "This table is full. It seats 15." },
+  errFull: { zh: "这桌坐满了，有人走了才能进来。", en: "This table is full. You can sit down once somebody leaves." },
   sitAgain: { zh: "重新入座", en: "Sit down again" },
   errUnreachable: { zh: "连不上联机服务，检查一下网络。", en: "Can't reach the table service. Check your connection." },
   continueHere: { zh: "在这里继续", en: "Continue here" },

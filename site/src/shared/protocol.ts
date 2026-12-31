@@ -33,6 +33,8 @@ import type { Season } from "./season";
 export const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/;
 export const MAX_SEATS = 15;
+/** Chairs with this game on the table, or at its front: 趁热打铁 is eight a side, a phone each. */
+export const seatsAt = (game: string | null | undefined) => (game === "strike" ? 16 : MAX_SEATS);
 
 export type GameId =
   | "truth"

@@ -834,7 +834,7 @@ export class Scene {
     if (was <= wait && this.over > wait) {
       this.phase = "done";
       // (on a short screen the result needs their room)
-      if (this.canvas.clientHeight < 740 && g.n > 1) for (const w of this.words) if (w.key === "end") w.stay = w.age;
+      if (this.side || (this.canvas.clientHeight < 740 && g.n > 1)) for (const w of this.words) if (w.key === "end") w.stay = w.age;
       if (this.o.ears().hall) this.snd.flourish();
       this.set({ phase: "done" });
     }

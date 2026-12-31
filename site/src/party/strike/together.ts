@@ -22,6 +22,8 @@ export type Outside = {
   act: (x: string, rest?: Record<string, unknown>) => void;
   /** the table's clock, in ms */
   now: () => number;
+  /** this page is older than the others' */
+  old?: () => void;
   noDirect?: boolean;
 };
 
@@ -44,7 +46,7 @@ export class Together {
     const moved = !this.star || this.star.o.term !== v.term || this.star.o.hub !== hub || this.star.o.me !== v.line;
     if (moved) {
       this.star?.close();
-      this.star = new Star({ me: v.line, hub, term: v.term, post: this.out.post, noDirect: this.out.noDirect, hear: (line, bytes, direct) => this.match?.hear(line, bytes, direct) });
+      this.star = new Star({ me: v.line, hub, term: v.term, post: this.out.post, old: this.out.old, noDirect: this.out.noDirect, hear: (line, bytes, direct) => this.match?.hear(line, bytes, direct) });
     }
     if (!v.match || v.phase === "ready") {
       this.match = null;

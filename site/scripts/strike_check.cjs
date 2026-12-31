@@ -16,12 +16,24 @@ const TILE = 29;
 const bad = [];
 const all = [];
 const ok = (x, what) => (x ? console.log("ok  ", what) : (bad.push(what), console.log("FAIL", what)));
-/** Somebody's hands: they sweep about, fire for a while and let go. And no picture, but when one is wanted: this machine has no graphics chip. */
+/** No picture, but when one is wanted: a machine without a graphics chip can't draw seven at once, and the phones would fall behind. */
+const BLIND = () => {
+  let scene = null;
+  Object.defineProperty(window, "__strike", {
+    configurable: true,
+    get: () => scene,
+    set: (s) => {
+      scene = s;
+      if (!s) return;
+      const real = Object.getPrototypeOf(s).paint;
+      s.paint = () => {};
+      window.__draw = () => real.call(s);
+    },
+  });
+};
+/** Somebody's hands: they sweep about, fire for a while and let go. */
 const HANDS = (seed) => {
   let k = seed * 37;
-  const real = Object.getPrototypeOf(window.__strike).paint;
-  window.__strike.paint = () => {};
-  window.__draw = () => real.call(window.__strike);
   setInterval(() => {
     const s = window.__strike;
     if (!s) return;
@@ -48,7 +60,8 @@ const MARKS = () => {
     p.errs = [];
     all.push(p);
     p.on("pageerror", (e) => p.errs.push(String(e)));
-    await p.addInitScript((s) => localStorage.getItem("lazysusan.settings.v1") ?? localStorage.setItem("lazysusan.settings.v1", s), JSON.stringify({ lang, sound: true, music: false, customPenalty: "", players: [] }));
+    await p.addInitScript((s) => localStorage.getItem("lazysusan.settings.v1") ?? localStorage.setItem("lazysusan.settings.v1", s), JSON.stringify({ lang, sound: false, music: false, customPenalty: "", players: [] }));
+    await p.addInitScript(BLIND);
     if (far) await p.addInitScript(() => (window.__noDirect = true));
     return p;
   };
@@ -154,6 +167,13 @@ const MARKS = () => {
   ok(end.result && end.result.deeds.length === 2 * end.n, `it is over: ${JSON.stringify(end.result.score)}, best ${JSON.stringify(end.result.best)}`);
   await g.waitForTimeout(6500);
   await shot("end", [...ps.slice(0, 3), tv]);
+  // (whoever lost has a sip coming, over the results)
+  for (const p of ps) {
+    const drank = p.getByRole("button", { name: /^(我喝了|继续|I drank|Drank it|Continue|Done)/ });
+    if (await drank.count()) await drank.first().click();
+  }
+  await g.waitForTimeout(1500);
+  await shot("result", [...ps.slice(0, 3), tv]);
   ok(end.wins.gold + end.wins.jade + end.wins.both >= 1 || end.result.over > 2, "and it is counted");
   for (const p of all) if (p.errs.length) ok(false, `no errors on a page: ${p.errs.slice(0, 2).join(" | ")}`);
   console.log(bad.length ? `${bad.length} failed` : "all good");
