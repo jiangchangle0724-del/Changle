@@ -6,7 +6,7 @@
  */
 import assert from "node:assert/strict";
 import { CARDS, catAt, FAMILY_ALL, festAt, FESTS, HOT, isTonights, leadIn, LISTED, MILD, type Cat, type Fest, type Mode, type Prompt } from "../src/data/prompts";
-import { fit, kept, lay, turn, type House, type Table } from "../src/games/promptsTable";
+import { fit, kept, lay, slip, swap, turn, type House, type Table } from "../src/games/promptsTable";
 import { FEST_EVERY, suits, WHO } from "../src/shared/prompts";
 
 const MODES: Mode[] = ["never", "likely"];
@@ -127,6 +127,18 @@ for (const m of MODES) {
   const { got } = play(lay("never", h, piles(random), own, random, met), h, 15, random);
   assert.equal(row(got), "N..N...........", "two of them left to meet, then none a second time");
   assert.deepEqual(got.filter((x) => x.card.season).map((x) => x.at).sort(), left.sort());
+}
+
+// the other way to play starts with one too, whenever the table goes over to it; and the table's own cards don't take their turn
+{
+  const random = dice(21);
+  const h = house();
+  const { t } = play(lay("never", h, piles(random), own, random), h, 8, random);
+  assert.equal(row(play(swap(t, "likely", h, random), h, 7, random).got), "N..N..N", "on to 谁最有可能 after eight cards");
+  const written = Array.from({ length: 6 }, (_, i): Prompt => ({ zh: `写${i}`, en: `写${i}`, cat: "life" }));
+  const { got } = play(slip(lay("never", h, piles(random), own, random), "own", "never", written, h, random), h, 13, random);
+  assert.equal(got.map((x) => (written.includes(x.card) ? "w" : x.card.season ? "N" : ".")).join("").replaceAll("w", ""), "N..N..N", "of the deck's own cards, one in three");
+  assert.equal(got.filter((x) => written.includes(x.card)).length, 6);
 }
 
 // turned off with one of them waiting under the card that's up: another takes its place; a change of 分类 leaves it there

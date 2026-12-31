@@ -19,7 +19,7 @@ import { WHO_PLAYERS } from "../shared/whodid";
 import { GameShell, usePenalty } from "./GameShell";
 import { Resume, useKeepProgress } from "./Resume";
 import { Choice, More, Toggle, Ways } from "./Setup";
-import { CatTiles, CoverCard, FestToggle, hotSays, HotNote, PromptCard, PromptDeck, PromptsRecap, sayOf, ShowCard, Stamp, TitlesCard, toggled, TOY } from "./PromptCard";
+import { CatTiles, CoverCard, FestRule, FestToggle, hotSays, HotNote, PromptCard, PromptDeck, PromptsRecap, sayOf, ShowCard, Stamp, TitlesCard, toggled, TOY } from "./PromptCard";
 import { PromptAi, PromptAiNote, usePromptsAi } from "./PromptAi";
 import { Countdown } from "./PromptCount";
 import { away, FLICK, home, Layer, useWidth, type Place } from "./PromptLayer";
@@ -759,7 +759,7 @@ function PromptGame({ onBack, saved, start, counted, onWho }: { onBack: () => vo
   return (
     <GameShell
       title={UI.gamePrompts}
-      rules={rules}
+      rules={fest ? <>{rules}<FestRule fest={fest} lang={lang} /></> : rules}
       onBack={onBack}
       counted={counted}
       penalty={penalty.call}

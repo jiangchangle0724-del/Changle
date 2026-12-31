@@ -444,6 +444,21 @@ export function FestToggle({ fest, on, onChange }: { fest: Fest; on: boolean; on
   );
 }
 
+/** ...and how it goes, among the rules while the nights last. */
+export function FestRule({ fest, lang }: { fest: Fest; lang: Lang }) {
+  const says: Record<Fest, T> = {
+    nye: {
+      zh: "跨年这几天，三张里有一张是限定的：我从来没有回头看，读作“过去这一年，我……”；谁最有可能往前猜，读作“新的一年，在座谁最有可能……”。不想要，在设置里关掉。",
+      en: "Until January 3 one card in three is New Year's own. Never Have I Ever looks back: “This past year, I have…” Most Likely To looks ahead: “In the new year, who's most likely to…” You can turn them off in the settings.",
+    },
+    cny: {
+      zh: "过年这几天，三张里有一张是限定的，从“过年的时候……”念起。不想要，在设置里关掉。",
+      en: "Until the Lantern Festival one card in three is Lunar New Year's own, and starts with “At Lunar New Year…” You can turn them off in the settings.",
+    },
+  };
+  return <p>{says[fest][lang]}</p>;
+}
+
 /** The chosen 分类 with `c` turned on or off, in the order they're shown in. */
 export const toggled = (packs: readonly Cat[], c: Cat): Cat[] => [...CATS, ...FAMILY].map((k) => k.id).filter((id) => (id === c ? !packs.includes(c) : packs.includes(id)));
 
