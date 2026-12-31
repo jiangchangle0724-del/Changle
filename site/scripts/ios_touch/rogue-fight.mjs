@@ -27,17 +27,19 @@ export default async (h) => {
   await h.calm();
   await h.wait(1500);
   await h.tap(".game-resume .ui-button-primary");
+  // (a slow Mac's page starts its sound first, and shows the table a good while later)
+  h.check(await h.seen('[data-power="wc"] button:not([disabled])', 60000), "the table, and 小美's pass on it");
   await h.calm();
-  await h.wait(800);
+  await h.wait(1500);
   await h.tap('[data-power="wc"] button');
-  h.check(await h.seen(".rgt-body.is-can .rgt-touch", 8000), "who needs the bathroom?");
+  h.check(await h.seen(".rgt-body.is-can .rgt-touch", 40000), "who needs the bathroom?");
   await h.wait(600);
   await h.tap(`.rgt-touch[aria-label^="${NAMES[0]}"]`);
-  h.check(await h.seen(".game-actions .btn-gold", 8000), "no pass: 阿强 may drink first, or fight for it");
+  h.check(await h.seen(".game-actions .btn-gold", 40000), "no pass: 阿强 may drink first, or fight for it");
   await h.wait(600);
   await h.shot("1-drink-or-fight");
   await h.tap(".game-actions .btn-gold");
-  h.check(await h.seen(".rgf.is-ready .rgf-hand", 8000), "the fight is on");
+  h.check(await h.seen(".rgf.is-ready .rgf-hand", 40000), "the fight is on");
   await h.calm();
   await h.wait(900);
   const size = await h.js(`(() => { const r = document.querySelector(".rgf").getBoundingClientRect(), hs = [...document.querySelectorAll(".rgf-half")].map((x) => x.getBoundingClientRect()); return { all: [r.width, r.height], page: [innerWidth, innerHeight], far: Math.round(hs[0].height), near: Math.round(hs[1].height), word: Math.round(parseFloat(getComputedStyle(document.querySelector(".rgf-half.is-near strong")).fontSize)), pass: document.querySelector(".rgf-pass").naturalWidth }; })()`);
@@ -46,9 +48,9 @@ export default async (h) => {
   // (the word waits four seconds for a hand: more of them on a Mac whose finger takes its time)
   await h.slow(5);
   await h.tap(".rgf-half.is-near .rgf-hand");
-  h.check(await h.until(`!!document.querySelector(".rgf-half.is-near.is-in")`, 8000), "阿强 is ready");
+  h.check(await h.until(`!!document.querySelector(".rgf-half.is-near.is-in")`, 40000), "阿强 is ready");
   await h.tap(".rgf-half.is-far .rgf-hand");
-  h.check(await h.seen(".rgf.is-wait, .rgf.is-go", 8000), "小美 too, at the far end: they wait for the word");
+  h.check(await h.seen(".rgf.is-wait, .rgf.is-go", 40000), "小美 too, at the far end: they wait for the word");
   h.check(await h.seen(".rgf.is-go", 60000), "抢！");
   await h.tap(".rgf-half.is-near .rgf-hand");
   h.check(await h.seen(".rgf.is-done", 30000), "a hand came down");

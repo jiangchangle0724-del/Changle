@@ -50,6 +50,9 @@ export function Resume<D>({ game, version, children }: { game: GameId; version: 
   return <KeepingContext.Provider value={{ game, v: version, table, dots: kept?.dots }}>{children(kept ? kept.data : null)}</KeepingContext.Provider>;
 }
 
+/** Round a part borrowed from another game that keeps itself, where this game is the one that's kept (国王游戏's race for songs). */
+export const Unkept = ({ children }: { children: ReactNode }) => <KeepingContext.Provider value={null}>{children}</KeepingContext.Provider>;
+
 /**
  * Inside the game: keep `data` while the game is under way (from its first move to its end, when it
  * has nothing left to come back to). Plain data only: it goes through JSON.
