@@ -37,7 +37,7 @@ export const FIRST = {
   worthTold: { zh: "别的货币按最近的汇率换算。", en: "Other currencies are converted at the latest rate." },
   worthInvite: { zh: "导入有余额的账单，或填入今天的余额，就能看到净值。", en: "Import a statement with a balance or enter today’s balance to see your net worth." },
   worthNone: { zh: "所有账户都已排除。点开账户，把想计入净值的账户勾上。", en: "All accounts are excluded. Choose which accounts to include in your net worth." },
-  worthIncomplete: { zh: "还有账户缺少今天的余额", en: "Some balances are missing today" },
+  worthMissing: { zh: "再填 {n} 个账户的余额，就能算出一共多少。", en: "Fill in {n} more {n:balance|balances} to see the total." },
   worthChange: { zh: "比上月底 {change}", en: "{change} since last month’s end" },
   worthGaps: { zh: "线断开、只剩虚线的月份，记录不全，算不出净值。", en: "Where the line breaks to a dotted baseline, those months' records are incomplete." },
   worthAsOf: { zh: "截至 {day}", en: "As of {day}" },

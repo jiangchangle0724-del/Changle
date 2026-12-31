@@ -12,7 +12,7 @@
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
   color: var(--color-text);
-  background: var(--color-bg);
+  background: linear-gradient(var(--color-bg), var(--color-bg)); /* (why it is painted: .info-sheet, styles.css) */
   box-shadow: var(--shadow-standing);
   overscroll-behavior: contain;
   overflow-wrap: anywhere;

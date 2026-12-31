@@ -689,12 +689,16 @@ html[data-standalone] .foot,
 }
 .info-head > h2 + .info-button { margin-block: calc(-1 * var(--space-3)); }
 .info-button:active { background: var(--color-raised); }
+/* What is rounded and scrolls in itself (this, Sheet.css, a line's menu, .table-wrap) has its ground painted as a picture.
+   With a plain colour Chrome (158) takes the whole rectangle for covered once it scrolls: it draws nothing behind it, and
+   the corners come out black. */
 .info-sheet {
   border: 0;
   padding: 0;
   width: var(--page-max);
   border-radius: var(--r-panel);
   color: var(--color-text);
+  background: linear-gradient(var(--color-sheet), var(--color-sheet));
   box-shadow: var(--shadow-lift);
   overscroll-behavior: contain;
 }
@@ -997,7 +1001,7 @@ ul {
 .table-wrap {
   overflow-x: auto;
   border-radius: var(--r-field);
-  background: var(--color-surface);
+  background: linear-gradient(var(--color-surface), var(--color-surface)); /* (why: .info-sheet) */
   box-shadow: var(--shadow-flat);
 }
 .sample {

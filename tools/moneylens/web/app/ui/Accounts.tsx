@@ -28,12 +28,13 @@ export const standsUnder = (a: Pick<HomeAccount, "kind" | "wallet" | "asOf" | "d
   a.due?.next ? t("cardNext", { day: dayText(a.due.next.ready, today) }) : a.asOf ? t("cardKnown", { day: dayText(a.asOf, today) }) : kindText(a.kind, a.wallet);
 
 export function Accounts({ accounts, worth, today, open, go }: { accounts: HomeAccount[]; worth: Net[]; today: Day; open: (id: string, card: Lifted) => void; go: () => void }) {
-  const known = worth.filter((net) => net.today !== null), only = known.length === 1 ? known[0]! : null;
+  const known = worth.filter((net) => net.today !== null), only = known.length === 1 ? known[0]! : null, missing = worth.reduce((n, net) => n + (net.missing ?? 0), 0);
   // (with nothing but cards here it is what is owed on them, not what the person has)
   const owed = accounts.every((a) => a.kind === "credit"), way = owed ? -1 : 1;
   // (what to say under the heading: how far it has moved, how old it is, or what is missing)
-  const said = !known.length ? t(worth.length ? "worthInvite" : "worthNone")
-    : known.length < worth.length ? t("worthIncomplete")
+  const said = !worth.length ? t("worthNone")
+    : missing && accounts.some((a) => a.balance !== null) ? t("worthMissing", { n: missing })
+    : missing ? t("worthInvite")
     : only ? only.asOf ? t("worthAsOf", { day: dayText(only.asOf, today) }) : only.change === null ? null : t("worthChange", { change: moneyText(way * only.change, only.currency) }) : null;
   return <section class="accounts worth-card" aria-labelledby="dash-worth">
     <h2 class="panel-head">
