@@ -169,6 +169,9 @@ function named(store: Store, items: readonly Item[], kin: ReadonlyMap<number, Ki
   }
   return items.map((item) => (item.at === "found" && "fresh" in item.target && kin.has(item.key) ? { ...item, target: { ...item.target, fresh: all.get(kin.get(item.key)!.group)! } } : item));
 }
+/** Does the name of a file say its account is in US dollars? A CSV hardly ever does itself; some banks, and people, call the file so. */
+export const saysUsDollars = (name: string): boolean => /(?:^|[^a-z])(?:usd|us[ _-]?dollars?|us\$)(?![a-z])|美元|美金/i.test(name);
+
 /** Reads a CSV file's text again: as this kind of account, in this currency, with this layout. */
 type Again = (text: string, as: { kind: AccountKind; currency: string; layout?: CsvLayout }) => Promise<Reading>;
 

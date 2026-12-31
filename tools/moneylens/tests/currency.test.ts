@@ -4,9 +4,10 @@
  */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ready } from "../src/app/batch";
+import { ready, saysUsDollars } from "../src/app/batch";
 import { BOOK, storedTxns } from "../src/app/ledger";
-import { save } from "../src/app/incoming";
+import { readFile } from "../src/app/importing";
+import { preview, save } from "../src/app/incoming";
 import { whose } from "../src/app/whose";
 import { currencyNamed, currencySaid } from "../src/core/currency";
 import type { ParsedStatement } from "../src/core/model";
@@ -63,4 +64,15 @@ test("a US dollar account's month goes into it, also where a later file names no
   assert.ok(store.add("account", BOOK, { id: idOf(7), kind: "chequing", currency: "CAD", name: "Canadian", last4: "4567" } as unknown as Value).ok);
   const both = whose(store, next);
   assert.equal(both.to === "existing" && both.account.id, idOf(7));
+});
+
+test("a CSV says nothing of its money, but its file's name can: then it is not put into an account laid out the same in Canadian dollars", async () => {
+  assert.deepEqual(["USD Chequing_transactions.csv", "us-dollar savings.csv", "US$ card.csv", "美元账户.csv", "accountactivity (2).csv", "usdt.csv", "bonus dollars.csv"].map(saysUsDollars), [true, true, true, true, false, false, false]);
+  const store = await Store.open(await testVault(), new MemoryCache()), csv = (month: string) => new TextEncoder().encode(`Date,Description,Amount\n2026-${month}-02,PEARBELL GROCER,-45.00\n2026-${month}-15,PAYROLL CLOUDPEBBLE,900.00\n2026-${month}-20,DUSKFOG COFFEE,-5.75\n`);
+  const read = (month: string, currency: string) => { const reading = readFile(csv(month), { currency, today: "2026-12-31" }); assert.ok(reading.is === "read" && reading.layout); return { statement: reading.statements[0]!, layout: reading.layout }; };
+  const first = read("10", "CAD"), kept = save(store, preview(store, first.statement, ""), { account: { name: "Canadian", kind: "chequing" }, layout: first.layout });
+  assert.ok(kept.ok);
+  assert.equal(whose(store, read("11", "CAD").statement, read("11", "CAD").layout).to, "existing", "the next month of it");
+  const dollars = read("11", "USD"), found = whose(store, dollars.statement, dollars.layout);
+  assert.deepEqual([found.to, found.to === "new" && found.account.currency], ["new", "USD"]);
 });

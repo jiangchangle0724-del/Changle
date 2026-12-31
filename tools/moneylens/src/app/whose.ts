@@ -254,7 +254,7 @@ export function whose(store: Store, statement: ParsedStatement, layout?: CsvLayo
     if (abroad.length === 1) return { to: "existing", account: abroad[0]!, because: "number" };
     several = found.length ? found : learnt;
   } else if (statement.parser === "csv" && layout) {
-    const alike = amongAlike(store, statement, layout, open.filter((account) => laidOut(account, layout)), crowd);
+    const alike = amongAlike(store, statement, layout, open.filter((account) => laidOut(account, layout) && (account.currency === statement.account.currency || saysNoCurrency(statement))), crowd);
     if (alike.is) return { to: "existing", account: alike.is, because: alike.because! };
     several = alike.several;
     not = alike.not;
