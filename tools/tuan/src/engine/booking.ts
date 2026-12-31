@@ -806,6 +806,9 @@ export function markOf(one: Pick<Booking, "status" | "at" | "end" | "loose">, pl
   if (now > one.at) return "late";
   return one.at - now <= OVER ? "soon" : null;
 }
+/** Whoever is due soon, or is late and still to come: by the clock, whatever day they're down for. A place open round the clock has them on both sides of midnight. */
+export const mindedOf = <B extends Pick<Booking, "status" | "at" | "end" | "loose">>(bookings: readonly B[], plan: Pick<BookingPlan, "hold">, now: number): B[] =>
+  bookings.filter((one) => one.status === "confirmed" && one.end > now && markOf(one, plan, now) !== null);
 
 /** May the one who booked it still change or cancel it? Until it starts. */
 export const mayChangeBooking = (one: Pick<Booking, "status" | "at">, now: number): boolean => (one.status === "new" || one.status === "confirmed") && now < one.at;

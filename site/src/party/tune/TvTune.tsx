@@ -13,6 +13,7 @@ import type { Say } from "../dj/Floor";
 import { Floor3D } from "../dj/Floor3D";
 import { Bloom } from "./Bloom";
 import { Buddy, useFigures, type BuddyMood } from "./Buzzers";
+import { under, useSaid } from "./letters";
 import { looksOfSeats, type Look } from "./looks";
 import { poolWords } from "./ChallengeParts";
 import { Crate } from "./Crate";
@@ -47,6 +48,7 @@ import "../../styles/tv-tune.css";
 export default function TvTune({ v, sound }: TvViewProps<TuneView>) {
   const { room, nameOf, offset } = useRoom();
   const { zh } = useLang();
+  const say = useSaid();
   const { seats, players } = useSeats();
   const custom = !!room?.penalty.trim();
   const host = room?.host;
@@ -157,9 +159,9 @@ export default function TvTune({ v, sound }: TvViewProps<TuneView>) {
 
   const playing = floor;
   const result = useMemo<Result | null>(
-    () => (end ? netResult(v, rec, playing, looks, zh) : null),
+    () => (end ? netResult(v, rec, playing, looks, zh, say) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [end, v.log, v.cards, JSON.stringify(v.scores), zh, seatKey],
+    [end, say, v.log, v.cards, JSON.stringify(v.scores), zh, seatKey],
   );
 
   const tag = ready || gather || end ? null : (
@@ -178,7 +180,8 @@ export default function TvTune({ v, sound }: TvViewProps<TuneView>) {
     );
 
   const mood: DeckMood = answering ? "held" : reveal ? (winners.length ? "right" : "over") : song.hearing ? "play" : "idle";
-  const said = v.song ? { t: v.song.t, by: zh ? v.song.a : v.song.ae } : song.melody && v.tune >= 0 && TUNES[v.tune] ? { t: tuneChoice(v.tune, zh).t, by: tuneChoice(v.tune, zh).a } : null;
+  const called = v.song ? say(v.song.id, v.song.t) : null;
+  const said = v.song && called ? { t: called.t, by: under(called, zh ? v.song.a : v.song.ae) } : song.melody && v.tune >= 0 && TUNES[v.tune] ? { t: tuneChoice(v.tune, zh).t, by: tuneChoice(v.tune, zh).a } : null;
   return (
     <TvShow game="tune" className={`tvt is-${v.phase} ${floor.length > 8 ? "is-crowded" : ""}`} phase={v.phase} round={tag} gel={gel}>
       {gather && o ? (
@@ -229,7 +232,7 @@ export default function TvTune({ v, sound }: TvViewProps<TuneView>) {
 /** The host's crate, going by on the TV as they flip through it. */
 function Ready({ v, rec, host, zh }: { v: TuneView; rec: Rec; host: string; zh: boolean }) {
   const [today] = useState(() => new Date());
-  const recs = useMemo(() => shelf(zh, today, false, true), [zh, today]);
+  const recs = useMemo(() => shelf(zh, today, { daily: false, group: true, table: true, on: rec.id }), [zh, today, rec.id]);
   const special = v.pool.startsWith("@") ? specialBy(v.pool.slice(1)) : null;
   const titles: Partial<Record<RecordId, string>> | undefined = special ? { singer: specialName(special, zh) } : undefined;
   const how = [v.mode === "songs" && levelName(v.snap ? "snap" : v.hard ? "hard" : "easy", zh), v.mode === "dj" ? (zh ? "抢答" : "Buzz in") : v.quiz ? (zh ? "一起选" : "Everyone picks") : zh ? "抢答" : "Buzz in", v.ours ? (zh ? `每人 ${v.ours.each} 首` : `${v.ours.each} each`) : songsWord(v.total, zh)].filter(Boolean).join(" · ");

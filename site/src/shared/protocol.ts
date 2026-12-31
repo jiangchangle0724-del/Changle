@@ -601,9 +601,12 @@ export const DRAW_ROUND_MS = 60_000;
 /** Where an order comes from: a flag (public/art/flags/<flag>.svg), its place, and what it's called there (data/kingWorld.ts). */
 export type KingFrom = { flag: string; place: T; name: T };
 /** `fate`: it's left to the reels (data/kingFate.ts), and its words only tease */
-export type KingOffer = { id: string; text: T; people: number; heat: number; toy: string; from?: KingFrom; fate?: boolean };
+/** `dance`: they dance it (data/kingDance.ts), taught on the spot; `all`: everyone does, and no numbers are called */
+export type KingOffer = { id: string; text: T; people: number; heat: number; toy: string; from?: KingFrom; fate?: boolean; dance?: string; all?: boolean };
 /** 天意: what's said until the ones called are found, the reels, and where each of them stops (`cmd.raw` has it all written out). */
 export type KingFate = { tease: T; reels: readonly (readonly T[])[]; at: number[] };
+/** Where a borrowed dance is: being taught, being danced, done. */
+export type KingDancing = "learn" | "dance" | "over";
 export type KingView = {
   id: "king";
   phase: "deal" | "crown" | "command";
@@ -613,7 +616,7 @@ export type KingView = {
   pulledIds: string[];
   king: string | null;
   /** `raw`: the words with {a} {b} {c} still in them; `toy`: its picture; `own`: the king's own words; `from`: the country it comes from; `id`: which order it is, for the phones to remember they've heard it */
-  cmd: { text: T; nums: number[]; raw?: T; id?: string; toy?: string; own?: boolean; from?: KingFrom; fate?: KingFate } | null;
+  cmd: { text: T; nums: number[]; raw?: T; id?: string; toy?: string; own?: boolean; from?: KingFrom; fate?: KingFate; dance?: string; all?: boolean } | null;
   stepped: Record<string, string>;
   refused: string[];
   myToken: number | "K" | null;
@@ -632,6 +635,11 @@ export type KingView = {
   offer?: KingOffer[] | null;
   /** who holds the numbers called, in the order they were called */
   called?: { n: number; id: string }[];
+  /**
+   * 一起跳: the stage is up over the court, since `at`: on the big screen (`tv`), or on `by`'s phone. `quick`: no teaching;
+   * `skip`: they've had enough of it, on with the music; `off`: that's it. `say`: how it's going, from whichever screen has it.
+   */
+  dance?: { at: number; by: string; tv?: boolean; quick?: boolean; skip?: boolean; off?: boolean; say?: KingDancing } | null;
   /** the last revolt this round: the crown tossed between the king and one who won't */
   revolt?: { who: string; wins: boolean; at: number } | null;
   /** the king of the hand before */
@@ -1082,6 +1090,8 @@ export type TuneView = {
   mode: "songs" | "melody" | "dj";
   /** songs mode: what the table listens to, "language:category" (see SongPool in shared/songs.ts) */
   pool: string;
+  /** who's here, by what their phones read: all Chinese, none of them, some of each ("" until one has said; missing from a server from before it) */
+  reads?: "zh" | "en" | "both" | "";
   /** everyone answers at once from four titles, no buzzer */
   quiz: boolean;
   /** songs mode: the four titles come without their singers, the wrong ones by the same singer */

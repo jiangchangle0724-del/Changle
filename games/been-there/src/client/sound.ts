@@ -568,6 +568,38 @@ export const sfx = {
   },
   /** Travel news: a newsroom ticker. */
   news: () => [880, 1108.7, 1318.5, 1760].forEach((f, i) => tone(f, 0.11, { type: "square", vol: 0.035, at: i * 0.085 })),
+  /** The last seconds of a city's year (ui/Midnight.tsx), a tick each: the last three higher. */
+  tick: (left: number) => {
+    tone(left <= 3 ? 1174.7 : 880, 0.08, { type: "triangle", vol: left <= 3 ? 0.09 : 0.065 });
+    burst(0.02, { type: "bandpass", freq: 3200, q: 3, vol: 0.05 });
+  },
+  /**
+   * It's New Year there, `wait` seconds from now: the hour struck, a crowd, and each of its fireworks going
+   * up, bursting and crackling as it does on the board (world3d/year.ts). At home, the old song after it on a
+   * musical box ("Auld Lang Syne", a tune of 1799).
+   */
+  newYear: (shells: readonly { t: number; kind: string }[], home: boolean, wait = 0) => {
+    bell(196, { at: wait, vol: 0.13, dur: 3.4 });
+    bell(523.3, { at: wait, vol: 0.05, dur: 1.8 });
+    swell(home ? 4.6 : 3.2, { at: wait + 0.05, type: "bandpass", freq: 850, sweep: 1500, q: 0.6, vol: home ? 0.15 : 0.11 });
+    shells.forEach((s, i) => {
+      const at = wait + s.t;
+      if (s.t > 0.7) tone(560 + (i % 3) * 90, 0.62, { slide: 1500 + (i % 4) * 160, vol: 0.014, at: at - 0.66 });
+      // (a thump a television has, and a crack a phone's little speaker has too)
+      burst(0.55, { type: "lowpass", freq: 150, q: 0.5, vol: s.kind === "ring" ? 0.2 : 0.3, at });
+      burst(0.42, { type: "lowpass", freq: 520, q: 0.5, vol: s.kind === "ring" ? 0.16 : 0.24, at });
+      if (s.kind !== "ring") for (let k = 0; k < 5; k++) burst(0.025, { type: "highpass", freq: 4200, vol: 0.05, at: at + 0.45 + k * 0.08 + (i % 3) * 0.03 });
+    });
+    if (!home) return;
+    const q = 0.58;
+    let at = wait + 1.1;
+    for (const [f, n] of [[523.25, 1], [698.46, 1.5], [698.46, 0.5], [698.46, 1], [880, 1], [783.99, 1.5], [698.46, 0.5], [783.99, 1], [880, 1], [698.46, 1.5], [698.46, 0.5], [880, 1], [1046.5, 1], [1174.7, 3]]) {
+      tone(f, n * q + 0.7, { type: "triangle", vol: 0.055, at });
+      tone(f * 2, n * q + 0.25, { vol: 0.016, at });
+      at += n * q;
+    }
+    [[174.6, 220, 261.6], [196, 233.1, 261.6], [174.6, 220, 261.6], [174.6, 233.1, 293.7]].forEach((c, i) => chord(c, 4 * q, { type: "triangle", vol: 0.04, at: wait + 1.1 + (1 + i * 4) * q }));
+  },
   /** 世界大动荡: a newsroom's breaking-news call, then the event's own sound. */
   world: (id: string) => {
     [523.3, 659.3, 784, 1046.5].forEach((f, i) => tone(f, 0.16, { type: "square", vol: 0.04, at: i * 0.11 }));

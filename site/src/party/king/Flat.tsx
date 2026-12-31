@@ -432,9 +432,9 @@ export function Flat({
   const per = land ? 8 : n <= 4 ? 2 : n <= 9 ? 3 : 4;
   const rows = Math.ceil(n / per);
   const photoSize = Math.min((area.aw / Math.min(per, n)) * 0.86, (area.ah * 0.72) / (0.55 + rows * 0.62), 170);
-  const photoSpot = (i: number) => {
+  const photoSpot = (i: number, of = n) => {
     const row = Math.floor(i / per);
-    const here = Math.min(per, n - row * per);
+    const here = Math.min(per, of - row * per);
     const col = i % per;
     // (the first row stands in front, lowest)
     return { x: mid.x + (col - (here - 1) / 2) * photoSize * 1.08, y: mid.y + area.ah * 0.36 - row * photoSize * 0.62 };
@@ -455,6 +455,10 @@ export function Flat({
   const tag = tv ? 62 : 38;
   const calledSize = Math.min((area.aw / Math.max(2, called.length)) * 0.8, (area.ah - tag) * (tv ? 0.42 : 0.36), tv ? 240 : 190);
   const frontY = area.y + Math.min(area.ah * 0.94, area.ah - tag);
+  // (everyone's called: as for a photograph, and the king out in front of them all, to lead)
+  const all = show.at === "call" && !!show.all;
+  const danced = show.at === "call" && !!show.danced;
+  const crowd = all ? [...guests].sort((a, b) => Number(b.id === king) - Number(a.id === king)) : [];
   // (two stand either side of the throne, so the king shows between them)
   const calledGap = Math.min(called.length === 2 ? Math.max(calledSize * 1.2, kingTall * 1.35) : calledSize * 1.2, area.aw / Math.max(1, called.length));
 
@@ -520,13 +524,21 @@ export function Flat({
         </>
       )}
 
+      {crowd.map((g, i) => {
+        const s = i ? photoSpot(i - 1, n - 1) : { x: mid.x, y: mid.y + area.ah * 0.36 + photoSize * 0.5 };
+        return (
+          <div key={g.id} className="kf-called" style={{ "--i": 0 } as CSSProperties}>
+            <Person g={g} size={photoSize} x={s.x} y={s.y} z={n - i} mood="happy" crowned={g.id === king} />
+          </div>
+        );
+      })}
       {called.map((c, i) => {
         const g = who(c.id);
-        if (!g) return null;
+        if (!g || all) return null;
         const x = mid.x + (i - (called.length - 1) / 2) * calledGap - (called.length === 1 ? Math.max(calledSize * 0.5, kingTall * 0.62) : 0);
         return (
           <div key={c.id + c.n} className="kf-called" style={{ "--i": i } as CSSProperties}>
-            <Person g={g} size={calledSize} x={x} y={frontY} mood={c.id === king ? "dizzy" : i ? "sad" : "worried"} crowned={c.id === king} name={called.length > 1 ? calledGap * 0.96 : true} />
+            <Person g={g} size={calledSize} x={x} y={frontY} mood={danced ? "happy" : c.id === king ? "dizzy" : i ? "sad" : "worried"} crowned={c.id === king} name={called.length > 1 ? calledGap * 0.96 : true} />
             <span className="kf-plate" style={{ transform: `translate(${x}px, ${frontY - calledSize * (c.id === king ? 1.75 : 1.3)}px) translate(-50%, -100%)`, fontFamily: SLIP_FACE, fontSize: Math.max(18, calledSize * 0.27) }}>
               {c.n}
             </span>
