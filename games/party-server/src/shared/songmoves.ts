@@ -2,6 +2,7 @@
 // what tempo it's shown on /party/moves. The coach dances them (client/coach) and words.ts and steps.ts
 // say how to do each. Drawn by the coach, not from asset files: no icon or clip.
 import type { Move } from "./catalog";
+import { EXERCISE_MOVES } from "./exercise";
 
 const m = (id: string, name_zh: string, name_en: string, body: Move["body"], native_bpm: number, seated_ok = body === "arms"): Move => ({
   id,
@@ -32,14 +33,13 @@ export const SONG_MOVES: readonly Move[] = [
   m("macarena-hips", "玛卡蕾娜扭胯", "Macarena hips", "full", 103),
   // 科目三
   m("kms-bow", "抱拳鞠躬", "Fist salute", "arms", 130),
-  m("kms-swing", "摆手拐腿", "Swing and roll", "full", 130),
-  m("kms-roll-throw", "绕手甩出", "Roll and throw", "arms+steps", 130),
-  m("kms-guai", "左右拐腿", "Ankle rolls", "full", 130),
-  m("kms-open-up", "开手上提", "Open and lift", "full", 130),
-  m("kms-open-guai", "打开拐腿", "Open-arm rolls", "full", 130),
-  m("kms-cross", "交叉开合", "Cross and open", "full", 130),
-  m("kms-xiao", "销手", "Hand sweeps", "full", 130),
-  m("kms-slow-xiao", "慢销手", "Slow sweeps", "full", 130),
+  m("kms-guai", "左右拐脚", "Ankle rolls", "full", 130),
+  m("kms-swing", "摆手绕手", "Swing and roll", "full", 130),
+  m("kms-roll-throw", "甩手", "Throw it up", "full", 130),
+  m("kms-cross", "交叉打开", "Cross and open", "full", 130),
+  m("kms-open-up", "摇花手", "Flower hands", "full", 130),
+  m("kms-open-guai", "擦桌子", "Wipe the table", "full", 130),
+  m("kms-xiao", "左擦右擦", "Wipe, wipe, ta-da", "full", 130),
   // 最炫民族风
   m("zx-swing", "甩手", "Swing the fists", "arms+steps", 127),
   m("zx-raise", "举手", "Hands up", "full", 127),
@@ -176,6 +176,19 @@ export const SONG_MOVES: readonly Move[] = [
   m("ny-knock", "敲敲门", "Knock knock", "arms", 106),
   m("ny-dumpling", "吃饺子", "Eat a dumpling", "arms", 106),
   m("ny-toast", "举杯", "Raise a glass", "arms", 106),
+  // 第三套广播体操 七彩阳光
+  ...EXERCISE_MOVES,
+];
+
+/** 花鼓灯's steps: 闪身步, 浪子踢球 and what goes round with them since September 2026 (the practice dance flash-step; client/coach/huagu.ts). */
+export const HUAGU_MOVES: readonly Move[] = [
+  m("hg-flash", "闪身步", "Flash step", "full", 126),
+  m("hg-kick", "浪子踢球", "Kick the ball", "full", 126),
+  m("hg-kick-l", "左脚踢球", "Kick it left", "full", 126),
+  m("hg-cart", "车水步", "Water wheel", "full", 126),
+  m("hg-bear", "狗熊哆嗦毛", "Shaking bear", "full", 126),
+  m("hg-sway", "摇头晃脑", "Head and arm circles", "full", 126),
+  m("hg-tiger", "打虎式", "Tiger hero", "full", 126),
 ];
 
 /** More real steps, in no dance yet: to learn one by one on /party/moves. */
@@ -192,6 +205,7 @@ export const MORE_MOVES: readonly Move[] = [
 
 /** The real steps as /party/moves puts them up: what to learn first, then by where they come from. Every one of them once. */
 export const STEP_SHELVES: readonly { zh: string; en: string; moves: readonly string[] }[] = [
+  { zh: "全网都在跳：闪身步", en: "All over the internet: the flash step", moves: HUAGU_MOVES.map((m) => m.id) },
   { zh: "先学这几步", en: "Start here", moves: ["march", "side-step-touch", "heel-tap", "side-close", "step-knee-lift", "leg-curl", "v-step", "grapevine"] },
   { zh: "广场舞", en: "From the square", moves: ["wipe", "walk-swing", "cross-step", "yangge-twist", "handkerchief-flower", "cha-side", "jianzi", "eight-step-sway", "kemusan-hand-twirl"] },
   { zh: "派对经典", en: "Party classics", moves: ["disco-fever", "raise-roof", "twist", "swim", "charleston", "cabbage-patch", "arm-roll", "hip-bump", "shopping-cart", "sprinkler", "lawnmower", "body-roll", "running-man", "floss"] },

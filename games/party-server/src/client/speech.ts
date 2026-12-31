@@ -11,7 +11,7 @@ import { STEPS } from "../shared/steps";
 const HIS = new Set([
   "song-gangnam-style", "song-cupid-shuffle", "song-cha-cha-slide", "song-ymca", "song-watch-me", "song-hai-cao-wu", "song-dynamite",
   "song-gentleman", "song-zui-xuan-min-zu-feng", "song-yi-xiao-jiang-hu", "song-uptown-funk", "song-cant-stop-the-feeling", "song-gong-xi-fa-cai",
-  "square-hard", "pop-hard",
+  "square-hard", "pop-hard", "flash-step",
 ]);
 export const manTeaches = (dance: string | null | undefined): boolean => !!dance && HIS.has(dance);
 
