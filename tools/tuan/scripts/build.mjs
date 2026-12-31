@@ -84,7 +84,7 @@ const css = async () => (await Promise.all(["src/client/fonts/fonts.css", "src/c
  * WebKit can reuse one of those across reloads, even a failure.)
  */
 /** What the back office's page says otherwise of the app it is on a phone. */
-const ASIDE = [["/tuan/manifest.webmanifest", "/tuan/my.webmanifest"], ["/tuan/icons/apple-touch-icon.png", "/tuan/icons/my-touch-icon.png"], ['title" content="温村好物"', 'title" content="温村好物商家"']];
+const ASIDE = [["/tuan/manifest.webmanifest", "/tuan/my.webmanifest"], ["/tuan/icons/apple-touch-icon.png", "/tuan/icons/my-touch-icon.png"], ['title" content="温村好物"', 'title" content="温村好物商家"'], ['<div id="tuan-boot"', '<div id="tuan-boot" data-grey']];
 const buildOf = (js, side) => side + (/-([A-Z0-9]{8})\.js$/.exec(js)?.[1] ?? "");
 async function page(js, cssName, { preload = [], file = "index.html", parts = [], always = [], side = "b", other = "" } = {}) {
   const buyers = await readFile("src/client/index.html", "utf8");

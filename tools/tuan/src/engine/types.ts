@@ -275,6 +275,8 @@ export interface Order {
   party?: PartyOf;
   /** 有一样没货了 (T198, src/engine/short.ts): what its shop took off it since its buyer last changed it; absent for most */
   short?: Short;
+  /** 称重后金额变了 (T204): what its shop had of its buyer's money (cents), and since when it was paid, while weighing it again has changed what it comes to and the shop hasn't marked it since; absent for most */
+  had?: { cents: number; at: number };
   /** 万一没货 (T199): what they'd like then, where they said */
   ifOut?: IfOut;
   /** 税和小费 (T73, src/engine/tax.ts): cents of GST and PST, and the tip; with the rates it was charged at. Absent: none */

@@ -637,7 +637,12 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
       {!gone && (
         <ReceiptPanel at={pay} folded={received || order.paid} title={t(page.amountChanged ? "orderAmount" : order.paid ? "stagePaid" : "payTitle")} end={waits ? `${t("estimate")} ${money(due)}` : money(due)}>
           {page.amountChanged ? (
-            received && <p class="hint">{t("checkWeightPayment")}</p>
+            // (what they had paid, and what it comes to since it was weighed: T204)
+            order.had !== undefined && order.had !== due ? (
+              <p class="hint">{t(order.had > due ? "hadMore" : "hadLess", { had: money(order.had), due: money(due), d: money(Math.abs(order.had - due)) })}</p>
+            ) : (
+              received && <p class="hint">{t("checkWeightPayment")}</p>
+            )
           ) : (
             <>
               {waits && <p class="hint">{t("payWait")}</p>}

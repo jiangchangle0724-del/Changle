@@ -12,7 +12,8 @@ import type { FloorNow } from "../../engine/floor";
 import { can } from "../../engine/helpers";
 import { dingOn, getMy, keepMyShop, photoUrl, savePlaces, savedPlaces, shopShown } from "../api";
 import { t, type Key } from "../i18n";
-import { clearPacking } from "../kept";
+import { cameMy } from "../came-my";
+import { clearPacking, kept } from "../kept";
 import { lookingAt } from "../look";
 import { go, replaceAddress } from "../nav";
 import { countOnIcon } from "../waiting";
@@ -417,6 +418,26 @@ export function Desk({ at, title, line, children, without }: { at: Place; title:
     </div>
   );
 }
+
+/** A place whose script is still to come: its frame stands meanwhile, once one of them has brought it (my.tsx): whose shop it is and the places along the bottom, as they were last read. It reads nothing itself. */
+export function Coming({ at, title }: { at: Place; title: string }) {
+  const home = kept<MyHome>("/my");
+  const shop = home ? shopShown(home.shops) : undefined;
+  const { places, floor } = home ? { places: placesOf(home.me.owner, shop), floor: floorOf(shop) } : placesWere();
+  return (
+    <div class="page page-grouped page-desk">
+      {home && shop ? <Head shops={home.shops} shop={shop} came={rung} onPick={keepMyShop} /> : <TopBar />}
+      <div class="wb-body">
+        <section class="wb-title">
+          <h1>{title}</h1>
+        </section>
+        <Skeleton />
+      </div>
+      <Places at={at} places={places} floor={floor} fresh={ordersWait(shop)} asking={home?.applications?.length ?? 0} />
+    </div>
+  );
+}
+cameMy("Desk", { Coming });
 
 /** Is any of a shop's lists taking orders? */
 export const isTaking = (shop: MyShop, now: number): boolean => shop.offers.some((offer) => offer.orderable && offerState(offer, now) === "open");

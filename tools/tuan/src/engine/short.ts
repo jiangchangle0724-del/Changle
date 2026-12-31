@@ -180,10 +180,10 @@ export function shorten(order: Order, ask: ShortAsk, goods: ReadonlyMap<string, 
   };
 }
 
-/** One that was paid for and is called off: all it came to is to be given back, with what was still to be before; null where nothing is. */
+/** One that was paid for and is called off: all it came to is to be given back, with what was still to be before (or, weighed again since, what they had paid, T204); null where nothing is. */
 export function calledOff(order: Order, now: number): Short | null {
   const due = dueOf(order);
-  const back = owesBack(order) + (order.paidAt === null ? 0 : due);
+  const back = order.paidAt === null && order.had ? order.had.cents : owesBack(order) + (order.paidAt === null ? 0 : due);
   return back ? { at: now, words: "", lines: order.short?.lines ?? [], was: order.short?.was ?? due, now: 0, back } : null;
 }
 
