@@ -93,12 +93,10 @@ for (const way of ["lost", "page", "unreadable", "hangs"] as const) {
 }
 {
   told.length = 0;
-  const [{ b, asked }, t] = [phone("hangs"), tape()];
+  const [{ b, asked }, t] = [phone("hangs", "hangs", "comes"), tape()];
   ok((await within(4.1, tapeWithin(b, t, 4000))) === null, "whoever is about to speak doesn't wait for ever");
   ok((await within(20, fetchTape(b, t))) === null && told.length === 1, `never read, twice: told of once (${told.map(([, e]) => (e as Error).message)})`);
-  const before = asked();
-  void fetchTape(b, t);
-  ok(asked() === before + 1, "and the next one who wants it asks again");
+  ok((await within(1, fetchTape(b, t))) && asked() === 3, "and whoever wants it next asks again");
 }
 mock.timers.reset();
 
