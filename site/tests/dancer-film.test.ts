@@ -6,7 +6,8 @@
  *     one ends on the stage, with the picture it ends in, the next begins.
  *  2. Which film when: every look has two dances or more at every tempo, a longer one all of it, part after part, one that goes
  *     round twice at the most, the same on every screen, near how they were danced but for very slow songs; a song's outfit stays on all song;
- *     each begins on its first beat; another song may start with another.
+ *     each begins on its first beat; another song may start with another. On every beat of the song she's on one of her own
+ *     (beats.ts), and between two never much quicker or slower than she was.
  *  3. The reel: the frame for a beat, round and round the loop; the next few kept ready and no more; a frame that isn't
  *     ready yet stands in the last one that is; every other one when it's told to; and between two, how far she is, and how
  *     far to the side (the camera went with her hips: put back, her feet stand still, Dec 31). One that's no loop: to its
@@ -17,6 +18,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DANCE_BEATS, DANCES, lookOf, LOOKS, OUTFITS } from "../src/party/dj/dancer/dances";
+import { beatAt, ownBeats, placeAt } from "../src/party/dj/film/beats";
 import { filmAt, filmBpm, filmFile, type FilmId, filmOn, filmRate, FILMS, FILMS_MADE, goesOn, idleFilm, RETIRED } from "../src/party/dj/film/films";
 import { loopFile } from "../src/party/dj/DancerLoop";
 import { readFilm, Reel, type FilmFile, type Picture } from "../src/party/dj/film/reel";
@@ -56,7 +58,7 @@ for (const f of FILMS) {
   const fps = h.frames / secs;
   const sizes = h.sizes.map((s, i) => webp(film.bytes.subarray(film.at[i], film.at[i] + s)));
   const right = sizes.every((s) => s && s[0] === h.w && s[1] === (h.h / 4) * 7);
-  ok(h.id === f.id && h.dance === f.dance && h.outfit === f.wears && d && Math.abs(filmBpm(f) - h.bpm) < 0.5 && h.beats % 4 === 0 && (!f.part || h.beats === (f.beats ?? DANCE_BEATS)) && (h.over !== undefined) === !!f.part && (f.part ? !f.loop : f.loop === h.beats) && fps > 19 && fps < 31 && h.foot > 0.8 && h.foot < 0.95 && h.far > 40 && right, `${f.id}: ${h.dance} in ${h.outfit}, ${h.beats} beats at ${h.bpm}, ${h.frames} frames (${fps.toFixed(1)} a second) of ${h.w} by ${h.h}, ${(u.length / 1e6).toFixed(1)} MB`);
+  ok(h.id === f.id && h.dance === f.dance && h.outfit === f.wears && d && Math.abs((f.bpm ?? filmBpm(f)) - h.bpm) < 0.5 && h.beats % 4 === 0 && (!f.part || h.beats === (f.beats ?? DANCE_BEATS)) && (h.over !== undefined) === !!f.part && (f.part ? !f.loop : f.loop === h.beats) && fps > 19 && fps < 31 && h.foot > 0.8 && h.foot < 0.95 && h.far > 40 && right, `${f.id}: ${h.dance} in ${h.outfit}, ${h.beats} beats at ${h.bpm}, ${h.frames} frames (${fps.toFixed(1)} a second) of ${h.w} by ${h.h}, ${(u.length / 1e6).toFixed(1)} MB`);
   // (how far to the side she is, frame by frame: about the middle, inside her part of the stage, and no leap from one to the next)
   const t = h.travel ?? [];
   const far = Math.max(...t.map(Math.abs));
@@ -103,17 +105,28 @@ ok(FILMS_MADE === now, `their addresses are this making of them (films.ts: FILMS
       for (const bpm of [...played].filter((x) => x.startsWith(`${look} `)).map((x) => Number(x.split(" ")[1]))) {
         // (a song's first twenty-odd turns: where each begins, till all of them have been on twice)
         const song: { film: FilmId; from: number }[] = [];
+        /** the beat this dance began on */
+        let since = 0;
         for (let b = 0; song.length < 24; ) {
           const on = filmOn(b, look, bpm, outfit);
           if (!on) break;
-          if (Math.abs(on.beat) > 1e-9 || on.left < 8) bad.add(`${look} ${bpm}: ${on.film.id} doesn't begin on its first beat (${on.beat}, ${on.left} left)`);
+          // (a dance begins on one of the song's eights: she's at its first beat, or within half a beat of it; its next film where the one before stopped)
+          const begins = (on.film.part ?? 1) === 1;
+          const into = on.film.loop ? ((on.beat + 0.5) % on.film.loop) - 0.5 : on.beat;
+          if (begins) since = b;
+          if (begins ? Math.abs(into) > 0.5 || Math.abs(b - Math.round(b / 8) * 8) > 1e-6 : into > 1e-5) bad.add(`${look} ${bpm}: ${on.film.id} doesn't begin on its first beat (${on.beat}, at the song's ${b})`);
+          if (on.left < 7) bad.add(`${look} ${bpm}: ${on.film.id} is on for ${on.left} beats`);
           song.push({ film: on.film, from: b });
           // (just before its end it's still on, near its end, and says what comes)
           const end = filmOn(b + on.left - 0.01, look, bpm, outfit)!;
           if (end.film !== on.film || Math.abs(end.left - 0.01) > 1e-6 || end.next !== on.next) bad.add(`${look} ${bpm}: ${on.film.id} changes inside its turn`);
-          const rounds = (on.left * filmRate(on.film, bpm).rate) / (on.film.part ? (on.film.beats ?? DANCE_BEATS) : (on.film.loop ?? 0));
-          if (on.film.part ? rounds !== 1 : (rounds !== 1 && rounds !== 2) || on.left > DANCE_BEATS || on.left % 8) bad.add(`${look} ${bpm}: ${on.film.id} is on for ${on.left} beats, ${rounds} rounds`);
-          b += on.left;
+          const { rate } = filmRate(on.film, bpm);
+          const rounds = (on.left * rate) / (on.film.loop ?? 1);
+          if (!on.film.part && ((rounds !== 1 && rounds !== 2) || on.left > DANCE_BEATS || on.left % 8)) bad.add(`${look} ${bpm}: ${on.film.id} is on for ${on.left} beats, ${rounds} rounds`);
+          // (a longer dance: all of it)
+          const long = FILMS.filter((f) => f.dance === on.film.dance && f.wears === on.film.wears).reduce((s, f) => s + (f.beats ?? DANCE_BEATS), 0);
+          if (on.film.part && !goesOn(on.film, on.next) && Math.abs((b + on.left - since) * rate - ownBeats(on.film.dance, long)) > 1e-6) bad.add(`${look} ${bpm}: ${on.film.dance} is on for ${b + on.left - since} beats, not ${ownBeats(on.film.dance, long)} of hers`);
+          b = Math.round((b + on.left) * 1e6) / 1e6;
         }
         if (song.length < 24) {
           bad.add(`${look} ${bpm}: none`);
@@ -139,6 +152,39 @@ ok(FILMS_MADE === now, `their addresses are this making of them (films.ts: FILMS
   ok(!bad.size, `every song from 60 to 180, and the DJ in every stretch, has films: two dances or more of the look's own, near how they were danced, one outfit all song (${[...bad].slice(0, 6).join("; ") || "all"})`);
   ok(FILMS.every((f) => seen.has(f.id)), `every film is on some time (${FILMS.filter((f) => !seen.has(f.id)).map((f) => f.id).join(", ") || "all"})`);
   ok(idleFilm(), "one for when no song plays");
+}
+{
+  const bad: string[] = [];
+  let slow = 9;
+  let quick = 0;
+  for (const dance of new Set(FILMS.filter((f) => f.part).map((f) => f.dance))) {
+    const one = FILMS.find((f) => f.dance === dance)!;
+    const films = FILMS.filter((f) => f.dance === dance && f.wears === one.wears);
+    const bpm = one.bpm!;
+    const long = films.reduce((s, f) => s + (f.beats ?? DANCE_BEATS), 0);
+    const n = ownBeats(dance, long);
+    if (n % 8) bad.push(`${dance}: ${n} beats aren't whole eights`);
+    // (there and back; the last of her beats is in her films, or a moment after: she stands in the last picture, the next dance's flash over her)
+    for (let b = 0; b <= n; b += 0.25) if (Math.abs(beatAt(dance, placeAt(dance, b, bpm), bpm) - b) > 1e-9) bad.push(`${dance}: beat ${b} isn't where it's looked for`);
+    if (((placeAt(dance, n, bpm) - long) / bpm) * 60 > 0.15) bad.push(`${dance}: goes on after its last picture`);
+    for (let b = 0; b < n; b++) {
+      const speed = ((placeAt(dance, b + 1, bpm) - placeAt(dance, b, bpm)) * filmBpm(one)) / bpm;
+      slow = Math.min(slow, speed);
+      quick = Math.max(quick, speed);
+    }
+    // (from a song's side: on each of its beats, one of hers)
+    for (const look of one.looks)
+      for (let b = 0; b < 320; b++) {
+        const on = filmOn(b, look, Math.round(filmBpm(one)), "", 0)!;
+        if (!on.film.part) continue;
+        const before = FILMS.filter((f) => f.dance === on.film.dance && f.wears === on.film.wears && f.part! < on.film.part!).reduce((s, f) => s + (f.beats ?? DANCE_BEATS), 0);
+        const hers = beatAt(on.film.dance, before + on.beat, on.film.bpm!) / filmRate(on.film, Math.round(filmBpm(one))).rate;
+        // (the first picture held till a dance that runs ahead of its music has caught up)
+        if (Math.abs(hers - Math.round(hers)) > 1e-4 && before + on.beat > 0) bad.push(`${on.film.id} at the song's beat ${b}: ${hers.toFixed(2)} of hers`);
+      }
+  }
+  ok(!bad.length, `on every beat of the song she's on one of her own (${bad.slice(0, 4).join("; ") || "all"})`);
+  ok(slow > 0.8 && quick < 1.25, `and between two of them ${slow.toFixed(2)} to ${quick.toFixed(2)} as fast as she danced it`);
 }
 
 /* ---- 3 ---- */

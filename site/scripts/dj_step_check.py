@@ -28,8 +28,13 @@ random.seed(4)
 
 # when the video on this TV began, on the machine's own clock
 BEGAN = "() => { const y = window.__yt; return y && y.state === 1 && y.t > 0 ? performance.timeOrigin + performance.now() - y.t * 1000 : null; }"
-# where she is: the beat of her dance, and when that was
-HERS = "() => { const f = window.__film; return f && f.is === 'on' && f.beat >= 0 && f.bpm ? { beat: f.beat, t: performance.timeOrigin + f.t, film: f.film, next: f.next, bpm: f.bpm } : null; }"
+# where she is: the beat of the song she's at (one of hers is on each: tests/dancer-film.test.ts), and when that was
+HERS = "() => { const f = window.__film; return f && f.is === 'on' && f.song >= 0 && f.bpm ? { beat: f.song, t: performance.timeOrigin + f.t, film: f.film, next: f.next, bpm: f.bpm } : null; }"
+
+
+def ahead(phone, tv):
+    """how much further ahead the phone thinks the server's clock is than the TV does (ms): one machine here, so all of it is their guesses' error, and it goes into what a tap is told as"""
+    return phone.evaluate("() => window.__offset || 0") - tv.evaluate("() => window.__offset || 0")
 
 
 def off(tv):
@@ -118,22 +123,22 @@ with sync_playwright() as p:
     ok(said(amy, ".dst-face") == "" and not (deck(tv).get("song") or {}).get("step"), "stopped halfway: from the start again, nothing learnt")
 
     print("== eight taps")
-    tv.evaluate("""() => { const w = window.__run = []; const go = () => { const f = window.__film; if (f && f.is === 'on' && !f.next) w.push([f.t, f.beat, f.film]); window.__runId = requestAnimationFrame(go); }; go(); }""")
+    tv.evaluate("""() => { const w = window.__run = []; const go = () => { const f = window.__film; if (f && f.is === 'on' && !f.next) w.push([f.t, f.song, f.film]); window.__runId = requestAnimationFrame(go); }; go(); }""")
     late = amy.evaluate(TAPS, beats(tv, 8))
     ok(until(lambda: ("学会了" if zh else "Got it") in said(amy, ".dst-says"), 6000), f"she has it, the phone says so ({said(amy, '.dst-says')}; the taps up to {max(late)} ms late)")
-    step = deck(tv)["song"]["step"]
-    ok(step["bpm"] == BPM and abs((step["first"] - FIRST + 2 * BEAT) % (4 * BEAT) - 2 * BEAT) < 45 and step["n"] == 1, f"the song's own beat, and its \"one\" ({step})")
+    step, out = deck(tv)["song"]["step"], ahead(amy, tv)
+    ok(step["bpm"] == BPM and abs((step["first"] - out - FIRST + 2 * BEAT) % (4 * BEAT) - 2 * BEAT) < 45 and step["n"] == 1, f"the song's own beat, and its \"one\" ({step}; their clocks {out:.0f} ms apart)")
     amy.screenshot(path=os.path.join(OUT, f"{LANG}-5-done.png"))
     tv.wait_for_timeout(9000)
     ms, one = off(tv)
-    ok(ms is not None and abs(ms) < 55 and abs(one) < 0.12, f"and she's on it ({ms:.0f} ms from the beat, {one:.2f} beats from the \"one\")")
+    ok(ms is not None and abs(ms + out) < 55 and abs(one + out / BEAT) < 0.12, f"and she's on it ({ms:.0f} ms from the beat, {one:.2f} beats from the \"one\")")
     run = tv.evaluate("() => { cancelAnimationFrame(window.__runId); return window.__run; }")
     # (between two pictures of the same film: how much further she got than the song did, ms)
     jumps = [abs((b1 - b0) * BEAT - (t1 - t0)) for (t0, b0, f0), (t1, b1, f1) in zip(run, run[1:]) if f0 == f1 and t1 - t0 < 400]
     ok(jumps and max(jumps) < 60, f"without a jump (at most {max(jumps or [0]):.0f} ms between two of {len(run)} pictures)")
     pulse = amy.evaluate("""() => { const r = document.querySelector('.dst-pad.is-known .dst-ring'); const a = r && r.getAnimations().find((x) => x.animationName === 'dst-beat'); if (!a) return null; const t = a.effect.getComputedTiming(); return { at: performance.timeOrigin + document.timeline.currentTime, into: t.progress * t.duration, every: t.duration }; }""")
     began = tv.evaluate(BEGAN)
-    d = ((pulse["at"] - pulse["into"] - began - FIRST) + BEAT / 2) % BEAT - BEAT / 2 if pulse else 999
+    d = ((pulse["at"] - pulse["into"] - began - FIRST - out + ahead(amy, tv)) + BEAT / 2) % BEAT - BEAT / 2 if pulse else 999
     ok(pulse and abs(d) < 60, f"the pad pulses on it too ({d:.0f} ms off; {pulse})")
 
     print("== paused")
@@ -143,7 +148,7 @@ with sync_playwright() as p:
     ok(until(lambda: amy.locator(".dst-pad:not([disabled])").count() == 1, 5000), "播放: on again")
     tv.wait_for_timeout(9000)
     ms, one = off(tv)
-    ok(ms is not None and abs(ms) < 55, f"and she's still on the beat ({ms:.0f} ms)")
+    ok(ms is not None and abs(ms + out) < 55, f"and she's still on the beat ({ms:.0f} ms)")
     ok(not amy._errs and not tv._errs, f"no errors ({(amy._errs + tv._errs)[:3]})")
     amy.context.close()
     tv.context.close()
@@ -158,7 +163,7 @@ with sync_playwright() as p:
     until(lambda: (tv.evaluate(HERS) or {}).get("bpm") == BPM, 60000)
     tv.wait_for_timeout(6000)
     ms, one = off(tv)
-    ok(ms is not None and abs(ms) < 60 and abs(one) < 0.15, f"she's on it, nobody tapped ({ms:.0f} ms, {one:.2f} beats)")
+    ok(ms is not None and abs(ms + out) < 60 and abs(one + out / BEAT) < 0.15, f"she's on it, nobody tapped ({ms:.0f} ms, {one:.2f} beats)")
     ben.locator("#djr-tab-vibe").click()
     ben.wait_for_timeout(500)
     ok(ben.locator(".dst-card").count() == 0, "no line on the 气氛 page: she knows this one")

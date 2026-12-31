@@ -228,6 +228,7 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
           onStop: setStopped,
           onOffset: (ms) => {
             offsetRef.current = ms;
+            if (import.meta.env.DEV) (window as unknown as { __offset: number }).__offset = ms;
             setOffset(ms);
           },
           onFresh: (f) => {
