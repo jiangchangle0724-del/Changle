@@ -1,7 +1,9 @@
 import { countUsage } from "./usage";
 // Monthly amounts, edited under their category row. Vault lifetime follows Ledger.
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { budgetsOf, firstBudgets, progressOf, removeBudget, setBudget, usualOf, usualSpan } from "../../../src/app/budgets";
+import { usualOf, usualSpan } from "../../../src/app/average";
+import { budgetsOf, progressOf } from "../../../src/app/budgets";
+import { firstBudgets, removeBudget, setBudget } from "../../../src/app/budgetset";
 import { budgetStep, rounded } from "../../../src/app/steps";
 import { inOne } from "../../../src/app/onemoney";
 import { overviewData } from "../../../src/app/overview";
@@ -133,14 +135,15 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
   const [budgeted, spentAll] = standing.reduce(([a, s], p) => [a + p.amount, s + p.spent], [0, 0]);
   const overCount = standing.filter((p) => p.state === "over").length;
   const name = (c: { zh: string; en: string }): string => getLang() === "zh" ? c.zh : c.en;
+  const wentOut = (id: string): number => recent[currency]?.byCategory[id] ?? 0;
   const rows = bookOf(store).categories.filter((c) => c.kind === "expense").sort((a, b) => {
     const group = (id: string): number => amounts.has(id) ? 0 : averages.has(id) ? 1 : 2;
-    return group(a.id) - group(b.id) || (group(a.id) === 0 ? amounts.get(b.id)! - amounts.get(a.id)! : group(a.id) === 1 ? averages.get(b.id)! - averages.get(a.id)! : 0)
+    return group(a.id) - group(b.id) || (group(a.id) === 0 ? amounts.get(b.id)! - amounts.get(a.id)! : group(a.id) === 1 ? averages.get(b.id)! - averages.get(a.id)! : wentOut(b.id) - wentOut(a.id))
       || name(a).localeCompare(name(b), getLang() === "zh" ? "zh-CN" : "en") || a.id.localeCompare(b.id);
   });
   const first: typeof rows = [], rest: typeof rows = [];
   for (const c of rows) {
-    if (amounts.has(c.id) || recent[currency]?.byCategory[c.id]) first.push(c);
+    if (amounts.has(c.id) || wentOut(c.id)) first.push(c);
     else rest.push(c);
   }
   const expanded = other ?? rest.some((c) => c.id === open);
@@ -194,7 +197,7 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
               const removed = removeBudget(store, c.id, currency);
               if (!removed.ok && removed.why !== "unknown") return changed(c.id, removed);
               // Keep the row reachable when focus returns to it in the other group.
-              if (!recent[currency]?.byCategory[c.id]) setOther(true);
+              if (!wentOut(c.id)) setOther(true);
               changed(c.id, { ok: true });
             }}>{t("budgetsRemove")}</button>}
           </div>

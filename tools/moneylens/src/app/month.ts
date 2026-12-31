@@ -7,7 +7,7 @@ import { summarize, type Entry, type Totals } from "../core/analytics";
 import type { CategoryKind } from "../core/classify";
 import { addDays, addMonths, daysBetween, monthOf, type Day } from "../core/dates";
 import type { Share } from "./overview";
-import { FRESH_DAYS, type Paid } from "./reach";
+import { FRESH_DAYS, STARTS_BY, type Paid } from "./reach";
 
 type Line = Entry & { account: string };
 type Told = { entries: readonly Line[]; kindOf: (id: string) => CategoryKind | undefined };
@@ -16,9 +16,6 @@ type Told = { entries: readonly Line[]; kindOf: (id: string) => CategoryKind | u
  * where the records do not say what came in (reach.ts, `paidOver`), so that nothing is said of what was kept either.
  */
 export type MonthSum = { month: string; spending: number; income: number; net: number; lines: number; shares: Share[]; known?: false };
-
-/** A month whose first line comes later than this is only partly in the records. */
-export const STARTS_BY = 5;
 
 const firstOf = (month: string): Day => `${month}-01`;
 const lastOf = (month: string): Day => addDays(addMonths(firstOf(month), 1), -1);

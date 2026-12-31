@@ -21,12 +21,12 @@ import { wholeMove } from "./insightBasics";
 import { insightsOf } from "./insights";
 import { accounts as accountsOf } from "./ledger";
 import { aheadOf, isLeft, leftToSpend, type Due, type Left } from "./left";
-import { movedOf, standingOf, STARTS_BY, type Standing } from "./month";
+import { movedOf, standingOf, type Standing } from "./month";
 import { onceFor } from "./once";
 import { inOne, rawOf } from "./onemoney";
 import { lineMerchant } from "./overview";
 import { inCategories, queryIndex, queryLines } from "./query";
-import { allKnown, FRESH_DAYS, knownTo, paidOver, reachOf, stoppedAt, wholeBy, type KnownTo, type Reach } from "./reach";
+import { allKnown, coverOf, FRESH_DAYS, knownTo, paidOver, reachOf, STARTS_BY, stoppedAt, wholeBy, type Cover, type Reach } from "./reach";
 import { nextOf, seriesOf, type Known, type Series } from "./series";
 import { nearTwice, twice, type Shown } from "./transactions";
 import { before, nextDay, unitOf, type Unit, type When } from "./when";
@@ -108,12 +108,12 @@ export type Told =
   /** What the account pay lands in will have: on a day, after a bill, or on its lowest day up to one. `last`: as far as that can be told; `other`: the account the bill comes from, when it is not that one; `enough`: whether there is enough for it is what was asked. */
   | { about: "then"; why: "day" | "bill" | "enough"; on: Day; last: Day; thens: Then[]; bill?: Due | Move; enough?: boolean; other?: HomeAccount }
   | { about: "card"; ahead: { currency: string; items: Move[] }[]; owed: HomeAccount[] };
-/** `known`: how far the records go, where that is why there is nothing to tell: what is asked about begins after it, or nothing has come in for two months. */
+/** `cover`: how much of what is asked about the statements tell of, when that is not all; or, with nothing in for two months, where they stopped. */
 export type AskResult =
   | { status: "unknown"; word?: string; help?: boolean }
   | { status: "ambiguous"; number: string }
-  | { status: "told"; told: Told; chips: Chip[]; known?: KnownTo }
-  | { status: "answer"; intent: Intent; chips: Chip[]; income: boolean; results: AskFigure[]; when?: When; known?: KnownTo };
+  | { status: "told"; told: Told; chips: Chip[]; cover?: Cover }
+  | { status: "answer"; intent: Intent; chips: Chip[]; income: boolean; results: AskFigure[]; when?: When; cover?: Cover };
 
 type Index = ReturnType<typeof queryIndex>;
 function ledger(store: Store, today: Day): Index {
@@ -467,7 +467,7 @@ export function ask(question: string, book: Store, today: Day): AskResult {
   if (!parts.length && has("help")) return { status: "unknown", help: true };
 
   const stopped = stoppedAt(reach, today);
-  const stands = standOf(asked, store, today, index, (told) => ({ status: "told", told, chips: chips.filter((c) => c.kind !== "text"), ...(stopped ? { known: { day: stopped } } : {}) }));
+  const stands = standOf(asked, store, today, index, (told) => ({ status: "told", told, chips: chips.filter((c) => c.kind !== "text"), ...(stopped ? { cover: { to: stopped } } : {}) }));
   if (stands) return stands;
 
   // ---- from here on it is about lines
@@ -555,8 +555,9 @@ export function ask(question: string, book: Store, today: Day): AskResult {
   const blind = (part = false): AskResult => ({ status: "told", told: { about: "blind", part }, chips });
   const answer = (results: AskFigure[], of: Intent = intent!, at = when): AskResult => {
     if (income && !results.length && !paid(index.rows[0]?.account.currency ?? "CAD", at?.from ?? "", at?.to ?? today)) return blind();
-    const known = !results.length && at ? knownTo(reach, today, at.from) : null;
-    return { status: "answer", intent: of, chips, income, results, ...(at ? { when: at } : {}), ...(known ? { known } : {}) };
+    // (nothing found: how far they go is seen from where the time begins)
+    const cover = at && !at.days ? { ...coverOf(store, reach, today, at.from, at.to), ...(results.length ? {} : knownTo(reach, today, at.from)) } : {};
+    return { status: "answer", intent: of, chips, income, results, ...(at ? { when: at } : {}), ...(cover.since || cover.to ? { cover } : {}) };
   };
   const each = (rows: Shown[], figure: (lines: Line[], currency: string) => AskFigure | null, list?: Part[]): AskFigure[] =>
     [...group(money(rows, list), (l) => l.currency)].flatMap(([currency, lines]) => figure(lines, currency) ?? []).filter((f) => f.ids.length);
@@ -813,7 +814,7 @@ export function ideasOf(book: Store, today: Day): { idea: Idea; merchant?: strin
     const standing = main?.standing(main.first), out: { idea: Idea; merchant?: string }[] = [];
     if (home.lefts.length) out.push({ idea: "left" });
     out.push({ idea: "where" });
-    if (standing && !standing.near && standing.by > 0 && main!.first === monthOf(today)) out.push({ idea: "why" });
+    if (standing && "by" in standing && !standing.near && standing.by > 0 && main!.first === monthOf(today)) out.push({ idea: "why" });
     if (ahead.some((d) => d.kind === "bill")) out.push({ idea: "bills" });
     // (this month's end while something is still to land by it; else the next one's)
     const [month, next] = [unitOf("month", 0, today).to, lastPlanned(today)].map((day) => thenOf(store, today, day));

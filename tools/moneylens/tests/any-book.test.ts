@@ -6,8 +6,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ask } from "../src/app/ask";
+import { usualOf, usualSpan } from "../src/app/average";
 import { netWorth } from "../src/app/balances";
-import { firstBudgets, usualOf, usualSpan } from "../src/app/budgets";
+import { firstBudgets } from "../src/app/budgetset";
 import { homeOf } from "../src/app/home";
 import { leftToSpend } from "../src/app/left";
 import { accounts, groupOf, preview, save, txns } from "../src/app/ledger";
@@ -96,12 +97,12 @@ test("somebody back after months away: the home opens on the months that are kno
   assert.equal(usualSpan(store, "2026-10-12", "CAD"), null);
   assert.deepEqual(leftToSpend(store, TODAY), [{ currency: "CAD", missing: "recent", through: "2026-09-30" }]);
   assert.deepEqual((told(store, "这个月还能花多少").told as { none?: unknown }).none, { missing: "recent", through: "2026-09-30" });
-  for (const question of ["下个月底大约还有多少钱", "接下来要付哪些账单", "what bills are coming up"]) assert.deepEqual(told(store, question).known, { day: "2026-09-30" }, question);
+  for (const question of ["下个月底大约还有多少钱", "接下来要付哪些账单", "what bills are coming up"]) assert.deepEqual(told(store, question).cover, { to: "2026-09-30" }, question);
   const nothing = ask("这个月花了多少", store, TODAY);
   assert.ok(nothing.status === "answer" && nothing.results.length === 0);
-  assert.deepEqual(nothing.known, { day: "2026-09-30" });
+  assert.deepEqual(nothing.cover, { to: "2026-09-30" });
   const some = ask("9 月花了多少", store, TODAY);
-  assert.ok(some.status === "answer" && some.results[0]!.value === 90_000 && some.known === undefined);
+  assert.ok(some.status === "answer" && some.results[0]!.value === 90_000 && some.cover === undefined);
   const story = storyOf(store, "2026", TODAY)!;
   // (one who went on writing down what they paid in cash was not away)
   const cash = await empty();
@@ -136,14 +137,30 @@ test("somebody new: what is usual is of the whole months there are, and of none 
   assert.deepEqual([usualOf(none, TODAY), usualSpan(none, TODAY, "CAD")], [[], null]);
 });
 
+test("somebody new is told how much of a time the statements tell of: on the home, in the year, in an answer", async () => {
+  // (one statement of a chequing account, 12 November to 11 December, seen on the 22nd)
+  const store = await empty();
+  bring(store, CHEQUING, "2026-11-12", "2026-12-11", [["2026-11-15", 245_000, "INVENTED FOUNDRY PAYROLL"], ["2026-12-01", -150_000, "ALDER COURT RENT"], ["2026-12-05", -4_000, "SAFEWAY 0012"]]);
+  const home = homeOf(store, TODAY, 6).months[0]!;
+  assert.deepEqual([home.standing("2026-11"), home.standing("2026-12")], [{ since: "2026-11-12" }, { to: "2026-12-12" }]);
+  assert.equal(reportOf(store, "2026").currencies[0]!.since, "2026-11-12");
+  const cover = (question: string) => { const it = ask(question, store, TODAY); assert.ok(it.status === "answer", question); return [it.results.length, it.cover]; };
+  assert.deepEqual(cover("这个月花了多少"), [1, { to: "2026-12-12" }]);
+  assert.deepEqual(cover("今年一共花了多少"), [1, { since: "2026-11-12", to: "2026-12-12" }]);
+  assert.deepEqual(cover("去年花了多少"), [0, { since: "2026-11-12" }]);
+  assert.deepEqual(cover("12 月 5 日花了多少"), [1, undefined], "a day they do tell of");
+  // seen while it is all there, there is nothing to add
+  assert.equal(homeOf(store, "2026-12-13", 6).months[0]!.standing("2026-12"), null);
+});
+
 test("statements that end on days of their own: the last of them, or that one of them ends early", async () => {
   const store = await empty();
   bring(store, CARD, "2026-11-05", "2026-12-04", shopping(11).slice(2));
   bring(store, { name: "Second card", kind: "credit", last4: "9077" }, "2026-11-20", "2026-12-19", shopping(12).filter(([d]) => d <= "2026-12-19"));
-  const said = (question: string, today: Day) => { const it = ask(question, store, today); assert.ok(it.status === "answer" && it.results.length === 0, question); return it.known; };
+  const said = (question: string, today: Day) => { const it = ask(question, store, today); assert.ok(it.status === "answer" && it.results.length === 0, question); return it.cover; };
   // (each is a download, fetched the day after its last line: it tells of that day too)
-  assert.deepEqual(said("今天花了多少", TODAY), { day: "2026-12-20" }, "after the last of them");
-  assert.deepEqual(said("12 月 7 日花了多少", TODAY), { day: "2026-12-05", some: true }, "between the two");
+  assert.deepEqual(said("今天花了多少", TODAY), { to: "2026-12-20" }, "after the last of them");
+  assert.deepEqual(said("12 月 7 日花了多少", TODAY), { to: "2026-12-05", some: true }, "between the two");
   assert.equal(said("11 月 5 日花了多少", TODAY), undefined, "both tell of that day: nothing was spent");
 });
 

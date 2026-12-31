@@ -13,7 +13,7 @@ import { accounts, bookOf, txns } from "./ledger";
 import { onceFor } from "./once";
 import { inOne } from "./onemoney";
 import { standingOf, type Standing } from "./month";
-import { paidOver, reachOf } from "./reach";
+import { coverOf, paidOver, reachOf, type Cover } from "./reach";
 import { seriesOf, type Series } from "./series";
 
 export type Share = { category: string | null; amount: number };
@@ -35,7 +35,7 @@ export type CurrencyView = {
   current: number[];
   previous: number[];
   /** How the month stands against the one before it, as the home says it. */
-  standing: Standing | null;
+  standing: Standing | Cover | null;
   /** False where the month's records do not say what came in. */
   known?: false;
 };
@@ -102,7 +102,7 @@ function draw(store: Store, o: { month?: string; today: Day }): Overview {
     const found = recurring.filter((r) => r.currency === currency);
     return { currency, totals, spending: shares(totals, "expense"), income: shares(totals, "income"), flow, recurring: found, recurringYearly: total(found.map((r) => r.yearly)), merchants: merchants(currency),
       current: paceOf(entries, kindOf, currency, first, asOf), previous: paceOf(entries, kindOf, currency, addMonths(first, -1), addDays(first, -1)),
-      standing: standingOf({ entries, kindOf }, currency, month, o.today, reach), ...blind(currency, month) };
+      standing: standingOf({ entries, kindOf }, currency, month, o.today, reach) ?? coverOf(store, reach, o.today, first, addDays(addMonths(first, 1), -1), currency), ...blind(currency, month) };
   });
   return { months, month, asOf, currencies };
 }

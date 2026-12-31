@@ -19,6 +19,7 @@ import { columnAt, useSize } from "./line";
 import { PeriodPick } from "./pickers";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 import { bar, categoryClass, monthText, shareText } from "./charts";
+import { coverText } from "./MonthCard";
 import { Moved } from "./Moved";
 import { Info } from "./Info";
 import { parted } from "./sentence";
@@ -132,6 +133,7 @@ function Glance({ c, year, now, many, categoryText, review }: { c: ReportCurrenc
         {peak > 0 && gone.length > 1 && least !== most && <li>{t("reportLeast", { month: monthName(least), amount: amount(c.spending.months[least]!) })}</li>}
         {top && c.spending.total > 0 && <li>{t("reportTop", { category: categoryText(top.category), amount: amount(top.total), share: shareText(top.total, c.spending.total) })}</li>}
         {unfiled > (top?.total ?? 0) && c.spending.total > 0 && <li>{t("reportUnfiled", { amount: amount(unfiled), share: shareText(unfiled, c.spending.total) })}</li>}
+        {c.since && <li class="month-blind">{parted(coverText({ since: c.since }))}</li>}
         {!known && <li class="month-blind">{parted(t(some ? "reportPart" : "monthBlind"))}</li>}
       </ul> : <div class="row glance-facts">
         {look && <button type="button" class="btn btn-primary" onClick={look}>{t("reviewOpen", { month: monthName(at) })}</button>}

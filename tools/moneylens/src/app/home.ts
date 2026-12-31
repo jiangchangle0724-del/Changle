@@ -18,7 +18,7 @@ import { onceFor } from "./once";
 import { inOne, rawOf } from "./onemoney";
 import { monthsOf, monthShown, standingOf, type MonthSum, type Standing } from "./month";
 import { overviewData } from "./overview";
-import { inUse, paidOver, reachOf, stoppedAt } from "./reach";
+import { coverOf, inUse, paidOver, reachOf, stoppedAt, type Cover } from "./reach";
 import { statementsDue, type StatementDue } from "./statements";
 
 export type HomeAccount = {
@@ -31,7 +31,8 @@ export type HomeAccount = {
   spent: number; month: string;
   due?: StatementDue;
 };
-export type HomeMonths = { currency: string; months: MonthSum[]; first: string; standing: (month: string) => Standing | null };
+/** `standing`: how a month stands against the one before; where there is nothing to set it against, how much of it the statements tell of, when that is not all. */
+export type HomeMonths = { currency: string; months: MonthSum[]; first: string; standing: (month: string) => Standing | Cover | null };
 export type Home = {
   lines: number;
   categories: Category[];
@@ -89,11 +90,11 @@ function draw(store: Store, today: Day, most: number): Home {
   const months = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([currency]): HomeMonths => {
     const list = monthsOf(data, currency, back === null ? today : addDays(addMonths(back, 1), -1), most, paid);
     const using = [...reach.values()].filter((r) => r.currency === currency && r.spending && !r.excluded && inUse(r, today));
-    const known = new Map<string, Standing | null>();
+    const known = new Map<string, Standing | Cover | null>();
     return {
       currency, months: list, first: monthShown(list, today, using.map((r) => r.to)) ?? monthOf(today),
       standing: (month) => {
-        if (!known.has(month)) known.set(month, standingOf(data, currency, month, today, reach));
+        if (!known.has(month)) known.set(month, standingOf(data, currency, month, today, reach) ?? coverOf(store, reach, today, `${month}-01`, addDays(addMonths(`${month}-01`, 1), -1), currency));
         return known.get(month)!;
       },
     };

@@ -1123,8 +1123,6 @@ const STRINGS = {
   askThenFar: { zh: "最远能估到 {day}。", en: "This can look ahead only as far as {day}." },
   askThenNone: { zh: "还估不出来：要有三次按时的工资，还要知道账户的余额。", en: "Can’t tell yet: it takes three pays that came on time, and a balance that is known." },
   askThenOld: { zh: "账单只到 {day}，再往后的还估不出来。", en: "Your statements go up to {day}, too long ago to look ahead from." },
-  askKnownTo: { zh: "账单只到 {day}。", en: "Your statements go up to {day}." },
-  askKnownSome: { zh: "有的账单只到 {day}。", en: "One of your statements only goes up to {day}." },
   askThenOther: { zh: "{name}以后有多少还估不出来，现在有", en: "Can’t look ahead for {name}. It has now" },
   askAfterBill: { zh: "{day}付完{name}，大约还有", en: "After {name} on {day}, about" },
   askAfterCard: { zh: "{day}还完{name}，大约还有", en: "After paying {name} on {day}, about" },

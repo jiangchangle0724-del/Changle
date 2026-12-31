@@ -7,12 +7,15 @@ import { addDays, addMonths, daysBetween, isDay, monthOf, type Day } from "../co
 import type { Account, ImportRecord, Txn } from "../core/model";
 import type { Store } from "../vault/sync";
 import { accounts, imports, txns } from "./ledger";
+import { onceFor } from "./once";
 
 /** An account with a line or a statement this recent is in use: its lines decide how far "so far" goes. */
 const IN_USE_DAYS = 62;
 
 /** Lines this close to today are up to date. */
 export const FRESH_DAYS = 3;
+/** A month whose first line comes later than this is only partly in the records. */
+export const STARTS_BY = 5;
 
 /**
  * How far an account is known: `to`, the later of its last line and the last day its files tell of (`toldTo`); `since`,
@@ -79,13 +82,33 @@ export function stoppedAt(reach: ReadonlyMap<string, Reach>, today: Day, currenc
 export const allKnown = (reach: ReadonlyMap<string, Reach>, today: Day, currency?: string): Day =>
   spent(reach, currency).filter((r) => inUse(r, today)).map((r) => r.seen).sort()[0] ?? stoppedAt(reach, today, currency) ?? today;
 /**
- * How far the records go, for the sentence that says so: the last day the accounts in use are known to (or where they
- * all stopped); `some`, when the question is about days that others of them do reach: then the first day one of them ends.
+ * How much of a stretch of days the statements tell of, where that is less than all of it, for the sentence that says so:
+ * `since`, the first day any of them tells of, when that is well after it began; `to`, how far they go (`some`: the
+ * first of them to end, where others go on).
  */
-export type KnownTo = { day: Day; some?: true };
-export function knownTo(reach: ReadonlyMap<string, Reach>, today: Day, from: Day): KnownTo | null {
-  const first = allKnown(reach, today), last = spent(reach).filter((r) => inUse(r, today)).map((r) => r.seen).sort().at(-1) ?? first;
-  return from > last ? { day: last } : from > first ? { day: first, some: true } : null;
+export type Cover = { since?: Day; to?: Day; some?: true };
+
+/** The first day that statements tell of: where the first of them begins, or its first line. (What was written down by hand says nothing of the days around it, unless there is nothing else.) */
+export const begunOn = (store: Store, currency?: string): Day | null => onceFor(store, `begun ${currency ?? ""}`, () => {
+  const held = new Set(accounts(store).filter((a) => !a.closed && (currency === undefined || a.currency === currency)).map((a) => a.id));
+  const files = imports(store).filter((i) => held.has(i.account)), told = files.length ? new Set(files.map((i) => i.account)) : held;
+  let first: Day | null = null;
+  const seen = (day: unknown): void => { if (isDay(day) && (first === null || day < first)) first = day; };
+  for (const i of files) seen(i.from);
+  for (const t of txns(store)) if (told.has(t.account)) seen(t.posted);
+  return first;
+});
+
+/** How far the statements go, seen from a day they may not reach: all of them, or some. */
+export function knownTo(reach: ReadonlyMap<string, Reach>, today: Day, from: Day, currency?: string): Cover | null {
+  const first = allKnown(reach, today, currency), last = spent(reach, currency).filter((r) => inUse(r, today)).map((r) => r.seen).sort().at(-1) ?? first;
+  return from > last ? { to: last } : from > first ? { to: first, some: true } : null;
+}
+
+export function coverOf(store: Store, reach: ReadonlyMap<string, Reach>, today: Day, from: Day, to: Day, currency?: string): Cover | null {
+  const begun = begunOn(store, currency), end = addDays(to < today ? to : today, -FRESH_DAYS);
+  const cover = { ...(begun !== null && begun > addDays(from, STARTS_BY - 1) ? { since: begun } : {}), ...knownTo(reach, today, end > from ? end : from, currency) };
+  return cover.since || cover.to ? cover : null;
 }
 /** Whether a month that is over is in the records to its end, when they go as far as `known`. */
 export const wholeBy = (month: string, known: Day): boolean => addDays(addMonths(`${month}-01`, 1), -1 - FRESH_DAYS) <= known;

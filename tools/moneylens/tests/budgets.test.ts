@@ -1,7 +1,9 @@
 // Budgets (card C24). Invented records only (SEC-12).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { budgetsOf, firstBudgets, progressOf, removeBudget, setBudget, usualOf, type Budget } from "../src/app/budgets";
+import { usualOf } from "../src/app/average";
+import { budgetsOf, progressOf, type Budget } from "../src/app/budgets";
+import { firstBudgets, removeBudget, setBudget } from "../src/app/budgetset";
 import { settingsJson } from "../src/app/export";
 import { BOOK, groupOf } from "../src/app/ledger";
 import { overviewData, paceOf } from "../src/app/overview";

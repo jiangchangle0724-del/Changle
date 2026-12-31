@@ -5,7 +5,7 @@
  * out, a closed account's lines left out.
  */
 import { summarize, type Totals } from "../core/analytics";
-import type { Day } from "../core/dates";
+import { addDays, type Day } from "../core/dates";
 import { toDecimalString } from "../core/money";
 import type { Store } from "../vault/sync";
 import { textCell, type Lang } from "./export";
@@ -13,7 +13,7 @@ import { onceFor } from "./once";
 import { inOne } from "./onemoney";
 import { accounts, bookOf, txns } from "./ledger";
 import { overviewData } from "./overview";
-import { paidOver, reachOf } from "./reach";
+import { begunOn, paidOver, reachOf, STARTS_BY } from "./reach";
 
 /** Twelve amounts, January first, and the year's. */
 export type Row = { months: number[]; total: number };
@@ -35,6 +35,8 @@ export type ReportCurrency = {
   movedIn: number;
   /** For each of the twelve months, whether its records say what came in (reach.ts, `paidOver`). */
   known: boolean[];
+  /** The first day the statements tell of, where the year had begun by then. */
+  since?: Day;
 };
 export type Report = { years: string[]; year: string | null; currencies: ReportCurrency[] };
 
@@ -64,7 +66,7 @@ function draw(store: Store, year?: string): Report {
   const whole = summarize(entries, kindOf, { from, to });
   const months = MONTHS.map((_, i) => summarize(entries, kindOf, monthRange(chosen, i)));
   const currencies = Object.keys(whole).sort((a, b) => whole[b]!.count - whole[a]!.count || compare(a, b)).map((currency): ReportCurrency => {
-    const year = whole[currency]!;
+    const year = whole[currency]!, begun = begunOn(store, currency);
     const each = months.map((m) => m[currency]);
     const row = (of: (t: Totals) => number): Row => ({ months: each.map((t) => t ? of(t) : 0), total: of(year) });
     const categories = (kind: "income" | "expense"): CategoryRow[] => {
@@ -80,6 +82,7 @@ function draw(store: Store, year?: string): Report {
       unsortedIn: row((t) => t.unsortedIn), unsortedOut: row((t) => t.unsortedOut),
       movedOut: year.movedOut, movedIn: year.movedIn,
       known: MONTHS.map((_, i) => { const { from, to } = monthRange(chosen, i); return paid(currency, from, to); }),
+      ...(begun !== null && begun >= addDays(from, STARTS_BY) && begun <= to ? { since: begun } : {}),
     };
   });
   return { years, year: chosen, currencies };
