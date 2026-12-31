@@ -27,8 +27,8 @@ export function csp(inline: string[], rooms = ROOMS): string {
     // (两清's live line is on changle.ca itself, named because older iPhones don't count wss: as "self";
     // the Bank of Canada's daily rates draw 汇率's 走势, tools/notes/trend.ts)
     "connect-src": ["'self'", "data:", "blob:", "wss://changle.ca", rooms, "https://itunes.apple.com", "https://audio-ssl.itunes.apple.com", "https://open.er-api.com", "https://www.bankofcanada.ca", "https://cloudflareinsights.com"],
-    // (戏精大赏's 看原片: five of the clips are only on Bilibili)
-    "frame-src": ["https://www.youtube-nocookie.com", "https://www.youtube.com", "https://player.bilibili.com"],
+    // (戏精大赏's 看原片: five of the clips are only on Bilibili; our own pages: 国王游戏 borrows 一起跳's stage, /party/act)
+    "frame-src": ["'self'", "https://www.youtube-nocookie.com", "https://www.youtube.com", "https://player.bilibili.com"],
     "worker-src": ["'self'", "blob:"],
     "manifest-src": ["'self'"],
     "object-src": ["'none'"],

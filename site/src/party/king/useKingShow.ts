@@ -92,7 +92,7 @@ export function useKingShow(v: KingView, me: string | null, behind = 0) {
             : beat === "toss" && v.revolt
               ? { at: "toss", king, rebel: v.revolt.who, wins: v.revolt.wins, wait: late / 1000 }
               : // (the king sealed it himself, a moment before anyone read it: his lamps wait for the big screen's)
-                { at: "call", king, called, lag: me === king ? 0 : UNROLL, wait: me === king && late ? UNROLL + late / 1000 : 0 };
+                { at: "call", king, called, ...(v.cmd?.all ? { all: true } : {}), ...(v.dance?.say === "over" ? { danced: true } : {}), lag: me === king ? 0 : UNROLL, wait: me === king && late ? UNROLL + late / 1000 : 0 };
 
   return {
     guests: guests.filter((g) => v.inRound.includes(g.id)),

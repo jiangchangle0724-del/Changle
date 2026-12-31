@@ -167,6 +167,11 @@ try {
   await wait(1500);
   await play("solo", "/party/solo?gl=any", 360);
   await cut();
+  await play("act", `/party/act?gl=any&dance=song-gangnam-style&who=${encodeURIComponent("小明,Ann,大熊")}`, 200);
+  await tv.open(`${BASE}/party/act?tv&gl=any&quick&lang=zh&dance=song-hai-cao-wu&who=${encodeURIComponent("小明,Ann,大熊,小雨,Cathy")}`);
+  await onTv("window.partyDebug?.step() === 'dance' || window.partyDebug?.step() === 'cue'", 60000);
+  await wait(9000);
+  await tv.shot("tv-7-act");
   await play("moves", "/party/moves", 60);
 } finally {
   await Promise.race([tv.quit().catch(() => {}), wait(10000)]);

@@ -115,7 +115,7 @@ def give(pg, tag=None):
     if tag:
         shot(pg, tag + "-offers")
         reads(pg, "the three orders")
-    plain = [i for i in range(3) if not offers.nth(i).locator(".is-fate").count()]
+    plain = [i for i in range(3) if not offers.nth(i).locator(".is-fate, .is-dance").count()]
     offers.nth(next((i for i in plain if offers.nth(i).locator(".kg-coin").count() == 2), plain[0])).click()
     pg.wait_for_selector(".kg-numbers")
     seal = btn(pg, "盖章下旨", "Seal it")

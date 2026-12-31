@@ -17,6 +17,8 @@ export type Booted = {
   tryOut: () => Promise<boolean>;
   /** it's on */
   start: () => void;
+  /** something covers it all (a dance): nothing's drawn till that's gone, and then it's as it was */
+  rest: (on: boolean) => void;
   stop: () => void;
 };
 
@@ -156,6 +158,13 @@ export async function boot(
     start() {
       wake();
       renderer.setAnimationLoop(frame);
+    },
+    rest(on) {
+      if (stopped) return;
+      last = 0;
+      pace.rest();
+      renderer.setAnimationLoop(on ? null : frame);
+      if (!on) wake();
     },
     stop() {
       stopped = true;

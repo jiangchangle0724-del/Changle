@@ -4,13 +4,14 @@
  *  1. A hand: one crown, a number each for the rest, one number over, and that one is the king's own.
  *  2. The crown goes round: whoever has worn it less is likelier, nobody is ever certain.
  *  3. The orders: enough of each heat, their blanks and pictures right, nothing unsafe.
- *  4. Three to choose from: never two alike, at the table's own heat, none again too soon.
+ *  4. Three to choose from: never two alike, at the table's own heat, none again too soon; now and then one's a dance.
  *  5. An order's words with numbers and with names in them, in both languages.
  *  6. Fifteen people, fifteen colours.
  *  7. A screen that can't keep up is found out in seconds, and one hiccup isn't one.
  */
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { COMMANDS, commandText, fateText, HEATS, offerThree, ownText, poolFor, seasonOf, type Season } from "../src/data/king";
+import { danceById, DANCES, danceText } from "../src/data/kingDance";
 import { HOT } from "../src/data/kingHot";
 import { PLACES } from "../src/data/kingWorld";
 import { durationOf } from "../src/lib/duration";
@@ -65,7 +66,7 @@ ok(new Set(COMMANDS.map((c) => c.zh)).size === COMMANDS.length && new Set(COMMAN
 for (const h of HEATS) ok(poolFor(h, 3).length >= 60, `heat ${h}: ${poolFor(h, 3).length} to draw from`);
 const blanks = (s: string) => ["{a}", "{b}", "{c}"].filter((x) => s.includes(x)).length;
 const words = COMMANDS.flatMap((c) => [c, ...(c.custom ? [c.custom] : [])].map((t) => ({ c, t })));
-ok(words.every(({ c, t }) => blanks(t.zh) === c.people && blanks(t.en) === c.people), "every order has the blanks it says, in both languages");
+ok(words.every(({ c, t }) => blanks(t.zh) === (c.all ? 0 : c.people) && blanks(t.en) === (c.all ? 0 : c.people)), "every order has the blanks it says, in both languages");
 ok(words.every(({ t }) => t.zh.length <= 52 && t.en.length <= 125), "short enough to read out");
 ok(COMMANDS.filter((c) => c.heat === 1).every((c) => !c.custom && !/喝|酒|杯|抱|牵手|按摩|捏肩/.test(c.zh)), "a mild order has nobody drink or hold anybody");
 const says = (zh: RegExp, en: RegExp, list = words) => list.filter(({ t }) => zh.test(t.zh) || en.test(t.en)).map(({ c }) => c.id);
@@ -161,7 +162,7 @@ for (let week = 0; week < 12; week++) {
 ok(back.slice(0, 8).every((n) => n === 0) && back.every((n) => n < 30), `twelve nights of thirty rounds at 特辣: how many of ninety had been heard on another night: ${back.join(" ")}`);
 const mildOnes = poolFor(1, 3).map((c) => c.id);
 let late = 0;
-for (let k = 0; k < 60; k++) late += offerThree(1, 3, [], rand, undefined, mildOnes).filter((c) => !c.from && !c.fate && mildOnes.indexOf(c.id) > 50).length;
+for (let k = 0; k < 60; k++) late += offerThree(1, 3, [], rand, undefined, mildOnes).filter((c) => !c.from && !c.fate && !c.dance && mildOnes.indexOf(c.id) > 50).length;
 ok(late === 0, "a table that has heard every mild one gets those from longest ago");
 // a night with orders of its own: one of the three is the night's, as long as there are any new ones
 const at = (date: string) => seasonOf(Date.parse(`${date}:00-07:00`));
@@ -189,6 +190,27 @@ for (const night of ["xmas", "nye", "cny"] as Season[]) {
   ok(good, `${night}: ${own.length} orders of its own, one in every three until they've all been seen`);
 }
 ok(!HEATS.some((h) => poolFor(h, 3).some((c) => c.season)) && offerThree(2, 3, [], rand).every((c) => !c.season), "and none of them on any other night");
+// a dance: 一起跳's whole list (its covers are named after it), and one among the three every fourth time or so, at any table
+const covers = readdirSync(new URL("../../games/party-server/assets/covers/", import.meta.url)).flatMap((f) => (f.endsWith(".webp") ? [f.slice(0, -5)] : []));
+ok(DANCES.length === covers.length && covers.every((id) => danceById(id)), `every dance 一起跳 has (${covers.length}) can be ordered${covers.filter((id) => !danceById(id)).map((id) => ` (not ${id}: src/data/kingDance.ts)`).join("")}`);
+for (const heat of HEATS) {
+  const had: string[] = [];
+  const danced: string[] = [];
+  let good = true;
+  for (let k = 0; k < 60; k++) {
+    const three = offerThree(heat, 3, [...danced, ...had.slice(-60)], rand);
+    const own = three.filter((c) => c.dance).map((c) => c.id);
+    if (own.length > 1 || !three.some((c) => c.heat === heat && !c.dance) || own.some((id) => danced.includes(id))) good = false;
+    had.push(three[0].id);
+    danced.push(...own);
+  }
+  ok(good && danced.length >= 7 && danced.length <= 26, `heat ${heat}: a dance among the three ${danced.length} times in sixty, never two, and none of them twice`);
+}
+const [gangnam] = DANCES;
+ok(danceText(gangnam, 1).zh === "{a}号上台，跳一段《江南Style》。" && danceText(gangnam, 3).zh === "{a}号、{b}号、{c}号一起跳《江南Style》。" && danceText(gangnam, 5).zh === "{a}、{b}、{c}、{d}、{e}号一起跳《江南Style》。", "one, three or five numbers dance, in Chinese");
+ok(danceText(gangnam, 2).en === "Nos. {a} and {b} dance “Gangnam Style” together." && danceText(gangnam, 6).en.startsWith("Nos. {a}, {b}, {c}, {d}, {e} and {f} dance"), "and in English");
+ok(plainWords(danceText(gangnam, 4), "zh", [2, 3, 4, 7]) === "2、3、4、7号一起跳《江南Style》" && plainWords(danceText(gangnam, 4), "zh", [2, 3], [{ n: 2, name: "小明", color: "" }, { n: 3, name: "Ann", color: "" }, undefined, undefined]).startsWith("小明、Ann、几、几一起跳"), "with their numbers in, and with their names");
+ok(!/[{}]/.test(danceText(gangnam, "all").zh + danceText(gangnam, "all").en), "everyone: no numbers at all");
 const small = offerThree(3, 1, [], rand);
 ok(small.length === 3 && small.every((c) => c.people === 1), "a table with one number to call gets orders for one");
 

@@ -10,7 +10,7 @@ import { makeDeal, type DealCue, type Mark } from "./deal";
 import { HUE, makeKit } from "./kit";
 import { makeFolk, makePerson, type Act, type Person } from "./people";
 import { makeCloud, makeCrown, makeCup, makeThrone, type Slip } from "./props";
-import { between, CUP_Z, front, lines, photo, photoSize, THRONE } from "./spots";
+import { between, CUP_Z, everyone, front, lines, photo, photoSize, THRONE } from "./spots";
 import { clamp, ease, mix, outCubic, Spring, Spring3 } from "./spring";
 
 export type Guest = { id: string; name: string; color: string; /** on their head */ wear: Wear; /** on their forehead (who.ts) */ letter: string; away?: boolean };
@@ -25,7 +25,7 @@ export type Show =
   /** the king thinks it over */
   | { at: "order"; king: string }
   /** the lamps look for the ones called, then they stand out front */
-  | { at: "call"; king: string; called: Summoned[]; /** seconds before the seal comes down (an edict that unrolls first) */ lag?: number; /** and more of them before the lamps go looking (a big screen goes first) */ wait?: number }
+  | { at: "call"; king: string; called: Summoned[]; /** everyone's called: no lamps go looking, they all come out */ all?: boolean; /** they've danced it */ danced?: boolean; /** seconds before the seal comes down (an edict that unrolls first) */ lag?: number; /** and more of them before the lamps go looking (a big screen goes first) */ wait?: number }
   /** the crown is tossed between two of them */
   | { at: "toss"; king: string; rebel: string; wins: boolean; /** seconds they stand facing each other before it goes up (a big screen goes first) */ wait?: number }
   /** done as told: a bow and a cheer */
@@ -105,7 +105,12 @@ export function makeStage(o: {
     return { b, k: new Spring(0, 0, 3, 1), at: new Spring3(0, 0, 0, 1.6, 0.9), wide: 1.6, follow: null as Person | null };
   });
   /** the lamp for the first, second or third called: the one that hangs over where they'll stand, so no two shafts cross */
-  const lamp = (i: number, n: number) => beams[n === 3 ? [0, 2, 1][i] : i];
+  const lamp = (i: number, n: number) => {
+    if (n < 4) return beams[n === 3 ? [0, 2, 1][i] : i];
+    // (more than three: each lamp has a third of the row, and hangs over the one in the middle of it)
+    const third = [0, 1, 2].find((k) => Math.floor(((k + 0.5) * n) / 3) === i);
+    return third === undefined ? undefined : beams[[0, 2, 1][third]];
+  };
   const folk = makeFolk(kit);
   const people = new Map<string, Person>();
   let order: Guest[] = [];
@@ -481,38 +486,55 @@ export function makeStage(o: {
   /** (with three out front it's taken from a little to one side: the king shows between two of them, and not behind the middle one's slip) */
   const callShot = (n: number): Shot => {
     const yaw = n > 2 ? mix(0.12, 0.15, wide) : 0;
+    if (n > 3) return { x: 0.06, y: wide > 0.55 ? 1.2 : 1.04, z: 2.1, yaw, pitch: 0.12, w: Math.max(wide > 0.55 ? 5.6 : 3.75, (n - 1) * between(n, wide) + 1.4), h: wide > 0.55 ? 3.35 : 3.3, least: 0.2 };
     if (wide > 0.55) return { x: 0, y: 1.2, z: 1.9, yaw, pitch: 0.11, w: 5.6, h: 3.35, least: 0.2 };
     // (a touch to the left: 留影's button hangs at the right, where the last one holds their slip up)
     return { x: n > 2 ? 0.06 : n > 1 ? 0.1 : 0, y: n > 2 ? 1.04 : 1.08, z: 2.3, yaw, pitch: 0.13, w: n > 2 ? 3.75 : n > 1 ? 3.15 : 3.05, h: n > 2 ? 3.3 : 3.2, least: 0.2 };
   };
 
+  /** everyone out on the carpet, as for a photograph */
+  const allShot = (n: number): Shot => {
+    const at = everyone(n, wide);
+    const near = Math.max(...at.map((p) => p.z));
+    const far = Math.min(...at.map((p) => p.z));
+    return { x: 0, y: 1.2 + (near - far) * 0.12, z: (near + far) / 2, yaw: 0, pitch: mix(0.25, 0.18, wide) + (near - far > 3 ? 0.06 : 0), w: Math.max(wide > 0.55 ? 5.6 : 3.4, photoSize(Math.max(1, n - 1), wide).w + 0.4), h: 2.9 + (near - far) * 0.4, least: 0.2 };
+  };
+  const shotOf = (s: Extract<Show, { at: "call" }>) => (s.all ? allShot(s.called.length) : callShot(s.called.length));
+
   function* calling(king: Person, s: Extract<Show, { at: "call" }>, settle: boolean): Script {
-    const called = s.called.map((c) => ({ ...c, p: people.get(c.id) })).filter((c): c is Summoned & { p: Person } => !!c.p);
-    const spots = front(called.length, wide);
+    const all = !!s.all;
+    const called = [...s.called].sort((a, b) => (all ? Number(b.id === s.king) - Number(a.id === s.king) : 0)).map((c) => ({ ...c, p: people.get(c.id) })).filter((c): c is Summoned & { p: Person } => !!c.p);
+    const spots = all ? everyone(Math.max(1, called.length), wide) : front(called.length, wide);
     const rest = other(king).filter((p) => !called.some((c) => c.p === p));
     if (settle || calm) {
       enthroned(king, true);
-      frame(callShot(called.length), 0.7, true);
+      frame(shotOf(s), 0.7, true);
       attend(rest, "stand", [0, 2.5], { settle: true });
       called.forEach((c, i) => {
         c.p.at(spots[i].x, 0, spots[i].z);
         c.p.turn(0, true);
         c.p.grow(1, true);
-        c.p.act("stand", c.p === king ? "wow" : "worried");
-        c.p.raise(slipOf(c.n, i));
+        c.p.act(s.danced ? "cheer" : "stand", all || s.danced ? "happy" : c.p === king ? "wow" : "worried");
+        c.p.raise(all || s.danced ? null : slipOf(c.n, i));
       });
       for (const b of beams) {
         b.k.to = 0;
         b.follow = null;
-        b.wide = 1.5;
+        b.wide = called.length > 4 ? 2.3 : 1.5;
       }
       called.forEach((c, i) => {
-        const b = lamp(i, called.length);
+        const b = all ? undefined : lamp(i, called.length);
         if (!b) return;
         b.k.to = 1;
         b.follow = c.p;
       });
+      if (s.danced) for (const p of rest) p.act("clap", "giggle");
       o.onDone("call");
+      if (!s.danced) return;
+      // (a bow for the ones who danced, and the king makes up his mind)
+      yield 3.4;
+      for (const c of called) c.p.act("stand", "happy");
+      for (const p of rest) p.act("stand", "giggle");
       return;
     }
     king.act("command", "shout");
@@ -523,6 +545,26 @@ export function makeStage(o: {
     for (const p of other(king)) p.act("scared", "worried");
     frame(wide > 0.55 ? { x: 0, y: 1.75, z: 0.2, yaw: 0, pitch: 0.12, w: 7.4, h: 3.9 } : { x: 0, y: 1.9, z: 0.2, yaw: 0, pitch: 0.13, w: 4.6, h: 4.6 }, 0.75);
     yield 0.5 + (s.wait ?? 0);
+    if (all) {
+      // nobody to look for: the lights come up and out they all run, the king down from the throne to lead them
+      dark(1, true);
+      for (const b of beams) b.k.to = 0;
+      o.cue("found");
+      frame(shotOf(s), 0.8);
+      called.forEach((c, i) => {
+        const far = c.p === king;
+        c.p.grow(1);
+        c.p.act("stand", "wow");
+        c.p.go(spots[i].x, 0, spots[i].z, { quick: 1.35, high: far ? 0.9 : 0.55, hops: far ? 5 : undefined, wait: far ? 0 : 0.1 + i * 0.05, done: () => i < 4 && o.cue("step", 1) });
+        c.p.turn(0);
+      });
+      yield 1.5;
+      for (const c of called) c.p.act("cheer", "happy");
+      yield 0.7;
+      for (const c of called) c.p.act("stand", "happy");
+      o.onDone("call");
+      return;
+    }
     // the lamps go looking
     const line = other(king);
     const hunters = beams.slice(0, Math.max(1, Math.min(3, called.length)));
@@ -553,13 +595,14 @@ export function makeStage(o: {
       const b = lamp(i, called.length);
       if (!b) return;
       b.follow = c.p;
+      if (called.length > 4) b.wide = 2.3;
       b.at.tune(3, 0.8);
       c.p.act("stand", "wow");
       c.p.bump(1.4);
     });
     o.cue("found");
     yield 0.5;
-    frame(callShot(called.length), 0.8);
+    frame(shotOf(s), 0.8);
     attend(rest, "clap", [0, 2.6], { quick: 1.4, mood: "giggle" });
     called.forEach((c, i) => {
       c.p.grow(1);
@@ -727,7 +770,7 @@ export function makeStage(o: {
   let room = 0;
   const putTags = () => {
     // (side by side at the front, a long name gives way to its neighbour's)
-    const n = now?.at === "call" ? now.called.length : 0;
+    const n = now?.at === "call" && !now.all ? now.called.length : 0;
     const most = n > 1 ? Math.round(between(n, wide) * (focal() / eye.dist.x) * 0.94) : 0;
     if (Math.abs(most - room) > 1) {
       room = most;
@@ -750,7 +793,7 @@ export function makeStage(o: {
   const wantTags = () => {
     tagged.clear();
     if (!now) return;
-    if (now.at === "call" && named) now.called.forEach((c) => tagged.add(c.id));
+    if (now.at === "call" && named && !now.all) now.called.forEach((c) => tagged.add(c.id));
     if (now.at === "toss") {
       tagged.add(now.king);
       tagged.add(now.rebel);
@@ -894,7 +937,7 @@ export function makeStage(o: {
         // everyone to the places this shape of picture has
         const s = now;
         if (s.at === "cup") setCup(s, s);
-        frame(s.at === "cup" ? cupShot() : s.at === "order" || s.at === "crown" ? throneShot() : s.at === "call" ? callShot(s.called.length) : shot, 1, true);
+        frame(s.at === "cup" ? cupShot() : s.at === "order" || s.at === "crown" ? throneShot() : s.at === "call" ? shotOf(s) : shot, 1, true);
       }
     },
     inset(i: { t: number; r: number; b: number; l: number }, at = false) {
@@ -1008,7 +1051,7 @@ export function makeStage(o: {
       shake.x = 0;
       // (all of the slips they hold up, and a king who's one of them holds theirs over the crown)
       const s = now;
-      if (s?.at === "call") {
+      if (s?.at === "call" && !s.all) {
         const n = s.called.length;
         const c = callShot(n);
         // (on a wide screen they stand further apart)

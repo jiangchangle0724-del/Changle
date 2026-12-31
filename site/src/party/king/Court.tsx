@@ -48,6 +48,7 @@ export function Court({
   sound = true,
   hush,
   tv = false,
+  asleep = false,
   onOut,
   onFace,
   onDone,
@@ -69,6 +70,8 @@ export function Court({
   hush?: (c: Cue) => boolean;
   /** inside the TV's 1600x900 picture instead of behind a phone's page */
   tv?: boolean;
+  /** a dance has the whole screen: the court isn't drawn meanwhile */
+  asleep?: boolean;
   onOut?: (slot: number) => void;
   onFace?: (up: boolean) => void;
   onDone?: (at: Show["at"]) => void;
@@ -243,6 +246,8 @@ export function Court({
     },
     [],
   );
+
+  useEffect(() => booted.current?.rest(asleep), [asleep, mode]);
 
   const tell = (f: (s: Booted["stage"]) => void) => {
     const b = booted.current;

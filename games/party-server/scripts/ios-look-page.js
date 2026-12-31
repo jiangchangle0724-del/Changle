@@ -137,6 +137,28 @@
       await shoot("solo-9-next");
     },
 
+    // a dance lent to another game (/party/act), by itself: from its title to its last cheer
+    async act() {
+      await until("title", () => mine().step() === "title");
+      await wait(2600);
+      await shoot("act-1-title");
+      // (nobody here to tap the video, and YouTube won't play in a data centre: the coach's own band)
+      [...document.querySelectorAll(".act-btn")].find((b) => b.textContent === "不用原曲")?.click();
+      await until("learn", () => mine().step() === "learn", 20000);
+      await wait(5000);
+      await shoot("act-2-learn");
+      [...document.querySelectorAll(".act-btn")].find((b) => b.textContent === "会了，直接跳")?.click();
+      await wait(1500);
+      [...document.querySelectorAll(".act-btn")].find((b) => b.textContent === "不放原曲，直接跳")?.click();
+      await until("dance", () => mine().step() === "dance", 25000);
+      await wait(8000);
+      await mark(`act-stage-${mine().stage()}-band-${mine().band()}`);
+      await shoot("act-3-dance");
+      await until("over", () => mine().step() === "over", 60000);
+      await wait(600);
+      await shoot("act-4-over");
+    },
+
     async moves() {
       await wait(8000);
       await shoot("phone-9-moves");

@@ -5,14 +5,14 @@ export type Named = { n: number; name: string; color: string };
 
 /** The words with no 号 or No. round the blanks (names go in them), and no full stop: an edict isn't a sentence in a letter. */
 export function wordsOf(text: T, lang: Lang, named: boolean) {
-  const t = named ? (lang === "zh" ? text.zh.replace(/(\{[abc]\})号/g, "$1") : text.en.replace(/\bNos?\. (?=\{)/g, "")) : text[lang];
+  const t = named ? (lang === "zh" ? text.zh.replace(/(\{[a-f]\})号/g, "$1") : text.en.replace(/\bNos?\. (?=\{)/g, "")) : text[lang];
   return t.replace(/[。.]$/, "");
 }
 
 /** What's said out loud by a screen reader: the plain sentence. */
 export function plainWords(text: T, lang: Lang, nums: (number | undefined)[], who: (Named | undefined)[] = []) {
-  return wordsOf(text, lang, who.some(Boolean)).replace(/\{([abc])\}/g, (_, x: string) => {
-    const k = "abc".indexOf(x);
+  return wordsOf(text, lang, who.some(Boolean)).replace(/\{([a-f])\}/g, (_, x: string) => {
+    const k = "abcdef".indexOf(x);
     return who[k] ? who[k]!.name : nums[k] !== undefined ? String(nums[k]) : lang === "zh" ? "几" : "blank";
   });
 }
@@ -52,10 +52,10 @@ export function bitsOf(text: T, lang: Lang, named: boolean): Bit[] {
     out.push({ s, k, gap: gap && !!before, glue: !!before && !gap && (lang === "en" || !breaks(before.s, s)) });
     gap = false;
   };
-  for (const p of wordsOf(text, lang, named).split(/(\{[abc]\}(?:号|'s)?)/)) {
-    const m = /^\{([abc])\}(号|'s)?$/.exec(p);
+  for (const p of wordsOf(text, lang, named).split(/(\{[a-f]\}(?:号|'s)?)/)) {
+    const m = /^\{([a-f])\}(号|'s)?$/.exec(p);
     if (m) {
-      add("", "abc".indexOf(m[1]));
+      add("", "abcdef".indexOf(m[1]));
       if (m[2]) {
         add(m[2]);
         out[out.length - 1].glue = true;

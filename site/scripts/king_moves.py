@@ -64,7 +64,7 @@ def order(king, two=True, timeout=60000):
     king.wait_for_selector(".kg-offers", timeout=timeout)
     king.wait_for_timeout(900)
     offers = king.locator(".kg-offer")
-    plain = [i for i in range(offers.count()) if not offers.nth(i).locator(".is-fate").count()] or [0]
+    plain = [i for i in range(offers.count()) if not offers.nth(i).locator(".is-fate, .is-dance").count()] or [0]
     pick = next((i for i in plain if offers.nth(i).locator(".kg-coin").count() == 2), plain[0]) if two else plain[0]
     offers.nth(pick).click()
     king.wait_for_selector(".kg-numbers")

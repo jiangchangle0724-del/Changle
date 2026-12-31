@@ -340,7 +340,7 @@ function view(): HudView {
     song: { id: `${act.id}${step === "cue" ? "@" : ""}`, title: title(), artist: step === "cue" ? tr("准备，跳！", "Get ready to dance!") : song ? songArtist(song) : tr("练习舞", "Practice dance"), about: ask.by ?? tr("一起跳", "Dance Along") },
     through: into === null ? null : into / act.danceMs,
     clock: "",
-    stage: mood === "learn" ? { name: "", hint: "", kind: b?.part === "look" ? "watch" : "follow" } : null,
+    stage: mood === "learn" && b ? { name: "", hint: "", kind: b?.part === "look" ? "watch" : "follow" } : null,
     card: move ? { key: `${move.id}@${spot!.i - (b!.count - 1)}`, name: moveName(move), other: moveOther(move), move: move.id, count: b!.count, gold: !!b!.gold } : null,
     next: news?.move ? { key: `${news.move.id}@${news.t}`, name: moveName(news.move), move: news.move.id, beats: nx!.beats } : lead?.move ? { key: `${lead.move.id}@first`, name: moveName(lead.move), move: lead.move.id, beats: (lead.t - now) / act.beatMs } : null,
     steps: mood === "learn" ? steps.el : null,

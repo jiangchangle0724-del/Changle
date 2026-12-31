@@ -33,13 +33,13 @@ const flow = (s: string, lang: Lang, key: number) =>
  */
 export function OrderWords({ text, lang, nums = [], who = [], at }: { text: T; lang: Lang; nums?: (number | undefined)[]; who?: (Named | undefined)[]; /** the blank being filled now */ at?: number }) {
   // (a coin keeps what belongs to it: 3号, No. 3)
-  const parts = wordsOf(text, lang, who.some(Boolean)).split(/((?:No\. )?\{[abc]\}(?:号|'s)?)/);
+  const parts = wordsOf(text, lang, who.some(Boolean)).split(/((?:No\. )?\{[a-f]\}(?:号|'s)?)/);
   return (
     <>
       {parts.map((p, i) => {
-        const m = /^(No\. )?\{([abc])\}(号|'s)?$/.exec(p);
+        const m = /^(No\. )?\{([a-f])\}(号|'s)?$/.exec(p);
         if (!m) return p ? flow(p, lang, i) : null;
-        const k = "abc".indexOf(m[2]);
+        const k = "abcdef".indexOf(m[2]);
         const w = who[k];
         if (w)
           return (
@@ -200,8 +200,8 @@ export function OrderClock({ seconds, lang }: { seconds: number; lang: Lang }) {
   );
 }
 
-/** The numbers to call: coins to tap. The ones picked wear the order they were picked in. */
-export function Numbers({ count, picked, lang, onPick }: { count: number; picked: number[]; lang: Lang; onPick: (n: number) => void }) {
+/** The numbers to call: coins to tap. The ones picked wear the order they were picked in. (`children`: what else can be called, beside them.) */
+export function Numbers({ count, picked, lang, onPick, children }: { count: number; picked: number[]; lang: Lang; onPick: (n: number) => void; children?: ReactNode }) {
   const zh = lang === "zh";
   return (
     <div className={`kg-numbers${count > 10 ? " is-many" : ""}`} role="group" aria-label={zh ? "点号" : "Call numbers"}>
@@ -214,6 +214,7 @@ export function Numbers({ count, picked, lang, onPick }: { count: number; picked
           </button>
         );
       })}
+      {children}
     </div>
   );
 }
