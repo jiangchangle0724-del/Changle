@@ -1,0 +1,50 @@
+// (not for main) what of the TV's page a Mac's own Safari draws, one thing taken away at a time
+import { execFileSync, spawn } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+const BASE = "http://127.0.0.1:8787";
+const OUT = "ios-look";
+mkdirSync(OUT, { recursive: true });
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const began = Date.now();
+const say = (...a) => console.log(`${((Date.now() - began) / 60000).toFixed(1)} min`, ...a);
+const PORT = 4723;
+spawn("safaridriver", ["-p", String(PORT)], { stdio: "inherit" });
+const wd = async (method, path, body) => {
+  const res = await fetch(`http://localhost:${PORT}${path}`, { method, headers: { "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  const { value } = await res.json();
+  if (!res.ok) throw new Error(`${method} ${path}: ${value?.error} ${value?.message}`);
+  return value;
+};
+for (let k = 0; k < 60 && !(await fetch(`http://localhost:${PORT}/status`).then((r) => r.ok, () => false)); k++) await wait(1000);
+const { sessionId, capabilities } = await wd("POST", "/session", { capabilities: { alwaysMatch: { browserName: "Safari" } } });
+say("Safari", capabilities.browserVersion, capabilities["safari:platformVersion"] ?? "");
+say(execFileSync("sw_vers", { encoding: "utf8" }).trim().replace(/\n/g, " "));
+const s = `/session/${sessionId}`;
+await wd("POST", `${s}/window/rect`, { x: 0, y: 30, width: Number(process.env.W ?? 1000), height: Number(process.env.H ?? 640) }).catch((e) => say(String(e)));
+execFileSync("open", ["-a", "Safari"]);
+const open = (url) => wd("POST", `${s}/url`, { url: BASE + url });
+const js = (code) => wd("POST", `${s}/execute/sync`, { script: `return (${code})`, args: [] }).catch((e) => String(e).slice(0, 200));
+let n = 0;
+const shot = async (name) => {
+  const k = String(++n).padStart(2, "0");
+  try { execFileSync("screencapture", ["-x", `${OUT}/${k}-${name}.png`]); } catch (e) { say(String(e).split("\n")[0]); }
+  writeFileSync(`${OUT}/${k}-${name}-wd.png`, Buffer.from(await wd("GET", `${s}/screenshot`).catch(() => ""), "base64"));
+  say(k, name);
+};
+const about = () => js(`JSON.stringify({ at: location.pathname + location.search + location.hash, seen: document.visibilityState, size: innerWidth + "x" + innerHeight + "@" + devicePixelRatio, canvas: [...document.querySelectorAll("canvas")].map((c) => c.width + "x" + c.height + " " + getComputedStyle(c).display + " " + getComputedStyle(c).opacity), gl: (() => { try { const g = document.createElement("canvas").getContext("webgl2"); const x = g.getExtension("WEBGL_debug_renderer_info"); return g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER) } catch (e) { return String(e) } })(), stage: window.partyDebug?.stage?.(), body: document.body.className, html: document.documentElement.className, first: document.elementsFromPoint(innerWidth / 2, innerHeight / 2).slice(0, 6).map((e) => e.tagName + "." + e.className).join(" ") })`);
+await open("/party/licences.txt"); await wait(2500); await shot("text");
+await open("/party/"); await wait(5000); say(await about()); await shot("start");
+await open("/party/moves?gl=none"); await wait(6000); await shot("moves-flat");
+await open("/party/moves?gl=any"); await wait(9000); say(await about()); await shot("moves-3d");
+await open("/party/screen?gl=none"); await wait(7000); say(await about()); await shot("tv-flat");
+await open("/party/screen?gl=any"); await wait(2000); await shot("tv-3d-2s"); await wait(8000); say(await about()); await shot("tv-3d-10s");
+await js(`(document.body.style.setProperty("background", "red", "important"), document.documentElement.style.setProperty("background", "red", "important"), 1)`); await wait(1500); await shot("tv-3d-red");
+await js(`([...document.querySelectorAll("canvas")].forEach((c) => (c.style.display = "none")), 1)`); await wait(1500); await shot("tv-3d-no-canvas");
+await js(`([...document.querySelectorAll("canvas")].forEach((c) => (c.style.display = "")), 1)`); await wait(1500); await shot("tv-3d-canvas-back");
+await js(`(() => { const st = document.createElement("style"); st.textContent = "* { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; filter: none !important; mix-blend-mode: normal !important; mask-image: none !important; -webkit-mask-image: none !important; animation: none !important; }"; document.head.append(st); return 1; })()`); await wait(2000); await shot("tv-3d-plain-css");
+await open("/party/screen?gl=any"); await wait(9000); await wd("POST", `${s}/window/rect`, { x: 0, y: 30, width: 900, height: 600 }).catch(() => {}); await wait(2500); await shot("tv-3d-resized");
+await open("/party/solo?gl=any"); await wait(12000); say(await about()); await shot("solo-3d");
+await open("/party/act?tv&gl=any&quick&lang=zh&dance=song-hai-cao-wu&who=Ann,Ben"); await wait(14000); say(await about()); await shot("act-3d");
+await wd("DELETE", s).catch(() => {});
+say("done");
+process.exit(0);
