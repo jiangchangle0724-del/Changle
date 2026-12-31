@@ -8,7 +8,8 @@
 // server for /party/mark/<name>, and this reads the server's log.
 //   LOOK=1 npx wrangler dev --var ALLOW_TEST_SETTINGS:1 --port 8787 > wrangler.log 2>&1 &
 //   node scripts/ios-look.mjs       pictures land in ios-look/
-// On anything but a Mac, Playwright's WebKit stands in for both (`npx playwright install webkit`): the
+// The TV's own pictures come from Linux:
+// on anything but a Mac, Playwright's WebKit stands in for both (`npx playwright install webkit`): the
 // same engine as Safari's without the iPhone around it, in two minutes rather than an hour's wait.
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -86,26 +87,16 @@ async function macSafari() {
   const { sessionId } = await wd("POST", "/session", { capabilities: { alwaysMatch: { browserName: "Safari" } } });
   const s = `/session/${sessionId}`;
   await wd("POST", `${s}/window/rect`, { x: 0, y: 0, width: 1600, height: 1000 }).catch((e) => say(String(e)));
-  // (a window behind another isn't drawn: Safari stops its frames, and the picture is the page's bare background)
-  const forward = () => {
-    try {
-      execFileSync("open", ["-a", "Safari"], { stdio: "inherit" });
-    } catch (e) {
-      say(String(e).split("\n")[0]);
-    }
-  };
-  forward();
   return {
-    forward,
-    /** is it being drawn: how many frames in two seconds, and does Safari think anyone sees it */
-    drawn: () => wd("POST", `${s}/execute/async`, { script: "const done = arguments[arguments.length - 1]; let n = 0; const f = () => (n++, requestAnimationFrame(f)); requestAnimationFrame(f); setTimeout(() => done(`${n} frames in 2 s, ${document.visibilityState}, ${document.hasFocus() ? '' : 'not '}in front, ${innerWidth}x${innerHeight}`), 2000);", args: [] }),
     open: (url) => wd("POST", `${s}/url`, { url }),
     js: (code) => wd("POST", `${s}/execute/sync`, { script: `return (${code})`, args: [] }),
     click: async () => {
       const el = Object.values(await wd("POST", `${s}/element`, { using: "css selector", value: "body" }))[0];
       await wd("POST", `${s}/element/${el}/click`, {});
     },
-    shot: async (name) => writeFileSync(`${OUT}/${name}.png`, Buffer.from(await wd("GET", `${s}/screenshot`), "base64")),
+    // (no pictures of the TV on GitHub's Mac: its page runs there, but Safari puts no canvas on that Mac's screen, a
+    // plain one on an empty page neither, and on macOS 26 no page at all, 12-31. PHOTOS=1 on a Mac of one's own)
+    shot: async (name) => void (process.env.PHOTOS && writeFileSync(`${OUT}/${name}.png`, Buffer.from(await wd("GET", `${s}/screenshot`), "base64"))),
     quit: () => wd("DELETE", s).finally(() => driver.kill()),
   };
 }
@@ -118,7 +109,7 @@ async function standIns() {
   const big = await (await b.newContext({ viewport: { width: 1600, height: 900 }, locale: "zh-CN" })).newPage();
   return [
     { open: (url) => void mine.goto(url).catch(() => {}), shot: (name) => mine.screenshot({ path: `${OUT}/${name}.png` }), film: () => async () => {} },
-    { forward: () => {}, drawn: async () => "", open: (url) => big.goto(url), js: (code) => big.evaluate(code), click: () => big.mouse.click(800, 450), shot: (name) => big.screenshot({ path: `${OUT}/${name}.png` }), quit: () => b.close() },
+    { open: (url) => big.goto(url), js: (code) => big.evaluate(code), click: () => big.mouse.click(800, 450), shot: (name) => big.screenshot({ path: `${OUT}/${name}.png` }), quit: () => b.close() },
   ];
 }
 
@@ -170,8 +161,6 @@ try {
   const code = (await tv.js("location.hash")).slice(1);
   await onTv("window.partyDebug.stage() !== undefined", 90000);
   say("the TV's stage:", JSON.stringify(await tv.js("window.partyDebug.stage()")));
-  say("the TV's page:", await tv.drawn().catch(String));
-  if (process.platform === "darwin") execFileSync("screencapture", ["-x", `${OUT}/mac.png`], { stdio: "inherit" });
   await wait(3000);
   await tv.shot("tv-1-asks");
   await tv.click();
