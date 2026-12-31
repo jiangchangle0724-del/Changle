@@ -9,7 +9,8 @@ import { useRoom } from "./RoomContext";
  */
 export const useUnheard = () => {
   const { room, isHost } = useRoom();
-  return isHost && !!room?.unheard;
+  // (打碟 asks for its own tap)
+  return isHost && !!room?.mute && room.playing !== "dj";
 };
 
 /** At the top of a game. (In the lobby it has a card of its own: Lobby.tsx) */
