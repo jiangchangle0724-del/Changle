@@ -1186,6 +1186,7 @@ button.psp-card:active {
   text-align: start;
 }
 .psp-best {
+  container-type: inline-size;
   display: grid;
   gap: 2px;
   padding: var(--space-3) var(--space-4);
@@ -1198,9 +1199,10 @@ button.psp-card:active {
   font-size: var(--text-sm);
   font-weight: 700;
 }
+/* (the word and its number stay on one line: a long one is smaller) */
 .psp-best > strong {
-  font: 800 var(--text-xl) / 1.25 var(--font-display);
-  overflow-wrap: anywhere;
+  font: 800 min(var(--text-xl), calc(100cqi / (var(--w) + 1.4))) / 1.25 var(--font-display);
+  white-space: nowrap;
 }
 .psp-clues ol {
   display: grid;
@@ -1365,18 +1367,19 @@ button.psp-card:active {
   }
 }
 
-/* ------------------------------------------------------------------ the big screen (1600 x 900) */
-/* (the wall is a picture there, 1060 wide, with its roof 110 from the top: the name of the game is the sign on it) */
+/* ------------------------------------------------------------------ the big screen (1600 x 900; an iPad's is higher) */
+/* (the wall is a picture there, 1060 wide, with its roof 110 from the top: the name of the game is the sign on it. All of it
+   stands on the ground: a higher screen has more sky) */
 .psp-wall {
   position: absolute;
-  top: 0;
+  bottom: 0;
   left: 0;
   width: 1060px;
   height: 900px;
 }
 .psp-tv-table {
   position: absolute;
-  inset: 128px 56px 44px 56px;
+  inset: calc(100% - 772px) 56px 44px 56px;
   display: grid;
   grid-template: minmax(0, 1fr) auto / 968px minmax(0, 1fr);
   gap: 18px 52px;
@@ -1560,7 +1563,8 @@ button.psp-card:active {
 }
 .psp-tv .psp-clue strong {
   padding-bottom: 20px;
-  font-size: min(66px, calc(390px / var(--w)));
+  font-size: min(66px, calc(396px / var(--w)));
+  white-space: nowrap;
 }
 .psp-tv .psp-morse {
   width: min(100%, 300px);
@@ -1582,7 +1586,7 @@ button.psp-card:active {
   font-size: 22px;
 }
 .psp-tv .psp-best > strong {
-  font-size: 38px;
+  font-size: min(38px, calc((100cqi - 146px) / (var(--w) + 1.4)));
 }
 /* at the end the vans are off, and what was said is what everybody wants to read: down to the table's code, the best clue a line */
 .psp-tv .psp-talk[data-over] {
@@ -1616,6 +1620,10 @@ button.psp-card:active {
 }
 .psp-tv [data-over] .psp-best > small {
   display: none;
+}
+.psp-tv [data-over] .psp-best > span {
+  flex: none;
+  max-width: 130px;
 }
 .psp-tv .psp-medals {
   gap: 8px;
@@ -1665,7 +1673,6 @@ button.psp-card:active {
 }
 .psp-tv .psp-killer {
   position: absolute;
-  inset: -128px -56px -44px;
 }
 .psp-tv .psp-killer img {
   width: 560px;
@@ -1675,7 +1682,7 @@ button.psp-card:active {
 }
 .psp-tv-lobby {
   position: absolute;
-  inset: 130px 160px 60px;
+  inset: calc(100% - 770px) 160px 60px;
   display: flex;
   flex-direction: column;
   align-items: center;

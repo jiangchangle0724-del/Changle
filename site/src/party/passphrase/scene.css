@@ -549,7 +549,7 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 0 0.28em;
-  font: 800 min(var(--text-3xl), calc((100vw - 90px) / var(--w) * 0.86)) / 1.15 var(--font-display);
+  font: 800 min(var(--text-3xl), calc((100vw - 110px) / var(--w))) / 1.15 var(--font-display);
 }
 .psp-title strong:lang(zh) {
   gap: 0;
@@ -706,8 +706,9 @@
   position: absolute;
   right: -330px;
   bottom: 180px;
-  width: 1280px;
-  height: 379px;
+  /* (from behind the building to the edge, on a screen of any width) */
+  width: max(1280px, calc(100% - 710px));
+  aspect-ratio: 1280 / 379;
   z-index: 1;
   background: url("/art/v1/tv/city-night.webp") 0 0 / 100% 100% no-repeat;
   opacity: 0.85;
@@ -728,8 +729,7 @@
 .psp-tv[data-phase="setup"] .psp-night::before {
   right: auto;
   left: 0;
-  width: 1600px;
-  height: 474px;
+  width: 100%;
 }
 .psp-tv[data-phase="setup"] .psp-night::after {
   left: 0;
@@ -750,7 +750,7 @@
   bottom: auto;
   left: 0;
   width: 1040px;
-  height: 128px;
+  height: calc(100% - 772px);
 }
 /* (before the game it rains on the whole of it: once) */
 .psp-tv .psp-night:not([data-house]) .psp-rain.is-near {

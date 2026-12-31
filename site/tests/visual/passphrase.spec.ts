@@ -174,3 +174,43 @@ for (const { width, height, lang } of phones) {
     expect(await cards(page), 'the end').toEqual(first);
   });
 }
+
+/**
+ * The big screen is any shape (tests/visual/tv-shapes.spec.ts). On each the building stands on the ground (on an iPad there was a
+ * strip of nothing under it), a long clue is one word on its tape, and when the assassin is met it is dark to every edge.
+ */
+for (const [name, width, height] of [['an iPad', 1024, 768], ['a TV', 1280, 720], ['a very wide screen', 1290, 540]] as const)
+  test(`on ${name}: the building on the ground, the clue in one piece, the dark everywhere`, async ({ browser, baseURL }) => {
+    const page = await browser.newPage({ baseURL, viewport: { width, height }, isMobile: false, hasTouch: false, locale: 'zh-CN', reducedMotion: 'reduce', serviceWorkers: 'block' });
+    await page.route('**/*', route => (new URL(route.request().url()).origin === baseURL ? route.fallback() : route.fulfill({ json: {} })));
+    await settings(page, 'en', []);
+    const at = await table(page, 'PSPT', { tv: true });
+    const g = (pid: string, x: string, more: object = {}) => at.does(pid, { a: 'g', g: { x, ...more } } as Action);
+    at.does(ME, { a: 'start', game: 'passphrase' });
+    g(ME, 'how', { lang: 'en' });
+    g(ME, 'deal');
+    await page.goto('/tv/PSPT');
+    await expect(page.locator('.psp-card')).toHaveCount(25);
+    const box = async (part: string) => (await page.locator(part).boundingBox())!;
+    const wall = await box('.psp-wall');
+    expect(Math.round(wall.y + wall.height)).toBe(height);
+    const windows = await box('.psp-board');
+    expect(windows.y).toBeGreaterThan(wall.y);
+    expect(windows.y + windows.height).toBeLessThan(height);
+    const s = at.state() as { callers: Record<string, string>; teams: Record<string, string>; table: Table };
+    const { team, key } = s.table;
+    g(s.callers[team], 'call', { word: 'Wyvernish', n: 2 });
+    await expect(page.locator('.psp-clue strong > i')).toHaveCount(9);
+    await page.evaluate(() => document.fonts.ready);
+    const [word, tape] = [await box('.psp-clue strong'), await box('.psp-clue')];
+    const letters = await page.locator('.psp-clue strong > i').evaluateAll(all => all.map(i => i.getBoundingClientRect()).map(r => ({ top: r.top, bottom: r.bottom, right: r.right })));
+    expect(Math.max(...letters.map(l => l.top)), 'one line').toBeLessThan(Math.min(...letters.map(l => l.bottom)));
+    expect(letters.at(-1)!.right, 'on the paper').toBeLessThan(tape.x + tape.width - (word.x - tape.x) / 2);
+    for (const p of Object.keys(s.teams)) if (s.teams[p] === team && p !== s.callers[team]) g(p, 'vote', { i: key.indexOf('killer') });
+    at.later(FLIP_MS + 5);
+    await expect(page.locator('.psp-killer')).toBeVisible();
+    const dark = await box('.psp-killer');
+    expect([dark.x, dark.y, dark.x + dark.width, dark.y + dark.height].map(Math.round)).toEqual([0, 0, width, height]);
+    await expect(page.locator('.psp-talk[data-over] h2')).toBeVisible({ timeout: 9000 });
+    await page.close();
+  });

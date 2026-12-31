@@ -90,73 +90,75 @@ function Desk({ v, looking, sound }: { v: PassphraseView; looking: boolean; soun
   const turn = v.turns[v.turns.length - 1];
   const here = players.filter((p) => (v.teams[p.id] === v.team || p.id === v.shared) && p.id !== v.callers[v.team]);
   return (
-    <div className="psp-tv-table">
-      <Board
-        own
-        words={v.words}
-        shown={v.shown}
-        up={v.up}
-        zh={zh}
-        night={v.night}
-        turns={v.turns}
-        show={show}
-        first={v.first}
-        flipping={v.flipping?.i}
-        over={over}
-        on={(i) => {
-          const who = v.phase === "pick" ? here.filter((p) => v.votes[p.id] === i) : [];
-          return who.length ? (
-            <span className="psp-who-on">
-              {who.slice(0, 4).map((p) => (
-                <SeatFace key={p.id} seat={p} size={44} />
-              ))}
-              {who.length > 4 && <b className="tabular">+{who.length - 4}</b>}
-            </span>
-          ) : null;
-        }}
-      />
-      <aside className="psp-talk" data-over={over || undefined} data-team={over ? (v.winner!) : v.team}>
-        {over ? (
-          <>
-            <Op words={v.words} night={v.night} zh={zh} />
-            <h2>{wonSays(v, zh)}</h2>
-            <p>{whySays(v, zh, v.waiting.blue)}</p>
-            <Medals
-              medals={v.medals}
-              zh={zh}
-              face={(id) => {
-                const p = seats.find((s) => s.id === id);
-                return p ? (
-                  <>
-                    <SeatFace seat={p} size={40} />
-                    {p.name}
-                  </>
-                ) : null;
-              }}
-            />
-            <Clues turns={v.turns} words={v.words} owners={v.shown} zh={zh} />
-          </>
-        ) : v.phase === "call" ? (
-          <h2>{zh ? `${name(v.callers[v.team])} 在想暗号` : `${name(v.callers[v.team])} is thinking of a clue`}</h2>
-        ) : v.phase === "cover" ? (
-          <h2>{zh ? `${name(v.callers[v.team])} 在替对方\u200b放走一个特工` : `${name(v.callers[v.team])} is letting an enemy agent go`}</h2>
-        ) : v.phase === "rule" ? (
-          <>
-            <Clue turn={turn} zh={zh} />
-            <p>{zh ? `这个暗号行不行？${name(v.callers[other(v.team)])} 说了算${turn.doubt ? `。${troubleSays(turn.doubt, true)}` : ""}` : `Is that allowed? ${name(v.callers[other(v.team)])} decides${turn.doubt ? `. ${troubleSays(turn.doubt, false)}` : ""}`}</p>
-          </>
-        ) : (
-          <>
-            <Clue turn={turn} left={looking ? undefined : v.left} zh={zh} />
-            {/* (each team is told once; then the room is for what was said before) */}
-            {v.turns.length <= 2 && !looking && <p>{zh ? `${teamName(v.team, true)}商量好，在手机上点同一扇窗` : `${teamName(v.team, false)}: agree, then tap the same window on your phones`}</p>}
-          </>
-        )}
-        {/* (somebody always asks what the one before was) */}
-        {!over && <Clues brief turns={v.phase === "pick" || v.phase === "rule" ? v.turns.slice(0, -1) : v.turns} words={v.words} owners={v.shown} zh={zh} />}
-      </aside>
-      <Score zh={zh} waiting={v.waiting} onTheWay={show.onTheWay} first={v.first} turn={over ? null : v.team} won={over ? v.winner : null} names={{ red: cap("red"), blue: v.coop ? undefined : cap("blue") }} big />
+    <>
+      <div className="psp-tv-table">
+        <Board
+          own
+          words={v.words}
+          shown={v.shown}
+          up={v.up}
+          zh={zh}
+          night={v.night}
+          turns={v.turns}
+          show={show}
+          first={v.first}
+          flipping={v.flipping?.i}
+          over={over}
+          on={(i) => {
+            const who = v.phase === "pick" ? here.filter((p) => v.votes[p.id] === i) : [];
+            return who.length ? (
+              <span className="psp-who-on">
+                {who.slice(0, 4).map((p) => (
+                  <SeatFace key={p.id} seat={p} size={44} />
+                ))}
+                {who.length > 4 && <b className="tabular">+{who.length - 4}</b>}
+              </span>
+            ) : null;
+          }}
+        />
+        <aside className="psp-talk" data-over={over || undefined} data-team={over ? (v.winner!) : v.team}>
+          {over ? (
+            <>
+              <Op words={v.words} night={v.night} zh={zh} />
+              <h2>{wonSays(v, zh)}</h2>
+              <p>{whySays(v, zh, v.waiting.blue)}</p>
+              <Medals
+                medals={v.medals}
+                zh={zh}
+                face={(id) => {
+                  const p = seats.find((s) => s.id === id);
+                  return p ? (
+                    <>
+                      <SeatFace seat={p} size={40} />
+                      {p.name}
+                    </>
+                  ) : null;
+                }}
+              />
+              <Clues turns={v.turns} words={v.words} owners={v.shown} zh={zh} />
+            </>
+          ) : v.phase === "call" ? (
+            <h2>{zh ? `${name(v.callers[v.team])} 在想暗号` : `${name(v.callers[v.team])} is thinking of a clue`}</h2>
+          ) : v.phase === "cover" ? (
+            <h2>{zh ? `${name(v.callers[v.team])} 在替对方\u200b放走一个特工` : `${name(v.callers[v.team])} is letting an enemy agent go`}</h2>
+          ) : v.phase === "rule" ? (
+            <>
+              <Clue turn={turn} zh={zh} />
+              <p>{zh ? `这个暗号行不行？${name(v.callers[other(v.team)])} 说了算${turn.doubt ? `。${troubleSays(turn.doubt, true)}` : ""}` : `Is that allowed? ${name(v.callers[other(v.team)])} decides${turn.doubt ? `. ${troubleSays(turn.doubt, false)}` : ""}`}</p>
+            </>
+          ) : (
+            <>
+              <Clue turn={turn} left={looking ? undefined : v.left} zh={zh} />
+              {/* (each team is told once; then the room is for what was said before) */}
+              {v.turns.length <= 2 && !looking && <p>{zh ? `${teamName(v.team, true)}商量好，在手机上点同一扇窗` : `${teamName(v.team, false)}: agree, then tap the same window on your phones`}</p>}
+            </>
+          )}
+          {/* (somebody always asks what the one before was) */}
+          {!over && <Clues brief turns={v.phase === "pick" || v.phase === "rule" ? v.turns.slice(0, -1) : v.turns} words={v.words} owners={v.shown} zh={zh} />}
+        </aside>
+        <Score zh={zh} waiting={v.waiting} onTheWay={show.onTheWay} first={v.first} turn={over ? null : v.team} won={over ? v.winner : null} names={{ red: cap("red"), blue: v.coop ? undefined : cap("blue") }} big />
+      </div>
       {show.killer && <Killer zh={zh} onDone={() => show.setKiller(false)} />}
-    </div>
+    </>
   );
 }

@@ -11,6 +11,7 @@ export const ME = 'visual-phone';
  * `says` what a big screen opened by the test tells the room, `heard` whether anything can be heard from it (and `mutes` what it has
  * said of that itself). `tv`: there is one at the table already; `big`: one comes or goes, or can't be heard yet. `lay`: the game is
  * at this point now, which would take a test many turns to get to. `later`: so much time goes by for the room, and what was due is done.
+ * `state`: the game as only the room knows it (who is behind which card), for a test that has to find something.
  */
 export async function table(page: Page, CODE: string, { tv = false } = {}) {
   let seed = 7;
@@ -87,5 +88,6 @@ export async function table(page: Page, CODE: string, { tv = false } = {}) {
     room.due();
     tell();
   };
-  return { does, asked, says, big, heard, mutes, lay, later };
+  const state = () => room.d.game!.s;
+  return { does, asked, says, big, heard, mutes, lay, later, state };
 }

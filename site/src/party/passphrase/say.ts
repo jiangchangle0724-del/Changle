@@ -11,6 +11,18 @@ export const wide = (word: string) =>
     ? [...word].length
     : Math.max(...word.split(" ").map((w) => [...w].reduce((sum, c) => sum + (/[mw]/i.test(c) ? 0.92 : /[ijlI]/.test(c) ? 0.3 : /[frt]/.test(c) ? 0.42 : /[A-Z]/.test(c) ? 0.72 : 0.6), 0)));
 
+/* (Unbounded's letters at 800, in hundredths of their height) */
+const INK = Object.fromEntries(
+  "a84 b83 c78 d85 e75 f61 g83 h80 i34 j34 k77 l34 m123 n81 o81 p83 q83 r57 s77 t62 u80 v79 w116 x75 y80 z71 A98 B90 C95 D94 E81 F79 G97 H95 I37 J82 K89 L78 M126 N99 O97 P83 Q98 R87 S86 T83 U89 V96 W138 X90 Y94 Z82"
+    .split(" ")
+    .map((s) => [s[0], +s.slice(1) / 100]),
+);
+/**
+ * The same in the display face, all of it on one line. Its letters are wider, and not all by as much ("War" by half again,
+ * "Zoo" by a quarter), so here each has its own width: what is set by this always has the room.
+ */
+export const wideInk = (word: string) => [...word].reduce((sum, c) => sum + (INK[c] ?? (c > "\u2e80" ? 1 : /[\s'’.,!:-]/.test(c) ? 0.4 : 1)), 0);
+
 export const teamName = (team: Team, zh: boolean) => (team === "red" ? (zh ? "红队" : "Red team") : zh ? "蓝队" : "Blue team");
 /** (in its own colour, on a phone) */
 export const teamShort = (team: Team, zh: boolean) => (zh ? teamName(team, true) : team === "red" ? "Red" : "Blue");

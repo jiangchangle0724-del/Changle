@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { reduced } from "../../lib/motion";
 import type { Team } from "../../shared/passphrase/rules";
-import { teamName, wide } from "./say";
+import { teamName, wideInk } from "./say";
 import { agentOf, art, LINES, operation, type Line } from "./who";
 import "./scene.css";
 
@@ -93,7 +93,7 @@ export function Title({ words, first, night, coop, zh }: { words: readonly strin
   return (
     <div className="psp-title" data-team={first} aria-hidden="true">
       <small>{zh ? "行动代号" : "Operation"}</small>
-      <strong style={{ "--w": wide(name).toFixed(2) } as React.CSSProperties}>
+      <strong style={{ "--w": Math.max(...(zh ? [name] : name.split(" ")).map(wideInk)).toFixed(2) } as React.CSSProperties}>
         {(zh ? [...name] : name.split(" ")).map((c, k) => (
           <i key={k} style={{ "--k": k } as React.CSSProperties}>
             {c}

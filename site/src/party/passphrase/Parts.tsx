@@ -4,7 +4,7 @@ import { haptic, sfx } from "../../lib/sfx";
 import { trackShare } from "../../lib/track";
 import { bestCall, FIRST, isZh, NUMBERS, SECOND, unheard, type Medal, type Owner, type Team, type Turn } from "../../shared/passphrase/rules";
 import { shareTable, type File25 } from "./poster";
-import { numberSays, teamName, teamShort, wide } from "./say";
+import { numberSays, teamName, teamShort, wideInk } from "./say";
 import { art, morse, operation } from "./who";
 
 /**
@@ -69,10 +69,9 @@ function Morse({ word }: { word: string }) {
 /** The clue in the air, off the telegraph a letter at a time: the word, how many, how many guesses that still allows. */
 export function Clue({ turn, left, zh }: { turn: Turn; left?: number; zh: boolean }) {
   const word = turn.word || (zh ? "口头说的暗号" : "Said out loud");
-  // (on one line, and in the display face, which is wider than the one on the blinds)
-  const w = isZh(word) ? wide(word) : wide(word.replace(/\s+/g, "i")) * 1.26;
+  const w = wideInk(word);
   return (
-    <p className="psp-clue" data-team={turn.team} data-long={w > 5.8 || undefined} key={`${turn.word}${turn.n}`}>
+    <p className="psp-clue" data-team={turn.team} data-long={w > 5.9 || undefined} key={`${turn.word}${turn.n}`}>
       <strong lang={isZh(word) ? "zh-CN" : "en"} style={{ "--w": w.toFixed(2) } as React.CSSProperties}>
         {[...word].map((c, k) => (
           <i key={k} style={{ "--k": k } as React.CSSProperties} data-blank={c === " " || undefined}>
@@ -147,7 +146,7 @@ export function Clues({ turns, words, owners, zh, brief }: { turns: Turn[]; word
       {best && (
         <div className="psp-best" data-team={best.team}>
           <span>{zh ? "最神暗号" : "Clue of the night"}</span>
-          <strong>
+          <strong style={{ "--w": wideInk(best.word || (zh ? "（口头说的）" : "(said out loud)")).toFixed(2) } as React.CSSProperties}>
             {best.word || (zh ? "（口头说的）" : "(said out loud)")} <b className="tabular">{numberSays(best.n)}</b>
           </strong>
           <small>{zh ? `一次带出 ${best.hits.length} 个：${best.hits.map((i) => words[i]).join("、")}` : `${best.hits.length} at once: ${best.hits.map((i) => words[i]).join(", ")}`}</small>
