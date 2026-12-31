@@ -112,5 +112,30 @@
     "parts": 2,
     "as": "sway",
     "grade": {"q": 82}
+  },
+  "calm-cloud": {
+    "take": {"outfit": "cloud", "dance": "own-calm", "fps": 24, "secs": 14.33333333, "blinks": [1.2, 4.1, 6.6, 9.8, 12.3], "smile": 0.34, "wide": 0.08, "heed": 0.35},
+    "look": {"eye": 1.08, "least": 10},
+    "samples": 10,
+    "wears": "cloud",
+    "parts": 2,
+    "as": "calm",
+    "grade": {"q": 82}
+  },
+  "tender-cloud": {
+    "take": {"outfit": "cloud", "dance": "own-tender", "fps": 24, "secs": 14.0, "blinks": [1.5, 3.9, 7.4, 10.1, 12.6], "smile": 0.38, "wide": 0.08, "heed": 0.3},
+    "look": {"eye": 1.08, "least": 10},
+    "samples": 10,
+    "wears": "cloud",
+    "parts": 2,
+    "as": "tender",
+    "grade": {"q": 82}
+  },
+  "fierce": {
+    "take": {"outfit": "club", "dance": "own-fierce", "fps": 24, "secs": 15.66666667, "skirt": {"keep": 110, "air": 1.0}, "blinks": [1.2, 3.4, 6.2, 8.8, 11.0, 13.7], "smile": 0.28, "wide": 0.08, "heed": 0.35},
+    "look": {"eye": 1.08, "least": 10},
+    "samples": 10,
+    "wears": "club",
+    "parts": 2
   }
 }
