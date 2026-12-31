@@ -17,7 +17,7 @@ export function Score({ zh, waiting, onTheWay, first, turn, names, mine, captain
     const all = team === first ? FIRST : SECOND;
     const left = waiting[team] + (onTheWay?.[team] ?? 0);
     return (
-      <div className="psp-side" data-team={team} data-turn={turn === team || undefined} data-won={won === team || undefined}>
+      <div className="psp-side" data-team={team} data-turn={turn === team || undefined} data-won={won === team || undefined} data-last={(turn !== null && left === 1) || undefined}>
         <img className="psp-van" src={art(`van-${team}`)} alt="" width={640} height={370} draggable={false} />
         {mine === team && (
           <i className="psp-mine">

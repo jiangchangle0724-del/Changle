@@ -1,6 +1,7 @@
 /** 接头暗号: the words its screens share (one phone, everyone's own, the big screen). */
 import type { Lang } from "../../i18n";
 import { FIRST, isZh, SECOND, type Owner, type Problem, type Team } from "../../shared/passphrase/rules";
+import { RADIO, type Radio } from "./who";
 
 /**
  * How wide a word is, in heights of its letters: a Chinese character is as wide as it is tall, a Latin letter is what it is
@@ -31,6 +32,20 @@ export const mark = (o: Owner, zh: boolean) => (o === "red" ? (zh ? "红" : "R")
 export const ownerName = (o: Owner, zh: boolean) => (o === "civil" ? (zh ? "住户" : "a neighbour") : o === "killer" ? (zh ? "刺客" : "the assassin") : o === "red" ? (zh ? "红队特工" : "a red agent") : zh ? "蓝队特工" : "a blue agent");
 /** a clue's number: 0 and "as many as you like" too */
 export const numberSays = (n: number) => (n < 0 ? "∞" : String(n));
+
+/** So many found in one go, shouted over the building. */
+export const streakSays = (n: number, zh: boolean) => (zh ? ["二连敲!", "三连敲!", "四连敲!!", "神仙队长!!"] : ["Two in a row!", "Three in a row!", "Four in a row!!", "Unbelievable!!"])[Math.min(n, 5) - 2];
+
+/** Somebody takes their time, and after so many seconds headquarters has something to say about it. `eve`: it is the last day of the year. */
+const SLOW = {
+  call: [[20, "slow-1"], [45, "slow-2"], [75, "slow-3"], [110, "slow-4"], [150, "slow-5"]],
+  pick: [[40, "argue-1"], [75, "argue-2"], [110, "argue-3"]],
+} as const satisfies Record<string, readonly (readonly [number, Radio])[]>;
+export function slowSays(phase: keyof typeof SLOW, seconds: number, eve: boolean): Radio | null {
+  const line = [...SLOW[phase]].reverse().find(([from]) => seconds >= from)?.[1] ?? null;
+  return eve && line === "slow-3" ? "slow-eve" : line;
+}
+export const radioSays = (line: Radio, zh: boolean) => `${zh ? "总部：" : "HQ: "}${RADIO[line][zh ? "zh" : "en"].replace(/。$/, "")}`;
 
 export const troubleSays = ({ what, word }: Problem, zh: boolean) => {
   switch (what) {

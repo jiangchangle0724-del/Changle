@@ -90,6 +90,19 @@ export const RADIO = {
   "win-coop": t("全员接上头了，干得漂亮！", "Every agent found. Beautiful work!"),
   fail: t("行动失败，全体撤退。", "Mission failed. Everybody out."),
   foul: t("暗号作废，换对方。", "That clue is no good. Other team."),
+  // (somebody takes their time: say.ts says after how long)
+  "slow-1": t("给队长一点时间，别偷看手机。", "Give the captain a minute. Eyes off that phone."),
+  "slow-2": t("不急，我们先泡碗面。", "No rush. We'll put the kettle on."),
+  "slow-3": t("整栋楼都开始打哈欠了。", "The whole building is yawning."),
+  "slow-eve": t("再想下去，就到明年了。", "Think any longer, and it's next year."),
+  "slow-4": t("特工躲在窗帘后面，腿都站麻了。", "Our agents' legs have gone to sleep."),
+  "slow-5": t("要不，先随便说一个？", "Or, you know, just say something?"),
+  "argue-1": t("吵出结果了吗？", "Have you stopped arguing yet?"),
+  "argue-2": t("要不，举手表决。", "A show of hands, maybe?"),
+  "argue-3": t("对面那队在偷笑。", "The other team is giggling."),
+  "streak-3": t("漂亮，一个接一个！", "Lovely! One after another!"),
+  "streak-4": t("神了，这队长是读心术吧！", "Incredible! Is that captain a mind reader?"),
+  "new-year": t("今晚跨年，注意烟花。", "It's New Year's Eve. Mind the fireworks."),
 } satisfies Record<string, T>;
 export type Radio = keyof typeof RADIO;
 

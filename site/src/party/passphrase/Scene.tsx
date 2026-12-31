@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef } from "react";
 import { reduced } from "../../lib/motion";
 import type { Team } from "../../shared/passphrase/rules";
-import { teamName, wideInk } from "./say";
+import { isEve } from "./eve";
+import { streakSays, teamName, wideInk } from "./say";
 import { agentOf, art, LINES, operation, type Line } from "./who";
 import "./scene.css";
 
@@ -17,8 +18,9 @@ export function Night({ night, house }: { night?: boolean; house?: boolean }) {
       <i className="psp-rain is-near" />
     </>
   );
+  // (the night the year turns it is dry, and what comes down is gold)
   return (
-    <div className="psp-night" data-night={night || undefined} data-house={house || undefined} aria-hidden="true">
+    <div className="psp-night" data-night={night || undefined} data-house={house || undefined} data-eve={isEve() || undefined} aria-hidden="true">
       <i className="psp-sky" />
       <span className="psp-rains">{rain}</span>
       {house && <span className="psp-rains is-roof">{rain}</span>}
@@ -87,12 +89,19 @@ export function Flight({ i, team }: { i: number; team: Team }) {
   );
 }
 
+/** Two, three, four of them in one go: shouted over the building, clear of the window everybody is looking at. */
+export const Streak = ({ n, i, team, zh }: { n: number; i: number; team: Team; zh: boolean }) => (
+  <p className="psp-streak" data-team={team} data-n={Math.min(n, 5)} data-low={i < 10 || undefined} aria-hidden="true">
+    <strong style={{ "--w": wideInk(streakSays(n, zh)).toFixed(2) } as React.CSSProperties}>{streakSays(n, zh)}</strong>
+  </p>
+);
+
 /** As the lights come on: what tonight's operation is called, and who starts. */
 export function Title({ words, first, night, coop, zh }: { words: readonly string[]; first?: Team; night?: boolean; coop?: boolean; zh: boolean }) {
   const name = operation(words, night)[zh ? "zh" : "en"];
   return (
     <div className="psp-title" data-team={first} aria-hidden="true">
-      <small>{zh ? "行动代号" : "Operation"}</small>
+      <small>{isEve() ? (zh ? "跨年行动" : "New Year operation") : zh ? "行动代号" : "Operation"}</small>
       <strong style={{ "--w": Math.max(...(zh ? [name] : name.split(" ")).map(wideInk)).toFixed(2) } as React.CSSProperties}>
         {(zh ? [...name] : name.split(" ")).map((c, k) => (
           <i key={k} style={{ "--k": k } as React.CSSProperties}>

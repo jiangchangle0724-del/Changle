@@ -186,10 +186,11 @@ for (const { width, height, lang } of phones) {
 /**
  * The big screen is any shape (tests/visual/tv-shapes.spec.ts). On each the building stands on the ground (on an iPad there was a
  * strip of nothing under it), a long clue is one word on its tape, and when the assassin is met it is dark to every edge.
+ * A phone that is cast to the television is one too: the rules for a phone on its side took the captains off it.
  */
-for (const [name, width, height] of [['an iPad', 1024, 768], ['a TV', 1280, 720], ['a very wide screen', 1290, 540]] as const)
+for (const [name, width, height, phone] of [['an iPad', 1024, 768], ['a TV', 1280, 720], ['a very wide screen', 1290, 540], ['a phone cast to a television', 844, 390, true]] as const)
   test(`on ${name}: the building on the ground, the clue in one piece, the dark everywhere`, async ({ browser, baseURL }) => {
-    const page = await browser.newPage({ baseURL, viewport: { width, height }, isMobile: false, hasTouch: false, locale: 'zh-CN', reducedMotion: 'reduce', serviceWorkers: 'block' });
+    const page = await browser.newPage({ baseURL, viewport: { width, height }, isMobile: !!phone, hasTouch: !!phone, locale: 'zh-CN', reducedMotion: 'reduce', serviceWorkers: 'block' });
     await page.route('**/*', route => (new URL(route.request().url()).origin === baseURL ? route.fallback() : route.fulfill({ json: {} })));
     await settings(page, 'en', []);
     const at = await table(page, 'PSPT', { tv: true });
@@ -202,6 +203,8 @@ for (const [name, width, height] of [['an iPad', 1024, 768], ['a TV', 1280, 720]
     const box = async (part: string) => (await page.locator(part).boundingBox())!;
     const wall = await box('.psp-wall');
     expect(Math.round(wall.y + wall.height)).toBe(height);
+    await expect(page.locator('.psp-cap')).toHaveCount(2);
+    for (const cap of await page.locator('.psp-cap').all()) await expect(cap).toBeVisible();
     const windows = await box('.psp-board');
     expect(windows.y).toBeGreaterThan(wall.y);
     expect(windows.y + windows.height).toBeLessThan(height);
@@ -218,7 +221,7 @@ for (const [name, width, height] of [['an iPad', 1024, 768], ['a TV', 1280, 720]
     at.later(FLIP_MS + 5);
     await expect(page.locator('.psp-killer')).toBeVisible();
     const dark = await box('.psp-killer');
-    expect([dark.x, dark.y, dark.x + dark.width, dark.y + dark.height].map(Math.round)).toEqual([0, 0, width, height]);
+    expect([dark.x, dark.y, dark.x + dark.width, dark.y + dark.height].map(x => Math.round(x) + 0)).toEqual([0, 0, width, height]);
     await expect(page.locator('.psp-talk[data-over] h2')).toBeVisible({ timeout: 9000 });
     await page.close();
   });

@@ -8,7 +8,8 @@
  */
 import { useEffect, useRef } from "react";
 import type { Lang } from "../../i18n";
-import { audioRunning, bus, duck, onAudioReset, onAudioState, tone, voice, type Bus } from "../../lib/audio/engine";
+import { audioRunning, burst, bus, duck, onAudioReset, onAudioState, tone, voice, type Bus } from "../../lib/audio/engine";
+import { sfx } from "../../lib/sfx";
 import { FX, MUSIC, RAIN } from "./clips";
 import { VOICE } from "./voice";
 import { morse, type Line, type Radio } from "./who";
@@ -122,6 +123,11 @@ export const blind = () => fx("blind", { gain: 0.8, rate: near(1.04, 0.04) });
 const STEPS = [0, 2, 4, 7, 9, 12];
 /** One of ours, a step higher each time in a row. */
 export const found = (streak: number) => fx("found", { gain: 0.85, rate: 2 ** (STEPS[Math.min(STEPS.length, Math.max(1, streak)) - 1] / 12) });
+/** Two in a row and more: a stamp for each, quicker and higher, and from three on the whole street claps. */
+export function streak(n: number) {
+  for (let k = 0; k < Math.min(n, 5); k++) fx("stamp", { at: k * 0.09, gain: 0.5 + k * 0.1, rate: 1 + k * 0.09 });
+  if (n > 2) sfx.cheer(0.7 + Math.min(n, 5) * 0.3, 0.5);
+}
 export const nobody = () => fx("nobody", { gain: 0.75 });
 export const theirs = () => fx("theirs", { gain: 0.75 });
 export const jump = () => fx("chute", { gain: 0.7 });
@@ -130,6 +136,15 @@ export const sweep = () => fx("light", { gain: 0.7 });
 export const foul = () => fx("foul", { gain: 0.7 });
 export const won = () => fx("won", { gain: 0.95 });
 export const lost = () => fx("lost", { gain: 0.9 });
+/** A firework over the city, across the water. `near`: 0, somebody else's, far away; 1, ours. */
+export function pop(near: number) {
+  const b = bus();
+  if (!b) return;
+  const pan = Math.random() * 0.5;
+  tone(b, { f: 118, f2: 42, glide: 0.28, decay: 0.45, peak: 0.05 + near * 0.2, wet: 0.45 });
+  burst(b, { type: "lowpass", f: 700 + near * 700, f2: 110, dur: 0.7, decay: 0.6, peak: 0.035 + near * 0.12, q: 0.6, wet: 0.6 });
+  for (let i = 0; i < 4 + near * 5; i++) burst(b, { at: 0.3 + pan + Math.random() * 0.7, dur: 0.02, decay: 0.03, f: 3400 + Math.random() * 3600, q: 2.5, peak: 0.006 + near * 0.016, wet: 0.4 });
+}
 /** The power goes, and somebody is standing there. */
 export function blackout() {
   fx("power", { at: 0.1 });

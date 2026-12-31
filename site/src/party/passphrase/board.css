@@ -10,11 +10,11 @@
   --psp-killer: var(--color-danger);
 }
 :is(.psp-card, .psp-clues em)[data-owner="red"],
-:is(.psp-side, .psp-clue, .psp-talk, .psp-best, .psp-past li, .psp-clues li, .psp-beam, .psp-title)[data-team="red"] {
+:is(.psp-side, .psp-clue, .psp-talk, .psp-best, .psp-past li, .psp-clues li, .psp-beam, .psp-title, .psp-streak)[data-team="red"] {
   --psp: var(--psp-red);
 }
 :is(.psp-card, .psp-clues em)[data-owner="blue"],
-:is(.psp-side, .psp-clue, .psp-talk, .psp-best, .psp-past li, .psp-clues li, .psp-beam, .psp-title)[data-team="blue"] {
+:is(.psp-side, .psp-clue, .psp-talk, .psp-best, .psp-past li, .psp-clues li, .psp-beam, .psp-title, .psp-streak)[data-team="blue"] {
   --psp: var(--psp-blue);
 }
 :is(.psp-card, .psp-clues em)[data-owner="civil"] {
@@ -454,29 +454,33 @@ button.psp-card:active {
 }
 /* a small phone */
 @media (max-width: 350px) {
-  .psp-board {
-    --gapx: 5px;
-    --edge-x: 4px;
-    --fr: 1px;
+  :where(html:not([data-stage])) {
+    .psp-board {
+      --gapx: 5px;
+      --edge-x: 4px;
+      --fr: 1px;
+    }
   }
 }
 @media (max-height: 640px) and (orientation: portrait) {
-  .psp-talk h2 {
-    font-size: var(--text-lg);
-  }
-  /* (lower cards than two lines of words need: the one for across the table goes) */
-  .psp-board .psp-back {
-    display: none;
-  }
-  .psp-board .psp-card:not([data-owner]) .psp-blind {
-    justify-content: center;
-  }
-  .psp-board .psp-card:not([data-owner]) .psp-word {
-    --most: min(var(--text-xl), var(--row) * 0.42);
-  }
-  .psp-card:not([data-left]) .psp-mark {
-    min-width: 15px;
-    height: 15px;
+  :where(html:not([data-stage])) {
+    .psp-talk h2 {
+      font-size: var(--text-lg);
+    }
+    /* (lower cards than two lines of words need: the one for across the table goes) */
+    .psp-board .psp-back {
+      display: none;
+    }
+    .psp-board .psp-card:not([data-owner]) .psp-blind {
+      justify-content: center;
+    }
+    .psp-board .psp-card:not([data-owner]) .psp-word {
+      --most: min(var(--text-xl), var(--row) * 0.42);
+    }
+    .psp-card:not([data-left]) .psp-mark {
+      min-width: 15px;
+      height: 15px;
+    }
   }
 }
 
@@ -559,12 +563,14 @@ button.psp-card:active {
   font: 800 var(--text-xl) / 1 var(--font-display);
 }
 @media (max-width: 359px) {
-  .psp-side {
-    gap: 2px 6px;
-    padding-inline: 4px var(--space-2);
-  }
-  .psp-van {
-    width: 42px;
+  :where(html:not([data-stage])) {
+    .psp-side {
+      gap: 2px 6px;
+      padding-inline: 4px var(--space-2);
+    }
+    .psp-van {
+      width: 42px;
+    }
   }
 }
 /* 盖住底牌: for whoever has somebody looking over their shoulder */
@@ -675,12 +681,14 @@ button.psp-card:active {
   --watch: 78px;
 }
 @media (max-width: 359px) {
-  /* (in English it is two lines there) */
-  .net-screen:lang(en):has(> .net-banner) .psp-board {
-    --over: 68px;
-  }
-  .net-screen:lang(en):has(> .net-banner > .net-banner-btn) .psp-board {
-    --over: 70px;
+  :where(html:not([data-stage])) {
+    /* (in English it is two lines there) */
+    .net-screen:lang(en):has(> .net-banner) .psp-board {
+      --over: 68px;
+    }
+    .net-screen:lang(en):has(> .net-banner > .net-banner-btn) .psp-board {
+      --over: 70px;
+    }
   }
 }
 /* (the frame would put the game in the middle of whatever is left, and the cards go up and down with it) */
@@ -831,23 +839,25 @@ button.psp-card:active {
   text-align: center;
 }
 @media (max-width: 359px) {
-  .psp-says[data-host] {
-    padding-inline-start: 0;
-  }
-  :is(.psp-says, .psp-does) > .net-wait {
-    font-size: var(--text-sm);
-  }
-  .psp-form {
-    gap: 6px;
-  }
-  .psp-form input {
-    padding-inline: var(--space-2);
-  }
-  .psp-form .btn {
-    padding-inline: var(--space-3);
-  }
-  .psp-count button {
-    width: 36px;
+  :where(html:not([data-stage])) {
+    .psp-says[data-host] {
+      padding-inline-start: 0;
+    }
+    :is(.psp-says, .psp-does) > .net-wait {
+      font-size: var(--text-sm);
+    }
+    .psp-form {
+      gap: 6px;
+    }
+    .psp-form input {
+      padding-inline: var(--space-2);
+    }
+    .psp-form .btn {
+      padding-inline: var(--space-3);
+    }
+    .psp-count button {
+      width: 36px;
+    }
   }
 }
 .psp-warn {
@@ -1049,43 +1059,47 @@ button.psp-card:active {
 
 /* (and on most phones there isn't enough for that line and everything else: 干杯 and the rest are back as soon as it is gone) */
 @media (max-height: 700px) and (orientation: portrait) {
-  .net-screen:has(> :is(.net-banner, .watch-strip)):has(.psp-foot) > .react-dock {
-    display: none;
-  }
-  .net-screen:has(> :is(.net-banner, .watch-strip)) .psp-board {
-    --less: var(--dock);
+  :where(html:not([data-stage])) {
+    .net-screen:has(> :is(.net-banner, .watch-strip)):has(.psp-foot) > .react-dock {
+      display: none;
+    }
+    .net-screen:has(> :is(.net-banner, .watch-strip)) .psp-board {
+      --less: var(--dock);
+    }
   }
 }
 
 /* a small phone with its browser's bars up: the two lines and the buttons give way a little, so that a card is still as high as a finger needs */
 @media (max-height: 600px) and (orientation: portrait) {
-  .psp-board {
-    --base: 310px;
-    --low: 38px;
-    --gap: 5px;
-    --edge-y: 4px;
-    --sill: 2px;
-  }
-  .psp-side {
-    min-height: 40px;
-    padding-block: 1px 3px;
-  }
-  :is(.psp-says, .psp-does) {
-    height: var(--tap);
-  }
-  :is(.psp-form input, .psp-count button, .psp-does .btn) {
-    height: var(--tap);
-    min-height: var(--tap);
-  }
-  .game-body:not(.net-body) > .psp-board {
-    --more: -2px;
-  }
-  .game-screen:not(.has-actions) .psp-board {
-    --more: -78px;
-  }
-  .game-screen:has(.psp-foot) .game-actions .btn-lg,
-  .psp-code .btn-lg {
-    min-height: 52px;
+  :where(html:not([data-stage])) {
+    .psp-board {
+      --base: 310px;
+      --low: 38px;
+      --gap: 5px;
+      --edge-y: 4px;
+      --sill: 2px;
+    }
+    .psp-side {
+      min-height: 40px;
+      padding-block: 1px 3px;
+    }
+    :is(.psp-says, .psp-does) {
+      height: var(--tap);
+    }
+    :is(.psp-form input, .psp-count button, .psp-does .btn) {
+      height: var(--tap);
+      min-height: var(--tap);
+    }
+    .game-body:not(.net-body) > .psp-board {
+      --more: -2px;
+    }
+    .game-screen:not(.has-actions) .psp-board {
+      --more: -78px;
+    }
+    .game-screen:has(.psp-foot) .game-actions .btn-lg,
+    .psp-code .btn-lg {
+      min-height: 52px;
+    }
   }
 }
 
@@ -1319,51 +1333,54 @@ button.psp-card:active {
 }
 
 /* ------------------------------------------------------------------ a phone on its side: the cards on the left, the rest beside them */
+/* (`data-stage`: it is the big screen, cast to a television, and its sizes are the stage's own: tv/Frame.tsx) */
 @media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
-  :is(.game-body, .net-body):has(.psp-board) {
-    padding-left: calc(58% + var(--space-3)) !important;
-  }
-  :is(.game-body, .net-body) .psp-board.side-picture {
-    width: 58%;
-    max-width: 58%;
-    margin-inline: 0;
-  }
-  .game-screen:has(.psp-board) .game-foot {
-    margin-left: calc(58% + var(--space-3)) !important;
-  }
-  .game-actions > .psp-peek {
-    padding-inline: var(--space-2) !important;
-    font-size: var(--text-sm);
-  }
-  .game-screen .game-body > .psp-board {
-    --gap: 8px;
-    --edge-y: 6px;
-    --row: max(46px, calc((100dvh - 46px - 4 * var(--gap) - 2 * var(--edge-y) - 14px) / 5));
-  }
-  .net-body > .psp-board {
-    --gap: 8px;
-    --edge-y: 6px;
-    --row: max(42px, calc((100dvh - 118px - 4 * var(--gap) - 2 * var(--edge-y)) / 5));
-  }
-  /* (a line over the game stands over what is said beside the building, not over its top floor) */
-  .net-screen:has(.psp-board) > :is(.net-banner, .watch-strip) {
-    margin-inline-start: calc(58% + var(--space-3));
-  }
-  .net-screen:has(> :is(.net-banner, .watch-strip)):has(.psp-foot) > .react-dock {
-    display: none;
-  }
-  .psp-talk h2 {
-    font-size: var(--text-lg);
-  }
-  .psp-side-name small {
-    display: none;
-  }
-  /* (the page is cut off just above it, and the tag stands on its edge) */
-  .psp-score {
-    margin-top: 10px;
-  }
-  .psp-van {
-    width: 42px;
+  :where(html:not([data-stage])) {
+    :is(.game-body, .net-body):has(.psp-board) {
+      padding-left: calc(58% + var(--space-3)) !important;
+    }
+    :is(.game-body, .net-body) .psp-board.side-picture {
+      width: 58%;
+      max-width: 58%;
+      margin-inline: 0;
+    }
+    .game-screen:has(.psp-board) .game-foot {
+      margin-left: calc(58% + var(--space-3)) !important;
+    }
+    .game-actions > .psp-peek {
+      padding-inline: var(--space-2) !important;
+      font-size: var(--text-sm);
+    }
+    .game-screen .game-body > .psp-board {
+      --gap: 8px;
+      --edge-y: 6px;
+      --row: max(46px, calc((100dvh - 46px - 4 * var(--gap) - 2 * var(--edge-y) - 14px) / 5));
+    }
+    .net-body > .psp-board {
+      --gap: 8px;
+      --edge-y: 6px;
+      --row: max(42px, calc((100dvh - 118px - 4 * var(--gap) - 2 * var(--edge-y)) / 5));
+    }
+    /* (a line over the game stands over what is said beside the building, not over its top floor) */
+    .net-screen:has(.psp-board) > :is(.net-banner, .watch-strip) {
+      margin-inline-start: calc(58% + var(--space-3));
+    }
+    .net-screen:has(> :is(.net-banner, .watch-strip)):has(.psp-foot) > .react-dock {
+      display: none;
+    }
+    .psp-talk h2 {
+      font-size: var(--text-lg);
+    }
+    .psp-side-name small {
+      display: none;
+    }
+    /* (the page is cut off just above it, and the tag stands on its edge) */
+    .psp-score {
+      margin-top: 10px;
+    }
+    .psp-van {
+      width: 42px;
+    }
   }
 }
 
