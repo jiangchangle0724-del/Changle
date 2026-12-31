@@ -19,13 +19,13 @@ const WING: readonly (readonly [number, number])[] = [
 
 /** The same on a screen too narrow for that (a phone held upright, act.ts): two side by side close by the coach, and those behind them between their shoulders. Shares of half the width in view. */
 const NARROW: readonly (readonly [number, number])[] = [
-  [0.57, 0.46],
-  [0.90, -0.10],
-  [0.80, -1.80],
-  [0.52, -2.60],
-  [1.12, -2.70],
-  [0.86, -4.20],
-  [1.24, -4.60],
+  [0.52, 0.46],
+  [0.84, -0.10],
+  [0.74, -1.80],
+  [0.48, -2.60],
+  [1.04, -2.70],
+  [0.80, -4.20],
+  [1.16, -4.60],
 ];
 
 export interface Spot {

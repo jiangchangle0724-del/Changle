@@ -393,7 +393,10 @@ function Tags({ v }: { v: HudView }) {
 
 const keyOf = (v: HudView) => [step, v.mood, v.setup, v.card?.key, v.card?.count, v.lesson?.key, v.lesson?.title, v.lesson?.ready, v.lesson?.count, v.next?.key, v.next && v.next.beats <= 4 ? Math.ceil(v.next.beats) : "", v.countdown, v.goldIn, v.note, v.cheer, v.players.length, getLang(), v.through === null ? "" : Math.round(v.through * 60), tube.status, wantsTap()].join("|");
 
+const gone = () => step === "gone";
 function render() {
+  // (once it's gone, the game takes it off the screen: as it was, not with its title up again)
+  if (gone()) return;
   const v = view();
   shown = keyOf(v);
   document.body.dataset.mood = v.mood;
