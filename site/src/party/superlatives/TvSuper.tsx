@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { seatColor } from "../../account/Avatar";
 import { heatOf, PACK_NAMES, PACKS, proveOf } from "../../data/superlatives";
-import { useRoom, useRoomEvent } from "../../online/RoomContext";
+import { useCue, useRoom, useRoomEvent } from "../../online/RoomContext";
 import { HIDDEN } from "../../shared/engine/games/superlatives";
 import type { SuperView } from "../../shared/protocol";
 import { RoundTag, TvClock, TvShow, useArrivals, useLang, useSeats } from "../../tv/show";
@@ -15,7 +15,7 @@ import { House, KINDS, type HouseHandle } from "./night/House";
 import { Sign } from "./night/Sign";
 import { Theatre, type Scene } from "./night/Theatre";
 import type { WinnerHandle, WinnerStar } from "./night/Winner";
-import { FinaleScene, Named, Said, WinScene } from "./parts";
+import { FinaleScene, hitBy, Named, Said, tellTitle, Told, WinScene } from "./parts";
 import { Offer, ProveScene } from "./Prove";
 import { modeName } from "./Rules";
 import { useSeatMemory } from "./seats";
@@ -70,7 +70,10 @@ export default function TvSuper({ v, sound }: TvViewProps<SuperView>) {
   const awards: Record<string, Won[]> = Object.fromEntries(Object.entries(v.awards).map(([id, list]) => [id, list.map((a) => ({ ...a, by: a.by ? name(a.by) : undefined }))]));
 
   /** 来真的: what whoever won this title can do about it */
-  const dare = v.phase === "reveal" && !v.custom ? proveOf(v.title) : null;
+  const dare = v.phase === "reveal" && !v.custom && !v.ours ? proveOf(v.title) : null;
+  /** AI 写你们的奖: who it was about, once it has been told */
+  const about = v.phase === "reveal" ? (v.about ?? null) : null;
+  useCue(!!about, () => tellTitle(hitBy(v.winners, about), !sound));
   const tag = (
     <RoundTag>
       {v.phase === "setup" ? (zh ? `${v.total} 个奖` : `${v.total} awards`) : zh ? `第 ${v.round} 个奖` : `Award ${v.round}`}
@@ -104,7 +107,7 @@ export default function TvSuper({ v, sound }: TvViewProps<SuperView>) {
         {v.phase === "vote" && (
           <>
             <p className="aw-ask">
-              {zh ? "在手机上投票：这个奖给谁？" : "Vote on your phone: who gets it?"}
+              {v.ours === "one" ? (zh ? "写的是你们当中一个人，在手机上投：是谁？" : "It was written about one of you. Vote on your phone: who?") : zh ? "在手机上投票：这个奖给谁？" : "Vote on your phone: who gets it?"}
               <b className="tvs-count tabular">
                 {voted.length}/{players.length}
               </b>
@@ -144,12 +147,12 @@ export default function TvSuper({ v, sound }: TvViewProps<SuperView>) {
             quiet={!sound}
             said={
               <>
-                <Said zh={zh} winners={v.winners} counts={v.counts} voted={v.voted} streak={v.streak} name={name} />
+                {about ? <Told zh={zh} name={name(about)} hit={hitBy(v.winners, about)} /> : <Said zh={zh} winners={v.winners} counts={v.counts} voted={v.voted} streak={v.streak} name={name} />}
                 {v.real === "asked" && dare && <Offer dare={dare} zh={zh} />}
               </>
             }
           >
-            <House key={v.round} ref={house} people={cast.filter((s) => !v.winners.includes(s.id))} target={winner} only="" label={zh ? "台下的人" : "The house"} quiet={!sound} />
+            <House key={v.round} ref={house} people={cast.filter((s) => !v.winners.includes(s.id))} target={winner} only="" label={zh ? "台下的人" : "The house"} quiet={!sound} caught={about} />
           </WinScene>
         )}
 

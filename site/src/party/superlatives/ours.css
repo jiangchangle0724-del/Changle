@@ -1,0 +1,362 @@
+/* 最佳称号 · AI 写你们的奖 (Ours.tsx): an interview about each of them, then an envelope */
+.ours-toy {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+}
+.ours-members {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.ours-members svg {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+  color: var(--gel-amber);
+}
+
+/* on the front page, under the game's line (`is-full`: they are written, and wait in their envelope) */
+.ours-pill {
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  margin-top: var(--space-3);
+  padding: 0 var(--space-4) 0 var(--space-2);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-bg) 78%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--aw-gold) 55%, transparent);
+  color: var(--aw-lamp);
+  font: 700 var(--text-sm) / 1.2 var(--font-text);
+  touch-action: manipulation;
+}
+.ours-pill.is-full {
+  background: var(--aw-gold);
+  color: var(--aw-ink);
+}
+.ours-pill > img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+.ours-pill:active {
+  scale: 0.97;
+}
+/* (it is known a moment after the page is there whose it is: the trophy makes room for it, nothing jumps) */
+@media (prefers-reduced-motion: no-preference) {
+  .ours-pill {
+    animation: ours-says var(--dur-emphasis) var(--ease-out);
+  }
+  .aw-wait .game-toy-art {
+    transition: width var(--dur-emphasis) var(--ease-out);
+  }
+}
+@media (orientation: portrait), (min-height: 521px) {
+  .aw-wait:has(> .ours-pill):has(+ .aw-front) .game-toy-art {
+    width: clamp(96px, 100svh - 500px, min(296px, 78vw));
+  }
+}
+
+.ours {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+}
+/* (the button is over the keyboard) */
+.ui-sheet:has(.ours) > .ui-sheet-footer {
+  padding-block: var(--space-3) calc(var(--space-3) + var(--safe-bottom));
+}
+
+.ours-foot {
+  display: flex;
+  gap: var(--space-3);
+}
+.ours-foot > :first-child:not(:last-child) {
+  flex: none;
+}
+
+/* ---------- who about: whoever it is stands in the light */
+.ours-cast {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2) var(--space-1);
+  padding-top: var(--space-3);
+}
+/* (a crowd, or somebody is typing) */
+.ours-cast.is-row {
+  flex-wrap: nowrap;
+  justify-content: safe center;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.ours-one {
+  --d: 40px;
+  position: relative;
+  z-index: 0;
+  flex: none;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: 68px;
+  padding: var(--space-1) 0;
+  border-radius: var(--r-field);
+  color: var(--color-text-2);
+}
+.ours-one > span:not(.aw-doll) {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ours-one.is-on {
+  color: var(--gel-honey);
+}
+.ours-one::before {
+  content: "";
+  position: absolute;
+  inset: -4px -6px 8px;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--gel-honey) 78%, transparent), color-mix(in oklab, var(--gel-tangerine) 34%, transparent) 58%, transparent);
+  opacity: 0;
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+.ours-one.is-on::before {
+  opacity: 1;
+}
+.ours-one > i {
+  position: absolute;
+  top: 0;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--r-pill);
+  background: var(--color-success);
+  color: var(--night);
+}
+
+/* ---------- the question, the answer, and the ready ones */
+.ours-ask {
+  display: grid;
+  gap: var(--space-2);
+}
+.ours-ask > h3 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 800;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.ours-ask .btn {
+  min-width: var(--tap);
+  padding-inline: 0;
+}
+/* two rows of them, on to the right */
+.ours-ready {
+  display: grid;
+  grid-template-rows: auto auto;
+  grid-auto-flow: column;
+  grid-auto-columns: max-content;
+  justify-content: start;
+  gap: var(--space-2);
+  margin-inline: calc(-1 * var(--pad-card));
+  padding-inline: var(--pad-card);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.ours-cast::-webkit-scrollbar,
+.ours-ready::-webkit-scrollbar {
+  display: none;
+}
+.ours-ready > .chip {
+  white-space: nowrap;
+}
+.ours-note {
+  margin: 0;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* ---------- the envelope */
+.ours-post {
+  align-self: center;
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-4);
+}
+.ours:has(> .ours-post) {
+  align-content: center;
+}
+.ours-done {
+  margin: var(--space-3) 0 0;
+  font: 800 var(--text-xl) / 1.3 var(--font-display);
+  text-align: center;
+  text-wrap: balance;
+}
+.ours-letter {
+  --w: clamp(88px, 24dvh, 196px);
+  position: relative;
+  justify-self: center;
+  width: var(--w);
+  height: calc(var(--w) * 0.695);
+  /* (the flap stands up over it) */
+  margin-top: calc(var(--w) * 0.4);
+  filter: drop-shadow(0 14px 26px color-mix(in oklab, var(--color-bg) 70%, transparent));
+}
+.ours > .ours-letter {
+  --w: clamp(88px, 17dvh, 132px);
+  margin-top: var(--space-2);
+}
+.ours-letter > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: auto;
+}
+/* (each picture has an edge of nothing round it: the fold of all of them is at the same height) */
+.ours-letter > .ours-letter-in {
+  top: calc(var(--w) * -0.4);
+  transform-origin: 50% 93.4%;
+}
+.ours-letter > .ours-letter-out {
+  transform-origin: 50% 6.3%;
+}
+.ours-letter > .ours-letter-seal {
+  left: 50%;
+  top: 34%;
+  width: 27%;
+  translate: -50% 0;
+}
+.is-filling > :is(.ours-letter-out, .ours-letter-seal) {
+  opacity: 0;
+}
+.ours > .ours-letter > .ours-letter-in {
+  display: none;
+}
+.ours-letter.is-sealed > .ours-letter-in {
+  opacity: 0;
+}
+/* a slip with a title on it nobody has read */
+.ours-letter > b {
+  left: 14%;
+  top: 0;
+  width: 72%;
+  height: 62%;
+  border-radius: var(--r-small);
+  background: repeating-linear-gradient(to bottom, transparent 0 13px, color-mix(in oklab, var(--gel-honey) 70%, transparent) 13px 16px) 50% 14px / 62% 48px no-repeat, var(--color-paper);
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ours-letter > b {
+    animation: ours-slip 1500ms var(--ease-out) calc(var(--i) * 500ms) infinite;
+  }
+  .ours-done {
+    animation: ours-says var(--dur-enter) var(--ease-out);
+  }
+  .ours-post > .is-sealed > .ours-letter-in {
+    animation: ours-flap-up 140ms ease-in both;
+  }
+  .ours-post > .is-sealed > .ours-letter-out {
+    animation: ours-flap-down 200ms var(--ease-out) 140ms both;
+  }
+  .ours-post > .is-sealed > .ours-letter-seal {
+    animation: ours-wax 260ms cubic-bezier(0.3, 1.6, 0.5, 1) 380ms both;
+  }
+  .ours-one.is-on .aw-doll {
+    animation: ours-hop var(--dur-emphasis) var(--ease-out);
+  }
+}
+/* (nothing moves: the slips lie in it) */
+@media (prefers-reduced-motion: reduce) {
+  .ours-letter > b {
+    opacity: 1;
+    transform: translateY(-14%);
+  }
+}
+@keyframes ours-slip {
+  from {
+    opacity: 0;
+    transform: translateY(-120%) rotate(-5deg);
+  }
+  22% {
+    opacity: 1;
+  }
+  70%,
+  to {
+    opacity: 1;
+    transform: translateY(24%);
+  }
+}
+@keyframes ours-says {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes ours-flap-up {
+  from {
+    opacity: 1;
+  }
+  99% {
+    opacity: 1;
+    transform: scaleY(0);
+  }
+  to {
+    opacity: 0;
+    transform: scaleY(0);
+  }
+}
+@keyframes ours-flap-down {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes ours-wax {
+  from {
+    opacity: 0;
+    transform: scale(2);
+  }
+}
+@keyframes ours-hop {
+  40% {
+    transform: translateY(-7px);
+  }
+}
+
+/* a phone on its side: less air, so that an answer or two can be seen under the question */
+@media (max-height: 460px) {
+  .ours {
+    gap: var(--space-2);
+  }
+  .ours-cast {
+    padding-top: var(--space-2);
+  }
+  .ours-one {
+    --d: 30px;
+  }
+  .ours-post {
+    gap: 2px;
+    padding-block: 0;
+  }
+  .ours-done {
+    margin-top: var(--space-2);
+    font-size: var(--text-lg);
+  }
+}

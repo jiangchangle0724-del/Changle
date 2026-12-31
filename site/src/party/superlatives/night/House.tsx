@@ -65,7 +65,7 @@ export type HouseHandle = {
  * one and they throw something at the stage: a rose, a kiss, a hand, a tomato, a slipper. The things fly in
  * a layer over the stage and land on whoever `target` says; roses stay lying round the podium.
  */
-export const House = forwardRef<HouseHandle, { people: Star[]; target: RefObject<WinnerHandle | null>; onToss?: (from: string, kind: Thrown) => void; /** the one of them whose phone this is (nobody: "") */ only?: string; /** the whole stage throws for `only`: a tap anywhere */ pad?: boolean; label: string; quiet?: boolean; hint?: string }>(function House({ people, target, onToss, only, pad, label, quiet, hint }, handle) {
+export const House = forwardRef<HouseHandle, { people: Star[]; target: RefObject<WinnerHandle | null>; onToss?: (from: string, kind: Thrown) => void; /** the one of them whose phone this is (nobody: "") */ only?: string; /** the whole stage throws for `only`: a tap anywhere */ pad?: boolean; label: string; quiet?: boolean; hint?: string; /** AI 写你们的奖: the title was about this one, who thought they had got away with it */ caught?: string | null }>(function House({ people, target, onToss, only, pad, label, quiet, hint, caught }, handle) {
   const row = useRef<HTMLDivElement>(null);
   const air = useRef<HTMLDivElement>(null);
   const flying = useRef<HTMLElement[]>([]);
@@ -211,12 +211,12 @@ export const House = forwardRef<HouseHandle, { people: Star[]; target: RefObject
             const style = { "--tc": AV_COLORS[p.color], "--i": i } as CSSProperties;
             return mine ? (
               // (the finger going down is the throw: a table mashing its own 团子 shouldn't wait for each lift)
-              <button key={p.id} type="button" data-who={p.id} className="aw-fan" style={style} aria-label={p.name} onPointerDown={() => throwOne(p.id)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && !e.repeat && throwOne(p.id)}>
+              <button key={p.id} type="button" data-who={p.id} data-caught={p.id === caught || undefined} className="aw-fan" style={style} aria-label={p.name} onPointerDown={() => throwOne(p.id)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && !e.repeat && throwOne(p.id)}>
                 {inside}
                 <Drum />
               </button>
             ) : (
-              <span key={p.id} data-who={p.id} className="aw-fan" style={style}>
+              <span key={p.id} data-who={p.id} data-caught={p.id === caught || undefined} className="aw-fan" style={style}>
                 {inside}
               </span>
             );
