@@ -30,7 +30,13 @@ const BLIND = () => {
       if (!s) return;
       const real = Object.getPrototypeOf(s).paint;
       s.paint = () => {};
-      window.__draw = () => real.call(s);
+      // (small ones: five full pictures at once kept the hub's phone busy for three seconds here, and the table took another)
+      window.__draw = () => {
+        s.pace.off = true;
+        s.pace.quality = 0.42;
+        s.resize();
+        real.call(s);
+      };
     },
   });
 };
@@ -114,6 +120,7 @@ const MARKS = () => {
   await h.locator(".lobby-actions .btn-primary").click();
   await h.waitForFunction(() => window.__room.game?.id === "strike");
   const V = (p = h) => p.evaluate(() => window.__room.game);
+  await h.waitForFunction(() => window.__net);
   if (MODE !== "duel") await h.evaluate((m) => window.__net.out.act("mode", { mode: m }), MODE);
   for (const p of [...ps, tv]) await p.waitForFunction(() => window.__strike && window.__net);
   await h.waitForTimeout(1500);

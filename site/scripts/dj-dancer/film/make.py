@@ -1,13 +1,32 @@
 """python3 make.py film [film ...]: a film from nothing to the page's file (films.json says what each is). Stopped and started again, it
-goes on where it was. FILMS_MADE in site/src/party/dj/film/films.ts has to change with the files: tests/dancer-film.test.ts says to what."""
+goes on where it was. FILMS_MADE in site/src/party/dj/film/films.ts has to change with the files: tests/dancer-film.test.ts says to what.
+A real dancer's dance (`own-…`: ../mocap/onto.py put it in WORK/dance) isn't a loop: it's drawn once through and cut into `parts` films that go
+on from one to the next. `python3 make.py film:1,2`: only those of its parts, as soon as their frames are there.
+For many machines at once (.github/workflows/dj-film.yml): `--take` stops after what's danced, `--draw 3/8` draws every eighth frame from the
+third on, `--films` makes the films of frames that are there."""
 import json, re, subprocess, sys
 from where import *
-W, H, SAMPLES = 720, 940, 28; F = json.load(open(HERE/'films.json'))
+W, H, SAMPLES = 720, 940, 28; F = json.load(open(HERE/'films.json')); ONLY = next((a for a in ('--take', '--draw', '--films') if a in sys.argv), None); SHARE = sys.argv.pop(sys.argv.index('--draw')+1).split('/') if ONLY == '--draw' else None
 own = {m[0]: float(m[1]) for m in re.findall(r'id: "(\w+)", bpm: ([\d.]+)', open(SITE/'src/party/dj/dancer/dances.ts').read())}
 def aside(t): t = t-(t.max()+t.min())/2; return [round(float(x), 4) for x in t]     # (how far to the side her hips are, frame by frame: the camera went with them, and the page puts her back)
 def run(*a): print('--', *a, flush=True); subprocess.run([sys.executable, *map(str, a)], check=True, cwd=HERE)
-if not (WORK/'strands.npz').exists(): run('strands.py')
-for name in sys.argv[1:]:
+if not (WORK/'strands.npz').exists() and not (HERE/'strands.npz').exists(): run('strands.py')
+def long(name, only):
+    """a dance played once through: its take, its frames, and its films, one for each part"""
+    import gzip, struct, numpy as np; from develop import film; from watch import dance
+    f = F[name]; t = f['take']; b = gzip.open(dance(t['dance'])).read(); h = json.loads(b[4:4+struct.unpack('<I', b[:4])[0]]); take = WORK/f'{name}.take.npz'; d = WORK/f'{name}-{H}'; P = f['parts']
+    if not take.exists(): run('take.py', name, json.dumps(t))
+    if ONLY == '--take': return
+    if not only and ONLY != '--films': run('dance.py', name, d, W, H, f.get('samples', SAMPLES), f'{SHARE[0]}::{SHARE[1]}' if SHARE else ':', json.dumps(f.get('look', {})))
+    if ONLY == '--draw': return
+    x = np.load(take)['travel']; n = len(x)-1; m = n//P; assert n == m*P, (n, P); x = x-(x[:n].max()+x[:n].min())/2; at = lambda i: str(d/f'{i:03d}'); foot = None; OUT.mkdir(exist_ok=True)
+    for k in range(P):
+        if only and k+1 not in only: continue
+        a, z, over = k*m, (k+1)*m, int(k+1 < P); head = dict(id=f'{name}-{k+1}', dance=f.get('as', name), outfit=f['wears'], beats=h['take']//P, bpm=h['bpm'], over=over, travel=[round(float(v), 4) for v in x[a:z+over]], foot=f.get('foot') or foot)
+        foot = film([at(i) for i in range(a, z+over)], str(OUT/f'{name}-{k+1}.film'), head, f.get('grade', {}), at(a-1) if a else None, at(z+1) if over else None)
+for name in [a for a in sys.argv[1:] if not a.startswith('--')]:
+    name, _, only = name.partition(':')
+    if F[name]['take']['dance'].startswith('own-'): long(name, [int(q) for q in only.split(',')] if only else []); continue
     f = F[name]; t = dict(f['take']); bpm = own[t['dance']]; take = WORK/f'{name}.take.npz'
     if 'secs' not in t:
         # (whole frames to its loop, on the dance's own tempo)

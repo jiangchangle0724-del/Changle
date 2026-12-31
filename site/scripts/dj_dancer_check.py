@@ -3,7 +3,8 @@
 On a TV with no graphics chip (this machine draws WebGL in software) the drawn dancer stays, on the left,
 only her, and three.js isn't even downloaded; the host's switch takes her off the TV and back. On a TV told
 to take any WebGL she's there as her film (since Dec 24: src/party/dj/film/): on the speaker's beat, a film
-of the night's look, the next one coming in after eight bars; no film to be had, and she's drawn on the page,
+of the night's look, the next one coming in after eight bars; to a song, a longer dance played through part after part with
+nothing to be seen between them, the next dance coming in on the beat; no film to be had, and she's drawn on the page,
 where she's there in 3D (since Dec 22 made over: src/party/dj/dancer/figure.ts): the drawn one
 never shows while she loads; she dances one of her look's dances on the speaker's beat, in one of its
 outfits, and changes both when the night's look does; told to,
@@ -18,7 +19,7 @@ from playwright.sync_api import sync_playwright
 sys.path.insert(0, os.path.dirname(__file__))
 from party_test import until, ok, fails, phone  # noqa: E402
 from dj_tube import deck  # noqa: E402
-from dj_night import stand_in  # noqa: E402
+from dj_night import ask, stand_in  # noqa: E402
 
 BASE = "http://127.0.0.1:5173/"
 OUT = os.environ.get("SHOTS", os.path.join(tempfile.gettempdir(), "dj-dancer"))
@@ -126,6 +127,29 @@ with sync_playwright() as p:
         tv.screenshot(path=os.path.join(OUT, f"dancer-1-{name}.png"))
     ok(not each, f"every one of them can be shown ({', '.join(FILMS)}; not: {each})")
     tv.evaluate("() => { delete window.__djFilm }")
+
+    print("== to a song (104 a minute): dances played through")
+    ask(ben, "A Song")
+    here = lambda: all(any(f == i for f in film().get("films", [])) for i in ("sway-1", "sway-2", "silly-1", "silly-2"))
+    ok(until(lambda: "party" in FILMS.get(film().get("film"), []) and not film().get("next") and here(), 90000, 200), f"the party's dances, the next ones fetched ahead ({film()})")
+    tv.evaluate("""() => { const w = window.__seq = []; const go = () => { const f = window.__film || {}; const l = w[w.length - 1]; if (!l || l.film !== f.film || l.next !== f.next) w.push({ film: f.film, next: f.next, from: f.beat, frame: f.frame, to: f.beat, left: f.left }); else { l.to = f.beat; l.left = f.left; } window.__seqRun = requestAnimationFrame(go); }; go(); }""")
+    parts = lambda: tv.evaluate("() => window.__seq")
+    until(lambda: len({s["film"] for s in parts()}) >= 4, 75000, 500)
+    seq = [s for s in parts() if s["film"]]
+    tv.evaluate("() => cancelAnimationFrame(window.__seqRun)")
+    turns = []
+    for s in seq:
+        # (the flash she came in goes on a moment with her own name on it: only one towards another film is a way out)
+        out = bool(s["next"]) and s["next"] != s["film"]
+        if turns and turns[-1]["film"] == s["film"]:
+            turns[-1].update(to=s["to"], flashed=turns[-1]["flashed"] or out)
+        else:
+            turns.append({"film": s["film"], "from": s["from"], "to": s["to"], "flashed": out})
+    on = [(a, b) for a, b in zip(turns, turns[1:])]
+    same = [(a, b) for a, b in on if a["film"].split("-")[0] == b["film"].split("-")[0]]
+    other = [(a, b) for a, b in on if (a, b) not in same]
+    ok(same and all(not a["flashed"] and b["from"] < 1 and a["to"] > 14.5 for a, b in same), f"one part goes on into the next: no flash, from its last beat to the next one's first ({[(a['film'], round(a['to'], 1), b['film'], round(b['from'], 1)) for a, b in same]})")
+    ok(other and all(a["flashed"] and b["from"] < 1 for a, b in other), f"another dance comes in a flash, on its first beat ({[(a['film'], round(a['to'], 1), b['film'], round(b['from'], 1)) for a, b in other]})")
     tell(ben, "dancer", on=False)
     ok(until(lambda: tv.locator(".dj-coach").count() == 0, 5000), "the host's switch off: she leaves the TV")
     tell(ben, "dancer", on=True)

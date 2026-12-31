@@ -76,6 +76,29 @@
   margin: -33px 0 0 -33px;
   border-radius: 14px;
 }
+.tvps-table[data-crowd] .tvps-pane {
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 11px;
+  box-shadow:
+    inset 0 0 0 3px color-mix(in oklab, var(--gel) 60%, var(--night)),
+    0 0 18px -6px var(--gel);
+}
+.tvps-table[data-crowd] .tvps-pane[data-on] {
+  box-shadow:
+    inset 0 0 0 3px white,
+    0 0 26px var(--gel);
+}
+.tvps-table[data-crowd] .tvps-seat {
+  gap: 0;
+  width: 150px;
+  margin: calc(var(--face) / -2 - 10px) 0 0 -75px;
+}
+.tvps-table[data-crowd] .tvps-seat b {
+  font-size: 21px;
+  line-height: 1.2;
+}
 .tvps-middle {
   position: absolute;
   top: 0;

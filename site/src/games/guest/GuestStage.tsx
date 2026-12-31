@@ -3,12 +3,12 @@ import { Component, lazy, Suspense, useEffect, useImperativeHandle, useLayoutEff
 import { createPortal } from "react-dom";
 import type { Heat } from "../../data/truthDare";
 import type { Guest } from "../../data/truthGuests";
-import type { Lang } from "../../i18n";
+import type { Lang, T } from "../../i18n";
 import { audioRunning, bus, lendSound, ownEar, refreshAudio, unlockAudio } from "../../lib/audio/core";
 import { holdBackground } from "../../lib/music";
 import { aloud } from "../../online/aloud";
 import type { Hat } from "../../shared/looks";
-import type { TruthShown } from "../../shared/protocol";
+import type { TruthLive, TruthShown } from "../../shared/protocol";
 import { primeVoice } from "../../party/dj/announce";
 import { enableSensors } from "../../party/sensors";
 import { useBackCloses } from "../../router";
@@ -24,32 +24,55 @@ import "./guest.css";
  *
  * A dance is 一起跳's own page in a frame, the one it lends to every game that asks (changle.ca/party/act:
  * games/party-server/src/client/act.tsx; 国王游戏's half of it is party/king/DanceAct.tsx). It waits behind the card from the moment the
- * card is turned over, so that it can begin inside the tap: an iPhone lets sound out only there. The other three are this site's, each in
- * a file of its own.
+ * card is turned over, so that it can begin inside the tap: an iPhone lets sound out only there. The others are this site's, each in a file
+ * of its own; two of them (你画我猜, 戏精大赏) tell the table how far along they are, and the other screens follow (GuestFollow.tsx).
  */
 
 /** Somebody at the table, for whoever comes on with them. */
 export type GuestPerson = { id: string; name: string; color: string; hat?: Hat };
 /** `tap`: call it in the tap that starts it (sound, the motion sensor and YouTube are given to a tap only); then set `playing`. */
 export type GuestHandle = { tap: () => void };
+/** At a table, how far along a piece is that the other screens follow (shared/protocol.ts: TruthLive). `word`: its place among the game's own, or somebody's seat. */
+export type Tell = (to: { step: TruthLive["step"]; word?: number | string; line?: number; with?: string }) => void;
 /** What each of the pieces is given. */
-export type BitProps = { lang: Lang; heat: Heat; people: GuestPerson[]; /** whoever the bottle picked */ who: string; tv: boolean; sound: boolean; /** the same on every screen that plays it */ seed: number; onOver: (how: TruthShown) => void };
+export type BitProps = {
+  guest: Guest;
+  lang: Lang;
+  heat: Heat;
+  /** whoever the bottle picked first, then everybody else */
+  people: GuestPerson[];
+  /** whoever the bottle picked */
+  who: string;
+  tv: boolean;
+  sound: boolean;
+  /** the same on every screen that plays it */
+  seed: number;
+  /** the one the card means by 左边的人, 对面的人, where the table knows how it sits; and what to call them where it doesn't */
+  partner?: GuestPerson;
+  aside?: T;
+  tell?: Tell;
+  live?: TruthLive;
+  onOver: (how: TruthShown) => void;
+};
 
 const PARTS = {
   freeze: () => import("./FreezeBit"),
   crack: () => import("./CrackBit"),
   topoff: () => import("./TopoffBit"),
+  draw: () => import("./DrawBit"),
+  act: () => import("./ActBit"),
 };
-const Bits = { freeze: lazy(PARTS.freeze), crack: lazy(PARTS.crack), topoff: lazy(PARTS.topoff) };
+const Bits = { freeze: lazy(PARTS.freeze), crack: lazy(PARTS.crack), topoff: lazy(PARTS.topoff), draw: lazy(PARTS.draw), act: lazy(PARTS.act) };
 
 /*
  * At a table with a big screen the phones are silent (online/oneSound.ts). What is heard from one all the same, while it plays: a dance or
  * 木头人, which somebody has just put on their phone because nobody can see the TV, and which are nothing without their music; and 顶住了,
- * which tells whoever has the glass on their forehead how full it is. 憋住别笑 is quiet there.
+ * which tells whoever has the glass on their forehead how full it is. The others are quiet there: 你画我猜 and 戏精大赏 are heard from the
+ * big screen, which follows them.
  */
 let ear: (() => void) | null = null;
 function openEar(guest: Guest) {
-  if (ear || guest.game === "crack") return;
+  if (ear || guest.game === "crack" || guest.game === "draw" || guest.game === "act") return;
   if (guest.game === "topoff") {
     ear = ownEar();
     return;
@@ -90,7 +113,6 @@ export function GuestStage({
   onOver,
   ...bit
 }: Omit<BitProps, "tv"> & {
-  guest: Guest;
   playing: boolean;
   /** whose dare it is, over the dance's title (nobody's: the whole table wanted one) */
   by?: string;
@@ -177,7 +199,8 @@ export function GuestStage({
 }
 
 /** One of this site's own. Its file didn't come (no line just now, or a new version went up under this page): say so, and back to the card. */
-function Piece({ guest, ...bit }: BitProps & { guest: Guest }) {
+function Piece(bit: BitProps) {
+  const { guest } = bit;
   const Bit = Bits[guest.game as keyof typeof Bits];
   return (
     <Safe fallback={<Wait guest={guest} lang={bit.lang} tv={bit.tv} lost onQuit={() => bit.onOver("done")} />}>
