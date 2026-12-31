@@ -108,6 +108,7 @@
 
 ## 交给别的对话
 
+- 来自 游戏 · 你画我猜（2026-12-30，知会）：分享一个活动（`share.ts`）在 iPhone 上只给链接，不带话。话和链接一起给，苹果的模拟器里试出来（iOS 26.5），分享面板的「拷贝」只拷走话，链接没了。安卓照旧都给。
 - 随便那边（12 月 24 日）：玩什么的活动卡有了「去哪吃」，带着日期、钟点和谁去（`/eat/?from=go&date=…&time=…&occasion=friends|family|latenight`）过去。要是随便的地址还能收一个区（比如 `area=richmond`，玩什么的 7 个区见 `tools/events/src/types.ts` 的 `AREAS`），名单一打开就是活动附近的店；做好了说一声，玩什么这边加一个参数就行。
 - 全站设计来说一声（2026-12-22，Steve 要「进去之前先登录」）：玩什么的门做好了，由站长后台「进门先登录」开关，现在关着没开。开着时，没登录的人打开 /go/ 先去 changle.ca/signin，登录完回到原来那一页（`src/client/app.ts` 开头两行，`site/src/lib/door.ts`）；别人发来的活动链接（/go/e/…）和清单（/go/s/…）照样直接看。
 - 全站设计来说一声（2026-12-22 18:37 Steve 定的「先逛，收藏时再登录」）：第一次点心，没登录就弹「登录一下，就能收进票夹」（`src/client/app.ts` 的 `mayKeep`），登录回来，刚才点的那场已经在票夹里（`keepWanted`）。票夹从此跟着账号走，换手机也在（`src/wallet.ts`，`POST /go/api/saved`，表 `saved`，迁移 0017；手机这边 `src/client/saved.ts` 的 `tell`，没信号就留到下次再说）。开关在站长后台「进门先登录」（`site/src/shared/doors.ts` 的 `keep`），关掉就和以前一样。活动过了一个月自动删，删账号也删（`Internal.accountGone`）。测试：`tests/wallet.test.ts`、`tests/e2e/wallet.spec.ts`。
