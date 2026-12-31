@@ -162,6 +162,74 @@
   font-weight: 600;
 }
 
+/* On a computer: the words beside the flower, the app beside the year it ends with, and what it does three to a row (seven
+   of them: the first and the last are twice as wide) */
+@media (min-width: 900px) and (min-height: 521px) {
+  .app:has(> * .finance-intro) {
+    max-width: 1120px;
+  }
+  .finance-intro {
+    display: grid;
+    grid-template: 1fr repeat(4, auto) 1fr / repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-12);
+  }
+  .finance-flower {
+    grid-area: 1 / 2 / span 6;
+    width: 100%;
+    margin: 0;
+  }
+  .finance-intro .finance-title {
+    grid-area: 2 / 1;
+  }
+  .finance-intro .finance-lead {
+    grid-area: 3 / 1;
+  }
+  .finance-intro > .ui-button {
+    grid-area: 4 / 1;
+    width: min(100%, 20rem);
+  }
+  .finance-intro .finance-note {
+    grid-area: 5 / 1;
+  }
+  .finance-look {
+    grid-area: 7 / 1;
+    align-self: start;
+    justify-self: center;
+    width: min(100%, 24rem);
+    margin-top: var(--space-12);
+  }
+  .finance-intro section {
+    grid-column: 1 / -1;
+    gap: var(--space-4);
+    margin-top: var(--space-12);
+  }
+  .finance-intro section:first-of-type {
+    grid-area: 7 / 2;
+    align-self: center;
+    font-size: var(--text-lg);
+  }
+  .finance-intro h2:not(.finance-title) {
+    font-size: var(--text-2xl);
+    line-height: 1.15;
+  }
+  .finance-year {
+    align-self: flex-start;
+    width: 20rem;
+    margin-top: var(--space-4);
+  }
+  .finance-points {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .finance-points li {
+    padding: var(--space-4);
+  }
+  .finance-points li:first-child:nth-last-child(7),
+  .finance-points li:nth-child(7) {
+    grid-column: span 2;
+  }
+}
+
 /* 心里有数 · MoneyLens's page here (tools/Finance.tsx): the moment before the browser leaves for money.changle.ca,
    and 见山's (tools/Jian.tsx) before it leaves for jian.changle.ca */
 .finance-going,
