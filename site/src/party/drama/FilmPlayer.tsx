@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { oops } from "../../lib/oops";
 import { loadYt, tapFirst, type YtPlayer } from "../dj/tube";
 
 /**
@@ -8,13 +9,17 @@ import { loadYt, tapFirst, type YtPlayer } from "../dj/tube";
  * YouTube's player does as it's told: paused, louder, ten seconds back, over. Bilibili's takes no orders from another
  * page, so pausing one takes it away, and it comes back where it was (or ten seconds from there: moved on or back, it
  * starts again at the new place); how loud it is stays between it and the television.
+ *
+ * Everybody else counts from where the scene starts. Only here is it known how far into the upload that is (`start`).
  */
 export type FilmSay = "on" | "tap" | "over" | "bad";
 type Props = {
   id: string;
-  /** how long it runs, seconds (Bilibili's player never says when it's over) */
+  /** where in the upload the scene starts, seconds */
+  start?: number;
+  /** how long it runs from there, seconds (Bilibili's player never says when it's over) */
   secs?: number;
-  /** how far in it is now, seconds */
+  /** how far into the scene it is now, seconds */
   at: () => number;
   paused?: boolean;
   /** of 100 */
@@ -23,7 +28,7 @@ type Props = {
   hops?: number;
   /** on the big screen: no buttons on it, the phones have them */
   bare?: boolean;
-  /** 不 NG 挑战: the scene ends here, seconds (none: with the clip) */
+  /** the scene is over here, seconds: the upload goes on, or 不 NG 挑战 has settled on less of it (none: with the upload) */
   to?: number | null;
   /** how far in it is, for whoever wants to ask it */
   clock?: { current: (() => number) | null };
@@ -34,6 +39,8 @@ type Props = {
 /** How far out it can be before it says so, seconds; and never oftener than this, ms. */
 const ADRIFT = 2.5;
 const ADRIFT_MS = 4000;
+/** Further on than this since the last look, seconds: somebody has moved it on by hand, and wants to see what's there. */
+const LEAP = 3;
 
 /** Removed or private, or not allowed outside YouTube: it'll never play here. */
 const FOR_GOOD = new Set([2, 100, 101, 150, 153]);
@@ -48,7 +55,7 @@ export default function FilmPlayer(p: Props) {
   return isBili(p.id) ? <Bili key={p.id} {...p} /> : <Tube key={p.id} {...p} />;
 }
 
-function Tube({ id, at, paused = false, vol = 100, hops = 0, bare = false, to = null, clock, onAt, say }: Props) {
+function Tube({ id, start = 0, at, paused = false, vol = 100, hops = 0, bare = false, to = null, clock, onAt, say }: Props) {
   const slot = useRef<HTMLDivElement>(null);
   const player = useRef<YtPlayer | null>(null);
   const live = useRef({ say, paused, vol, at, to, onAt });
@@ -87,17 +94,21 @@ function Tube({ id, at, paused = false, vol = 100, hops = 0, bare = false, to = 
     window.addEventListener("keydown", touched);
     const secs = () => {
       try {
-        return player.current?.getCurrentTime?.() ?? 0;
+        return Math.max(0, (player.current?.getCurrentTime?.() ?? 0) - start);
       } catch {
         return 0;
       }
     };
+    let last = 0;
     if (clock) clock.current = secs;
     const watch = window.setInterval(() => {
       const x = live.current;
       if (gone || !seen || x.paused) return;
       const now = secs();
-      if (x.to && now >= x.to) return tell("over");
+      const before = last;
+      last = now;
+      // (a phone has YouTube's own bar: whoever drags it past the end can see the rest)
+      if (x.to && now >= x.to && (bare || (before < x.to && now - before < LEAP))) return tell("over");
       if (x.onAt && now > 0 && Math.abs(now - x.at()) > ADRIFT && performance.now() - told.current > ADRIFT_MS) {
         told.current = performance.now();
         x.onAt(now);
@@ -106,7 +117,7 @@ function Tube({ id, at, paused = false, vol = 100, hops = 0, bare = false, to = 
     loadYt().then(
       (YT) => {
         if (gone) return;
-        const from = Math.floor(at());
+        const from = Math.floor(start + at());
         player.current = new YT.Player(el, {
           host: "https://www.youtube-nocookie.com",
           videoId: id,
@@ -130,10 +141,12 @@ function Tube({ id, at, paused = false, vol = 100, hops = 0, bare = false, to = 
               } else if (data === ENDED) tell("over");
             },
             onError: ({ data }) => {
+              // (taken down, or not to be shown here any more: the back office hears which, to put another in dramaClips.ts)
+              if (FOR_GOOD.has(data)) oops("error", new Error(`drama: the original ${id} won't play (${data})`));
               if (FOR_GOOD.has(data) || again) return tell("bad");
               // (a hiccup in the player: once more)
               again = true;
-              timers.push(window.setTimeout(() => !gone && player.current?.loadVideoById(id), 1500));
+              timers.push(window.setTimeout(() => !gone && player.current?.loadVideoById({ videoId: id, startSeconds: Math.floor(start + live.current.at()) }), 1500));
             },
             onAutoplayBlocked: blocked,
           },
@@ -176,7 +189,7 @@ function Tube({ id, at, paused = false, vol = 100, hops = 0, bare = false, to = 
     been.current = hops;
     told.current = performance.now();
     try {
-      player.current?.seekTo?.(live.current.at(), true);
+      player.current?.seekTo?.(start + live.current.at(), true);
     } catch {
       /* not up yet: it starts from there */
     }
@@ -191,26 +204,26 @@ function Tube({ id, at, paused = false, vol = 100, hops = 0, bare = false, to = 
   return <div className="dm-film-slot" ref={slot} />;
 }
 
-function Bili({ id, secs, at, paused = false, hops = 0, to = null, clock, say }: Props) {
+function Bili({ id, start = 0, secs, at, paused = false, hops = 0, to = null, clock, say }: Props) {
   const live = useRef(say);
   live.current = say;
   const from = Math.max(0, Math.floor(at()));
   // (where it comes back to is fixed as it comes back: a new address would start it again)
-  const start = useRef(from);
+  const back = useRef(from);
   const was = useRef({ paused, hops });
   if (was.current.paused !== paused || was.current.hops !== hops) {
     was.current = { paused, hops };
-    start.current = from;
+    back.current = from;
   }
   // (it never says how far in it is: since it came up, less the second or two it takes to begin)
   const up = useRef(performance.now());
   useEffect(() => {
     up.current = performance.now();
-    if (clock) clock.current = () => start.current + Math.max(0, (performance.now() - up.current) / 1000 - 1.5);
+    if (clock) clock.current = () => back.current + Math.max(0, (performance.now() - up.current) / 1000 - 1.5);
     if (paused) return;
     const id = window.setTimeout(() => live.current("on"), 1500);
     const end = to ?? (secs ? secs + 3.5 : 0);
-    const over = end ? window.setTimeout(() => live.current("over"), Math.max(4, end - start.current + 1.5) * 1000) : 0;
+    const over = end ? window.setTimeout(() => live.current("over"), Math.max(4, end - back.current + 1.5) * 1000) : 0;
     return () => {
       window.clearTimeout(id);
       window.clearTimeout(over);
@@ -221,7 +234,7 @@ function Bili({ id, secs, at, paused = false, hops = 0, to = null, clock, say }:
   return (
     <div className="dm-film-slot">
       <iframe
-        src={`https://player.bilibili.com/player.html?isOutside=true&bvid=${id}&p=1&autoplay=1&danmaku=0&high_quality=1&t=${start.current}`}
+        src={`https://player.bilibili.com/player.html?isOutside=true&bvid=${id}&p=1&autoplay=1&danmaku=0&high_quality=1&t=${start + back.current}`}
         title="Bilibili"
         allow="autoplay; fullscreen; encrypted-media"
         allowFullScreen

@@ -48,7 +48,7 @@ export function Fireworks({ screen = false }: { screen?: boolean }) {
   const [fire, setFire] = useState<Fire | null>(null);
   // (whoever will hear it: the TV, or the phones when there is none)
   const hears = useRef(false);
-  hears.current = sound && (screen || !onTv(room));
+  hears.current = sound && (screen || !onTv(room) || !!room?.mute);
   const eve = useRef("");
   const playing = !!room?.playing;
   const game = useRef(playing);

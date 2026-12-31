@@ -126,6 +126,13 @@ with Kokoro models (Apache License 2.0) and their own stock voices: the woman wh
 (`zf_042`), and the director of 不 NG 挑战 (`ng.mp3`: `zm_065`, and `am_eric` in English). The theme and the curtain's,
 the twist's and the awards' own sounds are the site's own code.
 
+# 追着镜头跑 · In the Shot: what the phone says
+
+The lines (`site/public/sounds/shot/`, since 2026-12-30) are **AI voices**: recorded with MiniMax's speech model on
+Steve's own account, two voices from its library (`Chinese (Mandarin)_Humorous_Elder`, `English_Jovialman`), the
+site's own words. `site/scripts/shot_voices.ts` has them and asks for them, `shot_voice.py` puts them together, with
+each line read back by SenseVoice as above. The music it films to is the site's own code (`site/src/party/shot/sound.ts`).
+
 # 戏精大赏 · Drama Queens: the stories' music and sounds
 
 Since 2026-12-24, made by `site/scripts/drama_foley.py`, which has where each one starts and how it was changed.
