@@ -1914,6 +1914,28 @@ test("more rules: hidden money: a phone sees only its own team's cash and worth,
   assert.deepEqual(t.refusals, []);
 });
 
+test("a big screen that can't be heard yet: the room knows, from it and nobody else, until somebody taps it or it is opened again", () => {
+  const t = new Table();
+  const [ann] = lobby(t, 2);
+  const tv = "member-9-xxxxxxxx";
+  assert.ok(t.room.join(tv, "key-9-secret-xxxx", { role: "screen" }));
+  t.room.flush();
+  const deaf = () => t.room.view(ann.id).members.find((m) => m.id === tv)?.deaf;
+  assert.equal(deaf(), undefined);
+  t.room.handle(tv, { t: "ears", on: false });
+  assert.equal(deaf(), true);
+  assert.equal(t.room.flush().changed, true, "every phone is told");
+  t.room.handle(tv, { t: "ears", on: false });
+  t.room.handle(ann.id, { t: "ears", on: false });
+  assert.equal(t.room.flush().changed, false, "said twice, or by a phone: nothing new");
+  assert.equal(t.room.view(ann.id).members.find((m) => m.id === ann.id)?.deaf, undefined);
+  t.room.handle(tv, { t: "ears", on: true });
+  assert.equal(deaf(), undefined);
+  t.room.handle(tv, { t: "ears", on: false });
+  assert.ok(t.room.join(tv, "key-9-secret-xxxx", { role: "screen" }));
+  assert.equal(deaf(), undefined, "opened again it says so again, or it is heard");
+});
+
 test("reactions: a team's player reacts, every page in the room hears it at once, nothing is kept, one per 1.5 s", () => {
   const t = new Table();
   const ps = lobby(t, 2);
