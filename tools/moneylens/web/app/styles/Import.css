@@ -66,6 +66,7 @@
   margin: 0;
   font-weight: 600;
 }
+.import-destination > .hint { flex-basis: 100%; font-weight: 400; }
 .import-name {
   display: inline-block;
   max-width: 100%;
@@ -211,14 +212,35 @@ label.btn {
 .saved-part-amount { grid-area: amount; font-weight: 700; }
 .saved-part-amount.is-in { color: var(--success-ink); }
 
-/* each account's statements: its card's colour, its name, and when the next one is ready */
-.statement-list { display: grid; list-style: none; }
-.statement-list > li { display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding-block: var(--space-2); }
+/* each account's statements: its card's colour and its name, its last months in a row with the one that is not here
+   standing out, and what there is to say of it */
+.statement-list { display: grid; container-type: inline-size; list-style: none; }
+.statement-list > li { display: grid; gap: var(--space-2) var(--space-4); padding-block: var(--space-4); }
+.statement-list > li:first-child { padding-top: 0; }
+.statement-list > li:last-child { padding-bottom: 0; }
 .statement-list > li + li { border-top: 1px solid var(--color-line-soft); }
-.statement-card { flex: none; width: calc(var(--space-8) + var(--space-1)); height: var(--space-6); border-radius: var(--r-tiny); background: linear-gradient(135deg, color-mix(in oklab, var(--card) 80%, var(--color-paper)) 0%, var(--card) 60%); view-transition-name: none; }
-.statement-words { display: grid; flex: 1; min-width: 0; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
-.statement-words .hint { font-weight: 400; }
-.statement-list .wallet-card-due { flex: none; font-size: var(--text-xs); }
+.statement-list .hint { margin: 0; }
+.statement-name { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+.statement-name > strong { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.statement-card { flex: none; width: var(--space-6); height: var(--space-4); border-radius: var(--r-tiny); background: linear-gradient(135deg, color-mix(in oklab, var(--card) 80%, var(--color-paper)) 0%, var(--card) 60%); view-transition-name: none; }
+.statement-name > .wallet-card-due { flex: none; font-size: var(--text-xs); }
+.statement-name > small { flex: none; color: var(--color-text-2); font-size: var(--text-sm); }
+.statement-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1); max-width: 26rem; margin: 0; padding: 0; list-style: none; font-size: var(--text-xs); line-height: 1.25; text-align: center; }
+.statement-row > li { display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 48px; border: 1.5px solid transparent; border-radius: var(--r-small); animation: statement-in var(--dur-enter) var(--ease-out) both; }
+.statement-row small { font-size: var(--text-xs); line-height: 1.5; }
+.statement-row svg { width: 14px; height: 18px; color: var(--success-ink); }
+.statement-row > .is-here { background: color-mix(in oklab, var(--card) 12%, var(--color-paper)); }
+.statement-row > .is-missing { border-color: var(--gel-amber); background: color-mix(in oklab, var(--gel-amber) 28%, var(--color-paper)); font-weight: 700; }
+.statement-row > .is-next { border-color: var(--color-line); border-style: dashed; color: var(--color-text-2); }
+/* where there is room, the months stand beside the name */
+@container (min-width: 38rem) {
+  .statement-list > li { grid-template-columns: minmax(0, 1fr) 24rem; }
+  .statement-list > li > * { grid-column: 1; }
+  .statement-list > li > .statement-row { grid-column: 2; grid-row: 1 / span 2; }
+  .statement-name > strong { flex: 0 1 auto; }
+}
+@keyframes statement-in { from { opacity: 0; transform: translateY(var(--space-1)); } }
+@media (prefers-reduced-motion: reduce) { .statement-row > li { animation: none; } }
 
 /* ---------- several at once (Many.tsx): under each account its statements, and what each waits for at its end ---------- */
 .many-account { display: grid; }
@@ -226,6 +248,7 @@ label.btn {
 .many-name { display: flex; align-items: center; gap: var(--space-3); margin: 0; font-size: var(--text-md); font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
 .many-name > span:last-child { min-width: 0; }
 .many-new { display: inline-block; padding-inline: var(--space-2); border-radius: var(--r-pill); background: var(--color-raised); color: var(--color-text-2); font-size: var(--text-xs); }
+.many-follow { margin: 0; padding-bottom: var(--space-2); }
 .many-account > .import-maybe { padding-block: var(--space-2) var(--space-3); }
 .many-list { display: grid; list-style: none; }
 .many-list > li + li { border-top: 1px solid var(--color-line-soft); }

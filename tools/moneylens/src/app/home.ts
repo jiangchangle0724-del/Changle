@@ -19,6 +19,7 @@ import { inOne, rawOf } from "./onemoney";
 import { monthsOf, monthShown, standingOf, type MonthSum, type Standing } from "./month";
 import { overviewData } from "./overview";
 import { coverOf, inUse, paidOver, reachOf, stoppedAt, type Cover } from "./reach";
+import { LOOKBACK_MONTHS, SELDOM_MONTHS } from "./series";
 import { statementsDue, type StatementDue } from "./statements";
 
 export type HomeAccount = {
@@ -53,8 +54,6 @@ export type Home = {
   mixed: boolean;
 };
 
-/** How far back the lines are read: 14 months, so that a yearly bill can be found. */
-const LOOKBACK_MONTHS = 14;
 /** What lands in the next two weeks, today included. */
 export const AHEAD_DAYS = 14;
 /** What is left to spend is only said while the lines are this recent: later than that, too much has gone out unseen. */
@@ -79,7 +78,7 @@ function draw(store: Store, today: Day, most: number): Home {
   const first = `${monthOf(today)}-01`, end = addDays(addMonths(first, 1), -1);
   // (somebody back after months away sees the last months that are known, not a row of bare stems; one who went on writing down cash was not away)
   const reach = reachOf(store, today, lines), stopped = stoppedAt(reach, today), back = stopped === null || lines.some((l) => l.posted <= today && monthOf(l.posted) > monthOf(stopped)) ? null : `${monthOf(stopped)}-01`;
-  const data = overviewData(store, { from: addMonths(back ?? first, -LOOKBACK_MONTHS), to: end, asOf: today }, lines.map((txn) => ({ txn, currency: of.get(txn.account)!.currency })));
+  const data = overviewData(store, { from: addMonths(back ?? first, -LOOKBACK_MONTHS), to: end, asOf: today, back: addMonths(back ?? first, -SELDOM_MONTHS) }, lines.map((txn) => ({ txn, currency: of.get(txn.account)!.currency })));
   const counts = new Map<string, number>(), perAccount = new Map<string, number>();
   for (const l of lines) {
     perAccount.set(l.account, (perAccount.get(l.account) ?? 0) + 1);

@@ -194,8 +194,9 @@ main{position:relative}
 .hour p{font-size:var(--text-sm);font-weight:650;line-height:1.35;white-space:nowrap}.hour .where{display:flex;align-items:center;gap:5px}
 .hour .t{display:flex;align-items:baseline;gap:6px;font-size:var(--text-md);font-weight:750}
 .hour .t b{font:700 clamp(2.125rem,10vw,2.75rem)/1.1 var(--num);letter-spacing:-.045em;font-variant-numeric:tabular-nums}
-.hint{position:absolute;left:50%;bottom:51%;z-index:3;transform:translateX(-50%);transform-origin:50% 118%;padding:9px 16px;border-radius:18px;background:var(--color-paper);color:var(--night);font-size:var(--text-md);font-weight:700;line-height:1.35;white-space:nowrap;pointer-events:none;opacity:0;box-shadow:0 8px 22px rgba(14,12,34,.3)}
+.hint{position:absolute;left:50%;bottom:46%;z-index:3;transform:translateX(-50%);transform-origin:50% 118%;padding:9px 16px;border-radius:18px;background:var(--color-paper);color:var(--night);font-size:var(--text-md);font-weight:700;line-height:1.35;white-space:nowrap;pointer-events:none;opacity:0;box-shadow:0 8px 22px rgba(14,12,34,.3)}
 .hint::after{content:"";position:absolute;left:50%;top:calc(100% - 7px);width:16px;height:16px;margin-left:-8px;background:inherit;border-radius:0 0 5px 0;rotate:45deg;scale:.8 1}
+@media (max-height:655px) and (max-width:759px){.hint{left:auto;right:14px;transform:none;transform-origin:20px 118%}.hint span{display:block}.hint::after{left:24px}}
 .edge{position:absolute;top:44%;z-index:3;padding:8px 14px;border-radius:var(--r-pill);background:var(--gel-amber);color:var(--night);font-weight:700;font-size:var(--text-sm);opacity:0;pointer-events:none;white-space:nowrap}
 .edge.next{right:12px}.edge.prev{left:12px}
 

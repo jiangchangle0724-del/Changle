@@ -756,7 +756,8 @@ function hint() {
   if (scrollY > 40 || Sheet.top || deck.at !== home || stage.turning) return;
   const el = document.createElement("div");
   el.className = "hint";
-  el.textContent = t("拨一拨转盘，看看几点有什么", "Spin me to see what's on when");
+  // (on a short screen in two lines, beside the clock: style.ts)
+  for (const half of t("拨一拨转盘，|看看几点有什么", "Spin me to see |what's on when").split("|")) el.append(Object.assign(document.createElement("span"), { textContent: half }));
   stageEl.append(el);
   let touched = false;
   const done = () => {

@@ -265,8 +265,11 @@ async function askAbout(ai: NonNullable<ReadEnv["AI"]>, posts: Post[], today: st
   return readingsOf(answer);
 }
 
-/** Words after a colon that say something, not where: "Zoo Lights 2026: The Magic Returns to Greater Vancouver Zoo!" (24 December 2026). */
-const A_SENTENCE = /[!?]$|\b(returns?|comes?|coming|is|are|your|our|with)\b/i;
+/**
+ * Words after a colon that say something, not where: "Zoo Lights 2026: The Magic Returns to Greater Vancouver Zoo!"
+ * (24 December 2026), "NWSS Dance: “Descendance” & “Into the Runway”" (the names of the two shows; 31 December).
+ */
+const A_SENTENCE = /[!?]$|["“”«»]|\b(returns?|comes?|coming|is|are|your|our|with)\b/i;
 
 /** "Shipyards Christmas Market: The Shipyards": the event's name, and the place named after the last colon. */
 export function splitTitle(title: string): { name: string; place: string | null } {

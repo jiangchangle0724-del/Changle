@@ -6,12 +6,11 @@ import { homeOf } from "../../../src/app/home";
 import { lineTitle, overviewOf, type CurrencyView, type Share } from "../../../src/app/overview";
 import { listed, type LinePick } from "../../../src/app/transactions";
 import { receivedFrom, spentOn } from "../../../src/core/analytics";
-import type { Rhythm as Repeat } from "../../../src/core/recurring";
 import { nextOf } from "../../../src/app/series";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
-import { amountText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { amountText, Note, roundText, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { PeriodPick } from "./pickers";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 import { Bars, monthName, monthText, Spend } from "./charts";
@@ -27,8 +26,6 @@ import { addMonths, monthOf, type Day } from "../../../src/core/dates";
 
 /** The month before `month` (YYYY-MM). */
 const monthBefore = (month: string): string => addMonths(`${month}-01` as Day, -1).slice(0, 7);
-
-const RHYTHM: Record<Repeat, Key> = { weekly: "overviewWeekly", fortnightly: "overviewFortnightly", monthly: "overviewMonthly", quarterly: "overviewQuarterly", yearly: "overviewYearly" };
 
 /**
  * `review`: the review of a month gone by (Review.tsx), offered when the month shown is one. `spent`: a category's lines
@@ -154,8 +151,8 @@ export function Overview({ vault, at, chosen, back, report, review, spent, locke
               a next day that the account's records have gone past is due and not seen) */}
           {c.recurring.length === 0 ? <p class="hint">{t("overviewNoRecurring")}</p> : <ul class="list">{c.recurring.map((r) => {
             const words = <>
-              <span class="recurring-line"><span class="list-main"><MerchantName name={r.merchant} own={own} /></span><span class="recurring-amount">{r.varies ? t("overviewAbout", { amount: amountText(r.typical, c.currency) }) : amountText(r.typical, c.currency)}</span></span>
-              <span class="recurring-line list-sub"><span>{t(RHYTHM[r.rhythm])} · {t(r.next < r.through ? "overviewDueUnseen" : "overviewNext", { day: dayText(nextOf(r, view.asOf ?? today), today) })}</span><span class="recurring-year">{t("overviewPerYear", { amount: amountText(r.yearly, c.currency) })}</span></span>
+              <span class="recurring-line"><span class="list-main"><MerchantName name={r.merchant} own={own} /></span><span class="recurring-amount">{r.varies ? t("overviewAbout", { amount: roundText(r.typical, c.currency) }) : amountText(r.typical, c.currency)}</span></span>
+              <span class="recurring-line list-sub"><span>{t(`rhythm_${r.rhythm}`)} · {t(r.next < r.through ? "overviewDueUnseen" : "overviewNext", { day: dayText(nextOf(r, view.asOf ?? today), today) })}</span><span class="recurring-year">{t("overviewPerYear", { amount: amountText(r.yearly, c.currency) })}</span></span>
             </>;
             return <li class="list-item recurring" key={`${r.merchant}-${r.first}-${r.typical}`}>
               {spent ? <button type="button" class="share-pick income-pick recurring-pick" aria-describedby={"recurring-open-" + c.currency} onClick={() => (pin(), spent({ merchant: r.merchant, currency: c.currency }))}>

@@ -40,11 +40,10 @@ type Said = { key: Key; values?: Record<string, string | number> };
 /** At most this many of the earlier lines a rule would change are listed; the rest are counted. */
 const LISTED = 4;
 const CONFIDENCE = { sure: "sortSure", likely: "sortLikely", maybe: "sortMaybe" } as const;
-const RHYTHM = { weekly: "overviewWeekly", fortnightly: "overviewFortnightly", monthly: "overviewMonthly", quarterly: "overviewQuarterly", yearly: "overviewYearly" } as const;
 
 function explanation({ by, reason }: Guess, category: string): string {
   if (reason.kind === "hint") return t("sortGuess", { words: by, category });
-  if (reason.kind === "recurring") return t("sortByBill", { words: by, rhythm: t(RHYTHM[reason.rhythm]) });
+  if (reason.kind === "recurring") return t("sortByBill", { words: by, rhythm: t(`rhythm_${reason.rhythm}`) });
   const places = reason.places > 1;
   return t(places ? "sortByPlace" : "sortByLine", { n: places ? reason.places : reason.lines, words: by, category });
 }

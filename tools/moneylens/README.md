@@ -36,15 +36,16 @@ and tests). The decisions taken, where it stands and what is next: `docs/briefs/
 | `xlsx.ts` | An Excel workbook's first sheet as CSV text |
 | `walletfile.ts` | The files Alipay and WeChat Pay export of a person's own payments |
 | `reconcile.ts` | Opening balance plus lines equals closing balance, to the cent (ACC-2) |
-| `dedupe.ts` | Duplicates across overlapping files of one account (ACC-3) |
-| `transfers.ts` | Pairing moves between the user's own accounts and card payments (ACC-4) |
-| `how.ts` | A line's wording taken apart: how its money moved, and whom it went to or came from |
+| `dedupe.ts` | Duplicates across overlapping files of one account (ACC-3), two kinds of file that go by two days included |
+| `transfers.ts` | Pairing moves between the user's own accounts and card payments (ACC-4), by what the two lines say of each other and what the person said of two like them; the vault's side is `src/app/moves.ts` |
+| `how.ts` | A line's wording taken apart: how its money moved, and whom it went to or came from; whether that is an account of the user's own (`betweenOwn`) or a credit card (`paysACard`) |
 | `aft.ts` | What an automatic payment is for, by the national code or description it carries ("PAY/PAY", "Insurance") |
 | `trade.ts` | What kind of merchant the bank itself says a line's is ("Grocery Stores, Supermarkets"), and the category that is |
 | `packed.ts` | The merchants the app knows as it downloads them, taken apart (`scripts/pack.mjs` packs them at build time, a third of the size) |
 | `classify.ts` | Categories, rules, merchant aliases, the dictionary, the words that say what kind of place one is, and their order (CLS-1 to CLS-3) |
 | `analytics.ts` | Income, spending and totals by category, per currency |
 | `recurring.ts` | Subscriptions and regular bills found in past transactions |
+| `rhythm.ts` | What comes round and on which day: every so many days, or on a day of the month (or two), and where a weekend or a holiday moves it; bills and pay go by the same |
 | `pdftext.ts` | The text of a PDF as runs with where they sit on the page, and those runs gathered into lines (IMP-4) |
 | `pdfcells.ts` | What such a statement is read from: the cells of a line, an amount and a day as printed, a row of column names |
 | `pdfrows.ts` | A table set as a web page sets one (names over several lines, the amounts beside the middle of them) put back in rows of one line |
@@ -205,7 +206,7 @@ asking the server, tested without a page; `src/app/idle.ts` is the fifteen minut
 device out; `src/app/erase.ts` asks for immediate erasure; `src/app/importing.ts` is what
 the import screen asks of the readers, `src/app/answers.ts` what it asks of the person (the
 questions a file leaves open, the columns the person names), `src/app/saving.ts` what it says
-once a statement is saved and sent, over `src/app/ledger.ts`. Assessments 1.10 to 1.12 have the
+once a statement is saved and sent, over `src/app/incoming.ts`. Assessments 1.10 to 1.12 have the
 reasons.
 
 The readers are not in the app's script, and neither is PDF.js (UX-7). The readers run in a
@@ -264,7 +265,7 @@ change to `web/app/ui/motion.ts`, `sheet.ts` or what the styles say of a view tr
 | `web/app/ui/Consent.tsx` | Before first use: the five things agreed to, each a box of its own, the documents a tap away, "not for me" for whoever is not in BC or under 19 (CON-1 to CON-6). The texts are `legal/*.md` (drafts for counsel, English authoritative), taken in whole by the build (`web/app/legal.ts`); their hashes are `src/core/consent.ts`, checked against the files by `tests/consent.test.ts`; the record is `src/server/consent.ts`, and `vault/start` waits for it where `CONSENT` is "required" (wrangler.jsonc; assessment 1.22) |
 | `web/app/ui/Ledger.tsx` | The transactions: an account's lines, or every account's, searched; a category chosen for one, a rule made from one and taken back, a note (`src/app/transactions.ts`). Opened from a line of "where the money went" (the overview, the home, a month's review, a budget: `share`), only that category's lines of that month, under its total; a line filed elsewhere there stays in view (`listed`'s `share` and `keep`, `spentOn`). The category and the overview's month are kept with their steps of the browser's history, so a reload keeps them (`App.tsx`, `shareIn`, `monthIn`) |
 | `web/app/ui/Import.tsx` | Importing statements: the file, what it leaves open, the columns of a table two readings fit, the preview, the account, saving and sending |
-| `web/app/ui/Many.tsx` | Several statements at once (C80): the list, under their accounts; which go in with one press and which are looked at first is `src/app/batch.ts` |
+| `web/app/ui/Many.tsx` | Several statements at once (C80): the list, under their accounts; which go in with one press and which are looked at first is `src/app/batch.ts`; which files that name no account are one account's is `src/app/kin.ts` |
 | `web/app/ui/Ask.tsx`, `Answer.tsx`, `asked.ts` | Ask: a question in the person's own words, its answer as a card, and what is worth asking next. What a question says is read by `src/app/asked.ts` (with `when.ts` for times and `simplified.ts` for traditional characters), and worked out by `src/app/ask.ts` from the open ledger, on the device: no model, no request. A new way of saying something is a pattern in `asked.ts` and a line in `tests/ask-everyday.test.ts`; every question the page offers must be one it understands (the same test asks them all, in both languages) |
 | `web/app/ui/Enter.tsx` | 记一笔: a line written down by hand, in a sheet over the home, the transactions or the import page. Cash first, in any currency; what its words would file it under; what was written down before, a tap away (`src/app/entry.ts`) |
 | `web/app/ui/Money.tsx`, `rates.ts` | What of the home's month was in other currencies, how it is told in one, and the rates that is done by: asked of this server, kept on the device |
@@ -385,8 +386,9 @@ await store.flush();                                   // seal what changed and 
 
 ## A statement's way into the vault
 
-`src/app/ledger.ts` is the typed side of the store (`accounts`, `txns`, `imports`, `bookOf`) and
-the one way a statement is saved. Two steps, because the person has to see it first (IMP-6):
+`src/app/ledger.ts` is the typed side of the store (`accounts`, `txns`, `imports`, `bookOf`), and
+`src/app/incoming.ts` the one way a statement is saved; it loads with the screens that bring one in.
+Two steps, because the person has to see it first (IMP-6):
 
 ```ts
 const shown = preview(store, statement);               // changes nothing
@@ -472,8 +474,13 @@ and another's is new. So "nothing has come" is only ever said as far as the acco
   overview, the findings, Ask). Each series is judged as far as its own account is known
   (`seriesOf`), and the first charge or two at a new price belong to the series they carry on
   (`comingRound`). A new price is what it takes next from then on; one more than twice the usual,
-  or less than half of it, only once it has come twice (`costNext`). A next day that a statement not in yet may hold is never told as a day gone by
-  (`nextOf`).
+  or less than half of it, only once it has come twice. A bill that varies is told at its usual, its
+  last or what it was a year before, whichever has been the nearest so far (`costOf`). A next day
+  that a statement not in yet may hold is never told as a day gone by (`nextOf`). Lines are read
+  fourteen months back, and twenty-six for what is seldom charged (`seldomBefore` in
+  `overview.ts`): a yearly bill has to have come twice before it is due again.
+- `tests/coming-books.test.ts` makes up sixty households, paid and billed in every way it is done
+  in Canada, and asks that nearly all of what is due is told, near its day, and next to nothing else.
 - Setting one time against another is like for like: each account over the days of the later time
   that it is known for, and the same days of the earlier (`standingOf` in `src/app/month.ts`,
   `alike` in `src/app/ask.ts`). The home and Ask must give the same difference.

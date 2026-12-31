@@ -4,10 +4,15 @@
  * joins the series it carries on, and each series is judged as far as its own account is known: statements end on days
  * of their own, and a charge whose statement is not in yet has neither stopped nor failed to come.
  */
-import { addDays, addMonths, daysBetween, type Day } from "../core/dates";
-import { findRecurring, type Charge, type Recurring, type Rhythm } from "../core/recurring";
+import { addMonths, daysBetween, type Day } from "../core/dates";
+import { findRecurring, type Charge, type Recurring } from "../core/recurring";
+import { following } from "../core/rhythm";
 import { fold } from "../core/text";
 
+/** How far back the lines are read: a year before this month, and a little. */
+export const LOOKBACK_MONTHS = 14;
+/** And how far for what is seldom charged: a yearly bill has to have come twice, and is told of before it comes a third time. */
+export const SELDOM_MONTHS = 26;
 /** A charge this near its day has come on it. */
 const POSTING_DRIFT = 3;
 /** Still going while the last one is no older than a period and a half. */
@@ -17,10 +22,6 @@ const ACTIVE_PERIODS = 1.5;
 export type Known = (account: string) => Day;
 /** `through`: the day its account is known to. */
 export type Series = Recurring & { through: Day };
-
-/** The day a rhythm comes round to after this one. */
-export const following = (day: Day, rhythm: Rhythm): Day => (rhythm === "weekly" || rhythm === "fortnightly" ? addDays(day, rhythm === "weekly" ? 7 : 14)
-  : addMonths(day, rhythm === "monthly" ? 1 : rhythm === "quarterly" ? 3 : 12));
 
 /** Charges at a new price that a series can be short of: with a third, they are a price group of their own. */
 const REPRICED = 2;
@@ -48,7 +49,7 @@ export function comingRound(charges: readonly Charge[], through: Day): Recurring
       r.ids.push(c.id);
       r.count++;
       r.last = c.posted;
-      r.next = following(c.posted, r.rhythm);
+      r.next = following(c.posted, r);
       r.active = daysBetween(r.last, through) <= ACTIVE_PERIODS * daysBetween(r.last, r.next);
     }
   }
@@ -86,35 +87,67 @@ export function eachKnown<L extends Charge & { account: string }, T>(lines: read
 }
 
 /**
- * What still comes round among some charges, the most expensive over a year first. One whose price has changed is told
- * at its newest, not at its usual one (`costNext`).
+ * What still comes round among some charges, the most expensive over a year first, each told at what it is expected to
+ * take next (`costOf`), and a year of one that varies at what it took over the last one.
  */
 export function seriesOf(charges: readonly (Charge & { account: string })[], known: Known): Series[] {
-  const sizes = new Map(charges.map((c) => [c.id, -c.amount]));
+  const byId = new Map(charges.map((c) => [c.id, c]));
   return eachKnown(charges, known, comingRound).filter(([r]) => r.active).map(([r, through]): Series => {
-    const next = costNext(r, r.ids.map((id) => sizes.get(id)!));
-    return { ...r, through, ...(next === r.typical ? {} : { typical: next, yearly: (r.yearly / r.typical) * next }) };
+    const lines = r.ids.map((id) => byId.get(id)!), next = costOf(r, lines)(r.next).amount;
+    return { ...r, through, typical: next, yearly: yearOf(r, lines, next) };
   }).sort((a, b) => b.yearly - a.yearly || (a.merchant < b.merchant ? -1 : a.merchant > b.merchant ? 1 : 0) || (a.first < b.first ? -1 : 1));
+}
+
+/** A year of a series: at its next charge, or for one that varies what the last year of them came to, once there is a year of them. */
+export function yearOf(r: Recurring, lines: readonly Charge[], next: number): number {
+  const times = Math.round(r.yearly / r.typical);
+  if (!r.varies) return times * next;
+  return lines.length < times ? r.yearly : lines.slice(-times).reduce((sum, c) => sum - c.amount, 0);
 }
 
 /** A charge this many times the usual, or this small a part of it, is taken for a new price only once it has come twice. */
 const ONE_OFF = 2;
+const middle = (xs: readonly number[]): number => [...xs].sort((a, b) => a - b)[Math.floor((xs.length - 1) / 2)]!;
 
 /**
- * What a series is expected to take next, by its charges, oldest first (as amounts above zero): a bill that varies, its
- * usual; a fixed price that has changed, its newest, unless that is so far from the usual that it may be a one-off.
+ * What a series is expected to take on a day to come, by its charges, oldest first. A fixed price: its newest, unless
+ * that is so far from the usual that it may be a one-off. A bill that varies: its usual, its last or what it was a year
+ * before (`like`: that charge's day), whichever would have been the nearest so far: heating is dear every winter, a phone
+ * plan is about the same all year.
  */
-export function costNext(r: Recurring, sizes: readonly number[]): number {
-  const newest = sizes.at(-1), before = sizes.at(-2);
-  if (r.varies || newest === undefined) return r.typical;
-  const far = newest > r.typical * ONE_OFF || newest * ONE_OFF < r.typical;
-  const twice = before !== undefined && Math.abs(newest - before) * 20 <= newest;
-  return far && !twice ? r.typical : newest;
+export function costOf(r: Recurring, lines: readonly Charge[]): (on: Day) => { amount: number; like?: Day } {
+  const sizes = lines.map((c) => -c.amount), newest = sizes.at(-1), before = sizes.at(-2);
+  if (newest === undefined) return () => ({ amount: r.typical });
+  if (!r.varies) {
+    const far = newest > r.typical * ONE_OFF || newest * ONE_OFF < r.typical, twice = before !== undefined && Math.abs(newest - before) * 20 <= newest;
+    return () => ({ amount: far && !twice ? r.typical : newest });
+  }
+  // (a year before, give or take half the time between two of them)
+  const slack = daysBetween(r.last, r.next) / 2;
+  const yearBefore = (on: Day, n: number): number => {
+    const then = addMonths(on, -12), near = lines.slice(0, n).map((c, i) => [Math.abs(daysBetween(then, c.posted)), i] as const).sort((a, b) => a[0] - b[0])[0];
+    return near && near[0] < slack ? near[1] : -1;
+  };
+  const ways = [(_: Day, n: number) => middle(sizes.slice(0, n)), (_: Day, n: number) => sizes[n - 1]!, (on: Day, n: number) => sizes[yearBefore(on, n)]];
+  // (of two, a year apart: the last)
+  let best = sizes.length > 2 ? 0 : 1, least = Infinity;
+  ways.forEach((way, k) => {
+    let missed = 0, tried = 0;
+    for (let n = 2; n < sizes.length; n++) {
+      const said = way(lines[n]!.posted, n);
+      if (said !== undefined) { missed += Math.abs(said - sizes[n]!) / sizes[n]!; tried++; }
+    }
+    if (tried && missed / tried < least) [best, least] = [k, missed / tried];
+  });
+  return (on) => {
+    const n = sizes.length, year = best === 2 ? yearBefore(on, n) : -1;
+    return year >= 0 ? { amount: sizes[year]!, like: lines[year]!.posted } : { amount: ways[best === 2 ? 1 : best]!(on, n)! };
+  };
 }
 
 /** The next day it is expected, seen from `today`. One that a statement not in yet may hold is not said to be due on a day gone by. */
 export function nextOf(r: Series, today: Day): Day {
   let day = r.next;
-  if (day > r.through) while (day < today) day = following(day, r.rhythm);
+  if (day > r.through) while (day < today) day = following(day, r);
   return day;
 }

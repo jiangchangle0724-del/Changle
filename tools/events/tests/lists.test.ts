@@ -233,6 +233,9 @@ describe("the sites read by a recipe", () => {
     expect(asked("rio-theatre")).toBe("https://riotheatre.ca/wp-json/barker/v1/listings?start_date=2026-12-23&end_date=2027-01-06");
     // New Westminster's calendar is a month a page: December's, then January's first midnight in Vancouver
     expect(asked("new-westminster", 1)).toBe(`https://www.newwestcity.ca/calendar-of-events?calendar_timestamp=${Date.UTC(2027, 0, 1, 7) / 1000}`);
+    // the Fraser Valley library keeps each page of its list for hours: the run's day has them made in one go, with no gap
+    // between two of them
+    expect(asked("fraser-valley-library", 7)).toBe("https://www.fvrl.bc.ca/events?page=7&day=2026-12-23");
   });
 });
 

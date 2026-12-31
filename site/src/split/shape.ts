@@ -196,10 +196,14 @@ export const asReminded = (x: unknown): true | null => (isRecord(x) && x.sent ==
 /** What came of a reminder to one of several (tools/split/src/room/protocol.ts, ReminderCame). */
 const REMINDER_CAME = ["sent", "again", "limit", "today", "settled", "to", "mail"] as const;
 export type ReminderCame = (typeof REMINDER_CAME)[number];
-/** 提醒所有还没转的人: what came of each, by person (RemindedAll there); null when what came isn't that. */
-export function asRemindedAll(x: unknown): Record<string, ReminderCame> | null {
+/** With no mails left ("today"): when the site has more, by this phone's own clock (the server says in how long). */
+export const moreOf = (x: Record<string, unknown>, now = Date.now()): { more?: number } => (isSeq(x.in) ? { more: now + x.in } : {});
+/** 提醒所有还没转的人: what came of each, by person, and when the site has more mails if it had none left (RemindedAll there); null when what came isn't that. */
+export type RemindedAll = { came: Record<string, ReminderCame>; more?: number };
+export function asRemindedAll(x: unknown, now = Date.now()): RemindedAll | null {
   if (!isRecord(x) || !isRecord(x.reminded)) return null;
-  return Object.fromEntries(Object.entries(x.reminded).flatMap(([who, came]) => (REMINDER_CAME.some((c) => c === came) ? [[who, came as ReminderCame]] : [])));
+  const came = Object.entries(x.reminded).flatMap(([who, is]): [string, ReminderCame][] => (REMINDER_CAME.some((c) => c === is) ? [[who, is as ReminderCame]] : []));
+  return { came: Object.fromEntries(came), ...moreOf(x, now) };
 }
 
 /** 朋友自己留的邮箱 (OwnMail there): whom it would be left with, whose are wanted, whose are left; null when what came isn't that. */
