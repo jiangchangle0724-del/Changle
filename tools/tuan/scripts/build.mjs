@@ -382,3 +382,5 @@ if (watch) {
   const version = createHash("sha256").update(worker).update(JSON.stringify(shell)).digest("hex").slice(0, 10);
   await writeFile(`${out}/sw.js`, worker.replace("__VERSION__", version).replace("__SHELL__", JSON.stringify(shell)));
 }
+// (the pages as an iPhone 7 has them, to try and to test)
+if (process.env.OLDER_PHONE) (await import("./older-phone.mjs")).makeOlder(out);

@@ -107,7 +107,7 @@ Its own Cloudflare Worker (`tuan`) with its own D1 database (`changle-tuan`), li
 | `src/server/gate.ts` | The daily allowances. |
 | `src/server/schema.ts` | Applies `migrations/` (numbered files, each once, in order) when the Worker starts. Nothing to run by hand. |
 | `src/client/` | The pages, in Preact: `main.tsx` (which page an address is; a buyer's pages), `my.tsx` (the merchant's pages, a script of their own), `ui/Offer.tsx` (a group buy and checkout), `ui/Order.tsx`, `ui/Home.tsx` (the goods), `ui/AllGoods.tsx` (全部商品), `ui/Quick.tsx` (a tile with its +), `ui/choose.tsx` and `ui/ChooseSheet.tsx` (在原地选: its option or how much, asked over the list), `ui/NextCart.tsx` (the next shop's order, after one), `ui/Shops.tsx` (商家), `ui/Cards.tsx` (what those two share: the search, the kinds, a shop's small card), `ui/Shop.tsx` (a shop's own page), `ui/My.tsx` (a merchant's home, and what a merchant's page says when it can't show its content), `ui/MyOffer.tsx` (a group buy's orders and sheets), `ui/sheets.ts` (the sheets as text to copy), `ui/Editor.tsx` (starting a group buy and changing one), `ui/photos.ts` (a picture made ready on the phone), `ui/ShopEdit.tsx` (what a shop says, for its merchant), `ui/Apply.tsx` (the way in, asking for a shop a step at a time, and where the asking stands), `ui/Review.tsx` (the owner answering), `ui/Owner.tsx` (the owner's panel), `ui/common.tsx` (the bar, sheets, the stepper, the copy button), `api.ts` (talking to the server, and what this phone remembers), `i18n.ts` and `i18n-my.ts` (every line, in Chinese and English), `styles.css`, and the site's `tokens.css` and fonts. |
-| `scripts/build.mjs` | Builds the pages into `dist/client/tuan` (esbuild). wrangler runs it before `wrangler dev` and `wrangler deploy`. |
+| `scripts/build.mjs` | Builds the pages into `dist/client/tuan` (esbuild). wrangler runs it before `wrangler dev` and `wrangler deploy`. On the way the colours that never change are mixed (`mix.mjs`) and the patterns an older iPhone can't read are made another way (`older.mjs`): 旧一点的手机, below. |
 | `tests/` | The rules (`engine.test.ts`), the Worker with a local database, pages included (`api.test.ts`), the design rules (`design.test.mjs`), and phones in browsers (`e2e/flow.spec.ts` for a buyer, `e2e/merchant.spec.ts` for a merchant and the owner, `e2e/editor.spec.ts` for starting and changing a group buy, `e2e/a11y.spec.ts` for every main screen read by axe as the site's are, nothing serious or critical allowed, `e2e/help.ts` for what they share). `rooms/` is a stand-in for the rooms server, with the made-up accounts in `accounts.ts`. |
 
 ### The pages
@@ -1311,6 +1311,28 @@ hold: at 140% nothing is cut off, no word lies over another and no page is wider
 (`tests/e2e/big-text.spec.ts`, which puts the percentage where WeChat does). So a box that holds words has no height or
 width of its own that counts on their size: `min-width`, `min-height` and wrapping, and `white-space: nowrap` only where it may end in "…".
 
+## 旧一点的手机
+
+An iPhone 7 stays at iOS 15.8, and an Android's WeChat at the browser it came with. Nobody there sees an error, only a shop that looks
+broken or a page that says it can't connect, and nobody tells us. Since T219 (2026-12-31) the pages are whole from iOS 15 and
+Chrome 86 on. Three things stood in the way, and the build takes care of the first two, so write them as you like:
+
+- **A pattern that looks behind itself**, `(?<=…)` or `(?<!…)`, came with iOS 16.4. One of them stops the whole script it's in there: 贴清单,
+  贴名单, 收款对账 and the 开店 page's 先试试 never opened. What reads pasted text has over a hundred. `scripts/older.mjs` has each made by
+  `src/engine/older.ts`: `new RegExp` where the phone can; where it can't, the text is marked at every place that has the thing behind it, and
+  the pattern, made over to step across the marks, asks for a mark ahead. The phone still does all the finding, so it finds the same, three times
+  slower. `tests/older.test.mjs` asks both ways about every list the readers' tests have, pattern by pattern, and looks through the built scripts for
+  any that was missed. (Two things can't be marked, and fail there: `\1`, and looking ahead from behind.)
+- **A colour mixed on the page**, `color-mix()`, came with iOS 16.2 and Chrome 111; a browser without it drops whatever uses one, and two colours
+  in three are mixed from ink and paper. `scripts/mix.mjs` works out those that never change (212 of 304); one of a colour known only on the
+  page, a shop's own or a kind's, keeps its mix, with the nearest plain colour behind it in `@supports not`.
+- **Newer names**: a canvas's `roundRect` (iOS 16: every poster and picture, `rounded` in `ui/brush.ts` draws it by hand there), `AbortSignal.timeout`,
+  `.at()` and `Object.hasOwn` (`src/client/since.ts`, first in both apps). The same test has a list of them, and finds one that's used without asking.
+
+What such a phone goes without: a page turning into the next, notifications, and reading an Excel, Word or PDF file (it says so, and to copy the
+rows instead). `tests/e2e/older.spec.ts` buys, pastes and draws as an iPhone 7 each time; `OLDER_PHONE=1 npm run dev` shows
+the pages that way, `OLDER_PHONE=1 npx playwright test` runs everything so (`scripts/older-phone.mjs`).
+
 ## 买家页在电脑上
 
 Every buyer's page was a phone's, 560 px down the middle of a white screen. From 900 px (T99, the last section of
@@ -2124,7 +2146,9 @@ second thing an empty editor offers, after 加商品, a new group buy's and a sh
   `接龙时间：周一至周五晚8点` closes on Friday. A date that's over is over; a weekday is the next one. A line that says two or three things is cut where
   they part (`clauses`), at a space in Chinese, never between a day and its hour: what stands between two words goes to the nearer one,
   or to the one that still wants it. Each sum goes to the areas it's said of (`costsIn`, `feesIn`): `$8 to North Van, $12 to Richmond`, `运费：$5（列治文）、$8（本拿比）`,
-  `列治文免费送货`; what's under the free amount, a deposit, a rush fee is none of them, and `市区$5，郊区$10` is no one fee.
+  `列治文免费送货`; what's under the free amount, a deposit, a rush fee is none of them, and `市区$5，郊区$10` is no one fee. Both
+  readers agree on whose a line is: one that says when, where or for how much, right under a good, isn't said of it (`saysTerms`), and
+  `可送列治文，每单$6` or `$4.99 flat rate delivery` is no good (the same test puts goods and a notice in one list).
 - **Looked over, then put in**: each good is a row with its name, price and how it's sold to put right, and a place for
   its photo. Photos picked together go one to each good from the top; a tap on two of them changes them round. One the
   shop has already (the same name and option) changes its price and nothing else, or is left as it is at the same price,
