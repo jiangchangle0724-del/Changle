@@ -108,10 +108,10 @@ export function oldSheetText(bytes: Uint8Array): SheetRead {
     return { ok: false, why: "no-sheet" };
   }
 }
-const csvOf = (rows: readonly (readonly string[] | undefined)[]): string => `${Array.from(rows, (row) => (row ?? []).map((cell) => quoted(cell.trim())).join(",")).join("\n")}\n`;
+export const csvOf = (rows: readonly (readonly string[] | undefined)[]): string => `${Array.from(rows, (row) => (row ?? []).map((cell) => quoted(cell.trim())).join(",")).join("\n")}\n`;
 
 /** A row that has a day and an amount: a page to sign in on has tables too, and none of these. */
-const isPaid = (row: readonly string[]): boolean => row.some((cell) => /\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}|\b[a-z]{3,9}\.? ?\d{1,2}\b|\b\d{1,2}[ -]?[a-z]{3}/i.test(cell)) && row.some((cell) => /^[-+$(\s]*\d[\d,\s]*(?:[.,]\d+)?\)?(?: ?(?:CR|DR|CAD|USD))?$/i.test(cell));
+export const isPaid = (row: readonly string[]): boolean => row.some((cell) => /\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}|\b[a-z]{3,9}\.? ?\d{1,2}\b|\b\d{1,2}[ -]?[a-z]{3}/i.test(cell)) && row.some((cell) => /^[-+$(\s]*\d[\d,\s]*(?:[.,]\d+)?\)?(?: ?(?:CR|DR|CAD|USD))?$/i.test(cell));
 /**
  * The rows of a web page's tables, or of a workbook in Excel 2003's XML, as CSV text: both are given out under the name
  * ".xls". Null where the text is neither, or has no row with a day and an amount.
