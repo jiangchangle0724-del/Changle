@@ -268,8 +268,6 @@ const HOW: Record<string, readonly [string, string]> = {
   "running-man": ["一只脚往前踩，另一只同时往后滑，再抬膝盖，左右轮流", "One foot steps forward as the other slides back, then the knee comes up; keep swapping"],
   "t-step": ["一只脚转着往旁边挪，另一只脚点一下、收一下，四拍换边", "One foot swivels you sideways while the other taps and lifts; swap after four"],
   // Dynamite, Gentleman, Levitating, Waka Waka, Uptown Funk, CAN'T STOP THE FEELING!
-  "dyn-fire": ["踏步时左右手轮流打开，再往右、往左大弓步，手往上划出去", "Step with one arm opening, then the other; then a big lunge right and left, the arm sweeping up"],
-  "dyn-head": ["双手抱头摇两下，往下打两拳，双手放耳边，再打开、踢一脚", "Hands behind your head, two punches down, hands by your ears, then open wide and kick"],
   "gm-arrogant": ["一只手抱胸，一只手摸下巴，胯左右甩，表情要拽", "One arm folded, a hand at your chin, hips swinging, looking down your nose"],
   "gm-snap": ["双手举在头两边打响指，胯左右甩", "Hands up beside your head, snapping, hips swinging"],
   "gm-turn": ["双手叉腰转到背面甩胯，再转回来甩", "Hands on hips, turn your back and swing, then turn round and swing again"],

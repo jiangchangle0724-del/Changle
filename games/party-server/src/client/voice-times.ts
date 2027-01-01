@@ -378,8 +378,7 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "hc-bounce": [1.325, 5.014],
    "hc-hero": [1.535, 6.48],
    "disco-fever": [1.451, 6.51],
-   "dyn-fire": [2.096, 7.104],
-   "dyn-head": [1.932, 7.4],
+   "dyn-fire": [0.925, 7.282],
    "raise-roof": [1.0, 5.67],
    "hip-bump": [0.891, 5.158],
    "walk-swing": [1.381, 5.743],
@@ -438,7 +437,12 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "uf-walk": [1.123, 7.057],
    "uf-hot": [1.053, 6.468],
    "uf-whip": [1.316, 6.56],
-   "uf-halle": [1.209, 7.328]
+   "uf-halle": [1.209, 7.328],
+   "dyn-stars": [1.545, 7.054],
+   "dyn-funk": [1.077, 7.746],
+   "dyn-light": [0.852, 7.519],
+   "dyn-nana": [1.473, 7.063],
+   "dyn-disco": [1.565, 7.479]
   }
  },
  "en-f": {
@@ -819,8 +823,7 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "hc-bounce": [0.881, 5.145],
    "hc-hero": [0.936, 6.286],
    "disco-fever": [0.992, 6.522],
-   "dyn-fire": [0.853, 6.958],
-   "dyn-head": [1.769, 7.178],
+   "dyn-fire": [0.933, 7.343],
    "raise-roof": [1.04, 5.687],
    "hip-bump": [0.823, 5.53],
    "walk-swing": [1.237, 4.577],
@@ -879,7 +882,12 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "uf-walk": [0.708, 6.466],
    "uf-hot": [0.781, 5.52],
    "uf-whip": [0.998, 6.525],
-   "uf-halle": [0.795, 6.763]
+   "uf-halle": [0.795, 6.763],
+   "dyn-stars": [0.937, 7.158],
+   "dyn-funk": [0.943, 7.029],
+   "dyn-light": [1.033, 7.357],
+   "dyn-nana": [1.137, 7.408],
+   "dyn-disco": [1.061, 7.348]
   }
  }
 };

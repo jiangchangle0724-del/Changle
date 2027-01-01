@@ -116,8 +116,6 @@ export const SONG_MOVES: readonly Move[] = [
   m("walk-kick", "走三步踢一脚", "Walk, walk, walk, kick", "arms+steps", 115),
   m("shopping-cart", "推购物车", "Shopping cart", "arms+steps", 113),
   // Dynamite
-  m("dyn-fire", "点燃：开胸大弓步", "Light it up", "full", 114),
-  m("dyn-head", "抱头摇、踢一脚", "Hands behind the head, and kick", "full", 114),
   // Gentleman
   m("gm-arrogant", "傲慢舞", "The arrogant dance", "full", 120),
   m("gm-snap", "举手打响指", "Hands up, snap", "full", 120),

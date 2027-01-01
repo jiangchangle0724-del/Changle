@@ -106,34 +106,8 @@ H["gm-turn"] = made(8, [
 const CHEST: Part = P(both(0.085, -0.10, 0.245), palms(-0.6, 0, -0.7), elbows(0.9, -0.6, -0.2));
 const FIRE: Part = P(hand(1, [0.45, 0.30, 0.16], [-0.1, 0.1, 1], [0.8, -0.5, -0.3]), hand(-1, [0.40, -0.34, 0.0], [-0.4, -0.2, 0.8], [0.5, -0.3, -1]), { cRoll: -0.10, cYaw: 0.10, hYaw: 0.18, hPitch: -0.08 });
 /** four steps on the spot, the chest opening to one arm and the other; then a long lunge each way, that arm sweeping up past the brow */
-H["dyn-fire"] = made(8, [R(0, "step", 0.12), L(1, "step", -0.12), R(2, "step", 0.12), L(3, "step", -0.12), R(4, "step", 0.32, 0.02, 0.40), L(6, "step", -0.24, 0.02, -0.40)], [
-  [0, CHEST, "snap"],
-  [1, P(CHEST, hand(1, [0.52, 0.02, 0.14], [0, 0.4, 0.9], [0.5, -0.9, -0.3]), { cYaw: 0.10, hYaw: 0.16 }), "snap"],
-  [2, CHEST, "snap"],
-  [3, P(CHEST, hand(-1, [0.52, 0.02, 0.14], [0, 0.4, 0.9], [0.5, -0.9, -0.3]), { cYaw: -0.10, hYaw: -0.16 }), "snap"],
-  [3.5, P(CHEST, hand(1, [0.02, 0.10, 0.27], [-0.2, 0, -1], [0.9, -0.3, 0])), "smooth"],
-  [4, FIRE, "hit"],
-  [5.3, FIRE, "smooth"],
-  [5.6, P(CHEST, hand(-1, [0.02, 0.10, 0.27], [-0.2, 0, -1], [0.9, -0.3, 0])), "smooth"],
-  [6, swap(FIRE), "hit"],
-  [7.3, swap(FIRE), "smooth"],
-], { bounce: 0.030, hip: 0.8, sink: 0.02 }, (p, o) => {
-  const q = mod(p);
-  // down into the lunges
-  o.py -= 0.055 * (Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, (q - 3.6) / 2)))) + Math.max(0, Math.sin(Math.PI * Math.min(1, Math.max(0, (q - 5.6) / 2)))));
-});
 
 /** both hands behind the head, rocking; two punches down; hands by the ears; open wide, and a kick */
-H["dyn-head"] = made(8, [R(0, "step", 0.27, 0, 0.3), L(1, "lean", -0.24, 0, -0.3), R(2, "lean", 0.27, 0, 0.3), L(3, "lean", -0.24, 0, -0.3), R(4, "step", 0.14), L(5, "step", -0.13), R(6, "touch", 0.17, 0.02), R(7, "kick", 0.09, 0.58, 0.08, 0.40)], [
-  [0, P(BEHIND(1), BEHIND(-1), { cRoll: -0.10, cPitch: -0.04 }), "snap"],
-  [1, P(BEHIND(1), BEHIND(-1), { cRoll: 0.10, cPitch: -0.04 }), "smooth"],
-  [2, P(hand(1, [0.0, -0.17, 0.36], [-0.2, -1, 0.1], [0.9, -0.4, -0.1]), hand(-1, [0.20, -0.08, 0.16], [-0.9, 0, 0.2], [0.6, -0.8, -0.6]), { cPitch: 0.10, cYaw: -0.14 }), "hit"],
-  [3, P(hand(-1, [0.0, -0.17, 0.36], [-0.2, -1, 0.1], [0.9, -0.4, -0.1]), hand(1, [0.20, -0.08, 0.16], [-0.9, 0, 0.2], [0.6, -0.8, -0.6]), { cPitch: 0.10, cYaw: 0.14 }), "hit"],
-  [4, P(both(0.29, 0.17, 0.12), palms(-0.3, 0, 1), elbows(1, -0.5, -0.1), { hRoll: 0.06 }), "snap"],
-  [5, P(both(0.29, 0.21, 0.12), palms(-0.3, 0, 1), elbows(1, -0.5, -0.1), { hRoll: -0.06 }), "snap"],
-  [6, P(both(0.56, 0.06, 0.08), palms(0, 0.2, 1), elbows(0.4, -0.9, -0.4), { cPitch: -0.05 }), "snap"],
-  [7, P(both(0.40, 0.44, 0.08), palms(-0.1, 0.1, 1), elbows(1, -0.1, -0.2), { cPitch: -0.12, hPitch: -0.05 }), "hit"],
-], { bounce: 0.028, hip: 1.0, sink: 0.03 });
 
 // ================================ Levitating
 

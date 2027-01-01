@@ -42,7 +42,7 @@ const spot = (o: Pose, x: number, z: number): [number, number] => {
 
 describe("the real steps", () => {
   it("start with the right foot free, and give it back free after 8 counts", () => {
-    assert.ok(WALKED.length >= 55, `${WALKED.length} of them`);
+    assert.ok(WALKED.length >= 50, `${WALKED.length} of them`);
     for (const [id, a] of WALKED) {
       assert.equal(8 % a.len, 0, `${id}: whole times into 8`);
       const F = a.feet!;

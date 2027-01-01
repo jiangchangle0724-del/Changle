@@ -818,32 +818,6 @@ export const REAL_STEPS: Readonly<Record<string, Steps>> = {
   ),
 
   // ================================ Dynamite
-  "dyn-fire": real(
-    "in open in open big hold big hold",
-    ["双脚并拢，双手放在胸前", "Feet together, hands at your chest"],
-    [
-      [1, 1, ["右脚踩", "step right"], ["双手在胸前", "hands at your chest"]],
-      [2, 2, ["左脚踩", "step left"], ["右手往右打开", "right arm opens out"]],
-      [3, 3, ["右脚踩", "right"], ["收回胸前", "back in"]],
-      [4, 4, ["左脚踩", "left"], ["左手往左打开", "left arm opens"]],
-      [5, 6, ["右脚往右跨一大步，蹲低", "a big lunge to the right"], ["右手从额头前面往右上方划出去", "right arm sweeps past your forehead, up to the right"]],
-      [7, 8, ["重心换到左边，蹲低", "lunge to the left"], ["左手往左上方划出去", "left arm sweeps up to the left"]],
-    ],
-    ["前四拍小，后四拍大，一下子炸开", "Small for four, then huge for four"],
-    ["跨大步的时候膝盖对着脚尖", "In the lunge, keep your knee over your toes"],
-  ),
-  "dyn-head": real(
-    "right left punch punch high high open kick",
-    ["双脚站宽，双手放在脑后", "Feet wide, hands behind your head"],
-    [
-      [1, 2, ["重心右、左摇", "rock right, left"], ["双手放在脑后，手肘打开", "hands behind your head, elbows wide"]],
-      [3, 4, ["继续右、左", "right, left"], ["右拳往下打，左拳往下打", "punch down with your right, then your left"]],
-      [5, 6, ["原地两步", "two steps on the spot"], ["双手张开放在耳朵两边", "open hands beside your ears"]],
-      [7, 7, ["右脚收过来，点一下", "right foot in, tap"], ["双手往两边大大打开", "arms wide open"]],
-      [8, 8, ["右脚往前踢", "kick your right foot"], ["双手举高", "arms up"]],
-    ],
-    ["最后那一踢，身体往后靠一点更帅", "Lean back a little on the kick"],
-  ),
 
   // ================================ Gentleman
   "gm-arrogant": real(

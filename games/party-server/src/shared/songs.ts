@@ -166,12 +166,10 @@ const GJ_VERSE: Step[] = [["gj-step", 16], ["gj-butterfly", 16], ["gj-peek", 8],
 /** its chorus, a move a line: 歌えや歌え, アナタの声を, 踊れや踊れ, 今宵共に あゝ狂い咲き */
 const GJ_CHORUS: Step[] = [["gj-sing", 8], ["gj-voice", 8], ["gj-dance", 8], ["gj-bloom", 8]];
 
-// Six more as their own videos dance them (looked at beat by beat, 2026-12-22): what makes each song itself
-// (client/coach/hits.ts), and between them the steps a party and a class really dance (client/coach/basics.ts).
-/** Dynamite's chorus: 32 beats, its four lines */
-const DYN_CHORUS: Step[] = [["dyn-fire", 16], ["disco-fever", 8], ["dyn-head", 8]];
-/** the part after it, and its last line again */
-const DYN_NANA: Step[] = [["raise-roof", 16], ["disco-fever", 8], ["dyn-head", 8]];
+/** Dynamite: what goes before its chorus ("This is getting heavy…"), the chorus, and "dyna-na-na-na" */
+const DYN_BUILD: Step[] = [["dyn-heavy", 8], ["dyn-honey", 8], ["dyn-disco", 8], ["dyn-glow", 8]];
+const DYN_CHORUS: Step[] = [["dyn-stars", 8], ["dyn-fire", 8], ["dyn-funk", 8], ["dyn-light", 8]];
+const DYN_NANA: Step[] = [["dyn-nana", 8], ["dyn-nana-l", 8], ["dyn-life", 8], ["dyn-arm", 8]];
 
 /** Gentleman's verse, and its hook: the arrogant dance, a turn to show your back, the hands up snapping */
 const GM_VERSE: Step[] = [["walk-swing", 8], ["hip-bump", 8], ["walk-swing", 8], ["hip-bump", 8], ["side-step-touch", 16], ["hip-bump", 16]];
@@ -590,28 +588,38 @@ export const SONGS: readonly Song[] = [
     firstBeatMs: 25303,
     beats: 368,
     anthem: true,
+    // (the dance: BTS's own, from their practice room; coach/dances/dynamite.ts)
+    teach: ["dyn-stars", "dyn-fire", "dyn-funk", "dyn-light", "dyn-nana", "dyn-disco"],
     dance: [
-      ["side-step-touch", 16],
-      ["disco-fever", 8],
-      ["arm-roll", 8],
+      // "'Cause I, I, I'm in the stars tonight…"
+      ["dyn-sky", 8],
+      ["dyn-snap", 8],
+      // verse one acts out its words
+      ["dyn-shoes", 8],
+      ["dyn-kick", 8],
+      ["dyn-jump", 8],
+      ["dyn-phone", 8],
+      ...DYN_BUILD,
       ...DYN_CHORUS,
-      ["side-step-touch", 16],
-      ["raise-roof", 16],
-      ["side-step-touch", 16],
-      ["disco-fever", 8],
-      ["arm-roll", 8],
+      // "Bring a friend, join the crowd…"
+      ["dyn-crowd", 8],
+      ["dyn-wall", 8],
+      ["dyn-dawn", 8],
+      ["dyn-ball", 8],
+      ...DYN_BUILD,
       ...DYN_CHORUS,
       ...DYN_NANA,
-      ["raise-roof", 8],
-      ["arm-roll", 8],
-      ["raise-roof", 8],
-      ["dyn-head", 8],
-      ...DYN_CHORUS,
+      ["dyn-nana", 8],
+      ["dyn-nana-l", 8],
+      ["dyn-life", 8],
+      // the quiet part: everybody stands close
+      ["dyn-friends", 16],
+      ["dyn-snap", 8],
+      // the first line again, and it all comes back a step higher
+      ["dyn-sky", 8],
+      ["dyn-heavy", 8],
       ...DYN_CHORUS,
       ...DYN_NANA,
-      ...DYN_CHORUS,
-      ["raise-roof", 8],
-      ["dyn-head", 8],
     ],
     difficulty: "easy",
   },
