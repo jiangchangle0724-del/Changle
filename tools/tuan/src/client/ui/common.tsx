@@ -673,8 +673,15 @@ export function afterSheets(then: () => void) {
   const late = setTimeout(go, 600);
   addEventListener("popstate", came);
 }
-/** A sheet comes: it takes a step left behind, or adds its own (now, or once a step back has happened). */
-function opened(open: Open) {
+/**
+ * Where the top of a sheet was that the page has just put away, till this drawing of the page is done: one drawn with it is
+ * its next step, or what it was waiting for, and comes in its place instead of up from the foot of the screen again (T222).
+ */
+let lately: number | null = null;
+/** A sheet comes: it takes a step left behind, or adds its own (now, or once a step back has happened). What it says: where the one before it stood, if it takes its place. */
+function opened(open: Open): number | null {
+  const before = lately;
+  lately = null;
   sheets.push(open);
   document.documentElement.classList.add("has-sheet");
   if (!listening) {
@@ -684,6 +691,7 @@ function opened(open: Open) {
   if (spare > 0) spare -= 1;
   else if (stepsBack > 0) open.owed = true;
   else step();
+  return before;
 }
 /** A sheet goes: off the stack, so the back button is for what's under it. Closed by the back button, its step has gone already; one never added is just not added. */
 function closed(open: Open, back: boolean) {
@@ -788,7 +796,15 @@ export function Sheet({ title, onClose, children, footer, grown = false }: { tit
       close.current();
     };
     const open: Open = { byBack: () => byPerson(true), owed: false };
-    opened(open);
+    const stood = opened(open);
+    const el = panel.current;
+    if (stood !== null && el && scrim.current) {
+      // (it's there already, and only as much taller as it has to be)
+      scrim.current.dataset.next = "";
+      const by = stood - el.getBoundingClientRect().top;
+      if (by > 1 && typeof el.animate === "function" && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+        el.animate([{ transform: `translateY(${by}px)` }, { transform: "none" }], { duration: ms("--dur-enter"), easing: token("--ease-out") });
+    }
     shut.current = () => byPerson(false);
     // (Escape is for the top sheet only, as the back button is)
     let backwards = false;
@@ -797,7 +813,6 @@ export function Sheet({ title, onClose, children, footer, grown = false }: { tit
       if (event.key === "Escape" && isTop(open)) shut.current();
     };
     document.addEventListener("keydown", key);
-    const el = panel.current;
     // (Tab, and the arrows over an iPhone's keyboard, stay in the top sheet: after its last thing comes its first, and before its first its last)
     const stay = (event: FocusEvent) => {
       if (!el || !isTop(open) || el.contains(event.target as Node)) return;
@@ -809,7 +824,11 @@ export function Sheet({ title, onClose, children, footer, grown = false }: { tit
     return () => {
       document.removeEventListener("keydown", key);
       document.removeEventListener("focusin", stay);
-      // (closed by the page itself: it just goes)
+      // (closed by the page itself: it just goes, and one drawn now comes in its place)
+      if (!gone && el) {
+        lately = el.getBoundingClientRect().top;
+        queueMicrotask(() => (lately = null));
+      }
       leave(false);
       before?.focus?.();
     };
@@ -845,6 +864,7 @@ function sinkAway(scrim: HTMLElement) {
   if (!home || typeof scrim.animate !== "function") return;
   const ghost = scrim.cloneNode(true) as HTMLElement;
   ghost.className = "scrim scrim-leaving";
+  delete ghost.dataset.next;
   ghost.setAttribute("aria-hidden", "true");
   ghost.inert = true;
   for (const named of ghost.querySelectorAll("[id]")) named.removeAttribute("id");

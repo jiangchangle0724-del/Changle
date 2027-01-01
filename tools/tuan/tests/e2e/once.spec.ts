@@ -2,7 +2,7 @@
 // what it shows. Each answer is held back here, as a slow connection would, and what's on the screen is looked at meanwhile.
 import { expect, test, type Page } from "@playwright/test";
 import { SESSION } from "../accounts.ts";
-import { offerOf, order, phone, putAway, shopOf, shopOnly, start, storeOf, word } from "./help.ts";
+import { offerOf, order, phone, putAway, shopOf, shopOnly, start, still, storeOf, word } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -223,4 +223,46 @@ test("a shop opened from 商家: its large tiles have the picture just seen on i
   await expect(tile.locator("img:not(.picture-small)")).toHaveAttribute("data-in");
   // (the larger one stands over it: later in the page, and placed like it)
   expect(await tile.evaluate((box) => [...box.querySelectorAll("img")].map((img) => [img.className, getComputedStyle(img).position]))).toEqual([["picture-small", "absolute"], ["", "relative"]]);
+});
+
+test("a sheet whose answer takes a moment comes up once: what's in it is filled in where it stands, and so is its next step", async ({ browser, request }) => {
+  const { id, slug } = await start(request);
+  await order(request, id, { name: "周小满", phone: "604 555 0193" }, [["五常大米", 1000]]);
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.goto(`/tuan/my/orders?shop=${slug}`);
+  await expect(page.locator(".wb-group").first()).toBeVisible();
+  const go = await held(page, `**/tuan/api/my/shops/${slug}/write`);
+  await page.getByRole("button", { name: "记一单" }).click();
+  const sheet = page.getByRole("dialog", { name: "记一单" });
+  await expect(sheet.locator(".skeleton")).toBeVisible();
+  await still(page);
+  // (every frame from now: is it there, is what's behind it as dark, how far up does it reach)
+  await page.evaluate(() => {
+    const frames: { dark: number; top: number }[] = [];
+    Reflect.set(window, "frames", frames);
+    const look = () => {
+      const scrim = document.querySelector(".scrim:not(.scrim-leaving)");
+      frames.push({ dark: scrim ? Number(getComputedStyle(scrim).opacity) : 0, top: scrim ? Math.round(scrim.querySelector(".sheet")!.getBoundingClientRect().top) : innerHeight });
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  go();
+  await expect(sheet.getByText("有接龙？整段贴进来")).toBeVisible();
+  await still(page);
+  // 有接龙: another sheet, in the same place
+  await sheet.getByText("有接龙？整段贴进来").click();
+  await expect(page.getByRole("dialog").locator("textarea")).toBeVisible();
+  await still(page);
+  const frames = (await page.evaluate(() => Reflect.get(window, "frames") as unknown)) as { dark: number; top: number }[];
+  expect(frames.length).toBeGreaterThan(1);
+  expect(frames.filter(({ dark }) => dark < 1)).toEqual([]);
+  const foot = page.viewportSize()!.height * 0.75;
+  expect(frames.filter(({ top }) => top > foot)).toEqual([]);
+
+  // shut by its own button, it sinks away as ever, and back is the page under it
+  await page.getByRole("dialog").getByRole("button", { name: "关闭" }).click();
+  await expect(page.locator(".scrim")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/tuan\/my\/orders/);
+  await expect(page.locator(".wb-group").first()).toBeVisible();
 });

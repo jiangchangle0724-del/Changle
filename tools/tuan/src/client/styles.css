@@ -689,6 +689,11 @@ html.has-sheet body {
     transform: translateY(100%);
   }
 }
+/* one that takes another's place, the answer in or its next step, is there already (common.tsx, T222) */
+.scrim[data-next],
+.scrim[data-next] > .sheet {
+  animation: none;
+}
 /* its top: a grip, and the part to pull it down by (common.tsx) */
 .sheet-top {
   display: flex;
