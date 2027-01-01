@@ -5265,6 +5265,21 @@ try {
       return out;
     });
     assert.deepEqual(clicks, [1, 1, 0], "a tap kept by the browser is given once, one that clicked is left alone, and a scroll is no tap");
+    // A tab pressed while the screen before it is still on its way in (slowed down, to have the time) finds only the page under
+    // it: the move ends, and the press counts, by a finger and by the mouse.
+    await on.evaluate(() => document.documentElement.style.setProperty("--dur-push", "5s"));
+    for (const press of ["finger", "mouse"]) {
+      await on.locator(".nav-more").click();
+      await until(on, 'document.querySelector(".page").dataset.at === "more"', "the other screen is there");
+      await on.waitForTimeout(300);
+      const tab = (await on.locator(".nav-home").boundingBox())!, x = tab.x + tab.width / 2, y = tab.y + tab.height / 2;
+      assert.equal(await on.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.tagName, [x, y]), "HTML", "nothing lies over the page while it moves any more: this is checked for nothing");
+      if (press === "finger") await on.touchscreen.tap(x, y);
+      else await on.mouse.click(x, y);
+      await until(on, 'document.querySelector(".page").dataset.at === "home"', `a press by the ${press} while the page moves was lost`);
+      await until(on, 'document.elementFromPoint(20, 300)?.tagName !== "HTML"', "the home stands");
+    }
+    await on.evaluate(() => document.documentElement.style.removeProperty("--dur-push"));
     // (as an iPhone's Text Size sets them: ui/letters.ts)
     await on.evaluate(() => { document.documentElement.style.fontSize = "165%"; document.documentElement.toggleAttribute("data-large", true); });
     const rows = (css: string): Promise<number> => on.locator(css).first().evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); return new Set([...r.getClientRects()].map((box) => Math.round(box.top / 8))).size; });
