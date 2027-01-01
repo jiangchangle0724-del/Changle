@@ -186,6 +186,9 @@ describe("a song as a show", () => {
     for (const b of [128, 228, 292, 324]) assert.deepEqual(onVideo("song-gee", b, 40), { move: "gee-sparkle", count: 1 });
     // 極楽浄土: "歌えや歌え" on 136, 264, 396 (its subtitles)
     for (const b of [136, 264, 396]) assert.deepEqual(onVideo("song-gokuraku-jodo", b, 40), { move: "gj-sing", count: 1 });
+    // Dynamite's first chorus and the two after it (the song starts on the video's beat 45); Uptown Funk's horns
+    for (const b of [125, 221, 349]) assert.deepEqual(onVideo("song-dynamite", b, 45), { move: "dyn-stars", count: 1 });
+    for (const b of [128, 272, 400]) assert.deepEqual(onVideo("song-uptown-funk", b, 16), { move: "uf-walk", count: 1 });
     // 海草舞: "人海啊 茫茫啊" on 48, 240, 464
     for (const b of [48, 240, 464]) assert.deepEqual(onVideo("song-hai-cao-wu", b, 16), { move: "hc-look", count: 1 });
   });

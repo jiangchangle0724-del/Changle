@@ -32,7 +32,7 @@ const OF: Record<string, Signature> = {
   "song-fang-fei-li-xiang": { moves: ["ff-stretch-1", "ff-jump-1"], pose: ["ff-stretch-1", 4.3] },
   "song-macarena": { moves: ["macarena-arms", "macarena-hips"], pose: ["macarena-arms", 2] },
   "song-waka-waka": { moves: ["waka-eh", "waka-hips"], pose: ["waka-eh", 4] },
-  "song-uptown-funk": { moves: ["uf-hot", "uf-watch"], pose: ["uf-watch", 6] },
+  "song-uptown-funk": { moves: ["uf-walk", "uf-watch"], pose: ["uf-cool", 0] },
   "song-cant-stop-the-feeling": { moves: ["cs-tube", "shopping-cart"], pose: ["cs-tube", 0] },
   "song-gong-xi-fa-cai": { moves: ["ny-gongxi", "ny-zhaocai"], pose: ["ny-gongxi", 2] },
   "song-hao-yun-lai": { moves: ["ny-scoop", "ny-lantern"], pose: ["ny-scoop", 4] },

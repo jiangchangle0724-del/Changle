@@ -9,7 +9,7 @@
 ## 文件
 
 - 房间和页面（Worker `party`）：`games/party-server/`
-  - 一支舞怎么排：`src/shared/show.ts`；一个动作怎么拆开教：`src/shared/lesson.ts`（手脚分开练的口令 `halves.ts`）；舞和动作从哪来：`src/shared/catalog.ts`；照视频整首编的舞（江南Style、APT.、Gee、爱你）：动画 `src/client/coach/dances/`（怎么写见 `routine.ts`），字 `src/shared/dances/`；科目三的字 `kemusan.ts`，第三套广播体操的字 `exercise.ts`（七彩阳光）、`exercise-wd.ts`（舞动青春）、`exercise-ff.ts`（放飞理想），怎么写见 `figure.ts`；哪几拍站着不动 `held.ts`（不扣分）
+  - 一支舞怎么排：`src/shared/show.ts`；一个动作怎么拆开教：`src/shared/lesson.ts`（手脚分开练的口令 `halves.ts`）；舞和动作从哪来：`src/shared/catalog.ts`；照视频整首编的舞（江南Style、APT.、Gee、爱你、Uptown Funk、Dynamite）：动画 `src/client/coach/dances/`（怎么写见 `routine.ts`），字 `src/shared/dances/`；科目三的字 `kemusan.ts`，第三套广播体操的字 `exercise.ts`（七彩阳光）、`exercise-wd.ts`（舞动青春）、`exercise-ff.ts`（放飞理想），怎么写见 `figure.ts`；哪几拍站着不动 `held.ts`（不扣分）
   - 老师的声音：`src/client/speech.ts`（什么时候说什么）、`voice.ts`（放）、`assets/voice/`（录好的，10 MB）、`voice-times.ts`（每个字在哪）；改了动作的字要重录：`scripts/voice-lines.ts`、`scripts/voice.py`（开头写着怎么跑；漏了测试会说）
   - 手机判每一拍：`src/shared/taps.ts`；房间算连击和结算：`src/server/tally.ts`
   - 音箱端的声音和音效：`src/client/synth.ts`（乐器、混响、回声）；七支练习舞的原创曲：`src/client/tunes.ts`（简谱写的旋律、和弦、鼓点），试听：`scripts/tunes-preview.cjs`；两边页面上的字：`src/client/words.ts`
@@ -242,9 +242,9 @@
   - APT. 按原速跳了：149 拍，以前是一半（74.5），所以看着慢。骑马是一拍抬一次膝盖（以前三步一跳）。
   - 每一拍都有动作：手在前半拍里赶到，然后停住（`routine.ts`），不是慢慢飘过去。以后照视频编的舞都用这个写：动画在 `src/client/coach/dances/`，字在 `src/shared/dances/`。
   - 教的动作：江南Style 骑马、甩绳、扭胯、一指、小孩挺胸；APT. 猴子舞、叠拳头、拍手、扭扭舞、抖肩。脚一样的只练一遍（甩绳的脚就是骑马的脚）。
-  - 接着照原版重编的歌（晚上做的，派对散了才上线）：《Gee》20 个动作（原来 6 个），照「只有舞」的那版 MV；《爱你》25 个动作（原来 5 个），照「舞蹈版」MV，副歌是一排人手牵手。
+  - 接着照原版重编的歌（晚上做的，派对散了才上线）：《Gee》20 个动作（原来 6 个），照「只有舞」的那版 MV；《爱你》25 个动作（原来 5 个），照「舞蹈版」MV，副歌是一排人手牵手；《Uptown Funk》17 个动作（原来 5 个），照官方 MV；《Dynamite》23 个动作（原来 6 个，四个是通用的），照 BTS 的镜面练习室视频。Uptown Funk 和 Dynamite 还在「派对金曲」那一排（`anthem`），现在跳的是整支编舞，不只是招牌动作。编 Dynamite 的时候发现它从上线起整首晚了三拍（MV 里歌从那格拍子的第 45 拍开始，以前写成 48）：用声音的高低量了练习室视频和 MV 里鼓进来的那一下，两边差 23.27 秒，分毫不差；现在副歌落在第 80 拍，测试里钉住了。
   - 人物细节（同一天下午，全在 `src/client/stage/` 的着色器里，模型文件没动，不多下载）：衣服有褶子（手肘、膝盖、腰弯得越多越深）、缝线、布纹，牛仔裤像牛仔布（`weave.ts`）；花色：格子、圆点、织锦、海浪、亮片（`outfits.ts` 里给颜色加 `all`，或者用 `sequin` 料子）；脸更大更亮的眼睛、一根根睫毛、眼影、卧蚕、嘴唇、鼻梁、笑纹（`face.ts`），下巴收尖，肩膀垂下来不再像垫肩，膝盖、手肘、指尖有血色；裙子不再被大腿穿出来。慢的设备、地上的倒影和卡片上的小人不画褶子和缝线（`Teacher.fine`）。全部封面重画了。
-  - 换下来的动作：`gangnam-strut`、`apt-rlr-clap`、`apt-climb`、`apt-headphones`，还有 `apt-drum` 的旧录音；`assets/voice/` 里它们的 mp3 还留着，没人用，删要 Steve 点头。
+  - 换下来的动作：`gangnam-strut`、`apt-rlr-clap`、`apt-climb`、`apt-headphones`、`gee-groove`、`aini-skip-turn`、`dyn-head`，还有 `apt-drum`、`gee-shy`、`aini-wings` 的旧录音（动作还在，只是不教了，词也变了）；`assets/voice/` 里它们的 mp3 还留着，没人用，删要 Steve 点头（`tests/lesson.test.ts` 的 `old` 是这张单子）。
 
 ## 现在
 
@@ -322,6 +322,7 @@
 
 ## 交给别的对话
 
+- 给 游戏 · 国王游戏、游戏 · 真心话大冒险（2026-12-31 晚上）：Gee、爱你、Uptown Funk、Dynamite 也照原版重编了，借去的那一段自动用新的（`src/shared/act.ts` 的 `CUTS` 我改好了：Gee 从副歌前八拍起，教「闪闪发光」和「浑身发麻」；爱你教「手牵手踢腿」和「头顶彩虹」；Uptown Funk 教「横着走」和「看好了」；Dynamite 教「星光大弓步」和「点燃！」）。拍子都没变，你们不用动。
 - 给 游戏 · 真心话大冒险（2026-12-31 下午）：江南Style 和 APT. 照 MV 重编了，你们的「来一个江南style」自动用新的。你们的文件只动了一个数：`site/src/data/truthGuests.ts` 里 APT. 的拍子 74.5 改成 149（现在按原速跳）。借去的那段：APT. 从第一段副歌起，教猴子舞和叠拳头。
 - 给 游戏 · 国王游戏（2026-12-31 下午）：同上，`src/shared/act.ts` 的 `CUTS` 我改好了，你们不用动。
 - 给 平台 · 首页与上线（2026-12-31）：`site / visual` 里 `tests/visual/pinned.spec.ts` 的 `/me/toy` 在 GitHub 的机器上超时了一次（15 秒内 `<html>` 还没有 `is-boxed`），同一份代码重跑就过。我没动，只告诉你们一声。（真心话大冒险那边也连着碰上两次，三页 3D 一起开的时候最慢，12-31 下午把那一等放宽到 45 秒了，#2813。）

@@ -583,9 +583,11 @@ export const SONGS: readonly Song[] = [
     artist_zh: "防弹少年团 BTS",
     artist_en: "BTS",
     videoId: "gdZLi9oWNZg",
-    // (114 BPM from 0.04 s; the video opens with a scene of its own, the song from its beat 48)
+    // (114 BPM from 0.04 s; the video opens with a scene of its own, and the song starts on its beat 45: the drums come
+    // in 16 beats after that, the first chorus 80, heard in the same places in the practice-room video. It was 48 until
+    // 2026-12-31, three beats late)
     bpm: 114,
-    firstBeatMs: 25303,
+    firstBeatMs: 23724,
     beats: 368,
     anthem: true,
     // (the dance: BTS's own, from their practice room; coach/dances/dynamite.ts)

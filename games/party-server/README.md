@@ -320,6 +320,9 @@ instead, `site/src/party/dj/`.)
   song long (12-31: until then a few moves went round and round, APT. at half its speed): the horse with a knee up on
   every beat, the lasso, "Eh~ Sexy Lady"'s hips, the boy's popping chest, the bus, the man in the lift, the wave and the
   lineup; APT.'s stacking fists, the monkey, the star glasses, the megaphone, the shimmy, the twist.
+  Gee (its dance version), 爱你 (its dance version), Uptown Funk (its video) and Dynamite (BTS's mirrored practice room)
+  followed the same evening, each the whole song long, 17 to 25 moves (`src/client/coach/dances/`, the words in
+  `src/shared/dances/`, how to write one in `coach/routine.ts`).
   科目三 was watched again half a beat at a time on 12-30, in the video that started it: the ankles tip on
   every beat under all of it, and the hands go round a phrase of 48 (`src/shared/kemusan.ts` has it in
   words). The three sets of 第三套全国中小学生广播体操, 七彩阳光 (primary school), 舞动青春 and 放飞理想 (secondary
@@ -333,7 +336,7 @@ instead, `site/src/party/dj/`.)
   Their parts were placed from the songs' timed lyrics. Six party anthems without a famous dance
   (`Song.anthem`: Dynamite, Gentleman, Levitating, Waka Waka, Uptown Funk, Can't Stop the Feeling) do
   what their own videos do, looked at beat by beat and made simple (`coach/hits.ts`), with real steps
-  between. Five New Year songs
+  between; Uptown Funk and Dynamite dance all of it since 12-31. Five New Year songs
   (12-12: 恭喜发财, 好运来, 拜新年, 欢乐中国年, Celebration; `Song.festive`) have dances made from
   their words, 17 moves of their own that can all be danced sitting down (拱手拜年, 招财进宝, 搓麻将,
   千纸鹤, 敲敲门, 吃饺子, 举杯, 放烟花…; key frames in `src/client/coach/newyearmoves.ts`), sharing a
