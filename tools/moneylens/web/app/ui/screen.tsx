@@ -20,12 +20,12 @@ export function useNavigation(vault: string | null, depth: number) {
   return motion;
 }
 
-/** Files dropped on any page of an open vault, and what is pasted there, go to the import screen (brought.ts). `go`: to it; null: there is none now. */
+/** On a computer or a tablet, files dropped on any page of an open vault, and what is pasted there, go to the import screen (brought.ts). `go`: to it; null: there is none now. */
 export function useBrought(go: (() => void) | null): void {
   const to = useRef(go), on = !!go;
   to.current = go;
   useEffect(() => {
-    if (!on || !matchMedia("(any-pointer: fine)").matches) return;
+    if (!on || window.screen.width < 700) return;
     // (with the import screen, which is fetched ahead anyway: a piece of its own would part the first download in two. Not as late
     // as a browser may find itself idle, with flowers opening: somebody comes here with a file in hand)
     let stop: (() => void) | undefined, gone = false;

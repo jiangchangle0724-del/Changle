@@ -49,7 +49,7 @@ import { LoneFlower } from "./LoneFlower";
 import { SavedMark } from "./SavedMark";
 import { isPicture, notesOf, pagesRead, readPictures, type Went } from "./pictures";
 import { better, type Keys, readPasted, readWhole, type Whole } from "./reading";
-import { type Brought, clipboard, shutOut, takeBrought } from "./brought";
+import { bringing, type Brought, clipboard, shutOut, takeBrought } from "./brought";
 import { MARK } from "./marks";
 import { ShotLine, ShotsEntry, ShotsFacts, ShotsReading, ShotsSum } from "./Shots";
 import { Statements, StatementsLeft } from "./Statements";
@@ -187,6 +187,8 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     addEventListener("brought", come);
     return () => { shutOut(false); removeEventListener("brought", come); };
   }, [stands, takes]);
+  // (here on a phone too, where no other page takes anything)
+  useEffect(() => bringing(() => undefined), []);
 
   // One of the list being looked at is a step of the page's history: the phone's Back leads to the list, with all that
   // was read still in it. Any other step is App's or the demo's to follow.
@@ -965,7 +967,8 @@ const KINDS_READ = ["CSV", "Excel", "OFX", "QFX", "PDF"] as const;
 /** What was copied off a bank's page, or out of a sheet, on a computer: asked of the clipboard, or brought with the keys. */
 function PasteEntry({ take }: { take: (what: Brought) => void }) {
   const [said, say] = useState<Key>("pasteEntryWhy");
-  if (!matchMedia("(any-pointer: fine)").matches) return null;
+  // (a phone's bank app lets nothing be copied: a screenshot is its way)
+  if (window.screen.width < 700) return null;
   return <WayIn sign={MARK.paste} said={t("pasteEntry")} why={t(said)} go={() => void clipboard().then((what) => (what === "asked" ? say("pasteKeys") : take(what ?? { pasted: { text: "", html: "" } })))} />;
 }
 

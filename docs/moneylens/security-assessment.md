@@ -3335,7 +3335,7 @@ with the whole number on it is treated the same.
 
 Written by Claude. It touches no sign-in, session, encryption, sync or authorization code, so SEC-9 asks for no second reviewer.
 
-**What is looked at.** On a computer, a paste on any page of an open vault, outside a field: a picture or a file goes the way a
+**What is looked at.** On a computer or a tablet, a paste on any page of an open vault, outside a field (on a phone, on the import page alone): a picture or a file goes the way a
 chosen one goes; words are taken only where there are at least two amounts among them (`web/app/ui/brought.ts`), and anything
 else is left alone, unread and unsaid. The row 「网银上没有下载？」 asks the browser for the clipboard when it is pressed, and the
 browser asks the person. Nothing looks at the clipboard by itself.

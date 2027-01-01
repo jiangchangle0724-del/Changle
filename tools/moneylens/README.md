@@ -315,7 +315,7 @@ change to `web/app/ui/motion.ts`, `sheet.ts` or what the styles say of a view tr
 | `web/app/ui/art.tsx`, `DoorArt.tsx`, `LoneFlower.tsx` | Nobody's flowers, for the signed-out page and an empty vault; and one by itself, for the eye only: what was just imported, and the lines of a quick sort |
 | `src/app/bloom.ts`, `yearstory.ts`, `storyyear.ts` | What a petal is worth, how many there are and how they are shared; what the year's story says and when it is offered |
 | `web/app/ui/Survey.tsx`, `Owner.tsx`, `Research.tsx`, `bars.tsx` | The optional survey (answered with a tap) and what the owner sees: how much the app is used, what people wrote, the survey's and the statistics' totals, as named bars (`BarList`) |
-| `web/app/ui/brought.ts` | What a computer brings to any page: a file let go of over it, and what was copied and is pasted ("What is copied off a bank's page", below) |
+| `web/app/ui/brought.ts` | What a computer or a tablet brings to any page, and a phone to the import page: a file let go of over it, and what was copied and is pasted ("What is copied off a bank's page", below) |
 | `web/app/ui/reading.ts` | A chosen file read whole, in the readers' worker, with its clock: the one place a file's bytes are read |
 | `web/app/ui/Receipt.tsx` | A receipt's picture in 记一笔, while it is read and once it is |
 | `web/app/ui/Say.tsx` | 「说一句」 in 记一笔: what was said, as the lines it will be |
