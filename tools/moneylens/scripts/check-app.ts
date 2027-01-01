@@ -31,6 +31,13 @@ const CARD_OFX = cardV2();
 const TWO_ACCOUNTS = bankV1().replace("</OFX>", `${CARD_OFX.slice(CARD_OFX.indexOf("<CREDITCARDMSGSRSV1>"), CARD_OFX.indexOf("</OFX>"))}</OFX>`);
 /** What stands on the page, with plain spaces: no line ends inside a date (common.tsx, `spaced`). */
 const said = (text: string | null): string => (text ?? "").replace(/\u00a0/g, " ");
+/** An invented card's statement, as a PDF: its days, what it asks for, and its lines. */
+const bill = (number: string, [from, to, due]: [string, string, string], owed: string, least: string, lines: [string, string, string][]) => {
+  const runs = [text("Birchbark Credit Card", 54, 40), text(`Card number 4510 55** **** ${number}`, 54, 60), text(`Statement period: ${from} to ${to}`, 54, 74), text("Previous balance", 54, 100), ending("$0.00", 290, 100), text("New balance", 54, 113), ending(owed, 290, 113),
+    text("Minimum payment", 330, 100), ending(least, 570, 100), text("Payment due date", 330, 113), ending(due, 570, 113), text("Date", 54, 160), text("Description", 130, 160), ending("Amount ($)", 560, 160)];
+  lines.forEach(([day, words, amount], i) => runs.push(text(day, 54, 174 + i * 14), text(words, 130, 174 + i * 14), ending(amount, 560, 174 + i * 14)));
+  return { name: `${number}.pdf`, mimeType: "application/pdf", buffer: Buffer.from(makePdf([{ runs }])) };
+};
 const file = (name: string, text: string) => ({ name, mimeType: name.endsWith(".pdf") ? "application/pdf" : "text/csv", buffer: Buffer.from(text, "latin1") });
 // Chromium can acknowledge emulation before dispatching the media change.
 // Observe that same event as the app, without waiting for any animation to end.
@@ -4542,12 +4549,6 @@ try {
     {
       const cards = await browser.newContext({ locale: "zh-CN", timezoneId: "America/Vancouver", viewport: { width: 390, height: 844 }, ignoreHTTPSErrors: true }), on = await cards.newPage();
       await on.clock.setFixedTime(new Date("2027-01-10T12:00:00-08:00"));
-      const bill = (number: string, [from, to, due]: [string, string, string], owed: string, least: string, lines: [string, string, string][]) => {
-        const runs = [text("Birchbark Credit Card", 54, 40), text(`Card number 4510 55** **** ${number}`, 54, 60), text(`Statement period: ${from} to ${to}`, 54, 74), text("Previous balance", 54, 100), ending("$0.00", 290, 100), text("New balance", 54, 113), ending(owed, 290, 113),
-          text("Minimum payment", 330, 100), ending(least, 570, 100), text("Payment due date", 330, 113), ending(due, 570, 113), text("Date", 54, 160), text("Description", 130, 160), ending("Amount ($)", 560, 160)];
-        lines.forEach(([day, words, amount], i) => runs.push(text(day, 54, 174 + i * 14), text(words, 130, 174 + i * 14), ending(amount, 560, 174 + i * 14)));
-        return { name: `${number}.pdf`, mimeType: "application/pdf", buffer: Buffer.from(makePdf([{ runs }])) };
-      };
       const one = bill("7788", ["November 25, 2026", "December 24, 2026", "January 14, 2027"], "$1,623.31", "$48.00", [["Nov 28", "WILLOW NOOK", "1,423.31"], ["Dec 20", "ACME WIDGETS", "200.00"]]);
       const two = bill("3344", ["November 29, 2026", "December 28, 2026", "January 17, 2027"], "$86.40", "$10.00", [["Dec 3", "NORTH SHORE GROCER", "46.40"], ["Dec 21", "WILLOW NOOK", "40.00"]]);
       await on.goto(`${ORIGIN}/demo`);
@@ -5217,6 +5218,52 @@ try {
     console.log("cash is written down by hand in any currency, told in one by its day's rate, taken back whole, and kept apart when asked");
   } finally {
     await purse.close();
+  }
+
+  // The place one is at, pressed again in the bar, is its top, and after a statement is saved the next one to choose. What is
+  // still to import is said there and then, and once all are in, the day to come back on, for the person's own calendar.
+  const monthly = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: "zh-CN", timezoneId: "America/Vancouver", ignoreHTTPSErrors: true });
+  try {
+    const on = await monthly.newPage(), errors: string[] = [];
+    on.on("pageerror", (e) => errors.push(String(e)));
+    await on.clock.setFixedTime(new Date("2027-01-10T12:00:00-08:00"));
+    await on.goto(`${ORIGIN}/demo`);
+    await homeTitle(on).waitFor();
+    for (const name of ["首页", "流水", "预算", "更多", "导入账单"]) {
+      if (name !== "首页") await on.locator(".nav").getByRole("button", { name, exact: true }).click(), await title(on, name).waitFor();
+      await until(on, "(scrollTo({ top: 400, behavior: 'instant' }), scrollY > 0)", `${name}, further down`);
+      await on.locator(".nav").getByRole("button", { name, exact: true }).click();
+      await until(on, "scrollY === 0", `${name} at its top`);
+    }
+    const foot = on.locator(".statement-sitting"), left = on.locator(".statements");
+    assert.match(said(await foot.innerText()), /^下次 2 月 5 日来导入，以后每个月都是这天。\s+到时候提醒我$/);
+    await on.setInputFiles("#statement-file", bill("7788", ["October 25, 2026", "November 24, 2026", "December 15, 2026"], "$40.00", "$10.00", [["Nov 2", "WILLOW NOOK", "40.00"]]));
+    await on.getByRole("button", { name: /^存进保险库/ }).click();
+    await left.getByRole("heading", { name: "还没导入的", exact: true }).waitFor();
+    assert.deepEqual((await left.locator(".statement-list > li").allInnerTexts()).map((x) => said(x).replace(/\s+/g, " ").trim()), ["信用卡 ·7788 该导入 11 月 12 月 缺 1 月 待出 12 月 24 日的账单可以导入了"]);
+    await screen(on, "saved-still-to-import");
+    await left.getByRole("button", { name: "接着导入", exact: true }).click();
+    await on.setInputFiles("#statement-file", bill("7788", ["November 25, 2026", "December 24, 2026", "January 14, 2027"], "$75.00", "$10.00", [["Dec 2", "WILLOW NOOK", "35.00"]]));
+    await on.getByRole("button", { name: /^存进保险库/ }).click();
+    await left.getByRole("heading", { name: "账单都是最新的了", exact: true }).waitFor();
+    // (the card's comes on the 27th, the demo's own on the 3rd: after that, none for weeks)
+    assert.match(said(await foot.innerText()), /^下次 2 月 5 日来导入，以后每个月都是这天。\s+到时候提醒我$/);
+    await screen(on, "saved-all-in");
+    const handed = on.waitForEvent("download");
+    await foot.getByRole("button", { name: "到时候提醒我", exact: true }).click();
+    const file = await handed, day = readFileSync((await file.path())!, "utf8").replace(/\r\n /g, "").split("\r\n");
+    assert.equal(file.suggestedFilename(), "statements-2027-02-05.ics");
+    assert.deepEqual(day.filter((x) => /^(?:DTSTART|RRULE|SUMMARY|DESCRIPTION:新|TRIGGER|URL)/.test(x)), ["DTSTART;VALUE=DATE:20270205", "RRULE:FREQ=MONTHLY", "SUMMARY:该导入账单了", "DESCRIPTION:新账单都能下载了，放进心里有数：演示支票、演示信用卡、演示储蓄、信用卡 ·7788", "URL:https://money.changle.ca/", "TRIGGER:PT19H"]);
+    await until(on, "document.querySelector('.statement-sitting .hint').textContent.includes('你的日历会提醒你')", "the calendar is said to have it");
+    // the bar's own 导入账单, from here: the next one, and the day is known there too
+    await on.locator(".nav-import").click();
+    await on.locator("#statement-file").waitFor({ state: "attached" });
+    assert.match(said(await foot.innerText()), /^下次 2 月 5 日，你的日历会提醒你。\s+再加一次$/);
+    await screen(on, "statements-reminded");
+    assert.deepEqual(errors, []);
+    console.log("a place pressed again is at its top; what is still to import is said once one is saved, and the next is a press away; the calendar says when to come back");
+  } finally {
+    await monthly.close();
   }
 
   // A tap that a phone's browser keeps to itself (the pointer comes, and no click: ui/press.ts) is given to what it was on, once;

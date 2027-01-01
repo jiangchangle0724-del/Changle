@@ -1,6 +1,18 @@
 import { standalone } from "./install";
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/**
+ * The place the person is at already, pressed again: the page goes to its top, as in every app on a phone. A screen whose work
+ * is done begins again (a statement is saved, and the next one is to be chosen: Import.tsx); it is told by "again".
+ */
+export function toTop(): void {
+  dispatchEvent(new Event("again"));
+  // (from far down, only the last of the way is seen)
+  const near = innerHeight * 2;
+  if (scrollY > near) scrollTo({ top: near, behavior: "instant" });
+  scrollTo({ top: 0, behavior: reduced() ? "instant" : "smooth" });
+}
 const main = () => document.querySelector<HTMLElement>(".page > main")!;
 const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue("--" + name).trim();
 

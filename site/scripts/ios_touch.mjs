@@ -27,6 +27,7 @@
  *   hand.slow(n)       from here on this page's own clock runs so many times slower (left out: as slow as the Mac): for
  *                      a game that gives ten seconds to answer, when the finger on a slow Mac takes longer than that
  *   hand.errors()      every error the page has had since it opened
+ *   hand.glass({ do: "tap", x, y })   a place on the glass itself: what the phone puts over a page (its own sheets, its prompts)
  *
  * On anything but a Mac, Playwright's WebKit stands in (PLAYWRIGHT=<where it is>), to try a script out before
  * waiting for a Mac: the same engine, without the iPhone round it and without Apple's sound formats.
@@ -407,6 +408,7 @@ try {
       tap: (css, which = 0, off) => phone.tap(css, which, off),
       shot: (name) => phone.shot(`${game}-${name}`),
       film: (name) => phone.film(`${game}-${name}`),
+      glass: async (what) => void (await phone.finger?.(what, 180_000)),
       async open(path, { players = 0, lang = "zh", store = {} } = {}) {
         await phone.go(`${BASE}/touch-setup.html`);
         const settings = { lang, players: names.slice(0, players).map((name, i) => ({ id: `p${i}`, name })), sound: true, music: false, customPenalty: "" };

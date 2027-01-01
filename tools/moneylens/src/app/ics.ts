@@ -19,16 +19,19 @@ function folded(line: string): string {
   return [...out, at].join("\r\n");
 }
 
-/** `id`: a new one each time, of this event alone. */
-export type Event = { day: Day; title: string; words: string; id: string };
-/** `before`: how many days before each the calendar reminds, at nine in the morning. */
-export function daysFile(events: readonly Event[], { before, made }: { before: number; made: Date }): string {
-  const date = (d: Day): string => d.replace(/-/g, "");
-  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//changle.ca//MoneyLens//EN", "CALSCALE:GREGORIAN", ...events.flatMap(({ day, title, words, id }) => [
+/**
+ * `id`: a new one each time, of this event alone; one the calendar has already is the same event, put right. `monthly`: on
+ * this day of every month from then on (a day past the 28th is not in every month). `link`: with the way to the app.
+ */
+export type Event = { day: Day; title: string; words: string; id: string; monthly?: true; link?: boolean };
+/** `before`: how many days before each the calendar reminds; `hour`: when, in the day (nine in the morning). */
+export function daysFile(events: readonly Event[], { before, hour = 9, made }: { before: number; hour?: number; made: Date }): string {
+  const date = (d: Day): string => d.replace(/-/g, ""), remind = hour - before * 24;
+  return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//changle.ca//MoneyLens//EN", "CALSCALE:GREGORIAN", ...events.flatMap(({ day, title, words, id, monthly, link }) => [
     "BEGIN:VEVENT", `UID:${id}@money.changle.ca`, `DTSTAMP:${made.toISOString().replace(/[-:]|\.\d{3}/g, "")}`,
-    `DTSTART;VALUE=DATE:${date(day)}`, `DTEND;VALUE=DATE:${date(addDays(day, 1))}`, "TRANSP:TRANSPARENT",
-    `SUMMARY:${escaped(title)}`, `DESCRIPTION:${escaped(words)}`,
-    "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${escaped(title)}`, `TRIGGER:-PT${before * 24 - 9}H`, "END:VALARM",
+    `DTSTART;VALUE=DATE:${date(day)}`, `DTEND;VALUE=DATE:${date(addDays(day, 1))}`, ...(monthly ? ["RRULE:FREQ=MONTHLY"] : []), "TRANSP:TRANSPARENT",
+    `SUMMARY:${escaped(title)}`, `DESCRIPTION:${escaped(words)}`, ...(link ? ["URL:https://money.changle.ca/"] : []),
+    "BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${escaped(title)}`, `TRIGGER:${remind < 0 ? "-" : ""}PT${Math.abs(remind)}H`, "END:VALARM",
     "END:VEVENT",
   ]), "END:VCALENDAR"].map(folded).join("\r\n") + "\r\n";
 }
