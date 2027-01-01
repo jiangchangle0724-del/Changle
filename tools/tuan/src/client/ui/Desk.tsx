@@ -315,7 +315,14 @@ export function Desk({ at, title, line, children, without }: { at: Place; /** (i
   };
   useSoundReady();
 
-  const { page: home, trouble, load: read, loading } = useMerchant("/my", getMy);
+  const { page: answer, trouble, load: read, loading } = useMerchant("/my", getMy);
+  // (asked for a shop that what was kept here hasn't heard of, one opened a moment ago: it's waited for, this once, and no
+  // other shop's orders stand in its place, with buttons that are gone as it comes)
+  const [settled, settle] = useState(false);
+  useEffect(() => {
+    if (!loading) settle(true);
+  }, [loading]);
+  const home = answer && chosen && !settled && !answer.shops.some((one) => one.slug === chosen) ? null : answer;
   const load = async () => {
     await read();
   };
