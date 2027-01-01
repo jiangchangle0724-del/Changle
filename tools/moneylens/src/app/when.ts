@@ -14,6 +14,8 @@ export type When = {
   back?: number;
   /** Only Saturdays and Sundays, or only the days between them, of whatever time is asked about. */
   days?: "weekend" | "weekday";
+  /** Said by the name of a day or a season (feasts.ts): which days those are is to be told. */
+  named?: true;
 };
 
 /** The first and the last day there is, for "at weekends" with no time said. */

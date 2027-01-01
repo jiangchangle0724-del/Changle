@@ -4321,6 +4321,23 @@ try {
     await demo.goBack();
     await answer.filter({ hasText: "12 月 24 日" }).waitFor();
     await privateStep();
+    // In more of the words people use: a festival's days, the day with the most, how often, what part of it.
+    for (const [q, told] of [["感恩节花了多少", "10 月 10 日到 10 月 12 日花了"], ["上个月哪天花得最多", "上个月花得最多的一天"], ["多久去一次绒勺小馆", "天一次"], ["房租占支出多少", "房租占支出的"]] as const) {
+      await question.fill(q);
+      await question.press("Enter");
+      await answer.filter({ hasText: told }).waitFor();
+    }
+    // And where to look first, to spend less: each leads to its lines, and Back to the answer.
+    await question.fill("哪里可以省？");
+    await question.press("Enter");
+    await answer.filter({ hasText: "想少花一点，可以先看这几样" }).waitFor();
+    assert.ok((await answer.locator("button.ask-row").count()) >= 2);
+    await screen(demo, "demo-ask-save-zh", true);
+    await answer.locator("button.ask-row").first().click();
+    await title(demo, "流水").waitFor();
+    await privateStep();
+    await demo.goBack();
+    await answer.filter({ hasText: "想少花一点，可以先看这几样" }).waitFor();
     // (asked once more, to be among the few that are kept as recent)
     await question.fill(questionZh);
     await question.press("Enter");

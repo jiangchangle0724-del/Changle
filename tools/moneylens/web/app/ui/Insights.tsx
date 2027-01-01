@@ -19,7 +19,7 @@ import { dayText } from "./meters";
 import { roomRemote } from "./room";
 import { amounts } from "./sentence";
 
-export function insightText(i: Insight, categoryText: (id: string | null) => string, today: Day, own: Set<string>): string {
+export function insightText(i: Insight, categoryText: (id: string | null) => string, today: Day, own: ReadonlySet<string>): string {
   const amount = (n: number): string => amountText(n, i.currency);
   const merchant = "merchant" in i ? merchantText(i.merchant, own) : "";
   switch (i.kind) {
@@ -46,7 +46,7 @@ export function insightText(i: Insight, categoryText: (id: string | null) => str
   }
 }
 
-const signFor = (i: Insight): string => i.kind === "waiting" ? MARK.back : i.kind === "copies" ? SIGN.maybe : i.kind === "kept" ? SIGN.kept : i.kind === "forecast" || i.kind === "bill" ? MARK.month
+export const signFor = (i: Insight): string => i.kind === "waiting" ? MARK.back : i.kind === "copies" ? SIGN.maybe : i.kind === "kept" ? SIGN.kept : i.kind === "forecast" || i.kind === "bill" ? MARK.month
   : "by" in i ? SIGN.balance : SIGN.recurring;
 
 /** The list of what is waited for, among the lists that are kept while the vault is open. */

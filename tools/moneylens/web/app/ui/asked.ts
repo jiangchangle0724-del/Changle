@@ -36,6 +36,8 @@ export function whenSaid(when: When, today: Day, near = false): string {
   return when.unit === "month" || when.unit === "year" ? t("askIn", { time }) : t("askInSpan", { span: time });
 }
 function timeSaid(chip: Chip, today: Day): string {
+  // (a festival's name does not say which days are counted)
+  if (chip.when!.named) return whenSaid(chip.when!, today);
   const text = chip.text.toLowerCase().replace(/^(?:in|over|during) /, "");
   if (zh()) return ours(chip.text) ? chip.text : whenSaid(chip.when!, today, true);
   if (/^(?:the )?(?:last|past|previous) (?:\S+ )?(?:of )?(?:days|weeks|months|years)$|^(?:the )?past /.test(text)) return t("askIn", { time: `the ${text.replace(/^the /, "")}` });
@@ -52,7 +54,7 @@ export function piecesOf(chips: readonly Chip[], categoryText: CategoryText, tod
   const of = (kind: Chip["kind"], thing = false): Chip[] => kept.filter((c) => c.kind === kind && !!c.thing === thing);
   const kinds = of("kind").filter((c) => !/^(?:支出|开销|开支|花销|expen|spending|outgoings)/i.test(c.text)).map((c) => /^(?:收入|进账|入账|income|earnings)/i.test(c.text) ? t("askIncome")
     : /^(?:订阅|会员|subscri|member)/i.test(c.text) ? inSentence("subscriptions", categoryText("subscriptions")) : /^(?:没分类|未分类|un)/i.test(c.text) ? inSentence(null, categoryText(null)) : c.text);
-  const things = [...kinds, ...of("category").map(nameOf), ...of("merchant", true).map((c) => c.text)];
+  const things = [...kinds, ...of("category").map(nameOf), ...of("merchant", true).map((c) => (c.of ? t(`askOf_${c.of}`) : c.text))];
   const name = names(things), who = names(of("merchant").map((c) => shop(c.text))), out = chips.filter((c) => c.not);
   return {
     time: of("time").map((c) => timeSaid(c, today)).join(""),
@@ -66,6 +68,7 @@ export function piecesOf(chips: readonly Chip[], categoryText: CategoryText, tod
 const IDEAS: Record<Idea, Key> = {
   waiting: "askQWaiting", tax: "askQTax", left: "askQLeft", where: "askQWhere", why: "askQWhy", bills: "askQBills", kept: "askQKept", subscriptions: "askQSubscriptions", have: "askQHave",
   largest: "askQLargest", often: "askQOften", payday: "askQPayday", budget: "askQBudget", end: "askQEnd", endNext: "askQEndNext",
+  christmas: "askQChristmas", lunar: "askQLunar", save: "askQSave",
 };
 export const ideaText = (idea: Idea): string => t(IDEAS[idea]);
 
@@ -88,6 +91,9 @@ export function nextOf(result: Extract<AskResult, { status: "answer" | "told" }>
     else if (told.about === "card") out.push(ask("askQOwe"), ask("askQEnough"), ask("askQBills"));
     else if (told.about === "budget") out.push(ask("askQWhere"), ask("askQLeft"));
     else if (told.about === "blind") out.push(ask("askQWhere"), ask("askQLargest"), ask("askQSubscriptions"));
+    else if (told.about === "save") out.push(ask("askQSubscriptions"), ask("askQWhere"), ask("askQLasts"));
+    else if (told.about === "findings") out.push(ask("askQWhere"), ask("askQSave"), ask("askQBills"));
+    else if (told.about === "runway") out.push(ask("askQKept"), ask("askQSave"), ask("askQHave"));
     else out.push(ask("askQKept"), ask("askQLeft"));
   } else {
     const { intent, when, results: [first] } = result, p = piecesOf(result.chips.filter((c) => c.kind !== "text" && c.kind !== "amount" && c.kind !== "account"), categoryText, today);
@@ -111,6 +117,9 @@ export function nextOf(result: Extract<AskResult, { status: "answer" | "told" }>
     else if (intent === "why" || intent === "compare") out.push(ask("askQWhereIn", { time: intent === "why" || month ? time : "" }), ...(usual && intent === "why" ? [usual] : []), ask("askQLeft"));
     else if (intent === "average" || intent === "trend") out.push(ask(intent === "trend" ? "askQAverage" : "askQTrend", { what: about }), ask("askQLargestIn", { time: "", what: zh() ? p.name : p.what }), ask("askQLeft"));
     else if (intent === "count" || intent === "latest" || intent === "list") out.push(ask("askQAverage", { what: about }), ...(intent === "count" ? [] : [ask("askQTimes", { time: intent === "list" ? time : "", what: about })]), ask("askQOften"));
+    else if (intent === "every" || intent === "first") out.push(ask("askQAverage", { what: about }), ask("askQTrend", { what: about }), ask("askQOften"));
+    else if (intent === "share") out.push(ask("askQTrend", { what: about }), ask("askQWhere"), ask("askQSave"));
+    else if (intent === "rise") out.push(ask("askQSubscriptions"), ask("askQBills"), ask("askQSave"));
     else if (intent === "extreme") out.push(ask("askQWhereIn", { time }), ask("askQOften"), ask("askQSubscriptions"));
     else if (intent === "kept") out.push(ask("askQWhereIn", { time: month ? time : "" }), ask("askQGoals"), ask("askQLeft"));
     else if (intent === "forecast") out.push(ask("askQLeft"), ask("askQBills"), ask("askQWhere"));
