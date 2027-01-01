@@ -26,7 +26,6 @@ import { onIPhone, standalone } from "./install";
 import { AppNotices } from "./AppNotices";
 import type { BudgetPosition } from "./Budgets";
 import type { ReportPosition } from "./Report";
-import { SurveyInvite } from "./HomeNotices";
 import { checkBuild, screen, useNavigation, warmTabs } from "./screen";
 import { Budgets, Coming, Goals, Import, Ledger, More, Overview, Privacy, Report, Review, RulesNames, Sort, TABS, Trips, Worth } from "./screens";
 
@@ -39,7 +38,8 @@ const LegalDoc = screen(() => import("./Consent"), "Consent", (m) => m.LegalDoc,
 const Heard = screen(() => import("./Heard"), "Heard", (m) => m.Heard, null, () => null);
 const ClosingNoNew = screen(() => import("./Closing"), "Closing", (m) => m.ClosingNoNew, "closingNewTitle");
 const ClosingNotice = screen(() => import("./Closing"), "Closing", (m) => m.ClosingNotice, null);
-const Same = screen(() => import("./Same"), "Same", (m) => m.Same, null, () => null);
+const Same = screen(() => import("./Same"), "Same", (m) => m.Same, null, () => null, true);
+const SurveyInvite = screen(() => import("./HomeNotices"), "HomeNotices", (m) => m.SurveyInvite, null, () => null, true);
 const Consent = screen(() => import("./Consent"), "Consent", (m) => m.Consent, (props) => props.needed.length === CONSENT_ITEMS.length ? "consentTitle" : "consentTitleAgain");
 
 type View =

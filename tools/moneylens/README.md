@@ -275,7 +275,9 @@ Every press counts (`web/app/ui/press.ts`, since 1 January 2027). When something
 finger is down, a panel that fades in, a list that arrives, Safari takes the tap for a mouse that only passes over: the page
 feels the pointer come, and never a click. In the first two seconds of the home much comes in, and a quick finger on 记一笔
 could be lost. Such a tap is given to what it was on, once. Style sheets that arrive under a finger, and a busy page, take
-no click away (fifty presses tried on the phone).
+no click away (fifty presses tried on the phone). And while one screen gives way to the next, pictures of both lie over the
+page, and a press finds only the page's root under it: it ends the move, and a place in the bar or the rail that was under it
+is opened all the same.
 
 With the phone's letters made larger (`web/app/ui/letters.ts`) the page carries `data-large` from a fifth larger on: where a
 name would end in dots it takes another line then, so that the English beside it can still be read.
@@ -317,6 +319,7 @@ change to `web/app/ui/motion.ts`, `sheet.ts` or what the styles say of a view tr
 | `web/app/ui/room.ts` | This device's copy of the vault, opened, for the open vault and the import screen (one tab at a time) |
 | `web/app/ui/later.ts` | What some books are told by and others are not, in one piece that loads late: the exchange rates (`rates.ts`) and the cities' lists of shops (`places.ts`) |
 | `web/demo/main.tsx`, `nowhere.ts` | The demo: the same screens over a made-up book (`src/app/demo.ts`), held in memory until the page is closed. What keeps a vault on the device and what talks to the server is not built into it: `nowhere.ts` stands in their place, and the build refuses a demo that carries either |
+| `web/app/ui/HomeNotices.tsx` | The invitation to the survey at the home's foot, fetched once the home stands: it is the last thing there, and whether to ask is the server's word. And the words for an end that was not done (`Erase.tsx`) |
 | `web/app/ui/Same.tsx` | What the home asks over the wallet when it comes upon it: are these two lines the same money (`unsureMoves`), are these cards one account (`sameAccounts`)? Most people never see either, so it is fetched only when there is something to ask, and the home waits for it (`App.tsx`, `asksSame`) |
 | `web/app/ui/screen.tsx`, `screens.ts` | How a screen that loads when it is opened waits, fails and is tried again; and those of an open vault, for the app and the demo alike. What only they use stays out of the files the first screen needs (`aside.tsx`, `rings.tsx`, `src/core/amounts.ts`): `scripts/budget.mjs` holds both first downloads to a limit |
 | `web/app/ui/common.tsx` | The bar at the top, a field for a secret, the copy button, a note |

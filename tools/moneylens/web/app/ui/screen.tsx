@@ -37,12 +37,14 @@ export async function checkBuild(): Promise<"changed" | "same" | "unknown"> {
   }
 }
 
+// `quiet`: a part of a screen that nobody asked for. Where it cannot be fetched, there is nothing to say about it.
 export function screen<M, P extends object>(
   load: () => Promise<M>,
   file: string,
   pick: (module: M) => FunctionComponent<P>,
   heading: Key | ((props: P) => Key) | null,
   DeferredPlaceholder?: FunctionComponent,
+  quiet = false,
 ) {
   let ready: FunctionComponent<P> | undefined;
   let pending: Promise<void> | undefined;
@@ -99,7 +101,7 @@ export function screen<M, P extends object>(
 
     const Loaded = ready;
     if (Loaded) return <Loaded {...props} />;
-    if (DeferredPlaceholder && state !== "failed") return <DeferredPlaceholder />;
+    if (DeferredPlaceholder && (quiet || state !== "failed")) return <DeferredPlaceholder />;
     const retry = () => { setState("loading"); setAttempt(attempt + 1); };
     const body = state === "failed" ? (
       <div class="screen-failed" role="alert">
