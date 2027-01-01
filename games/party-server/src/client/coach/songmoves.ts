@@ -4,7 +4,7 @@
 // of key frames on the beat, `p` the beat position in the move's 8-count (0 is count 1).
 //
 // Sides are the players': R is their right, the screen's right (+x); the coach is their mirror.
-import { CLAP, P, TAU, both, countAt as at, ease, elbows, feet, fingers, footOf, hand, palms, type MoveAnim } from "./kit";
+import { CLAP, P, TAU, both, countAt as at, ease, elbows, feet, fingers, fistInPalm, footOf, hand, palms, type MoveAnim } from "./kit";
 import { BASE, keys, over, type Part, type Pose, type V3 } from "./pose";
 import { onFeet } from "./songfeet";
 
@@ -113,7 +113,7 @@ function rolling(p: number, o: Pose, k = 1) {
 }
 const LOOSE: Part = P(both(0.41, -0.40, 0.07), palms(0, -1, 0.15), fingers(0.9, 0.12, 0.35), elbows(0.4, 0, -1));
 
-const FIST_PALM: Part = { hR: [0.01, -0.12, 0.27], hL: [-0.012, -0.13, 0.29], pR: [-1, 0, 0.3], pL: [1, 0, 0.3], eR: [0.8, -0.6, -0.2], eL: [-0.8, -0.6, -0.2], fR: { x: 0.09 }, fL: { x: -0.09 } };
+const FIST_PALM: Part = P(fistInPalm(0, -0.1, 0.29), { fR: { x: 0.09 }, fL: { x: -0.09 } });
 const BOWED: Part = P(FIST_PALM, { pitch: 0.36, cPitch: 0.2, hPitch: 0.26, pz: -0.04 });
 S["kms-bow"] = {
   len: 8,

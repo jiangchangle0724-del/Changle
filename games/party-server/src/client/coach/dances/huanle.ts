@@ -2,7 +2,7 @@
 // (looked at half a beat at a time, 2026-12-31). Four eights for a verse, four for a chorus, and that is the whole dance,
 // so a room has it by the second time round. Sides are the screen's.
 import { L, R } from "../footwork";
-import { P, both, clapAt, elbows, fingers, hand, palms } from "../kit";
+import { P, both, clapAt, elbows, fingers, fistInPalm, hand, palms } from "../kit";
 import { type Part } from "../pose";
 import { during, routine, wrap, type Hit } from "../routine";
 
@@ -38,15 +38,16 @@ move("hn-wings", [R(0, "step", 0.08, 0.1), L(1, "step", -0.08, 0.2), R(2, "step"
 // ---------- the chorus
 
 /** a salute to one side with a heel, and to the other: 恭喜 */
-const SALUTE = (s: Side, k: number): Part => P({ hR: [0.2 * s * k + 0.012, -0.19 + 0.22 * k, 0.29], hL: [0.2 * s * k - 0.014, -0.195 + 0.22 * k, 0.31] }, { pR: [-1, 0, 0.3], pL: [1, 0, 0.3] }, elbows(0.9, -0.3, -0.2), { cYaw: 0.2 * s * k, hYaw: 0.18 * s * k, cRoll: -0.1 * s * k, cPitch: 0.1 * k, hPitch: 0.06 });
+const SALUTE = (s: Side, k: number): Part => P(fistInPalm(0.2 * s * k, -0.19 + 0.22 * k, 0.3), { cYaw: 0.2 * s * k, hYaw: 0.18 * s * k, cRoll: -0.1 * s * k, cPitch: 0.1 * k, hPitch: 0.06 });
 move("hn-salute", [0, 4].flatMap((b) => [R(b, "heel", 0.26, 0.14, 0.5), R(b + 1, "step", 0.1), L(b + 2, "heel", -0.26, 0.14, -0.5), L(b + 3, "step", -0.1)]), { bounce: 0.055, hip: 0.9, sink: 0.02 }, [1, 3, 5, 7].flatMap((c, i): Hit[] => { const s: Side = i % 2 ? -1 : 1; return [[c, SALUTE(s, 0.25), 0.4], [c + 0.5, SALUTE(s, 1), 0.4], [c + 0.9, SALUTE(s, 0.84), 0.3], [c + 1.2, SALUTE(s, 1), 0.28], [c + 1.6, SALUTE(s, 0), 0.34]]; }));
 /** four steps, lifting something good up to one side and the other; and a knee each, and it all flies up */
 const LIFTED = (s: Side, k: number): Part => P({ hR: [0.05 + 0.2 * s * k, -0.28 + 0.3 * k, 0.28], hL: [-0.05 + 0.2 * s * k, -0.28 + 0.3 * k, 0.28] }, palms(-0.2, 0.7, -0.6), fingers(-0.5, 0.2, 0.8), elbows(0.9, -0.4, -0.2), { cYaw: 0.14 * s * k, hYaw: 0.14 * s * k, cRoll: -0.07 * s * k, hPitch: 0.05 - 0.06 * k });
 move("hn-lift", [R(0, "step", 0.08, 0.1), L(1, "step", -0.08, 0.18), R(2, "step", 0.09, 0.1), L(3, "step", -0.09, 0.02), R(4, "knee", 0.09, 0.14, 0.1, 0.34), R(5, "step", 0.11, 0), L(6, "knee", -0.09, 0.14, -0.1, 0.34), L(7, "step", -0.11, 0)], SPRING, [[1, LIFTED(1, 0), 0.44], [1.7, LIFTED(1, 1), 0.5], [2.3, LIFTED(1, 1)], [3, LIFTED(-1, 0), 0.5], [3.7, LIFTED(-1, 1), 0.5], [4.3, LIFTED(-1, 1)], ...BURST(5), ...BURST(7)]);
 /** a clap under your chin; turned to one side, and your arms open in one long line; and the other side */
 const CHIN: Part = P(clapAt(0, -0.08, 0.26, 0.9), { hPitch: -0.03 });
+const TOGETHER: Part = P(clapAt(0, -0.2, 0.3, 0.7), { hPitch: 0.05 });
 const OPENED = (s: Side): Part => P(hand(s, [0.5, 0.08, 0.16], [0, 0.4, 0.9], [0.9, -0.4, -0.3], [0.95, 0.15, 0.1]), hand(flip(s), [0.4, 0.38, -0.02], [0, 0, 1], [1, -0.2, -0.3], [0.6, 0.8, 0]), { cRoll: 0.12 * s, hYaw: 0.16 * s, hPitch: -0.1, cPitch: -0.06 });
-move("hn-open", [R(0, "step", 0.2, 0, 0.3), L(1, "step", 0.0, 0), R(2, "step", 0.28, 0.06, 0.9), L(3, "touch", 0.06, -0.1, 0.5), L(4, "step", -0.18, 0, -0.3), R(5, "step", 0.0, 0), L(6, "step", -0.28, 0.06, -0.9), R(7, "touch", -0.06, -0.1, -0.5)], { bounce: 0.045, hip: 0.8, sink: 0.01 }, [1, 5].flatMap((c): Hit[] => { const s: Side = c < 5 ? 1 : -1; return [[c, SALUTE(s, 0), 0.4], [c + 0.6, CHIN, 0.42], [c + 1.2, CHIN], [c + 1.75, SALUTE(s, 0), 0.4], [c + 2.6, OPENED(s), 0.6], [c + 3.2, OPENED(s)], [c + 3.65, DOWN, 0.4]]; }), { face: (p) => { const q = wrap(p); return 0.7 * (during(q, 2.1, 3.5, 0.5) - during(q, 6.1, 7.5, 0.5)); } });
+move("hn-open", [R(0, "step", 0.2, 0, 0.3), L(1, "step", 0.0, 0), R(2, "step", 0.28, 0.06, 0.9), L(3, "touch", 0.06, -0.1, 0.5), L(4, "step", -0.18, 0, -0.3), R(5, "step", 0.0, 0), L(6, "step", -0.28, 0.06, -0.9), R(7, "touch", -0.06, -0.1, -0.5)], { bounce: 0.045, hip: 0.8, sink: 0.01 }, [1, 5].flatMap((c): Hit[] => { const s: Side = c < 5 ? 1 : -1; return [[c, TOGETHER, 0.4], [c + 0.6, CHIN, 0.42], [c + 1.2, CHIN], [c + 1.75, TOGETHER, 0.4], [c + 2.6, OPENED(s), 0.6], [c + 3.2, OPENED(s)], [c + 3.65, DOWN, 0.4]]; }), { face: (p) => { const q = wrap(p); return 0.7 * (during(q, 2.1, 3.5, 0.5) - during(q, 6.1, 7.5, 0.5)); } });
 /** both arms over your head to one side, and open to the sky, four times; the last two with a foot flicked up behind */
 const RAINBOW: Part = P({ hL: [-0.5, 0.14, 0.06], hR: [-0.12, 0.43, 0.08] }, { pL: [0, -0.5, 0.9], pR: [0, -0.8, 0.5] }, { qL: [-1, 0.1, 0], qR: [-0.95, -0.1, 0] }, elbows(1, 0, 0), { cRoll: 0.12, hRoll: 0.07, hPitch: -0.05 });
 move("hn-sky", [R(0, "step", 0.1, 0.1), L(1, "step", -0.08, 0.18), R(2, "step", 0.1, 0.1), L(3, "step", -0.1, 0.02), R(4, "step", 0.1, 0), L(5, "flick", -0.12, -0.1, -0.2, 0.24), L(6, "step", -0.1, 0), R(7, "flick", 0.12, -0.1, 0.2, 0.24)], { bounce: 0.055, hip: 1.1, sink: 0.01 }, [1, 3, 5, 7].flatMap((c): Hit[] => [[c, RAINBOW, 0.5], [c + 0.65, VEE, 0.5], [c + 1.3, P(VEE, { hRoll: -0.06 })]]));

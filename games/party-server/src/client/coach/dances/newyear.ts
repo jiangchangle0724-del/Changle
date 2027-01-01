@@ -3,7 +3,7 @@
 // held up before it's eaten. They were a few centimetres in front of the chest, and five songs are made of them
 // (2027-01-01). The weight goes from foot to foot under all of them; whoever sits just does the arms.
 import { L, R, type Fall } from "../footwork";
-import { P, elbows, hand, palms } from "../kit";
+import { P, elbows, fistInPalm, hand, palms } from "../kit";
 import { type Part } from "../pose";
 import { routine, type Hit } from "../routine";
 
@@ -34,8 +34,8 @@ move("ny-dumpling", [R(0, "lean", 0.18, 0, 0.3), L(1, "lean", -0.16, 0, -0.3), R
 const STRUT = (s: Side): Part => P(hand(s, [0.27, -0.28, -0.16], [-0.9, 0, -0.3], [0.9, -0.2, -0.9]), hand(flip(s), [0.22, 0.02, 0.4], [-0.9, 0, -0.3], [0.9, -0.7, -0.2]), { cYaw: 0.34 * s, yaw: 0.06 * s, hYaw: -0.3 * s, cRoll: -0.1 * s, hRoll: -0.1 * s, cPitch: -0.1, hPitch: -0.1, sR: [0, 0.03 * s], sL: [0, -0.03 * s] });
 move("ny-swagger", ALL8.map((c) => (c % 2 ? R(c - 1, "step", 0.2, 0.03, 0.5) : L(c - 1, "step", -0.2, 0.03, -0.5))), { bounce: 0.06, hip: 1.5, sink: 0.015, turn: 0.2 }, ALL8.map((c): Hit => [c, STRUT(c % 2 ? 1 : -1), 0.6]));
 /** 拱手拜年: the right fist in the left palm, out at arm's length and shaken; to the right, to the left; and all the way down */
-const SALUTE = (s: Side | 0, k: number): Part => P({ hR: [0.012, 0.06 - 0.14 * k, 0.3], hL: [-0.014, 0.055 - 0.14 * k, 0.32] }, { pR: [-1, 0, 0.3], pL: [1, 0, 0.3] }, elbows(0.9, -0.3, -0.2), { cYaw: 0.24 * s, yaw: 0.3 * s, hYaw: 0.1 * s, cRoll: -0.05 * s, pitch: 0.05 * k, cPitch: 0.07 * k, hPitch: 0.03 });
-const BOWED: Part = P({ hR: [0.012, -0.1, 0.3], hL: [-0.014, -0.105, 0.32] }, { pR: [-1, 0, 0.3], pL: [1, 0, 0.3] }, elbows(0.9, -0.3, -0.2), { pitch: 0.42, cPitch: 0.24, hPitch: 0.1, pz: -0.05, py: -0.03 });
+const SALUTE = (s: Side | 0, k: number): Part => P(fistInPalm(0, -0.04 - 0.14 * k, 0.32), { cYaw: 0.24 * s, yaw: 0.3 * s, hYaw: 0.1 * s, cRoll: -0.05 * s, pitch: 0.05 * k, cPitch: 0.07 * k, hPitch: 0.03 });
+const BOWED: Part = P(fistInPalm(0, -0.1, 0.31), { pitch: 0.42, cPitch: 0.24, hPitch: 0.1, pz: -0.05, py: -0.03 });
 const SHAKEN = (c: number, s: Side | 0): Hit[] => [[c, SALUTE(s, 1), 0.4], [c + 0.5, SALUTE(s, 0), 0.34], [c + 1, SALUTE(s, 1), 0.34], [c + 1.45, SALUTE(s, 0), 0.34]];
 move("ny-gongxi", [R(0, "lean", 0.13, 0, 0.1), L(1, "lean", -0.13, 0, -0.1), R(2, "step", 0.26, 0, 0.4), L(4, "step", -0.26, 0, -0.4), R(6, "step", 0.12, 0, 0.1), L(7, "step", -0.12, 0, -0.1)], { bounce: 0.045, hip: 0.8, sink: 0.01 }, [...SHAKEN(1, 0), ...SHAKEN(3, 1), ...SHAKEN(5, -1), [7, BOWED, 0.5], [7.5, BOWED], [8, P(SALUTE(0, 0), { hPitch: -0.06 }), 0.44]]);
 
