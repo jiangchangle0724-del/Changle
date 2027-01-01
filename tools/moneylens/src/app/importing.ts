@@ -24,6 +24,7 @@ import { type PdfHints, readPdfStatement } from "../core/pdfstatement";
 import { readScan, readScans, type Scan, type ScanRead } from "../core/scans";
 import type { Shot, Where } from "../core/shots";
 import type { PdfPage } from "../core/pdftext";
+import { type Pasted, pastedAs } from "../core/pasted";
 import { readStatementFile, textOf } from "../core/read";
 import { sniff } from "../core/sniff";
 import { isWalletPdf, readWalletPdf } from "../core/walletpdf";
@@ -45,7 +46,9 @@ export type Refusal = ImportError | PdfError | "no-pdf-reader" | "no-reader"
   /** A PDF of Alipay's or WeChat Pay's for others to see, that could not be read (walletpdf.ts). */
   | "for-others"
   /** Of pictures (web/app/ui/pictures.ts): none of a payment app's bill, none with a payment whole on it, one that is no picture, nothing on this device that can read them. */
-  | "not-a-bill" | "a-receipt" | "no-payments" | "no-picture" | "no-picture-reader";
+  | "not-a-bill" | "a-receipt" | "no-payments" | "no-picture" | "no-picture-reader"
+  /** What was pasted has no transactions in it (core/pasted.ts). */
+  | "nothing-pasted";
 
 export type Reading =
   /** Not read, for this reason. */
@@ -103,6 +106,15 @@ export function readPages(pages: readonly PdfPage[], hints: Hints, scan?: Omit<S
   const read = readPdfStatement(pages, saidOf(hints));
   // (one of theirs that is set out in some other way: the file for one's own books can be read)
   return read.ok ? { is: "read", from: "pdf", statements: read.statements } : { is: "refused", why: isWalletPdf(pages) ? "for-others" : read.error };
+}
+
+/** Reads what was pasted off a bank's page: a table as a file with the same in it is read, a list as one off a picture of it is. `page`, `scan`: what the list was made into, to be read again with an answer. */
+export function readPasted(pasted: Pasted, hints: Hints): { reading: Reading; page?: PdfPage; scan?: Omit<Scan, "pages"> } {
+  const as = pastedAs(pasted, hints.today);
+  if (!as) return { reading: { is: "refused", why: "nothing-pasted" } };
+  if (as.is === "table") return { reading: readFile(new TextEncoder().encode(as.text), hints) };
+  const scan = { pasted: true as const, parts: [[{ shot: 0, from: -Infinity, down: 0 }]], falls: [null], low: [], ...(as.pending ? { pending: true } : {}) };
+  return { reading: readPages([as.page], hints, scan), page: as.page, scan };
 }
 
 /** Reads a CSV file's text again with a layout: one the person corrected with an answer, or made by saying which column is which. */
