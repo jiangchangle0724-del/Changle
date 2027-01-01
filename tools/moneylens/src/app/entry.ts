@@ -68,6 +68,19 @@ export function enteredBefore(store: Store, most: number): Before[] {
   return found;
 }
 
+const DOLLARS = new Set(["CAD", "USD", "AUD", "HKD", "SGD", "TWD", "NZD"]);
+/** Someone who paid in another money so many days before or after is away, it can be supposed. */
+const AWAY = 10;
+/**
+ * What a receipt that does not say is in: what cash was in around that day, where that is another country's (and what its
+ * sign allows); else what everything is told in.
+ */
+export function cashThen(store: Store, day: Day, main: string, dollars = false): string {
+  const of = new Map(accounts(store).filter((a) => a.wallet === "cash").map((a) => [a.id, a.currency])), off = (l: Txn): number => Math.abs(daysBetween(l.posted, day));
+  const near = txns(store).filter((l) => l.importId === undefined && of.has(l.account) && off(l) <= AWAY).sort((a, b) => off(a) - off(b) || (a.posted < b.posted ? 1 : -1))[0], then = near && of.get(near.account)!;
+  return then && (!dollars || DOLLARS.has(then)) ? then : dollars && !DOLLARS.has(main) ? "CAD" : main;
+}
+
 /** A card's line comes so many days after what it was for, at most. */
 const LATE = 7;
 /** A line that may be what this receipt is of: as much, in that money, out of an open account on that day or within a week of it. The nearest. */

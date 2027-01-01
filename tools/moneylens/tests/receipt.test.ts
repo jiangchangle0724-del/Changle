@@ -1,7 +1,7 @@
 /** A shop's receipt, off a photograph of it (src/core/receipt.ts): whose, when, how much, paid how. Every shop, name and sum is invented (SEC-12). */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { heldAlready } from "../src/app/entry";
+import { cashThen, enter, heldAlready } from "../src/app/entry";
 import { answer } from "../src/app/readerjob";
 import { receiptOf, type Receipt } from "../src/core/receipt";
 import type { Piece, Shot } from "../src/core/shots";
@@ -25,7 +25,7 @@ const read = (lines: readonly Line[], day?: string, doubt?: readonly number[]): 
 
 test("a market's, paid in cash: what it came to is not what was handed over, and its own sums say so", () => {
   const lines: Line[] = ["# EMBERLEAF MARKET", "1234 MAPLE ST", "VANCOUVER BC V5K 0A1", "604-555-0142", "12/29/2026 16:42", ["APPLES", "3.20"], ["RICE 8KG", "12.99"], ["SUBTOTAL", "16.19"], ["GST", "0.81"], ["TOTAL", "$17.00"], ["CASH", "20.00"], ["CHANGE", "3.00"], "THANK YOU"];
-  assert.deepEqual(read(lines), { who: "Emberleaf Market", day: "2026-12-29", total: 1700, paid: "cash" });
+  assert.deepEqual(read(lines), { who: "Emberleaf Market", day: "2026-12-29", total: 1700, currency: "CAD", paid: "cash" });
   const { where } = receiptOf(slip(lines))!;
   // (where that stands, so that it can be shown; and sure of it, since two other sums say the same)
   const row = slip(lines).pieces.find((p) => p.text === "$17.00")!;
@@ -39,14 +39,40 @@ test("at a table, by card, with a tip: the last total is what was paid, and the 
 
 test("in Chinese, with its English name under it; cash and what came back", () => {
   assert.deepEqual(read(["# 雾灯小馆", "FOGLAMP KITCHEN", "8888 No. 3 Rd, Richmond, BC", "2026-12-28 19:05", ["云吞面", "$16.00"], ["叉烧饭", "$42.00"], ["小计", "$58.00"], ["GST", "$2.90"], ["合计", "$60.90"], ["现金", "$70.00"], ["找零", "$9.10"]]),
-    { who: "雾灯小馆 FOGLAMP KITCHEN", day: "2026-12-28", total: 6090, paid: "cash" });
+    { who: "雾灯小馆 FOGLAMP KITCHEN", day: "2026-12-28", total: 6090, dollars: true, paid: "cash" });
   assert.deepEqual(read(["竹影便利", "日期 2026年12月20日", "合计：88元", "支付宝"]), { who: "竹影便利", day: "2026-12-20", total: 8800, currency: "CNY", paid: "alipay" });
 });
 
 test("a pump's, a till's last line set large with its amount under it, and letters read for figures", () => {
-  assert.deepEqual(read(["LANTERN GAS #114", "29DEC2026 08:11", ["PUMP 4 REGULAR", "38.332L"], ["SALE", "$65.12"], "INTERAC CHEQUING", "CARD NUMBER: *******8890"]), { who: "Lantern Gas", day: "2026-12-29", total: 6512, paid: "card", last4: "8890" });
-  assert.deepEqual(read(["SPROUTLAMP CAFE", "30/12/26", ["LATTE", "5.25"], ["T0TAL", ""], "# $5.51"]), { who: "Sproutlamp Cafe", day: "2026-12-30", total: 551 });
+  assert.deepEqual(read(["LANTERN GAS #114", "29DEC2026 08:11", ["PUMP 4 REGULAR", "38.332L"], ["SALE", "$65.12"], "INTERAC CHEQUING", "CARD NUMBER: *******8890"]), { who: "Lantern Gas", day: "2026-12-29", total: 6512, dollars: true, paid: "card", last4: "8890" });
+  assert.deepEqual(read(["SPROUTLAMP CAFE", "30/12/26", ["LATTE", "5.25"], ["T0TAL", ""], "# $5.51"]), { who: "Sproutlamp Cafe", day: "2026-12-30", total: 551, dollars: true });
   assert.equal(read(["SPROUTLAMP CAFE", ["SUBT0TAL", "10.00"], ["TAX", "0.50"], ["TOTAI", "10.50"]])!.total, 1050);
+});
+
+test("cash goes to the nearest five cents: what was paid is what was handed over, less the change; and in French", () => {
+  assert.deepEqual(read(["MOSSGATE HARDWARE", "2026-12-30", ["SUBTOTAL", "45.55"], ["GST", "2.28"], ["TOTAL", "47.83"], ["ROUNDING", "0.02"], ["CASH", "50.00"], ["CHANGE", "2.15"]]), { who: "Mossgate Hardware", day: "2026-12-30", total: 4785, paid: "cash" });
+  assert.deepEqual(read(["BOULANGERIE GIVRE", "Montréal, QC", "2026-12-28", ["SOUS-TOTAL", "10,00 $"], ["TPS", "0,50 $"], ["TVQ", "1,00 $"], ["TOTAL", "11,50 $"], ["COMPTANT", "20,00 $"], ["MONNAIE", "8,50 $"]]), { who: "Boulangerie Givre", day: "2026-12-28", total: 1150, currency: "CAD", paid: "cash" });
+  assert.equal(read(["DUSKFOG COFFEE", ["LATTE", "5.25"], ["AMT DUE", "5.51"]])!.total, 551);
+});
+
+test("which money it is in: taxes that only Canada has, an address, or its sign; words that end like a country's do not say so", () => {
+  const money = (...lines: Line[]): (string | boolean | undefined)[] => { const r = read(["DUSKFOG COFFEE", ...lines])!; return [r.currency, r.dollars]; };
+  assert.deepEqual(money(["AMOUNT $12.00", ""], ["DISCOUNT $2.00", ""], ["BONUS $1.00", ""], ["MC $12.00", ""], ["TOTAL", "$12.00"]), [undefined, true]);
+  assert.deepEqual(money(["ラーメン", "$18.00"], ["PST 7%", "$1.26"], ["TOTAL", "$20.16"]), ["CAD", undefined]);
+  assert.deepEqual(money("VANCOUVER, B.C. V5K 0A1", ["TOTAL", "20.16"]), ["CAD", undefined]);
+  assert.deepEqual(money(["ラーメン", "$18.00"], ["TOTAL", "$18.00"]), [undefined, true]);
+  assert.deepEqual(money(["ラーメン", "1,200"], ["合計", "1,200"]), ["JPY", undefined]);
+  assert.deepEqual(money(["合计", "¥ 20.00"]), ["CNY", undefined]);
+  assert.deepEqual(money(["TOTAL", "US$ 20.00"]), ["USD", undefined]);
+  assert.deepEqual(money(["TOTAL", "20.00"]), [undefined, undefined]);
+});
+
+test("one that does not say is in what cash was in around that day, where its sign allows; else in what is usual", async () => {
+  const { store } = await emptyBook(), cash = (money: string, posted: string, amount: number): void => { assert.ok(enter(store, { by: { cash: money }, posted, amount, description: "Noodles", category: null, note: "" }, `Cash in ${money}`, "2026-12-30").ok); };
+  cash("CNY", "2026-11-20", -5000);
+  assert.deepEqual([cashThen(store, "2026-11-26", "CAD"), cashThen(store, "2026-11-26", "CAD", true), cashThen(store, "2026-12-26", "CAD")], ["CNY", "CAD", "CAD"]);
+  cash("USD", "2026-11-25", -2000);
+  assert.deepEqual([cashThen(store, "2026-11-26", "CAD", true), cashThen(store, "2026-11-19", "CAD"), cashThen(store, "2027-01-01", "CNY", true)], ["USD", "CNY", "CAD"]);
 });
 
 test("a day written in figures is the last it can be by the day of the picture", () => {

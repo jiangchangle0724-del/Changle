@@ -19,7 +19,9 @@ export type Receipt = {
   day?: Day;
   /** In the smallest units of `currency`, or of whatever is usual here where it names none. */
   total?: number;
+  /** Where it says which; `dollars`: it only says "$", and not whose. */
   currency?: string;
+  dollars?: true;
   /** As far as it says: with cash, with a card (the last four digits of it), or with one of the two payment apps. */
   paid?: "cash" | "card" | "alipay" | "wechat";
   last4?: string;
@@ -30,24 +32,33 @@ export type Receipt = {
 /** What stands before what it came to, the surest first. */
 const TOTALS: readonly (readonly [RegExp, number])[] = [
   [/\bgrand\s?total\b|\btotal\s?(?:due|paid|payable|amount)\b|实\s?[付收]|应\s?[付收]/i, 5],
-  [/\btotal\b|\btotai\b|合\s?[计計]|[总總]\s?[计計额額]/i, 4],
-  [/\b(?:amount|balance)\s?(?:due|payable|paid)\b|\bto\s?pay\b|\bpay\s?this\b/i, 4],
+  [/\btotal\b|\btotai\b|\bttl\b|合\s?[计計]|[总總]\s?[计計额額]/i, 4],
+  [/\b(?:amount|amt|balance|bal)\.?\s?(?:due|payable|paid)\b|\bto\s?pay\b|\bpay\s?this\b/i, 4],
   [/^(?:amount|amt|purchase|sale|charge[sd]?)\b|金\s?[额額]/i, 2],
 ];
 /** Words that have one of those in them and are another sum. */
-const NO_TOTAL = /sub\s?-?\s?tota[li]|小\s?[计計]|\btotal\s?(?:tax(?:es)?|gst|pst|hst|vat|savings?|saved|discounts?|items?|qty|units?|points?|pieces?|number|before|excl)|\b(?:tax(?:es)?|gst|pst|hst|items?|savings?|discounts?)\s?total\b|\bitems?\s?(?:sold|count)\b|\bpoints?\b|\b(?:change|tendered|you\s?saved)\b|找\s?[零续]|[优優]惠|折\s?扣|件\s?数|税\s?[额額]/i;
-const SUBTOTAL = /sub\s?-?\s?tota[li]|小\s?[计計]/i, TAX = /\b(?:gst|pst|hst|qst|tvq|tps|vat|tax(?:es)?|liquor tax)\b|税/i, TIP = /\b(?:tip|gratuity)\b|小\s?[费費]/i;
-const CASH = /\bcash\b(?!\s?(?:back|ier|out|advance))|[现現]\s?金/i, CHANGE = /\bchange\b|找\s?[零续]/i;
+const NO_TOTAL = /(?:sub|sous)\s?-?\s?tota[li]|小\s?[计計]|\btotal\s?(?:tax(?:es)?|gst|pst|hst|vat|savings?|saved|discounts?|items?|qty|units?|points?|pieces?|number|before|excl)|\b(?:tax(?:es)?|gst|pst|hst|items?|savings?|discounts?)\s?total\b|\bitems?\s?(?:sold|count)\b|\bpoints?\b|\b(?:change|tendered|you\s?saved)\b|找\s?[零续]|[优優]惠|折\s?扣|件\s?数|税\s?[额額]/i;
+const SUBTOTAL = /(?:sub|sous)\s?-?\s?tota[li]|小\s?[计計]/i, TAX = /\b(?:gst|pst|hst|qst|tvq|tps|vat|tax(?:es)?|liquor tax)\b|税/i, TIP = /\b(?:tip|gratuity)\b|小\s?[费費]/i;
+const CASH = /\b(?:cash|comptant)\b(?!\s?(?:back|ier|out|advance))|[现現]\s?金/i, CHANGE = /\b(?:change|monnaie)\b|找\s?[零续]/i;
+/** There are no cents to pay with in Canada since 2013: cash goes to the nearest five. */
+const ROUNDED = 2;
 const CARD = /\b(?:visa|master\s?card|m\/?c|amex|american express|interac|debit|credit(?:\s?card)?|approved|auth(?:ori[sz]ation)?\s?(?:#|no|code|num)|contactless|tap|chip(?:\s?read)?|pin verified)\b|刷\s?卡|[银銀]行卡|信用卡/i;
 const APPS: readonly (readonly [RegExp, "alipay" | "wechat"])[] = [[/\balipay\b|支付[宝寶]/i, "alipay"], [/\bwe\s?chat\s?pay\b|微信/i, "wechat"]];
 const LAST4 = /(?:[*xX•#·]\s?){2,}[-\s]*(\d{4})(?!\d)|\b(?:card|acct|account|visa|mastercard|debit|amex)\b[^\d]{0,14}(\d{4})(?!\d)/i;
 
 /** What a row says in money: with its cents; or, where the money has none, whole. */
 const CENTS = /(?:\d{1,3}(?:[, ]\d{3})+|\d+)[.,]\d{2}(?!\d)/.source, WHOLE = /(?:\d{1,3}(?:,\d{3})+|\d{1,7})/.source;
+/** What a receipt is in, the surest first. (Words end in "us", "nt" and "c": "AMOUNT $5.00" is no money of Taiwan's.) */
 const MONEY: readonly (readonly [RegExp, string])[] = [
-  [/US\s?\$|\bUSD\b/, "USD"], [/HK\s?\$|\bHKD\b/, "HKD"], [/NT\s?\$|\bTWD\b|\bNTD\b/, "TWD"], [/CA?\s?\$|\bCAD\b/, "CAD"], [/€|\bEUR\b/, "EUR"], [/£|\bGBP\b/, "GBP"], [/₩|\bKRW\b|원/, "KRW"],
-  [/円|\bJPY\b|[ぁ-んァ-ヶ]/, "JPY"], [/[¥￥]|\b(?:RMB|CNY)\b|\d\s?元/, "CNY"],
+  // (taxes that are charged in Canada and nowhere else)
+  [/\b(?:PST|HST|QST|TPS|TVQ|TVH)\b/, "CAD"],
+  [/\bUS\s?\$|\bUSD\b/, "USD"], [/\bHK\s?\$|\bHKD\b/, "HKD"], [/\bNT\s?\$|\b(?:TWD|NTD)\b/, "TWD"], [/\bCA?\s?\$|\bCAD\b/, "CAD"], [/€|\bEUR\b/, "EUR"], [/£|\bGBP\b/, "GBP"],
+  [/₩|\bKRW\b|\d\s?원/, "KRW"], [/\bJPY\b|\d\s?円/, "JPY"], [/\b(?:RMB|CNY)\b|\d\s?元/, "CNY"],
+  // (an address here: its province and the postal code after it)
+  [/\b(?:BC|B\.C\.|AB|SK|MB|ON|QC|NB|NS|PE|NL|YT|NT|NU)[\s,.]*[A-Z]\d[A-Z]\b/, "CAD"],
 ];
+/** What it is in by its letters or by a sign two countries have, where it has no "$": a menu in Japanese is no yen's with one. */
+const SIGNS: readonly (readonly [RegExp, string])[] = [[/[ぁ-んァ-ヶ]|円/, "JPY"], [/[¥￥]/, "CNY"]];
 const CENTLESS = new Set(["JPY", "KRW"]);
 
 type Row = { text: string; runs: PdfRun[]; y: number; h: number; amount?: number };
@@ -111,7 +122,8 @@ function whoOn(rows: readonly Row[], until: number): string | undefined {
 /** What a receipt on a picture says; null where nothing on it is one. `usual`: the currency of a receipt that names none. */
 export function receiptOf(shot: Shot, usual = "CAD"): Receipt | null {
   const leaf = leafOf(shot), lines = linesOf(leaf.page);
-  const all = lines.map((line) => line.runs.map((run) => run.text).join(" ")).join("\n"), currency = MONEY.find(([said]) => said.test(all))?.[1];
+  const all = lines.map((line) => line.runs.map((run) => run.text).join(" ")).join("\n"), dollars = all.includes("$");
+  const currency = (MONEY.find(([said]) => said.test(all)) ?? (dollars ? undefined : SIGNS.find(([said]) => said.test(all))))?.[1];
   const money = currency ?? usual, rows = lines.map((line): Row => {
     // (a nought among letters is a letter: "T0TAL")
     const text = line.runs.map((run) => run.text).join(" ").replace(/([A-Z])0(?=[A-Z])/gi, "$1O").replace(/\s+/g, " ").trim(), amount = amountOn(text, money);
@@ -140,6 +152,7 @@ export function receiptOf(shot: Shot, usual = "CAD"): Receipt | null {
     const others = rows.flatMap((row, at) => (row.amount !== undefined && row.amount > 0 && !CASH.test(row.text) && !NO_TOTAL.test(row.text) ? [{ rank: 0, row, from: row, amount: row.amount, at }] : []));
     best = others.find((one) => says.has(one.amount)) ?? others.sort((a, b) => b.amount - a.amount)[0];
   }
+  const amount = best && cash !== undefined && Math.abs(cash - best.amount) <= ROUNDED ? cash : best?.amount;
   const firstAmount = rows.findIndex((row) => row.amount !== undefined);
 
   // ---- the day: of all it can mean, the last one there has been by the day of the picture
@@ -159,8 +172,8 @@ export function receiptOf(shot: Shot, usual = "CAD"): Receipt | null {
     return { shot: 0, y: Math.max(0, top), y1: foot, cuts: cutsOf(leaf.page, place!, leaf.parts[0]!), ...(sure ? {} : { unsure: true }), ...(fall ? { lean: fall.by + fall.more * ((top + foot) / 2) } : {}) };
   };
   return {
-    ...(who ? { who } : {}), ...(day ? { day } : {}), ...(currency ? { currency } : {}), ...(paid ? { paid } : {}), ...(last4 && paid === "card" ? { last4: (last4[1] ?? last4[2])! } : {}),
-    ...(best ? { total: best.amount, where: where() } : {}),
+    ...(who ? { who } : {}), ...(day ? { day } : {}), ...(currency ? { currency } : dollars ? { dollars } : {}), ...(paid ? { paid } : {}), ...(last4 && paid === "card" ? { last4: (last4[1] ?? last4[2])! } : {}),
+    ...(best ? { total: amount!, where: where() } : {}),
   };
 }
 

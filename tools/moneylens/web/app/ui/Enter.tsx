@@ -6,7 +6,7 @@ import { classify } from "../../../src/core/classify";
 import { addDays } from "../../../src/core/dates";
 import { parseAmount, toDecimalString } from "../../../src/core/amounts";
 import { RATED } from "../../../src/core/rates";
-import { enter, enteredBefore, guessedFor, heldAlready, takeOut, type Before, type PaidWith } from "../../../src/app/entry";
+import { cashThen, enter, enteredBefore, guessedFor, heldAlready, takeOut, type Before, type PaidWith } from "../../../src/app/entry";
 import { accounts, bookOf, txns } from "../../../src/app/ledger";
 import { moneyOf, toldOn } from "../../../src/app/onemoney";
 import { NOTE_MAX } from "../../../src/app/transactions";
@@ -108,13 +108,13 @@ function Sheet({ store, initial, back, keeping, saved }: { store: Store; initial
   function fill(read: Read): void {
     setSlip((now) => now && { ...now, read });
     if ("why" in read) return;
-    const { total, who, day, paid, last4, currency: said } = read.receipt, cards = start.held.filter(({ a }) => a.kind === "credit");
-    const own = start.held.find(({ a }) => (last4 !== undefined && a.last4 === last4) || (paid !== undefined && a.wallet === paid)) ?? (paid === "card" && cards.length === 1 ? cards[0] : undefined);
-    if (own) setBy({ account: own.a.id });
-    else if (paid !== "card") { const money = said ?? cash; setCash(money); setBy({ cash: money }); }
+    const { total, who, day, paid, last4, currency: said, dollars } = read.receipt, cards = start.held.filter(({ a }) => a.kind === "credit");
+    const own = start.held.find(({ a }) => (last4 !== undefined && a.last4 === last4) || (paid !== undefined && a.wallet === paid)) ?? (paid !== "card" ? undefined : cards.length === 1 ? cards[0] : start.held.find(({ a }) => "account" in by && a.id === by.account));
     // (paid in another country's money with a card of ours: what that was on its day, once there are rates; the statement has the last word)
-    const other = own && said && said !== own.a.currency ? own.a.currency : null, on = day && day < today ? day : today;
-    if (total !== undefined) setAmount(other ? "" : toDecimalString(total, own?.a.currency ?? said ?? main));
+    const other = own && said && said !== own.a.currency ? own.a.currency : null, on = day && day < today ? day : today, money = said ?? cashThen(store, on, main, dollars);
+    if (own) setBy({ account: own.a.id });
+    else { setCash(money); setBy({ cash: money }); }
+    if (total !== undefined) setAmount(other ? "" : toDecimalString(total, own?.a.currency ?? money));
     if (other && total !== undefined) void ratesFor(store, on).then(() => { const told = toldOn(total, said!, other, on); if (told !== null) setAmount((now) => now || toDecimalString(told, other)); });
     if (who) setWhat(who);
     if (day) setPosted(day > today ? today : day);
