@@ -15,6 +15,7 @@ import { PARTY_ANIMS } from "./partymoves";
 import { NY_ANIMS } from "./newyearmoves";
 import { SONG_ANIMS } from "./songmoves";
 import { DANCE_ANIMS } from "./dances";
+import { detour } from "./detours";
 import { EXERCISE_ANIMS } from "./exercise";
 import { HIT_ANIMS } from "./hits";
 import { HUAGU_ANIMS } from "./huagu";
@@ -198,6 +199,7 @@ export function poseOf(doing: Doing, p: number, secs: number): Pose {
   const anim = doing.kind === "move" ? (moveAnim(doing.id) ?? CLAPPING) : doing.kind === "ready" ? READY[doing.part] : doing.kind === "cheer" ? CHEER : doing.kind === "invite" ? INVITE : CLAPPING;
   const o = anim.pose(p);
   anim.extra?.(p, o);
+  if (doing.kind === "move") detour(doing.id, p, o, anim.len);
   if (doing.kind === "move" && doing.only === "hands") return handsOnly(o, p);
   groove(o, p - Math.floor(p), anim.groove);
   return doing.kind === "move" && doing.only === "feet" ? feetOnly(o) : o;

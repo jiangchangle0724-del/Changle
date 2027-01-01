@@ -4,7 +4,7 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { BoardPage, BookPage, CustomOffer } from "../../src/api.ts";
 import { SESSION } from "../accounts.ts";
-import { as, DAY, phone, putAway, whole, word } from "./help.ts";
+import { as, DAY, phone, putAway, shopOf, whole, word } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -89,4 +89,46 @@ test("a cake's day, picked and then taken by somebody else: read again, it isn't
   await Promise.all([page.waitForResponse((res) => its(new URL(res.url()))), morning(page)]);
   await expect(picked).toHaveCount(0);
   await expect(page.locator(".dock-when span")).toHaveCount(0);
+});
+
+test("a phone whose own clock is wrong (set by hand to the hour here, its time zone left at home's) says the days as they are: a shop's, home's, a merchant's", async ({ browser, request }) => {
+  const { slug } = await shopOf(request, "kitchen", ["冬瓜排骨汤", "腊味糯米鸡", "梅菜扣肉"], { 0: { days: [2, 4] }, 1: { days: [0, 6] } }, { slots: { days: [0, 1, 2, 3, 4, 5, 6], from: 0, to: 1440, length: 60, cap: 0, lead: 0, ahead: 8 } });
+  const tables = await hall(request);
+  const read = async (wrong: number) => {
+    const said: string[][] = [];
+    for (const [path, days, session] of [
+      [`/tuan/s/${slug}`, '[role="group"][aria-label="哪天要"] button', undefined],
+      ["/tuan/", ".when button", undefined],
+      [`/tuan/my/s/${tables}/booking`, "option", SESSION.leader],
+    ] as const) {
+      const page = await phone(browser, { session });
+      if (wrong)
+        await page.addInitScript((by) => {
+          const Right = Date;
+          window.Date = class extends Right {
+            constructor(...at: [number]) {
+              super(...(at.length ? at : ([Right.now() + by] as [number])));
+            }
+            static now = () => Right.now() + by;
+          } as DateConstructor;
+        }, wrong);
+      // (Cloudflare writes the time over every answer; the server here doesn't)
+      await page.route("**/tuan/api/**", async (route) => {
+        const got = await route.fetch();
+        await route.fulfill({ response: got, headers: { ...got.headers(), date: new Date().toUTCString() } });
+      });
+      await page.goto(path);
+      await expect(page.locator("h1").first()).toBeVisible();
+      await expect(page.locator(days).first()).toBeAttached();
+      await page.waitForTimeout(300);
+      said.push(await page.locator(days).allTextContents());
+    }
+    return said;
+  };
+  const right = await read(0);
+  expect(right[0].length).toBeGreaterThan(3);
+  expect(right[1].length).toBeGreaterThan(3);
+  expect(right[2].join()).toContain("今天");
+  expect(await read(-16 * 3_600_000)).toEqual(right);
+  expect(await read(9 * 3_600_000)).toEqual(right);
 });

@@ -9,7 +9,7 @@ import type { Pose } from "../coach/pose";
 import { ANKLE_Y, CHEST_Y, FOREARM, HIP_W, HIP_Y, SHIN, SHOULDER_W, SHOULDER_Y, SPINE_Y, THIGH, UPPER_ARM } from "../coach/sizes";
 import type { HandShape } from "./hands";
 import type { Pack } from "./pack";
-import { Arm, CAP, putCap, solveArms, type Build as Limbs, type World } from "./solve";
+import { Arm, CAP, Way, putCap, solveArms, type Build as Limbs, type World } from "./solve";
 
 export const NECK_Y = SHOULDER_Y + 0.04;
 export const HEAD_Y = 0.05;
@@ -78,8 +78,9 @@ export class Bones {
   readonly arms = { R: new Arm(1), L: new Arm(-1) };
   /** what a hand stays out of, this frame */
   readonly solid: World = { trunk: new Float64Array(CAP * 8), trunkN: 0, head: new Float64Array(CAP * 4), headN: 0, legs: new Float64Array(CAP * 4), legsN: 0, front: [0, 0, 1] };
-  /** how many times the arms are gone over */
-  rounds = 5;
+  /** how many times the arms are gone over, at most: it's a long way round that head */
+  rounds = 14;
+  private readonly round = { R: new Way(), L: new Way() };
 
   constructor(
     pack: Pack,
@@ -141,7 +142,8 @@ export class Bones {
   apply(p: Pose, dt: number, hands: readonly [HandShape, HandShape] = ["open", "open"]) {
     const g = (n: string) => this.b.get(n)!;
     const L = this.lag;
-    if (this.fresh || dt <= 0 || dt > 0.25) {
+    const still = this.fresh || dt <= 0 || dt > 0.25;
+    if (still) {
       L.hYaw.set(p.hYaw);
       L.hPitch.set(p.hPitch);
       L.hRoll.set(p.hRoll);
@@ -195,7 +197,7 @@ export class Bones {
       g(`foot${s}`).quaternion.copy(shin).invert().multiply(world);
     }
     this.root.updateMatrixWorld(true);
-    this.reach(p, hands);
+    this.reach(p, hands, still ? 0 : dt);
     this.root.updateMatrixWorld(true);
   }
 
@@ -208,7 +210,7 @@ export class Bones {
   private readonly toBody = new Matrix4();
 
   /** Both arms where the pose wants them, or as near as the head, the chest, the legs and each other let them. */
-  private reach(p: Pose, hands: readonly [HandShape, HandShape]) {
+  private reach(p: Pose, hands: readonly [HandShape, HandShape], dt: number) {
     const g = (n: string) => this.b.get(n)!;
     const w = this.solid;
     // (everything in the space the body stands in: the mesh may be small, turned, squashed)
@@ -238,6 +240,7 @@ export class Bones {
     const chestQ = this.chest.getWorldQuaternion(this.q.chest).premultiply(inv);
     const f = this.v.c.set(0, 0, 1).applyQuaternion(chestQ);
     w.front = [f.x, f.y, f.z];
+    w.beside = this.build.head > 1.1 ? 1 : 0;
     for (const s of SIDES) {
       const a = this.arms[s];
       const [hand, palm, elbow, sh] = s === "R" ? [p.hR, p.pR, p.eR, p.sR] : [p.hL, p.pL, p.eL, p.sL];
@@ -256,6 +259,7 @@ export class Bones {
     solveArms(this.arms.R, this.arms.L, w, LIMBS, this.rounds);
     for (const s of SIDES) {
       const a = this.arms[s];
+      this.round[s].ease(a, LIMBS, dt);
       const up = g(`up${s}`);
       const lo = g(`lo${s}`);
       const upQ = this.q.b.copy(chestQ);

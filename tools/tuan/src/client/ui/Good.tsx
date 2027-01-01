@@ -18,7 +18,7 @@ import { fullName, priceUnit, weighed } from "../../engine/types";
 import { inPlace } from "../alike";
 import { photoUrl } from "../api";
 import { getLang, packPrice, said, soldWords, t, unitName } from "../i18n";
-import { brandStyle, IconPlus, initial, lineIn, mealSaid, Price, priceSuffix, qtyText, Stepper, useDrawn, Was } from "./common";
+import { brandStyle, IconPlus, initial, lineIn, mealSaid, Price, priceSuffix, qtyText, SmallPicture, Stepper, useDrawn, Was } from "./common";
 import { daysOf } from "./Days";
 import { multiText } from "./Deals";
 import { tick } from "./haptic";
@@ -111,6 +111,7 @@ export function Good({ good, options = null, offerId, as = "tile", shop, qty = 0
       ["", lowest.pack && as !== "tile" ? packPrice(lowest.unit, lowest.pack) : priceSuffix(lowest.unit)];
   const photo = all.find((one) => one.photo)?.photo ?? null;
   const row = as === "row";
+  const medium = wide || as === "large";
   // (what's said of it: cheaper since it was kept; else its 多件优惠, where it can be had and its options share one)
   const deal = note ?? (left && good.multi && all.every((one) => multiKey(one.multi) === multiKey(good.multi)) ? multiText(good.multi) : null);
   const rank = all.reduce((best, one) => (one.hot && (!best || one.hot < best) ? one.hot : best), 0);
@@ -121,7 +122,8 @@ export function Good({ good, options = null, offerId, as = "tile", shop, qty = 0
         {/* (a row without a picture is its words alone, as on a menu) */}
         {(photo || !row) && (
           <span class="good-pic">
-            {photo ? <img src={photoUrl(photo, wide || as === "large" ? "m" : true)} alt="" loading={first ? undefined : "lazy"} fetchpriority={first ? "high" : undefined} decoding="async" /> : <span class="good-initial">{initial(good.name)}</span>}
+            {photo && medium && <SmallPicture id={photo} under="m" />}
+            {photo ? <img src={photoUrl(photo, medium ? "m" : true)} alt="" loading={first ? undefined : "lazy"} fetchpriority={first ? "high" : undefined} decoding="async" /> : <span class="good-initial">{initial(good.name)}</span>}
             {!left && <span class="good-tag">{t("goodSoldOut")}</span>}
             {left && <SaleTag sale={lowest.sale} price={lowest.price} compareAt={lowest.compareAt} tile />}
             {badge}

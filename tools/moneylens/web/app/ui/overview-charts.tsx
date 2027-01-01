@@ -1,13 +1,13 @@
-// Only Overview draws the interactive ring and the ribbons. Load both with that screen.
-import type { CurrencyView, Share } from "../../../src/app/overview";
+// Only Overview draws the interactive ring, the ribbons and the months' pairs of bars. Load them with that screen.
+import type { CurrencyView, Flow, Share } from "../../../src/app/overview";
 import type { SharePick } from "../../../src/app/transactions";
 import type { Category } from "../../../src/core/classify";
 import { total as sum } from "../../../src/core/money";
 import { getLang, t } from "../i18n";
 import { useState } from "preact/hooks";
-import { amountText } from "./common";
+import { amountText, moneyText } from "./common";
 import { categoryClass } from "./category";
-import { monthText, shareText, Spend, wholeOf } from "./charts";
+import { bar, monthText, shareText, shortMonth, Spend, wholeOf } from "./charts";
 
 /**
  * The month's spending as a ring of its categories, and every category's figures in a list under it. Pointing at or
@@ -177,5 +177,48 @@ export function MoneyFlow({ sides, month, currency, categoryText, open }: {
         </tbody>)}
       </table>
     </details>
+  </div>;
+}
+
+/**
+ * Money in and out for each of a few months, as pairs of bars, this month's strongest. Pointing at or pressing a month
+ * says its figures on the line under the chart, which otherwise says this month's; every month's figures are in the
+ * table under it too. Where no month's records say what came in, what went out stands by itself.
+ */
+export function Bars({ rows, currency, folded = false }: { rows: Flow[]; currency: string; folded?: boolean }) {
+  const [at, setAt] = useState<number | null>(null);
+  const min = Math.min(0, ...rows.flatMap((r) => [r.income, r.spending]));
+  const max = Math.max(0, ...rows.flatMap((r) => [r.income, r.spending]));
+  const range = max - min || 1;
+  const y = (amount: number): number => 14 + (max - amount) / range * 150;
+  const zero = y(0);
+  const slot = 336 / Math.max(1, rows.length);
+  const said = rows[at ?? rows.length - 1], both = rows.some((r) => r.known !== false);
+  // (the numbers of every month, as a table: on the home, folded under its own line)
+  const table = (
+    <table class="overview-flow chart-table">
+      <caption class="sub">{t("overviewFlow")}</caption>
+      <thead><tr><th scope="col">{t("overviewMonth")}</th>{both && <th scope="col">{t("overviewIn")}</th>}<th scope="col">{t("overviewOut")}</th>{both && <th scope="col">{t("overviewNet")}</th>}</tr></thead>
+      <tbody>{rows.map((r) => <tr key={r.month}><th scope="row">{monthText(r.month)}</th>{both && <td>{r.known === false ? "–" : amountText(r.income, currency)}</td>}<td>{amountText(r.spending, currency)}</td>{both && <td>{r.known === false ? "–" : moneyText(r.net, currency)}</td>}</tr>)}</tbody>
+    </table>
+  );
+  return <div class="chart-block">
+    <svg class="chart-svg chart-bars" viewBox="0 0 360 200" role="img" aria-label={t("chartBars", { currency })} onPointerLeave={(e) => { if (e.pointerType === "mouse") setAt(null); }}>
+      <line class="chart-axis" x1={12} x2={348} y1={zero} y2={zero} />
+      {rows.map((r, i) => {
+        const x = 12 + slot * (i + 0.5);
+        const width = Math.min(18, slot / 3.2);
+        return <g key={r.month} class={`chart-bar-month${i === rows.length - 1 ? " is-now" : ""}${at === i ? " is-at" : ""}`}>
+          <rect class="chart-bar-slot" x={12 + slot * i + 2} y={4} width={slot - 4} height={192} rx={12} onPointerEnter={() => setAt(i)} onPointerDown={() => setAt(i)} />
+          {both && <path class="chart-income" d={bar(x - width - 2, width, zero, y(r.income))} />}
+          <path class="chart-spending" d={bar(both ? x + 2 : x - width / 2, width, zero, y(r.spending))} />
+          <text class="chart-month" x={x} y={188} text-anchor="middle">{shortMonth(r.month)}</text>
+        </g>;
+      })}
+    </svg>
+    {/* which bar is which, in words beside the colours (review); and the figures of the month pointed at, or this one */}
+    <p class="chart-legend">{both && <span class="chart-category"><span class="chart-key chart-income-key" aria-hidden="true" />{t("overviewIn")}</span>}<span class="chart-category"><span class="chart-key chart-spending-key" aria-hidden="true" />{t("overviewOut")}</span></p>
+    {said && <p class="chart-readout">{t(said.known === false ? "chartMonthOut" : "chartMonthSaid", { month: monthText(said.month), in: amountText(said.income, currency), out: amountText(said.spending, currency) })}</p>}
+    {folded ? <details class="chart-details"><summary>{t("chartMonths")}</summary>{table}</details> : table}
   </div>;
 }

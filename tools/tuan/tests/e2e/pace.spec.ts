@@ -26,8 +26,13 @@ test("what a shop's answers come to is said before an order and while it waits, 
   await fits(buyer, "an order that waits, at 320 px");
   const mine = new URL(buyer.url()).pathname;
 
-  // a day on, still nothing: it says so, and never at night that it's late
+  // a day on (by the server too: the page goes by the time an answer says), still nothing: it says so, and never at night that it's late
   await buyer.clock.setFixedTime(Date.now() + DAY);
+  await buyer.route("**/tuan/api/**", async (route) => {
+    const got = await route.fetch();
+    const said = (await got.json().catch(() => null)) as { now?: number } | null;
+    await route.fulfill(said?.now ? { response: got, json: { ...said, now: said.now + DAY } } : { response: got });
+  });
   await buyer.goto(mine);
   await expect(buyer.locator(".stage-line")).toHaveText("比平时久了一点，可以联系店家问问。确认以后，这里会自己更新。");
   expect((await request.post(`/tuan/api/my/orders/${mine.split("/").pop()}`, { headers, data: { do: "confirm" } })).ok()).toBe(true);

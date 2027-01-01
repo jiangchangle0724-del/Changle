@@ -11,7 +11,7 @@ import { offeredFor, usualOf, type Usual } from "../../../src/app/usual";
 import { monthly } from "../../../src/core/analytics";
 import { ACCOUNT_NAME_MAX, addLine, choose, counted, chooseAndLearn, joinable, joinAccounts, makeRule, noteOn, NOTE_MAX, offerRule, PHRASE_MAX, nearTwice, notACopy, putBack, removeLine, removeNearTwice, removeTwice, renameAccount, ruleWords, setUnpaired, shownOf, splitLine, takeBack, twice, type Offer, type LinePick, type Shown } from "../../../src/app/transactions";
 import type { Account, ImportRecord, Txn } from "../../../src/core/model";
-import { parseAmount, toDecimalString } from "../../../src/core/money";
+import { parseAmount, toDecimalString } from "../../../src/core/amounts";
 import type { Alias, Classified, Rule } from "../../../src/core/classify";
 import { NAME_MAX, nameOf, offerName, removeName, saveName, undoName, type NameOffer } from "../../../src/app/merchants";
 import { ownNames } from "../../../src/app/names";

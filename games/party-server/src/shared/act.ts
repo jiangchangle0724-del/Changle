@@ -22,28 +22,28 @@ export interface Cut {
  * 23 to 39 seconds, from the first beat of a move, to the last of one.
  */
 const CUTS: Record<string, Cut> = {
-  // 骑马、甩绳、骑马、甩绳、Sexy Lady……: the whole chorus
+  // 骑马、甩绳、骑马、甩绳、扭胯……: the whole chorus
   "song-gangnam-style": { from: 148, beats: 64, teach: ["horse-ride", "horse-lasso"] },
   // from its very first words: 아파트, 아파트
   "song-apt": { from: 96, beats: 64, teach: ["apt-monkey", "apt-stack"] },
-  "song-ai-ni": { from: 104, beats: 64, teach: ["aini-jianzi", "aini-wings"] },
+  "song-ai-ni": { from: 88, beats: 56, teach: ["aini-hands", "aini-arc"] },
   // twice round, from where it's sung: to the right, to the right
   "song-cupid-shuffle": { from: 128, beats: 64, teach: ["cupid-right", "cupid-kick"] },
   // the first time through its calls: he says each one as it comes
   "song-cha-cha-slide": { from: 50, beats: 54, teach: ["cha-cha", "cha-hop"] },
-  "song-ymca": { from: 88, beats: 64, teach: ["ymca-letters", "ymca-groove"] },
+  "song-ymca": { from: 80, beats: 72, teach: ["ymca-letters", "ymca-kick"] },
   // whip, nae nae, whip, nae nae, watch me; and into the stanky leg
   "song-watch-me": { from: 32, beats: 80, teach: ["wm-whip", "wm-stanky"] },
   "song-ketchup": { from: 40, beats: 36, teach: ["ketchup-hands", "ketchup-head"] },
-  "song-gee": { from: 72, beats: 48, teach: ["gee-sparkle", "gee-surprise"] },
+  "song-gee": { from: 80, beats: 44, teach: ["gee-sparkle", "gee-shiver"] },
   // 海草海草海草海草, 浪花里舞蹈
-  "song-hai-cao-wu": { from: 0, beats: 64, teach: ["hc-seaweed", "hc-look"] },
-  "song-gokuraku-jodo": { from: 88, beats: 56, teach: ["gj-dance", "gj-bloom"] },
-  "song-dynamite": { from: 224, beats: 64, teach: ["dyn-fire", "disco-fever"] },
-  "song-gentleman": { from: 96, beats: 56, teach: ["gm-arrogant", "gm-snap"] },
+  "song-hai-cao-wu": { from: 16, beats: 64, teach: ["hc-seaweed", "hc-waves"] },
+  "song-gokuraku-jodo": { from: 88, beats: 56, teach: ["gj-dance", "gj-flower"] },
+  "song-dynamite": { from: 80, beats: 48, teach: ["dyn-stars", "dyn-light"] },
+  "song-gentleman": { from: 120, beats: 48, teach: ["gm-arrogant", "gm-ball"] },
   "song-levitating": { from: 32, beats: 48, teach: ["lev-moon", "lev-float"] },
-  // 你是我天边最美的云彩
-  "song-zui-xuan-min-zu-feng": { from: 104, beats: 64, teach: ["zx-flower", "zx-wave-high"] },
+  // the first chorus, all of it: once to the right and once to the left
+  "song-zui-xuan-min-zu-feng": { from: 104, beats: 64, teach: ["zx-reach", "zx-swallow"] },
   // from the bow it always starts with, and once through all of it
   "song-yi-xiao-jiang-hu": { from: 0, beats: 56, teach: ["kms-swing", "kms-open-up"] },
   // 伸展运动, then 扩胸运动: what every pair of hands from a Chinese school does by itself
@@ -51,16 +51,16 @@ const CUTS: Record<string, Cut> = {
   "song-wu-dong-qing-chun": { from: 64, beats: 64, teach: ["wd-stretch-1", "wd-chest-2"] },
   "song-fang-fei-li-xiang": { from: 64, beats: 64, teach: ["ff-stretch-1", "ff-chest-2"] },
   "song-macarena": { from: 32, beats: 48, teach: ["macarena-arms", "macarena-hips"] },
-  "song-waka-waka": { from: 184, beats: 64, teach: ["waka-eh", "waka-stomp"] },
+  "song-waka-waka": { from: 208, beats: 64, teach: ["waka-eh", "waka-hips"] },
   // don't believe me, just watch
-  "song-uptown-funk": { from: 96, beats: 48, teach: ["uf-watch", "walk-kick"] },
-  "song-cant-stop-the-feeling": { from: 80, beats: 56, teach: ["cs-tube", "raise-roof"] },
+  "song-uptown-funk": { from: 96, beats: 48, teach: ["uf-walk", "uf-watch"] },
+  "song-cant-stop-the-feeling": { from: 80, beats: 56, teach: ["cs-imagine", "cs-tube"] },
   "song-gong-xi-fa-cai": { from: 164, beats: 60, teach: ["ny-gongxi", "ny-thumbs"] },
   // 好运来，祝你好运来; 叠个千纸鹤，再系个红飘带
-  "song-hao-yun-lai": { from: 0, beats: 56, teach: ["ny-scoop", "ny-crane"] },
-  "song-bai-xin-nian": { from: 96, beats: 56, teach: ["ny-gongxi", "ny-circle"] },
-  "song-huan-le-zhong-guo-nian": { from: 64, beats: 64, teach: ["ny-drum", "zx-wave-high"] },
-  "song-celebration": { from: 16, beats: 56, teach: ["ny-firework", "disco-point"] },
+  "song-hao-yun-lai": { from: 0, beats: 56, teach: ["hy-fling", "hy-ball"] },
+  "song-bai-xin-nian": { from: 96, beats: 56, teach: ["bx-greet", "bx-cross"] },
+  "song-huan-le-zhong-guo-nian": { from: 72, beats: 64, teach: ["hn-salute", "hn-sky"] },
+  "song-celebration": { from: 16, beats: 56, teach: ["disco-point", "cb-clap"] },
   // (a practice dance, but the clip everybody knows: off, stopped dead, and the ball kicked)
   "flash-step": { from: 16, beats: 64, teach: ["hg-flash", "hg-kick"] },
 };

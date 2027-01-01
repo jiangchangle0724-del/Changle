@@ -6,7 +6,8 @@ import type { DropHead } from "../../../src/core/inbox-seal";
 import type { Ask } from "../../../src/app/door";
 import type { Store } from "../../../src/vault/sync";
 import { t, type Key } from "../i18n";
-import { dateText, Note } from "./common";
+import { dateText } from "./aside";
+import { Note } from "./common";
 import { roomRemote } from "./room";
 
 const FAILED: Record<Failed, Key> = { offline: "inboxOffline", locked: "inboxLocked", busy: "busy", server: "inboxServer" };

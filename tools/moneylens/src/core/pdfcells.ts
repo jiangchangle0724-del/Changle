@@ -4,7 +4,7 @@
  * pdfrows.ts.
  */
 import { WEEKDAY, dayNumber, parseDay, type DateStyle, type Day } from "./dates";
-import { parseAmount } from "./money";
+import { parseAmount } from "./amounts";
 import type { PdfLine, PdfRun } from "./pdftext";
 import { tidy } from "./text";
 

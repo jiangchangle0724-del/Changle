@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { PublicReview } from "../../api";
 import { failWord, getShopReviews, keepVote, photoUrl, reviewedHere, votedHelpful, voteHelpful } from "../api";
 import { dayText, type Key, listSaid, t } from "../i18n";
+import { nowish } from "../now";
 import { IconStar, Lines, Sheet, Stars, svg } from "./common";
 import { onBody } from "./onbody";
 
@@ -232,7 +233,7 @@ export function ReviewsSheet({ slug, shop, first, count, shots = 0, onClose }: {
     setBusy(true);
     setFailed(null);
     try {
-      const page = await getShopReviews(slug, by === "helpful" ? { skip: had.length } : { before: had[had.length - 1]?.at ?? Date.now() + 1 }, pictures);
+      const page = await getShopReviews(slug, by === "helpful" ? { skip: had.length } : { before: had[had.length - 1]?.at ?? nowish() + 1 }, pictures);
       if (mine !== turn.current) return;
       setReviews([...had, ...page.reviews]);
       setMore(page.more);

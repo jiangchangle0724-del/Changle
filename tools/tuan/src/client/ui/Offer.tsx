@@ -29,11 +29,11 @@ import { DockGoal, FillUp, multiText, Perks, SpendNudge } from "./Deals";
 import { dayless, daysOf } from "./Days";
 import { ShareDoor } from "./ShareDoor";
 import { firstFree, Slip } from "./Slip";
-import { DemoBanner, InviteFrom, SmallPicture, useInvite } from "./ShopParts";
+import { DemoBanner, InviteFrom, useInvite } from "./ShopParts";
 import { NextOne, Opening } from "./Opens";
 import { Nowhere } from "./NotFound";
 import { Options } from "./Options";
-import { heardNow, SaleBand, SaleTag } from "./Sale";
+import { SaleBand, SaleTag } from "./Sale";
 import { LastTime, useLastTime } from "./LastTime";
 import { reopened } from "../again";
 import { halfway, leave } from "../halfway";
@@ -41,7 +41,7 @@ import { checkoutPages } from "./lazy";
 import { SectionTabs } from "./Tabs";
 import { HowSheet } from "./Ways";
 import { WaitBell, WaitButton, type Waiting } from "./Wait";
-import { Allergens, Announce, ArrivedNote, awayWords, EmptyArt, Ghosts, IconBack, IconClock, IconNext, IconPlus, kindWord, LangSwitch, Lines, MealNote, money, Note, Nothing, PayHow, PermitsLine, Price, priceSuffix, priceText, qtyText, Reach, Rests, Roll, Sheet, Stepper, Toast, TopBar, Translated, useDrawn, useLang, useTitle, Was } from "./common";
+import { Allergens, Announce, ArrivedNote, awayWords, EmptyArt, Ghosts, IconBack, IconClock, IconNext, IconPlus, kindWord, LangSwitch, Lines, MealNote, money, Note, Nothing, PayHow, PermitsLine, Price, priceSuffix, priceText, qtyText, Reach, Rests, Roll, Sheet, SmallPicture, Stepper, Toast, TopBar, Translated, useDrawn, useLang, useTitle, Was } from "./common";
 
 /** Its checkout (Checkout.tsx), a script of its own (T189): asked for as soon as it's `likely`, so it's here by the time it opens. */
 function useCheckout(likely: boolean) {
@@ -110,7 +110,6 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
   // (sent inside the page itself, it's drawn whole at once; else asked for: load)
   const [page, setPage] = useState<OfferPage | null>(() => {
     const sent = booted<OfferPage>(`/offers/${offerId}`);
-    if (sent) heardNow(sent.now);
     return sent ? getOffer.seed(sent, offerId) : getOffer.kept(offerId);
   });
   // a good's own page: the good on show (an option chosen there takes its place), what buyers who had it say
@@ -226,7 +225,6 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
     try {
       const got = await getOffer(offerId);
       skew.current = got.now - Date.now();
-      heardNow(got.now);
       setPage(got);
       setProblem(null);
       return got;
@@ -574,7 +572,6 @@ export function OfferView({ offerId, changeCode, query, goodId = null, together 
       setChecking(false);
       if (!fresh) return setNotice("failed");
       skew.current = fresh.now - Date.now();
-      heardNow(fresh.now);
       setPage(fresh);
       const before = savedCart(offerId);
       const next = mergeCart(replace ? {} : before, requested, fresh.items);

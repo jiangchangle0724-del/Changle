@@ -11,7 +11,7 @@ import { amounts, parted } from "../web/app/ui/sentence";
 
 const here = (path: string) => new URL(path, import.meta.url);
 const read = (path: string): string => readFileSync(here(path), "utf8");
-const dictionaries = ["../web/app/first-words.ts", "../web/app/consent-words.ts", "../web/app/i18n.ts"].map((path) => ({ path, text: read(path) }));
+const dictionaries = ["../web/app/first-words.ts", "../web/app/consent-words.ts", "../web/app/demo-words.ts", "../web/app/i18n.ts"].map((path) => ({ path, text: read(path) }));
 const sheets = ["styles.css", ...readdirSync(here("../web/app/styles")).map(name => `styles/${name}`)]
   .map(name => read(`../web/app/${name}`).replace(/\/\*[\s\S]*?\*\//g, ""));
 const styles = sheets.join("\n");

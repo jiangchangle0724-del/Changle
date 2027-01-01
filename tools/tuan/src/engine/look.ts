@@ -7,7 +7,7 @@
 import { PHOTO_RE } from "./ids";
 import { phoneDigits } from "./phone";
 import { readEmail } from "./shop";
-import { cleanLines } from "./text";
+import { asSeen, cleanLines } from "./text";
 
 /** clean: white and plain; warm: cream and soft, for handmade things; bold: a dark band and large pictures, for food. */
 export const THEMES = ["clean", "warm", "bold"] as const;
@@ -53,7 +53,7 @@ const isOne = <T extends string>(list: readonly T[], value: unknown): value is T
 const isPhoto = (value: unknown): value is string => typeof value === "string" && PHOTO_RE.test(value);
 /** An Instagram name however it was pasted: @name, or the address of the profile. */
 const instagramOf = (value: string): string =>
-  value
+  asSeen(value)
     .trim()
     .replace(/^https?:\/\/(www\.)?instagram\.com\//i, "")
     .replace(/^@/, "")
@@ -102,7 +102,7 @@ export function readLook(input: unknown, lenient = false): { ok: true; look: Sho
   const parts = pick(raw.parts, (v): v is Part[] => Array.isArray(v) && v.every((one) => isOne(PARTS, one)) && new Set(v).size === v.length, [...LOOK.parts]);
   const gallery = pick(raw.gallery, (v): v is string[] => Array.isArray(v) && v.length <= GALLERY_MAX && v.every(isPhoto) && new Set(v).size === v.length, []);
   const hours = typeof raw.hours === "string" ? cleanLines(raw.hours, HOURS_MAX) : pick(raw.hours, (v): v is string => false, "");
-  const wechat = raw.wechat === undefined || raw.wechat === "" ? "" : typeof raw.wechat === "string" && WECHAT_RE.test(raw.wechat.trim()) ? raw.wechat.trim() : refuse();
+  const wechat = raw.wechat === undefined || raw.wechat === "" ? "" : typeof raw.wechat === "string" && WECHAT_RE.test(asSeen(raw.wechat).trim()) ? asSeen(raw.wechat).trim() : refuse();
   const gram = typeof raw.instagram === "string" ? instagramOf(raw.instagram) : "";
   const instagram = raw.instagram === undefined || gram === "" ? "" : INSTAGRAM_RE.test(gram) ? gram : refuse();
   const digits = typeof raw.phone === "string" && raw.phone.trim() !== "" ? phoneDigits(raw.phone) : "";

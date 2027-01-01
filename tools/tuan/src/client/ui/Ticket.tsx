@@ -13,6 +13,7 @@ import { fetched } from "../again";
 import { photoUrl } from "../api";
 import { orderGoing } from "../going";
 import { clockSpan, dayText, inWeChat, type Key, pickupStage, slotDayWords, t } from "../i18n";
+import { nowish } from "../now";
 import { Copyable, CopyButton, IconCalendar, IconNext, IconPin, IconTalk, Lines, brandStyle, initial, money, svg } from "./common";
 import { QR_OPTIONS, qrPath } from "./qr";
 import { IconParcel, IconVan } from "./Slip";
@@ -234,7 +235,7 @@ export const toCome = (cards: readonly MineCard[]): MineCard[] =>
     .sort((a, b) => Number(!!b.run) - Number(!!a.run) || Number(b.arrived) - Number(a.arrived) || (a.slot?.at ?? Infinity) - (b.slot?.at ?? Infinity) || b.createdAt - a.createdAt);
 
 /** An order still to come, on 我的 and in the cart: the same ticket, one line high, the way to its own page. */
-export function MineTicket({ card, now = Date.now() }: { card: MineCard; now?: number }) {
+export function MineTicket({ card, now = nowish() }: { card: MineCard; now?: number }) {
   const what = [card.slot ? span(card.slot) : "", card.place].filter(Boolean).join(" · ");
   return (
     <a class="ticket mine-ticket" style={brandStyle(card.shop.color)} href={`${BASE}/o/${card.code}`}>

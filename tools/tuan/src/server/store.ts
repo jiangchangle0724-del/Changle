@@ -746,6 +746,8 @@ export async function ordersBring(db: D1Database, shopId: string): Promise<numbe
 export async function reportDaysOf(db: D1Database, shopId: string, since: number): Promise<ReportDay[]> {
   const due = "MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off - o.refunded)";
   const standing = "o.status != 'cancelled'";
+  // (all of it given back, the taxes and the tip went with it; of a part, nobody can say how much was tax)
+  const kept = `${standing} AND o.refunded < MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off) + o.gst + o.pst + o.tip`;
   const { results } = await db
     .prepare(
       `SELECT date((o.created_at - 25200000) / 1000, 'unixepoch') AS day, o.how,
@@ -753,7 +755,7 @@ export async function reportDaysOf(db: D1Database, shopId: string, since: number
               SUM(CASE WHEN ${standing} AND o.paid_at IS NOT NULL THEN ${due} ELSE 0 END) AS paid, SUM(CASE WHEN ${standing} THEN o.off ELSE 0 END) AS off,
               SUM(CASE WHEN ${standing} THEN o.refunded ELSE 0 END) AS refunded, SUM(CASE WHEN ${standing} THEN o.fee ELSE 0 END) AS fee,
               SUM(CASE WHEN ${standing} THEN 0 ELSE 1 END) AS cancelled,
-              SUM(CASE WHEN ${standing} THEN o.gst ELSE 0 END) AS gst, SUM(CASE WHEN ${standing} THEN o.pst ELSE 0 END) AS pst, SUM(CASE WHEN ${standing} THEN o.tip ELSE 0 END) AS tip
+              SUM(CASE WHEN ${kept} THEN o.gst ELSE 0 END) AS gst, SUM(CASE WHEN ${kept} THEN o.pst ELSE 0 END) AS pst, SUM(CASE WHEN ${kept} THEN o.tip ELSE 0 END) AS tip
        FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ? AND o.created_at >= ? GROUP BY day, o.how`,
     )
     .bind(shopId, since)
@@ -1846,7 +1848,8 @@ export async function homeBook(db: D1Database, now: number, when: Promise<Availa
       photo: goods.find((item) => item.photo)?.photo ?? null,
       // (each good once, whatever its options)
       goods: [...new Set(goods.map((item) => item.name))].slice(0, 12),
-      items: goods.length,
+      // (a good's options are one good, here and below, as in the title: src/engine/title.ts)
+      items: new Set(goods.map((item) => item.name)).size,
       weighed: goods.some((item) => weighed(item.unit)),
       pickups: num(of(points.results, id, (count) => count.n)[0] ?? 0),
       areas: areas.map((area) => area.label),
@@ -2077,12 +2080,13 @@ export async function goodsOf(db: D1Database, offerIds: string[], limit: number,
 const WRITINGS_MAX = 28;
 /**
  * How a text of the database is compared with these (T127, src/engine/alike.ts; they're in simplified characters): its
- * traditional characters, those of them that matter here, count as the simplified ones, so 餃子 is found by 饺子. The
- * characters come from the table, never from what's typed, so they stand in the SQL as they are.
+ * traditional characters, those of them that matter here, count as the simplified ones, so 餃子 is found by 饺子, and letters
+ * with a mark as the letters they are (T228). The characters come from the table, never from what's typed, so they stand in
+ * the SQL as they are.
  */
 function comparedWith(texts: readonly string[]): (expr: string) => string {
   const pairs = writings(texts).slice(0, WRITINGS_MAX);
-  return (expr) => pairs.reduce((inner, [other, char]) => `replace(${inner}, '${other}', '${char}')`, `lower(${expr})`);
+  return (expr) => pairs.reduce((inner, [other, char]) => `replace(${inner}, '${other}', '${char === "'" ? "''" : char}')`, `lower(${expr})`);
 }
 
 /**
@@ -2414,7 +2418,7 @@ export async function shopsOf<More>(db: D1Database, email: string, all: boolean,
                AND EXISTS (SELECT 1 FROM items i WHERE i.offer_id = f.id AND i.price > 0
                  AND (i.stock IS NULL OR i.stock - i.sold >= i.least)) AS orderable,
              (SELECT i.photo FROM items i WHERE i.offer_id = f.id AND i.photo IS NOT NULL ORDER BY i.pos LIMIT 1) AS photo,
-             (SELECT COUNT(*) FROM items i WHERE i.offer_id = f.id) AS n_goods
+             (SELECT COUNT(DISTINCT i.name) FROM items i WHERE i.offer_id = f.id) AS n_goods
            FROM offers f JOIN offer_tally t ON t.offer_id = f.id WHERE f.shop_id = ? ORDER BY f.kind = 'store' DESC, f.created_at DESC LIMIT 30`,
         )
         .bind(text(shop.id)),

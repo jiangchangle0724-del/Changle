@@ -9,6 +9,7 @@ import { isStretch } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import type { DeliveryRule, PickupPoint } from "../../engine/types";
 import { clockText, said, slotDayWords, t } from "../i18n";
+import { nowish } from "../now";
 import { IconNext, IconPin, svg } from "./common";
 
 /** A delivery van. */
@@ -39,7 +40,7 @@ export function firstFree(days: readonly SlotDay[] | null | undefined): Slot | n
 /** Few enough left to say so. */
 const FEW = 5;
 
-export function Slip({ points, rules, slot, now = Date.now(), onOpen }: { points: readonly PickupPoint[]; rules: readonly DeliveryRule[]; /** the next time that can be booked; none: the shop's own words on when */ slot?: Slot | null; now?: number; onOpen: () => void }) {
+export function Slip({ points, rules, slot, now = nowish(), onOpen }: { points: readonly PickupPoint[]; rules: readonly DeliveryRule[]; /** the next time that can be booked; none: the shop's own words on when */ slot?: Slot | null; now?: number; onOpen: () => void }) {
   const doors = rules.filter((rule) => rule.kind !== "post");
   const posts = rules.filter((rule) => rule.kind === "post");
   const [first] = points;
