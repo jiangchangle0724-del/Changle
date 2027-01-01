@@ -4040,6 +4040,15 @@ try {
     await filing.getByRole("button", { name: /^2026 年报税用得上的/ }).click();
     await filing.locator(".tax .year-months li").filter({ hasText: /最晚报税\s*4\s月\s30\s日/ }).waitFor();
     assert.equal(await filing.locator("#report-year").inputValue(), "2026");
+    // (and Ask offers it then: when it is due, what was found, and the way to it)
+    await filing.goBack();
+    await filing.getByRole("button", { name: "问一问", exact: true }).first().click();
+    await filing.getByRole("dialog").getByRole("button", { name: "报税要用到哪些？", exact: true }).click();
+    const taxAnswer = filing.locator(".ask-answer").filter({ hasText: /2026 年的税，最晚报到\s*4\s月\s30\s日/ });
+    await taxAnswer.locator(".ask-row").filter({ hasText: "房租" }).filter({ hasText: "$7,000.00" }).waitFor();
+    await screen(filing, "ask-tax");
+    await taxAnswer.getByRole("button", { name: "看每一笔，存成表格", exact: true }).click();
+    await filing.locator(".tax .year-months li").filter({ hasText: /最晚报税\s*4\s月\s30\s日/ }).waitFor();
     await season.close();
     await demoYear.selectOption("2025");
     const demoTable = demo.getByRole("table", { name: "2025 年 · CAD", exact: true });

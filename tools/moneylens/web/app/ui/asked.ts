@@ -64,7 +64,7 @@ export function piecesOf(chips: readonly Chip[], categoryText: CategoryText, tod
 }
 
 const IDEAS: Record<Idea, Key> = {
-  waiting: "askQWaiting", left: "askQLeft", where: "askQWhere", why: "askQWhy", bills: "askQBills", kept: "askQKept", subscriptions: "askQSubscriptions", have: "askQHave",
+  waiting: "askQWaiting", tax: "askQTax", left: "askQLeft", where: "askQWhere", why: "askQWhy", bills: "askQBills", kept: "askQKept", subscriptions: "askQSubscriptions", have: "askQHave",
   largest: "askQLargest", often: "askQOften", payday: "askQPayday", budget: "askQBudget", end: "askQEnd", endNext: "askQEndNext",
 };
 export const ideaText = (idea: Idea): string => t(IDEAS[idea]);
@@ -79,6 +79,7 @@ export function nextOf(result: Extract<AskResult, { status: "answer" | "told" }>
     const { told } = result;
     if (told.about === "left") out.push(ask("askQAfford"), ask("askQBills"), ask("askQPayday"));
     else if (told.about === "have") out.push(ask("askQOwe"), ...(told.on ? [ask("askQHave")] : [ask("askQEndNext")]), ask("askQKept"));
+    else if (told.about === "tax") out.push(ask("askQKept"), ask("askQWhere"), ask("askQSubscriptions"));
     else if (told.about === "waiting") out.push(ask("askQLeft"), ask("askQOwe"), ask("askQWhere"));
     else if (told.about === "owe") out.push(...(told.accounts.length ? [ask("askQCard")] : []), ask("askQBills"), ask("askQHave"));
     else if (told.about === "bills") out.push(ask("askQEnough"), ask("askQPayday"), ask("askQSubscriptions"));

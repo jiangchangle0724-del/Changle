@@ -23,7 +23,7 @@ let serial = 0;
 
 /** Each idea by what it is about. */
 const SIGNS = {
-  waiting: MARK.back, left: SIGN.balance, where: signOf("investing"), why: signOf("interest"), bills: MARK.month, kept: SIGN.kept, subscriptions: SIGN.recurring,
+  waiting: MARK.back, tax: MARK.agreed, left: SIGN.balance, where: signOf("investing"), why: signOf("interest"), bills: MARK.month, kept: SIGN.kept, subscriptions: SIGN.recurring,
   have: signOf("pay"), largest: signOf("shopping"), often: signOf("dining"), payday: signOf("pay"), budget: signOf("fees"),
   end: signOf("interest"), endNext: signOf("interest"),
 } as const;
