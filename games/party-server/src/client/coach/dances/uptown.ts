@@ -1,6 +1,6 @@
 // Uptown Funk as Bruno Mars and the Hooligans dance it down the street in the video (looked at half a beat at a time,
 // 2026-12-31): the stroll, brushing off your shoes, a kiss for your own fist, "hot damn" with both hands fanning, the
-// hallelujah, the chop in profile; on "don't believe me, just watch" the walk, the slide, the shoulders, the squat and
+// hallelujah, the chop in profile; on the dare to watch the walk, the slide, the shoulders, the squat and
 // the whip; verse two says its words (stop, a cup, a sip, a cheque, the wheel). Sides are the screen's.
 import { L, R, type Fall } from "../footwork";
 import { P, TAU, both, clapAt, elbows, fingers, hand, palms } from "../kit";
@@ -123,7 +123,7 @@ const DUST_OFF = (s: Side, k: number): Part => P(hand(s, [-0.135 - 0.05 * k, 0.0
 const GLIDE = (x: number): Part => P(hand(1, [0.20 + x, -0.06, 0.34], [0, -1, 0.1], [0.8, -0.5, -0.3], [0.3, 0, 0.95]), HIPHAND(-1), { hYaw: 0.5 * x, cYaw: 0.4 * x });
 move("uf-show", STEP_TAP, FUNK, [[1, JACKET(0), 0.46], [2, JACKET(1), 0.42], [3, DUST_OFF(1, 0), 0.5], [3.5, DUST_OFF(1, 1), 0.3], [4, DUST_OFF(1, 0), 0.3], [5, GLIDE(-0.16), 0.56], [6, GLIDE(0.02), 0.9], [7, GLIDE(0.2), 0.9], [8, THROWN(1), 0.5]]);
 
-// ---------- "jump on it", "Uptown funk you up"
+// ---------- the dance line and the chant
 
 /** jump on it: a hand slaps the thigh as the knee comes up; then hands slide down your sides: flaunt it */
 const SLAP = (s: Side): Part => P(hand(s, [0.13, -0.38, 0.28], [-0.2, -0.8, -0.3], [0.8, -0.3, -0.6], [-0.2, -0.5, 0.8]), hand(flip(s), [0.35, 0.15, 0.1], [-0.3, 0, 0.9], [1, -0.5, -0.1]), { cRoll: -0.06 * s, hPitch: 0.04 });

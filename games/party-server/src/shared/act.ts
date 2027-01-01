@@ -22,7 +22,7 @@ export interface Cut {
  * 23 to 39 seconds, from the first beat of a move, to the last of one.
  */
 const CUTS: Record<string, Cut> = {
-  // 骑马、甩绳、骑马、甩绳、Sexy Lady……: the whole chorus
+  // 骑马、甩绳、骑马、甩绳、扭胯……: the whole chorus
   "song-gangnam-style": { from: 148, beats: 64, teach: ["horse-ride", "horse-lasso"] },
   // from its very first words: 아파트, 아파트
   "song-apt": { from: 96, beats: 64, teach: ["apt-monkey", "apt-stack"] },
@@ -59,8 +59,8 @@ const CUTS: Record<string, Cut> = {
   // 好运来，祝你好运来; 叠个千纸鹤，再系个红飘带
   "song-hao-yun-lai": { from: 0, beats: 56, teach: ["ny-scoop", "ny-crane"] },
   "song-bai-xin-nian": { from: 96, beats: 56, teach: ["ny-gongxi", "ny-circle"] },
-  "song-huan-le-zhong-guo-nian": { from: 64, beats: 64, teach: ["ny-drum", "zx-wave-high"] },
-  "song-celebration": { from: 16, beats: 56, teach: ["ny-firework", "disco-point"] },
+  "song-huan-le-zhong-guo-nian": { from: 72, beats: 64, teach: ["hn-salute", "hn-sky"] },
+  "song-celebration": { from: 16, beats: 56, teach: ["disco-point", "cb-clap"] },
   // (a practice dance, but the clip everybody knows: off, stopped dead, and the ball kicked)
   "flash-step": { from: 16, beats: 64, teach: ["hg-flash", "hg-kick"] },
 };

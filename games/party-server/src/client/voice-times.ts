@@ -221,7 +221,17 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "lev-skate": [1.002, 8.278],
    "kt-tray": [1.548, 6.999],
    "kt-shaker": [2.055, 7.851],
-   "kt-snake": [1.305, 7.869]
+   "kt-snake": [1.305, 7.869],
+   "hn-walk": [2.219, 6.326],
+   "hn-sleeve": [2.078, 6.383],
+   "hn-salute": [1.719, 6.328],
+   "hn-lift": [1.974, 6.388],
+   "hn-open": [1.828, 6.028],
+   "hn-sky": [2.116, 6.193],
+   "cb-clap": [1.8, 7.003],
+   "cb-hustle": [1.254, 6.21],
+   "cb-sax": [1.282, 6.551],
+   "cb-round": [1.443, 6.921]
   }
  },
  "zh-m": {
@@ -703,7 +713,17 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "lev-skate": [0.885, 6.822],
    "kt-tray": [0.798, 6.783],
    "kt-shaker": [1.121, 5.885],
-   "kt-snake": [0.928, 6.356]
+   "kt-snake": [0.928, 6.356],
+   "hn-walk": [1.205, 5.595],
+   "hn-sleeve": [1.177, 6.444],
+   "hn-salute": [1.043, 5.955],
+   "hn-lift": [1.429, 6.176],
+   "hn-open": [1.055, 6.106],
+   "hn-sky": [0.983, 6.232],
+   "cb-clap": [0.988, 6.539],
+   "cb-hustle": [0.612, 4.771],
+   "cb-sax": [0.671, 5.868],
+   "cb-round": [1.113, 6.866]
   }
  },
  "en-m": {

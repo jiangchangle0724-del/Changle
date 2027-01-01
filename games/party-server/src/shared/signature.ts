@@ -37,7 +37,7 @@ const OF: Record<string, Signature> = {
   "song-gong-xi-fa-cai": { moves: ["ny-gongxi", "ny-zhaocai"], pose: ["ny-gongxi", 2] },
   "song-hao-yun-lai": { moves: ["ny-scoop", "ny-lantern"], pose: ["ny-scoop", 4] },
   "song-bai-xin-nian": { moves: ["ny-gongxi", "ny-dumpling"], pose: ["ny-lantern", 1] },
-  "song-huan-le-zhong-guo-nian": { moves: ["ny-drum", "ny-firework"], pose: ["ny-drum", 3] },
+  "song-huan-le-zhong-guo-nian": { moves: ["hn-salute", "hn-sky"], pose: ["hn-open", 3] },
   "song-celebration": { moves: ["ny-toast", "disco-point"], pose: ["disco-point", 0] },
   "square-easy": { moves: ["side-step-touch", "wipe"], pose: ["wipe", 1.2] },
   "pop-easy": { moves: ["hand-jive-2", "disco-roll"], pose: ["disco-roll", 4] },

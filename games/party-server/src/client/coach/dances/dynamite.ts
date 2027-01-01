@@ -27,7 +27,7 @@ const SNAPS = (s: Side): Part => P(hand(s, [0.35, 0.02, 0.17], [-0.3, 0.3, 0.9],
 /** each step out, the other foot tapped beside it */
 const STEP_TAP: Fall[] = [0, 4].flatMap((b) => [R(b, "step", 0.20, 0, 0.3), L(b + 1, "touch", 0.02, 0.05), L(b + 2, "step", -0.20, 0, -0.3), R(b + 3, "touch", -0.02, 0.05)]);
 
-// ---------- "I'm in the stars tonight"
+// ---------- the opening
 
 /** hips, and a hand that floats up past your face to the stars */
 const FLOAT = (y: number): Part => P(hand(1, [0.17, y, 0.27], [-0.2, 0.2, 1], [0.9, -0.8, -0.2], [0, 1, 0.1]), LOOSE(-1), { hPitch: -0.04 - 0.1 * (y + 0.2), hYaw: 0.06 });
@@ -133,7 +133,7 @@ const BOW = (k: number): Part => P(hand(1, [-0.03, -0.25, 0.225], [0, 0, -1], [0
 const EYES: Part = P(hand(1, [0.085, 0.165, 0.195], [-0.1, 0.1, -1], [0.9, -0.7, 0.2], [-0.35, 0.3, -0.9]), HIPHAND(-1), { hPitch: 0.05 });
 move("dyn-ball", [R(0, "step", 0.15), L(1, "step", 0.10, -0.12, -0.25), R(4.5, "step", 0.28, 0, 0.4), L(5, "kick", -0.30, 0.12, -0.3, 0.2), L(5.6, "step", -0.13), R(6, "step", 0.13), L(7, "step", -0.13)], { bounce: 0.035, hip: 0.8, sink: 0.01 }, [[1, WELCOME, 0.5], [2, BOW(0.6), 0.56], [2.6, BOW(1), 0.5], [3, BOW(1)], [4, BOW(1.03)], [4.6, P(BOW(0.5)), 0.4], [5, WIDE_LOW, 0.4], [6, P(WIDE, { cPitch: -0.06 }), 0.46], [7, SWING(1), 0.5], [8, EYES, 0.46]]);
 
-// ---------- "dyna-na-na-na"
+// ---------- the na-na-na
 
 /** down, and across the floor: cross, out, behind, out; an arm flung up to that side, held; hands in */
 const DROP: Part = P(both(0.13, -0.27, 0.22), palms(-0.4, 0, -0.5), elbows(1, -0.3, -0.3), { py: -0.11, cPitch: 0.22, hPitch: -0.06 });

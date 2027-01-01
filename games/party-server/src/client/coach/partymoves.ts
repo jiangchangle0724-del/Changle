@@ -437,7 +437,7 @@ S["ymca-letters"] = {
     [2.62, C],
     [3, A, "hit"],
     [3.45, A],
-    // 5-8: clapping on, stepping side to side ("it's fun to stay at the…")
+    // 5-8: clapping on, stepping side to side
     [4, P(OPEN_HANDS, stepTouch(1, false)), "snap"],
     [5, P(CLAP, stepTouch(1, true)), "hit"],
     [6, P(OPEN_HANDS, stepTouch(-1, false)), "snap"],
@@ -596,15 +596,15 @@ S["ketchup-hands"] = {
   len: 8,
   groove: 0.6,
   pose: keys(BASE, 8, [
-    // "Aserejé, ja, dejé": cross, sweep apart, cross the other way, apart
+    // the chorus's first line: cross, sweep apart, cross the other way, apart
     [0, P(HIPS, crossed(true)), "hit"],
     [1, P(HIPS, SWEPT), "hit"],
     [2, P(HIPS, crossed(false)), "hit"],
     [3, P(HIPS, SWEPT), "hit"],
-    // "de jebe tu de jebere": the right thumb over the shoulder, then the left
+    // its second: the right thumb over the shoulder, then the left
     [4, P(HIPS, thumb(1), hand(-1, [0.2, -0.3, 0.2], [0, -1, 0.2], [1, -0.4, -0.3]), { cYaw: -0.15, hYaw: -0.2 }), "hit"],
     [5, P(HIPS, thumb(1), thumb(-1), { cYaw: 0.15, hYaw: 0.2 }), "hit"],
-    // "seibiunouva majavi": the fists rolling round each other
+    // its third: the fists rolling round each other
     [6, P(HIPS, { hR: [0.04, -0.12, 0.3], hL: [-0.04, -0.2, 0.3], pR: [0, -1, 0.2], pL: [0, -1, 0.2], eR: [0.9, -0.5, -0.2], eL: [-0.9, -0.5, -0.2] })],
   ]),
   extra: (p, o) => {

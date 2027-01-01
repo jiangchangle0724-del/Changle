@@ -1,5 +1,5 @@
 // Gee as Girls' Generation dance it in the video that's nothing but the dance (looked at half a beat at a time,
-// 2026-12-31): shop-window dolls come to life, knees knock, the crab walk on "Gee gee gee gee, baby baby baby", hands
+// 2026-12-31): shop-window dolls come to life, knees knock, the crab walk on the hook, hands
 // over the mouth, a V at the temple, asleep on folded hands; then the chorus word by word: 반짝반짝 hands that flash,
 // 깜짝깜짝 startled, 짜릿짜릿 a shiver, and the walk in profile. Sides are the screen's.
 import { L, R, type Fall } from "../footwork";
