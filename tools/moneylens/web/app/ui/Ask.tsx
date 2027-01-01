@@ -20,6 +20,7 @@ import { Enter } from "./Dashboard";
 import { SIGN, Sign, signOf } from "./glyphs";
 import { answerLines, askedLast, type LedgerPick } from "./ledger-shared";
 import { MARK } from "./marks";
+import { useKeys } from "./keys";
 import { useSheet } from "./sheet";
 import { countUsage } from "./usage";
 
@@ -85,6 +86,7 @@ function AskSheet({ vault, store, first = "", back, spent, write }: Asked & { wr
     else input.current?.focus({ preventScroll: true });
     if (!first) countUsage("ask");
   });
+  useKeys(dialog);
   // What a screen reader hears of an answer: its words and its figure, once, and none of the picture.
   useEffect(() => {
     const cards = [...dialog.current!.querySelectorAll(".ask-card")].map((card) =>
