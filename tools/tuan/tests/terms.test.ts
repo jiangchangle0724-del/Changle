@@ -33,6 +33,31 @@ describe("until when", () => {
     // (no day it says: "the day before" each of them)
     expect(["We deliver Tue & Fri\nCut-off 5pm the day before", "提前一天截单", "每天截单"].map(closes)).toEqual([null, null, null]);
   });
+  // (T217: of the ways made up by tests/terms-many.test.ts, those that were read wrong the most)
+  it("停止接单, 关团, 最晚…前, in by; dates with a year, a dash or brackets; its hour said before its day; from when to when", () => {
+    for (const [text, when] of [
+      ["12.27周日停止接单", "2026-12-27 23:59"], ["周六（12/26）晚9点关团", "2026-12-26 21:00"], ["最晚1月3日夜里12点前下单", "2027-01-03 23:59"], ["最后下单时间：27号周日22点", "2026-12-27 22:00"], ["2026/12/27 晚8:30截止", "2026-12-27 20:30"],
+      ["截单 12-27", "2026-12-27 23:59"], ["周日（27号）中午12點結單", "2026-12-27 12:00"], ["接单到明晚10点", "2026-12-24 22:00"], ["12月27日(日) 20点30 封单", "2026-12-27 20:30"], ["周五晚上八点半 截单", "2026-12-25 20:30"],
+      ["Get your orders in by 27 Dec 8:30 p.m.", "2026-12-27 20:30"], ["Orders must be in by Dec. 27, 6:00pm", "2026-12-27 18:00"], ["Order cutoff is 3 pm on Sat Dec 26", "2026-12-26 15:00"], ["Last day to order: Sunday the 27th", "2026-12-27 23:59"], ["Order by Tues 22:00!", "2026-12-29 22:00"],
+      ["Taking orders until 2 Jan 12 midnight", "2027-01-02 23:59"], ["Order by March 1 noon", "2027-03-01 12:00"], ["Order by New Year's Eve 6pm", "2026-12-31 18:00"], ["元旦前截单", "2027-01-01 23:59"], ["元旦礼盒，周日截单", "2026-12-27 23:59"],
+      ["接龙时间：周四至周日晚8点", "2026-12-27 20:00"], ["Order window: Dec 24 - Dec 28 at 8pm", "2026-12-28 20:00"], ["下单时间：每天10点-20点", null],
+      ["下下周五截单", "2027-01-08 23:59"], ["周日晚上二十点截单", "2026-12-27 20:00"], ["明晚八点三十截", "2026-12-24 20:30"], ["周五夜里1点截单", "2026-12-25 23:59"], ["周六傍晚4点半截单", "2026-12-26 16:30"], ["Orders close Sat 26th, 9pm", "2026-12-26 21:00"], ["下单时间：周五晚8点前", "2026-12-25 20:00"],
+      // (it's the shop they come to)
+      ["预定到店自取，周六2-5点", null],
+      // (a date that's over is over, and no day next week)
+      ["12/23 下午5点截单", null],
+    ]) expect([text, closes(text!)]).toEqual([text, when]);
+  });
+  it("two or three things on a line, with commas, spaces or nothing between: each has its own day and hour", () => {
+    const all = (text: string) => [closes(text), places(text), brings(text)];
+    for (const text of ["周五晚8点截单，周六 2-5点 列治文自取，满$60免费送货", "周五晚8点截单 周六 2-5点 列治文自取 满$60免费送货", "⏰周五晚8点截单📍周六 2-5点 列治文自取🚗满$60免费送货", "满$60免费送货；列治文自取，周六 2-5点；截单：周五晚8点"])
+      expect([text, ...all(text)]).toEqual([text, "2026-12-25 20:00", ["列治文 | richmond |  | 周六 2-5点"], [["", 0, 0, 6000]]]);
+    expect(all("周五晚8点截单周六列治文自取")).toEqual(["2026-12-25 20:00", ["列治文 | richmond |  | 周六"], []]);
+    expect(all("Order by Fri, 8pm. Pickup Sat Dec 26, 2-5pm, Metrotown. Delivery $10 (min. order $50)")).toEqual(["2026-12-25 20:00", ["Metrotown | burnaby |  | Sat Dec 26, 2-5pm"], [["", 1000, 5000, null]]]);
+    // (the place goes with the word it stands by, the day with the one that has none)
+    expect(all("送货费10刀，Brentwood 天车站取货，时间12-27 17:00-19:00")).toEqual([null, ["Brentwood 天车站 | burnaby |  | 12-27 17:00-19:00"], [["", 1000, 0, null]]]);
+    expect(all("自提点：素里、列治文 12月27日 8pm 截单")).toEqual(["2026-12-27 20:00", ["素里 | surrey-delta |  | ", "列治文 | richmond |  | "], []]);
+  });
   it("the time by the word is the closing's; a date far off, or none, is none", () => {
     expect(closes("周四晚上10点截单，周六下午2点到5点在列治文自取")).toBe("2026-12-24 22:00");
     expect(closes("本周六取货，周四晚8点截单")).toBe("2026-12-24 20:00");
@@ -61,11 +86,23 @@ it("where and when it's picked up", () => {
   expect(places("提货点①列治文公众市场 ②本拿比铁道镇")).toEqual(["列治文公众市场 | richmond |  | ", "本拿比铁道镇 | burnaby |  | "]);
   expect(places("📍取货地点\nRichmond: Lansdowne Mall 正门 周六2点-3点\nBurnaby: Crystal Mall 停车场 周六4点-5点")).toEqual(["Richmond: Lansdowne Mall 正门 | richmond |  | 周六2点-3点", "Burnaby: Crystal Mall 停车场 | burnaby |  | 周六4点-5点"]);
   expect(places("取餐时间：每天11:30-19:30\n地址：列治文 No.3 Rd 近Cook Rd")).toEqual(["列治文 No.3 Rd 近Cook Rd | richmond |  | 每天11:30-19:30"]);
-  expect(places("Pick up only — Steveston Village, Richmond. Fri 4-7 / Sat 10-1")).toEqual(["Steveston Village, Richmond | richmond |  | Fri 4-7 Sat 10-1"]);
+  expect(places("Pick up only — Steveston Village, Richmond. Fri 4-7 / Sat 10-1")).toEqual(["Steveston Village, Richmond | richmond |  | Fri 4-7 / Sat 10-1"]);
   expect(places("Pickup at 4500 Example St, Burnaby (Tue 5-7pm)")).toEqual(["Burnaby | burnaby | 4500 Example St, Burnaby | Tue 5-7pm"]);
   expect(places("周五晚7-8点 在Lansdowne站取")).toEqual(["Lansdowne站 | richmond |  | 周五晚7-8点"]);
   expect(places("自提点：本拿比Edmonds站\n每天下午4点后可取，周日休息")).toEqual(["本拿比Edmonds站 | burnaby |  | 每天下午4点后"]);
   expect(places("取货时间地点另行通知\nPickup within opening hours\n自提免费")).toEqual([]);
+  // (T217) under a pin, one or the other, numbered on one line, a day with a year or a slash, each day at its own time
+  expect(places("📍 Brentwood Station\nPickup Mon 12/28 6pm-8pm")).toEqual(["Brentwood Station | burnaby |  | Mon 12/28 6pm-8pm"]);
+  expect(places("自提地点：市中心或兰里")).toEqual(["市中心 | downtown |  | ", "兰里 | langley |  | "]);
+  expect(places("取货点：1. Lansdowne 停车场 2. 温东")).toEqual(["Lansdowne 停车场 | richmond |  | ", "温东 | vancouver-east |  | "]);
+  expect(places("2026/12/27上午10:00-12:00自提，地点：新西敏")).toEqual(["新西敏 | new-westminster |  | 2026/12/27上午10:00-12:00"]);
+  expect(places("周六下午5-7点 UBC 校内 取")).toEqual(["UBC 校内 | vancouver-west |  | 周六下午5-7点"]);
+  expect(places("周六2-5点列治文自取，周日10-12点温西 Oakridge自取")).toEqual(["列治文 | richmond |  | 周六2-5点", "温西 Oakridge | vancouver-west |  | 周日10-12点"]);
+  expect(places("Pickup at Surrey (this Saturday between 11 and 2pm) or North Van (Jan. 3 6-8pm)")).toEqual(["Surrey | surrey-delta |  | this Saturday between 11 and 2pm", "North Van | north-shore |  | Jan. 3 6-8pm"]);
+  expect(places("自提：Metrotown 周六2-5点、周日11-1点")).toEqual(["Metrotown | burnaby |  | 周六2-5点、周日11-1点"]);
+  expect(places("1月3-5日 列治文自取")).toEqual(["列治文 | richmond |  | 1月3-5日"]);
+  expect(places("预定到店自取，周六2-5点\n我家楼下自取")).toEqual([]);
+  expect(places("自取地址：列治文三号路，时间私聊")).toEqual(["列治文三号路 | richmond |  | "]);
   // nowhere said, and what's no place at all
   expect(places("【周末小厨房】周六自取\n订金$20，取货付清\n只自提，不送货")).toEqual([]);
 });
@@ -87,6 +124,17 @@ it("what bringing it costs", () => {
   expect(brings("Free delivery in Vancouver on orders $45+. $7 delivery to Burnaby and New West.")).toEqual([["vancouver", 0, 0, 4500], ["burnaby new-westminster", 700, 0, null]]);
   expect(brings("Delivery within 10 km $6, free over $75.")).toEqual([["", 600, 0, 7500]]);
   expect(brings("送货：5km内$5，10km内$8\n满$50免费送小菜一份\n付款后24小时内送达")).toEqual([]);
+});
+
+it("what bringing it costs, whichever way round it's said (T217)", () => {
+  for (const [text, ...costs] of [
+    ["列治文免费送货", ["richmond", 0, 0, null]], ["Free delivery in Richmond, $7 to New West", ["richmond", 0, 0, null], ["new-westminster", 700, 0, null]], ["$8 delivery to North Van, $12 to Richmond", ["north-shore", 800, 0, null], ["richmond", 1200, 0, null]],
+    ["运费：$5（列治文）、$8（本拿比、温哥华）", ["richmond", 500, 0, null], ["burnaby vancouver", 800, 0, null]], ["满$88免费送货，不满$88收$10", ["", 1000, 0, 8800]], ["满120刀免运费，不足收5刀", ["", 500, 0, 12000]],
+    ["$7 flat rate delivery", ["", 700, 0, null]], ["+$6 for delivery", ["", 600, 0, null]], ["Free local delivery with $60 minimum", ["", 0, 0, 6000]], ["Delivery $5; orders over $80 ship free", ["", 500, 0, 8000]], ["起送价$25，配送费$6", ["", 600, 2500, null]],
+    ["送货上门，列治文免费，温哥华5刀，满100全免", ["richmond", 0, 0, 10000], ["vancouver", 500, 0, 10000]], ["满$60免费送到家", ["", 0, 0, 6000]],
+    // (no one fee, what's asked for something else, and what's given away)
+    ["市区$5，郊区$10 送货"], ["Delivery fee $5-$10 depending on location"], ["满$50免费送 小菜一份"], ["运费$5，加急$10", ["", 500, 0, null]], ["Free pickup in Richmond, delivery $6", ["", 600, 0, null]],
+  ] as [string, ...unknown[]][]) expect([text, ...brings(text)]).toEqual([text, ...costs]);
 });
 
 it("the goods and the rest of one list, each read by its own rules", () => {
