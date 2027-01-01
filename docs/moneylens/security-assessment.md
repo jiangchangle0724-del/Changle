@@ -3147,7 +3147,9 @@ stays through locking and signing out, like the language, until the browser's da
 
 **Lines written down by hand.** They were there before (Transactions); now from the home and the import page too, and
 cash has an account of its own (`wallet: "cash"` on an account record, which a version that knows of none reads as a
-chequing account). No new data leaves the device: the record is sealed and synced like any other.
+chequing account). No new data leaves the device: the record is sealed and synced like any other. Since 1 January 2027
+several can be said in one breath (`src/app/say.ts`): the page's own script reads what is typed, the text goes when the
+sheet does, and only the lines the person saves are kept. The page asks for no microphone; speech is the phone keyboard's.
 
 **Tests.** `tests/rates.test.ts` (the Bank's answer, a year refused, a day looked up, amounts told to the cent),
 `tests/onemoney.test.ts`, `tests/entry.test.ts`; `tests/platform/server.test.ts` (the route, and with the gate shut);

@@ -22,37 +22,42 @@ import { MARK } from "./marks";
 import { asWorded, heldName } from "./MerchantName";
 import { currencyName, ratesFor } from "./rates";
 import type { Read } from "./Receipt";
+import { Say } from "./Say";
 import { parted } from "./sentence";
+import { useKeys } from "./keys";
 import { useSheet } from "./sheet";
 import { Snack } from "./Snack";
 
 /** A currency's sign as the app writes it ("$", "¥", "JP¥"). */
 const signOf = (currency: string): string => amountText(0, currency).replace(/[\d.,\s\u00a0]/g, "");
-type Saved = { id: string; account: string; made?: string; said: string };
+/** `rest`: the others that were saved with it, in one breath (Say.tsx). */
+type Saved = { id: string; account: string; made?: string; said: string; rest?: { id: string; made?: string }[] };
+/** Words, as they come out of a mouth. */
+const SPOKEN = "M20 11.5a7.5 7.5 0 0 1-11 6.6L4.5 19.5l1.2-3.9A7.5 7.5 0 1 1 20 11.5M9 9.8h7M9 13.2h4.5";
 
-/** `initial`: the account whose transactions it was opened from. `saved`: who takes it from there; else what was saved is said here, with the way back. */
-export function Enter({ store, initial, back, saved, changed }: { store: Store; initial?: string; back: () => void; saved?: (line: Saved) => void; changed: () => void }) {
+/** `initial`: the account whose transactions it was opened from. `told`: what the person has said already, where a question is asked (Ask.tsx). `saved`: who takes it from there; else what was saved is said here, with the way back. */
+export function Enter({ store, initial, told, back, saved, changed }: { store: Store; initial?: string; told?: string; back: () => void; saved?: (line: Saved) => void; changed: () => void }) {
   useLang();
   const [done, setDone] = useState<Saved | null>(null);
   const [round, setRound] = useState(0);
   // (a sheet put away takes this with it, unless a line was saved: that is said first)
   const keeping = useRef(false);
-  if (!done) return <Sheet key={round} store={store} initial={initial} keeping={() => { keeping.current = true; }} back={() => { if (!keeping.current) back(); }}
-    saved={(line) => { keeping.current = false; changed(); if (saved) (back(), saved(line)); else setDone(line); }} />;
+  if (!done) return <Sheet key={round} store={store} initial={initial} told={round ? undefined : told} keeping={() => { keeping.current = true; }} back={() => { if (!keeping.current) back(); }}
+    saved={(line) => { keeping.current = false; changed(); if (saved && !line.rest) (back(), saved(line)); else setDone(line); }} />;
   return <Snack said={done.said} close={back}>
-    <button type="button" onClick={() => { if (takeOut(store, done)) changed(); back(); }}>{t("ledgerUndo")}</button>
+    <button type="button" onClick={() => { const all = [...[...(done.rest ?? [])].reverse(), done].map((one) => takeOut(store, one)); if (all.some(Boolean)) changed(); back(); }}>{t("ledgerUndo")}</button>
     <button type="button" onClick={() => { setDone(null); setRound(round + 1); }}>{t("enterAgain")}</button>
   </Snack>;
 }
 
-function Sheet({ store, initial, back, keeping, saved }: { store: Store; initial?: string; back: () => void; keeping: () => void; saved: (line: Saved) => void }) {
+function Sheet({ store, initial, told: first, back, keeping, saved }: { store: Store; initial?: string; told?: string; back: () => void; keeping: () => void; saved: (line: Saved) => void }) {
   const today = todayHere(), zh = getLang() === "zh", { main } = moneyOf(store);
   // (worked out once as it opens, so that nothing changes places under the thumb)
   const start = useMemo(() => {
     const all = accounts(store), cash = all.find((a) => a.id === initial && a.wallet === "cash");
     const book = bookOf(store), before = enteredBefore(store, 4);
-    // (from an account's own transactions, that account; anywhere else cash, in the currency it was in last)
-    const last = before.find((b) => "cash" in b.by)?.by, by: PaidWith = cash ? { cash: cash.currency } : initial ? { account: initial } : last ?? { cash: main };
+    // (from an account's own transactions, that account; anywhere else cash, in the currency it was in these last days: who was away is back)
+    const by: PaidWith = cash ? { cash: cash.currency } : initial ? { account: initial } : { cash: cashThen(store, today, main) };
     return {
       by, before, held: all.filter((a) => !a.closed).map((a, i) => ({ a, card: accountColour(i) })).filter(({ a }) => a.wallet !== "cash"),
       usual: usualOf(txns(store).map((txn) => ({ txn, classified: classify(txn, book) })), book.categories),
@@ -71,10 +76,14 @@ function Sheet({ store, initial, back, keeping, saved }: { store: Store; initial
   const [failed, setFailed] = useState<"amount" | "rest" | null>(null);
   /** A receipt that was photographed; and what it says, once it is read. */
   const [slip, setSlip] = useState<{ file: File; read: Read | null } | null>(null);
+  /** Said in one breath, in the place of the fields; what was said stays while they are looked at. */
+  const [saying, setSaying] = useState(first !== undefined);
+  const [words, setWords] = useState(first ?? "");
   const dialog = useRef<HTMLDialogElement>(null);
   const camera = useRef<HTMLInputElement>(null);
   const field = useRef<HTMLInputElement>(null);
-  const close = useSheet(dialog, back, () => field.current?.focus({ preventScroll: true }));
+  const close = useSheet(dialog, back, () => (field.current ?? dialog.current?.querySelector("textarea"))?.focus({ preventScroll: true }));
+  useKeys(dialog);
 
   const currency = "cash" in by ? by.cash : start.held.find(({ a }) => a.id === by.account)?.a.currency ?? main;
   const book = bookOf(store), named = (id: string): string => { const c = book.categories.find((c) => c.id === id); return c ? zh ? c.zh : c.en : id; };
@@ -153,20 +162,28 @@ function Sheet({ store, initial, back, keeping, saved }: { store: Store; initial
       <input ref={camera} id="entry-receipt" type="file" accept="image/*" hidden onChange={(e) => {
         const file = e.currentTarget.files?.[0];
         e.currentTarget.value = "";
-        if (file) setSlip({ file, read: null });
+        if (file) (setSaying(false), setSlip({ file, read: null }));
       }} />
       {slip && !slip.read ? <Receipt file={slip.file} usual={main} read={null} currency={currency} done={fill} stop={() => setSlip(null)} /> : <>
       <div class="enter-row">
         <button type="button" class="btn chip btn-small" onPointerDown={() => void Receipt.preload().catch(() => {})} onClick={() => camera.current?.click()}>
           <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d={MARK.camera} /></svg><span>{t("receiptWay")}</span>
         </button>
-        {start.before.length > 0 && <div class="enter-again" role="group" aria-label={t("enterBefore")}>
+        <button type="button" class="btn chip btn-small" aria-pressed={saying} onClick={() => setSaying(!saying)}>
+          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d={SPOKEN} /></svg><span>{t("sayWay")}</span>
+        </button>
+        {!saying && start.before.length > 0 && <div class="enter-again" role="group" aria-label={t("enterBefore")}>
           {start.before.map((b) => <button type="button" class="btn chip btn-small" key={b.description} onClick={() => again(b)}>
             <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d={SIGN.recurring} /></svg>
             <span>{asWorded(b.description)}</span><strong>{amountText(Math.abs(b.amount), b.currency)}</strong>
           </button>)}
         </div>}
       </div>
+      {saying ? <Say store={store} text={words} write={setWords} by={by} choose={setBy} cash={cash} main={main} held={start.held} usual={start.usual} done={(lines, said) => {
+        const [line, ...rest] = lines;
+        keeping();
+        close(() => saved({ ...line!, said, ...(rest.length ? { rest } : {}) }));
+      }} /> : <>
       <section class={`enter-amount${out ? "" : " is-in"}`}>
         <div class="enter-way" role="group" aria-label={t("ledgerDirection")}>
           <button type="button" id="entry-out" aria-pressed={out} onClick={() => setOut(true)}>{t("enterOut")}</button>
@@ -215,6 +232,7 @@ function Sheet({ store, initial, back, keeping, saved }: { store: Store; initial
         : <div class="field"><label class="field-label" for="entry-note">{t("ledgerNote")}</label><input id="entry-note" value={note} maxLength={NOTE_MAX} onInput={(e) => setNote(e.currentTarget.value)} /></div>}
       {failed === "rest" && <Note tone="error">{t("ledgerEntryInvalid")}</Note>}
       <div class="enter-save"><button type="submit" class="btn btn-primary btn-lg btn-block">{t("ledgerEnterSave")}</button></div>
+      </>}
       </>}
     </form>
   </dialog>;

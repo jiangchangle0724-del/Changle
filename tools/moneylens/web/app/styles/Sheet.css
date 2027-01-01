@@ -58,6 +58,9 @@
   padding: 0;
   align-self: center;
 }
+/* On a phone's keyboard (keys.ts): over it, no taller than what it leaves of the screen, and without what only explains. */
+.ask-sheet[data-keys] { --safe-bottom: 0px; margin-bottom: var(--keys); max-height: calc(var(--seen) - var(--space-2)); }
+.ask-sheet[data-typing] .hero-head .hint { display: none; }
 @media (min-width: 900px) {
   /* (it stands in the middle: nothing of it goes on below) */
   .ask-sheet { margin: auto; border-radius: var(--r-sheet); box-shadow: var(--shadow-sheet); }
