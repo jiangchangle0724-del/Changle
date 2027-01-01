@@ -165,6 +165,10 @@ comes up from the foot of the screen.
 **A search isn't emptied at each letter** (T223). Till the answer to what's typed is in, what was found a letter ago and what's
 on the phone already stays, as far as it's called so (`calledSo` in `src/client/alike.ts`): a shop's own search, home's, 商家's.
 
+**The font of its words comes with the page** (T224): asked for in the head (`index.html`), with the scripts, it's here by the
+first drawing. Left to the styles, it came after it on a first visit, and lines broke anew. Headings are in it too; the site's
+other face, Unbounded, is on no page of this tool, so nothing asks for it or keeps it.
+
 Then the pages. Checkout, an order, 我的 and the carts are grouped (`page-grouped`): white cards on a
 soft grey, as a phone's settings and payment sheets are, checkout's name in the middle of its bar.
 Nothing yet (no orders, an empty cart) is a small drawing, a bag with the sun over its water

@@ -375,9 +375,9 @@ if (watch) {
   await side(sides.m, tabs, [merchantCss, ...[...first, ...tabs.flatMap((route) => [...closure(outputs, entry(`src/client/ui/${MERCHANT_PAGES[route]}.tsx`, merchantFiles))])].map(name)]);
 
   // the service worker, with what it keeps first: the page (home), the usual pages' scripts, their styles and the
-  // fonts; its version from all of that, so each new build is a new worker (and drops the old files)
+  // font of their words (the site's other face isn't on any page here); its version from all of that, so each new build is a new worker (and drops the old files)
   const kept = new Set([...buyer, ...buyerPages.filter((one) => !one.rare).flatMap(({ files }) => files)].map(name));
-  const shell = ["/tuan/", ...[...kept, parts.find((one) => one.name === "home").styles, cssName].map((file) => `/tuan/assets/${file}`), "/tuan/assets/fonts/unbounded.woff2", "/tuan/assets/fonts/figtree.woff2"];
+  const shell = ["/tuan/", ...[...kept, parts.find((one) => one.name === "home").styles, cssName].map((file) => `/tuan/assets/${file}`), "/tuan/assets/fonts/figtree.woff2"];
   const worker = await readFile("src/client/sw.js", "utf8");
   const version = createHash("sha256").update(worker).update(JSON.stringify(shell)).digest("hex").slice(0, 10);
   await writeFile(`${out}/sw.js`, worker.replace("__VERSION__", version).replace("__SHELL__", JSON.stringify(shell)));
