@@ -333,9 +333,10 @@ export default function TvDj({ v }: { v: DjView }) {
   // (a song file a phone sent: its own beat, heard when it came, from its first beat)
   const file = song?.local ? booth.crate.find((c) => c.id === song.local) : undefined;
   const known = file ? file.beat.bpm : tempo && tempo.yt === yt ? (tempo.bpm ?? null) : null;
+  const nearly = !file && tempo?.yt === yt && !!tempo?.near;
   // (Dec 31: and where its beats fall, once somebody has tapped along with it on a phone: 教她踩拍子)
   const began = useRef<{ id: string; at: number } | null>(null);
-  const { step, beat: songAt } = useStep(song ? { id: song.id, yt, at: song.at, bpm: known, first: file ? Math.round(file.beat.first * 1000) : null } : null, { began, now, g });
+  const { step, beat: songAt } = useStep(song ? { id: song.id, yt, at: song.at, bpm: known, near: nearly, first: file ? Math.round(file.beat.first * 1000) : null } : null, { began, now, g });
   const own = step?.bpm ?? known;
   const ownLook = !file && song && tempo?.yt === yt ? tempo?.look : undefined;
   const beat: SongBeat | null = !song ? null : { off: step?.first ?? (file ? Math.round(file.beat.first * 1000) : 0), bpm: danceBpm(own ?? v.deck?.grid?.bpm ?? 120), slow: ownLook ? ownLook === "sweet" : slowSong(own) };
