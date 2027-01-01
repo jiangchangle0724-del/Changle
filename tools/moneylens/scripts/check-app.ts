@@ -4648,7 +4648,7 @@ try {
       await asked.locator(".ahead-row").filter({ hasText: "Quillmoss Supper Club" }).filter({ hasText: "你在等的，还差 $150.00" }).click();
       await (await find("Duskloom", "Duskloom Outfitters")).filter({ hasText: /12\s月\s28\s日退回来了 \$61\.20/ }).waitFor();
       const rest = await find("Quillmoss", "Quillmoss Supper Club");
-      await rest.getByText("还了 $50.00，还在等 $100.00", { exact: true }).waitFor();
+      await rest.getByText("还在等 $100.00，已还 $50.00", { exact: true }).waitFor();
       await rest.locator(".line-head").click();
       await rest.getByRole("button", { name: "有人会还我（AA、退款、报销）", exact: true }).click();
       await rest.getByRole("button", { name: "不等了", exact: true }).click();

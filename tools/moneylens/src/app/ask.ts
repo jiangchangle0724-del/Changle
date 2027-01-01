@@ -117,8 +117,8 @@ export type Told =
   | { about: "card"; ahead: { currency: string; items: Move[] }[]; owed: HomeAccount[] }
   /** What others still owe the person (ACC-11), the longest waited for first: what is left of each, and the line it is of. */
   | { about: "waiting"; totals: { currency: string; left: number; lines: AskLine[] }[] }
-  /** What of a year is for its tax return (ACC-9), all of it or the one kind that is asked about (`only`), and by when it is filed. */
-  | { about: "tax"; year: string; by: Day; time: TaxTime | null; only?: TaxKind };
+  /** What of a year is for its tax return (ACC-9), all of it or the one kind that is asked about (`only`), and by when it is filed. `back`: what comes back of it is what was asked about, and none has come yet. */
+  | { about: "tax"; year: string; by: Day; time: TaxTime | null; only?: TaxKind; back?: boolean };
 /** `cover`: how much of what is asked about the statements tell of, when that is not all; or, with nothing in for two months, where they stopped. */
 export type AskResult =
   | { status: "unknown"; word?: string; help?: boolean }
@@ -463,11 +463,11 @@ function standOf(asked: Asked, store: Store, today: Day, index: Index, answer: (
 }
 
 /** What others owe the person, said with the words for what the person owes: met before those are. */
-const OWED_ME = /欠我|[没未不]有?(?:还|给|转|退)给?我|还我(?:钱|多少)|\bow(?:es?|ing) me\b|\bowed to me\b|\b(?:am i|i'm|i am) (?:still |currently )?owed\b|\bpa(?:y|id) me back\b/i;
+const OWED_ME = /欠我|[没未不]有?(?:还|给|转|退)给?我(?!的(?:信用)?[卡账贷])|还我(?:钱|多少)|\bow(?:es?|ing) me\b|\bowed to me\b|\b(?:am i|i'm|i am) (?:still |currently )?owed\b|\bpa(?:y|id) me back\b/i;
 /** And where nothing else answers: what comes back. */
 const COMES_BACK = /[没未]有?(?:收|还|退|拿)?回来|退款|退的钱|退货|报销|在等的钱|等.{0,8}(?:回来|还钱)|\brefund|\breimburse|\bcom(?:e|ing) back\b|\bwaiting (?:for|on)\b|\bstill waiting\b/i;
 /** A year's tax return, by the words for it, its slips and the plans that lower it: what was paid in taxes is a category's sum, and is asked about without them. */
-const TAXES = /报税|退税|抵税|免税|税表|税单|(?:^|[^a-z])(?:t4a?|t4e|t5|t2202|rrsp|fhsa)(?![a-z0-9])|\btax (?:returns?|times?|slips?|season|credits?|deductions?|filing)\b|\b(?:fil(?:e|ing)|do|for|on) (?:my )?tax(?:es)?\b|\bdeduct\w*|\bwrite[- ]?offs?\b/i;
+const TAXES = /报税|抵税|免税|税表|税单|(?:^|[^a-z])(?:t4a?|t4e|t5|t2202|rrsp|fhsa)(?![a-z0-9])|\btax (?:returns?|times?|slips?|season|credits?|deductions?|filing)\b|\b(?:fil(?:e|ing)|do|for|on) (?:my )?tax(?:es)?\b|\bdeduct\w*|\bwrite[- ]?offs?\b/i;
 const TAX_WORDS: readonly (readonly [TaxKind, RegExp])[] = [
   ["rrsp", /rrsp/i], ["fhsa", /fhsa/i], ["rent", /房租|租金|租房|\brent\b/i], ["medical", /医药|医疗|看病|牙|药费|\bmedical|\bdental/i], ["childcare", /托儿|幼儿园|日托|保姆|\bchild ?care|\bday ?care/i], ["tuition", /学费|\btuition/i],
   ["donations", /捐款|慈善|\bdonat|\bcharit/i], ["moving", /搬家|\bmoving/i], ["dues", /会费|\bdues\b/i], ["interest", /利息|\binterest\b/i],
@@ -480,9 +480,19 @@ function taxYear(text: string, today: Day): string {
   if (/去年|\blast year/i.test(text)) return String(now - 1);
   return String(/今年|\bthis year/i.test(text) || fileBy(String(now - 1)) < today ? now : now - 1);
 }
-function taxesOf(text: string, book: Store, today: Day): AskResult {
+function taxesOf(text: string, book: Store, today: Day, back = false): AskResult {
   const store = inOne(book), year = taxYear(text, today), only = TAX_WORDS.find(([, is]) => is.test(text))?.[0];
-  return { status: "told", told: { about: "tax", year, by: fileBy(year), time: taxTimeOf(store, year, today), ...(only ? { only } : {}) }, chips: [] };
+  return { status: "told", told: { about: "tax", year, by: fileBy(year), time: taxTimeOf(store, year, today), ...(only ? { only } : {}), ...(back ? { back } : {}) }, chips: [] };
+}
+/** What comes back of the taxes paid: the last of it that came (in the time asked about), by the name a statement's line of it has (dictionary.ts); before any has, the return it comes of. */
+const TAX_BACK = /退税|退(?:了|回|到|我)?.{0,3}税|\btax(?:es)? (?:refund|rebate|back)s?\b|\brefund.{0,12}\btax/i;
+function taxBack(text: string, book: Store, today: Day): AskResult {
+  const time = read(text, inOne(book), today).parts.find((p) => p.kind === "time")?.text ?? "";
+  for (const question of [text, `${time}最近一笔 Tax Refund`]) {
+    const found = look(question, book, today);
+    if (found.status === "answer" && found.results.length) return found;
+  }
+  return taxesOf(text, book, today, true);
 }
 
 function waitingFor(book: Store): AskResult {
@@ -499,6 +509,8 @@ export function ask(question: string, book: Store, today: Day): AskResult {
   // Never answer just the first part of a longer question.
   if (!text || text.length > 100) return unknown();
   if (OWED_ME.test(text)) return waitingFor(book);
+  // (what can come back is the return's to say; what did, the lines')
+  if (TAX_BACK.test(text)) return /[能可]以?退|\bcan i get\b/i.test(text) ? taxesOf(text, book, today) : taxBack(text, book, today);
   if (TAXES.test(text)) return taxesOf(text, book, today);
   const found = look(text, book, today);
   if (found.status !== "unknown") return found;
@@ -574,7 +586,9 @@ function look(text: string, book: Store, today: Day): AskResult {
   if (ends && !(intent === "forecast" && ends.when!.to === lastOf(monthOf(today)))) return unknown(ends.text);
   const categories = named.filter((p) => p.kind === "category"), kinds = named.filter((p) => p.kind === "kind").map((p) => p.search!);
   const modes = new Set(categories.flatMap((p) => p.ids!).map((id) => index.kinds.get(id)));
-  const income = has("earned") || kinds.includes("收入") || (modes.size === 1 && modes.has("income"));
+  // (asked about by name, one that only ever brought money is money that came: a tax refund, an employer)
+  const payers = named.filter((p) => p.kind === "merchant"), brings = (p: Part): boolean => !!p.lines?.size && index.rows.every(({ txn, classified: { category } }) => !p.lines!.has(txn.id) || (txn.amount > 0 && (category === null || index.kinds.get(category) === "income")));
+  const income = has("earned") || kinds.includes("收入") || (modes.size === 1 && modes.has("income")) || (!modes.size && !kinds.length && !has("spent") && payers.length > 0 && payers.every(brings));
   if (modes.has("transfer") || kinds.includes("转账") || modes.size > 1) return unknown();
   if (income && (has("spent", "where") || modes.has("expense") || kinds.includes("支出") || subscriptions)) return unknown();
   // two of one kind are both sides of a comparison, or taken together ("外食和买菜"); two times are only ever compared
@@ -616,7 +630,8 @@ function look(text: string, book: Store, today: Day): AskResult {
   const each = (rows: Shown[], figure: (lines: Line[], currency: string) => AskFigure | null, list?: Part[]): AskFigure[] =>
     [...group(money(rows, list), (l) => l.currency)].flatMap(([currency, lines]) => figure(lines, currency) ?? []).filter((f) => f.ids.length);
   const made = (lines: Line[], value: number, more: Partial<AskFigure> = {}): AskFigure => ({ currency: lines[0]?.currency ?? "", value, ...evidence(lines), bars: [], ...more });
-  const latest = (lines: Line[]): AskFigure => ({ ...made(lines, lines[0]!.value), label: lines[0]!.merchant, on: lines[0]!.posted, extreme: "line", lines: shownLines(lines, income) });
+  // (the last time something was bought there, and not the day a shop gave some of it back)
+  const latest = (lines: Line[]): AskFigure => { const last = lines.find((l) => l.value > 0) ?? lines[0]!; return { ...made(lines, last.value), label: last.merchant, on: last.posted, extreme: "line", lines: shownLines(lines, income) }; };
   const current = monthOf(today);
   const bare = !named.length && !rest.length && !out.length && !parts.some((p) => p.kind === "amount" || p.when?.days);
 

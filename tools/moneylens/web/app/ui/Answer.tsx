@@ -181,7 +181,7 @@ function Figured({ f, result, p, words, ways }: { f: AskFigure; result: Answered
 
   switch (intent) {
     case "total":
-      if (result.income) return <Card said={cap("askNamed", { name: p.name || t("askIncome") })} figure={money(f.value)} value={f.value} story={joined(together(of, cover))} light="pay" go={see}>{f.chart === "months" ? months() : shops}</Card>;
+      if (result.income) return <Card said={p.who ? cap("askPaidBy") : cap("askNamed", { name: p.name || t("askIncome") })} figure={money(f.value)} value={f.value} story={joined(together(of, cover))} light="pay" go={see}>{f.chart === "months" ? months() : shops}</Card>;
       // (more came back than went out: said so, as the home says it, not as a sum below nothing)
       return <Card said={cap(f.value < 0 ? "askBack" : time ? "askSpent" : "askSpentAll")} figure={money(Math.abs(f.value))} value={Math.abs(f.value)} story={<>{story ?? (cover && <p>{parted(cover)}</p>)}{!f.shares && <p>{of}</p>}</>} light={f.shares?.[0]?.category ?? only ?? f.bars[0]?.category ?? null} go={see}>
         {shares ?? (f.lines ? lines : f.chart === "months" ? months() : shops)}
@@ -229,7 +229,7 @@ function Figured({ f, result, p, words, ways }: { f: AskFigure; result: Answered
       return <Card said={cap(f.least ? "askSmallest" : "askLargest")} figure={money(f.value)} value={f.value} story={t("askAtShop", { name: named(f.label!), day: dayText(f.on!, today) })} light={f.lines?.[0]?.category ?? null} go={see}>{f.lines!.length > 1 && lines}</Card>;
     case "latest": {
       const after = t("askOnThat", { day: dayText(f.on!, today), ago: awayText(f.on!, today) });
-      return result.income ? <Card said={tidied(t("askLatest", { what: p.name || t("askIncome") }))} figure={money(f.value)} value={f.value} story={after} light="pay" go={see} more={rest}>{lines}</Card>
+      return result.income ? <Card said={tidied(t("askLatest", { what: p.name || (p.who ? named(f.label!) : t("askIncome")) }))} figure={money(f.value)} value={f.value} story={after} light="pay" go={see} more={rest}>{lines}</Card>
         : <Card said={cap("askLastTime")} figure={dayText(f.on!, today)} word story={amounts(together(`${tidied(awayText(f.on!, today))}${getLang() === "zh" ? "，" : ", "}${money(f.value)}${getLang() === "zh" ? "。" : "."}`))} light={f.lines?.[0]?.category ?? null} go={see} more={rest}>{lines}</Card>;
     }
     case "list": return <Card said={cap(time || p.where || p.name ? "askNamed" : "askTotalOf")} figure={money(f.value)} value={f.value} story={of} light={f.lines?.[0]?.category ?? null} go={see} more={rest}>{lines}</Card>;
@@ -314,7 +314,7 @@ function Stands({ told, cover, p, words, ways, accounts }: { told: Told; cover?:
     case "tax": {
       const all = told.time?.groups.filter((g) => g.n + g.offered > 0) ?? [], groups = told.only ? all.filter((g) => g.kind === told.only) : all, kind = told.only && t(TAX_NAME[told.only]);
       return <Card said={t("askTaxBy", { year: told.year })} figure={dayText(told.by, today)} word go={() => ways.to({ tax: told.year })} more={t("askTaxGo")}
-        story={together(t("askTaxPay"), groups.length ? t("askTaxFound") : kind ? t("askTaxNoKind", { year: told.year, kind }) : t("askTaxNone", { year: told.year }))}>
+        story={together(t("askTaxPay"), told.back && t("askTaxNoBack"), groups.length ? t("askTaxFound") : kind ? t("askTaxNoKind", { year: told.year, kind }) : t("askTaxNone", { year: told.year }))}>
         {groups.length > 0 && <ul class="ask-rows">{groups.slice(0, 7).map((g) => <li class="ask-row" key={g.kind}>
           <Swatch category={TAX_COLOUR[g.kind]} />
           <span class="ask-row-words"><strong>{t(TAX_NAME[g.kind])}</strong><small>{[g.n > 0 && t("taxCounted", { n: g.n }), g.offered > 0 && t("taxOffered", { n: g.offered })].filter(Boolean).join(" · ")}</small></span>

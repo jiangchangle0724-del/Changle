@@ -44,7 +44,7 @@ function timeSaid(chip: Chip, today: Day): string {
 /** A shop as it was typed; all in small letters, with a capital for each word. */
 const shop = (text: string): string => (/^[a-z0-9 .&'-]+$/.test(text) ? text.replace(/(^|[ .&-])([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase()) : text);
 
-export type Pieces = { time: string; where: string; what: string; name: string; out: string };
+export type Pieces = { time: string; where: string; what: string; name: string; who: string; out: string };
 /** What an answer is about, in the pieces its sentences are put together from. */
 export function piecesOf(chips: readonly Chip[], categoryText: CategoryText, today: Day): Pieces {
   const kept = chips.filter((c) => !c.not), names = (list: readonly string[]): string => list.filter((s, i) => list.indexOf(s) === i).join(t("askAnd"));
@@ -53,12 +53,12 @@ export function piecesOf(chips: readonly Chip[], categoryText: CategoryText, tod
   const kinds = of("kind").filter((c) => !/^(?:支出|开销|开支|花销|expen|spending|outgoings)/i.test(c.text)).map((c) => /^(?:收入|进账|入账|income|earnings)/i.test(c.text) ? t("askIncome")
     : /^(?:订阅|会员|subscri|member)/i.test(c.text) ? inSentence("subscriptions", categoryText("subscriptions")) : /^(?:没分类|未分类|un)/i.test(c.text) ? inSentence(null, categoryText(null)) : c.text);
   const things = [...kinds, ...of("category").map(nameOf), ...of("merchant", true).map((c) => c.text)];
-  const name = names(things), out = chips.filter((c) => c.not);
+  const name = names(things), who = names(of("merchant").map((c) => shop(c.text))), out = chips.filter((c) => c.not);
   return {
     time: of("time").map((c) => timeSaid(c, today)).join(""),
-    where: [...of("account").map((c) => t("askFrom", { name: c.text })), ...(of("merchant").length ? [t("askAt", { name: names(of("merchant").map((c) => shop(c.text))) })] : []),
+    where: [...of("account").map((c) => t("askFrom", { name: c.text })), ...(who ? [t("askAt", { name: who })] : []),
       ...of("text").map((c) => t("askWriting", { name: c.text })), ...of("amount").map((c) => t("askBeyond", { name: c.text }))].join(""),
-    what: name && t("askOn", { name }), name,
+    what: name && t("askOn", { name }), name, who,
     out: out.length ? t("askWithout", { name: out.every((c) => ours(c.text)) ? out.map((c) => c.text).join(t("askAnd")) : t("askLeaving", { name: names(out.map(nameOf)) }) }) : "",
   };
 }

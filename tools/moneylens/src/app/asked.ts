@@ -86,6 +86,8 @@ const SAID: readonly [Word, RegExp][] = [
   ["why", /^(?:为(?:什么|啥|何)|点解|怎么(?:会|就|又|回事)?|因为什么|(?:这么|那么|咁)(?:多|贵|高|凶)|太(?:多|贵|高)|贵|why(?:'s| is| did| do| does| are| was| were| have| has)?|how come|so (?:much|high|expensive|many)|what (?:happened|changed|went (?:up|wrong)))/],
   ["often", /^(?:最常(?:去|光顾|逛|买|吃)?|去得?最(?:多|勤|频繁)|常(?:去|逛)|(?:the )?most (?:often|frequent(?:ly)?)|favou?rites?)/],
   ["latest", /^(?:上一?(?:次|回|笔)|最后一(?:次|回|笔)|最近一(?:次|回|笔)|(?:the )?last time|most recent(?:ly)?|latest|when did i last|last(?= (?:[a-z&']+ )?(?:purchase|transaction|payment|visit|charge|trip|order|bill)))/],
+  // (when it was paid, and not when it will be: 「什么时候付的」)
+  ["latest", /^(?:是?(?:什么时候|啥时候|几时|几号|哪天)(?:(?:交|付|扣|发|打|转)(?:款|钱|给我)?|给我?|到账?|进账?|买|去|来)(?:的|了|过)(?:钱|款)?|when did i last(?: (?:pay|go to|eat at|shop at|visit|buy(?: (?:at|from))?))?|when did (?=(?:\S+ ){1,6}pay (?:me|us)\b))/],
   ["line", new RegExp(`^(?:${COUNT}笔|(?:哪|那)?(?:一|单)?笔|交易|流水|(?:purchase|transaction|payment|charge|order|thing|item)s?)`)],
   ["top", new RegExp(`^(?:前${COUNT}(?:名|大|个|类|项|家)?|top(?: (\\d{1,2}|three|five|ten))?)`)],
   ["forecast", /^(?:by (?:the )?end of (?:the |this )?month|(?:this )?month[- ]end forecast|forecast|will(?= .*(?:end of|this month)| i spend$)|(?:这个|本)?月[末底]会?|预计|预测|会(?=花|支出))/],
@@ -104,7 +106,7 @@ const SAID: readonly [Word, RegExp][] = [
   ["extreme", /^(?:biggest|largest|highest|priciest|costliest|(?:the )?most(?: expensive)?|最多|最大|最高|最贵)/],
   ["count", /^(?:how many(?: times)?|how often|how frequently|number of|count|几(?:次|单|趟|回|遍|杯|顿|餐|个)|(?:哪几|几)笔|多少(?:笔|次|单|趟|回|杯|顿|个))/],
   ["list", /^(?:which|show|list|what are|what did i (?:buy|purchase|get|order|pay for|spend (?:money|it) on)|哪些|有(?:什么|哪些)|列出|明细|记录|清单|(?:买|花|付|吃|喝)(?:了|过)?(?:些|点)?(?:什么|啥)(?:东西|钱)?)/],
-  ["earned", /^(?:how much (?:money )?did i (?:make|earn)|earn(?:ed)?|赚(?:了|到)?|挣(?:了|到)?|搵(?:咗)?|came in|come in|coming in)/],
+  ["earned", /^(?:how much (?:money )?did i (?:make|earn)|earn(?:ed)?|pa(?:y|ys|id) (?:me|us)|(?:发|付|打|转)(?:钱)?(?:给|了)*(?:我们?|咱们?)|赚(?:了|到)?|挣(?:了|到)?|搵(?:咗)?|came in|come in|coming in)/],
   ["spent", /^(?:(?:did i |have i |do i |i )?(?:spent|spend)|go(?:es)? out|went out|花(?:了|费|得|掉|出去)*|使(?:咗|了)|洗咗|消费|付款|用(?:了|掉|咗))/],
   ["total", /^(?:how much|what (?:is|was|were) my|total|多少钱?|几多钱?|总额|合计)/],
   ["help", /^(?:(?:你|能|可以|都|会)*(?:能|会|可以)(?:问|做|干|回答)些?(?:什么|啥)|怎么(?:用|问)|帮助|help|what can (?:you|i) (?:do|ask)(?: you)?|how does this work|你好|您好|嗨|hello|hi|hey)/],
@@ -112,7 +114,7 @@ const SAID: readonly [Word, RegExp][] = [
   ["outside", /^(?:以外|之外|外)的?/],
   ["join", /^(?:和|跟|与|同|还有|以及|、|,(?!\d)|&|and\b|or\b|plus\b)/],
   ["filler", /^(?:what(?:'s| is| was| does)|are|did i (?:pay|make)|(?:did i|do i|have i|i|to|we) (?:pay|paid)(?: for)?|(?:pay|paid) for|did|does|do|is|was|were|have|had|has|my|me|on|at|for|in|from|of|with|the|i|we|our|us|all|an|a|please|tell|give|can you|could you|let me know|am|how|everything|if|costs?|money|cash|it|this|that|these|those|there|to|by|be|been|so far|now|right now|currently|in total|in all|altogether|ever|just|about|roughly|really|actually|any|some|go(?:ing)?|went|get|got|amount|per|each|as|than|when i|(?:'s|'ve|'re|'m|'d|'ll))/],
-  ["filler", /^(?:请问|请|帮我|告诉我|给我|我?想知道|看一?下|看看|看|买|喝|用|付|交|逛|坐|查一?下|查查|查|算一?下|算算|一下|我们?的?|咱们?的?|自己的?|在|的|得|地|有没有|有|了|是不是|是|都|就|已经|到底|究竟|大概|大约|差不多|一共|总共|总的|所有|全部|目前|现在|到现在|到今天|为止|钱|花费|费用|费|吗|呢|吧|啊|呀|嘛|哦|啦|么|给|去|上面|上|方面|东西|里面|里|那|些|个|过|把|又|也|还|主要|大部分|情况|怎么样|如何|嘅|咗|喺|係|嘢|仲|每|到|\?|!|:|;|"|'|\.(?!\d)|,(?!\d)|。|，|；|：|“|”|「|」|《|》|\(|\)|—|–(?! ?\d)|-(?! ?\d))/],
+  ["filler", /^(?:请问|请|帮我|告诉我|给我|我?想知道|看一?下|看看|看|买|喝|用|付|交|发|逛|坐|查一?下|查查|查|算一?下|算算|一下|我们?的?|咱们?的?|自己的?|在|的|得|地|有没有|有|了|是不是|是|都|就|已经|到底|究竟|大概|大约|差不多|一共|总共|总的|所有|全部|目前|现在|到现在|到今天|为止|钱|花费|费用|费|吗|呢|吧|啊|呀|嘛|哦|啦|么|给|去|上面|上|方面|东西|里面|里|那|些|个|过|把|又|也|还|主要|大部分|情况|怎么样|如何|嘅|咗|喺|係|嘢|仲|每|到|\?|!|:|;|"|'|\.(?!\d)|,(?!\d)|。|，|；|：|“|”|「|」|《|》|\(|\)|—|–(?! ?\d)|-(?! ?\d))/],
 ];
 
 // (a word that stops in the middle of a longer one is no match of it: the next that would do is tried)
