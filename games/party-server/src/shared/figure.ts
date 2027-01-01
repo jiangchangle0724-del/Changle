@@ -21,6 +21,8 @@ export interface Figure {
   slip?: Words;
   /** it's the same to both sides, or it goes to both: there's no other way round */
   once?: true;
+  /** what it moves, when it isn't all of you */
+  body?: "arms" | "arms+steps";
 }
 /** A set of exercises: its figures by their moves' ids, and which tempo each section goes at in its film (BPM), by the middle of the id. */
 export interface ExerciseSet {

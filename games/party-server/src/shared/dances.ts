@@ -1,0 +1,13 @@
+// The songs whose dances are written move by move from their videos: each move in one place (dances/), turned here
+// into what the rest of the game asks for (spread.ts). How they're danced: client/coach/dances/.
+import { APT } from "./dances/apt";
+import { GANGNAM } from "./dances/gangnam";
+import type { Figure } from "./figure";
+import { spread } from "./spread";
+
+const of = (figures: Readonly<Record<string, Figure>>, bpm: number) => Object.entries(figures).map(([id, f]) => ({ id, f, bpm }));
+const ALL = spread([...of(GANGNAM, 132), ...of(APT, 149)]);
+export const DANCE_MOVES = ALL.moves;
+export const DANCE_STEPS = ALL.steps;
+export const DANCE_HALVES = ALL.halves;
+export const DANCE_HOW = ALL.how;
