@@ -15,7 +15,7 @@ import { PeriodPick } from "./pickers";
 import { Figure } from "./figure";
 import { Chevron, Swatch } from "./glyphs";
 import { dayName } from "./ledger-shared";
-import { BudgetMeter } from "./meters";
+import { BudgetMeter } from "./rings";
 import { Rhythm } from "./pace";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 import type { Stage } from "./bloomstage";

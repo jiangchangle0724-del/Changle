@@ -285,8 +285,9 @@ change to `web/app/ui/motion.ts`, `sheet.ts` or what the styles say of a view tr
 | `web/app/ui/reading.ts` | A chosen file read whole, in the readers' worker, with its clock: the one place a file's bytes are read |
 | `web/app/ui/pictures.ts`, `Shots.tsx` | Pictures of a payment app's bill or of a bank's statement: opened and read one after the other, shown as they are read; then what the preview says of them, and each line beside its part of the picture |
 | `web/app/ui/room.ts` | This device's copy of the vault, opened, for the open vault and the import screen (one tab at a time) |
+| `web/app/ui/screen.tsx`, `screens.ts` | How a screen that loads when it is opened waits, fails and is tried again; and those of an open vault, for the app and the demo alike. What only they use stays out of the files the first screen needs (`aside.tsx`, `rings.tsx`, `src/core/amounts.ts`): `scripts/budget.mjs` holds both first downloads to a limit |
 | `web/app/ui/common.tsx` | The bar at the top, a field for a secret, the copy button, a note |
-| `web/app/i18n.ts` | Every word a person reads, in Chinese and English; those of the first download are in `first-words.ts`, those of the screen with the terms in `consent-words.ts` |
+| `web/app/i18n.ts` | Every word a person reads, in Chinese and English; those of the first download are in `first-words.ts`, those of the screen with the terms in `consent-words.ts`, what the demo says over its screens in `demo-words.ts` |
 | `web/app/styles.css`, `tokens.css`, `fonts/` | Its styles; changle.ca's tokens and fonts, copied (a test keeps `tokens.css` the same as the site's) |
 
 Rules for whoever adds a screen, each held by `tests/design.test.ts`:

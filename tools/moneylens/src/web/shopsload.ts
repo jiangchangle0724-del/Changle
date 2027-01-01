@@ -21,7 +21,9 @@ export const shopsHere = (): Promise<boolean> => (coming ??= bring().catch(() =>
 }));
 
 async function bring(): Promise<boolean> {
-  const answer = await fetch(SHOPS);
+  // (what the demo's page asked for ahead of time is taken only for a request made the same way, and in Safari for this
+  // way alone: with any other the list was downloaded twice. The file is this page's own, so the answer reads like any.)
+  const answer = await fetch(SHOPS, { mode: "no-cors", credentials: "include" });
   if (!answer.ok) return Promise.reject(new Error(`shops: ${answer.status}`));
   ({ list: DICTIONARY, names: ZH_NAMES, words: WORDS } = unpacked(await answer.text()));
   return true;

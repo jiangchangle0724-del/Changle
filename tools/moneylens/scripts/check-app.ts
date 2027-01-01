@@ -3608,6 +3608,11 @@ try {
     await demo.goto(ORIGIN + "/demo");
     await homeTitle(demo).waitFor();
     await banner();
+    // (its home comes first and its other screens by themselves behind it, so that each of them opens at once: ui/Demo.tsx)
+    const behind = [...readFileSync("web/app/ui/screens.ts", "utf8").matchAll(/import\("\.\/(\w+)"\)/g)].map(([, name]) => name!);
+    assert.ok(behind.length > 10 && behind.includes("Ledger"));
+    await until(demo, `${JSON.stringify(behind)}.every((name) => document.querySelector('link[rel="stylesheet"][href^="/assets/' + name + '-"]')?.sheet)`, "the demo's other screens come by themselves");
+    assert.deepEqual(behind.filter((name) => !demoRequests.some((url) => new RegExp(`/assets/${name}-\\w+\\.js$`).test(url))), [], "and their scripts");
     const homeAccounts = demo.locator(".wallet-card-face");
     assert.equal(await homeAccounts.count(), 3);
     const initialAccounts = await homeAccounts.allTextContents();

@@ -15,10 +15,17 @@
 // 2026-12-31: what is left to spend and what comes next go by the day each thing keeps to (src/core/rhythm.ts: twice a
 // month, every two months, thirty days, off a weekend), 2.2 KB of rules that the home's first figures are made with:
 // 112,521 bytes, and 1% above.
+// 2026-12-31: what only screens opened later use is out of the files the first one shares with them (amounts read from
+// text, a budget's bar and ring, the overview's bars, a file handed over, what a rule would change), and their words with
+// it, 4 KB: 109,221 bytes. The limit comes down with it, to some 3% above.
 import { readFileSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 
-const BUDGET = { js: 113_600, css: 13_489 };
+const BUDGET = { js: 112_500, css: 13_489 };
+// The demo is where most people see MoneyLens first. Until 2026-12-31 it brought all its screens before it showed its home,
+// 308,462 bytes of script and 32,455 of styles; now the home comes first and the others behind it (web/app/ui/Demo.tsx):
+// 99,560 and 13,096. The limits are some 3% and 7% above.
+export const DEMO_BUDGET = { js: 102_000, css: 14_000 };
 
 // esbuild names both entry points and lazy screens as entries. Start at the app
 // and follow only static imports, counting a chunk shared by several files once.
@@ -37,9 +44,9 @@ export function firstScripts({ outputs }, entry = "web/app/main.tsx") {
 
 // The stylesheet is built separately. Each response has its own gzip stream,
 // at the same level as site/scripts/budget.ts. Compare before rounding.
-export function checkBudget(metafile, cssPath, { limits = BUDGET, read = readFileSync, log = console.log } = {}) {
+export function checkBudget(metafile, styles, { limits = BUDGET, entry, name = "MoneyLens", read = readFileSync, log = console.log } = {}) {
   const over = [];
-  for (const [kind, files] of [["js", firstScripts(metafile)], ["css", [cssPath]]]) {
+  for (const [kind, files] of [["js", firstScripts(metafile, entry)], ["css", [styles].flat()]]) {
     let raw = 0;
     let gzip = 0;
     for (const path of files) {
@@ -49,7 +56,7 @@ export function checkBudget(metafile, cssPath, { limits = BUDGET, read = readFil
     }
     const ok = gzip <= limits[kind];
     if (!ok) over.push(kind);
-    log(`${ok ? "ok  " : "OVER"} MoneyLens first ${kind}: ${gzip} bytes gzip (budget ${limits[kind]}), ${raw} bytes raw, ${files.length} file(s)`);
+    log(`${ok ? "ok  " : "OVER"} ${name} first ${kind}: ${gzip} bytes gzip (budget ${limits[kind]}), ${raw} bytes raw, ${files.length} file(s)`);
   }
-  if (over.length) throw new Error(`MoneyLens first download over budget: ${over.join(", ")}. Load the new part later or explain the increase in the PR.`);
+  if (over.length) throw new Error(`${name} first download over budget: ${over.join(", ")}. Load the new part later or explain the increase in the PR.`);
 }

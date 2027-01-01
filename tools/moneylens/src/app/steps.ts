@@ -1,5 +1,6 @@
 /** Amounts as people say them: in round steps that grow with the amount, whatever the currency's smallest unit. */
-import { exponentOf, parseAmount, toDecimalString } from "../core/money";
+import { parseAmount, toDecimalString } from "../core/amounts";
+import { exponentOf } from "../core/money";
 
 /** The step for a month's budget of this size: 5, 10 or 50 of the currency. */
 export function budgetStep(amount: number, currency: string): number {
