@@ -85,7 +85,8 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
   };
   const spent = (pick: LedgerPick): void => moveTo(() => { setLedgerPosition(undefined); setAccount(null); setCard(null); setShare(pick); lay("ledger", { share: pick }); });
   const balances = laid === "worth" ? netWorth(store, todayHere()) : null;
-  return <WaysTo.Provider value={(place, coming) => { if (place === "budgets") setBudgetPosition(undefined); lay(place, coming && { coming }); }}><div class="page page-nav" data-at={laid ?? "home"}>
+  const taxes = (year: string): void => (setReportPosition({ year, top: 0, left: {}, tax: true, asked: true }), lay("report"));
+  return <WaysTo.Provider value={(place, coming) => { if (typeof place === "object") return taxes(place.tax); if (place === "budgets") setBudgetPosition(undefined); lay(place, coming && { coming }); }}><div class="page page-nav" data-at={laid ?? "home"}>
     <TopBar backToApp={document.documentElement.hasAttribute("data-standalone")} />
     <Nav at={laid === "worth" || laid === "coming" ? "home" : laid === "sort" ? "ledger" : laid === "review" ? "overview" : laid ?? "home"} go={moving} places={PLACES} />
     <main class="main">
@@ -116,7 +117,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
             <p class="hint">{homeDay()}</p>
             <HomeWays store={store} vault={vault} spent={spent} changed={() => { redraw((n) => n + 1); void store.flush(); }} />
           </div>
-          <Dashboard vault={vault} worth={() => lay("worth")} store={store} importing={() => moving("import")} ledger={(id, lifted) => moveTo(() => { go("ledger"); setAccount(id); setCard(lifted ?? null); })} overview={(m) => (setOverviewMonth(m), lay("overview"))} privacy={() => lay("privacy")} budgets={() => (setBudgetPosition(undefined), lay("budgets"))} goals={() => lay("goals")} sort={() => lay("sort")} review={(m) => (setMonth(m), lay("review"))} spent={spent} calendar={() => lay("coming")} />
+          <Dashboard vault={vault} worth={() => lay("worth")} store={store} importing={() => moving("import")} ledger={(id, lifted) => moveTo(() => { go("ledger"); setAccount(id); setCard(lifted ?? null); })} overview={(m) => (setOverviewMonth(m), lay("overview"))} privacy={() => lay("privacy")} budgets={() => (setBudgetPosition(undefined), lay("budgets"))} goals={() => lay("goals")} sort={() => lay("sort")} review={(m) => (setMonth(m), lay("review"))} spent={spent} calendar={() => lay("coming")} taxes={taxes} />
         </section>}
     </main>
     <footer class="foot"><a href="/licences.txt" target="_blank" rel="noopener noreferrer">{t("licences")}</a></footer>

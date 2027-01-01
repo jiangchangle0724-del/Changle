@@ -11,6 +11,7 @@ import { ownNames } from "../../../src/app/names";
 import { heldName, MerchantName, merchantText, wording } from "./MerchantName";
 import { SavedMark } from "./SavedMark";
 import type { Guess } from "../../../src/app/suggest";
+import { offered, payBack } from "../../../src/app/paidback";
 import { queryIndex } from "../../../src/app/query";
 import { lineTitle } from "../../../src/app/overview";
 import { filedBy, offeredFor, queued, sortSure, undoSure, type SortBatch, type Waiting } from "../../../src/app/sorting";
@@ -26,6 +27,7 @@ import { moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from 
 import { Glyph } from "./glyphs";
 import { dayName } from "./Ledger";
 import { LoneFlower } from "./LoneFlower";
+import { OwedRows } from "./PaidBack";
 import { dayText } from "./meters";
 import { moveTo } from "./move";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
@@ -33,7 +35,7 @@ import { isDemo, openRoom, roomRemote, type Room } from "./room";
 /** The line shown, filed now or not; at "rule", filed by hand a moment ago, with the rule it could become. */
 type Step = { at: "pick"; first?: string } | { at: "rule"; id: string; category: string; offer: Offer };
 /** A step that can be undone: a line filed by hand (given back to the rules), or a rule made (taken back). */
-type Done = { kind: "choice"; id: string } | { kind: "rule"; rule: Rule } | { kind: "learned"; id: string; rule: Rule };
+type Done = { kind: "choice"; id: string } | { kind: "back"; id: string } | { kind: "rule"; rule: Rule } | { kind: "learned"; id: string; rule: Rule };
 type Undo = Done | { kind: "batch"; batch: SortBatch };
 type Said = { key: Key; values?: Record<string, string | number> };
 
@@ -233,6 +235,7 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
   const alike = now?.alike ?? 0;
   const guesses = now?.guesses ?? [];
   const guess = guesses[0];
+  const friends = current && step.at === "pick" ? offered(store, current) : [];
   const sure = step.at === "pick" ? waiting.filter((w) => w.guesses[0]?.confidence === "sure" && !skipped.has(w.row.txn.id)) : [];
 
   /** On to the next line (or the end), moved where the browser can: this card leaves, the next one comes in. */
@@ -277,6 +280,13 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
     const n = filedBy(offer);
     onward({ at: "pick" }, n > 0 ? { key: "sortRuleFiled", values: { n } } : { key: "sortRuleMade" }, () => keep(store));
   };
+  /** It is what a friend sent for their part of something: off that, and on to the next. */
+  const paid = (row: Shown, owed: Shown): void => {
+    if (!took(payBack(store, row.txn.id, owed.txn.id))) return;
+    setUndos((was) => [...was, { kind: "back", id: row.txn.id }]);
+    const { category } = owed.classified;
+    onward({ at: "pick" }, category === null ? { key: "backNoted" } : { key: "backDone", values: { category: nameOf(category), amount: moneyText(row.txn.amount, row.account.currency).replace(/^\+/, "") } }, () => keep(store));
+  };
   const skip = (row: Shown): void => onward({ at: "pick" }, null, () => setSkipped((was) => new Set([...was, row.txn.id])));
   const confirm = (): void => {
     if (!review) return;
@@ -294,13 +304,13 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
     });
   };
   /** One step taken back: what was learned from a choice goes back with it. */
-  const back1 = (last: Done): boolean => (last.kind === "choice" || took(takeBack(store, last.rule.id))) && (last.kind === "rule" || took(choose(store, last.id, null)));
+  const back1 = (last: Done): boolean => last.kind === "back" ? took(payBack(store, last.id, null)) : (last.kind === "choice" || took(takeBack(store, last.rule.id))) && (last.kind === "rule" || took(choose(store, last.id, null)));
   const undo = (): void => {
     const last = undos.at(-1);
     if (!last) return;
     if (last.kind === "batch" ? !took(undoSure(store, last.batch)) : !back1(last)) return keep(store);
     setUndos((was) => was.slice(0, -1));
-    const given = last.kind === "choice" || last.kind === "learned" ? [last.id] : [];
+    const given = last.kind === "choice" || last.kind === "learned" || last.kind === "back" ? [last.id] : [];
     // (a line given back comes back first, and out of what was skipped)
     onward(given.length ? { at: "pick", first: given[0]! } : { at: "pick" }, { key: "sortUndone" }, () => {
       keep(store);
@@ -359,6 +369,13 @@ export function Sort({ vault, back, locked, gone, signedOut }: { vault: OpenVaul
             )}
             {undoButton}
           </div>
+          {friends.length > 0 && current && (
+            <section class="panel sort-friends" aria-labelledby="sort-back">
+              <h3 class="sub" id="sort-back">{t("backAsk")}</h3>
+              <p class="hint">{t("backAskHint")}</p>
+              <OwedRows owed={friends} came={current} today={todayHere()} own={own} pick={(owed) => paid(current, owed)} />
+            </section>
+          )}
           {guess && (
             <div class="sort-guess">
               <div class="chips">

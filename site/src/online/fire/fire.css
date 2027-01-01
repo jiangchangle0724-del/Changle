@@ -89,6 +89,13 @@
 .fire-count {
   font: 900 calc(2.6 * var(--text-4xl)) / 1.2 var(--font-display);
 }
+/* 零点节目's toast: what to do with the three seconds */
+.fire-raise {
+  padding: var(--space-1) var(--space-4);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-bg) 72%, transparent);
+  font: 900 var(--text-2xl) / 1.35 var(--font-display);
+}
 /* 跨年: the last minute, a clock running out; then everybody by name */
 .fire-last {
   --d: min(64vw, 32svh);
@@ -308,6 +315,10 @@
 }
 .fire.is-screen .fire-count {
   font-size: calc(5 * var(--text-4xl));
+}
+.fire.is-screen .fire-raise {
+  padding: var(--space-2) var(--space-6);
+  font-size: calc(1.3 * var(--text-4xl));
 }
 .fire.is-screen .fire-people {
   --size: 210px;

@@ -31,7 +31,11 @@ import { fold } from "./text";
 export type { Rhythm } from "./rhythm";
 
 /** One charge to look at: money that left an account. `merchant` is the name the caller groups by: the user's alias or the dictionary's name for it, or the first guess (`guessMerchant`). */
-export type Charge = { id: string; posted: Day; amount: number; currency: string; merchant: string };
+export type Charge = {
+  id: string; posted: Day; amount: number; currency: string; merchant: string;
+  /** The person says that what this is one of was cancelled after it (src/app/cancelled.ts). */
+  over?: true;
+};
 
 export type Recurring = Kept & {
   merchant: string;
@@ -47,6 +51,8 @@ export type Recurring = Kept & {
   next: Day;
   /** Still going as of the day asked about: the last charge is no older than a period and a half. */
   active: boolean;
+  /** Cancelled, as the person says, since the last of them: no longer active, and nothing to wonder about. */
+  over?: true;
   /** A year of it at the usual charge. */
   yearly: number;
   /** The charges it was found in, oldest first. */

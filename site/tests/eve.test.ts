@@ -1,9 +1,9 @@
 /*
- * 零点节目 (shared/eve.ts, and the table's side of it): what comes after midnight at a table on New Year's Eve, step by step.
+ * 零点节目 (shared/eve.ts, and the table's side of it): what comes at a table as the year turns, step by step.
  * Run with `npx tsx tests/eve.test.ts`
  */
 import { existsSync, readFileSync } from "node:fs";
-import { eveKey, FILM_MOST, LAMP_CHARS, stepAfter, STEP_IN_MS, TEST_IN_MS, type EveData } from "../src/shared/eve";
+import { eveKey, FILM_MOST, FILM_TELLS_MS, LAMP_CHARS, stepAfter, STEP_IN_MS, stepNow, TEST_FILM_MS, TEST_IN_MS, type EveData, type EveShow } from "../src/shared/eve";
 import { freshRoom, RoomEngine } from "../src/shared/engine/room";
 import type { Action, RoomEvent, RoomView } from "../src/shared/protocol";
 import { VIDEOS } from "../src/online/eve/sing";
@@ -35,6 +35,8 @@ function party(from: number, n = 3, screens = 1) {
     ids,
     events,
     at: (t: number) => void (clock = t),
+    /** the table's own clock goes off, as Cloudflare rings it */
+    wake: (t: number) => ((clock = t), eng.due(), take()),
     now: () => clock,
     act: (pid: string, a: Action) => (eng.act(pid, a), take()),
     tv: (a: Record<string, unknown>) => (eng.screenEve(a, "tv-1"), take()),
@@ -55,9 +57,14 @@ const walk = (d: EveData, tv: boolean) => {
   for (let s = stepAfter("sky", d, tv); s; s = stepAfter(s, d, tv)) out.push(s);
   return out.join(" ");
 };
-ok(walk(e({ lamps: { a: { t: "x" } }, has: { film: 90 } }), true) === "lamps film toast sing bye", "wishes, the film (its words are in it), a glass, the song, a picture");
-ok(walk(e({}), true) === "words toast sing bye", "no wishes and no film: the words come by themselves");
-ok(walk(e({ lamps: { a: { t: "x" } }, has: { film: 90, sing: true } }), false) === "lamps words toast bye", "no big screen: neither its film nor the song");
+const shown: EveShow = { key: "nye2027", step: "sky", at: MIDNIGHT, n: 1, film: true };
+ok(walk(e({ lamps: { a: { t: "x" } }, show: shown }), true) === "toast sing lamps bye", "the film has been (its words are in it): a glass, the song, everybody's wish, a picture");
+ok(walk(e({}), true) === "words toast sing bye", "no film and no wishes: the words come by themselves");
+ok(walk(e({ lamps: { a: { t: "x" } }, has: { film: 90 } }), true) === "words toast sing lamps bye", "a film nobody got to see: the words all the same");
+ok(walk(e({ lamps: { a: { t: "x" } }, has: { film: 90, sing: true } }), false) === "words toast lamps bye", "no big screen: neither its film nor the song");
+const rolling: EveShow = { key: "nye2027", step: "film", at: MIDNIGHT - 90_000, zero: MIDNIGHT, film: true, n: 1 };
+ok(stepAfter("film", e({ show: rolling }), true) === "sky" && stepAfter("film", e({ show: { ...rolling, zero: undefined } }), true) === null, "after the film the year; after one only watched again, nothing");
+ok(stepNow(rolling, MIDNIGHT - 1) === "film" && stepNow(rolling, MIDNIGHT) === "sky" && stepNow({ ...rolling, zero: undefined }, MIDNIGHT) === "film", "with its last second the year is there, on every screen");
 
 // wishes
 {
@@ -82,13 +89,12 @@ ok(walk(e({ lamps: { a: { t: "x" } }, has: { film: 90, sing: true } }), false) =
   const t = party(MIDNIGHT - 10 * 60_000);
   t.act("p1", { a: "lamp", t: "发财" });
   t.act("p2", { a: "lamp", t: "少加班" });
-  t.tv({ has: { film: 95.4, sing: true } });
-  ok(t.view("p0").eve?.has?.film === 95 && t.view("p0").eve?.has?.sing === true, "the host sees what the big screen has ready");
+  t.tv({ has: { film: 95.4321, sing: true } });
+  ok(t.view("p0").eve?.has?.film === 95.43 && t.view("p0").eve?.has?.sing === true, "the host sees what the big screen has ready, to the hundredth");
   t.tv({ has: { film: FILM_MOST * 9 } });
   ok(t.view("p0").eve?.has?.film === FILM_MOST, "a number no film has is cut down to one it could");
   t.tv({ has: null });
   ok(!t.view("p0").eve?.has?.film && !t.view("p0").eve?.has?.sing, "and when it hasn't any more");
-  t.tv({ has: { film: 95 } });
   t.at(MIDNIGHT - 61_000);
   t.act("p1", { a: "eve", key: "nye2027", at: MIDNIGHT });
   ok(!t.show(), "a guest's phone doesn't start it");
@@ -105,19 +111,11 @@ ok(walk(e({ lamps: { a: { t: "x" } }, has: { film: 90, sing: true } }), false) =
   t.tv({ done: sky - 1 });
   ok(t.show()?.step === "sky", "a word about another step changes nothing");
   t.tv({ done: sky });
-  ok(t.show()?.step === "lamps" && t.show()!.at === t.now() + STEP_IN_MS, "the fireworks are over: the lanterns");
+  ok(t.show()?.step === "words" && t.show()!.at === t.now() + STEP_IN_MS, "the fireworks are over: the words");
   t.tv({ done: sky });
-  ok(t.show()?.step === "lamps", "said twice, it goes on once");
-  t.act("p1", { a: "lamp", up: true });
-  ok(t.view("p2").eve?.lamps.find((l) => l.id === "p1")?.t === "发财" && t.events.some((x) => x.k === "lamp" && x.pid === "p1"), "let go, everybody reads it");
-  t.act("p1", { a: "lamp", t: "changed" });
-  ok(t.view("p2").eve?.lamps.find((l) => l.id === "p1")?.t === "发财", "and it can't be written again");
-  t.tv({ rest: true });
-  ok(t.view("p0").eve?.lamps.every((l) => l.up && l.t), "the last ones go together");
-  t.tv({ done: t.show()!.n });
-  ok(t.show()?.step === "film", "then the film");
+  ok(t.show()?.step === "words", "said twice, it goes on once");
   t.act("p1", { a: "show", go: "next" });
-  ok(t.show()?.step === "film", "a guest can't move it on");
+  ok(t.show()?.step === "words", "a guest can't move it on");
   t.act("p0", { a: "show", go: "next", n: t.show()!.n });
   ok(t.show()?.step === "toast", "the host can");
   const toast = t.fires().at(-1)!;
@@ -126,6 +124,14 @@ ok(walk(e({ lamps: { a: { t: "x" } }, has: { film: 90, sing: true } }), false) =
   ok(t.show()?.step === "sing", "then the song");
   t.act("p0", { a: "show", song: "music" });
   ok(t.view("p1").eve?.song === "music" && t.show()?.step === "sing", "the karaoke one, if the host says so");
+  t.tv({ done: t.show()!.n });
+  ok(t.show()?.step === "lamps", "then the lanterns");
+  t.act("p1", { a: "lamp", up: true });
+  ok(t.view("p2").eve?.lamps.find((l) => l.id === "p1")?.t === "发财" && t.events.some((x) => x.k === "lamp" && x.pid === "p1"), "let go, everybody reads it");
+  t.act("p1", { a: "lamp", t: "changed" });
+  ok(t.view("p2").eve?.lamps.find((l) => l.id === "p1")?.t === "发财", "and it can't be written again");
+  t.tv({ rest: true });
+  ok(t.view("p0").eve?.lamps.every((l) => l.up && l.t), "the last ones go together");
   t.tv({ done: t.show()!.n });
   ok(t.show()?.step === "bye", "then a picture together");
   t.act("p0", { a: "show", go: "next" });
@@ -137,6 +143,169 @@ ok(walk(e({ lamps: { a: { t: "x" } }, has: { film: 90, sing: true } }), false) =
   ok(!t.show(), "or no more of it");
 }
 
+// the film: the big screen begins it so long before midnight that it ends with the year (Steve, 2026-12-31)
+{
+  const LEN = 298.02;
+  const from = MIDNIGHT - Math.round(LEN * 1000);
+  const roll = { roll: LEN, key: "nye2027", at: MIDNIGHT };
+  const night = (at = from - 19_000) => {
+    const t = party(MIDNIGHT - 20 * 60_000);
+    t.act("p1", { a: "lamp", t: "发财" });
+    t.tv({ has: { film: LEN, sing: true } });
+    t.at(at);
+    return t;
+  };
+  {
+    const t = night(from - 60_000);
+    t.tv(roll);
+    ok(!t.show(), "not a minute too soon");
+    t.at(from - 19_000);
+    t.tv(roll);
+    ok(t.show()?.step === "film" && t.show()!.at === from && t.show()!.zero === MIDNIGHT && !t.show()!.test, "announced twenty seconds before its first picture, it ends at midnight");
+    const n = t.show()!.n;
+    t.tv(roll);
+    ok(t.show()!.n === n && t.view("p0").eve?.rolled === MIDNIGHT, "asked for again, it is the same one; and the screen sees that it has been");
+    ok(t.fires().length === 0, "nobody's phone counts yet");
+    t.act("p1", { a: "fire", say: "toast" });
+    t.act("p1", { a: "show", go: "stop" });
+    ok(t.show()?.n === n && t.fires().length === 0, "no guest comes between, nor stops it");
+    t.at(MIDNIGHT - 61_000);
+    t.act("p0", { a: "eve", key: "nye2027", at: MIDNIGHT + 30 });
+    ok(t.show()?.n === n && t.fires().length === 1 && t.fires()[0].at === MIDNIGHT && !t.fires()[0].test, "the host's phone says midnight: the film goes on, and every phone knows");
+    t.at(MIDNIGHT - 50_000);
+    t.tv({ key: "nye2027", at: MIDNIGHT });
+    t.wake(MIDNIGHT - FILM_TELLS_MS);
+    ok(t.show()?.n === n && t.fires().length === 1, "said again by anybody, it is said once");
+    t.at(MIDNIGHT - 300);
+    t.tv({ done: n });
+    ok(t.show()?.step === "film", "a hair short: still the old year");
+    t.wake(MIDNIGHT + 12);
+    ok(t.show()?.step === "sky" && t.show()!.at === MIDNIGHT && t.show()!.film && t.show()!.zero === undefined, "its last second is the year's: the sky, on time");
+    const walked: string[] = [];
+    for (let k = 0; t.show() && k < 9; k++) {
+      walked.push(t.show()!.step);
+      t.at(t.now() + 20_000);
+      t.tv({ done: t.show()!.n });
+    }
+    ok(walked.join(" ") === "sky toast sing lamps bye", "then a glass, the song, the lanterns, a picture; no words, they were in it");
+    t.tv(roll);
+    ok(!t.show(), "and it doesn't begin again");
+  }
+  {
+    const t = night();
+    t.tv(roll);
+    t.wake(MIDNIGHT - FILM_TELLS_MS);
+    ok(t.fires().length === 1 && t.fires()[0].at === MIDNIGHT && t.show()?.step === "film", "the host's phone is asleep: every screen hears of midnight from the table");
+    t.wake(MIDNIGHT);
+    ok(t.show()?.step === "sky" && t.fires().length === 1, "and the year begins all the same");
+  }
+  {
+    const t = night();
+    t.tv(roll);
+    t.at(MIDNIGHT - 200_000);
+    t.act("p0", { a: "show", go: "stop" });
+    ok(!t.show(), "the host has had enough of it: back at the table");
+    t.tv(roll);
+    ok(!t.show(), "and it stays away");
+    t.wake(MIDNIGHT - FILM_TELLS_MS - 45_000);
+    t.act("p0", { a: "eve", key: "nye2027", at: MIDNIGHT });
+    ok(t.show()?.step === "sky" && t.fires().length === 1, "midnight comes as it always does");
+    t.at(MIDNIGHT + 20_000);
+    t.tv({ done: t.show()!.n });
+    ok(t.show()?.step === "words", "with the words in the film's place");
+  }
+  {
+    const t = night();
+    t.tv(roll);
+    t.at(MIDNIGHT - 61_000);
+    t.act("p0", { a: "eve", key: "nye2027", at: MIDNIGHT });
+    t.at(MIDNIGHT - 40_000);
+    t.act("p0", { a: "show", go: "stop" });
+    ok(t.show()?.step === "sky" && t.show()!.at === MIDNIGHT && !t.show()!.film && t.fires().length === 1, "stopped in the last minute, only the film goes: the year is still counted in");
+    t.act("p0", { a: "show", go: "stop" });
+    ok(!t.show(), "stopped once more, all of it");
+  }
+  {
+    const t = night();
+    t.tv(roll);
+    t.at(MIDNIGHT - 220_000);
+    t.act("p0", { a: "show", go: "stop" });
+    t.act("p0", { a: "show", go: "film", at: MIDNIGHT });
+    ok(t.show()?.step === "film" && t.show()!.at === from && t.show()!.zero === MIDNIGHT && !t.show()!.test, "stopped by mistake: the host's hand has it back where it would be by now");
+  }
+  {
+    const t = night();
+    t.tv(roll);
+    t.at(MIDNIGHT - 180_000);
+    t.tv({ done: t.show()!.n });
+    ok(!t.show(), "it won't play: back at the table, midnight is a while yet");
+    const late = night();
+    late.tv(roll);
+    late.at(MIDNIGHT - 30_000);
+    late.tv({ done: late.show()!.n });
+    ok(late.show()?.step === "sky" && late.show()!.at === MIDNIGHT && late.fires().length === 1, "it stops in the last minute: the site's own countdown is there");
+    late.at(MIDNIGHT + 20_000);
+    late.tv({ done: late.show()!.n });
+    ok(late.show()?.step === "words", "and the words nobody got to see");
+  }
+  {
+    const t = night(MIDNIGHT - 100_000);
+    t.tv(roll);
+    ok(t.show()?.at === from, "a screen that is late joins it where it is by now");
+    const t2 = night(MIDNIGHT - 15_000);
+    t2.tv(roll);
+    ok(!t2.show(), "with a few seconds to go, it isn't begun any more");
+    const dj = night();
+    dj.act("p0", { a: "start", game: "dj" });
+    dj.tv(roll);
+    ok(!dj.show(), "nor over the decks");
+    const july = party(Date.UTC(2026, 6, 1));
+    july.tv({ roll: 90, key: "nye2027", at: july.now() + 100_000 });
+    ok(!july.show(), "nor in July");
+  }
+  // tried out
+  {
+    const t = party(MIDNIGHT - 30 * H);
+    t.tv({ has: { film: LEN, sing: true } });
+    t.act("p0", { a: "show", go: "test" });
+    const zero = t.now() + TEST_FILM_MS;
+    ok(t.show()?.step === "film" && t.show()!.test && t.show()!.zero === zero && t.show()!.at === zero - Math.round(LEN * 1000), "a rehearsal: the end of the film, and the ten seconds");
+    t.wake(zero - FILM_TELLS_MS);
+    ok(t.fires().length === 1 && t.fires()[0].test && t.fires()[0].at === zero, "every screen is told, and that it is a try");
+    t.wake(zero + 5);
+    ok(t.show()?.step === "sky" && t.show()!.test && t.show()!.at === zero, "and then the year");
+    t.act("p0", { a: "show", go: "next" });
+    ok(t.show()?.step === "toast", "a glass");
+    t.act("p0", { a: "show", go: "stop" });
+    t.act("p0", { a: "show", go: "film", at: MIDNIGHT });
+    ok(t.show()?.step === "film" && t.show()!.at === t.now() + STEP_IN_MS && t.show()!.zero === t.now() + STEP_IN_MS + LEN * 1000 && t.show()!.test, "the film by itself: all of it, from its first picture");
+    t.act("p0", { a: "show", go: "next" });
+    ok(t.show()?.step === "film" && t.show()!.zero === t.now() + TEST_IN_MS && t.show()!.test, "on: to its last ten seconds");
+    const n = t.show()!.n;
+    t.act("p0", { a: "show", go: "next" });
+    ok(t.show()!.n === n, "and there is no hurrying those");
+    t.act("p0", { a: "show", go: "stop" });
+    t.wake(t.now() + 60_000);
+    ok(!t.show() && t.fires().filter((f) => f.eve).length === 1, "stopped: nothing of it comes later");
+    ok(t.view("p0").eve?.rolled === undefined, "the night itself is still to come");
+    t.at(from - 12_000);
+    t.act("p0", { a: "show", go: "film", at: MIDNIGHT });
+    ok(t.show()?.at === from && !t.show()!.test, "a few seconds before its time, by hand: it is the real one");
+  }
+  {
+    const t = night(MIDNIGHT - 100_000);
+    t.act("p0", { a: "show", go: "test" });
+    t.tv(roll);
+    ok(!t.show()?.test && t.show()?.zero === MIDNIGHT, "a rehearsal gives way to the night itself");
+    const again = party(MIDNIGHT + 40 * 60_000);
+    again.tv({ has: { film: LEN } });
+    again.act("p0", { a: "show", go: "film", at: MIDNIGHT });
+    ok(again.show()?.step === "film" && again.show()!.zero === undefined && !again.show()!.test, "after midnight, once more: only the film");
+    again.tv({ done: again.show()!.n });
+    ok(!again.show() && again.fires().length === 0, "and then the table");
+  }
+}
+
 // tried out beforehand
 {
   const t = party(MIDNIGHT - 30 * H);
@@ -145,7 +314,7 @@ ok(walk(e({ lamps: { a: { t: "x" } }, has: { film: 90, sing: true } }), false) =
   ok(!t.show(), "only the host tries it out");
   t.act("p0", { a: "show", go: "test" });
   ok(t.show()?.test && t.show()?.at === t.now() + TEST_IN_MS && t.fires()[0]?.test, "from ten seconds before, and it says it is a try");
-  t.act("p0", { a: "show", go: "next" });
+  t.act("p0", { a: "show", go: "lamps" });
   t.act("p1", { a: "lamp", up: true });
   ok(t.eng.d.eve?.lamps.p1.up, "the lanterns go up in it");
   t.act("p0", { a: "show", go: "stop" });

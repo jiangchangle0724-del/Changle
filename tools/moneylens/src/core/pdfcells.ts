@@ -337,9 +337,14 @@ export function columnsOf(row: readonly Cell[], above: readonly Cell[]): Columns
   return named && (!usual || named.numbers.length > usual.numbers.length) ? named : usual;
 }
 
+/** What a card's statement sets in a box over its table, each name over its day or its amount: a row with one of these is no table's. */
+const BOXED = /^(?:(?:(?:your|total|new) )*(?:credit limit|available credit|cash (?:advance )?limit|minimum (?:payment|amount)(?: due)?|payment due(?: date)?|due date|(?:amount )?past due(?: amount)?)|limite de credit|credit disponible|paiement minimum(?: exigible)?|date d['’]echeance)$/;
+
 function namedColumns(row: readonly Cell[], above: readonly Cell[]): Columns | null {
   const cells = row.flatMap(datesApart);
   if (cells.length < 3) return null;
+  const overIt = (cell: Cell): string => above.filter((a) => a.x <= cell.right + 6 && a.right >= cell.x - 6 && a.text.length <= 32).map((a) => plain(a.text)).join(" ");
+  if (cells.some((cell) => BOXED.test(plain(cell.text)) || BOXED.test(`${overIt(cell)} ${plain(cell.text)}`))) return null;
   // (two days side by side can be named without the word: "Trans.  Post  Description  Amount")
   const pair = [0, 1].find((i) => cells.length > i + 3 && DAYS_PAIRED.test(`${plain(cells[i]!.text)} ${plain(cells[i + 1]!.text)}`));
   if (pair !== undefined) for (const i of [pair, pair + 1]) if (!/date/i.test(cells[i]!.text)) cells[i] = { ...cells[i]!, text: `${cells[i]!.text} date` };
@@ -353,10 +358,7 @@ function namedColumns(row: readonly Cell[], above: readonly Cell[]): Columns | n
   for (const cell of cells) {
     const text = plain(cell.text);
     if (text.length > 32) continue;
-    const over = above
-      .filter((a) => a.x <= cell.right + 6 && a.right >= cell.x - 6 && a.text.length <= 32)
-      .map((a) => plain(a.text))
-      .join(" ");
+    const over = overIt(cell);
     // (a column's name can be set over two lines, "Amounts deducted" over "from your account ($)": what its own line
     // doesn't say, the two together may; never for the date or the descriptions, whose line above can say anything)
     const named = /\bdate\b|日期|description|detail|particular|transaction|activity|libelle|operation|说明|摘要|交易/.test(text);

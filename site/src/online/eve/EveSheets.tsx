@@ -11,7 +11,7 @@ import { onTv } from "../onTv";
 import { useRoom } from "../RoomContext";
 import { Lantern } from "./scenes";
 import { SONG } from "./sing";
-import { STEP_NAMES } from "./useNye";
+import { filmFrom, STEP_NAMES, useNye } from "./useNye";
 import "./eve-phone.css";
 
 /** what people wish for, for whoever can't think of one */
@@ -70,21 +70,23 @@ export function LampSheet({ open, onClose, year }: { open: boolean; onClose: () 
   );
 }
 
-/** 今晚的安排, the host's: what comes after midnight, what is ready, and all of it (or one part) tried out beforehand. */
+/** 今晚的安排, the host's: what comes as the year turns, what is ready, and all of it (or one part) tried out beforehand. */
 export function EveDesk({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { room, act } = useRoom();
   const { lang } = useStore();
   const zh = lang === "zh";
+  const nye = useNye();
   const eve = room?.eve;
   const tv = onTv(room);
   const dj = room?.playing === "dj";
   const wishes = eve?.lamps.length ?? 0;
   const film = eve?.has?.film ?? 0;
+  const secs = Math.round(film);
   const song: EveSong = eve?.song ?? "voice";
   const says: Record<EveStep, { text: string; ok: boolean }> = {
-    sky: { text: zh ? "最后一分钟起，每块屏幕一起数" : "From the last minute, on every screen", ok: true },
+    sky: { text: film && tv ? (zh ? "短片的最后十秒，每块屏幕一起数" : "The film's last ten seconds, on every screen") : zh ? "最后一分钟起，每块屏幕一起数" : "From the last minute, on every screen", ok: true },
     lamps: { text: wishes ? (zh ? `${wishes} 个人写好了愿望` : `${wishes} ${wishes === 1 ? "wish is" : "wishes are"} written`) : zh ? "还没人写愿望，没人写就跳过" : "No wishes yet. Without any, it's skipped", ok: wishes > 0 },
-    film: { text: film && tv ? `${zh ? "大屏上放好了" : "Ready on the big screen"} · ${Math.floor(film / 60)}:${String(film % 60).padStart(2, "0")}` : zh ? "在大屏左下角「零点节目」里选" : "Choose it on the big screen: Midnight program", ok: !!film && tv },
+    film: { text: film && tv ? `${zh ? `${filmFrom(film)} 自己开始，正好放到零点` : `Starts by itself at ${filmFrom(film)} and ends at midnight`} · ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}` : zh ? "在大屏左下角「零点节目」里选" : "Choose it on the big screen: Midnight program", ok: !!film && tv },
     words: { text: film && tv ? (zh ? "短片里有，这段跳过" : "It's in the film, so this is skipped") : zh ? "没有短片就放这段" : "Shown when there is no film", ok: !film || !tv },
     toast: { text: zh ? "三二一，大家一起倒满" : "Three, two, one, and everybody pours", ok: true },
     sing: { text: eve?.has?.sing && tv ? (zh ? "大屏上准备好了" : "Ready on the big screen") : zh ? "在大屏「零点节目」里点一下那个视频" : "Tap its video once in Midnight program on the big screen", ok: !!eve?.has?.sing && tv },
@@ -92,7 +94,7 @@ export function EveDesk({ open, onClose }: { open: boolean; onClose: () => void 
   };
   const play = (go: EveStep | "test") => {
     haptic(16);
-    act({ a: "show", go: go === "sky" ? "test" : go });
+    act({ a: "show", go: go === "sky" ? "test" : go, ...(go === "film" && nye ? { at: nye.at } : {}) });
     afterTap(onClose);
   };
   return (
@@ -108,7 +110,7 @@ export function EveDesk({ open, onClose }: { open: boolean; onClose: () => void 
       }
     >
       <div className="eve-desk">
-        <p>{zh ? "零点一到自己开始，一段接一段。你的手机上随时能按「下一个」。" : "It starts by itself at midnight, one part after another. Your phone always has a Next button."}</p>
+        <p>{film && tv ? (zh ? "短片自己开始，数到零点，后面一段接一段。零点以后，你的手机上随时能按「下一个」。" : "The film starts by itself and counts down to midnight, then one part follows another. After midnight your phone has a Next button.") : zh ? "零点一到自己开始，一段接一段。你的手机上随时能按「下一个」。" : "It starts by itself at midnight, one part after another. Your phone always has a Next button."}</p>
         {!tv && (
           <p className="is-note">
             <MonitorX size={20} aria-hidden="true" />

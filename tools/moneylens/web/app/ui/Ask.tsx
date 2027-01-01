@@ -12,8 +12,9 @@ import { getLang, t } from "../i18n";
 import { Answer } from "./Answer";
 import { ideaText, nextOf } from "./asked";
 import { todayHere, useLang, WaysTo } from "./common";
-import { MARK, SIGN, Sign, signOf } from "./glyphs";
+import { SIGN, Sign, signOf } from "./glyphs";
 import { answerLines, askedLast, type LedgerPick } from "./ledger-shared";
+import { MARK } from "./marks";
 import { useSheet } from "./sheet";
 import { countUsage } from "./usage";
 
@@ -22,7 +23,7 @@ let serial = 0;
 
 /** Each idea by what it is about. */
 const SIGNS = {
-  left: SIGN.balance, where: signOf("investing"), why: signOf("interest"), bills: MARK.month, kept: SIGN.kept, subscriptions: SIGN.recurring,
+  waiting: MARK.back, tax: MARK.agreed, left: SIGN.balance, where: signOf("investing"), why: signOf("interest"), bills: MARK.month, kept: SIGN.kept, subscriptions: SIGN.recurring,
   have: signOf("pay"), largest: signOf("shopping"), often: signOf("dining"), payday: signOf("pay"), budget: signOf("fees"),
   end: signOf("interest"), endNext: signOf("interest"),
 } as const;

@@ -1911,11 +1911,12 @@ export type Action =
   | { a: "lamp"; t?: string; up?: true }
   /**
    * the host's hand on it: tried out from the countdown on (`test`), on to the next step, to that one, no more of it; `rest`: the wishes still on their phones go up now. `n`: the
-   * step it is said of (EveShow.n: said twice, once). `song`: which version of the song
+   * step it is said of (EveShow.n: said twice, once). `song`: which version of the song. `at`, with `film`: the midnight where this
+   * phone is (with less than the film left till then, it joins it: it ends on time)
    */
-  | { a: "show"; go?: "test" | "next" | "stop" | "rest" | EveStep; n?: number; song?: EveSong }
+  | { a: "show"; go?: "test" | "next" | "stop" | "rest" | EveStep; n?: number; song?: EveSong; at?: number }
   /** a big screen, of 零点节目: what it has ready (null: nothing any more), and that step `done` is over on it */
-  | { a: "tv"; has?: EveHas | null; done?: number; /** the wishes that haven't gone up by themselves go now */ rest?: true; /** midnight is this near, and nobody's phone has said so */ key?: string; at?: number }
+  | { a: "tv"; has?: EveHas | null; done?: number; /** the wishes that haven't gone up by themselves go now */ rest?: true; /** midnight is this near, and nobody's phone has said so */ key?: string; at?: number; /** its film, this long (s), begins now, to end at `at` */ roll?: number }
   /** how this phone's 团子 looks: a colour nobody else has, what it wears (null: nothing) */
   | { a: "look"; c?: number; h?: Hat | null }
   /** the game this player would like next (null: never mind) */

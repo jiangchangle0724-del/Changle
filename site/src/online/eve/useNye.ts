@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { hereOffset } from "../../lib/here";
 import { PREVIEW_MS } from "../../party/dj/midnight/clock";
-import { eveKey, stepAfter, type EveShow, type EveStep } from "../../shared/eve";
+import { eveKey, stepAfter, stepNow, type EveShow, type EveStep } from "../../shared/eve";
 import { useStore } from "../../store";
 import { useRoom } from "../RoomContext";
 import { isTv, onTv } from "../onTv";
@@ -68,11 +68,37 @@ export function useSince(at: number, every = 250): number {
   return s;
 }
 
+/** The step that is on here: with the film's last second the year begins on this screen too, to the moment (the table says so a little later). */
+export function useStep(show: EveShow | undefined): EveStep | undefined {
+  const { now } = useRoom();
+  const [, again] = useState(0);
+  const zero = show?.step === "film" ? show.zero : undefined;
+  useEffect(() => {
+    if (zero === undefined) return;
+    let id = 0;
+    const look = () => {
+      const ms = zero - now();
+      if (ms <= 0) again((n) => n + 1);
+      // (the table's clock may be set right meanwhile)
+      else id = window.setTimeout(look, ms > 3000 ? ms - 2000 : ms > 60 ? ms - 30 : ms + 1);
+    };
+    look();
+    return () => window.clearTimeout(id);
+  }, [zero, now]);
+  return show && stepNow(show, now());
+}
+
+/** When a film this long begins, so that it ends at midnight: 23:55 */
+export function filmFrom(secs: number): string {
+  const s = 86_400 - Math.round(secs);
+  return `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}`;
+}
+
 /** What each step is called, for whoever runs the evening. */
 export const STEP_NAMES: Record<EveStep, { zh: string; en: string }> = {
   sky: { zh: "倒数和烟花", en: "Countdown and fireworks" },
   lamps: { zh: "放天灯", en: "Sky lanterns" },
-  film: { zh: "2026 短片", en: "Our 2026 film" },
+  film: { zh: "短片", en: "Our film" },
   words: { zh: "结语", en: "A few words" },
   toast: { zh: "一起干杯", en: "The toast" },
   sing: { zh: "大合唱", en: "Sing along" },
@@ -83,6 +109,6 @@ export function useNext(show: EveShow | undefined): EveStep | null {
   const { room } = useRoom();
   const eve = room?.eve;
   if (!show || !eve) return null;
-  return stepAfter(show.step, { lamps: Object.fromEntries(eve.lamps.map((l) => [l.id, { t: "" }])), has: eve.has }, onTv(room));
+  return stepAfter(show.step, { lamps: Object.fromEntries(eve.lamps.map((l) => [l.id, { t: "" }])), has: eve.has, show }, onTv(room));
 }
 export const useZh = () => useStore().lang === "zh";
