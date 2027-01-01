@@ -8,7 +8,7 @@
  * in is `incoming.ts`, which loads with the screen that needs it; the moves between the person's
  * own accounts are `moves.ts`.
  */
-import { aliasOrder, CATEGORIES, classify, phraseOf, whoOf, writtenMerchant, type Alias, type Book, type Category, type Rule } from "../core/classify";
+import { aliasOrder, CATEGORIES, classify, merchantOf, phraseOf, type Alias, type Book, type Category, type Rule } from "../core/classify";
 import { tidy } from "../core/text";
 import { isDay as isCalendarDay, type Day } from "../core/dates";
 import { isId } from "../core/ids";
@@ -148,9 +148,9 @@ export function bookOf(store: Store): Book {
     paidFor: (id) => {
       const line = store.kind(id) === "txn" ? (store.get(id) as Value | undefined) : undefined, paid = line && isTxn(line) ? (line as unknown as Txn) : undefined;
       if (!paid || paid.amount >= 0 || (paid.pair !== undefined && reciprocal(store, id, paid.pair))) return undefined;
-      const { category, merchant = writtenMerchant(whoOf(paid)) } = classify(paid, bookOf(store));
+      const classified = classify(paid, bookOf(store));
       // (of a divided one, its largest part)
-      return { merchant, category: paid.splits?.length ? [...paid.splits].sort((a, b) => a.amount - b.amount)[0]!.category : category };
+      return { merchant: merchantOf(paid, classified), category: paid.splits?.length ? [...paid.splits].sort((a, b) => a.amount - b.amount)[0]!.category : classified.category };
     },
     cards: new Set(accounts(store).filter((a) => a.kind === "credit").map((a) => a.id)),
     cash: accounts(store).some((a) => a.wallet === "cash" && !a.closed),

@@ -253,7 +253,7 @@ export function Dashboard({ store, coming, vault, worth, importing, ledger, over
       </section>}
       {home.lines > 0 && <Plans budgets={home.budgets} goals={home.goals} goalReady={home.goalReady} categoryText={categoryText} toBudgets={budgets} toGoals={goals} />}
       {/* (last of what is theirs: they come once the home has painted, and grow when all of them are asked for) */}
-      {(home.active || store.list("notice").some((n) => n.muted)) &&
+      {(home.active || store.list("notice").some((n) => n.muted ?? n.cancelled)) &&
         <Noticed vault={vault} store={store} today={today} own={home.own} categoryText={categoryText} many={many}
           open={(i) => i.kind === "copies" || !spent ? ledger(null) : spent(i.pick)} />}
       {invite}

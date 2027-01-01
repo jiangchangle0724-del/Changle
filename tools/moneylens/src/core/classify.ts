@@ -622,6 +622,8 @@ export function writtenMerchant(wording: string): string {
   const text = who.normalize("NFKC").replace(/\*/g, " ");
   return runOf(text, guess) ?? runOf(withoutThem(text.toUpperCase()), guess) ?? guess;
 }
+/** The merchant a line counts under: the person's name for it, the dictionary's, or the same guess for either direction, as its statement writes it; of what a friend paid back, the one it was for. */
+export const merchantOf = (t: { description: string; memo?: string }, classified: Classified): string => classified.of ?? classified.merchant ?? writtenMerchant(whoOf(t));
 
 /** The words of `text` that fold to `guess`, one after the other, without the marks at their ends. */
 function runOf(text: string, guess: string): string | undefined {

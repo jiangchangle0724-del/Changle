@@ -4628,7 +4628,13 @@ try {
       await on.getByRole("button", { name: /^现在分一分/ }).click();
       await title(on, "分一分").waitFor();
       const asked = on.getByRole("region", { name: "是朋友还你的钱吗？", exact: true });
-      for (let i = 0; i < 6 && !(await on.locator(".sort-what").filter({ hasText: "Mira Fernsby" }).count()); i++) await on.getByRole("button", { name: "跳过", exact: true }).click();
+      // (the shop's two lines come first, then what she sent; each card is there before the next press)
+      for (const amount of ["+$61.20", "-$61.20"]) {
+        await on.locator(".sort-card").filter({ hasText: "Duskloom Outfitters" }).filter({ hasText: amount }).waitFor();
+        assert.equal(await asked.count(), 0);
+        await on.getByRole("button", { name: "跳过", exact: true }).click();
+      }
+      await on.locator(".sort-what").filter({ hasText: "Mira Fernsby" }).waitFor();
       assert.equal(await asked.locator(".ahead-row").count(), 1);
       await asked.locator(".ahead-row").filter({ hasText: "Quillmoss Supper Club" }).filter({ hasText: "你在等的，还差 $150.00" }).click();
       await (await find("Duskloom", "Duskloom Outfitters")).filter({ hasText: /12\s月\s28\s日退回来了 \$61\.20/ }).waitFor();
@@ -4640,6 +4646,44 @@ try {
       await rest.getByText("朋友还了 $50.00，自己花了 $150.00", { exact: true }).waitFor();
       await waits.close();
       console.log("what is still to come back of a shared dinner and a return: on the line, the home and to Ask, asked about first when it comes, and let go of");
+    }
+
+    // ACC-12: a subscription said to be cancelled. From what comes next to its own lines, where it says what it takes and
+    // when; cancelled, nothing expects it; and charged all the same, it is the first thing the home says.
+    {
+      const ended = await browser.newContext({ locale: "zh-CN", timezoneId: "America/Vancouver", viewport: { width: 390, height: 844 }, ignoreHTTPSErrors: true }), on = await ended.newPage();
+      await on.clock.setFixedTime(new Date("2026-12-31T12:00:00-08:00"));
+      await on.goto(`${ORIGIN}/demo`);
+      await homeTitle(on).waitFor();
+      const calendar = on.getByRole("button", { name: /^日历/ }).first(), next = on.locator(".coming-picked .income-pick:not(details *)"), head = on.locator(".ledger-only");
+      await calendar.click();
+      await next.filter({ hasText: "Rufflecloud" }).click();
+      await head.getByText(/^每月 \$12\.99，下次在 1\s月\s9\s日 前后$/).waitFor();
+      assert.ok((await head.getByRole("button", { name: "我取消了", exact: true }).boundingBox())!.height >= 44);
+      await screen(on, "round-before");
+      await head.getByRole("button", { name: "我取消了", exact: true }).click();
+      await head.getByText(/^你说 12\s月\s31\s日取消了，接下来不再算它。/).waitFor();
+      await on.goBack();
+      await next.filter({ hasText: "Glowthread Phone" }).waitFor();
+      assert.equal(await next.filter({ hasText: "Rufflecloud" }).count(), 0);
+      // (taken back from its own lines, and cancelled again)
+      await on.goForward();
+      await head.getByRole("button", { name: "还在用", exact: true }).click();
+      await head.getByText(/^每月 \$12\.99，/).waitFor();
+      await head.getByRole("button", { name: "我取消了", exact: true }).click();
+      await head.getByText(/^你说 12\s月\s31\s日取消了，/).waitFor();
+      await on.clock.setFixedTime(new Date("2027-01-12T12:00:00-08:00"));
+      await on.getByRole("button", { name: "导入账单", exact: true }).click();
+      await on.setInputFiles("#statement-file", { ...file("january.csv", ""), buffer: Buffer.from("Date,Description,Amount\n2027-01-04,芽灯 SPROUTLAMP,-61.20\n2027-01-09,绒云 RUFFLECLOUD,-13.64\n") });
+      await on.getByRole("button", { name: "存进保险库（2 笔）", exact: true }).click();
+      await on.getByRole("button", { name: "首页", exact: true }).click();
+      await homeTitle(on).waitFor();
+      await on.locator(".insight").first().filter({ hasText: /你说取消了的 绒云 Rufflecloud，1\s月\s9\s日又扣了 \$13\.64/ }).locator(".insight-pick").click();
+      await head.getByText(/^你说 12\s月\s31\s日取消了，1\s月\s9\s日又扣了 \$13\.64。$/).waitFor();
+      await head.getByText(/^每月 \$13\.64，下次在 2\s月\s9\s日 前后$/).waitFor();
+      await screen(on, "round-again");
+      await ended.close();
+      console.log("a subscription said to be cancelled is not expected any more, and charged all the same it is the first thing the home says");
     }
 
     // A statement printed from a web page, as many are: long names over several lines, the amounts beside the middle of

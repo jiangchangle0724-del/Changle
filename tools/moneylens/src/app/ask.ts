@@ -20,6 +20,7 @@ import type { Goal, GoalProgress } from "./goals";
 import { homeOf, type Home, type HomeAccount } from "./home";
 import { wholeMove } from "./insightBasics";
 import { insightsOf } from "./insights";
+import { cancelledOf, isOf, type Cancelled } from "./cancelled";
 import { accounts as accountsOf } from "./ledger";
 import { aheadOf, isLeft, leftToSpend, type Due, type Left } from "./left";
 import { movedOf, standingOf, type Standing } from "./month";
@@ -192,9 +193,9 @@ const merchants = (lines: Line[]) => [...group(lines, (l) => fold(l.merchant)).v
 const barOf = ({ label, value, hits }: { label: string; value: number; hits: Line[] }): Bar => ({ label, value, ids: hits.map((l) => l.id), category: hits[0]!.category });
 
 /** The charges that keep coming, still going. Two accounts paying one merchant can have different days, as in Insights. */
-function active(lines: Line[], seen: Known): (Series & { category: string | null })[] {
+function active(lines: Line[], seen: Known, gone: readonly Cancelled[]): (Series & { category: string | null })[] {
   const category = new Map(lines.map((l) => [l.id, l.category]));
-  return [...group(lines, (l) => l.account).values()].flatMap((list) => seriesOf(list.filter((line) => line.value > 0).map((line) => ({ ...line, amount: -line.value })), seen))
+  return [...group(lines, (l) => l.account).values()].flatMap((list) => seriesOf(list.filter((line) => line.value > 0).map((line) => ({ ...line, amount: -line.value, ...(gone.some((c) => line.posted <= c.on && isOf(c, { ...line, amount: -line.value })) ? { over: true as const } : {}) })), seen))
     .map((r) => ({ ...r, category: category.get(r.ids.at(-1)!) ?? null }));
 }
 
@@ -607,7 +608,7 @@ function look(text: string, book: Store, today: Day): AskResult {
 
   /** What keeps coming among the lines asked about: a month of it, or a year. */
   const coming = (of: "recurring" | "yearly"): AskResult => answer(each(rowsOf(wanted), (lines) => {
-      const all = active(lines, known), only = kinds.includes("订阅") && !has("regular") ? all.filter((r) => r.category === "subscriptions") : all;
+      const all = active(lines, known, cancelledOf(store)), only = kinds.includes("订阅") && !has("regular") ? all.filter((r) => r.category === "subscriptions") : all;
       const found = (only.length ? only : all).sort((a, b) => b.yearly - a.yearly || (a.merchant < b.merchant ? -1 : 1));
       if (!found.length) return null;
       const ids = new Set(found.flatMap((r) => r.ids)), yearly = total(found.map((r) => r.yearly));
@@ -698,7 +699,7 @@ function look(text: string, book: Store, today: Day): AskResult {
 
   // "房租多少钱", "how much rent do I pay": what it is each time, when it keeps coming. What it has come to is asked with 花
   if (intent === "total" && !times.length && !has("spent", "earned") && named.length && !rest.length && !out.length && !parts.some((p) => p.kind === "amount" || p.when?.days)) {
-    const lines = money(rowsOf(wanted)), series = active(lines, known);
+    const lines = money(rowsOf(wanted)), series = active(lines, known, cancelledOf(store));
     if (income) return answer(each(rowsOf(wanted), latest), "latest");
     if (series.length === 1 && series[0]!.ids.length * 5 >= lines.length * 4) return coming("recurring");
   }
