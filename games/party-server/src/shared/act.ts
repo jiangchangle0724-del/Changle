@@ -26,7 +26,7 @@ const CUTS: Record<string, Cut> = {
   "song-gangnam-style": { from: 148, beats: 64, teach: ["horse-ride", "horse-lasso"] },
   // from its very first words: 아파트, 아파트
   "song-apt": { from: 96, beats: 64, teach: ["apt-monkey", "apt-stack"] },
-  "song-ai-ni": { from: 104, beats: 64, teach: ["aini-jianzi", "aini-wings"] },
+  "song-ai-ni": { from: 88, beats: 56, teach: ["aini-hands", "aini-arc"] },
   // twice round, from where it's sung: to the right, to the right
   "song-cupid-shuffle": { from: 128, beats: 64, teach: ["cupid-right", "cupid-kick"] },
   // the first time through its calls: he says each one as it comes
@@ -35,7 +35,7 @@ const CUTS: Record<string, Cut> = {
   // whip, nae nae, whip, nae nae, watch me; and into the stanky leg
   "song-watch-me": { from: 32, beats: 80, teach: ["wm-whip", "wm-stanky"] },
   "song-ketchup": { from: 40, beats: 36, teach: ["ketchup-hands", "ketchup-head"] },
-  "song-gee": { from: 72, beats: 48, teach: ["gee-sparkle", "gee-surprise"] },
+  "song-gee": { from: 88, beats: 32, teach: ["gee-sparkle", "gee-shiver"] },
   // 海草海草海草海草, 浪花里舞蹈
   "song-hai-cao-wu": { from: 0, beats: 64, teach: ["hc-seaweed", "hc-look"] },
   "song-gokuraku-jodo": { from: 88, beats: 56, teach: ["gj-dance", "gj-bloom"] },

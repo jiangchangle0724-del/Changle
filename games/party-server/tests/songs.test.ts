@@ -180,7 +180,9 @@ describe("a song as a show", () => {
     for (const b of [54, 66, 78, 145, 157, 169, 215, 299]) assert.deepEqual(onVideo("song-ketchup", b, 14), { move: "ketchup-hands", count: 1 });
     assert.deepEqual(onVideo("song-ketchup", 62, 14), { move: "ketchup-head", count: 5 });
     // Gee: the crab on "Gee gee gee", the chorus' sparkle; the second half half a phrase on
-    for (const b of [72, 88, 172, 188]) assert.deepEqual(onVideo("song-gee", b, 40), { move: "gee-crab", count: 1 });
+    // (the second time they do it with their hands over their mouths, then with a hand behind the head)
+    for (const b of [72, 172]) assert.deepEqual(onVideo("song-gee", b, 40), { move: "gee-crab", count: 1 });
+    assert.deepEqual([88, 188].map((b) => onVideo("song-gee", b, 40)), [{ move: "gee-shy", count: 1 }, { move: "gee-tick", count: 1 }]);
     for (const b of [128, 228, 292, 324]) assert.deepEqual(onVideo("song-gee", b, 40), { move: "gee-sparkle", count: 1 });
     // 極楽浄土: "歌えや歌え" on 136, 264, 396 (its subtitles)
     for (const b of [136, 264, 396]) assert.deepEqual(onVideo("song-gokuraku-jodo", b, 40), { move: "gj-sing", count: 1 });
@@ -254,10 +256,10 @@ describe("a song as a show", () => {
   });
 
   it("the songs danced as their videos dance them: move after move, not a few round and round, at the song's own speed", () => {
-    for (const id of ["song-gangnam-style", "song-apt"]) {
+    for (const [id, most, bpm] of [["song-gangnam-style", 25, 132], ["song-apt", 25, 149], ["song-gee", 20, 100]] as const) {
       const song = SONGS.find((s) => s.id === id)!;
-      assert.ok(songMoves(song).length >= 25, `${id}: ${songMoves(song).length} moves`);
-      assert.ok(song.bpm > 130, `${id}: every beat of it`);
+      assert.ok(songMoves(song).length >= most, `${id}: ${songMoves(song).length} moves`);
+      assert.equal(Math.round(song.bpm), bpm, `${id}: every beat of it`);
       // (nothing more than two eights running; the man in the lift may)
       for (const [i, [m]] of song.dance.entries()) assert.ok(!(song.dance[i + 1]?.[0] === m && song.dance[i + 2]?.[0] === m), `${id}: ${m} three times over`);
     }

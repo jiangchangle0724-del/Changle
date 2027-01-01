@@ -155,10 +155,8 @@ const WM_CHORUS: Step[] = [["wm-whip", 8], ["wm-whip2", 8], ["wm-whip", 8], ["wm
 /** a line of the Ketchup Song's chorus: 12 beats, the hands, then the forehead and the wiggle (counted 5 to 8) */
 const KETCHUP_LINE: Step[] = [["ketchup-hands", 8], ["ketchup-head", 4, 5]];
 
-/** Gee's verse: "너무 너무 멋져…", then "Gee gee gee gee, baby baby baby", twice */
-const GEE_VERSE: Step[] = [["gee-groove", 8], ["gee-crab", 8], ["gee-groove", 8], ["gee-crab", 8]];
-/** its chorus: 반짝반짝 (sparkle), 깜짝깜짝 (startled), 짜릿짜릿 (tingling), "Oh 젖은 눈빛…" */
-const GEE_CHORUS: Step[] = [["gee-sparkle", 8], ["gee-surprise", 8], ["gee-shiver", 8], ["gee-groove", 8]];
+/** Gee's chorus, a move a line: 반짝반짝 (sparkling), 깜짝깜짝 (startled), 짜릿짜릿 (tingling), "Oh 젖은 눈빛…" */
+const GEE_CHORUS: Step[] = [["gee-sparkle", 8], ["gee-surprise", 8], ["gee-shiver", 8], ["gee-scent", 8]];
 
 /** 海草舞's chorus, a line each 16 beats: 人海啊 茫茫啊, 随波逐流 浮浮沉沉, 人生啊 如梦啊, 亲爱的你 在哪里 */
 const HC_CHORUS: Step[] = [["hc-look", 16], ["hc-float", 16], ["hc-dream", 16], ["hc-where", 16]];
@@ -192,7 +190,9 @@ const UF_DROP: Step[] = [["walk-kick", 8], ["uf-watch", 8], ["walk-kick", 8], ["
 const CSF_VERSE: Step[] = [["side-step-touch", 16], ["shopping-cart", 16], ["side-step-touch", 16], ["grapevine", 16], ["shopping-cart", 16], ["cs-tube", 16]];
 const CSF_CHORUS: Step[] = [["grapevine", 8], ["raise-roof", 8], ["grapevine", 8], ["raise-roof", 8], ["cs-tube", 8], ["raise-roof", 8]];
 
-const AINI_CHORUS: Step[] = [["aini-jianzi", 8], ["heel-tap", 8], ["aini-jianzi", 8], ["aini-skip-turn", 8]];
+/** 爱你: what leads up to the chorus; the chorus itself, a row of friends hand in hand */
+const AINI_BUILD: Step[] = [["aini-push", 8], ["aini-arc", 8], ["aini-good", 8]];
+const AINI_CHORUS: Step[] = [["aini-hands", 8], ["aini-row", 8], ["aini-pat", 8], ["aini-run", 8]];
 
 /** 恭喜发财's chorus, a move a line: 发财, 精彩, 请过来 / 请走开, 礼多人不怪 */
 const GXFC_CHORUS: Step[] = [["ny-gongxi", 8], ["ny-thumbs", 8], ["ny-come-go", 8], ["kms-bow", 8]];
@@ -326,31 +326,40 @@ export const SONGS: readonly Song[] = [
     bpm: 100,
     firstBeatMs: 5120,
     beats: 352,
+    // (the dance: its dance video's, half a beat at a time; coach/dances/aini.ts)
+    teach: ["aini-hands", "aini-row", "aini-push", "aini-arc", "aini-jianzi", "aini-shy"],
     dance: [
-      // intro, verse, pre-chorus, chorus
-      ["aini-wings", 24],
-      ["heel-tap", 16],
-      ["heel-tap", 16],
+      // the beginning, before anyone sings
       ["aini-wings", 16],
-      ["heel-tap", 16],
-      ["aini-wings", 16],
-      ["aini-skip-turn", 8],
+      ["aini-waves", 8],
+      ["aini-heels", 8],
+      ["aini-skip", 8],
+      ["aini-waves", 8],
+      ["aini-collar", 8],
+      // "如果你突然打了个喷嚏…", to "啊，那是因为我关心"
+      ["aini-shy", 8],
+      ["aini-think", 8],
+      ["aini-ring", 8],
+      ["aini-jianzi", 8],
+      ...AINI_BUILD,
       ...AINI_CHORUS,
-      // interlude, verse 2, pre-chorus, chorus
-      ["aini-wings", 16],
-      ["aini-heart", 8],
-      ["heel-tap", 16],
-      ["aini-wings", 16],
-      ["heel-tap", 8],
-      ["aini-skip-turn", 8],
+      // between; verse two
+      ["aini-one", 8],
+      ["aini-hair", 8],
+      ["aini-flower", 8],
+      ["aini-hug", 8],
+      ["aini-bridge", 8],
+      ["aini-jianzi", 8],
+      ...AINI_BUILD,
       ...AINI_CHORUS,
-      // bridge, chorus, the last chorus (longer)
-      ["aini-wings", 16],
-      ["aini-heart", 8],
+      // the slow part, the chorus twice, the end
+      ["aini-one", 8],
+      ["aini-slow", 8],
+      ["aini-wish", 8],
       ...AINI_CHORUS,
       ...AINI_CHORUS,
-      ["heel-tap", 8],
-      ["aini-heart", 8],
+      ["aini-bye", 8],
+      ["aini-end", 8],
     ],
     difficulty: "easy",
   },
@@ -465,19 +474,40 @@ export const SONGS: readonly Song[] = [
     bpm: 100,
     firstBeatMs: 24250,
     beats: 316,
+    teach: ["gee-crab", "gee-sparkle", "gee-surprise", "gee-shiver", "gee-scent"],
+    // (the dance: the video that's nothing but the dance, half a beat at a time; coach/dances/gee.ts)
     dance: [
-      ["gee-groove", 24],
-      ...GEE_VERSE,
-      ["gee-shy", 16],
-      ["gee-groove", 16],
+      // the intro; "너무너무 멋져 눈이 눈이 부셔…", twice, with the crab on "Gee gee gee gee, baby baby baby"
+      ["gee-doll", 8],
+      ["gee-knees", 8],
+      ["gee-shrug", 8],
+      ["gee-brush", 8],
+      ["gee-crab", 8],
+      ["gee-ear", 8],
+      // the verse, and what leads up to the chorus
+      ["gee-shy", 8],
+      ["gee-v", 8],
+      ["gee-plead", 8],
+      ["gee-dream", 8],
+      ["gee-tick", 8],
       ...GEE_CHORUS,
-      ["gee-groove", 4, 5],
-      ...GEE_VERSE,
-      ["gee-shy", 16],
-      ["gee-groove", 16],
+      // half a phrase in profile; verse two
+      ["gee-bump", 4, 5],
+      ["gee-ear", 8],
+      ["gee-crab", 8],
+      ["gee-shy", 8],
+      ["gee-tick", 8],
+      ["gee-v", 8],
+      ["gee-plead", 8],
+      ["gee-dream", 8],
+      ["gee-antenna", 8],
       ...GEE_CHORUS,
-      // the slow bridge ("말도 못했는걸…"), then the chorus twice
-      ["gee-shy", 32],
+      // the slow part ("말도 못했는걸…")
+      ["gee-brush", 8],
+      ["gee-heart", 8],
+      ["gee-knock", 8],
+      ["gee-lookout", 8],
+      // the chorus twice
       ...GEE_CHORUS,
       ...GEE_CHORUS,
     ],

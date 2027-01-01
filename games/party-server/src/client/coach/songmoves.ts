@@ -438,58 +438,10 @@ S["zx-pose"] = {
 // ---------- 爱你: arms out like wings, kicking the shuttlecock, the sweet tap
 
 const WINGS: Part = P(both(0.42, -0.33, 0.1), palms(0, -1, 0.25), elbows(1, -0.2, -0.5));
-S["aini-wings"] = {
-  len: 4,
-  groove: 1,
-  pose: keys(BASE, 4, [
-    [0, P(WINGS, feet(0.15), { px: 0.04, roll: -0.03, hRoll: -0.07 })],
-    [2, P(WINGS, feet(0.15), { px: -0.04, roll: 0.03, hRoll: 0.07 })],
-  ]),
-  extra: (p, o) => {
-    const flick = 0.35 * Math.cos(TAU * p);
-    o.pR = [0, -1, 0.25 + flick];
-    o.pL = [0, -1, 0.25 + flick];
-  },
-};
 
 /** 踢毽子: a foot comes up on the inside, in front of the other knee, sole up */
 const kick = (s: 1 | -1): Part => (s > 0 ? { fR: { x: 0.01, z: 0.12, lift: 0.24, yaw: 1.15, pitch: 0.1 }, fL: { x: -0.1 }, px: -0.04 } : { fL: { x: -0.01, z: 0.12, lift: 0.24, yaw: -1.15, pitch: 0.1 }, fR: { x: 0.1 }, px: 0.04 });
-S["aini-jianzi"] = {
-  len: 2,
-  groove: 0.7,
-  pose: keys(BASE, 2, [
-    [0, P(WINGS, kick(1), { hPitch: 0.08 }), "snap"],
-    [0.55, P(WINGS, feet(0.12))],
-    [1, P(WINGS, kick(-1), { hPitch: 0.08 }), "snap"],
-    [1.55, P(WINGS, feet(0.12))],
-  ]),
-};
 
-S["aini-skip-turn"] = {
-  len: 8,
-  groove: 0.7,
-  pose: keys(BASE, 8, [
-    // 1-4: a skipping turn, the left hand on the waist, the right drawing a half circle over the head
-    [0, P(hand(-1, [0.215, -0.4, -0.01], [-1, 0, -0.3], [1, 0, -0.25]), { hR: [0.42, 0.1, 0.12], pR: [0, -0.3, 1], eR: [1, 0, -0.3] })],
-    [2, P(hand(-1, [0.215, -0.4, -0.01], [-1, 0, -0.3], [1, 0, -0.25]), { hR: [0.1, 0.56, 0.08], pR: [-0.3, 0, 1], eR: [1, 0.2, -0.2] })],
-    [3.1, P(hand(-1, [0.215, -0.4, -0.01], [-1, 0, -0.3], [1, 0, -0.25]), { hR: [-0.2, 0.42, 0.12], pR: [-0.6, 0, 1], eR: [1, 0.2, -0.2] })],
-    // 5-8: both hands on the waist, a twist each count
-    [4, P(AKIMBO, feet(0.14), { yaw: 0.22, cYaw: 0.08 }), "snap"],
-    [5, P(AKIMBO, feet(0.14), { yaw: -0.22, cYaw: -0.08 }), "snap"],
-    [6, P(AKIMBO, feet(0.14), { yaw: 0.22, cYaw: 0.08 }), "snap"],
-    [7, P(AKIMBO, feet(0.14), { yaw: -0.22, cYaw: -0.08 }), "snap"],
-  ]),
-  extra: (p, o) => {
-    const { q, f } = at(p);
-    if (q >= 4) return;
-    o.turn = TAU * ease(q / 4);
-    // a skip on each count
-    const up = Math.sin(Math.PI * f);
-    const foot = Math.floor(q) % 2 === 0 ? o.fR : o.fL;
-    foot.lift += 0.1 * up;
-    o.py += 0.02 * up;
-  },
-};
 
 /** two hands make a heart: each half of it, the fingertips and the thumbs meeting */
 const HEART: Part = P(hand(1, [0.082, -0.075, 0.25], [-1, -0.1, 0.12], [0.9, -0.8, 0], [-0.12, 1, 0.16]), hand(-1, [0.082, -0.075, 0.25], [-1, -0.1, 0.12], [0.9, -0.8, 0], [-0.12, 1, 0.16]));

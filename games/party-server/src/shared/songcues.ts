@@ -156,9 +156,6 @@ export const SONG_PARTS: Readonly<Record<string, Parts>> = {
   },
   "zx-pose": { cue: "up hold _ _ _ _ _ _" },
   // ---------- 爱你
-  "aini-wings": { cue: "right _ left _" },
-  "aini-jianzi": { cue: "kick kick", slip: ["踢不起来？不用踢高，脚心往上翻一下，像把毽子轻轻一垫", "Can't get it up? Low is fine: just turn the sole up, as if tapping the shuttlecock"] },
-  "aini-skip-turn": { cue: "turn turn turn turn right left right left" },
   "aini-heart": { cue: "right _ left _" },
   // ---------- Cupid Shuffle
   "cupid-right": { cue: "right together right together right together right tap", slip: ["最后一下别踩实：左脚只点一下地，下一拍它要往左走", "Don't stand on the last one: the left foot only taps, because it goes next"] },
@@ -203,12 +200,6 @@ export const SONG_PARTS: Readonly<Record<string, Parts>> = {
   "ketchup-hands": { cue: "cross open cross open thumb thumb roll roll" },
   "ketchup-head": { cue: "right left right left" },
   // ---------- Gee
-  "gee-groove": { cue: "right tap left tap", feet: TOUCH, hands: [[1, 8, "双手轻轻握拳放在下巴前，头往走的那边歪", "Soft fists under your chin, head tilting the way you step"]] },
-  "gee-crab": { cue: "right right right right left left left left", slip: ["一直站直了？膝盖要从头弯到尾，身体才像螃蟹", "Popping up straight? Keep your knees bent all the way through"] },
-  "gee-shy": { cue: "right _ left _" },
-  "gee-sparkle": { cue: "flash flash" },
-  "gee-surprise": { cue: "hop hold hop hold" },
-  "gee-shiver": { cue: "shake shake" },
   // ---------- 海草舞
   "hc-seaweed": { cue: "right left right left right left right left" },
   "hc-look": { cue: "look hold _ _ look hold _ _" },

@@ -157,33 +157,6 @@ const OWN: Readonly<Record<string, Steps>> = {
     ],
   },
   // 爱你
-  "aini-wings": {
-    ready: ["双手往两边斜下方打开，手心朝下，像一对小翅膀", "Arms out and down at your sides, palms down, like little wings"],
-    counts: [
-      [1, 2, "膝盖跟着拍子弹，身体往右晃，头往右歪", "Bounce your knees on the beat, sway right, head tilting right"],
-      [3, 4, "往左晃，头往左歪", "Sway left, head tilting left"],
-      [5, 8, "同 1-4", "Same again"],
-    ],
-    tip: ["手腕一拍一下轻轻扇，笑着跳", "Flap your wrists gently on every beat, and smile"],
-  },
-  "aini-jianzi": {
-    ready: ["双手像翅膀一样打开", "Arms out like wings"],
-    counts: [
-      [1, 1, "右脚从里面往上踢，脚心朝上，踢到左膝前面，像踢毽子", "Kick your right foot up on the inside, sole up, in front of your left knee, like kicking a shuttlecock"],
-      [2, 2, "左脚往上踢到右膝前面", "Left foot up in front of your right knee"],
-      [3, 8, "右、左轮流，一拍一下", "Right, left in turn, one a beat"],
-    ],
-  },
-  "aini-skip-turn": {
-    ready: ["左手叉腰", "Left hand on your waist"],
-    counts: [
-      [1, 4, "右手在头上画半圈，小跳着原地转一圈", "Your right hand draws a half circle over your head as you skip round in a full circle"],
-      [5, 5, "双手叉腰，扭向右", "Both hands on your waist, twist right"],
-      [6, 6, "扭向左", "Twist left"],
-      [7, 7, "右", "Right"],
-      [8, 8, "左", "Left"],
-    ],
-  },
   "aini-heart": {
     ready: ["双手在下巴前比一个心", "Make a heart with your hands in front of your chin"],
     counts: [
@@ -544,51 +517,6 @@ const OWN: Readonly<Record<string, Steps>> = {
   },
 
   // Gee (少女时代 Girls' Generation)
-  "gee-groove": {
-    ready: ["双手轻轻握拳放在下巴前，双脚并拢", "Loose fists by your chin, feet together"],
-    counts: [
-      [1, 2, "右脚往右一步，左脚并过来点地，头往右歪，肩膀一耸", "Step right, left foot taps in, head tilting right, a little shoulder shrug"],
-      [3, 4, "左脚往左一步，右脚并过来点地，头往左歪", "Step left, right foot taps in, head tilting left"],
-      [5, 8, "再来一遍", "Once more"],
-    ],
-    tip: ["表情要可爱：笑着歪头", "Keep it cute: smile and tilt your head"],
-  },
-  "gee-crab": {
-    ready: ["双脚分开比肩宽，脚尖朝外，膝盖往外弯下去；双手手心朝下，放在胯两边", "Feet wider than your shoulders, toes out, knees bent outwards; hands palms down at your hips"],
-    counts: [
-      [1, 4, "一拍挪一小步往右，像螃蟹横着走，手掌跟着一拍一拍往下拍", "A little step to the right on every beat, like a crab going sideways, your palms patting down with each beat"],
-      [5, 8, "一样的样子往左挪回来", "The same, back to the left"],
-    ],
-    tip: ["这是《Gee》最有名的动作：膝盖一直弯着，头跟着轻轻晃", "Gee's most famous move: keep your knees bent the whole time, your head bobbing along"],
-  },
-  "gee-shy": {
-    ready: ["双手捂住脸颊", "Hands on your cheeks"],
-    counts: [
-      [1, 2, "身体往右摇，头往右歪，像不好意思", "Sway to the right, head tilting right, bashful"],
-      [3, 4, "往左摇，头往左歪", "Sway to the left, head tilting left"],
-      [5, 8, "再来一遍：右、左", "Again: right, left"],
-    ],
-  },
-  "gee-sparkle": {
-    ready: ["双手张开放在眼睛两边，手心朝前", "Hands open by your eyes, palms forward"],
-    counts: [
-      [1, 2, "手指一张一合地闪，头往右转，像被晃到眼睛", "Flash your fingers open and shut, head turning right as if dazzled"],
-      [3, 4, "继续闪，头往左转", "Keep flashing, head turning left"],
-      [5, 8, "再来一遍：右、左", "Again: right, left"],
-    ],
-  },
-  "gee-surprise": {
-    ready: ["双手握拳放在下巴前", "Fists by your chin"],
-    counts: [
-      [1, 2, "小跳一下往后缩，双手捂住嘴，像吓了一跳", "Startled: a little jump back, hands to your mouth"],
-      [3, 4, "再吓一跳", "Startled again"],
-      [5, 8, "一样再来两次", "Twice more"],
-    ],
-  },
-  "gee-shiver": {
-    ready: ["双手交叉抱住自己的胳膊", "Arms crossed, hugging yourself"],
-    counts: [[1, 8, "浑身发麻：肩膀和身体快速地抖，像过电", "Tingling all over: shiver your shoulders and body quickly, like a jolt of electricity"]],
-  },
   // 海草舞
   "hc-seaweed": {
     ready: ["双脚分开，双手举到头的两边，手肘往外张", "Feet apart, hands up either side of your head, elbows out"],

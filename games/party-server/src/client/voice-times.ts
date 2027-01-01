@@ -141,10 +141,10 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "ketchup-hands": [2.499, 8.157],
    "ketchup-head": [1.957, 6.486],
    "gee-groove": [1.162, 5.066],
-   "gee-crab": [0.998, 7.234],
+   "gee-crab": [1.011, 6.094],
    "gee-shy": [1.219, 4.511],
-   "gee-sparkle": [1.353, 5.9],
-   "gee-surprise": [1.017, 4.79],
+   "gee-sparkle": [1.3, 6.557],
+   "gee-surprise": [1.017, 5.823],
    "gj-sway": [1.298, 6.132],
    "gj-step": [1.269, 6.349],
    "gj-butterfly": [0.973, 6.308],
@@ -206,7 +206,9 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "apt-claps": [1.329, 5.264],
    "apt-twist": [1.032, 4.906],
    "apt-shimmy": [1.273, 5.032],
-   "apt-guitar": [1.004, 4.891]
+   "apt-guitar": [1.004, 4.891],
+   "gee-shiver": [1.278, 7.369],
+   "gee-scent": [0.752, 6.824]
   }
  },
  "zh-m": {
@@ -575,10 +577,10 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "ketchup-hands": [1.287, 8.263],
    "ketchup-head": [0.93, 5.612],
    "gee-groove": [0.711, 4.237],
-   "gee-crab": [0.975, 6.861],
+   "gee-crab": [0.979, 6.634],
    "gee-shy": [0.471, 3.108],
-   "gee-sparkle": [0.645, 5.03],
-   "gee-surprise": [0.652, 3.39],
+   "gee-sparkle": [0.884, 5.791],
+   "gee-surprise": [0.653, 4.82],
    "gj-sway": [0.79, 5.555],
    "gj-step": [0.95, 6.337],
    "gj-butterfly": [0.952, 5.675],
@@ -640,7 +642,9 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "apt-claps": [0.858, 3.844],
    "apt-twist": [0.657, 3.158],
    "apt-shimmy": [0.489, 3.633],
-   "apt-guitar": [0.961, 4.363]
+   "apt-guitar": [0.961, 4.363],
+   "gee-shiver": [0.503, 5.904],
+   "gee-scent": [0.746, 5.422]
   }
  },
  "en-m": {

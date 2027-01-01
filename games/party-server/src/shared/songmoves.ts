@@ -45,9 +45,6 @@ export const SONG_MOVES: readonly Move[] = [
   m("zx-wave-high", "头上挥手", "Wave up high", "full", 127),
   m("zx-pose", "结束造型", "Final pose", "full", 127),
   // 爱你
-  m("aini-wings", "展翅弹跳", "Wings and bounce", "arms+steps", 100),
-  m("aini-jianzi", "踢毽子", "Shuttlecock kicks", "full", 100),
-  m("aini-skip-turn", "转身小跳", "Skip and turn", "full", 100),
   m("aini-heart", "比心", "Finger heart", "arms", 100),
   // Cupid Shuffle
   m("cupid-right", "向右走", "To the right", "full", 143.6),
@@ -94,12 +91,6 @@ export const SONG_MOVES: readonly Move[] = [
   m("ketchup-hands", "交叉手、竖拇指、绕手", "Cross, thumbs, roll", "arms", 92.5),
   m("ketchup-head", "手搭额头扭一扭", "Look out and wiggle", "arms+steps", 92.5),
   // Gee
-  m("gee-groove", "可爱律动", "Cute groove", "arms+steps", 100),
-  m("gee-crab", "Gee 螃蟹步", "Gee crab step", "full", 100),
-  m("gee-shy", "捂脸害羞", "Shy", "arms+steps", 100),
-  m("gee-sparkle", "眼睛闪闪", "Sparkle", "arms", 100),
-  m("gee-surprise", "吓一跳", "Startled", "full", 100),
-  m("gee-shiver", "浑身发麻", "Tingle", "arms+steps", 100),
   // 海草舞
   m("hc-seaweed", "海草摇", "Seaweed sway", "arms+steps", 128),
   m("hc-look", "人海茫茫", "Look out to sea", "arms+steps", 128),

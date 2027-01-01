@@ -13,7 +13,7 @@ export interface Signature {
 const OF: Record<string, Signature> = {
   "song-gangnam-style": { moves: ["horse-ride", "horse-lasso"], pose: ["horse-lasso", 2] },
   "song-apt": { moves: ["apt-monkey", "apt-stack"], pose: ["apt-monkey", 0] },
-  "song-ai-ni": { moves: ["aini-heart", "aini-wings"], pose: ["aini-heart", 2] },
+  "song-ai-ni": { moves: ["aini-arc", "aini-hands"], pose: ["aini-heart", 2] },
   "song-cupid-shuffle": { moves: ["cupid-kick", "cupid-walk"], pose: ["cupid-kick", 0] },
   "song-cha-cha-slide": { moves: ["cha-funky", "cha-clap"], pose: ["cha-top", 5] },
   "song-ymca": { moves: ["ymca-letters", "ymca-pump"], pose: ["ymca-letters", 0] },

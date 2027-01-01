@@ -646,93 +646,19 @@ S["ketchup-sway"] = {
 
 /** loose fists under the chin, cute */
 const CHIN_FISTS: Part = P(both(0.062, -0.055, 0.185), palms(-0.4, 0, -1), fingers(-0.12, 1, -0.06), elbows(0.7, -1, -0.1));
-S["gee-groove"] = {
-  len: 8,
-  groove: 0.9,
-  pose: keys(BASE, 4, [
-    [0, P(CHIN_FISTS, stepTouch(1, false), { hRoll: -0.12 })],
-    [1, P(CHIN_FISTS, stepTouch(1, true), { hRoll: -0.12, sR: [0.04, 0] }), "hit"],
-    [2, P(CHIN_FISTS, stepTouch(-1, false), { hRoll: 0.12 })],
-    [3, P(CHIN_FISTS, stepTouch(-1, true), { hRoll: 0.12, sL: [0.04, 0] }), "hit"],
-  ]),
-};
 
 /** the crab step: knees bent out, the hands flat by the hips patting the air, edging sideways */
 const CRAB: Part = P(both(0.3, -0.36, 0.2), palms(0, -1, 0.2), elbows(1, -0.3, -0.4), { py: -0.1, cPitch: 0.06, fR: { yaw: 0.5 }, fL: { yaw: -0.5 } });
-S["gee-crab"] = {
-  len: 8,
-  groove: 0.6,
-  pose: keys(BASE, 1, [
-    [0, P(CRAB, { hR: [0.3, -0.42, 0.2], hL: [-0.3, -0.42, 0.2] }), "hit"],
-    [0.5, CRAB],
-  ]),
-  extra: (p, o) => {
-    // four little steps to the right (1-4), four back to the left (5-8)
-    const { q } = at(p);
-    const side = q < 4 ? 1 : -1;
-    const r = q < 4 ? q : q - 4;
-    sideSteps(o, Math.min(4, r) * 2, side, 4, side > 0 ? 0 : 0.48, false);
-    o.rx *= 0.5;
-    o.hRoll = 0.1 * Math.sin(Math.PI * q);
-  },
-};
 
 /** the hands beside the eyes, the fingers flashing open and shut (sparkle), the head turning away dazzled */
-S["gee-sparkle"] = {
-  len: 8,
-  groove: 0.7,
-  pose: keys(BASE, 4, [
-    [0, P(feet(0.14), BESIDE(0.19, 0.1), { hYaw: 0.15 })],
-    [2, P(feet(0.14), BESIDE(0.205, 0.11), { hYaw: -0.15, px: -0.03 })],
-  ]),
-  extra: (p, o) => {
-    // the flashing: the palms turning out and back, twice a beat
-    const c = Math.cos(2 * TAU * p);
-    o.pR = [0.6 * c, 0, 1];
-    o.pL = [-0.6 * c, 0, 1];
-  },
-};
 
 /** startled: a little jump back, the hands up by the mouth, then again */
 const STARTLED: Part = P(feet(0.12), both(0.07, 0.04, 0.18), palms(0, 0, -1), elbows(1, -0.7, -0.1), { pz: -0.06, pitch: -0.08, hPitch: -0.12 });
-S["gee-surprise"] = {
-  len: 8,
-  groove: 0.4,
-  pose: keys(BASE, 4, [
-    [0, P(STARTLED), "hit"],
-    [1.5, P(feet(0.12), CHIN_FISTS)],
-    [2, P(STARTLED), "hit"],
-    [3.5, P(feet(0.12), CHIN_FISTS)],
-  ]),
-  extra: (p, o) => {
-    hop(o, ((p % 2) + 2) % 2, 0, 0.5);
-  },
-};
 
 /** a tingle all over: arms hugging yourself, the shoulders shivering */
-S["gee-shiver"] = {
-  len: 8,
-  groove: 0.3,
-  pose: keys(BASE, 8, [[0, P(feet(0.13), { hR: [-0.11, -0.12, 0.17], hL: [0.11, -0.10, 0.24], pR: [-0.2, 0, -1], pL: [0.2, 0, -1], qR: [-0.93, 0.35, -0.1], qL: [0.93, 0.35, -0.1], eR: [0.55, -1, 0.2], eL: [-0.55, -1, 0.2] }, { py: -0.03 })]]),
-  extra: (p, o) => {
-    const s = 0.035 * Math.sin(4 * TAU * p);
-    o.px += s;
-    o.cRoll += 2 * s;
-    o.sR = [Math.max(0, s), 0];
-    o.sL = [Math.max(0, -s), 0];
-  },
-};
 
 /** shy: the hands on the cheeks, swaying side to side */
 const CHEEKS: Part = P(both(0.104, 0.018, 0.128), palms(-0.8, 0, -0.6), fingers(0, 0.97, -0.18), elbows(0.7, -1, 0));
-S["gee-shy"] = {
-  len: 8,
-  groove: 0.6,
-  pose: keys(BASE, 4, [
-    [0, P(feet(0.12), CHEEKS, { px: 0.04, roll: -0.05, hRoll: -0.12 })],
-    [2, P(feet(0.12), CHEEKS, { px: -0.04, roll: 0.05, hRoll: 0.12 })],
-  ]),
-};
 
 // ---------- 海草舞: the arms swaying overhead like seaweed
 

@@ -69,13 +69,6 @@ export const SONG_FEET: Readonly<Record<string, Footed>> = {
   "zx-reach-pull": { len: 8, falls: [R(0, "step", 0.12, 0.30), R(2, "step", 0.12), L(4, "step", -0.12, 0.30), L(6, "step", -0.12)], manner: { bounce: 0.022, hip: 0.4, turn: 0.4 } },
   "zx-wave-high": { len: 4, falls: [R(0, "step", 0.36, 0, 0.2), L(1, "step", 0.14), L(2, "step", -0.12), R(3, "touch", 0.09, 0.02)], manner: NOD },
   // ---------- 爱你
-  "aini-jianzi": { len: 2, falls: [R(0, "knee", 0.0, 0.13, 1.1, 0.30), R(0.5, "step", 0.12), L(1, "knee", 0.0, 0.13, -1.1, 0.30), L(1.5, "step", -0.12)], manner: { bounce: 0.02, up: true, hip: 0.4 } },
-  "aini-skip-turn": {
-    len: 8,
-    face: skipRound,
-    falls: [round(0, 1, 0.5), round(1, -1, 2.2), round(2, 1, 4.2), round(3, -1, TAU - 0.2), R(4, "step", 0.14), L(5, "lean", -0.12), R(6, "lean", 0.14), L(7, "lean", -0.12)],
-    manner: { bounce: 0.026, hip: 0.8 },
-  },
   // ---------- Cupid Shuffle: four to the right, four to the left, kick, walk it round
   "cupid-right": {
     len: 8,
@@ -129,15 +122,6 @@ export const SONG_FEET: Readonly<Record<string, Footed>> = {
   "ketchup-sway": { len: 4, falls: stepTouch, manner: { bounce: 0.022, hip: 1.4 } },
   "ketchup-head": { len: 2, falls: sway(0.16), manner: { bounce: 0.022, hip: 1.5 } },
   // ---------- Gee
-  "gee-groove": { len: 4, falls: stepTouch, manner: { bounce: 0.03, hip: 1.0 } },
-  "gee-crab": {
-    len: 8,
-    falls: [
-      R(0, "step", 0.33, 0, 0.5), L(0.5, "step", -0.16, 0, -0.5), R(1, "step", 0.42, 0, 0.5), L(1.5, "step", -0.07, 0, -0.5), R(2, "step", 0.51, 0, 0.5), L(2.5, "step", 0.02, 0, -0.5), R(3, "step", 0.60, 0, 0.5), R(3.5, "lean", 0.60, 0, 0.5),
-      L(4, "step", -0.07, 0, -0.5), R(4.5, "step", 0.51, 0, 0.5), L(5, "step", -0.16, 0, -0.5), R(5.5, "step", 0.42, 0, 0.5), L(6, "step", -0.25, 0, -0.5), R(6.5, "step", 0.33, 0, 0.5), L(7, "step", -0.25, 0, -0.5), R(7.5, "touch", 0.24, 0, 0.5),
-    ],
-    manner: LOW,
-  },
   // ---------- 海草舞
   "hc-bounce": { len: 4, falls: stepTouch, manner: { bounce: 0.036, hip: 0.9 } },
   // ---------- 極楽浄土
