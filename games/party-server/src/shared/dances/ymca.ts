@@ -1,0 +1,148 @@
+// Y.M.C.A. in words, all but its letters (steps.ts): as the Village People dance it in its video
+// (client/coach/dances/ymca.ts), a word a beat, 127 a minute. Written as the school exercises are (figure.ts). Mirrored
+// like the coach: "right" is your right. The words are this site's own.
+import type { Figure, Words } from "../figure";
+
+const SOFT: Words = ["双脚分开，膝盖放松", "Feet apart, knees loose"];
+const ROCK: Words = ["左右踩，一拍一下", "rock side to side, one a beat"];
+const RL8 = "right left right left right left right left";
+
+export const YMCA: Readonly<Record<string, Figure>> = {
+  "ymca-man": {
+    name: ["「年轻人！」指、喊、拍", "Young man!"],
+    how: ["右手指一个人；双拳跟着喇叭顶三下；双手围在嘴边喊；拍两下手", "Point at somebody; three pumps of both fists with the horns; shout through your hands; and two claps"],
+    ready: SOFT,
+    lines: [
+      [1, 2, ["右脚跺一下，左右踩", "stamp your right foot, then rock side to side"], ["右手食指用力指一个人，左手叉腰", "right finger at somebody, left hand on your hip"]],
+      [3, 4, null, ["双拳往上顶三下：哒、哒、哒", "both fists up, three times: bap, bap, bap"]],
+      [5, 6, null, ["双手围在嘴边，大声喊", "both hands round your mouth, and shout"]],
+      [7, 8, null, ["拍两下", "two claps"]],
+    ],
+    cue: "you _ fist fist shout _ clap clap",
+    feet: RL8,
+    hands: "you _ fist fist shout _ clap clap",
+    held: [],
+    tip: ["唱到「Young man」就指，指谁谁跳", "Point on \"Young man\", and whoever you point at has to dance"],
+    once: true,
+  },
+  "ymca-strut": {
+    name: ["大摇大摆走", "Strut"],
+    how: ["原地走，一拍一步，肩膀跟着晃，手臂甩在身体两边，每隔一拍打个响指", "Walk on the spot, a step a beat, shoulders rolling, arms swinging by your sides, a snap on every other beat"],
+    ready: SOFT,
+    lines: [[1, 8, ["原地走：右、左、右、左，胯和肩膀都晃起来", "walk on the spot: right, left, right, left, hips and shoulders and all"], ["手臂前后甩，第二、四、六、八拍打响指", "arms swinging; snap on 2, 4, 6 and 8"]]],
+    cue: "right snap right snap right snap right snap",
+    feet: RL8,
+    hands: "_ snap _ snap _ snap _ snap",
+    held: [],
+    once: true,
+  },
+  "ymca-kick": {
+    name: ["踩、甩腿拍手", "Step, flick and clap"],
+    how: ["右脚踩，左腿往旁边甩出去，拍一下手；左脚踩，右腿甩出去，再拍", "Step right, flick your left leg out to the side and clap; step left, flick your right leg out and clap"],
+    ready: SOFT,
+    lines: [
+      [1, 2, ["右脚踩，左腿往左边甩出去", "step right, flick your left leg out to the left"], ["甩腿的时候拍手", "clap as it goes"]],
+      [3, 4, ["左脚踩，右腿往右边甩出去", "step left, flick your right leg out to the right"], null],
+      [5, 8, ["再来一遍", "once more"], null],
+    ],
+    cue: "right kick left kick right kick left kick",
+    feet: "right kick left kick right kick left kick",
+    hands: "in clap in clap in clap in clap",
+    held: [],
+    slip: ["跟不上就不甩腿，脚尖往旁边点", "Too quick? Tap your toes out instead"],
+    once: true,
+  },
+  "ymca-reach": {
+    name: ["举手摇、交叉打开", "Reach, sway, cross"],
+    how: ["右手举高，左手也举起来，一起左右摇；从旁边放下来；双臂在胸前交叉，再打开", "Right arm up, then the left too, swaying together; down through the side; arms crossed in front of your chest, and open"],
+    ready: SOFT,
+    lines: [
+      [1, 1, ROCK, ["右手举高，左手叉腰", "right arm up, left hand on your hip"]],
+      [2, 4, null, ["双手举高，左、右、左摇", "both arms up, swaying left, right, left"]],
+      [5, 6, null, ["从旁边放下来，往两边打开", "down through the side, and low and wide"]],
+      [7, 8, null, ["双臂在胸前交叉，再打开", "arms crossed in front of your chest, and open"]],
+    ],
+    cue: "up up wave wave down _ cross open",
+    feet: RL8,
+    hands: "up up wave wave down _ cross open",
+    held: [],
+    once: true,
+  },
+  "ymca-hero": {
+    name: ["秀肌肉、扶帽子", "Show your muscles"],
+    how: ["双拳收在胸前，举起来秀肌肉；右手指天，双手扶帽子；双手打开，放在心口，再指天", "Fists in at your chest, then up: show your muscles; right arm to the sky, both hands to your hat; arms wide, to your heart, and to the sky"],
+    ready: SOFT,
+    lines: [
+      [1, 2, ROCK, ["双拳收在胸前，再弯着举在头两边：秀肌肉", "fists in at your chest, then bent up on both sides: muscles"]],
+      [3, 4, null, ["右手指天；双手扶住帽子", "right arm to the sky; both hands hold your hat"]],
+      [5, 6, null, ["双手往两边大大打开", "both arms wide open"]],
+      [7, 8, null, ["双手放在心口，右手再指天", "both hands on your heart, then the right one to the sky"]],
+    ],
+    cue: "fist up sky head open _ heart sky",
+    feet: RL8,
+    hands: "fist up sky head open _ heart sky",
+    held: [],
+    once: true,
+  },
+  "ymca-lean": {
+    name: ["往旁边倒、双手一甩", "Lean and throw"],
+    how: ["重心到右脚，双手往右边甩，身体往左边倒，停一拍；换左边；后四拍一拍换一边", "Weight on your right, both arms thrown to the right and your body leaning away, hold; the other side; then a side on every beat for four"],
+    ready: ["双脚站宽，膝盖弯一点", "Feet wide, knees a little bent"],
+    lines: [
+      [1, 2, ["重心到右脚", "onto your right"], ["双手一起往右边甩，身体往左倒", "both arms thrown to the right, leaning away from them"]],
+      [3, 4, ["到左脚", "onto your left"], ["往左边甩", "to the left"]],
+      [5, 8, ["右、左、右、左", "right, left, right, left"], ["一拍一边", "a side a beat"]],
+    ],
+    cue: "right _ left _ right left right left",
+    feet: "right _ left _ right left right left",
+    hands: "throw _ throw _ throw throw throw throw",
+    held: [2, 4],
+    once: true,
+  },
+  "ymca-ready": {
+    name: ["头顶拍手、蹲下准备", "Clap, and get down"],
+    how: ["头顶拍四下手；双手打开晃两下；蹲下去，手放膝盖，准备跳起来摆字母", "Four claps over your head; arms wide, shaking; then down into a squat, hands on your knees, ready to jump up into the letters"],
+    ready: ["双脚站宽", "Feet wide"],
+    lines: [
+      [1, 4, ROCK, ["在头顶拍手，一拍一下", "clap over your head, one a beat"]],
+      [5, 6, null, ["双手往上打开，晃", "arms up and open, shaking"]],
+      [7, 8, ["蹲下去，不动", "down into a squat, and stay"], ["双手放在膝盖上", "hands on your knees"]],
+    ],
+    cue: "clap clap clap clap up _ low _",
+    feet: RL8,
+    hands: "clap clap clap clap up _ down _",
+    held: [],
+    tip: ["下一拍跳起来就是 Y", "Jump up on the next beat: that's the Y"],
+    slip: ["膝盖不舒服就弯个腰", "Knees complaining? Just bend over"],
+    once: true,
+  },
+  "ymca-side": {
+    name: ["侧身颠步拍手", "Side on, and clap"],
+    how: ["身体转向右边，左右脚颠着换，一拍拍一下手，四拍；转向左边再四拍，脸一直看大家", "Turn to the right, bouncing from foot to foot with a clap on every beat, for four; turn to the left for four; keep looking at everybody"],
+    ready: SOFT,
+    lines: [
+      [1, 4, ["转向右边，原地颠：右、左、右、左", "turn to the right, bounce on the spot: right, left, right, left"], ["一拍拍一下手", "a clap a beat"]],
+      [5, 8, ["转向左边，继续颠", "turn to the left, and keep bouncing"], ["继续拍", "keep clapping"]],
+    ],
+    cue: "turn clap clap clap turn clap clap clap",
+    feet: RL8,
+    hands: "clap clap clap clap clap clap clap clap",
+    held: [],
+    once: true,
+  },
+  "ymca-back": {
+    name: ["转背面踏步", "About turn"],
+    how: ["两步从右边转到背面，原地踏四步，手肘弯着前后摆；两步转回来，拍一下手", "Turn your back in two steps, round by the right; march four on the spot, elbows bent and swinging; two steps round again, and clap"],
+    ready: SOFT,
+    lines: [
+      [1, 2, ["右、左，从右边转到背面", "right, left, round by the right to face the back"], ["手肘弯着前后摆", "elbows bent and swinging"]],
+      [3, 6, ["背对大家踏步：右、左、右、左", "march with your back to everybody: right, left, right, left"], null],
+      [7, 8, ["右、左，转回来", "right, left, round to the front"], ["第八拍拍一下手", "a clap on 8"]],
+    ],
+    cue: "turn left right left right left turn clap",
+    feet: RL8,
+    hands: "whip _ _ _ _ _ _ clap",
+    held: [],
+    once: true,
+  },
+};

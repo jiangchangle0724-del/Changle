@@ -31,7 +31,7 @@ const CUTS: Record<string, Cut> = {
   "song-cupid-shuffle": { from: 128, beats: 64, teach: ["cupid-right", "cupid-kick"] },
   // the first time through its calls: he says each one as it comes
   "song-cha-cha-slide": { from: 50, beats: 54, teach: ["cha-cha", "cha-hop"] },
-  "song-ymca": { from: 88, beats: 64, teach: ["ymca-letters", "ymca-groove"] },
+  "song-ymca": { from: 80, beats: 72, teach: ["ymca-letters", "ymca-kick"] },
   // whip, nae nae, whip, nae nae, watch me; and into the stanky leg
   "song-watch-me": { from: 32, beats: 80, teach: ["wm-whip", "wm-stanky"] },
   "song-ketchup": { from: 40, beats: 36, teach: ["ketchup-hands", "ketchup-head"] },

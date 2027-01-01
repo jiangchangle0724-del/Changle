@@ -145,9 +145,9 @@ const QCYG: Step[] = [
 const ZX_VERSE: Step[] = [["zx-raise", 16], ["zx-push-walk", 16], ["zx-oath", 16], ["zx-travel-clap", 16], ["zx-swing", 8]];
 const ZX_CHORUS: Step[] = [["zx-flower", 8], ["zx-reach-pull", 8], ["zx-wave-high", 16], ["zx-flower", 8], ["zx-reach-pull", 8], ["zx-wave-high", 16]];
 
-const YMCA_VERSE: Step[] = [["ymca-groove", 8], ["ymca-pump", 8], ["ymca-groove", 8], ["ymca-pump", 8], ["ymca-groove", 8], ["ymca-pump", 8], ["ymca-groove", 8], ["ymca-pump", 8]];
-/** the chorus: "Y-M-C-A" twice, "they have everything…", "Y-M-C-A" twice, "you can get yourself clean…" */
-const YMCA_CHORUS: Step[] = [["ymca-letters", 16], ["ymca-groove", 16], ["ymca-letters", 16], ["ymca-groove", 16]];
+/** Y.M.C.A.: each verse's four lines, a couplet each, and the drums before the letters; the chorus, "Y-M-C-A" twice and two lines, twice over */
+const YMCA_VERSE = (...eights: [string, string, string, string, string, string, string, string]): Step[] => [...eights.map((m): Step => [`ymca-${m}`, 8]), ["ymca-ready", 8]];
+const YMCA_CHORUS: Step[] = [["ymca-letters", 16], ["ymca-side", 8], ["ymca-back", 8], ["ymca-letters", 16], ["ymca-kick", 8], ["ymca-pump", 8]];
 
 /** Watch Me's chorus: "now watch me whip, now watch me nae nae", "whip, whip, nae nae", twice */
 const WM_CHORUS: Step[] = [["wm-whip", 8], ["wm-whip2", 8], ["wm-whip", 8], ["wm-whip2", 8]];
@@ -397,7 +397,22 @@ export const SONGS: readonly Song[] = [
     bpm: 127.44,
     firstBeatMs: 3878,
     beats: 488,
-    dance: [["ymca-groove", 16], ...YMCA_VERSE, ["ymca-groove", 8], ...YMCA_CHORUS, ...YMCA_VERSE, ["ymca-groove", 8], ...YMCA_CHORUS, ...YMCA_VERSE, ["ymca-groove", 8], ["ymca-letters", 16], ["ymca-groove", 16], ["ymca-letters", 16], ["ymca-groove", 16], ["ymca-letters", 16], ["ymca-groove", 16], ["ymca-letters", 32]],
+    // (the dance: the Village People's round the letters, half a beat at a time; coach/dances/ymca.ts)
+    teach: ["ymca-letters", "ymca-man", "ymca-ready", "ymca-kick", "ymca-side", "ymca-back"],
+    dance: [
+      // the horns
+      ["ymca-strut", 16],
+      ...YMCA_VERSE("man", "strut", "kick", "reach", "man", "hero", "lean", "reach"),
+      ...YMCA_CHORUS,
+      ...YMCA_VERSE("man", "strut", "hero", "reach", "man", "kick", "hero", "lean"),
+      ...YMCA_CHORUS,
+      ...YMCA_VERSE("man", "hero", "lean", "reach", "strut", "strut", "kick", "man"),
+      // and round and round to the end
+      ["ymca-letters", 16], ["ymca-side", 8], ["ymca-kick", 8],
+      ["ymca-letters", 16], ["ymca-side", 8], ["ymca-back", 8],
+      ["ymca-letters", 16], ["ymca-hero", 8], ["ymca-pump", 8],
+      ["ymca-letters", 16], ["ymca-ready", 8], ["ymca-letters", 8],
+    ],
     difficulty: "easy",
   },
   {

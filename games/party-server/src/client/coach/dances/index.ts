@@ -10,5 +10,6 @@ import { GOKURAKU_ANIMS } from "./gokuraku";
 import { LEVITATING_ANIMS } from "./levitating";
 import { UPTOWN_ANIMS } from "./uptown";
 import { WAKA_ANIMS } from "./waka";
+import { YMCA_ANIMS } from "./ymca";
 
-export const DANCE_ANIMS: Readonly<Record<string, MoveAnim>> = { ...GANGNAM_ANIMS, ...APT_ANIMS, ...GEE_ANIMS, ...AINI_ANIMS, ...UPTOWN_ANIMS, ...DYNAMITE_ANIMS, ...GOKURAKU_ANIMS, ...GENTLEMAN_ANIMS, ...WAKA_ANIMS, ...LEVITATING_ANIMS };
+export const DANCE_ANIMS: Readonly<Record<string, MoveAnim>> = { ...GANGNAM_ANIMS, ...APT_ANIMS, ...GEE_ANIMS, ...AINI_ANIMS, ...UPTOWN_ANIMS, ...DYNAMITE_ANIMS, ...GOKURAKU_ANIMS, ...GENTLEMAN_ANIMS, ...WAKA_ANIMS, ...LEVITATING_ANIMS, ...YMCA_ANIMS };

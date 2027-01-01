@@ -455,7 +455,12 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "gm-shoo": [1.323, 6.654],
    "gm-ball": [1.841, 6.857],
    "gm-lift": [1.461, 6.587],
-   "gm-hug": [1.526, 6.534]
+   "gm-hug": [1.526, 6.534],
+   "ymca-man": [1.474, 6.455],
+   "ymca-ready": [1.558, 6.214],
+   "ymca-kick": [1.778, 6.515],
+   "ymca-side": [1.969, 6.484],
+   "ymca-back": [1.488, 6.549]
   }
  },
  "en-f": {
@@ -913,7 +918,12 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "gm-shoo": [0.564, 6.619],
    "gm-ball": [1.193, 5.828],
    "gm-lift": [0.864, 6.515],
-   "gm-hug": [0.974, 6.608]
+   "gm-hug": [0.974, 6.608],
+   "ymca-man": [0.791, 6.216],
+   "ymca-ready": [1.137, 6.175],
+   "ymca-kick": [1.268, 6.528],
+   "ymca-side": [1.206, 6.513],
+   "ymca-back": [0.908, 6.507]
   }
  }
 };
