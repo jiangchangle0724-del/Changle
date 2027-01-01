@@ -37,7 +37,7 @@ export default async (h) => {
       sized(name);
       await h.open("/demo", { lang: "zh", store: { "moneylens.lang": "zh" } });
       await h.seen(".months-row button", 60000);
-      if (!MAC) await h.js(`(document.documentElement.style.fontSize = "${tag}%", 1)`);
+      if (!MAC) await h.js(`(document.documentElement.style.fontSize = "${tag}%", document.documentElement.toggleAttribute("data-large", true), 1)`);
       await h.wait(5000);
       await h.calm(20000);
       const root = await h.js(`parseFloat(getComputedStyle(document.documentElement).fontSize) / 16`);

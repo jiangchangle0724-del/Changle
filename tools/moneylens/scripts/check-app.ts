@@ -5214,6 +5214,51 @@ try {
     await purse.close();
   }
 
+  // A tap that a phone's browser keeps to itself (the pointer comes, and no click: ui/press.ts) is given to what it was on, once;
+  // and letters made larger keep the home's hello on its own lines, and a transaction's whole name.
+  const hand = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "zh-CN" });
+  try {
+    const on = await hand.newPage(), errors: string[] = [];
+    on.on("pageerror", (e) => errors.push(String(e)));
+    await on.goto(ORIGIN + "/demo");
+    await homeTitle(on).waitFor();
+    const clicks = await on.evaluate(async () => {
+      const b = document.createElement("button"), how = { bubbles: true, isPrimary: true, pointerType: "touch", pointerId: 7 };
+      let n = 0;
+      b.type = "button";
+      b.addEventListener("click", () => { n++; });
+      document.body.append(b);
+      const out: number[] = [];
+      for (const [pressed, let_go] of [[false, "pointerup"], [true, "pointerup"], [false, "pointercancel"]] as const) {
+        b.dispatchEvent(new PointerEvent("pointerdown", how));
+        b.dispatchEvent(new PointerEvent(let_go, how));
+        for (const what of ["mousemove", "mousemove", ...(pressed ? ["mousedown", "mouseup"] : [])]) b.dispatchEvent(new MouseEvent(what, { bubbles: true }));
+        if (pressed) b.click();
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        out.push(n);
+        n = 0;
+      }
+      b.remove();
+      return out;
+    });
+    assert.deepEqual(clicks, [1, 1, 0], "a tap kept by the browser is given once, one that clicked is left alone, and a scroll is no tap");
+    // (as an iPhone's Text Size sets them: ui/letters.ts)
+    await on.evaluate(() => { document.documentElement.style.fontSize = "165%"; document.documentElement.toggleAttribute("data-large", true); });
+    const rows = (css: string): Promise<number> => on.locator(css).first().evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); return new Set([...r.getClientRects()].map((box) => Math.round(box.top / 8))).size; });
+    assert.equal(await rows(".home-hello .hint"), 1, "the day is broken over several lines");
+    assert.equal(await rows(".home-hello h1"), 1, "the hello is broken over several lines");
+    assert.ok(await on.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "the home is wider than the phone");
+    await screen(on, "large-home");
+    await on.locator(".nav-ledger").click();
+    await on.locator(".line-track .line-head").first().waitFor();
+    assert.ok(await on.locator(".line-head .list-main > span").evaluateAll((names) => names.every((el) => el.scrollHeight <= el.clientHeight + 2 && el.scrollWidth <= el.clientWidth + 2)), "a name is cut, with large letters");
+    await screen(on, "large-ledger");
+    assert.deepEqual(errors, []);
+    console.log("a tap the browser keeps to itself is given to what it was on, once; with letters two thirds larger nothing on the home or a transaction is cut");
+  } finally {
+    await hand.close();
+  }
+
   // A phone some years old (iOS 15.4 to 16.1): styles that mix no colours, patterns that cannot look behind them, none of
   // the methods that came later. It opens all the same, in its own colours, and reads a file and a PDF. One older still, which
   // cannot start the app at all, is not left with an empty page.
