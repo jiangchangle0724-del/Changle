@@ -57,7 +57,7 @@
 .say-right .enter-row { margin-inline: calc(var(--space-4) * -1); padding-inline: var(--space-4); }
 .say-right > .link-btn { justify-self: start; }
 /* (what it comes to stands over the button, and on nothing of the lines that pass under it) */
-.say-save { background: var(--color-bg); }
+.enter-save.say-save { background: var(--color-bg); }
 .say-save::before { content: ""; position: absolute; inset-inline: 0; bottom: 100%; height: var(--space-3); background: linear-gradient(to top, var(--color-bg), transparent); pointer-events: none; }
 .say-sum { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-3); padding-bottom: var(--space-2); color: var(--color-text-2); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
 .say-sum > :last-child { margin-inline-start: auto; font-weight: 700; }

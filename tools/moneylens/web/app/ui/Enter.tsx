@@ -55,8 +55,8 @@ function Sheet({ store, initial, told: first, back, keeping, saved }: { store: S
   const start = useMemo(() => {
     const all = accounts(store), cash = all.find((a) => a.id === initial && a.wallet === "cash");
     const book = bookOf(store), before = enteredBefore(store, 4);
-    // (from an account's own transactions, that account; anywhere else cash, in the currency it was in last)
-    const last = before.find((b) => "cash" in b.by)?.by, by: PaidWith = cash ? { cash: cash.currency } : initial ? { account: initial } : last ?? { cash: main };
+    // (from an account's own transactions, that account; anywhere else cash, in the currency it was in these last days: who was away is back)
+    const by: PaidWith = cash ? { cash: cash.currency } : initial ? { account: initial } : { cash: cashThen(store, today, main) };
     return {
       by, before, held: all.filter((a) => !a.closed).map((a, i) => ({ a, card: accountColour(i) })).filter(({ a }) => a.wallet !== "cash"),
       usual: usualOf(txns(store).map((txn) => ({ txn, classified: classify(txn, book) })), book.categories),

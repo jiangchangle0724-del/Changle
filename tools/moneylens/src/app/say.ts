@@ -352,7 +352,7 @@ export function linesSaid(input: string, today: Day, names: readonly { id: strin
     const what = capital(joined(words.join(" ").replace(/ ?、 ?/g, "、")).slice(0, 200).trim());
     // (someone who says what one thing was in, abroad, says it once)
     if (amount?.money && amount.money !== "$") money = amount.money;
-    const its = amount ? amount.money ?? money : undefined;
+    const its = amount?.money ?? money;
     return {
       what, out: !(amount?.back || ((CAME.test(raw) || CAME_EN.test(raw)) && !WENT.test(what))), ...(amount ? { amount: amount.amount } : {}), ...(its === "$" ? { dollars: true as const } : its ? { currency: its } : {}), ...(day ? { day } : {}),
       ...(how?.how ? { how: how.how } : {}), ...(how?.last4 ? { last4: how.last4 } : {}), ...(how?.account ? { account: how.account } : {}),
