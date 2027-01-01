@@ -3,6 +3,7 @@
 // this device (pictures.ts), and kept nowhere: only what the person saves is.
 import { useEffect, useState } from "preact/hooks";
 import type { Txn } from "../../../src/core/model";
+import { endReader } from "../../../src/web/readerload";
 import { t } from "../i18n";
 import { amountText, Note, todayHere } from "./common";
 import { merchantText } from "./MerchantName";
@@ -26,7 +27,7 @@ function Reading({ file, usual, done, stop }: { file: File; usual: string; done:
     let here = true;
     const reading = readReceipt(file, usual, () => here, setNow);
     void reading.done.then((read) => { if (here && read) done(read); });
-    return () => { here = false; reading.stop(); };
+    return () => { here = false; reading.stop(); endReader(); };
   }, [file]);
   return <ShotsReading now={now} stop={stop} />;
 }
