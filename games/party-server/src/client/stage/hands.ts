@@ -178,6 +178,11 @@ const HANDS: Record<string, Pair | [count: number, Pair][]> = {
   "hn-lift": [[1, "flat"], [5.3, "open"], [6.6, "easy"], [7.3, "open"]],
   "hn-open": "flat",
   "hn-sky": "open",
+  // 恭喜发财
+  "gx-sweep": "open",
+  "gx-wish": ["fist", "open"],
+  "gx-roll": "fist",
+  "gx-along": "flat",
   // 拜新年
   "bx-wrists": "easy",
   "bx-knees": "open",
@@ -510,7 +515,8 @@ const HANDS: Record<string, Pair | [count: number, Pair][]> = {
   "ny-gongxi": ["fist", "open"],
   "ny-thumbs": "thumb",
   "ny-swagger": "fist",
-  "ny-shout": [[1, "open"], [5, "fist"]],
+  "ny-shout": [[1, "open"], [3, "fist"], [5, "open"], [7, "fist"]],
+  "ny-mahjong": [[1, "flat"], [5, "open"]],
   "ny-drum": "fist",
   "ny-lantern": "fist",
   "ny-knock": "fist",

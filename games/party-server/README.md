@@ -350,9 +350,10 @@ instead, `site/src/party/dj/`.)
   videos do, from the first beat to the last, since 12-31 (`coach/dances/`, a file a song). Five New Year songs
   (12-12: 恭喜发财, 好运来, 拜新年, 欢乐中国年, Celebration; `Song.festive`) have dances made from
   their words, 17 moves of their own that can all be danced sitting down (拱手拜年, 招财进宝, 搓麻将,
-  千纸鹤, 敲敲门, 吃饺子, 举杯, 放烟花…; key frames in `src/client/coach/newyearmoves.ts`), sharing a
-  few with the other songs (a shared move looks like the first song that dances it). Since 12-31 two of them have a
-  whole dance as well (`coach/dances/`): 欢乐中国年 the square's own, Celebration its band, an instrument a move. From December
+  敲敲门, 吃饺子, 举杯, 放烟花…; `coach/dances/newyear.ts`, full size since 2027-01-01, and `newyearmoves.ts`), sharing a
+  few with the other songs (a shared move looks like the first song that dances it). Since then they have whole
+  dances as well (`coach/dances/`): 好运来 and 欢乐中国年 the squares' own, count for count, 拜新年 the squares' chorus
+  and band, 恭喜发财 steps between the singer's own gestures, Celebration its band, an instrument a move. From December
   to February the phones list them first, as 新年舞. 好运来 puts in a two-beat bar twice a verse, so
   its parts keep to its lines (`calls`); 恭喜发财 stops for half a phrase after its choruses. Celebration
   was played by hand and slows by a whole beat over its second half: its `Song.drift` says how late

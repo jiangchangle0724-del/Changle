@@ -503,7 +503,9 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "cs-everybody": [1.507, 7.048],
    "cs-diagonal": [1.598, 7.598],
    "wm-yule": [1.983, 5.593],
-   "wm-duff": [1.906, 5.614]
+   "wm-duff": [1.906, 5.614],
+   "gx-sweep": [2.379, 6.188],
+   "gx-along": [2.101, 6.221]
   }
  },
  "en-f": {
@@ -1009,7 +1011,9 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "cs-everybody": [0.825, 5.438],
    "cs-diagonal": [0.98, 7.119],
    "wm-yule": [1.345, 5.359],
-   "wm-duff": [0.66, 5.74]
+   "wm-duff": [0.66, 5.74],
+   "gx-sweep": [1.257, 6.055],
+   "gx-along": [1.513, 6.019]
   }
  }
 };

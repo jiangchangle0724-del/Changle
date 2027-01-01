@@ -156,6 +156,8 @@ const SPOKEN: Record<string, { zh?: [name?: string, how?: string]; en?: [name?: 
   "hn-lift": { zh: [undefined, "走四步，往右捧、往左捧，抬右腿、抬左腿，双手打开"], en: [undefined, "Four steps, lift to the right, lift to the left, then right knee, left knee, hands bursting open"] },
   "hn-open": { zh: [undefined, "往右一步拍手，转过去，双手打开成斜线，换左边"], en: [undefined, "Step right and clap, turn and open your arms in one long line, then to the left"] },
   "hn-sky": { zh: [undefined, "双手从左边甩过头顶，往天上打开，四次，最后勾脚"], en: [undefined, "Both arms over to the left, then open to the sky, four times, with a foot flicked up at the end"] },
+  "gx-sweep": { zh: [undefined, "双手交叉，举过头，往右撒开，停，再往左撒开"], en: [undefined, "Cross your hands, up over your head, sweep them out to the right, hold, and again to the left"] },
+  "gx-along": { zh: [undefined, "左手举高，右手叉腰，往右走，开、并、开、点，换手走回来"], en: [undefined, "Left arm high, right hand on your hip, side, together, side, tap, then swap arms and come back"] },
   "bx-greet": { zh: [undefined, "右脚跟往右点，抱拳往右拜，收回来，左边再拜，来两遍"], en: [undefined, "Right heel out, fist in palm, bow to the right, and in, then bow to the left, and again"] },
   "bx-cross": { zh: ["交叉，举高", "往前走，双手交叉，绕下来，往上打开，放下，往后退再来一遍"], en: [undefined, "Walking forward, cross your arms, take them round, up into a V, and down, then the same going back"] },
   "bx-wrists": { zh: [undefined, "右脚往前交叉，左脚往前交叉，右脚退，左脚退，一拍提一下手腕"], en: [undefined, "Right foot across, left foot across, back, back, and lift your wrists once a beat"] },

@@ -22,8 +22,8 @@ export const hand = (side: 1 | -1, h: V3, pa: V3, el: V3, fi: V3 = [0, 0, 0]): P
 };
 /** the right fist against the left palm at x, y, z (抱拳), the palm's fingers up and leaning over it */
 export const fistInPalm = (x: number, y: number, z: number): Part => ({
-  ...hand(1, [x + 0.046, y, z], [0, -0.75, -0.6], [0.95, -0.3, -0.2], [-0.95, 0.1, 0.3]),
-  ...hand(-1, [0.036 - x, y + 0.01, z + 0.01], [-1, 0, -0.15], [0.75, -0.65, -0.2], [-0.45, 0.8, 0.35]),
+  ...hand(1, [x + 0.05, y, z], [0, -0.75, -0.6], [0.95, -0.3, -0.2], [-0.95, 0.1, 0.3]),
+  ...hand(-1, [0.04 - x, y + 0.01, z - 0.03], [-1, 0, -0.15], [0.75, -0.65, -0.2], [-0.45, 0.8, 0.35]),
 });
 /** the feet so far apart (each that far from the middle) */
 export const feet = (w: number): Part => ({ fR: { x: w }, fL: { x: -w } });

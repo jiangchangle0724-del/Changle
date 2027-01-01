@@ -71,12 +71,12 @@ function thrown(id: string, a: number, z: number, in_: readonly Worn[], stop = I
   return { most, at, hand, sum, other };
 }
 
-/** are the hands together (a clap, a fist in a palm: palms to each other, not wrists that cross) somewhere in the middle of from…to? Then they stay together. */
+/** are the hands together (a clap, a fist in a palm: each on its own side, not wrists that cross) somewhere in the middle of from…to? Then they stay together. */
 function heldIn(id: string) {
   const close = Array.from({ length: 64 }, (_, i) => {
     const o = poseOf({ kind: "move", id }, i / 8, 0);
     const facing = (o.pR[0] * o.pL[0] + o.pR[1] * o.pL[1] + o.pR[2] * o.pL[2]) / (Math.hypot(...o.pR) * Math.hypot(...o.pL) || 1);
-    return facing < -0.4 && Math.hypot(o.hR[0] - o.hL[0], o.hR[1] - o.hL[1], o.hR[2] - o.hL[2]) < 0.1;
+    return (facing < -0.4 || o.hR[0] - o.hL[0] > 0.03) && Math.hypot(o.hR[0] - o.hL[0], o.hR[1] - o.hL[1], o.hR[2] - o.hL[2]) < 0.1;
   });
   return (from: number, to: number) => {
     for (let p = Math.ceil(from * 8) / 8; p <= to; p += 1 / 8) if (Math.sin((Math.PI * (p - from)) / (to - from)) ** 2 > 0.12 && close[((Math.round(p * 8) % 64) + 64) % 64]) return true;
