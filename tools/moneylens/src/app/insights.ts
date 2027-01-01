@@ -21,15 +21,21 @@ import { stillOut, type Waiting } from "./paidback";
 import { allKnown, FRESH_DAYS, reachOf, wholeBy } from "./reach";
 import { comingRound, costOf, LOOKBACK_MONTHS, SELDOM_MONTHS, yearOf, type Known } from "./series";
 import { counted, nearTwice, twice, type LinePick } from "./transactions";
+import { dayOf, tripsOf, type Trip } from "./trips";
 
 const CHANGE_PERCENT = 30, CHANGE_DOLLARS = 50;
 const PRICE_PERCENT = 5, MISSED_DAYS = 10, BILL_DAYS = 7, FORECAST_DAY = 7;
 const PEAK_MONTHS = 6, PEAK_MULTIPLE = 2, RECAP_WEEKS = 8;
+/** A trip is told of for so many days after it: its last statement comes in weeks later. */
+const TRIP_DAYS = 50;
+/** More than usual was spent because of a trip, where so much of the difference (per cent) was spent on it. */
+const AWAY_PERCENT = 40;
 
 type Finding =
   | { kind: "over"; by: number }
   | { kind: "under"; by: number }
-  | { kind: "rise"; category: string; now: number; usual: number }
+  /** `away`: how much of it was spent on a trip, where that is why. */
+  | { kind: "rise"; category: string; now: number; usual: number; away?: { trip: Trip; amount: number } }
   | { kind: "fall"; category: string; now: number; usual: number }
   | { kind: "kept"; share: number; months: number }
   | { kind: "recurring"; yearly: number; count: number }
@@ -45,7 +51,9 @@ type Finding =
   /** What is still to come back of payments (ACC-11); of a single one, whose it was and when. */
   | { kind: "waiting"; amount: number; n: number; merchant: string; day: Day }
   /** Charged after the day the person said it was cancelled (ACC-12). */
-  | { kind: "again"; merchant: string; amount: number; day: Day };
+  | { kind: "again"; merchant: string; amount: number; day: Day }
+  /** One that ended not long ago, and what it took (ACC-13). */
+  | { kind: "trip"; trip: Trip; amount: number };
 
 const priority = { warn: 0, notice: 1, info: 2 };
 type Severity = keyof typeof priority;
@@ -66,11 +74,21 @@ function largest(t: Totals, kindOf: KindOf, income = false): string | null {
   return best;
 }
 
+/** The trip most of this category was spent on this month, and how much. */
+function awayIn(trips: readonly Trip[], category: string, currency: string, month: string): { trip: Trip; amount: number } | undefined {
+  let most: { trip: Trip; amount: number } | undefined;
+  for (const trip of trips) {
+    const amount = total(trip.lines.filter((l) => monthOf(dayOf(l)) === month && l.classified.category === category && !l.txn.splits?.length).map(counted).filter((c) => c.currency === currency).map((c) => -c.amount));
+    if (amount > (most?.amount ?? 0)) most = { trip, amount };
+  }
+  return most;
+}
+
 /** Compare like calendar days, clipping at the end of a shorter month. Use the unrounded sum
  * for both thresholds. When there is no spending yet, open a month that explains the fall.
  * `fresh`: every account is known to today. With a statement still to come, more than usual
  * is more all the same; less is not said. */
-function changes(entries: Entry[], kindOf: KindOf, currency: string, today: Day, now: Totals, fresh: boolean, put: Put): void {
+function changes(entries: Entry[], kindOf: KindOf, currency: string, today: Day, now: Totals, fresh: boolean, trips: readonly Trip[], put: Put): void {
   const month = monthOf(today), first = month + "-01";
   // A missing statement is not a month of zero spending. Require evidence of
   // activity in each month, but a particular category may genuinely be absent.
@@ -91,7 +109,8 @@ function changes(entries: Entry[], kindOf: KindOf, currency: string, today: Day,
     if (sum <= 0 || amount < 0 || (delta < 0 && !fresh) || Math.abs(delta) * 100 < CHANGE_PERCENT * sum ||
         Math.abs(delta) < USUAL_MONTHS * CHANGE_DOLLARS * 10 ** exponentOf(currency)) continue;
     const reference = prior.reduce((a, b) => (a.sums[category] ?? 0) >= (b.sums[category] ?? 0) ? a : b);
-    put({ kind: delta > 0 ? "rise" : "fall", category, now: amount, usual: usualAmount(sum) },
+    const more = delta > 0 ? awayIn(trips, category, currency, month) : undefined, away = more && more.amount * USUAL_MONTHS * 100 >= delta * AWAY_PERCENT ? { away: more } : {};
+    put(delta > 0 ? { kind: "rise", category, now: amount, usual: usualAmount(sum), ...away } : { kind: "fall", category, now: amount, usual: usualAmount(sum) },
       "notice", Math.abs(delta) / USUAL_MONTHS, { currency, category, month: category in now.byCategory ? month : reference.month }, category);
   }
   if (history.income > 0 && history.net >= 0) {
@@ -293,11 +312,19 @@ function waitsOf(store: Store, month: string): Insight[] {
   });
 }
 
+/** The latest trip, for some weeks after it. */
+function tripOf(trips: readonly Trip[], today: Day): Insight[] {
+  const trip = trips.find((t) => t.to <= today);
+  if (!trip || daysBetween(trip.to, today) > TRIP_DAYS) return [];
+  const { currency, spent: amount } = trip.sums[0]!, month = monthOf(trip.to);
+  return [{ kind: "trip", trip, amount, id: JSON.stringify(["trip", currency, trip.id, month]), month: monthOf(today), currency, severity: "notice", rank: amount / 10 ** exponentOf(currency), pick: { currency, month, category: trip.sums[0]!.shares[0]?.category ?? null } }];
+}
+
 function findAll(store: Store, today: Day): Insight[] {
   const month = monthOf(today), first = month + "-01";
   const { groups, kindOf } = ledgers(store, today);
   const eligible = [...groups].filter(([, g]) => g.current.size >= MIN_LINES);
-  const own = rawOf(store), said = [...againOf(store, today), ...waitsOf(own, month)];
+  const own = rawOf(store), trips = tripsOf(own), said = [...againOf(store, today), ...waitsOf(own, month), ...tripOf(trips, today)];
   if (!eligible.length) return said;
   const exact = twice(own), near = nearTwice(own);
   const day = daysBetween(first, today) + 1, daysLeft = daysBetween(today, addMonths(first, 1)) - 1;
@@ -317,7 +344,7 @@ function findAll(store: Store, today: Day): Insight[] {
     // statements come in late, each on a day of its own: a month is only set against others when it is known as they
     // are, last month to its end, and this one to today for what is less than usual, or is carried on to its end
     const known = allKnown(reach, today, currency), fresh = daysBetween(known, today) <= FRESH_DAYS;
-    if (wholeBy(monthOf(addDays(first, -1)), known)) changes(entries, kindOf, currency, today, now, fresh, put);
+    if (wholeBy(monthOf(addDays(first, -1)), known)) changes(entries, kindOf, currency, today, now, fresh, trips, put);
     unusual(peaks, month, put);
     if (fresh) recap(entries, kindOf, currency, today, put);
 
@@ -355,7 +382,7 @@ function findAll(store: Store, today: Day): Insight[] {
 
 // The vault keeps only a choice, never the finding's figures or text. Different devices
 // may make the same choice offline: read the union and undo every copy of that mute.
-const kinds = ["over", "under", "rise", "fall", "kept", "recurring", "price", "new", "stopped", "bill", "forecast", "unusual", "copies", "weekly", "waiting", "again"] as const;
+const kinds = ["over", "under", "rise", "fall", "kept", "recurring", "price", "new", "stopped", "bill", "forecast", "unusual", "copies", "weekly", "waiting", "again", "trip"] as const;
 export function visibleInsights(store: Store, items: Insight[]) {
   const notices = store.list("notice");
   const hidden = new Set(notices.map((n) => n.dismissed));

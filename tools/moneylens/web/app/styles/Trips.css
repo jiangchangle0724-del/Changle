@@ -7,15 +7,8 @@
 .trip-told > .wallet-amount { margin-top: var(--space-3); }
 .trip-front .months-row button > span { overflow: hidden; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; }
 
-/* (the map runs to the card's edges, and its land fades out before them: map.ts, `SIZES`) */
+/* (the map runs to the card's edges: TripMap.css has the rest of it) */
 .trip-map { display: block; width: calc(100% + var(--space-4) * 2); height: calc(var(--space-12) * 3.9); margin: var(--space-1) calc(var(--space-4) * -1) var(--space-2); cursor: pointer; }
-.trip-land { fill: none; stroke: color-mix(in oklab, var(--cobalt) 34%, var(--color-paper)); stroke-linecap: round; }
-.trip-way { fill: none; stroke: var(--cobalt); stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 1; animation: trip-way calc(var(--dur-emphasis) * 2.4) var(--ease-out) backwards; }
-.trip-spot { fill: color-mix(in oklab, var(--cobalt) 52%, var(--color-paper)); stroke: var(--color-paper); stroke-width: 1.5; }
-.trip-spot.is-at { fill: var(--cobalt); stroke-width: 2; }
-.trip-home circle { fill: var(--color-text); }
-.trip-home path { fill: none; stroke: var(--color-paper); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-@keyframes trip-way { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 
 .trip-part { display: grid; gap: var(--space-2); }
 .trip-part > .hint { margin-top: 0; }
@@ -53,4 +46,4 @@
   .trip-front > .bloom { margin-top: 0; }
   .trip-map { width: calc(100% + var(--space-4)); height: calc(var(--space-12) * 5); margin-inline-end: 0; }
 }
-@media (prefers-reduced-motion: reduce) { .trip-way { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .trip-day-row > svg:last-child { transition: none; } }

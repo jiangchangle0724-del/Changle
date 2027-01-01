@@ -19,7 +19,7 @@
 //   manifest.webmanifest        the installed app's name, start page and icons
 //   version.txt                 the same build id the app carries, served at /version
 //   assets/*.png                the Home Screen icons, all drawn from icon.svg
-//   licences.txt                the licences of the fonts, of Preact and of PDF.js, and where the lists of shops are from
+//   licences.txt                the licences of the fonts, of Preact and of PDF.js, and where the lists of shops and the map are from
 // A file under assets/ never changes under one name (its name carries a hash of what is in it, and
 // the fonts and the icon do not change), so browsers keep them for a year; the page itself is
 // never kept. Nothing is loaded from anywhere else, and no script is written into the page: the
@@ -67,6 +67,7 @@ for (const [name, file] of [["PDFium's JBIG2 and fax decoder, as PDF.js carries 
 licences.push(readFile("web/app/licences/onnxruntime.txt", "utf8").then((text) => `ONNX Runtime Web (onnxruntime-web), MIT License\n\n${text}`));
 licences.push(readFile("node_modules/pdfjs-dist/LICENSE", "utf8").then((text) => `PP-OCRv4 mobile (PaddleOCR), Copyright (c) 2016 PaddlePaddle Authors, Apache License 2.0. Changed: put in ONNX's form, made simpler, their weights kept in 16 bits.\n\n${text}`));
 licences.push(readFile("web/app/licences/places.txt", "utf8").then((text) => `Lists of businesses that cities in Canada publish\n\n${text}`));
+licences.push(readFile("web/app/licences/earth.txt", "utf8").then((text) => `The map: Natural Earth's coasts, and GeoNames' positions of towns\n\n${text}`));
 await writeFile(`${out}/licences.txt`, `心里有数 · MoneyLens: third-party fonts, code and lists, and their licences.\n\n${(await Promise.all(licences)).join("\n\n")}`);
 
 const first = async () => (await Promise.all(["web/app/fonts/fonts.css", "web/app/tokens.css", "web/app/styles.css"].map((file) => readFile(file, "utf8")))).join("\n");

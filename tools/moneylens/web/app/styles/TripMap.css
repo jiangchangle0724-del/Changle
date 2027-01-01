@@ -1,0 +1,15 @@
+/* ---------- the map under somebody's trips (TripMap.tsx): on their screen, and in the year's story. Its land fades out towards the edges: map.ts, `SIZES` ---------- */
+.trip-ground { animation: trip-ground var(--dur-emphasis) linear; }
+.trip-land { fill: none; stroke: color-mix(in oklab, var(--cobalt) 34%, var(--color-paper)); stroke-linecap: round; }
+.trip-way { fill: none; stroke: var(--cobalt); stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 1; animation: trip-way calc(var(--dur-emphasis) * 2.4) var(--ease-out) backwards; }
+.trip-spot { fill: color-mix(in oklab, var(--cobalt) 52%, var(--color-paper)); stroke: var(--color-paper); stroke-width: 1.5; }
+.trip-spot.is-at { fill: var(--cobalt); stroke-width: 2; }
+.trip-bloom { animation: trip-bloom var(--dur-emphasis) var(--ease-pop) var(--dur-emphasis) backwards; }
+.trip-bloom path { fill: var(--petal, var(--fog)); stroke: var(--color-paper); stroke-width: 0.8; stroke-linejoin: round; }
+.trip-bloom circle { fill: var(--gel-amber); stroke: var(--color-paper); stroke-width: 0.8; }
+.trip-home circle { fill: var(--color-text); }
+.trip-home path { fill: none; stroke: var(--color-paper); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+@keyframes trip-way { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes trip-ground { from { opacity: 0; } }
+@keyframes trip-bloom { from { transform: scale(0); } }
+@media (prefers-reduced-motion: reduce) { .trip-ground, .trip-way, .trip-bloom { animation: none; } }

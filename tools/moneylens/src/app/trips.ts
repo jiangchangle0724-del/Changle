@@ -32,8 +32,8 @@ export type Trip = {
   places: Area[];
   /** And on each of its days; where they set out from. */
   stops: Area[][]; home?: Area;
-  /** The country, for one away from Canada and the United States. */
-  land?: { zh: string; en: string };
+  /** The countries, for one away from Canada and the United States, in the order of `places`. */
+  lands?: { zh: string; en: string }[];
   /** Newest first, as elsewhere. */
   lines: Shown[];
   sums: TripSum[];
@@ -62,6 +62,10 @@ const THERE = new Set(["dining", "groceries", "transport", "entertainment", "hea
 /** Home, and a place near enough to it that an afternoon there is no trip. */
 const NEAR: Record<string, readonly string[]> = { "Metro Vancouver": ["Abbotsford"], Abbotsford: ["Metro Vancouver"], "Greater Toronto": ["Hamilton", "Barrie", "Waterloo"], Hamilton: ["Greater Toronto", "Niagara"], Victoria: ["Sooke"], Nanaimo: ["Parksville", "Duncan"] };
 
+/** Parts of the world that one trip goes round in. What a web shop's line says of a far one is not mixed up with days by the sea nearer home. */
+const ZONES = new Map([["BC AB YT WA OR ID MT AK WY"], ["SK MB ND SD MN"], ["ON QC NY NJ PA MI OH VT NH MA CT RI DC MD DE VA WV"], ["NB NS PE NL ME"], ["CA NV AZ UT NM CO"], ["TX LA OK AR MS AL"], ["IL WI IA MO IN KS NE KY"], ["FL GA SC NC TN"], ["HI"]].flatMap(([zone]) => zone!.split(" ").map((part) => [part, zone!] as const)));
+const zoneOf = (a: Area): string => ZONES.get(a.in) ?? (a.in.length === 2 ? a.in : "abroad");
+
 /** Days on either side by which home is told: so somebody who moved had another home before. */
 const AROUND = 75;
 /** In the lines on so many days, at least, is a place home. */
@@ -75,17 +79,25 @@ const AHEAD = 300, AFTER = 7;
 
 type Seen = { row: Shown; day: Day; where: Where; key: string; category: string | null; who: string; strong: boolean; lodging: boolean };
 
-/** How much these lines say that somebody was there: a place to eat or to fill up, one; another shop, or one that nothing has filed, half; and a little more where a till says so, or the money is another country's. */
+/** How much these lines say that somebody was there: a place to eat or to fill up, one, and half for another day there; another shop, or one that nothing has filed, half; and a little more where a till says so, or the money is another country's. */
 function weight(run: readonly Seen[], months: ReadonlyMap<string, number>): number {
-  const shops = new Map<string, number>();
+  const shops = new Map<string, number>(), days = new Map<string, Set<Day>>();
   for (const s of run) {
-    // (the same company, in that same far town, in three months or more: it sells on the web)
+    // (one that was paid by itself in that far town in three months or more sells on the web)
     if ((months.get(`${s.key}|${s.who}`) ?? 0) > 2) continue;
     const sure = (s.strong || s.lodging ? 1 : 0.5) + (TILL.test(s.row.txn.description) || AIRPORT.test(fold(s.row.txn.description)) ? 0.5 : 0) + (s.row.txn.foreign && s.row.txn.foreign.currency !== "USD" ? 0.5 : 0);
     shops.set(s.who, Math.max(shops.get(s.who) ?? 0, sure));
+    if (s.strong) days.set(s.who, (days.get(s.who) ?? new Set()).add(s.day));
   }
   // (a room by itself is paid for from home)
-  return run.every((s) => s.lodging) ? 0 : [...shops.values()].reduce((n, w) => n + w, 0);
+  return run.every((s) => s.lodging) ? 0 : [...shops].reduce((n, [who, w]) => n + w + Math.min(1, ((days.get(who)?.size ?? 1) - 1) / 2), 0);
+}
+/** Without the towns that only a web shop's line or two speaks of, in a run of days that was spent in others. */
+function without(run: readonly Seen[], months: ReadonlyMap<string, number>): Seen[] {
+  const of = new Map<string, Seen[]>();
+  for (const s of run) of.set(s.key, [...(of.get(s.key) ?? []), s]);
+  const real = new Set([...of].filter(([key, some]) => !OFFICES.has(key) || weight(some, months) >= 1.5).map(([key]) => key));
+  return real.size && real.size < of.size ? run.filter((s) => real.has(s.key)) : [...run];
 }
 const keyOf = (w: Where): string => w.area.id;
 const inCanada = (a: Area): boolean => PROVINCES.has(a.in);
@@ -96,13 +108,14 @@ function find(store: Store): Trip[] {
   const index = queryIndex(store), wheres = new Map<string, Where | undefined>(), seen: Seen[] = [], all: { row: Shown; day: Day; where?: Where; online: boolean; text: string }[] = [];
   for (const row of index.rows) {
     const { txn, account, classified } = row;
-    if (account.closed || txn.pair !== undefined || txn.trip === "no") continue;
+    if (account.closed || txn.pair !== undefined) continue;
     const kind = classified.category === null ? undefined : index.kinds.get(classified.category);
     if (kind !== undefined && kind !== "expense") continue;
     const text = fold(txn.description), at = `${txn.description}|${txn.memo ?? ""}|${txn.foreign?.currency ?? ""}`;
     if (!wheres.has(at)) wheres.set(at, whereOf(txn));
     const where = wheres.get(at), day = txn.date ?? txn.posted, online = ONLINE.test(text) || SITE.test(txn.description);
-    all.push({ row, day, ...(where ? { where } : {}), online, text });
+    // (said to be of no trip: it is not counted, and says all the same that somebody was there)
+    if (txn.trip !== "no") all.push({ row, day, ...(where ? { where } : {}), online, text });
     if (!where || online || txn.amount >= 0) continue;
     const category = classified.category, lodging = LODGING.test(text), there = category === null || THERE.has(category);
     if (!there && !BESIDES.has(category!)) continue;
@@ -128,20 +141,34 @@ function find(store: Store): Trip[] {
 
   // ---- away: days near each other, somewhere else, with nothing bought at home between them
   const abroad = (s: Seen): boolean => LAND.has(s.where.area.in) || s.where.area.in === "EUR";
-  const away = seen.filter((s) => { const home = homeOn(s.day); return home === undefined ? !inCanada(s.where.area) : s.key !== home; }), runs: Seen[][] = [];
+  const away = seen.filter((s) => { const home = homeOn(s.day); return home === undefined ? !inCanada(s.where.area) : s.key !== home; }), runs: Seen[][] = [], open = new Map<string, Seen[]>();
+  /** Were days spent at home between these two? */
+  const back = (from: Day, to: Day): number => { const home = homeOn(to); return home !== undefined && daysBetween(from, to) > 1 ? daysIn(home, addDays(from, 1), addDays(to, -1)) : 0; };
+  const quiet = (a: Seen, b: Seen): number => (abroad(a) && abroad(b) ? QUIET_ABROAD : QUIET);
   for (const s of away) {
-    const run = runs.at(-1), last = run?.at(-1), gap = last ? daysBetween(last.day, s.day) : Infinity;
-    const home = homeOn(s.day), between = last && gap > 1 && home !== undefined ? daysIn(home, addDays(last.day, 1), addDays(s.day, -1)) : 0;
-    if (run && last && gap <= (abroad(s) && abroad(last) ? QUIET_ABROAD : QUIET) && (between === 0 || (s.key === last.key && between < 2))) run.push(s);
-    else runs.push([s]);
+    const zone = zoneOf(s.where.area), run = open.get(zone), last = run?.at(-1), between = last ? back(last.day, s.day) : 0;
+    if (run && last && daysBetween(last.day, s.day) <= quiet(last, s) && (between === 0 || (s.key === last.key && between < 2))) run.push(s);
+    else { const next = [s]; runs.push(next); open.set(zone, next); }
   }
   const months = new Map<string, number>(), met = new Set<string>();
-  for (const s of away) { const key = `${s.key}|${s.who}`, in1 = `${key}|${s.day.slice(0, 7)}`; if (!met.has(in1)) { met.add(in1); months.set(key, (months.get(key) ?? 0) + 1); } }
-  const real = runs.filter((run) => {
-    const home = homeOn(run[0]!.day), near = home === undefined ? undefined : NEAR[home], days = new Set(run.map((s) => s.day)).size;
+  for (const run of runs) for (const s of run) {
+    const key = `${s.key}|${s.who}`, in1 = `${key}|${s.day.slice(0, 7)}`;
+    if (!met.has(in1) && !run.some((o) => o.key === s.key && o.who !== s.who)) { met.add(in1); months.set(key, (months.get(key) ?? 0) + 1); }
+  }
+  const sound = runs.map((run) => without(run, months)).filter((run) => {
+    const first = run[0]!.day, last = run.at(-1)!.day, home = homeOn(first), near = home === undefined ? undefined : NEAR[home], days = daysBetween(first, last) + 1;
     if (weight(run, months) < (run.every((s) => OFFICES.has(s.key) || !s.where.named) ? 2.5 : 2)) return false;
+    // (somebody who goes on buying their lunch at home is at home)
+    if (home !== undefined && days > 2 && daysIn(home, addDays(first, 1), addDays(last, -1)) > (days - 2) / 2) return false;
     return !near || days > 1 || run.some((s) => !near.includes(s.key) || s.lodging);
-  });
+  }).sort((a, b) => (a[0]!.day < b[0]!.day ? -1 : a[0]!.day > b[0]!.day ? 1 : 0));
+  // (from one part of the world straight on to the next is one trip)
+  const real: Seen[][] = [];
+  for (const run of sound) {
+    const before = real.at(-1), last = before?.reduce((a, b) => (b.day > a.day ? b : a));
+    if (before && last && daysBetween(last.day, run[0]!.day) <= quiet(last, run[0]!) && back(last.day, run[0]!.day) === 0) { before.push(...run); before.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.row.txn.id < b.row.txn.id ? -1 : 1)); }
+    else real.push([...run]);
+  }
   const word = new Map(store.list("notice").flatMap(({ trip, not }) => (typeof trip === "string" && not === true ? [[trip, true] as const] : [])));
   const kept = real.filter((run) => !run.some((s) => word.has(s.row.txn.id))
     && real.filter((other) => other[0]!.key === run[0]!.key && Math.abs(daysBetween(other[0]!.day, run[0]!.day)) <= OFTEN_DAYS / 2).length < OFTEN);
@@ -154,19 +181,20 @@ function find(store: Store): Trip[] {
   const areas = new Map(seen.map((s) => [s.key, s.where.area]));
   // ---- what each took
   const regular = regularOf(all.map((a) => a.row)), trips = kept.map((run) => ({ run, ids: new Set(run.map((s) => s.row.txn.id)), from: run[0]!.day, to: run.at(-1)!.day, keys: new Set(run.map((s) => s.key)), far: farFrom(homeOn(run[0]!.day), run), lines: [] as Shown[], offered: [] as Shown[] }));
+  const onDay = new Map(trips.flatMap((t) => Array.from({ length: daysBetween(t.from, t.to) + 1 }, (_, i) => [addDays(t.from, i), t] as const)));
   for (const { row, day, where, online, text } of all) {
     const { txn, classified } = row, { category } = classified;
     const said = txn.trip === undefined ? undefined : trips.find((t) => t.ids.has(txn.trip!));
     if (said) { said.lines.push(row); continue; }
     // (offered for one, and it was not for that one: for the next, if there is one)
     const past = txn.trip?.startsWith(NOT) ? trips.find((t) => t.ids.has(txn.trip!.slice(NOT.length)))?.to ?? "" : "";
-    const here = trips.find((t) => day >= t.from && day <= t.to);
+    const here = onDay.get(day);
     if (here) {
       const home = homeOn(day), edge = day === here.from || day === here.to;
       const spending = category === null || THERE.has(category) || BESIDES.has(category);
       const at = where && !online ? keyOf(where) : undefined;
       // (what is paid at home on the way out or back is of the trip where it is the airport's or the ferry's)
-      const ours = at === undefined ? spending && !regular.has(txn.id) && !(online && category !== "transport" && category !== "dining" && category !== "travel") : at !== home || (edge && AIRPORT.test(text));
+      const ours = at === undefined ? spending && !regular.has(txn.id) && !(online && category !== "transport" && category !== "dining" && category !== "travel") : (spending && here.keys.has(at)) || (at === home && edge && AIRPORT.test(text));
       if (ours && (category !== null || at !== undefined || row.account.kind === "credit")) here.lines.push(row);
       continue;
     }
@@ -179,7 +207,11 @@ function find(store: Store): Trip[] {
     if (of && !past) of.lines.push(row);
     else { const for1 = (past ? undefined : after) ?? next; if (for1) for1.offered.push(row); }
   }
-  return trips.map(({ run, from, to, lines, offered }) => told(index.kinds, run, from, to, lines, offered, areas.get(homeOn(from) ?? ""))).filter((t) => t.sums.some((s) => s.spent > 0)).reverse();
+  return trips.map(({ run, from, to, lines, offered }) => {
+    // (its days are those of its lines, of what was said to be of it and what was not)
+    const days = lines.map(dayOf).filter((d) => d >= from && d <= to).sort(), signs = run.filter((s) => s.row.txn.trip !== "no");
+    return told(index.kinds, signs.length ? signs : run, days[0] ?? from, days.at(-1) ?? to, lines, offered, areas.get(homeOn(from) ?? ""), run[0]!.row.txn.id);
+  }).filter((t) => t.sums.some((s) => s.spent > 0)).reverse();
 }
 
 /** What is charged month after month at one price, wherever somebody is: a gym, a phone. */
@@ -192,23 +224,24 @@ function regularOf(rows: readonly Shown[]): Set<string> {
   return new Set([...by.values()].filter((of) => of.months.size > 2 && of.months.size >= of.ids.length - 1).flatMap((of) => of.ids));
 }
 
-function told(kinds: ReadonlyMap<string, "expense" | "income" | "transfer">, run: readonly Seen[], from: Day, to: Day, lines: readonly Shown[], offered: readonly Shown[], home: Area | undefined): Trip {
+function told(kinds: ReadonlyMap<string, "expense" | "income" | "transfer">, run: readonly Seen[], from: Day, to: Day, lines: readonly Shown[], offered: readonly Shown[], home: Area | undefined, id: string): Trip {
   const places = new Map<string, { area: Area; days: Set<Day>; n: number; spent: number }>();
   for (const s of run) {
     const p = places.get(s.key) ?? { area: s.where.area, days: new Set<Day>(), n: 0, spent: 0 };
     p.days.add(s.day); p.n++; p.spent -= counted(s.row).amount; places.set(s.key, p);
   }
-  // (a country said only by its money, beside its towns, says nothing more)
-  const ranked = [...places.values()].sort((a, b) => b.days.size - a.days.size || b.n - a.n || b.spent - a.spent).map((p) => p.area), towns = ranked.filter((a) => a.id !== LAND.get(a.in)?.en || !ranked.some((b) => b !== a && b.in === a.in));
-  const days = daysBetween(from, to) + 1, land = LAND.get(towns[0]!.in);
+  // (a country said only by its money, beside its towns, says nothing more; nor does Europe, beside any of its places)
+  const ranked = [...places.values()].sort((a, b) => b.days.size - a.days.size || b.n - a.n || b.spent - a.spent).map((p) => p.area), towns = ranked.filter((a) => (a.id === "EUR" ? ranked.length === 1 : a.id !== LAND.get(a.in)?.en || !ranked.some((b) => b !== a && b.in === a.in)));
+  const days = daysBetween(from, to) + 1, lands = LAND.has(towns[0]!.in) ? [...new Set(towns.map((a) => a.in))].flatMap((code) => { const l = LAND.get(code); return l ? [{ zh: l.zh, en: l.en }] : []; }) : [];
   const kindOf = (id: string) => kinds.get(id), entries = lines.map((row): Entry => { const c = counted(row), { txn, classified } = row; return { posted: dayOf(row), amount: c.amount, currency: c.currency, category: classified.category, ...(c.splits ? { splits: c.splits } : {}), ...(txn.pair !== undefined ? { pair: txn.pair } : {}) } as Entry; });
   const spentIn = (some: readonly Entry[], currency: string): Spent => { const t = summarize(some, kindOf)[currency]; return { spent: t?.spending ?? 0, shares: sharesOf(t, kindOf) }; };
   const sums = [...new Set(entries.map((e) => e.currency))].map((currency): TripSum => ({
     currency, ...spentIn(entries, currency), days: Array.from({ length: days }, (_, i) => spentIn(entries.filter((e) => e.posted === addDays(from, i)), currency)),
   })).filter((s) => s.spent !== 0).sort((a, b) => b.spent - a.spent);
-  const stops = Array.from({ length: days }, (_, i) => [...new Set(run.filter((s) => s.day === addDays(from, i)).map((s) => s.where.area))].filter((a) => towns.includes(a)));
+  const shown = new Set(towns.map((a) => a.id));
+  const stops = Array.from({ length: days }, (_, i) => [...new Set(run.filter((s) => s.day === addDays(from, i) && shown.has(s.key)).map((s) => s.key))].map((key) => places.get(key)!.area));
   const order = (a: Shown, b: Shown): number => (a.txn.posted > b.txn.posted ? -1 : a.txn.posted < b.txn.posted ? 1 : a.txn.id < b.txn.id ? -1 : 1);
-  return { id: run[0]!.row.txn.id, from, to, days, places: towns, stops, ...(home ? { home } : {}), ...(land ? { land: { zh: land.zh, en: land.en } } : {}), lines: [...lines].sort(order), sums, offered: [...offered].sort(order) };
+  return { id, from, to, days, places: towns, stops, ...(home ? { home } : {}), ...(lands.length ? { lands } : {}), lines: [...lines].sort(order), sums, offered: [...offered].sort(order) };
 }
 
 /** The day a line is of: the one it was bought on, where its statement says it. */

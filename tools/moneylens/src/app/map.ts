@@ -8,11 +8,13 @@ import { LAND, type Area } from "./towns";
 
 export type Point = { x: number; y: number };
 export type TripsMap = {
+  /** Which part of the world it is: another one when that changes. */
+  of: string;
   /** The dots of land, each the start of a line that goes nowhere: with round ends, it is a dot. In `SIZES`, the smaller the nearer to the map's edge. */
   dots: string[];
   home?: Point;
   /** In the order they were given: the places of a trip that are known, and the way there from home and between them. */
-  trips: { at: Point[]; way: string }[];
+  trips: { at: (Point & { id: string })[]; way: string }[];
 };
 type Spot = readonly [lat: number, lon: number];
 
@@ -21,6 +23,27 @@ let known: ReadonlyMap<string, Spot> | undefined;
 export function spotOf(a: Area): Spot | undefined {
   known ??= new Map(SPOTS.split("|").map((line) => { const [, id = "", lat, lon] = /^(.*) (\S+) (\S+)$/.exec(line)!; return [id, [Number(lat), Number(lon)] as const]; }));
   return known.get(a.id) ?? (a.zh && (LAND.has(a.in) || a.in === "EUR") ? known.get(a.in) : undefined);
+}
+
+/** How far it is from one to the other, round the earth, in parts of its size: to say which is further. */
+function away([lat1, lon1]: Spot, [lat2, lon2]: Spot): number {
+  const rad = Math.PI / 180, a = Math.sin((lat2 - lat1) * rad / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin((lon2 - lon1) * rad / 2) ** 2;
+  return 2 * Math.asin(Math.sqrt(a));
+}
+/** Which of these places is the furthest from home (of those the app knows the position of). */
+export function furthest(home: Area | undefined, places: readonly Area[]): Area | undefined {
+  const from = home && spotOf(home);
+  let best: Area | undefined, most = -1;
+  for (const place of places) { const at = spotOf(place), far = at ? (from ? away(from, at) : 0) : -1; if (far > most) { most = far; best = place; } }
+  return best;
+}
+
+/** A trip's places in the order they were gone to. Of two on one day the nearer to home comes first on the way there, and last on the way back. */
+export function routeOf(home: Area | undefined, stops: readonly (readonly Area[])[]): Area[] {
+  const from = home && spotOf(home), far = (a: Area): number => { const at = spotOf(a); return from && at ? away(from, at) : 0; }, last = stops.length - 1;
+  const order = new Map<string, Area>();
+  stops.forEach((day, i) => { for (const a of [...day].sort((a, b) => (far(a) - far(b)) * (i === last && last > 0 ? -1 : 1))) if (!order.has(a.id)) order.set(a.id, a); });
+  return [...order.values()];
 }
 
 /** How far apart the dots are, in pixels, and the rows of them (each row stands between the dots of the one above). */
@@ -48,10 +71,11 @@ function landAt(layer: number, lat: number, lon: number): boolean {
   return (data[i >> 3]! & (128 >> (i & 7))) !== 0;
 }
 
-/** `home`, and each trip's places in the order they were gone to, on a map so wide and so high. */
-export function mapOf(home: Area | undefined, trips: readonly (readonly Area[])[], width: number, height: number): TripsMap | null {
-  const from = home && spotOf(home), spots = trips.map((places) => places.map(spotOf).filter((s): s is Spot => s !== undefined)), all = [...(from ? [from] : []), ...spots.flat()];
-  if (!spots.some((s) => s.length)) return null;
+/** `home`, and each trip's places in the order they were gone to, on a map so wide and so high: of all of them, or as near as the one in sight (`at`) allows, with what else is there. */
+export function mapOf(home: Area | undefined, trips: readonly (readonly Area[])[], width: number, height: number, at?: number): TripsMap | null {
+  const from = home && spotOf(home), spots = trips.map((places) => places.flatMap((a) => { const at = spotOf(a); return at ? [{ id: a.id, at }] : []; })), seen = at === undefined ? spots.flat() : spots[at] ?? [];
+  const all = [...(from ? [from] : []), ...seen.map((s) => s.at)];
+  if (!seen.length) return null;
   // (the shorter way round the world: Japan is to the west of Vancouver)
   const middle = (from ?? all[0]!)[1], round = (lon: number): number => middle + ((lon - middle + 540) % 360) - 180;
   const xs = all.map(([, lon]) => round(lon)), ys = all.map(([lat]) => upright(lat)), mid = (v: readonly number[]): number => (Math.min(...v) + Math.max(...v)) / 2, span = (v: readonly number[]): number => Math.max(...v) - Math.min(...v);
@@ -69,8 +93,8 @@ export function mapOf(home: Area | undefined, trips: readonly (readonly Area[])[
   for (let row = 0, y = ROW / 2; y < height; y += ROW, row++) for (let x = row % 2 ? GAP : GAP / 2; x < width; x += GAP) {
     if (landAt(layer, level(y0 + y / scale), x0 + x / scale)) dots[INSIDE.findIndex((n) => Math.min(x, y, width - x, height - y) >= n)] += `M${x.toFixed(1)} ${y.toFixed(1)}h0`;
   }
-  const start = from && put(from);
-  return { dots, ...(start ? { home: start } : {}), trips: spots.map((of) => { const at = of.map(put); return { at, way: wayOf([...(start ? [start] : []), ...at]) }; }) };
+  const start = from && put(from), inside = ({ x, y }: Point): boolean => x > 4 && x < width - 4 && y > 4 && y < height - 4;
+  return { of: `${layer} ${x0.toFixed(2)} ${y0.toFixed(2)} ${wide.toFixed(2)}`, dots, ...(start ? { home: start } : {}), trips: spots.map((of, i) => { const spot = of.map(({ id, at }) => ({ id, ...put(at) })); return { at: at === undefined || at === i ? spot : spot.filter(inside), way: wayOf([...(start ? [start] : []), ...spot]) }; }) };
 }
 
 /** From each to the next, in a bow that rises, the higher the further it is. */

@@ -8,7 +8,6 @@ import { bookOf } from "../../../src/app/ledger";
 import type { MonthSum } from "../../../src/app/month";
 import { ownNames } from "../../../src/app/names";
 import { lineTitle } from "../../../src/app/overview";
-import type { Area } from "../../../src/app/towns";
 import { counted, type Shown } from "../../../src/app/transactions";
 import { countAgain, countFor, dayOf, noTrip, tripAfterAll, tripsOf, type Spent, type Trip } from "../../../src/app/trips";
 import { addDays, type Day } from "../../../src/core/dates";
@@ -31,25 +30,18 @@ import { isDemo, openRoom, roomRemote, useRates, type Room } from "./room";
 import { Snack } from "./Snack";
 import { spanText } from "./span";
 import { TripMap } from "./TripMap";
+import { comma, named, placeOf, tripName, whole, type Named } from "./tripname";
 
 /** As many flowers stand in a row as a phone has room to name. */
 const ROW = 6;
 /** What may have been paid for it is asked about so many at a time. */
 const ASKED = 3;
+/** So many places of one day are named; of more, how many more. */
+const MANY = 2;
 
-/** A place as it is said, with its name in English beside the Chinese one. */
-const named = (a: Area): { main: string; english: string } => (getLang() === "zh" && a.zh ? { main: a.zh, english: a.en } : { main: a.en, english: "" });
-const whole = ({ main, english }: { main: string; english: string }): string => (english ? `${main} ${english}` : main);
-const comma = (): string => (getLang() === "zh" ? "、" : ", ");
-/** A trip's name: the country where it was one away from here and more than a town of it, otherwise the place. */
-function placeOf(trip: Trip): { main: string; english: string; also: readonly Area[] } {
-  const [first, ...rest] = trip.places;
-  return trip.land && rest.length > 0 ? { ...named({ id: "", in: "", ...trip.land }), also: trip.places } : { ...named(first!), also: rest };
-}
-export const tripName = (trip: Trip): string => whole(placeOf(trip));
 const lineName = ({ txn, classified }: Shown): string => classified.merchant ?? lineTitle(txn);
 /** A place, its English beside it. */
-function Place({ of }: { of: { main: string; english: string } }) {
+function Place({ of }: { of: Named }) {
   return <>{of.main}{of.english && <> <span class="name-english" lang="en">{of.english}</span></>}</>;
 }
 
@@ -183,10 +175,10 @@ function Told({ vault, trip, inYear, year, choose, categoryText, own, today, out
       <Light shares={sum!.shares} />
       <div class="trip-told">
       <p class="trip-year">{t("tripsYearSum", { year, n: inYear.length, days: inYear.reduce((n, x) => n + x.days, 0) })}</p>
-      <TripMap home={trip.home} trips={inYear} at={trip.id} choose={choose} label={t("tripsMap", { list: inYear.map(tripName).join(comma()) })} />
+      <TripMap trips={inYear} at={trip.id} choose={choose} label={t("tripsMap", { list: inYear.map(tripName).join(comma()) })} />
       <h2 class="trip-name" id="trip-name"><Place of={place} /></h2>
       <p class="hint">{spanText(trip)}{trip.days > 1 && ` · ${t("tripsDays", { n: trip.days })}`}</p>
-      {place.also.length > 0 && <p class="hint">{(trip.land ? (x: string) => x : (x: string) => t("tripsAlso", { places: x }))(place.also.map((a) => whole(named(a))).join(comma()))}</p>}
+      {place.also.length > 0 && <p class="hint">{(trip.lands ? (x: string) => x : (x: string) => t("tripsAlso", { places: x }))(place.also.map((a) => whole(named(a))).join(comma()))}</p>}
       <p class="wallet-amount"><Figure text={amount(sum!.spent)} value={sum!.spent} minor /></p>
       {(trip.days > 1 || others.length > 0) && <p class="month-story">{[trip.days > 1 && t("tripsPerDay", { amount: amount(Math.round(sum!.spent / trip.days)) }), ...others.map((s) => t("tripsToo", { amount: amountText(s.spent, s.currency) }))].filter(Boolean).join(getLang() === "zh" ? "，" : ", ")}</p>}
       </div>
@@ -214,7 +206,7 @@ function Diary({ trip, currency, days, own, today, categoryText, out }: { trip: 
       {before.length > 0 && <Part name={t("tripsBefore")} amount={amountText(sumOf(before), currency)} rows={before} own={own} today={today} out={out} />}
       {days.map((d, i) => {
         const day = addDays(trip.from, i), stops = trip.stops[i]!, rows = trip.lines.filter((r) => dayOf(r) === day).reverse();
-        return <Part key={day} day={day} name={stops.length ? <>{stops.map((a, k) => <span key={a.id}>{k > 0 && comma()}<Place of={named(a)} /></span>)}</> : t("tripsDay", { n: i + 1 })}
+        return <Part key={day} day={day} name={stops.length ? <>{stops.slice(0, stops.length > MANY ? MANY : undefined).map((a, k) => <span key={a.id}>{k > 0 && comma()}<Place of={named(a)} /></span>)}{stops.length > MANY && t("tripsMorePlaces", { n: stops.length - MANY })}</> : t("tripsDay", { n: i + 1 })}
           amount={rows.length ? amountText(d.spent, currency) : t("tripsNothing")} rows={rows} own={own} today={today} out={out}>
           {d.spent > 0 && <Stack of={d} top={top} label={d.shares.map((s) => `${categoryText(s.category)} ${amountText(s.amount, currency)}`).join(comma())} />}
         </Part>;
