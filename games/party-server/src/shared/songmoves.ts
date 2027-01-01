@@ -107,14 +107,12 @@ export const SONG_MOVES: readonly Move[] = [
   m("skater", "滑冰步", "Skaters", "full", 103),
   m("walk-kick", "走三步踢一脚", "Walk, walk, walk, kick", "arms+steps", 115),
   m("shopping-cart", "推购物车", "Shopping cart", "arms+steps", 113),
-  // Dynamite
   // Gentleman
   m("gm-arrogant", "傲慢舞", "The arrogant dance", "full", 120),
   m("gm-turn", "转身秀背影", "Show them your back", "full", 120),
   // Levitating
   m("lev-float", "漂浮", "Levitate", "arms+steps", 103),
   m("lev-fly", "展翅飞走", "Fly away", "arms+steps", 103),
-  // Waka Waka
   // Uptown Funk
   m("uf-snap", "点步响指", "Step, tap and snap", "arms+steps", 115),
   // CAN'T STOP THE FEELING!

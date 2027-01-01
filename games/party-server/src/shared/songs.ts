@@ -9,8 +9,8 @@
 // Y.M.C.A.'s letters, Watch Me's whip and nae nae, the Ketchup Song's hands, Gee's crab step, 海草舞's
 // seaweed arms and 極楽浄土's kimono sleeves (the moves: shared/songmoves.ts). Six party anthems (Dynamite,
 // Gentleman, Levitating, Waka Waka, Uptown Funk, Can't Stop the Feeling: `anthem`) do what their own
-// videos do, made simple, with real steps between (looked at beat by beat, 2026-12-22; until then they
-// danced a few easy moves round and round). Five New Year songs (12 December:
+// videos do: from end to end since 2026-12-31 (coach/dances/), but for the last, which has its video's
+// best moves made simple, with real steps between. Five New Year songs (12 December:
 // 恭喜发财, 好运来, 拜新年, 欢乐中国年, Celebration) have dances of their own made from their words
 // (拜年, 招财, 千纸鹤, 敲门, 饺子, 举杯, 烟花), listed first from December to February.
 // Every song's beat was measured in its video (2026-11-11 and 12, in a browser: the video played
@@ -41,7 +41,7 @@ export interface Song {
   bpm: number;
   /** when in the video the dance's first beat is (ms): a beat of the grid measured in the video */
   firstBeatMs: number;
-  /** a party anthem without a famous dance: what its own video does, with real steps between (hits.ts, basics.ts) */
+  /** a party anthem without a famous dance: what its own video does (coach/dances/; Can't Stop the Feeling: hits.ts, with real steps between) */
   anthem?: true;
   /** the beats the dance lasts (whole 8-counts), over before the video is */
   beats: number;
