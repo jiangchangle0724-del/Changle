@@ -288,6 +288,10 @@ name would end in dots it takes another line then, so that the English beside it
 (signed in to an invented vault) and in the same engine; with `old`, as an iPhone before iOS 18 shows it. Do it after a
 change to `web/app/ui/motion.ts`, `sheet.ts` or what the styles say of a view transition.
 
+`CHROME_PATH=… node scripts/link-picture.mjs` draws the picture a chat shows with a link to the app, its demo or its page on
+changle.ca (`site/public/og/finance.jpg`): made-up months, in the app's own flowers and colours. What it says beside that is
+in `web/app/index.html` and `site/scripts/postbuild.ts`.
+
 | File | What it does |
 | --- | --- |
 | `web/app/index.html`, `main.tsx` | The one page, and its start |
