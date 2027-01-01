@@ -3107,7 +3107,7 @@ describe("T45 parcels and pickup receipts", () => {
 });
 
 describe("T50 · Chinese noun endings in home search", () => {
-  it("ranks full words before shorter names and only shortens all-Chinese queries", async () => {
+  it("ranks full words before shorter names, and shortens no query in two scripts", async () => {
     const names = ["手工猪肉白菜水饺", "韭菜饺子", "鲜肉包", "豆花", "Dumplings", "Dumpling", "A梨"];
     const at = await start({ items: names.map(name => ({ name, price: 680, unit: "box" })) });
     const find = async (q: string) => {
@@ -3118,7 +3118,8 @@ describe("T50 · Chinese noun endings in home search", () => {
     expect.soft(await find("包子")).toEqual(["鲜肉包"]);
     expect.soft(await find("豆花儿")).toEqual(["豆花"]);
     expect.soft(await find("子")).toEqual(["韭菜饺子"]);
-    expect.soft(await find("dumplings")).toEqual(["Dumplings"]);
+    // (one of them is found by more, after them: T230)
+    expect.soft(await find("dumplings")).toEqual(["Dumplings", "Dumpling"]);
     expect.soft(await find("A梨子")).toEqual([]);
     // A shop name alone can also match the shorter form.
     const saved = await post(`/my/shops/${at.slug}`, { name: "月湾肉粽", pay: "现金" }, { session: SESSION.leader });

@@ -17913,6 +17913,10 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
   gap: var(--space-3);
   min-height: var(--tap);
 }
+/* (all the room there is: in Firefox a heading just as wide as its words broke in two, 待确 over 认) */
+.wb-group-head .wb-part-title {
+  flex: 1;
+}
 .wb-group-head .btn[data-sure] {
   background: var(--type-tool);
   color: var(--night);

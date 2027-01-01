@@ -36,19 +36,21 @@ export function useAlike(typed: string): boolean {
 
 /** What's typed finds a name as its merchant wrote it, and as it's read here. */
 export const both = (text: string): string[] => [text, said(text)];
-/** As in findGoods, show full matches first, then Chinese names that omit 子 or 儿, and the same thing by another name; however either is written (T127). */
+/** As the server does, show full matches first, then Chinese names that omit 子 or 儿, and the same thing by another name, however either is written (T127); then the names that have it in pieces (猪肉水饺: 猪肉白菜水饺, T230). */
 export function matchingQuery<T>(rows: T[], query: string, fields: (row: T) => string[]): T[] {
   if (!query) return rows;
   const wanted = plainOf(query);
   const near = otherNames(wanted);
   if (/^\p{Script=Han}+[子儿]$/u.test(wanted)) near.push(wanted.slice(0, -1));
-  const exact: T[] = [], others: T[] = [];
+  const apart = table?.apart(wanted) ?? [];
+  const exact: T[] = [], others: T[] = [], pieces: T[] = [];
   for (const row of rows) {
     const words = fields(row).map(plainOf);
     if (words.some(word => word.includes(wanted))) exact.push(row);
     else if (near.some(one => words.some(word => word.includes(one)))) others.push(row);
+    else if (apart.some((has) => words.some(has))) pieces.push(row);
   }
-  return exact.concat(others);
+  return [...exact, ...others, ...pieces];
 }
 
 /**
