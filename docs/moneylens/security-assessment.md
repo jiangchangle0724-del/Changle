@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.53, 26 December 2026 / 版本 0.53，2026 年 12 月 26 日。It records the choices the requirements leave to this document
+Version 0.56, 1 January 2027 / 版本 0.56，2027 年 1 月 1 日。It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -134,6 +134,10 @@ Version 0.55 lets the inbox take the other kinds of statement the app reads (1.3
 files, and zips as the payment apps mail them. The server goes by a file's first bytes, and by its name too where it came
 by email and the bytes alone do not settle it. It unpacks nothing, and a zip's password never reaches it.
 版本 0.55（1.33）：收账单的邮箱也收 Excel、CSV、OFX，和支付宝、微信发来的压缩包。服务器看文件开头几个字节，邮件里认不准的再看文件名；什么都不解开，压缩包的密码也不经过它。
+
+Version 0.56 adds payments written down as they are made (1.39): a second way in without a session, for the notices an
+iPhone passes on, with a secret of its own; what is of no payment is not kept, what is of one is sealed as a statement is.
+版本 0.56 加入付款时自动记一笔（1.39）：iPhone 把付款通知转过来，多一条不用登录就能进来的路，凭它自己的一个密钥；不是付款的不留，是付款的和账单一样封好。
 
 ## 1. The vault
 
@@ -3279,3 +3283,81 @@ page. Nothing is stored.
 
 **Tests.** `tests/bloom.test.ts` and `tests/yearstory.test.ts` (the counting), `scripts/check-app.ts` (a tap on a petal,
 the story to its end, the year's picture with and without amounts, a month's).
+
+### 1.39 Payments written down as they are made: an iPhone's notices (IMP-11, 1 January 2027)
+
+A book fed by statements is weeks behind by the day a statement comes. A bank's app and the phone's own wallet tell of a
+payment within seconds, in a notice. An iPhone can hand such a notice on: iOS 27's Shortcuts run when an app the person
+chose shows one; iOS 17 to 26, when a card is used by holding the phone near a reader. Nothing else here reads the phone,
+no bank is connected to and no sign-in of a bank is asked for (IMP-8). Written by Claude; under SEC-9 it needs a second
+reviewer (a new way in without a session, sealing, new actions).
+
+**What it is.** Off until the person turns it on, on the Import screen, where the inbox (1.33) has to be on already. The
+Shortcut posts a notice's parts as JSON to `/inbox/note`. The server reads it once, by program, to tell whether it is of
+a payment; seals it to the inbox's public key if it is, and lets it go if it is not. The next time the home is looked at
+on a device with the vault open, it fetches what waits, opens it, writes a line for each payment, syncs, and only then has the
+server delete it (`src/app/heard.ts`, `web/app/ui/Heard.tsx`). When the statement of those days is imported, its own
+line takes that line's place (`src/app/settle.ts`).
+
+**A secret of its own.** A statement sent to the inbox is looked at before it is saved; what a notice says is written
+down without that. And the inbox's secret is in an email address, which mail services, their logs and anyone a mail is
+forwarded to may see. So a notice needs a second secret besides, made on the device for this alone (20 random bytes, as
+the first), which is in no address: `Authorization: Bearer <secret>.<second>`. The first finds whose it is, as for a
+statement; the account's object then compares the SHA-256 of the second with the one it has (`inbox_ear`). Both are in
+the vault's `inbox` record; the server has the hashes only. Without the second, or before this is turned on, the answer is
+the one for no inbox at all (401).
+
+**A notice coming in** (`worker.ts`, `notePost`; no cookie, no Origin). Refused unless the gate is open, both secrets
+have the right form, the body is JSON and at most 4 KB (counted as it is read); counted by the address's limiter (`ASKS`)
+before the registry is asked; the hash must find an account on the gate's list. Only eight parts are looked at (title,
+subtitle, text and app; or the wallet's merchant, amount, card and name), only if they are text, and 600 characters of
+each. Then `readNotice` (`src/core/notice.ts`), the same function the device uses, says what it is: a payment, something
+that may be one, or neither (a code, an offer, a balance, a declined or coming payment, a message from someone). The
+account's object (`VaultDO.inboxNote`) checks that the account is let in, is not being emptied, has a vault and has both
+hashes; for one of no payment it writes down when it came and that it was not kept, and nothing of it; for the other it
+checks the limits (300 waiting, 200 kept in any 24 hours), seals it as a file is sealed (1.33, "The seal"; its head says
+`notice`), checks everything again, and keeps it in a table of its own. The answer says whether it was kept (201 or 200),
+so that the person setting a Shortcut up can see it work; someone with both secrets learns from it what the program takes
+for a payment, which is in the public code anyway.
+
+**Actions** (each needs a session whose vault is open): `inbox/hear` turns it on with the hash of the second secret (asked
+for the newest privacy notice first, as `inbox/start`), or off with null; counted in the day's acts and in the security
+record (`hearing-on`, `hearing-off`). `inbox/notes` hands the sealed notices out, fifty at a time, with when the last one of
+any kind came and whether it was kept. `inbox/notes/delete` takes them away by id. `inbox` also says whether notices are
+taken. A new address keeps the second secret and what waits; a new key pair, turning the inbox off, erasing the vault and
+deleting the account take both away. What no device has fetched goes after 30 days, by the same alarm as the files.
+
+**On the device.** What comes out of the seal is untrusted text, as a statement's is (IMP-5): only the eight parts, only
+text, shown as text. It becomes a line with an amount, a day and a shop's name, and the line says it is the phone's. A
+line has its notice's own id, so two devices that read the same notices write the same lines. Which account a card's name
+means is asked once and kept with the account (`heard`); what the person does not want written down is kept in the `inbox`
+record (`deaf`). No notice is kept in the vault as it came. How far an account is known, and what it holds, go by its
+statements only, so a false or a missing notice moves neither.
+
+**What the operator could see.** For each notice of a payment that waits: when it came, which is about when something was
+paid, and its size; the times of the last day's, until the day is over; when the last notice of any kind came and whether it was
+kept. Not the shop, the amount, the card or the app: those are sealed. In the Worker's memory each notice is in the clear
+for the length of a request, one of no payment too; nothing of it is logged (OBS-1). Under A′ the operator could open the
+vault's `inbox` record, as every record. The privacy notice says all of this.
+
+| Threat | What happens | What limits it |
+| --- | --- | --- |
+| The Shortcut's value gets out | Someone writes payments into the person's book that never were | Nothing can be read with it; 200 a day; every such line says it is the phone's, can be taken out, and goes by itself when the statement of its days does not have it; turning this off stops the value at once, turning it on again makes another |
+| Only the address gets out (a forwarded mail) | It finds the inbox | No notice is taken without the second secret |
+| A message made to read like a payment (a text from a stranger; a friend who calls himself as a payment app does) | The phone passes it on, and it becomes a line | As above; the person chooses the apps, and the steps say which condition to add for an app that is also a chat; what reads as somebody writing of themselves is taken for a chat and let go |
+| Chats and codes pass through the server | An app that is also a chat is chosen without the condition | Read once in memory, by program; not kept, not logged; only the time of the last one is. Said in the steps and in the privacy notice |
+| A notice made to harm the reader | Long or strange text | 4 KB, 600 characters a part, nothing of it run, shown as text; of 841 texts made to keep the reader busy the slowest took some ten milliseconds, the usual one under one (a request cut off for its CPU is its sender's own) |
+| A payment told of twice, or already on a statement | Counted twice | One notice sent twice, and the wallet's and the bank's of one payment, are one line; one that a statement has is none; the statement's line takes the place of the phone's (`tests/heard.test.ts`) |
+| Times of payments seen by the operator | The server knows when each notice came | Gone as soon as a device has written it down; at most a day for the count, 30 days for what no device fetched |
+| Filling the free allowances | Each notice is a request and a few rows | The address limiter; 200 kept a day, 300 waiting, 4 KB each |
+
+**Requirements and texts that change.** The new IMP-11. The privacy notice, version 6: a kind of information that did not
+come before, and what is done with a notice that is of no payment; everyone is asked again (`REQUIRED.privacy = 6`). The
+data inventory, the threat model and the privacy impact assessment say the same.
+
+**Tests.** `tests/notice.test.ts`: what a notice is of, over some 1,500 invented ones in English, French and Chinese, and what
+is never taken for a payment. `tests/heard.test.ts`: lines, accounts, repeats, other currencies, the statement that takes
+their place, an import taken back. `tests/inbox.test.ts`: the parts taken, the second secret, every limit, what goes and
+when, the agreement asked for first. `tests/platform/server.test.ts`: on Cloudflare's own runtime, a notice in, sealed, seen
+by its owner's open vault only, one of no payment not kept, every wrong secret refused, off and erased.
+`scripts/check-app.ts`: turned on in the app, sent as a Shortcut does, asked about, written down and forgotten by the server.

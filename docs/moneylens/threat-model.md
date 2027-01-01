@@ -18,6 +18,7 @@ is a working document, not a claim that the product is secure.
 | A6 | The site's shared daily allowances (requests, row writes, storage, email) | Cloudflare Free plan, shared by all of changle.ca |
 | A7 | Statement files and transaction text in flight (import, optional AI call) | Browser memory; the AI proxy and provider in transit |
 | A8 | Statements sent to the inbox (IMP-10), and the inbox's secret | In transit: the user's email provider and Cloudflare Email Routing, or HTTPS from the phone; then sealed to the inbox key in the user's Durable Object. The secret: in the vault record, the Shortcut and the user's email; its hash on the server |
+| A9 | Notices of payments an iPhone passes on (IMP-11), and the second secret they need | In transit: HTTPS from the phone; read in the Worker's memory; those of a payment then sealed to the inbox key in the user's Durable Object until a device has written them down. The secret: in the vault record and the Shortcut (which iCloud syncs); its hash on the server |
 
 ## Who might attack, and from where
 
@@ -120,3 +121,19 @@ person's email provider and Cloudflare's email service; files held by the server
 | Reading what waits on the server | A copy of the stored data | Sealed with ECDH P-256 + HKDF + AES-256-GCM to a key whose private half only the vault holds; the drop id bound as additional data | tests/inbox.test.ts, platform test (no plaintext in storage) | Under A′ the operator could open the vault, and so the inbox key, as every record |
 | Taking an address over | Someone who learns an address or its hash registers it as their own inbox | The registry takes a hash for one account only, never one given up; the object keeps a key only after that (the review of #1794, finding 1) | tests/inbox.test.ts, platform test (409) | None found |
 | A stale or forged mapping | The registry's hash → account index | The account's object checks its own key and hash before and after sealing | tests/inbox.test.ts | None found |
+
+## An iPhone's notices of payments (IMP-11, 1 January 2027)
+
+A notice of a payment, passed on by the person's own Shortcut, becomes a line without being looked at first (security
+assessment 1.39). New: a second way in without a session; text written by banks, payment apps and, where an app is also a
+chat, by anyone; the time of each payment, known to the server until a device has written it down.
+
+| Threat | How it would happen here | Controls | Proven by | What remains |
+|---|---|---|---|---|
+| False payments written into a book | The value in the Shortcut leaks | A second secret, in no email address; write-only: nothing can be read with it; 200 a day; each line says it is the phone's, can be taken out, and goes when the statement of its days does not have it; off, or on again with another secret, at once | tests/inbox.test.ts, platform test (every wrong pair of secrets refused) | Wrong lines until the person or the statement takes them out |
+| The same by words alone | A text or a chat made to read like a payment, from an app the person chose | The steps name the condition for an app that is also a chat; what reads as somebody writing of themselves is no payment | tests/notice.test.ts | A well-made imitation of a bank's notice |
+| Private messages on the server | A chat app chosen without the condition | Read once in memory by program; not kept, not logged; only the time of the last one stays; said in the steps and in privacy notice 6 | tests/inbox.test.ts (`noticeOf`), platform test (nothing kept) | They do pass through |
+| Reading what waits | A copy of the stored data | Sealed as the inbox's files are, the notice's id bound as additional data | platform test (no plaintext in storage) | The times of waiting notices; under A′, as every record |
+| Counting a payment twice | The wallet and the bank both tell of it; the statement has it too | Notices of one payment are one line; a line has its notice's own id, so two devices write the same one; the statement's line takes its place | tests/heard.test.ts | Two payments of one amount at two shops within three minutes, one told of by each app, would be one line until the statement comes |
+| The reader kept busy | A hostile text | 4 KB, 600 characters a part; 841 hostile texts, the slowest some ten milliseconds | tests/notice.test.ts | None found |
+

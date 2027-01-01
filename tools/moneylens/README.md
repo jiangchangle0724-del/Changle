@@ -423,6 +423,33 @@ await store.sync(remote);
   by another version, or merged from two devices) is left out, not trusted.
 - A CSV layout the person confirmed is kept with the account (`layout`), for the next file.
 
+## Payments written down as they are made
+
+An iPhone can pass a notice of a payment on the moment it is shown (IMP-11, assessment 1.39): a Shortcut of the person's
+own posts it to `/inbox/note`. What happens to one, in order:
+
+1. **The server** (`notePost` in `src/server/worker.ts`, `src/server/inbox.ts`) asks `readNotice` whether it is of a
+   payment. If not, it is gone. If so, it is sealed to the inbox's key and waits.
+2. **The home** (`web/app/ui/Heard.tsx`) fetches what waits, opens it and gives it to `writeDown` (`src/app/heard.ts`),
+   which makes the lines, or says what has to be asked: whose a card is (once for each), or what an unclear notice was.
+   The server forgets a notice only after its line has been synced.
+3. **The statement** (`src/app/settle.ts`, used by `preview` and `save`) takes the place of those lines. It is right, always.
+
+What to know before changing any of it:
+
+- **`src/core/notice.ts` is used at both ends**, so that the server keeps what the device can read and nothing else. It
+  goes by what such sentences have in common and by no bank's name. Which way the money went has to be said in so many
+  words; if it is not, the person is asked. When you add a wording, put it into `tests/notice.test.ts` with an invented
+  shop, and one that looks like it and is no payment beside it.
+- **A line of the phone's** has `heard` and no `importId` (`unconfirmed` in `src/core/model.ts`). One that a statement
+  has taken the place of keeps `heard`, with what it was before (`was`), so that taking the import back leaves it as the
+  phone wrote it.
+- **Nothing that says how far an account is known, or what it holds, may count such a line** (`reach.ts`, `balances.ts`):
+  a phone misses a notice now and then, and some payments have none. An account that has only ever been heard of is the
+  exception: it is known by what was heard.
+- **One payment, told of twice, is one line:** the wallet's notice and the bank's, a Shortcut that ran again, a second
+  device (a line has its notice's own id).
+
 ## Several currencies, told in one
 
 A line, a balance and a budget are kept in their own currency, always. For a sum each is told in the currency the person
