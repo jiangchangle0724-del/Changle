@@ -45,6 +45,9 @@ const WAYS: Record<string, (rows: Row[], day: (d: string) => string, money: (cen
   "each with its day under its name": (rows, day, money) => rows.flatMap(([d, name, , cents]) => [name, day(d), money(cents)]),
   "each with its day at its end": (rows, day, money) => rows.flatMap(([d, name, , cents]) => [name, money(cents), day(d)]),
   "all on one line": (rows, day, money, left) => rows.map(([d, name, , cents, l]) => [day(d), name, money(cents), ...(left ? [formatMoney(l)] : [])].join(" ")),
+  "a leaf of a calendar beside each": (rows, _, money, left) => rows.flatMap(([d, name, , cents, l]) => [MONTHS[Number(d.slice(5, 7)) - 1]!.slice(0, 3).toUpperCase(), String(Number(d.slice(8))), name, money(cents), ...(left ? [formatMoney(l)] : [])]),
+  "a button and a word said of all beside each": (rows, day, money, left) => rows.flatMap(([d, name, , cents, l]) => [day(d), name, "Opens a dialog", "Interac flash", "Posted", money(cents), "CAD", ...(left ? [formatMoney(l)] : []), "View details", "10:32 AM"]),
+  "the name of a column over each amount": (rows, day, money, left) => rows.flatMap(([d, name, , cents, l]) => [day(d), name, cents < 0 ? "Withdrawal" : "Deposit", money(cents), ...(left ? ["Balance", formatMoney(l)] : [])]),
   "each thing named to who listens": (rows, day, money, left) => rows.flatMap(([d, name, , cents, l]) => [`Transaction date: ${day(d)}`, `Description: ${name}`, `Amount: ${money(cents)}`, ...(left ? [`Balance: ${formatMoney(l)}`] : [])]),
 };
 const read = (text: string, html = "") => {
@@ -69,7 +72,7 @@ test("the same transactions of an account, however its page lays them out", () =
 });
 
 test("a card's, where what was bought goes up and a payment comes off", () => {
-  for (const [way, lay] of Object.entries(WAYS)) for (const [form, day] of Object.entries(DAYS)) for (const money of [(c: number) => formatMoney(-c), (c: number) => (c > 0 ? `${formatMoney(c)} CR` : formatMoney(-c))]) {
+  for (const [way, lay] of Object.entries(WAYS)) if (!/name of a column/.test(way)) for (const [form, day] of Object.entries(DAYS)) for (const money of [(c: number) => formatMoney(-c), (c: number) => (c > 0 ? `${formatMoney(c)} CR` : formatMoney(-c))]) {
     const [one] = read([...CARD_HEAD, ...lay(CARD, day, money, false), ...FOOT].join("\n"));
     assert.deepEqual(one!.lines.map((l) => [l.posted, l.amount, l.description]), told(CARD), `${way}; ${form}`);
     assert.deepEqual([one!.account.kind, one!.account.last4], ["credit", "4567"], `${way}; ${form}`);
@@ -80,6 +83,28 @@ test("what is not posted yet, and what is still to come, is left out, and the fi
   const day = DAYS["Dec 30, 2026"]!, [one] = read([...CARD_HEAD, "Pending (2)", "Dec 31, 2026", "FERNGLOW BOOKS", "$18.00", "BELLFERN MUSIC", "$6.99", "Posted transactions", ...WAYS["a day over its lines"]!(CARD, day, (c) => formatMoney(-c), false), "Upcoming", "Jan 15, 2027", "MOONBURROW RENT", "$1,750.00"].join("\n"));
   assert.deepEqual(one!.lines.map((l) => [l.posted, l.amount, l.description]), told(CARD));
   assert.ok(one!.warnings.includes("pending-left-out"));
+});
+
+test("what waits can be said of each by itself, or over them with no word of where that ends", () => {
+  const day = DAYS["Dec 30, 2026"]!, lines = WAYS["each with its day before it"]!(CARD, day, (c) => formatMoney(-c), false), waits = ["Dec 31, 2026", "FERNGLOW BOOKS", "Pending", "$18.00", "Dec 31, 2026", "BELLFERN MUSIC", "Pending", "$6.99"];
+  for (const text of [[...CARD_HEAD, ...waits, ...lines], [...CARD_HEAD, "Pending", ...waits.filter((line) => line !== "Pending"), ...lines], [...CARD_HEAD, ...waits.filter((line) => line !== "Pending").flatMap((line) => (/^\$/.test(line) ? [line, "Processing"] : [line])), ...lines]]) {
+    const [one] = read(text.join("\n"));
+    assert.deepEqual(one!.lines.map((l) => [l.posted, l.amount, l.description]), told(CARD), text.join(" | "));
+    assert.ok(one!.warnings.includes("pending-left-out"));
+  }
+});
+
+test("a shop is not lost for being called what a button is", () => {
+  const rows: Row[] = [["2026-12-30", "SELECT FOOD MART", "", -1240, 0], ["2026-12-29", "NEXT", "", -4640, 0], ["2026-12-28", "DEPOSIT INTEREST", "", 120, 0], ["2026-12-27", "SHOW ME ALL RECORDS", "", -2000, 0], ["2026-12-26", "BALANCE YOGA", "", -2500, 0]], day = DAYS["Dec 30, 2026"]!;
+  for (const way of ["a day over its lines", "each with its day before it", "all on one line", "each with its day at its end"]) assert.deepEqual(read(WAYS[way]!(rows, day, formatMoney, false).join("\n"))[0]!.lines.map((l) => [l.posted, l.amount, l.description]), told(rows), way);
+});
+
+test("days in numbers alone are read in their order, and what most of an account's lines are called is a name all the same", () => {
+  const rows: Row[] = [["2026-12-30", "WILLOW NOOK", "", -1240, 0], ["2026-12-29", "WILLOW NOOK", "", -4640, 0], ["2026-12-15", "WILLOW NOOK", "", -900, 0], ["2026-12-02", "ACME WIDGETS", "", -2000, 0]];
+  for (const day of [(d: string) => `${d.slice(5, 7)}/${d.slice(8)}/${d.slice(0, 4)}`, (d: string) => `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}`]) for (const way of ["each with its day before it", "all on one line"])
+    assert.deepEqual(read(WAYS[way]!(rows, day, (c) => formatMoney(c), false).join("\n"))[0]!.lines.map((l) => [l.posted, l.amount, l.description]), told(rows), way);
+  // (a minus after the amount)
+  assert.deepEqual(read(WAYS["each with its day before it"]!(rows, DAYS["2026-12-30"]!, (c) => `${formatMoney(-c)}-`, false).join("\n"))[0]!.lines.map((l) => l.amount), [-2000, -900, -4640, -1240]);
 });
 
 const cells = (tag: string, row: readonly string[]): string => `<tr>${row.map((cell) => `<${tag} style="padding:4px">${cell}</${tag}>`).join("")}</tr>`;

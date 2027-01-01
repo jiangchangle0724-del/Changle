@@ -315,6 +315,7 @@ change to `web/app/ui/motion.ts`, `sheet.ts` or what the styles say of a view tr
 | `web/app/ui/art.tsx`, `DoorArt.tsx`, `LoneFlower.tsx` | Nobody's flowers, for the signed-out page and an empty vault; and one by itself, for the eye only: what was just imported, and the lines of a quick sort |
 | `src/app/bloom.ts`, `yearstory.ts`, `storyyear.ts` | What a petal is worth, how many there are and how they are shared; what the year's story says and when it is offered |
 | `web/app/ui/Survey.tsx`, `Owner.tsx`, `Research.tsx`, `bars.tsx` | The optional survey (answered with a tap) and what the owner sees: how much the app is used, what people wrote, the survey's and the statistics' totals, as named bars (`BarList`) |
+| `web/app/ui/brought.ts` | What a computer brings to any page: a file let go of over it, and what was copied and is pasted ("What is copied off a bank's page", below) |
 | `web/app/ui/reading.ts` | A chosen file read whole, in the readers' worker, with its clock: the one place a file's bytes are read |
 | `web/app/ui/Receipt.tsx` | A receipt's picture in 记一笔, while it is read and once it is |
 | `web/app/ui/Say.tsx` | 「说一句」 in 记一笔: what was said, as the lines it will be |
@@ -984,6 +985,24 @@ reader. There is no second set of rules for what a statement is.
    page turns it (`turned` in `pictures.ts`) and asks again.
 
 Days with no year on the page are the last such days there have been; a PDF that says no year is still refused.
+
+## What is copied off a bank's page
+
+Some banks' pages offer no file, or hide it well. On a computer the transactions are there to be selected, copied, and pasted on
+whichever page of the app is open (1 January 2027; `web/app/ui/brought.ts`, which also takes a file let go of over any page, and
+keeps the browser from opening it in the app's place). `src/core/pasted.ts`, in the readers' worker (`op: "pasted"`), makes of it
+what a reader knows already:
+
+* a table, as the page is built (`<table>`, or what it calls a row and a cell to who listens: `gridText`), or words with tabs
+  between them: a CSV file's text, for the reader of any bank's;
+* each thing a line of its own (`pastedList`): a day, over its lines, beside each, under it, or as a leaf of a calendar; a name;
+  what it is filed under; an amount, its column's name over it or not; what was left. Buttons, headings and what the page says
+  of every line alike are told from names, and a shop that is called what a button is keeps its name. It is set out as the table
+  it was (`tableOf`, which a bank app's list off a screenshot is, too), for the PDF reader.
+
+What waits to be posted is left out and said, and what is still to come is left out. The account's last four figures are taken
+from what stands over the list. A new way for a page to lay its transactions out is a line of `WAYS` in `tests/pasted.test.ts`,
+which holds every way to the same transactions, with six ways to write a day, with balances and without, signed and not.
 
 ## A shop's receipt, for a line entered by hand
 
