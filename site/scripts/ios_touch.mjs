@@ -34,13 +34,16 @@
 import { execFileSync, spawn } from "node:child_process";
 import { appendFileSync, mkdirSync, openSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, loadavg, tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { handOn } from "./ios_hand.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const site = join(here, "..");
 const OUT = join(site, "ios-touch");
+// (another app's own: what it has built, and the plays for it. `DIST=../tools/moneylens/dist/app PLAYS=../tools/moneylens/scripts/ios/plays`)
+const DIST = resolve(process.env.DIST ?? join(site, "dist"));
+const PLAYS = resolve(process.env.PLAYS ?? join(here, "ios_touch"));
 const PORT = 4173;
 const BASE = `http://127.0.0.1:${PORT}`;
 const MAC = process.platform === "darwin";
@@ -113,12 +116,12 @@ const ear = () => {
   };
 };
 const pages = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? pages(join(dir, f.name)) : f.name.endsWith(".html") ? [join(dir, f.name)] : []));
-for (const at of pages(join(site, "dist"))) {
+for (const at of pages(DIST)) {
   const html = readFileSync(at, "utf8");
   if (!html.includes("touchErrors")) writeFileSync(at, html.replace(/<head[^>]*>/, (m) => `${m}<script>(${ear})()</script>`));
 }
 // (a server worker would answer from its own cache: this copy has none)
-writeFileSync(join(site, "dist", "touch-setup.html"), '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>.</title>');
+writeFileSync(join(DIST, "touch-setup.html"), '<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>.</title>');
 const server = HAND === "finger" ? null : spawn("npx", ["vite", "preview", "--host", "127.0.0.1", "--port", String(PORT), "--strictPort"], { cwd: site, stdio: "ignore", detached: true });
 for (let k = 0; server && k < 60 && !(await fetch(`${BASE}/touch-setup.html`).then((r) => r.ok, () => false)); k++) await wait(500);
 
@@ -179,7 +182,7 @@ async function iphone() {
   const built = new Promise((ok) => spawn("xcodebuild", ["build-for-testing", ...project, "-destination", "generic/platform=iOS Simulator", `ARCHS=${process.arch === "arm64" ? "arm64" : "x86_64"}`], { stdio: log("build.log") }).on("exit", ok));
   const d = boot();
   const phone = await handOn({
-    dist: join(site, "dist"),
+    dist: DIST,
     port: PORT,
     say,
     patience: PATIENCE,
@@ -311,7 +314,7 @@ async function webkitPage() {
 /** The whole of the finger's way of working, tried out without a Mac (HAND=finger on Linux): only the finger is Playwright's. */
 async function rehearsal() {
   const { b, pg } = await webkitPage();
-  const phone = await handOn({ dist: join(site, "dist"), port: PORT, say, openUrl: (url) => pg.goto(url, { waitUntil: "commit" }) });
+  const phone = await handOn({ dist: DIST, port: PORT, say, openUrl: (url) => pg.goto(url, { waitUntil: "commit" }) });
   let on = true;
   void (async () => {
     for (; on; await wait(60)) {
@@ -386,12 +389,12 @@ const check = (isIt, what) => {
   return false;
 };
 const names = ["阿强", "小美", "老王", "Kelly", "大卫", "思思", "Tom"];
-const games = process.argv.slice(2).length ? process.argv.slice(2) : readdirSync(join(here, "ios_touch")).filter((f) => f.endsWith(".mjs")).map((f) => f.slice(0, -4));
+const games = process.argv.slice(2).length ? process.argv.slice(2) : readdirSync(PLAYS).filter((f) => f.endsWith(".mjs")).map((f) => f.slice(0, -4));
 
 try {
   phone = HAND === "driver" ? await driven() : HAND === "finger" ? await (MAC ? iphone() : rehearsal()) : await standIn();
   for (const game of games) {
-    const { default: play } = await import(pathToFileURL(join(here, "ios_touch", `${game}.mjs`)).href);
+    const { default: play } = await import(pathToFileURL(join(PLAYS, `${game}.mjs`)).href);
     say(`---- ${game}`);
     const hand = {
       say,
