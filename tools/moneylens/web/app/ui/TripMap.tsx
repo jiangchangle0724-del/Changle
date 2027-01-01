@@ -14,10 +14,11 @@ const REACH = 44;
 /** One of the five petals of the flower that stands on the map, from its heart up. */
 const PETAL = "M0-1.4C-3.9-3.9-4.3-8.6 0-10.8 4.3-8.6 3.9-3.9 0-1.4Z";
 
-/** What a trip took, as five petals. */
+/** What a trip took, as five petals. (Never five yellow ones: those are for a funeral.) */
 function petalsOf({ sums }: Trip): (string | null)[] {
   const { spent, shares } = sums[0]!, whole = shares.reduce((n, s) => n + Math.max(0, s.amount), 0);
-  return bloomOf({ month: "", spending: spent, income: 0, net: 0, lines: 1, shares }, whole / 5).parts.flatMap((p) => Array<string | null>(p.petals).fill(p.category)).slice(0, 5);
+  const petals = bloomOf({ month: "", spending: spent, income: 0, net: 0, lines: 1, shares }, whole / 5).parts.flatMap((p) => Array<string | null>(p.petals).fill(p.category)).slice(0, 5);
+  return petals.every((category) => category === "groceries") ? petals.map((category, k) => (k % 2 ? "dining" : category)) : petals;
 }
 
 /** `at`: the trip in sight; without one, all of them, from the first on. */

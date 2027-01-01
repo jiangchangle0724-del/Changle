@@ -6,12 +6,12 @@
  * The person can say that one is no trip, and which lines are of it and which are not.
  */
 import { merchantOf } from "../core/classify";
-import { addDays, daysBetween, type Day } from "../core/dates";
+import { addDays, daysBetween, isDay, type Day } from "../core/dates";
 import { newId } from "../core/ids";
 import { summarize, type Entry } from "../core/analytics";
 import { fold } from "../core/text";
 import type { Store } from "../vault/sync";
-import { BOOK } from "./ledger";
+import { BOOK, imports } from "./ledger";
 import { sharesOf } from "./month";
 import type { Share } from "./overview";
 import { onceFor } from "./once";
@@ -19,7 +19,7 @@ import { rawOf, tellingOf } from "./onemoney";
 import { queryIndex } from "./query";
 import { LAND, PROVINCES, type Area } from "./towns";
 import { counted, type Shown } from "./transactions";
-import { whereOf, type Where } from "./whereabouts";
+import { inChina, whereOf, type Where } from "./whereabouts";
 
 /** `spent` and what it was spent on, in one currency, the largest first; `days`: what each day of the trip took. */
 export type Spent = { spent: number; shares: Share[] };
@@ -46,16 +46,20 @@ const ONLINE = new RegExp(`(?:^| )(?:${[
   "WWW|HTTP|HTTPS|AMZN|AMAZON|APPLE|GOOGLE|MICROSOFT|NETFLIX|SPOTIFY|PAYPAL|STEAM|STEAMGAMES|OPENAI|ANTHROPIC|GITHUB|ADOBE|CANVA|DROPBOX|ZOOM|AUDIBLE|DISNEY ?PLUS|TICKETMASTER|TICKETWEB|EVENTBRITE|STUBHUB|SHOPIFY",
   "ETSY|EBAY|TEMU|SHEIN|ALIEXPRESS|WAYFAIR|SSENSE|UBER|UBEREATS|UBERTRIP|LYFT|DOORDASH|SKIPTHEDISHES|SKIP THE DISHES|FANTUAN|HUNGRYPANDA|INSTACART|AIRBNB|EXPEDIA|HOTELS COM|BOOKING|AGODA|TRIP COM|CTRIP|KLOOK|VRBO|PRICELINE|HOPPER",
   "AIR ?CANADA|WESTJET|FLAIR|PORTER AIR\\w*|AIR TRANSAT|SUNWING|DELTA AIR|UNITED AIR\\w*|ALASKA AIR\\w*|AMERICAN AIR\\w*|CATHAY|EVA AIR|CHINA \\w+ AIR\\w*|AIR CHINA|TELUS|ROGERS|FIDO|KOODO|FREEDOM MOBILE|VIRGIN PLUS|PRESTO|COMPASS",
+  // (parked, charged or rented by an app, wherever it was; and offices that everybody in the province pays)
+  "HONK|HONKMOBILE|PAYBYPHONE|PARKMOBILE|INDIGO PARK|PRECISE PARKLINK|FLO|CHARGEPOINT|TESLA|ZIPCAR|TURO|LIME|BC PARKS|DISCOVER CAMPING|ICBC|BC HYDRO|SERVICE BC|CANADA POST",
 ].join("|")})(?= |$)|(?:^| )(?:1 )?8(?:00|33|44|55|66|77|88) \d{3} ?\d{4}(?= |$)`);
 const SITE = /\.(?:COM|CA|NET|ORG|IO|AI|APP|CO)(?![A-Z0-9])/i;
 /** A room for the night. Its slip has the town it is in, and it is often paid for long before. */
 const LODGING = /(?:^| )(?:HOTELS?|INNS?|RESORTS?|LODGE|HOSTEL|MOTEL|SUITES|B AND B|BNB|MARRIOTT|HILTON|HYATT|SHERATON|WESTIN|FAIRMONT|HOLIDAY INN|BEST WESTERN|RAMADA|COAST HOTELS?|SANDMAN|CAMPGROUND|CABINS?|RYOKAN|APA HOTEL|TOYOKO INN|PARKS CANADA)(?= |$)/;
-const AIRLINE = /(?:^| )(?:AIR CANADA|AIRCANADA|WESTJET|FLAIR|PORTER|AIR TRANSAT|SUNWING|AIRLINES?|AIRWAYS|AIR LINES|CATHAY|EVA AIR|AIR CHINA|KOREAN AIR|ANA|LUFTHANSA|KLM)(?= |$)/;
+const AIRLINE = /机票|航空|(?:^| )(?:CHINA (?:EASTERN|SOUTHERN)|(?:XIAMEN|SICHUAN|HAINAN|BEIJING CAPITAL) AIR|AIR CANADA|AIRCANADA|WESTJET|FLAIR|PORTER|AIR TRANSAT|SUNWING|AIRLINES?|AIRWAYS|AIR LINES|CATHAY|EVA AIR|AIR CHINA|KOREAN AIR|ANA|LUFTHANSA|KLM)(?= |$)/;
 /** Where companies that sell on the web have their offices, which their lines name: a day there takes more to believe. */
 const OFFICES = new Set(["Greater Toronto", "Montréal", "Winnipeg", "Calgary", "Edmonton", "Ottawa", "San Francisco", "Silicon Valley", "New York", "Los Angeles", "London", "Singapore", "Hong Kong", "Amsterdam", "Dublin", "Luxembourg"]);
 /** What a till writes, and a website does not: a shop's number, the mark of a card reader. */
 const TILL = /^\W*(?:SQ|TST)\b|#\s?\d{2,}/i;
-const AIRPORT = /(?:^| )(?:AIRPORT|YVR|YYZ|YYC|YEG|YUL|YYJ|YLW|SEATAC|FERRIES|FERRY)(?= |$)/;
+const AIRPORT = /(?:^| )(?:AIRPORT|YVR|YYZ|YYC|YEG|YUL|YYJ|YLW|SEATAC)(?= |$)/;
+/** On the way to somewhere, but not in the town on its slip: that is where its office is. */
+const FERRY = /(?:^| )(?:BCF|BCFERRIES|FERRIES|FERRY)(?= |$)/;
 
 /** What somebody is spending where they are. The rest (rent, bills, subscriptions) goes on at home. */
 const THERE = new Set(["dining", "groceries", "transport", "entertainment", "health"]), BESIDES = new Set(["shopping", "gifts", "other", "travel", "family"]);
@@ -74,8 +78,16 @@ const SETTLED = 4;
 const QUIET = 3, QUIET_ABROAD = 6;
 /** Gone to so many times within `OFTEN_DAYS`: where they work, or a friend lives, and no trip. */
 const OFTEN = 6, OFTEN_DAYS = 120;
-/** A flight or a room is paid for this long before, at most, and its last bill comes so long after. */
-const AHEAD = 300, AFTER = 7;
+/** A flight or a room is paid for this long before, at most, and its last bill comes so long after; what is as likely for something nearer by, not so long. */
+const AHEAD = 300, SOON = 60, AFTER = 7;
+
+/** Paid with Alipay or WeChat Pay by somebody at a table or on a bus; and what is paid with them from anywhere at all, or ahead. */
+const TABLE = new Set(["dining", "groceries", "transport"]);
+const ANYWHERE = /外卖|饿了么|跑腿|淘宝|天猫|京东|拼多多|抖音|线上|网上|网络|在线|商城|充值|会员|话费|12306|铁路|火车票|高铁票|机票|航空|携程|飞猪|同程|去哪儿|ETC|高速|加油卡|亲情|亲属|代付/;
+/** On so many days, at least, in a row that no meal at home breaks. */
+const WALLET_DAYS = 4;
+/** Two statements so many days apart leave nothing out; and where no statement says its days, a card is known to be here while its lines are not further apart than this. */
+const JOINT = 5, LINES_APART = 35;
 
 type Seen = { row: Shown; day: Day; where: Where; key: string; category: string | null; who: string; strong: boolean; lodging: boolean };
 
@@ -89,8 +101,9 @@ function weight(run: readonly Seen[], months: ReadonlyMap<string, number>): numb
     shops.set(s.who, Math.max(shops.get(s.who) ?? 0, sure));
     if (s.strong) days.set(s.who, (days.get(s.who) ?? new Set()).add(s.day));
   }
-  // (a room by itself is paid for from home)
-  return run.every((s) => s.lodging) ? 0 : [...shops].reduce((n, [who, w]) => n + w + Math.min(1, ((days.get(who)?.size ?? 1) - 1) / 2), 0);
+  // (a room by itself is paid for from home; and one company alone, in a town nearer than another country, may have its office there)
+  if (run.every((s) => s.lodging) || (shops.size < 2 && run.every((s) => zoneOf(s.where.area) !== "abroad"))) return 0;
+  return [...shops].reduce((n, [who, w]) => n + w + Math.min(1, ((days.get(who)?.size ?? 1) - 1) / 2), 0);
 }
 /** Without the towns that only a web shop's line or two speaks of, in a run of days that was spent in others. */
 function without(run: readonly Seen[], months: ReadonlyMap<string, number>): Seen[] {
@@ -100,12 +113,37 @@ function without(run: readonly Seen[], months: ReadonlyMap<string, number>): See
   return real.size && real.size < of.size ? run.filter((s) => real.has(s.key)) : [...run];
 }
 const keyOf = (w: Where): string => w.area.id;
+/**
+ * Alipay and WeChat Pay say nothing of where somebody was, and half of Vancouver's noodle shops take them too. But who eats
+ * and rides on them day after day, and eats nothing at home meanwhile (`free`) by the card whose statements are here to tell
+ * of those days (`shown`), is in China. Not where a card says that it was Tokyo.
+ */
+function inAnApp(apps: readonly Seen[], cards: readonly Seen[], free: (day: Day) => boolean, shown: (from: Day, to: Day) => boolean): Seen[] {
+  const out: Seen[] = [], far = cards.filter((s) => zoneOf(s.where.area) === "abroad" && s.where.area.in !== "CHN");
+  const elsewhere = (day: Day): boolean => {
+    const before = far.filter((s) => s.day <= day && daysBetween(s.day, day) <= QUIET_ABROAD).at(-1), after = far.find((s) => s.day >= day && daysBetween(day, s.day) <= QUIET_ABROAD);
+    return !!before && !!after && (before.day === day || before.where.area.in === after.where.area.in);
+  };
+  let group: Seen[] = [];
+  const end = (): void => {
+    if (new Set(group.map((s) => s.day)).size >= WALLET_DAYS && shown(group[0]!.day, group.at(-1)!.day)) out.push(...group);
+    group = [];
+  };
+  for (const s of apps) {
+    if (!free(s.day) || elsewhere(s.day)) continue;
+    const last = group.at(-1);
+    if (last && (daysBetween(last.day, s.day) > QUIET_ABROAD || Array.from({ length: Math.max(0, daysBetween(last.day, s.day) - 1) }, (_, i) => addDays(last.day, i + 1)).some((day) => !free(day)))) end();
+    group.push(s);
+  }
+  if (group.length) end();
+  return out;
+}
 const inCanada = (a: Area): boolean => PROVINCES.has(a.in);
 
 export const tripsOf = (store: Store): readonly Trip[] => onceFor(store, `trips ${tellingOf(store)}`, () => find(store));
 
 function find(store: Store): Trip[] {
-  const index = queryIndex(store), wheres = new Map<string, Where | undefined>(), seen: Seen[] = [], all: { row: Shown; day: Day; where?: Where; online: boolean; text: string }[] = [];
+  const index = queryIndex(store), wheres = new Map<string, Where | undefined>(), seen: Seen[] = [], apps: Seen[] = [], all: { row: Shown; day: Day; where?: Where; online: boolean; text: string }[] = [];
   for (const row of index.rows) {
     const { txn, account, classified } = row;
     if (account.closed || txn.pair !== undefined) continue;
@@ -116,13 +154,19 @@ function find(store: Store): Trip[] {
     const where = wheres.get(at), day = txn.date ?? txn.posted, online = ONLINE.test(text) || SITE.test(txn.description);
     // (said to be of no trip: it is not counted, and says all the same that somebody was there)
     if (txn.trip !== "no") all.push({ row, day, ...(where ? { where } : {}), online, text });
-    if (!where || online || txn.amount >= 0) continue;
+    if (account.wallet === "alipay" || account.wallet === "wechat") {
+      const words = `${txn.description} ${txn.memo ?? ""}`, { category } = classified;
+      if (!where && txn.amount < 0 && category !== null && TABLE.has(category) && !ANYWHERE.test(words)) { const there = inChina(txn.description); apps.push({ row, day, where: there, key: keyOf(there), category, who: fold(merchantOf(txn, classified)), strong: true, lodging: false }); }
+      continue;
+    }
+    if (!where || online || txn.amount >= 0 || FERRY.test(text)) continue;
     const category = classified.category, lodging = LODGING.test(text), there = category === null || THERE.has(category);
     if (!there && !BESIDES.has(category!)) continue;
     seen.push({ row, day, where, key: keyOf(where), category, who: fold(merchantOf(txn, classified)), strong: category !== null && THERE.has(category), lodging });
   }
   if (!seen.length) return [];
-  seen.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.row.txn.id < b.row.txn.id ? -1 : 1));
+  const sooner = (a: Seen, b: Seen): number => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.row.txn.id < b.row.txn.id ? -1 : 1);
+  seen.sort(sooner);
 
   // ---- home: where the most days were spent, in the weeks around each day. Only a place in Canada can be
   const on = new Map<string, Day[]>();
@@ -138,6 +182,21 @@ function find(store: Store): Trip[] {
     }
     return homes.get(day);
   };
+
+  /** Are the statements here, from one day to another, of the card that they eat with at home? */
+  const shown = (from: Day, to: Day): boolean => {
+    const home = homeOn(from), by = new Map<string, number>();
+    for (const s of seen) if (s.key === home && s.strong && s.day >= addDays(from, -AROUND) && s.day <= addDays(to, AROUND)) by.set(s.row.account.id, (by.get(s.row.account.id) ?? 0) + 1);
+    const card = [...by].sort((a, b) => b[1] - a[1])[0]?.[0];
+    if (card === undefined) return false;
+    let upTo = addDays(from, -1);
+    for (const r of imports(store).filter((r) => r.account === card && isDay(r.from) && isDay(r.to)).sort((a, b) => (a.from! < b.from! ? -1 : 1))) if (r.from! <= addDays(upTo, JOINT) && r.to! > upTo) upTo = r.to!;
+    if (upTo >= to) return true;
+    const days = [...new Set(index.rows.filter((r) => r.account.id === card).map((r) => r.txn.posted))].sort(), i = days.findIndex((day) => day >= from), last = days.findIndex((day) => day >= to);
+    return i > 0 && last >= i && days.slice(i, last + 1).every((day, n) => daysBetween(days[i + n - 1]!, day) <= LINES_APART);
+  };
+  const there = apps.length < WALLET_DAYS ? [] : inAnApp(apps.sort(sooner), seen, (day) => { const home = homeOn(day); return home !== undefined && !on.get(home)!.includes(day); }, shown);
+  if (there.length) { seen.push(...there); seen.sort(sooner); }
 
   // ---- away: days near each other, somewhere else, with nothing bought at home between them
   const abroad = (s: Seen): boolean => LAND.has(s.where.area.in) || s.where.area.in === "EUR";
@@ -180,7 +239,7 @@ function find(store: Store): Trip[] {
   };
   const areas = new Map(seen.map((s) => [s.key, s.where.area]));
   // ---- what each took
-  const regular = regularOf(all.map((a) => a.row)), trips = kept.map((run) => ({ run, ids: new Set(run.map((s) => s.row.txn.id)), from: run[0]!.day, to: run.at(-1)!.day, keys: new Set(run.map((s) => s.key)), far: farFrom(homeOn(run[0]!.day), run), lines: [] as Shown[], offered: [] as Shown[] }));
+  const regular = regularOf(all.map((a) => a.row)), trips = kept.map((run) => ({ run, ids: new Set(run.map((s) => s.row.txn.id)), from: run[0]!.day, to: run.at(-1)!.day, keys: new Set(run.map((s) => s.key)), far: farFrom(homeOn(run[0]!.day), run), abroad: run.some(abroad), lines: [] as Shown[], offered: [] as Shown[] }));
   const onDay = new Map(trips.flatMap((t) => Array.from({ length: daysBetween(t.from, t.to) + 1 }, (_, i) => [addDays(t.from, i), t] as const)));
   for (const { row, day, where, online, text } of all) {
     const { txn, classified } = row, { category } = classified;
@@ -191,19 +250,21 @@ function find(store: Store): Trip[] {
     const here = onDay.get(day);
     if (here) {
       const home = homeOn(day), edge = day === here.from || day === here.to;
-      const spending = category === null || THERE.has(category) || BESIDES.has(category);
+      const spending = (category === null || THERE.has(category) || BESIDES.has(category)) && !(row.account.wallet && row.account.wallet !== "cash" && !here.abroad);
       const at = where && !online ? keyOf(where) : undefined;
       // (what is paid at home on the way out or back is of the trip where it is the airport's or the ferry's)
-      const ours = at === undefined ? spending && !regular.has(txn.id) && !(online && category !== "transport" && category !== "dining" && category !== "travel") : (spending && here.keys.has(at)) || (at === home && edge && AIRPORT.test(text));
+      const ours = at === undefined ? spending && !regular.has(txn.id) && !(online && category !== "transport" && category !== "dining" && category !== "travel") : (spending && here.keys.has(at)) || FERRY.test(text) || (at === home && edge && AIRPORT.test(text));
       if (ours && (category !== null || at !== undefined || row.account.kind === "credit")) here.lines.push(row);
       continue;
     }
-    if (category !== "travel" && !(where && !online && LODGING.test(text))) continue;
+    const ferry = FERRY.test(text);
+    if (category !== "travel" && !ferry && !(where && !online && LODGING.test(text))) continue;
     // (a room in the very place, or the last of its bills: of it beyond doubt; the rest is offered for the next trip there is)
     const after = trips.find((t) => day > t.to && daysBetween(t.to, day) <= AFTER), flight = AIRLINE.test(text);
-    // (nobody flies to the next town, or needs a room for an afternoon)
-    const next = trips.find((t) => t.from > day && t.from > past && daysBetween(day, t.from) <= AHEAD && (flight ? t.far : t.to > t.from));
-    const of = where && !online ? trips.find((t) => t.keys.has(keyOf(where)) && ((t.from > day && daysBetween(day, t.from) <= AHEAD) || (day > t.to && daysBetween(t.to, day) <= AFTER))) : undefined;
+    // (nobody flies to the next town if there is a far one to come, or needs a room for an afternoon)
+    const coming = (within: number, fits: (t: (typeof trips)[number]) => boolean) => trips.find((t) => t.from > day && t.from > past && daysBetween(day, t.from) <= within && fits(t));
+    const next = flight ? coming(AHEAD, (t) => t.far) ?? coming(SOON, (t) => t.to > t.from) : ferry ? coming(SOON, () => true) : coming(AHEAD, (t) => t.to > t.from);
+    const of = where && !online && !ferry ? trips.find((t) => t.keys.has(keyOf(where)) && ((t.from > day && daysBetween(day, t.from) <= AHEAD) || (day > t.to && daysBetween(t.to, day) <= AFTER))) : undefined;
     if (of && !past) of.lines.push(row);
     else { const for1 = (past ? undefined : after) ?? next; if (for1) for1.offered.push(row); }
   }

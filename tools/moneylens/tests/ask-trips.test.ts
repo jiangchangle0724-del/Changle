@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ask, ideasOf } from "../src/app/ask";
 import type { TripsTold } from "../src/app/asktrips";
-import { aYear, emptyBook, atHome } from "./triphelp";
+import { aYear, emptyBook, atHome, inChinaFor, withAlipay } from "./triphelp";
 
 const TODAY = "2026-12-30", ALL = ["Greater Toronto", "Tokyo", "Seattle", "Tofino", "Kelowna", "Whistler"];
 type Want = [what: TripsTold["what"], places: readonly string[], more?: string];
@@ -40,6 +40,17 @@ test("some eighty ways of asking about a trip, each understood for which, and fo
     if (r.status !== "told" || r.told.about !== "trips") continue;
     assert.deepEqual([r.told.what, r.told.trips.map((t) => t.places[0]!.en)], [what, places], q);
     assert.equal(r.told.part ? "part" : r.told.only ? "only" : r.told.one, more, q);
+  }
+});
+
+test("going back to China is asked about as people from there say it", async () => {
+  const book = await emptyBook(), pay = withAlipay(book);
+  atHome(book, "2026-01-02", "2026-12-29", [["2026-05-10", "2026-05-29"]]);
+  inChinaFor(pay, "2026-05-10", "2026-05-29", () => "北京地铁");
+  for (const [q, what, more] of [["上次回国花了多少", "cost", "last"], ["回国花了多少钱", "cost"], ["回国一共花了多少", "cost"], ["今年回国花了多少", "cost"], ["回国待了几天", "days"], ["什么时候回国的", "when"], ["回国吃饭花了多少", "cost", "only"], ["在国内吃饭花了多少", "cost", "only"], ["在中国花了多少", "cost"], ["在北京花了多少", "cost"]] as const) {
+    const r = ask(q, book.store, TODAY);
+    assert.ok(r.status === "told" && r.told.about === "trips", `${q}: ${JSON.stringify(r).slice(0, 160)}`);
+    if (r.status === "told" && r.told.about === "trips") assert.deepEqual([r.told.what, r.told.trips.length, r.told.only ? "only" : r.told.one], [what, 1, more], q);
   }
 });
 

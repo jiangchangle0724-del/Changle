@@ -75,6 +75,16 @@ function read(text: string): Where | undefined {
   return townAlone(words);
 }
 
+/** The city's own metro, bus or station. (「兰州拉面」 and 「北京烤鸭」 are to eat.) */
+const RIDE = /^.{0,4}(?:地铁|轨道|公交|公共交通|公共汽车|巴士|出租|机场|一卡通|[东南西北]?站)/;
+let cities: Area[] | undefined;
+/** What a line of Alipay's or WeChat Pay's says of where in China somebody was, who was there: the city where its metro says it, else the country. Whether they were there is for trips.ts to tell. */
+export function inChina(text: string): Where {
+  cities ??= [...new Map([...TOWNS.get("CHN")!.values()].map((a) => [a.id, a])).values()];
+  const area = cities.find((a) => a.zh && text.startsWith(a.zh) && RIDE.test(text.slice(a.zh.length)));
+  return { area: area ?? whole("CHN"), named: true };
+}
+
 /** The place, or nothing. */
 export function whereOf(t: Pick<Txn, "description" | "memo" | "foreign">): Where | undefined {
   const said = read(t.description) ?? (t.memo ? read(t.memo) : undefined), money = t.foreign?.currency;

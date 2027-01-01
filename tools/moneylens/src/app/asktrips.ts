@@ -83,6 +83,8 @@ export function tripAsked(text: string, book: Store, today: Day): TripsTold | nu
   // (「最近」 before a trip says which one, and no stretch of days)
   const store = inOne(book), time = read(text, store, today).parts.find((p) => p.kind === "time" && !p.not && !/^(?:最近|近来|lately|recently|recent)$/i.test(p.text));
   let left = plain(time ? `${text.slice(0, time.at)} ${text.slice(time.end)}` : text).replace(/\s+/g, " ").trim();
+  // (said by people from there: 「上次回国花了多少」)
+  left = left.replace(/回国/g, "回中国").replace(/在国内/g, "在中国");
   const spoken = SAID.test(left) && !MONEY_WENT.test(left);
   // (the longest name there is in it; of several places of one name, one that was gone to)
   const here = named().filter(({ said }) => (/^[\x20-\x7e]+$/.test(said) ? new RegExp(`(?:^|[^a-z])${escaped(said)}(?![a-z])`).test(left) : left.includes(said)));
@@ -91,7 +93,7 @@ export function tripAsked(text: string, book: Store, today: Day): TripsTold | nu
   if (name && name.area.id === all[0]!.home?.id) return null;
   // (a place where nobody was is only asked about where it is said that one went there; and a kind of spending, where it is said to be there: 「东京饭店」 is a restaurant)
   const been = !!name && all.some((x) => at(x, name)), to = name && escaped(name.said);
-  const going = !name || new RegExp(`(?:去|到|飞|在|喺)(?:了|过|咗)?(?:的)?${to}|${to}(?:[那嗰这]?(?:个)?[次趟回]|之行|之旅|旅行|旅游|的)|(?:^|[^a-z])(?:to|in|visit(?:ed|ing)?|around|at) ${to}(?![a-z])|${to}(?: \\w+)? (?:trip|vacation|holiday)`, "i").test(left);
+  const going = !name || new RegExp(`(?:去|到|飞|在|喺|回)(?:了|过|咗)?(?:的)?${to}|${to}(?:[那嗰这]?(?:个)?[次趟回]|之行|之旅|旅行|旅游|的)|(?:^|[^a-z])(?:to|in|visit(?:ed|ing)?|around|at) ${to}(?![a-z])|${to}(?: \\w+)? (?:trip|vacation|holiday)`, "i").test(left);
   if (name && !been && !going) return null;
   if (name) left = left.replace(name.said, " ");
   // what else is said: nothing, or one kind of spending

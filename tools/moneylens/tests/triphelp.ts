@@ -8,7 +8,8 @@ import { MemoryCache } from "../src/vault/memory";
 import type { Store } from "../src/vault/sync";
 import { testVault } from "./vaulthelp";
 
-export type Book = { store: Store; card: string; put: (day: string, cents: number, description: string, more?: Partial<Txn>) => string };
+type Put = (day: string, cents: number, description: string, more?: Partial<Txn>) => string;
+export type Book = { store: Store; card: string; put: Put };
 /** A book with one card in it, and nothing on it yet. */
 export async function emptyBook(): Promise<Book> {
   const store = await openLedger(await testVault(), new MemoryCache()), card = newId();
@@ -51,4 +52,19 @@ export async function aYear(): Promise<Book> {
   // three days in Toronto
   put("2026-11-10", 4100, "MAPLESHADE THAI TORONTO ON", eat); put("2026-11-11", 2600, "GRANARY HALL TORONTO ON", { category: "groceries" }); put("2026-11-12", 900, "DUSKFOG COFFEE YYZ MISSISSAUGA ON", eat); put("2026-11-10", 3300, "GLOWCAB RIDE", fuel);
   return book;
+}
+
+/** Alipay, in the same book. */
+export function withAlipay({ store }: Book): Put {
+  const app = newId();
+  store.add("account", "profile", { id: app, kind: "chequing", name: "支付宝", currency: "CNY", wallet: "alipay" });
+  return (day, cents, description, more = {}) => { const id = newId(); if (!store.add("txn", groupOf(app), { id, account: app, posted: day, amount: -cents, description, ...more }).ok) throw new Error("refused"); return id; };
+}
+/** Days in China: breakfast and a metro, and every third day a market. */
+export function inChinaFor(pay: Put, from: string, to: string, metro: (day: string) => string): void {
+  for (let day = from, n = 0; day <= to; day = addDays(day, 1), n++) {
+    pay(day, 1500 + n * 10, ["晨露早点铺", "云朵面馆", "竹影小厨"][n % 3]!, { category: "dining" });
+    if (n % 2) pay(day, 400, metro(day), { category: "transport" });
+    if (n % 3 === 2) pay(day, 6200, "青禾生鲜", { category: "groceries" });
+  }
 }

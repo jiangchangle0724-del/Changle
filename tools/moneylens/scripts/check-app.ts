@@ -3142,7 +3142,7 @@ try {
     const screens = [
       ["import", "Import a statement"], ["budgets", "Budgets"], ["more", "More"], ["worth", "What you have"],
       ["devices", "Devices and activity"], ["erase", "Erase the vault"], ["sort", "Quick sort"],
-      ["goals", "Goals"], ["rules", "Rules and names"], ["review", "Month in review"],
+      ["goals", "Goals"], ["trips", "Trips"], ["rules", "Rules and names"], ["review", "Month in review"],
       ["overview", "Overview"], ["report", "Year report"], ["privacy", "Privacy and data"],
       ["feedback", "Send feedback"], ["survey", "Help us improve"], ["owner", "Owner"],
       ["doc-terms", "Terms and notices"], ["doc-privacy", "Terms and notices"], ["doc-disclaimers", "Terms and notices"],
@@ -3768,6 +3768,37 @@ try {
     await title(demo, "目标").waitFor();
     await demo.locator(".goal-row").filter({ hasText: "应急备用金" }).getByText("存了 $14,113.05，目标 $20,000.00", { exact: true }).waitFor();
     await screen(demo, "demo-goals");
+    await banner();
+    await demo.goBack();
+    await homeTitle(demo).waitFor();
+    assert.equal(demo.url(), ORIGIN + "/demo");
+    // ACC-13: the demo's trips, found in what its slips say: on the map and in flower, what was paid for beforehand added
+    // and taken back, a day opened, the other trip chosen; out to its lines and back to the same trip.
+    await demo.locator(".nav").getByRole("button", { name: "旅行", exact: true }).click();
+    await title(demo, "旅行").waitFor();
+    const trip = demo.locator(".trip-front"), tripSum = trip.locator(".wallet-amount .sr-only");
+    await trip.getByRole("heading", { name: "托菲诺 Tofino", exact: true }).waitFor();
+    await trip.getByText("2026 年出门 2 次，一共 5 天", { exact: true }).waitFor();
+    await trip.getByText("7 月 18 日 – 20 日 · 3 天", { exact: true }).waitFor();
+    await trip.getByRole("img", { name: "去过的地方：托菲诺 Tofino、惠斯勒 Whistler", exact: true }).waitFor();
+    assert.deepEqual([await trip.locator(".trip-bloom path").count(), await trip.locator(".trip-home").count(), await tripSum.innerText()], [5, 1, "$683.25"]);
+    await demo.getByRole("button", { name: "算上 灯舟旅行 Driftlantern Travel", exact: true }).click();
+    await tripSum.getByText("$1,295.25", { exact: true }).waitFor();
+    await demo.locator(".trip-day").filter({ hasText: "出发前付的" }).getByText("$612.00", { exact: true }).waitFor();
+    await demo.getByRole("button", { name: "撤销", exact: true }).click();
+    await tripSum.getByText("$683.25", { exact: true }).waitFor();
+    await demo.locator(".trip-day-row").first().click();
+    await demo.locator(".trip-day").first().getByRole("button", { name: "浪阁旅馆 Waveloft Inn 不是这次的", exact: true }).waitFor();
+    assert.equal(await demo.locator(".trip-day").first().locator(".trip-line").count(), 3);
+    await screen(demo, "demo-trips");
+    await trip.locator(".months-row").getByText("惠斯勒", { exact: true }).click();
+    await trip.getByRole("heading", { name: "惠斯勒 Whistler", exact: true }).waitFor();
+    await demo.getByRole("button", { name: "这次的每一笔", exact: true }).click();
+    await title(demo, "流水").waitFor();
+    await demo.locator(".ledger-only").getByText(/^惠斯勒 Whistler · /).waitFor();
+    assert.equal(await demo.locator(".line-head").count(), 3);
+    await demo.goBack();
+    await trip.getByRole("heading", { name: "惠斯勒 Whistler", exact: true }).waitFor();
     await banner();
     await demo.goBack();
     await homeTitle(demo).waitFor();

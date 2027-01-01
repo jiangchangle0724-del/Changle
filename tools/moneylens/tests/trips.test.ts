@@ -9,14 +9,19 @@ import { insightsOf, visibleInsights } from "../src/app/insights";
 import { accounts, groupOf } from "../src/app/ledger";
 import { openLedger } from "../src/app/relationships";
 import { listed } from "../src/app/transactions";
+import { goBy } from "../src/app/onemoney";
 import { countAgain, countFor, noTrip, tripAfterAll, tripsOf, type Trip } from "../src/app/trips";
 import { whereOf } from "../src/app/whereabouts";
 import { addDays } from "../src/core/dates";
 import { newId } from "../src/core/ids";
+import { RateTable } from "../src/core/rates";
 import { MemoryCache } from "../src/vault/memory";
 import type { Store } from "../src/vault/sync";
-import { atHome, aYear, AWAY, emptyBook } from "./triphelp";
+import { atHome, aYear, AWAY, emptyBook, inChinaFor, withAlipay } from "./triphelp";
 import { testVault } from "./vaulthelp";
+
+(globalThis as { document?: unknown }).document ??= { documentElement: {} };
+const { setLang } = await import("../web/app/i18n"), { insightText } = await import("../web/app/ui/Insights");
 
 const said = (t: Trip): string => `${t.from.slice(5)} ${t.to.slice(5)} ${t.places.map((p) => p.en).join(", ")}`;
 const at = (description: string, more: object = {}): string | undefined => whereOf({ description, ...more } as never)?.area.id;
@@ -69,9 +74,27 @@ test("what is bought on the web, from a town where its company is, is no trip; n
     put(`${month}-04`, 1900, "MOONMIRROR PLAY SAN FRANCISCO CA", { category: "entertainment" });
     put(`${month}-20`, 2500, "PAYPAL *EMBERWICK BELLEVUE WA", { category: "shopping" });
   }
+  // parked and charged by an app in one week, and a ferry and a campsite booked from the province's capital on one day
+  for (const day of ["2026-08-03", "2026-08-05", "2026-08-07"]) { put(day, 900, "FLO QUEBEC QC", { category: "transport" }); put(day, 600, "HONKMOBILE TORONTO ON", { category: "transport" }); }
+  put("2026-05-04", 7200, "BC FERRIES VICTORIA BC", { category: "transport" }); put("2026-05-04", 7000, "BC PARKS VICTORIA BC", { category: "travel" });
+  for (const day of ["2026-06-02", "2026-06-03", "2026-06-05"]) put(day, 1500, "MOSSGATE EV POWER OTTAWA ON", { category: "transport" });
   // three of them in one week, which looks the most like it
   put("2026-10-05", 5200, "INKWELL BOOKS TORONTO ON", { category: "shopping" }); put("2026-10-06", 8100, "BIRCHLANE OUTFITTERS TORONTO ON", { category: "shopping" }); put("2026-10-07", 3300, "TASSELPOUCH.CA MISSISSAUGA ON", { category: "shopping" });
   assert.deepEqual(tripsOf(store).map(said), []);
+});
+
+test("a web shop's line in the days of a trip is no part of it, and its town no place of it; the next country is", async () => {
+  const { store, put } = await aYear(), tofino = (): Trip => tripsOf(store).find((t) => t.places[0]!.en === "Tofino")!, was = tofino();
+  put("2026-07-05", 4400, "INKWELL BOOKS TORONTO ON", { category: "shopping" }); put("2026-07-06", 5200, "BIRCHLANE OUTFITTERS MONTREAL QC", { category: "shopping" }); put("2026-07-04", 3100, "SPROUTBOX MEALS HONG KONG HKG", { category: "groceries" });
+  assert.deepEqual([said(tofino()), tofino().sums[0]!.spent, tripsOf(store).length], [said(was), was.sums[0]!.spent, 6]);
+  // from one country straight on to the next is one trip; Europe, said only by its money, is no place beside its own towns
+  const far = await emptyBook(), eat = { category: "dining" };
+  atHome(far, "2026-06-01", "2026-12-20", [["2026-09-05", "2026-09-12"], ["2026-10-20", "2026-10-22"]]);
+  for (const [day, line] of [["05", "KOMOREBI NOODLES TOKYO JPN"], ["06", "HOSHI CURRY TOKYO JPN"], ["08", "PAPERLEAF SWEETS KYOTO JPN"], ["10", "JADE KITE DUMPLINGS TAIPEI TWN"], ["11", "LANTERN HOUSE TEA TAIPEI TWN"], ["12", "FROSTBUN BAKERY TAINAN TWN"]]) far.put(`2026-09-${day}`, 1100, line!, eat);
+  for (const [day, line] of [["20", "EMBERWICK CAFE PARIS FRA"], ["21", "VELVETSPOON BISTRO PARIS FRA"], ["22", "FROSTBUN BAKERY PARIS FRA"]]) far.put(`2026-10-${day}`, 1900, line!, eat);
+  far.put("2026-10-21", 2500, "GULLPIER MUSEUM", { category: "entertainment", foreign: { currency: "EUR", amount: -1700 } as never });
+  assert.deepEqual(tripsOf(far.store).map((t) => [said(t), t.lands?.map((l) => l.en)]), [["10-20 10-22 Paris", ["France"]], ["09-05 09-12 Tokyo, Taipei, Kyoto, Tainan", ["Japan", "Taiwan"]]]);
+  assert.equal(tripsOf(far.store)[0]!.sums[0]!.spent, 3 * 1900 + 2500);
 });
 
 test("a place gone to week after week is no trip; the same shops on every trip to one place are still signs of being there", async () => {
@@ -100,7 +123,7 @@ test("somebody who moved has another home from then on; one whose statements nam
 });
 
 test("the person's word: added, left out, not for this one but for the next, no trip at all; each taken back", async () => {
-  const { store } = await aYear();
+  const { store, put } = await aYear();
   const trip = (place: string): Trip => tripsOf(store).find((t) => t.places.some((p) => p.en === place))!;
   // the flight was for Japan: it counts from then on, on no day of it
   const [flight] = trip("Tokyo").offered, before = trip("Tokyo").sums[0]!.spent;
@@ -127,6 +150,9 @@ test("the person's word: added, left out, not for this one but for the next, no 
   // and the last of it: a day less
   assert.ok(countFor(store, trip("Tofino"), trip("Tofino").lines[0]!, false));
   assert.deepEqual([trip("Tofino").to, trip("Tofino").days], ["2026-07-05", 3]);
+  // a ferry that was booked some weeks before is asked about as well
+  const ferry = put("2026-06-20", 9100, "BC FERRIES VICTORIA BC", { category: "transport" });
+  assert.deepEqual(trip("Tofino").offered.map((o) => o.txn.id), [ferry]);
   // no trip, and one after all
   const id = noTrip(store, trip("Seattle"));
   assert.ok(id !== null && trip("Seattle") === undefined && tripsOf(store).length === 5);
@@ -154,8 +180,88 @@ test("the home tells of a trip for some weeks after it, and says when it is why 
   assert.ok(!on("2026-10-31").some((i) => i.kind === "trip" && i.trip.places[0]!.en === "Tofino"));
   // (the same finding in the month after it: put away once, it stays away)
   assert.equal(on("2026-08-05").find((i) => i.kind === "trip")!.id, told.id);
-  const more = on("2026-07-20").find((i) => i.kind === "rise" && i.category === "dining");
-  if (more?.kind === "rise") assert.equal(more.away?.trip.places[0]!.en, "Tofino");
+  // dinners by the sea are why more went on eating out; what was spent at home is not
+  const book = await emptyBook();
+  atHome(book, "2026-01-02", "2026-07-20", [["2026-07-03", "2026-07-06"]]);
+  for (const [day, line] of [["2026-07-03", "TIDEBELL FISH HOUSE TOFINO BC"], ["2026-07-04", "KELPHOUSE RESTAURANT TOFINO BC"], ["2026-07-05", "FOGSPOON SUPPER CLUB TOFINO BC"]] as const) book.put(day, 21000, line, { category: "dining" });
+  book.put("2026-07-10", 39000, "QUILLCRATE HOME VANCOUVER BC", { category: "shopping" });
+  // (a month of some lines is looked at, one of a few is not)
+  for (let n = 1; n <= 20; n++) if (n < 3 || n > 6) book.put(`2026-07-${String(n).padStart(2, "0")}`, 300, "PAPERRAIL TRANSIT VANCOUVER BC", { category: "transport" });
+  const rises = visibleInsights(book.store, insightsOf(book.store, "2026-07-20")).visible.filter((i) => i.kind === "rise");
+  assert.deepEqual(rises.map((i) => (i.kind === "rise" ? [i.category, i.away?.trip.places[0]!.en, i.away?.amount] : [])).sort(), [["dining", "Tofino", 63000], ["shopping", undefined, undefined]]);
+  // and how it is said, in both languages
+  for (const [lang, trip, rise] of [["zh", "去了托菲诺 Tofino，3 天一共花了 $630.00", "其中 $630.00 是去托菲诺 Tofino 时花的。"], ["en", "Tofino: 3 days away, $630.00 in all", "$630.00 of it was in Tofino."]] as const) {
+    setLang(lang);
+    const all = insightsOf(book.store, "2026-07-20"), text = (kind: string, category?: string): string => insightText(all.find((i) => i.kind === kind && (!category || ("category" in i && i.category === category)))!, (id) => id ?? "", "2026-07-20", new Set());
+    assert.equal(text("trip"), trip);
+    assert.ok(text("rise", "dining").endsWith(rise), text("rise", "dining"));
+  }
+});
+
+test("weeks in China, where everything is paid with a telephone: known by the days that nothing was eaten at home, and its cities by their metros", async () => {
+  const book = await emptyBook(), pay = withAlipay(book);
+  atHome(book, "2026-01-02", "2026-08-30", [["2026-05-10", "2026-05-29"]]);
+  inChinaFor(pay, "2026-05-10", "2026-05-29", (day) => (day < "2026-05-18" ? "北京地铁" : day < "2026-05-25" ? "上海申通地铁" : "滴滴出行"));
+  // a hotel there by card; its flight, and a train that was booked from home
+  book.put("2026-05-12", 21000, "MOSSGATE HOTEL BEIJING CHN", { category: "travel" });
+  book.put("2026-03-02", 158000, "KITEWING AIRLINES WINNIPEG MB", { category: "travel" });
+  const train = pay("2026-05-02", 55300, "铁路12306", { category: "transport" });
+  // a noodle shop in Richmond takes it too; and dinner is sent to the parents
+  pay("2026-02-07", 9800, "雾灯小馆", { category: "dining" }); pay("2026-02-08", 4200, "雾灯小馆", { category: "dining" }); pay("2026-06-20", 7600, "美团外卖", { category: "dining" });
+  const [trip, ...more] = tripsOf(book.store);
+  assert.equal(more.length, 0);
+  assert.equal(said(trip!), "05-10 05-29 Beijing, Shanghai");
+  assert.deepEqual(trip!.lands, [{ zh: "中国", en: "China" }]);
+  assert.equal(trip!.lines.length, 20 + 10 + 6 + 1, "what was eaten, ridden and bought, and the hotel; not the gym at home or the web shops");
+  assert.deepEqual(trip!.offered.map((o) => o.txn.description), ["KITEWING AIRLINES WINNIPEG MB"]);
+  assert.ok(!trip!.lines.some((l) => l.txn.id === train));
+  // told in dollars where there are rates to tell it by, with the hotel; each by itself where there are none
+  assert.deepEqual(trip!.sums.map((s) => s.currency).sort(), ["CAD", "CNY"]);
+  goBy(new RateTable([{ year: 2026, days: ["01-02"], rates: { CNY: [0.2] } }]));
+  try {
+    const sums = tripsOf(book.store)[0]!.sums, yuan = trip!.sums.find((s) => s.currency === "CNY")!.spent;
+    assert.equal(sums.length, 1);
+    assert.equal(sums[0]!.currency, "CAD");
+    assert.ok(Math.abs(sums[0]!.spent - (21000 + yuan * 0.2)) < 40, "to a cent a line");
+  } finally { goBy(null); }
+});
+
+test("seven weeks in China with nothing at all on the card at home: its statements are here, and say so", async () => {
+  const book = await emptyBook(), pay = withAlipay(book), { store, card } = book;
+  const shops = ["VELVETSPOON MEAL", "DUSKFOG COFFEE", "SPROUTLAMP MARKET"];
+  for (let day = "2026-01-02", n = 0; day <= "2026-10-30"; day = addDays(day, 2), n++) if (day < "2026-06-28" || day > "2026-08-18") book.put(day, 1500, `${shops[n % 3]} BURNABY BC`, { category: "dining" });
+  inChinaFor(pay, "2026-06-30", "2026-08-16", () => "兰州轨道交通");
+  assert.deepEqual(tripsOf(store).map(said), [], "nothing says that the card's statements of those weeks are here");
+  for (const [from, to] of [["2026-06-13", "2026-07-12"], ["2026-07-13", "2026-08-12"], ["2026-08-13", "2026-09-12"]] as const) store.add("import", groupOf(card), { id: newId(), account: card, at: `${to}T20:00:00.000Z`, from, to, parser: "pdf", added: 0, lines: 0 } as never);
+  assert.deepEqual(tripsOf(store).map(said), ["06-30 08-16 Lanzhou"]);
+});
+
+test("a telephone at home pays in yuan too: no weeks in China where meals go on at home, where a card's statements are missing, or where a card says Tokyo", async () => {
+  // twice a week, all year, at the tables that take it
+  const often = await emptyBook(), a = withAlipay(often);
+  atHome(often, "2026-01-02", "2026-06-30");
+  for (let day = "2026-01-04", n = 0; day < "2026-06-28"; day = addDays(day, 1 + (n++ % 3) * 2)) a(day, 5200, ["雾灯小馆", "云朵面馆"][n % 2]!, { category: "dining" });
+  assert.deepEqual(tripsOf(often.store).map(said), []);
+  // the card's statements of May and June were not brought in
+  const gap = await emptyBook(), b = withAlipay(gap);
+  atHome(gap, "2026-01-02", "2026-04-28"); atHome(gap, "2026-07-02", "2026-08-30");
+  inChinaFor(b, "2026-05-08", "2026-06-20", () => "滴滴出行");
+  assert.deepEqual(tripsOf(gap.store).map(said), []);
+  // nor after the last of them
+  const late = await emptyBook(), c = withAlipay(late);
+  atHome(late, "2026-01-02", "2026-04-28"); inChinaFor(c, "2026-05-02", "2026-05-20", () => "滴滴出行");
+  assert.deepEqual(tripsOf(late.store).map(said), []);
+  // somebody who has nothing but the app
+  const only = await emptyBook(); inChinaFor(withAlipay(only), "2026-01-02", "2026-06-20", () => "北京地铁");
+  assert.deepEqual(tripsOf(only.store).map(said), []);
+  // a week in Tokyo, and the telephone pays there as well: it is of the trip
+  const year = await aYear(), d = withAlipay(year), was = tripsOf(year.store).map(said);
+  for (const day of ["2026-09-05", "2026-09-06", "2026-09-07", "2026-09-08", "2026-09-10"]) d(day, 8800, "雾灯小馆", { category: "dining" });
+  // (and a dinner for somebody in China, paid from the mountains, is not of those)
+  d("2026-02-14", 8800, "云朵面馆", { category: "dining" });
+  assert.deepEqual(tripsOf(year.store).map(said), was);
+  const has = (id: string): number => tripsOf(year.store).find((t) => t.places.some((p) => p.id === id))!.lines.filter((l) => l.account.wallet).length;
+  assert.deepEqual([has("Tokyo"), has("Whistler")], [5, 0]);
 });
 
 test("the demo has two trips, whatever day it is opened", async () => {

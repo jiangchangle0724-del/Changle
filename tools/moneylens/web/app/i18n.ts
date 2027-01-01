@@ -943,6 +943,8 @@ const STRINGS = {
 
   // ---------- where the person has been (Trips.tsx) ----------
   reviewTrips: { zh: "这个月出门了", en: "Away this month" },
+  reportTrips: { zh: "这一年出门了", en: "Away this year" },
+  reportTripsRest: { zh: "还有 {n} 次", en: "{n} more {n:trip|trips}" },
   tripsInfo: { zh: "刷卡的账单上写着店在哪个城市。离开家、在别处吃饭买东西的那几天，就是一次旅行。网上买的、家里照常扣的不算。", en: "A card statement says which town each shop is in. Days of eating and shopping somewhere else are a trip. What you buy online, and the bills that go on at home, are left out." },
   tripsNone: { zh: "还没看到出门的日子。账单里有了外地的店，这里就会有。", en: "No days away yet. They appear here once your statements have shops somewhere else." },
   tripsLabel: { zh: "选一次旅行看，金额以 {currency} 计", en: "Choose a trip, amounts in {currency}" },

@@ -2,7 +2,7 @@
 // came in and was left; then where it went, what was unlike the usual, its days, how its budgets ended and what is paid
 // on a schedule. Read-only, like the overview and the year report it sits beside: reading it changes nothing.
 // Vault lifetime follows the year report.
-import { useContext, useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
 import { bookOf } from "../../../src/app/ledger";
 import type { SharePick } from "../../../src/app/transactions";
 import { reviewable, reviewOf, type Change, type MonthReview } from "../../../src/app/review";
@@ -11,8 +11,7 @@ import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t } from "../i18n";
 import { categoryClass, Spend, monthName, monthText } from "./charts";
-import { DayTile } from "./Ahead";
-import { amountText, Note, Shell, SyncLine, todayHere, useLang, WaysTo, type Sync } from "./common";
+import { amountText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { PeriodPick } from "./pickers";
 import { Figure } from "./figure";
 import { Chevron, Swatch } from "./glyphs";
@@ -23,8 +22,7 @@ import { isDemo, openRoom, roomRemote, type Room } from "./room";
 import type { Stage } from "./bloomstage";
 import { Blooms, CameIn, Light, MonthKeep, spentWords, Story } from "./MonthCard";
 import { Info } from "./Info";
-import { spanText } from "./span";
-import { placeOf } from "./tripname";
+import { TripRows } from "./TripRows";
 
 /** The most categories named where the money went; the rest are one row, which shows them. */
 const NAMED = 5;
@@ -131,7 +129,7 @@ export function Review({ vault, month, picked, spent, back, locked, gone, signed
 
 /** One currency's month, told: the cover, then each of its parts that has something to say. */
 function MonthTold({ vault, r, month, many, trips, categoryText, spent }: { vault: string; r: MonthReview; month: string; many: boolean; trips: readonly Trip[]; categoryText: (id: string | null) => string; spent?: (share: SharePick) => void }) {
-  const [every, setEvery] = useState(false), to = useContext(WaysTo);
+  const [every, setEvery] = useState(false);
   // (its flower, once it stands there: it can be taken along as a picture)
   const [flower, setFlower] = useState<Stage | null>(null), [keeping, keep] = useState(false), told = useMemo(() => [{ ...r, month, lines: 1 }], [r]);
   const amount = (n: number): string => amountText(n, r.currency);
@@ -159,18 +157,7 @@ function MonthTold({ vault, r, month, many, trips, categoryText, spent }: { vaul
         {keeping && <MonthKeep stage={flower} month={month} of={r} currency={r.currency} back={() => keep(false)} />}
       </article>
 
-      {trips.length > 0 && (
-        <section class="panel review-part" aria-labelledby={id("trips")}>
-          <h2 class="sub" id={id("trips")}>{t("reviewTrips")}</h2>
-          <ul class="ahead-list">{trips.map((x) => { const { main, english } = placeOf(x); return <li key={x.id}>
-            <button type="button" class="ahead-row income-pick" onClick={() => to({ trip: x.id })}>
-              <DayTile day={x.from} today={`${month}-01`} />
-              <span class="ahead-name">{main}{english && <> <span class="name-english" lang="en">{english}</span></>}<span class="list-sub">{spanText(x)}{x.days > 1 && ` · ${t("tripsDays", { n: x.days })}`}</span></span>
-              <span class="ahead-amount">{amount(x.sums[0]!.spent)}</span>
-            </button>
-          </li>; })}</ul>
-        </section>
-      )}
+      <TripRows trips={trips} heading="reviewTrips" near={`${month}-01`} class="review-part" />
 
       {r.shares.length > 0 && (
         <section class="panel review-part" aria-labelledby={id("where")}>
