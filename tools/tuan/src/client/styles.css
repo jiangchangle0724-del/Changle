@@ -8219,7 +8219,7 @@ button.choice .choice-what {
   background: color-mix(in oklab, var(--night) 14%, var(--color-paper));
 }
 .medal-place[data-place="3"] {
-  background: color-mix(in oklab, var(--type-tool) 45%, var(--stop) 30%);
+  background: color-mix(in oklab, color-mix(in oklab, var(--type-tool) 60%, var(--stop)) 75%, transparent);
 }
 /* (what's off it, beside a medal: at the other end) */
 .good:has(.medal-place) :is(.good-tag-sale, .good-note) {

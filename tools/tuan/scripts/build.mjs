@@ -29,6 +29,7 @@ import { createHash } from "node:crypto";
 import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { gzipSync } from "node:zlib";
+import { mixer } from "./mix.mjs";
 import { withOlder } from "./older.mjs";
 import { motionFor, stylesFor, wordsIn } from "./styles.mjs";
 
@@ -73,7 +74,11 @@ await writeFile(`${out}/licences.txt`, `温村好物 · Van Finds: what others m
 // Scripts, styles and fonts never change under one name: a year, no questions asked.
 await writeFile("dist/client/_headers", "/tuan/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n  X-Content-Type-Options: nosniff\n");
 
-const css = async () => (await Promise.all(["src/client/fonts/fonts.css", "src/client/tokens.css", "src/client/styles.css"].map((file) => readFile(file, "utf8")))).join("\n");
+// (the colours that never change are mixed here, not on the phone: mix.mjs)
+const css = async () => {
+  const whole = (await Promise.all(["src/client/fonts/fonts.css", "src/client/tokens.css", "src/client/styles.css"].map((file) => readFile(file, "utf8")))).join("\n");
+  return mixer(whole)(whole);
+};
 
 /**
  * `preload`: the scripts the app's own script imports, fetched alongside it rather than after it. `parts`: the pages,
