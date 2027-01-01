@@ -37,6 +37,7 @@ import { fullName, priceUnit, quantity, UNITS, weighed, WEIGHTS, type WeightUnit
 import { goodTaxes, sellsFood, TAX_GST, TAX_PST, type ShopTax } from "../../engine/tax";
 import { ApiFail, dropDraft, getMy, getMyDoc, newKey, photoUrl, saveDraft, savedDraft, saveMyDoc, session, startOffer, writeItem } from "../api";
 import { amountOf, getLang, minuteText, slotWords, t, unitName, whenText, type Key } from "../i18n";
+import { nowish } from "../now";
 import { soldBy } from "../i18n-my";
 import { shopLink } from "./ShopPoster";
 import { IconBell, IconCheck, IconClose, IconCopy, IconNext, IconPhoto, IconPlus, money, priceText, qtyText, Sheet, Skeleton, svg, Toast, useLang, useTitle } from "./common";
@@ -294,7 +295,7 @@ function SlotsPart({ on, plan, onChange }: { on: boolean; plan: SlotPlan; onChan
     onChange(on, whole ? { ...next, length: next.to - next.from } : next);
   };
   const held = readSlotPlan(plan);
-  const soon = held === "bad" || held === null ? null : (slotDays(held, Date.now(), new Map())[0]?.slots[0] ?? null);
+  const soon = held === "bad" || held === null ? null : (slotDays(held, nowish(), new Map())[0]?.slots[0] ?? null);
   const perDay = Math.max(0, Math.floor((plan.to - plan.from) / plan.length));
   return (
       <>
@@ -763,7 +764,7 @@ function ItemSheet({ slug, tax, kind, ai, cover, daily, plan, item, from, previo
     price: was ? centsText(was.price) : "",
     compareAt: was?.compareAt == null ? "" : centsText(was.compareAt),
     // (a sale that's over starts empty here: kept, the good goes without it)
-    ...(was?.sale && was.sale.until > Date.now() ? { salePrice: centsText(was.sale.price), saleFrom: toField(was.sale.from), saleUntil: toField(was.sale.until) } : { salePrice: "", saleFrom: "", saleUntil: "" }),
+    ...(was?.sale && was.sale.until > nowish() ? { salePrice: centsText(was.sale.price), saleFrom: toField(was.sale.from), saleUntil: toField(was.sale.until) } : { salePrice: "", saleFrom: "", saleUntil: "" }),
     multi: multiKey(was?.multi ?? null),
     unit: was?.unit ?? previous?.unit ?? usualUnit(kind),
     step: was?.step ?? previous?.step ?? WEIGHED_STEPS.lb[0],
@@ -943,7 +944,7 @@ function ItemSheet({ slug, tax, kind, ai, cover, daily, plan, item, from, previo
     price: price !== null ? null : typed.price.trim() || tried ? t("editErrPrice") : "",
     compareAt: !typed.compareAt.trim() || (compareAt !== null && price !== null && compareAt > price) ? null : compareAt === null ? t("editErrPrice") : t("editErrCompareAt"),
     salePrice: !selling ? null : salePrice === null || salePrice < 1 ? t("editErrPrice") : price !== null && salePrice >= price ? t("editErrSale") : null,
-    saleTimes: !selling ? null : saleFrom === null || saleUntil === null ? t("editErrSaleTimes") : saleUntil <= saleFrom ? t("editErrSaleOrder") : saleUntil - saleFrom > SALE_MAX_MS ? t("editErrSaleLong") : saleUntil <= Date.now() ? t("editErrSalePast") : null,
+    saleTimes: !selling ? null : saleFrom === null || saleUntil === null ? t("editErrSaleTimes") : saleUntil <= saleFrom ? t("editErrSaleOrder") : saleUntil - saleFrom > SALE_MAX_MS ? t("editErrSaleLong") : saleUntil <= nowish() ? t("editErrSalePast") : null,
     least: least !== null && least >= step && least <= QTY_MAX && least % step === 0 ? null : inSteps,
     stock: left === undefined || (aDay && !left) || (stock !== null && stock > STOCK_MAX) ? inSteps : null,
     daily: !everyDay || aDay || (each && each >= step) ? null : inSteps,
@@ -1212,7 +1213,7 @@ function ItemSheet({ slug, tax, kind, ai, cover, daily, plan, item, from, previo
               aria-invalid={wrong.salePrice ? "true" : undefined}
               onInput={(event) => {
                 const value = event.currentTarget.value;
-                const now = Date.now();
+                const now = nowish();
                 set({ salePrice: value, ...(value.trim() && !typed.saleFrom && !typed.saleUntil ? { saleFrom: toField(now), saleUntil: toField(now + DAY) } : {}) });
               }}
             />
@@ -1845,7 +1846,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     } else {
       setOther(aside);
       setPicked(before !== null);
-      setDraft(before ?? blank(Date.now()));
+      setDraft(before ?? blank(nowish()));
     }
   }, [mine, doc.page]);
   // a new one is kept on the phone as it's typed: by the time a change shows, it is kept (a layout
@@ -1893,7 +1894,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
 
   function startOver() {
     if (shop) dropDraft(shop.slug);
-    setDraft(blank(Date.now()));
+    setDraft(blank(nowish()));
     setPicked(false);
     setSaid(null);
   }
@@ -1902,7 +1903,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   const mayTime = (now: number): boolean => fresh || status === "draft" || (originalOpen !== null && originalOpen > now);
   /** The time the field starts at when it's turned on: tomorrow at ten, or the next hour when it closes before that. */
   function opensStart(closes: string): string {
-    const now = Date.now();
+    const now = nowish();
     const tomorrow = `${toField(now + DAY).slice(0, 11)}10:00`;
     return (fromField(tomorrow) ?? 0) < (fromField(closes) ?? 0) ? tomorrow : toField(Math.ceil((now + 30 * 60_000) / 3_600_000) * 3_600_000);
   }
@@ -1943,7 +1944,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   /** 下一步: on, once nothing this step (or one before it) needs is missing. */
   function next() {
     if (!draft) return;
-    const checked = check(draft, Date.now(), true);
+    const checked = check(draft, nowish(), true);
     if ("problem" in checked && checked.problem[0] <= step) {
       if (checked.problem[0] !== step) go(checked.problem[0]);
       return setSaid(t(checked.problem[1]));
@@ -1963,7 +1964,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       next.points = replayParts(base.points, draft.points, latest.points);
       next.rules = replayParts(base.rules, draft.rules, latest.rules);
     }
-    const checked = check(next, Date.now(), open, current);
+    const checked = check(next, nowish(), open, current);
     if ("problem" in checked) {
       if (guided && checked.problem[0] !== step) go(checked.problem[0]);
       setFault(PART_OF[checked.problem[1]] ?? null);
@@ -2095,7 +2096,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       <Rows
         list={draft.items}
         what={(item) => fullName({ name: item.name, variant: item.variant ?? "" })}
-        more={(item) => [priceText(item.price, item.unit), item.compareAt ? t("editRowCompare", { m: money(item.compareAt) }) : "", item.sale && item.sale.until > Date.now() ? t("editRowSale", { m: money(item.sale.price) }) : "", item.multi ? multiText(item.multi) : "", item.section, item.stock === null ? "" : t("editRowStock", { n: amountOf(item.unit, nowOf(item.stock, item.sold ?? 0) ?? 0) }), item.daily ? t("dailyEach", { n: amountOf(item.unit, item.daily) }) : "", daysOf(item), item.case == null ? "" : t("editRowCase", { n: qtyText(item.unit, item.case) })].filter(Boolean).join(" · ")}
+        more={(item) => [priceText(item.price, item.unit), item.compareAt ? t("editRowCompare", { m: money(item.compareAt) }) : "", item.sale && item.sale.until > nowish() ? t("editRowSale", { m: money(item.sale.price) }) : "", item.multi ? multiText(item.multi) : "", item.section, item.stock === null ? "" : t("editRowStock", { n: amountOf(item.unit, nowOf(item.stock, item.sold ?? 0) ?? 0) }), item.daily ? t("dailyEach", { n: amountOf(item.unit, item.daily) }) : "", daysOf(item), item.case == null ? "" : t("editRowCase", { n: qtyText(item.unit, item.case) })].filter(Boolean).join(" · ")}
         photo={(item) => item.photo}
         add={t("editAddItem")}
         full={draft.items.length >= ITEMS_MAX}
@@ -2122,7 +2123,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
         <input type="datetime-local" name="closes" value={draft.closes} onInput={(event) => setDraft({ ...draft, closes: event.currentTarget.value })} />
       </Field>
       {/* 定时开团: put up now, taking orders from a set time (src/engine/opens.ts); once it has opened, the time stays */}
-      {mayTime(Date.now()) && (
+      {mayTime(nowish()) && (
         <>
           <label class="choice choice-tick">
             <input type="checkbox" name="opens-on" checked={!!draft.opens} onChange={(event) => setDraft({ ...draft, opens: event.currentTarget.checked ? opensStart(draft.closes) : "" })} />
@@ -2141,10 +2142,10 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
           )}
         </>
       )}
-      {!mayTime(Date.now()) && originalOpen !== null && <p class="hint">{t("opensOpened", { when: whenText(originalOpen) })}</p>}
+      {!mayTime(nowish()) && originalOpen !== null && <p class="hint">{t("opensOpened", { when: whenText(originalOpen) })}</p>}
       {/* 每周都开 (T154); one that has closed has had its next, or gets it from its own page */}
-      {(fresh || status === "draft" || (originalClose ?? 0) > Date.now()) && (
-        <WeeklyPart weekly={draft.weekly ?? null} onChange={(weekly) => setDraft({ ...draft, weekly })} title={titleOf(draft)} goods={draft.items.map((item) => item.name)} closesAt={fromField(draft.closes)} now={Date.now()} />
+      {(fresh || status === "draft" || (originalClose ?? 0) > nowish()) && (
+        <WeeklyPart weekly={draft.weekly ?? null} onChange={(weekly) => setDraft({ ...draft, weekly })} title={titleOf(draft)} goods={draft.items.map((item) => item.name)} closesAt={fromField(draft.closes)} now={nowish()} />
       )}
     </>
   );

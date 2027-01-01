@@ -24,6 +24,7 @@ import { fetched } from "../again";
 import { ApiFail, dropDraft, getHelpers, getMy, getMyShop, moveHelper, photoUrl, savedDraft, saveDraft, saveMyShop } from "../api";
 import { cents, centsText } from "../cents";
 import { t, type Key } from "../i18n";
+import { nowish } from "../now";
 import { Announce, brandStyle, IconCheck, IconNext, IconTongues, kindWord, PayHow, payLabels, permitLabels, Sheet, Skeleton, svg, Toast, useLang, useTitle } from "./common";
 import { PhotoAlbum, PhotoField } from "./Editor";
 import { useWide } from "./Frame";
@@ -99,7 +100,7 @@ interface NoticeTyped {
   until: string;
   over: boolean;
 }
-const today = (): string => vancouverDay(Date.now());
+const today = (): string => vancouverDay(nowish());
 function noticeTyped(notice: Announcement | null): NoticeTyped {
   const over = notice !== null && notice.until !== null && notice.until < today();
   // (one whose day has passed isn't hanging: its words stay to hang again, its day doesn't)
@@ -962,7 +963,7 @@ function NoticePanel({ typed, onChange }: { typed: NoticeTyped; onChange: (more:
           </label>
           <label class="field">
             <span class="field-label">{t("shopNoticeUntil")}</span>
-            <input type="date" name="notice-until" min={first} max={vancouverDay(Date.now() + ANNOUNCE_DAYS_MAX * 86_400_000)} value={typed.until} aria-invalid={hung === "bad" && typed.until !== "" && typed.until < first ? "true" : undefined} onInput={(event) => onChange({ until: event.currentTarget.value })} />
+            <input type="date" name="notice-until" min={first} max={vancouverDay(nowish() + ANNOUNCE_DAYS_MAX * 86_400_000)} value={typed.until} aria-invalid={hung === "bad" && typed.until !== "" && typed.until < first ? "true" : undefined} onInput={(event) => onChange({ until: event.currentTarget.value })} />
             <span class="hint">{t("shopNoticeUntilHint")}</span>
           </label>
           {hung !== "bad" && hung && (
@@ -1025,7 +1026,7 @@ function InviteGiftPanel({ slug, name, typed, onChange }: { slug: string; name: 
               <div class="stack">
                 <span class="field-label">{t("shopStampsPreview")}</span>
                 <ul class="me-coupons">
-                  <GiftTicket gift={{ id: "preview", shop: { slug, name: name || t("shopInvite") }, off: terms.off, min: terms.min, until: giftUntil(Date.now(), terms.days), note: "", invite: true, tail: "", proof: "" }} />
+                  <GiftTicket gift={{ id: "preview", shop: { slug, name: name || t("shopInvite") }, off: terms.off, min: terms.min, until: giftUntil(nowish(), terms.days), note: "", invite: true, tail: "", proof: "" }} />
                 </ul>
               </div>
             )

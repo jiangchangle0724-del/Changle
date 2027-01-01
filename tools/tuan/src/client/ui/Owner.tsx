@@ -13,6 +13,7 @@ import { ApiFail, checkPermit, getMissingMedium, getOwnerTasks, getPermitChecks,
 import { startOnce } from "./Editor";
 import { SHOP_KINDS } from "../../engine/types";
 import { t } from "../i18n";
+import { nowish } from "../now";
 import { CopyButton, IconNext, kindWord, permitLabels, svg } from "./common";
 
 /** A made-up group buy to try the pages with: a few counted things and one by weight. */
@@ -293,7 +294,7 @@ export function OwnerPanel({ home, onChange }: { home: MyHome; onChange: () => v
   const canSave = !!shop.slug.trim() && !tooLong && (editing ? changes.length > 0 : !!shop.name.trim());
   const [shopSaid, setShopSaid] = useState<Said | null>(null);
   const [slug, setSlug] = useState(home.shops[0]?.slug ?? "");
-  const [closes, setCloses] = useState(() => `${toField(Date.now() + 7 * 86_400_000).slice(0, 11)}20:00`);
+  const [closes, setCloses] = useState(() => `${toField(nowish() + 7 * 86_400_000).slice(0, 11)}20:00`);
   const [doc, setDoc] = useState("");
   const [offerSaid, setOfferSaid] = useState<Said | null>(null);
   const [busy, setBusy] = useState(false);

@@ -15,6 +15,7 @@ import { vancouverDay } from "../../engine/time";
 import { SITE_MAIL } from "../../engine/reports";
 import { fetched } from "../again";
 import { clockSpan, clockText, dayText, type Key, slotDayWords, t } from "../i18n";
+import { nowish } from "../now";
 import { ApplyIntro, Asked, mayApply } from "./Apply";
 import { AwayBar } from "./AwayBar";
 import { LowRows, useStock } from "./StockBar";
@@ -82,7 +83,7 @@ function TodayAt({ desk }: { desk: DeskAt }) {
   // order's toast would, which would sit over its buttons
   const [cheer, setCheer] = useState(false);
   useEffect(() => {
-    if (!owner && cheerDue(shop, Date.now())) setCheer(true);
+    if (!owner && cheerDue(shop, nowish())) setCheer(true);
   }, [shop.firstAt, shop.status, shop.rights, shop.slug, owner]);
   // (the desk rings for that order after this, with its own words: they go as the sheet comes)
   useEffect(() => {

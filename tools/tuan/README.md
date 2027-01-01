@@ -169,6 +169,11 @@ on the phone already stays, as far as it's called so (`calledSo` in `src/client/
 first drawing. Left to the styles, it came after it on a first visit, and lines broke anew. Headings are in it too; the site's
 other face, Unbounded, is on no page of this tool, so nothing asks for it or keeps it.
 
+**What day it is, the server says** (T225, `src/client/now.ts`). A phone's own clock may be wrong: set by hand to the hour
+here with the time zone left at home's, it's most of a day out. Every answer says the time, in it (`now`) or over it
+(`Date`); `heardNow` takes it where answers come in (`api.ts`), and a page that says 今天 or 明天 asks `nowish()`, never
+`Date.now()`. A page or an order the phone kept for when there's no network says the time it was kept, so that isn't heard.
+
 Then the pages. Checkout, an order, 我的 and the carts are grouped (`page-grouped`): white cards on a
 soft grey, as a phone's settings and payment sheets are, checkout's name in the middle of its bar.
 Nothing yet (no orders, an empty cart) is a small drawing, a bag with the sun over its water

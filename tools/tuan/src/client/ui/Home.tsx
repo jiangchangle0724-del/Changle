@@ -35,7 +35,8 @@ import { tilesOf } from "./Good";
 import { QuickGood } from "./Quick";
 import { countedAs, openedAt, useSeen } from "./seen";
 import { asideOf, saidOf, TileMark, useFront, YoursTile, type Front } from "./Top";
-import { heardNow, SaleClock, saleNow, saleState } from "./Sale";
+import { nowish } from "../now";
+import { SaleClock, saleState } from "./Sale";
 
 /** How long typing rests before the server is asked for goods. */
 const SEARCH_WAIT = 250;
@@ -250,12 +251,9 @@ export function Home({ search }: { search: URLSearchParams }) {
   // 限时特价: what's on sale now at the shops here (by their kind), the soonest to end first; each gone
   // from the row as it ends (`ended` counts them, so the row is looked at again)
   const [ended, setEnded] = useState(0);
-  useEffect(() => {
-    if (page) heardNow(page.now);
-  }, [page]);
   const sales = useMemo(() => {
     const kindOf = new Map((page?.shops ?? []).map((shop) => [shop.slug, shop.kind]));
-    const at = saleNow();
+    const at = nowish();
     return (page?.sales ?? []).filter((good) => saleState(good.sale, at) === "on" && (!kind || kindOf.get(good.shop.slug) === kind));
   }, [page, kind, ended]);
   const deals = tilesOf(sales, (good) => `${good.offerId}\n${good.name}`);
@@ -295,7 +293,7 @@ export function Home({ search }: { search: URLSearchParams }) {
   const front = useFront(raw?.top, raw?.now ?? 0);
   const above = useMemo(() => {
     if (!raw) return new Set<string>();
-    const at = saleNow();
+    const at = nowish();
     const row = (goods: { offerId: string; name: string; shop: { slug: string } }[]) => [...new Set(goods.map(nameOf))].slice(0, IN_SIGHT);
     const apart = onSale(raw, at);
     return new Set([...row(homeRow(front.goods, [], raw.goods, demo, apart)), ...row(raw.sales.filter((good) => apart.has(`${good.offerId}:${good.id}`)))]);
@@ -552,7 +550,7 @@ function ForYou({ page, front, demo }: { page: HomePage; front: Front; demo: Rea
     if (input) getForYou(input).then((got) => setMine(got.goods), () => setMine((had) => had ?? []));
   }, []);
   const tiles = useMemo(
-    () => tilesOf(homeRow(front.goods, mine ?? [], mine ? page.goods : [], demo, onSale(page, saleNow())), (good) => `${good.offerId}\n${good.name}`),
+    () => tilesOf(homeRow(front.goods, mine ?? [], mine ? page.goods : [], demo, onSale(page, nowish())), (good) => `${good.offerId}\n${good.name}`),
     [front, mine, page],
   );
   const row = useRef<HTMLUListElement>(null);

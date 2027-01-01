@@ -38,6 +38,7 @@ import { LastTime, useLastTime } from "./LastTime";
 import { HowSheet, matchesFor, PickupLine, PickupSheet, pickupText, usePickup } from "./Ways";
 import { Rating, ReviewItem, ReviewsSheet } from "./Reviews";
 import { asWritten, type Key, said, t, translated, whenText } from "../i18n";
+import { nowish } from "../now";
 import { paceText } from "./pace";
 import { DockGoal, Perks } from "./Deals";
 import { ShopCart } from "./ShopCart";
@@ -339,7 +340,7 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
   });
   // a sale on its goods starting or over while the page is open: they're read again just after (src/engine/sale.ts)
   useEffect(() => {
-    const at = Date.now();
+    const at = nowish();
     const next = Math.min(...[...(catalog?.goods ?? []), ...prices].flatMap((good) => (good.sale ? [good.sale.from > at ? good.sale.from : good.sale.until] : [])));
     if (!Number.isFinite(next)) return;
     const timer = setTimeout(() => void load(), Math.min(Math.max(next - at + 1000, 2000), 2 ** 31 - 1));

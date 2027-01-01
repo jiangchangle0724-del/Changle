@@ -37,6 +37,7 @@ import { fullName, quantity, UNITS, weighed, weightOf, type Order, type Unit } f
 import { answerIssue, ApiFail, copyText, failWord, getMyOffer, getOrderSteps, moveOffer, moveOrder, moveOrders, newKey } from "../api";
 import { leave, useHalfway } from "../halfway";
 import { amountOf, clockSpan, inWeChat, type Key, saidAt, slotDayWords, slotWords, t, unitName, whenText } from "../i18n";
+import { nowish } from "../now";
 import { saveCsv } from "../save";
 import { DealLines, multiText, spendText } from "./Deals";
 import { IssueAnswered, issueKindWord, IssueSaid } from "./Issue";
@@ -1659,7 +1660,7 @@ function ArriveSheet({ first, busy, short, onSend, onClose }: { first: string; b
 
 /** The text for a group chat (src/engine/chain.ts), in the merchant's language. */
 // (a shop's own goods: by their name in the reader's language, and taking orders any day rather than closing)
-const chainOf = (page: MyOfferPage, link: string): string => chainText(page.offer.kind === "store" ? { ...page, offer: { ...page.offer, title: t("shopGoods") } } : page, page.shop.name, page.orders, link, chainWords(page), Date.now());
+const chainOf = (page: MyOfferPage, link: string): string => chainText(page.offer.kind === "store" ? { ...page, offer: { ...page.offer, title: t("shopGoods") } } : page, page.shop.name, page.orders, link, chainWords(page), nowish());
 
 /** A picture of the group buy to send on, or of any one of its goods: what can still be had. */
 const onHand = (page: MyOfferPage) => page.items.filter((item) => (leftOf(item) ?? Infinity) >= item.least).map((item) => ({ ...item, left: true }));

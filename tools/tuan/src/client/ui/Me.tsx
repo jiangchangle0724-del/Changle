@@ -24,6 +24,7 @@ import { came } from "../came";
 import { myParties, orderGoing, partyGoing, underWay } from "../going";
 import { dropParty, getParty } from "../parties";
 import { dayText, said, t, whenText } from "../i18n";
+import { nowish } from "../now";
 import { go } from "../nav";
 import { Good, tilesOf } from "./Good";
 import { brandStyle, EmptyArt, Ghosts, IconNext, IconPeople, initial, Keep, kindWord, money, priceText, qtyText, Stars, TabBar, Toast, TopBar, useLang, useTitle, Was } from "./common";
@@ -539,7 +540,7 @@ function MePage({ account, onAccount, onOrder }: { account: Account; onAccount: 
               <GiftTicket key={gift.id} gift={gift} />
             ))}
             {tickets.map(({ offer, coupon }) => (
-              <MyCoupon key={`${offer.offerId}:${coupon.code}`} offer={offer} coupon={coupon} now={Date.now()} />
+              <MyCoupon key={`${offer.offerId}:${coupon.code}`} offer={offer} coupon={coupon} now={nowish()} />
             ))}
           </ul>
           {spent.length > 0 && (

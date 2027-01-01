@@ -20,6 +20,7 @@ import { fetched } from "../again";
 import { plainOf, useAlike } from "../alike";
 import { ApiFail, deskPath, getDesk, moveOrder, moveOrders } from "../api";
 import { clockSpan, type Key, said, saidAt, slotDayWords, t } from "../i18n";
+import { nowish } from "../now";
 import { replaceAddress } from "../nav";
 import { IconCheck, IconClock, IconClose, IconNext, IconPeople, IconPin, IconPlus, IconSearch, inkTo, money, qtyText, Skeleton } from "./common";
 import { confetti } from "./confetti";
@@ -268,7 +269,7 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
   /** One move, sent (or, at an example shop, only shown): what it changed, or why not. */
   async function send(order: DeskOrder, move: "confirm" | "paid" | "hand", on = true): Promise<{ order: DeskOrder; changed?: AmountChange }> {
     if (looking) {
-      const at = on ? Date.now() : null;
+      const at = on ? nowish() : null;
       return { order: { ...order, rev: order.rev + 1, ...(move === "confirm" ? { status: "confirmed" as const } : move === "paid" ? { paidAt: at } : { pickedAt: at }) } };
     }
     const body: OrderMove = move === "confirm" ? { do: "confirm" } : move === "paid" ? { do: "paid", on, expectedRev: order.rev, expectedDue: order.due } : { do: "picked", on };

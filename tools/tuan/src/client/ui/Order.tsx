@@ -27,6 +27,7 @@ import { ApiFail, failWord, getOffer, getOrderHere, getShop, photoUrl, pickupIcs
 import { answerQuestion, cancelOrder, getTalk, gotOrder, keepMyRef, reviewOrder, sendTalk, uploadReviewPhoto } from "../api-order";
 import { useHalfway } from "../halfway";
 import { amountOf, getLang, inviteRewardText, inviteValidity, paymentHint, pickupStage, said, saidAt, slotWords, t, whenText, type Key } from "../i18n";
+import { nowish } from "../now";
 import { waitText } from "./pace";
 import { confetti } from "./confetti";
 import { DealLines } from "./Deals";
@@ -405,7 +406,7 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
   const gone = order.status === "cancelled";
   const stage = stageOf(page);
   // (while it waits for the shop's word: until about when to expect it, T188, from when it was placed or last changed)
-  const stageLine = stage.line === t("stageWaitConfirmLine") ? waitText(shop, Math.max(order.createdAt, order.updatedAt), Date.now(), stage.line) : stage.line;
+  const stageLine = stage.line === t("stageWaitConfirmLine") ? waitText(shop, Math.max(order.createdAt, order.updatedAt), nowish(), stage.line) : stage.line;
   const pickup = !gone && !order.picked && order.how === "pickup";
   const received = !gone && order.picked && (rule?.kind !== "post" || !!order.receivedAt);
   // (still to be had, at a place or a time)
