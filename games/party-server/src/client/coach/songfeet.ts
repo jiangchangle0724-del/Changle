@@ -4,7 +4,7 @@
 // whether it takes the weight. So the standing foot stands, a step lands on its count and not after it,
 // and the lesson's footprints (stage/prints.ts) are the steps that are danced. Sides are the screen's:
 // +1 is the screen's right, the players' own right.
-import { facing, march, stepTouch } from "./basics";
+import { facing, stepTouch } from "./basics";
 import { Feet, L, R, standOn, type Fall, type Manner } from "./footwork";
 import { ease, type MoveAnim } from "./kit";
 import type { Pose } from "./pose";
@@ -93,11 +93,6 @@ export const SONG_FEET: Readonly<Record<string, Footed>> = {
   // ---------- 海草舞
   // ---------- 極楽浄土
   // ---------- 新年
-  "ny-gongxi": { len: 8, falls: [R(2, "step", 0.24, 0, 0.3), L(4, "step", -0.24, 0, -0.3), R(6, "step", 0.12), L(7, "step", -0.12)], manner: { bounce: 0.016, hip: 0.6 } },
-  "ny-thumbs": { len: 4, falls: stepTouch, manner: { bounce: 0.026, hip: 0.8 } },
-  "ny-zhaocai": { len: 4, falls: stepTouch, manner: { bounce: 0.026, hip: 0.8 } },
-  "ny-swagger": { len: 2, falls: march(0), manner: { bounce: 0.024, hip: 1.2, turn: 0.2 }, lean: 0.8 },
-  "ny-lantern": { len: 2, falls: sway(0.17), manner: { bounce: 0.028, hip: 1.5 } },
 };
 
 /** A key-framed move danced on these feet: its arms, its trunk and its face as they were, the legs, the hips and the bounce the steps' own. */

@@ -4,7 +4,7 @@
 // steps are theirs and where they lie is ours; the chorus stays what the singer does in its video: the salute, a thumb
 // up, come here and go away, the bow. Sides are the screen's.
 import { L, R } from "../footwork";
-import { P, both, elbows, fingers, fistInPalm, hand, palms } from "../kit";
+import { P, elbows, fistInPalm, hand, palms } from "../kit";
 import { type Part } from "../pose";
 import { routine, type Hit } from "../routine";
 
