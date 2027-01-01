@@ -3774,8 +3774,7 @@ try {
     assert.equal(demo.url(), ORIGIN + "/demo");
     // ACC-13: the demo's trips, found in what its slips say: on the map and in flower, what was paid for beforehand added
     // and taken back, a day opened, the other trip chosen; out to its lines and back to the same trip.
-    await demo.locator(".nav").getByRole("button", { name: "旅行", exact: true }).click();
-    await title(demo, "旅行").waitFor();
+    await place(demo, "旅行");
     const trip = demo.locator(".trip-front"), tripSum = trip.locator(".wallet-amount .sr-only");
     await trip.getByRole("heading", { name: "托菲诺 Tofino", exact: true }).waitFor();
     await trip.getByText("2026 年出门 2 次，一共 5 天", { exact: true }).waitFor();
