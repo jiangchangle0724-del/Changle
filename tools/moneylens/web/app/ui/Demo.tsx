@@ -2,30 +2,21 @@ import { useEffect, useState } from "preact/hooks";
 import type { Ask } from "../../../src/app/door";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store } from "../../../src/vault/sync";
-import { t } from "../i18n";
+import { t } from "../demo-words";
 import { type CalendarAt, Shell, Title, TopBar, todayHere, useLang, WaysTo } from "./common";
 import { homeDay, homeHeading } from "./greeting";
-import { Import } from "./Import";
-import { Ledger, ledgerPositionIn, type LedgerPosition } from "./Ledger";
 import { parted } from "./sentence";
-import { Sort } from "./Sort";
-import { Review } from "./Review";
-import { Overview } from "./Overview";
-import { Privacy } from "./Privacy";
-import { Budgets, type BudgetPosition } from "./Budgets";
-import { Goals } from "./Goals";
-import { RulesNames } from "./RulesNames";
-import { Report, type ReportPosition } from "./Report";
+import type { BudgetPosition } from "./Budgets";
+import type { ReportPosition } from "./Report";
 import { Dashboard, HomeWays, Year } from "./Dashboard";
-import { Worth } from "./WorthDetails";
-import { Coming } from "./Coming";
 import { netWorth } from "../../../src/app/balances";
 import { WorthInfo } from "./Worth";
-import { More } from "./More";
 import { Nav, type Place } from "./Nav";
 import { moveTo } from "./move";
 import type { Lifted } from "./Accounts";
-import { askedLast, lineSheetStep, type LedgerPick } from "./ledger-shared";
+import { askedLast, ledgerPositionIn, lineSheetStep, type LedgerPick, type LedgerPosition } from "./ledger-shared";
+import { warmTabs } from "./screen";
+import { ALL, Budgets, Coming, Goals, Import, Ledger, More, Overview, Privacy, Report, Review, RulesNames, Sort, Worth } from "./screens";
 
 const LAID = ["import", "worth", "coming", "ledger", "sort", "review", "overview", "privacy", "budgets", "goals", "rules", "report", "more"] as const;
 /** The demo's places: those of an open vault but its devices, which it has none of. */
@@ -40,6 +31,8 @@ const stay = (): void => {};
 
 export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
   useLang();
+  // (whoever looks round the demo opens one screen after another: they all come once the home stands)
+  useEffect(() => warmTabs(ALL), []);
   const [laid, setLaid] = useState<Laid | null>(laidOf);
   const [, redraw] = useState(0);
   const [account, setAccount] = useState<string | null>(null);

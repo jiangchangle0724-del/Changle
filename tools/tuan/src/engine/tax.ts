@@ -7,6 +7,7 @@
 // unless the shop says so. Which goods are taxable is the merchant's call; the site only adds up.
 // Rates are in hundredths of a percent and kept with each order, so a later change leaves old orders as they were.
 import type { ShopKind } from "./types";
+import { typedNumber } from "./text";
 
 export const GST_RATE = 500;
 export const PST_RATE = 700;
@@ -37,8 +38,10 @@ export function readShopTax(input: unknown): ShopTax | "bad" {
   if (typeof input !== "object" || Array.isArray(input)) return "bad";
   const { gst = false, gstNo = "", pst = false, pstNo = "", tips = false } = input as Record<string, unknown>;
   if (typeof gst !== "boolean" || typeof pst !== "boolean" || typeof tips !== "boolean") return "bad";
-  if (typeof gstNo !== "string" || typeof pstNo !== "string" || !NUMBER_RE.test(gstNo.trim()) || !NUMBER_RE.test(pstNo.trim())) return "bad";
-  return { gst, gstNo: gst ? gstNo.trim().toUpperCase() : "", pst, pstNo: pst ? pstNo.trim().toUpperCase() : "", tips };
+  if (typeof gstNo !== "string" || typeof pstNo !== "string") return "bad";
+  const [own, province] = [typedNumber(gstNo).toUpperCase(), typedNumber(pstNo).toUpperCase()];
+  if (!NUMBER_RE.test(own) || !NUMBER_RE.test(province)) return "bad";
+  return { gst, gstNo: gst ? own : "", pst, pstNo: pst ? province : "", tips };
 }
 
 /** Shops that sell food: their goods charge no PST unless the merchant ticks it (food for people is exempt in B.C.). */

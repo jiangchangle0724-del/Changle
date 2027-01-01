@@ -3,7 +3,7 @@
 // opens again with no network, said to be as it was. (How it's put there: install.spec.ts.)
 import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
 import { SESSION } from "../accounts.ts";
-import { order, phone, start } from "./help.ts";
+import { order, phone, putAway, shopOf, start } from "./help.ts";
 
 test("on the home screen: the page names its app, its colors and its icons, each there to fetch", async ({ page, request }) => {
   await page.goto("/tuan/");
@@ -71,7 +71,38 @@ let whole: Browser | null = null;
 test.afterEach(async () => {
   await whole?.close();
   whole = null;
+  await putAway();
 });
+test("a shop's page kept yesterday, opened with no network: 今天 is today", async ({ browser, browserName, request }) => {
+  test.skip(browserName !== "chromium", "WebKit here can't reload a page with no network");
+  const { slug } = await shopOf(request, "kitchen", ["冬瓜排骨汤", "腊味糯米鸡"], { 0: { days: [1, 3] } }, { slots: { days: [0, 1, 2, 3, 4, 5, 6], from: 0, to: 1440, length: 60, cap: 0, lead: 0, ahead: 8 } });
+  const buyer = await phone(browser, { serviceWorkers: "allow" });
+  await buyer.goto("/tuan/");
+  await buyer.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  await buyer.goto(`/tuan/s/${slug}`);
+  const day = buyer.locator('[role="group"][aria-label="哪天要"] button');
+  const was = await day.allInnerTexts();
+  expect(was[1]).toContain("今天");
+  // a night goes by, and the phone has no network
+  await buyer.addInitScript(() => {
+    const Right = Date;
+    const by = 86_400_000;
+    window.Date = class extends Right {
+      constructor(...at: [number]) {
+        super(...(at.length ? at : ([Right.now() + by] as [number])));
+      }
+      static now = () => Right.now() + by;
+    } as DateConstructor;
+  });
+  await buyer.context().setOffline(true);
+  await buyer.reload();
+  await expect(day.first()).toBeVisible();
+  const is = await day.allInnerTexts();
+  expect(is).toHaveLength(was.length);
+  expect(is[1]).not.toContain("今天");
+  expect(is[2]).toContain("今天");
+});
+
 test("how many wait is on the app's icon: as 今天 counted them, and one more with each push that brings one while it's shut", async ({ browser: small, browserName, request }) => {
   if (browserName === "chromium" && !process.env.PW_CHROME) whole = await chromium.launch({ channel: "chromium" });
   const browser = whole ?? small;

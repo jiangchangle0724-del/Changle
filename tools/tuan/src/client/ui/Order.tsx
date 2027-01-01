@@ -13,7 +13,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { signedIn, signInAt } from "../../../../../site/src/lib/door";
 import type { OrderPage, TalkPage } from "../../api";
 import { BASE } from "../../base";
-import { TAIL_RE } from "../../engine/phone";
+import { TAIL_RE, typedTail } from "../../engine/phone";
 import { weighed } from "../../engine/types";
 import { pushCan, PushChip, PushToggle, usePush } from "./push";
 import { lookHref } from "../look";
@@ -27,6 +27,7 @@ import { ApiFail, failWord, getOffer, getOrderHere, getShop, photoUrl, pickupIcs
 import { answerQuestion, cancelOrder, getTalk, gotOrder, keepMyRef, reviewOrder, sendTalk, uploadReviewPhoto } from "../api-order";
 import { useHalfway } from "../halfway";
 import { amountOf, getLang, inviteRewardText, inviteValidity, paymentHint, pickupStage, said, saidAt, slotWords, t, whenText, type Key } from "../i18n";
+import { nowish } from "../now";
 import { waitText } from "./pace";
 import { confetti } from "./confetti";
 import { DealLines } from "./Deals";
@@ -385,7 +386,7 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
             <h1 class="panel-title">{t("tailTitle", { code })}</h1>
             <label class="field">
               <span class="field-label">{t("tailLabel")}</span>
-              <input type="text" name="tail" inputMode="numeric" pattern="[0-9]*" maxLength={4} autocomplete="off" class="code-input" value={typed} aria-invalid={problem ? "true" : undefined} onInput={(event) => setTyped(event.currentTarget.value.replace(/\D/g, "").slice(0, 4))} />
+              <input type="text" name="tail" inputMode="numeric" pattern="[0-9]*" maxLength={24} autocomplete="off" class="code-input" value={typed} aria-invalid={problem ? "true" : undefined} onInput={(event) => setTyped((event.currentTarget.value = typedTail(event.currentTarget.value)))} />
             </label>
             {problem && (
               <p class="problem" role="alert">
@@ -405,7 +406,7 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
   const gone = order.status === "cancelled";
   const stage = stageOf(page);
   // (while it waits for the shop's word: until about when to expect it, T188, from when it was placed or last changed)
-  const stageLine = stage.line === t("stageWaitConfirmLine") ? waitText(shop, Math.max(order.createdAt, order.updatedAt), Date.now(), stage.line) : stage.line;
+  const stageLine = stage.line === t("stageWaitConfirmLine") ? waitText(shop, Math.max(order.createdAt, order.updatedAt), nowish(), stage.line) : stage.line;
   const pickup = !gone && !order.picked && order.how === "pickup";
   const received = !gone && order.picked && (rule?.kind !== "post" || !!order.receivedAt);
   // (still to be had, at a place or a time)

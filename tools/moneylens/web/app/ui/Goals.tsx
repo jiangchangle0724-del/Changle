@@ -5,13 +5,14 @@ import { goalAccounts, goalsOf, nameOf, NAME_MAX, progressOf, type Goal } from "
 import { cushionOf, removeGoal, setGoal } from "../../../src/app/goalset";
 import { goalStep } from "../../../src/app/steps";
 import { isDay } from "../../../src/core/dates";
-import { parseAmount, toDecimalString } from "../../../src/core/money";
+import { parseAmount, toDecimalString } from "../../../src/core/amounts";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import type { Changed } from "../../../src/app/transactions";
 import { t } from "../i18n";
 import { amountText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
-import { dayText, goalShare, goalWords, percent, Ring } from "./meters";
+import { dayText, goalShare, percent } from "./meters";
+import { goalWords, Ring } from "./rings";
 import { Info } from "./Info";
 import { heldName } from "./MerchantName";
 import { goalStage, type GoalStage, type Sprout } from "./goalstage";

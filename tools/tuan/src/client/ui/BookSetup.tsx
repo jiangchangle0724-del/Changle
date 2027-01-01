@@ -159,7 +159,8 @@ export function BookSetup({ slug }: { slug: string }) {
   return (
     <div class={edits.changed ? "page page-grouped page-with-dock" : page && !plan ? "page" : "page page-grouped"} data-waiting={page || trouble ? undefined : ""}>
       <header class="bar">
-        {page?.plan ? <BackLink key="board" or={`${BASE}/my/s/${slug}/bookings`} word="bdTitle" /> : <BackLink or={`${BASE}/my/shop`} />}
+        {/* (till it's known, as if it takes bookings already: that's where its board leads, T220) */}
+        {page && !page.plan ? <BackLink or={`${BASE}/my/shop`} /> : <BackLink key="board" or={`${BASE}/my/s/${slug}/bookings`} word="bdTitle" />}
       </header>
       {trouble && !plan ? (
         <TroublePanel trouble={trouble} onRetry={load} />

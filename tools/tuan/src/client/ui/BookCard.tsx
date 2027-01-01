@@ -15,6 +15,7 @@ import { vancouverDay } from "../../engine/time";
 import { getBook, keepBookings, leaveSeats, LINE_MOVED, lookBookings, lookSeats, myBookings, numbersNow, seatsHere } from "../api";
 import { bookingAhead } from "../going";
 import { clockSpan, clockText, getLang, said, t } from "../i18n";
+import { nowish } from "../now";
 import { aboutText, longText, useClock, whenIn, whenShort } from "./clock";
 import { brandStyle, IconClock, IconNext } from "./common";
 import { StubDay } from "./Ticket";
@@ -234,7 +235,7 @@ export function MySeats() {
         {mine.map((one) => (
           <li key={one.token}>
             <a class="ticket mine-ticket" style={brandStyle(one.color)} href={`${BASE}/s/${one.slug}/book?kind=${one.kind}&day=${one.day}&long=${one.minutes}${one.at === null ? "" : `&at=${one.at}`}`}>
-              <StubDay day={one.day} now={Date.now()} />
+              <StubDay day={one.day} now={nowish()} />
               <span class="mine-ticket-words">
                 <span class="mine-ticket-top">
                   <strong class="mine-ticket-shop">{one.shop}</strong>
@@ -292,7 +293,7 @@ export function MyBookings() {
   const [cards, setCards] = useState(() => myBookings().map((one) => one.card));
   useEffect(() => {
     const held = myBookings();
-    if (!held.some((one) => bookingAhead(one.card, Date.now()))) return;
+    if (!held.some((one) => bookingAhead(one.card, nowish()))) return;
     lookBookings(held.map(({ code, tail }) => ({ code, tail }))).then(
       ({ bookings }) => {
         keepBookings(bookings);
@@ -301,7 +302,7 @@ export function MyBookings() {
       () => undefined,
     );
   }, []);
-  const now = Date.now();
+  const now = nowish();
   const coming = cards.filter((card) => bookingAhead(card, now)).sort((a, b) => a.at - b.at);
   if (!coming.length) return null;
   return (

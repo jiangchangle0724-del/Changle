@@ -4,7 +4,7 @@
 import { SLUG_RE } from "./ids";
 import { readPayWays } from "./pay";
 import { readPermits } from "./permits";
-import { cleanLine, cleanLines } from "./text";
+import { cleanLine, cleanLines, typedEmail } from "./text";
 import { SHOP_KINDS, type Shop, type ShopKind, type ShopStatus } from "./types";
 
 export const MEMBERS_MAX = 10;
@@ -12,7 +12,7 @@ export const MEMBERS_MAX = 10;
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 /** An account's email as typed: trimmed, lower case as accounts keep it; null when it isn't one. */
 export function readEmail(input: unknown): string | null {
-  const email = typeof input === "string" ? input.trim().toLowerCase() : "";
+  const email = typeof input === "string" ? typedEmail(input).toLowerCase() : "";
   return EMAIL_RE.test(email) ? email : null;
 }
 

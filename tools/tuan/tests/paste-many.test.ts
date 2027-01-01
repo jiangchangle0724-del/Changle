@@ -99,7 +99,7 @@ describe("lists written every which way", () => {
   it("give every good by its name, its option and its price, and nothing that isn't one", () => {
     const roll = dice(9);
     const wrong: string[] = [];
-    for (let list = 0; list < 700; list++) {
+    for (let list = 0; list < 2000; list++) {
       const { text, truth } = madeUp(roll);
       const goods = readList(text).goods;
       const read = new Map(goods.map((good) => [key(good.name, good.variant), good.price]));
@@ -109,5 +109,22 @@ describe("lists written every which way", () => {
       for (const [name, price] of read) wrong.push(`${text}\n→ what's ${name} at ${price / 100}?`);
     }
     expect(wrong.slice(0, 3)).toEqual([]);
+  });
+});
+
+describe("a name with what it comes in, and a line for each under it", () => {
+  const read = (text: string) => readList(text).goods.map(({ name, variant, price }) => [name, variant, price]);
+  it.each([
+    ["烤鸭 半只/整只\n半只 20\n整只 38", [["烤鸭", "半只", 2000], ["烤鸭", "整只", 3800]]],
+    ["烤鸭（半只/整只）\n半只 $20\n整只 $38\n米饭 $2", [["烤鸭", "半只", 2000], ["烤鸭", "整只", 3800], ["米饭", "", 200]]],
+    ["水饺 猪肉/韭菜\n猪肉 22\n韭菜 20", [["水饺", "猪肉", 2200], ["水饺", "韭菜", 2000]]],
+    ["米饭 2\n水饺：猪肉、韭菜、三鲜\n三鲜 24\n猪肉 22\n韭菜 20", [["米饭", "", 200], ["水饺", "三鲜", 2400], ["水饺", "猪肉", 2200], ["水饺", "韭菜", 2000]]],
+    ["Duck: half / whole\nhalf $20\nwhole $38", [["Duck", "half", 2000], ["Duck", "whole", 3800]]],
+    ["Bubble tea (original/taro)\nOriginal $5\nTaro $6", [["Bubble tea", "Original", 500], ["Bubble tea", "Taro", 600]]],
+  ] as [string, [string, string, number][]][])("%s", (text, goods) => expect(read(text)).toEqual(goods));
+
+  it("…and not what only has a slash in it, or other goods under it", () => {
+    expect(read("自取/送货\n红烧肉 18\n排骨 20")).toEqual([["红烧肉", "", 1800], ["排骨", "", 2000]]);
+    expect(read("水饺 猪肉/韭菜\n红烧肉 18\n排骨 20")).toEqual([["红烧肉", "", 1800], ["排骨", "", 2000]]);
   });
 });

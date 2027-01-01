@@ -5,15 +5,8 @@
 import { useEffect, useState } from "preact/hooks";
 import type { Sale } from "../../engine/sale";
 import { leftText, t, whenText } from "../i18n";
+import { nowish } from "../now";
 import { IconClock, money } from "./common";
-
-// the server's clock less the phone's, from the last page it sent (`now`)
-let skew = 0;
-/** The server said what time it is: the sale's time left is counted on its clock. */
-export const heardNow = (serverNow: number): void => void (skew = serverNow - Date.now());
-const nowish = (): number => Date.now() + skew;
-/** Now, on the server's clock. */
-export const saleNow = nowish;
 
 /** A sale on at this moment, one to come, or neither (none, or over). */
 export const saleState = (sale: Sale | null, now: number): "on" | "soon" | null => (!sale || now >= sale.until ? null : now >= sale.from ? "on" : "soon");

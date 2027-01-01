@@ -131,6 +131,34 @@ test("a move still on its way as the page is left, on a slow line: come back to,
   await expect(toConfirm(page)).toHaveCount(0);
 });
 
+test("a link to a shop this phone hasn't heard of yet, one just opened: it's waited for, and no other shop's orders stand in its place", async ({ browser, request }) => {
+  const { slug: first } = await start(request);
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.goto(`/tuan/my?shop=${first}`);
+  await expect(page.locator(".wb-name")).toBeVisible();
+  // (what the back office said is kept on this phone: the next shop isn't in it)
+  const { id, slug } = await start(request);
+  await order(request, id, who("小枫", "0139"), [["黄小米", 1000]]);
+  let letGo = () => {};
+  const held = new Promise<void>((done) => (letGo = done));
+  await page.route(/\/tuan\/api\/my$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(`/tuan/my/orders?shop=${slug}`);
+  await expect(page.locator(".wb-title h1")).toHaveText("订单");
+  await page.waitForTimeout(600);
+  await expect(page.getByRole("button", { name: "记一单" })).toHaveCount(0);
+  letGo();
+  await page.getByRole("button", { name: "记一单" }).click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "有接龙？整段贴进来" })).toBeVisible();
+  await expect(card(page, "小枫")).toHaveCount(1);
+  // a shop that isn't this account's: what it does have, once that's known
+  await page.unroute(/\/tuan\/api\/my$/);
+  await page.goto("/tuan/my/orders?shop=nobodys-shop");
+  await expect(page.locator(".wb-name")).toBeVisible();
+});
+
 test("a long list is drawn a part at a time: all of it counted, more as its end comes near, as long as it was when gone back to; and the customers", async ({ browser, request }) => {
   test.slow();
   const { id, slug } = await start(request);
