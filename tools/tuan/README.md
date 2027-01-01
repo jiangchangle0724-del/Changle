@@ -2116,6 +2116,15 @@ second thing an empty editor offers, after 加商品, a new group buy's and a sh
   Places each have their own time (`周日取货（上午10-12点 列治文 / 下午2-4点 温西）`), or stand a line each under `取货地点`. A fee
   goes with every area named before it (`温哥华、本拿比$5，列治文$8`), and `其他$5` with the rest. What isn't one day or one price
   (`提前一天截单`, `每天截单`, `5km内$5，10km内$8`) isn't put in: there's no box it would be right in.
+- **Whichever way it's put** (T217, 2026-12-31). `tests/terms-many.test.ts` makes up notices, when it closes, where, for how much, in the
+  many ways people write them, on lines of their own or all on one, and wants each back as it was. Before it was there, three closings in ten,
+  four places in ten and one fee in five were read wrong or not at all: an hour that's off closes a group buy on people who would
+  still have ordered. Days and times are read piece by piece (`SAID`, `TIME`, `whensIn`): a date with its year, a slash, a dot, a dash
+  (`6-30截单`; `2-5点` is from two to five) or a day of the week in brackets, its hour before it or after it, 平安夜, 跨年夜, 元旦前.
+  `接龙时间：周一至周五晚8点` closes on Friday. A date that's over is over; a weekday is the next one. A line that says two or three things is cut where
+  they part (`clauses`), at a space in Chinese, never between a day and its hour: what stands between two words goes to the nearer one,
+  or to the one that still wants it. Each sum goes to the areas it's said of (`costsIn`, `feesIn`): `$8 to North Van, $12 to Richmond`, `运费：$5（列治文）、$8（本拿比）`,
+  `列治文免费送货`; what's under the free amount, a deposit, a rush fee is none of them, and `市区$5，郊区$10` is no one fee.
 - **Looked over, then put in**: each good is a row with its name, price and how it's sold to put right, and a place for
   its photo. Photos picked together go one to each good from the top; a tap on two of them changes them round. One the
   shop has already (the same name and option) changes its price and nothing else, or is left as it is at the same price,
