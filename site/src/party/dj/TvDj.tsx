@@ -67,6 +67,8 @@ import { holdNewVersion } from "../../lib/freshness";
  * (Steve on Nov 14).
  */
 
+/** How long after the page draws her a screen shows it, about (a TV's picture settings: 20 to 100). */
+const SHOWN_MS = 50;
 /** Where a whole song's beats fall for the dancers: beat 0 `off` ms after it starts, at `bpm`; `slow`: a slow song. */
 type SongBeat = { off: number; bpm: number; slow: boolean };
 export default function TvDj({ v }: { v: DjView }) {
@@ -382,6 +384,7 @@ export default function TvDj({ v }: { v: DjView }) {
   const levelNow = song ? (look === "club" ? 0.85 : look === "party" ? 0.6 : 0.4) : ENERGY[stage].density;
   // the dancer dances on the same clock, at the speaker's tempo; a song's, while one plays, as it is (Dec 31: the floor's is
   // folded into 70 to 140, and at half of a 149 her dances for fast songs went at half their speed)
+  // (Dec 31: and drawn a little ahead of it: a TV shows a picture some fifty milliseconds after the page has made it, and the beat comes from people's ears)
   const bpmNow = useRef(125);
   bpmNow.current = songBeat.current?.own ?? v.deck?.grid?.bpm ?? 125;
   const coachClock = useMemo(
@@ -389,7 +392,7 @@ export default function TvDj({ v }: { v: DjView }) {
       ...clock,
       beat: () => {
         const sb = songBeat.current;
-        return sb && !held.current && !over.current ? songAt(sb.own, sb.own) : clock.beat();
+        return sb && !held.current && !over.current ? songAt(sb.own, sb.own) + SHOWN_MS / (60_000 / sb.own) : clock.beat();
       },
       bpm: () => bpmNow.current,
     }),
