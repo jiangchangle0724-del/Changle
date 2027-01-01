@@ -233,6 +233,17 @@ test("one question follows another", async () => {
   assert.equal(inTurn("上个月呢", undefined, store, today), "上个月呢");
 });
 
+test("nothing yet in a month or a year that has only begun: the same of the one before it is offered first", async () => {
+  const store = await openLedger(await testVault(), new MemoryCache());
+  fillDemo(store, "2026-12-20");
+  for (const [q, next, lang] of [["这个月外食花了多少", "上个月外食花了多少", "zh"], ["今年花了多少", "去年花了多少", "zh"], ["how much did I spend on dining this month", "How much did I spend on dining last month", "en"]] as const) {
+    setLang(lang);
+    const r = ask(q, store, "2027-01-02");
+    assert.ok(r.status === "answer" && !r.results.length, q);
+    assert.equal(nextOf(r, q, () => "", "2027-01-02")[0]!.toLowerCase(), next.toLowerCase());
+  }
+});
+
 test("everything Ask offers to be asked, it understands, and what follows that too", async () => {
   const store = await book();
   for (const lang of ["zh", "en"] as const) {

@@ -181,6 +181,11 @@ test("a part of a month, a long weekend, and the week before a festival", () => 
   ] as const) assert.equal(days(q), want, q);
   // (Victoria Day is the Monday before the 25th of May, whichever day that is)
   assert.deepEqual([2025, 2027, 2028].map((y) => feastAt(`victoria day ${y}`, "2029-01-01")!.when.from), ["2025-05-19", "2027-05-24", "2028-05-22"]);
+  // (in the first days of a year 「今年夏天」 is the one that has been; 「明年」 has none)
+  assert.equal(days("今年夏天", "2027-01-02"), "2026-06-01..2026-08-31");
+  assert.equal(days("今年春节", "2027-01-02"), "2026-02-16..2026-02-23");
+  // ("last Christmas" is not the one that is hardly over, whichever side of New Year it is asked on)
+  for (const day of ["2026-12-31", "2027-01-02"]) assert.deepEqual([days("last christmas", day), days("this christmas", day)], ["2025-12-20..2025-12-26", "2026-12-20..2026-12-26"], day);
   // one that has not begun is none
   assert.equal(feastAt("下旬", "2026-12-15"), undefined);
   assert.equal(days("长周末", "2026-09-06"), "2026-09-05..2026-09-07");
@@ -261,6 +266,8 @@ test("the account the most was spent from, a card that was paid off, and what wa
 test("what there was when a past month ended, and what is to be paid in a month that is still to come", async () => {
   const store = await demo();
   for (const q of ["上个月我有多少钱", "how much did I have last month", "how much was I worth last month", "月初的时候我有多少钱"]) { const t = told(store, q); assert.ok(t.about === "have" && t.on === "2026-11-30", q); }
+  const began = told(store, "年初的时候我有多少钱");
+  assert.ok(began.about === "have" && began.on === "2025-12-31");
   const february = told(store, "二月份有什么要付的");
   assert.ok(february.about === "bills" && february.from === "2027-02-01" && february.to === "2027-02-28");
   assert.ok(february.ahead.flatMap((a) => a.items).every((d) => d.day >= february.from && d.day <= february.to) && february.ahead.length > 0);

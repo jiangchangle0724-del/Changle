@@ -72,6 +72,8 @@ const IDEAS: Record<Idea, Key> = {
 };
 export const ideaText = (idea: Idea): string => t(IDEAS[idea]);
 
+/** The time before one that is on, as it is asked about in either language. */
+const BEFORE = { day: ["昨天", "yesterday"], week: ["上周", "last week"], month: ["上个月", "last month"], year: ["去年", "last year"] } as const;
 /** The most that is offered after an answer. */
 const MOST = 3;
 /** What is worth asking after this answer, about the same thing where it can be. */
@@ -113,7 +115,12 @@ export function nextOf(result: Extract<AskResult, { status: "answer" | "told" }>
     const standing = first?.standing, bare = !what && !p.out;
     const why = month && standing && !standing.near ? ask(standing.by > 0 ? "askQWhyMore" : "askQWhyLess", { time, what: about }) : null;
     const usual = now && first?.usual === undefined ? ask("askQUsual", { time, what: about }) : null;
-    if (result.chips.some((c) => c.moved)) out.push(ask("askQCard"), ask("askQKept"), ask("askQHave"));
+    // (nothing yet in a month that has only begun, a statement not being in yet: the same of the one before it)
+    const begun = first ? undefined : result.chips.find((c) => c.kind === "time" && c.when!.back === 0 && c.when!.unit! in BEFORE);
+    if (begun) out.push(asked.replace(begun.text, BEFORE[begun.when!.unit as keyof typeof BEFORE][/\p{Script=Han}/u.test(begun.text) ? 0 : 1]));
+    // (and there is no more to ask about what there is none of)
+    if (!first) out.push(ask("askQWhere"), ask("askQLargest"), ask("askQLeft"));
+    else if (result.chips.some((c) => c.moved)) out.push(ask("askQCard"), ask("askQKept"), ask("askQHave"));
     else if (result.income) out.push(ask("askQPayday"), ask("askQKept"), ask("askQLeft"));
     // (lines with no category yet, or charged twice, are to be looked at, not added up over the months)
     else if (result.chips.some((c) => c.kind === "kind" && /^(?:没分类|未分类|un|重复|cop|dup|charged)/i.test(c.text))) out.push(ask("askQLargest"), ask("askQWhere"), ask("askQLeft"));

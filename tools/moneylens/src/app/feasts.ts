@@ -88,8 +88,8 @@ const PARTS: readonly (readonly [RegExp, (m: RegExpExecArray, today: Day) => Whe
   // 「半年来」, 「几个月以来」
   [/^(?:这|近|过去|最近)?(?:大?(半)年|(一)年|(?:好?几)个月)(?:以)?来/, (m, t) => ({ from: addDays(addMonths(t, m[1] ? -6 : m[2] ? -12 : -3), 1), to: t })],
   // what there was when a year or a month began: the day before it
-  [/^(?:今年)?(?:年初|开年)(?:的?时候|时)?(?=我?们?(?:还|总共|一共)?有)/, (_, t) => unitOf("day", 0, addDays(unitOf("year", 0, t).from, -1))],
-  [/^(?:这个?)?月初(?:的?时候|时)?(?=我?们?(?:还|总共|一共)?有)/, (_, t) => unitOf("day", 0, addDays(unitOf("month", 0, t).from, -1))],
+  [/^(?:今年)?(?:年初|开年)(?:的?时候|时)?(?=我?们?(?:还|总共|一共)?有)/, (_, t) => ({ ...unitOf("day", 0, addDays(unitOf("year", 0, t).from, -1)), named: true })],
+  [/^(?:这个?)?月初(?:的?时候|时)?(?=我?们?(?:还|总共|一共)?有)/, (_, t) => ({ ...unitOf("day", 0, addDays(unitOf("month", 0, t).from, -1)), named: true })],
   [/^(?:(今年|去年|前年|(20\d\d) ?年)的?)?第?([一二三四1-4])季度?(?![a-z0-9])/, (m, t) => quarter(QUARTER.indexOf(m[3]!) % 4, m[2] ? Number(m[2]) : m[1] ? Number(t.slice(0, 4)) - ["今年", "去年", "前年"].indexOf(m[1]) : undefined, t)],
   [/^(?:in |during )?(?:the )?(?:q([1-4])|(first|second|third|fourth) quarter)(?: (?:of )?(20\d\d|last year|this year))?(?![a-z0-9])/, (m, t) => quarter(m[1] ? Number(m[1]) - 1 : ["first", "second", "third", "fourth"].indexOf(m[2]!), m[3] ? (/^\d/.test(m[3]) ? Number(m[3]) : Number(t.slice(0, 4)) - Number(m[3] === "last year")) : undefined, t)],
   [/^(?:in |during )?(?:the )?(first|second) half of (?:the |this )?(?:(last) )?(?:year|(20\d\d))(?![a-z0-9])/, (m, t) => {
@@ -144,8 +144,9 @@ export function feastAt(text: string, today: Day): { length: number; when: When 
     const now = Number(today.slice(0, 4)), said = m[2] ?? m[4], year = said ? Number(said) : m[1] === "前年" ? now - 2 : m[1] === "去年" || m[5] === "last" ? now - 1 : m[1] || m[5] ? now : undefined;
     const has = (y: number): Span | null => { const s = span(y); return s && s[0] <= today ? s : null; };
     // (the latest that has begun; "last Christmas" is not the one that is hardly over)
-    const late = has(now), latest = late && !(m[3] === "last" && daysBetween(late[1], today) < 21) ? late : has(now - 1);
-    const found = year === undefined ? latest : has(year);
+    const latest = [now, now - 1, now - 2].map(has).find((s) => s && !(m[3] === "last" && daysBetween(s[1], today) < 21)) ?? null;
+    // (「今年夏天」, asked in the first days of January, is the one that has been: the answer says which days)
+    const found = year === undefined ? latest : has(year) ?? (m[1] === "今年" || m[5] === "this" ? latest : undefined);
     if (!found) continue;
     const [from, to] = found;
     best = { length: m[0].length, when: { from, to, named: true, ...(from === to ? { unit: "day" as const, back: daysBetween(from, today) } : {}) } };

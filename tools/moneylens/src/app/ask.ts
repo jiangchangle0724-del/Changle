@@ -388,7 +388,9 @@ function aheadStands(asked: Asked, home: Home, store: Store, today: Day, index: 
       const { when, text: phrase, last: end } = times[0]!, { unit, from, to } = when!;
       if (times.length > 1) return null;
       if (unit !== "day") return soon && !/^[还仲]/.test(said("have")) && today >= from && today <= to ? to : null;
-      const next = end || when!.named ? from : nextDay(phrase.toLowerCase(), from, today);
+      const near = end || when!.named ? from : nextDay(phrase.toLowerCase(), from, today);
+      // ("how much did I have at the end of November", asked in July: the one that has been)
+      const next = end && near > today && /\bdid\b|\bhad\b|当时|那时/i.test(text) ? lastOf(monthOf(addMonths(`${monthOf(near)}-01`, -12))) : near;
       return next !== from && (soon || daysBetween(today, next) < daysBetween(from, today)) ? next : from;
     }
     if (/月[底末]|end of/.test(said("forecast"))) return monthEnd;
@@ -869,7 +871,7 @@ function look(text: string, book: Store, today: Day): AskResult {
   // (「外卖和堂食哪个花得多」: a kind of spending against a thing, or a shop)
   const mixed = categories.length === 1 && named.length === 2 && named.some((p) => p.kind === "merchant") && has("join", "which", "compare") ? [...named].sort((a, b) => a.at - b.at) : undefined;
   const pair = intent === "compare" || (intent === "why" && has("compare")) ? repeated[0] ?? mixed : undefined;
-  if (pair && (repeated.length > 1 || pair.length !== 2 || !["time", "merchant", "account", "category"].includes(pair[0]!.kind))) return unknown();
+  if (pair && (repeated.length > 1 || pair.length !== 2 || !["time", "merchant", "account", "category"].includes(pair[0]!.kind) || (pair[0]!.when && pair[0]!.when.from === pair[1]!.when?.from && pair[0]!.when.to === pair[1]!.when?.to))) return unknown();
   // (「上个月比前一个月多存了多少」: the later one is told, with the earlier beside it)
   const [later, earlier] = intent === "kept" && has("compare", "more") && times.length === 2 && times[0]!.when!.unit && times[0]!.when!.unit === times[1]!.when!.unit ? times.map((p) => p.when!).sort((a, b) => (a.from < b.from ? 1 : -1)) : [];
   if (!pair && repeated.some((list) => ["time", "amount", "kind"].includes(list[0]!.kind) && !(later && list[0]!.kind === "time"))) return unknown();
