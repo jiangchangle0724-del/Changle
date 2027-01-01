@@ -16,16 +16,18 @@ export type Step = { bpm: number; first: number };
 const UNEVEN = 0.12;
 /** taps this near the song's own tempo (or half or twice it) are taps on it */
 const NEAR = 0.07;
+/** the same, of another version's tempo: its KTV version goes just as the song does, a concert's doesn't quite, and a beat is off in half a minute */
+const SAME = 0.015;
 
 const mod = (x: number, m: number) => ((x % m) + m) % m;
 /** A tempo as songs have them: a whole number when it's near one. */
 const whole = (bpm: number) => (Math.abs(bpm - Math.round(bpm)) <= 0.45 ? Math.round(bpm) : Math.round(bpm * 2) / 2);
 
 /**
- * The step in `taps` (milliseconds into the song, one after another); `bpm`: the song's tempo where it's known. `more`: too few yet; `uneven`: no one
+ * The step in `taps` (milliseconds into the song, one after another); `bpm`: the song's tempo where it's known, `near`: another version's. `more`: too few yet; `uneven`: no one
  * time in them.
  */
-export function stepOf(taps: readonly number[], bpm: number | null): Step | "more" | "uneven" {
+export function stepOf(taps: readonly number[], bpm: number | null, near = false): Step | "more" | "uneven" {
   const n = taps.length;
   if (n < TAPS.known) return "more";
   // one tap after another at an even pace: the line nearest all of them
@@ -48,7 +50,7 @@ export function stepOf(taps: readonly number[], bpm: number | null): Step | "mor
   let every = 1;
   if (song) {
     const k = [0.25, 0.5, 1, 2].reduce((a, b) => (Math.abs(Math.log(tapped / song! / b)) < Math.abs(Math.log(tapped / song! / a)) ? b : a));
-    if (Math.abs(Math.log(tapped / song / k)) > NEAR) song = null;
+    if (Math.abs(Math.log(tapped / song / k)) > (near ? SAME : NEAR)) song = null;
     else if (k === 2) every = 2;
   }
   if (!song) {
