@@ -98,14 +98,6 @@ export const SONG_PARTS: Readonly<Record<string, Parts>> = {
   "ymca-pump": { cue: "punch home punch home", feet: TOUCH, hands: PUNCHES },
   "ymca-letters": { cue: "y m c a right clap left clap", slip: ["C 比反了？双手都往左边弯，对面看过来才是 C", "C the wrong way round? Both arms curve to your left: then it reads as a C from the front"] },
   // ---------- Watch Me
-  "wm-watch": { cue: "look _ you _ right left right left" },
-  "wm-whip": { cue: "bounce bounce whip hold right left right left" },
-  "wm-whip2": { cue: "whip home whip hold right left right left" },
-  "wm-stanky": { cue: "in out in out" },
-  "wm-break": { cue: "in home in home" },
-  "wm-bop": { cue: "bounce bounce" },
-  "wm-yule": { cue: "right left right left hop fly hold _" },
-  "wm-duff": { cue: "right left" },
   // ---------- The Ketchup Song
   "ketchup-sway": { cue: "right clap left clap", feet: TOUCH, hands: CLAPS },
   "ketchup-hands": { cue: "cross open cross open thumb thumb roll roll" },

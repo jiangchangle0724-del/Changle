@@ -366,7 +366,7 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
   },
   "moves": {
    "horse-ride": [1.134, 5.725],
-   "wm-whip": [1.707, 5.893],
+   "wm-whip": [2.379, 5.73],
    "charleston": [1.288, 6.503],
    "gangnam-bounce": [1.362, 5.931],
    "hey-point": [1.327, 5.52],
@@ -389,10 +389,10 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "ymca-pump": [0.906, 5.205],
    "ymca-letters": [1.254, 6.24],
    "wm-watch": [0.897, 5.68],
-   "wm-whip2": [2.094, 5.822],
-   "wm-stanky": [1.025, 5.691],
-   "wm-break": [1.05, 5.591],
-   "wm-bop": [1.282, 5.634],
+   "wm-whip2": [2.03, 5.633],
+   "wm-stanky": [1.029, 5.627],
+   "wm-break": [1.054, 5.778],
+   "wm-bop": [1.102, 5.74],
    "hc-seaweed": [1.164, 6.265],
    "hc-look": [1.299, 6.037],
    "hc-float": [1.309, 6.104],
@@ -489,7 +489,9 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "cs-florist": [1.28, 7.277],
    "cs-imagine": [1.29, 6.932],
    "cs-everybody": [1.507, 7.048],
-   "cs-diagonal": [1.598, 7.598]
+   "cs-diagonal": [1.598, 7.598],
+   "wm-yule": [1.983, 5.593],
+   "wm-duff": [1.906, 5.614]
   }
  },
  "en-f": {
@@ -858,7 +860,7 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
   },
   "moves": {
    "horse-ride": [0.926, 5.817],
-   "wm-whip": [0.889, 5.25],
+   "wm-whip": [1.187, 5.167],
    "charleston": [0.836, 5.053],
    "gangnam-bounce": [0.838, 4.672],
    "hey-point": [0.952, 4.228],
@@ -881,10 +883,10 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "ymca-pump": [0.883, 5.592],
    "ymca-letters": [0.774, 5.025],
    "wm-watch": [0.754, 5.532],
-   "wm-whip2": [1.106, 3.904],
-   "wm-stanky": [0.943, 5.223],
-   "wm-break": [1.054, 5.099],
-   "wm-bop": [0.607, 5.752],
+   "wm-whip2": [1.258, 5.577],
+   "wm-stanky": [1.054, 5.744],
+   "wm-break": [1.058, 5.702],
+   "wm-bop": [0.722, 5.49],
    "hc-seaweed": [0.722, 6.065],
    "hc-look": [1.035, 6.305],
    "hc-float": [1.256, 5.578],
@@ -981,7 +983,9 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "cs-florist": [0.89, 6.939],
    "cs-imagine": [1.078, 5.795],
    "cs-everybody": [0.825, 5.438],
-   "cs-diagonal": [0.98, 7.119]
+   "cs-diagonal": [0.98, 7.119],
+   "wm-yule": [1.345, 5.359],
+   "wm-duff": [0.66, 5.74]
   }
  }
 };

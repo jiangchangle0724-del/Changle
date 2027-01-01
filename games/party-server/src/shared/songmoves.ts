@@ -70,14 +70,6 @@ export const SONG_MOVES: readonly Move[] = [
   m("ymca-pump", "举拳", "Fist pumps", "arms+steps", 127),
   m("ymca-letters", "Y-M-C-A", "Y-M-C-A", "arms+steps", 127),
   // Watch Me (Whip/Nae Nae)
-  m("wm-watch", "看我", "Watch me", "arms+steps", 140),
-  m("wm-whip", "Whip + Nae Nae", "Whip, nae nae", "full", 140),
-  m("wm-whip2", "Whip Whip + Nae Nae", "Whip whip, nae nae", "full", 140),
-  m("wm-stanky", "Stanky Leg 转膝盖", "Stanky leg", "full", 140),
-  m("wm-break", "Break Your Legs 扣膝", "Break your legs", "full", 140),
-  m("wm-bop", "Bop 弹跳", "Bop", "full", 140),
-  m("wm-yule", "Yule + 超人", "Yule, Superman", "full", 140),
-  m("wm-duff", "Duff 摆胯", "Duff", "full", 140),
   // The Ketchup Song (Aserejé)
   m("ketchup-sway", "扭胯拍手", "Sway and clap", "arms+steps", 92.5),
   m("ketchup-hands", "交叉手、竖拇指、绕手", "Cross, thumbs, roll", "arms", 92.5),

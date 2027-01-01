@@ -86,15 +86,6 @@ export const SONG_FEET: Readonly<Record<string, Footed>> = {
     manner: { bounce: 0.022, hip: 0.6 },
   },
   // ---------- Watch Me
-  "wm-watch": { len: 8, falls: [R(0, "lean", 0.17), L(2, "lean", -0.17), R(4, "lean", 0.17), L(5, "lean", -0.17), R(6, "lean", 0.17), L(7, "lean", -0.17)], manner: { bounce: 0.034, hip: 0.6 } },
-  "wm-whip": { len: 8, falls: [R(0, "lean", 0.17), L(1, "lean", -0.17), R(2, "step", 0.17, 0.24, 0.3), R(4, "step", 0.17), L(5, "lean", -0.17), R(6, "lean", 0.17), L(7, "lean", -0.17)], manner: { bounce: 0.026, hip: 0.8, turn: 0.3 } },
-  "wm-whip2": { len: 8, falls: [R(0, "step", 0.17, 0.24, 0.3), R(1, "step", 0.17), R(2, "step", 0.17, 0.24, 0.3), R(4, "step", 0.17), L(5, "lean", -0.17), R(6, "lean", 0.17), L(7, "lean", -0.17)], manner: { bounce: 0.026, hip: 0.8, turn: 0.3 } },
-  "wm-bop": {
-    len: 8,
-    falls: [R(0, "step", 0.05), L(1, "step", -0.25), R(2, "step", -0.05), L(3, "step", -0.36), R(4, "step", 0.02), L(5, "step", -0.19), R(6, "step", 0.14), L(7, "step", -0.11)],
-    manner: { bounce: 0.03, up: true, hip: 0.6 },
-  },
-  "wm-duff": { len: 2, falls: sway(0.19), manner: { bounce: 0.036, hip: 1.5 } },
   // ---------- The Ketchup Song
   "ketchup-sway": { len: 4, falls: stepTouch, manner: { bounce: 0.022, hip: 1.4 } },
   "ketchup-head": { len: 2, falls: sway(0.16), manner: { bounce: 0.022, hip: 1.5 } },
