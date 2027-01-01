@@ -197,10 +197,10 @@ export type Account = {
  * Where a transaction's category came from (CLS-2), in CLS-1's order of precedence. "pair" is not
  * in CLS-1's list: it is a move between the user's own accounts (ACC-4), which comes right after
  * the user's own choice. Nor is "card": a payment to a credit card, told by its own words (ACC-4),
- * after the user's rules and names. "kind" is what the statement itself says a payment is for (pay, insurance), before
+ * after the user's rules and names. "back" is somebody's part of what the user paid for them too, filed where that is. "kind" is what the statement itself says a payment is for (pay, insurance), before
  * what its merchant usually is.
  */
-export type Source = "user" | "pair" | "rule" | "alias" | "card" | "funds" | "move" | "kind" | "dictionary" | "ai" | "none";
+export type Source = "user" | "pair" | "back" | "rule" | "alias" | "card" | "funds" | "move" | "kind" | "dictionary" | "ai" | "none";
 
 /** A transaction kept in the vault. */
 export type Txn = {
@@ -228,6 +228,8 @@ export type Txn = {
   tax?: string;
   /** The user's split of this amount over categories. The parts add up to `amount`. */
   splits?: { category: string | null; amount: number; note?: string }[];
+  /** What somebody paid back of a line the user paid for others too: that line's id (src/app/paidback.ts). It is filed where that one is. */
+  back?: string;
   /** The other half of a move between the user's own accounts (ACC-4): that transaction's id. */
   pair?: string;
   /** Written by versions before C46: the user said this is no move at all, so it is never offered or paired again. */

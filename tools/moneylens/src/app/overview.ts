@@ -109,8 +109,8 @@ function draw(store: Store, o: { month?: string; today: Day }): Overview {
   return { months, month, asOf, currencies };
 }
 
-/** The merchant the overview names: the person's name, the dictionary's, or the same guess for either direction, as its statement writes it. */
-export const lineMerchant = (txn: Pick<Txn, "description" | "memo">, classified: Classified): string => classified.merchant ?? writtenMerchant(whoOf(txn));
+/** The merchant the overview names: the person's name, the dictionary's, or the same guess for either direction, as its statement writes it; of what a friend paid back, the one it was for. */
+export const lineMerchant = (txn: Pick<Txn, "description" | "memo">, classified: Classified): string => classified.of ?? classified.merchant ?? writtenMerchant(whoOf(txn));
 
 /**
  * What a line is called where nothing knows its merchant: whom the money went to or came from, as its statement says,
@@ -171,7 +171,7 @@ export function overviewData(store: Store, o: { from: Day; to: Day; asOf: Day; b
     entries.push({ account: txn.account, posted: txn.posted, amount: txn.amount, currency, category: classified.category, pair: txn.pair, splits: txn.splits });
     if (charge(txn, currency, classified)) continue;
     if (txn.posted <= o.asOf && txn.amount > 0 && txn.pair === undefined && !txn.splits?.length
-      && (classified.category === null || kindOf(classified.category) === "income")) {
+      && classified.source !== "back" && (classified.category === null || kindOf(classified.category) === "income")) {
       incomes.push({ id: txn.id, posted: txn.posted, amount: txn.amount, currency, merchant: lineMerchant(txn, classified), account: txn.account });
     }
   }

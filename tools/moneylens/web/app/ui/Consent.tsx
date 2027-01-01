@@ -13,7 +13,8 @@ import { t, type Key } from "../consent-words";
 import { getLang } from "../first-words";
 import { TEXTS, appVersion, partsOf, type Document } from "../legal";
 import { Note, Shell, Title, useLang } from "./common";
-import { MARK, Sign } from "./glyphs";
+import { Sign } from "./glyphs";
+import { MARK } from "./marks";
 
 const LABEL: Record<Document, Key> = { terms: "consentTerms", privacy: "consentPrivacy", disclaimers: "consentDisclaimers" };
 /** What using it means, each with its sign: kept locked, lost for good, not advice, only one's own accounts. */

@@ -127,6 +127,8 @@ export type Book = {
   /** Resolve the other leg by transaction id for a kept move. */
   reciprocal?: (id: string, partner: string) => boolean;
   pairedAccount?: (id: string) => string | undefined;
+  /** Of a line that was paid for others too, by its id: what it is filed under, and its merchant. Nothing where it is none any more. */
+  paidFor?: (id: string) => { category: string | null; merchant: string } | undefined;
   /** Has the user turned AI suggestions on? Off, a stored suggestion is not used. */
   ai?: boolean;
 };
@@ -146,6 +148,8 @@ export type Classifiable = {
   pair?: string;
   /** For a paired move: is one side a credit card? */
   pairKind?: "transfer" | "card-payment";
+  /** The line it pays back a part of. */
+  back?: string;
 };
 
 export type Classified = {
@@ -156,6 +160,8 @@ export type Classified = {
   by?: string;
   /** The merchant's name, when an alias or the dictionary knows it. */
   merchant?: string;
+  /** Of what somebody paid back: whose the line is that it was for. Sums by merchant count it there; the line itself keeps the sender's name. */
+  of?: string;
   /** An AI suggestion's own estimate, 0 to 1 (CLS-2). */
   confidence?: number;
 };
@@ -411,6 +417,9 @@ export function classify(t: Classifiable, book: Book): Classified {
     const card = other === undefined ? t.pairKind === "card-payment" : book.cards?.has(t.account) || book.cards?.has(other);
     return { category: card ? CARD_PAYMENT : TRANSFER, source: "pair", by: t.pair, ...named };
   }
+  // (what a friend sent for their part of a dinner comes off the dinner: it is filed where that one is)
+  const forIt = t.back !== undefined && t.amount > 0 ? book.paidFor?.(t.back) : undefined;
+  if (forIt) return { category: forIt.category !== null && known.has(forIt.category) ? forIt.category : null, source: "back", by: t.back!, of: forIt.merchant, ...named };
   for (const rule of book.rules) {
     if (known.has(rule.category) && ruleMatches(rule, t, hay)) return { category: rule.category, source: "rule", by: rule.id, ...named };
   }

@@ -198,7 +198,7 @@ function Figured({ f, result, p, words, ways }: { f: AskFigure; result: Answered
     }
     case "count": return <Card said={cap("askNamed")} figure={t(p.where || result.chips.some((c) => c.thing) || only === "dining" ? "askVisits" : "askTimes", { n: f.value })} word light={only ?? f.lines?.[0]?.category ?? null} go={see} more={rest}>{lines}</Card>;
     case "average": {
-      const from = f.per ? t("askDays", { n: f.days! }) : f.months ? t("askMonths", { n: f.months }) : t("askMean", { n: f.count });
+      const from = f.per ? t("askDays", { n: f.days! }) : f.months ? t("askMonths", { n: f.months }) : t("askMean", { n: f.times ?? f.count });
       return <Card said={cap(f.per === "day" ? "askEachDay" : f.per === "week" ? "askEachWeek" : f.months ? "askEachMonth" : "askEachTime")} figure={money(f.value)} value={f.value} story={from} light={only ?? null} go={see} more={rest}>
         {f.lines ? lines : months(f.months ? { mean: f.value } : {})}
       </Card>;

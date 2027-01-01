@@ -11,6 +11,7 @@
  * 21400, 21900, 32300, 33099, 34900 and 47600 of the return, and B.C.'s renter's credit (form BC479).
  */
 import { add } from "../core/money";
+import { whoOf, writtenMerchant } from "../core/classify";
 import { addDays, dayNumber, type Day } from "../core/dates";
 import { toDecimalString } from "../core/amounts";
 import type { Txn } from "../core/model";
@@ -137,7 +138,7 @@ function look(store: Store, year: string, today: Day): TaxTime | null {
     all.set(who, (all.get(who) ?? 0) + amount);
   };
   // (the newest first, so that what comes back is met before what it is of: that is looked for once all of it is here)
-  const refunds: (() => void)[] = [], paidTo = new Map<string, Found>();
+  const refunds: (() => void)[] = [], paidTo = new Map<string, Found>(), placed = new Map<string, { kind: TaxKind; line: TaxLine }>();
   for (const row of queryIndex(store).rows) {
     const { txn, account, classified } = row, day = txn.date ?? txn.posted;
     if (account.closed || day < from || day > saved.to) continue;
@@ -165,9 +166,19 @@ function look(store: Store, year: string, today: Day): TaxTime | null {
       if (!kind || (kind === "rrsp" ? day < saved.from : !inside)) return;
       const sure = found?.kind === kind && found.sure;
       if (!groups.has(kind)) groups.set(kind, []);
-      groups.get(kind)!.push({ txn, who, day, amount: kind === "interest" ? amount : -amount, currency: told.currency, sure, counted: say === undefined ? sure : say !== "no" });
+      const line: TaxLine = { txn, who, day, amount: kind === "interest" ? amount : -amount, currency: told.currency, sure, counted: say === undefined ? sure : say !== "no" };
+      groups.get(kind)!.push(line);
+      placed.set(txn.id, { kind, line });
     };
     if (found && amount < 0) paidTo.set(fold(who), found);
+    // (somebody's part of one of these, as of the rent of a home that is shared: off it, and counted where that is)
+    if (classified.source === "back") {
+      refunds.push(() => {
+        const of = placed.get(txn.back!);
+        if (of && inside) groups.get(of.kind)!.push({ txn, who: classified.merchant ?? writtenMerchant(whoOf(txn)), day, amount: -told.amount, currency: told.currency, sure: of.line.counted, counted: of.line.counted && say !== "no" });
+      });
+      continue;
+    }
     // (money from somebody who was paid for one of these: nothing else files it)
     if (!found && told.amount > 0 && (classified.category === null || classified.category === "other-income")) refunds.push(() => { found = paidTo.get(fold(who)) ?? null; put(); });
     else put();

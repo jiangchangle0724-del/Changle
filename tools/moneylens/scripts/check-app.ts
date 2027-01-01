@@ -3702,7 +3702,7 @@ try {
     const checkWorth = async (english: boolean): Promise<void> => {
       const heading = english ? "What you have" : "你有多少";
       const card = demo.locator(".accounts").getByRole("button", { name: new RegExp("^" + heading) });
-      await card.getByText("$26,953.67", { exact: true }).waitFor();
+      await card.getByText("$26,989.27", { exact: true }).waitFor();
       await demo.locator(".accounts").getByText(english ? "+$1,676.42 since last month’s end" : "比上月底 +$1,676.42", { exact: true }).waitFor();
       await card.click();
       await title(demo, heading).waitFor();
@@ -3712,14 +3712,14 @@ try {
       assert.equal(await demo.locator(".worth-trend .month-line-dot").count(), 1);
       // run along the line, the figure over it is that month's end, and the line under it how far it has come since
       const whole = demo.locator(".worth-total"), trend = demo.locator(".worth-trend");
-      assert.equal(await trend.getAttribute("aria-valuetext"), english ? "Today: $26,953.67" : "今天: $26,953.67");
+      assert.equal(await trend.getAttribute("aria-valuetext"), english ? "Today: $26,989.27" : "今天: $26,989.27");
       await trend.focus();
       await trend.press("ArrowLeft");
-      await whole.locator(".worth-amount").getByText("$25,277.25", { exact: true }).waitFor();
+      await whole.locator(".worth-amount").getByText("$25,312.85", { exact: true }).waitFor();
       await whole.getByText(english ? "End of October 2026" : "2026 年 10 月底", { exact: true }).first().waitFor();
       await whole.getByText(english ? "+$1,676.42 from then to now" : "+$1,676.42，从那时到现在", { exact: true }).waitFor();
       await trend.press("Escape");
-      await whole.locator(".worth-amount").getByText("$26,953.67", { exact: true }).waitFor();
+      await whole.locator(".worth-amount").getByText("$26,989.27", { exact: true }).waitFor();
       await banner(english);
       const rows = demo.locator(".worth-account");
       assert.equal(await rows.count(), 3);
@@ -3729,7 +3729,7 @@ try {
       await credit.getByText(english ? "Statement November 28" : "账单 11 月 28 日", { exact: true }).waitFor();
       await demo.locator(".worth-history summary").click();
       assert.equal(await demo.locator(".worth-history dt").count(), 12);
-      assert.equal(await demo.locator(".worth-history dd").last().innerText(), "$25,277.25");
+      assert.equal(await demo.locator(".worth-history dd").last().innerText(), "$25,312.85");
       await demo.locator(".worth-history summary").click();
       await screen(demo, english ? "demo-worth-en" : "demo-worth-zh");
       await credit.locator(".worth-ledger").click();
@@ -3742,7 +3742,7 @@ try {
         await credit.locator(".worth-edit").click();
         const included = credit.locator(".worth-include").getByRole("checkbox");
         await included.uncheck();
-        await demo.locator(".worth-amount").getByText("$28,213.35", { exact: true }).waitFor();
+        await demo.locator(".worth-amount").getByText("$28,248.95", { exact: true }).waitFor();
         await included.check();
         const input = credit.locator(".worth-form input[inputmode=decimal]");
         await input.fill("1.234");
@@ -3754,7 +3754,7 @@ try {
         await credit.getByText("你填的 11 月 28 日", { exact: true }).waitFor();
       }
       await demo.goBack();
-      await card.getByText("$26,953.67", { exact: true }).waitFor();
+      await card.getByText("$26,989.27", { exact: true }).waitFor();
     };
     await checkWorth(true);
     await railLanguage(demo, "中文");
@@ -4097,16 +4097,16 @@ try {
     await demo.getByRole("button", { name: "好了", exact: true }).click();
     // ---- the quick sort, all the way, on the sample's two lines: one press files a line and is learned for its
     // merchant without a question, since the rule moves nothing else (CLS-2); undone whole, the line back first; then
-    // both filed, one press each, and the end
-    await demo.getByRole("button", { name: "有 2 笔还没分类", exact: true }).click();
+    // both filed, one press each; the demo's own third, half of a supper from who was there, goes to that supper (ACC-10)
+    await demo.getByRole("button", { name: "有 3 笔还没分类", exact: true }).click();
     await title(demo, "分一分").waitFor();
-    await demo.getByText("还剩 2 笔没分", { exact: true }).waitFor();
+    await demo.getByText("还剩 3 笔没分", { exact: true }).waitFor();
     const firstSorted = await demo.locator("#sort-what").innerText();
     // (both are today's: money in has income's categories first, money out spending's)
     assert.equal(await demo.locator(".tile-choices").getByRole("button", { name: "工资", exact: true }).count(), firstSorted.includes("退款") ? 1 : 0);
     await category(demo, "购物");
     await demo.getByText(/^分到了「购物」。记住了：以后「.*LANTERNSEED.*」都这样分。$/).waitFor();
-    await demo.getByText("还剩 1 笔没分", { exact: true }).waitFor();
+    await demo.getByText("还剩 2 笔没分", { exact: true }).waitFor();
     assert.notEqual(await demo.locator("#sort-what").innerText(), firstSorted);
     assert.equal(await demo.locator("#sort-rule-ask").count(), 0, "nothing was moved, so nothing was asked");
     await demo.locator(".sort-bloom > canvas").waitFor(); // (its lines as petals, one of them in its category's colour)
@@ -4115,14 +4115,16 @@ try {
     // undone whole: the rule goes back with the choice it was learned from, and the line is shown again first
     await demo.getByRole("button", { name: "撤销", exact: true }).click();
     await demo.getByText("撤销了。", { exact: true }).waitFor();
-    await demo.getByText("还剩 2 笔没分", { exact: true }).waitFor();
+    await demo.getByText("还剩 3 笔没分", { exact: true }).waitFor();
     assert.equal(await demo.locator("#sort-what").innerText(), firstSorted);
     assert.equal(await demo.getByRole("button", { name: "撤销", exact: true }).count(), 0);
     await category(demo, "购物");
-    await demo.getByText("还剩 1 笔没分", { exact: true }).waitFor();
+    await demo.getByText("还剩 2 笔没分", { exact: true }).waitFor();
     await category(demo, "购物");
+    await demo.getByText("还剩 1 笔没分", { exact: true }).waitFor();
+    await demo.getByRole("region", { name: "是朋友还你的钱吗？", exact: true }).locator(".ahead-row").filter({ hasText: "Velvetspoon" }).filter({ hasText: "2 个人分，每人 $35.60" }).click();
     await demo.getByRole("heading", { name: "都分好了", exact: true }).waitFor();
-    await demo.getByText("这次分了 2 笔，记了 2 条规则。", { exact: true }).waitFor();
+    await demo.getByText("这次分了 3 笔，记了 2 条规则。", { exact: true }).waitFor();
     await demo.locator(".sort-bouquet > canvas").waitFor();
     await banner();
     await screen(demo, "demo-sort-done");
@@ -4508,6 +4510,54 @@ try {
       await on.getByText("没有新的交易要存。", { exact: true }).waitFor();
       await cards.close();
       console.log("two cards' statements say by when each has to be paid: in the preview, after saving, in the phone's calendar, on the home, the card and its day; and nothing asks once it is paid");
+    }
+
+    // ACC-10: one paid for the table, and three sent their part. The quick sort asks of each whether it is that, with the
+    // dinner it is an even part of; then it comes off the dinner, which says what was the person's own. Taken back from
+    // the dinner's own panel, and put back.
+    {
+      const friends = await browser.newContext({ locale: "zh-CN", timezoneId: "America/Vancouver", viewport: { width: 390, height: 844 }, ignoreHTTPSErrors: true }), on = await friends.newPage();
+      await on.clock.setFixedTime(new Date("2026-12-31T12:00:00-08:00"));
+      await on.goto(`${ORIGIN}/demo`);
+      await homeTitle(on).waitFor();
+      await on.getByRole("button", { name: "导入账单", exact: true }).click();
+      await on.setInputFiles("#statement-file", file("table.csv", ["Date,Description,Withdrawals,Deposits,Balance", "2026-12-18,QUILLMOSS SUPPER CLUB,200.00,,1800.00", "2026-12-19,INTERAC E-TRANSFER FROM MIRA FERNSBY,,50.00,1850.00", "2026-12-20,INTERAC E-TRANSFER FROM PIPPIN THISTLE,,50.00,1900.00", "2026-12-23,INTERAC E-TRANSFER FROM ODA BRINDLE,,50.00,1950.00", "2026-12-29,BRACKENWOOD PAYROLL,,900.00,2850.00"].join("\n")));
+      await on.getByRole("button", { name: "存进保险库（5 笔）", exact: true }).click();
+      await on.getByRole("button", { name: /^现在分一分/ }).click();
+      await title(on, "分一分").waitFor();
+      const asked = on.getByRole("region", { name: "是朋友还你的钱吗？", exact: true });
+      for (const [who, words] of [["Oda Brindle", "4 个人分，每人 $50.00"], ["Pippin Thistle", "已经还了 $50.00"], ["Mira Fernsby", "已经还了 $100.00"]] as const) {
+        await on.locator(".sort-what").filter({ hasText: who }).waitFor();
+        if (who === "Oda Brindle") await screen(on, "friend-paid-back-sort", true);
+        await asked.locator(".ahead-row").filter({ hasText: "Quillmoss Supper Club" }).filter({ hasText: words }).filter({ hasText: "$200.00" }).click();
+      }
+      // (the dinner itself is left: once it is filed, what came for it comes off there)
+      await on.locator(".sort-what").filter({ hasText: "Quillmoss Supper Club" }).waitFor();
+      assert.equal(await asked.count(), 0);
+      await on.locator(".tile, .sort-guess button").filter({ hasText: "外食" }).first().click();
+      // (the demo's own: half of a supper in November)
+      await on.locator(".sort-what").filter({ hasText: "Juniper Fallow" }).waitFor();
+      await asked.locator(".ahead-row").filter({ hasText: "Velvetspoon" }).filter({ hasText: "2 个人分，每人 $35.60" }).click();
+      await on.getByRole("heading", { name: "都分好了", exact: true }).waitFor();
+      await on.getByRole("button", { name: "流水", exact: true }).click();
+      await on.getByLabel("找一笔（描述或备注里的字，或者金额）", { exact: true }).fill("Quillmoss");
+      const table = on.locator(".line").filter({ hasText: "Quillmoss Supper Club" });
+      await table.getByText("朋友还了 $150.00，自己花了 $50.00", { exact: true }).waitFor();
+      await table.locator(".line-head").click();
+      await table.getByRole("button", { name: "朋友还了我一部分", exact: true }).click();
+      await screen(on, "friend-paid-back-line");
+      await table.locator(".ahead-row").filter({ hasText: "Pippin Thistle" }).filter({ hasText: "还的是这一笔，点一下取消" }).click();
+      await table.getByText("朋友还了 $100.00，自己花了 $100.00", { exact: true }).waitFor();
+      await on.getByText("不算还那一笔的了", { exact: true }).waitFor();
+      await on.getByRole("button", { name: "撤销", exact: true }).click();
+      await table.getByText("朋友还了 $150.00，自己花了 $50.00", { exact: true }).waitFor();
+      // (and from the money itself: what it was for, and where that is filed)
+      await on.getByLabel("找一笔（描述或备注里的字，或者金额）", { exact: true }).fill("Mira");
+      const came = on.locator(".line").filter({ hasText: "Mira Fernsby" });
+      await came.getByText(/^还的是 12\s月\s18\s日那笔：Quillmoss Supper Club$/).waitFor();
+      await came.locator(".facts").filter({ hasText: "外食" }).waitFor();
+      await friends.close();
+      console.log("what three friends sent comes off the dinner one person paid: asked in the quick sort, said on the dinner, taken back and put back");
     }
 
     // A statement printed from a web page, as many are: long names over several lines, the amounts beside the middle of

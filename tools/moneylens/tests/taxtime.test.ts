@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { BOOK, groupOf, txns } from "../src/app/ledger";
 import { countIt, fileBy, MEDICAL_FROM, RENTER_TO, rrspBy, rrspFrom, taxCsv, taxTimeOf, TAX_KINDS, TAX_LINE, type TaxKind, type TaxTime } from "../src/app/taxtime";
 import { taxSeason } from "../src/app/taxseason";
+import { payBack } from "../src/app/paidback";
 import { MemoryCache } from "../src/vault/memory";
 import { Store } from "../src/vault/sync";
 import { idOf, testVault } from "./vaulthelp";
@@ -65,6 +66,26 @@ test("what came back is taken off: a refund, and what an insurer paid", async ()
   );
   const time = of(store)!;
   assert.deepEqual([sum(time, "medical"), taken(time)["SUN LIFE PAYOUT"], taken(time)["GREEN SHIELD"], taken(time)["OTTER AUTO INSURANCE"]], [42000 - 2000 - 25000 + 6000, "medical?", "medical", undefined]);
+});
+
+test("a friend's part of what is counted comes off it: half of the rent of a home that is shared (ACC-10)", async () => {
+  const store = await book(
+    { what: "MOONBURROW RENT", on: "2026-06-01", for: -175000 }, { what: "E-TRANSFER FROM ODA BRINDLE", on: "2026-06-02", for: 87500 }, { what: "E-TRANSFER FROM MIRA FERNSBY", on: "2026-06-03", for: 2500 },
+    { what: "MOONBURROW RENT 12", on: "2026-12-31", for: -175000 }, { what: "E-TRANSFER FROM PIPPIN THISTLE", on: "2027-01-01", for: 87500 }, { what: "PEBBLE SUSHI", on: "2026-06-02" },
+  );
+  const line = (words: string) => txns(store).find((t) => t.description.includes(words))!.id, listed = () => of(store)!.groups.find((g) => g.kind === "rent")!.lines;
+  for (const [who, what] of [["ODA", "MOONBURROW RENT"], ["MIRA", "PEBBLE SUSHI"], ["PIPPIN", "MOONBURROW RENT 12"]] as const)
+    assert.ok(payBack(store, line(who), txns(store).find((t) => t.description === what)!.id).ok);
+  assert.deepEqual(taken(of(store)), { "MOONBURROW RENT": "rent", "E-TRANSFER FROM ODA BRINDLE": "rent", "MOONBURROW RENT 12": "rent" }, "what came in January is not of this year");
+  assert.equal(sum(of(store), "rent"), 262500);
+  // it goes with the rent, and can be left out by itself
+  const rent = () => listed().find((l) => l.txn.description === "MOONBURROW RENT")!, half = () => listed().find((l) => l.txn.description.includes("ODA"))!;
+  assert.ok(countIt(store, half(), "rent", false));
+  assert.deepEqual([half().counted, sum(of(store), "rent")], [false, 350000]);
+  assert.ok(countIt(store, half(), "rent", true));
+  assert.equal(txns(store).find((t) => t.id === line("ODA"))!.tax, undefined);
+  assert.ok(countIt(store, rent(), "rent", false));
+  assert.deepEqual([half().counted, sum(of(store), "rent")], [false, 175000]);
 });
 
 test("the person has the last word, and saying what would be so anyway keeps nothing", async () => {

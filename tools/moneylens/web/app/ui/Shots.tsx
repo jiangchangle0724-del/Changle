@@ -15,7 +15,7 @@ import { getLang, t } from "../i18n";
 import { monthName } from "./charts";
 import { amountText, Note, todayHere } from "./common";
 import { WayIn } from "./Dashboard";
-import { MARK } from "./glyphs";
+import { MARK } from "./marks";
 import type { ShotNotes, Went } from "./pictures";
 import { currencyName, ratesFor } from "./rates";
 

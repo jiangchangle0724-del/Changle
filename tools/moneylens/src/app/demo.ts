@@ -127,6 +127,8 @@ export function fillDemo(store: Store, today: Day): void {
       add(card, credit, n, -cents, text, { ...(category ? { category } : {}), ...(note ? { note } : {}) });
     }
     if (offset === -1) add(card, credit, 26, 1800, "绒勺退款 VELVETSPOON REFUND", { category: "dining" });
+    // Half of the supper on the twenty-fifth, from who was there: not filed yet, for the quick sort to ask about (ACC-10).
+    if (offset === -1) add(bank, chequing, 27, 3560, "INTERAC E-TRANSFER FROM JUNIPER FALLOW");
     // The split is on day one of the current month, so even a demo opened on the first has one to inspect.
     if (offset === 0) {
       // Market stalls and one mixed basket: even on day one the demo has lines to look through.

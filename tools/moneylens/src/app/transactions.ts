@@ -174,11 +174,12 @@ export function shownOf(store: Store, id: string): Shown | null {
 export type Changed = { ok: true } | { ok: false; why: "unknown" | "invalid" | "full" };
 const outcome = (o: { ok: boolean; why?: string }): Changed => (o.ok ? { ok: true } : { ok: false, why: o.why === "unknown" || o.why === "full" ? o.why : "invalid" });
 
-/** The category the person chose for one transaction (CLS-1); null gives it back to the rules. Only a category the book knows. */
+/** The category the person chose for one transaction (CLS-1); null gives it back to the rules. Only a category the book knows. What it paid back, if it did, it does no more. */
 export function choose(store: Store, id: string, category: string | null): Changed {
   if (category !== null && !bookOf(store).categories.some((c) => c.id === category)) return { ok: false, why: "invalid" };
-  if (!shownOf(store, id)) return { ok: false, why: "unknown" };
-  return outcome(store.change(id, { category: category ?? undefined }));
+  const line = shownOf(store, id);
+  if (!line) return { ok: false, why: "unknown" };
+  return outcome(store.change(id, { category: category ?? undefined, ...(line.txn.back === undefined ? {} : { back: undefined }) }));
 }
 
 /** The person's note on one transaction: tidied, at most NOTE_MAX characters; an empty one is taken out. */
@@ -302,7 +303,7 @@ export type Part = { category: string | null; amount: number; note?: string };
 const knownCategory = (store: Store, category: string | null | undefined): boolean => category == null || bookOf(store).categories.some((c) => c.id === category);
 const valueOf = (record: object): Value => Object.fromEntries(Object.entries(record).filter(([, v]) => v !== undefined)) as Value;
 
-/** The person's own split; changing it never changes the statement's line. */
+/** The person's own split; changing it never changes the statement's line. Divided, it pays no other line back any more. */
 export function splitLine(store: Store, id: string, parts: readonly Part[] | null): Changed {
   const txn = storedTxns(store).find((t) => t.id === id);
   if (!txn) return { ok: false, why: "unknown" };
@@ -312,7 +313,7 @@ export function splitLine(store: Store, id: string, parts: readonly Part[] | nul
     try { if (total(parts.map((p) => p.amount)) !== txn.amount) return { ok: false, why: "invalid" }; }
     catch { return { ok: false, why: "invalid" }; }
   }
-  return outcome(store.change(id, { splits: parts === null ? undefined : parts.map((p) => {
+  return outcome(store.change(id, { ...(parts === null || txn.back === undefined ? {} : { back: undefined }), splits: parts === null ? undefined : parts.map((p) => {
     const note = tidy(p.note ?? "", NOTE_MAX);
     return { category: p.category, amount: p.amount, ...(note ? { note } : {}) };
   }) }));
@@ -383,10 +384,12 @@ export function setUnpaired(store: Store, id: string, other: string, reject: boo
   return whole(steps);
 }
 
-function removal(store: Store, removed: Txn[], records: ImportRecord[], eraseRecords = false): Whole {
+/** `stays`: of a copy that goes, the line that stays in its place, which what friends paid back for it is then for. */
+function removal(store: Store, removed: Txn[], records: ImportRecord[], eraseRecords = false, stays?: ReadonlyMap<string, string>): Whole {
   const ids = new Set(removed.map((t) => t.id));
   const pairs = storedTxns(store).filter((t) => t.pair !== undefined && ids.has(t.pair) && !ids.has(t.id));
   const steps = pairs.map((t) => changeStep(store, t.id, { pair: undefined }));
+  if (stays) for (const t of storedTxns(store)) if (t.back !== undefined && ids.has(t.back) && !ids.has(t.id) && stays.has(t.back)) steps.push(changeStep(store, t.id, { back: stays.get(t.back)! }));
   for (const r of records) {
     if (eraseRecords) {
       steps.push({ run: () => store.remove(r.id), undo: () => { store.add("import", BOOK, valueOf(r)); } });
@@ -513,12 +516,12 @@ function findTwice(store: Store, account?: string): Twice[] {
 }
 
 export function removeTwice(store: Store, ids: readonly string[]): { ok: true; removed: Txn[]; records: ImportRecord[] } | { ok: false; why: "invalid" | "full" } {
-  const copies = new Map(twice(store).map((r) => [r.txn.id, r.txn]));
+  const found = twice(store), copies = new Map(found.map((r) => [r.txn.id, r.txn]));
   if (new Set(ids).size !== ids.length || ids.some((id) => !copies.has(id))) return { ok: false, why: "invalid" };
   const removed = ids.map((id) => copies.get(id)!);
   const importIds = new Set(removed.map((t) => t.importId!));
   const records = imports(store).filter((r) => importIds.has(r.id));
-  const result = removal(store, removed, records);
+  const result = removal(store, removed, records, false, new Map(found.map((r) => [r.txn.id, r.keeps])));
   return result.ok ? { ok: true, removed, records } : result;
 }
 
@@ -551,8 +554,8 @@ function sameCharge(a: Txn, b: Txn, book: ReturnType<typeof bookOf>): boolean {
  * province or state. Same account, day and amount; different imports (two lines of one import are two charges);
  * matched one for one; not already a `twice` copy; not a pair the person said is two charges. That answer is kept in
  * `notWith`, which for moves means "not this line's other half": a copy is in the same account with the same sign, so
- * the two uses never meet. The line that stays is the one the person touched (category, note, split or move), else the
- * one from the earlier import.
+ * the two uses never meet. The line that stays is the one the person touched (category, note, split, move, or what a
+ * friend paid back), else the one from the earlier import.
  */
 export const nearTwice = (store: Store, account?: string): NearTwice[] => onceFor(store, `near ${account ?? ""}`, () => findNearTwice(store, account));
 type NearTwice = { txn: Txn; account: Account; keeps: Txn };
@@ -571,7 +574,8 @@ function findNearTwice(store: Store, account?: string): NearTwice[] {
     else groups.set(key, [t]);
   }
   const time = (t: Txn): number => { const at = Date.parse(history.get(t.importId!)?.at ?? ""); return Number.isFinite(at) ? at : Infinity; };
-  const touched = (t: Txn): number => (t.category !== undefined || t.note !== undefined || t.splits !== undefined || t.pair !== undefined ? 1 : 0);
+  const paidFor = new Set(storedTxns(store).map((t) => t.back));
+  const touched = (t: Txn): number => (t.category !== undefined || t.note !== undefined || t.splits !== undefined || t.pair !== undefined || t.tax !== undefined || t.back !== undefined || paidFor.has(t.id) ? 1 : 0);
   // (two payments of an app's bill that say different minutes are two; ones that say the same are one, however each was read)
   const apart = (a: Txn, b: Txn): boolean => twoMinutes(a, b) || (a.notWith ?? []).includes(b.id) || (b.notWith ?? []).includes(a.id);
   const same = (a: Txn, b: Txn): boolean => (!!a.ref?.startsWith("@") && a.ref === b.ref) || sameCharge(a, b, book);
@@ -594,12 +598,12 @@ function findNearTwice(store: Store, account?: string): NearTwice[] {
 
 /** Remove near copies (C61) the way `removeTwice` removes copies: their imports count them as duplicates, and undo puts them back. */
 export function removeNearTwice(store: Store, ids: readonly string[]): { ok: true; removed: Txn[]; records: ImportRecord[] } | { ok: false; why: "invalid" | "full" } {
-  const copies = new Map(nearTwice(store).map((r) => [r.txn.id, r.txn]));
+  const found = nearTwice(store), copies = new Map(found.map((r) => [r.txn.id, r.txn]));
   if (!ids.length || new Set(ids).size !== ids.length || ids.some((id) => !copies.has(id))) return { ok: false, why: "invalid" };
   const removed = ids.map((id) => copies.get(id)!);
   const importIds = new Set(removed.map((t) => t.importId!));
   const records = imports(store).filter((r) => importIds.has(r.id));
-  const result = removal(store, removed, records);
+  const result = removal(store, removed, records, false, new Map(found.map((r) => [r.txn.id, r.keeps.id])));
   return result.ok ? { ok: true, removed, records } : result;
 }
 
