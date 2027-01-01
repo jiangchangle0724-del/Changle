@@ -88,12 +88,13 @@ jobs:
       - run: npm ci
       - run: npm run build
       # (cut off here, not with the whole job: then what it found so far still goes up)
-      - run: node scripts/ios_touch.mjs
+      - run: node scripts/ios_touch.mjs app
         working-directory: site
         timeout-minutes: 33
         env:
           DIST: ../tools/moneylens/dist/app
           PLAYS: ../tools/moneylens/scripts/ios/plays
+          CLIP: "心里有数 /demo"
           PATIENCE: "2"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         if: always()

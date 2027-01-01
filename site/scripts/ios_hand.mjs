@@ -390,6 +390,14 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
     // (its keyboard is up, from the tap before; the letters themselves are put in, as a finger on its keys would be minutes)
     type: (css, text) =>
       js(`(() => { const el = document.querySelector(${JSON.stringify(css)}); el.focus(); const set = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value").set; let s = el.value; for (const c of ${JSON.stringify(text)}) { s += c; set.call(el, s); el.dispatchEvent(new Event("input", { bubbles: true })); } return el.value; })()`),
+    /** an app opened by its icon on the home screen: a page of its own, with no Safari round it, that lies elsewhere on the glass */
+    app: async (name) => {
+      const was = now?.me;
+      await finger({ do: "icon", name }, 300_000);
+      for (const end = Date.now() + 120_000; now?.me === was && Date.now() < end; await wait(200));
+      if (now?.me === was) throw new Error(`${name} never came up`);
+      await settle();
+    },
     /** a picture of the glass, taken by the finger */
     look: (to) => finger({ do: "look", to }, 180_000),
     finger,
