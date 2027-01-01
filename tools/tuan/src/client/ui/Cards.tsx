@@ -8,7 +8,7 @@ import { BASE } from "../../base";
 import { calledAreas } from "../../engine/areas";
 import { vancouverDay } from "../../engine/time";
 import { SHOP_KINDS, type ShopKind } from "../../engine/types";
-import { otherNames, plainOf } from "../alike";
+import { both } from "../alike";
 import { photoUrl } from "../api";
 import { clockText, getLang, said, slotDayWords, t } from "../i18n";
 import { replaceAddress } from "../nav";
@@ -29,25 +29,8 @@ export function shortWhen(at: number, now: number): string {
   return at - now < 6.5 * DAY ? `${top} ${clockText(at)}` : date;
 }
 
-/** What's typed finds a name as its merchant wrote it, and as it's read here. */
-export const both = (text: string): string[] => [text, said(text)];
 /** What's typed, as it's looked for. */
 export const typed = (text: string): string => text.normalize("NFKC").trim().toLowerCase();
-
-/** As in findGoods, show full matches first, then Chinese names that omit 子 or 儿, and the same thing by another name; however either is written (T127). */
-export function matchingQuery<T>(rows: T[], query: string, fields: (row: T) => string[]): T[] {
-  if (!query) return rows;
-  const wanted = plainOf(query);
-  const near = otherNames(wanted);
-  if (/^\p{Script=Han}+[子儿]$/u.test(wanted)) near.push(wanted.slice(0, -1));
-  const exact: T[] = [], others: T[] = [];
-  for (const row of rows) {
-    const words = fields(row).map(plainOf);
-    if (words.some(word => word.includes(wanted))) exact.push(row);
-    else if (near.some(one => words.some(word => word.includes(one)))) others.push(row);
-  }
-  return exact.concat(others);
-}
 
 /** What a shop is found by: its name, its line and its words, and what it makes to order. */
 export const shopSays = (shop: HomeShop): string[] => [shop.name, shop.tagline, shop.about, ...(shop.makes ? [...shop.makes, t("customChip")] : [])].flatMap(both);

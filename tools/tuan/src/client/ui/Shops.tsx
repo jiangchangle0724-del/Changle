@@ -6,14 +6,14 @@
 // this phone (收藏); the new ones; then all of them, each a card in its own color with a few of its goods, a tap from each
 // of them, kept with its heart. What's typed and picked stays in the address (?q=, ?kind=, ?has=), so back from a shop
 // it's as it was. The same answer as home's (GET /tuan/api/home), so going from one to the other asks for nothing.
-import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
-import type { HomePage, HomeShop } from "../../api";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import type { HomePage, HomeShop, SearchPage } from "../../api";
 import { BASE } from "../../base";
 import { plainDollars } from "../../engine/money";
 import { looksPersonal } from "../../engine/personal";
 import { vancouverDay } from "../../engine/time";
 import { priceUnit, SHOP_KINDS, weighed, type ShopKind } from "../../engine/types";
-import { useAlike } from "../alike";
+import { both, calledSo, matchingQuery, useAlike } from "../alike";
 import { booted, getHome, keepShop, keptShops, photoUrl, savedPlaces } from "../api";
 import { searchGoods } from "../api-home";
 import { useLookAgain } from "../back";
@@ -22,7 +22,7 @@ import { getLang, said, slotDayWords, t, type Key } from "../i18n";
 import { track } from "../track";
 import { CountSeal, Medal } from "./Badges";
 import { unitCount } from "./BookCard";
-import { areaNames, CardPicture, DAY, Finder, GAP, Kinds, KindsComing, kindIn, matchingQuery, shopSays, shortWhen, SmallShops, typed, useAddress } from "./Cards";
+import { areaNames, CardPicture, DAY, Finder, GAP, Kinds, KindsComing, kindIn, shopSays, shortWhen, SmallShops, typed, useAddress } from "./Cards";
 import { brandStyle, IconCalendar, IconMoon, IconNext, initial, Keep, kindWord, lineIn, TabBar, TopBar, useLang, useTitle } from "./common";
 import { IconMade } from "./CustomCard";
 import { tilesOf } from "./Good";
@@ -124,13 +124,18 @@ export function Shops({ search }: { search: URLSearchParams }) {
   const able = ofKind.filter((shop) => wanted.every((one) => OFFERS[one].does(shop)));
   // a few of each shop's goods, for its card; searching, the ones found
   const shelf = useMemo(() => byShop(page?.goods ?? []), [page]);
-  const found = useMemo(() => byShop((sold?.goods ?? []).filter((good) => good.photo && good.left)), [sold]);
+  // (till the server answers, those found a letter ago and those here already that are called so)
+  const soldLast = useRef<SearchPage["goods"]>([]);
+  if (!q) soldLast.current = [];
+  else if (sold) soldLast.current = sold.goods;
+  const selling = useMemo(() => sold?.goods ?? (q ? calledSo(q, (good) => [good.name, good.shop.name].flatMap(both), soldLast.current, page?.goods) : []), [sold, q, page, alike]);
+  const found = useMemo(() => byShop(selling.filter((good) => good.photo && good.left)), [selling]);
   const shops = useMemo(() => {
     if (!q) return able;
     const called = matchingQuery(able, q, (shop) => [...shopSays(shop), kindWord(shop.kind)]);
-    const sellers = new Set((sold?.goods ?? []).map((good) => good.shop.slug));
+    const sellers = new Set(selling.map((good) => good.shop.slug));
     return [...called, ...able.filter((shop) => !called.includes(shop) && sellers.has(shop.slug))];
-  }, [page, kind, wanted, q, sold, alike]);
+  }, [page, kind, wanted, q, selling, alike]);
   // Only real shops get a turn in the new shops row. Keep the server order when filtering.
   const isNew = (shop: HomeShop) => !shop.demo && page !== null && page.now - shop.since < NEW_SHOP_DAYS * DAY;
   const newShops = all.filter(isNew);

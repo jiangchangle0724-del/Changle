@@ -16,7 +16,7 @@ import { track } from "../track";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ForYouPage, ForYouWhy, GoodsPage, HomeOffer, HomePage, HomeShop, SearchPage, ShopGood } from "../../api";
 import { BASE } from "../../base";
-import { otherNames, plainOf, useAlike } from "../alike";
+import { both, calledSo, matchingQuery, otherNames, plainOf, useAlike } from "../alike";
 import { useLookAgain } from "../back";
 import { hadOn } from "../../engine/days";
 import { homeRow, onceAShop } from "../../engine/foryou";
@@ -28,7 +28,7 @@ import { forgetSearches, getForYou, getGoods, goodsQuery, pickupArgs, recentSear
 import { leftText, said, t } from "../i18n";
 import { AllGoods, nameOf } from "./AllGoods";
 import { MyNumbers } from "./BookCard";
-import { areaNames, both, CardPicture, DAY, Finder, GAP, Kinds, KindsComing, kindIn, matchingQuery, shopSays, shortWhen, SmallShops, typed, useAddress } from "./Cards";
+import { areaNames, CardPicture, DAY, Finder, GAP, Kinds, KindsComing, kindIn, shopSays, shortWhen, SmallShops, typed, useAddress } from "./Cards";
 import { brandStyle, kindWord, TabBar, TopBar, useLang, useTitle } from "./common";
 import { DayStrip, freeDays, matchesFor, pickupHere, PickupLine, PickupSheet, usePickup } from "./Ways";
 import { tilesOf } from "./Good";
@@ -237,11 +237,15 @@ export function Home({ search }: { search: URLSearchParams }) {
   // (the kinds of the shops with something to sell here, now or in a group buy still to open; searching, of every shop)
   const kinds = SHOP_KINDS.filter((each) =>
     page?.all?.kinds.includes(each) || page?.offers.some((offer) => offer.shop.kind === each) || (q !== "" && (page?.shops.some((shop) => shop.kind === each) || searchResults?.some((good) => good.shop.kind === each))));
-  // searching: the goods the server finds (until it answers, those here already, found the same way)
+  // searching: the goods the server finds (until it answers, those found a letter ago and those here already, found the same way)
+  const foundLast = useRef<SearchPage["goods"]>([]);
+  if (!q) foundLast.current = [];
+  else if (found?.key === key) foundLast.current = found.page.goods;
   const goods = useMemo(() => {
     if (!q) return [];
-    if (searchResults) return onceAShop(searchResults.filter(good => !kind || good.shop.kind === kind));
-    return matchingQuery((page?.all?.goods ?? []).filter(good => !kind || good.shop.kind === kind), q, good => [good.name, good.shop.name].flatMap(both));
+    const ofKind = <G extends { shop: { kind: ShopKind } }>(all: readonly G[]) => all.filter(good => !kind || good.shop.kind === kind);
+    if (searchResults) return onceAShop(ofKind(searchResults));
+    return onceAShop(ofKind(calledSo(q, good => [good.name, good.shop.name].flatMap(both), foundLast.current, page?.all?.goods)));
   }, [page, kind, q, searchResults, alike]);
   // 限时特价: what's on sale now at the shops here (by their kind), the soonest to end first; each gone
   // from the row as it ends (`ended` counts them, so the row is looked at again)

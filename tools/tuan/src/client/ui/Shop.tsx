@@ -24,7 +24,8 @@ import { plainDollars } from "../../engine/money";
 import { priceCart } from "../../engine/order";
 import { pickupDays, weekdayOf } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
-import type { How } from "../../engine/types";
+import { fullName, type How } from "../../engine/types";
+import { both, calledSo, useAlike } from "../alike";
 import { ApiFail, booted, getMy, session, getShop, getShopGoods, keepShop, keptShops, lastAt, photoUrl, previewCart, saveCart, savedCart, type Cart } from "../api";
 import { clearOfDock, flyToCart } from "./fly";
 import { keptShopToo } from "./push";
@@ -224,7 +225,10 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
   // what's typed in its own search: a name, an option, a part of its list
   const [find, setFind] = useState("");
   const query = find.trim();
+  useAlike(query);
   const [catalog, setCatalog] = useState<ShopGoods | null>(page?.store ?? null);
+  /** what was typed that `catalog` is the answer to ("": all it sells) */
+  const [answers, setAnswers] = useState("");
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const end = useRef<HTMLParagraphElement>(null);
@@ -270,11 +274,18 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
   useLayoutEffect(() => {
     let current = true;
     setFailed(false);
-    setCatalog(query ? null : page?.store ?? null);
-    if (!query || !storeId) return;
+    if (!query || !storeId) {
+      setCatalog(page?.store ?? null);
+      setAnswers("");
+      return;
+    }
     const timer = setTimeout(() => {
       getShopGoods(slug, { q: query, ...byLink }).then(
-        result => { if (current) setCatalog(result); },
+        result => {
+          if (!current) return;
+          setCatalog(result);
+          setAnswers(query);
+        },
         () => { if (current) setFailed(true); },
       );
     }, 180);
@@ -283,7 +294,7 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
 
   useEffect(() => {
     const after = catalog?.next;
-    if (!after || !end.current || failed) return;
+    if (!after || !end.current || failed || answers !== query) return;
     let current = true;
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
@@ -296,7 +307,7 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
     }, { rootMargin: "400px" });
     observer.observe(end.current);
     return () => { current = false; observer.disconnect(); };
-  }, [slug, catalog, query, failed]);
+  }, [slug, catalog, query, answers, failed]);
 
   useEffect(() => {
     const name = nameRef.current;
@@ -398,7 +409,9 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
   // (after its 多件优惠 and 满减, as checkout will have it)
   const { lines: inCart, left: cartLeft, total: cartTotal, pieces, estimate } = priceCart(prices, cart, store?.deals ?? []);
   // 哪几天有 (T155): where some of its goods are had on some days only, the days as a row over them (a day picked on home already is said there instead)
-  const all = catalog?.goods ?? [];
+  /** (its answer still on its way: what was found a letter ago and what's here already, as far as it's called so, T223) */
+  const asking = query !== answers;
+  const all = asking && query ? calledSo(query, (good) => [fullName(good), good.section].flatMap(both), answers ? catalog?.goods : null, page.store?.goods) : catalog?.goods ?? [];
   const times = store ? page.windows?.[store.id]?.times : null;
   const menuDays = store && !pickup.filter.day && all.some((good) => good.days) ? (times ? times.map((slot) => vancouverDay(slot.at)) : pickupDays(page.now).slice(0, 7)) : [];
   const day = pickup.filter.day ?? menuDays.find((one) => one === menuDay);
@@ -429,7 +442,7 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
             {/* (a day or a way remembered from home still holds here: said, with the way to clear it) */}
             {pickup.active && <PickupLine {...pickup} choices={choices} />}
             {menuDays.length > 1 && !query && !inParts && <DayRow days={menuDays} day={day} onDay={pickDay} />}
-            {query && catalog && <p class="hint">{tiles.length ? t("shopFound", { n: tiles.length }) : t("shopNoneFound")}</p>}
+            {query && !(failed && !tiles.length) && <p class="hint">{tiles.length ? t("shopFound", { n: tiles.length }) : t(asking ? "searching" : "shopNoneFound")}</p>}
             {inParts && (
               <SectionTabs names={shelves.map((shelf) => shelf.name)} ids={shelves.map((shelf) => `shelf-${shelf.key}`)} label={t("shopGoods")}>
                 {menuDays.length > 1 && <DayPick days={menuDays} day={day} goods={all} onDay={pickDay} />}
@@ -469,7 +482,7 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
             ))}
             {failed || priceFailed ? (
               <button type="button" class="btn btn-quiet" onClick={() => setRetry(n => n + 1)}>{t("retry")}</button>
-            ) : (!catalog || catalog.next) && <p ref={end} class="hint">{t("loading")}</p>}
+            ) : !asking && (!catalog || catalog.next) && <p ref={end} class="hint">{t("loading")}</p>}
           </section>
         )
       : () => null,

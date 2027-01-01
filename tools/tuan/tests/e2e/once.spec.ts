@@ -266,3 +266,43 @@ test("a sheet whose answer takes a moment comes up once: what's in it is filled 
   await expect(page).toHaveURL(/\/tuan\/my\/orders/);
   await expect(page.locator(".wb-group").first()).toBeVisible();
 });
+
+test("a search isn't emptied at each letter: what's called so stays till the answer is in (a shop's own, home's, 商家's)", async ({ browser, request }) => {
+  const mark = word().slice(0, 5);
+  const names = ["红烧牛肉", "酱牛肉", "清炖牛腩", "葱爆羊肉", "凉拌海带", "土豆丝", "蒜蓉空心菜", "手撕包菜", "番茄炒蛋", "麻婆豆腐", "酸辣汤", "米饭", "花卷"].map((name) => `${name} ${mark}`);
+  const { slug } = await shopOf(request, "kitchen", names);
+  const page = await phone(browser);
+  for (const { path, field, answer, tile } of [
+    { path: `/tuan/s/${slug}`, field: 'input[name="find"]', answer: `**/tuan/api/shops/${slug}/goods?q=*`, tile: '[data-part="goods"] .good' },
+    { path: "/tuan/", field: ".finder input", answer: "**/tuan/api/search?*", tile: ".goods .good" },
+    { path: "/tuan/shops", field: ".finder input", answer: "**/tuan/api/search?*", tile: `a.store[href="/tuan/s/${slug}"]` },
+  ]) {
+    await page.goto(path);
+    const box = page.locator(field);
+    await box.click();
+    // (found once, and then a letter more, with the answer to that one held back)
+    const first = page.waitForResponse(answer);
+    await page.keyboard.insertText(mark.slice(0, 4));
+    await first;
+    await expect(page.locator(tile).first()).toBeVisible();
+    await page.waitForTimeout(200);
+    const go = await held(page, answer);
+    await page.evaluate((tile) => {
+      const counts: number[] = [];
+      Reflect.set(window, "counts", counts);
+      const look = () => {
+        counts.push(document.querySelectorAll(tile).length);
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    }, tile);
+    await page.keyboard.insertText(mark.slice(4));
+    await page.waitForTimeout(700);
+    go();
+    await page.waitForTimeout(500);
+    const counts = (await page.evaluate(() => Reflect.get(window, "counts") as unknown)) as number[];
+    expect(counts.length, path).toBeGreaterThan(1);
+    expect(Math.min(...counts), path).toBeGreaterThan(0);
+    await page.unroute(answer);
+  }
+});
