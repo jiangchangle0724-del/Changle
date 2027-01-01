@@ -67,5 +67,13 @@ function merchantReads(url: URL): string[] {
   if (sub === "run") return [runPath(id)];
   return [url.searchParams.get("helpers") === "1" ? `/my/shops/${id}/helpers` : `/my/shops/${id}`];
 }
+/** A group buy, or a shop's own list, as 商家后台 was read last: whose it is and what it's called, for its page's heading while its orders or its goods come (T220). */
+export function listAsKept(id: string | null): { shop: string; title: string; store: boolean; draft: boolean; orders: number } | null {
+  for (const shop of kept<MyHome>("/my")?.shops ?? []) {
+    const offer = shop.offers.find((one) => one.id === id);
+    if (offer) return { shop: shop.name, title: offer.title, store: offer.kind === "store", draft: offer.status === "draft", orders: offer.orders };
+  }
+  return null;
+}
 /** A merchant page draws whole at once from what this phone kept of it. */
 export const merchantDrawable = (url: URL) => !session() || merchantReads(url).every((path) => kept(path) !== null);

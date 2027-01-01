@@ -112,7 +112,8 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { readStampTerms, STAMP_CODE } from "../engine/stamps";
 import { readInviteTerms } from "../engine/invite";
-import { seeker } from "../engine/alike";
+import { otherNames, plainOf, seeker } from "../engine/alike";
+import { inPieces, withoutEnd } from "../engine/pieces";
 import { readAnnouncement } from "../engine/announce";
 import { readCustomerNote, type CustomerNote } from "../engine/customers";
 import { inHandsAt, issueShut, readIssue, readIssueAnswer, type Issue } from "../engine/issue";
@@ -155,7 +156,7 @@ import { photosOf, readLook } from "../engine/look";
 import { readReview, REPLY_MAX, reviewGoods, REVIEWS_PAGE, REVIEWS_SHOWN, reviewShut, shortName, starsOf, VISIT_LEAST_MS, visitShut, type VisitKind } from "../engine/review";
 import { readEmail, readShop, readShopWords } from "../engine/shop";
 import { amountChanged, dueOf, grossOf, owesBack, summarize } from "../engine/summary";
-import { cleanLine, cleanLines } from "../engine/text";
+import { asCompared, cleanLine, cleanLines } from "../engine/text";
 import { revOf, revOfAccount, shopPasts, type ShopPast } from "./past";
 import { askedLang, inLang, langOf, WORD_MAX } from "../engine/words";
 import { suggestSlug } from "../engine/slug";
@@ -774,8 +775,25 @@ const SEARCH_CHARS = 40;
 const SEARCH_WORDS = 4;
 
 function searchQuery(url: URL): string {
-  const typed = (url.searchParams.get("q") ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+  const typed = asCompared(url.searchParams.get("q") ?? "").replace(/\s+/g, " ").trim();
   return Array.from(typed).slice(0, SEARCH_CHARS).join("").trim();
+}
+
+type Found = Awaited<ReturnType<typeof findGoods>>[number];
+/** So few found that the names with what's typed in pieces are looked for as well. */
+const SEARCH_FEW = 8;
+/** 猪肉水饺 finds 手工猪肉白菜水饺 (T230, src/engine/pieces.ts): the database says which goods have all its characters, and of those the ones whose name has it in pieces stay. By another of its names too, where there's still nothing. */
+async function piecesOfIt(db: D1Database, whole: string, now: number, had: readonly Found[], open?: Awaited<ReturnType<typeof pickupAvailability>>): Promise<Found[]> {
+  const seen = new Set(had.map((good) => `${good.offerId}:${good.id}`));
+  const typed = plainOf(whole);
+  for (const way of [typed, ...otherNames(typed)].slice(0, 3)) {
+    const run = withoutEnd(way);
+    const has = inPieces(run);
+    if (!has) continue;
+    const found = (await findGoods(db, [...new Set(run)], run, now, SEARCH_MAX, false, open)).filter((good) => !seen.has(`${good.offerId}:${good.id}`) && has(plainOf(good.name)));
+    if (found.length) return found;
+  }
+  return [];
 }
 
 /** Goods found by what's typed on home: taking orders now at the shops shown there (case and width set aside, as a buyer types). */
@@ -786,7 +804,9 @@ async function seeSearch(db: D1Database, url: URL, now: number): Promise<Respons
   const filter = pickupFilter(url);
   if (filter === "bad") return refuse("bad");
   const times = pickupAvailability(db, now, filter);
-  const [available, found] = await Promise.all([times, findGoods(db, words, whole, now, SEARCH_MAX + 1, true, filter ? await times : undefined)]);
+  const open = filter ? await times : undefined;
+  const [available, found] = await Promise.all([times, findGoods(db, words, whole, now, SEARCH_MAX + 1, true, open)]);
+  if (found.length < SEARCH_FEW) found.push(...(await piecesOfIt(db, whole, now, found, open)));
   const goods = (await withSold(db, found.slice(0, SEARCH_MAX))).map((good) => ({ ...good, pickup: available.offers.get(good.offerId) }));
   return json({ goods, more: found.length > SEARCH_MAX } satisfies SearchPage);
 }

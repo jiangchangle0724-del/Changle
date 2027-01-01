@@ -24,7 +24,7 @@ const OWN: Record<string, readonly number[]> = {
   tender: [0, 77, 169, 263, 353, 442, 532, 623, 715, 807, 896, 983, 1070, 1154, 1234, 1315, 1401],
 };
 /** Dances in even time whose beats come this much before the ones they were cut on, in beats: danced to music, but filed ahead of it; or cut from a recording with none. */
-const EARLY: Record<string, number> = { idol: 0.31, ballet3: 0.36, bodywave: 0.3 };
+const EARLY: Record<string, number> = { idol: 0.31, idolb: 0.31, ballet3: 0.36 };
 
 /** A dance's own tempo, by its own beats (null: as it was filed). */
 export function ownBpm(dance: string): number | null {

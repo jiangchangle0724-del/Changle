@@ -45,7 +45,7 @@ export type Refusal = ImportError | PdfError | "no-pdf-reader" | "no-reader"
   /** A PDF of Alipay's or WeChat Pay's for others to see, that could not be read (walletpdf.ts). */
   | "for-others"
   /** Of pictures (web/app/ui/pictures.ts): none of a payment app's bill, none with a payment whole on it, one that is no picture, nothing on this device that can read them. */
-  | "not-a-bill" | "no-payments" | "no-picture" | "no-picture-reader";
+  | "not-a-bill" | "a-receipt" | "no-payments" | "no-picture" | "no-picture-reader";
 
 export type Reading =
   /** Not read, for this reason. */

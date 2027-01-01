@@ -14,7 +14,7 @@ import { Sheet } from "../../../ui/Sheet";
 import { nowOf } from "../now";
 import type { G } from "./ask";
 import { useBeat, useBeatStyle } from "./beat";
-import { ytBpm } from "./youtube";
+import { ytTempo } from "./youtube";
 import "../../../styles/dj-step.css";
 
 const RING = 2 * Math.PI * 82;
@@ -45,12 +45,13 @@ function StepPad({ v, g, zh }: { v: DjView; g: G; zh: boolean }) {
   const id = song?.id ?? null;
   const yt = song?.yt ?? null;
   const can = canTeach(v);
-  const [bpm, setBpm] = useState<number | null>(null);
+  const [tempo, setTempo] = useState<{ bpm: number; near?: boolean } | null>(null);
+  const bpm = tempo?.bpm ?? null;
   useEffect(() => {
     let gone = false;
     if (yt)
-      void ytBpm(yt).then((b) => {
-        if (!gone) setBpm(b);
+      void ytTempo(yt).then((t) => {
+        if (!gone) setTempo(t);
       });
     return () => {
       gone = true;
@@ -115,7 +116,7 @@ function StepPad({ v, g, zh }: { v: DjView; g: G; zh: boolean }) {
     }, TAPS.gapMs);
     const wants = first ? (bpm ? TAPS.known : TAPS.unknown) : need;
     if (k < wants || (k - wants) % 8) return;
-    const said = stepOf(taps.current.map((x) => x - taps.current[0]), bpm);
+    const said = stepOf(taps.current.map((x) => x - taps.current[0]), bpm, tempo?.near);
     if (said === "more") return setMore(true);
     if (said === "uneven") {
       haptic([30, 60, 30]);

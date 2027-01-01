@@ -33,9 +33,9 @@ export type Pay = Kept & { payer: string; currency: string; account: string; typ
 /**
  * Something that lands on a day: pay (in) or a bill (out), as a positive amount; `landed`: already in the lines. Of one
  * still to come: `about`: it is never quite the same; `like`: it is told at what it was on that day, a year before;
- * `early`: it is the next month's, which begins on a weekend or a holiday.
+ * `early`: it is the next month's, which begins on a weekend or a holiday; `category`: what such a bill is filed under.
  */
-export type Due = { day: Day; name: string; amount: number; account: string; kind: "pay" | "bill"; landed: boolean; about?: true; like?: Day; early?: true };
+export type Due = { day: Day; name: string; amount: number; account: string; kind: "pay" | "bill"; landed: boolean; about?: true; like?: Day; early?: true; category?: string };
 export type Left = {
   currency: string;
   /** The lines are known up to this day. */
@@ -129,12 +129,12 @@ export function billDays(r: Recurring, charges: readonly Line[], from: Day, to: 
   const mine = r.ids.map((id) => byId.get(id)!).filter(Boolean);
   const last = mine.at(-1);
   if (!last) return [];
-  const cost = costOf(r, mine);
+  const cost = costOf(r, mine), filed = (c: Line) => (c.category ? { category: c.category } : {});
   const out: Due[] = [];
-  for (const c of mine) if (c.posted >= from && c.posted <= to) out.push({ day: c.posted, name: r.merchant, amount: -c.amount, account: c.account, kind: "bill", landed: true });
+  for (const c of mine) if (c.posted >= from && c.posted <= to) out.push({ day: c.posted, name: r.merchant, amount: -c.amount, account: c.account, kind: "bill", landed: true, ...filed(c) });
   if (r.active) for (let day = r.next; day <= to; day = following(day, r)) {
     if (day <= through && daysBetween(day, through) > LATE_BILL) continue;
-    if (day >= from) out.push({ day, name: r.merchant, ...cost(day), account: last.account, kind: "bill", landed: false, ...(r.varies && { about: true as const }) });
+    if (day >= from) out.push({ day, name: r.merchant, ...cost(day), account: last.account, kind: "bill", landed: false, ...(r.varies && { about: true as const }), ...filed(last) });
   }
   return out;
 }
@@ -198,12 +198,37 @@ const byDay = (a: Due, b: Due): number => (a.day < b.day ? -1 : a.day > b.day ? 
  * coming and are not in the lines yet.
  */
 export function aheadOf(book: Store, today: Day, to: Day, data: Data = leftData(book, today)): { currency: string; items: Due[] }[] {
-  const store = inOne(book);
-  const held = heldOf(store), known = knownOf(store, today);
-  return [...throughOf(store, today).keys()].sort().map((currency) => {
-    const series = seriesOf(data, currency, held, known);
-    return { currency, items: [...series.payDays(today, to), ...series.billDays(today, to)].filter((d) => !d.landed).sort(byDay) };
-  }).filter((c) => c.items.length > 0);
+  return eachSeries(book, today, data)
+    .map(([currency, series]) => ({ currency, items: [...series.payDays(today, to), ...series.billDays(today, to)].filter((d) => !d.landed).sort(byDay) }))
+    .filter((c) => c.items.length > 0);
+}
+
+const found = new WeakMap<Data, { today: Day; each: readonly (readonly [string, ReturnType<typeof seriesOf>])[] }>();
+/** What keeps coming in each currency, each account as far as it goes by itself: found once in one reading of the lines. */
+function eachSeries(book: Store, today: Day, data: Data) {
+  const was = found.get(data);
+  if (was?.today === today) return was.each;
+  const store = inOne(book), held = heldOf(store), known = knownOf(store, today);
+  const each = [...throughOf(store, today).keys()].sort().map((currency) => [currency, seriesOf(data, currency, held, known)] as const);
+  found.set(data, { today, each });
+  return each;
+}
+
+/**
+ * What the month `today` is in has of bills that keep coming, by what they are filed under and their currency
+ * (`billsKey`): what of them is in the lines, and what is still to come before the month is out. What a budget is judged
+ * by (budgets.ts): rent is paid on the 1st, whatever the days say.
+ */
+export type Bills = ReadonlyMap<string, { came: number; coming: number }>;
+export const billsKey = (category: string, currency: string): string => `${category}|${currency}`;
+export function billsOf(book: Store, today: Day, data: Data = leftData(book, today)): Bills {
+  const first = `${monthOf(today)}-01`, end = addDays(addMonths(first, 1), -1), out = new Map<string, { came: number; coming: number }>();
+  for (const [currency, series] of eachSeries(book, today, data)) for (const d of series.billDays(first, end)) {
+    if (d.category === undefined || (d.landed && d.day > today)) continue;
+    const key = billsKey(d.category, currency), was = out.get(key) ?? { came: 0, coming: 0 };
+    out.set(key, d.landed ? { ...was, came: add(was.came, d.amount) } : { ...was, coming: add(was.coming, d.amount) });
+  }
+  return out;
 }
 
 /** How much is left to spend this month, in each currency that has lines. */

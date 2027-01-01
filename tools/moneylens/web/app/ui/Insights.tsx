@@ -1,7 +1,7 @@
 // The findings, their wording and actions load together once the home has painted: a sentence each, the most telling
 // three first. A tick puts one away for the month: a line says so in its place, with a way to have it back or to stop
 // that kind of finding, and the next one moves up. "All" shows the rest, and the kinds that were stopped.
-import { useId, useMemo, useRef, useState } from "preact/hooks";
+import { useContext, useId, useMemo, useRef, useState } from "preact/hooks";
 import { dismissInsight, insightsOf, restoreInsight, restoreKind, visibleInsights, type Insight } from "../../../src/app/insights";
 import { stillOut } from "../../../src/app/paidback";
 import { counted } from "../../../src/app/transactions";
@@ -9,22 +9,25 @@ import type { Day } from "../../../src/core/dates";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store } from "../../../src/vault/sync";
 import { getLang, t } from "../i18n";
-import { amountText, IconCheck, joined, SyncLine, type Sync } from "./common";
+import { amountText, IconCheck, joined, SyncLine, WaysTo, type Sync } from "./common";
 import { useFlip } from "./flip";
-import { Sign, SIGN, Swatch } from "./glyphs";
+import { Sign, SIGN, signOf, Swatch } from "./glyphs";
 import { MARK } from "./marks";
 import { answerLines, type LedgerPick } from "./ledger-shared";
 import { heldName, merchantText } from "./MerchantName";
 import { dayText } from "./meters";
 import { roomRemote } from "./room";
 import { amounts } from "./sentence";
+import { tripName } from "./tripname";
 
-export function insightText(i: Insight, categoryText: (id: string | null) => string, today: Day, own: Set<string>): string {
+export function insightText(i: Insight, categoryText: (id: string | null) => string, today: Day, own: ReadonlySet<string>): string {
   const amount = (n: number): string => amountText(n, i.currency);
   const merchant = "merchant" in i ? merchantText(i.merchant, own) : "";
   switch (i.kind) {
     case "over": case "under": return t(i.kind === "over" ? "dashOver" : "dashUnder", { amount: amount(i.by) });
-    case "rise": case "fall": return t(i.kind === "rise" ? "dashRise" : "dashFall", { category: categoryText(i.category), now: amount(i.now), by: amount(Math.abs(i.now - i.usual)) });
+    case "rise": case "fall": return t(i.kind === "rise" ? "dashRise" : "dashFall", { category: categoryText(i.category), now: amount(i.now), by: amount(Math.abs(i.now - i.usual)) })
+      + (i.kind === "rise" && i.away ? t("dashRiseAway", { amount: amount(i.away.amount), place: tripName(i.away.trip) }) : "");
+    case "trip": return t("insightTrip", { place: tripName(i.trip), n: i.trip.days, amount: amount(i.amount) });
     case "kept": return t("dashKept", { n: Math.round(i.share), months: i.months });
     case "recurring": return t("dashRecurring", { amount: amount(i.yearly), n: i.count });
     case "price": return t("insightPrice", { merchant, amount: amount(i.amount), usual: amount(i.usual) });
@@ -46,7 +49,7 @@ export function insightText(i: Insight, categoryText: (id: string | null) => str
   }
 }
 
-const signFor = (i: Insight): string => i.kind === "waiting" ? MARK.back : i.kind === "copies" ? SIGN.maybe : i.kind === "kept" ? SIGN.kept : i.kind === "forecast" || i.kind === "bill" ? MARK.month
+export const signFor = (i: Insight): string => i.kind === "trip" ? signOf("travel") : i.kind === "waiting" ? MARK.back : i.kind === "copies" ? SIGN.maybe : i.kind === "kept" ? SIGN.kept : i.kind === "forecast" || i.kind === "bill" ? MARK.month
   : "by" in i ? SIGN.balance : SIGN.recurring;
 
 /** The list of what is waited for, among the lists that are kept while the vault is open. */
@@ -58,8 +61,10 @@ export function Noticed({ vault, store, today, own, categoryText, many, open: pi
   vault: OpenVault; store: Store; today: Day; own: Set<string>; categoryText: (id: string | null) => string;
   many: boolean; open: (item: { kind: string; pick: LedgerPick }) => void;
 }) {
-  /** What is waited for opens as a list of its own, each line with what is left of it. */
+  const to = useContext(WaysTo);
+  /** What is waited for opens as a list of its own, each line with what is left of it; a trip, on its own screen. */
   const open = (i: Insight): void => {
+    if (i.kind === "trip") return to({ trip: i.trip.id });
     if (i.kind !== "waiting") return pick(i);
     const lists = answerLines.get(vault) ?? new Map(), out = stillOut(store).filter((w) => counted(w.row).currency === i.currency);
     answerLines.set(vault, lists.set(WAITED, { title: t("waitList"), question: t("waitListOf", { n: out.length, left: amountText(i.amount, i.currency) }), ids: new Set(out.map((w) => w.row.txn.id)) }));

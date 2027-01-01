@@ -3,7 +3,9 @@
 // taps are the ones of the Safari it's open in, called what the phone calls them; and 今天 asks a merchant for the bell.
 import { expect, test, type Page } from "@playwright/test";
 import { SESSION } from "../accounts.ts";
-import { catchCopies, copied, fits, phone, start, still, WECHAT } from "./help.ts";
+import { catchCopies, copied, fits, phone, putAway, start, still, WECHAT } from "./help.ts";
+
+test.afterEach(putAway);
 
 const safari = (version: string) => `Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/${version} Mobile/15E148 Safari/604.1`;
 const guide = (page: Page) => page.getByRole("dialog", { name: "放到手机桌面" });

@@ -4,6 +4,7 @@
 //
 // Pure rules: the server's searches use them (src/server/store.ts findGoods, src/server/worker.ts), and a phone's, which
 // fetches this file only once somebody types Chinese in a search (src/client/alike.ts).
+import { inPieces, singles, withoutEnd } from "./pieces";
 import { asCompared } from "./text";
 
 /**
@@ -25,13 +26,21 @@ for (const group of WRITTEN.split(" ")) {
   for (const other of others) FOLD.set(other, simple);
 }
 
+/**
+ * Latin letters with their marks (T228), by the letter they're looked for as: Crème brûlée by creme, Bánh mì by banh mi; the
+ * commonest on a menu here first, and the capitals a database's lower() leaves as they are. And an iPhone's own apostrophe.
+ * (asCompared takes them off what's typed, and off what's compared here; the database needs telling.)
+ */
+const MARKED = "eéèêÉế aáàâảấ iíìîị oôóòơởốỏ uüûúủ cç nñ dđ '’";
+for (const [letter, ...marked] of MARKED.split(" ").map((group) => Array.from(group))) WAYS.set(letter, marked);
+
 /** A text in simplified characters, to compare it by; one character stays one, so what's found is where it was. */
 export const simplified = (text: string): string => Array.from(text, (char) => FOLD.get(char) ?? char).join("");
 
-/** A text as searches compare it: width and case set aside, in simplified characters. */
+/** A text as searches compare it: width, case and marks set aside, in simplified characters. */
 export const plainOf = (text: string): string => simplified(asCompared(text));
 
-/** The traditional characters that count as one of these texts' (in simplified characters), each with the one it's compared as: what a search in the database puts in its place. The usual one of each character first, the rare ones last. */
+/** The traditional characters (and the letters with a mark) that count as one of these texts' (in simplified characters), each with the one it's compared as: what a search in the database puts in its place. The usual one of each character first, the rare ones last. */
 export function writings(texts: readonly string[]): [string, string][] {
   const chars = [...new Set(texts.flatMap((text) => Array.from(text)))];
   const all = chars.flatMap((char) => (WAYS.get(char) ?? []).map((other, nth) => ({ other, char, nth })));
@@ -156,18 +165,21 @@ const NAMES = [
   "台球 桌球 撞球",
 ].map((line) => line.split(" "));
 
-/** What else it may be called (`word` in simplified characters): 土豆丝 is 马铃薯丝, 薯仔丝 and 洋芋丝 too. The longest name in it counts: 牛油果 is no butter. */
+/** What else it may be called (`word` in simplified characters): 土豆丝 is 马铃薯丝, 薯仔丝 and 洋芋丝 too. The longest name in it counts: 牛油果 is no butter. And cookies are a cookie. */
 export function otherNames(word: string): string[] {
   let name = "", names: string[] = [];
   for (const group of NAMES) for (const one of group) if (one.length > name.length && word.includes(one)) [name, names] = [one, group];
-  return names.filter((one) => one !== name).map((one) => word.replace(name, one));
+  return [...singles(word), ...names.filter((one) => one !== name).map((one) => word.replace(name, one))];
 }
 
-/** Whether a text has what was typed: every word of it, by its own name or another. */
+/** What has this in pieces, by its own name or another (src/engine/pieces.ts). */
+export const apart = (word: string): ((text: string) => boolean)[] => [word, ...otherNames(word)].flatMap((way) => inPieces(withoutEnd(way)) ?? []);
+
+/** Whether a text has what was typed: every word of it, by its own name or another, whole or in pieces (src/engine/pieces.ts). */
 export function seeker(typed: string): (text: string) => boolean {
-  const words = plainOf(typed).split(/\s+/).filter(Boolean).map((word) => [word, ...otherNames(word)]);
+  const words = plainOf(typed).split(/\s+/).filter(Boolean).map((word) => ({ ways: [word, ...otherNames(word)], pieces: apart(word) }));
   return (text) => {
     const plain = plainOf(text);
-    return words.every((ways) => ways.some((way) => plain.includes(way)));
+    return words.every(({ ways, pieces }) => ways.some((way) => plain.includes(way)) || pieces.some((has) => has(plain)));
   };
 }

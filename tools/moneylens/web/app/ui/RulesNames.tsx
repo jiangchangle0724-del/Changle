@@ -1,5 +1,6 @@
 // The rules a person has made and the names they have given: two short lists. A rule opens to the category tiles the
 // transactions have, and to taking it away; a name can only be taken away. Either is undone from the bar that says it.
+// Last, what files a shop that none of them is for: the lists that cities publish (src/core/places.ts), which ask to be named.
 import { useEffect, useRef, useState } from "preact/hooks";
 import { changeRuleCategory, restoreRule, rulesAndNames } from "../../../src/app/rules-names";
 import { removeName, saveName } from "../../../src/app/merchants";
@@ -143,6 +144,11 @@ export function RulesNames({ vault, back, locked, gone, signedOut }: { vault: Op
         })}><IconBin /></button>
       </li>)}</ul>}
     </section>
+    {!isDemo() && <section class="panel" aria-labelledby="places-heading">
+      <h2 class="sub" id="places-heading">{t("placesHeading")}</h2>
+      <p class="hint">{t("placesNote")}</p>
+      <a class="more-link" href="/licences.txt" target="_blank" rel="noopener">{t("placesFrom")}</a>
+    </section>}
     {undo && <Snack key={undo.message + undo.name} said={t(undo.message, { name: undo.name })} close={() => setUndo(null)}>
       <button type="button" onClick={() => apply(undo.run(), null)}>{t("ledgerUndo")}</button>
     </Snack>}

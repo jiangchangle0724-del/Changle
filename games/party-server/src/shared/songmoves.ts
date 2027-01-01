@@ -35,19 +35,8 @@ export const SONG_MOVES: readonly Move[] = [
   m("kms-open-guai", "擦桌子", "Wipe the table", "full", 130),
   m("kms-xiao", "左擦右擦", "Wipe, wipe, ta-da", "full", 130),
   // 最炫民族风
-  m("zx-swing", "甩手", "Swing the fists", "arms+steps", 127),
-  m("zx-raise", "举手", "Hands up", "full", 127),
-  m("zx-push-walk", "平举前进", "Push and walk", "full", 127),
-  m("zx-oath", "宣誓", "Fist by the temple", "full", 127),
-  m("zx-travel-clap", "行进拍手", "Travel and clap", "full", 127),
-  m("zx-flower", "献花", "Offer the flower", "full", 127),
-  m("zx-reach-pull", "伸手回收", "Reach and pull", "full", 127),
   m("zx-wave-high", "头上挥手", "Wave up high", "full", 127),
-  m("zx-pose", "结束造型", "Final pose", "full", 127),
   // 爱你
-  m("aini-wings", "展翅弹跳", "Wings and bounce", "arms+steps", 100),
-  m("aini-jianzi", "踢毽子", "Shuttlecock kicks", "full", 100),
-  m("aini-skip-turn", "转身小跳", "Skip and turn", "full", 100),
   m("aini-heart", "比心", "Finger heart", "arms", 100),
   // Cupid Shuffle
   m("cupid-right", "向右走", "To the right", "full", 143.6),
@@ -81,69 +70,27 @@ export const SONG_MOVES: readonly Move[] = [
   m("ymca-pump", "举拳", "Fist pumps", "arms+steps", 127),
   m("ymca-letters", "Y-M-C-A", "Y-M-C-A", "arms+steps", 127),
   // Watch Me (Whip/Nae Nae)
-  m("wm-watch", "看我", "Watch me", "arms+steps", 140),
-  m("wm-whip", "Whip + Nae Nae", "Whip, nae nae", "full", 140),
-  m("wm-whip2", "Whip Whip + Nae Nae", "Whip whip, nae nae", "full", 140),
-  m("wm-stanky", "Stanky Leg 转膝盖", "Stanky leg", "full", 140),
-  m("wm-break", "Break Your Legs 扣膝", "Break your legs", "full", 140),
-  m("wm-bop", "Bop 弹跳", "Bop", "full", 140),
-  m("wm-yule", "Yule + 超人", "Yule, Superman", "full", 140),
-  m("wm-duff", "Duff 摆胯", "Duff", "full", 140),
   // The Ketchup Song (Aserejé)
   m("ketchup-sway", "扭胯拍手", "Sway and clap", "arms+steps", 92.5),
   m("ketchup-hands", "交叉手、竖拇指、绕手", "Cross, thumbs, roll", "arms", 92.5),
   m("ketchup-head", "手搭额头扭一扭", "Look out and wiggle", "arms+steps", 92.5),
   // Gee
-  m("gee-groove", "可爱律动", "Cute groove", "arms+steps", 100),
-  m("gee-crab", "Gee 螃蟹步", "Gee crab step", "full", 100),
-  m("gee-shy", "捂脸害羞", "Shy", "arms+steps", 100),
-  m("gee-sparkle", "眼睛闪闪", "Sparkle", "arms", 100),
-  m("gee-surprise", "吓一跳", "Startled", "full", 100),
-  m("gee-shiver", "浑身发麻", "Tingle", "arms+steps", 100),
   // 海草舞
-  m("hc-seaweed", "海草摇", "Seaweed sway", "arms+steps", 128),
-  m("hc-look", "人海茫茫", "Look out to sea", "arms+steps", 128),
-  m("hc-float", "随波逐流", "Drift with the waves", "full", 128),
-  m("hc-dream", "人生如梦", "Life's a dream", "arms+steps", 128),
-  m("hc-where", "你在哪里", "Where are you", "arms+steps", 128),
-  m("hc-bounce", "说唱律动", "Rap bounce", "arms+steps", 128),
-  m("hc-hero", "小人物英雄", "Little hero", "full", 128),
   // 極楽浄土
-  m("gj-sway", "和服袖摇", "Sleeve sway", "arms+steps", 131),
-  m("gj-step", "张手抬膝", "Open and knee up", "full", 131),
-  m("gj-butterfly", "蝴蝶步", "Butterfly walk", "full", 131),
-  m("gj-peek", "偷看", "Peek", "arms+steps", 131),
-  m("gj-beckon", "招财猫招手", "Beckon", "arms", 131),
-  m("gj-sing", "转圈抬膝", "Spin and knee up", "full", 131),
-  m("gj-voice", "侧耳听", "Let me hear", "arms+steps", 131),
-  m("gj-dance", "举手抬膝", "Arms up, knees up", "full", 131),
-  m("gj-bloom", "花开", "Bloom", "arms+steps", 131),
   // Real steps only some of the songs dance (the library has the rest)
   m("march-clap", "踏步拍手", "March and clap", "arms+steps", 112),
   m("hip-bump", "顶胯", "Hip bumps", "full", 120),
   m("skater", "滑冰步", "Skaters", "full", 103),
   m("walk-kick", "走三步踢一脚", "Walk, walk, walk, kick", "arms+steps", 115),
   m("shopping-cart", "推购物车", "Shopping cart", "arms+steps", 113),
-  // Dynamite
-  m("dyn-fire", "点燃：开胸大弓步", "Light it up", "full", 114),
-  m("dyn-head", "抱头摇、踢一脚", "Hands behind the head, and kick", "full", 114),
   // Gentleman
   m("gm-arrogant", "傲慢舞", "The arrogant dance", "full", 120),
-  m("gm-snap", "举手打响指", "Hands up, snap", "full", 120),
   m("gm-turn", "转身秀背影", "Show them your back", "full", 120),
   // Levitating
-  m("lev-moon", "月光：指你、指天", "Moonlight", "arms+steps", 103),
-  m("lev-need", "撩头发转一圈", "Hand in your hair, and turn", "full", 103),
   m("lev-float", "漂浮", "Levitate", "arms+steps", 103),
   m("lev-fly", "展翅飞走", "Fly away", "arms+steps", 103),
-  // Waka Waka
-  m("waka-eh", "合掌踏步、抛手", "Waka waka, eh eh", "full", 127),
-  m("waka-hips", "侧身甩胯", "Side-on hips", "full", 127),
-  m("waka-stomp", "低身跺步", "Low stomp", "full", 127),
   // Uptown Funk
   m("uf-snap", "点步响指", "Step, tap and snap", "arms+steps", 115),
-  m("uf-hot", "太烫了", "Too hot", "full", 115),
-  m("uf-watch", "看好了", "Just watch", "full", 115),
   // CAN'T STOP THE FEELING!
   m("cs-tube", "充气人", "The wind man", "full", 113),
   // The New Year songs (恭喜发财, 好运来, 拜新年, 欢乐中国年, Celebration): every one can be danced sitting down
@@ -158,8 +105,6 @@ export const SONG_MOVES: readonly Move[] = [
   m("ny-drum", "敲锣打鼓", "Beat the drum", "arms+steps", 132, true),
   m("ny-scoop", "捧好运", "Lift up the luck", "arms", 112),
   m("ny-circle", "团团圆圆", "All round", "arms", 112),
-  m("ny-ribbon", "红飘带", "Red ribbons", "arms+steps", 112, true),
-  m("ny-crane", "千纸鹤", "Paper crane", "arms", 112),
   m("ny-lantern", "灯笼摇", "Swing the lanterns", "arms+steps", 112, true),
   m("ny-knock", "敲敲门", "Knock knock", "arms", 106),
   m("ny-dumpling", "吃饺子", "Eat a dumpling", "arms", 106),

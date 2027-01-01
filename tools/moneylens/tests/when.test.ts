@@ -1,7 +1,7 @@
 // The times a question or a search can name (when.ts). Nothing here is anyone's.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { before, covers, numberOf, readWritten, whenAt, whenOf, written } from "../src/app/when";
+import { before, covers, endAt, numberOf, readWritten, whenAt, whenOf, written } from "../src/app/when";
 
 // a Monday
 const today = "2026-12-21";
@@ -81,4 +81,21 @@ test("numbers in words, and a stretch of time written down and read back", () =>
     assert.deepEqual(readWritten(written({ from, to, days })), days ? { from, to, days } : { from, to });
   }
   assert.equal(readWritten("2026-12-01"), undefined);
+});
+
+test("a month or a day of a year that is said by where it stands", () => {
+  for (const [range, ...said] of [
+    ["2025-03-01..2025-03-31", "去年3月", "去年三月", "去年的3月份", "上年3月", "march last year", "march of last year"],
+    ["2026-03-01..2026-03-31", "今年3月", "今年三月份", "march this year", "last march", "this march", "3月"],
+    ["2024-03-01..2024-03-31", "前年3月", "march the year before last"],
+    // (the month that is on is never the last one)
+    ["2025-12-01..2025-12-31", "去年12月", "去年十二月", "last december", "december last year"], ["2026-12-01..2026-12-31", "今年12月", "this december", "12月"],
+    ["2025-03-05..2025-03-05", "去年3月5号", "march 5 last year", "5 march last year"],
+    ["2025-11-01..2026-01-31", "去年11月到今年1月", "去年11月到1月"], ["2025-09-01..2026-12-21", "去年9月以来", "since september last year"],
+    ["2026-09-22..2026-12-21", "前三个月"],
+  ] as const) for (const text of said) assert.equal(span(text), range, text);
+  // in the first days of the next year
+  for (const text of ["去年12月", "上个月", "12月", "last december", "december last year", "december"]) assert.equal(span(text, "2027-01-02"), "2026-12-01..2026-12-31", text);
+  assert.equal(span("去年11月", "2027-01-02"), "2026-11-01..2026-11-30");
+  assert.equal(endAt("去年12月底", today)?.day, "2025-12-31");
 });

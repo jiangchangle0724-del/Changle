@@ -1,12 +1,14 @@
 import type { ComponentChildren, JSX } from "preact";
 import { useId, useLayoutEffect, useRef } from "preact/hooks";
-import { t } from "../i18n";
+import { t, type Key } from "../i18n";
 import { attachSheet } from "./sheet";
 import { Head, useLang } from "./common";
 import { Chevron } from "./glyphs";
 import { MARK } from "./marks";
 import { Language, PlaceButton, PLACES, TABS, type Place } from "./Nav";
 
+/** What each place behind "more" is for, in a line under its name. */
+const ABOUT: Partial<Record<Place, Key>> = { goals: "moreGoals", trips: "moreTrips", rules: "moreRules", overview: "moreOverview", report: "moreReport", privacy: "morePrivacy", devices: "moreDevices" };
 const phone = () => matchMedia("(max-width: 899px)").matches;
 
 /** More already owns a history step. Keep the heading, keyboard and browser Back on that same step. */
@@ -57,7 +59,7 @@ export function More({ back, go, places = PLACES, signOut, erase, feedback, owne
           .filter((place) => !TABS.has(place))
           .map((place) => (
             <li key={place}>
-              <PlaceButton place={place} at="more" go={go} about />
+              <PlaceButton place={place} at="more" go={go} about={ABOUT[place] && t(ABOUT[place])} />
             </li>
           ))}
       </ul>

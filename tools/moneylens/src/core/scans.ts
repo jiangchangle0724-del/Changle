@@ -300,7 +300,7 @@ function tabled(leaf: Leaf, by: Day): Leaf | null {
 
 const SUM = /\b(?:balance|total|sub-?total|solde|owing)\b|余额|合计|小计/i, AN_AMOUNT = /\d[.,]\d\d\D{0,4}$/;
 /** Does a row, or what was marked on one, belong to the line that stands there? */
-const isOn = (y: number, place: Place): boolean => y >= place.y - place.h * 0.4 && y <= place.y1 + place.h * 0.4;
+const isOn = (y: number, place: Pick<Place, "y" | "y1" | "h">): boolean => y >= place.y - place.h * 0.4 && y <= place.y1 + place.h * 0.4;
 const sumOf = (lines: readonly ParsedLine[]): number => lines.reduce((sum, line) => sum + line.amount, 0);
 /** What rows of a page say that have an amount where its lines have theirs, and are none of them. */
 function missedOn(page: PdfPage, taken: readonly Place[]): string[] {
@@ -312,7 +312,7 @@ function missedOn(page: PdfPage, taken: readonly Place[]): string[] {
 }
 
 /** What of a row has something on it, from where to where across, in widths: a sheet's row is mostly room, and too wide for a phone to show. */
-function cutsOf(page: PdfPage, place: Place, part: Part): [number, number][] {
+export function cutsOf(page: PdfPage, place: Pick<Place, "y" | "y1" | "h">, part: Part): [number, number][] {
   const cuts: [number, number][] = [];
   for (const run of page.runs.filter((run) => isOn(run.y, place)).sort((a, b) => a.x - b.x)) {
     const [x, x1] = [run.x - 5, run.x + run.w + 5].map((x) => Math.min(1, Math.max(0, acrossOn(x / PAGE, (run.y - part.down) / PAGE, part)))) as [number, number], last = cuts.at(-1);

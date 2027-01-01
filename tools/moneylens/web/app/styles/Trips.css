@@ -1,0 +1,49 @@
+/* ---------- where the person has been (Trips.tsx): the year's map and the trip in sight on the month's own card, then its days and where it went ---------- */
+.trip-front { padding-top: var(--space-4); }
+.trip-year { color: var(--color-text-2); font-size: var(--text-sm); font-weight: 600; }
+.trip-name { font-size: var(--text-xl); font-weight: 800; letter-spacing: -0.02em; line-height: var(--leading-tight); overflow-wrap: anywhere; }
+.trip-name > .name-english { color: var(--color-text-2); font-size: var(--text-lg); font-weight: 600; letter-spacing: 0; }
+.trip-told > .hint { margin-top: var(--space-1); }
+.trip-told > .wallet-amount { margin-top: var(--space-3); }
+.trip-front .months-row button > span { overflow: hidden; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; }
+
+/* (the map runs to the card's edges: TripMap.css has the rest of it) */
+.trip-map { display: block; width: calc(100% + var(--space-4) * 2); height: calc(var(--space-12) * 3.9); margin: var(--space-1) calc(var(--space-4) * -1) var(--space-2); cursor: pointer; }
+
+.trip-part { display: grid; gap: var(--space-2); }
+.trip-part > .hint { margin-top: 0; }
+.trip-see { justify-self: end; margin-block: 0; }
+
+/* its days: each a row that opens to its lines */
+.trip-diary, .trip-lines { list-style: none; }
+.trip-day + .trip-day { border-top: 1px solid var(--color-line-soft); }
+.trip-day-row { position: relative; display: grid; grid-template-columns: var(--tap) minmax(0, 1fr) auto var(--space-4); align-items: center; column-gap: var(--space-3); width: 100%; min-height: 64px; padding-block: var(--space-2); text-align: start; }
+.trip-day-row > .ahead-day { grid-row: 1 / span 2; }
+.trip-day-row > .ahead-day svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.trip-day-name { min-width: 0; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.trip-day-name .name-english { color: var(--color-text-2); font-weight: 400; }
+.trip-day-row > .trip-stack { grid-column: 2 / span 2; grid-row: 2; }
+.trip-day-row > svg:last-child { grid-column: 4; grid-row: 1 / span 2; transition: rotate var(--dur-enter) var(--ease-out); rotate: 90deg; }
+.trip-day-row[aria-expanded="true"] > svg:last-child { rotate: -90deg; }
+.trip-day.is-none .trip-day-name, .trip-day.is-none .ahead-amount { color: var(--color-text-2); font-weight: 400; }
+.trip-stack { display: block; width: 100%; height: 8px; margin-top: var(--space-1); border-radius: var(--r-pill); }
+.trip-stack rect { fill: var(--petal, currentColor); }
+.trip-stack .trip-stack-rest { fill: color-mix(in oklab, var(--fog) 72%, var(--color-paper)); }
+
+.trip-line { display: grid; grid-template-columns: var(--tap) minmax(0, 1fr) auto auto; align-items: center; column-gap: var(--space-3); min-height: 56px; padding-block: var(--space-1); }
+.trip-line > :first-child { justify-self: center; }
+.trip-line-words { display: grid; min-width: 0; line-height: 1.35; overflow-wrap: anywhere; }
+.trip-line > .amount { font-weight: 600; font-variant-numeric: tabular-nums; }
+.trip-line.is-asked { border-top: 1px solid var(--color-line-soft); column-gap: var(--space-2); min-height: 64px; }
+.trip-line > .btn { align-self: center; }
+.trip-day > .trip-lines { padding-bottom: var(--space-2); }
+.trip-out { display: grid; place-items: center; min-width: var(--tap); min-height: var(--tap); margin-inline: calc(var(--space-2) * -1) calc(var(--space-3) * -1); border-radius: var(--r-pill); color: var(--color-text-2); }
+.trip-out > svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.trip-not { align-self: center; justify-self: center; color: var(--color-text-2); }
+/* (on a computer: what it was on the left, its flower on the right) */
+@media (min-width: 900px) {
+  .trip-front { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); column-gap: var(--space-6); }
+  .trip-front > .bloom { margin-top: 0; }
+  .trip-map { width: calc(100% + var(--space-4)); height: calc(var(--space-12) * 5); margin-inline-end: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .trip-day-row > svg:last-child { transition: none; } }

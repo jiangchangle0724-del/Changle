@@ -45,6 +45,7 @@ import type { WEEK_STRINGS } from "./i18n-week";
 import type { TALK_STRINGS } from "./i18n-talk";
 import { lookingAt } from "./look";
 import { inLang, langOf, LISTED } from "../engine/words";
+import { nowish } from "./now";
 
 export type Lang = "zh" | "en";
 
@@ -567,6 +568,7 @@ const STRINGS = {
   meMade: { zh: "定做过的", en: "Made for you" },
   meVisitsMade: { zh: "去过的、定做过的", en: "Where you've been, and made for you" },
   meReviews: { zh: "我写的评价", en: "My reviews" },
+  meAccountFailed: { zh: "账号里的订单没读到。", en: "Couldn't read the orders in your account." },
   meLookFailed: { zh: "订单的最新情况没拿到，点开订单可以看。", en: "Couldn't get where the orders stand: open one to see." },
   cartsIn: { zh: "还没下单的", en: "Not ordered yet" },
   cartsNone: { zh: "购物车是空的。", en: "The cart is empty." },
@@ -1353,7 +1355,7 @@ const hourText = (ms: number): string => minuteText(Math.floor((ms - 7 * 3_600_0
 /** A moment, the same way: "11月18日 周三 20:00", "Wed, Nov 18, 8 pm". */
 export const whenText = (ms: number): string => (lang === "zh" ? `${dayText(ms)} ${hourText(ms)}` : `${dayText(ms)}, ${hourText(ms)}`);
 /** When somebody wrote: the hour alone today ("23:43", "11:43 pm"), else the day with it. */
-export const saidAt = (ms: number, now = Date.now()): string => (dayText(ms) === dayText(now) ? hourText(ms) : whenText(ms));
+export const saidAt = (ms: number, now = nowish()): string => (dayText(ms) === dayText(now) ? hourText(ms) : whenText(ms));
 /** How long is left: "2 天 3 小时", "45 分钟". */
 export function leftText(ms: number): string {
   const minutes = Math.max(1, Math.ceil(ms / 60_000));

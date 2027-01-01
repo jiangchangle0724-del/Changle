@@ -122,7 +122,8 @@ export function shiftDates(text: string, around: number, days: number): string {
     [
       String.raw`(?<iso>\d{4}-\d{2}-\d{2})`,
       String.raw`(?<zm>\d{1,2})(?<zg>\s*月\s*)(?<zd>\d{1,2})(?:(?<zu1>\s*[日号])?(?<zr>\s*[-–~～至到]\s*)(?<ze>\d{1,2})(?!\d|\s*月))?(?<zu>\s*[日号])?`,
-      String.raw`(?<![\d/.$¥:])(?<sm>\d{1,2})(?<sg>[/.])(?<sd>\d{1,2})(?:(?<sr>\s*[-–~～至到]\s*)(?<se>\d{1,2})(?![\d/.:]))?(?![\d/])`,
+      // (with what stands before it, and not a look behind: an iPhone before iOS 16.4 can't, and this is in a merchant's first download)
+      String.raw`(?<sp>^|[^\d/.$¥:])(?<sm>\d{1,2})(?<sg>[/.])(?<sd>\d{1,2})(?:(?<sr>\s*[-–~～至到]\s*)(?<se>\d{1,2})(?![\d/.:]))?(?![\d/])`,
       String.raw`\b(?<em>${MONTH_WORD})(?<eg>\.?\s+)(?<ed>\d{1,2})(?<eo>st|nd|rd|th)?\b(?!\s*(?:am|pm|:))`,
       String.raw`\b(?<fd>\d{1,2})(?<fo>st|nd|rd|th)?(?<fg>\s+(?:of\s+)?)(?<fm>${MONTH_WORD})\b`,
     ].join("|"),
@@ -150,7 +151,7 @@ export function shiftDates(text: string, around: number, days: number): string {
       if (NOT_DAY.test(after) || ((g.sg === "." || FRACTIONS.has(`${g.sm}/${g.sd}`)) && !DAY_WORD.test(after))) return all;
       const next = move(Number(g.sm), Number(g.sd));
       if (!next) return all;
-      const first = `${like(next.getUTCMonth() + 1, g.sm)}${g.sg}${like(next.getUTCDate(), g.sd)}`;
+      const first = `${g.sp}${like(next.getUTCMonth() + 1, g.sm)}${g.sg}${like(next.getUTCDate(), g.sd)}`;
       const end = g.se ? move(Number(g.sm), Number(g.se)) : null;
       if (!g.se || !end) return `${first}${g.se ? `${g.sr}${g.se}` : ""}`;
       return `${first}${g.sr}${end.getUTCMonth() === next.getUTCMonth() ? "" : `${end.getUTCMonth() + 1}${g.sg}`}${like(end.getUTCDate(), g.se)}`;

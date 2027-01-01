@@ -7,6 +7,7 @@ import { poseOf } from "../coach/moves";
 import { exaggerate } from "../coach/pose";
 import { faceOf, styleOf } from "../coach/style";
 import { gripsOf } from "./hands";
+import { momentOf, momentsOf } from "./moments";
 import type { Teacher } from "./teacher";
 import type { Wardrobe } from "./wardrobe";
 
@@ -14,8 +15,6 @@ import type { Wardrobe } from "./wardrobe";
 const W = 232;
 const H = 264;
 const TALL = 2.36;
-/** the beats of an 8-count that get one: where the poses land */
-export const STICKER_BEATS = [0, 2, 4, 6] as const;
 
 export class Stickers {
   private readonly scene = new Scene();
@@ -56,7 +55,7 @@ export class Stickers {
       this.dress(song);
     }
     for (const move of moves)
-      for (const at of STICKER_BEATS) {
+      for (const at of momentsOf(move)) {
         const key = this.key(move, at);
         if (!this.made.has(key) && !this.queue.some((q) => q.key === key)) this.queue.push({ key, move, at });
       }
@@ -85,6 +84,10 @@ export class Stickers {
     r.setRenderTarget(null);
     r.toneMapping = tone;
   }
+
+  /** The four beats of a move that have one (moments.ts), and the one to show when there's room for one. */
+  readonly moments = momentsOf;
+  readonly moment = momentOf;
 
   /** A pose's sticker, or null while it's still to be drawn. */
   get(move: string, at: number): HTMLCanvasElement | null {

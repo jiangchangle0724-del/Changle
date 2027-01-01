@@ -374,6 +374,11 @@ h1[tabindex="-1"]:focus {
   color: var(--color-text-2);
   text-align: center;
 }
+/* (words where a page is still to come: once it has taken a moment, so a quick answer never flashes them, T220) */
+.page > .loading:not(.ghosts),
+[data-read] > .loading {
+  animation: fade var(--dur-enter) var(--ease-out) var(--dur-emphasis) backwards;
+}
 .empty {
   display: flex;
   flex-direction: column;
@@ -683,6 +688,11 @@ html.has-sheet body {
   to {
     transform: translateY(100%);
   }
+}
+/* one that takes another's place, the answer in or its next step, is there already (common.tsx, T222) */
+.scrim[data-next],
+.scrim[data-next] > .sheet {
+  animation: none;
 }
 /* its top: a grip, and the part to pull it down by (common.tsx) */
 .sheet-top {
@@ -7973,6 +7983,14 @@ button.choice .choice-what {
   height: 100%;
   object-fit: cover;
 }
+/* (its small copy, just seen on the page before, till the larger one is here: T221) */
+.good-pic > .picture-small {
+  position: absolute;
+  inset: 0;
+}
+.good-pic > .picture-small + img {
+  position: relative;
+}
 .good-initial {
   display: grid;
   place-items: center;
@@ -8219,7 +8237,7 @@ button.choice .choice-what {
   background: color-mix(in oklab, var(--night) 14%, var(--color-paper));
 }
 .medal-place[data-place="3"] {
-  background: color-mix(in oklab, var(--type-tool) 45%, var(--stop) 30%);
+  background: color-mix(in oklab, color-mix(in oklab, var(--type-tool) 60%, var(--stop)) 75%, transparent);
 }
 /* (what's off it, beside a medal: at the other end) */
 .good:has(.medal-place) :is(.good-tag-sale, .good-note) {
@@ -9011,6 +9029,16 @@ img.photo-waiting[data-in] {
 .ghost-pill {
   width: 100%;
   height: var(--tap);
+  border-radius: var(--r-pill);
+}
+/* (the kinds on home and 商家, and what those shops have, on their way: T220) */
+.ghost-kind {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--r-pill);
+}
+.ghost-tab {
+  width: 88px;
   border-radius: var(--r-pill);
 }
 .ghost-row {
@@ -12581,7 +12609,7 @@ html[data-step="back"]::view-transition-new(apply-step) {
   background: transparent;
   padding-block: var(--space-1);
 }
-.page:has(.order-shortcuts) {
+.page:has(> .hero-offer[data-working]) {
   gap: var(--space-2);
 }
 .confirm-scope {
@@ -12741,7 +12769,7 @@ html[data-step="back"]::view-transition-new(apply-step) {
 .good-unit {
   overflow-wrap: anywhere;
 }
-.pack-line {
+.pack-line[data-new] {
   animation: pack-highlight var(--dur-enter) var(--ease-out);
 }
 @keyframes pack-highlight {
@@ -15198,6 +15226,13 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
 .facts {
   display: block;
   overflow-x: clip;
+}
+/* (an iPhone before iOS 16 has no clip: the dots are cut all the same) */
+@supports not (overflow: clip) {
+  .shop-who,
+  .facts {
+    overflow: hidden;
+  }
 }
 .facts-in {
   display: flex;
@@ -17878,6 +17913,10 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
   gap: var(--space-3);
   min-height: var(--tap);
 }
+/* (all the room there is: in Firefox a heading just as wide as its words broke in two, 待确 over 认) */
+.wb-group-head .wb-part-title {
+  flex: 1;
+}
 .wb-group-head .btn[data-sure] {
   background: var(--type-tool);
   color: var(--night);
@@ -18049,7 +18088,7 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
 }
 /* a tile's number, where it changed while it was looked at */
 @media (prefers-reduced-motion: no-preference) {
-  .wb-tile-n {
+  .wb-tile-n[data-new] {
     animation: pop-in var(--dur-enter) var(--ease-pop);
   }
 }
