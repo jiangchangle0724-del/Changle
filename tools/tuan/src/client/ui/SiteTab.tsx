@@ -2,10 +2,10 @@
 // FirstThings), what broke (Faults.tsx), the shops asking to open (Review.tsx), 帮人开店 (Give.tsx), what's promoted
 // (Promos.tsx), and the panel that sets shops up by hand.
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { MyHome, PromosPage } from "../../api";
+import type { MyHome, OwnerTasks, PromosPage } from "../../api";
 import type { FaultSeen } from "../../engine/faults";
 import type { ReportSeen } from "../../engine/reports";
-import { getFaults, getPromos, getReports } from "../api";
+import { getFaults, getPromos, getReports, session } from "../api";
 import { useLookAgain } from "../back";
 import { t } from "../i18n";
 import { Skeleton } from "./common";
@@ -20,20 +20,29 @@ import { Review } from "./Review";
 /** What's read for it, each by itself; and how long the page waits for all of them. */
 type Part = "tasks" | "reports" | "faults" | "promos";
 const LONG_MS = 4000;
+/** As they were read last, by this sign-in, for as long as the document is open: come back to, the page is whole at once. */
+interface Last {
+  of: string | null;
+  tasks: OwnerTasks | null;
+  reports: ReportSeen[] | null;
+  faults: FaultSeen[] | null;
+  promos: PromosPage | null;
+}
+let last: Last | null = null;
 
 export function SiteTab() {
   const focusNext = useRef(false);
-  const [faults, setFaults] = useState<FaultSeen[] | null>(null);
-  const [promos, setPromos] = useState<PromosPage | null>(null);
-  const [reports, setReports] = useState<ReportSeen[] | null>(null);
+  const [now, setNow] = useState<Last>(() => (last?.of === session() ? last : { of: session(), tasks: null, reports: null, faults: null, promos: null }));
+  const { tasks, reports, faults, promos } = now;
+  const came = (part: Partial<Last>) => setNow((had) => (last = { ...had, ...part }));
   // (drawn once all of it is in, or has had its time: 有人反映 came over 帮人开一家店 a moment later, with 先停掉这家店 where
   // 开一家 had just been, T220)
-  const [waits, setWaits] = useState<ReadonlySet<Part>>(() => new Set(["tasks", "reports", "faults", "promos"]));
+  const [waits, setWaits] = useState<ReadonlySet<Part>>(() => new Set((["tasks", "reports", "faults", "promos"] as const).filter((part) => !now[part])));
   const isIn = (part: Part) => setWaits((had) => (had.has(part) ? new Set([...had].filter((one) => one !== part)) : had));
   const read = () => {
-    void getReports().then((page) => setReports(page.reports), () => undefined).then(() => isIn("reports"));
-    void getFaults().then((page) => setFaults(page.faults), () => undefined).then(() => isIn("faults"));
-    void getPromos().then(setPromos, () => undefined).then(() => isIn("promos"));
+    void getReports().then(({ reports }) => came({ reports }), () => undefined).then(() => isIn("reports"));
+    void getFaults().then(({ faults }) => came({ faults }), () => undefined).then(() => isIn("faults"));
+    void getPromos().then((promos) => came({ promos }), () => undefined).then(() => isIn("promos"));
   };
   useEffect(read, []);
   useEffect(() => {
@@ -45,8 +54,8 @@ export function SiteTab() {
     <>
       {waits.size > 0 && <Skeleton />}
       <div style={{ display: waits.size ? "none" : "contents" }}>
-      <FirstThings home={home} loading={loading} focusNext={focusNext} onIn={() => isIn("tasks")} />
-      {!!reports?.length && <Reports reports={reports} onReports={setReports} />}
+      <FirstThings home={home} loading={loading} focusNext={focusNext} tasks={tasks} onTasks={(tasks) => (tasks && came({ tasks }), isIn("tasks"))} />
+      {!!reports?.length && <Reports reports={reports} onReports={(reports) => came({ reports })} />}
       {!!faults?.length && <Faults faults={faults} />}
       {!!home.applications?.length && (
         <Review
@@ -59,7 +68,7 @@ export function SiteTab() {
         />
       )}
       <GivePanel home={home} />
-      {!!promos?.goods.length && <Promos page={promos} onPage={setPromos} />}
+      {!!promos?.goods.length && <Promos page={promos} onPage={(promos) => came({ promos })} />}
       <OwnerPanel home={home} onChange={() => void load()} />
       {promos && !promos.goods.length && <p class="hint">{t("adsNone")}</p>}
       {reports && !reports.length && <p class="hint">{t("repNone")}</p>}

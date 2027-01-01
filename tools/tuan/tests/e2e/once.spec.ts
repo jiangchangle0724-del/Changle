@@ -183,6 +183,15 @@ test("站长's page comes whole: 开一家 isn't there first, with a reported sh
   go();
   await expect(page.locator(".panel:visible").first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "站长待办" })).toBeVisible();
+
+  // come back to, it's whole at once, whatever is still being read again
+  await page.unroute("**/tuan/api/owner/reports");
+  const again = await held(page, "**/tuan/api/owner/*");
+  await follow(page, "/tuan/my");
+  await expect(page.getByRole("heading", { level: 1 })).not.toHaveText("站长");
+  await follow(page, "/tuan/my/owner");
+  await expect(page.getByRole("heading", { name: "站长待办" })).toBeVisible();
+  again();
 });
 
 test("what lights up a change keeps still as the page opens: a pack's line, 今天's numbers", async ({ browser, request }) => {

@@ -73,9 +73,8 @@ function age(ms: number) {
   return t(minutes === 1 ? "tasksMinute" : "tasksMinutes", { n: minutes });
 }
 
-export function FirstThings({ home, loading, focusNext, onIn }: { home: MyHome; loading: boolean; focusNext: { current: boolean }; /** read, or it couldn't be */ onIn: () => void }) {
+export function FirstThings({ home, loading, focusNext, tasks, onTasks }: { home: MyHome; loading: boolean; focusNext: { current: boolean }; /** as they were read last */ tasks: OwnerTasks | null; /** read, or they couldn't be (null) */ onTasks: (tasks: OwnerTasks | null) => void }) {
   const panel = useRef<HTMLElement>(null);
-  const [tasks, setTasks] = useState<OwnerTasks | null>(null);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   useEffect(() => {
@@ -84,13 +83,12 @@ export function FirstThings({ home, loading, focusNext, onIn }: { home: MyHome; 
     let active = true;
     getOwnerTasks().then((data) => {
       if (!active) return;
-      setTasks(data);
       setFailed(false);
-      onIn();
+      onTasks(data);
     }, () => {
       if (!active) return;
       setFailed(true);
-      onIn();
+      onTasks(null);
     });
     return () => { active = false; };
   }, [home.now, loading, retry]);

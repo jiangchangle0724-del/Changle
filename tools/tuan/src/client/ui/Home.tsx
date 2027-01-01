@@ -583,14 +583,14 @@ function ForYou({ page, front, demo }: { page: HomePage; front: Front; demo: Rea
             />
           );
         })}
-        {mine === null ? ghosts() : tiles.length > 1 && <YoursTile key="yours" />}
+        {mine === null ? ghosts(3) : tiles.length > 1 && <YoursTile key="yours" />}
       </ul>
     </section>
   );
 }
-/** The places of tiles on their way. */
-const ghosts = () =>
-  [0, 1, 2].map((at) => (
+/** The places of so many tiles on their way. */
+const ghosts = (n: number) =>
+  Array.from({ length: n }, (_, at) => (
     <li key={at} class="good-cell good-ghost" aria-hidden="true">
       <span class="ghost ghost-pic" />
       <span class="ghost ghost-line" />
@@ -606,7 +606,8 @@ function ComingFirst() {
           {t("homeForYou")}
         </h2>
         <span class="hidden-words" role="status">{t("loading")}</span>
-        <ul class="goods goods-row goods-picks">{ghosts()}</ul>
+        {/* (as many as a computer's width shows) */}
+        <ul class="goods goods-row goods-picks">{ghosts(5)}</ul>
       </section>
       <div class="home-pick">
         <KindsComing />
