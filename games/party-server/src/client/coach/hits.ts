@@ -103,8 +103,6 @@ H["gm-turn"] = made(8, [
 
 // ================================ Dynamite
 
-const CHEST: Part = P(both(0.085, -0.10, 0.245), palms(-0.6, 0, -0.7), elbows(0.9, -0.6, -0.2));
-const FIRE: Part = P(hand(1, [0.45, 0.30, 0.16], [-0.1, 0.1, 1], [0.8, -0.5, -0.3]), hand(-1, [0.40, -0.34, 0.0], [-0.4, -0.2, 0.8], [0.5, -0.3, -1]), { cRoll: -0.10, cYaw: 0.10, hYaw: 0.18, hPitch: -0.08 });
 /** four steps on the spot, the chest opening to one arm and the other; then a long lunge each way, that arm sweeping up past the brow */
 
 /** both hands behind the head, rocking; two punches down; hands by the ears; open wide, and a kick */
@@ -174,11 +172,6 @@ H["lev-fly"] = made(8, and([R(0, "step", 0.32, 0.03, 0.34), L(2, "touch", 0.10, 
 
 /** bent low, fanning yourself; up with the arms, and brush your shoulders off */
 
-/** a slide each way; then the arms open, two fingers at your eyes, and at them */
-const LOWS: Part = P(both(0.24, -0.33, 0.16), palms(-0.7, -0.4, 0.3), elbows(0.7, -0.3, -0.8));
-const SWUNG: Part = P(hand(1, [0.43, 0.0, 0.20], [-0.4, -0.3, 0.8], [0.6, -0.9, -0.2]), hand(-1, [-0.04, -0.09, 0.33], [-0.2, -0.6, 0.6], [0.8, -0.6, 0]), { cRoll: -0.06, hYaw: 0.18, hRoll: -0.06 });
-const OPENED: Part = P(both(0.53, -0.06, 0.18), palms(0, 0.75, 0.6), elbows(0.4, -1, -0.2), { cPitch: -0.05, hPitch: -0.08 });
-const EYES: Part = P(hand(1, [0.085, 0.020, 0.275], [-0.15, 0, -1], [0.8, -0.8, 0], [-0.20, 0.95, -0.2]), HIP(-1), { hPitch: 0.04 });
 
 const SNAP: Part = P(hand(1, [0.42, 0.02, 0.21], [-0.4, -0.2, 0.9], [0.6, -0.9, -0.2]), hand(-1, [-0.05, -0.08, 0.33], [-0.2, -0.6, 0.6], [0.8, -0.6, 0]), { cRoll: -0.07, cYaw: 0.10, hYaw: 0.16, hRoll: -0.08 });
 /** the band's own step: out to the side, tap behind, both arms swinging over with a snap */

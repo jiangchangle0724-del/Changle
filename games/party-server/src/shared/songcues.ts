@@ -209,41 +209,6 @@ export const SONG_PARTS: Readonly<Record<string, Parts>> = {
   "hc-bounce": { cue: "punch home punch home", feet: TOUCH, hands: PUNCHES },
   "hc-hero": { cue: "down _ _ _ up _ _ _" },
   // ---------- 極楽浄土
-  "gj-sway": {
-    cue: "right tap left tap",
-    feet: TOUCH,
-    hands: [
-      [1, 2, "右手臂往右边平平展开，左手放胸前", "Spread the right arm out flat to the side, left hand at your chest"],
-      [3, 4, "换左手臂展开，右手放胸前", "Swap: the left arm out, right hand at your chest"],
-      AGAIN,
-    ],
-  },
-  "gj-step": {
-    cue: "open cross knee open hold cross knee open",
-    feet: [
-      [1, 2, "站稳", "Stand steady"],
-      [3, 3, "右膝抬高", "Right knee up"],
-      [4, 4, "放下来", "Down"],
-      [5, 6, "站稳", "Steady"],
-      [7, 7, "左膝抬高", "Left knee up"],
-      [8, 8, "放下来", "Down"],
-    ],
-    hands: [
-      [1, 1, "双臂往两边平平张开", "Arms out flat to the sides"],
-      [2, 2, "收到身前交叉", "Cross your hands in front"],
-      [3, 3, "举到头的两边", "Hands up by your head"],
-      [4, 5, "张开", "Arms wide"],
-      [6, 6, "交叉", "Cross"],
-      [7, 7, "举到头的两边", "Up by your head"],
-      [8, 8, "张开", "Wide"],
-    ],
-  },
-  "gj-butterfly": { cue: "right left" },
-  "gj-peek": { cue: "look hold _ _ look hold _ _" },
-  "gj-beckon": { cue: "come come" },
-  "gj-sing": { cue: "turn open knee open in _ knee open" },
-  "gj-voice": { cue: "listen _ _ _ push _ listen _" },
-  "gj-dance": { cue: "up knee up knee" },
   "gj-bloom": { cue: "in _ open _ right left up _" },
   // ---------- 新年
   "ny-gongxi": { cue: "fist fist right _ left _ down up" },

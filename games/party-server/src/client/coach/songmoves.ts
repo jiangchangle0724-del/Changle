@@ -4,7 +4,7 @@
 // of key frames on the beat, `p` the beat position in the move's 8-count (0 is count 1).
 //
 // Sides are the players': R is their right, the screen's right (+x); the coach is their mirror.
-import { AKIMBO, CLAP, P, TAU, both, clapAt, countAt as at, ease, elbows, feet, fingers, footOf, hand, palms, type MoveAnim } from "./kit";
+import { CLAP, P, TAU, both, clapAt, countAt as at, ease, elbows, feet, fingers, footOf, hand, palms, type MoveAnim } from "./kit";
 import { BASE, keys, over, type Part, type Pose, type V3 } from "./pose";
 import { onFeet } from "./songfeet";
 
@@ -437,10 +437,7 @@ S["zx-pose"] = {
 
 // ---------- 爱你: arms out like wings, kicking the shuttlecock, the sweet tap
 
-const WINGS: Part = P(both(0.42, -0.33, 0.1), palms(0, -1, 0.25), elbows(1, -0.2, -0.5));
 
-/** 踢毽子: a foot comes up on the inside, in front of the other knee, sole up */
-const kick = (s: 1 | -1): Part => (s > 0 ? { fR: { x: 0.01, z: 0.12, lift: 0.24, yaw: 1.15, pitch: 0.1 }, fL: { x: -0.1 }, px: -0.04 } : { fL: { x: -0.01, z: 0.12, lift: 0.24, yaw: -1.15, pitch: 0.1 }, fR: { x: 0.1 }, px: 0.04 });
 
 
 /** two hands make a heart: each half of it, the fingertips and the thumbs meeting */

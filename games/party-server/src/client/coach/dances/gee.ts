@@ -15,7 +15,6 @@ const CUTE = { bounce: 0.05, hip: 1.1, sink: 0.02 };
 const HIPHAND = (s: Side): Part => hand(s, [0.2, -0.375, 0.0], [-1, 0, -0.1], [1, 0, -0.35], [-0.2, -0.5, 0.84]);
 /** hands on the hips, the hips over there */
 const HIPS = (s: Side, k = 1): Part => P(AKIMBO, { px: 0.035 * s * k, roll: 0.1 * s * k, cRoll: -0.13 * s * k, hRoll: -0.1 * s * k });
-const TOUCH_SIDE: Fall[] = [0, 4].flatMap((b) => [R(b, "step", 0.2, 0, 0.25), L(b + 1, "touch", 0.0, 0.04), L(b + 2, "step", -0.2, 0, -0.25), R(b + 3, "touch", 0.0, 0.04)]);
 
 // ---------- the shop window
 

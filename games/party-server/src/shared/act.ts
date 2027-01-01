@@ -38,7 +38,7 @@ const CUTS: Record<string, Cut> = {
   "song-gee": { from: 80, beats: 44, teach: ["gee-sparkle", "gee-shiver"] },
   // 海草海草海草海草, 浪花里舞蹈
   "song-hai-cao-wu": { from: 0, beats: 64, teach: ["hc-seaweed", "hc-look"] },
-  "song-gokuraku-jodo": { from: 88, beats: 56, teach: ["gj-dance", "gj-bloom"] },
+  "song-gokuraku-jodo": { from: 88, beats: 56, teach: ["gj-dance", "gj-flower"] },
   "song-dynamite": { from: 80, beats: 48, teach: ["dyn-stars", "dyn-light"] },
   "song-gentleman": { from: 96, beats: 56, teach: ["gm-arrogant", "gm-snap"] },
   "song-levitating": { from: 32, beats: 48, teach: ["lev-moon", "lev-float"] },

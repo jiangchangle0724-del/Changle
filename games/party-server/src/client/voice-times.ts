@@ -141,11 +141,9 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "gee-crab": [1.011, 6.094],
    "gee-sparkle": [1.3, 6.557],
    "gee-surprise": [1.017, 5.823],
-   "gj-sway": [1.298, 6.132],
-   "gj-step": [1.269, 6.349],
-   "gj-butterfly": [0.973, 6.308],
-   "gj-peek": [0.69, 6.158],
-   "gj-dance": [1.285, 6.188],
+   "gj-butterfly": [0.947, 6.202],
+   "gj-peek": [1.209, 6.252],
+   "gj-dance": [0.657, 6.236],
    "gj-bloom": [0.71, 6.111],
    "side-step-touch": [1.484, 6.077],
    "skater": [1.029, 6.264],
@@ -209,7 +207,10 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "aini-row": [1.525, 6.56],
    "aini-push": [0.973, 6.308],
    "aini-arc": [1.336, 7.591],
-   "aini-shy": [1.31, 5.769]
+   "aini-shy": [1.31, 5.769],
+   "gj-skip": [1.305, 6.137],
+   "gj-sing": [0.628, 6.015],
+   "gj-flower": [1.288, 6.232]
   }
  },
  "zh-m": {
@@ -439,7 +440,7 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "uf-whip": [1.316, 6.56],
    "uf-halle": [1.209, 7.328],
    "dyn-stars": [1.545, 7.054],
-   "dyn-funk": [1.077, 7.746],
+   "dyn-funk": [1.077, 7.452],
    "dyn-light": [0.852, 7.519],
    "dyn-nana": [1.473, 7.063],
    "dyn-disco": [1.565, 7.479]
@@ -586,11 +587,9 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "gee-crab": [0.979, 6.634],
    "gee-sparkle": [0.884, 5.791],
    "gee-surprise": [0.653, 4.82],
-   "gj-sway": [0.79, 5.555],
-   "gj-step": [0.95, 6.337],
-   "gj-butterfly": [0.952, 5.675],
-   "gj-peek": [0.491, 6.002],
-   "gj-dance": [1.144, 5.901],
+   "gj-butterfly": [0.722, 6.266],
+   "gj-peek": [0.83, 6.305],
+   "gj-dance": [0.601, 6.308],
    "gj-bloom": [0.512, 5.729],
    "side-step-touch": [1.047, 4.925],
    "skater": [0.675, 6.191],
@@ -654,7 +653,10 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "aini-row": [0.815, 5.341],
    "aini-push": [0.712, 5.772],
    "aini-arc": [0.605, 7.025],
-   "aini-shy": [0.853, 5.095]
+   "aini-shy": [0.853, 5.095],
+   "gj-skip": [0.881, 6.0],
+   "gj-sing": [0.549, 6.082],
+   "gj-flower": [0.878, 5.718]
   }
  },
  "en-m": {

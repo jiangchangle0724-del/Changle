@@ -21,7 +21,7 @@ const OF: Record<string, Signature> = {
   "song-ketchup": { moves: ["ketchup-hands", "ketchup-head"], pose: ["ketchup-hands", 5] },
   "song-gee": { moves: ["gee-sparkle", "gee-crab"], pose: ["gee-sparkle", 2] },
   "song-hai-cao-wu": { moves: ["hc-seaweed", "hc-hero"], pose: ["hc-seaweed", 2] },
-  "song-gokuraku-jodo": { moves: ["gj-butterfly", "gj-bloom"], pose: ["gj-dance", 0] },
+  "song-gokuraku-jodo": { moves: ["gj-sing", "gj-flower"], pose: ["gj-land", 3] },
   "song-dynamite": { moves: ["dyn-stars", "dyn-nana"], pose: ["dyn-nana", 5] },
   "song-gentleman": { moves: ["gm-arrogant", "gm-snap"], pose: ["gm-arrogant", 0] },
   "song-levitating": { moves: ["lev-moon", "lev-need"], pose: ["lev-moon", 7] },

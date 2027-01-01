@@ -161,10 +161,10 @@ const GEE_CHORUS: Step[] = [["gee-sparkle", 8], ["gee-surprise", 8], ["gee-shive
 /** 海草舞's chorus, a line each 16 beats: 人海啊 茫茫啊, 随波逐流 浮浮沉沉, 人生啊 如梦啊, 亲爱的你 在哪里 */
 const HC_CHORUS: Step[] = [["hc-look", 16], ["hc-float", 16], ["hc-dream", 16], ["hc-where", 16]];
 
-/** 極楽浄土's verse: "月明かり昇る刻…", "祭囃子の合図…"; then "（ちょいと覗いて…）", "迷い込めば…", "（楽しいことが…）", "おいでませ" */
-const GJ_VERSE: Step[] = [["gj-step", 16], ["gj-butterfly", 16], ["gj-peek", 8], ["gj-sway", 8], ["gj-peek", 8], ["gj-beckon", 8]];
+/** 極楽浄土's verse, a move a line: "月明かり昇る刻…" to "おいでませ 極楽浄土" */
+const GJ_VERSE: Step[] = [["gj-moon", 8], ["gj-lantern", 8], ["gj-butterfly", 8], ["gj-flung", 8], ["gj-window", 8], ["gj-peek", 8], ["gj-fun", 8], ["gj-paradise", 8]];
 /** its chorus, a move a line: 歌えや歌え, アナタの声を, 踊れや踊れ, 今宵共に あゝ狂い咲き */
-const GJ_CHORUS: Step[] = [["gj-sing", 8], ["gj-voice", 8], ["gj-dance", 8], ["gj-bloom", 8]];
+const GJ_CHORUS: Step[] = [["gj-sing", 8], ["gj-voice", 8], ["gj-dance", 8], ["gj-flower", 8]];
 
 /** Dynamite: what goes before its chorus ("This is getting heavy…"), the chorus, and "dyna-na-na-na" */
 const DYN_BUILD: Step[] = [["dyn-heavy", 8], ["dyn-honey", 8], ["dyn-disco", 8], ["dyn-glow", 8]];
@@ -554,25 +554,50 @@ export const SONGS: readonly Song[] = [
     bpm: 131,
     firstBeatMs: 18556,
     beats: 428,
+    // (the dance: みうめ's own, from the same video, half a beat at a time; coach/dances/gokuraku.ts)
+    teach: ["gj-skip", "gj-sing", "gj-dance", "gj-flower", "gj-peek", "gj-butterfly"],
     dance: [
-      ["gj-sway", 32],
+      ["gj-wings", 8],
+      ["gj-wings", 8],
+      ["gj-skip", 8],
+      ["gj-hop", 8],
       ...GJ_VERSE,
       ...GJ_CHORUS,
-      ["gj-sway", 32],
-      ...GJ_VERSE,
+      ["gj-land", 8],
+      ["gj-wings", 8],
+      ["gj-skip", 8],
+      ["gj-hop", 8],
+      // the second verse opens with the three of them as one goddess
+      ["gj-goddess", 8],
+      ["gj-flung", 8],
+      ["gj-lantern", 8],
+      ["gj-butterfly", 8],
+      ["gj-window", 8],
+      ["gj-peek", 8],
+      ["gj-fun", 8],
+      ["gj-paradise", 8],
       ...GJ_CHORUS,
-      // the bridge: the dance break, then half a phrase
-      ["gj-sway", 32],
-      ["gj-dance", 32],
-      ["gj-sway", 4, 5],
+      // the bridge: the dance break, then the goddess again, then half a phrase
+      ["gj-land", 8],
+      ["gj-skip", 8],
+      ["gj-wings", 8],
+      ["gj-hop", 8],
+      ["gj-goddess", 8],
+      ["gj-skip", 8],
+      ["gj-goddess", 8],
+      ["gj-goddess", 8],
+      ["gj-skip", 4, 5],
       // "（ちょいと「いいこと」…）", "ゆきましょう 極楽浄土", the last chorus with its extra line, the end
       ["gj-peek", 8],
-      ["gj-sway", 8],
-      ["gj-peek", 8],
-      ["gj-beckon", 8],
+      ["gj-flung", 8],
+      ["gj-window", 8],
+      ["gj-paradise", 8],
       ...GJ_CHORUS,
-      ["gj-bloom", 8],
-      ["gj-sway", 32],
+      ["gj-flower", 8],
+      ["gj-land", 8],
+      ["gj-wings", 8],
+      ["gj-skip", 8],
+      ["gj-goddess", 8],
     ],
     difficulty: "easy",
   },

@@ -6,7 +6,7 @@
 // +1 is the screen's right, the players' own right.
 import { facing, march, stepTouch } from "./basics";
 import { Feet, L, R, standOn, type Fall, type Manner } from "./footwork";
-import { TAU, ease, type MoveAnim } from "./kit";
+import { ease, type MoveAnim } from "./kit";
 import type { Pose } from "./pose";
 
 interface Footed {
@@ -39,15 +39,8 @@ const QUARTER = -Math.PI / 2;
 const walkRound = (q: number) => QUARTER * ease((q + 0.1) / 6.4);
 /** "Turn it out": the same quarter in two beats */
 const turnOut = (q: number) => QUARTER * ease((q - 0.35) / 2.1);
-/** turned a little to the right for four counts, to the left for four */
-const flutter = (q: number) => 0.7 - 1.4 * ease((q - 3.5) / 0.55) + 1.4 * ease((q - 7.5) / 0.55);
-/** all the way round to the left on count 1 */
-const spin = (q: number) => (q < 1.15 ? -TAU * ease((q + 0.15) / 1.3) : 0);
-/** a skipping turn, all the way round in four */
-const skipRound = (q: number) => (q < 4 ? TAU * ease((q + 0.25) / 3.9) : 0);
 
 const NOD: Manner = { bounce: 0.032, hip: 0.8 };
-const LOW: Manner = { bounce: 0.03, hip: 0.4, sink: 0.02 };
 
 export const SONG_FEET: Readonly<Record<string, Footed>> = {
   // ---------- 科目三: on every beat one ankle tips out while the other foot has the weight
@@ -125,16 +118,6 @@ export const SONG_FEET: Readonly<Record<string, Footed>> = {
   // ---------- 海草舞
   "hc-bounce": { len: 4, falls: stepTouch, manner: { bounce: 0.036, hip: 0.9 } },
   // ---------- 極楽浄土
-  "gj-sway": { len: 4, falls: [R(0, "step", 0.25, 0, 0.2), L(1, "touch", 0.05, 0.02), L(2, "step", -0.25, 0, -0.2), R(3, "touch", -0.05, 0.02)], manner: { bounce: 0.02, hip: 0.9 } },
-  "gj-step": { len: 8, falls: [R(0, "step", 0.15), L(1, "lean", -0.15), R(2, "knee", 0.08, 0.14, 0.1, 0.32), R(3, "step", 0.15), L(6, "knee", -0.08, 0.14, -0.1, 0.32), L(7, "step", -0.15)], manner: { bounce: 0.02, hip: 0.4 } },
-  "gj-butterfly": { len: 8, face: flutter, falls: Array.from({ length: 8 }, (_, k) => round(k, k % 2 ? -1 : 1, k < 4 ? 0.7 : -0.7)), manner: { bounce: 0.022, hip: 0.8 } },
-  "gj-sing": {
-    len: 8,
-    face: spin,
-    falls: [round(0, 1, -0.9), round(0.5, -1, -Math.PI), round(1, 1, -TAU), L(1.5, "step", -0.14), R(2, "knee", 0.08, 0.14, 0.1, 0.32), R(3, "step", 0.15), L(6, "knee", -0.08, 0.14, -0.1, 0.32), L(7, "step", -0.15)],
-    manner: { bounce: 0.02, hip: 0.4, turn: 0 },
-  },
-  "gj-dance": { len: 4, falls: [L(0, "step", -0.14), R(1, "knee", 0.08, 0.14, 0.1, 0.32), R(2, "step", 0.14), L(3, "knee", -0.08, 0.14, -0.1, 0.32)], manner: { bounce: 0.022, up: true, hip: 0.4 } },
   // ---------- 新年
   "ny-gongxi": { len: 8, falls: [R(2, "step", 0.24, 0, 0.3), L(4, "step", -0.24, 0, -0.3), R(6, "step", 0.12), L(7, "step", -0.12)], manner: { bounce: 0.016, hip: 0.6 } },
   "ny-thumbs": { len: 4, falls: stepTouch, manner: { bounce: 0.026, hip: 0.8 } },

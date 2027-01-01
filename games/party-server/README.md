@@ -320,7 +320,8 @@ instead, `site/src/party/dj/`.)
   song long (12-31: until then a few moves went round and round, APT. at half its speed): the horse with a knee up on
   every beat, the lasso, "Eh~ Sexy Lady"'s hips, the boy's popping chest, the bus, the man in the lift, the wave and the
   lineup; APT.'s stacking fists, the monkey, the star glasses, the megaphone, the shimmy, the twist.
-  Gee (its dance version), 爱你 (its dance version), Uptown Funk (its video) and Dynamite (BTS's mirrored practice room)
+  Gee (its dance version), 爱你 (its dance version), Uptown Funk (its video), Dynamite (BTS's mirrored practice room) and
+  極楽浄土 (its own dance video, mirrored)
   followed the same evening, each the whole song long, 17 to 25 moves (`src/client/coach/dances/`, the words in
   `src/shared/dances/`, how to write one in `coach/routine.ts`).
   科目三 was watched again half a beat at a time on 12-30, in the video that started it: the ankles tip on
