@@ -146,6 +146,17 @@ page before, whose shop it is and the places (`Coming` in `Desk.tsx`). What come
 nothing already drawn fades in again, and a line that will stand over a title has its place kept (`ShopName` in `My.tsx`).
 A script that needs one of the stylesheet's durations asks `ms()` (`common.tsx`): built, 400ms is written .4s.
 
+**A page is drawn once, with what it shows** (一页画一次, T220, `tests/e2e/once.spec.ts`). What an answer brings goes in with
+it, in a layout effect or worked out as it's drawn; set in a plain effect, it comes a frame later, and the page was there
+first without it (a shop's page without its goods). What waits has the shape of what comes: home's first rows and 商家's
+are where they'll be (`ComingFirst`, `KindsComing`), a group buy's orders and its goods under the heading 商家后台 last read
+for them (`listAsKept` in `nav-my.ts`), and a bar that isn't known yet is left empty, not lent the site's own. Nothing is
+said that isn't known: 我的 says 还没有订单 only once the account has been asked. The words 正在打开 come after 0.4 seconds.
+A merchant's page asks for its script with what it reads, as a finger comes down on the link (`warm` in `my.tsx`). What
+lights up a change (`pack-line`, 今天's numbers) keeps still while nothing has (`useTurned`). Where a tile's picture is the
+medium copy, or a page's the large one, a smaller copy this phone has just shown stands under it till it's here
+(`SmallPicture`, T221).
+
 Then the pages. Checkout, an order, 我的 and the carts are grouped (`page-grouped`): white cards on a
 soft grey, as a phone's settings and payment sheets are, checkout's name in the middle of its bar.
 Nothing yet (no orders, an empty cart) is a small drawing, a bag with the sun over its water
