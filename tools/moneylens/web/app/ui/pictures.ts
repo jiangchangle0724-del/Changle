@@ -7,6 +7,7 @@ import type { Hints, Reading } from "../../../src/app/importing";
 import type { Day } from "../../../src/core/dates";
 import type { ParsedLine } from "../../../src/core/model";
 import type { PdfPage } from "../../../src/core/pdftext";
+import type { Receipt } from "../../../src/core/receipt";
 import type { Scan } from "../../../src/core/scans";
 import { dayTaken, keyOf, readShots, statementOf, type Bill, type Piece, type Shot, type Where } from "../../../src/core/shots";
 import { slicesOf, type Fall } from "../../../src/ocr/reader";
@@ -94,14 +95,37 @@ export function readPictures(files: readonly File[], hints: Hints, here: () => b
   return { done: readAll(files, hints, here, went, (started) => (ocr = started)), stop: () => ocr?.end() };
 }
 
-const refused = (why: "no-picture" | "no-picture-reader" | "no-payments" | "not-a-bill"): Whole[] => [{ reading: { is: "refused", why } }];
+const refused = (why: "no-picture" | "no-picture-reader" | "no-payments" | "not-a-bill" | "a-receipt"): Whole[] => [{ reading: { is: "refused", why } }];
 
-async function readAll(chosen: readonly File[], hints: Hints, here: () => boolean, went: (now: Went) => void, started: (ocr: Ocr) => void): Promise<Whole[] | null> {
+/**
+ * A shop's receipt, off one picture (Receipt.tsx): what a line entered by hand asks for, and the picture as it was read, to
+ * show where on it that stands. `why`: the picture could not be opened, or nothing could read it; "no-receipt": it is none.
+ */
+export type ReceiptRead = { receipt: Receipt; file: File } | { why: "no-picture" | "no-picture-reader" | "no-receipt" };
+export function readReceipt(file: File, usual: string, here: () => boolean, went: (now: Went) => void): { done: Promise<ReceiptRead | null>; stop: () => void } {
+  let ocr: Ocr | undefined;
+  const read = async (picture: File, again: boolean): Promise<ReceiptRead | null> => {
+    const seen = await shotsOn([picture], here, went, (started) => (ocr = started), () => 0);
+    if (!seen || typeof seen === "string") return seen ? { why: seen } : null;
+    const shot = seen.shots[0]!, answer = await readIn({ op: "receipt", shot, usual });
+    if (!here()) return null;
+    if (answer.is !== "receipt") return { why: "no-picture-reader" };
+    if (answer.receipt) return { receipt: { day: shot.day, ...answer.receipt }, file: seen.files[0]! };
+    if (again || shot.height >= 1) return { why: "no-receipt" };
+    // (a slip is higher than it is wide: this one lay on its side, with too little on it for the reader to tell)
+    const lying = await createImageBitmap(seen.files[0]!), up = await turned(lying, 90, file);
+    lying.close();
+    return here() ? read(up, true) : null;
+  };
+  return { done: read(file, false), stop: () => ocr?.end() };
+}
+
+/** What is written on the chosen pictures, and the pictures as they were read; or why one could not be; null once the screen no longer waits. `count`: how many things it has found so far, to say. */
+async function shotsOn(chosen: readonly File[], here: () => boolean, went: (now: Went) => void, started: (ocr: Ocr) => void, count: (shots: readonly Shot[]) => number): Promise<{ shots: Shot[]; files: File[] } | "no-picture" | "no-picture-reader" | null> {
   // (each as it is read: one that had to be turned first takes the chosen one's place)
   const today = todayHere(), shots: Shot[] = [], files = [...chosen];
   let ocr: Ocr | undefined, fetching: number | null = 0, now: Went = { n: 1, of: files.length, part: 0, fetching, picture: null, pieces: [], found: 0 };
   const say = (next: Partial<Went>): void => { if (here()) went((now = { ...now, ...next })); };
-  const count = (more: readonly Shot[]): number => { const read = readShots(more); return read.ok ? read.bills.reduce((n, bill) => n + bill.paid.length, 0) : 0; };
   try {
     for (const [i, file] of chosen.entries()) {
       const day = dayTaken({ name: file.name, lastModified: file.lastModified, bytes: new Uint8Array(await file.slice(0, 65_536).arrayBuffer()) }, today, dayAt);
@@ -111,7 +135,7 @@ async function readAll(chosen: readonly File[], hints: Hints, here: () => boolea
         try {
           picture = await createImageBitmap(files[i]!);
         } catch {
-          return here() ? refused("no-picture") : null;
+          return here() ? "no-picture" : null;
         }
         if (!here()) return null;
         const width = Math.min(widestOf(picture.width, picture.height), picture.width), scale = width / picture.width, slices = slicesOf(width, Math.round(picture.height * scale));
@@ -142,11 +166,18 @@ async function readAll(chosen: readonly File[], hints: Hints, here: () => boolea
       say({ part: 1, pieces, found: count(shots) });
     }
   } catch (error) {
-    return here() ? refused(error instanceof NoReading ? "no-picture-reader" : "no-picture") : null;
+    return here() ? (error instanceof NoReading ? "no-picture-reader" : "no-picture") : null;
   } finally {
     ocr?.end();
     now.picture?.close();
   }
+  return { shots, files };
+}
+
+async function readAll(chosen: readonly File[], hints: Hints, here: () => boolean, went: (now: Went) => void, started: (ocr: Ocr) => void): Promise<Whole[] | null> {
+  const seen = await shotsOn(chosen, here, went, started, (more) => { const read = readShots(more); return read.ok ? read.bills.reduce((n, bill) => n + bill.paid.length, 0) : 0; });
+  if (!seen || typeof seen === "string") return seen && refused(seen);
+  const { shots, files } = seen;
   // Whose each is: an app's list or payment has its own words and its own way with a day and a time; the others are a bank's.
   const one = shots.map((shot) => readShots([shot])), banks = shots.flatMap((_, i) => { const read = one[i]!; return !read.ok && read.why === "not-a-bill" ? [i] : []; });
   const found: Whole[] = [];
@@ -170,6 +201,11 @@ async function readAll(chosen: readonly File[], hints: Hints, here: () => boolea
       notesOf.set(statement.lines, { files: bills.map(({ file }) => file), where, bill: { app: bill.app, back: bill.back, returned: bill.returned } });
       return statement;
     }) } });
-  } else if (!found.length || others.length) found.push(...refused(read.why === "no-lines" ? "no-payments" : "not-a-bill"));
+  } else if (!found.length || others.length) {
+    // (a shop's receipt is not one of these, and has a place of its own)
+    const slip = read.why === "not-a-bill" && shots.length === 1 ? await readIn({ op: "receipt", shot: shots[0]!, usual: "CAD" }) : null;
+    if (!here()) return null;
+    found.push(...refused(read.why === "no-lines" ? "no-payments" : slip?.is === "receipt" && slip.receipt?.total !== undefined ? "a-receipt" : "not-a-bill"));
+  }
   return found;
 }

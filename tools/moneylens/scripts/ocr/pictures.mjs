@@ -1,7 +1,7 @@
 /**
  * Draws tests/pictures/: two payment apps' lists of bills as a phone's screenshots show them, laid out as those pages are
- * (no logo, no mark of theirs), with shops, people and amounts that are all made up (SEC-12). The browser check reads
- * them with the app's own networks (scripts/check-app.ts).
+ * (no logo, no mark of theirs), and a shop's receipt photographed on a table, with shops, people and amounts that are all
+ * made up (SEC-12). The browser check reads them with the app's own networks (scripts/check-app.ts).
  *
  *     node scripts/ocr/pictures.mjs        (needs Chrome and a Chinese font on the machine)
  */
@@ -33,4 +33,13 @@ for (const [name, list, height] of [["list-a.png", WECHAT, 700], ["list-b.jpg", 
   await on.setContent(page(list));
   await on.screenshot({ path: `tests/pictures/${name}`, ...(name.endsWith("jpg") ? { type: "jpeg", quality: 80 } : {}) });
 }
+/** A till's receipt, a little turned, in uneven light: a row is words, or words with what stands across from them; "#" before what is set large. */
+const SLIP = ["#EMBERLEAF MARKET", "1234 MAPLE STREET", "VANCOUVER BC V5K 0A1", "604-555-0142", "", ["11/26/2026", "16:42"], ["ORG APPLES 1.2KG", "5.26"], ["JASMINE RICE 8KG", "22.99"], ["TOFU FIRM 2@2.49", "4.98"], ["PAPER TOWEL 6PK", "10.49 G"], ["SUBTOTAL", "43.72"], ["GST 5%", "0.52"], ["PST 7%", "0.73"],
+  ["#TOTAL", "$44.97"], ["CASH", "60.00"], ["CHANGE", "15.03"], "", "THANK YOU FOR SHOPPING"];
+const slip = await browser.newPage({ viewport: { width: 720, height: 1100 }, deviceScaleFactor: 2 }), plain = (text) => text.replace("#", "").replace("&", "&amp;");
+await slip.setContent(`<!doctype html><meta charset="utf-8"><style>* { margin: 0; box-sizing: border-box } body { height: 1100px; overflow: hidden; display: grid; place-items: center; perspective: 1300px; background: radial-gradient(circle at 30% 20%, #8a6a4a, #4e3a27) }
+  main { width: 470px; padding: 36px 28px 48px; transform: rotateX(8deg) rotate(-4deg); background: linear-gradient(100deg, #fbfaf6, #f1efe8 45%, #e2dfd6 52%, #f6f4ee 60%, #e9e6de); box-shadow: 0 18px 40px #0008; color: #2b2b2f; font: 21px/1.5 "DejaVu Sans Mono", monospace; filter: blur(0.3px) }
+  p { display: flex; justify-content: space-between; min-height: 1.5em } p.c { justify-content: center } p.l { font-size: 29px; font-weight: 700 }</style>
+  <main>${SLIP.map((row) => (Array.isArray(row) ? `<p class="${row[0].startsWith("#") ? "l" : ""}"><span>${plain(row[0])}</span><span>${row[1]}</span></p>` : `<p class="c ${row.startsWith("#") ? "l" : ""}">${plain(row)}</p>`)).join("")}</main>`);
+await slip.screenshot({ path: "tests/pictures/slip.jpg", type: "jpeg", quality: 72 });
 await browser.close();

@@ -6,7 +6,7 @@ import { classify } from "../../../src/core/classify";
 import { addDays } from "../../../src/core/dates";
 import { parseAmount, toDecimalString } from "../../../src/core/amounts";
 import { RATED } from "../../../src/core/rates";
-import { enter, enteredBefore, guessedFor, takeOut, type Before, type PaidWith } from "../../../src/app/entry";
+import { cashThen, enter, enteredBefore, guessedFor, heldAlready, takeOut, type Before, type PaidWith } from "../../../src/app/entry";
 import { accounts, bookOf, txns } from "../../../src/app/ledger";
 import { moneyOf, toldOn } from "../../../src/app/onemoney";
 import { NOTE_MAX } from "../../../src/app/transactions";
@@ -16,9 +16,12 @@ import { getLang, t } from "../i18n";
 import { accountColour } from "./Accounts";
 import { CategoryPick } from "./CategoryPick";
 import { amountText, Note, todayHere, useLang } from "./common";
+import { Receipt } from "./Dashboard";
 import { SIGN } from "./glyphs";
+import { MARK } from "./marks";
 import { asWorded, heldName } from "./MerchantName";
 import { currencyName, ratesFor } from "./rates";
+import type { Read } from "./Receipt";
 import { parted } from "./sentence";
 import { useSheet } from "./sheet";
 import { Snack } from "./Snack";
@@ -66,7 +69,10 @@ function Sheet({ store, initial, back, keeping, saved }: { store: Store; initial
   const [posted, setPosted] = useState(today);
   const [note, setNote] = useState<string | null>(null);
   const [failed, setFailed] = useState<"amount" | "rest" | null>(null);
+  /** A receipt that was photographed; and what it says, once it is read. */
+  const [slip, setSlip] = useState<{ file: File; read: Read | null } | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const close = useSheet(dialog, back, () => field.current?.focus({ preventScroll: true }));
 
@@ -98,6 +104,26 @@ function Sheet({ store, initial, back, keeping, saved }: { store: Store; initial
     field.current?.focus({ preventScroll: true });
     field.current?.select();
   }
+  /** What a receipt says goes where the person would have written it. What it doesn't say stays as it was. */
+  function fill(read: Read): void {
+    setSlip((now) => now && { ...now, read });
+    if ("why" in read) return;
+    const { total, who, day, paid, last4, currency: said, dollars } = read.receipt, cards = start.held.filter(({ a }) => a.kind === "credit");
+    const own = start.held.find(({ a }) => (last4 !== undefined && a.last4 === last4) || (paid !== undefined && a.wallet === paid)) ?? (paid !== "card" ? undefined : cards.length === 1 ? cards[0] : start.held.find(({ a }) => "account" in by && a.id === by.account));
+    // (paid in another country's money with a card of ours: what that was on its day, once there are rates; the statement has the last word)
+    const other = own && said && said !== own.a.currency ? own.a.currency : null, on = day && day < today ? day : today, money = said ?? cashThen(store, on, main, dollars);
+    if (own) setBy({ account: own.a.id });
+    else { setCash(money); setBy({ cash: money }); }
+    if (total !== undefined) setAmount(other ? "" : toDecimalString(total, own?.a.currency ?? money));
+    if (other && total !== undefined) void ratesFor(store, on).then(() => { const told = toldOn(total, said!, other, on); if (told !== null) setAmount((now) => now || toDecimalString(told, other)); });
+    if (who) setWhat(who);
+    if (day) setPosted(day > today ? today : day);
+    setOut(true);
+    setPicked(null);
+    setFailed(null);
+  }
+  const found = slip?.read && !("why" in slip.read) ? slip.read.receipt : null;
+  const held = found?.total === undefined || (found.currency ?? currency) !== currency ? undefined : heldAlready(store, { amount: found.total, currency, day: posted || today });
   function keep(e: Event): void {
     e.preventDefault();
     if (!size) { setFailed("amount"); field.current?.focus(); return; }
@@ -124,12 +150,23 @@ function Sheet({ store, initial, back, keeping, saved }: { store: Store; initial
           <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
         </button>
       </div>
-      {start.before.length > 0 && <div class="enter-row" role="group" aria-label={t("enterBefore")}>
-        {start.before.map((b) => <button type="button" class="btn chip btn-small" key={b.description} onClick={() => again(b)}>
-          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d={SIGN.recurring} /></svg>
-          <span>{asWorded(b.description)}</span><strong>{amountText(Math.abs(b.amount), b.currency)}</strong>
-        </button>)}
-      </div>}
+      <input ref={camera} id="entry-receipt" type="file" accept="image/*" hidden onChange={(e) => {
+        const file = e.currentTarget.files?.[0];
+        e.currentTarget.value = "";
+        if (file) setSlip({ file, read: null });
+      }} />
+      {slip && !slip.read ? <Receipt file={slip.file} usual={main} read={null} currency={currency} done={fill} stop={() => setSlip(null)} /> : <>
+      <div class="enter-row">
+        <button type="button" class="btn chip btn-small" onPointerDown={() => void Receipt.preload().catch(() => {})} onClick={() => camera.current?.click()}>
+          <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d={MARK.camera} /></svg><span>{t("receiptWay")}</span>
+        </button>
+        {start.before.length > 0 && <div class="enter-again" role="group" aria-label={t("enterBefore")}>
+          {start.before.map((b) => <button type="button" class="btn chip btn-small" key={b.description} onClick={() => again(b)}>
+            <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d={SIGN.recurring} /></svg>
+            <span>{asWorded(b.description)}</span><strong>{amountText(Math.abs(b.amount), b.currency)}</strong>
+          </button>)}
+        </div>}
+      </div>
       <section class={`enter-amount${out ? "" : " is-in"}`}>
         <div class="enter-way" role="group" aria-label={t("ledgerDirection")}>
           <button type="button" id="entry-out" aria-pressed={out} onClick={() => setOut(true)}>{t("enterOut")}</button>
@@ -148,6 +185,7 @@ function Sheet({ store, initial, back, keeping, saved }: { store: Store; initial
         {told !== null && <p class="hint">{t("fxAbout", { amount: amountText(told, main) })}</p>}
         {failed === "amount" && <p class="enter-wrong" id="entry-wrong" role="alert">{t("enterNoAmount")}</p>}
       </section>
+      {slip && <Receipt file={slip.file} usual={main} read={slip.read} held={held} currency={currency} filled={size > 0} done={fill} stop={() => setSlip(null)} />}
       <fieldset class="enter-by">
         <legend class="field-label">{t(out ? "enterPaid" : "enterInto")}</legend>
         <div class="enter-row">
@@ -177,6 +215,7 @@ function Sheet({ store, initial, back, keeping, saved }: { store: Store; initial
         : <div class="field"><label class="field-label" for="entry-note">{t("ledgerNote")}</label><input id="entry-note" value={note} maxLength={NOTE_MAX} onInput={(e) => setNote(e.currentTarget.value)} /></div>}
       {failed === "rest" && <Note tone="error">{t("ledgerEntryInvalid")}</Note>}
       <div class="enter-save"><button type="submit" class="btn btn-primary btn-lg btn-block">{t("ledgerEnterSave")}</button></div>
+      </>}
     </form>
   </dialog>;
 }
