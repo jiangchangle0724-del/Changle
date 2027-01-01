@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readList } from "../src/engine/paste";
 import { dayAfter, vancouverClock, vancouverDay, vancouverTime } from "../src/engine/time";
 import { termsOf } from "../src/engine/terms";
 
@@ -155,6 +156,24 @@ describe("until when, where and for how much, written every which way", () => {
       };
       const said = { closes, places: [...places].sort(), costs: [...costs].sort() };
       if (JSON.stringify(read) !== JSON.stringify(said)) wrong.push(`${vancouverClock(now)}\n${text}\n→ ${JSON.stringify(read)}\n  ${JSON.stringify(said)}`);
+    }
+    expect(wrong.slice(0, 3)).toEqual([]);
+  });
+
+  it("with goods above it or below, in one list: no good of its own, and nothing that's said of theirs", () => {
+    const roll = dice(218);
+    const wrong: string[] = [];
+    const [zhWays, enWays] = [["N $#", "N $#/份", "N #", "N #一份", "N：#元", "N——#", "N #刀"], ["N $#", "N - $#/bag", "N #", "N - #", "N: $#", "N $# each"]];
+    for (let n = 0; n < 2000; n++) {
+      const notice = madeUp(roll).text.split("\n").filter((line) => !/手工水饺|红烧肉|Pork dumplings|Banana bread/.test(line));
+      const zh = /[\u3400-\u9fff]/.test(notice.join(""));
+      const goods = (zh ? [["桂花糕", 8.5], ["卤牛腱", 15], ["红烧狮子头", 18]] : [["Egg tarts", 14], ["Kimchi", 9], ["Dumplings", 7.5]]).slice(0, roll.pick([2, 3]));
+      const [way, mark] = [roll.pick(zh ? zhWays : enWays), roll.pick(["", "", "1. ", "· "])];
+      const own = goods.map(([name, price], at) => (mark === "1. " ? `${at + 1}. ` : mark) + way.replace("N", String(name)).replace("#", String(price)));
+      const text = (roll.chance(0.25) ? [...notice, ...own] : [...own, ...(roll.chance(0.3) ? [""] : []), ...notice]).join("\n");
+      const read = readList(text).goods;
+      const said = read.flatMap((good) => (good.detail ?? "").split("\n")).filter((line) => /截|取货|自提|接龙|下单|运费|免运|order|pick|deliver|deadline|cutoff|📍/i.test(line));
+      if (read.map(({ name, price }) => `${name} ${(price ?? 0) / 100}`).join("|") !== goods.map((one) => one.join(" ")).join("|") || said.length) wrong.push(`${text}\n→ ${read.map(({ name, price, detail }) => `${name} ${price} ${detail ?? ""}`).join("|")}`);
     }
     expect(wrong.slice(0, 3)).toEqual([]);
   });

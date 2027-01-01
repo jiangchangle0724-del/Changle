@@ -32,6 +32,27 @@ describe("a list in a group chat", () => {
     expect(read.left).toEqual(["【阿婆私房菜】本周六自提🥟", "🚗满$60免费送货 列治文/温哥华", "💰e-transfer: pay@example.com", "⏰周五晚8点截单"]);
   });
 
+  it("until when and where to pick up, right under a good: nothing that's said of it, and no good of its own", () => {
+    const zh = readList(`1. 酱牛肉 $15/份
+2. 牛轧糖礼盒 $28
+⏰1月2日（周六）晚9点停止接单
+📍列治文 Lansdowne 停车场
+周日下午2-5点取货
+两人份 $6 一份
+可送列治文和本拿比，每单$6
+截團：2号周五 23:59`);
+    expect(zh.goods.map(said)).toEqual(["酱牛肉 | $15 /portion", "牛轧糖礼盒 | $28"]);
+    const en = readList(`Pork dumplings 22
+Banana bread 7.5
+Keeps 3 months frozen
+Taking orders until this Friday 10 a.m.
+Get your orders in by 1/7 9pm; $4.99 flat rate delivery`);
+    expect(en.goods.map(said)).toEqual(["Pork dumplings | $22", "Banana bread | $7.5 «Keeps 3 months frozen»"]);
+    // what sounds like them and is the good's own
+    expect(goods("生煎包 $12\n当天现做现取\n手抓饼 $8")).toEqual(["生煎包 | $12 «当天现做现取»", "手抓饼 | $8"]);
+    expect(goods("Hand-pulled noodles $14\nMade to order by hand\nDumplings $12")).toEqual(["Hand-pulled noodles | $14 «Made to order by hand»", "Dumplings | $12"]);
+  });
+
   it("WeChat's own 接龙: the orders after it aren't goods, whatever they come to", () => {
     const read = readList(`#接龙
 本周六海鲜团

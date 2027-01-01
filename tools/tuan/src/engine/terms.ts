@@ -409,6 +409,15 @@ function placeIn(line: string): { time: string; day: string; place: string } {
 /** Some place we know, short enough to be one's name. */
 const isPlace = (place: string): boolean => placesIn(place).length === 1 && Array.from(place).reduce((n, one) => n + (CJK.test(one) ? 2 : 1), 0) <= 40;
 
+/** Whether it says when the list closes. */
+const saidCloses = (line: string): boolean => (CLOSES.test(line) || WINDOW.test(line)) && whensIn(line, true).length > 0;
+export const saysCloses = (raw: string): boolean => saidCloses(plain(raw.slice(0, 400)));
+/** …or when or where it's picked up: nothing that's said of the good above it (paste.ts). */
+export function saysTerms(raw: string): boolean {
+  const line = plain(raw.slice(0, 400));
+  return line.startsWith("⌖") || saidCloses(line) || (PICKS.test(line) && (whensIn(line).length > 0 || placesIn(line).length > 0));
+}
+
 export function termsOf(text: string, now: number): Terms {
   const today = vancouverDay(now);
   const said = text.slice(0, 20_000).split(/\r?\n/).map(plain).flatMap((line) => line.match(LONG) ?? []).flatMap((line) => line.split(SENTENCES)).filter((line) => line.trim()).flatMap(clauses);

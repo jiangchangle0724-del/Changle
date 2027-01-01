@@ -3,10 +3,11 @@
 // much there is, its options, its section. Only rules, on the merchant's own phone, and nothing is sent anywhere: every
 // one of them is looked over before it goes into the shop (src/client/ui/PasteSheet.tsx), and a line that can't be made
 // out is shown as left out, not guessed at.
-import { numberOf } from "./numbers";
-import { ITEMS_MAX, MONEY_MAX, STOCK_MAX, VARIANT_MAX, WEIGHED_STEPS } from "./offer";
 import { MILLI, QTY_MAX } from "./money";
 import type { Multi } from "./multi";
+import { numberOf } from "./numbers";
+import { ITEMS_MAX, MONEY_MAX, STOCK_MAX, VARIANT_MAX, WEIGHED_STEPS } from "./offer";
+import { saysCloses, saysTerms } from "./terms";
 import { weighed, type ShopKind, type Unit } from "./types";
 
 /** The most of a paste that's read. */
@@ -360,7 +361,7 @@ const hasSign = (text: string): boolean => !NOT_GOODS.test(text) && !/^[^\d]*\+ 
 // ---------- one line ----------
 
 /** What isn't goods, though it may have a price in it: bringing it, paying, how to take part. */
-const NOT_GOODS = /^\W*(?:get |save |take |extra )*\$?\d+ ?%? ?off\b|% ?off (?:over|orders?|on|when|if)|满 ?\$?\d+ ?(?:刀|元|块|加币|\$)? ?[,，]?(?:立?减|送|免|打|享|包)|运费|運費|邮费|郵費|包邮|免运|免運|免邮|起送|起订|送货|送貨|配送|外送|定金|订金|訂金|押金|小费|含税|加税|税率|转账|付款|付费|支付|收款|e-? ?transfer|paypal|venmo|deliver|shipping|deposit|minimum|min\.? ?order|\bspend\b|\btips?\b|\bgst\b|\bpst\b|\btax\b|自提|自取|取货|取貨|取餐|提货|交接|截单|截單|截止|截团|报名|下单|订购|预订|预定时间|地址|地点|地點|时间|時間|电话|電話|微信|加我|私信|群里|pick ?-?up|address|contact|phone|wechat|order by|deadline|接[龙龍](?![价價])|\d ?[点點](?:半|前|后|後|截|之前)|\bdms?\b|message me|text me|inbox me/i;
+const NOT_GOODS = /^\W*(?:get |save |take |extra )*\$?\d+ ?%? ?off\b|% ?off (?:over|orders?|on|when|if)|满 ?\$?\d+ ?(?:刀|元|块|加币|\$)? ?[,，]?(?:立?减|送|免|打|享|包)|可送|每[单單]|运费|運費|邮费|郵費|包邮|免运|免運|免邮|起送|起订|送货|送貨|配送|外送|定金|订金|訂金|押金|小费|含税|加税|税率|转账|付款|付费|支付|收款|e-? ?transfer|paypal|venmo|deliver|shipping|deposit|minimum|min\.? ?order|\bspend\b|\btips?\b|\bgst\b|\bpst\b|\btax\b|自提|自取|取货|取貨|取餐|提货|交接|截单|截單|截止|截[团團]|报名|下单|订购|预订|预定时间|地址|地点|地點|时间|時間|电话|電話|微信|加我|私信|群里|pick ?-?up|address|contact|phone|wechat|(?<!\bto )\border(?:s|ing)? (?:by|until|till|before|close|due|accepted)|\blast day\b|\bcut ?-?off\b|deadline|接[龙龍](?![价價])|\d ?[点點](?:半|前|后|後|截|之前)|\bdms?\b|message me|text me|inbox me/i;
 const NOT_NAMES = /^(?:满|滿|加|另加|每单|全场|合计|小计|总共|一共|共|total|subtotal|free over|over|orders? over|消费|立减|减|省|save)$/i;
 const NOT_AFTER = /^\s*(?:起送|免|减|以上|以下|包邮|送|off\b|or more)/i;
 /** A line that's a number to call, a link or an address to write to. */
@@ -1174,7 +1175,7 @@ function byColumns(text: string, columns: readonly string[]): Entry[] {
   const m = columns.length ? new RegExp(String.raw`(?:[\s/|,:.…_\-–—]+\$? ?(?:${NUM}) ?(?:刀|加币|元|\$)?){${columns.length}}\s*$`).exec(text) : null;
   const name = m ? text.slice(0, m.index) : "";
   // ("电话 604-555-0123" has three numbers in it, and no prices)
-  if (!m || !/\p{L}/u.test(name) || NOT_GOODS.test(name) || /\d{3}[)\-. ]{1,2}\d{3}[-. ]?\d{4}/.test(text)) return [];
+  if (!m || !/\p{L}/u.test(name) || NOT_GOODS.test(name) || /\d{3}[)\-. ]{1,2}\d{3}[-. ]?\d{4}/.test(text) || saysCloses(text)) return [];
   const cents = [...m[0].matchAll(new RegExp(NUM, "g"))].map(([n]) => Math.round(Number(n.replace(/,/g, "")) * 100));
   if (cents.length !== columns.length || cents.some((one) => one <= 0 || one > MONEY_MAX)) return [];
   const [good] = entriesOf(`${name} $1`, [{ cents: 100, from: name.length + 1, to: name.length + 3 }]);
@@ -1205,7 +1206,7 @@ function byPairs(text: string, loose: boolean): Entry[] {
 }
 
 /** The one number of a line, with a name before it and words behind. */
-const MIDDLE = new RegExp(String.raw`^([^\d$¥]*[\p{L})] ?)(\d{1,3}(?:\.\d{1,2})?)(?![\d.]| ?(?:${WORD}|[寸吋点點號号月日天人位层%折年岁后前分小周度次家种款样场站楼]|(?:min|hours?|hrs?|days?|am|pm|people|ppl|inch|cm|mm)(?![a-z])))[ ,]+[^\d]{2,}$`, "iu");
+const MIDDLE = new RegExp(String.raw`^([^\d$¥]*[\p{L})] ?)(\d{1,3}(?:\.\d{1,2})?)(?![\d.]| ?(?:${WORD}|[寸吋点點號号月日天人位层%折年岁后前分小周度次家种款样场站楼]|(?:min(?:ute)?s?|hours?|hrs?|days?|weeks?|months?|years?|[ap]\.?m|people|persons?|ppl|per|guests?|stars?|degrees?|inch|cm|mm)(?![a-z])))[ ,]+[^\d]{2,}$`, "iu");
 /** …which these words are not: "Only 20 spots left", "还剩 5 …". */
 const NO_NAME = new RegExp(`^(?:${WAS}|${NOW}|just|about|up to|at least|over|还有|还剩|剩下?|只有?|共|一共|约|前|第|满|每)$`, "i");
 /** "一只 $38" under "半只 $20": "1 只", what this one is called among the sizes. */
@@ -1304,7 +1305,7 @@ function pass(lines: readonly string[], loose: boolean): Pasted {
     // ("跨年菜单 12.31": the day it's for)
     const prices = all.length === 1 && MENU_LAST.test(trimmed(text.slice(0, all[0].from))) && /^(?:1[0-2]|0?[1-9])\.(?:[12]\d|3[01]|0?[1-9])$/.test(text.slice(all[0].from, all[0].to).trim()) ? [] : all;
     const name = prices.length ? trimmed(text.slice(0, prices[0].from)) : "";
-    const not = prices.length > 0 && ((!several && !/^[\d二两三四五六七八九十]/.test(text) && !text.replace(SO_MANY, "").trim()) || NOT_GOODS.test(name) || NOT_NAMES.test(name) || MORE.test(name) || /\+\s*$/.test(text.slice(0, prices[0].from)) || (!name && NOT_GOODS.test(text)) || NOT_AFTER.test(text.slice(prices[0].to)));
+    const not = prices.length > 0 && ((!several && !/^[\d二两三四五六七八九十]/.test(text) && !text.replace(SO_MANY, "").trim()) || NOT_GOODS.test(name) || NOT_NAMES.test(name) || MORE.test(name) || saysCloses(name) || /\+\s*$/.test(text.slice(0, prices[0].from)) || (!name && NOT_GOODS.test(text)) || NOT_AFTER.test(text.slice(prices[0].to)));
     const read = prices.length && !not ? led(entriesOf(text, prices)) : { entries: [], part: "" };
     const last = read.entries.at(-1);
     if (last && several) last.detail = cut([last.detail, ...several.notes].filter(Boolean).join(CJK.test(last.name) ? "，" : ", "), DETAIL_MAX);
@@ -1567,7 +1568,7 @@ function pass(lines: readonly string[], loose: boolean): Pasted {
       if (row.no !== null) numbered = true;
       continue;
     }
-    if (row.not || NOT_GOODS.test(row.text) || REACH.test(row.text) || NO_PRICE.test(row.text)) {
+    if (row.not || NOT_GOODS.test(row.text) || REACH.test(row.text) || NO_PRICE.test(row.text) || saysTerms(row.raw)) {
       drop();
       left.push(row.raw);
       over();
