@@ -1150,7 +1150,7 @@ function ItemSheet({ slug, tax, kind, ai, cover, daily, plan, item, from, previo
           <Field label={t("editPack")}>
             <input type="text" name="item-pack" placeholder={t("packExample")} value={typed.pack} onInput={event => {
               const pack = [...event.currentTarget.value].slice(0, 20).join("");
-              event.currentTarget.value = pack;
+              if (pack !== event.currentTarget.value) event.currentTarget.value = pack;
               set({ pack });
             }} />
           </Field>

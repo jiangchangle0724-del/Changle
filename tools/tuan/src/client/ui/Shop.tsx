@@ -51,6 +51,7 @@ import { Announce, brandStyle, Ghosts, IconClock, IconNext, IconPhoto, IconSearc
 import { BadgeStack, HealthMark } from "./Badges";
 import { DemoBanner, InviteFrom, useInvite } from "./ShopParts";
 import type { Worn } from "./Mirror";
+import { SearchInput } from "./Search";
 
 /** The cover shown by the shop and warmed on the way in. */
 export function shopWindow({ shop: { look }, store, offers }: ShopPage) {
@@ -437,7 +438,7 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
             {(store.next || tilesOf(store.goods).length >= SEARCH_FROM) && (
               <label class="search">
                 <IconSearch />
-                <input type="search" name="find" enterKeyHint="search" autoComplete="off" aria-label={t("shopFind")} placeholder={t("shopFind")} value={find} onInput={(event) => setFind(event.currentTarget.value)} />
+                <SearchInput name="find" enterKeyHint="search" autoComplete="off" aria-label={t("shopFind")} placeholder={t("shopFind")} value={find} onType={setFind} />
               </label>
             )}
             {/* (a day or a way remembered from home still holds here: said, with the way to clear it) */}

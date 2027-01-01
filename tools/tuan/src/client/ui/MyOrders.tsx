@@ -34,6 +34,7 @@ import { PrepRow } from "./PrepDoor";
 import { ToBring } from "./ToBring";
 import { useOwed } from "./OwedDoor";
 import type { OwedList } from "./OwedSheet";
+import { SearchInput } from "./Search";
 
 export function MyOrders() {
   return (
@@ -356,7 +357,7 @@ function GoodsOrders({ desk }: { desk: DeskAt }) {
         <label class="search wb-find">
           <IconSearch />
           <span class="hidden-words">{t("wbFind")}</span>
-          <input type="search" value={typed} placeholder={t("wbFind")} autocomplete="off" enterkeyhint="search" onInput={(event) => setTyped(event.currentTarget.value)} />
+          <SearchInput value={typed} placeholder={t("wbFind")} autocomplete="off" enterkeyhint="search" onType={setTyped} />
           {typed && (
             <button type="button" class="wb-find-clear" aria-label={t("wbFindClear")} onClick={() => setTyped("")}>
               <IconClose size={18} />

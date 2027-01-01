@@ -12,6 +12,7 @@ import { ApiFail, getWords, saveWord } from "../api";
 import { t, type Key } from "../i18n";
 import { IconNext, IconSearch, Sheet, Skeleton, Toast, useLang, useTitle } from "./common";
 import { BackLink, onReturn, TroublePanel, useMerchant } from "./My";
+import { SearchInput } from "./Search";
 
 /** The list's parts, and which of the shop's texts are in each. */
 const PARTS: readonly (readonly [Key, readonly WordKind[]])[] = [
@@ -81,7 +82,7 @@ export function Words({ slug }: { slug: string }) {
           {page.words.length >= FIND_FROM && (
             <label class="search">
               <IconSearch />
-              <input type="search" name="find" autocomplete="off" enterkeyhint="search" aria-label={t("wordsFind")} placeholder={t("wordsFind")} value={typed} onInput={(event) => setTyped(event.currentTarget.value)} />
+              <SearchInput name="find" autocomplete="off" enterkeyhint="search" aria-label={t("wordsFind")} placeholder={t("wordsFind")} value={typed} onType={setTyped} />
             </label>
           )}
           {PARTS.map(([title, kinds]) => {

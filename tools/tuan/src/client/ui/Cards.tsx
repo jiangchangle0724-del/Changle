@@ -14,6 +14,7 @@ import { clockText, getLang, said, slotDayWords, t } from "../i18n";
 import { replaceAddress } from "../nav";
 import { seen, whenNear } from "../pictures";
 import { brandStyle, IconSearch, initial, KindIcon, kindWord } from "./common";
+import { SearchInput } from "./Search";
 
 export const DAY = 24 * 60 * 60 * 1000;
 /** Between a name and its tag: a space goes when the line breaks there, where a margin would push the tag in. */
@@ -57,22 +58,21 @@ export function Finder({ label, value, onType, onFocus, onComposing, onDone, chi
     <div class="finder">
       <label class="search">
         <IconSearch />
-        <input
-          type="search"
+        <SearchInput
           name="q"
           enterKeyHint="search"
           autocomplete="off"
           aria-label={label}
           placeholder={label}
           value={value}
-          onInput={(event) => onType(event.currentTarget.value)}
+          onType={onType}
           onFocus={() => onFocus?.(true)}
           onBlur={() => onFocus?.(false)}
           onCompositionStart={() => onComposing?.(true)}
-          onCompositionEnd={() => onComposing?.(false)}
+          onComposed={() => onComposing?.(false)}
           // (the keyboard's search key puts the keyboard away: what's found is already there)
           onKeyDown={(event) => {
-            if (event.key !== "Enter") return;
+            if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
             onDone?.();
             event.currentTarget.blur();
           }}

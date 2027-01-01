@@ -86,7 +86,7 @@ export function CostSheet({ offerId, onClose, onSaved }: { offerId: string; onCl
   }
   /** Enter goes to the next one, as the phone's own key says. */
   const next = (event: KeyboardEvent) => {
-    if (event.key !== "Enter" || event.isComposing) return;
+    if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
     event.preventDefault();
     const fields = [...(list.current?.querySelectorAll("input") ?? [])];
     const to = fields[fields.indexOf(event.currentTarget as HTMLInputElement) + 1];
