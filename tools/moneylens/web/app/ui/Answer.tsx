@@ -24,6 +24,7 @@ import { dayText, Dial, goalShare, useSpendBars } from "./meters";
 import { BudgetMeter, budgetWords, goalWords } from "./rings";
 import { coverText, Light, Story } from "./MonthCard";
 import { amounts, parted } from "./sentence";
+import { TAX_COLOUR, TAX_NAME, taxSum } from "./tax-words";
 
 type Lines = { ids: readonly string[]; parts?: Map<string, number> };
 type Ways = { see: (lines: Lines) => void; to: (place: WayTo, at?: CalendarAt) => void; spent: (pick: LedgerPick) => void };
@@ -309,6 +310,17 @@ function Stands({ told, cover, p, words, ways, accounts }: { told: Told; cover?:
         story={t("askWaits", { n: lines.length, day: dayText(lines[0]!.posted, today) })}>
         <LineList lines={lines.slice(0, 6)} currency={currency} today={today} own={own} />
       </Card>)}</>;
+    }
+    case "tax": {
+      const all = told.time?.groups.filter((g) => g.n + g.offered > 0) ?? [], groups = told.only ? all.filter((g) => g.kind === told.only) : all, kind = told.only && t(TAX_NAME[told.only]);
+      return <Card said={t("askTaxBy", { year: told.year })} figure={dayText(told.by, today)} word go={() => ways.to({ tax: told.year })} more={t("askTaxGo")}
+        story={together(t("askTaxPay"), groups.length ? t("askTaxFound") : kind ? t("askTaxNoKind", { year: told.year, kind }) : t("askTaxNone", { year: told.year }))}>
+        {groups.length > 0 && <ul class="ask-rows">{groups.slice(0, 7).map((g) => <li class="ask-row" key={g.kind}>
+          <Swatch category={TAX_COLOUR[g.kind]} />
+          <span class="ask-row-words"><strong>{t(TAX_NAME[g.kind])}</strong><small>{[g.n > 0 && t("taxCounted", { n: g.n }), g.offered > 0 && t("taxOffered", { n: g.offered })].filter(Boolean).join(" · ")}</small></span>
+          <strong>{taxSum(g)}</strong>
+        </li>)}</ul>}
+      </Card>;
     }
     case "blind": return <Card said={told.part ? t("reportPart") + (getLang() === "zh" ? "。" : ".") : t("monthBlind")} />;
     case "left": {

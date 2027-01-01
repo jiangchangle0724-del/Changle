@@ -26,7 +26,8 @@ import { Moved } from "./Moved";
 import { Info } from "./Info";
 import { parted } from "./sentence";
 import { heldName } from "./MerchantName";
-import { TAX_NAME, TaxPanel } from "./TaxTime";
+import { TAX_NAME } from "./tax-words";
+import { TaxPanel } from "./TaxTime";
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i);
 const monthName = (i: number): string => spaced(new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2000, i, 1))));

@@ -12,16 +12,11 @@ import { asWorded, heldName, MerchantName, merchantText } from "./MerchantName";
 import { dayText } from "./meters";
 import { coverText } from "./MonthCard";
 import { parted } from "./sentence";
+import { TAX_COLOUR, TAX_NAME, taxSum } from "./tax-words";
 
-/** What each kind is called, what it is asked about, and the category whose colour it has. */
-export const TAX_NAME: Readonly<Record<TaxKind, Key>> = {
-  rent: "taxRent", medical: "taxMedical", childcare: "taxChildcare", tuition: "taxTuition", donations: "taxDonations", rrsp: "taxRrsp", fhsa: "taxFhsa", moving: "taxMoving", dues: "taxDues", interest: "taxInterest", paid: "taxPaid",
-};
+/** What each kind is asked about. */
 const WHY: Readonly<Record<TaxKind, Key>> = {
   rent: "taxRentWhy", medical: "taxMedicalWhy", childcare: "taxChildcareWhy", tuition: "taxTuitionWhy", donations: "taxDonationsWhy", rrsp: "taxRrspWhy", fhsa: "taxFhsaWhy", moving: "taxMovingWhy", dues: "taxDuesWhy", interest: "taxInterestWhy", paid: "taxPaidWhy",
-};
-const COLOUR: Readonly<Record<TaxKind, string>> = {
-  rent: "housing", medical: "health", childcare: "family", tuition: "education", donations: "gifts", rrsp: "investing", fhsa: "investing", moving: "transport", dues: "fees", interest: "interest", paid: "taxes",
 };
 /** These are written on the return whether they help or not. */
 const TOLD: ReadonlySet<TaxKind> = new Set(["interest", "paid"]);
@@ -32,8 +27,6 @@ const SLIP: Readonly<Record<Slip["slip"], readonly [string | Key, Key]>> = {
 const dollars = (cents: number): string => `$${(cents / 100).toLocaleString("en-CA")}`;
 /** So many lines are shown at once. */
 const FEW = 12;
-
-const sumText = (group: TaxGroup): string => group.sums.filter((s) => s.amount !== 0).map((s) => amountText(s.amount, s.currency)).join(" + ") || "–";
 
 function Kind({ store, year, group, open, toggle, changed }: { store: Store; year: string; group: TaxGroup; open: boolean; toggle: () => void; changed: () => void }) {
   const id = useId(), { kind, lines, n, offered } = group, today = todayHere(), own = ownNames(store);
@@ -46,9 +39,9 @@ function Kind({ store, year, group, open, toggle, changed }: { store: Store; yea
   const shown = every || lines.length <= FEW + 1 ? lines : lines.slice(0, FEW);
   return <li class="spend-item">
     <button type="button" class="share-pick spend-row spend-pick year-line" aria-expanded={open} aria-controls={open ? id : undefined} onClick={toggle}>
-      <Swatch category={COLOUR[kind]} />
+      <Swatch category={TAX_COLOUR[kind]} />
       <span class="spend-name">{t(TAX_NAME[kind])}</span>
-      <span class="spend-amount">{sumText(group)}</span>
+      <span class="spend-amount">{taxSum(group)}</span>
       <span class="tax-sub facts">{n > 0 && <span>{t("taxCounted", { n })}</span>}{offered > 0 && <span class="tax-look">{t("taxOffered", { n: offered })}</span>}</span>
       <Chevron />
     </button>
