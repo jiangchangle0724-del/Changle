@@ -345,7 +345,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
             onKeyDown={(e) => { if (e.key === "Enter" && !e.isComposing) e.currentTarget.blur(); }}
             onBlur={() => { if (shown.total && search.trim()) saveSearch(search); }} aria-describedby="ledger-count" />
         </span>
-        {spent && <AskEntry store={store} vault={vault} spent={spent} />}
+        {spent && <AskEntry store={store} vault={vault} spent={spent} changed={() => keep(store)} />}
       </div>
       {/* (which account: one press, each with its card's colour) */}
       {held.length > 1 && <div class="account-pick" role="group" aria-label={t("ledgerAccount")} ref={picks}>

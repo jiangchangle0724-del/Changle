@@ -1,0 +1,71 @@
+/* ---------- what was spent, said in one breath (Say.tsx): in 记一笔's sheet, in the place of its fields ---------- */
+.say { display: grid; gap: var(--space-2); }
+/* On a phone the sheet stands at its full height from the start: what is written stays at its top, and the lines come
+   between that and the keyboard, not behind it. */
+@media (max-width: 899px) {
+  .enter-sheet:has(.say), .enter-sheet:has(.say) > .ask-content { min-height: calc(100dvh - var(--safe-top) - var(--space-8)); }
+  .enter-sheet:has(.say) > .ask-content { display: flex; flex-direction: column; }
+}
+/* (it is written on paper, and grows with what is said) */
+#say-text {
+  display: block;
+  width: 100%;
+  min-height: calc(var(--tap) * 2);
+  padding: var(--space-4);
+  border: 0;
+  border-radius: var(--r-panel);
+  background: var(--color-sheet);
+  box-shadow: var(--shadow-flat);
+  color: var(--color-text);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: var(--leading);
+  resize: none;
+  overflow: hidden;
+}
+#say-text:focus { outline: none; box-shadow: inset 0 0 0 2px var(--cobalt); }
+#say-text::placeholder { color: var(--color-text-3); font-weight: 400; opacity: 1; }
+
+/* ways to say it, to try with a tap */
+.say-ideas { display: grid; justify-items: start; gap: var(--space-2); }
+.say-idea {
+  max-width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--r-panel);
+  background: var(--color-raised);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  text-align: start;
+}
+
+/* each thing said, as the line it will be: its sign in its colour comes as soon as it is understood */
+.say-lines { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.say-line { border-radius: var(--r-panel); background: var(--color-sheet); box-shadow: var(--shadow-flat); animation: arrive-rise var(--dur-enter) var(--ease-out) both; }
+.say-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 var(--space-3);
+  width: 100%;
+  min-height: var(--space-12);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-panel);
+  text-align: start;
+}
+.say-head > .swatch { grid-row: 1 / span 2; }
+.say-what { min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.say-head > .amount { font-weight: 700; }
+.say-head > .amount.is-in { color: var(--success-ink); }
+.say-head > .facts { grid-column: 2 / -1; }
+.say-line.is-left > .say-head { opacity: 0.45; }
+.say-right { display: grid; gap: var(--space-4); padding: 0 var(--space-4) var(--space-4); }
+.say-right .enter-row { margin-inline: calc(var(--space-4) * -1); padding-inline: var(--space-4); }
+.say-right > .link-btn { justify-self: start; }
+/* (what it comes to stands over the button, and on nothing of the lines that pass under it) */
+.enter-save.say-save { background: var(--color-bg); }
+.say-save::before { content: ""; position: absolute; inset-inline: 0; bottom: 100%; height: var(--space-3); background: linear-gradient(to top, var(--color-bg), transparent); pointer-events: none; }
+.say-sum { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-3); padding-bottom: var(--space-2); color: var(--color-text-2); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.say-sum > :last-child { margin-inline-start: auto; font-weight: 700; }
+.say-sum:empty { display: none; }
+@media (prefers-reduced-motion: reduce) { .say-line { animation: none; } }

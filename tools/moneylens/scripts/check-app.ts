@@ -4912,6 +4912,39 @@ try {
     await on.locator(".snack").waitFor({ state: "detached" });
     assert.equal(await came() - before, 2560);
     assert.equal(await on.locator(".wallet-card").count(), cards + 1);
+    // Several at once, in the words they are said in (Say.tsx): each stands there as the line it will be while it is being
+    // written, one with no amount waits, a tap puts one right; saved with one press, and taken back with one.
+    await on.getByRole("button", { name: "记一笔", exact: true }).click();
+    await sheet.getByRole("button", { name: "说一句", exact: true }).click();
+    assert.equal(await on.evaluate("document.activeElement.id"), "say-text");
+    await screen(on, "say-empty-zh");
+    await sheet.locator("#say-text").fill("昨天吃编造的面馆 12.5 加币，奶茶 6，打车二十块 刷卡，理发");
+    const saidOf = async (): Promise<string[]> => (await sheet.locator(".say-head").allInnerTexts()).map((one) => one.replace(/\s+/g, " ").trim());
+    assert.deepEqual(await saidOf(), ["吃编造的面馆 -$12.50 昨天 现金 外食", "奶茶 -$6.00 昨天 现金 外食", "打车 -$20.00 昨天 演示信用卡 交通", "理发 多少钱？ 昨天 现金 未分类"]);
+    await sheet.getByText("还有 1 笔没说多少钱，先不记", { exact: true }).waitFor();
+    await sheet.getByText("一共 $38.50", { exact: true }).waitFor();
+    await screen(on, "say-zh");
+    await sheet.getByRole("button", { name: /^奶茶/ }).click();
+    await category(on, "买菜");
+    await sheet.getByRole("button", { name: /^奶茶.*买菜$/s }).waitFor();
+    await screen(on, "say-put-right-zh", true);
+    await sheet.getByRole("button", { name: "存这 3 笔", exact: true }).click();
+    await on.getByText("记好了 3 笔，一共 $38.50", { exact: true }).waitFor();
+    assert.equal(await came() - before, 2560 + 3850);
+    await on.locator(".snack").getByRole("button", { name: "撤销", exact: true }).click();
+    await on.locator(".snack").waitFor({ state: "detached" });
+    assert.equal(await came() - before, 2560);
+    assert.equal(await on.locator(".wallet-card").count(), cards + 1, "and the account for cash made for two of them");
+    // (written where a question is asked, it is offered to be written down)
+    await on.getByRole("button", { name: "问一问", exact: true }).click();
+    await on.locator(".ask-form input").fill("今天火锅 30");
+    await on.keyboard.press("Enter");
+    await on.getByRole("heading", { name: "要把它记下来吗？", exact: true }).waitFor();
+    await screen(on, "ask-tells-zh");
+    await on.getByRole("button", { name: "记下来", exact: true }).click();
+    assert.equal(await sheet.locator("#say-text").inputValue(), "今天火锅 30");
+    await on.goBack();
+    await sheet.waitFor({ state: "detached" });
     // the same again with a tap, and in the transactions what it comes to beside what it was
     await on.getByRole("button", { name: "记一笔", exact: true }).click();
     await sheet.getByRole("button", { name: "编造的火锅店 ¥128.00" }).click();
@@ -5158,6 +5191,10 @@ try {
     await on.getByRole("button", { name: "Add a line", exact: true }).click();
     await sheet.waitFor();
     await screen(on, "enter-line-320-en", true);
+    await sheet.getByRole("button", { name: "Just say it", exact: true }).click();
+    await sheet.getByRole("button", { name: "Groceries 64.30 and parking 5, all cash", exact: true }).click();
+    await sheet.getByRole("button", { name: "Save these 2", exact: true }).waitFor();
+    await screen(on, "say-320-en", true);
     await on.keyboard.press("Escape");
     await sheet.waitFor({ state: "detached" });
     assert.ok(await on.evaluate("JSON.parse(localStorage.getItem('moneylens.rates')).years.length") === 1, "the rates are kept on this device");

@@ -80,7 +80,7 @@ const Noticed = screen(() => import("./Insights"), "Insights", (m) => m.Noticed,
 const MoneyNote = screen(() => import("./Money"), "Money", (m) => m.MoneyNote, null, () => <p class="hint" aria-hidden="true">{"\u00a0"}</p>);
 const PullSync = screen(() => import("./PullSync"), "PullSync", (m) => m.PullSync, null, () => null);
 const Ask = screen(() => import("./Ask"), "Ask", (m) => m.Ask, "askTitle");
-const Enter = screen(() => import("./Enter"), "Enter", (m) => m.Enter, "ledgerEnter");
+export const Enter = screen(() => import("./Enter"), "Enter", (m) => m.Enter, "ledgerEnter");
 /** A receipt's picture, in that sheet. (Named here, where what it needs is loaded already: there, it would part the first download in two.) */
 export const Receipt = screen(() => import("./Receipt"), "Receipt", (m) => m.Receipt, null, () => <p class="hint" role="status">{t("working")}</p>);
 export const Year = screen(() => import("./Year"), "Year", (m) => m.Year, "reportTitle");
@@ -110,7 +110,7 @@ export function EnterEntry({ store, initial, saved, changed, row }: Omit<Paramet
 }
 
 /** Shared by the home (`small`, beside its heading) and Transactions. */
-export function AskEntry({ store, vault, spent, small = false }: { store: Store; vault: OpenVault; spent: (pick: LedgerPick) => void; small?: boolean }) {
+export function AskEntry({ store, vault, spent, changed, small = false }: { store: Store; vault: OpenVault; spent: (pick: LedgerPick) => void; changed: () => void; small?: boolean }) {
   // (the question it opens with: none, or the one whose lines the person has just come back from)
   const [open, setOpen] = useState<string | null>(() => askedLast.take(vault) ?? null);
   return <>
@@ -121,7 +121,7 @@ export function AskEntry({ store, vault, spent, small = false }: { store: Store;
       <span class="ask-name">{t("askTitle")}</span>
       {!small && <span aria-hidden="true">{t("askPrompt")}</span>}
     </button>
-    {open !== null && <Ask store={store} vault={vault} first={open} spent={spent} back={() => setOpen(null)} />}
+    {open !== null && <Ask store={store} vault={vault} first={open} spent={spent} changed={changed} back={() => setOpen(null)} />}
   </>;
 }
 
@@ -129,7 +129,7 @@ export function AskEntry({ store, vault, spent, small = false }: { store: Store;
 export function HomeWays({ store, vault, spent, changed }: { store: Store; vault: OpenVault; spent: (pick: LedgerPick) => void; changed: () => void }) {
   return <div class="home-ways">
     <EnterEntry store={store} changed={changed} />
-    {txns(store).length > 0 && <AskEntry store={store} vault={vault} spent={spent} small />}
+    {txns(store).length > 0 && <AskEntry store={store} vault={vault} spent={spent} changed={changed} small />}
   </div>;
 }
 
