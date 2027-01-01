@@ -20,7 +20,7 @@ const OF: Record<string, Signature> = {
   "song-watch-me": { moves: ["wm-whip", "wm-stanky"], pose: ["wm-whip", 2] },
   "song-ketchup": { moves: ["ketchup-hands", "ketchup-head"], pose: ["ketchup-hands", 5] },
   "song-gee": { moves: ["gee-sparkle", "gee-crab"], pose: ["gee-sparkle", 2] },
-  "song-hai-cao-wu": { moves: ["hc-seaweed", "hc-hero"], pose: ["hc-seaweed", 2] },
+  "song-hai-cao-wu": { moves: ["hc-seaweed", "hc-archer"], pose: ["hc-seaweed", 0] },
   "song-gokuraku-jodo": { moves: ["gj-sing", "gj-flower"], pose: ["gj-land", 3] },
   "song-dynamite": { moves: ["dyn-stars", "dyn-nana"], pose: ["dyn-nana", 5] },
   "song-gentleman": { moves: ["gm-arrogant", "gm-ball"], pose: ["gm-arrogant", 0] },

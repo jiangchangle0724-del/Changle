@@ -2,14 +2,13 @@
 // (half a beat at a time, 2026-12-31): strutting down the street, a leg flicked out, arms up and swaying, side on and
 // clapping, backs turned and marching, a squat to jump up out of into the Y; what the man in front does with his fists and
 // his helmet; and the crowd's answer to "Young man!". Sides are the screen's.
-import { L, R, type Fall } from "../footwork";
+import { L, R } from "../footwork";
 import { CLAP, P, both, clapAt, elbows, fingers, hand, palms } from "../kit";
 import { type Part } from "../pose";
 import { from, rock, routine, wrap, type Hit } from "../routine";
 
 const { D, move } = routine();
 type Side = 1 | -1;
-const flip = (s: Side) => -s as Side;
 
 const LOUD = { bounce: 0.055, hip: 1, sink: 0.02 };
 const HIPHAND = (s: Side): Part => hand(s, [0.2, -0.375, 0.0], [-1, 0, -0.1], [1, 0, -0.35], [-0.2, -0.5, 0.84]);

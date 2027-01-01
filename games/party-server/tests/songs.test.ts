@@ -190,7 +190,10 @@ describe("a song as a show", () => {
     for (const b of [125, 221, 349]) assert.deepEqual(onVideo("song-dynamite", b, 45), { move: "dyn-stars", count: 1 });
     for (const b of [128, 272, 400]) assert.deepEqual(onVideo("song-uptown-funk", b, 16), { move: "uf-walk", count: 1 });
     // 海草舞: "人海啊 茫茫啊" on 48, 240, 464
-    for (const b of [48, 240, 464]) assert.deepEqual(onVideo("song-hai-cao-wu", b, 16), { move: "hc-look", count: 1 });
+    // (海草舞's video: its first line on 36, each chorus where its subtitles have it; the rap, and the four beats held)
+    for (const b of [36, 328]) assert.deepEqual(onVideo("song-hai-cao-wu", b, 20), { move: "hc-seaweed", count: 1 });
+    for (const b of [68, 264, 492]) assert.deepEqual(onVideo("song-hai-cao-wu", b, 20), { move: "hc-crowd", count: 1 });
+    for (const b of [132, 360]) assert.deepEqual(onVideo("song-hai-cao-wu", b, 20), { move: "hc-elbow", count: 1 });
   });
 
   it("the New Year songs' parts start where their lines do (in each video's beats)", () => {
@@ -259,7 +262,7 @@ describe("a song as a show", () => {
   });
 
   it("the songs danced as their videos dance them: move after move, not a few round and round, at the song's own speed", () => {
-    for (const [id, most, bpm] of [["song-gangnam-style", 25, 132], ["song-apt", 25, 149], ["song-gee", 20, 100], ["song-ai-ni", 25, 100], ["song-uptown-funk", 17, 115], ["song-dynamite", 23, 114], ["song-gokuraku-jodo", 17, 131], ["song-gentleman", 15, 126], ["song-waka-waka", 14, 127], ["song-levitating", 23, 103], ["song-ymca", 11, 127]] as const) {
+    for (const [id, most, bpm] of [["song-gangnam-style", 25, 132], ["song-apt", 25, 149], ["song-gee", 20, 100], ["song-ai-ni", 25, 100], ["song-uptown-funk", 17, 115], ["song-dynamite", 23, 114], ["song-gokuraku-jodo", 17, 131], ["song-gentleman", 15, 126], ["song-waka-waka", 14, 127], ["song-levitating", 23, 103], ["song-ymca", 11, 127], ["song-hai-cao-wu", 23, 128]] as const) {
       const song = SONGS.find((s) => s.id === id)!;
       assert.ok(songMoves(song).length >= most, `${id}: ${songMoves(song).length} moves`);
       assert.equal(Math.round(song.bpm), bpm, `${id}: every beat of it`);

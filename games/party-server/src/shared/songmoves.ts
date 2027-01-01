@@ -92,13 +92,6 @@ export const SONG_MOVES: readonly Move[] = [
   m("ketchup-head", "手搭额头扭一扭", "Look out and wiggle", "arms+steps", 92.5),
   // Gee
   // 海草舞
-  m("hc-seaweed", "海草摇", "Seaweed sway", "arms+steps", 128),
-  m("hc-look", "人海茫茫", "Look out to sea", "arms+steps", 128),
-  m("hc-float", "随波逐流", "Drift with the waves", "full", 128),
-  m("hc-dream", "人生如梦", "Life's a dream", "arms+steps", 128),
-  m("hc-where", "你在哪里", "Where are you", "arms+steps", 128),
-  m("hc-bounce", "说唱律动", "Rap bounce", "arms+steps", 128),
-  m("hc-hero", "小人物英雄", "Little hero", "full", 128),
   // 極楽浄土
   m("gj-bloom", "花开", "Bloom", "arms+steps", 131),
   // Real steps only some of the songs dance (the library has the rest)

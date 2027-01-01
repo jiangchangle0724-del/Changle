@@ -518,59 +518,6 @@ const OWN: Readonly<Record<string, Steps>> = {
 
   // Gee (少女时代 Girls' Generation)
   // 海草舞
-  "hc-seaweed": {
-    ready: ["双脚分开，双手举到头的两边，手肘往外张", "Feet apart, hands up either side of your head, elbows out"],
-    counts: [
-      [1, 4, "手腕一拧一拧地转，像水里的海草；身体往右、往左、往右、往左摇", "Twist your wrists round and round like seaweed in the water, swaying right, left, right, left"],
-      [5, 8, "双手放到身前，手心朝下，像水波一样左右摆", "Bring your hands down in front, palms down, waving side to side like water"],
-    ],
-    tip: ["手要软，像在水里漂", "Keep your arms soft, as if floating in water"],
-  },
-  "hc-look": {
-    ready: ["双脚分开站好", "Feet apart"],
-    counts: [
-      [1, 4, "右手放在额头上遮着眼睛，往右边远处看，左手叉腰", "Right hand to your forehead shading your eyes, look far off to the right, left hand on your hip"],
-      [5, 8, "换左手遮眼睛，往左边看", "Swap hands and look off to the left"],
-    ],
-  },
-  "hc-float": {
-    ready: ["双脚分开，膝盖放松", "Feet apart, knees soft"],
-    counts: [
-      [1, 1, "双手在身前低低地往右摆，膝盖蹲一下", "Hands low in front, waving to the right as your knees dip"],
-      [2, 2, "往左摆，站起来", "Wave to the left as you come up"],
-      [3, 8, "一拍一边，一沉一浮，像水面上的草", "One side a beat, sinking and floating like grass on the water"],
-    ],
-  },
-  "hc-dream": {
-    ready: ["双手合十", "Palms together"],
-    counts: [
-      [1, 4, "双手合起来贴在右脸边，头靠上去像睡觉，身体往右摇", "Hands together against your right cheek, head resting on them as if asleep, sway right"],
-      [5, 8, "换到左脸边，往左摇", "Over to your left cheek, sway left"],
-    ],
-  },
-  "hc-where": {
-    ready: ["双手放在胸前", "Hands at your chest"],
-    counts: [
-      [1, 4, "双手在胸前比一个心", "Make a heart with your hands at your chest"],
-      [5, 8, "右手往前伸出去，左手叉腰，左右找一找", "Reach your right hand out, left hand on your hip, looking around for them"],
-    ],
-  },
-  "hc-bounce": {
-    ready: ["双手握拳放在肩膀前", "Fists up by your shoulders"],
-    counts: [
-      [1, 2, "右脚往右一步，右拳往上打；左脚并过去，拳头收回", "Step right, punching your right fist up; left foot in, fist back"],
-      [3, 4, "左脚往左一步，左拳往上打；右脚并过去，收回", "Step left, left fist up; right foot in, back"],
-      [5, 8, "一样再来", "The same again"],
-    ],
-    tip: ["说唱的部分：跟着节奏点头，轻松一点", "The rap: nod along to the beat, keep it easy"],
-  },
-  "hc-hero": {
-    ready: ["双脚并拢", "Feet together"],
-    counts: [
-      [1, 4, "膝盖弯下去，双手在身前捧着，像一棵小草", "Bend your knees, hands cupped in front of you, like a little blade of grass"],
-      [5, 8, "站起来，双脚分开，右拳往天上举，像英雄", "Stand up tall, feet apart, right fist up to the sky, a hero"],
-    ],
-  },
 
   // 極楽浄土 (the official dance video: みうめ's choreography, simplified to its main moves)
   "gj-bloom": {

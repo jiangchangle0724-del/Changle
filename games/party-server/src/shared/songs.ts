@@ -158,8 +158,11 @@ const KETCHUP_LINE: Step[] = [["ketchup-hands", 8], ["ketchup-head", 4, 5]];
 /** Gee's chorus, a move a line: 반짝반짝 (sparkling), 깜짝깜짝 (startled), 짜릿짜릿 (tingling), "Oh 젖은 눈빛…" */
 const GEE_CHORUS: Step[] = [["gee-sparkle", 8], ["gee-surprise", 8], ["gee-shiver", 8], ["gee-scent", 8]];
 
-/** 海草舞's chorus, a line each 16 beats: 人海啊 茫茫啊, 随波逐流 浮浮沉沉, 人生啊 如梦啊, 亲爱的你 在哪里 */
-const HC_CHORUS: Step[] = [["hc-look", 16], ["hc-float", 16], ["hc-dream", 16], ["hc-where", 16]];
+/** 海草舞: the seaweed's four lines; the chorus' eight; the rap's sixteen short ones; the blade of grass and the hero's eight */
+const HC_WEED: Step[] = [["hc-seaweed", 8], ["hc-waves", 8], ["hc-storm", 8], ["hc-free", 8]];
+const HC_CHORUS: Step[] = [["hc-crowd", 8], ["hc-shuffle", 8], ["hc-limbo", 8], ["hc-sink", 8], ["hc-archer", 8], ["hc-dream", 8], ["hc-dear", 8], ["hc-where", 8]];
+const HC_RAP: Step[] = [["hc-elbow", 8], ["hc-flex", 8], ["hc-hips", 8], ["hc-sky", 8], ["hc-far", 8], ["hc-wings", 8], ["hc-elbow", 8], ["hc-flex", 8]];
+const HC_HERO: Step[] = [["hc-grass", 8], ["hc-far", 8], ["hc-hero", 8], ["hc-fight", 8], ["hc-grass", 8], ["hc-hero", 8], ["hc-free", 8], ["hc-fight", 8]];
 
 /** 極楽浄土's verse, a move a line: "月明かり昇る刻…" to "おいでませ 極楽浄土" */
 const GJ_VERSE: Step[] = [["gj-moon", 8], ["gj-lantern", 8], ["gj-butterfly", 8], ["gj-flung", 8], ["gj-window", 8], ["gj-peek", 8], ["gj-fun", 8], ["gj-paradise", 8]];
@@ -525,25 +528,37 @@ export const SONGS: readonly Song[] = [
     artist_zh: "萧全",
     artist_en: "Sammy Chan",
     videoId: "McfyHbZOO5I",
-    // (an upload of the full video, not the artist's own: there is none. Its lines fall on the
-    // video's 8-counts from beat 16, "像一棵海草…")
+    // (an upload of the full video, not the artist's own: there is none. The video opens with a scene of its own, so its
+    // song comes in 7 s later than the record's: the drums on the video's beat 20, the seaweed's first line on 36, the
+    // chorus on 68, seen in its subtitles and heard in where the drums stop before each part (2026-12-31). Until then the
+    // dance went by the record's times, 20 beats early. After each second verse the drums hold their breath for four beats)
     bpm: 128,
-    firstBeatMs: 7696,
-    beats: 568,
+    firstBeatMs: 9571,
+    beats: 592,
+    // (the dance: the video's seaweed, and the choreography everybody learnt, half a beat at a time; coach/dances/haicaowu.ts)
+    teach: ["hc-seaweed", "hc-waves", "hc-storm", "hc-free", "hc-sink", "hc-archer"],
     dance: [
-      ["hc-seaweed", 32],
+      ["hc-start", 8],
+      ["hc-cross", 8],
+      ...HC_WEED,
       ...HC_CHORUS,
-      // the rap, then "你我都是这茫茫人海中…"
-      ["hc-bounce", 64],
-      ["hc-hero", 64],
+      ...HC_RAP,
+      ...HC_HERO,
+      ["hc-free", 4, 5],
       ...HC_CHORUS,
-      ["hc-seaweed", 32],
-      ["hc-bounce", 64],
-      ["hc-hero", 64],
+      ...HC_WEED,
+      ...HC_RAP,
+      ...HC_HERO,
+      ["hc-free", 4, 5],
       ...HC_CHORUS,
-      // "亲爱的你 就在这里", the seaweed to the end
-      ["hc-where", 16],
-      ["hc-seaweed", 40],
+      // two lines of its own, and the seaweed to the end
+      ["hc-dear", 8],
+      ["hc-where", 8],
+      ["hc-seaweed", 8],
+      ["hc-waves", 8],
+      ["hc-storm", 8],
+      ["hc-seaweed", 8],
+      ["hc-free", 8],
     ],
     difficulty: "easy",
   },

@@ -380,7 +380,7 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "wm-stanky": [1.025, 5.691],
    "wm-break": [1.05, 5.591],
    "wm-bop": [1.282, 5.634],
-   "hc-seaweed": [1.15, 6.554],
+   "hc-seaweed": [1.164, 6.265],
    "hc-look": [1.299, 6.037],
    "hc-float": [1.309, 6.104],
    "hc-where": [1.158, 5.639],
@@ -460,7 +460,12 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "ymca-ready": [1.558, 6.214],
    "ymca-kick": [1.778, 6.515],
    "ymca-side": [1.969, 6.484],
-   "ymca-back": [1.488, 6.549]
+   "ymca-back": [1.488, 6.549],
+   "hc-waves": [1.125, 6.481],
+   "hc-storm": [1.143, 6.372],
+   "hc-free": [1.138, 6.428],
+   "hc-sink": [1.308, 6.42],
+   "hc-archer": [1.304, 6.526]
   }
  },
  "en-f": {
@@ -843,7 +848,7 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "wm-stanky": [0.943, 5.223],
    "wm-break": [1.054, 5.099],
    "wm-bop": [0.607, 5.752],
-   "hc-seaweed": [0.984, 6.346],
+   "hc-seaweed": [0.722, 6.065],
    "hc-look": [1.035, 6.305],
    "hc-float": [1.256, 5.578],
    "hc-where": [0.884, 4.712],
@@ -923,7 +928,12 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "ymca-ready": [1.137, 6.175],
    "ymca-kick": [1.268, 6.528],
    "ymca-side": [1.206, 6.513],
-   "ymca-back": [0.908, 6.507]
+   "ymca-back": [0.908, 6.507],
+   "hc-waves": [0.734, 6.287],
+   "hc-storm": [0.964, 6.281],
+   "hc-free": [1.017, 5.787],
+   "hc-sink": [1.006, 6.427],
+   "hc-archer": [0.909, 6.279]
   }
  }
 };

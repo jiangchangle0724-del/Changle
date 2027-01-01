@@ -116,7 +116,6 @@ export const SONG_FEET: Readonly<Record<string, Footed>> = {
   "ketchup-head": { len: 2, falls: sway(0.16), manner: { bounce: 0.022, hip: 1.5 } },
   // ---------- Gee
   // ---------- 海草舞
-  "hc-bounce": { len: 4, falls: stepTouch, manner: { bounce: 0.036, hip: 0.9 } },
   // ---------- 極楽浄土
   // ---------- 新年
   "ny-gongxi": { len: 8, falls: [R(2, "step", 0.24, 0, 0.3), L(4, "step", -0.24, 0, -0.3), R(6, "step", 0.12), L(7, "step", -0.12)], manner: { bounce: 0.016, hip: 0.6 } },

@@ -56,7 +56,6 @@ const SAID: Readonly<Record<string, readonly [feet: string, hands: string]>> = {
   "ymca-groove": [TOUCH, "open clap"],
   "ymca-pump": [TOUCH, "punch home"],
   "ketchup-sway": [TOUCH, "open clap"],
-  "hc-bounce": [TOUCH, "punch home"],
   "ny-thumbs": [TOUCH, "thumb home"],
   "ny-zhaocai": [TOUCH, "open scoop"],
   "ny-ribbon": [TOUCH, "wave _ wave _"],

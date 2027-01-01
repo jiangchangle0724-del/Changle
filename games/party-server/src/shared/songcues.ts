@@ -201,13 +201,6 @@ export const SONG_PARTS: Readonly<Record<string, Parts>> = {
   "ketchup-head": { cue: "right left right left" },
   // ---------- Gee
   // ---------- 海草舞
-  "hc-seaweed": { cue: "right left right left right left right left" },
-  "hc-look": { cue: "look hold _ _ look hold _ _" },
-  "hc-float": { cue: "down up down up" },
-  "hc-dream": { cue: "right _ _ _ left _ _ _" },
-  "hc-where": { cue: "heart _ _ _ push _ _ _" },
-  "hc-bounce": { cue: "punch home punch home", feet: TOUCH, hands: PUNCHES },
-  "hc-hero": { cue: "down _ _ _ up _ _ _" },
   // ---------- 極楽浄土
   "gj-bloom": { cue: "in _ open _ right left up _" },
   // ---------- 新年
