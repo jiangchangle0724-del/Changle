@@ -49,6 +49,8 @@ export const FILMS: readonly FilmId[] = [
   { id: "calm-cloud-2", dance: "calm", wears: "cloud", looks: ["sweet"], bpm: 67, part: 2, beats: 8 },
   { id: "tender-cloud-1", dance: "tender", wears: "cloud", looks: ["sweet"], bpm: 68.6, part: 1, beats: 8 },
   { id: "tender-cloud-2", dance: "tender", wears: "cloud", looks: ["sweet"], bpm: 68.6, part: 2, beats: 8 },
+  { id: "tender-silk-1", dance: "tender", wears: "silk-red", looks: ["sweet"], bpm: 68.6, part: 1, beats: 8 },
+  { id: "tender-silk-2", dance: "tender", wears: "silk-red", looks: ["sweet"], bpm: 68.6, part: 2, beats: 8 },
   { id: "sway-cloud-1", dance: "sway", wears: "cloud", looks: ["sweet"], bpm: 100, part: 1, beats: 16 },
   { id: "sway-cloud-2", dance: "sway", wears: "cloud", looks: ["sweet"], bpm: 100, part: 2, beats: 16 },
   // (an idol group's stage show, its middle dancer: only finished pictures of it may be here, LICENSES.md)
@@ -63,12 +65,11 @@ export const FILMS: readonly FilmId[] = [
 ];
 /**
  * Films still in the folder that no song has any more: two seconds of a dance round and round, two guessed from a video with their accents smoothed
- * away, and one whose silk gown her leg had come through (Dec 31: a slow song in silk waits for the real dances in it, calm and tender; till then
- * it's the white one). (`party-rumba` is still what the small stand-in picture is made of: DancerLoop.tsx.)
+ * away, and one whose silk gown her leg had come through (Dec 31). (`party-rumba` is still what the small stand-in picture is made of: DancerLoop.tsx.)
  */
 export const RETIRED: readonly string[] = ["party-rumba", "party-salsa", "club-itsme", "club-itsme5", "silk-shenyun"];
 /** Which making of the films this is, in their addresses (tests/dancer-film.test.ts says what to write when they've changed). */
-export const FILMS_MADE = "edcaaf3d";
+export const FILMS_MADE = "48694ba1";
 export const filmFile = (id: string) => `${DANCER_DIR}/film/${id}.film?v=${FILMS_MADE}`;
 /** What she wears in the films for a cut of the figure drawn on the page (the song's: dances.ts outfitFor) no film of a dance is in. */
 const WEARS: Record<string, string> = { gown: "silk-red", qipao: "silk-red" };
