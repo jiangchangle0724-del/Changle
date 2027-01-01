@@ -29,10 +29,11 @@ export const kindWord = (kind: ShopKind): string => t(KIND_WORDS[kind] ?? "kindO
 export const BRAND_TOKENS: Record<Color, string> = { amber: "--type-tool", coral: "--gel-coral", rose: "--gel-rose", jade: "--gel-jade", sky: "--gel-cyan", violet: "--gel-violet", ink: "--night" };
 export const brandStyle = (color: Color): Record<string, string> => ({ "--brand": `var(${BRAND_TOKENS[color] ?? BRAND_TOKENS.amber})`, "--on-brand": color === "ink" ? "var(--color-paper)" : "var(--night)" });
 
-/** Re-render when the language changes, or how a merchant's words are shown (看原文). */
+/** Re-render when the language changes, or how a merchant's words are shown (看原文). (Heard from the moment it's drawn: an effect
+    runs once it's been shown, and on a slow phone a quick tap on English came before that, and was heard by nobody.) */
 export function useLang() {
   const [, again] = useState(0);
-  useEffect(() => onLang(() => again((n) => n + 1)), []);
+  useLayoutEffect(() => onLang(() => again((n) => n + 1)), []);
   return getLang();
 }
 
@@ -317,7 +318,7 @@ export const TabBar = ({ at }: { at: Place }) => <Places at={at} class="tabbar" 
 function Places({ at, class: kind }: { at?: Place; class: "tabbar" | "bar-places" }) {
   // (how many goods are in the carts, as it stands: one added from a tile here is counted at once, T130)
   const [goods, setGoods] = useState(goodsInCarts);
-  useEffect(() => hearCarts(() => setGoods(goodsInCarts())), []);
+  useLayoutEffect(() => hearCarts(() => setGoods(goodsInCarts())), []);
   // (T113: what's under way is in the cart too. With nothing in the cart itself, a dot says there's something there)
   const going = underWay();
   const tabs = [
