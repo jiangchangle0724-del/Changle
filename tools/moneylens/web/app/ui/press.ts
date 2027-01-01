@@ -33,6 +33,9 @@ export function everyPress(): void {
     }, 120);
   });
   listen("pointercancel", () => { on = over = null; });
+  // (a mouse beside the finger, on a laptop one can touch: what it passes over is no tap. And a key is a press of its own)
+  listen("pointermove", (e) => { if (e.pointerType === "mouse") on = null; });
+  listen("keydown", () => { given = null; });
   // (a tap that goes on as it should: pressed, and let go. Its own after all, when it has been given already: see below)
   listen("mousedown", (e) => {
     if (given && near(e.target) === given) e.preventDefault();
