@@ -224,10 +224,6 @@
   .finance-points li {
     padding: var(--space-4);
   }
-  .finance-points li:first-child:nth-last-child(7),
-  .finance-points li:nth-child(7) {
-    grid-column: span 2;
-  }
 }
 
 /* 心里有数 · MoneyLens's page here (tools/Finance.tsx): the moment before the browser leaves for money.changle.ca,

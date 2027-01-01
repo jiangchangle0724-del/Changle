@@ -1,4 +1,4 @@
-import { ChartPie, Coins, Download, FileSpreadsheet, KeyRound, LockKeyhole, MessageCircleQuestion, Play, ShieldCheck, Tags, Target, type LucideIcon } from "lucide-react";
+import { CalendarClock, ChartPie, Coins, Download, FileSpreadsheet, HandCoins, KeyRound, LockKeyhole, MessageCircleQuestion, Play, ShieldCheck, Tags, Target, type LucideIcon } from "lucide-react";
 import { MONEY } from "./financeDoor";
 
 type Point = { icon: LucideIcon; zhName: string; enName: string; zh: string; en: string };
@@ -9,7 +9,9 @@ const DOES: readonly Point[] = [
   { icon: Coins, zhName: "现金和外币", enName: "Cash and other currencies", zh: "付了现金，几秒钟记一笔。人民币、美元按当天央行的汇率换成加元，合在一起算。", en: "Paid in cash? Write it down in seconds. Yuan and US dollars are turned into Canadian dollars at the central bank's rate for that day, and counted together." },
   { icon: Tags, zhName: "自动分类", enName: "Filed by itself", zh: "认得的商家自动分好。分错了改一次，以后同样的都照着分。", en: "Merchants it knows are filed for you. Correct one once, and the same ones follow from then on." },
   { icon: ChartPie, zhName: "一眼看清", enName: "Clear at a glance", zh: "这个月花了多少、还能花多少、钱去了哪、哪些每个月都在扣、接下来哪天进账哪天扣钱。", en: "What this month came to, what is left to spend, where it went, what is charged every month, and which days pay comes in and bills go out." },
-  { icon: MessageCircleQuestion, zhName: "直接问", enName: "Just ask", zh: "「上个月外食花了多少」「房租什么时候扣」，中文英文都行，在你自己的设备上算。", en: "\"How much did I spend on dining last month\", \"when is rent due\". In English or Chinese, worked out on your own device." },
+  { icon: HandCoins, zhName: "AA、退款、报销", enName: "Shared, refunded, expensed", zh: "替朋友付的饭钱、等着的退款、公司该报销的，还差多少一直记着。钱到了，就从那一笔里减掉，不算收入。", en: "Dinner you paid for friends, a return, a work expense: it keeps count of what is still to come back. When it comes, it comes off what you paid, and isn't income." },
+  { icon: CalendarClock, zhName: "该还的、该报的", enName: "Due days and tax time", zh: "信用卡最晚哪天还、最少还多少，照账单上写的告诉你，还能加到手机日历。到了报税季，房租、学费、医药费、捐款都找好，存成一张表。", en: "When each card is due and the least to pay, straight from its statement, and into your phone's calendar. At tax time, your rent, tuition, medical bills and donations, found and saved as a table." },
+  { icon: MessageCircleQuestion, zhName: "直接问", enName: "Just ask", zh: "「上个月外食花了多少」「谁还没还我钱」，中文英文都行，在你自己的设备上算。", en: "\"How much did I spend on dining last month\", \"who still owes me\". In English or Chinese, worked out on your own device." },
   { icon: Target, zhName: "预算和目标", enName: "Budgets and goals", zh: "每类每月花多少、一个账户存到多少，走到哪一步一眼看到。", en: "How much for each category a month, how much for an account to reach, and how far along each one is." },
   { icon: Download, zhName: "账是你的", enName: "The records are yours", zh: "随时导出成表格，也随时能全部清空。", en: "Export them to a spreadsheet, or erase them all, at any time." },
 ];
