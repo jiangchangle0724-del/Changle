@@ -17,6 +17,7 @@ import { testVault } from "./vaulthelp";
 // (i18n marks the document's language as it is loaded)
 Object.defineProperty(globalThis, "document", { configurable: true, value: { documentElement: {} } });
 const { nextOf, ideaText } = await import("../web/app/ui/asked");
+const { WAYS } = await import("../web/app/ui/ask-ways");
 const { setLang } = await import("../web/app/i18n");
 
 // a Monday
@@ -81,14 +82,14 @@ const ASKED: [string, string[]][] = [
   ["then", ["月底账户还剩多少", "月底还有多少钱", "下个月底我还有多少钱", "月底我還有幾多錢", "1月15号我有多少钱", "发工资前还有多少钱", "付完账单还剩多少", "付完房租还剩多少", "钱够付房租吗", "付得起房租吗", "够不够付下个月的账单", "钱够撑到发工资吗", "这个月会不会透支",
     "how much will I have at the end of the month", "what will my balance be at the end of the month", "how much will I have left after rent", "can I afford rent", "do I have enough for my next bills", "can I make it to payday", "will I run out of money before payday"]],
   ["card", ["信用卡什么时候还", "信用卡几号还", "什么时候还卡", "下个月要还多少信用卡", "信用卡賬單什麼時候付", "when is my credit card due", "next credit card payment"]],
-  ["left", ["还剩多少可以花", "还能花多少", "这个月每天还能花多少", "能花500吗", "还能买一双200块的鞋吗", "买得起1000块的手机吗", "到月底还能花多少", "够花吗", "钱够付 500 吗", "還能花多少", "how much is left to spend", "how much can I spend per day", "can I afford a $300 jacket", "can I spend 200"]],
+  ["left", ["还剩多少可以花", "买得起衣服吗", "能不能买一台电脑", "这周末可以花多少", "明天能花多少", "how much disposable income do I have", "还能花多少", "这个月每天还能花多少", "能花500吗", "还能买一双200块的鞋吗", "买得起1000块的手机吗", "到月底还能花多少", "够花吗", "钱够付 500 吗", "還能花多少", "how much is left to spend", "how much can I spend per day", "can I afford a $300 jacket", "can I spend 200"]],
   ["budget", ["预算还剩多少", "买菜预算还剩多少", "预算超了吗", "外食预算超了没有", "还有多少预算", "am I over budget", "哪个预算超了"]],
   ["goals", ["目标存到哪了", "离目标还差多少", "how are my goals", "how close am I to my goal", "什么时候能存到目标", "还要多久能存够"]],
   ["bills", ["下个月要付哪些账单", "接下来有什么账单", "下周要扣哪些钱", "未来10天要付什么", "房租什么时候扣", "Netflix 什么时候扣款", "what bills are coming up", "what's due next week", "what do I have to pay next month", "when is rent due", "明天要付什么", "what bills are due tomorrow", "月底前还有哪些账单", "what bills before the end of the month", "biggest bill next month"]],
   ["payday", ["什么时候发工资", "下次发工资是哪天", "发工资还有几天", "when do I get paid"]],
   ["help", ["你能做什么", "你好", "hi", "what can you do"]],
   // what it cannot say, it does not make up
-  ["unknown", ["天气怎么样", "股票赚了多少", "给妈妈转了多少钱", "为什么这个月还能花这么少", "上个月预算还剩多少", "明年能存多少", "what is the meaning of life", "should I buy a house", "cancel netflix", "how much did I not spend", "上个月底花了多少", "12月后花了多少", "买得起衣服吗", "how much did I spend after December"]],
+  ["unknown", ["我取消了哪些订阅", "天气怎么样", "股票赚了多少", "给妈妈转了多少钱", "为什么这个月还能花这么少", "上个月预算还剩多少", "明年能存多少", "what is the meaning of life", "should I buy a house", "cancel netflix", "how much did I not spend", "上个月底花了多少", "12月后花了多少", "how much did I spend after December"]],
 ];
 
 test("some two hundred everyday questions, each understood for what it asks", async () => {
@@ -250,6 +251,9 @@ test("everything Ask offers to be asked, it understands, and what follows that t
     const ideas = ideasOf(store, today);
     assert.equal(ideas.length, 6);
     for (const { idea } of ideas) follow(ideaText(idea), 4);
+    // and what is offered when a question is not understood
+    for (const way of WAYS) follow(way[lang === "zh" ? 0 : 1], 2);
+    for (const q of ["转账有哪些", "我的 TFSA 存了多少", "how much did I move to savings", "水果花了多少", "缺哪些账单", "多久能存到一万", "哪张卡花得最多"]) follow(q, 2);
     for (const [want, list] of ASKED) if (want !== "unknown" && want !== "help") for (const q of list) follow(q, 2);
     assert.ok(seen.size > 100, `${seen.size}`);
   }

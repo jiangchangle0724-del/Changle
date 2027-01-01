@@ -162,7 +162,7 @@ const PHRASES: Phrase[] = [
   [/^(?:这个?周末|this weekend)/, (_, t) => weekendOf(0, t)],
   [/^(?:上个?周末|(?:the )?last weekend)/, (_, t) => weekendOf(isWeekend(t) ? 1 : 0, t)],
   [/^(?:周末|双休日|礼拜六日|(?:on |at |over )?(?:the )?weekends?)/, () => ({ ...EVER, days: "weekend" })],
-  [/^(?:工作日|平日|周一到周五|(?:on )?(?:week ?days|work ?days))/, () => ({ ...EVER, days: "weekday" })],
+  [/^(?:工作日|平日|周一到周五|(?:on )?(?:week ?days?|work ?days?))/, () => ({ ...EVER, days: "weekday" })],
   [/^(上个?|这个?|本)?(?:周|星期|礼拜)([一二三四五六日天])/, (m, t) => weekdayOf("一二三四五六日".indexOf(m[2]!.replace("天", "日")), /^上/.test(m[1] ?? ""), t)],
   [new RegExp(`^(?:on )?(last |this )?(${WEEKDAYS.join("|")})`), (m, t) => weekdayOf(WEEKDAYS.indexOf(m[2]!), m[1] === "last ", t)],
 ];

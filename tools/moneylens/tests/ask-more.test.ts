@@ -5,10 +5,14 @@
  */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ask, ideasOf, type AskFigure } from "../src/app/ask";
+import { ask, closest, ideasOf, respelled, withoutRest, type AskFigure } from "../src/app/ask";
+import { fillDemo } from "../src/app/demo";
 import { feastAt, yearBefore } from "../src/app/feasts";
-import { BOOK, groupOf } from "../src/app/ledger";
+import { accounts, BOOK, groupOf, txns } from "../src/app/ledger";
+import { openLedger } from "../src/app/relationships";
+import { statementsDue } from "../src/app/statements";
 import { unitOf } from "../src/app/when";
+import { WAYS } from "../web/app/ui/ask-ways";
 import { newId } from "../src/core/ids";
 import { MemoryCache } from "../src/vault/memory";
 import { Store } from "../src/vault/sync";
@@ -162,4 +166,147 @@ test("money sent and received between people, cash, and what was paid in another
   const store = await book(["2026-12-02", 3000, "INTERAC E-TRANSFER FROM MIRA FERNSBY"], ["2026-12-03", 1200, "INTERAC E-TRANSFER FROM JUNIPER FALLOW"], ["2026-12-04", -4500, "INTERAC E-TRANSFER TO MIRA FERNSBY"], ["2026-12-05", -6000, "ATM WITHDRAWAL 004412"], ["2026-12-06", -2700, "LUMENBROOK TOYS", "shopping", { foreign: { currency: "USD", amount: -2000 } }]);
   for (const q of ["谁给我转过钱", "who sent me money", "e-transfers received"]) { const a = ask(q, store, TODAY); assert.ok(a.status === "answer" && a.income, q); assert.deepEqual([a.results.map((f) => f.value), a.results[0]!.bars.length], [[4200], 2], q); }
   for (const [q, value] of [["一共转给别人多少钱", 4500], ["how much have I sent by e-transfer", 4500], ["取了多少现金", 6000], ["外币消费", 2700], ["foreign transactions", 2700]] as const) assert.deepEqual(figures(store, q).map((f) => f.value), [value], q);
+});
+
+const demo = async (): Promise<Store> => { const store = await openLedger(await testVault(), new MemoryCache()); fillDemo(store, TODAY); return store; };
+const told = (store: Store, q: string, today = TODAY) => { const a = ask(q, store, today); assert.ok(a.status === "told", `${q}: ${JSON.stringify(a)}`); return a.told; };
+
+test("a part of a month, a long weekend, and the week before a festival", () => {
+  for (const [q, want] of [
+    ["十二月中旬", "2026-12-11..2026-12-20"], ["上旬", "2026-12-01..2026-12-10"], ["11 月下旬", "2026-11-21..2026-11-30"], ["上个月最后一周", "2026-11-24..2026-11-30"], ["十一月第一周", "2026-11-01..2026-11-07"], ["十月的第三个星期", "2026-10-15..2026-10-21"],
+    ["first week of december", "2026-12-01..2026-12-07"], ["the last two weeks of november", "2026-11-17..2026-11-30"], ["mid-december", "2026-12-11..2026-12-20"], ["late november", "2026-11-21..2026-11-30"], ["the second half of october", "2026-10-16..2026-10-31"],
+    // (B.C.'s, Saturday to Monday)
+    ["上个长周末", "2026-10-10..2026-10-12"], ["last long weekend", "2026-10-10..2026-10-12"], ["family day", "2026-02-16..2026-02-16"], ["victoria day", "2026-05-18..2026-05-18"], ["bc day", "2026-08-03..2026-08-03"], ["labour day", "2026-09-07..2026-09-07"],
+    ["圣诞节前一周", "2026-12-13..2026-12-19"], ["the week before christmas", "2026-12-13..2026-12-19"], ["the day after halloween", "2026-11-01..2026-11-01"], ["圣诞节那几天", "2026-12-20..2026-12-26"], ["半年来", "2026-07-01..2026-12-31"],
+  ] as const) assert.equal(days(q), want, q);
+  // (Victoria Day is the Monday before the 25th of May, whichever day that is)
+  assert.deepEqual([2025, 2027, 2028].map((y) => feastAt(`victoria day ${y}`, "2029-01-01")!.when.from), ["2025-05-19", "2027-05-24", "2028-05-22"]);
+  // one that has not begun is none
+  assert.equal(feastAt("下旬", "2026-12-15"), undefined);
+  assert.equal(days("长周末", "2026-09-06"), "2026-09-05..2026-09-07");
+  assert.equal(days("上个长周末", "2026-09-06"), "2026-08-01..2026-08-03");
+});
+
+test("the month that kept the most or the least is one of the whole months, and what was kept can stand beside the month before", async () => {
+  const store = await demo(), each = [7, 8, 9, 10, 11].map((m) => ({ month: `2026-${String(m).padStart(2, "0")}`, value: figures(store, `${m} 月存了多少`)[0]!.value }));
+  const [most] = figures(store, "哪个月存得最多"), [least] = figures(store, "which month did I save the least");
+  assert.deepEqual([most!.label, most!.value], Object.values(each.reduce((a, b) => (b.value > a.value ? b : a))));
+  assert.deepEqual([least!.label, least!.value], Object.values(each.reduce((a, b) => (b.value < a.value ? b : a))));
+  assert.deepEqual(most!.bars.map((b) => b.label), each.map((e) => e.month));
+  // the later of two months is told, with the earlier beside it
+  for (const q of ["上个月比前一个月多存了多少", "did I save more than last month"]) { const [f] = figures(store, q); assert.deepEqual([f!.value, f!.baseline], [each[4]!.value, each[3]!.value], q); }
+  // (what came in and what went out, by the verbs for them)
+  for (const q of ["我 11 月赚了多少花了多少", "收入和支出 11 月"]) assert.equal(figures(store, q)[0]!.value, each[4]!.value, q);
+  const [paid] = figures(store, "highest income month");
+  assert.ok(paid!.extreme === "month" && paid!.bars.every((b) => b.value <= paid!.value));
+});
+
+test("how long until so much is put aside is at what a month keeps; a Chinese number is read as one", async () => {
+  const store = await demo(), [each] = figures(store, "平均每个月存多少");
+  for (const [q, amount] of [["再存多久能到一万", 1_000_000], ["存一万五要多久", 1_500_000], ["how long to save $10,000", 1_000_000], ["多久能存到 2000 块", 200_000]] as const) {
+    const t = told(store, q);
+    assert.ok(t.about === "saveup" && t.amount === amount && t.each === each!.value && t.months === each!.months, q);
+  }
+  // (a goal by its name is the goal's own answer)
+  assert.equal(told(store, "什么时候能存到目标").about, "goals");
+});
+
+test("the days with nothing spent are the ones no line of spending is on, as far as the statements go", async () => {
+  const store = await demo(), t = told(store, "这个月有几天没花钱"), kinds = new Set(figures(store, "这个月花了多少")[0]!.ids), busy = new Set(txns(store).filter((l) => kinds.has(l.id) && l.amount < 0).map((l) => l.posted));
+  assert.ok(t.about === "quiet" && t.of === 31);
+  assert.deepEqual(t.days, Array.from({ length: 31 }, (_, i) => `2026-12-${String(i + 1).padStart(2, "0")}`).filter((d) => !busy.has(d)));
+  const november = told(store, "no spend days in november");
+  assert.ok(november.about === "quiet" && november.of === 30 && november.days.every((d) => d.startsWith("2026-11")));
+});
+
+test("which statements are missing and when the next can be had is what the home says", async () => {
+  const store = await demo();
+  for (const q of ["缺哪些账单", "账单日是哪天", "when is my next statement", "which statements are missing"]) {
+    const t = told(store, q), due = statementsDue(store, TODAY);
+    assert.ok(t.about === "statements", q);
+    assert.deepEqual(t.items.map((i) => [i.account, i.last, i.missing, i.next?.ready]), due.map((s) => [s.account, s.last, s.missing.length, s.next?.ready]));
+  }
+});
+
+test("a side nothing was paid to is nothing; a time the records do not have is not", async () => {
+  const store = await book(...monthly(8, 12, "05", -2000, "NOODLE BAR", "dining"), ["2026-12-20", -900, "NOODLE BAR", "dining"]);
+  const [f] = figures(store, "外卖和堂食哪个花得多");
+  assert.deepEqual([f!.value, f!.baseline], [0, 10900]);
+  // (the book begins in August: there is no Christmas before this one to set it against)
+  assert.deepEqual(figures(store, "去年圣诞和今年圣诞哪个花得多"), []);
+  // and where the records do have the month, a month with none of it is nothing
+  const two = await book(...monthly(7, 12, "05", -2000, "NOODLE BAR", "dining"), ...monthly(7, 12, "09", -1000, "BUS PASS", "transport"), ["2026-12-20", -900, "PAPER LANTERN FILMS", "entertainment"]);
+  assert.deepEqual(figures(two, "这个月娱乐比上个月花得多吗").map((x) => [x.value, x.baseline]), [[900, 0]]);
+});
+
+test("an amount that is about so much is a tenth to either side, and the answer says which", async () => {
+  const store = await book(["2026-12-02", -4500, "A"], ["2026-12-03", -5500, "B"], ["2026-12-04", -4499, "C"], ["2026-12-05", -5501, "D"]);
+  for (const q of ["50 块左右的有哪些", "anything around $50"]) {
+    const a = ask(q, store, TODAY);
+    assert.ok(a.status === "answer" && a.results[0]!.count === 2, q);
+    assert.match(a.chips[0]!.text, /45.+55/);
+  }
+  assert.equal(figures(store, "exactly $45")[0]!.count, 1);
+});
+
+test("the account the most was spent from, a card that was paid off, and what was moved into savings", async () => {
+  const store = await demo(), [most] = figures(store, "哪张卡花得最多"), ids = accounts(store).map((a) => a.id);
+  assert.ok(most!.extreme === "account" && most!.bars.length === 3 && most!.bars.every((b) => ids.includes(b.account!) && b.value <= most!.value));
+  assert.equal(most!.bars.reduce((n, b) => n + b.value, 0), figures(store, "一共花了多少")[0]!.value);
+  for (const q of ["信用卡还了吗", "did I pay my credit card"]) { const [f] = figures(store, q); assert.deepEqual([f!.on, f!.value], ["2026-12-24", 99778], q); }
+  const savings = accounts(store).find((a) => a.kind === "savings")!.id, moved = figures(store, "how much did I move to savings")[0]!, by = new Map(txns(store).map((l) => [l.id, l]));
+  assert.ok(moved.count > 0 && moved.ids.every((id) => by.get(id)!.account === savings && by.get(id)!.amount > 0));
+});
+
+test("what there was when a past month ended, and what is to be paid in a month that is still to come", async () => {
+  const store = await demo();
+  for (const q of ["上个月我有多少钱", "how much did I have last month", "how much was I worth last month", "月初的时候我有多少钱"]) { const t = told(store, q); assert.ok(t.about === "have" && t.on === "2026-11-30", q); }
+  const february = told(store, "二月份有什么要付的");
+  assert.ok(february.about === "bills" && february.from === "2027-02-01" && february.to === "2027-02-28");
+  assert.ok(february.ahead.flatMap((a) => a.items).every((d) => d.day >= february.from && d.day <= february.to) && february.ahead.length > 0);
+});
+
+test("a shop that is new is one there have been records for a season without", async () => {
+  const store = await book(...monthly(6, 12, "05", -2000, "NOODLE BAR", "dining"), ["2026-07-08", -700, "OLD TEA ROOM", "dining"], ["2026-12-15", -900, "PAPER LANTERN CAFE", "dining"], ["2026-12-16", -1100, "PAPER LANTERN CAFE", "dining"], ["2026-12-20", -4000, "QUILL STUDIO", "shopping"]);
+  const all = figures(store, "这个月去了哪些新店")[0]!;
+  assert.deepEqual(all.lines!.map((l) => l.posted).sort(), ["2026-12-15", "2026-12-20"]);
+  assert.equal(figures(store, "这个月去了哪些新餐厅")[0]!.count, 1);
+  // (in the first season every shop would be new)
+  assert.deepEqual(figures(store, "八月去了哪些新店", TODAY), []);
+});
+
+test("what no statement says is said so: what was bought in a shop; and no payment is ever said to be missing", async () => {
+  const store = await demo();
+  for (const q of ["水果花了多少", "how much did I spend on snacks"]) assert.equal(told(store, q).about, "inside", q);
+  for (const q of ["有没有逾期", "is anything overdue"]) assert.equal(told(store, q).about, "card", q);
+});
+
+test("a word that is not understood is named, and left out only when the person says so; what is left is a question with an answer", async () => {
+  const store = await demo();
+  for (const [q, words, bare] of [
+    ["这学期外食花了多少？", ["这学期"], "外食花了多少"], ["和小明吃饭花了多少", ["小明"], "吃饭花了多少"], ["这学期的外食一共多少", ["这学期"], "外食一共多少"], ["我取消了哪些订阅", ["取消"], "我哪些订阅"], ["how much did I spend on groceries with Juno", ["Juno"], "how much did I spend on groceries"], ["买菜花得值不值", ["值不值"], "买菜花得"],
+  ] as const) {
+    assert.equal(ask(q, store, TODAY).status, "unknown", q);
+    assert.deepEqual(withoutRest(q, store, TODAY), { words: [...words], question: bare }, q);
+    assert.ok(ask(bare, store, TODAY).status !== "unknown", bare);
+  }
+  // nothing of it is left to ask, or nothing was strange in it
+  for (const q of ["天气怎么样", "给爸妈转了多少钱", "how much is a typical dinner", "what is the meaning of life", "这个月花了多少", ""]) assert.equal(withoutRest(q, store, TODAY), null, q);
+  // (only what is close to it is offered as close; what few of them have says more than what they all have)
+  assert.deepEqual(closest("天气怎么样", ["这个月花了多少", "哪里可以省"], 0.28), []);
+  const [zh, en] = [WAYS.map((w) => w[0]), WAYS.map((w) => w[1])];
+  for (const [q, near] of [["给爸妈转了多少钱", "谁给我转过钱？"], ["信用卡还剩多少额度", "信用卡还了吗？"], ["外食预算设多少合适", "预算还剩多少？"]] as const) assert.equal(closest(q, zh)[0], near, q);
+  for (const [q, near] of [["fixed vs variable costs", "What are my fixed costs?"], ["how much did I spend on grocries", "How much do I spend on groceries a month?"], ["wher did my mony go", "Where did my money go?"]] as const) assert.equal(closest(q, en)[0], near, q);
+});
+
+test("a slip in the spelling is offered put right, of a word it knows or of a shop's own name; and never taken for granted", async () => {
+  const store = await demo();
+  for (const [q, word, question] of [
+    ["how much did I spend on grocries", "groceries", "how much did I spend on groceries"], ["my subscritpions", "subscriptions", "my subscriptions"], ["how much did I spend at Velvetspon", "Velvetspoon", "how much did I spend at Velvetspoon"], ["dining in Novmber", "November", "dining in November"],
+  ] as const) {
+    assert.equal(ask(q, store, TODAY).status, "unknown", q);
+    assert.deepEqual(respelled(q, store, TODAY), { word, question }, q);
+  }
+  // another word altogether, two of them, or none that is strange
+  for (const q of ["how much did I spend on dragons", "stock gains on bonds", "how much did I spend this month", "这学期花了多少"]) assert.equal(respelled(q, store, TODAY), null, q);
 });

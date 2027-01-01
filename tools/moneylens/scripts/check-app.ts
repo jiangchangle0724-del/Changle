@@ -4322,11 +4322,20 @@ try {
     await answer.filter({ hasText: "12 月 24 日" }).waitFor();
     await privateStep();
     // In more of the words people use: a festival's days, the day with the most, how often, what part of it.
-    for (const [q, told] of [["感恩节花了多少", "10 月 10 日到 10 月 12 日花了"], ["上个月哪天花得最多", "上个月花得最多的一天"], ["多久去一次绒勺小馆", "天一次"], ["房租占支出多少", "房租占支出的"]] as const) {
+    for (const [q, told] of [["感恩节花了多少", "10 月 10 日到 10 月 12 日花了"], ["上个月哪天花得最多", "上个月花得最多的一天"], ["多久去一次绒勺小馆", "天一次"], ["房租占支出多少", "房租占支出的"], ["哪个月存得最多", "留下最多的月份"], ["再存多久能到一万", "按现在每个月留下"], ["这个月有几天没花钱", "11 月没花钱的日子"]] as const) {
       await question.fill(q);
       await question.press("Enter");
       await answer.filter({ hasText: told }).waitFor();
     }
+    await screen(demo, "demo-ask-quiet-zh", true);
+    // A word it does not know is named, and the question without it is the first thing offered.
+    await question.fill("这学期外食花了多少？");
+    await question.press("Enter");
+    await askSheet.locator(".ask-lost").filter({ hasText: "没看懂「这学期」" }).waitFor();
+    await screen(demo, "demo-ask-lost-zh", true);
+    await askSheet.locator(".ask-questions button").first().filter({ hasText: "去掉「这学期」" }).click();
+    await answer.filter({ hasText: "外食一共花了" }).waitFor();
+    assert.equal(await question.inputValue(), "外食花了多少");
     // And where to look first, to spend less: each leads to its lines, and Back to the answer.
     await question.fill("哪里可以省？");
     await question.press("Enter");

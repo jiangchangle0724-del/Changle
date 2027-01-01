@@ -91,6 +91,10 @@ export function nextOf(result: Extract<AskResult, { status: "answer" | "told" }>
     else if (told.about === "card") out.push(ask("askQOwe"), ask("askQEnough"), ask("askQBills"));
     else if (told.about === "budget") out.push(ask("askQWhere"), ask("askQLeft"));
     else if (told.about === "blind") out.push(ask("askQWhere"), ask("askQLargest"), ask("askQSubscriptions"));
+    else if (told.about === "inside") out.push(ask("askQAverage", { what: zh() ? inSentence("groceries", categoryText("groceries")) : t("askOn", { name: inSentence("groceries", categoryText("groceries")) }) }), ask("askQWhere"), ask("askQOften"));
+    else if (told.about === "quiet") out.push(ask("askQWhere"), ask("askQLeft"), ask("askQSave"));
+    else if (told.about === "saveup") out.push(ask("askQGoals"), ask("askQSave"), ask("askQKept"));
+    else if (told.about === "statements") out.push(ask("askQCard"), ask("askQBills"), ask("askQWhere"));
     else if (told.about === "save") out.push(ask("askQSubscriptions"), ask("askQWhere"), ask("askQLasts"));
     else if (told.about === "findings") out.push(ask("askQWhere"), ask("askQSave"), ask("askQBills"));
     else if (told.about === "runway") out.push(ask("askQKept"), ask("askQSave"), ask("askQHave"));
@@ -109,7 +113,8 @@ export function nextOf(result: Extract<AskResult, { status: "answer" | "told" }>
     const standing = first?.standing, bare = !what && !p.out;
     const why = month && standing && !standing.near ? ask(standing.by > 0 ? "askQWhyMore" : "askQWhyLess", { time, what: about }) : null;
     const usual = now && first?.usual === undefined ? ask("askQUsual", { time, what: about }) : null;
-    if (result.income) out.push(ask("askQPayday"), ask("askQKept"), ask("askQLeft"));
+    if (result.chips.some((c) => c.moved)) out.push(ask("askQCard"), ask("askQKept"), ask("askQHave"));
+    else if (result.income) out.push(ask("askQPayday"), ask("askQKept"), ask("askQLeft"));
     // (lines with no category yet, or charged twice, are to be looked at, not added up over the months)
     else if (result.chips.some((c) => c.kind === "kind" && /^(?:没分类|未分类|un|重复|cop|dup|charged)/i.test(c.text))) out.push(ask("askQLargest"), ask("askQWhere"), ask("askQLeft"));
     else if (intent === "total") out.push(...(why ? [why] : usual ? [usual] : []), ...(bare ? [...kept, ask("askQLargestIn", { time, what: "" })] : [ask("askQAverage", { what: about }), ask("askQTrend", { what: about }), ask("askQTimes", { time, what: about })].map(less)));
@@ -119,7 +124,7 @@ export function nextOf(result: Extract<AskResult, { status: "answer" | "told" }>
     else if (intent === "count" || intent === "latest" || intent === "list") out.push(ask("askQAverage", { what: about }), ...(intent === "count" ? [] : [ask("askQTimes", { time: intent === "list" ? time : "", what: about })]), ask("askQOften"));
     else if (intent === "every" || intent === "first") out.push(ask("askQAverage", { what: about }), ask("askQTrend", { what: about }), ask("askQOften"));
     else if (intent === "share") out.push(ask("askQTrend", { what: about }), ask("askQWhere"), ask("askQSave"));
-    else if (intent === "rise") out.push(ask("askQSubscriptions"), ask("askQBills"), ask("askQSave"));
+    else if (intent === "rise" || intent === "fresh" || intent === "newShops") out.push(ask("askQSubscriptions"), ask("askQBills"), ask("askQSave"));
     else if (intent === "extreme") out.push(ask("askQWhereIn", { time }), ask("askQOften"), ask("askQSubscriptions"));
     else if (intent === "kept") out.push(ask("askQWhereIn", { time: month ? time : "" }), ask("askQGoals"), ask("askQLeft"));
     else if (intent === "forecast") out.push(ask("askQLeft"), ask("askQBills"), ask("askQWhere"));
