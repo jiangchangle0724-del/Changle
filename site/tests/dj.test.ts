@@ -1190,7 +1190,7 @@ await test("youtube: a song's tempo for the floor: what to look its video up by,
   ok(danceBpm(0) === 120 && danceBpm(NaN) === 120 && danceBpm(-5) === 120, "no tempo: 120");
 });
 
-await test("youtube: the rooms server's /yt/bpm, against a stand-in YouTube and Deezer: the next track when one has no tempo, the next way to look it up when one finds nothing, the singer's own before a cover, five tracks at most", async () => {
+await test("youtube: the rooms server's /yt/bpm, against a stand-in YouTube and Deezer: the next track when one has no tempo, the next way to look it up when one finds nothing, the singer's own before a cover, five tracks at most (one of our own songs: tests/dj-tempo.test.ts)", async () => {
   type Videos = Record<string, { title: string; author_name: string }>;
   const ask = async (id: string, videos: Videos, searches: Record<string, unknown[]>, tempos: Record<number, number>) => {
     const asked: string[] = [];
@@ -1222,22 +1222,22 @@ await test("youtube: the rooms server's /yt/bpm, against a stand-in YouTube and 
       g.caches = realCaches;
     }
   };
-  const rick = { dQw4w9WgXcQ: { title: "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)", author_name: "Rick Astley" } };
+  const rick = { never_gonna: { title: "Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)", author_name: "Rick Astley" } };
   const versions = [{ id: 19, title: "Never Gonna Give You Up (Cake Mix)", title_short: "Never Gonna Give You Up", artist: { name: "Rick Astley" } }, { id: 20, title: "Never Gonna Give You Up", artist: { name: "Rick Astley" } }, { id: 21, title: "Never Gonna Give You Up", artist: { name: "Rick Astley" } }];
-  const r1 = await ask("dQw4w9WgXcQ", rick, { "Rick Astley - Never Gonna Give You Up": versions }, { 21: 113.24 });
+  const r1 = await ask("never_gonna", rick, { "Rick Astley - Never Gonna Give You Up": versions }, { 21: 113.24 });
   ok(r1.body?.bpm === 113.2 && r1.asked.join() === "video,search Rick Astley - Never Gonna Give You Up,track 20,track 21", `the first of his tracks has no tempo: the next one's (${JSON.stringify(r1.body)}: ${r1.asked.join(" / ")})`);
-  const jay = { DYptgVvkVLQ: { title: "周杰倫 Jay Chou【晴天 Sunny Day】-Official Music Video", author_name: "周杰倫 Jay Chou" } };
-  const r2 = await ask("DYptgVvkVLQ", jay, { "Jay Chou 晴天": [{ id: 30, title: "晴天", artist: { name: "Jay Chou" } }] }, { 30: 69 });
+  const jay = { sunny_day_x: { title: "周杰倫 Jay Chou【晴天 Sunny Day】-Official Music Video", author_name: "周杰倫 Jay Chou" } };
+  const r2 = await ask("sunny_day_x", jay, { "Jay Chou 晴天": [{ id: 30, title: "晴天", artist: { name: "Jay Chou" } }] }, { 30: 69 });
   ok(r2.body?.bpm === 69 && r2.asked.join() === "video,search 周杰倫 Jay Chou 晴天 Sunny Day,search Jay Chou 晴天,track 30", `the whole title finds nothing: his Latin name and the song's (${JSON.stringify(r2.body)}: ${r2.asked.join(" / ")})`);
   const cover = [{ id: 40, title: "晴天", artist: { name: "Someone" } }];
-  const r3 = await ask("DYptgVvkVLQ", jay, { "周杰倫 Jay Chou 晴天 Sunny Day": cover, "Jay Chou 晴天": [...cover, { id: 41, title: "晴天", artist: { name: "周杰倫" } }] }, { 40: 70, 41: 68.9 });
+  const r3 = await ask("sunny_day_x", jay, { "周杰倫 Jay Chou 晴天 Sunny Day": cover, "Jay Chou 晴天": [...cover, { id: 41, title: "晴天", artist: { name: "周杰倫" } }] }, { 40: 70, 41: 68.9 });
   ok(r3.body?.bpm === 68.9 && !r3.asked.includes("track 40"), `his own track, found by the second way, before a cover found by the first (${JSON.stringify(r3.body)}: ${r3.asked.join(" / ")})`);
-  const r4 = await ask("DYptgVvkVLQ", jay, { "Jay Chou 晴天": cover, "周杰倫 晴天": cover }, { 40: 70 });
+  const r4 = await ask("sunny_day_x", jay, { "Jay Chou 晴天": cover, "周杰倫 晴天": cover }, { 40: 70 });
   ok(r4.body?.bpm === 70 && r4.asked.filter((a) => a === "track 40").length === 1, `only a cover: its tempo, looked up once (${JSON.stringify(r4.body)}: ${r4.asked.join(" / ")})`);
-  const r5 = await ask("DYptgVvkVLQ", jay, {}, {});
+  const r5 = await ask("sunny_day_x", jay, {}, {});
   ok(r5.body?.bpm === null && r5.body?.why === "match" && r5.asked.filter((a) => a.startsWith("search")).length === 3, `nothing anywhere: null, "match", three ways tried (${JSON.stringify(r5.body)})`);
   const many = Array.from({ length: 8 }, (_, i) => ({ id: 50 + i, title: "Never Gonna Give You Up", artist: { name: "Rick Astley" } }));
-  const r6 = await ask("dQw4w9WgXcQ", rick, { "Rick Astley - Never Gonna Give You Up": many }, {});
+  const r6 = await ask("never_gonna", rick, { "Rick Astley - Never Gonna Give You Up": many }, {});
   ok(r6.body?.bpm === null && r6.body?.why === "tempo" && r6.asked.filter((a) => a.startsWith("track")).length === 5, `his tracks have no tempo: null, "tempo", five looked at (${JSON.stringify(r6.body)}: ${r6.asked.filter((a) => a.startsWith("track")).length})`);
   const r7 = await ask("abcdefghijk", {}, {}, {});
   ok(r7.body?.bpm === null && r7.body?.why === "video" && r7.asked.join() === "video", "no such video: null, \"video\"");

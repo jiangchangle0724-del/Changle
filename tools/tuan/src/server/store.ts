@@ -1,6 +1,6 @@
 import { SUBS_PER_ORDER, type PushSub, type PushLang } from "../engine/push";
 import type { NewEvent } from "../engine/events";
-import { dueOf, taxesNow } from "../engine/summary";
+import { dueOf, owesBack, taxesNow } from "../engine/summary";
 import { ANSWERS_CHARS, ANSWERS_KEPT, keptAs, usualOf } from "../engine/answers";
 import { badgeScore, healthOf, shopBadges, type BuyerFacts, type ShopFacts } from "../engine/badges";
 import type { Permits } from "../engine/permits";
@@ -334,7 +334,7 @@ export async function offerHead(db: D1Database, offerId: string): Promise<{ titl
 // The last unpaid step distinguishes a scale correction from an intentional unmark.
 // Both are recorded in the same transaction as the mark itself.
 const recheck = (code: string) => `(SELECT note FROM order_steps WHERE order_code = ${code} AND kind = 'unpaid' ORDER BY id DESC LIMIT 1) = 'weighed'`;
-const ORDER_COLS = `code, offer_id, seq, name, phone, wechat, how, pickup_id, rule_id, address, note, status, paid_at, picked_at, track, goods, fee, final, off, deals, deal_code, pieces, rev, created_at, updated_at, slot_at, slot_end, agreement, gift_id, ref, invited_by, refunded, here_at, here_note, received_at, here_seen_at, sample, gst, pst, tip, gst_rate, pst_rate, present, party, short, if_out, COALESCE(json_extract(agreement, '$.rule.kind') = 'post', EXISTS (SELECT 1 FROM delivery_rules d WHERE d.id = rule_id AND d.kind = 'post')) AS is_post, CASE WHEN paid_at IS NULL THEN ${recheck("code")} END AS recheck`;
+const ORDER_COLS = `code, offer_id, seq, name, phone, wechat, how, pickup_id, rule_id, address, note, status, paid_at, picked_at, track, goods, fee, final, off, deals, deal_code, pieces, rev, created_at, updated_at, slot_at, slot_end, agreement, gift_id, ref, invited_by, refunded, here_at, here_note, received_at, here_seen_at, sample, gst, pst, tip, gst_rate, pst_rate, present, party, short, if_out, had, had_at, COALESCE(json_extract(agreement, '$.rule.kind') = 'post', EXISTS (SELECT 1 FROM delivery_rules d WHERE d.id = rule_id AND d.kind = 'post')) AS is_post, CASE WHEN paid_at IS NULL THEN ${recheck("code")} END AS recheck`;
 const LINE_COLS = "order_code, item_id, name, unit, price, qty, actual, meal, taxed";
 /** …read order by order, for many at once: `l`, after the orders they're of, however they come (withLines puts them in their places). */
 const LINES_OF = `${LINE_COLS}, pos`.replace(/\w+/g, "l.$&");
@@ -383,6 +383,7 @@ const orderOf = (r: Row, lines: OrderLine[]): Order => ({
   ...(r.present ? { to: toIn(r.present) ?? undefined } : {}),
   ...(r.party ? { party: partyIn(r.party) ?? undefined } : {}),
   ...(r.short ? { short: shortIn(r.short) ?? undefined } : {}),
+  ...(r.had === null || r.had === undefined ? {} : { had: { cents: num(r.had), at: num(r.had_at) } }),
   ...(r.if_out ? { ifOut: readIfOut(r.if_out) } : {}),
   // (税和小费, T73: only where there are any)
   ...(num(r.gst ?? 0) || num(r.pst ?? 0) || num(r.tip ?? 0) || num(r.gst_rate ?? 0) || num(r.pst_rate ?? 0)
@@ -642,7 +643,7 @@ const HAD_OF = `SELECT o.phone_key, o.name, o.phone, o.wechat, 'order' AS had, o
 export async function payOrdersOf(db: D1Database, shopId: string, since: number, limit: number): Promise<PayOrder[]> {
   const { results } = await db
     .prepare(
-      `SELECT o.code, o.offer_id, f.kind, f.title, o.seq, o.name, o.status, o.paid_at, o.rev, o.final,
+      `SELECT o.code, o.offer_id, f.kind, f.title, o.seq, o.name, o.status, o.paid_at, o.rev, o.final, o.had,
               CASE WHEN o.paid_at IS NULL THEN ${recheck("o.code")} END AS recheck, MAX(0, MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off) + o.gst + o.pst + o.tip - o.refunded) AS due, o.created_at,
               (SELECT said_paid_at FROM order_talks t WHERE o.paid_at IS NULL AND t.code = o.code) AS claimed
        FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ? AND o.created_at >= ? ORDER BY o.created_at DESC, o.seq DESC LIMIT ?`,
@@ -662,6 +663,7 @@ export async function payOrdersOf(db: D1Database, shopId: string, since: number,
     state: r.status === "cancelled" ? "cancelled" : r.paid_at === null ? "unpaid" : "paid",
     createdAt: num(r.created_at),
     ...(num(r.claimed) && { claimed: num(r.claimed) }),
+    ...(r.had === null ? {} : { had: num(r.had) }),
   }));
 }
 
@@ -932,7 +934,7 @@ export async function answerIssue(db: D1Database, order: Order, answer: IssueAns
     db.prepare(`UPDATE issues SET reply = ?3, refund = ?4, replied_at = ?5,
       closed_at = CASE WHEN ?6 = 0 THEN NULL ELSE COALESCE(closed_at, ?5) END
       WHERE order_code = ?1 AND ${AS_READ}`).bind(order.code, order.rev, answer.reply, answer.refund, now, answer.closed ? 1 : 0),
-    db.prepare("UPDATE orders SET refunded = ?3, rev = rev + 1, updated_at = ?4 WHERE code = ?1 AND rev = ?2 AND status != 'cancelled' AND changes() = 1")
+    db.prepare("UPDATE orders SET had = MAX(0, had - (?3 - refunded)), refunded = ?3, rev = rev + 1, updated_at = ?4 WHERE code = ?1 AND rev = ?2 AND status != 'cancelled' AND changes() = 1")
       .bind(order.code, order.rev, answer.refund ?? 0, now),
   ]);
   return done[1].meta.changes > 0;
@@ -1454,7 +1456,7 @@ export async function cancelOrder(db: D1Database, order: Order, now: number): Pr
   const owed = calledOff(order, now);
   const done = await db.batch([
     db.prepare(`${moveStock("-")} AND ${AS_READ}`).bind(order.code, order.rev),
-    db.prepare("UPDATE orders SET status = 'cancelled', short = COALESCE(?4, short), rev = rev + 1, updated_at = ?3 WHERE code = ?1 AND rev = ?2 AND status != 'cancelled'").bind(order.code, order.rev, now, owed && JSON.stringify(owed)),
+    db.prepare("UPDATE orders SET status = 'cancelled', short = COALESCE(?4, short), had = NULL, had_at = NULL, rev = rev + 1, updated_at = ?3 WHERE code = ?1 AND rev = ?2 AND status != 'cancelled'").bind(order.code, order.rev, now, owed && JSON.stringify(owed)),
   ]);
   return done[1].meta.changes > 0;
 }
@@ -1486,7 +1488,7 @@ export async function markPayments(db: D1Database, shopId: string, offerId: stri
       SELECT code, ?5, ?6, 'shop', ?7 FROM orders WHERE code IN (${eligible})`)
       .bind(...args, now, on ? "paid" : "unpaid", by),
     // (有一样没货了, T198: marked now, that much was paid and no more; not paid, there's nothing to give back)
-    db.prepare(`UPDATE orders SET paid_at = ?5, updated_at = ?6, rev = rev + 1,
+    db.prepare(`UPDATE orders SET paid_at = ?5, updated_at = ?6, rev = rev + 1, had = NULL, had_at = NULL,
       short = CASE WHEN json_extract(short, '$.backAt') IS NULL THEN json_remove(short, '$.back') ELSE short END
       WHERE code IN (${eligible}) RETURNING code`).bind(...args, on ? now : null, now),
   ]);
@@ -1518,22 +1520,37 @@ export async function markHere(db: D1Database, code: string, note: string, now: 
   return done.meta.changes > 0;
 }
 
-/** What the scale said for some of an order's lines, and what the order comes to now (null while something still waits). False when the order changed in the meantime. */
+/**
+ * What the scale said for some of an order's lines, and what the order comes to now (null while something still waits). One that
+ * was paid for and comes to something else is to be looked at again, with what they had paid kept (T204: what was still to be
+ * given back is in it); weighed back to just that, it's paid for as it was. False when the order changed in the meantime.
+ */
 export async function weighOrder(db: D1Database, order: Order, weights: { itemId: string; actual: number | null }[], next: Pick<Order, "lines" | "final">, now: number, by: string): Promise<boolean> {
   // (税, T73: on what the scale said)
   const taxes = order.rates ? taxesNow({ ...order, lines: next.lines }) : { gst: 0, pst: 0 };
-  const changed = order.paidAt !== null && dueOf(order) !== dueOf({ ...order, ...next, ...taxes });
+  const due = dueOf({ ...order, ...next, ...taxes });
+  const changed = order.paidAt !== null && dueOf(order) !== due;
+  const again = order.paidAt === null && next.final !== null && order.had?.cents === due;
   const done = await db.batch([
     db.prepare(`INSERT INTO order_steps (order_code, at, kind, who, name, note)
-      SELECT ?1, ?3, 'unpaid', 'shop', ?4, 'weighed' WHERE ?5 AND ${AS_READ}`)
-      .bind(order.code, order.rev, now, by, changed ? 1 : 0),
+      SELECT ?1, ?3, ?5, 'shop', ?4, 'weighed' WHERE ?5 != '' AND ${AS_READ}`)
+      .bind(order.code, order.rev, now, by, changed ? "unpaid" : again ? "paid" : ""),
     db
       .prepare(
         `UPDATE order_items SET actual = (SELECT json_extract(j.value, '$.actual') FROM json_each(?3) AS j WHERE json_extract(j.value, '$.itemId') = order_items.item_id)
          WHERE order_code = ?1 AND item_id IN (SELECT json_extract(j.value, '$.itemId') FROM json_each(?3) AS j) AND ${AS_READ}`,
       )
       .bind(order.code, order.rev, JSON.stringify(weights)),
-    db.prepare("UPDATE orders SET final = ?3, gst = ?6, pst = ?7, paid_at = CASE WHEN ?5 THEN NULL ELSE paid_at END, rev = rev + 1, updated_at = ?4 WHERE code = ?1 AND rev = ?2 AND status != 'cancelled'").bind(order.code, order.rev, next.final, now, changed ? 1 : 0, taxes.gst, taxes.pst),
+    db
+      .prepare(
+        `UPDATE orders SET final = ?3, gst = ?6, pst = ?7, rev = rev + 1, updated_at = ?4,
+           paid_at = CASE ?5 WHEN 'changed' THEN NULL WHEN 'again' THEN had_at ELSE paid_at END,
+           had = CASE ?5 WHEN 'changed' THEN ?8 WHEN 'again' THEN NULL ELSE had END,
+           had_at = CASE ?5 WHEN 'changed' THEN paid_at WHEN 'again' THEN NULL ELSE had_at END,
+           short = CASE WHEN ?5 = 'changed' AND json_extract(short, '$.backAt') IS NULL THEN json_remove(short, '$.back') ELSE short END
+         WHERE code = ?1 AND rev = ?2 AND status != 'cancelled'`,
+      )
+      .bind(order.code, order.rev, next.final, now, changed ? "changed" : again ? "again" : "", taxes.gst, taxes.pst, dueOf(order) + owesBack(order)),
   ]);
   return done[2].meta.changes > 0;
 }

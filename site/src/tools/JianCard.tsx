@@ -23,7 +23,7 @@ export function JianCard() {
         category="tool"
         size="wide"
         isNew={new Date().toISOString().slice(0, 10) < NEW_UNTIL}
-        line={zh ? "紫微、八字、星盘一起看你的感情；也能问卦、抽塔罗、测性格" : "Your birth chart read three ways, love first. Or I Ching coins, tarot and personality tests."}
+        line={zh ? "照你的命盘，画出你的那个人；也能看命盘、问卦、抽塔罗、测性格" : "What your person looks like, painted from your birth chart. Or coins, tarot and personality tests."}
         // in this tab's language, which it keeps from then on
         href={`${JIAN}/?lang=${lang}`}
         // a link to another address: the browser does it

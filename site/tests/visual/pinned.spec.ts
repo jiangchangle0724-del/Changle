@@ -100,8 +100,9 @@ for (const path of PAGES)
     await page.route('**/api/{member,sf/stats}', route => route.fulfill({ json: {} }));
     await page.goto(path);
     await expect(page.locator('#shell')).toHaveCount(0);
-    // (the watcher comes after the page itself is painted, and behind its own files)
-    await expect(page.locator('html')).toHaveClass(boxed, { timeout: 15_000 });
+    // (the watcher comes after the page itself is painted, and behind its own files. Three pages in a row have a figure in 3D on them: when
+    // all three start at once, on a machine without a graphics card, that takes one of them more than a quarter of a minute)
+    await expect(page.locator('html')).toHaveClass(boxed, { timeout: 45_000 });
     await expect(page.locator('.game-loading')).toHaveCount(0);
     for (const by of [420, 420, -300]) await pull(page, by);
     expect(await glass(page)).toEqual({ off: 0, worst: 0, window: 0 });

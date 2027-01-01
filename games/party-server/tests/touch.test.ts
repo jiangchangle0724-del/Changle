@@ -135,7 +135,8 @@ describe("the 团子's", () => {
       }
       if (worst > 0.03) deep.push(id);
     }
-    assert.ok(deep.length <= ALL.length * 0.14, `${deep.length} of ${ALL.length}: ${deep.join(" ")}`);
+    // (the school exercises have more arms straight up past the ears than any dance)
+    assert.ok(deep.length <= ALL.length * 0.17, `${deep.length} of ${ALL.length}: ${deep.join(" ")}`);
     void moveAnim;
   });
 });

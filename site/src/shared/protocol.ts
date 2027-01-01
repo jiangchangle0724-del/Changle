@@ -22,7 +22,8 @@ import type { LcColor, LcPending } from "./lastcard/cards";
 import type { PassView } from "./drawPass";
 import type { BestLine, How, TitleId } from "./punchline";
 import type { SongCard } from "./songs";
-import type { Owner, Team, Three, Turn, WordLang } from "./passphrase/rules";
+import type { Extra } from "../data/passphrase";
+import type { Medal, Owner, Team, Three, Turn, WordLang } from "./passphrase/rules";
 import type { Fall as Laugh, RoundLog as LaughLog } from "./crack/rules";
 import type { Fall, RoundLog, Stretch } from "./spill/rules";
 import type { Awards as ShotAwards, Pic as ShotPic, Spot as ShotSpot, Standing as ShotStanding, Turn as ShotTurn } from "./shot/rules";
@@ -37,9 +38,8 @@ import type { EveHas, EveSong, EveStep, EveView } from "./eve";
 
 export const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/;
-export const MAX_SEATS = 15;
-/** Chairs with this game on the table, or at its front: 趁热打铁 is eight a side, a phone each. */
-export const seatsAt = (game: string | null | undefined) => (game === "strike" ? 16 : MAX_SEATS);
+/** Chairs at a table, whatever is on it (Steve, 2026-12-31: twenty; it was fifteen). A game may take fewer at a time: `maxPlayers` in games/registry.ts. */
+export const MAX_SEATS = 20;
 
 export type GameId =
   | "truth"
@@ -154,6 +154,8 @@ export type Fx =
   | "cold"
   | "toss"
   | "boil"
+  /** 打碟's 教她踩拍子: a player's taps along with the song, for the big screen (data: server times) */
+  | "taps"
   | "drop"
   | "ask"
   | "req"
@@ -341,6 +343,10 @@ export type TruthView = {
   shown?: TruthShown;
   /** the piece that is playing now (for a card, or because the host asked for one between two spins) */
   show?: TruthShow;
+  /** ...when that's 猜歌名: the song game itself, as this phone sees it, and who is in it (the same as in 国王游戏, `KingView.play`) */
+  play?: { at: number; game: "tune"; who: string[]; v: TuneView | null };
+  /** ...and who won and who lost the last of those */
+  raced?: { win: string[]; lose: string[] };
   /** its place in its kind's list, for the phones that see it to remember they've met it (shared/truthMet.ts) */
   card?: number;
   /** 结算: the countries this game's cards came from, by flag */
@@ -515,8 +521,11 @@ export type PassphraseView = {
   lang: WordLang;
   /** nobody has said which language yet: the host's phone says its own */
   fresh?: true;
-  /** some of 温哥华's words among them */
+  /** what is mixed in with the everyday words (missing: a rooms server from before 2026-12-31, which only says `van`) */
+  packs?: Extra[];
   van: boolean;
+  /** 午夜场: the grown-ups' words, and nothing else */
+  night?: boolean;
   timer: boolean;
   /** what three people play: one team, or two captains and one agent for both */
   three: Three;
@@ -543,6 +552,8 @@ export type PassphraseView = {
   turns: Turn[];
   winner: Team | null;
   why: "found" | "killer" | null;
+  /** once it's over: who did what best */
+  medals?: Medal[];
   /** who points at which card (-1: that'll do), and how many it takes */
   votes: Record<string, number>;
   need: number;
@@ -1247,8 +1258,10 @@ export type TuneView = {
   mood: string;
   /** the pool the host picked has no songs: pick another */
   noSongs: boolean;
-  /** a few songs in the middle of another game (国王游戏), and then back to it */
+  /** a few songs in the middle of another game (国王游戏, 真心话大冒险), and then back to it */
   once?: boolean;
+  /** ...where a wrong title costs nothing: what losing does is on the dare's card */
+  free?: boolean;
   /** quiz: who has answered (not what), this phone's own pick, and at the reveal everyone who got it */
   answered: string[];
   mine: number | null;
@@ -1931,8 +1944,11 @@ export type StrokeOp =
 export type Stroke = { id: string; c: string; w: number; p: number[] };
 
 export type ClientMsg =
-  /** `key`: what shows this phone is the one that sat down as `pid` (which everyone at the table knows); the server keeps its fingerprint */
-  | { t: "hello"; pid: string; name: string; create?: boolean; auth?: string; screen?: boolean; game?: string; look?: { c?: number; h?: string }; key?: string }
+  /**
+   * `key`: what shows this phone is the one that sat down as `pid` (which everyone at the table knows); the server keeps its fingerprint.
+   * `many`: this page takes several messages at once, a list of them in one (a page from before 2026-12-31 gets each by itself).
+   */
+  | { t: "hello"; pid: string; name: string; create?: boolean; auth?: string; screen?: boolean; game?: string; look?: { c?: number; h?: string }; key?: string; many?: boolean }
   | { t: "act"; a: Action }
   | { t: "stroke"; op: StrokeOp }
   /** from a big screen: nothing can be heard from it (nobody has tapped it yet, or its sound is off), or now it can */

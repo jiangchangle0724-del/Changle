@@ -2,7 +2,7 @@
  * 谁是卧底's stage (src/party/undercover/): where everyone stands, and the machinery that moves them.
  * Run with `npx tsx tests/undercover-stage.test.ts`.
  *  1. The table's sums: a point of the table and the point of the screen over it are each other's way back.
- *  2. Round the table, on every phone and with 4 to 15 people: everyone is on the screen, clear of the
+ *  2. Round the table, on every phone and with 4 to 20 people: everyone is on the screen, clear of the
  *     top bar and the words, and nobody hides more than half of the one next to them.
  *  3. In the line-up: everyone, hat and name included, inside what is free; nobody on top of anybody;
  *     no row of one under a full row.
@@ -60,7 +60,7 @@ const FRAMES: [string, Frame][] = [
   let at = "";
   let bar = "";
   for (const [name, f] of FRAMES)
-    for (let n = 4; n <= 15; n++) {
+    for (let n = 4; n <= 20; n++) {
       const m = room(f, n);
       const spots = Array.from({ length: n }, (_, i) => ({ ...onTable((i * 2 * Math.PI) / n), i }));
       for (const s of spots) {
@@ -85,12 +85,14 @@ const FRAMES: [string, Frame][] = [
   let tight = "";
   let alone = "";
   let least = 99;
+  let crowd = 99;
   for (const [name, f] of FRAMES)
-    for (let n = 2; n <= 15; n++)
+    for (let n = 2; n <= 20; n++)
       for (const label of [30, 46]) {
         const { spots, cols, rows, across } = lineup(f, n, { label });
         const where = `${name}, ${n} people, ${cols}×${rows}`;
-        least = Math.min(least, spots[0].s * BODY);
+        if (n <= 15) least = Math.min(least, spots[0].s * BODY);
+        else crowd = Math.min(crowd, spots[0].s * BODY);
         for (const s of spots) {
           const half = (s.s * BODY) / 2;
           if (s.x - half < f.left - 1 || s.x + half > f.w - f.right + 1 || s.y - s.s * HAT < f.top - 1 || s.y + label > f.h - f.bottom + 1) out ||= `${where}: ${s.x.toFixed(0)},${s.y.toFixed(0)} ×${s.s.toFixed(0)}`;
@@ -105,6 +107,8 @@ const FRAMES: [string, Frame][] = [
   ok(!tight, `nobody stands on anybody${tight && `: ${tight}`}`);
   ok(!alone, `the rows are even${alone && `: ${alone}`}`);
   ok(least > 26, `and nobody is too small to press (${least.toFixed(0)}px across at the smallest)`);
+  // (their lines are under them, a finger high: that is where a full table votes)
+  ok(crowd > 20, `nor to tell apart, up to twenty (${crowd.toFixed(0)}px)`);
 }
 
 // ---------- the machine, with a clock of our own ----------
@@ -188,7 +192,7 @@ const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.
 {
   let wrong = "";
   let far = 0;
-  for (let n = 4; n <= 15; n++) {
+  for (let n = 4; n <= 20; n++) {
     const { e, at, ids, events } = table(n);
     e.spin = "free";
     const p = at("p0");
@@ -209,7 +213,7 @@ const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.
 }
 {
   let wrong = "";
-  for (let n = 4; n <= 15; n++)
+  for (let n = 4; n <= 20; n++)
     for (const way of [-1, 1]) {
       const { e, at, ids } = table(n);
       e.spin = "step";
@@ -247,7 +251,7 @@ const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.
 // ---------- 5. who starts ----------
 {
   let wrong = "";
-  for (let n = 4; n <= 15; n++)
+  for (let n = 4; n <= 20; n++)
     for (const k of [0, 1, Math.floor(n / 2), n - 1]) {
       const { e, ids, events } = table(n);
       e.whirl(ids[k], 2, 2500);

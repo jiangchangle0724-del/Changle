@@ -8,7 +8,7 @@ import { Dumpling, type Wear } from "./TruthDumpling";
 import { LimitPills, LimitsWhat } from "./TruthLimits";
 import "./TruthDare.css";
 
-const MOST = 15;
+const MOST = 20;
 const NAME = 14;
 
 /**

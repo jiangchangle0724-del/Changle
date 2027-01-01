@@ -147,6 +147,9 @@ OUTFITS = {
     "track-b": ("boy", H.crop, [T.cap, T.phones], lambda: track("boy", False), S.TRAINER + [SOCK]),
     # a school's tracksuit and its red scarf
     "school-g": ("girl", H.ponytail, [], lambda: track("girl", False, True), S.TRAINER + [SOCK]),
+    # and the same without it, for the secondary school's two sets: a boy, a girl
+    "school-b": ("boy", H.crop, [], lambda: track("boy", False), S.TRAINER + [SOCK]),
+    "senior-g": ("girl", H.bob, [], lambda: track("girl", False), S.TRAINER + [SOCK]),
     "pop-g": ("girl", H.twintails, [], lambda: C.tee(0.945, 0.105, 0.006, 0.0, True)[0] + C.bare_arms(0.045) + C.skirt(0.665, 0.250, 24) + C.bare_legs(0.05) + C.high_socks(), S.TRAINER),
     "jeans-g": ("girl", H.bob, [T.bow], lambda: C.tee(0.938, 0.115, 0.009, 0.0)[0] + C.bare_arms(0.055) + C.jeans(True), S.TRAINER + [SOCK]),
     "dress-g": ("girl", H.long, [T.blossom], lambda: C.bodice()[0] + C.bare_arms(0.070) + C.skirt(0.560, 0.285, tiers=3, y0=F.HIP_Y + 0.085) + C.bare_legs(0.05), S.SLIPPER),

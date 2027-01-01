@@ -89,10 +89,12 @@ function write(name: string, slices: readonly Slice[], only?: Lang): string {
     return spell(zh) + (en === zh ? "0" : "1" + spell(en));
   };
   const list = slices.slice(0, WRITTEN.most);
+  // (a full table's wheel has more than the sixteen that four bits count: it says so in front)
+  const long = list.length > 16;
   return (
-    "100" +
+    (long ? "110" : "100") +
     spell(tidy(name, NAME_MAX)) +
-    bits(list.length - 1, 4) +
+    bits(list.length - 1, long ? 5 : 4) +
     list
       .map((x) => {
         const w = widthOf(x) === WIDTHS.small ? "10" : widthOf(x) === WIDTHS.big ? "11" : "0";
@@ -117,14 +119,15 @@ function read(line: string): { name: string; slices: Slice[] } | null {
     const p = [...PRESETS, ...SEASONS].find((x) => x.id === id);
     return p && r.done ? { name: "", slices: p.slices.map((x) => ({ ...x, label: { ...x.label } })) } : null;
   }
-  if (how !== 0) return null;
+  if (how !== 0 && how !== 2) return null;
   const both = (): T => {
     const zh = tidyLabel(r.words());
     return { zh, en: (r.take(1) ? tidyLabel(r.words()) : "") || zh };
   };
   const name = tidy(r.words(), NAME_MAX);
   const slices: Slice[] = [];
-  for (let n = r.take(4) + 1, i = 0; i < n; i++) {
+  for (let n = r.take(how === 2 ? 5 : 4) + 1, i = 0; i < n; i++) {
+    if (i >= WRITTEN.most) return null;
     const w = r.take(1) ? { w: r.take(1) ? WIDTHS.big : WIDTHS.small } : {};
     const own = (toy: OwnToy, label: T): Slice => ({ id: `own-${toy}-l${i.toString(36)}`, kind: "custom", label, ...w });
     const what = r.take(2);

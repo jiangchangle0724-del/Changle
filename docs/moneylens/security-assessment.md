@@ -3164,13 +3164,36 @@ WebAssembly, fetch the app's public files, and nothing more. It cannot reach `/a
 | Pictures of other people's bills | A person chooses them | As for any statement (ALLOW-4): the terms ask that the accounts are one's own |
 | Seeing that someone reads pictures | The first time, eleven megabytes are fetched | A network log shows that an address fetched the files that read pictures; they are the same for everyone and nothing says what was read |
 
-**What the browser keeps.** The four files in its HTTP cache, as it keeps the app's others. Nothing in `localStorage`,
-nothing new in IndexedDB.
+**A bank's statement** (31 December 2026: a photograph of the paper, a scan, a screenshot of its PDF, of the bank's own
+page or of the list in its app) goes the same way: the same worker and policy, the same four files, the same page memory. What was read on it, text
+and where it stands, then goes to the readers' worker (`src/core/scans.ts`, `default-src 'none'`) and is read by the rules
+of a PDF's text (IMP-4), with the same limits and clock. A statement has a name, an address and full numbers on it, as its
+PDF has: they are read with the rest, held in memory while the lines are looked at, and never saved, since only the lines
+are, with numbers masked. Where the balances leave no choice, an amount that could not be read is worked out from them; it
+is marked, and shown beside its part of the picture before anything is saved. A picture that leads to a wrong figure is the
+threat it was (above); against it stand the statement's own balances, which a bill of an app does not have.
+
+**A scanned PDF** (IMP-4 as amended, 31 December 2026) has no text to take out: its pages are drawn on a canvas that is never
+shown (`src/web/pdfdraw.ts`), made into pictures in the page's memory (`src/web/canvasfile.ts`), and go the same way. The file
+is opened as it is for its text: nothing in it is run (`isEvalSupported: false`), no font of its own is put into the page,
+nothing is fetched. Comments and form fields laid over a page are left out. What scanners write their pages in (JBIG2 and a
+fax's coding; JPEG 2000) PDF.js opens with WebAssembly, or with a script it fetches; neither is let in by the policy its
+worker has, and that policy is not loosened. The scripts that do the same (PDFium's decoder and OpenJPEG, as PDF.js 6.5.438
+carries them, turned into plain JavaScript) are built into a second worker, `assets/pdf-scans-<hash>.js`, with the same policy
+as the first; it is loaded only when a PDF turns out to be a scan, and ended as soon as the pages are drawn. A picture made to
+harm such a decoder has that worker to harm, which has no storage, no session and no way out, and one picture of more than 80
+million dots is not opened. A photograph or a scan that lies on its side or stands on its head is turned, in the same memory.
+
+**What the browser keeps.** The four files in its HTTP cache, as it keeps the app's others, and the worker for scans where one
+was read. Nothing in `localStorage`, nothing new in IndexedDB.
 
 **Tests.** `tests/shots.test.ts` (from pieces of text to payments: both apps, English, refunds, moves, cut rows,
 overlapping pictures, the month's total, a line put right), `tests/ocr.test.ts` (the reader around stand-ins for the
-networks, and the worker's loader), `tests/ledger.test.ts` (a bill, then the next picture of it), `tests/third-import.test.ts`
-(the policy, and what the code may touch), `scripts/check-app.ts` (two invented pictures through the real networks).
+networks, and the worker's loader), `tests/scans.test.ts` (a bank's statement: what a reading leaves out put right, a page
+that leans, pictures that go on from each other, amounts worked out), `tests/applist.test.ts` (an app's list),
+`tests/ledger.test.ts` (a bill, then the next picture of it), `tests/pdfscan.test.ts` (a scan told from a PDF with text, its
+pages within their limits, a fax's coding and JPEG 2000 opened), `tests/third-import.test.ts`
+(the policy, and what the code may touch), `scripts/check-app.ts` (four invented pictures through the real networks).
 
 ### 1.36 Excel workbooks and zips (IN-1 and IN-5 as amended, 24 December 2026)
 

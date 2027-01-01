@@ -4566,11 +4566,11 @@ function outNow(runs: ReadonlyMap<string, Run> | null, code: string, now: number
 async function customPage(db: D1Database, shop: Shop, one: KeptCustom, now: number): Promise<CustomPage> {
   const [plan, photos] = await Promise.all([customPlanOf(db, shop.id), customPhotosOf(db, [one.code]).then((all) => all.get(one.code) ?? [])]);
   const { color, logo, wechat, phone, email, instagram } = shop.look;
-  const { code, kind, what, answers, words, like, day, askedDay, how, address, name, status, quote, depositAt, paidAt, byShop, why, createdAt } = one;
+  const { code, kind, what, answers, words, like, day, askedDay, how, address, name, status, quote, depositAt, paidAt, got, backAt, byShop, why, createdAt } = one;
   const { pays } = cardOf(shop, now);
   const toCome = !!plan?.exact && how === "pickup" && day >= vancouverDay(now - DOOR_FOR);
   return {
-    custom: { code, kind, what, answers, words, photos: photos.filter((photo) => photo.note === THE_THING).map((photo) => photo.id), like, day, askedDay, how, address, name, status, quote, depositAt, paidAt, byShop, why, createdAt, tail: tailOf(one.phone) },
+    custom: { code, kind, what, answers, words, photos: photos.filter((photo) => photo.note === THE_THING).map((photo) => photo.id), like, day, askedDay, how, address, name, status, quote, depositAt, paidAt, got, backAt, byShop, why, createdAt, tail: tailOf(one.phone) },
     notes: await notesOf(db, one.code, photos),
     shop: { slug: shop.slug, name: shop.name, contact: shop.contact, pay: shop.pay, pays, demo: !!shop.demo, color, logo, look: { wechat, phone, email, instagram } },
     place: plan?.address ?? "",
@@ -4762,7 +4762,7 @@ async function tellShopCustom(env: Env, shop: Shop, one: KeptCustom, event: "new
   await mailEach(env, await membersOf(env.DB, shop.id, 1), customNotice(shop.name, one, event), `/my/s/${shop.slug}/customs/${one.code}`);
 }
 /** …and the phone of whoever asked for it hears what the shop did. */
-async function tellAsker(env: Env, shop: Shop, one: KeptCustom, event: "quoted" | "declined" | "ready" | "cancelled" | "note", now: number): Promise<void> {
+async function tellAsker(env: Env, shop: Shop, one: KeptCustom, event: "quoted" | "declined" | "ready" | "cancelled" | "back" | "note", now: number): Promise<void> {
   const subs = await subsOf(env.DB, "order", [customRef(one.code)]);
   await sendPushes(env, subs.map((sub) => ({ sub, message: customMessage(event, sub.lang, shop.name, one) })), now);
 }
@@ -4873,7 +4873,7 @@ async function myCustom(db: D1Database, who: Who, code: string, now: number): Pr
 }
 
 /** What the shop does with one that whoever asked for it has to hear of. */
-const CUSTOM_TOLD: Partial<Record<CustomMove["do"], "quoted" | "declined" | "ready" | "cancelled">> = { quote: "quoted", decline: "declined", ready: "ready", cancel: "cancelled" };
+const CUSTOM_TOLD: Partial<Record<CustomMove["do"], "quoted" | "declined" | "ready" | "cancelled" | "back">> = { quote: "quoted", decline: "declined", ready: "ready", cancel: "cancelled", gaveback: "back" };
 
 /** Priced, turned down, being made, ready, handed over, its deposit or all of it in; or the last step taken back. */
 async function moveMyCustom(req: Request, env: Env, ctx: ExecutionContext | undefined, who: Who, code: string, now: number): Promise<Response> {
@@ -5329,7 +5329,8 @@ function productData(shop: Shop, item: Item, url: string, images: string[], avai
       url,
       price,
       priceCurrency: "CAD",
-      priceValidUntil: quote.until !== null ? new Date(quote.until).toISOString().slice(0, 10) : undefined,
+      // (its last day here: past five in the afternoon it's tomorrow by the clock of UTC)
+      priceValidUntil: quote.until !== null ? vancouverDay(quote.until) : undefined,
       priceSpecification: quote.unitCode ? {
         "@type": "UnitPriceSpecification", price, priceCurrency: "CAD", unitCode: quote.unitCode,
         referenceQuantity: { "@type": "QuantitativeValue", value: item.unit === "g" ? 100 : 1, unitCode: quote.unitCode },

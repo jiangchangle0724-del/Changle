@@ -185,9 +185,10 @@ export interface Key {
 /**
  * A loop of key frames `len` beats long, as a pose at any beat position (it wraps round: the last
  * key runs into the first). Each key is a part laid over `base`; one before the loop's first beat (what
- * the hands do on the way to it) is at its end.
+ * the hands do on the way to it) is at its end. With `swing`, straight arms stay straight on the way: they go
+ * round the shoulder and don't cut across (drill).
  */
-export function keys(base: Pose, len: number, list: [number, Part, Ease?][]): (p: number) => Pose {
+export function keys(base: Pose, len: number, list: [number, Part, Ease?][], swing = false): (p: number) => Pose {
   const ks: Key[] = list.map(([at, part, ease]) => ({ at: at < 0 ? at + len : at, pose: over(base, part), ease: ease ?? "smooth" })).sort((a, b) => a.at - b.at);
   return (p: number) => {
     const q = ((p % len) + len) % len;
@@ -201,9 +202,33 @@ export function keys(base: Pose, len: number, list: [number, Part, Ease?][]): (p
     if (to <= from) to += len;
     if (at < from) at += len;
     const span = to - from;
-    const t = span > 0 ? Math.min(1, Math.max(0, (at - from) / span)) : 1;
-    return mix(a.pose, b.pose, EASES[b.ease](t));
+    const t = EASES[b.ease](span > 0 ? Math.min(1, Math.max(0, (at - from) / span)) : 1);
+    const o = mix(a.pose, b.pose, t);
+    if (swing && t > 0 && t < 1) {
+      o.hR = round(a.pose.hR, b.pose.hR, o.hR, t, 1);
+      o.hL = round(a.pose.hL, b.pose.hL, o.hL, t, -1);
+    }
+    return o;
   };
+}
+
+/**
+ * A hand on its way from a to b (h: straight across), round its shoulder instead, if the arm's straight at both
+ * ends. (From hanging to straight up there are many ways round: that one goes as it's written, or by a key between.)
+ */
+function round(a: V3, b: V3, h: V3, t: number, side: 1 | -1): V3 {
+  const u: V3 = [a[0] - side * 0.19, a[1], a[2]], v: V3 = [b[0] - side * 0.19, b[1], b[2]];
+  const da = Math.hypot(...u), db = Math.hypot(...v);
+  const soft = (x: number, from: number, to: number) => {
+    const s = Math.min(1, Math.max(0, (x - from) / (to - from)));
+    return s * s * (3 - 2 * s);
+  };
+  const th = Math.acos(Math.min(1, Math.max(-1, (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (da * db))));
+  const k = soft(Math.min(da, db), 0.46, 0.52) * (1 - soft(th, 2.2, 2.7));
+  if (k <= 0 || th < 0.02) return h;
+  const p = Math.sin((1 - t) * th) / Math.sin(th) / da, q = Math.sin(t * th) / Math.sin(th) / db;
+  const d = lerp(da, db, t);
+  return lerp3(h, [side * 0.19 + (u[0] * p + v[0] * q) * d, (u[1] * p + v[1] * q) * d, (u[2] * p + v[2] * q) * d], k);
 }
 
 /** The bounce under every move: down on the beat, up between. `frac` is how far through the beat. */

@@ -385,7 +385,7 @@ function ResultsBoard({ v, r, fresh }: { v: HudView; r: Results; fresh: boolean 
       </div>
       {!r.players.length && <p class="results-none lead">{tr("这一首没有人的手机在动。拿着手机跳，就能上榜。", "No phone moved this time. Dance with yours in your hand to get on the board.")}</p>}
       {(v.flat || list.length > HEADS) && (
-        <ol class="stars">
+        <ol class={`stars${list.length > 15 ? " is-many" : ""}`}>
           {list.map((p, i) => {
             const { stars, superstar } = starsOf(p.participation);
             const mine = r.teams?.of[p.id];

@@ -3543,7 +3543,7 @@ describe("the pages", () => {
       const res = await open(path);
       expect([path, res.status]).toEqual([path, 200]);
       expect(res.headers.get("content-type")).toMatch(/^text\/html/);
-      expect(res.html).toContain('<div id="app"></div>');
+      expect(res.html).toContain('<main id="app"></main>');
       expect(res.html).toMatch(/<script type="module" src="\/tuan\/assets\/app-[A-Z0-9]+\.js"><\/script>/);
       expect(res.html).toMatch(/<link rel="modulepreload" href="\/tuan\/assets\/chunk-[A-Z0-9]+\.js" \/>/);
       // (a merchant's pages have all the styles; a buyer's, one sheet: this page's own)
@@ -3686,7 +3686,7 @@ describe("the pages", () => {
     const rice = at.item("五常大米");
     const page = await open(`/tuan/t/${at.id}/${rice}`);
     expect(page.status).toBe(200);
-    expect(page.html).toContain('<div id="app"></div>');
+    expect(page.html).toContain('<main id="app"></main>');
     expect(titleOf(page.html)).toBe("五常大米 10kg · 大米团（测试） · 温村好物 Van Finds");
     expect(cardOf(page.html)).toBe("五常大米 10kg · 大米团（测试） · 温村好物 Van Finds");
     expect(line(page.html)).toBe("$38.00 · 当季新米");
@@ -3759,7 +3759,7 @@ describe("the pages", () => {
     for (const path of ["/tuan/t/zzzz9999", `/tuan/t/${draft.id}`, "/tuan/t/short", "/tuan/nothing", "/tuan/o/bad", "/tuan/t", "/tuan/my/t", "/tuan/my/t/short", "/tuan/my/shops", `/tuan/my/t/${draft.id}/more`]) {
       const res = await open(path);
       expect([path, res.status]).toEqual([path, 404]);
-      expect(res.html).toContain('<div id="app"></div>');
+      expect(res.html).toContain('<main id="app"></main>');
       expect(titleOf(res.html)).toBe("温村好物 · 大温小店的好东西 · Van Finds");
       expect(res.headers.get("cache-control")).toBe("no-store");
     }

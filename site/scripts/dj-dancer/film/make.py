@@ -17,6 +17,7 @@ def long(name, only):
     f = F[name]; t = f['take']; b = gzip.open(dance(t['dance'])).read(); h = json.loads(b[4:4+struct.unpack('<I', b[:4])[0]]); take = WORK/f'{name}.take.npz'; d = WORK/f'{name}-{H}'; P = f['parts']
     if not take.exists(): run('take.py', name, json.dumps(t))
     if ONLY == '--take': return
+    if 'gown' in f and not (WORK/f'{name}.gown.npz').exists(): run('gown.py', name, json.dumps(f['gown']))
     if not only and ONLY != '--films': run('dance.py', name, d, W, H, f.get('samples', SAMPLES), f'{SHARE[0]}::{SHARE[1]}' if SHARE else ':', json.dumps(f.get('look', {})))
     if ONLY == '--draw': return
     x = np.load(take)['travel']; n = len(x)-1; m = n//P; assert n == m*P, (n, P); x = x-(x[:n].max()+x[:n].min())/2; at = lambda i: str(d/f'{i:03d}'); foot = None; OUT.mkdir(exist_ok=True)

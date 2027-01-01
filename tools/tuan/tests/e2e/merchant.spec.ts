@@ -1748,7 +1748,7 @@ test("the merchant's pages come in a script of their own: a buyer never download
   const script = /\/tuan\/assets\/my-[A-Z0-9]+\.js/;
   await page.route(script, (route) => route.abort());
   await page.reload();
-  await expect(page.locator(".empty p")).toHaveText("连不上，看看网络再试一次");
+  await expect(page.locator(".empty h1")).toHaveText("连不上，看看网络再试一次");
   await page.unroute(script);
   await page.getByRole("button", { name: "再试一次" }).click();
   await expect(page.locator(".wb-name")).toHaveText("大米团（测试）");
@@ -2402,7 +2402,9 @@ test.describe("T34 – weighing and payment", () => {
     await page.goto(orders);
     const card = page.locator(".order", { hasText: sample.name });
     const paid = card.getByRole("button", { name: /记为已收/ });
-    const warning = "金额已变，待核对";
+    // (what they had paid, what it comes to now, and what's still to come: T204)
+    const changed = "收过 $25.49，现在 $27.52，还差 $2.03";
+    const rest = card.getByRole("button", { name: "收到 $2.03" });
     await expect(card.locator(".order-due")).toHaveText("≈ $25.49");
     await expect(paid).toHaveCount(0);
     // Reproduce a previously paid estimate. The new pickup flow asks for weighing first.
@@ -2411,35 +2413,44 @@ test.describe("T34 – weighing and payment", () => {
     expect(marked.ok()).toBe(true);
     await page.reload();
     await expect(card.getByText("已收款", { exact: true })).toBeVisible();
-    await expect(card).not.toContainText(warning);
+    await expect(card).not.toContainText("收过");
 
     await card.getByRole("button", { name: /^先?称重/ }).click();
     const scale = page.getByRole("dialog", { name: /称重/ });
     await scale.locator("input").fill("1.62");
     await scale.getByRole("button", { name: "保存" }).click();
     await expect(card.locator(".order-due")).toHaveText("$27.52");
-    await expect(card).toContainText(warning);
+    await expect(card).toContainText(changed);
 
     const buyer = await phone(browser);
     await buyer.goto(`/tuan/o/${sample.code}`);
     await buyer.fill('input[name="tail"]', "0138");
     await buyer.getByRole("button", { name: "打开" }).click();
     await expect(buyer.locator(".stage-line")).toHaveText("商家在核对金额");
+    await expect(buyer.getByText("称过以后是 $27.52。你付过 $25.49，还差 $2.03，等商家核对。")).toBeVisible();
     await expect(buyer.locator("body")).not.toContainText(/待付款|请付款|按店家说明付款|如果转账/);
     await buyer.getByRole("button", { name: "English" }).click();
     await expect(buyer.locator(".stage-line")).toHaveText("The shop is checking the amount");
     await expect(buyer.locator("body")).not.toContainText(/payment instructions|For transfers/i);
 
+    // (all of it once more isn't what's owed: said so, and left to be looked at)
     await match("27.52");
-    await expect(page.getByText(warning, { exact: false }).first()).toBeVisible();
+    await expect(page.locator(".pay-row")).toContainText(changed);
+    await expect(page.locator(".pay-row input:checked")).toHaveCount(0);
     await page.goto(orders);
-    await expect(card).toContainText(warning);
-    await paid.click();
+    await expect(card).toContainText(changed);
+    await expect(rest).toBeVisible();
+    // (the rest of it is: T211)
+    await match("2.03");
+    await expect(page.locator(".pay-row input:checked")).toHaveCount(1);
+    await page.getByRole("button", { name: /标记已收款/ }).click();
+    await expect(page.locator(".pay-match-done")).toHaveCount(1);
+    await page.goto(orders);
     await expect(card.getByText("已收款", { exact: true })).toBeVisible();
-    await expect(card).not.toContainText(warning);
+    await expect(card).not.toContainText("收过");
     await match("27.52");
     await expect(page.locator(".pay-row")).toContainText("这单已经标过收款");
-    await expect(page.getByText(warning, { exact: false })).toHaveCount(0);
+    await expect(page.locator(".pay-row")).not.toContainText("收过");
   });
 });
 

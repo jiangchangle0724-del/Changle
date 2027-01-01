@@ -187,7 +187,7 @@ export function Bye({ show, small = false }: { show: EveShow; small?: boolean })
     said.current = true;
     runs.done(show);
   }, [since, runs, show]);
-  const here = (room?.seats ?? []).filter((s) => !s.watch).slice(0, 15);
+  const here = (room?.seats ?? []).filter((s) => !s.watch);
   const y = show.key.slice(3);
   // (as for a photograph: many of them stand in rows, the host in the middle of the first)
   const rows = here.length > (small ? 12 : 13) ? 3 : here.length > (small ? 5 : 6) ? 2 : 1;
@@ -196,6 +196,8 @@ export function Bye({ show, small = false }: { show: EveShow; small?: boolean })
   const front = rest.splice(0, Math.max(0, per - (rest.length < here.length ? 1 : 0)));
   front.splice(Math.floor((front.length + 1) / 2), 0, ...here.filter((s) => s.id === room?.host));
   const stand = [...Array.from({ length: rows - 1 }, (_, r) => rest.slice(r * per, (r + 1) * per)).reverse(), front];
+  // (each row between the heads of the one before it: some stand a quarter of a place to the right, the others to the left)
+  const between = stand.map((row, k) => k < rows - 1 && (front.length - row.length + rows - 1 - k) % 2 !== 0);
   return (
     <div className="eve-bye" data-small={small || undefined} data-rows={rows} style={{ ["--n" as string]: per, ["--rows" as string]: rows } as CSSProperties}>
       <strong className="eve-year">{y}</strong>
@@ -204,7 +206,7 @@ export function Bye({ show, small = false }: { show: EveShow; small?: boolean })
         <span className="tabular">{`${y}.01.01 · ${zh ? "温哥华" : "Vancouver"}`}</span>
       </p>
       {stand.map((row, k) => (
-        <div key={k} className={k < rows - 1 ? "eve-crowd is-back" : "eve-crowd"} data-between={(k < rows - 1 && (front.length - row.length) % 2 === 0) || undefined} style={{ ["--r" as string]: rows - 1 - k } as CSSProperties}>
+        <div key={k} className={k < rows - 1 ? "eve-crowd is-back" : "eve-crowd"} style={{ ["--r" as string]: rows - 1 - k, ["--aside" as string]: !between.includes(true) ? 0 : between[k] ? 0.25 : -0.25 } as CSSProperties}>
           {row.map((s, i) => (
             <span key={s.id} style={{ ["--i" as string]: i + k * 3 } as CSSProperties}>
               <Sitter seat={s} crown={s.id === room?.host} mood={(i + k) % 3 === 1 ? "wave" : "cheer"} />

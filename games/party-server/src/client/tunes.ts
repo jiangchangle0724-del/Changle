@@ -319,7 +319,7 @@ const BAND: Record<string, string> = {
   "square-hard": "song-zui-xuan-min-zu-feng song-yi-xiao-jiang-hu song-hai-cao-wu song-gokuraku-jodo",
   "pop-hard": "song-gangnam-style song-gentleman song-watch-me song-gee",
   // (a morning tune for the school playground)
-  "square-easy": "song-qi-cai-yang-guang",
+  "square-easy": "song-qi-cai-yang-guang song-wu-dong-qing-chun song-fang-fei-li-xiang",
 };
 export function bandFor(songId: string): Tune {
   const id = Object.keys(BAND).find((k) => BAND[k]!.split(" ").includes(songId)) ?? "pop-medium";

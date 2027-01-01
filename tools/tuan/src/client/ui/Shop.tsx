@@ -45,7 +45,7 @@ import { ShareDoor } from "./ShareDoor";
 import { Slip } from "./Slip";
 import { bookable, BookCard } from "./BookCard";
 import { CustomCard, IconMade, leastFrom, makes } from "./CustomCard";
-import { Announce, brandStyle, Ghosts, IconClock, IconNext, IconPhoto, IconSearch, IconTalk, initial, Keep, kindWord, Lines, money, PayHow, PermitsLine, Reach, Rests, Roll, Sheet, svg, TopBar, Translated, useLang, useTitle } from "./common";
+import { Announce, brandStyle, Ghosts, IconClock, IconNext, IconPhoto, IconSearch, IconTalk, initial, Keep, kindWord, Lines, money, Nothing, PayHow, PermitsLine, Reach, Rests, Roll, Sheet, svg, TopBar, Translated, useLang, useTitle } from "./common";
 import { BadgeStack, HealthMark } from "./Badges";
 import { DemoBanner, InviteFrom, SmallPicture, useInvite } from "./ShopParts";
 import type { Worn } from "./Mirror";
@@ -159,17 +159,12 @@ export function GivenShop({ slug, given }: { slug: string; given: string }) {
 }
 
 /** Its page while it's on its way, or why it isn't there. */
-function Coming({ problem, onRetry }: { problem: "network" | "failed" | null; onRetry: () => void }) {
+function Coming({ problem, onRetry }: { problem: "network" | "failed" | null; onRetry: () => unknown }) {
   return (
     <div class={problem ? "page page-room page-mid" : "page page-cover page-room"}>
       <TopBar />
       {problem ? (
-        <div class="empty">
-          <p>{t(problem === "network" ? "netDown" : "failed")}</p>
-          <button type="button" class="btn btn-quiet" onClick={onRetry}>
-            {t("retry")}
-          </button>
-        </div>
+        <Nothing say={t(problem === "network" ? "netDown" : "failed")} onAgain={onRetry} />
       ) : (
         <Ghosts kind="shop" />
       )}
@@ -340,7 +335,7 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
   }, [catalog, prices]);
 
   if (problem === "gone") return <Nowhere title={t("shopGoneTitle")} line={t("shopGoneBody")} />;
-  if (!page) return <Coming problem={problem} onRetry={() => void load()} />;
+  if (!page) return <Coming problem={problem} onRetry={load} />;
 
   const shop = mirror ? { ...page.shop, ...mirror.worn } : page.shop;
   // 卫生许可 (T75): 1 registered, 2 checked by Van Finds

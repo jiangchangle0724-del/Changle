@@ -14,6 +14,7 @@ import { BASE, groove, keys, over, type Pose } from "./pose";
 import { PARTY_ANIMS } from "./partymoves";
 import { NY_ANIMS } from "./newyearmoves";
 import { SONG_ANIMS } from "./songmoves";
+import { DANCE_ANIMS } from "./dances";
 import { EXERCISE_ANIMS } from "./exercise";
 import { HIT_ANIMS } from "./hits";
 import { HUAGU_ANIMS } from "./huagu";
@@ -92,7 +93,7 @@ const CHEER: MoveAnim = {
   ]),
 };
 
-export const moveAnim = (id: string): MoveAnim | null => BASIC_ANIMS[id] ?? A[id] ?? HIT_ANIMS[id] ?? SONG_ANIMS[id] ?? PARTY_ANIMS[id] ?? NY_ANIMS[id] ?? EXERCISE_ANIMS[id] ?? HUAGU_ANIMS[id] ?? null;
+export const moveAnim = (id: string): MoveAnim | null => DANCE_ANIMS[id] ?? BASIC_ANIMS[id] ?? A[id] ?? HIT_ANIMS[id] ?? SONG_ANIMS[id] ?? PARTY_ANIMS[id] ?? NY_ANIMS[id] ?? EXERCISE_ANIMS[id] ?? HUAGU_ANIMS[id] ?? null;
 /** The library's moves the coach dances (the songs' are in songmoves.ts). */
 export const animatedMoves = () => [...new Set([...Object.keys(BASIC_ANIMS), ...Object.keys(A), ...Object.keys(HIT_ANIMS)])];
 export type { MoveAnim } from "./kit";

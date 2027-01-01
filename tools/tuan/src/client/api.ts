@@ -508,6 +508,8 @@ export class ApiFail extends Error {
     super(code);
   }
 }
+/** What to say of something that didn't go through: the network, or something else. */
+export const failWord = (e: unknown): "netDown" | "failed" => (e instanceof ApiFail && e.code === "network" ? "netDown" : "failed");
 
 /**
  * The sign-in the site keeps on this phone once someone has signed in at changle.ca
@@ -708,7 +710,35 @@ export function merchant<T>(path: string, fresh = false): Promise<T> {
  */
 export const tailWords = (tail: string): Record<string, string> => ({ [TAIL_HEADER]: tail, ...(accountToken() ? { [ACCOUNT_HEADER]: accountToken() } : {}) });
 
-export async function ask<T>(path: string, init: { method?: "GET" | "POST"; body?: unknown; tail?: string; /** 送礼物: the key a gift's giver's phone made for it */ key?: string; signedIn?: boolean; /** with the buyer's own sign-in, if there is one */ account?: boolean; signal?: AbortSignal; kept?: () => void; /** the count of changes the page has already (`merchant`) */ since?: string } = {}): Promise<T> {
+interface Asked {
+  method?: "GET" | "POST";
+  body?: unknown;
+  tail?: string;
+  /** 送礼物: the key a gift's giver's phone made for it */
+  key?: string;
+  signedIn?: boolean;
+  /** with the buyer's own sign-in, if there is one */
+  account?: boolean;
+  signal?: AbortSignal;
+  kept?: () => void;
+  /** the count of changes the page has already (`merchant`) */
+  since?: string;
+}
+/** What this phone's merchant has said and the site hasn't answered yet. */
+const saying = new Set<Promise<unknown>>();
+/** Once the site has answered all of it (a page opened meanwhile may have read what was there before: `useMerchant`); null with nothing on its way. */
+export const answeredAll = (): Promise<unknown> | null => (saying.size ? Promise.allSettled(saying) : null);
+
+export function ask<T>(path: string, init: Asked = {}): Promise<T> {
+  const answer = sent<T>(path, init);
+  if (init.signedIn && init.method === "POST") {
+    const over = () => void saying.delete(answer);
+    saying.add(answer);
+    answer.then(over, over);
+  }
+  return answer;
+}
+async function sent<T>(path: string, init: Asked): Promise<T> {
   // 示例店的商家后台 only looks: a change isn't even sent (the server would refuse it too)
   if (init.method === "POST" && init.signedIn && lookingAt()) throw new ApiFail("demo");
   let res: Response;

@@ -312,7 +312,7 @@ function Board({ guest, lang, people, who, tell, plate, wire, onOver }: Boarded 
             {!bare && <DrawingPlate ref={plate} neon={neon} tool={tool} disabled={!drawing || up || asking} label={tr(PLATE_LABELS.board)} wire={wire} onChange={setInkNow} />}
             {phase === "word" && what === "who" ? (
               <Lid own={own} open={lidOpen} onOpen={() => setLidOpen(true)}>
-                <ul className="tg-draw-who" style={{ "--cols": seen.length > 9 ? 4 : seen.length > 4 ? 3 : 2 } as CSSProperties}>
+                <ul className="tg-draw-who" style={{ "--cols": seen.length > 16 ? 5 : seen.length > 9 ? 4 : seen.length > 4 ? 3 : 2 } as CSSProperties}>
                   {seen.map((q) => (
                     <li key={q.id}>
                       <button type="button" onClick={() => chosen({ zh: q.name, en: q.name, at: q.id })}>

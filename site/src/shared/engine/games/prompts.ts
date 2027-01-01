@@ -437,6 +437,8 @@ export const prompts: GameDef<S> = {
     const s = norm(st);
     const c = cardOf(s);
     const pile = s.piles?.[s.mode];
+    // (counted once, not for each of a thousand cards)
+    const crowd = api.ids().length >= WHO_MIN;
     const view: PromptsView = {
       id: "prompts",
       mode: s.mode,
@@ -460,7 +462,7 @@ export const prompts: GameDef<S> = {
       answered: s.mode === "never" ? Object.keys(s.ans) : Object.keys(s.votes),
       mine: s.mode === "never" ? s.ans[pid] ?? null : s.votes[pid] ?? null,
       result: s.phase === "reveal" ? s.result : null,
-      left: leftIn(pile ?? range(CARDS[s.mode].length), CARDS[s.mode], s.packs, (i) => api.ids().length >= WHO_MIN || !hasWho(CARDS[s.mode][i])),
+      left: leftIn(pile ?? range(CARDS[s.mode].length), CARDS[s.mode], s.packs, (i) => crowd || !hasWho(CARDS[s.mode][i])),
       slips: {
         never: (s.slips ?? []).filter((x) => x.mode === "never").length,
         likely: (s.slips ?? []).filter((x) => x.mode === "likely").length,

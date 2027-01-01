@@ -307,9 +307,9 @@ def t_draw(host, everyone):
     ok(until(lambda: view(host)["solved"] == [me(guessers[1])]), "[draw] a right guess counts")
     ok(all(word not in g.locator(".dg").inner_text() for g in guessers[2:]), "[draw] what it was isn't shown to those still guessing")
     shot(guessers[2], "draw-after-correct")
-    # the time is a button on the drawer's phone: tapped twice, the round is over
-    drawer.locator(".dg-clock").click()
-    drawer.locator(".dg-clock").click()
+    # the time is a button on the drawer's phone: tapped twice, the round is over. (Within 2.6 s, or the first is forgotten:
+    # tapped in the page itself, a slow machine takes longer than that over one of Playwright's own)
+    drawer.locator(".dg-clock").evaluate("(e) => (e.click(), setTimeout(() => e.click(), 400))")
     ok(until(lambda: view(host)["phase"] == "result"), "[draw] round over")
     ok(until(lambda: all(word in g.locator(".dg-answer").inner_text() for g in everyone), 9000), "[draw] now the word, on every phone")
     shot(guessers[0], "draw-result")
@@ -350,7 +350,11 @@ def pass_it_on(host, everyone):
                     g.mouse.move(box["x"] + box["width"] * (0.3 + i * 0.035), box["y"] + box["height"] * (0.4 + (i % 3) * 0.06))
                     g.wait_for_timeout(16)
                 g.mouse.up()
-                g.locator(".dgp-give").click()
+                # (four phones one after another on a machine with too much to do: the time can be up first, and then
+                # what is on the board goes on by itself)
+                until(lambda: g.locator(".dgp-give:enabled").count() or P(host).get("phase") != what, 15000)
+                if P(host).get("phase") == what:
+                    g.locator(".dgp-give").click()
             else:
                 g.wait_for_selector(".dgp-guess input", timeout=15000)
                 said[me(g)] = f"没人猜到的{'甲乙丙丁戊己庚辛'[order.index(me(g))]}{step}"
@@ -360,8 +364,11 @@ def pass_it_on(host, everyone):
     ok(until(lambda: P(host).get("phase") == "show", 20000), "[pass] and then it is told")
     ok(until(lambda: all(g.locator(".dgp-ha").count() == 1 for g in everyone), 9000), "[pass] on every phone, with something to laugh with")
     until(lambda: len(P(host)["show"]["pages"]) >= 2, 9000)
+    # (the laugh goes to the page that is up when it arrives: this one, or the one that comes just then)
+    by = {P(host)["show"]["pages"][-1]["by"]}
     everyone[1].locator(".dgp-ha").click()
-    by = P(host)["show"]["pages"][-1]["by"]
+    everyone[1].wait_for_timeout(700)
+    by.add(P(host)["show"]["pages"][-1]["by"])
     shot(everyone[2], "pass-told")
     for _ in range(60):
         if P(host).get("phase") != "show":
@@ -370,7 +377,7 @@ def pass_it_on(host, everyone):
             host.locator(".dgp-on").click()
         host.wait_for_timeout(620)
     ok(P(host).get("phase") == "end" and len(P(host)["end"]["books"]) == len(everyone), "[pass] every book is told")
-    ok(by == me(everyone[1]) or P(host)["end"]["laughs"].get(by, 0) >= 1, "[pass] the laugh is theirs who made it")
+    ok(me(everyone[1]) in by or any(P(host)["end"]["laughs"].get(x, 0) >= 1 for x in by), "[pass] the laugh is theirs who made it")
     ok(until(lambda: all(g.locator(".st, .lap-end").count() >= 1 for g in everyone), 15000), "[pass] the drawings hang on the street")
     shot(everyone[0], "pass-end")
     end_game(host, everyone)

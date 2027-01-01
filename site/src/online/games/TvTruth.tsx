@@ -1,5 +1,5 @@
 import { Dices, Flame } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { fetchFollow, GuestFollow } from "../../games/guest/GuestFollow";
 import { GuestStage } from "../../games/guest/GuestStage";
 import { dareOf, GuestFoot, watchSays } from "../../games/guest/TruthGuest";
@@ -13,7 +13,7 @@ import { WhisperCoin } from "../../games/TruthWhisper";
 import { asideOf, meant, meantSays } from "../../games/truthRules";
 import { truthSfx } from "../../games/truthSound";
 import { sayNo, saysNo } from "../../data/truthDare";
-import { asKnown, followed, forAll } from "../../data/truthGuests";
+import { asKnown, followed, forAll, racedSays } from "../../data/truthGuests";
 import { reduced } from "../../lib/motion";
 import type { TruthView } from "../../shared/protocol";
 import { usePenaltyText } from "../../store";
@@ -36,6 +36,9 @@ const NOTHING = { onPointerDown: () => {}, onPointerMove: () => {}, onPointerUp:
  * the other (Steve, 2026-12-25; until then it lay face down here, to be read out). A whisper's name and
  * coin play out here too, and the question only once the coin has opened it.
  */
+/** 猜歌名 for a dare: its own file, when a card wants it */
+const RaceTv = lazy(() => import("../../games/guest/RaceTable").then((m) => ({ default: m.RaceTv })));
+
 export default function TvTruth({ v: sent, sound }: TvViewProps<TruthView>) {
   const v = useMemo(() => asKnown(sent), [sent]);
   const { zh, tx, tr, other } = useLang();
@@ -171,6 +174,9 @@ export default function TvTruth({ v: sent, sound }: TvViewProps<TruthView>) {
 
   /** 串场: a piece of another game (games/guest/): it waits behind its card, and plays over the whole screen once their phone starts it */
   const show = v.show;
+  /** ...and 猜歌名 is itself on this screen for three songs */
+  const [away, setAway] = useState(false);
+  const race = v.guest?.game === "tune" ? v.guest.how : null;
   const lent = show?.on === "tv" ? show.guest : words && v.guest && forAll(v.guest) ? v.guest : null;
   /** this is somebody's phone, and there is a TV as well: the TV is what's heard (online/oneSound.ts) */
   const second = isTv(room, me) && (room?.screens ?? 0) > 0;
@@ -264,7 +270,7 @@ export default function TvTruth({ v: sent, sound }: TvViewProps<TruthView>) {
           foot={
             <>
               {other(words) !== tr(words) && <p className="tvtd-also" lang={zh ? "en" : "zh"}>{other(words)}</p>}
-              {v.guest && (v.shown || show) && <GuestFoot guest={v.guest} shown={v.shown} watch={show ? watchSays(show, name(show.by), zh, true) : undefined} lang={lang} />}
+              {v.guest && (v.shown || show) && <GuestFoot guest={v.guest} shown={v.shown} out={v.raced && race ? racedSays(race, { win: v.raced.win.map(name), lose: v.raced.lose.map(name) }, lang) : undefined} watch={show ? watchSays(show, name(show.by), zh, true) : undefined} lang={lang} />}
             </>
           }
         />
@@ -301,9 +307,10 @@ export default function TvTruth({ v: sent, sound }: TvViewProps<TruthView>) {
     );
 
   return (
+    <>
     <TvShow
       game="truth"
-      className={`tvtd is-${v.phase}${words ? " has-word" : ""}`}
+      className={`tvtd is-${v.phase}${words ? " has-word" : ""}${away ? " is-away" : ""}`}
       phase={v.phase}
       set={<TruthRoom inline className="is-tv" heat={v.heat} mood={mood} flash={pop} />}
       round={
@@ -394,5 +401,11 @@ export default function TvTruth({ v: sent, sound }: TvViewProps<TruthView>) {
         />
       )}
     </TvShow>
+    {race && (
+      <Suspense fallback={null}>
+        <RaceTv play={v.play} how={race} lang={lang} nameOf={name} sound={sound && !second} onAway={setAway} />
+      </Suspense>
+    )}
+    </>
   );
 }

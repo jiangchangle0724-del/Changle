@@ -95,11 +95,15 @@ test("PDF.js's two scripts are served under the names the build gives them, with
 test("the import's code touches no storage of the browser, no network of its own, no markup and no link: a scan of its source", () => {
   const forbidden = /localStorage|sessionStorage|indexedDB|document\.cookie|sendBeacon|XMLHttpRequest|WebSocket|EventSource|\bfetch\s*\(|innerHTML|outerHTML|insertAdjacentHTML|dangerouslySetInnerHTML|document\.write|\beval\s*\(|new Function|\bhref\s*=|window\.open|location\.(?:assign|replace|href)|console\.|Blob\b|createObjectURL|importScripts|["'`]data:/;
   // (since the fix of finding 3, the readers' worker and its loader too)
-  for (const path of ["web/app/ui/Import.tsx", "web/app/ui/Many.tsx", "web/app/ui/reading.ts", "src/app/batch.ts", "web/app/ui/room.ts", "src/app/importing.ts", "src/app/answers.ts", "src/app/readerjob.ts", "src/app/ledger.ts", "src/core/marks.ts", "src/web/pdf.ts", "src/web/pdfload.ts", "src/web/readerload.ts", "web/app/pdfjs.ts", "web/app/reader.ts",
+  for (const path of ["web/app/ui/Import.tsx", "web/app/ui/Many.tsx", "web/app/ui/reading.ts", "src/app/batch.ts", "web/app/ui/room.ts", "src/app/importing.ts", "src/app/answers.ts", "src/app/readerjob.ts", "src/app/ledger.ts", "src/core/marks.ts", "src/web/pdf.ts", "src/web/pdfdraw.ts", "src/web/pdfload.ts", "src/web/readerload.ts", "web/app/pdfjs.ts", "web/app/reader.ts",
     // (and what reads pictures, 24 December 2026: only its worker fetches, and only the three files the build wrote down)
-    "web/app/ui/pictures.ts", "web/app/ui/Shots.tsx", "src/web/ocrload.ts", "src/ocr/reader.ts", "src/core/shots.ts",
+    "web/app/ui/pictures.ts", "web/app/ui/Shots.tsx", "src/web/ocrload.ts", "src/web/part.ts", "src/ocr/reader.ts", "src/core/shots.ts", "src/core/scans.ts", "src/core/applist.ts",
     // (and what opens a zip, with its password)
     "web/app/ui/Unzip.tsx", "src/core/zip.ts", "src/core/zippass.ts", "src/core/xlsx.ts", "src/core/walletfile.ts", "src/core/walletpdf.ts"]) assert.doesNotMatch(code(path), forbidden, path);
+  // (one small file makes a picture of what is on a canvas, a scan's page or a photograph turned: in memory, with no address)
+  const picture = code("src/web/canvasfile.ts");
+  assert.deepEqual([picture.match(/\w*Blob\b/g), picture.match(/new \w+\(/g)], [["Blob", "toBlob"], ["new Error(", "new File("]]);
+  assert.doesNotMatch(picture.replace(/\w*Blob\b/g, ""), forbidden);
   const ocr = code("web/app/ocr.ts");
   assert.deepEqual([ocr.match(/\bfetch\s*\([^)]*\)/g), ocr.match(/\[files\.[^\]]*\]/g)], [["fetch(url)"], ["[files.wasm, files.find, files.read]"]]);
   assert.doesNotMatch(ocr.replace("fetch(url)", ""), forbidden);
@@ -120,10 +124,10 @@ test("the import's code touches no storage of the browser, no network of its own
   assert.match(code("src/app/batch.ts"), /save\(store, found\.shown, \{ account: /);
   // what is scheduled: the page's own timers are none (the idle lock is App's)
   assert.doesNotMatch(screen, /setInterval|setTimeout|BroadcastChannel|storage\b.*addEventListener/);
-  // PDF.js's loader makes one script tag and one worker, from the two paths the build wrote
+  // PDF.js's loader makes one script tag and one worker at a time, from the three paths the build wrote
   const loader = code("src/web/pdfload.ts");
   assert.deepEqual(loader.match(/createElement\("[a-z]+"\)/g), ['createElement("script")']);
-  assert.deepEqual(loader.match(/new Worker\([^)]*\)/g), ["new Worker(PDF_WORKER)"]);
+  assert.deepEqual(loader.match(/new Worker\([^)]*\)/g), ["new Worker(scans ? PDF_SCANS : PDF_WORKER)"]);
   assert.deepEqual(loader.match(/\.src\s*=\s*[A-Za-z_]+/g), [".src = PDF_SCRIPT"]);
 });
 
@@ -401,9 +405,9 @@ test("finding 3 (fixed: the readers run in a worker of the page's own, with a cl
   const row = `${"2026-01-02,".repeat(99)}2026-01-02\n`;
   const file = bytesOf(row.repeat(Math.floor((10 * 1024 * 1024 - 1000) / row.length)));
   assert.ok(file.length <= 10 * 1024 * 1024);
-  const screen = code("web/app/ui/Import.tsx") + code("web/app/ui/reading.ts");
-  assert.doesNotMatch(screen, /\b(?:readFile|readPages|reread|readStatementFile|readCsvAs|readPdfStatement)\s*\(/);
-  assert.equal((screen.match(/readIn\(\{ op: "(?:file|pages|again)"/g) ?? []).length, 6);
+  const screen = code("web/app/ui/Import.tsx") + code("web/app/ui/reading.ts") + code("web/app/ui/pictures.ts");
+  assert.doesNotMatch(screen, /\b(?:readFile|readPages|readPictured|readScans?|reread|readStatementFile|readCsvAs|readPdfStatement)\s*\(/);
+  assert.equal((screen.match(/readIn\(\{ op: "(?:file|pages|pictures|again)"/g) ?? []).length, 6);
   assert.match(code("src/web/readerload.ts"), /export const READ_MS = 30_000;/);
 });
 

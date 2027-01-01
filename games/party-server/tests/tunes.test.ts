@@ -21,7 +21,7 @@ describe("the practice dances' tunes", () => {
     for (const s of SONGS.filter((x) => x.festive && x.id !== "song-celebration")) assert.equal(bands.get(s.id), "square-medium", s.id);
     assert.equal(bands.get("song-hai-cao-wu"), "square-hard");
     // (every id in the list is a song's)
-    assert.deepEqual([...bands.values()].reduce<Record<string, number>>((n, b) => ({ ...n, [b]: (n[b] ?? 0) + 1 }), {}), { "pop-hard": 4, "pop-medium": SONGS.length - 13, "square-easy": 1, "square-hard": 4, "square-medium": 4 });
+    assert.deepEqual([...bands.values()].reduce<Record<string, number>>((n, b) => ({ ...n, [b]: (n[b] ?? 0) + 1 }), {}), { "pop-hard": 4, "pop-medium": SONGS.length - 15, "square-easy": 3, "square-hard": 4, "square-medium": 4 });
   });
 
   it("every phrase is a whole 8-count of notes that read, over two chords that read", () => {

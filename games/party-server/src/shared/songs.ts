@@ -3,9 +3,9 @@
 // sites show it).
 //
 // Every one has a dance of its own, laid along the song (`dance`), its parts placed from the song's timed
-// lyrics. Fifteen are famous: 第三套全国中小学生广播体操《七彩阳光》, which everybody who went to school in China
-// knows by heart (section by section, as its film does it: shared/exercise.ts); 江南Style's horse dance, Macarena, 科目三, 最炫民族风's square
-// dance, 爱你's sweet steps, APT.'s hand stack, the Cupid Shuffle's line dance, the Cha-Cha Slide's calls,
+// lyrics. Seventeen are famous: 第三套全国中小学生广播体操, which everybody who went to school in China knows by
+// heart, all three sets of it (七彩阳光, 舞动青春 and 放飞理想, section by section, as their films do them:
+// shared/exercise.ts); 江南Style's horse dance, Macarena, 科目三, 最炫民族风's square dance, 爱你's sweet steps, APT.'s hand stack, the Cupid Shuffle's line dance, the Cha-Cha Slide's calls,
 // Y.M.C.A.'s letters, Watch Me's whip and nae nae, the Ketchup Song's hands, Gee's crab step, 海草舞's
 // seaweed arms and 極楽浄土's kimono sleeves (the moves: shared/songmoves.ts). Six party anthems (Dynamite,
 // Gentleman, Levitating, Waka Waka, Uptown Funk, Can't Stop the Feeling: `anthem`) do what their own
@@ -16,8 +16,8 @@
 // Every song's beat was measured in its video (2026-11-11 and 12, in a browser: the video played
 // silently and its onsets fitted to a grid, the tempo and beat 0 to within ~10 ms), so a song starts
 // as soon as a phone picks it: nobody taps along to find its beat (Steve, 2026-11-12: the players
-// pick any song on their phones and it plays; the TV is touched for nothing). A fast song is danced
-// at half its tempo, on every other beat (APT. at 74.5).
+// pick any song on their phones and it plays; the TV is touched for nothing). Every song is danced at
+// its own speed (APT., the fastest at 149, on every beat of it).
 //
 // The videos are the artists' or labels' own uploads (YouTube's "Topic" channels are the labels'
 // audio), but 海草舞's (there is none). Checked in a browser at home: all play embedded (the first
@@ -28,6 +28,7 @@
 // Happy, Dance Monkey, Despacito and 24K Magic made way for songs with a dance of their own
 // (2026-11-12). 極楽浄土's album video is a still picture: its band's dance video is used instead.
 import type { Difficulty } from "../../../party-base/src/index";
+import { otherSide } from "./exercise";
 
 export interface Song {
   id: string;
@@ -77,14 +78,28 @@ export interface Song {
  */
 export type Step = readonly [move: string, beats: number, from?: number];
 
-// 江南Style as its official video dances it (looked at frame by frame, 2026-11-12): the chorus is the
-// horse ride and the lasso (the riding hall, the subway), "Eh~ Sexy Lady" the hands-on-hips hip
-// shake, the line between them the tour bus's disco point, "op op op op" the horse again; the
-// verses little PSY's groove, the build the bus's disco, the bridge the strut across the disco.
-const GANGNAM_CHORUS: Step[] = [["horse-ride", 8], ["horse-lasso", 8], ["horse-ride", 8], ["horse-lasso", 8], ["sexy-lady", 8], ["disco-point", 8], ["sexy-lady", 8], ["horse-ride", 8]];
-const GANGNAM_VERSE: Step[] = [["gangnam-bounce", 24], ["horse-ride", 8], ["gangnam-bounce", 24], ["horse-ride", 8]];
-/** the build ("지금부터 갈 데까지 가볼까"), then the "Oppan" pickup: half a phrase, counted 5 to 8 */
-const GANGNAM_BUILD: Step[] = [["disco-point", 16], ["horse-ride", 4, 5]];
+// 江南Style as its official video has it, scene by scene (looked at half a beat at a time; 2026-12-31 the whole of it:
+// until then eight moves went round and round): what's on the screen is what's danced. The moves: dances/gangnam.ts.
+const GANGNAM: Step[] = [
+  // the deck chair; little PSY; the stable, the playground, the stable again
+  ["gs-lounge", 16], ["gangnam-bounce", 16], ["gs-strut", 8], ["gangnam-bounce", 8], ["horse-ride", 8], ["gs-elbows", 8],
+  // walking into the storm of paper
+  ["gs-strut", 8], ["gs-fling", 8], ["gs-fling", 8], ["gs-hair", 8],
+  // the sauna and "hey!", twice; the bus; the explosion; "Oppan" (half a phrase, counted 5 to 8)
+  ["gs-lean", 8], ["hey-point", 8], ["gs-lean", 8], ["hey-point", 8], ["gs-bus", 8], ["gs-boom", 8], ["gs-ready", 4, 5],
+  // the riding hall, the river, the tennis court, the carousel; "Eh~ Sexy Lady", the bus between
+  ["horse-lasso", 8], ["horse-ride", 8], ["horse-ride", 8], ["horse-lasso", 8], ["sexy-lady", 8], ["disco-point", 8], ["sexy-lady", 8], ["gs-low", 8],
+  // the car park: the dance-off, the man in the lift, off in the red car
+  ["gs-shuffle", 8], ["gs-hair", 8], ["gs-pull", 8], ["gs-shuffle", 8], ["gs-elevator", 16], ["gs-pull", 8], ["gs-drive", 8],
+  // the subway
+  ["gs-subway", 8], ["hey-point", 8], ["gs-subway", 8], ["hey-point", 8], ["gs-wave", 8], ["gs-boom", 8], ["gs-ready", 4, 5],
+  // the platform, and the riding hall again
+  ["horse-ride", 8], ["horse-lasso", 8], ["horse-ride", 8], ["horse-lasso", 8], ["sexy-lady", 8], ["disco-point", 8], ["sexy-lady", 8], ["gs-low", 8],
+  // the disco: clapping and pointing, rapping into the camera
+  ["gs-clap", 16], ["gs-rap", 16], ["gs-bus", 8],
+  // everybody
+  ["horse-lasso", 8], ["horse-ride", 8], ["gs-low", 8], ["gs-hair", 8], ["gangnam-pose", 8],
+];
 
 /**
  * 科目三 as the video everybody learned it from has it (its first uploads of November 2023, watched half a beat
@@ -101,6 +116,24 @@ const QCYG_SECTION = (id: string, second: Step[] = [[`gb-${id}-2`, 8], [`gb-${id
   const once: Step[] = [[`gb-${id}-1`, 8], [`gb-${id}-1-r`, 8], ...second];
   return [...once, ...once];
 };
+/**
+ * 舞动青春 and 放飞理想, for the secondary schools: a section is sixteen counts to the left (two figures, one after
+ * the other), the same sixteen to the right, and all of it again.
+ */
+const SIXTEENS = (a: string, b: string): Step[] => {
+  const once: Step[] = [[a, 8], [b, 8], [otherSide(a), 8], [otherSide(b), 8]];
+  return [...once, ...once];
+};
+const WDQC: Step[] = [
+  ["wd-ready-1", 8], ["wd-ready-2", 8], ["wd-ready-1-r", 8], ["wd-ready-2-r", 8],
+  ...["stretch", "chest", "kick", "side", "twist", "bend", "jump"].flatMap((id) => SIXTEENS(`wd-${id}-1`, `wd-${id}-2`)),
+  ["wd-calm-1", 8], ["wd-calm-2", 8], ["wd-calm-1-r", 8], ["wd-calm-2-r", 8], ["wd-calm-3", 8], ["wd-calm-4", 8], ["wd-calm-3-r", 8], ["wd-calm-4-r", 8],
+];
+const FFLX: Step[] = [
+  ["ff-ready-1", 8], ["ff-ready-2", 8], ["ff-ready-1-r", 8], ["ff-ready-2-r", 8],
+  ...["stretch", "chest", "kick", "side", "twist", "bend", "jump"].flatMap((id) => SIXTEENS(`ff-${id}-1`, `ff-${id}-2`)),
+  ["ff-calm-1", 8], ["ff-calm-1", 8], ["ff-calm-2", 8], ["ff-calm-3", 8], ["ff-calm-1-r", 8], ["ff-calm-1-r", 8], ["ff-calm-2-r", 8], ["ff-calm-3-r", 8], ["ff-calm-4", 8],
+];
 const QCYG: Step[] = [
   ["gb-ready-1", 8], ["gb-ready-2", 8], ["gb-ready-3", 8], ["gb-ready-4", 8],
   ...["stretch", "chest", "kick", "side", "twist", "bend"].flatMap((id) => QCYG_SECTION(id)),
@@ -221,6 +254,33 @@ const CHA_CHA_CALLS: [number, string][] = [
   [504, "cha-funky"],
 ];
 
+// APT. as its official video has it (looked at half a beat at a time, 2026-12-31). The moves: dances/apt.ts.
+const APT: Step[] = [
+  // the chant, twice
+  ["apt-stack", 8], ["apt-uh", 8], ["apt-stack", 8], ["apt-uh", 8],
+  // "Kissy face…"; "Red hearts…"
+  ["apt-kiss", 8], ["apt-phone", 8], ["apt-hearts", 8], ["apt-beckon", 8],
+  // "Don't you want me…", up to "just meet me at the"
+  ["apt-drum", 8], ["apt-hair", 8], ["apt-crazy", 8], ["apt-meet", 8],
+  // the chorus: the monkey, the game, the star glasses, "uh, uh-huh"
+  ["apt-monkey", 8], ["apt-stack", 8], ["apt-glasses", 8], ["apt-uh", 8],
+  // Bruno's verse, to 건배
+  ["apt-bruno", 16], ["apt-club", 8], ["apt-cheers", 8],
+  // the bow and arrow
+  ["apt-hair", 8], ["apt-bow", 8], ["apt-crazy", 8], ["apt-meet", 8],
+  // the second chorus
+  ["apt-monkey", 8], ["apt-claps", 8], ["apt-pump", 8], ["apt-uh", 8],
+  // "Hey, so now you know the game… comin' to get ya"
+  ["apt-bruno", 8], ["apt-beckon", 8],
+  // "Hold on, hold on… I'm on my way", twice
+  ["apt-holdon", 8], ["apt-headbang", 8], ["apt-holdon", 8], ["apt-guitar", 8],
+  ["apt-holdon", 8], ["apt-headbang", 8], ["apt-holdon", 8], ["apt-headbang", 8],
+  // both of them on guitars; hands together; "just meet me at the"
+  ["apt-guitar", 8], ["apt-crazy", 8], ["apt-claps", 8], ["apt-meet", 8],
+  // the last chorus: down and up, the hips, the walk in profile, the monkey, the twist, the game, arms up, the end
+  ["apt-shimmy", 8], ["apt-uh", 8], ["apt-swim", 8], ["apt-monkey", 8], ["apt-twist", 8], ["apt-stack", 8], ["apt-pump", 8], ["apt-finale", 8],
+];
+
 /** Song ids start with this (so a room tells them from the library's dances). */
 export const SONG_PREFIX = "song-";
 
@@ -236,29 +296,8 @@ export const SONGS: readonly Song[] = [
     bpm: 132,
     firstBeatMs: 4009,
     beats: 472,
-    dance: [
-      // intro, verse
-      ["gangnam-bounce", 16],
-      ["horse-ride", 16],
-      ...GANGNAM_VERSE,
-      // pre-chorus ("…그래 너 hey, 그래 바로 너 hey"), the build, the chorus
-      ["hey-point", 32],
-      ...GANGNAM_BUILD,
-      ...GANGNAM_CHORUS,
-      ...GANGNAM_VERSE,
-      ["hey-point", 32],
-      ...GANGNAM_BUILD,
-      ...GANGNAM_CHORUS,
-      // bridge (the strut across the disco, then riding into the last chorus), the last chorus, the end
-      ["gangnam-strut", 16],
-      ["horse-ride", 16],
-      ["horse-ride", 8],
-      ["horse-lasso", 8],
-      ["sexy-lady", 8],
-      ["disco-point", 8],
-      ["horse-ride", 8],
-      ["gangnam-pose", 8],
-    ],
+    dance: GANGNAM,
+    teach: ["horse-ride", "horse-lasso", "sexy-lady", "hey-point", "gangnam-bounce"],
     difficulty: "easy",
   },
   {
@@ -268,33 +307,12 @@ export const SONGS: readonly Song[] = [
     artist_zh: "ROSÉ & Bruno Mars",
     artist_en: "ROSÉ & Bruno Mars",
     videoId: "ekr2nIex040",
-    // (149 BPM, danced on every other beat; the dance from the first "아파트" chant, after the call)
-    bpm: 74.495,
+    // (at its own speed; until 2026-12-31 it was danced on every other beat. From the first "아파트", after the call)
+    bpm: 148.99,
     firstBeatMs: 6756,
-    beats: 200,
-    dance: [
-      ["apt-stack", 16],
-      ["apt-drum", 16],
-      ["apt-rlr-clap", 8],
-      ["apt-climb", 8],
-      ["apt-stack", 16],
-      ["apt-drum", 16],
-      ["apt-rlr-clap", 8],
-      ["apt-climb", 8],
-      ["apt-stack", 16],
-      // bridge
-      ["apt-headphones", 8],
-      ["apt-drum", 8],
-      ["apt-headphones", 8],
-      ["apt-drum", 8],
-      ["apt-climb", 8],
-      ["apt-rlr-clap", 8],
-      ["apt-climb", 8],
-      // the last chants
-      ["apt-stack", 16],
-      ["apt-rlr-clap", 8],
-      ["apt-headphones", 8],
-    ],
+    beats: 400,
+    dance: APT,
+    teach: ["apt-monkey", "apt-stack", "apt-claps", "apt-twist", "apt-shimmy"],
     difficulty: "easy",
   },
   {
@@ -686,24 +704,63 @@ export const SONGS: readonly Song[] = [
   },
   {
     id: "song-qi-cai-yang-guang",
-    title_zh: "第三套广播体操",
-    title_en: "Morning Exercises",
-    artist_zh: "七彩阳光 · 小学版",
-    artist_en: "China's schools",
+    title_zh: "七彩阳光",
+    title_en: "Colorful Sunshine",
+    artist_zh: "小学 · 第三套广播体操",
+    artist_en: "Morning exercises, primary school",
     videoId: "d45yMlMZFkc",
-    // (the teaching film, music and counting as every school played it; "预备节" ends at 19.8 s. Each
-    // section goes at a speed of its own: measured in the video three ways, 2026-12-30: the music's
-    // onsets, the picture on every count, and the voice counting, whose 三 and 七 fall on 3 and 7)
+    // (the teaching film, music and counting as every school played it. Each section goes at a speed of its own,
+    // measured in the video, 2026-12-30: the music's onsets, and the voice counting. Count 1 is where it says 一:
+    // measured again a day later on all three films, this one had been a beat early in every section)
     bpm: 130.03,
-    firstBeatMs: 19810,
+    firstBeatMs: 20271,
     beats: 544,
     tempos: [
-      [0, 130.03, 19810], [32, 130.01, 34594], [96, 130.02, 64135], [160, 123.96, 93683],
-      [224, 133.96, 124598], [288, 129.99, 153246], [352, 129.99, 182786], [416, 145.98, 212376], [480, 117, 238473],
+      [0, 130.03, 20271], [32, 130.01, 35056], [96, 130.02, 64597], [160, 123.96, 94167],
+      [224, 133.96, 125046], [288, 129.99, 153708], [352, 129.99, 183248], [416, 145.98, 212787], [480, 117, 238986],
     ],
     dance: QCYG,
     // (one from each half of it: enough to have the hang of the whole)
     teach: ["gb-stretch-1", "gb-chest-1", "gb-kick-1", "gb-side-2", "gb-bend-1", "gb-jump-2"],
+    difficulty: "medium",
+  },
+  {
+    id: "song-wu-dong-qing-chun",
+    title_zh: "舞动青春",
+    title_en: "Dancing Youth",
+    artist_zh: "中学 · 第三套广播体操",
+    artist_en: "Morning exercises, secondary school",
+    videoId: "T92MNRZHV1Y",
+    // (its film, measured the same way, 2026-12-31; the cool-down slows down twice as it goes)
+    bpm: 132,
+    firstBeatMs: 26856,
+    beats: 544,
+    tempos: [
+      [0, 132, 26856], [32, 134, 41412], [96, 134, 70072], [160, 132, 98742], [224, 132, 127836], [288, 134, 156899],
+      [352, 132, 185583], [416, 140, 214671], [480, 128, 242099], [512, 123, 257101], [528, 120, 264906],
+    ],
+    dance: WDQC,
+    teach: ["wd-stretch-1", "wd-chest-2", "wd-kick-1", "wd-side-1", "wd-twist-1", "wd-jump-1"],
+    difficulty: "medium",
+  },
+  {
+    id: "song-fang-fei-li-xiang",
+    title_zh: "放飞理想",
+    title_en: "Let Dreams Fly",
+    artist_zh: "中学 · 第三套广播体操",
+    artist_en: "Morning exercises, secondary school",
+    videoId: "9Zow4nWG0kE",
+    // (its film, measured the same way, 2026-12-31. The music is cut in the middle of 伸展运动, at beat 72: the
+    // part after it is a few hundredths of a second off the part before)
+    bpm: 134.5,
+    firstBeatMs: 25010,
+    beats: 552,
+    tempos: [
+      [0, 134.5, 25010], [32, 137.5, 39291], [72, 138, 56620], [96, 134, 67087], [160, 130, 95770], [224, 127, 125342],
+      [288, 127, 155597], [352, 127, 185865], [416, 144, 216097], [480, 122, 242800], [496, 122, 250718],
+    ],
+    dance: FFLX,
+    teach: ["ff-stretch-1", "ff-chest-2", "ff-kick-1", "ff-side-1", "ff-twist-2", "ff-jump-1"],
     difficulty: "medium",
   },
   {
@@ -1109,10 +1166,12 @@ export function songDrift(song: Song, beat: number): number {
 }
 
 /**
- * What everybody's dancing (Steve, 2026-12-26): 科目三, 闪身步·浪子踢球 (a practice dance: catalog.ts) and the
- * school exercises. A row of their own on the phones, over the rest, and the first things the coach shows in the lobby.
+ * What everybody's dancing (Steve, 2026-12-26): 科目三 and 闪身步·浪子踢球 (a practice dance: catalog.ts). A row of
+ * their own on the phones, over the rest, and the first things the coach shows in the lobby.
  */
-export const HOT: readonly string[] = [`${SONG_PREFIX}yi-xiao-jiang-hu`, "flash-step", `${SONG_PREFIX}qi-cai-yang-guang`];
+export const HOT: readonly string[] = [`${SONG_PREFIX}yi-xiao-jiang-hu`, "flash-step"];
+/** 第三套全国中小学生广播体操, the three of it side by side (Steve, 2026-12-31): the next row. */
+export const EXERCISES: readonly string[] = [`${SONG_PREFIX}qi-cai-yang-guang`, `${SONG_PREFIX}wu-dong-qing-chun`, `${SONG_PREFIX}fang-fei-li-xiang`];
 
 /** In December, January and February the New Year songs come first. */
 export const festiveSeason = (month: number) => month === 11 || month === 0 || month === 1;

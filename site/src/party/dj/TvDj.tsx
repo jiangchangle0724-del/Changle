@@ -27,7 +27,8 @@ import { loadYt } from "./tube";
 import { TubePlayer } from "./TubePlayer";
 import { moodOf, slowSong } from "../../shared/dj/dance";
 import { danceBpm } from "../../shared/dj/youtube";
-import { ytBpm } from "./phone/youtube";
+import { songTempo, type Tempo } from "./tempo/song";
+import { stepFor, useStep } from "./tempo/useStep";
 import { DanmuLayer } from "./DanmuLayer";
 import { GiftCard } from "./GiftCard";
 import { SingLayer } from "./SingLayer";
@@ -309,33 +310,45 @@ export default function TvDj({ v }: { v: DjView }) {
   const relay = booth.status === "on" && v.phase !== "end" ? (v.relay ?? null) : null;
   const covered = !relay && !!v.full && ((!!v.deck?.song?.yt && !v.deck.song.out) || film);
   const yt = song?.yt ?? null;
-  const [tempo, setTempo] = useState<{ yt: string; bpm: number | null } | null>(null);
+  const [tempo, setTempo] = useState<({ yt: string } & Partial<Tempo>) | null>(null);
   useEffect(() => {
     if (!yt) return;
     let gone = false;
-    void ytBpm(yt).then((bpm) => {
-      if (!gone) setTempo({ yt, bpm });
+    void songTempo(yt).then((t) => {
+      if (!gone) setTempo({ yt, ...t });
     });
     return () => {
       gone = true;
     };
   }, [yt]);
+  // (the next one's asked ahead: known when it begins, not some seconds into it)
+  const nextYt = v.deck?.up?.yt ?? null;
+  useEffect(() => {
+    if (!nextYt) return;
+    void songTempo(nextYt);
+    void stepFor(nextYt);
+  }, [nextYt]);
   // (a song file a phone sent: its own beat, heard when it came, from its first beat)
   const file = song?.local ? booth.crate.find((c) => c.id === song.local) : undefined;
-  const own = file ? file.beat.bpm : tempo && tempo.yt === yt ? tempo.bpm : null;
-  const beat: SongBeat | null = !song ? null : { off: file ? Math.round(file.beat.first * 1000) : 0, bpm: danceBpm(own ?? v.deck?.grid?.bpm ?? 120), slow: slowSong(own) };
+  const known = file ? file.beat.bpm : tempo && tempo.yt === yt ? (tempo.bpm ?? null) : null;
+  // (Dec 31: and where its beats fall, once somebody has tapped along with it on a phone: 教她踩拍子)
+  const began = useRef<{ id: string; at: number } | null>(null);
+  const { step, beat: songAt } = useStep(song ? { id: song.id, yt, at: song.at, bpm: known, first: file ? Math.round(file.beat.first * 1000) : null } : null, { began, now, g });
+  const own = step?.bpm ?? known;
+  const ownLook = !file && song && tempo?.yt === yt ? tempo?.look : undefined;
+  const beat: SongBeat | null = !song ? null : { off: step?.first ?? (file ? Math.round(file.beat.first * 1000) : 0), bpm: danceBpm(own ?? v.deck?.grid?.bpm ?? 120), slow: ownLook ? ownLook === "sweet" : slowSong(own) };
   // (the night over: they take their bow to a beat of their own)
   const over = useRef(false);
   over.current = v.phase === "end";
-  const songBeat = useRef<{ at: number; bpm: number } | null>(null);
-  songBeat.current = song && beat ? { at: song.at + beat.off, bpm: beat.bpm } : null;
+  const songBeat = useRef<{ bpm: number; own: number } | null>(null);
+  songBeat.current = song && beat ? { bpm: beat.bpm, own: own ?? beat.bpm } : null;
   const clock = useMemo(
     () => ({
       beat: () => {
         if (over.current) return performance.now() / 640;
         if (held.current) return NaN;
         const sb = songBeat.current;
-        if (sb) return (now() - sb.at) / (60_000 / sb.bpm);
+        if (sb) return songAt(sb.bpm, sb.own);
         return speaker && speaker.stats().state === "playing" ? dj.beat() : NaN;
       },
       energy: () => {
@@ -343,13 +356,13 @@ export default function TvDj({ v }: { v: DjView }) {
         const sb = songBeat.current;
         // (a song's own sound isn't heard here: a kick on each of its beats, for the lights)
         if (sb) {
-          const b = (now() - sb.at) / (60_000 / sb.bpm);
+          const b = songAt(sb.bpm, sb.own);
           return b >= 0 ? 0.5 + 0.4 * Math.pow(1 - (b - Math.floor(b)), 4) : 0;
         }
         return speaker?.energy() ?? 0;
       },
     }),
-    [speaker, dj, now],
+    [speaker, dj, songAt],
   );
   // the lights and the dancers follow the music the speakers are playing, which reaches a new
   // stretch of the night on the phrase after the host's tap
@@ -359,7 +372,7 @@ export default function TvDj({ v }: { v: DjView }) {
   // 包括背景的灯光"): by the song's own tempo; the DJ's by the night's stretch (dancer/dances.ts)
   const mood = moodOf(v.phase, beat?.slow);
   // (Dec 24: the DJ warming up, no song on: the gown and its dances, what a room sees first of her)
-  const look = lookOf(song ? own : null, !song && mood === "warm" ? "cool" : mood);
+  const look = ownLook ?? lookOf(song ? own : null, !song && mood === "warm" ? "cool" : mood);
   // (her outfit: one of the look's, the same one for the same song; Steve on Nov 21: "不同的歌曲搭配不同的衣服和舞蹈")
   const outfit = outfitFor(look, song?.id ?? null);
   // (and which of her dances it starts with)
@@ -367,10 +380,21 @@ export default function TvDj({ v }: { v: DjView }) {
   // (a whole song: how much they give it follows the song, not the DJ's stretch of the night)
   const slowNow = !!song && look === "sweet";
   const levelNow = song ? (look === "club" ? 0.85 : look === "party" ? 0.6 : 0.4) : ENERGY[stage].density;
-  // the dancer dances on the same clock, at the speaker's tempo (a song's, while one plays)
+  // the dancer dances on the same clock, at the speaker's tempo; a song's, while one plays, as it is (Dec 31: the floor's is
+  // folded into 70 to 140, and at half of a 149 her dances for fast songs went at half their speed)
   const bpmNow = useRef(125);
-  bpmNow.current = songBeat.current?.bpm ?? v.deck?.grid?.bpm ?? 125;
-  const coachClock = useMemo(() => ({ ...clock, bpm: () => bpmNow.current }), [clock]);
+  bpmNow.current = songBeat.current?.own ?? v.deck?.grid?.bpm ?? 125;
+  const coachClock = useMemo(
+    () => ({
+      ...clock,
+      beat: () => {
+        const sb = songBeat.current;
+        return sb && !held.current && !over.current ? songAt(sb.own, sb.own) : clock.beat();
+      },
+      bpm: () => bpmNow.current,
+    }),
+    [clock, songAt],
+  );
 
   // the player's state, for the buffering note
   const [state, setState] = useState("waiting");
@@ -558,6 +582,7 @@ export default function TvDj({ v }: { v: DjView }) {
           stopped={booth.stopped}
           low={counting || talking}
           gone={!!out?.gone}
+          began={began}
         />
       )}
       {/* a song file a phone sent, whole, in this page's own sound */}

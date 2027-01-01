@@ -408,11 +408,11 @@
   }
 }
 
-/* two people face to face, or a short screen: what they are told lies on the lane before them, not over their fires */
+/* two people face to face, a short screen or a computer's: what they are told lies on the lane before them, not over their fires */
 .sk[data-duo] > .sk-tip {
   bottom: 23dvh;
 }
-@media (orientation: portrait) and (max-height: 700px) {
+@media (orientation: portrait) and (max-height: 780px), (min-width: 900px) and (min-height: 561px) {
   .sk > .sk-tip {
     bottom: 25dvh;
   }
@@ -675,6 +675,12 @@
   font-size: var(--text-sm);
   text-align: center;
 }
+/* (who looks on this time: it stands on the lane, under the two stands) */
+.sk-out {
+  max-width: var(--page-max);
+  margin-inline: auto;
+  text-wrap: balance;
+}
 .sk-again {
   display: flex;
   gap: var(--space-3);
@@ -834,6 +840,10 @@ html.tv-mode:has(.sk-tv:not([data-phase="ready"])) .tv-gate:not(.is-lobby) {
   font-size: var(--text-2xl);
   font-weight: 700;
 }
+.sk-tv-lobby > .sk-tv-out {
+  color: var(--color-text-2);
+  font-size: var(--text-xl);
+}
 .sk-tv-stands {
   display: flex;
   justify-content: center;
@@ -845,6 +855,10 @@ html.tv-mode:has(.sk-tv:not([data-phase="ready"])) .tv-gate:not(.is-lobby) {
 }
 .sk-tv-lobby > .sk-tv-stands:has(li[data-back]) > .stand {
   flex-basis: 500px;
+}
+/* (one more line under them) */
+.sk-tv-lobby:has(> .sk-tv-out) > .sk-tv-stands > .stand {
+  flex-basis: 440px;
 }
 /* (seven or eight on one stand make it so tall that what is under it would leave the screen) */
 .sk-tv-end > .sk-tv-stands:has(li:nth-child(7)) > .stand {

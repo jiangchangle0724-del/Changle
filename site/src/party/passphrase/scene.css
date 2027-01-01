@@ -1,0 +1,1130 @@
+/*
+ * 接头暗号, what moves: the night and its rain, the lights coming on, somebody walking down a corridor, three knocks, the
+ * blind going up, a parachute, the searchlight as the turn goes over, the blackout. Only transforms and opacity move, so an old
+ * phone and a television keep up; with reduced motion nothing here moves at all (the end of this file).
+ */
+
+/* ------------------------------------------------------------------ the night */
+.psp-night {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.psp-night i,
+.psp-rains {
+  position: absolute;
+  display: block;
+}
+.psp-sky {
+  inset: 0;
+  background:
+    radial-gradient(120% 34% at 50% 100%, color-mix(in oklab, var(--gel-violet) 22%, transparent), transparent),
+    radial-gradient(90% 46% at 78% -6%, color-mix(in oklab, var(--gel-periwinkle) 26%, transparent), transparent),
+    linear-gradient(180deg, var(--night-2), var(--night) 46%);
+}
+.psp-night[data-night] .psp-sky {
+  background:
+    radial-gradient(120% 40% at 50% 100%, color-mix(in oklab, var(--gel-pink) 26%, transparent), transparent),
+    radial-gradient(90% 46% at 20% -6%, color-mix(in oklab, var(--gel-orchid) 26%, transparent), transparent),
+    linear-gradient(180deg, var(--night-2), var(--night) 46%);
+}
+.psp-rains {
+  inset: 0;
+  overflow: hidden;
+}
+/* (the drops are drawn falling straight, and the layer leans: so much larger than what it covers, and one picture of rain higher, which is how far it falls before it is where it was) */
+.psp-rain {
+  inset: -500px -12vmax -12vmax;
+  background: url("/art/v1/passphrase/rain.webp") 0 0 / 256px 384px;
+  opacity: 0.34;
+  rotate: 9deg;
+  animation: psp-rain 1.25s linear infinite;
+  will-change: transform;
+}
+.psp-rain.is-near {
+  inset-block-start: -690px;
+  background-size: 384px 576px;
+  opacity: 0.3;
+  animation: psp-rain-near 1.05s linear infinite;
+}
+@keyframes psp-rain {
+  to {
+    transform: translate3d(0, 384px, 0);
+  }
+}
+@keyframes psp-rain-near {
+  to {
+    transform: translate3d(0, 576px, 0);
+  }
+}
+
+/* the night the year turns: it is dry, and what comes down is gold, slowly, from a party on every roof (eve.ts) */
+.psp-night[data-eve] .psp-rain {
+  background:
+    radial-gradient(circle at 18% 12%, var(--gel-honey) 1.4px, transparent 2.2px),
+    radial-gradient(circle at 71% 31%, var(--gel-pink) 1.3px, transparent 2.1px),
+    radial-gradient(circle at 42% 55%, var(--gel-amber) 1.6px, transparent 2.4px),
+    radial-gradient(circle at 88% 74%, var(--gel-aqua) 1.2px, transparent 2px),
+    radial-gradient(circle at 27% 88%, var(--gel-lemon) 1.4px, transparent 2.2px);
+  background-size: 256px 384px;
+  opacity: 0.7;
+  rotate: 3deg;
+  animation-duration: 11s;
+}
+.psp-night[data-eve] .psp-rain.is-near {
+  background-size: 384px 576px;
+  opacity: 0.55;
+  animation-duration: 9s;
+}
+
+/* (while a game goes on nothing scrolls under the reactions: they stand in the same night, not in a box of their own) */
+.net-screen:has(.psp-foot) > .react-dock {
+  background: none;
+}
+
+/* ------------------------------------------------------------------ the lights */
+/* the building wakes up: a wave from the top left corner, each window flickering once like an old tube */
+.psp-board[data-deal="1"] .psp-win::after {
+  animation: psp-wakes 620ms linear calc(160ms + var(--wave) * 120ms) backwards;
+}
+.psp-board[data-deal="2"] .psp-win::after {
+  animation: psp-wakes-too 620ms linear calc(160ms + var(--wave) * 120ms) backwards;
+}
+@keyframes psp-wakes {
+  0%,
+  30% {
+    opacity: 0.94;
+  }
+  34%,
+  44% {
+    opacity: 0.2;
+  }
+  48%,
+  66% {
+    opacity: 0.8;
+  }
+  72% {
+    opacity: 0;
+  }
+  80% {
+    opacity: 0.4;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes psp-wakes-too {
+  0%,
+  30% {
+    opacity: 0.94;
+  }
+  34%,
+  44% {
+    opacity: 0.2;
+  }
+  48%,
+  66% {
+    opacity: 0.8;
+  }
+  72% {
+    opacity: 0;
+  }
+  80% {
+    opacity: 0.4;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* the power goes, floor by floor; the assassin's window has a light of its own */
+.psp-board[data-dark] .psp-win::after {
+  opacity: 0.88;
+  transition: opacity 90ms linear calc(var(--wave) * 50ms);
+}
+.psp-board[data-dark] .psp-card[data-owner="killer"][data-up] .psp-win::after {
+  opacity: 0;
+  transition: none;
+}
+.psp-board::before {
+  transition: opacity var(--dur-emphasis) linear;
+}
+.psp-board[data-dark]::before {
+  opacity: 0.35;
+}
+
+/* ------------------------------------------------------------------ somebody behind a blind */
+.psp-shadow,
+.psp-card[data-walk] .psp-blind::before,
+.psp-card[data-owner]:not([data-up]) .psp-blind::after {
+  --some: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 16c13 0 22 9 22 22 0 9-4 16-10 20 17 4 28 15 30 42H8c2-27 13-38 30-42-6-4-10-11-10-20 0-13 9-22 22-22z'/%3E%3C/svg%3E");
+  position: absolute;
+  background: var(--color-bg);
+  -webkit-mask: var(--some) 50% 100% / contain no-repeat;
+  mask: var(--some) 50% 100% / contain no-repeat;
+}
+/* on a captain's key: who it is, as an outline over the word */
+.psp-card[data-owner]:not([data-up]) .psp-blind::after {
+  content: "";
+  inset: 10% 0 calc(var(--row) * 0.4 + 2px);
+  opacity: 0.5;
+}
+.psp-card[data-owner]:is([data-owner="red"], [data-owner="blue"]):not([data-up]) .psp-blind::after {
+  --some: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M22 40c-8-1-13-3-13-6 0-4 9-6 20-7 1-11 6-19 12-19 4 0 6 3 9 3s5-3 9-3c6 0 11 8 12 19 11 1 20 3 20 7 0 3-5 5-13 6-1 9-5 16-11 20 16 4 25 14 27 40H6c2-26 11-36 27-40-6-4-10-11-11-20z'/%3E%3C/svg%3E");
+}
+.psp-card[data-owner="killer"]:not([data-up]) .psp-blind::after {
+  --some: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 6c6 12 26 18 26 42 0 8-2 13-5 17 12 5 19 15 21 35H8c2-20 9-30 21-35-3-4-5-9-5-17C24 24 44 18 50 6z'/%3E%3C/svg%3E");
+  background: var(--psp);
+  opacity: 0.9;
+}
+/* somebody walks past all five windows of a floor */
+.psp-card[data-walk] .psp-blind::before {
+  content: "";
+  bottom: 0;
+  left: 0;
+  width: 58%;
+  height: 86%;
+  opacity: 0.2;
+  animation: psp-walks 1.5s linear calc(var(--col) * 0.62s) both;
+}
+/* somebody lifts a blind a little and looks out: left, right, and a blink */
+.psp-card[data-peek] .psp-blind {
+  animation: psp-lifts 2.8s var(--ease-out) both;
+}
+@keyframes psp-lifts {
+  0%,
+  100% {
+    transform: none;
+  }
+  14%,
+  84% {
+    transform: translate3d(0, -22%, 0);
+  }
+}
+.psp-eyes {
+  position: absolute;
+  bottom: 1%;
+  left: 50%;
+  display: flex;
+  gap: calc(var(--row) * 0.05);
+  translate: -50% 0;
+  animation: psp-looks 2.8s linear both;
+}
+.psp-eyes::before,
+.psp-eyes::after {
+  content: "";
+  width: calc(var(--row) * 0.19);
+  height: calc(var(--row) * 0.19);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 58%, var(--color-bg) 34%, var(--color-text) 38%);
+}
+@keyframes psp-looks {
+  0%,
+  10% {
+    transform: translate3d(0, 110%, 0);
+  }
+  20%,
+  34% {
+    transform: translate3d(-46%, 0, 0);
+  }
+  42%,
+  58% {
+    transform: translate3d(46%, 0, 0);
+  }
+  61% {
+    transform: translate3d(46%, 0, 0) scaleY(0.1);
+  }
+  64%,
+  78% {
+    transform: none;
+  }
+  90%,
+  100% {
+    transform: translate3d(0, 110%, 0);
+  }
+}
+/* two of them dance, and the lamp goes round (the night the year turns) */
+.psp-card[data-party] .psp-blind::before {
+  content: "";
+  position: absolute;
+  right: 6%;
+  bottom: 0;
+  left: 6%;
+  height: 78%;
+  background: var(--color-bg);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 16c13 0 22 9 22 22 0 9-4 16-10 20 17 4 28 15 30 42H8c2-27 13-38 30-42-6-4-10-11-10-20 0-13 9-22 22-22z'/%3E%3C/svg%3E") 0 100% / 50% 100% repeat-x;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 16c13 0 22 9 22 22 0 9-4 16-10 20 17 4 28 15 30 42H8c2-27 13-38 30-42-6-4-10-11-10-20 0-13 9-22 22-22z'/%3E%3C/svg%3E") 0 100% / 50% 100% repeat-x;
+  opacity: 0;
+  animation: psp-dances 3.8s linear both;
+}
+.psp-card[data-party] .psp-blind::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, var(--gel-pink), var(--gel-honey) 34%, var(--gel-aqua) 67%, var(--gel-violet));
+  opacity: 0;
+  animation: psp-disco 3.8s linear both;
+}
+@keyframes psp-dances {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 20%, 0);
+  }
+  10%,
+  30%,
+  50%,
+  70%,
+  90% {
+    opacity: 0.26;
+    transform: translate3d(-3%, 0, 0) rotate(-3deg);
+  }
+  20%,
+  40%,
+  60%,
+  80% {
+    opacity: 0.26;
+    transform: translate3d(3%, -9%, 0) rotate(3deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 20%, 0);
+  }
+}
+@keyframes psp-disco {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  10%,
+  34%,
+  58%,
+  82% {
+    opacity: 0.5;
+  }
+  22%,
+  46%,
+  70% {
+    opacity: 0.16;
+  }
+}
+.psp-blind > * {
+  z-index: 1;
+}
+@keyframes psp-walks {
+  from {
+    transform: translate3d(-130%, 0, 0);
+  }
+  25% {
+    transform: translate3d(-32%, -3%, 0);
+  }
+  50% {
+    transform: translate3d(66%, 0, 0);
+  }
+  75% {
+    transform: translate3d(164%, -3%, 0);
+  }
+  to {
+    transform: translate3d(262%, 0, 0);
+  }
+}
+/* knock, knock, knock: the frame jumps, and a shadow comes up to the blind */
+.psp-card[data-flipping] {
+  animation: psp-knock 170ms linear 3;
+}
+.psp-shadow {
+  bottom: -4%;
+  left: 50%;
+  width: 84%;
+  height: 92%;
+  margin-left: -42%;
+  opacity: 0;
+  transform-origin: 50% 100%;
+  animation: psp-comes 1s ease-in 260ms forwards;
+}
+@keyframes psp-knock {
+  0%,
+  100% {
+    transform: none;
+  }
+  30% {
+    transform: translate3d(-2px, 1px, 0) rotate(-1.4deg);
+  }
+  60% {
+    transform: translate3d(2px, 0, 0) rotate(1.2deg);
+  }
+}
+@keyframes psp-comes {
+  0% {
+    opacity: 0.08;
+    transform: translate3d(-26%, 0, 0) scale(0.4);
+  }
+  30% {
+    opacity: 0.22;
+    transform: translate3d(12%, 0, 0) scale(0.56);
+  }
+  62% {
+    opacity: 0.34;
+    transform: translate3d(-6%, 0, 0) scale(0.78);
+  }
+  100% {
+    opacity: 0.62;
+    transform: none;
+  }
+}
+
+/* ------------------------------------------------------------------ the blind goes up */
+/* everybody leans in: the window comes closer, and stays inside the building. Then the blind is pulled down a little, and lets go */
+/* (how near, and from which corner: --near and transform-origin in board.css) */
+.psp-card[data-fresh] {
+  /* (whoever is quick can tap the window it hides) */
+  pointer-events: none;
+  transform: scale(var(--near));
+  transition:
+    transform 260ms var(--ease-out),
+    z-index 0s;
+}
+.psp-card[data-fresh] .psp-blind {
+  animation: psp-snaps 520ms both;
+}
+.psp-card[data-fresh] .psp-room {
+  animation: psp-lit 700ms linear both;
+}
+.psp-card[data-fresh] .psp-who {
+  animation: psp-there 620ms var(--ease-out) 170ms both;
+}
+.psp-card[data-fresh] .psp-word.is-plate {
+  animation: psp-late 1ms linear 380ms backwards;
+}
+.psp-card[data-fresh]::before {
+  background: var(--psp, var(--frame));
+  box-shadow: 0 0 22px color-mix(in oklab, var(--psp, var(--gel-honey)) 74%, transparent);
+}
+/* (it is a face everybody looks at now: the mark and the word step aside) */
+.psp-card[data-fresh] .psp-mark {
+  scale: 0.72;
+  transform-origin: 0 0;
+}
+/* (and nothing says who it is before the blind does) */
+.psp-board:not([data-keyed]) .psp-card[data-fresh] .psp-mark {
+  animation: psp-late 1ms linear 380ms backwards;
+}
+.psp-board:not([data-keyed]) .psp-card[data-fresh]::before {
+  animation: psp-anybody 1ms linear 380ms backwards;
+}
+@keyframes psp-anybody {
+  from {
+    background: var(--gel-honey);
+    box-shadow: 0 0 22px color-mix(in oklab, var(--gel-honey) 74%, transparent);
+  }
+}
+.psp-card[data-fresh] .psp-win .psp-word.is-plate {
+  --shrink: 1.24;
+}
+/* (out of the window: Scene.tsx, Flight) */
+.psp-card[data-jumped] .psp-who {
+  opacity: 0;
+}
+@keyframes psp-snaps {
+  0% {
+    transform: none;
+    animation-timing-function: ease-out;
+  }
+  22% {
+    transform: translate3d(0, 9%, 0);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+  }
+  62% {
+    transform: translate3d(0, calc(-100% - 2px), 0);
+    animation-timing-function: ease-out;
+  }
+  78% {
+    transform: translate3d(0, calc(-100% + 12px), 0);
+  }
+  100% {
+    transform: translate3d(0, calc(-100% + 6px), 0);
+  }
+}
+@keyframes psp-lit {
+  0%,
+  20% {
+    opacity: 0.2;
+  }
+  26%,
+  34% {
+    opacity: 1;
+  }
+  40% {
+    opacity: 0.5;
+  }
+  48%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes psp-there {
+  from {
+    transform: translate3d(0, 60%, 0) scale(0.7);
+  }
+  46% {
+    transform: translate3d(0, -7%, 0) scale(1.08, 1.12);
+  }
+  70% {
+    transform: translate3d(0, 2%, 0) scale(1.03, 0.97);
+  }
+}
+@keyframes psp-late {
+  from {
+    opacity: 0;
+  }
+}
+/* once it is over every blind goes up, floor by floor, and they all look out */
+.psp-board[data-over] .psp-card[data-back] .psp-room,
+.psp-board[data-over] .psp-card[data-up]:not([data-fresh]) .psp-who {
+  animation: psp-late 1ms linear calc(300ms + var(--wave) * 90ms) backwards;
+}
+.psp-board[data-over] .psp-card[data-back] .psp-blind {
+  animation: psp-snaps 520ms calc(var(--wave) * 90ms + 160ms) both;
+}
+
+/* ------------------------------------------------------------------ what they say */
+.psp-bubble {
+  position: absolute;
+  top: calc(var(--edge-y) + var(--floor) * (var(--row) + var(--gap)) - var(--floor) * 0.25 * (var(--near) - 1) * var(--row) - 7px);
+  z-index: 9;
+  width: max-content;
+  max-width: min(74%, 250px);
+  margin: 0;
+  padding: 8px 12px 9px;
+  border-radius: var(--r-field);
+  background: var(--color-paper);
+  box-shadow: 0 8px 22px -6px color-mix(in oklab, var(--color-bg) 80%, transparent);
+  color: var(--color-bg);
+  font-size: var(--text-md);
+  font-weight: 800;
+  line-height: 1.3;
+  text-align: start;
+  text-wrap: balance;
+  pointer-events: none;
+  translate: 0 -100%;
+  transform-origin: 20% 100%;
+  animation: psp-says 260ms var(--ease-pop) both;
+}
+.psp-bubble[data-low] {
+  top: calc(var(--edge-y) + (var(--floor) + 1) * (var(--row) + var(--gap)) - var(--gap) + (1 - var(--floor) * 0.25) * (var(--near) - 1) * var(--row) + 9px);
+  transform-origin: 20% 0;
+  translate: none;
+}
+.psp-bubble[data-side="start"] {
+  left: calc(var(--edge-x) + var(--col) * (100% - 2 * var(--edge-x) + var(--gapx)) / 5);
+}
+.psp-bubble[data-side="end"] {
+  right: calc(var(--edge-x) + (4 - var(--col)) * (100% - 2 * var(--edge-x) + var(--gapx)) / 5);
+  transform-origin: 80% 100%;
+}
+.psp-bubble[data-side="mid"] {
+  left: 50%;
+  transform-origin: 50% 100%;
+  translate: -50% -100%;
+}
+.psp-bubble[data-side="mid"][data-low] {
+  translate: -50% 0;
+}
+.psp-bubble::after {
+  content: "";
+  position: absolute;
+  bottom: -6px;
+  left: calc(50% - 7px);
+  width: 14px;
+  height: 14px;
+  border-radius: 2px;
+  background: inherit;
+  rotate: 45deg;
+}
+.psp-bubble[data-low]::after {
+  top: -6px;
+  bottom: auto;
+}
+.psp-bubble[data-side="start"]::after {
+  left: 20px;
+}
+.psp-bubble[data-side="end"]::after {
+  right: 20px;
+  left: auto;
+}
+.psp-bubble > span {
+  position: relative;
+  z-index: 1;
+}
+@keyframes psp-says {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+/* ------------------------------------------------------------------ out of the window */
+/* (it moves as Scene.tsx says, to wherever the van is) */
+.psp-flight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 8;
+  width: 110px;
+  height: 150px;
+  margin: -92px 0 0 -55px;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+.psp-flight > img {
+  position: absolute;
+  left: 50%;
+  height: auto;
+  translate: -50% 0;
+}
+.psp-chute {
+  top: 0;
+  width: 110px;
+  transform-origin: 50% 84%;
+  animation: psp-opens 420ms var(--ease-pop) 240ms both;
+}
+.psp-jumper {
+  top: 74px;
+  width: 68px;
+}
+@keyframes psp-opens {
+  from {
+    transform: scale(0.08, 0.2);
+  }
+}
+/* one more in the van */
+.psp-side b {
+  animation: psp-counts 360ms var(--ease-pop) both;
+}
+@keyframes psp-counts {
+  from {
+    transform: scale(1.7);
+  }
+}
+/* the van that has everybody leaves */
+.psp-side[data-won] .psp-van {
+  animation: psp-honks 800ms ease-in-out 300ms 2;
+}
+@keyframes psp-honks {
+  0%,
+  100% {
+    transform: none;
+  }
+  20% {
+    transform: translate3d(0, 2px, 0) scale(1.03, 0.95);
+  }
+  50% {
+    transform: translate3d(0, -8px, 0) rotate(-3deg);
+  }
+  75% {
+    transform: translate3d(0, 1px, 0) scale(1.02, 0.97);
+  }
+}
+
+/* ------------------------------------------------------------------ the turn goes over: a searchlight */
+.psp-beam {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  overflow: hidden;
+  border-radius: 8px;
+  pointer-events: none;
+}
+.psp-beam::before {
+  content: "";
+  position: absolute;
+  top: -20%;
+  left: 0;
+  width: 46%;
+  height: 140%;
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--psp) 72%, transparent) 40%, color-mix(in oklab, var(--color-paper) 60%, var(--psp)) 50%, color-mix(in oklab, var(--psp) 72%, transparent) 60%, transparent);
+  opacity: 0.62;
+  animation: psp-sweeps 1.35s cubic-bezier(0.45, 0.1, 0.4, 1) both;
+}
+@keyframes psp-sweeps {
+  from {
+    transform: translate3d(-110%, 0, 0) rotate(14deg);
+  }
+  to {
+    transform: translate3d(230%, 0, 0) rotate(-14deg);
+  }
+}
+
+/* ------------------------------------------------------------------ two, three, four of them in one go */
+.psp-streak {
+  position: absolute;
+  top: 3%;
+  left: 50%;
+  z-index: 8;
+  margin: 0;
+  white-space: nowrap;
+  pointer-events: none;
+  translate: -50% 0;
+  animation: psp-shouted 2s both;
+}
+.psp-streak[data-low] {
+  top: auto;
+  bottom: 4%;
+}
+.psp-streak strong {
+  display: block;
+  padding: 0.16em 0.5em 0.2em;
+  border-radius: 0.18em;
+  background: var(--psp);
+  box-shadow: 0 0 0 0.09em var(--color-bg), 0 0 1.4em color-mix(in oklab, var(--psp) 80%, transparent);
+  color: var(--color-bg);
+  /* (all of it inside the building, whatever it says) */
+  font: 900 min(var(--most, var(--text-2xl)), calc(76cqi / var(--w))) / 1.15 var(--font-display);
+}
+.psp-streak:is([data-n="4"], [data-n="5"]) {
+  --most: var(--text-3xl);
+}
+@keyframes psp-shouted {
+  0% {
+    opacity: 0;
+    transform: scale(2.1) rotate(5deg);
+    animation-timing-function: cubic-bezier(0.5, 0, 1, 0.6);
+  }
+  9% {
+    opacity: 1;
+    transform: scale(0.94) rotate(-6deg);
+  }
+  14% {
+    transform: scale(1.05) rotate(-3deg);
+  }
+  20%,
+  82% {
+    opacity: 1;
+    transform: rotate(-4deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -40%, 0) rotate(-4deg);
+  }
+}
+/* one more, and they have won: the number beats, and the van has its engine on */
+.psp-side[data-last] > b {
+  animation: psp-beats 1s ease-in-out infinite;
+}
+.psp-side[data-last] > .psp-van {
+  animation: psp-idles 240ms linear infinite;
+}
+@keyframes psp-beats {
+  0%,
+  40%,
+  100% {
+    transform: none;
+  }
+  12% {
+    transform: scale(1.22);
+  }
+  24% {
+    transform: scale(1.04);
+  }
+  30% {
+    transform: scale(1.16);
+  }
+}
+@keyframes psp-idles {
+  50% {
+    transform: translate3d(0, -1.2%, 0) rotate(0.5deg);
+  }
+}
+
+/* ------------------------------------------------------------------ the operation has a name */
+.psp-title {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 7;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  width: max-content;
+  max-width: 92%;
+  padding: 14px 22px;
+  border: 3px solid var(--psp);
+  border-radius: 6px;
+  background: color-mix(in oklab, var(--color-bg) 90%, transparent);
+  box-shadow: 0 0 40px color-mix(in oklab, var(--color-bg) 90%, transparent);
+  text-align: center;
+  pointer-events: none;
+  translate: -50% -50%;
+  animation: psp-stamped 2.5s both;
+}
+.psp-title small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+.psp-title strong {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 0.28em;
+  font: 800 min(var(--text-3xl), calc((100vw - 110px) / var(--w))) / 1.15 var(--font-display);
+}
+.psp-title strong:lang(zh) {
+  gap: 0;
+}
+.psp-title strong > i {
+  font-style: normal;
+  animation: psp-typed 60ms linear calc(340ms + var(--k) * 130ms) both;
+}
+.psp-title > span {
+  color: var(--psp);
+  font-size: var(--text-md);
+  font-weight: 800;
+}
+@keyframes psp-stamped {
+  0% {
+    opacity: 0;
+    transform: scale(1.5) rotate(4deg);
+    animation-timing-function: cubic-bezier(0.5, 0, 1, 0.6);
+  }
+  9% {
+    opacity: 1;
+    transform: scale(0.97) rotate(-2deg);
+  }
+  13%,
+  86% {
+    opacity: 1;
+    transform: rotate(-2deg);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(-2deg) scale(1.06);
+  }
+}
+
+/* ------------------------------------------------------------------ the assassin: one light left */
+.psp-killer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  background: var(--color-bg);
+  animation: psp-dark 3s linear both;
+}
+.psp-killer i {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 34% 11% at 50% 68%, color-mix(in oklab, var(--color-paper) 46%, transparent), transparent 72%), conic-gradient(from 165deg at 50% -12%, transparent 0deg, color-mix(in oklab, var(--color-paper) 32%, transparent) 15deg, transparent 30deg);
+  animation: psp-beam 3s linear both;
+}
+.psp-killer img {
+  position: relative;
+  width: min(78vw, 56vh, 420px);
+  height: auto;
+  animation: psp-steps 1.5s var(--ease-out) 300ms both;
+}
+.psp-killer strong {
+  position: relative;
+  color: var(--color-text);
+  font: 800 var(--text-3xl) / 1.1 var(--font-display);
+  text-align: center;
+  animation: psp-said 420ms var(--ease-pop) 1.5s both;
+}
+@keyframes psp-dark {
+  0% {
+    opacity: 0;
+  }
+  6%,
+  90% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes psp-beam {
+  0%,
+  12% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  18% {
+    opacity: 0.3;
+  }
+  22%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes psp-steps {
+  0% {
+    filter: brightness(0);
+    transform: scaleX(-0.8);
+  }
+  50% {
+    filter: brightness(0);
+    transform: none;
+  }
+  74% {
+    filter: brightness(1.6);
+    transform: scale(1.1);
+  }
+  100% {
+    filter: brightness(1.15);
+    transform: none;
+  }
+}
+@keyframes psp-said {
+  from {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+}
+
+
+/* lightning, twice, before anybody can see who it is */
+.psp-killer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in oklab, var(--gel-periwinkle) 30%, var(--color-paper));
+  opacity: 0;
+  animation: psp-bolt 900ms linear 120ms;
+}
+@keyframes psp-bolt {
+  0%,
+  9%,
+  22%,
+  100% {
+    opacity: 0;
+  }
+  4% {
+    opacity: 0.8;
+  }
+  14% {
+    opacity: 0.55;
+  }
+}
+
+/* ------------------------------------------------------------------ the big screen */
+.psp-tv .psp-board {
+  --near: 1.42;
+}
+.psp-tv .psp-night {
+  position: absolute;
+  z-index: 0;
+}
+/* the city across the water, and the quay the vans wait on */
+.psp-tv .psp-night::before {
+  content: "";
+  position: absolute;
+  right: -330px;
+  bottom: 180px;
+  /* (from behind the building to the edge, on a screen of any width) */
+  width: max(1280px, calc(100% - 710px));
+  aspect-ratio: 1280 / 379;
+  z-index: 1;
+  background: url("/art/v1/tv/city-night.webp") 0 0 / 100% 100% no-repeat;
+  opacity: 0.85;
+}
+.psp-tv .psp-night::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 1040px;
+  z-index: 1;
+  height: 196px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 60px, color-mix(in oklab, var(--color-text-2) 34%, transparent) 60px 112px) 0 104px / 100% 5px no-repeat,
+    linear-gradient(180deg, color-mix(in oklab, var(--color-text-2) 52%, var(--color-bg)) 0 5px, color-mix(in oklab, var(--color-raised) 76%, var(--color-bg)) 5px 20px, color-mix(in oklab, var(--color-surface) 80%, var(--color-bg)) 20px, var(--color-bg));
+}
+/* (before the game there is no building in front of them) */
+.psp-tv[data-phase="setup"] .psp-night::before {
+  right: auto;
+  left: 0;
+  width: 100%;
+}
+.psp-tv[data-phase="setup"] .psp-night::after {
+  left: 0;
+}
+.psp-tv .psp-rains {
+  z-index: 2;
+}
+/* the night the year turns: fireworks over the city and in its water (Fireworks.tsx), and the year on the roof */
+.psp-fireworks {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 180px;
+  left: 1060px;
+  width: calc(100% - 1060px);
+  height: calc(100% - 180px);
+  pointer-events: none;
+}
+.psp-tv[data-phase="setup"] .psp-fireworks {
+  left: 0;
+  width: 100%;
+}
+.psp-year {
+  position: absolute;
+  bottom: 797px;
+  left: 456px;
+  color: color-mix(in oklab, var(--gel-honey) 30%, var(--color-paper));
+  font: 800 62px / 1 var(--font-display);
+  text-shadow: 0 0 6px var(--gel-honey), 0 0 22px var(--gel-tangerine), 0 0 54px var(--gel-vermilion);
+  animation: psp-tube 7s linear infinite;
+}
+.psp-year::before,
+.psp-year::after {
+  content: "";
+  position: absolute;
+  top: 88%;
+  width: 6px;
+  height: 18px;
+  background: var(--color-raised);
+}
+.psp-year::before {
+  left: 22%;
+}
+.psp-year::after {
+  right: 22%;
+}
+@keyframes psp-tube {
+  0%,
+  61%,
+  63.5%,
+  66%,
+  100% {
+    opacity: 1;
+  }
+  62%,
+  65% {
+    opacity: 0.45;
+  }
+}
+/* headquarters, on the radio */
+.psp-tv h2 + .psp-hq {
+  align-self: flex-start;
+  text-align: start;
+}
+.psp-tv .psp-hq {
+  color: var(--gel-honey);
+  animation: psp-radio 500ms var(--ease-out) both;
+}
+@keyframes psp-radio {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+}
+.psp-tv .psp-streak {
+  --most: 92px;
+}
+.psp-tv .psp-streak:is([data-n="4"], [data-n="5"]) {
+  --most: 116px;
+}
+.psp-tv .psp-rain {
+  inset: -720px -200px -130px;
+  opacity: 0.5;
+}
+/* (beside the building, and over its roof) */
+.psp-night[data-house] .psp-rains {
+  left: 1040px;
+}
+.psp-night[data-house] .psp-rains.is-roof {
+  right: auto;
+  bottom: auto;
+  left: 0;
+  width: 1040px;
+  height: calc(100% - 772px);
+}
+/* (before the game it rains on the whole of it: once) */
+.psp-tv .psp-night:not([data-house]) .psp-rain.is-near {
+  display: none;
+}
+.psp-tv .psp-bubble {
+  max-width: 460px;
+  padding: 14px 24px 16px;
+  border-radius: 24px;
+  font-size: 32px;
+}
+.psp-tv .psp-bubble::after {
+  bottom: -10px;
+  width: 26px;
+  height: 26px;
+}
+.psp-tv .psp-bubble[data-low]::after {
+  top: -10px;
+}
+.psp-tv .psp-title {
+  gap: 6px;
+  padding: 34px 60px 30px;
+  border-width: 8px;
+  border-radius: 14px;
+}
+.psp-tv .psp-title small {
+  font-size: 32px;
+}
+.psp-tv .psp-title strong {
+  font-size: min(104px, calc(680px / var(--w)));
+}
+.psp-tv .psp-title > span {
+  font-size: 40px;
+}
+
+/* (the end: the van that has everybody leaves, the other one with it, and there is room for every clue) */
+.psp-tv [data-over] + .psp-score {
+  animation: psp-off 800ms cubic-bezier(0.6, 0, 0.9, 0.6) 1.9s forwards;
+}
+@keyframes psp-off {
+  to {
+    transform: translate3d(620px, 0, 0);
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .psp-tv [data-over] + .psp-score {
+    display: none;
+  }
+  .psp-tv .psp-talk[data-over] {
+    animation: none;
+  }
+  .psp-night *,
+  .psp-card,
+  .psp-card *,
+  .psp-card *::before,
+  .psp-card *::after,
+  .psp-win::after,
+  .psp-bubble,
+  .psp-title,
+  .psp-title *,
+  .psp-streak,
+  .psp-eyes,
+  .psp-year,
+  .psp-tv .psp-hq,
+  .psp-side *,
+  .psp-killer,
+  .psp-killer *,
+  .psp-killer::after {
+    animation: none !important;
+  }
+  .psp-card:is([data-picked], [data-fresh]) {
+    transform: none;
+  }
+  :is(.psp-board, .psp-tv .psp-board) {
+    --near: 1;
+  }
+  .psp-beam,
+  .psp-flight,
+  .psp-shadow {
+    display: none;
+  }
+}

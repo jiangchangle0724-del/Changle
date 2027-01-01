@@ -226,6 +226,14 @@
   --size: min(84px, var(--room) / var(--n) * 1.16);
   padding-top: calc(var(--safe-top) + 12svh);
 }
+/* (rows stand half a place aside of each other, so they take half a place more) */
+.eve-phone .eve-bye:not([data-rows="1"]) {
+  --room: calc((100vw - 2 * var(--gutter)) * var(--n) / (var(--n) + 0.5));
+}
+/* (the year fits a narrow phone too) */
+.eve-phone .eve-year {
+  font-size: min(7rem, (100vw - 2 * var(--gutter)) / 3.3);
+}
 .eve-phone .eve-bye p {
   font-size: var(--text-xl);
 }

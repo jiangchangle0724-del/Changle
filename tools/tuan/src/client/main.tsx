@@ -23,10 +23,11 @@ import { ORDER_RE, tidyOrderCode } from "../engine/ids";
 import { buyerPage, buyerScript } from "../engine/routes";
 import { allCarts, bookingTail, customTail, getCustom, getCustomOffer, getBook, getBooking, getGood, getNumber, getOffer, getOrderHere, getShop, noteEntry, numbersNow, numberTail, photoUrl, savedPlaces, tailOf } from "./api";
 import { script } from "./came";
-import { preload, remember, seen } from "./pictures";
+import { picturesCome, preload } from "./pictures";
 import { getLang, t } from "./i18n";
 import { hasPages } from "./has";
 import { track } from "./track";
+import { Nothing } from "./ui/common";
 import { Guard } from "./ui/Guard";
 import { NotFound } from "./ui/NotFound";
 import { bookPages, checkoutPages, customPages, goodPages, homePages, LazyBook, LazyCustom, LazyGood, LazyHome, LazyLine, LazyMe, LazyOffer, LazyOrder, LazyParty, LazyPresent, LazyPrivacy, LazyShop, LazyShops, LazyTable, linePages, mePages, offerPages, orderPages, pagesOf, partyPages, presentPages, privacyPages, restOfPages, shopPages, shopsPages, tablePages } from "./ui/lazy";
@@ -59,33 +60,7 @@ if (matchMedia("(hover: hover) and (pointer: fine)").matches) void import("./ui/
 const parts = partsOf(location.pathname);
 const buyer = parts[0] !== "my" && parts[0] !== "sell" && parts[0] !== "hall";
 
-// A load doesn't bubble. Keep the existing fade for a new picture, but never
-// start a transition for an address that was ready before this node arrived.
-document.addEventListener("load", event => {
-  const img = event.target;
-  if (!(img instanceof HTMLImageElement)) return;
-  if (buyer) remember(img.src);
-  img.dataset.in ??= "";
-}, true);
-
-function inserted(img: HTMLImageElement) {
-  const complete = img.complete && img.naturalWidth > 0;
-  if (buyer && (complete || seen(img.src))) {
-    if (complete) remember(img.src);
-    img.dataset.in = "instant";
-  } else if (complete) img.dataset.in = "";
-  else if (buyer) delete img.dataset.in;
-}
-
-new MutationObserver(changes => {
-  for (const change of changes) {
-    if (change.type === "attributes" && change.target instanceof HTMLImageElement) inserted(change.target);
-    for (const node of change.addedNodes) {
-      if (node instanceof HTMLImageElement) inserted(node);
-      else if (node instanceof Element) node.querySelectorAll("img").forEach(inserted);
-    }
-  }
-}).observe(document.documentElement, { childList: true, subtree: true, ...(buyer && { attributeFilter: ["src"] }) });
+picturesCome(buyer, buyer);
 
 // A sheet or checkout that was open when the page was last left or reloaded marked this step of
 // the history; the page starts without them, so the mark goes.
@@ -243,11 +218,11 @@ function Page({ path, query }: { path: string; query: URLSearchParams }) {
   }, []);
   switch (page) {
     case "privacy": return <LazyPrivacy render={({ Privacy }) => <Privacy />} />;
-    case "home": return <LazyHome render={({ Home }) => <Home search={query} />} />;
-    case "shops": return <LazyShops render={({ Shops }) => <Shops search={query} />} />;
-    case "cart": return <LazyMe render={({ Carts }) => <Carts />} />;
-    case "me": return <LazyMe render={({ Me }) => <Me />} />;
-    case "offer": return <LazyOffer render={({ OfferView }) => <OfferView offerId={id} changeCode={changeOf(query)} query={query} />} />;
+    case "home": return <LazyHome at="home" render={({ Home }) => <Home search={query} />} />;
+    case "shops": return <LazyShops at="shops" render={({ Shops }) => <Shops search={query} />} />;
+    case "cart": return <LazyMe at="cart" render={({ Carts }) => <Carts />} />;
+    case "me": return <LazyMe at="me" render={({ Me }) => <Me />} />;
+    case "offer": return <LazyOffer paying={buyerScript(partsOf(path), query) === "checkout"} render={({ OfferView }) => <OfferView offerId={id} changeCode={changeOf(query)} query={query} />} />;
     case "good": return <LazyGood render={({ OfferView }) => <OfferView offerId={id} changeCode={null} goodId={item} query={query} />} />;
     case "order": return <LazyOrder render={({ OrderView }) => <OrderView code={tidyOrderCode(id)} fresh={query.get("new") === "1"} asked={query.get("review") === "1"} talking={query.get("talk") === "1"} />} />;
     case "shop": return <LazyShop render={({ ShopView, GivenShop }) => (given && !mirrored ? <GivenShop slug={id} given={given} /> : <ShopView slug={id} previewing={query.has("preview")} mirrored={mirrored} given={given} />)} />;
@@ -290,10 +265,7 @@ const root = document.getElementById("app")!;
 function unavailable() {
   render(
     <div class="page">
-      <div class="empty">
-        <p>{t("netDown")}</p>
-        <button type="button" class="btn btn-quiet" onClick={() => location.reload()}>{t("retry")}</button>
-      </div>
+      <Nothing say={t("netDown")} onAgain={() => location.reload()} />
     </div>,
     root,
   );

@@ -39,8 +39,10 @@ async function saved(page: Page, id: string): Promise<void> {
 /** The days checkout offers, as weekdays. */
 const offered = async (page: Page) => (await page.locator(".slot-day span").allInnerTexts()).map((date) => {
   const [month, day] = date.match(/\d+/g)!.map(Number);
-  const year = new Date(Date.now() - 7 * 3_600_000).getUTCFullYear();
-  return weekdayOf(`${month < 3 && new Date().getUTCMonth() > 9 ? year + 1 : year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`);
+  // (by Vancouver's clock: there it's still December for the first hours of January elsewhere)
+  const today = new Date(Date.now() - 7 * 3_600_000);
+  const year = today.getUTCFullYear();
+  return weekdayOf(`${month < 3 && today.getUTCMonth() > 9 ? year + 1 : year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`);
 });
 
 test("a menu by the day: each good says when it's had, a day tapped shows what that day has, and checkout is for the days of what's picked", async ({ browser, request }) => {

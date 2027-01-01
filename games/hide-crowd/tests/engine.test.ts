@@ -56,7 +56,7 @@ import {
   OVERTIME_CLEAR_MS,
   MIN_CROWD_LEFT,
   FIELD,
-  FLOOR_FULL,
+  floorFor,
   MAX_PLAYERS,
   START_X,
   cutNow,
@@ -416,18 +416,18 @@ test("tricksters take passers-by's places, run at a player's pace on their phone
   assert.equal(after.events.at(-1)?.t, "swing");
   assert.equal(after.events.at(-1)?.actor, "trick-one");
   // however many tricksters, the crowd keeps most of its passers-by, and the floor holds no more than it has room for
-  for (const [playing, tricking] of [[2, 13], [4, 11], [8, 7], [6, 2]]) {
+  for (const [playing, tricking] of [[2, 13], [4, 11], [8, 7], [6, 2], [8, 12], [2, 18]]) {
     const full = createMatch(people(playing), 0, 9, "plaza", { tricksters: people(tricking, "trick") });
     const kinds = (kind: string) => full.characters.filter((body) => body.kind === kind).length;
     assert.equal(kinds("trickster"), tricking);
     assert.ok(kinds("npc") >= MIN_CROWD_LEFT, `${kinds("npc")} passers-by`);
-    assert.ok(full.characters.length <= FLOOR_FULL);
+    assert.ok(full.characters.length <= floorFor(playing + tricking));
   }
 });
 
 const people = (count: number, name = "person") => Array.from({ length: count }, (_, index) => ({ id: `${name}-number-${index}`, name: `${name} ${index}` }));
 
-test("a round takes eight to hunt each other; 木头人 a whole table of fifteen", () => {
+test("a round takes eight to hunt each other; 木头人 a whole table of twenty", () => {
   assert.equal(FIELD, 8);
   for (const mode of ["classic", "hot", "crown"] as const) {
     assert.equal(fieldFor(mode), FIELD);
@@ -437,7 +437,7 @@ test("a round takes eight to hunt each other; 木头人 a whole table of fifteen
   assert.equal(fieldFor("statues"), MAX_PLAYERS);
   for (let count = 2; count <= MAX_PLAYERS; count++) {
     const walk = createMatch(people(count), 0, count, "plaza", { mode: "statues" });
-    assert.ok(walk.characters.length <= FLOOR_FULL && walk.characters.filter((body) => body.kind === "npc").length >= 11);
+    assert.ok(walk.characters.length <= floorFor(count) && walk.characters.filter((body) => body.kind === "npc").length >= 11);
     // (nobody starts inside anybody, and every player at the start)
     walk.characters.forEach((body, index) => {
       if (body.kind === "player") assert.ok(body.x <= START_X + 1, `x ${body.x}`);

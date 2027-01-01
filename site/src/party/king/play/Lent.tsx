@@ -1,4 +1,3 @@
-import { Crown } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { T } from "../../../i18n";
 import { loadScreen, screenOf } from "../../../online/games/screens";
@@ -6,7 +5,7 @@ import { Within } from "../../../online/NetFrame";
 import { RoomAs, useRoom } from "../../../online/RoomContext";
 import { useStore } from "../../../store";
 import { OrderWords, type Named } from "../Edict";
-import { useLast, useLent, type On } from "./lending";
+import { COURT, useLast, useLent, type Home, type On } from "./lending";
 import "./play.css";
 
 /** Its screen for this phone, fetched as soon as the order says it will be wanted. */
@@ -37,7 +36,7 @@ export function useLentScreen(game: On["game"] | undefined) {
  * 你画我猜 or 猜歌名 itself, on this phone, for the turn the king ordered (KingView.play): the game's own screen, told it's
  * at a table of the ones in it. Whoever isn't in it looks on, with the king's order over it.
  */
-export function Lent({ play, runs, order, onLeave }: { play: On | null | undefined; /** this phone may stop it: the king's, or the host's */ runs: boolean; /** the king's order, with its numbers and who holds them */ order: { words: T; nums: number[]; who: (Named | undefined)[] } | null; onLeave: () => void }) {
+export function Lent({ play, runs, order, home = COURT, onLeave }: { home?: Home; play: On | null | undefined; /** this phone may stop it: the king's, or the host's */ runs: boolean; /** the king's order, with its numbers and who holds them */ order: { words: T; nums: number[]; who: (Named | undefined)[] } | null; onLeave: () => void }) {
   const { me, g } = useRoom();
   const { lang } = useStore();
   const zh = lang === "zh";
@@ -51,6 +50,7 @@ export function Lent({ play, runs, order, onLeave }: { play: On | null | undefin
   const picking = view?.id === "draw" && view.phase === "pick";
   const within = useMemo(
     () => ({
+      back: home.back,
       strip:
         said && (!mine || picking) ? (
           <div className="kp-strip" role="note">
@@ -74,16 +74,16 @@ export function Lent({ play, runs, order, onLeave }: { play: On | null | undefin
                 close();
               }}
             >
-              <Crown size={24} aria-hidden="true" />
+              <home.icon size={24} aria-hidden="true" />
               <span>
-                {zh ? "回国王的大殿" : "Back to the court"}
-                <small>{zh ? "这一出不玩了，国王游戏接着来" : "Drop this one and go on with King's Game"}</small>
+                {home.exit[lang]}
+                <small>{home.drop[lang]}</small>
               </span>
             </button>
           )
         : undefined,
     }),
-    [mine, picking, runs, said, lang, zh, g],
+    [mine, picking, runs, said, lang, zh, g, home],
   );
   const Game = view && screenOf(view.id);
   if (!Game || !view) return null;

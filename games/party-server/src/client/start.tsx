@@ -47,7 +47,7 @@ function Start() {
       </div>
       <main class="start-ways">
         <h1>{tr("一起跳", "Dance Along")}</h1>
-        <p>{tr("科目三、闪身步、第三套广播体操，|3D 老师一步一步教，|没跳过舞也学得会", "Kemusan, the flash step and 26 songs, |taught step by step by a 3D teacher. |No experience needed").split("|").map(clause)}</p>
+        <p>{tr("科目三、闪身步、第三套广播体操，|3D 老师一步一步教，|没跳过舞也学得会", "Kemusan, the flash step and 28 songs, |taught step by step by a 3D teacher. |No experience needed").split("|").map(clause)}</p>
         {hand ? [solo, tv] : [tv, solo]}
         <p class="start-more">
           <a href="/party/join">{tr("我有房间码", "I have a room code")}</a>

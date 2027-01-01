@@ -210,12 +210,16 @@ export function DancerFilm({ clock, look, outfit, first, light = false, onReady,
         // the one after: its first frames ready, and the flash begun so that it's brightest, and she's in the next dance, on the beat
         const r = reels.get(now.next.id);
         if (r && now.left < SOON) {
-          r.at(0);
-          const here = r.has(0);
+          // (its first beat may be a little way into it, or at the end of the round before: beats.ts)
+          const then = filmOn(b + now.left + 1e-3, lookNow.current(), bpm, outfitNow.current(), firstNow.current?.() ?? 0);
+          const into = then?.film.id === now.next.id ? then.beat : 0;
+          const start = r.frameAt(into);
+          r.at(start);
+          const here = r.has(start);
           const flash = now.next.wears === cur.film.wears ? NEXT : CHANGE;
           /** how long till the flash begins (a TV that draws seldom may not draw again before it has: it's set a picture early) */
           const wait = (now.left * 60_000) / bpm - flash.s * 500;
-          if (here && !goesOn(cur.film, now.next) && wait < Math.min(gap, 400)) next = { film: now.next, reel: r, from: b + now.left, at: t + Math.max(0, wait), flash, swapped: false };
+          if (here && !goesOn(cur.film, now.next) && wait < Math.min(gap, 400)) next = { film: now.next, reel: r, from: b + now.left - into / filmRate(now.next, bpm).rate, at: t + Math.max(0, wait), flash, swapped: false };
         }
       }
       if (!cur) return;
@@ -284,7 +288,7 @@ export function DancerFilm({ clock, look, outfit, first, light = false, onReady,
       const slide = aside ? `translate3d(${(aside * perM).toFixed(2)}px, 0, 0)` : "";
       if (slide !== slid) el.style.transform = slid = slide;
       screen!.draw({ frame: [(w - wide) / 2, 0, wide, high], foot: cur.reel.film.head.foot, tween, apart: place.apart, far: cur.reel.film.head.far, spotAt: ((SPOT - 1) * aside * high) / HIGH_M, lift, beam: beamK, flash, shows: Math.min(1, (t - shown) / 600), ...lamps, seconds: still.matches ? 0 : (t - start) / 1000 });
-      if (import.meta.env.DEV) tell("on", { film: cur.film.id, frame: cur.frame, late: p?.late ?? -1, step: cur.reel.step, films: [...reels.keys()], next: next?.film.id ?? null, beat: at, left: now?.left ?? null });
+      if (import.meta.env.DEV) tell("on", { film: cur.film.id, frame: cur.frame, late: p?.late ?? -1, step: cur.reel.step, films: [...reels.keys()], next: next?.film.id ?? null, beat: at, song: on ? b : null, left: now?.left ?? null, bpm: on ? bpm : null, t });
     };
     raf = requestAnimationFrame(frame);
     return () => stop();

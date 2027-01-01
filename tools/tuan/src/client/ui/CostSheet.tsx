@@ -8,7 +8,7 @@ import type { CostPage } from "../../api";
 import { earnedOf, listEarned, marginOf, type CostGood } from "../../engine/cost";
 import { lineAmount } from "../../engine/money";
 import { fullName } from "../../engine/types";
-import { ApiFail, getCosts, photoUrl, saveCosts } from "../api";
+import { failWord, getCosts, photoUrl, saveCosts } from "../api";
 import { cents, centsText } from "../cents";
 import { amountOf, t, type Key } from "../i18n";
 import { lookingAt } from "../look";
@@ -80,7 +80,7 @@ export function CostSheet({ offerId, onClose, onSaved }: { offerId: string; onCl
     try {
       onSaved(await saveCosts(offerId, changes, moved && past));
     } catch (e) {
-      setWrong(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed");
+      setWrong(failWord(e));
       setBusy(false);
     }
   }

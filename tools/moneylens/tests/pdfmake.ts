@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 
 export type MadeRun = { text: string; x: number; y: number; size?: number; /** degrees it is turned to the left: 90 reads up the page */ turn?: number };
-export type MadePage = { width?: number; height?: number; runs: MadeRun[]; /** quarter turns, in degrees, the file says to show the page at */ rotate?: number; /** what the page draws before its runs, in PDF's own operators */ draws?: string };
+export type MadePage = { width?: number; height?: number; runs: MadeRun[]; /** quarter turns, in degrees, the file says to show the page at */ rotate?: number; /** what the page draws before its runs, in PDF's own operators */ draws?: string; /** a picture `draws` can put on the page as /X1: what its dictionary says of it, and its bytes */ picture?: { says: string; bytes: Uint8Array } };
 
 const bytesOf = (text: string): Uint8Array => Uint8Array.from(text, (c) => c.charCodeAt(0) & 0xff);
 
@@ -46,8 +46,13 @@ export function makePdf(pages: readonly MadePage[], password?: string): Uint8Arr
     const [w, h] = [page.width ?? 612, page.height ?? 792];
     const plain = (page.draws ? `${page.draws}\n` : "") + page.runs.map((run) => `BT /F1 ${run.size ?? 9} Tf ${turned(run.turn)} ${run.x} ${h - run.y} Tm (${run.text.replace(/[\\()]/g, "\\$&")}) Tj ET`).join("\n");
     const stream = lock ? lock.seal(5 + 2 * i, plain) : plain;
-    objects[4 + 2 * i] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}]${page.rotate ? ` /Rotate ${page.rotate}` : ""} /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + 2 * i} 0 R >>`;
+    objects[4 + 2 * i] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}]${page.rotate ? ` /Rotate ${page.rotate}` : ""} /Resources << /Font << /F1 3 0 R >>${page.picture ? ` /XObject << /X1 ${4 + 2 * pages.length + i} 0 R >>` : ""} >> /Contents ${5 + 2 * i} 0 R >>`;
     objects[5 + 2 * i] = `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`;
+  });
+  // (every page's place is kept, so that each is where it says)
+  if (pages.some((page) => page.picture)) pages.forEach(({ picture }, i) => {
+    const data = picture ? String.fromCharCode(...picture.bytes) : "";
+    objects[4 + 2 * pages.length + i] = picture ? `<< /Type /XObject /Subtype /Image ${picture.says} /Length ${data.length} >>\nstream\n${data}\nendstream` : "null";
   });
   if (lock) objects.push(lock.dictionary);
   let file = "%PDF-1.4\n";
