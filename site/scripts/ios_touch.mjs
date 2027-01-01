@@ -134,7 +134,11 @@ for (let k = 0; server && k < 60 && !(await fetch(`${BASE}/touch-setup.html`).th
 const simctl = (...a) => {
   const t = Date.now();
   try {
-    return execFileSync("xcrun", ["simctl", ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], timeout: 420_000, killSignal: "SIGKILL" });
+    return execFileSync("xcrun", ["simctl", ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], timeout: a[0] === "bootstatus" ? 900_000 : 420_000, killSignal: "SIGKILL" });
+  } catch (e) {
+    // (how far it was: a phone that starts for the first time says what it moves over)
+    say(`simctl ${a[0]}:`, String(e.stdout ?? "").trim().split("\n").slice(-6).join(" | "));
+    throw e;
   } finally {
     if (Date.now() - t > 5000) say(`simctl ${a[0]}: ${((Date.now() - t) / 1000).toFixed(0)} s`);
   }
