@@ -4718,6 +4718,18 @@ try {
     await on.getByRole("button", { name: "回到清单", exact: true }).click();
     await on.getByRole("heading", { name: "2 份账单", exact: true }).waitFor();
     await place(on, "首页");
+    // The same sheet as a scanned PDF: a picture lying on its side, and a line the scanner put under it. It is no text of a
+    // statement's, so its page is drawn, turned and read as the photograph was
+    await on.getByRole("button", { name: "导入账单", exact: true }).click();
+    const scannedSheet = { says: "/Width 1170 /Height 1071 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode", bytes: new Uint8Array(readFileSync("tests/pictures/page.jpg")) };
+    await on.setInputFiles("#statement-file", { name: "Scan 2026-11-22.pdf", mimeType: "application/pdf", buffer: Buffer.from(makePdf([{ runs: [{ text: "Scanned with an invented app", x: 230, y: 776 }], picture: scannedSheet, draws: "q 612 0 0 560 0 200 cm /X1 Do Q", rotate: 90 }])) });
+    await on.getByRole("heading", { name: "正在认这张图", exact: true }).waitFor();
+    await on.getByText("存进：新账户「信用卡 ·7719」", { exact: true }).waitFor({ timeout: 90_000 });
+    await agrees.waitFor();
+    assert.deepEqual((await lines()).map((line) => line.replace(/^.* /, "")), ["-$64.18", "-$5.75", "-$88.90", "-$32.15", "+$412.30", "-$61.20", "-$42.60", "-$71.34", "-$12.99", "-$114.83", "-$6.40", "-$29.75"]);
+    await screen(on, "bill-scan-zh", true);
+    await on.getByRole("button", { name: "不存了", exact: true }).click();
+    await homeTitle(on).waitFor();
     await on.getByRole("button", { name: "导入账单", exact: true }).click();
     // The same app's own file of the month as it emails it, a workbook in a zip with a password: opened here, checked
     // against its own totals, and only what the pictures did not have is new. What was paid back is neither.

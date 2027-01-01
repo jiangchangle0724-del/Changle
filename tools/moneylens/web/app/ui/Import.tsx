@@ -45,7 +45,7 @@ import { heldName, MerchantName, merchantText, wording } from "./MerchantName";
 import { LoneFlower } from "./LoneFlower";
 import { SavedMark } from "./SavedMark";
 import { isPicture, notesOf, pagesRead, readPictures, type Went } from "./pictures";
-import { type Keys, readWhole, type Whole } from "./reading";
+import { better, type Keys, readWhole, type Whole } from "./reading";
 import { ShotLine, ShotsEntry, ShotsFacts, ShotsReading, ShotsSum } from "./Shots";
 import { Statements } from "./Statements";
 import { isZip, Locked, unzipped } from "./Unzip";
@@ -103,6 +103,7 @@ const REFUSED: Record<Refusal, Key> = {
   "too-slow": "refusedTooSlow",
   locked: "refusedLocked",
   "no-text": "refusedNoText",
+  "long-scan": "refusedLongScan",
   "no-pdf-reader": "refusedNoPdfReader",
   "no-reader": "refusedNoReader",
   "for-others": "refusedForOthers",
@@ -310,6 +311,20 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     return (await job.done) ?? [{ reading: { is: "refused", why: "no-picture-reader" } }];
   };
 
+  /** Pictures read while the person looks on; then whatever is on them. `own`: of a scan's pages, what its own words made. */
+  const watch = (pictures: readonly File[], own?: Whole): void => {
+    const now = ++turn.current, here = (): boolean => alive.current && now === turn.current;
+    pdfSource.current = null;
+    setStep({ at: "shots", now: null });
+    void takePictures(pictures, here, (now) => setStep({ at: "shots", now })).then((read) => {
+      if (!here()) return;
+      const wholes = own ? better(read, own) : read;
+      if (wholes.length > 1) return void takeAll(wholes.map((whole) => ({ whole })));
+      pdfSource.current = wholes[0]!.pages ?? null, pdfSaid.current = {};
+      went(undefined, wholes[0]!.reading);
+    });
+  };
+
   /** The zips among them opened first, each with the password the person gives for it. */
   const startZips = async (files: File[]): Promise<void> => {
     const now = ++turn.current, here = (): boolean => alive.current && now === turn.current;
@@ -326,17 +341,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     fromDrop.current = null;
     if (!opened && files.some(isZip)) return void startZips(files);
     const pictures = files.filter(isPicture), rest = files.filter((file) => !isPicture(file));
-    if (pictures.length && !rest.length) {
-      const now = ++turn.current, here = (): boolean => alive.current && now === turn.current;
-      pdfSource.current = null;
-      setStep({ at: "shots", now: null });
-      return void takePictures(pictures, here, (now) => setStep({ at: "shots", now })).then((wholes) => {
-        if (!here()) return;
-        if (wholes.length > 1) return void takeAll(wholes.map((whole) => ({ whole })));
-        pdfSource.current = wholes[0]!.pages ?? null, pdfSaid.current = {};
-        went(undefined, wholes[0]!.reading);
-      });
-    }
+    if (pictures.length && !rest.length) return watch(pictures);
     if (files.length > 1) return void takeAll([...rest.map((file) => ({ file })), ...(pictures.length ? [{ pictures }] : [])]);
     setStep({ at: "reading", pdf: false });
     void choose(files[0]!).catch(() => went(undefined, { is: "refused", why: "malformed" }));
@@ -361,6 +366,8 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     pdfSource.current = null, pdfSaid.current = {};
     const whole = await readWhole(file, { ...hintsFor(target), ...(layout ? { layout } : {}) }, () => alive.current, () => setStep({ at: "reading", pdf: true }), keysFor(() => setStep({ at: "reading", pdf: true })));
     if (!whole) return;
+    // (a scan: its pages are pictures, and are read as those are)
+    if (whole.pictures) return watch(whole.pictures, whole);
     pdfSource.current = whole.pages ?? null;
     const { reading } = whole;
     const same = reading.is === "read" && selected ? reading.statements.find((item) => item.account.last4 === selected.account.last4 && item.account.currency === selected.account.currency) : undefined;
@@ -417,10 +424,12 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     for (const [n, one] of chosen.entries()) {
       const show = (): void => list(items, { n: n + 1, of: chosen.length });
       show();
-      // (pictures can be of several statements)
-      const wholes = one.pictures ? await takePictures(one.pictures, here, () => undefined) : [];
-      const whole: Whole | null = one.whole ?? wholes[0] ?? (one.file ? await readWhole(one.file, hintsFor(), here, undefined, keysFor(show)) : { reading: { is: "refused", why: "malformed" } });
-      const made = whole && here() ? await itemsOf(whole, places[n]!, here) : null;
+      const read = one.file ? await readWhole(one.file, hintsFor(), here, undefined, keysFor(show)) : null;
+      if (one.file && !read) return;
+      // (pictures can be of several statements; a scan's pages are pictures)
+      const pictures = one.pictures ?? read?.pictures, shown = pictures ? await takePictures(pictures, here, () => undefined) : [], wholes = read?.pictures ? better(shown, read) : shown;
+      const whole: Whole = one.whole ?? wholes[0] ?? read ?? { reading: { is: "refused", why: "malformed" } };
+      const made = here() ? await itemsOf(whole, places[n]!, here) : null;
       if (!made) return;
       for (const more of wholes.slice(1)) {
         const also = await itemsOf(more, { ...places[n]!, key: ++keys.current }, here);
@@ -987,7 +996,7 @@ function FilePicker({ chosen, again, terms }: { chosen: (files: File[]) => void;
       <details class="chart-details drop-help">
         <summary>{t("importPaperTitle")}</summary>
         <ol class="drop-help-steps">
-          {(["importPaper1", "importPaper2", "importPaper3"] as const).map((step) => <li key={step}>{t(step)}</li>)}
+          {(["importPaper1", "importPaper2", "importPaper3", "importPaper4"] as const).map((step) => <li key={step}>{t(step)}</li>)}
         </ol>
       </details>
       <details class="chart-details drop-help">

@@ -40,6 +40,8 @@ export type Table = { delimiter: CsvLayout["delimiter"]; width: number; names: s
 
 /** Why a file was not read: the reader's reason, a PDF's, no PDF reader in this browser, or no readers' worker (src/web/readerload.ts). */
 export type Refusal = ImportError | PdfError | "no-pdf-reader" | "no-reader"
+  /** A PDF whose pages are pictures, with more of them than are read at once (web/pdfdraw.ts). */
+  | "long-scan"
   /** A PDF of Alipay's or WeChat Pay's for others to see, that could not be read (walletpdf.ts). */
   | "for-others"
   /** Of pictures (web/app/ui/pictures.ts): none of a payment app's bill, none with a payment whole on it, one that is no picture, nothing on this device that can read them. */

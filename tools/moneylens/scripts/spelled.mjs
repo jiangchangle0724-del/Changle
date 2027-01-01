@@ -24,3 +24,20 @@ export const spelling = {
   name: "spelled",
   setup: (build) => build.onLoad({ filter: /pdf\.worker\.min\.mjs$/ }, async ({ path }) => ({ contents: spelled(await readFile(path, "utf8")), loader: "js" })),
 };
+
+// What scanners write black and white pages in (JBIG2, and a fax's coding), and what some write colours in (JPEG 2000),
+// PDF.js opens with WebAssembly, or, where that is not to be had, with a script that does the same, fetched when such a
+// picture is met. No policy of ours lets its worker do either (src/server/worker.ts). A scan's worker has those scripts in
+// it from the start (web/app/pdfscans.ts), and asks for them there.
+const FETCHED = /await\(import\(\s*(?:\/\*[^*]*\*\/\s*)*`\$\{[^`}]+\}\$\{this\._noWasmFilename\}`\)\)/g;
+
+export function unpacked(worker) {
+  let found = 0;
+  const made = worker.replace(FETCHED, () => (found++, "{default:globalThis.MoneyLensScans[this._noWasmFilename]}"));
+  if (found !== 1) throw new Error(`PDF.js's worker fetches what opens a scan's pictures in ${found} places, not one: look at scripts/spelled.mjs`);
+  return made;
+}
+export const unpacking = {
+  name: "unpacked",
+  setup: (build) => build.onLoad({ filter: /pdf\.worker\.min\.mjs$/ }, async ({ path }) => ({ contents: unpacked(spelled(await readFile(path, "utf8"))), loader: "js" })),
+};

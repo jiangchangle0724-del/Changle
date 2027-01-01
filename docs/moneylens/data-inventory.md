@@ -53,7 +53,7 @@ identifiers for advertising. No third-party analytics (OBS-2).
 ```mermaid
 flowchart LR
   subgraph Device["User's browser"]
-    File["Statement file\n(CSV, OFX, PDF)\nor pictures of a bill or a statement"]
+    File["Statement file\n(CSV, OFX, PDF, scanned or not)\nor pictures of a bill or a statement"]
     Parse["Parse, reconcile,\nclassify (in memory)"]
     Vault["Vault unlocked in memory\n(key never stored unwrapped)"]
     Cache["Local cache:\nciphertext only"]
