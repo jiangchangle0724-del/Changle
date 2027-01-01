@@ -962,11 +962,14 @@ where it lies on its side), and `src/core/receipt.ts` says what the fields ask f
 
 1. **What it came to** stands after the words receipts use for it (`TOTALS`, the surest first), not after those that only look
    like them (`NO_TOTAL`: a subtotal, the tax, the change). With a tip there are two totals, and the later one was paid. It is
-   sure where the receipt's own sums say the same: what was bought and the tax, or the cash and the change.
+   sure where the receipt's own sums say the same: what was bought and the tax, or the cash and the change. (Cash is paid to the
+   nearest five cents: then it is what was handed over, less the change.)
 2. **The day** is every day the figures can mean, whichever way round, and of those the last there has been by the day of the
    picture.
 3. **Whose it is** stands over its address and number, and is the largest there; a Chinese name has the English one under it.
 4. **How it was paid** chooses cash, the card whose last four digits are on it, or a payment app's account.
+   **In which money**: Canada's own taxes say so first, then a code or a sign, then an address here. Most only say "$", or
+   nothing: that is what cash was in within ten days of it (someone is away), else what is usual here (`cashThen`).
 5. **A till's type** sets each letter as far from the next however thin it is, so a thin one has as much room about it as a word
    has in other types. `typedOf` (`src/ocr/reader.ts`) tells such a line by the grid its letters stand on, and there a word
    begins only after a whole letter's room. Statements set so are read better by it too.
