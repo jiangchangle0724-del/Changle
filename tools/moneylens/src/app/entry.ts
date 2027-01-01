@@ -10,6 +10,7 @@ import type { Account, Txn } from "../core/model";
 import { plain } from "../core/marks";
 import { tidy } from "../core/text";
 import type { Store } from "../vault/sync";
+import { everyday } from "./everyday";
 import { suggest } from "./suggest";
 import { accounts, BOOK, bookOf, txns } from "./ledger";
 import { addLine, removeLine, type Entered } from "./transactions";
@@ -21,15 +22,22 @@ export const cashIn = (store: Store, currency: string): Account | undefined => a
 
 /**
  * What a line entered by hand is filed under by its words: by itself (`sure`), as any line is, or by what the quick sort
- * would offer for it, which goes into the line when the person lets it stand. Null for none.
+ * would offer for it or the word for it says ("lunch"), which goes into the line when the person lets it stand. Null for none.
  */
 export function guessedFor(store: Store, description: string, amount: number, posted: Day): { category: string; sure: boolean } | null {
   const words = tidy(description, 201);
   if (words === "") return null;
   const line = { id: "", account: "", posted, amount, description: words }, found = classify(line, bookOf(store)).category;
   if (found) return { category: found, sure: true };
-  const offered = suggest(line, store)[0];
-  return offered ? { category: offered.category, sure: false } : null;
+  const offered = suggest(line, store)[0]?.category ?? everyday(words, amount < 0);
+  return offered && bookOf(store).categories.some((c) => c.id === offered) ? { category: offered, sure: false } : null;
+}
+
+/** The card somebody means who says "by card" and not which: the one that was used last. */
+export function cardLast(store: Store): Account | undefined {
+  const cards = accounts(store).filter((a) => a.kind === "credit" && !a.closed), last = new Map(cards.map((a) => [a.id, ""]));
+  if (cards.length > 1) for (const line of txns(store)) if (line.posted > (last.get(line.account) ?? "\uffff")) last.set(line.account, line.posted);
+  return cards.sort((a, b) => (last.get(a.id)! < last.get(b.id)! ? 1 : -1))[0];
 }
 
 /** `made`: the account for cash, when it was made for this line. `cash`: what to call it, in the person's language. */
@@ -66,6 +74,17 @@ export function enteredBefore(store: Store, most: number): Before[] {
     if (found.length === most) break;
   }
   return found;
+}
+
+/** Several lines at once, all of them or none: what somebody said in one breath (say.ts). */
+export function enterAll(store: Store, lines: readonly { line: Parameters<typeof enter>[1]; cash: string }[], today: Day): { ok: true; saved: { id: string; account: string; made?: string }[] } | { ok: false; why: string } {
+  const saved: { id: string; account: string; made?: string }[] = [];
+  for (const { line, cash } of lines) {
+    const one = enter(store, line, cash, today);
+    if (!one.ok) { for (const back of saved.reverse()) takeOut(store, back); return one; }
+    saved.push({ id: one.id, account: one.account, ...(one.made ? { made: one.made } : {}) });
+  }
+  return { ok: true, saved };
 }
 
 const DOLLARS = new Set(["CAD", "USD", "AUD", "HKD", "SGD", "TWD", "NZD"]);

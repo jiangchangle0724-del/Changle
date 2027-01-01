@@ -133,3 +133,9 @@
 }
 /* (where they have been: TripMap.tsx) */
 .ask-map { display: block; width: calc(100% + var(--space-4) * 2); height: calc(var(--space-12) * 3.9); margin-inline: calc(var(--space-4) * -1); }
+/* what was said and asks nothing: it can be written down (Ask.tsx, Say.tsx) */
+.ask-tells { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--r-panel); background: var(--color-sheet); box-shadow: var(--shadow-flat); }
+.ask-tells > ul { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.ask-tells li { display: flex; justify-content: space-between; gap: var(--space-3); }
+.ask-tells li > span { min-width: 0; overflow-wrap: anywhere; }
+.ask-tells strong { font-variant-numeric: tabular-nums; }
