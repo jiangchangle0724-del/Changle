@@ -107,7 +107,9 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
     ear = null;
     s.end(JSON.stringify({ id: job.id, code: job.code }));
   };
+  const left = new Set(); // pages that lie behind an app opened by its icon: Safari keeps them going for a while
   const heard = (w, s) => {
+    if (left.has(w.me)) return void setTimeout(() => s.end("{}"), 4000);
     if (w.id && out.has(w.id)) {
       const job = out.get(w.id);
       out.delete(w.id);
@@ -393,6 +395,7 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
     /** an app opened by its icon on the home screen: a page of its own, with no Safari round it, that lies elsewhere on the glass */
     app: async (name) => {
       const was = now?.me;
+      left.add(was);
       await finger({ do: "icon", name }, 300_000);
       for (const end = Date.now() + 120_000; now?.me === was && Date.now() < end; await wait(200));
       if (now?.me === was) throw new Error(`${name} never came up`);
