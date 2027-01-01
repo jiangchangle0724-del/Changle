@@ -184,9 +184,8 @@ const UF_HOT: Step[] = [["uf-hot", 8], ["uf-hot", 8], ["uf-cool", 8], ["uf-hot",
 const UF_BUILD: Step[] = [["uf-halle", 8], ["uf-halle", 8], ["uf-give", 8], ["uf-watch", 8]];
 const UF_DROP: Step[] = [["uf-walk", 8], ["uf-slide", 8], ["uf-cool", 8], ["uf-whip", 8], ["uf-walk", 8], ["uf-watch", 8]];
 
-/** Can't Stop the Feeling: its verse with the build, and its chorus */
-const CSF_VERSE: Step[] = [["side-step-touch", 16], ["shopping-cart", 16], ["side-step-touch", 16], ["grapevine", 16], ["shopping-cart", 16], ["cs-tube", 16]];
-const CSF_CHORUS: Step[] = [["grapevine", 8], ["raise-roof", 8], ["grapevine", 8], ["raise-roof", 8], ["cs-tube", 8], ["raise-roof", 8]];
+/** Can't Stop the Feeling: everybody in its video where they are in it (dances/cantstop.ts), eight beats each */
+const CSF = (...who: string[]): Step[] => who.map((m): Step => [m.includes("-") ? m : `cs-${m}`, 8]);
 
 /** 爱你: what leads up to the chorus; the chorus itself, a row of friends hand in hand */
 const AINI_BUILD: Step[] = [["aini-push", 8], ["aini-arc", 8], ["aini-good", 8]];
@@ -1030,28 +1029,28 @@ export const SONGS: readonly Song[] = [
     artist_zh: "贾斯汀 Justin Timberlake",
     artist_en: "Justin Timberlake",
     videoId: "ru0K8uYEZWw",
-    // (113 BPM from 0.432 s, the dance from its beat 16 to just before the stop at beat 446; the
-    // video's last part after it is off that grid)
+    // (113 BPM from 0.432 s, the dance from its beat 16 to just before the stop at beat 446; the video's last part after it is
+    // off that grid. The last chorus comes half a phrase later than the eights before it: its first line is on beat 356,
+    // as the others' are on 112 and 256. Until 2026-12-31 it was danced on 352, its counts half a phrase out to the end)
     bpm: 113,
     firstBeatMs: 8928,
-    beats: 424,
+    beats: 428,
     anthem: true,
     dance: [
-      ...CSF_VERSE,
-      ...CSF_CHORUS,
-      ...CSF_VERSE,
-      ...CSF_CHORUS,
-      ["cs-tube", 8],
-      ["raise-roof", 8],
-      ["cs-tube", 16],
-      ["side-step-touch", 16],
-      ...CSF_CHORUS,
-      ["cs-tube", 8],
-      ["raise-roof", 8],
-      ["grapevine", 8],
-      ["raise-roof", 8],
-      ["cs-tube", 8],
+      // downtown: the diner, the barber's, the laundromat, the car wash, the florist's
+      ...CSF("waitress", "imagine", "barber", "laundry", "carwash", "florist", "groove", "garden"),
+      ...CSF("shopping-cart", "clerk", "clap", "imagine"),
+      ...CSF("donut", "dryer", "skater", "brush", "tube", "clerk"),
+      // and there are more of them
+      ...CSF("groove", "clap", "suit", "hop", "tv", "run", "boy", "hop", "florist", "suit", "mechanic", "imagine"),
+      ...CSF("roll", "waitress", "run", "garden", "star", "clerk"),
+      // the wind man's turn; he can't stop, half a phrase more
+      ...CSF("tube", "carwash", "mechanic", "clap", "star", "tube"),
+      ["cs-tube", 4, 5],
+      // everybody, under the bridge
+      ...CSF("everybody", "diagonal", "hop", "clerk", "everybody", "star", "diagonal", "tube", "boy", "florist", "star"),
     ],
+    teach: ["cs-clerk", "cs-tube", "cs-florist", "cs-imagine", "cs-everybody", "cs-diagonal"],
     difficulty: "easy",
   },
   // The New Year songs (12 December): each video's beat measured the same way, the dances laid

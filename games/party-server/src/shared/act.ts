@@ -54,7 +54,7 @@ const CUTS: Record<string, Cut> = {
   "song-waka-waka": { from: 208, beats: 64, teach: ["waka-eh", "waka-hips"] },
   // don't believe me, just watch
   "song-uptown-funk": { from: 96, beats: 48, teach: ["uf-walk", "uf-watch"] },
-  "song-cant-stop-the-feeling": { from: 80, beats: 56, teach: ["cs-tube", "raise-roof"] },
+  "song-cant-stop-the-feeling": { from: 80, beats: 56, teach: ["cs-imagine", "cs-tube"] },
   "song-gong-xi-fa-cai": { from: 164, beats: 60, teach: ["ny-gongxi", "ny-thumbs"] },
   // 好运来，祝你好运来; 叠个千纸鹤，再系个红飘带
   "song-hao-yun-lai": { from: 0, beats: 56, teach: ["ny-scoop", "ny-crane"] },

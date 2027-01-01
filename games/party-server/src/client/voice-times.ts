@@ -474,7 +474,12 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "zx-reach": [1.665, 6.425],
    "zx-swallow": [1.498, 6.358],
    "zx-jog": [2.286, 6.568],
-   "zx-yangge": [0.98, 6.406]
+   "zx-yangge": [0.98, 6.406],
+   "cs-clerk": [1.318, 7.557],
+   "cs-florist": [1.28, 7.277],
+   "cs-imagine": [1.29, 6.932],
+   "cs-everybody": [1.507, 7.048],
+   "cs-diagonal": [1.598, 7.598]
   }
  },
  "en-f": {
@@ -951,7 +956,12 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "zx-reach": [1.307, 5.938],
    "zx-swallow": [1.419, 6.598],
    "zx-jog": [1.36, 6.307],
-   "zx-yangge": [0.844, 6.273]
+   "zx-yangge": [0.844, 6.273],
+   "cs-clerk": [0.77, 6.924],
+   "cs-florist": [0.89, 6.939],
+   "cs-imagine": [1.078, 5.795],
+   "cs-everybody": [0.825, 5.438],
+   "cs-diagonal": [0.98, 7.119]
   }
  }
 };

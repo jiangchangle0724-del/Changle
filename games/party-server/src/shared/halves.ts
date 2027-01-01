@@ -7,7 +7,6 @@ import { KEMUSAN_HALVES } from "./kemusan";
 import type { Cue } from "./realsteps";
 
 const TOUCH = "right tap left tap";
-const OUT_HOME = "right home left home";
 
 const SAID: Readonly<Record<string, readonly [feet: string, hands: string]>> = {
   "march-clap": ["right left", "open clap"],

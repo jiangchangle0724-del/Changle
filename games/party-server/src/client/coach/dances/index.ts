@@ -3,6 +3,7 @@ import type { MoveAnim } from "../kit";
 import { AINI_ANIMS } from "./aini";
 import { APT_ANIMS } from "./apt";
 import { GANGNAM_ANIMS } from "./gangnam";
+import { CANTSTOP_ANIMS } from "./cantstop";
 import { DYNAMITE_ANIMS } from "./dynamite";
 import { GEE_ANIMS } from "./gee";
 import { GENTLEMAN_ANIMS } from "./gentleman";
@@ -15,4 +16,4 @@ import { UPTOWN_ANIMS } from "./uptown";
 import { WAKA_ANIMS } from "./waka";
 import { YMCA_ANIMS } from "./ymca";
 
-export const DANCE_ANIMS: Readonly<Record<string, MoveAnim>> = { ...GANGNAM_ANIMS, ...APT_ANIMS, ...GEE_ANIMS, ...AINI_ANIMS, ...UPTOWN_ANIMS, ...DYNAMITE_ANIMS, ...GOKURAKU_ANIMS, ...GENTLEMAN_ANIMS, ...WAKA_ANIMS, ...LEVITATING_ANIMS, ...YMCA_ANIMS, ...HAICAOWU_ANIMS, ...MINZUFENG_ANIMS, ...KETCHUP_ANIMS };
+export const DANCE_ANIMS: Readonly<Record<string, MoveAnim>> = { ...GANGNAM_ANIMS, ...APT_ANIMS, ...GEE_ANIMS, ...AINI_ANIMS, ...UPTOWN_ANIMS, ...DYNAMITE_ANIMS, ...GOKURAKU_ANIMS, ...GENTLEMAN_ANIMS, ...WAKA_ANIMS, ...LEVITATING_ANIMS, ...YMCA_ANIMS, ...HAICAOWU_ANIMS, ...MINZUFENG_ANIMS, ...KETCHUP_ANIMS, ...CANTSTOP_ANIMS };

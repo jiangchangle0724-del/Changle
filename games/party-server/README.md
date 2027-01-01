@@ -341,8 +341,7 @@ instead, `site/src/party/dj/`.)
   tempo.
   Their parts were placed from the songs' timed lyrics. Six party anthems without a famous dance
   (`Song.anthem`: Dynamite, Gentleman, Levitating, Waka Waka, Uptown Funk, Can't Stop the Feeling) do what their own
-  videos do: all of it since 12-31, but for Can't Stop the Feeling, which has its video's best moves made simple
-  (`coach/hits.ts`) with real steps between. Five New Year songs
+  videos do, from the first beat to the last, since 12-31 (`coach/dances/`, a file a song). Five New Year songs
   (12-12: 恭喜发财, 好运来, 拜新年, 欢乐中国年, Celebration; `Song.festive`) have dances made from
   their words, 17 moves of their own that can all be danced sitting down (拱手拜年, 招财进宝, 搓麻将,
   千纸鹤, 敲敲门, 吃饺子, 举杯, 放烟花…; key frames in `src/client/coach/newyearmoves.ts`), sharing a
