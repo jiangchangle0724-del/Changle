@@ -107,6 +107,9 @@ export interface HudView {
 }
 
 export interface Stickers {
+  /** the four beats of it there are pictures of, and the one that says it best (stage/moments.ts) */
+  moments(move: string): readonly number[];
+  moment(move: string): number;
   get(move: string, at: number): HTMLCanvasElement | null;
 }
 
@@ -135,7 +138,13 @@ function Pic({ from, move, at, on }: { from: Stickers | null; move: string; at: 
   return <span ref={ref} class={`pic${on ? " is-on" : ""}${c ? "" : " is-none"}`} aria-hidden="true" />;
 }
 
-const BEATS = [0, 2, 4, 6];
+const BEATS = [0, 2, 4, 6] as const;
+
+/** How much smaller a name is written so that it goes on one line: `room`, in letters as wide as they're high. */
+function fit(name: string, room: number): { "--fit": string } | undefined {
+  const wide = [...name].reduce((n, c) => n + (/[\u2e80-\uffef]/.test(c) ? 1 : /[MWmw]/.test(c) ? 0.92 : /[A-Z]/.test(c) ? 0.7 : /[iljt.,' ]/.test(c) ? 0.33 : 0.59), 0);
+  return wide > room ? { "--fit": Math.max(0.7, room / wide).toFixed(2) } : undefined;
+}
 
 /** The move that's on, as four pictures and its count; in its foot, what comes next and in how many beats. */
 function MoveCard({ card, next, from, lesson }: { card: Card | null; next: NextCard | null; from: Stickers | null; lesson: LessonView | null }) {
@@ -145,11 +154,11 @@ function MoveCard({ card, next, from, lesson }: { card: Card | null; next: NextC
       {card && (
         <div class="card-now" key={lesson ? `${lesson.n}${card.move}` : card.key}>
           {lesson && <p class="card-n">{tr(`动作 ${lesson.n}/${lesson.of}`, `Move ${lesson.n} of ${lesson.of}`)}</p>}
-          <h2 class="card-name">{card.name}</h2>
+          <h2 class="card-name" style={fit(card.name, 11.2)}>{card.name}</h2>
           {card.move && (
             <div class="strip">
-              {BEATS.map((at, i) => (
-                <Pic key={at} from={from} move={card.move!} at={at} on={i === Math.floor((card.count - 1) / 2)} />
+              {(from?.moments(card.move) ?? BEATS).map((at, i) => (
+                <Pic key={i} from={from} move={card.move!} at={at} on={i === Math.floor((card.count - 1) / 2)} />
               ))}
             </div>
           )}
@@ -171,8 +180,8 @@ function MoveCard({ card, next, from, lesson }: { card: Card | null; next: NextC
       {next && (
         <div key={next.key} class={`next${near ? " is-near" : ""}`}>
           <span class="next-label">{tr("接下来", "Next")}</span>
-          {next.move && <Pic from={from} move={next.move} at={0} />}
-          <h3 class="next-name">{next.name}</h3>
+          {next.move && <Pic from={from} move={next.move} at={from?.moment(next.move) ?? 0} />}
+          <h3 class="next-name" style={fit(next.name, 7.1)}>{next.name}</h3>
           <span class="next-beats">{near ? Math.max(1, Math.ceil(next.beats)) : ""}</span>
         </div>
       )}

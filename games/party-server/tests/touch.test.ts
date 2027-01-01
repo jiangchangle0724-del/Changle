@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { Group } from "three";
+import { DANCE_ANIMS } from "../src/client/coach/dances";
 import { EXERCISE_ANIMS } from "../src/client/coach/exercise";
 import { HUAGU_ANIMS } from "../src/client/coach/huagu";
 import { animatedMoves, moveAnim, poseOf } from "../src/client/coach/moves";
@@ -25,7 +26,7 @@ import { ROUTINES } from "../src/shared/catalog";
 import { SONGS, songMoves } from "../src/shared/songs";
 
 const file = (p: string) => new URL(`../${p}`, import.meta.url);
-const ALL = [...new Set([...animatedMoves(), ...Object.keys(SONG_ANIMS), ...Object.keys(PARTY_ANIMS), ...Object.keys(NY_ANIMS), ...Object.keys(EXERCISE_ANIMS), ...Object.keys(HUAGU_ANIMS)])];
+const ALL = [...new Set([...animatedMoves(), ...Object.keys(SONG_ANIMS), ...Object.keys(PARTY_ANIMS), ...Object.keys(NY_ANIMS), ...Object.keys(EXERCISE_ANIMS), ...Object.keys(HUAGU_ANIMS), ...Object.keys(DANCE_ANIMS)])];
 const suits = new Map<string, ReturnType<typeof unpackSuit>>();
 const suit = (name: string) => suits.get(name) ?? suits.set(name, unpackSuit(new Uint8Array(readFileSync(file(`assets/coach/${name}.gz`))))).get(name)!;
 
@@ -99,6 +100,32 @@ describe("the teachers' hands, arms and legs", () => {
     assert.deepEqual(bad, []);
   });
 
+  it("aren't thrown either: in a dance's own clothes, no wrist goes much further in a sixteenth of a beat than it was asked to", () => {
+    // (coach/detours.ts takes the hands by on the free side; `npx tsx scripts/detours.ts <the move's id>` when this says one is)
+    const bad: string[] = [];
+    for (const s of [...SONGS, ...ROUTINES]) {
+      const o = outfitOf(s.id);
+      const b = new Body(suit(o.suit));
+      b.wear(o.fit ?? {});
+      const big = styleOf(s.id).big;
+      for (const id of new Set("dance" in s ? songMoves(s) : [s.warmup, ...s.sections.map((x) => x.move), s.cooldown])) {
+        let was: number[] | null = null;
+        let most = 0;
+        for (let p = 0; p <= 8; p += 1 / 16) {
+          const doing = { kind: "move", id } as const;
+          b.still();
+          b.apply(exaggerate(poseOf(doing, p, 0), big), 0, gripsOf(doing, p));
+          const now = [b.arms.R, b.arms.L].flatMap((a) => [a.wx, a.wy, a.wz, a.tx, a.ty, a.tz]);
+          const far = (k: number) => Math.hypot(now[k]! - was![k]!, now[k + 1]! - was![k + 1]!, now[k + 2]! - was![k + 2]!);
+          if (was) most = Math.max(most, far(0) - far(3), far(6) - far(9));
+          was = now;
+        }
+        if (most > 0.11) bad.push(`${s.id} ${id}: ${(most * 100).toFixed(0)} cm`);
+      }
+    }
+    assert.deepEqual(bad, []);
+  });
+
   it("clap: two palms meet, neither through the other", () => {
     const b = new Body(suit("track-g"));
     b.wear(outfitOf(null).fit ?? {});
@@ -135,8 +162,8 @@ describe("the 团子's", () => {
       }
       if (worst > 0.03) deep.push(id);
     }
-    // (the school exercises have more arms straight up past the ears than any dance)
-    assert.ok(deep.length <= ALL.length * 0.17, `${deep.length} of ${ALL.length}: ${deep.join(" ")}`);
+    // (a hug is a hug, and a head that size gets in the way of it)
+    assert.ok(deep.length <= 12, `${deep.length} of ${ALL.length}: ${deep.join(" ")}`);
     void moveAnim;
   });
 });
