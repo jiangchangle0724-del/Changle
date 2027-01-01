@@ -3,7 +3,7 @@
  * Run with `npx tsx tests/eve.test.ts`
  */
 import { existsSync, readFileSync } from "node:fs";
-import { eveKey, FILM_MOST, FILM_TELLS_MS, LAMP_CHARS, stepAfter, STEP_IN_MS, stepNow, TEST_FILM_MS, TEST_IN_MS, type EveData, type EveShow } from "../src/shared/eve";
+import { eveKey, FILM_MOST, FILM_TELLS_MS, LACK_S, lacks, LAMP_CHARS, stepAfter, STEP_IN_MS, stepNow, TEST_FILM_MS, TEST_IN_MS, type EveData, type EveShow } from "../src/shared/eve";
 import { freshRoom, RoomEngine } from "../src/shared/engine/room";
 import type { Action, RoomEvent, RoomView } from "../src/shared/protocol";
 import { VIDEOS } from "../src/online/eve/sing";
@@ -65,6 +65,12 @@ ok(walk(e({ lamps: { a: { t: "x" } }, has: { film: 90, sing: true } }), false) =
 const rolling: EveShow = { key: "nye2027", step: "film", at: MIDNIGHT - 90_000, zero: MIDNIGHT, film: true, n: 1 };
 ok(stepAfter("film", e({ show: rolling }), true) === "sky" && stepAfter("film", e({ show: { ...rolling, zero: undefined } }), true) === null, "after the film the year; after one only watched again, nothing");
 ok(stepNow(rolling, MIDNIGHT - 1) === "film" && stepNow(rolling, MIDNIGHT) === "sky" && stepNow({ ...rolling, zero: undefined }, MIDNIGHT) === "film", "with its last second the year is there, on every screen");
+
+// what only a finger on the big screen can do, said in time (2026-12-31: at 23:57 nobody had chosen the film)
+ok(lacks(undefined, LACK_S).join() === "film,sing" && lacks({}, 600).join() === "film,sing", "in the last half hour: neither the film nor the song is there");
+ok(lacks({ film: 298 }, 600).join() === "sing" && lacks({ film: 298, sing: true }, 600).length === 0, "one of them, or nothing more to say");
+ok(lacks(undefined, LACK_S + 1).length === 0 && lacks(undefined, 0).length === 0, "not all evening, and not after midnight");
+ok(lacks(undefined, 100).join() === "sing", "with two minutes to go, nobody is sent for a film any more");
 
 // wishes
 {

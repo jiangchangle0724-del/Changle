@@ -290,6 +290,33 @@
   background: var(--color-success);
   color: var(--color-on-accent);
 }
+/* midnight is near, and something isn't there: it says so by itself, over a game too */
+.eve-key.is-lack {
+  z-index: 365;
+  background: var(--color-warning);
+  box-shadow: 0 0 0 8px color-mix(in oklab, var(--color-warning) 32%, transparent), var(--shadow-sheet);
+  color: var(--color-on-accent);
+  animation: eve-lack 2.4s ease-in-out infinite;
+}
+.eve-key.is-lack > svg {
+  color: inherit;
+}
+.eve-key.is-lack span {
+  color: var(--color-text);
+}
+.eve-key.is-lack span[data-on] {
+  color: var(--color-on-accent);
+}
+@keyframes eve-lack {
+  50% {
+    box-shadow: 0 0 0 16px color-mix(in oklab, var(--color-warning) 14%, transparent), var(--shadow-sheet);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eve-key.is-lack {
+    animation: none;
+  }
+}
 .eve-prep {
   position: absolute;
   z-index: 374;
