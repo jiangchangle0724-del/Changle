@@ -29,6 +29,9 @@ export default async (h) => {
   await h.seen("h1[data-home]", 60000);
   await h.wait(5000);
   await h.calm(20000);
+  // (the first press of all, in a Safari that has only just been started on a new phone, can go by without a click whatever the
+  // page does: three runs of seven. It is spent on words)
+  for (let k = 0; k < 2; k++) { await h.tap("h1[data-home]"); await h.wait(700); }
   await h.js(TRY);
   for (const ms of [null, 0, 15, 30, 45, 60, 90, null]) {
     await h.js(`window.shown(${ms})`);

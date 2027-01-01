@@ -273,9 +273,9 @@ somebody types: an iPhone can go on saying so after it has gone.
 
 Every press counts (`web/app/ui/press.ts`, since 1 January 2027). When something that can be pressed comes into sight while a
 finger is down, a panel that fades in, a list that arrives, Safari takes the tap for a mouse that only passes over: the page
-feels the pointer come, and never a click. In the first two seconds of the home much comes in, and a quick finger on 记一笔 was
-lost. Such a tap is given to what it was on, once. Style sheets that arrive under a finger, and a busy page, take no click
-away (fifty presses tried on the phone).
+feels the pointer come, and never a click. In the first two seconds of the home much comes in, and a quick finger on 记一笔
+could be lost. Such a tap is given to what it was on, once. Style sheets that arrive under a finger, and a busy page, take
+no click away (fifty presses tried on the phone).
 
 With the phone's letters made larger (`web/app/ui/letters.ts`) the page carries `data-large` from a fifth larger on: where a
 name would end in dots it takes another line then, so that the English beside it can still be read.
