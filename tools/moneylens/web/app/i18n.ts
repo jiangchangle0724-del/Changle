@@ -650,7 +650,7 @@ const STRINGS = {
   heardSetTap: { zh: "在「快捷指令」的「自动化」里新建一个，选「钱包」（有的版本叫「交易」），勾上你的卡，选「立即运行」。照上面第 1、2 步做，再添加三个「文本」：merchant 选商家，amount 选金额，card 选卡片。最后照第 4 步试一次。", en: "In Shortcuts, under Automation, make a new one, choose Wallet (Transaction on some versions), tick your cards and pick Run Immediately. Do steps 1 and 2, then add three Text fields: merchant with the merchant, amount with the amount, card with the card. Try it as in step 4." },
   heardLast: { zh: "最近一次收到：{when}，记下了。", en: "Last one received {when}, and written down." },
   heardLastNone: { zh: "最近一次收到：{when}，不是付款，没留下。", en: "Last one received {when}. It wasn't a payment, so it wasn't kept." },
-  heardNever: { zh: "还没收到过。设好以后付一笔，再回来看。", en: "Nothing received yet. Pay for something once it's set up, then come back." },
+  heardNever: { zh: "还没收到过。做完第 4 步，这里会变。", en: "Nothing received yet. This changes once you've done step 4." },
   heardSilent: { zh: "不记的", en: "Not written down" },
   heardAgain: { zh: "「{name}」，恢复", en: "Write down {name} again" },
   heardOne: { zh: "记下了：{who} {amount}", en: "Written down: {who} {amount}" },

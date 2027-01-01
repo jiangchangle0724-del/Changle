@@ -1020,7 +1020,7 @@ try {
   // (turned on by itself, with a second secret: the first is in every email sent to the address)
   await inboxPanel.getByRole("button", { name: "打开，看步骤", exact: true }).click();
   await inboxPanel.getByText("打开了。照下面的步骤在 iPhone 上设一次。").waitFor();
-  await inboxPanel.getByText("还没收到过。设好以后付一笔，再回来看。").waitFor();
+  await inboxPanel.getByText("还没收到过。做完第 4 步，这里会变。").waitFor();
   assert.equal(await page.locator("#note-url").inputValue(), `${ORIGIN}/inbox/note`);
   const noteSecret = await page.locator("#note-secret").inputValue();
   assert.match(noteSecret, /^[a-z2-7]{32}\.[a-z2-7]{32}$/);
