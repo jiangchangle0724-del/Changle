@@ -310,7 +310,7 @@ One column of cards, each answering one question in the order a person asks it. 
 - **What you have**: the whole, how far it has come since last month's end, and the accounts as small cards in a row (each in its deep colour, with its balance), pushed aside with a finger; from 900px they wrap.
 - **Left to spend** (`Ahead.tsx`): one figure, about how much a day, one track (spent, bills to come, to save, left) with its key, and the next pay and bills by their dates.
 - **Where the month went**: the five that took the most and the rest as one row; a press opens the lines.
-- **Budgets and goals** (`Plans.tsx`): a small ring round each one's sign, its name, and what is left or over.
+- **Budgets and goals** (`Plans.tsx`): a small ring round each one's sign, its name, and what is left or over, or by how much the bills still to come will take it over.
 - **What MoneyLens noticed** (`Insights.tsx`): three sentences, each with its figures in bold, opened with a press and put away with a tick; all of them behind "All n".
 - **Account card at the head of its transactions**: the account's own card with its balance, Lift shadow.
 
@@ -420,7 +420,7 @@ One column of cards, each answering one question in the order a person asks it. 
 
 ### Charts
 - The home's six months are bars split by category, the chosen one at full strength and the rest at 32%; the year report's months pair income (success ink at 26%) and spending (cobalt). The pace chart draws this month as a 3px cobalt line and last month as a 2px dashed Ink 2 line. The round chart uses 20px category segments on a quiet-grey track with the total in its centre.
-- Budget and goal meters are 8px pills. A budget uses the category ink until spending runs ahead (amber) or exceeds the limit (danger). An ink tick marks today's expected spending. Over budget, a paper notch separates the budget from the excess in lighter danger ink (78% into paper). A goal has a notch at each quarter and its share beside its name. Figures and labels convey the meaning of each colour.
+- Budget and goal meters are 8px pills. A budget uses the category ink until spending runs ahead (amber) or exceeds the limit (danger). An ink tick marks today's expected spending. Over budget, a paper notch separates the budget from the excess in lighter danger ink (78% into paper). A goal has a notch at each quarter and its share beside its name. Figures and labels convey the meaning of each colour. Bills still to come this month are a lighter piece after what is spent, in the same ink; where they go past the budget, the notch is there before they do.
 
 ### Motion
 - Durations are tokens: enter 200ms, exit 150ms, emphasis 400ms, and a card's move `--dur-card` (0.85 of emphasis, 340ms), all on `--ease-out` (`cubic-bezier(0.16, 1, 0.3, 1)`). A screen arrives with a 200ms fade and a 12px rise (`--motion-shift`).

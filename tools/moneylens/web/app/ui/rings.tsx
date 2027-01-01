@@ -14,30 +14,38 @@ export function budgetWords(p: Progress): string {
   return p.state === "over" ? t("budgetsOver", { amount: amount(-p.left) }) : t("budgetsWithin", { left: amount(p.left) });
 }
 
-/** What of it is spent, under its name; and how far that is ahead of the days gone, where that is worth knowing. */
+/**
+ * What of it is spent, under its name, and the one thing more that is worth knowing: that the bills still to come go past
+ * it, how far it is ahead of the days gone, or what bills are still to come.
+ */
 export function budgetSpent(p: Progress): string {
-  const amount = (n: number): string => amountText(n, p.currency);
-  return t("budgetsSpent", { spent: amount(p.spent), amount: amount(p.amount) }) + (p.state === "ahead" ? " · " + t("budgetsAhead", { extra: amount(p.spent - p.expected) }) : "");
+  const amount = (n: number): string => amountText(n, p.currency), past = p.coming - Math.max(0, p.left);
+  const more = p.coming > 0 && p.left >= 0 && past > 0 ? t("budgetsWillPass", { amount: amount(p.coming), extra: amount(past) })
+    : p.state === "ahead" ? t("budgetsAhead", { extra: amount(p.spent - p.expected) })
+    : p.coming > 0 ? t("budgetsComing", { amount: amount(p.coming) }) : "";
+  return t("budgetsSpent", { spent: amount(p.spent), amount: amount(p.amount) }) + (more && " · " + more);
 }
 
 /**
- * A budget's bar: spent so far, and a mark where the days gone would put it. Over budget, the bar runs to what was
- * spent: the budget's own length in the state's ink, what went past it lighter beyond a notch where the budget ended.
+ * A budget's bar: spent so far, the bills still to come lighter after it, and a mark where the days gone would put it.
+ * Past the budget, the bar runs to what was spent, or will be: the budget's own length in the state's ink, what went past
+ * it lighter beyond a notch where the budget ended.
  */
 export function BudgetMeter({ p }: { p: Progress }) {
-  const scale = Math.max(p.amount, p.spent, 1);
+  const scale = Math.max(p.amount, p.spent + p.coming, 1);
   const budget = (p.amount / scale) * 100;
   const used = (Math.min(p.spent, p.amount) / scale) * 100;
   const marker = Math.min(100, (p.expected / scale) * 100);
-  const past = p.spent > p.amount;
+  const past = p.spent > p.amount, spent = (p.spent / scale) * 100;
   return (
     <span class={`budget-meter ${categoryClass(p.category)}`} ref={useMeter<HTMLSpanElement>()} aria-hidden="true">
       <svg class="budget-bar" viewBox="0 0 100 8" preserveAspectRatio="none" focusable="false">
         <rect class="budget-used" x={0} y={0} width={used} height={8} />
-        {past && <rect class="budget-past" x={budget} y={0} width={100 - budget} height={8} />}
+        {past && <rect class="budget-past" x={budget} y={0} width={spent - budget} height={8} />}
+        {p.coming > 0 && <rect class="budget-coming" x={spent} y={0} width={(p.coming / scale) * 100} height={8} />}
       </svg>
       <svg class="budget-mark" viewBox="0 0 100 16" preserveAspectRatio="none" focusable="false">
-        {past && <line class="budget-edge" x1={budget} x2={budget} y1={4} y2={12} />}
+        {p.spent + p.coming > p.amount && <line class="budget-edge" x1={budget} x2={budget} y1={4} y2={12} />}
         <line class="budget-expected" x1={marker} x2={marker} y1={1} y2={15} />
       </svg>
     </span>

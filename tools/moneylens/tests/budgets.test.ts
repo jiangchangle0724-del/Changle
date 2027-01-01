@@ -6,6 +6,7 @@ import { budgetsOf, progressOf, type Budget } from "../src/app/budgets";
 import { firstBudgets, removeBudget, setBudget } from "../src/app/budgetset";
 import { settingsJson } from "../src/app/export";
 import { BOOK, groupOf } from "../src/app/ledger";
+import { billsOf } from "../src/app/left";
 import { overviewData, paceOf } from "../src/app/overview";
 import { summarize } from "../src/core/analytics";
 import { addDays, addMonths, monthOf, type Day } from "../src/core/dates";
@@ -14,6 +15,11 @@ import { MemoryCache } from "../src/vault/memory";
 import type { Value } from "../src/vault/records";
 import { Store } from "../src/vault/sync";
 import { idOf, testVault } from "./vaulthelp";
+
+// (i18n marks the document's language as it is loaded)
+Object.defineProperty(globalThis, "document", { configurable: true, value: { documentElement: {} } });
+const { budgetSpent } = await import("../web/app/ui/rings");
+const { setLang } = await import("../web/app/i18n");
 
 /** The other side of a move, in an account not kept here: since C45 a pair counts only when both lines name each other. */
 const OTHER = idOf(4242);
@@ -262,4 +268,56 @@ test("a first set of budgets: the averages rounded up, largest first, without th
   assert.deepEqual(firstBudgets(store, usual, "CAD", TODAY).map((u) => u.category), ["groceries", "transport", "dining"]);
   assert.deepEqual(firstBudgets(store, usual, "USD", TODAY), [], "no lines in that currency");
   assert.deepEqual(firstBudgets(store, [], "CAD", TODAY), []);
+});
+
+// ---- the month's bills (left.ts, billsOf): they come on their day, whatever the days gone say
+/** Rent on the 1st, a gym on the 5th and a phone bill on the 20th, for four months; and a shop now and then. */
+async function withBills() {
+  const made = await fixture(), { store, line } = made;
+  for (const month of ["2026-08", "2026-09", "2026-10", "2026-11"]) {
+    line(`${month}-01`, -180000, { description: "INVENTED RENT", category: "housing" });
+    line(`${month}-05`, -4000, { description: "INVENTED GYM", category: "health" });
+    if (month !== "2026-11") line(`${month}-20`, -6500, { description: "INVENTED PHONE", category: "utilities" });
+  }
+  for (const [day, amount] of [["2026-08-03", -2500], ["2026-09-17", -7010], ["2026-10-09", -3340], ["2026-11-02", -5120]] as const) line(day, amount, { category: "groceries", description: "INVENTED GREENGROCER" });
+  // (so that the account is known to the 10th)
+  line("2026-11-10", -900, { category: "dining" });
+  return { ...made, store };
+}
+
+test("what a month has of bills that keep coming: those that came and those still to come, by what they are filed under", async () => {
+  const { store } = await withBills();
+  assert.deepEqual([...billsOf(store, "2026-11-10")].sort(), [["health|CAD", { came: 4000, coming: 0 }], ["housing|CAD", { came: 180000, coming: 0 }], ["utilities|CAD", { came: 0, coming: 6500 }]]);
+  // before any of them: all of it is to come
+  assert.deepEqual(billsOf(store, "2026-10-31").get("housing|CAD"), { came: 180000, coming: 0 });
+  assert.deepEqual([...billsOf(store, "2026-12-01").keys()].sort(), ["health|CAD", "housing|CAD", "utilities|CAD"]);
+});
+
+test("rent paid on the 1st is where it should be by then, and what a budget has beside its bills goes by the days", async () => {
+  const { store } = await withBills(), today = "2026-11-10", totals = totalsOf(store, today), bills = billsOf(store, today);
+  const at = (category: string, amount: number) => progressOf([budget(category, amount)], totals, today, bills)[0]!;
+  // without the bills, rent was far ahead of a third of the month
+  assert.equal(progressOf([budget("housing", 190000)], totals, today)[0]!.state, "ahead");
+  assert.deepEqual([at("housing", 190000).state, at("housing", 190000).expected], ["within", 180000 + Math.floor((10000 * 10) / 30)]);
+  // a bill still to come is no part of what goes by the days, and is told
+  assert.deepEqual([at("utilities", 9500).coming, at("utilities", 9500).expected, at("utilities", 9500).state], [6500, 1000, "within"]);
+  // one that goes past what is left is said before it comes
+  assert.deepEqual([at("utilities", 6000).state, at("utilities", 6000).left], ["ahead", 6000]);
+  // and one over already stays so
+  assert.equal(at("housing", 170000).state, "over");
+});
+
+test("in a month's first week one large shop is no sign of anything; half of the month's money is", () => {
+  const state = (spent: number, today: Day) => progressOf([budget("groceries", 30000)], { CAD: { byCategory: { groceries: spent } } } as never, today)[0]!.state;
+  assert.deepEqual([state(9000, "2026-11-02"), state(14900, "2026-11-06"), state(15000, "2026-11-02"), state(31000, "2026-11-02")], ["within", "within", "ahead", "over"]);
+  assert.deepEqual([state(9900, "2026-11-06"), state(10000, "2026-11-07")], ["within", "ahead"]);
+});
+
+test("a budget's row says one thing more: the bills that go past it, how far it is ahead, or what is still to come", () => {
+  const p = (spent: number, coming: number, state: "within" | "ahead" | "over", expected = 0) => budgetSpent({ category: "utilities", currency: "CAD", amount: 10000, spent, left: 10000 - spent, coming, expected, state });
+  setLang("en");
+  assert.deepEqual([p(2000, 0, "within"), p(2000, 6500, "within"), p(5000, 6500, "ahead"), p(6000, 1000, "ahead", 3000), p(12000, 1000, "over")],
+    ["$20.00 of $100.00", "$20.00 of $100.00 · $65.00 in bills to come", "$50.00 of $100.00 · $65.00 in bills to come, $15.00 over by then", "$60.00 of $100.00 · $30.00 ahead of the days so far", "$120.00 of $100.00 · $10.00 in bills to come"]);
+  setLang("zh");
+  assert.deepEqual([p(5000, 6500, "ahead"), p(2000, 6500, "within")], ["花了 $50.00，预算 $100.00 · 还有 $65.00 的账单要来，会超 $15.00", "花了 $20.00，预算 $100.00 · 还有 $65.00 的账单要来"]);
 });
