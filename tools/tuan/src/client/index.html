@@ -23,6 +23,8 @@
     <meta name="other-side" content="__OTHER__" />
     <!-- (one page turns into the next, a buyer's into a merchant's too. Here, and not in the stylesheet: Chrome asks before that has come, about one time in three, and then doesn't turn it at all. The page's headers allow this one line, by its hash: src/server/worker.ts) -->
     <style>@view-transition{navigation:auto}</style>
+    <!-- (the font of its words comes with the page, not after it: drawn in the phone's own first, lines broke anew as this one came, T224) -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/tuan/assets/fonts/figtree.woff2" />
 __STYLES____PRELOAD__    <!-- (in the head, where a script may hold the first frame: a page opening from another then shows itself once it's drawn. Whether they hold it is the Worker's to say, src/engine/has.ts) -->
 __PAGES__    <script type="module" src="/tuan/assets/__JS__"></script>
   </head>

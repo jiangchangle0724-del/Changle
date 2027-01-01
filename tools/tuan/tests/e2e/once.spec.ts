@@ -315,3 +315,19 @@ test("a search isn't emptied at each letter: what's called so stays till the ans
     await page.unroute(answer);
   }
 });
+
+test("the font of its words comes with the page, and once: asked for before the styles that name it are here", async ({ browser, request }) => {
+  const { id } = await start(request);
+  for (const [path, session] of [[`/tuan/t/${id}`, undefined], [`/tuan/my/t/${id}`, SESSION.leader]] as const) {
+    const page = await phone(browser, { session });
+    const asked: string[] = [];
+    page.on("request", (one) => void (/figtree/.test(one.url()) && asked.push(one.url())));
+    const go = await held(page, "**/tuan/assets/*.css");
+    await page.goto(path, { waitUntil: "commit" });
+    await expect.poll(() => asked.length).toBe(1);
+    go();
+    await expect(page.locator("h1").first()).toBeVisible();
+    expect(await page.evaluate(async () => (await document.fonts.ready, document.fonts.check("700 16px Figtree")))).toBe(true);
+    expect(asked).toHaveLength(1);
+  }
+});
