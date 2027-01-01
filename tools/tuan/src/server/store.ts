@@ -746,6 +746,8 @@ export async function ordersBring(db: D1Database, shopId: string): Promise<numbe
 export async function reportDaysOf(db: D1Database, shopId: string, since: number): Promise<ReportDay[]> {
   const due = "MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off - o.refunded)";
   const standing = "o.status != 'cancelled'";
+  // (all of it given back, the taxes and the tip went with it; of a part, nobody can say how much was tax)
+  const kept = `${standing} AND o.refunded < MAX(0, COALESCE(o.final, o.goods + o.fee) - o.off) + o.gst + o.pst + o.tip`;
   const { results } = await db
     .prepare(
       `SELECT date((o.created_at - 25200000) / 1000, 'unixepoch') AS day, o.how,
@@ -753,7 +755,7 @@ export async function reportDaysOf(db: D1Database, shopId: string, since: number
               SUM(CASE WHEN ${standing} AND o.paid_at IS NOT NULL THEN ${due} ELSE 0 END) AS paid, SUM(CASE WHEN ${standing} THEN o.off ELSE 0 END) AS off,
               SUM(CASE WHEN ${standing} THEN o.refunded ELSE 0 END) AS refunded, SUM(CASE WHEN ${standing} THEN o.fee ELSE 0 END) AS fee,
               SUM(CASE WHEN ${standing} THEN 0 ELSE 1 END) AS cancelled,
-              SUM(CASE WHEN ${standing} THEN o.gst ELSE 0 END) AS gst, SUM(CASE WHEN ${standing} THEN o.pst ELSE 0 END) AS pst, SUM(CASE WHEN ${standing} THEN o.tip ELSE 0 END) AS tip
+              SUM(CASE WHEN ${kept} THEN o.gst ELSE 0 END) AS gst, SUM(CASE WHEN ${kept} THEN o.pst ELSE 0 END) AS pst, SUM(CASE WHEN ${kept} THEN o.tip ELSE 0 END) AS tip
        FROM offers f JOIN orders o ON o.offer_id = f.id WHERE f.shop_id = ? AND o.created_at >= ? GROUP BY day, o.how`,
     )
     .bind(shopId, since)

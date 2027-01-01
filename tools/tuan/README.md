@@ -2349,7 +2349,7 @@ What came in a day, a week or a month at a time, as a shop admin's sales report 
 - **代收的税和小费** (T195, 2026-12-26; `Taxes`, `quartersOf`, `TaxPart`): what checkout put on top, which `sales` never
   counts: GST, PST and tips over the stretch, in the sales file a column each, and by calendar quarter where the report goes by
   month, as returns are filed (a quarter whose start isn't in the twelve months is left out). By the day of the order, cancelled ones
-  not in it, and money given back not taken off: the site only adds up, and the page says to ask an accountant. Nothing of it
+  and those given back whole not in it, and a part given back not taken off: the site only adds up, and the page says to ask an accountant. Nothing of it
   shows at a shop that charges none.
 - **The way in**: a tile on the merchant's home for each shop.
 - **A shop that takes bookings** has what its tables came to there too (台面, above).
