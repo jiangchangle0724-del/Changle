@@ -27,7 +27,7 @@ import { onIPhone, standalone } from "./install";
 import { AppNotices } from "./AppNotices";
 import type { BudgetPosition } from "./Budgets";
 import type { ReportPosition } from "./Report";
-import { checkBuild, screen, useNavigation, warmTabs } from "./screen";
+import { checkBuild, screen, useBrought, useNavigation, warmTabs } from "./screen";
 import { Budgets, Coming, Goals, Import, Ledger, More, Overview, Privacy, Report, Review, RulesNames, Sort, TABS, Trips, Worth } from "./screens";
 
 const Devices = screen(() => import("./Devices"), "Devices", (m) => m.Devices, "devices");
@@ -346,6 +346,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
   // (the navigation of an open vault: not over erasing, which asks for all of the person's attention)
   // (the quick sort files transactions: while it is shown, the transactions are the place it belongs to)
   const at: Place | null = view.at !== "open" || over === "erase" ? null : over === null || over === "worth" || over === "coming" ? "home" : over.startsWith("doc-") ? "privacy" : over === "sort" ? "ledger" : over === "review" ? "overview" : over === "feedback" || over === "owner" || over === "survey" ? "more" : (over as Place);
+  useBrought(at && (() => go("import", true)));
   const leaving = () => <SignOut signOut={signOut} quiet />;
   return (
     <SyncRecovery.Provider value={() => relay("privacy")}><WaysTo.Provider value={(place, coming) => { if (typeof place === "object") return "trip" in place ? (setTrip(place.trip), lay("trips")) : taxes(place.tax); if (place === "budgets") setBudgetPosition(undefined); lay(place, coming && { coming }); }}><div class={at ? "page page-nav" : "page"} data-at={at ? over ?? at : undefined}>

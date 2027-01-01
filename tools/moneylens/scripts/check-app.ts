@@ -5266,6 +5266,66 @@ try {
     await monthly.close();
   }
 
+  // On a computer: the transactions on a bank's own page are selected, copied and pasted on whichever page of the app is open;
+  // and a file let go of over any of them is brought in, and never opened by the browser in the app's place (ui/brought.ts).
+  const copied = await browser.newContext({ viewport: { width: 1180, height: 860 }, locale: "zh-CN", timezoneId: "America/Vancouver", ignoreHTTPSErrors: true, permissions: ["clipboard-read", "clipboard-write"] });
+  try {
+    const bank = await copied.newPage(), on = await copied.newPage(), errors: string[] = [];
+    on.on("pageerror", (e) => errors.push(String(e)));
+    await on.clock.setFixedTime(new Date("2026-12-31T12:00:00-08:00"));
+    const rows = [["Dec 30, 2026", "WILLOW NOOK", "Restaurants", "$12.40", "$1,187.60"], ["Dec 29, 2026", "PAYROLL CLOUDPEBBLE", "Income", "$2,450.00", "$1,200.00"], ["Dec 28, 2026", "MOONBURROW RENT", "Housing", "$1,750.00", "-$1,250.00"]];
+    await bank.setContent(`<style>.row{display:grid;grid-template-columns:repeat(4,1fr)}small{display:block}</style><a href="#">Accounts</a><h1>Everyday chequing (4567)</h1><p>Current balance</p><p>$1,187.60</p><button>Filter</button>
+      ${rows.map(([day, name, kind, amount, left]) => `<div class="row"><div>${day}</div><div>${name}<small>${kind}</small></div><div>${amount}</div><div>${left}</div></div>`).join("")}<button>Show more</button>`);
+    await bank.keyboard.press("Control+A");
+    await bank.keyboard.press("Control+C");
+    await on.goto(`${ORIGIN}/demo`);
+    await homeTitle(on).waitFor();
+    await on.bringToFront();
+    // (it listens a second after the page stands)
+    for (let n = 0; n < 40 && !(await on.locator(".import-destination").count()); n++) { await on.keyboard.press("Control+V"); await on.waitForTimeout(250); }
+    await on.getByText("存进：新账户「支票账户 ·4567」", { exact: true }).waitFor();
+    await on.getByText("余额对上了：期初加上这些交易，正好是期末。", { exact: true }).waitFor();
+    assert.deepEqual((await on.locator(".import-line .amount, .preview-lines .amount, .line-amount").allInnerTexts()).slice(0, 3).map(said), ["-$1,750.00", "+$2,450.00", "-$12.40"]);
+    await screen(on, "pasted-off-a-page");
+    // a file let go of while that one is looked at is neither taken nor opened
+    const held = (what: string): Promise<boolean> => on.evaluate((what) => {
+      const data = new DataTransfer();
+      data.items.add(new File(["Date,Description,Amount\n2026-12-30,NORTH SHORE GROCER,-46.40\n2026-12-29,ACME WIDGETS,-20.00\n"], "bank.csv", { type: "text/csv" }));
+      return !document.body.dispatchEvent(new DragEvent(what, { dataTransfer: data, bubbles: true, cancelable: true }));
+    }, what);
+    assert.equal(await held("drop"), true, "the browser opens it");
+    await on.getByText("存进：新账户「支票账户 ·4567」", { exact: true }).waitFor();
+    await on.getByRole("button", { name: /^存进保险库/ }).click();
+    await title(on, "存好了").waitFor();
+    // over the transactions, the page says what letting go does, and it is done
+    await on.locator(".nav").getByRole("button", { name: "流水", exact: true }).click();
+    await title(on, "流水").waitFor();
+    assert.equal(await held("dragover"), true);
+    assert.equal(await on.evaluate(() => document.documentElement.dataset.drop), "松手就导入");
+    assert.equal(await held("drop"), true);
+    await title(on, "导入账单").waitFor();
+    await on.getByText("新的 2 笔，没有重复。", { exact: true }).waitFor();
+    assert.equal(await on.evaluate(() => document.documentElement.dataset.drop), undefined);
+    await on.getByRole("button", { name: "不存了", exact: true }).click();
+    // what is written into a field stays there; and what is no list of transactions is said to be none
+    await on.locator(".nav").getByRole("button", { name: "流水", exact: true }).click();
+    await on.locator("#ledger-search").focus();
+    await on.evaluate((text) => navigator.clipboard.writeText(text), "Dec 30, 2026\nWILLOW NOOK\n$12.40\nDec 29, 2026\nACME\n$20.00");
+    await on.keyboard.press("Control+V");
+    await on.waitForTimeout(300);
+    await title(on, "流水").waitFor();
+    assert.match(await on.locator("#ledger-search").inputValue(), /WILLOW NOOK/);
+    await on.evaluate(() => navigator.clipboard.writeText("hello"));
+    await on.locator(".nav").getByRole("button", { name: "导入账单", exact: true }).click();
+    await on.getByRole("button", { name: "网银上没有下载？", exact: true }).click();
+    await on.getByText(/^粘贴的里面没有看到交易。/).waitFor();
+    await screen(on, "import-nothing-pasted");
+    assert.deepEqual(errors, []);
+    console.log("what is copied off a bank's page is pasted on any page and read, its balances agreeing; a file is taken wherever it is let go of, and never opened in the app's place");
+  } finally {
+    await copied.close();
+  }
+
   // A tap that a phone's browser keeps to itself (the pointer comes, and no click: ui/press.ts) is given to what it was on, once;
   // and letters made larger keep the home's hello on its own lines, and a transaction's whole name.
   const hand = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "zh-CN" });
