@@ -186,6 +186,11 @@ instead, `site/src/party/dj/`.)
   drawings and the list of results on a plain neon background (`goFlat` in `screen.ts`). `?gl=any`
   draws it in software at the lightest level (the checks), `?gl=full` with everything (pictures).
   Reduced motion: the dancing stays (it's the lesson), the camera, beams, confetti and flashes don't.
+- **And nothing is thrown out of anything** (`coach/detours.ts`, 2027-01-01): between two counts a hand would go
+  straight there, and where the other arm, the chin or a hip is in between, the solver threw it aside at the last moment.
+  So it goes by on the free side, a few centimetres out of its way, before it gets there. The ways round are worked out, not
+  written: `npx tsx scripts/detours.ts [a move's id …]` looks through every move in the clothes of every dance
+  it's in and writes them down. Run it for a move you add or change; the tests say when you must.
 - **The results**: everyone comes to the front with their stars over their head (more than nine: a
   list down the left), the star of the night in the middle on the turntable, their name on a gold
   plaque. With a camera player it's the highlight (本场高光): while a dance plays the TV keeps each

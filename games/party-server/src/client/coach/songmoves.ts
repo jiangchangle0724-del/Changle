@@ -19,6 +19,12 @@ const SHOULDER = (side: 1 | -1, over = false): Part => hand(side, [-0.105, -0.05
 const HEAD = (side: 1 | -1): Part => hand(side, [0.155, 0.25, -0.05], [-0.9, 0.1, 0.2], [1, 0.25, 0.1], [-0.7, 0.3, -0.62]);
 const HIP_FRONT = (side: 1 | -1, over = false): Part => hand(side, [-0.115, -0.385, over ? 0.225 : 0.165], [-0.2, 0, -1], [0.9, -0.35, 0.1], [-0.55, -0.8, -0.05]);
 const POCKET = (side: 1 | -1): Part => hand(side, [0.15, -0.42, -0.14], [0, 0, 1], [1, -0.1, -0.4], [-0.3, -0.95, 0]);
+// (on the way: over the arm that's there already, past the front of the shoulder, round the outside of the hip. Straight
+// across, a hand went through the other arm, the chin or the belly, and was thrown out of it)
+const OVER_ARM = (side: 1 | -1): Part => hand(side, [0.2, -0.16, 0.34], [0.1, 0.2, -0.9], [1, 0, 0.2], [-0.5, 0.7, 0.3]);
+const PAST_SHOULDER = (side: 1 | -1): Part => hand(side, [0.24, 0.06, 0.2], [-0.5, 0, -0.5], [1, -0.3, 0.1], [-0.3, 0.9, 0]);
+const OVER_HIP = (side: 1 | -1): Part => hand(side, [0.02, -0.16, 0.37], [-0.1, 0, -1], [1, -0.1, 0.1], [-0.6, -0.6, 0.2]);
+const ROUND_HIP = (side: 1 | -1): Part => hand(side, [0.3, -0.34, 0.07], [-0.7, 0, 0.5], [1, -0.2, -0.4], [-0.2, -0.95, 0]);
 S["macarena-arms"] = {
   len: 8,
   groove: 0.6,
@@ -28,8 +34,11 @@ S["macarena-arms"] = {
     [2, P(feet(0.13), FWD(1, true), FWD(-1, false)), "snap"],
     [3, P(feet(0.13), FWD(1, true), FWD(-1, true)), "snap"],
     [4, P(feet(0.13), SHOULDER(1), FWD(-1, true), { hR: [-0.07, -0.03, 0.18] }), "snap"],
+    [4.4, P(feet(0.13), SHOULDER(1), OVER_ARM(-1))],
     [5, P(feet(0.13), SHOULDER(1), SHOULDER(-1, true)), "snap"],
+    [5.3, P(feet(0.13), PAST_SHOULDER(1), SHOULDER(-1, true))],
     [6, P(feet(0.13), HEAD(1), SHOULDER(-1, true)), "snap"],
+    [6.3, P(feet(0.13), HEAD(1), PAST_SHOULDER(-1))],
     [7, P(feet(0.13), HEAD(1), HEAD(-1)), "snap"],
   ]),
 };
@@ -40,8 +49,11 @@ S["macarena-hips"] = {
   groove: 0.5,
   pose: keys(BASE, 8, [
     [0, P(feet(0.13), HIP_FRONT(1), HEAD(-1)), "snap"],
+    [0.3, P(feet(0.13), HIP_FRONT(1), OVER_HIP(-1))],
     [1, P(feet(0.13), HIP_FRONT(1), HIP_FRONT(-1, true)), "snap"],
+    [1.3, P(feet(0.13), ROUND_HIP(1), HIP_FRONT(-1, true))],
     [2, P(feet(0.13), POCKET(1), HIP_FRONT(-1, true)), "snap"],
+    [2.3, P(feet(0.13), POCKET(1), ROUND_HIP(-1))],
     [3, P(feet(0.13), POCKET(1), POCKET(-1)), "snap"],
     [4, POCKETS],
     [6.5, POCKETS],

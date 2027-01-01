@@ -18,7 +18,7 @@ const HIPS = (s: Side, k = 1): Part => P(AKIMBO, { px: 0.035 * s * k, roll: 0.1 
 
 // ---------- the shop window
 
-const FOLDED: Part = P({ hR: [-0.115, -0.165, 0.195], hL: [0.115, -0.125, 0.255] }, palms(0.1, -0.3, -1), { qR: [-0.98, 0.05, 0.1], qL: [0.98, 0.05, 0.1] }, elbows(0.9, -0.9, 0.1));
+const FOLDED: Part = P({ hR: [-0.115, -0.185, 0.175], hL: [0.115, -0.11, 0.28] }, palms(0.1, -0.3, -1), { qR: [-0.98, 0.05, 0.1], qL: [0.98, 0.05, 0.1] }, elbows(0.9, -0.9, 0.1));
 /** one hand at the chin, its elbow in the other */
 const CHIN = (s: Side): Part => P(hand(s, [0.055, 0.005, 0.185], [-0.5, -0.1, -0.9], [0.5, -1, 0.15], [-0.25, 0.95, 0.05]), hand(flip(s), [-0.06, -0.235, 0.2], [0.1, 0.6, -0.8], [0.9, -0.8, 0.1], [-0.95, 0.1, 0.1]), { hRoll: -0.12 * s, hYaw: 0.16 * s });
 const WIDE_OPEN = (s: Side): Part => P(both(0.46, 0.06, 0.16), palms(0, 0.5, 1), elbows(1, -0.5, -0.3), { cRoll: -0.1 * s, hYaw: 0.2 * s });
@@ -136,6 +136,6 @@ const ACROSS: Part = P(hand(1, [-0.04, 0.10, 0.25], [-0.2, 0, -1], [0.9, -0.3, 0
 const CALLING = (s: Side): Part => P(...([1, -1] as const).map((k) => hand(k, [0.105, 0.05, 0.19], [-0.85, 0, -0.45], [0.8, -1, 0.1], [0.05, 0.75, 0.6])), { hYaw: 0.3 * s, cYaw: 0.14 * s, hPitch: -0.04, cPitch: 0.08, hRoll: -0.06 * s });
 move("gee-knock", rock(0.18, 0.25), { bounce: 0.045, hip: 1.5, sink: 0.01 }, [[1, FIST(1), 0.5], [2, ACROSS, 0.46], [3, FIST(1), 0.46], [3.5, P(FIST(1), hand(1, [0.255, 0.18, 0.17], [-0.9, 0, 0.3], [1, -0.7, 0])), 0.3], [4, FIST(1), 0.3], [5, CALLING(1), 0.5], [6, P(CALLING(1), { py: -0.05 })], [7, CALLING(-1), 0.5], [8, P(CALLING(-1), { py: -0.05 })]]);
 /** arms folded, swaying; a duck, and a look out from under a hand */
-move("gee-lookout", rock(0.17, 0.2), { bounce: 0.045, hip: 1.2, sink: 0.02 }, [[1, P(FOLDED, { hRoll: -0.12, cRoll: 0.05 }), 0.5], [2, P(FOLDED, { hRoll: 0.12, cRoll: -0.05 })], [3, P(FOLDED, { hRoll: -0.12, cRoll: 0.05 })], [4, P(HAIR, { py: -0.10, cPitch: 0.22, hPitch: 0.12 }), 0.5], [5, SALUTE(1), 0.5], [6, P(SALUTE(1), { hYaw: -0.25, hRoll: 0.06 })], [7, SALUTE(-1), 0.5], [8, P(SALUTE(-1), { hYaw: 0.25, hRoll: -0.06 })]]);
+move("gee-lookout", rock(0.17, 0.2), { bounce: 0.045, hip: 1.2, sink: 0.02 }, [[1, P(FOLDED, { hRoll: -0.12, cRoll: 0.05 }), 0.5], [2, P(FOLDED, { hRoll: 0.12, cRoll: -0.05 })], [3, P(FOLDED, { hRoll: -0.12, cRoll: 0.05 })], [4, P(HAIR, { py: -0.10, cPitch: 0.22, hPitch: 0.12 }), 0.62, both(0.28, 0.0, 0.27)], [5, SALUTE(1), 0.5], [6, P(SALUTE(1), { hYaw: -0.25, hRoll: 0.06 })], [7, SALUTE(-1), 0.5], [8, P(SALUTE(-1), { hYaw: 0.25, hRoll: -0.06 })]]);
 
 export const GEE_ANIMS = D;

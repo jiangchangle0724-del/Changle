@@ -229,7 +229,8 @@ function fromCalls(end: number, calls: [beat: number, move: string][]): Step[] {
  * within about a beat: each move starts as its call does.
  */
 const CHA_CHA_CALLS: [number, string][] = [
-  [64, "cha-funky"], [92, "cha-clap"],
+  // (nothing called yet: as you like, and the teacher goes through what a club has always done to it)
+  [64, "cha-funky"], [72, "cabbage-patch"], [80, "arm-roll"], [88, "cha-funky"], [92, "cha-clap"],
   // the basic steps, twice
   [114, "cha-left"], [116, "cha-back"], [120, "cha-hop"], [124, "cha-stomp-r"], [128, "cha-stomp-l"], [132, "cha-cha"],
   [142, "cha-turn"], [146, "cha-left"], [148, "cha-back"], [152, "cha-hop"], [156, "cha-stomp-r"], [160, "cha-stomp-l"], [164, "cha-cha"],
@@ -237,7 +238,7 @@ const CHA_CHA_CALLS: [number, string][] = [
   [168, "cha-funky"], [172, "cha-right"], [176, "cha-left"], [180, "cha-back"], [184, "cha-hop"], [188, "cha-hop"], [192, "cha-stomp2-r"], [196, "cha-stomp2-l"],
   [202, "cha-left"], [204, "cha-right"], [208, "cha-criss"], [212, "cha-criss"], [216, "cha-cha"],
   // and sends you back to the steps
-  [224, "cha-funky"], [230, "cha-left"], [232, "cha-back"], [236, "cha-hop2"], [240, "cha-hop2"], [244, "cha-stomp2-r"], [248, "cha-stomp2-l"], [252, "cha-knees"], [256, "cha-funky"],
+  [224, "cha-funky"], [230, "cha-left"], [232, "cha-back"], [236, "cha-hop2"], [240, "cha-hop2"], [244, "cha-stomp2-r"], [248, "cha-stomp2-l"], [252, "cha-knees"], [256, "cha-funky"], [264, "running-man"],
   [272, "cha-cha"], [276, "cha-turn"], [284, "cha-left"], [288, "cha-back"], [292, "cha-hops"],
   [300, "cha-stomp-r"], [304, "cha-stomp-l"], [308, "cha-stomp-r"], [312, "cha-stomp-l"], [316, "cha-stomp-r"], [320, "cha-stomp-l"],
   // the freeze (the music stops on 326), the claps, down low and back up
@@ -248,7 +249,7 @@ const CHA_CHA_CALLS: [number, string][] = [
   [452, "cha-turn"], [456, "cha-left"], [460, "cha-back"], [464, "cha-hop2"], [468, "cha-hop2"], [472, "cha-stomp-r"], [476, "cha-stomp-l"],
   [480, "cha-charlie"], [484, "cha-hops"], [488, "cha-right"], [492, "cha-left"], [496, "cha-back"], [500, "cha-cha"],
   // to the end
-  [504, "cha-funky"],
+  [504, "cha-funky"], [512, "cabbage-patch"], [520, "running-man"], [528, "arm-roll"], [536, "cha-funky"],
 ];
 
 // APT. as its official video has it (looked at half a beat at a time, 2026-12-31). The moves: dances/apt.ts.

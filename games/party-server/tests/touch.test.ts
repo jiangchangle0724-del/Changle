@@ -100,6 +100,32 @@ describe("the teachers' hands, arms and legs", () => {
     assert.deepEqual(bad, []);
   });
 
+  it("aren't thrown either: in a dance's own clothes, no wrist goes much further in a sixteenth of a beat than it was asked to", () => {
+    // (coach/detours.ts takes the hands by on the free side; `npx tsx scripts/detours.ts <the move's id>` when this says one is)
+    const bad: string[] = [];
+    for (const s of [...SONGS, ...ROUTINES]) {
+      const o = outfitOf(s.id);
+      const b = new Body(suit(o.suit));
+      b.wear(o.fit ?? {});
+      const big = styleOf(s.id).big;
+      for (const id of new Set("dance" in s ? songMoves(s) : [s.warmup, ...s.sections.map((x) => x.move), s.cooldown])) {
+        let was: number[] | null = null;
+        let most = 0;
+        for (let p = 0; p <= 8; p += 1 / 16) {
+          const doing = { kind: "move", id } as const;
+          b.still();
+          b.apply(exaggerate(poseOf(doing, p, 0), big), 0, gripsOf(doing, p));
+          const now = [b.arms.R, b.arms.L].flatMap((a) => [a.wx, a.wy, a.wz, a.tx, a.ty, a.tz]);
+          const far = (k: number) => Math.hypot(now[k]! - was![k]!, now[k + 1]! - was![k + 1]!, now[k + 2]! - was![k + 2]!);
+          if (was) most = Math.max(most, far(0) - far(3), far(6) - far(9));
+          was = now;
+        }
+        if (most > 0.11) bad.push(`${s.id} ${id}: ${(most * 100).toFixed(0)} cm`);
+      }
+    }
+    assert.deepEqual(bad, []);
+  });
+
   it("clap: two palms meet, neither through the other", () => {
     const b = new Body(suit("track-g"));
     b.wear(outfitOf(null).fit ?? {});
