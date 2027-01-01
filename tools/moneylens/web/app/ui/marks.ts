@@ -21,6 +21,7 @@ export const MARK = {
   dot: circle(12, 12, 3),
   /** something said: what a person thinks of it (More.tsx) */
   words: "M6 4.5h12A2.5 2.5 0 0 1 20.5 7v7a2.5 2.5 0 0 1-2.5 2.5h-6L7.5 20v-3.5H6A2.5 2.5 0 0 1 3.5 14V7A2.5 2.5 0 0 1 6 4.5ZM8 9h8M8 12.5h5",
+  camera: `${circle(12, 13, 3.5)}M8.5 7 10 4.8h4L15.5 7H18a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 18 19H6a2.5 2.5 0 0 1-2.5-2.5v-7A2.5 2.5 0 0 1 6 7Z`,
   look: `${circle(10.5, 10.5, 6)}M15 15l5 5`,
   /** money on its way back (Insights.tsx) */
   back: "M9.5 5 5.5 9l4 4M5.5 9h9a5 5 0 0 1 0 10H9",

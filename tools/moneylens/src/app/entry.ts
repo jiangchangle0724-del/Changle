@@ -4,9 +4,9 @@
  * is paid with it; its lines count like any other's, and what is left in the wallet is only known if the person says.
  */
 import { classify } from "../core/classify";
-import type { Day } from "../core/dates";
+import { addDays, daysBetween, type Day } from "../core/dates";
 import { newId } from "../core/ids";
-import type { Account } from "../core/model";
+import type { Account, Txn } from "../core/model";
 import { plain } from "../core/marks";
 import { tidy } from "../core/text";
 import type { Store } from "../vault/sync";
@@ -66,6 +66,14 @@ export function enteredBefore(store: Store, most: number): Before[] {
     if (found.length === most) break;
   }
   return found;
+}
+
+/** A card's line comes so many days after what it was for, at most. */
+const LATE = 7;
+/** A line that may be what this receipt is of: as much, in that money, out of an open account on that day or within a week of it. The nearest. */
+export function heldAlready(store: Store, { amount, currency, day }: { amount: number; currency: string; day: Day }): Txn | undefined {
+  const open = new Set(accounts(store).filter((a) => !a.closed && a.currency === currency).map((a) => a.id)), off = (t: Txn): number => Math.min(...[t.date, t.posted].flatMap((d) => (d === undefined ? [] : [daysBetween(day, d) < 0 ? 2 - 3 * daysBetween(day, d) : daysBetween(day, d)])));
+  return txns(store).filter((t) => t.amount === -amount && open.has(t.account) && t.pair === undefined && t.posted >= addDays(day, -1) && t.posted <= addDays(day, LATE)).sort((a, b) => off(a) - off(b) || (a.id < b.id ? -1 : 1))[0];
 }
 
 /** Takes back a line just entered, and the account made for it when nothing else is in it. */

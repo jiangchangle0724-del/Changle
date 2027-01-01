@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.57, 1 January 2027 / 版本 0.57，2027 年 1 月 1 日 (0.54 to 0.56 are of changes still under review / 0.54 到 0.56 是还在审的改动)。It records the choices the requirements leave to this document
+Version 0.58, 1 January 2027 / 版本 0.58，2027 年 1 月 1 日 (0.54 to 0.56 are of changes still under review / 0.54 到 0.56 是还在审的改动)。It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -133,6 +133,10 @@ month's or the year's they can keep or send. No policy, no request and nothing k
 Version 0.57 adds trips (1.40): where somebody has been, worked out on the device from the lines they have, and a map drawn
 from what the app carries. No request, no permission and no store is added; no sign-in, session, encryption or sync code changes.
 版本 0.57 加入旅行（1.40）：在设备上从已有的流水里看出去过哪，地图用应用自带的数据画。没有多发请求、没有多要权限、没有多存一处；登录、会话、加密、同步的代码没有动。
+
+Version 0.58 adds a shop's receipt photographed for a line entered by hand (1.41), read as a bill's picture is (1.35). No
+request, no policy and no store is added; no sign-in, session, encryption or sync code changes.
+版本 0.58 加入拍小票记一笔（1.41），跟账单的图一样在设备上认（1.35）。没有多发请求、安全策略没有动、没有多存一处；登录、会话、加密、同步的代码没有动。
 
 ## 1. The vault
 
@@ -3298,3 +3302,24 @@ was no trip (a `notice`). Both go when the line or the vault goes.
 
 **Tests.** `tests/trips.test.ts`, `tests/map.test.ts`, `tests/ask-trips.test.ts` (invented shops in real towns), and the walk
 (`scripts/check-app.ts`: the demo's trips, and that the app's pages ask for nothing but its own files).
+
+### 1.41 A receipt photographed for a line entered by hand (ACC-7, 1 January 2027)
+
+Written by Claude. It touches no sign-in, session, encryption, sync or authorization code, so SEC-9 asks for no second reviewer.
+
+**What happens to the picture.** What happens to a bill's (1.35): the page opens it, the worker of 1.35 says what is written on
+it, and `src/core/receipt.ts`, in the readers' worker, takes from that the shop's name, the day, what it came to, the money it is
+in, and how it was paid. Those fill the fields of 记一笔. The picture stays in the page's memory while the sheet is open, to
+show the part of it that says what it came to, and goes with the sheet. What was bought is not taken from it.
+
+**What is kept.** What the person saves, and nothing else: a line like any other entered by hand, sealed with the rest. Of a
+card's number on a receipt the last four digits are looked at, to choose the account, and are kept nowhere; an older receipt
+with the whole number on it is treated the same.
+
+| Threat | How | What stands against it |
+|---|---|---|
+| A wrong amount goes in | A faded or creased slip is misread; the cash handed over is taken for what it came to | What it came to is shown beside that part of the picture before anything is saved; where its own sums (what was bought and the tax, or the cash and the change) do not say the same and it was read with doubt, it is said so |
+| One purchase counted twice | The card's line is here already, or comes with the next statement | A line here of as much, that day or within a week of it, is said (`heldAlready`); a later statement's line is asked about as any likely repeat is (`dedupe.ts`) |
+
+**Tests.** `tests/receipt.test.ts` (invented receipts), `tests/ocr.test.ts` (a till's type), and the walk
+(`scripts/check-app.ts`, `tests/pictures/slip.jpg`: drawn, every name and sum made up).

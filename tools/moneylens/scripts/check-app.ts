@@ -5038,6 +5038,30 @@ try {
       window.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
     }, [...await on.screenshot()]);
     await on.getByText("没在图上认出账单。日期、名称、金额这几栏都要在图里，放平、拍正、拍清楚再试。支付宝、微信的，截「账单」那一页。", { exact: true }).waitFor({ timeout: 90_000 });
+    // (and a shop's receipt is told that it is one, and where it goes)
+    const receipt = { name: "IMG_2216.jpg", mimeType: "image/jpeg", buffer: readFileSync("tests/pictures/slip.jpg") };
+    await bills([receipt]);
+    await on.getByText("这像是一张小票，不是账单。付现金的，在首页「记一笔」里拍它就记好了；刷卡付的，账单里会有。", { exact: true }).waitFor({ timeout: 90_000 });
+    // There it fills in what would have been typed: what it came to (not the cash that was handed over), whose it is, the
+    // day, and that it was cash; beside the part of the picture that says so.
+    await place(on, "首页");
+    await on.getByRole("button", { name: "记一笔", exact: true }).click();
+    await sheet.locator("#entry-receipt").setInputFiles(receipt);
+    await sheet.getByRole("heading", { name: "正在认这张图", exact: true }).waitFor();
+    await sheet.getByText("照着小票填好了，看看对不对。", { exact: true }).waitFor({ timeout: 90_000 });
+    assert.deepEqual(await Promise.all(["amount", "description", "day", "currency"].map((id) => sheet.locator(`#entry-${id}`).inputValue())), ["44.97", "Emberleaf Market", "2026-11-26", "CAD"]);
+    await sheet.getByRole("img", { name: "图上的这一笔", exact: true }).waitFor();
+    await sheet.getByText("按名字先放在「买菜」，不对就点别的。", { exact: true }).waitFor();
+    await screen(on, "receipt-zh");
+    await sheet.getByRole("button", { name: "存这一笔", exact: true }).click();
+    await on.getByText("记好了：Emberleaf Market $44.97", { exact: true }).waitFor();
+    // (the same one again is here already)
+    await on.locator(".snack").getByRole("button", { name: "再记一笔", exact: true }).click();
+    await sheet.locator("#entry-receipt").setInputFiles(receipt);
+    await sheet.getByText("账里已经有这一笔了：11 月 26 日，Emberleaf Market，$44.97。不用再记。", { exact: true }).waitFor({ timeout: 90_000 });
+    await sheet.getByRole("button", { name: "收起", exact: true }).click();
+    await sheet.waitFor({ state: "detached" });
+    await on.getByRole("button", { name: "导入账单", exact: true }).click();
     // A bank's statement off a photograph of the paper (invented; tests/pictures/page.jpg): it leans, the light is uneven
     // and a stain covers one amount. Read on the device, and checked against its balances, which also say what that
     // amount is; the person sees the line beside the picture, and can put it right there.

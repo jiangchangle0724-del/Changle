@@ -143,7 +143,7 @@ export function ShotsSum({ store, spent }: { store: Store; spent: readonly Parse
 const BETWEEN = 0.012, LEAST = 0.36;
 
 /** The part of a picture a payment was read from; of a sheet's row only what has something on it, side by side, so that it can be read. */
-function Strip({ files, where }: { files: readonly File[]; where: Where }) {
+export function Strip({ files, where }: { files: readonly File[]; where: Where }) {
   const canvas = useRef<HTMLCanvasElement>(null), tall = where.y1 - where.y, cuts = where.cuts?.length ? where.cuts : [[0, 1] as const];
   const across = Math.max(LEAST, cuts.reduce((sum, [x, x1]) => sum + x1 - x, BETWEEN * (cuts.length - 1)));
   useEffect(() => {

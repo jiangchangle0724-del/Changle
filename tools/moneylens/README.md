@@ -290,6 +290,7 @@ change to `web/app/ui/motion.ts`, `sheet.ts` or what the styles say of a view tr
 | `src/app/bloom.ts`, `yearstory.ts`, `storyyear.ts` | What a petal is worth, how many there are and how they are shared; what the year's story says and when it is offered |
 | `web/app/ui/Survey.tsx`, `Owner.tsx`, `Research.tsx`, `bars.tsx` | The optional survey (answered with a tap) and what the owner sees: how much the app is used, what people wrote, the survey's and the statistics' totals, as named bars (`BarList`) |
 | `web/app/ui/reading.ts` | A chosen file read whole, in the readers' worker, with its clock: the one place a file's bytes are read |
+| `web/app/ui/Receipt.tsx` | A receipt's picture in 记一笔, while it is read and once it is |
 | `web/app/ui/pictures.ts`, `Shots.tsx` | Pictures of a payment app's bill or of a bank's statement: opened and read one after the other, shown as they are read; then what the preview says of them, and each line beside its part of the picture |
 | `web/app/ui/room.ts` | This device's copy of the vault, opened, for the open vault and the import screen (one tab at a time) |
 | `web/app/ui/later.ts` | What some books are told by and others are not, in one piece that loads late: the exchange rates (`rates.ts`) and the cities' lists of shops (`places.ts`) |
@@ -953,6 +954,25 @@ reader. There is no second set of rules for what a statement is.
    page turns it (`turned` in `pictures.ts`) and asks again.
 
 Days with no year on the page are the last such days there have been; a PDF that says no year is still refused.
+
+## A shop's receipt, for a line entered by hand
+
+「拍小票」 in 记一笔 (1 January 2027). The picture is read as those above are (`readReceipt` in `pictures.ts`; it is turned
+where it lies on its side), and `src/core/receipt.ts` says what the fields ask for:
+
+1. **What it came to** stands after the words receipts use for it (`TOTALS`, the surest first), not after those that only look
+   like them (`NO_TOTAL`: a subtotal, the tax, the change). With a tip there are two totals, and the later one was paid. It is
+   sure where the receipt's own sums say the same: what was bought and the tax, or the cash and the change.
+2. **The day** is every day the figures can mean, whichever way round, and of those the last there has been by the day of the
+   picture.
+3. **Whose it is** stands over its address and number, and is the largest there; a Chinese name has the English one under it.
+4. **How it was paid** chooses cash, the card whose last four digits are on it, or a payment app's account.
+5. **A till's type** sets each letter as far from the next however thin it is, so a thin one has as much room about it as a word
+   has in other types. `typedOf` (`src/ocr/reader.ts`) tells such a line by the grid its letters stand on, and there a word
+   begins only after a whole letter's room. Statements set so are read better by it too.
+
+`heldAlready` (`src/app/entry.ts`) finds a line that is the same purchase. To try more receipts, draw them as
+`scripts/ocr/pictures.mjs` does `slip.jpg`; never a real one (SEC-12).
 
 ## The payment apps' own files, Excel and zips
 
