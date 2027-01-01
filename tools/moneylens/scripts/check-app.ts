@@ -5234,10 +5234,10 @@ try {
       b.addEventListener("click", () => { n++; });
       document.body.append(b);
       const out: number[] = [];
-      for (const [pressed, let_go] of [[false, "pointerup"], [true, "pointerup"], [false, "pointercancel"]] as const) {
+      for (const [pressed, let_go, moves] of [[false, "pointerup", 2], [true, "pointerup", 1], [false, "pointerup", 1], [false, "pointercancel", 2]] as const) {
         b.dispatchEvent(new PointerEvent("pointerdown", how));
         b.dispatchEvent(new PointerEvent(let_go, how));
-        for (const what of ["mousemove", "mousemove", ...(pressed ? ["mousedown", "mouseup"] : [])]) b.dispatchEvent(new MouseEvent(what, { bubbles: true }));
+        for (const what of [...Array<string>(moves).fill("mousemove"), ...(pressed ? ["mousedown", "mouseup"] : [])]) b.dispatchEvent(new MouseEvent(what, { bubbles: true }));
         if (pressed) b.click();
         await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
         out.push(n);
@@ -5246,7 +5246,7 @@ try {
       b.remove();
       return out;
     });
-    assert.deepEqual(clicks, [1, 1, 0], "a tap kept by the browser is given once, one that clicked is left alone, and a scroll is no tap");
+    assert.deepEqual(clicks, [1, 1, 0, 0], "a tap kept by the browser is given once, one that clicked is left alone, one it is still thinking about is waited for, and a scroll is no tap");
     // A tab pressed while the screen before it is still on its way in (slowed down, to have the time) finds only the page under
     // it: the move ends, and the press counts, by a finger and by the mouse.
     await on.evaluate(() => document.documentElement.style.setProperty("--dur-push", "5s"));

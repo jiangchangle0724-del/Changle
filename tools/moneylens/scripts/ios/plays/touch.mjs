@@ -127,4 +127,15 @@ export default async (h) => {
   await h.shot("calendar");
   await quiet();
   h.check(!(await h.errors()).length, `no errors (${JSON.stringify(await h.errors())})`);
+
+  // ---- a file is chosen with the phone's own list, which comes only for a press of its own (ui/press.ts). It is the phone's, not
+  // the page's: what shows that it is up is the picture
+  await h.tap(".nav-import");
+  h.check(await h.seen("label[for=statement-file]", 20000), "导入账单 is up");
+  await still();
+  await h.js(`(document.querySelector("label[for=statement-file]").addEventListener("click", (e) => { window.chose = e.isTrusted; }), window.chose = null, 1)`);
+  await h.tap("label[for=statement-file]");
+  await h.wait(2500);
+  await h.shot("files");
+  h.check((await h.js("window.chose").catch(() => "unknown")) !== false, "the press on 选择文件 was Safari's own");
 };

@@ -5,7 +5,8 @@
  * everything is invented (SEC-12). Run as keys.mjs is, with `first`.
  *
  * What was tried under the finger on 2027-01-01, fifty presses: style sheets arriving at any moment, styles written, a page
- * busy for up to a second: every click came. Something shown between the finger coming down and going up: none did.
+ * busy for up to a second: every click came. Something shown between the finger coming down and going up: none did. A tap that
+ * will be a click moves the pointer there once; one that Safari keeps moves it twice.
  */
 const TRY = `(() => {
   const make = (id, left) => { const b = document.createElement("button"); b.type = "button"; b.id = id; b.textContent = id; Object.assign(b.style, { position: "fixed", left: left + "px", top: "210px", width: "120px", height: "60px", zIndex: 99999, background: "#fc6" }); document.body.append(b); return b; };
@@ -38,7 +39,8 @@ export default async (h) => {
     await h.tap("#try");
     await h.wait(800);
     const seen = await h.js("window.seen");
-    h.check(seen.filter((x) => x.startsWith("click")).length === 1, `${ms === null ? "nothing comes" : `something comes into sight ${ms} ms after the finger`}: one press, one click (${seen.join(", ")})`);
+    const own = seen.filter((x) => x === "mousemove").length < 2;
+    h.check(seen.filter((x) => x.startsWith("click")).length === 1 && seen.includes("click") === own, `${ms === null ? "nothing comes" : `something comes into sight ${ms} ms after the finger`}: one press, one click (${seen.join(", ")})`);
   }
   // as soon as it is there, and a little later each time: the month, its flower and the findings come in meanwhile
   for (const ms of [0, 250, 500, 750, 1000, 1400, 1900]) {
