@@ -188,6 +188,8 @@ export type Account = {
   balance?: { amount: number; on: Day };
   /** Left out of net worth only. Its lines still count towards income and spending. */
   excluded?: boolean;
+  /** What the phone's notices call it, as the person has said or two notices of one payment have shown (heard.ts). */
+  heard?: string[];
 };
 
 /**
@@ -217,6 +219,8 @@ export type Txn = {
   importId?: string;
   /** The parser that read it, so two files of the same kind compare like with like (dedupe.ts). */
   parser?: string;
+  /** The phone wrote it down as it was paid (heard.ts). With an `importId` beside it, a statement has told of it since. */
+  heard?: Heard;
   /** The category the user chose for this one transaction. It wins over everything (CLS-1). */
   category?: string;
   /** A category an AI suggested, kept so it isn't asked for twice. The lowest in precedence. */
@@ -235,6 +239,22 @@ export type Txn = {
   notWith?: string[];
   note?: string;
 };
+
+/**
+ * What is kept of a payment the phone told of: when its notice came (`at`), and by what the notice called the card or the
+ * account (`by`, heard.ts). `about`: it was told in another currency only, and the amount is worked out by that day's rate
+ * until a statement says. `was`: how the notice had it, once a statement's own line has taken its place (settle.ts).
+ */
+export type Heard = { at: number; by: string; about?: true; was?: { posted: Day; amount: number; description: string } };
+
+/**
+ * A line the phone wrote down which no statement has told of yet. It counts as any line does, and it says nothing of what
+ * the phone did not hear: how far an account is known, and what it holds, go by its statements alone.
+ */
+export function unconfirmed(line: object): boolean {
+  const { importId, heard } = line as { importId?: unknown; heard?: Partial<Heard> | null };
+  return importId === undefined && typeof heard?.at === "number";
+}
 
 /** One import, kept as history. */
 export type ImportRecord = {

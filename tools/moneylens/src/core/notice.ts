@@ -23,7 +23,7 @@ export type Said =
   | { is: "money"; way: "out" | "in"; sums: Sum[]; who: string; last4?: string; card?: string }
   | { is: "none"; why: "declined" | "to-come" | "told-before" | "offer" | "balance" | "code" | "summary" | "chat" | "other" | "no-amount" }
   /** It has an amount, and what became of it is not clear: for the person to look at. */
-  | { is: "unclear"; sums: Sum[] };
+  | { is: "unclear"; sums: Sum[]; last4?: string };
 
 const CODES: Readonly<Record<string, string>> = { "US$": "USD", "CA$": "CAD", "CAN$": "CAD", "C$": "CAD", "A$": "AUD", "AU$": "AUD", "NZ$": "NZD", "HK$": "HKD", "¥": "CNY", "￥": "CNY", "元": "CNY", "圆": "CNY", "RMB": "CNY", "人民币": "CNY", "€": "EUR", "£": "GBP", "円": "JPY", "加元": "CAD", "加币": "CAD", "美元": "USD", "美金": "USD", "港币": "HKD" };
 const codeOf = (mark: string | undefined): string | null | undefined => {
@@ -216,7 +216,8 @@ export function readNotice(notice: Notice): Said {
     return { is: "money", way: sign === "+" || BACK.test(title) ? "in" : "out", sums, who: clean(subtitle).slice(0, 80), ...about(title) };
   if (ARRIVED.test(text)) return none("told-before");
   if (FRIEND.test(text) && !BANKS.test(text)) return none("chat");
-  if (ASKED.test(text)) return { is: "unclear", sums };
+  const unclear: Said = { is: "unclear", sums, ...(last4 ? { last4 } : {}) };
+  if (ASKED.test(text)) return unclear;
 
   // (what the bank calls itself at the start is no name: "Pebble Alert: ...", "【...】")
   const sentence = holding(said.replace(/^\s*【[^】]{1,24}】\s*/, "").replace(/^[^:：.$¥￥]{2,30}\b(?:alert|notice|notification|alerte|info)s?\s*[:：]\s*/i, ""));
@@ -237,7 +238,7 @@ export function readNotice(notice: Notice): Said {
     const shop = bare(without(said)) ? shopped ?? named(subtitle) ?? named(title) : null;
     if (shop) return { is: "money", way: sign === "+" ? "in" : "out", sums, who: shop.slice(0, 80), ...about("") };
     if (BALANCE.test(told)) return none("balance");
-    return last4 || /\b(?:card|account|visa|mastercard|bank)\b|卡|账户/i.test(told) ? { is: "unclear", sums } : none("other");
+    return last4 || /\b(?:card|account|visa|mastercard|bank)\b|卡|账户/i.test(told) ? unclear : none("other");
   }
 
   const from = after(sentence, LABEL) ?? han(HAN_FROM.exec(sentence)) ?? han(SENDER.exec(sentence)) ?? after(sentence, CAME_FROM);
@@ -249,7 +250,7 @@ export function readNotice(notice: Notice): Said {
     : inward && !back && /\b(?:payroll|deposit(?:ed)?)\b|工资/i.test(told) ? `DIRECT DEPOSIT${shop ? ` ${shop}` : ""}`
     // (no shop in it: what was paid with, or what the notice calls itself, which the statement's own line will put right)
     : shop ?? /支付宝|微信支付|财付通/.exec(body)?.[0] ?? (clean(title) || clean(subtitle) || clean(withoutSums(sentence)).slice(0, 60));
-  return words ? { is: "money", way: inward ? "in" : "out", sums, who: words.slice(0, 80), ...about("") } : { is: "unclear", sums };
+  return words ? { is: "money", way: inward ? "in" : "out", sums, who: words.slice(0, 80), ...about("") } : unclear;
 }
 
 /** The sentence of a text that the character at `at` stands in. */

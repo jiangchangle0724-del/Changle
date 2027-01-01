@@ -8,7 +8,7 @@ import { exportName, settingsJson, transactionsCsv } from "../../../src/app/expo
 import { recordExport, type ExportKind } from "../../../src/app/exports";
 import { accounts, bookOf, imports, txns } from "../../../src/app/ledger";
 import { putImportBack, removeImport } from "../../../src/app/transactions";
-import type { ImportRecord, Txn } from "../../../src/core/model";
+import { unconfirmed, type ImportRecord, type Txn } from "../../../src/core/model";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
@@ -21,7 +21,7 @@ import { heldName } from "./MerchantName";
 import { spanText } from "./span";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 
-type Undo = { removed: Txn[]; record: ImportRecord };
+type Undo = { removed: Txn[]; record: ImportRecord; heard: string[] };
 /** How many imports the page lists before it is asked for the rest. */
 const FEW = 6;
 
@@ -161,7 +161,7 @@ export function Privacy({ vault, ask, survey, read, back, erase, locked, gone, s
     keep(store);
   };
   const undo = (item: Undo): void => {
-    const result = putImportBack(store, item.removed, item.record);
+    const result = putImportBack(store, item.removed, item.record, item.heard);
     if (!result.ok) return setProblem(result.why === "full" ? "privacyFull" : "privacyFailed");
     setProblem(null);
     setUndos((all) => all.filter((u) => u !== item));
@@ -269,7 +269,8 @@ export function Stored({ store, live = false }: { store: Store; live?: boolean }
   const counted = [
     ["privacyAccounts", accounts(store).length],
     ["privacyTransactions", lines.length],
-    ["privacyManual", lines.filter((l) => l.importId === undefined).length],
+    ["privacyManual", lines.filter((l) => l.importId === undefined && !unconfirmed(l)).length],
+    ...(lines.some(unconfirmed) ? [["privacyHeard", lines.filter(unconfirmed).length] as const] : []),
     ["privacyImports", imports(store).length],
     ["privacyRules", book.rules.length],
     ["privacyAliases", book.aliases.length],

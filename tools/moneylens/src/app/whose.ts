@@ -1,7 +1,8 @@
 /** File-first account suggestions. Nothing is written until ledger.save confirms the preview. */
 import { dayNumber, isDay } from "../core/dates";
+import { LONGEST } from "../core/dedupe";
 import { plain } from "../core/marks";
-import type { Account, AccountKind, CsvLayout, ParsedStatement, Wallet } from "../core/model";
+import { unconfirmed, type Account, type AccountKind, type CsvLayout, type ParsedStatement, type Wallet } from "../core/model";
 import { anyones, linesOfEach, PAID, savings, whoPays, wordsOf } from "../core/kinds";
 import type { Value } from "../vault/records";
 import type { Store } from "../vault/sync";
@@ -91,20 +92,24 @@ export type Held = {
   days: ReadonlyMap<number, readonly number[]>;
   words: ReadonlySet<string>;
   puts: boolean;
+  /** What the phone wrote down of it that no statement has told of yet (heard.ts): the day and the amount of each. */
+  heard: readonly { day: number; amount: number }[];
 };
 export const heldBy = (store: Store, account: Account): Held => onceFor(store, `held ${account.id}`, () => {
-  const its = onceFor(store, "held", () => {
+  let its: readonly Held["lines"][number][] = onceFor(store, "held", () => {
     const by = new Map<unknown, Held["lines"][number][]>();
     for (const line of store.list("txn")) { const at = by.get(line.account); if (at) at.push(line as unknown as Held["lines"][number]); else by.set(line.account, [line as unknown as Held["lines"][number]]); }
     return by;
   }).get(account.id) ?? [];
+  const heard = its.filter(unconfirmed).map(({ posted, amount }) => ({ day: dayNumber(posted), amount }));
+  if (heard.length) its = its.filter((line) => !unconfirmed(line));
   const card = account.kind === "credit", days = new Map<number, number[]>(), words = new Set(its.map(wordsOf)), imports = store.list("import").filter((one) => one.account === account.id);
   for (const line of its) {
     const size = card ? Math.abs(line.amount) : line.amount, at = days.get(size);
     if (at) at.push(dayNumber(line.posted));
     else days.set(size, [dayNumber(line.posted)]);
   }
-  return { lines: its, imports, card, days, words, puts: [...words].every(anyones),
+  return { lines: its, imports, card, days, words, heard, puts: [...words].every(anyones),
     files: imports.flatMap(({ from, to, opening, closing }) => (isDay(from) && isDay(to) ? [{ from, to, ...(typeof opening === "number" ? { opening } : {}), ...(typeof closing === "number" ? { closing } : {}) }] : [])) };
 });
 
@@ -155,7 +160,16 @@ export function signOf(book: Held, statement: ParsedStatement): Sign {
   const inside = held.filter((t) => t.posted > on[0]! && t.posted < on.at(-1)!).length;
   const { both, shared, late, odd } = count, sure = both - late;
   if (has.agree > has.differ || book.imports.some((one) => carriesOn(statement, one))) return say("same", "balance");
-  if ((shared >= 3 && shared * 4 >= sure * 3) || (odd > 0 && shared === both)) return say("same", "lines");
+  // What the phone wrote down of these days as it was paid is in the file, most of it, or the file is of another account.
+  // (Not what came last, which the bank may not have put in yet.)
+  const first = dayNumber(on[0] ?? "1970-01-01"), last = dayNumber(on.at(-1) ?? "1970-01-01"), told = book.heard.filter((one) => one.day >= first && one.day <= last - SETTLES), free = told.length ? lines.map((line) => ({ size: Math.abs(line.amount), day: dayNumber(line.posted) })) : [];
+  const there = told.filter((one) => {
+    const at = free.findIndex((line) => line.size === Math.abs(one.amount) && line.day >= one.day - 1 && line.day - one.day <= LONGEST);
+    if (at >= 0) free.splice(at, 1);
+    return at >= 0;
+  }).length;
+  if ((shared >= 3 && shared * 4 >= sure * 3) || (odd > 0 && shared === both) || (there >= 3 && there * 5 >= told.length * 3)) return say("same", "lines");
+  if (told.length >= 5 && there * 5 < told.length) return say("other");
   if ((sure >= 2 && shared * 4 < sure) || (!shared && (inside >= 3 || (has.differ >= 2 && !has.agree)))) return say("other");
   const further = !files.length || on.some((day) => files.every((one) => dayNumber(day) - dayNumber(one.to) >= BEYOND || dayNumber(one.from) - dayNumber(day) >= BEYOND));
   return say(has.differ > has.agree || (both + inside > 0 && !shared) || !further ? "unlike" : null);
@@ -278,7 +292,8 @@ export function whose(store: Store, statement: ParsedStatement, layout?: CsvLayo
   // (cards are many, and each statement of one has its number: a new number is a new card. Of bank accounts most people
   // have one or two, and one kept from files that named no number may well be this one)
   const maybe = renewed ? carried : wallet ? [] : otherKind.length ? [...otherKind] : several.length ? several.filter((account) => (account.kind === "credit") === (kind === "credit"))
-    : fits.filter((account) => !not.includes(account) && account.kind === kind && (!last4 || (kind !== "credit" && !numbered(account))));
+    // (nor has one that only the phone has told of had a statement to say its number)
+    : fits.filter((account) => !not.includes(account) && account.kind === kind && (!last4 || (!numbered(account) && (kind !== "credit" || (!!account.heard?.length && !having([account], () => true).length)))));
   const label = wallet ? WALLET[wallet] : { credit: "Credit card", chequing: "Chequing", savings: "Savings" }[kind];
   const base = `${statement.institution ? `${statement.institution} ${label.toLowerCase()}` : label}${statement.account.last4 ? ` ·${statement.account.last4}` : ""}`;
   let n = statement.institution || statement.account.last4 || wallet ? 0 : 1;

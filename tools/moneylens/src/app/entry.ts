@@ -6,7 +6,7 @@
 import { classify } from "../core/classify";
 import type { Day } from "../core/dates";
 import { newId } from "../core/ids";
-import type { Account } from "../core/model";
+import { unconfirmed, type Account } from "../core/model";
 import { plain } from "../core/marks";
 import { tidy } from "../core/text";
 import type { Store } from "../vault/sync";
@@ -57,7 +57,7 @@ export type Before = { description: string; amount: number; currency: string; by
 /** The latest ones, each thing once (by its name, and which way the money went), from accounts still kept. */
 export function enteredBefore(store: Store, most: number): Before[] {
   const held = new Map(accounts(store).filter((a) => !a.closed).map((a) => [a.id, a])), seen = new Set<string>(), found: Before[] = [];
-  const lines = txns(store).filter((l) => l.importId === undefined && held.has(l.account) && !l.splits?.length).sort((a, b) => (a.posted < b.posted ? 1 : a.posted > b.posted ? -1 : a.id < b.id ? 1 : -1));
+  const lines = txns(store).filter((l) => l.importId === undefined && !unconfirmed(l) && held.has(l.account) && !l.splits?.length).sort((a, b) => (a.posted < b.posted ? 1 : a.posted > b.posted ? -1 : a.id < b.id ? 1 : -1));
   for (const line of lines) {
     const key = `${line.amount < 0} ${plain(line.description)}`, account = held.get(line.account)!;
     if (seen.has(key)) continue;

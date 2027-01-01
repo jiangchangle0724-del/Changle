@@ -491,6 +491,7 @@ const STRINGS = {
   privacyAccounts: { zh: "账户", en: "Accounts" },
   privacyTransactions: { zh: "交易", en: "Transactions" },
   privacyManual: { zh: "其中你手记的", en: "Of these, entered by hand" },
+  privacyHeard: { zh: "其中手机自动记的，还没有账单核对", en: "Of these, written down by your phone, no statement yet" },
   privacyImports: { zh: "导入记录", en: "Imports" },
   privacyRules: { zh: "规则", en: "Rules" },
   privacyAliases: { zh: "商家名", en: "Merchant names" },
