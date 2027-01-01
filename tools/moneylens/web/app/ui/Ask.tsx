@@ -6,13 +6,17 @@ import { ask, closest, ideasOf, inTurn, respelled, withoutRest, type AskResult }
 import { accounts, bookOf } from "../../../src/app/ledger";
 import { ownNames } from "../../../src/app/names";
 import { recentSearches } from "../../../src/app/query";
+import { parseAmount } from "../../../src/core/amounts";
+import { moneyOf } from "../../../src/app/onemoney";
+import { telling, type Said } from "../../../src/app/say";
 import type { Store } from "../../../src/vault/sync";
 import type { OpenVault } from "../../../src/vault/crypto";
 import { getLang, t } from "../i18n";
 import { Answer } from "./Answer";
 import { WAYS } from "./ask-ways";
 import { ideaText, nextOf, tidied } from "./asked";
-import { todayHere, useLang, WaysTo } from "./common";
+import { amountText, todayHere, useLang, WaysTo } from "./common";
+import { Enter } from "./Dashboard";
 import { SIGN, Sign, signOf } from "./glyphs";
 import { answerLines, askedLast, type LedgerPick } from "./ledger-shared";
 import { MARK } from "./marks";
@@ -40,14 +44,23 @@ function Questions({ items, run }: { items: { text: string; sign?: string; note?
   </li>)}</ul>;
 }
 
-export function Ask({ vault, store, first = "", back, spent }: {
+type Asked = {
   vault: OpenVault; store: Store; back: () => void; spent: (pick: LedgerPick) => void;
   /** A question to open with: the one whose lines the person has just come back from. */
   first?: string;
-}) {
+};
+/** `changed`: something was written down from here (「昨天火锅 86.5」 asks nothing, and can be kept: Say.tsx). */
+export function Ask({ changed, ...asked }: Asked & { changed: () => void }) {
+  const [told, setTold] = useState<string | null>(null), going = useRef(false);
+  return told !== null ? <Enter store={asked.store} told={told} back={asked.back} changed={changed} />
+    : <AskSheet {...asked} back={() => { if (!going.current) asked.back(); }} write={(text, close) => { going.current = true; close(() => setTold(text)); }} />;
+}
+
+/** `write`: what was said is to be written down: this sheet goes, and that one comes. */
+function AskSheet({ vault, store, first = "", back, spent, write }: Asked & { write: (text: string, close: (then: () => void) => void) => void }) {
   useLang();
   const to = useContext(WaysTo);
-  const today = todayHere(), lang = getLang();
+  const today = todayHere(), lang = getLang(), { main } = moneyOf(store);
   const ideas = useMemo(() => ideasOf(store, today).map(({ idea }) => ({ text: ideaText(idea), sign: SIGNS[idea] })), [store, store.changes, today, lang]);
   const words = useMemo(() => {
     const categories = new Map(bookOf(store).categories.map((c) => [c.id, c[lang]]));
@@ -57,6 +70,8 @@ export function Ask({ vault, store, first = "", back, spent }: {
   const [recent, setRecent] = useState(() => recents.get(vault) ?? []);
   const [text, setText] = useState(first);
   const [result, setResult] = useState<AskResult | null>(() => (first ? ask(first, store, today) : null));
+  /** What it says something came to, where it asks nothing: that can be written down. */
+  const tells = useMemo(() => (result ? telling(text, today) : []), [result]);
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -145,8 +160,13 @@ export function Ask({ vault, store, first = "", back, spent }: {
         </button>
       </form>
       <p class="sr-only" role="status" ref={said} />
-      {unknown && <p class="ask-lost">{result.help ? t("askHelp") : near?.lost ? t("askUnknownWord", { word: near.lost }) : t("askUnknown")}</p>}
-      {number && <div class="ask-which">
+      {tells.length > 0 && <section class="ask-tells">
+        <h2 class="sub">{t("askTells")}</h2>
+        <ul>{tells.map((one: Said, i) => <li key={i}><span>{one.what}</span><strong>{amountText(parseAmount(one.amount!, one.currency ?? main) ?? 0, one.currency ?? main)}</strong></li>)}</ul>
+        <button type="button" class="btn btn-primary btn-block" onClick={() => write(text, close)}>{t("askTellsGo")}</button>
+      </section>}
+      {unknown && !tells.length && <p class="ask-lost">{result.help ? t("askHelp") : near?.lost ? t("askUnknownWord", { word: near.lost }) : t("askUnknown")}</p>}
+      {number && !tells.length && <div class="ask-which">
         <p class="ask-lost">{t(month ? "askWhich" : "askUnit", { number })}</p>
         <div class="chips">
           {[month, "$" + number].filter(Boolean).map(unit =>
@@ -172,8 +192,8 @@ export function Ask({ vault, store, first = "", back, spent }: {
         <Questions items={recent.map((text) => ({ text }))} run={run} />
       </section>}
       {!answered && <section class="ask-suggestions">
-        {!unknown && <h2 class="sub">{t("askIdeas")}</h2>}
-        <Questions items={near?.items ?? ideas} run={run} />
+        {(!unknown || tells.length > 0) && <h2 class="sub">{t("askIdeas")}</h2>}
+        <Questions items={(!tells.length && near?.items) || ideas} run={run} />
       </section>}
     </div>
   </dialog>;

@@ -12,7 +12,7 @@ export function screenStyles(file: string): string[] {
   if (file === "Sort") return ["CategoryPick", file];
   if (file === "Ask") return ["Sheet", "TripMap", file];
   // (what was saved is said as the transactions say it)
-  if (file === "Enter") return ["Sheet", "CategoryPick", "Snack", file];
+  if (file === "Enter") return ["Sheet", "CategoryPick", "Snack", "Say", file];
   // (a picture while it is read)
   if (file === "Import") return ["Shots", file];
   if (file === "Receipt") return ["Shots"];
