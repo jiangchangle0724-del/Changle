@@ -1729,6 +1729,15 @@ roster, pasted (Steve's "继续", 2026-12-25, T147; `ui/ChainSheet.tsx`, a scrip
   the olive focaccia (`inEnglish`), nor `酸辣粉 微辣` the 凉皮 that comes 微辣. `tests/chain-many.test.ts` makes up two thousand rows,
   written the many ways people write them and half of them with a stranger in, and lets none be read as anything they don't say:
   each is right, or asked about. Run it before and after a rule is changed; when it's to be widened, its lists and `WAYS` are the place.
+- **Whatever number they wrote** (T216, 2026-12-31). People number themselves: two of them are 3, somebody skips to 9, somebody
+  writes none. Such a line used to be taken for more of what the one before wants, so her order went to him. Now a line with a
+  name and what that name wants is a row of its own (`isSomebodys`), after any number (`2.`, `2。`, `#2`, `No.2`, `1️⃣1️⃣`) or none; a
+  line under somebody that only goes on (`还要 鸡蛋1`, an address, `不要葱`) stays theirs, and `3.2楼张太` is 张太 on the second floor.
+  When someone said it, in a chat, is a day or an hour behind a name (`WHO_WHEN`), and no phone number. `共$56` is what an order comes
+  to, not a price in the list (`ALL_TOLD`). 大米五袋 is five where the good is 五常大米; 三杯鸡 is no three of anything.
+- **What came into nobody's row is said** (`readRoster`'s `left`): a line that says how many of something and couldn't be given to
+  anyone stands at the top of the sheet, under 没读进去的 n 行, as it was written. The goods' own list isn't counted in it.
+  `tests/chain-read.test.ts` writes rosters from orders it knows, numbered by the people themselves, and wants each of them back.
 - **Nobody is written down twice.** Each line is sent under a key made of its own words (`rowKeys`), so a second tap after the
   signal dropped, or the same roster pasted tomorrow with more people in it, from any of the shop's phones, adds only what's new. Who's
   in the list already (`GET /tuan/api/my/offers/<id>/write`, for those who may see the shop's customers) is left unticked. The same
@@ -2053,6 +2062,14 @@ second thing an empty editor offers, after 加商品, a new group buy's and a sh
   its sign is a good like the rest; one good a line is how a list goes, if most of its lines do (`asKinds`). Numbers that begin at one
   again are a new part under a heading, or one thing's sizes; else they're people's orders (`goesOn`), and those with a price on them are
   shown as left out. Its `MONEY_ZH`, `join` and `how` are the place to add another way of writing; then the rules.
+- **Nothing beside the price is a price** (T215, 2026-12-31). Lists written from goods we made up, a form at a time and then all
+  mixed, came back with one good in nine wrong, two in five of those at a wrong price. What several come to, beside what one does,
+  is said of it (`besides`): `10盒55`, `2 for $16`, `（两袋$40）`, `5磅以上 11.99`, `$20 for two`, only where the sum fits. What a line says
+  another way is first written the plain way (`saidPlainly`; `SAID_PLAINLY`, and `SAID_BARE` for lists with no signs): `2块5`, `22一袋`,
+  `一磅15`, `12个/$15`, `12.5（原价17）`, `27→21`. Sizes may stand behind their prices: `$16（小份）$27（大份）`, `$12/$22（半只/整只）`, or in
+  the heading over them, `饺子40个/80个`. A name with 半只 and 整只 under it has those for its options, whatever good comes next
+  (`sizesUnder`). `跨年菜单 12.31`, `Week 2` and `摊位12` have a day or a number in them, and no price; WeChat copies its pictures as
+  words, `[礼物]`, which aren't in the name. All of it is tried on text made to be slow: a paste can't keep a phone busy.
 - **A menu that's a picture** (T160): the phone takes the words off it (WeChat's 提取文字 on any phone, the iPhone's own in its
   photos; the sheet says how, and so does 先试试), and they're pasted like any list. What comes off has its prices on lines of
   their own: under each name, over it, or a column of them after a column of names. `fromPicture` puts each back with its
