@@ -34,7 +34,7 @@ export const partBpm = (part: Part, bpm: number): number => Math.min(bpm, Math.m
 export const READY_BEATS = 4;
 
 /** Moves with words for both halves, where one of them is no work at all: drilling it apart would only take time. */
-const ONE_HALF = new Set(["march", "walk-swing", "hip-bump", "skater", "twist", "floss", "sprinkler", "body-roll", "cabbage-patch", "eight-step-sway", "t-step", "running-man", "gm-arrogant", "gm-snap", "gm-turn", "waka-hips", "swim", "shopping-cart", "lawnmower", "hg-sway"]);
+const ONE_HALF = new Set(["march", "walk-swing", "hip-bump", "skater", "twist", "floss", "sprinkler", "body-roll", "cabbage-patch", "eight-step-sway", "t-step", "running-man", "gm-arrogant", "gm-turn", "swim", "shopping-cart", "lawnmower", "hg-sway"]);
 /** Whether a move's feet and hands are worth learning apart. */
 export function twoHalves(id: string): boolean {
   const s = STEPS[id];

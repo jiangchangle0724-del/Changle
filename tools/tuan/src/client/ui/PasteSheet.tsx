@@ -14,6 +14,7 @@ import { fetched } from "../again";
 import { dropList, keptList, keptPictures, sawList, TABLE_FILES } from "../list";
 import { cents, centsText } from "../cents";
 import { getLang, t, unitName, whenText, type Key } from "../i18n";
+import { nowish } from "../now";
 import { soldBy } from "../i18n-my";
 import "../i18n-paste";
 import { IconCheck, IconClose, IconCopy, IconPhoto, money, Sheet } from "./common";
@@ -133,7 +134,7 @@ interface Looked {
   unused: string[];
 }
 function lookedOver(list: Pasted, whole: string, { shop, kind, had, wants }: Into): Looked {
-  const at = Date.now();
+  const at = nowish();
   const text = unmarked(whole);
   // (its name on a line of its own, or in the brackets a list in a group chat starts with: "【周末小厨房】周六自取")
   const own = list.title || listName(text);

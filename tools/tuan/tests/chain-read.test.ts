@@ -2,7 +2,7 @@
 // address here is made up; the ways of writing are people's. One read wrong goes in here first, then into the rules.
 import { describe, expect, it } from "vitest";
 import { chainText, type ChainWords } from "../src/engine/chain";
-import { inAlready, readChain, rowKeys, sameName, type ChainRow, type ReadGood, type ReadPlace } from "../src/engine/chain-read";
+import { inAlready, readChain, readRoster, rowKeys, sameName, type ChainRow, type ReadGood, type ReadPlace } from "../src/engine/chain-read";
 import type { Order } from "../src/engine/types";
 import { sampleBook } from "./sample";
 
@@ -430,6 +430,62 @@ describe("what else they say", () => {
     expect(read("")).toEqual([]);
     expect(read("大家好，周五开团")).toEqual([]);
     expect(one("李雷")).toBe("#1 李雷");
+  });
+});
+
+describe("written from orders it knows, and read back (T216)", () => {
+  const SHOP = [good("rice", "五常大米 10kg", "", "bag"), good("eggs", "散养土鸡蛋 30枚", "", "box"), good("kourou", "梅菜扣肉"), good("chicken", "三杯鸡"), good("belly", "五花肉"), good("bing", "手抓葱油饼", "", "pack"), good("tea", "奶茶", "原味", "each"), good("taro", "奶茶", "芋泥", "each")];
+
+  it("a line each with no numbers: one with a phone number, or with what it all comes to, is an order like the rest, and takes nobody else's", () => {
+    expect(read("糖糖妈：扣肉3\n老王：葱油饼5 604-555-0123\n李雷：葱油饼2", SHOP)).toEqual(["糖糖妈 | kourou×3", "老王 | bing×5 | ☎6045550123", "李雷 | bing×2"]);
+    expect(read("糖糖妈 扣肉 3盒\n老王 葱油饼5份 共$56\n李雷 鸡蛋x2（$27）\n小陈 大米1 鸡蛋1 一共51.5刀", SHOP)).toEqual(["糖糖妈 | kourou×3", "老王 | bing×5", "李雷 | eggs×2", "小陈 | rice×1 eggs×1"]);
+    // (what the list itself costs is still nobody's order)
+    expect(read("五常大米 $38\n土鸡蛋 $13.5\n老王 大米2袋 $76", SHOP)).toEqual(["老王 | rice×2"]);
+    expect(read("老王 大米2 18:30\n李雷 扣肉1 19:00", SHOP).map((row) => row.split(" | ").slice(0, 2).join(" | "))).toEqual(["老王 | rice×2", "李雷 | kourou×1"]);
+  });
+  it("messages with the day and the time they were said", () => {
+    for (const when of ["12/31 10:32", "2026-12-31 10:32:08", "2026年12月31日 上午10:32", "10:32", "12月31日 10:32"]) expect(read(`王小美 ${when}\n大米2 鸡蛋1\n李雷 ${when}\n扣肉3`, SHOP), when).toEqual(["王小美 | rice×2 eggs×1", "李雷 | kourou×3"]);
+  });
+  it("a number that a name begins with, a name that a number's word is in: 大米五袋, 奶茶三杯, 三杯鸡, 五花肉", () => {
+    for (const [text, want] of [["大米五袋", "rice×5"], ["五包葱油饼 大米1", "bing×5 rice×1"], ["鸡蛋(1盒)+五常大米(4袋)+两份扣肉", "eggs×1 rice×4 kourou×2"], ["芋泥奶茶三杯", "taro×3"], ["奶茶芋泥4杯", "taro×4"], ["2杯原味奶茶 三杯鸡1", "tea×2 chicken×1"], ["三杯鸡三份 五花肉五份", "chicken×3 belly×5"]] as const) expect(one(`王小美 ${text}`, SHOP), text).toBe(`#1 王小美 | ${want}`);
+  });
+  it("three of it, and a Friday; one of it, and then their number", () => {
+    expect([one("李雷 大米：2 扣肉-3 周五来拿", SHOP), one("李雷 大米3 月底来拿", SHOP), one("李雷 大米2 3周后拿", SHOP), one("李雷 大米2 3月5号来拿", SHOP)]).toEqual(["#1 李雷 | rice×2 kourou×3 | «周五来拿»", "#1 李雷 | rice×3 | «月底来拿»", "#1 李雷 | rice×2 | «3周后拿»", "#1 李雷 | rice×2 | «3月5号来拿»"]);
+    expect([one("老王 葱油饼(2包)+大米*1 604-555-0123", SHOP), one("老王 大米2 +1 604-555-0123", SHOP), one("老王 大米2 1-604-555-0123", SHOP)]).toEqual(["#1 老王 | bing×2 rice×1 | ☎6045550123", "#1 老王 | rice×2 | ☎6045550123", "#1 老王 | rice×2 | ☎6045550123"]);
+  });
+  it("by the letter with an x behind it; two words and a surname", () => {
+    expect(read("A、五常大米 $38\nB、梅菜扣肉 $18\n\n1. 王小美 Ax2 Bx1\n2. 李雷 Bx3", SHOP)).toEqual(["#1 王小美 | rice×2 kourou×1", "#2 李雷 | kourou×3"]);
+    expect(read("1. Grace Liu croissant x2, sourdough x1\n2. Bob Lee egg tart 3", BAKERY)).toEqual(["#1 Grace Liu | crois×2 sour×1", "#2 Bob Lee | tart×3"]);
+    expect(read("1. Amy Chen+3\n2. 王小美+2", POMELO)).toEqual(["#1 Amy Chen | pomelo×3", "#2 王小美 | pomelo×2"]);
+  });
+  it("numbers people wrote themselves, twice, skipped, out of order or not at all: each has their own order, and nobody has another's", () => {
+    const four = (numbers: string[], end = "\n") => read(numbers.map((no, at) => `${no}${["王小美 大米1", "李雷 大米2", "张姐 鸡蛋1", "小陈 扣肉3"][at]}`).join(end), SHOP).map((row) => row.replace(/^#\d+ /, ""));
+    const want = ["王小美 | rice×1", "李雷 | rice×2", "张姐 | eggs×1", "小陈 | kourou×3"];
+    for (const numbers of [["1. ", "2. ", "2. ", "3. "], ["1. ", "1. ", "1. ", "1. "], ["1. ", "2. ", "9. ", "10. "], ["1. ", "2. ", "4. ", "3. "], ["1. ", "2. ", "", "3. "], ["1. ", "", "", ""], ["1。", "2。", "3。", "4。"], ["1，", "2，", "3，", "4，"], ["#1 ", "#2 ", "#3 ", "#4 "], ["No.1 ", "No.2 ", "No.3 ", "No.4 "], ["9️⃣", "🔟", "11️⃣", "1️⃣2️⃣"]]) expect(four(numbers), numbers.join("|")).toEqual(want);
+    expect([four(["1. ", "2. ", "", ""], "\n\n"), four(["1.", "2.", "3.", "4."], "  "), four(["", "", "", ""], "；")]).toEqual([want, want, want]);
+    // what somebody goes on with is still theirs, and a floor is part of a name
+    expect(read("1. 王小美 大米1\n还要 鸡蛋1\n2. 李雷\n大米2\n2. 张姐\n鸡蛋1\n3.2楼张太 扣肉1\n周五下午来拿", SHOP)).toEqual(["#1 王小美 | rice×1 eggs×1 | «还要»", "#2 李雷 | rice×2", "#2 张姐 | eggs×1", "#3 2楼张太 | kourou×1 | «周五下午来拿»"]);
+    expect(read("1. 王小美：1.大米2 2.鸡蛋1\n2. 李雷 大米1；鸡蛋3", SHOP)).toEqual(["#1 王小美 | rice×2 eggs×1", "#2 李雷 | rice×1 eggs×3"]);
+  });
+  it("only the goods were numbered, or lettered, and the people under them not", () => {
+    for (const [list, orders] of [["1. 五常大米 $38\n2. 土鸡蛋 $13.5", "王小美 大米1\n李雷 鸡蛋2 大米1"], ["①五常大米 $38\n②土鸡蛋 $13.5", "王小美 ①x1\n李雷 ②x2 ①x1"], ["A. 五常大米 $38\nB. 土鸡蛋 $13.5", "王小美 A1\n李雷 B2 A1"]] as const)
+      for (const between of ["\n", "\n\n"]) expect(read(list + between + orders, SHOP), list).toEqual(["王小美 | rice×1", "李雷 | eggs×2 rice×1"]);
+  });
+  it("a line that says how many of something and is in nobody's row is said, and the list itself and how to pay aren't", () => {
+    const got = readRoster("本周大米团\n五常大米 10kg $38\n王小美 大米1\n\n1. 李雷 大米2\n2. 张姐 鸡蛋1\n\n合计：大米3 鸡蛋1\n付款：e-transfer pay@example.com\n谢谢大家", SHOP, PLACES);
+    expect([got.rows.map((row) => row.name), got.left]).toEqual([["李雷", "张姐"], ["王小美 大米1", "合计：大米3 鸡蛋1"]]);
+    expect(readRoster("1. 五常大米 10kg\n2. 土鸡蛋 30枚\n\n王小美 大米1", SHOP, PLACES).left).toEqual([]);
+  });
+  it("every way of writing how many, under every way of beginning a row", () => {
+    const wants = [[["rice", "大米", "袋", 2], ["kourou", "扣肉", "份", 1]], [["eggs", "土鸡蛋", "盒", 3]], [["bing", "葱油饼", "包", 1], ["belly", "五花肉", "份", 4], ["rice", "五常大米", "袋", 1]]] as const;
+    const names = ["王小美", "Linda", "糖糖妈"];
+    const ways = ["S#", "S #", "Sx#", "S x#", "S×#", "S*#", "S#U", "S #U", "S一U", "#US", "一US", "#S", "S：#", "S-#", "S（#）", "S(#U)", "S=#"];
+    const inHan = ["", "一", "两", "三", "四"];
+    for (const way of ways)
+      for (const [head, join, tail] of [["1. N ", " ", ""], ["1、N：", "，", " 谢谢"], ["N：", "、", " 共$56"], ["N ", "+", " 604-555-0123"], ["1️⃣N ", "；", "（已付）"]] as const) {
+        const text = wants.map((some, at) => head.replace("1", String(at + 1)).replace("N", names[at]) + some.map(([, short, unit, many]) => way.replace("一", inHan[many]).replace("#", String(many)).replace("U", unit).replace("S", short)).join(join) + tail).join("\n");
+        expect(readChain(text, SHOP, PLACES).map((row) => [row.name, row.lines.map((line) => `${line.itemId}×${line.qty / 1000}`).join(" "), row.ask.length]), text).toEqual(wants.map((some, at) => [names[at], some.map(([id, , , many]) => `${id}×${many}`).join(" "), 0]));
+      }
   });
 });
 

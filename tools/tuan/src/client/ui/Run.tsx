@@ -18,6 +18,7 @@ import { vancouverDay } from "../../engine/time";
 import { ApiFail } from "../api";
 import { getRun, keepWaiting, moveOn, runPath, setOff, waitingOf, type Waiting } from "../api-run";
 import { clockSpan, clockText, said, slotDayWords, t } from "../i18n";
+import { nowish } from "../now";
 import { lookingAt } from "../look";
 import { useArrange } from "./arrange";
 import { useAwake } from "./awake";
@@ -80,7 +81,7 @@ export function Run({ slug }: { slug: string }) {
   const take = (next: RunPage) => {
     if (play) setGame(next.run);
     else setPage(next);
-    setOver(next.run && runOver(next.run, Date.now()) ? next : null);
+    setOver(next.run && runOver(next.run, nowish()) ? next : null);
   };
   const again = () => {
     setGame(null);
@@ -187,7 +188,7 @@ function Plan({ slug, page, play, onPage, onSay, reload }: { slug: string; page:
     const codes = stops.map((order) => order.code);
     if (!codes.length || busy) return;
     tick();
-    if (play) return onPage({ ...page, run: startRun("play", "", codes, Date.now()) });
+    if (play) return onPage({ ...page, run: startRun("play", "", codes, nowish()) });
     setBusy(true);
     try {
       onPage(await setOff(slug, codes));
@@ -377,7 +378,7 @@ function Drive({ slug, page, run, play, onPage, onSay, onAgain, reload }: { slug
   latest.current = now;
   const orders = new Map(page.orders.map((order) => [order.code, order]));
   const left = toGo(now).flatMap((stop) => orders.get(stop.code) ?? []);
-  const over = runOver(now, Date.now());
+  const over = runOver(now, nowish());
   const [away, setAway] = useState(false);
   const [ending, setEnding] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
@@ -436,12 +437,12 @@ function Drive({ slug, page, run, play, onPage, onSay, onAgain, reload }: { slug
   }, [cut]);
 
   function move(one: RunMove) {
-    const next = moveRun(latest.current, one, Date.now());
+    const next = moveRun(latest.current, one, nowish());
     if (!next || next === latest.current) return;
     latest.current = next;
     tick();
     if (play) return onPage({ ...page, run: next });
-    put([...queue.current, { move: one, at: Date.now() }]);
+    put([...queue.current, { move: one, at: nowish() }]);
     void send();
   }
   const undo = (code: string) => () => move({ do: "undo", code });
@@ -718,7 +719,7 @@ function Over({ page, run, cut, onAgain }: { page: RunPage; run: Round; cut: boo
   const done = run.stops.filter((stop) => stop.state === "done");
   const left = run.stops.length - done.length;
   const took = done.reduce((sum, stop) => sum + (stop.paid ? (orders.get(stop.code)?.due ?? 0) : 0), 0);
-  const minutes = Math.max(1, Math.round(((run.endedAt ?? Date.now()) - run.startedAt) / 60_000));
+  const minutes = Math.max(1, Math.round(((run.endedAt ?? nowish()) - run.startedAt) / 60_000));
   const time = minutes < 60 ? t("rnMinutes", { m: minutes }) : t("rnHours", { h: Math.floor(minutes / 60), m: minutes % 60 });
   useEffect(() => {
     scrollTo({ top: 0, behavior: "instant" });

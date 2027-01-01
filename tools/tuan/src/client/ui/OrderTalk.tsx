@@ -12,6 +12,7 @@ import { sendCopies, session, tailWords, type TalkSent } from "../api";
 import { ChatBox, ChatList, type ChatNote } from "./Chat";
 import { Sheet, useLang } from "./common";
 import { t } from "../i18n";
+import { nowish } from "../now";
 import { drewSmall, PrivatePicture } from "./PrivatePicture";
 
 /** How often it looks for an answer while it's open and in sight. */
@@ -75,7 +76,7 @@ export function OrderTalk({ side, name, order, open, was, get, put, onPage, onCl
   }, []);
   async function send(note: TalkSent) {
     nth.current++;
-    setGoing({ byShop: side === "shop", ready: null, words: "", ...note, at: Date.now() });
+    setGoing({ byShop: side === "shop", ready: null, words: "", ...note, at: nowish() });
     try {
       take(await put(note));
     } finally {
@@ -139,6 +140,6 @@ export function OrderTalk({ side, name, order, open, was, get, put, onPage, onCl
 
 /** (示例店的商家后台) What's written there is only written down on this page: as the server would have it. */
 export const pretended = (was: TalkPage | null, note: TalkSent): TalkPage => {
-  const now = Date.now();
+  const now = nowish();
   return { open: true, seen: false, now, notes: [...(was?.notes ?? []), { id: `here${now}`, byShop: true, ready: "ready" in note ? note.ready : null, words: "words" in note ? note.words : "", at: now }] };
 };

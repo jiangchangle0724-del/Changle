@@ -178,8 +178,11 @@ async function page(request) {
     return res;
   } catch (failed) {
     const hit = (await cache.match(request, { ignoreSearch: true })) || (await cache.match("/tuan/"));
-    if (hit) return hit;
-    throw failed;
+    if (!hit) throw failed;
+    // (said to be a copy: what came inside it is as it was, and so is the time it says; src/client/api.ts booted)
+    const headers = new Headers(hit.headers);
+    headers.delete("content-length");
+    return new Response((await hit.text()).replace('<script id="boot"', '<script id="boot" data-kept'), { status: hit.status, headers });
   }
 }
 

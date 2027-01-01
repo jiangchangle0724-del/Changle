@@ -29,6 +29,8 @@ import { createHash } from "node:crypto";
 import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { gzipSync } from "node:zlib";
+import { mixer } from "./mix.mjs";
+import { withOlder } from "./older.mjs";
 import { motionFor, stylesFor, wordsIn } from "./styles.mjs";
 
 const watch = process.argv.includes("--watch");
@@ -72,7 +74,11 @@ await writeFile(`${out}/licences.txt`, `温村好物 · Van Finds: what others m
 // Scripts, styles and fonts never change under one name: a year, no questions asked.
 await writeFile("dist/client/_headers", "/tuan/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n  X-Content-Type-Options: nosniff\n");
 
-const css = async () => (await Promise.all(["src/client/fonts/fonts.css", "src/client/tokens.css", "src/client/styles.css"].map((file) => readFile(file, "utf8")))).join("\n");
+// (the colours that never change are mixed here, not on the phone: mix.mjs)
+const css = async () => {
+  const whole = (await Promise.all(["src/client/fonts/fonts.css", "src/client/tokens.css", "src/client/styles.css"].map((file) => readFile(file, "utf8")))).join("\n");
+  return mixer(whole)(whole);
+};
 
 /**
  * `preload`: the scripts the app's own script imports, fetched alongside it rather than after it. `parts`: the pages,
@@ -161,7 +167,18 @@ const theirPages = {
       const file = path.replaceAll("\\", "/").split("/src/client/")[1];
       if (!files.has(file)) return undefined;
       const name = file.slice(3, -4);
-      return { contents: `${await readFile(path, "utf8")}\nimport * as thisPage from "./${name}";\nimport { cameMy } from "../came-my";\ncameMy("${name}", thisPage);\n`, loader: "tsx", resolveDir: dirname(path) };
+      return { contents: `${withOlder(await readFile(path, "utf8"), path)}\nimport * as thisPage from "./${name}";\nimport { cameMy } from "../came-my";\ncameMy("${name}", thisPage);\n`, loader: "tsx", resolveDir: dirname(path) };
+    });
+  },
+};
+/** What no other step has changed: its patterns as an older iPhone can read them (scripts/older.mjs). */
+const olderPhones = {
+  name: "older-phones",
+  setup(build) {
+    build.onLoad({ filter: /[\\/]src[\\/](?:client|engine)[\\/].*\.tsx?$/ }, async ({ path }) => {
+      const text = await readFile(path, "utf8");
+      const contents = withOlder(text, path);
+      return contents === text ? undefined : { contents, loader: path.endsWith("x") ? "tsx" : "ts", resolveDir: dirname(path) };
     });
   },
 };
@@ -177,7 +194,7 @@ const together = (moved = new Map()) => ({
       const gone = file === "i18n.ts" ? new Set([...moved.values()].flat()) : null;
       if (!asks.length && !lines.length && !gone?.size) return undefined;
       const up = file.startsWith("../") ? "../client/" : "../".repeat(file.split("/").length - 1) || "./";
-      let text = await readFile(path, "utf8");
+      let text = withOlder(await readFile(path, "utf8"), path);
       if (gone) text = text.split("\n").filter((line) => !gone.has(line)).join("\n");
       const brought = lines.length ? `import { addStrings as bringWords } from "${up}i18n";\nbringWords({\n${lines.join("\n")}\n});\n` : "";
       return { contents: `${brought}${text}\n${asks.map((one) => `import "${up}${one.replace(/\.tsx?$/, "")}";`).join("\n")}\n`, loader: path.endsWith("x") ? "tsx" : "ts", resolveDir: dirname(path) };
@@ -257,17 +274,17 @@ if (watch) {
   await styles();
   await page("app.js", "app.css");
   await page("merchant/app.js", "app.css", { file: "merchant.html", side: "m" });
-  const ctx = await esbuild.context({ ...options, sourcemap: "inline", plugins: [{ name: "styles", setup: (build) => build.onEnd(styles) }] });
+  const ctx = await esbuild.context({ ...options, sourcemap: "inline", plugins: [olderPhones, { name: "styles", setup: (build) => build.onEnd(styles) }] });
   await ctx.watch();
   console.log("watching…");
 } else {
   // Split within each audience so a merchant-only import cannot fragment the
   // first buyer download into extra chunks (and vice versa).
   const build = async (entryPoints, plugins = []) => (await esbuild.build({
-    ...options, entryPoints, plugins, minify: true, entryNames: "[name]-[hash]", metafile: true,
+    ...options, entryPoints, plugins: [...plugins, olderPhones], minify: true, entryNames: "[name]-[hash]", metafile: true,
   })).metafile.outputs;
   const { app, ...merchantEntries } = options.entryPoints;
-  const { inputs: graph } = (await esbuild.build({ ...options, entryPoints: { app }, plugins: [together()], write: false, metafile: true, logLevel: "error" })).metafile;
+  const { inputs: graph } = (await esbuild.build({ ...options, entryPoints: { app }, plugins: [together(), olderPhones], write: false, metafile: true, logLevel: "error" })).metafile;
   const buyerFiles = await build({ app }, [together(await wordsByFile(graph))]);
   const merchantFiles = await build(merchantEntries, [theirPages]);
   const outputs = { ...buyerFiles, ...merchantFiles };
@@ -358,10 +375,12 @@ if (watch) {
   await side(sides.m, tabs, [merchantCss, ...[...first, ...tabs.flatMap((route) => [...closure(outputs, entry(`src/client/ui/${MERCHANT_PAGES[route]}.tsx`, merchantFiles))])].map(name)]);
 
   // the service worker, with what it keeps first: the page (home), the usual pages' scripts, their styles and the
-  // fonts; its version from all of that, so each new build is a new worker (and drops the old files)
+  // font of their words (the site's other face isn't on any page here); its version from all of that, so each new build is a new worker (and drops the old files)
   const kept = new Set([...buyer, ...buyerPages.filter((one) => !one.rare).flatMap(({ files }) => files)].map(name));
-  const shell = ["/tuan/", ...[...kept, parts.find((one) => one.name === "home").styles, cssName].map((file) => `/tuan/assets/${file}`), "/tuan/assets/fonts/unbounded.woff2", "/tuan/assets/fonts/figtree.woff2"];
+  const shell = ["/tuan/", ...[...kept, parts.find((one) => one.name === "home").styles, cssName].map((file) => `/tuan/assets/${file}`), "/tuan/assets/fonts/figtree.woff2"];
   const worker = await readFile("src/client/sw.js", "utf8");
   const version = createHash("sha256").update(worker).update(JSON.stringify(shell)).digest("hex").slice(0, 10);
   await writeFile(`${out}/sw.js`, worker.replace("__VERSION__", version).replace("__SHELL__", JSON.stringify(shell)));
 }
+// (the pages as an iPhone 7 has them, to try and to test)
+if (process.env.OLDER_PHONE) (await import("./older-phone.mjs")).makeOlder(out);

@@ -4,6 +4,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { asCompared } from "../engine/text";
 import { fetched } from "./again";
+import { said } from "./i18n";
 
 let table: typeof import("../engine/alike") | null = null;
 let coming: Promise<void> | null = null;
@@ -31,4 +32,31 @@ export function useAlike(typed: string): boolean {
     };
   }, [wanted]);
   return here;
+}
+
+/** What's typed finds a name as its merchant wrote it, and as it's read here. */
+export const both = (text: string): string[] => [text, said(text)];
+/** As in findGoods, show full matches first, then Chinese names that omit 子 or 儿, and the same thing by another name; however either is written (T127). */
+export function matchingQuery<T>(rows: T[], query: string, fields: (row: T) => string[]): T[] {
+  if (!query) return rows;
+  const wanted = plainOf(query);
+  const near = otherNames(wanted);
+  if (/^\p{Script=Han}+[子儿]$/u.test(wanted)) near.push(wanted.slice(0, -1));
+  const exact: T[] = [], others: T[] = [];
+  for (const row of rows) {
+    const words = fields(row).map(plainOf);
+    if (words.some(word => word.includes(wanted))) exact.push(row);
+    else if (near.some(one => words.some(word => word.includes(one)))) others.push(row);
+  }
+  return exact.concat(others);
+}
+
+/**
+ * While the answer to what's typed is on its way (T223): of what was found a letter ago and what's here already, what's
+ * called so. So a list isn't emptied at each letter and filled again.
+ */
+export function calledSo<G extends { id: string }>(query: string, fields: (good: G) => string[], ...pools: (readonly G[] | null | undefined)[]): G[] {
+  const once = new Map<string, G>();
+  for (const good of pools.flatMap((pool) => pool ?? [])) if (!once.has(good.id)) once.set(good.id, good);
+  return matchingQuery([...once.values()], query, fields);
 }
