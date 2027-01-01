@@ -65,6 +65,15 @@ ok(!wrong && worst < 25, `eight taps on the beat of a song whose tempo is known:
 }
 
 /* ---- 2 ---- */
+{
+  // (another version of a song of ours: its KTV version goes just as it does, a concert's a little faster)
+  const same = stepOf(tapped(68.6, 420, 0, TAPS.known), 68.6, true);
+  const live = tapped(71, 300, 0, TAPS.unknown);
+  const said = stepOf(live, 68.6, true);
+  ok(typeof same === "object" && same.bpm === 68.6, `its KTV version: eight taps, and our own tempo (${JSON.stringify(same)})`);
+  ok(stepOf(live.slice(0, 8), 68.6, true) === "more" && typeof said === "object" && said.bpm === 71, `a concert's, a little faster: eight more, and its own (${JSON.stringify(said)})`);
+  ok((stepOf(live.slice(0, 8), 68.6) as { bpm: number }).bpm === 68.6, "(our own video: taps that near are on ours)");
+}
 ok(stepOf(tapped(120, 0, 0, 7), 120) === "more", "seven taps are one too few");
 ok(stepOf(tapped(120, 0, 0, 8), null) === "more" && stepOf(tapped(140, 0, 0, 8), 98) === "more", "eight are too few when the tempo has to come from them");
 ok(stepOf([0, 500, 1300, 1500, 2400, 2500, 3300, 3400], 120) === "uneven", "all over the place: no step");

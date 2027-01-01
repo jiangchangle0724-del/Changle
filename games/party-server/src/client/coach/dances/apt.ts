@@ -80,7 +80,7 @@ const COME = (s: Side, k: 0 | 1): Part => P(k ? hand(s, [0.17, 0.02, 0.27], [-0.
 const FLOW = (y: number): Part => P(both(0.17, y, 0.22), palms(-0.7, 0, -0.7), elbows(1, -0.2, -0.3));
 move("apt-beckon", rock(0.2), { bounce: 0.045, hip: 1.2, sink: 0.03 }, [[1, COME(1, 0), 0.36], [1.5, COME(1, 1), 0.4], [2, COME(1, 0), 0.4], [2.5, COME(1, 1), 0.4], [3, COME(-1, 0), 0.4], [3.5, COME(-1, 1), 0.4], [4, COME(-1, 0), 0.4], [4.5, COME(-1, 1), 0.4], [5, P(FLOW(0.05), { cPitch: -0.16, hPitch: -0.2 }), 0.45], [6, P(FLOW(-0.14), { cPitch: 0.10, pz: 0.06, hPitch: 0.02 }), 0.9], [7, P(FLOW(-0.34), { cPitch: 0.04, pz: -0.05, pitch: 0.12, hPitch: 0.10 }), 0.9], [8, P(FLOW(-0.2), { cPitch: -0.12, pz: 0.05, hPitch: -0.14 }), 0.9]]);
 
-// ---------- "Don't you want me like I want you"
+// ---------- what leads up to the chorus
 
 /** drumsticks: right, left, right, left, twice a beat, then both on the cymbal */
 const STICKS = (s: Side): Part => P(hand(s, [0.15, -0.31, 0.31], [-0.2, -1, 0.1], [0.9, -0.3, -0.7]), hand(flip(s), [0.19, 0.02, 0.27], [-0.3, -0.6, 0.6], [0.9, -0.9, -0.2]), { cYaw: 0.08 * s, hPitch: 0.10, cRoll: 0.03 * s });
@@ -147,7 +147,7 @@ const LET_GO: Part = P(ARROW(1), { hL: [-0.5, 0.18, 0.02], pL: [0, 0, 1], eL: [-
 const HOORAY = (s: Side): Part => P(both(0.30, s > 0 ? 0.42 : 0.3, 0.14), palms(-0.4, 0, 1), elbows(1, -0.7, 0), { cRoll: -0.08 * s, hPitch: -0.18 });
 move("apt-bow", [R(0, "step", 0.32, 0.02, 0.6), L(0.02, "lean", -0.22, 0, -0.3), R(4, "step", 0.22, 0, 0.3), L(5, "step", -0.22, 0, -0.3), R(6, "step", 0.22, 0, 0.3), L(7, "step", -0.22, 0, -0.3)], { bounce: 0.03, hip: 0.7, sink: 0.03 }, [[1, ARROW(0), 0.6], [3, ARROW(1), 1.6], [4, LET_GO, 0.22], [5, HOORAY(1), 0.5], [5.5, HOORAY(-1), 0.4], [6, HOORAY(1), 0.4], [6.5, HOORAY(-1), 0.4], [7, HOORAY(1), 0.4], [7.5, HOORAY(-1), 0.4], [8, HOORAY(1), 0.4]]);
 
-// ---------- "Hold on, hold on… I'm on my way"
+// ---------- the bridge
 
 /** the megaphone: both hands at the mouth, the trunk thrown back and forward with every shout */
 const SHOUT = (k: 0 | 1, s: Side = 1): Part => P(hand(s, [0.13, 0.055, 0.42], [-0.9, 0, 0.3], [0.8, -0.9, 0.1], [0, 0.4, 0.9]), hand(flip(s), [0.09, 0.03, 0.235], [-0.9, 0, 0.2], [0.9, -0.9, 0]), k ? { cPitch: 0.3, pitch: 0.12, hPitch: -0.22, py: -0.08, cYaw: -0.2 * s } : { cPitch: -0.2, hPitch: -0.16, cYaw: -0.14 * s, py: 0.01 });

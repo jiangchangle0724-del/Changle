@@ -331,3 +331,16 @@ test("only the closest three of what could be asked are offered for an unknown q
   assert.ok(near.every((q) => choices.includes(q)));
   assert.equal(new Set(near).size, 3);
 });
+
+test("somebody who only ever pays is asked about by name: what they paid, and when; a shop's is still what was spent there", async () => {
+  const { store, line } = await fixture();
+  line(60, "11-20", "Cedar Grill", 900, "dining", { account: card }); // (a shop that gave something back is a shop)
+  for (const [q, value] of [["how much did River Works pay me in November", 230000], ["11 月 River Works 给了我多少", 230000], ["River Works 11 月发了多少钱", 230000], ["how much money from River Works in November", 230000], ["Cedar Grill 11 月多少钱", 2100], ["how much did I pay Cedar Grill in November", 2100]] as const) {
+    const a = answer(store, q);
+    assert.deepEqual([a.income, a.results.map((r) => r.value)], [q.includes("River"), [value]], q);
+  }
+  for (const [q, on] of [["when did River Works pay me", "2026-12-01"], ["River Works 什么时候给的钱", "2026-12-01"], ["River Works 什么时候发给我的", "2026-12-01"], ["Late Lunch 什么时候付的", "2026-12-05"], ["when did I last pay Cedar Grill", "2026-11-03"]] as const) {
+    const a = answer(store, q);
+    assert.deepEqual([a.intent, a.results[0]!.on], ["latest", on], q);
+  }
+});

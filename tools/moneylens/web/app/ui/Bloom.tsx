@@ -28,13 +28,13 @@ const THIN = 6;
  * and what has come in since is seen to grow, what was filed to take its colour. With a month that was not there
  * before, they all grow again.
  */
-let last: { whose: string; plants: Plant[] } | null = null;
+const seen: { months?: { whose: string; plants: Plant[] } | undefined; trips?: { whose: string; plants: Plant[] } | undefined } = {};
 const said = ({ look }: Plant): string => [look.seeds, ...look.petals.map((p) => p.ink)].join();
 
 /** What of the flower is asked about: a category (null, the unsorted), or what was kept. */
 type Part = { category: string | null } | "kept";
 
-export function Blooms({ of, months, month, choose = () => {}, currency, categoryText, open, running = () => {}, asked, alone }: {
+export function Blooms({ of, months, month, choose = () => {}, currency, categoryText, open, running = () => {}, asked, alone, lend, named }: {
   /** The vault they are of. */
   of: string;
   months: MonthSum[]; month: string; choose?: (month: string) => void; currency: string; categoryText: (id: string | null) => string;
@@ -45,8 +45,12 @@ export function Blooms({ of, months, month, choose = () => {}, currency, categor
   asked?: string | null;
   /** One month by itself (a month told, Review.tsx): it opens each time it is told, and is handed over for its picture. */
   alone?: (flower: Stage | null) => void;
+  /** One of several is handed over for its picture too: the one in sight (Trips.tsx). */
+  lend?: (flower: Stage | null) => void;
+  /** What they are called where they are no months (a year's trips, Trips.tsx): under its flower, and read out. */
+  named?: (month: string) => { short: string; said: string };
 }) {
-  const host = useRef<HTMLDivElement>(null);
+  const host = useRef<HTMLDivElement>(null), kind = named ? "trips" : "months";
   const root = useRef<HTMLDivElement>(null);
   const scene = useRef<Stage | null>(null);
   const ink = useRef<ReturnType<typeof inksOf>>();
@@ -75,7 +79,7 @@ export function Blooms({ of, months, month, choose = () => {}, currency, categor
     ink.current = inksOf(root.current!);
     let later: ReturnType<typeof setTimeout> | undefined;
     const off = onStage(host.current!, (it) => {
-      const here = plants(), whose = [of, currency, ...months.map((m) => m.month)].join(), known = !alone && last?.whose === whose ? last.plants : null;
+      const here = plants(), whose = [of, currency, ...months.map((m) => m.month)].join(), last = alone ? undefined : seen[kind], known = last?.whose === whose ? last.plants : null;
       scene.current = stage(it, {
         grown: !!known, failed: () => setFlat(true),
         bed: alone ? null : { foot: 0, head: 48, reach: 72, top: 0, side: 8 },
@@ -87,17 +91,19 @@ export function Blooms({ of, months, month, choose = () => {}, currency, categor
       const was = known?.some((p, i) => said(p) !== said(here[i]!)) ? known : null;
       scene.current.plant(was ?? here, now.current.at);
       if (was) later = setTimeout(() => scene.current?.plant(plants(), now.current.at), 900);
-      last = { whose, plants: here };
+      seen[kind] = { whose, plants: here };
+      lend?.(scene.current);
       return scene.current;
     });
-    return () => { clearTimeout(later); off(); scene.current = null; alone?.(null); };
+    return () => { clearTimeout(later); off(); scene.current = null; (alone ?? lend)?.(null); };
   }, []);
   const first = useRef(true);
   useEffect(() => {
     if (first.current) return void (first.current = false);
     const here = plants();
     scene.current?.plant(here, at);
-    if (last && !alone) last.plants = here;
+    const last = alone ? undefined : seen[kind];
+    if (last) last.plants = here;
   }, [blooms]);
   useEffect(() => { scene.current?.choose(at); }, [at]);
 
@@ -117,7 +123,7 @@ export function Blooms({ of, months, month, choose = () => {}, currency, categor
         ? t("bloomLabel", { list: shown.parts.slice(0, 6).map((p) => `${categoryText(p.category)} ${shareText(p.amount, total)}`).join(getLang() === "zh" ? "、" : ", ") })
         : t("bloomNone")} />
     </>}
-    {!alone && (flat || months.length > 1) && <Months months={months} month={shown.month} choose={choose} currency={currency} running={running} flat={flat} />}
+    {!alone && (flat || months.length > 1) && <Months months={months} month={shown.month} choose={choose} currency={currency} running={running} flat={flat} named={named} />}
   </div>;
 }
 
@@ -144,7 +150,7 @@ function Asked({ one, sum, total, currency, categoryText, open }: { one: Bloom["
  * from the largest up. Each one's whole column is a button; a finger that runs across them chooses as it goes, and
  * one that moves up or down scrolls the page as ever.
  */
-function Months({ months, month, choose, currency, running, flat }: { months: MonthSum[]; month: string; choose: (month: string) => void; currency: string; running: (on: boolean) => void; flat: boolean }) {
+function Months({ months, month, choose, currency, running, flat, named }: { months: MonthSum[]; month: string; choose: (month: string) => void; currency: string; running: (on: boolean) => void; flat: boolean; named?: (month: string) => { short: string; said: string } }) {
   const spot = useRef<HTMLSpanElement>(null), at = months.findIndex((m) => m.month === month);
   // (the light behind the month chosen slides to it: its place is set here, the rest is the stylesheet's)
   useLayoutEffect(() => {
@@ -158,7 +164,7 @@ function Months({ months, month, choose, currency, running, flat }: { months: Mo
     if (run.current.on) running(false);
     run.current = null;
   };
-  return <div class={flat ? "months is-flat" : "months"} role="group" aria-label={t("monthsLabel", { currency })}
+  return <div class={flat ? "months is-flat" : "months"} role="group" aria-label={t(named ? "tripsLabel" : "monthsLabel", { currency })}
     onPointerDown={(event) => { if (event.isPrimary && event.button === 0) run.current = { id: event.pointerId, x: event.clientX, y: event.clientY, on: false }; }}
     onPointerMove={(event) => {
       const r = run.current;
@@ -181,8 +187,8 @@ function Months({ months, month, choose, currency, running, flat }: { months: Mo
     {flat && <Bars months={months} at={at} />}
     {/* (the name read out begins with the word that is seen: "Nov 2026", 2026年11月) */}
     <div class="months-row">{months.map((m) => <button type="button" key={m.month} aria-pressed={m.month === month} onClick={() => choose(m.month)}
-      aria-label={t("monthsOne", { month: getLang() === "zh" ? monthText(m.month) : `${shortMonth(m.month)} ${m.month.slice(0, 4)}`, amount: amountText(m.spending, currency) })}>
-      <span aria-hidden="true">{shortMonth(m.month)}</span>
+      aria-label={t("monthsOne", { month: named ? named(m.month).said : getLang() === "zh" ? monthText(m.month) : `${shortMonth(m.month)} ${m.month.slice(0, 4)}`, amount: amountText(m.spending, currency) })}>
+      <span aria-hidden="true">{named ? named(m.month).short : shortMonth(m.month)}</span>
     </button>)}</div>
   </div>;
 }

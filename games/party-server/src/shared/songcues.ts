@@ -51,94 +51,6 @@ export const SONG_PARTS: Readonly<Record<string, Parts>> = {
   // ---------- 科目三
   "kms-bow": { cue: "fist _ down _ _ up _ _" },
   // ---------- 最炫民族风
-  "zx-swing": { cue: "left _ right _" },
-  "zx-raise": {
-    cue: "up home up home",
-    feet: OUT_HOME,
-    hands: [
-      [1, 1, "双手直直举过头顶", "Both arms straight up"],
-      [2, 2, "拳头收回胸前", "Fists back to your chest"],
-      [3, 3, "再举高", "Up again"],
-      [4, 4, "收回来", "Back"],
-      AGAIN,
-    ],
-  },
-  "zx-push-walk": {
-    cue: "forward forward forward together back back back together",
-    feet: [
-      [1, 3, "右、左、右，往前走三步", "Right, left, right: three steps forward"],
-      [4, 4, "左脚并上", "Bring the left foot in"],
-      [5, 7, "右、左、右，往后退三步", "Right, left, right: three steps back"],
-      [8, 8, "左脚并上", "Bring the left foot in"],
-    ],
-    hands: [
-      [1, 1, "双手往前推出去", "Push both hands out in front"],
-      [2, 2, "收回胸前", "Back to your chest"],
-      [3, 8, "一推一收，一拍一下", "Out and back, one a beat"],
-    ],
-  },
-  "zx-oath": {
-    cue: "fist home fist home",
-    feet: OUT_HOME,
-    hands: [
-      [1, 1, "右拳举到右边太阳穴旁，左手叉腰", "Right fist up by your right temple, left hand on your hip"],
-      [2, 2, "双拳收回胸前", "Fists back to your chest"],
-      [3, 3, "左拳举到左边太阳穴旁，右手叉腰", "Left fist by your left temple, right hand on your hip"],
-      [4, 4, "收回来", "Back"],
-      AGAIN,
-    ],
-  },
-  "zx-travel-clap": {
-    cue: "left together left clap clap open clap home",
-    feet: [
-      [1, 1, "左脚往左迈", "Step left"],
-      [2, 2, "右脚并过去，踩实", "Bring the right foot in and stand on it"],
-      [3, 3, "左脚再往左迈", "Left again"],
-      [4, 4, "右脚收过去，点一下地", "Right foot in, just a tap"],
-      [5, 5, "右脚往右走回来", "Back the other way: step right"],
-      [6, 6, "左脚并过去", "Left foot in"],
-      [7, 7, "右脚再往右", "Right again"],
-      [8, 8, "左脚并上，回到中间", "Left foot in: back in the middle"],
-    ],
-    hands: [
-      [1, 3, "双手往两边打开", "Arms open to the sides"],
-      [4, 4, "胸前拍手", "Clap in front of your chest"],
-      [5, 5, "在右肩上方拍手", "Clap over your right shoulder"],
-      [6, 6, "双手打开", "Arms open"],
-      [7, 7, "在左肩上方拍手", "Clap over your left shoulder"],
-      [8, 8, "双手打开", "Arms open"],
-    ],
-  },
-  "zx-flower": {
-    cue: "right push home _ left push home _",
-    feet: [
-      [1, 2, "右脚往右前方迈一步", "Step to the front right"],
-      [3, 4, "收回来", "Bring it home"],
-      [5, 6, "左脚往左前方迈一步", "Step to the front left"],
-      [7, 8, "收回来", "Bring it home"],
-    ],
-    hands: [
-      [1, 1, "双手捧在胸前，像捧着花", "Hands cupped at your chest, holding a flower"],
-      [2, 2, "往前上方送出去", "Offer it up and forward"],
-      [3, 5, "收回胸前", "Back to your chest"],
-      [6, 6, "再送出去", "Offer it again"],
-      [7, 8, "收回来", "Back"],
-    ],
-  },
-  "zx-reach-pull": {
-    cue: "push _ pull _ push _ pull _",
-    feet: [
-      [1, 2, "右脚往前一步", "Step forward on the right"],
-      [3, 4, "收回来", "Bring it home"],
-      [5, 6, "左脚往前一步", "Step forward on the left"],
-      [7, 8, "收回来", "Bring it home"],
-    ],
-    hands: [
-      [1, 2, "双手往前平伸，手心朝上", "Both arms out in front, palms up"],
-      [3, 4, "握拳，拉回腰边", "Make fists and pull them back to your waist"],
-      AGAIN,
-    ],
-  },
   "zx-wave-high": {
     cue: "right together left together",
     feet: [
@@ -154,11 +66,7 @@ export const SONG_PARTS: Readonly<Record<string, Parts>> = {
       AGAIN,
     ],
   },
-  "zx-pose": { cue: "up hold _ _ _ _ _ _" },
   // ---------- 爱你
-  "aini-wings": { cue: "right _ left _" },
-  "aini-jianzi": { cue: "kick kick", slip: ["踢不起来？不用踢高，脚心往上翻一下，像把毽子轻轻一垫", "Can't get it up? Low is fine: just turn the sole up, as if tapping the shuttlecock"] },
-  "aini-skip-turn": { cue: "turn turn turn turn right left right left" },
   "aini-heart": { cue: "right _ left _" },
   // ---------- Cupid Shuffle
   "cupid-right": { cue: "right together right together right together right tap", slip: ["最后一下别踩实：左脚只点一下地，下一拍它要往左走", "Don't stand on the last one: the left foot only taps, because it goes next"] },
@@ -190,70 +98,13 @@ export const SONG_PARTS: Readonly<Record<string, Parts>> = {
   "ymca-pump": { cue: "punch home punch home", feet: TOUCH, hands: PUNCHES },
   "ymca-letters": { cue: "y m c a right clap left clap", slip: ["C 比反了？双手都往左边弯，对面看过来才是 C", "C the wrong way round? Both arms curve to your left: then it reads as a C from the front"] },
   // ---------- Watch Me
-  "wm-watch": { cue: "look _ you _ right left right left" },
-  "wm-whip": { cue: "bounce bounce whip hold right left right left" },
-  "wm-whip2": { cue: "whip home whip hold right left right left" },
-  "wm-stanky": { cue: "in out in out" },
-  "wm-break": { cue: "in home in home" },
-  "wm-bop": { cue: "bounce bounce" },
-  "wm-yule": { cue: "right left right left hop fly hold _" },
-  "wm-duff": { cue: "right left" },
   // ---------- The Ketchup Song
   "ketchup-sway": { cue: "right clap left clap", feet: TOUCH, hands: CLAPS },
   "ketchup-hands": { cue: "cross open cross open thumb thumb roll roll" },
   "ketchup-head": { cue: "right left right left" },
   // ---------- Gee
-  "gee-groove": { cue: "right tap left tap", feet: TOUCH, hands: [[1, 8, "双手轻轻握拳放在下巴前，头往走的那边歪", "Soft fists under your chin, head tilting the way you step"]] },
-  "gee-crab": { cue: "right right right right left left left left", slip: ["一直站直了？膝盖要从头弯到尾，身体才像螃蟹", "Popping up straight? Keep your knees bent all the way through"] },
-  "gee-shy": { cue: "right _ left _" },
-  "gee-sparkle": { cue: "flash flash" },
-  "gee-surprise": { cue: "hop hold hop hold" },
-  "gee-shiver": { cue: "shake shake" },
   // ---------- 海草舞
-  "hc-seaweed": { cue: "right left right left right left right left" },
-  "hc-look": { cue: "look hold _ _ look hold _ _" },
-  "hc-float": { cue: "down up down up" },
-  "hc-dream": { cue: "right _ _ _ left _ _ _" },
-  "hc-where": { cue: "heart _ _ _ push _ _ _" },
-  "hc-bounce": { cue: "punch home punch home", feet: TOUCH, hands: PUNCHES },
-  "hc-hero": { cue: "down _ _ _ up _ _ _" },
   // ---------- 極楽浄土
-  "gj-sway": {
-    cue: "right tap left tap",
-    feet: TOUCH,
-    hands: [
-      [1, 2, "右手臂往右边平平展开，左手放胸前", "Spread the right arm out flat to the side, left hand at your chest"],
-      [3, 4, "换左手臂展开，右手放胸前", "Swap: the left arm out, right hand at your chest"],
-      AGAIN,
-    ],
-  },
-  "gj-step": {
-    cue: "open cross knee open hold cross knee open",
-    feet: [
-      [1, 2, "站稳", "Stand steady"],
-      [3, 3, "右膝抬高", "Right knee up"],
-      [4, 4, "放下来", "Down"],
-      [5, 6, "站稳", "Steady"],
-      [7, 7, "左膝抬高", "Left knee up"],
-      [8, 8, "放下来", "Down"],
-    ],
-    hands: [
-      [1, 1, "双臂往两边平平张开", "Arms out flat to the sides"],
-      [2, 2, "收到身前交叉", "Cross your hands in front"],
-      [3, 3, "举到头的两边", "Hands up by your head"],
-      [4, 5, "张开", "Arms wide"],
-      [6, 6, "交叉", "Cross"],
-      [7, 7, "举到头的两边", "Up by your head"],
-      [8, 8, "张开", "Wide"],
-    ],
-  },
-  "gj-butterfly": { cue: "right left" },
-  "gj-peek": { cue: "look hold _ _ look hold _ _" },
-  "gj-beckon": { cue: "come come" },
-  "gj-sing": { cue: "turn open knee open in _ knee open" },
-  "gj-voice": { cue: "listen _ _ _ push _ listen _" },
-  "gj-dance": { cue: "up knee up knee" },
-  "gj-bloom": { cue: "in _ open _ right left up _" },
   // ---------- 新年
   "ny-gongxi": { cue: "fist fist right _ left _ down up" },
   "ny-thumbs": {
@@ -286,8 +137,6 @@ export const SONG_PARTS: Readonly<Record<string, Parts>> = {
   "ny-drum": { cue: "right left up down" },
   "ny-scoop": { cue: "scoop _ in _ up _ open _" },
   "ny-circle": { cue: "open _ up _ right left hug _" },
-  "ny-ribbon": { cue: "right tap left tap", feet: TOUCH, hands: [[1, 2, "双手举高往右摇，手腕转着甩飘带", "Arms high, swaying right, wrists twirling the ribbons"], [3, 4, "往左摇", "Swaying left"], AGAIN] },
-  "ny-crane": { cue: "flip flip open _ fly fly fly fly" },
   "ny-lantern": { cue: "right left" },
   "ny-knock": { cue: "knock knock" },
   "ny-dumpling": { cue: "take eat take eat roll roll roll roll" },

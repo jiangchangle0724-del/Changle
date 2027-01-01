@@ -8,7 +8,7 @@ import { ROUTINES, METRONOME_ID } from "../../shared/catalog";
 import { lookAt, lookName } from "../../shared/looks";
 import type { Results, Team } from "../../shared/protocol";
 import { buildShow, type Mode } from "../../shared/show";
-import { EXERCISES, HOT, SONGS, festiveSeason, songById, type Song } from "../../shared/songs";
+import { EXERCISES, HOT, SONGS, festiveSeason, songById, songMoves, type Song } from "../../shared/songs";
 import { starsOf } from "../../shared/stars";
 import { getLang, tr } from "../common";
 import { Hall } from "../hall";
@@ -201,8 +201,10 @@ export function Shelves({ v, d }: P) {
       {/* (all three in sight at once: the row's name says the rest, so the cards only say whose) */}
       {row(tr("第三套广播体操", "China's morning exercises"), tr("小时候天天做的那几套", ""), EXERCISES, (id) => (id === EXERCISES[0] ? tr("小学", "Primary") : tr("中学", "Secondary")))}
       {festive && newYear}
-      {row(tr("一看就会的名舞", "The famous dances"), tr("跳的就是原版", "the real moves"), ids((s) => !s.anthem && !s.festive))}
-      {row(tr("派对金曲", "Party anthems"), tr("MV 里的招牌动作", "the moves from the videos"), ids((s) => !!s.anthem))}
+      {/* (since the songs are danced whole, two moves or twenty-six: the ones for a first time have a row of their own) */}
+      {row(tr("几个动作跳到底", "A few moves, over and over"), tr("第一次跳选这里", "start here"), ids((s) => !s.anthem && !s.festive && isSimple(s)).sort((a, b) => songMoves(songById(a)!).length - songMoves(songById(b)!).length))}
+      {row(tr("出了名的舞", "The famous dances"), tr("跳的就是原版", "the real moves"), ids((s) => !s.anthem && !s.festive && !isSimple(s)))}
+      {row(tr("派对金曲", "Party anthems"), tr("整支照 MV 跳", "danced as in their videos"), ids((s) => !!s.anthem))}
       {!festive && newYear}
       {row(tr("从零学舞步", "Real steps, from zero"), tr("自带音乐，没网也行", "with their own tunes"), ROUTINES.map((r) => r.id).filter((id) => !HOT.includes(id)))}
     </div>
@@ -270,13 +272,22 @@ function Lobby({ v, d }: P) {
   );
 }
 
+/** A song whose dance is a few moves over and over. */
+const isSimple = (s: Song) => songMoves(s).length <= 8;
+/** What there is to learn in a song (how hard it's marked, only where it isn't marked kindly). */
+const howMuch = (s: Song) => {
+  const n = songMoves(s).length;
+  const moves = tr(`${n} 个动作`, `${n} moves`);
+  return s.difficulty === "easy" ? [isSimple(s) ? tr(`好学：${moves}`, `Easy: ${moves}`) : moves] : [moves, difficultyName(s.difficulty)];
+};
+
 /** The host picked a song: what to do with it, right there. */
 function DanceSheet({ v, d, id }: P & { id: string }) {
   const song = songById(id);
   const r = ROUTINES.find((x) => x.id === id);
   const title = song ? songTitle(song) : r ? routineName(r) : (danceName(id) ?? "");
   const hot = EXERCISES.includes(id) ? tr("童年回忆", "Schoolyard classic") : HOT.includes(id) ? tr("全网都在跳", "Viral") : null;
-  const tags = song ? [hot ?? (song.festive ? tr("新年舞", "A New Year dance") : song.anthem ? tr("MV 招牌动作", "Moves from the video") : tr("原版舞", "Its own dance")), difficultyName(song.difficulty)] : r ? [...(hot ? [hot] : []), difficultyName(r.difficulty)] : [];
+  const tags = song ? [hot ?? (song.festive ? tr("新年舞", "A New Year dance") : song.anthem ? tr("整支照 MV 跳", "As in its video") : tr("原版舞", "Its own dance")), ...howMuch(song)] : r ? [...(hot ? [hot] : []), difficultyName(r.difficulty)] : [];
   const n = ([0, 1] as const).map((t) => v.mates.filter((m) => m.team === t).length);
   const go = (m: Mode, label: string, note: string, cls: string) => {
     const show = buildShow(id, m);

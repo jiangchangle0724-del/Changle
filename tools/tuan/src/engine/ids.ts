@@ -1,4 +1,5 @@
 // Codes people read out, type and paste: no 0 or O, no 1, I or L.
+import { asSeen } from "./text";
 
 const LETTERS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
@@ -34,4 +35,4 @@ export const PARTY_RE = /^[2-9a-hjkmnp-z]{16}$/;
 export const PHOTO_RE = /^[0-9a-f]{32}$/;
 
 /** An order code as someone typed it: spaces dropped, upper case. */
-export const tidyOrderCode = (text: string): string => text.replace(/\s+/g, "").toUpperCase();
+export const tidyOrderCode = (text: string): string => asSeen(text).normalize("NFKC").replace(/\s+/g, "").toUpperCase();

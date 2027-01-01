@@ -26,6 +26,7 @@ import { vancouverDay } from "../engine/time";
 import { lookingAt, lookToken } from "./look";
 import { KEY_HEADER, SINCE_HEADER, TAIL_HEADER, type PresentInput, type NewcomersPage, type PromoNews, type PromosPage, type AiItem, type AwayPage, type PublicItem, type SeatAsk, type SeatsPage, type TalkPage, type StockPage, type CostPage, type WaitInput, type WaitState, type Same, type LinePage, type ApiError, type CodeCheck, type HelpersPage, type GoodTalk, type HomePage, type Made, type MineCard, type MinePage, type BulkMove, type BulkMoved, type CheckedPayment, type StepsPage, type CustomersPage, type ReportPage, type GrowthPage, type DeskPage, type WhoIsIn, type WritePage, type Wrote, type PaymentsPage, type GiftsPage, type HelpfulState, type InviteCard, type Moved, type PublicQuestion, type QuestionsPage, type MyHome, type MyOfferDoc, type MyOfferPage, type MyReview, type MyShopPage, type OfferMove, type OfferPage, type OrderInput, type OrderMove, type OrderPage, type PushInput, type PushKey, type PushState, type ReviewsPage, type ShopCard, type ShopGoods, type ShopPage, type AiXhs, type OwnerTasks, type FaultsPage, type ReportMove, type ReportSent, type ReportsPage, type PermitCheck, type BookingCard, type BookingPage, type BookPage, type MyBookingsPage, type CustomCard, type CustomOffer, type CustomPage, type MyCustomsPage, type Worded, type WordsPage, ACCOUNT_HEADER, type AccountOrders, type TopPage, type TopPut } from "../api";
 import { keep, kept as keptAnswer, forget as forgetAnswers } from "./kept";
+import { heardNow, nowish } from "./now";
 import { BASE } from "../base";
 import { LINES_MAX } from "../engine/order";
 import { piecesOf, QTY_MAX } from "../engine/money";
@@ -224,7 +225,7 @@ export interface SeatHere extends SeatWanted {
 }
 const SEATS_KEPT = 12;
 /** …all of them, the soonest first; what's past isn't among them. */
-export function seatsHere(now = Date.now()): SeatHere[] {
+export function seatsHere(now = nowish()): SeatHere[] {
   const today = vancouverDay(now - 6 * 3_600_000);
   return readJson<unknown[]>("tuan.seats", [])
     .filter((one): one is SeatHere => !!one && typeof one === "object" && typeof (one as SeatHere).token === "string" && typeof (one as SeatHere).slug === "string" && typeof (one as SeatHere).day === "string" && typeof (one as SeatHere).minutes === "number")
@@ -760,7 +761,8 @@ async function sent<T>(path: string, init: Asked): Promise<T> {
   } catch {
     throw new ApiFail("network");
   }
-  if (res.headers.get("x-tuan-kept")) init.kept?.();
+  const copy = !!res.headers.get("x-tuan-kept");
+  if (copy) init.kept?.();
   let data: unknown;
   try {
     data = await res.json();
@@ -773,6 +775,8 @@ async function sent<T>(path: string, init: Asked): Promise<T> {
     throw new ApiFail(error ?? "failed", detail);
   }
   heard((data as Worded | null)?.saying);
+  // (every answer says what time it is, in it or over it; not a copy this phone kept for when there's no network)
+  if (!copy) heardNow((data as { now?: unknown } | null)?.now ?? Date.parse(res.headers.get("date") ?? ""));
   // A single order can change home, the offer, customers, reports, payments and growth.
   // The write URL need not identify its shop. Drop all related merchant answers together.
   if (init.signedIn && init.method === "POST") {
@@ -803,6 +807,8 @@ export function booted<T>(path: string): T | null {
     const sent = JSON.parse(el.textContent ?? "") as { path?: unknown; data?: unknown };
     if (sent.path !== path || !sent.data || typeof sent.data !== "object") return null;
     heard((sent.data as Worded).saying);
+    // (a copy the phone kept, opened with no network, says the time it was kept: src/client/sw.js)
+    if (!("kept" in el.dataset)) heardNow((sent.data as { now?: unknown }).now);
     return sent.data as T;
   } catch {
     return null;
@@ -1063,8 +1069,14 @@ export const getMy = (): Promise<MyHome> =>
     write(STAFF, home.me.owner || home.shops.length ? "1" : "");
     return home;
   });
+/** Given up after so long. (AbortSignal.timeout came with iOS 16.) */
+const within = (time: number): AbortSignal => {
+  const over = new AbortController();
+  setTimeout(() => over.abort(), time);
+  return over.signal;
+};
 export const writeItem = (slug: string, body: { photo: string; note?: string; lang: "zh" | "en" }): Promise<AiItem> =>
-  ask(`/my/shops/${slug}/ai/item`, { method: "POST", body, signedIn: true, signal: AbortSignal.timeout(20_000) });
+  ask(`/my/shops/${slug}/ai/item`, { method: "POST", body, signedIn: true, signal: within(20_000) });
 export const writeXhs = (slug: string, input: XhsInput, draft: AiXhs): Promise<AiXhs> =>
   ask(`/my/shops/${slug}/ai/xhs`, { method: "POST", body: { input, draft }, signedIn: true });
 

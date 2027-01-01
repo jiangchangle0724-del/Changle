@@ -8,7 +8,8 @@ const CITIES = [
   "Port Moody", "New Westminster", "Delta", "Langley", "Abbotsford", "Maple Ridge", "Pitt Meadows", "White Rock",
   "Chilliwack", "Mission", "Squamish", "Whistler", "Victoria", "Nanaimo", "Kelowna", "Kamloops", "Toronto",
   "Calgary", "Edmonton", "Montreal", "Ottawa",
-].map(fold);
+  // (a card's slip has room for thirteen letters of it: "NEW WESTMINST")
+].map(fold).flatMap((city) => (city.length > 13 ? [city, city.slice(0, 13)] : [city]));
 const PLACES = [...PROVINCES, "CA", "CAN", "CANADA", ...CITIES].sort((a, b) => b.length - a.length);
 // (some banks run the province into the city, or the country into the province: "VANCOUVERBC", "BCCA")
 const PLACE = new RegExp(`^(.+?)\\s+(?:(?:${CITIES.join("|")})(?:${PROVINCES.join("|")})?|(?:${PROVINCES.join("|")})(?:CAN?)?|CA|CAN|CANADA)$`, "i");

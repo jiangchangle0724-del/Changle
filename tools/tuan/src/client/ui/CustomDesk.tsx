@@ -22,6 +22,7 @@ import { getCustoms, getShopCustom, moveShopCustom, sendShopCustomPhoto, writeSh
 import { cents, centsText } from "../cents";
 import { leave, useHalfway } from "../halfway";
 import { getLang, slotDayWords, t, whenText, type Key } from "../i18n";
+import { nowish } from "../now";
 import { IconMade, STATUS_WORDS } from "./CustomCard";
 import { Known, NoteForm, SaveNote } from "./CustomerNote";
 import { MadeTrack, Talk, Wanted } from "./CustomTalk";
@@ -120,7 +121,7 @@ function useCustoms(slug: string) {
     try {
       let next: ShopCustom;
       if (page?.demo) {
-        const change = moveCustom(one, what, "shop", Date.now());
+        const change = moveCustom(one, what, "shop", nowish());
         if (typeof change === "string") throw new ApiFail(change);
         next = { ...one, ...change, fresh: false };
         played.set(one.code, { one: next, notes: played.get(one.code)?.notes ?? samplesOf({ plan: page.plan, slug, now: page.now }).find((each) => each.one.code === one.code)?.notes ?? [] });
@@ -413,7 +414,7 @@ export function CustomOne({ slug, code, query }: { slug: string; code: string; q
       let { custom } = page;
       for (const what of moves) {
         if (demo) {
-          const change = moveCustom(custom, what, "shop", Date.now());
+          const change = moveCustom(custom, what, "shop", nowish());
           if (typeof change === "string") throw new ApiFail(change);
           custom = { ...custom, ...change, fresh: false };
           play(custom, page.notes);
@@ -457,7 +458,7 @@ export function CustomOne({ slug, code, query }: { slug: string; code: string; q
           onMove={move}
           say={setToast}
           onNote={async (note) => {
-            if (demo) play(page!.custom, [...page!.notes, { id: `me${page!.notes.length}`, byShop: true, words: note.words, photos: [], at: Date.now() }]);
+            if (demo) play(page!.custom, [...page!.notes, { id: `me${page!.notes.length}`, byShop: true, words: note.words, photos: [], at: nowish() }]);
             else real.setPage(await writeShopCustom(code, note));
           }}
           onAbout={(about) => {

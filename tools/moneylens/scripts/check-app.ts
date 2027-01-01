@@ -725,6 +725,9 @@ try {
   assert.notEqual((await standing(page)).vault, firstVault);
   await until(page, "history.state === null", "erasing left no history step");
 
+  // (the cities' lists of shops: for a line that nothing files, or an import, and never for an empty book: src/app/local.ts)
+  const listsAsked = (): number => asked.filter((line) => line.includes("/assets/places-")).length;
+  assert.equal(listsAsked(), 0, "an empty book asked for the cities' lists of shops");
   // ---- importing a statement: which account first; then the file, read on this device; what it leaves open is asked;
   // the preview saves nothing; saved, it is sealed in the vault and sent (the statements are invented)
   // Check every app module, including Import and chunks shared with the demo. Only the reader worker
@@ -817,6 +820,7 @@ try {
   await screen(page, "import-preview");
   // nothing was saved by the preview
   assert.equal(times("sync/push"), pushedBefore);
+  assert.equal(listsAsked(), 1, "the import, opened three times, asks for the cities' lists of shops once");
   await page.getByRole("button", { name: "存进保险库（3 笔）" }).click();
   await title(page, "存好了").waitFor();
   await page.getByText("新加了 3 笔。", { exact: true }).waitFor();
@@ -3169,7 +3173,7 @@ try {
     const screens = [
       ["import", "Import a statement"], ["budgets", "Budgets"], ["more", "More"], ["worth", "What you have"],
       ["devices", "Devices and activity"], ["erase", "Erase the vault"], ["sort", "Quick sort"],
-      ["goals", "Goals"], ["rules", "Rules and names"], ["review", "Month in review"],
+      ["goals", "Goals"], ["trips", "Trips"], ["rules", "Rules and names"], ["review", "Month in review"],
       ["overview", "Overview"], ["report", "Year report"], ["privacy", "Privacy and data"],
       ["feedback", "Send feedback"], ["survey", "Help us improve"], ["owner", "Owner"],
       ["doc-terms", "Terms and notices"], ["doc-privacy", "Terms and notices"], ["doc-disclaimers", "Terms and notices"],
@@ -3799,6 +3803,47 @@ try {
     await demo.goBack();
     await homeTitle(demo).waitFor();
     assert.equal(demo.url(), ORIGIN + "/demo");
+    // ACC-13: the demo's trips, found in what its slips say: on the map and in flower, what was paid for beforehand added
+    // and taken back, a day opened, the other trip chosen; out to its lines and back to the same trip.
+    await place(demo, "旅行");
+    const trip = demo.locator(".trip-front"), tripSum = trip.locator(".wallet-amount .sr-only");
+    await trip.getByRole("heading", { name: "托菲诺 Tofino", exact: true }).waitFor();
+    await trip.getByText("2026 年出门 2 次，一共 5 天", { exact: true }).waitFor();
+    await trip.getByText("7 月 18 日 – 20 日 · 3 天", { exact: true }).waitFor();
+    await trip.getByRole("img", { name: "去过的地方：托菲诺 Tofino、惠斯勒 Whistler", exact: true }).waitFor();
+    assert.deepEqual([await trip.locator(".trip-bloom path").count(), await trip.locator(".trip-home").count(), await tripSum.innerText()], [5, 1, "$683.25"]);
+    await demo.getByRole("button", { name: "算上 灯舟旅行 Driftlantern Travel", exact: true }).click();
+    await tripSum.getByText("$1,295.25", { exact: true }).waitFor();
+    await demo.locator(".trip-day").filter({ hasText: "出发前付的" }).getByText("$612.00", { exact: true }).waitFor();
+    await demo.getByRole("button", { name: "撤销", exact: true }).click();
+    await tripSum.getByText("$683.25", { exact: true }).waitFor();
+    await demo.locator(".trip-day-row").first().click();
+    await demo.locator(".trip-day").first().getByRole("button", { name: "浪阁旅馆 Waveloft Inn 不是这次的", exact: true }).waitFor();
+    assert.equal(await demo.locator(".trip-day").first().locator(".trip-line").count(), 3);
+    await screen(demo, "demo-trips");
+    // (and it can be taken along: the way there on the map, and its flower)
+    await trip.getByRole("button", { name: "存成图", exact: true }).click();
+    const along = demo.locator("dialog.ask-sheet"), picture = demo.waitForEvent("download");
+    await along.getByRole("heading", { name: "带走这次旅行", exact: true }).waitFor();
+    await along.getByRole("img", { name: "一张图：去托菲诺 Tofino 的路和这次的花，花语是「去看世界」", exact: true }).waitFor();
+    await until(demo, `document.querySelector(".keep-picture").width === 1080`, "the trip's picture is drawn");
+    await along.getByRole("button", { name: "存成图片", exact: true }).click();
+    assert.equal((await picture).suggestedFilename(), "moneylens-2026-07-18.png");
+    await screen(demo, "demo-trip-picture");
+    await demo.goBack();
+    await along.waitFor({ state: "detached" });
+    await trip.locator(".months-row").getByText("惠斯勒", { exact: true }).click();
+    await trip.getByRole("heading", { name: "惠斯勒 Whistler", exact: true }).waitFor();
+    await demo.getByRole("button", { name: "这次的每一笔", exact: true }).click();
+    await title(demo, "流水").waitFor();
+    await demo.locator(".ledger-only").getByText(/^惠斯勒 Whistler · /).waitFor();
+    assert.equal(await demo.locator(".line-head").count(), 3);
+    await demo.goBack();
+    await trip.getByRole("heading", { name: "惠斯勒 Whistler", exact: true }).waitFor();
+    await banner();
+    await demo.goBack();
+    await homeTitle(demo).waitFor();
+    assert.equal(demo.url(), ORIGIN + "/demo");
     // An account opens the real ledger, and the phone's Back returns at the same address.
     await homeAccounts.first().click();
     await title(demo, "流水").waitFor();
@@ -4352,6 +4397,32 @@ try {
     await demo.goBack();
     await answer.filter({ hasText: "12 月 24 日" }).waitFor();
     await privateStep();
+    // In more of the words people use: a festival's days, the day with the most, how often, what part of it.
+    for (const [q, told] of [["感恩节花了多少", "10 月 10 日到 10 月 12 日花了"], ["上个月哪天花得最多", "上个月花得最多的一天"], ["多久去一次绒勺小馆", "天一次"], ["房租占支出多少", "房租占支出的"], ["哪个月存得最多", "留下最多的月份"], ["再存多久能到一万", "按现在每个月留下"], ["这个月有几天没花钱", "11 月没花钱的日子"]] as const) {
+      await question.fill(q);
+      await question.press("Enter");
+      await answer.filter({ hasText: told }).waitFor();
+    }
+    await screen(demo, "demo-ask-quiet-zh", true);
+    // A word it does not know is named, and the question without it is the first thing offered.
+    await question.fill("这学期外食花了多少？");
+    await question.press("Enter");
+    await askSheet.locator(".ask-lost").filter({ hasText: "没看懂「这学期」" }).waitFor();
+    await screen(demo, "demo-ask-lost-zh", true);
+    await askSheet.locator(".ask-questions button").first().filter({ hasText: "去掉「这学期」" }).click();
+    await answer.filter({ hasText: "外食一共花了" }).waitFor();
+    assert.equal(await question.inputValue(), "外食花了多少");
+    // And where to look first, to spend less: each leads to its lines, and Back to the answer.
+    await question.fill("哪里可以省？");
+    await question.press("Enter");
+    await answer.filter({ hasText: "想少花一点，可以先看这几样" }).waitFor();
+    assert.ok((await answer.locator("button.ask-row").count()) >= 2);
+    await screen(demo, "demo-ask-save-zh", true);
+    await answer.locator("button.ask-row").first().click();
+    await title(demo, "流水").waitFor();
+    await privateStep();
+    await demo.goBack();
+    await answer.filter({ hasText: "想少花一点，可以先看这几样" }).waitFor();
     // (asked once more, to be among the few that are kept as recent)
     await question.fill(questionZh);
     await question.press("Enter");
@@ -4679,7 +4750,7 @@ try {
       await asked.locator(".ahead-row").filter({ hasText: "Quillmoss Supper Club" }).filter({ hasText: "你在等的，还差 $150.00" }).click();
       await (await find("Duskloom", "Duskloom Outfitters")).filter({ hasText: /12\s月\s28\s日退回来了 \$61\.20/ }).waitFor();
       const rest = await find("Quillmoss", "Quillmoss Supper Club");
-      await rest.getByText("还了 $50.00，还在等 $100.00", { exact: true }).waitFor();
+      await rest.getByText("还在等 $100.00，已还 $50.00", { exact: true }).waitFor();
       await rest.locator(".line-head").click();
       await rest.getByRole("button", { name: "有人会还我（AA、退款、报销）", exact: true }).click();
       await rest.getByRole("button", { name: "不等了", exact: true }).click();
@@ -4998,6 +5069,30 @@ try {
       window.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
     }, [...await on.screenshot()]);
     await on.getByText("没在图上认出账单。日期、名称、金额这几栏都要在图里，放平、拍正、拍清楚再试。支付宝、微信的，截「账单」那一页。", { exact: true }).waitFor({ timeout: 90_000 });
+    // (and a shop's receipt is told that it is one, and where it goes)
+    const receipt = { name: "IMG_2216.jpg", mimeType: "image/jpeg", buffer: readFileSync("tests/pictures/slip.jpg") };
+    await bills([receipt]);
+    await on.getByText("这像是一张小票，不是账单。付现金的，在首页「记一笔」里拍它就记好了；刷卡付的，账单里会有。", { exact: true }).waitFor({ timeout: 90_000 });
+    // There it fills in what would have been typed: what it came to (not the cash that was handed over), whose it is, the
+    // day, and that it was cash; beside the part of the picture that says so.
+    await place(on, "首页");
+    await on.getByRole("button", { name: "记一笔", exact: true }).click();
+    await sheet.locator("#entry-receipt").setInputFiles(receipt);
+    await sheet.getByRole("heading", { name: "正在认这张图", exact: true }).waitFor();
+    await sheet.getByText("照着小票填好了，看看对不对。", { exact: true }).waitFor({ timeout: 90_000 });
+    assert.deepEqual(await Promise.all(["amount", "description", "day", "currency"].map((id) => sheet.locator(`#entry-${id}`).inputValue())), ["44.97", "Emberleaf Market", "2026-11-26", "CAD"]);
+    await sheet.getByRole("img", { name: "图上的这一笔", exact: true }).waitFor();
+    await sheet.getByText("按名字先放在「买菜」，不对就点别的。", { exact: true }).waitFor();
+    await screen(on, "receipt-zh");
+    await sheet.getByRole("button", { name: "存这一笔", exact: true }).click();
+    await on.getByText("记好了：Emberleaf Market $44.97", { exact: true }).waitFor();
+    // (the same one again is here already)
+    await on.locator(".snack").getByRole("button", { name: "再记一笔", exact: true }).click();
+    await sheet.locator("#entry-receipt").setInputFiles(receipt);
+    await sheet.getByText("账里已经有这一笔了：11 月 26 日，Emberleaf Market，$44.97。不用再记。", { exact: true }).waitFor({ timeout: 90_000 });
+    await sheet.getByRole("button", { name: "收起", exact: true }).click();
+    await sheet.waitFor({ state: "detached" });
+    await on.getByRole("button", { name: "导入账单", exact: true }).click();
     // A bank's statement off a photograph of the paper (invented; tests/pictures/page.jpg): it leans, the light is uneven
     // and a stain covers one amount. Read on the device, and checked against its balances, which also say what that
     // amount is; the person sees the line beside the picture, and can put it right there.

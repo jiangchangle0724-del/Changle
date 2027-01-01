@@ -45,10 +45,14 @@ export const FILMS: readonly FilmId[] = [
   { id: "cool-qipao-1", dance: "cool", wears: "qipao", looks: ["party"], bpm: 147.5, part: 1 },
   { id: "fierce-qipao-1", dance: "fierce", wears: "qipao", looks: ["party"], bpm: 153.5, part: 1, beats: 20 },
   { id: "fierce-qipao-2", dance: "fierce", wears: "qipao", looks: ["party"], bpm: 153.5, part: 2, beats: 20 },
+  { id: "calm-silk-1", dance: "calm", wears: "silk-red", looks: ["sweet"], bpm: 67, part: 1, beats: 8 },
+  { id: "calm-silk-2", dance: "calm", wears: "silk-red", looks: ["sweet"], bpm: 67, part: 2, beats: 8 },
   { id: "calm-cloud-1", dance: "calm", wears: "cloud", looks: ["sweet"], bpm: 67, part: 1, beats: 8 },
   { id: "calm-cloud-2", dance: "calm", wears: "cloud", looks: ["sweet"], bpm: 67, part: 2, beats: 8 },
   { id: "tender-cloud-1", dance: "tender", wears: "cloud", looks: ["sweet"], bpm: 68.6, part: 1, beats: 8 },
   { id: "tender-cloud-2", dance: "tender", wears: "cloud", looks: ["sweet"], bpm: 68.6, part: 2, beats: 8 },
+  { id: "tender-silk-1", dance: "tender", wears: "silk-red", looks: ["sweet"], bpm: 68.6, part: 1, beats: 8 },
+  { id: "tender-silk-2", dance: "tender", wears: "silk-red", looks: ["sweet"], bpm: 68.6, part: 2, beats: 8 },
   { id: "sway-cloud-1", dance: "sway", wears: "cloud", looks: ["sweet"], bpm: 100, part: 1, beats: 16 },
   { id: "sway-cloud-2", dance: "sway", wears: "cloud", looks: ["sweet"], bpm: 100, part: 2, beats: 16 },
   // (an idol group's stage show, its middle dancer: only finished pictures of it may be here, LICENSES.md)
@@ -56,19 +60,20 @@ export const FILMS: readonly FilmId[] = [
   { id: "idol-2", dance: "idol", wears: "club", looks: ["club"], bpm: 140, part: 2 },
   { id: "idol-3", dance: "idol", wears: "club", looks: ["club"], bpm: 140, part: 3 },
   { id: "idol-4", dance: "idol", wears: "club", looks: ["club"], bpm: 140, part: 4 },
+  // (another stretch of the same show)
+  { id: "idolb-1", dance: "idolb", wears: "club", looks: ["club"], bpm: 140, part: 1 },
+  { id: "idolb-2", dance: "idolb", wears: "club", looks: ["club"], bpm: 140, part: 2 },
   { id: "cool-1", dance: "cool", wears: "club", looks: ["club"], bpm: 147.5, part: 1 },
   { id: "fierce-1", dance: "fierce", wears: "club", looks: ["club"], bpm: 153.5, part: 1, beats: 20 },
   { id: "fierce-2", dance: "fierce", wears: "club", looks: ["club"], bpm: 153.5, part: 2, beats: 20 },
-  { id: "club-wave", dance: "bodywave", wears: "club", looks: ["club"], loop: 8 },
 ];
 /**
  * Films still in the folder that no song has any more: two seconds of a dance round and round, two guessed from a video with their accents smoothed
- * away, and one whose silk gown her leg had come through (Dec 31: a slow song in silk waits for the real dances in it, calm and tender; till then
- * it's the white one). (`party-rumba` is still what the small stand-in picture is made of: DancerLoop.tsx.)
+ * away, two bars of a body wave, and one whose silk gown her leg had come through (Dec 31). (`party-rumba` is still what the small stand-in picture is made of: DancerLoop.tsx.)
  */
-export const RETIRED: readonly string[] = ["party-rumba", "party-salsa", "club-itsme", "club-itsme5", "silk-shenyun"];
+export const RETIRED: readonly string[] = ["party-rumba", "party-salsa", "club-itsme", "club-itsme5", "club-wave", "silk-shenyun"];
 /** Which making of the films this is, in their addresses (tests/dancer-film.test.ts says what to write when they've changed). */
-export const FILMS_MADE = "edcaaf3d";
+export const FILMS_MADE = "b0aa4122";
 export const filmFile = (id: string) => `${DANCER_DIR}/film/${id}.film?v=${FILMS_MADE}`;
 /** What she wears in the films for a cut of the figure drawn on the page (the song's: dances.ts outfitFor) no film of a dance is in. */
 const WEARS: Record<string, string> = { gown: "silk-red", qipao: "silk-red" };
@@ -78,6 +83,28 @@ const danceOf = (dance: string): { bpm: number; slow?: number } => {
   return own ? { bpm: ownBpm(dance) ?? own.bpm! } : (DANCES.find((d) => d.id === dance) ?? { bpm: 120 });
 };
 export const filmBpm = (f: Pick<FilmId, "dance">) => danceOf(f.dance).bpm;
+
+/**
+ * Where she stands for a dance beside the video, metres to the right of her place (Jan 1). In these her arms go so far out that her fingers were off the
+ * screen's left edge, in the slow ones up to two seconds in five; from here they're on it, and a little more of her other hand is behind the video, which
+ * stands in front of her. One place for the whole dance: she'd slide on her feet otherwise. (scripts/dj-dancer/film/stand.py works them out.)
+ */
+const STAND: Readonly<Record<string, number>> = {
+  "ballet3 silk-red": 0.09,
+  "ballet3 cloud": 0.09,
+  "shenyun5 cloud": 0.17,
+  "calm cloud": 0.08,
+  "tender cloud": 0.13,
+  "tender silk-red": 0.13,
+  "sway cloud": 0.18,
+  "silly party": 0.03,
+  "silly qipao": 0.03,
+  "idol club": 0.1,
+  "idolb club": 0.1,
+};
+export const standOf = (f: Pick<FilmId, "dance" | "wears">): number => STAND[`${f.dance} ${f.wears}`] ?? 0;
+/** The dances and outfits that have such a place (the test looks that each is one of hers). */
+export const STANDS: readonly string[] = Object.keys(STAND);
 
 /** How a film's dance goes to a song (on its beats, or half-time), and how far from natural that is (0: as it was danced; a hurried one looks wrong long before a slow one does). */
 export function filmRate(f: Pick<FilmId, "dance">, bpm: number): { rate: 1 | 0.5; off: number } {

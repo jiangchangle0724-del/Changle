@@ -14,6 +14,7 @@ export const RulesNames = screen(() => import("./RulesNames"), "RulesNames", (m)
 export const Report = screen(() => import("./Report"), "Report", (m) => m.Report, "reportTitle");
 export const Overview = screen(() => import("./Overview"), "Overview", (m) => m.Overview, "overviewTitle");
 export const Review = screen(() => import("./Review"), "Review", (m) => m.Review, "reviewTitle");
+export const Trips = screen(() => import("./Trips"), "Trips", (m) => m.Trips, "tripsTitle");
 export const Privacy = screen(() => import("./Privacy"), "Privacy", (m) => m.Privacy, "privacyTitle");
 export const Worth = screen(() => import("./WorthDetails"), "WorthDetails", (m) => m.Worth, null);
 // (C77) the month's calendar opens inside the home, as the net worth details do
@@ -22,4 +23,4 @@ export const Coming = screen(() => import("./Coming"), "Coming", (m) => m.Coming
 /** Fetched once the home stands, so that they open at once. */
 export const TABS = [Ledger, Import, Budgets, More, Worth];
 /** Every one of them, those first. */
-export const ALL = [...TABS, Overview, Coming, Sort, Review, Goals, Report, RulesNames, Privacy];
+export const ALL = [...TABS, Overview, Coming, Sort, Review, Goals, Trips, Report, RulesNames, Privacy];

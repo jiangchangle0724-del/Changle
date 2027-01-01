@@ -8,12 +8,13 @@ import { BASE } from "../../base";
 import { calledAreas } from "../../engine/areas";
 import { vancouverDay } from "../../engine/time";
 import { SHOP_KINDS, type ShopKind } from "../../engine/types";
-import { otherNames, plainOf } from "../alike";
+import { both } from "../alike";
 import { photoUrl } from "../api";
 import { clockText, getLang, said, slotDayWords, t } from "../i18n";
 import { replaceAddress } from "../nav";
 import { seen, whenNear } from "../pictures";
 import { brandStyle, IconSearch, initial, KindIcon, kindWord } from "./common";
+import { SearchInput } from "./Search";
 
 export const DAY = 24 * 60 * 60 * 1000;
 /** Between a name and its tag: a space goes when the line breaks there, where a margin would push the tag in. */
@@ -29,25 +30,8 @@ export function shortWhen(at: number, now: number): string {
   return at - now < 6.5 * DAY ? `${top} ${clockText(at)}` : date;
 }
 
-/** What's typed finds a name as its merchant wrote it, and as it's read here. */
-export const both = (text: string): string[] => [text, said(text)];
 /** What's typed, as it's looked for. */
 export const typed = (text: string): string => text.normalize("NFKC").trim().toLowerCase();
-
-/** As in findGoods, show full matches first, then Chinese names that omit 子 or 儿, and the same thing by another name; however either is written (T127). */
-export function matchingQuery<T>(rows: T[], query: string, fields: (row: T) => string[]): T[] {
-  if (!query) return rows;
-  const wanted = plainOf(query);
-  const near = otherNames(wanted);
-  if (/^\p{Script=Han}+[子儿]$/u.test(wanted)) near.push(wanted.slice(0, -1));
-  const exact: T[] = [], others: T[] = [];
-  for (const row of rows) {
-    const words = fields(row).map(plainOf);
-    if (words.some(word => word.includes(wanted))) exact.push(row);
-    else if (near.some(one => words.some(word => word.includes(one)))) others.push(row);
-  }
-  return exact.concat(others);
-}
 
 /** What a shop is found by: its name, its line and its words, and what it makes to order. */
 export const shopSays = (shop: HomeShop): string[] => [shop.name, shop.tagline, shop.about, ...(shop.makes ? [...shop.makes, t("customChip")] : [])].flatMap(both);
@@ -74,22 +58,20 @@ export function Finder({ label, value, onType, onFocus, onComposing, onDone, chi
     <div class="finder">
       <label class="search">
         <IconSearch />
-        <input
-          type="search"
+        <SearchInput
           name="q"
           enterKeyHint="search"
           autocomplete="off"
           aria-label={label}
           placeholder={label}
           value={value}
-          onInput={(event) => onType(event.currentTarget.value)}
+          onType={onType}
           onFocus={() => onFocus?.(true)}
           onBlur={() => onFocus?.(false)}
-          onCompositionStart={() => onComposing?.(true)}
-          onCompositionEnd={() => onComposing?.(false)}
+          onComposing={onComposing}
           // (the keyboard's search key puts the keyboard away: what's found is already there)
           onKeyDown={(event) => {
-            if (event.key !== "Enter") return;
+            if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
             onDone?.();
             event.currentTarget.blur();
           }}
@@ -116,6 +98,18 @@ export function Kinds({ kinds, kind, onPick, at }: { kinds: ShopKind[]; kind: Sh
     </div>
   );
 }
+
+/** …and its place while they're on their way (T220): as many as a phone's width has room for. */
+export const KindsComing = () => (
+  <div class="tabs home-kinds" aria-hidden="true">
+    {[0, 1, 2, 3, 4].map((at) => (
+      <span key={at} class="tab cat">
+        <span class="ghost ghost-kind" />
+        {"\u00a0"}
+      </span>
+    ))}
+  </div>
+);
 
 /** A card's picture (T61, 09): the medium copy, asked for once the card comes near the screen (its box keeps its size and
  * color meanwhile, so nothing moves) and faded in as it comes (main.tsx); one this page has shown already, at once. */

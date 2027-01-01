@@ -10,6 +10,7 @@ import { accounts, bookOf, txns } from "../../../src/app/ledger";
 import { monthOf } from "../../../src/core/dates";
 import { reportCsv, reportName, reportOf, yearToOpen, type ReportCurrency, type Row } from "../../../src/app/report";
 import { taxCsv, taxName, taxTimeOf } from "../../../src/app/taxtime";
+import { tripsOf } from "../../../src/app/trips";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
@@ -28,6 +29,7 @@ import { parted } from "./sentence";
 import { heldName } from "./MerchantName";
 import { TAX_NAME } from "./tax-words";
 import { TaxPanel } from "./TaxTime";
+import { TripRows } from "./TripRows";
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i);
 const monthName = (i: number): string => spaced(new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2000, i, 1))));
@@ -311,6 +313,7 @@ export function Report({ vault, Year, at, remember, spent, back, review, locked,
   const kept = new Map(accounts(store).filter((a) => !a.closed).map((a) => [a.id, a.currency]));
   const monthsWithLines = new Set(txns(store).filter((txn) => kept.has(txn.account)).map((txn) => `${kept.get(txn.account)}:${monthOf(txn.posted)}`));
   const thisMonth = monthOf(todayHere()), taxes = view.year === null ? null : taxTimeOf(store, view.year, todayHere());
+  const away = tripsOf(store).filter((x) => view.year !== null && (x.from.startsWith(view.year) || x.to.startsWith(view.year)));
   const categories = bookOf(store).categories;
   const categoryText = (id: string | null): string => {
     const c = categories.find((c) => c.id === id);
@@ -367,6 +370,7 @@ export function Report({ vault, Year, at, remember, spent, back, review, locked,
           <YearLines heading="overviewSpending" lines={spending} total={c.spending.total} {...lines} />
           <YearLines heading="overviewIncome" lines={earned} total={c.income.total} {...lines} />
           <Moved out={c.movedOut} into={c.movedIn} currency={c.currency} />
+          <TripRows trips={away.filter((x) => x.sums[0]!.currency === c.currency)} heading="reportTrips" near={`${view.year}-01-01`} leave={pin} />
           <section class="panel report-whole">
           <button type="button" class="report-fold" aria-expanded={table} aria-controls={id + "-table"} onClick={() => setTable(!table)}><span>{t("reportTable")}</span><Chevron /></button>
           {/* (the widest table scrolls inside its panel, and the keyboard can scroll it too) */}

@@ -575,7 +575,7 @@ function findNearTwice(store: Store, account?: string): NearTwice[] {
   }
   const time = (t: Txn): number => { const at = Date.parse(history.get(t.importId!)?.at ?? ""); return Number.isFinite(at) ? at : Infinity; };
   const paidFor = new Set(storedTxns(store).map((t) => t.back));
-  const touched = (t: Txn): number => (t.category !== undefined || t.note !== undefined || t.splits !== undefined || t.pair !== undefined || t.tax !== undefined || t.back !== undefined || t.owed !== undefined || paidFor.has(t.id) ? 1 : 0);
+  const touched = (t: Txn): number => (t.category !== undefined || t.note !== undefined || t.splits !== undefined || t.pair !== undefined || t.tax !== undefined || t.trip !== undefined || t.back !== undefined || t.owed !== undefined || paidFor.has(t.id) ? 1 : 0);
   // (two payments of an app's bill that say different minutes are two; ones that say the same are one, however each was read)
   const apart = (a: Txn, b: Txn): boolean => twoMinutes(a, b) || (a.notWith ?? []).includes(b.id) || (b.notWith ?? []).includes(a.id);
   const same = (a: Txn, b: Txn): boolean => (!!a.ref?.startsWith("@") && a.ref === b.ref) || sameCharge(a, b, book);

@@ -166,7 +166,7 @@ export function overviewData(store: Store, o: { from: Day; to: Day; asOf: Day; b
   const gone = cancelledOf(store).filter((c) => c.on <= o.asOf);
   const charge = (txn: Txn, currency: string, classified: Classified): boolean => {
     if (txn.posted > o.asOf || txn.amount >= 0 || txn.pair !== undefined || kindOf(classified.category ?? "") === "transfer") return false;
-    const c = { id: txn.id, posted: txn.posted, amount: txn.amount, currency, merchant: merchantOf(txn, classified), account: txn.account };
+    const c = { id: txn.id, posted: txn.posted, amount: txn.amount, currency, merchant: merchantOf(txn, classified), account: txn.account, ...(txn.splits?.length ? {} : { category: classified.category }) };
     charges.push(gone.some((g) => c.posted <= g.on && isOf(g, c)) ? { ...c, over: true } : c);
     return true;
   };

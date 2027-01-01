@@ -62,7 +62,7 @@ export const GANGNAM: Readonly<Record<string, Figure>> = {
     feet: "right left right left right _ left right",
     hands: "hip _ _ _ _ _ _ _",
     held: [],
-    tip: ["唱「Eh~ Sexy Lady」的时候就跳这个", "This is the one for \"Eh~ Sexy Lady\""],
+    tip: ["副歌里拖长音喊的那一句，就跳这个", "This is the one for the long-drawn shout in the chorus"],
     slip: ["顶不出去？先把膝盖弯一点，胯就松开了", "Hips won't go? Bend your knees a little and they loosen up"],
     once: true,
   },

@@ -6,7 +6,7 @@
 import "../i18n-chain";
 import "../i18n-owe";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { inAlready, readChain, rowKeys, sameName, type Asked, type ChainRow, type InAlready } from "../../engine/chain-read";
+import { inAlready, readChain, readRoster, rowKeys, sameName, type Asked, type ChainRow, type InAlready } from "../../engine/chain-read";
 import type { DeskOrder } from "../../engine/desk";
 import { phoneText } from "../../engine/phone";
 import { vancouverDay } from "../../engine/time";
@@ -140,6 +140,8 @@ export function ChainSheet({ slug, books, first, now, example, onClose, onWrote 
   }, [looking, book.offer.id, text]);
 
   const rows = useMemo(() => standings(entries, book, now, all), [entries, book, now, all]);
+  /** the lines that say how many of something, and are in nobody's row */
+  const left = useMemo(() => (looking ? readRoster(text, book.items, []).left : []), [looking, text, book]);
   const change = (at: number, more: Partial<Entry>) => {
     setSays(null);
     setEntries((had) => had.map((entry) => (entry.at === at ? { ...entry, ...more } : entry)));
@@ -358,6 +360,19 @@ export function ChainSheet({ slug, books, first, now, example, onClose, onWrote 
                 ))}
               </div>
             </fieldset>
+          )}
+          {left.length > 0 && (
+            <details class="paste-left">
+              <summary>{t("crRestLines", { n: left.length })}</summary>
+              <p class="hint">{t("crRestWhy")}</p>
+              <ul>
+                {left.map((line, n) => (
+                  <li key={n} translate={false}>
+                    {line}
+                  </li>
+                ))}
+              </ul>
+            </details>
           )}
           {part(t("crAsk"), asking)}
           {part(t("crReady"), ready)}

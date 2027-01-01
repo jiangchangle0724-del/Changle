@@ -81,6 +81,8 @@ const MoneyNote = screen(() => import("./Money"), "Money", (m) => m.MoneyNote, n
 const PullSync = screen(() => import("./PullSync"), "PullSync", (m) => m.PullSync, null, () => null);
 const Ask = screen(() => import("./Ask"), "Ask", (m) => m.Ask, "askTitle");
 const Enter = screen(() => import("./Enter"), "Enter", (m) => m.Enter, "ledgerEnter");
+/** A receipt's picture, in that sheet. (Named here, where what it needs is loaded already: there, it would part the first download in two.) */
+export const Receipt = screen(() => import("./Receipt"), "Receipt", (m) => m.Receipt, null, () => <p class="hint" role="status">{t("working")}</p>);
 export const Year = screen(() => import("./Year"), "Year", (m) => m.Year, "reportTitle");
 
 /**

@@ -57,10 +57,10 @@ const plainLine = (raw: string): string =>
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u001f\u007f⟦⟧]+/g, " ")
     .replace(/[\u2460-\u2473\u24f5-\u24fe\u2776-\u2793]/g, ringed)
-    .replace(/(?:\d\ufe0f?\u20e3)+/g, (keys) => `⟦${keys.replace(/\D/g, "")}⟧`)
+    .replace(/(?<!\d)\d{0,2}(?:\d\ufe0f?\u20e3)+/g, (keys) => `⟦${keys.replace(/\D/g, "")}⟧`)
     .replace(/\u{1f51f}/gu, "⟦10⟧")
     .normalize("NFKC")
-    .replace(/[\u200b-\u200f\u2060\ufe0e\ufe0f\ufeff]/g, "")
+    .replace(/[\u00ad\u034f\u061c\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufe0e\ufe0f\ufeff]/g, "")
     .replace(/[\p{Extended_Pictographic}\u{1f1e6}-\u{1f1ff}\u{1f3fb}-\u{1f3ff}](?![©®])/gu, (ch) => (/[©®]/.test(ch) ? ch : " "))
     .replace(/\s+/g, " ")
     // ("dozen tamales" is one dozen)
@@ -70,15 +70,17 @@ const plainLine = (raw: string): string =>
 const compared = (text: string): string => simplified(Array.from(text, (ch) => (ch.toLowerCase().length === ch.length ? ch.toLowerCase() : ch)).join(""));
 
 const HAN = /[\u3400-\u9fff]/;
-const NUM = String.raw`(?:\d{1,3}(?:\.\d{1,2})?(?!\d)|半|[一二两三四五六七八九]?十[一二三四五六七八九]?|[一二两三四五六七八九](?![起会下样定直共些向律般路]))`;
+// (五常大米, 五花肉, 三鲜, 三杯鸡, 八宝, 四喜: how a dish begins, and no number)
+const NUM = String.raw`(?:\d{1,3}(?:\.\d{1,2})?(?!\d)|半|[一二两三四五六七八九]?十[一二三四五六七八九]?|[一二两三四五六七八九](?![起会下样定直共些向律般路常花香谷仁粮鲜文丝黄宝角品喜川神彩味]|杯鸡|口酥|面黄))`;
 /** What one of something is counted by. ("分" is 份 typed in a hurry.) */
 const UNIT = String.raw`(?:公斤|千克|盎司|市斤|斤|磅|克|盒|箱|袋|包|份|分(?![开成装批])|例|个|只|条|块|件|瓶|罐|杯|碗|束|套|组|张|双|对|串|根|颗|粒|枚|朵|片|桶|锅|盘|打|支|板|篮|筐|提|扎|捆|卷|笼|屉|尾|头|副|单|kgs?|kilos?|lbs?|pounds?|oz|ounces?|g|pcs?|pieces?|box(?:es)?|bags?|packs?|orders?|portions?|bottles?|jars?|cups?|trays?|sets?|dozens?|loaf|loaves|ea|each)(?![a-z])`;
-/** A number that's a time, a day, a floor or a price isn't how many. */
-const NOT_MANY = String.raw`(?!\s*(?:点|號|号|月|日|时|楼|层|年|天|周|岁|人|位|折|次|元|刀|加币|块钱|%|:\d|\/\d|(?:st|nd|rd|th|am|pm|min)\b))`;
+/** A number that's a time, a day, a floor or a price isn't how many. ("大米3 周五来拿" is three of it, and no three weeks.) */
+const NOT_MANY = String.raw`(?!\s*(?:点|號|号|月(?![底初末])|日|时|楼|层|年|天|周(?![一二三四五六日天末])|岁|人|位|折|次|元|刀|加币|块钱|%|:\d|\/\d|(?:st|nd|rd|th|am|pm|min)\b))`;
 /** How many, of what, and a half more ("一磅半"): three groups in each of these. */
 const MANY = String.raw`(${NUM})${NOT_MANY}\s*(${UNIT})?(半)?(?!个?人)`;
 const AFTER = new RegExp(String.raw`^(?:的|\s|[:=\-–—(\[*×+·.]|x(?=\s*[\d一二两三四五六七八九十半])|要|来|订|定|买|共|数量){0,4}?${MANY}\s*[)\]]?`);
 const BEFORE = new RegExp(String.raw`(?:^|[^\d.:\/$⟦]|(?<!\d):)(${NUM})\s*(${UNIT})?(半)?(?!个?人)\s*(?:的|[x×*]|\s)*$`);
+const HAN_MANY = new RegExp(String.raw`^([一二两三四五六七八九十]{1,3})\s*${UNIT}`);
 const MANY_LAST = new RegExp(String.raw`${NUM}\s*(?:${UNIT})?半?\s*(?:的|[x×*]|\s)*$`);
 const MANY_FIRST = new RegExp(String.raw`^${NUM}(?:\s*${UNIT})?半?`);
 const ALONE = new RegExp(String.raw`^(?:那|就|先|请|帮|我|也|想|再|还|要|来|订|定|买|加|共|给|\s|[x×*+:(])*${MANY}\s*[)了哈]?$`);
@@ -101,7 +103,7 @@ const NOT_ANY_MORE = /^\s*(?:不要(?:了|$|[\s,，、])|不用了|先不|取消
 const ASKING = /[?]|多少钱|怎么卖|(?:有|还有|是)[^\s]{0,6}吗|吗$/;
 
 /** A number here; or one in China, eleven digits run together (138…), unless it's one of ours with its 1 before it. */
-const PHONE = /(?<!\d)(?:\+?86[- ]?)?(1(?!(?:604|778|236|672|250|403|587|825|780|416|647|437|905|514|438)\d{7}(?!\d))[3-9]\d{9})(?!\d)|(?<!\d)(?:\+?1[-. ]?)?\(?([2-9]\d{2})\)?[-. ]?(\d{3})[-. ]?(\d{4})(?!\d)/;
+const PHONE = /(?<!\d)(?:\+?86[- ]?)?(1(?!(?:604|778|236|672|250|403|587|825|780|416|647|437|905|514|438)\d{7}(?!\d))[3-9]\d{9})(?!\d)|(?<!\d)(?:\+1[-. ]?|1[-.]?)?\(?([2-9]\d{2})\)?[-. ]?(\d{3})[-. ]?(\d{4})(?!\d)/;
 const UNPAID = /(?:还没|没有?|未|待|先不|不)(?:付|转|给)(?:款|账|钱|了)?/;
 // (入数, 过数: as Hong Kong says it)
 const PAID = /已(?:经)?(?:付|转|交)(?:了|过|款|账|钱|好)*|已?(?:入|过)(?:咗|了)?数|(?:付|转|交)(?:款|账|钱)?(?:了|过|好了?)|(?<![a-z])paid(?![a-z])|(?<![a-z])e-?transfer(?:r?ed| sent)|(?:e-?)?transfer(?:已|了)/;
@@ -262,14 +264,18 @@ function groupsIn(text: string, open: (at: number) => boolean, goods: readonly K
       at++;
       continue;
     }
-    // ("A2", "b款1", "⟦1⟧×2", "3号一份": as the list above them has it)
-    const label = /^(?:⟦(\d{1,2})⟧|([a-z])(?![a-z])(?:款|号|组|套餐?|餐)?|(?:第)?(\d{1,2})(?:号|款|种)(?![来拿取到下上早晚中]))/.exec(text.slice(at));
+    // ("A2", "Ax2", "b款1", "⟦1⟧×2", "3号一份": as the list above them has it)
+    const label = /^(?:⟦(\d{1,2})⟧|([a-z])(?!(?!x\s*\d)[a-z])(?:款|号|组|套餐?|餐)?|(?:第)?(\d{1,2})(?:号|款|种)(?![来拿取到下上早晚中]))/.exec(text.slice(at));
     const marked = label && !/[a-z\d]/.test(text[at - 1] ?? "") ? labels.get(label[1] ?? label[2] ?? label[3]) : undefined;
     const last = groups[groups.length - 1];
     const [option, name] = marked ? [null, null] : [optionAt(text, at, last, goods), chunkAt(text, at, goods)];
     // (原味贝果 after 奶茶, which comes 原味: the longer of the two)
     const chunk = marked ? { to: at + label![0].length, among: new Set([marked]) } : option && !(name && name.to > option.to) ? option : name;
-    if (!chunk) {
+    // ("大米五袋", where it's 五常大米, and "奶茶三杯", where there's 三杯鸡: how many of it, and no bit of a name)
+    const many = HAN_MANY.exec(text.slice(at));
+    // (nor is the 杯 of 芋泥奶茶4杯 one of 三杯鸡's)
+    const counter = chunk?.to === at + 1 && COUNTS.test(text[at]) && /(?:\d|[一二两三四五六七八九十半])\s*$/.test(text.slice(0, at));
+    if (!chunk || counter || (many && chunk.to <= at + many[0].length)) {
       at++;
       continue;
     }
@@ -647,12 +653,18 @@ function nameOff(text: string, list: List): Whose[] {
   const next = end > 1 && !list.sole ? groupsIn(past(end), () => true, list.goods, list.labels)[0] : undefined;
   const its = next ? past(end).slice(next.from, next.to) : "";
   const half = next && !next.kind && /^[a-z]/.test(its) && !past(end).slice(0, next.from).trim() && ![...next.among].some(({ bases }) => bases.some((base) => stem(base.split(" ")[0]) === stem(its.split(" ")[0])));
-  if (next && (after ? OVER.test(rest.slice(after[0].length)) : half)) for (end = least; /^[a-z]\.?$/.test(said(end)); ) end++;
+  // ("Grace Liu cookies x2": whose surname that is, and no sort of cookies)
+  if (next && !SURNAME.test(said(end - 1)) && (after ? OVER.test(rest.slice(after[0].length)) : half)) for (end = least; /^[a-z]\.?$/.test(said(end)); ) end++;
+  // ("Amy Chen+3", "Grace Liu x2": with no space before how many)
+  const glued = /^[a-z.'-]+$/.test(first) && end < words.length && end < 4 ? /^([a-z][a-z.'-]*?)(?=(?:[+×*(]|x)\s*\d)/.exec(said(end)) : null;
+  if (glued && !saysSomething(glued[1], list) && (list.sole || SURNAME.test(glued[1]))) return { name: text.slice(words[0].index, words[end].index + glued[1].length), rest: words[end].index + glued[1].length };
   const last = words[end - 1];
   return { name: text.slice(words[0].index, last.index + last[0].length), rest: last.index + last[0].length };
   }
 }
 
+/** Surnames people write in letters, and nothing anybody eats. */
+const SURNAME = /^(?:lee|li|liu|wang|zhang|chen|chan|wong|huang|hwang|zhao|chiu|wu|zhou|chow|xu|hsu|hui|zhu|hu|guo|kwok|kuo|lin|lam|lim|gao|luo|lo|lau|law|zheng|cheng|cheung|chang|liang|leung|xie|tse|deng|feng|fung|cao|peng|zeng|tsang|xiao|siu|tian|dong|yuan|yuen|cai|choi|tsai|jiang|yip|yeung|yang|wei|ding|ren|shen|sham|yao|yiu|fang|fong|liao|zou|xiong|qiu|yau|yan|ng|ho|kwan|kwong|lai|mak|chu|poon|ko|tong|mok|pang|szeto|ong|goh|teo|koh|kim|jung|jeong|kang|cho|yoon|jang|shin|nguyen|tran|pham|singh|gill|sidhu|dhaliwal|grewal|kaur|sharma|patel|smith|jones|johnson|wilson|taylor|anderson|martin|thompson|campbell|scott|miller|clark|walker|adams|nelson|roberts)$/;
 const COUNTS = new RegExp(String.raw`^${UNIT}$`);
 const NAME_AND_MANY = new RegExp(String.raw`^(.*?[^\d+x×*(])(?:[+x×*(]\s*\d{1,2}(?:${UNIT})?\)?|(?:\d{1,2}|[一二两三四五六七八九十半])\s*${UNIT})$`);
 /** "大宝贝三份豆腐": something she wants, right after her name, that isn't on the list. */
@@ -997,7 +1009,11 @@ const wordsOf = (name: string): string[] =>
 
 // ---------- the whole of it ----------
 
-const ROW = /^(?:⟦(\d{1,3})⟧|(\d{1,3})\s*(?:[.、)\]:](?!\d)|\s(?=\S)))\s*/;
+/** No number goes on here ("1.5袋"), but a name may begin with a floor ("3.2楼张太"). */
+const NAME_NEXT = String.raw`(?!\d(?!\d{0,3}(?:楼|栋|座|室|房|单元|号楼)))`;
+const ROW = new RegExp(String.raw`^(?:⟦(\d{1,3})⟧|(?:[#№]|no\.?)?\s*[([【]?\s*(\d{1,3})\s*(?:[.、)\]】:。,]${NAME_NEXT}|-(?=\s*[\u3400-\u9fffa-z])|\s(?=\S)))\s*`, "i");
+/** …with more than a space behind the number: "2. 张姐", and not "2 大米". */
+const ROW_MARKED = /^(?:⟦\d{1,3}⟧|(?:[#№]|no\.?)\s*\d{1,3}|[([【]?\s*\d{1,3}\s*[.、)\]】:。,-])/i;
 const EXAMPLE = /^(?:例|示例|格式|比如|example|e\.g\.)/i;
 
 interface Block {
@@ -1007,15 +1023,41 @@ interface Block {
   body: string[];
 }
 
+/** They go on ("还要 鸡蛋1"), or it's the shop speaking, or the roster's own sum ("合计 大米5"): nobody's name. */
+const NOT_WHO = /^(?:[微中特重不免]辣|不[要加放]|少[糖冰油盐辣]|多[糖冰加放]|[去走][冰葱]|还[要加有]?|再[加来要]?|另外?|外加|加[上个]?|以及|和|跟|也要|顺便|补充|帮|给|合计|总计|总共|共计|一共|共|统计|汇总|小计|还剩|剩余|剩下|剩|库存|余|付款|转账|自提|取货|送货|配送|地址|地点|时间|截单|截止|价格|单价|运费|说明|备注|注意?|提示|温馨提示|通知|公告|团购|本周|今日|今天|明天|后天|周[一二三四五六日天末]|下周|格式|例|(?:plus|also|and|add|total|sum|left|stock|note|pick-?up|delivery|payment|address|time|price|an?|one|two|three|four|five|six|seven|eight|nine|ten|half|another|more|extra|some|both|each|all|with|no)(?![a-z]))/i;
+/** Goods in these words, and how many of them. */
+const wants = (text: string, list: List): boolean => groupsIn(text, () => true, list.goods, list.labels).some((group) => group.hit >= 2 && amountBy(text, group) !== null) || /(?:⟦\d+⟧|(?<![a-z\d])[a-h](?:款|号|餐)?)\s*[x×*]?\s*(?:\d|[一两三四五六])/.test(text);
+/** A line that begins with who and goes on with what, "张姐 鸡蛋1", "张姐鸡蛋1": somebody's own, with a number before it or not. */
+function isSomebodys(line: string, list: List): boolean {
+  const text = compared(line);
+  const first = /^[^\s,、:;]+/.exec(text)?.[0] ?? "";
+  if (!/\p{L}/u.test(first) || NOT_WHO.test(first) || ALONE.test(first) || FILLER.test(first) || PHONE.test(text.slice(0, 14)) || WHEN.exec(first)?.index === 0) return false;
+  WHEN.lastIndex = 0;
+  const said = groupsIn(first, () => true, list.goods, list.labels).filter((group) => group.hit >= 2);
+  // (with nothing between: her name is what's before the good, and a good that only begins with other words, 山东大馒头2, isn't somebody's)
+  if (said.length) return said[0].from > 1 && said[0].from < 5 && !/\d/.test(first.slice(0, said[0].from)) && wants(text, list) && AFTER.test(first.slice(said[0].to));
+  // ("2楼张太 大米1")
+  return (!/^\D?\d/.test(first) || /^\d{1,4}(?:楼|栋|座|室|房|单元|号楼)[\u3400-\u9fff]{1,5}$/.test(first)) && wants(text.slice(first.length), list);
+}
+
+/** A line of the list itself: "五常大米 10kg $38", with a number before it or not. */
+const isGoods = (line: string, list: List): boolean => list.goods.some((one) => likeness(compared(line), one) >= 0.5) && !isSomebodys(line, list);
+
 /** The numbered rows: the last list in the text that starts over (the goods may be numbered too), each with the lines under it. */
-function numbered(raws: readonly string[], lines: readonly string[]): { head: string[]; blocks: Block[] } {
+function numbered(raws: readonly string[], lines: readonly string[], list: List): { head: string[]; blocks: Block[] } {
   let head: string[] = [], blocks: Block[] = [], last = 0, open = false;
   const above: string[] = [];
   lines.forEach((line, at) => {
     const m = ROW.exec(line);
     const no = m ? Number(m[1] ?? m[2]) : 0;
-    const starts = !!m && (blocks.length ? no === 1 && last >= 1 : no >= 1);
-    const next = !!m && blocks.length > 0 && no > last && no - last <= 3;
+    // (two who both wrote a 2, somebody who wrote a 9 after it: people number themselves, and theirs is nobody else's order)
+    // (…her name here, and what she wants on the lines under it)
+    const under = lines[at + 1] && !ROW.test(lines[at + 1]) ? ` ${lines[at + 1]}` : "";
+    const theirs = !!m && blocks.length > 0 && ROW_MARKED.test(line) && [line, line.length < 16 ? line + under : line].some((one) => isSomebodys(one.slice(m[0].length), list));
+    const starts = !!m && (blocks.length ? no === 1 && last >= 1 && !(theirs && last === 1 && isSomebodys(blocks[0].body.join(" "), list)) : no >= 1);
+    const next = !!m && blocks.length > 0 && ((no > last && no - last <= 3) || theirs);
+    // ("张姐 鸡蛋1" under 李雷's, who has said what he wants; or after an empty line)
+    const alone = !m && blocks.length > 0 && !!line && (!open || wants(compared(blocks[blocks.length - 1].body.join(" ")), list) || isGoods(blocks[blocks.length - 1].body[0], list)) && !(MONEY_LINE.test(line.replace(ALL_TOLD, " ")) && !COMES_TO.test(line)) && isSomebodys(line, list);
     if (starts || next) {
       if (starts) {
         // (what was numbered before was the goods')
@@ -1024,9 +1066,10 @@ function numbered(raws: readonly string[], lines: readonly string[]): { head: st
         blocks = [];
       }
       blocks.push({ no, raw: [raws[at].trim()], body: [line.slice(m![0].length)] });
-      last = no;
+      last = Math.max(starts ? 0 : last, no);
       open = true;
-    } else if (!line) open = false;
+    } else if (alone) blocks.push({ no: null, raw: [raws[at].trim()], body: [line] });
+    else if (!line) open = false;
     else if (open) {
       blocks[blocks.length - 1].raw.push(raws[at].trim());
       blocks[blocks.length - 1].body.push(line);
@@ -1037,12 +1080,16 @@ function numbered(raws: readonly string[], lines: readonly string[]): { head: st
   });
   return { head, blocks };
 }
+/** "王小美 12/31 10:32", "王小美 2026-12-31 10:32:08", "王小美 10:32": who, and when they said it. */
+const WHO_WHEN = /^(\S.{0,23}?)\s+(?:(?:\d{4}[-/.年]\d{1,2}[-/.月]\d{1,2}日?|\d{1,2}(?:\/|月)\d{1,2}日?|\d{1,2}[-.]\d{1,2}(?=\s+\d{1,2}:\d{2}))(?:\s+(?:[上下]午)?\s*\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]m)?)?|(?:[上下]午)?\s*\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]m)?)$/i;
 /** Messages copied out of a chat: "王小美:" and what she wrote under it. */
-function messages(raws: readonly string[], lines: readonly string[]): Block[] {
+function messages(raws: readonly string[], lines: readonly string[], list: List): Block[] {
   const blocks: Block[] = [];
   lines.forEach((line, at) => {
-    const m = /^([^:]{1,24}):$|^(\S.{0,23}?)\s+\d{1,4}[-/.:月]\d{1,2}\S*(?:\s+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]m)?)?$/i.exec(line);
-    if (m) blocks.push({ no: null, raw: [raws[at].trim()], body: [`${m[1] ?? m[2]}:`] });
+    const said = WHO_WHEN.exec(line);
+    // ("老王 大米2 18:30": what he wants and when he comes, and no message's first line)
+    const who = /^([^:]{1,24}):$/.exec(line)?.[1] ?? (said && !(/[\d,、:]/.test(said[1]) && said[1].split(/[\s,、:;]+/).some((word) => saysSomething(compared(word), list))) ? said[1] : undefined);
+    if (who !== undefined) blocks.push({ no: null, raw: [raws[at].trim()], body: [`${who}:`] });
     else if (line && blocks.length) {
       blocks[blocks.length - 1].raw.push(raws[at].trim());
       blocks[blocks.length - 1].body.push(line);
@@ -1078,27 +1125,53 @@ function likeness(line: string, { bases, extras }: Known): number {
   return much && much + (extras.some((extra) => bare.includes(extra)) ? 0.1 : 0);
 }
 
+const ROW_INSIDE = new RegExp(String.raw`(?<=[\s，,；;。])(\d{1,3})\s*[.、)）:：]${NAME_NEXT}`, "g");
+/** "1.王小美 大米1 2.李雷 大米2", "王小美 大米1；李雷 大米2": a roster whose line ends were lost on the way, a line each again. */
+function lineEach(raw: string, list: List): string[] {
+  const cuts: number[] = [];
+  let next = Number(/^\s*(\d{1,3})\s*[.、)）:：]/.exec(raw)?.[1] ?? Number.NaN) + 1;
+  for (const m of raw.matchAll(ROW_INSIDE)) if (Number(m[1]) === next++) cuts.push(m.index);
+  else next--;
+  const each = cuts.length ? [0, ...cuts].map((from, n) => raw.slice(from, cuts[n])) : raw.split(/[；;]/);
+  return each.length > 1 && each.every((one) => isSomebodys(plainLine(one).replace(ROW, ""), list)) ? each.map((one) => one.replace(/[，,；;\s]+$/, "")) : [raw];
+}
+
 /** A 接龙, or messages copied out of a chat, read against a list's goods and places: a row for each of them, in their order. */
-export function readChain(given: string, goods: readonly ReadGood[], places: readonly ReadPlace[]): ChainRow[] {
-  const raws = given.slice(0, CHAIN_MAX).split(/\r?\n/);
-  const lines = raws.map(plainLine);
+export const readChain = (given: string, goods: readonly ReadGood[], places: readonly ReadPlace[]): ChainRow[] => readRoster(given, goods, places).rows;
+/** …and the lines that say how many of something, and came into nobody's row (`left`): shown, and never lost without a word. */
+export function readRoster(given: string, goods: readonly ReadGood[], places: readonly ReadPlace[]): { rows: ChainRow[]; left: string[] } {
   const own = goods.map(known);
-  const { head, blocks: rows } = numbered(raws, lines);
+  const plainly: List = { goods: own, labels: new Map(), sole: null, places: [...places] };
+  const raws = given.slice(0, CHAIN_MAX).split(/\r?\n/).flatMap((raw) => lineEach(raw, plainly));
+  const lines = raws.map(plainLine);
+  const taken = new Set<string>();
+  const { head, blocks: rows } = numbered(raws, lines, plainly);
   let blocks = rows;
   let above = head;
+  // ("1. 五常大米 $38", "2. 土鸡蛋 $13.5", and under them people with no numbers: only the goods were numbered)
+  const people = rows.filter((row) => row.no === null || !isGoods(row.body[0], plainly));
+  if (people.length && people.length < rows.length && people.every((row) => row.no === null)) {
+    const listed = rows.filter((row) => !people.includes(row));
+    above = [...head, ...listed.map((row) => `${row.no}. ${row.body[0]}`)];
+    blocks = people;
+    for (const raw of listed.flatMap((row) => row.raw)) taken.add(raw);
+  }
   if (!blocks.length) {
-    blocks = messages(raws, lines);
-    above = [];
+    blocks = messages(raws, lines, plainly);
+    above = lines.filter((line) => line && isGoods(line, plainly));
   }
   const { labels, sole } = labelled(above, own);
   const list: List = { goods: own, labels, sole, places: [...places] };
   if (!blocks.length) {
-    // (no numbers and no chat: a line each, for those that name something)
-    blocks = lines.flatMap((line, at) => (line && !MONEY_LINE.test(line) && line.split(/[\s,、:;]+/).slice(1).some((word) => saysSomething(compared(word), list)) ? [{ no: null, raw: [raws[at].trim()], body: [line] }] : []));
+    // (no numbers and no chat: a line each, for those that name something; "五常大米 $38" is the good, and "老王 大米2袋 共$76" an order)
+    const first = (line: string) => compared(line.split(/[\s,、:;]+/)[0]);
+    const sold = (line: string) => MONEY_LINE.test(line.replace(ALL_TOLD, " ")) && !(COMES_TO.test(line) && !saysSomething(first(line), list));
+    blocks = lines.flatMap((line, at) => (line && !sold(line) && line.split(/[\s,、:;]+/).slice(1).some((word) => saysSomething(compared(word), list)) ? [{ no: null, raw: [raws[at].trim()], body: [line] }] : []));
   }
   const out: ChainRow[] = [];
   for (const block of blocks.slice(0, CHAIN_ROWS)) {
     const body = block.body.join(" ").trim();
+    for (const raw of block.raw) taken.add(raw);
     if (!body || EXAMPLE.test(body)) continue;
     const row = readRow(block.raw.join("\n"), block.no, body, list, out[out.length - 1] ?? null);
     // (in a chat, not everything that's said is an order: 好的, 大米多少钱？)
@@ -1107,9 +1180,16 @@ export function readChain(given: string, goods: readonly ReadGood[], places: rea
   }
   // (one list, numbered, with a price in most of its lines and no names: the goods themselves, and nobody in yet)
   const priced = blocks.filter((block) => MONEY_LINE.test(block.body[0])).length;
-  return blocks.length && priced * 2 > blocks.length && out.every((row) => !row.phone && (!row.name || own.some((one) => likeness(compared(row.name), one) >= 0.5))) ? [] : out;
+  if (blocks.length && priced * 2 > blocks.length && out.every((row) => !row.phone && (!row.name || own.some((one) => likeness(compared(row.name), one) >= 0.5)))) return { rows: [], left: [] };
+  // ("五常大米 10kg $38" is the list itself, and nobody's)
+  const left = raws.map((raw) => raw.trim()).filter((raw) => raw && !taken.has(raw) && !EXAMPLE.test(raw) && !(MONEY_LINE.test(raw.replace(ALL_TOLD, " ")) && !COMES_TO.test(plainLine(raw))) && wants(compared(plainLine(raw).replace(ROW, "")), plainly));
+  return { rows: out, left };
 }
 const MONEY_LINE = /\$\s*\d|\d\s*(?:刀|元)/;
+/** What somebody's order comes to, said so. */
+const ALL_TOLD = /(?:一共|总共|合计|总计|共|(?<![a-z])total:?|=)\s*(?:cad?\s*)?\$?\s*\d+(?:\.\d{1,2})?\s*(?:刀|元|加币|\$)?/gi;
+/** …or only written behind how many: "大米2袋 $76", "大米x2（$76）". */
+const COMES_TO = /(?:[x×*]\s*\d{1,2}|\d{1,2}\s*(?:份|袋|盒|包|个|只|箱|瓶|罐|条)|[一二两三四五六七八九十](?:份|袋|盒|包|个|只|箱|瓶|罐|条)|[\u3400-\u9fff]\d{1,2})\s*[,(]?\s*(?:\$\s*\d+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?\s*(?:刀|元))\s*\)?(?:\s*[^\d$]*)$/;
 
 // ---------- a roster pasted again ----------
 

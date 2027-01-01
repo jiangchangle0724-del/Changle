@@ -175,6 +175,23 @@ function roomOf(rooms: number[]): number {
   return least;
 }
 
+/**
+ * A typewriter's type, as a till's and many a statement's is: each letter as far from the next, however thin it is, so that
+ * a thin one has as much room about it as a word has elsewhere. How many letters' room each stands after the one before it;
+ * nothing where they stand as in any other type. `gaps`: what is empty before each, from where to where; and after the last.
+ */
+function typedOf(gaps: readonly (readonly [number, number] | undefined)[]): number[] | undefined {
+  const middles = gaps.slice(1).map((after, i) => { const before = gaps[i]; return before && after ? (before[1] + after[0]) / 2 : NaN; }), n = middles.length;
+  if (n < 5 || middles.some(Number.isNaN)) return undefined;
+  const apart = middles.slice(1).map((m, i) => m - middles[i]!), pitch = [...apart].sort((a, b) => a - b)[apart.length >> 1]!, steps = [0, ...apart.map((d) => Math.round(d / pitch))];
+  if (steps.slice(1).some((step) => step < 1)) return undefined;
+  // (where they would stand were it so, and how far they are from there)
+  let at = 0;
+  const cells = steps.map((step) => (at += step)), mean = (v: readonly number[]): number => v.reduce((a, b) => a + b, 0) / n, [x, y] = [mean(cells), mean(middles)];
+  const by = cells.reduce((sum, c, i) => sum + (c - x) * (middles[i]! - y), 0) / cells.reduce((sum, c) => sum + (c - x) ** 2, 0), off = middles.map((m, i) => Math.abs(m - y - by * (cells[i]! - x)) / by);
+  return Math.max(...off) < 0.26 && Math.sqrt(mean(off.map((o) => o * o))) < 0.095 ? steps : undefined;
+}
+
 const LATIN = /[\p{Script=Latin}\d&'’.,)]/u, OPENS = /[\p{Script=Latin}\d&(]/u, DASH = /^[-–—]$/;
 /**
  * The characters the second network saw along a line (each column says which, or none; one that goes on is said once), with
@@ -183,16 +200,22 @@ const LATIN = /[\p{Script=Latin}\d&'’.,)]/u, OPENS = /[\p{Script=Latin}\d&(]/u
  * on them. `sure`: how sure it was of its characters together; `low`: of the digit it was least sure of.
  */
 export function wordsOf(map: Float32Array, steps: number, kinds: number, characters: readonly string[], wide: number, ink: Uint8Array): { text: string; sure: number; low: number } {
-  const seen: { said: string; room: number }[] = [];
+  const seen: { said: string; room: number; gap?: [number, number] }[] = [];
   let last = 0, sum = 0, at = 0, low = 1;
   for (let step = 0; step < steps; step++) {
     let best = 0, by = 0;
     for (let k = 0, p = step * kinds; k < kinds; k++, p++) if (map[p]! > by) (by = map[p]!, best = k);
     if (best !== 0 && best !== last) {
       const said = characters[best] ?? "", here = ((step + 0.5) * wide) / steps, before = seen.at(-1)?.said.at(-1);
-      let run = 0, most = -1;
+      let run = 0, most = -1, gap: [number, number] | undefined;
+      // (what is empty between the one before and this one, whatever they are)
+      for (let x = Math.floor(at), end = Math.min(here, ink.length), from = -1; x <= end; x++) {
+        if (x < end && !ink[x]) { if (from < 0) from = x; continue; }
+        if (from >= 0 && (!gap || x - from > gap[1] - gap[0])) gap = [from, x];
+        from = -1;
+      }
       if (before && ((LATIN.test(before) && (OPENS.test(said) || said === "#" || DASH.test(said))) || (DASH.test(before) && OPENS.test(said)))) for (let x = Math.floor(at), end = Math.min(here, ink.length); x < end; x++) (run = ink[x] ? 0 : run + 1), (most = Math.max(most, run));
-      seen.push({ said, room: most });
+      seen.push({ said, room: most, ...(gap ? { gap } : {}) });
       sum += by;
       if (/\d/.test(said)) low = Math.min(low, by);
       at = here;
@@ -204,6 +227,17 @@ export function wordsOf(map: Float32Array, steps: number, kinds: number, charact
   const digit = (i: number): boolean => /\d/.test(seen[i]?.said ?? ""), within = (i: number): boolean => digit(i) && /[\d.,]$/.test(seen[i - 1]!.said), dash = (i: number): boolean => DASH.test(seen[i]?.said ?? "");
   const inDay = (i: number): boolean => (dash(i) && digit(i - 1) && digit(i + 1)) || (dash(i - 1) && digit(i - 2) && digit(i)), marked = (i: number): boolean => dash(i) || dash(i - 1) || seen[i]!.said === "#";
   const least = Math.max(roomOf(seen.flatMap(({ room }, i) => (room < 0 || within(i) || marked(i) ? [] : [room]))), seen.filter(({ said }) => said === " ").length > 1 ? 10 : 0);
+  // (a typewriter's: a word's room is as wide as a letter's, and less is none)
+  const letters: typeof seen = [];
+  let open: [number, number] | undefined;
+  for (const one of seen) {
+    // (a space it saw is no letter: what is empty goes on over it)
+    if (one.said === " ") { open ??= one.gap; continue; }
+    letters.push(open && one.gap ? { ...one, gap: [open[0], one.gap[1]] } : one);
+    open = undefined;
+  }
+  const typed = /\p{Script=Han}|[ぁ-ヿ]/u.test(letters.map(({ said }) => said).join("")) ? undefined : typedOf([[0, ink.indexOf(1)], ...letters.slice(1).map(({ gap }) => gap), [ink.lastIndexOf(1) + 1, ink.length]]);
+  if (typed) return { text: letters.map(({ said }, i) => (typed[i]! > 1 ? ` ${said}` : said)).join(""), sure: seen.length ? sum / seen.length : 0, low };
   let text = "";
   for (const [i, { said, room }] of seen.entries()) {
     // (after a stroke only where there is one before it: "-45.10", "E-transfer")
