@@ -3,12 +3,17 @@
 // that kind of finding, and the next one moves up. "All" shows the rest, and the kinds that were stopped.
 import { useId, useMemo, useRef, useState } from "preact/hooks";
 import { dismissInsight, insightsOf, restoreInsight, restoreKind, visibleInsights, type Insight } from "../../../src/app/insights";
+import { stillOut } from "../../../src/app/paidback";
+import { counted } from "../../../src/app/transactions";
 import type { Day } from "../../../src/core/dates";
+import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store } from "../../../src/vault/sync";
 import { getLang, t } from "../i18n";
 import { amountText, IconCheck, joined, SyncLine, type Sync } from "./common";
 import { useFlip } from "./flip";
-import { MARK, Sign, SIGN, Swatch } from "./glyphs";
+import { Sign, SIGN, Swatch } from "./glyphs";
+import { MARK } from "./marks";
+import { answerLines, type LedgerPick } from "./ledger-shared";
 import { heldName, merchantText } from "./MerchantName";
 import { dayText } from "./meters";
 import { roomRemote } from "./room";
@@ -31,6 +36,7 @@ export function insightText(i: Insight, categoryText: (id: string | null) => str
     }));
     case "forecast": return t("insightForecast", { amount: amount(i.amount), last: i.last === null ? "" : t("insightLast", { amount: amount(i.last) }) });
     case "unusual": return t("insightUnusual", { merchant, category: categoryText(i.category), amount: amount(i.amount), usual: amount(i.usual) });
+    case "waiting": return t(i.n > 1 ? "insightWaits" : "insightWait", { merchant, day: dayText(i.day, today), amount: amount(i.amount), n: i.n });
     case "copies": return t(!i.twice ? "insightNear" : i.nearTwice ? "insightBoth" : "insightCopies", { n: i.twice || i.nearTwice, near: i.nearTwice });
     case "weekly": return t("insightWeek", {
       amount: amount(i.amount), category: categoryText(i.category), average: amount(i.average),
@@ -39,16 +45,25 @@ export function insightText(i: Insight, categoryText: (id: string | null) => str
   }
 }
 
-const signFor = (i: Insight): string => i.kind === "copies" ? SIGN.maybe : i.kind === "kept" ? SIGN.kept : i.kind === "forecast" || i.kind === "bill" ? MARK.month
+const signFor = (i: Insight): string => i.kind === "waiting" ? MARK.back : i.kind === "copies" ? SIGN.maybe : i.kind === "kept" ? SIGN.kept : i.kind === "forecast" || i.kind === "bill" ? MARK.month
   : "by" in i ? SIGN.balance : SIGN.recurring;
 
+/** The list of what is waited for, among the lists that are kept while the vault is open. */
+const WAITED = "waited";
 /** The first ones; the rest wait behind "all". */
 const FIRST = 3;
 
-export function Noticed({ store, today, own, categoryText, many, open }: {
-  store: Store; today: Day; own: Set<string>; categoryText: (id: string | null) => string;
-  many: boolean; open: (item: Insight) => void;
+export function Noticed({ vault, store, today, own, categoryText, many, open: pick }: {
+  vault: OpenVault; store: Store; today: Day; own: Set<string>; categoryText: (id: string | null) => string;
+  many: boolean; open: (item: { kind: string; pick: LedgerPick }) => void;
 }) {
+  /** What is waited for opens as a list of its own, each line with what is left of it. */
+  const open = (i: Insight): void => {
+    if (i.kind !== "waiting") return pick(i);
+    const lists = answerLines.get(vault) ?? new Map(), out = stillOut(store).filter((w) => counted(w.row).currency === i.currency);
+    answerLines.set(vault, lists.set(WAITED, { title: t("waitList"), question: t("waitListOf", { n: out.length, left: amountText(i.amount, i.currency) }), ids: new Set(out.map((w) => w.row.txn.id)) }));
+    pick({ kind: i.kind, pick: { ask: WAITED } });
+  };
   const [all, expand] = useState(false);
   // the one just put away, and where it stood
   const [gone, setGone] = useState<{ item: Insight; at: number } | null>(null);

@@ -1,6 +1,6 @@
 // The signs only screens opened later have, out of the first download, with those the first one has too: who came and
 // went, what was opened, kept, changed or taken away (Devices.tsx), what a person thinks of it (More.tsx), what using
-// MoneyLens means (Consent.tsx).
+// MoneyLens means (Consent.tsx), what is still to come back (Insights.tsx).
 import { box, circle, MARK as FIRST } from "./glyphs";
 
 export const MARK = {
@@ -22,5 +22,7 @@ export const MARK = {
   /** something said: what a person thinks of it (More.tsx) */
   words: "M6 4.5h12A2.5 2.5 0 0 1 20.5 7v7a2.5 2.5 0 0 1-2.5 2.5h-6L7.5 20v-3.5H6A2.5 2.5 0 0 1 3.5 14V7A2.5 2.5 0 0 1 6 4.5ZM8 9h8M8 12.5h5",
   look: `${circle(10.5, 10.5, 6)}M15 15l5 5`,
+  /** money on its way back (Insights.tsx) */
+  back: "M9.5 5 5.5 9l4 4M5.5 9h9a5 5 0 0 1 0 10H9",
   person: `${circle(12, 8, 3.5)}M5.5 20a6.5 6.5 0 0 1 13 0`,
 } as const;

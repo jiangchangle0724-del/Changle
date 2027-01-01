@@ -125,6 +125,6 @@ function draw(store: Store, today: Day, most: number): Home {
     goals: goalsOf(own).map((goal) => ({ goal, p: goalProgressOf(goal, own, today) })),
     goalReady: goalAccounts(store).length > 0,
     mixed: new Set(held.map((a) => ownAccounts.get(a.id)!.currency)).size > 1,
-    active: hasActivity(data, today, new Set(held.filter((a) => a.excluded).map((a) => a.id))),
+    active: txns(store).some((t) => t.owed !== undefined) || hasActivity(data, today, new Set(held.filter((a) => a.excluded).map((a) => a.id))),
   };
 }

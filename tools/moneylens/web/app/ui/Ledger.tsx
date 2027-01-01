@@ -37,7 +37,7 @@ import { dayText } from "./meters";
 import { isDemo, openRoom, roomRemote, useRates, type Room } from "./room";
 import { tellingOf } from "../../../src/app/onemoney";
 import { AskEntry, EnterEntry, SortPrompt } from "./Dashboard";
-import { payBack } from "../../../src/app/paidback";
+import { payBack, waitFor } from "../../../src/app/paidback";
 import { PaidBack, paidWords } from "./PaidBack";
 import { answerLines, dayName, ledgerPositionIn, lineSheet, MORE, PAGE, type LedgerPosition, type LedgerPick } from "./ledger-shared";
 
@@ -318,7 +318,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
       {!isDemo() && <SyncLine sync={sync} />}
       {!isDemo() && room.cache === "none" && <Note>{t("cacheNone")}</Note>}
       {answer && <section class="panel ledger-only" aria-labelledby="ask-lines">
-        <h2 class="sub" id="ask-lines">{t("askTitle")}</h2>
+        <h2 class="sub" id="ask-lines">{answer.title ?? t("askTitle")}</h2>
         <p class="list-main">{answer.question}</p>
         <button type="button" class="btn btn-quiet" onClick={() => all?.({ filter, search, most: PAGE, open: null, entered, moved: [] })}>{t("ledgerShareAll")}</button>
       </section>}
@@ -835,7 +835,7 @@ function Line({ row, part, balance, merchantLines, all, open, toggle, categoryTe
             {/* (somebody's part of what was paid for them too: from the money that came, or from what it was for) */}
             {classified.source === "back" ? <button type="button" class="way" onClick={() => say(txn.id, null)}><span>{t("backWayNot")}</span></button>
               : shared && <button type="button" class="way" aria-expanded={way === "back"} onClick={() => setWay(way === "back" ? null : "back")}><span>{t(txn.amount > 0 ? "backWay" : "backWayFrom")}</span><Chevron /></button>}
-            {way === "back" && <PaidBack store={store} row={row} today={today} own={own} say={say} />}
+            {way === "back" && <PaidBack store={store} row={row} today={today} own={own} say={say} wait={(owed) => did(waitFor(store, txn.id, owed))} />}
             <button type="button" class="way" aria-expanded={way === "rename"} onClick={() => setWay(way === "rename" ? null : "rename")}><span>{t("ledgerRename")}</span><Chevron /></button>
             {way === "rename" && <NameLine txn={txn} store={store} did={did} made={made} />}
             {txn.pair === undefined && <button type="button" class="way" aria-expanded={way === "split"} onClick={() => setWay(way === "split" ? null : "split")}><span>{t("ledgerSplit")}</span><Chevron /></button>}

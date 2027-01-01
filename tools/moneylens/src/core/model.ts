@@ -230,6 +230,8 @@ export type Txn = {
   splits?: { category: string | null; amount: number; note?: string }[];
   /** What somebody paid back of a line the user paid for others too: that line's id (src/app/paidback.ts). It is filed where that one is. */
   back?: string;
+  /** How much of this payment is to come back, as the user says: what friends owe of it, a return, what work pays for (ACC-11; more than nothing). */
+  owed?: number;
   /** The other half of a move between the user's own accounts (ACC-4): that transaction's id. */
   pair?: string;
   /** Written by versions before C46: the user said this is no move at all, so it is never offered or paired again. */

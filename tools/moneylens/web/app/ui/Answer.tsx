@@ -303,6 +303,13 @@ function Stands({ told, cover, p, words, ways, accounts }: { told: Told; cover?:
         </Card>;
       })}</>;
     }
+    case "waiting": {
+      if (!told.totals.length) return <Card said={t("askWaitNone")} />;
+      return <>{told.totals.map(({ currency, left, lines }) => <Card key={currency} said={t("waitList")} figure={amountText(left, currency)} value={left} more={t("askLines")} go={() => ways.see({ ids: lines.map((l) => l.id) })}
+        story={t("askWaits", { n: lines.length, day: dayText(lines[0]!.posted, today) })}>
+        <LineList lines={lines.slice(0, 6)} currency={currency} today={today} own={own} />
+      </Card>)}</>;
+    }
     case "blind": return <Card said={told.part ? t("reportPart") + (getLang() === "zh" ? "。" : ".") : t("monthBlind")} />;
     case "left": {
       const go = goTo("coming", "comingTitle"), l = told.lefts[0];

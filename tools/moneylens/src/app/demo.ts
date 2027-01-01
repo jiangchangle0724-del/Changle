@@ -124,7 +124,8 @@ export function fillDemo(store: Store, today: Day): void {
     // and what a month is made of besides, never twice the same
     for (const [n, shop, cents] of MONTHS[offset + 5]!) {
       const { text, category, note }: { text: string; category?: string; note?: string } = SHOPS[shop];
-      add(card, credit, n, -cents, text, { ...(category ? { category } : {}), ...(note ? { note } : {}) });
+      // (last month's cinema was for two, and the other half has not come yet: ACC-11)
+      add(card, credit, n, -cents, text, { ...(category ? { category } : {}), ...(note ? { note } : {}), ...(offset === -1 && shop === "cinema" ? { owed: cents / 2 } : {}) });
     }
     if (offset === -1) add(card, credit, 26, 1800, "绒勺退款 VELVETSPOON REFUND", { category: "dining" });
     // Half of the supper on the twenty-fifth, from who was there: not filed yet, for the quick sort to ask about (ACC-10).

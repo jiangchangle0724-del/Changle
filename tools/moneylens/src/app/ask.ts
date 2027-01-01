@@ -8,7 +8,7 @@ import { summarize } from "../core/analytics";
 import { CARD_PAYMENT, whoOf, writtenMerchant } from "../core/classify";
 import { addDays, addMonths, daysBetween, monthOf, type Day } from "../core/dates";
 import { parseAmount } from "../core/amounts";
-import { total } from "../core/money";
+import { add, total } from "../core/money";
 import type { Rhythm } from "../core/recurring";
 import { fold } from "../core/text";
 import type { Store } from "../vault/sync";
@@ -26,10 +26,11 @@ import { movedOf, standingOf, type Standing } from "./month";
 import { onceFor } from "./once";
 import { inOne, rawOf } from "./onemoney";
 import { lineMerchant } from "./overview";
+import { stillOut } from "./paidback";
 import { inCategories, queryIndex, queryLines } from "./query";
 import { allKnown, coverOf, FRESH_DAYS, knownTo, paidOver, reachOf, STARTS_BY, stoppedAt, wholeBy, type Cover, type Reach } from "./reach";
 import { nextOf, seriesOf, type Known, type Series } from "./series";
-import { nearTwice, twice, type Shown } from "./transactions";
+import { counted, nearTwice, twice, type Shown } from "./transactions";
 import { before, nextDay, unitOf, type Unit, type When } from "./when";
 
 /** What is asked of the lines. */
@@ -110,7 +111,9 @@ export type Told =
   | { about: "bills" | "payday"; from: Day; to: Day; ahead: { currency: string; items: Due[] }[] }
   /** What the account pay lands in will have: on a day, after a bill, or on its lowest day up to one. `last`: as far as that can be told; `other`: the account the bill comes from, when it is not that one; `enough`: whether there is enough for it is what was asked. */
   | { about: "then"; why: "day" | "bill" | "enough"; on: Day; last: Day; thens: Then[]; bill?: Due | Move; enough?: boolean; other?: HomeAccount }
-  | { about: "card"; ahead: { currency: string; items: Move[] }[]; owed: HomeAccount[] };
+  | { about: "card"; ahead: { currency: string; items: Move[] }[]; owed: HomeAccount[] }
+  /** What others still owe the person (ACC-11), the longest waited for first: what is left of each, and the line it is of. */
+  | { about: "waiting"; totals: { currency: string; left: number; lines: AskLine[] }[] };
 /** `cover`: how much of what is asked about the statements tell of, when that is not all; or, with nothing in for two months, where they stopped. */
 export type AskResult =
   | { status: "unknown"; word?: string; help?: boolean }
@@ -454,12 +457,31 @@ function standOf(asked: Asked, store: Store, today: Day, index: Index, answer: (
   return null;
 }
 
+/** What others owe the person, said with the words for what the person owes: met before those are. */
+const OWED_ME = /欠我|[没未不]有?(?:还|给|转|退)给?我|还我(?:钱|多少)|\bow(?:es?|ing) me\b|\bowed to me\b|\b(?:am i|i'm|i am) (?:still |currently )?owed\b|\bpa(?:y|id) me back\b/i;
+/** And where nothing else answers: what comes back. */
+const COMES_BACK = /[没未]有?(?:收|还|退|拿)?回来|退款|退的钱|退货|报销|在等的钱|等.{0,8}(?:回来|还钱)|\brefund|\breimburse|\bcom(?:e|ing) back\b|\bwaiting (?:for|on)\b|\bstill waiting\b/i;
+function waitingFor(book: Store): AskResult {
+  const totals = new Map<string, { currency: string; left: number; lines: AskLine[] }>();
+  for (const { row, left } of stillOut(rawOf(book))) {
+    const { currency } = counted(row), of = totals.get(currency) ?? { currency, left: 0, lines: [] };
+    totals.set(currency, { currency, left: add(of.left, left), lines: [...of.lines, { id: row.txn.id, posted: row.txn.date ?? row.txn.posted, merchant: lineMerchant(row.txn, row.classified), category: row.classified.category, amount: -left }] });
+  }
+  return { status: "told", told: { about: "waiting", totals: [...totals.values()] }, chips: [] };
+}
+
 export function ask(question: string, book: Store, today: Day): AskResult {
-  // (every amount in one currency: onemoney.ts)
-  const store = inOne(book);
   const text = question.normalize("NFKC").replace(/[’‘]/g, "'").trim().replace(/[?!.。]+$/, "").trim().replace(/\s+/g, " ");
   // Never answer just the first part of a longer question.
   if (!text || text.length > 100) return unknown();
+  if (OWED_ME.test(text)) return waitingFor(book);
+  const found = look(text, book, today);
+  return found.status === "unknown" && COMES_BACK.test(text) ? waitingFor(book) : found;
+}
+
+function look(text: string, book: Store, today: Day): AskResult {
+  // (every amount in one currency: onemoney.ts)
+  const store = inOne(book);
   const asked = read(text, store, today), { words } = asked, index = ledger(store, today);
   const reach = reachOf(store, today), known: Known = (account) => reach.get(account)?.seen ?? today;
   // ("uncategorized spending": the other word says which spending)
@@ -812,12 +834,13 @@ export function inTurn(question: string, last: string | undefined, book: Store, 
 // ---- what to ask
 
 /** What is worth asking of this book today, the most telling first. */
-export type Idea = "left" | "where" | "why" | "bills" | "end" | "endNext" | "kept" | "subscriptions" | "have" | "largest" | "often" | "payday" | "budget";
+export type Idea = "waiting" | "left" | "where" | "why" | "bills" | "end" | "endNext" | "kept" | "subscriptions" | "have" | "largest" | "often" | "payday" | "budget";
 export function ideasOf(book: Store, today: Day): { idea: Idea; merchant?: string }[] {
   const store = inOne(book);
   return onceFor(store, `ask ideas ${today}`, () => {
     const home = homeOf(store, today, 6), main = home.months[0], ahead = home.ahead.flatMap((a) => a.items);
     const standing = main?.standing(main.first), out: { idea: Idea; merchant?: string }[] = [];
+    if (stillOut(rawOf(store)).length) out.push({ idea: "waiting" });
     if (home.lefts.length) out.push({ idea: "left" });
     out.push({ idea: "where" });
     if (standing && "by" in standing && !standing.near && standing.by > 0 && main!.first === monthOf(today)) out.push({ idea: "why" });

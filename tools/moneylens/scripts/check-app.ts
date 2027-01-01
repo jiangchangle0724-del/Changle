@@ -4544,7 +4544,7 @@ try {
       const table = on.locator(".line").filter({ hasText: "Quillmoss Supper Club" });
       await table.getByText("朋友还了 $150.00，自己花了 $50.00", { exact: true }).waitFor();
       await table.locator(".line-head").click();
-      await table.getByRole("button", { name: "朋友还了我一部分", exact: true }).click();
+      await table.getByRole("button", { name: "有人会还我（AA、退款、报销）", exact: true }).click();
       await screen(on, "friend-paid-back-line");
       await table.locator(".ahead-row").filter({ hasText: "Pippin Thistle" }).filter({ hasText: "还的是这一笔，点一下取消" }).click();
       await table.getByText("朋友还了 $100.00，自己花了 $100.00", { exact: true }).waitFor();
@@ -4558,6 +4558,88 @@ try {
       await came.locator(".facts").filter({ hasText: "外食" }).waitFor();
       await friends.close();
       console.log("what three friends sent comes off the dinner one person paid: asked in the quick sort, said on the dinner, taken back and put back");
+    }
+
+    // ACC-11: what is still to come back. Shared by four, a dinner says what is left of it: on the line, with the words for
+    // the others, on the home, in a list of its own and to Ask. What comes is asked about with it first; a return is known
+    // by its own shop's money; and nobody waits any more once the person says so.
+    {
+      const waits = await browser.newContext({ locale: "zh-CN", timezoneId: "America/Vancouver", viewport: { width: 390, height: 844 }, ignoreHTTPSErrors: true }), on = await waits.newPage();
+      await waits.grantPermissions(["clipboard-read", "clipboard-write"], { origin: ORIGIN });
+      await on.clock.setFixedTime(new Date("2026-12-31T12:00:00-08:00"));
+      await on.goto(`${ORIGIN}/demo`);
+      await homeTitle(on).waitFor();
+      const bring = async (name: string, ...rows: string[]): Promise<void> => {
+        await on.getByRole("button", { name: "导入账单", exact: true }).click();
+        await on.setInputFiles("#statement-file", file(name, ["Date,Description,Withdrawals,Deposits,Balance", ...rows].join("\n")));
+        await on.getByRole("button", { name: `存进保险库（${rows.length} 笔）`, exact: true }).click();
+      };
+      const find = async (words: string, name: string) => {
+        await on.getByRole("button", { name: "流水", exact: true }).click();
+        await on.getByLabel("找一笔（描述或备注里的字，或者金额）", { exact: true }).fill(words);
+        return on.locator(".line").filter({ hasText: name });
+      };
+      await bring("shared.csv", "2026-12-18,QUILLMOSS SUPPER CLUB,200.00,,1800.00", "2026-12-20,DUSKLOOM OUTFITTERS,61.20,,1738.80");
+      const meal = await find("Quillmoss", "Quillmoss Supper Club");
+      await meal.locator(".line-head").click();
+      await meal.getByRole("button", { name: "有人会还我（AA、退款、报销）", exact: true }).click();
+      const much = meal.getByRole("group", { name: "会还回来多少？", exact: true });
+      for (const chip of await much.getByRole("button").all()) assert.ok((await chip.boundingBox())!.height >= 44);
+      await much.getByRole("button", { name: "4 人分", exact: true }).click();
+      await meal.getByText("还在等 $150.00", { exact: true }).waitFor();
+      await meal.getByText(/^每人 \$50\.00，还差 \$150\.00。/).waitFor();
+      await screen(on, "waiting-line", true);
+      await meal.getByRole("button", { name: "复制", exact: true }).click();
+      await meal.getByText("复制好了", { exact: true }).waitFor();
+      assert.match(said((await on.evaluate("navigator.clipboard.readText()")) as string), /^12 月 18 日 Quillmoss Supper Club，一共 \$200\.00，4 个人分，每人 \$50\.00。$/);
+      // (a sum of its own: more than it was is refused; the same press that chose it takes it back)
+      await much.getByRole("button", { name: "自己写", exact: true }).click();
+      await meal.getByLabel("一共会还回来多少", { exact: true }).fill("200.01");
+      await meal.getByRole("button", { name: "记下", exact: true }).click();
+      await meal.getByRole("alert").filter({ hasText: "写一个不超过 $200.00 的金额。" }).waitFor();
+      await much.getByRole("button", { name: "4 人分", exact: true }).click();
+      await meal.getByText("还在等 $150.00", { exact: true }).waitFor({ state: "detached" });
+      await much.getByRole("button", { name: "4 人分", exact: true }).click();
+      await meal.getByText("还在等 $150.00", { exact: true }).waitFor();
+      // a return, all of it
+      const shirt = await find("Duskloom", "Duskloom Outfitters");
+      await shirt.locator(".line-head").click();
+      await shirt.getByRole("button", { name: "有人会还我（AA、退款、报销）", exact: true }).click();
+      await shirt.getByRole("button", { name: "全部", exact: true }).click();
+      await shirt.getByText("还在等 $61.20", { exact: true }).waitFor();
+      // the home: one line for all of them (the demo waits for half of two cinema tickets), and a list of their own
+      await on.getByRole("button", { name: "首页", exact: true }).click();
+      await homeTitle(on).waitFor();
+      await on.locator(".insight").first().filter({ hasText: "还有 3 笔钱没回来，一共 $227.20" }).locator(".insight-pick").click();
+      await on.getByRole("heading", { name: "还在等的钱", exact: true }).waitFor();
+      await on.getByText("3 笔，一共 $227.20", { exact: true }).waitFor();
+      assert.equal(await on.locator(".line").count(), 3);
+      await screen(on, "waiting-list");
+      await on.goBack();
+      await homeTitle(on).waitFor();
+      await on.getByRole("button", { name: "问一问", exact: true }).first().click();
+      await on.getByRole("dialog").getByRole("button", { name: "谁还没还我钱？", exact: true }).click();
+      await on.locator(".ask-answer").filter({ hasText: "$227.20" }).filter({ hasText: /3 笔，最早的是 11\s月\s18\s日。/ }).waitFor();
+      await screen(on, "waiting-ask");
+      await on.keyboard.press("Escape");
+      await on.getByRole("dialog").waitFor({ state: "detached" });
+      // what comes: a friend's part is asked about with the dinner first, and by itself; the shop's own money needs no asking
+      await bring("later.csv", "2026-12-27,INTERAC E-TRANSFER FROM MIRA FERNSBY,,50.00,1788.80", "2026-12-28,DUSKLOOM OUTFITTERS,,61.20,1850.00");
+      await on.getByRole("button", { name: /^现在分一分/ }).click();
+      await title(on, "分一分").waitFor();
+      const asked = on.getByRole("region", { name: "是朋友还你的钱吗？", exact: true });
+      for (let i = 0; i < 6 && !(await on.locator(".sort-what").filter({ hasText: "Mira Fernsby" }).count()); i++) await on.getByRole("button", { name: "跳过", exact: true }).click();
+      assert.equal(await asked.locator(".ahead-row").count(), 1);
+      await asked.locator(".ahead-row").filter({ hasText: "Quillmoss Supper Club" }).filter({ hasText: "你在等的，还差 $150.00" }).click();
+      await (await find("Duskloom", "Duskloom Outfitters")).filter({ hasText: /12\s月\s28\s日退回来了 \$61\.20/ }).waitFor();
+      const rest = await find("Quillmoss", "Quillmoss Supper Club");
+      await rest.getByText("还了 $50.00，还在等 $100.00", { exact: true }).waitFor();
+      await rest.locator(".line-head").click();
+      await rest.getByRole("button", { name: "有人会还我（AA、退款、报销）", exact: true }).click();
+      await rest.getByRole("button", { name: "不等了", exact: true }).click();
+      await rest.getByText("朋友还了 $50.00，自己花了 $150.00", { exact: true }).waitFor();
+      await waits.close();
+      console.log("what is still to come back of a shared dinner and a return: on the line, the home and to Ask, asked about first when it comes, and let go of");
     }
 
     // A statement printed from a web page, as many are: long names over several lines, the amounts beside the middle of
