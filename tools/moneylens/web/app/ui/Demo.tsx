@@ -16,11 +16,11 @@ import { moveTo } from "./move";
 import type { Lifted } from "./Accounts";
 import { askedLast, ledgerPositionIn, lineSheetStep, type LedgerPick, type LedgerPosition } from "./ledger-shared";
 import { warmTabs } from "./screen";
-import { ALL, Budgets, Coming, Goals, Import, Ledger, More, Overview, Privacy, Report, Review, RulesNames, Sort, Worth } from "./screens";
+import { ALL, Budgets, Coming, Goals, Import, Ledger, More, Overview, Privacy, Report, Review, RulesNames, Sort, Trips, Worth } from "./screens";
 
-const LAID = ["import", "worth", "coming", "ledger", "sort", "review", "overview", "privacy", "budgets", "goals", "rules", "report", "more"] as const;
+const LAID = ["import", "worth", "coming", "ledger", "sort", "review", "overview", "privacy", "budgets", "goals", "trips", "rules", "report", "more"] as const;
 /** The demo's places: those of an open vault but its devices, which it has none of. */
-const PLACES: readonly Place[] = ["home", "ledger", "import", "budgets", "goals", "rules", "overview", "report", "privacy"];
+const PLACES: readonly Place[] = ["home", "ledger", "import", "budgets", "goals", "trips", "rules", "overview", "report", "privacy"];
 type Laid = typeof LAID[number];
 const laidOf = (): Laid | null => LAID.includes(history.state?.moneylensDemo) ? history.state.moneylensDemo as Laid : null;
 /** How many of the demo's steps the browser stands on (its navigation's home goes back over them all). */
@@ -38,6 +38,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
   const [account, setAccount] = useState<string | null>(null);
   const [card, setCard] = useState<Lifted | null>(null);
   const [month, setMonth] = useState<string | undefined>(undefined);
+  const [trip, setTrip] = useState<string>();
   // (a figure's lines, opened as in the app: a category's month, or a merchant's charges; and where the screens they
   // were opened from stood, so that Back finds them as they were. Not kept past a reload: the demo starts afresh then)
   const [share, setShare] = useState<LedgerPick | null>(null);
@@ -86,7 +87,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
   const spent = (pick: LedgerPick): void => moveTo(() => { setLedgerPosition(undefined); setAccount(null); setCard(null); setShare(pick); lay("ledger", { share: pick }); });
   const balances = laid === "worth" ? netWorth(store, todayHere()) : null;
   const taxes = (year: string): void => (setReportPosition({ year, top: 0, left: {}, tax: true, asked: true }), lay("report"));
-  return <WaysTo.Provider value={(place, coming) => { if (typeof place === "object") return taxes(place.tax); if (place === "budgets") setBudgetPosition(undefined); lay(place, coming && { coming }); }}><div class="page page-nav" data-at={laid ?? "home"}>
+  return <WaysTo.Provider value={(place, coming) => { if (typeof place === "object") return "trip" in place ? (setTrip(place.trip), lay("trips")) : taxes(place.tax); if (place === "budgets") setBudgetPosition(undefined); lay(place, coming && { coming }); }}><div class="page page-nav" data-at={laid ?? "home"}>
     <TopBar backToApp={document.documentElement.hasAttribute("data-standalone")} />
     <Nav at={laid === "worth" || laid === "coming" ? "home" : laid === "sort" ? "ledger" : laid === "review" ? "overview" : laid ?? "home"} go={moving} places={PLACES} />
     <main class="main">
@@ -105,6 +106,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
           <Worth data={balances} store={store} importing={() => lay("import")} changed={() => { redraw((n) => n + 1); void store.flush(); }}
             ledger={(id) => moveTo(() => { setLedgerPosition(undefined); setShare(null); setAccount(id); setCard(null); lay("ledger"); })} />
         </Shell>
+        : laid === "trips" ? <Trips {...props} trip={trip} picked={setTrip} spent={spent} />
         : laid === "rules" ? <RulesNames {...props} />
         : laid === "report" ? <Report {...props} Year={Year} at={reportPosition} remember={setReportPosition} spent={spent} review={(m) => (setMonth(m), lay("review"))} />
         : laid === "review" ? <Review {...props} month={month} picked={setMonth} spent={spent} />

@@ -16,6 +16,7 @@ export function screenStyles(file: string): string[] {
   if (file === "Budgets") return ["Snack", "Stepper", file];
   if (file === "RulesNames") return ["CategoryPick", "Snack", file];
   if (file === "Goals") return ["Stepper", file];
+  if (file === "Trips") return ["Snack", file];
   // (the picture of a flower: a sheet over a month told, the last scene of a year's story)
   if (file === "Keep") return ["Sheet", file];
   if (file === "Year") return ["Keep", file];
