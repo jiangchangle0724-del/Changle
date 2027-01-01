@@ -259,6 +259,15 @@ amount cut in two, a mark at the start of a line, words past their box, a field 
 - The label `ios-moneylens` on a pull request: Apple's iPhone simulator on GitHub's Mac, with a picture of every screen, and how long each picture of a flower took it (`pace` in the notes: 17 to 36 ms on 26 December 2026).
   Half an hour or so. Do it after a change to how screens look.
 
+- The label `ios-moneylens-hand`: the same simulator with a real finger on the glass and the phone's own keyboard up
+  (`scripts/ios/plays`; the finger is the main site's, `site/scripts/ios_touch.mjs`). What is typed into, and what is pressed
+  next, has to be in sight above the keyboard. Anything a person types into belongs in a play there: nothing else shows a
+  keyboard. (Tried here first, without one: `HAND=finger` and `PLAYWRIGHT`, as that script's head says.)
+
+A sheet with a field in it stands on the phone's keyboard, no taller than what is left of the screen (`web/app/ui/keys.ts`,
+since 1 January 2027; `data-keys` and `data-typing` in its styles). It asks the browser how much the keyboard covers only while
+somebody types: an iPhone can go on saying so after it has gone.
+
 `npx tsx scripts/ios/moves.ts OUT` films what moves when one screen gives way to the next, slowed down, in the real app
 (signed in to an invented vault) and in the same engine; with `old`, as an iPhone before iOS 18 shows it. Do it after a
 change to `web/app/ui/motion.ts`, `sheet.ts` or what the styles say of a view transition.
@@ -291,6 +300,7 @@ change to `web/app/ui/motion.ts`, `sheet.ts` or what the styles say of a view tr
 | `web/app/ui/Survey.tsx`, `Owner.tsx`, `Research.tsx`, `bars.tsx` | The optional survey (answered with a tap) and what the owner sees: how much the app is used, what people wrote, the survey's and the statistics' totals, as named bars (`BarList`) |
 | `web/app/ui/reading.ts` | A chosen file read whole, in the readers' worker, with its clock: the one place a file's bytes are read |
 | `web/app/ui/Receipt.tsx` | A receipt's picture in 记一笔, while it is read and once it is |
+| `web/app/ui/Say.tsx` | 「说一句」 in 记一笔: what was said, as the lines it will be |
 | `web/app/ui/pictures.ts`, `Shots.tsx` | Pictures of a payment app's bill or of a bank's statement: opened and read one after the other, shown as they are read; then what the preview says of them, and each line beside its part of the picture |
 | `web/app/ui/room.ts` | This device's copy of the vault, opened, for the open vault and the import screen (one tab at a time) |
 | `web/app/ui/later.ts` | What some books are told by and others are not, in one piece that loads late: the exchange rates (`rates.ts`) and the cities' lists of shops (`places.ts`) |
@@ -1003,6 +1013,26 @@ where it lies on its side), and `src/core/receipt.ts` says what the fields ask f
 
 `heldAlready` (`src/app/entry.ts`) finds a line that is the same purchase. To try more receipts, draw them as
 `scripts/ocr/pictures.mjs` does `slip.jpg`; never a real one (SEC-12).
+
+## What was spent, said in one breath
+
+「说一句」 in 记一笔 (1 January 2027): 「昨天火锅 86.5，奶茶 6，打车 23」, "lunch 24 and coffee 5.25 yesterday, cash". `linesSaid`
+(`src/app/say.ts`) reads it, in both languages, on every keystroke; `Say.tsx` shows the lines it will be.
+
+1. **What stands in the text** is marked first, each thing once: days (`when.ts` has most; the last few days' other names are
+   here), how it was paid, times of the day, and numbers. A number is an amount where it says so (a sign, 「块」), else where it
+   has cents, else where words lead up to it; not where it counts something ("3 beers", 「8kg」) or is part of a name
+   ("iPhone 15", 「坐 99 路」, 「101 大厦」).
+2. **Things are told apart** by a stop, a new line, or "and" between two amounts. What each was stands before its amount, or
+   after it where nothing does (「5 块咖啡 12 块午饭」). What is left of its words, without those that only carry the amount, is
+   its name, as the person wrote it.
+3. **A day said first** goes for all that comes after it; said last, for everything that has none. How it was paid is of the
+   thing it stands with, or of all of them where it says 「都」, "all", or stands first with a colon.
+4. **What it is filed under** is what the name says to the merchants' rules, and after those `everyday.ts`: words people use
+   and shops' names don't ("lunch", 「喝酒」). Only offered: the person sees it before it is kept.
+
+`telling` is the same for what is typed into Ask: only where it asks nothing. The sentences in `tests/say.test.ts` are the
+specification: put one there before changing what is understood.
 
 ## The payment apps' own files, Excel and zips
 

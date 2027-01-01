@@ -92,8 +92,13 @@
   bottom: 0;
   margin: 0 calc(var(--gutter) * -1) calc((var(--space-6) + var(--safe-bottom)) * -1);
   padding: var(--space-3) var(--gutter) calc(var(--space-4) + var(--safe-bottom));
-  background: linear-gradient(to top, var(--color-bg) 78%, transparent);
+  background: var(--color-bg);
 }
+/* (what goes under it fades out first) */
+.enter-save::before { content: ""; position: absolute; inset-inline: 0; bottom: 100%; height: var(--space-3); background: linear-gradient(to top, var(--color-bg), transparent); pointer-events: none; }
+/* (with a phone's keyboard under it there is little room, and most of it is for what is being written) */
+.enter-sheet[data-keys] .enter-save { padding-block: var(--space-2); }
+.enter-sheet[data-keys] .enter-save .btn { min-height: var(--tap-crowded); }
 @media (min-width: 900px) {
   .enter-sheet { width: min(100%, 34rem); }
   .enter-row { flex-wrap: wrap; margin-inline: 0; padding-inline: 0; overflow: visible; }
