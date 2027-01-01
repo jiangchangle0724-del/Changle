@@ -11,12 +11,14 @@ import { t } from "../app/demo-words";
 import { setDemoRoom } from "../app/ui/room";
 import { holdStill, standalone } from "../app/ui/install";
 import { followLetters } from "../app/ui/letters";
+import { everyPress } from "../app/ui/press";
 import { styled } from "../app/screenStyles";
 
 document.documentElement.toggleAttribute("data-standalone", standalone());
 followLetters();
 holdStill();
 document.documentElement.addEventListener("click", () => {});
+everyPress();
 
 const place = (): HTMLElement => {
   const app = document.getElementById("app")!;

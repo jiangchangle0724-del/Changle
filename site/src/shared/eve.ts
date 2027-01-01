@@ -80,6 +80,17 @@ export const SOON_S = 20;
 export const FILM_LATE_S = 25;
 /** from one step to the next: the last thing fades, and every screen has heard */
 export const STEP_IN_MS = 900;
+/** In the last half hour, s, whoever can still get something ready is told what the big screen lacks: till then it is there for whoever looks. */
+export const LACK_S = 30 * 60;
+/**
+ * What the big screen hasn't been given yet, of the two things that only a finger on it can do. (2026-12-31: at three minutes
+ * to midnight nobody had chosen the film, and nothing had said so.)
+ */
+export function lacks(has: EveHas | undefined, left: number): ("film" | "sing")[] {
+  if (left <= 0 || left > LACK_S) return [];
+  // (with less than two minutes to go, there is no time for a film)
+  return [...(has?.film || left < 120 ? [] : (["film"] as const)), ...(has?.sing ? [] : (["sing"] as const))];
+}
 /** The table is told of midnight this long before at most: the last minute is part of it. */
 export const EVE_TOLD_MS = 75_000;
 /** With a film on, every screen hears of the midnight at its end this long before it, if nobody's phone has said so. */

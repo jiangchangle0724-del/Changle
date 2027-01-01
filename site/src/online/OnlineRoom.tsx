@@ -12,6 +12,7 @@ import { useTableSounds } from "./useTableSounds";
 import { NetGame } from "./games/NetGame";
 import { loadScreen } from "./games/screens";
 import { Serve, useCurtainFirst } from "./table/Serve";
+import { EveLacks } from "./fire/eve";
 import { Fireworks } from "./fire/Fireworks";
 import { Loud } from "./loud/Loud";
 import { useDoor, useOneSound, useQuietDoor } from "./oneSound";
@@ -199,6 +200,7 @@ function Stage({ create, name, plays, onSeat, onExit, onRejoin, onForget }: { on
         {!mirrored && <Shouts />}
         {!mirrored && <Loud />}
         {!mirrored && <Fireworks />}
+        {!mirrored && <EveLacks />}
         {!mirrored && room.eve?.show && (
           <Suspense fallback={null}>
             <EvePhone />

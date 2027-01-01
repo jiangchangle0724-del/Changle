@@ -1,10 +1,12 @@
 // The demo goes through itself (serve.mjs slips this into its page): /demo?tour=zh, or en; &slow=3 on a slow machine. On
 // every screen it stands still for a picture and looks for what Safari does its own way: an amount cut in two at the end
 // of a line, a mark at the start of one, a field the phone zooms into, words past their box, a page wider than the phone.
+// &letters=165: as somebody sees it whose phone's letters are that much larger.
 (() => {
   const asked = new URLSearchParams(location.search), lang = asked.get("tour"), slow = Number(asked.get("slow") ?? 1);
   if (!lang) return;
   localStorage.setItem("moneylens.lang", lang);
+  if (asked.get("letters")) document.documentElement.style.fontSize = `${Number(asked.get("letters"))}%`;
   const notes = [], say = (zh, en) => (lang === "zh" ? zh : en);
   let at = "start";
   const note = (what, where) => { if (!notes.some((n) => n.what === what && n.where === where)) notes.push({ at, what, where }); };

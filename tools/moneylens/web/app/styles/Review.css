@@ -92,6 +92,7 @@
   gap: var(--space-3);
   margin: 0;
 }
+[data-large] .review-facts { grid-template-columns: minmax(0, 1fr); }
 .review-facts > div {
   padding: var(--space-3) var(--space-4);
   border-radius: var(--r-field);
