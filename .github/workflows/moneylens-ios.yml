@@ -5,6 +5,8 @@
 # Safari's engine on Linux, in a minute; it has no iPhone's fonts or bars.
 # On an Intel Mac, because every chat waits for the others. Free on a public repository; nothing here blocks a merge. The
 # demo's money is invented, and nothing else is opened (SEC-12). The actions are pinned by commit (SEC-7).
+# `ios-moneylens-hand` has a real finger on the glass instead, and the phone's own keyboard (scripts/ios/plays; the finger is
+# the main site's, site/scripts/ios_touch.mjs): what a person types into, and what they press next, has to be in sight above it.
 name: moneylens ios
 
 on:
@@ -56,4 +58,46 @@ jobs:
         with:
           name: moneylens-ios-${{ github.run_id }}
           path: tools/moneylens/ios-out/
+          retention-days: 14
+
+  hand:
+    if: ${{ !github.event.repository.private && (github.event.label.name == 'ios-moneylens-hand' && github.event.pull_request.head.repo.full_name == github.repository) }}
+    # (the finger needs a Mac with a graphics chip: ios-touch.yml)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: tools/moneylens
+    steps:
+      - name: Take the label off, so putting it on again runs this again
+        working-directory: .
+        run: gh api -X DELETE "repos/$REPO/issues/$PR/labels/ios-moneylens-hand" || true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: tools/moneylens/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      # (cut off here, not with the whole job: then what it found so far still goes up)
+      - run: node scripts/ios_touch.mjs
+        working-directory: site
+        timeout-minutes: 33
+        env:
+          DIST: ../tools/moneylens/dist/app
+          PLAYS: ../tools/moneylens/scripts/ios/plays
+          PATIENCE: "2"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always()
+        with:
+          name: moneylens-hand-${{ github.run_id }}
+          path: site/ios-touch/
           retention-days: 14

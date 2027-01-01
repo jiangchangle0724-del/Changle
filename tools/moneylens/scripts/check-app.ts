@@ -4922,13 +4922,13 @@ try {
     await on.getByRole("button", { name: "记一笔", exact: true }).click();
     await sheet.getByRole("button", { name: "说一句", exact: true }).click();
     assert.equal(await on.evaluate("document.activeElement.id"), "say-text");
-    await screen(on, "say-empty-zh");
+    await screen(on, "say-empty-zh", true);
     await sheet.locator("#say-text").fill("昨天吃编造的面馆 12.5 加币，奶茶 6，打车二十块 刷卡，理发");
     const saidOf = async (): Promise<string[]> => (await sheet.locator(".say-head").allInnerTexts()).map((one) => one.replace(/\s+/g, " ").trim());
     assert.deepEqual(await saidOf(), ["吃编造的面馆 -$12.50 昨天 现金 外食", "奶茶 -$6.00 昨天 现金 外食", "打车 -$20.00 昨天 演示信用卡 交通", "理发 多少钱？ 昨天 现金 未分类"]);
     await sheet.getByText("还有 1 笔没说多少钱，先不记", { exact: true }).waitFor();
     await sheet.getByText("一共 $38.50", { exact: true }).waitFor();
-    await screen(on, "say-zh");
+    await screen(on, "say-zh", true);
     await sheet.getByRole("button", { name: /^奶茶/ }).click();
     await category(on, "买菜");
     await sheet.getByRole("button", { name: /^奶茶.*买菜$/s }).waitFor();

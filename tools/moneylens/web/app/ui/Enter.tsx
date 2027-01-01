@@ -24,6 +24,7 @@ import { currencyName, ratesFor } from "./rates";
 import type { Read } from "./Receipt";
 import { Say } from "./Say";
 import { parted } from "./sentence";
+import { useKeys } from "./keys";
 import { useSheet } from "./sheet";
 import { Snack } from "./Snack";
 
@@ -82,6 +83,7 @@ function Sheet({ store, initial, told: first, back, keeping, saved }: { store: S
   const camera = useRef<HTMLInputElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const close = useSheet(dialog, back, () => (field.current ?? dialog.current?.querySelector("textarea"))?.focus({ preventScroll: true }));
+  useKeys(dialog);
 
   const currency = "cash" in by ? by.cash : start.held.find(({ a }) => a.id === by.account)?.a.currency ?? main;
   const book = bookOf(store), named = (id: string): string => { const c = book.categories.find((c) => c.id === id); return c ? zh ? c.zh : c.en : id; };
