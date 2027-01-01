@@ -62,9 +62,12 @@ const circled = (ch: string): string => {
   const at = ch.codePointAt(0)!;
   return `${at <= 0x2473 ? at - 0x245f : at <= 0x24fe ? at - 0x24f4 : ((at - 0x2776) % 10) + 1}. `;
 };
+/** WeChat's own pictures, which it copies as words ("[礼物]牛轧糖 $12"), and 小红书's ("[派对R]"): not where that's all a line says. */
+const AS_WORDS = /\[(?:微笑|撇嘴|色|发呆|得意|流泪|害羞|闭嘴|睡|大哭|尴尬|发怒|调皮|呲牙|惊讶|难过|囧|抓狂|吐|偷笑|愉快|白眼|傲慢|困|惊恐|憨笑|悠闲|疑问|嘘|晕|衰|再见|擦汗|抠鼻|鼓掌|坏笑|亲亲|可怜|笑脸|脸红|破涕为笑|嘿哈|捂脸|奸笑|机智|皱眉|耶|吃瓜|加油|汗|天啊|社会社会|旺柴|好的|哇|翻白眼|666|让我看看|嘴唇|爱心|心碎|拥抱|强|弱|握手|胜利|抱拳|勾引|拳头|OK|合十|啤酒|咖啡|蛋糕|玫瑰|凋谢|月亮|太阳|庆祝|礼物|红包|發|福|烟花|爆竹|跳跳|转圈|Smile|Drool|Shy|Grin|Chuckle|Joyful|Clap|Heart|Hug|ThumbsUp|Shake|Victory|Salute|Worship|Beer|Coffee|Cake|Rose|Moon|Sun|Party|Gift|Packet|Rich|Blessing|Fireworks|Firecracker|Yeah!|Smart|[\u3400-\u9fff]{1,5}[RH]|doge)\]/g;
 /** Full-width characters as plain ones, numbers in circles and keys as "1. ", pictures out. */
 function plain(raw: string): string {
-  return raw
+  const bare = raw.includes("[") ? raw.replace(AS_WORDS, " ") : raw;
+  return (/[\p{L}\d]/u.test(bare) ? bare : raw)
     .replace(/[\u2460-\u2473\u24f5-\u24fe\u2776-\u2793]/g, circled)
     .replace(/(?:\d\ufe0f?\u20e3)+/g, (keys) => `${keys.replace(/\D/g, "")}. `)
     .replace(/\u{1f51f}/gu, "10. ")
@@ -76,6 +79,7 @@ function plain(raw: string): string {
     .replace(/[\u27a1\u2794\u279c\u27a4\u21d2]\ufe0f?/g, "→")
     .normalize("NFKC")
     .replace(/[\u200b-\u200f\u2060\ufe0e\ufe0f\ufeff]/g, "")
+    .replace(/[\u{1f4b0}\u{1f4b2}\u{1f4b5}]\ufe0f? ?(?=\d)|(?<=\d) ?[\u{1f4b0}\u{1f4b2}\u{1f4b5}]/gu, "$")
     .replace(/(?![©®→])[\p{Extended_Pictographic}\u{1f1e6}-\u{1f1ff}\u{1f3fb}-\u{1f3ff}]/gu, " ")
     .replace(/[^\S\t]+/g, " ")
     .trim();
@@ -106,8 +110,8 @@ const cut = (text: string, max: number): string => Array.from(text).slice(0, max
 
 /** "3. ", "(3)", "3、", "a) " at the start: which number (null for a letter or none), and the rest. */
 function unnumbered(text: string): { no: number | null; text: string } {
-  const m = /^\s*(?:no\.?\s*)?(?:\(\s*(\d{1,2})\s*\)|(\d{1,2})\s*(?:[.)\]:](?!\d)|、)|[A-Za-z][.)](?=\s))\s*/i.exec(text);
-  return m ? { no: m[1] || m[2] ? Number(m[1] ?? m[2]) : null, text: text.slice(m[0].length) } : { no: null, text };
+  const m = /^\s*(?:no\.?\s*)?(?:\(\s*(\d{1,2})\s*\)|(\d{1,2})\s*(?:[.)\]:](?!\d)|、)|#\s?(\d{1,2})[.:)]?\s+(?=\p{L})|[A-Za-z][.)](?=\s))\s*/iu.exec(text);
+  return m ? { no: m[1] || m[2] || m[3] ? Number(m[1] ?? m[2] ?? m[3]) : null, text: text.slice(m[0].length) } : { no: null, text };
 }
 
 // ---------- how a thing is sold ----------
@@ -145,8 +149,10 @@ const ONE_FIRST = new RegExp(`^\\s*(?:${ONE}|(?:${WORD})(?![\\u3400-\\u9fffa-z])
 const PACKED_LAST = new RegExp(`(?:^|[\\s(])((?:盒|袋|箱|包|瓶|罐|桶) ?装)\\s*$`);
 /** All there is between one price and the next: a letter for its size, or so many. */
 const LETTER = /^\s*[/|,]?\s*(?:xs|s|m|l|xl|xxl|sm|med|lg|reg)\s*(?:\(\d{1,3}\)\s*)?[:=]?\s*$/i;
-const AMOUNT_ALONE = new RegExp(`^\\s*[/|,]?\\s*(?:${AMOUNT}|[x×*] ?\\d{1,3})\\s*[:=]?\\s*$`, "i");
-const BITS = new RegExp(`(${OF})|(\\/ ?|每 ?|per |)(${COUNT})? ?(${WORD})( ?装)?`, "gi");
+const AMOUNT_ALONE = new RegExp(`^\\s*[/|,]?\\s*(?:${AMOUNT}(?: ?(?:瓶|罐|盒|袋|包|桶|箱|杯|(?:jar|bag|bottle|box|tub|tray|can|cup|bowl|case|pack|loaf)(?![a-z])))?|[x×*] ?\\d{1,3})\\s*[:=]?\\s*$`, "i");
+/** "Kimchi 1L jar", where "2L jar" comes next: its own size. */
+const HELD_LAST = /(?:^|[\s,(])(\d+(?:\.\d+)? ?(?:ml|l|g|kg|oz|lbs?|磅|斤|克|毫升) ?(?:瓶|罐|盒|袋|包|桶|箱|杯|jar|bag|bottle|box|tub|tray|can|cup|bowl|case|pack|loaf))\)?\s*$/i;
+const BITS = new RegExp(`\\s*(${OF})|(\\/ ?|每 ?|per |)(${COUNT})? ?(${WORD})( ?装)?`, "gi");
 
 /** One amount said of a thing: how many (null: none said), of what; `per`: what the price is for. */
 interface Amount {
@@ -205,27 +211,35 @@ function soldBy(amounts: readonly Amount[]): { unit: Unit | null; pack: string; 
 
 const NUM = String.raw`\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d{1,5}(?:\.\d{1,2})?`;
 /** "每份16刀", "一磅$7.99", with the price first, as the rest of this reads it: "16刀/份". */
-const PER_FIRST = new RegExp(String.raw`(?<![第\d]|买|送)(?:每|一) ?(${WORD}) ?((?:(?:ca|cad|c)? ?\$ ?(?:${NUM}))|(?:${NUM}) ?(?:刀|加币|加元|元|块|\$))(?!\d)(?! ?[/一]| ?每 ?(?:${WORD})| ?(?:${WORD}))`, "gi");
+const PER_FIRST = new RegExp(String.raw`(?<![第\d份袋盒包个只]|买|送)(?:每|一) ?(${WORD}) ?((?:(?:ca|cad|c)? ?\$ ?(?:${NUM}))|(?:${NUM}) ?(?:刀|加币|加元|元|块|\$))(?!\d)(?! ?[/一]| ?每 ?(?:${WORD})| ?(?:${WORD}))`, "gi");
+/** "$4.99一磅": by the pound, as "$4.99/磅" is. */
+const BY_WEIGHT = new RegExp(String.raw`(\$ ?(?:${NUM})|(?<![\d.])(?:${NUM}) ?(?:刀|元|块钱?)) ?(?:一|每) ?(磅|公斤|千克|斤|lb|kg)(?![\u3400-\u9fffa-z])`, "gi");
 const WAS = String.raw`原价|原價|平时价?|平時價?|平常|市场价|市价|门市价|超市价?|定价|零售价?|reg(?:ular)?\.?(?: price)?|was|before|orig(?:inal)?\.?(?: price)?`;
 const NOW = String.raw`现价|現價|现在|特价|特價|特惠|团购价?|團購價?|团价|團價|优惠价?|優惠價?|折后价?|活动价|拼团价?|接龙价?|会员价|群价|群友价|到手价?|早鸟价?|now|early ?bird(?: price)?|on sale|sale(?: price)?|special|deal|only|仅售|仅需|只要|只需`;
+const WAS_OR_NOW = new RegExp(`(?:${WAS}|${NOW})`, "i");
 const PRICE = String.raw`价格|價格|价钱|价錢|售价|售價|单价|單價|每份价|价|價|price|cost`;
 const CASH = new RegExp(String.raw`(?:(?<![a-z])(?:ca|cad|c|us|usd) ?)?\$ ?(${NUM})(?!\d)|¥ ?(${NUM})(?!\d)|(?<![\d.])(${NUM}) ?(?:\$(?!\d)|刀|蚊|加币|加元|加幣|元|圆|圓|cad(?![a-z])|dollars?(?![a-z])|bucks?(?![a-z]))|(?:${WAS}|${NOW}|${PRICE})\s*[:=]?\s*(${NUM})(?![\d.]*\s*(?:折|%|个|份|只|盒|袋|包|磅|斤|(?!(?:each|per|for|cad|dollars?|bucks?|and|or)(?![a-z]))[a-z]{2,}))(?: ?(?:\$(?!\d)|刀|蚊|加币|加元|加幣|元|圆|圓|块钱?|cad(?![a-z])|dollars?(?![a-z])|bucks?(?![a-z])))?|(?<![a-z])(?:cad|usd) ?(${NUM})(?!\d)`, "gi");
 /** "22块", "22块钱": money only where nothing else in the line is, and it isn't so many pieces of something. */
-const KUAI = new RegExp(String.raw`(?<![\d.])(${NUM}) ?(?:块钱|块(?=\s*(?:$|[\/一每,，、;；|)（(])|\s+[\u3400-\u9fff]{1,6} ?\d+(?:\.\d+)? ?块))`, "g");
+const KUAI = new RegExp(String.raw`(?<![\d.])(${NUM}) ?(?:块钱|块(?=\s*(?:$|[\/一每,，、;；|)（(])|\s+(?:(?:[\u3400-\u9fff]{1,6}|\d{1,3} ?(?:寸|吋|${WORD})) ?\d+(?:\.\d+)? ?块|[\u3400-\u9fff]{1,6} ?\+ ?\d)))|(?<=^[^\d]*)(${NUM}) ?块(?=\s[^\d]*$)`, "g");
 /** No money sign in the whole list: the number a line ends with. */
 const LOOSE = new RegExp(String.raw`(?<=[\u3400-\u9fffa-z)"'\s.:=\-–—_])(?<!\d\s*[-:/.]\s*)(${NUM})(?= ?(?:\/ ?(?:${WORD}))? ?$)`, "gi");
 
+/** "Menu for Saturday, Jan 3", "week 2"; "Night market, stall 12" */
+const NO_SUM = /(?<![a-z])(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.? ?\d{1,2}(?:st|nd|rd|th)?(?![\d.a-z])|(?<![a-z])(?:week|day|vol\.?|no\.|unit|suite|apt\.?|level|floor|room|exit|gate|door|table|route|hwy|highway|bus|stall|booth|buzzer) ?#?\d{1,4}(?![\d.])|(?:摊位|档口|铺位|门牌|房间|单元|楼层) ?[:#]? ?\d/i;
 /** What's said behind a price: "（冷冻）", "需提前一天订", "NEW", "- frozen". */
 const BEHIND = /\s*(?:\([^()]*\)|[-*•~]\s*[a-z][a-z ]{1,20}|(?:需|要|须)[\u3400-\u9fff]{1,10}|推荐|新品|热卖|冷冻|现做|\b(?:new|hot|frozen|vegan|popular|fresh|gluten[- ]free|must try))\s*$/i;
+/** All that may be said there: made the first time it's asked. */
+let behinds: RegExp[] | undefined;
+const ENDS_IN_ONE = new RegExp(String.raw`\d ?块?(?: ?\/ ?(?:${WORD}))?$`, "i");
 /** Where the words behind a line's price begin, or its end. */
 function behind(text: string): number {
   let rest = text.trimEnd();
   for (let n = 0; n < 4; n++) {
-    const said = BEHIND.exec(rest) ?? DEALS.map(([is]) => new RegExp(`\\s*(?:${is.source})\\s*$`, is.flags).exec(rest)).find(Boolean) ?? new RegExp(`\\s*(?:${EACH_AT_MOST.source}|${ONLY_SO_MANY.source}|${OUT.source})\\s*$`, "i").exec(rest);
+    const said = (behinds ??= [BEHIND, ...DEALS.map(([is]) => new RegExp(`\\s*(?:${is.source})\\s*$`, is.flags)), new RegExp(`\\s*(?:${EACH_AT_MOST.source}|${ONLY_SO_MANY.source}|${OUT.source})\\s*$`, "i")]).reduce<RegExpExecArray | null>((found, is) => found ?? is.exec(rest), null);
     if (!said || !said.index) break;
     rest = rest.slice(0, said.index);
   }
-  return new RegExp(String.raw`\d ?块?(?: ?\/ ?(?:${WORD}))?$`, "i").test(rest) ? rest.length : text.length;
+  return ENDS_IN_ONE.test(rest) ? rest.length : text.length;
 }
 
 /** …and where there are sizes, the number after each: "6寸 45 8寸 65", "中杯5 大杯6.5". */
@@ -272,7 +286,72 @@ function pricesIn(text: string, loose: boolean | "cents"): Said[] {
   if (sized.length > 1 && !text.slice(sized[sized.length - 1].to).trim()) return sized;
   if (loose === true && KIND_RUN.test(text.replace(/^[\s\-–—•·*]+/, "")) && !NOT_GOODS.test(text)) return found(KIND_EACH, true);
   // (a phone number, a date, a time or an address isn't a price)
-  return /\d{3}[- .]?\d{3,4}[- .]?\d{4}|\d{1,2}[:/]\d{1,2}|\d月|\d日|@|\b20\d\d\b/.test(text) ? [] : found(loose === true ? LOOSE : CENTS).slice(-1).concat(loose === true && !found(LOOSE).length ? found(EACH_LOOSE).slice(0, 1) : []);
+  return NO_SUM.test(text) || /\d{3}[- .]?\d{3,4}[- .]?\d{4}|\d{1,2}[:/]\d{1,2}|\d月|\d日|@|\b20\d\d\b/.test(text) ? [] : found(loose === true ? LOOSE : CENTS).slice(-1).concat(loose === true && !found(LOOSE).length ? found(EACH_LOOSE).slice(0, 1) : []);
+}
+
+/** Two of it or more: "2", "三", "two", "half a dozen". */
+const MANY = String.raw`(?:(?<![\d.])(?:[2-9]|\d{2,3})(?![\d.])|[二两兩三四五六七八九十]{1,3}|(?<![a-z])(?:two|three|four|five|six|eight|ten|twelve|(?:half (?:a )?)?dozen)(?![a-z]))`;
+const SIGNED = /[$刀块元币]|dollar|buck/i;
+/** So many for so much: "三盒25刀", "(2 for $16)", "10 dozen for $55", "5磅以上 11.99", "任选3盒$21"; "$20 for two", "$38/10个"; "10只以上9折", "买5磅送1磅". */
+const SO_MANY = new RegExp(
+  String.raw`[\s,;、|\-–—]*(?<open>\(\s*)?(?<lead>(?:(?:或者?|也可以|任[选選意挑搭](?:搭配)?|[买買]|(?<![a-z])(?:or|and|any|over|buy|only|just)(?![a-z])) ?)+)?(?:` +
+    String.raw`(?<n>${MANY}) ?(?<of>${WORD})?(?<in> ?[一每\/]? ?(?:袋|盒|包|箱|桶|瓶|罐|(?:bag|box|case|pack|jar|tub)(?![a-z])))? ?(?<up>装|或?以上|起|\+|or more|and up)? ?(?<join>for|=|:|@|\/|只要|仅[需售]?|才|算|一?共)? ?(?:only |just )?(?<sum>\$? ?(?<![\d.])(?:${NUM})(?![\d.]) ?(?:刀|块钱?|元|加币|加元|\$|dollars?(?![a-z])|bucks?(?![a-z]))?)(?<per> ?(?:\/|每|一|per ) ?(?:${WORD})| ?(?:each|ea)(?![a-z]))?(?! ?(?:${WORD}|[寸吋点號号月日人层%折]|inch))` +
+    String.raw`|(?<first>\$ ?(?:${NUM})|(?:${NUM}) ?(?:刀|块|元)) ?(?:for|\/) ?(?<many>${MANY}) ?(?<what>${WORD})?(?![\p{L}\d])` +
+    String.raw`|(?<less>${MANY} ?(?:${WORD})? ?(?:或?以上|起|or more) ?\d(?:\.\d)? ?折|[买買] ?(?:\d+|[一二两兩三四五六七八九十]) ?(?:${WORD})? ?送 ?(?:\d+|[一二两兩三四五六七八九十半]) ?(?:${WORD})?)` +
+    String.raw`)\s*\)?(?=\s*(?:$|[,;、|)(])|\s)`,
+  "giu",
+);
+const HOW_SOLD = new RegExp(`${ONE}|${WORD}|\\([^()]*\\)|装`, "gi");
+/** "3.99/磅" at a line's end: a price, where only the other one has its sign. */
+const EACH_LAST = new RegExp(String.raw`(?<![\d./$])(${NUM})(?= ?\/ ?(?:${WORD})\s*$)`, "i");
+/**
+ * What several of a good come to, said beside what one does ("鸡蛋 6/盒 10盒55", "Loaf $9 (2 for $16)"): taken out of its
+ * line before the prices are looked for, or it's read as another good, or as what one costs. Only where it's sure: behind the
+ * line's one price with no name between them, more than one costs and no more than so many times it (or less each, "5磅以上
+ * 11.99"), and not where the first is so many of the same as well ("6个$12 12个$22" are two sizes). null: it isn't that.
+ */
+function besides(text: string, loose: boolean): { main: string; prices: Said[]; notes: string[] } | null {
+  if (!/\d\D+\d/.test(text) || DEALS.some(([is]) => is.test(text))) return null;
+  const all = [...text.matchAll(SO_MANY)];
+  for (const skip of [0, 1]) {
+    // (the line's first price is what one costs, however it's said: "20pc $12, only $20 for two")
+    const found = all.slice(skip);
+    if (!found.length) return null;
+    const main = found.reduce((rest, m) => rest.slice(0, m.index) + " ".repeat(m[0].length) + rest.slice(m.index + m[0].length), text).trimEnd();
+    const prices = pricesIn(main, loose);
+    const each = prices.length ? null : EACH_LAST.exec(main);
+    if (each) prices.push({ cents: Math.round(Number(each[1].replace(/,/g, "")) * 100), from: each.index, to: each.index + each[1].length });
+    if (!prices.length) continue;
+    const [{ cents: one, to }] = prices;
+    const sold = amountsIn(`${main.slice(0, prices[0].from)} ${main.slice(to)}`.replace(/\([^()]*起[^()]*\)/g, " "));
+    const held = skip ? all[0].groups! : {};
+    const notes = found.map((m): string => {
+      const { open, n, of, in: inside = "", up = "", join, sum = "", per = "", first, many, what, less } = m.groups!;
+      const lead = (m.groups!.lead ?? "").replace(/^(?:(?:or|and|或者?|也可以) ?)+/i, "");
+      const between = main.slice(to, m.index);
+      if (prices.length > 1 || m.index < to || /[\p{L}\d]/u.test(between.replace(HOW_SOLD, " "))) return "";
+      if (less) return shown(trimmed(less));
+      const said = (n ?? many).toLowerCase();
+      const count = /dozen$/.test(said) ? (said === "dozen" ? 12 : 6) : (numberOf(said) ?? 0);
+      const word = (of ?? what ?? "").toLowerCase();
+      const as = word ? soldAs(word) : null;
+      const total = Math.round(Number((sum || first).replace(/[^\d.]/g, "")) * 100);
+      const alike = (one: Amount) => one.word === word || (one.as !== "each" && one.as === as);
+      if (as && (isWeight(as) || as === "size") ? !sold.some((one) => one.per && alike(one)) : sold.some((one) => one.n !== null && one.n !== 1 && alike(one))) return "";
+      if (!word && held.n && !held.of && count > (numberOf(held.n) ?? 0)) return "";
+      if (!word && sold.some((one) => one.n !== null && one.n !== 1 && count > one.n)) return "";
+      // (in brackets it's said of this good whatever it comes to)
+      if (!open && !(total > one && total <= one * count) && !((up || per || /over/i.test(lead)) && total < one)) return "";
+      // (what's said plainly, "$9/盒 3盒$25" or "可颂 $4.5 6个$25", is read as well further on)
+      const plainly = !each && !open && !lead && !between.includes("(") && !first && !up && !per && !(join === "for" && word) && SIGNED.test(sum) && !(!word && sold.some((one) => one.n !== null && one.n > count));
+      if (plainly && !(word && sold.some((one) => alike(one) && (one.n === null || one.n === 1)) && sold.some((one) => one.n !== null && one.n !== 1))) return "";
+      if (CJK.test(m[0])) return `${/任[选選意挑搭](?:搭配)?/.exec(lead)?.[0] ?? ""} ${count} ${word}${of ? inside.replace(/^ ?[每\/]? ?(?=[\u3400-\u9fff])/, (by) => (by.trim() ? "一" : "")) : ""}${up} $${(total / 100).toFixed(2).replace(/\.00$/, "")}${per.trim()}`.trim();
+      const bare = m[0].replace(/^[\s,;|(\-–—]+|[\s)]+$/g, "").replace(/^(?:(?:or|and|only|just) )+/i, "");
+      return !sum || SIGNED.test(sum) ? bare : bare.replace(sum, ` $${sum.trim()}`).replace(/ +/g, " ");
+    });
+    return notes.every(Boolean) ? { main, prices, notes } : null;
+  }
+  return null;
 }
 
 /** A good's price with its sign or its currency: not only a word for it ("原价 22"), what bringing it costs, or one thing more ("add a card +$2"). */
@@ -291,16 +370,20 @@ const NO_PRICE = /[时時]价|[时時]價|询价|面议|另议|market price|\bm\
 /** "加珍珠 +$1": more of something, not a good. */
 const MORE = /^(?:加|另加|\+|add (?!on))/i;
 const TAX_SAID = /[+(]?\s*(?:(?:plus |\+ ?)?(?:tax|gst|pst|hst)|不含税|税前|税外|外加税|另加税)\s*\)?/gi;
+/** "买三送一", "买3盒送1盒", "buy three get one free": not "买三盒送一包", which is another thing. */
+function oneFree(zh: string, en: string): RegExp {
+  return new RegExp(String.raw`[买買] ?(?:${zh}) ?(${WORD})? ?送 ?(?:一|1)(?![\d.])(?: ?\1)?(?! ?(?:${WORD}))|${en.includes("bogo") ? "bogo|" : ""}buy (?:${en.replace("|bogo", "")}),? get (?:one|1)(?: free)?`, "i");
+}
 const DEALS: [RegExp, Multi][] = [
   [/第(?:二|2) ?(?:件|份|个|袋|盒|包|杯|瓶|碗|张|只|块|条|串)半[价價]|(?:2nd|second)(?: one)? half (?:price|off)/i, { n: 2, pct: 50 }],
-  [/[买買](?:一|1)送(?:一|1)|bogo|buy (?:one|1),? get (?:one|1)(?: free)?/i, { n: 2, pct: 100 }],
-  [/[买買](?:二|两|兩|2)送(?:一|1)|buy (?:two|2),? get (?:one|1)(?: free)?/i, { n: 3, pct: 100 }],
-  [/[买買](?:三|3)送(?:一|1)|buy (?:three|3),? get (?:one|1)(?: free)?/i, { n: 4, pct: 100 }],
+  [oneFree("一|1", "one|1|bogo"), { n: 2, pct: 100 }],
+  [oneFree("二|两|兩|2", "two|2"), { n: 3, pct: 100 }],
+  [oneFree("三|3", "three|3"), { n: 4, pct: 100 }],
 ];
 const OUT = /售罄|卖完|賣完|卖光|已完|没有了|缺货|缺貨|断货|sold ?-?out|out of stock/i;
 /** A size, not another thing: "大份", "8寸", "XL". */
-const SIZE = /^(?:(?:特大|超大|加大|大|中|小|迷你|普通|标准|常规|双人|单人|家庭|整|半)(?:号|份|杯|盒|碗|个|只|条|袋|包|桶|瓶|装|套餐|块|锅)?|\d+(?:\.\d+)? ?(?:寸|吋|"|''|”|-?inch(?:es)?|in|cm|mm|ml|l|g|kg|lbs?|磅|斤|克|人份|人|个|只|片|粒|块|条|枚|颗|pcs?|pieces?|pack|ct)(?: ?装)?|xs|s|m|l|xl|xxl|sm|med|lg|reg|small|medium|large|regular|mini|half|whole|full|single|double)$/i;
-const SIZE_LAST = /(?:^|[\s,(:|=~→\-–—])((?:特大|超大|加大|迷你|普通|双人|单人|家庭)(?:号|份|杯|盒|碗|装|套餐)?|[大中小](?:号|份|杯|盒|碗|只|桶|瓶)|\d+(?:\.\d+)? ?(?:寸|吋|"|''|”|-?inch(?:es)?|cm)|xs|s|m|l|xl|sm|med|lg|reg|small|medium|large|regular|mini|half|full|whole)\)?\s*$/i;
+const SIZE = /^(?:(?:特大|超大|加大|大|中|小|迷你|普通|标准|常规|双人|单人|家庭|整|半)(?:号|份|杯|盒|碗|个|只|条|袋|包|桶|瓶|装|套餐|块|锅)?|\d+(?:\.\d+)? ?(?:寸|吋|"|''|”|-?inch(?:es)?|in|cm|mm|ml|l|g|kg|lbs?|磅|斤|克|人份|人|个|只|片|粒|块|条|枚|颗|oz|pcs?|pieces?|pack|ct)(?: ?装)?|\d+(?:\.\d+)? ?(?:ml|l|g|kg|oz|lbs?|磅|斤|克|毫升) ?(?:瓶|罐|盒|袋|包|桶|箱|杯|jar|bag|bottle|box|tub|tray|can|cup|bowl|case|pack|loaf)|四分之[一三]只?|(?:[一二两三四五六七八九十]{1,2}|\d{1,2})人(?:份|餐|位)|[一二两三四五六七八九十]{1,2}人|xs|s|m|l|xl|xxl|sm|med|lg|reg|small|medium|large|regular|mini|quarter|half|whole|full|single|double)$/i;
+const SIZE_LAST = /(?:^|[\s,(:|=~→\-–—])((?:特大|超大|加大|迷你|普通|双人|单人|家庭)(?:号|份|杯|盒|碗|装|套餐)?|[大中小](?:号|份|杯|盒|碗|只|桶|瓶)|整(?:只|个|条|份|盒|块|张)|四分之[一三]只?|(?:[一二两三四五六七八九十]{1,2}|\d{1,2})人(?:份|餐|位)?|\d+(?:\.\d+)? ?(?:寸|吋|"|''|”|-?inch(?:es)?|cm)|xs|s|m|l|xl|sm|med|lg|reg|small|medium|large|regular|mini|quarter|half|full|whole)\)?\s*$/i;
 
 type Entry = Omit<PastedGood, "section">;
 
@@ -472,7 +555,7 @@ function entriesOf(given: string, prices: readonly Said[]): Entry[] {
   }
   // ("提拉米苏小份 $9 大份 $16": with nothing between them, where the next is a size)
   const joined = used.length > 1 && SIZE.test(trimmed(unlabelled(clean(tail(0))))) ? /(?<=[\u3400-\u9fff])(\d+(?:\.\d+)? ?(?:寸|吋|cm|kg|g|ml|l|lbs?|磅|斤)|(?:特大|超大|加大|[大中小])(?:号|份|杯|盒|碗|袋|桶|瓶|只))$/i.exec(name) : null;
-  const sized = SIZE_LAST.exec(name) ?? joined ?? (used.length > 1 && /^\s*[/|,]?\s*[大中小]\s*$/.test(tail(0)) ? /([大中小])\)?$/.exec(name) : null);
+  const sized = SIZE_LAST.exec(name) ?? (used.length > 1 ? HELD_LAST.exec(name) : null) ?? joined ?? (used.length > 1 && /^\s*[/|,]?\s*[大中小]\s*$/.test(tail(0)) ? /([大中小])\)?$/.exec(name) : null);
   if (sized && (used.length > 1 || sized.index === 0 || /["寸吋]|inch|cm$/i.test(sized[1]))) {
     variant = sized[1].trim();
     name = trimmed(name.slice(0, sized.index));
@@ -546,7 +629,7 @@ function entriesOf(given: string, prices: readonly Said[]): Entry[] {
   }
   if (trimmed(rest)) current.detail.push(trimmed(rest));
   // ("双皮奶 红豆 $6 芋圆 $7 原味 $5": one word more on the first, and one word for each of the rest)
-  const over = (kept.length > 2 || kept.slice(1).every((one) => KINDISH.test(one.name))) && CJK.test(text) && kept.every((one) => !one.variant) ? /^(\S{2,8}) (\S{1,5})$/.exec(kept[0].name) : null;
+  const over = (kept.length > 2 || kept.slice(1).every((one) => KINDISH.test(one.name)) || KINDISH.test(/ (\S+)$/.exec(kept[0].name)?.[1] ?? "")) && CJK.test(text) && kept.every((one) => !one.variant) ? /^(\S{2,8}) (\S{1,5})$/.exec(kept[0].name) : null;
   if (over && kept.slice(1).every((one) => /^\S{1,5}$/.test(one.name)))
     for (const one of kept) [one.name, one.variant] = [trimmed(over[1]), one === kept[0] ? over[2] : one.name];
   for (const one of kept) {
@@ -953,10 +1036,16 @@ function goodsIn(row: readonly string[], { name: names, prices, of, per, heads }
 const SPEC = /^(?:规格|包装|份量|重量|净重|数量|size|pack(?:age)?|weight)\s*[:=]\s*(.+)$/i;
 const ALLERGENS = /^(?:过敏原?|致敏原?|含有?|contains?|allergens?)\s*[:=]\s*(.+)$/i;
 /** A heading with no marks of its own ("米", "点心"): short and plain, and not what a list calls itself. */
+/** "热菜 / Hot dishes", "甜品 Dessert": where one language ends and the other begins. */
+const IN_TWO = /(?<=[\u3400-\u9fff])\s*[/|·&-]?\s*(?=[a-z])|(?<=[a-z])\s*[/|·&-]?\s*(?=[\u3400-\u9fff])/i;
+/** "📝每天现做": said of the good above, whatever the lines of the others begin with. */
+const NOTE_MARK = /^\s*[\u{1f4dd}\u{1f4d2}\u{1f4d6}\u{1f5d2}\u{1f4a1}\u270d\u270f\u2139\u26a0\u2757\u203c]/u;
 const SHORT_HEAD = /^(?:[\u3400-\u9fff]{1,6}|[A-Za-z][A-Za-z &'-]{1,24})$/;
 const NOT_HEAD = /菜单|菜牌|本周|今日|今天|明日|明天|周[一二三四五六日天]|价目|价格|预告|上新|开团|团购|清单|冷冻|现做|现货|微辣|不辣|menu|list|price|today|week/i;
 
 /** "10个起订", "2盒起": the least there is to order, not how much one is. */
+/** "3盒起送": said of a good, where "起送 $30" is said of all of them. */
+const LEAST_OF = new RegExp(`${COUNT} ?(?:${WORD}) ?起(?:送|订|訂|售|卖)`, "gi");
 const AT_LEAST = new RegExp(String.raw`(?<!\()(${COUNT} ?(?:${WORD}) ?起(?:订|定|卖|售|做|送|购|买|拿|发|批)?)(?![\u3400-\u9fff)])`, "gi");
 /** "1 水煮鱼", "2 回锅肉": a number and nothing after it, which counts the goods where the lines go one, two, three. ("1磅虾", "2人餐" are what they are.) */
 const NO_DOT = new RegExp(String.raw`^\s*(\d{1,2}) ?(?! ?(?:${WORD}|寸|吋|人|天|层|代|号|岁|月|日|点|折))(?=\p{L})`, "iu");
@@ -1051,6 +1140,8 @@ function kindsIn(line: string): string[] {
   const bare = !m && !/\d/.test(said) && (/^[^\s/]{1,6}(?: ?\/ ?[^\s/]{1,6})+$/.test(said) || /^[a-z]{2,12}(?: ?\/ ?[a-z]{2,12}| or [a-z]{2,12})+$/i.test(said)) ? said : "";
   const kinds = (m?.[1] ?? m?.[2] ?? bare).split(/\s*(?:[、,，/|;；]|或者?|(?<![a-z])(?:or|and)(?![a-z]))\s*/i).map(trimmed).filter(Boolean);
   const fits = (one: string) => Array.from(one).length <= (CJK.test(one) ? 10 : 24) && !pricesIn(one, false).length && !/[。.!?！？:：]/.test(one);
+  // ("荤菜 / Meat": one thing in two languages)
+  if (kinds.length === 2 && CJK.test(kinds[0]) !== CJK.test(kinds[1])) return [];
   return kinds.length > 1 && kinds.length <= KINDS_MOST && new Set(kinds).size === kinds.length && kinds.every(fits) ? kinds.map((one) => cut(one, VARIANT_MAX)) : [];
 }
 function inKinds(good: PastedGood): PastedGood[] {
@@ -1064,8 +1155,15 @@ function inKinds(good: PastedGood): PastedGood[] {
   return at < 0 ? [good] : kindsIn(lines[at]).map((variant) => ({ ...good, variant, detail: lines.filter((_, i) => i !== at).join("\n") }));
 }
 
-/** "6寸 8寸", "小 / 中 / 大" on a line of its own: what the prices under it are for, one after another. */
+/** "6寸 8寸", "小 / 中 / 大" on a line of its own, or behind a heading ("饺子40个/80个"): what the prices under it are for, one after another. */
 function columnsIn(text: string): string[] {
+  const own = sizesIn(text);
+  const [head, ...rest] = text.replace(/\(([^()]*)\)\s*$/, " $1").split(/\s*[/|、]\s*/).map((one) => one.trim());
+  if (own.length || !rest.length || head.length > 20 || !rest.every((one) => SIZE.test(one))) return own;
+  const from = Array.from({ length: head.length }, (_, at) => head.slice(at).trim()).find((one) => SIZE.test(one));
+  return from ? sizesIn([from, ...rest].join("/")) : [];
+}
+function sizesIn(text: string): string[] {
   const parts = text.replace(/(\d) +(寸|吋|inch(?:es)?|in|cm)(?![a-z])/gi, "$1$2").split(/[\s/|,、]+/).filter(Boolean);
   return parts.length > 1 && parts.length < 7 && new Set(parts).size === parts.length && parts.every((one) => SIZE.test(one)) ? parts : [];
 }
@@ -1103,20 +1201,110 @@ function byPairs(text: string, loose: boolean): Entry[] {
   return good?.name ? cents.map((price, at) => ({ ...good, variant: cut(shown([kind, ...others][at]), VARIANT_MAX), price })) : [];
 }
 
+/** The one number of a line, with a name before it and words behind. */
+const MIDDLE = new RegExp(String.raw`^([^\d$¥]*[\p{L})] ?)(\d{1,3}(?:\.\d{1,2})?)(?![\d.]| ?(?:${WORD}|[寸吋点點號号月日天人位层%折年岁后前分小周度次家种款样场站楼]|(?:min|hours?|hrs?|days?|am|pm|people|ppl|inch|cm|mm)(?![a-z])))[ ,]+[^\d]{2,}$`, "iu");
+/** "一只 $38" under "半只 $20": "1 只", what this one is called among the sizes. */
+const WHOLE = new RegExp(String.raw`(?:(?<!\d)[一1]|\/|每|(?<![a-z])(?:an?|one|per) ) ?(${WORD})(?! ?\d)`, "i");
+const wholeOf = (text: string): string => {
+  const [, word] = WHOLE.exec(text) ?? [];
+  return word ? `1 ${word.toLowerCase()}` : "";
+};
+const SIZE_OF = SIZE.source.slice(1, -1);
+const PAID = String.raw`(?:(?:ca|cad|c)? ?\$ ?(?:${NUM})(?![\d.])|(?<![\d.])(?:${NUM}) ?(?:刀|元|块钱?|加币|加元|\$(?!\d)))`;
+const PAID_LOOSE = String.raw`(?:${PAID}|(?<![\d.])(?:${NUM})(?![\d.]))`;
+/** "$16（小份） $27（大份）", "$5/6个 $9/12个", "$17 small, $29 large": a price with its size behind it. */
+const [SIZED, SIZED_LOOSE] = [PAID, PAID_LOOSE].map((money) => new RegExp(String.raw`(${money})\s*(?:\(\s*(${SIZE_OF})\s*\)|[\/:]?\s*(${SIZE_OF})(?![\p{L}\d]))[\s,;、/|]*`, "giu"));
+/** "$4/$7（小份/大份）" */
+const SIZES_BEHIND = new RegExp(String.raw`(${PAID_LOOSE}(?:\s*\/\s*${PAID_LOOSE})+)\s*\(([^()]+\/[^()]+)\)\s*$`, "i");
+/** The ways a price is said that the rest of this doesn't know, said the way it does. */
+const SAID_PLAINLY: [RegExp, (...m: string[]) => string][] = [
+  // "2块5": $2.50
+  [new RegExp(String.raw`(?<![\d.])(\d{1,4})块([1-9])(?![\d.]| ?(?:${WORD}|[刀元$寸吋点點号號月日天人位层%折]))`, "g"), (_, whole, tenth) => `${whole}.${tenth}块`],
+  // "two for $18", "only $20 for two", "$12 for 20 pcs": so many for so much
+  [/(?<![a-z])(two|three|four|six|twelve)(?= for (?:ca|c)?\$ ?\d)/gi, (word) => String(numberOf(word))],
+  [new RegExp(String.raw`(?:(?<![a-z])(?:only|just) )?((?:ca|c)?\$ ?(?:${NUM})) for (${MANY}(?: ?(?:${WORD}))?)(?![\p{L}\d])`, "giu"), (_, money, many) => `${numberOf(many) ?? many} for ${money}`],
+  // "12.5（原价17）", "原价22 16.99": the number with no word of its own is what it costs now
+  [new RegExp(String.raw`(?<![\d.$¥])(${NUM})(?=(?: ?(?:\/|一|每) ?(?:${WORD}))?(?: ?[,;(])? ?(?:${WAS}) ?[:=]? ?\$? ?(?:${NUM}) ?(?:刀|元|块)?(?: ?\/ ?(?:${WORD}))? ?\)?\s*$)`, "i"), (_, now) => `$${now}`],
+  [new RegExp(String.raw`((?:${WAS}) ?[:=]? ?)\$? ?(${NUM}) ?(?:刀|元|块)?[ ,;]+(${NUM})(?=\s*$)`, "i"), (_, label, was, now) => `${label}$${was} $${now}`],
+  // "12个/$15": so many for it
+  [new RegExp(String.raw`(?<![\d.$¥])(\d{1,3} ?(?:${WORD})) ?\/ ?(?=(?:ca|c)?\$ ?\d)`, "gi"), (_, many) => `${many} `],
+  // "20 pcs for $12", "small for $13", "Honey @ $18"
+  [/(?<!(?:^|[^\p{L}\d])\d{1,3}) (?:for|@) ?(?=(?:ca|c)?\$ ?\d)/giu, () => " "],
+];
+/** …and where the line has no money sign. */
+const SAID_BARE: typeof SAID_PLAINLY = [
+  // "一磅15": by the pound
+  [new RegExp(String.raw`(?<![第\d])(?:一|每) ?(磅|公斤|千克|斤|lb|kg) ?(${NUM})(?=\s*(?:$|[,;(]|\d{1,3} ?(?:${WORD})))`, "i"), (_, word, money) => `$${money}/${word} `],
+  // "22一袋", "22 一袋": so much for one; "4/6个": for six
+  [new RegExp(String.raw`(?<![\d.$¥]|第|买|送)(${NUM}) ?(?:一|每) ?(${WORD})(?! ?\d+(?:\.\d+)?(?! ?(?:${WORD}|[\d.]))|[\u3400-\u9fff]?装)`, "gi"), (_, money, word) => `$${money}/${word} `],
+  [new RegExp(String.raw`(?<![\d./$¥])(?!1\/[2348]|[23]\/[348])(${NUM}) ?\/ ?(\d{1,3} ?(?:${WORD}))(?=\s*$)`, "i"), (_, money, many) => `$${money}/${many}`],
+  [new RegExp(String.raw`(?<![\d.$¥])(\d{1,3} ?(?:${WORD})) ?\/ ?(${NUM})(?=\s*$)`, "i"), (_, many, money) => `${many} $${money}`],
+  // "27→21", "45起", "6 两磅装"
+  [new RegExp(String.raw`(?<![\d.$¥])(${NUM}) ?→ ?(${NUM})(?![\d.])`), (_, was, now) => `$${was}→$${now}`],
+  [new RegExp(String.raw`(?<![\d.$¥])(${NUM}) ?起(?=\s*(?:$|[,;)(]))`), (_, money) => `$${money}起`],
+  [new RegExp(String.raw`^((?:\W?\d{1,2}[.):、] ?)?[^\d$¥]*[^\d$¥\s]\s?)(${NUM})(?= ${AMOUNT}\s*$)`, "i"), (_, name, money) => `${name}$${money}`],
+];
+function saidPlainly(line: string, loose: boolean): string {
+  if (!/\d/.test(line)) return line;
+  let said = (loose ? [...SAID_PLAINLY, ...SAID_BARE] : SAID_PLAINLY).reduce((text, [is, as]) => text.replace(is, as), line);
+  // (sizes and what each costs in brackets behind the name)
+  const inside = /\(([^()]*)\)\s*$/.exec(said);
+  if (inside && pricesIn(inside[1], loose).length > 1 && !pricesIn(said.slice(0, inside.index), loose).length) said = `${said.slice(0, inside.index)} ${inside[1]}`;
+  said = said.replace(SIZES_BEHIND, (all, prices: string, sizes: string) => (prices.split("/").length === sizes.split("/").length ? `(${sizes}) ${prices}` : all)).trimEnd();
+  // (one after the other, to the line's end)
+  const sized = [...said.matchAll(loose ? SIZED_LOOSE : SIZED)];
+  let from = said.length;
+  let of = sized.length;
+  while (of && sized[of - 1].index + sized[of - 1][0].length === from) from = sized[--of].index;
+  return sized.length - of > 1 ? `${said.slice(0, from)} ${sized.slice(of).map((m) => `${m[2] ?? m[3]} ${m[1].trim()}`).join(" / ")}` : said;
+}
+
+/** "桂花糕：真材实料，老少皆宜", "Banana bread - made fresh every morning": its name, and what's said of it. Not where another one would be called the same. */
+function shortNames(goods: PastedGood[]): PastedGood[] {
+  const parted = goods.map(({ name }) => /^([\u3400-\u9fffa-z0-9 ]{2,16})：(?=.*，|.{6})(.+)$/iu.exec(name) ?? /^([^:,\u3400-\u9fff]{3,32}?)(?::| [-–—]) (?=(?:\S+ ){2}|[^,]+, )([^\u3400-\u9fff]{10,})$/u.exec(name));
+  // ("招牌菜：外婆红烧肉配米饭": what comes first is no good's name)
+  for (const [at, one] of parted.entries()) if (one && (PART.test(one[1].trim()) || LIST_NAME.test(one[1]) || TITLE.test(one[1]) || /^(?:招牌|特色|推荐|新品|例汤|今日|本周|每日|today|our|new)/i.test(one[1]))) parted[at] = null;
+  const names = goods.map((good, at) => (parted[at]?.[1] ?? good.name).trim().toLowerCase());
+  return goods.map((good, at) => {
+    const [, name, said] = parted[at] ?? [];
+    return !name || good.variant || names.filter((other) => other === names[at]).length > 1 ? good : { ...good, name: name.trim(), detail: cut([said.trim(), good.detail].filter(Boolean).join("\n"), DETAIL_MAX) };
+  });
+}
+
 function pass(lines: readonly string[], loose: boolean): Pasted {
   const fulls = lines.map((raw) =>
-    plain(raw.slice(0, 400)).replace(/\t/g, " ").replace(/\.{2,}|…+|·{2,}|_{2,}/g, " … ").replace(/(?<=[\u3400-\u9fffa-z)])~(?=\S)/gi, " - ")
+    saidPlainly(plain(raw.slice(0, 400)).replace(/\t/g, " ").replace(/\.{2,}|…+|·{2,}|_{2,}/g, " … ").replace(/(?<=[\u3400-\u9fffa-z)])~(?=\S)/gi, " - "), loose)
       // ("水饺 22/袋 2袋40": one for 22, and two for 40)
       .replace(/(?<![\d.])[$¥]?(\d+(?:\.\d+)?) ?\/ ?(袋|盒|包|箱|份|盘|个|只|条|斤|磅)[ ,，;；]*([2-9]|\d\d) ?\2 ?[$¥]?(\d+(?:\.\d+)?)(?![\d.]| ?[\u3400-\u9fffa-z/])/gi, (all, one: string, by: string, n: string, price: string) => (Number(price) > Number(one) && Number(price) <= Number(one) * Number(n) ? `$${one}/${by} ${n}${by}$${price}` : all))
       // ("水饺 50/袋 $22": so many in one; "水饺 22/袋 2袋40" and "18/portion 2 left" say its price there)
       .replace(/(?<![\d.$¥])(\d{1,3}) ?\/ ?(袋|盒|包|箱|份|盘|bag|box|pack|tray|jar|portion|serving|plate)(?![a-z])(?=\s*(?:[-–—:=]\s*)?(?:[$¥] ?\d|\d+(?:\.\d+)? ?(?:$|[刀元块塊/,，;；(（])))/gim, (_, n: string, by: string) => (CJK.test(by) ? `${n}个/${by}` : `${n} pcs/${by}`)).replace(AT_LEAST, "($1)").replace(/(?<![a-z\d])(?:half|1\/2|0\.5)(?: an?|-)? ?(?:dozen|doz|dz)(?![a-z])/gi, "6 pcs").replace(/^(\W*)(?:an? |one )?dozen (?=[a-z]{3})/i, "$112 pcs "),
   );
   // (one price on the line, or a before and a now: "一斤$145 半斤$75" says two things)
-  for (const [at, full] of fulls.entries()) if (pricesIn(full, false).length === 1 || new RegExp(`(?:${WAS}|${NOW})`, "i").test(full)) fulls[at] = full.replace(PER_FIRST, " $2/$1");
+  for (const [at, full] of fulls.entries()) if (pricesIn(full, false).length === 1 || WAS_OR_NOW.test(full)) fulls[at] = full.replace(PER_FIRST, " $2/$1").replace(BY_WEIGHT, "$1/$2");
+  // ("5袋以上$20/袋", "（2袋$40）", on a line of its own: said of the good above; "任选3盒$21" is of all of them)
+  let on = -1;
+  for (const [at, full] of fulls.entries())
+    if (on >= 0 && full && full.length < 40 && !/^\W*(?:任|any |mix )/i.test(full) && !full.replace(SO_MANY, "").trim() && besides(`${fulls[on]} ${full}`, loose)) [fulls[on], fulls[at]] = [`${fulls[on]} ${full}`, ""];
+    else on = full ? at : -1;
   const signed = !loose && fulls.some(hasSign);
   const counted = new Set<number>();
   for (const [at, full] of fulls.entries()) if (Number(NO_DOT.exec(full)?.[1]) === counted.size + 1) counted.add(at);
   let columns: string[] = [];
+  /** A line with no number before it, read as goods; `bare`: a number in it with no money sign may be one. */
+  const reading = (line: string, bare: boolean) => {
+    const several = besides(line, bare);
+    const text = several?.main ?? line;
+    const money = several?.prices ?? (text ? pricesIn(text, bare) : []);
+    const all = !money.length && signed && !bare ? pricesIn(text, "cents") : money;
+    // ("跨年菜单 12.31": the day it's for)
+    const prices = all.length === 1 && MENU_LAST.test(trimmed(text.slice(0, all[0].from))) && /^(?:1[0-2]|0?[1-9])\.(?:[12]\d|3[01]|0?[1-9])$/.test(text.slice(all[0].from, all[0].to).trim()) ? [] : all;
+    const name = prices.length ? trimmed(text.slice(0, prices[0].from)) : "";
+    const not = prices.length > 0 && ((!several && !/^[\d二两三四五六七八九十]/.test(text) && !text.replace(SO_MANY, "").trim()) || NOT_GOODS.test(name) || NOT_NAMES.test(name) || MORE.test(name) || /\+\s*$/.test(text.slice(0, prices[0].from)) || (!name && NOT_GOODS.test(text)) || NOT_AFTER.test(text.slice(prices[0].to)));
+    const read = prices.length && !not ? led(entriesOf(text, prices)) : { entries: [], part: "" };
+    const last = read.entries.at(-1);
+    if (last && several) last.detail = cut([last.detail, ...several.notes].filter(Boolean).join(CJK.test(last.name) ? "，" : ", "), DETAIL_MAX);
+    return { text, ...read, not };
+  };
   const rows = lines.map((raw, at) => {
     const heads = columnsIn(fulls[at]);
     if (heads.length && fulls.slice(at + 1).some((full) => byColumns(full, heads).length)) {
@@ -1124,28 +1312,31 @@ function pass(lines: readonly string[], loose: boolean): Pasted {
       return { raw: raw.trim(), no: null, mark: "", text: "", entries: [], part: "", not: false };
     }
     const full = counted.size > 2 && counted.has(at) ? fulls[at].replace(NO_DOT, "$1. ") : fulls[at];
-    const { no, text } = unnumbered(full);
-    const across = [byColumns(text, columns), byPairs(text, loose)].find((some) => some.length) ?? [];
-    if (across.length) return { raw: raw.trim(), no, mark: no !== null ? "no" : "", text, entries: across, part: "", not: false };
-    const money = text ? pricesIn(text, loose) : [];
-    const prices = !money.length && signed ? pricesIn(text, "cents") : money;
-    const name = prices.length ? trimmed(text.slice(0, prices[0].from)) : "";
-    const not = prices.length > 0 && (NOT_GOODS.test(name) || NOT_NAMES.test(name) || MORE.test(name) || /\+\s*$/.test(text.slice(0, prices[0].from)) || (!name && NOT_GOODS.test(text)) || NOT_AFTER.test(text.slice(prices[0].to)));
+    const { no, text: line } = unnumbered(full);
+    const across = [byColumns(line, columns), byPairs(line, loose)].find((some) => some.length) ?? [];
+    if (across.length) return { raw: raw.trim(), no, mark: no !== null ? "no" : "", text: line, entries: across, part: "", not: false };
     // how its line begins: by number, with a dot, with a picture
-    const mark = no !== null ? "no" : markOf(raw);
-    return { raw: raw.trim(), no, mark, text, ...(prices.length && !not ? led(entriesOf(text, prices)) : { entries: [], part: "" }), not };
+    return { raw: raw.trim(), no, mark: no !== null ? "no" : markOf(raw), ...reading(line, loose) };
   });
   // (a line that forgot its sign, "Scones 12" between "Egg tart $2.75" and "Pie $18": written as they are, and about as much)
   const costs = rows.flatMap((row) => row.entries.map((one) => one.price));
   const [low, high] = [Math.min(...costs) / 3, Math.max(...costs) * 3];
+  // ("蛋挞 14 猪肉白菜馅", where no line has a sign: the one number in it is its price, if more of them go so or the others' prices are like it)
+  if (loose) {
+    const some = rows.flatMap((row) => {
+      const m = row.entries.length || row.not || NOT_GOODS.test(row.text) || REACH.test(row.text) || NO_SUM.test(row.text) ? null : MIDDLE.exec(row.text);
+      return m ? [{ row, cents: Number(m[2]) * 100, text: `${m[1]}$${row.text.slice(m[1].length)}` }] : [];
+    });
+    for (const { row, cents, text } of some) if (some.length > 1 || (costs.length > 1 && cents >= low && cents <= high)) Object.assign(row, reading(text, true));
+  }
   const usual = rows.filter((row) => row.entries[0]?.name).map((row) => row.mark);
   if (signed && usual.length > 1)
     for (const row of rows) {
-      if (row.entries.length || row.not || !row.text || !usual.every((mark) => mark === row.mark) || NOT_GOODS.test(row.text) || REACH.test(row.text) || NO_COST.test(row.text)) continue;
-      const { stock, perBuyer } = limits(row.text);
-      if (stock !== null || perBuyer !== null) continue;
-      const some = pricesIn(row.text, true);
-      if (some.length && some.every(({ cents }) => cents >= low && cents <= high)) Object.assign(row, led(entriesOf(row.text, some)));
+      if (row.entries.length || row.not || !row.text || !usual.every((mark) => mark === row.mark) || NOT_GOODS.test(row.text.replace(LEAST_OF, "")) || REACH.test(row.text) || NO_COST.test(row.text)) continue;
+      const so = limits(row.text);
+      if ((so.stock !== null || so.perBuyer !== null) && !pricesIn(so.text, true).length) continue;
+      const again = reading(saidPlainly(row.text, true), true);
+      if (!again.not && again.entries.length && again.entries.every(({ price }) => price >= low && price <= high)) Object.assign(row, again);
     }
   // (one good a line, as the rest of them: "Tamales Pork $3 / Cheese $3.5" is one, and "凉皮微辣 9 / 特辣 9.5")
   const several = rows.filter((row) => new Set(row.entries.map((one) => one.name)).size > 1);
@@ -1239,7 +1430,8 @@ function pass(lines: readonly string[], loose: boolean): Pasted {
   /** "2. 奶茶", and under it, with no mark of their own, "原味 $5", "芋泥 $6": how many lines are its. */
   const kindsUnder = (at: number): number => {
     const { mark, entries, text, not } = rows[at];
-    if (TITLE.test(text) || LIST_NAME.test(text) || NOT_HEAD.test(text)) return 0;
+    // (…nor is "* Raw honey - 20" what the line under it is a kind of: it forgot its sign)
+    if (TITLE.test(text) || LIST_NAME.test(text) || NOT_HEAD.test(text) || /\p{L}\s*[-–—:=.…]*\s*\d{1,3}(?:\.\d{1,2})?$/u.test(text)) return 0;
     if (!mark && !entries.length && !not && text && !headIn(text) && !NOT_GOODS.test(text) && !REACH.test(text) && Array.from(trimmed(text)).length <= 12) {
       let to = at + 1;
       while (priced(rows[to]) && !rows[to].mark && rows[to].entries.length === 1) to++;
@@ -1258,12 +1450,25 @@ function pass(lines: readonly string[], loose: boolean): Pasted {
     while (priced(rows[to]) && !rows[to].mark) to++;
     return to - at - 1;
   };
+  // ("【鲜肉馄饨】", a line about it, "价格14刀", and so on for every one of them: those are the goods' names, and no sections)
+  const inBrackets = rows.flatMap((row, at) => (row.no === null && !row.entries.length && headIn(row.text) ? [at] : []));
+  const each = inBrackets.map((at, n) => ({ at, under: rows.slice(at + 1, inBrackets[n + 1] ?? rows.length).filter((row) => row.text && !row.not) })).filter(({ under }) => under.some((row) => row.entries.length));
+  const bracketed = new Set(each.length > 1 && each.every(({ at, under }) => !PART.test(headIn(rows[at].text)) && !under[0].entries.length && under.filter((row) => row.entries.length).length === 1 && under.every((row) => row.entries.length < 2 && !row.entries[0]?.name)) ? each.map(({ at }) => at) : []);
+  /** "红烧肉", and under it "小份 $12", "大份 $18": how many of them, whatever good comes right after. */
+  const sizesUnder = (at: number): number => {
+    const { mark, entries, text, not } = rows[at];
+    if (mark || entries.length || not || !text || headIn(text) || TITLE.test(text) || LIST_NAME.test(text) || NOT_GOODS.test(text) || REACH.test(text) || PART.test(trimmed(text)) || Array.from(trimmed(text)).length > 40) return 0;
+    let to = at + 1;
+    while (rows[to]?.entries.length === 1 && !rows[to].mark && (rows[to].entries[0].name ? SIZE.test(rows[to].entries[0].name) : rows[to].entries[0].variant || rows[to].entries[0].pack)) to++;
+    return to - at > 2 ? to - at - 1 : 0;
+  };
   let skip = 0;
   /** what stands above was a good and its kinds, whatever the rest of the list is like */
   let told = false;
   for (const [at, row] of rows.entries()) {
     if (at < skip) continue;
-    const under = kindsUnder(at);
+    // (a line between the name and its sizes is said of it: the name is the one above)
+    const under = (above.every((one) => one.head) && sizesUnder(at)) || kindsUnder(at);
     if (under && !(row.no === 1 && goods.length && (numbered || joining) && !goesOn(at))) {
       drop();
       const text = trimmed(unTagged(row.text));
@@ -1303,7 +1508,7 @@ function pass(lines: readonly string[], loose: boolean): Pasted {
     if (row.entries.length) {
       told = false;
       const [first] = row.entries;
-      if (!first.name && first.variant && row.entries.length === 1 && above.length === 1 && !/\d/.test(first.variant) && rows[at + 1]?.entries[0]?.name) [first.name, first.variant] = [first.variant, ""];
+      if (!first.name && first.variant && row.entries.length === 1 && above.length === 1 && !/\d|[份只杯盒碗瓶]$/.test(first.variant) && rows[at + 1]?.entries[0]?.name) [first.name, first.variant] = [first.variant, ""];
       lastMark = row.mark;
       if (first.name) {
         // "米", then "· 五常大米 $45"; "MAINS" after an empty line: the line above is a heading
@@ -1325,6 +1530,12 @@ function pass(lines: readonly string[], loose: boolean): Pasted {
       } else if (above.length) {
         // ("Drinks:", "Focaccia", "Half $9": the name is what stands under the heading)
         if (above[0].head && above.length > 1) above.shift();
+        // ("本周菜单" on the first line, and the first good right under it)
+        while (!goods.length && above.length > 1 && !above[0].head && (MENU_LAST.test(above[0].text) || TITLE.test(above[0].text))) {
+          const [own] = above.splice(0, 1);
+          if (title) left.push(own.raw);
+          else title = cut(own.text, 40);
+        }
         const [name, ...more] = above;
         lastName = cut(name.text, NAME_MAX);
         if (name.head) {
@@ -1341,7 +1552,7 @@ function pass(lines: readonly string[], loose: boolean): Pasted {
         left.push(row.raw);
       } else if (lastName) {
         const before: PastedGood | undefined = goods.at(-1);
-        for (const entry of row.entries) put({ ...entry, name: entry.name || lastName, variant: entry.variant || entry.pack || String(goods.filter((one) => one.name === lastName).length + 1), ...(entry.variant ? {} : { pack: "" }) });
+        for (const entry of row.entries) put({ ...entry, name: entry.name || lastName, variant: entry.variant || entry.pack || wholeOf(row.text) || String(goods.filter((one) => one.name === lastName).length + 1), ...(entry.variant ? {} : { pack: "" }) });
         // (the one before it has a size too, or it couldn't be told from this one)
         if (before && !before.variant) {
           before.variant = before.pack || (CJK.test(before.name) ? "标准" : "Regular");
@@ -1364,9 +1575,19 @@ function pass(lines: readonly string[], loose: boolean): Pasted {
     }
     const said = trimmed(unTagged(row.text));
     if (!said) continue;
+    if (good && NOTE_MARK.test(row.raw)) {
+      tell(good, said);
+      continue;
+    }
     const follows = rows[at + 1];
     // ("🍰 甜品 🍰", "点心": a part of the menu by its name, with goods after it)
-    const head = row.no !== null ? "" : headIn(row.text) || (PART.test(said) && priced(follows) && !!follows.entries[0]?.name ? said : "") || (bareHeads && !row.mark && SHORT_HEAD.test(said) && !NOT_HEAD.test(said) && follows?.mark && follows.entries[0]?.name ? said : "");
+    const head = row.no !== null ? "" : headIn(row.text) || ((PART.test(said) || said.split(IN_TWO).some((one) => PART.test(one))) && priced(follows) && !!follows.entries[0]?.name ? said : "") || (bareHeads && !row.mark && SHORT_HEAD.test(said) && !NOT_HEAD.test(said) && follows?.mark && follows.entries[0]?.name ? said : "");
+    if (head && bracketed.has(at)) {
+      drop();
+      over();
+      above = [{ text: head, raw: row.raw }];
+      continue;
+    }
     if (head) {
       drop();
       section = head;
@@ -1400,7 +1621,7 @@ function pass(lines: readonly string[], loose: boolean): Pasted {
     if (before && before.price !== good.price) left.push(`${[before.name, before.variant, before.pack].filter(Boolean).join(" ")} $${(before.price / 100).toFixed(2).replace(/\.00$/, "")}`);
     once.push({ ...good, section: heads.size > 1 && parts.size > 1 ? cut(good.section, SECTION_MAX) : "", pack: good.pack || (before?.pack ?? ""), detail: good.detail || (before?.detail ?? "") });
   }
-  return { goods: noTwoAlike(asOptions(once).flatMap(inKinds)).slice(0, ITEMS_MAX), title, left: left.filter((line) => /[\p{L}\d]/u.test(line)) };
+  return { goods: shortNames(noTwoAlike(asOptions(once).flatMap(inKinds))).slice(0, ITEMS_MAX), title, left: left.filter((line) => /[\p{L}\d]/u.test(line)) };
 }
 
 // ---------- words read off a picture ----------
@@ -1420,6 +1641,7 @@ const PART = new RegExp(
   "i",
 );
 /** What a list of goods is called: "本周团购清单", "This week's menu". */
+const MENU_LAST = /(?:菜单|菜單|菜牌|餐单|餐單|价目表?|價目表?|预告|預告|上新|开团|開團|团购|團購|清单|清單|接[龙龍]|跨年|元旦|menu|list)$/i;
 const LIST_NAME = /本周|今日|周[一二三四五六日天]|预告|上新|开团|团购|清单|预订|接龙|this week|pre-?order|bake sale|\bmenu\b/i;
 /** What a menu is called, or whose it is: "周末菜单", "阿珍私房菜", "Granny's Kitchen". */
 const TITLE = /菜单|菜單|菜牌|餐单|餐單|价目|價目|价格表|价单|私房菜?$|厨房|廚房|小厨|餐厅|餐廳|饭店|飯店|酒楼|酒樓|食堂|工作室|(?:坊|铺|鋪|店|屋|馆|館|家|记|記|居|阁|园|堂)$|\bmenus?\b|price ?list|\b(?:kitchen|bakery|caf[eé]|restaurant|bistro|eatery|deli|studio|farms?)\b/i;
@@ -1448,6 +1670,7 @@ function fromPicture(lines: readonly string[]): { lines: string[]; lost: string[
     : !text ? "count"
     : PRICE_ALONE.test(text) || TWO_ALONE.test(text) || EACH_ALONE.test(text) || (bare && NUMBER_ALONE.test(text)) ? "price"
     : NUMBER_ALONE.test(text) ? "count"
+    : NOTE_MARK.test(raw) ? "other"
     : pricesIn(text, false).length || NOT_GOODS.test(text) || REACH.test(text) || NO_PRICE.test(text) || JOINING.test(text) ? "other"
     : "words";
   const seen = rows.map((row) => ({ row, kind: kindOf(row) }));
