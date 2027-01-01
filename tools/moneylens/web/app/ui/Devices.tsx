@@ -10,7 +10,8 @@ import type { Ask } from "../../../src/app/door";
 import { t, type Key } from "../i18n";
 import { dateText, timeText } from "./aside";
 import { dayHere, Head, Note, todayHere, useLang } from "./common";
-import { MARK, Sign } from "./glyphs";
+import { Sign } from "./glyphs";
+import { MARK } from "./marks";
 import { dayText } from "./meters";
 
 /** Translate recognized device labels and display any other label as received. */

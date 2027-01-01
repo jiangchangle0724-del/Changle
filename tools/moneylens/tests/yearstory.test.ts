@@ -26,7 +26,7 @@ test("the demo's year: its months, the trip that made August the biggest, the gr
   const store = await empty();
   fillDemo(store, "2026-12-25");
   const s = storyOf(store, "2026", "2026-12-25")!;
-  assert.deepEqual([s.year, s.currency, s.months.length, s.lines], ["2026", "CAD", 6, 200]);
+  assert.deepEqual([s.year, s.currency, s.months.length, s.lines], ["2026", "CAD", 6, 201]);
   assert.equal(s.whole.spending, s.months.reduce((sum, m) => sum + m.spending, 0), "the year is the sum of its months");
   assert.equal(s.whole.net, s.whole.income - s.whole.spending);
   assert.deepEqual([s.most!.month, s.most!.amount, s.most!.why!.category], ["2026-08", 370_173, "travel"]);

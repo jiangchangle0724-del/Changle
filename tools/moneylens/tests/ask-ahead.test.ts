@@ -139,10 +139,11 @@ test("enough or not: after the bill that is named, or on the lowest day", async 
 
 test("when a card is to be paid, and what is owed on it now", async () => {
   const store = await demo(), next = cardsAhead(store, today, today, lastPlanned(today));
-  assert.equal(next[0]!.items[0]!.day, "2027-01-08");
+  // (on the twenty-fourth, as each month; its statement gives it until the day after)
+  assert.deepEqual(next[0]!.items.map((d) => [d.day, d.by]), [["2026-12-24", "2026-12-25"], ["2027-01-24", undefined]]);
   for (const q of ["信用卡什么时候还", "信用卡几号还", "什么时候还卡", "还款日是哪天", "下次还信用卡是什么时候", "下个月要还多少信用卡", "信用卡账单什么时候付", "When is my credit card due?", "next credit card payment", "credit card due date", "when do I pay my credit card"]) {
-    const x = told(store, q, "card");
-    assert.deepEqual([x.ahead[0]!.items.map((d) => [d.day, d.amount]), x.owed.map((a) => a.kind)], [[["2027-01-08", next[0]!.items[0]!.amount]], ["credit"]], q);
+    const x = told(store, q, "card"), one = next[0]!.items[q.includes("下个月") ? 1 : 0]!;
+    assert.deepEqual([x.ahead[0]!.items.map((d) => [d.day, d.amount, d.by]), x.owed.map((a) => a.kind)], [[[one.day, one.amount, one.by]], ["credit"]], q);
     assert.equal(x.ahead[0]!.items[0]!.to, x.owed[0]!.id, "the payment is known to be that card's");
   }
   assert.equal(told(store, "信用卡欠多少", "owe").accounts.length, 1);

@@ -91,7 +91,8 @@ const pairs: Pair[] = [
   ["外食花店花了多少", "How much did I spend at 外食花店?", "total", [chip("merchant", "外食花店")], 1100, [15]],
   ["昨天书屋花了多少", "How much did I spend at 昨天书屋?", "total", [chip("merchant", "昨天书屋")], 600, [16]],
 
-  ["上个月外食有几笔", "How many dining transactions last month?", "count", [last, out], 3, meals],
+  // (two meals, and what was given back of one of them: no third)
+  ["上个月外食有几笔", "How many dining transactions last month?", "count", [last, out], 2, meals],
   ["这个月外食几次", "How many times did I spend on dining this month?", "count", [current, out], 2, [31, 32]],
   ["Costco 有几笔", "How many transactions at Costco?", "count", [costco], 2, [26, 33]],
   ["上月超过50的有几笔", "How many transactions over $50 last month?", "count", [prev, chip("amount", "超过50", "over $50")], 1, [26]],
@@ -100,7 +101,8 @@ const pairs: Pair[] = [
   ["上个月 $50 有几笔", "How many $50 transactions last month?", "count", [last, chip("amount", "$50")], 1, [20]],
   ["上月收入几笔", "How many income transactions last month?", "count", [prev, income], 1, [24]],
 
-  ["上个月外食平均多少", "What was my average dining last month?", "average", [last, out], 2500, meals],
+  // (what was given back makes them cheaper, and is no third to share it by)
+  ["上个月外食平均多少", "What was my average dining last month?", "average", [last, out], 3750, meals],
   ["本月外食平均多少", "Average dining this month?", "average", [now, out], 4750, [31, 32]],
   // (over whole months: this one is not over, and a month with none of it counts as nothing)
   ["平均每个月外食花了多少", "Average dining per month?", "average", [out], 4500, [11, ...meals]],
@@ -328,4 +330,17 @@ test("only the closest three of what could be asked are offered for an unknown q
   assert.equal(near[0], choices[3]);
   assert.ok(near.every((q) => choices.includes(q)));
   assert.equal(new Set(near).size, 3);
+});
+
+test("somebody who only ever pays is asked about by name: what they paid, and when; a shop's is still what was spent there", async () => {
+  const { store, line } = await fixture();
+  line(60, "11-20", "Cedar Grill", 900, "dining", { account: card }); // (a shop that gave something back is a shop)
+  for (const [q, value] of [["how much did River Works pay me in November", 230000], ["11 月 River Works 给了我多少", 230000], ["River Works 11 月发了多少钱", 230000], ["how much money from River Works in November", 230000], ["Cedar Grill 11 月多少钱", 2100], ["how much did I pay Cedar Grill in November", 2100]] as const) {
+    const a = answer(store, q);
+    assert.deepEqual([a.income, a.results.map((r) => r.value)], [q.includes("River"), [value]], q);
+  }
+  for (const [q, on] of [["when did River Works pay me", "2026-12-01"], ["River Works 什么时候给的钱", "2026-12-01"], ["River Works 什么时候发给我的", "2026-12-01"], ["Late Lunch 什么时候付的", "2026-12-05"], ["when did I last pay Cedar Grill", "2026-11-03"]] as const) {
+    const a = answer(store, q);
+    assert.deepEqual([a.intent, a.results[0]!.on], ["latest", on], q);
+  }
 });

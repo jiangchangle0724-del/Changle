@@ -10,7 +10,7 @@ import type { Shown } from "./transactions";
 export const newestFirst = (a: Txn, b: Txn): number => (a.posted < b.posted ? 1 : a.posted > b.posted ? -1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /**
- * The lines nothing has filed: no choice of the person's, no rule, no name of theirs, no word of the dictionary; on the
+ * The lines nothing has filed (one that pays another back waits for that one alone): no choice of the person's, no rule, no name of theirs, no word of the dictionary; on the
  * accounts still open, newest first. A split line is filed in its parts, and a move between the person's own accounts
  * (a pair) is filed as one, so neither is among them.
  */
@@ -26,5 +26,5 @@ function findUnsorted(store: Store): Shown[] {
     .filter((txn) => txn.category === undefined || !known.has(txn.category))
     .sort(newestFirst)
     .map((txn) => ({ txn, account: open.get(txn.account)!, classified: classify(txn, book) }))
-    .filter((row) => row.classified.category === null);
+    .filter((row) => row.classified.category === null && row.classified.source !== "back");
 }

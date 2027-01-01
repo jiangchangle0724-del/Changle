@@ -72,14 +72,14 @@ export function Many({ items, reading, done, store, refused, look, settle, keep,
   const following = (group: Group): ReadonlySet<number> => new Set(group.fresh ? group.items.filter((item) => item.at === "found" && !nothingNew(item) && lookOf(item) === "guessed").slice(1).map((item) => item.key) : []);
   /** `asked`: whose it is stands over it, for all of the account's at once. `follows`: it waits for the one above. */
   const statement = (item: Of, asked: boolean, follows: boolean) => {
-    if (item.at === "saved") return row(item, spanText(item), null, <span class="many-in"><IconCheck />{item.added === 0 && item.filled > 0 ? t("manyFilled", { n: item.filled }) : t("manySaved", { n: item.added })}</span>);
+    if (item.at === "saved") return row(item, spanText(item), null, <span class="many-in"><IconCheck />{item.added > 0 || (!item.filled && !item.noted) ? t("manySaved", { n: item.added }) : item.filled > 0 ? t("manyFilled", { n: item.filled }) : t("manyNoted")}</span>);
     const { counts } = item.shown;
     if (nothingNew(item)) return row(item, spanText(daysOf(item)), null, <span class="many-none">{t("manyAllHeld")}</span>);
     if (follows) return row(item, spanText(daysOf(item)), null, <span class="many-none">{t("manyFresh", { n: counts.fresh })}</span>);
     const looks = lookOf(item), why = asked && looks === "whose" ? null : looks, held = counts.exact > 0 && <span>{t("manyHeld", { n: counts.exact })}</span>;
     return why
       ? row(item, spanText(daysOf(item)), <><span class="many-why">{t(why === "unread" && item.read.from === "shots" ? "manyCut" : why === "mismatch" && item.statement.off ? "manySumsOff" : why === "whose" && "fresh" in item.target ? "manyWhoseHeld" : LOOKS[why], { n: why === "unread" ? item.statement.unread : counts.likely })}</span>{held}</>, check)
-      : row(item, spanText(daysOf(item)), held, <strong class="many-count">{counts.fresh === 0 ? t("manyFills", { n: item.shown.fills.length }) : t("manyFresh", { n: counts.fresh })}</strong>);
+      : row(item, spanText(daysOf(item)), held, <strong class="many-count">{counts.fresh > 0 ? t("manyFresh", { n: counts.fresh }) : item.shown.fills.length > 0 ? t("manyFills", { n: item.shown.fills.length }) : t("manyDue")}</strong>);
   };
   const files = items.filter((item) => item.at === "unclear" || item.at === "refused");
   const waiting = items.filter((item) => item.at === "reading").length;
@@ -105,7 +105,7 @@ export function Many({ items, reading, done, store, refused, look, settle, keep,
       </section>
       {/* (over a phone's bar while the list is longer than the screen) */}
       {!reading && (plain.length > 0
-        ? <div class="import-go"><button type="button" class="btn btn-primary btn-block" onClick={keep}>{lines === 0 ? t("previewFill", { n: fills }) : t("manySave", { n: lines })}</button></div>
+        ? <div class="import-go"><button type="button" class="btn btn-primary btn-block" onClick={keep}>{lines > 0 ? t("manySave", { n: lines }) : fills > 0 ? t("previewFill", { n: fills }) : t("previewDueKeep")}</button></div>
         : open.length === 0 && <button type="button" class="btn btn-primary btn-block" onClick={finish}>{t("importDone")}</button>)}
       {!reading && done.statements === 0 && <button type="button" class="btn btn-quiet btn-block" onClick={other}>{t("manyOther")}</button>}
       {!reading && done.statements > 0 && open.length + plain.length > 0 && <button type="button" class="btn btn-quiet btn-block" onClick={finish}>{t("manyLater")}</button>}

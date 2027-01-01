@@ -36,6 +36,7 @@
  * each account under a heading with its number ("Chequing Account # …"), so each comes back as a
  * statement of its own.
  */
+import { askedIn } from "./cardbill";
 import { currencyNamed, currencySaid } from "./currency";
 import { addDays, dayNumber, parseDay, type DateStyle, type Day } from "./dates";
 import type { AccountKind, ParsedLine, ParsedStatement, ReadResult, Warning } from "./model";
@@ -1006,6 +1007,8 @@ function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonl
     if (unread.length) warnings.add("lines-left-out");
     const last4 = heading.last4 ?? said.last4;
     const begins = from ?? openedOn;
+    // (what a card's statement asks for: when, and how much at least)
+    const asked = credit && !several ? askedIn(laid, style, to ?? lines.at(-1)!.posted, currency, decimal) : {};
     // (what is called savings over the table can be an offer: where most lines are none of a savings account's, it was)
     const kept = kind === "savings" && says.called && !heading.kind && !hints.kind && lines.filter((line) => anyones(saidIn(line))).length * 2 < lines.length ? undefined : kind;
     const statement: ParsedStatement = {
@@ -1015,6 +1018,7 @@ function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonl
       ...(to ? { to, closingAsOf: to } : {}),
       ...(opening === undefined ? {} : { opening }),
       ...(closing === undefined ? {} : { closing }),
+      ...asked,
       lines,
       unread: unread.length,
       ...wordsOf(unread),

@@ -20,6 +20,7 @@ const SHOPS = {
   cinema: { text: "月镜影院 MOONMIRROR CINEMA", category: "entertainment" },
   courts: { text: "石阶球馆 STONESTEP COURTS", category: "entertainment" },
   pharmacy: { text: "蕨瓣药房 FERNPETAL PHARMACY", category: "health" },
+  dentist: { text: "月贝牙科 MOONCOWRIE DENTAL", category: "health", note: "洗牙，保险报了大部分 · A cleaning, most of it paid by insurance" },
   travel: { text: "灯舟旅行 DRIFTLANTERN TRAVEL", category: "travel" },
   gifts: { text: "丝结礼物 TULLEKNOT GIFTS", category: "gifts" },
 } as const;
@@ -31,7 +32,7 @@ const SHOPS = {
 const MONTHS: readonly (readonly (readonly [day: number, shop: keyof typeof SHOPS, cents: number])[])[] = [
   [
     [3, "grocer", 9240], [4, "coffee", 545], [6, "supper", 5240], [7, "ride", 1840], [9, "courts", 2400], [10, "grocer", 11315], [11, "coffee", 680], [12, "sundries", 4690],
-    [13, "market", 4385], [14, "noodles", 2875], [16, "pharmacy", 2245], [17, "grocer", 8890], [19, "home", 8900], [20, "supper", 6115], [21, "cinema", 3200], [21, "ride", 2215],
+    [13, "market", 4385], [14, "noodles", 2875], [16, "dentist", 2245], [17, "grocer", 8890], [19, "home", 8900], [20, "supper", 6115], [21, "cinema", 3200], [21, "ride", 2215],
     [22, "noodles", 2140], [24, "grocer", 12460], [25, "coffee", 725], [27, "market", 3870],
   ],
   [
@@ -86,11 +87,11 @@ export function fillDemo(store: Store, today: Day): void {
   /** What was put on the card the month before: each month pays that off, so the card owes no more than a month. */
   let owed = 98650;
   const balances = new Map([[chequing, 480000], [credit, -owed], [savings, 1200000]]);
-  const statement = (account: string, from: Day, to: Day, lines: Line[], duplicate = false): void => {
+  const statement = (account: string, from: Day, to: Day, lines: Line[], duplicate = false, asks: { due?: Day; least?: number } = {}): void => {
     const importId = id();
     const opening = balances.get(account)!;
     const closing = opening + lines.reduce((sum, l) => sum + l.amount, 0);
-    put("import", BOOK, { id: importId, account, parser: "demo-csv", at: `${to}T00:00:00.000Z`, from, to, lines: lines.length, duplicates: 0, reconciliation: "reconciled", opening, closing });
+    put("import", BOOK, { id: importId, account, parser: "demo-csv", at: `${to}T00:00:00.000Z`, from, to, lines: lines.length, duplicates: 0, reconciliation: "reconciled", opening, closing, ...asks });
     for (const l of lines) put("txn", groupOf(account), { ...l, importId, parser: "demo-csv" });
     // A second copy of the very same statement retains its stated balances, rather than inventing a second debit.
     if (!duplicate) balances.set(account, closing);
@@ -121,8 +122,14 @@ export function fillDemo(store: Store, today: Day): void {
     add(card, credit, 18, -699, "铃蕨音乐 BELLFERN MUSIC", { category: "subscriptions" });
     if (offset === 0) add(card, credit, 1, -7200, "苔盒年费 MOSSPARCEL ANNUAL", { category: "subscriptions" });
     // and what a month is made of besides, never twice the same
-    for (const [n, shop, cents] of MONTHS[offset + 5]!) add(card, credit, n, -cents, SHOPS[shop].text, SHOPS[shop].category ? { category: SHOPS[shop].category } : {});
+    for (const [n, shop, cents] of MONTHS[offset + 5]!) {
+      const { text, category, note }: { text: string; category?: string; note?: string } = SHOPS[shop];
+      // (last month's cinema was for two, and the other half has not come yet: ACC-11)
+      add(card, credit, n, -cents, text, { ...(category ? { category } : {}), ...(note ? { note } : {}), ...(offset === -1 && shop === "cinema" ? { owed: cents / 2 } : {}) });
+    }
     if (offset === -1) add(card, credit, 26, 1800, "绒勺退款 VELVETSPOON REFUND", { category: "dining" });
+    // Half of the supper on the twenty-fifth, from who was there: not filed yet, for the quick sort to ask about (ACC-10).
+    if (offset === -1) add(bank, chequing, 27, 3560, "INTERAC E-TRANSFER FROM JUNIPER FALLOW");
     // The split is on day one of the current month, so even a demo opened on the first has one to inspect.
     if (offset === 0) {
       // Market stalls and one mixed basket: even on day one the demo has lines to look through.
@@ -135,7 +142,7 @@ export function fillDemo(store: Store, today: Day): void {
     }
     const spent = -card.reduce((sum, l) => sum + l.amount, 0);
     for (const [n, other, into, amount, pairKind, description] of [
-      [8, credit, card, owed, "card-payment", "演示还卡 DEMO CARD PAYMENT"],
+      [24, credit, card, owed, "card-payment", "演示还卡 DEMO CARD PAYMENT"],
       [16, savings, saved, 35000, "transfer", "演示存钱 DEMO SAVINGS MOVE"],
     ] as const) {
       if (day(n) > end) continue;
@@ -148,7 +155,8 @@ export function fillDemo(store: Store, today: Day): void {
     add(saved, savings, 1, 235 + offset * 7, "演示利息 DEMO INTEREST", { category: "interest" });
     for (const [account, lines] of [[chequing, bank], [credit, card], [savings, saved]] as const) {
       lines.sort((a, b) => a.posted.localeCompare(b.posted) || a.id.localeCompare(b.id));
-      statement(account, start, end, lines);
+      // (a month of the card's, once it is over, is to be paid by the twenty-fifth of the next)
+      statement(account, start, end, lines, false, account === credit && offset < 0 ? { due: addDays(end, 25), least: 1000 } : {});
     }
     // A complete small statement imported twice, with no paired line whose copy could break reciprocity.
     if (offset === 0) {

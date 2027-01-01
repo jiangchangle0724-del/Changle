@@ -67,6 +67,9 @@ test("a card's statement, through PDF.js: its lines, its balances, and the sums 
     closingAsOf: "2026-10-14",
     opening: -25000,
     closing: -11237,
+    // what it asks for: by when, and the least (cardbill.ts)
+    due: "2026-11-09",
+    least: 1000,
     lines: [],
     unread: 0,
     warnings: [],

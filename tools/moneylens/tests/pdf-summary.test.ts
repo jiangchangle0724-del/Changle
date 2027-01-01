@@ -1,8 +1,8 @@
 /**
  * What a statement says of itself over its table, its two balances and its period, on some thousands of invented first
  * pages (SEC-12): the names banks give them, in English and in French, in a list, in one piece with the amount, beside it,
- * or in a box whose names stand over their amounts; among limits, minimums, due dates and sentences that name a balance
- * too. Each is read right or not at all, and here all of them are read: a wrong one costs the person a look at a statement
+ * or in a box whose names stand over their amounts; and on a card's, when it is due and the least that has to be paid;
+ * among limits and sentences that name a balance too. Each is read right or not at all, and here all of them are read: a wrong one costs the person a look at a statement
  * that was fine, and one not read leaves it unchecked. A seed makes the same pages each time.
  */
 import assert from "node:assert/strict";
@@ -59,9 +59,9 @@ function pageOf(tongue: Tongue, random: () => number) {
   const opening = int(1, 400_000), rows = Array.from({ length: int(2, 6) }, () => ({ day: addDays(from, int(0, 26)), words: pick(tongue.shops), out: int(100, 30_000) }));
   rows.push({ day: addDays(from, 13), words: card ? tongue.paid : tongue.pay, out: -int(1_000, 90_000) });
   rows.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0));
-  const closing = rows.reduce((sum, row) => sum + (card ? row.out : -row.out), opening), due = tongue.long(addDays(to, 21));
+  const closing = rows.reduce((sum, row) => sum + (card ? row.out : -row.out), opening), by = addDays(to, 21), due = tongue.long(by), least = int(1_000, 90_000);
   const period = pick(tongue.period)(from, to), first = pick(tongue.opening[kind]), last = pick(tongue.closing[kind]);
-  const all: [string, string][] = [[first, money(opening)], [last, money(closing)]], others = card ? tongue.others.map(([name, what]): [string, string] => [name, what === "due" ? due : money(int(1_000, 900_000))]) : [];
+  const all: [string, string][] = [[first, money(opening)], [last, money(closing)]], others = card ? tongue.others.map(([name, what]): [string, string] => [name, what === "due" ? due : name === tongue.others[0]![0] ? money(least) : money(int(1_000, 900_000))]) : [];
   const runs = [run(card ? "Sample credit card, carte de credit" : "Sample Bank", 54, 26), run(period, 54, 44), ...(random() < 0.5 ? [run(`Date ${due}`, 440, 44)] : [])], way = pick(["list", "one", "beside", "box", "tall"]);
   let y = 70;
   const put = (...made: PdfRun[]) => void runs.push(...made);
@@ -88,7 +88,7 @@ function pageOf(tongue: Tongue, random: () => number) {
     have -= out;
     put(run(short(day), 54, y), run(words, 130, y), ...(card ? [ending(money(out, true), 560, y)] : [ending(money(Math.abs(out), true), out > 0 ? 380 : 470, y), ending(money(have, true), 560, y)]));
   }
-  return { runs, lines: rows.map((row) => -row.out), says: { from, to, opening: card ? -opening : opening, closing: card ? -closing || 0 : closing }, told: `${way}: ${capital(period)} | ${first} ${money(opening)} | ${last} ${money(closing)}` };
+  return { runs, lines: rows.map((row) => -row.out), says: { from, to, opening: card ? -opening : opening, closing: card ? -closing || 0 : closing, due: card ? by : undefined, least: card ? least : undefined }, told: `${way}: ${capital(period)} | ${first} ${money(opening)} | ${last} ${money(closing)}` };
 }
 
 for (const [name, tongue, pages] of [["English", EN, 1_500], ["French", FR, 1_000]] as const)
@@ -98,7 +98,7 @@ for (const [name, tongue, pages] of [["English", EN, 1_500], ["French", FR, 1_00
       const { runs, lines, says, told } = pageOf(tongue, random), read = readPdfStatement([{ width: 612, height: 792, runs }], { currency: "CAD" });
       assert.ok(read.ok, `${told}: ${read.ok ? "" : read.error}`);
       const [one] = read.statements;
-      assert.deepEqual({ from: one!.from, to: one!.to, opening: one!.opening, closing: one!.closing }, says, told);
+      assert.deepEqual({ from: one!.from, to: one!.to, opening: one!.opening, closing: one!.closing, due: one!.due, least: one!.least }, says, told);
       assert.deepEqual(one!.lines.map((line) => line.amount).sort(), [...lines].sort(), told);
       assert.equal(reconcile(one!.lines, one!.opening, one!.closing).status, "reconciled", told);
     }

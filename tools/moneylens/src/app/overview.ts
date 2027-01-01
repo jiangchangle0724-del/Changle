@@ -1,6 +1,6 @@
 /** Read-only descriptions of the person's past (ACC-4): in one currency (onemoney.ts), or in each account's own. */
 import { monthly, summarize, type Entry, type Totals } from "../core/analytics";
-import { classify, whoOf, writtenMerchant, type CategoryKind, type Classified } from "../core/classify";
+import { classify, merchantOf, whoOf, type CategoryKind, type Classified } from "../core/classify";
 import { addDays, addMonths, monthOf, type Day } from "../core/dates";
 import { howName, isMove, moveName, said } from "../core/how";
 import { add, total } from "../core/money";
@@ -9,6 +9,7 @@ import { tidyName } from "../core/tidyname";
 import type { Charge } from "../core/recurring";
 import type { Txn } from "../core/model";
 import type { Store } from "../vault/sync";
+import { cancelledOf, isOf } from "./cancelled";
 import { accounts, bookOf, txns } from "./ledger";
 import { onceFor } from "./once";
 import { inOne } from "./onemoney";
@@ -85,7 +86,7 @@ function draw(store: Store, o: { month?: string; today: Day }): Overview {
       if (txn.posted < first || txn.posted > last || kept.get(txn.account)!.currency !== currency || txn.pair !== undefined) continue;
       const classified = classify(txn, book);
       if (kindOf(classified.category ?? "") === "transfer") continue;
-      const name = lineMerchant(txn, classified), key = fold(name);
+      const name = merchantOf(txn, classified), key = fold(name);
       const was = by.get(key);
       by.set(key, was ? { merchant: was.merchant, amount: add(was.amount, -txn.amount), lines: was.lines + 1 } : { merchant: name, amount: -txn.amount, lines: 1 });
     }
@@ -109,8 +110,8 @@ function draw(store: Store, o: { month?: string; today: Day }): Overview {
   return { months, month, asOf, currencies };
 }
 
-/** The merchant the overview names: the person's name, the dictionary's, or the same guess for either direction, as its statement writes it. */
-export const lineMerchant = (txn: Pick<Txn, "description" | "memo">, classified: Classified): string => classified.merchant ?? writtenMerchant(whoOf(txn));
+/** The merchant the overview names (classify.ts). */
+export { merchantOf as lineMerchant };
 
 /**
  * What a line is called where nothing knows its merchant: whom the money went to or came from, as its statement says,
@@ -161,8 +162,14 @@ export function overviewData(store: Store, o: { from: Day; to: Day; asOf: Day; b
   const charges: (Charge & { account: string })[] = [];
   // money in that the overview counts as income (an income category, or not filed yet): where pay is found (C77)
   const incomes: (Charge & { account: string })[] = [];
-  const charge = (txn: Txn, currency: string, classified: Classified): boolean => txn.posted <= o.asOf && txn.amount < 0 && txn.pair === undefined && kindOf(classified.category ?? "") !== "transfer"
-    && charges.push({ id: txn.id, posted: txn.posted, amount: txn.amount, currency, merchant: lineMerchant(txn, classified), account: txn.account }) > 0;
+  // (cancelled by then, as the person says: it is among what was charged, and is not to come: ACC-12)
+  const gone = cancelledOf(store).filter((c) => c.on <= o.asOf);
+  const charge = (txn: Txn, currency: string, classified: Classified): boolean => {
+    if (txn.posted > o.asOf || txn.amount >= 0 || txn.pair !== undefined || kindOf(classified.category ?? "") === "transfer") return false;
+    const c = { id: txn.id, posted: txn.posted, amount: txn.amount, currency, merchant: merchantOf(txn, classified), account: txn.account };
+    charges.push(gone.some((g) => c.posted <= g.on && isOf(g, c)) ? { ...c, over: true } : c);
+    return true;
+  };
   if (o.back !== undefined) for (const { txn, currency } of seldomBefore(source, { back: o.back, from: o.from, to: o.to })) charge(txn, currency, classify(txn, book));
   for (const { txn, currency } of source) {
     // The month list and first month need dates only. Never classify years of history.
@@ -171,8 +178,8 @@ export function overviewData(store: Store, o: { from: Day; to: Day; asOf: Day; b
     entries.push({ account: txn.account, posted: txn.posted, amount: txn.amount, currency, category: classified.category, pair: txn.pair, splits: txn.splits });
     if (charge(txn, currency, classified)) continue;
     if (txn.posted <= o.asOf && txn.amount > 0 && txn.pair === undefined && !txn.splits?.length
-      && (classified.category === null || kindOf(classified.category) === "income")) {
-      incomes.push({ id: txn.id, posted: txn.posted, amount: txn.amount, currency, merchant: lineMerchant(txn, classified), account: txn.account });
+      && classified.source !== "back" && (classified.category === null || kindOf(classified.category) === "income")) {
+      incomes.push({ id: txn.id, posted: txn.posted, amount: txn.amount, currency, merchant: merchantOf(txn, classified), account: txn.account });
     }
   }
   return { entries, charges, incomes, kindOf };
