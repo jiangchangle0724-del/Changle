@@ -47,7 +47,7 @@ export default async (h) => {
     await h.js(`(document.querySelector(".ask-entry.is-small").addEventListener("click", (e) => { window.how = e.isTrusted ? "by Safari's own click" : "given by press.ts"; }, { once: true }), 1)`);
     await h.wait(ms);
     await h.tap(".ask-entry.is-small", 0);
-    h.check(await h.seen("#entry-amount", 15000), `记一笔, pressed ${ms} ms after it is there, opens at the first press (${await h.js("window.how")})`);
+    h.check(await h.seen("#entry-amount", 15000), `记一笔, pressed ${ms} ms after it is there, opens at the first press (${await h.js("window.how").catch(() => "the page is too busy to say how")})`);
   }
   h.check(!(await h.errors()).length, `no errors (${JSON.stringify(await h.errors())})`);
 };

@@ -30,8 +30,11 @@ export function everyPress(): void {
     }, 120);
   });
   listen("pointercancel", () => { on = over = null; });
-  // (a tap that goes on as it should: pressed, and let go)
-  listen("mousedown", (e) => { if (e.target !== document.documentElement) on = over = null; });
+  // (a tap that goes on as it should: pressed, and let go. Its own after all, when it has been given already: see below)
+  listen("mousedown", (e) => {
+    if (given && near(e.target) === given) e.preventDefault();
+    else if (e.target !== document.documentElement) on = over = null;
+  });
   listen("mousemove", (e) => {
     const was = on;
     if (!up || !was || near(e.target) !== was) return;
@@ -42,6 +45,7 @@ export function everyPress(): void {
       if (was.isConnected) (given = was).click();
     });
   });
-  // (should its own come after all, once is enough)
+  // (should its own come after all, once is enough: on a slow phone it did, a tenth of a second later. Nor does that one take
+  // the focus from what the press has opened)
   listen("click", (e) => { if (e.isTrusted && given && near(e.target) === given) e.preventDefault(), e.stopImmediatePropagation(); });
 }
