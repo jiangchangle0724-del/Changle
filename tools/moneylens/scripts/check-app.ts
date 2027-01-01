@@ -5139,7 +5139,7 @@ try {
     await on.getByRole("heading", { name: "存好了", exact: true }).waitFor();
     await on.getByRole("button", { name: "好了", exact: true }).click();
     await homeTitle(on).waitFor();
-    assert.equal(await came() - before, 3560 + 3438 + 4436 + 1200 + 777 + 360);
+    assert.equal(await came() - before, 3560 + 3438 + 4436 + 1200 + 777 + 360 + 4497, "and the receipt's");
     // (nothing but the app's own files was asked for, by nothing that could carry a picture; and nothing of one was kept in the browser)
     assert.deepEqual([...new Set(sent)].filter((one) => !/^GET \/assets\/(?:ocr\.js|ort\.wasm|(?:find|read)\.onnx|[\w-]+\.(?:js|css|woff2|svg))$/.test(one)), []);
     assert.ok(["ocr.js", "ort.wasm", "find.onnx", "read.onnx"].every((name) => sent.includes(`GET /assets/${name}`)), [...new Set(sent)].join());
