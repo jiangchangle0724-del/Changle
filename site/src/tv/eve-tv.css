@@ -1,5 +1,6 @@
 /* 零点节目 on the big screen (EveTv.tsx), in the stage's own pixels (1600 across, at least 900 high), over all of the screen:
-   past the stage's edges too (tv/stageOf.ts). The countdown, the fireworks and the toast (fire/fire.css) come over it. */
+   past the stage's edges too (tv/stageOf.ts). The countdown, the fireworks and the toast (fire/fire.css, 380) come over it, and
+   over them the film: it counts to midnight itself, and the sky is ready under it. */
 .eve-tv,
 .eve-film[data-at="show"] {
   position: absolute;
@@ -42,7 +43,7 @@
   background: #000;
 }
 .eve-film[data-at="show"] {
-  z-index: 372;
+  z-index: 384;
   opacity: 1;
   pointer-events: auto;
   background: #000;
@@ -99,6 +100,40 @@
   content: "";
   position: fixed;
   inset: -2000px;
+}
+
+/* ---------- it is about to begin ---------- */
+.eve-soon {
+  position: absolute;
+  z-index: 371;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding-bottom: 150px;
+  text-align: center;
+}
+.eve-soon strong {
+  font: 900 92px / 1.2 var(--font-display);
+  letter-spacing: -0.02em;
+}
+.eve-soon span {
+  color: var(--color-text-2);
+  font-size: 42px;
+  font-weight: 700;
+}
+.eve-soon b {
+  margin-top: 34px;
+  color: var(--gel-honey);
+  font: 900 210px / 1 var(--font-display);
+}
+/* (this screen may only be fetching its own, opened again a second ago) */
+.eve-soon.is-still {
+  animation: eve-in var(--dur-emphasis) 3s both;
+}
+.eve-soon.is-still strong {
+  font-size: 60px;
 }
 
 /* ---------- the song: its picture as large as leaves room for everyone under it ---------- */

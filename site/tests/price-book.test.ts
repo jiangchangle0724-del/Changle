@@ -25,6 +25,8 @@ function ok(cond: unknown, msg: string) {
 const eq = (got: unknown, want: unknown, msg: string) => ok(JSON.stringify(got) === JSON.stringify(want), `${msg}${JSON.stringify(got) === JSON.stringify(want) ? "" : ` → ${JSON.stringify(got)}, wanted ${JSON.stringify(want)}`}`);
 
 const NOW = Date.UTC(2026, 11, 22, 20);
+// (it is that day for the words too: as the year turned, "12月12日" became "2026年12月", and this failed on every branch)
+Date.now = () => NOW;
 const DAY = 86_400_000;
 const at = (days: number) => NOW - days * DAY;
 const seen = (days: number, price: string, qty = "12", unit = "each", more: Partial<Seen> = {}): Seen => ({ at: at(days), price, qty, unit, cur: "CAD", ...more });
@@ -140,8 +142,8 @@ eq(play(next, { t: "read", packs: [{ price: "4.49", qty: "12", unit: "each" }, {
 eq(play(now2, { t: "clear" }, { t: "undo" }).packs.map((x) => x.price), ["4.99", "3.99"], "cleared, and put back");
 
 /* ---------- what is said ---------- */
-const DAY10 = new Date(at(10));
-const day10 = { zh: `${DAY10.getMonth() + 1}月${DAY10.getDate()}日`, en: new Intl.DateTimeFormat("en-CA", { month: "short", day: "numeric" }).format(DAY10) };
+// (as the page says that day today: in another year, the year and the month; the days themselves are checked below)
+const day10 = { zh: dayText("zh", at(10)), en: dayText("en", at(10)) };
 const told2 = (packs: Pack[], lang: Lang = "zh", noted = true, name = "鸡蛋") => {
   const look = judge(packs, null);
   const per = (i: number) => {
