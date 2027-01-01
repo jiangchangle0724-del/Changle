@@ -345,15 +345,29 @@ async function rehearsal() {
       // (no home screen here: the page thinks that it was opened from one)
       if (w.do === "icon") await pg.evaluate(() => localStorage.setItem("touch.app", "1")), await pg.goto(BASE + (process.env.CLIP ?? "/").replace(/^.* (?=\/)/, ""), { waitUntil: "commit" });
       if (w.do === "hold" || w.do === "pull") {
+        // (Playwright's finger only taps: the page is told of a mouse, and by hand of a finger beside it, which scrolls nothing)
+        const told = (type, x, y) => pg.evaluate(([type, x, y]) => {
+          const at = (window.touchOn = type === "touchstart" ? document.elementFromPoint(x, y) : window.touchOn);
+          if (!at) return;
+          // (this engine still makes them the old way)
+          const one = document.createTouch(window, at, 1, x + scrollX, y + scrollY, x, y), all = document.createTouchList(one), none = document.createTouchList();
+          const left = type === "touchend" ? none : all;
+          at.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: left, targetTouches: left, changedTouches: all }));
+        }, [type, x, y]).catch(() => {});
         await pg.mouse.move(w.x, w.y);
         await pg.mouse.down();
+        await told("touchstart", w.x, w.y);
         await wait(w.s * 1000);
         const steps = w.do === "pull" ? 10 : 0;
+        let [x, y] = [w.x, w.y];
         for (let k = 1; k <= steps; k++) {
           await wait(((Math.hypot(w.tx - w.x, w.ty - w.y) / w.speed) * 1000) / steps);
-          await pg.mouse.move(w.x + ((w.tx - w.x) * k) / steps, w.y + ((w.ty - w.y) * k) / steps);
+          [x, y] = [w.x + ((w.tx - w.x) * k) / steps, w.y + ((w.ty - w.y) * k) / steps];
+          await pg.mouse.move(x, y);
+          await told("touchmove", x, y);
         }
         if (w.end) await wait(w.end * 1000);
+        await told("touchend", x, y);
         await pg.mouse.up();
       }
       phone.did(w.id);

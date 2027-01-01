@@ -5,7 +5,7 @@
  * it quick on a slow Mac: Safari's own driver (`HAND=driver`) needs minutes for a session there, and often gets none.
  */
 import { createReadStream, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { createServer } from "node:http";
+import { createServer, request } from "node:http";
 import { extname, join, normalize } from "node:path";
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".avif": "image/avif", ".woff2": "font/woff2", ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".mp4": "video/mp4", ".xml": "application/xml", ".txt": "text/plain", ".glb": "model/gltf-binary", ".wasm": "application/wasm" };
@@ -195,6 +195,12 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
     }
     const at = (p) => join(dist, normalize(decodeURIComponent(p)).replace(/^(\.\.[/\\])+/, ""));
     let file = [at(pathname), at(`${pathname}.html`), at(join(pathname, "index.html"))].find((f) => existsSync(f) && statSync(f).isFile());
+    // (an app that has a server of its own: what is no file of it is asked there. `BEHIND`: where that is)
+    if (!file && process.env.BEHIND) {
+      const there = request(process.env.BEHIND + q.url, { method: q.method, headers: q.headers }, (r) => (s.writeHead(r.statusCode, r.headers), r.pipe(s)));
+      there.on("error", () => s.writeHead(502).end());
+      return void q.pipe(there);
+    }
     // (as Cloudflare Pages has it: an address that's no file is the site's one page)
     if (!file && !extname(pathname)) file = at("index.html");
     if (!file) return void s.writeHead(404).end();
