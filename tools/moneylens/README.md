@@ -274,7 +274,9 @@ somebody types: an iPhone can go on saying so after it has gone.
 Every press counts (`web/app/ui/press.ts`, since 1 January 2027). When something that can be pressed comes into sight while a
 finger is down, a panel that fades in, a list that arrives, Safari takes the tap for a mouse that only passes over: the page
 feels the pointer come, and never a click. In the first two seconds of the home much comes in, and a quick finger on 记一笔
-could be lost. Such a tap is given to what it was on, once. Style sheets that arrive under a finger, and a busy page, take
+could be lost. Such a tap is given to what it was on, once. Safari says so itself: it moves the pointer there once for a tap
+that will be a click, and twice for one it keeps, so the tap is given at the second move and never before (its own click is the
+better one: no other opens the phone's list of files). Style sheets that arrive under a finger, and a busy page, take
 no click away (fifty presses tried on the phone). And while one screen gives way to the next, pictures of both lie over the
 page, and a press finds only the page's root under it: it ends the move, and a place in the bar or the rail that was under it
 is opened all the same.
