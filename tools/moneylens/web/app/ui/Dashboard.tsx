@@ -78,7 +78,7 @@ export function InsightSkeleton() {
 
 const Noticed = screen(() => import("./Insights"), "Insights", (m) => m.Noticed, null, InsightSkeleton);
 const MoneyNote = screen(() => import("./Money"), "Money", (m) => m.MoneyNote, null, () => <p class="hint" aria-hidden="true">{"\u00a0"}</p>);
-const PullSync = screen(() => import("./PullSync"), "PullSync", (m) => m.PullSync, null, () => null);
+const PullSync = screen(() => import("./PullSync"), "PullSync", (m) => m.PullSync, null, () => null, true);
 const Ask = screen(() => import("./Ask"), "Ask", (m) => m.Ask, "askTitle");
 export const Enter = screen(() => import("./Enter"), "Enter", (m) => m.Enter, "ledgerEnter");
 /** A receipt's picture, in that sheet. (Named here, where what it needs is loaded already: there, it would part the first download in two.) */

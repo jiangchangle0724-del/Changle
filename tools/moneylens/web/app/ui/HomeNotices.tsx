@@ -1,8 +1,9 @@
-// Home's survey invitation, without loading the survey screen; and the words for an end not done, which Erase shares.
+// Home's survey invitation, without loading the survey screen; and the words for an end not done, which Erase shares. Fetched
+// once the home stands: it is the last thing there, and whether to ask is the server's word.
 import { useEffect, useState } from "preact/hooks";
 import type { Failed } from "../../../src/app/devices";
 import type { Ask } from "../../../src/app/door";
-import { t, type Key } from "../first-words";
+import { t, type Key } from "../i18n";
 import { Note, useLang } from "./common";
 
 export const NOT_DONE: Record<Failed, Key> = { offline: "endOffline", busy: "endBusy", server: "endServer" };

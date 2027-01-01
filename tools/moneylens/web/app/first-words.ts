@@ -5,11 +5,6 @@ export type Lang = "zh" | "en";
 
 export const FIRST = {
   surveyTitle: { zh: "帮我们改进", en: "Help us improve" },
-  surveyFailed: { zh: "没保存好，请重试。", en: "Could not save. Please try again." },
-  surveyAnswer: { zh: "填一下", en: "Answer" },
-  surveyLater: { zh: "以后再说", en: "Later" },
-  surveyNever: { zh: "不了", en: "No thanks" },
-  surveyInvite: { zh: "选填问卷，约 2 分钟。说说你最想要什么，每题都能不答。", en: "An optional survey, about 2 minutes. Tell us what you'd want most; skip any question." },
   feedbackTitle: { zh: "提意见", en: "Send feedback" },
   ownerTitle: { zh: "后台", en: "Owner" },
 
@@ -124,9 +119,6 @@ export const FIRST = {
   // ---------- the devices that are signed in, and what has happened ----------
   devices: { zh: "设备和记录", en: "Devices and activity" },
   back: { zh: "返回", en: "Back" },
-  endOffline: { zh: "没连上服务器，这一步没做成。检查一下网络，再试一次。", en: "Couldn't reach the server, so that wasn't done. Check your connection, then try again." },
-  endServer: { zh: "服务器没答上来，这一步没做成。不是你的问题，过一会儿再试一次。", en: "The server didn't answer, so that wasn't done. Nothing you did. Try again in a little while." },
-  endBusy: { zh: "这一会儿请求太多了，这一步没做成。过一分钟再试。", en: "Too many requests just now, so that wasn't done. Try again in a minute." },
 
   // ---------- erasing the vault: at once, with it open ----------
   eraseTitle: { zh: "清空保险库", en: "Erase the vault" },
