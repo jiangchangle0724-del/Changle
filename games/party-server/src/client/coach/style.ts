@@ -394,6 +394,14 @@ const FACES: Record<string, FaceBy> = {
   "hn-lift": [[1, "smile"], [5.5, "laugh"]],
   "hn-open": [[1, "grin"], [3, "laugh"], [5, "grin"], [7, "laugh"]],
   "hn-sky": "laugh",
+  // 拜新年
+  "bx-wrists": "grin",
+  "bx-knees": "laugh",
+  "bx-slant": [[1, "smile"], [5, "laugh"]],
+  "bx-swing": "grin",
+  "bx-ear": [[1, "wink"], [5, "grin"]],
+  "bx-greet": "smile",
+  "bx-cross": [[1, "smile"], [3, "laugh"], [5, "smile"], [7, "laugh"]],
   // 好运来
   "hy-fling": "laugh",
   "hy-low": "grin",

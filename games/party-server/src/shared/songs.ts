@@ -201,10 +201,12 @@ const HYL_CHORUS: Step[] = [["hy-fling", 8], ["hy-low", 8], ["hy-fling", 8], ["h
  * its verse: four lines to the right and the same four to the left, and each half's last line 10 beats (the song puts in a bar of two)
  */
 const HYL_VERSE: Step[] = [["hy-cross", 8], ["hy-ball", 8], ["hy-lunge", 8], ["hy-turn", 10], ["hy-cross-l", 8], ["hy-ball-l", 8], ["hy-lunge-l", 8], ["hy-turn-l", 10]];
-/** 拜新年's chorus, a move a line */
-const BXN_CHORUS: Step[] = [["ny-gongxi", 8], ["ny-firework", 8], ["ny-gongxi", 8], ["ny-circle", 8]];
+/** 拜新年's chorus (dances/bainian.ts: the square dance's) */
+const BXN_CHORUS: Step[] = [["bx-greet", 8], ["bx-cross", 8], ["bx-greet", 8], ["bx-cross", 8]];
+/** before anybody sings, and between two verses */
+const BXN_BAND: Step[] = [["bx-wrists", 8], ["bx-knees", 8]];
 /** its verses' second half: the lanterns, the dinner, a heart, a greeting */
-const BXN_HOME: Step[] = [["ny-lantern", 8], ["ny-dumpling", 8], ["aini-heart", 8], ["ny-gongxi", 8]];
+const BXN_HOME: Step[] = [["ny-lantern", 8], ["bx-slant", 8], ["aini-heart", 8], ["bx-ear", 8]];
 /** 欢乐中国年: the square dance's verse and chorus (dances/huanle.ts), and the New Year's own moves where a verse comes round again */
 const HLZGN_VERSE: Step[] = [["hn-walk", 8], ["hn-back", 8], ["hn-sleeve", 8], ["hn-wings", 8]];
 const HLZGN_CHORUS: Step[] = [["hn-salute", 8], ["hn-lift", 8], ["hn-open", 8], ["hn-sky", 8]];
@@ -1158,20 +1160,20 @@ export const SONGS: readonly Song[] = [
     beats: 368,
     dance: [
       ["ny-gongxi", 8],
-      ["ny-lantern", 16],
-      ["ny-firework", 16],
-      // verse: 走过一个冬天, 敲敲门, 点点头 眨眨眼, 尝一个饺子, then home
-      ["ny-lantern", 8],
+      ...BXN_BAND,
+      ...BXN_BAND,
+      // verse: the winter's walk, the door, a swing, the dumpling, then home
+      ["bx-slant", 8],
       ["ny-knock", 8],
-      ["gee-sparkle", 8],
+      ["bx-swing", 8],
       ["ny-dumpling", 8],
       ...BXN_HOME,
       ...BXN_CHORUS,
-      ["ny-drum", 16],
-      // verse 2: 乐呵呵的一年, 举起杯, 敬一杯 干一杯, 身体健康, then home
-      ["ny-lantern", 8],
+      ...BXN_BAND,
+      // verse 2: a happy year, the cups, a wish for everybody's health, then home
+      ["bx-slant", 8],
       ["ny-toast", 16],
-      ["ny-thumbs", 8],
+      ["bx-swing", 8],
       ...BXN_HOME,
       ...BXN_CHORUS,
       // the rap: 花炮, 秧歌 舞狮舞龙, 幸福来报到, 叫上全家
@@ -1181,11 +1183,11 @@ export const SONGS: readonly Song[] = [
       ["ny-circle", 8],
       ...BXN_CHORUS,
       ...BXN_CHORUS,
-      ["ny-lantern", 8],
+      ["bx-knees", 8],
       ["ny-firework", 8],
       ["ny-gongxi", 8],
     ],
-    teach: ["ny-gongxi", "ny-firework", "ny-circle", "ny-knock", "ny-dumpling", "ny-toast"],
+    teach: ["bx-greet", "bx-cross", "bx-wrists", "bx-knees", "bx-slant", "bx-swing"],
     difficulty: "easy",
   },
   {

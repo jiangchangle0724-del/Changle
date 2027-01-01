@@ -237,7 +237,13 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "hy-ten": [1.51, 7.189],
    "hy-cross": [1.715, 7.279],
    "hy-ball": [1.819, 7.44],
-   "hy-lunge": [1.372, 7.447]
+   "hy-lunge": [1.372, 7.447],
+   "bx-greet": [1.671, 6.863],
+   "bx-cross": [1.357, 7.025],
+   "bx-wrists": [1.804, 8.191],
+   "bx-knees": [1.604, 7.366],
+   "bx-slant": [2.167, 8.078],
+   "bx-swing": [1.584, 6.808]
   }
  },
  "zh-m": {
@@ -737,7 +743,13 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "hy-ten": [1.157, 7.548],
    "hy-cross": [1.269, 7.19],
    "hy-ball": [1.136, 7.026],
-   "hy-lunge": [0.978, 7.555]
+   "hy-lunge": [0.978, 7.555],
+   "bx-greet": [0.954, 6.385],
+   "bx-cross": [0.932, 7.231],
+   "bx-wrists": [1.607, 6.48],
+   "bx-knees": [1.116, 7.098],
+   "bx-slant": [1.243, 7.199],
+   "bx-swing": [0.974, 6.701]
   }
  },
  "en-m": {

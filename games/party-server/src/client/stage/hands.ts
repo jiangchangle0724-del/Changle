@@ -178,6 +178,14 @@ const HANDS: Record<string, Pair | [count: number, Pair][]> = {
   "hn-lift": [[1, "flat"], [5.3, "open"], [6.6, "easy"], [7.3, "open"]],
   "hn-open": "flat",
   "hn-sky": "open",
+  // 拜新年
+  "bx-wrists": "easy",
+  "bx-knees": "open",
+  "bx-slant": "flat",
+  "bx-swing": "easy",
+  "bx-ear": [[1, "open"], [5, "easy"]],
+  "bx-greet": ["fist", "open"],
+  "bx-cross": "open",
   // 好运来
   // (the chorus: red silk in both fists, coach/holds.ts)
   "hy-fling": "fist",

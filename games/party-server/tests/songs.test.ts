@@ -215,7 +215,7 @@ describe("a song as a show", () => {
     for (const b of [53, 173]) assert.deepEqual(onVideo("song-hao-yun-lai", b, 13), { move: "hy-cross", count: 1 });
     for (const b of [87, 207]) assert.deepEqual(onVideo("song-hao-yun-lai", b, 13), { move: "hy-cross-l", count: 1 });
     // 拜新年: "拜新年呀" on 114, 226, 290, 322; 敲敲门 on 58, 举起杯 on 170
-    for (const b of [114, 226, 290, 322]) assert.deepEqual(onVideo("song-bai-xin-nian", b, 10), { move: "ny-gongxi", count: 1 });
+    for (const b of [114, 226, 290, 322]) assert.deepEqual(onVideo("song-bai-xin-nian", b, 10), { move: "bx-greet", count: 1 });
     assert.deepEqual(onVideo("song-bai-xin-nian", 58, 10), { move: "ny-knock", count: 1 });
     assert.deepEqual(onVideo("song-bai-xin-nian", 170, 10), { move: "ny-toast", count: 1 });
     // 欢乐中国年: the chorus after the stops on 84 and 276, and on 341 and 437
@@ -268,7 +268,7 @@ describe("a song as a show", () => {
   });
 
   it("the songs danced as their videos dance them: move after move, not a few round and round, at the song's own speed", () => {
-    for (const [id, most, bpm] of [["song-gangnam-style", 25, 132], ["song-apt", 25, 149], ["song-gee", 20, 100], ["song-ai-ni", 25, 100], ["song-uptown-funk", 17, 115], ["song-dynamite", 23, 114], ["song-gokuraku-jodo", 17, 131], ["song-gentleman", 15, 126], ["song-waka-waka", 14, 127], ["song-levitating", 23, 103], ["song-ymca", 11, 127], ["song-hai-cao-wu", 23, 128], ["song-zui-xuan-min-zu-feng", 18, 127], ["song-ketchup", 8, 93], ["song-cant-stop-the-feeling", 26, 113], ["song-celebration", 15, 121], ["song-huan-le-zhong-guo-nian", 15, 129], ["song-watch-me", 14, 140], ["song-hao-yun-lai", 17, 112]] as const) {
+    for (const [id, most, bpm] of [["song-gangnam-style", 25, 132], ["song-apt", 25, 149], ["song-gee", 20, 100], ["song-ai-ni", 25, 100], ["song-uptown-funk", 17, 115], ["song-dynamite", 23, 114], ["song-gokuraku-jodo", 17, 131], ["song-gentleman", 15, 126], ["song-waka-waka", 14, 127], ["song-levitating", 23, 103], ["song-ymca", 11, 127], ["song-hai-cao-wu", 23, 128], ["song-zui-xuan-min-zu-feng", 18, 127], ["song-ketchup", 8, 93], ["song-cant-stop-the-feeling", 26, 113], ["song-celebration", 15, 121], ["song-huan-le-zhong-guo-nian", 15, 129], ["song-watch-me", 14, 140], ["song-hao-yun-lai", 17, 112], ["song-bai-xin-nian", 17, 106]] as const) {
       const song = SONGS.find((s) => s.id === id)!;
       assert.ok(songMoves(song).length >= most, `${id}: ${songMoves(song).length} moves`);
       assert.equal(Math.round(song.bpm), bpm, `${id}: every beat of it`);
