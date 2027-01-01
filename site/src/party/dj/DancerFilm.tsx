@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { DANCE_BEATS, type Look } from "./dancer/dances";
 import { gels, HIGH_M, makeScreen } from "./film/draw";
 import { fetchFilm, Reel } from "./film/reel";
-import { FILMS, filmFile, filmOn, filmRate, goesOn, idleFilm, type FilmId } from "./film/films";
+import { FILMS, filmFile, filmOn, filmRate, goesOn, idleFilm, standOf, type FilmId } from "./film/films";
 import { anyGl, glOf, ratioFor, SLOW_MS, watchFrames } from "./robot3d";
 
 type Clock = { beat: () => number; energy: () => number; bpm: () => number };
@@ -29,6 +29,8 @@ const SETTLE_MS = 10_000;
 const EVERY = 4;
 /** The follow spot goes this much of the way with her (its pool wider than she goes): she moves in the light, not the floor under her. */
 const SPOT = 0.45;
+/** How long her light takes to go over to where she stands for the next dance (she's there in the flash): ms. */
+const SPOT_MS = 250;
 /** How many films are kept (each four or five megabytes). */
 const KEEP = 4;
 
@@ -114,6 +116,8 @@ export function DancerFilm({ clock, look, outfit, first, light = false, onReady,
     /** the stage's pixels to a metre of hers */
     let perM = 310;
     let slid = "";
+    /** where her light stands, metres to the right of her place */
+    let lit = Number.NaN;
     let gel = "";
     let lamps = gels("#b072ff");
     let beamK = 0.9;
@@ -283,12 +287,15 @@ export function DancerFilm({ clock, look, outfit, first, light = false, onReady,
       const { width: w } = canvas;
       const high = canvas.height * tall;
       const wide = (high * cur.reel.film.head.w) / cur.reel.film.head.h;
-      // where the dance takes her: her canvas goes with her (it's only as wide as her arms), her feet stay on the floor
+      // where she stands for this dance, beside the video (over one that fills the TV there's room for her arms), and where the dance takes her from
+      // there: her canvas goes with her (it's only as wide as her arms), her feet stay on the floor
+      const stand = coach?.classList.contains("is-over") ? 0 : standOf(cur.film);
       const aside = cur.reel.aside(at);
-      const slide = aside ? `translate3d(${(aside * perM).toFixed(2)}px, 0, 0)` : "";
+      lit = Number.isNaN(lit) || still.matches ? stand : lit + (stand - lit) * (1 - Math.exp(-gap / SPOT_MS));
+      const slide = stand + aside ? `translate3d(${((stand + aside) * perM).toFixed(2)}px, 0, 0)` : "";
       if (slide !== slid) el.style.transform = slid = slide;
-      screen!.draw({ frame: [(w - wide) / 2, 0, wide, high], foot: cur.reel.film.head.foot, tween, apart: place.apart, far: cur.reel.film.head.far, spotAt: ((SPOT - 1) * aside * high) / HIGH_M, lift, beam: beamK, flash, shows: Math.min(1, (t - shown) / 600), ...lamps, seconds: still.matches ? 0 : (t - start) / 1000 });
-      if (import.meta.env.DEV) tell("on", { film: cur.film.id, frame: cur.frame, late: p?.late ?? -1, step: cur.reel.step, films: [...reels.keys()], next: next?.film.id ?? null, beat: at, song: on ? b : null, left: now?.left ?? null, bpm: on ? bpm : null, t });
+      screen!.draw({ frame: [(w - wide) / 2, 0, wide, high], foot: cur.reel.film.head.foot, tween, apart: place.apart, far: cur.reel.film.head.far, spotAt: ((lit - stand + (SPOT - 1) * aside) * high) / HIGH_M, lift, beam: beamK, flash, shows: Math.min(1, (t - shown) / 600), ...lamps, seconds: still.matches ? 0 : (t - start) / 1000 });
+      if (import.meta.env.DEV) tell("on", { film: cur.film.id, stand, frame: cur.frame, late: p?.late ?? -1, step: cur.reel.step, films: [...reels.keys()], next: next?.film.id ?? null, beat: at, song: on ? b : null, left: now?.left ?? null, bpm: on ? bpm : null, t });
     };
     raf = requestAnimationFrame(frame);
     return () => stop();
