@@ -130,6 +130,11 @@ const HANDS: Record<string, Pair | [count: number, Pair][]> = {
   "zx-heel": [[1, "flat"], [2, "easy"], [3, "flat"], [6, "easy"], [7, "flat"]],
   "zx-mirror": [[1, "flat"], [1.5, "open"], [3.5, "flat"], [5.5, "open"], [7.5, "flat"]],
   "zx-finish": [[1, "flat"], [3, "fist"], [5, "flat"], [6, "open"]],
+  "kt-tray": [[1, ["flat", "hold"]], [5, ["flat", "easy"]], [6, ["flat", "hold"]]],
+  "kt-shaker": [[1, "hold"], [5, "hold"], [7, "hold"]],
+  "kt-snake": [[1, "flat"], [5.5, ["hold", "flat"]], [7.5, "hold"]],
+  "kt-sun": [[1, "flat"], [5, ["point", "hold"]], [7.6, "hold"]],
+  "kt-ball": [[1, "open"], [6, "flat"], [7, "open"], [8, "flat"]],
   // Levitating (coach/dances/levitating.ts)
   "lev-moon": [[1, "flat"], [5, ["easy", "point"]], [6, ["easy", "flat"]], [6.6, ["open", "easy"]], [7, ["point", "easy"]]],
   "lev-need": [[1, "easy"], [2, ["hold", "open"]], [3, "hold"], [4, "easy"], [5, ["point", "easy"]], [7, "easy"], [8, "open"]],

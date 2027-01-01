@@ -334,6 +334,12 @@ const FACES: Record<string, FaceBy> = {
   "zx-heel": [[1, "smile"], [2, "smug"], [4, "smile"], [6, "smug"], [8, "smile"]],
   "zx-mirror": [[1, "shy"], [2, "wow"], [4, "shy"], [6, "wow"], [8, "shy"]],
   "zx-finish": [[1, "grin"], [2, "focus"], [6, "laugh"]],
+  // the Ketchup Song: behind the bar
+  "kt-tray": [[1, "smile"], [5, "grin"], [7, "wink"]],
+  "kt-shaker": [[1, "focus"], [5, "smug"], [7, "laugh"], [8, "smile"]],
+  "kt-snake": "cool",
+  "kt-sun": [[1, "smile"], [5, "wow"], [7, "smug"]],
+  "kt-ball": [[1, "focus"], [2, "laugh"], [3, "wow"], [4, "grin"], [5, "focus"], [6, "laugh"]],
   // Levitating (coach/dances/levitating.ts)
   "lev-moon": [[1, "smile"], [5, "wink"], [7, "smile"]],
   "lev-need": [[1, "smug"], [4, "smile"], [8, "laugh"]],

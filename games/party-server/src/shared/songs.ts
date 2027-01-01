@@ -160,7 +160,7 @@ const WM_CHORUS: Step[] = [["wm-whip", 8], ["wm-whip2", 8], ["wm-whip", 8], ["wm
 /** a line of the Ketchup Song's chorus: 12 beats, the hands, then the forehead and the wiggle (counted 5 to 8) */
 const KETCHUP_LINE: Step[] = [["ketchup-hands", 8], ["ketchup-head", 4, 5]];
 
-/** Gee's chorus, a move a line: 반짝반짝 (sparkling), 깜짝깜짝 (startled), 짜릿짜릿 (tingling), "Oh 젖은 눈빛…" */
+/** Gee's chorus, a move a line: sparkling, startled, tingling, and the scent */
 const GEE_CHORUS: Step[] = [["gee-sparkle", 8], ["gee-surprise", 8], ["gee-shiver", 8], ["gee-scent", 8]];
 
 /** 海草舞: the seaweed's four lines; the chorus' eight; the rap's sixteen short ones; the blade of grass and the hero's eight */
@@ -466,13 +466,18 @@ export const SONGS: readonly Song[] = [
     calls: true,
     beats: 297,
     dance: [
-      ["ketchup-sway", 40],
+      // they run a bar on the beach, in the video (dances/ketchup.ts)
+      ["kt-tray", 8], ["kt-shaker", 8], ["kt-snake", 8], ["kt-sun", 8], ["ketchup-sway", 8],
       ...KETCHUP_LINE, ...KETCHUP_LINE, ...KETCHUP_LINE,
-      ["ketchup-sway", 55],
+      // (seven beats, and eight, before the second verse; the sunglasses come off where they do in the video)
+      ["ketchup-sway", 7], ["kt-snake", 8],
+      ["kt-tray", 8], ["kt-sun", 8], ["kt-shaker", 8], ["kt-ball", 8], ["kt-snake", 8],
       ...KETCHUP_LINE, ...KETCHUP_LINE, ...KETCHUP_LINE,
-      ["ketchup-sway", 34],
+      // nothing but la la la
+      ["kt-ball", 8], ["kt-snake", 8], ["ketchup-sway", 8], ["kt-snake", 10],
       ...Array.from({ length: 8 }, () => KETCHUP_LINE).flat(),
     ],
+    teach: ["ketchup-hands", "ketchup-head", "kt-tray", "kt-shaker", "kt-snake"],
     difficulty: "easy",
   },
   {
@@ -482,8 +487,8 @@ export const SONGS: readonly Song[] = [
     artist_zh: "少女时代",
     artist_en: "Girls' Generation",
     videoId: "U7mPqycQ0tQ",
-    // (the video's song comes in 18.2 s later than the record's, its beat dropping on "너무 너무
-    // 멋져" at 38.6 s; the second half runs half a phrase later, after a 4-beat break)
+    // (the video's song comes in 18.2 s later than the record's, its beat dropping at
+    // 38.6 s; the second half runs half a phrase later, after a 4-beat break)
     bpm: 100,
     firstBeatMs: 24250,
     beats: 316,

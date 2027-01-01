@@ -218,7 +218,10 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "lev-need": [1.821, 8.281],
    "lev-shine": [1.412, 7.755],
    "lev-disco": [1.496, 8.254],
-   "lev-skate": [1.002, 8.278]
+   "lev-skate": [1.002, 8.278],
+   "kt-tray": [1.548, 6.999],
+   "kt-shaker": [2.055, 7.851],
+   "kt-snake": [1.305, 7.869]
   }
  },
  "zh-m": {
@@ -692,7 +695,10 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "lev-need": [0.812, 7.134],
    "lev-shine": [0.521, 6.858],
    "lev-disco": [0.782, 7.715],
-   "lev-skate": [0.885, 6.822]
+   "lev-skate": [0.885, 6.822],
+   "kt-tray": [0.798, 6.783],
+   "kt-shaker": [1.121, 5.885],
+   "kt-snake": [0.928, 6.356]
   }
  },
  "en-m": {
