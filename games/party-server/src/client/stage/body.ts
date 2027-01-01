@@ -160,6 +160,10 @@ export class Body {
   way(name: string): Quaternion {
     return this.node(name).q;
   }
+  /** Where a bone is as the model stands. */
+  rest(name: string): Vector3 {
+    return new Vector3().setFromMatrixPosition(this.m.copy(this.inverses[this.at.get(name)!]!).invert());
+  }
 
   /** What it's wearing. */
   wear(f: Fit) {

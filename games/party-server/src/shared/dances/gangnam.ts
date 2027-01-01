@@ -81,7 +81,7 @@ export const GANGNAM: Readonly<Record<string, Figure>> = {
     once: true,
   },
   "gangnam-bounce": {
-    name: ["小PSY挺胸", "Little PSY"],
+    name: ["小孩挺胸", "Little PSY"],
     how: ["手肘架平，一拍往后掀一下、挺胸；最后张开双臂吼两下", "Elbows out level: fling them back and pop your chest on every beat; then arms wide and roar"],
     ready: ["双脚分开，手肘架平，两拳碰在胸前", "Feet apart, elbows out level, fists together at your chest"],
     lines: [
