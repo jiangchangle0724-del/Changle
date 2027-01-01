@@ -964,13 +964,21 @@
   right: 0;
   bottom: 180px;
   left: 1060px;
-  width: calc(100% - 1060px);
-  height: calc(100% - 180px);
+  /* (half of it, twice as large: Fireworks.tsx) */
+  width: calc((100% - 1060px) / 2);
+  height: calc((100% - 180px) / 2);
+  transform: scale(2);
+  transform-origin: 0 0;
   pointer-events: none;
 }
 .psp-tv[data-phase="setup"] .psp-fireworks {
   left: 0;
-  width: 100%;
+  width: 50%;
+}
+/* (what there is to read beside the building stands out from them) */
+.psp-fireworks ~ .psp-tv-table > .psp-talk > :is(h2, p:not(.psp-clue)),
+.psp-fireworks ~ .psp-tv-lobby > :is(h2, p) {
+  text-shadow: 0 0 5px var(--color-bg), 0 0 14px var(--color-bg), 0 0 26px var(--color-bg);
 }
 .psp-year {
   position: absolute;

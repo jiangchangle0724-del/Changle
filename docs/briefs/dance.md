@@ -13,7 +13,7 @@
   - 老师的声音：`src/client/speech.ts`（什么时候说什么）、`voice.ts`（放）、`assets/voice/`（录好的，10 MB）、`voice-times.ts`（每个字在哪）；改了动作的字要重录：`scripts/voice-lines.ts`、`scripts/voice.py`（开头写着怎么跑；漏了测试会说）
   - 手机判每一拍：`src/shared/taps.ts`；房间算连击和结算：`src/server/tally.ts`
   - 音箱端的声音和音效：`src/client/synth.ts`（乐器、混响、回声）；七支练习舞的原创曲：`src/client/tunes.ts`（简谱写的旋律、和弦、鼓点），试听：`scripts/tunes-preview.cjs`；两边页面上的字：`src/client/words.ts`
-  - 3D 舞台（12-22 起）：`src/client/stage/`（`show.ts` 每一刻谁站哪、镜头怎么走，`world.ts` 舞台和灯，`teacher.ts` 老师（`body.ts` 骨架，`solve.ts` 不穿模，`face.ts` 脸，`fingers.ts`、`hands.ts` 手，`outfits.ts` 每首歌穿哪套、什么颜色，`wardrobe.ts` 按需要下载衣服），`dancer.ts` 玩家的 3D 团子，`troupe.ts` 玩家，`dress.ts` 团子的衣服，`places.ts` 站位）；模型是代码在 Blender 里做的：`art/`，打包成 `assets/dancer/dancer.gz`；老师怎么跳：`src/client/coach/`（`basics.ts` 真舞步，按步法表写：哪只脚、第几拍、踩在哪、踩不踩实；`footwork.ts` 让重心、胯、弹动跟着脚走；`hits.ts` 六首派对金曲的招牌动作和坐着跳的；`songfeet.ts` 老歌的动作踩在真的步子上；`flow.ts` 从一个动作接到下一个；老歌的关键帧在 `songmoves.ts`、`partymoves.ts`、`newyearmoves.ts`；三套广播体操的动作在 `exercise.ts`、`exercise-wd.ts`、`exercise-ff.ts`，都用 `drill.ts` 写：手臂伸直就一直是直的、绕着肩膀走，踢腿是直腿，弓步重心在前腿，`joins` 是「接着上一个动作的姿势开始」）；每个动作怎么做的字：`src/shared/realsteps.ts`（真舞步：脚、手分开写，口诀，容易错在哪）、`steps.ts`（歌自己的动作）；动作页 `src/client/moves.tsx`（changle.ca/party/moves）
+  - 3D 舞台（12-22 起）：`src/client/stage/`（`show.ts` 每一刻谁站哪、镜头怎么走，`world.ts` 舞台和灯，`teacher.ts` 老师（`body.ts` 骨架，`solve.ts` 不穿模，`face.ts` 脸，`fingers.ts`、`hands.ts` 手，`outfits.ts` 每首歌穿哪套、什么颜色，`weave.ts` 布料的褶子、缝线、花色，`wardrobe.ts` 按需要下载衣服），`dancer.ts` 玩家的 3D 团子，`troupe.ts` 玩家，`dress.ts` 团子的衣服，`places.ts` 站位）；模型是代码在 Blender 里做的：`art/`，打包成 `assets/dancer/dancer.gz`；老师怎么跳：`src/client/coach/`（`basics.ts` 真舞步，按步法表写：哪只脚、第几拍、踩在哪、踩不踩实；`footwork.ts` 让重心、胯、弹动跟着脚走；`hits.ts` 六首派对金曲的招牌动作和坐着跳的；`songfeet.ts` 老歌的动作踩在真的步子上；`flow.ts` 从一个动作接到下一个；老歌的关键帧在 `songmoves.ts`、`partymoves.ts`、`newyearmoves.ts`；三套广播体操的动作在 `exercise.ts`、`exercise-wd.ts`、`exercise-ff.ts`，都用 `drill.ts` 写：手臂伸直就一直是直的、绕着肩膀走，踢腿是直腿，弓步重心在前腿，`joins` 是「接着上一个动作的姿势开始」）；每个动作怎么做的字：`src/shared/realsteps.ts`（真舞步：脚、手分开写，口诀，容易错在哪）、`steps.ts`（歌自己的动作）；动作页 `src/client/moves.tsx`（changle.ca/party/moves）
   - 电视画面：`src/client/screen.ts`（算什么时候显示什么）、`src/client/tv/`（字和卡片）；手机画面：`src/client/join.ts`（时钟、体感、判拍）、`src/client/phone/`（样子）；歌的封面和 16 个团子的头像：`scripts/covers.cjs` 用舞台自己画
   - 手机体感：`src/client/motion.ts`、`src/shared/peaks.ts`
   - 电视延迟：主人在大厅点「校准电视延迟」量（party-base 的 `calibrateFromTaps`）；没量过的房间每跳完一首从大家的动作学（`src/server/tally.ts` 的 `learnedShift`，`session.ts` 的 `learnDelay`，party-base 的 `DELAY_LEARNED`）
@@ -242,6 +242,7 @@
   - APT. 按原速跳了：149 拍，以前是一半（74.5），所以看着慢。骑马是一拍抬一次膝盖（以前三步一跳）。
   - 每一拍都有动作：手在前半拍里赶到，然后停住（`routine.ts`），不是慢慢飘过去。以后照视频编的舞都用这个写：动画在 `src/client/coach/dances/`，字在 `src/shared/dances/`。
   - 教的动作：江南Style 骑马、甩绳、扭胯、一指、小孩挺胸；APT. 猴子舞、叠拳头、拍手、扭扭舞、抖肩。脚一样的只练一遍（甩绳的脚就是骑马的脚）。
+  - 人物细节（同一天下午，全在 `src/client/stage/` 的着色器里，模型文件没动，不多下载）：衣服有褶子（手肘、膝盖、腰弯得越多越深）、缝线、布纹，牛仔裤像牛仔布（`weave.ts`）；花色：格子、圆点、织锦、海浪、亮片（`outfits.ts` 里给颜色加 `all`，或者用 `sequin` 料子）；脸更大更亮的眼睛、一根根睫毛、眼影、卧蚕、嘴唇、鼻梁、笑纹（`face.ts`），下巴收尖，肩膀垂下来不再像垫肩，膝盖、手肘、指尖有血色；裙子不再被大腿穿出来。慢的设备、地上的倒影和卡片上的小人不画褶子和缝线（`Teacher.fine`）。全部封面重画了。
   - 换下来的动作：`gangnam-strut`、`apt-rlr-clap`、`apt-climb`、`apt-headphones`，还有 `apt-drum` 的旧录音；`assets/voice/` 里它们的 mp3 还留着，没人用，删要 Steve 点头。
 
 ## 现在

@@ -4,11 +4,12 @@ import { countUsage } from "./usage";
 import type { FunctionComponent } from "preact";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { askOver } from "../../../src/app/door";
-import { recordExport } from "../../../src/app/exports";
+import { recordExport, recordTax } from "../../../src/app/exports";
 import type { SharePick } from "../../../src/app/transactions";
 import { accounts, bookOf, txns } from "../../../src/app/ledger";
 import { monthOf } from "../../../src/core/dates";
 import { reportCsv, reportName, reportOf, yearToOpen, type ReportCurrency, type Row } from "../../../src/app/report";
+import { taxCsv, taxName, taxTimeOf } from "../../../src/app/taxtime";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
@@ -24,6 +25,9 @@ import { coverText } from "./MonthCard";
 import { Moved } from "./Moved";
 import { Info } from "./Info";
 import { parted } from "./sentence";
+import { heldName } from "./MerchantName";
+import { TAX_NAME } from "./tax-words";
+import { TaxPanel } from "./TaxTime";
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => i);
 const monthName = (i: number): string => spaced(new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2000, i, 1))));
@@ -201,18 +205,18 @@ function YearLines({ heading, lines, total, currency, year, span, open, at, onAt
 }
 
 /**
- * Makes the year's file, notes that an export was made, and tells the server, which keeps a line of it in the account's
- * record (SEC-17, card C30; not waited for, as the Privacy page's). False when the file could not be made (nothing noted
- * or told then).
+ * Makes a file of the year (`csv`: what is in it), notes that an export was made, and tells the server, which keeps a line
+ * of it in the account's record (SEC-17, card C30; not waited for, as the Privacy page's). False when the file could not
+ * be made (nothing noted or told then).
  */
-function exportYear(store: Store, year: string): boolean {
+function exportYear(store: Store, csv: () => string, name: string, record: () => unknown): boolean {
   try {
-    downloadText(reportCsv(store, year, getLang()), reportName(year), "text/csv;charset=utf-8");
+    downloadText(csv(), name, "text/csv;charset=utf-8");
   } catch {
     return false;
   }
   countUsage("export-done");
-  recordExport(store, "transactions");
+  record();
   if (!isDemo()) void askOver()("vault/exported", { what: "transactions" });
   return true;
 }
@@ -220,7 +224,8 @@ function exportYear(store: Store, year: string): boolean {
 /** `open`: the category whose months are shown, `table`: whether the whole table is. */
 /** The year told in petals (Year.tsx), which the home opens too: it is handed in, so that it is loaded once. */
 type Tale = FunctionComponent<{ store: Store; year: string; back: () => void }> & { preload: () => Promise<void> };
-export type ReportPosition = { year: string; top: number; left: Record<string, number>; open?: string; table?: boolean };
+/** `tax`: what is for the year's tax return is open; `asked`: it is what the report was opened for, from the home. */
+export type ReportPosition = { year: string; top: number; left: Record<string, number>; open?: string; table?: boolean; tax?: boolean; asked?: true };
 
 export function Report({ vault, Year, at, remember, spent, back, review, locked, gone, signedOut }: { vault: OpenVault; Year: Tale; at?: ReportPosition; remember?: (position: ReportPosition) => void; spent?: (share: SharePick) => void; back: () => void; review?: (month: string) => void; locked: () => void; gone: () => void; signedOut: () => void }) {
   useLang();
@@ -230,6 +235,7 @@ export function Report({ vault, Year, at, remember, spent, back, review, locked,
   const [open, setOpen] = useState<string | undefined>(at?.open);
   // (the table of every month at once: folded on a phone, where the lines above say the same)
   const [table, setTable] = useState(() => at?.table ?? matchMedia("(min-width: 900px)").matches);
+  const [tax, setTax] = useState(at?.tax === true);
   const wraps = useRef<Record<string, HTMLDivElement>>({});
   const restored = useRef(false);
   const [problem, setProblem] = useState<Key | null>(null);
@@ -283,7 +289,7 @@ export function Report({ vault, Year, at, remember, spent, back, review, locked,
   useLayoutEffect(() => {
     if (view?.year && !restored.current) {
       restored.current = true;
-      if (at) requestAnimationFrame(() => window.scrollTo(0, at.top));
+      if (at && !at.asked) requestAnimationFrame(() => window.scrollTo(0, at.top));
     }
   }, [view]);
   // (the table opens on its last months and the year's total, where a year that started late has its lines; once)
@@ -296,7 +302,7 @@ export function Report({ vault, Year, at, remember, spent, back, review, locked,
     }
   }, [table, view]);
   const pin = (): void => {
-    if (view?.year) remember?.({ year: view.year, top: window.scrollY, table, ...(open === undefined ? {} : { open }), left: table ? Object.fromEntries(Object.entries(wraps.current).map(([currency, el]) => [currency, el.scrollLeft])) : {} });
+    if (view?.year) remember?.({ year: view.year, top: window.scrollY, table, tax, ...(open === undefined ? {} : { open }), left: table ? Object.fromEntries(Object.entries(wraps.current).map(([currency, el]) => [currency, el.scrollLeft])) : {} });
   };
   if (room === "taken" || room === "broken") return <Shell back={back} heading="reportTitle"><Note tone={room === "taken" ? "warn" : "error"}>{t(room === "taken" ? "cacheTaken" : "roomBroken")}</Note></Shell>;
   if (room === null || view === null) return <Shell back={back} heading="reportTitle"><p class="hint" role="status">{t("working")}</p></Shell>;
@@ -304,14 +310,14 @@ export function Report({ vault, Year, at, remember, spent, back, review, locked,
   // Actual lines, rather than nonzero totals: refunds may cancel spending and transfers may be all a month has.
   const kept = new Map(accounts(store).filter((a) => !a.closed).map((a) => [a.id, a.currency]));
   const monthsWithLines = new Set(txns(store).filter((txn) => kept.has(txn.account)).map((txn) => `${kept.get(txn.account)}:${monthOf(txn.posted)}`));
-  const thisMonth = monthOf(todayHere());
+  const thisMonth = monthOf(todayHere()), taxes = view.year === null ? null : taxTimeOf(store, view.year, todayHere());
   const categories = bookOf(store).categories;
   const categoryText = (id: string | null): string => {
     const c = categories.find((c) => c.id === id);
     return c ? (getLang() === "zh" ? c.zh : c.en) : t("overviewUnsorted");
   };
-  const exportFile = (chosen: string): void => {
-    if (!exportYear(store, chosen)) return setProblem("reportExportFailed");
+  const exportFile = (csv: () => string, name: string, record: () => unknown): void => {
+    if (!exportYear(store, csv, name, record)) return setProblem("reportExportFailed");
     setProblem(null);
     keep(store); // (the record of this export goes to the server with the rest)
   };
@@ -388,8 +394,10 @@ export function Report({ vault, Year, at, remember, spent, back, review, locked,
           </section>
         </section>;
       })}
-{told && <Year store={store} year={view.year} back={() => tell(false)} />}
-      <button type="button" class="btn btn-quiet report-export" onClick={() => exportFile(view.year!)}>{t("reportExport")}</button>
+      <TaxPanel store={store} year={view.year} time={taxes} open={tax} asked={at?.asked === true && at.year === view.year} onOpen={setTax} changed={() => keep(store)}
+        save={() => exportFile(() => taxCsv(taxes!, getLang(), (kind) => t(TAX_NAME[kind]), (id) => heldName(String(store.get(id)?.name ?? ""))), taxName(view.year!), () => recordTax(store, view.year!))} />
+      {told && <Year store={store} year={view.year} back={() => tell(false)} />}
+      <button type="button" class="btn btn-quiet report-export" onClick={() => exportFile(() => reportCsv(store, view.year!, getLang()), reportName(view.year!), () => recordExport(store, "transactions"))}>{t("reportExport")}</button>
     </>}
   </Shell>;
 }

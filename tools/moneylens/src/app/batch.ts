@@ -58,7 +58,7 @@ export type Item = { key: number; drop?: string; name?: string } & (
   | { at: "refused"; why: Refusal }
   | { at: "unclear"; text: string; table: Table }
   | ({ at: "found" } & Found)
-  | { at: "saved"; account: string; importId?: string; from?: string; to?: string; added: number; skipped: number; filled: number }
+  | { at: "saved"; account: string; importId?: string; from?: string; to?: string; added: number; skipped: number; filled: number; noted?: string }
 );
 export type FoundItem = Item & { at: "found" };
 
@@ -85,7 +85,7 @@ export function lookOf(found: Found): Look | null {
 }
 
 /** Everything in it is in the account already, and it says nothing more of what is. */
-export const nothingNew = (found: Found): boolean => found.shown.counts.fresh === 0 && found.shown.counts.likely === 0 && found.shown.fills.length === 0;
+export const nothingNew = (found: Found): boolean => found.shown.counts.fresh === 0 && found.shown.counts.likely === 0 && found.shown.fills.length === 0 && found.shown.due === undefined;
 
 /** One that can go in as it is, with the others. */
 export const isPlain = (item: Item): item is FoundItem => item.at === "found" && !nothingNew(item) && lookOf(item) === null;
@@ -215,8 +215,8 @@ export const saveFound = (store: Store, found: Found): Saved =>
   save(store, found.shown, { account: "held" in found.target ? found.target.held.id : { name: found.target.fresh.name, kind: found.target.fresh.kind }, ...(found.layout ? { layout: found.layout } : {}) });
 
 /** What saving it left in the list. */
-export const savedItem = (item: Item, account: string, statement: ParsedStatement, { added, skipped, filled, importId }: { added: number; skipped: number; filled: number; importId?: string }): Item =>
-  ({ key: item.key, ...(item.drop ? { drop: item.drop } : {}), at: "saved", account, ...(importId ? { importId } : {}), ...spanOf(statement), added, skipped, filled });
+export const savedItem = (item: Item, account: string, statement: ParsedStatement, { added, skipped, filled, importId, noted }: { added: number; skipped: number; filled: number; importId?: string; noted?: string }): Item =>
+  ({ key: item.key, ...(item.drop ? { drop: item.drop } : {}), at: "saved", account, ...(importId ? { importId } : {}), ...spanOf(statement), added, skipped, filled, ...(noted ? { noted } : {}) });
 
 /**
  * Saves every one that can go in as it is, oldest first, and makes the rest ready again. Each is made ready anew just

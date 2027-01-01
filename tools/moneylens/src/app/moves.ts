@@ -52,7 +52,7 @@ function movesIn(store: Store, sure: boolean): Pairing[] {
     if (!amounts.has(key(t)) || (sure && !looksLikeMove(t) && !(before.lines.size && before.lines.has(like(t))))) return [];
     const filed = classify(t, book), move = filed.category === "transfer" || filed.category === "card-payment";
     if (!move && (filed.source === "user" || filed.source === "rule" || filed.source === "alias")) return [];
-    return [move || filed.category === null ? t : { ...t, known: true }];
+    return [move || (filed.category === null && filed.source !== "back") ? t : { ...t, known: true }];
   });
   return pairMoves(free, open, { told: before.told }).filter((pair) => pair.sure === sure);
 }

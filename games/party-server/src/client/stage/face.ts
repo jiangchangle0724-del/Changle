@@ -64,6 +64,10 @@ export interface FaceUniforms {
   uHairline: { value: Color };
   /** [red, green, blue, how much the lips are painted] */
   uLips: { value: Vector4 };
+  /** [red, green, blue, how much]: what's on the eyelids */
+  uShadow: { value: Vector4 };
+  /** [red, green, blue, 1: there are any]: little stones stuck under the eyes, for a show */
+  uGems: { value: Vector4 };
   /** the head's own turn in the world, for the eyes' shine */
   uHeadX: { value: Vector3 };
   uHeadY: { value: Vector3 };
@@ -80,6 +84,8 @@ export const faceUniforms = (): FaceUniforms => ({
   uIris: { value: new Color("#8a4a26") },
   uHairline: { value: new Color("#2a1a1c") },
   uLips: { value: new Vector4(...new Color("#e8606a").toArray(), 0.8) },
+  uShadow: { value: new Vector4(...new Color("#e58a8f").toArray(), 0.4) },
+  uGems: { value: new Vector4(1, 1, 1, 0) },
   uHeadX: { value: new Vector3(1, 0, 0) },
   uHeadY: { value: new Vector3(0, 1, 0) },
   uHeadZ: { value: new Vector3(0, 0, 1) },
@@ -95,15 +101,17 @@ uniform vec4 uMouthB;
 uniform vec3 uIris;
 uniform vec3 uHairline;
 uniform vec4 uLips;
+uniform vec4 uShadow;
+uniform vec4 uGems;
 uniform vec3 uHeadX;
 uniform vec3 uHeadY;
 uniform vec3 uHeadZ;
 
 const float EX = 0.0520;   // each eye, from the middle
-const float EW = 0.0272;   // half an eye's width
-const float EH = 0.0205;   // how high its upper lid stands
-const float EL = 0.0150;   // how low its lower lid hangs
-const float EI = 0.0186;   // the iris
+const float EW = 0.0298;   // half an eye's width
+const float EH = 0.0230;   // how high its upper lid stands
+const float EL = 0.0158;   // how low its lower lid hangs
+const float EI = 0.0208;   // the iris
 
 float lidUp(float u) { return EH * pow(max(0.0, 1.0 - pow(abs(u + 0.06) / 1.06, 2.3)), 0.72); }
 float lidLow(float u) { return -EL * pow(max(0.0, 1.0 - pow(abs(u - 0.05) / 1.05, 2.6)), 0.85); }
@@ -119,15 +127,30 @@ struct Drawn { vec3 col; float gloss; vec3 nrm; float bulge; };
 Drawn drawFace(vec2 p, vec3 skin, float aa) {
   Drawn o = Drawn(skin, 0.0, vec3(0.0, 0.0, 1.0), 0.0);
   vec3 deep = skin * vec3(0.62, 0.40, 0.40);
-  // ---- warmth: the cheeks, the nose's tip
   float ax = abs(p.x);
-  float cheek = exp(-pow((ax - 0.0690) / 0.0215, 2.0) - pow((p.y + 0.0330) / 0.0140, 2.0));
-  float tip = exp(-pow(p.x / 0.0110, 2.0) - pow((p.y + 0.0395) / 0.0085, 2.0));
-  o.col = mix(o.col, skin * vec3(1.02, 0.60, 0.60), clamp(cheek * 0.50 * uMouthB.w + tip * 0.22, 0.0, 0.8));
+  // ---- the face's shape: it turns away at the temples and the jaw, its brow, its nose's bridge and its chin catch the light
+  float away = smoothstep(0.066, 0.108, length(vec2(ax, (p.y + 0.012) * (p.y < -0.012 ? 0.80 : 0.62))));
+  o.col = mix(o.col, skin * vec3(0.90, 0.72, 0.68), away * 0.55);
+  float bridge = exp(-pow(p.x / 0.0042, 2.0)) * smoothstep(-0.036, -0.020, p.y) * smoothstep(0.030, 0.004, p.y);
+  float ball = exp(-pow(p.x / 0.0042, 2.0) - pow((p.y + 0.0355) / 0.0036, 2.0));
+  float chin = exp(-pow(p.x / 0.0150, 2.0) - pow((p.y + 0.0960) / 0.0075, 2.0));
+  o.col = mix(o.col, skin * 1.06 + 0.035, bridge * 0.42 + ball * 0.60 + chin * 0.20);
+  float beside = exp(-pow((ax - 0.0118) / 0.0046, 2.0)) * smoothstep(-0.050, -0.034, p.y) * smoothstep(0.026, -0.006, p.y);
+  o.col = mix(o.col, skin * vec3(0.84, 0.64, 0.62), beside * 0.34);
+  // ---- warmth: the cheeks, up towards the temples; the nose's tip
+  vec2 ck = vec2(ax - 0.0665, p.y + 0.0335);
+  ck = vec2(ck.x * 0.94 + ck.y * 0.34, ck.y * 0.94 - ck.x * 0.34);
+  float cheek = exp(-pow(ck.x / 0.0250, 2.0) - pow(ck.y / 0.0125, 2.0));
+  float tip = exp(-pow(p.x / 0.0100, 2.0) - pow((p.y + 0.0420) / 0.0070, 2.0));
+  o.col = mix(o.col, skin * vec3(1.04, 0.56, 0.58), clamp(cheek * 0.60 * uMouthB.w + tip * 0.20, 0.0, 0.85));
+  o.col += vec3(0.060, 0.045, 0.045) * exp(-pow((ax - 0.0700) / 0.0120, 2.0) - pow((p.y + 0.0225) / 0.0050, 2.0)) * uGaze.w;
   // ---- the nose: two soft nostrils, a shadow under it
-  float nos = exp(-pow((ax - 0.0052) / 0.0026, 2.0) - pow((p.y + 0.0468) / 0.0018, 2.0));
-  float under = exp(-pow(p.x / 0.0095, 2.0) - pow((p.y + 0.0500) / 0.0032, 2.0));
-  o.col = mix(o.col, deep, clamp(nos * 0.62 + under * 0.22, 0.0, 1.0));
+  float nos = exp(-pow((ax - 0.0054) / 0.0026, 2.0) - pow((p.y + 0.0470) / 0.0017, 2.0));
+  float under = exp(-pow(p.x / 0.0100, 2.0) - pow((p.y + 0.0506) / 0.0034, 2.0));
+  float wingN = exp(-pow((ax - 0.0112) / 0.0016, 2.0) - pow((p.y + 0.0436) / 0.0034, 2.0));
+  o.col = mix(o.col, deep, clamp(nos * 0.66 + under * 0.24 + wingN * 0.22, 0.0, 1.0));
+  // (and the groove under it, down to the lip)
+  o.col = mix(o.col, skin * vec3(0.90, 0.72, 0.70), 0.35 * exp(-pow(p.x / 0.0022, 2.0) - pow((p.y + 0.0580) / 0.0048, 2.0)));
 
   // ---- each eye. q: from its middle, + towards the temple
   float s = p.x < 0.0 ? -1.0 : 1.0;
@@ -148,7 +171,14 @@ Drawn drawFace(vec2 p, vec3 skin, float aa) {
   float inside = abs(u) < 1.0 ? smoothstep(aa, -aa, max(dU, dL)) : 0.0;
   // the lid's own soft crease above
   float crease = exp(-pow((p.y - up - 0.0052 * (0.35 + 0.65 * k)) / 0.0013, 2.0)) * smoothstep(1.05, 0.6, abs(u)) * k;
-  o.col = mix(o.col, deep, crease * 0.42);
+  // what's on the lid: full at the lashes, gone at the crease, out towards the temple
+  float lid = smoothstep(0.0125 + 0.0035 * u, 0.0, p.y - up) * smoothstep(-0.0015, 0.0015, p.y - up) * smoothstep(-1.25, -0.55, u) * smoothstep(1.55, 0.95, u);
+  o.col = mix(o.col, mix(skin, uShadow.rgb, 0.85), lid * uShadow.w * mix(0.62, 1.0, smoothstep(-0.4, 0.9, u)));
+  o.col = mix(o.col, deep, crease * 0.50);
+  // the soft little cushion under the eye
+  float pad = (low - p.y) / 0.0072;
+  o.col = mix(o.col, skin * 1.05 + 0.03, exp(-pow((pad - 0.55) / 0.34, 2.0)) * smoothstep(1.0, 0.45, abs(u)) * 0.34 * k);
+  o.col = mix(o.col, skin * vec3(0.84, 0.64, 0.64), exp(-pow((pad - 1.18) / 0.20, 2.0)) * smoothstep(0.95, 0.35, abs(u + 0.1)) * 0.30 * (0.5 + uEyes.z));
   // a little shade round the eye
   o.col = mix(o.col, skin * vec3(0.86, 0.66, 0.66), 0.42 * exp(-pow(q.x / (EW * 1.25), 2.0) - pow((p.y - slant - 0.004) / 0.0190, 2.0)));
   if (inside > 0.0) {
@@ -157,20 +187,24 @@ Drawn drawFace(vec2 p, vec3 skin, float aa) {
     float d = length(r);
     float R = EI * (1.0 + 0.10 * uGaze.z);
     vec3 white = vec3(0.90, 0.90, 0.94) * mix(0.55, 1.0, smoothstep(0.0, 0.0100, up - p.y)) * mix(0.80, 1.0, smoothstep(1.0, 0.55, abs(u)));
-    vec3 dark = uIris * 0.16;
-    vec3 lit = uIris * 1.9 + vec3(0.05, 0.03, 0.02);
-    float ang = atan(r.y, r.x);
-    float fibre = 0.5 + 0.5 * sin(ang * 23.0 + 3.0 * sin(ang * 7.0));
-    vec3 iris = mix(dark, uIris, smoothstep(0.012, -0.010, r.y));
-    iris = mix(iris, lit, smoothstep(0.002, -0.0135, r.y) * smoothstep(R, R * 0.45, d) * (0.62 + 0.30 * fibre));
-    iris = mix(iris, dark, smoothstep(R * 0.80, R * 0.99, d) * 0.85);
-    iris = mix(iris, vec3(0.006, 0.004, 0.008), smoothstep(aa, -aa, d - R * 0.46));
+    vec3 dark = uIris * 0.13;
+    vec3 lit = uIris * 2.1 + vec3(0.06, 0.035, 0.03);
+    float ang = atan(r.y, r.x), rr = d / R;
+    float fibre = 0.5 + 0.5 * sin(ang * 26.0 + 3.0 * sin(ang * 7.0) + rr * 3.0);
+    vec3 iris = mix(dark, uIris * 1.08, smoothstep(0.013, -0.009, r.y));
+    // light gathers in a crescent at the bottom, in threads running out from the pupil
+    float moon = smoothstep(0.003, -0.0145, r.y) * smoothstep(1.0, 0.52, rr);
+    iris = mix(iris, lit, moon * (0.60 + 0.36 * fibre));
+    iris += uIris.gbr * vec3(0.55, 0.40, 0.75) * smoothstep(0.30, 0.0, abs(rr - 0.66)) * smoothstep(0.004, -0.012, r.y) * 0.55 * fibre;
+    iris = mix(iris, dark * 0.8, smoothstep(0.78, 0.97, rr) * 0.92);
+    iris = mix(iris, vec3(0.006, 0.004, 0.008), smoothstep(aa, -aa, d - R * 0.44));
     // (the upper lid's shadow falls on it too)
     iris *= mix(0.42, 1.0, smoothstep(0.0, 0.0085, up - p.y));
     vec3 c = mix(white, iris, smoothstep(aa, -aa, d - R));
     vec2 h = p - vec2(s * EX, 0.0) - uGaze.xy * 0.6;
-    c = mix(c, vec3(1.35), smoothstep(aa, -aa, length((h - vec2(-0.0062, 0.0070)) * vec2(1.0, 0.86)) - 0.0044));
-    c = mix(c, vec3(1.0), 0.85 * smoothstep(aa, -aa, length(h - vec2(0.0062, -0.0062)) - 0.0020));
+    c = mix(c, vec3(1.40), smoothstep(aa, -aa, length((h - vec2(-0.0068, 0.0078)) * vec2(1.0, 0.84)) - 0.0052));
+    c = mix(c, vec3(1.05), 0.88 * smoothstep(aa, -aa, length(h - vec2(0.0072, -0.0070)) - 0.0024));
+    c = mix(c, vec3(1.0), 0.60 * smoothstep(aa, -aa, length(h - vec2(0.0034, -0.0112)) - 0.0012));
     o.col = mix(o.col, c, inside);
     o.gloss = max(o.gloss, inside);
     o.nrm = normalize(vec3(q.x * s / 0.036, (p.y - slant) / 0.036, 1.0));
@@ -189,21 +223,54 @@ Drawn drawFace(vec2 p, vec3 skin, float aa) {
   float slopeE = uw < 0.80 ? slopeU + 0.115 : 0.3;
   float lash = abs(p.y - lashY - th * 0.55) / sqrt(1.0 + slopeE * slopeE) - th;
   if (u < -1.0 || uw > endU) lash = 1.0;
-  o.col = mix(o.col, uHairline * 0.30, smoothstep(aa, -aa, lash) * 0.97);
+  // and single lashes standing out of it, longer towards the temple (hanging, when it's shut)
+  // (from across the stage they're thinner than a pixel: left out)
+  bool near = aa < 0.0017 && abs(p.y) < 0.05;
+  if (near && uGaze.w > 0.5) for (int i = 0; i < 6; i++) {
+    float lu = -0.30 + 0.21 * float(i);
+    float ly = mix(uEyes.w * 0.0068 * (1.0 - lu * lu) - 0.0035, lidUp(lu) * (0.45 + 0.55 * open), k) + 0.115 * lu * EW;
+    vec2 root = vec2(lu * EW, ly + 0.0012);
+    float an = mix(1.45, 0.52, float(i) / 5.0);
+    vec2 way = vec2(cos(an), sin(an) * mix(-0.85, 1.0, k));
+    float ln = mix(0.0036, 0.0072, smoothstep(0.0, 5.0, float(i)));
+    vec2 mid = root + way * ln * 0.55;
+    vec2 end = root + way * ln + vec2(0.0006, 0.0010 * k);
+    lash = min(lash, min(line(q, root, mid, 0.00115, 0.0007), line(q, mid, end, 0.0007, 0.00005)));
+  }
+  o.col = mix(o.col, uHairline * 0.26, smoothstep(aa, -aa, lash) * 0.97);
   // the lower ones, only just there
   float lower = abs(u) < 1.0 ? abs(dL + 0.0003) - 0.0007 : 1.0;
-  o.col = mix(o.col, mix(deep, uHairline, 0.5), smoothstep(aa * 1.4, -aa * 1.4, lower) * smoothstep(-0.7, 0.7, u) * 0.62 * k);
+  if (near && uGaze.w > 0.5) for (int i = 0; i < 3; i++) {
+    float lu = 0.22 + 0.24 * float(i);
+    vec2 root = vec2(lu * EW, low);
+    root.y = 0.115 * lu * EW + lidLow(lu) * (1.0 - 0.62 * uEyes.z);
+    lower = min(lower, line(q, root, root + vec2(0.0012 + 0.0006 * float(i), -0.0030), 0.0006, 0.00005));
+  }
+  o.col = mix(o.col, mix(deep, uHairline, 0.6), smoothstep(aa * 1.4, -aa * 1.4, lower) * smoothstep(-0.7, 0.7, u) * 0.70 * k);
+  // stones under the eye
+  if (uGems.w > 0.5 && abs(p.y) < 0.05) for (int i = 0; i < 4; i++) {
+    float a4 = -2.05 + 0.40 * float(i);
+    vec2 g = q - vec2(cos(a4) * 0.0325 + 0.004, sin(a4) * 0.0300 + 0.001);
+    float gr = i == 1 || i == 2 ? 0.0024 : 0.0017;
+    float gd = length(g);
+    float on = smoothstep(aa, -aa, gd - gr);
+    float facet = 0.55 + 0.75 * step(0.5, fract(atan(g.y, g.x) * 0.95 + 0.2));
+    o.col = mix(o.col, uGems.rgb * facet + 0.45 * smoothstep(gr * 0.5, 0.0, length(g - vec2(-0.0006, 0.0007))), on);
+    o.gloss = max(o.gloss, on * 0.9);
+  }
 
   // ---- the brows
   float bu = (q.x + 0.0030) / 0.0270;
-  float by = 0.0342 + uBrows.x + uBrows.z * s + uBrows.y * q.x * 1.0 - 0.0006 * bu + 0.0050 * (1.0 - bu * bu) - 0.0036;
+  float by = 0.0376 + uBrows.x + uBrows.z * s + uBrows.y * q.x * 1.0 - 0.0006 * bu + 0.0050 * (1.0 - bu * bu) - 0.0036;
   float bt = mix(0.0040, 0.0011, smoothstep(-0.7, 1.0, bu)) * smoothstep(-1.02, -0.80, bu) * uBrows.w;
   float bd = max(abs(p.y - by) - bt, (abs(bu) - 1.0) * 0.020);
-  o.col = mix(o.col, uHairline, smoothstep(aa * 1.3 + 0.0006, -aa * 1.3 - 0.0006, bd) * mix(0.72, 0.94, smoothstep(-1.0, -0.4, bu)));
+  float hx = (q.x - (p.y - by) * (0.9 - 1.5 * bu)) * 3400.0;
+  float hairs = 0.90 + 0.10 * sin(hx + 2.0 * sin(hx * 0.37)) * smoothstep(0.0007, 0.0002, aa);
+  o.col = mix(o.col, uHairline, smoothstep(aa * 1.3 + 0.0006, -aa * 1.3 - 0.0006, bd) * mix(0.66, 0.95, smoothstep(-1.0, -0.4, bu)) * hairs);
 
   // ---- the mouth
   vec2 m = p - vec2(uMouth.w * 0.0055, -0.0716);
-  float w = uMouth.x;
+  float w = uMouth.x * 1.16;
   float t = m.x / w;
   float corner2 = uMouth.z * 0.0062 * t * t + uMouth.w * 0.0032 * t - uMouth.z * 0.0024;
   float gape = uMouth.y;
@@ -213,12 +280,22 @@ Drawn drawFace(vec2 p, vec3 skin, float aa) {
   float edge = (1.0 - abs(t)) * w;
   vec3 lip = mix(skin * vec3(0.93, 0.62, 0.60), mix(uLips.rgb, skin * vec3(0.98, 0.62, 0.60), 0.45 * smoothstep(0.25, 1.0, abs(t))), uLips.a);
   // the lips: the upper with its bow, the lower fuller, lit along its middle
-  float bow = 0.0036 * ends + 0.0011 * exp(-pow((abs(m.x) - 0.0042) / 0.0030, 2.0)) - 0.0008 * exp(-pow(m.x / 0.0022, 2.0));
-  float full = 0.0056 * pow(max(0.0, 1.0 - t * t), 0.70);
+  float bow = 0.0042 * ends + 0.0013 * exp(-pow((abs(m.x) - 0.0042) / 0.0030, 2.0)) - 0.0008 * exp(-pow(m.x / 0.0022, 2.0));
+  float full = 0.0066 * pow(max(0.0, 1.0 - t * t), 0.70);
   float dLip = max(m.y - top - bow, bottom - full - m.y);
   float lipIn = smoothstep(aa * 1.2 + 0.0003, -aa * 1.2 - 0.0003, max(dLip, -edge));
-  float shine = exp(-pow((m.y - bottom + full * 0.52) / 0.0013, 2.0) - pow(m.x / (w * 0.42), 2.0));
-  o.col = mix(o.col, mix(lip, lip * 1.35 + 0.10, shine * 0.55), lipIn * mix(0.55, 0.96, uLips.a));
+  float shine = exp(-pow((m.y - bottom + full * 0.50) / 0.0013, 2.0)) * (exp(-pow((m.x + w * 0.24) / (w * 0.17), 2.0)) + 0.75 * exp(-pow((m.x - w * 0.24) / (w * 0.15), 2.0)));
+  shine += 0.55 * exp(-pow((m.y - top - bow * 0.62) / 0.0008, 2.0) - pow((abs(m.x) - 0.0042) / 0.0026, 2.0));
+  // the lower lip's shadow on the chin; the corners dig in when it smiles, and the cheeks fold
+  o.col = mix(o.col, skin * vec3(0.80, 0.58, 0.56), 0.46 * exp(-pow((m.y - bottom + full + 0.0032) / 0.0030, 2.0) - pow(m.x / (w * 0.62), 2.0)));
+  float smiles = clamp(uMouth.z, 0.0, 1.0);
+  vec2 cn = vec2(abs(m.x) - w - 0.0014, m.y - corner2);
+  o.col = mix(o.col, deep, 0.46 * smiles * exp(-pow(cn.x / 0.0019, 2.0) - pow(cn.y / 0.0030, 2.0)));
+  float fold = length(vec2((abs(m.x) - w * 0.62) * 1.0, (m.y - 0.0085) * 0.72)) - 0.0215;
+  o.col = mix(o.col, skin * vec3(0.84, 0.64, 0.62), 0.42 * smiles * smoothstep(0.25, 0.9, gape) * exp(-pow(fold / 0.0017, 2.0)) * smoothstep(0.0, 0.006, abs(m.x) - w * 0.9) * smoothstep(-0.008, 0.002, m.y) * smoothstep(0.022, 0.010, m.y));
+  // (deeper where they meet)
+  lip *= mix(1.0, 0.74, exp(-pow((m.y - mix(bottom, top, step(0.0, m.y - corner2))) / 0.0017, 2.0)) * uLips.a);
+  o.col = mix(o.col, mix(lip, lip * 1.35 + 0.16, min(1.0, shine) * 0.70), lipIn * mix(0.55, 0.96, uLips.a));
   o.gloss = max(o.gloss, lipIn * 0.35 * uLips.a);
   // between them: a line when it's shut, what's inside when it's open
   float dIn = max(m.y - top, bottom - m.y);
@@ -230,7 +307,8 @@ Drawn drawFace(vec2 p, vec3 skin, float aa) {
     float ton = length((m - vec2(0.0, bottom + 0.0005)) / vec2(w * 0.62, 0.0082 * gape + 0.001));
     c = mix(c, vec3(0.78, 0.16, 0.20) * mix(1.0, 0.7, smoothstep(0.5, 1.0, ton)), smoothstep(1.04, 0.96, ton) * max(uMouthB.z, 0.35));
     float te = m.y - (top - 0.0046 - 0.0012 * (1.0 - t * t));
-    c = mix(c, vec3(0.90, 0.89, 0.90) * mix(0.78, 1.0, smoothstep(1.0, 0.5, abs(t))), smoothstep(-aa, aa, te) * uMouthB.y);
+    float gap = abs(fract(m.x / 0.0052 + 0.5) - 0.5) * 0.0052;
+    c = mix(c, vec3(0.92, 0.91, 0.92) * mix(0.74, 1.0, smoothstep(1.0, 0.5, abs(t))) * (1.0 - 0.10 * smoothstep(0.0006 + aa, 0.0, gap)), smoothstep(-aa, aa, te) * uMouthB.y);
     o.col = mix(o.col, c, inMouth);
     o.gloss = mix(o.gloss, 0.15, inMouth);
   }

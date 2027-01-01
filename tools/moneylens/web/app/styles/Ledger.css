@@ -158,6 +158,7 @@
   justify-content: space-between;
   gap: var(--space-3);
   min-height: var(--tap-crowded);
+  padding-block: var(--space-2);
   border-top: 1px solid var(--color-line-soft);
   font-weight: 600;
   text-align: start;
@@ -167,6 +168,13 @@
 .way[aria-expanded="false"] > .chevron { rotate: 90deg; }
 .way[aria-expanded="true"] > .chevron { rotate: -90deg; }
 .way.is-danger { color: var(--color-danger); }
+/* what is still to come back of a payment, and the words to send those who owe it (PaidBack.tsx) */
+.to-come { display: grid; gap: var(--space-3); padding-block: var(--space-1) var(--space-3); }
+.to-come p { margin: 0; }
+.to-come > .link-btn { justify-self: start; margin-inline-start: calc(-1 * var(--space-2)); }
+.to-come-say { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4); border-radius: var(--r-field); background: var(--color-bg); font-size: var(--text-sm); }
+.to-come-say > p { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.to-come-say > .btn { flex: none; }
 .line-ways > :is(.name-line, .split-editor) { padding-block: var(--space-1) var(--space-4); }
 
 /* renaming the account chosen in the transactions, or putting it into another (Ledger.tsx, AccountTools) */
@@ -282,6 +290,10 @@
 .ledger-only-figures { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--space-3); margin: 0; }
 .ledger-only-amount { font-size: var(--text-2xl); font-weight: 700; line-height: var(--leading-tight); font-variant-numeric: tabular-nums; }
 .ledger-only .hint { margin: 0; }
+/* what of a merchant keeps coming round, and the way to say that it is cancelled (Round.tsx) */
+.round { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); width: 100%; }
+.round > p { flex: 1; min-width: 0; }
+.round > .btn { flex: none; }
 
 /* lifted out of the wallet: the account's card at the head of its transactions */
 .ledger-card .wallet-card-face {

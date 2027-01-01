@@ -186,7 +186,7 @@ export const todayHere = (): string => dayHere(Date.now());
 /** 所有同步屏幕通往同一处恢复入口。 All syncing screens use the same recovery destination. */
 export const SyncRecovery = createContext<(() => void) | null>(null);
 /** The places an answer leads to (Ask.tsx), which can be asked for on more than one screen. */
-export type WayTo = "worth" | "coming" | "budgets" | "goals";
+export type WayTo = "worth" | "coming" | "budgets" | "goals" | { tax: string };
 /** Where the calendar opens: its month, and the day pressed in it (Coming.tsx keeps the same on its step of the history). */
 export type CalendarAt = { month: string; picked: string | null };
 export const WaysTo = createContext<(place: WayTo, coming?: CalendarAt) => void>(() => {});

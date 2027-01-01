@@ -10,6 +10,8 @@ import type { OpenVault } from "../../../src/vault/crypto";
 // the current open vault can resolve it, and a reload drops the whole selection.
 export type LedgerPick = LinePick | { ask: string };
 type AnswerLines = {
+  /** What the list is, where it is no answer to a question. */
+  title?: string;
   question: string;
   ids: Set<string>;
   parts?: Map<string, number>;

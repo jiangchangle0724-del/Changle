@@ -48,6 +48,8 @@ export type Preview = {
    * reading of it did not: saving it fills that in, and files them under `category`.
    */
   fills: { id: string; trade: string; category: string }[];
+  /** The import this statement came in by before, where the day a card has to be paid by was not noted then: saving it notes that. */
+  due?: string;
 };
 
 /**
@@ -94,6 +96,7 @@ export function preview(store: Store, statement: ParsedStatement, into?: string)
     const carriesOn = last && added.length > 0 && rows.every((row) => (row.status === "fresh" ? row.line.posted >= last.to! : row.status === "exact" && row.line.posted <= last.to!));
     if (last && carriesOn) reconciliation = reconcile(added.map((row) => row.line), last.closing, statement.closing);
   }
+  const before = statement.due && account && !found.fresh.length ? imports(store).find((r) => r.account === account.id && r.to === statement.to && r.closing === statement.closing && r.due === undefined) : undefined;
   return {
     statement,
     account,
@@ -102,6 +105,7 @@ export function preview(store: Store, statement: ParsedStatement, into?: string)
     rows,
     counts: { fresh: found.fresh.length, exact: found.exact.length, likely: found.likely.length },
     fills,
+    ...(before ? { due: before.id } : {}),
   };
 }
 
@@ -117,8 +121,11 @@ export type Choice = {
 };
 
 export type Saved =
-  /** `filled`: how many lines held already were filed by what this file says of their merchants. An import that only did that is none. */
-  | { ok: true; account: string; importId?: string; added: number; skipped: number; filled: number }
+  /**
+   * `filled`: how many lines held already were filed by what this file says of their merchants. `noted`: the import it
+   * came in by before, whose day to be paid by is noted now. An import that only did these is none.
+   */
+  | { ok: true; account: string; importId?: string; added: number; skipped: number; filled: number; noted?: string }
   /**
    * `another-account`: the preview was made for another account than the one chosen; make it again.
    * `nothing-new`: the account holds every line of the file already. `too-big`: something in the
@@ -151,9 +158,11 @@ export function save(store: Store, shown: Preview, choice: Choice, now: Date = n
   }
   const taken = shown.rows.filter((_, index) => takes(shown, index, choice));
   const fill = (): number => shown.fills.filter(({ id, trade }) => store.change(id, { trade }).ok).length;
+  /** What a card's statement asks for, kept with its import. */
+  const asks = { ...(statement.due ? { due: statement.due } : {}), ...(statement.due && statement.least !== undefined ? { least: statement.least } : {}) };
   if (!taken.length) {
-    const filled = fill();
-    return filled ? { ok: true, account: account.id, added: 0, skipped: shown.rows.length, filled } : { ok: false, why: "nothing-new" };
+    const noted = shown.due !== undefined && store.change(shown.due, asks).ok, filled = fill();
+    return filled || noted ? { ok: true, account: account.id, added: 0, skipped: shown.rows.length, filled, ...(noted ? { noted: shown.due! } : {}) } : { ok: false, why: "nothing-new" };
   }
   const importId = newId();
   for (const { line } of taken) {
@@ -183,6 +192,7 @@ export function save(store: Store, shown: Preview, choice: Choice, now: Date = n
     ...(to ? { to } : {}),
     ...(statement.opening !== undefined ? { opening: statement.opening } : {}),
     ...(statement.closing !== undefined ? { closing: statement.closing } : {}),
+    ...asks,
     ...(statement.account.last4 && (!numbers(account as unknown as Value).includes(statement.account.last4) || (statement.account.kind && statement.account.kind !== account.kind)) ? { number: statement.account.last4 } : {}),
   };
   records.push({ kind: "import", group: BOOK, value: without(record) });
