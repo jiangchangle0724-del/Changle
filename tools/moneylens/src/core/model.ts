@@ -79,6 +79,9 @@ export type ParsedStatement = {
   closing?: number;
   /** The day the closing balance is as of. */
   closingAsOf?: Day;
+  /** A card's: the day it has to be paid by, and the least that has to be paid, as the statement says (cardbill.ts). */
+  due?: Day;
+  least?: number;
   /** Posted lines, oldest first. */
   lines: ParsedLine[];
   /** How many lines couldn't be read and were skipped. */
@@ -196,10 +199,10 @@ export type Account = {
  * Where a transaction's category came from (CLS-2), in CLS-1's order of precedence. "pair" is not
  * in CLS-1's list: it is a move between the user's own accounts (ACC-4), which comes right after
  * the user's own choice. Nor is "card": a payment to a credit card, told by its own words (ACC-4),
- * after the user's rules and names. "kind" is what the statement itself says a payment is for (pay, insurance), before
+ * after the user's rules and names. "back" is somebody's part of what the user paid for them too, filed where that is. "kind" is what the statement itself says a payment is for (pay, insurance), before
  * what its merchant usually is.
  */
-export type Source = "user" | "pair" | "rule" | "alias" | "card" | "funds" | "move" | "kind" | "dictionary" | "ai" | "none";
+export type Source = "user" | "pair" | "back" | "rule" | "alias" | "card" | "funds" | "move" | "kind" | "dictionary" | "ai" | "none";
 
 /** A transaction kept in the vault. */
 export type Txn = {
@@ -225,8 +228,14 @@ export type Txn = {
   category?: string;
   /** A category an AI suggested, kept so it isn't asked for twice. The lowest in precedence. */
   suggested?: { category: string; confidence: number };
+  /** The user's word on whether it is one for the year's tax return: what it is there (src/app/taxtime.ts), or "no". */
+  tax?: string;
   /** The user's split of this amount over categories. The parts add up to `amount`. */
   splits?: { category: string | null; amount: number; note?: string }[];
+  /** What somebody paid back of a line the user paid for others too: that line's id (src/app/paidback.ts). It is filed where that one is. */
+  back?: string;
+  /** How much of this payment is to come back, as the user says: what friends owe of it, a return, what work pays for (ACC-11; more than nothing). */
+  owed?: number;
   /** The other half of a move between the user's own accounts (ACC-4): that transaction's id. */
   pair?: string;
   /** Written by versions before C46: the user said this is no move at all, so it is never offered or paired again. */
@@ -271,6 +280,10 @@ export type ImportRecord = {
   reconciliation: "reconciled" | "mismatch" | "unchecked";
   opening?: number;
   closing?: number;
+  /** A card's: the day it has to be paid by and the least that has to be paid, as its statement says; and whether the person said that it is (src/app/dues.ts). */
+  due?: Day;
+  least?: number;
+  settled?: boolean;
   /** The last four digits its file named, where the account it went into does not go by them, or is of another kind than the file says: the next file with them comes to it (whose.ts). */
   number?: string;
 };

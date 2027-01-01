@@ -6,6 +6,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { isUnsorted, queryIndex, queryLines, ledgerTotals, runningBalances, recentSearches } from "../../../src/app/query";
 import { accounts, bookOf, imports, storedTxns, txns } from "../../../src/app/ledger";
+import { duesOf } from "../../../src/app/dues";
 import { accountNow } from "../../../src/app/home";
 import { offeredFor, usualOf, type Usual } from "../../../src/app/usual";
 import { monthly } from "../../../src/core/analytics";
@@ -25,6 +26,7 @@ import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
 import { amountText, moneyText, Note, sentences, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { CardBill } from "./CardBill";
 import { CategoryPick } from "./CategoryPick";
 import { Chevron, Sign, SIGN, Swatch } from "./glyphs";
 import { accountColour, CardHead, standsUnder, type Lifted } from "./Accounts";
@@ -35,6 +37,9 @@ import { dayText } from "./meters";
 import { isDemo, openRoom, roomRemote, useRates, type Room } from "./room";
 import { tellingOf } from "../../../src/app/onemoney";
 import { AskEntry, EnterEntry, SortPrompt } from "./Dashboard";
+import { payBack, waitFor } from "../../../src/app/paidback";
+import { PaidBack, paidWords } from "./PaidBack";
+import { Round } from "./Round";
 import { answerLines, dayName, ledgerPositionIn, lineSheet, MORE, PAGE, type LedgerPosition, type LedgerPick } from "./ledger-shared";
 
 // Sort and the demo still take these from here.
@@ -48,13 +53,15 @@ const totalText = (sums: Map<string, number>) => [...sums].map(([currency, value
 /** A page's last few lines come with it: never a button to show a handful more. */
 const SPILL = 20;
 
-const SOURCE: Record<Classified["source"], Key> = { user: "sourceUser", pair: "sourcePair", rule: "sourceRule", alias: "sourceAlias", card: "sourceCard", funds: "sourceFunds", move: "sourceKind", kind: "sourceKind", dictionary: "sourceDictionary", ai: "sourceAi", none: "sourceNone" };
+const SOURCE: Record<Classified["source"], Key> = { user: "sourceUser", pair: "sourcePair", back: "sourceBack", rule: "sourceRule", alias: "sourceAlias", card: "sourceCard", funds: "sourceFunds", move: "sourceKind", kind: "sourceKind", dictionary: "sourceDictionary", ai: "sourceAi", none: "sourceNone" };
 
 /** What the person can take back: the last category chosen, or the last rule made. */
 type Undo = { kind: "unpaired"; id: string; other: string } | { kind: "choice"; id: string; was: string | null; now: string | null } | { kind: "rule"; rule: Rule; changed: number }
   /** a category chosen and learned for its merchant at once (`chooseAndLearn`): taken back whole, or the rule alone */
   | { kind: "learned"; id: string; was: string | null; now: string; rule: Rule; filed: number } | { kind: "entered"; id: string } | { kind: "removed"; lines: Txn[]; records: ImportRecord[] }
-  | { kind: "named"; offer: NameOffer } | { kind: "unnamed"; was: Alias };
+  | { kind: "named"; offer: NameOffer } | { kind: "unnamed"; was: Alias }
+  /** money said to be for another line, or for none any more: `was`, what it was for and was filed under before */
+  | { kind: "back"; id: string; now: string | null; was: { owed: string | null; category?: string | undefined } };
 
 
 /** What was done, as one string: another thing done is another bar, which comes in again. */
@@ -214,6 +221,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
       ...(now.balance === null ? { figure: pressed?.figure, said: pressed?.said } : { figure: amountText(now.balance, a.currency), said: standsUnder({ kind: a.kind, wallet: a.wallet, ...now }, today) }) };
   }, [ready, changes, filter, today]);
   const head = (face ?? pressed) && <CardHead card={(face ?? pressed)!} />;
+  const bill = ready && filter && !only ? duesOf(ready, today).find((d) => d.card === filter) : undefined;
   // (the account chosen is brought into sight among the others, sideways only: the page stays where it is)
   const loaded = !!result;
   useLayoutEffect(() => {
@@ -311,7 +319,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
       {!isDemo() && <SyncLine sync={sync} />}
       {!isDemo() && room.cache === "none" && <Note>{t("cacheNone")}</Note>}
       {answer && <section class="panel ledger-only" aria-labelledby="ask-lines">
-        <h2 class="sub" id="ask-lines">{t("askTitle")}</h2>
+        <h2 class="sub" id="ask-lines">{answer.title ?? t("askTitle")}</h2>
         <p class="list-main">{answer.question}</p>
         <button type="button" class="btn btn-quiet" onClick={() => all?.({ filter, search, most: PAGE, open: null, entered, moved: [] })}>{t("ledgerShareAll")}</button>
       </section>}
@@ -321,6 +329,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
           <Info topic="transactions" title={t("ledgerTitle")}>{t("ledgerShareHint")}</Info>
         </div>
         <p class="ledger-only-figures"><span class="ledger-only-amount">{amountText(shown.spent ?? 0, only.currency)}</span> <span class="hint">{t("ledgerCount", { n: shown.total })}</span></p>
+        {"merchant" in only && <Round store={store} merchant={only.merchant} currency={only.currency} today={todayHere()} saved={(ok) => did(ok ? { ok } : { ok, why: "invalid" })} />}
         <button type="button" class="btn btn-quiet btn-small" onClick={() => (setOnly(null), setMoved(new Set()), setMost(PAGE), setOpen(null), all?.({ filter, search, most: PAGE, open: null, entered, moved: [] }))}>{t("ledgerShareAll")}</button>
       </section>}
       <div class="field ledger-find">
@@ -355,6 +364,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
         <button type="button" class="btn btn-small" onClick={() => { searches.delete(vault); setRecent([]); field.current?.focus(); }}>{t("ledgerClearRecent")}</button>
       </div>}
       {head}
+      {bill && !search && <CardBill store={store} due={bill} today={today} changed={() => keep(store)} />}
       {chosen && <AccountTools key={chosen.id} store={store} account={chosen} lines={txns(store, chosen.id).length} did={did} joined={(keep, name) => {
         setFilter(keep); setMost(PAGE); setOpen(null); setUndo(null); setJoined(name);
       }}>
@@ -438,7 +448,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
           ))}</div>
         </section>;
       })}
-      {undo && <Snack key={undoKey(undo)} close={() => setUndo(null)} said={undo.kind === "unpaired" ? t("ledgerUnpaired") : undo.kind === "choice" ? t("ledgerChosen", { category: categoryText(undo.now) }) : undo.kind === "rule" ? t("ledgerRuleMade", { n: undo.changed })
+      {undo && <Snack key={undoKey(undo)} close={() => setUndo(null)} said={undo.kind === "unpaired" ? t("ledgerUnpaired") : undo.kind === "back" ? t(undo.now === null ? "backUndone" : shownOf(store, undo.id)?.classified.category ? "backDone" : "backNoted", { category: categoryText(shownOf(store, undo.id)?.classified.category ?? null), amount: amountText(shownOf(store, undo.id)?.txn.amount ?? 0, shownOf(store, undo.id)?.account.currency ?? "CAD") }) : undo.kind === "choice" ? t("ledgerChosen", { category: categoryText(undo.now) }) : undo.kind === "rule" ? t("ledgerRuleMade", { n: undo.changed })
             : undo.kind === "learned" ? t(undo.filed > 0 ? "ledgerLearnedMore" : "ledgerLearned", { category: categoryText(undo.now), words: undo.rule.text ?? "", n: undo.filed })
             : undo.kind === "named" ? t("ledgerNamed", { n: undo.offer.lines, name: undo.offer.alias.name }) : undo.kind === "unnamed" ? t("ledgerUnnamed", { name: undo.was.name })
             : t(undo.kind === "entered" ? "ledgerEntered" : "ledgerRemoved")}>
@@ -450,6 +460,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
           if (did(undo.kind === "choice" || undo.kind === "learned" ? choose(store, undo.id, undo.was) : undo.kind === "rule" ? takeBack(store, undo.rule.id) : undo.kind === "entered" ? removeLine(store, undo.id)
             : undo.kind === "named" ? undoName(store, undo.offer) : undo.kind === "unnamed" ? saveName(store, undo.was)
             : undo.kind === "unpaired" ? setUnpaired(store, undo.id, undo.other, false)
+            : undo.kind === "back" ? payBack(store, undo.id, undo.was.owed, undo.was.category)
             : putBack(store, undo.lines, undo.records))) setUndo(null);
         }}>{t("ledgerUndo")}</button>
       </Snack>}
@@ -646,7 +657,7 @@ function Line({ row, part, balance, merchantLines, all, open, toggle, categoryTe
   const [menu, setMenu] = useState(false);
   const [action, setAction] = useState<Action | null>(null);
   /** the one way of changing the line that is open under it */
-  const [way, setWay] = useState<"rename" | "split" | null>(null);
+  const [way, setWay] = useState<"rename" | "split" | "back" | null>(null);
   const [copied, setCopied] = useState<Key | null>(null);
   const head = useRef<HTMLButtonElement>(null);
   const editor = useRef<HTMLDivElement>(null);
@@ -712,6 +723,16 @@ function Line({ row, part, balance, merchantLines, all, open, toggle, categoryTe
     setWords(category !== null && !result.learned ? ruleWords(txn) : null);
     setOffer(null);
   };
+  const today = todayHere(), paid = paidWords(store, row, today, own), kind = current === null ? undefined : bookOf(store).categories.find((c) => c.id === current)?.kind;
+  // (pay, interest and the person's own moves are nobody's part of anything)
+  const shared = txn.pair === undefined && (txn.amount < 0 ? kind !== "transfer" : !txn.splits?.length && (kind === undefined || kind === "expense" || current === "other-income"));
+  /** What money that came is for, as the person says; and that it can be taken back. */
+  const say = (came: string, owed: string | null): void => {
+    const line = shownOf(store, came);
+    if (!line || !did(payBack(store, came, owed))) return;
+    made({ kind: "back", id: came, now: owed, was: { owed: line.txn.back ?? null, category: line.txn.category } });
+    if (row.txn.amount > 0) setWay(null);
+  };
   return (
     <li class="list-item line">
       <div class="line-track">
@@ -735,6 +756,7 @@ function Line({ row, part, balance, merchantLines, all, open, toggle, categoryTe
           {open && txn.importId === undefined && <span class="line-source">{t(unconfirmed(txn) ? "sourceHeard" : "sourceEntered")}</span>}
         </span>
         {part !== undefined && <span class="list-sub">{t("askPart", { amount: moneyText(part, counted(row).currency) })}</span>}
+        {paid && <span class="list-sub">{paid}</span>}
         {txn.note && <span class="list-sub">{heldName(txn.note)}</span>}
         {balance !== undefined && <span class="list-sub line-balance">{balance === null ? t("worthUnknown") : t("ledgerBalance", { amount: amountText(balance, account.currency) })}</span>}
         <span class={txn.amount > 0 ? "amount line-amount is-in" : "amount line-amount"}>{moneyText(txn.amount, account.currency)}</span>
@@ -745,9 +767,9 @@ function Line({ row, part, balance, merchantLines, all, open, toggle, categoryTe
       {open && (
         <div class="editor" ref={editor} id={panel}>
           {/* what it is filed under comes first: that is what a line is mostly opened for */}
-          {!txn.splits?.length && <CategoryPick legend={t("ledgerCategory")} usual={txn.amount < 0 ? usual.out : usual.in} groups={offeredFor(store, txn.amount)} current={current} pick={pick} />}
+          {!txn.splits?.length && classified.source !== "back" && <CategoryPick legend={t("ledgerCategory")} usual={txn.amount < 0 ? usual.out : usual.in} groups={offeredFor(store, txn.amount)} current={current} pick={pick} />}
           <div class="line-why">
-            <p class="hint">{sentences(txn.splits?.length ? t("whySplit") : txn.pair !== undefined && classified.source === "user" ? t("whyUserPair") : why(classified, store, txn.importId !== undefined), ...(unconfirmed(txn) ? [t("whyHeard"), ...(txn.heard!.about ? [t("whyHeardAbout")] : [])] : txn.importId === undefined ? [t("whyEntered")] : []))}</p>
+            <p class="hint">{sentences(txn.splits?.length ? t("whySplit") : txn.pair !== undefined && classified.source === "user" ? t("whyUserPair") : why(classified, store, today, txn.importId !== undefined), ...(unconfirmed(txn) ? [t("whyHeard"), ...(txn.heard!.about ? [t("whyHeardAbout")] : [])] : txn.importId === undefined ? [t("whyEntered")] : []))}</p>
             {!txn.splits?.length && classified.source === "user" && <button type="button" class="more-link" onClick={() => pick(null)}>{t("ledgerBackToRules")}</button>}
           </div>
           {!txn.splits?.length && words !== null && current !== null && !offer && (
@@ -812,6 +834,10 @@ function Line({ row, part, balance, merchantLines, all, open, toggle, categoryTe
           </form>
           <div class="line-ways">
             {merchantLines && <button type="button" class="way" onClick={merchantLines}><span>{t("ledgerMerchantLines", { merchant: merchantText(lineMerchant(txn, classified), own) })}</span><Chevron /></button>}
+            {/* (somebody's part of what was paid for them too: from the money that came, or from what it was for) */}
+            {classified.source === "back" ? <button type="button" class="way" onClick={() => say(txn.id, null)}><span>{t("backWayNot")}</span></button>
+              : shared && <button type="button" class="way" aria-expanded={way === "back"} onClick={() => setWay(way === "back" ? null : "back")}><span>{t(txn.amount > 0 ? "backWay" : "backWayFrom")}</span><Chevron /></button>}
+            {way === "back" && <PaidBack store={store} row={row} today={today} own={own} say={say} wait={(owed) => did(waitFor(store, txn.id, owed))} />}
             <button type="button" class="way" aria-expanded={way === "rename"} onClick={() => setWay(way === "rename" ? null : "rename")}><span>{t("ledgerRename")}</span><Chevron /></button>
             {way === "rename" && <NameLine txn={txn} store={store} did={did} made={made} />}
             {txn.pair === undefined && <button type="button" class="way" aria-expanded={way === "split"} onClick={() => setWay(way === "split" ? null : "split")}><span>{t("ledgerSplit")}</span><Chevron /></button>}
@@ -939,10 +965,14 @@ function SplitLine({ row, store, categoryText, changed, close }: {
 }
 
 /** Where a category came from, in a sentence (CLS-2). */
-function why(classified: Classified, store: Store, onStatement: boolean): string {
+function why(classified: Classified, store: Store, today: string, onStatement: boolean): string {
   // (what a person wrote, or a phone's notice did, is on no statement)
   const says = t(onStatement ? "saysStatement" : "saysLine");
   switch (classified.source) {
+    case "back": {
+      const owed = shownOf(store, classified.by ?? "");
+      return owed ? t("whyBack", { day: dayText(owed.txn.posted, today), name: merchantText(owed.classified.merchant ?? lineTitle(owed.txn), ownNames(store)) }) : t("whyNone");
+    }
     case "user":
       return t("whyUser");
     case "pair":

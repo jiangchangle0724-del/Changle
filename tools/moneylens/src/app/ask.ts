@@ -5,10 +5,10 @@
  * the words around the figures. A question it does not wholly understand is never answered as if it did.
  */
 import { summarize } from "../core/analytics";
-import { CARD_PAYMENT } from "../core/classify";
+import { CARD_PAYMENT, whoOf, writtenMerchant } from "../core/classify";
 import { addDays, addMonths, daysBetween, monthOf, type Day } from "../core/dates";
 import { parseAmount } from "../core/amounts";
-import { total } from "../core/money";
+import { add, total } from "../core/money";
 import type { Rhythm } from "../core/recurring";
 import { fold } from "../core/text";
 import type { Store } from "../vault/sync";
@@ -20,16 +20,20 @@ import type { Goal, GoalProgress } from "./goals";
 import { homeOf, type Home, type HomeAccount } from "./home";
 import { wholeMove } from "./insightBasics";
 import { insightsOf } from "./insights";
+import { cancelledOf, isOf, type Cancelled } from "./cancelled";
 import { accounts as accountsOf } from "./ledger";
 import { aheadOf, isLeft, leftToSpend, type Due, type Left } from "./left";
 import { movedOf, standingOf, type Standing } from "./month";
 import { onceFor } from "./once";
 import { inOne, rawOf } from "./onemoney";
 import { lineMerchant } from "./overview";
+import { stillOut } from "./paidback";
+import { taxSeason } from "./taxseason";
+import { fileBy, taxTimeOf, type TaxKind, type TaxTime } from "./taxtime";
 import { inCategories, queryIndex, queryLines } from "./query";
 import { allKnown, coverOf, FRESH_DAYS, knownTo, paidOver, reachOf, STARTS_BY, stoppedAt, wholeBy, type Cover, type Reach } from "./reach";
 import { nextOf, seriesOf, type Known, type Series } from "./series";
-import { nearTwice, twice, type Shown } from "./transactions";
+import { counted, nearTwice, twice, type Shown } from "./transactions";
 import { before, nextDay, unitOf, type Unit, type When } from "./when";
 
 /** What is asked of the lines. */
@@ -57,6 +61,8 @@ export type AskFigure = {
   /** Only split lines whose contribution differs from the full posting. Keep the bank's sign. */
   parts?: Map<string, number>;
   count: number;
+  /** How many an average of single payments is shared by: what was given back is none of them. */
+  times?: number;
   bars: Bar[];
   chart?: "months" | "merchants" | "periods" | "categories";
   /** The lines to show, the first few of them. */
@@ -108,7 +114,11 @@ export type Told =
   | { about: "bills" | "payday"; from: Day; to: Day; ahead: { currency: string; items: Due[] }[] }
   /** What the account pay lands in will have: on a day, after a bill, or on its lowest day up to one. `last`: as far as that can be told; `other`: the account the bill comes from, when it is not that one; `enough`: whether there is enough for it is what was asked. */
   | { about: "then"; why: "day" | "bill" | "enough"; on: Day; last: Day; thens: Then[]; bill?: Due | Move; enough?: boolean; other?: HomeAccount }
-  | { about: "card"; ahead: { currency: string; items: Move[] }[]; owed: HomeAccount[] };
+  | { about: "card"; ahead: { currency: string; items: Move[] }[]; owed: HomeAccount[] }
+  /** What others still owe the person (ACC-11), the longest waited for first: what is left of each, and the line it is of. */
+  | { about: "waiting"; totals: { currency: string; left: number; lines: AskLine[] }[] }
+  /** What of a year is for its tax return (ACC-9), all of it or the one kind that is asked about (`only`), and by when it is filed. */
+  | { about: "tax"; year: string; by: Day; time: TaxTime | null; only?: TaxKind };
 /** `cover`: how much of what is asked about the statements tell of, when that is not all; or, with nothing in for two months, where they stopped. */
 export type AskResult =
   | { status: "unknown"; word?: string; help?: boolean }
@@ -144,7 +154,8 @@ function alike(reach: ReadonlyMap<string, Reach>, today: Day, later: When, earli
 
 const inSubscriptions = inCategories(new Set(["subscriptions"]));
 
-type Line = { id: string; account: string; posted: Day; currency: string; merchant: string; category: string | null; value: number; part?: number };
+/** `from`: who sent it, where it is somebody's part of what `merchant` was paid (ACC-10). */
+type Line = { id: string; account: string; posted: Day; currency: string; merchant: string; from?: string; category: string | null; value: number; part?: number };
 type Money = { income: boolean; ids?: readonly string[]; out: readonly string[] };
 /** What each row adds to the figure asked for: its part in the categories asked about, or all of it, less what is left out. */
 function amounts(rows: Shown[], index: Index, { income, ids, out }: Money): Line[] {
@@ -156,7 +167,7 @@ function amounts(rows: Shown[], index: Index, { income, ids, out }: Money): Line
     if (!value) continue;
     const signed = income ? value : -value;
     lines.push({ id: txn.id, posted: txn.posted, account: txn.account, currency, merchant: lineMerchant(txn, classified), category: ids?.length === 1 ? ids[0]! : classified.category,
-      value, part: signed === txn.amount ? undefined : signed });
+      value, part: signed === txn.amount ? undefined : signed, ...(classified.of === undefined ? {} : { from: classified.merchant ?? writtenMerchant(whoOf(txn)) }) });
   }
   return lines;
 }
@@ -178,15 +189,17 @@ function group<T, K>(lines: readonly T[], key: (line: T) => K): Map<K, T[]> {
 }
 
 const sum = (lines: Line[]): number => total(lines.map((l) => l.value));
+/** How many times: what was given back, or what friends sent for their part of it, is not one more. */
+const visits = (lines: readonly Line[]): number => lines.filter((l) => l.value > 0).length || lines.length;
 const descending = (a: Bar, b: Bar): number => b.value - a.value || (a.label < b.label ? -1 : a.label > b.label ? 1 : 0);
 const byMonth = (l: { posted: Day }): string => monthOf(l.posted);
 const merchants = (lines: Line[]) => [...group(lines, (l) => fold(l.merchant)).values()].map((hits) => ({ label: hits[0]!.merchant, value: sum(hits), hits })).sort(descending);
 const barOf = ({ label, value, hits }: { label: string; value: number; hits: Line[] }): Bar => ({ label, value, ids: hits.map((l) => l.id), category: hits[0]!.category });
 
 /** The charges that keep coming, still going. Two accounts paying one merchant can have different days, as in Insights. */
-function active(lines: Line[], seen: Known): (Series & { category: string | null })[] {
+function active(lines: Line[], seen: Known, gone: readonly Cancelled[]): (Series & { category: string | null })[] {
   const category = new Map(lines.map((l) => [l.id, l.category]));
-  return [...group(lines, (l) => l.account).values()].flatMap((list) => seriesOf(list.map((line) => ({ ...line, amount: -line.value })), seen))
+  return [...group(lines, (l) => l.account).values()].flatMap((list) => seriesOf(list.filter((line) => line.value > 0).map((line) => ({ ...line, amount: -line.value, ...(gone.some((c) => line.posted <= c.on && isOf(c, { ...line, amount: -line.value })) ? { over: true as const } : {}) })), seen))
     .map((r) => ({ ...r, category: category.get(r.ids.at(-1)!) ?? null }));
 }
 
@@ -209,7 +222,7 @@ function openOn(store: Store, today: Day): When {
 
 /** The most lines an answer shows by itself; the rest are a press away, in Transactions. */
 const SHOWN = 6;
-const shownLines = (lines: Line[], income: boolean, most = SHOWN): AskLine[] => lines.slice(0, most).map((l) => ({ id: l.id, posted: l.posted, merchant: l.merchant, category: l.category, amount: income ? l.value : -l.value }));
+const shownLines = (lines: Line[], income: boolean, most = SHOWN): AskLine[] => lines.slice(0, most).map((l) => ({ id: l.id, posted: l.posted, merchant: l.from ?? l.merchant, category: l.category, amount: income ? l.value : -l.value }));
 const largestFirst = (lines: Line[]): Line[] => [...lines].sort((a, b) => b.value - a.value || (a.posted < b.posted ? 1 : a.posted > b.posted ? -1 : a.id < b.id ? -1 : 1));
 
 /** What went out in each category, the most first: the lines of each are what a press on it opens. */
@@ -449,12 +462,52 @@ function standOf(asked: Asked, store: Store, today: Day, index: Index, answer: (
   return null;
 }
 
+/** What others owe the person, said with the words for what the person owes: met before those are. */
+const OWED_ME = /欠我|[没未不]有?(?:还|给|转|退)给?我|还我(?:钱|多少)|\bow(?:es?|ing) me\b|\bowed to me\b|\b(?:am i|i'm|i am) (?:still |currently )?owed\b|\bpa(?:y|id) me back\b/i;
+/** And where nothing else answers: what comes back. */
+const COMES_BACK = /[没未]有?(?:收|还|退|拿)?回来|退款|退的钱|退货|报销|在等的钱|等.{0,8}(?:回来|还钱)|\brefund|\breimburse|\bcom(?:e|ing) back\b|\bwaiting (?:for|on)\b|\bstill waiting\b/i;
+/** A year's tax return, by the words for it, its slips and the plans that lower it: what was paid in taxes is a category's sum, and is asked about without them. */
+const TAXES = /报税|退税|抵税|免税|税表|税单|(?:^|[^a-z])(?:t4a?|t4e|t5|t2202|rrsp|fhsa)(?![a-z0-9])|\btax (?:returns?|times?|slips?|season|credits?|deductions?|filing)\b|\b(?:fil(?:e|ing)|do|for|on) (?:my )?tax(?:es)?\b|\bdeduct\w*|\bwrite[- ]?offs?\b/i;
+const TAX_WORDS: readonly (readonly [TaxKind, RegExp])[] = [
+  ["rrsp", /rrsp/i], ["fhsa", /fhsa/i], ["rent", /房租|租金|租房|\brent\b/i], ["medical", /医药|医疗|看病|牙|药费|\bmedical|\bdental/i], ["childcare", /托儿|幼儿园|日托|保姆|\bchild ?care|\bday ?care/i], ["tuition", /学费|\btuition/i],
+  ["donations", /捐款|慈善|\bdonat|\bcharit/i], ["moving", /搬家|\bmoving/i], ["dues", /会费|\bdues\b/i], ["interest", /利息|\binterest\b/i],
+];
+/** The year that is asked about: the one said; else the one whose return is next to be filed. */
+function taxYear(text: string, today: Day): string {
+  const now = Number(today.slice(0, 4)), said = /(?:^|\D)(20\d\d)(?!\d)/.exec(text)?.[1];
+  if (said) return said;
+  if (/前年/.test(text)) return String(now - 2);
+  if (/去年|\blast year/i.test(text)) return String(now - 1);
+  return String(/今年|\bthis year/i.test(text) || fileBy(String(now - 1)) < today ? now : now - 1);
+}
+function taxesOf(text: string, book: Store, today: Day): AskResult {
+  const store = inOne(book), year = taxYear(text, today), only = TAX_WORDS.find(([, is]) => is.test(text))?.[0];
+  return { status: "told", told: { about: "tax", year, by: fileBy(year), time: taxTimeOf(store, year, today), ...(only ? { only } : {}) }, chips: [] };
+}
+
+function waitingFor(book: Store): AskResult {
+  const totals = new Map<string, { currency: string; left: number; lines: AskLine[] }>();
+  for (const { row, left } of stillOut(rawOf(book))) {
+    const { currency } = counted(row), of = totals.get(currency) ?? { currency, left: 0, lines: [] };
+    totals.set(currency, { currency, left: add(of.left, left), lines: [...of.lines, { id: row.txn.id, posted: row.txn.date ?? row.txn.posted, merchant: lineMerchant(row.txn, row.classified), category: row.classified.category, amount: -left }] });
+  }
+  return { status: "told", told: { about: "waiting", totals: [...totals.values()] }, chips: [] };
+}
+
 export function ask(question: string, book: Store, today: Day): AskResult {
-  // (every amount in one currency: onemoney.ts)
-  const store = inOne(book);
   const text = question.normalize("NFKC").replace(/[’‘]/g, "'").trim().replace(/[?!.。]+$/, "").trim().replace(/\s+/g, " ");
   // Never answer just the first part of a longer question.
   if (!text || text.length > 100) return unknown();
+  if (OWED_ME.test(text)) return waitingFor(book);
+  if (TAXES.test(text)) return taxesOf(text, book, today);
+  const found = look(text, book, today);
+  if (found.status !== "unknown") return found;
+  return COMES_BACK.test(text) ? waitingFor(book) : /\bclaim\b|能抵|能报/i.test(text) ? taxesOf(text, book, today) : found;
+}
+
+function look(text: string, book: Store, today: Day): AskResult {
+  // (every amount in one currency: onemoney.ts)
+  const store = inOne(book);
   const asked = read(text, store, today), { words } = asked, index = ledger(store, today);
   const reach = reachOf(store, today), known: Known = (account) => reach.get(account)?.seen ?? today;
   // ("uncategorized spending": the other word says which spending)
@@ -580,7 +633,7 @@ export function ask(question: string, book: Store, today: Day): AskResult {
 
   /** What keeps coming among the lines asked about: a month of it, or a year. */
   const coming = (of: "recurring" | "yearly"): AskResult => answer(each(rowsOf(wanted), (lines) => {
-      const all = active(lines, known), only = kinds.includes("订阅") && !has("regular") ? all.filter((r) => r.category === "subscriptions") : all;
+      const all = active(lines, known, cancelledOf(store)), only = kinds.includes("订阅") && !has("regular") ? all.filter((r) => r.category === "subscriptions") : all;
       const found = (only.length ? only : all).sort((a, b) => b.yearly - a.yearly || (a.merchant < b.merchant ? -1 : 1));
       if (!found.length) return null;
       const ids = new Set(found.flatMap((r) => r.ids)), yearly = total(found.map((r) => r.yearly));
@@ -671,7 +724,7 @@ export function ask(question: string, book: Store, today: Day): AskResult {
 
   // "房租多少钱", "how much rent do I pay": what it is each time, when it keeps coming. What it has come to is asked with 花
   if (intent === "total" && !times.length && !has("spent", "earned") && named.length && !rest.length && !out.length && !parts.some((p) => p.kind === "amount" || p.when?.days)) {
-    const lines = money(rowsOf(wanted)), series = active(lines, known);
+    const lines = money(rowsOf(wanted)), series = active(lines, known, cancelledOf(store));
     if (income) return answer(each(rowsOf(wanted), latest), "latest");
     if (series.length === 1 && series[0]!.ids.length * 5 >= lines.length * 4) return coming("recurring");
   }
@@ -699,13 +752,13 @@ export function ask(question: string, book: Store, today: Day): AskResult {
     const least = has("least"), many = numberIn(words.get("merchant")?.[1] ?? words.get("top")?.[1] ?? words.get("top")?.[2]);
     if (has("merchant", "often") || categories.length || named.some((p) => p.kind === "merchant")) return answer(each(rows, (lines) => {
       const found = merchants(lines).filter((m) => m.value > 0);
-      if (has("often")) found.sort((a, b) => b.hits.length - a.hits.length || descending(a, b));
+      if (has("often")) found.sort((a, b) => visits(b.hits) - visits(a.hits) || descending(a, b));
       if (least) found.reverse();
       const best = found[0];
       if (!best) return null;
       const top = found.slice(0, Math.min(10, many || 5)), hits = top.flatMap((m) => m.hits);
-      return made(many ? hits : best.hits, many ? sum(hits) : has("often") ? best.hits.length : best.value, { extreme: "merchant", least, label: best.label, chart: "merchants",
-        ...(many ? { top: top.length } : {}), ...(has("often") ? { often: true } : {}), bars: top.map((m) => ({ ...barOf(m), value: has("often") ? m.hits.length : m.value })) });
+      return made(many ? hits : best.hits, many ? sum(hits) : has("often") ? visits(best.hits) : best.value, { extreme: "merchant", least, label: best.label, chart: "merchants",
+        ...(many ? { top: top.length } : {}), ...(has("often") ? { often: true } : {}), bars: top.map((m) => ({ ...barOf(m), value: has("often") ? visits(m.hits) : m.value })) });
     }));
     // with no time said, the month the home opens on: where it all went since the first statement says little
     const at = when ?? (times.length ? undefined : openOn(store, today)), inside = at === when ? rows : rowsOf([...wanted, { at: 0, end: 0, kind: "time", text: "", when: at! }]);
@@ -720,7 +773,7 @@ export function ask(question: string, book: Store, today: Day): AskResult {
     const bars = monthly.slice(-12).map(({ label, value }) => ({ label, value }));
     const shown = shownLines(lines, income);
     if (intent === "latest") return latest(lines);
-    if (intent === "count") return made(lines, lines.length, { lines: shown, ...(bars.length > 1 ? { chart: "months" as const, bars: monthly.slice(-12).map(({ label, hits }) => ({ label, value: hits.length })) } : {}) });
+    if (intent === "count") return made(lines, visits(lines), { lines: shown, ...(bars.length > 1 ? { chart: "months" as const, bars: monthly.slice(-12).map(({ label, hits }) => ({ label, value: visits(hits) })) } : {}) });
     if (intent === "extreme") {
       const least = has("least"), extreme = has("month") ? "month" : has("merchant") ? "merchant" : "line";
       // (this month is not over, nor did the first one begin with the records: neither is the month that had the least)
@@ -736,7 +789,7 @@ export function ask(question: string, book: Store, today: Day): AskResult {
         : extreme === "month" ? { chart: "months", bars } : { chart: "merchants", bars: (least ? merchants(lines).reverse() : merchants(lines)).slice(0, 5).map(barOf) }) });
     }
     if (intent === "average") {
-      if (!has("monthly", "daily", "weekly") && (when || named.length || rest.length || parts.some((p) => p.kind === "amount"))) return made(lines, Math.round(sum(lines) / lines.length), { lines: shown });
+      if (!has("monthly", "daily", "weekly") && (when || named.length || rest.length || parts.some((p) => p.kind === "amount"))) return made(lines, Math.round(sum(lines) / visits(lines)), { lines: shown, times: visits(lines) });
       // over whole months that the book has lines for, the last twelve: this one is not over, and one with none of it counts too
       const inside = (m: string): boolean => !when || (`${m}-01` <= when.to && lastOf(m) >= when.from);
       const whole = wholeMonths(index, currency, today, allKnown(reach, today, currency)).filter(inside).slice(-12), months = whole.length ? whole : [...new Set(lines.map(byMonth))].sort(), mine = lines.filter((l) => months.includes(byMonth(l)));
@@ -807,12 +860,14 @@ export function inTurn(question: string, last: string | undefined, book: Store, 
 // ---- what to ask
 
 /** What is worth asking of this book today, the most telling first. */
-export type Idea = "left" | "where" | "why" | "bills" | "end" | "endNext" | "kept" | "subscriptions" | "have" | "largest" | "often" | "payday" | "budget";
+export type Idea = "waiting" | "tax" | "left" | "where" | "why" | "bills" | "end" | "endNext" | "kept" | "subscriptions" | "have" | "largest" | "often" | "payday" | "budget";
 export function ideasOf(book: Store, today: Day): { idea: Idea; merchant?: string }[] {
   const store = inOne(book);
   return onceFor(store, `ask ideas ${today}`, () => {
     const home = homeOf(store, today, 6), main = home.months[0], ahead = home.ahead.flatMap((a) => a.items);
     const standing = main?.standing(main.first), out: { idea: Idea; merchant?: string }[] = [];
+    if (stillOut(rawOf(store)).length) out.push({ idea: "waiting" });
+    if (taxSeason(today)) out.push({ idea: "tax" });
     if (home.lefts.length) out.push({ idea: "left" });
     out.push({ idea: "where" });
     if (standing && "by" in standing && !standing.near && standing.by > 0 && main!.first === monthOf(today)) out.push({ idea: "why" });

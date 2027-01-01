@@ -1759,9 +1759,14 @@ html:is(.moving-pop,.moving-sheet)::view-transition-old(root) { z-index: 1; }
 .ahead-day strong { color: var(--color-text); font-size: var(--text-md); font-weight: 800; }
 .is-far strong { font-size: var(--text-sm); }
 .ahead-name { min-width: 0; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.ahead-name > .list-sub { display: block; font-weight: 400; }
 .ahead-amount { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ahead-amount.is-pay { color: var(--success-ink); }
 .ahead-amount small { color: var(--color-text-2); font-size: var(--text-sm); font-weight: 500; }
+/* what a card's last statement asks for (CardBill.tsx): on its transactions, and where its statement was just saved */
+.card-bill { display: grid; gap: var(--space-2); }
+.card-bill > .panel-head > .ahead-amount { margin-inline-start: auto; }
+.card-bill small { display: flex; color: var(--color-text-2); font-size: var(--text-sm); font-weight: 500; }
 @media (max-width: 360px) {
   .ahead-row { column-gap: var(--space-2); font-size: var(--text-sm); }
 }

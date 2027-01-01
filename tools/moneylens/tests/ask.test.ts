@@ -91,7 +91,8 @@ const pairs: Pair[] = [
   ["外食花店花了多少", "How much did I spend at 外食花店?", "total", [chip("merchant", "外食花店")], 1100, [15]],
   ["昨天书屋花了多少", "How much did I spend at 昨天书屋?", "total", [chip("merchant", "昨天书屋")], 600, [16]],
 
-  ["上个月外食有几笔", "How many dining transactions last month?", "count", [last, out], 3, meals],
+  // (two meals, and what was given back of one of them: no third)
+  ["上个月外食有几笔", "How many dining transactions last month?", "count", [last, out], 2, meals],
   ["这个月外食几次", "How many times did I spend on dining this month?", "count", [current, out], 2, [31, 32]],
   ["Costco 有几笔", "How many transactions at Costco?", "count", [costco], 2, [26, 33]],
   ["上月超过50的有几笔", "How many transactions over $50 last month?", "count", [prev, chip("amount", "超过50", "over $50")], 1, [26]],
@@ -100,7 +101,8 @@ const pairs: Pair[] = [
   ["上个月 $50 有几笔", "How many $50 transactions last month?", "count", [last, chip("amount", "$50")], 1, [20]],
   ["上月收入几笔", "How many income transactions last month?", "count", [prev, income], 1, [24]],
 
-  ["上个月外食平均多少", "What was my average dining last month?", "average", [last, out], 2500, meals],
+  // (what was given back makes them cheaper, and is no third to share it by)
+  ["上个月外食平均多少", "What was my average dining last month?", "average", [last, out], 3750, meals],
   ["本月外食平均多少", "Average dining this month?", "average", [now, out], 4750, [31, 32]],
   // (over whole months: this one is not over, and a month with none of it counts as nothing)
   ["平均每个月外食花了多少", "Average dining per month?", "average", [out], 4500, [11, ...meals]],

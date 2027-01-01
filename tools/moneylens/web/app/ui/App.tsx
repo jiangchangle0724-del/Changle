@@ -142,12 +142,12 @@ const monthIn = (state: unknown): string | undefined => {
 const reportIn = (state: unknown): ReportPosition | undefined => {
   const kept = typeof state === "object" && state !== null ? (state as { report?: unknown }).report : undefined;
   if (typeof kept !== "object" || kept === null) return undefined;
-  const { year, top, left, open, table } = kept as Record<string, unknown>;
+  const { year, top, left, open, table, tax, asked } = kept as Record<string, unknown>;
   const scroll = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n >= 0;
   if (typeof year !== "string" || !/^\d{4}$/.test(year) || !scroll(top) || typeof left !== "object" || left === null || Array.isArray(left)) return undefined;
   const positions = Object.entries(left);
   if (!positions.every(([currency, n]) => /^[A-Z]{3}$/.test(currency) && scroll(n))) return undefined;
-  return { year, top, left: Object.fromEntries(positions) as Record<string, number>, ...(typeof open === "string" && open.length <= 80 ? { open } : {}), ...(typeof table === "boolean" ? { table } : {}) };
+  return { year, top, left: Object.fromEntries(positions) as Record<string, number>, ...(typeof open === "string" && open.length <= 80 ? { open } : {}), ...(typeof table === "boolean" ? { table } : {}), ...(typeof tax === "boolean" ? { tax } : {}), ...(asked === true ? { asked } : {}) };
 };
 
 /** The one way this page asks the server anything. Made once: a new one at every drawing would start the page over each time. */
@@ -252,7 +252,13 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
     if (!("ask" in share)) countUsage("lines-opened");
     setLedgerPosition(undefined); setLedgerAccount(null); setLedgerCard(null); setLedgerShare(share); lay("ledger", { share });
   };
-  const lay = useCallback((what: Laid, kept?: { share?: LedgerPick; month?: string; coming?: CalendarAt }) => {
+  /** What is for a year's tax return, on its report: kept with its step, as the report's own place is. */
+  const taxes = (year: string): void => {
+    const report: ReportPosition = { year, top: 0, left: {}, tax: true, asked: true };
+    setReportPosition(report);
+    lay("report", { report });
+  };
+  const lay = useCallback((what: Laid, kept?: { share?: LedgerPick; month?: string; coming?: CalendarAt; report?: ReportPosition }) => {
     askedLast.laid();
     history.pushState({ moneylens: what, depth: depthOf(history.state) + 1, ...kept }, "");
     motion.travel(what, depthOf(history.state), () => setLaid(what));
@@ -335,7 +341,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
   const at: Place | null = view.at !== "open" || over === "erase" ? null : over === null || over === "worth" || over === "coming" ? "home" : over.startsWith("doc-") ? "privacy" : over === "sort" ? "ledger" : over === "review" ? "overview" : over === "feedback" || over === "owner" || over === "survey" ? "more" : (over as Place);
   const leaving = () => <SignOut signOut={signOut} quiet />;
   return (
-    <SyncRecovery.Provider value={() => relay("privacy")}><WaysTo.Provider value={(place, coming) => { if (place === "budgets") setBudgetPosition(undefined); lay(place, coming && { coming }); }}><div class={at ? "page page-nav" : "page"} data-at={at ? over ?? at : undefined}>
+    <SyncRecovery.Provider value={() => relay("privacy")}><WaysTo.Provider value={(place, coming) => { if (typeof place === "object") return taxes(place.tax); if (place === "budgets") setBudgetPosition(undefined); lay(place, coming && { coming }); }}><div class={at ? "page page-nav" : "page"} data-at={at ? over ?? at : undefined}>
       <TopBar language={!over && (view.at === "signed-out" || view.at === "consent")} />
       {at && <Nav at={at} go={(place) => go(place, true)} signOut={leaving} feedback={() => lay("feedback")} survey={() => lay("survey")} owner={owner ? () => lay("owner") : undefined} />}
       <main class="main" key={over && over !== "worth" && over !== "coming" ? "devices" : view.at}>
@@ -375,7 +381,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
           if (account !== null || card) countUsage("lines-opened");
           if (over === "worth" || over === "coming") { setLedgerPosition(undefined); setLedgerShare(null); lay("ledger"); } else go("ledger");
           setLedgerAccount(account); setLedgerCard(card ?? null);
-        }} overview={overview} privacy={() => lay("privacy")} budgets={() => (setBudgetPosition(undefined), lay("budgets"))} goals={() => lay("goals")} sort={() => lay("sort")} review={review} spent={spent} />}
+        }} overview={overview} privacy={() => lay("privacy")} budgets={() => (setBudgetPosition(undefined), lay("budgets"))} goals={() => lay("goals")} sort={() => lay("sort")} review={review} spent={spent} taxes={taxes} />}
       </main>
       <footer class="foot">
         <a href="/licences.txt" target="_blank" rel="noopener noreferrer">{t("licences")}</a>
@@ -525,7 +531,7 @@ function heldOf(store: Store): Held[] {
 let heard = "";
 
 /** The first room behind the door: the vault is open, its records are read from this device's cache, and brought into line with the server once. */
-function Home({ ask, worth, balanceBack, calendar, calendarBack, survey, vault, note, locked, gone, signedOut, importing, ledger, overview, privacy, budgets, goals, sort, review, spent }: { ask: Ask; worth: () => void; balanceBack?: () => void; calendar: () => void; calendarBack?: () => void; survey: () => void; vault: OpenVault; note?: Key; locked: () => void; gone: () => void; signedOut: () => void; ledger: (account: string | null, card?: Lifted) => void; overview: (month?: string) => void; privacy: () => void; budgets: () => void; goals: () => void; importing: () => void; sort: () => void; review: (month: string) => void; spent: (share: LedgerPick) => void }) {
+function Home({ ask, worth, balanceBack, calendar, calendarBack, survey, vault, note, locked, gone, signedOut, importing, ledger, overview, privacy, budgets, goals, sort, review, spent, taxes }: { ask: Ask; worth: () => void; balanceBack?: () => void; calendar: () => void; calendarBack?: () => void; survey: () => void; vault: OpenVault; note?: Key; locked: () => void; gone: () => void; signedOut: () => void; ledger: (account: string | null, card?: Lifted) => void; overview: (month?: string) => void; privacy: () => void; budgets: () => void; goals: () => void; importing: () => void; sort: () => void; review: (month: string) => void; spent: (share: LedgerPick) => void; taxes: (year: string) => void }) {
   const [room, setRoom] = useState<Room | null>(null);
   const [store, setStore] = useState<Store | null>(null);
   const ends = useRef({ locked, signedOut });
@@ -632,7 +638,7 @@ function Home({ ask, worth, balanceBack, calendar, calendarBack, survey, vault, 
       {store && <UnsureMoves store={store} changed={() => void changed()} />}
       {/* (payments the phone told of since: only where the person has turned that on, and once this device has what the others have) */}
       {store && heard === vault.id && store.list("inbox").length > 0 && <Heard ask={ask} store={store} vault={vault.id} changed={changed} look={() => ledger(null)} />}
-      <Dashboard invite={store && <SurveyInvite ask={ask} imports={imports(store).length} answer={survey} signedOut={signedOut} />} vault={vault} worth={worth} store={store} coming={sync === "syncing" && heard !== vault.id} importing={importing} ledger={ledger} overview={overview} privacy={privacy} budgets={budgets} goals={goals} sort={sort} review={review} spent={spent} calendar={calendar} />
+      <Dashboard invite={store && <SurveyInvite ask={ask} imports={imports(store).length} answer={survey} signedOut={signedOut} />} vault={vault} worth={worth} store={store} coming={sync === "syncing" && heard !== vault.id} importing={importing} ledger={ledger} overview={overview} privacy={privacy} budgets={budgets} goals={goals} sort={sort} review={review} spent={spent} calendar={calendar} taxes={taxes} />
     </section>
   );
 }

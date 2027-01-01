@@ -24,7 +24,7 @@ export const nye = {
   poke: { zh: "点一下，听他说话", en: "Tap them, they talk" },
   // the program at a table (online/eve)
   plan: { zh: "零点，一桌人一起过", en: "Midnight, together" },
-  planHow: { zh: "每个人的手机和大屏同步，从最后一分钟到合影，自己接着放", en: "Every phone at the table and the big screen in step, from the last minute to the last photo" },
+  planHow: { zh: "每个人的手机和大屏同步，从短片到合影，自己接着放", en: "Every phone at the table and the big screen in step, from your film to the last photo" },
   planGo: { zh: "开一桌，一起跨年", en: "Open a table for tonight" },
   planNote: { zh: "写愿望、放你们的短片、先彩排一遍，都在桌上", en: "Wishes, your own film and a rehearsal are at the table" },
   // a stick from the jar
@@ -76,13 +76,13 @@ export const BLESSINGS: readonly T[] = [
   { zh: "爱", en: "Love" },
 ];
 
-/** The program at a table after midnight (shared/eve.ts), as the page shows it; no picture: a paper lantern (nye.css). */
+/** The program at a table around midnight (shared/eve.ts), as the page shows it; no picture: a paper lantern (nye.css). */
 export const PLAN: readonly { art: string | null; name: T }[] = [
+  { art: "camera", name: { zh: "你们的短片", en: "Your film" } },
   { art: "clock", name: { zh: "倒数", en: "Countdown" } },
   { art: "rocket", name: { zh: "烟花", en: "Fireworks" } },
-  { art: null, name: { zh: "放天灯", en: "Lanterns" } },
-  { art: "camera", name: { zh: "你们的短片", en: "Your film" } },
   { art: "cheers", name: { zh: "干杯", en: "A toast" } },
   { art: "mic", name: { zh: "大合唱", en: "A song" } },
+  { art: null, name: { zh: "放天灯", en: "Lanterns" } },
   { art: "family", name: { zh: "合影", en: "A photo" } },
 ];

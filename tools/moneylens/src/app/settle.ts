@@ -7,6 +7,7 @@
 import { LONGEST, naming, sameName } from "../core/dedupe";
 import { dayNumber, type Day } from "../core/dates";
 import type { ParsedLine, Txn } from "../core/model";
+import { owedNow } from "../core/shared";
 
 /** A shop can put a payment in the day before the phone says it was made, by the clock of another place. */
 const BEFORE = 1;
@@ -69,7 +70,7 @@ export function confirmed(line: Txn, told: ParsedLine, importId: string, parser:
     date: undefined, memo: undefined, type: undefined, trade: undefined, ref: undefined, cheque: undefined, foreign: undefined,
     ...kept, importId, parser,
     heard: { at: heard.at, by: heard.by, was: { posted: line.posted, amount: line.amount, description: line.description } },
-    ...(told.amount === line.amount ? {} : { splits: undefined, pair: undefined }),
+    ...(told.amount === line.amount ? {} : { splits: undefined, pair: undefined, ...(line.owed === undefined ? {} : { owed: owedNow(line, told.amount) }) }),
   };
 }
 
@@ -77,5 +78,5 @@ export function confirmed(line: Txn, told: ParsedLine, importId: string, parser:
 export function asHeard(line: Txn, id: string): Txn | null {
   const { heard } = line, was = heard?.was;
   if (!heard || !was || typeof was.posted !== "string" || !Number.isSafeInteger(was.amount) || typeof was.description !== "string") return null;
-  return { id, account: line.account, ...was, heard: { at: heard.at, by: heard.by }, ...(line.category ? { category: line.category } : {}), ...(line.note ? { note: line.note } : {}), ...(line.splits && was.amount === line.amount ? { splits: line.splits } : {}) };
+  return { id, account: line.account, ...was, heard: { at: heard.at, by: heard.by }, ...(line.category ? { category: line.category } : {}), ...(line.note ? { note: line.note } : {}), ...(line.tax ? { tax: line.tax } : {}), ...(line.back ? { back: line.back } : {}), ...(line.owed === undefined ? {} : { owed: owedNow(line, was.amount)! }), ...(line.splits && was.amount === line.amount ? { splits: line.splits } : {}) };
 }

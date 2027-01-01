@@ -10,6 +10,7 @@ import type { AccountKind, Wallet } from "../core/model";
 import type { Store } from "../vault/sync";
 import { netWorth, type Net } from "./balances";
 import { budgetsOf, progressOf, type Progress } from "./budgets";
+import { duesOf, isPaid, type CardDue } from "./dues";
 import { goalAccounts, goalsOf, progressOf as goalProgressOf, type Goal, type GoalProgress } from "./goals";
 import { hasActivity } from "./insightBasics";
 import { aheadOf, isLeft, leftToSpend, type Due, type Left } from "./left";
@@ -31,6 +32,8 @@ export type HomeAccount = {
   /** What went out of it in `month`, the last month it is known in (this one, when it has no lines). */
   spent: number; month: string;
   due?: StatementDue;
+  /** A card's: what its last statement asks for, and by when, as long as it is not paid. */
+  pay?: CardDue;
 };
 /** `standing`: how a month stands against the one before; where there is nothing to set it against, how much of it the statements tell of, when that is not all. */
 export type HomeMonths = { currency: string; months: MonthSum[]; first: string; standing: (month: string) => Standing | Cover | null };
@@ -60,9 +63,9 @@ export const AHEAD_DAYS = 14;
 const LEFT_DAYS = 7;
 
 /** One account as its transactions show it at their head: what it holds, how far it is known and when its next statement is. */
-export function accountNow(store: Store, today: Day, id: string): Pick<HomeAccount, "balance" | "asOf" | "due"> {
-  const known = netWorth(store, today).holdings.find((h) => h.account.id === id)?.today, due = statementsDue(store, today).find((s) => s.account === id);
-  return { balance: known?.amount ?? null, ...(known?.asOf ? { asOf: known.asOf } : {}), ...(due ? { due } : {}) };
+export function accountNow(store: Store, today: Day, id: string): Pick<HomeAccount, "balance" | "asOf" | "due" | "pay"> {
+  const known = netWorth(store, today).holdings.find((h) => h.account.id === id)?.today, due = statementsDue(store, today).find((s) => s.account === id), pay = duesOf(store, today).find((d) => d.card === id && !isPaid(d));
+  return { balance: known?.amount ?? null, ...(known?.asOf ? { asOf: known.asOf } : {}), ...(due ? { due } : {}), ...(pay ? { pay } : {}) };
 }
 
 /** `most`: how many months the bars show. Drawn once for each version of the book: coming back to the home finds it ready. */
@@ -102,7 +105,7 @@ function draw(store: Store, today: Day, most: number): Home {
   const { holdings, totals: worth } = netWorth(store, today);
   const statements = lines.length ? statementsDue(store, today) : [];
   // (an account is shown in its own currency, and a goal in its account's, whatever the sums are told in)
-  const own = rawOf(store), ownAccounts = new Map(accounts(own).map((a) => [a.id, a]));
+  const own = rawOf(store), ownAccounts = new Map(accounts(own).map((a) => [a.id, a])), pays = new Map(duesOf(own, today).filter((d) => !isPaid(d)).map((d) => [d.card, d]));
   const ownData = own === store ? data : overviewData(own, { from: addMonths(first, -LOOKBACK_MONTHS), to: end, asOf: today });
   const spentIn = (account: string, currency: string, month: string): number =>
     summarize(ownData.entries.filter((e) => e.account === account), data.kindOf, { from: `${month}-01`, to: today < addDays(addMonths(`${month}-01`, 1), -1) ? today : addDays(addMonths(`${month}-01`, 1), -1) })[currency]?.spending ?? 0;
@@ -113,7 +116,7 @@ function draw(store: Store, today: Day, most: number): Home {
       const month = monthOf(reach.get(a.id)?.to ?? today), { currency } = ownAccounts.get(a.id)!;
       return {
         id: a.id, name: a.name, kind: a.kind, ...(a.wallet ? { wallet: a.wallet } : {}), currency, lines: perAccount.get(a.id) ?? 0,
-        balance: known?.amount ?? null, counted: holding.counted, worth: holding.worth, ...(known?.asOf ? { asOf: known.asOf } : {}), spent: spentIn(a.id, currency, month), month, ...(due ? { due } : {}),
+        balance: known?.amount ?? null, counted: holding.counted, worth: holding.worth, ...(known?.asOf ? { asOf: known.asOf } : {}), spent: spentIn(a.id, currency, month), month, ...(due ? { due } : {}), ...(pays.has(a.id) ? { pay: pays.get(a.id)! } : {}),
       };
     }),
     lefts: lines.length ? leftToSpend(store, today, data).filter(isLeft).filter((l) => daysBetween(l.through, today) <= LEFT_DAYS) : [],
@@ -122,6 +125,6 @@ function draw(store: Store, today: Day, most: number): Home {
     goals: goalsOf(own).map((goal) => ({ goal, p: goalProgressOf(goal, own, today) })),
     goalReady: goalAccounts(store).length > 0,
     mixed: new Set(held.map((a) => ownAccounts.get(a.id)!.currency)).size > 1,
-    active: hasActivity(data, today, new Set(held.filter((a) => a.excluded).map((a) => a.id))),
+    active: txns(store).some((t) => t.owed !== undefined) || hasActivity(data, today, new Set(held.filter((a) => a.excluded).map((a) => a.id))),
   };
 }

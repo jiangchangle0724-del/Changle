@@ -6,8 +6,8 @@ import { newYear } from "./eve";
 import * as sound from "./sound";
 import type { Show } from "./useShow";
 
-/** how high the water ends above the street, on the big screen's canvas (scene.css, the city's picture) */
-const SHORE = 93;
+/** how high the water ends above the street (scene.css, the city's picture). The canvas is half as large as what it covers, and is shown twice as large: a quarter of the work, and light is soft anyway */
+const SHORE = 93 / 2;
 const COLORS = { red: "#ff6b5e", blue: "#31b7ff" } as const;
 const ANY = ["#ffd36b", "#ff7ac8", "#8f7bff", "#5fe0c0", "#ffb347", "#7fd0ff"];
 const some = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)];
@@ -25,6 +25,24 @@ export default function Fireworks({ busy, home, won, sound: on }: { /** somebody
   const timers = useRef(new Set<number>());
   const quiet = useRef(0);
   const dark = useRef(0);
+  /** this machine can't keep up while one of them is open: it gets a third of them */
+  const weak = useRef({ is: false, asked: false });
+
+  /* how many pictures a second it manages in the second after one has gone up */
+  const ask = () => {
+    if (weak.current.asked) return;
+    weak.current.asked = true;
+    let n = 0;
+    const from = performance.now();
+    const step = (t: number) => {
+      n++;
+      if (t - from < 1600) return requestAnimationFrame(step);
+      weak.current = { is: n / ((t - from) / 1000) < 26, asked: true };
+      // (it may have had something else to do just then)
+      later(20_000, () => (weak.current.asked = false));
+    };
+    requestAnimationFrame(step);
+  };
 
   /* (it draws only while there is something in it: a television has enough to do) */
   const close = () => {
@@ -46,9 +64,10 @@ export default function Fireworks({ busy, home, won, sound: on }: { /** somebody
       },
     });
     window.clearTimeout(dark.current);
-    dark.current = window.setTimeout(close, 5200);
+    dark.current = window.setTimeout(close, 4400);
+    ask();
     const x = (0.12 + Math.random() * 0.76) * w;
-    sky.current.launch({ from: [x + (Math.random() - 0.5) * 60, h - SHORE - 8], to: [x, h * (more.high ?? 0.1 + Math.random() * 0.4)], color: some(ANY), size: 0.75 + Math.random() * 0.35, ...more });
+    sky.current.launch({ from: [x + (Math.random() - 0.5) * 30, h - SHORE - 4], to: [x, h * (more.high ?? 0.1 + Math.random() * 0.4)], color: some(ANY), size: 0.75 + Math.random() * 0.35, ...more });
   };
   const later = (ms: number, f: () => void) => {
     const t = window.setTimeout(() => {
@@ -65,10 +84,10 @@ export default function Fireworks({ busy, home, won, sound: on }: { /** somebody
       t = window.setTimeout(
         () => {
           send();
-          if (!now.current.busy && Math.random() < 0.4) later(260, send);
+          if (!now.current.busy && !weak.current.is && Math.random() < 0.5) later(260, send);
           next();
         },
-        now.current.busy ? 7000 + Math.random() * 6000 : 2600 + Math.random() * 3200,
+        (now.current.busy ? 8000 + Math.random() * 7000 : 4600 + Math.random() * 4400) * (weak.current.is ? 3 : 1),
       );
     };
     // (the year itself, to begin with)
@@ -91,14 +110,15 @@ export default function Fireworks({ busy, home, won, sound: on }: { /** somebody
   useEffect(() => {
     if (!home) return;
     const color = COLORS[home.team];
-    for (let k = 0; k < Math.max(1, Math.min(home.n, 5)); k++) later(k * 240, () => send({ color, size: 1.3, shape: k % 2 ? "ring" : "ball" }));
+    for (let k = 0; k < (weak.current.is ? 1 : Math.max(1, Math.min(home.n, 5))); k++) later(k * 240, () => send({ color, size: 1.3, shape: k % 2 ? "ring" : "ball" }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [last]);
 
   /* and the whole sky for a team that has won */
   useEffect(() => {
     if (!won) return;
-    for (let k = 0; k < 16; k++) later(500 + k * 330 + Math.random() * 160, () => send({ color: k % 3 === 2 ? "#ffd36b" : COLORS[won], size: 0.95 + Math.random() * 0.4, shape: k % 5 === 4 ? "heart" : k % 4 === 3 ? "star" : undefined }));
+    const all = weak.current.is ? 6 : 16;
+    for (let k = 0; k < all; k++) later(500 + k * (5300 / all) + Math.random() * 160, () => send({ color: k % 3 === 2 ? "#ffd36b" : COLORS[won], size: 0.95 + Math.random() * 0.4, shape: k % 5 === 4 ? "heart" : k % 4 === 3 ? "star" : undefined }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [won]);
 

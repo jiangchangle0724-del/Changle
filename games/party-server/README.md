@@ -156,7 +156,8 @@ instead, `site/src/party/dj/`.)
   suit, its colours, hair, eyes), each suit a file of its own (`assets/coach/<suit>.gz`, 0.3 to 0.45
   MB, made by `art/coach/`; `suit.ts` reads it), fetched when a song wants it and kept while the next
   few play (`wardrobe.ts`). `teacher.ts` is what they're made of (skin, hair that shines along its
-  locks, cloth, satin, denim, knit, metal; `face.ts` draws the face), `body.ts` the skeleton that takes
+  locks, cloth, satin, denim, knit, metal, sequins; `weave.ts` the folds, seams, threads and patterns of the
+  clothes, worked out from where each pixel is on the body, so the files stay as light; `face.ts` draws the face), `body.ts` the skeleton that takes
   a pose, `fingers.ts` and `hands.ts` the hands, `solve.ts` what keeps hands, arms and legs out of
   each other, the head and the body (below). The glowing hand is the one to follow. The players are
   one lighter model (`dancer.ts`, `bones.ts`, `dress.ts`; `assets/dancer/dancer.gz`, 0.45 MB, from

@@ -7,10 +7,12 @@ import { accountFor, accountOf, callIt, noticeIn, sayWhat, sourceOf, writeDown, 
 import { homeOf } from "../src/app/home";
 import { preview, save } from "../src/app/incoming";
 import { accounts, BOOK, groupOf, imports, storedTxns, txns } from "../src/app/ledger";
+import { paidBack } from "../src/app/paidback";
 import { coverOf, reachOf } from "../src/app/reach";
 import { joinAccounts, putImportBack, removeImport, removeLine } from "../src/app/transactions";
 import { whose } from "../src/app/whose";
 import { addDays } from "../src/core/dates";
+import { newId } from "../src/core/ids";
 import { unconfirmed, type ParsedLine, type ParsedStatement } from "../src/core/model";
 import type { Notice } from "../src/core/notice";
 import { MemoryCache } from "../src/vault/memory";
@@ -256,6 +258,22 @@ test("an import taken back leaves what was written down as it was; put back, it 
   assert.deepEqual(again.map(({ id: _, ...rest }) => rest), [{ account: CARD, posted: "2026-12-20", amount: -2311, description: "PEARBELL GROCER", category: "gifts", heard: { at: NOON, by: "no 4821" } }]);
   assert.ok(gone.ok && putImportBack(store, gone.removed, gone.record, gone.heard).ok);
   assert.deepEqual(structuredClone(store.everything()).sort((a, b) => a.value.id.localeCompare(b.value.id)), whole);
+});
+
+test("a dinner said to be shared as it was paid is shared by as many once the tip is on it, and what came for it stays with it", async () => {
+  const store = await book();
+  writeDown(store, [bank(NOON, "$200.00", "LANTERN RAMEN"), bank(NOON, "$80.00", "NETTLES DELI"), bank(NOON, "$61.20", "DUSKLOOM OUTFITTERS")], here);
+  const [dinner, lunch, shirt] = [-20000, -8000, -6120].map((amount) => storedTxns(store).find((t) => t.amount === amount)!);
+  for (const [line, owed] of [[dinner, 15000], [lunch, 2500], [shirt, 6120]] as const) assert.ok(store.change(line!.id, { owed }).ok);
+  const mira = newId();
+  assert.ok(store.add("txn", groupOf(CARD), { id: mira, account: CARD, posted: "2026-12-21", amount: 5000, description: "INTERAC E-TRANSFER FROM MIRA FERNSBY", back: dinner!.id }).ok);
+  const { saved } = bring(store, statement([line("2026-12-21", -23600, "LANTERN RAMEN RICHMOND BC"), line("2026-12-21", -9200, "NETTLES DELI"), line("2026-12-22", -6120, "DUSKLOOM OUTFITTERS")]));
+  // (by four still; the sum that was said, as it was; and all of it)
+  assert.deepEqual([dinner, lunch, shirt].map((t) => store.get(t!.id)?.owed), [17700, 2500, 6120]);
+  assert.equal(paidBack(store).get(dinner!.id)?.[0]?.txn.id, mira);
+  // taken back, it is as it was said of what the phone heard
+  assert.ok(removeImport(store, saved.ok ? saved.importId! : "").ok);
+  assert.deepEqual(storedTxns(store).filter((t) => t.heard).map((t) => [t.amount, t.owed]).sort((x, y) => x[0]! - y[0]!), [[-20000, 15000], [-8000, 2500], [-6120, 6120]]);
 });
 
 test("a line written down by the phone can be taken out by hand", async () => {

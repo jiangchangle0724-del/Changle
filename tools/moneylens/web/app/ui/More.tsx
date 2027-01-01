@@ -3,7 +3,8 @@ import { useId, useLayoutEffect, useRef } from "preact/hooks";
 import { t } from "../i18n";
 import { attachSheet } from "./sheet";
 import { Head, useLang } from "./common";
-import { Chevron, MARK } from "./glyphs";
+import { Chevron } from "./glyphs";
+import { MARK } from "./marks";
 import { Language, PlaceButton, PLACES, TABS, type Place } from "./Nav";
 
 const phone = () => matchMedia("(max-width: 899px)").matches;

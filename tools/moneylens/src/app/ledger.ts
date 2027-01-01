@@ -8,7 +8,7 @@
  * in is `incoming.ts`, which loads with the screen that needs it; the moves between the person's
  * own accounts are `moves.ts`.
  */
-import { aliasOrder, CATEGORIES, phraseOf, type Alias, type Book, type Category, type Rule } from "../core/classify";
+import { aliasOrder, CATEGORIES, classify, merchantOf, phraseOf, type Alias, type Book, type Category, type Rule } from "../core/classify";
 import { tidy } from "../core/text";
 import { isDay as isCalendarDay, type Day } from "../core/dates";
 import { isId } from "../core/ids";
@@ -133,7 +133,7 @@ export function goByFunds(find: Funds): boolean {
 
 /** What classification goes by: the built-in categories and the person's own, their rules and their aliases. */
 export function bookOf(store: Store): Book {
-  return onceFor(store, "book", () => ({
+  return onceFor(store, "book", (): Book => ({
     categories: [...CATEGORIES, ...read<Category>(store, "category", isCategory)],
     // the person's rules, the newest first: a rule made from a correction comes before the ones it corrects
     rules: read<Rule>(store, "rule", isRule).sort((a, b) => madeAt(b) - madeAt(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
@@ -145,6 +145,13 @@ export function bookOf(store: Store): Book {
     pairedAccount: (id) => {
       const account = store.get(id)?.account;
       return typeof account === "string" ? account : undefined;
+    },
+    paidFor: (id) => {
+      const line = store.kind(id) === "txn" ? (store.get(id) as Value | undefined) : undefined, paid = line && isTxn(line) ? (line as unknown as Txn) : undefined;
+      if (!paid || paid.amount >= 0 || (paid.pair !== undefined && reciprocal(store, id, paid.pair))) return undefined;
+      const classified = classify(paid, bookOf(store));
+      // (of a divided one, its largest part)
+      return { merchant: merchantOf(paid, classified), category: paid.splits?.length ? [...paid.splits].sort((a, b) => a.amount - b.amount)[0]!.category : classified.category };
     },
     cards: new Set(accounts(store).filter((a) => a.kind === "credit").map((a) => a.id)),
     cash: accounts(store).some((a) => a.wallet === "cash" && !a.closed),

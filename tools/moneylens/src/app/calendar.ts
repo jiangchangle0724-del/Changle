@@ -9,6 +9,7 @@ import { add, isMinor, total } from "../core/money";
 import { fold } from "../core/text";
 import type { Store } from "../vault/sync";
 import { historyOf } from "./balances";
+import { duesOf, isPaid } from "./dues";
 import { accounts, bookOf, imports, storedTxns, txns } from "./ledger";
 import { billDays, knownOf, leftData, seriesOf, throughOf, type Data, type Due, type Line } from "./left";
 import { onceFor } from "./once";
@@ -22,6 +23,8 @@ export type Move = Omit<Due, "kind"> & {
   kind: "card" | "move"; to?: string;
   /** The amount is what the card's last statement says is owed, not the usual one. */
   stated?: true;
+  /** The day the card's statement says it has to be paid by. */
+  by?: Day;
 };
 /** `missing`: its day has gone by and so have the records of its account, without it. (Of one whose statement is not in yet, nothing is said.) */
 export type Item = (Due | Move) & { missing?: true };
@@ -81,6 +84,8 @@ function movesOf(store: Store, main: string, through: Day, data: Data): (from: D
   }));
 }
 
+/** A payment that usually comes this many days after the day a statement gives is still the one it asks for. */
+const LATE = 10;
 /** A statement is paid within this many days of its end. */
 const PAID_WITHIN = 40;
 /** What the last statement of a card says is owed, when the last two payments were each just what the statement before them said, and this one is not paid yet. */
@@ -112,7 +117,20 @@ export function monthPlan(book: Store, today: Day, month: string, data: Data = l
     const paid = new Map<string, number>();
     for (const p of pays) if (held.get(p.account)?.kind !== "credit") paid.set(p.account, (paid.get(p.account) ?? 0) + p.typical);
     const main = [...paid].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0];
-    const moves = main ? movesOf(store, main, reach(main), data) : () => [];
+    // a card whose statement says when it has to be paid: what is left of it, on the day such a payment is usually made; on
+    // the last day it can be, where that comes sooner, where the usual one has gone by without it, or where nothing says how
+    // the card is paid: then out of the chequing account, if there is one only, and else out of none (the list has it, and
+    // no account's balance)
+    const asked = duesOf(store, today).filter((d) => !isPaid(d) && held.get(d.card)?.currency === currency), usual = main ? movesOf(store, main, reach(main), data) : () => [];
+    const everyday = [...held.values()].filter((a) => a.kind === "chequing" && a.currency === currency && !a.wallet), lone = everyday.length === 1 ? everyday[0]!.id : undefined;
+    const moves = (from: Day, to: Day): Move[] => {
+      const next = new Map(asked.map((d) => [d.card, usual(addDays(d.on, 1), addDays(d.by, LATE)).find((m) => m.kind === "card" && m.to === d.card && !m.landed)]));
+      const other = usual(from, to).filter((m) => ![...next.values()].some((n) => n && n.to === m.to && n.day === m.day && !m.landed));
+      return [...other, ...asked.map((d): Move => {
+        const { about: _, like: __, ...has } = next.get(d.card) ?? { day: d.by, name: d.name, account: lone ?? d.card, kind: "card" as const, to: d.card, landed: false };
+        return { ...has, day: has.day > d.by || has.day < today ? d.by : has.day, amount: d.left, stated: true, by: d.by };
+      }).filter((m) => m.day >= from && m.day <= to)];
+    };
     const items = (from: Day, to: Day): Item[] => [...series.payDays(from, to), ...series.billDays(from, to), ...moves(from, to)]
       .map((d) => (d.landed || d.day >= today || d.day > (reached.get(d.account)?.seen ?? today) ? d : { ...d, missing: true }));
     const inMonth = items(first, end);
