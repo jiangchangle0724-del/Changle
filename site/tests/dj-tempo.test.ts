@@ -65,6 +65,10 @@ function ok(cond: unknown, msg: string) {
     is("“Golden” Official Lyric Video | KPop Demon Hunters | Sony Animation", "Sony Pictures Animation", "Golden / HUNTR/X"),
     // (made to be sung to: with who sings it, and with the name alone)
     is("鄧紫棋 - 泡沫 (KTV版) 伴奏", "KTV伴唱", "泡沫 / 邓紫棋"),
+    is("邓紫棋 泡沫 Pinyin Karaoke 拼音卡拉OK伴奏 KTV with Pinyin Lyrics", "Jwee Karaoke Music", "泡沫 / 邓紫棋"),
+    is("[HD1080P] G.E.M. 鄧紫棋 - 泡沫 無人聲版 (5.1 Dolby pro surround KTV) (港K)", "AvrilcRy", "泡沫 / 邓紫棋"),
+    is("【我彈你唱】《突然好想你》 五月天｜吉他伴奏 KTV伴奏｜簡單好唱＋高清歌詞字幕", "我彈你唱", "突然好想你 / 五月天"),
+    is("Mark Ronson ft. Bruno Mars - Uptown Funk (Karaoke Version)", "Sing King", "Uptown Funk / Mark Ronson"),
     is("後來 KTV 伴奏 字幕", "卡拉OK伴唱", "后来 / 刘若英"),
     is("Ed Sheeran - Shape of You (Karaoke Version)", "Sing King", "Shape of You / Ed Sheeran"),
   ].filter(Boolean);
@@ -76,6 +80,9 @@ function ok(cond: unknown, msg: string) {
     is("晴天 周杰伦 (加速版 sped up)", "", null),
     is("周杰伦歌曲合集 晴天 七里香 稻香", "华语音乐", null),
     is("朋友 - 譚詠麟 KTV 伴奏", "KTV伴唱", null),
+    is("唯一 (伴奏) 鄧紫棋 (Karaoke 純音樂)", "Karaoke", null),
+    is("五月天《突然好想你》DJL3版 KTV 导唱字幕 （备有伴奏视频）", "海歌", null),
+    is("Let's Stay Together - Al Green | Karaoke Version | KaraFun", "KaraFun Karaoke", null),
     is("晴天", "某某翻唱", null),
     is("Aquarius Good Days", "Somebody", null),
     is("", "", null),
