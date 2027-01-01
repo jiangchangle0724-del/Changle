@@ -270,13 +270,8 @@ const HOW: Record<string, readonly [string, string]> = {
   // Dynamite, Gentleman, Levitating, Waka Waka, Uptown Funk, CAN'T STOP THE FEELING!
   "gm-arrogant": ["一只手抱胸，一只手摸下巴，胯左右甩，表情要拽", "One arm folded, a hand at your chin, hips swinging, looking down your nose"],
   "gm-turn": ["双手叉腰转到背面甩胯，再转回来甩", "Hands on hips, turn your back and swing, then turn round and swing again"],
-  "lev-moon": ["小步左右点，手往下按、抖肩；再指你、指自己、往外、指天", "Little steps, hands pressing down, shoulders shaking; then point out, in, to the side, and up"],
-  "lev-need": ["右手放脑后左右摇，再指着天转一圈", "Right hand behind your head, sway; then a finger to the sky and once round"],
   "lev-float": ["手心朝上慢慢托到头顶，再翻过来慢慢落下", "Palms up, float your arms up over your head, turn them over and float down"],
   "lev-fly": ["往旁边跨一大步张开翅膀，收脚抱住自己，左右换", "A long step to the side with your wings out, then in, and hug yourself; both ways"],
-  "waka-eh": ["合掌踏步，手一拍一拍往上顶，第 5、6 拍双手往上抛开", "Palms together, marching, pushing up on every beat; throw your arms open on 5 and 6"],
-  "waka-hips": ["侧过身，双手举过头，屁股一拍一拍往后送；四拍换边", "Side on, arms up, pushing your hips back on every beat; the other side after four"],
-  "waka-stomp": ["蹲低往前倾，左右跺脚，双手跟着甩", "Low and leaning in, stamp from foot to foot, arms swinging with you"],
   "uf-snap": ["往旁边一步，另一只脚在后面点，双手甩过去打响指", "Step out, tap behind, swing both arms over and snap"],
   "cs-tube": ["双手举高软软地左右甩，第 7 拍瘪下去，第 8 拍弹起来", "Arms up and floppy, blown side to side; collapse on 7, shoot up on 8"],
   // the songs' own dances (src/shared/songmoves.ts)

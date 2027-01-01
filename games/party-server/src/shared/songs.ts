@@ -171,11 +171,6 @@ const DYN_BUILD: Step[] = [["dyn-heavy", 8], ["dyn-honey", 8], ["dyn-disco", 8],
 const DYN_CHORUS: Step[] = [["dyn-stars", 8], ["dyn-fire", 8], ["dyn-funk", 8], ["dyn-light", 8]];
 const DYN_NANA: Step[] = [["dyn-nana", 8], ["dyn-nana-l", 8], ["dyn-life", 8], ["dyn-arm", 8]];
 
-/** Levitating's chorus: two lines, twice */
-const LEV_CHORUS: Step[] = [["lev-moon", 8], ["lev-need", 8], ["lev-moon", 8], ["lev-need", 8]];
-/** what follows it: flying, gliding, floating */
-const LEV_FLY: Step[] = [["lev-fly", 16], ["skater", 8], ["lev-float", 8]];
-
 /** Uptown Funk: "I'm too hot…", four times; "Girls hit your hallelujah…" to "don't believe me, just watch"; and what they do when the horns come in */
 const UF_HOT: Step[] = [["uf-hot", 8], ["uf-hot", 8], ["uf-cool", 8], ["uf-hot", 8]];
 const UF_BUILD: Step[] = [["uf-halle", 8], ["uf-halle", 8], ["uf-give", 8], ["uf-watch", 8]];
@@ -732,26 +727,33 @@ export const SONGS: readonly Song[] = [
     firstBeatMs: 5219,
     beats: 336,
     anthem: true,
+    // (the dance: hers in the video, half a beat at a time, and what else goes on in that lift; coach/dances/levitating.ts)
+    teach: ["lev-moon", "lev-need", "lev-shine", "lev-disco", "lev-skate", "lev-float"],
     dance: [
-      ["side-step-touch", 16],
-      ["skater", 16],
-      ["lev-float", 16],
-      ...LEV_CHORUS,
-      ["side-step-touch", 16],
-      ["skater", 16],
-      ["side-step-touch", 16],
-      ["skater", 16],
-      ["lev-float", 16],
-      ...LEV_CHORUS,
-      ...LEV_FLY,
-      ["side-step-touch", 16],
-      ["skater", 16],
-      ["lev-float", 16],
-      ["lev-moon", 8],
-      ["lev-need", 8],
-      ...LEV_FLY,
-      ["lev-moon", 8],
-      ["lev-need", 8],
+      // the first verse, at night by the car
+      ["lev-beckon", 8], ["lev-star", 8], ["lev-beckon", 8], ["lev-star", 8],
+      // into the lift
+      ["lev-float", 8], ["lev-lift", 8],
+      // the chorus: her dance
+      ["lev-moon", 8], ["lev-need", 8], ["lev-shine", 8], ["lev-float", 8],
+      // he gets in
+      ["lev-rap", 8], ["lev-two", 8], ["lev-shake", 8], ["lev-who", 8], ["lev-rap", 8], ["lev-two", 8], ["lev-who", 8], ["lev-pals", 8],
+      // up again
+      ["lev-pals", 8], ["lev-float", 8],
+      // the chorus: the roller rink
+      ["lev-moon", 8], ["lev-skate", 16], ["lev-shine", 8],
+      // the lit floor
+      ["lev-disco", 8], ["lev-come", 8], ["lev-wave", 8], ["lev-disco", 8],
+      // and on
+      ["lev-who", 8], ["lev-clap", 8], ["lev-slide", 8], ["lev-snap", 8],
+      // nearly there
+      ["lev-halo", 8], ["lev-lift", 8],
+      // no gravity
+      ["lev-zero", 8], ["lev-fly", 8],
+      // the ring in space
+      ["lev-frame", 8], ["lev-disco", 8], ["lev-frame", 8], ["lev-halo", 8],
+      // the last chorus
+      ["lev-moon", 8], ["lev-shine", 8],
     ],
     difficulty: "easy",
   },
@@ -889,28 +891,34 @@ export const SONGS: readonly Song[] = [
     firstBeatMs: 19186,
     beats: 392,
     anthem: true,
+    // (the dance: everybody's in the video, half a beat at a time, and what the football is doing where there's only
+    // football; coach/dances/waka.ts)
+    teach: ["waka-eh", "waka-africa", "waka-stomp", "waka-hips", "waka-fall", "waka-open"],
     dance: [
-      ["march-clap", 16],
-      ["side-step-touch", 16],
-      ["march-clap", 16],
-      ["waka-stomp", 16],
-      ["waka-eh", 40],
-      ["march-clap", 16],
-      ["side-step-touch", 16],
-      ["march-clap", 16],
-      ["side-step-touch", 16],
-      ["waka-stomp", 16],
-      ["waka-eh", 32],
-      ["waka-stomp", 16],
-      ["waka-hips", 16],
-      ["waka-stomp", 16],
-      ["side-step-touch", 16],
-      ["waka-eh", 32],
-      ["waka-hips", 16],
-      ["waka-eh", 8],
-      ["waka-stomp", 16],
-      ["waka-eh", 32],
-      ["waka-hips", 8],
+      // the drums come in
+      ["waka-jump", 8], ["waka-stomp", 8], ["waka-goal", 8], ["waka-keeper", 8],
+      // the first verse
+      ["waka-soldier", 16], ["waka-roll", 8], ["waka-goal", 8], ["waka-keeper", 8], ["waka-open", 8],
+      // up again when you fall
+      ["waka-fall", 16],
+      // the chorus
+      ["waka-eh", 8], ["waka-africa", 8],
+      // the drums on their own
+      ["waka-goal", 8], ["waka-stomp", 16], ["waka-roll", 8],
+      // the second verse
+      ["waka-open", 16], ["waka-line", 8], ["waka-jump", 8], ["waka-open", 8], ["waka-goal", 8],
+      // up again
+      ["waka-low", 8], ["waka-fall", 8],
+      // the chorus, twice
+      ["waka-africa", 8], ["waka-eh", 16], ["waka-africa", 8],
+      // the bridge
+      ["waka-hips", 16], ["waka-roll", 8], ["waka-open", 8],
+      // quietly
+      ["waka-line", 16], ["waka-fall", 8], ["waka-africa", 8],
+      // the chorus, twice
+      ["waka-eh", 8], ["waka-africa", 8], ["waka-eh", 8], ["waka-africa", 8],
+      // everybody
+      ["waka-jump", 8], ["waka-whip", 8], ["waka-stomp", 8], ["waka-hips", 8], ["waka-whip", 8], ["waka-open", 8], ["waka-line", 8],
     ],
     difficulty: "easy",
   },

@@ -844,28 +844,6 @@ export const REAL_STEPS: Readonly<Record<string, Steps>> = {
   ),
 
   // ================================ Levitating
-  "lev-moon": real(
-    "right tap left tap you me out sky",
-    ["双脚并拢，双手放在胯边，手心朝下", "Feet together, hands by your hips, palms down"],
-    [
-      [1, 4, ["小小的左右点步：右、点、左、点", "little steps side to side: right, tap, left, tap"], ["手心往下按，肩膀抖起来", "press the air down and shimmy your shoulders"]],
-      [5, 5, ["继续点步", "keep stepping"], ["右手指前面", "right hand points in front"]],
-      [6, 6, null, ["收回胸口", "back to your chest"]],
-      [7, 7, null, ["往右边打开", "out to the right"]],
-      [8, 8, null, ["指向天上", "and up to the sky"]],
-    ],
-    ["左手一直叉腰，右手像在画星星", "Left hand on your hip while the right one draws the stars"],
-  ),
-  "lev-need": real(
-    "right left right left turn turn turn turn",
-    ["双脚站宽一点，右手放脑后，左手叉腰", "Feet a little wide, right hand behind your head, left on your hip"],
-    [
-      [1, 4, ["胯左右摇：右、左、右、左", "sway your hips: right, left, right, left"], ["右手在脑后，左手叉腰", "right hand in your hair, left on your hip"]],
-      [5, 8, ["走四步，往右转一整圈：右、左、右、左", "four steps, once round to the right: right, left, right, left"], ["右手指天", "right hand up to the sky"]],
-    ],
-    ["转的时候步子小，像踩着一个小圆圈", "Small steps, as if walking round a dinner plate"],
-    ["怕晕就转半圈，或者原地踏四步", "Dizzy? March on the spot for those four instead"],
-  ),
   "lev-float": real(
     "right float tap float left float tap float",
     ["双脚并拢，双手放在胯边，手心朝上", "Feet together, hands by your hips, palms up"],
@@ -887,36 +865,6 @@ export const REAL_STEPS: Readonly<Record<string, Steps>> = {
   ),
 
   // ================================ Waka Waka
-  "waka-eh": real(
-    "right left right left throw throw right left",
-    ["双脚并拢，膝盖弯，双手合掌放在胸前", "Feet together, knees soft, palms together at your chest"],
-    [
-      [1, 4, ["原地踏步，胯跟着甩：右、左、右、左", "march on the spot with your hips: right, left, right, left"], ["合着的手一拍一拍往上顶", "push your joined hands up a little on every beat"]],
-      [5, 6, ["继续踏步", "keep marching"], ["双手往上往外抛开，两下", "throw both arms up and open, twice"]],
-      [7, 8, null, ["合掌收回胸前", "palms together again"]],
-    ],
-    ["抛手的时候抬头，全场一起喊", "Look up as you throw, and everybody shout"],
-  ),
-  "waka-hips": real(
-    "right right right right left left left left",
-    ["身体转向右边，双手举过头，膝盖弯", "Turn half to the right, both arms up over your head, knees bent"],
-    [
-      [1, 4, ["朝右边原地踏步，每一拍屁股往后送", "facing right, step on the spot and push your hips back on every beat"], ["双手一直举过头", "arms stay up"]],
-      [5, 8, ["转向左边，再来四下", "turn to face left, four more"], null],
-    ],
-    ["屁股往后，胸口往前，像波浪", "Hips back, chest forward, like a wave"],
-    ["腰不舒服就幅度小一点，别硬撅", "Go easy if your back complains"],
-  ),
-  "waka-stomp": real(
-    "stamp stamp",
-    ["双脚站宽，蹲低，上身往前倾", "Feet wide, down low, leaning forward"],
-    [
-      [1, 1, ["右脚用力跺地", "stamp your right foot"], ["双手往右甩", "both arms swing right"]],
-      [2, 2, ["左脚跺", "stamp your left"], ["双手往左甩", "arms swing left"]],
-      [3, 8, ["一拍一脚", "one a beat"], ["跟着甩", "keep swinging"]],
-    ],
-    ["越低越有劲，抬头看前面", "The lower the stronger; eyes up"],
-  ),
 
   // ================================ Uptown Funk
   "uf-snap": real(

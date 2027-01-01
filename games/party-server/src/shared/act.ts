@@ -51,7 +51,7 @@ const CUTS: Record<string, Cut> = {
   "song-wu-dong-qing-chun": { from: 64, beats: 64, teach: ["wd-stretch-1", "wd-chest-2"] },
   "song-fang-fei-li-xiang": { from: 64, beats: 64, teach: ["ff-stretch-1", "ff-chest-2"] },
   "song-macarena": { from: 32, beats: 48, teach: ["macarena-arms", "macarena-hips"] },
-  "song-waka-waka": { from: 184, beats: 64, teach: ["waka-eh", "waka-stomp"] },
+  "song-waka-waka": { from: 208, beats: 64, teach: ["waka-eh", "waka-hips"] },
   // don't believe me, just watch
   "song-uptown-funk": { from: 96, beats: 48, teach: ["uf-walk", "uf-watch"] },
   "song-cant-stop-the-feeling": { from: 80, beats: 56, teach: ["cs-tube", "raise-roof"] },

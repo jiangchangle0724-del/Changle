@@ -7,6 +7,7 @@ import { describe, it } from "node:test";
 import { BASIC_ANIMS } from "../src/client/coach/basics";
 import { EXERCISE_ANIMS } from "../src/client/coach/exercise";
 import { Flow, type Then } from "../src/client/coach/flow";
+import { DANCE_ANIMS } from "../src/client/coach/dances";
 import { HIT_ANIMS } from "../src/client/coach/hits";
 import { HOLDS } from "../src/client/coach/holds";
 import { HUAGU_ANIMS } from "../src/client/coach/huagu";
@@ -23,6 +24,10 @@ import { STEPS } from "../src/shared/steps";
 
 const move = (id: string): Doing => ({ kind: "move", id });
 const WALKED = [...Object.entries(BASIC_ANIMS), ...Object.entries(HIT_ANIMS)].filter(([, a]) => a.feet);
+/** and everything danced as in a video (coach/dances/) */
+const DANCED = Object.entries(DANCE_ANIMS).filter(([, a]) => a.feet);
+/** hips and claps over feet that stay: the weight is on the right foot at the end, and stays there */
+const STAYS = new Set(["sexy-lady", "gs-clap"]);
 
 /** Every change there is in a dance: this move, then that one. */
 const changes = (): [string, string][] => {
@@ -42,8 +47,8 @@ const spot = (o: Pose, x: number, z: number): [number, number] => {
 
 describe("the real steps", () => {
   it("start with the right foot free, and give it back free after 8 counts", () => {
-    assert.ok(WALKED.length >= 50, `${WALKED.length} of them`);
-    for (const [id, a] of WALKED) {
+    assert.ok(WALKED.length >= 45 && DANCED.length >= 190, `${WALKED.length} and ${DANCED.length} of them`);
+    for (const [id, a] of [...WALKED, ...DANCED.filter(([id]) => !STAYS.has(id))]) {
       assert.equal(8 % a.len, 0, `${id}: whole times into 8`);
       const F = a.feet!;
       assert.ok(F.share(7.6) < 0.62, `${id}: on the left foot (or both) just before 1 (${F.share(7.6).toFixed(2)})`);

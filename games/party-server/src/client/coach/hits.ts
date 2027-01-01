@@ -1,19 +1,17 @@
-// What makes six of the songs themselves, as their own videos dance them (each looked at beat by beat in
-// its official video, 2026-12-22, and made simple enough for a living room): Dynamite's fire and its hands
-// behind the head, Gentleman's arrogant dance, Levitating's moon and stars, Waka Waka's joined palms and
-// thrown arms, Uptown Funk's fanning and its pointed finger, and the wind man from Can't Stop the Feeling. Between them they dance the
-// real steps (basics.ts). And three for the arms alone, for a dance in your chair: the hand jive and the
-// disco roll. The words are in shared/steps.ts, where each comes from in docs/dance-along.md.
-import { L, R, later } from "./footwork";
-import { and, blendArms, facing, made, march, swap, twice } from "./basics";
+// What makes three of the songs themselves, as their own videos dance them (each looked at beat by beat in its
+// official video, 2026-12-22, and made simple enough for a living room): Gentleman's arrogant dance, Levitating's
+// floating and wings, and the wind man from Can't Stop the Feeling. Between them they dance the real steps (basics.ts); the
+// rest of Gentleman, and the songs danced from end to end as in their videos, are in dances/. And three for the arms
+// alone, for a dance in your chair: the hand jive and the disco roll. The words are in shared/steps.ts, where each
+// comes from in docs/dance-along.md.
+import { L, R } from "./footwork";
+import { and, blendArms, facing, made, swap, twice } from "./basics";
 import { AKIMBO, P, both, clapAt, ease, elbows, fingers, hand, palms, type MoveAnim } from "./kit";
 import { BASE, keys, over, type Part, type Pose } from "./pose";
 
 const H: Record<string, MoveAnim> = {};
 const TAU = 2 * Math.PI;
 const mod = (p: number, n = 8) => ((p % n) + n) % n;
-/** up to 1 on the beat, down to 0 between */
-const onBeat = (p: number) => 0.5 + 0.5 * Math.cos(TAU * p);
 /** 0 before a, 1 from b on (eased) */
 const from = (q: number, a: number, b: number) => ease((q - a) / (b - a));
 /** the hips from side to side, one a beat: 1 is the screen's right */
@@ -23,54 +21,7 @@ const sway = (o: Pose, a: number, k = 1) => {
   o.cRoll -= 0.165 * a * k;
   o.hRoll -= 0.05 * a * k;
 };
-/** a hand laid behind the head, the elbow out */
-const BEHIND = (side: 1 | -1): Part => hand(side, [0.150, 0.235, -0.06], [-0.9, 0.1, 0.2], [1, 0.25, 0.1], [-0.7, 0.3, -0.62]);
 const HIP = (side: 1 | -1): Part => hand(side, [0.205, -0.36, 0.0], [-1, 0, -0.1], [1, 0, -0.35], [-0.2, -0.5, 0.84]);
-
-// ================================ Waka Waka
-
-/** palms together at the chest, up on every beat, marching with the hips; on 5 and 6 both arms are thrown open */
-H["waka-eh"] = made(8, [0, 2, 4, 6].flatMap((k) => later(march(0), k)), (p) => {
-  const q = mod(p);
-  const o = over(BASE, P(clapAt(0, -0.12 + 0.11 * onBeat(p), 0.255, 0.95), elbows(1, -0.3, -0.15), { hPitch: 0.04 - 0.08 * onBeat(p) }));
-  const k = q < 3.5 ? 0 : q < 4 ? from(q, 3.5, 4) ** 1.4 : q < 5 ? 1 - 0.5 * Math.sin(Math.PI * (q - 4)) ** 2 : 1 - from(q, 5, 5.7);
-  if (k > 0) blendArms(o, P(both(0.47, 0.42, 0.12), palms(-0.1, 0.15, 1), elbows(0.9, -0.4, -0.2), { hPitch: -0.16, cPitch: -0.06 }), k);
-  return o;
-}, { bounce: 0.030, hip: 1.5, turn: 0.2 });
-
-/** half turned to one side, the hands up over the head, the hips pushed back on every beat; then the other side */
-H["waka-hips"] = made(8, [
-  R(0, "step", 0.09, -0.09, 0.85), L(1, "step", -0.08, 0.08, 0.85), R(2, "step", 0.09, -0.09, 0.85), L(3, "step", -0.08, 0.08, 0.85),
-  R(4, "step", 0.08, 0.08, -0.85), L(5, "step", -0.09, -0.09, -0.85), R(6, "step", 0.08, 0.08, -0.85), L(7, "step", -0.09, -0.09, -0.85),
-], (p) => {
-  const w = 0.045 * Math.sin(TAU * p);
-  const o = over(BASE, P(palms(-0.7, 0, 0.7), elbows(1, 0.1, 0.05)));
-  o.hR = [0.17 + w, 0.50, 0.05 + 0.03 * onBeat(p)];
-  o.hL = [-0.17 + w, 0.50, 0.05 + 0.03 * onBeat(p)];
-  return o;
-}, { bounce: 0.030, hip: 0.6, turn: 0, sink: 0.03 }, (p, o) => {
-  const q = mod(p);
-  const a = 0.85 * (q < 3.4 ? 2 * from(q, -0.6, 0.4) - 1 : q < 7.4 ? 1 - 2 * from(q, 3.4, 4.4) : 2 * from(q, 7.4, 8.4) - 1);
-  o.yaw += a;
-  // back on the beat, forward between
-  const k = -0.055 * Math.cos(TAU * p);
-  o.px += Math.sin(a) * k;
-  o.pz += Math.cos(a) * k;
-  o.pitch += 0.10 + 0.14 * onBeat(p);
-  o.cPitch += 0.02 - 0.10 * onBeat(p);
-  o.hYaw -= 0.6 * a;
-  o.hPitch -= 0.10;
-});
-
-/** low, leaning forward: stamp from foot to foot, both arms swinging over to that side */
-H["waka-stomp"] = made(2, [R(0, "stomp", 0.23, 0.03, 0.32), L(1, "stomp", -0.23, 0.03, -0.32)], (p) => {
-  const a = Math.cos(Math.PI * p);
-  const o = over(BASE, P(palms(0, -0.9, 0.4), elbows(0.8, -0.6, -0.5), { cPitch: 0.20, hPitch: -0.20, cYaw: 0.24 * a, hYaw: -0.12 * a }));
-  const near = 0.5 + 0.5 * a, far = 1 - near;
-  o.hR = [0.02 + 0.44 * near, -0.17 + 0.12 * near, 0.35 - 0.17 * near];
-  o.hL = [-0.02 - 0.44 * far, -0.17 + 0.12 * far, 0.35 - 0.17 * far];
-  return o;
-}, { bounce: 0.045, hip: 0.8, turn: 0.2, sink: 0.085 });
 
 // ================================ Gentleman
 
@@ -79,8 +30,6 @@ const WIDE = [R(0, "step", 0.27, 0, 0.36), L(1, "lean", -0.27, 0, -0.36), R(2, "
 H["gm-arrogant"] = made(8, WIDE, [
   [0, P(hand(1, [0.075, -0.075, 0.205], [-0.55, 0.05, -0.85], [0.35, -1, 0.2], [-0.38, 0.92, 0.02]), hand(-1, [-0.105, -0.245, 0.215], [0, 0.55, -0.85], [0.7, -0.75, -0.1]), { cPitch: -0.05, hPitch: -0.12, hYaw: 0.10 }), "smooth"],
 ], { bounce: 0.014, hip: 0.3, sink: 0.07, over: 0.5 }, (p, o) => sway(o, Math.cos(Math.PI * p), 1.15));
-
-/** the same hips, both hands up beside the head, snapping on every beat */
 
 /** round to show your back, the hips swinging, and round again to the front */
 H["gm-turn"] = made(8, [
@@ -96,53 +45,7 @@ H["gm-turn"] = made(8, [
   if (q > 7.55) o.turn = a;
 });
 
-// ================================ Dynamite
-
-/** four steps on the spot, the chest opening to one arm and the other; then a long lunge each way, that arm sweeping up past the brow */
-
-/** both hands behind the head, rocking; two punches down; hands by the ears; open wide, and a kick */
-
 // ================================ Levitating
-
-const TOUCHES = [...and([R(0, "step", 0.20), L(1, "touch", 0.04, 0.02)], 2), ...later(and([R(0, "step", 0.20), L(1, "touch", 0.04, 0.02)], 2), 4)];
-/** palms pressing the air down by the hips, the shoulders shimmying; then a hand out in front, back to the chest, to the side, and up to the sky */
-H["lev-moon"] = made(8, TOUCHES, (p) => {
-  const q = mod(p);
-  const k = onBeat(p);
-  const o = over(BASE, P(both(0.31, -0.35 - 0.035 * k, 0.15), palms(-0.1, -1, 0.15), fingers(0.5, 0.05, 0.85), elbows(0.9, -0.1, -0.7), { hPitch: -0.04 }));
-  const s = Math.sin(2 * TAU * p) * (q < 3.6 ? 1 : 0);
-  o.sR = [0.018 * s, 0.032 * s];
-  o.sL = [-0.018 * s, -0.032 * s];
-  const left = HIP(-1);
-  for (const [at, part] of [
-    [4, P(left, hand(1, [0.09, 0.03, 0.51], [0, -1, 0.15], [0.7, -0.9, 0]), { cYaw: -0.12, hPitch: 0.02 })],
-    [5, P(left, hand(1, [0.05, -0.09, 0.225], [-0.2, 0, -1], [0.8, -0.7, 0]), { hPitch: 0.06 })],
-    [6, P(left, hand(1, [0.53, 0.06, 0.18], [0, 0, 1], [0.4, -1, -0.2]), { cYaw: 0.12, hYaw: 0.22 })],
-    [7, P(left, hand(1, [0.33, 0.49, 0.10], [-0.2, 0, 1], [1, -0.2, -0.2]), { cRoll: -0.08, hYaw: 0.22, hPitch: -0.20 })],
-  ] as const) {
-    // (each stays until the next is there; from the sky the hand comes down again for 1)
-    const on = from(q, at - 0.55, at) * (1 - from(q, 7.45, 8));
-    if (on > 0) blendArms(o, part, on);
-  }
-  return o;
-}, { bounce: 0.028, hip: 1.1 });
-
-const TURN4 = (at: number) => [
-  R(at, "step", 0.02, -0.12, 0.45 * Math.PI), L(at + 1, "step", 0.12, 0.02, 0.95 * Math.PI), R(at + 2, "step", 0, 0.12, 1.5 * Math.PI), L(at + 3, "step", -0.12, 0, TAU - 0.14),
-];
-/** one hand behind the head, one on the hip, and sway; then once round on four steps, a finger up to the sky */
-H["lev-need"] = made(8, [R(0, "step", 0.22, 0, 0.25), L(1, "lean", -0.16, 0, -0.25), R(2, "lean", 0.22, 0, 0.25), L(3, "lean", -0.16, 0, -0.25), ...TURN4(4)], [
-  [0, P(BEHIND(1), HIP(-1), { cRoll: 0.04, hPitch: -0.06 }), "smooth"],
-  [3, P(BEHIND(1), HIP(-1), { cRoll: 0.04, hPitch: -0.06 }), "smooth"],
-  [4, P(hand(1, [0.17, 0.53, 0.06], [-0.4, 0, 0.9], [1, 0, -0.2]), HIP(-1), { hPitch: -0.12 }), "smooth"],
-  [7, P(hand(1, [0.17, 0.53, 0.06], [-0.4, 0, 0.9], [1, 0, -0.2]), HIP(-1), { hPitch: -0.12 }), "smooth"],
-], { bounce: 0.022, hip: 1.2, turn: 0 }, (p, o) => {
-  const q = mod(p);
-  if (q > 3.4 && q < 7.99) {
-    facing(o, TAU * ease((q - 3.45) / 3.75));
-    o.hYaw -= 0.7 * Math.sin(o.turn);
-  }
-});
 
 /** palms up, the air under them lifting you, and slowly down again */
 H["lev-float"] = made(8, [R(0, "step", 0.20, 0.02), L(2, "touch", 0.03, 0.03), L(4, "step", -0.20, 0.02), R(6, "touch", -0.03, 0.03)], (p) => {
@@ -166,7 +69,6 @@ H["lev-fly"] = made(8, and([R(0, "step", 0.32, 0.03, 0.34), L(2, "touch", 0.10, 
 // ================================ Uptown Funk
 
 /** bent low, fanning yourself; up with the arms, and brush your shoulders off */
-
 
 const SNAP: Part = P(hand(1, [0.42, 0.02, 0.21], [-0.4, -0.2, 0.9], [0.6, -0.9, -0.2]), hand(-1, [-0.05, -0.08, 0.33], [-0.2, -0.6, 0.6], [0.8, -0.6, 0]), { cRoll: -0.07, cYaw: 0.10, hYaw: 0.16, hRoll: -0.08 });
 /** the band's own step: out to the side, tap behind, both arms swinging over with a snap */

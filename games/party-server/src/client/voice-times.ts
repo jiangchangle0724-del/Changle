@@ -148,12 +148,12 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "side-step-touch": [1.484, 6.077],
    "skater": [1.029, 6.264],
    "lev-float": [0.72, 5.309],
-   "lev-moon": [1.973, 7.374],
+   "lev-moon": [1.973, 8.204],
    "macarena-arms": [1.547, 8.349],
    "macarena-hips": [1.73, 8.094],
    "march-clap": [1.252, 4.343],
-   "waka-stomp": [1.202, 5.001],
-   "waka-eh": [1.873, 6.283],
+   "waka-stomp": [1.207, 6.464],
+   "waka-eh": [1.925, 6.424],
    "ny-scoop": [0.987, 5.309],
    "ny-circle": [1.271, 6.041],
    "ny-crane": [1.038, 5.774],
@@ -210,7 +210,15 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "aini-shy": [1.31, 5.769],
    "gj-skip": [1.305, 6.137],
    "gj-sing": [0.628, 6.015],
-   "gj-flower": [1.288, 6.232]
+   "gj-flower": [1.288, 6.232],
+   "waka-africa": [1.391, 6.441],
+   "waka-hips": [1.399, 6.398],
+   "waka-fall": [1.629, 6.471],
+   "waka-open": [1.226, 6.562],
+   "lev-need": [1.821, 8.281],
+   "lev-shine": [1.412, 7.755],
+   "lev-disco": [1.496, 8.254],
+   "lev-skate": [1.002, 8.278]
   }
  },
  "zh-m": {
@@ -445,7 +453,7 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "dyn-disco": [1.565, 7.479],
    "gm-up": [1.403, 6.632],
    "gm-shoo": [1.323, 6.654],
-   "gm-ball": [1.841, 7.169],
+   "gm-ball": [1.841, 6.857],
    "gm-lift": [1.461, 6.587],
    "gm-hug": [1.526, 6.534]
   }
@@ -598,12 +606,12 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "side-step-touch": [1.047, 4.925],
    "skater": [0.675, 6.191],
    "lev-float": [0.71, 5.165],
-   "lev-moon": [0.644, 6.38],
+   "lev-moon": [0.649, 7.019],
    "macarena-arms": [0.97, 6.43],
    "macarena-hips": [0.937, 7.066],
    "march-clap": [0.889, 3.619],
-   "waka-stomp": [0.754, 4.73],
-   "waka-eh": [1.226, 6.428],
+   "waka-stomp": [0.758, 6.537],
+   "waka-eh": [0.819, 5.868],
    "ny-scoop": [0.878, 4.962],
    "ny-circle": [0.685, 4.584],
    "ny-crane": [0.835, 5.426],
@@ -660,7 +668,15 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "aini-shy": [0.853, 5.095],
    "gj-skip": [0.881, 6.0],
    "gj-sing": [0.549, 6.082],
-   "gj-flower": [0.878, 5.718]
+   "gj-flower": [0.878, 5.718],
+   "waka-africa": [1.176, 5.896],
+   "waka-hips": [0.909, 6.513],
+   "waka-fall": [1.089, 6.597],
+   "waka-open": [1.095, 6.57],
+   "lev-need": [0.812, 7.134],
+   "lev-shine": [0.521, 6.858],
+   "lev-disco": [0.782, 7.715],
+   "lev-skate": [0.885, 6.822]
   }
  },
  "en-m": {

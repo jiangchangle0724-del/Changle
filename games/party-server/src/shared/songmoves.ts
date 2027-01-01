@@ -112,14 +112,9 @@ export const SONG_MOVES: readonly Move[] = [
   m("gm-arrogant", "傲慢舞", "The arrogant dance", "full", 120),
   m("gm-turn", "转身秀背影", "Show them your back", "full", 120),
   // Levitating
-  m("lev-moon", "月光：指你、指天", "Moonlight", "arms+steps", 103),
-  m("lev-need", "撩头发转一圈", "Hand in your hair, and turn", "full", 103),
   m("lev-float", "漂浮", "Levitate", "arms+steps", 103),
   m("lev-fly", "展翅飞走", "Fly away", "arms+steps", 103),
   // Waka Waka
-  m("waka-eh", "合掌踏步、抛手", "Waka waka, eh eh", "full", 127),
-  m("waka-hips", "侧身甩胯", "Side-on hips", "full", 127),
-  m("waka-stomp", "低身跺步", "Low stomp", "full", 127),
   // Uptown Funk
   m("uf-snap", "点步响指", "Step, tap and snap", "arms+steps", 115),
   // CAN'T STOP THE FEELING!

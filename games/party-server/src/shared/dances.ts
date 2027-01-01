@@ -7,12 +7,14 @@ import { GEE } from "./dances/gee";
 import { DYNAMITE } from "./dances/dynamite";
 import { GENTLEMAN } from "./dances/gentleman";
 import { GOKURAKU } from "./dances/gokuraku";
+import { LEVITATING } from "./dances/levitating";
 import { UPTOWN } from "./dances/uptown";
+import { WAKA } from "./dances/waka";
 import type { Figure } from "./figure";
 import { spread } from "./spread";
 
 const of = (figures: Readonly<Record<string, Figure>>, bpm: number) => Object.entries(figures).map(([id, f]) => ({ id, f, bpm }));
-const ALL = spread([...of(GANGNAM, 132), ...of(APT, 149), ...of(GEE, 100), ...of(AINI, 100), ...of(UPTOWN, 115), ...of(DYNAMITE, 114), ...of(GOKURAKU, 131), ...of(GENTLEMAN, 126)]);
+const ALL = spread([...of(GANGNAM, 132), ...of(APT, 149), ...of(GEE, 100), ...of(AINI, 100), ...of(UPTOWN, 115), ...of(DYNAMITE, 114), ...of(GOKURAKU, 131), ...of(GENTLEMAN, 126), ...of(WAKA, 127), ...of(LEVITATING, 103)]);
 export const DANCE_MOVES = ALL.moves;
 export const DANCE_STEPS = ALL.steps;
 export const DANCE_HALVES = ALL.halves;
