@@ -300,6 +300,10 @@ test("a buyer's page asks only for words it downloads, and a merchant's word is 
   assert.deepEqual(asked(Object.entries(words).filter(([who]) => who !== "buyer" && who !== "party").flatMap(([, { keys }]) => keys), filling), [], "一起点's page asks for a word it never downloads");
 });
 
+test("nothing is listened for by a name that Preact never hears: onCompositionStart is an event called CompositionStart to it", () => {
+  for (const name of uiFiles) assert.doesNotMatch(client(`ui/${name}`), /\bonComposition\w+=/, name);
+});
+
 test("a script fetched later is asked for again if it didn't come: through again.ts, one at a time", () => {
   const files = readdirSync(here("../src/client/ui"), { recursive: true }).filter((name) => /\.tsx?$/.test(name));
   const raw = files.flatMap((name) => [...read(`../src/client/ui/${name}`).matchAll(/.*(?<!typeof )(?<!fetched\(\(\) => )(?<!useSoon\(\(\) => )import\(.*/g)].map(([line]) => `${name}: ${line.trim()}`)).filter((line) => !/^lazy\.tsx: export const .* = apart\("/.test(line));

@@ -68,8 +68,7 @@ export function Finder({ label, value, onType, onFocus, onComposing, onDone, chi
           onType={onType}
           onFocus={() => onFocus?.(true)}
           onBlur={() => onFocus?.(false)}
-          onCompositionStart={() => onComposing?.(true)}
-          onComposed={() => onComposing?.(false)}
+          onComposing={onComposing}
           // (the keyboard's search key puts the keyboard away: what's found is already there)
           onKeyDown={(event) => {
             if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;

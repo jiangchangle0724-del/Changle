@@ -7,16 +7,16 @@ import { order, phone, putAway, shopOf, start, word } from "./help.ts";
 
 test.afterEach(putAway);
 
-/** The keyboard at work: these letters in the field one after another, then the word in their place (null: they're left as they are). */
-async function compose(field: Locator, letters: string[], chosen: string | null): Promise<void> {
+/** The keyboard at work: these letters in the field one after another, then the word in their place (null: they're left as they are). `older`: as before iOS 16.4, where what goes in doesn't say it's part of a word. */
+async function compose(field: Locator, letters: string[], chosen: string | null, older = false): Promise<void> {
   const say = (text: string, over: boolean) =>
     field.evaluate(
-      (el: HTMLInputElement, [text, over]) => {
+      (el: HTMLInputElement, [text, over, older]) => {
         el.value = text as string;
-        el.dispatchEvent(new InputEvent("input", { bubbles: true, data: text as string, inputType: over ? "insertFromComposition" : "insertCompositionText", isComposing: true }));
+        el.dispatchEvent(new InputEvent("input", { bubbles: true, data: text as string, inputType: over ? "insertFromComposition" : "insertCompositionText", isComposing: !older }));
         if (over) el.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: text as string }));
       },
-      [text, over] as const,
+      [text, over, older] as const,
     );
   await field.focus();
   await field.evaluate((el) => el.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true, data: "" })));
@@ -34,19 +34,19 @@ test("pinyin on its way into a search leaves every list as it is and asks for no
   const page = await phone(browser, { viewport: { width: 390, height: 844 } });
   const asked: string[] = [];
   page.on("request", (one) => /\/tuan\/api\/(search|shops\/[^/]+\/goods)\?/.test(one.url()) && new URL(one.url()).searchParams.has("q") && asked.push(new URL(one.url()).searchParams.get("q")!));
-  for (const [path, field, list] of [
-    ["/tuan/", page.getByRole("searchbox"), ".home-all .good"],
-    [`/tuan/s/${slug}`, page.locator('input[name="find"]'), '[data-part="goods"] .good'],
+  for (const [path, field, list, older] of [
+    ["/tuan/", page.getByRole("searchbox"), ".home-all .good", false],
+    [`/tuan/s/${slug}`, page.locator('input[name="find"]'), '[data-part="goods"] .good', true],
   ] as const) {
     await page.goto(path);
     await expect(page.locator(list).first()).toBeVisible();
     const before = await page.locator(list).count();
     asked.length = 0;
-    await compose(field, LETTERS, null);
+    await compose(field, LETTERS, null, older);
     await expect(field).toHaveValue("zhu rou");
     expect(await page.locator(list).count(), path).toBe(before);
     expect(asked, path).toEqual([]);
-    await compose(field, ["zhu rou"], "猪肉");
+    await compose(field, ["zhu rou"], "猪肉", older);
     await expect(field).toHaveValue("猪肉");
     await expect(page.locator(".good", { hasText: `手工猪肉水饺 ${tag}` }).first()).toBeVisible();
     await expect(page.locator(".good", { hasText: `散养土鸡蛋 ${tag}` })).toHaveCount(0);
