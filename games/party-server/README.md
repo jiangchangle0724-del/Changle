@@ -163,7 +163,8 @@ instead, `site/src/party/dj/`.)
   one lighter model (`dancer.ts`, `bones.ts`, `dress.ts`; `assets/dancer/dancer.gz`, 0.45 MB, from
   `art/` in Blender; `pack.ts` reads it), their arms kept out of their big heads by the same solver.
   `troupe.ts` is the players: each one's 团子 in their colour, moving as hard as their phone does.
-  `stickers.ts` photographs the coach's own poses for the card of moves.
+  `stickers.ts` photographs the coach's own poses for the card of moves, four moments each (`moments.ts`: where the
+  hands have stopped and look least like the picture beside them).
 - **Nothing goes through anything** (`solve.ts`): a move says where the wrists and feet should be; every
   frame the arms look for the nearest way to do it with the elbow turned aside, then the hand moved
   out, then the wrist bent along what it touches, against capsules of the trunk, the head (and its

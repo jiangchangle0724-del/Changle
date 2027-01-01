@@ -251,6 +251,7 @@
   - 老师的手（跨年夜）：两拍之间手是直着过去的，中间隔着另一只手、下巴或者胯的时候，到跟前才被弹开，一眨眼跳 10 到 20 厘米。现在提前从空的那一边绕几厘米过去（`coach/detours.ts`，259 处，全是 `scripts/detours.ts` 把每个动作穿着每首歌的衣服量一遍算出来的，不用手写）。跳 7 厘米以上的动作从 72 个降到 10 来个，最大从 20 厘米降到 10 厘米，测试里钉住。以后改动作或者加动作：`npx tsx scripts/detours.ts 动作的id`。
   - 老师的眼睛（跨年夜）：头跟着舞步转，眼睛一直看着镜头（`teacher.ts` 的 `watchedFrom`），头转过去很多才跟着走；偶尔瞟一眼别处，时间短了。
   - 电视右上角那四张小图（跨年夜）：以前固定拍第 1、3、5、7 拍，拍手的动作四张都是张开的手；现在每两拍挑一张手停住、和旁边那张最不一样的（`stage/moments.ts`），「接下来」放最像这个动作的那一张。名字太长就写小一点，不再切掉一半（`hud.tsx` 的 `fit`）。
+  - 手机选歌（跨年夜）：舞都编完整以后，「简单」说明不了什么（Macarena 2 个动作，Can't Stop 26 个），所以点开一首歌写的是有几个动作，8 个以内写「好学」；这样的歌单独一排「几个动作跳到底 · 第一次跳选这里」（Macarena、Cupid Shuffle、Ketchup）。打分的难度没动。
   - 换下来的动作：`gangnam-strut`、`apt-rlr-clap`、`apt-climb`、`apt-headphones`、`gee-groove`、`aini-skip-turn`、`dyn-head`、`gj-sway`、`gj-step`、`gm-snap`、`hc-look`、`hc-float`、`hc-bounce`、`zx-swing`、`zx-travel-clap`、`zx-flower`、`zx-reach-pull`（`gj-beckon` 没录过音），还有 `apt-drum`、`gee-shy`、`aini-wings`、`hc-dream`、`hc-where`、`hc-hero` 的旧录音（动作还在，只是不教了，词也变了）；`assets/voice/` 里它们的 mp3 还留着，没人用，删要 Steve 点头（`tests/lesson.test.ts` 的 `old` 是这张单子）。
 
 ## 现在
