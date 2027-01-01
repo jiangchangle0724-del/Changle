@@ -133,8 +133,6 @@ export const SONG_MOVES: readonly Move[] = [
   m("waka-stomp", "低身跺步", "Low stomp", "full", 127),
   // Uptown Funk
   m("uf-snap", "点步响指", "Step, tap and snap", "arms+steps", 115),
-  m("uf-hot", "太烫了", "Too hot", "full", 115),
-  m("uf-watch", "看好了", "Just watch", "full", 115),
   // CAN'T STOP THE FEELING!
   m("cs-tube", "充气人", "The wind man", "full", 113),
   // The New Year songs (恭喜发财, 好运来, 拜新年, 欢乐中国年, Celebration): every one can be danced sitting down

@@ -199,46 +199,12 @@ H["lev-fly"] = made(8, and([R(0, "step", 0.32, 0.03, 0.34), L(2, "touch", 0.10, 
 // ================================ Uptown Funk
 
 /** bent low, fanning yourself; up with the arms, and brush your shoulders off */
-H["uf-hot"] = made(8, [R(0, "step", 0.21, 0.04, 0.32), L(1, "step", -0.21, 0.04, -0.32), R(2, "step", 0.21, 0.04, 0.32), L(3, "step", -0.21, 0.04, -0.32), R(4, "step", 0.17), L(5, "step", -0.15), R(6, "touch", 0.17, 0.03)], (p) => {
-  const q = mod(p);
-  const f = Math.sin(2 * TAU * p);
-  const o = over(BASE, P(palms(-0.2, -0.95, 0.2), elbows(0.9, -0.3, -0.5)));
-  o.hR = [0.17 + 0.045 * f, -0.27 - 0.025 * Math.abs(f), 0.33];
-  o.hL = [-0.17 + 0.045 * f, -0.27 - 0.025 * Math.abs(f), 0.33];
-  const low = q < 3.5 ? 1 : q < 4 ? 1 - from(q, 3.5, 4) : from(q, 7.5, 8);
-  o.pitch = 0.30 * low;
-  o.cPitch = 0.20 * low;
-  o.hPitch = -0.34 * low;
-  o.py = -0.085 * low;
-  const upp = from(q, 3.5, 4) ** 1.3 * (1 - from(q, 5.3, 6));
-  if (upp > 0) blendArms(o, P(both(0.44, 0.43, 0.08), palms(-0.1, 0.1, 1), elbows(0.9, -0.4, -0.2)), upp);
-  for (const [at, side] of [[6, 1], [7, -1]] as const) {
-    const k = from(q, at - 0.5, at) * (1 - from(q, at + 0.35, at + 0.85));
-    if (k <= 0) continue;
-    // over the other shoulder and off it
-    const off = from(q, at - 0.1, at + 0.45);
-    blendArms(o, P(hand(side, [-0.17 - 0.09 * off, 0.015 - 0.02 * off, 0.205 + 0.02 * off], [-0.15, -0.35, -1], [0.7, -0.75, 0.2]), hand(-side as 1 | -1, [0.27, -0.33, 0.08], [-0.8, 0, 0.3], [0.5, -0.3, -1]), { hYaw: -0.26 * side, cYaw: -0.06 * side }), k);
-  }
-  return o;
-}, { bounce: 0.032, hip: 0.8 });
 
 /** a slide each way; then the arms open, two fingers at your eyes, and at them */
 const LOWS: Part = P(both(0.24, -0.33, 0.16), palms(-0.7, -0.4, 0.3), elbows(0.7, -0.3, -0.8));
 const SWUNG: Part = P(hand(1, [0.43, 0.0, 0.20], [-0.4, -0.3, 0.8], [0.6, -0.9, -0.2]), hand(-1, [-0.04, -0.09, 0.33], [-0.2, -0.6, 0.6], [0.8, -0.6, 0]), { cRoll: -0.06, hYaw: 0.18, hRoll: -0.06 });
 const OPENED: Part = P(both(0.53, -0.06, 0.18), palms(0, 0.75, 0.6), elbows(0.4, -1, -0.2), { cPitch: -0.05, hPitch: -0.08 });
 const EYES: Part = P(hand(1, [0.085, 0.020, 0.275], [-0.15, 0, -1], [0.8, -0.8, 0], [-0.20, 0.95, -0.2]), HIP(-1), { hPitch: 0.04 });
-H["uf-watch"] = made(8, [R(0, "step", 0.30, 0.02), L(1, "touch", 0.09, 0.03), L(2, "step", -0.22, 0.02), R(3, "touch", -0.01, 0.03), R(4, "step", 0.24, 0, 0.25), L(5, "lean", -0.22, 0, -0.25), R(6, "lean", 0.24, 0, 0.25), L(7, "lean", -0.22, 0, -0.25)], [
-  [0, LOWS, "smooth"],
-  [1, SWUNG, "hit"],
-  [2, LOWS, "smooth"],
-  [3, swap(SWUNG), "hit"],
-  [4, OPENED, "snap"],
-  [5.2, OPENED, "smooth"],
-  [6, EYES, "snap"],
-  [6.45, EYES, "smooth"],
-  [7, P(hand(1, [0.10, 0.03, 0.51], [0, -1, 0.1], [0.7, -0.9, 0]), HIP(-1), { cPitch: 0.06, cYaw: -0.12 }), "hit"],
-  [7.4, P(hand(1, [0.10, 0.03, 0.51], [0, -1, 0.1], [0.7, -0.9, 0]), HIP(-1), { cPitch: 0.06, cYaw: -0.12 }), "smooth"],
-], { bounce: 0.030, hip: 1.1 });
 
 const SNAP: Part = P(hand(1, [0.42, 0.02, 0.21], [-0.4, -0.2, 0.9], [0.6, -0.9, -0.2]), hand(-1, [-0.05, -0.08, 0.33], [-0.2, -0.6, 0.6], [0.8, -0.6, 0]), { cRoll: -0.07, cYaw: 0.10, hYaw: 0.16, hRoll: -0.08 });
 /** the band's own step: out to the side, tap behind, both arms swinging over with a snap */

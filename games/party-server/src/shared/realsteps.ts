@@ -968,29 +968,6 @@ export const REAL_STEPS: Readonly<Record<string, Steps>> = {
     ["肩膀放松，整个人懒懒的才有味道", "Loose shoulders, a little lazy: that's the style"],
     ["后面那只脚只是点一下，下一步还是它走", "The foot behind only taps: it's the one that steps next"],
   ),
-  "uf-hot": real(
-    "fan fan fan fan up up brush brush",
-    ["双脚站宽，弯腰蹲低，双手放在身前", "Feet wide, bent low, hands in front of you"],
-    [
-      [1, 4, ["蹲着左右踩：右、左、右、左", "down low, step right, left, right, left"], ["双手在身前快快地扇风", "fan yourself fast with both hands"]],
-      [5, 6, ["站起来", "stand up"], ["双手往上往外举开", "throw both arms up"]],
-      [7, 7, ["右脚点一下", "right foot taps"], ["右手掸一掸左肩", "right hand brushes off your left shoulder"]],
-      [8, 8, null, ["左手掸一掸右肩", "left hand brushes off your right"]],
-    ],
-    ["前四拍演得真的很烫", "Act it: it really is that hot"],
-  ),
-  "uf-watch": real(
-    "slide tap slide tap open open look point",
-    ["双脚并拢，双手放低", "Feet together, hands low"],
-    [
-      [1, 2, ["右脚往右滑一大步，左脚跟过来点一下", "a long slide to the right, left foot follows with a tap"], ["双手甩到右边", "arms swing to the right"]],
-      [3, 4, ["往左滑一大步，右脚跟过来点一下", "slide to the left, right foot taps"], ["双手甩到左边", "arms to the left"]],
-      [5, 6, ["双脚站宽，左右摇", "feet wide, rocking"], ["双手摊开，手心朝上：不信？", "palms up: don't believe it?"]],
-      [7, 7, null, ["两根手指指着自己的眼睛", "two fingers at your own eyes"]],
-      [8, 8, null, ["指向大家", "and point at everyone"]],
-    ],
-    ["最后那一指要停住，盯着人看", "Freeze on that last point and stare"],
-  ),
 
   // ================================ CAN'T STOP THE FEELING!
   "cs-tube": real(

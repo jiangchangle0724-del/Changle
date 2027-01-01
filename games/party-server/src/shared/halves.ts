@@ -45,8 +45,6 @@ const SAID: Readonly<Record<string, readonly [feet: string, hands: string]>> = {
   "waka-eh": ["right left", "push push push push throw throw in _"],
   "waka-stomp": ["stamp stamp", "right left"],
   "uf-snap": [TOUCH, "down snap"],
-  "uf-hot": ["right left right left right left tap _", "fan fan fan fan up _ brush brush"],
-  "uf-watch": ["slide tap slide tap right left right left", "right _ left _ open _ look point"],
   "cs-tube": ["right left right left right left down up", "right left right left right left down up"],
   "hg-cart": ["right left", "right _ _ _ left _ _ _"],
   "hg-flash": ["right together hold hold left together hold hold", "open home hold hold"],

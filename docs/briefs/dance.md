@@ -9,7 +9,7 @@
 ## 文件
 
 - 房间和页面（Worker `party`）：`games/party-server/`
-  - 一支舞怎么排：`src/shared/show.ts`；一个动作怎么拆开教：`src/shared/lesson.ts`（手脚分开练的口令 `halves.ts`）；舞和动作从哪来：`src/shared/catalog.ts`；照视频整首编的舞（江南Style、APT.）：动画 `src/client/coach/dances/`（怎么写见 `routine.ts`），字 `src/shared/dances/`；科目三的字 `kemusan.ts`，第三套广播体操的字 `exercise.ts`（七彩阳光）、`exercise-wd.ts`（舞动青春）、`exercise-ff.ts`（放飞理想），怎么写见 `figure.ts`；哪几拍站着不动 `held.ts`（不扣分）
+  - 一支舞怎么排：`src/shared/show.ts`；一个动作怎么拆开教：`src/shared/lesson.ts`（手脚分开练的口令 `halves.ts`）；舞和动作从哪来：`src/shared/catalog.ts`；照视频整首编的舞（江南Style、APT.、Gee、爱你）：动画 `src/client/coach/dances/`（怎么写见 `routine.ts`），字 `src/shared/dances/`；科目三的字 `kemusan.ts`，第三套广播体操的字 `exercise.ts`（七彩阳光）、`exercise-wd.ts`（舞动青春）、`exercise-ff.ts`（放飞理想），怎么写见 `figure.ts`；哪几拍站着不动 `held.ts`（不扣分）
   - 老师的声音：`src/client/speech.ts`（什么时候说什么）、`voice.ts`（放）、`assets/voice/`（录好的，10 MB）、`voice-times.ts`（每个字在哪）；改了动作的字要重录：`scripts/voice-lines.ts`、`scripts/voice.py`（开头写着怎么跑；漏了测试会说）
   - 手机判每一拍：`src/shared/taps.ts`；房间算连击和结算：`src/server/tally.ts`
   - 音箱端的声音和音效：`src/client/synth.ts`（乐器、混响、回声）；七支练习舞的原创曲：`src/client/tunes.ts`（简谱写的旋律、和弦、鼓点），试听：`scripts/tunes-preview.cjs`；两边页面上的字：`src/client/words.ts`
@@ -242,6 +242,7 @@
   - APT. 按原速跳了：149 拍，以前是一半（74.5），所以看着慢。骑马是一拍抬一次膝盖（以前三步一跳）。
   - 每一拍都有动作：手在前半拍里赶到，然后停住（`routine.ts`），不是慢慢飘过去。以后照视频编的舞都用这个写：动画在 `src/client/coach/dances/`，字在 `src/shared/dances/`。
   - 教的动作：江南Style 骑马、甩绳、扭胯、一指、小孩挺胸；APT. 猴子舞、叠拳头、拍手、扭扭舞、抖肩。脚一样的只练一遍（甩绳的脚就是骑马的脚）。
+  - 接着照原版重编的歌（晚上做的，派对散了才上线）：《Gee》20 个动作（原来 6 个），照「只有舞」的那版 MV；《爱你》25 个动作（原来 5 个），照「舞蹈版」MV，副歌是一排人手牵手。
   - 人物细节（同一天下午，全在 `src/client/stage/` 的着色器里，模型文件没动，不多下载）：衣服有褶子（手肘、膝盖、腰弯得越多越深）、缝线、布纹，牛仔裤像牛仔布（`weave.ts`）；花色：格子、圆点、织锦、海浪、亮片（`outfits.ts` 里给颜色加 `all`，或者用 `sequin` 料子）；脸更大更亮的眼睛、一根根睫毛、眼影、卧蚕、嘴唇、鼻梁、笑纹（`face.ts`），下巴收尖，肩膀垂下来不再像垫肩，膝盖、手肘、指尖有血色；裙子不再被大腿穿出来。慢的设备、地上的倒影和卡片上的小人不画褶子和缝线（`Teacher.fine`）。全部封面重画了。
   - 换下来的动作：`gangnam-strut`、`apt-rlr-clap`、`apt-climb`、`apt-headphones`，还有 `apt-drum` 的旧录音；`assets/voice/` 里它们的 mp3 还留着，没人用，删要 Steve 点头。
 

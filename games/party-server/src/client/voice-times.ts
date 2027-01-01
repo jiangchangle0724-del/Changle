@@ -132,17 +132,13 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
   },
   "moves": {
    "apt-stack": [0.654, 5.064],
-   "aini-wings": [1.272, 6.106],
    "heel-tap": [1.145, 6.021],
-   "aini-skip-turn": [1.298, 7.682],
-   "aini-jianzi": [0.975, 5.846],
+   "aini-jianzi": [0.98, 5.264],
    "aini-heart": [1.05, 4.421],
    "ketchup-sway": [1.332, 5.296],
    "ketchup-hands": [2.499, 8.157],
    "ketchup-head": [1.957, 6.486],
-   "gee-groove": [1.162, 5.066],
    "gee-crab": [1.011, 6.094],
-   "gee-shy": [1.219, 4.511],
    "gee-sparkle": [1.3, 6.557],
    "gee-surprise": [1.017, 5.823],
    "gj-sway": [1.298, 6.132],
@@ -208,7 +204,12 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "apt-shimmy": [1.273, 5.032],
    "apt-guitar": [1.004, 4.891],
    "gee-shiver": [1.278, 7.369],
-   "gee-scent": [0.752, 6.824]
+   "gee-scent": [0.752, 6.824],
+   "aini-hands": [1.576, 7.082],
+   "aini-row": [1.525, 6.56],
+   "aini-push": [0.973, 6.308],
+   "aini-arc": [1.336, 7.591],
+   "aini-shy": [1.31, 5.769]
   }
  },
  "zh-m": {
@@ -399,7 +400,7 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "kms-cross": [1.305, 6.194],
    "uf-snap": [1.282, 6.807],
    "walk-kick": [1.808, 6.69],
-   "uf-watch": [1.063, 6.129],
+   "uf-watch": [1.064, 6.456],
    "grapevine": [1.088, 6.82],
    "cs-tube": [1.102, 7.116],
    "ny-gongxi": [1.285, 5.922],
@@ -433,7 +434,11 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "wd-kick-1": [1.262, 6.171],
    "wd-side-1": [1.255, 6.052],
    "wd-twist-1": [1.225, 5.908],
-   "wd-jump-1": [1.258, 6.157]
+   "wd-jump-1": [1.258, 6.157],
+   "uf-walk": [1.123, 7.057],
+   "uf-hot": [1.053, 6.468],
+   "uf-whip": [1.316, 6.56],
+   "uf-halle": [1.209, 7.328]
   }
  },
  "en-f": {
@@ -568,17 +573,13 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
   },
   "moves": {
    "apt-stack": [0.77, 3.791],
-   "aini-wings": [0.947, 5.325],
    "heel-tap": [0.806, 4.981],
-   "aini-skip-turn": [0.873, 8.413],
-   "aini-jianzi": [1.026, 5.744],
+   "aini-jianzi": [1.029, 5.006],
    "aini-heart": [0.79, 4.217],
    "ketchup-sway": [0.853, 5.511],
    "ketchup-hands": [1.287, 8.263],
    "ketchup-head": [0.93, 5.612],
-   "gee-groove": [0.711, 4.237],
    "gee-crab": [0.979, 6.634],
-   "gee-shy": [0.471, 3.108],
    "gee-sparkle": [0.884, 5.791],
    "gee-surprise": [0.653, 4.82],
    "gj-sway": [0.79, 5.555],
@@ -644,7 +645,12 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "apt-shimmy": [0.489, 3.633],
    "apt-guitar": [0.961, 4.363],
    "gee-shiver": [0.503, 5.904],
-   "gee-scent": [0.746, 5.422]
+   "gee-scent": [0.746, 5.422],
+   "aini-hands": [0.848, 4.962],
+   "aini-row": [0.815, 5.341],
+   "aini-push": [0.712, 5.772],
+   "aini-arc": [0.605, 7.025],
+   "aini-shy": [0.853, 5.095]
   }
  },
  "en-m": {
@@ -835,7 +841,7 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "kms-cross": [1.052, 6.35],
    "uf-snap": [1.244, 4.997],
    "walk-kick": [1.406, 4.684],
-   "uf-watch": [0.942, 6.23],
+   "uf-watch": [0.946, 5.895],
    "grapevine": [0.854, 5.494],
    "cs-tube": [0.876, 5.715],
    "ny-gongxi": [0.979, 6.174],
@@ -869,7 +875,11 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "wd-kick-1": [0.74, 5.424],
    "wd-side-1": [0.97, 5.514],
    "wd-twist-1": [0.766, 6.28],
-   "wd-jump-1": [0.811, 5.803]
+   "wd-jump-1": [0.811, 5.803],
+   "uf-walk": [0.708, 6.466],
+   "uf-hot": [0.781, 5.52],
+   "uf-whip": [0.998, 6.525],
+   "uf-halle": [0.795, 6.763]
   }
  }
 };

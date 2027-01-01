@@ -4,5 +4,6 @@ import { AINI_ANIMS } from "./aini";
 import { APT_ANIMS } from "./apt";
 import { GANGNAM_ANIMS } from "./gangnam";
 import { GEE_ANIMS } from "./gee";
+import { UPTOWN_ANIMS } from "./uptown";
 
-export const DANCE_ANIMS: Readonly<Record<string, MoveAnim>> = { ...GANGNAM_ANIMS, ...APT_ANIMS, ...GEE_ANIMS, ...AINI_ANIMS };
+export const DANCE_ANIMS: Readonly<Record<string, MoveAnim>> = { ...GANGNAM_ANIMS, ...APT_ANIMS, ...GEE_ANIMS, ...AINI_ANIMS, ...UPTOWN_ANIMS };

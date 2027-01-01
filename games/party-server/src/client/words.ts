@@ -281,8 +281,6 @@ const HOW: Record<string, readonly [string, string]> = {
   "waka-hips": ["侧过身，双手举过头，屁股一拍一拍往后送；四拍换边", "Side on, arms up, pushing your hips back on every beat; the other side after four"],
   "waka-stomp": ["蹲低往前倾，左右跺脚，双手跟着甩", "Low and leaning in, stamp from foot to foot, arms swinging with you"],
   "uf-snap": ["往旁边一步，另一只脚在后面点，双手甩过去打响指", "Step out, tap behind, swing both arms over and snap"],
-  "uf-hot": ["蹲低扇风四拍，站起来双手举高，再掸掸左右肩膀", "Down low fanning yourself, up with your arms, then brush off your shoulders"],
-  "uf-watch": ["往右滑、往左滑，双手一摊，指自己眼睛，再指大家", "Slide right, slide left, palms up, two fingers at your eyes, then point at everyone"],
   "cs-tube": ["双手举高软软地左右甩，第 7 拍瘪下去，第 8 拍弹起来", "Arms up and floppy, blown side to side; collapse on 7, shoot up on 8"],
   // the songs' own dances (src/shared/songmoves.ts)
   "macarena-arms": ["右手往前伸手心向下，左手也是；翻成手心向上；右手搭左肩，左手搭右肩；右手放脑后，左手也是", "Right arm out palm down, then the left; turn the palms up; right hand to left shoulder, left to right; right hand behind your head, then the left"],

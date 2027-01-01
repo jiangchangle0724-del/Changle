@@ -182,9 +182,10 @@ const LEV_CHORUS: Step[] = [["lev-moon", 8], ["lev-need", 8], ["lev-moon", 8], [
 /** what follows it: flying, gliding, floating */
 const LEV_FLY: Step[] = [["lev-fly", 16], ["skater", 8], ["lev-float", 8]];
 
-/** Uptown Funk's verse, and what it does when the horns come in */
-const UF_VERSE: Step[] = [["uf-snap", 16], ["walk-kick", 16]];
-const UF_DROP: Step[] = [["walk-kick", 8], ["uf-watch", 8], ["walk-kick", 8], ["uf-watch", 8], ["uf-snap", 16]];
+/** Uptown Funk: "I'm too hot…", four times; "Girls hit your hallelujah…" to "don't believe me, just watch"; and what they do when the horns come in */
+const UF_HOT: Step[] = [["uf-hot", 8], ["uf-hot", 8], ["uf-cool", 8], ["uf-hot", 8]];
+const UF_BUILD: Step[] = [["uf-halle", 8], ["uf-halle", 8], ["uf-give", 8], ["uf-watch", 8]];
+const UF_DROP: Step[] = [["uf-walk", 8], ["uf-slide", 8], ["uf-cool", 8], ["uf-whip", 8], ["uf-walk", 8], ["uf-watch", 8]];
 
 /** Can't Stop the Feeling: its verse with the build, and its chorus */
 const CSF_VERSE: Step[] = [["side-step-touch", 16], ["shopping-cart", 16], ["side-step-touch", 16], ["grapevine", 16], ["shopping-cart", 16], ["cs-tube", 16]];
@@ -856,31 +857,47 @@ export const SONGS: readonly Song[] = [
     firstBeatMs: 8628,
     beats: 496,
     anthem: true,
+    // (the dance: its video's, half a beat at a time; coach/dances/uptown.ts)
+    teach: ["uf-walk", "uf-hot", "uf-watch", "uf-whip", "uf-halle"],
     dance: [
+      // the walk up; "This hit, that ice cold…", "Stylin', whilin'…"
       ["uf-snap", 16],
-      ...UF_VERSE,
-      ["uf-hot", 32],
-      ["raise-roof", 16],
+      ["uf-cool", 8],
+      ["uf-show", 8],
+      ["uf-style", 8],
+      ["uf-pretty", 8],
+      ...UF_HOT,
+      ...UF_BUILD,
+      ...UF_DROP,
+      // "Stop! Wait a minute…"
+      ["uf-stop", 8],
+      ["uf-sip", 8],
+      ["uf-ride", 8],
+      ["uf-show", 8],
+      ...UF_HOT,
+      ...UF_BUILD,
+      ...UF_DROP,
+      // "Before we leave…", "Uptown funk you up", "Come on, dance, jump on it", "Well, it's Saturday night…"
+      ["uf-style", 8],
       ["uf-snap", 8],
+      ["uf-up", 8],
+      ["uf-up", 8],
+      ["uf-pretty", 8],
+      ["uf-up", 8],
+      ["uf-jump", 8],
+      ["uf-jump", 8],
+      ["uf-show", 8],
       ["uf-watch", 8],
       ...UF_DROP,
-      ...UF_VERSE,
-      ["uf-hot", 32],
-      ["raise-roof", 16],
-      ["uf-snap", 8],
-      ["uf-watch", 8],
-      ...UF_DROP,
-      ["uf-snap", 16],
-      ["raise-roof", 16],
-      ["uf-snap", 16],
-      ["walk-kick", 16],
-      ["raise-roof", 8],
-      ["uf-watch", 8],
-      ...UF_DROP,
-      ["raise-roof", 16],
-      ["uf-snap", 16],
-      ["raise-roof", 16],
-      ["uf-snap", 16],
+      // on the stage, to the end
+      ["uf-up", 8],
+      ["uf-up", 8],
+      ["uf-whip", 8],
+      ["uf-up", 8],
+      ["uf-walk", 8],
+      ["uf-up", 8],
+      ["uf-style", 8],
+      ["uf-up", 8],
     ],
     difficulty: "easy",
   },
