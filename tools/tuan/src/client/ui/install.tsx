@@ -5,7 +5,7 @@
 // instead (T116: InstallSheet.tsx, which comes when it's wanted), from 我的's card and from every bell
 // (push.tsx). The card isn't there in WeChat, nor once it's on the home screen, nor once turned down
 // (kept on the phone).
-import { useEffect, useState } from "preact/hooks";
+import { useLayoutEffect, useState } from "preact/hooks";
 import { BASE } from "../../base";
 import { fetched } from "../again";
 import { declineInstall, installDeclined } from "../api";
@@ -70,7 +70,7 @@ export function InstallCard({ say }: { say: (text: string) => void }) {
   const [, redraw] = useState(0);
   const [no, setNo] = useState(installDeclined);
   const { guide, teach, coming } = useGuide("app", say, !no && !offer && onIPhone() && !onHomeScreen() && !inWeChat());
-  useEffect(() => {
+  useLayoutEffect(() => {
     const again = () => redraw((n) => n + 1);
     told.add(again);
     return () => void told.delete(again);

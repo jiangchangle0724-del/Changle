@@ -818,32 +818,6 @@ export const REAL_STEPS: Readonly<Record<string, Steps>> = {
   ),
 
   // ================================ Dynamite
-  "dyn-fire": real(
-    "in open in open big hold big hold",
-    ["双脚并拢，双手放在胸前", "Feet together, hands at your chest"],
-    [
-      [1, 1, ["右脚踩", "step right"], ["双手在胸前", "hands at your chest"]],
-      [2, 2, ["左脚踩", "step left"], ["右手往右打开", "right arm opens out"]],
-      [3, 3, ["右脚踩", "right"], ["收回胸前", "back in"]],
-      [4, 4, ["左脚踩", "left"], ["左手往左打开", "left arm opens"]],
-      [5, 6, ["右脚往右跨一大步，蹲低", "a big lunge to the right"], ["右手从额头前面往右上方划出去", "right arm sweeps past your forehead, up to the right"]],
-      [7, 8, ["重心换到左边，蹲低", "lunge to the left"], ["左手往左上方划出去", "left arm sweeps up to the left"]],
-    ],
-    ["前四拍小，后四拍大，一下子炸开", "Small for four, then huge for four"],
-    ["跨大步的时候膝盖对着脚尖", "In the lunge, keep your knee over your toes"],
-  ),
-  "dyn-head": real(
-    "right left punch punch high high open kick",
-    ["双脚站宽，双手放在脑后", "Feet wide, hands behind your head"],
-    [
-      [1, 2, ["重心右、左摇", "rock right, left"], ["双手放在脑后，手肘打开", "hands behind your head, elbows wide"]],
-      [3, 4, ["继续右、左", "right, left"], ["右拳往下打，左拳往下打", "punch down with your right, then your left"]],
-      [5, 6, ["原地两步", "two steps on the spot"], ["双手张开放在耳朵两边", "open hands beside your ears"]],
-      [7, 7, ["右脚收过来，点一下", "right foot in, tap"], ["双手往两边大大打开", "arms wide open"]],
-      [8, 8, ["右脚往前踢", "kick your right foot"], ["双手举高", "arms up"]],
-    ],
-    ["最后那一踢，身体往后靠一点更帅", "Lean back a little on the kick"],
-  ),
 
   // ================================ Gentleman
   "gm-arrogant": real(
@@ -856,16 +830,6 @@ export const REAL_STEPS: Readonly<Record<string, Steps>> = {
     ],
     ["下巴抬高，眼睛往下看人，越拽越好", "Chin up, look down your nose at everyone: the cockier the better"],
     ["上身别跟着晃，只有胯在动", "Keep the top half still: only the hips swing"],
-  ),
-  "gm-snap": real(
-    "snap snap snap snap",
-    ["双脚站宽，膝盖弯，双手举到头两边", "Feet wide, knees bent, hands up beside your head"],
-    [
-      [1, 1, ["胯往右甩", "hips right"], ["双手打响指", "snap both hands"]],
-      [2, 2, ["胯往左甩", "hips left"], ["再打一下", "snap again"]],
-      [3, 8, ["一拍一下", "one a beat"], ["一直打", "keep snapping"]],
-    ],
-    ["打不响没关系，样子对就行", "No sound? Never mind, as long as it looks the part"],
   ),
   "gm-turn": real(
     "turn turn hip hip turn turn hip hip",
@@ -880,28 +844,6 @@ export const REAL_STEPS: Readonly<Record<string, Steps>> = {
   ),
 
   // ================================ Levitating
-  "lev-moon": real(
-    "right tap left tap you me out sky",
-    ["双脚并拢，双手放在胯边，手心朝下", "Feet together, hands by your hips, palms down"],
-    [
-      [1, 4, ["小小的左右点步：右、点、左、点", "little steps side to side: right, tap, left, tap"], ["手心往下按，肩膀抖起来", "press the air down and shimmy your shoulders"]],
-      [5, 5, ["继续点步", "keep stepping"], ["右手指前面", "right hand points in front"]],
-      [6, 6, null, ["收回胸口", "back to your chest"]],
-      [7, 7, null, ["往右边打开", "out to the right"]],
-      [8, 8, null, ["指向天上", "and up to the sky"]],
-    ],
-    ["左手一直叉腰，右手像在画星星", "Left hand on your hip while the right one draws the stars"],
-  ),
-  "lev-need": real(
-    "right left right left turn turn turn turn",
-    ["双脚站宽一点，右手放脑后，左手叉腰", "Feet a little wide, right hand behind your head, left on your hip"],
-    [
-      [1, 4, ["胯左右摇：右、左、右、左", "sway your hips: right, left, right, left"], ["右手在脑后，左手叉腰", "right hand in your hair, left on your hip"]],
-      [5, 8, ["走四步，往右转一整圈：右、左、右、左", "four steps, once round to the right: right, left, right, left"], ["右手指天", "right hand up to the sky"]],
-    ],
-    ["转的时候步子小，像踩着一个小圆圈", "Small steps, as if walking round a dinner plate"],
-    ["怕晕就转半圈，或者原地踏四步", "Dizzy? March on the spot for those four instead"],
-  ),
   "lev-float": real(
     "right float tap float left float tap float",
     ["双脚并拢，双手放在胯边，手心朝上", "Feet together, hands by your hips, palms up"],
@@ -923,36 +865,6 @@ export const REAL_STEPS: Readonly<Record<string, Steps>> = {
   ),
 
   // ================================ Waka Waka
-  "waka-eh": real(
-    "right left right left throw throw right left",
-    ["双脚并拢，膝盖弯，双手合掌放在胸前", "Feet together, knees soft, palms together at your chest"],
-    [
-      [1, 4, ["原地踏步，胯跟着甩：右、左、右、左", "march on the spot with your hips: right, left, right, left"], ["合着的手一拍一拍往上顶", "push your joined hands up a little on every beat"]],
-      [5, 6, ["继续踏步", "keep marching"], ["双手往上往外抛开，两下", "throw both arms up and open, twice"]],
-      [7, 8, null, ["合掌收回胸前", "palms together again"]],
-    ],
-    ["抛手的时候抬头，全场一起喊", "Look up as you throw, and everybody shout"],
-  ),
-  "waka-hips": real(
-    "right right right right left left left left",
-    ["身体转向右边，双手举过头，膝盖弯", "Turn half to the right, both arms up over your head, knees bent"],
-    [
-      [1, 4, ["朝右边原地踏步，每一拍屁股往后送", "facing right, step on the spot and push your hips back on every beat"], ["双手一直举过头", "arms stay up"]],
-      [5, 8, ["转向左边，再来四下", "turn to face left, four more"], null],
-    ],
-    ["屁股往后，胸口往前，像波浪", "Hips back, chest forward, like a wave"],
-    ["腰不舒服就幅度小一点，别硬撅", "Go easy if your back complains"],
-  ),
-  "waka-stomp": real(
-    "stamp stamp",
-    ["双脚站宽，蹲低，上身往前倾", "Feet wide, down low, leaning forward"],
-    [
-      [1, 1, ["右脚用力跺地", "stamp your right foot"], ["双手往右甩", "both arms swing right"]],
-      [2, 2, ["左脚跺", "stamp your left"], ["双手往左甩", "arms swing left"]],
-      [3, 8, ["一拍一脚", "one a beat"], ["跟着甩", "keep swinging"]],
-    ],
-    ["越低越有劲，抬头看前面", "The lower the stronger; eyes up"],
-  ),
 
   // ================================ Uptown Funk
   "uf-snap": real(
@@ -967,29 +879,6 @@ export const REAL_STEPS: Readonly<Record<string, Steps>> = {
     ],
     ["肩膀放松，整个人懒懒的才有味道", "Loose shoulders, a little lazy: that's the style"],
     ["后面那只脚只是点一下，下一步还是它走", "The foot behind only taps: it's the one that steps next"],
-  ),
-  "uf-hot": real(
-    "fan fan fan fan up up brush brush",
-    ["双脚站宽，弯腰蹲低，双手放在身前", "Feet wide, bent low, hands in front of you"],
-    [
-      [1, 4, ["蹲着左右踩：右、左、右、左", "down low, step right, left, right, left"], ["双手在身前快快地扇风", "fan yourself fast with both hands"]],
-      [5, 6, ["站起来", "stand up"], ["双手往上往外举开", "throw both arms up"]],
-      [7, 7, ["右脚点一下", "right foot taps"], ["右手掸一掸左肩", "right hand brushes off your left shoulder"]],
-      [8, 8, null, ["左手掸一掸右肩", "left hand brushes off your right"]],
-    ],
-    ["前四拍演得真的很烫", "Act it: it really is that hot"],
-  ),
-  "uf-watch": real(
-    "slide tap slide tap open open look point",
-    ["双脚并拢，双手放低", "Feet together, hands low"],
-    [
-      [1, 2, ["右脚往右滑一大步，左脚跟过来点一下", "a long slide to the right, left foot follows with a tap"], ["双手甩到右边", "arms swing to the right"]],
-      [3, 4, ["往左滑一大步，右脚跟过来点一下", "slide to the left, right foot taps"], ["双手甩到左边", "arms to the left"]],
-      [5, 6, ["双脚站宽，左右摇", "feet wide, rocking"], ["双手摊开，手心朝上：不信？", "palms up: don't believe it?"]],
-      [7, 7, null, ["两根手指指着自己的眼睛", "two fingers at your own eyes"]],
-      [8, 8, null, ["指向大家", "and point at everyone"]],
-    ],
-    ["最后那一指要停住，盯着人看", "Freeze on that last point and stare"],
   ),
 
   // ================================ CAN'T STOP THE FEELING!

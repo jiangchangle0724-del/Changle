@@ -17,6 +17,7 @@ import { ApiFail, getWritable, newKey, photoUrl, writeOrderDown } from "../api";
 import { cents } from "../cents";
 import { halfway, leave } from "../halfway";
 import { amountOf, clockSpan, type Key, said, slotDayWords, t } from "../i18n";
+import { nowish } from "../now";
 import { IconBack, IconNext, IconPlus, IconSearch, IconTalk, money, priceText, qtyText, Sheet, Skeleton, Stepper } from "./common";
 import { DealLines } from "./Deals";
 import { tick as felt } from "./haptic";
@@ -85,7 +86,7 @@ export function whyNot(why: Why, book: OfferBook, items?: readonly { id: string;
 }
 /** An example shop's, on this phone's list alone. */
 export function pretended({ taken, paid, handed }: Written, { offer }: OfferBook, key: string): DeskOrder {
-  const at = Date.now();
+  const at = nowish();
   return deskOrder(
     {
       code: key, offerId: offer.id, seq: 0, rev: 0, name: taken.name, phone: taken.phone, wechat: taken.wechat, how: taken.how, pickupId: taken.pickupId, ruleId: taken.ruleId, address: taken.address, note: taken.note,

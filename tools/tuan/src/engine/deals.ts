@@ -7,6 +7,7 @@
 // move delivery's fee. A group buy's codes stay with its merchant: its page says only that it has
 // some. Pure rules; the server counts a code's uses (src/server/store.ts) and keeps what an order got
 // (orders.deals), so the order still says it when the merchant changes the deals.
+import { asSeen } from "./text";
 
 /** Deals one group buy may have. */
 export const DEALS_MAX = 10;
@@ -84,7 +85,7 @@ export interface Applied {
 /** A code as a buyer typed it, as codes are kept (capitals, no width, no spaces); null when nothing was typed. */
 export function typedCode(typed: unknown): string | null {
   if (typeof typed !== "string") return null;
-  const code = typed.normalize("NFKC").replace(/\s+/g, "").toUpperCase();
+  const code = asSeen(typed).normalize("NFKC").replace(/\s+/g, "").toUpperCase();
   return code ? code.slice(0, 40) : null;
 }
 

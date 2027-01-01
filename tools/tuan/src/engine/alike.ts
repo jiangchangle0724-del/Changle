@@ -25,13 +25,21 @@ for (const group of WRITTEN.split(" ")) {
   for (const other of others) FOLD.set(other, simple);
 }
 
+/**
+ * Latin letters with their marks (T228), by the letter they're looked for as: Crème brûlée by creme, Bánh mì by banh mi; the
+ * commonest on a menu here first, and the capitals a database's lower() leaves as they are. And an iPhone's own apostrophe.
+ * (asCompared takes them off what's typed, and off what's compared here; the database needs telling.)
+ */
+const MARKED = "eéèêÉế aáàâảấ iíìîị oôóòơởốỏ uüûúủ cç nñ dđ '’";
+for (const [letter, ...marked] of MARKED.split(" ").map((group) => Array.from(group))) WAYS.set(letter, marked);
+
 /** A text in simplified characters, to compare it by; one character stays one, so what's found is where it was. */
 export const simplified = (text: string): string => Array.from(text, (char) => FOLD.get(char) ?? char).join("");
 
-/** A text as searches compare it: width and case set aside, in simplified characters. */
+/** A text as searches compare it: width, case and marks set aside, in simplified characters. */
 export const plainOf = (text: string): string => simplified(asCompared(text));
 
-/** The traditional characters that count as one of these texts' (in simplified characters), each with the one it's compared as: what a search in the database puts in its place. The usual one of each character first, the rare ones last. */
+/** The traditional characters (and the letters with a mark) that count as one of these texts' (in simplified characters), each with the one it's compared as: what a search in the database puts in its place. The usual one of each character first, the rare ones last. */
 export function writings(texts: readonly string[]): [string, string][] {
   const chars = [...new Set(texts.flatMap((text) => Array.from(text)))];
   const all = chars.flatMap((char) => (WAYS.get(char) ?? []).map((other, nth) => ({ other, char, nth })));

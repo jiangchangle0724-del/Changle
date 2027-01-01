@@ -7,6 +7,7 @@ import { areas } from "../../engine/areas";
 import { asItem, listName, readList, unmarked, type PastedGood } from "../../engine/paste";
 import { termsOf } from "../../engine/terms";
 import { getLang, packPrice, t, whenText } from "../i18n";
+import { nowish } from "../now";
 import { IconPlus, money, priceText } from "./common";
 import { glance } from "./photos";
 import { firstOf, signOf } from "./standin";
@@ -26,7 +27,7 @@ export function TryList({ text, pictures }: { text: string; pictures: readonly B
     const read = readList(text);
     const byName = new Map<string, PastedGood[]>();
     for (const good of read.goods) byName.set(good.name, [...(byName.get(good.name) ?? []), good]);
-    const { closesAt, points, delivery } = termsOf(unmarked(text), Date.now());
+    const { closesAt, points, delivery } = termsOf(unmarked(text), nowish());
     const free = delivery.find((one) => one.freeFrom);
     const notes = [
       closesAt === null ? "" : t("sellTryCloses", { when: whenText(closesAt) }),

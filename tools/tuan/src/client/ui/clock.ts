@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { vancouverDay } from "../../engine/time";
 import { onReturn } from "../back";
 import { clockText, getLang, slotDayWords, t } from "../i18n";
+import { nowish } from "../now";
 
 /** "1.5 小时", "45 minutes" */
 export const longText = (minutes: number): string => (minutes >= 60 && minutes % 30 === 0 ? t("longHours", { n: minutes / 60 }) : t("longMinutes", { n: minutes }));
@@ -50,9 +51,9 @@ export function useClock(now: number, every = 30_000): number {
 }
 /** What day it is in Vancouver, on a page that may be left open into the next one. */
 export function useToday(): string {
-  const [day, setDay] = useState(() => vancouverDay(Date.now()));
+  const [day, setDay] = useState(() => vancouverDay(nowish()));
   useEffect(() => {
-    const look = () => setDay(vancouverDay(Date.now()));
+    const look = () => setDay(vancouverDay(nowish()));
     const timer = setInterval(look, 60_000);
     const stop = onReturn(look);
     return () => {

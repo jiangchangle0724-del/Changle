@@ -2,7 +2,7 @@
 // flies to 购物车 among the app's places, which counts it, and − 1 + stands where the + was. Each list (a shop's own goods, a
 // group buy) has a cart of its own, as on its page: what's added here is there too. One that needs choosing first (options,
 // by the pound) asks in place (choose.tsx).
-import { useEffect, useState } from "preact/hooks";
+import { useLayoutEffect, useState } from "preact/hooks";
 import type { ShopGood } from "../../api";
 import { hearCarts, photoUrl, savedCart, saveCart } from "../api";
 import { track } from "../track";
@@ -14,7 +14,8 @@ type Tile = Parameters<typeof CartGood>[0];
 export function QuickGood({ slug, onAdd, ...tile }: Omit<Tile, "qtyOf" | "onSet" | "onMore" | "onLess"> & { slug: string; onAdd?: () => void }) {
   const { good, offerId } = tile;
   const [cart, setCart] = useState(() => savedCart(offerId));
-  useEffect(() => hearCarts((whose) => (whose === null || whose === offerId) && setCart(savedCart(offerId))), [offerId]);
+  // (from the moment it's drawn: a quick tap on + comes before an effect would)
+  useLayoutEffect(() => hearCarts((whose) => (whose === null || whose === offerId) && setCart(savedCart(offerId))), [offerId]);
   const qtyOf = (one: ShopGood): number => cart[one.id] ?? 0;
   const put = (one: ShopGood, qty: number, from: Element | null) => {
     // (as it stands on this phone, whatever else has changed it since this was drawn)

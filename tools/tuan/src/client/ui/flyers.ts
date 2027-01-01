@@ -9,6 +9,7 @@ import type { Sale } from "../../engine/sale";
 import { vancouverDay } from "../../engine/time";
 import type { DeliveryRule, PickupPoint, ShopKind, Unit } from "../../engine/types";
 import { clockText, getLang, packPrice, said, shortWeekday, slotDayWords, t, whenText } from "../i18n";
+import { nowish } from "../now";
 import { scanned } from "./brush";
 import { BRAND_TOKENS, initial, kindWord, money, priceSuffix } from "./common";
 import type { FlyerItem, FlyerParts } from "./flyer";
@@ -80,7 +81,7 @@ function base({ shop, stars, points, rules, link, from }: Whose, now: number) {
 }
 
 /** One good alone, or all its options together: its photo, and its price as the seal. */
-export function goodFlyer({ good, options, closesAt, ...whose }: Whose & { good: Sold; options?: readonly Sold[] | null; /** a group buy's last moment; null: its shop's own goods, had any day */ closesAt: number | null }, now = Date.now()): FlyerParts {
+export function goodFlyer({ good, options, closesAt, ...whose }: Whose & { good: Sold; options?: readonly Sold[] | null; /** a group buy's last moment; null: its shop's own goods, had any day */ closesAt: number | null }, now = nowish()): FlyerParts {
   const all = options?.length ? options : [good];
   const cost = costOf(all, now);
   const was = cost.varies ? null : (cost.was ?? (cost.good.compareAt !== null && cost.good.compareAt > cost.price ? cost.good.compareAt : null));
@@ -114,7 +115,7 @@ export const itemsOf = (goods: (Sold & { left: boolean })[], now: number): Flyer
   });
 
 /** A group buy: what's in it, and when it closes (or opens) as the seal. `goods`: those that can still be had. `orders`: how many joined, where it's shown. */
-export function buyFlyer({ offer, goods, orders = 0, ...whose }: Whose & { offer: { title: string; note: string; closesAt: number; opensAt?: number | null }; goods: (Sold & { left: boolean })[]; orders?: number }, now = Date.now()): FlyerParts {
+export function buyFlyer({ offer, goods, orders = 0, ...whose }: Whose & { offer: { title: string; note: string; closesAt: number; opensAt?: number | null }; goods: (Sold & { left: boolean })[]; orders?: number }, now = nowish()): FlyerParts {
   const items = itemsOf(goods, now);
   const opens = offer.opensAt != null && now < offer.opensAt;
   const at = opens ? offer.opensAt! : offer.closesAt;
@@ -163,7 +164,7 @@ export function shopLine(shop: { tagline: string; about: string }): string {
  * A shop: its goods (the ones with a photo first), or else its group buys taking orders, or else what can be booked there or
  * is made to order (`also`: BookCard.tsx, CustomCard.tsx), or else what it says about itself; its stars as the seal.
  */
-export function shopFlyer({ shop, store, offers, reviews, windows, booking, custom }: ShopPage, link: string, from: Whose["from"] = "friend", also: FlyerItem[] = [], now = Date.now()): FlyerParts {
+export function shopFlyer({ shop, store, offers, reviews, windows, booking, custom }: ShopPage, link: string, from: Whose["from"] = "friend", also: FlyerItem[] = [], now = nowish()): FlyerParts {
   const goods = itemsOf((store?.goods ?? []).filter((good) => good.left), now).sort((a, b) => Number(b.photo !== null) - Number(a.photo !== null));
   const buys = offers.filter((offer) => offer.state === "open").map((offer) => ({ name: said(offer.title), price: t("orderBefore", { when: whenText(offer.closesAt) }), photo: offer.photo }));
   const items = [goods, buys, also].find((some) => some.length) ?? [];

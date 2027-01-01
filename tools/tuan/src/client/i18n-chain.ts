@@ -24,6 +24,8 @@ export const CHAIN_STRINGS = {
   crAsk: { zh: "要问一下", en: "A quick question" },
   crReady: { zh: "可以记的", en: "Ready to add" },
   crSkip: { zh: "先没勾的", en: "Left out for now" },
+  crRestLines: { zh: "没读进去的 {n} 行", en: "{n} line(s) not read" },
+  crRestWhy: { zh: "这几行像是有人要东西，没算进来。要算的话点「改文字」，在前面写上名字。", en: "These look like somebody's order and weren't read. To add one, tap Edit the text and put a name in front." },
   crWhich: { zh: "「{word}」是哪一样？", en: "Which one is {word}?" },
   crWhat: { zh: "「{word}」不在这个单子里", en: "{word} isn't on this list" },
   crPick: { zh: "选商品", en: "Pick the goods" },

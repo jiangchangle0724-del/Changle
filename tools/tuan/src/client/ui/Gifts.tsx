@@ -8,6 +8,7 @@ import { GIFT_DAYS, GIFT_NOTE_MAX, GIFT_WHO, giftUntil, type GiftWho } from "../
 import { ApiFail, getMyGifts, sendMyGifts } from "../api";
 import { cents } from "../cents";
 import { dayText, t, type Key } from "../i18n";
+import { nowish } from "../now";
 import { submitOnce } from "./Editor";
 import { GiftTicket } from "./Deals";
 import { IconCheck, money, Sheet } from "./common";
@@ -104,7 +105,7 @@ export function GiftSheet({ slug, name, picked = null, onClose, onSent }: { slug
           <div class="stack">
             <span class="field-label">{t("giftPreview")}</span>
             <ul class="me-coupons">
-              <GiftTicket gift={{ id: "preview", shop: { slug, name }, off: offCents!, min: minCents!, until: giftUntil(Date.now(), days), note: note.trim(), tail: "", proof: "" }} />
+              <GiftTicket gift={{ id: "preview", shop: { slug, name }, off: offCents!, min: minCents!, until: giftUntil(nowish(), days), note: note.trim(), tail: "", proof: "" }} />
             </ul>
           </div>
         ) : (

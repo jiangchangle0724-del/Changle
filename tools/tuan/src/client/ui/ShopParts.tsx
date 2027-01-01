@@ -2,16 +2,9 @@
 import { useLayoutEffect, useState } from "preact/hooks";
 import type { InviteCard } from "../../api";
 import { BASE } from "../../base";
-import { ApiFail, fromOf, getInvite, keepFrom, keepSource, photoUrl, REF_RE } from "../api";
+import { ApiFail, fromOf, getInvite, keepFrom, keepSource, REF_RE } from "../api";
 import { t } from "../i18n";
 import { lookHref } from "../look";
-import { seen } from "../pictures";
-
-/** A sharp copy behind the large picture, without a second accessible name. */
-export function SmallPicture({ id }: { id: string }) {
-  const src = photoUrl(id, true);
-  return seen(src) ? <img class="picture-small" src={src} alt="" decoding="sync" /> : null;
-}
 
 /**
  * 示例店 (T72), over the page of the shop, its group buys and each good: what it is, in a line, and the

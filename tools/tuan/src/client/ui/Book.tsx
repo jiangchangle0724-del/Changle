@@ -13,7 +13,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import type { BookingPage, BookPage } from "../../api";
 import { BASE } from "../../base";
 import { bookingDays, bookingPrice, BOOKINGS_PER_PHONE, dayNow, dayOf, lengthsOf, roomOf, startTimes, usualLength, type BookingPlan, type Held } from "../../engine/booking";
-import { TAIL_RE, phoneDigits, phoneText } from "../../engine/phone";
+import { TAIL_RE, phoneDigits, phoneText, typedTail } from "../../engine/phone";
 import { whereTo } from "../../engine/place";
 import { vancouverDay } from "../../engine/time";
 import { ApiFail, bookingTail, booted, failWord, getBook, getBooking, leaveSeats, newKey, savedMe, saveMe, seatsHere } from "../api";
@@ -586,7 +586,7 @@ export function BookingView({ code, fresh, moved, asked = false }: { code: strin
             <h1 class="panel-title">{t("bkTailTitle", { code })}</h1>
             <label class="field">
               <span class="field-label">{t("bkTailLabel")}</span>
-              <input type="text" name="tail" inputMode="numeric" pattern="[0-9]*" maxLength={4} autocomplete="off" class="code-input" value={typed} aria-invalid={problem ? "true" : undefined} onInput={(event) => setTyped(event.currentTarget.value.replace(/\D/g, "").slice(0, 4))} />
+              <input type="text" name="tail" inputMode="numeric" pattern="[0-9]*" maxLength={24} autocomplete="off" class="code-input" value={typed} aria-invalid={problem ? "true" : undefined} onInput={(event) => setTyped((event.currentTarget.value = typedTail(event.currentTarget.value)))} />
             </label>
             {problem && (
               <p class="problem" role="alert">

@@ -137,7 +137,7 @@ export function CustomSetup({ slug }: { slug: string }) {
   }, [toast]);
   return (
     <div class={edits.changed ? "page page-grouped page-with-dock" : page && !plan ? "page" : "page page-grouped"} data-waiting={page || trouble ? undefined : ""}>
-      <header class="bar">{page?.plan ? <BackLink key="list" or={`${BASE}/my/s/${slug}/customs`} word="csTitle" /> : <BackLink or={`${BASE}/my/shop`} />}</header>
+      <header class="bar">{page && !page.plan ? <BackLink or={`${BASE}/my/shop`} /> : <BackLink key="list" or={`${BASE}/my/s/${slug}/customs`} word="csTitle" />}</header>
       {trouble && !plan ? (
         <TroublePanel trouble={trouble} onRetry={load} />
       ) : !page ? (

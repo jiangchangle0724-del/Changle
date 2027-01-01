@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { accountServer } from "../api";
 import { getLang, t, type Key } from "../i18n";
+import { typedDigits, typedEmail } from "../../engine/text";
 import { IconCheck, useLang } from "./common";
 
 /** What the site's sign-in answers when it says no, as words. */
@@ -121,7 +122,7 @@ export function SignInForm({ onIn }: { onIn: () => void }) {
       class="signin"
       onSubmit={(event) => {
         event.preventDefault();
-        void (sentTo ? check() : send(email.trim()));
+        void (sentTo ? check() : send(typedEmail(email)));
       }}
     >
       {!sentTo ? (
@@ -134,7 +135,7 @@ export function SignInForm({ onIn }: { onIn: () => void }) {
           <p class="hint">{t("signInSent", { email: sentTo })}</p>
           <label class="field">
             <span class="field-label">{t("signInCode")}</span>
-            <input ref={codeField} type="text" name="code" inputMode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxLength={8} value={code} onInput={(event) => setCode(event.currentTarget.value.replace(/\D/g, ""))} />
+            <input ref={codeField} type="text" name="code" inputMode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxLength={8} value={code} onInput={(event) => setCode((event.currentTarget.value = typedDigits(event.currentTarget.value)))} />
           </label>
         </>
       )}
