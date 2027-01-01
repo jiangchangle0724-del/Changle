@@ -5253,7 +5253,7 @@ try {
     await foot.getByRole("button", { name: "到时候提醒我", exact: true }).click();
     const file = await handed, day = readFileSync((await file.path())!, "utf8").replace(/\r\n /g, "").split("\r\n");
     assert.equal(file.suggestedFilename(), "statements-2027-02-05.ics");
-    assert.deepEqual(day.filter((x) => /^(?:DTSTART|RRULE|SUMMARY|DESCRIPTION:这|TRIGGER|URL)/.test(x)), ["DTSTART;VALUE=DATE:20270205", "RRULE:FREQ=MONTHLY", "SUMMARY:该导入账单了 · 心里有数", "DESCRIPTION:这些账户的新账单都能下载了：演示支票、演示信用卡、演示储蓄、信用卡 ·7788", "URL:https://money.changle.ca/", "TRIGGER:PT19H"]);
+    assert.deepEqual(day.filter((x) => /^(?:DTSTART|RRULE|SUMMARY|DESCRIPTION:新|TRIGGER|URL)/.test(x)), ["DTSTART;VALUE=DATE:20270205", "RRULE:FREQ=MONTHLY", "SUMMARY:该导入账单了", "DESCRIPTION:新账单都能下载了，放进心里有数：演示支票、演示信用卡、演示储蓄、信用卡 ·7788", "URL:https://money.changle.ca/", "TRIGGER:PT19H"]);
     await until(on, "document.querySelector('.statement-sitting .hint').textContent.includes('你的日历会提醒你')", "the calendar is said to have it");
     // the bar's own 导入账单, from here: the next one, and the day is known there too
     await on.locator(".nav-import").click();
