@@ -3,6 +3,7 @@ import { reduced } from "../../lib/motion";
 import { haptic } from "../../lib/sfx";
 import { other, type Owner, type Team, type Turn } from "../../shared/passphrase/rules";
 import type { PassphraseView } from "../../shared/protocol";
+import { lastDay } from "./eve";
 import * as sound from "./sound";
 import { lineOf, neighbours, type Line } from "./who";
 
@@ -42,6 +43,10 @@ export type Show = {
   flights: { key: number; i: number; team: Team }[];
   /** found, and not in the van yet: the count over the van waits for them */
   onTheWay: Record<Team, number>;
+  /** so many of them found in one go (two and more), and the last one's window */
+  streak: { key: number; n: number; i: number; team: Team } | null;
+  /** the last one who got down to the van (the fireworks go by it: Fireworks.tsx) */
+  home: { key: number; team: Team; n: number } | null;
   /** the assassin has the whole screen */
   killer: boolean;
   setKiller: (on: boolean) => void;
@@ -113,7 +118,7 @@ export const useSeen = (v: PassphraseView) =>
  * and what they say, the parachute, the searchlight as the turn goes over, the blackout. `sounds`: this device makes them.
  * `lead`: it has the music and the voices too (the big screen, or without one the host's phone).
  */
-export function useShow(v: Scene | null, { sounds, lead, zh }: { sounds: boolean; lead: boolean; zh: boolean }): Show {
+export function useShow(v: Scene | null, { sounds, lead, zh, slow = null }: { sounds: boolean; lead: boolean; zh: boolean; /** what headquarters says about somebody who takes their time (eve.ts) */ slow?: sound.Radio | null }): Show {
   const [deal, setDeal] = useState(0);
   const [title, setTitle] = useState<Show["title"]>(null);
   const [fresh, setFresh] = useState<number | null>(null);
@@ -122,6 +127,8 @@ export function useShow(v: Scene | null, { sounds, lead, zh }: { sounds: boolean
   const [bubble, setBubble] = useState<Show["bubble"]>(null);
   const [flights, setFlights] = useState<Show["flights"]>([]);
   const [onTheWay, setOnTheWay] = useState<Show["onTheWay"]>(NOBODY);
+  const [streak, setStreak] = useState<Show["streak"]>(null);
+  const [home, setHome] = useState<Show["home"]>(null);
   const [killer, setKiller] = useState(false);
   const timers = useRef(new Set<number>());
   const later = (ms: number, f: () => void) => {
@@ -161,6 +168,8 @@ export function useShow(v: Scene | null, { sounds, lead, zh }: { sounds: boolean
     setOnTheWay(NOBODY);
     setDark(false);
     setBeam(null);
+    setStreak(null);
+    setHome(null);
     setKiller(false);
     setDeal((++count.current % 2) + 1);
     setTitle({ coop: v.coop });
@@ -170,6 +179,8 @@ export function useShow(v: Scene | null, { sounds, lead, zh }: { sounds: boolean
     });
     if (ears.current.sounds) sound.lights();
     later(900, () => say(v.coop ? "go-coop" : v.team === "red" ? "go-red" : "go-blue"));
+    // (the first time, and then now and again)
+    if (lastDay() && count.current % 3 === 1) later(4600, () => say("new-year"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [table, v?.phase === "call"]);
 
@@ -193,6 +204,7 @@ export function useShow(v: Scene | null, { sounds, lead, zh }: { sounds: boolean
       return;
     }
     seen.current = last.at;
+    setStreak(null);
     const { i, what } = last;
     const turn = [...v.turns].reverse().find((c) => c.hits.includes(i) || c.miss === i || c.given === i || c.sham === i);
     const covered = turn && (turn.given === i || turn.sham === i);
@@ -224,9 +236,20 @@ export function useShow(v: Scene | null, { sounds, lead, zh }: { sounds: boolean
       say(line);
     });
     later(FRESH_MS, () => setBubble((b) => (b?.i === i ? null : b)));
+    const n = turn?.hits.length ?? 1;
     if (what === team) {
       haptic([10, 30, 14]);
-      if (on) later(300, () => sound.found(turn?.hits.length ?? 1));
+      if (on) later(300, () => sound.found(n));
+      // (as the agent jumps: what they had to say has been read by then)
+      if (n > 1) {
+        later(JUMP_MS + 60, () => {
+          setStreak({ key: last.at, n, i, team });
+          haptic(Array.from({ length: Math.min(n, 5) * 2 - 1 }, (_, k) => (k % 2 ? 40 : 22)));
+          if (ears.current.sounds) sound.streak(n);
+          if (n > 2) later(500, () => say(n > 3 ? "streak-4" : "streak-3"));
+        });
+        later(JUMP_MS + 2060, () => setStreak((s) => (s?.key === last.at ? null : s)));
+      }
     } else {
       haptic(40);
       if (on) later(300, () => (what === "civil" ? sound.nobody() : sound.theirs()));
@@ -241,6 +264,7 @@ export function useShow(v: Scene | null, { sounds, lead, zh }: { sounds: boolean
       });
       later(JUMP_MS + FLIGHT_MS - 150, () => {
         all(-1);
+        setHome({ key, team: what, n: what === team ? n : 0 });
         if (ears.current.sounds) sound.landed();
       });
       later(JUMP_MS + FLIGHT_MS, () => setFlights((f) => f.filter((x) => x.key !== key)));
@@ -281,6 +305,12 @@ export function useShow(v: Scene | null, { sounds, lead, zh }: { sounds: boolean
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [up]);
 
+  /* ---- headquarters gets impatient */
+  useEffect(() => {
+    if (slow) say(slow);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slow]);
+
   /* ---- the end */
   const over = v?.phase === "end";
   const wasOver = useRef(over);
@@ -307,5 +337,5 @@ export function useShow(v: Scene | null, { sounds, lead, zh }: { sounds: boolean
   const night = !!v?.night;
   sound.useScore({ on: sounds && lead && !!v, mood: mood ?? "think", night, dark });
 
-  return { deal, title, fresh, dark, beam, bubble, flights, onTheWay: over ? NOBODY : onTheWay, killer, setKiller };
+  return { deal, title, fresh, dark, beam, bubble, flights, onTheWay: over ? NOBODY : onTheWay, streak: over ? null : streak, home, killer, setKiller };
 }

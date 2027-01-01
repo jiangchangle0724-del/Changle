@@ -3,6 +3,7 @@
 // mixed room reads it off the TV.
 import type { Difficulty } from "../../../party-base/src/index";
 import { routineById, type Move, type Routine } from "../shared/catalog";
+import { DANCE_HOW } from "../shared/dances";
 import { EXERCISE_HOW } from "../shared/exercise";
 import { songById, type Song } from "../shared/songs";
 import { HALVES } from "../shared/halves";
@@ -207,6 +208,7 @@ export const clockOf = (ms: number) => {
 /** How to do each move, in one line (the coach shows it; this says it). Mirrored like the coach: "right" is your right. */
 const HOW: Record<string, readonly [string, string]> = {
   ...EXERCISE_HOW,
+  ...DANCE_HOW,
   // 花鼓灯 (闪身步·浪子踢球)
   "hg-cart": ["身体半转，一手在肚子前、一手在身后，双脚原地踩，像踩水车", "Half turned, one arm across your belly and one behind you, treading on the spot like a water wheel"],
   "hg-flash": ["往右一蹿，左脚马上并过去，刹住两拍不动；再往左", "Shoot out to the right, snap the left foot in, and stop dead for two counts; then to the left"],
@@ -283,14 +285,6 @@ const HOW: Record<string, readonly [string, string]> = {
   "uf-watch": ["往右滑、往左滑，双手一摊，指自己眼睛，再指大家", "Slide right, slide left, palms up, two fingers at your eyes, then point at everyone"],
   "cs-tube": ["双手举高软软地左右甩，第 7 拍瘪下去，第 8 拍弹起来", "Arms up and floppy, blown side to side; collapse on 7, shoot up on 8"],
   // the songs' own dances (src/shared/songmoves.ts)
-  "horse-ride": ["两手腕交叉像握着缰绳，膝盖弯：右、左、右右，左、右、左左地跳", "Wrists crossed like holding the reins, knees bent: hop right, left, right-right, then left, right, left-left"],
-  "horse-lasso": ["左手横在胸前，右手举过头顶转圈甩绳，脚继续骑马", "Left forearm across your chest, right hand circling over your head like a lasso, feet still riding"],
-  "sexy-lady": ["双手叉腰，胯一拍往右顶、一拍往左顶，抖起来", "Hands on your hips, pop your hips right, then left, a beat each: shake it"],
-  "disco-point": ["蹲低，左手往左上方指天、右手往下指地，弹四下；再双手举高摇", "Stay low, left arm pointing up and out, right hand pointing down, bounce four times; then both arms up, swaying"],
-  "gangnam-strut": ["右手贴胸口，左右迈步点地，肩膀跟着甩", "Right hand on your chest, step and tap side to side, shoulders swinging with it"],
-  "gangnam-bounce": ["拳头放胸前，膝盖弹一下、胯往前顶一下", "Fists at your chest: bounce your knees, then push your hips forward"],
-  "hey-point": ["左右晃三拍，第四拍往前一指（嘿！），再换手", "Sway for three, point forward on four (hey!), then the other hand"],
-  "gangnam-pose": ["右腿往外踢出去，身体往右斜，右手往上，定住", "Kick your right leg out, lean right, right arm up, and hold"],
   "macarena-arms": ["右手往前伸手心向下，左手也是；翻成手心向上；右手搭左肩，左手搭右肩；右手放脑后，左手也是", "Right arm out palm down, then the left; turn the palms up; right hand to left shoulder, left to right; right hand behind your head, then the left"],
   "macarena-hips": ["右手放左边胯前，左手放右边；右手放右后兜，左手放左后兜；扭三下胯，跳起来往左转（嘿！）", "Right hand to the front of your left hip, left to the right; hands to your back pockets; roll your hips three times, jump and turn left (hey!)"],
   "kms-bow": ["右拳包在左掌里，弯腰鞠躬，再起来", "Right fist in your left palm, bow, then come up"],
@@ -314,11 +308,6 @@ const HOW: Record<string, readonly [string, string]> = {
   "aini-jianzi": ["双手打开，左右脚轮流从里面往上踢，像踢毽子", "Arms out, kick each foot up on the inside in turn, like kicking a shuttlecock"],
   "aini-skip-turn": ["小跳着转一圈，左手叉腰，右手在头上画半圈；再双手叉腰扭四下", "Skip round in a circle, left hand on your waist, right hand drawing a half circle over your head; then hands on your waist, twist four times"],
   "aini-heart": ["双手在下巴边比个心，左右摇", "Make a heart with your hands by your chin, sway side to side"],
-  "apt-stack": ["拳头一上一下往上叠到下巴（아파트 游戏），再点头", "Stack your fists one on top of the other up to your chin (the 아파트 game), then nod"],
-  "apt-drum": ["膝盖弹，两手轮流拍大腿打鼓，拍手，右手举起来", "Bounce and drum on your thighs, clap, then right hand up"],
-  "apt-rlr-clap": ["身体斜一点：右手举、左手举、右手举，拍手；再换另一边", "Turn a little to the side: right hand up, left, right, clap; then the other side"],
-  "apt-climb": ["左右小步，双手一节一节往上爬，再张开双手点点头", "Small side steps as your hands climb up hand over hand, then open your arms wide and nod"],
-  "apt-headphones": ["往右一步伸出右手，收回；往左一步；拍手，双手放耳边像戴耳机", "Step right reaching out, back; step left; clap, then hands to your ears like headphones"],
   "cupid-right": ["往右跨一步、并一步，一共四次", "Step right and close, four times over"],
   "cupid-left": ["往左跨一步、并一步，一共四次", "Step left and close, four times over"],
   "cupid-kick": ["右脚踢、收，左脚踢、收，来两遍", "Kick right, back; kick left, back; twice"],

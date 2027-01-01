@@ -5,26 +5,32 @@
  */
 import type { CsvLayout } from "../core/model";
 import type { PdfPage } from "../core/pdftext";
+import type { Scan } from "../core/scans";
+import type { Shot } from "../core/shots";
 import { unzip, type Unzipped } from "../core/zip";
-import { readFile, readPages, reread, type Hints, type Reading } from "./importing";
+import { readFile, readPages, readPictured, reread, type Hints, type Reading } from "./importing";
 
 export type Job =
   /** A file's bytes, read by what they are. */
   | { op: "file"; bytes: Uint8Array; hints: Hints }
-  /** A PDF's pages, as PDF.js took them out. */
-  | { op: "pages"; pages: readonly PdfPage[]; hints: Hints }
+  /** A PDF's pages, as PDF.js took them out; or those pictures were made into, with what of them. */
+  | { op: "pages"; pages: readonly PdfPage[]; hints: Hints; scan?: Omit<Scan, "pages"> }
+  /** What was read on pictures of a bank's statement, or of several. */
+  | { op: "pictures"; shots: readonly Shot[]; hints: Hints }
   /** A CSV file's text, read again with a layout an answer changed or the person's columns made. */
   | { op: "again"; text: string; layout: CsvLayout; hints: Hints }
   /** A zip's bytes, for the statements in it; `password`: what the person says opens it. */
   | { op: "unzip"; bytes: Uint8Array; password?: string };
 /** What a job is answered with. */
-export type Answer<J extends Job = Job> = J extends { op: "unzip" } ? Exclude<Unzipped, { is: "none" }> | (Reading & { is: "refused" }) : Reading;
+export type Answer<J extends Job = Job> = J extends { op: "unzip" } ? Exclude<Unzipped, { is: "none" }> | (Reading & { is: "refused" })
+  : J extends { op: "pictures" } ? { is: "pictures"; found: { reading: Reading; scan: Scan }[] } | (Reading & { is: "refused" }) : Reading;
 
 /** What the worker answers a job with. A reader that throws (none should) is a damaged file, not a worker that stops answering. */
 export function answer(job: Job): Answer {
   try {
     if (job.op === "file") return readFile(job.bytes, job.hints);
-    if (job.op === "pages") return readPages(job.pages, job.hints);
+    if (job.op === "pages") return readPages(job.pages, job.hints, job.scan);
+    if (job.op === "pictures") return { is: "pictures", found: readPictured(job.shots, job.hints) };
     if (job.op === "again") return reread(job.text, job.layout, job.hints);
     if (job.op === "unzip") {
       const opened = unzip(job.bytes, job.password);

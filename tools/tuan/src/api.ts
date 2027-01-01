@@ -901,6 +901,8 @@ export interface PayOrder {
   createdAt: number;
   /** 我付好了 (T150): when its buyer said they've paid, while it isn't marked so */
   claimed?: number;
+  /** 称重后金额变了 (T204): cents they had paid before it was weighed again, so what's still to come is the rest */
+  had?: number;
 }
 
 /** 送货路线 (T115): a round of deliveries that's on, in a line: how many of its doors have been gone to; `mine`: this account drives it. */

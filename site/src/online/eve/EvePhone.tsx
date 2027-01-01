@@ -9,7 +9,7 @@ import { useRoom } from "../RoomContext";
 import { onTv } from "../onTv";
 import { Bye, Lamps, Lantern, Night, Words } from "./scenes";
 import { SONG } from "./sing";
-import { STEP_NAMES, useNext, useRuns, useSince, useZh } from "./useNye";
+import { STEP_NAMES, useNext, useRuns, useSince, useStep, useZh } from "./useNye";
 import "./eve-phone.css";
 
 /** A finger on this phone, up on the big screen: this often at most, ms. */
@@ -24,6 +24,7 @@ export default function EvePhone(): ReactNode {
   const { room, me } = useRoom();
   const zh = useZh();
   const show = room?.eve?.show;
+  const step = useStep(show);
   const runs = useRuns();
   const [shut, setShut] = useState(0);
   // (nobody touches a light that is held up: it stays on)
@@ -31,16 +32,16 @@ export default function EvePhone(): ReactNode {
   if (!room || !show) return null;
   const tv = onTv(room);
   const host = room.host === me;
-  const own = show.step !== "sky" && show.step !== "toast";
+  const own = step !== "sky" && step !== "toast";
   return (
     <>
       {/* (it covers the table between two of them as well: no lobby for a moment) */}
       {own && (shut !== show.n || !!runs) && (
-        <div className="eve-phone" data-step={show.step}>
+        <div className="eve-phone" data-step={step}>
           <Night />
           {show.step === "lamps" && <MyLamp key={show.n} show={show} tv={tv} />}
           {show.step === "words" && (tv ? <LookUp key={show.n} says={zh ? "看大屏" : "Eyes on the big screen"} /> : <Words key={show.n} show={show} />)}
-          {show.step === "film" && <LookUp key={show.n} hearts says={zh ? "看大屏，我们的 2026" : "Our 2026, on the big screen"} />}
+          {step === "film" && <FilmOn key={show.n} show={show} />}
           {show.step === "sing" && <Light key={show.n} />}
           {show.step === "bye" && <Bye key={show.n} show={show} small />}
           {!runs && !host && (
@@ -53,6 +54,14 @@ export default function EvePhone(): ReactNode {
       {host ? <Bar show={show} /> : show.test && <p className="eve-bar is-tag">{zh ? "彩排" : "Rehearsal"}</p>}
     </>
   );
+}
+
+/** The film is on the big screen, or about to be: everybody to where they can see it. */
+function FilmOn({ show }: { show: EveShow }) {
+  const zh = useZh();
+  const since = useSince(show.at, 200);
+  if (since >= 0) return <LookUp hearts says={zh ? "看大屏" : "Eyes on the big screen"} />;
+  return <LookUp says={zh ? `短片 ${Math.ceil(-since)} 秒后开始` : `The film starts in ${Math.ceil(-since)}`} more={zh ? "都到大屏前面来" : "Everyone to the big screen"} />;
 }
 
 /** The host's: what is on, what comes next, and no more of it (asked twice: a slip would end everybody's night). */
@@ -69,6 +78,15 @@ function Bar({ show }: { show: EveShow }) {
   }, [sure]);
   useEffect(() => setSure(false), [show.n]);
   const lang = zh ? "zh" : "en";
+  // the film on the night itself: it goes on to midnight by itself, and one slip doesn't take it away
+  if (show.step === "film" && !show.test)
+    return (
+      <div className="eve-bar" role="group" aria-label={zh ? "零点节目" : "The midnight program"}>
+        <button type="button" className={sure ? "is-sure" : ""} onClick={() => (sure ? act({ a: "show", go: "stop" }) : setSure(true))} aria-label={sure ? undefined : zh ? "不放短片了" : "Stop the film"}>
+          {sure ? (zh ? "真的不放了？" : "Stop the film?") : <X size={20} aria-hidden="true" />}
+        </button>
+      </div>
+    );
   return (
     <div className="eve-bar" role="group" aria-label={zh ? "零点节目" : "The midnight program"}>
       {(since > 0 || show.test) && (
@@ -158,7 +176,7 @@ function MyLamp({ show, tv }: { show: EveShow; tv: boolean }) {
 }
 
 /** What the big screen shows is for the big screen. `hearts`: every tap here is one there. */
-function LookUp({ says, hearts = false }: { says: string; hearts?: boolean }) {
+function LookUp({ says, more, hearts = false }: { says: string; more?: string; hearts?: boolean }) {
   const { room, me, act } = useRoom();
   const zh = useZh();
   const seat = room?.seats.find((s) => s.id === me);
@@ -181,7 +199,7 @@ function LookUp({ says, hearts = false }: { says: string; hearts?: boolean }) {
   return (
     <div className="eve-look" onPointerDown={tap}>
       <strong>{says}</strong>
-      {hearts && <p>{zh ? "点哪里都行，送一颗心上去" : "Tap anywhere to send a heart up"}</p>}
+      {(more || hearts) && <p>{more ?? (zh ? "点哪里都行，送一颗心上去" : "Tap anywhere to send a heart up")}</p>}
       {mine.map((h) => (
         <svg key={h.n} viewBox="0 0 24 24" style={{ left: h.x, top: h.y, color }} aria-hidden="true">
           <path fill="currentColor" d="M12 21s-7.6-4.7-9.7-9.3C.7 8 2.6 4 6.4 4c2.3 0 4 1.2 5.6 3.4C13.6 5.2 15.3 4 17.6 4c3.8 0 5.7 4 4.1 7.7C19.6 16.3 12 21 12 21z" />

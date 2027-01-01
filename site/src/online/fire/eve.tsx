@@ -6,7 +6,8 @@ import { PREVIEW_MS, useMidnight } from "../../party/dj/midnight/clock";
 import { leftText, midnightNear } from "../../shared/dj/midnight";
 import { useStore } from "../../store";
 import { Art } from "../../ui/Art";
-import { useNye, type Nye } from "../eve/useNye";
+import { filmFrom, useNye, type Nye } from "../eve/useNye";
+import { onTv } from "../onTv";
 import { useRoom } from "../RoomContext";
 import type { Fire } from "./Fireworks";
 import "./eve.css";
@@ -111,6 +112,8 @@ function NyeCard({ nye }: { nye: Nye }) {
   };
   const mine = room?.eve?.lamps.find((l) => l.id === me);
   const before = nye.left > 0;
+  // (the big screen has the film of the year ready: when to be in front of it)
+  const film = before && onTv(room) ? room?.eve?.has?.film : undefined;
   // (here well before it is needed: a new version of the site in between takes the old files away)
   useEffect(() => void import("../eve/EvePhone").catch(() => {}), []);
   return (
@@ -118,7 +121,7 @@ function NyeCard({ nye }: { nye: Nye }) {
       <Art name="nye" />
       <span>
         <strong>{before ? (zh ? "零点一起跨年" : "Midnight together") : zh ? "新年快乐" : "Happy New Year"}</strong>
-        <small>{before ? (zh ? "倒数、烟花、放天灯、干杯、大合唱" : "Countdown, fireworks, lanterns, a toast, a song") : zh ? "想再来一段，主人的手机上能放" : "The host's phone can play any part again"}</small>
+        <small>{film ? (zh ? `${filmFrom(film)} 放短片，零点倒数、干杯、大合唱` : `Film at ${filmFrom(film)}, then the countdown, a toast and a song`) : before ? (zh ? "倒数、烟花、干杯、大合唱、放天灯" : "Countdown, fireworks, a toast, a song, lanterns") : zh ? "想再来一段，主人的手机上能放" : "The host's phone can play any part again"}</small>
       </span>
       {before && <b className="tabular" role="timer">{leftText(nye.left)}</b>}
       <div className="eve-acts">

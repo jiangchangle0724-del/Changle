@@ -34,6 +34,10 @@ export type Fire = { say: FireSay; at: number; by: string; pid?: string; eve?: s
 export const CITY = `${ART}/tv/city.webp`;
 /** a phone that only has the show by now has missed it */
 const MISSED_MS = 9000;
+/** With 零点节目's film on, everybody watches that: the phones have only the ten seconds, and a moment to look up. */
+const FILM_LEAVES_MS = 11_400;
+/** what the table says of a midnight this near, a screen that never heard of it (opened again just now) goes by */
+const HEARD_MS = 14_000;
 
 let last = 0;
 /** When the last ones at this phone's table went up (server time), for whoever wants the next. */
@@ -78,19 +82,43 @@ export function Fireworks({ screen = false }: { screen?: boolean }) {
     if (playing) setFire((f) => (f?.eve || f?.over ? f : null));
   }, [playing]);
   // 零点节目 (../eve): this is one part of it. Over when the table has gone on to the next; and when it is over here, on the
-  // screen that runs it, the table hears so
+  // screen that runs it, the table hears so. (While the film counts down to it, it is on already.)
   const show = room?.eve?.show;
+  const zero = show?.step === "sky" ? show.at : show?.step === "film" ? show.zero : undefined;
   const part = fire?.over ? "toast" : fire?.eve && isNye(fire.eve) ? "sky" : null;
+  const on = !!part && !!show && (part === "sky" ? zero !== undefined && Math.abs(zero - fire!.at) < 3000 : show.step === part);
   const runs = useRuns();
   const seen = useRef(0);
   if (!part) seen.current = 0;
-  else if (show?.step === part) seen.current = show.n;
-  const past = !!part && seen.current > 0 && (show?.step !== part || show.n !== seen.current);
+  else if (on) seen.current = show!.n;
+  const past = !!part && seen.current > 0 && !on;
+  // (a page opened again in the last seconds hasn't heard of it, but the table knows)
+  useEffect(() => {
+    if (!show || zero === undefined || now() > zero + MISSED_MS) return;
+    const id = window.setTimeout(() => {
+      warmFire("nye");
+      void load().then(
+        () => setFire((was) => was ?? { say: "newyear", at: zero, by: "", eve: show.key, ...(show.test ? { test: true as const } : {}) }),
+        () => {},
+      );
+    }, Math.max(0, zero - now() - HEARD_MS));
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [show?.n, zero]);
+  // the big screen's film is what there is to look at, till its last ten seconds
+  const filmOn = !screen && !!fire && show?.step === "film" && show.zero !== undefined && now() < fire.at - FILM_LEAVES_MS;
+  const [, again] = useState(0);
+  useEffect(() => {
+    if (!filmOn || !fire) return;
+    const id = window.setTimeout(() => again((n) => n + 1), Math.max(0, fire.at - FILM_LEAVES_MS - now()) + 5);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filmOn, fire]);
   const done = () => {
     setFire(null);
     if (part && show?.step === part && show.n === seen.current) runs?.done(show);
   };
-  if (!fire) return null;
+  if (!fire || filmOn) return null;
   return (
     <Suspense fallback={null}>
       <FireShow key={fire.at} fire={fire} screen={screen} past={past} onDone={done} />

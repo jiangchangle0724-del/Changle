@@ -16,7 +16,7 @@ import { came } from "../came";
 import { clockText, getLang, type Key, said, t } from "../i18n";
 import { lookHref } from "../look";
 import { spanText, useClock } from "./clock";
-import { Ghosts, IconBell, IconCheck, IconClock, IconDown, IconPlus, money, Stepper, svg, Toast, TopBar, Translated, useLang, useTitle } from "./common";
+import { Ghosts, IconBell, IconCheck, IconClock, IconDown, IconPlus, lost, money, Nothing, Stepper, svg, Toast, TopBar, Translated, useLang, useTitle } from "./common";
 import { confetti } from "./confetti";
 import { tick as felt } from "./haptic";
 import { ReviewForm } from "./ReviewForm";
@@ -119,12 +119,11 @@ export function TableView({ slug, spot }: { slug: string; spot: string }) {
       <div class="page page-grouped page-room page-mid" data-waiting={trouble ? undefined : ""}>
         <TopBar />
         {trouble ? (
-          <div class="empty">
-            <p>{t(trouble)}</p>
+          <Nothing say={t(trouble)} onAgain={lost(trouble) && load}>
             <a class="btn btn-quiet" href={`${BASE}/s/${slug}`}>
               {t("tbShop")}
             </a>
-          </div>
+          </Nothing>
         ) : (
           <Ghosts kind="list" />
         )}

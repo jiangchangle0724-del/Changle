@@ -24,7 +24,7 @@ import { SHOP_KINDS, type ShopKind } from "../../engine/types";
 import { ApiFail, applyForShop, applyKey, clearApplyDrafts, dropApply, getMy, saveApply, savedApply } from "../api";
 import { useMerchant } from "./My";
 import { t, type Key } from "../i18n";
-import { IconBack, IconCheck, IconNext, KindIcon, kindWord, LangSwitch, Lines, Mark, Skeleton, Toast, useLang, useTitle } from "./common";
+import { IconBack, IconCheck, IconNext, KindIcon, kindWord, LangSwitch, Lines, Mark, Nothing, Skeleton, Toast, useLang, useTitle, useUnsaid } from "./common";
 import { confetti } from "./confetti";
 import { IconLink } from "./icons-my";
 import { SignInForm } from "./SignIn";
@@ -238,12 +238,7 @@ export function ApplyPage() {
   if (who.state === "trouble")
     return (
       <Frame>
-        <div class="empty">
-          <p>{t("failed")}</p>
-          <button type="button" class="btn btn-quiet" onClick={() => void load()}>
-            {t("retry")}
-          </button>
-        </div>
+        <Nothing say={t(trouble === "network" ? "netDown" : "failed")} onAgain={load} />
       </Frame>
     );
   if (who.state === "in") {
@@ -369,6 +364,7 @@ export function Flow({ start, draftKey = "", again = false, email, resume, onIn,
   const [declared, setDeclared] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
+  useUnsaid(() => setProblem(null));
   useEffect(() => {
     if (problem?.field !== "send") return;
     const timer = setTimeout(() => setProblem(null), 3500);

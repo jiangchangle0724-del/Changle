@@ -60,6 +60,25 @@
   }
 }
 
+/* the night the year turns: it is dry, and what comes down is gold, slowly, from a party on every roof (eve.ts) */
+.psp-night[data-eve] .psp-rain {
+  background:
+    radial-gradient(circle at 18% 12%, var(--gel-honey) 1.4px, transparent 2.2px),
+    radial-gradient(circle at 71% 31%, var(--gel-pink) 1.3px, transparent 2.1px),
+    radial-gradient(circle at 42% 55%, var(--gel-amber) 1.6px, transparent 2.4px),
+    radial-gradient(circle at 88% 74%, var(--gel-aqua) 1.2px, transparent 2px),
+    radial-gradient(circle at 27% 88%, var(--gel-lemon) 1.4px, transparent 2.2px);
+  background-size: 256px 384px;
+  opacity: 0.7;
+  rotate: 3deg;
+  animation-duration: 11s;
+}
+.psp-night[data-eve] .psp-rain.is-near {
+  background-size: 384px 576px;
+  opacity: 0.55;
+  animation-duration: 9s;
+}
+
 /* (while a game goes on nothing scrolls under the reactions: they stand in the same night, not in a box of their own) */
 .net-screen:has(.psp-foot) > .react-dock {
   background: none;
@@ -168,6 +187,126 @@
   height: 86%;
   opacity: 0.2;
   animation: psp-walks 1.5s linear calc(var(--col) * 0.62s) both;
+}
+/* somebody lifts a blind a little and looks out: left, right, and a blink */
+.psp-card[data-peek] .psp-blind {
+  animation: psp-lifts 2.8s var(--ease-out) both;
+}
+@keyframes psp-lifts {
+  0%,
+  100% {
+    transform: none;
+  }
+  14%,
+  84% {
+    transform: translate3d(0, -22%, 0);
+  }
+}
+.psp-eyes {
+  position: absolute;
+  bottom: 1%;
+  left: 50%;
+  display: flex;
+  gap: calc(var(--row) * 0.05);
+  translate: -50% 0;
+  animation: psp-looks 2.8s linear both;
+}
+.psp-eyes::before,
+.psp-eyes::after {
+  content: "";
+  width: calc(var(--row) * 0.19);
+  height: calc(var(--row) * 0.19);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 58%, var(--color-bg) 34%, var(--color-text) 38%);
+}
+@keyframes psp-looks {
+  0%,
+  10% {
+    transform: translate3d(0, 110%, 0);
+  }
+  20%,
+  34% {
+    transform: translate3d(-46%, 0, 0);
+  }
+  42%,
+  58% {
+    transform: translate3d(46%, 0, 0);
+  }
+  61% {
+    transform: translate3d(46%, 0, 0) scaleY(0.1);
+  }
+  64%,
+  78% {
+    transform: none;
+  }
+  90%,
+  100% {
+    transform: translate3d(0, 110%, 0);
+  }
+}
+/* two of them dance, and the lamp goes round (the night the year turns) */
+.psp-card[data-party] .psp-blind::before {
+  content: "";
+  position: absolute;
+  right: 6%;
+  bottom: 0;
+  left: 6%;
+  height: 78%;
+  background: var(--color-bg);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 16c13 0 22 9 22 22 0 9-4 16-10 20 17 4 28 15 30 42H8c2-27 13-38 30-42-6-4-10-11-10-20 0-13 9-22 22-22z'/%3E%3C/svg%3E") 0 100% / 50% 100% repeat-x;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M50 16c13 0 22 9 22 22 0 9-4 16-10 20 17 4 28 15 30 42H8c2-27 13-38 30-42-6-4-10-11-10-20 0-13 9-22 22-22z'/%3E%3C/svg%3E") 0 100% / 50% 100% repeat-x;
+  opacity: 0;
+  animation: psp-dances 3.8s linear both;
+}
+.psp-card[data-party] .psp-blind::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, var(--gel-pink), var(--gel-honey) 34%, var(--gel-aqua) 67%, var(--gel-violet));
+  opacity: 0;
+  animation: psp-disco 3.8s linear both;
+}
+@keyframes psp-dances {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 20%, 0);
+  }
+  10%,
+  30%,
+  50%,
+  70%,
+  90% {
+    opacity: 0.26;
+    transform: translate3d(-3%, 0, 0) rotate(-3deg);
+  }
+  20%,
+  40%,
+  60%,
+  80% {
+    opacity: 0.26;
+    transform: translate3d(3%, -9%, 0) rotate(3deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 20%, 0);
+  }
+}
+@keyframes psp-disco {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  10%,
+  34%,
+  58%,
+  82% {
+    opacity: 0.5;
+  }
+  22%,
+  46%,
+  70% {
+    opacity: 0.16;
+  }
 }
 .psp-blind > * {
   z-index: 1;
@@ -517,6 +656,87 @@
   }
 }
 
+/* ------------------------------------------------------------------ two, three, four of them in one go */
+.psp-streak {
+  position: absolute;
+  top: 3%;
+  left: 50%;
+  z-index: 8;
+  margin: 0;
+  white-space: nowrap;
+  pointer-events: none;
+  translate: -50% 0;
+  animation: psp-shouted 2s both;
+}
+.psp-streak[data-low] {
+  top: auto;
+  bottom: 4%;
+}
+.psp-streak strong {
+  display: block;
+  padding: 0.16em 0.5em 0.2em;
+  border-radius: 0.18em;
+  background: var(--psp);
+  box-shadow: 0 0 0 0.09em var(--color-bg), 0 0 1.4em color-mix(in oklab, var(--psp) 80%, transparent);
+  color: var(--color-bg);
+  /* (all of it inside the building, whatever it says) */
+  font: 900 min(var(--most, var(--text-2xl)), calc(76cqi / var(--w))) / 1.15 var(--font-display);
+}
+.psp-streak:is([data-n="4"], [data-n="5"]) {
+  --most: var(--text-3xl);
+}
+@keyframes psp-shouted {
+  0% {
+    opacity: 0;
+    transform: scale(2.1) rotate(5deg);
+    animation-timing-function: cubic-bezier(0.5, 0, 1, 0.6);
+  }
+  9% {
+    opacity: 1;
+    transform: scale(0.94) rotate(-6deg);
+  }
+  14% {
+    transform: scale(1.05) rotate(-3deg);
+  }
+  20%,
+  82% {
+    opacity: 1;
+    transform: rotate(-4deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -40%, 0) rotate(-4deg);
+  }
+}
+/* one more, and they have won: the number beats, and the van has its engine on */
+.psp-side[data-last] > b {
+  animation: psp-beats 1s ease-in-out infinite;
+}
+.psp-side[data-last] > .psp-van {
+  animation: psp-idles 240ms linear infinite;
+}
+@keyframes psp-beats {
+  0%,
+  40%,
+  100% {
+    transform: none;
+  }
+  12% {
+    transform: scale(1.22);
+  }
+  24% {
+    transform: scale(1.04);
+  }
+  30% {
+    transform: scale(1.16);
+  }
+}
+@keyframes psp-idles {
+  50% {
+    transform: translate3d(0, -1.2%, 0) rotate(0.5deg);
+  }
+}
+
 /* ------------------------------------------------------------------ the operation has a name */
 .psp-title {
   position: absolute;
@@ -737,6 +957,87 @@
 .psp-tv .psp-rains {
   z-index: 2;
 }
+/* the night the year turns: fireworks over the city and in its water (Fireworks.tsx), and the year on the roof */
+.psp-fireworks {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 180px;
+  left: 1060px;
+  /* (half of it, twice as large: Fireworks.tsx) */
+  width: calc((100% - 1060px) / 2);
+  height: calc((100% - 180px) / 2);
+  transform: scale(2);
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.psp-tv[data-phase="setup"] .psp-fireworks {
+  left: 0;
+  width: 50%;
+}
+/* (what there is to read beside the building stands out from them) */
+.psp-fireworks ~ .psp-tv-table > .psp-talk > :is(h2, p:not(.psp-clue)),
+.psp-fireworks ~ .psp-tv-lobby > :is(h2, p) {
+  text-shadow: 0 0 5px var(--color-bg), 0 0 14px var(--color-bg), 0 0 26px var(--color-bg);
+}
+.psp-year {
+  position: absolute;
+  bottom: 797px;
+  left: 456px;
+  color: color-mix(in oklab, var(--gel-honey) 30%, var(--color-paper));
+  font: 800 62px / 1 var(--font-display);
+  text-shadow: 0 0 6px var(--gel-honey), 0 0 22px var(--gel-tangerine), 0 0 54px var(--gel-vermilion);
+  animation: psp-tube 7s linear infinite;
+}
+.psp-year::before,
+.psp-year::after {
+  content: "";
+  position: absolute;
+  top: 88%;
+  width: 6px;
+  height: 18px;
+  background: var(--color-raised);
+}
+.psp-year::before {
+  left: 22%;
+}
+.psp-year::after {
+  right: 22%;
+}
+@keyframes psp-tube {
+  0%,
+  61%,
+  63.5%,
+  66%,
+  100% {
+    opacity: 1;
+  }
+  62%,
+  65% {
+    opacity: 0.45;
+  }
+}
+/* headquarters, on the radio */
+.psp-tv h2 + .psp-hq {
+  align-self: flex-start;
+  text-align: start;
+}
+.psp-tv .psp-hq {
+  color: var(--gel-honey);
+  animation: psp-radio 500ms var(--ease-out) both;
+}
+@keyframes psp-radio {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+}
+.psp-tv .psp-streak {
+  --most: 92px;
+}
+.psp-tv .psp-streak:is([data-n="4"], [data-n="5"]) {
+  --most: 116px;
+}
 .psp-tv .psp-rain {
   inset: -720px -200px -130px;
   opacity: 0.5;
@@ -813,6 +1114,10 @@
   .psp-bubble,
   .psp-title,
   .psp-title *,
+  .psp-streak,
+  .psp-eyes,
+  .psp-year,
+  .psp-tv .psp-hq,
   .psp-side *,
   .psp-killer,
   .psp-killer *,

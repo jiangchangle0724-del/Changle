@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { reduced } from "../../lib/motion";
 import { isZh, type Owner, type Team, type Turn } from "../../shared/passphrase/rules";
-import { Beam, Bubble, Flight, Title } from "./Scene";
+import { isEve } from "./eve";
+import { Beam, Bubble, Flight, Streak, Title } from "./Scene";
 import { mark, ownerName, wide } from "./say";
 import type { Show } from "./useShow";
 import { art, neighbours, roomOf, whoIs } from "./who";
@@ -63,7 +64,7 @@ export function Board({
   show?: Show;
 }) {
   const home = useMemo(() => neighbours({ words, shown, turns, night }), [words, shown, turns, night]);
-  const passing = useWalk(!keyed && !over && !every);
+  const life = useLife(!keyed && !over && !every, words.flatMap((w, i) => (shown[i] || flipping === i ? [] : [{ i, one: !!own && !w.includes(" ") }])));
   const fresh = show?.fresh ?? null;
   return (
     <div
@@ -108,6 +109,7 @@ export function Board({
                     </span>
                   )}
                 </span>
+                {life?.what === "peek" && life.at === i && !what && <i className="psp-eyes" aria-hidden="true" />}
                 {flipping === i && <i className="psp-shadow" aria-hidden="true" />}
                 {word && what && (
                   <span className="psp-word is-plate" {...fit}>
@@ -134,7 +136,9 @@ export function Board({
             "data-jumped": jumped ? "" : undefined,
             "data-picked": picked === i || meant ? "" : undefined,
             "data-flipping": flipping === i ? "" : undefined,
-            "data-walk": passing === row && !what ? "" : undefined,
+            "data-walk": life?.what === "walk" && life.at === row && !what ? "" : undefined,
+            "data-peek": life?.what === "peek" && life.at === i && !what ? "" : undefined,
+            "data-party": life?.what === "party" && life.at === i && !what ? "" : undefined,
             // (no two lamps are the same yellow)
             "data-lamp": (i * 7 + row) % 4,
           };
@@ -154,36 +158,48 @@ export function Board({
       {show?.beam && <Beam key={show.beam.key} team={show.beam.team} />}
       {show?.flights.map((f) => <Flight key={f.key} i={f.i} team={f.team} />)}
       {show?.bubble && <Bubble key={show.bubble.i} i={show.bubble.i} line={show.bubble.line} zh={zh} />}
+      {show?.streak && <Streak key={show.streak.key} n={show.streak.n} i={show.streak.i} team={show.streak.team} zh={zh} />}
       {show?.title && <Title words={words} first={first} night={night} coop={show.title.coop} zh={zh} />}
     </div>
   );
 }
 
+type Life = { what: "walk" | "peek" | "party"; at: number } | null;
+const LASTS = { walk: 4600, peek: 2800, party: 3800 } as const;
 /**
- * Now and then somebody walks down a corridor, past all five windows of a floor: behind every blind that is shut, so it
- * says nothing about any of them.
+ * A building is never quite still. Now and then somebody walks down a corridor, past all five windows of a floor; or lifts a
+ * blind a little and looks out; and the night the year turns two of them dance. Anybody, behind any blind that is shut, and on
+ * each screen somebody else: it says nothing about any of them. `shut`: those (`one`: its word is on one line, and stays whole
+ * when the blind goes up a little).
  */
-function useWalk(on: boolean): number | null {
-  const [floor, setFloor] = useState<number | null>(null);
+function useLife(on: boolean, shut: { i: number; one: boolean }[]): Life {
+  const [life, setLife] = useState<Life>(null);
+  const now = useRef(shut);
+  now.current = shut;
   useEffect(() => {
-    if (!on || reduced()) return setFloor(null);
+    if (!on || reduced()) return setLife(null);
     let t = 0;
     const next = () => {
       t = window.setTimeout(
         () => {
-          setFloor(Math.floor(Math.random() * 5));
+          const u = Math.random();
+          const what = isEve() && u < 0.34 ? "party" : u < 0.7 ? "peek" : "walk";
+          const there = what === "peek" ? now.current.filter((w) => w.one) : now.current;
+          const at = what === "walk" ? Math.floor(Math.random() * 5) : there[Math.floor(Math.random() * there.length)]?.i;
+          if (at === undefined) return next();
+          setLife({ what, at });
           t = window.setTimeout(() => {
-            setFloor(null);
+            setLife(null);
             next();
-          }, 4600);
+          }, LASTS[what]);
         },
-        9000 + Math.random() * 9000,
+        4000 + Math.random() * 6000,
       );
     };
     next();
     return () => window.clearTimeout(t);
   }, [on]);
-  return floor;
+  return life;
 }
 
 /** The assassin: the power is out, and somebody with a lamp. It leaves by itself. */

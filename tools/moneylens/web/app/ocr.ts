@@ -53,7 +53,9 @@ scope.onmessage = async (event: MessageEvent) => {
       await (ready ??= start(job));
       return scope.postMessage({ is: "up" });
     }
-    const pieces = await readPicture(job.picture, await ready!, known, { keep: job.keep, went: (part, piece) => scope.postMessage({ is: "reading", id: job.id, part, ...(piece ? { piece } : {}) }) });
+    const pieces = await readPicture(job.picture, await ready!, known, {
+      keep: job.keep, leans: (fall) => scope.postMessage({ is: "leans", id: job.id, fall }), went: (part, piece) => scope.postMessage({ is: "reading", id: job.id, part, ...(piece ? { piece } : {}) }),
+    });
     scope.postMessage({ is: "read", id: job.id, pieces });
   } catch {
     // (no such runtime on this device, a file that did not come, no room: said, never what of the picture was in hand)

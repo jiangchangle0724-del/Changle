@@ -30,7 +30,7 @@ export function MyGoods() {
     replaceAddress(url.pathname + url.search);
   }, []);
   return (
-    <Desk at="goods" title={t("wbGoods")}>
+    <Desk at="goods" title="wbGoods">
       {(desk) => <GoodsAt key={desk.shop.slug} desk={desk} asked={asked === "pictures"} />}
     </Desk>
   );

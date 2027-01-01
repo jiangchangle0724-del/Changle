@@ -85,7 +85,7 @@ test("next week's group buy has last week's, and the very one it was in doesn't;
   await fits(page, "last week's, in this week's group buy");
   await strip(page).click();
   await expect(page.locator(".dock-total")).toHaveText("about $63.49");
-  await expect(page.getByRole("button", { name: /^Choose a weight: / })).toHaveText("1.5 lb");
+  await expect(page.getByRole("button", { name: "1.5 lb · Choose a weight: " })).toHaveText("1.5 lb");
 });
 
 test("a shop with more goods than its page has at first: what isn't on it yet isn't said to be gone, and the tap brings all of it", async ({ browser, request }) => {

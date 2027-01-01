@@ -30,7 +30,7 @@ import { SlotPicker, StepTitle, timeToPick } from "./SlotPicker";
 import { IconPresent } from "./Stamps";
 import { TicketHead } from "./Ticket";
 import { ruleText } from "./Ways";
-import { brandStyle, Ghosts, IconCheck, IconPlus, initial, MealNote, money, PayHow, priceText, qtyText, TaxLines, useWide } from "./common";
+import { brandStyle, Ghosts, IconCheck, IconPlus, initial, MealNote, money, PayHow, priceText, qtyText, TaxLines, useUnsaid, useWide } from "./common";
 import { tick as felt } from "./haptic";
 import { paceText } from "./pace";
 
@@ -320,6 +320,7 @@ export function Checkout({
   const auto = was || form.codeSet ? null : better(better(couponCheck(bestCoupon(page.coupons, claimedCoupons(page.offer.id), left)), stamp, left), gift, left);
   const code = was || form.codeSet ? form.code : auto;
   const [problems, setProblems] = useState<Problems>({});
+  useUnsaid(() => setProblems({}));
   /** how many times sending it has been turned back */
   const [tries, setTries] = useState(0);
   const [busy, setBusy] = useState(false);

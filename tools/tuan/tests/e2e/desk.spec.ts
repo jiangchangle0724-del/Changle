@@ -109,6 +109,64 @@ async function example(request: APIRequestContext): Promise<{ slug: string; id: 
   return { slug, id };
 }
 
+test("a move still on its way as the page is left, on a slow line: come back to, the list has it once it has arrived", async ({ browser, request }) => {
+  const { id, slug } = await start(request);
+  await order(request, id, who("小枫", "0131"), [["黄小米", 1000]]);
+  const page = await phone(browser, { session: SESSION.leader });
+  await at(page, slug);
+  // (the answer to it comes once the test says so)
+  let arrive = () => {};
+  const wait = new Promise<void>((done) => (arrive = done));
+  await page.route(/\/tuan\/api\/my\/orders\/[A-Z0-9]+$/, async (route) => (await wait, route.continue()));
+  await card(page, "小枫").getByRole("button", { name: "确认：小枫" }).click();
+  const place = (where: string) => page.locator(`.tabbar a[href^="/tuan/my/${where}"]`);
+  await place("goods").click();
+  await expect(page.locator(".wb-title h1")).toHaveText("商品");
+  // (read again meanwhile: it isn't confirmed yet)
+  await Promise.all([page.waitForResponse((res) => new URL(res.url()).pathname === `/tuan/api/my/shops/${slug}/orders`), place("orders").click()]);
+  await expect(toConfirm(page).locator(".wb-order")).toHaveCount(1);
+  arrive();
+  // (long before the minute after which the page would look by itself)
+  await expect(group(page, "待收款").locator(".wb-order")).toHaveCount(1, { timeout: 10_000 });
+  await expect(toConfirm(page)).toHaveCount(0);
+});
+
+test("a long list is drawn a part at a time: all of it counted, more as its end comes near, as long as it was when gone back to; and the customers", async ({ browser, request }) => {
+  test.slow();
+  const { id, slug } = await start(request);
+  const names = Array.from({ length: 46 }, (_, n) => `客人${String(n + 1).padStart(2, "0")}`);
+  for (const [n, name] of names.entries()) await order(request, id, who(name, String(3000 + n)), [["黄小米", 1000]]);
+  const page = await phone(browser, { session: SESSION.leader });
+  await at(page, slug, "all");
+  const cards = page.locator(".wb-order");
+  await expect(cards).toHaveCount(40);
+  await expect(page.locator(".wb-part-n")).toHaveText("46");
+  // (the newest are at the top: the first who ordered is past what's drawn, and found all the same)
+  await page.getByRole("searchbox").fill("客人01");
+  await expect(cards).toHaveCount(1);
+  await page.getByRole("searchbox").fill("");
+  await expect(cards).toHaveCount(40);
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await expect(cards).toHaveCount(46);
+  await card(page, "客人01").scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  const top = async () => Math.round((await card(page, "客人01").boundingBox())!.y);
+  const was = await top();
+  await card(page, "客人01").locator(".wb-order-main").click();
+  await expect(page).toHaveURL(/\/tuan\/my\/t\//);
+  await page.goBack();
+  await expect(cards).toHaveCount(46);
+  await expect.poll(async () => Math.abs((await top()) - was)).toBeLessThan(3);
+
+  await page.goto(`/tuan/my/s/${slug}/customers`);
+  await expect(page.locator(".customer")).toHaveCount(40);
+  // (all of them, not only the ones drawn)
+  await page.getByRole("button", { name: "全选" }).click();
+  await expect(page.locator(".cust-picked")).toContainText("46");
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await expect(page.locator(".customer")).toHaveCount(46);
+});
+
 test("an example shop's orders can be tried by anyone: nothing of it is sent", async ({ browser, request }) => {
   const { slug: rice } = await start(request);
   const { slug, id } = await example(request);

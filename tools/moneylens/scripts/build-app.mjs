@@ -9,6 +9,7 @@
 //   assets/app-<hash>.js|css    the script and the styles (the fonts, changle.ca's tokens, the app's own)
 //   assets/pdf-<hash>.js        PDF.js, loaded only when a PDF is chosen (src/web/pdfload.ts)
 //   assets/pdf-worker-<hash>.js PDF.js's worker, where a PDF's text is taken out (IMP-4)
+//   assets/pdf-scans-<hash>.js  the same with what opens scanners' pictures, loaded only when a PDF turns out to be a scan
 //   assets/reader-<hash>.js     the readers' worker, where a file is read, with a clock (IMP-4, UX-7: the readers'
 //                               code is in it alone, loaded when a file is first read; src/web/readerload.ts)
 //   assets/shops-<hash>.txt     the merchants the app knows, fetched beside the opening of a vault (pack.mjs)
@@ -25,7 +26,7 @@
 //   node scripts/build-app.mjs           build once
 //   node scripts/build-app.mjs --watch   rebuild on change (plain names, nothing minified)
 import { checkBudget, firstScripts } from "./budget.mjs";
-import { spelling } from "./spelled.mjs";
+import { spelling, unpacking } from "./spelled.mjs";
 import { mixer } from "./mix.mjs";
 import { later, shops } from "./pack.mjs";
 import * as esbuild from "esbuild";
@@ -58,6 +59,9 @@ await icon(512 - 2 * pad).flatten({ background })
 const licences = ["Unbounded", "Figtree"].map(async (name) => `${name} (font), SIL Open Font License 1.1\n\n${await readFile(`web/app/fonts/licences/${name}-OFL.txt`, "utf8")}`);
 licences.push(readFile("node_modules/preact/LICENSE", "utf8").then((text) => `Preact, MIT License\n\n${text}`));
 licences.push(readFile("node_modules/pdfjs-dist/LICENSE", "utf8").then((text) => `PDF.js (pdfjs-dist), Apache License 2.0. Changed: its worker also passes on what a PDF spells out for a glyph.\n\n${text}`));
+for (const [name, file] of [["PDFium's JBIG2 and fax decoder, as PDF.js carries it", "JBIG2"], ["OpenJPEG, as PDF.js carries it", "OPENJPEG"]]) {
+  licences.push(Promise.all([`LICENSE_${file}`, `LICENSE_PDFJS_${file}`].map((part) => readFile(`node_modules/pdfjs-dist/wasm/${part}`, "utf8"))).then((texts) => `${name}\n\n${texts.join("\n\n")}`));
+}
 licences.push(readFile("web/app/licences/onnxruntime.txt", "utf8").then((text) => `ONNX Runtime Web (onnxruntime-web), MIT License\n\n${text}`));
 licences.push(readFile("node_modules/pdfjs-dist/LICENSE", "utf8").then((text) => `PP-OCRv4 mobile (PaddleOCR), Copyright (c) 2016 PaddlePaddle Authors, Apache License 2.0. Changed: put in ONNX's form, made simpler, their weights kept in 16 bits.\n\n${text}`));
 await writeFile(`${out}/licences.txt`, `心里有数 · MoneyLens: third-party fonts and code, and their licences.\n\n${(await Promise.all(licences)).join("\n\n")}`);
@@ -108,13 +112,16 @@ async function page(metafile, cssName, styles, demo = false) {
 // the newest, as on the statement check (scripts/build-check.mjs), with what it leaves to a phone some years old
 // (web/app/older.ts) and none of the newer grammar such a phone cannot read (a static block, before iOS 16.4).
 const hashed = (name, code, kind = "js") => `${name}-${createHash("sha256").update(code).digest("hex").slice(0, 8).toUpperCase()}.${kind}`;
-const plain = (entry) => esbuild.build({ entryPoints: [entry], loader: { ".txt": "text" }, plugins: [spelling], bundle: true, format: "iife", target: ["es2022", "ios15"], minify: true, write: false, legalComments: "none", logLevel: "warning" });
+const plain = (entry, taking = spelling) => esbuild.build({ entryPoints: [entry], loader: { ".txt": "text" }, plugins: [taking], bundle: true, format: "iife", target: ["es2022", "ios15"], minify: true, write: false, legalComments: "none", logLevel: "warning" });
 const pdfCode = (await plain("web/app/pdfjs.ts")).outputFiles[0].text;
 const workerCode = `${(await plain("web/app/pdfworker.ts")).outputFiles[0].text}\n;postMessage("moneylens-reader-up");\n`;
+const scansCode = `${(await plain("web/app/pdfscans.ts", unpacking)).outputFiles[0].text}\n;postMessage("moneylens-reader-up");\n`;
 const pdfName = watch ? "pdf.js" : hashed("pdf", pdfCode);
 const workerName = watch ? "pdf-worker.js" : hashed("pdf-worker", workerCode);
 await writeFile(`${out}/assets/${pdfName}`, pdfCode);
 await writeFile(`${out}/assets/${workerName}`, workerCode);
+const scansName = watch ? "pdf-scans.js" : hashed("pdf-scans", scansCode);
+await writeFile(`${out}/assets/${scansName}`, scansCode);
 // the readers, in a worker of their own (src/web/readerload.ts): not in the app's script
 const readerCode = (await plain("web/app/reader.ts")).outputFiles[0].text;
 const readerName = watch ? "reader.js" : hashed("reader", readerCode);
@@ -151,7 +158,7 @@ await writeFile(`${out}/version.txt`, appVersion);
 
 const options = {
   entryPoints: { app: "web/app/main.tsx", ...sheets },
-  define: { PDF_SCRIPT: JSON.stringify(`/assets/${pdfName}`), PDF_WORKER: JSON.stringify(`/assets/${workerName}`), READER_WORKER: JSON.stringify(`/assets/${readerName}`), SHOPS: JSON.stringify(`/assets/${shopsName}`), OCR: JSON.stringify(ocr), APP_VERSION: JSON.stringify(appVersion) },
+  define: { PDF_SCRIPT: JSON.stringify(`/assets/${pdfName}`), PDF_WORKER: JSON.stringify(`/assets/${workerName}`), PDF_SCANS: JSON.stringify(`/assets/${scansName}`), READER_WORKER: JSON.stringify(`/assets/${readerName}`), SHOPS: JSON.stringify(`/assets/${shopsName}`), OCR: JSON.stringify(ocr), APP_VERSION: JSON.stringify(appVersion) },
   // (the documents a person agrees to, legal/*.md, taken in as their text: web/app/legal.ts)
   loader: { ".md": "text" },
   outdir: `${out}/assets`,

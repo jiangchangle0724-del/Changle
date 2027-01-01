@@ -38,7 +38,7 @@ export function MyShopTab() {
     replaceAddress(url.pathname + url.search);
   }, []);
   return (
-    <Desk at="shop" title={t("wbShop")}>
+    <Desk at="shop" title="wbShop">
       {(desk) => <ShopAt key={desk.shop.slug} desk={desk} asked={SHEETS.find((name) => name === asked) ?? null} />}
     </Desk>
   );

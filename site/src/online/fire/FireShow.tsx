@@ -30,9 +30,13 @@ const LEAST = 16_000;
 const EVE_LEAST = 24_000;
 const QUIET = 7_000;
 const MOST = 180_000;
-/** as one part of 零点节目 (../eve), with more to come after it: the new year's sky, and the toast (which is over once the screen is full of beer) */
-const BIG_LEAST = 30_000;
-const BIG_MOST = 95_000;
+/** as one part of 零点节目 (../eve), with more to come after it: the new year's sky, short, because glasses are waiting (Steve, 2026-12-31: 「倒数完之后呢，就开始大家干杯」), and the toast (which is over once the screen is full of beer) */
+const BIG_LEAST = 20_000;
+const BIG_MOST = 27_000;
+/** everybody's name in it: from when, and for how long all of them, s; one of a few at most this long */
+const NAMES_FROM_S = 4.2;
+const NAMES_S = 14.5;
+const NAME_S = 1.7;
 const OVER_MOST = 70_000;
 const BRIM_MS = 6000;
 /** a rocket is this long on its way: the year's own leaves before the year does, and opens with it */
@@ -94,6 +98,8 @@ export default function FireShow({ fire, screen, past = false, onDone }: { fire:
   const runs = !screen && room?.host === me && !!room.eve?.show;
   /** the TV has it: this phone only throws */
   const [far] = useState(() => !screen && onTv(room));
+  /** the big screen's own film counts down over this, with its own sound (../eve/EveTv.tsx) */
+  const under = screen && room?.eve?.show?.step === "film";
   /** what the next tap throws */
   const [what, setWhat] = useState<Throw>(place.first[0]);
   /** 干杯: how full of beer the screen is, 0 to 1; over the top it goes and drains */
@@ -189,7 +195,7 @@ export default function FireShow({ fire, screen, past = false, onDone }: { fire:
   useEffect(() => {
     if (step !== "count" || left > (big ? 60 : from) || left < 1) return;
     if (left <= from) haptic(left === 1 ? 24 : 14);
-    if (!heard.current || !audioRunning()) return;
+    if (under || !heard.current || !audioRunning()) return;
     if (big) lastTick(left);
     else beat(Math.min(left, 3));
   }, [left, step]);
@@ -290,17 +296,17 @@ export default function FireShow({ fire, screen, past = false, onDone }: { fire:
     });
     if (place.drawn && order[0]) ids.push(window.setTimeout(() => send(order[0].s.id, 0.5, 0.3, { w: place.first[0] }), Math.max(0, 700 - late)));
     // and again, until the sky is full: a table of two has a birthday too, and a year begins once (the same ones on every screen)
-    for (let n = order.length; order.length && n < (big ? 78 : year ? 30 : 9); n++) {
+    for (let n = order.length; order.length && n < (big ? 66 : year ? 30 : 9); n++) {
       const { s } = order[n % order.length];
       ids.push(window.setTimeout(() => send(s.id, 0.1 + ((n * 37) % 80) / 100, 0.15 + ((n * 23) % 27) / 100, place.drawn ? { w: place.first[n % 4] } : n % 6 === 5 ? { size: 1.3 } : {}), Math.max(n * 40, order.length * 170 + (n - order.length) * 230 - late)));
     }
     // the new year's own: a curtain of gold over the whole town, hearts, and all of it at once to end with
     if (big && order.length) {
       const shot = (ms: number, x: number, y: number, more: { shape?: Shape; size?: number }) => ids.push(window.setTimeout(() => send(order[Math.floor(x * order.length)].s.id, x, y, more), Math.max(0, ms - late)));
-      for (let i = 0; i < 9; i++) shot(6200 + i * 130, 0.1 + i * 0.1, 0.16 + (i % 2) * 0.05, { shape: "willow", size: 1.25 });
-      for (let i = 0; i < 5; i++) shot(12_400 + i * 240, 0.18 + i * 0.16, 0.24 - (i % 2) * 0.06, { shape: "heart", size: 1.2 });
-      for (let i = 0; i < 9; i++) shot(17_800 + i * 110, 0.9 - i * 0.1, 0.15 + (i % 3) * 0.04, { shape: "willow", size: 1.35 });
-      for (let i = 0; i < 22; i++) shot(22_600 + i * 120, 0.08 + ((i * 37) % 85) / 100, 0.12 + ((i * 23) % 26) / 100, { size: 1.1 + (i % 4) * 0.12, ...(i % 5 === 4 ? { shape: "star" as const } : {}) });
+      for (let i = 0; i < 9; i++) shot(4600 + i * 130, 0.1 + i * 0.1, 0.16 + (i % 2) * 0.05, { shape: "willow", size: 1.25 });
+      for (let i = 0; i < 5; i++) shot(8800 + i * 240, 0.18 + i * 0.16, 0.24 - (i % 2) * 0.06, { shape: "heart", size: 1.2 });
+      for (let i = 0; i < 9; i++) shot(12_600 + i * 110, 0.9 - i * 0.1, 0.15 + (i % 3) * 0.04, { shape: "willow", size: 1.35 });
+      for (let i = 0; i < 22; i++) shot(15_600 + i * 120, 0.08 + ((i * 37) % 85) / 100, 0.12 + ((i * 23) % 26) / 100, { size: 1.1 + (i % 4) * 0.12, ...(i % 5 === 4 ? { shape: "star" as const } : {}) });
     }
     // while nobody taps, one now and then
     const idle = window.setInterval(() => {
@@ -339,7 +345,7 @@ export default function FireShow({ fire, screen, past = false, onDone }: { fire:
   const [whom, setWhom] = useState(-1);
   useEffect(() => {
     if (!big || far || step !== "on" || !all.length) return;
-    const look = () => setWhom(Math.floor(((now() - fire.at) / 1000 - 7) / 1.7));
+    const look = () => setWhom(Math.floor(((now() - fire.at) / 1000 - NAMES_FROM_S) / Math.min(NAME_S, NAMES_S / all.length)));
     const id = window.setInterval(look, 200);
     return () => window.clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -448,7 +454,16 @@ export default function FireShow({ fire, screen, past = false, onDone }: { fire:
       <div className="fire-light" ref={light} aria-hidden="true" />
       <div className="fire-words" role="status" aria-label={step === "count" ? undefined : `${one ? `${one.name}, ` : year ? `${year.word[lang]}, ` : ""}${words}`}>
         {step === "count" ? (
-          left <= from && left > 0 ? (
+          fire.over && left > 0 ? (
+            <>
+              <span className="fire-raise">{zh ? "杯子举起来" : "Raise your glass"}</span>
+              {left <= from && (
+                <b key={left} className="fire-count tabular">
+                  {left}
+                </b>
+              )}
+            </>
+          ) : left <= from && left > 0 ? (
             <b key={left} className="fire-count tabular">
               {left}
             </b>

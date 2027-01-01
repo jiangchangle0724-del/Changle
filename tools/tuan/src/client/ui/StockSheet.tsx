@@ -5,7 +5,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { StockPage } from "../../api";
 import { isOut, leftText, readLeft, type StockChange, type StockGood } from "../../engine/stock";
 import { fullName, quantity, weighed } from "../../engine/types";
-import { ApiFail, getStock, photoUrl, saveStock } from "../api";
+import { failWord, getStock, photoUrl, saveStock } from "../api";
 import { amountOf, t, unitName, type Key } from "../i18n";
 import { DailyTick } from "./Daily";
 import { IconMinus, IconPlus, Sheet, Skeleton } from "./common";
@@ -78,7 +78,7 @@ export function StockSheet({ offerId, focus, onClose, onSaved }: { offerId: stri
     try {
       onSaved(await saveStock(offerId, changes), changes.length);
     } catch (e) {
-      setWrong(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed");
+      setWrong(failWord(e));
       setBusy(false);
     }
   }

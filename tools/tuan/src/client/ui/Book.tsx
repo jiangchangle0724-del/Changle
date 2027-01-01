@@ -16,7 +16,7 @@ import { bookingDays, bookingPrice, BOOKINGS_PER_PHONE, dayNow, dayOf, lengthsOf
 import { TAIL_RE, phoneDigits, phoneText } from "../../engine/phone";
 import { whereTo } from "../../engine/place";
 import { vancouverDay } from "../../engine/time";
-import { ApiFail, booted, bookingTail, getBook, getBooking, leaveSeats, newKey, savedMe, saveMe, seatsHere } from "../api";
+import { ApiFail, bookingTail, booted, failWord, getBook, getBooking, leaveSeats, newKey, savedMe, saveMe, seatsHere } from "../api";
 import { bookingIcsUrl, changeBooking, placeBooking, rememberBooking, reviewBooking, sendBookingShot } from "../api-book";
 import { came } from "../came";
 import { useHalfway } from "../halfway";
@@ -25,7 +25,7 @@ import { paceText, waitText } from "./pace";
 import { lookHref } from "../look";
 import { go, replaceAddress } from "../nav";
 import { longText, priceLine, unitCount, useClock, WaitHere, whenIn } from "./BookCard";
-import { brandStyle, Ghosts, IconBack, IconCheck, IconPin, IconPlus, initial, LangSwitch, Lines, money, Reach, Rests, Sheet, Toast, TopBar, Translated, useLang, useTitle, useWide } from "./common";
+import { brandStyle, Ghosts, IconBack, IconCheck, IconPin, IconPlus, initial, LangSwitch, Lines, lost, money, Nothing, Reach, Rests, Sheet, Toast, TopBar, Translated, useLang, useTitle, useUnsaid, useWide } from "./common";
 import { confetti } from "./confetti";
 import { tick as felt } from "./haptic";
 import { pushCan, PushToggle } from "./push";
@@ -104,9 +104,18 @@ export function BookView({ slug, query }: { slug: string; query: URLSearchParams
       if (why === "off" || why === "notfound") setPage(null);
       setTrouble(why === "off" || why === "notfound" ? "bookOff" : why === "network" ? "netDown" : "failed");
     });
+  /** What's free, and the booking being moved: both again, where the network let either down. (One that isn't there any more: its own page says so.) */
+  const begin = () =>
+    Promise.all([
+      load(),
+      change && tail && getBooking(change, tail).then(setWas, (e) => {
+        const why = e instanceof ApiFail ? e.code : "failed";
+        if (why === "network" || why === "failed") setTrouble(why === "network" ? "netDown" : why);
+        else go(`${BASE}/b/${change}`, { replace: true });
+      }),
+    ]);
   useEffect(() => {
-    void load();
-    if (change && tail) getBooking(change, tail).then(setWas, () => undefined);
+    void begin();
     // (what's taken moves while someone makes up their mind)
     const again = () => void (document.hidden || load());
     const timer = setInterval(again, 40_000);
@@ -121,12 +130,11 @@ export function BookView({ slug, query }: { slug: string; query: URLSearchParams
       <div class="page page-grouped page-room page-mid" data-waiting={trouble ? undefined : ""}>
         <TopBar />
         {trouble ? (
-          <div class="empty">
-            <p>{t(trouble)}</p>
+          <Nothing say={t(trouble)} onAgain={lost(trouble) && begin}>
             <a class="btn btn-quiet" href={`${BASE}/s/${slug}`}>
               {t("toShop")}
             </a>
-          </div>
+          </Nothing>
         ) : (
           <Ghosts kind="list" />
         )}
@@ -151,6 +159,7 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
   const [noteOpen, setNoteOpen] = useState(!!note);
   const [whoOpen, setWhoOpen] = useState(() => !was && (!me.name.trim() || !phoneDigits(me.phone) || name !== me.name || phone !== me.phone));
   const [problems, setProblems] = useState<{ time?: string; name?: string; phone?: string; form?: string }>({});
+  useUnsaid(() => setProblems({}));
   const [tries, setTries] = useState(0);
   const [busy, setBusy] = useState(false);
   // 有位告诉我 (T128): the full time looked at (one this phone was told of, and somebody was faster, straight away), and a word about it
@@ -165,6 +174,10 @@ function Sheetful({ page, was, tail, asked, onAgain }: { page: BookPage; was: Bo
   const form = useRef<HTMLFormElement>(null);
 
   const days = useMemo(() => bookingDays(plan, now), [plan, dayNow(plan, now)]);
+  // (left open into the next day: what was picked was yesterday's)
+  useEffect(() => {
+    if (!days.some((one) => one.day === picked.day)) setPicked((had) => ({ ...firstPick(plan, held, now, { at: null, kind: had.kind, minutes: had.minutes }), people: had.people }));
+  }, [days]);
   const lengths = lengthsOf(plan, kind);
   const times = useMemo(() => startTimes(plan, kind, picked.day, picked.minutes, held, now), [plan, kind, picked.day, picked.minutes, held, now]);
   const time = times.find((one) => one.at === picked.at && one.free > 0) ?? null;
@@ -700,7 +713,7 @@ export function BookingView({ code, fresh, moved, asked = false }: { code: strin
         )}
         {(shop.contact || shop.look.wechat || shop.look.phone) && (
           <section class="panel">
-            <Reach look={shop.look} contact={shop.contact} />
+            <Reach look={shop.look} contact={shop.contact} heading="h2" />
           </section>
         )}
 
@@ -744,7 +757,7 @@ export function BookingView({ code, fresh, moved, asked = false }: { code: strin
                       rememberBooking(got);
                       setToast(t("bkCancelled"));
                     } catch (e) {
-                      setToast(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed"));
+                      setToast(t(failWord(e)));
                     }
                     setBusy(false);
                     setAsking(false);

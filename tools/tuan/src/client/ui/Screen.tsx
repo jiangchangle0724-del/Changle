@@ -13,7 +13,7 @@ import { ApiFail, lookAgain, photoUrl, session } from "../api";
 import { clockText, getLang, t } from "../i18n";
 import { useAwake } from "./awake";
 import { aboutText, priceLine, unitCount, useClock, whenIn } from "./BookCard";
-import { brandStyle, CopyButton, initial, LangSwitch, Sheet, Skeleton, useLang, useTitle } from "./common";
+import { brandStyle, CopyButton, initial, LangSwitch, Nothing, Sheet, Skeleton, useLang, useTitle } from "./common";
 import { notes, readySound } from "./sound";
 import { QrCode } from "./Ticket";
 
@@ -139,12 +139,11 @@ export function Screen({ slug, query }: { slug: string; query: URLSearchParams }
     return (
       <div class="page" data-waiting={trouble ? undefined : ""}>
         {trouble ? (
-          <div class="empty">
-            <p>{t(trouble === "off" ? "scOff" : "scLost")}</p>
+          <Nothing say={t(trouble === "off" ? "scOff" : "scLost")}>
             <a class="btn btn-quiet" href={`${BASE}/s/${slug}`}>
               {t("toShop")}
             </a>
-          </div>
+          </Nothing>
         ) : (
           <Skeleton />
         )}
@@ -152,7 +151,7 @@ export function Screen({ slug, query }: { slug: string; query: URLSearchParams }
     );
   const { shop, plan, calls } = page;
   return (
-    <main class="screen" data-lies={lies} style={{ ...brandStyle(shop.look.color), "--k": k }}>
+    <div class="screen" data-lies={lies} style={{ ...brandStyle(shop.look.color), "--k": k }}>
       <header class="screen-head">
         <span class="screen-face" aria-hidden="true">
           {shop.look.logo ? <img src={photoUrl(shop.look.logo, true)} alt="" /> : initial(shop.name)}
@@ -169,7 +168,7 @@ export function Screen({ slug, query }: { slug: string; query: URLSearchParams }
       <Tables page={page} clock={clock} fit={`${lies} ${k}`} />
       <Keys back={session() && !shop.demo ? `${BASE}/my/s/${slug}/booking` : `${BASE}/s/${slug}`} />
       {intro && <Intro slug={slug} onClose={() => setIntro(false)} />}
-    </main>
+    </div>
   );
 }
 

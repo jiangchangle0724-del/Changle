@@ -156,7 +156,8 @@ instead, `site/src/party/dj/`.)
   suit, its colours, hair, eyes), each suit a file of its own (`assets/coach/<suit>.gz`, 0.3 to 0.45
   MB, made by `art/coach/`; `suit.ts` reads it), fetched when a song wants it and kept while the next
   few play (`wardrobe.ts`). `teacher.ts` is what they're made of (skin, hair that shines along its
-  locks, cloth, satin, denim, knit, metal; `face.ts` draws the face), `body.ts` the skeleton that takes
+  locks, cloth, satin, denim, knit, metal, sequins; `weave.ts` the folds, seams, threads and patterns of the
+  clothes, worked out from where each pixel is on the body, so the files stay as light; `face.ts` draws the face), `body.ts` the skeleton that takes
   a pose, `fingers.ts` and `hands.ts` the hands, `solve.ts` what keeps hands, arms and legs out of
   each other, the head and the body (below). The glowing hand is the one to follow. The players are
   one lighter model (`dancer.ts`, `bones.ts`, `dress.ts`; `assets/dancer/dancer.gz`, 0.45 MB, from
@@ -271,7 +272,11 @@ instead, `site/src/party/dj/`.)
   count, where, with the weight or without (`basics.ts`: `R(0, "step", 0.25), L(1, "touch", 0.08)`),
   and `footwork.ts` makes the rest follow: the weight goes over the standing foot, the hips and
   the bounce with it, a foot swings round the other leg and never through it. What the arms do is key
-  frames over that (`pose.ts`). `hits.ts` has six songs' own moves and the arms-only ones,
+  frames over that (`pose.ts`). A song danced as its own video dances it (since 2026-12-31) is a file of its own in
+  `dances/`, move after move along the song, as many as the video has (江南Style and APT.: 25 each): `routine.ts`'s
+  `move(id, falls, manner, hits)` takes what the arms and the body do on each count, `[count, a pose, how long it takes]`,
+  and gets there in the last half beat and stays, so every beat has its hit, at the song's own speed; the words are in
+  `src/shared/dances/` (`spread.ts`). `hits.ts` has six songs' own moves and the arms-only ones,
   `moves.ts` a few more; `huagu.ts` 花鼓灯's (闪身步, 浪子踢球), and the three school exercises: `exercise.ts`
   七彩阳光's, `exercise-wd.ts` 舞动青春's, `exercise-ff.ts` 放飞理想's, each figure written once, started to
   the left, and mirrored for the one started to the right, on what `drill.ts` gives them (a straight arm stays
@@ -311,9 +316,10 @@ instead, `site/src/party/dj/`.)
   eight added 11-12, `partymoves.ts`), each taught count by count (`src/shared/steps.ts`). A caller's
   song (`Song.calls`: the Cha-Cha Slide, and the Ketchup Song's 12-beat lines) keeps each part as long
   as it needs, counted from where it starts, and teaches only its basic steps (`Song.teach`).
-  江南Style's was worked out from its official video frame by frame (sheets of frames on the beat,
-  drawn from the video in a browser): the horse ride and the lasso, "Eh~ Sexy Lady"'s hands-on-hips
-  hip shake, the tour bus's disco point, little PSY's groove, the strut across the disco.
+  江南Style's and APT.'s were worked out from their official videos half a beat at a time, scene by scene, the whole
+  song long (12-31: until then a few moves went round and round, APT. at half its speed): the horse with a knee up on
+  every beat, the lasso, "Eh~ Sexy Lady"'s hips, the boy's popping chest, the bus, the man in the lift, the wave and the
+  lineup; APT.'s stacking fists, the monkey, the star glasses, the megaphone, the shimmy, the twist.
   科目三 was watched again half a beat at a time on 12-30, in the video that started it: the ankles tip on
   every beat under all of it, and the hands go round a phrase of 48 (`src/shared/kemusan.ts` has it in
   words). The three sets of 第三套全国中小学生广播体操, 七彩阳光 (primary school), 舞动青春 and 放飞理想 (secondary

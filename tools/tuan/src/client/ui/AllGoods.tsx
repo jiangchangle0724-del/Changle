@@ -98,7 +98,8 @@ export function AllGoods({ first, coming, failed, onRetry, query, above, timed, 
   if (!waiting && !failed && !tiles.length) return null;
   const total = coming || !first ? 0 : first.total;
   return (
-    <section class="home-block home-all" aria-labelledby="home-all" aria-busy={waiting} ref={at}>
+    // (busy while the first of them come. Not till the last have: some screen readers pass over what's busy, and that was all of them)
+    <section class="home-block home-all" aria-labelledby="home-all" aria-busy={coming || !first} ref={at}>
       <h2 class="home-title" id="home-all">
         {t("homeAllGoods")}
         {total > 0 && <span class="home-count">{total}</span>}
