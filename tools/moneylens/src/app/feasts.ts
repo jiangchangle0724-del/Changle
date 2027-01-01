@@ -76,6 +76,8 @@ const FEASTS: readonly (readonly [string, (year: number) => Span | null])[] = [
 const YEAR_ZH = "(?:(今年|去年|前年|(20\\d\\d) ?年)的?)?", BEFORE = "(?:(?:over|during|around|for|on|at|in|since) )?(?:the )?(?:(last|this|past) )?", AFTER = "(?:,? (?:of |in )?(20\\d\\d)|,? (last|this) year)?";
 /** And stretches of a year by what people call them, which nothing else in the app asks for. */
 const QUARTER = "一二三四1234";
+/** The day, week, month or year so many of them ago. */
+const ago = (n: number, unit: Unit, today: Day): When | undefined => (n > 0 && n < 100 ? unitOf(unit, n, today) : undefined);
 /** B.C.'s long weekends in a year, Saturday to Monday; Easter's begins on its Friday. */
 const LONG = (y: number): Span[] => [
   ...[nth(y, 2, 0, 3), addDays(nth(y, 5, 0, 4), on(y, 5, 25) <= nth(y, 5, 0, 4) ? -7 : 0), nth(y, 8, 0, 1), nth(y, 9, 0, 1), nth(y, 10, 0, 2)].map((monday): Span => [addDays(monday, -2), monday]),
@@ -85,6 +87,11 @@ const PARTS: readonly (readonly [RegExp, (m: RegExpExecArray, today: Day) => Whe
     const now = Number(t.slice(0, 4)), last = [...LONG(now), ...LONG(now - 1)].filter(([from, to]) => (m[1] || m[2] ? to : from) < t || from === t).sort(([a], [b]) => b.localeCompare(a))[0];
     return last && { from: last[0], to: last[1], named: true };
   }],
+  // ("the weekend" is one of them, the latest)
+  [/^(?:over |at |on |for |during )?the weekend(?![a-z])/, (_, t) => whenAt("this weekend", t)?.when],
+  // 「三个月前」, "two years ago": that month, that year, that week or that day
+  [/^(\d{1,2}|一|两|二|三|四|五|六|七|八|九|十|半)(?: ?个?)(天|日|周|星期|礼拜|月|年)(?:以|之)?前/, (m, t) => ago("一二三四五六七八九十".indexOf(m[1]!.replace("两", "二")) + 1 || Number(m[1]), /天|日/.test(m[2]!) ? "day" : /周|星期|礼拜/.test(m[2]!) ? "week" : m[2] === "月" ? "month" : "year", t)],
+  [/^(\d{1,2}|an?|one|two|three|four|five|six|a couple of|a few) (day|week|month|year)s? ago(?![a-z])/, (m, t) => ago(["a", "one", "two", "three", "four", "five", "six"].indexOf(m[1]!.replace(/^an$/, "a").replace("a couple of", "two").replace("a few", "three")) || Number(m[1]) || 1, m[2] as Unit, t)],
   // 「半年来」, 「几个月以来」
   [/^(?:这|近|过去|最近)?(?:大?(半)年|(一)年|(?:好?几)个月)(?:以)?来/, (m, t) => ({ from: addDays(addMonths(t, m[1] ? -6 : m[2] ? -12 : -3), 1), to: t })],
   // what there was when a year or a month began: the day before it

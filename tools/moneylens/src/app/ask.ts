@@ -13,9 +13,10 @@ import type { Rhythm } from "../core/recurring";
 import { fold } from "../core/text";
 import type { Store } from "../vault/sync";
 import { feastAt } from "./feasts";
+import { isETransfer } from "../core/how";
 import { fits, read, type Asked, type LinesOf, type Part, type Word } from "./asked";
 import { balancesOn } from "./balances";
-import type { Progress } from "./budgets";
+import { budgetsOf, progressOf, type Progress } from "./budgets";
 import { cardsAhead, lastPlanned, thenOf, type Move, type Then } from "./calendar";
 import type { Goal, GoalProgress } from "./goals";
 import { homeOf, type Home, type HomeAccount } from "./home";
@@ -115,6 +116,8 @@ export type AskFigure = {
   every?: number;
   /** The first of each came on this day or later. */
   since?: Day;
+  /** So many accounts are on neither side of a comparison: their records begin after the earlier of the two times. */
+  apart?: number;
   /** What it is a part of: all that was spent, or all that came in (`ofIncome`). */
   whole?: number;
   ofIncome?: boolean;
@@ -132,7 +135,10 @@ export type Told =
   | { about: "left"; lefts: Left[]; none?: { missing: "history" | "pay" } | { missing: "recent"; through: Day; some?: true }; cost?: { amount: number; currency: string }; daily: boolean }
   /** What came in is not in the records, over some of the time asked about (`part`) or all of it: nor is what was kept. */
   | { about: "blind"; part: boolean }
-  | { about: "budget"; budgets: Progress[]; missing: string[] }
+  /** The months that went over, of those looked at, by the budgets there are now: in each, which ones, and by how much together. */
+  | { about: "overMonths"; of: number; months: { month: string; categories: string[]; by: number; currency: string }[] }
+  /** `month`: one that is over, by the budgets there are now. */
+  | { about: "budget"; budgets: Progress[]; missing: string[]; month?: When }
   | { about: "goals"; goals: { goal: Goal; p: GoalProgress }[] }
   /** `named`: not pay, but something else by its name that keeps coming in. */
   | { about: "bills" | "payday"; from: Day; to: Day; ahead: { currency: string; items: Due[] }[]; named?: true }
@@ -152,8 +158,10 @@ export type Told =
   | { about: "statements"; items: { account: string; name: string; last: Day; missing: number; next?: { ready: Day; about?: true } }[] }
   /** Days of a month with nothing bought, out of so many: `days` has each of them. */
   | { about: "quiet"; when: When; days: Day[]; of: number }
-  /** What was bought inside a shop, which no statement says. */
-  | { about: "inside" }
+  /** What was bought inside a shop, which no statement says; or at what hour. */
+  | { about: "inside"; hours?: true }
+  /** What the person said is cancelled (ACC-12), each by the last it took before that. */
+  | { about: "stopped"; items: { currency: string; lines: AskLine[] }[] }
   /** How long until so much more is kept, at what is kept in a month. */
   | { about: "saveup"; currency: string; amount: number; each: number; months: number }
   /** How many months what there is would last, at what a month takes. */
@@ -479,9 +487,20 @@ function standOf(asked: Asked, store: Store, today: Day, index: Index, answer: (
   }
   if (has("budget") && has("daily") && !named.length && !rest.length && now) return left(home.lefts, { daily: true });
   if (has("budget")) {
-    if (rest.length || !now || named.some((p) => p.kind !== "category" || p.not) || !only("budget", "left", "monthly", "list", "more", "have", "where", "which", "share", "enough")) return no;
-    const ids = named.flatMap((p) => p.ids!);
-    return answer({ about: "budget", budgets: ids.length ? home.budgets.filter((b) => ids.includes(b.category)) : home.budgets, missing: ids.filter((id) => !home.budgets.some((b) => b.category === id)) });
+    /** What a time took of each budget there is now, to that time's last day. */
+    const took = (when: When): Progress[] => progressOf(budgetsOf(store), summarize(index.rows.filter((r) => covers(when, r.txn.posted)).map(({ txn, account, classified }) => ({ ...txn, currency: account.currency, category: classified.category })), (id) => index.kinds.get(id)), when.to);
+    if (has("month") && !rest.length && !named.length && times.length < 2 && home.budgets.length && only("budget", "month", "more", "have")) {
+      const currency = home.budgets[0]!.currency, asked = times[0]?.when, months = wholeMonths(index, currency, today, allKnown(reachOf(store, today), today, currency)).slice(-12).filter((m) => !asked || (`${m}-01` >= asked.from && `${m}-01` <= asked.to));
+      return answer({ about: "overMonths", of: months.length, months: months.flatMap((month) => {
+        const over = took({ from: `${month}-01`, to: lastOf(month) }).filter((b) => b.state === "over" && b.currency === currency);
+        return over.length ? [{ month, categories: over.map((b) => b.category), by: total(over.map((b) => -b.left)), currency }] : [];
+      }) });
+    }
+    // (「上个月超预算了吗」: what that month took, by the budgets there are now)
+    const past = times.length === 1 && times[0]!.when!.unit === "month" && times[0]!.when!.to < today ? times[0]!.when! : undefined;
+    if (rest.length || (!now && !past) || named.some((p) => p.kind !== "category" || p.not) || !only("budget", "left", "monthly", "list", "more", "have", "where", "which", "share", "enough")) return no;
+    const ids = named.flatMap((p) => p.ids!), all = past ? took(past) : home.budgets;
+    return answer({ about: "budget", budgets: ids.length ? all.filter((b) => ids.includes(b.category)) : all, missing: ids.filter((id) => !all.some((b) => b.category === id)), ...(past ? { month: past } : {}) });
   }
   if (has("goal") && now && only("goal", "left", "kept", "have", "when", "list", "more", "sum")) {
     // (「买房目标」: the ones whose name has it; each is told by its name, so all of them where none has)
@@ -527,6 +546,7 @@ function standOf(asked: Asked, store: Store, today: Day, index: Index, answer: (
     return answer({ about: told, accounts: shown, totals, all: !ids });
   };
   // 「净资产涨了吗」: beside what there was when the last month ended, or before the time that is named
+  if (has("have") && has("compare", "more") && !has("rise") && times.length === 1 && times[0]!.when!.to < today && !named.length && !rest.length && only("have", "held", "compare", "more")) return hadOn(times[0]!.when!.to, null, home, store, answer);
   if (has("have") && has("rise") && !named.length && !rest.length && times.length < 2 && only("have", "held", "rise", "compare", "more")) return hadOn(addDays(times[0]?.when!.from ?? `${monthOf(today)}-01`, -1), null, home, store, answer);
   // 「上个月我有多少钱」: what there was when it ended
   if (has("have") && times.length === 1 && times[0]!.when!.unit && times[0]!.when!.to < today && times[0]!.when!.unit !== "day" && !rest.length && accounts.length === named.length && only("have", "held")) return hadOn(times[0]!.when!.to, idsOf(accounts), home, store, answer);
@@ -572,7 +592,7 @@ function taxesOf(text: string, book: Store, today: Day, back = false): AskResult
   return { status: "told", told: { about: "tax", year, by: fileBy(year), time: taxTimeOf(store, year, today), ...(only ? { only } : {}), ...(back ? { back } : {}), ...(TAX_OWED.test(text) ? { owed: true } : {}) }, chips: [] };
 }
 /** What comes back of the taxes paid: the last of it that came (in the time asked about), by the name a statement's line of it has (dictionary.ts); before any has, the return it comes of. */
-const TAX_BACK = /退税|退(?:了|回|到|我)?.{0,3}税|\btax(?:es)? (?:refund|rebate|back)s?\b|\brefund.{0,12}\btax/i;
+const TAX_BACK = /\bget back (?:in|on|from) (?:my )?tax|退税|退(?:了|回|到|我)?.{0,3}税|\btax(?:es)? (?:refund|rebate|back)s?\b|\brefund.{0,12}\btax/i;
 function taxBack(text: string, book: Store, today: Day): AskResult {
   const time = read(text, inOne(book), today).parts.find((p) => p.kind === "time")?.text ?? "";
   for (const question of [text, `${time}最近一笔 Tax Refund`]) {
@@ -618,6 +638,31 @@ function movedInto(text: string, book: Store, today: Day): AskResult | null {
     results: [...group(lines, (l) => l.currency)].map(([currency, of]) => ({ currency, value: sum(of), ...evidence(of), bars: [], lines: shownLines(of, saved) })) };
 }
 
+/** Money that came back for what had been bought, by the lines that brought it; what is still to come is `COMES_BACK`. */
+const REFUNDED = /退(?:款|货)(?:的)?(?:钱|款)?|退(?:了|过|回)+(?:给)?我?(?=多少|几多|哪些|什么|几笔|几次|的?(?:钱|款|货|东西))(?:的?(?:钱|款|货|东西))?|\b(?:refunds?|refunded|(?:money|amounts?) (?:back|returned))\b/gi;
+const STILL_TO_COME = /[没未]|等|(?:什么|啥)时候|几时|(?:到|回来)账?了?(?:没|吗)|回来|\b(?:wait\w*|still|com(?:e|ing)|came|arriv\w+|land(?:ed)?|(?:show|go|gone)(?:ed|n)? (?:up|through)|pending|will|when|yet|owed?|tax(?:es)?)\b/i;
+const LAST_ONE = /上一?[次笔]|最近(?:的?一[次笔])|\b(?:last|latest|most recent) refund/i;
+const OF_REFUNDS: ReadonlySet<Word> = new Set<Word>(["total", "count", "list", "latest", "when", "which", "what", "where", "line", "have", "filler"]);
+function refunded(text: string, book: Store, today: Day): AskResult | null {
+  REFUNDED.lastIndex = 0;
+  if (!REFUNDED.test(text)) return null;
+  const last = LAST_ONE.test(text), store = inOne(book), index = queryIndex(store), { parts, words } = read(text.replace(REFUNDED, " ").replace(/\s+/g, " ").trim() || "多少", store, today);
+  // (「GST 退了多少」: a benefit that is paid, and no purchase given back)
+  if (parts.some((p) => p.ids?.length && p.ids.every((id) => index.kinds.get(id) === "income"))) return look(`${text.replace(REFUNDED, " ").trim()}${/\p{Script=Han}/u.test(text) ? "一共多少" : " total"}`, book, today);
+  // (「退款到了吗」: what is still to come, where no shop is named whose last one it might be)
+  if (!last && STILL_TO_COME.test(text.replace(/有没有/g, "有"))) {
+    if (parts.some((p) => p.kind !== "rest")) return null;
+    const still = waitingFor(book), came = still.status === "told" && still.told.about === "waiting" && !still.told.totals.length && /到|回来|\b(?:com(?:e|ing)|came|arrive)/i.test(text) ? refunded("上次退款", book, today) : null;
+    // (with nothing still to come, the last one that came)
+    return came?.status === "answer" && came.results.length ? came : still;
+  }
+  if (parts.some((p) => p.kind === "rest" || p.kind === "amount" || p.not) || parts.filter((p) => p.kind === "time").length > 1 || [...words.keys()].some((w) => !OF_REFUNDS.has(w))) return null;
+  const when = parts.find((p) => p.kind === "time")?.when, rows = index.rows.filter((r) => r.txn.amount > 0 && r.txn.posted <= today && r.classified.category !== null && index.kinds.get(r.classified.category) === "expense" && !isETransfer(haystack(r.txn)) && parts.every((p) => p.search === "支出" || fits(p)(r)));
+  const lines = rows.map(({ txn, account, classified }): Line => ({ id: txn.id, account: account.id, posted: txn.posted, currency: account.currency, merchant: lineMerchant(txn, classified), category: classified.category, value: txn.amount }));
+  return { status: "answer", intent: last ? "latest" : "list", chips: [...parts.filter((p) => p.search !== "支出").map((p): Chip => ({ kind: p.kind as Chip["kind"], text: p.text, without: "", ...(p.ids ? { ids: p.ids } : {}), ...(p.thing ? { thing: true } : {}), ...(p.when ? { when: p.when } : {}) })), { kind: "merchant", text: "退款", without: "", thing: true, of: "refunds", moved: true }], income: false, ...(when ? { when } : {}),
+    results: [...group(lines, (l) => l.currency)].map(([currency, of]) => ({ currency, ...evidence(of), bars: [], lines: shownLines(of, true), ...(last ? { value: of[0]!.value, label: of[0]!.merchant, on: of[0]!.posted, extreme: "line" as const } : { value: sum(of) }) })) };
+}
+
 const noticed = (book: Store, today: Day): Insight[] => visibleInsights(book, insightsOf(book, today)).visible;
 function savingOf(book: Store, today: Day): AskResult {
   const store = inOne(book), index = ledger(store, today), reach = reachOf(store, today), year = addDays(today, -365);
@@ -637,7 +682,7 @@ function lasting(book: Store, today: Day): AskResult {
 }
 
 /** 「多久能存到一万」, "how long to save $10,000". */
-const SAVE_UP = /(?:多久|多长时间|几个?月|几年|什么时候|啥时候).{0,6}?(?:存|攒)(?:到|够|满|出|下|得到)?.{0,3}?(\d[\d,.]*)|(?:存|攒)(?:到|够|满|出|下)?.{0,2}?(\d[\d,.]*).{0,8}?(?:多久|多长时间|几个?月|几年|什么时候|啥时候)|(?:存|攒)(?:多久|多长时间|几个?月).{0,6}?(\d[\d,.]*)|\bhow (?:long|many months|soon)\b.{0,40}?\bsave (?:up )?\$?(\d[\d,.]*)|\bwhen (?:will|can|could) i (?:have saved|save|have) \$?(\d[\d,.]*)/i;
+const SAVE_UP = /(?:多久|多长时间|几个?月|几年|什么时候|啥时候).{0,6}?(?:存|攒)(?:到|够|满|出|下|得到)?.{0,3}?(\d[\d,.]*)|(?:存|攒)(?:到|够|满|出|下)?.{0,2}?(\d[\d,.]*).{0,8}?(?:多久|多长时间|几个?月|几年|什么时候|啥时候)|(?:存|攒)(?:多久|多长时间|几个?月).{0,6}?(\d[\d,.]*)|能(?:不能|否)?(?:存|攒)(?:到|够|满|下|出)?.{0,2}?(\d[\d,.]*)|\bcan i (?:ever )?save (?:up )?\$?(\d[\d,.]*)|\bhow (?:long|many months|soon)\b.{0,40}?\bsave (?:up )?\$?(\d[\d,.]*)|\bwhen (?:will|can|could) i (?:have saved|save|have) \$?(\d[\d,.]*)/i;
 function savingUp(said: string, book: Store, today: Day): AskResult | null {
   const each = look("平均每个月存多少", book, today), f = each.status === "answer" ? each.results[0] : undefined, amount = f && parseAmount(said, f.currency);
   return f && f.months && amount ? { status: "told", told: { about: "saveup", currency: f.currency, amount: Math.abs(amount), each: f.value, months: f.months }, chips: [] } : null;
@@ -683,13 +728,46 @@ const SHORT: readonly (readonly [RegExp, string])[] = [
   [/^(.*?)比(?!较)(.{1,8}?)省了?(?:多少钱?|吗|没有|没)?$/, "$1比$2少花多少"],
   [/最近一?[次笔]大额/, "最近的大额"],
   // (a month that cost more than came in is the one with the least kept; and what a budget could be is what a month has taken)
-  [/哪(?:一?个|几个)月(?:花?超支?|入不敷出|透支|亏)了?/, "哪个月存得最少"],
+  [/哪(?:一?个|几个)月(?:花?超支?(?!预算)|入不敷出|透支|亏)了?/, "哪个月存得最少"],
+  [/^how much (more|less) (?:did|do|have) i (?:spend|spent) than (.+)$/i, "did i spend $1 than $2"],
+  [/^how much (?:will|would|do|can) i have left(?: over)?(?: this month| at the end of (?:the|this) month| by (?:the )?(?:month end|end of (?:the|this) month))?$/i, "how much is left to spend this month"],
+  // (one month of two years, and the halves of one)
+  [/^(january|february|march|april|may|june|july|august|september|october|november|december) this year (?:vs\.?|versus|and|or|compared (?:to|with)|against|than) last year$/i, "$1 this year vs $1 last year"],
+  [/^(?:the )?first half (?:vs\.?|versus|and|or|compared (?:to|with)|against) (?:the )?second half(?: of (?:the|this) year)?$/i, "first half of the year vs second half of the year"],
+  [/^(?:did|has|have) my (?:pay|wages?) (?:go(?:ne)? up|increased?|risen|rise|changed?)\b.*$/i, "did my salary go up"],
+  [/(?:赚|挣)(?:了)?的(?:钱)?(?:和|跟|与|减去?)(?:花|用)(?:了)?的(?:钱)?(?:差|相差|之差)?(?:多少|几多)?/, "赚了多少花了多少"],
+  [/^(?:下一?个|接下来|先|最先)(?:要)?(?:还|付)(?:的)?(?:是)?哪(?:一)?张(?:信用)?卡$|^(?:信用卡)?(?:先还哪张|哪张(?:信用)?卡?先还)$/, "信用卡什么时候还"],
+  [/^(?:which|what) (?:credit )?card (?:is |comes )?(?:due |up )?(?:next|first)(?: due)?$/i, "when is my credit card due"],
+  // (two months, each by its name: 「十月比九月多花在哪」)
+  [/^(.+?)比(.+?)(多|少)花?(?:在|了)*哪(?:里|儿|些?(?:地方|方面))?$/, "为什么$1比$2花得$3"],
+  [/^where did i spend (more|less) (?:in |on )?(.+?) than (?:in |on )?(.+)$/i, "why did i spend $1 in $2 compared to $3"],
+  [/^(why .*?\b(?:more|less|higher|lower|cheaper|pricier)\b.*?) than (?:in |on )?(?!usual|normal|average|i usually)(.+)$/i, "$1 compared to $2"],
+  [/(?:总共|一共)?刷了?(?:多少|几多)(?:信用)?卡/, "信用卡刷了多少"],
+  [/(?:公司|老板|单位|雇主)(?:一共|总共)?给(?:了|过)?我(?:的)?(?:钱)?(?=多少|几多)/, "工资一共"],
+  // (「一年要交多少保险」, 「每个月交多少房租」)
+  [/^(?:我)?(?:每)?(一年|每年|一个月|每个?月)(?:大概|大约)?(?:要|得|该|需要)?(?:交|付|缴)(?:多少|几多)(?:钱)?(?:的)?(\p{Script=Han}{2,6})$/u, "$2$1多少钱"],
+  [/^(.*?)(?:多久|多长时间|几天)(?:会|要|才|得)?(买|吃|喝|看|加|交|打|点|叫|剪|洗|逛)(?:一|1)(?:次|回|趟)(\p{Script=Han}{1,6})$/u, "$1$2$3多久一次"],
+  [/^(?:一|1)(?:杯|份|瓶|张|盒|件|碗)(\p{Script=Han}{2,6}?)(?:平均|一般|大概|大约)*(?:要|是)?(?:多少钱|多少|几钱)$/u, "$1平均每次多少钱"],
+  [/^(?:我)?订(?:阅)?了(?:什么|啥|哪些|多少|几个)(?:会员|服务|东西|订阅)?$/, "有哪些订阅"],
+  [/^(.*?)(?:是)?在?哪(?:里|儿|家|些?(?:店|餐厅|饭店))?吃(?:的|了|过)*(?:饭|东西)?$/, "$1外食哪些店"],
+  [/^where did i (?:eat|dine)(?: out)?( .+)?$/i, "list restaurants$1"],
+  [/^am i (?:eating|dining|ordering) out too (?:much|often)$/i, "why so much eating out"],
+  [/^am i (?:drinking|eating|buying|ordering|spending) too much (?:on )?(.+)$/i, "why so much $1"],
+  [/^what do i (?:have to )?pay (?:for )?(?:every|each|per|a) month$/i, "what are my regular payments"],
+  [/\bhow much ((?:credit card |loan |mortgage |overdraft )?)interest (?:did|have|do) i (?:pay|paid)\b/i, "how much $1interest charged"],
+  // (presents are bought in the weeks before, and a festival's days are its own)
+  [/圣诞(?:节)?的?礼物/, "12月礼物"],
+  [/\b(?:christmas|xmas|holiday) (?:gifts?|presents?)\b/i, "gifts in December"],
+  [/^(?:are|is) my (?:savings?|money|net worth|balance|wealth) (?:growing|going up|increasing|rising|shrinking|going down)$/i, "has my net worth gone up"],
+  [/^(?:my )?savings (this|last) (year|month|week)$/i, "how much did I save $1 $2"],
+  [/\blast (?:big|large|major) (?:purchase|expense|charge|payment)\b/i, "largest purchase lately"],
+
   [/^(?:我的?)?(.{1,6}?)的?预算(?:应该|该|要)?(?:设|定)(?:成|为|到)?多少.*$/, "$1平均每个月花多少"],
   [/^(?:what|how (?:much|big)) should my (.{2,20}?) budget be$/i, "average monthly $1"],
   // 「信用卡还了吗」, "did I pay my credit card", "did rent come out"
   [/^(?:我的?)?(?:信用卡|卡)(?:账单)?(?:已经)?(?:还|付)(?:清|完|掉)?(?:过)?了(?:吗|没有|没|么|多少)?$/, "上次还信用卡"],
   [/^(?:did|have) i (?:already )?(?:pay|paid)(?: off)? (?:my |the )?(?:credit )?card(?: bill)?(?: yet| already)?$/i, "last credit card payment"],
-  [/^(?:did|has) (?:my |the )?(.{2,30}?) (?:come|came|gone|go|been taken) (?:out|through)(?: yet)?$/i, "last $1"],
+  [/^(?:did|has) (?!(?:my |the )?refund)(?:my |the )?(.{2,30}?) (?:come|came|gone|go|been taken) (?:out|through)(?: yet)?$/i, "last $1"],
   [/\b(?:am i|have i (?:gotten|got|become)|did i get) (?:any )?(?:richer|poorer|wealthier|better off)\b.*$/i, "has my net worth gone up"],
   [/^how much was i worth (?:at the end of )?(last (?:month|year))$/i, "how much did I have at the end of $1"],
   [/^(?:我的?)?(?:资产|财富|身家|钱)(?:有没有|是不是)?(?:变)?(?:多|少)了?(?:没有|没|吗)?$/, "净资产涨了吗"],
@@ -706,14 +784,25 @@ function quietDays(text: string, book: Store, today: Day): AskResult {
 }
 /** What is bought inside a shop, and not the shop. */
 const INSIDE = /水果|零食|蔬菜|青菜|牛奶|鸡蛋|猪肉|牛肉|鸡肉|海鲜|饮料|纸巾|日用品|尿布|奶粉|调料|大米|\b(?:snacks?|fruits?|vegetables?|veggies|milk|eggs|meat|seafood|soft drinks|toilet paper|diapers?|cheese)\b/i;
+const GAVE_ME = /给(?:了|过)?我(?:的)?(?:钱)?(?=多少|几多)/;
+/** At what hour, which no statement says. */
+const HOURS = /晚上|半夜|凌晨|深夜|早上|早晨|上午|中午|下午|傍晚|夜里|几点|\b(?:at night|in the (?:morning|afternoon|evening)|what time|(?:mornings?|afternoons?|evenings?|nights?))\b/i;
 /** When the next statement comes, and which are missing. */
 const STATEMENTS = /(?:^|[^最多])少了?(?:几份|哪份|哪些|什么)?(?:账单|结单)|账单日|结单日|(?:账单|结单|对账单)(?:大概|一般)?(?:什么时候|哪天|几号|几时)(?:才|会|能)?(?:出|来|有|生成|下载)|(?:缺|漏了?|没(?:有)?(?:导入|传|上传)|(?:该|要)(?:导入|上传|传)).{0,6}(?:账单|结单)|(?:账单|结单).{0,6}(?:没(?:有)?(?:导入|传|上传)|缺|(?:该|要)(?:导入|上传|传)|漏)|\bstatements?(?: (?:date|day|close|closing|closes|come|ready|due))|\b(?:missing|next|which|any) statements?\b|\bstatements? .{0,20}\b(?:missing|import|upload)/i;
+/** 「我取消了哪些订阅」. */
+const STOPPED = /(?:取消|退订|停)(?:了|过|掉)|\bcancell?ed\b/i;
+function stoppedOnes(book: Store, today: Day): AskResult {
+  const store = inOne(book), index = ledger(store, today), lines = amounts(index.rows, index, { income: false, out: [] }).filter((l) => l.value > 0);
+  const last = cancelledOf(store).flatMap((c) => lines.find((l) => l.posted <= c.on && isOf(c, { ...l, amount: -l.value })) ?? []);
+  return { status: "told", told: { about: "stopped", items: [...group(last, (l) => l.currency)].map(([currency, of]) => ({ currency, lines: shownLines(of, false, 20) })) }, chips: [] };
+}
 /** What is paid for and not used: which that is only the person knows, so all of them. */
 const UNUSED = /取消(?!了|过|的|掉)|退订(?!了|过|的)|\bcancel\b|没(?:在)?用|不(?:怎么|太)?用|用不(?:上|着|到)|多余|闲置|\bunused\b|\b(?:don't|not|never|hardly|barely|rarely) (?:really |even )?(?:us(?:e|ing)|need)\b/i;
 
 /** A question as it is read: its marks and spaces put right, its Chinese numbers as figures, and what is said shortly said whole. */
 function wordsOf(question: string): string {
-  const typed = around(inFigures(question.normalize("NFKC").replace(/[’‘]/g, "'").trim().replace(/[?!.。]+$/, "").trim().replace(/\s+/g, " ")));
+  // ("30k", 「3w」)
+  const typed = around(inFigures(question.normalize("NFKC").replace(/(^|[^\w.])(\$?)(\d{1,3}(?:\.\d)?)(k|w)(?![a-z0-9])/gi, (all, before: string, sign: string, n: string, unit: string) => (n === "401" ? all : `${before}${sign}${Math.round(Number(n) * (/k/i.test(unit) ? 1000 : 10000))}`)).replace(/[’‘]/g, "'").trim().replace(/[?!.。]+$/, "").trim().replace(/\s+/g, " ")));
   const short = SHORT.find(([said]) => said.test(typed));
   return short ? typed.replace(short[0], short[1]) : typed;
 }
@@ -729,8 +818,8 @@ export function withoutRest(question: string, book: Store, today: Day): { words:
   // (from the end, so that what is taken out does not move what comes before it; a 「的」 or 「了」 goes with its word)
   let bare = [...rest].reverse().reduce((left, p) => `${left.slice(0, p.at)} ${left.slice(p.end).replace(/^[的了过]/, "")}`, text).replace(/\s+/g, " ").replace(/(\p{Script=Han}) (?=\p{Script=Han})/gu, "$1").trim();
   // (and without what joined it to them: "groceries with Juno", 「和小明吃饭」)
-  for (let was = ""; was !== bare;) { was = bare; bare = bare.replace(/^(?:和|跟|与|给|在|对|的|了)(?=.)| (?:with|for|at|in|on|to|from|by|of|and|or|the|a|an|my)$/i, "").trim(); }
-  if (!bare || !read(bare, store, today).parts.some((p) => p.kind !== "rest" && p.search !== "支出")) return null;
+  for (let was = ""; was !== bare;) { was = bare; bare = bare.replace(/^(?:和|跟|与|给(?!(?:了|过)?我)|在|对|的|了)(?=.)| (?:with|for|at|in|on|to|from|by|of|and|or|the|a|an|my)$/i, "").trim(); }
+  if (!bare || (!GAVE_ME.test(bare) && !read(bare, store, today).parts.some((p) => p.kind !== "rest" && p.search !== "支出"))) return null;
   const found = ask(bare, book, today);
   return found.status === "told" || (found.status === "answer" && found.results.length > 0) ? { words: rest.map((p) => p.text), question: bare } : null;
 }
@@ -756,12 +845,18 @@ export function ask(question: string, book: Store, today: Day): AskResult {
     const held = accountsOf(rawOf(book));
     return { status: "told", told: { about: "statements", items: statementsDue(rawOf(book), today).map((s) => ({ account: s.account, name: held.find((a) => a.id === s.account)?.name ?? "", last: s.last, missing: s.missing.length || Number(!!s.behind), ...(s.next ? { next: { ready: s.next.ready, ...(s.next.about ? { about: s.next.about } : {}) } } : {}) })) }, chips: [] };
   }
+  if (STOPPED.test(text) && /订阅|会员|subscri|member/i.test(text)) return stoppedOnes(book, today);
   if (UNUSED.test(text) && /订阅|会员|subscri|member/i.test(text)) return look("有哪些订阅", book, today);
   if (OVERDUE.test(text)) return look("信用卡什么时候还", book, today);
   const moves = movedInto(text, book, today);
   if (moves) return moves;
+  const back = refunded(text, book, today);
+  if (back) return back;
+  // (「上个月给了我多少」, with nobody named: whoever it was)
+  if (GAVE_ME.test(text) && read(text, inOne(book), today).parts.every((p) => p.kind === "time")) return look(text.replace(GAVE_ME, "别人给我"), book, today);
   const found = ANYTHING.test(text) ? unknown() : look(text, book, today);
   if (found.status !== "unknown") return found;
+  if (HOURS.test(text)) return { status: "told", told: { about: "inside", hours: true }, chips: [] };
   if (INSIDE.test(text)) return { status: "told", told: { about: "inside" }, chips: [] };
   if (NOTICED.test(text)) return { status: "told", told: { about: "findings", items: noticed(book, today) }, chips: [] };
   return COMES_BACK.test(text) ? waitingFor(book) : /\bclaim\b|能抵|能报/i.test(text) ? taxesOf(text, book, today) : found;
@@ -772,12 +867,22 @@ function look(text: string, book: Store, today: Day): AskResult {
   const store = inOne(book);
   const asked = read(text, store, today), { words } = asked, index = ledger(store, today);
   const reach = reachOf(store, today), known: Known = (account) => reach.get(account)?.seen ?? today;
+  // (「一般多久去一次」: how often says it)
+  if (words.has("every")) words.delete("average");
+  // (「每个月花多少的趋势」: a line of months)
+  if (words.has("trend")) words.delete("monthly");
   // ("uncategorized spending": the other word says which spending)
   // (「收入多少支出多少」: one against the other)
   if (words.has("earned") && words.has("spent") && !words.has("kept") && asked.parts.every((p) => p.kind === "time")) words.set("kept", /^/.exec("")!);
   if (!words.has("kept") && !words.has("share") && ["收入", "支出"].every((k) => asked.parts.some((p) => p.search === k && !p.not))) words.set("kept", /^/.exec("")!);
   const parts = asked.parts.filter((p) => p.search !== "支出" || !asked.parts.some((q) => q.kind === "kind" && q.search !== "支出"))
     .map((p): Part => (p.not && p.search === "订阅" ? { at: p.at, end: p.end, text: p.text, not: true, kind: "category", ids: ["subscriptions"] } : p));
+  // (in January 「今年圣诞和去年圣诞」 are both the one just past: the one said to be earlier is the year before's)
+  const twins = parts.filter((p) => p.kind === "time" && p.when!.named && !p.not);
+  if (twins.length === 2 && twins[0]!.when!.from === twins[1]!.when!.from) {
+    const earlier = twins.find((p) => /^(?:去年|上|last )/i.test(p.text)) ?? twins[1]!, was = feastAt(earlier.text.toLowerCase(), addDays(today, -365));
+    if (was) earlier.when = was.when;
+  }
   const blank = parts.find((p) => p.not && p.search !== undefined);
   if (blank) return unknown(blank.text);
   const has = (...list: Word[]): boolean => list.some((w) => words.has(w));
@@ -848,6 +953,7 @@ function look(text: string, book: Store, today: Day): AskResult {
   // ("what happened on December 1": its lines)
   if (intent === "why" && timesOf(parts).length === 1 && timesOf(parts)[0]!.when!.unit === "day" && !has("compare", "more")) intent = "list";
   // words of somewhere else beside it would be left out in silence
+  if (has("have") && !["total", "list", "where"].includes(intent ?? "")) return unknown(rest[0]?.text ?? words.get("have")![0]);
   const elsewhere = (["afford", "budget", "goal", "payday", "owe", "held", "next", "will", "enough", "after", "repay"] as const).find((w) => words.has(w));
   if (!intent || elsewhere || (has("when") && intent !== "latest" && intent !== "first" && !(intent === "extreme" && has("topday", "month", "line")))) return unknown(rest[0]?.text ?? (elsewhere && words.get(elsewhere)![0]));
 
@@ -1079,6 +1185,8 @@ function look(text: string, book: Store, today: Day): AskResult {
         const now = timed.earlier === a, old = now ? lines : against, reached = [...lines, ...against].map((l) => like.upTo(l.account));
         if (reached.some((day) => day < timed.later.to)) Object.assign(more, { same: sum(old.filter((l) => like.same(l))), sameOf: now ? "now" : "then" });
         if (reached.some((day) => day < (today < timed.later.to ? today : timed.later.to))) more.partial = true;
+        const apart = new Set([here, prior].flatMap((side) => money(side.rows, side.list)).filter((l) => l.currency === currency && l.value !== 0 && !like.both(l)).map((l) => l.account)).size;
+        if (apart) more.apart = apart;
       }
       results.push({ currency, ...evidence(lines.length ? lines : against), value, baseline, ...more, ...(pair ? {} : { now: here.when, then: prior.when }), chart: "periods",
         bars: [{ label: prior.label, value: baseline }, { label: here.label, value }] });
@@ -1092,7 +1200,8 @@ function look(text: string, book: Store, today: Day): AskResult {
     // (「最近」 is the month that is on)
     const lately = times.length === 1 && !times[0]!.when!.unit && times[0]!.when!.to === today && daysBetween(times[0]!.when!.from, today) < 32;
     const month = times.length && !lately ? times.map((p) => p.when!).sort((a, b) => (a.from < b.from ? 1 : -1))[0]! : openOn(store, today);
-    if (month.unit !== "month" || (times.length === 2 && before(month).from !== times.map((p) => p.when!.from).sort()[0])) return unknown();
+    const other = times.length === 2 ? times.map((p) => p.when!).find((w) => w.from !== month.from) : undefined;
+    if (month.unit !== "month" || times.length > 2 || (times.length === 2 && other?.unit !== "month")) return unknown();
     const at = monthOf(month.from), narrow = named.some((p) => p.search === undefined);
     const rows = rowsOf(wanted.filter((p) => p.kind !== "time"));
     return answer(each(rows, (lines, currency) => {
@@ -1100,11 +1209,11 @@ function look(text: string, book: Store, today: Day): AskResult {
       const entries = narrow ? lines.map((l) => ({ account: l.account, posted: l.posted, amount: -l.value, currency, category: fold(l.merchant) }))
         : rows.filter((r) => r.account.currency === currency).map((r) => ({ ...r.txn, currency, category: r.classified.category }));
       const kindOf = narrow ? () => "expense" as const : (id: string) => dropped.includes(id) ? "transfer" as const : index.kinds.get(id);
-      const standing = standingOf({ entries, kindOf }, currency, at, today, reach);
+      const than = other && monthOf(other.from), standing = standingOf({ entries, kindOf }, currency, at, today, reach, than);
       if (!standing) return null;
       const names = new Map(lines.map((l) => [fold(l.merchant), l.merchant])), mine = lines.filter((l) => byMonth(l) === at);
-      const moved = movedOf({ entries, kindOf }, currency, at, today, reach).map(({ category, ...m }) => ({ ...m, name: narrow ? names.get(category ?? "") ?? null : category }));
-      return { ...made(mine.length ? mine : lines, sum(mine)), month: at, standing, moved: moved.filter((m) => m.by !== 0), ...(narrow ? { extreme: "merchant" as const } : {}) };
+      const moved = movedOf({ entries, kindOf }, currency, at, today, reach, than).map(({ category, ...m }) => ({ ...m, name: narrow ? names.get(category ?? "") ?? null : category }));
+      return { ...made(mine.length ? mine : lines, sum(mine)), month: at, ...(other && before(month).from !== other.from ? { then: other } : {}), standing, moved: moved.filter((m) => m.by !== 0), ...(narrow ? { extreme: "merchant" as const } : {}) };
     }));
   }
 
@@ -1198,7 +1307,7 @@ function look(text: string, book: Store, today: Day): AskResult {
       }
       const best = [...options].sort(descending).at(least ? -1 : 0);
       if (!best) return made([], 0);
-      const line = extreme === "line" ? best.hits[0]! : undefined, wanted = numberIn(words.get("line")?.[1] ?? words.get("line")?.[2] ?? words.get("extreme")?.[1] ?? (has("line") ? words.get("top")?.[1] ?? words.get("top")?.[2] : undefined));
+      const line = extreme === "line" ? best.hits[0]! : undefined, wanted = numberIn(words.get("line")?.[1] ?? words.get("line")?.[2] ?? words.get("extreme")?.[1] ?? words.get("extreme")?.[2] ?? (has("line") ? words.get("top")?.[1] ?? words.get("top")?.[2] : undefined));
       // (the largest of each shop, or the rent of every month would be all there is to see; so many of them when so many are asked for)
       const ranked = least ? largestFirst(lines.filter((l) => l.value > 0)).reverse() : largestFirst(lines), once = [...group(ranked, (l) => fold(l.merchant)).values()].map((of) => of[0]!);
       if (line && wanted > 1) return made(ranked.slice(0, wanted), sum(ranked.slice(0, wanted)), { extreme, least, top: wanted, label: best.label, on: line.posted, lines: shownLines(ranked.slice(0, wanted), income, 20) });
@@ -1208,7 +1317,9 @@ function look(text: string, book: Store, today: Day): AskResult {
     if (intent === "average") {
       // (tenths of a time, where it is how often that is asked)
       const often = has("count") ? { often: true } : {}, much = (of: Line[]): number => (has("count") ? 10 * of.filter((l) => l.value > 0).length : sum(of));
-      if (!has("monthly", "daily", "weekly") && (when || named.length || rest.length || parts.some((p) => p.kind === "amount"))) return made(lines, Math.round(sum(lines) / visits(lines)), { lines: shown, times: visits(lines) });
+      // (over several months it is a month's, unless a visit's is what is said: 「最近三个月平均花多少」, and not 「平均每次」)
+      const long = !!when && daysBetween(when.from, when.to < today ? when.to : today) > 61 && !/[每一单][次笔回趟顿杯单]|\b(?:per|each|every|an?|average) (?:time|visit|trip|purchase|transaction|order|meal|cup|coffee)\b/i.test(text);
+      if (!has("monthly", "daily", "weekly") && !long && (when || named.length || rest.length || parts.some((p) => p.kind === "amount"))) return made(lines, Math.round(sum(lines) / visits(lines)), { lines: shown, times: visits(lines) });
       // over whole months that the book has lines for, the last twelve: this one is not over, and one with none of it counts too
       const inside = (m: string): boolean => !when || (`${m}-01` <= when.to && lastOf(m) >= when.from);
       const whole = wholeMonths(index, currency, today, allKnown(reach, today, currency)).filter(inside).slice(-12), months = whole.length ? whole : [...new Set(lines.map(byMonth))].sort(), mine = lines.filter((l) => months.includes(byMonth(l)));

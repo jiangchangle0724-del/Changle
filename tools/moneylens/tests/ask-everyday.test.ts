@@ -89,7 +89,7 @@ const ASKED: [string, string[]][] = [
   ["payday", ["什么时候发工资", "下次发工资是哪天", "发工资还有几天", "when do I get paid"]],
   ["help", ["你能做什么", "你好", "hi", "what can you do"]],
   // what it cannot say, it does not make up
-  ["unknown", ["我取消了哪些订阅", "天气怎么样", "股票赚了多少", "给妈妈转了多少钱", "为什么这个月还能花这么少", "上个月预算还剩多少", "明年能存多少", "what is the meaning of life", "should I buy a house", "cancel netflix", "how much did I not spend", "上个月底花了多少", "12月后花了多少", "how much did I spend after December"]],
+  ["unknown", ["天气怎么样", "股票赚了多少", "给妈妈转了多少钱", "为什么这个月还能花这么少", "明年能存多少", "what is the meaning of life", "should I buy a house", "cancel netflix", "how much did I not spend", "上个月底花了多少", "12月后花了多少", "how much did I spend after December"]],
 ];
 
 test("some two hundred everyday questions, each understood for what it asks", async () => {
@@ -264,7 +264,7 @@ test("everything Ask offers to be asked, it understands, and what follows that t
     for (const { idea } of ideas) follow(ideaText(idea), 4);
     // and what is offered when a question is not understood
     for (const way of WAYS) follow(way[lang === "zh" ? 0 : 1], 2);
-    for (const q of ["转账有哪些", "我的 TFSA 存了多少", "how much did I move to savings", "水果花了多少", "缺哪些账单", "多久能存到一万", "哪张卡花得最多"]) follow(q, 2);
+    for (const q of ["转账有哪些", "我的 TFSA 存了多少", "how much did I move to savings", "水果花了多少", "缺哪些账单", "多久能存到一万", "哪张卡花得最多", "我取消了哪些订阅", "household expenses per month", "喝的花了多少", "上个月超预算了吗", "有哪些退款", "any refunds this month", "晚上花得多吗", "交了多少利息"]) follow(q, 2);
     for (const [want, list] of ASKED) if (want !== "unknown" && want !== "help") for (const q of list) follow(q, 2);
     assert.ok(seen.size > 100, `${seen.size}`);
   }

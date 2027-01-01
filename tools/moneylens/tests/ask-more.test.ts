@@ -291,7 +291,7 @@ test("what no statement says is said so: what was bought in a shop; and no payme
 test("a word that is not understood is named, and left out only when the person says so; what is left is a question with an answer", async () => {
   const store = await demo();
   for (const [q, words, bare] of [
-    ["这学期外食花了多少？", ["这学期"], "外食花了多少"], ["和小明吃饭花了多少", ["小明"], "吃饭花了多少"], ["这学期的外食一共多少", ["这学期"], "外食一共多少"], ["我取消了哪些订阅", ["取消"], "我哪些订阅"], ["how much did I spend on groceries with Juno", ["Juno"], "how much did I spend on groceries"], ["买菜花得值不值", ["值不值"], "买菜花得"],
+    ["这学期外食花了多少？", ["这学期"], "外食花了多少"], ["和小明吃饭花了多少", ["小明"], "吃饭花了多少"], ["这学期的外食一共多少", ["这学期"], "外食一共多少"], ["how much did I spend on groceries with Juno", ["Juno"], "how much did I spend on groceries"], ["买菜花得值不值", ["值不值"], "买菜花得"],
   ] as const) {
     assert.equal(ask(q, store, TODAY).status, "unknown", q);
     assert.deepEqual(withoutRest(q, store, TODAY), { words: [...words], question: bare }, q);
@@ -302,7 +302,7 @@ test("a word that is not understood is named, and left out only when the person 
   // (only what is close to it is offered as close; what few of them have says more than what they all have)
   assert.deepEqual(closest("天气怎么样", ["这个月花了多少", "哪里可以省"], 0.28), []);
   const [zh, en] = [WAYS.map((w) => w[0]), WAYS.map((w) => w[1])];
-  for (const [q, near] of [["给爸妈转了多少钱", "谁给我转过钱？"], ["信用卡还剩多少额度", "信用卡还了吗？"], ["外食预算设多少合适", "预算还剩多少？"]] as const) assert.equal(closest(q, zh)[0], near, q);
+  for (const [q, near] of [["给爸妈转了多少钱", "谁给我转过钱？"], ["信用卡还剩多少额度", "信用卡还了吗？"], ["这学期外食花了多少", "这个月外食花了多少？"]] as const) assert.equal(closest(q, zh)[0], near, q);
   for (const [q, near] of [["fixed vs variable costs", "What are my fixed costs?"], ["how much did I spend on grocries", "How much do I spend on groceries a month?"], ["wher did my mony go", "Where did my money go?"]] as const) assert.equal(closest(q, en)[0], near, q);
 });
 
@@ -316,4 +316,116 @@ test("a slip in the spelling is offered put right, of a word it knows or of a sh
   }
   // another word altogether, two of them, or none that is strange
   for (const q of ["how much did I spend on dragons", "stock gains on bonds", "how much did I spend this month", "这学期花了多少"]) assert.equal(respelled(q, store, TODAY), null, q);
+});
+
+test("a month that is over, and the months that went over, are held to the budgets there are now", async () => {
+  const store = await demo();
+  for (const q of ["上个月超预算了吗", "did I go over budget last month"]) {
+    const t = told(store, q);
+    assert.ok(t.about === "budget" && t.month?.from === "2026-11-01" && t.budgets.length === 3, q);
+    for (const b of t.budgets) {
+      const [spent] = figures(store, `11 月${{ dining: "外食", groceries: "买菜", shopping: "购物" }[b.category]}花了多少`);
+      assert.deepEqual([b.spent, b.left], [spent!.value, b.amount - spent!.value], b.category);
+    }
+  }
+  for (const q of ["今年哪个月超预算了", "which months was I over budget"]) {
+    const t = told(store, q);
+    assert.ok(t.about === "overMonths" && t.of === 5, q);
+    for (const month of ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11"]) {
+      const then = told(store, `${Number(month.slice(5))} 月超预算了吗`), over = then.about === "budget" ? then.budgets.filter((b) => b.left < 0) : [];
+      assert.equal(t.months.find((m) => m.month === month)?.by ?? 0, over.reduce((n, b) => n - b.left, 0), month);
+    }
+  }
+});
+
+test("what there is beside what there was is a balance, never a sum of spending; and what is drunk is no word to be left out", async () => {
+  const store = await demo();
+  for (const q of ["存款比上个月多了吗", "are my savings growing", "我的钱都在哪个账户"]) assert.equal(told(store, q).about, "have", q);
+  const all = figures(store, "一共花了多少")[0]!.value;
+  for (const q of ["喝的花了多少", "drinks spending", "穿的花了多少"]) { const a = ask(q, store, TODAY); assert.ok(a.status === "answer" && a.chips.length > 0 && (a.results[0]?.value ?? 0) < all, q); }
+  assert.deepEqual([days("三个月前"), days("two years ago"), days("a week ago"), days("the weekend")], ["2026-09-01..2026-09-30", "2024-01-01..2024-12-31", "2026-12-21..2026-12-27", "2026-12-26..2026-12-27"]);
+});
+
+test("refunds are money that came back, and what is still to come is told as that", async () => {
+  const store = await demo();
+  for (const q of ["有哪些退款", "退了多少钱", "list my refunds", "how much was refunded", "上个月退款多少", "外食退款", "dining refunds"]) {
+    const [back] = figures(store, q);
+    assert.deepEqual([back!.value, back!.count, back!.lines!.map((l) => [l.posted, l.amount])], [1800, 1, [["2026-11-26", 1800]]], q);
+  }
+  for (const q of ["最近有没有退款", "any refunds this month", "买菜退了多少", "refunds from amazon"]) assert.deepEqual(figures(store, q), [], q);
+  for (const q of ["上次退款是什么时候", "when was my last refund"]) { const [last] = figures(store, q); assert.deepEqual([last!.value, last!.on, last!.extreme], [1800, "2026-11-26", "line"], q); }
+  for (const q of ["退款到了吗", "退款到账了吗", "还没退的钱", "did my refund come through", "退款什么时候到"]) assert.equal(told(store, q).about, "waiting", q);
+  // (a benefit that is paid is no purchase given back)
+  for (const q of ["GST 退了多少", "how much GST refund did I get"]) { const a = ask(q, store, TODAY); assert.ok(a.status === "answer" && a.income && !a.chips.some((c) => c.of), q); }
+  for (const q of ["退税到了吗", "did my tax refund come"]) assert.notDeepEqual(ask(q, store, TODAY), ask("有哪些退款", store, TODAY), q);
+});
+
+test("amounts as they are typed in a hurry, presents before the day, and money that somebody gave", async () => {
+  const store = await demo();
+  for (const q of ["能存到三万吗", "能存到3w吗", "can I save 30k by the end of the year", "how long to save $30k"]) { const t = told(store, q); assert.ok(t.about === "saveup" && t.amount === 3_000_000, q); }
+  assert.deepEqual(figures(store, "purchases over 1k")[0]!.count, figures(store, "超过一千的")[0]!.count);
+  for (const q of ["圣诞礼物花了多少", "how much were my christmas gifts"]) assert.deepEqual(figures(store, q).map((f) => f.value), figures(store, "12 月礼物花了多少").map((f) => f.value), q);
+  // (what somebody gave is never the sum of what was spent)
+  for (const q of ["谁给了我多少", "给了我多少", "did anyone send me money"]) { const a = ask(q, store, TODAY); assert.ok(a.status === "answer" && a.income && a.results[0]!.value === 3560, q); }
+  assert.deepEqual(figures(store, "公司给了我多少")[0]!.value, figures(store, "工资一共多少")[0]!.value);
+  assert.deepEqual(withoutRest("爸妈给了我多少", store, TODAY), { words: ["爸妈"], question: "给了我多少" });
+});
+
+test("interest that was charged is not the interest an account earns, and the hour of a payment cannot be told", async () => {
+  const store = await demo();
+  for (const q of ["交了多少利息", "信用卡利息多少", "how much interest did I pay", "interest charges this year"]) { const a = ask(q, store, TODAY); assert.ok(a.status === "answer" && !a.income && !a.results.length && a.chips.some((c) => c.of === "interest"), q); }
+  for (const q of ["赚了多少利息", "how much interest did I earn"]) { const a = ask(q, store, TODAY); assert.ok(a.status === "answer" && a.income && a.results[0]!.value === 1305, q); }
+  for (const q of ["晚上花得多吗", "早上买咖啡花了多少", "how much do I spend at night"]) { const t = told(store, q); assert.ok(t.about === "inside" && t.hours, q); }
+  for (const q of ["水果花了多少", "how much on snacks"]) { const t = told(store, q); assert.ok(t.about === "inside" && !t.hours, q); }
+});
+
+test("this festival beside the last one is two years', in the weeks after it too", async () => {
+  for (const day of ["2026-12-31", "2027-01-01", "2027-01-20"]) {
+    const store = await openLedger(await testVault(), new MemoryCache());
+    fillDemo(store, day);
+    for (const q of ["今年圣诞和去年圣诞哪个花得多", "this Christmas vs last Christmas"]) {
+      const a = ask(q, store, day);
+      assert.ok(a.status === "answer" && a.intent === "compare", `${day} ${q}`);
+      assert.deepEqual(a.chips.filter((c) => c.kind === "time").map((c) => c.when!.from).sort(), ["2025-12-20", "2026-12-20"], `${day} ${q}`);
+    }
+  }
+});
+
+test("two months, each by its name, and where the difference is", async () => {
+  const store = await demo(), [why] = figures(store, "为什么十月比九月花得多");
+  assert.ok(why!.standing!.by > 0 && why!.moved!.length > 0);
+  for (const q of ["十月比九月多花在哪", "why did I spend more in October than in September", "why was October higher than September", "where did I spend more in October than September"]) assert.deepEqual(figures(store, q)[0]!.standing, why!.standing, q);
+  // (and where a month lies between them)
+  for (const q of ["为什么十一月比九月花得多", "why was November higher than September"]) {
+    const [f] = figures(store, q), of = (m: string): number => figures(store, `${m} 月花了多少`)[0]!.value;
+    assert.deepEqual([f!.month, f!.then?.from, f!.standing!.by, f!.standing!.span], ["2026-11", "2026-09-01", of("11") - of("9"), "whole"], q);
+    assert.equal(f!.moved!.reduce((n, m) => n + m.by, 0), f!.standing!.by, q);
+  }
+});
+
+test("a month of last year, by itself and beside this year's, and as it is said in January", async () => {
+  const store = await demo();
+  for (const q of ["去年12月花了多少", "去年十二月花了多少", "how much did I spend in December last year", "last December spending"]) assert.deepEqual(figures(store, q).map((f) => [f.value, f.count]), [[7200, 1]], q);
+  for (const q of ["去年12月和今年12月比", "去年十二月和今年十二月哪个花得多", "December this year vs last year", "last December vs this December"]) { const a = ask(q, store, TODAY); assert.ok(a.status === "answer" && a.intent === "compare" && a.chips.filter((c) => c.kind === "time").length === 2, q);
+    // (only the card was there a year ago: the accounts the rent and a bit of cash came from are on neither side, and the card says so)
+    assert.equal(a.results[0]!.apart, 2, q); }
+  assert.equal(figures(store, "这个月和上个月比")[0]!.apart, undefined);
+  const later = await openLedger(await testVault(), new MemoryCache());
+  fillDemo(later, "2027-01-02");
+  for (const q of ["去年12月花了多少", "上个月花了多少", "how much did I spend last December"]) { const a = ask(q, later, "2027-01-02"); assert.ok(a.status === "answer" && a.results[0]!.count > 20, q); }
+  assert.deepEqual(ask("去年12月外食花了多少", later, "2027-01-02").status, "answer");
+});
+
+test("over several months an average is a month's, and a visit's only where that is said", async () => {
+  const store = await demo(), [each] = figures(store, "平均每个月花多少");
+  for (const q of ["最近三个月平均花多少", "average over the last 3 months", "今年平均花多少"]) { const [f] = figures(store, q); assert.ok(f!.months! >= 2 && Math.abs(f!.value - each!.value) < each!.value / 5, `${q} ${f!.value}`); }
+  for (const q of ["今年外食平均每次多少", "average per visit to restaurants this year"]) { const [f] = figures(store, q); assert.ok(!f!.months && f!.times! > 20 && f!.value < 5000, q); }
+});
+
+test("than last month means this month beside it, in either order of the words", async () => {
+  const store = await demo(), [is] = figures(store, "比上个月多花了多少");
+  for (const q of ["how much more did I spend than last month", "did I spend more than last month", "how much less did I spend than last month", "how much more did I spend this month than last month"]) { const [f] = figures(store, q); assert.deepEqual([f!.value, f!.baseline], [is!.value, is!.baseline], q); }
+  assert.equal(figures(store, "biggest 3 expenses")[0]!.top, 3);
+  assert.deepEqual(figures(store, "movies this year")[0]!.value, figures(store, "今年看电影花了多少")[0]!.value);
+  for (const q of ["what bills are coming next month", "下个月要交哪些钱"]) { const t = told(store, q); assert.ok(t.about === "bills" && t.from === "2027-01-01" && t.to === "2027-01-31", q); }
 });

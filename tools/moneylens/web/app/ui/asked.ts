@@ -52,10 +52,12 @@ export function piecesOf(chips: readonly Chip[], categoryText: CategoryText, tod
   const kept = chips.filter((c) => !c.not), names = (list: readonly string[]): string => list.filter((s, i) => list.indexOf(s) === i).join(t("askAnd"));
   const nameOf = (c: Chip): string => (ours(c.text) && !/^grocery$/i.test(c.text)) || !c.ids ? c.text : names(c.ids.map((id) => inSentence(id, categoryText(id))));
   const of = (kind: Chip["kind"], thing = false): Chip[] => kept.filter((c) => c.kind === kind && !!c.thing === thing);
-  const kinds = of("kind").filter((c) => !/^(?:支出|开销|开支|花销|expen|spending|outgoings)/i.test(c.text)).map((c) => /^(?:收入|进账|入账|income|earnings)/i.test(c.text) ? t("askIncome")
+  const kinds = of("kind").filter((c) => !/^(?:支出|开销|开支|花销|(?:(?:living|household|basic) )?(?:expen|spending|costs?|outgoings))/i.test(c.text)).map((c) => /^(?:收入|进账|入账|income|earnings)/i.test(c.text) ? t("askIncome")
     : /^(?:订阅|会员|subscri|member)/i.test(c.text) ? inSentence("subscriptions", categoryText("subscriptions")) : /^(?:没分类|未分类|un)/i.test(c.text) ? inSentence(null, categoryText(null)) : c.text);
   const things = [...kinds, ...of("category").map(nameOf), ...of("merchant", true).map((c) => (c.of ? t(`askOf_${c.of}`) : c.text))];
-  const name = names(things), who = names(of("merchant").map((c) => shop(c.text))), out = chips.filter((c) => c.not);
+  // (「外食的退款」, and not 「外食和退款」)
+  const back = kept.some((c) => c.of === "refunds"), others = back ? things.filter((s) => s !== t("askOf_refunds")) : [];
+  const name = others.length ? t("flowRefund", { name: names(others) }) : names(things), who = names(of("merchant").map((c) => shop(c.text))), out = chips.filter((c) => c.not);
   return {
     time: of("time").map((c) => timeSaid(c, today)).join(""),
     where: [...of("account").map((c) => t("askFrom", { name: c.text })), ...(who ? [t("askAt", { name: who })] : []),
@@ -91,9 +93,11 @@ export function nextOf(result: Extract<AskResult, { status: "answer" | "told" }>
     else if (told.about === "payday") out.push(ask("askQBills"), ask("askQEnough"), ask("askQLeft"));
     else if (told.about === "then") out.push(...(told.why === "enough" ? [ask("askQEndNext")] : [ask("askQEnough")]), ...(told.thens.some((x) => x.items.some((d) => d.kind === "card")) ? [ask("askQCard")] : []), ask("askQBills"), ask("askQLeft"));
     else if (told.about === "card") out.push(ask("askQOwe"), ask("askQEnough"), ask("askQBills"));
-    else if (told.about === "budget") out.push(ask("askQWhere"), ask("askQLeft"));
+    else if (told.about === "budget" || told.about === "overMonths") out.push(ask("askQWhere"), ask("askQLeft"));
     else if (told.about === "blind") out.push(ask("askQWhere"), ask("askQLargest"), ask("askQSubscriptions"));
+    else if (told.about === "inside" && told.hours) out.push(zh() ? "周末和平时哪个花得多？" : "Weekends or weekdays, which costs more?", ask("askQWhere"), ask("askQOften"));
     else if (told.about === "inside") out.push(ask("askQAverage", { what: zh() ? inSentence("groceries", categoryText("groceries")) : t("askOn", { name: inSentence("groceries", categoryText("groceries")) }) }), ask("askQWhere"), ask("askQOften"));
+    else if (told.about === "stopped") out.push(ask("askQSubscriptions"), ask("askQSave"), ask("askQBills"));
     else if (told.about === "quiet") out.push(ask("askQWhere"), ask("askQLeft"), ask("askQSave"));
     else if (told.about === "saveup") out.push(ask("askQGoals"), ask("askQSave"), ask("askQKept"));
     else if (told.about === "statements") out.push(ask("askQCard"), ask("askQBills"), ask("askQWhere"));

@@ -105,16 +105,30 @@ const until = (when: When | undefined, today: Day): When | undefined => (when &&
 
 type Make = (m: RegExpExecArray, today: Day) => When | undefined;
 type Phrase = [RegExp, Make];
-const year = (s: string | undefined): number | undefined => (s ? Number(s) : undefined);
+/** A year before its month, in figures or by where it stands to this one: 「2025 年」, 「去年」. */
+const YEAR_ZH = "(?:(\\d{4} ?年|[今去前上旧本]年) ?的? ?)?";
+/** And after its month: "2025", "last year". */
+const YEAR_EN = "(?:,? (\\d{4}|(?:of )?(?:last|this) year|(?:of )?(?:the )?year before last))?";
+const year = (s: string | undefined, today: Day): number | undefined => {
+  if (!s) return undefined;
+  const now = Number(today.slice(0, 4));
+  return /\d{4}/.test(s) ? Number(/\d{4}/.exec(s)![0]) : /前|before last/.test(s) ? now - 2 : /[去上旧]|last/.test(s) ? now - 1 : now;
+};
+/** "Last March", 「this March」: the latest there has been; the one that is on is never the last. */
+function monthSaid(month: number, last: boolean, today: Day): When | undefined {
+  const at = monthAt(month, undefined, today);
+  return at && last && at.back === 0 ? monthAt(month, Number(today.slice(0, 4)) - 1, today) : at;
+}
 // (the longest that matches is taken, so the order in these lists says nothing)
 /** A month, a day or a year by its number or its name. */
 const NAMED: Phrase[] = [
-  [/^(?:(\d{4}) ?年 ?)?(\d{1,2}) ?月份?/, (m, t) => monthAt(Number(m[2]), year(m[1]), t)],
-  [/^(?:(\d{4}) ?年 ?)?(十[一二]?|[一二三四五六七八九])月份?/, (m, t) => monthAt(numberOf(m[2]!), year(m[1]), t)],
-  [new RegExp(`^(${MONTH})(?:,? (\\d{4}))?`), (m, t) => monthAt(monthNumber(m[1]!), year(m[2]), t)],
-  [/^(?:(\d{4}) ?年 ?)?(\d{1,2}) ?月 ?(\d{1,2}) ?[日号]/, (m, t) => dayAt(Number(m[2]), Number(m[3]), year(m[1]), t)],
-  [new RegExp(`^(${MONTH}) (\\d{1,2})(?:st|nd|rd|th)?(?:,? (\\d{4}))?(?!\\d)`), (m, t) => dayAt(monthNumber(m[1]!), Number(m[2]), year(m[3]), t)],
-  [new RegExp(`^(?:the )?(\\d{1,2})(?:st|nd|rd|th)? (?:of )?(${MONTH})(?:,? (\\d{4}))?(?!\\d)`), (m, t) => dayAt(monthNumber(m[2]!), Number(m[1]), year(m[3]), t)],
+  [new RegExp(`^${YEAR_ZH}(\\d{1,2}) ?月份?`), (m, t) => monthAt(Number(m[2]), year(m[1], t), t)],
+  [new RegExp(`^${YEAR_ZH}(十[一二]?|[一二三四五六七八九])月份?`), (m, t) => monthAt(numberOf(m[2]!), year(m[1], t), t)],
+  [new RegExp(`^(${MONTH})${YEAR_EN}`), (m, t) => monthAt(monthNumber(m[1]!), year(m[2], t), t)],
+  [new RegExp(`^(last|this|previous) (${MONTH})`), (m, t) => monthSaid(monthNumber(m[2]!), m[1] !== "this", t)],
+  [new RegExp(`^${YEAR_ZH}(\\d{1,2}) ?月 ?(\\d{1,2}) ?[日号]`), (m, t) => dayAt(Number(m[2]), Number(m[3]), year(m[1], t), t)],
+  [new RegExp(`^(${MONTH}) (\\d{1,2})(?:st|nd|rd|th)?${YEAR_EN}(?!\\d)`), (m, t) => dayAt(monthNumber(m[1]!), Number(m[2]), year(m[3], t), t)],
+  [new RegExp(`^(?:the )?(\\d{1,2})(?:st|nd|rd|th)? (?:of )?(${MONTH})${YEAR_EN}(?!\\d)`), (m, t) => dayAt(monthNumber(m[2]!), Number(m[1]), year(m[3], t), t)],
   [/^(\d{4}) ?年/, (m, t) => wholeYear(Number(m[1]), t)],
 ];
 const PHRASES: Phrase[] = [
@@ -138,7 +152,7 @@ const PHRASES: Phrase[] = [
     return late ? { from: `${at}-07-01`, to: `${at}-12-31` } : { from: `${at}-01-01`, to: `${at}-06-30` };
   }],
   // the last so many
-  [new RegExp(`^(?:最近|近|过去|这)的? ?(${NUMBER}) ?个?(?:多)?(天|日|周|星期|礼拜|月|年)(?:以?[内来里])?`), (m, t) => lastly(numberOf(m[1]!), unitZh(m[2]!), t)],
+  [new RegExp(`^(?:最近|近|过去|这|前)的? ?(${NUMBER}) ?个?(?:多)?(天|日|周|星期|礼拜|月|年)(?:以?[内来里])?`), (m, t) => lastly(numberOf(m[1]!), unitZh(m[2]!), t)],
   [/^(?:最近|近|过去|这)的?几(天|日|周|个?星期|个?礼拜)(?:以?[内来里])?/, (m, t) => lastly(unitZh(m[1]!) === "day" ? 7 : 3, unitZh(m[1]!), t)],
   [/^(?:最近|近|过去)的?几个?月(?:以?[内来里])?/, (_, t) => lastly(3, "month", t)],
   [/^(?:最近|近|过去|这)的?半个月/, (_, t) => lastly(15, "day", t)],
@@ -155,8 +169,8 @@ const PHRASES: Phrase[] = [
     return dayAt(Number(past.slice(5, 7)), day, Number(past.slice(0, 4)), t);
   }],
   // since a month
-  [/^(?:[从自] ?)?(\d{1,2}) ?月份?(?:以来|开始|至今|到现在|到今天)/, (m, t) => until(monthAt(Number(m[1]), undefined, t), t)],
-  [new RegExp(`^since (${MONTH})(?: (\\d{4}))?`), (m, t) => until(monthAt(monthNumber(m[1]!), year(m[2]), t), t)],
+  [new RegExp(`^(?:[从自] ?)?${YEAR_ZH}(\\d{1,2}) ?月份?(?:以来|开始|至今|到现在|到今天)`), (m, t) => until(monthAt(Number(m[2]), year(m[1], t), t), t)],
+  [new RegExp(`^since (${MONTH})${YEAR_EN}`), (m, t) => until(monthAt(monthNumber(m[1]!), year(m[2], t), t), t)],
   [/^since (?:the )?(?:last|previous) (month|year|week)/, (m, t) => until(unitOf(m[1] as Unit, 1, t), t)],
   // days of the week
   [/^(?:这个?周末|this weekend)/, (_, t) => weekendOf(0, t)],
@@ -197,7 +211,7 @@ function spanAt(text: string, today: Day): Hit | undefined {
   }
   const b = longest(NAMED, tail, today);
   if (!b) return undefined;
-  const dated = (s: string): boolean => /\d{4}/.test(s);
+  const dated = (s: string): boolean => /\d{4}|[今去前上旧本]年|year/.test(s);
   let { from } = a.when, { to } = b.when;
   // with no year said, the later one is the latest there has been, and the earlier one the last before it
   if (from > to && !dated(said)) from = addMonths(from, -12);
@@ -224,11 +238,11 @@ function endIn(month: number, year: number | undefined, today: Day): Day | undef
 }
 const ENDS: [RegExp, (m: RegExpExecArray, today: Day) => Day | undefined][] = [
   [/^(上上|前|上|这|本|当|下)?(?:一?个)?月的?[底末]/, (m, t) => lastOf("month", backOf(m[1]), t)],
-  [/^(?:(\d{4}) ?年 ?)?(\d{1,2}) ?月份?的?[底末]/, (m, t) => endIn(Number(m[2]), year(m[1]), t)],
-  [/^(?:(\d{4}) ?年 ?)?(十[一二]?|[一二三四五六七八九])月份?的?[底末]/, (m, t) => endIn(numberOf(m[2]!), year(m[1]), t)],
+  [new RegExp(`^${YEAR_ZH}(\\d{1,2}) ?月份?的?[底末]`), (m, t) => endIn(Number(m[2]), year(m[1], t), t)],
+  [new RegExp(`^${YEAR_ZH}(十[一二]?|[一二三四五六七八九])月份?的?[底末]`), (m, t) => endIn(numberOf(m[2]!), year(m[1], t), t)],
   [/^([今去前明])?年[底末]/, (m, t) => lastOf("year", backOf(m[1]), t)],
   [new RegExp(`^${LEAD}end of (?:the )?(?:(last|this|next|current) )?(month|year)`), (m, t) => lastOf(m[2] as "month" | "year", backOf(m[1]), t)],
-  [new RegExp(`^${LEAD}end of (${MONTH})(?:,? (\\d{4}))?`), (m, t) => endIn(monthNumber(m[1]!), year(m[2]), t)],
+  [new RegExp(`^${LEAD}end of (${MONTH})${YEAR_EN}`), (m, t) => endIn(monthNumber(m[1]!), year(m[2], t), t)],
   [new RegExp(`^${LEAD}(?:(last|this|next) )?(month|year)[- ]?end`), (m, t) => lastOf(m[2] as "month" | "year", backOf(m[1]), t)],
 ];
 /** The last day of a month or a year that is said by its end: 「上个月底」, "the end of November", 「年底」. */
@@ -242,7 +256,7 @@ export function endAt(text: string, today: Day): { length: number; day: Day } | 
 }
 /** A day said without its year is the latest there has been. This is the next one, for what is still to come: "the 15th", 「1 月 5 号」, "Friday". */
 export function nextDay(text: string, day: Day, today: Day): Day {
-  if (day >= today || /\d{4}|[昨前上]|yesterday|last/.test(text)) return day;
+  if (day >= today || /\d{4}|[昨前上去旧]|yesterday|last/.test(text)) return day;
   if (/周|星期|礼拜|[a-z]day/.test(text)) return addDays(day, 7);
   return addMonths(day, /月|\b(?!the\b)[a-z]{3,}/.test(text) ? 12 : 1);
 }

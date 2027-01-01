@@ -228,7 +228,7 @@ function Figured({ f, result, p, words, ways, accounts }: { f: AskFigure; result
       const rows = f.usual ? [{ name: t(f.bars[1]!.label === monthOf(today) ? "askUsualBar" : "askUsualWhole"), value: f.baseline!, tone: "then" as const }, { name: tidied(now), value: f.value, tone: "now" as const }]
         : [...both(then, f.baseline!, "then"), ...both(now, f.value, "now")];
       return <Card said={tidied(t(by === 0 ? "askEqual" : by > 0 ? "askMore" : "askLess", { what: others.what, where: others.where, a: cut === "now" ? upTo(now) : now, b: cut === "then" ? upTo(then) : then }))} figure={money(by === 0 ? ours : Math.abs(by))} value={Math.abs(by)} tone={by > 0 ? "up" : by < 0 ? "down" : undefined}
-        story={joined(together(f.partial && t("askSoFarIn"), result.cover?.since && !f.usual && coverText({ since: result.cover.since })))} go={see}>
+        story={joined(together(f.partial && t("askSoFarIn"), !!f.apart && t("askApart", { n: f.apart }), result.cover?.since && !f.usual && coverText({ since: result.cover.since })))} go={see}>
         <Sides rows={rows} currency={currency} />
       </Card>;
     }
@@ -314,8 +314,10 @@ function Figured({ f, result, p, words, ways, accounts }: { f: AskFigure; result
       </Card>;
     }
     case "why": {
-      const s = f.standing!, first = f.moved![0], told = first && (s.by < 0 ? -1 : 1) * first.by * 5 >= Math.abs(s.by) * 2 ? first : null, before = s.span === "today" ? t("askWhyThen") : t("askInMonth", { month: monthName(monthOf(addMonths(`${f.month}-01`, -1))) }), top = Math.max(1, ...f.moved!.map((m) => Math.abs(m.by)));
-      return <Card said={tidied(t(s.by > 0 ? "askWhyMore" : "askWhyLess", { time, what: p.what + p.where, before }))} figure={money(Math.abs(s.by))} value={s.by} tone={s.by > 0 ? "up" : "down"} light={f.extreme ? only ?? null : f.moved?.[0]?.name ?? null} go={see}
+      const s = f.standing!, first = f.moved![0], told = first && (s.by < 0 ? -1 : 1) * first.by * 5 >= Math.abs(s.by) * 2 ? first : null, times = result.chips.filter((c) => c.kind === "time" && !c.not).sort((a, b) => (a.when!.from < b.when!.from ? 1 : -1)),
+        then = monthName(f.then ? monthOf(f.then.from) : monthOf(addMonths(`${f.month}-01`, -1))), before = s.span !== "today" ? t("askInMonth", { month: then }) : f.then ? t("askAtPoint", { b: t("askInMonth", { month: then }) }) : t("askWhyThen"), top = Math.max(1, ...f.moved!.map((m) => Math.abs(m.by)));
+      // (of two months, the later is what is told, and the earlier what it is set against)
+      return <Card said={tidied(t(s.by > 0 ? "askWhyMore" : "askWhyLess", { time: times.length > 1 ? whenSaid(times[0]!.when!, today, true) : time, what: p.what + p.where, before }))} figure={money(Math.abs(s.by))} value={s.by} tone={s.by > 0 ? "up" : "down"} light={f.extreme ? only ?? null : f.moved?.[0]?.name ?? null} go={see}
         story={told && amounts(!f.extreme && told.name === null ? t("askBecauseUnfiled", { amount: money(Math.abs(told.by)) }) : t(told.by > 0 ? "askBecauseMore" : "askBecauseLess", { name: f.extreme ? named(told.name ?? "") : inSentence(told.name, categoryText(told.name)), amount: money(Math.abs(told.by)) }))}>
         <ul class="ask-rows">{f.moved!.slice(0, 6).map((m) => <li class="ask-row ask-moved" key={m.name ?? ""}>
           {f.extreme ? <Swatch category={only ?? null} /> : <Swatch category={m.name} />}
@@ -397,7 +399,10 @@ function Stands({ told, cover, p, words, ways, accounts }: { told: Told; cover?:
         <strong class={i.missing ? "ask-up" : undefined}>{i.missing ? t("askStatementMissing", { n: i.missing }) : i.next ? t("askStatementNext", { day: dayText(i.next.ready, today) }) : ""}</strong>
       </li>)}</ul></Card>;
     }
-    case "inside": return <Card said={t("askInside")} />;
+    case "inside": return <Card said={t(told.hours ? "askHours" : "askInside")} />;
+    case "stopped": return told.items.length === 0 ? <Card said={t("askStoppedNone")} /> : <>{told.items.map(({ currency, lines }) => <Card key={currency} said={t("askStopped")} light="subscriptions" story={t("askStoppedHow")} go={() => ways.see({ ids: lines.map((l) => l.id) })}>
+      <LineList lines={lines} currency={currency} today={today} own={own} />
+    </Card>)}</>;
     case "quiet": {
       const quiet = new Set(told.days), first = told.when.from, blank = (new Date(`${first}T00:00:00Z`).getUTCDay() + 6) % 7, weeks = Math.ceil((blank + told.of) / 7);
       return <Card said={tidied(t("askQuiet", { time: whenSaid(told.when, today) }))} figure={t("askDaysCount", { n: told.days.length })} word story={t("askQuietOf", { n: told.of })}>
@@ -436,12 +441,21 @@ function Stands({ told, cover, p, words, ways, accounts }: { told: Told; cover?:
       if (!one) return <Card said={told.missing.length ? tidied(t("askNoBudgetFor", { name: told.missing.map((id) => inSentence(id, categoryText(id))).join(t("askAnd")) })) : t("askNoBudgets")} go={go.go} more={t("budgetsSet")} />;
       const single = told.budgets.length === 1;
       return <Card said={single ? t(one.state === "over" ? "askBudgetOver" : "askBudgetLeft", { name: inSentence(one.category, categoryText(one.category)) }) : t(over ? "askBudgetsOver" : "askBudgetsFine", { n: told.budgets.length, over })}
-        figure={single ? amountText(Math.abs(one.left), one.currency) : undefined} value={one.left} tone={single && one.state === "over" ? "up" : undefined} light={one.category} {...go}>
+        figure={single ? amountText(Math.abs(one.left), one.currency) : undefined} value={one.left} tone={single && one.state === "over" ? "up" : undefined} light={one.category} story={told.month && tidied(t("askBudgetThen", { month: monthName(monthOf(told.month.from)) }))} {...go}>
         <ul class="ask-rows">{told.budgets.map((b) => <li class={`ask-row budget-${b.state}`} key={b.category + b.currency}>
           <Swatch category={b.category} />
           <span class="ask-row-words"><span class="ask-row-top"><strong>{categoryText(b.category)}</strong><span class="plan-words">{budgetWords(b)}</span></span><BudgetMeter p={b} /><small>{t("budgetsSpent", { spent: amountText(b.spent, b.currency), amount: amountText(b.amount, b.currency) })}</small></span>
         </li>)}</ul>
       </Card>;
+    }
+    case "overMonths": {
+      const go = goTo("budgets", "budgetsTitle");
+      if (!told.months.length) return <Card said={t(told.of ? "askOverMonthsNone" : "askOverMonthsYet", { n: told.of })} {...go} />;
+      return <Card said={t("askOverMonths", { of: told.of })} figure={t("askMonthsCount", { n: told.months.length })} word story={t("askOverMonthsHow")} {...go}><ul class="ask-rows">{told.months.map((m) => <li class="ask-row" key={m.month}>
+        <Swatch category={m.categories[0]!} />
+        <span class="ask-row-words"><strong>{monthText(m.month)}</strong><small>{m.categories.map(categoryText).join(t("askAnd"))}</small></span>
+        <strong class="ask-up">{t("askOverBy", { amount: amountText(m.by, m.currency) })}</strong>
+      </li>)}</ul></Card>;
     }
     case "goals": {
       const go = goTo("goals", "goalsTitle");
@@ -523,7 +537,7 @@ export function Answer({ result, accounts, words, ways }: { result: Extract<AskR
     if (result.intent === "newShops") return t("askNewShopsNone");
     if (result.intent === "recurring" || result.intent === "yearly") return t("askNoRecurring");
     if (result.intent === "compare" || result.intent === "why") return t("askNoCompare");
-    return tidied(t("askNothing", { ...p, time: p.time || (result.when ? whenSaid(result.when, words.today) : "") }));
+    return tidied(t(result.chips.some((c) => c.of === "refunds" || c.of === "interest") ? "askNoRefunds" : "askNothing", { ...p, time: p.time || (result.when ? whenSaid(result.when, words.today) : "") }));
   };
   return <div class="ask-answer dash-arrive" ref={root}>
     {result.status === "told" ? <Stands told={result.told} cover={result.cover} p={p} words={words} ways={ways} accounts={accounts} />

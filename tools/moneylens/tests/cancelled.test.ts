@@ -46,6 +46,12 @@ test("cancelled, it is not to come any more: not in what comes next, nor in a ye
   assert.deepEqual([on("2026-12"), on("2027-01")], [[["2026-12-09", true]], []]);
   // a month looked back on is as it was then
   assert.ok(recurring(store, "2026-11").recurring.some((r) => r.merchant.startsWith("绒云")));
+  // Ask tells it among what was cancelled, by the last it took
+  for (const q of ["我取消了哪些订阅", "which subscriptions have I cancelled"]) {
+    const stopped = ask(q, store, TODAY);
+    assert.ok(stopped.status === "told" && stopped.told.about === "stopped", q);
+    assert.deepEqual(stopped.told.items.flatMap((i) => i.lines.map((l) => [l.posted, l.amount])), [["2026-12-09", -1299]]);
+  }
   // and Ask leaves it out of what is paid for by the month
   const a = ask("我有哪些订阅", store, TODAY);
   assert.ok(a.status === "answer" && !a.results[0]!.series!.some((s) => s.merchant.startsWith("绒云")) && a.results[0]!.series!.some((s) => s.merchant.startsWith("铃蕨")));
