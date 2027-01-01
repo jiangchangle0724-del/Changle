@@ -15,6 +15,7 @@ import { type CalendarAt, Note, Shell, SyncLine, SyncRecovery, Title, todayHere,
 import { MARK, Sign, signOf } from "./glyphs";
 import { homeDay, homeHeading } from "./greeting";
 import { Nav, type Place } from "./Nav";
+import { toTop } from "./motion";
 import type { Lifted } from "./Accounts";
 import { askedLast, ledgerPositionIn, lineSheetStep, type LedgerPosition, type LedgerPick } from "./ledger-shared";
 import { openRoom } from "./room";
@@ -237,6 +238,9 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
   const [budgetPosition, setBudgetPosition] = useState<BudgetPosition>();
   /** The trip its screen tells, by one of its lines (none: the latest). */
   const [trip, setTrip] = useState<string>();
+  /** The screen shows one part of its own (an account's lines, a trip): its place pressed again shows the whole, and does not only go to its top. */
+  const part = useRef(false);
+  part.current = laid === "ledger" ? !!(ledgerAccount || ledgerCard || ledgerShare) : laid === "overview" ? overviewMonth !== undefined : laid === "trips" && trip !== undefined;
   const [ledgerPosition, setLedgerPosition] = useState<LedgerPosition | undefined>(() => ledgerPositionIn(history.state));
   const keepLedger = (position: LedgerPosition): void => {
     setLedgerPosition(position);
@@ -287,9 +291,10 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
     const depth = depthOf(history.state);
     if (place === "home") {
       if (depth > 0) { motion.home(); history.go(-depth); }
-      else setLaid(null);
+      else setLaid(null), toTop();
       return;
     }
+    if (place === laidOf(history.state) && !part.current) return toTop();
     if (place === "ledger") (setLedgerPosition(undefined), setLedgerAccount(null), setLedgerCard(null), setLedgerShare(null));
     if (place === "overview") setOverviewMonth(undefined);
     if (place === "report") setReportPosition(undefined);

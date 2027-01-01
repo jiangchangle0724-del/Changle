@@ -49,7 +49,7 @@ import { SavedMark } from "./SavedMark";
 import { isPicture, notesOf, pagesRead, readPictures, type Went } from "./pictures";
 import { better, type Keys, readWhole, type Whole } from "./reading";
 import { ShotLine, ShotsEntry, ShotsFacts, ShotsReading, ShotsSum } from "./Shots";
-import { Statements } from "./Statements";
+import { Statements, StatementsLeft } from "./Statements";
 import { isZip, Locked, unzipped } from "./Unzip";
 import { deleteDrops } from "../../../src/app/inbox";
 
@@ -146,6 +146,9 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
   ends.current = { locked, gone, signedOut };
   const at = useRef(step.at);
   at.current = step.at;
+  /** One has just been saved, and nothing else is to be done about it: the next can be chosen. */
+  const through = useRef(false);
+  through.current = step.at === "saved" && step.sent !== "savedLocked" && step.sent !== "savedGone";
   /** Going back over the step a look took, by the page itself: what is shown has changed already. */
   const quiet = useRef(false);
   /** The list, and one of it, as the screen last drew them: for the page's history, which asks later. */
@@ -157,6 +160,13 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     window.addEventListener("rates", again);
     void import("./later").then(({ placesSoon }) => placesSoon()).catch(() => undefined);
     return () => window.removeEventListener("rates", again);
+  }, []);
+
+  // (the bar's own 导入账单, pressed when one has just been saved: the next one is to be chosen)
+  useEffect(() => {
+    const next = (): void => { if (through.current) setStep({ at: "file" }); };
+    addEventListener("again", next);
+    return () => removeEventListener("again", next);
   }, []);
 
   // One of the list being looked at is a step of the page's history: the phone's Back leads to the list, with all that
@@ -606,6 +616,9 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     else back();
   };
 
+  /** The person's word on something of theirs, kept and sent. */
+  const noted = (): void => { redraw((n) => n + 1); void sendOn(store); };
+
   /** Done, and back where the person came from; a vault that locked or went meanwhile is asked about again. */
   const done = (sent: Key): void => (sent === "savedLocked" ? ends.current.locked() : sent === "savedGone" ? ends.current.gone() : back());
 
@@ -629,7 +642,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
           ) : (
             <>
             <FilePicker again={step.why !== undefined} terms={isDemo() ? undefined : () => read?.("terms")} chosen={start} />
-            {step.at === "file" && <Statements store={store} />}
+            {step.at === "file" && <Statements store={store} changed={noted} />}
             {step.at === "file" && <section class="panel todo">
               <ShotsEntry chosen={start} />
               <EnterEntry store={store} changed={() => void sendOn(store)} row={{ said: t("enterNoStatement"), why: t("enterNoStatementWhy") }} />
@@ -813,6 +826,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
           </> : <button type="button" class="btn btn-primary btn-block" onClick={() => done(step.sent)}>
             {t("importDone")}
           </button>}
+          {kept && through.current && <StatementsLeft store={store} next={() => setStep({ at: "file" })} changed={noted} />}
         </section>
       );
     }

@@ -37,4 +37,22 @@ export default async (h) => {
     await h.wait(2000);
     await h.shot(`${way}-2`);
   }
+
+  // the app's own button for it, and the list of files: what each puts up, and how long that takes
+  for (const [name, css] of [["own", ".statement-sitting button"], ["files", "label[for=statement-file]"]]) {
+    await h.open("/demo", { store: {} });
+    h.check(await h.seen("h1[data-home]", 40000), "the home is up");
+    await h.calm();
+    await h.tap(".nav-import");
+    h.check(await h.seen(css, 20000), `${css} is there`);
+    await h.wait(1500);
+    await h.tap(css);
+    for (const s of [2, 4, 6, 9]) {
+      await h.wait(s * 1000);
+      await h.shot(`${name}-${s}`);
+    }
+    await h.glass({ do: "pull", x: 200, y: 110, tx: 200, ty: 820, s: 0.05, speed: 1800, end: 0 });
+    await h.wait(2000);
+    await h.shot(`${name}-put-away`);
+  }
 };
