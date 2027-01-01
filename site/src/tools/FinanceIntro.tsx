@@ -5,7 +5,7 @@ type Point = { icon: LucideIcon; zhName: string; enName: string; zh: string; en:
 
 /** What it does: only what MoneyLens does today (what is live: docs/status/moneylens.md). */
 const DOES: readonly Point[] = [
-  { icon: FileSpreadsheet, zhName: "导入账单", enName: "Import statements", zh: "从银行网站下载的 PDF、CSV、Excel、OFX/QFX，还有支付宝、微信的账单截图。几张卡、几个月的一次选好就行，是哪个账户从文件里认。", en: "The PDF, CSV, Excel and OFX/QFX files your bank's website gives you, and screenshots of Alipay and WeChat Pay bills. Several cards and months at once: it tells from each file which account it is for." },
+  { icon: FileSpreadsheet, zhName: "导入账单", enName: "Import statements", zh: "银行网站的 PDF、CSV、Excel、OFX/QFX 都能读。纸质的拍张照，手机银行、支付宝、微信里的截个图。几张卡、几个月的一次选好，是哪个账户它自己认。", en: "PDF, CSV, Excel and OFX/QFX files from your bank's website. On paper: take a photo. In your bank's app, Alipay or WeChat Pay: take a screenshot. Pick several cards and months at once, and it works out which account each one is for." },
   { icon: Coins, zhName: "现金和外币", enName: "Cash and other currencies", zh: "付了现金，几秒钟记一笔。人民币、美元按当天央行的汇率换成加元，合在一起算。", en: "Paid in cash? Write it down in seconds. Yuan and US dollars are turned into Canadian dollars at the central bank's rate for that day, and counted together." },
   { icon: Tags, zhName: "自动分类", enName: "Filed by itself", zh: "认得的商家自动分好。分错了改一次，以后同样的都照着分。", en: "Merchants it knows are filed for you. Correct one once, and the same ones follow from then on." },
   { icon: ChartPie, zhName: "一眼看清", enName: "Clear at a glance", zh: "这个月花了多少、还能花多少、钱去了哪、哪些每个月都在扣、接下来哪天进账哪天扣钱。", en: "What this month came to, what is left to spend, where it went, what is charged every month, and which days pay comes in and bills go out." },
