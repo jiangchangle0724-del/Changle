@@ -3790,6 +3790,17 @@ try {
     await demo.locator(".trip-day").first().getByRole("button", { name: "浪阁旅馆 Waveloft Inn 不是这次的", exact: true }).waitFor();
     assert.equal(await demo.locator(".trip-day").first().locator(".trip-line").count(), 3);
     await screen(demo, "demo-trips");
+    // (and it can be taken along: the way there on the map, and its flower)
+    await trip.getByRole("button", { name: "存成图", exact: true }).click();
+    const along = demo.locator("dialog.ask-sheet"), picture = demo.waitForEvent("download");
+    await along.getByRole("heading", { name: "带走这次旅行", exact: true }).waitFor();
+    await along.getByRole("img", { name: "一张图：去托菲诺 Tofino 的路和这次的花，花语是「去看世界」", exact: true }).waitFor();
+    await until(demo, `document.querySelector(".keep-picture").width === 1080`, "the trip's picture is drawn");
+    await along.getByRole("button", { name: "存成图片", exact: true }).click();
+    assert.equal((await picture).suggestedFilename(), "moneylens-2026-07-18.png");
+    await screen(demo, "demo-trip-picture");
+    await demo.goBack();
+    await along.waitFor({ state: "detached" });
     await trip.locator(".months-row").getByText("惠斯勒", { exact: true }).click();
     await trip.getByRole("heading", { name: "惠斯勒 Whistler", exact: true }).waitFor();
     await demo.getByRole("button", { name: "这次的每一笔", exact: true }).click();

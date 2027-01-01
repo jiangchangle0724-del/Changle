@@ -1,9 +1,13 @@
-// A year's or a month's flower as a picture to keep or to send (Keep.tsx): drawn on this device, three wide to four high.
-// It says when, and what the flower means; the amounts only when the person asks for them, and never a merchant's name.
+// A year's or a month's flower as a picture to keep or to send (Keep.tsx), and a trip's, under the map of where it was:
+// drawn on this device, three wide to four high. It says when, and what the flower means; the amounts only when the
+// person asks for them, and never a merchant's name.
+import { SIZES, type Point, type TripsMap } from "../../../src/app/map";
+
 export type Poster = {
-  /** "我的", or "我的 2026" over a month; and the year or the month, which is set large. */
+  /** "我的", or "我的 2026" over a month; and the year or the month, which is set large. Of a trip: when it was, and the place; `beside`: its English name, where that one is Chinese. */
   whose: string;
   large: string;
+  beside?: string;
   /** What the flower says, under its small heading. */
   saying: string;
   meaning: string;
@@ -11,12 +15,14 @@ export type Poster = {
   figures: string | null;
   brand: string;
   place: string;
+  /** Of a trip: its map, as so many pixels wide as `wide` says, where it was longest, and the colours of the flower's petals that stands there. */
+  trip?: { map: TripsMap; wide: number; main: Point | undefined; petals: readonly string[] };
 };
 export const POSTER = { w: 1080, h: 1440 } as const;
 
 /** `flower`: its picture, square. `ink`: a token's colour, asked of the page. */
 export function drawPoster(canvas: HTMLCanvasElement, flower: ImageData, p: Poster, ink: (token: string) => string, faces: string): void {
-  const { w, h } = POSTER, pen = canvas.getContext("2d")!;
+  const { w, h } = POSTER, pen = canvas.getContext("2d")!, { trip } = p;
   canvas.width = w;
   canvas.height = h;
   const paper = ink("--color-paper"), night = ink("--color-text"), soft = ink("--color-text-2");
@@ -47,16 +53,24 @@ export function drawPoster(canvas: HTMLCanvasElement, flower: ImageData, p: Post
     pen.fillText(text, x, typeof y === "number" ? y : y(now));
     return now;
   };
-  // (when it is stands behind the flower's upper petals, as large as the picture is wide, and whose it is, over that)
-  const large = write(p.large, 70, (size) => 380 + 0.2 * size, 420, 800, night, w - 130);
-  write(p.whose, 84, 352 - 0.52 * large, 54, 700, soft);
+  if (trip) {
+    // (the map from edge to edge, its land fading out under the name above it and the flower below)
+    drawMap(pen, trip, 284, w / trip.wide, ink);
+    write(p.whose, 84, 128, 36, 600, soft);
+    const size = write(p.large, 80, (size) => 150 + 0.9 * size, 132, 800, night, w - (p.beside ? 340 : 160)), from = 80 + pen.measureText(p.large).width + 28;
+    if (p.beside) write(p.beside, from, 150 + 0.9 * size, 60, 600, soft, w - from - 80);
+  } else {
+    // (when it is stands behind the flower's upper petals, as large as the picture is wide, and whose it is, over that)
+    const large = write(p.large, 70, (size) => 380 + 0.2 * size, 420, 800, night, w - 130);
+    write(p.whose, 84, 352 - 0.52 * large, 54, 700, soft);
+  }
 
   // the flower, and the soft shadow it throws on the paper
   const cut = document.createElement("canvas");
   cut.width = flower.width;
   cut.height = flower.height;
   cut.getContext("2d")!.putImageData(flower, 0, 0);
-  const size = 920, x = (w - size) / 2 + 6, y = 288;
+  const size = trip ? 640 : 920, x = trip ? 390 : (w - size) / 2 + 6, y = trip ? 636 : 288;
   pen.save();
   pen.shadowColor = faded(ink("--night"), 0.34);
   pen.shadowBlur = 90;
@@ -70,6 +84,51 @@ export function drawPoster(canvas: HTMLCanvasElement, flower: ImageData, p: Post
   if (p.figures) write(p.figures, 84, 1352, 34, 600, soft);
   write(p.brand, 84, 1404, 28, 700, night, 500);
   write(p.place, w - 84, 1404, 28, 500, soft, 460, "right");
+}
+
+/** One of the five petals of the flower that stands on the map, from its heart up (TripMap.tsx has the same one). */
+const PETAL = "M0-1.4C-3.9-3.9-4.3-8.6 0-10.8 4.3-8.6 3.9-3.9 0-1.4Z";
+
+/** A trip's map (TripMap.tsx draws the same on its page), from so far down, so many times as large. */
+function drawMap(pen: CanvasRenderingContext2D, { map, main, petals }: NonNullable<Poster["trip"]>, top: number, scale: number, ink: (token: string) => string): void {
+  const cobalt = ink("--cobalt"), paper = ink("--color-paper"), dot = (x: number, y: number, r: number, fill: string, edge = 0): void => {
+    pen.beginPath();
+    pen.arc(x, y, r, 0, 2 * Math.PI);
+    pen.fillStyle = fill;
+    pen.fill();
+    if (edge) { pen.lineWidth = edge; pen.strokeStyle = paper; pen.stroke(); }
+  };
+  pen.save();
+  pen.translate(0, top);
+  pen.scale(scale, scale);
+  // (a canvas draws no line that goes nowhere: each dot of land is a circle here)
+  const land = faded(cobalt, 0.34);
+  map.dots.forEach((d, i) => { for (const [, x, y] of d.matchAll(/M(-?[\d.]+)[ ,](-?[\d.]+)/g)) dot(Number(x), Number(y), SIZES[i]! / 2, land); });
+  const [gone] = map.trips;
+  pen.lineCap = "round";
+  pen.lineWidth = 2.2;
+  pen.strokeStyle = cobalt;
+  pen.stroke(new Path2D(gone!.way));
+  for (const at of gone!.at) if (at !== main) dot(at.x, at.y, 4, cobalt, 2);
+  if (main) {
+    pen.save();
+    pen.translate(main.x, main.y);
+    pen.scale(1.5, 1.5);
+    pen.lineWidth = 0.8;
+    pen.strokeStyle = paper;
+    for (const petal of petals) { const shape = new Path2D(PETAL); pen.fillStyle = petal; pen.fill(shape); pen.stroke(shape); pen.rotate((2 * Math.PI) / petals.length); }
+    dot(0, 0, 2.4, ink("--gel-amber"), 0.8);
+    pen.restore();
+  }
+  if (map.home) {
+    pen.translate(map.home.x, map.home.y);
+    dot(0, 0, 8, ink("--color-text"));
+    pen.lineWidth = 1.4;
+    pen.lineJoin = "round";
+    pen.strokeStyle = paper;
+    pen.stroke(new Path2D("M-4 .4 0-3.2 4 .4M-2.8-.4V3.4H2.8V-.4"));
+  }
+  pen.restore();
 }
 
 /** A colour as the page says it ("rgb(…)", "#…"), seen through. */

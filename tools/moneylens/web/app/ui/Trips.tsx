@@ -16,6 +16,7 @@ import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t } from "../i18n";
 import { DayTile } from "./Ahead";
 import { Blooms } from "./Bloom";
+import type { Stage } from "./bloomstage";
 import { categoryClass, Spend } from "./charts";
 import { amountText, moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { Figure } from "./figure";
@@ -27,6 +28,7 @@ import { dayText } from "./meters";
 import { Light } from "./MonthCard";
 import { PeriodPick } from "./pickers";
 import { isDemo, openRoom, roomRemote, useRates, type Room } from "./room";
+import { screen } from "./screen";
 import { Snack } from "./Snack";
 import { spanText } from "./span";
 import { TripMap } from "./TripMap";
@@ -38,6 +40,8 @@ const ROW = 6;
 const ASKED = 3;
 /** So many places of one day are named; of more, how many more. */
 const MANY = 2;
+
+const TripKeep = screen(() => import("./TripKeep"), "TripKeep", (m) => m.TripKeep, null);
 
 const lineName = ({ txn, classified }: Shown): string => classified.merchant ?? lineTitle(txn);
 /** A place, its English beside it. */
@@ -169,12 +173,17 @@ function Told({ vault, trip, inYear, year, choose, categoryText, own, today, out
   const at = inYear.findIndex((x) => x.id === trip.id), from = Math.max(0, Math.min(at - Math.floor(ROW / 2), inYear.length - ROW)), beside = useMemo(() => inYear.slice(from, from + ROW).reverse(), [inYear, from]);
   const months = useMemo(() => beside.map((x): MonthSum => { const s = x.sums.find((s) => s.currency === currency); return { month: x.id, spending: s?.spent ?? 0, income: 0, net: 0, lines: x.lines.length, shares: s?.shares ?? [] }; }), [beside, currency]);
   const open = spent && ((category: string | null): void => spent(trip.lines.filter((r) => r.classified.category === category || r.txn.splits?.some((p) => p.category === category))));
-  const byId = new Map(beside.map((x) => [x.id, x]));
+  const byId = new Map(beside.map((x) => [x.id, x])), [flower, setFlower] = useState<Stage | null>(null), [keeping, keep] = useState(false);
   return <>
     <article class="wallet-front trip-front" aria-labelledby="trip-name">
       <Light shares={sum!.shares} />
       <div class="trip-told">
-      <p class="trip-year">{t("tripsYearSum", { year, n: inYear.length, days: inYear.reduce((n, x) => n + x.days, 0) })}</p>
+      <div class="month-top">
+        <p class="trip-year">{t("tripsYearSum", { year, n: inYear.length, days: inYear.reduce((n, x) => n + x.days, 0) })}</p>
+        {flower && <button type="button" class="more-link" aria-haspopup="dialog" onPointerDown={() => void TripKeep.preload().catch(() => {})} onClick={() => keep(true)}>
+          <span>{t("keepOpen")}</span><Chevron />
+        </button>}
+      </div>
       <TripMap trips={inYear} at={trip.id} choose={choose} label={t("tripsMap", { list: inYear.map(tripName).join(comma()) })} />
       <h2 class="trip-name" id="trip-name"><Place of={place} /></h2>
       <p class="hint">{spanText(trip)}{trip.days > 1 && ` · ${t("tripsDays", { n: trip.days })}`}</p>
@@ -183,7 +192,8 @@ function Told({ vault, trip, inYear, year, choose, categoryText, own, today, out
       {(trip.days > 1 || others.length > 0) && <p class="month-story">{[trip.days > 1 && t("tripsPerDay", { amount: amount(Math.round(sum!.spent / trip.days)) }), ...others.map((s) => t("tripsToo", { amount: amountText(s.spent, s.currency) }))].filter(Boolean).join(getLang() === "zh" ? "，" : ", ")}</p>}
       </div>
       <Blooms of={vault.id} months={months} month={trip.id} choose={choose} currency={currency} categoryText={categoryText} open={open}
-        named={(id) => { const x = byId.get(id)!; return { short: placeOf(x).main, said: `${tripName(x)}, ${spanText(x)}` }; }} />
+        named={(id) => { const x = byId.get(id)!; return { short: placeOf(x).main, said: `${tripName(x)}, ${spanText(x)}` }; }} lend={setFlower} />
+      {keeping && <TripKeep stage={flower} trip={trip} back={() => keep(false)} />}
     </article>
     {offered}
     <Diary key={trip.id} trip={trip} currency={currency} days={sum!.days} own={own} today={today} categoryText={categoryText} out={out} />

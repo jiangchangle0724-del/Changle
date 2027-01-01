@@ -3291,7 +3291,8 @@ was no trip (a `notice`). Both go when the line or the vault goes.
 
 | Threat | How | What stands against it |
 |---|---|---|
-| Somebody looking over the person's shoulder, or at their open device, sees where they were | A screen that says it plainly | It says no more than the lines beside it do; it is behind the same sign-in, and on no picture that can be taken along (1.37) |
+| Somebody looking over the person's shoulder, or at their open device, sees where they were | A screen that says it plainly | It says no more than the lines beside it do, and it is behind the same sign-in |
+| A picture that is sent on says where somebody was, and when | A trip can be taken along as a picture (`TripKeep.tsx`): its place, its days, the way there and its flower | That is what such a picture is of, and what the person sees before they send it. It is made when they press for it, on the device, like a month's (1.37): no amounts unless the box is ticked that time, and never a merchant's name |
 | A wrong trip is told as if it were so | A web shop's line names its company's town | Signs are weighed (`trips.ts`): a website, a monthly charge and a place gone to every week are none; flights and rooms paid for before are only offered; "this wasn't a trip" is one press, and can be taken back |
 | The person's word is lost or put on another line | The line a trip is known by is removed, or its copy is | A word on a trip that is not there counts for nothing; of two copies the one the person said something of is kept (`transactions.ts`) |
 
