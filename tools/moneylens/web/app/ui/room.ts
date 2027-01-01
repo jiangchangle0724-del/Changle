@@ -2,8 +2,9 @@ import { openLedger } from "../../../src/app/relationships";
 // This device's copy of the vault, opened: for the open vault's screen and for the import screen laid over it, each
 // of which holds it while it is shown (one tab at a time: src/web/idbcache.ts).
 import { useEffect, useState } from "preact/hooks";
-import { accounts, goByFunds } from "../../../src/app/ledger";
+import { accounts, bookOf, goByFunds } from "../../../src/app/ledger";
 import { yearsWanted } from "../../../src/app/onemoney";
+import { unsorted } from "../../../src/app/unsorted";
 import type { OpenVault } from "../../../src/vault/crypto";
 import { MemoryCache } from "../../../src/vault/memory";
 import type { Store } from "../../../src/vault/sync";
@@ -12,14 +13,19 @@ import { HttpRemote } from "../../../src/web/remote";
 import type { Remote } from "../../../src/vault/sync";
 
 /**
- * Has the exchange rates ready that a book in more than one currency is told in one by (rates.ts), and, for one with a
- * payment app's bill in it, what tells the cards' lines that only put money into the app (funds.ts); nothing for any
- * other. Whatever comes of it, the book can be shown: without them, each currency is added up by itself.
+ * Has ready what some books are told by and others are not: for one with a line that nothing files, the cities' lists of
+ * shops (places.ts); for one in more than one currency, the exchange rates that it is told in one by (rates.ts); for one
+ * with a payment app's bill in it, what tells the cards' lines that only put money into the app (funds.ts). Whatever
+ * comes of it, the book can be shown: without them, those lines are not filed yet, and each currency is added up by itself.
  */
 export async function priced(store: Store): Promise<void> {
+  // (waited for this long and no longer, script and all: the book is shown without them and drawn again when they come.
+  // The demo's shops are made up, and in no city's list)
+  if (!demo && !bookOf(store).places && unsorted(store).length)
+    await Promise.race([import("./later").then(({ placesSoon }) => placesSoon()).catch(() => undefined), new Promise((done) => setTimeout(done, 300))]);
   if (accounts(store).some((a) => a.wallet && a.wallet !== "cash")) await import("../../../src/app/funds").then(({ fundsOf }) => { if (goByFunds(fundsOf)) dispatchEvent(new Event("rates")); }).catch(() => undefined);
   // (which years: the day in London does)
-  if (yearsWanted(store, new Date().toISOString().slice(0, 10)).length) await import("./rates").then(({ ratesFor }) => ratesFor(store)).catch(() => undefined);
+  if (yearsWanted(store, new Date().toISOString().slice(0, 10)).length) await import("./later").then(({ ratesFor }) => ratesFor(store)).catch(() => undefined);
 }
 
 /** For a screen that is up while a first line in another currency is saved or comes from another device: the rates are fetched, and it is drawn again with them. */

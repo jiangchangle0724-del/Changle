@@ -1,0 +1,17 @@
+Changed: of each list only the names and the kinds of business were used, and the kinds were put into this app's own categories. What the app downloads (/assets/places-....bin) holds a number for each name, and no names. Names that are a person's were left out.
+None of these cities has anything to do with this app, or endorses it.
+
+Contains information licensed under the Open Government Licence - Vancouver.
+    Business licences; Storefronts inventory: https://opendata.vancouver.ca/pages/licence
+Contains information licensed under the Open Government Licence - Burnaby.
+    Business Licences: https://data.burnaby.ca/pages/open-government-licence
+Contains information licensed under the Open Government Licence - City of New Westminster.
+    Business Licenses (Residents): https://opendata.newwestcity.ca/
+Contains information licensed under the Open Government Licence - Township of Langley.
+    Business Licenses: https://data-tol.opendata.arcgis.com/
+Contains information licensed under the Open Government Licence - City of Kelowna.
+    Business Licences: https://opendata.kelowna.ca/
+Contains information licensed under the Open Government Licence - City of Calgary.
+    Calgary Business Licences: https://data.calgary.ca/d/vdjc-pybd
+Contains information licensed under the Open Government Licence - Toronto.
+    Municipal Licensing and Standards, Business Licences and Permits: https://www.toronto.ca/city-government/data-research-maps/open-data/open-data-licence/

@@ -725,6 +725,9 @@ try {
   assert.notEqual((await standing(page)).vault, firstVault);
   await until(page, "history.state === null", "erasing left no history step");
 
+  // (the cities' lists of shops: for a line that nothing files, or an import, and never for an empty book: src/app/local.ts)
+  const listsAsked = (): number => asked.filter((line) => line.includes("/assets/places-")).length;
+  assert.equal(listsAsked(), 0, "an empty book asked for the cities' lists of shops");
   // ---- importing a statement: which account first; then the file, read on this device; what it leaves open is asked;
   // the preview saves nothing; saved, it is sealed in the vault and sent (the statements are invented)
   // Check every app module, including Import and chunks shared with the demo. Only the reader worker
@@ -817,6 +820,7 @@ try {
   await screen(page, "import-preview");
   // nothing was saved by the preview
   assert.equal(times("sync/push"), pushedBefore);
+  assert.equal(listsAsked(), 1, "the import, opened three times, asks for the cities' lists of shops once");
   await page.getByRole("button", { name: "存进保险库（3 笔）" }).click();
   await title(page, "存好了").waitFor();
   await page.getByText("新加了 3 笔。", { exact: true }).waitFor();
