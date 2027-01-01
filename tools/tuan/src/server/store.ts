@@ -2080,12 +2080,13 @@ export async function goodsOf(db: D1Database, offerIds: string[], limit: number,
 const WRITINGS_MAX = 28;
 /**
  * How a text of the database is compared with these (T127, src/engine/alike.ts; they're in simplified characters): its
- * traditional characters, those of them that matter here, count as the simplified ones, so 餃子 is found by 饺子. The
- * characters come from the table, never from what's typed, so they stand in the SQL as they are.
+ * traditional characters, those of them that matter here, count as the simplified ones, so 餃子 is found by 饺子, and letters
+ * with a mark as the letters they are (T228). The characters come from the table, never from what's typed, so they stand in
+ * the SQL as they are.
  */
 function comparedWith(texts: readonly string[]): (expr: string) => string {
   const pairs = writings(texts).slice(0, WRITINGS_MAX);
-  return (expr) => pairs.reduce((inner, [other, char]) => `replace(${inner}, '${other}', '${char}')`, `lower(${expr})`);
+  return (expr) => pairs.reduce((inner, [other, char]) => `replace(${inner}, '${other}', '${char === "'" ? "''" : char}')`, `lower(${expr})`);
 }
 
 /**

@@ -54,6 +54,12 @@ describe("the same word, however it's written", () => {
     expect(seeker("")("anything")).toBe(true);
   });
 
+  it("finds a word whether its marks were typed or not, and an iPhone's own apostrophe as the plain one (T228)", () => {
+    for (const [typed, name] of [["creme brulee", "Crème brûlée"], ["crème", "Creme caramel"], ["CAFÉ", "Cafe latte"], ["banh mi", "Bánh mì thịt nướng"], ["pho", "Phở bò"], ["jalapeno", "Jalapeño poppers"], ["eclair", "Éclairs (6)"], ["grandma's", "Grandma’s dumplings"], ["Grandma’s", "Grandma's dumplings"], ["bo kho", "Bò kho – beef stew"], ["da lat", "Đà Lạt coffee"]] as const)
+      expect(seeker(typed)(name), `${typed} in ${name}`).toBe(true);
+    expect(seeker("creme")("Cream puff")).toBe(false);
+  });
+
   it("finds a merchant's customer however the name is written", () => {
     const order = { name: "陳小姐", code: "K7M2QX", phone: "604-555-0131", seq: 3, tail: "0131", place: "列治文", lines: [{ name: "韭菜水餃" }] };
     expect(orderFound("陈", order, plainOf)).toBe(true);
@@ -107,6 +113,20 @@ describe("the two searches", () => {
     expect(await find("小铺")).toHaveLength(6);
   });
 
+  it("home's finds a good by its letters with or without their marks, either way round", async () => {
+    const { id } = await shelf(["Crème brûlée", "Éclairs", "Creme caramel", "Bánh mì", "Phở bò", "Grandma’s dumplings", "Jalapeño poppers", "Bún chả giò", "Gỏi cuốn"]);
+    const find = async (q: string) => (await call<SearchPage>("GET", `/search?q=${encodeURIComponent(q)}`)).data.goods.filter((good) => good.offerId === id).map((good) => good.name);
+    for (const typed of ["creme", "crème", "Crème"]) expect((await find(typed)).sort(), typed).toEqual(["Creme caramel", "Crème brûlée"]);
+    expect(await find("creme brulee")).toEqual(["Crème brûlée"]);
+    expect(await find("eclair")).toEqual(["Éclairs"]);
+    expect(await find("banh mi")).toEqual(["Bánh mì"]);
+    expect(await find("pho bo")).toEqual(["Phở bò"]);
+    for (const typed of ["grandma's", "Grandma’s"]) expect(await find(typed), typed).toEqual(["Grandma’s dumplings"]);
+    expect(await find("jalapeno")).toEqual(["Jalapeño poppers"]);
+    expect(await find("cha gio")).toEqual(["Bún chả giò"]);
+    expect(await find("goi cuon")).toEqual(["Gỏi cuốn"]);
+  });
+
   it("takes the longest and most many-sided thing that can be typed", async () => {
     const { id } = await shelf(["乾麵"]);
     // forty characters, four words, each with more than one traditional character for it
@@ -115,6 +135,7 @@ describe("the two searches", () => {
     expect(said(res)).toBe("ok");
     expect(res.data.goods).toEqual([]);
     expect((await call<SearchPage>("GET", `/search?q=${encodeURIComponent("干面")}`)).data.goods.some((good) => good.offerId === id)).toBe(true);
+    for (const typed of ["aeiouc nd' aeiou'cnd edcba'nuo iaeouncd'", "乾麵臺裡後發鍾餘 aeiouc'nd 鬆麯鹹薑籤獃雞麼 duncoaie'"]) expect(said(await call("GET", `/search?q=${encodeURIComponent(typed)}`)), typed).toBe("ok");
   });
 
   it("a shop's own finds what a good is called in the other language, either way of writing, and by its other names", async () => {

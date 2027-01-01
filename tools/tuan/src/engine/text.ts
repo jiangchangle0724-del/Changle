@@ -38,8 +38,12 @@ export function cleanLines(input: unknown, max: number): string {
 /** …so many characters of it, and no half of an emoji that was joined at the cut. */
 const cutAt = (text: string, max: number): string => Array.from(text).slice(0, max).join("").replace(/\u200d$/, "").trim();
 
-/** A text as searches compare it: width and case set aside. (In whatever characters it's written too: src/engine/alike.ts.) */
-export const asCompared = (text: string): string => asSeen(text).normalize("NFKC").toLowerCase();
+/** Letters with a mark as the letters they are: crème, creme; phở, pho. */
+const unmarkedLetters = (text: string): string =>
+  /[\u00c0-\u024f\u1e00-\u1eff]/.test(text) ? text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/ø/g, "o").normalize("NFC") : text;
+/** A text as searches compare it: width, case and marks set aside, and a phone's own quotes and dashes plain. (In whatever characters it's written too: src/engine/alike.ts.) */
+export const asCompared = (text: string): string =>
+  unmarkedLetters(asSeen(text).replace(/[\u2018\u2019\u02bc\u00b4`]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010-\u2015\u2212]/g, "-").normalize("NFKC").toLowerCase());
 
 // What a Chinese keyboard types wide (１２。５, ＠) is what it stands for.
 /** A number as it's typed: its digits and its point. */

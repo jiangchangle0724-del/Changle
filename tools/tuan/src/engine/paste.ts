@@ -1216,6 +1216,8 @@ const wholeOf = (text: string): string => {
   return word ? `1 ${word.toLowerCase()}` : "";
 };
 const SIZE_OF = SIZE.source.slice(1, -1);
+/** A name, then what it comes in, one after another ("烤鸭 半只/整只", "水饺（猪肉/韭菜）", "Duck: half / whole"). */
+const LISTED = /^(.*?[\p{L}\d)])\s*[:(\s]\s*([^\s/|、():]+(?:\s*[/|、]\s*[^\s/|、():]+)+)\s*\)?$/u;
 const PAID = String.raw`(?:(?:ca|cad|c)? ?\$ ?(?:${NUM})(?![\d.])|(?<![\d.])(?:${NUM}) ?(?:刀|元|块钱?|加币|加元|\$(?!\d)))`;
 const PAID_LOOSE = String.raw`(?:${PAID}|(?<![\d.])(?:${NUM})(?![\d.]))`;
 /** "$16（小份） $27（大份）", "$5/6个 $9/12个", "$17 small, $29 large": a price with its size behind it. */
@@ -1468,19 +1470,38 @@ function pass(lines: readonly string[], loose: boolean): Pasted {
     while (rows[to]?.entries.length === 1 && !rows[to].mark && (rows[to].entries[0].name ? SIZE.test(rows[to].entries[0].name) : rows[to].entries[0].variant || rows[to].entries[0].pack)) to++;
     return to - at > 2 ? to - at - 1 : 0;
   };
+  /** "烤鸭 半只/整只", "水饺（猪肉/韭菜）": a name with what it comes in, and a line for each under it: its name without them, and those lines' goods. */
+  const listedUnder = (at: number): { name: string; kinds: Entry[] } | null => {
+    const { entries, text, not } = rows[at];
+    const m = entries.length || not ? null : LISTED.exec(text);
+    if (!m || TITLE.test(m[1]) || LIST_NAME.test(m[1]) || NOT_GOODS.test(m[1]) || REACH.test(text)) return null;
+    const own = (words: string) => words.replace(/\s+/g, "").toLowerCase();
+    const comes = new Set(m[2].split(/[/|、]/).map(own));
+    const kinds: Entry[] = [];
+    for (let row = rows[at + 1]; row?.entries.length === 1 && !row.mark; row = rows[at + 1 + kinds.length]) {
+      const [good] = row.entries;
+      const said = good.name || good.variant || good.pack;
+      // ("Original $5" is one of them too, whatever the word says of a price elsewhere)
+      const kind = said || (/^[\p{L} ]+/u.exec(row.text)?.[0].trim() ?? "");
+      if (!comes.delete(own(kind))) break;
+      kinds.push(said ? good : { ...good, name: kind });
+    }
+    return kinds.length > 1 ? { name: m[1], kinds } : null;
+  };
   let skip = 0;
   /** what stands above was a good and its kinds, whatever the rest of the list is like */
   let told = false;
   for (const [at, row] of rows.entries()) {
     if (at < skip) continue;
     // (a line between the name and its sizes is said of it: the name is the one above)
-    const under = (above.every((one) => one.head) && sizesUnder(at)) || kindsUnder(at);
+    const listed = listedUnder(at);
+    const under = listed?.kinds.length ?? ((above.every((one) => one.head) && sizesUnder(at)) || kindsUnder(at));
     if (under && !(row.no === 1 && goods.length && (numbered || joining) && !goesOn(at))) {
       drop();
-      const text = trimmed(unTagged(row.text));
+      const text = trimmed(unTagged(listed?.name ?? row.text));
       const own = asNamed(text);
       const name = own?.name || cut(shown(text), NAME_MAX);
-      const kinds = rows.slice(at + 1, at + 1 + under).flatMap((one) => one.entries);
+      const kinds = listed?.kinds ?? rows.slice(at + 1, at + 1 + under).flatMap((one) => one.entries);
       for (const one of kinds)
         // (one line under it, in so many words, is what it is; more than one are what it comes in)
         put(kinds.length > 1 || one.variant ? { ...one, name, variant: cut([one.name, one.variant].filter(Boolean).join(" ") || one.pack, VARIANT_MAX), detail: [own?.detail, one.detail].filter(Boolean).join("\n"), unit: one.unit ?? own?.unit ?? null, pack: one.name || one.variant ? one.pack || (own?.pack ?? "") : (own?.pack ?? "") } : { ...one, name, detail: [one.name, one.detail].filter(Boolean).join("\n"), unit: one.unit ?? own?.unit ?? null, pack: one.pack || (own?.pack ?? "") });

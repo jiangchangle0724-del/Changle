@@ -1503,6 +1503,10 @@ addresses or orders (the privacy page says so).
 One word is written two ways here and one thing has several names: 餃子 and 饺子; 土豆, 薯仔 and 马铃薯 (T127, 2026-12-24;
 `src/engine/alike.ts`). Until then a search in traditional characters found nothing by itself, and waited for Claude.
 
+Letters with a mark are found by the letters they are, and the other way round (T228, 2027-01-01): creme and Crème, banh mi and
+Bánh mì, pho and Phở; an iPhone's own apostrophe is the plain one. `asCompared` takes the marks off both sides; the database is
+told which they are for the letters typed (`MARKED` in `src/engine/alike.ts`, the commonest on a menu here).
+
 * **Both are compared in simplified characters**, what's typed and what it's looked for in, one character for one, so
   what was found can be marked where it is. A character that's a word of its own in both (面 and 麵) counts as one: it
   finds a little more, never less.
