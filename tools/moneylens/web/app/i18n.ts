@@ -661,6 +661,12 @@ const STRINGS = {
 
   // ---------- erasing the vault: at once with it open, in seven days without it ----------
   eraseLink: { zh: "清空保险库", en: "Erase the vault" },
+  moreGoals: { zh: "在存的钱，各存到了哪一步", en: "What you are saving toward, and how far along" },
+  moreOverview: { zh: "这个月的钱花在了哪，一圈看清", en: "Where this month's money went, in one ring" },
+  moreReport: { zh: "一年的进和出，一个月一个月看", en: "The year's money in and out, month by month" },
+  morePrivacy: { zh: "存着什么、导出、更正记录", en: "What is kept, exports and corrections" },
+  moreDevices: { zh: "登录着的设备，和最近发生的事", en: "Signed-in devices, and what happened lately" },
+  moreRules: { zh: "改分类、删规则或商家名", en: "Change categories or remove rules and names" },
   moreErase: { zh: "把存在这里的账全部删掉", en: "Delete everything kept here" },
   moreFeedback: { zh: "哪里不好用、想要什么，直接说", en: "What gets in your way, and what you would like" },
   moreSurvey: { zh: "选填问卷，约 2 分钟", en: "Optional questions, about 2 minutes" },
