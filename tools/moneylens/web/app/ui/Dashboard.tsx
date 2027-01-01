@@ -13,15 +13,17 @@ import { taxSeason } from "../../../src/app/taxseason";
 import { reviewDue } from "../../../src/app/reviewDue";
 import type { StatementDue } from "../../../src/app/statements";
 import { unsorted } from "../../../src/app/unsorted";
+import { CARD_PAYMENT } from "../../../src/core/classify";
+import { daysBetween } from "../../../src/core/dates";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store } from "../../../src/vault/sync";
 import { getLang, t } from "../first-words";
-import { Accounts, type Lifted } from "./Accounts";
+import { Accounts, cardOf, type Lifted } from "./Accounts";
 import { Ahead } from "./Ahead";
 import { DoorArt } from "./art";
 import { Spend, monthName, monthSaid } from "./charts";
-import { todayHere, useLang } from "./common";
-import { Chevron, MARK, Sign, Swatch } from "./glyphs";
+import { amountText, todayHere, useLang } from "./common";
+import { Chevron, MARK, Sign, signOf, Swatch } from "./glyphs";
 import { askedLast, type LedgerPick } from "./ledger-shared";
 import { heldName } from "./MerchantName";
 import { dayText, useSpendBars } from "./meters";
@@ -129,6 +131,9 @@ export function HomeWays({ store, vault, spent, changed }: { store: Store; vault
   </div>;
 }
 
+/** A card is among what there is to do from a week before its last day on. */
+const SOON = 8;
+
 /** The month the person last chose on the home, for coming back to it from a screen laid over it. No amounts. */
 let chosen: { vault: string; currency?: string; month?: string } | null = null;
 
@@ -194,9 +199,15 @@ export function Dashboard({ store, coming, vault, worth, importing, ledger, over
   const year = storyYear(today), tale = year && of && of.months.filter((m) => m.month.startsWith(year) && m.lines > 9).length > 1 ? year : null;
   // (from February to the end of April, until its table has been saved)
   const filing = taxes ? taxSeason(today) : null, filed = filing && of?.months.some((m) => m.month.startsWith(filing) && m.lines > 9) && !taxSaved(store, filing) ? filing : null;
+  // (a card that has to be paid within days: its last one is no day to find out)
+  const paying = home.accounts.flatMap((a, i) => (a.pay && daysBetween(today, a.pay.by) < SOON ? [{ a, i, pay: a.pay }] : [])).sort((x, y) => x.pay.by.localeCompare(y.pay.by)), first = paying[0];
+  const payment = ({ pay, a }: (typeof paying)[number], key: "todoPay" | "cardPay"): string => t(key, { name: heldName(a.name), day: dayText(pay.by, today), amount: amountText(pay.left, pay.currency) });
   // (VAULT-5) the person is reminded to keep an export: with lines in the vault, not in the demo
   const reminder = home.lines > 0 && !isDemo() ? reminderOf(store) : null;
   const todo = [
+    first && { key: "pay", sign: signOf(CARD_PAYMENT), said: paying.length > 1 ? t("todoPayMany", { n: paying.length }) : payment(first, "todoPay"),
+      why: paying.length > 1 ? paying.map((x) => `${heldName(x.a.name)} ${payment(x, "cardPay")}`).join(zh ? "、" : "; ") : t("todoPayWhy") + (first.pay.least === undefined || first.pay.paid >= first.pay.least ? "" : t("todoPayLeast", { amount: amountText(first.pay.least - first.pay.paid, first.pay.currency) })),
+      go: paying.length > 1 && calendar ? calendar : () => ledger(first.a.id, cardOf(first.a, first.i, today)) },
     ready.length > 0 && { key: "statements", sign: MARK.export, said: t("todoStatements", { n: ready.reduce((n, s) => n + Math.max(1, s.missing.length), 0) }), why: ready.map(readyOf).join(zh ? "、" : "; "), go: importing },
     unfiled > 0 && sort && { key: "sort", said: t("sortPrompt", { n: unfiled }), why: t("sortPromptWhy"), go: sort },
     due && review && { key: "review", sign: MARK.month, said: t("reviewPrompt", { month: monthName(due) }), why: t("reviewPromptWhy"), go: () => review(due) },

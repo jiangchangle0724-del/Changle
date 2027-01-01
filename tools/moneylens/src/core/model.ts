@@ -79,6 +79,9 @@ export type ParsedStatement = {
   closing?: number;
   /** The day the closing balance is as of. */
   closingAsOf?: Day;
+  /** A card's: the day it has to be paid by, and the least that has to be paid, as the statement says (cardbill.ts). */
+  due?: Day;
+  least?: number;
   /** Posted lines, oldest first. */
   lines: ParsedLine[];
   /** How many lines couldn't be read and were skipped. */
@@ -253,6 +256,10 @@ export type ImportRecord = {
   reconciliation: "reconciled" | "mismatch" | "unchecked";
   opening?: number;
   closing?: number;
+  /** A card's: the day it has to be paid by and the least that has to be paid, as its statement says; and whether the person said that it is (src/app/dues.ts). */
+  due?: Day;
+  least?: number;
+  settled?: boolean;
   /** The last four digits its file named, where the account it went into does not go by them, or is of another kind than the file says: the next file with them comes to it (whose.ts). */
   number?: string;
 };

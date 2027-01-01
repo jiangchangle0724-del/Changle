@@ -6,6 +6,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { isUnsorted, queryIndex, queryLines, ledgerTotals, runningBalances, recentSearches } from "../../../src/app/query";
 import { accounts, bookOf, imports, storedTxns, txns } from "../../../src/app/ledger";
+import { duesOf } from "../../../src/app/dues";
 import { accountNow } from "../../../src/app/home";
 import { offeredFor, usualOf, type Usual } from "../../../src/app/usual";
 import { monthly } from "../../../src/core/analytics";
@@ -25,6 +26,7 @@ import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
 import { amountText, moneyText, Note, sentences, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { CardBill } from "./CardBill";
 import { CategoryPick } from "./CategoryPick";
 import { Chevron, Sign, SIGN, Swatch } from "./glyphs";
 import { accountColour, CardHead, standsUnder, type Lifted } from "./Accounts";
@@ -214,6 +216,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
       ...(now.balance === null ? { figure: pressed?.figure, said: pressed?.said } : { figure: amountText(now.balance, a.currency), said: standsUnder({ kind: a.kind, wallet: a.wallet, ...now }, today) }) };
   }, [ready, changes, filter, today]);
   const head = (face ?? pressed) && <CardHead card={(face ?? pressed)!} />;
+  const bill = ready && filter && !only ? duesOf(ready, today).find((d) => d.card === filter) : undefined;
   // (the account chosen is brought into sight among the others, sideways only: the page stays where it is)
   const loaded = !!result;
   useLayoutEffect(() => {
@@ -355,6 +358,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
         <button type="button" class="btn btn-small" onClick={() => { searches.delete(vault); setRecent([]); field.current?.focus(); }}>{t("ledgerClearRecent")}</button>
       </div>}
       {head}
+      {bill && !search && <CardBill store={store} due={bill} today={today} changed={() => keep(store)} />}
       {chosen && <AccountTools key={chosen.id} store={store} account={chosen} lines={txns(store, chosen.id).length} did={did} joined={(keep, name) => {
         setFilter(keep); setMost(PAGE); setOpen(null); setUndo(null); setJoined(name);
       }}>

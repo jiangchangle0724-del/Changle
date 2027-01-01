@@ -372,8 +372,10 @@ function Stands({ told, cover, p, words, ways, accounts }: { told: Told; cover?:
       if (!told.ahead.length) return <Card said={t("askCardNone")} {...go} story={owes(told.owed).length === 1 && amounts(t("askCardOwes", { amount: amountText(-owes(told.owed)[0]!.balance!, owes(told.owed)[0]!.currency) }))} />;
       return <>{told.ahead.map(({ currency, items }) => {
         const next = items[0]!, owed = owes(told.owed.filter((a) => a.id === next.to))[0];
-        return <Card key={currency} said={tidied(t("askCardNext", { name: heldName(next.name) }))} figure={dayText(next.day, today)} word light="card-payment" {...calendar(next.day)}
-          story={amounts(together(t(next.stated ? "askStated" : "askAbout", { amount: (next.about ? roundText : amountText)(next.amount, currency), when: awayText(next.day, today) }), owed && -owed.balance! !== next.amount && t("askCardOwes", { amount: amountText(-owed.balance!, currency) })))}>
+        // (the day its statement gives is the one to know; when it is usually paid comes after)
+        const day = next.by ?? next.day;
+        return <Card key={currency} said={tidied(t(next.by ? "askCardBy" : "askCardNext", { name: heldName(next.name) }))} figure={dayText(day, today)} word light="card-payment" {...calendar(day)}
+          story={amounts(together(t(next.stated ? "askStated" : "askAbout", { amount: (next.about ? roundText : amountText)(next.amount, currency), when: awayText(day, today) }), next.day < day && t("askCardUsual", { day: dayText(next.day, today) }), owed && -owed.balance! !== next.amount && t("askCardOwes", { amount: amountText(-owed.balance!, currency) })))}>
           {items.length > 1 && <Steps items={items} currency={currency} today={today} own={own} />}
         </Card>;
       })}</>;

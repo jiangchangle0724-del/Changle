@@ -24,9 +24,18 @@ export const accountColour = (index: number): string => `acct-${index % CARD_COL
 /** The classes of its card: the colour, and (for the first ones) the name it moves under. One on a screen, no more. */
 export const cardClass = (index: number): string => `${accountColour(index)}${index < NAMED ? ` wc-${index}` : ""}`;
 
-/** What stands under an account's balance: when its next statement can come in, how far it is known, or what it is. */
-export const standsUnder = (a: Pick<HomeAccount, "kind" | "wallet" | "asOf" | "due">, today: Day): string =>
-  a.due?.next ? t("cardNext", { day: dayText(a.due.next.ready, today) }) : a.asOf ? t("cardKnown", { day: dayText(a.asOf, today) }) : kindText(a.kind, a.wallet);
+/** What stands under an account's balance: what has to be paid on it and by when, when its next statement can come in, how far it is known, or what it is. */
+export const standsUnder = (a: Pick<HomeAccount, "kind" | "wallet" | "asOf" | "due" | "pay">, today: Day): string =>
+  a.pay ? t("cardPay", { day: dayText(a.pay.by, today), amount: amountText(a.pay.left, a.pay.currency) })
+    : a.due?.next ? t("cardNext", { day: dayText(a.due.next.ready, today) }) : a.asOf ? t("cardKnown", { day: dayText(a.asOf, today) }) : kindText(a.kind, a.wallet);
+
+/** An account of the home's, in its place there, as the card it is drawn as. */
+export function cardOf(a: HomeAccount, index: number, today: Day): Lifted & { figure: string; said: string } {
+  // (with no balance known, what went out this month; or came back, where that was more)
+  const figure = a.balance === null && a.spent < 0 ? moneyText(-a.spent, a.currency) : amountText(a.balance ?? a.spent, a.currency);
+  return { id: a.id, name: heldName(a.name), kind: a.kind, ...(a.wallet ? { wallet: a.wallet } : {}), currency: a.currency, index, figure,
+    said: a.balance === null && !a.pay ? t(a.spent < 0 ? "monthReturned" : "monthSpent", { month: monthName(a.month) }) : standsUnder(a, today) };
+}
 
 export function Accounts({ accounts, worth, today, open, go }: { accounts: HomeAccount[]; worth: Net[]; today: Day; open: (id: string, card: Lifted) => void; go: () => void }) {
   const known = worth.filter((net) => net.today !== null), only = known.length === 1 ? known[0]! : null, missing = worth.reduce((n, net) => n + (net.missing ?? 0), 0);
@@ -47,16 +56,12 @@ export function Accounts({ accounts, worth, today, open, go }: { accounts: HomeA
     </h2>
     {said && <p class="hint accounts-said">{parted(said)}</p>}
     <ul class="wallet-cards">{accounts.map((a, i) => {
-      // (with no balance known, what went out this month; or came back, where that was more)
-      const figure = a.balance === null && a.spent < 0 ? moneyText(-a.spent, a.currency) : amountText(a.balance ?? a.spent, a.currency);
-      const under = a.balance === null ? t(a.spent < 0 ? "monthReturned" : "monthSpent", { month: monthName(a.month) }) : standsUnder(a, today);
-      const due = a.due && (a.due.missing.length > 0 || a.due.behind);
-      const name = heldName(a.name);
+      const card = cardOf(a, i, today), due = a.due && (a.due.missing.length > 0 || a.due.behind);
       return <li key={a.id} class={`wallet-card ${cardClass(i)}`}>
-        <button type="button" class="wallet-card-face" onClick={() => open(a.id, { id: a.id, name, kind: a.kind, wallet: a.wallet, currency: a.currency, index: i, figure, said: under })}>
-          <span class="wallet-card-name">{name}</span>
-          <span class="wallet-card-figure">{figure}</span>
-          <span class="wallet-card-facts">{due ? <span class="wallet-card-due">{t("cardDue")}</span> : under}</span>
+        <button type="button" class="wallet-card-face" onClick={() => open(a.id, card)}>
+          <span class="wallet-card-name">{card.name}</span>
+          <span class="wallet-card-figure">{card.figure}</span>
+          <span class="wallet-card-facts">{due && !a.pay ? <span class="wallet-card-due">{t("cardDue")}</span> : card.said}</span>
           <span class="sr-only">{t("homeAccountLines", { n: a.lines })}</span>
         </button>
       </li>;

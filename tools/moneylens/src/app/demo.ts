@@ -87,11 +87,11 @@ export function fillDemo(store: Store, today: Day): void {
   /** What was put on the card the month before: each month pays that off, so the card owes no more than a month. */
   let owed = 98650;
   const balances = new Map([[chequing, 480000], [credit, -owed], [savings, 1200000]]);
-  const statement = (account: string, from: Day, to: Day, lines: Line[], duplicate = false): void => {
+  const statement = (account: string, from: Day, to: Day, lines: Line[], duplicate = false, asks: { due?: Day; least?: number } = {}): void => {
     const importId = id();
     const opening = balances.get(account)!;
     const closing = opening + lines.reduce((sum, l) => sum + l.amount, 0);
-    put("import", BOOK, { id: importId, account, parser: "demo-csv", at: `${to}T00:00:00.000Z`, from, to, lines: lines.length, duplicates: 0, reconciliation: "reconciled", opening, closing });
+    put("import", BOOK, { id: importId, account, parser: "demo-csv", at: `${to}T00:00:00.000Z`, from, to, lines: lines.length, duplicates: 0, reconciliation: "reconciled", opening, closing, ...asks });
     for (const l of lines) put("txn", groupOf(account), { ...l, importId, parser: "demo-csv" });
     // A second copy of the very same statement retains its stated balances, rather than inventing a second debit.
     if (!duplicate) balances.set(account, closing);
@@ -139,7 +139,7 @@ export function fillDemo(store: Store, today: Day): void {
     }
     const spent = -card.reduce((sum, l) => sum + l.amount, 0);
     for (const [n, other, into, amount, pairKind, description] of [
-      [8, credit, card, owed, "card-payment", "演示还卡 DEMO CARD PAYMENT"],
+      [24, credit, card, owed, "card-payment", "演示还卡 DEMO CARD PAYMENT"],
       [16, savings, saved, 35000, "transfer", "演示存钱 DEMO SAVINGS MOVE"],
     ] as const) {
       if (day(n) > end) continue;
@@ -152,7 +152,8 @@ export function fillDemo(store: Store, today: Day): void {
     add(saved, savings, 1, 235 + offset * 7, "演示利息 DEMO INTEREST", { category: "interest" });
     for (const [account, lines] of [[chequing, bank], [credit, card], [savings, saved]] as const) {
       lines.sort((a, b) => a.posted.localeCompare(b.posted) || a.id.localeCompare(b.id));
-      statement(account, start, end, lines);
+      // (a month of the card's, once it is over, is to be paid by the twenty-fifth of the next)
+      statement(account, start, end, lines, false, account === credit && offset < 0 ? { due: addDays(end, 25), least: 1000 } : {});
     }
     // A complete small statement imported twice, with no paired line whose copy could break reciprocity.
     if (offset === 0) {

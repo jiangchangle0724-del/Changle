@@ -165,7 +165,8 @@ function Items({ items, today, currency, day, here, open }: { items: readonly It
           {own ? heldName(d.name) : <MerchantName name={d.name} />}
           {/* (an account's name alone would not say what is to happen with it) */}
           {(day !== null || late || unread || own || d.like) && <span class={late ? "coming-state is-late" : "coming-state"}>
-            {[(day !== null || own) && t(KIND[d.kind]), (day !== null || late || unread) && t(late ? "comingLate" : unread ? "comingUnread" : !d.landed ? "comingExpected" : d.kind === "pay" ? "comingCameIn" : "comingPaid"), d.like && t("comingLike")].filter(Boolean).join(" · ")}
+            {[(day !== null || own) && t(KIND[d.kind]), (day !== null || late || unread) && t(late ? "comingLate" : unread ? "comingUnread" : !d.landed ? "comingExpected" : d.kind === "pay" ? "comingCameIn" : "comingPaid"), d.like && t("comingLike"),
+              "by" in d && d.by && (d.by === d.day ? t("comingLast") : t("comingBy", { day: dayText(d.by, today) }))].filter(Boolean).join(" · ")}
           </span>}
         </span>
         <DueAmount due={d} currency={currency} />

@@ -4299,16 +4299,16 @@ try {
     await answer.filter({ hasText: "够。12 月 1 日付完房租，大约还有" }).waitFor();
     await question.fill("信用卡什么时候还");
     await question.press("Enter");
-    assert.equal(said(await answer.locator(".ask-word").innerText()), "12 月 8 日");
+    assert.equal(said(await answer.locator(".ask-word").innerText()), "12 月 24 日");
     // The calendar opens on that day; its whole month ends on the figure Ask gave, and Back finds the answer again.
     await askSheet.getByRole("button", { name: "进出日历", exact: true }).click();
     await title(demo, "进出日历").waitFor();
     assert.equal(await demo.locator("#coming-month").inputValue(), "2026-12");
-    await demo.locator(".coming-picked").getByRole("heading", { name: /^12 月 8 日/ }).waitFor();
+    await demo.locator(".coming-picked").getByRole("heading", { name: /^12 月 24 日/ }).waitFor();
     await demo.getByRole("button", { name: "整个月", exact: true }).click();
     assert.equal(await demo.locator(".coming-balance .wallet-amount .sr-only").innerText(), ahead);
     await demo.goBack();
-    await answer.filter({ hasText: "12 月 8 日" }).waitFor();
+    await answer.filter({ hasText: "12 月 24 日" }).waitFor();
     await privateStep();
     // (asked once more, to be among the few that are kept as recent)
     await question.fill(questionZh);
@@ -4440,6 +4440,75 @@ try {
     await willows.filter({ hasText: "Willow Nook" }).filter({ hasText: "外食" }).click();
     await demo.getByText("账单上写着「Fast Food Restaurants」，按这个分的。", { exact: true }).waitFor();
     console.log("a bank's own kind of merchant files what an earlier export did not say, once");
+
+    // A card's statement says by when it has to be paid, and the least. It is in the preview, to check; after saving, with
+    // the other card's, and for the phone's calendar; on the card; in the week before, among what there is to do; on its
+    // day in the month's calendar; and what Ask says of it. Once the person says that it is paid, nothing asks for it.
+    // (In a window of its own: the clock is the whole window's.)
+    {
+      const cards = await browser.newContext({ locale: "zh-CN", timezoneId: "America/Vancouver", viewport: { width: 390, height: 844 }, ignoreHTTPSErrors: true }), on = await cards.newPage();
+      await on.clock.setFixedTime(new Date("2027-01-10T12:00:00-08:00"));
+      const bill = (number: string, [from, to, due]: [string, string, string], owed: string, least: string, lines: [string, string, string][]) => {
+        const runs = [text("Birchbark Credit Card", 54, 40), text(`Card number 4510 55** **** ${number}`, 54, 60), text(`Statement period: ${from} to ${to}`, 54, 74), text("Previous balance", 54, 100), ending("$0.00", 290, 100), text("New balance", 54, 113), ending(owed, 290, 113),
+          text("Minimum payment", 330, 100), ending(least, 570, 100), text("Payment due date", 330, 113), ending(due, 570, 113), text("Date", 54, 160), text("Description", 130, 160), ending("Amount ($)", 560, 160)];
+        lines.forEach(([day, words, amount], i) => runs.push(text(day, 54, 174 + i * 14), text(words, 130, 174 + i * 14), ending(amount, 560, 174 + i * 14)));
+        return { name: `${number}.pdf`, mimeType: "application/pdf", buffer: Buffer.from(makePdf([{ runs }])) };
+      };
+      const one = bill("7788", ["November 25, 2026", "December 24, 2026", "January 14, 2027"], "$1,623.31", "$48.00", [["Nov 28", "WILLOW NOOK", "1,423.31"], ["Dec 20", "ACME WIDGETS", "200.00"]]);
+      const two = bill("3344", ["November 29, 2026", "December 28, 2026", "January 17, 2027"], "$86.40", "$10.00", [["Dec 3", "NORTH SHORE GROCER", "46.40"], ["Dec 21", "WILLOW NOOK", "40.00"]]);
+      await on.goto(`${ORIGIN}/demo`);
+      await homeTitle(on).waitFor();
+      const todo = on.getByRole("region", { name: "要做的", exact: true });
+      await on.getByRole("button", { name: "导入账单", exact: true }).click();
+      await on.setInputFiles("#statement-file", [one, two]);
+      await on.locator(".many-row").filter({ hasText: "11 月 25 日" }).click();
+      await on.locator(".facts").filter({ hasText: /1\s月\s14\s日前还 \$1,623\.31/ }).filter({ hasText: "最少还 $48.00" }).waitFor();
+      await screen(on, "card-due-preview");
+      await on.getByRole("button", { name: "回到清单", exact: true }).click();
+      await on.getByRole("button", { name: "一起存进保险库（4 笔）", exact: true }).click();
+      const both = on.getByRole("region", { name: "2 张卡要还", exact: true });
+      assert.deepEqual((await both.locator(".ahead-row").allInnerTexts()).map((x) => x.replace(/\s+/g, " ").trim()), ["14 周四 信用卡 ·7788 1 月 14 日前要还 最少还 $48.00 $1,623.31", "17 周日 信用卡 ·3344 1 月 17 日前要还 最少还 $10.00 $86.40"]);
+      await both.getByText("$1,709.71", { exact: true }).waitFor();
+      await screen(on, "card-due-saved");
+      const daysComing = on.waitForEvent("download");
+      await both.getByRole("button", { name: "都加到日历", exact: true }).click();
+      const daysFile = await daysComing, days = (await readDownload((await daysFile.path())!, "utf8")).split("\r\n");
+      assert.equal(daysFile.suggestedFilename(), "card-2027-01-14.ics");
+      assert.deepEqual(days.filter((x) => /^(?:DTSTART|SUMMARY|DESCRIPTION:要|TRIGGER)/.test(x)), ["DTSTART;VALUE=DATE:20270114", "SUMMARY:还信用卡：信用卡 ·7788", "DESCRIPTION:要还 $1\\,623.31，最少还 $48.00", "TRIGGER:-PT63H", "DTSTART;VALUE=DATE:20270117", "SUMMARY:还信用卡：信用卡 ·3344", "DESCRIPTION:要还 $86.40，最少还 $10.00", "TRIGGER:-PT63H"]);
+      await on.getByRole("button", { name: "好了", exact: true }).click();
+      await homeTitle(on).waitFor();
+      // (the two within the week are one thing to do, which leads to the calendar, where each is on its last day)
+      await todo.getByRole("button", { name: /^2 张卡快到还款日了/ }).click();
+      await title(on, "进出日历").waitFor();
+      for (const [day, name] of [["1 月 14 日", "信用卡 ·7788"], ["1 月 17 日", "信用卡 ·3344"]] as const) await on.locator(".coming-picked .ahead-row").filter({ hasText: name }).filter({ hasText: "还信用卡 · 最晚这天" }).filter({ hasText: new RegExp(day.replace(/ /g, "\\s")) }).waitFor();
+      await screen(on, "card-due-calendar");
+      await on.goBack();
+      await homeTitle(on).waitFor();
+      await on.locator(".wallet-card-face").filter({ hasText: "·7788" }).filter({ hasText: /1\s月\s14\s日前还 \$1,623\.31/ }).click();
+      const paper = on.locator(".card-bill");
+      await paper.getByText("离还款日还有 4 天", { exact: true }).waitFor();
+      await on.getByRole("button", { name: "问一问", exact: true }).click();
+      await on.getByRole("dialog").locator('form input[type="text"]').fill("信用卡什么时候还");
+      await on.getByRole("dialog").locator('form input[type="text"]').press("Enter");
+      await on.getByRole("dialog").locator(".ask-answer").filter({ hasText: "信用卡 ·7788 最晚哪天还" }).filter({ hasText: "账单上要还 $1,623.31" }).waitFor();
+      assert.equal(said(await on.getByRole("dialog").locator(".ask-word").innerText()), "1 月 14 日");
+      await screen(on, "card-due-ask", true);
+      await on.keyboard.press("Escape");
+      await on.getByRole("dialog").waitFor({ state: "detached" });
+      await screen(on, "card-due-card", true);
+      await paper.getByRole("button", { name: "我还过了", exact: true }).click();
+      await paper.getByText("这期还清了", { exact: true }).waitFor();
+      await on.goBack();
+      await homeTitle(on).waitFor();
+      await todo.getByRole("button", { name: /^信用卡 ·3344，1\s月\s17\s日前要还 \$86\.40/ }).waitFor();
+      assert.equal(await on.locator(".wallet-card-face").filter({ hasText: "·7788" }).filter({ hasText: "前还" }).count(), 0, "a card that is paid asks for nothing");
+      // (brought in again, a statement has nothing new to say)
+      await on.getByRole("button", { name: "导入账单", exact: true }).click();
+      await on.setInputFiles("#statement-file", two);
+      await on.getByText("没有新的交易要存。", { exact: true }).waitFor();
+      await cards.close();
+      console.log("two cards' statements say by when each has to be paid: in the preview, after saving, in the phone's calendar, on the home, the card and its day; and nothing asks once it is paid");
+    }
 
     // A statement printed from a web page, as many are: long names over several lines, the amounts beside the middle of
     // them, a row cut by the end of the page. It is read as any other. And a file with a line nobody can read says so,

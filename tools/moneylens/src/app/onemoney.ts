@@ -126,7 +126,7 @@ function viewOf(store: Store, { main, others, told }: One, latest: Day): Store {
     const currencyOf = (v: Value): string | null => { const own = typeof v.account === "string" ? of.get(v.account) : undefined; return isOther(own) ? own : null; };
     if (kind === "txn") return all.map((v) => { const own = currencyOf(v); return own ? { ...v, ...(toldLine(v as unknown as Txn, own, told) as Record<string, Json>) } : v; });
     // (what an account held on a day, by that day's rate; what a goal asks for, by the last)
-    if (kind === "import") return all.map((v) => { const own = currencyOf(v); return own ? { ...v, ...at(v, "opening", v.from, own), ...at(v, "closing", v.to, own) } : v; });
+    if (kind === "import") return all.map((v) => { const own = currencyOf(v); return own ? { ...v, ...at(v, "opening", v.from, own), ...at(v, "closing", v.to, own), ...at(v, "least", v.to, own) } : v; });
     if (kind === "goal") return all.map((v) => { const own = currencyOf(v); return own ? { ...v, ...at(v, "target", latest, own) } : v; });
     if (kind === "budget") {
       // (one set in another currency counts, told in this one, unless its category has one in this one too)

@@ -275,6 +275,7 @@ change to `web/app/ui/motion.ts`, `sheet.ts` or what the styles say of a view tr
 | `web/app/ui/TaxTime.tsx` | On a year's report: what of it may matter for the tax return (ACC-9), each kind with its lines to tick, and as a table. What is found, and what of it is beyond doubt, is `src/app/taxtime.ts`; the home says so from February to the end of April (`taxseason.ts`). **Every January**: that year's figures into `MEDICAL_FROM` and `RENTER_TO`, from the CRA's page on lines 33099 and 33199 and the province's on the renter's tax credit; a year that has none is told without them |
 | `web/app/ui/Enter.tsx` | 记一笔: a line written down by hand, in a sheet over the home, the transactions or the import page. Cash first, in any currency; what its words would file it under; what was written down before, a tap away (`src/app/entry.ts`) |
 | `web/app/ui/Money.tsx`, `rates.ts` | What of the home's month was in other currencies, how it is told in one, and the rates that is done by: asked of this server, kept on the device |
+| `web/app/ui/CardBill.tsx` | What a card's last statement asks for: on the card's transactions, and where its statement was just saved (several are one list). How much is left of it, and what has been paid since, is `src/app/dues.ts`, which the home, the month's calendar and Ask go by too; the day for the phone's calendar is `src/app/ics.ts` |
 | `web/app/ui/Coming.tsx` | The month's calendar of pay and bills: the account's balance on each day, known then expected (`monthPlan` in `src/app/calendar.ts`), the days, and the list of what comes next. `thenOf` is the same for one day ahead: what Ask says of the month's end, of a bill, or of the lowest day in between |
 | `web/app/ui/line.ts`, `run.ts`, `pace.tsx` | What the line charts share: a smooth line and an element's size, a finger or the pointer running along it, and the month's own line and its days by depth |
 | `web/app/ui/flower3d.ts` | The flowers: petals, seeds, stems and their shadows, on WebGL 2 with no library. `Flower` is what one looks like and how far it has come to it (a spring for every number), `Garden` draws them |
@@ -712,6 +713,10 @@ Most people's "bank statement" is a PDF. A PDF has no columns, only text at plac
   that happens to start with one). A card's balance is what is owed: a balance below zero here,
   unless it says "CR". With no such labels, a balance after every line says both; where only the
   opening one has a label, the last balance printed is the closing one.
+- When a card has to be paid, and the least that has to be, is read beside them (`cardbill.ts`): under every name for it, in a
+  list, in a box, in one piece or in a sentence, in English, French and Chinese. Other days of the page (the next statement's, an
+  offer's end, when points are lost) are none of it, and a day that cannot be it is none at all. A box of such names
+  ("Payment due date", "Minimum payment", "Credit limit") is no table of lines, also where they take two lines each.
 - The columns are found by their names, and by the other names some tables have for them ("Out", "DR", "Posted", "Sum":
   `OTHER_NAMES`) only where the usual ones make no table, or one with a column of money less. "Debit/Credit" is one
   column for both ways. A column of its own for one way, in which most amounts have a minus, says it twice: a
