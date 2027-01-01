@@ -4628,10 +4628,12 @@ try {
       await on.getByRole("button", { name: /^现在分一分/ }).click();
       await title(on, "分一分").waitFor();
       const asked = on.getByRole("region", { name: "是朋友还你的钱吗？", exact: true });
-      // (the newest first: what the shop gave back, then what she sent; each card is there before the next press)
-      await on.locator(".sort-what").filter({ hasText: "Duskloom Outfitters" }).waitFor();
-      assert.equal(await asked.count(), 0);
-      await on.getByRole("button", { name: "跳过", exact: true }).click();
+      // (the shop's two lines come first, then what she sent; each card is there before the next press)
+      for (const amount of ["+$61.20", "-$61.20"]) {
+        await on.locator(".sort-card").filter({ hasText: "Duskloom Outfitters" }).filter({ hasText: amount }).waitFor();
+        assert.equal(await asked.count(), 0);
+        await on.getByRole("button", { name: "跳过", exact: true }).click();
+      }
       await on.locator(".sort-what").filter({ hasText: "Mira Fernsby" }).waitFor();
       assert.equal(await asked.locator(".ahead-row").count(), 1);
       await asked.locator(".ahead-row").filter({ hasText: "Quillmoss Supper Club" }).filter({ hasText: "你在等的，还差 $150.00" }).click();
