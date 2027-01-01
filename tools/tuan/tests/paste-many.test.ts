@@ -99,7 +99,7 @@ describe("lists written every which way", () => {
   it("give every good by its name, its option and its price, and nothing that isn't one", () => {
     const roll = dice(9);
     const wrong: string[] = [];
-    for (let list = 0; list < 700; list++) {
+    for (let list = 0; list < 2000; list++) {
       const { text, truth } = madeUp(roll);
       const goods = readList(text).goods;
       const read = new Map(goods.map((good) => [key(good.name, good.variant), good.price]));

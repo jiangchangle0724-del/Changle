@@ -387,6 +387,14 @@ Ground pork $13/lb, over 5 lb $11.5/lb`)).toEqual([
     expect(goods("素食 / Vegetarian\n麻婆豆腐 Mapo Tofu $12\n荤菜 / Meat\n回锅肉 Twice-cooked Pork $16")).toEqual(["[素食 / Vegetarian] 麻婆豆腐 Mapo Tofu | $12", "[荤菜 / Meat] 回锅肉 Twice-cooked Pork | $16"]);
     expect(goods("#1 Beef noodle soup $14\n#2 Dan dan noodles $12\n#3 Wonton soup $11")).toEqual(["Beef noodle soup | $14", "Dan dan noodles | $12", "Wonton soup | $11"]);
   });
+  it("so many spots left, and a phone number under a size and its price, are no goods; a number alone is a price beside 原价30 特价25", () => {
+    const spots = readList("Scones 12\nOnly 20 spots left\nBanana bread 7\n还剩 5 位哦\nEgg tarts 14 fresh daily");
+    expect([spots.goods.map(said), spots.left]).toEqual([["Scones | $12 «Only 20 spots left»", "Banana bread | $7 «还剩 5 位哦»", "Egg tarts | $14 «fresh daily»"], []]);
+    expect(goods("巴斯克蛋糕\n6寸 | 45块\n8寸 | 65块\n桂花糕 | 10块\n电话 604-555-0123")).toEqual(["巴斯克蛋糕 <6寸> | $45", "巴斯克蛋糕 <8寸> | $65", "桂花糕 | $10"]);
+    expect(goods("满$50免费送列治文，其他$5\n【热菜】\n- 巴斯克蛋糕 6寸\n45\n- 巴斯克蛋糕 8寸\n65\n【热菜】\n- 梅菜扣肉\n原价30 特价25/份\n- 手工牛轧糖\n原价22 特价18/包\n满3件9折")).toEqual([
+      "巴斯克蛋糕 <6寸> | $45", "巴斯克蛋糕 <8寸> | $65", "梅菜扣肉 | $25 (was 30) /portion", "手工牛轧糖 | $18 (was 22) /pack «满3件9折»",
+    ]);
+  });
   it("a long say behind a name is said of it, and not where it's all that tells two apart", () => {
     expect(goods("桂花糕：真材实料，老少皆宜 $8\n招牌菜：外婆红烧肉配米饭 $18\nBanana bread - made fresh every morning $7\nBanh mi - grilled pork and pickles $9\nBanh mi - lemongrass chicken, chili $10")).toEqual([
       "桂花糕 | $8 «真材实料，老少皆宜»", "招牌菜：外婆红烧肉配米饭 | $18", "Banana bread | $7 «made fresh every morning»", "Banh mi - grilled pork and pickles | $9", "Banh mi - lemongrass chicken, chili | $10",
