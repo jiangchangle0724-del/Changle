@@ -50,8 +50,8 @@ export function Say({ store, text, write, by, choose, cash, main, held, usual, d
   const field = useRef<HTMLTextAreaElement>(null);
   // (at once, while the tap that asked for it still counts as one: only then does an iPhone bring its keyboard up)
   useLayoutEffect(() => { const box = field.current!; box.focus({ preventScroll: true }); box.setSelectionRange(box.value.length, box.value.length); }, []);
-  // (it grows with what is said)
-  useLayoutEffect(() => { const box = field.current!; box.style.height = "auto"; box.style.height = `${box.scrollHeight}px`; }, [text]);
+  // (it grows with what is said, from whatever it is at the least: Say.css)
+  useLayoutEffect(() => { const { style } = field.current!; style.minHeight = "0"; style.height = "auto"; style.height = `${field.current!.scrollHeight}px`; style.minHeight = ""; }, [text]);
 
   const said = useMemo(() => linesSaid(text, today, held.map(({ a }) => ({ id: a.id, name: a.name }))), [text, today, held]);
   const guesses = useRef(new Map<string, ReturnType<typeof guessedFor>>());
@@ -104,7 +104,7 @@ export function Say({ store, text, write, by, choose, cash, main, held, usual, d
   return <>
     <div class="say">
       <label class="sr-only" for="say-text">{t("sayLabel")}</label>
-      <textarea id="say-text" ref={field} rows={2} maxLength={SAY_MAX} value={text} placeholder={t("sayExample")} autoComplete="off" autoCapitalize="off" aria-describedby={rows.length ? undefined : "say-hint"} aria-invalid={failed === "amount"}
+      <textarea id="say-text" ref={field} rows={1} maxLength={SAY_MAX} value={text} placeholder={t("sayExample")} autoComplete="off" autoCapitalize="off" aria-describedby={rows.length ? undefined : "say-hint"} aria-invalid={failed === "amount"}
         onInput={(e) => { write(e.currentTarget.value); setFailed(null); }} />
       {/* (gone once there is something under it: a phone's keyboard leaves room for two lines or three) */}
       {!rows.length && <p class="hint" id="say-hint">{t("sayHint")}</p>}
@@ -116,7 +116,7 @@ export function Say({ store, text, write, by, choose, cash, main, held, usual, d
     </div>}
     {rows.length > 0 && <ul class="say-lines">
       {rows.map((row) => <li class={`say-line${row.left ? " is-left" : ""}`} key={row.key}>
-        <button type="button" class="say-head" aria-expanded={open === row.key} onClick={() => setOpen(open === row.key ? null : row.key)}>
+        <button type="button" class="say-head" aria-expanded={open === row.key} onClick={() => { field.current?.blur(); setOpen(open === row.key ? null : row.key); }}>
           <Swatch category={row.category} />
           <span class="say-what">{row.what || named(row.category)}</span>
           <span class={`amount${row.out ? "" : " is-in"}`}>{row.size ? moneyText(row.out ? -row.size : row.size, row.currency) : row.as && row.amount ? t("sayNoRate") : t("sayNoAmount")}</span>
@@ -139,7 +139,7 @@ export function Say({ store, text, write, by, choose, cash, main, held, usual, d
     </ul>}
     {unsaid && held.length > 0 && <fieldset class="enter-by"><legend class="field-label">{t("sayBy")}</legend><ByChips by={by} cash={cash} held={held} pick={choose} /></fieldset>}
     {failed === "rest" && <Note tone="error">{t("ledgerEntryInvalid")}</Note>}
-    <div class="enter-save say-save">
+    <div class="enter-save">
       <p class="say-sum" role="status">{ready.length > 0 && waits > 0 && <span>{t("sayWaits", { n: waits })}</span>}{sum && <span>{t("saySum", { amount: amountText(Math.abs(sum[1]), sum[0]) })}</span>}</p>
       <button type="button" class="btn btn-primary btn-lg btn-block" onClick={keep}>{ready.length > 1 ? t("saySave", { n: ready.length }) : t("ledgerEnterSave")}</button>
     </div>

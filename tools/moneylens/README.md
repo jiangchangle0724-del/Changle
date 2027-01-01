@@ -259,6 +259,15 @@ amount cut in two, a mark at the start of a line, words past their box, a field 
 - The label `ios-moneylens` on a pull request: Apple's iPhone simulator on GitHub's Mac, with a picture of every screen, and how long each picture of a flower took it (`pace` in the notes: 17 to 36 ms on 26 December 2026).
   Half an hour or so. Do it after a change to how screens look.
 
+- The label `ios-moneylens-hand`: the same simulator with a real finger on the glass and the phone's own keyboard up
+  (`scripts/ios/plays`; the finger is the main site's, `site/scripts/ios_touch.mjs`). What is typed into, and what is pressed
+  next, has to be in sight above the keyboard. Anything a person types into belongs in a play there: nothing else shows a
+  keyboard. (Tried here first, without one: `HAND=finger` and `PLAYWRIGHT`, as that script's head says.)
+
+A sheet with a field in it stands on the phone's keyboard, no taller than what is left of the screen (`web/app/ui/keys.ts`,
+since 1 January 2027; `data-keys` and `data-typing` in its styles). It asks the browser how much the keyboard covers only while
+somebody types: an iPhone can go on saying so after it has gone.
+
 `npx tsx scripts/ios/moves.ts OUT` films what moves when one screen gives way to the next, slowed down, in the real app
 (signed in to an invented vault) and in the same engine; with `old`, as an iPhone before iOS 18 shows it. Do it after a
 change to `web/app/ui/motion.ts`, `sheet.ts` or what the styles say of a view transition.
