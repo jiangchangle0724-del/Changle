@@ -10,7 +10,7 @@
     "dev:alone": "wrangler dev -c wrangler.jsonc -c tests/rooms/wrangler.jsonc --port 8795 --ip 127.0.0.1",
     "types": "wrangler types",
     "typecheck": "wrangler types > /dev/null && tsc --noEmit && tsc --noEmit -p tsconfig.client.json",
-    "test": "node scripts/build.mjs && vitest run && node --test tests/design.test.mjs",
+    "test": "node scripts/build.mjs && vitest run && node --test tests/design.test.mjs tests/merchant-build.test.mjs tests/older.test.mjs",
     "test:e2e": "playwright test",
     "demo": "node demo/videos.mjs",
     "deploy": "wrangler deploy"

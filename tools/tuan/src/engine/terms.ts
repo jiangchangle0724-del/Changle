@@ -319,7 +319,7 @@ const MONEY = /\$ ?\d|\d ?(?:刀|元|块)/;
 const ABOUT = [(line: string) => CLOSES.test(line) || WINDOW.test(line), (line: string) => PICKS.test(line) || WHERE.test(line), brings];
 const kindsOf = (line: string): number => ABOUT.filter((is) => is(line)).length;
 /** A full stop that ends no sentence: "No. 3 Rd", "Jan. 8", "min. order". */
-const SHORT = String.raw`(?<!(?:^|(?<!\d)[:;] ?)\d{1,2}\.)(?<!(?<!\d)1[.)] .{1,40} \d\.)(?<!\b(?:no|st|rd|ave|dr|mt|blvd|min|max|apt|hrs?|mins?|approx)\.)(?<!\b(?:mon|tues?|wed|thu(?:rs)?|fri|sat|sun|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\.(?= \d))`;
+const SHORT = String.raw`(?<!(?:^|(?<!\d)[:;] ?)\d{1,2}\.)(?<!(?<!\d)1[.)] .{1,40} \d\.)(?<!\b(?:no|st|rd|ave|dr|mt|blvd|min|max|apt|hrs?|mins?|approx)\.)(?:(?<!\b(?:mon|tues?|wed|thu(?:rs)?|fri|sat|sun|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\.)|(?! \d))`;
 /** No line of a list is longer: one that is, is read a stretch at a time. */
 const LONG = /\S.{0,600}(?=\s|$)|\S.{0,600}/g;
 const SENTENCES = new RegExp(String.raw`(?<=[^\s.]{2}[.!])${SHORT} (?=[A-Z$])|(?<=[。！])\s*`, "i");

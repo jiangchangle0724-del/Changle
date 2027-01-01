@@ -29,6 +29,7 @@ import { createHash } from "node:crypto";
 import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { gzipSync } from "node:zlib";
+import { withOlder } from "./older.mjs";
 import { motionFor, stylesFor, wordsIn } from "./styles.mjs";
 
 const watch = process.argv.includes("--watch");
@@ -161,7 +162,18 @@ const theirPages = {
       const file = path.replaceAll("\\", "/").split("/src/client/")[1];
       if (!files.has(file)) return undefined;
       const name = file.slice(3, -4);
-      return { contents: `${await readFile(path, "utf8")}\nimport * as thisPage from "./${name}";\nimport { cameMy } from "../came-my";\ncameMy("${name}", thisPage);\n`, loader: "tsx", resolveDir: dirname(path) };
+      return { contents: `${withOlder(await readFile(path, "utf8"), path)}\nimport * as thisPage from "./${name}";\nimport { cameMy } from "../came-my";\ncameMy("${name}", thisPage);\n`, loader: "tsx", resolveDir: dirname(path) };
+    });
+  },
+};
+/** What no other step has changed: its patterns as an older iPhone can read them (scripts/older.mjs). */
+const olderPhones = {
+  name: "older-phones",
+  setup(build) {
+    build.onLoad({ filter: /[\\/]src[\\/](?:client|engine)[\\/].*\.tsx?$/ }, async ({ path }) => {
+      const text = await readFile(path, "utf8");
+      const contents = withOlder(text, path);
+      return contents === text ? undefined : { contents, loader: path.endsWith("x") ? "tsx" : "ts", resolveDir: dirname(path) };
     });
   },
 };
@@ -177,7 +189,7 @@ const together = (moved = new Map()) => ({
       const gone = file === "i18n.ts" ? new Set([...moved.values()].flat()) : null;
       if (!asks.length && !lines.length && !gone?.size) return undefined;
       const up = file.startsWith("../") ? "../client/" : "../".repeat(file.split("/").length - 1) || "./";
-      let text = await readFile(path, "utf8");
+      let text = withOlder(await readFile(path, "utf8"), path);
       if (gone) text = text.split("\n").filter((line) => !gone.has(line)).join("\n");
       const brought = lines.length ? `import { addStrings as bringWords } from "${up}i18n";\nbringWords({\n${lines.join("\n")}\n});\n` : "";
       return { contents: `${brought}${text}\n${asks.map((one) => `import "${up}${one.replace(/\.tsx?$/, "")}";`).join("\n")}\n`, loader: path.endsWith("x") ? "tsx" : "ts", resolveDir: dirname(path) };
@@ -257,17 +269,17 @@ if (watch) {
   await styles();
   await page("app.js", "app.css");
   await page("merchant/app.js", "app.css", { file: "merchant.html", side: "m" });
-  const ctx = await esbuild.context({ ...options, sourcemap: "inline", plugins: [{ name: "styles", setup: (build) => build.onEnd(styles) }] });
+  const ctx = await esbuild.context({ ...options, sourcemap: "inline", plugins: [olderPhones, { name: "styles", setup: (build) => build.onEnd(styles) }] });
   await ctx.watch();
   console.log("watching…");
 } else {
   // Split within each audience so a merchant-only import cannot fragment the
   // first buyer download into extra chunks (and vice versa).
   const build = async (entryPoints, plugins = []) => (await esbuild.build({
-    ...options, entryPoints, plugins, minify: true, entryNames: "[name]-[hash]", metafile: true,
+    ...options, entryPoints, plugins: [...plugins, olderPhones], minify: true, entryNames: "[name]-[hash]", metafile: true,
   })).metafile.outputs;
   const { app, ...merchantEntries } = options.entryPoints;
-  const { inputs: graph } = (await esbuild.build({ ...options, entryPoints: { app }, plugins: [together()], write: false, metafile: true, logLevel: "error" })).metafile;
+  const { inputs: graph } = (await esbuild.build({ ...options, entryPoints: { app }, plugins: [together(), olderPhones], write: false, metafile: true, logLevel: "error" })).metafile;
   const buyerFiles = await build({ app }, [together(await wordsByFile(graph))]);
   const merchantFiles = await build(merchantEntries, [theirPages]);
   const outputs = { ...buyerFiles, ...merchantFiles };

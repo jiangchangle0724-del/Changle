@@ -1281,7 +1281,7 @@ function pass(lines: readonly string[], loose: boolean): Pasted {
   const fulls = lines.map((raw) =>
     saidPlainly(plain(raw.slice(0, 400)).replace(/\t/g, " ").replace(/\.{2,}|…+|·{2,}|_{2,}/g, " … ").replace(/(?<=[\u3400-\u9fffa-z)])~(?=\S)/gi, " - "), loose)
       // ("水饺 22/袋 2袋40": one for 22, and two for 40)
-      .replace(/(?<![\d.])[$¥]?(\d+(?:\.\d+)?) ?\/ ?(袋|盒|包|箱|份|盘|个|只|条|斤|磅)[ ,，;；]*([2-9]|\d\d) ?\2 ?[$¥]?(\d+(?:\.\d+)?)(?![\d.]| ?[\u3400-\u9fffa-z/])/gi, (all, one: string, by: string, n: string, price: string) => (Number(price) > Number(one) && Number(price) <= Number(one) * Number(n) ? `$${one}/${by} ${n}${by}$${price}` : all))
+      .replace(/(?<![\d.])[$¥]?(\d+(?:\.\d+)?) ?\/ ?(袋|盒|包|箱|份|盘|个|只|条|斤|磅)[ ,，;；]*([2-9]|\d\d) ?(袋|盒|包|箱|份|盘|个|只|条|斤|磅) ?[$¥]?(\d+(?:\.\d+)?)(?![\d.]| ?[\u3400-\u9fffa-z/])/gi, (all, one: string, by: string, n: string, of: string, price: string) => (of === by && Number(price) > Number(one) && Number(price) <= Number(one) * Number(n) ? `$${one}/${by} ${n}${by}$${price}` : all))
       // ("水饺 50/袋 $22": so many in one; "水饺 22/袋 2袋40" and "18/portion 2 left" say its price there)
       .replace(/(?<![\d.$¥])(\d{1,3}) ?\/ ?(袋|盒|包|箱|份|盘|bag|box|pack|tray|jar|portion|serving|plate)(?![a-z])(?=\s*(?:[-–—:=]\s*)?(?:[$¥] ?\d|\d+(?:\.\d+)? ?(?:$|[刀元块塊/,，;；(（])))/gim, (_, n: string, by: string) => (CJK.test(by) ? `${n}个/${by}` : `${n} pcs/${by}`)).replace(AT_LEAST, "($1)").replace(/(?<![a-z\d])(?:half|1\/2|0\.5)(?: an?|-)? ?(?:dozen|doz|dz)(?![a-z])/gi, "6 pcs").replace(/^(\W*)(?:an? |one )?dozen (?=[a-z]{3})/i, "$112 pcs "),
   );

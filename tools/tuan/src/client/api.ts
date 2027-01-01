@@ -1063,8 +1063,14 @@ export const getMy = (): Promise<MyHome> =>
     write(STAFF, home.me.owner || home.shops.length ? "1" : "");
     return home;
   });
+/** Given up after so long. (AbortSignal.timeout came with iOS 16.) */
+const within = (time: number): AbortSignal => {
+  const over = new AbortController();
+  setTimeout(() => over.abort(), time);
+  return over.signal;
+};
 export const writeItem = (slug: string, body: { photo: string; note?: string; lang: "zh" | "en" }): Promise<AiItem> =>
-  ask(`/my/shops/${slug}/ai/item`, { method: "POST", body, signedIn: true, signal: AbortSignal.timeout(20_000) });
+  ask(`/my/shops/${slug}/ai/item`, { method: "POST", body, signedIn: true, signal: within(20_000) });
 export const writeXhs = (slug: string, input: XhsInput, draft: AiXhs): Promise<AiXhs> =>
   ask(`/my/shops/${slug}/ai/xhs`, { method: "POST", body: { input, draft }, signedIn: true });
 
