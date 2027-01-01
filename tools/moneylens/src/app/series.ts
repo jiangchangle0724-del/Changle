@@ -71,7 +71,8 @@ export function comingRound(charges: readonly Charge[], through: Day): Recurring
     }
     group.add(r);
   }
-  return [...runs.values()].flatMap((group) => [...group]);
+  const over = new Set(charges.flatMap((c) => (c.over ? [c.id] : [])));
+  return [...runs.values()].flatMap((group) => [...group]).map((r) => (over.has(r.ids.at(-1)!) ? { ...r, active: false, over: true as const } : r));
 }
 
 /** What `find` finds among some lines, one name at a time: each as far as the account its last line is in is known, and that day. */

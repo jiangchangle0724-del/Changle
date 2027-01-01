@@ -39,6 +39,7 @@ import { tellingOf } from "../../../src/app/onemoney";
 import { AskEntry, EnterEntry, SortPrompt } from "./Dashboard";
 import { payBack, waitFor } from "../../../src/app/paidback";
 import { PaidBack, paidWords } from "./PaidBack";
+import { Round } from "./Round";
 import { answerLines, dayName, ledgerPositionIn, lineSheet, MORE, PAGE, type LedgerPosition, type LedgerPick } from "./ledger-shared";
 
 // Sort and the demo still take these from here.
@@ -328,6 +329,7 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
           <Info topic="transactions" title={t("ledgerTitle")}>{t("ledgerShareHint")}</Info>
         </div>
         <p class="ledger-only-figures"><span class="ledger-only-amount">{amountText(shown.spent ?? 0, only.currency)}</span> <span class="hint">{t("ledgerCount", { n: shown.total })}</span></p>
+        {"merchant" in only && <Round store={store} merchant={only.merchant} currency={only.currency} today={todayHere()} saved={(ok) => did(ok ? { ok } : { ok, why: "invalid" })} />}
         <button type="button" class="btn btn-quiet btn-small" onClick={() => (setOnly(null), setMoved(new Set()), setMost(PAGE), setOpen(null), all?.({ filter, search, most: PAGE, open: null, entered, moved: [] }))}>{t("ledgerShareAll")}</button>
       </section>}
       <div class="field ledger-find">

@@ -36,6 +36,7 @@ export function insightText(i: Insight, categoryText: (id: string | null) => str
     }));
     case "forecast": return t("insightForecast", { amount: amount(i.amount), last: i.last === null ? "" : t("insightLast", { amount: amount(i.last) }) });
     case "unusual": return t("insightUnusual", { merchant, category: categoryText(i.category), amount: amount(i.amount), usual: amount(i.usual) });
+    case "again": return t("insightAgain", { merchant, day: dayText(i.day, today), amount: amount(i.amount) });
     case "waiting": return t(i.n > 1 ? "insightWaits" : "insightWait", { merchant, day: dayText(i.day, today), amount: amount(i.amount), n: i.n });
     case "copies": return t(!i.twice ? "insightNear" : i.nearTwice ? "insightBoth" : "insightCopies", { n: i.twice || i.nearTwice, near: i.nearTwice });
     case "weekly": return t("insightWeek", {

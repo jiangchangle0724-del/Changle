@@ -11,6 +11,7 @@ import { netWorth } from "./balances";
 import { budgetsOf } from "./budgets";
 import { USUAL_MONTHS, usualAmount } from "./average";
 import { MIN_LINES, wholeMove } from "./insightBasics";
+import { chargedAgain } from "./cancelling";
 import { aheadOf } from "./left";
 import { accounts, BOOK, txns } from "./ledger";
 import { onceFor } from "./once";
@@ -42,7 +43,9 @@ type Finding =
   | { kind: "copies"; twice: number; nearTwice: number }
   | { kind: "weekly"; amount: number; category: string | null; average: number; change: number }
   /** What is still to come back of payments (ACC-11); of a single one, whose it was and when. */
-  | { kind: "waiting"; amount: number; n: number; merchant: string; day: Day };
+  | { kind: "waiting"; amount: number; n: number; merchant: string; day: Day }
+  /** Charged after the day the person said it was cancelled (ACC-12). */
+  | { kind: "again"; merchant: string; amount: number; day: Day };
 
 const priority = { warn: 0, notice: 1, info: 2 };
 type Severity = keyof typeof priority;
@@ -146,6 +149,7 @@ function schedules(store: Store, today: Day, byAccount: Map<string, Charge[]>, s
       const lines = ids.map((k) => byId.get(k)!);
       const amount = -lines.at(-1)!.amount;
       for (const c of lines) if (c.posted >= first) paid = add(paid, -c.amount);
+      if (r.over) continue;
       const missed = addDays(r.next, MISSED_DAYS);
       if (missed <= seen(id)) {
         if (missed >= first) put({ kind: "stopped", merchant, amount: r.typical, due: r.next }, "notice", r.typical, pick, subject);
@@ -270,6 +274,10 @@ export const insightsOf = (book: Store, today: Day): Insight[] => {
   return onceFor(store, `insights ${today}`, () => findAll(store, today));
 };
 
+/** What was charged though the person said that it was cancelled. */
+const againOf = (store: Store, today: Day): Insight[] => chargedAgain(store, today).map(({ charge: { merchant, currency, amount, posted: day }, word }) =>
+  ({ kind: "again", merchant, amount: -amount, day, id: JSON.stringify(["again", currency, word.id, monthOf(day)]), month: monthOf(today), currency, severity: "warn", rank: -amount / 10 ** exponentOf(currency), pick: { merchant, currency } }));
+
 /** What the person waits for, a currency at a time: whatever the month, and before what is only good to know. */
 function waitsOf(store: Store, month: string): Insight[] {
   const by = new Map<string, Waiting[]>();
@@ -280,7 +288,8 @@ function waitsOf(store: Store, month: string): Insight[] {
   return [...by].map(([currency, [first, ...more]]): Insight => {
     const amount = total([first!, ...more].map((w) => w.left)), { txn, classified } = first!.row, merchant = lineMerchant(txn, classified);
     return { kind: "waiting", amount, n: more.length + 1, merchant, day: txn.date ?? txn.posted, id: JSON.stringify(["waiting", currency, more.length ? "" : txn.id, month]), month, currency, severity: "warn",
-      rank: amount / 10 ** exponentOf(currency), pick: { merchant, currency } };
+      // (after what is about to go wrong, or has)
+      rank: amount / 10 ** exponentOf(currency) - 1e9, pick: { merchant, currency } };
   });
 }
 
@@ -288,12 +297,12 @@ function findAll(store: Store, today: Day): Insight[] {
   const month = monthOf(today), first = month + "-01";
   const { groups, kindOf } = ledgers(store, today);
   const eligible = [...groups].filter(([, g]) => g.current.size >= MIN_LINES);
-  const own = rawOf(store), waits = waitsOf(own, month);
-  if (!eligible.length) return waits;
+  const own = rawOf(store), said = [...againOf(store, today), ...waitsOf(own, month)];
+  if (!eligible.length) return said;
   const exact = twice(own), near = nearTwice(own);
   const day = daysBetween(first, today) + 1, daysLeft = daysBetween(today, addMonths(first, 1)) - 1;
   const budgets = day >= FORECAST_DAY ? budgetsOf(store) : [];
-  const found: Insight[] = waits;
+  const found: Insight[] = said;
   const reach = reachOf(store, today), seen: Known = (account) => reach.get(account)?.seen ?? today;
   for (const [currency, { entries, byAccount, current, peaks }] of eligible) {
     const put: Put = (finding, severity, amount, pick, subject = "") => {
@@ -346,7 +355,7 @@ function findAll(store: Store, today: Day): Insight[] {
 
 // The vault keeps only a choice, never the finding's figures or text. Different devices
 // may make the same choice offline: read the union and undo every copy of that mute.
-const kinds = ["over", "under", "rise", "fall", "kept", "recurring", "price", "new", "stopped", "bill", "forecast", "unusual", "copies", "weekly", "waiting"] as const;
+const kinds = ["over", "under", "rise", "fall", "kept", "recurring", "price", "new", "stopped", "bill", "forecast", "unusual", "copies", "weekly", "waiting", "again"] as const;
 export function visibleInsights(store: Store, items: Insight[]) {
   const notices = store.list("notice");
   const hidden = new Set(notices.map((n) => n.dismissed));

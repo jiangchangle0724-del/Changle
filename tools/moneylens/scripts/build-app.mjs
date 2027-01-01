@@ -34,6 +34,7 @@ import sharp from "sharp"; // already pinned in the build toolchain by Miniflare
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
 
 const watch = process.argv.includes("--watch");
 const out = "dist/app";
@@ -78,6 +79,7 @@ const mixed = { name: "mixed", setup: (build) => build.onLoad({ filter: /[\\/]we
 const sheetNames = (metafile) => Object.keys(metafile.outputs).filter((path) => path.endsWith(".css")).map((path) => path.split("/").pop()).sort();
 
 async function page(metafile, cssName, styles, demo = false) {
+  if (demo && Object.keys(metafile.inputs).some((path) => /src\/web\/(?:idbcache|remote)\.ts$/.test(path))) throw new Error("The demo carries the code that keeps a vault on the device, or that talks to the server (web/demo/nowhere.ts)");
   const html = await readFile("web/app/index.html", "utf8");
   const filename = (path) => path.split("/").pop();
   const initial = firstScripts(metafile, demo ? "web/demo/main.tsx" : "web/app/main.tsx");
@@ -174,7 +176,9 @@ const options = {
 // Building the demo separately keeps its in-memory server out of the app. Its screens load when they are opened, as the
 // app's do, and have the app's names, by which one that failed to load is fetched afresh (web/app/ui/screen.tsx).
 const demoScreens = ["Ask", ...[...(await readFile("web/app/ui/screens.ts", "utf8")).matchAll(/import\("\.\/(\w+)"\)/g)].map(([, name]) => name)];
-const demoOptions = { ...options, entryPoints: { demo: "web/demo/main.tsx", ...Object.fromEntries(demoScreens.map((name) => [name, `web/app/ui/${name}.tsx`])) }, chunkNames: "demo-[name]-[hash]" };
+// (what keeps a vault on the device, and what talks to the server, is not in it at all)
+const nowhere = { name: "nowhere", setup: (build) => { build.onResolve({ filter: /\/src\/web\/(?:idbcache|remote)$/ }, () => ({ path: resolve("web/demo/nowhere.ts") })); } };
+const demoOptions = { ...options, plugins: [nowhere, ...options.plugins], entryPoints: { demo: "web/demo/main.tsx", ...Object.fromEntries(demoScreens.map((name) => [name, `web/app/ui/${name}.tsx`])) }, chunkNames: "demo-[name]-[hash]" };
 
 if (watch) {
   const pages = async ({ metafile }) => {
@@ -183,7 +187,7 @@ if (watch) {
     await page(metafile, "app.css", sheetNames(metafile));
   };
   const ctx = await esbuild.context({ ...options, sourcemap: "inline", plugins: [later, mixed, { name: "pages", setup: (build) => build.onEnd(pages) }] });
-  const demo = await esbuild.context({ ...demoOptions, sourcemap: "inline", plugins: [later, mixed, { name: "demo", setup: (build) => build.onEnd(({ metafile }) => metafile && page(metafile, "app.css", Object.keys(sheets).map(name => name + ".css"), true)) }] });
+  const demo = await esbuild.context({ ...demoOptions, sourcemap: "inline", plugins: [...demoOptions.plugins, { name: "demo", setup: (build) => build.onEnd(({ metafile }) => metafile && page(metafile, "app.css", Object.keys(sheets).map(name => name + ".css"), true)) }] });
   await Promise.all([ctx.watch(), demo.watch()]);
   console.log("watching…");
 } else {
