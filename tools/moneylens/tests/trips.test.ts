@@ -21,7 +21,7 @@ import { atHome, aYear, AWAY, emptyBook, inChinaFor, withAlipay } from "./triphe
 import { testVault } from "./vaulthelp";
 
 (globalThis as { document?: unknown }).document ??= { documentElement: {} };
-const { setLang } = await import("../web/app/i18n"), { insightText } = await import("../web/app/ui/Insights");
+const { setLang } = await import("../web/app/i18n"), { insightText } = await import("../web/app/ui/Insights"), { whenText } = await import("../web/app/ui/TripKeep");
 
 const said = (t: Trip): string => `${t.from.slice(5)} ${t.to.slice(5)} ${t.places.map((p) => p.en).join(", ")}`;
 const at = (description: string, more: object = {}): string | undefined => whereOf({ description, ...more } as never)?.area.id;
@@ -262,6 +262,19 @@ test("a telephone at home pays in yuan too: no weeks in China where meals go on 
   assert.deepEqual(tripsOf(year.store).map(said), was);
   const has = (id: string): number => tripsOf(year.store).find((t) => t.places.some((p) => p.id === id))!.lines.filter((l) => l.account.wallet).length;
   assert.deepEqual([has("Tokyo"), has("Whistler")], [5, 0]);
+});
+
+test("a trip's picture says its days with their year, in either language, over New Year too", () => {
+  const plain = (s: string): string => s.replace(/[\u00a0\u202f]/g, " ");
+  const CASES = [
+    [{ from: "2026-07-03", to: "2026-07-06", days: 4 }, "2026 年 7 月 3 日 – 6 日 · 4 天", "July 3 – 6, 2026 · 4 days"],
+    [{ from: "2026-08-30", to: "2026-09-02", days: 4 }, "2026 年 8 月 30 日 – 9 月 2 日 · 4 天", "August 30 – September 2, 2026 · 4 days"],
+    [{ from: "2026-08-15", to: "2026-08-15", days: 1 }, "2026 年 8 月 15 日", "August 15, 2026"],
+    [{ from: "2026-12-29", to: "2027-01-02", days: 5 }, "2026 年 12 月 29 日 – 1 月 2 日 · 5 天", "December 29, 2026 – January 2, 2027 · 5 days"],
+  ] as const;
+  try {
+    for (const [trip, zh, en] of CASES) { setLang("zh"); assert.equal(plain(whenText(trip)), zh); setLang("en"); assert.equal(plain(whenText(trip)), en); }
+  } finally { setLang("zh"); }
 });
 
 test("the demo has two trips, whatever day it is opened", async () => {

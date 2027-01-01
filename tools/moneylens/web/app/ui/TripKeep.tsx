@@ -14,7 +14,7 @@ import { placeOf, tripName } from "./tripname";
 const WIDE = 360, HIGH = 216;
 
 /** When it was, with its year: a picture is looked at for longer than that year. */
-function whenText({ from, to, days }: Trip): string {
+export function whenText({ from, to, days }: Pick<Trip, "from" | "to" | "days">): string {
   const [year, until] = [from.slice(0, 4), to.slice(0, 4)], span = spanText({ from, to }, from);
   const said = getLang() === "zh" ? `${year} 年 ${span}` : year === until ? `${span}, ${year}` : `${spanText({ from, to: from }, from)}, ${year} – ${spanText({ from: to, to }, to)}, ${until}`;
   return days > 1 ? `${said} · ${t("tripsDays", { n: days })}` : said;

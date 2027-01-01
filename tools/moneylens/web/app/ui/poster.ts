@@ -55,7 +55,7 @@ export function drawPoster(canvas: HTMLCanvasElement, flower: ImageData, p: Post
   };
   if (trip) {
     // (the map from edge to edge, its land fading out under the name above it and the flower below)
-    drawMap(pen, trip, 250, w / trip.wide, ink);
+    drawMap(pen, trip, 284, w / trip.wide, ink);
     write(p.whose, 84, 128, 36, 600, soft);
     const size = write(p.large, 80, (size) => 150 + 0.9 * size, 132, 800, night, w - (p.beside ? 340 : 160)), from = 80 + pen.measureText(p.large).width + 28;
     if (p.beside) write(p.beside, from, 150 + 0.9 * size, 60, 600, soft, w - from - 80);
@@ -70,7 +70,7 @@ export function drawPoster(canvas: HTMLCanvasElement, flower: ImageData, p: Post
   cut.width = flower.width;
   cut.height = flower.height;
   cut.getContext("2d")!.putImageData(flower, 0, 0);
-  const size = trip ? 700 : 920, x = trip ? w - size - 40 : (w - size) / 2 + 6, y = trip ? 640 : 288;
+  const size = trip ? 640 : 920, x = trip ? 390 : (w - size) / 2 + 6, y = trip ? 636 : 288;
   pen.save();
   pen.shadowColor = faded(ink("--night"), 0.34);
   pen.shadowBlur = 90;
