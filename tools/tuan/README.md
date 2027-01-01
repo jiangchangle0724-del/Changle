@@ -157,6 +157,11 @@ lights up a change (`pack-line`, 今天's numbers) keeps still while nothing has
 medium copy, or a page's the large one, a smaller copy this phone has just shown stands under it till it's here
 (`SmallPicture`, T221).
 
+**A sheet comes up once** (T222). One that the page draws in the place of another, the answer in or its next step, stands
+where that one stood: what's behind stays dark, and it only grows by what it's taller (`lately` in `ui/common.tsx`; the same
+drawing of the page has to put the one away and draw the other). Shut by whoever it's for, a sheet sinks away, and the next
+comes up from the foot of the screen.
+
 Then the pages. Checkout, an order, 我的 and the carts are grouped (`page-grouped`): white cards on a
 soft grey, as a phone's settings and payment sheets are, checkout's name in the middle of its bar.
 Nothing yet (no orders, an empty cart) is a small drawing, a bag with the sun over its water
