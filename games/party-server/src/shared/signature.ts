@@ -25,7 +25,7 @@ const OF: Record<string, Signature> = {
   "song-dynamite": { moves: ["dyn-stars", "dyn-nana"], pose: ["dyn-nana", 5] },
   "song-gentleman": { moves: ["gm-arrogant", "gm-ball"], pose: ["gm-arrogant", 0] },
   "song-levitating": { moves: ["lev-moon", "lev-disco"], pose: ["lev-disco", 2] },
-  "song-zui-xuan-min-zu-feng": { moves: ["zx-swing", "zx-wave-high"], pose: ["zx-wave-high", 2] },
+  "song-zui-xuan-min-zu-feng": { moves: ["zx-wave", "zx-swallow"], pose: ["zx-reach", 7] },
   "song-yi-xiao-jiang-hu": { moves: ["kms-swing", "kms-open-up"], pose: ["kms-roll-throw", 0.3] },
   "song-qi-cai-yang-guang": { moves: ["gb-stretch-1", "gb-chest-1"], pose: ["gb-stretch-1", 4.5] },
   "song-wu-dong-qing-chun": { moves: ["wd-stretch-1", "wd-kick-2"], pose: ["wd-side-2", 2.3] },

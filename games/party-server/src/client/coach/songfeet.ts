@@ -31,8 +31,6 @@ const sway = (x: number, every = 1, first: 1 | -1 = 1, yaw = 0.14): Fall[] => {
 };
 /** a step on the spot by a body that's facing `a`: `side`'s own place, wherever that has come to lie */
 const round = (at: number, side: 1 | -1, a: number, w = 0.11, does: Fall["does"] = "step"): Fall => (side > 0 ? R : L)(at, does, side * w * Math.cos(a), -side * w * Math.sin(a), a + 0.14 * side);
-/** out to one side and home again, one foot then the other */
-const outHome = (x: number): Fall[] => [R(0, "step", x, 0, 0.2), R(1, "step", 0.12), L(2, "step", -x, 0, -0.2), L(3, "step", -0.12)];
 
 const QUARTER = -Math.PI / 2;
 /** a quarter turn to the left over the eight counts */
@@ -46,20 +44,6 @@ export const SONG_FEET: Readonly<Record<string, Footed>> = {
   // ---------- 科目三: on every beat one ankle tips out while the other foot has the weight
   ...Object.fromEntries(["kms-guai", "kms-swing", "kms-roll-throw", "kms-cross", "kms-open-up", "kms-open-guai", "kms-xiao"].map((id): [string, Footed] => [id, { len: 2, shown: true, falls: [R(0, "touch", 0.26, 0.02, 0.95), L(1, "touch", -0.26, 0.02, -0.95)] }])),
   // ---------- 最炫民族风
-  "zx-raise": { len: 4, falls: outHome(0.32), manner: NOD },
-  "zx-oath": { len: 4, falls: outHome(0.32), manner: NOD },
-  "zx-push-walk": {
-    len: 8,
-    falls: [R(0, "step", 0.10, 0.20), L(1, "step", -0.10, 0.38), R(2, "step", 0.10, 0.54), L(3, "step", -0.11, 0.54), R(4, "step", 0.10, 0.36), L(5, "step", -0.10, 0.18), R(6, "step", 0.11), L(7, "step", -0.11)],
-    manner: { bounce: 0.026, hip: 0.6, turn: 0.5 },
-  },
-  "zx-travel-clap": {
-    len: 8,
-    falls: [L(0, "step", -0.32, 0, -0.2), R(1, "step", -0.11), L(2, "step", -0.48, 0, -0.2), R(3, "touch", -0.29, 0.02), R(4, "step", -0.07, 0, 0.2), L(5, "step", -0.27), R(6, "step", 0.13, 0, 0.2), L(7, "step", -0.11)],
-    manner: { bounce: 0.034, hip: 0.7 },
-  },
-  "zx-flower": { len: 8, falls: [R(0, "step", 0.27, 0.24, 0.4), R(2, "step", 0.12), L(4, "step", -0.27, 0.24, -0.4), L(6, "step", -0.12)], manner: { bounce: 0.02, hip: 0.6 } },
-  "zx-reach-pull": { len: 8, falls: [R(0, "step", 0.12, 0.30), R(2, "step", 0.12), L(4, "step", -0.12, 0.30), L(6, "step", -0.12)], manner: { bounce: 0.022, hip: 0.4, turn: 0.4 } },
   "zx-wave-high": { len: 4, falls: [R(0, "step", 0.36, 0, 0.2), L(1, "step", 0.14), L(2, "step", -0.12), R(3, "touch", 0.09, 0.02)], manner: NOD },
   // ---------- 爱你
   // ---------- Cupid Shuffle: four to the right, four to the left, kick, walk it round

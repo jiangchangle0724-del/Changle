@@ -67,77 +67,6 @@ const OWN: Readonly<Record<string, Steps>> = {
     tip: ["像武侠片里抱拳行礼，开场和结尾各一次", "A kung fu salute: once at the start, once at the end"],
   },
   // 最炫民族风: the square dance
-  "zx-swing": {
-    ready: ["双脚分开比肩宽，双手握拳放在胸前", "Feet wider than your shoulders, fists in front of your chest"],
-    counts: [
-      [1, 2, "重心移到左脚，两个拳头一起甩向左边，身体跟着转一点", "Weight onto your left foot, both fists swing over to the left, body turning with them"],
-      [3, 4, "重心移到右脚，拳头甩向右边", "Weight onto the right, fists swing to the right"],
-      [5, 8, "同 1-4", "Same again"],
-    ],
-  },
-  "zx-raise": {
-    ready: ["双手握拳放在胸前", "Fists in front of your chest"],
-    counts: [
-      [1, 1, "右脚往右迈一步，双手直直举过头顶", "Step out to the right, both arms straight up"],
-      [2, 2, "收回来，拳头放回胸前", "Back in, fists back to your chest"],
-      [3, 3, "左脚往左迈，双手举高", "Step out to the left, arms up"],
-      [4, 4, "收回来", "Back in"],
-      [5, 8, "同 1-4", "Same again"],
-    ],
-  },
-  "zx-push-walk": {
-    ready: ["双手握拳放在胸前", "Fists in front of your chest"],
-    counts: [
-      [1, 1, "右脚往前走，双手往前推出去，手心朝下", "Step forward on the right, push both hands out in front, palms down"],
-      [2, 2, "左脚往前，手收回胸前", "Left foot forward, hands back to your chest"],
-      [3, 3, "右脚往前，再推", "Right foot forward, push again"],
-      [4, 4, "左脚并上", "Bring your left foot in"],
-      [5, 7, "右、左、右往后退三步，手照样一推一收", "Walk back three steps, pushing and pulling the same way"],
-      [8, 8, "并脚", "Feet together"],
-    ],
-  },
-  "zx-oath": {
-    ready: ["双手握拳放在胸前", "Fists in front of your chest"],
-    counts: [
-      [1, 1, "右脚往右迈一步，右拳举到右边太阳穴旁（手肘和肩一样高），左手叉腰", "Step right, right fist up by your right temple (elbow at shoulder height), left hand on your hip"],
-      [2, 2, "收回，双拳放胸前", "Back in, fists at your chest"],
-      [3, 3, "左脚往左，左拳举到左边太阳穴，右手叉腰", "Step left, left fist by your left temple, right hand on your hip"],
-      [4, 4, "收回", "Back in"],
-      [5, 8, "同 1-4", "Same again"],
-    ],
-  },
-  "zx-travel-clap": {
-    ready: ["双手往两边打开", "Arms open to the sides"],
-    counts: [
-      [1, 1, "左脚往左迈", "Step left"],
-      [2, 2, "右脚并过去", "Right foot closes in"],
-      [3, 3, "左脚再往左迈", "Left again"],
-      [4, 4, "右脚并过去，拍手", "Right closes in: clap"],
-      [5, 5, "小跳往右回来，在右肩上方拍手", "A little hop back to the right, clap over your right shoulder"],
-      [6, 6, "双手打开", "Arms open"],
-      [7, 7, "再小跳，在左肩上方拍手", "Hop again, clap over your left shoulder"],
-      [8, 8, "回到中间", "Back to the middle"],
-    ],
-  },
-  "zx-flower": {
-    ready: ["双手掌心朝上捧在胸前，像捧着一朵花", "Palms up, cupped in front of your chest, as if holding a flower"],
-    counts: [
-      [1, 1, "右脚往右前方迈一步", "Step to the front right"],
-      [2, 2, "双手捧着往前上方送出去，头微微歪", "Offer your cupped hands up and forward, head tilted a little"],
-      [3, 4, "手收回胸前，脚收回", "Hands back to your chest, foot back"],
-      [5, 5, "左脚往左前方迈一步", "Step to the front left"],
-      [6, 6, "送出去", "Offer"],
-      [7, 8, "收回", "Back"],
-    ],
-  },
-  "zx-reach-pull": {
-    ready: ["双脚并拢", "Feet together"],
-    counts: [
-      [1, 2, "右脚往前一步，双手往前平伸，手心朝上", "Step forward on the right, both arms reaching out in front, palms up"],
-      [3, 4, "握拳收回到腰边，脚收回", "Fists pull back to your waist, foot back"],
-      [5, 8, "换左脚，同样", "The same with the left foot"],
-    ],
-  },
   "zx-wave-high": {
     ready: ["双手举过头顶成 V 字", "Arms up over your head in a V"],
     counts: [
@@ -148,13 +77,6 @@ const OWN: Readonly<Record<string, Steps>> = {
       [5, 8, "同 1-4", "Same again"],
     ],
     tip: ["手腕每拍抖一下，越高越好", "Flick your wrists on every beat, as high as you can"],
-  },
-  "zx-pose": {
-    ready: ["最后一个动作", "The last move"],
-    counts: [
-      [1, 1, "右手直直举上去，左手往前平伸，右脚尖点在前面", "Right arm straight up, left arm straight out in front, right toes pointed in front"],
-      [2, 8, "定住！", "Hold it!"],
-    ],
   },
   // 爱你
   "aini-heart": {

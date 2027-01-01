@@ -51,94 +51,6 @@ export const SONG_PARTS: Readonly<Record<string, Parts>> = {
   // ---------- 科目三
   "kms-bow": { cue: "fist _ down _ _ up _ _" },
   // ---------- 最炫民族风
-  "zx-swing": { cue: "left _ right _" },
-  "zx-raise": {
-    cue: "up home up home",
-    feet: OUT_HOME,
-    hands: [
-      [1, 1, "双手直直举过头顶", "Both arms straight up"],
-      [2, 2, "拳头收回胸前", "Fists back to your chest"],
-      [3, 3, "再举高", "Up again"],
-      [4, 4, "收回来", "Back"],
-      AGAIN,
-    ],
-  },
-  "zx-push-walk": {
-    cue: "forward forward forward together back back back together",
-    feet: [
-      [1, 3, "右、左、右，往前走三步", "Right, left, right: three steps forward"],
-      [4, 4, "左脚并上", "Bring the left foot in"],
-      [5, 7, "右、左、右，往后退三步", "Right, left, right: three steps back"],
-      [8, 8, "左脚并上", "Bring the left foot in"],
-    ],
-    hands: [
-      [1, 1, "双手往前推出去", "Push both hands out in front"],
-      [2, 2, "收回胸前", "Back to your chest"],
-      [3, 8, "一推一收，一拍一下", "Out and back, one a beat"],
-    ],
-  },
-  "zx-oath": {
-    cue: "fist home fist home",
-    feet: OUT_HOME,
-    hands: [
-      [1, 1, "右拳举到右边太阳穴旁，左手叉腰", "Right fist up by your right temple, left hand on your hip"],
-      [2, 2, "双拳收回胸前", "Fists back to your chest"],
-      [3, 3, "左拳举到左边太阳穴旁，右手叉腰", "Left fist by your left temple, right hand on your hip"],
-      [4, 4, "收回来", "Back"],
-      AGAIN,
-    ],
-  },
-  "zx-travel-clap": {
-    cue: "left together left clap clap open clap home",
-    feet: [
-      [1, 1, "左脚往左迈", "Step left"],
-      [2, 2, "右脚并过去，踩实", "Bring the right foot in and stand on it"],
-      [3, 3, "左脚再往左迈", "Left again"],
-      [4, 4, "右脚收过去，点一下地", "Right foot in, just a tap"],
-      [5, 5, "右脚往右走回来", "Back the other way: step right"],
-      [6, 6, "左脚并过去", "Left foot in"],
-      [7, 7, "右脚再往右", "Right again"],
-      [8, 8, "左脚并上，回到中间", "Left foot in: back in the middle"],
-    ],
-    hands: [
-      [1, 3, "双手往两边打开", "Arms open to the sides"],
-      [4, 4, "胸前拍手", "Clap in front of your chest"],
-      [5, 5, "在右肩上方拍手", "Clap over your right shoulder"],
-      [6, 6, "双手打开", "Arms open"],
-      [7, 7, "在左肩上方拍手", "Clap over your left shoulder"],
-      [8, 8, "双手打开", "Arms open"],
-    ],
-  },
-  "zx-flower": {
-    cue: "right push home _ left push home _",
-    feet: [
-      [1, 2, "右脚往右前方迈一步", "Step to the front right"],
-      [3, 4, "收回来", "Bring it home"],
-      [5, 6, "左脚往左前方迈一步", "Step to the front left"],
-      [7, 8, "收回来", "Bring it home"],
-    ],
-    hands: [
-      [1, 1, "双手捧在胸前，像捧着花", "Hands cupped at your chest, holding a flower"],
-      [2, 2, "往前上方送出去", "Offer it up and forward"],
-      [3, 5, "收回胸前", "Back to your chest"],
-      [6, 6, "再送出去", "Offer it again"],
-      [7, 8, "收回来", "Back"],
-    ],
-  },
-  "zx-reach-pull": {
-    cue: "push _ pull _ push _ pull _",
-    feet: [
-      [1, 2, "右脚往前一步", "Step forward on the right"],
-      [3, 4, "收回来", "Bring it home"],
-      [5, 6, "左脚往前一步", "Step forward on the left"],
-      [7, 8, "收回来", "Bring it home"],
-    ],
-    hands: [
-      [1, 2, "双手往前平伸，手心朝上", "Both arms out in front, palms up"],
-      [3, 4, "握拳，拉回腰边", "Make fists and pull them back to your waist"],
-      AGAIN,
-    ],
-  },
   "zx-wave-high": {
     cue: "right together left together",
     feet: [
@@ -154,7 +66,6 @@ export const SONG_PARTS: Readonly<Record<string, Parts>> = {
       AGAIN,
     ],
   },
-  "zx-pose": { cue: "up hold _ _ _ _ _ _" },
   // ---------- 爱你
   "aini-heart": { cue: "right _ left _" },
   // ---------- Cupid Shuffle

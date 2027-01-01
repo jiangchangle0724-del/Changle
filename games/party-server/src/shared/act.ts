@@ -42,8 +42,8 @@ const CUTS: Record<string, Cut> = {
   "song-dynamite": { from: 80, beats: 48, teach: ["dyn-stars", "dyn-light"] },
   "song-gentleman": { from: 120, beats: 48, teach: ["gm-arrogant", "gm-ball"] },
   "song-levitating": { from: 32, beats: 48, teach: ["lev-moon", "lev-float"] },
-  // 你是我天边最美的云彩
-  "song-zui-xuan-min-zu-feng": { from: 104, beats: 64, teach: ["zx-flower", "zx-wave-high"] },
+  // the first chorus, all of it: once to the right and once to the left
+  "song-zui-xuan-min-zu-feng": { from: 104, beats: 64, teach: ["zx-reach", "zx-swallow"] },
   // from the bow it always starts with, and once through all of it
   "song-yi-xiao-jiang-hu": { from: 0, beats: 56, teach: ["kms-swing", "kms-open-up"] },
   // 伸展运动, then 扩胸运动: what every pair of hands from a Chinese school does by itself

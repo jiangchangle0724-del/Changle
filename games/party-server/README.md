@@ -173,6 +173,10 @@ instead, `site/src/party/dj/`.)
   that song's own clothes, an eighth of a beat at a time: nothing more than 2 cm into anything, no
   arm that jumps, and the clap's palms together. A new move that fails it says where: give crossed
   hands different depths, or say which way the fingers point (`hand()`, `clapAt()` in `coach/kit.ts`).
+  The players' 团子 go through the same solver (`bones.ts`), but their heads are big and their arms short: an
+  arm asked to go over the head goes up beside it (`World.beside`), up to 14 times over instead of 9 (it stops as
+  soon as nothing is in the way). Live, an arm whose way round something is suddenly the other way round crosses as
+  fast as a hand moves instead of blinking over (`Way`, the teachers' too).
   It starts without holding the page up (`Show.warm`): every shader it will ever want, a firework's and
   the lanterns' too, is started on before the first picture and waited for while the page goes on
   (`World.prime`; `scripts/shaders-check.cjs` checks that none is made later), and the light everything
@@ -323,7 +327,8 @@ instead, `site/src/party/dj/`.)
   Gee (its dance version), 爱你 (its dance version), Uptown Funk (its video), Dynamite (BTS's mirrored practice room),
   極楽浄土 (its own dance video, mirrored), Gentleman, Waka Waka and Levitating (their videos) followed the same evening,
   each the whole song long, 14 to 25 moves (`src/client/coach/dances/`, the words in `src/shared/dances/`, how to write
-  one in `coach/routine.ts`).
+  one in `coach/routine.ts`); and, by midnight, Y.M.C.A. (its video), 海草舞 (the seaweed of its video, the choreography
+  everybody learnt) and 最炫民族风 (王广成's square dance, from his own demonstration).
   科目三 was watched again half a beat at a time on 12-30, in the video that started it: the ankles tip on
   every beat under all of it, and the hands go round a phrase of 48 (`src/shared/kemusan.ts` has it in
   words). The three sets of 第三套全国中小学生广播体操, 七彩阳光 (primary school), 舞动青春 and 放飞理想 (secondary

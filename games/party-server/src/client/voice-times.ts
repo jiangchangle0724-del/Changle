@@ -465,7 +465,13 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "hc-storm": [1.143, 6.372],
    "hc-free": [1.138, 6.428],
    "hc-sink": [1.308, 6.42],
-   "hc-archer": [1.304, 6.526]
+   "hc-archer": [1.304, 6.526],
+   "zx-run": [2.211, 6.543],
+   "zx-willow": [1.193, 6.338],
+   "zx-reach": [1.665, 6.425],
+   "zx-swallow": [1.498, 6.358],
+   "zx-jog": [2.286, 6.568],
+   "zx-yangge": [0.98, 6.406]
   }
  },
  "en-f": {
@@ -933,7 +939,13 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "hc-storm": [0.964, 6.281],
    "hc-free": [1.017, 5.787],
    "hc-sink": [1.006, 6.427],
-   "hc-archer": [0.909, 6.279]
+   "hc-archer": [0.909, 6.279],
+   "zx-run": [1.988, 6.209],
+   "zx-willow": [1.111, 5.854],
+   "zx-reach": [1.307, 5.938],
+   "zx-swallow": [1.419, 6.598],
+   "zx-jog": [1.36, 6.307],
+   "zx-yangge": [0.844, 6.273]
   }
  }
 };

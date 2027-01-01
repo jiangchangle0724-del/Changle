@@ -1,10 +1,10 @@
 // The songs' own dances as the coach dances them (src/shared/songmoves.ts names them): Macarena's 16
-// counts, 科目三's ankle rolls and twirling hands, 最炫民族风's square dance, 爱你's sweet steps. (江南Style's
+// counts, 科目三's ankle rolls and twirling hands, 爱你's sweet steps. (江南Style's
 // and APT.'s, danced as their videos dance them, are in dances/.) Written like the library's (moves.ts): a loop
 // of key frames on the beat, `p` the beat position in the move's 8-count (0 is count 1).
 //
 // Sides are the players': R is their right, the screen's right (+x); the coach is their mirror.
-import { CLAP, P, TAU, both, clapAt, countAt as at, ease, elbows, feet, fingers, footOf, hand, palms, type MoveAnim } from "./kit";
+import { CLAP, P, TAU, both, countAt as at, ease, elbows, feet, fingers, footOf, hand, palms, type MoveAnim } from "./kit";
 import { BASE, keys, over, type Part, type Pose, type V3 } from "./pose";
 import { onFeet } from "./songfeet";
 
@@ -293,119 +293,7 @@ S["kms-xiao"] = {
   },
 };
 
-// ---------- 最炫民族风: the square dance
-
-const FISTS: Part = { hR: [0.2, -0.16, 0.24], hL: [-0.2, -0.16, 0.24], pR: [-1, 0, 0.2], pL: [1, 0, 0.2], eR: [0.6, -1, -0.2], eL: [-0.6, -1, -0.2] };
-const swingTo = (side: 1 | -1): Part => P(feet(0.2), hand(side, [0.34, -0.15, 0.16], [-1, 0, 0.2], [0.6, -1, -0.2]), hand(-side as 1 | -1, [-0.04, -0.15, 0.3], [-1, 0, 0.2], [0.6, -1, -0.2]), { px: 0.06 * side, cYaw: 0.2 * side, hYaw: 0.15 * side });
-S["zx-swing"] = {
-  len: 4,
-  groove: 0.8,
-  pose: keys(BASE, 4, [
-    [0, swingTo(-1), "snap"],
-    [1.2, swingTo(-1)],
-    [2, swingTo(1), "snap"],
-    [3.2, swingTo(1)],
-  ]),
-};
-
-const ARMS_UP: Part = P(both(0.16, 0.6, 0.05), palms(0, 0, 1), elbows(1, 0, -0.2), { hPitch: -0.15 });
-const stepOut = (side: 1 | -1): Part => (side > 0 ? { fR: { x: 0.32 }, px: 0.08 } : { fL: { x: -0.32 }, px: -0.08 });
-S["zx-raise"] = {
-  len: 4,
-  groove: 0.7,
-  pose: keys(BASE, 4, [
-    [0, P(ARMS_UP, stepOut(1)), "hit"],
-    [1, FISTS, "snap"],
-    [2, P(ARMS_UP, stepOut(-1)), "hit"],
-    [3, FISTS, "snap"],
-  ]),
-};
-
-const PUSH: Part = P(both(0.27, -0.04, 0.48), palms(0, -1, 0.2), elbows(0.9, -0.4, -0.3));
-S["zx-push-walk"] = {
-  len: 8,
-  groove: 0.7,
-  pose: keys(BASE, 8, [
-    // 1-3: forward right, left, right, pushing; 4: together. 5-7: back left, right, left; 8: together
-    [0, P(PUSH, { fR: { z: 0.15 }, pz: 0.07 }), "hit"],
-    [1, P(FISTS, { fR: { z: 0.15 }, fL: { z: 0.3 }, pz: 0.15 })],
-    [2, P(PUSH, { fR: { z: 0.45 }, fL: { z: 0.3 }, pz: 0.23 }), "hit"],
-    [3, P(FISTS, { fR: { z: 0.45 }, fL: { z: 0.45 }, pz: 0.3 })],
-    [4, P(PUSH, { fR: { z: 0.45 }, fL: { z: 0.3 }, pz: 0.23 }), "hit"],
-    [5, P(FISTS, { fR: { z: 0.15 }, fL: { z: 0.3 }, pz: 0.15 })],
-    [6, P(PUSH, { fR: { z: 0.15 }, fL: { z: 0 }, pz: 0.07 }), "hit"],
-    [7, FISTS],
-  ]),
-};
-
-/** the oath: a fist up by the temple, the elbow out at shoulder height, the other hand on the hip */
-const oath = (side: 1 | -1): Part => P(stepOut(side), hand(side, [0.21, 0.2, 0.05], [-1, 0, 0.3], [1, 0, 0]), hand(-side as 1 | -1, [0.215, -0.4, -0.01], [-1, 0, -0.3], [1, 0, -0.25]), { hPitch: -0.12 });
-S["zx-oath"] = {
-  len: 4,
-  groove: 0.6,
-  pose: keys(BASE, 4, [
-    [0, oath(1), "hit"],
-    [1, FISTS, "snap"],
-    [2, oath(-1), "hit"],
-    [3, FISTS, "snap"],
-  ]),
-};
-
-const ARMS_SIDE: Part = P(both(0.6, -0.02, 0.06), palms(0, -0.3, 1), elbows(0.2, -1, -0.3));
-const clapOver = (side: 1 | -1): Part => ({ ...clapAt(0.13 * side, 0.1, 0.25, 1.1), cRoll: -0.06 * side });
-S["zx-travel-clap"] = {
-  len: 8,
-  groove: 0.8,
-  pose: keys(BASE, 8, [
-    // 1-4: step together to the left twice, a clap on 4; 5-8: a hop and a clap over each shoulder, back
-    [0, P(ARMS_SIDE, { fL: { x: -0.36 }, fR: { x: 0.12 }, px: -0.1 }), "snap"],
-    [1, P(ARMS_SIDE, { fL: { x: -0.36 }, fR: { x: -0.14 }, px: -0.25 }), "snap"],
-    [2, P(ARMS_SIDE, { fL: { x: -0.6 }, fR: { x: -0.14 }, px: -0.37 }), "snap"],
-    [3, P(CLAP, { fL: { x: -0.6 }, fR: { x: -0.38 }, px: -0.49 }), "hit"],
-    [4, P(clapOver(1), { fR: { x: -0.14, lift: 0.04 }, fL: { x: -0.4 }, px: -0.3, py: 0.03 }), "hit"],
-    [5, P(ARMS_SIDE, { fR: { x: -0.14 }, fL: { x: -0.34 }, px: -0.24 })],
-    [6, P(clapOver(-1), { fL: { x: -0.12, lift: 0.04 }, fR: { x: 0.12 }, px: 0, py: 0.03 }), "hit"],
-    [7, P(ARMS_SIDE, feet(0.12))],
-  ]),
-};
-
-const CUPPED: V3 = [0, 1, 0.2];
-const CUP_CHEST: Part = { hR: [0.05, -0.15, 0.26], hL: [-0.05, -0.15, 0.26], pR: CUPPED, pL: CUPPED, eR: [0.7, -0.7, -0.3], eL: [-0.7, -0.7, -0.3] };
-const offer = (side: 1 | -1): Part => P({ hR: [0.16 * side + 0.05, 0.2, 0.46], hL: [0.16 * side - 0.05, 0.18, 0.46], pR: CUPPED, pL: CUPPED, eR: [0.6, -0.8, -0.2], eL: [-0.6, -0.8, -0.2], pz: 0.06, px: 0.05 * side, pitch: 0.06, cPitch: 0.08, hRoll: -0.1 * side, hYaw: 0.1 * side, hPitch: -0.1 }, side > 0 ? { fR: { x: 0.26, z: 0.24, yaw: 0.35 } } : { fL: { x: -0.26, z: 0.24, yaw: -0.35 } });
-S["zx-flower"] = {
-  len: 8,
-  groove: 0.5,
-  pose: keys(BASE, 8, [
-    [0, P(CUP_CHEST, side(1))],
-    [1, offer(1), "snap"],
-    [2, CUP_CHEST],
-    [3, CUP_CHEST],
-    [4, P(CUP_CHEST, side(-1))],
-    [5, offer(-1), "snap"],
-    [6, CUP_CHEST],
-    [7, CUP_CHEST],
-  ]),
-};
-function side(s: 1 | -1): Part {
-  return s > 0 ? { fR: { x: 0.26, z: 0.24, yaw: 0.35 }, px: 0.04, pz: 0.04 } : { fL: { x: -0.26, z: 0.24, yaw: -0.35 }, px: -0.04, pz: 0.04 };
-}
-
-const REACH: Part = P(both(0.17, -0.02, 0.56), palms(0, 1, 0.2), elbows(1, -0.3, -0.3), { cPitch: -0.04 });
-const PULL: Part = P(both(0.2, -0.32, -0.06), palms(-1, 0, 0), elbows(0.6, -0.2, -1));
-S["zx-reach-pull"] = {
-  len: 8,
-  groove: 0.6,
-  pose: keys(BASE, 8, [
-    [0, P(REACH, { fR: { z: 0.28 }, pz: 0.08 }), "snap"],
-    [1, P(REACH, { fR: { z: 0.28 }, pz: 0.08 })],
-    [2, PULL, "hit"],
-    [3, PULL],
-    [4, P(REACH, { fL: { z: 0.28 }, pz: 0.08 }), "snap"],
-    [5, P(REACH, { fL: { z: 0.28 }, pz: 0.08 })],
-    [6, PULL, "hit"],
-    [7, PULL],
-  ]),
-};
+// ---------- arms up in a V, from side to side: the square dance's, in the New Year songs (最炫民族风 itself is in dances/)
 
 const vUp = (s: 1 | -1): Part => P({ hR: [0.36 + 0.06 * s, 0.48, 0.1], hL: [-0.36 + 0.06 * s, 0.48, 0.1], pR: [0, 0, 1], pL: [0, 0, 1], eR: [1, 0, -0.3], eL: [-1, 0, -0.3], cRoll: -0.08 * s, roll: -0.03 * s, hPitch: -0.12 });
 S["zx-wave-high"] = {
@@ -425,20 +313,7 @@ S["zx-wave-high"] = {
   },
 };
 
-const ZX_POSE: Part = { hR: [0.12, 0.62, 0.05], pR: [-0.3, 0, 1], eR: [1, 0, -0.2], hL: [-0.17, -0.02, 0.56], pL: [0, -1, 0.2], eL: [-1, -0.2, -0.4], fR: { x: 0.12, z: 0.26, pitch: -0.5, lift: 0.02 }, fL: { x: -0.1 }, px: -0.04, hPitch: -0.12 };
-S["zx-pose"] = {
-  len: 8,
-  groove: 0.15,
-  pose: keys(BASE, 8, [
-    [0, ZX_POSE, "snap"],
-    [7.9, ZX_POSE],
-  ]),
-};
-
 // ---------- 爱你: arms out like wings, kicking the shuttlecock, the sweet tap
-
-
-
 
 /** two hands make a heart: each half of it, the fingertips and the thumbs meeting */
 const HEART: Part = P(hand(1, [0.082, -0.075, 0.25], [-1, -0.1, 0.12], [0.9, -0.8, 0], [-0.12, 1, 0.16]), hand(-1, [0.082, -0.075, 0.25], [-1, -0.1, 0.12], [0.9, -0.8, 0], [-0.12, 1, 0.16]));

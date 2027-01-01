@@ -35,15 +35,7 @@ export const SONG_MOVES: readonly Move[] = [
   m("kms-open-guai", "擦桌子", "Wipe the table", "full", 130),
   m("kms-xiao", "左擦右擦", "Wipe, wipe, ta-da", "full", 130),
   // 最炫民族风
-  m("zx-swing", "甩手", "Swing the fists", "arms+steps", 127),
-  m("zx-raise", "举手", "Hands up", "full", 127),
-  m("zx-push-walk", "平举前进", "Push and walk", "full", 127),
-  m("zx-oath", "宣誓", "Fist by the temple", "full", 127),
-  m("zx-travel-clap", "行进拍手", "Travel and clap", "full", 127),
-  m("zx-flower", "献花", "Offer the flower", "full", 127),
-  m("zx-reach-pull", "伸手回收", "Reach and pull", "full", 127),
   m("zx-wave-high", "头上挥手", "Wave up high", "full", 127),
-  m("zx-pose", "结束造型", "Final pose", "full", 127),
   // 爱你
   m("aini-heart", "比心", "Finger heart", "arms", 100),
   // Cupid Shuffle

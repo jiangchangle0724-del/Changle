@@ -192,7 +192,7 @@ describe("the teacher's voice", () => {
       }
     // (and nothing recorded that nobody says any more, but for the old moves of APT., Gee, 爱你, Dynamite, 極楽浄土 and Gentleman: gone from the dances on
     // 2026-12-31, the files to be deleted when Steve says so)
-    const old = ["apt-climb", "apt-drum", "apt-headphones", "apt-rlr-clap", "gee-groove", "gee-shy", "aini-wings", "aini-skip-turn", "dyn-head", "gj-sway", "gj-step", "gm-snap", "hc-look", "hc-float", "hc-bounce", "hc-dream", "hc-where", "hc-hero"];
+    const old = ["apt-climb", "apt-drum", "apt-headphones", "apt-rlr-clap", "gee-groove", "gee-shy", "aini-wings", "aini-skip-turn", "dyn-head", "gj-sway", "gj-step", "gm-snap", "hc-look", "hc-float", "hc-bounce", "hc-dream", "hc-where", "hc-hero", "zx-swing", "zx-travel-clap", "zx-flower", "zx-reach-pull"];
     for (const v of Object.keys(VOICE_TIMES)) for (const f of readdirSync(`assets/voice/${v}`)) assert.ok(VOICE_TIMES[v]!.moves[f.replace(".mp3", "")] || old.includes(f.replace(".mp3", "")), `${v}/${f}`);
   });
 

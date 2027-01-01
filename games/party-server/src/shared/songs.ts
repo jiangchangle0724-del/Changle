@@ -142,8 +142,13 @@ const QCYG: Step[] = [
   ...QCYG_SECTION("calm"),
 ];
 
-const ZX_VERSE: Step[] = [["zx-raise", 16], ["zx-push-walk", 16], ["zx-oath", 16], ["zx-travel-clap", 16], ["zx-swing", 8]];
-const ZX_CHORUS: Step[] = [["zx-flower", 8], ["zx-reach-pull", 8], ["zx-wave-high", 16], ["zx-flower", 8], ["zx-reach-pull", 8], ["zx-wave-high", 16]];
+/**
+ * 最炫民族风, whole, as 王广成 dances it in his own demonstration (dances/minzufeng.ts): the verse is the run there and
+ * back and the willow, the chorus the reach, the swallow to both sides and a run on the spot, all of it again the other way.
+ */
+const ZX_WAVES: Step[] = [["zx-wave", 8], ["zx-wave-low", 8], ["zx-wave", 8], ["zx-wave-low", 8]];
+const ZX_VERSE: Step[] = [["zx-run", 8], ["zx-run-l", 8], ["zx-run", 8], ["zx-run-l", 8], ["zx-willow", 40]];
+const ZX_CHORUS: Step[] = [["zx-reach", 8], ["zx-swallow", 8], ["zx-swallow-l", 8], ["zx-jog", 8], ["zx-reach-l", 8], ["zx-swallow-l", 8], ["zx-swallow", 8], ["zx-jog", 8]];
 
 /** Y.M.C.A.: each verse's four lines, a couplet each, and the drums before the letters; the chorus, "Y-M-C-A" twice and two lines, twice over */
 const YMCA_VERSE = (...eights: [string, string, string, string, string, string, string, string]): Step[] => [...eights.map((m): Step => [`ymca-${m}`, 8]), ["ymca-ready", 8]];
@@ -794,28 +799,33 @@ export const SONGS: readonly Song[] = [
     artist_zh: "凤凰传奇",
     artist_en: "Phoenix Legend",
     videoId: "S0wHttDxEW0",
-    // (the dance from the intro's third 8-count)
+    // (the dance from the drums; every part where his is)
     bpm: 127,
     firstBeatMs: 7997,
     beats: 576,
     dance: [
-      ["zx-swing", 32],
+      ...ZX_WAVES,
       ...ZX_VERSE,
       ...ZX_CHORUS,
-      // the "留下来" chant and the interlude
-      ["zx-swing", 56],
+      // the drums stop; fists; and everybody waves
+      ["zx-shake", 8],
+      ["zx-fling", 16],
+      ...ZX_WAVES,
       ...ZX_VERSE,
       ...ZX_CHORUS,
-      // the slow bridge (five and a half 8-counts), the chorus
-      ["zx-swing", 40],
-      ["zx-pose", 4, 5],
+      // the slow bridge (five and a half 8-counts)
+      ["zx-cloud", 8],
+      ["zx-cloud", 4, 5],
+      ["zx-yangge", 32],
       ...ZX_CHORUS,
-      // a half-phrase break, the rap, the chorus, the end
-      ["zx-pose", 4, 5],
-      ["zx-travel-clap", 32],
+      // half a phrase to breathe, and the rap
+      ["zx-wings", 4, 5],
+      ["zx-heel", 16],
+      ["zx-mirror", 16],
       ...ZX_CHORUS,
-      ["zx-pose", 8],
+      ["zx-finish", 8],
     ],
+    teach: ["zx-run", "zx-willow", "zx-reach", "zx-swallow", "zx-jog", "zx-yangge"],
     difficulty: "easy",
   },
   {
