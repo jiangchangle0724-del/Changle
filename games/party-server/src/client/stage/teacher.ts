@@ -414,6 +414,8 @@ export class Teacher {
   private want: Look = LOOKS.smile;
   private grips: [Grip, Grip] = ["open", "open"];
   private gaze = { x: 0, y: 0, toX: 0, toY: 0, at: 0 };
+  /** who it's dancing for (the camera, in the world): null, whoever is straight in front */
+  private you: Vector3 | null = null;
   private blinkAt = 1;
   private secs = 0;
   private flash = 0;
@@ -537,6 +539,11 @@ export class Teacher {
     this.talking = Math.max(this.talking, k);
   }
 
+  /** Whoever is watching stands here (the camera's place in the world). */
+  watchedFrom(p: Vector3) {
+    (this.you ??= new Vector3()).copy(p);
+  }
+
   /** Into a pose; `dt` seconds since the last (0: a still picture, everything in place at once). */
   frame(p: Pose, dt: number) {
     this.bones.apply(p, dt, this.grips);
@@ -554,8 +561,8 @@ export class Teacher {
       if (b > 0 && b < 0.17) shut = Math.sin((b / 0.17) * Math.PI);
       const g = this.gaze;
       if (this.secs > g.at) {
-        g.at = this.secs + 0.9 + Math.random() * 2.4;
-        const away = Math.random() < 0.4;
+        const away = g.toX === 0 && Math.random() < 0.45;
+        g.at = this.secs + (away ? 0.35 + Math.random() * 0.5 : 1.1 + Math.random() * 2.2);
         g.toX = away ? (Math.random() - 0.5) * 0.011 : 0;
         g.toY = away ? (Math.random() - 0.4) * 0.005 : 0;
       }
@@ -566,7 +573,6 @@ export class Teacher {
     const u = this.u;
     const say = this.talking;
     u.uEyes.value.set(n.open * (1 - shut), n.openL! * (1 - shut), n.squint, n.arc);
-    u.uGaze.value.set(this.gaze.x, this.gaze.y, Math.max(0, n.open - 1) * 4, u.uGaze.value.w);
     u.uBrows.value.set(n.brow + say * 0.0015, n.tilt, n.cock, u.uBrows.value.w);
     u.uMouth.value.set(n.wide, Math.max(n.gape * (1 - say * 0.3), say * 0.62), n.curl, n.side);
     u.uMouthB.value.set(n.round * (1 - say * 0.4) + say * 0.25, n.teeth, n.tongue, n.blush);
@@ -597,6 +603,14 @@ export class Teacher {
     u.uHeadX.value.set(e[0]!, e[1]!, e[2]!).normalize();
     u.uHeadY.value.set(e[4]!, e[5]!, e[6]!).normalize();
     u.uHeadZ.value.set(e[8]!, e[9]!, e[10]!).normalize();
+    // A dancer looks at you: the head goes wherever the dance takes it and the eyes stay where you are, until it has turned
+    // right away (then they go with it).
+    if (this.you) E1.set(this.you.x - e[12]!, this.you.y - e[13]!, this.you.z - e[14]!).normalize();
+    else E1.set(0, 0, 1);
+    const ahead = Math.min(1, Math.max(0, (E1.dot(u.uHeadZ.value) - 0.45) / 0.35));
+    const on = ahead * ahead * (3 - 2 * ahead);
+    const to = (v: number, r: number, most: number) => Math.min(most, Math.max(-most, v * r)) * on;
+    u.uGaze.value.set(this.gaze.x + to(E1.dot(u.uHeadX.value), 0.024, 0.0072), this.gaze.y + to(E1.dot(u.uHeadY.value), 0.016, 0.0032), Math.max(0, n.open - 1) * 4, u.uGaze.value.w);
     this.flash = Math.max(0, this.flash - dt * 3.2);
     u.uFlash.value.w = this.flash;
   }

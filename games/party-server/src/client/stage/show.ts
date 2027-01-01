@@ -321,6 +321,7 @@ export class Show {
     this.coach.rim(this.world.rimA, this.world.rimB, 0.95);
     if (m.mouth) this.coach.say(m.mouth);
     this.coach.fine = this.fine;
+    this.coach.watchedFrom(this.world.camera.position);
     this.coach.frame(pose, this.fresh ? 0 : dt);
     this.prints.frame(m.prints?.id ?? null, this.big, m.prints?.p ?? 0, this.fresh ? 1 : dt, m.prints?.round);
     this.props.frame(this.coach, m.then && m.then.in < LEAD * 0.7 ? m.then.doing : m.doing, pose.hanky, this.fresh ? 0 : dt);
