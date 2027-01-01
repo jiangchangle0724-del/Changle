@@ -6,8 +6,8 @@ import type { JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { getLang } from "../i18n";
 
-/** What a Chinese word is put together from: letters, with what parts the syllables, and the signs of 注音. */
-const SOUNDS = /^[a-z'’\s\u3100-\u312f\u02c7\u02ca\u02cb\u02d9]+$/i;
+/** A word still being put together: it ends in letters ("zhu rou", "猪rou") or the signs of 注音, or is the parts 仓颉 and 速成 go by and nothing else. */
+const UNDONE = /[a-z'’\u3100-\u312f\u02c7\u02ca\u02cb\u02d9]\s*$|^[日月金木水火土竹戈十大中一弓人心手口尸廿山女田卜難]+$/i;
 /** How long they rest before they're looked for as they are. */
 const rested = (): number => (getLang() === "zh" ? 1500 : 300);
 
@@ -33,7 +33,7 @@ export function SearchInput({ value, onType, onComposing, ...more }: Props) {
       value={held ?? value}
       onInput={(event) => {
         const text = event.currentTarget.value;
-        if (!composing.current || !SOUNDS.test(event.data ?? "")) return put(text);
+        if (!composing.current || !UNDONE.test(event.data ?? "")) return put(text);
         clearTimeout(timer.current);
         setHeld(text);
         timer.current = setTimeout(() => put(text), rested());

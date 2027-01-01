@@ -166,7 +166,7 @@ comes up from the foot of the screen.
 on the phone already stays, as far as it's called so (`calledSo` in `src/client/alike.ts`): a shop's own search, home's, 商家's.
 
 **Nor while a Chinese word is being put together** (T231, `SearchInput` in `src/client/ui/Search.tsx`, every search there is).
-A Chinese keyboard puts the letters in the field first ("zhu rou"), and only then the word. They wait for it; letters left to
+A Chinese keyboard puts the letters in the field first ("zhu rou", ㄓㄨ, 速成's 竹火), and only then the word. They wait for it; left to
 rest a second and a half (a third of one in English, where an Android keyboard holds every word so) are looked for as they are.
 And an Enter that puts the word in isn't an answer: a handler of ours asks `isComposing`, and `keyCode` 229, which is all Safari
 says of it.

@@ -27,6 +27,8 @@ async function compose(field: Locator, letters: string[], chosen: string | null,
   if (chosen !== null) await say(chosen, true);
 }
 const LETTERS = ["z", "zh", "zhu", "zhu r", "zhu ro", "zhu rou"];
+/** …and the other ways there are: 注音, the parts of 速成, and a word half chosen. */
+const OTHERS = ["ㄓ", "ㄓㄨ", "竹", "竹火", "猪r", "猪rou"];
 
 test("pinyin on its way into a search leaves every list as it is and asks for nothing; the word is looked for at once", async ({ browser, request }) => {
   const tag = word();
@@ -44,6 +46,9 @@ test("pinyin on its way into a search leaves every list as it is and asks for no
     asked.length = 0;
     await compose(field, LETTERS, null, older);
     await expect(field).toHaveValue("zhu rou");
+    expect(await page.locator(list).count(), path).toBe(before);
+    await compose(field, OTHERS, null, older);
+    await expect(field).toHaveValue("猪rou");
     expect(await page.locator(list).count(), path).toBe(before);
     expect(asked, path).toEqual([]);
     await compose(field, ["zhu rou"], "猪肉", older);
