@@ -3,7 +3,7 @@
 // opens again with no network, said to be as it was. (How it's put there: install.spec.ts.)
 import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
 import { SESSION } from "../accounts.ts";
-import { order, phone, start } from "./help.ts";
+import { order, phone, putAway, start } from "./help.ts";
 
 test("on the home screen: the page names its app, its colors and its icons, each there to fetch", async ({ page, request }) => {
   await page.goto("/tuan/");
@@ -71,6 +71,7 @@ let whole: Browser | null = null;
 test.afterEach(async () => {
   await whole?.close();
   whole = null;
+  await putAway();
 });
 test("how many wait is on the app's icon: as 今天 counted them, and one more with each push that brings one while it's shut", async ({ browser: small, browserName, request }) => {
   if (browserName === "chromium" && !process.env.PW_CHROME) whole = await chromium.launch({ channel: "chromium" });
