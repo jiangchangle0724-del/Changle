@@ -4,7 +4,7 @@ import { seatColor } from "../../account/Avatar";
 import { holdBackground } from "../../lib/music";
 import { tapFirst, Tube, type TubeStatus } from "../../party/dj/tube";
 import { SEAT_COLORS } from "../../shared/looks";
-import { FILM_LATE_S, SOON_S, type EveShow, type EveSong } from "../../shared/eve";
+import { FILM_LATE_S, lacks, SOON_S, type EveShow, type EveSong } from "../../shared/eve";
 import { playSong } from "../fire/music";
 import { useRoom } from "../RoomContext";
 import { Sitter } from "../table/Sitter";
@@ -14,8 +14,8 @@ import { SONG, VIDEOS } from "./sing";
 import { filmFrom, STEP_NAMES, useNye, useRuns, useSince, useStep, useZh } from "./useNye";
 import "../../tv/eve-tv.css";
 
-/** its player is loaded by itself this long before midnight, s: whoever never opened the panel has the song all the same */
-const LOAD_S = 25 * 60;
+/** its player is loaded by itself this long before midnight, s: whoever never opened the panel has the song all the same (and before anybody is told that it lacks a tap, shared/eve.ts LACK_S) */
+const LOAD_S = 35 * 60;
 /** a film that has stood still this long won't go on, ms */
 const STUCK_MS = 14_000;
 /** the film tried out: as much of it as shows that it plays, and is heard */
@@ -38,6 +38,9 @@ export default function EveTv({ audio, lobby, lead = true }: { audio: boolean; l
   const song = useSong(room?.eve?.song ?? "voice", lead && (prep || !!show || (!!nye && nye.left < LOAD_S)));
   const runs = useRuns();
   const seated = !!room?.seats.length;
+  // in the last half hour it says by itself what it hasn't got, over a game too, until somebody has been to see
+  const [seen, setSeen] = useState(false);
+  const lack = nye && !seen ? lacks({ film: film.len, sing: song.ready || undefined }, nye.left) : [];
 
   // what is ready here, for the host's phone and for what comes after what
   const mine = JSON.stringify({ ...(film.len ? { film: Math.round(film.len * 100) / 100 } : {}), ...(song.ready ? { sing: true } : {}) });
@@ -96,7 +99,9 @@ export default function EveTv({ audio, lobby, lead = true }: { audio: boolean; l
       {lead && <SongPlayer song={song} show={songOn ? show! : null} prep={prep && !show} onDone={done} />}
       {show && (filmOn || step === "sing") && <Hearts />}
       {show?.test && <TestTag show={show} />}
-      {lead && nye && lobby && !show && !prep && <PrepKey film={film.len} before={nye.left > 0} song={song.ready} loaded={song.status !== "idle"} onOpen={() => setPrep(true)} />}
+      {lead && nye && (lobby || lack.length > 0) && !show && !prep && (
+        <PrepKey film={film.len} before={nye.left > 0} song={song.ready} loaded={song.status !== "idle"} lack={lack.length > 0} onOpen={() => (setSeen(nye.left > 0 && nye.left < 1800), setPrep(true))} />
+      )}
       {prep && !show && <Prep film={film} song={song} onClose={() => setPrep(false)} />}
     </>
   );
@@ -463,12 +468,12 @@ function Singing({ show, status, armed, lead }: { show: EveShow; status: TubeSta
 /* ------------------------------------------------------------------ beforehand, in the lobby */
 
 /** The lobby's way in: what is ready, and what still wants a hand here. */
-function PrepKey({ film, before, song, loaded, onOpen }: { /** how long it is, s */ film: number; before: boolean; song: boolean; loaded: boolean; onOpen: () => void }) {
+function PrepKey({ film, before, song, loaded, lack, onOpen }: { /** how long it is, s */ film: number; before: boolean; song: boolean; loaded: boolean; /** midnight is near, and something isn't ready */ lack: boolean; onOpen: () => void }) {
   const zh = useZh();
   return (
-    <button type="button" className="eve-key" onClick={onOpen}>
+    <button type="button" className={`eve-key ${lack ? "is-lack" : ""}`} onClick={onOpen}>
       <PartyPopper size={28} aria-hidden="true" />
-      <b>{zh ? "零点节目" : "Midnight program"}</b>
+      <b>{lack ? (zh ? "零点节目还没弄好，点这里" : "Midnight isn't ready yet. Tap here") : zh ? "零点节目" : "Midnight program"}</b>
       <span data-on={film > 0 || undefined}>{film ? <Check size={20} aria-hidden="true" /> : <FilmIcon size={20} aria-hidden="true" />}{film && before ? (zh ? `短片 ${filmFrom(film)} 开始` : `Film at ${filmFrom(film)}`) : zh ? "短片" : "Film"}</span>
       <span data-on={song || undefined}>{song ? <Check size={20} aria-hidden="true" /> : <Mic size={20} aria-hidden="true" />}{song || !loaded ? (zh ? "歌" : "Song") : zh ? "歌，点一下" : "Song: tap"}</span>
     </button>

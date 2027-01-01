@@ -25,6 +25,9 @@
 }
 .chart-ring-total strong { font-size: var(--text-xl); }
 .chart-ring-total span { color: var(--color-text-2); font-size: var(--text-sm); }
+/* (large letters want a larger ring round them) */
+[data-large] :is(.chart-ring-shell, .chart-ring) { max-width: 100%; }
+[data-large] .chart-ring-total strong { font-size: var(--text-lg); white-space: nowrap; }
 .chart-segment { stroke: var(--petal, currentColor); stroke-width: 20; cursor: pointer; transition: opacity var(--dur-enter) var(--ease-out), stroke-width var(--dur-enter) var(--ease-out); }
 /* Narrow the other segments without losing the contrast of their colours. */
 .chart-segment.is-at { stroke-width: 26; }
@@ -50,6 +53,7 @@
   gap: var(--space-2);
   height: var(--chart-max-h);
 }
+[data-large] .flow-picture { grid-template-columns: fit-content(36%) minmax(0, 1fr) fit-content(36%); }
 .flow-labels { display: grid; grid-auto-rows: minmax(0, 1fr); align-items: center; min-width: 0; }
 /* a row for every label (overview-charts.tsx): past five the picture grows by a row at a time */
 .flow-picture[data-rows="6"] { height: calc(var(--chart-max-h) * 6 / 5); }

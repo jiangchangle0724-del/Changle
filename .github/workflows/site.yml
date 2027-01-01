@@ -211,7 +211,8 @@ jobs:
   visual:
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # (12 to 14 as a rule; one of GitHub's slow computers took 20 over what had passed so far, and was cut off: #2865)
+    timeout-minutes: 35
     permissions:
       contents: read
     defaults:

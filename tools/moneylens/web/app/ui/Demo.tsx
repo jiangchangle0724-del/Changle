@@ -115,8 +115,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
         : laid === "more" ? <More back={back} go={moving} places={PLACES} />
         : <section class="hero">
           <div class="home-head">
-            <Title quiet home>{homeHeading()}</Title>
-            <p class="hint">{homeDay()}</p>
+            <div class="home-hello"><Title quiet home>{homeHeading()}</Title><p class="hint">{homeDay()}</p></div>
             <HomeWays store={store} vault={vault} spent={spent} changed={() => { redraw((n) => n + 1); void store.flush(); }} />
           </div>
           <Dashboard vault={vault} worth={() => lay("worth")} store={store} importing={() => moving("import")} ledger={(id, lifted) => moveTo(() => { go("ledger"); setAccount(id); setCard(lifted ?? null); })} overview={(m) => (setOverviewMonth(m), lay("overview"))} privacy={() => lay("privacy")} budgets={() => (setBudgetPosition(undefined), lay("budgets"))} goals={() => lay("goals")} sort={() => lay("sort")} review={(m) => (setMonth(m), lay("review"))} spent={spent} calendar={() => lay("coming")} taxes={taxes} />

@@ -1557,10 +1557,11 @@ html:is(.moving-pop,.moving-sheet)::view-transition-old(root) { z-index: 1; }
 .more-link { display: inline-flex; flex: none; align-items: center; justify-content: flex-end; gap: var(--space-1); min-width: var(--tap); min-height: var(--tap); margin-block: calc(-1 * var(--space-2)); margin-inline-start: auto; }
 
 /* ---------- the home (Dashboard.tsx): one glance, then what to do about it; on a wide screen, in two columns ---------- */
-.home-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-3); }
-.home-head > .title-quiet { font-size: var(--text-xl); font-weight: 800; letter-spacing: -0.02em; }
-.home-head > .hint { grid-column: 1; }
-.home-ways { display: flex; grid-area: 1 / 2 / span 2; gap: var(--space-2); }
+/* (with large letters the hello keeps its line, and what there is to do goes under it) */
+.home-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.home-hello { flex: 1 1 calc(var(--text-sm) * 7.5); min-width: 0; }
+.home-hello > .title-quiet { font-size: var(--text-xl); font-weight: 800; letter-spacing: -0.02em; }
+.home-ways { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .hero-head > .ask-entry { margin-inline-start: auto; }
 /* (on the narrowest phones the two are signs alone: their names are still said) */
 @media (max-width: 374px) {
@@ -1731,7 +1732,7 @@ html:is(.moving-pop,.moving-sheet)::view-transition-old(root) { z-index: 1; }
   background: linear-gradient(112deg, transparent 34%, color-mix(in oklab, var(--color-paper) 13%, transparent) 46%, transparent 62%);
 }
 .wallet-card-name { display: -webkit-box; overflow: hidden; font-size: var(--text-sm); font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.wallet-card-figure { margin-top: auto; padding-top: var(--space-2); font-size: var(--text-md); font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.wallet-card-figure { margin-top: auto; padding-top: var(--space-2); white-space: nowrap; font-size: var(--text-md); font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .wallet-card-facts { margin-top: calc(var(--space-1) / 2); color: color-mix(in oklab, var(--color-paper) 86%, var(--card)); font-size: var(--text-xs); line-height: 1.4; }
 .wallet-card-due { display: inline-block; padding-inline: var(--space-2); border-radius: var(--r-pill); background: var(--gel-amber); color: var(--night); font-weight: 800; }
 

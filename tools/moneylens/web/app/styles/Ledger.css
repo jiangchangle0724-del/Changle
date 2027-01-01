@@ -125,6 +125,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* (with large letters it takes a second line rather than dots: the English beside it is how a person knows the shop) */
+[data-large] .month-lines .line-head[aria-expanded="false"] > .list-main > span { display: -webkit-box; line-height: var(--leading-tight); white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 5; }
 .month-lines .line-head[aria-expanded="false"] > .facts { flex-wrap: nowrap; overflow: hidden; }
 .month-lines .line-head[aria-expanded="false"] > .facts > span { flex: none; white-space: nowrap; }
 .month-lines .line-head[aria-expanded="false"] > .facts > span:last-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
