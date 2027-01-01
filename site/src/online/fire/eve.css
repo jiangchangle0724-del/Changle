@@ -29,6 +29,37 @@
 .eve-card b {
   font: 900 var(--text-lg) / 1 var(--font-display);
 }
+/* the host's, in the last half hour: what the big screen hasn't got yet (EveLacks); over a game, under its sheets */
+.eve-lacks {
+  position: fixed;
+  z-index: 60;
+  top: calc(var(--safe-top) + 64px);
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: max-content;
+  max-width: calc(100% - 2 * var(--space-4));
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-radius: var(--r-panel);
+  background: var(--color-warning);
+  box-shadow: var(--shadow-sheet);
+  color: var(--color-on-accent);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+.eve-lacks b {
+  display: block;
+  font-size: var(--text-md);
+}
+.eve-lacks button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--tap-crowded);
+  height: var(--tap-crowded);
+}
 /* 跨年 (NyeCard): what to do about it, in a row of its own */
 .eve-acts {
   grid-column: 1 / -1;

@@ -69,6 +69,7 @@
 .year-big { font-size: var(--text-year); font-weight: 800; letter-spacing: -0.045em; line-height: 1.05; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; text-wrap: balance; }
 .year-big.is-long { font-size: var(--text-yearlong); }
 .year-big.is-longest { font-size: var(--text-yearlongest); }
+[data-large] .year-big { font-size: var(--text-yearlongest); }
 .is-place .year-big { display: -webkit-box; overflow: hidden; font-size: var(--text-3xl); -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .year-small { color: var(--color-text-2); font-size: var(--text-lg); font-weight: 600; }
 .year-body { max-width: 24em; color: var(--color-text-2); font-size: var(--text-md); font-variant-numeric: tabular-nums; word-break: keep-all; overflow-wrap: anywhere; text-wrap: pretty; }
@@ -80,6 +81,7 @@
 .year-spots li { position: absolute; top: 0; left: 0; }
 .year-spots span { position: absolute; transform: translate(-50%, var(--space-2)); color: var(--color-text-2); font-size: var(--text-sm); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .year-spots.is-week span { transform: translate(-50%, -50%); }
+[data-large] .year-spots span { font-size: var(--text-xs); }
 .year-spots .is-top { color: var(--color-text); font-weight: 800; }
 
 /* what the year's flower is made of: each a petal, its name and its part */

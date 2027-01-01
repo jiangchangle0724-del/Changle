@@ -79,7 +79,7 @@ export default function Watch({ v }: { v?: GameView }) {
     unlockAudio();
   };
 
-  const [idle, wake] = useIdle(v ? 5000 : 20000);
+  const [idle, wake] = useIdle(v || room?.eve?.show ? 5000 : 20000);
   const unseen = useUnseen(idle);
   const [exiting, setExiting] = useState(false);
   const box = useBox();
@@ -210,11 +210,14 @@ function useIdle(ms: number): [boolean, () => void] {
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setIdle(true), ms);
   };
+  const shown = useRef(true);
+  shown.current = !idle;
   useEffect(() => {
-    wake();
+    // (something has begun while they were up: they go as soon as it wants them gone)
+    if (shown.current) wake();
     return () => window.clearTimeout(timer.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [ms]);
   return [idle, wake];
 }
 

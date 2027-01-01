@@ -623,8 +623,7 @@ function Home({ ask, worth, balanceBack, calendar, calendarBack, survey, vault, 
   return (
     <section class="hero" aria-busy={room === null || sync === "syncing"}>
       <div class="home-head">
-        <Title quiet home>{homeHeading()}</Title>
-        <p class="hint">{homeDay()}</p>
+        <div class="home-hello"><Title quiet home>{homeHeading()}</Title><p class="hint">{homeDay()}</p></div>
         {store && <HomeWays store={store} vault={vault} spent={spent} changed={() => void changed()} />}
       </div>
       {store && <AppNotices store={store} sync={changed} />}
