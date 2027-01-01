@@ -34,9 +34,10 @@ import type { IfOut, ShortAsk } from "../../engine/short";
 import { nextSlot, slotGroups, slotOf } from "../../engine/slots";
 import { vancouverClock, vancouverDay } from "../../engine/time";
 import { fullName, quantity, UNITS, weighed, weightOf, type Order, type Unit } from "../../engine/types";
-import { answerIssue, ApiFail, copyText, failWord, getMyOffer, getOrderSteps, moveOffer, moveOrder, moveOrders } from "../api";
+import { answerIssue, ApiFail, copyText, failWord, getMyOffer, getOrderSteps, moveOffer, moveOrder, moveOrders, newKey } from "../api";
 import { leave, useHalfway } from "../halfway";
 import { amountOf, clockSpan, inWeChat, type Key, saidAt, slotDayWords, slotWords, t, unitName, whenText } from "../i18n";
+import { nowish } from "../now";
 import { saveCsv } from "../save";
 import { DealLines, multiText, spendText } from "./Deals";
 import { IssueAnswered, issueKindWord, IssueSaid } from "./Issue";
@@ -58,11 +59,13 @@ import { useWrite } from "./WriteDoor";
 import { useSoon } from "./soon";
 import { TalkStrip } from "./TalkStrip";
 import { WeeklyStrip, weekToast } from "./EveryWeek";
+import { listAsKept } from "../nav-my";
 import { BackLink, changedBy, goodsSaid, offerState, useMerchant, onReturn, stateLine, stateWord, troubleOf, TroublePanel } from "./My";
 import { ding, DingRow } from "./ding";
 import { dingOn } from "../api";
 import { type MyOfferPage, orderPhone, caseText, dueAll, goodsText, ordersAt, phoneLink, phoneText, placeText, wayOf } from "./sheets";
 import { useSoundReady } from "./sound";
+import { SearchInput } from "./Search";
 
 type Tab = "orders" | "goods" | "places";
 type Filter = "all" | "new" | "unpaid" | "unpicked" | "issue" | "cancelled";
@@ -99,7 +102,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     if (page) packingFor(page.shop.slug, page.offer, page.now);
     else if (trouble === "stale" || trouble === "signin") clearPacking();
   }, [page, trouble]);
-  const [entry] = useState<string>(() => history.state?.orderView ?? crypto.randomUUID());
+  const [entry] = useState<string>(() => history.state?.orderView ?? newKey());
   const [view, setView] = useState<OrderView>(() => views.get(entry) ?? {
     filter: null, tools: false,
     place: "", slot: "", find: "", byTime: true, limit: PAGE_SIZE,
@@ -324,11 +327,32 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  if (!page || !response) {
+  if (trouble) {
     return (
       <div class="page page-grouped">
         <TopBar />
-        {trouble ? <TroublePanel trouble={trouble} onRetry={() => void load()} /> : <Skeleton />}
+        <TroublePanel trouble={trouble} onRetry={() => void load()} />
+      </div>
+    );
+  }
+  if (!page || !response) {
+    // (its bar and its heading, as 商家后台 was read last, while its orders come: T220)
+    const known = alone ? null : listAsKept(offerId);
+    return (
+      <div class={alone ? "page page-grouped" : "page page-grouped page-wide"}>
+        <header class="bar">
+          <BackLink or={alone ? `${BASE}/my/orders` : `${BASE}/my`} />
+          <button type="button" class="bar-lang" onClick={() => void load()}>
+            {t("refresh")}
+          </button>
+        </header>
+        {known && (
+          <section class="hero hero-offer" data-working={known.orders > 0 || undefined}>
+            <p class="shop-name">{known.shop}</p>
+            <h1>{known.store ? t("shopGoods") : known.title}</h1>
+          </section>
+        )}
+        <Skeleton />
       </div>
     );
   }
@@ -1031,7 +1055,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           {working && (
             <label class="search">
               <IconSearch />
-              <input type="search" disabled={busy === "bulk"} name="find" enterKeyHint="search" autoComplete="off" aria-label={findLabel} placeholder={findLabel} value={find} onInput={(event) => change({ find: event.currentTarget.value })} />
+              <SearchInput disabled={busy === "bulk"} name="find" enterKeyHint="search" autoComplete="off" aria-label={findLabel} placeholder={findLabel} value={find} onType={(find) => change({ find })} />
             </label>
           )}
           <div class="filters tabs" role="group" aria-label={t("tabOrders")} ref={chosenInSight}>
@@ -1637,7 +1661,7 @@ function ArriveSheet({ first, busy, short, onSend, onClose }: { first: string; b
 
 /** The text for a group chat (src/engine/chain.ts), in the merchant's language. */
 // (a shop's own goods: by their name in the reader's language, and taking orders any day rather than closing)
-const chainOf = (page: MyOfferPage, link: string): string => chainText(page.offer.kind === "store" ? { ...page, offer: { ...page.offer, title: t("shopGoods") } } : page, page.shop.name, page.orders, link, chainWords(page), Date.now());
+const chainOf = (page: MyOfferPage, link: string): string => chainText(page.offer.kind === "store" ? { ...page, offer: { ...page.offer, title: t("shopGoods") } } : page, page.shop.name, page.orders, link, chainWords(page), nowish());
 
 /** A picture of the group buy to send on, or of any one of its goods: what can still be had. */
 const onHand = (page: MyOfferPage) => page.items.filter((item) => (leftOf(item) ?? Infinity) >= item.least).map((item) => ({ ...item, left: true }));

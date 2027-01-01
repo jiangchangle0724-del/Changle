@@ -70,7 +70,7 @@ export function HerePanel({ page, code, tail, onPage, say }: { page: OrderPage; 
         <h2 class="here-title">{t("hereTitle")}</h2>
         <label class="field">
           <span class="hidden-words">{t("hereNoteLabel")}</span>
-          <input type="text" name="here-note" maxLength={HERE_NOTE_MAX} autocomplete="off" enterKeyHint="send" placeholder={t("hereNoteHint")} value={note} onInput={(event) => setNote(event.currentTarget.value)} onKeyDown={(event) => event.key === "Enter" && !busy && void send()} />
+          <input type="text" name="here-note" maxLength={HERE_NOTE_MAX} autocomplete="off" enterKeyHint="send" placeholder={t("hereNoteHint")} value={note} onInput={(event) => setNote(event.currentTarget.value)} onKeyDown={(event) => event.key === "Enter" && !event.isComposing && event.keyCode !== 229 && !busy && void send()} />
         </label>
         <button type="button" class="btn btn-primary here-btn" disabled={busy} onClick={() => void send()}>
           <IconPin />

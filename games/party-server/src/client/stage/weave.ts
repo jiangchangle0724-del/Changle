@@ -67,7 +67,7 @@ vec2 creased(int part, Spot o, vec3 p, float seed) {
     float e = o.along - 0.290;
     float crook = 0.5 + 0.5 * sin(o.round);
     float f = folds(vec2(e * 58.0 + 0.9 * cos(o.round * 2.0 + seed), o.round * 1.15 + seed));
-    float w = hill(e, 0.062) * (0.35 + 1.0 * bendE) * mix(0.40, 1.0, crook) * smoothstep(uHems.y + 0.02, uHems.y - 0.03, o.along) * seen(e * 58.0);
+    float w = hill(e, 0.062) * (0.35 + 1.0 * bendE) * mix(0.40, 1.0, crook) * smoothstep(uHems.y + 0.02, uHems.y - 0.03, o.along) * seen(e * 58.0) * seen(o.round * 2.0);
     float c = folds(vec2((o.along - uHems.y) * 64.0 + seed, o.round * 1.4));
     float wc = hill(o.along - uHems.y + 0.050, 0.034) * step(0.40, uHems.y) * 0.8 * seen(o.along * 64.0);
     float d = folds(vec2(o.along * 15.0 + 1.7 * sin(o.round + seed * 3.0), o.round * 1.1 + o.along * 7.0));
@@ -83,7 +83,7 @@ vec2 creased(int part, Spot o, vec3 p, float seed) {
     vec2 a = vec2(abs(p.x) - (uFrame.x - 0.022), p.y - (uFrame.y - 0.095));
     float r = length(a), th = atan(-a.x, -a.y);
     float g = folds(vec2(th * 3.6 + seed, r * 7.0 + seed));
-    float wg = exp(-r * r / 0.0070) * 0.75;
+    float wg = exp(-r * r / 0.0070) * 0.75 * smoothstep(0.012, 0.045, r) * seen(th * 3.6);
     float d = folds(vec2(o.round * 2.6 + 0.8 * vnoise(vec2(o.round * 2.0, y * 8.0)) + seed, y * 4.0));
     float wd = smoothstep(0.34, 0.20, y) * 0.7;
     vec2 q = vec2(abs(p.x), p.y) - uFrame.xy;
@@ -94,7 +94,7 @@ vec2 creased(int part, Spot o, vec3 p, float seed) {
     float k = o.along - 0.400;
     float back = 0.5 - 0.5 * sin(o.round);
     float f = folds(vec2(k * 46.0 + 0.8 * cos(o.round * 2.0 + seed), o.round * 1.05 + seed));
-    float w = hill(k, 0.070) * (0.30 + 1.1 * bendK) * mix(0.42, 1.0, back) * seen(k * 46.0);
+    float w = hill(k, 0.070) * (0.30 + 1.1 * bendK) * mix(0.42, 1.0, back) * seen(k * 46.0) * seen(o.round * 2.0);
     float c = folds(vec2((o.along - uHems.z) * 50.0 + 0.7 * sin(o.round * 2.0), o.round * 1.25 + seed));
     float wc = hill(o.along - uHems.z + 0.062, 0.046) * step(0.55, uHems.z) * seen(o.along * 50.0);
     vec2 g = lapped(p, seed);
@@ -206,6 +206,8 @@ vec3 bumped(vec3 n, vec3 toEye, float h, float k, float face) {
   vec3 r1 = cross(sy, n), r2 = cross(n, sx);
   float det = dot(sx, r1) * face;
   vec3 g = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2);
-  return normalize(abs(det) * n - g * k);
+  // (no fold is that steep: two of them have met in one pixel, in the crook of an elbow or under an arm, and it would only speckle)
+  float steep = length(g) * k / (abs(det) + 1e-12);
+  return normalize(abs(det) * n - g * k * smoothstep(2.2, 0.9, steep));
 }
 `;

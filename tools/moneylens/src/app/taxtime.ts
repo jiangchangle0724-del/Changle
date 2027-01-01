@@ -92,7 +92,7 @@ function find(row: Shown, words: string, category: string | null, amount: number
   if (!out && says(PAYS_BACK) && (category === null || category === "insurance" || category === "health" || category === "other-income")) return yes("medical", amount <= MOST_BACK);
   if (out && says(PLAN) && (category === "insurance" || category === "health")) return yes("medical");
   if (out && says(DUES, DUES_HAN)) return yes("dues", /UNION DUES/.test(words) || DUES_HAN.test(words));
-  if (category === "health") return says(GYM, GYM_HAN) ? null : /(?:^| )FOUNDATION(?= |$)/.test(words) ? yes("donations") : yes("medical", !says(DRUGSTORE, DRUGSTORE_HAN));
+  if (category === "health") return says(GYM, GYM_HAN) ? null : /(?:^| )FOUNDATION(?= |$)/.test(words) ? yes("donations") : yes("medical", own !== "list" && !says(DRUGSTORE, DRUGSTORE_HAN));
   if (category === "housing") return says(NO_RENT, NO_RENT_HAN) || (out && amount > -LEAST_RENT) ? (says(MOVED, MOVED_HAN) ? yes("moving", false) : null)
     : says(RENTED, RENTED_HAN) || own === "user" || own === "rule" || own === "alias" ? yes("rent") : null;
   if (category === "education") return says(CARE, CARE_HAN) ? yes("childcare") : says(CAMP, CAMP_HAN) ? yes("childcare", false) : says(SCHOOL, SCHOOL_HAN) && !says(NO_TUITION) ? yes("tuition") : null;

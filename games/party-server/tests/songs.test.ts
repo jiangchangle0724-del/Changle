@@ -180,12 +180,20 @@ describe("a song as a show", () => {
     for (const b of [54, 66, 78, 145, 157, 169, 215, 299]) assert.deepEqual(onVideo("song-ketchup", b, 14), { move: "ketchup-hands", count: 1 });
     assert.deepEqual(onVideo("song-ketchup", 62, 14), { move: "ketchup-head", count: 5 });
     // Gee: the crab on "Gee gee gee", the chorus' sparkle; the second half half a phrase on
-    for (const b of [72, 88, 172, 188]) assert.deepEqual(onVideo("song-gee", b, 40), { move: "gee-crab", count: 1 });
+    // (the second time they do it with their hands over their mouths, then with a hand behind the head)
+    for (const b of [72, 172]) assert.deepEqual(onVideo("song-gee", b, 40), { move: "gee-crab", count: 1 });
+    assert.deepEqual([88, 188].map((b) => onVideo("song-gee", b, 40)), [{ move: "gee-shy", count: 1 }, { move: "gee-tick", count: 1 }]);
     for (const b of [128, 228, 292, 324]) assert.deepEqual(onVideo("song-gee", b, 40), { move: "gee-sparkle", count: 1 });
     // 極楽浄土: "歌えや歌え" on 136, 264, 396 (its subtitles)
     for (const b of [136, 264, 396]) assert.deepEqual(onVideo("song-gokuraku-jodo", b, 40), { move: "gj-sing", count: 1 });
+    // Dynamite's first chorus and the two after it (the song starts on the video's beat 45); Uptown Funk's horns
+    for (const b of [125, 221, 349]) assert.deepEqual(onVideo("song-dynamite", b, 45), { move: "dyn-stars", count: 1 });
+    for (const b of [128, 272, 400]) assert.deepEqual(onVideo("song-uptown-funk", b, 16), { move: "uf-walk", count: 1 });
     // 海草舞: "人海啊 茫茫啊" on 48, 240, 464
-    for (const b of [48, 240, 464]) assert.deepEqual(onVideo("song-hai-cao-wu", b, 16), { move: "hc-look", count: 1 });
+    // (海草舞's video: its first line on 36, each chorus where its subtitles have it; the rap, and the four beats held)
+    for (const b of [36, 328]) assert.deepEqual(onVideo("song-hai-cao-wu", b, 20), { move: "hc-seaweed", count: 1 });
+    for (const b of [68, 264, 492]) assert.deepEqual(onVideo("song-hai-cao-wu", b, 20), { move: "hc-crowd", count: 1 });
+    for (const b of [132, 360]) assert.deepEqual(onVideo("song-hai-cao-wu", b, 20), { move: "hc-elbow", count: 1 });
   });
 
   it("the New Year songs' parts start where their lines do (in each video's beats)", () => {
@@ -197,18 +205,24 @@ describe("a song as a show", () => {
     assert.deepEqual(onVideo("song-gong-xi-fa-cai", 384, 8), { move: "ny-shout", count: 5 });
     assert.deepEqual(onVideo("song-gong-xi-fa-cai", 124, 8), { move: "ny-mahjong", count: 1 });
     // 好运来: "好运来 祝你好运来" on 13, 121, 241, 333; 千纸鹤 on 53, 173; each verse's two-beat bar inside a 10-beat line
-    for (const b of [13, 121, 241, 333]) assert.deepEqual(onVideo("song-hao-yun-lai", b, 13), { move: "ny-scoop", count: 1 });
-    for (const b of [53, 173]) assert.deepEqual(onVideo("song-hao-yun-lai", b, 13), { move: "ny-crane", count: 1 });
-    for (const b of [87, 207]) assert.deepEqual(onVideo("song-hao-yun-lai", b, 13), { move: "ny-ribbon", count: 1 });
+    for (const b of [13, 121, 241, 273, 333]) assert.deepEqual(onVideo("song-hao-yun-lai", b, 13), { move: "hy-fling", count: 1 });
+    // Can't Stop the Feeling: a chorus's first line on 112, 256 and (half a phrase after the eights before it) 356 of its video's beats
+    for (const [b, move] of [[112, "cs-donut"], [256, "cs-roll"], [356, "cs-everybody"]] as const) assert.deepEqual(onVideo("song-cant-stop-the-feeling", b, 16), { move, count: 1 });
+    assert.deepEqual(onVideo("song-cant-stop-the-feeling", 352, 16), { move: "cs-tube", count: 5 });
+    // 最炫民族风: the chorus four times over (the last two after the slow bridge and after the rap), and the stop after the first
+    for (const b of [104, 296, 404, 504]) assert.deepEqual(onVideo("song-zui-xuan-min-zu-feng", b, 0), { move: "zx-reach", count: 1 });
+    for (const [b, move] of [[32, "zx-run"], [168, "zx-shake"], [360, "zx-cloud"], [472, "zx-heel"], [568, "zx-finish"]] as const) assert.deepEqual(onVideo("song-zui-xuan-min-zu-feng", b, 0), { move, count: 1 });
+    for (const b of [53, 173]) assert.deepEqual(onVideo("song-hao-yun-lai", b, 13), { move: "hy-cross", count: 1 });
+    for (const b of [87, 207]) assert.deepEqual(onVideo("song-hao-yun-lai", b, 13), { move: "hy-cross-l", count: 1 });
     // 拜新年: "拜新年呀" on 114, 226, 290, 322; 敲敲门 on 58, 举起杯 on 170
-    for (const b of [114, 226, 290, 322]) assert.deepEqual(onVideo("song-bai-xin-nian", b, 10), { move: "ny-gongxi", count: 1 });
+    for (const b of [114, 226, 290, 322]) assert.deepEqual(onVideo("song-bai-xin-nian", b, 10), { move: "bx-greet", count: 1 });
     assert.deepEqual(onVideo("song-bai-xin-nian", 58, 10), { move: "ny-knock", count: 1 });
     assert.deepEqual(onVideo("song-bai-xin-nian", 170, 10), { move: "ny-toast", count: 1 });
     // 欢乐中国年: the chorus after the stops on 84 and 276, and on 341 and 437
-    for (const b of [85, 277, 341, 437]) assert.deepEqual(onVideo("song-huan-le-zhong-guo-nian", b, 13), { move: "ny-gongxi", count: 1 });
-    // Celebration: "Celebration…" on 136 and 376, "Yahoo!" on 48 and 200
+    for (const b of [85, 277, 341, 437]) assert.deepEqual(onVideo("song-huan-le-zhong-guo-nian", b, 13), { move: "hn-salute", count: 1 });
+    // Celebration: its choruses on 136 and 376, the cheer before them on 48 and 200
     for (const b of [136, 376]) assert.deepEqual(onVideo("song-celebration", b, 32), { move: "ny-firework", count: 1 });
-    for (const b of [48, 200]) assert.deepEqual(onVideo("song-celebration", b, 32), { move: "ny-firework", count: 1 });
+    for (const b of [48, 200]) assert.deepEqual(onVideo("song-celebration", b, 32), { move: "cb-yahoo", count: 1 });
   });
 
   it("a song played by hand drifts from its grid: straight lines between its points, level beyond, none for a steady song", () => {
@@ -254,10 +268,10 @@ describe("a song as a show", () => {
   });
 
   it("the songs danced as their videos dance them: move after move, not a few round and round, at the song's own speed", () => {
-    for (const id of ["song-gangnam-style", "song-apt"]) {
+    for (const [id, most, bpm] of [["song-gangnam-style", 25, 132], ["song-apt", 25, 149], ["song-gee", 20, 100], ["song-ai-ni", 25, 100], ["song-uptown-funk", 17, 115], ["song-dynamite", 23, 114], ["song-gokuraku-jodo", 17, 131], ["song-gentleman", 15, 126], ["song-waka-waka", 14, 127], ["song-levitating", 23, 103], ["song-ymca", 11, 127], ["song-hai-cao-wu", 23, 128], ["song-zui-xuan-min-zu-feng", 18, 127], ["song-ketchup", 8, 93], ["song-cant-stop-the-feeling", 26, 113], ["song-celebration", 15, 121], ["song-huan-le-zhong-guo-nian", 15, 129], ["song-watch-me", 14, 140], ["song-hao-yun-lai", 17, 112], ["song-bai-xin-nian", 17, 106], ["song-gong-xi-fa-cai", 15, 132]] as const) {
       const song = SONGS.find((s) => s.id === id)!;
-      assert.ok(songMoves(song).length >= 25, `${id}: ${songMoves(song).length} moves`);
-      assert.ok(song.bpm > 130, `${id}: every beat of it`);
+      assert.ok(songMoves(song).length >= most, `${id}: ${songMoves(song).length} moves`);
+      assert.equal(Math.round(song.bpm), bpm, `${id}: every beat of it`);
       // (nothing more than two eights running; the man in the lift may)
       for (const [i, [m]] of song.dance.entries()) assert.ok(!(song.dance[i + 1]?.[0] === m && song.dance[i + 2]?.[0] === m), `${id}: ${m} three times over`);
     }

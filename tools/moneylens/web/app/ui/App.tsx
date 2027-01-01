@@ -29,7 +29,7 @@ import type { BudgetPosition } from "./Budgets";
 import type { ReportPosition } from "./Report";
 import { SurveyInvite } from "./HomeNotices";
 import { checkBuild, screen, useNavigation, warmTabs } from "./screen";
-import { Budgets, Coming, Goals, Import, Ledger, More, Overview, Privacy, Report, Review, RulesNames, Sort, TABS, Worth } from "./screens";
+import { Budgets, Coming, Goals, Import, Ledger, More, Overview, Privacy, Report, Review, RulesNames, Sort, TABS, Trips, Worth } from "./screens";
 
 const Devices = screen(() => import("./Devices"), "Devices", (m) => m.Devices, "devices");
 const Feedback = screen(() => import("./Feedback"), "Feedback", (m) => m.Feedback, "feedbackTitle");
@@ -95,7 +95,7 @@ async function arrive(ask: Ask, closing: (at: number | null) => void): Promise<V
 }
 
 /** The screens laid over another, each a step of the browser's history, and the screens each may be laid over. */
-const LAID = { devices: ["new", "open"], import: ["open"], ledger: ["open"], worth: ["open"], coming: ["open"], sort: ["open"], review: ["open"], overview: ["open"], privacy: ["open"], budgets: ["open"], goals: ["open"], rules: ["open"], report: ["open"], more: ["open"], feedback: ["open"], owner: ["open"], survey: ["open"], erase: ["open"], "doc-terms": ["consent", "open"], "doc-privacy": ["consent", "open"], "doc-disclaimers": ["consent", "open"] } as const;
+const LAID = { devices: ["new", "open"], import: ["open"], ledger: ["open"], worth: ["open"], coming: ["open"], sort: ["open"], review: ["open"], overview: ["open"], privacy: ["open"], budgets: ["open"], goals: ["open"], trips: ["open"], rules: ["open"], report: ["open"], more: ["open"], feedback: ["open"], owner: ["open"], survey: ["open"], erase: ["open"], "doc-terms": ["consent", "open"], "doc-privacy": ["consent", "open"], "doc-disclaimers": ["consent", "open"] } as const;
 type Laid = keyof typeof LAID;
 /** Which laid screen a step of the browser's history is, if it is one: any of `LAID`, so that a screen added there is one here too. */
 const laidOf = (state: unknown): Laid | null => {
@@ -236,6 +236,8 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
     if (laidOf(history.state) === "report") history.replaceState({ ...(history.state as object), report: position }, "");
   };
   const [budgetPosition, setBudgetPosition] = useState<BudgetPosition>();
+  /** The trip its screen tells, by one of its lines (none: the latest). */
+  const [trip, setTrip] = useState<string>();
   const [ledgerPosition, setLedgerPosition] = useState<LedgerPosition | undefined>(() => ledgerPositionIn(history.state));
   const keepLedger = (position: LedgerPosition): void => {
     setLedgerPosition(position);
@@ -293,6 +295,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
     if (place === "overview") setOverviewMonth(undefined);
     if (place === "report") setReportPosition(undefined);
     if (place === "budgets") setBudgetPosition(undefined);
+    if (place === "trips") setTrip(undefined);
     if (laidOf(history.state)) history.replaceState({ moneylens: place, depth }, "");
     else history.pushState({ moneylens: place, depth: 1 }, "");
     motion.travel(place, depthOf(history.state), () => setLaid(place), tab);
@@ -341,7 +344,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
   const at: Place | null = view.at !== "open" || over === "erase" ? null : over === null || over === "worth" || over === "coming" ? "home" : over.startsWith("doc-") ? "privacy" : over === "sort" ? "ledger" : over === "review" ? "overview" : over === "feedback" || over === "owner" || over === "survey" ? "more" : (over as Place);
   const leaving = () => <SignOut signOut={signOut} quiet />;
   return (
-    <SyncRecovery.Provider value={() => relay("privacy")}><WaysTo.Provider value={(place, coming) => { if (typeof place === "object") return taxes(place.tax); if (place === "budgets") setBudgetPosition(undefined); lay(place, coming && { coming }); }}><div class={at ? "page page-nav" : "page"} data-at={at ? over ?? at : undefined}>
+    <SyncRecovery.Provider value={() => relay("privacy")}><WaysTo.Provider value={(place, coming) => { if (typeof place === "object") return "trip" in place ? (setTrip(place.trip), lay("trips")) : taxes(place.tax); if (place === "budgets") setBudgetPosition(undefined); lay(place, coming && { coming }); }}><div class={at ? "page page-nav" : "page"} data-at={at ? over ?? at : undefined}>
       <TopBar language={!over && (view.at === "signed-out" || view.at === "consent")} />
       {at && <Nav at={at} go={(place) => go(place, true)} signOut={leaving} feedback={() => lay("feedback")} survey={() => lay("survey")} owner={owner ? () => lay("owner") : undefined} />}
       <main class="main" key={over && over !== "worth" && over !== "coming" ? "devices" : view.at}>
@@ -357,6 +360,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
         {over === "sort" && view.at === "open" && <Sort vault={view.vault} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "budgets" && view.at === "open" && <Budgets vault={view.vault} at={budgetPosition} remember={setBudgetPosition} spent={spent} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "goals" && view.at === "open" && <Goals vault={view.vault} back={unlay} importing={() => lay("import")} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
+        {over === "trips" && view.at === "open" && <Trips vault={view.vault} trip={trip} picked={setTrip} spent={spent} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "rules" && view.at === "open" && <RulesNames vault={view.vault} back={unlay} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "report" && view.at === "open" && <Report vault={view.vault} Year={Year} at={reportPosition} remember={keepReport} spent={spent} back={unlay} review={review} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}
         {over === "overview" && view.at === "open" && <Overview vault={view.vault} at={overviewMonth} chosen={keepMonth} back={unlay} report={() => (setReportPosition(undefined), lay("report"))} review={review} spent={spent} locked={startOver} gone={startOver} signedOut={() => signedOut()} />}

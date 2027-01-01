@@ -20,6 +20,7 @@ import { IconPhone } from "./icons-my";
 import { BackLink, ShopName, useMerchant, onReturn, TroublePanel } from "./My";
 import { phoneLink, phoneText } from "./sheets";
 import { useSome } from "./some";
+import { SearchInput } from "./Search";
 
 type Sort = "last" | "orders" | "spent";
 const SORTS: readonly Sort[] = ["last", "orders", "spent"];
@@ -33,8 +34,9 @@ const ORDER_BY: Record<Sort, (a: Customer, b: Customer) => number> = {
 };
 
 /** What they've had, in a line: 2 单 · 来过 5 次 · $76.00 · 最近 12月20日. */
-const hadText = (one: Customer): string =>
-  [one.orders && t("custOrders", { n: one.orders }), one.visits && t("custVisits", { n: one.visits }), one.made && t("custMade", { n: one.made }), !timesOf(one) && t(one.coming ? "custSoon" : "custAsked"), one.spent > 0 && money(one.spent), t("custLatest", { when: dayText(one.last) })].filter(Boolean).join(" · ");
+const hadParts = (one: Customer): string[] =>
+  [one.orders && t("custOrders", { n: one.orders }), one.visits && t("custVisits", { n: one.visits }), one.made && t("custMade", { n: one.made }), !timesOf(one) && t(one.coming ? "custSoon" : "custAsked"), one.spent > 0 && money(one.spent), t("custLatest", { when: dayText(one.last) })].filter((part): part is string => !!part);
+const hadText = (one: Customer): string => hadParts(one).join(" · ");
 
 export function Customers({ slug }: { slug: string }) {
   useLang();
@@ -115,7 +117,7 @@ export function Customers({ slug }: { slug: string }) {
           </div>
           <label class="field">
             <span class="hidden-words">{t("custFind")}</span>
-            <input type="search" name="find" autocomplete="off" enterkeyhint="search" placeholder={t("custFind")} value={typed} onInput={(event) => setTyped(event.currentTarget.value)} />
+            <SearchInput name="find" autocomplete="off" enterkeyhint="search" placeholder={t("custFind")} value={typed} onType={setTyped} />
           </label>
           {/* 顾客备注和标签: the shop's tags, each to see who has it */}
           {page.tags.length > 0 && (
@@ -194,7 +196,8 @@ function CustomerRow({ customer: one, picked, onPick, onOpen }: { customer: Cust
             {one.coupons > 0 && <span class="order-again">{t("custCoupons", { n: one.coupons })}</span>}
           </span>
         )}
-        <span class="hint">{hadText(one)}</span>
+        {/* (a narrow phone breaks the line before a date, not inside it) */}
+        <span class="hint">{hadParts(one).map((part, n) => [n ? " · " : "", <span class="whole" key={part}>{part}</span>])}</span>
         <span class="hint">
           {phoneText(one.phone)}
           {one.wechat ? ` · ${t("custWechat", { id: one.wechat })}` : ""}

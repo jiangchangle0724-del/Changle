@@ -21,6 +21,8 @@ const CLOCK_AFTER_MS = 4000;
 const TELL_MS = 6000;
 /** another table's tempo this near ours is the same song's; any other needs a second table to say so too */
 const SAME_BPM = 0.6;
+/** (where ours is another version's: this share of it; taps on half the beats, or twice on each, aren't) */
+const NEAR = 0.1;
 
 function kept(): Record<string, [number, number]> {
   try {
@@ -49,7 +51,7 @@ export function stepFor(video: string): Promise<Step | null> {
     p = Promise.all([songTempo(video), fetch(`${API}/step?v=${encodeURIComponent(video)}`).then((r) => (r.ok ? (r.json() as Promise<{ bpm?: unknown; first?: unknown; n?: unknown }>) : null))])
       .then(([t, d]) => {
         const s = d ? okStep(d.bpm, d.first) : null;
-        return s && (!t || Math.abs(t.bpm - s.bpm) <= SAME_BPM || Number(d!.n) >= 2) ? s : null;
+        return s && (!t || Math.abs(t.bpm - s.bpm) <= (t.near ? t.bpm * NEAR : SAME_BPM) || Number(d!.n) >= 2) ? s : null;
       })
       .catch(() => {
         told.delete(video);
@@ -65,7 +67,7 @@ function tell(video: string, s: Step) {
 }
 
 /** The song playing whole: `at`, when the room has it begin; `bpm`, its own tempo (null: nobody knows); `first`, a beat this page heard in it itself (a phone's file). */
-type Song = { id: string; yt: string | null; at: number; bpm: number | null; first: number | null };
+type Song = { id: string; yt: string | null; at: number; bpm: number | null; /** that's another version's */ near?: boolean; first: number | null };
 /** The room's word for when it began and this page's own are this near, or one of them is about another place in the song. */
 const SAME_PLACE_MS = 1000;
 
@@ -112,6 +114,7 @@ export function useStep(song: Song | null, { began, now, g }: { /** when its vid
     const said = stepOf(
       e.data.map((t) => t - beganAt(s)),
       s.bpm,
+      s.near,
     );
     // (uneven, or too few: their phone has told them)
     if (typeof said === "string") return;

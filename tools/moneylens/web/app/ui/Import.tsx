@@ -111,6 +111,7 @@ const REFUSED: Record<Refusal, Key> = {
   "no-reader": "refusedNoReader",
   "for-others": "refusedForOthers",
   "not-a-bill": "refusedNotABill",
+  "a-receipt": "refusedReceipt",
   "no-payments": "refusedNoPayments",
   "no-picture": "refusedNoPicture",
   "no-picture-reader": "refusedNoPictureReader",
@@ -153,6 +154,14 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
   const quiet = useRef(false);
   /** The list, and one of it, as the screen last drew them: for the page's history, which asks later. */
   const ways = useRef({ list: (): void => undefined, look: (_key: number): void => undefined });
+
+  // (the cities' lists of shops, by which the lines are told before any is saved: drawn again with them when they come)
+  useEffect(() => {
+    const again = (): void => redraw((n) => n + 1);
+    window.addEventListener("rates", again);
+    void import("./later").then(({ placesSoon }) => placesSoon()).catch(() => undefined);
+    return () => window.removeEventListener("rates", again);
+  }, []);
 
   // One of the list being looked at is a step of the page's history: the phone's Back leads to the list, with all that
   // was read still in it. Any other step is App's or the demo's to follow.

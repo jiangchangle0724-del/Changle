@@ -16,7 +16,7 @@ import { track } from "../track";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { ForYouPage, ForYouWhy, GoodsPage, HomeOffer, HomePage, HomeShop, SearchPage, ShopGood } from "../../api";
 import { BASE } from "../../base";
-import { otherNames, plainOf, useAlike } from "../alike";
+import { both, calledSo, matchingQuery, otherNames, plainOf, useAlike } from "../alike";
 import { useLookAgain } from "../back";
 import { hadOn } from "../../engine/days";
 import { homeRow, onceAShop } from "../../engine/foryou";
@@ -28,14 +28,15 @@ import { forgetSearches, getForYou, getGoods, goodsQuery, pickupArgs, recentSear
 import { leftText, said, t } from "../i18n";
 import { AllGoods, nameOf } from "./AllGoods";
 import { MyNumbers } from "./BookCard";
-import { areaNames, both, CardPicture, DAY, Finder, GAP, Kinds, kindIn, matchingQuery, shopSays, shortWhen, SmallShops, typed, useAddress } from "./Cards";
+import { areaNames, CardPicture, DAY, Finder, GAP, Kinds, KindsComing, kindIn, shopSays, shortWhen, SmallShops, typed, useAddress } from "./Cards";
 import { brandStyle, kindWord, TabBar, TopBar, useLang, useTitle } from "./common";
 import { DayStrip, freeDays, matchesFor, pickupHere, PickupLine, PickupSheet, usePickup } from "./Ways";
 import { tilesOf } from "./Good";
 import { QuickGood } from "./Quick";
 import { countedAs, openedAt, useSeen } from "./seen";
 import { asideOf, saidOf, TileMark, useFront, YoursTile, type Front } from "./Top";
-import { heardNow, SaleClock, saleNow, saleState } from "./Sale";
+import { nowish } from "../now";
+import { SaleClock, saleState } from "./Sale";
 
 /** How long typing rests before the server is asked for goods. */
 const SEARCH_WAIT = 250;
@@ -237,21 +238,22 @@ export function Home({ search }: { search: URLSearchParams }) {
   // (the kinds of the shops with something to sell here, now or in a group buy still to open; searching, of every shop)
   const kinds = SHOP_KINDS.filter((each) =>
     page?.all?.kinds.includes(each) || page?.offers.some((offer) => offer.shop.kind === each) || (q !== "" && (page?.shops.some((shop) => shop.kind === each) || searchResults?.some((good) => good.shop.kind === each))));
-  // searching: the goods the server finds (until it answers, those here already, found the same way)
+  // searching: the goods the server finds (until it answers, those found a letter ago and those here already, found the same way)
+  const foundLast = useRef<SearchPage["goods"]>([]);
+  if (!q) foundLast.current = [];
+  else if (found?.key === key) foundLast.current = found.page.goods;
   const goods = useMemo(() => {
     if (!q) return [];
-    if (searchResults) return onceAShop(searchResults.filter(good => !kind || good.shop.kind === kind));
-    return matchingQuery((page?.all?.goods ?? []).filter(good => !kind || good.shop.kind === kind), q, good => [good.name, good.shop.name].flatMap(both));
+    const ofKind = <G extends { shop: { kind: ShopKind } }>(all: readonly G[]) => all.filter(good => !kind || good.shop.kind === kind);
+    if (searchResults) return onceAShop(ofKind(searchResults));
+    return onceAShop(ofKind(calledSo(q, good => [good.name, good.shop.name].flatMap(both), foundLast.current, page?.all?.goods)));
   }, [page, kind, q, searchResults, alike]);
   // 限时特价: what's on sale now at the shops here (by their kind), the soonest to end first; each gone
   // from the row as it ends (`ended` counts them, so the row is looked at again)
   const [ended, setEnded] = useState(0);
-  useEffect(() => {
-    if (page) heardNow(page.now);
-  }, [page]);
   const sales = useMemo(() => {
     const kindOf = new Map((page?.shops ?? []).map((shop) => [shop.slug, shop.kind]));
-    const at = saleNow();
+    const at = nowish();
     return (page?.sales ?? []).filter((good) => saleState(good.sale, at) === "on" && (!kind || kindOf.get(good.shop.slug) === kind));
   }, [page, kind, ended]);
   const deals = tilesOf(sales, (good) => `${good.offerId}\n${good.name}`);
@@ -291,7 +293,7 @@ export function Home({ search }: { search: URLSearchParams }) {
   const front = useFront(raw?.top, raw?.now ?? 0);
   const above = useMemo(() => {
     if (!raw) return new Set<string>();
-    const at = saleNow();
+    const at = nowish();
     const row = (goods: { offerId: string; name: string; shop: { slug: string } }[]) => [...new Set(goods.map(nameOf))].slice(0, IN_SIGHT);
     const apart = onSale(raw, at);
     return new Set([...row(homeRow(front.goods, [], raw.goods, demo, apart)), ...row(raw.sales.filter((good) => apart.has(`${good.offerId}:${good.id}`)))]);
@@ -413,7 +415,9 @@ export function Home({ search }: { search: URLSearchParams }) {
       {/* (a number in a line is minutes from its turn: over everything else) */}
       {!q && <MyNumbers />}
       {!q && raw && <ForYou page={raw} front={front} demo={demo} />}
-      {!bare && (
+      {/* (till home's answer is here: what's over the goods keeps its place, in the order it comes in, T220) */}
+      {!q && !page && !failed && <ComingFirst />}
+      {!bare && (page || failed) && (
         <div class="home-pick" ref={picking}>
           <Kinds
             at={pictured}
@@ -546,7 +550,7 @@ function ForYou({ page, front, demo }: { page: HomePage; front: Front; demo: Rea
     if (input) getForYou(input).then((got) => setMine(got.goods), () => setMine((had) => had ?? []));
   }, []);
   const tiles = useMemo(
-    () => tilesOf(homeRow(front.goods, mine ?? [], mine ? page.goods : [], demo, onSale(page, saleNow())), (good) => `${good.offerId}\n${good.name}`),
+    () => tilesOf(homeRow(front.goods, mine ?? [], mine ? page.goods : [], demo, onSale(page, nowish())), (good) => `${good.offerId}\n${good.name}`),
     [front, mine, page],
   );
   const row = useRef<HTMLUListElement>(null);
@@ -577,17 +581,36 @@ function ForYou({ page, front, demo }: { page: HomePage; front: Front; demo: Rea
             />
           );
         })}
-        {mine === null
-          ? [0, 1, 2].map((at) => (
-              <li key={at} class="good-cell good-ghost" aria-hidden="true">
-                <span class="ghost ghost-pic" />
-                <span class="ghost ghost-line" />
-                <span class="ghost ghost-short" />
-              </li>
-            ))
-          : tiles.length > 1 && <YoursTile key="yours" />}
+        {mine === null ? ghosts(3) : tiles.length > 1 && <YoursTile key="yours" />}
       </ul>
     </section>
+  );
+}
+/** The places of so many tiles on their way. */
+const ghosts = (n: number) =>
+  Array.from({ length: n }, (_, at) => (
+    <li key={at} class="good-cell good-ghost" aria-hidden="true">
+      <span class="ghost ghost-pic" />
+      <span class="ghost ghost-line" />
+      <span class="ghost ghost-short" />
+    </li>
+  ));
+/** Home's first rows while its answer is on its way: 为你推荐 and the kinds, where they'll be. */
+function ComingFirst() {
+  return (
+    <>
+      <section class="home-block" aria-labelledby="home-for-you" aria-busy="true">
+        <h2 class="home-title" id="home-for-you">
+          {t("homeForYou")}
+        </h2>
+        <span class="hidden-words" role="status">{t("loading")}</span>
+        {/* (as many as a computer's width shows) */}
+        <ul class="goods goods-row goods-picks">{ghosts(5)}</ul>
+      </section>
+      <div class="home-pick">
+        <KindsComing />
+      </div>
+    </>
   );
 }
 

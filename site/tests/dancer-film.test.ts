@@ -19,7 +19,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DANCE_BEATS, DANCES, lookOf, LOOKS, OUTFITS } from "../src/party/dj/dancer/dances";
 import { beatAt, ownBeats, placeAt } from "../src/party/dj/film/beats";
-import { filmAt, filmBpm, filmFile, type FilmId, filmOn, filmRate, FILMS, FILMS_MADE, goesOn, idleFilm, RETIRED } from "../src/party/dj/film/films";
+import { filmAt, filmBpm, filmFile, type FilmId, filmOn, filmRate, FILMS, FILMS_MADE, goesOn, idleFilm, RETIRED, standOf, STANDS } from "../src/party/dj/film/films";
 import { loopFile } from "../src/party/dj/DancerLoop";
 import { readFilm, Reel, type FilmFile, type Picture } from "../src/party/dj/film/reel";
 
@@ -88,6 +88,9 @@ for (const look of LOOKS) {
   ok(u && u.toString("latin1", 8, 16) === "WEBPVP8X" && (u[20] & 0x02) > 0 && (u[20] & 0x10) > 0 && u.length < 2.5e6, `${look}: a small animated picture of her for a screen that can't (${u ? (u.length / 1e6).toFixed(1) : "no"} MB)`);
 }
 ok(there.every((f) => used.includes(f)), `nothing in the folder the page doesn't use (${there.filter((f) => !used.includes(f)).join(", ") || "none"})`);
+// (beside the video: a step nearer it at the most, where a dance of hers needs the room for her arms; its films all from the same place, goesOn says so)
+const stood = STANDS.map((k) => ({ k, by: FILMS.filter((f) => `${f.dance} ${f.wears}` === k).map(standOf) }));
+ok(stood.length > 0 && stood.every(({ by }) => by.length > 0 && by.every((x) => x === by[0] && x > 0 && x <= 0.2)), `where she stands for the dances with her arms wide: ${stood.map(({ k, by }) => `${k} ${by[0] ?? "?"} m`).join(", ")}`);
 const made = createHash("sha256");
 for (const f of FILMS.map((x) => `${x.id}.film`).sort()) if (existsSync(join(dir, f))) made.update(f).update(readFileSync(join(dir, f)));
 const now = made.digest("hex").slice(0, 8);

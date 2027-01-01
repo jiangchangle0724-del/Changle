@@ -20,7 +20,7 @@ import { keptToo } from "./push";
 import { amountOf, leftText, packPrice, said, soldWords, t, whenText } from "../i18n";
 import { multiText, Perks } from "./Deals";
 import { SaleBand } from "./Sale";
-import { DemoBanner, SmallPicture } from "./ShopParts";
+import { DemoBanner } from "./ShopParts";
 import { Good, tilesOf } from "./Good";
 import { BuyerShots, Rating, ReviewItem } from "./Reviews";
 import { pickupMatch } from "../../engine/areas";
@@ -33,7 +33,7 @@ import { firstFree, Slip } from "./Slip";
 import { usePickup } from "./Ways";
 import { WaitButton } from "./Wait";
 import { OfferView } from "./Offer";
-import { Allergens, brandStyle, IconCheck, IconClock, IconNext, initial, Keep, KindIcon, kindWord, money, Note, Price, priceSuffix, priceText, qtyText, Roll, Sheet, Stepper, TopBar, Translated, Was } from "./common";
+import { Allergens, brandStyle, IconCheck, IconClock, IconNext, initial, Keep, KindIcon, kindWord, money, Note, Price, priceSuffix, priceText, qtyText, Roll, Sheet, SmallPicture, Stepper, TopBar, Translated, useTurned, Was } from "./common";
 
 /** Orders a good needs before its page says how many it has had. */
 const SOLD_FROM = 3;
@@ -84,6 +84,8 @@ export interface GoodPageProps {
 export function GoodPage(props: GoodPageProps) {
   const { page, item, talk, talkDue, open, gone, noDay, qty } = props;
   const pickup = usePickup();
+  // (another of its options picked: what's in that pack lights up)
+  const turned = useTurned(item.id);
   // (哪几天有 and 每天最多做几份, T155, T156: its times are those of the days it can be had)
   const least = { ...item, want: item.least };
   const slots = page.slots && timesFor(page.slots, [least]);
@@ -186,7 +188,7 @@ export function GoodPage(props: GoodPageProps) {
           <strong>
             <Price cents={item.price} />
           </strong>
-          <span key={item.id} class={item.pack ? "pack-line" : undefined}>{item.pack ? packPrice(item.unit, item.pack) : priceSuffix(item.unit)}</span>
+          <span key={item.id} class={item.pack ? "pack-line" : undefined} data-new={turned}>{item.pack ? packPrice(item.unit, item.pack) : priceSuffix(item.unit)}</span>
           <Was price={item.price} compareAt={item.compareAt} tag={!gone} />
           {!gone && item.multi && <span class="item-tag item-tag-deal">{multiText(item.multi)}</span>}
           {gone && <span class="item-tag item-tag-warn">{t(item.daily ? "soldOutToday" : "soldOut")}</span>}

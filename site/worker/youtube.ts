@@ -35,6 +35,7 @@
  * the rest say how long they are (可惜没如果's first hit was a twelve-minute film).
  */
 import { otherList } from "./playlists";
+import { versionTempo } from "../src/shared/dj/ours";
 import { tempoOf } from "../src/shared/dj/tempos";
 import { hitsOf, KARAOKE, lessOf, listHitsOf, playableOf, songQueries, timed, tracksOf, unescape, wholeFirst, whyNot, YT_ID, YT_LIST, type YtHit, type YtNo } from "../src/shared/dj/youtube";
 
@@ -185,7 +186,7 @@ async function lookOf(url: URL, env: Env): Promise<Response> {
 const LOOKS = 5;
 
 /**
- * /yt/bpm: the video's song's tempo, or null and why (`video`: no such video; `match`: no track in
+ * /yt/bpm: the video's song's tempo (ours: tempos.ts; another version of one of ours, `near`: ours.ts; any other: a catalogue's), or null and why (`video`: no such video; `match`: no track in
  * the catalogue is it; `tempo`: the ones that are have none). Looked up each way `songQueries` gives,
  * the singer's own tracks first (the next one when one has no tempo), then anyone's of that name.
  */
@@ -197,8 +198,8 @@ async function bpmOf(url: URL, ctx: ExecutionContext): Promise<Response> {
   const ours = tempoOf(id);
   if (ours) return answer(ours, 86400);
   const cache = (caches as unknown as { default: Cache }).default;
-  // (bpm2: the answers from before more ways to look a song up aren't kept)
-  const key = new Request(`https://rooms.changle.ca/__yt/bpm2?id=${id}`);
+  // (bpm3: the answers from before another version of one of ours was known for it aren't kept)
+  const key = new Request(`https://rooms.changle.ca/__yt/bpm3?id=${id}`);
   const hit = await cache.match(key);
   if (hit) return hit;
   const keep = (body: unknown, s: number) => {
@@ -212,6 +213,9 @@ async function bpmOf(url: URL, ctx: ExecutionContext): Promise<Response> {
     const v = (await o.json()) as { title?: unknown; author_name?: unknown };
     const title = typeof v.title === "string" ? v.title : "";
     const author = typeof v.author_name === "string" ? v.author_name : "";
+    // (its KTV version, a concert, another upload: as fast as ours, or nearly, and danced to as ours is)
+    const version = versionTempo(title, author);
+    if (version) return keep({ ...version, near: true }, 30 * 86400);
     const looked = new Set<number>();
     const others: number[] = [];
     let found = false;

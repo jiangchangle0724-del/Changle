@@ -14,6 +14,7 @@ import { isDay as isCalendarDay, type Day } from "../core/dates";
 import { isId } from "../core/ids";
 import { WALLETS, type Wallet, type Account, type AccountKind, type ImportRecord, type Txn } from "../core/model";
 import { isMinor } from "../core/money";
+import type { Places } from "../core/places";
 import type { Value } from "../vault/records";
 import type { Store } from "../vault/sync";
 import { onceFor, turnAll } from "./once";
@@ -131,6 +132,15 @@ export function goByFunds(find: Funds): boolean {
   return true;
 }
 
+let places: Places | undefined;
+/** The cities' lists of shops, once they are here (local.ts). True when they were not before. */
+export function goByPlaces(found: Places): boolean {
+  if (found === places) return false;
+  places = found;
+  turnAll();
+  return true;
+}
+
 /** What classification goes by: the built-in categories and the person's own, their rules and their aliases. */
 export function bookOf(store: Store): Book {
   return onceFor(store, "book", (): Book => ({
@@ -140,6 +150,7 @@ export function bookOf(store: Store): Book {
     aliases: aliasOrder(read<Alias>(store, "alias", isAlias)),
     dictionary: DICTIONARY,
     words: WORDS,
+    ...(places ? { places } : {}),
     // (the credit cards kept, closed or not: a card's own line for a payment it received is told on them)
     reciprocal: (id, partner) => reciprocal(store, id, partner),
     pairedAccount: (id) => {

@@ -152,10 +152,10 @@ export function NoteForm({ slug, number, note: kept, line, ideas = [], visits = 
             disabled={full}
             onInput={(event) => setTyped(event.currentTarget.value)}
             onKeyDown={(event) => {
-              if (event.key === "Enter") {
-                event.preventDefault();
-                add(typed);
-              }
+              // (not the Enter that puts a Chinese word in the field: Safari says that one only by its number)
+              if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
+              event.preventDefault();
+              add(typed);
             }}
           />
           <button type="button" class="btn btn-quiet" disabled={full || !typed.trim()} onClick={() => add(typed)}>

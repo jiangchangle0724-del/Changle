@@ -48,6 +48,7 @@ and tests). The decisions taken, where it stands and what is next: `docs/briefs/
 | `trade.ts` | What kind of merchant the bank itself says a line's is ("Grocery Stores, Supermarkets"), and the category that is |
 | `packed.ts` | The merchants the app knows as it downloads them, taken apart (`scripts/pack.mjs` packs them at build time, a third of the size) |
 | `classify.ts` | Categories, rules, merchant aliases, the dictionary, the words that say what kind of place one is, and their order (CLS-1 to CLS-3) |
+| `places.ts` | What kind of place a shop is by its city's own list: a name as it is compared, its number, the file of them, and the look-up |
 | `analytics.ts` | Income, spending and totals by category, per currency |
 | `recurring.ts` | Subscriptions and regular bills found in past transactions |
 | `rhythm.ts` | What comes round and on which day: every so many days, or on a day of the month (or two), and where a weekend or a holiday moves it; bills and pay go by the same |
@@ -229,7 +230,8 @@ The merchants the app knows (`src/app/dictionary.ts`, `dictionary-zh.ts`, `place
 file of their own, `assets/shops-<hash>.txt`, fetched while a vault is being opened (`src/web/shopsload.ts`), and no
 vault is shown before they are here (`App.tsx`, `shown`). Anything that files or names a line takes them from
 `src/app/shops.ts`, which the build swaps for that; import a list itself into the app and it is back in the first
-download (the budget looks). So the lists can grow: only an open vault pays for them, once.
+download (the budget looks). So the lists can grow: only an open vault pays for them, once. The shops in the cities' own
+lists are a file by themselves, fetched later still ("Shops that none of these has", below).
 
 **Phones that are not the newest** open it too, from about Safari 15.4 and Chrome 93 on (by what the code uses; no
 such phone was at hand). A test and the browser check hold it to that (`tests/older-phones.test.ts`; the check opens the
@@ -271,24 +273,27 @@ change to `web/app/ui/motion.ts`, `sheet.ts` or what the styles say of a view tr
 | `web/app/ui/Ledger.tsx` | The transactions: an account's lines, or every account's, searched; a category chosen for one, a rule made from one and taken back, a note (`src/app/transactions.ts`). Opened from a line of "where the money went" (the overview, the home, a month's review, a budget: `share`), only that category's lines of that month, under its total; a line filed elsewhere there stays in view (`listed`'s `share` and `keep`, `spentOn`). The category and the overview's month are kept with their steps of the browser's history, so a reload keeps them (`App.tsx`, `shareIn`, `monthIn`) |
 | `web/app/ui/Import.tsx` | Importing statements: the file, what it leaves open, the columns of a table two readings fit, the preview, the account, saving and sending |
 | `web/app/ui/Many.tsx` | Several statements at once (C80): the list, under their accounts; which go in with one press and which are looked at first is `src/app/batch.ts`; which files that name no account are one account's is `src/app/kin.ts` |
-| `web/app/ui/Ask.tsx`, `Answer.tsx`, `asked.ts` | Ask: a question in the person's own words, its answer as a card, and what is worth asking next. What a question says is read by `src/app/asked.ts` (with `when.ts` for times and `simplified.ts` for traditional characters), and worked out by `src/app/ask.ts` from the open ledger, on the device: no model, no request. A new way of saying something is a pattern in `asked.ts` and a line in `tests/ask-everyday.test.ts`; every question the page offers must be one it understands (the same test asks them all, in both languages) |
+| `web/app/ui/Ask.tsx`, `Answer.tsx`, `asked.ts`, `ask-ways.ts` | Ask: a question in the person's own words, its answer as a card, and what is worth asking next. What a question says is read by `src/app/asked.ts` (with `when.ts` for times, `feasts.ts` for festivals, seasons, long weekends and parts of a month by their names, and `simplified.ts` for traditional characters), and worked out by `src/app/ask.ts` from the open ledger, on the device: no model, no request. A new way of saying something is a pattern in `asked.ts` (or, where it is another question said shortly, a line of `SHORT` in `ask.ts`) and a line in `tests/ask-everyday.test.ts` or `tests/ask-said.test.ts`, which holds nine hundred more to what each of them asks for; every question the page offers must be one it understands (the same test asks them all, in both languages). A word it does not know is named and never left out in silence: what is offered then is the question without it, or with its spelling put right, and the closest of `ask-ways.ts`, one question for each thing Ask can answer |
 | `web/app/ui/TaxTime.tsx`, `tax-words.ts` | On a year's report: what of it may matter for the tax return (ACC-9), each kind with its lines to tick, and as a table. What is found, and what of it is beyond doubt, is `src/app/taxtime.ts`; the home says so from February to the end of April (`taxseason.ts`). **Every January**: that year's figures into `MEDICAL_FROM` and `RENTER_TO`, from the CRA's page on lines 33099 and 33199 and the province's on the renter's tax credit; a year that has none is told without them |
 | `web/app/ui/Enter.tsx` | 记一笔: a line written down by hand, in a sheet over the home, the transactions or the import page. Cash first, in any currency; what its words would file it under; what was written down before, a tap away (`src/app/entry.ts`) |
 | `web/app/ui/Money.tsx`, `rates.ts` | What of the home's month was in other currencies, how it is told in one, and the rates that is done by: asked of this server, kept on the device |
 | `web/app/ui/Round.tsx` | On a merchant's own lines: what of it keeps coming round, and that it is cancelled, as the person says (ACC-12). What that leaves out is `src/app/cancelled.ts` (`Charge.over`, which `comingRound` goes by); what was charged all the same, `cancelling.ts` |
 | `web/app/ui/PaidBack.tsx` | What friends pay back (ACC-10), and what is still to come back of a payment (ACC-11: by how many it was shared, all of it, or a sum, with the words to send the others): the line that money which came was for, among the likeliest; in the quick sort, where one is likely, and in a line's own panel, from either side. Which they are, how likely, and what was the person's own is `src/app/paidback.ts`; that the money is filed where that line is, `classify` (`Txn.back`) |
+| `web/app/ui/Trips.tsx`, `TripMap.tsx`, `tripname.ts` | Where the person has been (ACC-13; "Where somebody has been", below): the year's trips in flower, the one in sight on its map, its days, and what may have been paid for it beforehand. The map is in the year's story and in an answer too |
 | `web/app/ui/CardBill.tsx` | What a card's last statement asks for: on the card's transactions, and where its statement was just saved (several are one list). How much is left of it, and what has been paid since, is `src/app/dues.ts`, which the home, the month's calendar and Ask go by too; the day for the phone's calendar is `src/app/ics.ts` |
 | `web/app/ui/Coming.tsx` | The month's calendar of pay and bills: the account's balance on each day, known then expected (`monthPlan` in `src/app/calendar.ts`), the days, and the list of what comes next. `thenOf` is the same for one day ahead: what Ask says of the month's end, of a bill, or of the lowest day in between |
 | `web/app/ui/line.ts`, `run.ts`, `pace.tsx` | What the line charts share: a smooth line and an element's size, a finger or the pointer running along it, and the month's own line and its days by depth |
 | `web/app/ui/flower3d.ts` | The flowers: petals, seeds, stems and their shadows, on WebGL 2 with no library. `Flower` is what one looks like and how far it has come to it (a spring for every number), `Garden` draws them |
 | `web/app/ui/stagecraft.ts`, `bloomstage.ts`, `yearstage.ts`, `goalstage.ts` | A canvas and its clock, which runs only while something moves; the home's months and the one risen out of them; the year's scenes; the goals' plants (`Goals.tsx`) |
-| `web/app/ui/Bloom.tsx`, `Year.tsx`, `Keep.tsx`, `poster.ts`, `petals.ts` | The home's flowers (or bars, where they cannot be drawn) and a month's by itself, the year's story, the picture to take along, and the petals' colours |
+| `web/app/ui/Bloom.tsx`, `Year.tsx`, `Keep.tsx`, `TripKeep.tsx`, `poster.ts`, `petals.ts` | The home's flowers (or bars, where they cannot be drawn) and a month's by itself, the year's story, the picture to take along (a year's, a month's, or a trip's under its map), and the petals' colours |
 | `web/app/ui/art.tsx`, `DoorArt.tsx`, `LoneFlower.tsx` | Nobody's flowers, for the signed-out page and an empty vault; and one by itself, for the eye only: what was just imported, and the lines of a quick sort |
 | `src/app/bloom.ts`, `yearstory.ts`, `storyyear.ts` | What a petal is worth, how many there are and how they are shared; what the year's story says and when it is offered |
 | `web/app/ui/Survey.tsx`, `Owner.tsx`, `Research.tsx`, `bars.tsx` | The optional survey (answered with a tap) and what the owner sees: how much the app is used, what people wrote, the survey's and the statistics' totals, as named bars (`BarList`) |
 | `web/app/ui/reading.ts` | A chosen file read whole, in the readers' worker, with its clock: the one place a file's bytes are read |
+| `web/app/ui/Receipt.tsx` | A receipt's picture in 记一笔, while it is read and once it is |
 | `web/app/ui/pictures.ts`, `Shots.tsx` | Pictures of a payment app's bill or of a bank's statement: opened and read one after the other, shown as they are read; then what the preview says of them, and each line beside its part of the picture |
 | `web/app/ui/room.ts` | This device's copy of the vault, opened, for the open vault and the import screen (one tab at a time) |
+| `web/app/ui/later.ts` | What some books are told by and others are not, in one piece that loads late: the exchange rates (`rates.ts`) and the cities' lists of shops (`places.ts`) |
 | `web/demo/main.tsx`, `nowhere.ts` | The demo: the same screens over a made-up book (`src/app/demo.ts`), held in memory until the page is closed. What keeps a vault on the device and what talks to the server is not built into it: `nowhere.ts` stands in their place, and the build refuses a demo that carries either |
 | `web/app/ui/screen.tsx`, `screens.ts` | How a screen that loads when it is opened waits, fails and is tried again; and those of an open vault, for the app and the demo alike. What only they use stays out of the files the first screen needs (`aside.tsx`, `rings.tsx`, `src/core/amounts.ts`): `scripts/budget.mjs` holds both first downloads to a limit |
 | `web/app/ui/common.tsx` | The bar at the top, a field for a secret, the copy button, a note |
@@ -330,6 +335,40 @@ settings.
 The main site's part of signing in is one page of the site, `site/src/tools/Finance.tsx`
 (changle.ca/tools/finance), with its plain half in `financeDoor.ts` and its tests in
 `site/tests/finance.test.ts`.
+
+## Where somebody has been
+
+A card's slip names the town its shop is in. `src/app/whereabouts.ts` reads it off a line (`VELVETSPOON MEAL TOFINO BC`,
+`KOMOREBI NOODLES TOKYO JPN`, or only the money that was paid in), by the list in `src/app/towns.ts`: three hundred places
+people here go to, each with its name in Chinese and English and the towns that count as it. `src/app/trips.ts` makes trips of
+them, for the whole book at once (`tripsOf`), and keeps none of it:
+
+- **Home** is the Canadian place with the most days of lines within eleven weeks of a day, so somebody who moved has two.
+- **Away** is days of lines elsewhere with none at home between them. Each part of the world is looked at by itself (`ZONES`),
+  and what is there is **weighed**: a place to eat, to fill up or to buy groceries is one, another shop half, a till's mark a
+  little more. Two make a trip; in a town where web shops have their offices (`OFFICES`), two and a half.
+- **No sign** of being anywhere: websites, apps, airlines and hotel sites (`ONLINE`), what is charged from one far town month
+  after month, a place gone to six times in four months, and days on which lunch goes on being bought at home.
+- **In China** everything is paid with Alipay or WeChat Pay, whose lines name no town, and half of Vancouver's noodle shops take
+  them too. Somebody is there (`inAnApp`) who eats and rides on them on four days or more, while nothing is eaten at home by
+  the card they usually eat with, and that card's statements of those days are here to say so. The cities are told by their
+  metros (「北京地铁」). Where a card says Tokyo on those days, it was Tokyo.
+- **What a trip took** is what was spent in its towns, rides and meals with no town on those days, and the ferry or the airport
+  on its first and last day; not the phone or the gym, which go on wherever somebody is. A room in the very place counts
+  whenever it was paid for; any other room or flight is offered (`offered`) and counts when the person says so (`countFor`).
+
+**A place is missing**, or is called something else: a line in `towns.ts` (province, state or country; Chinese; English; the
+towns), then the map again, which wants the place's position:
+
+    npm i --prefix /tmp/geo --ignore-scripts world-atlas topojson-client cities.json
+    npx tsx scripts/earth/build.ts /tmp/geo
+
+That writes `src/app/earth.ts`: the land as dots in three sizes (the coast here, North America, the world) and every place's
+latitude and longitude. `src/app/map.ts` chooses the finest that has all of a trip, and draws the ways. Where the data is from
+is in `web/app/licences/earth.txt`, which ends up in `/licences.txt`.
+
+`tests/trips.test.ts` has an invented year with six trips in it (`tests/triphelp.ts`) and what is no trip; `tests/map.test.ts`
+has every place on the map; a new way of asking goes into `src/app/asktrips.ts` with a line in `tests/ask-trips.test.ts`.
 
 ## The store: where records are kept
 
@@ -497,6 +536,28 @@ When you add to them:
   the name (`partOf`).
 - A Chinese name that is an everyday word (「全家」) would be taken for the shop in a question: write it out (「全家便利店」), and put
   an English one that a question has as a word into `ORDINARY` (`src/app/asked.ts`).
+
+**Shops that none of these has** ("THE ACORN", "JETHRO'S FINE GRUB") are looked up in what seven cities publish, as open data, of
+the businesses they license: Vancouver, Burnaby, New Westminster, Langley, Kelowna, Calgary and Toronto (`src/core/places.ts`).
+The app downloads one file for it, `assets/places-<hash>.bin` (`src/app/places.bin`: some 31,000 names in 79 KB, each as a number, and
+no name in it), and only for a book with a line in it that nothing files, or when the import is opened
+(`src/app/local.ts`, `web/app/ui/places.ts`). It is looked up on the device. The home waits for it a third of a second at most, and
+a screen that is up by then is drawn again.
+
+- **All of the name or nothing**: "NOOK VANCOUVER BC" is the restaurant, and "NOOK AND CRANNY STORAGE" is not. A name that a slip
+  cut short is found by its first thirteen letters. The province has to fit, and a line from over the border is no shop of ours.
+- **It comes last**: after the person's rules, names and choices, the merchants and the words above. It files only where the city's
+  own word is plain ("Restaurant"). A "Retail Dealer" is a guess for the quick sort, and so is one word with nothing that says where
+  it is, and what was paid through PayPal. On the tax list, what it calls a clinic is offered and not counted.
+- **A shop that a city has wrong** goes into `dictionary.ts`, which comes first.
+- **Making it again**, once or twice a year: `npx tsx scripts/places/build.ts /tmp/places` in this folder, three minutes or so. It asks
+  the cities for names and kinds of business and nothing else, keeps what it got in that folder (never in the repository), says how
+  often two cities' lists agree about a name (97 to 99 times in a hundred), and writes the file. Where each list is, what its
+  words come to here and its licence: `scripts/places/sources.ts`. One more city is a line there, its sentence in
+  `web/app/licences/places.txt` and its name in `placesNote`; a test holds the three together.
+- **The licences**: each city's Open Government Licence, free to use, by a business too, as long as the city is named: on the page of
+  rules and names, and in `/licences.txt` in the words it asks for. (On 1 January 2027 Langley's own page of its licence did not
+  answer; the notes with its data name it.) Edmonton and Victoria publish such lists too, under terms of their own: left out.
 
 ## How far each account is known
 
@@ -921,6 +982,28 @@ reader. There is no second set of rules for what a statement is.
 
 Days with no year on the page are the last such days there have been; a PDF that says no year is still refused.
 
+## A shop's receipt, for a line entered by hand
+
+「拍小票」 in 记一笔 (1 January 2027). The picture is read as those above are (`readReceipt` in `pictures.ts`; it is turned
+where it lies on its side), and `src/core/receipt.ts` says what the fields ask for:
+
+1. **What it came to** stands after the words receipts use for it (`TOTALS`, the surest first), not after those that only look
+   like them (`NO_TOTAL`: a subtotal, the tax, the change). With a tip there are two totals, and the later one was paid. It is
+   sure where the receipt's own sums say the same: what was bought and the tax, or the cash and the change. (Cash is paid to the
+   nearest five cents: then it is what was handed over, less the change.)
+2. **The day** is every day the figures can mean, whichever way round, and of those the last there has been by the day of the
+   picture.
+3. **Whose it is** stands over its address and number, and is the largest there; a Chinese name has the English one under it.
+4. **How it was paid** chooses cash, the card whose last four digits are on it, or a payment app's account.
+   **In which money**: Canada's own taxes say so first, then a code or a sign, then an address here. Most only say "$", or
+   nothing: that is what cash was in within ten days of it (someone is away), else what is usual here (`cashThen`).
+5. **A till's type** sets each letter as far from the next however thin it is, so a thin one has as much room about it as a word
+   has in other types. `typedOf` (`src/ocr/reader.ts`) tells such a line by the grid its letters stand on, and there a word
+   begins only after a whole letter's room. Statements set so are read better by it too.
+
+`heldAlready` (`src/app/entry.ts`) finds a line that is the same purchase. To try more receipts, draw them as
+`scripts/ocr/pictures.mjs` does `slip.jpg`; never a real one (SEC-12).
+
 ## The payment apps' own files, Excel and zips
 
 For months at once the two apps email a file for "用于个人对账": Alipay a CSV in GB 18030, WeChat Pay an .xlsx (a CSV
@@ -1021,6 +1104,19 @@ be counted. The rules they keep:
 To look at them without a graphics card: Chrome with `--use-angle=swiftshader --enable-unsafe-swiftshader`; a few frames
 a second is right there. `data-moving` on the canvas goes when everything has come to rest. On an iPhone: the label
 `ios-moneylens` on a pull request (`scripts/ios/tour.js` goes through the year's story and a month's picture too).
+
+### The map (2027-01-01)
+
+Under a trip, in the year's story and in an answer (`TripMap.tsx`; `src/app/map.ts` has the geometry):
+
+* Land is dots, smaller towards the edges, as a printed picture fades out. No borders, no names and no roads: what a place is
+  called stands beside the map, in both languages.
+* It comes as near as the trip in sight allows, home and all of its places well inside. All of a year's trips together are on
+  one map only where all of them are asked about.
+* Home is an ink disc with a house. The way there and between the places bows upwards and draws itself once, in the order of
+  the days; where most of them were spent a flower of five petals opens, in the colours of what it took (never five yellow
+  ones). Other places are cobalt dots, other trips' pale ones, and a tap chooses the nearest.
+* Nothing is fetched for it, ever: who asks for a map of a place tells somebody where they are or were.
 
 ## Optional spending statistics (group averages only), C58–C60
 

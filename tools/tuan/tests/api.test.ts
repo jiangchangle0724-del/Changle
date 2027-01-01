@@ -3107,7 +3107,7 @@ describe("T45 parcels and pickup receipts", () => {
 });
 
 describe("T50 · Chinese noun endings in home search", () => {
-  it("ranks full words before shorter names and only shortens all-Chinese queries", async () => {
+  it("ranks full words before shorter names, and shortens no query in two scripts", async () => {
     const names = ["手工猪肉白菜水饺", "韭菜饺子", "鲜肉包", "豆花", "Dumplings", "Dumpling", "A梨"];
     const at = await start({ items: names.map(name => ({ name, price: 680, unit: "box" })) });
     const find = async (q: string) => {
@@ -3118,7 +3118,8 @@ describe("T50 · Chinese noun endings in home search", () => {
     expect.soft(await find("包子")).toEqual(["鲜肉包"]);
     expect.soft(await find("豆花儿")).toEqual(["豆花"]);
     expect.soft(await find("子")).toEqual(["韭菜饺子"]);
-    expect.soft(await find("dumplings")).toEqual(["Dumplings"]);
+    // (one of them is found by more, after them: T230)
+    expect.soft(await find("dumplings")).toEqual(["Dumplings", "Dumpling"]);
     expect.soft(await find("A梨子")).toEqual([]);
     // A shop name alone can also match the shorter form.
     const saved = await post(`/my/shops/${at.slug}`, { name: "月湾肉粽", pay: "现金" }, { session: SESSION.leader });
@@ -6542,6 +6543,19 @@ describe("税和小费 (T73)", () => {
     const { report } = (await get<ReportPage>(`/my/shops/${at.slug}/report?by=month`, { session: SESSION.leader })).data;
     expect(report.taxes).toEqual({ gst: 190, pst: 266, tip: 0 });
     expect(report.periods[11]).toMatchObject({ sales: 3800, taxes: { gst: 190, pst: 266, tip: 0 } });
+    // (T214: one given back whole took its taxes and its tip along; of one given back in part, nobody can say how much was tax)
+    const taxesNow = async () => (await get<ReportPage>(`/my/shops/${at.slug}/report?by=month`, { session: SESSION.leader })).data.report.taxes;
+    const back = async (phone: string, refund: number) => {
+      const { code } = (await place(at, [["五常大米", 1000]], { tip: 500, phone })).data.order;
+      expect((await move(code, { do: "picked", on: true })).status).toBe(200);
+      expect(said(await post(`/orders/${code}/issue`, { kind: "missing" }, { tail: phone.slice(-4) }))).toBe("ok");
+      expect(said(await post(`/my/orders/${code}/issue`, { reply: "退给你", refund }, { session: SESSION.leader }))).toBe("ok");
+    };
+    // $38.00, its two taxes and a $5.00 tip
+    await back("604-555-0161", 3800 + 190 + 266 + 500);
+    expect(await taxesNow()).toEqual({ gst: 190, pst: 266, tip: 0 });
+    await back("604-555-0162", 1000);
+    expect(await taxesNow()).toEqual({ gst: 380, pst: 532, tip: 500 });
     const plain = await start();
     const order = (await place(plain, [["五常大米", 1000]])).data.order;
     expect(order.gst).toBeUndefined();

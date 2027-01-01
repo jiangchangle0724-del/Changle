@@ -35,8 +35,10 @@ import { percentIn, raised } from "../../engine/raise";
 import { leftText, nowOf, readLeft, totalOf } from "../../engine/stock";
 import { fullName, priceUnit, quantity, UNITS, weighed, WEIGHTS, type WeightUnit, type OfferStatus, type Roster, type RuleKind, type ShopKind, type ShopStatus, type Unit } from "../../engine/types";
 import { goodTaxes, sellsFood, TAX_GST, TAX_PST, type ShopTax } from "../../engine/tax";
+import { typedNumber } from "../../engine/text";
 import { ApiFail, dropDraft, getMy, getMyDoc, newKey, photoUrl, saveDraft, savedDraft, saveMyDoc, session, startOffer, writeItem } from "../api";
 import { amountOf, getLang, minuteText, slotWords, t, unitName, whenText, type Key } from "../i18n";
+import { nowish } from "../now";
 import { soldBy } from "../i18n-my";
 import { shopLink } from "./ShopPoster";
 import { IconBell, IconCheck, IconClose, IconCopy, IconNext, IconPhoto, IconPlus, money, priceText, qtyText, Sheet, Skeleton, svg, Toast, useLang, useTitle } from "./common";
@@ -52,6 +54,7 @@ import { photoProblem, sendGood } from "./photos-my";
 import { useSoon } from "./soon";
 import { useLeaving } from "./Unsaved";
 import { IconEye } from "./icons-my";
+import { listAsKept } from "../nav-my";
 import { BackLink, ShopName, useMerchant, onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
 import { OpenedWhat } from "./Opened";
 import { Step as StepRow } from "./Step";
@@ -219,7 +222,7 @@ const WEIGHT_LABEL: Record<WeightUnit, Key> = { lb: "unitLb", kg: "unitKg", g: "
 
 /** "2", "1.5": thousandths of the unit. Null when it isn't an amount. */
 function amount(text: string): number | null {
-  const m = /^(\d{1,6})(?:\.(\d{1,3}))?$/.exec(text.trim().replace(",", "."));
+  const m = /^(\d{1,6})(?:\.(\d{1,3}))?$/.exec(typedNumber(text).replace(",", "."));
   return m ? Number(m[1]) * MILLI + Number((m[2] ?? "").padEnd(3, "0")) : null;
 }
 
@@ -293,7 +296,7 @@ function SlotsPart({ on, plan, onChange }: { on: boolean; plan: SlotPlan; onChan
     onChange(on, whole ? { ...next, length: next.to - next.from } : next);
   };
   const held = readSlotPlan(plan);
-  const soon = held === "bad" || held === null ? null : (slotDays(held, Date.now(), new Map())[0]?.slots[0] ?? null);
+  const soon = held === "bad" || held === null ? null : (slotDays(held, nowish(), new Map())[0]?.slots[0] ?? null);
   const perDay = Math.max(0, Math.floor((plan.to - plan.from) / plan.length));
   return (
       <>
@@ -762,7 +765,7 @@ function ItemSheet({ slug, tax, kind, ai, cover, daily, plan, item, from, previo
     price: was ? centsText(was.price) : "",
     compareAt: was?.compareAt == null ? "" : centsText(was.compareAt),
     // (a sale that's over starts empty here: kept, the good goes without it)
-    ...(was?.sale && was.sale.until > Date.now() ? { salePrice: centsText(was.sale.price), saleFrom: toField(was.sale.from), saleUntil: toField(was.sale.until) } : { salePrice: "", saleFrom: "", saleUntil: "" }),
+    ...(was?.sale && was.sale.until > nowish() ? { salePrice: centsText(was.sale.price), saleFrom: toField(was.sale.from), saleUntil: toField(was.sale.until) } : { salePrice: "", saleFrom: "", saleUntil: "" }),
     multi: multiKey(was?.multi ?? null),
     unit: was?.unit ?? previous?.unit ?? usualUnit(kind),
     step: was?.step ?? previous?.step ?? WEIGHED_STEPS.lb[0],
@@ -942,7 +945,7 @@ function ItemSheet({ slug, tax, kind, ai, cover, daily, plan, item, from, previo
     price: price !== null ? null : typed.price.trim() || tried ? t("editErrPrice") : "",
     compareAt: !typed.compareAt.trim() || (compareAt !== null && price !== null && compareAt > price) ? null : compareAt === null ? t("editErrPrice") : t("editErrCompareAt"),
     salePrice: !selling ? null : salePrice === null || salePrice < 1 ? t("editErrPrice") : price !== null && salePrice >= price ? t("editErrSale") : null,
-    saleTimes: !selling ? null : saleFrom === null || saleUntil === null ? t("editErrSaleTimes") : saleUntil <= saleFrom ? t("editErrSaleOrder") : saleUntil - saleFrom > SALE_MAX_MS ? t("editErrSaleLong") : saleUntil <= Date.now() ? t("editErrSalePast") : null,
+    saleTimes: !selling ? null : saleFrom === null || saleUntil === null ? t("editErrSaleTimes") : saleUntil <= saleFrom ? t("editErrSaleOrder") : saleUntil - saleFrom > SALE_MAX_MS ? t("editErrSaleLong") : saleUntil <= nowish() ? t("editErrSalePast") : null,
     least: least !== null && least >= step && least <= QTY_MAX && least % step === 0 ? null : inSteps,
     stock: left === undefined || (aDay && !left) || (stock !== null && stock > STOCK_MAX) ? inSteps : null,
     daily: !everyDay || aDay || (each && each >= step) ? null : inSteps,
@@ -1147,7 +1150,7 @@ function ItemSheet({ slug, tax, kind, ai, cover, daily, plan, item, from, previo
           <Field label={t("editPack")}>
             <input type="text" name="item-pack" placeholder={t("packExample")} value={typed.pack} onInput={event => {
               const pack = [...event.currentTarget.value].slice(0, 20).join("");
-              event.currentTarget.value = pack;
+              if (pack !== event.currentTarget.value) event.currentTarget.value = pack;
               set({ pack });
             }} />
           </Field>
@@ -1211,7 +1214,7 @@ function ItemSheet({ slug, tax, kind, ai, cover, daily, plan, item, from, previo
               aria-invalid={wrong.salePrice ? "true" : undefined}
               onInput={(event) => {
                 const value = event.currentTarget.value;
-                const now = Date.now();
+                const now = nowish();
                 set({ salePrice: value, ...(value.trim() && !typed.saleFrom && !typed.saleUntil ? { saleFrom: toField(now), saleUntil: toField(now + DAY) } : {}) });
               }}
             />
@@ -1698,7 +1701,6 @@ function whyNot(e: unknown, draft: Draft): string {
 export function Editor({ slug, from, offerId }: { slug: string | null; from: string | null; offerId: string | null }) {
   useLang();
   const fresh = offerId === null;
-  useTitle(t(fresh ? "editNew" : "editChange"));
   const [shop, setShop] = useState<{ slug: string; name: string; kind?: ShopKind; status?: ShopStatus; tax?: ShopTax } | null>(null);
   const waits = shop?.status === "pending";
   /** the shop's latest group buy, to start from */
@@ -1710,7 +1712,10 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   const [originalOpen, setOpenedAt] = useState<number | null>(null);
   /** changing a shop's own goods (to order any day): no name to give, no closing time, no list of who's in */
   const [listed, setListed] = useState(false);
-  const [store, setStore] = useState(false);
+  // (as 商家后台 was read last, till it's read itself: a shop's own list was headed 改这个团 for a moment, T220)
+  const [asKept] = useState(() => listAsKept(offerId));
+  const [store, setStore] = useState(asKept?.store ?? false);
+  useTitle(t(store ? "shopGoods" : fresh ? "editNew" : "editChange"));
   const [draft, setDraft] = useState<Draft | null>(null);
   const [other, setOther] = useState<Draft | null>(null);
   const [picked, setPicked] = useState(false);
@@ -1842,7 +1847,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     } else {
       setOther(aside);
       setPicked(before !== null);
-      setDraft(before ?? blank(Date.now()));
+      setDraft(before ?? blank(nowish()));
     }
   }, [mine, doc.page]);
   // a new one is kept on the phone as it's typed: by the time a change shows, it is kept (a layout
@@ -1890,7 +1895,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
 
   function startOver() {
     if (shop) dropDraft(shop.slug);
-    setDraft(blank(Date.now()));
+    setDraft(blank(nowish()));
     setPicked(false);
     setSaid(null);
   }
@@ -1899,7 +1904,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   const mayTime = (now: number): boolean => fresh || status === "draft" || (originalOpen !== null && originalOpen > now);
   /** The time the field starts at when it's turned on: tomorrow at ten, or the next hour when it closes before that. */
   function opensStart(closes: string): string {
-    const now = Date.now();
+    const now = nowish();
     const tomorrow = `${toField(now + DAY).slice(0, 11)}10:00`;
     return (fromField(tomorrow) ?? 0) < (fromField(closes) ?? 0) ? tomorrow : toField(Math.ceil((now + 30 * 60_000) / 3_600_000) * 3_600_000);
   }
@@ -1940,7 +1945,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   /** 下一步: on, once nothing this step (or one before it) needs is missing. */
   function next() {
     if (!draft) return;
-    const checked = check(draft, Date.now(), true);
+    const checked = check(draft, nowish(), true);
     if ("problem" in checked && checked.problem[0] <= step) {
       if (checked.problem[0] !== step) go(checked.problem[0]);
       return setSaid(t(checked.problem[1]));
@@ -1960,7 +1965,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       next.points = replayParts(base.points, draft.points, latest.points);
       next.rules = replayParts(base.rules, draft.rules, latest.rules);
     }
-    const checked = check(next, Date.now(), open, current);
+    const checked = check(next, nowish(), open, current);
     if ("problem" in checked) {
       if (guided && checked.problem[0] !== step) go(checked.problem[0]);
       setFault(PART_OF[checked.problem[1]] ?? null);
@@ -2092,7 +2097,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
       <Rows
         list={draft.items}
         what={(item) => fullName({ name: item.name, variant: item.variant ?? "" })}
-        more={(item) => [priceText(item.price, item.unit), item.compareAt ? t("editRowCompare", { m: money(item.compareAt) }) : "", item.sale && item.sale.until > Date.now() ? t("editRowSale", { m: money(item.sale.price) }) : "", item.multi ? multiText(item.multi) : "", item.section, item.stock === null ? "" : t("editRowStock", { n: amountOf(item.unit, nowOf(item.stock, item.sold ?? 0) ?? 0) }), item.daily ? t("dailyEach", { n: amountOf(item.unit, item.daily) }) : "", daysOf(item), item.case == null ? "" : t("editRowCase", { n: qtyText(item.unit, item.case) })].filter(Boolean).join(" · ")}
+        more={(item) => [priceText(item.price, item.unit), item.compareAt ? t("editRowCompare", { m: money(item.compareAt) }) : "", item.sale && item.sale.until > nowish() ? t("editRowSale", { m: money(item.sale.price) }) : "", item.multi ? multiText(item.multi) : "", item.section, item.stock === null ? "" : t("editRowStock", { n: amountOf(item.unit, nowOf(item.stock, item.sold ?? 0) ?? 0) }), item.daily ? t("dailyEach", { n: amountOf(item.unit, item.daily) }) : "", daysOf(item), item.case == null ? "" : t("editRowCase", { n: qtyText(item.unit, item.case) })].filter(Boolean).join(" · ")}
         photo={(item) => item.photo}
         add={t("editAddItem")}
         full={draft.items.length >= ITEMS_MAX}
@@ -2119,7 +2124,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
         <input type="datetime-local" name="closes" value={draft.closes} onInput={(event) => setDraft({ ...draft, closes: event.currentTarget.value })} />
       </Field>
       {/* 定时开团: put up now, taking orders from a set time (src/engine/opens.ts); once it has opened, the time stays */}
-      {mayTime(Date.now()) && (
+      {mayTime(nowish()) && (
         <>
           <label class="choice choice-tick">
             <input type="checkbox" name="opens-on" checked={!!draft.opens} onChange={(event) => setDraft({ ...draft, opens: event.currentTarget.checked ? opensStart(draft.closes) : "" })} />
@@ -2138,10 +2143,10 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
           )}
         </>
       )}
-      {!mayTime(Date.now()) && originalOpen !== null && <p class="hint">{t("opensOpened", { when: whenText(originalOpen) })}</p>}
+      {!mayTime(nowish()) && originalOpen !== null && <p class="hint">{t("opensOpened", { when: whenText(originalOpen) })}</p>}
       {/* 每周都开 (T154); one that has closed has had its next, or gets it from its own page */}
-      {(fresh || status === "draft" || (originalClose ?? 0) > Date.now()) && (
-        <WeeklyPart weekly={draft.weekly ?? null} onChange={(weekly) => setDraft({ ...draft, weekly })} title={titleOf(draft)} goods={draft.items.map((item) => item.name)} closesAt={fromField(draft.closes)} now={Date.now()} />
+      {(fresh || status === "draft" || (originalClose ?? 0) > nowish()) && (
+        <WeeklyPart weekly={draft.weekly ?? null} onChange={(weekly) => setDraft({ ...draft, weekly })} title={titleOf(draft)} goods={draft.items.map((item) => item.name)} closesAt={fromField(draft.closes)} now={nowish()} />
       )}
     </>
   );
@@ -2260,10 +2265,10 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     <div inert={guided && busy} class={guided ? "page page-grouped page-with-dock" : docked ? "page page-grouped page-wide page-with-dock" : "page page-grouped page-wide"}>
       <header class="bar">
         {/* (one still to put up has no orders to go back to) */}
-        <BackLink or={offerId && status !== "draft" ? `${BASE}/my/t/${offerId}` : `${BASE}/my/goods`} word="wbOrders" />
+        <BackLink or={offerId && !(status ? status === "draft" : asKept?.draft) ? `${BASE}/my/t/${offerId}` : `${BASE}/my/goods`} word="wbOrders" />
       </header>
       <section class="hero">
-        <ShopName slug={slug} name={shop?.name} none={!!trouble || !!noShop} />
+        <ShopName slug={slug} name={shop?.name ?? asKept?.shop} none={!!trouble || !!noShop} />
         <h1>{store ? t("shopGoods") : t(fresh ? "editNew" : "editChange")}</h1>
       </section>
 
@@ -2400,7 +2405,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
                     <button type="button" class="row-btn" onClick={() => go(1)}>
                       <span class="mine-what">
                         <strong>{titleOf(draft) || t("wizNoTitle")}</strong>
-                        <span class="hint">{t("wizGoods", { n: draft.items.length })}</span>
+                        <span class="hint">{t("wizGoods", { n: new Set(draft.items.map((item) => item.name.trim())).size })}</span>
                       </span>
                       <IconNext />
                     </button>

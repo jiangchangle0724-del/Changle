@@ -53,6 +53,18 @@ test("what was paid in taxes, or for a doctor, is a sum as ever; and no shop is 
   }
 });
 
+test("a tax refund is the one that came, by either language's words for it; before any has, the return it comes of", async () => {
+  const store = await demo(), bank = accounts(store).find((a) => a.kind === "chequing")!.id, words = ["退税", "退税到了吗", "我的退税什么时候到的", "退税退了多少钱", "tax refund", "how much was my tax refund", "did I get my tax refund"];
+  for (const q of [...words, "去年退税多少"]) assert.equal(told(store, q).back, true, q);
+  const put = (posted: string, amount: number, description: string): void => assert.ok(store.add("txn", groupOf(bank), { id: newId(), account: bank, posted, amount, description }).ok);
+  put("2026-05-12", 84210, "CANADA RIT");
+  const came = (q: string): (string | number)[] => { const a = ask(q, store, TODAY); assert.ok(a.status === "answer", q); assert.equal(a.income, true, q); return a.results.map((r) => r.value); };
+  for (const q of [...words, "去年退税多少", "how much was my tax refund last year"]) assert.deepEqual(came(q), [84210], q);
+  // (this year's has not come yet; and what can come back is the return's to say)
+  assert.equal(told(store, "今年退税多少").back, true);
+  for (const q of ["能退多少税", "退税能退多少"]) assert.equal(told(store, q).back, undefined, q);
+});
+
 test("it is among what is worth asking while returns are filed, and not in the summer", async () => {
   assert.ok(ideasOf(await demo(), TODAY).some((i) => i.idea === "tax"));
   assert.ok(!ideasOf(await demo("2027-07-10"), "2027-07-10").some((i) => i.idea === "tax"));

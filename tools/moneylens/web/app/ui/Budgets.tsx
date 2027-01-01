@@ -3,11 +3,12 @@ import { countUsage } from "./usage";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { usualOf, usualSpan } from "../../../src/app/average";
 import { budgetsOf, progressOf } from "../../../src/app/budgets";
+import { billsOf } from "../../../src/app/left";
 import { firstBudgets, removeBudget, setBudget } from "../../../src/app/budgetset";
 import { budgetStep, rounded } from "../../../src/app/steps";
 import { inOne } from "../../../src/app/onemoney";
 import { overviewData } from "../../../src/app/overview";
-import { summarize } from "../../../src/core/analytics";
+import { summarize, type Totals } from "../../../src/core/analytics";
 import { addMonths, monthOf, type Day } from "../../../src/core/dates";
 import { accounts, bookOf } from "../../../src/app/ledger";
 import { parseAmount, toDecimalString } from "../../../src/core/amounts";
@@ -113,14 +114,15 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
   const currencies = book ? [...new Set(accounts(book).filter((a) => !a.closed).map((a) => a.currency))].sort() : [];
   const currency = currencies.includes(selected) ? selected : currencies[0] ?? "";
   const [usual, span] = useMemo(() => store ? [usualOf(store, today), usualSpan(store, today, currency)] as const : [[], null] as const, [store, version, today, currency]);
-  const { totals, recent } = useMemo(() => {
-    if (!book) return { totals: {}, recent: {} };
+  const { totals, recent, bills } = useMemo(() => {
+    if (!book) return { totals: {} as Record<string, Totals>, recent: {} as Record<string, Totals>, bills: undefined };
     const first = `${monthOf(today)}-01` as Day;
     const { entries, kindOf } = overviewData(book, { from: span ? `${span.from}-01` : addMonths(today, -3), to: today, asOf: today });
     return {
       totals: summarize(entries, kindOf, { from: first, to: today }),
       // A purchase counts even if refunded or too small for a rounded average. The average still uses complete months.
       recent: summarize(entries.filter((e) => e.amount < 0), kindOf),
+      bills: billsOf(book, today),
     };
   }, [book, version, today, span]);
   // (one whole month is no average: it is said as that month's)
@@ -131,9 +133,9 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
   const budgets = budgetsOf(book).filter((b) => b.currency === currency);
   const averages = new Map(usual.filter((u) => u.currency === currency).map((u) => [u.category, u.amount]));
   const amounts = new Map(budgets.map((b) => [b.category, b.amount]));
-  const standing = progressOf(budgetsOf(book), totals, today).filter((p) => p.currency === currency);
+  const standing = progressOf(budgetsOf(book), totals, today, bills).filter((p) => p.currency === currency);
   const where = new Map(standing.map((p) => [p.category, p]));
-  const [budgeted, spentAll] = standing.reduce(([a, s], p) => [a + p.amount, s + p.spent], [0, 0]);
+  const [budgeted, spentAll, comingAll] = standing.reduce<[number, number, number]>(([a, s, c], p) => [a + p.amount, s + p.spent, c + p.coming], [0, 0, 0]);
   const overCount = standing.filter((p) => p.state === "over").length;
   const name = (c: { zh: string; en: string }): string => getLang() === "zh" ? c.zh : c.en;
   const wentOut = (id: string): number => recent[currency]?.byCategory[id] ?? 0;
@@ -160,7 +162,7 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
       const editing = open === c.id, panel = "budget-" + c.id;
       // (being set, the row already stands as it would with the amount in the field)
       const tried = editing ? parseAmount(value, currency) : null;
-      const p = tried !== null && tried > 0 ? progressOf([{ id: "", category: c.id, currency, amount: tried, made: "" }], totals, today)[0] : where.get(c.id);
+      const p = tried !== null && tried > 0 ? progressOf([{ id: "", category: c.id, currency, amount: tried, made: "" }], totals, today, bills)[0] : where.get(c.id);
       const share = { month: monthOf(today), currency, category: c.id };
       // Budgets stop at today and floor negative spending at zero; the ledger retains the whole month's net.
       const net = editing && spent ? listed(store, { share, most: 0 }).spent ?? 0 : 0;
@@ -224,6 +226,7 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
         <h2 class="hint" id="budget-month">{t("budgetsMonth")}</h2>
         <p class="budget-summary-left">{spentAll <= budgeted ? t("budgetsWithin", { left: amountText(budgeted - spentAll, currency) }) : t("budgetsOver", { amount: amountText(spentAll - budgeted, currency) })}</p>
         <p class="hint">{t("budgetsSpent", { spent: amountText(spentAll, currency), amount: amountText(budgeted, currency) })}</p>
+        {comingAll > 0 && <p class="hint">{t("budgetsComing", { amount: amountText(comingAll, currency) })}</p>}
         {overCount > 0 && <p class="hint">{t("budgetsOverCount", { n: overCount })}</p>}
       </div>
     </section>}

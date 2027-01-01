@@ -53,7 +53,7 @@ const totalText = (sums: Map<string, number>) => [...sums].map(([currency, value
 /** A page's last few lines come with it: never a button to show a handful more. */
 const SPILL = 20;
 
-const SOURCE: Record<Classified["source"], Key> = { user: "sourceUser", pair: "sourcePair", back: "sourceBack", rule: "sourceRule", alias: "sourceAlias", card: "sourceCard", funds: "sourceFunds", move: "sourceKind", kind: "sourceKind", dictionary: "sourceDictionary", ai: "sourceAi", none: "sourceNone" };
+const SOURCE: Record<Classified["source"], Key> = { user: "sourceUser", pair: "sourcePair", back: "sourceBack", rule: "sourceRule", alias: "sourceAlias", card: "sourceCard", funds: "sourceFunds", move: "sourceKind", kind: "sourceKind", dictionary: "sourceDictionary", list: "sourceList", ai: "sourceAi", none: "sourceNone" };
 
 /** What the person can take back: the last category chosen, or the last rule made. */
 type Undo = { kind: "unpaired"; id: string; other: string } | { kind: "choice"; id: string; was: string | null; now: string | null } | { kind: "rule"; rule: Rule; changed: number }
@@ -992,6 +992,8 @@ function why(classified: Classified, store: Store, today: string, onStatement: b
     case "alias":
     case "dictionary":
       return t("whyMerchant", { name: merchantText(classified.merchant ?? "", ownNames(store)) });
+    case "list":
+      return t("whyList");
     case "ai":
       return t("whyAi", { pct: Math.round((classified.confidence ?? 0) * 100) });
     default:

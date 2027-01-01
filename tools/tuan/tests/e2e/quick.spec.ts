@@ -126,3 +126,24 @@ test("a search's goods and 为你推荐 have it too, and in another tab the coun
   await expect(badge(other)).toHaveText("1");
   await other.close();
 });
+
+test("a tap the moment it's drawn is heard: + on a tile, and English", async ({ browser, request }) => {
+  const w = word();
+  await shopOf(request, "salon", [`甲油 ${w}`]);
+  const page = await phone(browser);
+  // taps as the thing comes onto the page, before the browser has shown it: what a quick finger does to a slow phone
+  await page.addInitScript((name) => {
+    const done = new Set<string>();
+    new MutationObserver(() => {
+      for (const what of [`[aria-label="${name}"]`, ".bar-lang"]) {
+        const it = done.has(what) ? null : document.querySelector<HTMLElement>(what);
+        if (it && (what !== ".bar-lang" || location.hash === "#words")) (done.add(what), it.click());
+      }
+    }).observe(document, { subtree: true, childList: true });
+  }, `加一份 甲油 ${w}`);
+  await page.goto("/tuan/?kind=salon");
+  await expect(tile(page, `甲油 ${w}`).locator(".step-n")).toHaveText("1");
+  await expect(badge(page)).toHaveText("1");
+  await page.goto("/tuan/shops#words");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Shops");
+});

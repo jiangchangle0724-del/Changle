@@ -34,6 +34,7 @@ import { purposeOf } from "./aft";
 import { betweenOwn, howName, isKind, isMove, paysACard, said } from "./how";
 import type { Source, Wallet } from "./model";
 import { hanOf } from "./han";
+import type { Places } from "./places";
 import { fold, swap } from "./text";
 import { tradeOf } from "./trade";
 
@@ -118,6 +119,8 @@ export type Book = {
   words?: readonly Hint[];
   /** Words to guess by, for a line nothing files (`guessFor`). */
   hints?: readonly Hint[];
+  /** The shops in the cities' own lists (places.ts), for a name that nothing else knows. They come later than the rest (src/app/local.ts). */
+  places?: Places;
   /** The ids of the user's credit card accounts: what tells a payment to a card (step 5). Left out, none is told. */
   cards?: ReadonlySet<string>;
   /** Is there an account for cash? Then money taken out of a machine goes there, and is spent when it is paid with. */
@@ -441,6 +444,9 @@ export function classify(t: Classifiable, book: Book): Classified {
   if (han && known.has(han.category)) return { category: han.category, source: "kind", by: han.by, ...named };
   const place = placeOf(t, hay, book);
   if (place && known.has(place.category)) return { ...place, source: "kind", ...named };
+  // (a merchant that is known, and that people file each their own way, is not told by a list either)
+  const listed = entry ? undefined : book.places?.(t, onCard(t, book));
+  if (listed?.sure && known.has(listed.kind)) return { category: listed.kind, source: "list", by: listed.by, ...named };
 
   if (book.ai && t.suggested && known.has(t.suggested.category)) {
     const confidence = Math.min(1, Math.max(0, Number(t.suggested.confidence) || 0));
@@ -454,11 +460,13 @@ export function classify(t: Classifiable, book: Book): Classified {
  * longest of the book's hints found (the earlier in the list of two as long), for money going the way the hint is for.
  * Null when no word says anything. It files nothing: the person takes it or not (Sort.tsx).
  */
-export function guessFor(t: Classifiable, book: Book): { category: string; by: string } | null {
+export function guessFor(t: Classifiable, book: Book): { category: string; by: string; /** by a city's list, and no word */ listed?: true } | null {
   if (!book.hints) return null;
   const known = idsOf(book.categories);
   const hint = longest(book.hints, haystack(t), (h) => (h.flow === undefined || (h.flow === "in" ? t.amount > 0 : t.amount < 0)) && known.has(h.category));
-  return hint ? { category: hint.category, by: hint.phrase } : null;
+  if (hint) return { category: hint.category, by: hint.phrase };
+  const listed = book.places?.(t, onCard(t, book));
+  return listed && known.has(listed.kind) ? { category: listed.kind, by: listed.by, listed: true } : null;
 }
 
 // Words at the front of a line that say how it was paid, not where.
@@ -467,11 +475,13 @@ const LEAD = new Set(["POS", "PURCHASE", "PURCHASES", "ACHAT", "DEBIT", "CREDIT"
 // "GOOGLE *"): without the star, "GOOGLE STORAGE" or "CLOVER FARMS" is the merchant itself.
 const MARK = new Set(["SQ", "TST", "SP", "PP", "PAYPAL", "GOOGLE", "FS", "IC", "CKO", "PY", "ZTL", "SUMUP", "CLOVER", "MOMENT", "BAMBORA", "DD", "WPY"]);
 // Province and state codes that end a line after the city.
-const PROVINCE = ["BC", "AB", "SK", "MB", "ON", "QC", "NB", "NS", "PE", "NL", "YT", "NT", "NU"];
+export const PROVINCE = ["BC", "AB", "SK", "MB", "ON", "QC", "NB", "NS", "PE", "NL", "YT", "NT", "NU"];
 // ("BCCA": some banks run the country into the province)
 const REGION = new Set([...PROVINCE, ...PROVINCE.map((p) => `${p}CA`), "WA", "OR", "CA", "NY", "CAN", "USA"]);
+// (a card's slip has room for thirteen letters of where the shop is: "NEW WESTMINST", "NORTH VANCOUV")
+const withCut = (names: readonly string[]): Set<string> => new Set(names.flatMap((name) => (name.length > 13 ? [name, name.slice(0, 13).trim()] : [name])));
 // Cities that end a line: the larger ones of BC and Canada's largest, folded. Two-word ones go whole.
-const CITY = new Set([
+const CITY = withCut([
   "VANCOUVER", "BURNABY", "RICHMOND", "SURREY", "COQUITLAM", "PORT COQUITLAM", "NORTH VANCOUVER", "WEST VANCOUVER",
   "NEW WESTMINSTER", "DELTA", "LANGLEY", "MAPLE RIDGE", "PORT MOODY", "WHITE ROCK", "SAANICH", "VICTORIA", "KELOWNA",
   "ABBOTSFORD", "NANAIMO", "KAMLOOPS", "CHILLIWACK", "WHISTLER", "SQUAMISH", "VERNON", "PENTICTON", "PRINCE GEORGE",
@@ -482,7 +492,7 @@ const CITY = new Set([
 /** Is this a city, its province run into it or not ("VANCOUVERBC")? */
 const isCity = (text: string): boolean => CITY.has(text) || (PROVINCE.includes(text.slice(-2)) && CITY.has(text.slice(0, -2)));
 /** Nothing but a place: a city, a province, a country. */
-const onlyPlace = (words: readonly string[]): boolean => {
+export const onlyPlace = (words: readonly string[]): boolean => {
   const city = words.filter((w) => !REGION.has(w)).join(" ");
   return city === "" || isCity(city);
 };
@@ -490,7 +500,7 @@ const onlyPlace = (words: readonly string[]): boolean => {
  * Where a chain's shop says it stands, beside its city: malls and parts of town, Greater Vancouver's first, and the words
  * of an address.
  */
-const SPOT = new Set((
+const SPOT = withCut((
   "METROTOWN|METROPOLIS|PACIFIC CENTRE|PARK ROYAL|RICHMOND CENTRE|BRENTWOOD|OAKRIDGE|GUILDFORD|COQUITLAM CENTRE|LOUGHEED|ABERDEEN|LANSDOWNE|CENTRAL CITY|SURREY CENTRAL|TSAWWASSEN|TSAWWASSEN MILLS|" +
   "MCARTHURGLEN|WILLOWBROOK|SEVENOAKS|HIGHSTREET|MORGAN CROSSING|GRANDVIEW|ROBSON|GRANVILLE|YALETOWN|GASTOWN|KERRISDALE|KITSILANO|KITS|COMMERCIAL|DAVIE|DENMAN|BROADWAY|CAMBIE|KINGSWAY|MARPOLE|" +
   "MARINE GATEWAY|MARINE DRIVE|OLYMPIC VILLAGE|COAL HARBOUR|BURRARD|BENTALL|WATERFRONT|LONSDALE|LANGARA|UBC|WESBROOK|SFU|STATION SQUARE|CRYSTAL MALL|HIGHGATE|KENSINGTON|NORTHGATE|YVR|HASTINGS|" +
@@ -502,7 +512,7 @@ const SPOT = new Set((
   "ST|STREET|AVE|AVENUE|RD|ROAD|BLVD|DR|DRIVE|HWY|WAY|SQUARE|MALL|CENTRE|CENTER|CTR|PLAZA|STATION|STN|DOWNTOWN|NORTH|SOUTH|EAST|WEST|NW|SW|NE|SE|STORE|STORES|CANADA|INC|LTD|LIMITED|CORP"
 ).split("|"));
 /** Do these words, after a name, say only where it is? Numbers, codes and single letters say nothing more; before a province or a state, one word is a town even where it is not one we know. */
-function onlyWhere(words: readonly string[]): boolean {
+export function onlyWhere(words: readonly string[]): boolean {
   const left = words.filter((w) => w.length > 1 && !/\d/.test(w));
   let end = left.length;
   while (end > 0 && REGION.has(left[end - 1]!)) end--;
@@ -543,7 +553,7 @@ const withoutThem = (text: string): string => NOT_NAME.reduce((left, [pattern, a
 const LEADING = /^[^\p{L}\p{N}]*([\p{L}\p{N}]+)([^\p{L}\p{N}]*)/u;
 
 /** The words a name is written in, folded: without dates, card digits, store numbers, how it was paid and a processor's mark ("SQ *"). */
-function namedIn(who: string): string[] {
+export function namedIn(who: string): string[] {
   let text = withoutThem(who.normalize("NFKC").toUpperCase());
   for (let m = LEADING.exec(text); m; m = LEADING.exec(text)) {
     const rest = text.slice(m[0].length);

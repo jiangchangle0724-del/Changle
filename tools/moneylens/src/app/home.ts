@@ -13,7 +13,7 @@ import { budgetsOf, progressOf, type Progress } from "./budgets";
 import { duesOf, isPaid, type CardDue } from "./dues";
 import { goalAccounts, goalsOf, progressOf as goalProgressOf, type Goal, type GoalProgress } from "./goals";
 import { hasActivity } from "./insightBasics";
-import { aheadOf, isLeft, leftToSpend, type Due, type Left } from "./left";
+import { aheadOf, billsOf, isLeft, leftToSpend, type Due, type Left } from "./left";
 import { accounts, bookOf, txns } from "./ledger";
 import { onceFor } from "./once";
 import { inOne, rawOf } from "./onemoney";
@@ -101,7 +101,7 @@ function draw(store: Store, today: Day, most: number): Home {
       },
     };
   }).filter((m) => m.months.length > 0);
-  const totals = summarize(data.entries, data.kindOf, { from: first, to: today });
+  const totals = summarize(data.entries, data.kindOf, { from: first, to: today }), budgets = budgetsOf(store);
   const { holdings, totals: worth } = netWorth(store, today);
   const statements = lines.length ? statementsDue(store, today) : [];
   // (an account is shown in its own currency, and a goal in its account's, whatever the sums are told in)
@@ -121,7 +121,7 @@ function draw(store: Store, today: Day, most: number): Home {
     }),
     lefts: lines.length ? leftToSpend(store, today, data).filter(isLeft).filter((l) => daysBetween(l.through, today) <= LEFT_DAYS) : [],
     ahead: lines.length ? aheadOf(store, today, addDays(today, AHEAD_DAYS - 1), data) : [],
-    budgets: progressOf(budgetsOf(store), totals, today),
+    budgets: budgets.length ? progressOf(budgets, totals, today, billsOf(store, today, data)) : [],
     goals: goalsOf(own).map((goal) => ({ goal, p: goalProgressOf(goal, own, today) })),
     goalReady: goalAccounts(store).length > 0,
     mixed: new Set(held.map((a) => ownAccounts.get(a.id)!.currency)).size > 1,

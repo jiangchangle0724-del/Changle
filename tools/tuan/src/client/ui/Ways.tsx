@@ -3,6 +3,7 @@
 import type { DeliveryRule, PickupPoint } from "../../engine/types";
 
 import { clockText, getLang, pickupDayLabel, shortWeekday, slotDayWords, slotWords, t } from "../i18n";
+import { nowish } from "../now";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { vancouverDay } from "../../engine/time";
 import { Good } from "./Good";
@@ -79,7 +80,7 @@ export function pickupHere(): PickupFilter {
   }
   const { day, area, method } = saved;
   return {
-    ...(day && pickupDays(Date.now()).includes(day) ? { day } : {}),
+    ...(day && pickupDays(nowish()).includes(day) ? { day } : {}),
     ...(isArea(area) && method !== "delivery" ? { area } : {}),
     ...(method === "pickup" || method === "delivery" ? { method } : {}),
   };
@@ -123,7 +124,7 @@ interface PickupChoices {
 type PickupProps = ReturnType<typeof usePickup> & { choices?: PickupChoices };
 
 function pickupFields(choices?: PickupChoices) {
-  const dates = pickupDays(Date.now());
+  const dates = pickupDays(nowish());
   const fields = {
     day: {
       title: t("findDay"),
@@ -181,7 +182,7 @@ export function freeDays(windows: Record<string, PickupWindow> | undefined): Set
  */
 export function DayStrip({ filter, change, open, setOpen, free }: PickupProps & { free: Set<string> }) {
   const { fields } = pickupFields();
-  const now = Date.now();
+  const now = nowish();
   const days = pickupDays(now);
   const strip = useRef<HTMLDivElement>(null);
   // (a day remembered from last time is in sight)
@@ -305,7 +306,7 @@ export function matchesFor(windows: Record<string, PickupWindow> | undefined, fi
 export function TimedGood({ pickup, filtered, ...props }: Parameters<typeof Good>[0] & { pickup?: PickupMatch; filtered: boolean }) {
   if (!pickup) return Good(props);
   const { closesAt } = pickup;
-  const now = Date.now();
+  const now = nowish();
   const soon = closesAt > now && closesAt - now <= 86_400_000;
   const day = slotDayWords(vancouverDay(closesAt), vancouverDay(now)).top;
   // (its first time free, in a few words; where the shop sets none, nothing: the good's own page says to ask. One that's had

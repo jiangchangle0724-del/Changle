@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.56, 1 January 2027 / 版本 0.56，2027 年 1 月 1 日。It records the choices the requirements leave to this document
+Version 0.58, 1 January 2027 / 版本 0.58，2027 年 1 月 1 日 (0.54 is of a change still under review / 0.54 是还在审的改动)。It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -138,6 +138,14 @@ by email and the bytes alone do not settle it. It unpacks nothing, and a zip's p
 Version 0.56 adds payments written down as they are made (1.39): a second way in without a session, for the notices an
 iPhone passes on, with a secret of its own; what is of no payment is not kept, what is of one is sealed as a statement is.
 版本 0.56 加入付款时自动记一笔（1.39）：iPhone 把付款通知转过来，多一条不用登录就能进来的路，凭它自己的一个密钥；不是付款的不留，是付款的和账单一样封好。
+
+Version 0.57 adds trips (1.40): where somebody has been, worked out on the device from the lines they have, and a map drawn
+from what the app carries. No request, no permission and no store is added; no sign-in, session, encryption or sync code changes.
+版本 0.57 加入旅行（1.40）：在设备上从已有的流水里看出去过哪，地图用应用自带的数据画。没有多发请求、没有多要权限、没有多存一处；登录、会话、加密、同步的代码没有动。
+
+Version 0.58 adds a shop's receipt photographed for a line entered by hand (1.41), read as a bill's picture is (1.35). No
+request, no policy and no store is added; no sign-in, session, encryption or sync code changes.
+版本 0.58 加入拍小票记一笔（1.41），跟账单的图一样在设备上认（1.35）。没有多发请求、安全策略没有动、没有多存一处；登录、会话、加密、同步的代码没有动。
 
 ## 1. The vault
 
@@ -1356,6 +1364,9 @@ path only (the page, the licences, a plainly named file under `/assets` in at mo
 by the path alone (no cookie, no condition and no range of the request goes with it), and only
 a whole file is passed on: any other answer from the store is "not there", and of what the
 store says only the file and its kind go out. The headers are the Worker's own on everything.
+(One of those files, since January 2027, is the lists of shops that seven cities publish: the
+same for everyone, asked for by a page whose book has a line that nothing files or that is about
+to import one. That it was asked for says no more than that; which shop is looked up is not said.)
 
 **The page's policy (SEC-2).** `default-src 'none'; script-src 'self'; style-src 'self';
 img-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none';
@@ -3362,3 +3373,52 @@ their place, an import taken back. `tests/inbox.test.ts`: the parts taken, the s
 when, the agreement asked for first. `tests/platform/server.test.ts`: on Cloudflare's own runtime, a notice in, sealed, seen
 by its owner's open vault only, one of no payment not kept, every wrong secret refused, off and erased.
 `scripts/check-app.ts`: turned on in the app, sent as a Shortcut does, asked about, written down and forgotten by the server.
+
+### 1.40 Where somebody has been (ACC-13, 1 January 2027)
+
+The app says where its owner has been, when, and what it took (`src/app/trips.ts`, `whereabouts.ts`, `towns.ts`; the map is
+`map.ts` and `earth.ts`; the screens `Trips.tsx`, `TripMap.tsx`, and parts of `Review.tsx`, `Year.tsx`, `Insights.tsx` and
+`Answer.tsx`). Written by Claude. It touches no sign-in, session, vault encryption, sync or authorization code, so SEC-9 asks
+for no second reviewer.
+
+**What it is made from.** Only the lines already in the open vault: the town that a card's slip prints after the shop's name,
+or the currency that was paid in. The device's own position is never asked for, and the page's policy still forbids it.
+
+**What leaves the device.** Nothing. The towns, the land and the places' positions are in the app's own script, the same for
+everybody; no map, tile or place is fetched, so neither this server nor anybody else learns where somebody was from what their
+page asks for. Nothing of it is in the usage counts, the survey or the statistics.
+
+**What is kept.** Not the trips: they are worked out again from the lines each time, and go with the page. What the person says
+of one is kept with their records, encrypted as those are: on a line, that it is of a trip or of none (`Txn.trip`), and that one
+was no trip (a `notice`). Both go when the line or the vault goes.
+
+| Threat | How | What stands against it |
+|---|---|---|
+| Somebody looking over the person's shoulder, or at their open device, sees where they were | A screen that says it plainly | It says no more than the lines beside it do, and it is behind the same sign-in |
+| A picture that is sent on says where somebody was, and when | A trip can be taken along as a picture (`TripKeep.tsx`): its place, its days, the way there and its flower | That is what such a picture is of, and what the person sees before they send it. It is made when they press for it, on the device, like a month's (1.37): no amounts unless the box is ticked that time, and never a merchant's name |
+| A wrong trip is told as if it were so | A web shop's line names its company's town | Signs are weighed (`trips.ts`): a website, a monthly charge and a place gone to every week are none; flights and rooms paid for before are only offered; "this wasn't a trip" is one press, and can be taken back |
+| The person's word is lost or put on another line | The line a trip is known by is removed, or its copy is | A word on a trip that is not there counts for nothing; of two copies the one the person said something of is kept (`transactions.ts`) |
+
+**Tests.** `tests/trips.test.ts`, `tests/map.test.ts`, `tests/ask-trips.test.ts` (invented shops in real towns), and the walk
+(`scripts/check-app.ts`: the demo's trips, and that the app's pages ask for nothing but its own files).
+
+### 1.41 A receipt photographed for a line entered by hand (ACC-7, 1 January 2027)
+
+Written by Claude. It touches no sign-in, session, encryption, sync or authorization code, so SEC-9 asks for no second reviewer.
+
+**What happens to the picture.** What happens to a bill's (1.35): the page opens it, the worker of 1.35 says what is written on
+it, and `src/core/receipt.ts`, in the readers' worker, takes from that the shop's name, the day, what it came to, the money it is
+in, and how it was paid. Those fill the fields of 记一笔. The picture stays in the page's memory while the sheet is open, to
+show the part of it that says what it came to, and goes with the sheet. What was bought is not taken from it.
+
+**What is kept.** What the person saves, and nothing else: a line like any other entered by hand, sealed with the rest. Of a
+card's number on a receipt the last four digits are looked at, to choose the account, and are kept nowhere; an older receipt
+with the whole number on it is treated the same.
+
+| Threat | How | What stands against it |
+|---|---|---|
+| A wrong amount goes in | A faded or creased slip is misread; the cash handed over is taken for what it came to | What it came to is shown beside that part of the picture before anything is saved; where its own sums (what was bought and the tax, or the cash and the change) do not say the same and it was read with doubt, it is said so |
+| One purchase counted twice | The card's line is here already, or comes with the next statement | A line here of as much, that day or within a week of it, is said (`heldAlready`); a later statement's line is asked about as any likely repeat is (`dedupe.ts`) |
+
+**Tests.** `tests/receipt.test.ts` (invented receipts), `tests/ocr.test.ts` (a till's type), and the walk
+(`scripts/check-app.ts`, `tests/pictures/slip.jpg`: drawn, every name and sum made up).

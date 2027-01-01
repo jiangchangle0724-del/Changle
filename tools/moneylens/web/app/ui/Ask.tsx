@@ -2,7 +2,7 @@
 // holds the question, its answer (Answer.tsx) and what is worth asking next. A question never becomes a search string on
 // the Transactions history step. Like recent searches, it lives only as long as this device holds the open vault.
 import { useContext, useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { ask, closest, ideasOf, inTurn, type AskResult } from "../../../src/app/ask";
+import { ask, closest, ideasOf, inTurn, respelled, withoutRest, type AskResult } from "../../../src/app/ask";
 import { accounts, bookOf } from "../../../src/app/ledger";
 import { ownNames } from "../../../src/app/names";
 import { recentSearches } from "../../../src/app/query";
@@ -10,7 +10,8 @@ import type { Store } from "../../../src/vault/sync";
 import type { OpenVault } from "../../../src/vault/crypto";
 import { getLang, t } from "../i18n";
 import { Answer } from "./Answer";
-import { ideaText, nextOf } from "./asked";
+import { WAYS } from "./ask-ways";
+import { ideaText, nextOf, tidied } from "./asked";
 import { todayHere, useLang, WaysTo } from "./common";
 import { SIGN, Sign, signOf } from "./glyphs";
 import { answerLines, askedLast, type LedgerPick } from "./ledger-shared";
@@ -25,14 +26,15 @@ let serial = 0;
 const SIGNS = {
   waiting: MARK.back, tax: MARK.agreed, left: SIGN.balance, where: signOf("investing"), why: signOf("interest"), bills: MARK.month, kept: SIGN.kept, subscriptions: SIGN.recurring,
   have: signOf("pay"), largest: signOf("shopping"), often: signOf("dining"), payday: signOf("pay"), budget: signOf("fees"),
-  end: signOf("interest"), endNext: signOf("interest"),
+  end: signOf("interest"), endNext: signOf("interest"), christmas: signOf("gifts"), lunar: signOf("gifts"), save: MARK.look, trips: signOf("travel"),
 } as const;
 
-function Questions({ items, run }: { items: { text: string; sign?: string }[]; run: (text: string) => void }) {
-  return <ul class="ask-questions">{items.map(({ text, sign }) => <li key={text}>
+/** `note`: how one differs from what was asked. */
+function Questions({ items, run }: { items: { text: string; sign?: string; note?: string }[]; run: (text: string) => void }) {
+  return <ul class="ask-questions">{items.map(({ text, sign, note }) => <li key={text}>
     <button type="button" onClick={() => run(text)}>
       {sign && <Sign d={sign} />}
-      <span>{text}</span>
+      <span>{text}{note && <small>{note}</small>}</span>
       <svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M7 6h11v11" /></svg>
     </button>
   </li>)}</ul>;
@@ -112,7 +114,14 @@ export function Ask({ vault, store, first = "", back, spent }: {
     run(q === unit ? t("askShow", { unit }) : q);
   };
   const unknown = result?.status === "unknown", answered = result?.status === "answer" || result?.status === "told" ? result : null;
-  const near = unknown && !result.help ? closest(text, ideas.map((i) => i.text)) : null;
+  /** What is offered in its place: the question with a slip in its spelling put right, or without what was not understood, and the closest of all that Ask can answer, in the language it was asked in; where none is close, of what is offered anyway. */
+  const near = useMemo(() => {
+    if (!unknown || result.help) return null;
+    const own = /\p{Script=Han}/u.test(text) ? 0 : /[a-z]/i.test(text) ? 1 : lang === "zh" ? 0 : 1, close = closest(text, WAYS.map((w) => w[own]), 0.28);
+    const kept = close.map((way) => ({ text: way, sign: SIGNS[WAYS.find((w) => w[own] === way)![2]] })), other = closest(text, ideas.map((i) => i.text));
+    const mended = respelled(text, store, today), bare = mended ? null : withoutRest(text, store, today), lost = bare?.words ?? (result.word ? [result.word] : []), quoted = lost.join(lang === "zh" ? "」「" : "”, “");
+    return { lost: quoted, items: [...(mended ? [{ text: tidied(mended.question), sign: MARK.look, note: t("askMend") }] : []), ...(bare ? [{ text: tidied(bare.question), sign: MARK.look, note: t("askBare", { word: quoted }) }] : []), ...[...kept, ...ideas.filter((i) => other.includes(i.text) && !close.includes(i.text))].slice(0, 3)] };
+  }, [result]);
   return <dialog class="ask-sheet" aria-labelledby="ask-title" ref={dialog}
     onCancel={e => { e.preventDefault(); close(); }}
     onClick={e => { if (e.target === e.currentTarget) close(); }}>
@@ -136,7 +145,7 @@ export function Ask({ vault, store, first = "", back, spent }: {
         </button>
       </form>
       <p class="sr-only" role="status" ref={said} />
-      {unknown && <p class="ask-lost">{result.help ? t("askHelp") : result.word ? t("askUnknownWord", { word: result.word }) : t("askUnknown")}</p>}
+      {unknown && <p class="ask-lost">{result.help ? t("askHelp") : near?.lost ? t("askUnknownWord", { word: near.lost }) : t("askUnknown")}</p>}
       {number && <div class="ask-which">
         <p class="ask-lost">{t(month ? "askWhich" : "askUnit", { number })}</p>
         <div class="chips">
@@ -164,7 +173,7 @@ export function Ask({ vault, store, first = "", back, spent }: {
       </section>}
       {!answered && <section class="ask-suggestions">
         {!unknown && <h2 class="sub">{t("askIdeas")}</h2>}
-        <Questions items={near ? ideas.filter((i) => near.includes(i.text)) : ideas} run={run} />
+        <Questions items={near?.items ?? ideas} run={run} />
       </section>}
     </div>
   </dialog>;

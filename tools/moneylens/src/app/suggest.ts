@@ -16,7 +16,7 @@ export type Guess = {
   /** The matched word or the earlier charge's name, for the explanation and the old queue API. */
   by: string;
   confidence: "sure" | "likely" | "maybe";
-  reason: { kind: "word"; places: number; lines: number } | { kind: "hint" } | { kind: "recurring"; rhythm: Rhythm };
+  reason: { kind: "word"; places: number; lines: number } | { kind: "hint" } | { kind: "list" } | { kind: "recurring"; rhythm: Rhythm };
 };
 
 type Evidence = { weight: number; lines: number; places: Set<string> };
@@ -24,11 +24,11 @@ type Term = { total: number; categories: Map<string, Evidence> };
 type Candidate = {
   score: number;
   word?: { by: string; evidence: Evidence; total: number };
-  hint?: string;
+  hint?: { by: string; listed?: true };
   bill?: Recurring;
 };
 type Predict = (line: Txn) => Guess[];
-const models = new WeakMap<Store, { version: number; predict: Predict }>();
+const models = new WeakMap<Store, { version: number; places: Book["places"]; predict: Predict }>();
 
 // A location is noise, including C61's single-word TORONTOON and multi-word NORTH VANCOUVER BC.
 // Don't treat every name ending in a state code as a city (e.g. STATION, RESTAURANT).
@@ -62,7 +62,7 @@ const WITHDRAWN = /(?:^| )(?:WITHDRAWAL|RETRAIT|W D)(?: |$)/;
  * line: money in that begins with "PAY" is pay, "COASTBIRD INS" is insurance, and cash from a machine goes on what no
  * statement can say.
  */
-function hintOf(line: Txn, book: Book): { category: string; by: string } | null {
+function hintOf(line: Txn, book: Book): { category: string; by: string; listed?: true } | null {
   const hint = guessFor(line, book), has = (id: string): boolean => book.categories.some((c) => c.id === id);
   if (hint) return hint;
   // (a bank's word for two of our categories: "Retail and Grocery")
@@ -161,7 +161,7 @@ export function train(lines: readonly Txn[], book: Book, currencies: ReadonlyMap
     const hint = hintOf(line, direction);
     if (hint) {
       const c = forCategory(hint.category);
-      c.hint = hint.by;
+      c.hint = hint;
       c.score += Math.log(2.5);
     }
     const key = price(line);
@@ -196,18 +196,18 @@ export function train(lines: readonly Txn[], book: Book, currencies: ReadonlyMap
         return { category, confidence, by: word.by, reason: { kind: "word", places: word.evidence.places.size, lines: word.evidence.lines } };
       }
       if (c.bill) return { category, confidence, by: c.bill.merchant, reason: { kind: "recurring", rhythm: c.bill.rhythm } };
-      return { category, confidence, by: c.hint!, reason: { kind: "hint" } };
+      return { category, confidence, by: c.hint!.by, reason: { kind: c.hint!.listed ? "list" : "hint" } };
     });
   };
 }
 
 /** One in-memory snapshot per open store. A choice, undo or incoming change invalidates it. */
 export function guesser(store: Store): Predict {
-  const cached = models.get(store);
-  if (cached?.version === store.changes) return cached.predict;
+  const cached = models.get(store), { places } = bookOf(store);
+  if (cached?.version === store.changes && cached.places === places) return cached.predict;
   // (the words a place is guessed by are asked for here alone, and stay out of the app's first download)
   const predict = train(txns(store), { ...bookOf(store), hints: HINTS }, new Map(accounts(store).map((a) => [a.id, a.currency])));
-  models.set(store, { version: store.changes, predict });
+  models.set(store, { version: store.changes, places, predict });
   return predict;
 }
 

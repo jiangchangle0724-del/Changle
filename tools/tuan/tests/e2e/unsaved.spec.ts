@@ -5,7 +5,9 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 import type { BookingPlan } from "../../src/engine/booking.ts";
 import type { CustomPlan } from "../../src/engine/custom.ts";
 import { SESSION } from "../accounts.ts";
-import { as, fits, phone, start, word } from "./help.ts";
+import { as, fits, phone, putAway, start, word } from "./help.ts";
+
+test.afterEach(putAway);
 
 const HALL: BookingPlan = {
   on: true, unit: "table", shared: 0, kinds: [{ id: "pool", name: "中式八球", note: "", count: 4, price: 1800, seats: 6, minutes: null }],

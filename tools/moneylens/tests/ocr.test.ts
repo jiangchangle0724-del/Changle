@@ -69,6 +69,28 @@ test("what a line says: each character once, a space where there is room for one
   assert.deepEqual(partsOf(Uint8Array.from({ length: 240 }, (_, x) => Number((x >= 10 && x < 90) || (x >= 100 && x < 120) || (x >= 160 && x < 190) || x === 230))), [[10, 119], [160, 189]]);
 });
 
+test("a typewriter's letters stand as far from each other as a thin one has room about it: a word's room is a whole letter's", () => {
+  const letters = "abilmt", known = ["", ...letters, " "];
+  // each letter in its place, as wide as it is: `at`, where its middle is
+  const line = (word: string, place: (i: number) => number, sees: readonly number[] = []): string => {
+    const columns = new Uint8Array(800), steps = 200, map = new Float32Array(steps * known.length), wide: Record<string, number> = { a: 16, b: 16, i: 4, l: 4, m: 21, t: 11 };
+    for (let s = 0; s < steps; s++) map[s * known.length] = 0.9;
+    const say = (x: number, k: number): void => { const s = Math.floor((x / 800) * steps) * known.length; map[s] = 0; map[s + k] = 0.99; };
+    [...word].forEach((c, i) => { if (c === " ") return; const x = place(i), half = wide[c]! / 2; columns.fill(1, Math.round(x - half), Math.round(x + half)); say(x, known.indexOf(c)); });
+    for (const x of sees) say(x, known.length - 1);
+    return wordsOf(map, steps, known.length, known, 800, columns).text;
+  };
+  const typed = (i: number): number => 30 + i * 26;
+  assert.equal(line("balital", typed), "balital");
+  assert.equal(line("lit tail bill", typed), "lit tail bill");
+  // (a space it thought it saw beside a thin letter is none; one it saw where there is one is one)
+  assert.equal(line("bamlibat", typed, [typed(3.5)]), "bamlibat");
+  assert.equal(line("bam libat", typed, [typed(3)]), "bam libat");
+  // in another type each letter takes what it needs, and a word's room is what it was
+  const set = (word: string, room: number, space: number): ((i: number) => number) => { const need: Record<string, number> = { a: 16, b: 16, i: 4, l: 4, m: 21, t: 11, " ": space - room }, at: number[] = []; let x = 20; for (const c of word) { at.push(x + need[c]! / 2); x += need[c]! + room; } return (i) => at[i]!; };
+  for (const word of ["bamlibat", "tail mit", "bat bit mat"]) assert.equal(line(word, set(word, 3, 14)), word);
+});
+
 test("the line a table is ruled with is no ink: its words still have room between them, and letters near it lose nothing", async () => {
   const said = async (ruled: readonly (readonly [number, number])[], falls = 0): Promise<string> => {
     const picture = blank(1300, 640);

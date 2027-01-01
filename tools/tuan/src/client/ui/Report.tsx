@@ -102,7 +102,6 @@ export function Report({ slug }: { slug: string }) {
         <ShopName slug={slug} name={page?.name} none={!!trouble} />
         <h1>{t("reportTitle")}</h1>
         <p>{t("reportLead")}</p>
-        {page?.demo && <p class="hint">{t("reportDemo")}</p>}
       </section>
       <div class="seg" role="group" aria-label={t("reportTitle")}>
         {BYS.map((one) => (
@@ -111,6 +110,7 @@ export function Report({ slug }: { slug: string }) {
           </button>
         ))}
       </div>
+      {page?.demo && <p class="hint">{t("reportDemo")}</p>}
       {trouble ? (
         <TroublePanel trouble={trouble} onRetry={load} />
       ) : !page || !report ? (

@@ -1,7 +1,7 @@
 /**
  * The exchange rates a book in more than one currency is told in one by (src/app/onemoney.ts): asked of this server a
  * year at a time, and kept on this device, so that the home is told in one at once the next time, offline too. They are
- * public figures; what is asked says only that some account is not in the main currency. Loaded only for such a book.
+ * public figures; what is asked says only that some account is not in the main currency. Asked for only for such a book.
  */
 import { goBy, ratesTo, yearsWanted } from "../../../src/app/onemoney";
 import type { Day } from "../../../src/core/dates";
