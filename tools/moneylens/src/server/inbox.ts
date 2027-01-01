@@ -10,7 +10,8 @@
  *
  * Since January 2027 a phone can pass on its notices of payments too (`/inbox/note`; assessment 1.39): each sealed in the
  * same way, in a table of its own, until a device has written it down (src/app/heard.ts). One that is of no payment is
- * never kept: only when the last one came, and whether it was kept.
+ * never kept: only when the last one came, and whether it was kept. What is written down is not looked at first, as a
+ * statement is, so a notice needs a second secret, which is in no email address (`setEar`): without it none is taken.
  *
  * Plain functions on a `Db`, like chunks.ts. Sealing is async and is done before any of these are called; what is
  * checked before it is checked again after it (`canTake`, `canNote`).
@@ -95,6 +96,7 @@ export function inboxTables(db: Db): void {
   db.sql.exec(`CREATE TABLE IF NOT EXISTS inbox (id TEXT PRIMARY KEY, at INTEGER NOT NULL, size INTEGER NOT NULL, pieces INTEGER NOT NULL)`);
   db.sql.exec(`CREATE TABLE IF NOT EXISTS inbox_pieces (drop_id TEXT NOT NULL, n INTEGER NOT NULL, bytes BLOB NOT NULL, PRIMARY KEY (drop_id, n))`);
   db.sql.exec(`CREATE TABLE IF NOT EXISTS inbox_came (at INTEGER NOT NULL)`);
+  db.sql.exec(`CREATE TABLE IF NOT EXISTS inbox_ear (one INTEGER PRIMARY KEY CHECK (one = 1), hash TEXT NOT NULL)`);
   db.sql.exec(`CREATE TABLE IF NOT EXISTS inbox_notes (id TEXT PRIMARY KEY, at INTEGER NOT NULL, sealed BLOB NOT NULL)`);
   db.sql.exec(`CREATE TABLE IF NOT EXISTS inbox_noted (at INTEGER NOT NULL)`);
   db.sql.exec(`CREATE TABLE IF NOT EXISTS inbox_last (one INTEGER PRIMARY KEY CHECK (one = 1), at INTEGER NOT NULL, kept INTEGER NOT NULL)`);
@@ -197,12 +199,13 @@ export function deleteDrops(db: Db, ids: readonly unknown[]): number {
   return gone;
 }
 
-/** Files and notices older than `INBOX.keepDays` go. */
+/** Files and notices older than `INBOX.keepDays` go; and when the kept notices came, which the day's count goes by, after that day. */
 export function expireDrops(db: Db, now: number): void {
   inboxTables(db);
   const old = db.sql.exec(`SELECT id FROM inbox WHERE at <= ?`, now - INBOX.keepDays * DAY).toArray().map((row) => row.id);
   if (old.length) deleteDrops(db, old);
   db.sql.exec(`DELETE FROM inbox_notes WHERE at <= ?`, now - INBOX.keepDays * DAY);
+  db.sql.exec(`DELETE FROM inbox_noted WHERE at <= ?`, now - DAY);
 }
 
 /** When the oldest waiting file or notice is to go, or null when nothing waits. */
@@ -212,13 +215,29 @@ export function nextExpiry(db: Db): number | null {
   return at.length ? Math.min(...at) + INBOX.keepDays * DAY : null;
 }
 
-/** Why a notice sent with the secret whose hash is `hash` is not kept now; null when it is. */
-export function canNote(db: Db, hash: string, now: number): "no-inbox" | "full" | "too-many" | null {
+/** The hash of the second secret, the one a notice needs; null while no notices are taken. */
+export function earOf(db: Db): string | null {
+  inboxTables(db);
+  const hash = db.sql.exec(`SELECT hash FROM inbox_ear WHERE one = 1`).toArray()[0]?.hash;
+  return typeof hash === "string" ? hash : null;
+}
+
+/** Notices are taken from now on, with this secret and no other; or (null) none are, and those waiting go. Only of an inbox that is on. */
+export function setEar(db: Db, hash: string | null): boolean {
+  if (!inboxKey(db) || (hash !== null && !isInboxHash(hash))) return false;
+  db.atomically(() => {
+    if (hash === null) return forgetNotes(db);
+    db.sql.exec(`INSERT INTO inbox_ear (one, hash) VALUES (1, ?) ON CONFLICT (one) DO UPDATE SET hash = excluded.hash`, hash);
+  });
+  return true;
+}
+
+/** Why a notice sent with the secrets whose hashes are `hash` and `ear` is not kept now; null when it is. */
+export function canNote(db: Db, hash: string, ear: string, now: number): "no-inbox" | "full" | "too-many" | null {
   const key = inboxKey(db);
-  if (!key || key.hash !== hash) return "no-inbox";
+  if (!key || key.hash !== hash || earOf(db) !== ear) return "no-inbox";
   expireDrops(db, now);
   if (Number(db.sql.exec(`SELECT COUNT(*) AS n FROM inbox_notes`).toArray()[0]?.n ?? 0) >= NOTES.waiting) return "full";
-  db.sql.exec(`DELETE FROM inbox_noted WHERE at <= ?`, now - DAY);
   if (Number(db.sql.exec(`SELECT COUNT(*) AS n FROM inbox_noted`).toArray()[0]?.n ?? 0) >= NOTES.perDay) return "too-many";
   return null;
 }
@@ -269,8 +288,12 @@ export const forgetInbox = (db: Db): string | null => stopInbox(db);
 function forgetDrops(db: Db): void {
   db.sql.exec(`DELETE FROM inbox`);
   db.sql.exec(`DELETE FROM inbox_pieces`);
-  db.sql.exec(`DELETE FROM inbox_notes`);
-  db.sql.exec(`DELETE FROM inbox_last`);
+  forgetNotes(db);
+}
+
+/** The notices waiting, and the secret that let them in. The day's stay counted, as the files' do (`stopInbox`). */
+function forgetNotes(db: Db): void {
+  for (const table of ["inbox_notes", "inbox_last", "inbox_ear"]) db.sql.exec(`DELETE FROM ${table}`);
 }
 
 const same = (a: Uint8Array, b: Uint8Array): boolean => a.length === b.length && a.every((x, i) => x === b[i]);

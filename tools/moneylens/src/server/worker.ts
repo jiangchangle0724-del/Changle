@@ -67,7 +67,7 @@ import { accountChanged, accountGone, signInHere, tradeCode, type Doors, type En
 import { configOf, listed, NOTICE, type Config, type Settings } from "./gate";
 import { disclosure } from "./disclosure";
 import { accountsAfter, closingSeen, countAccounts, forgetAccount, forgetClosing, foundAgain, inboxFind, inboxForget, inboxSet, missingSince, noteAccount, noteMissing, registryTables, serverKey, setStamp, stampOf } from "./registry";
-import { canNote, canTake, expireDrops, forgetInbox, inboxKey, INBOX, isStatement, nextExpiry, noteLast, noticeOf, NOTES, putDrop, putNote } from "./inbox";
+import { canNote, canTake, earOf, expireDrops, forgetInbox, inboxKey, INBOX, isStatement, nextExpiry, noteLast, noticeOf, NOTES, putDrop, putNote } from "./inbox";
 import type { Notice } from "../core/notice";
 import { FROM_CHARS, inboxHash, NAME_CHARS, sealDrop, type Via } from "../core/inbox-seal";
 import { statementsIn } from "./mailin";
@@ -452,16 +452,17 @@ async function inboxPost(request: Request, env: Env, config: Config): Promise<Re
 
 /**
  * `POST /inbox/note`: a notice of a payment, passed on by an iPhone's Shortcut as it came. The body is JSON with the parts
- * of the notice, or of the wallet's own word of it (src/core/notice.ts, `PARTS`); the secret as for a statement. One that
- * is of no payment is not kept: the answer says so, with 200, so that the Shortcut ends quietly.
+ * of the notice, or of the wallet's own word of it (src/core/notice.ts, `PARTS`). `Authorization: Bearer <secret>.<second>`:
+ * the inbox's secret, which finds whose it is, and one made for this alone, which is in no email address. One that is of
+ * no payment is not kept: the answer says so, with 200, so that the Shortcut ends quietly.
  */
 async function notePost(request: Request, env: Env, config: Config): Promise<Response> {
   if (request.method !== "POST") return reply(405, JSON.stringify({ ok: false, why: "post-only" }), `${JSON_TYPE}; charset=utf-8`, [], { Allow: "POST" });
   if (config.gate.mode === "closed") return refuse(403, "closed");
   if (!isLimiter(env.ASKS)) return refuse(503, "not-set-up");
-  const secret = /^Bearer ([a-z2-7]{32})$/.exec(request.headers.get("Authorization") ?? "")?.[1];
-  const hash = await inboxHash(secret);
-  if (!hash) return refuse(401, "no-inbox");
+  const [, secret, second] = /^Bearer ([a-z2-7]{32})\.([a-z2-7]{32})$/.exec(request.headers.get("Authorization") ?? "") ?? [];
+  const hash = await inboxHash(secret), ear = await inboxHash(second);
+  if (!hash || !ear) return refuse(401, "no-inbox");
   if (!typed(request, JSON_TYPE)) return refuse(415, "content-type");
   const length = lengthOf(request);
   if (length !== null && length > NOTES.bytes) return refuse(413, "too-big");
@@ -473,7 +474,7 @@ async function notePost(request: Request, env: Env, config: Config): Promise<Res
   if (body === null) return refuse(413, "too-big");
   const said = noticeOf(body);
   if (!said) return refuse(400, "bad-request");
-  const took = await env.VAULTS.get(env.VAULTS.idFromName(account)).inboxNote({ hash, notice: said.paid ? said.notice : null });
+  const took = await env.VAULTS.get(env.VAULTS.idFromName(account)).inboxNote({ hash, ear, notice: said.paid ? said.notice : null });
   if (took === "kept" || took === "let-go") return json(took === "kept" ? 201 : 200, { ok: true, kept: took === "kept" });
   return refuse(took === "no-inbox" ? 401 : took === "closed" ? 403 : 429, took);
 }
@@ -553,29 +554,29 @@ export class VaultDO extends DurableObject<Env> {
   }
 
   /**
-   * From the Worker: a phone's notice of a payment (`/inbox/note`), with the hash of the secret it came with; null for one
-   * that is of no payment, of which only the time is kept. Checked and sealed as a statement is (`inboxDrop`).
+   * From the Worker: a phone's notice of a payment (`/inbox/note`), with the hashes of the two secrets it came with; null
+   * for one that is of no payment, of which only the time is kept. Checked and sealed as a statement is (`inboxDrop`).
    */
-  async inboxNote({ hash, notice }: { hash: string; notice: Notice | null }): Promise<"kept" | "let-go" | "closed" | "no-inbox" | "full" | "too-many"> {
+  async inboxNote({ hash, ear, notice }: { hash: string; ear: string; notice: Notice | null }): Promise<"kept" | "let-go" | "closed" | "no-inbox" | "full" | "too-many"> {
     const config = configOf(this.env);
     if (!config || config.gate.mode === "closed") return "closed";
     const db = dbOf(this.ctx.storage);
     const now = Date.now();
     const open = (): boolean => !this.erasingSurvey && admitted(db, config.gate) && vaultHeld(db) !== null;
     const key = open() ? inboxKey(db) : null;
-    if (!key || key.hash !== hash) return "no-inbox";
+    if (!key || key.hash !== hash || earOf(db) !== ear) return "no-inbox";
     if (!notice) {
       noteLast(db, now, false);
       return "let-go";
     }
-    const first = canNote(db, hash, now);
+    const first = canNote(db, hash, ear, now);
     if (first) return first;
     const id = newId();
     const sealed = await sealDrop(key.public, id, { v: 1, via: "notice", at: now }, new TextEncoder().encode(JSON.stringify(notice)));
     // (the inbox may have been turned off or given another key while it was sealed, or the account emptied)
     const again = open() ? inboxKey(db) : null;
     if (!again || again.hash !== hash || !again.public.every((x, i) => x === key.public[i])) return "no-inbox";
-    const still = canNote(db, hash, now);
+    const still = canNote(db, hash, ear, now);
     if (still) return still;
     putNote(db, id, sealed, now);
     await this.alarmBy(nextExpiry(db));

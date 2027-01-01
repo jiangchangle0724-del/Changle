@@ -309,7 +309,10 @@ label.btn {
 .inbox-copy-row { display: flex; align-items: center; gap: var(--space-2); }
 .inbox-copy-row input { flex: 1 1 auto; min-width: 0; }
 .inbox-copy-row .btn { flex: none; white-space: nowrap; }
-.inbox-shortcut { margin: 0; }
+.inbox-shortcut { margin: 0; scroll-margin-top: calc(var(--bar-h) + var(--space-3)); }
+.inbox { scroll-margin-top: calc(var(--bar-h) + var(--space-3)); }
+.inbox-phone { display: grid; gap: var(--space-4); }
+.inbox-phone > * { margin: 0; }
 .inbox-steps { display: grid; gap: var(--space-3); margin: 0; padding-inline-start: var(--space-6); line-height: var(--leading); }
 .inbox-steps .inbox-copy { margin-block-start: var(--space-2); }
 

@@ -32,7 +32,7 @@ import { isId } from "../core/ids";
 import { chunkTables, lastDay, pullChunks, pushChunks, startVault, vaultHeld, type Db } from "./chunks";
 import { consentNeeded, consentsGiven, recordConsent } from "./consent";
 import { carrySpent, eraseVault } from "./erase";
-import { deleteDrops, deleteNotes, forgetInbox, getDrop, inboxKey, INBOX, listDrops, listNotes, startInbox, stopInbox } from "./inbox";
+import { deleteDrops, deleteNotes, earOf, forgetInbox, getDrop, inboxKey, INBOX, listDrops, listNotes, setEar, startInbox, stopInbox } from "./inbox";
 import { isInboxHash, isPublicKey } from "../core/inbox-seal";
 import { base64url, fromBase64url } from "../core/ids";
 import { queueMail } from "./mail";
@@ -85,10 +85,10 @@ const mostOf = (kind: EventKind): number => (kind === "unlocked" ? OPENINGS_MOST
  */
 const ONE_EACH: readonly EventKind[] = ["unlocked", "exported-transactions", "exported-settings"];
 
-export const EVENT_KINDS = ["sign-in", "sign-out", "session-ended", "sessions-ended", "vault-started", "email-changed", "unlocked", "unlock-failed", "erase-asked", "erase-cancelled", "vault-erased", "exported-transactions", "exported-settings", "passphrase-changed", "recovery-changed", "passkey-added", "passkey-removed", "consent-given", "inbox-on", "inbox-off"] as const;
+export const EVENT_KINDS = ["sign-in", "sign-out", "session-ended", "sessions-ended", "vault-started", "email-changed", "unlocked", "unlock-failed", "erase-asked", "erase-cancelled", "vault-erased", "exported-transactions", "exported-settings", "passphrase-changed", "recovery-changed", "passkey-added", "passkey-removed", "consent-given", "inbox-on", "inbox-off", "hearing-on", "hearing-off"] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
 /** The kinds shown apart, besides wrong proofs and the vault opened by other sessions. */
-const SHOWN_APART: readonly EventKind[] = ["vault-started", "erase-asked", "erase-cancelled", "vault-erased", "email-changed", "exported-transactions", "exported-settings", "passphrase-changed", "recovery-changed", "passkey-added", "passkey-removed", "consent-given", "inbox-on", "inbox-off"];
+const SHOWN_APART: readonly EventKind[] = ["vault-started", "erase-asked", "erase-cancelled", "vault-erased", "email-changed", "exported-transactions", "exported-settings", "passphrase-changed", "recovery-changed", "passkey-added", "passkey-removed", "consent-given", "inbox-on", "inbox-off", "hearing-on", "hearing-off"];
 export type Event = { at: number; kind: EventKind; session: string | null; label: string | null };
 /** The session a line is about, as the line keeps it: its id, and the label of its device. */
 type Who = { id: string; label: string };
@@ -257,7 +257,7 @@ export type Asked = { account: string; hash: string; action: string; body: Uint8
  */
 export type Answer = { status: number; json?: Record<string, unknown>; bytes?: Uint8Array; signedOut?: boolean; registry?: RegistryWork };
 
-export const ACTIONS: readonly string[] = ["session/end", "sessions", "sessions/end", "vault", "vault/start", "vault/open", "vault/lock", "vault/erase", "vault/exported", "consent", "consents", "sync/pull", "sync/push", "events", "usage", "feedback", "owner", "survey", "survey/save", "survey/delete", "survey/invite", "research", "research/join", "research/leave", "research/send", "owner/research", "inbox", "inbox/start", "inbox/stop", "inbox/get", "inbox/delete", "inbox/notes", "inbox/notes/delete"];
+export const ACTIONS: readonly string[] = ["session/end", "sessions", "sessions/end", "vault", "vault/start", "vault/open", "vault/lock", "vault/erase", "vault/exported", "consent", "consents", "sync/pull", "sync/push", "events", "usage", "feedback", "owner", "survey", "survey/save", "survey/delete", "survey/invite", "research", "research/join", "research/leave", "research/send", "owner/research", "inbox", "inbox/start", "inbox/stop", "inbox/get", "inbox/delete", "inbox/hear", "inbox/notes", "inbox/notes/delete"];
 
 const no = (status: number, why: string, signedOut = false): Answer => ({ status, json: { ok: false, why }, ...(signedOut ? { signedOut } : {}) });
 
@@ -352,7 +352,7 @@ export function finishInboxStart(db: Db, asked: Pick<Asked, "account" | "hash">,
   return { status: 200, json: { ok: true } };
 }
 
-const COUNTED: ReadonlySet<string> = new Set(["vault/start", "vault/open", "vault/erase", "vault/exported", "survey/save", "survey/invite", "research/join", "research/send", "inbox/start", "inbox/stop"]);
+const COUNTED: ReadonlySet<string> = new Set(["vault/start", "vault/open", "vault/erase", "vault/exported", "survey/save", "survey/invite", "research/join", "research/send", "inbox/start", "inbox/stop", "inbox/hear"]);
 /** The day counted and its count: the server's UTC day, and never an earlier one than the day last counted (a clock set back hands out no second day's count, as `today` for chunks). */
 function actsDay(db: Db, now: number): { day: string; n: number } {
   db.sql.exec(`CREATE TABLE IF NOT EXISTS acts (one INTEGER PRIMARY KEY CHECK (one = 1), day TEXT NOT NULL, n INTEGER NOT NULL)`);
@@ -567,7 +567,7 @@ function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclu
     // ---- the inbox (assessment 1.33): only a session with the vault open, which is the only one that can open what waits
     case "inbox": {
       if (!isUnlocked(db, session.id)) return no(423, "locked");
-      return { status: 200, json: { ok: true, on: inboxKey(db) !== null, drops: inboxKey(db) ? listDrops(db, now) : [], limits: { fileBytes: INBOX.fileBytes, waiting: INBOX.waiting, keepDays: INBOX.keepDays } } };
+      return { status: 200, json: { ok: true, on: inboxKey(db) !== null, hears: earOf(db) !== null, drops: inboxKey(db) ? listDrops(db, now) : [], limits: { fileBytes: INBOX.fileBytes, waiting: INBOX.waiting, keepDays: INBOX.keepDays } } };
     }
     case "inbox/start": {
       // (nothing is kept here until the registry has taken the hash as this account's: `finishInboxStart`; a hash that is
@@ -597,7 +597,17 @@ function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclu
       if (!Array.isArray(ids) || ids.length === 0 || ids.length > INBOX.waiting) return no(400, "bad-request");
       return { status: 200, json: { ok: true, deleted: deleteDrops(db, ids) } };
     }
-    // (the notices of payments a phone passed on, each sealed: assessment 1.39)
+    // The notices of payments a phone passes on, each sealed (assessment 1.39): taken from when the person turns that on
+    // (and has agreed to what the privacy notice says of it, as for the inbox), with the hash of a secret made for it;
+    // `hash` null turns it off, and what waits goes.
+    case "inbox/hear": {
+      if (!isUnlocked(db, session.id)) return no(423, "locked");
+      const body = said(asked.body), hash = body?.hash;
+      if (hash !== null && config.consent && consentNeeded(db).length > 0) return no(428, "consent");
+      if (!body || !(hash === null || isInboxHash(hash)) || !setEar(db, hash)) return no(400, "bad-request");
+      note(db, hash === null ? "hearing-off" : "hearing-on", session, now);
+      return { status: 200, json: { ok: true } };
+    }
     case "inbox/notes": {
       if (!isUnlocked(db, session.id)) return no(423, "locked");
       const { notes, ...rest } = inboxKey(db) ? listNotes(db, now) : { notes: [], more: false, last: null, kept: false };

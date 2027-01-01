@@ -1112,14 +1112,19 @@ test("a phone's notice of a payment on the platform: sealed at once and only its
     assert.equal((await unlockAs(run, owner.jar, vault)).status, 200);
     const call = (action: string, jar: Jar, body: unknown = {}) => send(run, `/api/${action}`, JSON.stringify(body), jar);
     const keys = (await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"])) as CryptoKeyPair;
-    const pub = new Uint8Array((await crypto.subtle.exportKey("raw", keys.publicKey)) as ArrayBuffer), token = newInboxToken();
-    const post = (body: unknown, headers: Record<string, string> = { Authorization: `Bearer ${token}` }) => send(run, "/inbox/note", typeof body === "string" ? body : JSON.stringify(body), new Map(), { origin: null, headers: { "Content-Type": "application/json", ...headers } });
+    const pub = new Uint8Array((await crypto.subtle.exportKey("raw", keys.publicKey)) as ArrayBuffer), token = newInboxToken(), ear = newInboxToken(), both = `Bearer ${token}.${ear}`;
+    const post = (body: unknown, headers: Record<string, string> = { Authorization: both }) => send(run, "/inbox/note", typeof body === "string" ? body : JSON.stringify(body), new Map(), { origin: null, headers: { "Content-Type": "application/json", ...headers } });
     const notice = { title: "Purchase alert", body: `You made a purchase of $12.34 at ${MARKER} on your card ending in 4821.`, app: "Pebble" };
     assert.deepEqual(await said(await post(notice)), [401, "no-inbox"], "the inbox is off");
     assert.equal((await call("inbox/start", owner.jar, { key: base64url(pub), hash: await inboxHash(token) })).status, 200);
-    assert.deepEqual(await said(await post(notice, {})), [401, "no-inbox"]);
-    assert.deepEqual(await said(await post(notice, { Authorization: `Bearer ${newInboxToken()}` })), [401, "no-inbox"]);
-    assert.deepEqual(await said(await post(notice, { Authorization: `Bearer ${token}`, "Content-Type": "text/plain" })), [415, "content-type"]);
+    // (it is turned on by itself, with a second secret: the first is in every email sent to the address)
+    assert.deepEqual(await said(await post(notice)), [401, "no-inbox"], "notices are not taken yet");
+    assert.deepEqual(await said(await call("inbox/hear", owner.jar, {})), [400, "bad-request"]);
+    assert.deepEqual(await said(await call("inbox/hear", other.jar, { hash: await inboxHash(ear) })), [423, "locked"]);
+    assert.equal((await call("inbox/hear", owner.jar, { hash: await inboxHash(ear) })).status, 200);
+    for (const headers of [{}, { Authorization: `Bearer ${token}` }, { Authorization: `Bearer ${token}.${token}` }, { Authorization: `Bearer ${token}.${newInboxToken()}` }, { Authorization: `Bearer ${newInboxToken()}.${ear}` }] as Record<string, string>[])
+      assert.deepEqual(await said(await post(notice, headers)), [401, "no-inbox"]);
+    assert.deepEqual(await said(await post(notice, { Authorization: both, "Content-Type": "text/plain" })), [415, "content-type"]);
     assert.deepEqual(await said(await post("title=Purchase")), [400, "bad-request"]);
     assert.deepEqual(await said(await post({ title: "x".repeat(4096) })), [413, "too-big"]);
     assert.equal((await send(run, "/inbox/note", null, new Map(), { method: "GET", origin: null })).status, 405);
@@ -1153,6 +1158,14 @@ test("a phone's notice of a payment on the platform: sealed at once and only its
     assert.deepEqual(await said(await call("inbox/notes/delete", owner.jar, { ids: [] })), [400, "bad-request"]);
     assert.equal(((await (await call("inbox/notes/delete", owner.jar, { ids: [notes[0]!.id] })).json()) as { deleted: number }).deleted, 1);
     assert.deepEqual((await listed(owner.jar)).notes, []);
+    // turned off: none is taken, and the inbox goes on; on again, and the vault erased with it
+    assert.equal((await post(notice)).status, 201);
+    assert.equal((await call("inbox/hear", owner.jar, { hash: null })).status, 200);
+    const standing = async (): Promise<unknown> => { const { on, hears } = (await (await call("inbox", owner.jar)).json()) as { on: boolean; hears: boolean }; return [on, hears]; };
+    assert.deepEqual([await said(await post(notice)), (await listed(owner.jar)).notes, await standing()], [[401, "no-inbox"], [], [true, false]]);
+    assert.equal((await call("inbox/hear", owner.jar, { hash: await inboxHash(ear) })).status, 200);
+    assert.deepEqual(await standing(), [true, true]);
+    assert.equal((await post(notice)).status, 201);
     assert.equal((await call("vault/erase", owner.jar, { vault })).status, 200);
     assert.deepEqual(await said(await post(notice)), [401, "no-inbox"]);
   } finally {

@@ -25,9 +25,9 @@ function set(key: Key, values: Record<string, string>, part: string, as: Compone
 }
 
 /** How much of a time the statements tell of, where that is not all of it. */
-export function coverText({ since = "", to = "", some }: Cover): string {
+export function coverText({ since = "", to = "", some, heard }: Cover): string {
   const today = todayHere();
-  return t(since && to ? (some ? "coverSinceSome" : "coverSpan") : some ? "coverSome" : to ? "coverTo" : "coverSince", { since: since && dayText(since, today), to: to && dayText(to, today) });
+  return [t(since && to ? (some ? "coverSinceSome" : "coverSpan") : some ? "coverSome" : to ? "coverTo" : "coverSince", { since: since && dayText(since, today), to: to && dayText(to, today) }), ...(heard ? [t("coverHeard")] : [])].join(getLang() === "zh" ? "" : " ");
 }
 
 /**

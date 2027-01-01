@@ -12,8 +12,12 @@ import { inboxHash, isInboxToken, isPdf, newInboxToken, openDrop, PUBLIC_BYTES, 
 import type { Store } from "../vault/sync";
 import type { Value } from "../vault/records";
 
-/** The record: the private key (PKCS #8) and its public half (raw), in base64url, and the secret. */
-export type InboxKey = { id: string; key: string; public: string; token: string; made: string };
+/**
+ * The record: the private key (PKCS #8) and its public half (raw), in base64url, and the secret. `deaf`: the cards and
+ * accounts whose payments the person does not want written down, as their notices call them (heard.ts). `ear`: the second
+ * secret, which a notice of a payment needs besides; absent while none are taken.
+ */
+export type InboxKey = { id: string; key: string; public: string; token: string; made: string; ear?: string; deaf?: string[] };
 export type Drop = { id: string; at: number; size: number };
 export type Failed = "offline" | "locked" | "busy" | "server";
 
@@ -54,7 +58,33 @@ export async function startInbox(ask: Ask, store: Store, fresh: boolean): Promis
   const answer = await ask("inbox/start", { key: record.public, hash: await inboxHash(record.token) });
   if (answer?.status !== 200 || answer.json.ok !== true) return failed(answer);
   for (const old of store.list("inbox")) store.remove(old.id);
-  return store.add("inbox", BOOK, { id: newId(), ...record }).ok ? "ok" : "server";
+  // (the same key: the server goes on taking notices with the second secret; a new one: none until it is turned on again)
+  return store.add("inbox", BOOK, { id: newId(), ...record, ...(was && !fresh && isInboxToken(was.ear) ? { ear: was.ear } : {}), ...(was && deafTo(was).length ? { deaf: deafTo(was) } : {}) }).ok ? "ok" : "server";
+}
+
+/**
+ * Takes the phone's notices of payments from now on (`on`), with a secret made for them: the one in the address is in
+ * every email sent to it, and what a notice says is written down without being looked at first. Or takes none, and lets
+ * those waiting go. Sync the store afterwards.
+ */
+export async function setHearing(ask: Ask, store: Store, on: boolean): Promise<"ok" | Failed> {
+  const inbox = inboxOf(store);
+  if (!inbox) return "server";
+  const ear = on ? newInboxToken() : undefined, answer = await ask("inbox/hear", { hash: ear === undefined ? null : await inboxHash(ear) });
+  if (answer?.status !== 200 || answer.json.ok !== true) return failed(answer);
+  return store.change(inbox.id, { ear }).ok ? "ok" : "server";
+}
+/** What a Shortcut sends with each notice; null while none are taken. */
+export const hearingWith = (inbox: InboxKey | null): string | null => (inbox && isInboxToken(inbox.ear) ? `Bearer ${inbox.token}.${inbox.ear}` : null);
+
+/** The sources nobody wants written down. */
+export const deafTo = (inbox: InboxKey | null): string[] => (Array.isArray(inbox?.deaf) ? inbox.deaf.filter((key) => typeof key === "string") : []);
+/** One more of them, or (`heard`) one fewer. Sync the store afterwards. */
+export function setDeaf(store: Store, key: string, heard = false): boolean {
+  const inbox = inboxOf(store);
+  if (!inbox) return false;
+  const next = [...new Set([...deafTo(inbox).filter((one) => one !== key), ...(heard ? [] : [key])])].slice(-50);
+  return store.change(inbox.id, { deaf: next.length ? next : undefined }).ok;
 }
 
 /** Turns the inbox off: what waits is deleted on the server, and the record here. Sync the store afterwards. */
@@ -78,17 +108,29 @@ export function nameOf(head: Pick<DropHead, "name">, file: Uint8Array): string {
 const isDrop = (x: unknown): x is Drop => typeof x === "object" && x !== null && typeof (x as Drop).id === "string"
   && Number.isSafeInteger((x as Drop).at) && Number.isSafeInteger((x as Drop).size);
 
-/** Whether the server's inbox is on, and what waits there. */
-export async function listDrops(ask: Ask): Promise<{ on: boolean; drops: Drop[] } | Failed> {
+/** Whether the server's inbox is on, whether it takes a phone's notices too, and what waits there. */
+export async function listDrops(ask: Ask): Promise<{ on: boolean; hears: boolean; drops: Drop[] } | Failed> {
   const answer = await ask("inbox", {});
   if (answer?.status !== 200 || answer.json.ok !== true) return failed(answer);
   const drops = Array.isArray(answer.json.drops) ? answer.json.drops.filter(isDrop) : [];
-  return { on: answer.json.on === true, drops };
+  return { on: answer.json.on === true, hears: answer.json.hears === true, drops };
 }
 
 export async function deleteDrops(ask: Ask, ids: string[]): Promise<"ok" | Failed> {
   const answer = await ask("inbox/delete", { ids });
   return answer?.status === 200 && answer.json.ok === true ? "ok" : failed(answer);
+}
+
+/** What opens what was sealed to this inbox; null where its record cannot be read. */
+export async function openerOf(inbox: InboxKey): Promise<((id: string, sealed: Uint8Array) => ReturnType<typeof openDrop>) | null> {
+  const pkcs8 = fromBase64url(inbox.key), pub = fromBase64url(inbox.public);
+  if (!pkcs8 || !pub) return null;
+  try {
+    const key = await crypto.subtle.importKey("pkcs8", new Uint8Array(pkcs8), CURVE, false, ["deriveBits"]);
+    return (id, sealed) => openDrop(key, pub, id, sealed);
+  } catch {
+    return null;
+  }
 }
 
 /** One waiting statement, opened: what came with it and the file. Null when it cannot be fetched or does not open. */
@@ -101,12 +143,5 @@ export async function openWaiting(inbox: InboxKey, id: string, fetcher: typeof f
   } catch {
     return null;
   }
-  const pkcs8 = fromBase64url(inbox.key), pub = fromBase64url(inbox.public);
-  if (!pkcs8 || !pub) return null;
-  try {
-    const key = await crypto.subtle.importKey("pkcs8", new Uint8Array(pkcs8), CURVE, false, ["deriveBits"]);
-    return await openDrop(key, pub, id, sealed);
-  } catch {
-    return null;
-  }
+  return (await openerOf(inbox))?.(id, sealed) ?? null;
 }

@@ -37,6 +37,7 @@ const Survey = screen(() => import("./Survey"), "Survey", (m) => m.Survey, "surv
 const Owner = screen(() => import("./Owner"), "Owner", (m) => m.Owner, "ownerTitle");
 const EraseNow = screen(() => import("./Erase"), "Erase", (m) => m.EraseNow, "eraseTitle");
 const LegalDoc = screen(() => import("./Consent"), "Consent", (m) => m.LegalDoc, "legalTitle");
+const Heard = screen(() => import("./Heard"), "Heard", (m) => m.Heard, null, () => null);
 const ClosingNoNew = screen(() => import("./Closing"), "Closing", (m) => m.ClosingNoNew, "closingNewTitle");
 const ClosingNotice = screen(() => import("./Closing"), "Closing", (m) => m.ClosingNotice, null);
 const Consent = screen(() => import("./Consent"), "Consent", (m) => m.Consent, (props) => props.needed.length === CONSENT_ITEMS.length ? "consentTitle" : "consentTitleAgain");
@@ -629,6 +630,8 @@ function Home({ ask, worth, balanceBack, calendar, calendarBack, survey, vault, 
       {room?.cache === "none" && <Note>{t("cacheNone")}</Note>}
       {store && <SameCards store={store} changed={() => void changed()} ledger={() => ledger(null)} />}
       {store && <UnsureMoves store={store} changed={() => void changed()} />}
+      {/* (payments the phone told of since: only where the person has turned that on, and once this device has what the others have) */}
+      {store && heard === vault.id && store.list("inbox").length > 0 && <Heard ask={ask} store={store} vault={vault.id} changed={changed} look={() => ledger(null)} />}
       <Dashboard invite={store && <SurveyInvite ask={ask} imports={imports(store).length} answer={survey} signedOut={signedOut} />} vault={vault} worth={worth} store={store} coming={sync === "syncing" && heard !== vault.id} importing={importing} ledger={ledger} overview={overview} privacy={privacy} budgets={budgets} goals={goals} sort={sort} review={review} spent={spent} calendar={calendar} />
     </section>
   );
