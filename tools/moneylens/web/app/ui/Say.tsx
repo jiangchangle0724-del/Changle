@@ -103,10 +103,11 @@ export function Say({ store, text, write, by, choose, cash, main, held, usual, d
 
   return <>
     <div class="say">
-      <label class="field-label" for="say-text">{t("sayLabel")}</label>
-      <textarea id="say-text" ref={field} rows={2} maxLength={SAY_MAX} value={text} placeholder={t("sayExample")} autoComplete="off" autoCapitalize="off" aria-describedby="say-hint" aria-invalid={failed === "amount"}
+      <label class="sr-only" for="say-text">{t("sayLabel")}</label>
+      <textarea id="say-text" ref={field} rows={2} maxLength={SAY_MAX} value={text} placeholder={t("sayExample")} autoComplete="off" autoCapitalize="off" aria-describedby={rows.length ? undefined : "say-hint"} aria-invalid={failed === "amount"}
         onInput={(e) => { write(e.currentTarget.value); setFailed(null); }} />
-      <p class="hint" id="say-hint">{t("sayHint")}</p>
+      {/* (gone once there is something under it: a phone's keyboard leaves room for two lines or three) */}
+      {!rows.length && <p class="hint" id="say-hint">{t("sayHint")}</p>}
       {failed === "amount" && <p class="enter-wrong" role="alert">{t("enterNoAmount")}</p>}
     </div>
     {!rows.length && <div class="say-ideas" role="group" aria-label={t("sayTry")}>

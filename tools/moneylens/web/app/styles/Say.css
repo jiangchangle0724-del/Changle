@@ -1,5 +1,11 @@
 /* ---------- what was spent, said in one breath (Say.tsx): in 记一笔's sheet, in the place of its fields ---------- */
 .say { display: grid; gap: var(--space-2); }
+/* On a phone the sheet stands at its full height from the start: what is written stays at its top, and the lines come
+   between that and the keyboard, not behind it. */
+@media (max-width: 899px) {
+  .enter-sheet:has(.say), .enter-sheet:has(.say) > .ask-content { min-height: calc(100dvh - var(--safe-top) - var(--space-8)); }
+  .enter-sheet:has(.say) > .ask-content { display: flex; flex-direction: column; }
+}
 /* (it is written on paper, and grows with what is said) */
 #say-text {
   display: block;
