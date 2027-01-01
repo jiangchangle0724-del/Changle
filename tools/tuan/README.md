@@ -174,6 +174,12 @@ here with the time zone left at home's, it's most of a day out. Every answer say
 (`Date`); `heardNow` takes it where answers come in (`api.ts`), and a page that says 今天 or 明天 asks `nowish()`, never
 `Date.now()`. A page or an order the phone kept for when there's no network says the time it was kept, so that isn't heard.
 
+**What's typed or pasted is read as it looks** (T226, `asSeen` in `src/engine/text.ts`). A phone number out of an iPhone's
+contacts has a mark on either side of it, a name out of a chat a space of no width in it, and nobody sees them. Names and notes
+(`cleanLine`, `cleanLines`), what's compared (`asCompared`), phones, emails, codes, amounts and every reader of a pasted text
+take them out first; an emoji made of several stays one. What a Chinese keyboard types wide is read for what it stands for
+(`typedNumber`, `typedDigits`, `typedEmail`). A new reader goes through them too (`tests/unseen.test.ts`).
+
 Then the pages. Checkout, an order, 我的 and the carts are grouped (`page-grouped`): white cards on a
 soft grey, as a phone's settings and payment sheets are, checkout's name in the middle of its bar.
 Nothing yet (no orders, an empty cart) is a small drawing, a bag with the sun over its water

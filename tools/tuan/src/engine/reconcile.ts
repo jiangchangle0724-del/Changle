@@ -1,4 +1,5 @@
 import { ORDER_LENGTH } from "./ids";
+import { asSeen } from "./text";
 
 /** The pasted text is cut at this many characters, and at most this many notices are read out of it. */
 export const PASTE_MAX = 60_000;
@@ -169,7 +170,7 @@ function codesIn(line: string, known: ReadonlySet<string>): string[] {
 }
 
 export function readNotices(text: string, known: ReadonlySet<string>): Notice[] {
-  const tidy = text.slice(0, PASTE_MAX).normalize("NFKC").replace(/[’‘]/g, "'");
+  const tidy = asSeen(text.slice(0, PASTE_MAX)).normalize("NFKC").replace(/[’‘]/g, "'");
   let pending = false;
   let before = "";
   let header: { separator: string; size: number; incoming: number; outgoing: number } | undefined;

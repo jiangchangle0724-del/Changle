@@ -10,7 +10,7 @@ import type { BookPage, LinePage } from "../../api";
 import { BASE } from "../../base";
 import { openAt } from "../../engine/booking";
 import { lineOpen } from "../../engine/line";
-import { phoneDigits, phoneText, TAIL_RE } from "../../engine/phone";
+import { phoneDigits, phoneText, TAIL_RE, typedTail } from "../../engine/phone";
 import { mapUrl, whereTo } from "../../engine/place";
 import { ApiFail, booted, failWord, getBook, getNumber, newKey, numbersNow, numberTail, rememberNumber, savedMe, saveMe } from "../api";
 import { leaveLine, takeNumber } from "../api-line";
@@ -413,7 +413,7 @@ export function NumberView({ code, fresh }: { code: string; fresh: boolean }) {
             <h1 class="panel-title">{t("lnTailTitle")}</h1>
             <label class="field">
               <span class="field-label">{t("lnTailLabel")}</span>
-              <input type="text" name="tail" inputMode="numeric" pattern="[0-9]*" maxLength={4} autocomplete="off" class="code-input" value={typed} aria-invalid={problem ? "true" : undefined} onInput={(event) => setTyped(event.currentTarget.value.replace(/\D/g, "").slice(0, 4))} />
+              <input type="text" name="tail" inputMode="numeric" pattern="[0-9]*" maxLength={24} autocomplete="off" class="code-input" value={typed} aria-invalid={problem ? "true" : undefined} onInput={(event) => setTyped((event.currentTarget.value = typedTail(event.currentTarget.value)))} />
             </label>
             {problem && (
               <p class="problem" role="alert">

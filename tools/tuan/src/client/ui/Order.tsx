@@ -13,7 +13,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { signedIn, signInAt } from "../../../../../site/src/lib/door";
 import type { OrderPage, TalkPage } from "../../api";
 import { BASE } from "../../base";
-import { TAIL_RE } from "../../engine/phone";
+import { TAIL_RE, typedTail } from "../../engine/phone";
 import { weighed } from "../../engine/types";
 import { pushCan, PushChip, PushToggle, usePush } from "./push";
 import { lookHref } from "../look";
@@ -386,7 +386,7 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
             <h1 class="panel-title">{t("tailTitle", { code })}</h1>
             <label class="field">
               <span class="field-label">{t("tailLabel")}</span>
-              <input type="text" name="tail" inputMode="numeric" pattern="[0-9]*" maxLength={4} autocomplete="off" class="code-input" value={typed} aria-invalid={problem ? "true" : undefined} onInput={(event) => setTyped(event.currentTarget.value.replace(/\D/g, "").slice(0, 4))} />
+              <input type="text" name="tail" inputMode="numeric" pattern="[0-9]*" maxLength={24} autocomplete="off" class="code-input" value={typed} aria-invalid={problem ? "true" : undefined} onInput={(event) => setTyped((event.currentTarget.value = typedTail(event.currentTarget.value)))} />
             </label>
             {problem && (
               <p class="problem" role="alert">

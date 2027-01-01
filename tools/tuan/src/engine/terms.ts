@@ -5,6 +5,7 @@ import { NAMES } from "./area-of";
 import { areas } from "./areas";
 import { MONEY_MAX, OPEN_FOR_MAX_MS } from "./offer";
 import { dayAfter, realDay, vancouverDay, vancouverTime } from "./time";
+import { asSeen } from "./text";
 
 export interface TermsPoint {
   name: string;
@@ -420,7 +421,7 @@ export function saysTerms(raw: string): boolean {
 
 export function termsOf(text: string, now: number): Terms {
   const today = vancouverDay(now);
-  const said = text.slice(0, 20_000).split(/\r?\n/).map(plain).flatMap((line) => line.match(LONG) ?? []).flatMap((line) => line.split(SENTENCES)).filter((line) => line.trim()).flatMap(clauses);
+  const said = asSeen(text.slice(0, 20_000)).split(/\r?\n/).map(plain).flatMap((line) => line.match(LONG) ?? []).flatMap((line) => line.split(SENTENCES)).filter((line) => line.trim()).flatMap(clauses);
   let closesAt: number | null = null;
   const points: TermsPoint[] = [];
   let hours = "";

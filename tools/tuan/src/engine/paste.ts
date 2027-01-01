@@ -79,7 +79,7 @@ function plain(raw: string): string {
     .replace(/¼/g, "0.25")
     .replace(/[\u27a1\u2794\u279c\u27a4\u21d2]\ufe0f?/g, "→")
     .normalize("NFKC")
-    .replace(/[\u200b-\u200f\u2060\ufe0e\ufe0f\ufeff]/g, "")
+    .replace(/[\u00ad\u034f\u061c\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufe0e\ufe0f\ufeff]/g, "")
     .replace(/[\u{1f4b0}\u{1f4b2}\u{1f4b5}]\ufe0f? ?(?=\d)|(?<=\d) ?[\u{1f4b0}\u{1f4b2}\u{1f4b5}]/gu, "$")
     .replace(/(?![©®→])[\p{Extended_Pictographic}\u{1f1e6}-\u{1f1ff}\u{1f3fb}-\u{1f3ff}]/gu, " ")
     .replace(/[^\S\t]+/g, " ")

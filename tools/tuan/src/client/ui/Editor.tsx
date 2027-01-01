@@ -35,6 +35,7 @@ import { percentIn, raised } from "../../engine/raise";
 import { leftText, nowOf, readLeft, totalOf } from "../../engine/stock";
 import { fullName, priceUnit, quantity, UNITS, weighed, WEIGHTS, type WeightUnit, type OfferStatus, type Roster, type RuleKind, type ShopKind, type ShopStatus, type Unit } from "../../engine/types";
 import { goodTaxes, sellsFood, TAX_GST, TAX_PST, type ShopTax } from "../../engine/tax";
+import { typedNumber } from "../../engine/text";
 import { ApiFail, dropDraft, getMy, getMyDoc, newKey, photoUrl, saveDraft, savedDraft, saveMyDoc, session, startOffer, writeItem } from "../api";
 import { amountOf, getLang, minuteText, slotWords, t, unitName, whenText, type Key } from "../i18n";
 import { nowish } from "../now";
@@ -221,7 +222,7 @@ const WEIGHT_LABEL: Record<WeightUnit, Key> = { lb: "unitLb", kg: "unitKg", g: "
 
 /** "2", "1.5": thousandths of the unit. Null when it isn't an amount. */
 function amount(text: string): number | null {
-  const m = /^(\d{1,6})(?:\.(\d{1,3}))?$/.exec(text.trim().replace(",", "."));
+  const m = /^(\d{1,6})(?:\.(\d{1,3}))?$/.exec(typedNumber(text).replace(",", "."));
   return m ? Number(m[1]) * MILLI + Number((m[2] ?? "").padEnd(3, "0")) : null;
 }
 

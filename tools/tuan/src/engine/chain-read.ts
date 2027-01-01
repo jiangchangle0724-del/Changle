@@ -60,7 +60,7 @@ const plainLine = (raw: string): string =>
     .replace(/(?<!\d)\d{0,2}(?:\d\ufe0f?\u20e3)+/g, (keys) => `⟦${keys.replace(/\D/g, "")}⟧`)
     .replace(/\u{1f51f}/gu, "⟦10⟧")
     .normalize("NFKC")
-    .replace(/[\u200b-\u200f\u2060\ufe0e\ufe0f\ufeff]/g, "")
+    .replace(/[\u00ad\u034f\u061c\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufe0e\ufe0f\ufeff]/g, "")
     .replace(/[\p{Extended_Pictographic}\u{1f1e6}-\u{1f1ff}\u{1f3fb}-\u{1f3ff}](?![©®])/gu, (ch) => (/[©®]/.test(ch) ? ch : " "))
     .replace(/\s+/g, " ")
     // ("dozen tamales" is one dozen)
