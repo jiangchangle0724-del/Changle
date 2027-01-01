@@ -41,9 +41,10 @@ export default async (h) => {
   for (const ms of [0, 250, 500, 750, 1000, 1400, 1900]) {
     await h.open("/demo", { lang: "zh", store: { "moneylens.lang": "zh" } });
     await h.seen(".ask-entry.is-small", 60000);
+    await h.js(`(document.querySelector(".ask-entry.is-small").addEventListener("click", (e) => { window.how = e.isTrusted ? "by Safari's own click" : "given by press.ts"; }, { once: true }), 1)`);
     await h.wait(ms);
     await h.tap(".ask-entry.is-small", 0);
-    h.check(await h.seen("#entry-amount", 15000), `记一笔, pressed ${ms} ms after it is there, opens at the first press`);
+    h.check(await h.seen("#entry-amount", 15000), `记一笔, pressed ${ms} ms after it is there, opens at the first press (${await h.js("window.how")})`);
   }
   h.check(!(await h.errors()).length, `no errors (${JSON.stringify(await h.errors())})`);
 };
