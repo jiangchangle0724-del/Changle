@@ -51,7 +51,6 @@ const SAID: Readonly<Record<string, readonly [feet: string, hands: string]>> = {
   "ketchup-sway": [TOUCH, "open clap"],
   "ny-thumbs": [TOUCH, "thumb home"],
   "ny-zhaocai": [TOUCH, "open scoop"],
-  "ny-ribbon": [TOUCH, "wave _ wave _"],
 };
 
 const words = (line: string): (Cue | null)[] => line.split(" ").map((c) => (c === "_" ? null : (c as Cue)));

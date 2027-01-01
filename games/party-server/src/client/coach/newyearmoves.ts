@@ -231,50 +231,6 @@ S["ny-circle"] = {
   ]),
 };
 
-// ---------- 红飘带: both arms up, waving red ribbons over the head from side to side
-
-const ribbon = (side: 1 | -1): Part =>
-  P(
-    { hR: [0.24 + 0.14 * side, 0.44, 0.12], hL: [-0.24 + 0.14 * side, 0.44, 0.12], pR: [0, 0, 1], pL: [0, 0, 1], eR: [1, 0, -0.3], eL: [-1, 0, -0.3], hankyOn: 1 },
-    { px: 0.06 * side, roll: -0.05 * side, cRoll: -0.08 * side, hRoll: 0.06 * side },
-    side > 0 ? { fR: { x: 0.24 } } : { fL: { x: -0.24 } },
-  );
-S["ny-ribbon"] = {
-  len: 4,
-  groove: 0.6,
-  pose: keys(BASE, 4, [
-    [0, ribbon(1)],
-    [2, ribbon(-1)],
-  ]),
-  extra: (p, o) => {
-    o.hanky = TAU * p * 1.5;
-    const w = 0.4 * Math.cos(TAU * p);
-    o.pR = [w, 0, 1];
-    o.pL = [w, 0, 1];
-  },
-};
-
-// ---------- 千纸鹤: folding the paper at the chest, then the crane's wings opening and flapping
-
-const fold = (flip: boolean): Part => P({ hR: [0.03, -0.1, 0.28], hL: [-0.03, -0.12, 0.28], pR: flip ? [0, -1, 0] : [-1, 0, 0.2], pL: flip ? [0, 1, 0] : [1, 0, 0.2], eR: [0.8, -0.6, -0.2], eL: [-0.8, -0.6, -0.2] }, feet(0.12));
-const WINGS_UP: Part = P(both(0.54, 0.1, 0.02), palms(0, -1, 0.1), elbows(1, 0.1, -0.2), feet(0.12), { py: 0.015 });
-const WINGS_DOWN: Part = P(both(0.5, -0.22, 0.06), palms(0, -1, 0.2), elbows(1, -0.3, -0.3), feet(0.12));
-S["ny-crane"] = {
-  len: 8,
-  groove: 0.4,
-  pose: keys(BASE, 8, [
-    [0, fold(false), "snap"],
-    [1, fold(true), "snap"],
-    [2, WINGS_DOWN],
-    [3, WINGS_UP],
-    [4, WINGS_DOWN, "snap"],
-    [5, WINGS_UP, "snap"],
-    [6, WINGS_DOWN, "snap"],
-    [7, WINGS_UP, "snap"],
-    [7.7, fold(false)],
-  ]),
-};
-
 // ---------- 灯笼摇: fists up by the head like lanterns held high, swinging from side to side
 
 const lantern = (side: 1 | -1): Part =>

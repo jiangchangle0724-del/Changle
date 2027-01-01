@@ -57,7 +57,7 @@ const CUTS: Record<string, Cut> = {
   "song-cant-stop-the-feeling": { from: 80, beats: 56, teach: ["cs-imagine", "cs-tube"] },
   "song-gong-xi-fa-cai": { from: 164, beats: 60, teach: ["ny-gongxi", "ny-thumbs"] },
   // 好运来，祝你好运来; 叠个千纸鹤，再系个红飘带
-  "song-hao-yun-lai": { from: 0, beats: 56, teach: ["ny-scoop", "ny-crane"] },
+  "song-hao-yun-lai": { from: 0, beats: 56, teach: ["hy-fling", "hy-ball"] },
   "song-bai-xin-nian": { from: 96, beats: 56, teach: ["ny-gongxi", "ny-circle"] },
   "song-huan-le-zhong-guo-nian": { from: 72, beats: 64, teach: ["hn-salute", "hn-sky"] },
   "song-celebration": { from: 16, beats: 56, teach: ["disco-point", "cb-clap"] },

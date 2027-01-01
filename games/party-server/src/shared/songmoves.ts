@@ -77,7 +77,6 @@ export const SONG_MOVES: readonly Move[] = [
   // Gee
   // 海草舞
   // 極楽浄土
-  m("gj-bloom", "花开", "Bloom", "arms+steps", 131),
   // Real steps only some of the songs dance (the library has the rest)
   m("march-clap", "踏步拍手", "March and clap", "arms+steps", 112),
   m("hip-bump", "顶胯", "Hip bumps", "full", 120),
@@ -106,8 +105,6 @@ export const SONG_MOVES: readonly Move[] = [
   m("ny-drum", "敲锣打鼓", "Beat the drum", "arms+steps", 132, true),
   m("ny-scoop", "捧好运", "Lift up the luck", "arms", 112),
   m("ny-circle", "团团圆圆", "All round", "arms", 112),
-  m("ny-ribbon", "红飘带", "Red ribbons", "arms+steps", 112, true),
-  m("ny-crane", "千纸鹤", "Paper crane", "arms", 112),
   m("ny-lantern", "灯笼摇", "Swing the lanterns", "arms+steps", 112, true),
   m("ny-knock", "敲敲门", "Knock knock", "arms", 106),
   m("ny-dumpling", "吃饺子", "Eat a dumpling", "arms", 106),

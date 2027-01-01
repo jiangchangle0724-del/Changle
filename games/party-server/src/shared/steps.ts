@@ -367,15 +367,6 @@ const OWN: Readonly<Record<string, Steps>> = {
   // 海草舞
 
   // 極楽浄土 (the official dance video: みうめ's choreography, simplified to its main moves)
-  "gj-bloom": {
-    ready: ["双手合在胸前，像一个花苞，膝盖微弯", "Hands together at your chest like a bud, knees a little bent"],
-    counts: [
-      [1, 2, "花苞合着，不动", "Hold the bud"],
-      [3, 4, "双手慢慢往上打开，举过头顶成 V，像花开了", "Open your hands slowly up over your head into a V, the flower blooming"],
-      [5, 6, "双臂张开放平，身体往右、往左摇", "Arms out wide, sway right, then left"],
-      [7, 8, "再举起来成 V", "Up into the V again"],
-    ],
-  },
   // The New Year songs (恭喜发财, 好运来, 拜新年, 欢乐中国年, Celebration): moves made from their words,
   // all of them fine sitting down
   "ny-gongxi": {
@@ -484,23 +475,6 @@ const OWN: Readonly<Record<string, Steps>> = {
       [7, 8, "双手收回来抱住自己", "Bring your arms down and give yourself a hug"],
     ],
     tip: ["抱抱自己；旁边有人的话，也可以轻轻搭一下肩", "Hug yourself; or, if someone's next to you, a gentle arm round their shoulder"],
-  },
-  "ny-ribbon": {
-    ready: ["双手举过头顶，像拿着两条红飘带", "Both hands up over your head, as if holding two red ribbons"],
-    counts: [
-      [1, 2, "右脚往右一步，左脚跟过来点地；举着的手往右摇，手腕转着甩飘带", "Step right and tap the left foot in, swaying your raised arms to the right, wrists twirling the ribbons"],
-      [3, 4, "左脚往左一步，右脚跟过来；手往左摇", "Step left and tap the right foot in, arms swaying left"],
-      [5, 8, "再右、再左", "Right again, left again"],
-    ],
-  },
-  "ny-crane": {
-    ready: ["双手合在胸前", "Hands together in front of your chest"],
-    counts: [
-      [1, 2, "叠千纸鹤：双手在胸前翻一下、再翻一下", "Fold the paper crane: flip your hands over at your chest, and again"],
-      [3, 4, "双臂像翅膀一样往两边张开", "Open your arms out like wings"],
-      [5, 8, "翅膀一拍一下，上下扇", "Flap your wings, down and up, on every beat"],
-    ],
-    tip: ["翅膀张开时抬头挺胸", "Chin up and chest out as the wings open"],
   },
   "ny-lantern": {
     ready: ["双手握拳举到头两边，像提着两盏红灯笼", "Fists up by your head, as if holding up two red lanterns"],

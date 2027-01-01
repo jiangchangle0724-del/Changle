@@ -195,12 +195,12 @@ const AINI_CHORUS: Step[] = [["aini-hands", 8], ["aini-row", 8], ["aini-pat", 8]
 const GXFC_CHORUS: Step[] = [["ny-gongxi", 8], ["ny-thumbs", 8], ["ny-come-go", 8], ["kms-bow", 8]];
 /** its build to the chorus */
 const GXFC_BUILD: Step[] = [["ny-swagger", 16], ["ny-gongxi", 8], ["ny-shout", 8]];
-/** 好运来's chorus, a move a line */
-const HYL_CHORUS: Step[] = [["ny-scoop", 8], ["aini-heart", 8], ["ny-scoop", 8], ["ny-circle", 8]];
+/** 好运来's chorus (dances/haoyun.ts: 王广成's square dance to it) */
+const HYL_CHORUS: Step[] = [["hy-fling", 8], ["hy-low", 8], ["hy-fling", 8], ["hy-ten", 8]];
 /**
- * its verse, a move a line: four lines a half, and each half's last line 10 beats (the song puts in a bar of two)
+ * its verse: four lines to the right and the same four to the left, and each half's last line 10 beats (the song puts in a bar of two)
  */
-const HYL_VERSE: Step[] = [["ny-crane", 8], ["ny-ribbon", 8], ["ny-thumbs", 8], ["ny-lantern", 10], ["ny-ribbon", 8], ["ny-scoop", 8], ["ny-firework", 8], ["gj-bloom", 10]];
+const HYL_VERSE: Step[] = [["hy-cross", 8], ["hy-ball", 8], ["hy-lunge", 8], ["hy-turn", 10], ["hy-cross-l", 8], ["hy-ball-l", 8], ["hy-lunge-l", 8], ["hy-turn-l", 10]];
 /** 拜新年's chorus, a move a line */
 const BXN_CHORUS: Step[] = [["ny-gongxi", 8], ["ny-firework", 8], ["ny-gongxi", 8], ["ny-circle", 8]];
 /** its verses' second half: the lanterns, the dinner, a heart, a greeting */
@@ -1121,24 +1121,26 @@ export const SONGS: readonly Song[] = [
     calls: true,
     festive: true,
     beats: 372,
+    // (as he dances the whole of it, count for count)
     dance: [
       ...HYL_CHORUS,
-      ["ny-ribbon", 8],
+      ["hy-open", 8],
       ...HYL_VERSE,
       ...HYL_CHORUS,
-      ["ny-lantern", 20],
+      ["hy-horse", 8],
+      ["hy-vee", 8],
+      ["hy-open", 4],
       ...HYL_VERSE,
       ...HYL_CHORUS,
-      ["ny-zhaocai", 8],
-      ...HYL_CHORUS.slice(1),
-      // the interlude, the last chorus, the outro, the last 好运来
-      ["ny-lantern", 12],
-      ["ny-firework", 16],
       ...HYL_CHORUS,
-      ["ny-gongxi", 16],
-      ["ny-scoop", 4],
+      // the interlude, the last chorus, the outro, the last 好运来 (a New Year's salute)
+      ["hy-horse", 12],
+      ["hy-bow", 16],
+      ...HYL_CHORUS,
+      ["hy-finish", 16],
+      ["ny-gongxi", 4],
     ],
-    teach: ["ny-scoop", "aini-heart", "ny-circle", "ny-crane", "ny-ribbon"],
+    teach: ["hy-fling", "hy-low", "hy-ten", "hy-cross", "hy-ball", "hy-lunge"],
     difficulty: "easy",
   },
   {

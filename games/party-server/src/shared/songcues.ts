@@ -105,7 +105,6 @@ export const SONG_PARTS: Readonly<Record<string, Parts>> = {
   // ---------- Gee
   // ---------- 海草舞
   // ---------- 極楽浄土
-  "gj-bloom": { cue: "in _ open _ right left up _" },
   // ---------- 新年
   "ny-gongxi": { cue: "fist fist right _ left _ down up" },
   "ny-thumbs": {
@@ -138,8 +137,6 @@ export const SONG_PARTS: Readonly<Record<string, Parts>> = {
   "ny-drum": { cue: "right left up down" },
   "ny-scoop": { cue: "scoop _ in _ up _ open _" },
   "ny-circle": { cue: "open _ up _ right left hug _" },
-  "ny-ribbon": { cue: "right tap left tap", feet: TOUCH, hands: [[1, 2, "双手举高往右摇，手腕转着甩飘带", "Arms high, swaying right, wrists twirling the ribbons"], [3, 4, "往左摇", "Swaying left"], AGAIN] },
-  "ny-crane": { cue: "flip flip open _ fly fly fly fly" },
   "ny-lantern": { cue: "right left" },
   "ny-knock": { cue: "knock knock" },
   "ny-dumpling": { cue: "take eat take eat roll roll roll roll" },

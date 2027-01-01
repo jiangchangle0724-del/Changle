@@ -97,7 +97,6 @@ export const SONG_FEET: Readonly<Record<string, Footed>> = {
   "ny-thumbs": { len: 4, falls: stepTouch, manner: { bounce: 0.026, hip: 0.8 } },
   "ny-zhaocai": { len: 4, falls: stepTouch, manner: { bounce: 0.026, hip: 0.8 } },
   "ny-swagger": { len: 2, falls: march(0), manner: { bounce: 0.024, hip: 1.2, turn: 0.2 }, lean: 0.8 },
-  "ny-ribbon": { len: 4, falls: stepTouch, manner: { bounce: 0.024, hip: 0.9 } },
   "ny-lantern": { len: 2, falls: sway(0.17), manner: { bounce: 0.028, hip: 1.5 } },
 };
 

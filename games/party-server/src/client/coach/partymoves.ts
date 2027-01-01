@@ -501,24 +501,4 @@ S["ketchup-sway"] = {
   ]),
 };
 
-// ---------- 好运来's flower (it came from 極楽浄土, whose own is in dances/gokuraku.ts now)
-
-const WIDE: Part = P(both(0.52, 0.04, 0.12), palms(0, -1, 0.3), elbows(1, -0.1, -0.3));
-const V_UP: Part = P(both(0.4, 0.5, 0.1), palms(0, 0.2, 1), elbows(1, 0.2, -0.3));
-/** the hands together at the chest like a bud, opening up into a flower over the head */
-const BUD: Part = P({ hR: [0.03, -0.04, 0.24], hL: [-0.03, -0.04, 0.24], pR: [-0.6, 0.5, 0.6], pL: [0.6, 0.5, 0.6], eR: [0.9, -0.5, -0.2], eL: [-0.9, -0.5, -0.2] }, feet(0.13), { py: -0.05 });
-S["gj-bloom"] = {
-  len: 8,
-  groove: 0.4,
-  pose: keys(BASE, 8, [
-    [0, BUD, "snap"],
-    [1.5, BUD],
-    [3.5, P(V_UP, feet(0.17), { hPitch: -0.15 })],
-    [4, P(WIDE, feet(0.17), { px: 0.05, roll: -0.05 })],
-    [5, P(WIDE, feet(0.17), { px: -0.05, roll: 0.05 })],
-    [6, P(V_UP, feet(0.17))],
-    [7.6, P(V_UP, feet(0.17))],
-  ]),
-};
-
 export const PARTY_ANIMS: Record<string, MoveAnim> = onFeet(S);
