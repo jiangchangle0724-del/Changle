@@ -2442,6 +2442,11 @@ try {
   await unsure.getByText("-$41.07", { exact: false }).waitFor();
   await unsure.getByText("$41.07", { exact: false }).first().waitFor();
   await screen(page, "unsure-move");
+  // (its code comes only when there is something to ask, and still it stands there with the wallet: nothing is pushed down after)
+  await page.reload();
+  const arrived = await (await page.waitForFunction(() => document.querySelector(".wallet-card") ? { asked: !!document.querySelector(".unsure-moves") } : null)).jsonValue();
+  assert.ok(arrived?.asked, "the question came after the wallet it stands over");
+  await page.getByText("已同步", { exact: true }).waitFor();
   const pushedBeforeMove = times("sync/push");
   await unsure.getByRole("button", { name: "是同一笔钱", exact: true }).click();
   // Wait for the lazy edit itself before looking for the new sync, since the old status can still be visible.

@@ -19,6 +19,24 @@ const STRINGS = {
   chartMonthSaid: { zh: "{month}：收入 {in}，支出 {out}", en: "{month}: {in} in, {out} out" },
   chartMonthOut: { zh: "{month}：支出 {out}", en: "{month}: {out} out" },
   chartMonths: { zh: "每个月的数", en: "Month by month" },
+  // two lines that may be one move, one account kept as several cards (ui/Same.tsx)
+  moveTitle: { zh: "这两笔是同一笔钱吗？", en: "Is this the same money?" },
+  moveWhy: { zh: "一边转出，一边转入，金额一样。是同一笔钱的话，两边都不算收入和支出，以后一样的也不再问你。", en: "The same amount left one account and reached another. If it is one, neither counts as income or spending, and you won’t be asked about others like it." },
+  moveTaught: { zh: "记住了。一样的 {n} 对也照这样算了。", en: "Got it. {n} more {n:pair|pairs} like it {n:was|were} treated the same." },
+  moveMore: { zh: "还有 {n} 对等你看。", en: "{n} more {n:pair|pairs} to look at." },
+  moveYes: { zh: "是同一笔钱", en: "Same money" },
+  moveNo: { zh: "不是", en: "Not the same" },
+  moveLater: { zh: "以后再说", en: "Later" },
+  moveFailed: { zh: "没存上，再试一次。", en: "That didn't save. Try again." },
+  sameTitle: { zh: "有几张卡片像是同一个账户", en: "Some cards look like the same account" },
+  sameWhy: { zh: "同一个账户的几份账单，之前各存成了一张卡片。合并以后一个账户一张卡片，交易一笔都不少。", en: "Statements of one account were each kept as a card of its own. Merged, each account is one card, and every line is kept." },
+  sameGroup: { zh: "{n} 张卡片，一共 {lines} 笔交易", en: "{n} cards, {lines} {lines:line|lines} in all" },
+  sameMerge: { zh: "合并", en: "Merge them" },
+  sameLater: { zh: "先不合并", en: "Not now" },
+  sameDone: { zh: "合并好了，一个账户一张卡片。", en: "Merged: one card for each account." },
+  sameCopies: { zh: "有 {n} 笔在两份账单里都有，现在算作重复。到「流水」里可以一次删掉。", en: "{n} {n:line was|lines were} in two of the statements and {n:shows|show} as {n:a copy|copies} now. Transactions can remove them at once." },
+  sameSee: { zh: "去流水", en: "Open Transactions" },
+  sameFailed: { zh: "没合并成。再试一次；合并好的那些不会变回去。", en: "Some could not be merged. Try again; those already merged stay merged." },
   pullSync: { zh: "下拉同步", en: "Pull to sync" },
   pullReady: { zh: "松开同步", en: "Release to sync" },
   dashStatements: { zh: "账单", en: "Statements" },
@@ -568,7 +586,7 @@ const STRINGS = {
   savedQuota: { zh: "今天能写进服务器的次数用完了（今天清空过的保险库用掉的也算在内）。这份账单先存在这台设备上，明天会送到服务器。", en: "Today's writes to the server are used up (a vault erased today counts toward them). The statement is saved on this device and goes to the server tomorrow." },
   savedFull: { zh: "保险库满了，这份账单只存在这台设备上，送不到服务器。", en: "The vault is full: the statement is saved on this device only, and can't go to the server." },
 
-  // one account kept as several cards (App.tsx, SameCards)
+  // the server's copy went back: what to do (ui/common.tsx, SyncRecovery)
   syncPut: { zh: "把这台设备的账送回服务器", en: "Put this device's copy back" },
   syncPutCopy: { zh: "把这台设备和服务器现有的记录合在一起，两边有的都留下；只在一边删掉的记录可能会回来。", en: "Merge the records on this device and the server, keeping records from both; records deleted on only one side may return." },
   syncPutConfirm: { zh: "确定合并并送回服务器？两边现有的记录都会留下，只在一边删掉的可能回来。", en: "Merge and put the result back on the server? Records from both copies are kept; one-sided deletions may return." },
