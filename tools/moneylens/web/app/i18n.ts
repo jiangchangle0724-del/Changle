@@ -140,7 +140,7 @@ const STRINGS = {
   statementsCalendarFor: { zh: "这些账户的新账单都能下载了：{names}", en: "New statements are ready to download: {names}" },
   statementsLeft: { zh: "还没导入的", en: "Still to import" },
   statementsGoOn: { zh: "接着导入", en: "Import the next one" },
-  statementsAll: { zh: "账单都齐了", en: "Every statement is in" },
+  statementsAll: { zh: "账单都是最新的了", en: "Your statements are up to date" },
   statementNone: { zh: "缺", en: "none" },
   statementNext: { zh: "待出", en: "next" },
   dashStatementHole: { zh: "中间漏了一份：{from}到 {to}", en: "One is missing in between: {from} to {to}" },
