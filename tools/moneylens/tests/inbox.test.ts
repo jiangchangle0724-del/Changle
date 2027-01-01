@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { base64url, newId } from "../src/core/ids";
 import { inboxHash, isInboxToken, isPdf, newInboxToken, openDrop, sealDrop, type DropHead } from "../src/core/inbox-seal";
-import { canNote, canTake, deleteDrops, deleteNotes, earOf, getDrop, INBOX, inboxKey, isStatement, listDrops, listNotes, nextExpiry, noteLast, noticeOf, NOTES, putDrop, putNote, setEar, startInbox, stopInbox, expireDrops } from "../src/server/inbox";
+import { canNote, canTake, deleteDrops, deleteNotes, earOf, getDrop, INBOX, inboxKey, isStatement, listDrops, listNotes, nextExpiry, noteLast, noticeOf, NOTES, putDrop, putNote, sentNote, setEar, startInbox, stopInbox, expireDrops } from "../src/server/inbox";
 import { inboxFind, inboxForget, inboxSet, registryTables } from "../src/server/registry";
 import { statementsIn } from "../src/server/mailin";
 import type { Ask } from "../src/app/door";
@@ -142,17 +142,26 @@ test("a new secret keeps what waits; a new key pair, or turning off, deletes it"
 
 const json = (x: unknown): Uint8Array => new TextEncoder().encode(JSON.stringify(x));
 
+test("what a Shortcut sent: its two secrets, as they were pasted, and the rest; nothing that is no JSON of parts", () => {
+  const one = newInboxToken(), two = newInboxToken();
+  assert.deepEqual(sentNote(json({ secret: ` ${one}.${two}\n`, title: "a" })), { secret: one, second: two, parts: { title: "a" } });
+  for (const secret of [one, `${one}.`, `${one}.${two}.${two}`, `Bearer ${one}.${two}`, `${one} ${two}`, `${one}.${two.toUpperCase()}`, 7, null, undefined, [one, two]])
+    assert.deepEqual(sentNote(json({ secret, title: "a" })), { secret: undefined, second: undefined, parts: { title: "a" } });
+  for (const wrong of [[], "text", null, 3]) assert.equal(sentNote(json(wrong)), null);
+  assert.equal(sentNote(new TextEncoder().encode("title=Purchase")), null);
+  assert.equal(sentNote(new Uint8Array([0xff, 0xfe, 0x7b])), null);
+});
+
 test("a phone's notice: its own parts and only text, and whether it is of a payment at all", () => {
   const paid = { title: "Purchase alert", body: "You made a purchase of $12.34 at PEARBELL GROCER on your card ending in 4821.", app: "Pebble" };
-  assert.deepEqual(noticeOf(json({ ...paid, extra: "no part of one", subtitle: 7 })), { notice: paid, paid: true });
-  assert.deepEqual(noticeOf(json({ merchant: "Skylark Transit", amount: 3.2, card: "Pebble Visa" })), { notice: { merchant: "Skylark Transit", amount: "3.2", card: "Pebble Visa" }, paid: true });
-  assert.equal(noticeOf(json({ title: "x".repeat(5000) }))?.notice.title?.length, NOTES.chars);
+  assert.deepEqual(noticeOf({ ...paid, extra: "no part of one", subtitle: 7 }), { notice: paid, paid: true });
+  assert.deepEqual(noticeOf({ merchant: "Skylark Transit", amount: 3.2, card: "Pebble Visa" }), { notice: { merchant: "Skylark Transit", amount: "3.2", card: "Pebble Visa" }, paid: true });
+  assert.equal(noticeOf({ title: "x".repeat(5000) }).notice.title?.length, NOTES.chars);
   // (let go as soon as it is looked at: a code, an offer, a balance, a friend's message, whatever amounts they have)
   for (const body of ["Your verification code is 482913.", "Earn $50 when you spend $500 by January 31.", "Your balance is $85.12.", "I paid $50 for lunch, you owe me $25", "see you at 6", "Your payment of $123.45 is due on January 5."])
-    assert.equal(noticeOf(json({ title: "Pebble", body }))?.paid, false, body);
-  for (const wrong of [[], "text", null, {}, { extra: "a" }, { title: 3 }]) assert.equal(noticeOf(json(wrong)), null);
-  assert.equal(noticeOf(new TextEncoder().encode("title=Purchase")), null);
-  assert.equal(noticeOf(new Uint8Array([0xff, 0xfe, 0x7b])), null);
+    assert.equal(noticeOf({ title: "Pebble", body }).paid, false, body);
+  // (and a Shortcut run by hand, with nothing in it)
+  for (const empty of [{}, { extra: "a" }, { title: 3 }, { title: "", subtitle: "", body: "", app: "" }, { merchant: "", amount: "", card: "" }]) assert.equal(noticeOf(empty).paid, false);
 });
 
 /** An inbox that takes notices too, and the hash of the secret they need. */
@@ -386,7 +395,7 @@ test("the device makes both secrets, tells the server their hashes only, and kee
   assert.equal(await turnOn(ask, store, true), "ok");
   assert.equal(hearingWith(inboxOf(store)), null);
   assert.equal(await setHearing(ask, store, true), "ok");
-  const first = inboxOf(store)!, [, secret, second] = /^Bearer ([a-z2-7]{32})\.([a-z2-7]{32})$/.exec(hearingWith(first)!)!;
+  const first = inboxOf(store)!, [, secret, second] = /^([a-z2-7]{32})\.([a-z2-7]{32})$/.exec(hearingWith(first)!)!;
   assert.deepEqual([secret, secret === second, told.at(-1)], [first.token, false, ["inbox/hear", { hash: await inboxHash(second) }]]);
   assert.ok(!addressOf(first, "money.changle.test").includes(second!) && !JSON.stringify(told).includes(second!) && !JSON.stringify(told).includes(secret!));
   // refused: as it was

@@ -146,12 +146,12 @@ never an earlier one than the last it used.
 - `email`: Cloudflare Email Routing hands the Worker messages for `money+<secret>@changle.ca` (subaddressing, and a
   rule for `money@changle.ca`; runbooks.md). The same lookup, then up to five statements to the same `inboxDrop`; a message
   with nothing taken is rejected with a plain reason.
-- `POST /inbox/note` (assessment 1.39): a notice of a payment, passed on by an iPhone's Shortcut. No cookie and no Origin:
-  `Authorization: Bearer <secret>.<second>`, the inbox's secret and one made for this alone. JSON of at most 4 KB with the
+- `POST /inbox/note` (assessment 1.39): a notice of a payment, passed on by an iPhone's Shortcut. No cookie and no Origin.
+  JSON of at most 4 KB: `secret`, which is `<the inbox's>.<one made for this alone>`, and the
   notice's parts (`title`, `subtitle`, `body`, `app`) or the wallet's (`merchant`, `amount`, `card`, `name`); anything else
   in it is left out. Counted and looked up as a statement is; then the account's object checks the second secret, seals and
   keeps it (`VaultDO.inboxNote`). 201 `{ kept: true }`; 200 `{ kept: false }` for one of no payment, of which only the
-  time stays; 400 no notice, 401 no inbox or no such second secret, 413, 415, 429.
+  time stays (nothing in it counts as one: a Shortcut run by hand, to try it); 400 no JSON, 401 no inbox or no such second secret, 413, 415, 429.
 - Session actions, all needing the vault open: `inbox` (with `hears`, whether notices are taken), `inbox/start`,
   `inbox/stop`, `inbox/get`, `inbox/delete`; and for the notices `inbox/hear` (`{ hash }` of the second secret turns them
   on, `null` off), `inbox/notes` (fifty at a time, sealed; `more`, and `last` and `kept` of the last one that came) and

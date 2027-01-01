@@ -51,12 +51,8 @@ export const NOTES = {
 
 const DAY = 86_400_000;
 
-/**
- * What a Shortcut sent, as a notice: only the parts one can have, and only text. Null for what is none. `paid`: it tells
- * of a payment, or of something that may be one, by the reader the device has too; anything else (a code, an offer, a
- * balance, a friend's message) is not to be kept.
- */
-export function noticeOf(body: Uint8Array): { notice: Notice; paid: boolean } | null {
+/** What a Shortcut sent, before anything in it is looked at but the two secrets in its `secret`. Null for what is no JSON of parts. */
+export function sentNote(body: Uint8Array): { secret: string | undefined; second: string | undefined; parts: Record<string, unknown> } | null {
   let said: unknown;
   try {
     said = JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(body));
@@ -64,13 +60,24 @@ export function noticeOf(body: Uint8Array): { notice: Notice; paid: boolean } | 
     return null;
   }
   if (typeof said !== "object" || said === null || Array.isArray(said)) return null;
+  const { secret: both, ...parts } = said as Record<string, unknown>;
+  // (pasted by hand, so with a space or a line's end about it at times)
+  const [, secret, second] = /^([a-z2-7]{32})\.([a-z2-7]{32})$/.exec(typeof both === "string" ? both.trim() : "") ?? [];
+  return { secret, second, parts };
+}
+
+/**
+ * Those parts as a notice: only what one can have, and only text. `paid`: it tells of a payment, or of something that may
+ * be one, by the reader the device has too; anything else (a code, an offer, a balance, a friend's message; nothing at
+ * all, from a Shortcut run by hand to see whether it works) is not to be kept.
+ */
+export function noticeOf(parts: Record<string, unknown>): { notice: Notice; paid: boolean } {
   const notice: Notice = {};
   for (const part of PARTS) {
-    const text = (said as Record<string, unknown>)[part];
+    const text = parts[part];
     // (a Shortcut can send an amount as a number)
     if (typeof text === "string" || (part === "amount" && typeof text === "number" && Number.isFinite(text))) notice[part] = String(text).slice(0, NOTES.chars);
   }
-  if (!Object.keys(notice).length) return null;
   const { is } = readNotice(notice);
   return { notice, paid: is === "money" || is === "unclear" };
 }

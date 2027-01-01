@@ -74,8 +74,8 @@ export async function setHearing(ask: Ask, store: Store, on: boolean): Promise<"
   if (answer?.status !== 200 || answer.json.ok !== true) return failed(answer);
   return store.change(inbox.id, { ear }).ok ? "ok" : "server";
 }
-/** What a Shortcut sends with each notice; null while none are taken. */
-export const hearingWith = (inbox: InboxKey | null): string | null => (inbox && isInboxToken(inbox.ear) ? `Bearer ${inbox.token}.${inbox.ear}` : null);
+/** What a Shortcut sends with each notice, as its `secret`; null while none are taken. */
+export const hearingWith = (inbox: InboxKey | null): string | null => (inbox && isInboxToken(inbox.ear) ? `${inbox.token}.${inbox.ear}` : null);
 
 /** The sources nobody wants written down. */
 export const deafTo = (inbox: InboxKey | null): string[] => (Array.isArray(inbox?.deaf) ? inbox.deaf.filter((key) => typeof key === "string") : []);

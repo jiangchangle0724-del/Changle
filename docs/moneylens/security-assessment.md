@@ -3302,17 +3302,18 @@ line takes that line's place (`src/app/settle.ts`).
 **A secret of its own.** A statement sent to the inbox is looked at before it is saved; what a notice says is written
 down without that. And the inbox's secret is in an email address, which mail services, their logs and anyone a mail is
 forwarded to may see. So a notice needs a second secret besides, made on the device for this alone (20 random bytes, as
-the first), which is in no address: `Authorization: Bearer <secret>.<second>`. The first finds whose it is, as for a
+the first), which is in no address. The JSON's `secret` is both, `<first>.<second>` (in the body and not in a header,
+because a person puts it there by hand, beside the rest). The first finds whose it is, as for a
 statement; the account's object then compares the SHA-256 of the second with the one it has (`inbox_ear`). Both are in
 the vault's `inbox` record; the server has the hashes only. Without the second, or before this is turned on, the answer is
 the one for no inbox at all (401).
 
-**A notice coming in** (`worker.ts`, `notePost`; no cookie, no Origin). Refused unless the gate is open, both secrets
-have the right form, the body is JSON and at most 4 KB (counted as it is read); counted by the address's limiter (`ASKS`)
+**A notice coming in** (`worker.ts`, `notePost`; no cookie, no Origin). Refused unless the gate is open, the body is JSON
+and at most 4 KB (counted as it is read) and both secrets in it have the right form (`sentNote`); counted by the address's limiter (`ASKS`)
 before the registry is asked; the hash must find an account on the gate's list. Only eight parts are looked at (title,
 subtitle, text and app; or the wallet's merchant, amount, card and name), only if they are text, and 600 characters of
 each. Then `readNotice` (`src/core/notice.ts`), the same function the device uses, says what it is: a payment, something
-that may be one, or neither (a code, an offer, a balance, a declined or coming payment, a message from someone). The
+that may be one, or neither (a code, an offer, a balance, a declined or coming payment, a message from someone; or nothing at all, from a Shortcut run by hand to see whether it works). The
 account's object (`VaultDO.inboxNote`) checks that the account is let in, is not being emptied, has a vault and has both
 hashes; for one of no payment it writes down when it came and that it was not kept, and nothing of it; for the other it
 checks the limits (300 waiting, 200 kept in any 24 hours), seals it as a file is sealed (1.33, "The seal"; its head says

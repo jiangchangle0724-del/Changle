@@ -1112,8 +1112,8 @@ test("a phone's notice of a payment on the platform: sealed at once and only its
     assert.equal((await unlockAs(run, owner.jar, vault)).status, 200);
     const call = (action: string, jar: Jar, body: unknown = {}) => send(run, `/api/${action}`, JSON.stringify(body), jar);
     const keys = (await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"])) as CryptoKeyPair;
-    const pub = new Uint8Array((await crypto.subtle.exportKey("raw", keys.publicKey)) as ArrayBuffer), token = newInboxToken(), ear = newInboxToken(), both = `Bearer ${token}.${ear}`;
-    const post = (body: unknown, headers: Record<string, string> = { Authorization: both }) => send(run, "/inbox/note", typeof body === "string" ? body : JSON.stringify(body), new Map(), { origin: null, headers: { "Content-Type": "application/json", ...headers } });
+    const pub = new Uint8Array((await crypto.subtle.exportKey("raw", keys.publicKey)) as ArrayBuffer), token = newInboxToken(), ear = newInboxToken(), both = `${token}.${ear}`;
+    const post = (body: unknown, secret: string | undefined = both, type = "application/json") => send(run, "/inbox/note", typeof body === "string" ? body : JSON.stringify({ secret, ...(body as object) }), new Map(), { origin: null, headers: { "Content-Type": type } });
     const notice = { title: "Purchase alert", body: `You made a purchase of $12.34 at ${MARKER} on your card ending in 4821.`, app: "Pebble" };
     assert.deepEqual(await said(await post(notice)), [401, "no-inbox"], "the inbox is off");
     assert.equal((await call("inbox/start", owner.jar, { key: base64url(pub), hash: await inboxHash(token) })).status, 200);
@@ -1122,15 +1122,19 @@ test("a phone's notice of a payment on the platform: sealed at once and only its
     assert.deepEqual(await said(await call("inbox/hear", owner.jar, {})), [400, "bad-request"]);
     assert.deepEqual(await said(await call("inbox/hear", other.jar, { hash: await inboxHash(ear) })), [423, "locked"]);
     assert.equal((await call("inbox/hear", owner.jar, { hash: await inboxHash(ear) })).status, 200);
-    for (const headers of [{}, { Authorization: `Bearer ${token}` }, { Authorization: `Bearer ${token}.${token}` }, { Authorization: `Bearer ${token}.${newInboxToken()}` }, { Authorization: `Bearer ${newInboxToken()}.${ear}` }] as Record<string, string>[])
-      assert.deepEqual(await said(await post(notice, headers)), [401, "no-inbox"]);
-    assert.deepEqual(await said(await post(notice, { Authorization: both, "Content-Type": "text/plain" })), [415, "content-type"]);
+    for (const secret of ["", token, `${token}.${token}`, `${token}.${newInboxToken()}`, `${newInboxToken()}.${ear}`, `${ear}.${token}`])
+      assert.deepEqual(await said(await post(notice, secret)), [401, "no-inbox"], secret);
+    assert.deepEqual(await said(await post(JSON.stringify(notice))), [401, "no-inbox"]);
+    assert.deepEqual(await said(await post(notice, both, "text/plain")), [415, "content-type"]);
     assert.deepEqual(await said(await post("title=Purchase")), [400, "bad-request"]);
     assert.deepEqual(await said(await post({ title: "x".repeat(4096) })), [413, "too-big"]);
     assert.equal((await send(run, "/inbox/note", null, new Map(), { method: "GET", origin: null })).status, 405);
     type Listed = { notes: { id: string; at: number; sealed: string }[]; more: boolean; last: number | null; kept: boolean };
     const listed = async (jar: Jar): Promise<Listed> => (await (await call("inbox/notes", jar)).json()) as Listed;
     assert.deepEqual([(await listed(owner.jar)).last, (await listed(owner.jar)).notes], [null, []]);
+    // a Shortcut run by hand, with nothing to pass on: it got here, and that is all
+    const tried = await post({ title: "", subtitle: "", body: "", app: "" });
+    assert.deepEqual([tried.status, await tried.json(), typeof (await listed(owner.jar)).last], [200, { ok: true, kept: false }, "number"]);
     // a code, or a friend's message: let go at once, and only that something came is known
     const code = await post({ title: "Pebble", body: `Your verification code is 482913. ${MARKER}` });
     assert.deepEqual([code.status, await code.json()], [200, { ok: true, kept: false }]);

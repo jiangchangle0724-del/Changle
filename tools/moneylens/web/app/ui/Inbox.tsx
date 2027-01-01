@@ -48,22 +48,29 @@ function PhoneNotes({ ask, store, busy, on, turn, changed, show }: { ask: Ask; s
   useEffect(() => { if (show && steps.current) { steps.current.open = true; steps.current.scrollIntoView({ block: "start" }); } }, [show]);
   const look = async (): Promise<void> => { const waiting = await listNotes(ask); if (waiting) setLast({ at: waiting.last, kept: waiting.kept }); };
   // (on here and there, as the inbox is: one without the other is put right by turning it on again)
-  const inbox = inboxOf(store), deaf = deafTo(inbox), header = on ? hearingWith(inbox) : null;
-  useEffect(() => { if (header && steps.current?.open) void look(); }, [header]);
+  const inbox = inboxOf(store), deaf = deafTo(inbox), secret = on ? hearingWith(inbox) : null;
+  // (and each time the person comes back: from the Shortcut they have just tried)
+  useEffect(() => {
+    const back = (): void => { if (secret && steps.current?.open && document.visibilityState === "visible") void look(); };
+    back();
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [secret]);
   return (
-    <details class="chart-details inbox-shortcut" ref={steps} onToggle={(e) => { if (e.currentTarget.open && header) void look(); }}>
+    <details class="chart-details inbox-shortcut" ref={steps} onToggle={(e) => { if (e.currentTarget.open && secret) void look(); }}>
       <summary>{t("heardSetTitle")}</summary>
       <div class="inbox-phone">
       <p class="hint">{t("heardSetWhat")}</p>
-      {!header ? <>
+      {!secret ? <>
         <p class="hint">{t("heardSetOnly")}</p>
         <div class="inbox-ways"><button type="button" class="btn btn-quiet" disabled={busy} onClick={() => turn(true)}>{t("heardTurnOn")}</button></div>
       </> : <>
       {last && <Note tone={last.at !== null && last.kept ? "done" : "plain"}>{last.at === null ? t("heardNever") : t(last.kept ? "heardLast" : "heardLastNone", { when: dateText(last.at) })}</Note>}
       <ol class="inbox-steps">
         <li>{t("heardSet1")}<CopyField id="note-url" label="inboxUrl" value={`${location.origin}/inbox/note`} /></li>
-        <li>{t("heardSet2")}<CopyField id="note-header" label="inboxHeader" value={header} /></li>
+        <li>{t("heardSet2")}<CopyField id="note-secret" label="inboxHeader" value={secret} /></li>
         <li>{t("heardSet3")}</li>
+        <li>{t("heardSetTry")}</li>
         <li>{t("heardSet4")}</li>
         <li>{t("heardSet5")}</li>
       </ol>

@@ -1022,14 +1022,18 @@ try {
   await inboxPanel.getByText("打开了。照下面的步骤在 iPhone 上设一次。").waitFor();
   await inboxPanel.getByText("还没收到过。设好以后付一笔，再回来看。").waitFor();
   assert.equal(await page.locator("#note-url").inputValue(), `${ORIGIN}/inbox/note`);
-  const noteSecret = (await page.locator("#note-header").inputValue()).replace(/^Bearer /, "");
+  const noteSecret = await page.locator("#note-secret").inputValue();
   assert.match(noteSecret, /^[a-z2-7]{32}\.[a-z2-7]{32}$/);
   assert.ok(noteSecret.startsWith(`${inboxSecret}.`));
   await screen(page, "heard-set-up");
-  const tell = (notice: Record<string, string>, secret = noteSecret): Promise<unknown> => page.evaluate(async ([secret, body]) => {
-    const answer = await fetch("/inbox/note", { method: "POST", credentials: "omit", headers: { "Content-Type": "application/json", Authorization: `Bearer ${secret}` }, body });
+  const tell = (notice: Record<string, string>, secret = noteSecret): Promise<unknown> => page.evaluate(async (body) => {
+    const answer = await fetch("/inbox/note", { method: "POST", credentials: "omit", headers: { "Content-Type": "application/json" }, body });
     return [answer.status, ((await answer.json()) as { kept: boolean }).kept];
-  }, [secret, JSON.stringify(notice)] as const);
+  }, JSON.stringify({ secret, ...notice }));
+  // (the Shortcut run by hand, with nothing in it, and the person back from it: it is said at once that it got here)
+  assert.deepEqual(await tell({ title: "", subtitle: "", body: "", app: "" }), [200, false]);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await inboxPanel.getByText(/^最近一次收到：.*不是付款，没留下。$/).waitFor();
   assert.deepEqual(await tell({ title: "Invented Bank", body: "You paid $9.00 to INVENTED STALL." }, inboxSecret), [401, undefined], "the address's own secret lets no payment in");
   assert.deepEqual(await tell({ title: "Invented Bank", body: "Your verification code is 482913." }), [200, false]);
   assert.deepEqual(await tell({ title: "Invented Gold Visa", subtitle: "INVENTED TEA HOUSE", body: "$7.25", app: "Wallet" }), [201, true]);
