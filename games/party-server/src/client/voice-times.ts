@@ -384,7 +384,6 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "hip-bump": [0.891, 5.158],
    "walk-swing": [1.381, 5.743],
    "side-step-touch": [1.52, 6.507],
-   "gm-snap": [1.705, 6.075],
    "gm-arrogant": [1.15, 6.209],
    "gm-turn": [1.563, 5.99],
    "zx-swing": [0.99, 5.855],
@@ -443,7 +442,12 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "dyn-funk": [1.077, 7.452],
    "dyn-light": [0.852, 7.519],
    "dyn-nana": [1.473, 7.063],
-   "dyn-disco": [1.565, 7.479]
+   "dyn-disco": [1.565, 7.479],
+   "gm-up": [1.403, 6.632],
+   "gm-shoo": [1.323, 6.654],
+   "gm-ball": [1.841, 7.169],
+   "gm-lift": [1.461, 6.587],
+   "gm-hug": [1.526, 6.534]
   }
  },
  "en-f": {
@@ -830,7 +834,6 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "hip-bump": [0.823, 5.53],
    "walk-swing": [1.237, 4.577],
    "side-step-touch": [1.159, 5.153],
-   "gm-snap": [1.052, 3.996],
    "gm-arrogant": [1.093, 6.06],
    "gm-turn": [1.114, 5.502],
    "zx-swing": [1.032, 5.78],
@@ -889,7 +892,12 @@ export const VOICE_TIMES: Record<string, { at: number; words: Record<string, num
    "dyn-funk": [0.943, 7.029],
    "dyn-light": [1.033, 7.357],
    "dyn-nana": [1.137, 7.408],
-   "dyn-disco": [1.061, 7.348]
+   "dyn-disco": [1.061, 7.348],
+   "gm-up": [1.262, 6.644],
+   "gm-shoo": [0.564, 6.619],
+   "gm-ball": [1.193, 5.828],
+   "gm-lift": [0.864, 6.515],
+   "gm-hug": [0.974, 6.608]
   }
  }
 };

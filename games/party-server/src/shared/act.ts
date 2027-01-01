@@ -40,7 +40,7 @@ const CUTS: Record<string, Cut> = {
   "song-hai-cao-wu": { from: 0, beats: 64, teach: ["hc-seaweed", "hc-look"] },
   "song-gokuraku-jodo": { from: 88, beats: 56, teach: ["gj-dance", "gj-flower"] },
   "song-dynamite": { from: 80, beats: 48, teach: ["dyn-stars", "dyn-light"] },
-  "song-gentleman": { from: 96, beats: 56, teach: ["gm-arrogant", "gm-snap"] },
+  "song-gentleman": { from: 120, beats: 48, teach: ["gm-arrogant", "gm-ball"] },
   "song-levitating": { from: 32, beats: 48, teach: ["lev-moon", "lev-float"] },
   // 你是我天边最美的云彩
   "song-zui-xuan-min-zu-feng": { from: 104, beats: 64, teach: ["zx-flower", "zx-wave-high"] },

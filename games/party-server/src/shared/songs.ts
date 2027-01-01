@@ -171,10 +171,6 @@ const DYN_BUILD: Step[] = [["dyn-heavy", 8], ["dyn-honey", 8], ["dyn-disco", 8],
 const DYN_CHORUS: Step[] = [["dyn-stars", 8], ["dyn-fire", 8], ["dyn-funk", 8], ["dyn-light", 8]];
 const DYN_NANA: Step[] = [["dyn-nana", 8], ["dyn-nana-l", 8], ["dyn-life", 8], ["dyn-arm", 8]];
 
-/** Gentleman's verse, and its hook: the arrogant dance, a turn to show your back, the hands up snapping */
-const GM_VERSE: Step[] = [["walk-swing", 8], ["hip-bump", 8], ["walk-swing", 8], ["hip-bump", 8], ["side-step-touch", 16], ["hip-bump", 16]];
-const GM_DANCE: Step[] = [["gm-arrogant", 8], ["gm-turn", 8], ["gm-arrogant", 8], ["gm-snap", 8]];
-
 /** Levitating's chorus: two lines, twice */
 const LEV_CHORUS: Step[] = [["lev-moon", 8], ["lev-need", 8], ["lev-moon", 8], ["lev-need", 8]];
 /** what follows it: flying, gliding, floating */
@@ -663,25 +659,63 @@ export const SONGS: readonly Song[] = [
     firstBeatMs: 3933,
     beats: 392,
     anthem: true,
+    // (the dance: his video's, scene by scene, half a beat at a time; coach/dances/gentleman.ts)
+    teach: ["gm-arrogant", "gm-up", "gm-shoo", "gm-ball", "gm-lift", "gm-hug"],
     dance: [
-      ["hip-bump", 16],
-      ...GM_VERSE,
-      ["gm-snap", 16],
-      ["gm-snap", 8],
+      // home from the shops; the boutique; the playground; the treadmill; the chair; the lift; the library
+      ["gm-bags", 8],
+      ["gm-up", 8],
+      ["gm-hair", 8],
+      ["gm-point", 8],
+      ["gm-up", 8],
+      ["gm-box", 8],
+      ["gm-up", 8],
+      ["gm-shoo", 8],
+      ["gm-run", 8],
+      ["gm-shoo", 8],
+      ["gm-chair", 8],
+      ["gm-lift", 8],
+      ["gm-lift", 8],
+      ["gm-shoo", 8],
+      ["gm-point", 8],
+      // "I'm a… mother father gentleman": the pink jacket, the children's football
       ["gm-arrogant", 16],
-      ...GM_DANCE,
-      ...GM_VERSE,
-      ["gm-snap", 16],
-      ["gm-arrogant", 16],
-      ...GM_DANCE,
-      ["side-step-touch", 16],
-      ["gm-snap", 16],
-      ["gm-turn", 8],
-      ["gm-snap", 8],
-      ...GM_DANCE,
-      ["gm-arrogant", 16],
-      ["gm-turn", 8],
+      ["gm-ball", 8],
+      ["gm-up", 8],
+      // the pool, the restaurant, the gym, the street stall
+      ["gm-hair", 8],
+      ["gm-bags", 8],
+      ["gm-chair", 8],
+      ["gm-point", 8],
+      ["gm-run", 8],
+      ["gm-box", 8],
+      ["gm-shoo", 8],
+      ["gm-lift", 8],
+      ["gm-shoo", 8],
+      ["gm-noodle", 8],
+      ["gm-noodle", 8],
+      ["gm-hair", 8],
+      // the night stage
+      ["gm-up", 8],
       ["gm-arrogant", 8],
+      ["gm-turn", 8],
+      ["gm-hug", 8],
+      ["gm-up", 8],
+      // the crowd in the street, the water, the pool
+      ["gm-hug", 8],
+      ["gm-hair", 8],
+      ["gm-bags", 8],
+      ["gm-point", 8],
+      ["gm-up", 8],
+      ["gm-ball", 8],
+      ["gm-hair", 8],
+      // everybody, all over the hall
+      ["gm-up", 8],
+      ["gm-arrogant", 8],
+      ["gm-turn", 8],
+      ["gm-shoo", 8],
+      ["gm-hop", 8],
+      ["gm-hop", 8],
     ],
     difficulty: "easy",
   },

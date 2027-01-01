@@ -81,11 +81,6 @@ H["gm-arrogant"] = made(8, WIDE, [
 ], { bounce: 0.014, hip: 0.3, sink: 0.07, over: 0.5 }, (p, o) => sway(o, Math.cos(Math.PI * p), 1.15));
 
 /** the same hips, both hands up beside the head, snapping on every beat */
-H["gm-snap"] = made(8, WIDE, (p) => {
-  const k = onBeat(p);
-  const o = over(BASE, P(both(0.285 + 0.03 * k, 0.17 + 0.05 * k, 0.12), palms(-0.55, 0.05, 0.85), elbows(1, -0.55, -0.1), { cPitch: -0.04, hPitch: -0.10 }));
-  return o;
-}, { bounce: 0.018, hip: 0.3, sink: 0.07, over: 0.5 }, (p, o) => sway(o, Math.cos(Math.PI * p), 1.15));
 
 /** round to show your back, the hips swinging, and round again to the front */
 H["gm-turn"] = made(8, [

@@ -85,6 +85,8 @@ interface Uniforms extends FaceUniforms {
   uRimB: { value: Color };
   uRim: { value: number };
   uFlash: { value: Vector4 };
+  /** the top's colour, and whether there is one: the nape takes it where a neckline leaves a gap under the collar */
+  uNape: { value: Vector4 };
   /** the thighs and shins as capsules, for what hangs round them */
   uLegs: { value: Vector4[] };
 }
@@ -146,10 +148,13 @@ uniform vec3 uRimA;
 uniform vec3 uRimB;
 uniform float uRim;
 uniform vec4 uFlash;
+uniform vec4 uNape;
 ${FACE_GLSL}
 ${WEAVE_GLSL}
 float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 float strand(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(hash1(i), hash1(i + 1.0), f); }
+/** hair's strands by an angle round the head */
+float combed(float a) { return mix(strand(a * 36.0 + 40.0), strand(a * 95.0 + 90.0), 0.45 * clamp(1.0 - fwidth(a * 95.0) * 0.9, 0.0, 1.0)) - 0.5; }
 float band(float d, float w) { float a = fwidth(d) + 1e-5; return 1.0 - smoothstep(w - a, w + a, abs(d)); }
 `;
 
@@ -161,6 +166,7 @@ int slot = int(vTag.x * 255.0 + 0.5);
 float st = 0.0;
 float hgt = 0.0;
 float deep = 1.0;
+float back = 0.0;
 vec3 tilt = vec3(0.0);
 bool woven = stuff == 3 || stuff == 7 || stuff == 8 || stuff == 9;
 Drawn fc = Drawn(base, 0.0, vec3(0.0, 0.0, 1.0), 0.0);
@@ -188,12 +194,22 @@ if (stuff == 1) {
     hgt = 0.0042 * cap + (0.0034 * exp(-d * d / 0.000050)) * bone;
     fc.col = mix(fc.col, base * vec3(0.84, 0.64, 0.62), 0.30 * bone * exp(-pow((d - 0.0115) / 0.0050, 2.0)) * step(c.y, t * 0.23 + 0.004));
   }
+  if (uNape.a > 0.5) {
+    // the shirt goes on up to its collar at the back: no bare skin in the gap between the two
+    float nape = smoothstep(0.05, -0.25, vRestN.z) * smoothstep(0.072, 0.058, abs(vRest.x)) * smoothstep(-0.010, 0.002, vRest.y - uFrame.y) * smoothstep(0.060, 0.053, vRest.y - uFrame.y);
+    fc.col = mix(fc.col, uNape.rgb * 0.8, nape);
+  }
   base = fc.col;
 } else if (stuff == 2) {
   float across = vRun.w * 1.0;
   float seed = vTag.w * 255.0;
   float fine = clamp(1.0 - fwidth(across * 21.0) * 0.9, 0.0, 1.0);
   st = mix(strand(across * 8.0 + 40.0 + seed), strand(across * 21.0 + 90.0 + seed), 0.45 * fine) - 0.5;
+  // over the crown and down the back the locks lie as one sheet, and which is nearest changes at every step: there the strands
+  // go by the head itself, down to the nape, or round it to a tie at the side
+  vec3 hp = vRest - vec3(0.0, uFaceAt.y + 0.019, uFaceAt.z - 0.010);
+  back = smoothstep(0.45, 0.0, vRestN.z) * smoothstep(0.185, 0.165, length(hp)) * smoothstep(0.140, 0.120, abs(hp.x));
+  if (back > 0.0) st = mix(st, mix(combed(atan(hp.x, -hp.z)), combed(atan(hp.y, -hp.z)), smoothstep(0.35, 0.65, vWear.x)), back);
   base = mix(base, uTip.rgb, smoothstep(uTipAt.x, uTipAt.y, vTag.y + st * 0.12) * uTip.a);
   base *= 1.0 + 0.42 * st;
 } else if (stuff == 4) {
@@ -286,6 +302,11 @@ if (fc.bulge > 0.0) {
   normal = normalize(mix(normal, bn, fc.bulge));
 } else if (stuff == 2) {
   T = normalize(vRun.xyz - normal * dot(vRun.xyz, normal) + 1e-5);
+  if (back > 0.0) {
+    vec3 w = mix(vec3(0.0, -1.0, 0.0), vec3(vRest.x < 0.0 ? -1.0 : 1.0, 0.0, 0.0), smoothstep(0.35, 0.65, vWear.x));
+    vec3 t2 = mat3(viewMatrix) * (uHeadX * w.x + uHeadY * w.y + uHeadZ * w.z);
+    T = normalize(mix(T, normalize(t2 - normal * dot(t2, normal) + 1e-5), back));
+  }
   normal = normalize(normal + cross(normal, T) * st * 0.50);
 } else if (woven || stuff == 1) {
   normal = bumped(normal, vViewPosition, hgt, 1.0, faceDirection);
@@ -313,7 +334,7 @@ const LAST = /* glsl */ `
     vec3 H = normalize(L2 + V);
     float n1 = dot(normalize(T + smoothN * (-0.08 + 0.20 * st)), H), n2 = dot(normalize(T + smoothN * (0.17 + 0.28 * st)), H);
     float k1 = pow(sqrt(max(0.0, 1.0 - n1 * n1)), 150.0), k2 = pow(sqrt(max(0.0, 1.0 - n2 * n2)), 30.0);
-    float facing = smoothstep(-0.15, 0.5, dot(smoothN, L2)) * mix(0.35, 1.0, vTag.z) * smoothstep(0.03, 0.22, vTag.y);
+    float facing = smoothstep(-0.15, 0.5, dot(smoothN, L2)) * mix(0.35, 1.0, vTag.z) * max(back, smoothstep(0.03, 0.22, vTag.y));
     outgoingLight += (vec3(1.0, 0.93, 0.96) * k1 * 0.26 + (base * 1.8 + 0.02) * k2 * 0.60) * facing;
   } else if (stuff == 9) {
     // (a sequin that faces halfway between the light and you flashes)
@@ -355,8 +376,8 @@ if (uMat[sl].w > 0.5 && uMat[sl].w < 1.5) {
   transformed.y += 0.055 * uJaw * smoothstep(-0.060, -0.118, jy) * jaw;
 }
 vRun = aRun;
-// (how far off its lock's middle: the same both ways, so two locks meet without a seam)
-if (uMat[sl].w > 1.5 && uMat[sl].w < 2.5) vRun.w = abs(aRun.w);
+// (how far off its lock's middle: the same both ways, so two locks meet without a seam; and how much it runs to the side)
+if (uMat[sl].w > 1.5 && uMat[sl].w < 2.5) { vRun.w = abs(aRun.w); vWear.x = abs(normalize(aRun.xyz + vec3(1e-5)).x); }
 #ifdef USE_SKINNING
 if (uMat[sl].w > 1.5 && uMat[sl].w < 2.5) vRun.xyz = (modelViewMatrix * vec4((bindMatrixInverse * (skinWeight.x * boneMatX + skinWeight.y * boneMatY + skinWeight.z * boneMatZ + skinWeight.w * boneMatW) * bindMatrix * vec4(aRun.xyz, 0.0)).xyz, 0.0)).xyz;
 #endif`,
@@ -428,6 +449,7 @@ export class Teacher {
       uRimB: { value: new Color("#31b9ff") },
       uRim: { value: 0.9 },
       uFlash: { value: new Vector4(1, 1, 1, 0) },
+      uNape: { value: new Vector4() },
       uLegs: { value: Array.from({ length: 8 }, () => new Vector4()) },
     };
     this.u.uFaceAt.value.set(suit.face[0], suit.face[1], suit.face[2], 1 / suit.face[3]);
@@ -468,6 +490,7 @@ export class Teacher {
       this.u.uWear.value[i]!.set(PARTS.indexOf(COVERS[name] ?? "none"), PATTERNS.indexOf(pattern), size, stuff === "satin" ? 0.85 : stuff === "sequin" ? 0.5 : 1);
       this.u.uInk.value[i]!.set(k.r, k.g, k.b, much ?? 1);
       if (stuff === "hair") this.u.uHairline.value.copy(c).multiplyScalar(0.5);
+      if (name === "top") this.u.uNape.value.set(c.r, c.g, c.b, 1);
     }
     if (a.brows) this.u.uHairline.value.set(a.brows);
     if (a.eyes) this.u.uIris.value.set(a.eyes);

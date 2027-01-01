@@ -110,7 +110,6 @@ export const SONG_MOVES: readonly Move[] = [
   // Dynamite
   // Gentleman
   m("gm-arrogant", "傲慢舞", "The arrogant dance", "full", 120),
-  m("gm-snap", "举手打响指", "Hands up, snap", "full", 120),
   m("gm-turn", "转身秀背影", "Show them your back", "full", 120),
   // Levitating
   m("lev-moon", "月光：指你、指天", "Moonlight", "arms+steps", 103),

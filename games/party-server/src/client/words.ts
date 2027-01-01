@@ -269,7 +269,6 @@ const HOW: Record<string, readonly [string, string]> = {
   "t-step": ["一只脚转着往旁边挪，另一只脚点一下、收一下，四拍换边", "One foot swivels you sideways while the other taps and lifts; swap after four"],
   // Dynamite, Gentleman, Levitating, Waka Waka, Uptown Funk, CAN'T STOP THE FEELING!
   "gm-arrogant": ["一只手抱胸，一只手摸下巴，胯左右甩，表情要拽", "One arm folded, a hand at your chin, hips swinging, looking down your nose"],
-  "gm-snap": ["双手举在头两边打响指，胯左右甩", "Hands up beside your head, snapping, hips swinging"],
   "gm-turn": ["双手叉腰转到背面甩胯，再转回来甩", "Hands on hips, turn your back and swing, then turn round and swing again"],
   "lev-moon": ["小步左右点，手往下按、抖肩；再指你、指自己、往外、指天", "Little steps, hands pressing down, shoulders shaking; then point out, in, to the side, and up"],
   "lev-need": ["右手放脑后左右摇，再指着天转一圈", "Right hand behind your head, sway; then a finger to the sky and once round"],

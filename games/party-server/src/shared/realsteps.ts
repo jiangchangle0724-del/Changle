@@ -831,16 +831,6 @@ export const REAL_STEPS: Readonly<Record<string, Steps>> = {
     ["下巴抬高，眼睛往下看人，越拽越好", "Chin up, look down your nose at everyone: the cockier the better"],
     ["上身别跟着晃，只有胯在动", "Keep the top half still: only the hips swing"],
   ),
-  "gm-snap": real(
-    "snap snap snap snap",
-    ["双脚站宽，膝盖弯，双手举到头两边", "Feet wide, knees bent, hands up beside your head"],
-    [
-      [1, 1, ["胯往右甩", "hips right"], ["双手打响指", "snap both hands"]],
-      [2, 2, ["胯往左甩", "hips left"], ["再打一下", "snap again"]],
-      [3, 8, ["一拍一下", "one a beat"], ["一直打", "keep snapping"]],
-    ],
-    ["打不响没关系，样子对就行", "No sound? Never mind, as long as it looks the part"],
-  ),
   "gm-turn": real(
     "turn turn hip hip turn turn hip hip",
     ["双脚并拢，双手叉腰", "Feet together, hands on your hips"],
