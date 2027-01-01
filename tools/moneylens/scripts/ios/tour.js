@@ -64,7 +64,7 @@
     await until(() => document.querySelector(".wallet-front"), "home");
     await pause(2500);
     await step("home", async () => { await picture("home"); for (const n of [2, 3, 4]) { await down(); await picture(`home-${n}`); } scrollTo(0, 0); });
-    await step("findings", async () => { (await until(() => document.querySelector(".insight-all"), "all findings")).click(); document.querySelector(".dashboard-insights").scrollIntoView({ block: "start", behavior: "instant" }); await picture("findings"); scrollTo(0, 0); });
+    await step("findings", async () => { /* (on the first days of a month there are few, and all of them in sight) */ (await until(() => document.querySelector(".insight-all") ?? document.querySelector(".insight-lines .insight-pick"), "the findings")).closest(".insight-all")?.click(); document.querySelector(".dashboard-insights").scrollIntoView({ block: "start", behavior: "instant" }); await picture("findings"); scrollTo(0, 0); });
     await step("ask", async () => {
       await press("main button", say("问一问", "Ask")); await picture("ask");
       const field = await until(() => document.querySelector("dialog input, dialog textarea"), "question");
@@ -94,6 +94,16 @@
       await place("看板", "Overview"); (await until(() => document.querySelector(`[aria-label="${say("上个月", "Month before")}"]`), "the month before")).click(); await pause(700);
       await press("main button", say("小结", "in review")); await pause(2600); await picture("review");
       await press(".review-cover button", say("存成图", "Keep it")); await pause(2600); await picture("review-picture"); history.back(); await pause(900);
+    });
+    // (where they have been, its map and its picture; and a line written down by hand, and said. The keyboard is for plays/keys.mjs)
+    await step("trips", async () => {
+      await place("旅行", "Trips"); await until(() => document.querySelector(".trip-front"), "a trip"); await pause(2600); await picture("trips"); await down(); await picture("trips-2"); scrollTo(0, 0); await pause(300);
+      await press(".trip-front button", say("存成图", "Keep it")); await pause(2600); await picture("trip-picture"); history.back(); await pause(900);
+    });
+    await step("enter", async () => {
+      await tab("首页", "Home"); await press("main button", say("记一笔", "Add")); await until(() => document.querySelector("#entry-amount"), "the amount"); await picture("enter");
+      await press("dialog .chip", say("说一句", "Just say it")); await picture("say"); document.querySelector(".say-idea").click(); await until(() => document.querySelectorAll(".say-head").length === 3, "three lines"); await picture("say-lines");
+      document.querySelector(".say-head").click(); await picture("say-right"); history.back(); await pause(900);
     });
     await step("import", async () => { await tab("导入账单", "Import"); await picture("import"); await choose(new File([await (await fetch("/__statement.pdf")).blob()], "statement.pdf", { type: "application/pdf" })); await until(() => document.querySelector("ul.lines"), "lines of the PDF"); await picture("import-pdf"); });
     await step("import-many", async () => { await tab("首页", "Home"); await tab("导入账单", "Import"); await choose(csv("a.csv", "10"), csv("b.csv", "11")); await until(() => document.querySelector(".many-list .many-row"), "list of statements"); await picture("import-many"); });

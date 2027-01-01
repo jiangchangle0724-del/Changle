@@ -15,16 +15,25 @@ const ENTER = { sheet: "dialog[open]", field: "#say-text, #entry-amount", lines:
 
 export default async (h) => {
   const tell = async (name, marks) => { await h.wait(1200); await h.shot(name); const at = await h.js(WHERE(marks)); h.say(name, JSON.stringify(at)); return at; };
+  /** A press, and what it opens. (Safari keeps a press to itself where something shows up under it in the same moment, as the home's last parts do: then it is pressed again, as a person would) */
+  const open = async (css, i, what, name) => {
+    for (let k = 0; k < 3; k++) {
+      if (k) h.say("nothing came of it, pressed again:", name);
+      await h.tap(css, i);
+      if (await h.seen(what, k < 2 ? 4000 : 15000)) return h.check(true, name);
+    }
+    return h.check(false, name);
+  };
   /** in sight, all of it, over the keyboard */
   const clear = (box, at) => !!box && box[0] >= 0 && box[1] <= at.seen;
   for (const lang of ["zh"]) {
     await h.open("/demo", { lang, store: { "moneylens.lang": lang } });
     await h.seen("h1[data-home]", 60000);
-    await h.calm();
+    await h.wait(5000);
+    await h.calm(20000);
 
     // ---- 记一笔: the amount, with the keys for a number
-    await h.tap(".ask-entry.is-small", 0);
-    h.check(await h.seen("#entry-amount", 20000), "记一笔 opens");
+    await open(".ask-entry.is-small", 0, "#entry-amount", "记一笔 opens");
     await tell("1-form", ENTER);
     await h.tap("#entry-amount");
     const form = await tell("2-form-keys", ENTER);
@@ -40,19 +49,16 @@ export default async (h) => {
     h.check(clear(said.field[0], said), "what is written is in sight");
     h.check(said.lines.filter((box) => clear(box, said)).length > 0, "and so is a line that comes of it");
     h.check(clear(said.save[0], said), "and the way to save them");
-    await h.tap(".enter-save .btn");
-    h.check(await h.seen(".snack", 15000), "saved, the keyboard still up");
+    await open(".enter-save .btn", 0, ".snack", "saved, the keyboard still up");
     await tell("5-saved", { snack: ".snack", tabs: ".nav" });
 
     // ---- 问一问
-    await h.tap(".ask-entry.is-small", 1);
-    h.check(await h.seen(".ask-form input", 20000), "问一问 opens");
+    await open(".ask-entry.is-small", 1, ".ask-form input", "问一问 opens");
     await h.tap(".ask-form input");
     const ask = await tell("6-ask-keys", { sheet: "dialog[open]", field: ".ask-form input", go: ".ask-form button" });
     h.check(clear(ask.field[0], ask) && clear(ask.go[0], ask), "the question and the way to send it are in sight");
     await h.type(".ask-form input", "上个月外食花了多少");
-    await h.tap(".ask-form button");
-    h.check(await h.seen(".ask-card", 15000), "and it is answered");
+    await open(".ask-form button", 0, ".ask-card", "and it is answered");
     await tell("7-ask-answered", { sheet: "dialog[open]", card: ".ask-card" });
     h.check(!(await h.errors()).length, `no errors (${JSON.stringify(await h.errors())})`);
   }
