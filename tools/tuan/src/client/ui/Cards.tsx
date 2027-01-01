@@ -117,6 +117,18 @@ export function Kinds({ kinds, kind, onPick, at }: { kinds: ShopKind[]; kind: Sh
   );
 }
 
+/** …and its place while they're on their way (T220): as many as a phone's width has room for. */
+export const KindsComing = () => (
+  <div class="tabs home-kinds" aria-hidden="true">
+    {[0, 1, 2, 3, 4].map((at) => (
+      <span key={at} class="tab cat">
+        <span class="ghost ghost-kind" />
+        {"\u00a0"}
+      </span>
+    ))}
+  </div>
+);
+
 /** A card's picture (T61, 09): the medium copy, asked for once the card comes near the screen (its box keeps its size and
  * color meanwhile, so nothing moves) and faded in as it comes (main.tsx); one this page has shown already, at once. */
 export function CardPicture({ id, first = false }: { id: string; /** among the first the page shows: asked for at once */ first?: boolean }) {

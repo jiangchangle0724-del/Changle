@@ -58,6 +58,7 @@ import { useWrite } from "./WriteDoor";
 import { useSoon } from "./soon";
 import { TalkStrip } from "./TalkStrip";
 import { WeeklyStrip, weekToast } from "./EveryWeek";
+import { listAsKept } from "../nav-my";
 import { BackLink, changedBy, goodsSaid, offerState, useMerchant, onReturn, stateLine, stateWord, troubleOf, TroublePanel } from "./My";
 import { ding, DingRow } from "./ding";
 import { dingOn } from "../api";
@@ -324,11 +325,32 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  if (!page || !response) {
+  if (trouble) {
     return (
       <div class="page page-grouped">
         <TopBar />
-        {trouble ? <TroublePanel trouble={trouble} onRetry={() => void load()} /> : <Skeleton />}
+        <TroublePanel trouble={trouble} onRetry={() => void load()} />
+      </div>
+    );
+  }
+  if (!page || !response) {
+    // (its bar and its heading, as 商家后台 was read last, while its orders come: T220)
+    const known = alone ? null : listAsKept(offerId);
+    return (
+      <div class={alone ? "page page-grouped" : "page page-grouped page-wide"}>
+        <header class="bar">
+          <BackLink or={alone ? `${BASE}/my/orders` : `${BASE}/my`} />
+          <button type="button" class="bar-lang" onClick={() => void load()}>
+            {t("refresh")}
+          </button>
+        </header>
+        {known && (
+          <section class="hero hero-offer" data-working={known.orders > 0 || undefined}>
+            <p class="shop-name">{known.shop}</p>
+            <h1>{known.store ? t("shopGoods") : known.title}</h1>
+          </section>
+        )}
+        <Skeleton />
       </div>
     );
   }

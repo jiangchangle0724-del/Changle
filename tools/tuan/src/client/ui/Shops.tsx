@@ -22,7 +22,7 @@ import { getLang, said, slotDayWords, t, type Key } from "../i18n";
 import { track } from "../track";
 import { CountSeal, Medal } from "./Badges";
 import { unitCount } from "./BookCard";
-import { areaNames, CardPicture, DAY, Finder, GAP, Kinds, kindIn, matchingQuery, shopSays, shortWhen, SmallShops, typed, useAddress } from "./Cards";
+import { areaNames, CardPicture, DAY, Finder, GAP, Kinds, KindsComing, kindIn, matchingQuery, shopSays, shortWhen, SmallShops, typed, useAddress } from "./Cards";
 import { brandStyle, IconCalendar, IconMoon, IconNext, initial, Keep, kindWord, lineIn, TabBar, TopBar, useLang, useTitle } from "./common";
 import { IconMade } from "./CustomCard";
 import { tilesOf } from "./Good";
@@ -162,6 +162,17 @@ export function Shops({ search }: { search: URLSearchParams }) {
       </section>
 
       <Finder label={t("shopsSearch")} value={query} onType={setQuery} />
+      {/* (till its answer is here, their place: T220) */}
+      {!page && !failed && (
+        <div class="home-pick">
+          <KindsComing />
+          <div class="tabs shops-has" aria-hidden="true">
+            {[0, 1, 2, 3].map((at) => (
+              <span key={at} class="tab ghost ghost-tab" />
+            ))}
+          </div>
+        </div>
+      )}
       {(kinds.length > 1 || choices.length > 0) && (
         <div class="home-pick">
           <Kinds kinds={kinds} kind={kind} onPick={setKind} />

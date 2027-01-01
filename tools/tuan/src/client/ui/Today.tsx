@@ -20,7 +20,7 @@ import { AwayBar } from "./AwayBar";
 import { LowRows, useStock } from "./StockBar";
 import { Facts, unitCount, whenIn } from "./BookCard";
 import { Cheer, cheerDue } from "./Cheer";
-import { IconCalendar, IconCheck, IconNext, money, Phrases } from "./common";
+import { IconCalendar, IconCheck, IconNext, money, Phrases, useTurned } from "./common";
 import { BellCard } from "./BellCard";
 import { booksOnly, Columns, Desk, FloorBar, floorWord, isTaking, sellsGoods, shutWord, timesText, useWide, type DeskAt } from "./Desk";
 import { DingRow } from "./ding";
@@ -275,9 +275,7 @@ function Todo({ pulse, more }: { pulse: Pulse; more: boolean }) {
     <nav class="wb-todo" aria-label={t("wbTodo")}>
       {tiles.map(({ view, n, word }) => (
         <a key={view} class="wb-tile" data-view={view} data-none={n ? undefined : ""} href={`${BASE}/my/orders?show=${view}`}>
-          <strong class="wb-tile-n" key={n}>
-            {n}
-          </strong>
+          <TileCount n={n} />
           <span class="wb-tile-word">{t(word)}</span>
           <IconNext size={16} />
         </a>
@@ -285,6 +283,13 @@ function Todo({ pulse, more }: { pulse: Pulse; more: boolean }) {
     </nav>
   );
 }
+
+/** A tile's number: it pops where it changes while it's looked at. */
+const TileCount = ({ n }: { n: number }) => (
+  <strong class="wb-tile-n" key={n} data-new={useTurned(n)}>
+    {n}
+  </strong>
+);
 
 /** 接下来: the next booked times orders are handed over at. */
 function Next({ next, now }: { next: Pulse["next"]; now: number }) {

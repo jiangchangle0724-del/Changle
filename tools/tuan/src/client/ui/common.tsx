@@ -15,8 +15,9 @@ import { backOn, isAway, type Away } from "../../engine/away";
 import { onlyRepeats, type Color } from "../../engine/look";
 import { dayWords } from "../../engine/slots";
 import { priceUnit, quantity, weighed, type ShopKind, type Unit } from "../../engine/types";
-import { copyText, goodsInCarts, hearCarts } from "../api";
+import { copyText, goodsInCarts, hearCarts, photoUrl } from "../api";
 import { underWay } from "../going";
+import { seen } from "../pictures";
 import { asWritten, getLang, onLang, said, setLang, showWritten, slotDayWords, t, translated, unitName, type Key } from "../i18n";
 import { mealText, type MealLine } from "../../engine/meal";
 import { GST_RATE, PST_RATE } from "../../engine/tax";
@@ -428,6 +429,24 @@ export function Skeleton() {
       <span class="ghost-card" />
     </div>
   );
+}
+
+/**
+ * A picture under the larger copy of itself, where this phone has shown one before (on the page it came from, mostly): it's
+ * there with the first frame, and the larger fades in over it. `under`: that one is the medium copy (T221: a shop's large
+ * tiles were grey till theirs came, with the small one just seen on 商家), else the large. Without a second accessible name.
+ */
+export function SmallPicture({ id, under }: { id: string; under?: "m" }) {
+  const src = [...(under ? [] : [photoUrl(id, "m")]), photoUrl(id, true)].find(seen);
+  return src ? <img class="picture-small" src={src} alt="" decoding="sync" /> : null;
+}
+
+/** Whether a value has changed since this was first drawn: what lights up a change keeps still as the page opens, where nothing has (T220). */
+export function useTurned(value: unknown): "" | undefined {
+  const [first] = useState(value);
+  const turned = useRef(false);
+  if (value !== first) turned.current = true;
+  return turned.current ? "" : undefined;
 }
 
 /** A token as the stylesheet has it (an easing, a corner). */

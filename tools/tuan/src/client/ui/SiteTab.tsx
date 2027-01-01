@@ -8,6 +8,7 @@ import type { ReportSeen } from "../../engine/reports";
 import { getFaults, getPromos, getReports } from "../api";
 import { useLookAgain } from "../back";
 import { t } from "../i18n";
+import { Skeleton } from "./common";
 import { Desk } from "./Desk";
 import { Faults } from "./Faults";
 import { GivePanel } from "./Give";
@@ -16,21 +17,35 @@ import { Promos } from "./Promos";
 import { Reports } from "./Reports";
 import { Review } from "./Review";
 
+/** What's read for it, each by itself; and how long the page waits for all of them. */
+type Part = "tasks" | "reports" | "faults" | "promos";
+const LONG_MS = 4000;
+
 export function SiteTab() {
   const focusNext = useRef(false);
   const [faults, setFaults] = useState<FaultSeen[] | null>(null);
   const [promos, setPromos] = useState<PromosPage | null>(null);
   const [reports, setReports] = useState<ReportSeen[] | null>(null);
+  // (drawn once all of it is in, or has had its time: 有人反映 came over 帮人开一家店 a moment later, with 先停掉这家店 where
+  // 开一家 had just been, T220)
+  const [waits, setWaits] = useState<ReadonlySet<Part>>(() => new Set(["tasks", "reports", "faults", "promos"]));
+  const isIn = (part: Part) => setWaits((had) => (had.has(part) ? new Set([...had].filter((one) => one !== part)) : had));
   const read = () => {
-    void getReports().then((page) => setReports(page.reports), () => undefined);
-    void getFaults().then((page) => setFaults(page.faults), () => undefined);
-    void getPromos().then(setPromos, () => undefined);
+    void getReports().then((page) => setReports(page.reports), () => undefined).then(() => isIn("reports"));
+    void getFaults().then((page) => setFaults(page.faults), () => undefined).then(() => isIn("faults"));
+    void getPromos().then(setPromos, () => undefined).then(() => isIn("promos"));
   };
   useEffect(read, []);
+  useEffect(() => {
+    const timer = setTimeout(() => setWaits(new Set()), LONG_MS);
+    return () => clearTimeout(timer);
+  }, []);
   useLookAgain(read);
   const site = (home: MyHome, load: () => Promise<void>, loading: boolean) => (
     <>
-      <FirstThings home={home} loading={loading} focusNext={focusNext} />
+      {waits.size > 0 && <Skeleton />}
+      <div style={{ display: waits.size ? "none" : "contents" }}>
+      <FirstThings home={home} loading={loading} focusNext={focusNext} onIn={() => isIn("tasks")} />
       {!!reports?.length && <Reports reports={reports} onReports={setReports} />}
       {!!faults?.length && <Faults faults={faults} />}
       {!!home.applications?.length && (
@@ -49,6 +64,7 @@ export function SiteTab() {
       {promos && !promos.goods.length && <p class="hint">{t("adsNone")}</p>}
       {reports && !reports.length && <p class="hint">{t("repNone")}</p>}
       {faults && !faults.length && <p class="hint">{t("faultsNone")}</p>}
+      </div>
     </>
   );
   return (

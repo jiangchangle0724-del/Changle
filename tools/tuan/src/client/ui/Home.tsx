@@ -28,7 +28,7 @@ import { forgetSearches, getForYou, getGoods, goodsQuery, pickupArgs, recentSear
 import { leftText, said, t } from "../i18n";
 import { AllGoods, nameOf } from "./AllGoods";
 import { MyNumbers } from "./BookCard";
-import { areaNames, both, CardPicture, DAY, Finder, GAP, Kinds, kindIn, matchingQuery, shopSays, shortWhen, SmallShops, typed, useAddress } from "./Cards";
+import { areaNames, both, CardPicture, DAY, Finder, GAP, Kinds, KindsComing, kindIn, matchingQuery, shopSays, shortWhen, SmallShops, typed, useAddress } from "./Cards";
 import { brandStyle, kindWord, TabBar, TopBar, useLang, useTitle } from "./common";
 import { DayStrip, freeDays, matchesFor, pickupHere, PickupLine, PickupSheet, usePickup } from "./Ways";
 import { tilesOf } from "./Good";
@@ -413,7 +413,9 @@ export function Home({ search }: { search: URLSearchParams }) {
       {/* (a number in a line is minutes from its turn: over everything else) */}
       {!q && <MyNumbers />}
       {!q && raw && <ForYou page={raw} front={front} demo={demo} />}
-      {!bare && (
+      {/* (till home's answer is here: what's over the goods keeps its place, in the order it comes in, T220) */}
+      {!q && !page && !failed && <ComingFirst />}
+      {!bare && (page || failed) && (
         <div class="home-pick" ref={picking}>
           <Kinds
             at={pictured}
@@ -577,17 +579,35 @@ function ForYou({ page, front, demo }: { page: HomePage; front: Front; demo: Rea
             />
           );
         })}
-        {mine === null
-          ? [0, 1, 2].map((at) => (
-              <li key={at} class="good-cell good-ghost" aria-hidden="true">
-                <span class="ghost ghost-pic" />
-                <span class="ghost ghost-line" />
-                <span class="ghost ghost-short" />
-              </li>
-            ))
-          : tiles.length > 1 && <YoursTile key="yours" />}
+        {mine === null ? ghosts() : tiles.length > 1 && <YoursTile key="yours" />}
       </ul>
     </section>
+  );
+}
+/** The places of tiles on their way. */
+const ghosts = () =>
+  [0, 1, 2].map((at) => (
+    <li key={at} class="good-cell good-ghost" aria-hidden="true">
+      <span class="ghost ghost-pic" />
+      <span class="ghost ghost-line" />
+      <span class="ghost ghost-short" />
+    </li>
+  ));
+/** Home's first rows while its answer is on its way: 为你推荐 and the kinds, where they'll be. */
+function ComingFirst() {
+  return (
+    <>
+      <section class="home-block" aria-labelledby="home-for-you" aria-busy="true">
+        <h2 class="home-title" id="home-for-you">
+          {t("homeForYou")}
+        </h2>
+        <span class="hidden-words" role="status">{t("loading")}</span>
+        <ul class="goods goods-row goods-picks">{ghosts()}</ul>
+      </section>
+      <div class="home-pick">
+        <KindsComing />
+      </div>
+    </>
   );
 }
 

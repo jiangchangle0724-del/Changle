@@ -48,9 +48,10 @@ test("before saying it's arrived: it goes to whoever ordered first, and the rest
   await expect(sheet.locator(".sums-total dd")).toHaveText("$76.00");
   await expect(sheet).toContainText("其中 $38.00 已经付过，要退。");
   // one of them can be left as it is
-  await sheet.getByRole("checkbox", { name: "改 李阿姨 这一单" }).click({ force: true });
+  // (by its key: the sheet is still growing round its rows, and a tap meant for one lands beside it)
+  await sheet.getByRole("checkbox", { name: "改 李阿姨 这一单" }).press("Space");
   await expect(sheet.getByRole("button", { name: "改这 1 单，告诉顾客" })).toBeEnabled();
-  await sheet.getByRole("checkbox", { name: "改 李阿姨 这一单" }).click({ force: true });
+  await sheet.getByRole("checkbox", { name: "改 李阿姨 这一单" }).press("Space");
   await fits(shop, "orders there isn't enough for");
   await clean(shop, ".sheet");
   await sheet.getByRole("button", { name: "改这 2 单，告诉顾客" }).click();

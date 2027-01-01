@@ -567,6 +567,7 @@ const STRINGS = {
   meMade: { zh: "定做过的", en: "Made for you" },
   meVisitsMade: { zh: "去过的、定做过的", en: "Where you've been, and made for you" },
   meReviews: { zh: "我写的评价", en: "My reviews" },
+  meAccountFailed: { zh: "账号里的订单没读到。", en: "Couldn't read the orders in your account." },
   meLookFailed: { zh: "订单的最新情况没拿到，点开订单可以看。", en: "Couldn't get where the orders stand: open one to see." },
   cartsIn: { zh: "还没下单的", en: "Not ordered yet" },
   cartsNone: { zh: "购物车是空的。", en: "The cart is empty." },

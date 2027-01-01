@@ -74,17 +74,27 @@ const tileOf = (one: KeptGood, now: LookedGood | undefined): ShopGood => {
 /** 我的. Signed in to changle.ca (下单先登录), the orders its account placed from another phone join this one's. */
 export function Me() {
   const [round, setRound] = useState(0);
+  // (till they're here, a phone with none of its own has no word on them: it said 还没有订单 first, and then they came, T220)
+  const [account, setAccount] = useState<Account>(() => (signedIn() ? "coming" : "here"));
+  const askAccount = () => {
+    setAccount("coming");
+    accountOrders().then(
+      (got) => {
+        if (keepAccountOrders(got.orders)) setRound((n) => n + 1);
+        setAccount("here");
+      },
+      () => setAccount("failed"),
+    );
+  };
   useEffect(() => {
-    if (signedIn())
-      accountOrders().then(
-        (got) => { if (keepAccountOrders(got.orders)) setRound((n) => n + 1); },
-        () => undefined,
-      );
+    if (signedIn()) askAccount();
   }, []);
   // (looked at again after a while: how its orders stand now)
   useLookAgain(() => setRound((n) => n + 1));
-  return <MePage key={round} onOrder={() => setRound((n) => n + 1)} />;
+  return <MePage key={round} account={account} onAccount={askAccount} onOrder={() => setRound((n) => n + 1)} />;
 }
+/** The orders of the account signed in here: on their way, here, or not to be read just then. */
+type Account = "coming" | "here" | "failed";
 
 /** 送礼物 (T158): the gifts given from this phone that nobody has taken yet. One taken since is an order, and goes with the others (`onOrder`). */
 function MyPresents({ onOrder }: { onOrder: () => void }) {
@@ -133,7 +143,7 @@ function MyPresents({ onOrder }: { onOrder: () => void }) {
   );
 }
 
-function MePage({ onOrder }: { onOrder: () => void }) {
+function MePage({ account, onAccount, onOrder }: { account: Account; onAccount: () => void; onOrder: () => void }) {
   useLang();
   useTitle(t("tabMe"));
   const [input] = useState(inputs);
@@ -361,8 +371,15 @@ function MePage({ onOrder }: { onOrder: () => void }) {
                 ))}
               </ul>
             </>
-          ) : cards === null ? (
+          ) : cards === null || (!mine.length && account === "coming") ? (
             <Ghosts kind="list" />
+          ) : !mine.length && account === "failed" ? (
+            <div class="row center" role="alert">
+              <p class="problem">{t("meAccountFailed")}</p>
+              <button type="button" class="btn btn-quiet btn-sm" onClick={onAccount}>
+                {t("retry")}
+              </button>
+            </div>
           ) : going.length === 0 ? (
             <div class="me-none">
               <EmptyArt />

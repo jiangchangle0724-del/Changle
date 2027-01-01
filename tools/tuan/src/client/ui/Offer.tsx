@@ -29,7 +29,7 @@ import { DockGoal, FillUp, multiText, Perks, SpendNudge } from "./Deals";
 import { dayless, daysOf } from "./Days";
 import { ShareDoor } from "./ShareDoor";
 import { firstFree, Slip } from "./Slip";
-import { DemoBanner, InviteFrom, SmallPicture, useInvite } from "./ShopParts";
+import { DemoBanner, InviteFrom, useInvite } from "./ShopParts";
 import { NextOne, Opening } from "./Opens";
 import { Nowhere } from "./NotFound";
 import { Options } from "./Options";
@@ -41,7 +41,7 @@ import { checkoutPages } from "./lazy";
 import { SectionTabs } from "./Tabs";
 import { HowSheet } from "./Ways";
 import { WaitBell, WaitButton, type Waiting } from "./Wait";
-import { Allergens, Announce, ArrivedNote, awayWords, EmptyArt, Ghosts, IconBack, IconClock, IconNext, IconPlus, kindWord, LangSwitch, Lines, MealNote, money, Note, Nothing, PayHow, PermitsLine, Price, priceSuffix, priceText, qtyText, Reach, Rests, Roll, Sheet, Stepper, Toast, TopBar, Translated, useDrawn, useLang, useTitle, Was } from "./common";
+import { Allergens, Announce, ArrivedNote, awayWords, EmptyArt, Ghosts, IconBack, IconClock, IconNext, IconPlus, kindWord, LangSwitch, Lines, MealNote, money, Note, Nothing, PayHow, PermitsLine, Price, priceSuffix, priceText, qtyText, Reach, Rests, Roll, Sheet, SmallPicture, Stepper, Toast, TopBar, Translated, useDrawn, useLang, useTitle, Was } from "./common";
 
 /** Its checkout (Checkout.tsx), a script of its own (T189): asked for as soon as it's `likely`, so it's here by the time it opens. */
 function useCheckout(likely: boolean) {

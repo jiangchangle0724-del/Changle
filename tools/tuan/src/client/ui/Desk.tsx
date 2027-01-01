@@ -391,7 +391,8 @@ export function Desk({ at, title, line, children, without }: { at: Place; /** (i
   useTitle(heading === t("myTitle") ? heading : `${heading} · ${t("myTitle")}`);
   return (
     <div class="page page-grouped page-desk">
-      {desk ? <Head shops={home!.shops} shop={shop!} came={came} onPick={pick} /> : <TopBar />}
+      {/* (till it's read whose it is, nothing's in its place: the site's own bar was there for a moment first, T220) */}
+      {desk ? <Head shops={home!.shops} shop={shop!} came={came} onPick={pick} /> : !home && !trouble ? <header class="bar" /> : <TopBar />}
       {/* (on a phone it isn't there: its parts are the page's own) */}
       <div class="wb-body">
         <section class="wb-title">
@@ -433,7 +434,7 @@ export function Coming({ at, title }: { at: Place; title: Key }) {
   const { places, floor } = home ? { places: placesOf(home.me.owner, shop), floor: floorOf(shop) } : placesWere();
   return (
     <div class="page page-grouped page-desk">
-      {home && shop ? <Head shops={home.shops} shop={shop} came={rung} onPick={keepMyShop} /> : <TopBar />}
+      {home && shop ? <Head shops={home.shops} shop={shop} came={rung} onPick={keepMyShop} /> : home ? <TopBar /> : <header class="bar" />}
       <div class="wb-body">
         <section class="wb-title">
           <h1>{t(title)}</h1>

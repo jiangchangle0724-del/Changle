@@ -52,6 +52,7 @@ import { photoProblem, sendGood } from "./photos-my";
 import { useSoon } from "./soon";
 import { useLeaving } from "./Unsaved";
 import { IconEye } from "./icons-my";
+import { listAsKept } from "../nav-my";
 import { BackLink, ShopName, useMerchant, onReturn, shutOut, troubleOf, TroublePanel, type Trouble } from "./My";
 import { OpenedWhat } from "./Opened";
 import { Step as StepRow } from "./Step";
@@ -1698,7 +1699,6 @@ function whyNot(e: unknown, draft: Draft): string {
 export function Editor({ slug, from, offerId }: { slug: string | null; from: string | null; offerId: string | null }) {
   useLang();
   const fresh = offerId === null;
-  useTitle(t(fresh ? "editNew" : "editChange"));
   const [shop, setShop] = useState<{ slug: string; name: string; kind?: ShopKind; status?: ShopStatus; tax?: ShopTax } | null>(null);
   const waits = shop?.status === "pending";
   /** the shop's latest group buy, to start from */
@@ -1710,7 +1710,10 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
   const [originalOpen, setOpenedAt] = useState<number | null>(null);
   /** changing a shop's own goods (to order any day): no name to give, no closing time, no list of who's in */
   const [listed, setListed] = useState(false);
-  const [store, setStore] = useState(false);
+  // (as 商家后台 was read last, till it's read itself: a shop's own list was headed 改这个团 for a moment, T220)
+  const [asKept] = useState(() => listAsKept(offerId));
+  const [store, setStore] = useState(asKept?.store ?? false);
+  useTitle(t(store ? "shopGoods" : fresh ? "editNew" : "editChange"));
   const [draft, setDraft] = useState<Draft | null>(null);
   const [other, setOther] = useState<Draft | null>(null);
   const [picked, setPicked] = useState(false);
@@ -2260,10 +2263,10 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
     <div inert={guided && busy} class={guided ? "page page-grouped page-with-dock" : docked ? "page page-grouped page-wide page-with-dock" : "page page-grouped page-wide"}>
       <header class="bar">
         {/* (one still to put up has no orders to go back to) */}
-        <BackLink or={offerId && status !== "draft" ? `${BASE}/my/t/${offerId}` : `${BASE}/my/goods`} word="wbOrders" />
+        <BackLink or={offerId && !(status ? status === "draft" : asKept?.draft) ? `${BASE}/my/t/${offerId}` : `${BASE}/my/goods`} word="wbOrders" />
       </header>
       <section class="hero">
-        <ShopName slug={slug} name={shop?.name} none={!!trouble || !!noShop} />
+        <ShopName slug={slug} name={shop?.name ?? asKept?.shop} none={!!trouble || !!noShop} />
         <h1>{store ? t("shopGoods") : t(fresh ? "editNew" : "editChange")}</h1>
       </section>
 

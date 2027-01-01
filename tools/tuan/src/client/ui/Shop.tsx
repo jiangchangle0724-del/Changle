@@ -45,9 +45,9 @@ import { ShareDoor } from "./ShareDoor";
 import { Slip } from "./Slip";
 import { bookable, BookCard } from "./BookCard";
 import { CustomCard, IconMade, leastFrom, makes } from "./CustomCard";
-import { Announce, brandStyle, Ghosts, IconClock, IconNext, IconPhoto, IconSearch, IconTalk, initial, Keep, kindWord, Lines, money, Nothing, PayHow, PermitsLine, Reach, Rests, Roll, Sheet, svg, TopBar, Translated, useLang, useTitle } from "./common";
+import { Announce, brandStyle, Ghosts, IconClock, IconNext, IconPhoto, IconSearch, IconTalk, initial, Keep, kindWord, Lines, money, Nothing, PayHow, PermitsLine, Reach, Rests, Roll, Sheet, SmallPicture, svg, TopBar, Translated, useLang, useTitle } from "./common";
 import { BadgeStack, HealthMark } from "./Badges";
-import { DemoBanner, InviteFrom, SmallPicture, useInvite } from "./ShopParts";
+import { DemoBanner, InviteFrom, useInvite } from "./ShopParts";
 import type { Worn } from "./Mirror";
 
 /** The cover shown by the shop and warmed on the way in. */
@@ -243,7 +243,8 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
   const storeId = page?.store?.id ?? null;
   // 邀请有礼: opened from a friend's link, whose it is (T143)
   const invite = useInvite(given || previewing || mirrored ? null : storeId);
-  useEffect(() => {
+  // (what the answer brings is drawn with it, the cart and the goods: a moment later, the page was there first without them, T220)
+  useLayoutEffect(() => {
     if (!storeId) return;
     setCart(savedCart(storeId));
     // (back from their page, or back to this tab: the cart as it was left there)
@@ -266,7 +267,7 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
   }, [slug, cart, page, retry]);
 
   // Restart from the embedded page when clearing search. Each observer requests one page.
-  useEffect(() => {
+  useLayoutEffect(() => {
     let current = true;
     setFailed(false);
     setCatalog(query ? null : page?.store ?? null);
