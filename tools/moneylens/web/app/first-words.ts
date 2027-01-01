@@ -238,6 +238,7 @@ export const FIRST = {
   plansTitle: { zh: "预算和目标", en: "Budgets and goals" },
   planOver: { zh: "超 {amount}", en: "{amount} over" },
   planLeft: { zh: "剩 {amount}", en: "{amount} left" },
+  planPasses: { zh: "会超 {amount}", en: "{amount} over soon" },
   // the overview (Overview.tsx)
   overviewLink: { zh: "看板", en: "Overview" },
   // ---------- a month gone by, told (Review.tsx) ----------

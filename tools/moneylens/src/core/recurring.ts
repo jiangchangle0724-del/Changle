@@ -33,6 +33,8 @@ export type { Rhythm } from "./rhythm";
 /** One charge to look at: money that left an account. `merchant` is the name the caller groups by: the user's alias or the dictionary's name for it, or the first guess (`guessMerchant`). */
 export type Charge = {
   id: string; posted: Day; amount: number; currency: string; merchant: string;
+  /** What it is filed under, null for nothing: what a budget goes by (src/app/budgets.ts). Left out for a line in parts. */
+  category?: string | null;
   /** The person says that what this is one of was cancelled after it (src/app/cancelled.ts). */
   over?: true;
 };
