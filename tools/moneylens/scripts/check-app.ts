@@ -252,8 +252,10 @@ try {
    * A place of an open vault's navigation (Nav.tsx): in the bar along a phone's bottom, or behind its "more"; on a
    * screen with no navigation (the door), that screen's own button of the name.
    */
+  // (the home has a way to the overview of its own, which keeps the month shown there: whether that was drawn yet had decided
+  // which of the two a press took. Here it is always the rail's, or the one in 更多)
   const place = async (page: Page, name: string): Promise<void> => {
-    const button = page.getByRole("button", { name, exact: true });
+    const button = (/^(看板|Overview)$/.test(name) ? page.locator('.nav, [data-at="more"] main') : page).getByRole("button", { name, exact: true });
     if (!(await button.isVisible())) await page.getByRole("button", { name: /^(更多|More)$/ }).click();
     await button.click();
   };

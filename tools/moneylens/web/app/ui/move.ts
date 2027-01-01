@@ -3,7 +3,7 @@
 // (styles.css names what moves and how long it takes). Where the browser cannot, or the person asks for less motion,
 // the change is made at once. Nothing waits on it, and nothing depends on it having moved.
 
-type Moved = Partial<Record<"ready" | "finished", Promise<unknown>>> | undefined;
+type Moved = Partial<Record<"ready" | "finished", Promise<unknown>>> & { skipTransition?: () => void } | undefined;
 type Moving = Document & { startViewTransition?: (update: () => Promise<void>) => Moved };
 
 /** After the task that changed the state: Preact has drawn it by then (it draws on the microtasks of that task). */
@@ -31,7 +31,15 @@ export function moveTo(change: () => void | Promise<void>, kind?: string): void 
     });
     // (one move can cut another short, and the browser says so to whoever waits on it: nobody does)
     void Promise.resolve(moving?.ready).catch(() => undefined);
-    void Promise.resolve(moving?.finished).catch(() => undefined).finally(() => marked && document.documentElement.classList.remove(marked));
+    // (while it moves, pictures of both lie over the page, and a press finds nothing under them: it ends the move, and the tap
+    // goes to what stands there. Not one of its own kind: filing line after line, a finger that taps twice must not file the
+    // next one unseen)
+    const skip = (): void => moving?.skipTransition?.();
+    if (!marked) addEventListener("pointerdown", skip, true);
+    void Promise.resolve(moving?.finished).catch(() => undefined).finally(() => {
+      removeEventListener("pointerdown", skip, true);
+      if (marked) document.documentElement.classList.remove(marked);
+    });
   } catch {
     // (a transition already under way, or a browser that refuses one: the change is made all the same)
     if (marked) document.documentElement.classList.remove(marked);
