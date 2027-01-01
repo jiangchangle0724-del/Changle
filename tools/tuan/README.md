@@ -165,6 +165,12 @@ comes up from the foot of the screen.
 **A search isn't emptied at each letter** (T223). Till the answer to what's typed is in, what was found a letter ago and what's
 on the phone already stays, as far as it's called so (`calledSo` in `src/client/alike.ts`): a shop's own search, home's, 商家's.
 
+**Nor while a Chinese word is being put together** (T231, `SearchInput` in `src/client/ui/Search.tsx`, every search there is).
+A Chinese keyboard puts the letters in the field first ("zhu rou", ㄓㄨ, 速成's 竹火), and only then the word. They wait for it; left to
+rest a second and a half (a third of one in English, where an Android keyboard holds every word so) are looked for as they are.
+And an Enter that puts the word in isn't an answer: a handler of ours asks `isComposing`, and `keyCode` 229, which is all Safari
+says of it.
+
 **The font of its words comes with the page** (T224): asked for in the head (`index.html`), with the scripts, it's here by the
 first drawing. Left to the styles, it came after it on a first visit, and lines broke anew. Headings are in it too; the site's
 other face, Unbounded, is on no page of this tool, so nothing asks for it or keeps it.
