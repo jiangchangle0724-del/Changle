@@ -140,8 +140,8 @@ eq(play(next, { t: "read", packs: [{ price: "4.49", qty: "12", unit: "each" }, {
 eq(play(now2, { t: "clear" }, { t: "undo" }).packs.map((x) => x.price), ["4.99", "3.99"], "cleared, and put back");
 
 /* ---------- what is said ---------- */
-const DAY10 = new Date(at(10));
-const day10 = { zh: `${DAY10.getMonth() + 1}月${DAY10.getDate()}日`, en: new Intl.DateTimeFormat("en-CA", { month: "short", day: "numeric" }).format(DAY10) };
+// (as the page says that day today: in another year, the year and the month; the days themselves are checked below)
+const day10 = { zh: dayText("zh", at(10)), en: dayText("en", at(10)) };
 const told2 = (packs: Pack[], lang: Lang = "zh", noted = true, name = "鸡蛋") => {
   const look = judge(packs, null);
   const per = (i: number) => {

@@ -260,8 +260,8 @@ function FilmPlayer({ film, show, prep, audio, onDone }: { film: FilmState; show
         const off = (now() - show.at) / 1000 - v.currentTime;
         const far = Math.abs(off);
         if (far > 1.5) v.currentTime += off + 0.1;
-        // (it begins at a tenth of a second and goes on until there is nothing to see of it: not one small step after another)
-        const rate = far > 1.5 || far < 0.04 || (v.playbackRate === 1 && far < 0.1) ? 1 : off > 0 ? 1.05 : 0.95;
+        // (it begins when there is something to put right, and goes on until there is nothing: not one small step after another)
+        const rate = far > 1.5 || far < 0.035 || (v.playbackRate === 1 && far < 0.07) ? 1 : off > 0 ? 1.05 : 0.95;
         if (v.playbackRate !== rate) v.playbackRate = rate;
       }
       if (v.currentTime !== moved.t) moved = { t: v.currentTime, at: performance.now() };
@@ -300,6 +300,9 @@ function FilmPlayer({ film, show, prep, audio, onDone }: { film: FilmState; show
         src={film.url}
         playsInline
         preload="auto"
+        // (an iPad mirrored to a TV stays mirrored: sent over by itself, the film would be seconds late for midnight, and alone on the TV)
+        disableRemotePlayback
+        {...{ "x-webkit-airplay": "deny" }}
         onLoadedMetadata={(e) => film.setLen(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 1)}
         onEnded={() => show && over.current()}
         onError={() => {

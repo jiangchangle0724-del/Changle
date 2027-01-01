@@ -454,7 +454,16 @@ export default function FireShow({ fire, screen, past = false, onDone }: { fire:
       <div className="fire-light" ref={light} aria-hidden="true" />
       <div className="fire-words" role="status" aria-label={step === "count" ? undefined : `${one ? `${one.name}, ` : year ? `${year.word[lang]}, ` : ""}${words}`}>
         {step === "count" ? (
-          left <= from && left > 0 ? (
+          fire.over && left > 0 ? (
+            <>
+              <span className="fire-raise">{zh ? "杯子举起来" : "Raise your glass"}</span>
+              {left <= from && (
+                <b key={left} className="fire-count tabular">
+                  {left}
+                </b>
+              )}
+            </>
+          ) : left <= from && left > 0 ? (
             <b key={left} className="fire-count tabular">
               {left}
             </b>
