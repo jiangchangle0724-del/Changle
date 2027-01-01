@@ -8,7 +8,7 @@ import { MARK } from "./marks";
 import { Language, PlaceButton, PLACES, TABS, type Place } from "./Nav";
 
 /** What each place behind "more" is for, in a line under its name. */
-const ABOUT: Partial<Record<Place, Key>> = { goals: "moreGoals", rules: "moreRules", overview: "moreOverview", report: "moreReport", privacy: "morePrivacy", devices: "moreDevices" };
+const ABOUT: Partial<Record<Place, Key>> = { goals: "moreGoals", trips: "moreTrips", rules: "moreRules", overview: "moreOverview", report: "moreReport", privacy: "morePrivacy", devices: "moreDevices" };
 const phone = () => matchMedia("(max-width: 899px)").matches;
 
 /** More already owns a history step. Keep the heading, keyboard and browser Back on that same step. */

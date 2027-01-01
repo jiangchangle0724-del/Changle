@@ -5,7 +5,7 @@ import type { ComponentChildren } from "preact";
 import { setLang, t, type Key } from "../first-words";
 import { useLang } from "./common";
 
-export type Place = "home" | "ledger" | "import" | "budgets" | "goals" | "rules" | "overview" | "report" | "privacy" | "devices" | "more";
+export type Place = "home" | "ledger" | "import" | "budgets" | "goals" | "trips" | "rules" | "overview" | "report" | "privacy" | "devices" | "more";
 
 const icon = (children: ComponentChildren) => (
   <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width={1.9} stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -18,6 +18,7 @@ const ICONS: Record<Place, ComponentChildren> = {
   import: <><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5" /><path d="M5 19.5h14" /></>,
   budgets: <><path d="M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12z" /><path d="M15 3.9a8.5 8.5 0 0 1 5.1 5.1H15z" /></>,
   rules: <path d="M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1" />,
+  trips: <><rect x="4" y="8" width="16" height="11.5" rx="2" /><path d="M9 8V5.6A1.6 1.6 0 0 1 10.6 4h2.8A1.6 1.6 0 0 1 15 5.6V8M8.5 8v11.5M15.5 8v11.5" /></>,
   goals: <><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4.5" /><path d="M12 12h.01" /></>,
   overview: <><rect x="4" y="4" width="7" height="7" rx="1.6" /><rect x="13" y="4" width="7" height="4.5" rx="1.6" /><rect x="13" y="10.5" width="7" height="9.5" rx="1.6" /><rect x="4" y="13" width="7" height="7" rx="1.6" /></>,
   report: <><path d="M6 3.8h8l4 4v12.4H6z" /><path d="M14 3.8v4h4M9 13h6M9 16.5h6" /></>,
@@ -31,6 +32,7 @@ const LABEL: Record<Place, Key> = {
   import: "navImport",
   budgets: "budgetsTitle",
   goals: "goalsTitle",
+  trips: "tripsTitle",
   rules: "rulesTitle",
   overview: "overviewLink",
   report: "reportTitle",
@@ -55,7 +57,7 @@ export function Language() {
 /** On a phone, these are in the bar; the rest are behind "more", which a computer's rail does without. */
 export const TABS = new Set<Place>(["home", "ledger", "import", "budgets", "more"]);
 /** Every place an open vault has, in the rail's order. */
-export const PLACES: readonly Place[] = ["home", "ledger", "import", "budgets", "goals", "rules", "overview", "report", "privacy", "devices"];
+export const PLACES: readonly Place[] = ["home", "ledger", "import", "budgets", "goals", "trips", "rules", "overview", "report", "privacy", "devices"];
 
 /**
  * The button of one place, as the bar, the rail and the "more" screen all draw it. `about`: on the "more" screen, with

@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.53, 26 December 2026 / 版本 0.53，2026 年 12 月 26 日。It records the choices the requirements leave to this document
+Version 0.57, 1 January 2027 / 版本 0.57，2027 年 1 月 1 日 (0.54 to 0.56 are of changes still under review / 0.54 到 0.56 是还在审的改动)。It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -129,6 +129,10 @@ as it is: no policy, no request and nothing kept that was not before.
 Version 0.53 adds the flowers (1.37): the person's months and year drawn on a canvas with WebGL, and a picture of a
 month's or the year's they can keep or send. No policy, no request and nothing kept that was not before.
 版本 0.53 加入花（1.37）：每个月和一整年用 WebGL 画在画布上，一个月或者一年的那朵花可以存成图或者发出去。安全策略、请求、留下的东西都没有变。
+
+Version 0.57 adds trips (1.40): where somebody has been, worked out on the device from the lines they have, and a map drawn
+from what the app carries. No request, no permission and no store is added; no sign-in, session, encryption or sync code changes.
+版本 0.57 加入旅行（1.40）：在设备上从已有的流水里看出去过哪，地图用应用自带的数据画。没有多发请求、没有多要权限、没有多存一处；登录、会话、加密、同步的代码没有动。
 
 ## 1. The vault
 
@@ -3266,3 +3270,30 @@ page. Nothing is stored.
 
 **Tests.** `tests/bloom.test.ts` and `tests/yearstory.test.ts` (the counting), `scripts/check-app.ts` (a tap on a petal,
 the story to its end, the year's picture with and without amounts, a month's).
+
+### 1.40 Where somebody has been (ACC-13, 1 January 2027)
+
+The app says where its owner has been, when, and what it took (`src/app/trips.ts`, `whereabouts.ts`, `towns.ts`; the map is
+`map.ts` and `earth.ts`; the screens `Trips.tsx`, `TripMap.tsx`, and parts of `Review.tsx`, `Year.tsx`, `Insights.tsx` and
+`Answer.tsx`). Written by Claude. It touches no sign-in, session, vault encryption, sync or authorization code, so SEC-9 asks
+for no second reviewer.
+
+**What it is made from.** Only the lines already in the open vault: the town that a card's slip prints after the shop's name,
+or the currency that was paid in. The device's own position is never asked for, and the page's policy still forbids it.
+
+**What leaves the device.** Nothing. The towns, the land and the places' positions are in the app's own script, the same for
+everybody; no map, tile or place is fetched, so neither this server nor anybody else learns where somebody was from what their
+page asks for. Nothing of it is in the usage counts, the survey or the statistics.
+
+**What is kept.** Not the trips: they are worked out again from the lines each time, and go with the page. What the person says
+of one is kept with their records, encrypted as those are: on a line, that it is of a trip or of none (`Txn.trip`), and that one
+was no trip (a `notice`). Both go when the line or the vault goes.
+
+| Threat | How | What stands against it |
+|---|---|---|
+| Somebody looking over the person's shoulder, or at their open device, sees where they were | A screen that says it plainly | It says no more than the lines beside it do; it is behind the same sign-in, and on no picture that can be taken along (1.37) |
+| A wrong trip is told as if it were so | A web shop's line names its company's town | Signs are weighed (`trips.ts`): a website, a monthly charge and a place gone to every week are none; flights and rooms paid for before are only offered; "this wasn't a trip" is one press, and can be taken back |
+| The person's word is lost or put on another line | The line a trip is known by is removed, or its copy is | A word on a trip that is not there counts for nothing; of two copies the one the person said something of is kept (`transactions.ts`) |
+
+**Tests.** `tests/trips.test.ts`, `tests/map.test.ts`, `tests/ask-trips.test.ts` (invented shops in real towns), and the walk
+(`scripts/check-app.ts`: the demo's trips, and that the app's pages ask for nothing but its own files).

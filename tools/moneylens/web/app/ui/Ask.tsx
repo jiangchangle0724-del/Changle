@@ -26,7 +26,7 @@ let serial = 0;
 const SIGNS = {
   waiting: MARK.back, tax: MARK.agreed, left: SIGN.balance, where: signOf("investing"), why: signOf("interest"), bills: MARK.month, kept: SIGN.kept, subscriptions: SIGN.recurring,
   have: signOf("pay"), largest: signOf("shopping"), often: signOf("dining"), payday: signOf("pay"), budget: signOf("fees"),
-  end: signOf("interest"), endNext: signOf("interest"), christmas: signOf("gifts"), lunar: signOf("gifts"), save: MARK.look,
+  end: signOf("interest"), endNext: signOf("interest"), christmas: signOf("gifts"), lunar: signOf("gifts"), save: MARK.look, trips: signOf("travel"),
 } as const;
 
 /** `note`: how one differs from what was asked. */

@@ -131,3 +131,5 @@
 @media (prefers-reduced-motion: reduce) {
   .ask-next .chip { animation: none; }
 }
+/* (where they have been: TripMap.tsx) */
+.ask-map { display: block; width: calc(100% + var(--space-4) * 2); height: calc(var(--space-12) * 3.9); margin-inline: calc(var(--space-4) * -1); }

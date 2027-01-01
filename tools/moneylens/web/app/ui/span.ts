@@ -3,9 +3,8 @@ import { getLang, t } from "../i18n";
 import { todayHere } from "./common";
 import { dayText } from "./meters";
 
-/** The first and the last day. A month is said once: 「8 月 1 日 – 30 日」. An English day that says its year says both whole. */
-export function spanText({ from, to }: { from?: string; to?: string }): string {
-  const today = todayHere();
+/** The first and the last day. A month is said once: 「8 月 1 日 – 30 日」. An English day that says its year says both whole. `today`: or a day of the year it is about, which goes without saying. */
+export function spanText({ from, to }: { from?: string; to?: string }, today = todayHere()): string {
   if (!from || !to) return t("manyNoDays");
   const first = dayText(from, today);
   if (from === to) return first;

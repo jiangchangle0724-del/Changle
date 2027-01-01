@@ -19,6 +19,7 @@ export const FIRST = {
   budgetsSpent: { zh: "花了 {spent}，预算 {amount}", en: "{spent} of {amount}" },
   rulesTitle: { zh: "规则和商家名", en: "Rules and names" },
   goalsTitle: { zh: "目标", en: "Goals" },
+  tripsTitle: { zh: "旅行", en: "Trips" },
   goalsSet: { zh: "定目标", en: "Set a goal" },
   goalsSaved: { zh: "存了 {saved}，目标 {target}", en: "{saved} saved of {target}" },
   goalsReached: { zh: "到了", en: "Reached" },

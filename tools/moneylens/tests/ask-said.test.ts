@@ -50,7 +50,7 @@ const SAID: readonly (readonly [string, readonly string[]])[] = [
   ["count", [
     "超过 100 的有几笔", "有多少笔流水", "这个月喝了几杯奶茶", "这个月点了几次外卖", "50 块以下的有多少笔", "没有分类的有几笔", "how many times did I order delivery last month", "how many uncategorized transactions", "今年看了几次电影",
     "how many paycheques did I get this year", "how many times did I eat out last month", "多少笔没分类", "上个月在外面吃了几顿", "一百块以上的消费有几笔", "上个月取了几次现金", "how many times did I withdraw cash", "上个月一共喝了几杯咖啡",
-    "今年旅游花了几次", "50 到 100 之间的有几笔", "how many trips did I take this year", "how many purchases between 50 and 100", "去 Costco 几次了", "上个月在星巴克喝了几次", "这个月叫了几次外卖",
+    "今年旅游花了几次", "50 到 100 之间的有几笔", "how many purchases between 50 and 100", "去 Costco 几次了", "上个月在星巴克喝了几次", "这个月叫了几次外卖",
     "how many times did I go to Starbucks",
   ]],
   ["average", [
@@ -112,7 +112,7 @@ const SAID: readonly (readonly [string, readonly string[]])[] = [
     "what's uncategorized", "where did I eat last weekend", "三百块以上的有哪些", "有没有扣了两次的", "anything over 300", "charged twice", "show me December",
   ]],
   ["latest", [
-    "上次加油是什么时候", "when did I last buy gas", "上次旅行花了多少", "最近一笔是什么", "上次去 Costco 花了多少", "这个月工资到了吗", "利息收入多少", "GST 退税多少", "牛奶金到了吗", "last time I went to Costco", "did I get paid yet",
+    "上次加油是什么时候", "when did I last buy gas", "最近一笔是什么", "上次去 Costco 花了多少", "这个月工资到了吗", "利息收入多少", "GST 退税多少", "牛奶金到了吗", "last time I went to Costco", "did I get paid yet",
     "how much GST credit did I get", "how long since I last went to Costco", "what did I buy at Costco last time", "最近一次看电影是哪天", "税后收入多少", "上次还信用卡是什么时候", "信用卡还了多少", "政府补助多少", "碳税补贴到了吗",
     "did my rent go through", "has rent been paid", "when did I last pay rent", "what's the last thing I bought", "what did I buy last", "when was my last paycheque", "水电费上次交是什么时候", "房租交了吗",
     "水电费交了没", "工资到账了吗", "上次发工资是哪天", "上次发了多少工资", "上次剪头发多少钱", "how much was my last paycheck", "did my paycheck come in", "is rent paid", "when did I last eat out", "最近一次交房租是哪天", "储蓄账户利息多少",
@@ -219,6 +219,9 @@ const SAID: readonly (readonly [string, readonly string[]])[] = [
   ["waiting", [
     "谁欠我钱", "退货的钱到了没", "who owes me money", "has my refund arrived", "朋友欠我多少钱", "报销到了没有", "退的货款收到了吗", "how much do my friends owe me", "谁还没还我钱", "别人欠我多少", "我垫了多少钱", "AA 的钱都收回来了吗", "有多少钱还没报销",
     "who hasn't paid me back", "how much am I owed", "还有谁没还钱", "报销的钱回来了没", "朋友欠我多少",
+  ]],
+  ["trips", [
+    "how many trips did I take this year", "上次旅行花了多少", "去年去了哪些地方", "去托菲诺花了多少", "when did I go to Whistler", "最贵的一次旅行", "去惠斯勒待了几天", "how much was my trip to Tofino", "where did I travel this year", "在托菲诺吃饭花了多少",
   ]],
   ["tax", [
     "报税要准备什么", "可以抵税的有哪些", "医药费可以报税吗", "今年的房租可以报税吗", "can I write off my rent", "when are taxes due", "今年的税什么时候报", "报税能退多少", "报税还差什么", "今年能退多少税", "医药费能抵税吗", "what's missing for my taxes",

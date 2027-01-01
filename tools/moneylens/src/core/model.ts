@@ -228,6 +228,8 @@ export type Txn = {
   tax?: string;
   /** The user's split of this amount over categories. The parts add up to `amount`. */
   splits?: { category: string | null; amount: number; note?: string }[];
+  /** The user's word on a trip (src/app/trips.ts): the id of a line of the one this is of too, or "no" for none. */
+  trip?: string;
   /** What somebody paid back of a line the user paid for others too: that line's id (src/app/paidback.ts). It is filed where that one is. */
   back?: string;
   /** How much of this payment is to come back, as the user says: what friends owe of it, a return, what work pays for (ACC-11; more than nothing). */

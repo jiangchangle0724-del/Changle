@@ -15,6 +15,8 @@ import type { Store } from "../vault/sync";
 import { feastAt } from "./feasts";
 import { isETransfer } from "../core/how";
 import { fits, read, type Asked, type LinesOf, type Part, type Word } from "./asked";
+import { tripAsked, type TripsTold } from "./asktrips";
+import { tripsOf } from "./trips";
 import { balancesOn } from "./balances";
 import { budgetsOf, progressOf, type Progress } from "./budgets";
 import { cardsAhead, lastPlanned, thenOf, type Move, type Then } from "./calendar";
@@ -165,7 +167,9 @@ export type Told =
   /** How long until so much more is kept, at what is kept in a month. */
   | { about: "saveup"; currency: string; amount: number; each: number; months: number }
   /** How many months what there is would last, at what a month takes. */
-  | { about: "runway"; currency: string; have: number; each: number; months: number };
+  | { about: "runway"; currency: string; have: number; each: number; months: number }
+  /** Where they have been, and what it took (ACC-13). */
+  | TripsTold;
 /** `cover`: how much of what is asked about the statements tell of, when that is not all; or, with nothing in for two months, where they stopped. */
 export type AskResult =
   | { status: "unknown"; word?: string; help?: boolean }
@@ -848,6 +852,8 @@ export function ask(question: string, book: Store, today: Day): AskResult {
   if (STOPPED.test(text) && /订阅|会员|subscri|member/i.test(text)) return stoppedOnes(book, today);
   if (UNUSED.test(text) && /订阅|会员|subscri|member/i.test(text)) return look("有哪些订阅", book, today);
   if (OVERDUE.test(text)) return look("信用卡什么时候还", book, today);
+  const trips = tripAsked(text, book, today);
+  if (trips) return { status: "told", told: trips, chips: [] };
   const moves = movedInto(text, book, today);
   if (moves) return moves;
   const back = refunded(text, book, today);
@@ -1393,7 +1399,7 @@ export function inTurn(question: string, last: string | undefined, book: Store, 
 // ---- what to ask
 
 /** What is worth asking of this book today, the most telling first. */
-export type Idea = "waiting" | "christmas" | "lunar" | "save" | "tax" | "left" | "where" | "why" | "bills" | "end" | "endNext" | "kept" | "subscriptions" | "have" | "largest" | "often" | "payday" | "budget";
+export type Idea = "waiting" | "trips" | "christmas" | "lunar" | "save" | "tax" | "left" | "where" | "why" | "bills" | "end" | "endNext" | "kept" | "subscriptions" | "have" | "largest" | "often" | "payday" | "budget";
 export function ideasOf(book: Store, today: Day): { idea: Idea; merchant?: string }[] {
   const store = inOne(book);
   return onceFor(store, `ask ideas ${today}`, () => {
@@ -1406,6 +1412,9 @@ export function ideasOf(book: Store, today: Day): { idea: Idea; merchant?: strin
       if (since > -3 && since < 22 && home.months.some((m) => m.first <= monthOf(at!.from))) out.push({ idea });
     }
     if (taxSeason(today)) out.push({ idea: "tax" });
+    // (and after a trip, until its last statement has been looked at)
+    const trip = tripsOf(rawOf(store))[0];
+    if (trip && trip.to <= today && daysBetween(trip.to, today) < 60) out.push({ idea: "trips" });
     if (home.lefts.length) out.push({ idea: "left" });
     out.push({ idea: "where" });
     if (standing && "by" in standing && !standing.near && standing.by > 0 && main!.first === monthOf(today)) out.push({ idea: "why" });

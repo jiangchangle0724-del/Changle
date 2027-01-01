@@ -279,6 +279,7 @@ change to `web/app/ui/motion.ts`, `sheet.ts` or what the styles say of a view tr
 | `web/app/ui/Money.tsx`, `rates.ts` | What of the home's month was in other currencies, how it is told in one, and the rates that is done by: asked of this server, kept on the device |
 | `web/app/ui/Round.tsx` | On a merchant's own lines: what of it keeps coming round, and that it is cancelled, as the person says (ACC-12). What that leaves out is `src/app/cancelled.ts` (`Charge.over`, which `comingRound` goes by); what was charged all the same, `cancelling.ts` |
 | `web/app/ui/PaidBack.tsx` | What friends pay back (ACC-10), and what is still to come back of a payment (ACC-11: by how many it was shared, all of it, or a sum, with the words to send the others): the line that money which came was for, among the likeliest; in the quick sort, where one is likely, and in a line's own panel, from either side. Which they are, how likely, and what was the person's own is `src/app/paidback.ts`; that the money is filed where that line is, `classify` (`Txn.back`) |
+| `web/app/ui/Trips.tsx`, `TripMap.tsx`, `tripname.ts` | Where the person has been (ACC-13; "Where somebody has been", below): the year's trips in flower, the one in sight on its map, its days, and what may have been paid for it beforehand. The map is in the year's story and in an answer too |
 | `web/app/ui/CardBill.tsx` | What a card's last statement asks for: on the card's transactions, and where its statement was just saved (several are one list). How much is left of it, and what has been paid since, is `src/app/dues.ts`, which the home, the month's calendar and Ask go by too; the day for the phone's calendar is `src/app/ics.ts` |
 | `web/app/ui/Coming.tsx` | The month's calendar of pay and bills: the account's balance on each day, known then expected (`monthPlan` in `src/app/calendar.ts`), the days, and the list of what comes next. `thenOf` is the same for one day ahead: what Ask says of the month's end, of a bill, or of the lowest day in between |
 | `web/app/ui/line.ts`, `run.ts`, `pace.tsx` | What the line charts share: a smooth line and an element's size, a finger or the pointer running along it, and the month's own line and its days by depth |
@@ -333,6 +334,40 @@ settings.
 The main site's part of signing in is one page of the site, `site/src/tools/Finance.tsx`
 (changle.ca/tools/finance), with its plain half in `financeDoor.ts` and its tests in
 `site/tests/finance.test.ts`.
+
+## Where somebody has been
+
+A card's slip names the town its shop is in. `src/app/whereabouts.ts` reads it off a line (`VELVETSPOON MEAL TOFINO BC`,
+`KOMOREBI NOODLES TOKYO JPN`, or only the money that was paid in), by the list in `src/app/towns.ts`: three hundred places
+people here go to, each with its name in Chinese and English and the towns that count as it. `src/app/trips.ts` makes trips of
+them, for the whole book at once (`tripsOf`), and keeps none of it:
+
+- **Home** is the Canadian place with the most days of lines within eleven weeks of a day, so somebody who moved has two.
+- **Away** is days of lines elsewhere with none at home between them. Each part of the world is looked at by itself (`ZONES`),
+  and what is there is **weighed**: a place to eat, to fill up or to buy groceries is one, another shop half, a till's mark a
+  little more. Two make a trip; in a town where web shops have their offices (`OFFICES`), two and a half.
+- **No sign** of being anywhere: websites, apps, airlines and hotel sites (`ONLINE`), what is charged from one far town month
+  after month, a place gone to six times in four months, and days on which lunch goes on being bought at home.
+- **In China** everything is paid with Alipay or WeChat Pay, whose lines name no town, and half of Vancouver's noodle shops take
+  them too. Somebody is there (`inAnApp`) who eats and rides on them on four days or more, while nothing is eaten at home by
+  the card they usually eat with, and that card's statements of those days are here to say so. The cities are told by their
+  metros (「北京地铁」). Where a card says Tokyo on those days, it was Tokyo.
+- **What a trip took** is what was spent in its towns, rides and meals with no town on those days, and the ferry or the airport
+  on its first and last day; not the phone or the gym, which go on wherever somebody is. A room in the very place counts
+  whenever it was paid for; any other room or flight is offered (`offered`) and counts when the person says so (`countFor`).
+
+**A place is missing**, or is called something else: a line in `towns.ts` (province, state or country; Chinese; English; the
+towns), then the map again, which wants the place's position:
+
+    npm i --prefix /tmp/geo --ignore-scripts world-atlas topojson-client cities.json
+    npx tsx scripts/earth/build.ts /tmp/geo
+
+That writes `src/app/earth.ts`: the land as dots in three sizes (the coast here, North America, the world) and every place's
+latitude and longitude. `src/app/map.ts` chooses the finest that has all of a trip, and draws the ways. Where the data is from
+is in `web/app/licences/earth.txt`, which ends up in `/licences.txt`.
+
+`tests/trips.test.ts` has an invented year with six trips in it (`tests/triphelp.ts`) and what is no trip; `tests/map.test.ts`
+has every place on the map; a new way of asking goes into `src/app/asktrips.ts` with a line in `tests/ask-trips.test.ts`.
 
 ## The store: where records are kept
 
@@ -1019,6 +1054,19 @@ be counted. The rules they keep:
 To look at them without a graphics card: Chrome with `--use-angle=swiftshader --enable-unsafe-swiftshader`; a few frames
 a second is right there. `data-moving` on the canvas goes when everything has come to rest. On an iPhone: the label
 `ios-moneylens` on a pull request (`scripts/ios/tour.js` goes through the year's story and a month's picture too).
+
+### The map (2027-01-01)
+
+Under a trip, in the year's story and in an answer (`TripMap.tsx`; `src/app/map.ts` has the geometry):
+
+* Land is dots, smaller towards the edges, as a printed picture fades out. No borders, no names and no roads: what a place is
+  called stands beside the map, in both languages.
+* It comes as near as the trip in sight allows, home and all of its places well inside. All of a year's trips together are on
+  one map only where all of them are asked about.
+* Home is an ink disc with a house. The way there and between the places bows upwards and draws itself once, in the order of
+  the days; where most of them were spent a flower of five petals opens, in the colours of what it took (never five yellow
+  ones). Other places are cobalt dots, other trips' pale ones, and a tap chooses the nearest.
+* Nothing is fetched for it, ever: who asks for a map of a place tells somebody where they are or were.
 
 ## Optional spending statistics (group averages only), C58–C60
 

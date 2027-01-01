@@ -5,7 +5,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { bloomOf, worthOf, yearBloom } from "../../../src/app/bloom";
 import { bookOf } from "../../../src/app/ledger";
+import { furthest } from "../../../src/app/map";
 import { ownNames } from "../../../src/app/names";
+import { tripsOf, type Trip } from "../../../src/app/trips";
 import { storyOf, type YearStory } from "../../../src/app/yearstory";
 import type { Store } from "../../../src/vault/sync";
 import { getLang, t } from "../i18n";
@@ -18,9 +20,11 @@ import { gestures } from "./motion";
 import { inksOf, roundText } from "./petals";
 import { parted } from "./sentence";
 import { useSheet } from "./sheet";
+import { TripMap } from "./TripMap";
+import { comma, named, tripName, whole as together } from "./tripname";
 import { yearStage, type Scene, type YearCast, type YearStage } from "./yearstage";
 
-type Step = Scene | "poster";
+type Step = Scene | "trips" | "poster";
 /** The second colour of the flower for the place gone to most, toward its heart: never one of yellow alone, which is for a funeral. */
 const INNER: Record<string, string> = { groceries: "dining", dining: "groceries", shopping: "subscriptions", entertainment: "shopping" };
 /** The days of the week (Monday is 0) in the order of the petals. */
@@ -80,7 +84,9 @@ function Told({ story, store, lang, close }: { story: YearStory; store: Store; l
     const worth = worthOf([whole]), made = yearBloom(whole, months, worth);
     return { worth, ...made, order: made.bloom.parts.map((p) => p.category) };
   }, [story]);
-  const steps = useMemo((): Step[] => ["fall", "months", ...(most ? ["month" as const] : []), "year", ...(place ? ["place" as const] : []), ...(week ? ["week" as const] : []), ...(bloom.seeds > 0 ? ["kept" as const] : []), "back", ...(flat ? [] : ["poster" as const])], [story, flat]);
+  // (where they have been this year, from the first on: ACC-13)
+  const trips = useMemo(() => tripsOf(store).filter((x) => x.from.startsWith(story.year)).reverse(), [store, story]);
+  const steps = useMemo((): Step[] => ["fall", "months", ...(most ? ["month" as const] : []), "year", ...(place ? ["place" as const] : []), ...(trips.length ? ["trips" as const] : []), ...(week ? ["week" as const] : []), ...(bloom.seeds > 0 ? ["kept" as const] : []), "back", ...(flat ? [] : ["poster" as const])], [story, flat]);
   const step = steps[at]!, amount = (n: number): string => amountText(n, currency);
 
   useEffect(() => {
@@ -105,7 +111,7 @@ function Told({ story, store, lang, close }: { story: YearStory; store: Store; l
     return () => { live = false; it.removeEventListener("webglcontextlost", lost); it.removeEventListener("webglcontextrestored", again); stage.current?.stop(); stage.current = null; };
   }, [story]);
   const shown = useRef<Scene>("fall");
-  shown.current = step === "poster" ? "back" : step;
+  shown.current = step === "poster" ? "back" : step === "trips" ? "year" : step;
   useEffect(() => { stage.current?.go(shown.current); }, [step]);
   /** The words that stand beside petals go where those are. */
   const moved = (): void => {
@@ -155,6 +161,7 @@ function Told({ story, store, lang, close }: { story: YearStory; store: Store; l
   return <div class={`year-scene is-${step}${tint === undefined ? "" : ` ${categoryClass(tint)}`}`} ref={root}>
     <div class="year-sky" aria-hidden="true" />
     <canvas class="year-stage" ref={canvas} aria-hidden="true" />
+    {step === "trips" && <TripMap class="year-map" trips={trips} label={t("tripsMap", { list: trips.map(tripName).join(comma()) })} />}
     <div class="year-touch" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} />
     {(step === "months" || step === "week") && !flat && <ol class={`year-spots is-${step}`} key={step} ref={spots} aria-hidden="true">
       {step === "months" ? months.map((m) => <li key={m.month}><span>{shortMonth(m.month)}</span></li>) : ROUND.map((day) => <li key={day}><span class={day === week!.top ? "is-top" : undefined}>{weekday(day, lang === "zh" ? "narrow" : "short")}</span></li>)}
@@ -184,6 +191,7 @@ function Told({ story, store, lang, close }: { story: YearStory; store: Store; l
         <h2 class="year-big">{names.merchant(place.merchant)}</h2>
         <Said>{t("yearPlaceWhy", { n: place.times, amount: amount(place.amount) })}</Said>
       </>}
+      {step === "trips" && <Away trips={trips} currency={currency} />}
       {step === "week" && week && <>
         <p class="year-small">{t("yearWeek")}</p>
         <h2 class="year-big">{weekday(week.top, "long")}</h2>
@@ -211,6 +219,17 @@ function Told({ story, store, lang, close }: { story: YearStory; store: Store; l
         : <button type="button" class="btn btn-primary btn-lg" onClick={close}>{t("yearClose")}</button>}
     </div>}
   </div>;
+}
+
+/** The days away from home, what they took, and the furthest of them. */
+function Away({ trips, currency }: { trips: readonly Trip[]; currency: string }) {
+  const days = trips.reduce((n, x) => n + x.days, 0), spent = trips.reduce((n, x) => n + (x.sums.find((s) => s.currency === currency)?.spent ?? 0), 0);
+  const far = furthest(trips[0]!.home, trips.flatMap((x) => x.places)), amount = amountText(spent, currency);
+  return <>
+    <p class="year-small">{t("yearAway")}</p>
+    <h2 class="year-big">{t("tripsDays", { n: days })}</h2>
+    <Said>{trips.length > 1 ? t("yearAwayWhy", { n: trips.length, amount }) + (far ? t("yearAwayFar", { place: together(named(far)) }) : "") : t("yearAwayOne", { place: tripName(trips[0]!), amount })}</Said>
+  </>;
 }
 
 /** What the year's flower is made of: the largest categories, each brought forward in turn, or by a tap. */

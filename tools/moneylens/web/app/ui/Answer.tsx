@@ -21,12 +21,17 @@ import { Chevron, Sign, Swatch } from "./glyphs";
 import { insightText, signFor } from "./Insights";
 import type { LedgerPick } from "./ledger-shared";
 import { smoothPath, useSize } from "./line";
+import type { TripsTold } from "../../../src/app/asktrips";
+import type { Trip } from "../../../src/app/trips";
 import { heldName, MerchantName, merchantText } from "./MerchantName";
 import { dayText, Dial, goalShare, useSpendBars } from "./meters";
 import { BudgetMeter, budgetSpent, budgetWords, goalWords } from "./rings";
 import { coverText, Light, Story } from "./MonthCard";
 import { amounts, parted } from "./sentence";
 import { TAX_COLOUR, TAX_NAME, taxSum } from "./tax-words";
+import { spanText } from "./span";
+import { TripMap } from "./TripMap";
+import { comma, named, tripName, whole as fullName } from "./tripname";
 
 type Lines = { ids: readonly string[]; parts?: Map<string, number> };
 type Ways = { see: (lines: Lines) => void; to: (place: WayTo, at?: CalendarAt) => void; spent: (pick: LedgerPick) => void };
@@ -116,6 +121,35 @@ function LineList({ lines, currency, today, own }: { lines: AskLine[]; currency:
     <span class="ahead-name"><MerchantName name={l.merchant} own={own} /></span>
     <span class={`ahead-amount${l.amount > 0 ? " is-pay" : ""}`}>{l.amount > 0 ? "+" : ""}{amountText(Math.abs(l.amount), currency)}</span>
   </span></li>)}</ul>;
+}
+
+/** Where they have been (asktrips.ts): one trip, with what it went on; or several, on the map, each a press away. */
+function Trips({ told, words: { today, categoryText }, ways }: { told: TripsTold; words: Words; ways: Ways }) {
+  const { trips, what, only, part } = told, time = told.when ? whenSaid(told.when, today) : "", place = told.place && fullName(named(told.place)), zh = getLang() === "zh";
+  if (!trips.length) return <Card said={tidied(t(place ? "askTripsNoPlace" : "askTripsNone", { time, place: place ?? "" }))} light="travel" />;
+  const [one] = trips, { currency } = one!.sums[0]!, sumOf = (x: Trip): number => x.sums.find((s) => s.currency === currency)?.spent ?? 0, sum = trips.reduce((n, x) => n + sumOf(x), 0), days = trips.reduce((n, x) => n + x.days, 0);
+  const amount = (n: number): string => amountText(n, currency), span = (x: Trip): string => spanText(x), top = one!.sums[0]!.shares[0]?.category ?? null;
+  const go = trips.length === 1 ? { go: () => ways.to({ trip: one!.id }), more: t("askTripGo") } : { go: () => ways.to({ trip: one!.id }), more: t("askTripsGo") };
+  if (only) return <Card said={tidied(t("askTripsOnly", { time, place: place ?? trips.map(tripName).join(comma()), category: only.categories.map(categoryText).join(t("askAnd")) }))} figure={amount(only.amount)} value={only.amount} light={only.categories[0]!} {...(only.ids.length ? { go: () => ways.see({ ids: only.ids }) } : {})} />;
+  if (part) return <Card said={tidied(t("askTripsIn", { place: place! }))} figure={amount(part.amount)} value={part.amount} light={top} story={amounts(t("askTripPart", { place: tripName(one!), span: span(one!), amount: amount(sumOf(one!)) }))} {...go} />;
+  const rows = trips.length > 1 && <ul class="ask-rows">{trips.slice(0, 8).map((x) => <li key={x.id}><button type="button" class="ask-row" onClick={() => ways.to({ trip: x.id })}>
+    <Swatch category={x.sums[0]!.shares[0]?.category ?? null} />
+    <span class="ask-row-words"><strong>{tripName(x)}</strong><small>{span(x)}{x.days > 1 && ` · ${t("tripsDays", { n: x.days })}`}</small></span>
+    <strong>{amountText(x.sums[0]!.spent, x.sums[0]!.currency)}</strong><Chevron />
+  </button></li>)}</ul>;
+  const map = <TripMap class="ask-map" trips={trips} label={t("tripsMap", { list: trips.map(tripName).join(comma()) })} />;
+  if (trips.length === 1) {
+    const x = one!, said = `${tripName(x)}${zh ? "，" : ", "}${span(x)}`, per = x.days > 1 ? t("askTripStory", { n: x.days, each: amount(Math.round(sumOf(x) / x.days)) }) : undefined;
+    if (what === "when") return <Card said={tidied(t("askTripWhen", { place: tripName(x) }))} figure={dayText(x.from, today)} word light={top} story={together(x.days > 1 && t("askTripLasted", { n: x.days }), t("askTripAgo", { ago: awayText(x.to, today) }))} {...go}>{map}</Card>;
+    if (what === "days") return <Card said={said} figure={t("tripsDays", { n: x.days })} word light={top} story={amounts(t("askTripSpent", { amount: amount(sumOf(x)) }))} {...go}>{map}</Card>;
+    return <Card said={said} figure={amount(sumOf(x))} value={sumOf(x)} light={top} story={per} {...go}>
+      {what === "cost" ? <ul class="ask-rows">{x.sums[0]!.shares.filter((s) => s.amount > 0).slice(0, 4).map((s) => <li class="ask-row" key={s.category ?? ""}><Swatch category={s.category} /><span class="ask-row-words"><strong>{categoryText(s.category)}</strong></span><strong>{amount(s.amount)}</strong></li>)}</ul> : map}
+    </Card>;
+  }
+  const story = amounts(t("askTripsStory", { days, amount: amount(sum) }));
+  return what === "where" ? <Card said={tidied(t(place ? "askTripsTo" : "askTripsWhere", { time, place: place ?? "" }))} story={story} light={top}>{map}{rows}</Card>
+    : what === "count" || what === "days" ? <Card said={tidied(t(place ? "askTripsTo" : "askTripsCount", { time, place: place ?? "" }))} figure={what === "days" ? t("tripsDays", { n: days }) : t("askTripsTimes", { n: trips.length })} word light={top} story={story}>{map}{rows}</Card>
+      : <Card said={tidied(t(place ? "askTripsTo" : "askTripsCount", { time, place: place ?? "" }))} figure={amount(sum)} value={sum} light={top} story={t("askTripsOf", { n: trips.length, days })}>{map}{rows}</Card>;
 }
 
 /** The accounts an amount is made of, each in its own colour (Accounts.tsx). */
@@ -399,6 +433,7 @@ function Stands({ told, cover, p, words, ways, accounts }: { told: Told; cover?:
         <strong class={i.missing ? "ask-up" : undefined}>{i.missing ? t("askStatementMissing", { n: i.missing }) : i.next ? t("askStatementNext", { day: dayText(i.next.ready, today) }) : ""}</strong>
       </li>)}</ul></Card>;
     }
+    case "trips": return <Trips told={told} words={words} ways={ways} />;
     case "inside": return <Card said={t(told.hours ? "askHours" : "askInside")} />;
     case "stopped": return told.items.length === 0 ? <Card said={t("askStoppedNone")} /> : <>{told.items.map(({ currency, lines }) => <Card key={currency} said={t("askStopped")} light="subscriptions" story={t("askStoppedHow")} go={() => ways.see({ ids: lines.map((l) => l.id) })}>
       <LineList lines={lines} currency={currency} today={today} own={own} />

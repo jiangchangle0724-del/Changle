@@ -7,7 +7,9 @@ import type { Store } from "../vault/sync";
 import { usualOf } from "./average";
 import { BOOK, groupOf } from "./ledger";
 
-/** Where the demo's person spends, every name invented. (The grocer has no category of its own: its name's does.) */
+/** Where the demo's person lives, as a card's slip says it: every shop is there that says nothing else. */
+const HOME = "VANCOUVER BC";
+/** Where they spend, every name invented. (The grocer has no category of its own: its name's does.) */
 const SHOPS = {
   grocer: { text: "芽灯 SPROUTLAMP", category: undefined },
   market: { text: "麦垛市场 HAYBALE MARKET", category: "groceries" },
@@ -23,6 +25,13 @@ const SHOPS = {
   dentist: { text: "月贝牙科 MOONCOWRIE DENTAL", category: "health", note: "洗牙，保险报了大部分 · A cleaning, most of it paid by insurance" },
   travel: { text: "灯舟旅行 DRIFTLANTERN TRAVEL", category: "travel" },
   gifts: { text: "丝结礼物 TULLEKNOT GIFTS", category: "gifts" },
+  // (and where they have been: a night in the mountains, three days by the sea. ACC-13)
+  lift: { text: "雪哨缆车 SNOWPIPE GONDOLA", category: "entertainment", at: "WHISTLER BC" },
+  hearth: { text: "松炉小馆 PINEHEARTH KITCHEN", category: "dining", at: "WHISTLER BC" },
+  inn: { text: "浪阁旅馆 WAVELOFT INN", category: "travel", at: "TOFINO BC" },
+  fish: { text: "潮铃鱼屋 TIDEBELL FISH HOUSE", category: "dining", at: "TOFINO BC" },
+  bakery: { text: "雾勺面包 FOGSPOON BAKERY", category: "dining", at: "TOFINO BC" },
+  diner: { text: "溪口小馆 BROOKMOUTH DINER", category: "dining", at: "PORT ALBERNI BC" },
 } as const;
 
 /**
@@ -32,12 +41,12 @@ const SHOPS = {
 const MONTHS: readonly (readonly (readonly [day: number, shop: keyof typeof SHOPS, cents: number])[])[] = [
   [
     [3, "grocer", 9240], [4, "coffee", 545], [6, "supper", 5240], [7, "ride", 1840], [9, "courts", 2400], [10, "grocer", 11315], [11, "coffee", 680], [12, "sundries", 4690],
-    [13, "market", 4385], [14, "noodles", 2875], [16, "dentist", 2245], [17, "grocer", 8890], [19, "home", 8900], [20, "supper", 6115], [21, "cinema", 3200], [21, "ride", 2215],
+    [13, "market", 4385], [14, "noodles", 2875], [16, "dentist", 2245], [17, "grocer", 8890], [19, "home", 8900], [20, "hearth", 6115], [21, "lift", 3200], [21, "ride", 2215],
     [22, "noodles", 2140], [24, "grocer", 12460], [25, "coffee", 725], [27, "market", 3870],
   ],
   [
-    [3, "grocer", 8640], [4, "coffee", 540], [5, "travel", 61200], [8, "supper", 6890], [11, "grocer", 9915], [12, "coffee", 685], [17, "sundries", 6240], [18, "travel", 48650],
-    [18, "ride", 3480], [18, "supper", 7420], [19, "supper", 5460], [20, "noodles", 3315], [25, "grocer", 10380], [28, "market", 2960],
+    [3, "grocer", 8640], [4, "coffee", 540], [5, "travel", 61200], [8, "supper", 6890], [11, "grocer", 9915], [12, "coffee", 685], [17, "sundries", 6240], [18, "inn", 48650],
+    [18, "ride", 3480], [18, "fish", 7420], [19, "bakery", 5460], [20, "diner", 3315], [25, "grocer", 10380], [28, "market", 2960],
   ],
   [
     [4, "grocer", 8975], [6, "coffee", 560], [9, "sundries", 2875], [12, "grocer", 9460], [13, "ride", 1560], [15, "supper", 4830], [16, "courts", 2400], [19, "grocer", 10120],
@@ -123,9 +132,10 @@ export function fillDemo(store: Store, today: Day): void {
     if (offset === 0) add(card, credit, 1, -7200, "苔盒年费 MOSSPARCEL ANNUAL", { category: "subscriptions" });
     // and what a month is made of besides, never twice the same
     for (const [n, shop, cents] of MONTHS[offset + 5]!) {
-      const { text, category, note }: { text: string; category?: string; note?: string } = SHOPS[shop];
+      const { text, category, note, at }: { text: string; category?: string; note?: string; at?: string } = SHOPS[shop];
       // (last month's cinema was for two, and the other half has not come yet: ACC-11)
-      add(card, credit, n, -cents, text, { ...(category ? { category } : {}), ...(note ? { note } : {}), ...(offset === -1 && shop === "cinema" ? { owed: cents / 2 } : {}) });
+      // (a ride's slip names no town: it is called for from wherever somebody is)
+      add(card, credit, n, -cents, text, { ...(shop === "ride" ? {} : { memo: at ?? HOME }), ...(category ? { category } : {}), ...(note ? { note } : {}), ...(offset === -1 && shop === "cinema" ? { owed: cents / 2 } : {}) });
     }
     if (offset === -1) add(card, credit, 26, 1800, "绒勺退款 VELVETSPOON REFUND", { category: "dining" });
     // Half of the supper on the twenty-fifth, from who was there: not filed yet, for the quick sort to ask about (ACC-10).
