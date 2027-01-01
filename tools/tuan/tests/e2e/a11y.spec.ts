@@ -6,7 +6,9 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import type { BoardMoved, CodesSetup } from "../../src/api.ts";
 import { SESSION } from "../accounts.ts";
-import { as, DAY, openDay, order, phone, start, still, storeOf, word } from "./help.ts";
+import { as, DAY, openDay, order, phone, putAway, start, still, storeOf, word } from "./help.ts";
+
+test.afterEach(putAway);
 
 /** What axe calls moderate, or doesn't ask by itself, and these pages keep to as well. */
 const MORE = ["landmark-one-main", "region", "heading-order", "label-content-name-mismatch"];

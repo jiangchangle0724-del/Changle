@@ -7,7 +7,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { OrderPage, PresentPage, PresentTicket } from "../../api";
 import { BASE } from "../../base";
-import { TAIL_RE, phoneDigits } from "../../engine/phone";
+import { TAIL_RE, phoneDigits, typedTail } from "../../engine/phone";
 import { mapUrl, whereTo } from "../../engine/place";
 import { cardIn } from "../../engine/present";
 import { POSTCODE_RE } from "../../engine/order";
@@ -429,7 +429,7 @@ function Over({ page, onPage }: { page: PresentPage; onPage: (page: PresentPage)
         <form class="panel" onSubmit={look} noValidate>
           <label class="field">
             <span class="field-label">{t("gfTailLabel")}</span>
-            <input type="text" name="tail" inputMode="numeric" autocomplete="off" maxLength={4} value={tail} aria-invalid={wrong ? "true" : undefined} onInput={(event) => (setTail(event.currentTarget.value.replace(/\D/g, "")), setWrong(null))} />
+            <input type="text" name="tail" inputMode="numeric" autocomplete="off" maxLength={24} value={tail} aria-invalid={wrong ? "true" : undefined} onInput={(event) => (setTail((event.currentTarget.value = typedTail(event.currentTarget.value))), setWrong(null))} />
             {wrong && (
               <span class="problem" role="alert">
                 {t(wrong)}

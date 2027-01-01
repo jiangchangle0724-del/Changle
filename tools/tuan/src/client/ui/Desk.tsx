@@ -315,7 +315,14 @@ export function Desk({ at, title, line, children, without }: { at: Place; /** (i
   };
   useSoundReady();
 
-  const { page: home, trouble, load: read, loading } = useMerchant("/my", getMy);
+  const { page: answer, trouble, load: read, loading } = useMerchant("/my", getMy);
+  // (asked for a shop that what was kept here hasn't heard of, one opened a moment ago: it's waited for, this once, and no
+  // other shop's orders stand in its place, with buttons that are gone as it comes)
+  const [settled, settle] = useState(false);
+  useEffect(() => {
+    if (!loading) settle(true);
+  }, [loading]);
+  const home = answer && chosen && !settled && !answer.shops.some((one) => one.slug === chosen) ? null : answer;
   const load = async () => {
     await read();
   };
@@ -384,7 +391,8 @@ export function Desk({ at, title, line, children, without }: { at: Place; /** (i
   useTitle(heading === t("myTitle") ? heading : `${heading} · ${t("myTitle")}`);
   return (
     <div class="page page-grouped page-desk">
-      {desk ? <Head shops={home!.shops} shop={shop!} came={came} onPick={pick} /> : <TopBar />}
+      {/* (till it's read whose it is, nothing's in its place: the site's own bar was there for a moment first, T220) */}
+      {desk ? <Head shops={home!.shops} shop={shop!} came={came} onPick={pick} /> : !home && !trouble ? <header class="bar" /> : <TopBar />}
       {/* (on a phone it isn't there: its parts are the page's own) */}
       <div class="wb-body">
         <section class="wb-title">
@@ -426,7 +434,7 @@ export function Coming({ at, title }: { at: Place; title: Key }) {
   const { places, floor } = home ? { places: placesOf(home.me.owner, shop), floor: floorOf(shop) } : placesWere();
   return (
     <div class="page page-grouped page-desk">
-      {home && shop ? <Head shops={home.shops} shop={shop} came={rung} onPick={keepMyShop} /> : <TopBar />}
+      {home && shop ? <Head shops={home.shops} shop={shop} came={rung} onPick={keepMyShop} /> : home ? <TopBar /> : <header class="bar" />}
       <div class="wb-body">
         <section class="wb-title">
           <h1>{t(title)}</h1>

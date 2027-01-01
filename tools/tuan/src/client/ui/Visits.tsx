@@ -6,6 +6,7 @@ import { BASE } from "../../base";
 import { vancouverTime } from "../../engine/time";
 import { keepBookings, keepCustoms, lookBookings, lookCustoms, myBookings, myCustoms, photoUrl } from "../api";
 import { dayText, t, type Key } from "../i18n";
+import { nowish } from "../now";
 import { brandStyle, IconNext, initial } from "./common";
 
 /** How long after it one is still asked about, and still listed; and how many show. */
@@ -35,14 +36,14 @@ const toAsk = (one: Visit, now: number): boolean => one.from < now && one.at > n
 export function Visits() {
   const [visits, setVisits] = useState(() => [...booked(), ...made()]);
   useEffect(() => {
-    const now = Date.now();
+    const now = nowish();
     const again = () => setVisits([...booked(), ...made()]);
     const ask = <Held extends { code: string; tail: string }>(held: Held[], some: Visit[]) => held.filter((one) => some.some((each) => each.code === one.code && toAsk(each, now))).map(({ code, tail }) => ({ code, tail }));
     const [bookings, customs] = [ask(myBookings(), booked()), ask(myCustoms(), made())];
     if (bookings.length) lookBookings(bookings).then((got) => (keepBookings(got.bookings), again()), () => undefined);
     if (customs.length) lookCustoms(customs).then((got) => (keepCustoms(got.customs), again()), () => undefined);
   }, []);
-  const now = Date.now();
+  const now = nowish();
   const past = visits.filter((one) => one.over && one.at > now - LISTED).sort((a, b) => Number(b.say === true) - Number(a.say === true) || b.at - a.at);
   if (!past.length) return null;
   const title: Key = past.every((one) => one.made) ? "meMade" : past.some((one) => one.made) ? "meVisitsMade" : "meVisits";
