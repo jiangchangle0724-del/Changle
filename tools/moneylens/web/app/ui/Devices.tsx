@@ -8,7 +8,8 @@ import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import { deviceOf, endDevice, endOthers, listing, openedBy, openedOf, outcomeOf, partsOf, restOf, wrongOf, type Device, type Failed, type Kind, type Line, type Listing, type Opened, type Trouble } from "../../../src/app/devices";
 import type { Ask } from "../../../src/app/door";
 import { t, type Key } from "../i18n";
-import { dateText, dayHere, Head, Note, timeText, todayHere, useLang } from "./common";
+import { dateText, timeText } from "./aside";
+import { dayHere, Head, Note, todayHere, useLang } from "./common";
 import { MARK, Sign } from "./glyphs";
 import { dayText } from "./meters";
 

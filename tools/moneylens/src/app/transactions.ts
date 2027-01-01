@@ -10,13 +10,14 @@
  *
  * Nothing here touches the page or the network: tested on Node (tests/transactions.test.ts).
  */
-import { aliasFinder, classify, entryFor, guessMerchant, haystack, phraseOf, previewRule, whoOf, type Classified, type Rule } from "../core/classify";
+import { aliasFinder, classify, entryFor, guessMerchant, haystack, phraseOf, whoOf, type Classified, type Rule } from "../core/classify";
+import { previewRule } from "../core/previews";
 import { isMove, moveName, said } from "../core/how";
 import { newId } from "../core/ids";
 import type { Account, ImportRecord, Txn } from "../core/model";
 import { isDay, monthOf, type Day } from "../core/dates";
 import { add, exponentOf, isMinor, total } from "../core/money";
-import { receivedFrom, spentOn } from "../core/analytics";
+import { receivedFrom, spentOn } from "../core/counted";
 import { entryOf, type Json, type Value } from "../vault/records";
 import { twoMinutes } from "../core/dedupe";
 import { fold, tidy } from "../core/text";

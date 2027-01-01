@@ -452,34 +452,6 @@ export function guessFor(t: Classifiable, book: Book): { category: string; by: s
   return hint ? { category: hint.category, by: hint.phrase } : null;
 }
 
-/**
- * CLS-2: what would change if `rule` were put first among the user's rules (or took the place of
- * the rule with its id). Transactions the user categorized by hand never appear: their own choice
- * stands.
- */
-export function previewRule<T extends Classifiable & { id: string }>(rule: Rule, txns: readonly T[], book: Book): { id: string; from: Classified; to: Classified }[] {
-  const after: Book = { ...book, rules: [rule, ...book.rules.filter((r) => r.id !== rule.id)] };
-  const changes: { id: string; from: Classified; to: Classified }[] = [];
-  for (const t of txns) {
-    const from = classify(t, book);
-    const to = classify(t, after);
-    if (from.category !== to.category) changes.push({ id: t.id, from, to });
-  }
-  return changes;
-}
-
-/** The same question for an alias: what changes if it is added (or takes the place of the alias with its id). */
-export function previewAlias<T extends Classifiable & { id: string }>(alias: Alias, txns: readonly T[], book: Book): { id: string; from: Classified; to: Classified }[] {
-  const after: Book = { ...book, aliases: [alias, ...book.aliases.filter((a) => a.id !== alias.id)] };
-  const changes: { id: string; from: Classified; to: Classified }[] = [];
-  for (const t of txns) {
-    const from = classify(t, book);
-    const to = classify(t, after);
-    if (from.category !== to.category || from.merchant !== to.merchant) changes.push({ id: t.id, from, to });
-  }
-  return changes;
-}
-
 // Words at the front of a line that say how it was paid, not where.
 const LEAD = new Set(["POS", "PURCHASE", "PURCHASES", "ACHAT", "DEBIT", "CREDIT", "CARD", "VISA", "MC", "MASTERCARD", "AMEX", "INTERAC", "CONTACTLESS", "IDP", "RETAIL", "PREAUTHORIZED", "PRE", "AUTHORIZED", "PAD", "MISC", "INTL", "FX", "ONLINE", "RECURRING", "SQ", "TST", "PAYPAL", "PP", "SP"]);
 // Processors' and platforms' marks, dropped from the front only when a star follows them ("SQ *", "TST*",

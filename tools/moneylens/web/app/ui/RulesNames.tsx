@@ -5,13 +5,14 @@ import { changeRuleCategory, restoreRule, rulesAndNames } from "../../../src/app
 import { removeName, saveName } from "../../../src/app/merchants";
 import { takeBack, type Changed } from "../../../src/app/transactions";
 import { offeredFor, type Usual } from "../../../src/app/usual";
-import { toDecimalString } from "../../../src/core/money";
+import { toDecimalString } from "../../../src/core/amounts";
 import { tidyName } from "../../../src/core/tidyname";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
 import { CategoryPick } from "./CategoryPick";
-import { IconBin, Note, Shell, SyncLine, useLang, type Sync } from "./common";
+import { IconBin } from "./aside";
+import { Note, Shell, SyncLine, useLang, type Sync } from "./common";
 import { Chevron, Swatch } from "./glyphs";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 import { Snack } from "./Snack";

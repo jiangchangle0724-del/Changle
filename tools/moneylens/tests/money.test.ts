@@ -2,7 +2,8 @@
 // and that nothing drifts by a cent.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { add, exponentOf, isMinor, MAX_MINOR, parseAmount, toDecimalString, total } from "../src/core/money";
+import { parseAmount, toDecimalString } from "../src/core/amounts";
+import { add, exponentOf, isMinor, MAX_MINOR, total } from "../src/core/money";
 
 const nbsp = String.fromCharCode(0x00a0);
 const narrow = String.fromCharCode(0x202f);

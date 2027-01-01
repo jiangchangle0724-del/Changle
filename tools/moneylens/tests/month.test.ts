@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CATEGORIES, type CategoryKind } from "../src/core/classify";
 import type { Day } from "../src/core/dates";
-import { monthShown, monthsOf, namedOf, stackOf, standingOf, type MonthSum } from "../src/app/month";
+import { monthShown, monthsOf, standingOf, type MonthSum } from "../src/app/month";
+import { namedOf, stackOf } from "../src/app/monthbars";
 
 const kindOf = (id: string): CategoryKind | undefined => CATEGORIES.find((c) => c.id === id)?.kind;
 type Line = { posted: Day; amount: number; currency: string; category: string | null; account: string; pair?: string };

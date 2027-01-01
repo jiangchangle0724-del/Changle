@@ -4,7 +4,8 @@
 import { useEffect, useId, useRef, useState } from "preact/hooks";
 import type { Holding, Net } from "../../../src/app/balances";
 import { setBalance, setExcluded } from "../../../src/app/ledger";
-import { add, parseAmount, toDecimalString } from "../../../src/core/money";
+import { parseAmount, toDecimalString } from "../../../src/core/amounts";
+import { add } from "../../../src/core/money";
 import type { Store } from "../../../src/vault/sync";
 import { t } from "../i18n";
 import { accountColour } from "./Accounts";

@@ -6,7 +6,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { isDay, type Day } from "../../../src/core/dates";
 import type { ParsedLine, ParsedStatement } from "../../../src/core/model";
-import { parseAmount, toDecimalString } from "../../../src/core/money";
+import { parseAmount, toDecimalString } from "../../../src/core/amounts";
 import { missingOf, type Piece, type Where } from "../../../src/core/shots";
 import { moneyOf, toldOn } from "../../../src/app/onemoney";
 import type { Store } from "../../../src/vault/sync";

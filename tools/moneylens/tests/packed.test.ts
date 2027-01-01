@@ -2,6 +2,7 @@
 // opening of a vault (src/web/shopsload.ts) and takes apart in the browser (src/core/packed.ts): every entry and every
 // Chinese name comes back as it is written, in its place, it is worth it, and there is never half a list.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { gzipSync } from "node:zlib";
 import { pack, shops } from "../scripts/pack.mjs";
@@ -39,10 +40,10 @@ test("the app fetches them once and has them whole; where they do not come it sa
   const same: typeof here = later;
   assert.deepEqual(Object.keys(later).sort(), Object.keys(here).sort());
   assert.equal(await here.shopsHere(), true);
-  const g = globalThis as unknown as { SHOPS?: string; fetch: typeof fetch }, was = g.fetch, asked: string[] = [];
+  const g = globalThis as unknown as { SHOPS?: string; fetch: typeof fetch }, was = g.fetch, asked: string[] = [], ways: (RequestInit | undefined)[] = [];
   g.SHOPS = "/assets/shops-AAAA1111.txt";
   let answer: () => Promise<Response> = () => Promise.reject(new TypeError("no connection"));
-  g.fetch = ((path: string) => { asked.push(path); return answer(); }) as typeof fetch;
+  g.fetch = ((path: string, way?: RequestInit) => { asked.push(path), ways.push(way); return answer(); }) as typeof fetch;
   try {
     assert.equal(same.DICTIONARY, undefined, "no list at all before, not an empty one");
     assert.equal(await same.shopsHere(), false);
@@ -53,6 +54,9 @@ test("the app fetches them once and has them whole; where they do not come it sa
     assert.deepEqual(await Promise.all([same.shopsHere(), same.shopsHere()]), [true, true]);
     assert.equal(await same.shopsHere(), true);
     assert.deepEqual(asked, Array.from({ length: 3 }, () => "/assets/shops-AAAA1111.txt"), "asked for once more after each failure, and never again once they are here");
+    // (the demo's page asks for the list ahead of time, as a link with no `crossorigin` does: asked for in any other way, Safari downloads it again)
+    assert.deepEqual(ways[0], { mode: "no-cors", credentials: "include" });
+    assert.match(readFileSync("scripts/build-app.mjs", "utf8"), /<link rel="preload" href="\/assets\/\$\{shopsName\}" as="fetch" \/>/);
     assert.deepEqual(same.DICTIONARY, DICTIONARY);
     assert.deepEqual(same.ZH_NAMES, ZH_NAMES);
     assert.deepEqual(same.WORDS, WORDS);

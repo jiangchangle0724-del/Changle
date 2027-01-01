@@ -156,7 +156,7 @@ test("browser download makes a Blob and temporary download link, then removes it
   t.mock.method(URL, "revokeObjectURL", (url: string) => { assert.equal(url, "blob:invented"); events.push("revoke"); });
   t.mock.method(globalThis, "setTimeout", (callback: () => void) => { revokeLater = callback; return 0; });
   try {
-    const { downloadText } = await import("../web/app/ui/common");
+    const { downloadText } = await import("../web/app/ui/aside");
     downloadText("\uFEFF日期\r\n", "moneylens-transactions-2026-11-28.csv", "text/csv;charset=utf-8");
     assert.equal(anchor.href, "blob:invented"); assert.equal(anchor.download, "moneylens-transactions-2026-11-28.csv"); assert.equal(anchor.hidden, true);
     // Blob.text() strips a BOM while decoding; inspect the bytes the browser actually downloads.

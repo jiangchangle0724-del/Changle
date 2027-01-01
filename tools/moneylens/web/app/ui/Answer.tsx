@@ -20,7 +20,8 @@ import { Chevron, Swatch } from "./glyphs";
 import type { LedgerPick } from "./ledger-shared";
 import { smoothPath, useSize } from "./line";
 import { heldName, MerchantName, merchantText } from "./MerchantName";
-import { BudgetMeter, budgetWords, dayText, Dial, goalShare, goalWords, useSpendBars } from "./meters";
+import { dayText, Dial, goalShare, useSpendBars } from "./meters";
+import { BudgetMeter, budgetWords, goalWords } from "./rings";
 import { coverText, Light, Story } from "./MonthCard";
 import { amounts, parted } from "./sentence";
 
