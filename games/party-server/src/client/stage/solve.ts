@@ -276,6 +276,8 @@ export interface World {
   legsN: number;
   /** forward, as the chest sees it */
   front: readonly [number, number, number];
+  /** a head too big to reach over: an arm that would be deep inside it goes up beside it, on its own side (0 to 1) */
+  beside?: number;
 }
 
 /** how much of a sleeve can be pressed in (cloth, and an arm against the ribs) */
@@ -348,6 +350,15 @@ function keepOut(a: Arm, w: World, r: number, bias: number) {
       y /= l;
       z /= l;
     }
+    if (k === 1 && w.beside) {
+      const b = w.beside * smooth(0, 0.1, -d) * a.side;
+      x += w.front[2] * b;
+      z -= w.front[0] * b;
+      const l = Math.sqrt(x * x + y * y + z * z) || 1;
+      x /= l;
+      y /= l;
+      z /= l;
+    }
     hit.x += -d * x;
     hit.y += -d * y;
     hit.z += -d * z;
@@ -360,7 +371,7 @@ const MAX_BEND = 1.15;
 /** the most a wrist moves in one round (m): the arms feel their way out, they aren't thrown */
 const MAX_STEP = 0.045;
 
-/** Both arms, `rounds` times over. */
+/** Both arms, up to `rounds` times over: as soon as nothing is in anything's way, they're there. */
 export function solveArms(R: Arm, L: Arm, w: World, b: Build, rounds: number) {
   for (const a of [R, L]) {
     a.wx = a.tx;
@@ -374,12 +385,15 @@ export function solveArms(R: Arm, L: Arm, w: World, b: Build, rounds: number) {
   const f = w.front;
   const order = (R.tx - L.tx) * f[0] + (R.ty - L.ty) * f[1] + (R.tz - L.tz) * f[2] + 0.02 >= 0 ? 1 : -1;
   for (let it = 0; it < rounds; it++) {
+    let free = true;
     for (const a of [R, L]) {
       const o = a === R ? L : R;
       const sign = a === R ? order : -order;
       step.x = step.y = step.z = step.s = step.bx = step.by = step.bz = 0;
       body(a, w, b);
       arms(a, o, w, sign);
+      if (!step.x && !step.y && !step.z && !step.s && !step.bx && !step.by && !step.bz) continue;
+      free = false;
       a.swing = clamp(a.swing + clamp(step.s, -0.4, 0.4), -1.5, 1.5);
       const far = Math.sqrt(step.x * step.x + step.y * step.y + step.z * step.z);
       const most = far > MAX_STEP ? MAX_STEP / far : 1;
@@ -397,7 +411,8 @@ export function solveArms(R: Arm, L: Arm, w: World, b: Build, rounds: number) {
       }
       place(a, b);
     }
-    palms(R, L, b);
+    if (palms(R, L, b)) free = false;
+    if (free) break;
     place(R, b);
     place(L, b);
   }
@@ -473,10 +488,11 @@ function arms(a: Arm, o: Arm, w: World, sign: number) {
 }
 
 /** Two palms that face each other and are nearly together meet, skin to skin, neither through the other: the wrists a little apart, the hands leaning on each other. */
-function palms(R: Arm, L: Arm, b: Build) {
+function palms(R: Arm, L: Arm, b: Build): boolean {
+  const leant = R.lx || R.ly || R.lz || L.lx || L.ly || L.lz;
   R.lx = R.ly = R.lz = L.lx = L.ly = L.lz = 0;
   const facing = -(R.P[0]! * L.P[0]! + R.P[1]! * L.P[1]! + R.P[2]! * L.P[2]!);
-  if (facing < 0.4) return;
+  if (facing < 0.4) return !!leant;
   let nx = L.P[0]! - R.P[0]!, ny = L.P[1]! - R.P[1]!, nz = L.P[2]! - R.P[2]!;
   const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
   nx /= l;
@@ -492,7 +508,7 @@ function palms(R: Arm, L: Arm, b: Build) {
   // (from so near, they're clapping)
   // (from behind each other, back to back, they aren't)
   const k = smooth(0.4, 0.75, facing) * smooth(0.13, 0.07, off) * (gap < 0 ? smooth(-0.17, -0.1, gap) : smooth(0.085, 0.045, gap));
-  if (k <= 0) return;
+  if (k <= 0) return !!leant;
   const m = (-gap * k) / 2;
   // (and one opposite the other)
   const e = -0.42 * k;
@@ -509,4 +525,39 @@ function palms(R: Arm, L: Arm, b: Build) {
     a.ly = (a.Y[2]! * nx - a.Y[0]! * nz) * lean * s;
     a.lz = (a.Y[0]! * ny - a.Y[1]! * nx) * lean * s;
   }
+  return true;
 }
+
+/**
+ * An arm from one frame to the next. Where the nearest way round something is suddenly the other way round (over the
+ * other side of a head, in front of the other arm instead of behind it), it goes there as fast as a hand goes: it
+ * doesn't blink across.
+ */
+export class Way {
+  private readonly was = new Float64Array(7);
+  /** dt: seconds since the last frame; 0 for a still, or after a jump */
+  ease(a: Arm, b: Build, dt: number) {
+    const w = this.was;
+    const is = [a.wx - a.tx, a.wy - a.ty, a.wz - a.tz, a.swing, a.bx, a.by, a.bz];
+    if (dt > 0) {
+      const far = Math.hypot(is[0]! - w[0]!, is[1]! - w[1]!, is[2]! - w[2]!);
+      const turn = Math.max(Math.abs(is[3]! - w[3]!), Math.hypot(is[4]! - w[4]!, is[5]! - w[5]!, is[6]! - w[6]!));
+      const k = Math.min((dt * FASTEST) / (far + 1e-6), (dt * TURNS) / (turn + 1e-6));
+      if (k < 1) {
+        for (let i = 0; i < 7; i++) is[i] = w[i]! + (is[i]! - w[i]!) * k;
+        a.wx = a.tx + is[0]!;
+        a.wy = a.ty + is[1]!;
+        a.wz = a.tz + is[2]!;
+        a.swing = is[3]!;
+        a.bx = is[4]!;
+        a.by = is[5]!;
+        a.bz = is[6]!;
+        place(a, b);
+      }
+    }
+    w.set(is);
+  }
+}
+/** how fast that is: the wrist (m/s), the elbow and the wrist turning (radians a second) */
+const FASTEST = 6;
+const TURNS = 22;

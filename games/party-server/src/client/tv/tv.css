@@ -694,8 +694,9 @@ body.is-flat .star-of {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: calc(40 * var(--u));
-  line-height: 1.25;
+  /* (--fit: a long name is written smaller, hud.tsx; the line stays as high) */
+  font-size: calc(40 * var(--u) * var(--fit, 1));
+  line-height: calc(50 * var(--u));
   font-weight: 800;
 }
 .strip {
@@ -778,7 +779,7 @@ body.is-flat .star-of {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: calc(32 * var(--u));
+  font-size: calc(32 * var(--u) * var(--fit, 1));
   font-weight: 800;
 }
 .next-beats {

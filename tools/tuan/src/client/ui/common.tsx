@@ -15,8 +15,9 @@ import { backOn, isAway, type Away } from "../../engine/away";
 import { onlyRepeats, type Color } from "../../engine/look";
 import { dayWords } from "../../engine/slots";
 import { priceUnit, quantity, weighed, type ShopKind, type Unit } from "../../engine/types";
-import { copyText, goodsInCarts, hearCarts } from "../api";
+import { copyText, goodsInCarts, hearCarts, photoUrl } from "../api";
 import { underWay } from "../going";
+import { seen } from "../pictures";
 import { asWritten, getLang, onLang, said, setLang, showWritten, slotDayWords, t, translated, unitName, type Key } from "../i18n";
 import { mealText, type MealLine } from "../../engine/meal";
 import { GST_RATE, PST_RATE } from "../../engine/tax";
@@ -29,10 +30,11 @@ export const kindWord = (kind: ShopKind): string => t(KIND_WORDS[kind] ?? "kindO
 export const BRAND_TOKENS: Record<Color, string> = { amber: "--type-tool", coral: "--gel-coral", rose: "--gel-rose", jade: "--gel-jade", sky: "--gel-cyan", violet: "--gel-violet", ink: "--night" };
 export const brandStyle = (color: Color): Record<string, string> => ({ "--brand": `var(${BRAND_TOKENS[color] ?? BRAND_TOKENS.amber})`, "--on-brand": color === "ink" ? "var(--color-paper)" : "var(--night)" });
 
-/** Re-render when the language changes, or how a merchant's words are shown (看原文). */
+/** Re-render when the language changes, or how a merchant's words are shown (看原文). (Heard from the moment it's drawn: an effect
+    runs once it's been shown, and on a slow phone a quick tap on English came before that, and was heard by nobody.) */
 export function useLang() {
   const [, again] = useState(0);
-  useEffect(() => onLang(() => again((n) => n + 1)), []);
+  useLayoutEffect(() => onLang(() => again((n) => n + 1)), []);
   return getLang();
 }
 
@@ -317,7 +319,7 @@ export const TabBar = ({ at }: { at: Place }) => <Places at={at} class="tabbar" 
 function Places({ at, class: kind }: { at?: Place; class: "tabbar" | "bar-places" }) {
   // (how many goods are in the carts, as it stands: one added from a tile here is counted at once, T130)
   const [goods, setGoods] = useState(goodsInCarts);
-  useEffect(() => hearCarts(() => setGoods(goodsInCarts())), []);
+  useLayoutEffect(() => hearCarts(() => setGoods(goodsInCarts())), []);
   // (T113: what's under way is in the cart too. With nothing in the cart itself, a dot says there's something there)
   const going = underWay();
   const tabs = [
@@ -427,6 +429,24 @@ export function Skeleton() {
       <span class="ghost-card" />
     </div>
   );
+}
+
+/**
+ * A picture under the larger copy of itself, where this phone has shown one before (on the page it came from, mostly): it's
+ * there with the first frame, and the larger fades in over it. `under`: that one is the medium copy (T221: a shop's large
+ * tiles were grey till theirs came, with the small one just seen on 商家), else the large. Without a second accessible name.
+ */
+export function SmallPicture({ id, under }: { id: string; under?: "m" }) {
+  const src = [...(under ? [] : [photoUrl(id, "m")]), photoUrl(id, true)].find(seen);
+  return src ? <img class="picture-small" src={src} alt="" decoding="sync" /> : null;
+}
+
+/** Whether a value has changed since this was first drawn: what lights up a change keeps still as the page opens, where nothing has (T220). */
+export function useTurned(value: unknown): "" | undefined {
+  const [first] = useState(value);
+  const turned = useRef(false);
+  if (value !== first) turned.current = true;
+  return turned.current ? "" : undefined;
 }
 
 /** A token as the stylesheet has it (an easing, a corner). */
@@ -653,8 +673,15 @@ export function afterSheets(then: () => void) {
   const late = setTimeout(go, 600);
   addEventListener("popstate", came);
 }
-/** A sheet comes: it takes a step left behind, or adds its own (now, or once a step back has happened). */
-function opened(open: Open) {
+/**
+ * Where the top of a sheet was that the page has just put away, till this drawing of the page is done: one drawn with it is
+ * its next step, or what it was waiting for, and comes in its place instead of up from the foot of the screen again (T222).
+ */
+let lately: number | null = null;
+/** A sheet comes: it takes a step left behind, or adds its own (now, or once a step back has happened). What it says: where the one before it stood, if it takes its place. */
+function opened(open: Open): number | null {
+  const before = lately;
+  lately = null;
   sheets.push(open);
   document.documentElement.classList.add("has-sheet");
   if (!listening) {
@@ -664,6 +691,7 @@ function opened(open: Open) {
   if (spare > 0) spare -= 1;
   else if (stepsBack > 0) open.owed = true;
   else step();
+  return before;
 }
 /** A sheet goes: off the stack, so the back button is for what's under it. Closed by the back button, its step has gone already; one never added is just not added. */
 function closed(open: Open, back: boolean) {
@@ -768,7 +796,15 @@ export function Sheet({ title, onClose, children, footer, grown = false }: { tit
       close.current();
     };
     const open: Open = { byBack: () => byPerson(true), owed: false };
-    opened(open);
+    const stood = opened(open);
+    const el = panel.current;
+    if (stood !== null && el && scrim.current) {
+      // (it's there already, and only as much taller as it has to be)
+      scrim.current.dataset.next = "";
+      const by = stood - el.getBoundingClientRect().top;
+      if (by > 1 && typeof el.animate === "function" && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+        el.animate([{ transform: `translateY(${by}px)` }, { transform: "none" }], { duration: ms("--dur-enter"), easing: token("--ease-out") });
+    }
     shut.current = () => byPerson(false);
     // (Escape is for the top sheet only, as the back button is)
     let backwards = false;
@@ -777,7 +813,6 @@ export function Sheet({ title, onClose, children, footer, grown = false }: { tit
       if (event.key === "Escape" && isTop(open)) shut.current();
     };
     document.addEventListener("keydown", key);
-    const el = panel.current;
     // (Tab, and the arrows over an iPhone's keyboard, stay in the top sheet: after its last thing comes its first, and before its first its last)
     const stay = (event: FocusEvent) => {
       if (!el || !isTop(open) || el.contains(event.target as Node)) return;
@@ -789,7 +824,11 @@ export function Sheet({ title, onClose, children, footer, grown = false }: { tit
     return () => {
       document.removeEventListener("keydown", key);
       document.removeEventListener("focusin", stay);
-      // (closed by the page itself: it just goes)
+      // (closed by the page itself: it just goes, and one drawn now comes in its place)
+      if (!gone && el) {
+        lately = el.getBoundingClientRect().top;
+        queueMicrotask(() => (lately = null));
+      }
       leave(false);
       before?.focus?.();
     };
@@ -825,6 +864,7 @@ function sinkAway(scrim: HTMLElement) {
   if (!home || typeof scrim.animate !== "function") return;
   const ghost = scrim.cloneNode(true) as HTMLElement;
   ghost.className = "scrim scrim-leaving";
+  delete ghost.dataset.next;
   ghost.setAttribute("aria-hidden", "true");
   ghost.inert = true;
   for (const named of ghost.querySelectorAll("[id]")) named.removeAttribute("id");

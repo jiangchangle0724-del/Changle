@@ -20,6 +20,7 @@
 //   /tuan/my/s/<shop>/run        送货路线: a round of deliveries, planned and then driven, a door at a time
 //   /tuan/my/apply               asking to open a shop, a step at a time
 //   /tuan/my/take/<key>          帮人开店 (T122): taking a shop somebody got ready, by its link
+import "./since";
 import { render, type VNode } from "preact";
 import { useLayoutEffect, useState } from "preact/hooks";
 import { BASE } from "../base";
@@ -27,7 +28,7 @@ import { OFFER_RE } from "../engine/ids";
 import { merchantRoute, type MerchantRoute } from "../engine/routes";
 import { fetched, reopened } from "./again";
 import { address, inMy, navigate, partsOf } from "./nav";
-import { merchantDrawable, warmMerchant } from "./nav-my";
+import { listAsKept, merchantDrawable, warmMerchant } from "./nav-my";
 import { picturesCome } from "./pictures";
 import { getDesk, getMy, getMyOffer, getMyDoc, myShopHere, prepareMerchant, restoreSession, session, shopShown, signedAsBefore } from "./api";
 import { getBoard } from "./api-book";
@@ -65,13 +66,15 @@ interface At {
 }
 /** A page of the merchant's: drawn at once where its script is here (it comes with the page that's opened, scripts/build.mjs), asked for where it isn't. `file`: ui/<file>.tsx. */
 function view<M>(file: string, load: () => Promise<M>, draw: (page: M, at: At) => VNode) {
+  const bring = async (): Promise<M> => scriptMy<M>(file) ?? (await fetched(load, true));
   return {
     here: (): boolean => scriptMy(file) !== undefined,
     now: (at: At): VNode | null => {
       const page = scriptMy<M>(file);
       return page ? draw(page, at) : null;
     },
-    open: async (at: At): Promise<VNode> => draw(scriptMy<M>(file) ?? (await fetched(load, true)), at),
+    bring,
+    open: async (at: At): Promise<VNode> => draw(await bring(), at),
   };
 }
 const editor = () => import("./ui/Editor");
@@ -188,6 +191,17 @@ function pageNow(path: string): VNode | null {
 // use the same imports, with the browser reusing modules it already loaded.
 let firstPage: Promise<VNode> | undefined = opened.route && VIEWS[opened.route].here() && worded() ? undefined : openPage(address());
 
+/** As a finger comes down on a link: what its page reads, and its script with it (T220: the script was asked for only once the page was gone to, one wait after the other). */
+const warm = (url: URL) => {
+  const { route } = atOf(url.pathname);
+  return Promise.all([route && VIEWS[route].bring(), dictionary, warmMerchant(url)]);
+};
+/** Drawn at once: what it reads is kept here, and its script has come (one of the places along the bottom: the frame they share has, and it stands meanwhile). */
+const drawable = (url: URL) => {
+  const { route } = atOf(url.pathname);
+  return (!route || VIEWS[route].here() || (TABS.has(route) && scriptMy("Desk") !== undefined)) && merchantDrawable(url);
+};
+
 function MyPage({ path }: { path: string }) {
   useLang();
   const { route } = atOf(path);
@@ -215,20 +229,23 @@ function MyPage({ path }: { path: string }) {
   if (!translated) return <div class={ground} data-waiting><p class="loading">{t("loading")}</p></div>;
   const items = route === "edit" || route === "create";
   const tab = route !== null && TABS.has(route);
-  const title = items ? (route === "edit" ? "editChange" : "editNew") : route && TITLES[route];
+  // (a shop's own list isn't a group buy: what's kept says which, and whose, once it's known who's signed in)
+  const known = route === "edit" && signed && session() ? listAsKept(atOf(path).at.id) : null;
+  const title = items ? (route === "create" ? "editNew" : known?.store ? "shopGoods" : "editChange") : route && TITLES[route];
   const label = t(items || route === "goods" ? "loadingItems" : route === "home" || route === "list" || route === "orders" ? "loadingOrders" : "loading");
   // (going from one page to another: the frame they share came with the one before. Only once it's known whose what's kept is)
   const desk = tab && signed && session() ? scriptMy<typeof import("./ui/Desk")>("Desk") : undefined;
   const my = history.state?.previous ? scriptMy<typeof import("./ui/My")>("My") : undefined;
-  if (!page && desk) return <div data-read=""><desk.Coming at={PLACE[route as keyof typeof PLACE]} title={title!} /><p class="loading" role="status">{label}</p></div>;
+  if (!page && desk) return <div data-read=""><desk.Coming at={PLACE[route as keyof typeof PLACE]} title={title!} /><p key="said" class="loading" role="status">{label}</p></div>;
   if (!page) return <div class={tab ? "page page-grouped page-desk" : ground} data-waiting>
-    {my && !tab ? <header class="bar"><my.BackLink or={`${BASE}/my`} /></header> : <TopBar />}
+    {/* (signed in, and opened by its address: its bar is its shop's, or a way back, so the site's own isn't put there first, T220) */}
+    {my && !tab ? <header class="bar"><my.BackLink or={`${BASE}/my`} /></header> : session() ? <header class="bar" /> : <TopBar />}
     {/* (编辑 says whose it is over its title: that line is there from the start, ShopName in My.tsx) */}
-    {title && <section class={tab ? "wb-title" : "hero"}>{items && <p class="shop-name" data-coming="">{"\u00a0"}</p>}<h1>{t(title)}</h1></section>}
-    <p class="loading" role="status">{label}</p>
+    {title && <section class={tab ? "wb-title" : "hero"}>{items && <p class="shop-name" data-coming={known ? undefined : ""}>{known?.shop ?? "\u00a0"}</p>}<h1>{t(title)}</h1></section>}
+    <p key="said" class="loading" role="status">{label}</p>
   </div>;
   return items || route === "orders" || tab
-    ? <div data-read="">{page}<p class="loading" role="status">{label}</p></div>
+    ? <div data-read="">{page}<p key="said" class="loading" role="status">{label}</p></div>
     : page;
 }
 
@@ -246,7 +263,7 @@ function fetchPlaces() {
 
 function MyApp() {
   const [path, show] = useState(address);
-  useLayoutEffect(() => navigate(show, inMy, warmMerchant, merchantDrawable), []);
+  useLayoutEffect(() => navigate(show, inMy, warm, drawable), []);
   // (示例店的商家后台: said above every page, once the merchant's words have come)
   const looking = lookingAt();
   const [words, setWords] = useState(worded);

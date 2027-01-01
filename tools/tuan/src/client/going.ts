@@ -5,6 +5,7 @@ import type { CustomStatus } from "../engine/custom";
 import type { Color } from "../engine/look";
 import type { PartyState } from "../engine/party";
 import { myBookings, myCustoms, myOrders, readJson } from "./api";
+import { nowish } from "./now";
 
 const MONTH = 30 * 86_400_000;
 const MAKING: readonly CustomStatus[] = ["new", "quoted", "agreed", "making", "ready"];
@@ -31,10 +32,10 @@ export interface HeldParty {
 }
 export const myParties = (): HeldParty[] => readJson<HeldParty[]>("tuan.parties", []).filter((one) => one && typeof one.token === "string" && typeof one.key === "string" && typeof one.at === "number");
 /** …still being filled, or ordered and still to be paid for to whoever did (for a week: by then it's between them). */
-export const partyGoing = (one: HeldParty, now = Date.now()): boolean => (one.state === "open" ? now < one.until : one.state === "ordered" && one.owe > 0 && now < one.at + 7 * 86_400_000);
+export const partyGoing = (one: HeldParty, now = nowish()): boolean => (one.state === "open" ? now < one.until : one.state === "ordered" && one.owe > 0 && now < one.at + 7 * 86_400_000);
 
 /** How many there are. (An order nobody marked as handed over stops counting after a month: the shop forgot, and its buyer has it.) */
-export const underWay = (now = Date.now()): number =>
+export const underWay = (now = nowish()): number =>
   myOrders().filter(({ card }) => card && orderGoing(card) && now < Math.max(card.createdAt, card.slot?.end ?? 0) + MONTH).length +
   myBookings().filter(({ card }) => bookingAhead(card, now)).length +
   myCustoms().filter(({ card }) => customGoing(card)).length +

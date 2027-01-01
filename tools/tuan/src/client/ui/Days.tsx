@@ -11,6 +11,7 @@ import { weekdayOf, type SlotDay } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
 import { fullName, type Unit } from "../../engine/types";
 import { amountOf, getLang, pickupDayLabel, said, t } from "../i18n";
+import { nowish } from "../now";
 import { IconCheck, IconDown, IconNext, Sheet } from "./common";
 import { onBody } from "./onbody";
 import { tick } from "./haptic";
@@ -21,7 +22,7 @@ type Good = ADay & { id: string; name: string; variant?: string; unit: Unit; wan
 /** "周二、周五有", "Tue, Fri only"; nothing for what's had every day. */
 export const daysOf = (good: OnDays): string => (good.days?.length ? t("daysOnly", { days: daysText(good.days, getLang()) }) : "");
 /** A day as its button says it: "明天", "周日 12/27". */
-const dayName = (day: string): string => pickupDayLabel(day, Math.round((Date.parse(day) - Date.parse(vancouverDay(Date.now()))) / 86_400_000));
+const dayName = (day: string): string => pickupDayLabel(day, Math.round((Date.parse(day) - Date.parse(vancouverDay(nowish()))) / 86_400_000));
 const listed = (parts: readonly string[]): string => parts.join(getLang() === "zh" ? "、" : ", ");
 
 /** The day picked on a shop's page: kept as its goods are looked at, and where its checkout starts. */

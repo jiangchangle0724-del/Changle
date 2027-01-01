@@ -1347,6 +1347,9 @@ path only (the page, the licences, a plainly named file under `/assets` in at mo
 by the path alone (no cookie, no condition and no range of the request goes with it), and only
 a whole file is passed on: any other answer from the store is "not there", and of what the
 store says only the file and its kind go out. The headers are the Worker's own on everything.
+(One of those files, since January 2027, is the lists of shops that seven cities publish: the
+same for everyone, asked for by a page whose book has a line that nothing files or that is about
+to import one. That it was asked for says no more than that; which shop is looked up is not said.)
 
 **The page's policy (SEC-2).** `default-src 'none'; script-src 'self'; style-src 'self';
 img-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none';

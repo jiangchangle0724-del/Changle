@@ -15,6 +15,7 @@ import { sendShopCustomPhoto, writeDown, type WrittenInput } from "../api-custom
 import { cents, centsText } from "../cents";
 import { halfway, leave } from "../halfway";
 import { getLang, t, type Key } from "../i18n";
+import { nowish } from "../now";
 import { Calendar } from "./Calendar";
 import { IconClose, IconPhoto, Sheet } from "./common";
 import { PickPictures, readyAll, type Ready } from "./Chat";
@@ -100,7 +101,7 @@ export function WriteSheet({ slug, plan, now, example, onClose, onWritten }: { s
   }
   /** An example shop's, made here as the server would. */
   function exampleOf(input: WrittenInput): ShopCustom {
-    const read = readWritten(input, plan, Date.now());
+    const read = readWritten(input, plan, nowish());
     if (typeof read === "string") throw new Error(read);
     const { kind, quote, depositAt, paidAt, words, day, how, address, name, phone } = read;
     const at = quote.at;

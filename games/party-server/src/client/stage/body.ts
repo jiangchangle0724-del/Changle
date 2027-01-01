@@ -8,7 +8,7 @@ import { Bone, Euler, Matrix4, Quaternion, Vector3 } from "three";
 import type { Foot, Pose, V3 } from "../coach/pose";
 import { ANKLE_Y, FOREARM, SHIN, SHOULDER_Y, THIGH, UPPER_ARM } from "../coach/sizes";
 import { Fingers, FINGERS, POINTS, type Grip } from "./fingers";
-import { Arm, CAP, between, field, out, pair, putCap, smooth, solveArms, type Build, type World } from "./solve";
+import { Arm, CAP, Way, between, field, out, pair, putCap, smooth, solveArms, type Build, type World } from "./solve";
 import type { Suit } from "./suit";
 
 /** How much thicker than the figure its clothes are, and what sits on its head (m). */
@@ -79,6 +79,7 @@ export class Body {
   readonly chest: Bone;
   readonly build: Build;
   readonly arms = { R: new Arm(1), L: new Arm(-1) };
+  private readonly round = { R: new Way(), L: new Way() };
   readonly fingers: { R: Fingers; L: Fingers };
   /** what a hand stays out of, this frame */
   readonly world: World;
@@ -245,6 +246,7 @@ export class Body {
     const f = this.v.a.set(0, 0, 1).applyQuaternion(this.node("chest").q);
     this.world.front = [f.x, f.y, f.z];
     solveArms(this.arms.R, this.arms.L, this.world, this.build, this.rounds);
+    for (const s of SIDES) this.round[s].ease(this.arms[s], this.build, jump ? 0 : dt);
     this.set("R");
     this.set("L");
     for (const t of this.tails) this.swing(t, jump ? 0 : dt);

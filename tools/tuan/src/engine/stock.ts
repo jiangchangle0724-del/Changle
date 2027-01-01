@@ -7,6 +7,7 @@
 import { MILLI } from "./money";
 import { STOCK_MAX } from "./offer";
 import { quantity, weighed, WEIGHTS, type Unit } from "./types";
+import { typedNumber } from "./text";
 
 /** What the table keeps, from what's there now: `sold` as it stood when that was counted, so what's ordered meanwhile comes off it. Null: no limit. */
 export const totalOf = (sold: number, left: number | null): number | null => (left === null ? null : sold + left);
@@ -17,7 +18,7 @@ export const nowOf = (stock: number | null, sold: number): number | null => (sto
 export const leftText = (unit: Unit, left: number | null): string => (left === null ? "" : quantity(unit, left));
 /** …and read from one: null for nothing written (no limit), undefined for what isn't an amount of it, in its steps. */
 export function readLeft(typed: string, unit: Unit, step: number): number | null | undefined {
-  const written = typed.normalize("NFKC").trim().replace(",", ".");
+  const written = typedNumber(typed).replace(",", ".");
   if (!written) return null;
   if (!/^\d{1,6}(\.\d{1,3})?$/.test(written)) return undefined;
   const exact = Number(written) * (weighed(unit) ? WEIGHTS[unit].scale : MILLI);

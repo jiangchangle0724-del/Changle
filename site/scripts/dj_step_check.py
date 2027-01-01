@@ -21,13 +21,16 @@ from dj_night import ask, new_tv, no_picks, open_tv, said, sit, tell, vid  # noq
 OUT = os.environ.get("SHOTS", os.path.join(tempfile.gettempdir(), "dj-step"))
 os.makedirs(OUT, exist_ok=True)
 BPM, FIRST = 104, 300
+# she's drawn this much ahead of the beat, for the screen (TvDj.tsx, SHOWN_MS)
+SHOWN = 50
 BEAT = 60_000 / BPM
 SONG = f"A Step Song {random.randrange(10**6)}"
 zh = LANG == "zh"
 random.seed(4)
 
-# when the video on this TV began, on the machine's own clock
-BEGAN = "() => { const y = window.__yt; return y && y.state === 1 && y.t > 0 ? performance.timeOrigin + performance.now() - y.t * 1000 : null; }"
+# when the video on this TV began, on the machine's own clock: the earliest of a dozen looks (the stand-in says where it is every twentieth of a second, on a busy page later)
+BEGAN = """async () => { let first = null; for (let k = 0; k < 12; k++) { const y = window.__yt; if (!y || y.state !== 1 || !(y.t > 0)) return null;
+  const at = performance.timeOrigin + performance.now() - y.t * 1000; first = first === null ? at : Math.min(first, at); await new Promise((r) => setTimeout(r, 37)); } return first; }"""
 # where she is: the beat of the song she's at (one of hers is on each: tests/dancer-film.test.ts), and when that was
 HERS = "() => { const f = window.__film; return f && f.is === 'on' && f.song >= 0 && f.bpm ? { beat: f.song, t: performance.timeOrigin + f.t, film: f.film, next: f.next, bpm: f.bpm } : null; }"
 
@@ -39,11 +42,11 @@ def ahead(phone, tv):
 
 def off(tv):
     """how far she is from the song's own beat (ms; + ahead), and from its "one" (beats of four); the middle of a few looks"""
-    each = []
+    each, began = [], tv.evaluate(BEGAN)
     for _ in range(9):
-        h, began = tv.evaluate(HERS), tv.evaluate(BEGAN)
+        h = tv.evaluate(HERS)
         if h and began and not h["next"]:
-            d = (h["beat"] - (h["t"] - began - FIRST) / BEAT + 2) % 4 - 2
+            d = (h["beat"] - (h["t"] + SHOWN - began - FIRST) / BEAT + 2) % 4 - 2
             each.append((((d + 0.5) % 1 - 0.5) * BEAT, d))
         tv.wait_for_timeout(130)
     each.sort()
@@ -126,8 +129,9 @@ with sync_playwright() as p:
     tv.evaluate("""() => { const w = window.__run = []; const go = () => { const f = window.__film; if (f && f.is === 'on' && !f.next) w.push([f.t, f.song, f.film]); window.__runId = requestAnimationFrame(go); }; go(); }""")
     late = amy.evaluate(TAPS, beats(tv, 8))
     ok(until(lambda: ("学会了" if zh else "Got it") in said(amy, ".dst-says"), 6000), f"she has it, the phone says so ({said(amy, '.dst-says')}; the taps up to {max(late)} ms late)")
-    step, out = deck(tv)["song"]["step"], ahead(amy, tv)
-    ok(step["bpm"] == BPM and abs((step["first"] - out - FIRST + 2 * BEAT) % (4 * BEAT) - 2 * BEAT) < 45 and step["n"] == 1, f"the song's own beat, and its \"one\" ({step}; their clocks {out:.0f} ms apart)")
+    # (what this machine adds to a tap: the two clocks, and how late it got round to each)
+    step, out = deck(tv)["song"]["step"], ahead(amy, tv) + sum(late) / len(late)
+    ok(step["bpm"] == BPM and abs((step["first"] - out - FIRST + 2 * BEAT) % (4 * BEAT) - 2 * BEAT) < 45 and step["n"] == 1, f"the song's own beat, and its \"one\" ({step}; {out:.0f} ms of it this machine's)")
     amy.screenshot(path=os.path.join(OUT, f"{LANG}-5-done.png"))
     tv.wait_for_timeout(9000)
     ms, one = off(tv)

@@ -5,6 +5,7 @@ import { useMerchant } from "./My";
 import { ApiFail, getMy, getShop, writeXhs } from "../api";
 import { BASE } from "../../base";
 import { t } from "../i18n";
+import { nowish } from "../now";
 import { CopyButton, kindWord, Sheet, useLang } from "./common";
 import { IconLink, IconNote } from "./icons-my";
 import type { FlyerParts } from "./flyer";
@@ -19,7 +20,7 @@ export const addressOf = (slug: string): string => `changle.ca/tuan/s/${slug}`;
 export const xhsFlyer = (parts: FlyerParts, slug: string): FlyerParts => ({
   ...parts,
   code: null,
-  find: `${t("posterOpen")} · ${t("picDay", { day: dated(Date.now()) })}`,
+  find: `${t("posterOpen")} · ${t("picDay", { day: dated(nowish()) })}`,
   address: addressOf(slug),
   name: xhsText(parts.name),
   detail: parts.detail.split("\n").map(xhsText).join("\n"),

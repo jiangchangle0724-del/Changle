@@ -155,7 +155,7 @@ import { photosOf, readLook } from "../engine/look";
 import { readReview, REPLY_MAX, reviewGoods, REVIEWS_PAGE, REVIEWS_SHOWN, reviewShut, shortName, starsOf, VISIT_LEAST_MS, visitShut, type VisitKind } from "../engine/review";
 import { readEmail, readShop, readShopWords } from "../engine/shop";
 import { amountChanged, dueOf, grossOf, owesBack, summarize } from "../engine/summary";
-import { cleanLine, cleanLines } from "../engine/text";
+import { asCompared, cleanLine, cleanLines } from "../engine/text";
 import { revOf, revOfAccount, shopPasts, type ShopPast } from "./past";
 import { askedLang, inLang, langOf, WORD_MAX } from "../engine/words";
 import { suggestSlug } from "../engine/slug";
@@ -774,7 +774,7 @@ const SEARCH_CHARS = 40;
 const SEARCH_WORDS = 4;
 
 function searchQuery(url: URL): string {
-  const typed = (url.searchParams.get("q") ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim();
+  const typed = asCompared(url.searchParams.get("q") ?? "").replace(/\s+/g, " ").trim();
   return Array.from(typed).slice(0, SEARCH_CHARS).join("").trim();
 }
 
