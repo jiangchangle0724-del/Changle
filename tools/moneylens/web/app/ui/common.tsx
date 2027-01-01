@@ -6,7 +6,6 @@ import { standalone } from "./install";
 import type { AccountKind, Wallet } from "../../../src/core/model";
 import { exponentOf } from "../../../src/core/money";
 import { getLang, onLang, setLang, t, type Key } from "../first-words";
-import type { Trouble } from "../../../src/vault/sync";
 import { parted } from "./sentence";
 
 /** Re-render when the language changes. */
