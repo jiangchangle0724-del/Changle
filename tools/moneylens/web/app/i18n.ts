@@ -6,6 +6,8 @@ const STRINGS = {
   // shared by screens that open later: what the first download no longer needs (2026-12-21)
   budgetsWithin: { zh: "还剩 {left}", en: "{left} left" },
   budgetsAhead: { zh: "按日子算多花了 {extra}", en: "{extra} ahead of the days so far" },
+  budgetsComing: { zh: "还有 {amount} 的账单要来", en: "{amount} in bills to come" },
+  budgetsWillPass: { zh: "还有 {amount} 的账单要来，会超 {extra}", en: "{amount} in bills to come, {extra} over by then" },
   budgetsOver: { zh: "超出 {amount}", en: "{amount} over" },
   goalsPlan: { zh: "到 {day}还差 {left}，每月约 {perMonth}", en: "{left} to go by {day}, about {perMonth} a month" },
   goalsPast: { zh: "已过 {day}，还差 {left}", en: "{day} has passed, {left} to go" },
@@ -101,7 +103,7 @@ const STRINGS = {
   statementNext: { zh: "待出", en: "next" },
   dashStatementHole: { zh: "中间漏了一份：{from}到 {to}", en: "One is missing in between: {from} to {to}" },
   dashStatementHoles: { zh: "中间漏了 {n} 份：{from}到 {to}", en: "{n} are missing in between: {from} to {to}" },
-  budgetsTick: { zh: "进度条上的竖线：按今天是这个月的第几天，平均该花到的地方。", en: "The mark on each bar: where spending would be by today, spread evenly over the month." },
+  budgetsTick: { zh: "进度条上的竖线：按今天是这个月的第几天，该花到的地方。每月固定来的账单按它来的那天算，不摊到每一天；还没来的，是浅色的那一截。", en: "The mark on each bar is where spending would be by today. Bills that come every month count on the day they come, and aren’t spread over the days. The lighter part is bills still to come." },
   overviewMonthBefore: { zh: "上个月", en: "Month before" },
   overviewMonthAfter: { zh: "下个月", en: "Month after" },
   goalsEmpty: { zh: "还没有目标。", en: "No goals yet." },
@@ -659,6 +661,12 @@ const STRINGS = {
 
   // ---------- erasing the vault: at once with it open, in seven days without it ----------
   eraseLink: { zh: "清空保险库", en: "Erase the vault" },
+  moreGoals: { zh: "在存的钱，各存到了哪一步", en: "What you are saving toward, and how far along" },
+  moreOverview: { zh: "这个月的钱花在了哪，一圈看清", en: "Where this month's money went, in one ring" },
+  moreReport: { zh: "一年的进和出，一个月一个月看", en: "The year's money in and out, month by month" },
+  morePrivacy: { zh: "存着什么、导出、更正记录", en: "What is kept, exports and corrections" },
+  moreDevices: { zh: "登录着的设备，和最近发生的事", en: "Signed-in devices, and what happened lately" },
+  moreRules: { zh: "改分类、删规则或商家名", en: "Change categories or remove rules and names" },
   moreErase: { zh: "把存在这里的账全部删掉", en: "Delete everything kept here" },
   moreFeedback: { zh: "哪里不好用、想要什么，直接说", en: "What gets in your way, and what you would like" },
   moreSurvey: { zh: "选填问卷，约 2 分钟", en: "Optional questions, about 2 minutes" },

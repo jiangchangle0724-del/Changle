@@ -23,7 +23,7 @@ import type { LedgerPick } from "./ledger-shared";
 import { smoothPath, useSize } from "./line";
 import { heldName, MerchantName, merchantText } from "./MerchantName";
 import { dayText, Dial, goalShare, useSpendBars } from "./meters";
-import { BudgetMeter, budgetWords, goalWords } from "./rings";
+import { BudgetMeter, budgetSpent, budgetWords, goalWords } from "./rings";
 import { coverText, Light, Story } from "./MonthCard";
 import { amounts, parted } from "./sentence";
 import { TAX_COLOUR, TAX_NAME, taxSum } from "./tax-words";
@@ -444,7 +444,7 @@ function Stands({ told, cover, p, words, ways, accounts }: { told: Told; cover?:
         figure={single ? amountText(Math.abs(one.left), one.currency) : undefined} value={one.left} tone={single && one.state === "over" ? "up" : undefined} light={one.category} story={told.month && tidied(t("askBudgetThen", { month: monthName(monthOf(told.month.from)) }))} {...go}>
         <ul class="ask-rows">{told.budgets.map((b) => <li class={`ask-row budget-${b.state}`} key={b.category + b.currency}>
           <Swatch category={b.category} />
-          <span class="ask-row-words"><span class="ask-row-top"><strong>{categoryText(b.category)}</strong><span class="plan-words">{budgetWords(b)}</span></span><BudgetMeter p={b} /><small>{t("budgetsSpent", { spent: amountText(b.spent, b.currency), amount: amountText(b.amount, b.currency) })}</small></span>
+          <span class="ask-row-words"><span class="ask-row-top"><strong>{categoryText(b.category)}</strong><span class="plan-words">{budgetWords(b)}</span></span><BudgetMeter p={b} /><small>{budgetSpent(b)}</small></span>
         </li>)}</ul>
       </Card>;
     }
