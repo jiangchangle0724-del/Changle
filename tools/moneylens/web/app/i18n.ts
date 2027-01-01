@@ -78,6 +78,8 @@ const STRINGS = {
   yearSave: { zh: "存成图片", en: "Save the picture" },
   keepOpen: { zh: "存成图", en: "Keep it" },
   keepMonth: { zh: "带走 {month}这朵花", en: "{month}'s flower" },
+  keepTrip: { zh: "带走这次旅行", en: "Take this trip along" },
+  keepTripSaid: { zh: "一张图：去{place}的路和这次的花，花语是「{meaning}」", en: "A picture: the way to {place}, and the trip's flower, which says “{meaning}”" },
   keepSaid: { zh: "一张图：{month}的花，花语是「{meaning}」", en: "A picture: {month}'s flower, which says “{meaning}”" },
   yearAgain: { zh: "再看一遍", en: "Watch again" },
   yearNext: { zh: "下一张", en: "Next" },

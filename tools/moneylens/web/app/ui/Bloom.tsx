@@ -34,7 +34,7 @@ const said = ({ look }: Plant): string => [look.seeds, ...look.petals.map((p) =>
 /** What of the flower is asked about: a category (null, the unsorted), or what was kept. */
 type Part = { category: string | null } | "kept";
 
-export function Blooms({ of, months, month, choose = () => {}, currency, categoryText, open, running = () => {}, asked, alone, named }: {
+export function Blooms({ of, months, month, choose = () => {}, currency, categoryText, open, running = () => {}, asked, alone, lend, named }: {
   /** The vault they are of. */
   of: string;
   months: MonthSum[]; month: string; choose?: (month: string) => void; currency: string; categoryText: (id: string | null) => string;
@@ -45,6 +45,8 @@ export function Blooms({ of, months, month, choose = () => {}, currency, categor
   asked?: string | null;
   /** One month by itself (a month told, Review.tsx): it opens each time it is told, and is handed over for its picture. */
   alone?: (flower: Stage | null) => void;
+  /** One of several is handed over for its picture too: the one in sight (Trips.tsx). */
+  lend?: (flower: Stage | null) => void;
   /** What they are called where they are no months (a year's trips, Trips.tsx): under its flower, and read out. */
   named?: (month: string) => { short: string; said: string };
 }) {
@@ -90,9 +92,10 @@ export function Blooms({ of, months, month, choose = () => {}, currency, categor
       scene.current.plant(was ?? here, now.current.at);
       if (was) later = setTimeout(() => scene.current?.plant(plants(), now.current.at), 900);
       seen[kind] = { whose, plants: here };
+      lend?.(scene.current);
       return scene.current;
     });
-    return () => { clearTimeout(later); off(); scene.current = null; alone?.(null); };
+    return () => { clearTimeout(later); off(); scene.current = null; (alone ?? lend)?.(null); };
   }, []);
   const first = useRef(true);
   useEffect(() => {
