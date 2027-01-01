@@ -127,6 +127,33 @@ describe("the two searches", () => {
     expect(await find("goi cuon")).toEqual(["Gỏi cuốn"]);
   });
 
+  it("what's typed in one run is found in pieces, after the names that hold it whole (T230)", async () => {
+    const { slug, id } = await shelf(["手工豬肉白菜水餃", "純豬肉水餃", "牛肉水餃", "冬瓜薏米排骨湯", "散养土鸡蛋", "西红柿鸡蛋手擀面"]);
+    const find = async (q: string, more = "") => (await call<SearchPage>("GET", `/search?q=${encodeURIComponent(q)}${more}`)).data.goods.filter((good) => good.offerId === id).map((good) => good.name);
+    for (const typed of ["猪肉水饺", "豬肉水餃", "猪肉饺子"]) expect(await find(typed), typed).toEqual(["純豬肉水餃", "手工豬肉白菜水餃"]);
+    expect(await find("白菜猪肉饺子")).toEqual(["手工豬肉白菜水餃"]);
+    expect(await find("冬瓜排骨汤")).toEqual(["冬瓜薏米排骨湯"]);
+    expect(await find("散养鸡蛋")).toEqual(["散养土鸡蛋"]);
+    expect(await find("番茄鸡蛋面")).toEqual(["西红柿鸡蛋手擀面"]);
+    expect(await find("水煮牛肉")).toEqual([]);
+    expect(await find("散养鸡蛋", "&area=richmond")).toEqual(await find("散养土鸡蛋", "&area=richmond"));
+    // (each good once, however many ways it's found)
+    const all = (await call<SearchPage>("GET", `/search?q=${encodeURIComponent("猪肉水饺")}`)).data.goods.map((good) => `${good.offerId}:${good.id}`);
+    expect(new Set(all).size).toBe(all.length);
+    const own = async (q: string) => (await call<ShopGoods>("GET", `/shops/${slug}/goods?q=${encodeURIComponent(q)}`)).data.goods.map((good) => good.name);
+    expect(await own("猪肉饺子")).toEqual(["手工豬肉白菜水餃", "純豬肉水餃"]);
+    expect(await own("散养鸡蛋")).toEqual(["散养土鸡蛋"]);
+    expect(await own("水煮牛肉")).toEqual([]);
+  });
+
+  it("more than one in English finds one of them, after the names with them all", async () => {
+    const { id } = await shelf(["Cookie box", "Butter cookies", "Blueberry jam", "Egg tart"]);
+    const find = async (q: string) => (await call<SearchPage>("GET", `/search?q=${encodeURIComponent(q)}`)).data.goods.filter((good) => good.offerId === id).map((good) => good.name);
+    expect(await find("cookies")).toEqual(["Butter cookies", "Cookie box"]);
+    expect(await find("berries")).toEqual(["Blueberry jam"]);
+    expect(await find("egg tarts")).toEqual(["Egg tart"]);
+  });
+
   it("takes the longest and most many-sided thing that can be typed", async () => {
     const { id } = await shelf(["乾麵"]);
     // forty characters, four words, each with more than one traditional character for it

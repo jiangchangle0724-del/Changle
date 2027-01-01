@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { SESSION } from "../accounts.ts";
-import { order, phone, putAway, start, still, word } from "./help.ts";
+import { order, phone, putAway, shopOf, start, still, word } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -51,6 +51,26 @@ test("typed in traditional characters, home finds the goods, the shop and the gr
   await search.fill("馬鈴薯");
   await expect(goods.locator(".good-cell", { hasText: tag }).locator(".good-mark")).toHaveText("土豆");
   expect(table.n).toBe(1);
+});
+
+test("猪肉水饺 finds 手工猪肉白菜水饺, on home and in its shop, and nothing of it goes as the answer comes (T230)", async ({ browser, request }) => {
+  const tag = word();
+  const names = ["手工猪肉白菜水饺", "冬瓜薏米排骨汤", "散养土鸡蛋", ...Array.from({ length: 12 }, (_, n) => `家常小菜 ${n + 1} 号`)].map((name) => `${name} ${tag}`);
+  const { slug } = await shopOf(request, "kitchen", names);
+  const page = await phone(browser, { viewport: { width: 390, height: 844 } });
+  let asked = 0;
+  await page.route("**/tuan/api/search/also?*", (route) => (asked++, route.fulfill({ json: { terms: [], goods: [] } })));
+  await page.goto("/tuan/");
+  const goods = page.locator("section[aria-labelledby='home-goods'] .good-cell", { hasText: tag });
+  for (const [typed, found] of [["猪肉水饺", "手工猪肉白菜水饺"], ["冬瓜排骨汤", "冬瓜薏米排骨汤"], ["散养鸡蛋", "散养土鸡蛋"]]) {
+    await page.getByRole("searchbox").fill(typed);
+    await expect(goods.filter({ hasText: found }).first(), typed).toBeVisible();
+  }
+  // (found here, it isn't Claude's to look for)
+  expect(asked).toBe(0);
+  await page.goto(`/tuan/s/${slug}`);
+  await page.locator('input[name="find"]').fill("猪肉饺子");
+  await expect(page.locator(".good-name")).toHaveText([/手工猪肉白菜水饺/]);
 });
 
 test("a merchant finds 陳小姐 by typing 陈", async ({ browser, request }) => {
