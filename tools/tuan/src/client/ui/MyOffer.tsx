@@ -65,6 +65,7 @@ import { ding, DingRow } from "./ding";
 import { dingOn } from "../api";
 import { type MyOfferPage, orderPhone, caseText, dueAll, goodsText, ordersAt, phoneLink, phoneText, placeText, wayOf } from "./sheets";
 import { useSoundReady } from "./sound";
+import { SearchInput } from "./Search";
 
 type Tab = "orders" | "goods" | "places";
 type Filter = "all" | "new" | "unpaid" | "unpicked" | "issue" | "cancelled";
@@ -1054,7 +1055,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
           {working && (
             <label class="search">
               <IconSearch />
-              <input type="search" disabled={busy === "bulk"} name="find" enterKeyHint="search" autoComplete="off" aria-label={findLabel} placeholder={findLabel} value={find} onInput={(event) => change({ find: event.currentTarget.value })} />
+              <SearchInput disabled={busy === "bulk"} name="find" enterKeyHint="search" autoComplete="off" aria-label={findLabel} placeholder={findLabel} value={find} onType={(find) => change({ find })} />
             </label>
           )}
           <div class="filters tabs" role="group" aria-label={t("tabOrders")} ref={chosenInSight}>

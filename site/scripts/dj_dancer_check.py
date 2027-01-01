@@ -14,7 +14,8 @@ she walks across the stage and stops there facing the room; what drawing her cos
 Needs the two local servers (site/README.md).
 usage: python3 scripts/dj_dancer_check.py
 """
-import json, os, re, sys, tempfile
+import io, json, os, re, sys, tempfile
+from PIL import Image
 from playwright.sync_api import sync_playwright
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -127,6 +128,16 @@ with sync_playwright() as p:
         tv.wait_for_timeout(700)
         tv.screenshot(path=os.path.join(OUT, f"dancer-1-{name}.png"))
     ok(not each, f"every one of them can be shown ({', '.join(FILMS)}; not: {each})")
+    # (a slow dance with her arms wide: a step nearer the video, and nothing of her cut off by the screen's left edge, all the dance long)
+    tv.evaluate("() => { window.__djFilm = 'tender-silk-1' }")
+    until(lambda: film().get("film") == "tender-silk-1" and not film().get("next"), 30000, 100)
+    edge, frames = [], set()
+    for _ in range(60):
+        strip = Image.open(io.BytesIO(tv.screenshot(clip={"x": 0, "y": 200, "width": 1, "height": 560}))).convert("RGB")
+        edge.append(strip.getextrema()[0][1])
+        frames.add(film().get("frame"))
+        tv.wait_for_timeout(100)
+    ok(film().get("stand", 0) > 0.05 and len(frames) > 20 and max(edge) < 90, f"her arms wide, her hands on the screen ({film().get('stand')} m to the right, {len(frames)} pictures, the brightest at the edge {max(edge)})")
     tv.evaluate("() => { delete window.__djFilm }")
 
     print("== to a song (104 a minute): dances played through")

@@ -4,6 +4,7 @@
 //
 // Pure rules: the server's searches use them (src/server/store.ts findGoods, src/server/worker.ts), and a phone's, which
 // fetches this file only once somebody types Chinese in a search (src/client/alike.ts).
+import { inPieces, singles, withoutEnd } from "./pieces";
 import { asCompared } from "./text";
 
 /**
@@ -164,18 +165,21 @@ const NAMES = [
   "台球 桌球 撞球",
 ].map((line) => line.split(" "));
 
-/** What else it may be called (`word` in simplified characters): 土豆丝 is 马铃薯丝, 薯仔丝 and 洋芋丝 too. The longest name in it counts: 牛油果 is no butter. */
+/** What else it may be called (`word` in simplified characters): 土豆丝 is 马铃薯丝, 薯仔丝 and 洋芋丝 too. The longest name in it counts: 牛油果 is no butter. And cookies are a cookie. */
 export function otherNames(word: string): string[] {
   let name = "", names: string[] = [];
   for (const group of NAMES) for (const one of group) if (one.length > name.length && word.includes(one)) [name, names] = [one, group];
-  return names.filter((one) => one !== name).map((one) => word.replace(name, one));
+  return [...singles(word), ...names.filter((one) => one !== name).map((one) => word.replace(name, one))];
 }
 
-/** Whether a text has what was typed: every word of it, by its own name or another. */
+/** What has this in pieces, by its own name or another (src/engine/pieces.ts). */
+export const apart = (word: string): ((text: string) => boolean)[] => [word, ...otherNames(word)].flatMap((way) => inPieces(withoutEnd(way)) ?? []);
+
+/** Whether a text has what was typed: every word of it, by its own name or another, whole or in pieces (src/engine/pieces.ts). */
 export function seeker(typed: string): (text: string) => boolean {
-  const words = plainOf(typed).split(/\s+/).filter(Boolean).map((word) => [word, ...otherNames(word)]);
+  const words = plainOf(typed).split(/\s+/).filter(Boolean).map((word) => ({ ways: [word, ...otherNames(word)], pieces: apart(word) }));
   return (text) => {
     const plain = plainOf(text);
-    return words.every((ways) => ways.some((way) => plain.includes(way)));
+    return words.every(({ ways, pieces }) => ways.some((way) => plain.includes(way)) || pieces.some((has) => has(plain)));
   };
 }

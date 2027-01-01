@@ -25,6 +25,7 @@ import { IconBox } from "./icons-my";
 import { TroublePanel, useMerchant } from "./My";
 import { useSoon } from "./soon";
 import { LeftHere } from "./Unsaved";
+import { SearchInput } from "./Search";
 
 /** A list this long has a search over it. */
 const FIND_FROM = 9;
@@ -439,7 +440,7 @@ export function WriteForm({ title, books, book, now, start = BLANK, word, above,
               <label class="search">
                 <IconSearch />
                 <span class="hidden-words">{t("wrFind")}</span>
-                <input type="search" value={typed} placeholder={t("wrFind")} autocomplete="off" enterkeyhint="search" onInput={(event) => setTyped(event.currentTarget.value)} />
+                <SearchInput value={typed} placeholder={t("wrFind")} autocomplete="off" enterkeyhint="search" onType={setTyped} />
               </label>
             )}
             {goods.length ? (

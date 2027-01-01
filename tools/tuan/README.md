@@ -165,6 +165,12 @@ comes up from the foot of the screen.
 **A search isn't emptied at each letter** (T223). Till the answer to what's typed is in, what was found a letter ago and what's
 on the phone already stays, as far as it's called so (`calledSo` in `src/client/alike.ts`): a shop's own search, home's, 商家's.
 
+**Nor while a Chinese word is being put together** (T231, `SearchInput` in `src/client/ui/Search.tsx`, every search there is).
+A Chinese keyboard puts the letters in the field first ("zhu rou", ㄓㄨ, 速成's 竹火), and only then the word. They wait for it; left to
+rest a second and a half (a third of one in English, where an Android keyboard holds every word so) are looked for as they are.
+And an Enter that puts the word in isn't an answer: a handler of ours asks `isComposing`, and `keyCode` 229, which is all Safari
+says of it.
+
 **The font of its words comes with the page** (T224): asked for in the head (`index.html`), with the scripts, it's here by the
 first drawing. Left to the styles, it came after it on a first visit, and lines broke anew. Headings are in it too; the site's
 other face, Unbounded, is on no page of this tool, so nothing asks for it or keeps it.
@@ -1513,6 +1519,11 @@ told which they are for the letters typed (`MARKED` in `src/engine/alike.ts`, th
 * **Other names** (`NAMES`): what the mainland, Hong Kong and Taiwan each call it, one line a thing, food nearly all.
   The longest name in what's typed counts (牛油果 is no butter), and what has the typed name itself comes first. A name
   that's missing is one more line there.
+* **In pieces** (`src/engine/pieces.ts`, T230, 2027-01-01): Chinese runs its words together, so what's typed for
+  手工猪肉白菜水饺 is 猪肉水饺 or 猪肉饺子, and no name holds that as it stands. Three characters to ten are looked for in pieces of
+  two or more, in any order, near each other; the last may be one, what it's made into (牛肉|面). They come after the names
+  that hold it whole. Home's asks the database for the goods with all its characters and looks at those in the Worker
+  (`piecesOfIt`), only where fewer than eight were found. In English one of them is found by more (cookies, Cookie box: `singles`).
 * **On the server** (`findGoods` in `src/server/store.ts`): the database puts the simplified character in place of each
   traditional one that matters to this search (`comparedWith`), 28 at most, as an expression may be a hundred deep. A
   shop's own search (`catalogPage` in `worker.ts`) reads its goods and compares them in the Worker (`seeker`).

@@ -20,6 +20,7 @@ import { IconPhone } from "./icons-my";
 import { BackLink, ShopName, useMerchant, onReturn, TroublePanel } from "./My";
 import { phoneLink, phoneText } from "./sheets";
 import { useSome } from "./some";
+import { SearchInput } from "./Search";
 
 type Sort = "last" | "orders" | "spent";
 const SORTS: readonly Sort[] = ["last", "orders", "spent"];
@@ -116,7 +117,7 @@ export function Customers({ slug }: { slug: string }) {
           </div>
           <label class="field">
             <span class="hidden-words">{t("custFind")}</span>
-            <input type="search" name="find" autocomplete="off" enterkeyhint="search" placeholder={t("custFind")} value={typed} onInput={(event) => setTyped(event.currentTarget.value)} />
+            <SearchInput name="find" autocomplete="off" enterkeyhint="search" placeholder={t("custFind")} value={typed} onType={setTyped} />
           </label>
           {/* 顾客备注和标签: the shop's tags, each to see who has it */}
           {page.tags.length > 0 && (
