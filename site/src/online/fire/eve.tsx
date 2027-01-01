@@ -1,7 +1,7 @@
-import { CalendarClock, PenLine } from "lucide-react";
+import { CalendarClock, PenLine, X } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { askWhere, hereOffset } from "../../lib/here";
-import { isNye } from "../../shared/eve";
+import { isNye, lacks } from "../../shared/eve";
 import { PREVIEW_MS, useMidnight } from "../../party/dj/midnight/clock";
 import { leftText, midnightNear } from "../../shared/dj/midnight";
 import { useStore } from "../../store";
@@ -96,6 +96,31 @@ export function EveCard() {
       </span>
       <b className="tabular" role="timer">{tonight.left}</b>
     </section>
+  );
+}
+
+/** In the last half hour, on the host's phone, in a game too: what the big screen hasn't got yet for midnight, and where to give it. */
+export function EveLacks() {
+  const nye = useNye();
+  const { room, me } = useRoom();
+  const { lang } = useStore();
+  const zh = lang === "zh";
+  const [enough, setEnough] = useState(false);
+  if (!nye || enough || !room || room.host !== me || room.eve?.show || !onTv(room)) return null;
+  const lack = lacks(room.eve?.has, nye.left);
+  if (!lack.length) return null;
+  const film = lack.includes("film");
+  const what = lack.length > 1 ? (zh ? "短片和合唱的歌" : "the film and the song") : film ? (zh ? "短片" : "the film") : zh ? "合唱的歌" : "the song";
+  return (
+    <p className="eve-lacks" role="status">
+      <span>
+        <b>{zh ? `零点节目还差${what}` : `Midnight still needs ${what}`}</b>
+        {zh ? "在大屏左下角点「零点节目」" : "On the big screen, bottom left: Midnight program"}
+      </span>
+      <button type="button" aria-label={zh ? "知道了" : "Got it"} onClick={() => setEnough(true)}>
+        <X size={20} aria-hidden="true" />
+      </button>
+    </p>
   );
 }
 
