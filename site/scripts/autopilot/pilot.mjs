@@ -14,7 +14,7 @@ for (const at of [BASE, ROOMS]) if (!/^(http|ws):\/\/(127\.0\.0\.1|localhost)(:|
 
 export const NAMES = ["小明", "Amy", "老王", "豆豆", "Kevin", "思思", "阿强", "Lily"];
 /** People who only sit: names as long as they come. */
-const SITTERS = ["Charlotte Wong", "欧阳娜娜子", "大鹏展翅九万里", "Jo", "小雨", "Alexander", "妮妮", "老K", "阿May", "Sophie", "Carlos", "大雄"];
+const SITTERS = ["Charlotte Wong", "欧阳娜娜子", "大鹏展翅九万里", "Jo", "小雨", "Alexander", "妮妮", "老K", "阿May", "Sophie", "Carlos", "大雄", "Benjamin L", "思琪", "Vivian", "赵钱孙李", "Momo", "陈小春", "Priya"];
 
 /** PHONE=320x568: the smallest phone there is. IN=en: everybody reads English. */
 const [WIDTH, HEIGHT] = (process.env.PHONE ?? "393x793").split("x").map(Number);
@@ -75,6 +75,7 @@ export async function bigScreen(browser, width = WIDE, height = HIGH) {
 /** Somebody scans the code and sits down. `before`: done to the page first. */
 export async function sit(browser, code, name, before) {
   const p = await phone(browser, name);
+  p.on("websocket", (ws) => ws.on("framesent", ({ payload }) => p.heard?.(payload)));
   await before?.(p);
   await p.goto(`${BASE}/t/${code}`);
   await p.locator("input:visible").first().fill(name, { timeout: 30_000 });
@@ -83,8 +84,12 @@ export async function sit(browser, code, name, before) {
   return p;
 }
 
-/** People who sit down and do nothing (no browser: a table of fifteen is no more work than one of three). */
-export async function sitters(code, count) {
+/**
+ * People who sit down and do nothing (no browser: a table of twenty is no more work than one of three). `like`: a phone
+ * whose every move they make too, each in their own time (their own words, somebody else to vote for), so that a round
+ * goes on as it does with twenty who play.
+ */
+export async function sitters(code, count, like) {
   const all = [];
   for (const [i, name] of SITTERS.slice(0, count).entries()) {
     const ws = new WebSocket(`${ROOMS}/room/${code}/ws`);
@@ -92,9 +97,30 @@ export async function sitters(code, count) {
       ws.onopen = ok;
       ws.onerror = () => no(new Error(`no rooms server at ${ROOMS}`));
     });
-    ws.send(JSON.stringify({ t: "hello", pid: `sits${String(i).padStart(2, "0")}${Date.now().toString(36)}aaaa`, name, look: { c: (i + 3) % 15 } }));
+    ws.send(JSON.stringify({ t: "hello", pid: `sits${String(i).padStart(2, "0")}${Date.now().toString(36)}aaaa`, name, look: { c: (i + 3) % 20 } }));
+    ws.who = [];
+    ws.onmessage = ({ data }) => {
+      const room = typeof data === "string" && data.startsWith('{"t":"room"') ? JSON.parse(data).room : null;
+      if (room) [ws.me, ws.who] = [room.you, room.seats.map((s) => s.id)];
+    };
     all.push(ws);
   }
+  if (like)
+    like.heard = (words) => {
+      const m = typeof words === "string" && words.startsWith('{"t":"act"') ? JSON.parse(words) : null;
+      if (!m || !["g", "drank", "spark"].includes(m.a.a)) return;
+      for (const [i, ws] of all.entries()) {
+        const others = ws.who.filter((x) => x !== ws.me);
+        const own = (x, k) => {
+          if (Array.isArray(x)) return x.map((y) => own(y, k));
+          if (x && typeof x === "object") return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, own(v, k)]));
+          if (typeof x !== "string") return x;
+          if (ws.who.includes(x)) return x === ws.me || Math.random() < 0.6 ? others[Math.floor(Math.random() * others.length)] : x;
+          return k === "text" ? `${x}${i + 1}` : x;
+        };
+        setTimeout(() => ws.readyState === 1 && ws.send(JSON.stringify(own(m))), 150 + Math.random() * 2200);
+      }
+    };
   return () => all.forEach((ws) => ws.close());
 }
 
@@ -149,7 +175,8 @@ export async function back(host) {
     await host.getByRole("button", { name: /^回大厅|^Back to the home page|^Home$/ }).first().click({ timeout: 4000 }).catch(() => {});
     await host.waitForTimeout(700);
     const table = host.getByRole("button", { name: /带大家一起回|Bring everyone back/ });
-    if (await table.count()) await table.last().click({ timeout: 3000 }).catch(() => {});
+    // (a 3D stage on every phone and no graphics chip: a frame of 趁热打铁 can take a second here, and a press waits for two)
+    if (await table.count()) await table.last().click({ timeout: 12_000 }).catch(() => {});
     await host.waitForTimeout(2200);
     if (await host.locator(".lobby-screen").count()) return true;
   }
@@ -300,8 +327,9 @@ export const reads = (page) => page.evaluate(() => document.body.innerText.repla
 /**
  * Everybody presses on for a while. `watch`: the pages looked at besides (the big screen).
  * How many presses, how many different moments there were, the longest nothing changed on any phone, and what was wrong.
+ * `shot`: how the pictures begin that are taken of the first few things that are wrong, as they are seen.
  */
-export async function play(phones, ms, { watch = [], tried = new Map(), say = false } = {}) {
+export async function play(phones, ms, { watch = [], tried = new Map(), say = false, shot = "" } = {}) {
   const all = [...watch, ...phones];
   const bad = new Set();
   const moments = new Set();
@@ -319,7 +347,11 @@ export async function play(phones, ms, { watch = [], tried = new Map(), say = fa
       }),
     );
     await phones[0].waitForTimeout(750);
-    for (const p of all) for (const x of await wrong(p)) bad.add(x);
+    for (const p of all) {
+      const news = (await wrong(p)).filter((x) => !bad.has(x));
+      for (const x of news) bad.add(x);
+      if (shot && news.length && (p.shots = (p.shots ?? 0) + 1) < 4) await p.screenshot({ path: `${shot}-${p.who}-${p.shots}.png`, timeout: 8000 }).catch(() => {});
+    }
     const now = (await Promise.all(phones.map(reads))).join("¦");
     moments.add(now);
     if (now !== last) [last, since] = [now, Date.now()];

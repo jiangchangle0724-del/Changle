@@ -87,7 +87,8 @@
   align-items: end;
   width: calc(var(--u) * 330);
   max-width: 94%;
-  margin: 0;
+  /* (room for the winner's hat: a chef's reaches 13 over the face) */
+  margin: calc(var(--u) * 10) 0 0;
   padding: 0;
   list-style: none;
 }

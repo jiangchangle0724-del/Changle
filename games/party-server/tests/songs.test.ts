@@ -52,8 +52,10 @@ const VIDEO_MS: Record<string, number> = {
   "song-bai-xin-nian": 218_861,
   "song-huan-le-zhong-guo-nian": 259_621,
   "song-celebration": 257_401,
-  // (the school exercises, 2026-12-30)
+  // (the school exercises, 2026-12-30 and 31)
   "song-qi-cai-yang-guang": 278_781,
+  "song-wu-dong-qing-chun": 278_741,
+  "song-fang-fei-li-xiang": 282_261,
 };
 
 /** A room with its speaker and Ann (the host) in. */
@@ -93,16 +95,19 @@ describe("a song as a show", () => {
   });
 
   it("a song whose parts go at speeds of their own: every beat where its part puts it, from the first to the last, and back again", () => {
-    const song = songById("song-qi-cai-yang-guang")!;
-    const at = songTimes(song);
-    assert.equal(at.length, song.beats + 1);
-    assert.equal(at[0], 0);
-    // (the film's cut short where the jumps end)
-    for (let b = 0; b < song.beats; b++) assert.ok(at[b + 1]! - at[b]! > 300 && at[b + 1]! - at[b]! < 530, `beat ${b}: ${Math.round(at[b + 1]! - at[b]!)} ms`);
-    for (const [b, bpm, ms] of song.tempos!) {
-      assert.ok(Math.abs(at[b]! + song.firstBeatMs - ms) < 1e-6, `the part at ${b} starts where it does in the video`);
-      assert.ok(Math.abs(at[b + 9]! - at[b + 8]! - 60000 / bpm) < 1e-6, `at ${bpm}`);
+    const drills = ["song-qi-cai-yang-guang", "song-wu-dong-qing-chun", "song-fang-fei-li-xiang"].map((id) => songById(id)!);
+    for (const song of drills) {
+      const at = songTimes(song);
+      assert.equal(at.length, song.beats + 1);
+      assert.equal(at[0], 0);
+      // (the films are cut short where the jumps end, and one in the middle of a section)
+      for (let b = 0; b < song.beats; b++) assert.ok(at[b + 1]! - at[b]! > 300 && at[b + 1]! - at[b]! < 550, `${song.id} beat ${b}: ${Math.round(at[b + 1]! - at[b]!)} ms`);
+      for (const [b, bpm, ms] of song.tempos!) {
+        assert.ok(Math.abs(at[b]! + song.firstBeatMs - ms) < 1e-6, `${song.id}: the part at ${b} starts where it does in the video`);
+        assert.ok(Math.abs(at[b + 9]! - at[b + 8]! - 60000 / bpm) < 1e-6, `${song.id} at ${bpm}`);
+      }
     }
+    const song = drills[0]!, at = songTimes(song);
     // a steady song's are all alike
     const steady = songTimes(SONG);
     for (const b of [0, 1, 100, SONG.beats]) assert.ok(Math.abs(steady[b]! - (b * 60000) / SONG.bpm) < 1e-6);
@@ -121,7 +126,7 @@ describe("a song as a show", () => {
   });
 
   it("every song's dance is laid along the song: its parts add up to it, whole 8-counts of moves there are", () => {
-    assert.equal(SONGS.length, 26);
+    assert.equal(SONGS.length, 28);
     for (const song of SONGS) {
       const steps = song.dance;
       assert.equal(steps.reduce((n, [, k]) => n + k, 0), song.beats, song.id);
@@ -233,20 +238,29 @@ describe("a song as a show", () => {
     assert.ok(show.lead.every((b) => b.part !== "feet" && b.part !== "hands"));
   });
 
-  it("江南Style: the build's half phrase counted 5 to 8, then the chorus from 1 on the song's beat 156", () => {
-    assert.deepEqual(songBeat(GANGNAM, 143), { move: "disco-point", count: 8 });
-    assert.deepEqual(songBeat(GANGNAM, 144), { move: "horse-ride", count: 5 });
-    assert.deepEqual(songBeat(GANGNAM, 147), { move: "horse-ride", count: 8 });
-    assert.deepEqual(songBeat(GANGNAM, 148), { move: "horse-ride", count: 1 });
-    assert.deepEqual(songBeat(GANGNAM, 156), { move: "horse-lasso", count: 1 });
+  it("江南Style: \"Oppan\" is half a phrase counted 5 to 8, then the chorus from 1 on the song's beat 156", () => {
+    assert.deepEqual(songBeat(GANGNAM, 143), { move: "gs-boom", count: 8 });
+    assert.deepEqual(songBeat(GANGNAM, 144), { move: "gs-ready", count: 5 });
+    assert.deepEqual(songBeat(GANGNAM, 147), { move: "gs-ready", count: 8 });
+    assert.deepEqual(songBeat(GANGNAM, 148), { move: "horse-lasso", count: 1 });
+    assert.deepEqual(songBeat(GANGNAM, 156), { move: "horse-ride", count: 1 });
     // the dance starts on the video's beat 8 (its grid: beat 0 at 373 ms, 132 BPM)
     assert.ok(Math.abs(GANGNAM.firstBeatMs + 148 * (60000 / 132) - (373 + 156 * (60000 / 132))) < 1);
-    assert.deepEqual(songMoves(GANGNAM), ["gangnam-bounce", "horse-ride", "hey-point", "disco-point", "horse-lasso", "sexy-lady", "gangnam-strut", "gangnam-pose"]);
-    // the chorus as the video dances it: "Eh~ Sexy Lady" is the hip shake, the line after it the bus's disco
-    assert.deepEqual([156, 164, 172, 180, 188, 196, 204, 212].map((b) => songBeat(GANGNAM, b - 8).move), ["horse-ride", "horse-lasso", "horse-ride", "horse-lasso", "sexy-lady", "disco-point", "sexy-lady", "horse-ride"]);
+    // the choruses as the video dances them: the horse and the rope, "Eh~ Sexy Lady" the hips, the line after it the bus
+    for (const at of [180, 360]) assert.deepEqual([0, 8, 16, 24].map((b) => songBeat(GANGNAM, at + b).move), ["sexy-lady", "disco-point", "sexy-lady", "gs-low"]);
     const show = buildShow(GANGNAM.id, "dance")!;
-    assert.equal(show.dance[148]!.move!.id, "horse-ride");
+    assert.equal(show.dance[148]!.move!.id, "horse-lasso");
     assert.equal(show.dance[148]!.count, 1);
+  });
+
+  it("the songs danced as their videos dance them: move after move, not a few round and round, at the song's own speed", () => {
+    for (const id of ["song-gangnam-style", "song-apt"]) {
+      const song = SONGS.find((s) => s.id === id)!;
+      assert.ok(songMoves(song).length >= 25, `${id}: ${songMoves(song).length} moves`);
+      assert.ok(song.bpm > 130, `${id}: every beat of it`);
+      // (nothing more than two eights running; the man in the lift may)
+      for (const [i, [m]] of song.dance.entries()) assert.ok(!(song.dance[i + 1]?.[0] === m && song.dance[i + 2]?.[0] === m), `${id}: ${m} three times over`);
+    }
   });
 
   it("just dance: no teaching; the video's intro, a count-in on its last 4 beats, the dance on its beats", () => {

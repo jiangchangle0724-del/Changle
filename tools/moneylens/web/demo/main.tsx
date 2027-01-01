@@ -7,7 +7,7 @@ import { newId } from "../../src/core/ids";
 import { MemoryCache, MemoryRemote } from "../../src/vault/memory";
 import { Demo } from "../app/ui/Demo";
 import { Note, todayHere } from "../app/ui/common";
-import { t } from "../app/i18n";
+import { t } from "../app/demo-words";
 import { setDemoRoom } from "../app/ui/room";
 import { holdStill, standalone } from "../app/ui/install";
 import { followLetters } from "../app/ui/letters";

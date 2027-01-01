@@ -108,7 +108,7 @@
   /* a player's colour: which 团子 they are (src/client/dango.ts): strawberry, soda, mango, matcha, taro,
      orange, coconut, cocoa; and for a table of more than eight, blueberry, hawthorn, mint, edamame, kinako,
      lavender, sesame (as far from the first eight and from each other as seven more could be, and all light
-     enough to read on the night). What's written on one is in the night's colour, as on any gel */
+     enough to read on the night); past fifteen, avocado, red bean, sea salt, peach, purple yam. What's written on one is in the night's colour, as on any gel */
   --seat-0: var(--gel-pink);
   --seat-1: var(--gel-cyan);
   --seat-2: var(--gel-lemon);
@@ -124,6 +124,11 @@
   --seat-12: #e0c08a;
   --seat-13: #d3b8ff;
   --seat-14: #7f7d96;
+  --seat-15: #3fae49;
+  --seat-16: #c4566a;
+  --seat-17: #a9d0ff;
+  --seat-18: #ffb59c;
+  --seat-19: #9a63dc;
   --dango-cheek: rgba(255, 77, 109, 0.5);
   --dango-shine: rgba(255, 255, 255, 0.6);
   /* the big screen's own sizes, read from across a room: the lobby's title (and a longer one, in

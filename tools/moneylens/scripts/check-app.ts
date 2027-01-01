@@ -774,7 +774,7 @@ try {
   };
   // a picture goes the pictures' way, wherever it is let go of; one that cannot be opened is told so, and nothing is fetched to read it
   await drop("photo.png", "image/png", [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x78, 0x78, 0x78, 0x78, 0x78, 0x78, 0x78, 0x78]);
-  await page.getByText("有一张图打不开。选原来的截图（PNG 或 JPG）再试。", { exact: true }).waitFor();
+  await page.getByText("有一张图打不开。选原图（PNG 或 JPG）再试。", { exact: true }).waitFor();
   assert.deepEqual(page.workers().map((worker) => worker.url()), []);
   // what is no statement is refused, and another file can be chosen; it was read in the readers' worker, of the page's own
   const readerStarts = page.waitForEvent("worker");
@@ -782,7 +782,7 @@ try {
   const readers = await readerStarts;
   assert.match(new URL(readers.url()).pathname, /^\/assets\/reader-[A-Za-z0-9]+\.js$/);
   const readerEnds = new Promise<"ended">((resolve) => readers.once("close", () => resolve("ended")));
-  await page.getByText("这不像导出的账单。网页和老式的 .xls 表格读不了。", { exact: true }).waitFor();
+  await page.getByText("这不像导出的账单，里面没有能读的交易。", { exact: true }).waitFor();
   await page.getByRole("button", { name: "换一个文件" }).waitFor();
   // and a file past the readers' limit, before a byte of it is read
   await page.setInputFiles("#statement-file", { name: "video.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(10 * 1024 * 1024 + 1) });
@@ -3595,6 +3595,11 @@ try {
     await demo.goto(ORIGIN + "/demo");
     await homeTitle(demo).waitFor();
     await banner();
+    // (its home comes first and its other screens by themselves behind it, so that each of them opens at once: ui/Demo.tsx)
+    const behind = [...readFileSync("web/app/ui/screens.ts", "utf8").matchAll(/import\("\.\/(\w+)"\)/g)].map(([, name]) => name!);
+    assert.ok(behind.length > 10 && behind.includes("Ledger"));
+    await until(demo, `${JSON.stringify(behind)}.every((name) => document.querySelector('link[rel="stylesheet"][href^="/assets/' + name + '-"]')?.sheet)`, "the demo's other screens come by themselves");
+    assert.deepEqual(behind.filter((name) => !demoRequests.some((url) => new RegExp(`/assets/${name}-\\w+\\.js$`).test(url))), [], "and their scripts");
     const homeAccounts = demo.locator(".wallet-card-face");
     assert.equal(await homeAccounts.count(), 3);
     const initialAccounts = await homeAccounts.allTextContents();
@@ -4360,7 +4365,7 @@ try {
     const toCheck = demo.locator(".many-row").filter({ hasText: "是哪种账户只是猜的" });
     for (const [name, lines] of [["支票账户 1", 3], ["储蓄账户 1", 2]] as const) {
       const rows = demo.getByRole("region", { name, exact: true });
-      await rows.getByText("看着都是一个账户的。看好一份，另外 1 份就能一起存。", { exact: true }).waitFor();
+      await rows.getByText("看好一份，另外 1 份跟着一起存。", { exact: true }).waitFor();
       assert.deepEqual((await rows.locator(".many-row").allInnerTexts()).map((text) => said(text).replace(/\s+/g, " ").trim()), [`9 月 ${lines === 3 ? "3 日 – 29" : "15 日 – 28"} 日 是哪种账户只是猜的 看一眼`, `10 月 ${lines === 3 ? "3 日 – 29" : "15 日 – 28"} 日 ${lines} 笔新的`]);
     }
     await screen(demo, "demo-many-zh");
@@ -4471,10 +4476,18 @@ try {
         text("Previous balance", 50, 110), ending(`$${before}.00`, 300, 110), text("Purchases", 50, 124), ending("$30.00", 300, 124), text("New balance", 50, 138), ending(`$${before + 30}.00`, 300, 138),
         text("Date", 50, 180), text("Description", 150, 180), ending("Amount ($)", 400, 180),
         text(inWords(first), 50, 196), text("PEARBELL GROCER", 150, 196), ending("18.00", 400, 196), text(inWords(mid), 50, 210), text("DUSKFOG COFFEE", 150, 210), ending("12.00", 400, 210),
-      ] }])) };
+      ] }], "fern0612")) };
     });
     await demo.getByRole("button", { name: "导入账单", exact: true }).click();
     await demo.setInputFiles("#statement-file", months.filter((_, i) => i !== 2));
+    // (each has a password, the same one, as a bank that sends them by email does: it is asked for once)
+    await demo.getByRole("heading", { name: "这份 PDF 要密码", exact: true }).waitFor();
+    await demo.locator("#unzip-password").fill("fern");
+    await demo.keyboard.press("Enter");
+    await demo.getByText("密码不对。对着那条消息再输一次。", { exact: true }).waitFor();
+    await screen(demo, "import-pdf-password-zh");
+    await demo.locator("#unzip-password").fill("fern0612 ");
+    await demo.keyboard.press("Enter");
     await demo.getByRole("heading", { name: "4 份账单", exact: true }).waitFor();
     await demo.locator(".import-go").getByRole("button", { name: /^一起存进保险库/ }).click();
     await demo.getByRole("heading", { name: "存好了", exact: true }).waitFor();
@@ -4603,7 +4616,7 @@ try {
     on.on("request", (request) => sent.push(`${request.method()} ${new URL(request.url()).pathname.replace(/-\w+(?=\.\w+$)/, "")}`));
     const pictures = [["list-a.png", "Screenshot_20261127-180500.png", "image/png"], ["list-b.jpg", "Screenshot_20261127-180600.jpg", "image/jpeg"]].map(([from, name, mimeType]) => ({ name: name!, mimeType: mimeType!, buffer: readFileSync(`tests/pictures/${from}`) }));
     const bills = async (files: { name: string; mimeType: string; buffer: Buffer }[]): Promise<void> => {
-      const [chooser] = await Promise.all([on.waitForEvent("filechooser"), on.getByRole("button", { name: /^支付宝、微信的账单？/ }).click()]);
+      const [chooser] = await Promise.all([on.waitForEvent("filechooser"), on.getByRole("button", { name: /^只有截图或照片？/ }).click()]);
       assert.equal(chooser.isMultiple(), true);
       await chooser.setFiles(files);
     };
@@ -4630,9 +4643,9 @@ try {
     await on.getByText("支出 ¥171.90 约 $34.38", { exact: true }).waitFor();
     assert.deepEqual(await lines(), ["松果超市(滨河路店) -¥80.00", "青禾生鲜 -¥64.00", "小满 +¥50.00", "地铁出行-风铃线 -¥2.40", "云朵咖啡 -¥25.50"]);
     // a line beside its picture: put right, which the app's own sum then does not agree with; and put back
-    const coffee = on.getByRole("button", { name: /^对着截图看：云朵咖啡/ });
+    const coffee = on.getByRole("button", { name: /^对着图看：云朵咖啡/ });
     await coffee.click();
-    await on.getByRole("img", { name: "截图上的这一笔", exact: true }).waitFor();
+    await on.getByRole("img", { name: "图上的这一笔", exact: true }).waitFor();
     await on.getByLabel("金额（¥）", { exact: true }).fill("28.50");
     await screen(on, "bill-line-picture-zh", true);
     await on.getByRole("button", { name: "改好了", exact: true }).click();
@@ -4650,7 +4663,7 @@ try {
     await on.getByText("小满书店 ¥42.00", { exact: true }).waitFor();
     assert.deepEqual(await lines(), ["老街牛肉面馆 -¥24.00", "晓月手作 -¥36.20", "星河影城(中心广场店) -¥79.80", "手机充值 -¥100.00", "一碗半米粉 -¥18.00"]);
     assert.deepEqual((await on.locator(".preview-line .facts").allInnerTexts()).map((facts) => facts.replace(/\s+/g, " ")), ["11 月 22 日 外食", "11 月 24 日 购物", "11 月 25 日 娱乐", "11 月 26 日 水电网", "11 月 27 日 外食"]);
-    await on.getByRole("button", { name: /^对着截图看：晓月手作/ }).click();
+    await on.getByRole("button", { name: /^对着图看：晓月手作/ }).click();
     await on.getByRole("button", { name: "不要这一笔", exact: true }).click();
     await screen(on, "bill-pictures-preview-zh", true);
     await on.getByRole("button", { name: "存进保险库（4 笔）", exact: true }).click();
@@ -4690,7 +4703,57 @@ try {
       data.items.add(new File([new Uint8Array(bytes)], "image.png", { type: "image/png" }));
       window.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
     }, [...await on.screenshot()]);
-    await on.getByText("没看出支付宝或微信的账单。打开它们的「账单」页截图，再选进来。", { exact: true }).waitFor({ timeout: 90_000 });
+    await on.getByText("没在图上认出账单。日期、名称、金额这几栏都要在图里，放平、拍正、拍清楚再试。支付宝、微信的，截「账单」那一页。", { exact: true }).waitFor({ timeout: 90_000 });
+    // A bank's statement off a photograph of the paper (invented; tests/pictures/page.jpg): it leans, the light is uneven
+    // and a stain covers one amount. Read on the device, and checked against its balances, which also say what that
+    // amount is; the person sees the line beside the picture, and can put it right there.
+    await bills([{ name: "IMG_2217.jpg", mimeType: "image/jpeg", buffer: readFileSync("tests/pictures/page.jpg") }]);
+    await on.getByText("存进：新账户「信用卡 ·7719」", { exact: true }).waitFor({ timeout: 90_000 });
+    const agrees = on.getByText("余额对上了：期初加上这些交易，正好是期末。", { exact: true });
+    await agrees.waitFor();
+    await on.getByText("有 1 笔看得不太清，对着图看一眼。", { exact: true }).waitFor();
+    assert.deepEqual((await lines()).map((line) => line.replace(/^.* /, "")), ["-$64.18", "-$5.75", "-$88.90", "-$32.15", "+$412.30", "-$61.20", "-$42.60", "-$71.34", "-$12.99", "-$114.83", "-$6.40", "-$29.75"]);
+    await on.locator(".preview-line").filter({ hasText: "-$61.20" }).getByText("金额看不清，这个数是按余额算出来的。", { exact: true }).waitFor();
+    await screen(on, "bill-photo-zh", true);
+    const stained = on.getByRole("button", { name: /^对着图看：Mossbank Fuel/ }), size = on.getByLabel("金额（加拿大元）", { exact: true });
+    await stained.click();
+    assert.equal(await size.inputValue(), "61.20");
+    await size.fill("62.20");
+    await on.getByRole("button", { name: "改好了", exact: true }).click();
+    await on.getByText("余额对不上，差 $1.00：可能漏了一笔，或者有一笔读错了。对着图看一眼。", { exact: true }).waitFor();
+    await stained.click();
+    await size.fill("61.2");
+    await on.getByRole("button", { name: "改好了", exact: true }).click();
+    await agrees.waitFor();
+    await on.getByRole("button", { name: "不存了", exact: true }).click();
+    await homeTitle(on).waitFor();
+    // and a bank's own app's list (tests/pictures/app.png), chosen with the photograph: two statements. What is not posted
+    // yet is left out, a balance under each line is what they are checked by, and the bank's kind files what a name does not say
+    await on.getByRole("button", { name: "导入账单", exact: true }).click();
+    await bills([{ name: "IMG_2217.jpg", mimeType: "image/jpeg", buffer: readFileSync("tests/pictures/page.jpg") }, { name: "Screenshot_20261127-190000.png", mimeType: "image/png", buffer: readFileSync("tests/pictures/app.png") }]);
+    await on.getByRole("heading", { name: "2 份账单", exact: true }).waitFor({ timeout: 90_000 });
+    await screen(on, "bill-photo-and-app-zh");
+    await on.getByRole("region", { name: /4431/ }).locator(".many-row").click();
+    await agrees.waitFor();
+    await on.getByText("还没入账的交易先不算，等入账了再导入就有。", { exact: true }).waitFor();
+    assert.deepEqual((await lines()).map((line) => line.replace(/^.* /, "")), ["-$88.90", "+$1,900.00", "-$5.75", "-$45.10"]);
+    await screen(on, "bill-app-list-zh", true);
+    await on.getByRole("button", { name: "回到清单", exact: true }).click();
+    await on.getByRole("heading", { name: "2 份账单", exact: true }).waitFor();
+    await place(on, "首页");
+    // The same sheet as a scanned PDF: a picture lying on its side, and a line the scanner put under it. It is no text of a
+    // statement's, so its page is drawn, turned and read as the photograph was
+    await on.getByRole("button", { name: "导入账单", exact: true }).click();
+    const scannedSheet = { says: "/Width 1170 /Height 1071 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode", bytes: new Uint8Array(readFileSync("tests/pictures/page.jpg")) };
+    await on.setInputFiles("#statement-file", { name: "Scan 2026-11-22.pdf", mimeType: "application/pdf", buffer: Buffer.from(makePdf([{ runs: [{ text: "Scanned with an invented app", x: 230, y: 776 }], picture: scannedSheet, draws: "q 612 0 0 560 0 200 cm /X1 Do Q", rotate: 90 }])) });
+    await on.getByRole("heading", { name: "正在认这张图", exact: true }).waitFor();
+    await on.getByText("存进：新账户「信用卡 ·7719」", { exact: true }).waitFor({ timeout: 90_000 });
+    await agrees.waitFor();
+    assert.deepEqual((await lines()).map((line) => line.replace(/^.* /, "")), ["-$64.18", "-$5.75", "-$88.90", "-$32.15", "+$412.30", "-$61.20", "-$42.60", "-$71.34", "-$12.99", "-$114.83", "-$6.40", "-$29.75"]);
+    await screen(on, "bill-scan-zh", true);
+    await on.getByRole("button", { name: "不存了", exact: true }).click();
+    await homeTitle(on).waitFor();
+    await on.getByRole("button", { name: "导入账单", exact: true }).click();
     // The same app's own file of the month as it emails it, a workbook in a zip with a password: opened here, checked
     // against its own totals, and only what the pictures did not have is new. What was paid back is neither.
     const paid = (at: string, who: string, what: string, yuan: number, more: Partial<Row> = {}): Row => ({ at: `2026-11-${at}:09`, kind: "商户消费", who, what, way: "支出", yuan, ...more });

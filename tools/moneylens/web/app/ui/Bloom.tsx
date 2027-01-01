@@ -5,7 +5,8 @@
 // geometry is numbers; every colour and type size comes from the tokens.
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { bloomOf, worthOf, type Bloom } from "../../../src/app/bloom";
-import { namedOf, stackOf, type MonthSum } from "../../../src/app/month";
+import { type MonthSum } from "../../../src/app/month";
+import { namedOf, stackOf } from "../../../src/app/monthbars";
 import { getLang, t } from "../i18n";
 import { HEART, stage, type Plant, type Stage } from "./bloomstage";
 import { categoryClass } from "./category";

@@ -49,7 +49,10 @@ describe("a lesson", () => {
   it("a move with feet and hands is watched, then its feet, its hands, both slowly, then at the song's own speed", () => {
     const l = lessonOf("song-gangnam-style");
     const at = l.findIndex((b) => b.move!.id === "horse-ride" && b.part === "look");
-    assert.deepEqual(partsRound(l, at), ["look", "feet", "hands", "slow", "full", "link"]);
+    assert.deepEqual(partsRound(l, at), ["look", "feet", "hands", "slow", "full"]);
+    // (the rope over the same horse: those feet are known; and after every second move the two of them run together)
+    const rope = l.findIndex((b) => b.move!.id === "horse-lasso" && b.part === "look");
+    assert.deepEqual(partsRound(l, rope), ["look", "hands", "slow", "full", "link"]);
     const show = buildShow("song-gangnam-style", "learn")!;
     const ms = (part: string) => l.find((b) => b.part === part)!.ms;
     assert.ok(Math.abs(ms("full") - show.beatMs) < 1e-6);
@@ -63,7 +66,7 @@ describe("a lesson", () => {
   it("再来一遍: this part again, from its count-in; the full speed goes back to slowly; a move only just begun, to the one before", () => {
     const l = lessonOf("song-gangnam-style");
     const start = (n: number, part: string) => l.findIndex((b) => b.n === n && b.part === part);
-    assert.equal(againAt(l, start(2, "feet") + 7), start(2, "feet"));
+    assert.equal(againAt(l, start(2, "hands") + 7), start(2, "hands"));
     assert.equal(againAt(l, start(2, "full") + 6), start(2, "slow"));
     assert.equal(againAt(l, start(2, "look") + 9), start(2, "look"));
     assert.equal(againAt(l, start(3, "look") + 1), start(2, "link"));
@@ -74,7 +77,7 @@ describe("a lesson", () => {
     const l = lessonOf("song-gangnam-style");
     const start = (n: number, part: string) => l.findIndex((b) => b.n === n && b.part === part);
     assert.equal(onAt(l, start(1, "look") + 3), start(2, "look"));
-    assert.equal(onAt(l, start(2, "feet") + 3), start(2, "link"));
+    assert.equal(onAt(l, start(2, "hands") + 3), start(2, "link"));
     assert.equal(onAt(l, start(2, "link") + 3), start(3, "look"));
     assert.equal(onAt(l, l.length - 1), null);
     // from a warm-up: to the lesson
@@ -110,10 +113,12 @@ describe("the words called on the counts", () => {
         const word = h.feet[k % h.feet.length];
         const { F, q, now } = falls(id, k);
         const any = (t: (f: (typeof now)[number]) => boolean) => now.some(t);
-        const lands = (foot: 1 | -1) => any((f) => f.foot === foot && ["step", "lean", "stomp", "touch"].includes(f.does));
+        // (or, in a gallop, it's the knee that comes up as the other foot lands)
+        const lands = (foot: 1 | -1) => any((f) => f.foot === foot && ["step", "lean", "stomp", "touch"].includes(f.does)) || (any((f) => f.foot === foot && f.does === "knee") && any((f) => f.foot === -foot && f.does === "step"));
         const was = (foot: 1 | -1) => F.placeAt(foot, q - 0.2);
         const ok =
-          !word ? now.every((f) => f.does === "lean")
+          // (a knee may be on its way up already for the next count's step)
+          !word ? now.every((f) => f.does === "lean" || (f.does === "knee" && f.at >= q + 0.5))
           : word === "right" ? lands(1)
           : word === "left" ? lands(-1)
           : word === "tap" ? any((f) => f.does === "touch" || f.does === "toe")
@@ -185,8 +190,10 @@ describe("the teacher's voice", () => {
         }
         for (const m of Object.keys(t.moves)) assert.ok(existsSync(`${file}/${m}.mp3`), `${file}/${m}`);
       }
-    // (and nothing recorded that nobody says any more)
-    for (const v of Object.keys(VOICE_TIMES)) for (const f of readdirSync(`assets/voice/${v}`)) assert.ok(VOICE_TIMES[v]!.moves[f.replace(".mp3", "")], `${v}/${f}`);
+    // (and nothing recorded that nobody says any more, but for APT.'s old moves: gone from the dance on 2026-12-31, the files to be
+    // deleted when Steve says so)
+    const old = ["apt-climb", "apt-drum", "apt-headphones", "apt-rlr-clap"];
+    for (const v of Object.keys(VOICE_TIMES)) for (const f of readdirSync(`assets/voice/${v}`)) assert.ok(VOICE_TIMES[v]!.moves[f.replace(".mp3", "")] || old.includes(f.replace(".mp3", "")), `${v}/${f}`);
   });
 
   it("never talks over itself, and a called word starts on its beat", () => {
@@ -212,18 +219,21 @@ describe("the teacher's voice", () => {
   it("江南Style's second move, as it's taught", () => {
     const { run } = plan("song-gangnam-style");
     const t = timesFor("zh", "song-gangnam-style");
-    const at = (part: string, count: number, ready = false) => run.findIndex((b) => b.n === 2 && b.part === part && b.count === count && !!b.ready === ready);
+    const at = (part: string, count: number, ready = false, n = 2) => run.findIndex((b) => b.n === n && b.part === part && b.count === count && !!b.ready === ready);
     const said = (i: number, again = false) => sayOn(run, i, t, { again }).map((s) => s.line ?? `${s.move}${s.name ? " (name)" : ""}`);
     // (a word of praise for the last one, "the second" when there's time for it, the move and how it goes)
     const second = said(at("look", 5, true));
     assert.equal(second[0], "p2");
-    assert.equal(second.at(-1), "horse-ride");
-    assert.deepEqual(said(at("look", 5, true), true), ["again", "horse-ride"]);
+    assert.equal(second.at(-1), "horse-lasso");
+    assert.deepEqual(said(at("look", 5, true), true), ["again", "horse-lasso"]);
     assert.deepEqual(said(at("look", 3)), []);
-    assert.deepEqual([5, 6, 7, 8].flatMap((c) => said(at("feet", c, true))), ["feet", "c7", "c8"]);
-    assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8].flatMap((c) => said(at("feet", c))), ["right", "left", "right", "hop", "left", "right", "left", "hop"]);
-    assert.deepEqual([1, 2, 3, 4].flatMap((c) => said(at("hands", c))), ["down", "down", "down", "down"]);
-    assert.deepEqual(said(at("slow", 5, true)), ["slow"]);
+    // (its feet are the first one's, so they're only drilled there)
+    assert.equal(at("feet", 5, true), -1);
+    assert.deepEqual([5, 6, 7, 8].flatMap((c) => said(at("feet", c, true, 1))), ["feet", "c7", "c8"]);
+    assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8].flatMap((c) => said(at("feet", c, false, 1))), ["right", "left", "right", "right", "left", "right", "left", "left"]);
+    assert.deepEqual([1, 2, 3, 4].flatMap((c) => said(at("hands", c))), ["turn", "turn", "turn", "turn"]);
+    // (its feet known already: "now with the feet")
+    assert.deepEqual(said(at("slow", 5, true)), ["with"]);
     assert.deepEqual(said(at("slow", 5, true), true), ["again"]);
     assert.deepEqual(said(at("full", 5, true)), ["full"]);
     // over the video only the count-in: five, six, seven, eight

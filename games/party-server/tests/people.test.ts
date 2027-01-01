@@ -25,11 +25,12 @@ const states = (out: Out[]) => out.flatMap((o) => ("msg" in o && o.msg.t === "st
 
 describe("团子", () => {
   it("there's one for everyone in a full room and one to spare, no two alike", () => {
-    assert.equal(LOOKS.length, 16);
-    assert.equal(new Set(LOOKS.map((l) => l.zh)).size, 16);
-    assert.equal(new Set(LOOKS.map((l) => l.en)).size, 16);
-    assert.equal(new Set(LOOKS.map((l) => l.color)).size, 16);
-    assert.equal(new Set(LOOKS.map((l) => l.hat)).size, 16);
+    assert.equal(LOOKS.length, 21);
+    assert.equal(new Set(LOOKS.map((l) => l.zh)).size, 21);
+    assert.equal(new Set(LOOKS.map((l) => l.en)).size, 21);
+    assert.equal(new Set(LOOKS.map((l) => l.color)).size, 21);
+    // (there are sixteen hats: the last five have one of them on a colour of their own)
+    assert.equal(new Set(LOOKS.slice(0, 16).map((l) => l.hat)).size, 16);
   });
 
   it("a name made of any of them is one the room keeps whole", () => {
@@ -41,21 +42,21 @@ describe("团子", () => {
   it("the next free one round", () => {
     assert.equal(freeLook(3, new Set()), 3);
     assert.equal(freeLook(3, new Set([3, 4])), 5);
-    assert.equal(freeLook(15, new Set([15])), 0);
+    assert.equal(freeLook(20, new Set([20])), 0);
     assert.equal(freeLook(2, new Set(LOOKS.keys())), 2);
-    assert.equal(lookAt(-1), LOOKS[15]);
+    assert.equal(lookAt(-1), LOOKS[20]);
     assert.equal(lookAt(undefined), LOOKS[0]);
   });
 
-  it("a phone gets the one it asks for, or the next free one; fifteen are all different", () => {
+  it("a phone gets the one it asks for, or the next free one; twenty are all different", () => {
     const { s } = room();
     s.connect(player(1), "Ann", { look: 5 });
     s.connect(player(2), "Bob", { look: 5 });
     assert.equal(s.d.people![id(1)]!.look, 5);
     assert.equal(s.d.people![id(2)]!.look, 6);
-    for (let k = 3; k <= 15; k++) s.connect(player(k), `p${k}`, { look: 5 });
-    assert.equal(s.d.state.players.length, 15);
-    assert.equal(new Set(Object.values(s.d.people!).map((p) => p.look)).size, 15);
+    for (let k = 3; k <= 20; k++) s.connect(player(k), `p${k}`, { look: 5 });
+    assert.equal(s.d.state.players.length, 20);
+    assert.equal(new Set(Object.values(s.d.people!).map((p) => p.look)).size, 20);
     assert.deepEqual(states(s.flush().out).at(-1)!.people, s.d.people);
   });
 
@@ -80,7 +81,7 @@ describe("团子", () => {
     assert.equal(states(out).length, 1);
     s.handle(player(1), { t: "look", look: 2 });
     assert.deepEqual(s.flush().out, [], "nothing new");
-    for (const bad of [-1, 16, 1.5, "3" as never, null as never]) s.handle(player(1), { t: "look", look: bad });
+    for (const bad of [-1, 21, 1.5, "3" as never, null as never]) s.handle(player(1), { t: "look", look: bad });
     s.handle(SPEAKER, { t: "look", look: 9 });
     s.handle(player(9), { t: "look", look: 9 });
     assert.deepEqual(s.flush().out, []);

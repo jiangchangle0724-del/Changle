@@ -1,4 +1,4 @@
-import { Disc3, ListMusic, Maximize2, Minimize2, Music4, Pause, PartyPopper, PersonStanding, Play, SkipBack, SkipForward, UserRoundX, type LucideIcon } from "lucide-react";
+import { Disc3, Drum, ListMusic, Maximize2, Minimize2, Music4, Pause, PartyPopper, PersonStanding, Play, SkipBack, SkipForward, UserRoundX, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useRoom } from "../../../online/RoomContext";
 import { DECK } from "../../../shared/dj/types";
@@ -11,6 +11,7 @@ import { giftTag } from "../deck/words";
 import { djBy } from "../deck/words";
 import { clockOf, nowOf, useBar, usePlace } from "../now";
 import type { G } from "./ask";
+import { canTeach } from "./StepPad";
 
 export type { G } from "./ask";
 export type Tab = "songs" | "queue" | "vibe";
@@ -184,16 +185,16 @@ function Jump({ back, zh, on, press }: { back: boolean; zh: boolean; on: boolean
 }
 
 /** The whole player: the record, the song, its bar, every key, and the video over the whole TV. */
-export function NowSheet({ v, me, g, zh, nameOf, gel, on, close }: { v: DjView; me: string; g: G; zh: boolean; nameOf: (pid: string) => string; gel?: string; on: boolean; close: () => void }) {
+export function NowSheet({ v, me, g, zh, nameOf, gel, on, close, teach }: { v: DjView; me: string; g: G; zh: boolean; nameOf: (pid: string) => string; gel?: string; on: boolean; close: () => void; teach?: () => void }) {
   const { lang } = useStore();
   return (
     <Sheet open={on} onClose={close} lang={lang} title={zh ? "正在放" : "Now playing"} gel={gel}>
-      {on && <NowBody v={v} me={me} g={g} zh={zh} nameOf={nameOf} />}
+      {on && <NowBody v={v} me={me} g={g} zh={zh} nameOf={nameOf} teach={teach} />}
     </Sheet>
   );
 }
 
-export function NowBody({ v, me, g, zh, nameOf }: { v: DjView; me: string; g: G; zh: boolean; nameOf: (pid: string) => string }) {
+export function NowBody({ v, me, g, zh, nameOf, teach }: { v: DjView; me: string; g: G; zh: boolean; nameOf: (pid: string) => string; /** 教她踩拍子's sheet, where there's one (StepPad.tsx) */ teach?: () => void }) {
   const n = nowOf(v, zh);
   const d = v.deck;
   const live = v.phase !== "wait" && v.phase !== "end";
@@ -238,6 +239,19 @@ export function NowBody({ v, me, g, zh, nameOf }: { v: DjView; me: string; g: G;
           {v.dancer === false ? (zh ? "请舞者回来" : "Dancer back on") : zh ? "关掉舞者" : "Hide the dancer"}
         </button>
       </div>
+      {teach && canTeach(v) && (
+        <button
+          type="button"
+          className="djr-wide is-step"
+          onClick={() => {
+            haptic(8);
+            teach();
+          }}
+        >
+          <Drum size={20} aria-hidden="true" />
+          {d.song?.step ? (zh ? "她没踩准？再教一遍" : "Off the beat? Teach her again") : zh ? "教她踩拍子" : "Teach her the beat"}
+        </button>
+      )}
       <p className="djr-full-next">
         <Disc3 size={18} aria-hidden="true" />
         {next ? (zh ? `下一首：${next.text ?? "一首歌"}` : `Up next: ${next.text ?? "a song"}`) : zh ? "后面还没有歌" : "Nothing after this yet"}

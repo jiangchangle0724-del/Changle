@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import * as pdfjs from "pdfjs-dist/legacy/build/pdf.mjs";
 import type { ParsedStatement, ReadResult } from "../src/core/model";
+import { savings } from "../src/core/kinds";
 import { readPdfStatement } from "../src/core/pdfstatement";
 import type { PdfPage, PdfRun } from "../src/core/pdftext";
 import { reconcile } from "../src/core/reconcile";
@@ -103,7 +104,7 @@ test("a date without a year takes the statement's: the latest year that is not p
   // December's lines on January's statement are last year's
   assert.deepEqual(read("Jan. 5, 2027", "Dec. 8", "Dec. 31", "Jan. 2"), ["2026-12-08", "2026-12-31", "2027-01-02"]);
   // a line posted a few days after the statement's date is still this year's; one far past it is last year's
-  assert.deepEqual(read("Oct. 14, 2026", "Oct. 14", "Oct. 20", "Oct. 30"), ["2025-10-30", "2026-10-14", "2026-10-20"]);
+  assert.deepEqual(read("Oct. 14, 2026", "Oct. 14", "Oct. 20", "Nov. 30"), ["2025-11-30", "2026-10-14", "2026-10-20"]);
   // the day before the month, and French months
   assert.deepEqual(read("14 oct. 2026", "17 sept.", "2 oct"), ["2026-09-17", "2026-10-02"]);
   assert.deepEqual(read("2026-10-14", "Sep 17", "Oct2"), ["2026-09-17", "2026-10-02"]);
@@ -261,14 +262,50 @@ test("a bank account's statement says whether it is chequing or savings by the n
     [["Everyday Savings Account 1234567"], "savings", "4567"],
     [["Compte d'epargne no 1234567"], "savings", "4567"],
     [["Chequing 1234567", "Ask about our savings accounts"], undefined, "4567"],
-    // every bank offers some savings on its first page, and some chequing: neither is proof
+    // what the account is called, whatever the bank's own name is and whatever it offers beside
+    [["Willow Savings Credit Union", "Everyday chequing account"], "chequing", undefined],
+    [["Willow Savings", "Statement of chequing account", "Ask about our savings accounts"], "chequing", undefined],
+    [["Willow Savings", "Account type: Chequing"], "chequing", undefined],
+    [["Willow Savings", "Student chequing", "Account number 00123-1234567"], "chequing", "4567"],
+    [["Personal e-Savings 00123-1234567"], "savings", "4567"],
+    // every bank offers some savings on its first page, and some chequing: neither is proof, and nor is a bank's own name
     [["High interest savings account"], undefined, undefined],
+    [["Everyday chequing", "High interest savings account"], undefined, undefined],
     [["Open a chequing account today"], undefined, undefined],
+    [["Linked chequing account"], undefined, undefined],
+    [["Chequing accounts"], undefined, undefined],
+    [["Willow Savings"], undefined, undefined],
+    [["Willow Savings Bank"], undefined, undefined],
     [["Savings and chequing"], undefined, undefined],
     // (an amount beside the name is no number)
     [["Chequing", "3,495.50"], "chequing", undefined],
     [["Chequing 1000000.00"], "chequing", undefined],
   ] as const) assert.deepEqual(accountIn(words), { currency: "CAD", ...(kind ? { kind } : {}), ...(last4 ? { last4 } : {}) }, words.join(" | "));
+});
+
+test("which of two numbers is the month is seen from the period, where the lines leave it open", () => {
+  // two lines of a savings account, both before the 12th: December 5 was May 12
+  const days = (over: string, ...of: string[]) => { const { lines, warnings } = one(readPdfStatement([page(run("Sample Bank", 54, 30, 14), run("Savings account", 54, 48), run(over, 54, 66), run("Date", 54, 100), run("Description", 130, 100), endingRun("Withdrawals", 380, 100), endingRun("Deposits", 470, 100), endingRun("Balance", 560, 100),
+    ...of.flatMap((day, i) => [run(day, 54, 120 + i * 13), run("Transfer from chequing", 130, 120 + i * 13), endingRun("50.00", 470, 120 + i * 13), endingRun(`1,${i + 1}50.00`, 560, 120 + i * 13)]))])); return [lines.map((line) => line.posted), warnings.includes("date-order-guessed")]; };
+  const december = [["2026-12-05", "2026-12-09"], false];
+  for (const [over, first, second] of [
+    ["Statement period: December 1, 2026 to December 31, 2026", "05/12/2026", "09/12/2026"], ["Statement period: December 1, 2026 to December 31, 2026", "12/05/2026", "12/09/2026"], ["Statement period: December 1, 2026 to December 31, 2026", "05/12", "09/12"],
+    ["Statement period: 01/12/2026 to 31/12/2026", "05/12/2026", "09/12/2026"], ["Statement date: December 31, 2026", "05-12-2026", "09-12-2026"], ["Du 1er décembre 2026 au 31 décembre 2026", "05/12/2026", "09/12/2026"],
+    // (a period that leaves it open too is read the way that makes it one, and has the lines in it)
+    ["Statement period: 10/11/2026 to 09/12/2026", "05/12/2026", "09/12/2026"],
+  ] as const) assert.deepEqual(days(over, first, second), december, `${over} // ${first}`);
+  assert.deepEqual(days("Statement period: December 1, 2026 to December 31, 2026", "12/12/2026"), [["2026-12-12"], false], "it makes no difference there, and nothing is asked");
+  assert.deepEqual(days("Your savings", "05/12/2026", "09/12/2026"), [["2026-05-12", "2026-09-12"], true], "where nothing says, the month first, and it is said to be a guess");
+});
+
+test("an account called savings over its table is one where its lines are such an account's; with nothing said, the lines give it its name", () => {
+  const put = (title: string, lines: readonly [string, string, string, string][]) => one(readPdfStatement([page(run("Willow Savings", 54, 30, 14), ...(title ? [run(title, 54, 52)] : []), run("Account number: 00123-1234567", 54, 66), run("For the period Oct. 1, 2026 to Oct. 31, 2026", 54, 82),
+    run("Date", 54, 120), run("Description", 110, 120), endingRun("Withdrawals ($)", 380, 120), endingRun("Deposits ($)", 470, 120), endingRun("Balance ($)", 560, 120),
+    ...lines.flatMap(([day, words, amount, balance], i) => [run(day, 54, 140 + i * 13), run(words, 110, 140 + i * 13), endingRun(amount, words.startsWith("Transfer to") || /[A-Z]{4}/.test(words) ? 380 : 470, 140 + i * 13), endingRun(balance, 560, 140 + i * 13)]))]));
+  const by = [["Oct. 2", "Transfer from chequing", "250.00", "1,250.00"], ["Oct. 9", "Transfer to chequing", "100.00", "1,150.00"], ["Oct. 31", "Interest paid", "1.10", "1,151.10"]] as const, shop = [["Oct. 2", "PEARBELL GROCER", "45.00", "955.00"], ["Oct. 9", "DUSKFOG COFFEE", "5.00", "950.00"], ["Oct. 31", "Interest paid", "1.10", "951.10"]] as const;
+  assert.equal(put("Primary savings account", by as never).account.kind, "savings");
+  assert.equal(put("High interest savings account", shop as never).account.kind, undefined, "an offer, over a table of shops");
+  assert.deepEqual([put("", by as never), put("", shop as never)].map((statement) => [statement.account.kind, savings(statement)]), [[undefined, true], [undefined, false]]);
 });
 
 test("two days side by side can be named without the word: Trans. and Post, whichever comes first", () => {

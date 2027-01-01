@@ -14,7 +14,7 @@ import { saidAt, t } from "../i18n";
 import { IconCheck, IconNext, money, Toast, Skeleton, useLang, useTitle } from "./common";
 import { useWide } from "./Frame";
 import { sold } from "./ding";
-import { BackLink, useMerchant, onReturn, troubleOf, TroublePanel, type Trouble } from "./My";
+import { BackLink, changedBy, ShopName, useMerchant, onReturn, troubleOf, TroublePanel, type Trouble } from "./My";
 import { useSoundReady } from "./sound";
 
 /** The most codes one bulk move takes (the server's own limit). */
@@ -127,14 +127,14 @@ export function Payments({ slug }: { slug: string }) {
     const list: Found[] = notices.map((notice, at) => ({ notice, matches: matches.filter((one) => one.notice === at) }));
     matched.current.clear();
     // Never tick an estimate, or a transfer which also covers an estimate.
-    // A previously marked amount needs a deliberate check, even for an exact deposit.
+    // A previously marked amount needs a deliberate check, even for an exact deposit (unless it's known what they had paid, T204: then it's the rest that has come).
     for (const payment of list) {
       const rows = payment.matches.flatMap(m => {
         const order = m.code && byCode.get(m.code);
         return order && (m.kind === "sure" || m.kind === "look") ? [{ m, order }] : [];
       });
       const blocked = rows.length > BULK_MAX || rows.some(({ order }) => order.unweighed || order.rev == null);
-      const manual = blocked || rows.some(({ order }) => order.amountChanged);
+      const manual = blocked || rows.some(({ order }) => order.amountChanged && order.had === undefined);
       for (const { m, order } of rows) {
         if (manual) m.kind = "look";
         if (!blocked && order.rev != null) matched.current.set(order.code, { code: order.code, expectedRev: order.rev, expectedDue: order.due, group: m.notice });
@@ -245,7 +245,7 @@ export function Payments({ slug }: { slug: string }) {
         <BackLink or={`${BASE}/my/shop`} />
       </header>
       <section class="hero">
-        {page && <p class="shop-name">{page.name}</p>}
+        <ShopName slug={slug} name={page?.name} none={!!trouble} />
         <h1>{t("reconTitle")}</h1>
         <p>{t("reconLead")}</p>
       </section>
@@ -295,7 +295,7 @@ export function Payments({ slug }: { slug: string }) {
 
           {page.orders.filter(order => order.amountChanged && order.state === "unpaid" && !matched.current.has(order.code)).map(order => (
             <p class="problem" key={order.code}>
-              {t("amountToCheck")} · {t("reconOrderLine", { seq: order.seq, name: order.name, due: money(order.due), title: order.title || t("shopGoods") })}
+              {changedBy(order.had, order.due)} · {t("reconOrderLine", { seq: order.seq, name: order.name, due: money(order.due), title: order.title || t("shopGoods") })}
             </p>
           ))}
           </div>
@@ -391,7 +391,7 @@ function NoticeRow({ found, byCode, chosen, changed, checked, marked, popped, bu
         const order = one.code ? byCode.get(one.code) : undefined;
         const line = order ? t("reconOrderLine", { seq: order.seq, name: order.name, due: money(order.due), title: order.title || t("shopGoods") }) : null;
         if (one.code && changed.has(one.code)) {
-          return <p key={at} class="pay-match"><span class="pay-match-words">{line || one.code}<span class="pay-why">{changed.get(one.code)}</span>{order?.amountChanged && <span class="pay-why">{t("amountToCheck")}</span>}</span></p>;
+          return <p key={at} class="pay-match"><span class="pay-match-words">{line || one.code}<span class="pay-why">{changed.get(one.code)}</span>{order?.amountChanged && <span class="pay-why">{changedBy(order.had, order.due)}</span>}</span></p>;
         }
         if ((one.kind === "sure" || one.kind === "look") && order) {
           if (!checked.has(order.code)) {
@@ -437,7 +437,7 @@ function whyOf(match: Match, notice: Notice, order: PayOrder | undefined): strin
     case "sure":
       return t("reconSure") + together;
     case "look":
-      if (order?.amountChanged) return t("amountToCheck") + together;
+      if (order?.amountChanged) return changedBy(order.had, order.due) + together;
       if (!match.why) return t("reconAgainCheck") + together;
       if (match.why === "unconfirmed") return t("reconUnconfirmed") + together;
       return (

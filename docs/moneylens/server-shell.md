@@ -139,7 +139,7 @@ never an earlier one than the last it used.
 ## The inbox's ways in (IMP-10, assessment 1.33)
 
 - `POST /inbox`: a statement from the iPhone share sheet. No cookie and no Origin: the inbox's secret comes as
-  `Authorization: Bearer`, the file itself as the body (at most 4 MB; a PDF, OFX, CSV, Excel or zip file by its first
+  `Authorization: Bearer`, the file itself as the body (at most 4 MB; a PDF, OFX, CSV, QIF, Excel or zip file by its first
   bytes, whatever type the phone gives it; `isStatement`), its name as `X-Name`. Counted by the address limiter (`ASKS`) before the registry finds whose the secret is (by its SHA-256);
   then that account's object seals and keeps it (`VaultDO.inboxDrop`). 201 when taken; 401 no inbox, 413, 415, 429
   otherwise.

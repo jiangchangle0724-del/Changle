@@ -25,12 +25,16 @@ const famous = d("famous");
 const video = d("video");
 const festive = d("festive");
 const steps = d("steps");
+/** 第三套广播体操's three sets */
+const drill = (id: string, zh: string, en: string, school: string, schoolEn: string): Dance => ({ ...hot(id, "all", zh, en, school, schoolEn), drill: true });
 
 export const DANCES: readonly Dance[] = [
-  // (一起跳's own first row: its songs.ts, HOT)
+  // (一起跳's own first two rows: its songs.ts, HOT and EXERCISES)
   hot("song-yi-xiao-jiang-hu", 2, "科目三", "Kemusan", "闻人听書", "Wenren Tingshu"),
   hot("flash-step", 2, "闪身步·浪子踢球", "Flash Step", "安徽花鼓灯", "Huagudeng"),
-  { ...hot("song-qi-cai-yang-guang", "all", "第三套广播体操", "Morning Exercises", "七彩阳光", "China's schools"), drill: true },
+  drill("song-qi-cai-yang-guang", "七彩阳光", "Colorful Sunshine", "小学广播体操", "Primary school exercises"),
+  drill("song-wu-dong-qing-chun", "舞动青春", "Dancing Youth", "中学广播体操", "Secondary school exercises"),
+  drill("song-fang-fei-li-xiang", "放飞理想", "Let Dreams Fly", "中学广播体操", "Secondary school exercises"),
   famous("song-gangnam-style", 3, "江南Style", "Gangnam Style", "PSY"),
   famous("song-apt", 2, "APT.", "APT.", "ROSÉ & Bruno Mars"),
   famous("song-hai-cao-wu", "all", "海草舞", "Seaweed Dance", "萧全", "Sammy Chan"),
@@ -71,8 +75,8 @@ export const DANCERS = 6;
 
 /** The order's words: `n` numbers called (0: none yet), or everyone. */
 export function danceText(x: Dance, n: number | "all"): T {
-  const zh = `《${x.name.zh}》`;
-  const en = `${x.drill ? "the " : ""}“${x.name.en}”`;
+  const zh = `${x.drill ? "广播体操" : ""}《${x.name.zh}》`;
+  const en = x.drill ? `the “${x.name.en}” exercises` : `“${x.name.en}”`;
   const [does, doThem, jump, lead] = x.drill ? ["does", "do", "做", "领操"] : ["dances", "dance", "跳", "领舞"];
   if (n === "all") return { zh: `全体起立，国王${lead}，一起${jump}${zh}。`, en: `Everyone ${does} ${en}, and the king leads.` };
   const at = [..."abcdef"].slice(0, Math.max(1, n)).map((k) => `{${k}}`);

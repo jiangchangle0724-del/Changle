@@ -7,7 +7,7 @@ import { LINES } from "./lines";
 import { DUEL, EATEN, FIVE, LAMP, MILL, NIAN, SLAIN, TIME, type Happened, type Table } from "./sim";
 
 /** On the screen already, or too short to write out. */
-const SKIP = new Set(["ready", "n1", "n2", "n3", "n4", "n5"]);
+const SKIP = new Set(["ready", "go", "n1", "n2", "n3", "n4", "n5"]);
 /** What he keeps in mind for one match. */
 const blank = () => ({
   lead: -1,

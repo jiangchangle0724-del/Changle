@@ -87,13 +87,14 @@ export function lineup(f: Frame, n: number, opts: { label?: number; gap?: number
   const w = Math.max(1, f.w - f.left - f.right);
   const h = Math.max(1, f.h - f.top - f.bottom);
   if (n <= 0) return { spots: [], cols: 0, rows: 0, across: w };
-  let best = { s: 0, cols: 1, rows: n };
-  for (let cols = 1; cols <= Math.min(n, 8); cols++) {
+  let best = { s: -1e9, cols: 1, rows: n };
+  for (let cols = 1; cols <= Math.min(n, n > 15 ? 10 : 8); cols++) {
     const rows = Math.ceil(n / cols);
     const s = Math.min(max / BODY, (w / cols - gap) / (BODY * 1.24), (h / rows - label - head - gap) / HAT);
     // shoulder to shoulder looks more like a line-up than a column does: a little bigger isn't worth it
-    const score = s * (cols >= rows ? 1.2 : 1);
-    if (score > best.s * 1.001) best = { s: score, cols, rows };
+    // (no room for any of them, as with twenty over a list on a phone: the way they come nearest to it)
+    const score = s > 0 ? s * (cols >= rows ? 1.2 : 1) : s;
+    if (score > best.s + Math.abs(best.s) * 0.001) best = { s: score, cols, rows };
   }
   const { cols, rows } = best;
   const s = Math.max(12, Math.min(max / BODY, (w / cols - gap) / (BODY * 1.24), (h / rows - label - head - gap) / HAT));

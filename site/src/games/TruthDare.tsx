@@ -12,7 +12,7 @@ import { useBackCloses } from "../router";
 import { heldCounts } from "../split/held";
 import { heatFor, limitsOf, promptText, sayNo, saysNo, type Heat, type Limit } from "../data/truthDare";
 import { type Card, cardAt, dealsNow, deckSizes, grown, placesOf } from "../data/truthFestive";
-import { GUESTS, type Guest } from "../data/truthGuests";
+import { GUESTS, racedSays, type Guest } from "../data/truthGuests";
 import { fromOf } from "../data/truthWorld";
 import { TRUTH_FLIP_MS, type TruthShow, type TruthShown, type TruthTally } from "../shared/protocol";
 import { fairSeats, headStart } from "../shared/truthFair";
@@ -48,7 +48,7 @@ import { hop, seatUnder, TruthTable, type SeatMoves } from "./TruthTable";
 import { WhisperCoin, WhisperNamed, WhisperNames, WhisperRead } from "./TruthWhisper";
 import { TruthRoom, useSpinMood, useTruthBed, type RoomMood } from "./TruthRoom";
 import { truthSfx } from "./truthSound";
-import { freshFirst, markMet, meant, meantSays, readOwn, readSeating, seatedTonight, writeOwn, writeSeating, type OwnCard, type Seating } from "./truthRules";
+import { asideOf, freshFirst, markMet, meant, meantSays, readOwn, readSeating, seatedTonight, writeOwn, writeSeating, type OwnCard, type Seating } from "./truthRules";
 import "./TruthDare.css";
 
 type Phase = "spin" | "choose" | "card";
@@ -171,6 +171,8 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const cardGuest = phase === "card" && prompt && "guest" in prompt ? prompt.guest : undefined;
   const [show, setShow] = useState<Pick<TruthShow, "guest" | "at"> | null>(null);
   const [shown, setShown] = useState<TruthShown | undefined>();
+  /** ...and who won it, by name (猜歌名) */
+  const [raced, setRaced] = useState<{ win: string[]; lose: string[] } | undefined>();
   const guestStage = useRef<GuestHandle>(null);
   /** 来一段, between two spins: the list, and which one (it waits behind the list) */
   const [listing, setListing] = useState(false);
@@ -503,6 +505,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
     setKind(k);
     setShow(null);
     setShown(undefined);
+    setRaced(undefined);
     setDrawn((n) => n + 1);
     setSeen(false);
     setAsked(false);
@@ -662,6 +665,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const picture = phase === "card" ? cardNow() : null;
   /** 左边的人, 对面的人…: who that is */
   const whom = phase === "card" && kind !== "secret" && words && realSeats ? meant(words.zh, players, who?.id) : null;
+  const personOf = (p: (typeof players)[number]) => ({ id: p.id, name: p.name, color: colorOf(p.id), hat: p.h });
 
   // each moment's buttons, always at the bottom by the thumb (the main one on the right)
   const buttons =
@@ -916,7 +920,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
                 }
                 who={whom && { faces: whom.who.map((p) => <Dumpling color={colorOf(p.id)} wear={{ hat: p.h }} />), says: meantSays(whom, zh) }}
                 note={kind === "dare" && saysNo(own ? own.text : words.zh) ? tr(sayNo(own ? own.text : words.zh)) : undefined}
-                foot={cardGuest ? <GuestFoot guest={cardGuest} shown={shown} lang={lang} onAgain={() => lend()} /> : seconds !== null ? <TruthFuse key={drawn} seconds={seconds} lang={lang} /> : undefined}
+                foot={cardGuest ? <GuestFoot guest={cardGuest} shown={shown} out={raced && cardGuest.game === "tune" ? racedSays(cardGuest.how, raced, lang) : undefined} lang={lang} onAgain={() => lend()} /> : seconds !== null ? <TruthFuse key={drawn} seconds={seconds} lang={lang} /> : undefined}
               >
                 {kind === "secret" ? (
                   named ? (
@@ -964,13 +968,16 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
           heat={heat}
           who={who?.name ?? ""}
           // (whoever is up comes on first, beside the teacher)
-          people={[...players].sort((a, b) => Number(b.id === who?.id) - Number(a.id === who?.id)).map((p) => ({ id: p.id, name: p.name, color: colorOf(p.id), hat: p.h }))}
+          people={[...players].sort((a, b) => Number(b.id === who?.id) - Number(a.id === who?.id)).map(personOf)}
+          partner={whom?.who.length === 1 ? personOf(whom.who[0]) : undefined}
+          aside={words ? asideOf(words.zh) : undefined}
           sound={sound}
           seed={show?.at ?? 0}
-          onOver={(how) => {
+          onOver={(how, by) => {
             setShow(null);
             setWant(null);
             setShown(how);
+            setRaced(by);
           }}
         />
       )}

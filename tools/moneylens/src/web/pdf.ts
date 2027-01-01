@@ -1,9 +1,9 @@
 /**
  * A PDF file to the runs of text on its pages (core/pdftext.ts), with PDF.js (IMP-4).
  *
- * PDF.js is used for one thing: reading out the text and where it sits. Nothing is drawn, no font
- * in the file is loaded into the page, no script in the file is run (`isEvalSupported: false`
- * closes CVE-2024-4367, in PDF.js before 4.2.67), and nothing is fetched. In the browser the
+ * PDF.js is used here for one thing: reading out the text and where it sits. Nothing is drawn (but for a scan, whose
+ * pages are pictures: src/web/pdfdraw.ts), no font in the file is loaded into the page, no script in the file is run
+ * (`isEvalSupported: false` closes CVE-2024-4367, in PDF.js before 4.2.67), and nothing is fetched. In the browser the
  * parsing itself runs in PDF.js's Web Worker; the caller sets that up and hands the library in, so
  * the same code runs under Node in the tests.
  *
@@ -11,7 +11,7 @@
  * otherwise stand in the middle of a statement's lines. A page set on its side is turned upright.
  *
  * Limits (IMP-4): 10 MB, 100 pages, 30 seconds. A file past one of them is refused, and so is a
- * PDF with no text in it (a scan: IN-1 leaves those out) and one that needs a password.
+ * PDF with no text in it (a scan) and one that needs a password.
  */
 import { MAX_PDF_MS, MAX_PDF_PAGES, MAX_PDF_RUNS, MAX_RUN_CHARS, type PdfPage, type PdfRun } from "../core/pdftext";
 import { MAX_FILE_BYTES } from "../core/sniff";
@@ -28,6 +28,8 @@ export type PdfRead =
        * with the file, which another program may open without complaint.
        */
       cause?: string;
+      /** With "locked": it was given a password, and that was not its own. */
+      wrong?: true;
     };
 
 /** The part of PDF.js this file uses. */
@@ -51,7 +53,36 @@ export type PdfLimits = { bytes?: number; pages?: number; ms?: number; runs?: nu
 /** How long the reader is waited on to let a file go. */
 const LET_GO_MS = 1000;
 
-export async function pdfPages(lib: PdfLib, bytes: Uint8Array, limits: PdfLimits = {}): Promise<PdfRead> {
+/** How a file is opened, whatever is wanted of it: nothing in it is run, no font of its own is put into the page, nothing is fetched. */
+export const opening = (bytes: Uint8Array, password?: string): object => ({
+  data: bytes.slice(), // PDF.js takes the buffer it is given: it gets a copy
+  ...(password === undefined ? {} : { password }),
+  isEvalSupported: false,
+  disableFontFace: true,
+  useSystemFonts: false,
+  enableXfa: false,
+  // (a page that names a font, a picture or a look the file lacks is read on: what else it says is there. What is
+  // missing from a statement is seen in its sums)
+  stopAtErrors: false,
+  disableAutoFetch: true,
+  disableStream: true,
+  disableRange: true,
+  verbosity: 0,
+});
+/** PDF.js asks its worker to let the file go, and waits for the answer. One still busy with a file that ran past the limit does not answer, so the wait is a short one: the caller ends such a worker (IMP-4). */
+export async function letGo(task: { destroy(): Promise<void> } | undefined): Promise<void> {
+  const gone = Promise.resolve().then(() => task?.destroy()).catch(() => undefined);
+  await Promise.race([gone, new Promise((resolve) => setTimeout(resolve, LET_GO_MS))]);
+}
+/** What stopped the reader, as this file says it. */
+export function stoppedBy(error: unknown, password: string | undefined): PdfRead & { ok: false } {
+  const name = (error as { name?: unknown } | null)?.name;
+  if (name === "PasswordException") return { ok: false, error: "locked", ...(password === undefined ? {} : { wrong: true }) };
+  return { ok: false, error: "malformed", ...(typeof name === "string" && /^[A-Za-z]{1,40}$/.test(name) ? { cause: name } : {}) };
+}
+
+/** `password`: what the person says opens it. It goes to PDF.js's worker with the file, and is kept by neither. */
+export async function pdfPages(lib: PdfLib, bytes: Uint8Array, limits: PdfLimits = {}, password?: string): Promise<PdfRead> {
   if (bytes.length > (limits.bytes ?? MAX_FILE_BYTES)) return { ok: false, error: "too-big" };
   let task: Task | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -59,20 +90,7 @@ export async function pdfPages(lib: PdfLib, bytes: Uint8Array, limits: PdfLimits
     timer = setTimeout(() => resolve({ ok: false, error: "too-slow" }), limits.ms ?? MAX_PDF_MS);
   });
   const read = async (): Promise<PdfRead> => {
-    task = lib.getDocument({
-      data: bytes.slice(), // PDF.js takes the buffer it is given: it gets a copy
-      isEvalSupported: false,
-      disableFontFace: true,
-      useSystemFonts: false,
-      enableXfa: false,
-      // (a page that names a font, a picture or a look the file lacks is read on: what else it says is there. What is
-      // missing from a statement is seen in its sums)
-      stopAtErrors: false,
-      disableAutoFetch: true,
-      disableStream: true,
-      disableRange: true,
-      verbosity: 0,
-    });
+    task = lib.getDocument(opening(bytes, password));
     const doc = await task.promise;
     if (doc.numPages > (limits.pages ?? MAX_PDF_PAGES)) return { ok: false, error: "too-long" };
     const pages: PdfPage[] = [];
@@ -103,17 +121,10 @@ export async function pdfPages(lib: PdfLib, bytes: Uint8Array, limits: PdfLimits
   try {
     return await Promise.race([read(), late]);
   } catch (e) {
-    const name = (e as { name?: unknown } | null)?.name;
-    if (name === "PasswordException") return { ok: false, error: "locked" };
-    return { ok: false, error: "malformed", ...(typeof name === "string" && /^[A-Za-z]{1,40}$/.test(name) ? { cause: name } : {}) };
+    return stoppedBy(e, password);
   } finally {
     clearTimeout(timer);
-    // PDF.js asks its worker to let the file go, and waits for the answer. A worker still busy with a file that ran past
-    // the limit does not answer, so the wait is a short one: the caller ends such a worker (IMP-4).
-    const gone = Promise.resolve()
-      .then(() => task?.destroy())
-      .catch(() => undefined);
-    await Promise.race([gone, new Promise((resolve) => setTimeout(resolve, LET_GO_MS))]);
+    await letGo(task);
   }
 }
 

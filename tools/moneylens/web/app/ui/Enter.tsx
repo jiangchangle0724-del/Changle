@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { classify } from "../../../src/core/classify";
 import { addDays } from "../../../src/core/dates";
-import { parseAmount, toDecimalString } from "../../../src/core/money";
+import { parseAmount, toDecimalString } from "../../../src/core/amounts";
 import { RATED } from "../../../src/core/rates";
 import { enter, enteredBefore, guessedFor, takeOut, type Before, type PaidWith } from "../../../src/app/entry";
 import { accounts, bookOf, txns } from "../../../src/app/ledger";

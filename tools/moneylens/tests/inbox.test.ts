@@ -15,7 +15,8 @@ import { configOf } from "../src/server/gate";
 import { hashOf, newToken } from "../src/server/sessions";
 import { accountWays, request } from "./accounthelp";
 import { alipayFile, wechatFile, type Row } from "./walletsamples";
-import { zipOf } from "./workbook";
+import { oldWorkbook } from "./oldbook";
+import { excelDay, zipOf } from "./workbook";
 
 const CURVE = { name: "ECDH", namedCurve: "P-256" } as const;
 const PDF = new TextEncoder().encode("%PDF-1.4\n% invented statement for a test\n%%EOF\n");
@@ -162,11 +163,15 @@ const READ: [name: string, bytes: Uint8Array][] = [
   ["支付宝交易明细(20261201-20261224).csv", alipayFile(ROWS)], // (in GBK, with a page of words before the table)
   ["november.ofx", words("OFXHEADER:100\nDATA:OFXSGML\n\n<OFX></OFX>")],
   ["november.qfx", words('<?xml version="1.0"?><?OFX OFXHEADER="200"?><OFX></OFX>')],
+  ["november.tsv", words("Date\tDescription\tAmount\n2026-11-02\tINVENTED SHOP\t-4.50\n")],
+  ["november.qif", words("!Type:CCard\nD11/02/2026\nT-4.50\nPINVENTED SHOP\n^\n")],
+  ["november.qbo", words("OFXHEADER:100\nDATA:OFXSGML\n\n<OFX></OFX>")],
+  ["november.xls", oldWorkbook([{ rows: [["Date", "Description", "Amount"], [{ days: excelDay("2026-11-02") }, "INVENTED SHOP", -4.5]] }])],
   ["november.xlsx", wechatFile(ROWS)],
   ["微信支付账单(20261201-20261224).zip", zipOf([{ name: "微信支付账单流水文件.xlsx", from: wechatFile(ROWS), lock: { password: "482913", bits: 256 } }])],
 ];
 const OTHER: [name: string, bytes: Uint8Array][] = [
-  ["logo.png", new Uint8Array([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10])], ["photo.jpg", new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], ["old.xls", new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 1, 2])],
+  ["logo.png", new Uint8Array([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10])], ["photo.jpg", new Uint8Array([0xff, 0xd8, 0xff, 0xe0])],
   ["page.html", words("<!doctype html><title>invented</title>")], ["november.pdf", words("<html>not a pdf</html>")], ["nothing.csv", new Uint8Array(0)], ["program.csv", new Uint8Array([77, 90, 0, 0, 3])],
 ];
 
@@ -181,12 +186,16 @@ test("what the inbox takes: every kind of file the app reads, by its bytes, and 
   for (const [name, bytes] of [["invite.ics", words("BEGIN:VCALENDAR\nEND:VCALENDAR\n")], ["ATT00001.txt", words("Sent to you by an invented list.")], ["letter.docx", zipOf([{ name: "word/document.xml", from: "<x/>" }])], ["", words("a,b,c\n1,2,3\n")], ["", zipOf([{ name: "a.csv", from: "a,b" }])]] as const)
     assert.ok(!isStatement(bytes, name), name);
   assert.ok(isStatement(PDF, ""), "a PDF is one whatever it is called");
+  // the old Office container holds letters and mail too; a web page is a statement under one name only, and never without one
+  const office = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 1, 2]), table = words("<html><table><tr><td>Date</td></tr></table></html>");
+  assert.deepEqual(["letter.doc", "mail.msg", ""].map((name) => isStatement(office, name)), [false, false, false]);
+  assert.deepEqual(["november.xls", "november.html", undefined].map((name) => isStatement(table, name)), [true, false, false]);
 });
 
 test("what a waiting file is called: as it came, or by what it is, and a zip always as one", () => {
-  const [, csv, , , , xlsx, zip] = READ.map(([, bytes]) => bytes) as [Uint8Array, Uint8Array, Uint8Array, Uint8Array, Uint8Array, Uint8Array, Uint8Array];
-  assert.deepEqual([nameOf({ name: "november.pdf" }, PDF), nameOf({}, PDF), nameOf({}, csv), nameOf({}, zip), nameOf({ name: "bill" }, zip), nameOf({ name: "a.zip" }, zip), nameOf({ name: "a.XLSX" }, xlsx), nameOf({}, xlsx)],
-    ["november.pdf", "statement.pdf", "statement.csv", "statement.zip", "bill.zip", "a.zip", "a.XLSX", "statement.zip"]);
+  const of = (end: string): Uint8Array => READ.find(([name]) => name.endsWith(end))![1], csv = of(".csv"), xls = of(".xls"), xlsx = of(".xlsx"), zip = of(".zip");
+  assert.deepEqual([nameOf({ name: "november.pdf" }, PDF), nameOf({}, PDF), nameOf({}, csv), nameOf({}, zip), nameOf({ name: "bill" }, zip), nameOf({ name: "a.zip" }, zip), nameOf({ name: "a.XLSX" }, xlsx), nameOf({}, xlsx), nameOf({}, xls), nameOf({ name: "a.xls" }, xls)],
+    ["november.pdf", "statement.pdf", "statement.csv", "statement.zip", "bill.zip", "a.zip", "a.XLSX", "statement.zip", "statement.xls", "a.xls"]);
 });
 
 test("a message: the statements attached, by what they are, and who it is from", async () => {

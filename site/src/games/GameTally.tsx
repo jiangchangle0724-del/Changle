@@ -59,7 +59,7 @@ export function GameTally({
     if (open) setFailed(false);
   }, [open]);
   const zh = lang === "zh";
-  const rows = players.map((p) => ({ p, n: Object.hasOwn(dots, p.name) ? dots[p.name] : 0 })).sort((a, b) => b.n - a.n);
+  const rows = players.map((p) => ({ p, n: Object.prototype.hasOwnProperty.call(dots, p.name) ? dots[p.name] : 0 })).sort((a, b) => b.n - a.n);
   const top = rows[0]?.n ?? 0;
   // the AI's line for the poster: slots in the same order as these rows, the names filled in here
   const ai = useRecapLine(open && !!game && top > 0);

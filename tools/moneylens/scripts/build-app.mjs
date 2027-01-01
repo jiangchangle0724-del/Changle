@@ -9,6 +9,7 @@
 //   assets/app-<hash>.js|css    the script and the styles (the fonts, changle.ca's tokens, the app's own)
 //   assets/pdf-<hash>.js        PDF.js, loaded only when a PDF is chosen (src/web/pdfload.ts)
 //   assets/pdf-worker-<hash>.js PDF.js's worker, where a PDF's text is taken out (IMP-4)
+//   assets/pdf-scans-<hash>.js  the same with what opens scanners' pictures, loaded only when a PDF turns out to be a scan
 //   assets/reader-<hash>.js     the readers' worker, where a file is read, with a clock (IMP-4, UX-7: the readers'
 //                               code is in it alone, loaded when a file is first read; src/web/readerload.ts)
 //   assets/shops-<hash>.txt     the merchants the app knows, fetched beside the opening of a vault (pack.mjs)
@@ -24,8 +25,8 @@
 // page's content security policy allows neither.
 //   node scripts/build-app.mjs           build once
 //   node scripts/build-app.mjs --watch   rebuild on change (plain names, nothing minified)
-import { checkBudget, firstScripts } from "./budget.mjs";
-import { spelling } from "./spelled.mjs";
+import { checkBudget, DEMO_BUDGET, firstScripts } from "./budget.mjs";
+import { spelling, unpacking } from "./spelled.mjs";
 import { mixer } from "./mix.mjs";
 import { later, shops } from "./pack.mjs";
 import * as esbuild from "esbuild";
@@ -58,6 +59,9 @@ await icon(512 - 2 * pad).flatten({ background })
 const licences = ["Unbounded", "Figtree"].map(async (name) => `${name} (font), SIL Open Font License 1.1\n\n${await readFile(`web/app/fonts/licences/${name}-OFL.txt`, "utf8")}`);
 licences.push(readFile("node_modules/preact/LICENSE", "utf8").then((text) => `Preact, MIT License\n\n${text}`));
 licences.push(readFile("node_modules/pdfjs-dist/LICENSE", "utf8").then((text) => `PDF.js (pdfjs-dist), Apache License 2.0. Changed: its worker also passes on what a PDF spells out for a glyph.\n\n${text}`));
+for (const [name, file] of [["PDFium's JBIG2 and fax decoder, as PDF.js carries it", "JBIG2"], ["OpenJPEG, as PDF.js carries it", "OPENJPEG"]]) {
+  licences.push(Promise.all([`LICENSE_${file}`, `LICENSE_PDFJS_${file}`].map((part) => readFile(`node_modules/pdfjs-dist/wasm/${part}`, "utf8"))).then((texts) => `${name}\n\n${texts.join("\n\n")}`));
+}
 licences.push(readFile("web/app/licences/onnxruntime.txt", "utf8").then((text) => `ONNX Runtime Web (onnxruntime-web), MIT License\n\n${text}`));
 licences.push(readFile("node_modules/pdfjs-dist/LICENSE", "utf8").then((text) => `PP-OCRv4 mobile (PaddleOCR), Copyright (c) 2016 PaddlePaddle Authors, Apache License 2.0. Changed: put in ONNX's form, made simpler, their weights kept in 16 bits.\n\n${text}`));
 await writeFile(`${out}/licences.txt`, `心里有数 · MoneyLens: third-party fonts and code, and their licences.\n\n${(await Promise.all(licences)).join("\n\n")}`);
@@ -82,16 +86,11 @@ async function page(metafile, cssName, styles, demo = false) {
   if (inputs.has("src/app/ask.ts") || inputs.has("web/app/ui/Ask.tsx")) throw new Error("Ask must load with its sheet");
   // Discover static dependencies with the entry, without preloading lazy screens.
   const links = shared.map((file) => '<link rel="modulepreload" href="/assets/' + file + '" />');
-  // (the demo opens its vault at once: the merchants are asked for with its script)
-  if (demo) links.push(`<link rel="preload" href="/assets/${shopsName}" as="fetch" crossorigin />`);
-  // Link only the demo's static screens. Its Ask sheet uses the app's on-demand loader too.
-  if (demo) for (const file of styles) {
-    const name = file.split(/[-.]/)[0];
-    // (Stored and Pace are named after what they style: parts of several screens)
-    if (name === "Stored" || inputs.has(`web/app/ui/${name}.tsx`) || inputs.has(`web/app/ui/${name.toLowerCase()}.tsx`)) {
-      links.push('<link rel="stylesheet" href="/assets/' + file + '" />');
-    }
-  }
+  // (the demo opens its vault at once: the merchants are asked for with its script, in the way src/web/shopsload.ts asks)
+  if (demo) links.push(`<link rel="preload" href="/assets/${shopsName}" as="fetch" />`);
+  // (what stands over the demo's home has styles of its own; its later screens bring theirs, as the app's do)
+  const own = demo ? styles.filter((file) => inputs.has(`web/app/ui/${file.split(/[-.]/)[0]}.tsx`)) : [];
+  for (const file of own) links.push('<link rel="stylesheet" href="/assets/' + file + '" />');
   // esbuild rewrites literal imports. Keep those same filenames for a retry
   // under a fresh URL, without fetching a second manifest on startup.
   const screens = Object.entries(metafile.outputs)
@@ -101,6 +100,7 @@ async function page(metafile, cssName, styles, demo = false) {
     .replace("<!-- modulepreload -->", links.join("\n    "))
     .replace("__SCREENS__", [...screens, ...styles.filter((file) => !file.startsWith("Demo"))].join(" "));
   await writeFile(out + (demo ? "/demo.html" : "/index.html"), text);
+  return [cssName, ...own].map((file) => `${out}/assets/${file}`);
 }
 
 // PDF.js and its worker, each a plain script of its own (the page's policy lets scripts and workers come only from here).
@@ -108,13 +108,16 @@ async function page(metafile, cssName, styles, demo = false) {
 // the newest, as on the statement check (scripts/build-check.mjs), with what it leaves to a phone some years old
 // (web/app/older.ts) and none of the newer grammar such a phone cannot read (a static block, before iOS 16.4).
 const hashed = (name, code, kind = "js") => `${name}-${createHash("sha256").update(code).digest("hex").slice(0, 8).toUpperCase()}.${kind}`;
-const plain = (entry) => esbuild.build({ entryPoints: [entry], loader: { ".txt": "text" }, plugins: [spelling], bundle: true, format: "iife", target: ["es2022", "ios15"], minify: true, write: false, legalComments: "none", logLevel: "warning" });
+const plain = (entry, taking = spelling) => esbuild.build({ entryPoints: [entry], loader: { ".txt": "text" }, plugins: [taking], bundle: true, format: "iife", target: ["es2022", "ios15"], minify: true, write: false, legalComments: "none", logLevel: "warning" });
 const pdfCode = (await plain("web/app/pdfjs.ts")).outputFiles[0].text;
 const workerCode = `${(await plain("web/app/pdfworker.ts")).outputFiles[0].text}\n;postMessage("moneylens-reader-up");\n`;
+const scansCode = `${(await plain("web/app/pdfscans.ts", unpacking)).outputFiles[0].text}\n;postMessage("moneylens-reader-up");\n`;
 const pdfName = watch ? "pdf.js" : hashed("pdf", pdfCode);
 const workerName = watch ? "pdf-worker.js" : hashed("pdf-worker", workerCode);
 await writeFile(`${out}/assets/${pdfName}`, pdfCode);
 await writeFile(`${out}/assets/${workerName}`, workerCode);
+const scansName = watch ? "pdf-scans.js" : hashed("pdf-scans", scansCode);
+await writeFile(`${out}/assets/${scansName}`, scansCode);
 // the readers, in a worker of their own (src/web/readerload.ts): not in the app's script
 const readerCode = (await plain("web/app/reader.ts")).outputFiles[0].text;
 const readerName = watch ? "reader.js" : hashed("reader", readerCode);
@@ -151,7 +154,7 @@ await writeFile(`${out}/version.txt`, appVersion);
 
 const options = {
   entryPoints: { app: "web/app/main.tsx", ...sheets },
-  define: { PDF_SCRIPT: JSON.stringify(`/assets/${pdfName}`), PDF_WORKER: JSON.stringify(`/assets/${workerName}`), READER_WORKER: JSON.stringify(`/assets/${readerName}`), SHOPS: JSON.stringify(`/assets/${shopsName}`), OCR: JSON.stringify(ocr), APP_VERSION: JSON.stringify(appVersion) },
+  define: { PDF_SCRIPT: JSON.stringify(`/assets/${pdfName}`), PDF_WORKER: JSON.stringify(`/assets/${workerName}`), PDF_SCANS: JSON.stringify(`/assets/${scansName}`), READER_WORKER: JSON.stringify(`/assets/${readerName}`), SHOPS: JSON.stringify(`/assets/${shopsName}`), OCR: JSON.stringify(ocr), APP_VERSION: JSON.stringify(appVersion) },
   // (the documents a person agrees to, legal/*.md, taken in as their text: web/app/legal.ts)
   loader: { ".md": "text" },
   outdir: `${out}/assets`,
@@ -168,9 +171,10 @@ const options = {
   plugins: [later, mixed],
 };
 
-// Building the demo separately keeps its in-memory server out of the app,
-// and its static imports from turning a lazy tab into a re-export stub.
-const demoOptions = { ...options, entryPoints: { demo: "web/demo/main.tsx", Ask: "web/app/ui/Ask.tsx" }, chunkNames: "demo-[name]-[hash]" };
+// Building the demo separately keeps its in-memory server out of the app. Its screens load when they are opened, as the
+// app's do, and have the app's names, by which one that failed to load is fetched afresh (web/app/ui/screen.tsx).
+const demoScreens = ["Ask", ...[...(await readFile("web/app/ui/screens.ts", "utf8")).matchAll(/import\("\.\/(\w+)"\)/g)].map(([, name]) => name)];
+const demoOptions = { ...options, entryPoints: { demo: "web/demo/main.tsx", ...Object.fromEntries(demoScreens.map((name) => [name, `web/app/ui/${name}.tsx`])) }, chunkNames: "demo-[name]-[hash]" };
 
 if (watch) {
   const pages = async ({ metafile }) => {
@@ -189,9 +193,11 @@ if (watch) {
   const cssName = `app-${createHash("sha256").update(code).digest("hex").slice(0, 8).toUpperCase()}.css`;
   await writeFile(`${out}/assets/${cssName}`, code);
   const styles = sheetNames(built.metafile);
-  await page(built.metafile, cssName, styles);
-  await page(demo.metafile, cssName, styles, true);
-  if (process.argv.includes("--budget")) checkBudget(built.metafile, `${out}/assets/${cssName}`);
+  const first = await page(built.metafile, cssName, styles), demoFirst = await page(demo.metafile, cssName, styles, true);
+  if (process.argv.includes("--budget")) {
+    checkBudget(built.metafile, first);
+    checkBudget(demo.metafile, demoFirst, { entry: "web/demo/main.tsx", limits: DEMO_BUDGET, name: "The demo's" });
+  }
   const outputs = { ...built.metafile.outputs, ...demo.metafile.outputs };
   const size = (ext) => Object.entries(outputs).reduce((sum, [name, file]) => sum + (name.endsWith(ext) ? file.bytes : 0), 0);
   console.log(`dist/app: scripts (app, demo and all screens) ${Math.round(size(".js") / 1024)} KB, styles ${Math.round(Buffer.byteLength(code) / 1024)} KB first + ${Math.round(size(".css") / 1024)} KB for screens and demo, the readers ${Math.round(readerCode.length / 1024)} KB (when a file is read), PDF.js ${Math.round(pdfCode.length / 1024)} KB and its worker ${Math.round(workerCode.length / 1024)} KB (when a PDF is chosen)`);

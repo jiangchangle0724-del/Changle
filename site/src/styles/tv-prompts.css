@@ -63,9 +63,15 @@
   gap: 28px;
   min-height: 70px;
   margin: 0;
+  white-space: nowrap;
   color: var(--haze);
   font-size: 36px;
   font-weight: 800;
+}
+
+/* (twenty faces in a row, clear of the table's sign in the corner) */
+.tvpr-answered[data-crowd] .tvx-face-in + .tvx-face-in {
+  margin-left: -20px;
 }
 
 /* ---------- the reveal ---------- */

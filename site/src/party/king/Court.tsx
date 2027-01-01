@@ -49,6 +49,7 @@ export function Court({
   hush,
   tv = false,
   asleep = false,
+  away = false,
   onOut,
   onFace,
   onDone,
@@ -72,6 +73,8 @@ export function Court({
   tv?: boolean;
   /** a dance has the whole screen: the court isn't drawn meanwhile */
   asleep?: boolean;
+  /** another game has it: the court isn't there to be seen */
+  away?: boolean;
   onOut?: (slot: number) => void;
   onFace?: (up: boolean) => void;
   onDone?: (at: Show["at"]) => void;
@@ -247,7 +250,7 @@ export function Court({
     [],
   );
 
-  useEffect(() => booted.current?.rest(asleep), [asleep, mode]);
+  useEffect(() => booted.current?.rest(asleep || away), [asleep, away, mode]);
 
   const tell = (f: (s: Booted["stage"]) => void) => {
     const b = booted.current;
@@ -388,7 +391,7 @@ export function Court({
   };
 
   const layer = (
-    <div className={`kg-court${tv ? " is-tv" : ""}`} data-mode={mode} data-at={show.at} ref={box} aria-hidden="true">
+    <div className={`kg-court${tv ? " is-tv" : ""}${away ? " is-away" : ""}`} data-mode={mode} data-at={show.at} ref={box} aria-hidden="true">
       {mode !== "flat" && <div className="kg-tags" ref={tags} />}
       {(mode !== "3d" || fading) && (
         <Flat ref={flat} guests={guests} show={show} open={open} mark={mark} win={win} tv={tv} calm={calm} going={mode === "3d"} held={held.current} cue={cueOf("flat")} onOut={took} onFace={onFace} onDone={(at) => !booted.current && live.current.onDone?.(at)} />

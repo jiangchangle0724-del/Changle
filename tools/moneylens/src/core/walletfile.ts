@@ -9,7 +9,7 @@
  */
 import { isDay, makeDay, type Day } from "./dates";
 import type { ParsedLine, ParsedStatement } from "./model";
-import { parseAmount } from "./money";
+import { parseAmount } from "./amounts";
 import type { CsvParser } from "./read";
 import { refOf, WITHIN } from "./shots";
 import { maskNumbers, tidy } from "./text";

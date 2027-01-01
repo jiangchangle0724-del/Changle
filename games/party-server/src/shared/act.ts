@@ -25,7 +25,7 @@ const CUTS: Record<string, Cut> = {
   // 骑马、甩绳、骑马、甩绳、Sexy Lady……: the whole chorus
   "song-gangnam-style": { from: 148, beats: 64, teach: ["horse-ride", "horse-lasso"] },
   // from its very first words: 아파트, 아파트
-  "song-apt": { from: 0, beats: 40, teach: ["apt-stack", "apt-drum"] },
+  "song-apt": { from: 96, beats: 64, teach: ["apt-monkey", "apt-stack"] },
   "song-ai-ni": { from: 104, beats: 64, teach: ["aini-jianzi", "aini-wings"] },
   // twice round, from where it's sung: to the right, to the right
   "song-cupid-shuffle": { from: 128, beats: 64, teach: ["cupid-right", "cupid-kick"] },
@@ -48,6 +48,8 @@ const CUTS: Record<string, Cut> = {
   "song-yi-xiao-jiang-hu": { from: 0, beats: 56, teach: ["kms-swing", "kms-open-up"] },
   // 伸展运动, then 扩胸运动: what every pair of hands from a Chinese school does by itself
   "song-qi-cai-yang-guang": { from: 64, beats: 64, teach: ["gb-stretch-1", "gb-chest-1"] },
+  "song-wu-dong-qing-chun": { from: 64, beats: 64, teach: ["wd-stretch-1", "wd-chest-2"] },
+  "song-fang-fei-li-xiang": { from: 64, beats: 64, teach: ["ff-stretch-1", "ff-chest-2"] },
   "song-macarena": { from: 32, beats: 48, teach: ["macarena-arms", "macarena-hips"] },
   "song-waka-waka": { from: 184, beats: 64, teach: ["waka-eh", "waka-stomp"] },
   // don't believe me, just watch

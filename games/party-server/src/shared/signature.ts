@@ -12,7 +12,7 @@ export interface Signature {
 
 const OF: Record<string, Signature> = {
   "song-gangnam-style": { moves: ["horse-ride", "horse-lasso"], pose: ["horse-lasso", 2] },
-  "song-apt": { moves: ["apt-stack", "apt-drum"], pose: ["apt-drum", 7] },
+  "song-apt": { moves: ["apt-monkey", "apt-stack"], pose: ["apt-monkey", 0] },
   "song-ai-ni": { moves: ["aini-heart", "aini-wings"], pose: ["aini-heart", 2] },
   "song-cupid-shuffle": { moves: ["cupid-kick", "cupid-walk"], pose: ["cupid-kick", 0] },
   "song-cha-cha-slide": { moves: ["cha-funky", "cha-clap"], pose: ["cha-top", 5] },
@@ -28,6 +28,8 @@ const OF: Record<string, Signature> = {
   "song-zui-xuan-min-zu-feng": { moves: ["zx-swing", "zx-wave-high"], pose: ["zx-wave-high", 2] },
   "song-yi-xiao-jiang-hu": { moves: ["kms-swing", "kms-open-up"], pose: ["kms-roll-throw", 0.3] },
   "song-qi-cai-yang-guang": { moves: ["gb-stretch-1", "gb-chest-1"], pose: ["gb-stretch-1", 4.5] },
+  "song-wu-dong-qing-chun": { moves: ["wd-stretch-1", "wd-kick-2"], pose: ["wd-side-2", 2.3] },
+  "song-fang-fei-li-xiang": { moves: ["ff-stretch-1", "ff-jump-1"], pose: ["ff-stretch-1", 4.3] },
   "song-macarena": { moves: ["macarena-arms", "macarena-hips"], pose: ["macarena-arms", 2] },
   "song-waka-waka": { moves: ["waka-eh", "waka-hips"], pose: ["waka-eh", 4] },
   "song-uptown-funk": { moves: ["uf-hot", "uf-watch"], pose: ["uf-watch", 6] },

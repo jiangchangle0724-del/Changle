@@ -9,7 +9,7 @@ import type { Said } from "./talk";
 import { tailOf } from "./phone";
 import { askedOf, type PresentTo } from "./present";
 import type { PartyOf } from "./party";
-import { dueOf, owesBack } from "./summary";
+import { dueOf, owesBack, stillToCome } from "./summary";
 import { asCompared } from "./text";
 import { vancouverDay } from "./time";
 import type { How, OrderStatus, Unit } from "./types";
@@ -43,6 +43,8 @@ export interface DeskOrder {
   weigh: boolean;
   /** it was weighed again after it was marked paid: the amount is to be looked at first */
   recheck: boolean;
+  /** …and by how much, where what they had paid is known (T204): cents still to come, or (less than nothing) to go back */
+  still?: number;
   paidAt: number | null;
   pickedAt: number | null;
   /** 我到了: since when its buyer is at the pickup point, or none */
@@ -79,8 +81,8 @@ export function deskOrder(order: BookedOrder & { post?: boolean; amountChanged?:
   };
 }
 /** What a move changes in it. */
-export const deskMoved = (order: Pick<BookedOrder, "rev" | "status" | "goods" | "fee" | "off" | "final" | "refunded" | "gst" | "pst" | "tip" | "paidAt" | "pickedAt" | "short"> & { amountChanged?: boolean }): Pick<DeskOrder, "rev" | "status" | "due" | "weigh" | "recheck" | "paidAt" | "pickedAt" | "owes"> => ({
-  rev: order.rev, status: order.status, due: dueOf(order), weigh: order.final === null, recheck: order.amountChanged === true, paidAt: order.paidAt, pickedAt: order.pickedAt, owes: owesBack(order) || undefined,
+export const deskMoved = (order: Pick<BookedOrder, "rev" | "status" | "goods" | "fee" | "off" | "final" | "refunded" | "gst" | "pst" | "tip" | "paidAt" | "pickedAt" | "short" | "had"> & { amountChanged?: boolean }): Pick<DeskOrder, "rev" | "status" | "due" | "weigh" | "recheck" | "still" | "paidAt" | "pickedAt" | "owes"> => ({
+  rev: order.rev, status: order.status, due: dueOf(order), weigh: order.final === null, recheck: order.amountChanged === true, still: stillToCome(order) ?? undefined, paidAt: order.paidAt, pickedAt: order.pickedAt, owes: owesBack(order) || undefined,
 });
 
 /** What an order needs next, in the order it's done: confirmed, weighed, paid, handed over. */

@@ -330,13 +330,14 @@ export function shopCustomMessage(event: "new" | "agreed" | "cancelled" | "note"
 }
 
 /** …and the phone of whoever asked for it: a price, a no, that it's ready, that it's called off, or a note from the shop. */
-export function customMessage(event: "quoted" | "declined" | "ready" | "cancelled" | "note", lang: PushLang, shop: string, one: Pick<CustomRequest, "code" | "what" | "quote" | "how">): PushMessage {
+export function customMessage(event: "quoted" | "declined" | "ready" | "cancelled" | "back" | "note", lang: PushLang, shop: string, one: Pick<CustomRequest, "code" | "what" | "quote" | "how">): PushMessage {
   const zh = lang === "zh";
   const t = {
     quoted: ["商家报价了", "The shop named its price"],
     declined: ["商家这次做不了", "The shop can't make this one"],
     ready: one.how === "pickup" ? ["做好了，可以来取了", "Ready: come and get it"] : ["做好了，按说好的日子送", "Ready: coming on the day"],
     cancelled: ["商家取消了你的定制", "The shop called it off"],
+    back: ["商家说钱退给你了", "The shop says it's given your money back"],
     note: ["商家给你留言了", "The shop wrote to you"],
   }[event][zh ? 0 : 1];
   return { t, b: [shop, one.what, event === "quoted" && one.quote ? dollars(one.quote.price) : ""].filter(Boolean).join(" · "), u: `/tuan/c/${one.code}`, g: `custom-${one.code}` };

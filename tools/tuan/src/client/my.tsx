@@ -28,7 +28,8 @@ import { merchantRoute, type MerchantRoute } from "../engine/routes";
 import { fetched, reopened } from "./again";
 import { address, inMy, navigate, partsOf } from "./nav";
 import { merchantDrawable, warmMerchant } from "./nav-my";
-import { getDesk, getMy, getMyOffer, getMyDoc, prepareMerchant, restoreSession, session, shopShown, signedAsBefore } from "./api";
+import { picturesCome } from "./pictures";
+import { getDesk, getMy, getMyOffer, getMyDoc, myShopHere, prepareMerchant, restoreSession, session, shopShown, signedAsBefore } from "./api";
 import { getBoard } from "./api-book";
 import { scriptMy } from "./came-my";
 import { whenKept } from "./back";
@@ -37,7 +38,7 @@ import { clearPacking, forget } from "./kept";
 import { knows, ownWords, t, type Key } from "./i18n";
 import "./oops";
 import "./saying";
-import { TopBar, useLang } from "./ui/common";
+import { Nothing, TopBar, useLang } from "./ui/common";
 import { holdStill, startApp } from "./ui/install";
 import { enterLook, lookAgainAt, lookingAt, stopLooking } from "./look";
 import { LookBar } from "./ui/LookBar";
@@ -51,7 +52,10 @@ if (!lookingAt()) ownWords();
 
 /** 商家后台's places along the bottom (Desk.tsx). */
 const TABS: ReadonlySet<MerchantRoute> = new Set(["home", "list", "goods", "mine", "site"]);
+/** The pages on white; the rest are on grey, and so is what stands there till they come. */
+const WHITE: ReadonlySet<MerchantRoute | null> = new Set<MerchantRoute | null>(["apply", "take", "screen", null]);
 const TITLES: Partial<Record<MerchantRoute, Key>> = { home: "wbToday", list: "wbOrders", goods: "wbGoods", mine: "wbShop", site: "wbSite" };
+const PLACE = { home: "today", list: "orders", goods: "goods", mine: "shop", site: "site" } as const;
 
 interface At {
   id: string;
@@ -157,6 +161,7 @@ const ready = signIn().then(token => {
   if (token && token === session()) {
     const { route, at: { id, query } } = opened;
     const tab = route !== null && TABS.has(route);
+    const lastShop = query.get("shop") || query.get("look") || myShopHere();
     if (oneShot) {
       if (!atOnce) forget(`/my/offers/${id}`);
       return token;
@@ -164,7 +169,8 @@ const ready = signIn().then(token => {
     const read = route === "orders" ? getMyOffer(id)
       : route === "edit" ? getMyDoc(id)
       : route === "bookings" ? (query.has("see") ? null : getBoard(id, query.get("day") ?? ""))
-      : route === "list" ? getMy().then(home => { const shop = shopShown(home.shops, query.get("shop") ?? ""); return shop && getDesk(shop.slug); })
+      // (the shop's orders with its home, not after it: whose they are is on this phone, or in the address)
+      : route === "list" ? Promise.all([getMy(), lastShop ? getDesk(lastShop).catch(() => null) : null]).then(([home]) => { const shop = shopShown(home.shops, lastShop); return shop && shop.slug !== lastShop ? getDesk(shop.slug) : null; })
       : tab || route === "create" || route === "weekly" ? getMy() : null;
     void read?.catch(() => {}); // the mounted page owns the error and retry
   }
@@ -203,19 +209,22 @@ function MyPage({ path }: { path: string }) {
     }, async () => { if (!gone && !(await reopened()) && !gone) setFailed(true); });
     return () => { gone = true; };
   }, []);
-  if (failed) return <div class="page"><TopBar /><div class="empty">
-    <p>{t("netDown")}</p>
-    <button type="button" class="btn btn-quiet" onClick={() => location.reload()}>{t("retry")}</button>
-  </div></div>;
+  if (failed) return <div class="page"><TopBar /><Nothing say={t("netDown")} onAgain={() => location.reload()} /></div>;
 
-  if (!translated) return <div class="page" data-waiting><p class="loading">{t("loading")}</p></div>;
+  const ground = WHITE.has(route) ? "page" : "page page-grouped";
+  if (!translated) return <div class={ground} data-waiting><p class="loading">{t("loading")}</p></div>;
   const items = route === "edit" || route === "create";
   const tab = route !== null && TABS.has(route);
   const title = items ? (route === "edit" ? "editChange" : "editNew") : route && TITLES[route];
   const label = t(items || route === "goods" ? "loadingItems" : route === "home" || route === "list" || route === "orders" ? "loadingOrders" : "loading");
-  if (!page) return <div class={tab ? "page page-grouped page-desk" : "page"} data-waiting>
-    <TopBar />
-    {title && <section class={tab ? "wb-title" : "hero"}><h1>{t(title)}</h1></section>}
+  // (going from one page to another: the frame they share came with the one before. Only once it's known whose what's kept is)
+  const desk = tab && signed && session() ? scriptMy<typeof import("./ui/Desk")>("Desk") : undefined;
+  const my = history.state?.previous ? scriptMy<typeof import("./ui/My")>("My") : undefined;
+  if (!page && desk) return <div data-read=""><desk.Coming at={PLACE[route as keyof typeof PLACE]} title={title!} /><p class="loading" role="status">{label}</p></div>;
+  if (!page) return <div class={tab ? "page page-grouped page-desk" : ground} data-waiting>
+    {my && !tab ? <header class="bar"><my.BackLink or={`${BASE}/my`} /></header> : <TopBar />}
+    {/* (编辑 says whose it is over its title: that line is there from the start, ShopName in My.tsx) */}
+    {title && <section class={tab ? "wb-title" : "hero"}>{items && <p class="shop-name" data-coming="">{"\u00a0"}</p>}<h1>{t(title)}</h1></section>}
     <p class="loading" role="status">{label}</p>
   </div>;
   return items || route === "orders" || tab
@@ -290,9 +299,7 @@ document.addEventListener("click", event => {
   const fold = summary?.parentElement;
   if (fold instanceof HTMLDetailsElement && fold.firstElementChild === summary) fold.dataset.opened = "";
 }, true);
-document.addEventListener("load", event => {
-  if (event.target instanceof HTMLImageElement) event.target.dataset.in = "";
-}, true);
+picturesCome(true, false);
 if (history.state?.sheet || history.state?.checkout) history.replaceState(null, "");
 render(<MyApp />, root);
 document.getElementById("tuan-boot")?.remove();

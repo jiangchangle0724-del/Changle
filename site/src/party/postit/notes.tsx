@@ -1,7 +1,7 @@
 import { useMemo, type CSSProperties, type ReactNode } from "react";
 import { MARKED } from "../../data/postit";
 import type { T } from "../../i18n";
-import { noteArt, POSTIT_ART, type PaperColor } from "./art";
+import { noteArt, POSTIT_ART, whoArt, type PaperColor } from "./art";
 import { fit, pieces, type Layout } from "./paper/ink";
 import { path, PEN, unpack } from "./scribble";
 import "./notes.css";
@@ -76,7 +76,7 @@ export function NoteCard({ paper, children, className = "" }: { paper: PaperColo
 export function Who({ color, paper, children, bare, className = "" }: { color: number; paper: PaperColor; /** what the note says */ children?: ReactNode; /** no note (it has come off) */ bare?: boolean; className?: string }) {
   return (
     <span className={`pi-who ${className}`}>
-      <img src={`${POSTIT_ART}/who-${((color % 15) + 15) % 15}.webp`} alt="" width={480} height={480} decoding="async" draggable={false} />
+      <img src={whoArt(color)} alt="" width={480} height={480} decoding="async" draggable={false} />
       {!bare && (
         <span className="pi-who-note">
           <img src={`${POSTIT_ART}/stuck-${paper}.webp`} alt="" width={480} height={480} decoding="async" draggable={false} />

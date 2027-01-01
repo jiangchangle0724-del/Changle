@@ -3,51 +3,176 @@
  * one dance (dances.ts) in one outfit, a loop of whole bars; played on the song's beat like the dances on the page.
  */
 import { cutOf, DANCE_BEATS, danceRate, DANCER_DIR, DANCES, type Look } from "../dancer/dances";
+import { beatAt, ownBeats, ownBpm, placeAt } from "./beats";
 
-export type FilmId = { id: string; dance: string; wears: string; looks: readonly Look[]; /** slowly, for when no song plays */ idle?: boolean };
+export type FilmId = {
+  id: string;
+  dance: string;
+  wears: string;
+  looks: readonly Look[];
+  /** slowly, for when no song plays */
+  idle?: boolean;
+  /** a dance only her films have (a real dancer's, made for her: scripts/dj-dancer/mocap/onto.py): the tempo they were cut on (her own: beats.ts) */
+  bpm?: number;
+  /**
+   * A stretch of a longer dance, from 1 on: each goes on where the one before it stopped, hair and all, so they follow one
+   * another with no cut to be seen, and none goes round (Dec 31; Steve: "感觉她的舞步不够真实…目前看起来还有点像ai": two seconds
+   * of a dance, round and round for eight bars, was a good part of that). Eight bars long, or `beats`.
+   */
+  part?: number;
+  beats?: number;
+  /** One that goes round: how many beats a round is. She goes round twice at the most before the next dance. */
+  loop?: number;
+};
 export const FILMS: readonly FilmId[] = [
-  { id: "silk-ballet", dance: "ballet3", wears: "silk-red", looks: ["sweet"], idle: true },
-  { id: "cloud-ballet", dance: "ballet3", wears: "cloud", looks: ["sweet"] },
-  { id: "silk-shenyun", dance: "shenyun5", wears: "silk-red", looks: ["sweet"] },
-  { id: "cloud-shenyun", dance: "shenyun5", wears: "cloud", looks: ["sweet"] },
-  { id: "party-rumba", dance: "rumba", wears: "party", looks: ["party"] },
-  { id: "party-salsa", dance: "salsa_side", wears: "party", looks: ["party"] },
-  { id: "party-samba", dance: "samba", wears: "party", looks: ["party"] },
-  { id: "club-wave", dance: "bodywave", wears: "club", looks: ["club"] },
-  { id: "club-itsme", dance: "itsme4", wears: "club", looks: ["club"] },
-  { id: "club-itsme5", dance: "itsme5", wears: "club", looks: ["club"] },
+  { id: "silk-ballet", dance: "ballet3", wears: "silk-red", looks: ["sweet"], idle: true, loop: 8 },
+  { id: "cloud-ballet", dance: "ballet3", wears: "cloud", looks: ["sweet"], loop: 8 },
+  { id: "cloud-shenyun", dance: "shenyun5", wears: "cloud", looks: ["sweet"], loop: 16 },
+  // (since Dec 31: real dancers' dances, whole stretches of them)
+  { id: "sway-1", dance: "sway", wears: "party", looks: ["party"], bpm: 100, part: 1, beats: 16 },
+  { id: "sway-2", dance: "sway", wears: "party", looks: ["party"], bpm: 100, part: 2, beats: 16 },
+  { id: "party-samba", dance: "samba", wears: "party", looks: ["party"], loop: 12 },
+  { id: "silly-1", dance: "silly", wears: "party", looks: ["party"], bpm: 104.4, part: 1, beats: 16 },
+  { id: "silly-2", dance: "silly", wears: "party", looks: ["party"], bpm: 104.4, part: 2, beats: 16 },
+  // (a cheerful song at 120 wants more than those: two of the club's, in what she wears to a party)
+  { id: "cool-party-1", dance: "cool", wears: "party", looks: ["party"], bpm: 147.5, part: 1 },
+  { id: "fierce-party-1", dance: "fierce", wears: "party", looks: ["party"], bpm: 153.5, part: 1, beats: 20 },
+  { id: "fierce-party-2", dance: "fierce", wears: "party", looks: ["party"], bpm: 153.5, part: 2, beats: 20 },
+  { id: "sway-qipao-1", dance: "sway", wears: "qipao", looks: ["party"], bpm: 100, part: 1, beats: 16 },
+  { id: "sway-qipao-2", dance: "sway", wears: "qipao", looks: ["party"], bpm: 100, part: 2, beats: 16 },
+  { id: "silly-qipao-1", dance: "silly", wears: "qipao", looks: ["party"], bpm: 104.4, part: 1, beats: 16 },
+  { id: "silly-qipao-2", dance: "silly", wears: "qipao", looks: ["party"], bpm: 104.4, part: 2, beats: 16 },
+  { id: "cool-qipao-1", dance: "cool", wears: "qipao", looks: ["party"], bpm: 147.5, part: 1 },
+  { id: "fierce-qipao-1", dance: "fierce", wears: "qipao", looks: ["party"], bpm: 153.5, part: 1, beats: 20 },
+  { id: "fierce-qipao-2", dance: "fierce", wears: "qipao", looks: ["party"], bpm: 153.5, part: 2, beats: 20 },
+  { id: "calm-cloud-1", dance: "calm", wears: "cloud", looks: ["sweet"], bpm: 67, part: 1, beats: 8 },
+  { id: "calm-cloud-2", dance: "calm", wears: "cloud", looks: ["sweet"], bpm: 67, part: 2, beats: 8 },
+  { id: "tender-cloud-1", dance: "tender", wears: "cloud", looks: ["sweet"], bpm: 68.6, part: 1, beats: 8 },
+  { id: "tender-cloud-2", dance: "tender", wears: "cloud", looks: ["sweet"], bpm: 68.6, part: 2, beats: 8 },
+  { id: "sway-cloud-1", dance: "sway", wears: "cloud", looks: ["sweet"], bpm: 100, part: 1, beats: 16 },
+  { id: "sway-cloud-2", dance: "sway", wears: "cloud", looks: ["sweet"], bpm: 100, part: 2, beats: 16 },
+  // (an idol group's stage show, its middle dancer: only finished pictures of it may be here, LICENSES.md)
+  { id: "idol-1", dance: "idol", wears: "club", looks: ["club"], bpm: 140, part: 1 },
+  { id: "idol-2", dance: "idol", wears: "club", looks: ["club"], bpm: 140, part: 2 },
+  { id: "idol-3", dance: "idol", wears: "club", looks: ["club"], bpm: 140, part: 3 },
+  { id: "idol-4", dance: "idol", wears: "club", looks: ["club"], bpm: 140, part: 4 },
+  { id: "cool-1", dance: "cool", wears: "club", looks: ["club"], bpm: 147.5, part: 1 },
+  { id: "fierce-1", dance: "fierce", wears: "club", looks: ["club"], bpm: 153.5, part: 1, beats: 20 },
+  { id: "fierce-2", dance: "fierce", wears: "club", looks: ["club"], bpm: 153.5, part: 2, beats: 20 },
+  { id: "club-wave", dance: "bodywave", wears: "club", looks: ["club"], loop: 8 },
 ];
+/**
+ * Films still in the folder that no song has any more: two seconds of a dance round and round, two guessed from a video with their accents smoothed
+ * away, and one whose silk gown her leg had come through (Dec 31: a slow song in silk waits for the real dances in it, calm and tender; till then
+ * it's the white one). (`party-rumba` is still what the small stand-in picture is made of: DancerLoop.tsx.)
+ */
+export const RETIRED: readonly string[] = ["party-rumba", "party-salsa", "club-itsme", "club-itsme5", "silk-shenyun"];
 /** Which making of the films this is, in their addresses (tests/dancer-film.test.ts says what to write when they've changed). */
-export const FILMS_MADE = "64f8eb65";
+export const FILMS_MADE = "edcaaf3d";
 export const filmFile = (id: string) => `${DANCER_DIR}/film/${id}.film?v=${FILMS_MADE}`;
-/** What she wears in the films for each cut of the figure drawn on the page (the song's: dances.ts outfitFor). */
+/** What she wears in the films for a cut of the figure drawn on the page (the song's: dances.ts outfitFor) no film of a dance is in. */
 const WEARS: Record<string, string> = { gown: "silk-red", qipao: "silk-red" };
+/** A film's dance's own tempo: as she danced it, or as it was cut. */
+const danceOf = (dance: string): { bpm: number; slow?: number } => {
+  const own = FILMS.find((f) => f.dance === dance && f.bpm);
+  return own ? { bpm: ownBpm(dance) ?? own.bpm! } : (DANCES.find((d) => d.id === dance) ?? { bpm: 120 });
+};
+export const filmBpm = (f: Pick<FilmId, "dance">) => danceOf(f.dance).bpm;
 
 /** How a film's dance goes to a song (on its beats, or half-time), and how far from natural that is (0: as it was danced; a hurried one looks wrong long before a slow one does). */
 export function filmRate(f: Pick<FilmId, "dance">, bpm: number): { rate: 1 | 0.5; off: number } {
-  const own = DANCES.find((d) => d.id === f.dance)?.bpm ?? 120;
+  const d = danceOf(f.dance);
+  const own = d.bpm;
   const t = Number.isFinite(bpm) && bpm > 40 ? bpm : 120;
+  // (half-time and slower than danced as well: she'd stand about)
   const off = (r: number) => {
     const x = Math.log((t * r) / own);
-    return x > 0 ? 3.5 * x : -x;
+    return x > 0 ? 3.5 * x : -x + (r === 1 ? 0 : 0.05);
   };
-  const rate = danceRate(f.dance, t) ?? (off(0.5) < off(1) ? 0.5 : 1);
-  return { rate, off: danceRate(f.dance, t) === null ? off(rate) : 0 };
+  const natural = danceRate(d, t);
+  const rate = natural ?? (off(0.5) < off(1) ? 0.5 : 1);
+  return { rate, off: natural === null ? off(rate) : 0 };
 }
-/** The dances for a song at `bpm`, never one all song: the look's that go naturally at its tempo; fewer than two of them, the look's two nearest. */
-function dancesFor(look: Look, bpm: number): string[] {
-  const own = [...new Set(FILMS.filter((f) => f.looks.includes(look)).map((f) => f.dance))].map((dance) => ({ dance, off: filmRate({ dance }, bpm).off }));
-  const can = own.filter((x) => !x.off);
-  return (can.length > 1 ? can : own.sort((x, y) => x.off - y.off).slice(0, 2)).map((x) => x.dance);
-}
-/** The film on beat `b` of a song at `bpm`: every eight bars the next dance, in what this song wears (`outfit`, as dances.ts has it) where it's been filmed in that. */
-export function filmAt(b: number, look: Look, bpm: number, outfit = ""): FilmId | null {
-  const list = dancesFor(look, bpm);
-  if (!list.length) return null;
-  const k = Math.floor(b / DANCE_BEATS);
-  const those = FILMS.filter((f) => f.dance === list[((k % list.length) + list.length) % list.length]);
+/** What she wears in the films for a song's outfit (as dances.ts has it): the cut itself, or what goes for it. */
+const wearsFor = (outfit: string): string[] => {
   const cut = cutOf(outfit);
-  return those.find((f) => f.wears === (WEARS[cut] ?? cut)) ?? those[0];
+  return WEARS[cut] ? [cut, WEARS[cut]] : [cut];
+};
+/** How far from natural (filmRate) still looks fine: a gentle dance at two thirds of the speed it was danced at, or an eighth faster; a lively one, slowed that much, is in slow motion. */
+const fineFor = (look: Look) => (look === "sweet" ? 0.45 : 0.35);
+/**
+ * The dances for a song at `bpm`, never one all song, and all of them in one outfit: she doesn't change in the middle of it.
+ * What the song wears, if two of the look's dances that look fine at its tempo have been filmed in it; or else the outfit most
+ * have. All of those that look fine, the nearest first (at a tempo fewer than two do, the nearest few).
+ */
+function dancesFor(look: Look, bpm: number, outfit: string): { dance: string; wears: string }[] {
+  const mine = FILMS.filter((f) => f.looks.includes(look));
+  const all = [...new Set(mine.map((f) => f.dance))].map((dance) => ({ dance, ...filmRate({ dance }, bpm) })).sort((x, y) => x.off - y.off);
+  // (a lively song isn't danced to at half its time where two dances go with it as it is; a slow one may be)
+  const fine = fineFor(look);
+  const whole = look === "sweet" ? [] : all.filter((x) => x.rate === 1 && x.off <= fine);
+  const own = whole.length > 1 ? whole : all;
+  const upTo = (list: typeof own) => Math.max(fine, (list[1]?.off ?? 0) + 0.1);
+  const go = (list: typeof own) => list.filter((x) => x.off <= upTo(list) || list.length < 2);
+  const inIt = (w: string) => own.filter((x) => mine.some((f) => f.dance === x.dance && f.wears === w));
+  const most = [...new Set(mine.map((f) => f.wears))].sort((x, y) => go(inIt(y)).length - go(inIt(x)).length);
+  for (const wears of [...wearsFor(outfit), ...most]) {
+    const list = inIt(wears);
+    if (list.length > 1 && list[1].off <= upTo(own)) return go(list).map(({ dance }) => ({ dance, wears }));
+  }
+  return go(own).map(({ dance }) => ({ dance, wears: mine.find((f) => f.dance === dance)!.wears }));
 }
+/** One turn of what she dances to a song: a dance (all its films, one after another), how it goes to the song, and how many of the song's beats it's on. */
+type Turn = { films: readonly FilmId[]; rate: 1 | 0.5; beats: number };
+/** Her turns over a song at `bpm`, one after another and round again: all of a longer dance, one that goes round twice at the most (and eight bars at the most); in what this song wears (`outfit`, as dances.ts has it) where it's been filmed in that. */
+function turnsFor(look: Look, bpm: number, outfit: string): Turn[] {
+  // (asked for every picture: worked out once for each song)
+  const key = `${look} ${bpm} ${outfit}`;
+  if (key !== lastTurns.key) lastTurns = { key, turns: workOut(look, bpm, outfit) };
+  return lastTurns.turns;
+}
+let lastTurns: { key: string; turns: Turn[] } = { key: "", turns: [] };
+function workOut(look: Look, bpm: number, outfit: string): Turn[] {
+  return dancesFor(look, bpm, outfit).map(({ dance, wears }) => {
+    const on = FILMS.filter((f) => f.dance === dance && f.wears === wears && f.looks.includes(look));
+    const { rate } = filmRate({ dance }, bpm);
+    // (a longer dance's eight bars are eight of its own: half-time they take the song sixteen)
+    if (on[0].part) return { films: [...on].sort((a, b) => a.part! - b.part!), rate, beats: ownBeats(dance, on.reduce((s, f) => s + longOf(f), 0)) / rate };
+    const round = (on[0].loop ?? DANCE_BEATS) / rate;
+    return { films: [on[0]], rate, beats: round * Math.max(1, Math.min(2, Math.floor(DANCE_BEATS / round))) };
+  });
+}
+/** How long a film of a longer dance is, in the beats it was cut on. */
+const longOf = (f: FilmId) => f.beats ?? DANCE_BEATS;
+/**
+ * What's on at beat `b` of a song at `bpm`: the film, how far into it she is (in the beats it was cut on: her own beats are on the song's, beats.ts), how
+ * many of the song's beats are left of it, and the one after it. `first`: which of her dances this song starts with (any number: another for another song).
+ */
+export function filmOn(b: number, look: Look, bpm: number, outfit = "", first = 0): { film: FilmId; beat: number; left: number; next: FilmId } | null {
+  const turns = turnsFor(look, bpm, outfit);
+  if (!turns.length) return null;
+  const from = ((Math.floor(first) % turns.length) + turns.length) % turns.length;
+  const turn = (i: number) => turns[(from + i) % turns.length];
+  const whole = turns.reduce((s, t) => s + t.beats, 0);
+  let at = ((b % whole) + whole) % whole;
+  let i = 0;
+  while (i < turns.length - 1 && at >= turn(i).beats) at -= turn(i++).beats;
+  const { films, rate, beats } = turn(i);
+  const [one] = films;
+  const next = turn(i + 1).films[0];
+  const place = placeAt(one.dance, at * rate, one.bpm ?? 0);
+  // (one that goes round: before its first beat she's at the end of a round, and there's no join to be seen)
+  if (!one.part) return { film: one, beat: place < 0 ? place + (one.loop ?? DANCE_BEATS) : place, left: beats - at, next };
+  // (a longer dance: which of its films she's in, and from which beat of the song she's in the one after)
+  let k = 0;
+  let start = 0;
+  while (k < films.length - 1 && place > start + longOf(films[k]) - 1e-6) start += longOf(films[k++]);
+  const last = k === films.length - 1;
+  return { film: films[k], beat: Math.max(0, place - start), left: last ? beats - at : beatAt(one.dance, start + longOf(films[k]), one.bpm ?? 0) / rate - at, next: last ? next : films[k + 1] };
+}
+/** Whether `b` goes on where `a` stopped: the same dance's next eight bars. */
+export const goesOn = (a: FilmId, b: FilmId) => a.dance === b.dance && a.wears === b.wears && !!a.part && b.part === a.part + 1;
+/** The film on beat `b` of a song at `bpm`. */
+export const filmAt = (b: number, look: Look, bpm: number, outfit = "", first = 0): FilmId | null => filmOn(b, look, bpm, outfit, first)?.film ?? null;
 /** No song: she goes slowly, at her own tempo. */
 export const idleFilm = (): FilmId | null => FILMS.find((f) => f.idle) ?? null;

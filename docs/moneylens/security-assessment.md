@@ -3037,10 +3037,12 @@ it came and, for email, the sender (`src/core/inbox-seal.ts`), checks it all aga
 changed meanwhile), and keeps the sealed bytes in pieces of 1 MB (a Durable Object's row is at most 2 MB).
 
 **What is taken** (since 30 December 2026; before, PDFs only). `isStatement` (`src/server/inbox.ts`) goes by the first
-bytes, as the app does when it reads (`src/core/sniff.ts`): a PDF or an OFX file, whatever it is called; text (a CSV) and
-what starts as a zip (an Excel workbook, or a zip as Alipay and WeChat Pay mail them) from a Shortcut, which sends no
-name, and by email only under a name that says so (`.csv`, `.xlsx`, `.zip`): mail brings much else that is text or packed.
-Pictures, web pages, old `.xls` files and anything else are refused with the reason. The server looks at the first 4 KB
+bytes, as the app does when it reads (`src/core/sniff.ts`): a PDF or an OFX file (QFX, QBO and ASO are OFX), whatever it
+is called; text (a CSV, a TSV or a QIF file), an old Excel file and what starts as a zip (an Excel workbook, or a zip as
+Alipay and WeChat Pay mail them) from a Shortcut, which sends no name, and by email only under a name that says so
+(`.csv`, `.tsv`, `.qif`, `.xls`, `.xlsx`, `.zip`): mail brings much else that is text or packed. A web page is taken only
+by email and only as `.xls`, the name some banks give a table of theirs. Pictures and anything else are refused with the
+reason; a picture of a statement is chosen in the app and stays on the device (1.35). The server looks at the first 4 KB
 and no further: it unpacks nothing, and does not know whether a zip has a password. A zip is opened on the device, in the
 readers' worker, with the password the person types there, under the limits it has for a chosen one (1.36); each
 statement in it is looked at before it is saved, and the zip leaves the inbox once all of it is in.
@@ -3172,13 +3174,36 @@ WebAssembly, fetch the app's public files, and nothing more. It cannot reach `/a
 | Pictures of other people's bills | A person chooses them | As for any statement (ALLOW-4): the terms ask that the accounts are one's own |
 | Seeing that someone reads pictures | The first time, eleven megabytes are fetched | A network log shows that an address fetched the files that read pictures; they are the same for everyone and nothing says what was read |
 
-**What the browser keeps.** The four files in its HTTP cache, as it keeps the app's others. Nothing in `localStorage`,
-nothing new in IndexedDB.
+**A bank's statement** (31 December 2026: a photograph of the paper, a scan, a screenshot of its PDF, of the bank's own
+page or of the list in its app) goes the same way: the same worker and policy, the same four files, the same page memory. What was read on it, text
+and where it stands, then goes to the readers' worker (`src/core/scans.ts`, `default-src 'none'`) and is read by the rules
+of a PDF's text (IMP-4), with the same limits and clock. A statement has a name, an address and full numbers on it, as its
+PDF has: they are read with the rest, held in memory while the lines are looked at, and never saved, since only the lines
+are, with numbers masked. Where the balances leave no choice, an amount that could not be read is worked out from them; it
+is marked, and shown beside its part of the picture before anything is saved. A picture that leads to a wrong figure is the
+threat it was (above); against it stand the statement's own balances, which a bill of an app does not have.
+
+**A scanned PDF** (IMP-4 as amended, 31 December 2026) has no text to take out: its pages are drawn on a canvas that is never
+shown (`src/web/pdfdraw.ts`), made into pictures in the page's memory (`src/web/canvasfile.ts`), and go the same way. The file
+is opened as it is for its text: nothing in it is run (`isEvalSupported: false`), no font of its own is put into the page,
+nothing is fetched. Comments and form fields laid over a page are left out. What scanners write their pages in (JBIG2 and a
+fax's coding; JPEG 2000) PDF.js opens with WebAssembly, or with a script it fetches; neither is let in by the policy its
+worker has, and that policy is not loosened. The scripts that do the same (PDFium's decoder and OpenJPEG, as PDF.js 6.5.438
+carries them, turned into plain JavaScript) are built into a second worker, `assets/pdf-scans-<hash>.js`, with the same policy
+as the first; it is loaded only when a PDF turns out to be a scan, and ended as soon as the pages are drawn. A picture made to
+harm such a decoder has that worker to harm, which has no storage, no session and no way out, and one picture of more than 80
+million dots is not opened. A photograph or a scan that lies on its side or stands on its head is turned, in the same memory.
+
+**What the browser keeps.** The four files in its HTTP cache, as it keeps the app's others, and the worker for scans where one
+was read. Nothing in `localStorage`, nothing new in IndexedDB.
 
 **Tests.** `tests/shots.test.ts` (from pieces of text to payments: both apps, English, refunds, moves, cut rows,
 overlapping pictures, the month's total, a line put right), `tests/ocr.test.ts` (the reader around stand-ins for the
-networks, and the worker's loader), `tests/ledger.test.ts` (a bill, then the next picture of it), `tests/third-import.test.ts`
-(the policy, and what the code may touch), `scripts/check-app.ts` (two invented pictures through the real networks).
+networks, and the worker's loader), `tests/scans.test.ts` (a bank's statement: what a reading leaves out put right, a page
+that leans, pictures that go on from each other, amounts worked out), `tests/applist.test.ts` (an app's list),
+`tests/ledger.test.ts` (a bill, then the next picture of it), `tests/pdfscan.test.ts` (a scan told from a PDF with text, its
+pages within their limits, a fax's coding and JPEG 2000 opened), `tests/third-import.test.ts`
+(the policy, and what the code may touch), `scripts/check-app.ts` (four invented pictures through the real networks).
 
 ### 1.36 Excel workbooks and zips (IN-1 and IN-5 as amended, 24 December 2026)
 
@@ -3193,6 +3218,11 @@ sheet into the CSV text any other file is, `src/core/walletfile.ts` reads the tw
 **The password.** Typed into a plain field of the import screen, handed to the worker with the file, used once, and let
 go with the message that carried it. It is in no record, no storage and no request. A browser is told not to keep it
 (`autocomplete="off"`), and it opens nothing of MoneyLens's: it is the one the app made for that one file.
+
+**A PDF's password** (31 December 2026) is asked for on the same page. It goes with the file to PDF.js's worker, which
+opens the file with it: PDF.js has the PDF's own ciphers, and none was written here. Of several statements chosen
+together, what opened one is tried on the next, so it stays in the page's memory for as long as the import screen is
+there; it is in no record, no storage and no request.
 
 **Cryptography that is not the vault's.** `src/core/zippass.ts` has the old zip cipher, SHA-1, PBKDF2 and AES written
 out, because the browser's own cannot open these files (no ZipCrypto; AES counted from the other end) and answers later,

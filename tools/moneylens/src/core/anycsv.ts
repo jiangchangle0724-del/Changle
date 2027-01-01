@@ -27,9 +27,10 @@
  * named for the card's holder is never read (IMP-6).
  */
 import { CsvError, filled, parseCsv } from "./csv";
-import { makeDay, parseDay, type DateStyle, type Day } from "./dates";
+import { makeDay, parseDay, type DateStyle, type Day, WEEKDAY } from "./dates";
 import type { AccountKind, CsvAmount, CsvLayout, ImportError, ParsedLine, ParsedStatement, Warning } from "./model";
-import { add, isCurrency, isMinor, parseAmount } from "./money";
+import { parseAmount } from "./amounts";
+import { add, isCurrency, isMinor } from "./money";
 import { MAX_LINES } from "./ofx";
 import { runningBalances } from "./reconcile";
 import { headerMark, plain, shown } from "./marks";
@@ -61,7 +62,8 @@ const CLOCK = /(?:t|\s+)\d{1,2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?\s*(?:[ap]\.?m\.?)?\
 /** The day in a cell. The clock is left out: the day is taken as written (dates.ts). */
 function dayOf(cell: string, style: DateStyle): Day | null {
   if (cell.length > 60) return null;
-  const text = cell.replace(CLOCK, "");
+  // ("Sat, Dec 5th, 2026"; and "12052026", where nothing parts them, is as open as "12/05/2026")
+  const text = cell.replace(CLOCK, "").replace(WEEKDAY, "").replace(/(\d)(?:st|nd|rd|th)(?=[ ,])/i, "$1").replace(/^(\d\d)(\d\d)((?:19|20)\d\d)$/, "$1/$2/$3");
   const han = /^(\d{4})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?$/.exec(text);
   if (han) return makeDay(Number(han[1]), Number(han[2]), Number(han[3]));
   return parseDay(text, style);
@@ -70,7 +72,7 @@ function dayOf(cell: string, style: DateStyle): Day | null {
 const anyDay = (cell: string): boolean => STYLES.some((style) => dayOf(cell, style) !== null);
 
 /** Does the date's own text leave open which number is the month ("03/04/2026")? */
-const numbersOnly = (cell: string): boolean => /^\d{1,2}[-/. ]\d{1,2}[-/. ]\d{2,4}(?!\d)/.test(cell);
+const numbersOnly = (cell: string): boolean => /^\d{1,2}[-/. ]\d{1,2}[-/. ]\d{2,4}(?!\d)|^\d{4}(?:19|20)\d\d$/.test(cell);
 
 const flip = (n: number): number => (n === 0 ? 0 : -n);
 
@@ -93,11 +95,12 @@ const moneyish = (cell: string): boolean => /[.,]\d{2}(?!\d)/.test(cell) || /[$�
 
 /** A column's name, or a word in a cell, as it is compared: no accents, no capitals, no punctuation. */
 
-/** A word that says which way a line went. */
+/** A word, or a sign by itself, that says which way a line went. */
 function wayOf(cell: string): "in" | "out" | null {
+  if (/^[-−–+]$/.test(cell)) return cell === "+" ? "in" : "out";
   const word = plain(cell);
-  if (/^(d|dr|db|debit|debits|withdrawal|withdrawals|retrait|retraits|支出|借|借方)$/.test(word)) return "out";
-  if (/^(c|cr|credit|credits|deposit|deposits|depot|depots|收入|贷|贷方)$/.test(word)) return "in";
+  if (/^(d|dr|db|debit|debits|withdrawal|withdrawals|out|outgoing|retrait|retraits|支出|借|借方)$/.test(word)) return "out";
+  if (/^(c|cr|credit|credits|deposit|deposits|in|incoming|depot|depots|收入|贷|贷方)$/.test(word)) return "in";
   return null;
 }
 
@@ -124,10 +127,16 @@ function kindOf(cell: string): AccountKind | undefined {
 /** The table in a file: its rows of lines, and its row of column names when it has one. `stray`: the rows of another width inside it. */
 type Table = { delimiter: Delimiter; width: number; names: string[] | null; rows: string[][]; stray: string[][] };
 
+/** A cell as it reads: trimmed, and without Excel's ways of saying that a number is a text ("'45.10", '="45.10"'); an amount in pointed brackets is one in round ones. */
+function bare(cell: string): string {
+  const said = cell.trim(), text = /^="(.*)"$/.exec(said)?.[1] ?? said.replace(/^'(?=[-+$(\d])/, "");
+  return text.replace(/^<([$\s\d.,]+)>$/, "($1)").trim();
+}
+
 /** The text split with one delimiter: rows with something in them, cells trimmed. Null when the text breaks CSV's own rules that way. */
 function split(text: string, delimiter: Delimiter): string[][] | null {
   try {
-    return filled(parseCsv(text, { delimiter, maxRows: MAX_LINES + 200 })).map((row) => row.map((cell) => cell.trim()));
+    return filled(parseCsv(text, { delimiter, maxRows: MAX_LINES + 200 })).map((row) => row.map(bare));
   } catch (e) {
     if (e instanceof CsvError && e.code === "too-many-rows") throw e;
     return null;
@@ -264,8 +273,8 @@ const NAMES: readonly (readonly [Role, RegExp])[] = [
   ["account", /^(account|compte|账号|卡号)$|(^| )(account|card|carte|compte) (number|num|no|#)$|^numero de (compte|carte)$|(^| )card$/],
   ["posted", /^(post(ed|ing)? date|date post(ed|ing)?|date d inscription|date de report|记账日期|入账日期)$/],
   ["date", /(^| )date( |$)|日期|^交易时间$/],
-  ["out", new RegExp(`^(amount )?(debits?|withdrawals?|withdrawn|funds out|money out|paid out|charges?|retraits?|支出|借方)( (amount|amt))?${UNIT}$|^montant (du |de |des )?(retraits?|debits?)$`)],
-  ["in", new RegExp(`^(amount )?(credits?|deposits?|funds in|money in|paid in|depots?|收入|贷方)( (amount|amt))?${UNIT}$|^montant (du |de |des )?(depots?|credits?)$`)],
+  ["out", new RegExp(`^(amount )?(debits?|withdrawals?|withdrawn|(funds|money|paid|taken|cash) out|out|outgoing|outflows?|spent|expenses?|subtractions?|decreases?|charges?|dr|retraits?|支出|借方)( (amount|amt))?${UNIT}$|^montant (du |de |des )?(retraits?|debits?)$`)],
+  ["in", new RegExp(`^(amount )?(credits?|deposits?|(funds|money|paid|put|cash) in|in|incoming|inflows?|received|receipts?|income|additions?|increases?|cr|depots?|收入|贷方)( (amount|amt))?${UNIT}$|^montant (du |de |des )?(depots?|credits?)$`)],
   ["amount", new RegExp(`^((transaction )?(amount|amt)|montant|金额|交易金额)${UNIT}$|^(cad|usd) ?\\$?$`)],
   ["type", /^((transaction |trans |activity )?type|type of transaction|type de transaction|交易类型|类型)$/],
   ["description", /^(descriptions?( \d)?|sub description|(transaction )?details|transaction|memo|payee|name|merchant( name)?|narrative|particulars|libelle|descriptif|摘要|交易描述|商户|商户名称|对方户名|交易对方)$/],
@@ -402,6 +411,9 @@ function guess(table: Table, hints: CsvHints): Guess | "none" | "unclear" {
     if ((role === "out" || role === "in") && columns[c]!.filled > 0 && !isAmounts(c, true)) continue;
     (named[role] ??= []).push(c);
   }
+  // ("Payments" beside one of the two ways is the other: out of an account that has deposits, into a card that has charges)
+  const paid = all.find((c) => names[c] && /^(your )?(payments?|paiements?)( amount)?$/.test(plain(names[c]!)) && (columns[c]!.filled === 0 || isAmounts(c, true)));
+  if (paid !== undefined && !named.amount?.length && !named.out?.length !== !named.in?.length) named[named.out?.length ? "in" : "out"] = [paid];
   const taken = new Set<number>(Object.values(named).flat());
 
   // --- the day
@@ -479,7 +491,8 @@ function guess(table: Table, hints: CsvHints): Guess | "none" | "unclear" {
 
   // --- the money
   /** A column whose every word says which way a line went ("DEBIT", "CR"). Amounts with no sign of their own take theirs from it. */
-  const says = (c: number): boolean => sample.some((row) => row[c] !== "") && sample.every((row) => row[c] === "" || wayOf(row[c]!) !== null);
+  // (a "-" down a whole column is what a file puts where it has nothing)
+  const says = (c: number): boolean => sample.some((row) => row[c] !== "" && row[c] !== "-") && sample.every((row) => row[c] === "" || wayOf(row[c]!) !== null);
   const marker = [...(named.type ?? []), ...(named.description ?? []), ...all.filter((c) => !taken.has(c))].find(says);
   const ways = marker === undefined ? null : data.map((row) => wayOf(row[marker]!));
   const unsigned = (c: number): boolean => ways !== null && column(c).every((v) => v === null || v >= 0);

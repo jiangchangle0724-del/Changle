@@ -160,10 +160,10 @@ export function save(store: Store, shown: Preview, choice: Choice, now: Date = n
     const { balance: _balance, ...kept } = line;
     records.push({ kind: "txn", group: groupOf(account.id), value: without({ id: newId(), account: account.id, ...kept, importId, parser: statement.parser } satisfies Txn) });
   }
-  // CSVs give no statement period. Keep their posted span before removing duplicates, and
-  // the as-of day of a running balance so it can anchor the account.
+  // A CSV gives no statement period, and nor does an app's list off a screenshot. Keep their posted span before
+  // removing duplicates, and the as-of day of a running balance so it can anchor the account.
   let { from, to = statement.closingAsOf } = statement;
-  if (statement.parser === "csv") {
+  if (statement.parser === "csv" || statement.parser === "scan") {
     // Never date an undated closing by guessing which posted line it belongs to.
     const needEnd = !to && statement.closing === undefined;
     for (const { posted } of statement.lines) {

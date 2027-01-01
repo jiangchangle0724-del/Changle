@@ -54,9 +54,13 @@ export const cutOf = (outfit: string) => outfit.split("/")[0];
 export function outfitFor(look: Look, song: string | null): string {
   const list = OUTFITS[look];
   if (!song) return list[0];
+  return list[numberOf(song) % list.length];
+}
+/** A song's own number, from its id: the same on every screen (what she wears for it, which of her dances it starts with). */
+export function numberOf(song: string): number {
   let h = 2166136261;
   for (let i = 0; i < song.length; i++) h = Math.imul(h ^ song.charCodeAt(i), 16777619);
-  return list[(h >>> 0) % list.length];
+  return h >>> 0;
 }
 export const FIG_DIR = `${DANCER_DIR}/fig`;
 /**
@@ -152,8 +156,8 @@ export const DANCE_BEATS = 32;
 const FASTEST = 1.12;
 const SLOWEST = 0.8;
 /** How a dance goes to a song: 1 on its beats, 0.5 half-time; null when neither looks natural. */
-export function danceRate(id: string, bpm: number): 1 | 0.5 | null {
-  const d = DANCES.find((x) => x.id === id);
+export function danceRate(id: string | { bpm: number; slow?: number }, bpm: number): 1 | 0.5 | null {
+  const d = typeof id === "string" ? DANCES.find((x) => x.id === id) : id;
   const t = Number.isFinite(bpm) && bpm > 40 ? bpm : 120;
   if (!d) return null;
   const f = t / d.bpm;
@@ -195,8 +199,11 @@ export function idleAt(seconds: number): { id: string; bpm: number } {
   return IDLES[Math.floor(seconds / 60) % IDLES.length];
 }
 
-/** A dance file's header (`mm`: how many millimetres one of its hips' numbers is; 1 when it doesn't say). */
-export type DanceHead = { id: string; fps: number; frames: number; beats: number; beat: number; bpm: number; energy: number; bones: string[]; mm?: number };
+/**
+ * A dance file's header (`mm`: how many millimetres one of its hips' numbers is; 1 when it doesn't say). `own`: made for her,
+ * her collarbones and every finger the dancer's (scripts/dj-dancer/mocap/onto.py; for her films): nothing of it is put right.
+ */
+export type DanceHead = { id: string; fps: number; frames: number; beats: number; beat: number; bpm: number; energy: number; bones: string[]; mm?: number; own?: boolean };
 
 /**
  * A dance file, unzipped, read: its header, then each frame's bone turns (four 16-bit numbers a bone)

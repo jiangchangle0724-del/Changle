@@ -18,7 +18,7 @@ import { isOver } from "./table/menu";
 import { NextDish } from "./table/NextDish";
 import { warmTv } from "./table/TvSet";
 import { ScreenHints } from "../ui/ScreenHints";
-import { useRoom } from "./RoomContext";
+import { RoomReal, useRoom } from "./RoomContext";
 import { GameExitSheet, LeaveSheet, TableSheet } from "./TableSheet";
 import { TvSheet } from "./TvSheet";
 import { Unheard, useUnheard } from "./Unheard";
@@ -37,6 +37,9 @@ type Frame = { openInvite: () => void; openTable: () => void; /** 换装: this p
 const FrameCtx = createContext<Frame>({ openInvite: () => {}, openTable: () => {}, openDress: () => {}, openPerson: () => {}, openTv: () => {}, openFire: () => {}, openLoud: () => {} });
 export const useFrame = () => useContext(FrameCtx);
 
+/** A game played for one turn inside another (国王游戏 borrows two: party/king/play/): a line of the other one's under the title, and its way back beside the ways out. */
+export const Within = createContext<{ strip?: ReactNode; way?: (close: () => void) => ReactNode; /** what the way back to it is called (回大殿) */ back?: T } | null>(null);
+
 /**
  * The frame every online screen sits in: back (leave), the title, who's at the table,
  * the rules; and along the bottom edge, the reactions anyone can throw. The reactions ride
@@ -53,6 +56,7 @@ export function NetFrame({
   dock = true,
   follow = true,
   tv = false,
+  ending = false,
   parting,
 }: {
   title?: T;
@@ -67,12 +71,15 @@ export function NetFrame({
   follow?: boolean;
   /** the lobby: 投到电视 has a button of its own beside the people (Steve 2026-11-18) */
   tv?: boolean;
+  /** the game is over, but its last moment is still on the screen (接头暗号: who was behind the last window): 换个游戏 waits for it, and gives nothing away */
+  ending?: boolean;
   /** the host on the way out of a game: what it still has for them to do first, given a way to close the sheet it is in (最佳称号: the group photo) */
   parting?: (close: () => void) => ReactNode;
 }) {
   const { room, me, act, isHost, screen: bigScreen } = useRoom();
   const { ui, lang, setLang } = useStore();
-  const watching = !!room?.game && !!room.seats.find((s) => s.id === me)?.watch;
+  const within = useContext(Within);
+  const watching = !within && !!room?.game && !!room.seats.find((s) => s.id === me)?.watch;
   const unheard = useUnheard();
   const [tableOpen, setTableOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -170,11 +177,12 @@ export function NetFrame({
             </button>
           </div>
         )}
+        {within?.strip}
         <div ref={bodyRef} className="game-body net-body">
           {children}
         </div>
         {/* (你画我猜 has its own way back to the table on its last screen) */}
-        {dock && <ReactionDock more={more} next={isHost && !bigScreen && gid !== "draw" && isOver(room?.game) ? <NextDish /> : undefined} onLoud={() => setLoud(true)} />}
+        {dock && <ReactionDock more={more} next={isHost && !bigScreen && !ending && gid !== "draw" && isOver(room?.game) ? <NextDish /> : undefined} onLoud={() => setLoud(true)} />}
         {/* on a phone: the browser's bars can go. Said in the lobby, while everybody waits; in the game to whoever comes straight into one */}
         {(gid || tv) && !bigScreen && <ScreenHints lang={lang} onMore={() => setBigger(true)} />}
       </div>
@@ -184,24 +192,26 @@ export function NetFrame({
           <div className="rules-text">{rules}</div>
         </Sheet>
       )}
-      <TableSheet open={tableOpen} onClose={() => setTableOpen(false)} onInvite={() => setInviteOpen(true)} onLeave={() => setLeaveOpen(true)} onPerson={setPerson} onDress={() => setDressOpen(true)} onTv={() => setTvOpen(true)} onBigger={canGrow() ? () => setBigger(true) : undefined} onFire={room?.playing ? undefined : () => setFireFor(null)} onLoud={() => setLoud(true)} />
-      <TvSheet open={tvOpen} onClose={() => setTvOpen(false)} />
-      {bigger !== undefined && (
-        <LateSheet open={bigger} onClose={() => setBigger(false)}>
-          <BiggerSheet seated open={bigger} onClose={() => setBigger(false)} />
-        </LateSheet>
-      )}
-      {loud !== undefined && (
-        <LateSheet open={loud} onClose={() => setLoud(false)}>
-          <LoudSheet open={loud} onClose={() => setLoud(false)} />
-        </LateSheet>
-      )}
-      <PersonSheet seat={person} onClose={() => setPerson(null)} onFire={room?.playing ? undefined : (s) => setFireFor(s.id)} />
-      <FireSheet to={room?.playing ? undefined : fireFor} onClose={() => setFireFor(undefined)} />
-      <DressUp open={dressOpen} onClose={() => setDressOpen(false)} />
-      {room && <InviteSheet open={inviteOpen} onClose={() => setInviteOpen(false)} code={room.code} />}
-      {/* in a game, back means "back to the lobby" (for the host); in the lobby it means leaving */}
-      {gid ? <GameExitSheet open={leaveOpen} onClose={() => setLeaveOpen(false)} onLeave={onLeave}>{parting?.(() => setLeaveOpen(false))}</GameExitSheet> : <LeaveSheet open={leaveOpen} onClose={() => setLeaveOpen(false)} onLeave={onLeave} />}
+      <RoomReal>
+        <TableSheet open={tableOpen} onClose={() => setTableOpen(false)} onInvite={() => setInviteOpen(true)} onLeave={() => setLeaveOpen(true)} onPerson={setPerson} onDress={() => setDressOpen(true)} onTv={() => setTvOpen(true)} onBigger={canGrow() ? () => setBigger(true) : undefined} onFire={room?.playing ? undefined : () => setFireFor(null)} onLoud={() => setLoud(true)} />
+        <TvSheet open={tvOpen} onClose={() => setTvOpen(false)} />
+        {bigger !== undefined && (
+          <LateSheet open={bigger} onClose={() => setBigger(false)}>
+            <BiggerSheet seated open={bigger} onClose={() => setBigger(false)} />
+          </LateSheet>
+        )}
+        {loud !== undefined && (
+          <LateSheet open={loud} onClose={() => setLoud(false)}>
+            <LoudSheet open={loud} onClose={() => setLoud(false)} />
+          </LateSheet>
+        )}
+        <PersonSheet seat={person} onClose={() => setPerson(null)} onFire={room?.playing ? undefined : (s) => setFireFor(s.id)} />
+        <FireSheet to={room?.playing ? undefined : fireFor} onClose={() => setFireFor(undefined)} />
+        <DressUp open={dressOpen} onClose={() => setDressOpen(false)} />
+        {room && <InviteSheet open={inviteOpen} onClose={() => setInviteOpen(false)} code={room.code} />}
+        {/* in a game, back means "back to the lobby" (for the host); in the lobby it means leaving */}
+        {gid ? <GameExitSheet open={leaveOpen} onClose={() => setLeaveOpen(false)} onLeave={onLeave} way={within?.way?.(() => setLeaveOpen(false))}>{parting?.(() => setLeaveOpen(false))}</GameExitSheet> : <LeaveSheet open={leaveOpen} onClose={() => setLeaveOpen(false)} onLeave={onLeave} />}
+      </RoomReal>
     </FrameCtx.Provider>
   );
 }

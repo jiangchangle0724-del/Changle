@@ -34,11 +34,16 @@ and tests). The decisions taken, where it stands and what is next: `docs/briefs/
 | `read.ts` | The front door for a file: sniff, hand it to the reader for its format, or refuse with a reason |
 | `zip.ts`, `zippass.ts` | A zip's list and what is in it, and the two ways one is locked with a password |
 | `xlsx.ts` | An Excel workbook's first sheet as CSV text |
+| `xls.ts` | The same of an old Excel workbook, and of a web page's table given out as one |
+| `qif.ts` | A QIF, which some credit unions still offer, as the CSV text any other bank's file is |
 | `walletfile.ts` | The files Alipay and WeChat Pay export of a person's own payments |
+| `walletpdf.ts` | The PDF the two apps make of the same payments for others to see: its ruled table put back in cells, then read as those files are |
 | `reconcile.ts` | Opening balance plus lines equals closing balance, to the cent (ACC-2) |
 | `dedupe.ts` | Duplicates across overlapping files of one account (ACC-3), two kinds of file that go by two days included |
 | `transfers.ts` | Pairing moves between the user's own accounts and card payments (ACC-4), by what the two lines say of each other and what the person said of two like them; the vault's side is `src/app/moves.ts` |
 | `how.ts` | A line's wording taken apart: how its money moved, and whom it went to or came from; whether that is an account of the user's own (`betweenOwn`) or a credit card (`paysACard`) |
+| `currency.ts` | The currency a PDF statement says its amounts are in, by what its account is called or what it says of all of them |
+| `kinds.ts` | What tells one kind of account from another where its statement does not say: what the lines of a bank account, of a savings account and of a card are called, and which way what is paid goes beside what is bought (`whoPays`) |
 | `aft.ts` | What an automatic payment is for, by the national code or description it carries ("PAY/PAY", "Insurance") |
 | `trade.ts` | What kind of merchant the bank itself says a line's is ("Grocery Stores, Supermarkets"), and the category that is |
 | `packed.ts` | The merchants the app knows as it downloads them, taken apart (`scripts/pack.mjs` packs them at build time, a third of the size) |
@@ -278,10 +283,11 @@ change to `web/app/ui/motion.ts`, `sheet.ts` or what the styles say of a view tr
 | `src/app/bloom.ts`, `yearstory.ts`, `storyyear.ts` | What a petal is worth, how many there are and how they are shared; what the year's story says and when it is offered |
 | `web/app/ui/Survey.tsx`, `Owner.tsx`, `Research.tsx`, `bars.tsx` | The optional survey (answered with a tap) and what the owner sees: how much the app is used, what people wrote, the survey's and the statistics' totals, as named bars (`BarList`) |
 | `web/app/ui/reading.ts` | A chosen file read whole, in the readers' worker, with its clock: the one place a file's bytes are read |
-| `web/app/ui/pictures.ts`, `Shots.tsx` | Pictures of a payment app's bill: opened and read one after the other, shown as they are read; then what the preview says of them, and each line beside its part of the picture |
+| `web/app/ui/pictures.ts`, `Shots.tsx` | Pictures of a payment app's bill or of a bank's statement: opened and read one after the other, shown as they are read; then what the preview says of them, and each line beside its part of the picture |
 | `web/app/ui/room.ts` | This device's copy of the vault, opened, for the open vault and the import screen (one tab at a time) |
+| `web/app/ui/screen.tsx`, `screens.ts` | How a screen that loads when it is opened waits, fails and is tried again; and those of an open vault, for the app and the demo alike. What only they use stays out of the files the first screen needs (`aside.tsx`, `rings.tsx`, `src/core/amounts.ts`): `scripts/budget.mjs` holds both first downloads to a limit |
 | `web/app/ui/common.tsx` | The bar at the top, a field for a secret, the copy button, a note |
-| `web/app/i18n.ts` | Every word a person reads, in Chinese and English; those of the first download are in `first-words.ts`, those of the screen with the terms in `consent-words.ts` |
+| `web/app/i18n.ts` | Every word a person reads, in Chinese and English; those of the first download are in `first-words.ts`, those of the screen with the terms in `consent-words.ts`, what the demo says over its screens in `demo-words.ts` |
 | `web/app/styles.css`, `tokens.css`, `fonts/` | Its styles; changle.ca's tokens and fonts, copied (a test keeps `tokens.css` the same as the site's) |
 
 Rules for whoever adds a screen, each held by `tests/design.test.ts`:
@@ -490,8 +496,9 @@ and another's is new. So "nothing has come" is only ever said as far as the acco
 ## Any bank's file
 
 There is no list of banks: people upload the statement their own bank gives them (the operator's
-decision of 19 November 2026, recorded at IN-2). The readers are by format. An OFX or QFX file
-says what it holds. A CSV file doesn't, so `anycsv.ts` works its layout out of the file: where
+decision of 19 November 2026, recorded at IN-2). The readers are by format. An OFX file (QFX, QBO and
+ASO are the same under the names of the programs it was made for) says what it holds. A QIF, older than
+that, says its kind of account and which way the money went (`qif.ts`), and goes on as a CSV. A CSV file doesn't, so `anycsv.ts` works its layout out of the file: where
 the table is, which column is the day and in which order its numbers are written, where the money
 is and which way it went, and which column is the balance after each line. A balance that follows
 from the amounts is the strongest evidence a file gives. Nothing is saved before the person has
@@ -681,19 +688,46 @@ Most people's "bank statement" is a PDF. A PDF has no columns, only text at plac
   own lines show which. The line of the closing balance ends the table.
 - Money: a column of withdrawals or debits is money out, one of deposits or credits money in.
   With one column for both, "CR" is money in and "DR" money out; a plain number is money out on a
-  card's statement and money in on a bank account's; a minus or brackets turn it round. Whether
-  the statement is a card's is what the person said, or else what its first page says
-  ("Mastercard", "credit limit"); a table with money out and money in apart is never a card's. A
-  card's payments under a heading of their own are money in though they are plain numbers. Where a
-  balance stands after each line, a single column of amounts takes its signs from the balances.
+  card's statement and money in on a bank account's; a minus or brackets turn it round. A card's
+  payments under a heading of their own are money in though they are plain numbers. Where a
+  balance stands after each line, amounts printed without any sign take theirs from the balances.
+- Whether the statement is a card's or a bank account's is what the person said, or else what only
+  one of the two can be. First the balances: what is bought takes an account's down, and what is
+  owed on a card up (`byBalances`); that also tells a card's page that prints what was bought with a
+  minus. Then what the account is called, what only a card's page has ("credit limit", "minimum
+  payment"), what the columns are called ("Withdrawals", "Charges"), what the lines are
+  (`kinds.ts`: pay, fees and transfers are an account's, "thank you" is a card's), and the way what
+  was bought is printed to have gone. A card named in a line ("Visa Debit purchase", a card paid) or
+  offered beside is none: taken for one, a bank account's statement had all its signs the wrong way.
+- The amounts are in Canadian dollars unless the statement says otherwise: in its account's name ("U.S.
+  Dollar Chequing Account"), beside "Currency", in the names of its columns or in a line about all of
+  them (`currency.ts`). A purchase abroad, a rate and an offer say one too, and are not asked. A file
+  that says none goes to the account with its number, whatever that one is in (`whose.ts`).
+- Which kind of bank account it is, is what it is called there: beside its number, by a name that ends
+  in "account" or stands over the number, or beside "Account type". A bank can have "savings" in
+  its own name, and offers some.
 - The balances are read where the statement names them, a label and the amount beside it
   ("Previous balance", "New balance", "Total balance", "Opening balance"; a label, not a sentence
   that happens to start with one). A card's balance is what is owed: a balance below zero here,
   unless it says "CR". With no such labels, a balance after every line says both; where only the
   opening one has a label, the last balance printed is the closing one.
+- The columns are found by their names, and by the other names some tables have for them ("Out", "DR", "Posted", "Sum":
+  `OTHER_NAMES`) only where the usual ones make no table, or one with a column of money less. "Debit/Credit" is one
+  column for both ways. A column of its own for one way, in which most amounts have a minus, says it twice: a
+  withdrawal printed "-45.10" under "Withdrawals" went out.
+- A day is read as it is printed ("Dec 5", "DEC05", "05-Dec-26", "2026 Dec 05", "20261205", "12/05", "12 05"…:
+  `DATE_FORMS`). Two bare numbers ("7-11", "24 07") are a line's second day only where its first is written so too.
+- Which of two numbers is the month ("05/12"), where every line leaves it open, is what the page calls it
+  ("MM/DD", "J M"), what another day of the first page can only be ("31/12/2026"), the way that puts them all in the
+  statement's period, or, where it has none, the way that makes one statement of them and not half a year
+  (`orderOf`). Where both do, the month is taken to stand first and the person is asked, as they are for a CSV;
+  the pages are then read again with the answer (`PdfHints.days`; `turned` for amounts with no sign and no balance).
 - A date without a year takes the statement's: the latest year that does not put the line more
-  than a week past the statement's date or the end of its period. A statement that gives neither
-  has those lines counted as not read.
+  than a week past the statement's date or the end of its period. Where that would leave some of them a year back
+  (a page that gives the period's first day on a line of its own), or the page says no period, the day that makes one
+  statement of the lines is looked for among the others of the first page (`yearOf`): the latest not to come, one
+  that a month begins with, a month it names, and last the day it is to be paid. A statement that gives none has
+  those lines counted as not read.
 - A line that starts like a transaction and could not be read is counted (`unread`,
   `lines-left-out`), never dropped silently, and the first few are kept as words (`unreadWords`,
   numbers masked): the preview shows them, for the person to look up on the statement itself. Of
@@ -753,6 +787,9 @@ reader before it got one in five right.) Known limits, left for when a real stat
   and reads as one.
 - Interest and fees that a statement states only in its summary, and not as lines of the table,
   are not made into lines: the sums will differ by them, and the page says by how much.
+- One with a password is asked for it on the page a zip's is (`Locked` in `web/app/ui/Unzip.tsx`), and PDF.js opens it,
+  in its worker, on this device. What opened one is tried on the next of the same import before the person is asked
+  again (`Keys` in `web/app/ui/reading.ts`), and goes with the screen. One that only its maker may change opens as it is.
 - A scan has no text at all and is refused (IN-1). Text set in a font the PDF does not map to
   Unicode, and does not spell out either, comes out as other characters: such a statement is not
   recognised, or does not reconcile.
@@ -805,6 +842,49 @@ Kinds the apps file under become categories through `src/core/han.ts`; money tha
 To try it on more than the two pictures in `tests/pictures/` (drawn by `scripts/ocr/pictures.mjs`): draw your own. **Never
 a real one**, yours or anyone's, in the repository, an issue or a chat (SEC-12): try those in the app itself.
 
+## A bank's statement, from pictures of it
+
+A photograph of the paper, a scan, a screenshot of the PDF or of the bank's own page (31 December 2026). `readPictures`
+(`web/app/ui/pictures.ts`) tells each picture from the apps' bills (`readShots` finds none of their words on it) and gives
+what was read on it to the readers' worker (`op: "pictures"`), where `src/core/scans.ts` makes pages of it for the PDF
+reader. There is no second set of rules for what a statement is.
+
+1. **A page that leans** is not turned: `fallOf` (`src/ocr/reader.ts`) measures how much its lines fall for every dot
+   across, by its long lines first and then by what stands on one row (a day at one edge, an amount at the other), and how
+   that changes down the page; each line is cut out along its own lean (`straight`). `leafOf` then puts each piece where it
+   would stand were the page level, and its columns upright: on a sheet that lies a little turned, or was taken from above or
+   below its middle, they go across as they go down, which `slantOf` tells by the lean that brings most of what begins or
+   ends at one place into line. A sheet or a computer's screen has smaller text for its width than a phone's screen has, and
+   is looked over wider, for the same number of dots (`SCREEN`).
+2. **What the reading leaves out** is put back where the way a statement writes tells (`mended`): the spaces between words
+   and in days, a digit taken for a letter, the marks of an amount. What was found twice is there once (`onceEach`), and an
+   amount without its point has it again where its column's others have theirs.
+3. **Several pictures**: one page gone down by hand is one page again (`joined`: rows both pictures have say how far it was
+   moved, in whatever order they were chosen); pages go with the statement they are of, by its number and its period.
+4. **What the balances say** (`reckonedOn`): where the lines do not come to what lies between the two balances, and one
+   amount explains it, because a balance beside it says so, because it can be a misreading of what is missing, or because a
+   row has a day and words and no amount, it is put there and marked. Where several could be it they are marked and stay.
+   A bank's own page names no first and last balance, but has one beside every line: those say which amount was misread, or
+   which of them. A row that is missing is never made up for by the amount of the next one.
+5. **Where each line stands** (`where`): the PDF reader says it to whoever asks (`PdfHints.places`). On a sheet as wide as
+   paper only the parts of the row with something on them are shown, side by side (`cuts`).
+6. **What is of no line and has an amount** is counted and said, never passed over. A day is in no sum: a line without one
+   where the others have theirs, or with one out of turn, is marked for a look (`daysDoubted`).
+7. **A bank's own app** shows a list, not a table (`src/core/applist.ts`): a name with its amount across from it, the day
+   over all the lines of that day, under each name or at the left edge, what was left under the amount, what is not posted
+   yet under a heading of its own. `tabled` sets it out as the table it could be, one line for each, and everything after
+   goes as for a statement. A shop's receipt is set the same way and is none: its words say so.
+
+8. **A scanned PDF** has no text, or a line the scanner put there. `readWhole` (`web/app/ui/reading.ts`) has its pages drawn
+   (`src/web/pdfdraw.ts`) and they are read as chosen pictures are. One with words of its own (what a scanner took each page
+   to say) is read by those first, and by its pictures where they do not agree with its balances; the better of the two is
+   shown (`better`). What scanners write is opened in a worker of its own, `web/app/pdfscans.ts`, asked for only then.
+9. **On its side or its head**: a phone held over a table cannot tell which way up a sheet is. `readPicture` says so before it
+   reads any of it (nearly all lines run down the picture; or the longest read a good deal better the other way up), and the
+   page turns it (`turned` in `pictures.ts`) and asks again.
+
+Days with no year on the page are the last such days there have been; a PDF that says no year is still refused.
+
 ## The payment apps' own files, Excel and zips
 
 For months at once the two apps email a file for "用于个人对账": Alipay a CSV in GB 18030, WeChat Pay an .xlsx (a CSV
@@ -812,17 +892,26 @@ before 2025), each in a zip with a password that the app sends the person in a m
 
 1. **The zip** (`src/core/zip.ts`; `web/app/ui/Unzip.tsx` asks for the password): the statements in it take its place
    among the files chosen, so everything after goes as if they had been chosen themselves. `.csv`, `.xlsx`, `.ofx`,
-   `.qfx`, `.pdf` and `.txt` are taken out of one, nothing else. Both kinds of lock are opened (`zippass.ts`; assessment 1.36).
+   `.qfx`, `.pdf`, `.txt` and the names below are taken out of one, nothing else. Both kinds of lock are opened (`zippass.ts`; assessment 1.36).
 2. **A workbook** (`src/core/xlsx.ts`) becomes the CSV text of its first sheet, days and times written out, and is then
-   read as any bank's CSV is: `textOf` in `read.ts` is where the two meet. An old `.xls` is not read.
+   read as any bank's CSV is: `textOf` in `read.ts` is where the two meet. An old `.xls`
+   (`src/core/xls.ts`: records in a small file system of its own, Excel 95 to 2003) becomes the same, and so do a web page's
+   table and Excel 2003's XML, which some banks give out under that name; a page with no day and amount in a row is none.
 3. **The apps' tables** (`src/core/walletfile.ts`) have a reader of their own, tried before the general one: which way the
    money went is a word in a column, some rows only move money, and what was paid back whole is left out with its
    refund. The totals at the top of the file are what the lines are checked against (`off`: 0 when they agree).
-4. **The same payment in a picture and in the file is one**, by its minute and amount (`ref`). The two can differ by a few
+4. **The PDF for others to see** ("用于材料证明") is chosen as easily as the file for one's own books, and is read as well
+   (`src/core/walletpdf.ts`, 31 December 2026). Its table is ruled and its columns are narrow: an order number takes two or
+   three lines, the time stands under the day. The columns are found by the empty strips between their names, the rows by
+   the widest gap between one day and the next, whichever way the cells are set; the rows are then read as the other file's.
+   It says neither what became of a payment nor of what sort it is: a whole refund is known by what came back. One that
+   cannot be read is refused with a word on which to choose instead.
+5. **The same payment in a picture, in the file and in the PDF is one**, by its minute and amount (`ref`). The two can differ by a few
    minutes, or by whole hours where the phone is not on Beijing's clock: such a pair is shown as a likely repeat and the
    person says (`mayBeOne` in `dedupe.ts`).
 
-`tests/walletsamples.ts` makes both files, and `tests/workbook.ts` the workbook, the zip and the GBK, out of invented rows.
+`tests/walletsamples.ts` makes both files, and `tests/workbook.ts` the workbook, the zip and the GBK, out of invented rows;
+`tests/walletpdf.test.ts` sets the PDF's table 300 ways.
 Their columns are as public descriptions of the files have them; no real one was seen here (SEC-12).
 
 ## Run it

@@ -12,14 +12,14 @@ import { openAt } from "../../engine/booking";
 import { lineOpen } from "../../engine/line";
 import { phoneDigits, phoneText, TAIL_RE } from "../../engine/phone";
 import { mapUrl, whereTo } from "../../engine/place";
-import { ApiFail, booted, getBook, getNumber, newKey, numbersNow, numberTail, rememberNumber, savedMe, saveMe } from "../api";
+import { ApiFail, booted, failWord, getBook, getNumber, newKey, numbersNow, numberTail, rememberNumber, savedMe, saveMe } from "../api";
 import { leaveLine, takeNumber } from "../api-line";
 import { came } from "../came";
 import { clockText, type Key, t } from "../i18n";
 import { lookHref } from "../look";
 import { go, replaceAddress } from "../nav";
 import { aboutText, useClock, whenIn } from "./clock";
-import { brandStyle, Ghosts, IconBack, IconPin, initial, LangSwitch, Reach, Rests, Sheet, Stepper, Toast, TopBar, Translated, useLang, useTitle, useWide } from "./common";
+import { brandStyle, Ghosts, IconBack, IconPin, initial, LangSwitch, lost, Nothing, Reach, Rests, Sheet, Stepper, Toast, TopBar, Translated, useLang, useTitle, useUnsaid, useWide } from "./common";
 import { confetti } from "./confetti";
 import { tick as felt } from "./haptic";
 import { pushCan, PushToggle } from "./push";
@@ -67,17 +67,16 @@ export function LineView({ slug, query }: { slug: string; query: URLSearchParams
     return (
       <div class="page page-grouped page-room page-mid" data-waiting={trouble ? undefined : ""}>
         <TopBar />
-        {trouble ? <NoLine slug={slug} say={t(trouble)} /> : <Ghosts kind="list" />}
+        {trouble ? <NoLine slug={slug} say={t(trouble)} onAgain={lost(trouble) && load} /> : <Ghosts kind="list" />}
       </div>
     );
   return page.line ? <Take page={page} line={page.line} asked={query.get("kind")} onAgain={load} /> : <Closed page={page} />;
 }
 
 /** No number to be had: why, and what can be done instead. */
-function NoLine({ slug, say, book = false }: { slug: string; say: string; book?: boolean }) {
+function NoLine({ slug, say, book = false, onAgain }: { slug: string; say: string; book?: boolean; onAgain?: false | (() => unknown) }) {
   return (
-    <div class="empty">
-      <p>{say}</p>
+    <Nothing say={say} onAgain={onAgain}>
       {book && (
         <a class="btn btn-primary" href={`${BASE}/s/${slug}/book`}>
           {t("bookTimes")}
@@ -86,7 +85,7 @@ function NoLine({ slug, say, book = false }: { slug: string; say: string; book?:
       <a class="btn btn-quiet" href={`${BASE}/s/${slug}`}>
         {t("toShop")}
       </a>
-    </div>
+    </Nothing>
   );
 }
 function Closed({ page: { plan, shop, now } }: { page: BookPage }) {
@@ -113,6 +112,7 @@ function Take({ page, line, asked, onAgain }: { page: BookPage; line: NonNullabl
   const [phone, setPhone] = useState(me.phone);
   const [whoOpen, setWhoOpen] = useState(() => !me.name.trim() || !phoneDigits(me.phone));
   const [problems, setProblems] = useState<{ name?: string; phone?: string; form?: string }>({});
+  useUnsaid(() => setProblems({}));
   const [busy, setBusy] = useState(false);
   const wide = useWide();
   const form = useRef<HTMLFormElement>(null);
@@ -513,7 +513,7 @@ export function NumberView({ code, fresh }: { code: string; fresh: boolean }) {
         )}
         {(shop.contact || shop.look.wechat || shop.look.phone) && (
           <section class="panel">
-            <Reach look={shop.look} contact={shop.contact} />
+            <Reach look={shop.look} contact={shop.contact} heading="h2" />
           </section>
         )}
         {live && (
@@ -548,7 +548,7 @@ export function NumberView({ code, fresh }: { code: string; fresh: boolean }) {
                     try {
                       took(await leaveLine(code, tail));
                     } catch (e) {
-                      setToast(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed"));
+                      setToast(t(failWord(e)));
                       if (e instanceof ApiFail && e.code !== "network") void open(tail);
                     }
                     setBusy(false);

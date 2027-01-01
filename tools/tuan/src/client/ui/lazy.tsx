@@ -12,7 +12,7 @@ import { fetched, reopened } from "../again";
 import { script, type AppPage, type PageScripts } from "../came";
 import { hasPages } from "../has";
 import { t } from "../i18n";
-import { Ghosts, TopBar } from "./common";
+import { Ghosts, Nothing, type Place, TabBar, TopBar, useLang } from "./common";
 
 interface Pages<T> {
   (): Promise<T>;
@@ -52,7 +52,17 @@ function wear(name: AppPage | "usual"): Promise<void> {
   }));
 }
 
-function apart<K extends AppPage>(name: K, load: () => Promise<unknown>): { pages: Pages<PageScripts[K]>; Lazy: (props: { render: (pages: PageScripts[K]) => ComponentChildren }) => ComponentChildren } {
+interface Wait {
+  /** one of the places along the bottom: the bar stays, with this one lit */
+  at?: Place;
+  /** a group buy at its checkout: grey, and no picture across the top */
+  paying?: boolean;
+}
+/** A page till its script is here looks as it does itself till its answer is: on its own ground (home and 商家 are white,
+ *  我的 grey), with what goes across its top, so nothing changes color or moves when it comes (2026-12-31). */
+const COVERS: Partial<Record<AppPage, "shop" | "offer">> = { shop: "shop", offer: "offer", good: "offer" };
+
+function apart<K extends AppPage>(name: K, load: () => Promise<unknown>): { pages: Pages<PageScripts[K]>; Lazy: (props: Wait & { render: (pages: PageScripts[K]) => ComponentChildren }) => ComponentChildren } {
   type T = PageScripts[K];
   let coming: Promise<T> | null = null;
   const ready = (): T | null => (dressed(name) ? script(name) : null);
@@ -71,7 +81,8 @@ function apart<K extends AppPage>(name: K, load: () => Promise<unknown>): { page
     },
     { ready },
   );
-  function Lazy({ render }: { render: (pages: T) => ComponentChildren }) {
+  function Lazy({ render, at, paying }: Wait & { render: (pages: T) => ComponentChildren }) {
+    useLang();
     const [got, setGot] = useState<{ pages: T } | null>(() => {
       const here = ready();
       return here && { pages: here };
@@ -81,19 +92,16 @@ function apart<K extends AppPage>(name: K, load: () => Promise<unknown>): { page
       if (!got) pages().then((came) => setGot({ pages: came }), async () => (await reopened()) || setFailed(true));
     }, []);
     if (got) return <>{render(got.pages)}</>;
+    const cover = failed || paying ? undefined : COVERS[name];
     return (
-      <div class="page page-grouped page-room page-mid" data-waiting={failed ? undefined : ""}>
-        <TopBar />
+      <div class={cover ? "page page-cover page-room" : at === "home" || at === "shops" ? "page page-home page-tabs page-room" : at ? "page page-home page-tabs page-grouped page-room page-mid" : "page page-grouped page-room page-mid"} data-waiting={failed ? undefined : ""}>
+        <TopBar at={at} />
         {failed ? (
-          <div class="empty">
-            <p>{t("netDown")}</p>
-            <button type="button" class="btn btn-quiet" onClick={() => location.reload()}>
-              {t("retry")}
-            </button>
-          </div>
+          <Nothing say={t("netDown")} onAgain={() => location.reload()} />
         ) : (
-          <Ghosts kind="list" />
+          <Ghosts kind={cover ?? "list"} />
         )}
+        {at && <TabBar at={at} />}
       </div>
     );
   }

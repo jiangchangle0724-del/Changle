@@ -1,12 +1,17 @@
 import { heatFor, LIMITS, limitsOf, promptText, type Heat, type Limit } from "../../../data/truthDare";
 import { cardAt, dealsNow, deckSizes, freshest, grown, placesOf, type CardKind as Kind } from "../../../data/truthFestive";
-import { forAll, guestOf } from "../../../data/truthGuests";
+import { DRAW_WORDS } from "../../../data/drawGuess";
+import { followed, forAll, guestOf } from "../../../data/truthGuests";
 import { fromOf } from "../../../data/truthWorld";
-import { TRUTH_FLIP_MS, type GameAction, type TruthShow, type TruthShown, type TruthTally, type TruthView } from "../../protocol";
+import type { T } from "../../../i18n";
+import { DRAW_ROUND_MS, TRUTH_DRAW_COUNT_MS, TRUTH_FLIP_MS, type GameAction, type TruthLive, type TruthShow, type TruthShown, type TruthTally, type TruthView, type TuneView } from "../../protocol";
 import { seasonOf } from "../../season";
 import { headStart } from "../../truthFair";
 import { packMet, unpackMet, type Met } from "../../truthMet";
+import { isList } from "../../../data/records";
+import { crew } from "../../kingPlay";
 import { clean, intIn, num, type Api, type GameDef } from "../api";
+import { begin, end, gone, play, seen, tick, type Had, type Turn } from "./kingPlay";
 
 /** A card the table wrote, dropped in anonymously; dealt before the built-in ones. */
 type Slip = { id: string; k: "truth" | "dare"; text: string; by: string };
@@ -62,6 +67,12 @@ type S = {
   /** 串场: the piece of another game that is playing, and how the one on the card went */
   show: TruthShow | null;
   shown: TruthShown | null;
+  /** ...what they are drawing (nobody else's phone is told before it's out) */
+  drawn: T | null;
+  /** ...three songs of 猜歌名, that game itself played inside this one (kingPlay.ts); the songs they've had; and who won and lost the last */
+  race?: Turn | null;
+  had?: Had;
+  raced?: { win: string[]; lose: string[] } | null;
   /** before decks by kind (a room started earlier): the current heat's truths and dares */
   tDeck?: number[];
   dDeck?: number[];
@@ -107,7 +118,12 @@ function fill(s: S, api: Api) {
   s.met ??= {};
   s.show ??= null;
   s.shown ??= null;
-  if (s.show && api.now - s.show.at > SHOW_MS) s.show = null;
+  s.drawn ??= null;
+  // (three songs with a whole table racing take longer, and their own clocks bring them to an end)
+  if (s.show && api.now - s.show.at > (s.race ? 4 : 1) * SHOW_MS) {
+    stopRace(s, api);
+    s.show = null;
+  }
   if (!s.decks) {
     s.decks = {};
     if (s.tDeck) s.decks[`truth${s.heat}`] = s.tDeck;
@@ -127,7 +143,30 @@ const count = (s: S, pid: string, key: keyof TruthTally) => {
 /** The card on the table as everybody has read it: a whisper only once the coin has opened it. */
 const readOut = (s: S) => (s.phase === "card" && s.kind && s.prompt !== null && (s.kind !== "secret" || s.coin === "open") ? cardAt(s.kind, s.prompt) : undefined);
 
-function backToSpin(s: S, spinner: string) {
+const songs = (s: S) => (s.had ??= { words: [], songs: [] });
+/** Whoever was picked runs it, or the host for them. */
+const runs = (s: S, api: Api) => (pid: string) => pid === s.chosen || api.isHost(pid);
+/** (a wrong title is a sip in 猜歌名 itself; here what losing costs is on the card) */
+const free = (api: Api): Api => ({ ...api, penalty: () => {} });
+/** The songs are over: back to the card, which says how it went. */
+function finish(s: S, api: Api) {
+  const over = s.race?.over;
+  if (!over) return;
+  s.race = null;
+  s.show = null;
+  api.resetStrokes();
+  if (s.phase !== "card") return;
+  s.shown = over.off ? "done" : s.chosen && over.lose.includes(s.chosen) ? "lost" : "won";
+  s.raced = over.off ? null : { win: over.win, lose: over.lose };
+}
+/** ...or broken off. */
+function stopRace(s: S, api: Api) {
+  if (s.race?.s) end(s.race, songs(s), api, true);
+  s.race = null;
+}
+
+function backToSpin(s: S, spinner: string, api: Api) {
+  stopRace(s, api);
   const land = readOut(s)?.from?.flag;
   if (land && !s.been.includes(land)) s.been.push(land);
   s.spinner = spinner;
@@ -141,6 +180,7 @@ function backToSpin(s: S, spinner: string) {
   s.coin = null;
   s.show = null;
   s.shown = null;
+  s.raced = null;
 }
 
 /** It's over, or stopped: the card is there again (or the bottle), and says how it went. `at`: which one it was, so a late word from the last one ends nothing. */
@@ -149,6 +189,52 @@ function showOver(s: S, g: GameAction): boolean {
   s.show = null;
   if (s.phase === "card") s.shown = g.how === "won" || g.how === "lost" ? g.how : "done";
   return true;
+}
+
+/** How long a word is, for whoever is guessing it: its characters, the letters among them, and the English as blanks (你画我猜's own hint: engine/games/draw.ts). */
+function sized(w: T): NonNullable<TruthLive["hint"]> {
+  const chars = [...w.zh];
+  return { zh: chars.filter((c) => /\p{Script=Han}/u.test(c)).length, latin: chars.filter((c) => /\p{Script=Latin}/u.test(c)).length, en: [...w.en].map((c) => (/[\p{L}\p{N}]/u.test(c) ? "_" : c)).join("") };
+}
+
+/** No piece has more lines than this (data/truthPlays.ts). */
+const LINES = 40;
+/**
+ * 串场 that one phone plays and the others follow (你画我猜, 戏精大赏): how far along it is. Whoever plays it says so; the one with the other
+ * part in a play may move it on too, and the host may end either.
+ */
+function follow(s: S, pid: string, g: GameAction, api: Api) {
+  const show = s.show;
+  if (!show || !followed(show.guest) || (g.at !== undefined && g.at !== show.at)) return;
+  const was = show.live;
+  const mine = pid === show.by;
+  if (show.guest.game === "draw") {
+    if (g.step === "draw") {
+      if (!mine) return;
+      // (a word of the game's own, or somebody here; what only they know has none)
+      const w = typeof g.word === "number" ? DRAW_WORDS[g.word] : undefined;
+      const whom = typeof g.word === "string" && show.guest.what === "who" && api.has(g.word) ? (api.name?.(g.word) ?? "") : "";
+      s.drawn = w ? { zh: w.zh, en: w.en } : whom ? { zh: whom, en: whom } : null;
+      api.resetStrokes();
+      show.live = { step: "draw", at: api.now, ends: api.now + TRUTH_DRAW_COUNT_MS + DRAW_ROUND_MS, ...(w ? { hint: sized(w) } : {}) };
+    } else if ((g.step === "won" || g.step === "lost") && was?.step === "draw" && (mine || api.isHost(pid))) {
+      show.live = { step: g.step, at: api.now, ...(s.drawn ? { word: s.drawn } : {}) };
+    }
+    return;
+  }
+  if (g.step === "bow") {
+    if (was?.step === "play" && (mine || pid === was.with || api.isHost(pid))) show.live = { ...was, step: "bow", at: api.now };
+    return;
+  }
+  const line = intIn(g.line, 0, LINES);
+  if (g.step !== "play" || line === null) return;
+  if (!was) {
+    if (!mine) return;
+    const other = typeof g.with === "string" && g.with !== pid && api.has(g.with) ? g.with : undefined;
+    show.live = { step: "play", at: api.now, line, ...(other ? { with: other } : {}) };
+  } else if (was.step === "play" && (mine || pid === was.with) && line !== was.line) {
+    show.live = { ...was, at: api.now, line };
+  }
 }
 
 /** On with it: they know the moves, or the lesson is over by itself. */
@@ -167,9 +253,11 @@ const clear = (tags: Limit[], limits: Limit[]) => !tags.some((t) => limits.inclu
  */
 function deal(s: S, kind: Kind, to: string, api: Api) {
   const limits = s.limits[to] ?? [];
+  stopRace(s, api);
   s.kind = kind;
   s.show = null;
   s.shown = null;
+  s.raced = null;
   if (kind !== "secret") {
     const slips = s.slips.filter((x) => x.k === kind && x.by !== to && clear(limitsOf(x.text, kind), limits));
     if (slips.length) {
@@ -230,6 +318,7 @@ export const truth: GameDef<S> = {
       met: {},
       show: null,
       shown: null,
+      drawn: null,
     };
   },
   // 串场: a big screen, or a phone that is one, says when the lesson is over and the dance begins, and when all of it is
@@ -302,14 +391,14 @@ export const truth: GameDef<S> = {
         if (s.phase !== "card" || !s.chosen) return;
         if (!host && (pid !== s.chosen || (s.kind === "secret" && !s.named))) return;
         if (s.kind === "truth" || s.kind === "dare") count(s, s.chosen, s.kind === "truth" ? "t" : "d");
-        backToSpin(s, s.chosen);
+        backToSpin(s, s.chosen, api);
         return;
       }
       case "pass": {
         if (s.phase !== "card" || pid !== s.chosen || s.named) return;
         api.penalty([pid], "sip");
         count(s, pid, "p");
-        backToSpin(s, pid);
+        backToSpin(s, pid, api);
         return;
       }
       case "show": {
@@ -320,14 +409,49 @@ export const truth: GameDef<S> = {
         const onCard = s.phase === "card" && s.kind && s.prompt !== null ? (cardAt(s.kind, s.prompt)?.guest ?? null) : null;
         const guest = s.phase === "spin" && host ? guestOf(g.guest) : onCard;
         if (!guest || (s.phase === "card" && pid !== s.chosen && !(host && forAll(guest))) || (s.phase === "spin" && !forAll(guest))) return;
-        s.show = { guest, on: g.on === "tv" && forAll(guest) ? "tv" : "phone", by: pid, at: api.now };
+        const seed = intIn(g.seed, 0, Number.MAX_SAFE_INTEGER);
+        if (guest.game === "tune") {
+          // the song game itself, for the ones it is about: one alone, the two of them, or everyone
+          const other = typeof g.with === "string" && g.with !== pid && api.has(g.with) ? [g.with] : [];
+          const called = guest.how === "all" ? api.ids() : guest.how === "duel" ? [pid, ...other] : [pid];
+          const who = crew({ game: "tune" }, called, api.ids(), guest.how === "solo" ? 1 : 2);
+          if (!who) return;
+          const rec = typeof g.rec === "string" && isList(g.rec) ? g.rec : "hits";
+          s.raced = null;
+          s.race = begin({ game: "tune", rec }, { called, who, ...(guest.how === "all" ? { all: true } : {}) }, songs(s), pid, runs(s, api), free(api));
+        }
+        s.show = { guest, on: g.on === "tv" && forAll(guest) ? "tv" : "phone", by: pid, at: api.now, ...(seed === null ? {} : { seed }) };
+        s.drawn = null;
+        return;
+      }
+      case "showAt": {
+        follow(s, pid, g, api);
+        return;
+      }
+      // a move in the song game, and the way out of it
+      case "in": {
+        if (s.race?.s && g.g && typeof g.g === "object" && play(s.race, pid, g.g as GameAction, songs(s), runs(s, api), free(api))) finish(s, api);
+        return;
+      }
+      case "play": {
+        if (!s.race?.s || g.off !== true || !runs(s, api)(pid)) return;
+        end(s.race, songs(s), api, true);
+        finish(s, api);
         return;
       }
       case "showGo":
       case "showOver": {
         // whoever runs it, or the phone that is the big screen
-        if (!s.show || !(host || pid === s.chosen || pid === s.show.by || (!api.has(pid) && s.show.on === "tv"))) return;
-        (g.x === "showGo" ? showGo : showOver)(s, g);
+        if (!s.show || !(host || pid === s.chosen || pid === s.show.by || pid === s.show.live?.with || (!api.has(pid) && s.show.on === "tv"))) return;
+        if (s.race) {
+          if (g.x === "showGo" || !runs(s, api)(pid)) return;
+          end(s.race, songs(s), api, true);
+          finish(s, api);
+          return;
+        }
+        const drew = s.show.guest.game === "draw";
+        // (the drawing goes with its piece: the next one starts on an empty board)
+        if ((g.x === "showGo" ? showGo : showOver)(s, g) && drew && !s.show) api.resetStrokes();
         return;
       }
       case "add": {
@@ -369,13 +493,13 @@ export const truth: GameDef<S> = {
       case "end": {
         // 结算: how it went, on every phone and the big screen at once. The game is kept: 接着玩 goes on with it
         if (!host || s.phase === "end") return;
-        backToSpin(s, s.chosen ?? s.spinner);
+        backToSpin(s, s.chosen ?? s.spinner, api);
         s.phase = "end";
         s.endAt = api.now;
         return;
       }
       case "back": {
-        if (host && s.phase === "end") backToSpin(s, s.spinner);
+        if (host && s.phase === "end") backToSpin(s, s.spinner, api);
         return;
       }
       case "again": {
@@ -385,17 +509,22 @@ export const truth: GameDef<S> = {
         s.head = Object.fromEntries(api.ids().map((id) => [id, 0]));
         s.swapped = [];
         s.tally = {};
-        backToSpin(s, s.spinner);
+        backToSpin(s, s.spinner, api);
         s.been = [];
         return;
       }
       case "skip": {
         if (!host || s.phase === "end" || (g.at !== undefined && g.at !== `${s.phase}:${s.phase === "spin" ? s.spinner : s.chosen}`)) return;
-        backToSpin(s, s.phase === "spin" ? api.next(s.spinner) : (s.chosen ?? s.spinner));
+        backToSpin(s, s.phase === "spin" ? api.next(s.spinner) : (s.chosen ?? s.spinner), api);
         return;
       }
     }
   },
+  timer(s, key, data, api) {
+    if (s.race?.s && key.startsWith("p:") && tick(s.race, key.slice(2), data, songs(s), runs(s, api), free(api))) finish(s, api);
+  },
+  // 你画我猜 for a dare: whoever was picked draws, as long as the clock is running
+  canStroke: (s, pid) => s.show?.guest.game === "draw" && s.show.by === pid && s.show.live?.step === "draw",
   reseat: (s) => s.phase === "spin",
   join(s, _pid, api) {
     fill(s, api);
@@ -409,11 +538,14 @@ export const truth: GameDef<S> = {
     fill(s, api);
     delete s.met[pid];
     level(s, api);
+    if (s.race?.s && gone(s.race, pid, songs(s), runs(s, api), free(api))) finish(s, api);
     if (s.show?.by === pid && s.show.on === "phone") s.show = null;
+    // (the one with the other part: whoever is left has both parts' words)
+    if (s.show?.live?.with === pid) delete s.show.live.with;
     if (s.spinner === pid) s.spinner = api.ids()[0] ?? "";
-    if (s.chosen === pid) backToSpin(s, s.spinner);
+    if (s.chosen === pid) backToSpin(s, s.spinner, api);
     // (the one a whisper named has gone, and the card would say nobody: on to the next spin)
-    else if (s.named === pid && s.chosen) backToSpin(s, s.chosen);
+    else if (s.named === pid && s.chosen) backToSpin(s, s.chosen, api);
   },
   view(s, pid, api): TruthView {
     fill(s, api);
@@ -438,6 +570,8 @@ export const truth: GameDef<S> = {
       ...(p?.from && !unheard ? { from: fromOf(p, api.customPenalty) } : {}),
       ...(p?.guest && !unheard ? { guest: p.guest, ...(s.shown ? { shown: s.shown } : {}) } : {}),
       ...(s.show ? { show: s.show } : {}),
+      ...(s.race ? { play: { at: s.race.at, game: "tune", who: s.race.who, v: s.race.s ? { ...(seen(s.race, pid, runs(s, api), api) as TuneView), free: true } : null } } : {}),
+      ...(s.raced ? { raced: s.raced } : {}),
       ...(p && s.prompt !== null && !unheard ? { card: s.prompt } : {}),
       slips: {
         truth: s.slips.filter((x) => x.k === "truth").length,

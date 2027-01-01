@@ -14,7 +14,7 @@ import { seatNumber } from "./people";
 /** `c`: the color they have all over the site tonight, by number (shared/looks.ts); `h`: what they wear. */
 export type Person = { id: string; name: string; c?: number; h?: Hat };
 /** How many can sit round one phone. */
-export const MOST = 15;
+export const MOST = 20;
 
 /** A hat nobody there has on: for whoever `id` is, or the next one after the one they have on (`not`). */
 export function freshHat(people: readonly Person[], id: string, not?: Hat): Hat {

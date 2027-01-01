@@ -105,6 +105,30 @@ npx tsx scripts/dj-dancer/mocap/pack.ts /tmp/loops public/models/dancer/dance a=
 
 走路（`dances.ts` 的 `WALKS`，一种风格一个）：`stride` 是她走一步移动多远，量的是着地那只脚一拍往后滑多远（原地走，所以这就是一步），`tests/dancer.test.ts` 会再量一遍对不对。量法也可以自己跑：`loop.ts` 之后看 `stride` 那条测试的输出。
 
+## 真人的舞，整段搬过来（12 月 31 日起，片子用的）
+
+Steve：「感觉她的舞步不够真实，可以学一些kpop 或者其他舞蹈的真实舞步，目前看起来还有点像ai」。以前的舞没有手指（一直同一个手型），头几乎不动，劲儿被抹平了，两三秒转一圈。
+现在用真人舞者的动作捕捉，一整段几十秒，手指、头、锁骨、脚全搬过来，什么都不抹平：
+
+| 舞 | 从哪来 | 能怎么用 |
+| --- | --- | --- |
+| `idol`、`idolb` | Unity 日本的 Unity-Chan 舞台秀「Candy Rock Star」（偶像团舞，140 拍，三个舞者各四分钟）：[unity3d-jp/unitychan-crs](https://github.com/unity3d-jp/unitychan-crs)，用的是 `C86unitychan_001_SAK01_Final.fbx` 和手指的 `Hand_expression.fbx` | 套到别的人物身上，只按 Asset Store 的条款：做进自己的作品可以，**动作文件本身不能传出去**。所以 FBX、`own-*.bin.gz`、`*.take.npz` 都不进仓库、不进 GitHub 的附件，仓库里只有画好的片子 |
+| `sway`、`silly`、`cool`、`fierce`、`calm`、`tender` | 微软 [Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)（MIT）的 `f_dancing_affective`、`silly`、`cool`、`aggressive`、`neutral`，`tender` 是 `m_dancing_sexy` 的前十六拍 | MIT，随便用 |
+
+```sh
+export FILM_WORK=~/dj-film MOTION=$FILM_WORK/motion                       # 都在仓库外面
+npx tsx scripts/dj-dancer/mocap/read.ts $MOTION a.fbx b.fbx …              # FBX → 每一帧每根骨头在哪、怎么转
+python3 scripts/dj-dancer/mocap/onto.py '{"dancer": "C86unitychan_001_SAK01_Final", "hands": "Hand_expression", "id": "own-idol", "from": 29.6843, "bpm": 140, "take": 128, "shoe": "club"}'
+python3 scripts/dj-dancer/film/watch.py look.jpg '{"outfit": "club", "dance": "own-idol", "fps": 24, "secs": 54.8333}' 0:1316:10   # 先看一遍，十几秒；满意了再画片子（film/README.md）
+```
+
+- `onto.py`：胳膊腿指的方向和舞者一样；肘和膝盖按各自的铰链弯（铰链的方向从舞者自己的动作里量，站直的姿势看不出来）；锁骨只搬「离垂着手时动了多少」；脚踩在舞者踩的地方，按腿的长短缩放，鞋底贴着地、不进地（`shoes.json`：每双鞋最低的那些点）；够不着的时候胯低一点。
+- 舞者在台上慢慢走开的那部分去掉（`home`），每一步落在哪就在落地的时候挪好，所以站着的脚不滑：站着的时间里每秒动 1.8 厘米（以前的莎莎舞是 52）。
+- 她自己的拍子（`beats.py`，12 月 31 日下午）：真人跳舞不是节拍器，这一步拖一点，那一步赶一点。以前把每支舞当成从第一张起匀速的，`sway` 连速度都填错了（写的 100 拍，她左右摆其实是 115 拍），胯永远落不在鼓点上。现在从动作里把每一拍找出来（胯最低、脚落地、整个人一停；摇摆的舞看胯摆到最边上），写进 `src/party/dj/film/beats.ts`，页面让歌的每一拍正好碰上她的一拍，两拍之间快慢差一点看不出来。
+  准不准，拿有音乐的那场舞台秀验过：`MOTION=… python3 scripts/dj-dancer/mocap/beats.py --check 音乐.mp3`，三个舞者里 `003_NOT01` 正好踩在音乐上，只看动作找出来的拍子和音乐差不到 25 毫秒；我们用的 `001_SAK01` 在文件里整个早了 133 毫秒（三分之一拍），`beats.ts` 的 `EARLY` 补回来。换了舞或者重新剪过，跑一遍 `beats.py`，把它打出来的抄进去。
+- 剪的时候用的拍子：舞台秀的音乐在动作开始后 2.0167 秒才响，第一拍再晚 0.239 秒，所以拍子在 2.256 + 0.42857 × n 秒。哪几段不会走出她那块地方、也不会背对大家太久：29.7 到 84.5 秒、115.4 到 142.8 秒、177 到 218 秒。
+- 哪首 K-pop 歌自己的编舞不照搬（那是人家的作品）；AIST、AIST++、Motorica、LAFAN1、FineDance 这些数据集不许商用，不用。
+
 ## 从视频学一支舞（11 月 21 日起）
 
 Steve：「我给你youtube舞蹈你可以照着学吗」。视频要一个人跳、全身在画面里、镜头不动（翻跳视频最好）。

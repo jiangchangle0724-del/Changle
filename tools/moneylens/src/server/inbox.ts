@@ -32,16 +32,19 @@ export const INBOX = {
 const DAY = 86_400_000;
 
 /**
- * Is it a file the app reads statements from (src/core/sniff.ts)? A PDF or an OFX file says so in its first bytes,
- * whatever it is called. A table as text (CSV), a spreadsheet and a zip do not: mail brings much else that is text or
- * packed (a signature's note, a calendar's entry, a letter), so where the file has a `name` that has to say it too. Told
- * from the first bytes and the name alone: nothing is unpacked or read here, a zip with a password least of all.
+ * Is it a file the app reads statements from (src/core/sniff.ts)? A PDF or an OFX file (QFX, QBO and ASO are OFX) says so
+ * in its first bytes, whatever it is called. A table as text (CSV, TSV), a QIF file, a spreadsheet and a zip do not: mail
+ * brings much else that is text or packed (a signature's note, a calendar's entry, a letter), so where the file has a
+ * `name` that has to say it too. A web page is one only under an old Excel file's name, which some banks give a table of
+ * theirs. Told from the first bytes and the name alone: nothing is unpacked or read here, a zip with a password least of
+ * all. Pictures are not taken: they are chosen in the app, several at once, and never leave the device (IN-5).
  */
 export function isStatement(bytes: Uint8Array, name?: string): boolean {
-  const what = sniff(bytes);
-  if (what.kind === "pdf" || what.kind === "ofx") return true;
-  if (what.kind === "text") return name === undefined || /\.csv$/i.test(name);
-  return what.kind === "unsupported" && what.why === "archive" && (name === undefined || /\.(?:zip|xlsx)$/i.test(name));
+  const what = sniff(bytes), called = (end: RegExp): boolean => name === undefined || end.test(name);
+  if (what.kind !== "unsupported") return what.kind !== "text" || called(/\.(?:csv|tsv|qif)$/i);
+  if (what.why === "archive") return called(/\.(?:zip|xlsx)$/i);
+  if (what.why === "spreadsheet") return called(/\.xls$/i);
+  return what.why === "web-page" && name !== undefined && called(/\.xls$/i);
 }
 
 export function inboxTables(db: Db): void {

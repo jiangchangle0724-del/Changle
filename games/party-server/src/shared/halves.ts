@@ -1,6 +1,7 @@
 // What a teacher calls when only the feet are practised, and when only the hands are (lesson.ts): a word
 // a count (CUES, realsteps.ts), round and round. A move whose own call says both at once ("right, clap")
 // needs one for each half. The feet's words are checked against the steps the coach dances (tests/lesson.test.ts).
+import { DANCE_HALVES } from "./dances";
 import { EXERCISE_HALVES } from "./exercise";
 import { KEMUSAN_HALVES } from "./kemusan";
 import type { Cue } from "./realsteps";
@@ -47,8 +48,6 @@ const SAID: Readonly<Record<string, readonly [feet: string, hands: string]>> = {
   "uf-hot": ["right left right left right left tap _", "fan fan fan fan up _ brush brush"],
   "uf-watch": ["slide tap slide tap right left right left", "right _ left _ open _ look point"],
   "cs-tube": ["right left right left right left down up", "right left right left right left down up"],
-  "horse-ride": ["right left right hop left right left hop", "down down"],
-  "horse-lasso": ["right left right hop left right left hop", "turn turn"],
   "hg-cart": ["right left", "right _ _ _ left _ _ _"],
   "hg-flash": ["right together hold hold left together hold hold", "open home hold hold"],
   "hg-kick": ["squat hold curl hold kick hold hold together", "down hold hold hold raise hold hold home"],
@@ -62,7 +61,6 @@ const SAID: Readonly<Record<string, readonly [feet: string, hands: string]>> = {
   "zx-flower": ["right _ home _ left _ home _", "in push home _ _ push home _"],
   "zx-reach-pull": ["forward _ home _", "push _ pull _"],
   "zx-wave-high": ["right together left tap", "right _ left _"],
-  "apt-headphones": ["right home left home right left right left", "right home left home clap head _ _"],
   "ymca-groove": [TOUCH, "open clap"],
   "ymca-pump": [TOUCH, "punch home"],
   "ketchup-sway": [TOUCH, "open clap"],
@@ -80,4 +78,5 @@ export const HALVES: Readonly<Record<string, { feet: (Cue | null)[]; hands: (Cue
   ...Object.fromEntries(Object.entries(SAID).map(([id, [feet, hands]]) => [id, { feet: words(feet), hands: words(hands) }])),
   ...KEMUSAN_HALVES,
   ...EXERCISE_HALVES,
+  ...DANCE_HALVES,
 };

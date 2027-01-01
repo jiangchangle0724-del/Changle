@@ -36,6 +36,9 @@ export function useLang() {
   return getLang();
 }
 
+/** A form keeps its warnings as they were said: once the language changes they'd be in the last one, so they go (`clear`), and are said again when it's sent again. */
+export const useUnsaid = (clear: () => void): void => useEffect(() => onLang(clear), []);
+
 /** A speech bubble: writing to somebody, or a word from a shop. */
 export const IconTalk = ({ size = 20 }: { size?: number }) => svg(size, <path d="M5 5.500h14a1.500 1.500 0 0 1 1.500 1.500v8a1.500 1.500 0 0 1-1.500 1.500h-7L7.500 20v-3.500H5A1.500 1.500 0 0 1 3.500 15V7A1.500 1.500 0 0 1 5 5.500zM8 10h8M8 13h5" />, 2);
 
@@ -308,7 +311,7 @@ export function useWide(from: 900 | 1200 = 900): boolean {
   return wide;
 }
 
-type Place = "home" | "shops" | "cart" | "me";
+export type Place = "home" | "shops" | "cart" | "me";
 export const TabBar = ({ at }: { at: Place }) => <Places at={at} class="tabbar" />;
 /** `at`: the one that's open, if any. */
 function Places({ at, class: kind }: { at?: Place; class: "tabbar" | "bar-places" }) {
@@ -426,6 +429,23 @@ export function Skeleton() {
   );
 }
 
+/** A token as the stylesheet has it (an easing, a corner). */
+export const token = (name: string): string => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+/** …a duration, in ms. (The built stylesheet writes 400ms as .4s: read as a bare number, a motion was over before its second frame.) */
+export function ms(name: string): number {
+  const said = token(name);
+  const n = parseFloat(said);
+  return !Number.isFinite(n) ? 300 : said.endsWith("ms") ? n : n * 1000;
+}
+
+/** What marks the lit one in a row (a line under it, a dark pill behind it) goes to it: it slides there from the last one, and it's simply there at first (and while a page gone back to is still finding its place). */
+export function inkTo(ink: HTMLElement | null, on: HTMLElement) {
+  if (!ink) return;
+  ink.style.setProperty("--ink-x", `${on.offsetLeft}px`);
+  ink.style.setProperty("--ink-w", `${on.offsetWidth}px`);
+  if (ink.dataset.slides === undefined) setTimeout(() => void (ink.dataset.slides = ""), 400);
+}
+
 /**
  * A page while it comes: the shapes it will have, shimmering, and "opening" to a screen reader.
  * `offer`: a group buy or a good, its picture across the top and its menu; `shop`: a shop, its
@@ -484,6 +504,44 @@ export function EmptyArt() {
     </svg>
   );
 }
+
+/** `again`, once this phone is back on a network. */
+export function useOnline(again: () => void): void {
+  const latest = useRef(again);
+  latest.current = again;
+  useEffect(() => {
+    const back = () => latest.current();
+    addEventListener("online", back);
+    return () => removeEventListener("online", back);
+  }, []);
+}
+/**
+ * A page that's only a sentence: why nothing's here, and what can be done about it. `onAgain`: to ask again, where it's the
+ * network or the site that let it down (`lost`); once the phone is back on a network, it asks by itself.
+ */
+export function Nothing({ say, onAgain, children }: { say: string; onAgain?: false | (() => unknown); children?: ComponentChildren }) {
+  const [busy, setBusy] = useState(false);
+  const again = () => {
+    if (!onAgain) return;
+    setBusy(true);
+    void Promise.resolve(onAgain()).finally(() => setBusy(false));
+  };
+  useOnline(again);
+  return (
+    <div class="empty">
+      <EmptyArt />
+      <h1>{say}</h1>
+      {onAgain && (
+        <button type="button" class="btn btn-primary" aria-busy={busy || undefined} onClick={again}>
+          {t("retry")}
+        </button>
+      )}
+      {children}
+    </div>
+  );
+}
+/** Whether asking again may help: not where the shop has closed it, or the day's tries are used up. */
+export const lost = (why: Key | null): boolean => why === "netDown" || why === "failed";
 
 /** The way back to changle.ca's front page (lucide's house, as on the site). */
 const IconHouse = () =>
@@ -713,12 +771,24 @@ export function Sheet({ title, onClose, children, footer, grown = false }: { tit
     opened(open);
     shut.current = () => byPerson(false);
     // (Escape is for the top sheet only, as the back button is)
-    const key = (event: KeyboardEvent) => event.key === "Escape" && isTop(open) && shut.current();
+    let backwards = false;
+    const key = (event: KeyboardEvent) => {
+      backwards = event.shiftKey;
+      if (event.key === "Escape" && isTop(open)) shut.current();
+    };
     document.addEventListener("keydown", key);
     const el = panel.current;
+    // (Tab, and the arrows over an iPhone's keyboard, stay in the top sheet: after its last thing comes its first, and before its first its last)
+    const stay = (event: FocusEvent) => {
+      if (!el || !isTop(open) || el.contains(event.target as Node)) return;
+      const all = [...el.querySelectorAll<HTMLElement>("a[href], button:enabled, input:enabled, select:enabled, textarea:enabled")].filter((one) => one.getClientRects().length);
+      all[backwards ? all.length - 1 : 0]?.focus();
+    };
+    document.addEventListener("focusin", stay);
     if (el && !el.contains(document.activeElement)) (el.querySelector<HTMLElement>("[data-autofocus]") ?? el).focus();
     return () => {
       document.removeEventListener("keydown", key);
+      document.removeEventListener("focusin", stay);
       // (closed by the page itself: it just goes)
       leave(false);
       before?.focus?.();
@@ -910,7 +980,7 @@ export const permitLabels = {
 } as const satisfies Record<Permit, Key>;
 
 // The order has only the public reach fields of the shop's look. Older saved orders have none.
-type ShopFact = { shop: OrderPage["shop"]; heading?: "h3" | "h4" | null };
+type ShopFact = { shop: OrderPage["shop"]; heading?: "h2" | "h3" | "h4" | null };
 
 /** The shop keeps the buttons at the top and the old words in its movable contact section. */
 export function Reach({ look, contact, heading: Heading = "h3" }: Pick<OrderPage["shop"], "look"> & { contact?: string; heading?: ShopFact["heading"] }) {

@@ -93,6 +93,20 @@ const through = () => {
 };
 
 {
+  // (a table of twenty says several things in one message: worker/index.ts, `tell`)
+  FakeSocket.all = [];
+  const got: string[] = [];
+  const line = new RoomSocket("QRAT", "p1", "Steve", false, { onStatus: () => {}, onMessage: (m) => got.push(m.t), onStop: (s) => got.push(`stop ${s.kind}`), onOffset: () => {} });
+  line.start();
+  last().open();
+  ok((JSON.parse(last().sent[0]) as { many?: boolean }).many === true, "it says that it can take several messages in one");
+  last().say([{ t: "room", now: Date.now() }, { t: "event", e: { k: "react" }, now: Date.now() }, { t: "stroke", op: { o: "u" } }]);
+  ok(line.status === "open" && got.join() === "room,event,stroke", `each of them, in the order they were put in (${got})`);
+  last().say([{ t: "event", e: {}, now: 0 }, { t: "error", code: "kicked" }, { t: "event", e: {}, now: 0 }]);
+  ok(got.slice(3).join() === "event,stop error", `and nothing any more once it is off the table (${got.slice(3)})`);
+}
+
+{
   const line = sit();
   through();
   ok(line.status === "open" && FakeSocket.all.length === 1, "seated");

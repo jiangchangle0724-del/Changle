@@ -355,6 +355,15 @@ test("the forecast counts each weekly bill, including today's until it posts", a
   assert.equal(ofKind(store, "recurring", "2026-11-18")[0]?.count, 1, "one day late after a price change");
 });
 
+test("where a month is heading is said while more is to come, and not on its last day, when it is what is spent", async () => {
+  const { store, line } = await fixture();
+  for (const day of ["02", "09", "16", "23", "30"]) line(`2026-11-${day}`, -4000, { category: "groceries", description: "Invented Grocer" });
+  const at = (today: string) => [ofKind(store, "forecast", today)[0], visibleInsights(store, insightsOf(store, today)).visible.some((i) => i.kind === "forecast")] as const;
+  const [before, told] = at("2026-11-24"), [last, repeated] = at("2026-11-30");
+  assert.ok(before && before.amount > before.spent && told, "with six days to go");
+  assert.deepEqual([last?.amount, last?.spent, repeated], [20000, 20000, false], "still there for a question, not told beside the same number");
+});
+
 test("one charge, one finding: a repriced subscription is not also an unusual charge", async () => {
   const { store, line } = await fixture();
   const description = "Invented Stream";

@@ -12,7 +12,8 @@ import { reportCsv, reportName, reportOf, yearToOpen, type ReportCurrency, type 
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
-import { amountText, downloadText, moneyText, Note, Shell, spaced, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { downloadText } from "./aside";
+import { amountText, moneyText, Note, Shell, spaced, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { Figure } from "./figure";
 import { Chevron, MARK, Sign, signOf, Swatch } from "./glyphs";
 import { columnAt, useSize } from "./line";

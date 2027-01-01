@@ -1,4 +1,5 @@
 import { cardAt, freshest, placeOf, placesOf, type CardKind } from "../data/truthFestive";
+import type { T } from "../i18n";
 import { shuffle } from "../lib/random";
 import { packMet, unpackMet, type Met } from "../shared/truthMet";
 
@@ -22,6 +23,10 @@ const KNOWN = new RegExp(
     "一本正经|面对面|脸贴着脸|感觉到|倒数到一|打个结|下摆|不用手|下楼|[你他]们俩|[写说]一个[字词]",
     // from around the world (2026-12-26)
     "数据线|是非题|便利店|不出声|回忆录|巧克力棒|弯子|看得上|挡得住|眼睛|壁咚|朱丽叶|新外号|小要求|睁开眼|裤腿|空瓶子|牙印|留得下|小东西|两边脸上|见不得光|打拍子|只手",
+    // 你画我猜 and 戏精大赏 (2026-12-31)
+    "没人猜中|猜不中|猜中|全桌猜|画出来|画完|不许说话|不许写字|不许指|画一张|一幅画|一段|苦情戏|宫斗戏|吻戏|最后一个|野生动物|纪录片|解说员?|三种演法|三种状态|讲解员|一件展品|开直播|当商品|卖出去|霸总|秘书|多霸道|偷看|陌生人|不请自来|侍卫|贵妃|簪子|体温预报|一间房|一张床|演技|一人一种|输的人|停电了|抱上去|吸血鬼|贴到最近|私教课|扶着|捧住|图书馆|情书|最轻|脸红|腿上|背上画|全凭感觉|闭上眼睛|闭着眼睛|分手|床头抽屉|晚归|等门|一遍比一遍|哪一遍",
+    // 猜歌名 (2026-12-31)
+    "一首都没|不到两首|最近听过|捏肩膀|一个问题|慢歌|副歌",
   ].join("|")})`,
 );
 let segmenter: Intl.Segmenter | null = null;
@@ -324,6 +329,17 @@ const SIDES = [
   { side: "beside", says: /(?:旁边|身边|左右|两边)(?:的人|那个人|那位|的?两个人)|\bnext to you\b/i, two: true },
 ] as const;
 export type Side = (typeof SIDES)[number]["side"];
+/** What to call whoever a card means, on a screen that doesn't know who that is. */
+const ASIDE: Record<Side, T> = {
+  left: { zh: "左边的人", en: "On the left" },
+  right: { zh: "右边的人", en: "On the right" },
+  across: { zh: "对面的人", en: "Across the table" },
+  beside: { zh: "旁边的人", en: "Sitting next to them" },
+};
+export const asideOf = (text: string): T | undefined => {
+  const at = SIDES.find((s) => s.says.test(text));
+  return at && ASIDE[at.side];
+};
 
 /**
  * Whom a card means by 左边的人, 对面的人 and so on, when it is `up`'s and `order` is how everyone really

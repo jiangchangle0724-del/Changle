@@ -8,7 +8,7 @@
  * of memory, or with the screen.
  */
 import type { Piece } from "../core/shots";
-import type { Picture } from "../ocr/reader";
+import type { Fall, Picture } from "../ocr/reader";
 
 /** Put here by the build: the paths of the worker and of what it fetches, under /assets/, and how large those are. */
 declare const OCR: { worker: string; wasm: string; find: string; read: string; sizes: [number, number, number] };
@@ -16,7 +16,7 @@ declare const OCR: { worker: string; wasm: string; find: string; read: string; s
 /** What the worker is told: what to fetch, then a picture at a time (`keep`: which of its rows' lines to read). */
 export type OcrFiles = { files: { wasm: string; find: string; read: string }; sizes: readonly [number, number, number] };
 export type ToOcr = OcrFiles | { id: number; picture: Picture; keep: readonly [number, number] };
-export type FromOcr = { is: "fetching"; part: number } | { is: "up" } | { is: "reading"; id: number; part: number; piece?: Piece } | { is: "read"; id: number; pieces: Piece[] } | { is: "failed" };
+export type FromOcr = { is: "fetching"; part: number } | { is: "up" } | { is: "leans"; id: number; fall: Fall } | { is: "reading"; id: number; part: number; piece?: Piece } | { is: "read"; id: number; pieces: Piece[] } | { is: "failed" };
 
 /** Nothing heard for this long, and it is given up: a fetch that stands still, or a phone that cannot. */
 export const QUIET_MS = 45_000;
@@ -24,8 +24,8 @@ export const QUIET_MS = 45_000;
 export class NoReading extends Error {}
 
 export type Ocr = {
-  /** What is written on a picture's rows. `went`: how far along it is, from 0 to 1, and what was just read. */
-  read(picture: Picture, keep: readonly [number, number], went: (part: number, piece?: Piece) => void): Promise<Piece[]>;
+  /** What is written on a picture's rows. `went`: how far along it is, from 0 to 1, and what was just read. `leans`: told how far the page on it does. */
+  read(picture: Picture, keep: readonly [number, number], went: (part: number, piece?: Piece) => void, leans?: (fall: Fall) => void): Promise<Piece[]>;
   end(): void;
 };
 
@@ -33,7 +33,7 @@ export type Ocr = {
 export function startOcr(fetching: (part: number) => void): Ocr {
   const worker = new Worker(OCR.worker);
   let over = false, quiet: ReturnType<typeof setTimeout> | undefined, id = 0;
-  let now: { id: number; went: (part: number, piece?: Piece) => void; done: (pieces: Piece[]) => void } | null = null;
+  let now: { id: number; went: (part: number, piece?: Piece) => void; leans?: ((fall: Fall) => void) | undefined; done: (pieces: Piece[]) => void } | null = null;
   const lost = new Set<(why: Error) => void>();
   const end = (): void => {
     over = true;
@@ -61,7 +61,7 @@ export function startOcr(fetching: (part: number) => void): Ocr {
     if (said.is === "fetching") fetching(said.part);
     else if (said.is === "up") rise();
     else if (said.is === "failed") end();
-    else if (now?.id === said.id) said.is === "reading" ? now.went(said.part, said.piece) : now.done(said.pieces);
+    else if (now?.id === said.id) said.is === "reading" ? now.went(said.part, said.piece) : said.is === "leans" ? now.leans?.(said.fall) : now.done(said.pieces);
   };
   const up = waited<void>((done) => {
     rise = () => done();
@@ -70,10 +70,10 @@ export function startOcr(fetching: (part: number) => void): Ocr {
   up.catch(() => undefined);
   return {
     end,
-    async read(picture, keep, went) {
+    async read(picture, keep, went, leans) {
       await up;
       return waited<Piece[]>((done) => {
-        now = { id: ++id, went, done };
+        now = { id: ++id, went, leans, done };
         worker.postMessage({ id, picture, keep } satisfies ToOcr, [picture.data.buffer as ArrayBuffer]);
       });
     },

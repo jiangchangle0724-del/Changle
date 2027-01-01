@@ -60,6 +60,8 @@ export class RoomSocket {
   private hung = 0;
   /** this line has answered a LINE_ASK (a rooms server from before it never does) */
   private quick = false;
+  /** till when only a better answer sets the clock (`clock`) */
+  private closely = 0;
   private pinged = 0;
   /** just back on screen: the line gets this long to answer before it counts as down */
   private patience = 0;
@@ -157,10 +159,10 @@ export class RoomSocket {
     // signed in? the table learns who you are (face, history) from the session, never from the name
     const auth = sessionToken() || undefined;
     if (this.as.screen) {
-      ws.send(JSON.stringify({ t: "hello", pid: this.pid, name: "", create: this.create, screen: true, game: this.as.game } satisfies ClientMsg));
+      ws.send(JSON.stringify({ t: "hello", pid: this.pid, name: "", create: this.create, screen: true, game: this.as.game, many: true } satisfies ClientMsg));
       return;
     }
-    ws.send(JSON.stringify({ t: "hello", pid: this.pid, name: this.name, create: this.create, auth, key: phoneKey() || undefined, look: lookOf() } satisfies ClientMsg));
+    ws.send(JSON.stringify({ t: "hello", pid: this.pid, name: this.name, create: this.create, auth, key: phoneKey() || undefined, look: lookOf(), many: true } satisfies ClientMsg));
   }
 
   /** Try again right away (after "opened elsewhere", or a tap on the banner). */
@@ -248,15 +250,20 @@ export class RoomSocket {
         this.h.onBytes?.(e.data);
         return;
       }
-      let msg: ServerMsg;
+      let said: ServerMsg | ServerMsg[];
       try {
-        msg = JSON.parse(String(e.data)) as ServerMsg;
+        said = JSON.parse(String(e.data)) as ServerMsg | ServerMsg[];
       } catch {
         return;
       }
+      // (at a big table what comes thick and fast comes several at once: worker/index.ts, `tell`)
+      if (!Array.isArray(said)) take(said);
+      else for (const msg of said) if (this.ws === ws) take(msg);
+    };
+    const take = (msg: ServerMsg) => {
       if (msg.t === "pong") {
         const rtt = Date.now() - msg.c;
-        this.bestRtt *= 1.15; // let a better path win later
+        if (Date.now() > this.closely) this.bestRtt *= 1.15; // let a better path win later
         if (rtt <= this.bestRtt) {
           this.bestRtt = rtt;
           this.h.onOffset(msg.s - (msg.c + rtt / 2));
@@ -307,6 +314,15 @@ export class RoomSocket {
     ws.onerror = () => {
       /* onclose follows */
     };
+  }
+
+  /**
+   * Something's about to be timed to a few hundredths of a second (打碟's 教她踩拍子): the clock set by the best of a few answers. The one
+   * from when the page opened, the page busy and the phone too, can be a tenth of a second out.
+   */
+  clock() {
+    this.closely = Date.now() + 2500;
+    for (let k = 0; k < 7; k++) window.setTimeout(() => this.ping(), k * 200);
   }
 
   private ping() {

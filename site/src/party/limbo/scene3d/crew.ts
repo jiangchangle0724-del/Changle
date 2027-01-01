@@ -8,7 +8,7 @@ import { HAIRS, SLOT, SLOTS, cone, santa, type Hair } from "./shapes";
 /**
  * Draws everybody. The figures (figure.ts) are skeletons that are never drawn themselves; every
  * frame each hands over where its parts are, and all the left and right arms of everyone go to the
- * screen in one draw call, all the shoes in another, and so on: fifteen people cost what one does,
+ * screen in one draw call, all the shoes in another, and so on: twenty people cost what one does,
  * and the water can mirror them for the same again.
  *
  * Whose arm it is says a number on each copy; the colours are read from that person's row of a small
@@ -16,8 +16,8 @@ import { HAIRS, SLOT, SLOTS, cone, santa, type Hair } from "./shapes";
  * someone wears is a number too.
  */
 
-/** The most people at once: fifteen players and a few over. */
-export const CREW = 20;
+/** The most people at once: twenty players and a few over. */
+export const CREW = 25;
 
 export type Crew = {
   group: THREE.Group;

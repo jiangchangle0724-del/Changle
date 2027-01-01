@@ -54,13 +54,13 @@ const GONE_MS = 520;
 /** (dev: what has gone off on this screen, for scripts/fire_check.py) */
 const told = () => ((window as unknown as { __fire?: [string, string, number][] }).__fire ??= []);
 
-/** Everyone in a row, the one it's for in the middle, the host if it's for everyone. A big table on a phone stands in two, as for a photo. */
+/** Everyone in a row, the one it's for in the middle, the host if it's for everyone. A big table stands in two, as for a photo: sooner on a phone. */
 function lineUp(seats: SeatView[], middle: string, wide: boolean) {
-  const here = seats.filter((s) => s.on && !s.watch).slice(0, 15);
+  const here = seats.filter((s) => s.on && !s.watch);
   const one = here.find((s) => s.id === middle) ?? seats.find((s) => s.id === middle);
   const rest = here.filter((s) => s.id !== one?.id);
   const split = (list: SeatView[]) => [list.filter((_, i) => i % 2).reverse(), list.filter((_, i) => i % 2 === 0)] as const;
-  const front = wide || rest.length <= 6 ? rest : rest.slice(0, Math.ceil(rest.length / 2));
+  const front = rest.length <= (wide ? 14 : 6) ? rest : rest.slice(0, Math.ceil(rest.length / 2));
   const [left, right] = split(front);
   const back = split(rest.slice(front.length));
   return { row: [...left, ...(one ? [one] : []), ...right], back: { left: back[0], right: back[1] } };

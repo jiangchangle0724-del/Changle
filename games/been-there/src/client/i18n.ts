@@ -649,7 +649,7 @@ const S = {
   gameRunning: ["游戏已经开始了", "The game has started"],
   takenAlready: ["这队刚被人接走了", "Someone has just taken that team"],
   tableFull: ["最多 6 队", "Six teams at most"],
-  teamFull: ["这队已经 3 个人了", "That team already has 3 people"],
+  teamFull: ["这队已经 4 个人了", "That team already has 4 people"],
   // log
   log_turn: ["轮到 {team}", "{team}'s turn"],
   log_roll: ["{team} 掷出 {dice}", "{team} rolled {dice}"],

@@ -3,7 +3,7 @@
 usage: python3 scripts/net_test.py [base_url] [game ...]
 games: rogue truth undercover draw king prompts dice wheel lobby next lifecycle
 """
-import os, re, sys, time
+import json, os, re, sys, time
 from playwright.sync_api import sync_playwright
 
 import king_moves as K
@@ -307,9 +307,9 @@ def t_draw(host, everyone):
     ok(until(lambda: view(host)["solved"] == [me(guessers[1])]), "[draw] a right guess counts")
     ok(all(word not in g.locator(".dg").inner_text() for g in guessers[2:]), "[draw] what it was isn't shown to those still guessing")
     shot(guessers[2], "draw-after-correct")
-    # the time is a button on the drawer's phone: tapped twice, the round is over
-    drawer.locator(".dg-clock").click()
-    drawer.locator(".dg-clock").click()
+    # the time is a button on the drawer's phone: tapped twice, the round is over. (Within 2.6 s, or the first is forgotten:
+    # tapped in the page itself, a slow machine takes longer than that over one of Playwright's own)
+    drawer.locator(".dg-clock").evaluate("(e) => (e.click(), setTimeout(() => e.click(), 400))")
     ok(until(lambda: view(host)["phase"] == "result"), "[draw] round over")
     ok(until(lambda: all(word in g.locator(".dg-answer").inner_text() for g in everyone), 9000), "[draw] now the word, on every phone")
     shot(guessers[0], "draw-result")
@@ -318,6 +318,68 @@ def t_draw(host, everyone):
     host.locator(".dg-rack .btn-primary").click()
     ok(until(lambda: view(host)["phase"] == "pick" and view(host)["drawer"] != me(drawer)), "[draw] next drawer")
     ok(until(lambda: all(ink(g) == 0 for g in everyone)), "[draw] walls wiped for the next round")
+    end_game(host, everyone)
+    pass_it_on(host, everyone)
+
+def pass_it_on(host, everyone):
+    """传画, 你画我猜's other way to play: everyone draws at once and hands it on (party/draw/pass)."""
+    P = lambda g: (view(g) or {}).get("pass") or {}
+    start_game(host, everyone, "draw")
+    ok(until(lambda: host.locator(".dgp-way").count() == 1) and all(g.locator(".dgp-way").count() == 0 for g in everyone[1:]), "[pass] the host may choose the other way to play, and nobody else")
+    host.locator(".dgp-way").click()
+    ok(until(lambda: all(g.locator(".is-pass .draw-choice").count() == 3 for g in everyone), 15000), "[pass] three words on every phone")
+    shot(everyone[1], "pass-word")
+    for g in everyone:
+        g.locator(".draw-choice").first.click()
+    order = P(host)["order"]
+    said = {}
+    for step in range(4):
+        what = "guess" if step % 2 else "draw"
+        ok(until(lambda: P(host).get("phase") == what and P(host)["step"] == step, 20000), f"[pass] step {step + 1}: everyone {what}{"s" if what == "draw" else "es"}")
+        if step == 2:
+            # (each phone has the one thing it is to draw, of all that was just said)
+            ok(all([x for x in said.values() if x in json.dumps(room(g), ensure_ascii=False)] == [said[order[order.index(me(g)) - 1]]] for g in everyone), "[pass] what was said reaches the next phone, and no other")
+        for g in everyone:
+            if what == "draw":
+                g.wait_for_selector(".dg-pad", timeout=15000)
+                g.wait_for_timeout(500)
+                box = g.locator(".dg-pad").bounding_box()
+                g.mouse.move(box["x"] + box["width"] * 0.3, box["y"] + box["height"] * 0.4)
+                g.mouse.down()
+                for i in range(1, 12):
+                    g.mouse.move(box["x"] + box["width"] * (0.3 + i * 0.035), box["y"] + box["height"] * (0.4 + (i % 3) * 0.06))
+                    g.wait_for_timeout(16)
+                g.mouse.up()
+                # (four phones one after another on a machine with too much to do: the time can be up first, and then
+                # what is on the board goes on by itself)
+                until(lambda: g.locator(".dgp-give:enabled").count() or P(host).get("phase") != what, 15000)
+                if P(host).get("phase") == what:
+                    g.locator(".dgp-give").click()
+            else:
+                g.wait_for_selector(".dgp-guess input", timeout=15000)
+                said[me(g)] = f"没人猜到的{'甲乙丙丁戊己庚辛'[order.index(me(g))]}{step}"
+                g.locator(".dgp-guess input").fill(said[me(g)])
+                g.locator(".dgp-guess input").press("Enter")
+        shot(everyone[1], f"pass-step{step}")
+    ok(until(lambda: P(host).get("phase") == "show", 20000), "[pass] and then it is told")
+    ok(until(lambda: all(g.locator(".dgp-ha").count() == 1 for g in everyone), 9000), "[pass] on every phone, with something to laugh with")
+    until(lambda: len(P(host)["show"]["pages"]) >= 2, 9000)
+    # (the laugh goes to the page that is up when it arrives: this one, or the one that comes just then)
+    by = {P(host)["show"]["pages"][-1]["by"]}
+    everyone[1].locator(".dgp-ha").click()
+    everyone[1].wait_for_timeout(700)
+    by.add(P(host)["show"]["pages"][-1]["by"])
+    shot(everyone[2], "pass-told")
+    for _ in range(60):
+        if P(host).get("phase") != "show":
+            break
+        if host.locator(".dgp-on").count():
+            host.locator(".dgp-on").click()
+        host.wait_for_timeout(620)
+    ok(P(host).get("phase") == "end" and len(P(host)["end"]["books"]) == len(everyone), "[pass] every book is told")
+    ok(me(everyone[1]) in by or any(P(host)["end"]["laughs"].get(x, 0) >= 1 for x in by), "[pass] the laugh is theirs who made it")
+    ok(until(lambda: all(g.locator(".st, .lap-end").count() >= 1 for g in everyone), 15000), "[pass] the drawings hang on the street")
+    shot(everyone[0], "pass-end")
     end_game(host, everyone)
 
 def t_king(host, everyone):
@@ -597,6 +659,21 @@ def t_rogue(host, everyone):
         someone.get_by_role("button", name="我喝").click()
         ok(until(lambda: someone.locator(".stamp-layer").count(), 3000), "[rogue] somebody else has the bathroom pass: drink first")
         clear_stamps(everyone)
+        # or fight for it: its holder takes them on, both wait for the word, and the faster hand has it
+        v = view(host)
+        if not v["wcUsed"] and me(someone) not in v["tried"]:
+            holder = by_pid(everyone, v["holders"]["wc"])
+            someone.locator('[data-power="wc"] button').click()
+            someone.get_by_role("button", name="抢票", exact=True).click()
+            holder.get_by_role("button", name="接招").click()
+            ok(until(lambda: all(g.locator(".rgf.is-wait").count() for g in everyone), 3000), "[rogue] somebody comes for the pass: the whole table waits for the word")
+            shot(someone, "rogue-snatch-wait")
+            someone.wait_for_selector(".rgf.is-go", timeout=9000)
+            someone.locator(".rgf-hand").dispatch_event("pointerdown")
+            ok(until(lambda: view(host)["holders"]["wc"] == me(someone), 3000), "[rogue] the faster hand has it")
+            shot(holder, "rogue-snatch-lost")
+            ok(until(lambda: stamps_up([holder]), 6000), "[rogue] and the other one drinks")
+            clear_stamps(everyone)
     end_game(host, everyone)
 
 def t_lifecycle(host, everyone, browser, code):

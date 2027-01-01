@@ -29,20 +29,8 @@ import type { BudgetPosition } from "./Budgets";
 import type { ReportPosition } from "./Report";
 import { SurveyInvite } from "./HomeNotices";
 import { checkBuild, screen, useNavigation, warmTabs } from "./screen";
+import { Budgets, Coming, Goals, Import, Ledger, More, Overview, Privacy, Report, Review, RulesNames, Sort, TABS, Worth } from "./screens";
 
-// Transactions loads with its own script too (2026-12-20): search, swipes and running balances (C71)
-// outgrew the first download. It is warmed first among the tabs, so the tab opens at once.
-const Ledger = screen(() => import("./Ledger"), "Ledger", (m) => m.Ledger, "ledgerTitle");
-const Import = screen(() => import("./Import"), "Import", (m) => m.Import, "importTitle");
-const Budgets = screen(() => import("./Budgets"), "Budgets", (m) => m.Budgets, "budgetsTitle");
-const More = screen(() => import("./More"), "More", (m) => m.More, "navMore");
-const Sort = screen(() => import("./Sort"), "Sort", (m) => m.Sort, "sortTitle");
-const Goals = screen(() => import("./Goals"), "Goals", (m) => m.Goals, "goalsTitle");
-const RulesNames = screen(() => import("./RulesNames"), "RulesNames", (m) => m.RulesNames, "rulesTitle");
-const Report = screen(() => import("./Report"), "Report", (m) => m.Report, "reportTitle");
-const Overview = screen(() => import("./Overview"), "Overview", (m) => m.Overview, "overviewTitle");
-const Review = screen(() => import("./Review"), "Review", (m) => m.Review, "reviewTitle");
-const Privacy = screen(() => import("./Privacy"), "Privacy", (m) => m.Privacy, "privacyTitle");
 const Devices = screen(() => import("./Devices"), "Devices", (m) => m.Devices, "devices");
 const Feedback = screen(() => import("./Feedback"), "Feedback", (m) => m.Feedback, "feedbackTitle");
 const Survey = screen(() => import("./Survey"), "Survey", (m) => m.Survey, "surveyTitle");
@@ -52,12 +40,6 @@ const LegalDoc = screen(() => import("./Consent"), "Consent", (m) => m.LegalDoc,
 const ClosingNoNew = screen(() => import("./Closing"), "Closing", (m) => m.ClosingNoNew, "closingNewTitle");
 const ClosingNotice = screen(() => import("./Closing"), "Closing", (m) => m.ClosingNotice, null);
 const Consent = screen(() => import("./Consent"), "Consent", (m) => m.Consent, (props) => props.needed.length === CONSENT_ITEMS.length ? "consentTitle" : "consentTitleAgain");
-
-const Worth = screen(() => import("./WorthDetails"), "WorthDetails", (m) => m.Worth, null);
-// (C77) the month's calendar opens inside the home, as the net worth details do
-const Coming = screen(() => import("./Coming"), "Coming", (m) => m.Coming, null);
-
-const TABS = [Ledger, Import, Budgets, More, Worth];
 
 type View =
   | { at: "starting" }

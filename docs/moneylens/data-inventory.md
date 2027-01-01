@@ -19,7 +19,7 @@ against the code.
 | Security events: sign-ins, handoffs, failed unlocks, device and passkey changes, exports, deletions, consent changes, admin actions. No transaction content | The app and the server | The user's MoneyLens Durable Object | Operator; the user sees their own | 12 months (SEC-17) |
 | Allowlist and invitations: account identifiers allowed in, invitation codes and who used them | The operator; the invited user | A MoneyLens gate object | Operator | Until open registration, then deleted |
 | The picture of a month's or the year's flower (assessment 1.37): when it was, the flower (how large each kind of spending was), a phrase; amounts only when the person ticks them | Drawn on the device from the financial records, when the person asks for it | Browser memory while it is on the screen; then wherever the person saves or sends it | The user, and whoever they send it to | Let go when it is closed |
-| Statement files chosen on the device, and the password typed for one that is in a locked zip (assessment 1.36) | The user's device | Browser memory during import only. Never uploaded (IMP-7) | Nobody but the user | Discarded when the import ends |
+| Statement files chosen on the device, and the password typed for one that is in a locked zip or is a locked PDF (assessment 1.36) | The user's device | Browser memory during import only. Never uploaded (IMP-7) | Nobody but the user | Discarded when the import ends |
 | Inbox key (IMP-10, assessment 1.33): an ECDH P-256 private key and the inbox's secret, in a vault record of kind `inbox`; on the server, its public key and the secret's SHA-256 | The device, when the user turns the inbox on | Private half and secret: inside the encrypted vault (not in the settings export). Public key and hash: the user's MoneyLens Durable Object; the hash → account index in the registry | Private half: the user (and the operator under A′, as every vault record). Public key and hash: operator | Until the inbox is turned off, given a new secret, the vault erased or the account deleted |
 | Statements sent to the inbox: the file (PDF; since 30 December 2026 also Excel, CSV, OFX, or a zip, whose password never reaches the server), its file name, how it came (email or Shortcut), for email the sender's address; sealed together | The user's email provider and Cloudflare Email Routing (email), or the user's phone over HTTPS (Shortcut) | Sealed to the inbox key in the user's MoneyLens Durable Object, in 1 MB pieces; plaintext only in the Worker's memory while it is sealed. The rest of an email is not kept | Sealed: a device with the vault open. Operator: size and arrival time only | Imported or deleted by the user, or 30 days; at once when the inbox is turned off, the vault erased or the account deleted. Cloudflare's email service may keep its own records of the message (Email Routing activity log) |
 | The app's language (Chinese or English) | The user's choice in the app | The browser's `localStorage` on that device (`moneylens.lang`). C56 also sends the language with feedback the user explicitly submits | Anyone using that browser | Until the browser's data for the site is cleared |
@@ -53,7 +53,7 @@ identifiers for advertising. No third-party analytics (OBS-2).
 ```mermaid
 flowchart LR
   subgraph Device["User's browser"]
-    File["Statement file\n(CSV, OFX, PDF)\nor screenshots of a bill"]
+    File["Statement file\n(CSV, OFX, PDF, scanned or not)\nor pictures of a bill or a statement"]
     Parse["Parse, reconcile,\nclassify (in memory)"]
     Vault["Vault unlocked in memory\n(key never stored unwrapped)"]
     Cache["Local cache:\nciphertext only"]
@@ -77,7 +77,7 @@ flowchart LR
   Vault -- "description text, debit/credit,\ncategory names (opt-in)" --> Proxy --> AI
 ```
 
-Statement files, screenshots and decrypted records do not leave the browser. The only financial text that can
+Statement files, pictures and decrypted records do not leave the browser. The only financial text that can
 leave it is the AI request, and only after opt-in.
 
 ## Processors (first draft of the vendor list, PRIV-4)

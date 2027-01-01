@@ -1,5 +1,5 @@
 import { Hand, Loader2, Pause } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MutableRefObject } from "react";
 import { onAir } from "../../shared/dj/deck";
 import type { DjView } from "../../shared/protocol";
 import { appleTouch } from "./device";
@@ -18,6 +18,10 @@ const SAME_S = 0.8;
 const SAME_HELD_S = 2.5;
 /** The video this far from where the room has it: the room's told, at most this often. */
 const APART_MS = 600;
+/** (Dec 31) and once its beats are known: near enough for a phone's record to pulse on them */
+const CLOSE_MS = 40;
+/** where the video began, said anew when it's this far from what was said before (each look at it is a little off) */
+const STEADY_MS = 35;
 const PLACE_GAP_MS = 3000;
 /** On an iPhone or iPad: how often it's looked at whether a finger has been on the video. */
 const TOUCH_LOOK_MS = 120;
@@ -57,6 +61,7 @@ export function TubePlayer({
   stopped = false,
   low = false,
   gone = false,
+  began,
 }: {
   v: DjView;
   zh: boolean;
@@ -87,6 +92,8 @@ export function TubePlayer({
   low?: boolean;
   /** the song on plays on YouTube itself, opened there from this screen (out.ts) */
   gone?: boolean;
+  /** (Dec 31) kept here: when the song playing really began (server time), to a few hundredths of a second: for her step (tempo/useStep.ts) */
+  began?: MutableRefObject<{ id: string; at: number } | null>;
 }) {
   const d = v.deck;
   const slot = useRef<HTMLDivElement>(null);
@@ -318,19 +325,23 @@ export function TubePlayer({
   const roomAt = tubeSong?.at ?? 0;
   const playingYt = tubeSong?.yt ?? null;
   const playingId = tubeSong?.id ?? null;
+  const near = tubeSong?.step ? CLOSE_MS : APART_MS;
   useEffect(() => {
     if (!playingId || !playingYt || held || status !== "playing") return;
     let last = -Infinity;
     const id = window.setInterval(() => {
       const started = tube.current?.startedAt(playingYt) ?? null;
-      if (started === null || performance.now() - last < PLACE_GAP_MS) return;
+      if (started === null) return;
       const at = Math.round(latest.current.now() + (started - performance.now()));
-      if (Math.abs(at - roomAt) < APART_MS) return;
+      if (began && (began.current?.id !== playingId || Math.abs(began.current.at - at) > STEADY_MS)) began.current = { id: playingId, at };
+      // (once it matters to a few hundredths: what was made of many looks, not this one)
+      const say = began?.current && near === CLOSE_MS ? began.current.at : at;
+      if (performance.now() - last < PLACE_GAP_MS || Math.abs(say - roomAt) < near) return;
       last = performance.now();
-      sayPlace.current(playingId, at, roomAt);
+      sayPlace.current(playingId, say, roomAt);
     }, 500);
     return () => window.clearInterval(id);
-  }, [playingId, playingYt, roomAt, held, status]);
+  }, [playingId, playingYt, roomAt, held, status, near, began]);
 
   // 暂停 holds the DJ too (no song, or one not heard yet); 播放 brings it back, unless a song it gave
   // way to plays on

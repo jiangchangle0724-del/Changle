@@ -20,21 +20,30 @@
 import { csvPreview, readCsvAs } from "../core/anycsv";
 import type { Day } from "../core/dates";
 import type { AccountKind, CsvLayout, ImportError, ParsedStatement, ReadResult } from "../core/model";
-import { readPdfStatement } from "../core/pdfstatement";
+import { type PdfHints, readPdfStatement } from "../core/pdfstatement";
+import { readScan, readScans, type Scan, type ScanRead } from "../core/scans";
+import type { Shot, Where } from "../core/shots";
 import type { PdfPage } from "../core/pdftext";
 import { readStatementFile, textOf } from "../core/read";
 import { sniff } from "../core/sniff";
+import { isWalletPdf, readWalletPdf } from "../core/walletpdf";
 import type { PdfError } from "../web/pdf";
 import { kindOfCsv } from "./whose";
 
 /** A known kind when available (otherwise inferred from CSV evidence or PDF text), currency, today, and a kept layout. */
-export type Hints = { kind?: AccountKind; currency: string; today: Day; layout?: CsvLayout };
+export type Hints = { kind?: AccountKind; currency: string; today: Day; layout?: CsvLayout } & Answers;
+/** What the person says of what a PDF leaves open (a CSV's answers are in its layout): the order of its days' numbers, and that its amounts without a sign went out. */
+export type Answers = Pick<PdfHints, "days" | "turned">;
 
 /** The table of a CSV file whose layout the reader could not settle, as the person is shown it: cut down, with numbers masked (anycsv.ts). */
 export type Table = { delimiter: CsvLayout["delimiter"]; width: number; names: string[] | null; rows: string[][] };
 
 /** Why a file was not read: the reader's reason, a PDF's, no PDF reader in this browser, or no readers' worker (src/web/readerload.ts). */
 export type Refusal = ImportError | PdfError | "no-pdf-reader" | "no-reader"
+  /** A PDF whose pages are pictures, with more of them than are read at once (web/pdfdraw.ts). */
+  | "long-scan"
+  /** A PDF of Alipay's or WeChat Pay's for others to see, that could not be read (walletpdf.ts). */
+  | "for-others"
   /** Of pictures (web/app/ui/pictures.ts): none of a payment app's bill, none with a payment whole on it, one that is no picture, nothing on this device that can read them. */
   | "not-a-bill" | "no-payments" | "no-picture" | "no-picture-reader";
 
@@ -46,7 +55,7 @@ export type Reading =
   /** A table whose layout two readings fit: the person says which column is which (`layoutOf`). `text` is the file's, for reading it again. */
   | { is: "unclear"; text: string; table: Table }
   /** Read: one statement for each account in the file. A CSV file's comes with the layout it was read with, and its text, to be read again with an answer. */
-  | { is: "read"; from: "csv" | "ofx" | "pdf" | "shots"; statements: ParsedStatement[]; layout?: CsvLayout; text?: string };
+  | { is: "read"; from: "csv" | "ofx" | "pdf" | "shots"; statements: ParsedStatement[]; layout?: CsvLayout; text?: string; /** of statements off pictures, a bank's: where on which picture each line is */ where?: (Where | null)[][] };
 
 const hinted = (hints: Hints) => ({ kind: hints.kind, currency: hints.currency, today: hints.today, ...(hints.layout ? { layout: hints.layout } : {}) });
 
@@ -70,7 +79,7 @@ export function readFile(bytes: Uint8Array, hints: Hints): Reading {
   const { text } = whole;
   if (!hints.kind && read.ok) {
     const table = csvPreview(text) ?? undefined;
-    const kinds = read.statements.map((statement) => kindOfCsv(statement, table, read.layout));
+    const kinds = read.statements.map((statement) => whole.kind ?? kindOfCsv(statement, table, read.layout));
     // Re-infer the layout too: changing the kind can reverse signs and printed balances.
     if (kinds.includes("credit")) return ofCsv(text, readStatementFile(bytes, hinted({ ...hints, kind: "credit" })));
     return ofCsv(text, { ...read, statements: read.statements.map((statement, i) => ({ ...statement, account: { ...statement.account, kind: kinds[i]! } })) });
@@ -78,10 +87,22 @@ export function readFile(bytes: Uint8Array, hints: Hints): Reading {
   return ofCsv(text, read);
 }
 
-/** Reads a PDF's pages, as PDF.js gave them (web/pdf.ts). */
-export function readPages(pages: readonly PdfPage[], hints: Hints): Reading {
-  const read = readPdfStatement(pages, { kind: hints.kind, currency: hints.currency });
-  return read.ok ? { is: "read", from: "pdf", statements: read.statements } : { is: "refused", why: read.error };
+const saidOf = ({ kind, currency, today, days, turned }: Hints): PdfHints => ({ kind, currency, today, days, turned });
+/** What pages made of pictures say, as a Reading. */
+const ofScan = ({ read, where }: ScanRead): Reading => (read.ok ? { is: "read", from: "pdf", statements: read.statements, where } : { is: "refused", why: "not-a-bill" });
+
+/** Reads what stands on pictures of a bank's statement (scans.ts): each statement there is on them, with the pages it was read from, to be read again with an answer. */
+export const readPictured = (shots: readonly Shot[], hints: Hints): { reading: Reading; scan: Scan }[] => readScans(shots, saidOf(hints)).map(({ scan, ...read }) => ({ reading: ofScan(read), scan }));
+
+/** Reads a PDF's pages, as PDF.js gave them (web/pdf.ts); or the pages pictures were made into (`scan`: what of them). */
+export function readPages(pages: readonly PdfPage[], hints: Hints, scan?: Omit<Scan, "pages">): Reading {
+  if (scan) return ofScan(readScan({ pages: [...pages], ...scan }, saidOf(hints)));
+  // (the statement Alipay or WeChat Pay makes for others to see, a PDF too: its payments are read as the file for one's own books is)
+  const wallet = readWalletPdf(pages);
+  if (wallet) return { is: "read", from: "pdf", statements: [wallet] };
+  const read = readPdfStatement(pages, saidOf(hints));
+  // (one of theirs that is set out in some other way: the file for one's own books can be read)
+  return read.ok ? { is: "read", from: "pdf", statements: read.statements } : { is: "refused", why: isWalletPdf(pages) ? "for-others" : read.error };
 }
 
 /** Reads a CSV file's text again with a layout: one the person corrected with an answer, or made by saying which column is which. */

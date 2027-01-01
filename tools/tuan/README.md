@@ -136,8 +136,15 @@ comes up as the old one fades (a cross-document view transition, where the brows
 18.2 and Chrome 126 on), and the tab bar stays where it is, its new tab settling with a small
 spring. While a page's data comes, it shows the shapes it will have with a light passing over them
 (`Ghosts`: a group buy's or a good's, a shop's, a list), not a word. A picture fades in once it has
-come (`main.tsx` marks it), rather than drawing in line by line. With reduced motion: no rising, no
+come (`pictures.ts` marks it), rather than drawing in line by line. With reduced motion: no rising, no
 light, no spring.
+
+What's on the screen holds still while a page comes (T207, `tests/e2e/holds.spec.ts`). A page whose script isn't here yet
+stands as it will be: on its own ground (white or grey), with the bar along the bottom where it has one, and with the tile's
+own picture where a good's will be (`Lazy` in `lazy.tsx`, `draw` in `nav.ts`); in the back office it waits in the frame of the
+page before, whose shop it is and the places (`Coming` in `Desk.tsx`). What comes with the answer, comes beside what's there:
+nothing already drawn fades in again, and a line that will stand over a title has its place kept (`ShopName` in `My.tsx`).
+A script that needs one of the stylesheet's durations asks `ms()` (`common.tsx`): built, 400ms is written .4s.
 
 Then the pages. Checkout, an order, 我的 and the carts are grouped (`page-grouped`): white cards on a
 soft grey, as a phone's settings and payment sheets are, checkout's name in the middle of its bar.
@@ -195,7 +202,9 @@ With reduced motion, none of it moves.
 
 Under its own swipe, iPhone Safari shows a picture of the page it goes to only where that step of the history has its
 scroll put back by the browser ("auto"); any other is plain white. So every step is "auto" for as long as it's looked
-at, whichever way it's left (`step.ts`), and only while one is being arrived at does the page place itself. A page that
+at, whichever way it's left (`step.ts`), and only while one is being arrived at does the page place itself. (Chrome puts the
+scroll back all the same, on the page still being left: that one is put where it was before it's next painted.) Checkout
+gone, the goods are where they were as it came. A page that
 comes back as a new document (home, after a look at the merchants' side; a reload) is where it was left with its first
 frame (`leaveMark` and `settle` in `nav.ts`), so nothing moves as the picture gives way to the page.
 
@@ -210,6 +219,25 @@ afresh (a merchant's page isn't seen till that's known); the language chosen mea
 still only looked at. Then it looks again for what's new: a merchant's page always, a buyer's after a minute, home after
 five (`useLookAgain`). A page that listens for coming back uses `onReturn`, which says each return once.
 `tests/e2e/kept-page.spec.ts` runs in a Chrome of its own: Playwright's Chromium is told to keep none, and its WebKit never does.
+
+**A page left open into the next day is that day's** (T209): a tablet on a hall's counter sleeps through the night with the
+board open. What a page works out from the time takes it from `useClock` (`ui/clock.ts`: the server's, carried on by the
+phone's own hand; right at once when the page is looked at again, and by a new answer's own time from the first drawing
+with it), and what only needs the day from `useToday`. A day or a time picked that has gone by, or been taken, isn't picked
+any more. `overnight.spec.ts`.
+
+**With no network a page says so, and comes back by itself** (T208): one that couldn't be read is a sentence with what can
+be done about it (`Nothing` in `ui/common.tsx`): 再试一次 where asking again may help, and the same by itself once the phone
+is on a network again (`useOnline`). It asks again for all it needs, not only for what it asks for first (`begin` in
+`ui/Offer.tsx` and `ui/Book.tsx`: an order being changed, a booking being moved). What didn't go through is 连不上 when it was
+the network and 出了点问题 when it wasn't (`failWord` in `api.ts`). `lost.spec.ts`.
+
+**A merchant's move still on its way** as they go to another page (T213): that page may be read before the move arrives, so
+once it has (`answeredAll` in `api.ts`), the page is read again (`useMerchant`), not a minute later when it would have looked.
+
+**Listened to, or used by the keyboard** (T210): what a page holds is in its `<main>` (`index.html`); headings go down one
+level at a time; a button is called by the words seen on it; Tab, and the arrows over an iPhone's keyboard, stay in the
+sheet on top (`Sheet` in `ui/common.tsx`). `a11y.spec.ts` asks axe for these as well (`MORE`), on every main screen.
 
 A group buy's page reads like a delivery app's menu (Steve, 2026-11-29: "高级版 Uber Eats"). The
 first picture of its goods runs across the top and drifts slower than the page as it scrolls
@@ -396,6 +424,12 @@ Only `lb` is weighed. A weighed line is an estimate until the merchant writes do
 said; an order's `final` (goods and delivery) is empty until every weighed line in it is weighed.
 An item has a `step` (weight comes by the half pound unless the merchant says otherwise) and a
 `least` (a merchant who weighs by the half pound may still sell no less than a pound).
+
+Weighed again after it was paid for, an order may come to something else (T204; `orders.had`,
+`migrations/0109_had.sql`). It isn't marked paid any more, and what its buyer had paid is kept till the
+shop has settled the difference: the order's card, the shop's list and its buyer's page all say which way
+it goes and how much (`stillToCome`). Weighed back to just that (a slip on the keys), it's paid for as it
+was; called off then, all of it is still to be given back.
 
 An item may come only by the case (`case`: what one case holds, whole steps, more than one;
 `items.case_qty`, `migrations/0007_case.sql`), as Foodsoft's "unit quantity" does. Its row on the
@@ -1240,6 +1274,10 @@ what they have in mind, the shop names a price, and only a yes to that price mak
   called off (by whoever asked, until it's being made). A price holds one, three or seven days and may name another
   day; a yes is to the price that was seen, and only while its day has room, checked in the statement that writes it.
   The shop can say yes for someone who said so on WeChat, mark the deposit and the rest as in, and go back a step.
+- **What they had paid stays what they had paid** (T205; `customGot`, `customOwed` and `customBack` in `src/engine/custom.ts`;
+  `customs.got` and `back_at`, `migrations/0110_custom_got.sql`). Priced again after its deposit was in, the money that's in counts
+  towards the new deposit and the new price, whatever they are, and what's too much is to go back. Called off with money of theirs
+  still at the shop, it stands under 有钱要退 till the shop says 退好了, which they're told, or 说好不退; their own page says so too.
 * **Messages** (`ui/CustomTalk.tsx`, `custom_notes`): the two of them write on it, with pictures. An unread one is on
   the shop's 今天 and on the asker's 我的. Phones that asked to be told are pushed a price, a yes, that it's ready and
   a first unread message, never the words themselves.
@@ -1322,7 +1360,9 @@ first knowing which group buy it came in.
   one button, the next thing the order needs (确认, 收到 $26, 交货了; under 待交货, both at once for someone who pays
   as they pick up). Done, it ticks itself off and folds away; a payment or a hand-over is taken back from the
   toast. 全部确认 asks first. Search finds a name, a number's last four, an order's number or a good. A card opens
-  its order (`/tuan/my/t/<group buy>?order=<code>`), and going back finds the list where it was.
+  its order (`/tuan/my/t/<group buy>?order=<code>`), and going back finds the list where it was. A long list is drawn
+  forty at a time, more as its end comes near (`useSome` in `ui/some.ts`, T212; 顾客名单 too), and counted and searched whole:
+  three hundred cards drawn again for each letter typed were most of a second on a slow phone.
 * **商品** (`ui/MyGoods.tsx`) and **店铺** (`ui/MyShopTab.tsx`) hold what used to follow on the long page.
 * **几种卖法** (`SellWays` in `ui/Lists.tsx`, T108): its goods any day, a group buy, 定制 and 预约, a tile each. A new shop
   has all four on 今天, the likely ones for its kind first (`LIKELY`), and so has one still waiting for the site's owner,
@@ -2275,7 +2315,8 @@ Codex from card T2; `ui/Payments.tsx` at `/tuan/my/s/<shop>/pay`).
   when the amount is what they come to together; otherwise it's one to check, and said why), then by
   the amount, and the name where several orders share it. A paid order says so, a cancelled one says
   the money may need to go back, a second payment for one order says it may be paid twice, and one
-  that can't be told apart says how many orders share its amount.
+  that can't be told apart says how many orders share its amount. An order paid for and then changed by weighing (T204) is
+  owed only the difference, so that's what a payment is held against (T211).
 - **The page** ticks the sure ones and leaves the ones to check unticked; one button marks the
   ticked ones paid, a group buy at a time through the bulk move (`POST /tuan/api/my/offers/<id>/orders`,
   so their buyers' phones are told and each step names who did it), and each turns to 已标过收款

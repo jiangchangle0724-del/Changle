@@ -5,7 +5,7 @@ import { useState } from "preact/hooks";
 import type { PromosPage } from "../../api";
 import { BASE } from "../../base";
 import { SPOTS } from "../../engine/top";
-import { ApiFail, dropPromo, photoUrl } from "../api";
+import { dropPromo, failWord, photoUrl } from "../api";
 import { said, slotDayWords, t } from "../i18n";
 
 const SHOWN = 6;
@@ -26,7 +26,7 @@ export function Promos({ page, onPage }: { page: PromosPage; onPage: (page: Prom
       onPage(await dropPromo(place, offerId, name));
       setAsking(null);
     } catch (e) {
-      setProblem(t(e instanceof ApiFail && e.code === "network" ? "netDown" : "failed"));
+      setProblem(t(failWord(e)));
     }
     setBusy(false);
   }

@@ -35,6 +35,7 @@ import { STYLES, keepStyle, lookAt, styleOf, styled, tableColors } from "./scene
 import type { ShotName } from "./scene3d/shots";
 import { festiveNow } from "./season";
 import { LimboStage, seatHue, type StagePerson, type Still } from "./Stage";
+import { Standings } from "./Standings";
 import { keepBest, outEarly, standings, useNetTally, type Standing } from "./tally";
 import "../../styles/party.css";
 
@@ -43,6 +44,11 @@ const MINE_MS = 2600;
 const HOW_MS = 3000;
 /** How long the champion has the screen before the standings come up. */
 const FINALE_MS = 3600;
+/** How often this phone says how deep its player has got, while they still get deeper; and how often the same again. */
+const BEST_MS = 400;
+const BEST_AGAIN_MS = 2000;
+/** How long the table has to take in how somebody's bar went before their phone says it again. */
+const AGAIN_MS = 1000;
 
 /**
  * Everyone on their own phone, all under the same bar at once. While you lean, your phone is on your
@@ -167,7 +173,24 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
 
   // this phone measures its own player, whichever kind of bar it is
   const trying = !blind && live && open && alive && !passed && !failed && sensors === "on";
-  const pass = (deg: number) => g("pass", { deg });
+  // this phone is the judge of its own player, and what it has said it says again until the table has it: said down a line
+  // that was gone just then (Wi-Fi, a lift), nobody heard it, and whoever had just got under the bar was out for it
+  const said = useRef<{ bar: number; x: "pass" | "fail" | "lock"; rest: Record<string, unknown> } | null>(null);
+  const judge = (x: "pass" | "fail" | "lock", rest: Record<string, unknown>) => {
+    said.current = { bar: v.startAt, x, rest };
+    g(x, rest);
+  };
+  const unheard = live && open && alive && !watching && !passed && !failed && !locked;
+  const stepsThere = v.steps?.[me] ?? 0;
+  useEffect(() => {
+    if (!unheard) return;
+    const id = window.setInterval(() => {
+      if (said.current?.bar === v.startAt) g(said.current.x, said.current.rest);
+      else if (walked.current > stepsThere) g("step", { n: walked.current });
+    }, AGAIN_MS);
+    return () => window.clearInterval(id);
+  }, [unheard, v.startAt, stepsThere, g]);
+  const pass = (deg: number) => judge("pass", { deg });
   // the count-in is when they stand straight with the phone in place: what it reads then is where their lean starts from
   const stood = useStanding(live && !open && alive && !watching && sensors === "on", me);
   const forget = stood.forget;
@@ -175,10 +198,10 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
     if (v.phase === "ready") forget();
   }, [v.phase, forget]);
   // much too far past the bar: over backwards, and out (this phone says so, as it says a pass)
-  const body = { standing: stood.standing, onFall: (deg: number) => g("fail", { deg, fell: true }) };
+  const body = { standing: stood.standing, onFall: (deg: number) => judge("fail", { deg, fell: true }) };
   const classic = useLean(trying && kind === "classic", myAngle, pass, body);
   const pose = usePose(trying && (kind === "steady" || kind === "tilt"), { target: myAngle, side: kind === "tilt" ? bar.side : 0, holdMs: kind === "steady" ? bar.hold : HOLD_MS, still: kind === "steady" }, pass, body);
-  const follow = useFollow(trying && moving, myAngle, myBar, v.startAt, now, (kept, deg, gap) => g(kept ? "pass" : "fail", kept ? { deg, gap } : { deg }), stood.standing);
+  const follow = useFollow(trying && moving, myAngle, myBar, v.startAt, now, (kept, deg, gap) => judge(kept ? "pass" : "fail", kept ? { deg, gap } : { deg }), stood.standing);
   // walking under: each step is told, for everybody's stage
   const walk = useWalk(trying && walking, myAngle, pass, {
     ...body,
@@ -191,7 +214,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
     },
     onHit: (deg) => {
       setHit(v.startAt);
-      g("fail", { deg });
+      judge("fail", { deg });
     },
   });
   const best = kind === "classic" ? classic.best : moving ? follow.best : walking ? walk.best : pose.best;
@@ -210,14 +233,13 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
     grid,
     zh ? "zh" : "en",
   );
-  const lastSent = useRef(0);
 
   // blind lean: the phone locks the angle once you hold still, and never shows it before the round ends
   const leaningBlind = blind && live && open && alive && !locked && sensors === "on";
   const blindLock = useBlindLock(
     leaningBlind,
     (deg) => {
-      g("lock", { deg });
+      judge("lock", { deg });
       haptic([12, 30, 12]);
       if (tvSound) gotIt();
       else sfx.correct();
@@ -234,15 +256,25 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
   const missing = v.alive.filter((id) => !v.sensors.includes(id));
   const who = (id: string) => (id === me ? (zh ? "你" : "you") : nameOf(id));
   const call = (id: string) => (id === me ? (zh ? "你" : "You") : nameOf(id));
-  // share how far you're getting, now and then
+  // how deep they have got, to a tenth and right up to the end: when nobody gets under this bar, whoever came closest takes
+  // the game (it used to be told in steps of four degrees, and could go to whoever sat first, or to the wrong one)
+  const deepest = useRef(0);
+  deepest.current = best;
   useEffect(() => {
     if (!trying) return;
-    const t = performance.now();
-    if (best >= (v.best[me] ?? 0) + 4 && t - lastSent.current > 700) {
-      lastSent.current = t;
-      g("best", { deg: Math.round(best) });
-    }
-  }, [best, trying, v.best, me, g]);
+    let told = 0;
+    let at = 0;
+    const id = window.setInterval(() => {
+      const deg = Math.round(deepest.current * 10) / 10;
+      const t = performance.now();
+      // (and the same once more now and then: the line may have been down just as it was told)
+      if (!deg || (deg <= told && t - at < BEST_AGAIN_MS)) return;
+      told = deg;
+      at = t;
+      g("best", { deg });
+    }, BEST_MS);
+    return () => window.clearInterval(id);
+  }, [trying, v.startAt, g]);
   // and where you are right now, for the TV and the others' stages (blind lean keeps it to itself)
   const liveLean = kind === "classic" ? classic.lean : moving ? follow.lean : walking ? walk.lean : pose.lean;
   const leanSent = useRef({ at: 0, deg: -1 });
@@ -465,7 +497,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
   const free = useRef<HTMLDivElement>(null);
 
   // ---- the end: everyone in order, and the same as a picture to keep (with everybody's own name: it leaves this phone)
-  const board = ended && v.winner ? standings(table.map((s) => s.id).filter((id) => id === v.winner || v.out.includes(id)), scores, v.winner, blind) : [];
+  const board = ended && v.winner ? standings(table.map((s) => s.id).filter((id) => v.alive.includes(id) || v.out.includes(id)), scores, v.winner, blind) : [];
   /** I was out at one of the first bars and sat through the rest: my bar two notches higher next time? */
   const early = ended && !!v.winner && switchable && !hasIt && outEarly([me], scores, v.level).length > 0;
   const markOf = (r: Standing) => (blind ? (r.score.off ? blindOff(zh, v.locks[r.id], v.angle) : "") : `${r.score.deg}°`);
@@ -671,24 +703,7 @@ export function NetLimbo({ v, onLeave }: { v: LimboView; onLeave: () => void }) 
           )}
 
           {ended && !finale && (record || v.winner) && (
-            <div className="lb-final">
-              {record && <p className="lb-record">{zh ? `你的新纪录：${scores[me]?.deg}°！` : `Your new record: ${scores[me]?.deg}°!`}</p>}
-              {v.winner && (
-                <ol className="lb-board">
-                  {board.map((r) => (
-                    <li key={r.id} className={r.id === v.winner ? "is-top" : ""} style={{ ["--who" as string]: colors[r.id] }}>
-                      <b className="lb-place tabular">{r.place}</b>
-                      <span className="lb-board-name">
-                        <span>{call(r.id)}</span>
-                        {eased(r.id) && <EaseMark />}
-                      </span>
-                      <span className="lb-board-title">{r.title[zh ? 0 : 1]}</span>
-                      <span className="lb-board-deg tabular">{markOf(r)}</span>
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </div>
+            <Standings record={record ? (zh ? `你的新纪录：${scores[me]?.deg}°！` : `Your new record: ${scores[me]?.deg}°!`) : null} board={board} winner={v.winner} name={call} color={(id) => colors[id]} eased={eased} markOf={markOf} zh={zh} />
           )}
           {ended && !finale && early && <EaseOffer on={myEase} onChange={ease} />}
           {/* (under the standings, not in them: with eight people round the table they scroll) */}

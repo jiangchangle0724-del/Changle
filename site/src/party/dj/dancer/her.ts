@@ -68,6 +68,8 @@ export type Her = {
    * null before it's learnt; and its loop's length in beats */
   facing(dance: string, t: number): number | null;
   beats(dance: string): number | null;
+  /** whether the dance she's in moves her fingers itself */
+  fingers(): boolean;
   /** after `pose`: her hair and skirt swing on `dt` seconds */
   swing(dt: number): void;
   /** her eyes closed this much (0 open, 1 shut): her lids come down them (a blink) */
@@ -92,10 +94,12 @@ export type Her = {
 };
 
 /** Her dances on a skeleton: each fetched when it's first wanted and kept, posed by its beat. */
-export function danceMoves(on: THREE.Object3D, hipsRest: THREE.Vector3, fit?: (d: ReturnType<typeof readDance>) => void): Pick<Her, "learn" | "knows" | "pose" | "facing" | "beats"> & { stop(): void } {
+export function danceMoves(on: THREE.Object3D, hipsRest: THREE.Vector3, fit?: (d: ReturnType<typeof readDance>) => void): Pick<Her, "learn" | "knows" | "pose" | "facing" | "beats" | "fingers"> & { stop(): void } {
   const mixer = new THREE.AnimationMixer(on);
   const actions = new Map<string, THREE.AnimationAction>();
   const learning = new Map<string, Promise<void>>();
+  const own = new Set<string>();
+  let now = "";
 
   // a file that didn't come is tried again, but not every frame: after half a minute
   const failed = new Map<string, number>();
@@ -106,7 +110,8 @@ export function danceMoves(on: THREE.Object3D, hipsRest: THREE.Vector3, fit?: (d
     if (!p) {
       p = (async () => {
         const dance = readDance(await fetchZipped(danceFile(id)));
-        fit?.(dance);
+        if (dance.head.own) own.add(id);
+        else fit?.(dance);
         const clip = danceClip(dance, hipsRest);
         const a = mixer.clipAction(clip);
         a.play();
@@ -148,6 +153,7 @@ export function danceMoves(on: THREE.Object3D, hipsRest: THREE.Vector3, fit?: (d
       x.setEffectiveWeight(0);
     }
     if (!a) return;
+    now = dance;
     const at = (x: THREE.AnimationAction, beat: number) => {
       const d = x.getClip().duration;
       x.time = ((beat % d) + d) % d;
@@ -166,6 +172,7 @@ export function danceMoves(on: THREE.Object3D, hipsRest: THREE.Vector3, fit?: (d
     pose,
     facing,
     beats: (dance) => actions.get(dance)?.getClip().duration ?? null,
+    fingers: () => own.has(now),
     stop: () => void mixer.stopAllAction(),
   };
 }

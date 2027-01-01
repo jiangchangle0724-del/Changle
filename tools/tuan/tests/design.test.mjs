@@ -42,6 +42,12 @@ test("corners, shadows and timings come from the tokens", () => {
   assert.deepEqual(times, [], "durations use --dur-*");
 });
 
+test("a script reads a duration through ms() (common.tsx): the built stylesheet writes 400ms as .4s", () => {
+  const read = readdirSync(here("../src/client"), { recursive: true }).map(String).filter((file) => /\.tsx?$/.test(file) && !file.endsWith("common.tsx"));
+  const bare = read.flatMap((file) => readFileSync(here(`../src/client/${file}`), "utf8").split("\n").filter((line) => line.includes('"--dur-') && !/\bms\([^)]*"--dur-/.test(line)).map((line) => `${file}: ${line.trim()}`));
+  assert.deepEqual(bare, []);
+});
+
 test("a row that slides holds everything in it, what's only read out too", () => {
   const rules = [...styles.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, , inside]) => /overflow(-x)?:\s*(auto|scroll)/.test(inside) && /overflow-x|display:\s*flex/.test(inside));
   assert.ok(rules.length > 10, "found the sliding rows");

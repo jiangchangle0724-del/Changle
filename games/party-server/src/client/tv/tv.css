@@ -145,6 +145,14 @@ ul {
   inset: auto 4% 2%;
   height: 24%;
 }
+/* (before a dance: over the song's name and the line under it, and beside the card to scan) */
+body[data-mood="lobby"] .flat-crowd {
+  inset: auto 31% 15% 2.5%;
+  height: 20%;
+}
+body[data-mood="lobby"] .flat-coach {
+  bottom: 37%;
+}
 .crowd-canvas {
   display: block;
 }
@@ -1381,6 +1389,20 @@ html:not(.solo) body.has-tube .now.is-part {
   padding: 0 calc(10 * var(--u));
   font-size: calc(19 * var(--u));
   white-space: nowrap;
+}
+/* (sixteen to twenty: as high all together as fifteen) */
+.stars.is-many {
+  gap: calc(4 * var(--u));
+}
+.stars.is-many .star-row {
+  height: calc(37 * var(--u));
+  border-radius: calc(14 * var(--u));
+}
+.stars.is-many .star-name {
+  font-size: calc(24 * var(--u));
+}
+.stars.is-many .star {
+  font-size: calc(25 * var(--u));
 }
 .results-floor {
   position: absolute;

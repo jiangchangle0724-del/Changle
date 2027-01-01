@@ -70,9 +70,9 @@ export async function stopInbox(ask: Ask, store: Store): Promise<"ok" | Failed> 
  * Shortcut sends none). What it holds is for the reader to find; only a zip has to be called one, to be opened first.
  */
 export function nameOf(head: Pick<DropHead, "name">, file: Uint8Array): string {
-  const packed = file[0] === 0x50 && file[1] === 0x4b;
+  const packed = file[0] === 0x50 && file[1] === 0x4b, oldExcel = file[0] === 0xd0 && file[1] === 0xcf;
   if (head.name && (!packed || /\.(?:zip|xlsx)$/i.test(head.name))) return head.name;
-  return `${head.name || "statement"}${packed ? ".zip" : isPdf(file) ? ".pdf" : ".csv"}`;
+  return `${head.name || "statement"}${packed ? ".zip" : isPdf(file) ? ".pdf" : oldExcel ? ".xls" : ".csv"}`;
 }
 
 const isDrop = (x: unknown): x is Drop => typeof x === "object" && x !== null && typeof (x as Drop).id === "string"

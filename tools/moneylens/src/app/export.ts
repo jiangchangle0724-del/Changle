@@ -2,7 +2,7 @@
 import { classify } from "../core/classify";
 import type { Day } from "../core/dates";
 import type { Source } from "../core/model";
-import { toDecimalString } from "../core/money";
+import { toDecimalString } from "../core/amounts";
 import type { Store } from "../vault/sync";
 import { budgetsOf } from "./budgets";
 import { goalsOf } from "./goals";

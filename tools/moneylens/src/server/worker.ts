@@ -370,7 +370,7 @@ const MAIL_SAYS: Readonly<Record<string, string>> = {
   "too-big": "Each file can be at most 4 MB.",
   full: "This MoneyLens inbox is full. Import or delete what is waiting first.",
   "too-many": "This MoneyLens inbox has taken enough statements for today. Please try again tomorrow.",
-  "not-statement": "MoneyLens takes statements as PDF, Excel (.xlsx), CSV or OFX files, or in a zip. Attach one of those.",
+  "not-statement": "MoneyLens takes statements as PDF, Excel, CSV, OFX (QFX, QBO) or QIF files, or in a zip. Attach one of those. Photos and screenshots are chosen in the app itself.",
   later: "MoneyLens is taking too many messages just now. Please try again in a few minutes.",
 };
 /** The largest message read: five statements of 4 MB, as base64, with room for the rest of the message. */

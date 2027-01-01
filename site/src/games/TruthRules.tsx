@@ -56,11 +56,11 @@ const rulesFor = (net: boolean): Rule[] => [
     icon: Music2,
     zh: [
       "串场",
-      `有些大冒险要借别的游戏来玩，卡片边上有一圈灯泡。比如跳《江南 Style》：按「开始跳」，老师先教两招，再放歌一起跳，跳完回到这张卡。${net ? "有电视就在电视上放。桌主也能随时来一段：" : "不用等抽到，随时能来一段："}点大按钮上面那一行，选「全桌来一段」。`,
+      `有些大冒险要借别的游戏来玩，卡片边上有一圈灯泡：跟着老师跳一支舞，画给全桌猜，照着台词演一小段戏，听前奏猜歌名。按下面的按钮就开始，玩完回到这张卡。${net ? "有电视就一起看电视。桌主也能随时放一支舞：" : "不用等抽到，随时能跳一支："}点大按钮上面那一行，选「全桌来一段」。`,
     ],
     en: [
       "Guest games",
-      `Some dares are played with another game. They have light bulbs around the card. For “Gangnam Style,” tap “Start the dance.” A coach teaches you two moves and then plays the song. After that, you are back at your card. ${net ? "If there is a big screen, it plays there. The host can also start one at any time:" : "You can also start one at any time:"} tap the line above the big button and choose “Dance break.”`,
+      `Some dares are played with another game. They have light bulbs around the card. You dance with a coach, draw for everyone to guess, act out a short scene, or name songs from the first few seconds. Tap the button under the card to start. After that, you are back at your card. ${net ? "If there is a big screen, everyone watches it there. The host can also start a dance at any time:" : "You can also start a dance at any time:"} tap the line above the big button and choose “Dance break.”`,
     ],
   },
   {

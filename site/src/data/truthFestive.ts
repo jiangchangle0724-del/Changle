@@ -279,35 +279,68 @@ export const placesOf = (kind: CardKind, heat: Heat, season: Season | undefined)
 /** Whether a card kept in a pile is still one to deal: of its heat, and of tonight if it's a feast's (a pile outlives the feast, and a new version). */
 export const dealsNow = (card: Card | undefined, heat: Heat, season: Season | undefined): card is Card => card?.heat === heat && (!card.season || card.season === season);
 
-/** One card in this many is played with a piece of another game: a minute each, so a treat and not every time. */
-const GUEST_EVERY = 6;
+/** One dare in this many is played with a piece of another game: a minute or two each, so a treat and not every time. The first of them is a new pile's third. */
+const GUEST_EVERY = 4;
+const GUEST_FIRST = 3;
+
+/**
+ * The guests in turns: a dance, a drawing, a scene, a race to name songs, one of the small ones, each once in the order the shuffle has them, then round again;
+ * the same kind twice running only once it's the last there is. (Most are songs: as shuffled, an evening could be nothing else.)
+ */
+function inTurns<X>(pile: X[], cardOf: (x: X) => Card | undefined): X[] {
+  const kinds = new Map<string, X[]>();
+  for (const x of pile) {
+    const game = cardOf(x)?.guest?.game;
+    const kind = game === "dance" || game === "draw" || game === "act" || game === "tune" ? game : "small";
+    const same = kinds.get(kind);
+    if (same) same.push(x);
+    else kinds.set(kind, [x]);
+  }
+  const place = new Map(pile.map((x, i) => [x, i]));
+  const out: X[] = [];
+  let last = "";
+  while (out.length < pile.length) {
+    // (dealt from the end, so whichever lies nearest to it comes first)
+    const round = [...kinds].filter(([, left]) => left.length).sort((a, b) => place.get(b[1][b[1].length - 1])! - place.get(a[1][a[1].length - 1])!);
+    if (round.length > 1 && round[0][0] === last) round.push(round.shift()!);
+    for (const [kind, left] of round) {
+      out.push(left.pop()!);
+      last = kind;
+    }
+  }
+  return out.reverse();
+}
 
 /**
  * A shuffled pile, dealt from its end, with the cards that aren't everyday ones spread through it, in
  * threes: tonight's feast's, one from around the world, an everyday one. When the feast's have all been
- * dealt (or it's no feast), one from around the world and two everyday ones. Every other three, the last
- * of them is a guest's. A pile without any of the three stays as it is.
+ * dealt (or it's no feast), one from around the world and two everyday ones. The guests come in between,
+ * after every three of those (`GUEST_EVERY`). A pile without any of the three stays as it is.
  */
 export function woven<X>(pile: X[], cardOf: (x: X) => Card | undefined): X[] {
   const feast: X[] = [];
   const world: X[] = [];
-  const guests: X[] = [];
+  const lent: X[] = [];
   const rest: X[] = [];
   for (const x of pile) {
     const card = cardOf(x);
-    (card?.guest ? guests : card?.season ? feast : card?.from ? world : rest).push(x);
+    (card?.guest ? lent : card?.season ? feast : card?.from ? world : rest).push(x);
   }
-  if (!feast.length && !world.length && !guests.length) return pile;
+  if (!feast.length && !world.length && !lent.length) return pile;
+  const guests = inTurns(lent, cardOf);
   const out: X[] = [];
-  for (let three = 0; feast.length || world.length || guests.length || rest.length; three++) {
+  while (feast.length || world.length || rest.length) {
     const first = feast.length ? [feast.pop()] : [];
     // (an everyday one in the place of each that has run out)
     const next = [...first, world.length ? world.pop() : rest.pop()];
-    const guest = guests.length && three % (GUEST_EVERY / 3) === 0 ? guests.pop() : undefined;
-    while (next.length < (guest === undefined ? 3 : 2)) next.push(rest.pop());
-    next.push(guest);
-    out.push(...next.filter((x) => x !== undefined));
+    while (next.length < 3) next.push(rest.pop());
+    for (const x of next) {
+      if (x === undefined) continue;
+      if (guests.length && out.length % GUEST_EVERY === GUEST_FIRST - 1) out.push(guests.pop()!);
+      out.push(x);
+    }
   }
+  out.push(...guests.reverse());
   return out.reverse();
 }
 

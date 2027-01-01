@@ -31,15 +31,15 @@ async function dancePhase(code: string): Promise<"lobby" | "playing" | "over" | 
 export const DANCE: StageLink = {
   id: "dance",
   icon: Footprints,
-  who: { zh: "1 到 15 人 · 每人一部手机，电视当舞台", en: "1 to 15 · a phone each, a TV for the stage" },
+  who: { zh: "1 到 20 人 · 每人一部手机，电视当舞台", en: "1 to 20 · a phone each, a TV for the stage" },
   rules: [
     {
       zh: "电视（或一台只看的手机）是舞台：3D 老师先一段一段教，再跟着音乐一起跳。每个人拿着自己的手机跳，手机知道你有没有踩在拍子上。",
       en: "The TV (or a phone that only watches) is the stage: a 3D coach teaches a few moves, then everyone dances to the music, phone in hand. The phone knows whether you're on the beat.",
     },
     {
-      zh: "科目三、闪身步、第三套广播体操、江南Style……26 首歌加 7 支练习舞，零基础也能跳完一首。跳完了回到这桌，主人收桌。",
-      en: "Kemusan, the flash step, Gangnam Style: 26 songs and seven practice dances; anyone can finish one. When it's done, come back to this table and the host ends it here.",
+      zh: "科目三、闪身步、第三套广播体操、江南Style……28 首歌加 7 支练习舞，零基础也能跳完一首。跳完了回到这桌，主人收桌。",
+      en: "Kemusan, the flash step, Gangnam Style: 28 songs and seven practice dances; anyone can finish one. When it's done, come back to this table and the host ends it here.",
     },
   ],
   stageName: { zh: "舞台", en: "stage" },

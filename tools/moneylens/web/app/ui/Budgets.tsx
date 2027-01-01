@@ -10,7 +10,7 @@ import { overviewData } from "../../../src/app/overview";
 import { summarize } from "../../../src/core/analytics";
 import { addMonths, monthOf, type Day } from "../../../src/core/dates";
 import { accounts, bookOf } from "../../../src/app/ledger";
-import { parseAmount, toDecimalString } from "../../../src/core/money";
+import { parseAmount, toDecimalString } from "../../../src/core/amounts";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { listed, type SharePick, type Changed } from "../../../src/app/transactions";
@@ -19,7 +19,8 @@ import { amountText, joined, Note, Shell, SyncLine, todayHere, useLang, type Syn
 import { monthName, monthSaid } from "./charts";
 import { Chevron, Swatch } from "./glyphs";
 import { Info } from "./Info";
-import { BudgetMeter, budgetSpent, budgetWords, percent, Ring } from "./meters";
+import { percent } from "./meters";
+import { BudgetMeter, budgetSpent, budgetWords, Ring } from "./rings";
 import { isDemo, openRoom, roomRemote, type Room } from "./room";
 import { Snack } from "./Snack";
 import { Stepper } from "./Stepper";

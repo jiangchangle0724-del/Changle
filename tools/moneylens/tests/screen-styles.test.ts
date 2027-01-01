@@ -29,7 +29,7 @@ function classes(node: ts.Node, add: (name: string) => void): void {
 test("each lazy screen has its classes before any other screen opens", () => {
   const first = selectors(read("styles.css"));
   // Include nested loaders, e.g. the dashboard opens the full list of insights.
-  const ui = readdirSync(new URL("ui/", app)).filter(name => name.endsWith(".tsx")).map(name => read("ui/" + name)).join("\n");
+  const ui = readdirSync(new URL("ui/", app)).filter(name => /\.tsx?$/.test(name)).map(name => read("ui/" + name)).join("\n");
   const lazy = new Set([...ui.matchAll(/screen\(\(\) => import\("\.\/(\w+)"\), "(\w+)"/g)].map(m => {
     assert.equal(m[1], m[2]);
     return m[1]!;
@@ -66,7 +66,7 @@ test("each lazy screen has its classes before any other screen opens", () => {
     "Import.line", "Import.lines", "Import.saved-came", "Insights.insight",
     "Ledger.account-tools-open", "Ledger.ledger-chips",
     "Ledger.line-note", "Ledger.near-copies",
-    "Overview.is-running", "Overview.month-line-area", "Overview.overview-money-flow", "Overview.recurring", "Overview.recurring-pick",
+    "Overview.is-running", "Overview.month-line-area", "Overview.overview-merchants", "Overview.overview-money-flow", "Overview.overview-shares", "Overview.recurring", "Overview.recurring-pick",
     "Report.is-running", "Review.budget-progress", "Review.chart-table", "Review.rhythm", "Sort.sort-confirm", "Sort.sort-reason", "Sort.sort-undo",
     "WorthDetails.field-error", "WorthDetails.is-running",
   ]);
