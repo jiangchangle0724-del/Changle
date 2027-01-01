@@ -4,7 +4,7 @@
 // Every move is put on the body in the clothes of every dance it's in, a sixteenth of a beat at a time. Where a wrist moves much
 // further than its pose asked it to, it was thrown out of something it was going through. Then that hand, or the other,
 // is taken a little out of its way around that moment (12 cm at most, 18 round a shoulder), and the smallest way round that
-// keeps both wrists calm is kept.
+// keeps both wrists calm is kept. Hands that are together (a clap, a salute) stay together.
 import { readFileSync, writeFileSync } from "node:fs";
 import { DETOURS, type Detour } from "../src/client/coach/detours";
 import { animatedMoves, moveAnim, poseOf } from "../src/client/coach/moves";
@@ -71,6 +71,19 @@ function thrown(id: string, a: number, z: number, in_: readonly Worn[], stop = I
   return { most, at, hand, sum, other };
 }
 
+/** are the hands together (a clap, a fist in a palm: palms to each other, not wrists that cross) somewhere in the middle of from…to? Then they stay together. */
+function heldIn(id: string) {
+  const close = Array.from({ length: 64 }, (_, i) => {
+    const o = poseOf({ kind: "move", id }, i / 8, 0);
+    const facing = (o.pR[0] * o.pL[0] + o.pR[1] * o.pL[1] + o.pR[2] * o.pL[2]) / (Math.hypot(...o.pR) * Math.hypot(...o.pL) || 1);
+    return facing < -0.4 && Math.hypot(o.hR[0] - o.hL[0], o.hR[1] - o.hL[1], o.hR[2] - o.hL[2]) < 0.1;
+  });
+  return (from: number, to: number) => {
+    for (let p = Math.ceil(from * 8) / 8; p <= to; p += 1 / 8) if (Math.sin((Math.PI * (p - from)) / (to - from)) ** 2 > 0.12 && close[((Math.round(p * 8) % 64) + 64) % 64]) return true;
+    return false;
+  };
+}
+
 const SPANS = [[0.5, 0.12], [0.36, 0.24], [0.3, 0.3], [0.24, 0.36], [0.12, 0.5], [0.5, 0.5]] as const;
 let before = 0, after = 0, left = 0;
 const t0 = Date.now();
@@ -79,6 +92,7 @@ for (const [id, in_] of wears) {
   const len = moveAnim(id)?.len ?? 8;
   const end = Math.max(8, len);
   delete all[id];
+  const held = heldIn(id);
   const list: Detour[] = [];
   const first = thrown(id, 0, end, in_);
   before = Math.max(before, first.most);
@@ -99,7 +113,7 @@ for (const [id, in_] of wears) {
     let best: { cost: number; d: Detour; most: number } | null = null;
     const look = (from: number, to: number, hand: 1 | -1, x: number, y: number, z: number) => {
       const far = Math.hypot(x, y, z);
-      if (!far || far > most) return;
+      if (!far || far > most || held(from, to)) return;
       const d: Detour = [+from.toFixed(2), +to.toFixed(2), hand, x, y, z];
       all[id] = [...list, d];
       // (a count is where the pose is meant to be: as little as can be there)
