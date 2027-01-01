@@ -84,6 +84,28 @@ const danceOf = (dance: string): { bpm: number; slow?: number } => {
 };
 export const filmBpm = (f: Pick<FilmId, "dance">) => danceOf(f.dance).bpm;
 
+/**
+ * Where she stands for a dance beside the video, metres to the right of her place (Jan 1). In these her arms go so far out that her fingers were off the
+ * screen's left edge, in the slow ones up to two seconds in five; from here they're on it, and a little more of her other hand is behind the video, which
+ * stands in front of her. One place for the whole dance: she'd slide on her feet otherwise. (scripts/dj-dancer/film/stand.py works them out.)
+ */
+const STAND: Readonly<Record<string, number>> = {
+  "ballet3 silk-red": 0.09,
+  "ballet3 cloud": 0.09,
+  "shenyun5 cloud": 0.17,
+  "calm cloud": 0.08,
+  "tender cloud": 0.13,
+  "tender silk-red": 0.13,
+  "sway cloud": 0.18,
+  "silly party": 0.03,
+  "silly qipao": 0.03,
+  "idol club": 0.1,
+  "idolb club": 0.1,
+};
+export const standOf = (f: Pick<FilmId, "dance" | "wears">): number => STAND[`${f.dance} ${f.wears}`] ?? 0;
+/** The dances and outfits that have such a place (the test looks that each is one of hers). */
+export const STANDS: readonly string[] = Object.keys(STAND);
+
 /** How a film's dance goes to a song (on its beats, or half-time), and how far from natural that is (0: as it was danced; a hurried one looks wrong long before a slow one does). */
 export function filmRate(f: Pick<FilmId, "dance">, bpm: number): { rate: 1 | 0.5; off: number } {
   const d = danceOf(f.dance);

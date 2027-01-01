@@ -34,6 +34,7 @@ pip install bpy==5.3.1 numpy scipy pillow opencv-python-headless OpenEXR playwri
 export FILM_WORK=~/dj-film
 python3 make.py silk-ballet          # films.json 里写着每部是什么；停了再跑会接着画
 npx tsx tests/dancer-film.test.ts    # 会说 FILMS_MADE 该写什么
+python3 stand.py silk-ballet         # 跳这支舞她该站哪儿，手才不会伸出电视左边；算出来的那行写进 films.ts 的 STAND
 ```
 
 一张 720×940，电视上刚好一点对一点。两个核的机器，一张二十秒左右（白纱要三十多秒），一部五秒的舞（125 张）四十多分钟；真丝礼服先要落布，再加一刻钟。
@@ -49,6 +50,7 @@ npx tsx tests/dancer-film.test.ts    # 会说 FILMS_MADE 该写什么
 | `dance` | 一张一张画。画过的不再画 |
 | `develop` | 洗出来：曝光、对比、最亮处的一点光晕；和前后两张对一对，把剩下的噪点抹平（不然头发和皮肤会闪）；切成页面要的样子 |
 | `look` | 挑几张拼在一起看 |
+| `stand` | 她站哪儿：左边是电视的边，右边是挡在她前面的视频。一支舞从头到尾站一个地方（不然脚会滑），挑手伸出屏幕最少、被视频挡住也最少的那一处 |
 
 ## 想改
 
