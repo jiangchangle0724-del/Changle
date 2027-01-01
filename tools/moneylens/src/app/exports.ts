@@ -28,6 +28,13 @@ export function recordExport(store: Store, what: ExportKind, now: number = Date.
   return done.ok ? { ok: true } : { ok: false, why: done.why === "full" ? "full" : "invalid" };
 }
 
+/** Notes that the table for a year's tax return was saved (taxtime.ts). It is a few lines and no copy of the records: `lastExport` leaves it out. */
+export function recordTax(store: Store, year: string, now: number = Date.now()): Changed {
+  const done = store.add("export", BOOK, { id: newId(), what: "tax", year, made: new Date(now).toISOString() });
+  return done.ok ? { ok: true } : { ok: false, why: done.why === "full" ? "full" : "invalid" };
+}
+export const taxSaved = (store: Store, year: string): boolean => store.list("export").some((v) => v.what === "tax" && v.year === year);
+
 /** The newest export that counts, or nothing. A record without one of the two kinds, or without a time, is left out. */
 export function lastExport(store: Store): Exported | undefined {
   let newest: Exported | undefined;

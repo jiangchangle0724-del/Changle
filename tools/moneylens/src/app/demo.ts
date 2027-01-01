@@ -20,6 +20,7 @@ const SHOPS = {
   cinema: { text: "月镜影院 MOONMIRROR CINEMA", category: "entertainment" },
   courts: { text: "石阶球馆 STONESTEP COURTS", category: "entertainment" },
   pharmacy: { text: "蕨瓣药房 FERNPETAL PHARMACY", category: "health" },
+  dentist: { text: "月贝牙科 MOONCOWRIE DENTAL", category: "health", note: "洗牙，保险报了大部分 · A cleaning, most of it paid by insurance" },
   travel: { text: "灯舟旅行 DRIFTLANTERN TRAVEL", category: "travel" },
   gifts: { text: "丝结礼物 TULLEKNOT GIFTS", category: "gifts" },
 } as const;
@@ -31,7 +32,7 @@ const SHOPS = {
 const MONTHS: readonly (readonly (readonly [day: number, shop: keyof typeof SHOPS, cents: number])[])[] = [
   [
     [3, "grocer", 9240], [4, "coffee", 545], [6, "supper", 5240], [7, "ride", 1840], [9, "courts", 2400], [10, "grocer", 11315], [11, "coffee", 680], [12, "sundries", 4690],
-    [13, "market", 4385], [14, "noodles", 2875], [16, "pharmacy", 2245], [17, "grocer", 8890], [19, "home", 8900], [20, "supper", 6115], [21, "cinema", 3200], [21, "ride", 2215],
+    [13, "market", 4385], [14, "noodles", 2875], [16, "dentist", 2245], [17, "grocer", 8890], [19, "home", 8900], [20, "supper", 6115], [21, "cinema", 3200], [21, "ride", 2215],
     [22, "noodles", 2140], [24, "grocer", 12460], [25, "coffee", 725], [27, "market", 3870],
   ],
   [
@@ -121,7 +122,10 @@ export function fillDemo(store: Store, today: Day): void {
     add(card, credit, 18, -699, "铃蕨音乐 BELLFERN MUSIC", { category: "subscriptions" });
     if (offset === 0) add(card, credit, 1, -7200, "苔盒年费 MOSSPARCEL ANNUAL", { category: "subscriptions" });
     // and what a month is made of besides, never twice the same
-    for (const [n, shop, cents] of MONTHS[offset + 5]!) add(card, credit, n, -cents, SHOPS[shop].text, SHOPS[shop].category ? { category: SHOPS[shop].category } : {});
+    for (const [n, shop, cents] of MONTHS[offset + 5]!) {
+      const { text, category, note }: { text: string; category?: string; note?: string } = SHOPS[shop];
+      add(card, credit, n, -cents, text, { ...(category ? { category } : {}), ...(note ? { note } : {}) });
+    }
     if (offset === -1) add(card, credit, 26, 1800, "绒勺退款 VELVETSPOON REFUND", { category: "dining" });
     // The split is on day one of the current month, so even a demo opened on the first has one to inspect.
     if (offset === 0) {

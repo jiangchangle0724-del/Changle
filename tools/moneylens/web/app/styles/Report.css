@@ -41,6 +41,31 @@
 .report-fold[aria-expanded="false"] > .chevron { rotate: 90deg; }
 .report-fold[aria-expanded="true"] > .chevron { rotate: -90deg; }
 
+/* what of the year may matter for its tax return (TaxTime.tsx) */
+.report-fold > span > span, .report-fold small { display: block; }
+.report-fold small { color: var(--color-text-2); font-size: var(--text-sm); font-weight: 400; }
+.tax > h2 { margin: 0; font-size: var(--text-md); }
+.tax-body { display: grid; gap: var(--space-3); padding-top: var(--space-2); }
+.tax-body > * { margin: 0; }
+.tax-body > .year-months { padding-bottom: 0; }
+.tax-head { padding-top: var(--space-3); font-size: var(--text-md); }
+.tax-head + .spend-list { margin-top: calc(-1 * var(--space-2)); }
+.tax-sub { grid-area: bar; color: var(--color-text-2); font-size: var(--text-sm); text-align: start; }
+.tax-look { color: var(--color-text); font-weight: 600; }
+.tax-open { display: grid; gap: var(--space-2); padding-bottom: var(--space-4); }
+.tax-open > * { margin: 0; }
+.tax-open > .btn { justify-self: start; }
+.tax-where { justify-self: start; padding: var(--space-1) var(--space-3); border-radius: var(--r-pill); background: var(--color-raised); font-size: var(--text-sm); font-weight: 600; }
+.tax-lines, .tax-slips { display: grid; margin: 0; padding: 0; list-style: none; }
+.tax-lines > li + li, .tax-slips > li + li { border-top: 1px solid var(--color-line-soft); }
+.tax-check { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "tick who amount" "tick bar bar"; align-items: center; gap: 0 var(--space-3); min-height: var(--tap-crowded); font-variant-numeric: tabular-nums; }
+.tax-check > input { grid-area: tick; }
+.tax-who { grid-area: who; overflow-wrap: anywhere; }
+.tax-amount { grid-area: amount; font-weight: 600; white-space: nowrap; }
+.tax-slips > li { display: grid; grid-template-columns: minmax(5.5rem, auto) minmax(0, 1fr); align-items: baseline; gap: var(--space-1) var(--space-3); padding: var(--space-3) 0; }
+.tax-slips > li > span { overflow-wrap: anywhere; }
+.tax-save { justify-self: start; }
+
 @media (min-width: 1180px) {
   /* with room: the year beside its bars across the top, where it went beside where it came from, then the table */
   .report-currency { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }

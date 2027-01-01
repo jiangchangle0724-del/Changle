@@ -221,6 +221,8 @@ export type Txn = {
   category?: string;
   /** A category an AI suggested, kept so it isn't asked for twice. The lowest in precedence. */
   suggested?: { category: string; confidence: number };
+  /** The user's word on whether it is one for the year's tax return: what it is there (src/app/taxtime.ts), or "no". */
+  tax?: string;
   /** The user's split of this amount over categories. The parts add up to `amount`. */
   splits?: { category: string | null; amount: number; note?: string }[];
   /** The other half of a move between the user's own accounts (ACC-4): that transaction's id. */

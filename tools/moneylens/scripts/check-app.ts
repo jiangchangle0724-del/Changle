@@ -4015,11 +4015,38 @@ try {
     const demoYear = demo.getByLabel("年份", { exact: true });
     await until(demo, 'document.querySelector("#report-year")?.value === "2026"', "demo report year");
     assert.deepEqual(await demoYear.locator("option").allInnerTexts(), ["2026", "2025"]);
+    // ACC-9: what may matter for the year's tax return: counted, or only offered; ticked by the person; and saved as a table
+    const taxes = demo.locator(".tax"), care = taxes.getByRole("button", { name: /^医药费/ });
+    await taxes.getByRole("button", { name: /^报税用得上的/ }).click();
+    await taxes.getByRole("button", { name: /^房租/ }).filter({ hasText: "$10,500.00" }).click();
+    await taxes.getByText(/账里有 6 个月的。/).waitFor();
+    await care.filter({ hasText: "$22.45" }).filter({ hasText: "3 笔要你看一眼" }).click();
+    assert.deepEqual(await taxes.getByRole("checkbox").evaluateAll((all) => all.map((one) => (one as HTMLInputElement).checked)), [false, false, false, true], "a dentist counts; a drugstore sells more than prescriptions, and is left for the person to say");
+    await taxes.getByRole("checkbox").first().check();
+    await care.filter({ hasText: "$44.85" }).filter({ hasText: "2 笔要你看一眼" }).waitFor();
+    await banner();
+    await screen(demo, "demo-taxes", true);
+    const taxComing = demo.waitForEvent("download");
+    await taxes.getByRole("button", { name: "存成表格，给报税的人", exact: true }).click();
+    const taxFile = await taxComing;
+    assert.equal(taxFile.suggestedFilename(), "moneylens-tax-2026.csv");
+    const taxRows = readCsvDownload(await readDownload((await taxFile.path())!, "utf8")).filter((row) => row[3] === "合计").map((row) => [row[0], row[1], row[5], row[6]]);
+    assert.deepEqual(taxRows.slice(0, 2), [["房租", "BC479", "10500.00", "CAD"], ["医药费", "33099", "44.85", "CAD"]]);
+    assert.equal(taxRows[2]?.[0], "利息");
+    // (from February to the end of April the home asks for it, and opens it)
+    const season = await browser.newContext({ locale: "zh-CN", timezoneId: "America/Vancouver", viewport: { width: 390, height: 844 }, ignoreHTTPSErrors: true }), filing = await season.newPage();
+    await filing.clock.setFixedTime(new Date("2027-02-15T12:00:00-08:00"));
+    await filing.goto(`${ORIGIN}/demo`);
+    await filing.getByRole("button", { name: /^2026 年报税用得上的/ }).click();
+    await filing.locator(".tax .year-months li").filter({ hasText: /最晚报税\s*4\s月\s30\s日/ }).waitFor();
+    assert.equal(await filing.locator("#report-year").inputValue(), "2026");
+    await season.close();
     await demoYear.selectOption("2025");
     const demoTable = demo.getByRole("table", { name: "2025 年 · CAD", exact: true });
     await wholeTable(demo);
     await demoTable.waitFor();
     assert.equal(await demoTable.locator("thead").getByRole("button").count(), 1, "the one month with a line opens its review");
+    assert.equal(await demo.locator(".tax").count(), 0, "a year with nothing for a tax return has no list of it");
     assert.deepEqual(await demoTable.locator("tr").filter({ has: demo.getByRole("rowheader", { name: "订阅", exact: true }) }).locator("td").allInnerTexts(), [...Array(10).fill("$0.00"), "$72.00", "$0.00", "$72.00"]);
     assert.deepEqual(await demoTable.locator("tr").filter({ has: demo.getByRole("rowheader", { name: "支出", exact: true }) }).locator("td").allInnerTexts(), [...Array(10).fill("$0.00"), "$72.00", "$0.00", "$72.00"]);
     // (its one line is a card's: nothing in 2025 says what came in, and no row says that nothing did)
