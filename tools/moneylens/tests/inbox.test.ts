@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { base64url, newId } from "../src/core/ids";
 import { inboxHash, isInboxToken, isPdf, newInboxToken, openDrop, sealDrop, type DropHead } from "../src/core/inbox-seal";
-import { canTake, deleteDrops, getDrop, INBOX, inboxKey, isStatement, listDrops, nextExpiry, putDrop, startInbox, stopInbox, expireDrops } from "../src/server/inbox";
+import { canNote, canTake, deleteDrops, deleteNotes, getDrop, INBOX, inboxKey, isStatement, listDrops, listNotes, nextExpiry, noteLast, noticeOf, NOTES, putDrop, putNote, startInbox, stopInbox, expireDrops } from "../src/server/inbox";
 import { inboxFind, inboxForget, inboxSet, registryTables } from "../src/server/registry";
 import { statementsIn } from "../src/server/mailin";
 import { addressOf, nameOf } from "../src/app/inbox";
@@ -132,6 +132,64 @@ test("a new secret keeps what waits; a new key pair, or turning off, deletes it"
   assert.deepEqual(startInbox(db, fresh.public, "short", 60), { ok: false });
 });
 
+// ---- a phone's notices of payments (assessment 1.39)
+
+const json = (x: unknown): Uint8Array => new TextEncoder().encode(JSON.stringify(x));
+
+test("a phone's notice: its own parts and only text, and whether it is of a payment at all", () => {
+  const paid = { title: "Purchase alert", body: "You made a purchase of $12.34 at PEARBELL GROCER on your card ending in 4821.", app: "Pebble" };
+  assert.deepEqual(noticeOf(json({ ...paid, extra: "no part of one", subtitle: 7 })), { notice: paid, paid: true });
+  assert.deepEqual(noticeOf(json({ merchant: "Skylark Transit", amount: 3.2, card: "Pebble Visa" })), { notice: { merchant: "Skylark Transit", amount: "3.2", card: "Pebble Visa" }, paid: true });
+  assert.equal(noticeOf(json({ title: "x".repeat(5000) }))?.notice.title?.length, NOTES.chars);
+  // (let go as soon as it is looked at: a code, an offer, a balance, a friend's message, whatever amounts they have)
+  for (const body of ["Your verification code is 482913.", "Earn $50 when you spend $500 by January 31.", "Your balance is $85.12.", "I paid $50 for lunch, you owe me $25", "see you at 6", "Your payment of $123.45 is due on January 5."])
+    assert.equal(noticeOf(json({ title: "Pebble", body }))?.paid, false, body);
+  for (const wrong of [[], "text", null, {}, { extra: "a" }, { title: 3 }]) assert.equal(noticeOf(json(wrong)), null);
+  assert.equal(noticeOf(new TextEncoder().encode("title=Purchase")), null);
+  assert.equal(noticeOf(new Uint8Array([0xff, 0xfe, 0x7b])), null);
+});
+
+test("the server keeps notices sealed, hands them out a page at a time, and deletes them by id", async () => {
+  const { db, mine, hash } = await inbox();
+  const put = async (at: number): Promise<string> => { const id = newId(); putNote(db, id, await sealDrop(mine.public, id, { v: 1, via: "notice", at }, json({ title: "PEARBELL GROCER", body: "$12.34" })), at); return id; };
+  assert.deepEqual(listNotes(db, 1), { notes: [], more: false, last: null, kept: false });
+  assert.deepEqual([canNote(db, hash, 10), canNote(db, "x".repeat(43), 10)], [null, "no-inbox"]);
+  const ids: string[] = [];
+  for (let n = 0; n < NOTES.page + 3; n++) ids.push(await put(10 + n));
+  const first = listNotes(db, 100);
+  assert.deepEqual([first.notes.map((n) => n.id), first.more, first.last, first.kept], [ids.slice(0, NOTES.page), true, 12 + NOTES.page, true]);
+  const opened = await openDrop(mine.privateKey, mine.public, ids[0]!, first.notes[0]!.sealed);
+  assert.deepEqual([opened?.head, JSON.parse(new TextDecoder().decode(opened!.file))], [{ v: 1, via: "notice", at: 10 }, { title: "PEARBELL GROCER", body: "$12.34" }]);
+  assert.ok(!Buffer.from(first.notes[0]!.sealed).includes(Buffer.from("PEARBELL")), "nothing of it is in the clear");
+  assert.equal(deleteNotes(db, [...ids.slice(0, NOTES.page), ids[0]!, "x"]), NOTES.page);
+  assert.deepEqual(listNotes(db, 100).notes.map((n) => n.id), ids.slice(NOTES.page));
+  // (one that was of no payment leaves the time it came at, and nothing else)
+  noteLast(db, 200, false);
+  const { notes, last, kept } = listNotes(db, 300);
+  assert.deepEqual([notes.length, last, kept], [3, 200, false]);
+});
+
+test("how many notices it takes, and when they go: two hundred a day, three hundred waiting, thirty days, or with the inbox", async () => {
+  const { db, mine, hash } = await inbox(), day = 86_400_000, sealed = await sealDrop(mine.public, newId(), { v: 1, via: "notice", at: 1 }, json({ title: "a" }));
+  for (let n = 0; n < NOTES.perDay; n++) { assert.equal(canNote(db, hash, 100 + n), null); putNote(db, newId(), sealed, 100 + n); }
+  assert.equal(canNote(db, hash, 400), "too-many");
+  assert.equal(canTake(db, hash, PDF.length, 400), null, "a statement still comes in");
+  for (let n = 0; n < NOTES.waiting - NOTES.perDay; n++) { assert.equal(canNote(db, hash, 100 + day + NOTES.perDay + n), null); putNote(db, newId(), sealed, 100 + day + NOTES.perDay + n); }
+  assert.equal(canNote(db, hash, 100 + 3 * day), "full");
+  assert.equal(nextExpiry(db), 100 + INBOX.keepDays * day);
+  await keep(db, mine.public, 50);
+  assert.equal(nextExpiry(db), 50 + INBOX.keepDays * day, "whichever is the older");
+  expireDrops(db, 99 + NOTES.perDay + NOTES.keepDays * day);
+  assert.equal(listNotes(db, 99 + NOTES.perDay + NOTES.keepDays * day).more, true);
+  assert.equal(Number(db.sql.exec(`SELECT COUNT(*) AS n FROM inbox_notes`).toArray()[0]?.n), NOTES.waiting - NOTES.perDay);
+  // a new secret keeps them; a new key, which opens none of them, or turning it off, does not
+  const next = (await inboxHash(newInboxToken()))!;
+  startInbox(db, mine.public, next, 500);
+  assert.equal(Number(db.sql.exec(`SELECT COUNT(*) AS n FROM inbox_notes`).toArray()[0]?.n), NOTES.waiting - NOTES.perDay);
+  startInbox(db, (await pair()).public, next, 600);
+  assert.deepEqual(listNotes(db, 700), { notes: [], more: false, last: null, kept: false });
+});
+
 test("the registry finds whose a secret is: one per account, never another's, never one given up", async () => {
   const db = sqlite();
   registryTables(db);
@@ -233,7 +291,10 @@ test("what the inbox's code on the device talks to: the vault's sync, its own ac
   const panel = readFileSync(new URL("../web/app/ui/Inbox.tsx", import.meta.url), "utf8");
   assert.deepEqual(app.match(/fetcher\("[^"]+"/g), ['fetcher("/api/inbox/get"']);
   assert.deepEqual([...app.matchAll(/ask\("([^"]+)"/g)].map((m) => m[1]), ["inbox/start", "inbox/stop", "inbox", "inbox/delete"]);
-  for (const code of [app, panel]) assert.doesNotMatch(code, /localStorage|sessionStorage|indexedDB|document\.cookie|sendBeacon|XMLHttpRequest|WebSocket|innerHTML|console\./);
+  const heard = readFileSync(new URL("../src/app/heard.ts", import.meta.url), "utf8");
+  assert.deepEqual([...heard.matchAll(/ask\("([^"]+)"/g)].map((m) => m[1]), ["inbox/notes", "inbox/notes/delete"]);
+  assert.doesNotMatch(heard, /\bfetch\b/);
+  for (const code of [app, panel, heard]) assert.doesNotMatch(code, /localStorage|sessionStorage|indexedDB|document\.cookie|sendBeacon|XMLHttpRequest|WebSocket|innerHTML|console\./);
   assert.doesNotMatch(panel, /\bfetch\s*\(/);
 });
 

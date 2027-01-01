@@ -1104,6 +1104,63 @@ test("C58 on the platform: separate consent, twenty contributors, private owner 
   } finally {await run.stop();rmSync(run.kept,{recursive:true,force:true,maxRetries:10,retryDelay:100});}
 });
 
+test("a phone's notice of a payment on the platform: sealed at once and only its owner's open vault has it; of any other notice nothing is kept (assessment 1.39)", async () => {
+  const run = await start(8843, { GATE: "list", ALLOWED_ACCOUNTS: `${A},${B}`, QUOTA_ACTS_PER_DAY: "50" });
+  try {
+    const owner = await signInAs(run, A), other = await signInAs(run, B), vault = newId();
+    assert.equal((await beginVault(run, owner.jar, vault)).status, 200);
+    assert.equal((await unlockAs(run, owner.jar, vault)).status, 200);
+    const call = (action: string, jar: Jar, body: unknown = {}) => send(run, `/api/${action}`, JSON.stringify(body), jar);
+    const keys = (await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"])) as CryptoKeyPair;
+    const pub = new Uint8Array((await crypto.subtle.exportKey("raw", keys.publicKey)) as ArrayBuffer), token = newInboxToken();
+    const post = (body: unknown, headers: Record<string, string> = { Authorization: `Bearer ${token}` }) => send(run, "/inbox/note", typeof body === "string" ? body : JSON.stringify(body), new Map(), { origin: null, headers: { "Content-Type": "application/json", ...headers } });
+    const notice = { title: "Purchase alert", body: `You made a purchase of $12.34 at ${MARKER} on your card ending in 4821.`, app: "Pebble" };
+    assert.deepEqual(await said(await post(notice)), [401, "no-inbox"], "the inbox is off");
+    assert.equal((await call("inbox/start", owner.jar, { key: base64url(pub), hash: await inboxHash(token) })).status, 200);
+    assert.deepEqual(await said(await post(notice, {})), [401, "no-inbox"]);
+    assert.deepEqual(await said(await post(notice, { Authorization: `Bearer ${newInboxToken()}` })), [401, "no-inbox"]);
+    assert.deepEqual(await said(await post(notice, { Authorization: `Bearer ${token}`, "Content-Type": "text/plain" })), [415, "content-type"]);
+    assert.deepEqual(await said(await post("title=Purchase")), [400, "bad-request"]);
+    assert.deepEqual(await said(await post({ title: "x".repeat(4096) })), [413, "too-big"]);
+    assert.equal((await send(run, "/inbox/note", null, new Map(), { method: "GET", origin: null })).status, 405);
+    type Listed = { notes: { id: string; at: number; sealed: string }[]; more: boolean; last: number | null; kept: boolean };
+    const listed = async (jar: Jar): Promise<Listed> => (await (await call("inbox/notes", jar)).json()) as Listed;
+    assert.deepEqual([(await listed(owner.jar)).last, (await listed(owner.jar)).notes], [null, []]);
+    // a code, or a friend's message: let go at once, and only that something came is known
+    const code = await post({ title: "Pebble", body: `Your verification code is 482913. ${MARKER}` });
+    assert.deepEqual([code.status, await code.json()], [200, { ok: true, kept: false }]);
+    const after = await listed(owner.jar);
+    assert.deepEqual([after.notes, after.kept, typeof after.last], [[], false, "number"]);
+    // a payment: kept, sealed, for the owner's open vault alone
+    const kept = await post(notice);
+    assert.deepEqual([kept.status, await kept.json()], [201, { ok: true, kept: true }]);
+    const { notes } = await listed(owner.jar);
+    assert.equal(notes.length, 1);
+    const opened = await openDrop(keys.privateKey, pub, notes[0]!.id, new Uint8Array(Buffer.from(notes[0]!.sealed, "base64url")));
+    assert.deepEqual([opened?.head.via, JSON.parse(new TextDecoder().decode(opened!.file))], ["notice", notice]);
+    assert.deepEqual(await said(await call("inbox/notes", new Map())), [401, "signed-out"]);
+    assert.deepEqual(await said(await call("inbox/notes", other.jar)), [423, "locked"]);
+    const otherVault = newId();
+    assert.equal((await beginVault(run, other.jar, otherVault)).status, 200);
+    assert.equal((await unlockAs(run, other.jar, otherVault)).status, 200);
+    assert.deepEqual((await listed(other.jar)).notes, []);
+    assert.equal(((await (await call("inbox/notes/delete", other.jar, { ids: [notes[0]!.id] })).json()) as { deleted: number }).deleted, 0);
+    const files: string[] = [];
+    const walk = (dir: string): void => { for (const name of readdirSync(dir)) { const path = join(dir, name); if (statSync(path).isDirectory()) walk(path); else files.push(path); } };
+    walk(join(run.kept, "state"));
+    for (const file of files) assert.equal(readFileSync(file).indexOf(Buffer.from(MARKER, "utf8")), -1, `${file} holds the notice`);
+    // written down: deleted; and with the vault erased, the secret lets nothing in
+    assert.deepEqual(await said(await call("inbox/notes/delete", owner.jar, { ids: [] })), [400, "bad-request"]);
+    assert.equal(((await (await call("inbox/notes/delete", owner.jar, { ids: [notes[0]!.id] })).json()) as { deleted: number }).deleted, 1);
+    assert.deepEqual((await listed(owner.jar)).notes, []);
+    assert.equal((await call("vault/erase", owner.jar, { vault })).status, 200);
+    assert.deepEqual(await said(await post(notice)), [401, "no-inbox"]);
+  } finally {
+    await run.stop();
+    rmSync(run.kept, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+  }
+});
+
 test("the inbox on the platform: a secret lets a PDF in, sealed at once; only its owner's open vault lists, fetches and deletes it (assessment 1.33)", async () => {
   const run = await start(8841, { GATE: "list", ALLOWED_ACCOUNTS: `${A},${B}`, QUOTA_ACTS_PER_DAY: "50" });
   try {

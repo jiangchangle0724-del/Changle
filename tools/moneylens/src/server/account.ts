@@ -32,9 +32,9 @@ import { isId } from "../core/ids";
 import { chunkTables, lastDay, pullChunks, pushChunks, startVault, vaultHeld, type Db } from "./chunks";
 import { consentNeeded, consentsGiven, recordConsent } from "./consent";
 import { carrySpent, eraseVault } from "./erase";
-import { deleteDrops, forgetInbox, getDrop, inboxKey, INBOX, listDrops, startInbox, stopInbox } from "./inbox";
+import { deleteDrops, deleteNotes, forgetInbox, getDrop, inboxKey, INBOX, listDrops, listNotes, startInbox, stopInbox } from "./inbox";
 import { isInboxHash, isPublicKey } from "../core/inbox-seal";
-import { fromBase64url } from "../core/ids";
+import { base64url, fromBase64url } from "../core/ids";
 import { queueMail } from "./mail";
 import { admits, type Config, type Gate } from "./gate";
 import { isAccount } from "./request";
@@ -257,7 +257,7 @@ export type Asked = { account: string; hash: string; action: string; body: Uint8
  */
 export type Answer = { status: number; json?: Record<string, unknown>; bytes?: Uint8Array; signedOut?: boolean; registry?: RegistryWork };
 
-export const ACTIONS: readonly string[] = ["session/end", "sessions", "sessions/end", "vault", "vault/start", "vault/open", "vault/lock", "vault/erase", "vault/exported", "consent", "consents", "sync/pull", "sync/push", "events", "usage", "feedback", "owner", "survey", "survey/save", "survey/delete", "survey/invite", "research", "research/join", "research/leave", "research/send", "owner/research", "inbox", "inbox/start", "inbox/stop", "inbox/get", "inbox/delete"];
+export const ACTIONS: readonly string[] = ["session/end", "sessions", "sessions/end", "vault", "vault/start", "vault/open", "vault/lock", "vault/erase", "vault/exported", "consent", "consents", "sync/pull", "sync/push", "events", "usage", "feedback", "owner", "survey", "survey/save", "survey/delete", "survey/invite", "research", "research/join", "research/leave", "research/send", "owner/research", "inbox", "inbox/start", "inbox/stop", "inbox/get", "inbox/delete", "inbox/notes", "inbox/notes/delete"];
 
 const no = (status: number, why: string, signedOut = false): Answer => ({ status, json: { ok: false, why }, ...(signedOut ? { signedOut } : {}) });
 
@@ -596,6 +596,18 @@ function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclu
       const ids = said(asked.body)?.ids;
       if (!Array.isArray(ids) || ids.length === 0 || ids.length > INBOX.waiting) return no(400, "bad-request");
       return { status: 200, json: { ok: true, deleted: deleteDrops(db, ids) } };
+    }
+    // (the notices of payments a phone passed on, each sealed: assessment 1.39)
+    case "inbox/notes": {
+      if (!isUnlocked(db, session.id)) return no(423, "locked");
+      const { notes, ...rest } = inboxKey(db) ? listNotes(db, now) : { notes: [], more: false, last: null, kept: false };
+      return { status: 200, json: { ok: true, notes: notes.map(({ id, at, sealed }) => ({ id, at, sealed: base64url(sealed) })), ...rest } };
+    }
+    case "inbox/notes/delete": {
+      if (!isUnlocked(db, session.id)) return no(423, "locked");
+      const ids = said(asked.body)?.ids;
+      if (!Array.isArray(ids) || ids.length === 0 || ids.length > 100) return no(400, "bad-request");
+      return { status: 200, json: { ok: true, deleted: deleteNotes(db, ids) } };
     }
     case "consent": {
       // What a person agreed to (CON-4; consent.ts): all of it or nothing, a line of the log when anything new was.
