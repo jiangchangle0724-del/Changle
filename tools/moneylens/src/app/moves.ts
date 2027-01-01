@@ -76,7 +76,7 @@ const offers = new WeakMap<Store, { values: Value[]; pairs: Pairing[] }>();
 
 /**
  * Two lines that could be one move, where only one reads like one (`pairMoves`, not `sure`): money out of one account and
- * the same amount into another a few days apart. Never paired by a guess; the person is asked (App.tsx, `UnsureMoves`),
+ * the same amount into another a few days apart. Never paired by a guess; the person is asked (ui/Same.tsx, `UnsureMoves`),
  * once for all that are worded like them. Each line in one at most, the likeliest first.
  */
 export function unsureMoves(store: Store): Pairing[] {
