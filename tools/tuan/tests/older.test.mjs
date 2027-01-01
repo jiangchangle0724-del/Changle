@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { createContext, runInContext } from "node:vm";
 import * as esbuild from "esbuild";
 import ts from "typescript";
 import { withOlder } from "../scripts/older.mjs";
@@ -119,6 +120,15 @@ test("an iPhone before iOS 16.4 reads a pasted list as any other phone does, eve
   }
 });
 
+test("iOS 15.0 and a browser of 2021 get what they lack of lists and things; one that has it keeps its own", async () => {
+  const { outputFiles: [{ text }] } = await esbuild.build({ entryPoints: [join(root, "src/client/since.ts")], bundle: true, write: false, format: "iife", target: ["es2019", "chrome80", "safari14.1"] });
+  const phone = createContext({});
+  runInContext(`delete Array.prototype.at; delete Object.hasOwn;${text}`, phone);
+  assert.equal(runInContext(`JSON.stringify([[1, 2, 3].at(-1), [1, 2, 3].at(0), [].at(-1) === undefined, [5].at(1) === undefined, Object.keys([1]).length, Object.hasOwn({ a: 1 }, "a"), Object.hasOwn({ a: 1 }, "toString"), Object.hasOwn(Object.create(null), "a")])`, phone), JSON.stringify([3, 1, true, true, 1, true, false, false]));
+  const newer = createContext({});
+  assert.equal(runInContext(`const [at, own] = [[].at, Object.hasOwn];${text};at === [].at && own === Object.hasOwn`, newer), true);
+});
+
 test("no script of the pages has a pattern left that such a phone can't read", async () => {
   const folder = new URL("../dist/client/tuan/assets/", import.meta.url);
   const left = [];
@@ -139,4 +149,13 @@ test("no script of the pages has a pattern left that such a phone can't read", a
   }
   assert.deepEqual(left, []);
   assert.ok(made > 60, `${made} made by src/engine/older.ts`);
+});
+
+test("nothing else the pages ask a phone for came after iOS 15, or they ask first whether it's there", async () => {
+  const LATER = /\.(?:toSorted|toReversed|toSpliced|findLast|findLastIndex|groupBy|withResolvers|isWellFormed|toWellFormed|isSubsetOf|symmetricDifference|showPicker|showPopover)\(|\bstructuredClone\(|\bURL\.(?:canParse|parse)\(|\bAbortSignal\.(?:timeout|any)\(|\bcrypto\.randomUUID\(|^(?!.*if \(ctx\.roundRect\)).*\.roundRect\(/;
+  const files = (await Promise.all(["src/client", "src/engine"].map((folder) => readdir(join(root, folder), { recursive: true })))).flatMap((names, n) => names.filter((name) => /\.tsx?$/.test(name)).map((name) => join(["src/client", "src/engine"][n], name)));
+  assert.ok(files.length > 150);
+  const found = [];
+  for (const file of files) for (const [n, line] of (await readFile(join(root, file), "utf8")).split("\n").entries()) if (LATER.test(line) && !/^\s*(?:\/\/|\*|\/\*)/.test(line)) found.push(`${file}:${n + 1} ${line.trim()}`);
+  assert.deepEqual(found, []);
 });

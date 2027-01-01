@@ -34,7 +34,7 @@ import type { IfOut, ShortAsk } from "../../engine/short";
 import { nextSlot, slotGroups, slotOf } from "../../engine/slots";
 import { vancouverClock, vancouverDay } from "../../engine/time";
 import { fullName, quantity, UNITS, weighed, weightOf, type Order, type Unit } from "../../engine/types";
-import { answerIssue, ApiFail, copyText, failWord, getMyOffer, getOrderSteps, moveOffer, moveOrder, moveOrders } from "../api";
+import { answerIssue, ApiFail, copyText, failWord, getMyOffer, getOrderSteps, moveOffer, moveOrder, moveOrders, newKey } from "../api";
 import { leave, useHalfway } from "../halfway";
 import { amountOf, clockSpan, inWeChat, type Key, saidAt, slotDayWords, slotWords, t, unitName, whenText } from "../i18n";
 import { saveCsv } from "../save";
@@ -99,7 +99,7 @@ export function MyOfferView({ offerId }: { offerId: string }) {
     if (page) packingFor(page.shop.slug, page.offer, page.now);
     else if (trouble === "stale" || trouble === "signin") clearPacking();
   }, [page, trouble]);
-  const [entry] = useState<string>(() => history.state?.orderView ?? crypto.randomUUID());
+  const [entry] = useState<string>(() => history.state?.orderView ?? newKey());
   const [view, setView] = useState<OrderView>(() => views.get(entry) ?? {
     filter: null, tools: false,
     place: "", slot: "", find: "", byTime: true, limit: PAGE_SIZE,

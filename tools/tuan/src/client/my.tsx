@@ -20,6 +20,7 @@
 //   /tuan/my/s/<shop>/run        送货路线: a round of deliveries, planned and then driven, a door at a time
 //   /tuan/my/apply               asking to open a shop, a step at a time
 //   /tuan/my/take/<key>          帮人开店 (T122): taking a shop somebody got ready, by its link
+import "./since";
 import { render, type VNode } from "preact";
 import { useLayoutEffect, useState } from "preact/hooks";
 import { BASE } from "../base";
