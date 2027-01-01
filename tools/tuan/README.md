@@ -2337,6 +2337,12 @@ Codex from card T2; `ui/Payments.tsx` at `/tuan/my/s/<shop>/pay`).
   and the earlier one, English or French), their subject lines, rows copied from online banking or a
   CSV, or lines typed by hand. Each notice gives an amount, who sent it, their message, the bank's
   reference (the same email pasted twice counts once) and the shop's order codes found in it.
+- **However it's copied** (T218, 2026-12-31). `tests/reconcile-many.test.ts` makes up payments and writes the bank's notices of them in
+  the layouts a mailbox or a bank's page gives. Where the reference stood on the line under its label, the word "Number" was
+  read as the reference of every one of them, and all after the first went as pasted twice: one payment in seven, and
+  nobody was told. A reference has a digit in it now, and may have `CAd1` in it without being a dollar. Money that went to somebody else
+  (`Your transfer of … to … was deposited`, a refund, with the order in its message) is never a payment. An order's code is taken out before a
+  line is read for money (`$20，7EDCXA` isn't 20.70). A line by hand or WeChat's is its order's own: `已转 32.5`, `18刀`, the sum under the code, or none said.
 - **Matching** (`matchNotices`): by the codes first (one payment may pay several orders: it's sure
   when the amount is what they come to together; otherwise it's one to check, and said why), then by
   the amount, and the name where several orders share it. A paid order says so, a cancelled one says
