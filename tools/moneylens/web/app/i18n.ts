@@ -4,6 +4,21 @@ export { getLang, onLang, setLang, type Lang } from "./first-words";
 
 const STRINGS = {
   // shared by screens that open later: what the first download no longer needs (2026-12-21)
+  budgetsWithin: { zh: "还剩 {left}", en: "{left} left" },
+  budgetsAhead: { zh: "按日子算多花了 {extra}", en: "{extra} ahead of the days so far" },
+  budgetsOver: { zh: "超出 {amount}", en: "{amount} over" },
+  goalsPlan: { zh: "到 {day}还差 {left}，每月约 {perMonth}", en: "{left} to go by {day}, about {perMonth} a month" },
+  goalsPast: { zh: "已过 {day}，还差 {left}", en: "{day} has passed, {left} to go" },
+  goalsLeft: { zh: "还差 {left}", en: "{left} to go" },
+  goalsNoBalance: { zh: "这个账户还没有带余额的账单", en: "This account has no statement with a balance yet" },
+  overviewFlow: { zh: "这几个月", en: "Month by month" },
+  overviewOut: { zh: "支出", en: "Money out" },
+  chartBars: { zh: "每月进账和支出，金额以 {currency} 计", en: "Monthly money in and out, amounts in {currency}" },
+  chartMonthSaid: { zh: "{month}：收入 {in}，支出 {out}", en: "{month}: {in} in, {out} out" },
+  chartMonthOut: { zh: "{month}：支出 {out}", en: "{month}: {out} out" },
+  chartMonths: { zh: "每个月的数", en: "Month by month" },
+  pullSync: { zh: "下拉同步", en: "Pull to sync" },
+  pullReady: { zh: "松开同步", en: "Release to sync" },
   dashStatements: { zh: "账单", en: "Statements" },
   // the month as a flower, and the months to choose between (ui/Bloom.tsx)
   monthsLabel: { zh: "选一个月看，金额以 {currency} 计", en: "Choose a month, amounts in {currency}" },
@@ -470,9 +485,6 @@ const STRINGS = {
   budgetsLines: { zh: "看这个月的每一笔", en: "See this month's transactions" },
   budgetsLinesNet: { zh: "整月净支出 {amount}", en: "Whole-month net spending {amount}" },
   budgetsLinesDifference: { zh: "预算只算到今天，退款多于花费时按 0 计；流水显示整月扣除退款后的净额。", en: "Budgets count through today and stop at zero when refunds exceed spending; transactions show the whole month's net after refunds." },
-  demoTag: { zh: "演示", en: "Demo" },
-  demoNotice: { zh: "账都是编的，关掉这一页就没了。", en: "Invented money. Close the page and it is gone." },
-  demoAbout: { zh: "了解心里有数", en: "About MoneyLens" },
   demoSample: { zh: "用示例账单试试", en: "Try a sample statement" },
   demoSaved: { zh: "已记在这个演示页面里，关掉或刷新就没了。", en: "Kept in this demo page only. Closing or reloading it clears it." },
   privacyStored: { zh: "这里存着什么", en: "What is stored here" },

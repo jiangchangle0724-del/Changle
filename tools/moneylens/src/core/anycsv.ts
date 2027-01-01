@@ -29,7 +29,8 @@
 import { CsvError, filled, parseCsv } from "./csv";
 import { makeDay, parseDay, type DateStyle, type Day, WEEKDAY } from "./dates";
 import type { AccountKind, CsvAmount, CsvLayout, ImportError, ParsedLine, ParsedStatement, Warning } from "./model";
-import { add, isCurrency, isMinor, parseAmount } from "./money";
+import { parseAmount } from "./amounts";
+import { add, isCurrency, isMinor } from "./money";
 import { MAX_LINES } from "./ofx";
 import { runningBalances } from "./reconcile";
 import { headerMark, plain, shown } from "./marks";

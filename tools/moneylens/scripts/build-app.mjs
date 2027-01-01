@@ -25,7 +25,7 @@
 // page's content security policy allows neither.
 //   node scripts/build-app.mjs           build once
 //   node scripts/build-app.mjs --watch   rebuild on change (plain names, nothing minified)
-import { checkBudget, firstScripts } from "./budget.mjs";
+import { checkBudget, DEMO_BUDGET, firstScripts } from "./budget.mjs";
 import { spelling, unpacking } from "./spelled.mjs";
 import { mixer } from "./mix.mjs";
 import { later, shops } from "./pack.mjs";
@@ -86,16 +86,11 @@ async function page(metafile, cssName, styles, demo = false) {
   if (inputs.has("src/app/ask.ts") || inputs.has("web/app/ui/Ask.tsx")) throw new Error("Ask must load with its sheet");
   // Discover static dependencies with the entry, without preloading lazy screens.
   const links = shared.map((file) => '<link rel="modulepreload" href="/assets/' + file + '" />');
-  // (the demo opens its vault at once: the merchants are asked for with its script)
-  if (demo) links.push(`<link rel="preload" href="/assets/${shopsName}" as="fetch" crossorigin />`);
-  // Link only the demo's static screens. Its Ask sheet uses the app's on-demand loader too.
-  if (demo) for (const file of styles) {
-    const name = file.split(/[-.]/)[0];
-    // (Stored and Pace are named after what they style: parts of several screens)
-    if (name === "Stored" || inputs.has(`web/app/ui/${name}.tsx`) || inputs.has(`web/app/ui/${name.toLowerCase()}.tsx`)) {
-      links.push('<link rel="stylesheet" href="/assets/' + file + '" />');
-    }
-  }
+  // (the demo opens its vault at once: the merchants are asked for with its script, in the way src/web/shopsload.ts asks)
+  if (demo) links.push(`<link rel="preload" href="/assets/${shopsName}" as="fetch" />`);
+  // (what stands over the demo's home has styles of its own; its later screens bring theirs, as the app's do)
+  const own = demo ? styles.filter((file) => inputs.has(`web/app/ui/${file.split(/[-.]/)[0]}.tsx`)) : [];
+  for (const file of own) links.push('<link rel="stylesheet" href="/assets/' + file + '" />');
   // esbuild rewrites literal imports. Keep those same filenames for a retry
   // under a fresh URL, without fetching a second manifest on startup.
   const screens = Object.entries(metafile.outputs)
@@ -105,6 +100,7 @@ async function page(metafile, cssName, styles, demo = false) {
     .replace("<!-- modulepreload -->", links.join("\n    "))
     .replace("__SCREENS__", [...screens, ...styles.filter((file) => !file.startsWith("Demo"))].join(" "));
   await writeFile(out + (demo ? "/demo.html" : "/index.html"), text);
+  return [cssName, ...own].map((file) => `${out}/assets/${file}`);
 }
 
 // PDF.js and its worker, each a plain script of its own (the page's policy lets scripts and workers come only from here).
@@ -175,9 +171,10 @@ const options = {
   plugins: [later, mixed],
 };
 
-// Building the demo separately keeps its in-memory server out of the app,
-// and its static imports from turning a lazy tab into a re-export stub.
-const demoOptions = { ...options, entryPoints: { demo: "web/demo/main.tsx", Ask: "web/app/ui/Ask.tsx" }, chunkNames: "demo-[name]-[hash]" };
+// Building the demo separately keeps its in-memory server out of the app. Its screens load when they are opened, as the
+// app's do, and have the app's names, by which one that failed to load is fetched afresh (web/app/ui/screen.tsx).
+const demoScreens = ["Ask", ...[...(await readFile("web/app/ui/screens.ts", "utf8")).matchAll(/import\("\.\/(\w+)"\)/g)].map(([, name]) => name)];
+const demoOptions = { ...options, entryPoints: { demo: "web/demo/main.tsx", ...Object.fromEntries(demoScreens.map((name) => [name, `web/app/ui/${name}.tsx`])) }, chunkNames: "demo-[name]-[hash]" };
 
 if (watch) {
   const pages = async ({ metafile }) => {
@@ -196,9 +193,11 @@ if (watch) {
   const cssName = `app-${createHash("sha256").update(code).digest("hex").slice(0, 8).toUpperCase()}.css`;
   await writeFile(`${out}/assets/${cssName}`, code);
   const styles = sheetNames(built.metafile);
-  await page(built.metafile, cssName, styles);
-  await page(demo.metafile, cssName, styles, true);
-  if (process.argv.includes("--budget")) checkBudget(built.metafile, `${out}/assets/${cssName}`);
+  const first = await page(built.metafile, cssName, styles), demoFirst = await page(demo.metafile, cssName, styles, true);
+  if (process.argv.includes("--budget")) {
+    checkBudget(built.metafile, first);
+    checkBudget(demo.metafile, demoFirst, { entry: "web/demo/main.tsx", limits: DEMO_BUDGET, name: "The demo's" });
+  }
   const outputs = { ...built.metafile.outputs, ...demo.metafile.outputs };
   const size = (ext) => Object.entries(outputs).reduce((sum, [name, file]) => sum + (name.endsWith(ext) ? file.bytes : 0), 0);
   console.log(`dist/app: scripts (app, demo and all screens) ${Math.round(size(".js") / 1024)} KB, styles ${Math.round(Buffer.byteLength(code) / 1024)} KB first + ${Math.round(size(".css") / 1024)} KB for screens and demo, the readers ${Math.round(readerCode.length / 1024)} KB (when a file is read), PDF.js ${Math.round(pdfCode.length / 1024)} KB and its worker ${Math.round(workerCode.length / 1024)} KB (when a PDF is chosen)`);

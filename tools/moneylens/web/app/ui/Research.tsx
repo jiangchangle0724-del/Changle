@@ -10,7 +10,8 @@ import { t, type Key } from "../i18n";
 import { appVersion, partsOf } from "../legal";
 import { BarList } from "./bars";
 import { monthText } from "./charts";
-import { dateText, downloadText, amountText, Note, useLang } from "./common";
+import { dateText, downloadText } from "./aside";
+import { amountText, Note, useLang } from "./common";
 import { choiceLabel, questionLabel } from "./Survey";
 import { countUsage } from "./usage";
 

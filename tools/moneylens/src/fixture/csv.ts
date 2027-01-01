@@ -13,7 +13,8 @@
  */
 import { csvPreview, readAnyCsv, readCsvAs, type CsvRead } from "../core/anycsv";
 import type { CsvLayout, ParsedStatement } from "../core/model";
-import { exponentOf, parseAmount } from "../core/money";
+import { parseAmount } from "../core/amounts";
+import { exponentOf } from "../core/money";
 import { reconcile } from "../core/reconcile";
 import { maskNumbers, tidy } from "../core/text";
 import { Inventor, isPlainNumber, numberLike, numberStyle, type NumberStyle, type Random } from "./invent";

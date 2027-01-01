@@ -42,3 +42,13 @@ test("the budget accepts the exact gzip size of separate responses and rejects o
   assert.throws(() => check({ js: js - 1, css }), /over budget: js\./);
   assert.throws(() => check({ js, css: css - 1 }), /over budget: css\./);
 });
+
+test("the demo has a limit of its own, over its own first scripts and every sheet its page links", () => {
+  const read = (path: string) => Buffer.from(path.repeat(100)), gz = (...paths: string[]) => paths.reduce((sum, path) => sum + gzipSync(read(path), { level: 9 }).length, 0);
+  const js = gz("demo.js", "shared.js", "common.js"), css = gz("app.css", "Demo.css"), lines: string[] = [];
+  const check = (limits: { js: number; css: number }) => checkBudget(meta, ["app.css", "Demo.css"], { limits, entry: "web/demo/main.tsx", name: "The demo's", read, log: (line) => lines.push(line) });
+  check({ js, css });
+  assert.deepEqual(lines.map((line) => /^ok {3}The demo's first (?:js|css): (\d+) bytes/.exec(line)?.[1]), [String(js), String(css)]);
+  assert.throws(() => check({ js: js - 1, css }), /^Error: The demo's first download over budget: js\./);
+  assert.throws(() => check({ js, css: css - 1 }), /over budget: css\./);
+});

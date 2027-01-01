@@ -2,7 +2,8 @@
 // what a new rule would change, and that one user's rules never touch another's (T-18).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CARD_PAYMENT, CATEGORIES, classify, guessMerchant, previewAlias, previewRule, ruleMatches, TRANSFER, type Alias, type Book, type Classifiable, type Rule } from "../src/core/classify";
+import { CARD_PAYMENT, CATEGORIES, classify, guessMerchant, ruleMatches, TRANSFER, type Alias, type Book, type Classifiable, type Rule } from "../src/core/classify";
+import { previewAlias, previewRule } from "../src/core/previews";
 
 const txn = (description: string, amount = -1000, more: Partial<Classifiable> = {}): Classifiable => ({ account: "chq", amount, description, ...more });
 const book = (more: Partial<Book> = {}): Book => ({ categories: CATEGORIES, rules: [], aliases: [], ...more });

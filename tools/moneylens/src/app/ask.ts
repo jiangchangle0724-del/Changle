@@ -7,7 +7,8 @@
 import { summarize } from "../core/analytics";
 import { CARD_PAYMENT } from "../core/classify";
 import { addDays, addMonths, daysBetween, monthOf, type Day } from "../core/dates";
-import { parseAmount, total } from "../core/money";
+import { parseAmount } from "../core/amounts";
+import { total } from "../core/money";
 import type { Rhythm } from "../core/recurring";
 import { fold } from "../core/text";
 import type { Store } from "../vault/sync";
