@@ -59,19 +59,21 @@ const SIGN: readonly (readonly [string, string])[] = [
   ["us ?\\$|usd ?|美[元金] ?", "USD"], ["ca?\\$|cad ?|加[币元] ?", "CAD"], ["hk ?\\$|hkd ?|港[币元] ?", "HKD"], ["nt ?\\$|twd ?|ntd ?|台币 ?", "TWD"], ["au?\\$|aud ?|澳[币元] ?", "AUD"], ["s\\$|sgd ?|新币 ?", "SGD"],
   ["\\$ ?", "$"], ["rmb ?|cny ?|人民币 ?|[¥￥] ?", "CNY"], ["jpy ?|日[元币] ?", "JPY"], ["€ ?|eur ?|欧元 ?", "EUR"], ["£ ?|gbp ?|英镑 ?", "GBP"], ["₩ ?|krw ?|韩[元币] ?", "KRW"],
 ];
-/** And after it. 「块」, 「元」: of whatever money is in use. */
-const UNIT: readonly (readonly [string, string])[] = [
-  ["美[元金刀]|usd|us dollars?|american dollars?", "USD"], ["加拿大元|加拿大币|加[币元刀]|cad|canadian(?: dollars?)?", "CAD"], ["港[币元纸]|hkd|hong kong dollars?", "HKD"], ["新?台币|twd|ntd", "TWD"], ["澳[币元]|aud", "AUD"],
-  ["新加?坡?币|sgd", "SGD"], ["(?:块|元)?人民币|rmb|cny|yuan|kuai", "CNY"], ["日[元币]|円|yen|jpy", "JPY"], ["欧元?|euros?|eur", "EUR"], ["英?镑|quid|gbp|pounds sterling", "GBP"], ["韩[元币]|won|krw", "KRW"],
-  ["刀|dollars?|bucks?", "$"], ["块大洋|块钱|块|元钱|元|圆|蚊", ""],
-];
-const ends = "(?![a-z])", anyOf = (list: readonly (readonly [string, string])[]): string => list.map(([said]) => said).join("|");
+/** And after it, in Chinese and in English. 「块」, 「元」, 「蚊」: of whatever money is in use. */
+const UNIT: readonly (readonly [string, string])[] = ([
+  ["美[元金刀]", "usd|us dollars?|american dollars?", "USD"], ["加拿大元|加拿大币|加[币元刀]", "cad|canadian(?: dollars?)?", "CAD"], ["港[币元纸]", "hkd|hong kong dollars?", "HKD"], ["新?台币", "twd|ntd", "TWD"], ["澳[币元]", "aud", "AUD"],
+  ["新加?坡?币", "sgd", "SGD"], ["(?:块|元)?人民币", "rmb|cny|yuan|kuai", "CNY"], ["日[元币]|円", "yen|jpy", "JPY"], ["欧元?", "euros?|eur", "EUR"], ["英?镑", "quid|gbp|pounds sterling", "GBP"], ["韩[元币]", "won|krw", "KRW"],
+  ["刀", "dollars?|bucks?", "$"], ["块钱|块|元钱|元|圆|蚊", "", ""],
+] as const).map(([han, latin, money]) => [latin ? `${han}|(?:${latin})(?![a-z])` : han, money] as const);
+const anyOf = (list: readonly (readonly [string, string])[]): string => list.map(([said]) => said).join("|");
 const signOf = (said: string): string | undefined => SIGN.find(([one]) => new RegExp(`^(?:${one})$`).test(said))?.[1];
 const unitOf = (said: string): string | undefined => UNIT.find(([one]) => new RegExp(`^(?:${one})$`).test(said))?.[1];
 const ONE = "一二两三四五六七八九", digitOf = (said: string): number => (/\d/.test(said) ? Number(said) : numberInHan(said));
-/** "86.5", "$86.50", "86块5", "1.2k", 「三千」 written "3千"; with what comes after 「块」: "5", "5毛", "半". */
-const IN_FIGURES = new RegExp(`^([+-])?(${anyOf(SIGN)})?(${FIGURES})(?: ?([千万]|k(?![a-z])))?(?: ?(${anyOf(UNIT)})${ends}(?!店)(?:([\\d${ONE}])[毛角](?:([\\d${ONE}])分?)?|(\\d{1,2}|[${ONE}])(?![\\d.]| ?[个杯份张天点号月年十百千]|三?文鱼|花肉)|(半))?钱?)?`);
-const IN_HAN = new RegExp(`^(${HAN})(?:(${anyOf(UNIT)})(?!店)(?:([\\d${ONE}])[毛角]?(?:([\\d${ONE}])分?)?(?![\\d.个杯份张天点十百千]|文鱼|花肉)|(半))?|([毛角]))钱?`);
+/** What comes straight after the few cents of 「86 块 5」 where they are none: a count, a day, and a few things whose name begins with a number. */
+const NO_CENTS = "[\\d.]| ?[个杯份张天点号日月年十百千/]|文鱼|花肉";
+/** "86.5", "$86.50", "86块5", "1.2k", 「三千」 written "3千"; with what comes after 「块」 (not 「块钱」): "5", "5毛", "半". */
+const IN_FIGURES = new RegExp(`^([+-])?(${anyOf(SIGN)})?(${FIGURES})(?: ?([千万]|k(?![a-z])))?(?: ?(${anyOf(UNIT)})(?!店)(?:([\\d${ONE}])[毛角](?:([\\d${ONE}])分?(?!${NO_CENTS}))?|(\\d{1,2}|[${ONE}])(?!${NO_CENTS})|(半))?钱?)?`);
+const IN_HAN = new RegExp(`^(${HAN})(?:(${anyOf(UNIT)})(?!店)(?:([\\d${ONE}])[毛角]?(?:([\\d${ONE}])分?)?(?!${NO_CENTS})|(半))?|([毛角]))钱?`);
 const SMALL = /^(?:(\d{1,2})|([一二两三四五六七八九]))(?: ?(?:[毛角]|(cents?|¢)))(?:([一二三四五六七八九\d])分?)?钱?(?![a-z])/;
 /** Chinese figures with nothing after them are an amount only where they are large enough to be no count: 「房租一千八」. */
 const LARGE = new RegExp(`^(${HAN})(?=$|[\\s，,；;。、!！\\n]|[a-z])`);
@@ -79,7 +81,7 @@ const LARGE = new RegExp(`^(${HAN})(?=$|[\\s，,；;。、!！\\n]|[a-z])`);
 const ONES = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" "), TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split(" ");
 const IN_WORDS = new RegExp(`^(?:(a|${ONES.slice(0, 9).join("|")}) hundred(?: and)?)?(?: ?(${TENS.join("|")}))?(?:[ -]?(${[...ONES].reverse().join("|")}))? (dollars?|bucks?|cents?|euros?|yen|yuan)(?![a-z])`);
 /** After a number with no sign of money: how many there were, or a time. */
-const COUNTED = /^ ?(?:[个只杯瓶份碗次张人位斤克磅件双盒袋箱罐枝台晚号日岁楼路街升寸折度顿针颗块粒把根桶扎套期]|支(?!付)|本(?!子)|包(?![子裹邮])|条(?!形)|点(?![心菜餐外单])|天(?![然猫])|月(?![饼票卡费租])|年(?![费货糕卡夜])|打(?![车球印扫游包的电针牌赏折火])|场(?!地)|节(?![日目])|串(?!串)|堂(?!食)|公[斤里]|千克|小时|分钟|星期|礼拜|(?:%|x|am|pm|a\.m|p\.m|k?g|lbs?|oz|m?l|k?m|cm|hrs?|hours?|min(?:ute)?s?|days?|nights?|weeks?|months?|years?|people|persons?|ppl|pcs?|pieces?|packs?|cups?|st|nd|rd|th)(?![a-z]))/;
+const COUNTED = /^ ?(?:[个只杯瓶份碗次张人位斤克磅件双盒袋箱罐枝台号日岁楼路街升寸折度顿针颗块粒把根桶扎套期]|支(?!付)|晚(?![饭餐上])|本(?!子)|包(?![子裹邮])|条(?!形)|点(?![心菜餐外单])|天(?![然猫])|月(?![饼票卡费租])|年(?![费货糕卡夜])|打(?![车球印扫游包的电针牌赏折火])|场(?!地)|节(?![日目])|串(?!串)|堂(?!食)|公[斤里]|千克|小时|分钟|星期|礼拜|(?:%|x|am|pm|a\.m|p\.m|k?g|lbs?|oz|m?l|k?m|cm|hrs?|hours?|min(?:ute)?s?|days?|nights?|weeks?|months?|years?|people|persons?|ppl|pcs?|pieces?|packs?|cups?|st|nd|rd|th)(?![a-z]))/;
 /** So many of something, by its plural ("3 coffees"), up to two dozen. */
 const SEVERAL = /^ [a-z]+[^aius\W\d]s(?![a-z])/;
 /** After one with a point in it: a weight, a length, a time. */
