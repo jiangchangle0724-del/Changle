@@ -1848,7 +1848,8 @@ export async function homeBook(db: D1Database, now: number, when: Promise<Availa
       photo: goods.find((item) => item.photo)?.photo ?? null,
       // (each good once, whatever its options)
       goods: [...new Set(goods.map((item) => item.name))].slice(0, 12),
-      items: goods.length,
+      // (a good's options are one good, here and below, as in the title: src/engine/title.ts)
+      items: new Set(goods.map((item) => item.name)).size,
       weighed: goods.some((item) => weighed(item.unit)),
       pickups: num(of(points.results, id, (count) => count.n)[0] ?? 0),
       areas: areas.map((area) => area.label),
@@ -2416,7 +2417,7 @@ export async function shopsOf<More>(db: D1Database, email: string, all: boolean,
                AND EXISTS (SELECT 1 FROM items i WHERE i.offer_id = f.id AND i.price > 0
                  AND (i.stock IS NULL OR i.stock - i.sold >= i.least)) AS orderable,
              (SELECT i.photo FROM items i WHERE i.offer_id = f.id AND i.photo IS NOT NULL ORDER BY i.pos LIMIT 1) AS photo,
-             (SELECT COUNT(*) FROM items i WHERE i.offer_id = f.id) AS n_goods
+             (SELECT COUNT(DISTINCT i.name) FROM items i WHERE i.offer_id = f.id) AS n_goods
            FROM offers f JOIN offer_tally t ON t.offer_id = f.id WHERE f.shop_id = ? ORDER BY f.kind = 'store' DESC, f.created_at DESC LIMIT 30`,
         )
         .bind(text(shop.id)),

@@ -2400,7 +2400,7 @@ export function Editor({ slug, from, offerId }: { slug: string | null; from: str
                     <button type="button" class="row-btn" onClick={() => go(1)}>
                       <span class="mine-what">
                         <strong>{titleOf(draft) || t("wizNoTitle")}</strong>
-                        <span class="hint">{t("wizGoods", { n: draft.items.length })}</span>
+                        <span class="hint">{t("wizGoods", { n: new Set(draft.items.map((item) => item.name.trim())).size })}</span>
                       </span>
                       <IconNext />
                     </button>
