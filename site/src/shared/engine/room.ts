@@ -25,7 +25,7 @@ import {
 } from "../protocol";
 import { maskDanmu } from "../dj/danmu";
 import { midnightOk } from "../dj/midnight";
-import { EVE_STEPS, EVE_TOLD_MS, eveKey, eveView, FILM_MOST, isNye, LAMP_CHARS, lampCut, STEP_IN_MS, stepAfter, TEST_IN_MS, type EveData, type EveHas, type EveStep } from "../eve";
+import { EVE_STEPS, EVE_TOLD_MS, eveKey, eveView, FILM_LATE_S, FILM_MOST, FILM_TELLS_MS, isNye, LAMP_CHARS, lampCut, SOON_S, STEP_IN_MS, stepAfter, TEST_FILM_MS, TEST_IN_MS, type EveData, type EveHas, type EveStep } from "../eve";
 import { SFX, SFX_TIMES } from "../dj/sfx";
 import { freeColor, isHat, SEAT_COLORS, seedColor, type Hat } from "../looks";
 import { FEELS, LOUD, READY, STYLES, VOICED, type Feel } from "../loud";
@@ -705,20 +705,35 @@ export class RoomEngine {
           e.song = a.song;
           this.out.changed = true;
         }
-        if (a.go === "stop") this.showOver();
+        const now = this.h.now();
+        const film = (this.bigScreen() && e.has?.film) || 0;
+        if (a.go === "stop") this.stopShow();
         else if (a.go === "rest") this.lampsUp();
-        else if (a.go === "next") this.showOn(e.show ? stepAfter(e.show.step, e, this.bigScreen()) : null);
+        else if (a.go === "next") this.showNext();
         else if (a.go === "test") {
           // (not over somebody's night at the decks, nor over the real one)
           if (d.game?.id === "dj" || (e.show && !e.show.test)) return;
+          if (film) return this.roll(key, now + TEST_FILM_MS, film, true);
           this.showOver();
-          const at = this.h.now() + TEST_IN_MS;
-          this.nextFire = at + FIRE_AGAIN_MS;
+          const at = now + TEST_IN_MS;
           e.show = { key, step: "sky", at, n: this.showN(), test: true };
-          this.event({ k: "fire", by: pid, say: "newyear", at, eve: key, test: true });
+          this.countIn(e.show);
           this.out.changed = true;
-        } else if (a.go && EVE_STEPS.includes(a.go) && a.go !== "sky" && d.game?.id !== "dj") {
-          e.show ??= { key, step: "sky", at: this.h.now(), n: this.showN(), ...(e.done !== undefined && e.done < this.h.now() ? {} : { test: true as const }) };
+        } else if (a.go === "film" && d.game?.id !== "dj") {
+          if (!film || (e.show && !e.show.test && e.show.step !== "film" && e.show.at > now)) return;
+          // the night itself, and less of it left than the film is long: it joins it, and ends on time
+          const at = typeof a.at === "number" && midnightOk(key, now, this.h.anyDay) ? a.at : 0;
+          if (at > now + FILM_LATE_S * 1000 && at < now + (film + SOON_S) * 1000) {
+            e.rolled = at;
+            this.roll(key, at, film);
+          } else if (at ? at <= now : e.done !== undefined && e.done < now) {
+            // (the year has begun: only to see it once more)
+            this.showOver();
+            e.show = { key, step: "film", at: now + STEP_IN_MS, film: true, n: this.showN() };
+            this.out.changed = true;
+          } else this.roll(key, now + STEP_IN_MS + film * 1000, film, true);
+        } else if (a.go && EVE_STEPS.includes(a.go) && a.go !== "sky" && a.go !== "film" && d.game?.id !== "dj") {
+          e.show ??= { key, step: "sky", at: now, n: this.showN(), ...(e.done !== undefined && e.done < now ? {} : { test: true as const }) };
           this.showOn(a.go);
         }
         return;
@@ -875,16 +890,70 @@ export class RoomEngine {
     const { d } = this;
     const now = this.h.now();
     if (d.game?.id === "dj" || !midnightOk(a.key, now, this.h.anyDay) || !(a.at > now + 1000 && a.at < now + EVE_TOLD_MS) || this.nextFire === a.at + FIRE_AGAIN_MS || Math.abs((d.eve?.done ?? 0) - a.at) < 600_000) return;
-    this.nextFire = a.at + FIRE_AGAIN_MS;
-    this.out.soon = true;
     if (isNye(a.key)) {
+      // (the film is on, and counts down to it: it goes on)
+      const on = d.eve?.show;
+      if (on?.step === "film" && !on.test && on.zero && Math.abs(on.zero - a.at) < 5000) return this.countIn({ key: on.key, at: on.zero });
       this.showOver();
       const e = (d.eve ??= { lamps: {} });
-      e.done = a.at;
       e.show = { key: a.key, step: "sky", at: a.at, n: this.showN() };
       this.out.changed = true;
     }
-    this.event({ k: "fire", by: pid, say: "newyear", at: a.at, eve: a.key });
+    this.countIn({ key: a.key, at: a.at }, pid);
+  }
+
+  /** Every screen hears of a midnight, or of one that is tried out: once. */
+  private countIn(m: { key: string; at: number; test?: true }, by = this.d.host) {
+    if (this.nextFire === m.at + FIRE_AGAIN_MS) return;
+    this.nextFire = m.at + FIRE_AGAIN_MS;
+    this.out.soon = true;
+    if (!m.test && isNye(m.key)) (this.d.eve ??= { lamps: {} }).done = m.at;
+    this.event({ k: "fire", by, say: "newyear", at: m.at, eve: m.key, ...(m.test ? { test: true as const } : {}) });
+  }
+
+  /** The big screen's film, `secs` long, so that it ends at `zero`: the midnight, or one that is tried out. */
+  private roll(key: string, zero: number, secs: number, test = false) {
+    this.showOver();
+    const e = (this.d.eve ??= { lamps: {} });
+    e.show = { key, step: "film", at: Math.round(zero - secs * 1000), zero, film: true, n: this.showN(), ...(test ? { test: true as const } : {}) };
+    this.setTimer("eve", Math.max(this.h.now(), zero - FILM_TELLS_MS));
+    this.out.changed = true;
+  }
+
+  /** The end of the film is near: every screen is told of it; and at its last second the year begins. */
+  private filmDue() {
+    const show = this.d.eve?.show;
+    if (show?.step !== "film" || !show.zero) return;
+    this.countIn({ key: show.key, at: show.zero, ...(show.test ? { test: true as const } : {}) });
+    if (this.h.now() < show.zero) return this.setTimer("eve", show.zero);
+    this.toSky();
+  }
+  private toSky() {
+    const e = this.d.eve;
+    if (!e?.show?.zero) return;
+    this.clearTimer("eve");
+    const { zero, ...show } = e.show;
+    e.show = { ...show, step: "sky", at: zero, n: this.showN() };
+    this.out.changed = true;
+  }
+
+  /** No more of it. Of the film alone, when midnight is less than a minute away: every phone has heard of that, and it is counted in without the film. */
+  private stopShow() {
+    const show = this.d.eve?.show;
+    if (show?.step !== "film" || show.test || !show.zero || show.zero - this.h.now() > 61_500) return this.showOver();
+    this.countIn({ key: show.key, at: show.zero });
+    delete show.film;
+    this.toSky();
+  }
+
+  /** On to what comes after this step, said by the host's hand. The film: tried out, to its last seconds; on the night, enough of it (the countdown comes by itself). */
+  private showNext() {
+    const e = this.d.eve;
+    const show = e?.show;
+    if (!e || !show) return;
+    if (show.step !== "film") return this.showOn(stepAfter(show.step, e, this.bigScreen()));
+    if (!show.test || !show.zero) return this.stopShow();
+    if (show.zero - this.h.now() > TEST_IN_MS + 1000) this.roll(show.key, this.h.now() + TEST_IN_MS, (show.zero - show.at) / 1000, true);
   }
 
   private lastShow = 0;
@@ -929,6 +998,7 @@ export class RoomEngine {
   private showOver() {
     const e = this.d.eve;
     if (!e?.show) return;
+    this.clearTimer("eve");
     // (tried out: the wishes are still to go up)
     if (e.show.test) for (const l of Object.values(e.lamps)) delete l.up;
     this.showN();
@@ -936,16 +1006,25 @@ export class RoomEngine {
     this.out.changed = true;
   }
 
-  /** A big screen's word on 零点节目: what it has ready, that midnight is near, that the last wishes may go, that a step is over on it. */
-  screenEve(a: { key?: unknown; at?: unknown; has?: unknown; done?: unknown; rest?: unknown }, sid = "") {
+  /** A big screen's word on 零点节目: what it has ready, that its film begins, that midnight is near, that the last wishes may go, that a step is over on it. */
+  screenEve(a: { key?: unknown; at?: unknown; roll?: unknown; has?: unknown; done?: unknown; rest?: unknown }, sid = "") {
     const { d } = this;
     if (sid && (!validPid(sid) || d.banned.includes(sid) || d.seats.some((s) => s.id === sid))) return;
     if (!d.seats.length || !eveKey(this.h.now(), this.h.anyDay)) return;
-    if (typeof a.key === "string" && typeof a.at === "number") return this.midnight(d.host, { key: a.key, at: a.at });
+    if (typeof a.key === "string" && typeof a.at === "number") {
+      if (a.roll === undefined) return this.midnight(d.host, { key: a.key, at: a.at });
+      // its own film of the year, so long before midnight that it ends with the year. Once: the host may have had enough of it
+      const now = this.h.now();
+      const secs = num(a.roll, 5, FILM_MOST);
+      if (!secs || d.game?.id === "dj" || !isNye(a.key) || !midnightOk(a.key, now, this.h.anyDay) || (d.eve?.show && !d.eve.show.test)) return;
+      if (a.at > now + (secs + SOON_S + 5) * 1000 || a.at < now + FILM_LATE_S * 1000 || Math.abs((d.eve?.rolled ?? 0) - a.at) < 600_000) return;
+      (d.eve ??= { lamps: {} }).rolled = a.at;
+      return this.roll(a.key, a.at, secs);
+    }
     if (a.has !== undefined) {
       const h = (a.has ?? {}) as { film?: unknown; sing?: unknown };
       const film = num(h.film, 1, FILM_MOST);
-      const has: EveHas = { ...(film ? { film: Math.round(film) } : {}), ...(h.sing === true ? { sing: true } : {}) };
+      const has: EveHas = { ...(film ? { film: Math.round(film * 100) / 100 } : {}), ...(h.sing === true ? { sing: true } : {}) };
       if (JSON.stringify(has) !== JSON.stringify(d.eve?.has ?? {})) {
         (d.eve ??= { lamps: {} }).has = has;
         this.out.changed = true;
@@ -953,7 +1032,10 @@ export class RoomEngine {
     }
     const show = d.eve?.show;
     if (a.rest === true) this.lampsUp();
-    if (show && a.done === show.n) this.showOn(stepAfter(show.step, d.eve!, this.bigScreen()));
+    if (!show || a.done !== show.n) return;
+    if (show.step !== "film") return this.showOn(stepAfter(show.step, d.eve!, this.bigScreen()));
+    // over before its time: it won't play. In the last minute the site's own countdown takes its place, sooner the table is back
+    if (!show.zero || show.zero - this.h.now() > 2000) this.stopShow();
   }
 
   /** The game on now is one a big screen runs (it stays on with nobody seated). */
@@ -1096,6 +1178,10 @@ export class RoomEngine {
           this.d.host = next.id;
           this.event({ k: "host", pid: next.id });
         }
+        continue;
+      }
+      if (ready.key === "eve") {
+        this.filmDue();
         continue;
       }
       if (ready.key === "wish") {

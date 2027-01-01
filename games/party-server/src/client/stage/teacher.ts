@@ -2,16 +2,17 @@
 // drawn in one go. What a surface is made of comes with its colour: skin that lets a little light
 // through, hair that shines along its strands, knitted bands, cloth, metal, the glove that glows. The
 // face is painted on in the shader (face.ts), so it blinks, looks round, laughs and counts along.
-import { BufferAttribute, BufferGeometry, Color, MeshDepthMaterial, MeshStandardMaterial, RGBADepthPacking, Skeleton, SkinnedMesh, Vector2, Vector4, type Texture } from "three";
+import { BufferAttribute, BufferGeometry, Color, MeshDepthMaterial, MeshStandardMaterial, RGBADepthPacking, Skeleton, SkinnedMesh, Vector2, Vector3, Vector4, type Texture } from "three";
 import type { Pose } from "../coach/pose";
 import { Body, type Fit } from "./body";
 import { FACE_GLSL, LOOKS, faceUniforms, type FaceUniforms, type Look } from "./face";
 import type { Grip } from "./fingers";
 import type { Suit } from "./suit";
+import { PARTS, PATTERNS, WEAVE_GLSL, type Part, type Pattern } from "./weave";
 
 const SLOTS = 32;
-export type Stuff = "plain" | "skin" | "hair" | "cloth" | "knit" | "metal" | "glow" | "satin" | "denim";
-const STUFF: readonly Stuff[] = ["plain", "skin", "hair", "cloth", "knit", "metal", "glow", "satin", "denim"];
+export type Stuff = "plain" | "skin" | "hair" | "cloth" | "knit" | "metal" | "glow" | "satin" | "denim" | "sequin";
+const STUFF: readonly Stuff[] = ["plain", "skin", "hair", "cloth", "knit", "metal", "glow", "satin", "denim", "sequin"];
 /** roughness, metalness, how much it shines by itself */
 const FINISH: Record<Stuff, readonly [number, number, number]> = {
   plain: [0.42, 0, 0.02],
@@ -23,12 +24,15 @@ const FINISH: Record<Stuff, readonly [number, number, number]> = {
   glow: [0.45, 0, 0.62],
   satin: [0.30, 0.10, 0.03],
   denim: [0.82, 0, 0],
+  sequin: [0.24, 0.80, 0.10],
 };
 
 export interface Paint {
   color: string;
   stuff?: Stuff;
   finish?: readonly [number, number, number];
+  /** what's all over it: which pattern, its colour, how big one of it is (m), how much of the colour (1) */
+  all?: readonly [Pattern, string, number, number?];
 }
 
 /** Everything about one costume that isn't its shape. */
@@ -41,6 +45,9 @@ export interface Attire {
   eyes?: string;
   brows?: string;
   lips?: readonly [color: string, much: number];
+  /** what's on the eyelids, and little stones under the eyes */
+  shadow?: readonly [color: string, much: number];
+  gems?: string;
   /** eyelashes 0 to 1, brows how thick (1: hers) */
   lashes?: number;
   browed?: number;
@@ -57,6 +64,18 @@ export interface Attire {
 interface Uniforms extends FaceUniforms {
   uCol: { value: Vector4[] };
   uMat: { value: Vector4[] };
+  /** each colour: which part of the body, which pattern, how big, how much it folds; the pattern's colour and how much of it */
+  uWear: { value: Vector4[] };
+  uInk: { value: Vector4[] };
+  uBend: { value: Vector4 };
+  uTrunk: { value: Vector4 };
+  uHems: { value: Vector4 };
+  uFrame: { value: Vector4 };
+  /** how far each shoulder's cap comes down as its arm hangs (R, L), and which way is up for the chest */
+  uDrop: { value: Vector2 };
+  uChestY: { value: Vector3 };
+  /** how much narrower the jaw gets towards the chin */
+  uJaw: { value: number };
   uTip: { value: Vector4 };
   uTipAt: { value: Vector2 };
   uStripe: { value: Vector4 };
@@ -75,9 +94,17 @@ attribute vec4 aTag;
 attribute vec4 aRun;
 uniform vec4 uCol[${SLOTS}];
 uniform vec4 uMat[${SLOTS}];
+uniform vec4 uWear[${SLOTS}];
+uniform vec4 uInk[${SLOTS}];
 uniform vec4 uLegs[8];
+uniform vec2 uDrop;
+uniform vec3 uChestY;
+uniform vec4 uFaceAt;
+uniform float uJaw;
 varying vec4 vCol;
 varying vec4 vMat;
+varying vec4 vWear;
+varying vec4 vInk;
 varying vec4 vRun;
 varying vec4 vTag;
 varying vec3 vRest;
@@ -104,6 +131,8 @@ vec3 outOfLegs(vec3 p) {
 const FRAG = /* glsl */ `
 varying vec4 vCol;
 varying vec4 vMat;
+varying vec4 vWear;
+varying vec4 vInk;
 varying vec4 vRun;
 varying vec4 vTag;
 varying vec3 vRest;
@@ -118,6 +147,7 @@ uniform vec3 uRimB;
 uniform float uRim;
 uniform vec4 uFlash;
 ${FACE_GLSL}
+${WEAVE_GLSL}
 float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 float strand(float x) { float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(hash1(i), hash1(i + 1.0), f); }
 float band(float d, float w) { float a = fwidth(d) + 1e-5; return 1.0 - smoothstep(w - a, w + a, abs(d)); }
@@ -128,8 +158,11 @@ vec3 base = vCol.rgb;
 float glow = vCol.a;
 int stuff = int(vMat.w + 0.5);
 int slot = int(vTag.x * 255.0 + 0.5);
-float shineMore = 0.0;
 float st = 0.0;
+float hgt = 0.0;
+float deep = 1.0;
+vec3 tilt = vec3(0.0);
+bool woven = stuff == 3 || stuff == 7 || stuff == 8 || stuff == 9;
 Drawn fc = Drawn(base, 0.0, vec3(0.0, 0.0, 1.0), 0.0);
 if (stuff == 1) {
   vec2 p = (vRest.xy - uFaceAt.xy) * uFaceAt.w;
@@ -137,6 +170,23 @@ if (stuff == 1) {
     float aa = 0.75 * max(length(dFdx(p)), length(dFdy(p)));
     fc = drawFace(p, base, aa);
     fc.col = mix(base, fc.col, smoothstep(0.02, 0.2, vRestN.z));
+  } else {
+    // the body: warmer where the bones are near the skin (knees, elbows, fingertips), the knee's cap, the collarbones
+    vec3 P = vec3(abs(vRest.x), vRest.yz);
+    vec3 k = P - vec3(uFrame.z + 0.0346, 0.442, 0.050);
+    float cap = exp(-dot(k.xy, k.xy) / 0.00085) * smoothstep(-0.02, 0.02, P.z);
+    vec3 e = P - vec3(uFrame.x + 0.256, 1.219, -0.045);
+    float elbow = exp(-dot(e, e) / 0.0016);
+    float tips = smoothstep(uFrame.x + 0.628, uFrame.x + 0.668, P.x);
+    fc.col = mix(base, base * vec3(1.02, 0.70, 0.68), clamp(cap * 0.50 + elbow * 0.55 + tips * 0.45, 0.0, 0.7));
+    float ring = length(k.xy * vec2(1.0, 0.85)) - 0.033;
+    fc.col = mix(fc.col, base * vec3(0.86, 0.66, 0.64), 0.34 * exp(-ring * ring / 0.000060) * smoothstep(0.012, -0.020, k.y) * smoothstep(-0.02, 0.02, P.z));
+    vec2 c = P.xy - vec2(0.016, 1.366);
+    float t = clamp(dot(c, vec2(0.975, 0.222)), 0.0, 0.115);
+    float d = length(c - vec2(0.975, 0.222) * t - vec2(0.0, 0.006 * sin(t * 27.0)));
+    float bone = smoothstep(-0.01, 0.02, P.z) * smoothstep(0.125, 0.06, P.x);
+    hgt = 0.0042 * cap + (0.0034 * exp(-d * d / 0.000050)) * bone;
+    fc.col = mix(fc.col, base * vec3(0.84, 0.64, 0.62), 0.30 * bone * exp(-pow((d - 0.0115) / 0.0050, 2.0)) * step(c.y, t * 0.23 + 0.004));
   }
   base = fc.col;
 } else if (stuff == 2) {
@@ -170,6 +220,62 @@ if (uPrintAt.w > 0.5 && (stuff == 3 || stuff == 7) && vRestN.z > 0.1 && vRest.z 
     base = mix(base, pr.rgb, pr.a * smoothstep(0.1, 0.3, vRestN.z));
   }
 }
+if (woven) {
+  int part = int(vWear.x + 0.5);
+  Spot sp = spotOf(part, vRest);
+  bool fine = uTrunk.w > 0.5;
+  vec2 c = fine ? creased(part, sp, vRest, 1.7 + sp.side * 2.3) : vec2(0.0, 1.0);
+  hgt = c.x * vWear.w;
+  deep = mix(1.0, c.y, min(1.0, vWear.w));
+  vec2 uv = vec2(sp.round * (part == 3 ? 0.200 : sp.thick), sp.along);
+  int kind = int(vWear.y + 0.5);
+  if (kind > 0 && kind != 5) {
+    vec2 pt = patterned(kind, uv, vWear.z);
+    base = mix(base, vInk.rgb, pt.x * vInk.a);
+    hgt += pt.y * 0.0006;
+  }
+  if (stuff == 9) {
+    // sequins: each turned its own way, so they catch the light one after another
+    vec2 q = uv / 0.0062; q.x += 0.5 * mod(floor(q.y), 2.0);
+    vec2 id = floor(q);
+    float far = smoothstep(0.5, 1.6, max(fwidth(q.x), fwidth(q.y)));
+    tilt = (vec3(rnd2(id), rnd2(id + 17.3), rnd2(id + 41.7)) - 0.5) * mix(1.15, 0.30, far);
+    float disc = 1.0 - smoothstep(0.42, 0.52, length(fract(q) - 0.5));
+    base *= mix(mix(0.30, 0.72 + 0.62 * rnd2(id + 7.1), disc), 0.80, far);
+  } else if (fine) {
+    float t = threads(stuff, uv);
+    hgt += (t - 0.5) * 0.00010;
+    base *= 1.0 + (t - 0.5) * (stuff == 8 ? 0.34 : 0.14);
+    if (stuff == 8) {
+      // denim: uneven yarn down its length, worn paler on the thighs and the knees
+      float slub = vnoise(vec2(uv.x * 640.0, uv.y * 26.0)) * 0.6 + vnoise(vec2(uv.x * 230.0, uv.y * 12.0 + 7.0)) * 0.4;
+      base *= 0.86 + 0.28 * slub;
+      if (part == 2) {
+        float worn = (hill(sp.along - 0.20, 0.13) * 0.9 + hill(sp.along - 0.405, 0.065)) * smoothstep(0.1, 0.9, sin(sp.round)) * step(1.5, float(sp.limb));
+        base = mix(base, base * 1.22 + 0.055, worn * (0.45 + 0.55 * c.y));
+      }
+    }
+    // where it's sewn together
+    vec2 sm = vec2(0.0);
+    float sew = 0.0;
+    if (part == 1) {
+      if (sp.limb == 1) {
+        sm = max(sm, seamed(sp.along - 0.002, 0.0016) * smoothstep(-0.3, 0.2, cos(sp.round)));
+        if (uHems.y < 0.40) sew = max(sew, stitch(uHems.y - sp.along - 0.0150, sp.round * 0.055));
+      } else {
+        sm = max(sm, seamed((abs(sp.round) - 1.5708) * 0.12, 0.0014) * step(vRest.y, uFrame.y - 0.10));
+        if (uHems.x > 0.0) { sew = max(sew, stitch(vRest.y - uHems.x - 0.0170, sp.round * 0.13)); sew = max(sew, stitch(vRest.y - uHems.x - 0.0215, sp.round * 0.13)); }
+      }
+    } else if (part == 2 && sp.limb == 2) {
+      sm = max(seamed(sp.round * sp.thick, 0.0016), seamed((3.1416 - abs(sp.round)) * sp.thick, 0.0014));
+      if (stuff == 8) sew = max(stitch(sp.round * sp.thick - 0.0052, sp.along), stitch(uHems.z - sp.along - 0.0180, sp.round * 0.06));
+    } else if (part == 3 && uHems.w > 0.0) sew = stitch(vRest.y - uHems.w - 0.0130, sp.round * 0.2);
+    base *= 1.0 - 0.52 * sm.x;
+    hgt -= 0.0011 * sm.y;
+    base = mix(base, stuff == 8 ? vec3(0.78, 0.42, 0.13) : base * 0.55, sew * 0.85);
+  }
+  base *= mix(0.66, 1.05, deep);
+}
 diffuseColor.rgb = base;`;
 
 const NORMAL = /* glsl */ `
@@ -181,10 +287,13 @@ if (fc.bulge > 0.0) {
 } else if (stuff == 2) {
   T = normalize(vRun.xyz - normal * dot(vRun.xyz, normal) + 1e-5);
   normal = normalize(normal + cross(normal, T) * st * 0.50);
+} else if (woven || stuff == 1) {
+  normal = bumped(normal, vViewPosition, hgt, 1.0, faceDirection);
+  if (stuff == 9) normal = normalize(normal + tilt);
 }`;
 
 const LIGHT = /* glsl */ `
-float lit = mix(0.24, 1.0, vTag.z);
+float lit = mix(0.24, 1.0, vTag.z) * mix(0.55, 1.0, deep);
 reflectedLight.indirectDiffuse *= lit;
 reflectedLight.indirectSpecular *= lit * lit * (stuff == 3 || stuff == 4 || stuff == 8 ? 0.7 : 1.0);
 reflectedLight.directDiffuse *= mix(0.68, 1.0, vTag.z);
@@ -206,6 +315,12 @@ const LAST = /* glsl */ `
     float k1 = pow(sqrt(max(0.0, 1.0 - n1 * n1)), 150.0), k2 = pow(sqrt(max(0.0, 1.0 - n2 * n2)), 30.0);
     float facing = smoothstep(-0.15, 0.5, dot(smoothN, L2)) * mix(0.35, 1.0, vTag.z) * smoothstep(0.03, 0.22, vTag.y);
     outgoingLight += (vec3(1.0, 0.93, 0.96) * k1 * 0.26 + (base * 1.8 + 0.02) * k2 * 0.60) * facing;
+  } else if (stuff == 9) {
+    // (a sequin that faces halfway between the light and you flashes)
+    vec3 N9 = normalize(smoothN + tilt * 0.9);
+    vec3 L9 = normalize((viewMatrix * vec4(0.30, 0.80, 0.52, 0.0)).xyz);
+    float f1 = pow(max(0.0, dot(N9, normalize(L + V))), 90.0), f2 = pow(max(0.0, dot(N9, normalize(L9 + V))), 90.0);
+    outgoingLight += (mix(vec3(1.0), base * 2.2, 0.45) * f1 + base * 2.6 * f2) * 1.15 * vTag.z;
   } else if (stuff == 3 || stuff == 4 || stuff == 8) {
     // the nap of cloth catches light along its edges
     float f = 1.0 - saturate(dot(smoothN, V));
@@ -227,9 +342,18 @@ function material(u: Uniforms): MeshStandardMaterial {
 int sl = int(aTag.x * 255.0 + 0.5);
 vCol = uCol[sl];
 vMat = uMat[sl];
+vWear = uWear[sl];
+vInk = uInk[sl];
 vTag = aTag;
 vRest = position;
 vRestN = normal;
+if (uMat[sl].w > 0.5 && uMat[sl].w < 1.5) {
+  // the jaw: narrower towards the chin than it was modelled, and the chin a little higher (the face's picture goes along with it)
+  float jy = (position.y - uFaceAt.y) * uFaceAt.w;
+  float jaw = smoothstep(-0.018, -0.092, jy) * smoothstep(-0.165, -0.118, jy) * smoothstep(-0.075, -0.010, position.z);
+  transformed.x *= 1.0 - uJaw * jaw;
+  transformed.y += 0.055 * uJaw * smoothstep(-0.060, -0.118, jy) * jaw;
+}
 vRun = aRun;
 // (how far off its lock's middle: the same both ways, so two locks meet without a seam)
 if (uMat[sl].w > 1.5 && uMat[sl].w < 2.5) vRun.w = abs(aRun.w);
@@ -238,7 +362,12 @@ if (uMat[sl].w > 1.5 && uMat[sl].w < 2.5) vRun.xyz = (modelViewMatrix * vec4((bi
 #endif`,
     );
     s.vertexShader = s.vertexShader.replace("#include <skinning_vertex>", `#include <skinning_vertex>
-if (uMat[int(aTag.x * 255.0 + 0.5)].z > 0.5 && position.y < 0.93) transformed = outOfLegs(transformed);`);
+if (uMat[int(aTag.x * 255.0 + 0.5)].z > 0.5 && position.y < 0.93) transformed = outOfLegs(transformed);
+{
+  // a hanging arm's shoulder is round, not a pad: its cap comes down with it
+  float cap = exp(-(pow((abs(position.x) - 0.176) / 0.052, 2.0) + pow((position.y - 1.404) / 0.036, 2.0)));
+  transformed -= uChestY * cap * (position.x > 0.0 ? uDrop.x : uDrop.y);
+}`);
     s.fragmentShader = s.fragmentShader
       .replace("#include <common>", `#include <common>\n${FRAG}`)
       .replace("#include <color_fragment>", COLOR)
@@ -268,6 +397,8 @@ export class Teacher {
   private secs = 0;
   private flash = 0;
   private talking = 0;
+  /** its clothes drawn down to the folds and the seams */
+  fine = true;
 
   constructor(
     private readonly suit: Suit,
@@ -279,6 +410,15 @@ export class Teacher {
       ...faceUniforms(),
       uCol: { value: v4() },
       uMat: { value: v4() },
+      uWear: { value: v4() },
+      uInk: { value: v4() },
+      uBend: { value: new Vector4() },
+      uTrunk: { value: new Vector4(0, 0, 0, 1) },
+      uHems: { value: hemsOf(suit) },
+      uFrame: { value: new Vector4(this.bones.rest("shR").x, this.bones.rest("shR").y, this.bones.rest("thR").x, this.bones.rest("thR").y) },
+      uDrop: { value: new Vector2() },
+      uChestY: { value: new Vector3(0, 1, 0) },
+      uJaw: { value: suit.who === "girl" ? 0.17 : 0.07 },
       uTip: { value: new Vector4() },
       uTipAt: { value: new Vector2(0.5, 1) },
       uStripe: { value: new Vector4() },
@@ -304,6 +444,10 @@ export class Teacher {
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.customDepthMaterial = SHADE;
+    // (folds, seams and threads in the picture itself; not in the floor's mirror, nor in the cards' little figures, nor on a slow device)
+    this.mesh.onBeforeRender = (r) => {
+      this.u.uTrunk.value.w = this.fine && !r.getRenderTarget() ? 1 : 0;
+    };
     this.mesh.add(this.bones.root);
     this.mesh.bind(new Skeleton(this.bones.list, this.bones.inverses), this.mesh.matrixWorld);
     this.wear(attire);
@@ -319,12 +463,20 @@ export class Teacher {
       const c = new Color(d.color);
       this.u.uCol.value[i]!.set(c.r, c.g, c.b, f[2]);
       this.u.uMat.value[i]!.set(f[0], f[1], HANGS.has(name) || (name === "top" && a.robe) ? 1 : 0, STUFF.indexOf(stuff));
+      const [pattern, ink, size, much] = d.all ?? ["plain", "#ffffff", 0.05, 0];
+      const k = new Color(ink);
+      this.u.uWear.value[i]!.set(PARTS.indexOf(COVERS[name] ?? "none"), PATTERNS.indexOf(pattern), size, stuff === "satin" ? 0.85 : stuff === "sequin" ? 0.5 : 1);
+      this.u.uInk.value[i]!.set(k.r, k.g, k.b, much ?? 1);
       if (stuff === "hair") this.u.uHairline.value.copy(c).multiplyScalar(0.5);
     }
     if (a.brows) this.u.uHairline.value.set(a.brows);
     if (a.eyes) this.u.uIris.value.set(a.eyes);
     const lips = new Color(a.lips?.[0] ?? "#e8606a");
     this.u.uLips.value.set(lips.r, lips.g, lips.b, a.lips?.[1] ?? 0.8);
+    const shade = new Color(a.shadow?.[0] ?? "#e58a8f");
+    this.u.uShadow.value.set(shade.r, shade.g, shade.b, a.shadow?.[1] ?? 0);
+    const gem = new Color(a.gems ?? "#ffffff");
+    this.u.uGems.value.set(gem.r, gem.g, gem.b, a.gems ? 1 : 0);
     const tip = new Color(a.tips?.[0] ?? "#ffffff");
     this.u.uTip.value.set(tip.r, tip.g, tip.b, a.tips?.[3] ?? 0);
     this.u.uTipAt.value.set(a.tips?.[1] ?? 0.5, a.tips?.[2] ?? 1);
@@ -395,10 +547,26 @@ export class Teacher {
     u.uBrows.value.set(n.brow + say * 0.0015, n.tilt, n.cock, u.uBrows.value.w);
     u.uMouth.value.set(n.wide, Math.max(n.gape * (1 - say * 0.3), say * 0.62), n.curl, n.side);
     u.uMouthB.value.set(n.round * (1 - say * 0.4) + say * 0.25, n.teeth, n.tongue, n.blush);
+    // how far its elbows, knees and waist are bent: that's where its clothes crease
+    const bent = (a: string, b: string, c: string) => {
+      const [x, y, z] = [this.bones.where(a), this.bones.where(b), this.bones.where(c)];
+      E1.copy(y).sub(x).normalize();
+      E2.copy(z).sub(y).normalize();
+      return Math.min(1, Math.max(0, (1 - E1.dot(E2)) / 1.35));
+    };
+    u.uBend.value.set(bent("upR", "loR", "handR"), bent("upL", "loL", "handL"), bent("thR", "knR", "footR"), bent("thL", "knL", "footL"));
+    u.uTrunk.value.set(p.cYaw, p.cRoll, p.cPitch, u.uTrunk.value.w);
+    u.uChestY.value.set(0, 1, 0).applyQuaternion(this.bones.way("chest"));
+    const hang = (a: string, b: string) => {
+      E1.copy(this.bones.where(b)).sub(this.bones.where(a)).normalize();
+      const d = Math.min(1, Math.max(0, (-E1.dot(u.uChestY.value) - 0.35) / 0.55));
+      return 0.026 * d * d * (3 - 2 * d);
+    };
+    u.uDrop.value.set(hang("upR", "loR"), hang("upL", "loL"));
     const C = this.bones.world.legs;
     for (let i = 0; i < 8; i++) {
       const o = (i >> 1) * 8 + (i & 1) * 3;
-      u.uLegs.value[i]!.set(C[o]!, C[o + 1]!, C[o + 2]!, C[(i >> 1) * 8 + 6 + (i & 1)]! + 0.007);
+      u.uLegs.value[i]!.set(C[o]!, C[o + 1]!, C[o + 2]!, C[(i >> 1) * 8 + 6 + (i & 1)]! + 0.015);
     }
     const h = this.bones.head;
     this.mesh.updateWorldMatrix(true, false);
@@ -419,6 +587,41 @@ export class Teacher {
 
 /** what every teacher's shadow is drawn with (one for all of them, so its shader is made once) */
 const SHADE = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
+
+const E1 = new Vector3();
+const E2 = new Vector3();
+/** Where a suit's clothes end: its top (m up; -1: not in one line all round), its sleeves (m along the arm), its trousers (m down the leg), its skirt. */
+function hemsOf(suit: Suit): Vector4 {
+  const at = (n: string) => suit.joints.find((j) => j.name === n)!.at;
+  const [sx, sy] = at("shR");
+  const [hx, hy] = at("thR");
+  const slot = (n: string) => suit.slots.indexOf(n);
+  const [top, pants, skirt] = [slot("top"), slot("pants"), slot("skirt")];
+  const h = new Vector4(9, 0, 0, 9);
+  const P = suit.position;
+  const low = new Float32Array(24).fill(9);
+  for (let i = 0; i < suit.tag.length / 4; i++) {
+    const c = suit.tag[i * 4]!;
+    const [x, y, z] = [Math.abs(P[i * 3]!), P[i * 3 + 1]!, P[i * 3 + 2]!];
+    if (c === top) {
+      const al = (x - sx) * 0.883 - (y - sy) * 0.469, n = (x - sx) * 0.469 + (y - sy) * 0.883;
+      if (al > -0.012 && n > -0.086) h.y = Math.max(h.y, al);
+      else {
+        const k = Math.floor(((Math.atan2(P[i * 3]!, z) / Math.PI + 1) / 2) * 23.99);
+        low[k] = Math.min(low[k]!, y);
+      }
+    } else if (c === pants) h.z = Math.max(h.z, (x - hx) * 0.0876 - (y - hy) * 0.9962);
+    else if (c === skirt) h.w = Math.min(h.w, y);
+  }
+  const all = [...low].filter((v) => v < 9);
+  h.x = all.length ? Math.min(...all) : 0.95;
+  if (Math.max(...all) - h.x > 0.02) h.x = -h.x;
+  if (h.w > 8) h.w = -1;
+  return h;
+}
+
+/** which part of the body each of the files' colours covers */
+const COVERS: Record<string, Part> = { top: "top", inner: "top", pants: "pants", turnup: "pants", skirt: "skirt", apron: "skirt", apron2: "skirt", sock: "sock" };
 
 /** what hangs round the legs */
 const HANGS = new Set(["skirt", "apron", "sash"]);

@@ -320,6 +320,7 @@ export class Show {
     this.coach.mesh.scale.z = Math.abs(this.coach.mesh.scale.z) * (m.behind ? -1 : 1);
     this.coach.rim(this.world.rimA, this.world.rimB, 0.95);
     if (m.mouth) this.coach.say(m.mouth);
+    this.coach.fine = this.fine;
     this.coach.frame(pose, this.fresh ? 0 : dt);
     this.prints.frame(m.prints?.id ?? null, this.big, m.prints?.p ?? 0, this.fresh ? 1 : dt, m.prints?.round);
     this.props.frame(this.coach, m.then && m.then.in < LEAD * 0.7 ? m.then.doing : m.doing, pose.hanky, this.fresh ? 0 : dt);
@@ -437,6 +438,8 @@ export class Show {
     if (mid > 22) this.timing = [];
   }
   private timing: number[] | null = null;
+  /** the teacher's clothes down to their seams: not on a device that needed more than one step down */
+  private fine = true;
   /** A picture just drawn, begun at `from`: how long it took, the graphics chip's part too. */
   private timed(from: number) {
     const t = this.timing!;
@@ -447,6 +450,7 @@ export class Show {
     const took = t.sort((a, b) => a - b)[2]!;
     if (took < 13) return;
     if (!this.world.lighten() && took > 40) this.tooSlow = true;
+    this.fine = this.world.level < 2;
   }
 
   dispose() {

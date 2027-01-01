@@ -214,7 +214,7 @@
 /* ---------- hearts from the phones ---------- */
 .eve-hearts {
   position: absolute;
-  z-index: 376;
+  z-index: 386;
   right: calc(20px - var(--out-x, 0px));
   bottom: calc(20px - var(--out-y, 0px));
   width: 220px;

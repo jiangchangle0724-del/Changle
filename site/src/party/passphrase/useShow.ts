@@ -179,7 +179,8 @@ export function useShow(v: Scene | null, { sounds, lead, zh, slow = null }: { so
     });
     if (ears.current.sounds) sound.lights();
     later(900, () => say(v.coop ? "go-coop" : v.team === "red" ? "go-red" : "go-blue"));
-    if (lastDay()) later(4600, () => say("new-year"));
+    // (the first time, and then now and again)
+    if (lastDay() && count.current % 3 === 1) later(4600, () => say("new-year"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [table, v?.phase === "call"]);
 
