@@ -162,6 +162,9 @@ where that one stood: what's behind stays dark, and it only grows by what it's t
 drawing of the page has to put the one away and draw the other). Shut by whoever it's for, a sheet sinks away, and the next
 comes up from the foot of the screen.
 
+**A search isn't emptied at each letter** (T223). Till the answer to what's typed is in, what was found a letter ago and what's
+on the phone already stays, as far as it's called so (`calledSo` in `src/client/alike.ts`): a shop's own search, home's, 商家's.
+
 Then the pages. Checkout, an order, 我的 and the carts are grouped (`page-grouped`): white cards on a
 soft grey, as a phone's settings and payment sheets are, checkout's name in the middle of its bar.
 Nothing yet (no orders, an empty cart) is a small drawing, a bag with the sun over its water
