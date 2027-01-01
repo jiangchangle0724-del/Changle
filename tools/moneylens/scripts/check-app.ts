@@ -3520,8 +3520,13 @@ try {
     await finger("touchMove", over(3) - 23, y + 110);
     await home.locator('.pull-sync[data-phase="ready"]').waitFor();
     assert.match(said(await chosen.getAttribute("aria-label")), /^2026 年 11 月/, "a diagonal pull cannot also choose a month");
+    // (it says so for less than a second: written down as it comes, and not looked for while it may be gone again)
+    await home.evaluate(() => {
+      const at = document.querySelector<HTMLElement>(".pull-sync")!, seen: string[] = (window as unknown as { pulled: string[] }).pulled = [];
+      new MutationObserver(() => { seen.push(`${at.dataset.phase} ${at.textContent}`); }).observe(at, { attributes: true, childList: true, subtree: true, characterData: true });
+    });
     await finger("touchEnd");
-    await home.locator('.pull-sync[data-phase="done"] .sync-state', { hasText: "已同步" }).waitFor();
+    await until(home, 'window.pulled.some((said) => said.startsWith("done") && said.includes("已同步"))', "pulled, it syncs and says so");
     await until(home, 'document.querySelector(".pull-sync").dataset.phase === "idle"', "pull settles back");
     assert.deepEqual(requests, [], "sync stays in the demo room");
     // Freeze real meter growth mid-fill. Turning on Reduce Motion must expose

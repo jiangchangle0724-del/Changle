@@ -67,19 +67,21 @@ export default async (h) => {
   await h.tap(TAB.ledger);
   await h.seen(".line-track .line-head", 20000);
   await still();
-  const line = ".line-track .line-head", open = (side) => h.js(`!!document.querySelector(".line-rail.${side}[aria-hidden=false], .line-rail.${side}:not([aria-hidden=true])")`);
+  // (in the middle of the glass, clear of the bar at its foot)
+  const line = ".line-track .line-head", here = async () => { await h.js(middle(line)); await h.wait(500); }, open = (side) => h.js(`!!document.querySelector(".line-rail.${side}[aria-hidden=false], .line-rail.${side}:not([aria-hidden=true])")`);
+  await here();
   await h.drag(line, [[-150, 4]], 350);
   await h.wait(700);
   h.check(await open("left"), "a line swiped to the left shows what is on its right");
   await h.shot("line-left");
-  await h.tap("h1");
+  await h.tap("h3.day-head");
   await h.wait(500);
   h.check(!(await open("left")), "a press anywhere else closes it");
   await h.drag(line, [[150, 4]], 350);
   await h.wait(700);
   h.check(await open("right"), "to the right, what is on its left");
   await h.shot("line-right");
-  await h.tap("h1");
+  await h.tap("h3.day-head");
   await h.wait(500);
   await h.hold(line, 900);
   await h.wait(900);
@@ -89,9 +91,10 @@ export default async (h) => {
   await h.drag("dialog.line-menu strong", [[0, 300]], 400);
   h.check(await h.until(`!document.querySelector("dialog[open]")`, 4000), "that is pulled down and goes too");
   await h.wait(700);
+  const stop = await h.js("Math.round(scrollY)");
   await h.drag(line, [[0, -280]], 450);
   await h.wait(900);
-  h.check((await h.js("scrollY")) > 120 && !(await open("left")) && !(await open("right")), "a finger that goes up over the lines scrolls them by");
+  h.check((await h.js("Math.round(scrollY)")) - stop > 120 && !(await open("left")) && !(await open("right")), "a finger that goes up over the lines scrolls them by");
 
   // ---- a tab pressed while the screen before it is still on its way in (slowed down here, to have the time): the press counts
   const slowly = (on) => h.js(`(document.documentElement.style.setProperty("--dur-push", ${JSON.stringify(on ? "6s" : "")}), 1)`);
