@@ -19,6 +19,15 @@ const STRINGS = {
   chartMonthSaid: { zh: "{month}：收入 {in}，支出 {out}", en: "{month}: {in} in, {out} out" },
   chartMonthOut: { zh: "{month}：支出 {out}", en: "{month}: {out} out" },
   chartMonths: { zh: "每个月的数", en: "Month by month" },
+  // the invitation at the home's foot, and an end not done (ui/HomeNotices.tsx)
+  surveyInvite: { zh: "选填问卷，约 2 分钟。说说你最想要什么，每题都能不答。", en: "An optional survey, about 2 minutes. Tell us what you'd want most; skip any question." },
+  surveyAnswer: { zh: "填一下", en: "Answer" },
+  surveyLater: { zh: "以后再说", en: "Later" },
+  surveyNever: { zh: "不了", en: "No thanks" },
+  surveyFailed: { zh: "没保存好，请重试。", en: "Could not save. Please try again." },
+  endServer: { zh: "服务器没答上来，这一步没做成。不是你的问题，过一会儿再试一次。", en: "The server didn't answer, so that wasn't done. Nothing you did. Try again in a little while." },
+  endOffline: { zh: "没连上服务器，这一步没做成。检查一下网络，再试一次。", en: "Couldn't reach the server, so that wasn't done. Check your connection, then try again." },
+  endBusy: { zh: "这一会儿请求太多了，这一步没做成。过一分钟再试。", en: "Too many requests just now, so that wasn't done. Try again in a minute." },
   // two lines that may be one move, one account kept as several cards (ui/Same.tsx)
   moveTitle: { zh: "这两笔是同一笔钱吗？", en: "Is this the same money?" },
   moveWhy: { zh: "一边转出，一边转入，金额一样。是同一笔钱的话，两边都不算收入和支出，以后一样的也不再问你。", en: "The same amount left one account and reached another. If it is one, neither counts as income or spending, and you won’t be asked about others like it." },

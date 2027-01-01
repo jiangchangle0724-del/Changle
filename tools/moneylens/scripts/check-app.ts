@@ -252,8 +252,10 @@ try {
    * A place of an open vault's navigation (Nav.tsx): in the bar along a phone's bottom, or behind its "more"; on a
    * screen with no navigation (the door), that screen's own button of the name.
    */
+  // (the home has a way to the overview of its own, which keeps the month shown there: whether that was drawn yet had decided
+  // which of the two a press took. Here it is always the rail's, or the one in 更多)
   const place = async (page: Page, name: string): Promise<void> => {
-    const button = page.getByRole("button", { name, exact: true });
+    const button = (/^(看板|Overview)$/.test(name) ? page.locator('.nav, [data-at="more"] main') : page).getByRole("button", { name, exact: true });
     if (!(await button.isVisible())) await page.getByRole("button", { name: /^(更多|More)$/ }).click();
     await button.click();
   };
@@ -3518,8 +3520,13 @@ try {
     await finger("touchMove", over(3) - 23, y + 110);
     await home.locator('.pull-sync[data-phase="ready"]').waitFor();
     assert.match(said(await chosen.getAttribute("aria-label")), /^2026 年 11 月/, "a diagonal pull cannot also choose a month");
+    // (it says so for less than a second: written down as it comes, and not looked for while it may be gone again)
+    await home.evaluate(() => {
+      const at = document.querySelector<HTMLElement>(".pull-sync")!, seen: string[] = (window as unknown as { pulled: string[] }).pulled = [];
+      new MutationObserver(() => { seen.push(`${at.dataset.phase} ${at.textContent}`); }).observe(at, { attributes: true, childList: true, subtree: true, characterData: true });
+    });
     await finger("touchEnd");
-    await home.locator('.pull-sync[data-phase="done"] .sync-state', { hasText: "已同步" }).waitFor();
+    await until(home, 'window.pulled.some((said) => said.startsWith("done") && said.includes("已同步"))', "pulled, it syncs and says so");
     await until(home, 'document.querySelector(".pull-sync").dataset.phase === "idle"', "pull settles back");
     assert.deepEqual(requests, [], "sync stays in the demo room");
     // Freeze real meter growth mid-fill. Turning on Reduce Motion must expose
@@ -5210,6 +5217,66 @@ try {
     console.log("cash is written down by hand in any currency, told in one by its day's rate, taken back whole, and kept apart when asked");
   } finally {
     await purse.close();
+  }
+
+  // A tap that a phone's browser keeps to itself (the pointer comes, and no click: ui/press.ts) is given to what it was on, once;
+  // and letters made larger keep the home's hello on its own lines, and a transaction's whole name.
+  const hand = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "zh-CN" });
+  try {
+    const on = await hand.newPage(), errors: string[] = [];
+    on.on("pageerror", (e) => errors.push(String(e)));
+    await on.goto(ORIGIN + "/demo");
+    await homeTitle(on).waitFor();
+    const clicks = await on.evaluate(async () => {
+      const b = document.createElement("button"), how = { bubbles: true, isPrimary: true, pointerType: "touch", pointerId: 7 };
+      let n = 0;
+      b.type = "button";
+      b.addEventListener("click", () => { n++; });
+      document.body.append(b);
+      const out: number[] = [];
+      for (const [pressed, let_go] of [[false, "pointerup"], [true, "pointerup"], [false, "pointercancel"]] as const) {
+        b.dispatchEvent(new PointerEvent("pointerdown", how));
+        b.dispatchEvent(new PointerEvent(let_go, how));
+        for (const what of ["mousemove", "mousemove", ...(pressed ? ["mousedown", "mouseup"] : [])]) b.dispatchEvent(new MouseEvent(what, { bubbles: true }));
+        if (pressed) b.click();
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        out.push(n);
+        n = 0;
+      }
+      b.remove();
+      return out;
+    });
+    assert.deepEqual(clicks, [1, 1, 0], "a tap kept by the browser is given once, one that clicked is left alone, and a scroll is no tap");
+    // A tab pressed while the screen before it is still on its way in (slowed down, to have the time) finds only the page under
+    // it: the move ends, and the press counts, by a finger and by the mouse.
+    await on.evaluate(() => document.documentElement.style.setProperty("--dur-push", "5s"));
+    for (const press of ["finger", "mouse"]) {
+      await on.locator(".nav-more").click();
+      await until(on, 'document.querySelector(".page").dataset.at === "more"', "the other screen is there");
+      await on.waitForTimeout(300);
+      const tab = (await on.locator(".nav-home").boundingBox())!, x = tab.x + tab.width / 2, y = tab.y + tab.height / 2;
+      assert.equal(await on.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.tagName, [x, y]), "HTML", "nothing lies over the page while it moves any more: this is checked for nothing");
+      if (press === "finger") await on.touchscreen.tap(x, y);
+      else await on.mouse.click(x, y);
+      await until(on, 'document.querySelector(".page").dataset.at === "home"', `a press by the ${press} while the page moves was lost`);
+      await until(on, 'document.elementFromPoint(20, 300)?.tagName !== "HTML"', "the home stands");
+    }
+    await on.evaluate(() => document.documentElement.style.removeProperty("--dur-push"));
+    // (as an iPhone's Text Size sets them: ui/letters.ts)
+    await on.evaluate(() => { document.documentElement.style.fontSize = "165%"; document.documentElement.toggleAttribute("data-large", true); });
+    const rows = (css: string): Promise<number> => on.locator(css).first().evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); return new Set([...r.getClientRects()].map((box) => Math.round(box.top / 8))).size; });
+    assert.equal(await rows(".home-hello .hint"), 1, "the day is broken over several lines");
+    assert.equal(await rows(".home-hello h1"), 1, "the hello is broken over several lines");
+    assert.ok(await on.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "the home is wider than the phone");
+    await screen(on, "large-home");
+    await on.locator(".nav-ledger").click();
+    await on.locator(".line-track .line-head").first().waitFor();
+    assert.ok(await on.locator(".line-head .list-main > span").evaluateAll((names) => names.every((el) => el.scrollHeight <= el.clientHeight + 2 && el.scrollWidth <= el.clientWidth + 2)), "a name is cut, with large letters");
+    await screen(on, "large-ledger");
+    assert.deepEqual(errors, []);
+    console.log("a tap the browser keeps to itself is given to what it was on, once; with letters two thirds larger nothing on the home or a transaction is cut");
+  } finally {
+    await hand.close();
   }
 
   // A phone some years old (iOS 15.4 to 16.1): styles that mix no colours, patterns that cannot look behind them, none of

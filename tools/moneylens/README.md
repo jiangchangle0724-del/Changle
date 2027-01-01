@@ -257,16 +257,30 @@ amount cut in two, a mark at the start of a line, words past their box, a field 
 - `node scripts/ios/webkit.mjs OUT` (its head says what it needs once): Safari's engine on this machine, a minute for
   each language and width, without the iPhone's fonts and bars.
 - The label `ios-moneylens` on a pull request: Apple's iPhone simulator on GitHub's Mac, with a picture of every screen, and how long each picture of a flower took it (`pace` in the notes: 17 to 36 ms on 26 December 2026).
-  Half an hour or so. Do it after a change to how screens look.
-
+  An hour or so. Do it after a change to how screens look.
 - The label `ios-moneylens-hand`: the same simulator with a real finger on the glass and the phone's own keyboard up
-  (`scripts/ios/plays`; the finger is the main site's, `site/scripts/ios_touch.mjs`). What is typed into, and what is pressed
-  next, has to be in sight above the keyboard. Anything a person types into belongs in a play there: nothing else shows a
-  keyboard. (Tried here first, without one: `HAND=finger` and `PLAYWRIGHT`, as that script's head says.)
+  (`scripts/ios/plays`; the finger is the main site's, `site/scripts/ios_touch.mjs`), a quarter of an hour. `keys`: what is
+  typed into, and what is pressed next, is in sight above the keyboard. `first`: every press counts, from the moment the home
+  is there. `touch`: what is done by touch, the months run along, a sheet pulled down, a line swiped and held, the calendar
+  turned, and the page scrolled by under all of it. `letters`: the phone's own letters made larger. Anything typed into or
+  done by touch belongs in a play there: nothing else has a keyboard, or Safari's own mind about a finger. (Tried here
+  first, without a phone: `HAND=finger` and `PLAYWRIGHT`, as that script's head says. A mouse plays the finger then, so what
+  a finger scrolls does not move.)
 
 A sheet with a field in it stands on the phone's keyboard, no taller than what is left of the screen (`web/app/ui/keys.ts`,
 since 1 January 2027; `data-keys` and `data-typing` in its styles). It asks the browser how much the keyboard covers only while
 somebody types: an iPhone can go on saying so after it has gone.
+
+Every press counts (`web/app/ui/press.ts`, since 1 January 2027). When something that can be pressed comes into sight while a
+finger is down, a panel that fades in, a list that arrives, Safari takes the tap for a mouse that only passes over: the page
+feels the pointer come, and never a click. In the first two seconds of the home much comes in, and a quick finger on 记一笔
+could be lost. Such a tap is given to what it was on, once. Style sheets that arrive under a finger, and a busy page, take
+no click away (fifty presses tried on the phone). And while one screen gives way to the next, pictures of both lie over the
+page, and a press finds only the page's root under it: it ends the move, and a place in the bar or the rail that was under it
+is opened all the same.
+
+With the phone's letters made larger (`web/app/ui/letters.ts`) the page carries `data-large` from a fifth larger on: where a
+name would end in dots it takes another line then, so that the English beside it can still be read.
 
 `npx tsx scripts/ios/moves.ts OUT` films what moves when one screen gives way to the next, slowed down, in the real app
 (signed in to an invented vault) and in the same engine; with `old`, as an iPhone before iOS 18 shows it. Do it after a
@@ -305,6 +319,7 @@ change to `web/app/ui/motion.ts`, `sheet.ts` or what the styles say of a view tr
 | `web/app/ui/room.ts` | This device's copy of the vault, opened, for the open vault and the import screen (one tab at a time) |
 | `web/app/ui/later.ts` | What some books are told by and others are not, in one piece that loads late: the exchange rates (`rates.ts`) and the cities' lists of shops (`places.ts`) |
 | `web/demo/main.tsx`, `nowhere.ts` | The demo: the same screens over a made-up book (`src/app/demo.ts`), held in memory until the page is closed. What keeps a vault on the device and what talks to the server is not built into it: `nowhere.ts` stands in their place, and the build refuses a demo that carries either |
+| `web/app/ui/HomeNotices.tsx` | The invitation to the survey at the home's foot, fetched once the home stands: it is the last thing there, and whether to ask is the server's word. And the words for an end that was not done (`Erase.tsx`) |
 | `web/app/ui/Same.tsx` | What the home asks over the wallet when it comes upon it: are these two lines the same money (`unsureMoves`), are these cards one account (`sameAccounts`)? Most people never see either, so it is fetched only when there is something to ask, and the home waits for it (`App.tsx`, `asksSame`) |
 | `web/app/ui/screen.tsx`, `screens.ts` | How a screen that loads when it is opened waits, fails and is tried again; and those of an open vault, for the app and the demo alike. What only they use stays out of the files the first screen needs (`aside.tsx`, `rings.tsx`, `src/core/amounts.ts`): `scripts/budget.mjs` holds both first downloads to a limit |
 | `web/app/ui/common.tsx` | The bar at the top, a field for a secret, the copy button, a note |

@@ -26,7 +26,6 @@ import { onIPhone, standalone } from "./install";
 import { AppNotices } from "./AppNotices";
 import type { BudgetPosition } from "./Budgets";
 import type { ReportPosition } from "./Report";
-import { SurveyInvite } from "./HomeNotices";
 import { checkBuild, screen, useNavigation, warmTabs } from "./screen";
 import { Budgets, Coming, Goals, Import, Ledger, More, Overview, Privacy, Report, Review, RulesNames, Sort, TABS, Trips, Worth } from "./screens";
 
@@ -38,7 +37,8 @@ const EraseNow = screen(() => import("./Erase"), "Erase", (m) => m.EraseNow, "er
 const LegalDoc = screen(() => import("./Consent"), "Consent", (m) => m.LegalDoc, "legalTitle");
 const ClosingNoNew = screen(() => import("./Closing"), "Closing", (m) => m.ClosingNoNew, "closingNewTitle");
 const ClosingNotice = screen(() => import("./Closing"), "Closing", (m) => m.ClosingNotice, null);
-const Same = screen(() => import("./Same"), "Same", (m) => m.Same, null, () => null);
+const Same = screen(() => import("./Same"), "Same", (m) => m.Same, null, () => null, true);
+const SurveyInvite = screen(() => import("./HomeNotices"), "HomeNotices", (m) => m.SurveyInvite, null, () => null, true);
 const Consent = screen(() => import("./Consent"), "Consent", (m) => m.Consent, (props) => props.needed.length === CONSENT_ITEMS.length ? "consentTitle" : "consentTitleAgain");
 
 type View =
@@ -627,8 +627,7 @@ function Home({ ask, worth, balanceBack, calendar, calendarBack, survey, vault, 
   return (
     <section class="hero" aria-busy={room === null || sync === "syncing"}>
       <div class="home-head">
-        <Title quiet home>{homeHeading()}</Title>
-        <p class="hint">{homeDay()}</p>
+        <div class="home-hello"><Title quiet home>{homeHeading()}</Title><p class="hint">{homeDay()}</p></div>
         {store && <HomeWays store={store} vault={vault} spent={spent} changed={() => void changed()} />}
       </div>
       {store && <AppNotices store={store} sync={changed} />}
