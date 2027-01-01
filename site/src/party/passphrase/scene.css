@@ -976,7 +976,8 @@
   width: 50%;
 }
 /* (what there is to read beside the building stands out from them) */
-.psp-fireworks ~ :is(.psp-tv-table, .psp-tv-lobby) :is(h2, p:not(.psp-clue)) {
+.psp-fireworks ~ .psp-tv-table > .psp-talk > :is(h2, p:not(.psp-clue)),
+.psp-fireworks ~ .psp-tv-lobby > :is(h2, p) {
   text-shadow: 0 0 5px var(--color-bg), 0 0 14px var(--color-bg), 0 0 26px var(--color-bg);
 }
 .psp-year {
