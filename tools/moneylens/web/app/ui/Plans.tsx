@@ -24,7 +24,8 @@ export function Plans({ budgets, goals, goalReady, categoryText, toBudgets, toGo
       {budgets.slice(0, MOST).map((p) => <li key={p.category + p.currency}><button type="button" class={`plan budget-${p.state}`} onClick={toBudgets}>
         <Dial share={p.spent / p.amount * 100} tone={p.state} category={p.category} sign={signOf(p.category)} />
         <span class="plan-name">{categoryText(p.category)}</span>
-        <span class="plan-words">{t(p.state === "over" ? "planOver" : "planLeft", { amount: amountText(Math.abs(p.left), p.currency) })}</span>
+        {/* (the bills still to come go past what is left: said before they do) */}
+        <span class="plan-words">{t(p.state === "over" ? "planOver" : p.coming > p.left ? "planPasses" : "planLeft", { amount: amountText(p.coming > p.left && p.left >= 0 ? p.coming - p.left : Math.abs(p.left), p.currency) })}</span>
         <span class="sr-only">{t("budgetsSpent", { spent: amountText(p.spent, p.currency), amount: amountText(p.amount, p.currency) })}</span>
       </button></li>)}
       {goals.map(({ goal, p }) => <li key={goal.id}><button type="button" class={`plan goal-${p.state}`} onClick={toGoals}>

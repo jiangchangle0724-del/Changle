@@ -9,8 +9,8 @@
 // Y.M.C.A.'s letters, Watch Me's whip and nae nae, the Ketchup Song's hands, Gee's crab step, 海草舞's
 // seaweed arms and 極楽浄土's kimono sleeves (the moves: shared/songmoves.ts). Six party anthems (Dynamite,
 // Gentleman, Levitating, Waka Waka, Uptown Funk, Can't Stop the Feeling: `anthem`) do what their own
-// videos do, made simple, with real steps between (looked at beat by beat, 2026-12-22; until then they
-// danced a few easy moves round and round). Five New Year songs (12 December:
+// videos do: from end to end since 2026-12-31 (coach/dances/), but for the last, which has its video's
+// best moves made simple, with real steps between. Five New Year songs (12 December:
 // 恭喜发财, 好运来, 拜新年, 欢乐中国年, Celebration) have dances of their own made from their words
 // (拜年, 招财, 千纸鹤, 敲门, 饺子, 举杯, 烟花), listed first from December to February.
 // Every song's beat was measured in its video (2026-11-11 and 12, in a browser: the video played
@@ -41,7 +41,7 @@ export interface Song {
   bpm: number;
   /** when in the video the dance's first beat is (ms): a beat of the grid measured in the video */
   firstBeatMs: number;
-  /** a party anthem without a famous dance: what its own video does, with real steps between (hits.ts, basics.ts) */
+  /** a party anthem without a famous dance: what its own video does (coach/dances/; Can't Stop the Feeling: hits.ts, with real steps between) */
   anthem?: true;
   /** the beats the dance lasts (whole 8-counts), over before the video is */
   beats: number;
@@ -85,9 +85,9 @@ const GANGNAM: Step[] = [
   ["gs-lounge", 16], ["gangnam-bounce", 16], ["gs-strut", 8], ["gangnam-bounce", 8], ["horse-ride", 8], ["gs-elbows", 8],
   // walking into the storm of paper
   ["gs-strut", 8], ["gs-fling", 8], ["gs-fling", 8], ["gs-hair", 8],
-  // the sauna and "hey!", twice; the bus; the explosion; "Oppan" (half a phrase, counted 5 to 8)
+  // the sauna and "hey!", twice; the bus; the explosion; the call before the chorus (half a phrase, counted 5 to 8)
   ["gs-lean", 8], ["hey-point", 8], ["gs-lean", 8], ["hey-point", 8], ["gs-bus", 8], ["gs-boom", 8], ["gs-ready", 4, 5],
-  // the riding hall, the river, the tennis court, the carousel; "Eh~ Sexy Lady", the bus between
+  // the riding hall, the river, the tennis court, the carousel; the hook with the hips, the bus between
   ["horse-lasso", 8], ["horse-ride", 8], ["horse-ride", 8], ["horse-lasso", 8], ["sexy-lady", 8], ["disco-point", 8], ["sexy-lady", 8], ["gs-low", 8],
   // the car park: the dance-off, the man in the lift, off in the red car
   ["gs-shuffle", 8], ["gs-hair", 8], ["gs-pull", 8], ["gs-shuffle", 8], ["gs-elevator", 16], ["gs-pull", 8], ["gs-drive", 8],
@@ -142,12 +142,17 @@ const QCYG: Step[] = [
   ...QCYG_SECTION("calm"),
 ];
 
-const ZX_VERSE: Step[] = [["zx-raise", 16], ["zx-push-walk", 16], ["zx-oath", 16], ["zx-travel-clap", 16], ["zx-swing", 8]];
-const ZX_CHORUS: Step[] = [["zx-flower", 8], ["zx-reach-pull", 8], ["zx-wave-high", 16], ["zx-flower", 8], ["zx-reach-pull", 8], ["zx-wave-high", 16]];
+/**
+ * 最炫民族风, whole, as 王广成 dances it in his own demonstration (dances/minzufeng.ts): the verse is the run there and
+ * back and the willow, the chorus the reach, the swallow to both sides and a run on the spot, all of it again the other way.
+ */
+const ZX_WAVES: Step[] = [["zx-wave", 8], ["zx-wave-low", 8], ["zx-wave", 8], ["zx-wave-low", 8]];
+const ZX_VERSE: Step[] = [["zx-run", 8], ["zx-run-l", 8], ["zx-run", 8], ["zx-run-l", 8], ["zx-willow", 40]];
+const ZX_CHORUS: Step[] = [["zx-reach", 8], ["zx-swallow", 8], ["zx-swallow-l", 8], ["zx-jog", 8], ["zx-reach-l", 8], ["zx-swallow-l", 8], ["zx-swallow", 8], ["zx-jog", 8]];
 
-const YMCA_VERSE: Step[] = [["ymca-groove", 8], ["ymca-pump", 8], ["ymca-groove", 8], ["ymca-pump", 8], ["ymca-groove", 8], ["ymca-pump", 8], ["ymca-groove", 8], ["ymca-pump", 8]];
-/** the chorus: "Y-M-C-A" twice, "they have everything…", "Y-M-C-A" twice, "you can get yourself clean…" */
-const YMCA_CHORUS: Step[] = [["ymca-letters", 16], ["ymca-groove", 16], ["ymca-letters", 16], ["ymca-groove", 16]];
+/** Y.M.C.A.: each verse's four lines, a couplet each, and the drums before the letters; the chorus, "Y-M-C-A" twice and two lines, twice over */
+const YMCA_VERSE = (...eights: [string, string, string, string, string, string, string, string]): Step[] => [...eights.map((m): Step => [`ymca-${m}`, 8]), ["ymca-ready", 8]];
+const YMCA_CHORUS: Step[] = [["ymca-letters", 16], ["ymca-side", 8], ["ymca-back", 8], ["ymca-letters", 16], ["ymca-kick", 8], ["ymca-pump", 8]];
 
 /** Watch Me's chorus: "now watch me whip, now watch me nae nae", "whip, whip, nae nae", twice */
 const WM_CHORUS: Step[] = [["wm-whip", 8], ["wm-whip2", 8], ["wm-whip", 8], ["wm-whip2", 8]];
@@ -155,67 +160,61 @@ const WM_CHORUS: Step[] = [["wm-whip", 8], ["wm-whip2", 8], ["wm-whip", 8], ["wm
 /** a line of the Ketchup Song's chorus: 12 beats, the hands, then the forehead and the wiggle (counted 5 to 8) */
 const KETCHUP_LINE: Step[] = [["ketchup-hands", 8], ["ketchup-head", 4, 5]];
 
-/** Gee's verse: "너무 너무 멋져…", then "Gee gee gee gee, baby baby baby", twice */
-const GEE_VERSE: Step[] = [["gee-groove", 8], ["gee-crab", 8], ["gee-groove", 8], ["gee-crab", 8]];
-/** its chorus: 반짝반짝 (sparkle), 깜짝깜짝 (startled), 짜릿짜릿 (tingling), "Oh 젖은 눈빛…" */
-const GEE_CHORUS: Step[] = [["gee-sparkle", 8], ["gee-surprise", 8], ["gee-shiver", 8], ["gee-groove", 8]];
+/** Gee's chorus, a move a line: sparkling, startled, tingling, and the scent */
+const GEE_CHORUS: Step[] = [["gee-sparkle", 8], ["gee-surprise", 8], ["gee-shiver", 8], ["gee-scent", 8]];
 
-/** 海草舞's chorus, a line each 16 beats: 人海啊 茫茫啊, 随波逐流 浮浮沉沉, 人生啊 如梦啊, 亲爱的你 在哪里 */
-const HC_CHORUS: Step[] = [["hc-look", 16], ["hc-float", 16], ["hc-dream", 16], ["hc-where", 16]];
+/** 海草舞: the seaweed's four lines; the chorus' eight; the rap's sixteen short ones; the blade of grass and the hero's eight */
+const HC_WEED: Step[] = [["hc-seaweed", 8], ["hc-waves", 8], ["hc-storm", 8], ["hc-free", 8]];
+const HC_CHORUS: Step[] = [["hc-crowd", 8], ["hc-shuffle", 8], ["hc-limbo", 8], ["hc-sink", 8], ["hc-archer", 8], ["hc-dream", 8], ["hc-dear", 8], ["hc-where", 8]];
+const HC_RAP: Step[] = [["hc-elbow", 8], ["hc-flex", 8], ["hc-hips", 8], ["hc-sky", 8], ["hc-far", 8], ["hc-wings", 8], ["hc-elbow", 8], ["hc-flex", 8]];
+const HC_HERO: Step[] = [["hc-grass", 8], ["hc-far", 8], ["hc-hero", 8], ["hc-fight", 8], ["hc-grass", 8], ["hc-hero", 8], ["hc-free", 8], ["hc-fight", 8]];
 
-/** 極楽浄土's verse: "月明かり昇る刻…", "祭囃子の合図…"; then "（ちょいと覗いて…）", "迷い込めば…", "（楽しいことが…）", "おいでませ" */
-const GJ_VERSE: Step[] = [["gj-step", 16], ["gj-butterfly", 16], ["gj-peek", 8], ["gj-sway", 8], ["gj-peek", 8], ["gj-beckon", 8]];
+/** 極楽浄土's verse, a move a line: "月明かり昇る刻…" to "おいでませ 極楽浄土" */
+const GJ_VERSE: Step[] = [["gj-moon", 8], ["gj-lantern", 8], ["gj-butterfly", 8], ["gj-flung", 8], ["gj-window", 8], ["gj-peek", 8], ["gj-fun", 8], ["gj-paradise", 8]];
 /** its chorus, a move a line: 歌えや歌え, アナタの声を, 踊れや踊れ, 今宵共に あゝ狂い咲き */
-const GJ_CHORUS: Step[] = [["gj-sing", 8], ["gj-voice", 8], ["gj-dance", 8], ["gj-bloom", 8]];
+const GJ_CHORUS: Step[] = [["gj-sing", 8], ["gj-voice", 8], ["gj-dance", 8], ["gj-flower", 8]];
 
-// Six more as their own videos dance them (looked at beat by beat, 2026-12-22): what makes each song itself
-// (client/coach/hits.ts), and between them the steps a party and a class really dance (client/coach/basics.ts).
-/** Dynamite's chorus: 32 beats, its four lines */
-const DYN_CHORUS: Step[] = [["dyn-fire", 16], ["disco-fever", 8], ["dyn-head", 8]];
-/** the part after it, and its last line again */
-const DYN_NANA: Step[] = [["raise-roof", 16], ["disco-fever", 8], ["dyn-head", 8]];
+/** Dynamite: what goes before its chorus ("This is getting heavy…"), the chorus, and "dyna-na-na-na" */
+const DYN_BUILD: Step[] = [["dyn-heavy", 8], ["dyn-honey", 8], ["dyn-disco", 8], ["dyn-glow", 8]];
+const DYN_CHORUS: Step[] = [["dyn-stars", 8], ["dyn-fire", 8], ["dyn-funk", 8], ["dyn-light", 8]];
+const DYN_NANA: Step[] = [["dyn-nana", 8], ["dyn-nana-l", 8], ["dyn-life", 8], ["dyn-arm", 8]];
 
-/** Gentleman's verse, and its hook: the arrogant dance, a turn to show your back, the hands up snapping */
-const GM_VERSE: Step[] = [["walk-swing", 8], ["hip-bump", 8], ["walk-swing", 8], ["hip-bump", 8], ["side-step-touch", 16], ["hip-bump", 16]];
-const GM_DANCE: Step[] = [["gm-arrogant", 8], ["gm-turn", 8], ["gm-arrogant", 8], ["gm-snap", 8]];
+/** Uptown Funk: "I'm too hot…", four times; "Girls hit your hallelujah…" to "don't believe me, just watch"; and what they do when the horns come in */
+const UF_HOT: Step[] = [["uf-hot", 8], ["uf-hot", 8], ["uf-cool", 8], ["uf-hot", 8]];
+const UF_BUILD: Step[] = [["uf-halle", 8], ["uf-halle", 8], ["uf-give", 8], ["uf-watch", 8]];
+const UF_DROP: Step[] = [["uf-walk", 8], ["uf-slide", 8], ["uf-cool", 8], ["uf-whip", 8], ["uf-walk", 8], ["uf-watch", 8]];
 
-/** Levitating's chorus: two lines, twice */
-const LEV_CHORUS: Step[] = [["lev-moon", 8], ["lev-need", 8], ["lev-moon", 8], ["lev-need", 8]];
-/** what follows it: flying, gliding, floating */
-const LEV_FLY: Step[] = [["lev-fly", 16], ["skater", 8], ["lev-float", 8]];
+/** Can't Stop the Feeling: everybody in its video where they are in it (dances/cantstop.ts), eight beats each */
+const CSF = (...who: string[]): Step[] => who.map((m): Step => [m.includes("-") ? m : `cs-${m}`, 8]);
 
-/** Uptown Funk's verse, and what it does when the horns come in */
-const UF_VERSE: Step[] = [["uf-snap", 16], ["walk-kick", 16]];
-const UF_DROP: Step[] = [["walk-kick", 8], ["uf-watch", 8], ["walk-kick", 8], ["uf-watch", 8], ["uf-snap", 16]];
+/** 爱你: what leads up to the chorus; the chorus itself, a row of friends hand in hand */
+const AINI_BUILD: Step[] = [["aini-push", 8], ["aini-arc", 8], ["aini-good", 8]];
+const AINI_CHORUS: Step[] = [["aini-hands", 8], ["aini-row", 8], ["aini-pat", 8], ["aini-run", 8]];
 
-/** Can't Stop the Feeling: its verse with the build, and its chorus */
-const CSF_VERSE: Step[] = [["side-step-touch", 16], ["shopping-cart", 16], ["side-step-touch", 16], ["grapevine", 16], ["shopping-cart", 16], ["cs-tube", 16]];
-const CSF_CHORUS: Step[] = [["grapevine", 8], ["raise-roof", 8], ["grapevine", 8], ["raise-roof", 8], ["cs-tube", 8], ["raise-roof", 8]];
-
-const AINI_CHORUS: Step[] = [["aini-jianzi", 8], ["heel-tap", 8], ["aini-jianzi", 8], ["aini-skip-turn", 8]];
-
-/** 恭喜发财's chorus, a move a line: 发财, 精彩, 请过来 / 请走开, 礼多人不怪 */
+/** 恭喜发财's chorus, a move a line */
 const GXFC_CHORUS: Step[] = [["ny-gongxi", 8], ["ny-thumbs", 8], ["ny-come-go", 8], ["kms-bow", 8]];
-/** its build to the chorus: 大摇大摆, 恭喜发财, 喊得够豪迈 */
+/** its build to the chorus */
 const GXFC_BUILD: Step[] = [["ny-swagger", 16], ["ny-gongxi", 8], ["ny-shout", 8]];
-/** 好运来's chorus: 好运来, 喜和爱, 好运来, 通四海 */
-const HYL_CHORUS: Step[] = [["ny-scoop", 8], ["aini-heart", 8], ["ny-scoop", 8], ["ny-circle", 8]];
+/** 好运来's chorus (dances/haoyun.ts: 王广成's square dance to it) */
+const HYL_CHORUS: Step[] = [["hy-fling", 8], ["hy-low", 8], ["hy-fling", 8], ["hy-ten", 8]];
 /**
- * its verse, four lines a half and each half's last line 10 beats (the song puts in a bar of two):
- * 千纸鹤 红飘带, 好运来, 勤劳, 笑逐颜开; 中国结 剪彩, 好运来, 凤舞龙腾, 百花盛开
+ * its verse: four lines to the right and the same four to the left, and each half's last line 10 beats (the song puts in a bar of two)
  */
-const HYL_VERSE: Step[] = [["ny-crane", 8], ["ny-ribbon", 8], ["ny-thumbs", 8], ["ny-lantern", 10], ["ny-ribbon", 8], ["ny-scoop", 8], ["ny-firework", 8], ["gj-bloom", 10]];
-/** 拜新年's chorus: 拜新年, 红红火火, 拜新年, 团圆 */
-const BXN_CHORUS: Step[] = [["ny-gongxi", 8], ["ny-firework", 8], ["ny-gongxi", 8], ["ny-circle", 8]];
-/** its verses' second half: 红灯笼, 年夜饭, 心相连, 送祝福 */
-const BXN_HOME: Step[] = [["ny-lantern", 8], ["ny-dumpling", 8], ["aini-heart", 8], ["ny-gongxi", 8]];
-/** 欢乐中国年's chorus: 恭喜, 五谷丰登, 恭喜, 歌声; 欢乐, 笑声, 欢乐, 红红火火 */
-const HLZGN_HUANLE: Step[] = [["ny-firework", 8], ["zx-wave-high", 8], ["ny-firework", 8], ["ny-lantern", 8]];
-const HLZGN_CHORUS: Step[] = [["ny-gongxi", 8], ["ny-scoop", 8], ["ny-gongxi", 8], ["zx-wave-high", 8], ...HLZGN_HUANLE];
-/** its verses */
-const HLZGN_VERSE: Step[] = [["ny-scoop", 8], ["ny-zhaocai", 8], ["ny-thumbs", 8], ["ny-drum", 8]];
-/** Celebration's "Celebration, let's all celebrate…" */
-const CELEB_CHORUS: Step[] = [["ny-firework", 8], ["ny-toast", 8], ["ny-firework", 8], ["ny-toast", 8]];
+const HYL_VERSE: Step[] = [["hy-cross", 8], ["hy-ball", 8], ["hy-lunge", 8], ["hy-turn", 10], ["hy-cross-l", 8], ["hy-ball-l", 8], ["hy-lunge-l", 8], ["hy-turn-l", 10]];
+/** 拜新年's chorus (dances/bainian.ts: the square dance's) */
+const BXN_CHORUS: Step[] = [["bx-greet", 8], ["bx-cross", 8], ["bx-greet", 8], ["bx-cross", 8]];
+/** before anybody sings, and between two verses */
+const BXN_BAND: Step[] = [["bx-wrists", 8], ["bx-knees", 8]];
+/** its verses' second half: the lanterns, the dinner, a heart, a greeting */
+const BXN_HOME: Step[] = [["ny-lantern", 8], ["bx-slant", 8], ["aini-heart", 8], ["bx-ear", 8]];
+/** 欢乐中国年: the square dance's verse and chorus (dances/huanle.ts), and the New Year's own moves where a verse comes round again */
+const HLZGN_VERSE: Step[] = [["hn-walk", 8], ["hn-back", 8], ["hn-sleeve", 8], ["hn-wings", 8]];
+const HLZGN_CHORUS: Step[] = [["hn-salute", 8], ["hn-lift", 8], ["hn-open", 8], ["hn-sky", 8]];
+const HLZGN_LUCK: Step[] = [["ny-scoop", 8], ["ny-zhaocai", 8], ["ny-thumbs", 8], ["ny-drum", 8]];
+/** Celebration: its verses (the room comes in, the hustle, and the band), its choruses, and "the band, one by one" */
+const CELEB_VERSE: Step[] = [["cb-come", 8], ["cb-hustle", 8], ["cb-bass", 8], ["cb-drums", 8]];
+const CELEB_CHORUS: Step[] = [["ny-firework", 8], ["ny-toast", 8], ["cb-clap", 8], ["ny-toast", 8]];
+const CELEB_HORNS: Step[] = [["cb-yahoo", 8], ["cb-sax", 8], ["cb-yahoo", 8]];
 
 /**
  * A caller's dance (Song.calls) from its calls: each call's move from the beat it's called (on the
@@ -232,37 +231,38 @@ function fromCalls(end: number, calls: [beat: number, move: string][]): Step[] {
  * within about a beat: each move starts as its call does.
  */
 const CHA_CHA_CALLS: [number, string][] = [
-  [64, "cha-funky"], [92, "cha-clap"],
+  // (nothing called yet: as you like, and the teacher goes through what a club has always done to it)
+  [64, "cha-funky"], [72, "cabbage-patch"], [80, "arm-roll"], [88, "cha-funky"], [92, "cha-clap"],
   // the basic steps, twice
   [114, "cha-left"], [116, "cha-back"], [120, "cha-hop"], [124, "cha-stomp-r"], [128, "cha-stomp-l"], [132, "cha-cha"],
   [142, "cha-turn"], [146, "cha-left"], [148, "cha-back"], [152, "cha-hop"], [156, "cha-stomp-r"], [160, "cha-stomp-l"], [164, "cha-cha"],
-  // "now it's time to get funky"
+  // the caller lets you dance as you like
   [168, "cha-funky"], [172, "cha-right"], [176, "cha-left"], [180, "cha-back"], [184, "cha-hop"], [188, "cha-hop"], [192, "cha-stomp2-r"], [196, "cha-stomp2-l"],
   [202, "cha-left"], [204, "cha-right"], [208, "cha-criss"], [212, "cha-criss"], [216, "cha-cha"],
-  // "let's go to work"
-  [224, "cha-funky"], [230, "cha-left"], [232, "cha-back"], [236, "cha-hop2"], [240, "cha-hop2"], [244, "cha-stomp2-r"], [248, "cha-stomp2-l"], [252, "cha-knees"], [256, "cha-funky"],
+  // and sends you back to the steps
+  [224, "cha-funky"], [230, "cha-left"], [232, "cha-back"], [236, "cha-hop2"], [240, "cha-hop2"], [244, "cha-stomp2-r"], [248, "cha-stomp2-l"], [252, "cha-knees"], [256, "cha-funky"], [264, "running-man"],
   [272, "cha-cha"], [276, "cha-turn"], [284, "cha-left"], [288, "cha-back"], [292, "cha-hops"],
   [300, "cha-stomp-r"], [304, "cha-stomp-l"], [308, "cha-stomp-r"], [312, "cha-stomp-l"], [316, "cha-stomp-r"], [320, "cha-stomp-l"],
-  // "freeze!" (the music stops on 326), clap, how low, back to the top
+  // the freeze (the music stops on 326), the claps, down low and back up
   [324, "cha-freeze"], [328, "cha-clap"], [346, "cha-low"], [362, "cha-top"],
   [374, "cha-hop"], [376, "cha-stomp-r"], [380, "cha-stomp-l"], [384, "cha-cha"],
   [392, "cha-turn"], [398, "cha-left"], [400, "cha-back"], [404, "cha-hop"], [408, "cha-hop"], [414, "cha-reverse"], [416, "cha-reverse"],
   [420, "cha-left"], [424, "cha-right"], [428, "cha-reverse"], [432, "cha-reverse"], [436, "cha-cha"],
   [452, "cha-turn"], [456, "cha-left"], [460, "cha-back"], [464, "cha-hop2"], [468, "cha-hop2"], [472, "cha-stomp-r"], [476, "cha-stomp-l"],
   [480, "cha-charlie"], [484, "cha-hops"], [488, "cha-right"], [492, "cha-left"], [496, "cha-back"], [500, "cha-cha"],
-  // "oh yeah", to the end
-  [504, "cha-funky"],
+  // to the end
+  [504, "cha-funky"], [512, "cabbage-patch"], [520, "running-man"], [528, "arm-roll"], [536, "cha-funky"],
 ];
 
 // APT. as its official video has it (looked at half a beat at a time, 2026-12-31). The moves: dances/apt.ts.
 const APT: Step[] = [
   // the chant, twice
   ["apt-stack", 8], ["apt-uh", 8], ["apt-stack", 8], ["apt-uh", 8],
-  // "Kissy face…"; "Red hearts…"
+  // verse one, line by line
   ["apt-kiss", 8], ["apt-phone", 8], ["apt-hearts", 8], ["apt-beckon", 8],
-  // "Don't you want me…", up to "just meet me at the"
+  // what leads up to the chorus, and the half phrase before it
   ["apt-drum", 8], ["apt-hair", 8], ["apt-crazy", 8], ["apt-meet", 8],
-  // the chorus: the monkey, the game, the star glasses, "uh, uh-huh"
+  // the chorus: the monkey, the game, the star glasses, the answer at the end
   ["apt-monkey", 8], ["apt-stack", 8], ["apt-glasses", 8], ["apt-uh", 8],
   // Bruno's verse, to 건배
   ["apt-bruno", 16], ["apt-club", 8], ["apt-cheers", 8],
@@ -270,12 +270,12 @@ const APT: Step[] = [
   ["apt-hair", 8], ["apt-bow", 8], ["apt-crazy", 8], ["apt-meet", 8],
   // the second chorus
   ["apt-monkey", 8], ["apt-claps", 8], ["apt-pump", 8], ["apt-uh", 8],
-  // "Hey, so now you know the game… comin' to get ya"
+  // what comes between, and the chase
   ["apt-bruno", 8], ["apt-beckon", 8],
-  // "Hold on, hold on… I'm on my way", twice
+  // the bridge, twice
   ["apt-holdon", 8], ["apt-headbang", 8], ["apt-holdon", 8], ["apt-guitar", 8],
   ["apt-holdon", 8], ["apt-headbang", 8], ["apt-holdon", 8], ["apt-headbang", 8],
-  // both of them on guitars; hands together; "just meet me at the"
+  // both of them on guitars; hands together; the half phrase before the last chorus
   ["apt-guitar", 8], ["apt-crazy", 8], ["apt-claps", 8], ["apt-meet", 8],
   // the last chorus: down and up, the hips, the walk in profile, the monkey, the twist, the game, arms up, the end
   ["apt-shimmy", 8], ["apt-uh", 8], ["apt-swim", 8], ["apt-monkey", 8], ["apt-twist", 8], ["apt-stack", 8], ["apt-pump", 8], ["apt-finale", 8],
@@ -307,7 +307,7 @@ export const SONGS: readonly Song[] = [
     artist_zh: "ROSÉ & Bruno Mars",
     artist_en: "ROSÉ & Bruno Mars",
     videoId: "ekr2nIex040",
-    // (at its own speed; until 2026-12-31 it was danced on every other beat. From the first "아파트", after the call)
+    // (at its own speed; until 2026-12-31 it was danced on every other beat. From the first chant, after the call)
     bpm: 148.99,
     firstBeatMs: 6756,
     beats: 400,
@@ -326,31 +326,40 @@ export const SONGS: readonly Song[] = [
     bpm: 100,
     firstBeatMs: 5120,
     beats: 352,
+    // (the dance: its dance video's, half a beat at a time; coach/dances/aini.ts)
+    teach: ["aini-hands", "aini-row", "aini-push", "aini-arc", "aini-jianzi", "aini-shy"],
     dance: [
-      // intro, verse, pre-chorus, chorus
-      ["aini-wings", 24],
-      ["heel-tap", 16],
-      ["heel-tap", 16],
+      // the beginning, before anyone sings
       ["aini-wings", 16],
-      ["heel-tap", 16],
-      ["aini-wings", 16],
-      ["aini-skip-turn", 8],
+      ["aini-waves", 8],
+      ["aini-heels", 8],
+      ["aini-skip", 8],
+      ["aini-waves", 8],
+      ["aini-collar", 8],
+      // the lines up to the chorus
+      ["aini-shy", 8],
+      ["aini-think", 8],
+      ["aini-ring", 8],
+      ["aini-jianzi", 8],
+      ...AINI_BUILD,
       ...AINI_CHORUS,
-      // interlude, verse 2, pre-chorus, chorus
-      ["aini-wings", 16],
-      ["aini-heart", 8],
-      ["heel-tap", 16],
-      ["aini-wings", 16],
-      ["heel-tap", 8],
-      ["aini-skip-turn", 8],
+      // between; verse two
+      ["aini-one", 8],
+      ["aini-hair", 8],
+      ["aini-flower", 8],
+      ["aini-hug", 8],
+      ["aini-bridge", 8],
+      ["aini-jianzi", 8],
+      ...AINI_BUILD,
       ...AINI_CHORUS,
-      // bridge, chorus, the last chorus (longer)
-      ["aini-wings", 16],
-      ["aini-heart", 8],
+      // the slow part, the chorus twice, the end
+      ["aini-one", 8],
+      ["aini-slow", 8],
+      ["aini-wish", 8],
       ...AINI_CHORUS,
       ...AINI_CHORUS,
-      ["heel-tap", 8],
-      ["aini-heart", 8],
+      ["aini-bye", 8],
+      ["aini-end", 8],
     ],
     difficulty: "easy",
   },
@@ -361,8 +370,8 @@ export const SONGS: readonly Song[] = [
     artist_zh: "Cupid",
     artist_en: "Cupid",
     videoId: "uPna1dIeUHQ",
-    // (its line dance's 32 counts over and over from the first "down, down, do your dance" (the
-    // video's beat 32): the calls, "to the right…", come at 128, 224, 256, 384 and 416, each on a
+    // (its line dance's 32 counts over and over from the intro's chant (the
+    // video's beat 32): the calls come at 128, 224, 256, 384 and 416, each on a
     // round's first count)
     bpm: 143.61,
     firstBeatMs: 13549,
@@ -398,7 +407,22 @@ export const SONGS: readonly Song[] = [
     bpm: 127.44,
     firstBeatMs: 3878,
     beats: 488,
-    dance: [["ymca-groove", 16], ...YMCA_VERSE, ["ymca-groove", 8], ...YMCA_CHORUS, ...YMCA_VERSE, ["ymca-groove", 8], ...YMCA_CHORUS, ...YMCA_VERSE, ["ymca-groove", 8], ["ymca-letters", 16], ["ymca-groove", 16], ["ymca-letters", 16], ["ymca-groove", 16], ["ymca-letters", 16], ["ymca-groove", 16], ["ymca-letters", 32]],
+    // (the dance: the Village People's round the letters, half a beat at a time; coach/dances/ymca.ts)
+    teach: ["ymca-letters", "ymca-man", "ymca-ready", "ymca-kick", "ymca-side", "ymca-back"],
+    dance: [
+      // the horns
+      ["ymca-strut", 16],
+      ...YMCA_VERSE("man", "strut", "kick", "reach", "man", "hero", "lean", "reach"),
+      ...YMCA_CHORUS,
+      ...YMCA_VERSE("man", "strut", "hero", "reach", "man", "kick", "hero", "lean"),
+      ...YMCA_CHORUS,
+      ...YMCA_VERSE("man", "hero", "lean", "reach", "strut", "strut", "kick", "man"),
+      // and round and round to the end
+      ["ymca-letters", 16], ["ymca-side", 8], ["ymca-kick", 8],
+      ["ymca-letters", 16], ["ymca-side", 8], ["ymca-back", 8],
+      ["ymca-letters", 16], ["ymca-hero", 8], ["ymca-pump", 8],
+      ["ymca-letters", 16], ["ymca-ready", 8], ["ymca-letters", 8],
+    ],
     difficulty: "easy",
   },
   {
@@ -414,20 +438,22 @@ export const SONGS: readonly Song[] = [
     firstBeatMs: 14293,
     beats: 416,
     dance: [
-      ["wm-watch", 32],
+      // between the calls: the people in the gym (dances/watchme.ts)
+      ["wm-watch", 8], ["wm-me", 8], ["wm-ball", 8], ["wm-crowd", 8],
       ...WM_CHORUS,
-      ["wm-watch", 32],
+      ["wm-watch", 8], ["wm-moms", 8], ["wm-me", 8], ["wm-cheer", 8],
       ["wm-stanky", 32],
       ["wm-break", 32],
-      ["wm-bop", 32],
+      ["wm-bop", 16], ["wm-cheer", 8], ["wm-bop", 8],
       ...WM_CHORUS,
-      ["wm-watch", 32],
+      ["wm-watch", 8], ["wm-ref", 8], ["wm-moms", 8], ["wm-me", 8],
       ["wm-yule", 32],
       ["wm-duff", 32],
-      ["wm-bop", 32],
+      ["wm-bop", 16], ["wm-ref", 8], ["wm-bop", 8],
       ...WM_CHORUS,
-      ["wm-watch", 32],
+      ["wm-watch", 8], ["wm-crowd", 8], ["wm-ball", 8], ["wm-me", 8],
     ],
+    teach: ["wm-whip", "wm-whip2", "wm-stanky", "wm-break", "wm-bop", "wm-yule", "wm-duff"],
     difficulty: "easy",
   },
   {
@@ -444,13 +470,18 @@ export const SONGS: readonly Song[] = [
     calls: true,
     beats: 297,
     dance: [
-      ["ketchup-sway", 40],
+      // they run a bar on the beach, in the video (dances/ketchup.ts)
+      ["kt-tray", 8], ["kt-shaker", 8], ["kt-snake", 8], ["kt-sun", 8], ["ketchup-sway", 8],
       ...KETCHUP_LINE, ...KETCHUP_LINE, ...KETCHUP_LINE,
-      ["ketchup-sway", 55],
+      // (seven beats, and eight, before the second verse; the sunglasses come off where they do in the video)
+      ["ketchup-sway", 7], ["kt-snake", 8],
+      ["kt-tray", 8], ["kt-sun", 8], ["kt-shaker", 8], ["kt-ball", 8], ["kt-snake", 8],
       ...KETCHUP_LINE, ...KETCHUP_LINE, ...KETCHUP_LINE,
-      ["ketchup-sway", 34],
+      // nothing but la la la
+      ["kt-ball", 8], ["kt-snake", 8], ["ketchup-sway", 8], ["kt-snake", 10],
       ...Array.from({ length: 8 }, () => KETCHUP_LINE).flat(),
     ],
+    teach: ["ketchup-hands", "ketchup-head", "kt-tray", "kt-shaker", "kt-snake"],
     difficulty: "easy",
   },
   {
@@ -460,24 +491,45 @@ export const SONGS: readonly Song[] = [
     artist_zh: "少女时代",
     artist_en: "Girls' Generation",
     videoId: "U7mPqycQ0tQ",
-    // (the video's song comes in 18.2 s later than the record's, its beat dropping on "너무 너무
-    // 멋져" at 38.6 s; the second half runs half a phrase later, after a 4-beat break)
+    // (the video's song comes in 18.2 s later than the record's, its beat dropping at
+    // 38.6 s; the second half runs half a phrase later, after a 4-beat break)
     bpm: 100,
     firstBeatMs: 24250,
     beats: 316,
+    teach: ["gee-crab", "gee-sparkle", "gee-surprise", "gee-shiver", "gee-scent"],
+    // (the dance: the video that's nothing but the dance, half a beat at a time; coach/dances/gee.ts)
     dance: [
-      ["gee-groove", 24],
-      ...GEE_VERSE,
-      ["gee-shy", 16],
-      ["gee-groove", 16],
+      // the intro; the lines before the hook, twice, with the crab on the hook
+      ["gee-doll", 8],
+      ["gee-knees", 8],
+      ["gee-shrug", 8],
+      ["gee-brush", 8],
+      ["gee-crab", 8],
+      ["gee-ear", 8],
+      // the verse, and what leads up to the chorus
+      ["gee-shy", 8],
+      ["gee-v", 8],
+      ["gee-plead", 8],
+      ["gee-dream", 8],
+      ["gee-tick", 8],
       ...GEE_CHORUS,
-      ["gee-groove", 4, 5],
-      ...GEE_VERSE,
-      ["gee-shy", 16],
-      ["gee-groove", 16],
+      // half a phrase in profile; verse two
+      ["gee-bump", 4, 5],
+      ["gee-ear", 8],
+      ["gee-crab", 8],
+      ["gee-shy", 8],
+      ["gee-tick", 8],
+      ["gee-v", 8],
+      ["gee-plead", 8],
+      ["gee-dream", 8],
+      ["gee-antenna", 8],
       ...GEE_CHORUS,
-      // the slow bridge ("말도 못했는걸…"), then the chorus twice
-      ["gee-shy", 32],
+      // the slow part
+      ["gee-brush", 8],
+      ["gee-heart", 8],
+      ["gee-knock", 8],
+      ["gee-lookout", 8],
+      // the chorus twice
       ...GEE_CHORUS,
       ...GEE_CHORUS,
     ],
@@ -490,25 +542,37 @@ export const SONGS: readonly Song[] = [
     artist_zh: "萧全",
     artist_en: "Sammy Chan",
     videoId: "McfyHbZOO5I",
-    // (an upload of the full video, not the artist's own: there is none. Its lines fall on the
-    // video's 8-counts from beat 16, "像一棵海草…")
+    // (an upload of the full video, not the artist's own: there is none. The video opens with a scene of its own, so its
+    // song comes in 7 s later than the record's: the drums on the video's beat 20, the seaweed's first line on 36, the
+    // chorus on 68, seen in its subtitles and heard in where the drums stop before each part (2026-12-31). Until then the
+    // dance went by the record's times, 20 beats early. After each second verse the drums hold their breath for four beats)
     bpm: 128,
-    firstBeatMs: 7696,
-    beats: 568,
+    firstBeatMs: 9571,
+    beats: 592,
+    // (the dance: the video's seaweed, and the choreography everybody learnt, half a beat at a time; coach/dances/haicaowu.ts)
+    teach: ["hc-seaweed", "hc-waves", "hc-storm", "hc-free", "hc-sink", "hc-archer"],
     dance: [
-      ["hc-seaweed", 32],
+      ["hc-start", 8],
+      ["hc-cross", 8],
+      ...HC_WEED,
       ...HC_CHORUS,
-      // the rap, then "你我都是这茫茫人海中…"
-      ["hc-bounce", 64],
-      ["hc-hero", 64],
+      ...HC_RAP,
+      ...HC_HERO,
+      ["hc-free", 4, 5],
       ...HC_CHORUS,
-      ["hc-seaweed", 32],
-      ["hc-bounce", 64],
-      ["hc-hero", 64],
+      ...HC_WEED,
+      ...HC_RAP,
+      ...HC_HERO,
+      ["hc-free", 4, 5],
       ...HC_CHORUS,
-      // "亲爱的你 就在这里", the seaweed to the end
-      ["hc-where", 16],
-      ["hc-seaweed", 40],
+      // two lines of its own, and the seaweed to the end
+      ["hc-dear", 8],
+      ["hc-where", 8],
+      ["hc-seaweed", 8],
+      ["hc-waves", 8],
+      ["hc-storm", 8],
+      ["hc-seaweed", 8],
+      ["hc-free", 8],
     ],
     difficulty: "easy",
   },
@@ -525,25 +589,50 @@ export const SONGS: readonly Song[] = [
     bpm: 131,
     firstBeatMs: 18556,
     beats: 428,
+    // (the dance: みうめ's own, from the same video, half a beat at a time; coach/dances/gokuraku.ts)
+    teach: ["gj-skip", "gj-sing", "gj-dance", "gj-flower", "gj-peek", "gj-butterfly"],
     dance: [
-      ["gj-sway", 32],
+      ["gj-wings", 8],
+      ["gj-wings", 8],
+      ["gj-skip", 8],
+      ["gj-hop", 8],
       ...GJ_VERSE,
       ...GJ_CHORUS,
-      ["gj-sway", 32],
-      ...GJ_VERSE,
-      ...GJ_CHORUS,
-      // the bridge: the dance break, then half a phrase
-      ["gj-sway", 32],
-      ["gj-dance", 32],
-      ["gj-sway", 4, 5],
-      // "（ちょいと「いいこと」…）", "ゆきましょう 極楽浄土", the last chorus with its extra line, the end
+      ["gj-land", 8],
+      ["gj-wings", 8],
+      ["gj-skip", 8],
+      ["gj-hop", 8],
+      // the second verse opens with the three of them as one goddess
+      ["gj-goddess", 8],
+      ["gj-flung", 8],
+      ["gj-lantern", 8],
+      ["gj-butterfly", 8],
+      ["gj-window", 8],
       ["gj-peek", 8],
-      ["gj-sway", 8],
-      ["gj-peek", 8],
-      ["gj-beckon", 8],
+      ["gj-fun", 8],
+      ["gj-paradise", 8],
       ...GJ_CHORUS,
-      ["gj-bloom", 8],
-      ["gj-sway", 32],
+      // the bridge: the dance break, then the goddess again, then half a phrase
+      ["gj-land", 8],
+      ["gj-skip", 8],
+      ["gj-wings", 8],
+      ["gj-hop", 8],
+      ["gj-goddess", 8],
+      ["gj-skip", 8],
+      ["gj-goddess", 8],
+      ["gj-goddess", 8],
+      ["gj-skip", 4, 5],
+      // the whispered part, the invitation, the last chorus with its extra line, the end
+      ["gj-peek", 8],
+      ["gj-flung", 8],
+      ["gj-window", 8],
+      ["gj-paradise", 8],
+      ...GJ_CHORUS,
+      ["gj-flower", 8],
+      ["gj-land", 8],
+      ["gj-wings", 8],
+      ["gj-skip", 8],
+      ["gj-goddess", 8],
     ],
     difficulty: "easy",
   },
@@ -554,33 +643,45 @@ export const SONGS: readonly Song[] = [
     artist_zh: "防弹少年团 BTS",
     artist_en: "BTS",
     videoId: "gdZLi9oWNZg",
-    // (114 BPM from 0.04 s; the video opens with a scene of its own, the song from its beat 48)
+    // (114 BPM from 0.04 s; the video opens with a scene of its own, and the song starts on its beat 45: the drums come
+    // in 16 beats after that, the first chorus 80, heard in the same places in the practice-room video. It was 48 until
+    // 2026-12-31, three beats late)
     bpm: 114,
-    firstBeatMs: 25303,
+    firstBeatMs: 23724,
     beats: 368,
     anthem: true,
+    // (the dance: BTS's own, from their practice room; coach/dances/dynamite.ts)
+    teach: ["dyn-stars", "dyn-fire", "dyn-funk", "dyn-light", "dyn-nana", "dyn-disco"],
     dance: [
-      ["side-step-touch", 16],
-      ["disco-fever", 8],
-      ["arm-roll", 8],
+      // the opening lines
+      ["dyn-sky", 8],
+      ["dyn-snap", 8],
+      // verse one acts out its words
+      ["dyn-shoes", 8],
+      ["dyn-kick", 8],
+      ["dyn-jump", 8],
+      ["dyn-phone", 8],
+      ...DYN_BUILD,
       ...DYN_CHORUS,
-      ["side-step-touch", 16],
-      ["raise-roof", 16],
-      ["side-step-touch", 16],
-      ["disco-fever", 8],
-      ["arm-roll", 8],
+      // verse two
+      ["dyn-crowd", 8],
+      ["dyn-wall", 8],
+      ["dyn-dawn", 8],
+      ["dyn-ball", 8],
+      ...DYN_BUILD,
       ...DYN_CHORUS,
       ...DYN_NANA,
-      ["raise-roof", 8],
-      ["arm-roll", 8],
-      ["raise-roof", 8],
-      ["dyn-head", 8],
-      ...DYN_CHORUS,
+      ["dyn-nana", 8],
+      ["dyn-nana-l", 8],
+      ["dyn-life", 8],
+      // the quiet part: everybody stands close
+      ["dyn-friends", 16],
+      ["dyn-snap", 8],
+      // the first line again, and it all comes back a step higher
+      ["dyn-sky", 8],
+      ["dyn-heavy", 8],
       ...DYN_CHORUS,
       ...DYN_NANA,
-      ...DYN_CHORUS,
-      ["raise-roof", 8],
-      ["dyn-head", 8],
     ],
     difficulty: "easy",
   },
@@ -597,25 +698,63 @@ export const SONGS: readonly Song[] = [
     firstBeatMs: 3933,
     beats: 392,
     anthem: true,
+    // (the dance: his video's, scene by scene, half a beat at a time; coach/dances/gentleman.ts)
+    teach: ["gm-arrogant", "gm-up", "gm-shoo", "gm-ball", "gm-lift", "gm-hug"],
     dance: [
-      ["hip-bump", 16],
-      ...GM_VERSE,
-      ["gm-snap", 16],
-      ["gm-snap", 8],
+      // home from the shops; the boutique; the playground; the treadmill; the chair; the lift; the library
+      ["gm-bags", 8],
+      ["gm-up", 8],
+      ["gm-hair", 8],
+      ["gm-point", 8],
+      ["gm-up", 8],
+      ["gm-box", 8],
+      ["gm-up", 8],
+      ["gm-shoo", 8],
+      ["gm-run", 8],
+      ["gm-shoo", 8],
+      ["gm-chair", 8],
+      ["gm-lift", 8],
+      ["gm-lift", 8],
+      ["gm-shoo", 8],
+      ["gm-point", 8],
+      // the hook: the pink jacket, the children's football
       ["gm-arrogant", 16],
-      ...GM_DANCE,
-      ...GM_VERSE,
-      ["gm-snap", 16],
-      ["gm-arrogant", 16],
-      ...GM_DANCE,
-      ["side-step-touch", 16],
-      ["gm-snap", 16],
-      ["gm-turn", 8],
-      ["gm-snap", 8],
-      ...GM_DANCE,
-      ["gm-arrogant", 16],
-      ["gm-turn", 8],
+      ["gm-ball", 8],
+      ["gm-up", 8],
+      // the pool, the restaurant, the gym, the street stall
+      ["gm-hair", 8],
+      ["gm-bags", 8],
+      ["gm-chair", 8],
+      ["gm-point", 8],
+      ["gm-run", 8],
+      ["gm-box", 8],
+      ["gm-shoo", 8],
+      ["gm-lift", 8],
+      ["gm-shoo", 8],
+      ["gm-noodle", 8],
+      ["gm-noodle", 8],
+      ["gm-hair", 8],
+      // the night stage
+      ["gm-up", 8],
       ["gm-arrogant", 8],
+      ["gm-turn", 8],
+      ["gm-hug", 8],
+      ["gm-up", 8],
+      // the crowd in the street, the water, the pool
+      ["gm-hug", 8],
+      ["gm-hair", 8],
+      ["gm-bags", 8],
+      ["gm-point", 8],
+      ["gm-up", 8],
+      ["gm-ball", 8],
+      ["gm-hair", 8],
+      // everybody, all over the hall
+      ["gm-up", 8],
+      ["gm-arrogant", 8],
+      ["gm-turn", 8],
+      ["gm-shoo", 8],
+      ["gm-hop", 8],
+      ["gm-hop", 8],
     ],
     difficulty: "easy",
   },
@@ -632,26 +771,33 @@ export const SONGS: readonly Song[] = [
     firstBeatMs: 5219,
     beats: 336,
     anthem: true,
+    // (the dance: hers in the video, half a beat at a time, and what else goes on in that lift; coach/dances/levitating.ts)
+    teach: ["lev-moon", "lev-need", "lev-shine", "lev-disco", "lev-skate", "lev-float"],
     dance: [
-      ["side-step-touch", 16],
-      ["skater", 16],
-      ["lev-float", 16],
-      ...LEV_CHORUS,
-      ["side-step-touch", 16],
-      ["skater", 16],
-      ["side-step-touch", 16],
-      ["skater", 16],
-      ["lev-float", 16],
-      ...LEV_CHORUS,
-      ...LEV_FLY,
-      ["side-step-touch", 16],
-      ["skater", 16],
-      ["lev-float", 16],
-      ["lev-moon", 8],
-      ["lev-need", 8],
-      ...LEV_FLY,
-      ["lev-moon", 8],
-      ["lev-need", 8],
+      // the first verse, at night by the car
+      ["lev-beckon", 8], ["lev-star", 8], ["lev-beckon", 8], ["lev-star", 8],
+      // into the lift
+      ["lev-float", 8], ["lev-lift", 8],
+      // the chorus: her dance
+      ["lev-moon", 8], ["lev-need", 8], ["lev-shine", 8], ["lev-float", 8],
+      // he gets in
+      ["lev-rap", 8], ["lev-two", 8], ["lev-shake", 8], ["lev-who", 8], ["lev-rap", 8], ["lev-two", 8], ["lev-who", 8], ["lev-pals", 8],
+      // up again
+      ["lev-pals", 8], ["lev-float", 8],
+      // the chorus: the roller rink
+      ["lev-moon", 8], ["lev-skate", 16], ["lev-shine", 8],
+      // the lit floor
+      ["lev-disco", 8], ["lev-come", 8], ["lev-wave", 8], ["lev-disco", 8],
+      // and on
+      ["lev-who", 8], ["lev-clap", 8], ["lev-slide", 8], ["lev-snap", 8],
+      // nearly there
+      ["lev-halo", 8], ["lev-lift", 8],
+      // no gravity
+      ["lev-zero", 8], ["lev-fly", 8],
+      // the ring in space
+      ["lev-frame", 8], ["lev-disco", 8], ["lev-frame", 8], ["lev-halo", 8],
+      // the last chorus
+      ["lev-moon", 8], ["lev-shine", 8],
     ],
     difficulty: "easy",
   },
@@ -662,28 +808,33 @@ export const SONGS: readonly Song[] = [
     artist_zh: "凤凰传奇",
     artist_en: "Phoenix Legend",
     videoId: "S0wHttDxEW0",
-    // (the dance from the intro's third 8-count)
+    // (the dance from the drums; every part where his is)
     bpm: 127,
     firstBeatMs: 7997,
     beats: 576,
     dance: [
-      ["zx-swing", 32],
+      ...ZX_WAVES,
       ...ZX_VERSE,
       ...ZX_CHORUS,
-      // the "留下来" chant and the interlude
-      ["zx-swing", 56],
+      // the drums stop; fists; and everybody waves
+      ["zx-shake", 8],
+      ["zx-fling", 16],
+      ...ZX_WAVES,
       ...ZX_VERSE,
       ...ZX_CHORUS,
-      // the slow bridge (five and a half 8-counts), the chorus
-      ["zx-swing", 40],
-      ["zx-pose", 4, 5],
+      // the slow bridge (five and a half 8-counts)
+      ["zx-cloud", 8],
+      ["zx-cloud", 4, 5],
+      ["zx-yangge", 32],
       ...ZX_CHORUS,
-      // a half-phrase break, the rap, the chorus, the end
-      ["zx-pose", 4, 5],
-      ["zx-travel-clap", 32],
+      // half a phrase to breathe, and the rap
+      ["zx-wings", 4, 5],
+      ["zx-heel", 16],
+      ["zx-mirror", 16],
       ...ZX_CHORUS,
-      ["zx-pose", 8],
+      ["zx-finish", 8],
     ],
+    teach: ["zx-run", "zx-willow", "zx-reach", "zx-swallow", "zx-jog", "zx-yangge"],
     difficulty: "easy",
   },
   {
@@ -770,7 +921,7 @@ export const SONGS: readonly Song[] = [
     artist_zh: "Los del Río",
     artist_en: "Los del Río",
     videoId: "zWaymcVmJ-A",
-    // (the 16 counts over and over, the jump on the chorus' "¡Ay!")
+    // (the 16 counts over and over, the jump on the chorus' shout)
     bpm: 103.16,
     firstBeatMs: 5154,
     beats: 352,
@@ -789,28 +940,34 @@ export const SONGS: readonly Song[] = [
     firstBeatMs: 19186,
     beats: 392,
     anthem: true,
+    // (the dance: everybody's in the video, half a beat at a time, and what the football is doing where there's only
+    // football; coach/dances/waka.ts)
+    teach: ["waka-eh", "waka-africa", "waka-stomp", "waka-hips", "waka-fall", "waka-open"],
     dance: [
-      ["march-clap", 16],
-      ["side-step-touch", 16],
-      ["march-clap", 16],
-      ["waka-stomp", 16],
-      ["waka-eh", 40],
-      ["march-clap", 16],
-      ["side-step-touch", 16],
-      ["march-clap", 16],
-      ["side-step-touch", 16],
-      ["waka-stomp", 16],
-      ["waka-eh", 32],
-      ["waka-stomp", 16],
-      ["waka-hips", 16],
-      ["waka-stomp", 16],
-      ["side-step-touch", 16],
-      ["waka-eh", 32],
-      ["waka-hips", 16],
-      ["waka-eh", 8],
-      ["waka-stomp", 16],
-      ["waka-eh", 32],
-      ["waka-hips", 8],
+      // the drums come in
+      ["waka-jump", 8], ["waka-stomp", 8], ["waka-goal", 8], ["waka-keeper", 8],
+      // the first verse
+      ["waka-soldier", 16], ["waka-roll", 8], ["waka-goal", 8], ["waka-keeper", 8], ["waka-open", 8],
+      // up again when you fall
+      ["waka-fall", 16],
+      // the chorus
+      ["waka-eh", 8], ["waka-africa", 8],
+      // the drums on their own
+      ["waka-goal", 8], ["waka-stomp", 16], ["waka-roll", 8],
+      // the second verse
+      ["waka-open", 16], ["waka-line", 8], ["waka-jump", 8], ["waka-open", 8], ["waka-goal", 8],
+      // up again
+      ["waka-low", 8], ["waka-fall", 8],
+      // the chorus, twice
+      ["waka-africa", 8], ["waka-eh", 16], ["waka-africa", 8],
+      // the bridge
+      ["waka-hips", 16], ["waka-roll", 8], ["waka-open", 8],
+      // quietly
+      ["waka-line", 16], ["waka-fall", 8], ["waka-africa", 8],
+      // the chorus, twice
+      ["waka-eh", 8], ["waka-africa", 8], ["waka-eh", 8], ["waka-africa", 8],
+      // everybody
+      ["waka-jump", 8], ["waka-whip", 8], ["waka-stomp", 8], ["waka-hips", 8], ["waka-whip", 8], ["waka-open", 8], ["waka-line", 8],
     ],
     difficulty: "easy",
   },
@@ -826,31 +983,47 @@ export const SONGS: readonly Song[] = [
     firstBeatMs: 8628,
     beats: 496,
     anthem: true,
+    // (the dance: its video's, half a beat at a time; coach/dances/uptown.ts)
+    teach: ["uf-walk", "uf-hot", "uf-watch", "uf-whip", "uf-halle"],
     dance: [
+      // the walk up; verse one
       ["uf-snap", 16],
-      ...UF_VERSE,
-      ["uf-hot", 32],
-      ["raise-roof", 16],
+      ["uf-cool", 8],
+      ["uf-show", 8],
+      ["uf-style", 8],
+      ["uf-pretty", 8],
+      ...UF_HOT,
+      ...UF_BUILD,
+      ...UF_DROP,
+      // verse two: everything stops, and goes on
+      ["uf-stop", 8],
+      ["uf-sip", 8],
+      ["uf-ride", 8],
+      ["uf-show", 8],
+      ...UF_HOT,
+      ...UF_BUILD,
+      ...UF_DROP,
+      // the breakdown, the chant, the dance line, and the hook again
+      ["uf-style", 8],
       ["uf-snap", 8],
+      ["uf-up", 8],
+      ["uf-up", 8],
+      ["uf-pretty", 8],
+      ["uf-up", 8],
+      ["uf-jump", 8],
+      ["uf-jump", 8],
+      ["uf-show", 8],
       ["uf-watch", 8],
       ...UF_DROP,
-      ...UF_VERSE,
-      ["uf-hot", 32],
-      ["raise-roof", 16],
-      ["uf-snap", 8],
-      ["uf-watch", 8],
-      ...UF_DROP,
-      ["uf-snap", 16],
-      ["raise-roof", 16],
-      ["uf-snap", 16],
-      ["walk-kick", 16],
-      ["raise-roof", 8],
-      ["uf-watch", 8],
-      ...UF_DROP,
-      ["raise-roof", 16],
-      ["uf-snap", 16],
-      ["raise-roof", 16],
-      ["uf-snap", 16],
+      // on the stage, to the end
+      ["uf-up", 8],
+      ["uf-up", 8],
+      ["uf-whip", 8],
+      ["uf-up", 8],
+      ["uf-walk", 8],
+      ["uf-up", 8],
+      ["uf-style", 8],
+      ["uf-up", 8],
     ],
     difficulty: "easy",
   },
@@ -861,28 +1034,28 @@ export const SONGS: readonly Song[] = [
     artist_zh: "贾斯汀 Justin Timberlake",
     artist_en: "Justin Timberlake",
     videoId: "ru0K8uYEZWw",
-    // (113 BPM from 0.432 s, the dance from its beat 16 to just before the stop at beat 446; the
-    // video's last part after it is off that grid)
+    // (113 BPM from 0.432 s, the dance from its beat 16 to just before the stop at beat 446; the video's last part after it is
+    // off that grid. The last chorus comes half a phrase later than the eights before it: its first line is on beat 356,
+    // as the others' are on 112 and 256. Until 2026-12-31 it was danced on 352, its counts half a phrase out to the end)
     bpm: 113,
     firstBeatMs: 8928,
-    beats: 424,
+    beats: 428,
     anthem: true,
     dance: [
-      ...CSF_VERSE,
-      ...CSF_CHORUS,
-      ...CSF_VERSE,
-      ...CSF_CHORUS,
-      ["cs-tube", 8],
-      ["raise-roof", 8],
-      ["cs-tube", 16],
-      ["side-step-touch", 16],
-      ...CSF_CHORUS,
-      ["cs-tube", 8],
-      ["raise-roof", 8],
-      ["grapevine", 8],
-      ["raise-roof", 8],
-      ["cs-tube", 8],
+      // downtown: the diner, the barber's, the laundromat, the car wash, the florist's
+      ...CSF("waitress", "imagine", "barber", "laundry", "carwash", "florist", "groove", "garden"),
+      ...CSF("shopping-cart", "clerk", "clap", "imagine"),
+      ...CSF("donut", "dryer", "skater", "brush", "tube", "clerk"),
+      // and there are more of them
+      ...CSF("groove", "clap", "suit", "hop", "tv", "run", "boy", "hop", "florist", "suit", "mechanic", "imagine"),
+      ...CSF("roll", "waitress", "run", "garden", "star", "clerk"),
+      // the wind man's turn; he can't stop, half a phrase more
+      ...CSF("tube", "carwash", "mechanic", "clap", "star", "tube"),
+      ["cs-tube", 4, 5],
+      // everybody, under the bridge
+      ...CSF("everybody", "diagonal", "hop", "clerk", "everybody", "star", "diagonal", "tube", "boy", "florist", "star"),
     ],
+    teach: ["cs-clerk", "cs-tube", "cs-florist", "cs-imagine", "cs-everybody", "cs-diagonal"],
     difficulty: "easy",
   },
   // The New Year songs (12 December): each video's beat measured the same way, the dances laid
@@ -895,36 +1068,47 @@ export const SONGS: readonly Song[] = [
     artist_en: "Andy Lau",
     videoId: "8pifUrKaQQI",
     // (132 BPM from 0.268 s, the dance from its beat 8 to 436. The choruses start on 56, 196, 352
-    // and 388; the music stops for half a phrase after three of them, "再来" in the last, so the
+    // and 388; the music stops for half a phrase after three of them, a shout in the last, so the
     // phrases after them start four beats later)
     bpm: 132,
     firstBeatMs: 3904,
     festive: true,
     beats: 428,
     dance: [
+      // (the chorus is the singer's own; between two of them, what the squares dance to it: dances/gongxi.ts)
       // intro: the salute, the gongs and drums, the luck scooped in
-      ["ny-gongxi", 16],
-      ["ny-drum", 16],
-      ["ny-zhaocai", 16],
+      ["ny-gongxi", 8],
+      ["gx-wish", 8],
+      ["ny-drum", 8],
+      ["gx-sweep", 8],
+      ["gx-along", 8],
+      ["ny-zhaocai", 8],
       ...GXFC_CHORUS,
       ["ny-gongxi", 4, 5],
       // verse, a move a wish: the girls' weddings, the children's brains, the great-aunt's 36 rounds of mahjong, the great-uncle's business
-      ["aini-heart", 16],
-      ["ny-thumbs", 16],
+      ["aini-heart", 8],
+      ["gx-along", 8],
+      ["ny-thumbs", 8],
+      ["gx-roll", 8],
       ["ny-mahjong", 16],
-      ["ny-zhaocai", 16],
+      ["ny-zhaocai", 8],
+      ["gx-sweep", 8],
       ...GXFC_BUILD,
       ["ny-gongxi", 8],
       ...GXFC_CHORUS,
       ["ny-gongxi", 4, 5],
       // the interlude
-      ["ny-firework", 16],
-      ["ny-drum", 16],
-      ["ny-swagger", 16],
+      ["gx-sweep", 16],
+      ["gx-wish", 8],
+      ["ny-drum", 8],
+      ["gx-along", 8],
+      ["gx-roll", 8],
       ["ny-shout", 8],
-      // verse 2 (two wishes), the build, two choruses ("再来" between), the end
-      ["aini-heart", 16],
-      ["ny-thumbs", 16],
+      // verse 2 (two wishes), the build, two choruses (a shout between), the end
+      ["aini-heart", 8],
+      ["gx-along", 8],
+      ["ny-thumbs", 8],
+      ["gx-roll", 8],
       ...GXFC_BUILD,
       ...GXFC_CHORUS,
       ["ny-shout", 4, 5],
@@ -932,8 +1116,8 @@ export const SONGS: readonly Song[] = [
       ["ny-firework", 8],
       ["ny-gongxi", 8],
     ],
-    // (its teaching: the chorus, the mahjong, the shout; the rest are easy to follow)
-    teach: ["ny-gongxi", "ny-thumbs", "ny-come-go", "kms-bow", "ny-mahjong", "ny-shout"],
+    // (its teaching: the chorus, and two of the squares' eights; the mahjong and the shout are easy to follow)
+    teach: ["ny-gongxi", "ny-thumbs", "ny-come-go", "kms-bow", "gx-sweep", "gx-along"],
     difficulty: "easy",
   },
   {
@@ -950,24 +1134,26 @@ export const SONGS: readonly Song[] = [
     calls: true,
     festive: true,
     beats: 372,
+    // (as he dances the whole of it, count for count)
     dance: [
       ...HYL_CHORUS,
-      ["ny-ribbon", 8],
+      ["hy-open", 8],
       ...HYL_VERSE,
       ...HYL_CHORUS,
-      ["ny-lantern", 20],
+      ["hy-horse", 8],
+      ["hy-vee", 8],
+      ["hy-open", 4],
       ...HYL_VERSE,
       ...HYL_CHORUS,
-      ["ny-zhaocai", 8],
-      ...HYL_CHORUS.slice(1),
-      // the interlude, the last chorus, the outro, the last 好运来
-      ["ny-lantern", 12],
-      ["ny-firework", 16],
       ...HYL_CHORUS,
-      ["ny-gongxi", 16],
-      ["ny-scoop", 4],
+      // the interlude, the last chorus, the outro, the last 好运来 (a New Year's salute)
+      ["hy-horse", 12],
+      ["hy-bow", 16],
+      ...HYL_CHORUS,
+      ["hy-finish", 16],
+      ["ny-gongxi", 4],
     ],
-    teach: ["ny-scoop", "aini-heart", "ny-circle", "ny-crane", "ny-ribbon"],
+    teach: ["hy-fling", "hy-low", "hy-ten", "hy-cross", "hy-ball", "hy-lunge"],
     difficulty: "easy",
   },
   {
@@ -977,7 +1163,7 @@ export const SONGS: readonly Song[] = [
     artist_zh: "凤凰传奇",
     artist_en: "Phoenix Legend",
     videoId: "lXhqWyEb0kw",
-    // (106 BPM from 0.031 s, the dance from its beat 10, the intro's "拜新年", to 378; the choruses
+    // (106 BPM from 0.031 s, the dance from its beat 10, the intro's greeting, to 378; the choruses
     // start on 114, 226, 290 and 322)
     bpm: 106,
     firstBeatMs: 5691,
@@ -985,20 +1171,20 @@ export const SONGS: readonly Song[] = [
     beats: 368,
     dance: [
       ["ny-gongxi", 8],
-      ["ny-lantern", 16],
-      ["ny-firework", 16],
-      // verse: 走过一个冬天, 敲敲门, 点点头 眨眨眼, 尝一个饺子, then home
-      ["ny-lantern", 8],
+      ...BXN_BAND,
+      ...BXN_BAND,
+      // verse: the winter's walk, the door, a swing, the dumpling, then home
+      ["bx-slant", 8],
       ["ny-knock", 8],
-      ["gee-sparkle", 8],
+      ["bx-swing", 8],
       ["ny-dumpling", 8],
       ...BXN_HOME,
       ...BXN_CHORUS,
-      ["ny-drum", 16],
-      // verse 2: 乐呵呵的一年, 举起杯, 敬一杯 干一杯, 身体健康, then home
-      ["ny-lantern", 8],
+      ...BXN_BAND,
+      // verse 2: a happy year, the cups, a wish for everybody's health, then home
+      ["bx-slant", 8],
       ["ny-toast", 16],
-      ["ny-thumbs", 8],
+      ["bx-swing", 8],
       ...BXN_HOME,
       ...BXN_CHORUS,
       // the rap: 花炮, 秧歌 舞狮舞龙, 幸福来报到, 叫上全家
@@ -1008,11 +1194,11 @@ export const SONGS: readonly Song[] = [
       ["ny-circle", 8],
       ...BXN_CHORUS,
       ...BXN_CHORUS,
-      ["ny-lantern", 8],
+      ["bx-knees", 8],
       ["ny-firework", 8],
       ["ny-gongxi", 8],
     ],
-    teach: ["ny-gongxi", "ny-firework", "ny-circle", "ny-knock", "ny-dumpling", "ny-toast"],
+    teach: ["bx-greet", "bx-cross", "bx-wrists", "bx-knees", "bx-slant", "bx-swing"],
     difficulty: "easy",
   },
   {
@@ -1030,25 +1216,23 @@ export const SONGS: readonly Song[] = [
     festive: true,
     beats: 528,
     dance: [
-      ["ny-drum", 16],
-      ["ny-gongxi", 16],
-      ["ny-lantern", 8],
-      ...HLZGN_VERSE,
-      ...HLZGN_CHORUS,
-      ["ny-drum", 16],
-      ["ny-lantern", 16],
+      ["ny-drum", 8],
+      // before the singing, and the first verse
       ...HLZGN_VERSE,
       ...HLZGN_VERSE,
+      ...HLZGN_CHORUS, ...HLZGN_CHORUS,
+      ["ny-drum", 8], ["ny-lantern", 8], ["ny-drum", 8], ["ny-firework", 8],
       ...HLZGN_VERSE,
-      ...HLZGN_CHORUS,
-      ...HLZGN_CHORUS,
-      ["ny-lantern", 16],
-      ["ny-drum", 16],
-      ...HLZGN_CHORUS,
-      ...HLZGN_HUANLE,
+      ...HLZGN_LUCK,
+      ...HLZGN_VERSE,
+      ...HLZGN_CHORUS, ...HLZGN_CHORUS,
+      ...HLZGN_CHORUS, ...HLZGN_CHORUS,
+      ["ny-lantern", 8], ["ny-drum", 8], ["ny-lantern", 8], ["ny-firework", 8],
+      ...HLZGN_CHORUS, ...HLZGN_CHORUS,
+      ["hn-open", 8], ["hn-sky", 8], ["ny-firework", 8], ["hn-sky", 8],
       ["ny-gongxi", 8],
     ],
-    teach: ["ny-drum", "ny-gongxi", "ny-scoop", "zx-wave-high", "ny-firework"],
+    teach: ["hn-walk", "hn-sleeve", "hn-salute", "hn-lift", "hn-open", "hn-sky"],
     difficulty: "easy",
   },
   {
@@ -1090,37 +1274,31 @@ export const SONGS: readonly Song[] = [
       [468, 492],
     ],
     dance: [
-      ["ymca-groove", 16],
-      // "Yahoo! This is your celebration", "Celebrate good times, come on"
-      ["ny-firework", 24],
-      ["disco-point", 32],
-      // "There's a party goin' on right here…", the chorus, "It's time to come together", "Everyone around the world"
-      ["ymca-groove", 32],
+      // the band comes in
+      ["cb-bass", 8], ["cb-keys", 8],
+      ...CELEB_HORNS,
+      ["disco-point", 8], ["cb-clap", 8], ["disco-point", 8], ["cb-wave", 8],
+      ...CELEB_VERSE,
       ...CELEB_CHORUS,
-      ["ny-circle", 16],
-      ["zx-wave-high", 16],
-      // "Yahoo! It's a celebration", "Celebrate good times"
-      ["ny-firework", 24],
-      ["disco-point", 16],
-      ["ny-toast", 16],
-      ["ymca-groove", 40],
-      // the break (the drums out)
-      ["ny-circle", 16],
-      ["zx-wave-high", 16],
-      ["ny-circle", 16],
-      // verse 2, the chorus
-      ["ymca-groove", 32],
+      // everybody together
+      ["cb-round", 8], ["cb-train", 8], ["ny-circle", 8], ["cb-wave", 8],
+      ...CELEB_HORNS,
+      ["disco-point", 8], ["cb-clap", 8],
+      ["ny-toast", 8], ["cb-hustle", 8],
+      // the band, one by one
+      ["cb-sax", 8], ["cb-drums", 8], ["cb-bass", 8], ["cb-keys", 8], ["cb-train", 8],
+      // the drums go out: arms round each other
+      ["cb-round", 8], ["cb-wave", 8], ["ny-circle", 8], ["cb-clap", 8], ["cb-round", 8], ["cb-wave", 8],
+      ...CELEB_VERSE,
       ...CELEB_CHORUS,
       ["disco-point", 8],
-      // "We're gonna have a good time tonight", and to the end
-      ["ny-toast", 16],
-      ["zx-wave-high", 16],
-      ["ny-toast", 16],
-      ["disco-point", 16],
-      ["ny-firework", 16],
+      // and to the end
+      ["ny-toast", 8], ["cb-train", 8], ["cb-round", 8], ["cb-wave", 8],
+      ["cb-yahoo", 8], ["cb-sax", 8], ["disco-point", 8], ["cb-clap", 8],
+      ["cb-hustle", 8], ["cb-yahoo", 8],
       ["ny-toast", 8],
     ],
-    teach: ["ymca-groove", "ny-firework", "disco-point", "ny-toast", "ny-circle"],
+    teach: ["disco-point", "cb-clap", "cb-hustle", "cb-sax", "cb-round", "ny-toast"],
     difficulty: "easy",
   },
 ];

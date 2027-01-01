@@ -163,7 +163,8 @@ instead, `site/src/party/dj/`.)
   one lighter model (`dancer.ts`, `bones.ts`, `dress.ts`; `assets/dancer/dancer.gz`, 0.45 MB, from
   `art/` in Blender; `pack.ts` reads it), their arms kept out of their big heads by the same solver.
   `troupe.ts` is the players: each one's 团子 in their colour, moving as hard as their phone does.
-  `stickers.ts` photographs the coach's own poses for the card of moves.
+  `stickers.ts` photographs the coach's own poses for the card of moves, four moments each (`moments.ts`: where the
+  hands have stopped and look least like the picture beside them).
 - **Nothing goes through anything** (`solve.ts`): a move says where the wrists and feet should be; every
   frame the arms look for the nearest way to do it with the elbow turned aside, then the hand moved
   out, then the wrist bent along what it touches, against capsules of the trunk, the head (and its
@@ -173,6 +174,10 @@ instead, `site/src/party/dj/`.)
   that song's own clothes, an eighth of a beat at a time: nothing more than 2 cm into anything, no
   arm that jumps, and the clap's palms together. A new move that fails it says where: give crossed
   hands different depths, or say which way the fingers point (`hand()`, `clapAt()` in `coach/kit.ts`).
+  The players' 团子 go through the same solver (`bones.ts`), but their heads are big and their arms short: an
+  arm asked to go over the head goes up beside it (`World.beside`), up to 14 times over instead of 9 (it stops as
+  soon as nothing is in the way). Live, an arm whose way round something is suddenly the other way round crosses as
+  fast as a hand moves instead of blinking over (`Way`, the teachers' too).
   It starts without holding the page up (`Show.warm`): every shader it will ever want, a firework's and
   the lanterns' too, is started on before the first picture and waited for while the page goes on
   (`World.prime`; `scripts/shaders-check.cjs` checks that none is made later), and the light everything
@@ -182,6 +187,11 @@ instead, `site/src/party/dj/`.)
   drawings and the list of results on a plain neon background (`goFlat` in `screen.ts`). `?gl=any`
   draws it in software at the lightest level (the checks), `?gl=full` with everything (pictures).
   Reduced motion: the dancing stays (it's the lesson), the camera, beams, confetti and flashes don't.
+- **And nothing is thrown out of anything** (`coach/detours.ts`, 2027-01-01): between two counts a hand would go
+  straight there, and where the other arm, the chin or a hip is in between, the solver threw it aside at the last moment.
+  So it goes by on the free side, a few centimetres out of its way, before it gets there. The ways round are worked out, not
+  written: `npx tsx scripts/detours.ts [a move's id …]` looks through every move in the clothes of every dance
+  it's in and writes them down. Run it for a move you add or change; the tests say when you must.
 - **The results**: everyone comes to the front with their stars over their head (more than nine: a
   list down the left), the star of the night in the middle on the turntable, their name on a gold
   plaque. With a camera player it's the highlight (本场高光): while a dance plays the TV keeps each
@@ -320,6 +330,11 @@ instead, `site/src/party/dj/`.)
   song long (12-31: until then a few moves went round and round, APT. at half its speed): the horse with a knee up on
   every beat, the lasso, "Eh~ Sexy Lady"'s hips, the boy's popping chest, the bus, the man in the lift, the wave and the
   lineup; APT.'s stacking fists, the monkey, the star glasses, the megaphone, the shimmy, the twist.
+  Gee (its dance version), 爱你 (its dance version), Uptown Funk (its video), Dynamite (BTS's mirrored practice room),
+  極楽浄土 (its own dance video, mirrored), Gentleman, Waka Waka and Levitating (their videos) followed the same evening,
+  each the whole song long, 14 to 25 moves (`src/client/coach/dances/`, the words in `src/shared/dances/`, how to write
+  one in `coach/routine.ts`); and, by midnight, Y.M.C.A. (its video), 海草舞 (the seaweed of its video, the choreography
+  everybody learnt) and 最炫民族风 (王广成's square dance, from his own demonstration).
   科目三 was watched again half a beat at a time on 12-30, in the video that started it: the ankles tip on
   every beat under all of it, and the hands go round a phrase of 48 (`src/shared/kemusan.ts` has it in
   words). The three sets of 第三套全国中小学生广播体操, 七彩阳光 (primary school), 舞动青春 and 放飞理想 (secondary
@@ -331,13 +346,14 @@ instead, `site/src/party/dj/`.)
   room and the pages turn beats into times and back with `msAt` and `beatAt` (`show.ts`), never by one
   tempo.
   Their parts were placed from the songs' timed lyrics. Six party anthems without a famous dance
-  (`Song.anthem`: Dynamite, Gentleman, Levitating, Waka Waka, Uptown Funk, Can't Stop the Feeling) do
-  what their own videos do, looked at beat by beat and made simple (`coach/hits.ts`), with real steps
-  between. Five New Year songs
+  (`Song.anthem`: Dynamite, Gentleman, Levitating, Waka Waka, Uptown Funk, Can't Stop the Feeling) do what their own
+  videos do, from the first beat to the last, since 12-31 (`coach/dances/`, a file a song). Five New Year songs
   (12-12: 恭喜发财, 好运来, 拜新年, 欢乐中国年, Celebration; `Song.festive`) have dances made from
   their words, 17 moves of their own that can all be danced sitting down (拱手拜年, 招财进宝, 搓麻将,
-  千纸鹤, 敲敲门, 吃饺子, 举杯, 放烟花…; key frames in `src/client/coach/newyearmoves.ts`), sharing a
-  few with the other songs (a shared move looks like the first song that dances it). From December
+  敲敲门, 吃饺子, 举杯, 放烟花…; `coach/dances/newyear.ts`, full size since 2027-01-01, and `newyearmoves.ts`), sharing a
+  few with the other songs (a shared move looks like the first song that dances it). Since then they have whole
+  dances as well (`coach/dances/`): 好运来 and 欢乐中国年 the squares' own, count for count, 拜新年 the squares' chorus
+  and band, 恭喜发财 steps between the singer's own gestures, Celebration its band, an instrument a move. From December
   to February the phones list them first, as 新年舞. 好运来 puts in a two-beat bar twice a verse, so
   its parts keep to its lines (`calls`); 恭喜发财 stops for half a phrase after its choruses. Celebration
   was played by hand and slows by a whole beat over its second half: its `Song.drift` says how late

@@ -151,6 +151,25 @@ test("closed by a slip, it's all still there; the signal drops halfway: what's i
   expect((await sheets(request, id)).orders.map((order) => order.name).sort()).toEqual(["李雷", "王小美", "韩梅"]);
 });
 
+test("numbers people wrote themselves: a 2 twice and one with none are three people's orders, and what's in nobody's row is said (T216)", async ({ browser, request }) => {
+  const { slug } = await shopOf(request);
+  const page = await phone(browser, { session: SESSION.leader });
+  await page.goto(`/tuan/my/orders?shop=${slug}`);
+  await toBox(page);
+  await page.getByLabel("接龙", { exact: true }).fill("1. 王小美 大米1\n2. 李雷 大米2\n2. 张姐 鸡蛋1 604-555-0134\n小陈 鸡蛋3\n\n合计：大米3 鸡蛋4\n付款：e-transfer");
+  await page.getByRole("button", { name: "看看谁要什么" }).click();
+  await expect(page.locator(".chain-row")).toHaveCount(4);
+  for (const [name, goods] of [["王小美", "五常大米 10kg ×1"], ["李雷", "五常大米 10kg ×2"], ["张姐", "土鸡蛋 30 枚 ×1"], ["小陈", "土鸡蛋 30 枚 ×3"]]) await expect(row(page, name)).toContainText(goods);
+  const rest = page.locator("details", { hasText: "没读进去的 1 行" });
+  await expect(rest.getByText("合计：大米3 鸡蛋4")).toBeHidden();
+  await rest.locator("summary").click();
+  await expect(rest.getByText("合计：大米3 鸡蛋4")).toBeVisible();
+  await fits(page, "a roster with a line that wasn't read");
+  await still(page);
+  expect((await new AxeBuilder({ page }).include(".sheet").analyze()).violations.map((one) => `${one.id}: ${one.nodes.map((node) => node.target).join(" ")}`)).toEqual([]);
+  await expect(page.getByRole("button", { name: /^记下这 4 单/ })).toBeEnabled();
+});
+
 test("at an example shop it can all be tried, and nothing of it is sent", async ({ browser, request }) => {
   const { id, slug } = await shopOf(request, true);
   const page = await phone(browser);

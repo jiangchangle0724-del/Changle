@@ -75,7 +75,15 @@ export function dotted(ctx: CanvasRenderingContext2D, from: number, to: number, 
 
 export function rounded(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
   ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
+  // (an iPhone before iOS 16 has no roundRect)
+  if (ctx.roundRect) return ctx.roundRect(x, y, w, h, r);
+  const by = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.moveTo(x + by, y);
+  ctx.arcTo(x + w, y, x + w, y + h, by);
+  ctx.arcTo(x + w, y + h, x, y + h, by);
+  ctx.arcTo(x, y + h, x, y, by);
+  ctx.arcTo(x, y, x + w, y, by);
+  ctx.closePath();
 }
 
 export function picture(id: string): Promise<HTMLImageElement | null> {

@@ -82,12 +82,12 @@ export type Standing = {
 };
 
 /**
- * How `month` stands against the month before it, like for like: each account over the days it is known for, and over
+ * How `month` stands against the month before it (or another one before that, `than`), like for like: each account over the days it is known for, and over
  * the same days of the month before; an account whose records begin only in that month is left out. Null when nothing
  * is left to set it against.
  */
-export function standingOf(told: Told, currency: string, month: string, today: Day, known: Known): Standing | null {
-  const both = likeForLike(told, currency, month, today, known);
+export function standingOf(told: Told, currency: string, month: string, today: Day, known: Known, than = monthBefore(month)): Standing | null {
+  const both = likeForLike(told, currency, month, today, known, than);
   if (!both) return null;
   const { span, now, was } = both, by = now.spending - was.spending;
   const most = differences(both, told.kindOf)[0], way = by < 0 ? -1 : 1;
@@ -99,8 +99,8 @@ export function standingOf(told: Told, currency: string, month: string, today: D
 }
 
 /** What each category did to the difference, the one that did most of it first, with what it came to in `month`. */
-export function movedOf(told: Told, currency: string, month: string, today: Day, known: Known): { category: string | null; by: number; now: number }[] {
-  const both = likeForLike(told, currency, month, today, known);
+export function movedOf(told: Told, currency: string, month: string, today: Day, known: Known, than = monthBefore(month)): { category: string | null; by: number; now: number }[] {
+  const both = likeForLike(told, currency, month, today, known, than);
   return both ? differences(both, told.kindOf) : [];
 }
 
@@ -112,8 +112,8 @@ function differences({ now, was }: Both, kindOf: Told["kindOf"]): { category: st
   return [...moved].map(([category, m]) => ({ category, ...m })).sort((a, b) => way * (b.by - a.by) || (a.category ?? "").localeCompare(b.category ?? ""));
 }
 
-function likeForLike({ entries, kindOf }: Told, currency: string, month: string, today: Day, known: Known): Both | null {
-  const first = firstOf(month), end = lastOf(month), before = monthBefore(month), then = firstOf(before), last = lastOf(before);
+function likeForLike({ entries, kindOf }: Told, currency: string, month: string, today: Day, known: Known, before: string): Both | null {
+  const first = firstOf(month), end = lastOf(month), then = firstOf(before), last = lastOf(before);
   const full = end < today ? end : today;
   const spends = (e: Line): boolean => e.pair === undefined && (e.category === null ? e.amount < 0 || e.splits !== undefined : kindOf(e.category) === "expense");
   const mine = entries.filter((e) => e.currency === currency && e.posted >= then && e.posted <= full);

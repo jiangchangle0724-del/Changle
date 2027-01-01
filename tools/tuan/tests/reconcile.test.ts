@@ -132,6 +132,32 @@ it("F3 reads French notices", () => {
 
 const empty = { memo: "", ref: "", codes: [] };
 
+// (T218: pastes written from payments they know; each of these lost one, or put it at another amount)
+it("keeps every one of several emails whose reference stands on a line of its own", () => {
+  const one = (name: string, sum: string, memo: string, ref: string, between: string) => `INTERAC e-Transfer: You've received $${sum} from ${name} and it has been automatically deposited.\nHi Maple Kitchen,\n\nFunds Deposited!\n$${sum}\n\nMessage:\n${memo}\n\nReference Number${between}${ref}\nSent From: ${name}\nAmount: $${sum}`;
+  for (const between of [": ", ":\n", "\n", ":\t"]) {
+    const text = [one("HANNAH MERCER", "45.00", "K7M2QX", "C1AxPq7mNd2k", between), one("DAVID CHEN", "32.50", "P3N8WD", "CAd1r796cF8", between), one("WEI ZHANG", "18.00", "4M7T2B", "CAd721976", between)].join("\n\n");
+    expect(readNotices(text, known).map(({ amount, codes, ref, deposited }) => [amount, codes.join(), ref, deposited]), between).toEqual([
+      [4500, "K7M2QX", "C1AxPq7mNd2k", true], [3250, "P3N8WD", "CAd1r796cF8", true], [1800, "4M7T2B", "CAd721976", true],
+    ]);
+  }
+});
+it("money that went to somebody else is no payment, though it was deposited there", () => {
+  for (const line of ["INTERAC e-Transfer: Your transfer of $45.00 (CAD) to WEI ZHANG was deposited.", "INTERAC e-Transfer: Your money transfer to WEI ZHANG was deposited. $45.00", "12/30/2026,SEND E-TFR ***gHi deposited,45.00,,1147.06"])
+    expect(readNotices(`${line}\nMessage: K7M2QX`, known).map((one) => one.deposited), line).toEqual([undefined]);
+  expect(readNotices("e-Transfer: $45.00 from WEI ZHANG was deposited to your account\nMessage: K7M2QX", known)[0].deposited).toBe(true);
+});
+it("lines written by hand, and WeChat's: what was paid beside each order's code, over it or not said", () => {
+  const read = (text: string) => readNotices(text, known).map(({ amount, codes }) => [amount, codes.join()]);
+  expect(read("Hannah：转了$20，K7M2QX\n陈大卫：已转 32.5 P3N8WD\nKevin $21 9X3E5R\n4M7T2B 18刀")).toEqual([[2000, "K7M2QX"], [3250, "P3N8WD"], [2100, "9X3E5R"], [1800, "4M7T2B"]]);
+  expect(read("K7M2QX\n$45.00\nP3N8WD\n$32.50")).toEqual([[4500, "K7M2QX"], [3250, "P3N8WD"]]);
+  expect(read("微信支付\n收款到账¥240.00\n付款方备注：K7M2QX\n付款方备注：P3N8WD 水饺2袋")).toEqual([[null, "K7M2QX"], [null, "P3N8WD"]]);
+});
+it("the sender's name ends where the sentence goes on", () => {
+  expect(readNotices("You received an e-Transfer of $45.00 from HANNAH MERCER. Message: K7M2QX", known)[0].name).toBe("HANNAH MERCER");
+  expect(readNotices("INTERAC e-Transfer: A transfer from Amanda Roy for $96.50 has expired.", known)[0].name).toBe("Amanda Roy");
+});
+
 it("F4 splits consecutive subjects", () => {
   expect(readNotices(f4, known)).toEqual([
     { ...empty, amount: 14850, name: "Sarah Jenkins" },

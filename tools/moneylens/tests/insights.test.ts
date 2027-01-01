@@ -151,7 +151,7 @@ test("the delayed home compares the same cents as the budget, including a refund
   assert.deepEqual([rise?.now, rise?.usual], [row?.spent, row?.amount]);
   setLang("en");
   assert.equal(insightText(rise!, () => "Dining", TODAY, new Set()),
-    "Dining is at $300.00, $99.99 more than usual by now.");
+    "Dining: $300.00 so far, $99.99 more than usual by now.");
   setLang("zh");
   assert.equal(insightText(rise!, () => "外食", TODAY, new Set()), "外食花了 $300.00，比平时这时多\u00a0$99.99。");
 });

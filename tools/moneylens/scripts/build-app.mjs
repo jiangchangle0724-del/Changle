@@ -13,12 +13,13 @@
 //   assets/reader-<hash>.js     the readers' worker, where a file is read, with a clock (IMP-4, UX-7: the readers'
 //                               code is in it alone, loaded when a file is first read; src/web/readerload.ts)
 //   assets/shops-<hash>.txt     the merchants the app knows, fetched beside the opening of a vault (pack.mjs)
+//   assets/places-<hash>.bin    the shops in the cities' own lists, fetched for a line that nothing else files (src/app/local.ts)
 //   assets/fonts/               the site's two fonts
 //   assets/icon.svg             the tab's icon
 //   manifest.webmanifest        the installed app's name, start page and icons
 //   version.txt                 the same build id the app carries, served at /version
 //   assets/*.png                the Home Screen icons, all drawn from icon.svg
-//   licences.txt                the licences of the fonts, of Preact and of PDF.js
+//   licences.txt                the licences of the fonts, of Preact and of PDF.js, and where the lists of shops are from
 // A file under assets/ never changes under one name (its name carries a hash of what is in it, and
 // the fonts and the icon do not change), so browsers keep them for a year; the page itself is
 // never kept. Nothing is loaded from anywhere else, and no script is written into the page: the
@@ -65,7 +66,8 @@ for (const [name, file] of [["PDFium's JBIG2 and fax decoder, as PDF.js carries 
 }
 licences.push(readFile("web/app/licences/onnxruntime.txt", "utf8").then((text) => `ONNX Runtime Web (onnxruntime-web), MIT License\n\n${text}`));
 licences.push(readFile("node_modules/pdfjs-dist/LICENSE", "utf8").then((text) => `PP-OCRv4 mobile (PaddleOCR), Copyright (c) 2016 PaddlePaddle Authors, Apache License 2.0. Changed: put in ONNX's form, made simpler, their weights kept in 16 bits.\n\n${text}`));
-await writeFile(`${out}/licences.txt`, `心里有数 · MoneyLens: third-party fonts and code, and their licences.\n\n${(await Promise.all(licences)).join("\n\n")}`);
+licences.push(readFile("web/app/licences/places.txt", "utf8").then((text) => `Lists of businesses that cities in Canada publish\n\n${text}`));
+await writeFile(`${out}/licences.txt`, `心里有数 · MoneyLens: third-party fonts, code and lists, and their licences.\n\n${(await Promise.all(licences)).join("\n\n")}`);
 
 const first = async () => (await Promise.all(["web/app/fonts/fonts.css", "web/app/tokens.css", "web/app/styles.css"].map((file) => readFile(file, "utf8")))).join("\n");
 
@@ -129,6 +131,11 @@ const shopsText = await shops();
 const shopsName = watch ? "shops.txt" : hashed("shops", shopsText, "txt");
 await writeFile(`${out}/assets/${shopsName}`, shopsText);
 
+// The shops in the cities' own lists (src/core/places.ts, made by scripts/places/build.ts), fetched for a line that nothing else files.
+const placesBytes = await readFile("src/app/places.bin");
+const placesName = watch ? "places.bin" : hashed("places", placesBytes, "bin");
+await writeFile(`${out}/assets/${placesName}`, placesBytes);
+
 // Reading pictures (web/app/ocr.ts): the worker, and what it fetches when a picture is first chosen. The runtime is the
 // last one that comes for a single thread, with memory of its own: the newer ones want memory shared between threads
 // from the start, four gigabytes of it kept free, which an iPhone does not have.
@@ -156,7 +163,7 @@ await writeFile(`${out}/version.txt`, appVersion);
 
 const options = {
   entryPoints: { app: "web/app/main.tsx", ...sheets },
-  define: { PDF_SCRIPT: JSON.stringify(`/assets/${pdfName}`), PDF_WORKER: JSON.stringify(`/assets/${workerName}`), PDF_SCANS: JSON.stringify(`/assets/${scansName}`), READER_WORKER: JSON.stringify(`/assets/${readerName}`), SHOPS: JSON.stringify(`/assets/${shopsName}`), OCR: JSON.stringify(ocr), APP_VERSION: JSON.stringify(appVersion) },
+  define: { PLACES: JSON.stringify(`/assets/${placesName}`), PDF_SCRIPT: JSON.stringify(`/assets/${pdfName}`), PDF_WORKER: JSON.stringify(`/assets/${workerName}`), PDF_SCANS: JSON.stringify(`/assets/${scansName}`), READER_WORKER: JSON.stringify(`/assets/${readerName}`), SHOPS: JSON.stringify(`/assets/${shopsName}`), OCR: JSON.stringify(ocr), APP_VERSION: JSON.stringify(appVersion) },
   // (the documents a person agrees to, legal/*.md, taken in as their text: web/app/legal.ts)
   loader: { ".md": "text" },
   outdir: `${out}/assets`,

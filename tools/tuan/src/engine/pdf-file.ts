@@ -238,7 +238,7 @@ export class PdfFile {
   async open(): Promise<void> {
     if (/\/Encrypt\s*(?:\d+\s+\d+\s+R|<<)/.test(this.text)) throw new TableError("locked");
     const lists: number[] = [];
-    for (const m of this.text.matchAll(/(?<!\d)(\d{1,7})\s+\d{1,5}\s+obj(?![a-z])/g)) {
+    for (const m of this.text.matchAll(/(?:^|\D)(\d{1,7})\s+\d{1,5}\s+obj(?![a-z])/g)) {
       const no = Number(m[1]);
       this.places.set(no, m.index + m[0].length);
       if (/^[^>]{0,400}\/ObjStm/.test(this.text.slice(m.index + m[0].length, m.index + m[0].length + 420).split("stream")[0])) lists.push(no);

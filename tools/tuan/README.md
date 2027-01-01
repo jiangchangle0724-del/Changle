@@ -107,7 +107,7 @@ Its own Cloudflare Worker (`tuan`) with its own D1 database (`changle-tuan`), li
 | `src/server/gate.ts` | The daily allowances. |
 | `src/server/schema.ts` | Applies `migrations/` (numbered files, each once, in order) when the Worker starts. Nothing to run by hand. |
 | `src/client/` | The pages, in Preact: `main.tsx` (which page an address is; a buyer's pages), `my.tsx` (the merchant's pages, a script of their own), `ui/Offer.tsx` (a group buy and checkout), `ui/Order.tsx`, `ui/Home.tsx` (the goods), `ui/AllGoods.tsx` (全部商品), `ui/Quick.tsx` (a tile with its +), `ui/choose.tsx` and `ui/ChooseSheet.tsx` (在原地选: its option or how much, asked over the list), `ui/NextCart.tsx` (the next shop's order, after one), `ui/Shops.tsx` (商家), `ui/Cards.tsx` (what those two share: the search, the kinds, a shop's small card), `ui/Shop.tsx` (a shop's own page), `ui/My.tsx` (a merchant's home, and what a merchant's page says when it can't show its content), `ui/MyOffer.tsx` (a group buy's orders and sheets), `ui/sheets.ts` (the sheets as text to copy), `ui/Editor.tsx` (starting a group buy and changing one), `ui/photos.ts` (a picture made ready on the phone), `ui/ShopEdit.tsx` (what a shop says, for its merchant), `ui/Apply.tsx` (the way in, asking for a shop a step at a time, and where the asking stands), `ui/Review.tsx` (the owner answering), `ui/Owner.tsx` (the owner's panel), `ui/common.tsx` (the bar, sheets, the stepper, the copy button), `api.ts` (talking to the server, and what this phone remembers), `i18n.ts` and `i18n-my.ts` (every line, in Chinese and English), `styles.css`, and the site's `tokens.css` and fonts. |
-| `scripts/build.mjs` | Builds the pages into `dist/client/tuan` (esbuild). wrangler runs it before `wrangler dev` and `wrangler deploy`. |
+| `scripts/build.mjs` | Builds the pages into `dist/client/tuan` (esbuild). wrangler runs it before `wrangler dev` and `wrangler deploy`. On the way the colours that never change are mixed (`mix.mjs`) and the patterns an older iPhone can't read are made another way (`older.mjs`): 旧一点的手机, below. |
 | `tests/` | The rules (`engine.test.ts`), the Worker with a local database, pages included (`api.test.ts`), the design rules (`design.test.mjs`), and phones in browsers (`e2e/flow.spec.ts` for a buyer, `e2e/merchant.spec.ts` for a merchant and the owner, `e2e/editor.spec.ts` for starting and changing a group buy, `e2e/a11y.spec.ts` for every main screen read by axe as the site's are, nothing serious or critical allowed, `e2e/help.ts` for what they share). `rooms/` is a stand-in for the rooms server, with the made-up accounts in `accounts.ts`. |
 
 ### The pages
@@ -145,6 +145,40 @@ own picture where a good's will be (`Lazy` in `lazy.tsx`, `draw` in `nav.ts`); i
 page before, whose shop it is and the places (`Coming` in `Desk.tsx`). What comes with the answer, comes beside what's there:
 nothing already drawn fades in again, and a line that will stand over a title has its place kept (`ShopName` in `My.tsx`).
 A script that needs one of the stylesheet's durations asks `ms()` (`common.tsx`): built, 400ms is written .4s.
+
+**A page is drawn once, with what it shows** (一页画一次, T220, `tests/e2e/once.spec.ts`). What an answer brings goes in with
+it, in a layout effect or worked out as it's drawn; set in a plain effect, it comes a frame later, and the page was there
+first without it (a shop's page without its goods). What waits has the shape of what comes: home's first rows and 商家's
+are where they'll be (`ComingFirst`, `KindsComing`), a group buy's orders and its goods under the heading 商家后台 last read
+for them (`listAsKept` in `nav-my.ts`), and a bar that isn't known yet is left empty, not lent the site's own. Nothing is
+said that isn't known: 我的 says 还没有订单 only once the account has been asked. The words 正在打开 come after 0.4 seconds.
+A merchant's page asks for its script with what it reads, as a finger comes down on the link (`warm` in `my.tsx`). What
+lights up a change (`pack-line`, 今天's numbers) keeps still while nothing has (`useTurned`). Where a tile's picture is the
+medium copy, or a page's the large one, a smaller copy this phone has just shown stands under it till it's here
+(`SmallPicture`, T221).
+
+**A sheet comes up once** (T222). One that the page draws in the place of another, the answer in or its next step, stands
+where that one stood: what's behind stays dark, and it only grows by what it's taller (`lately` in `ui/common.tsx`; the same
+drawing of the page has to put the one away and draw the other). Shut by whoever it's for, a sheet sinks away, and the next
+comes up from the foot of the screen.
+
+**A search isn't emptied at each letter** (T223). Till the answer to what's typed is in, what was found a letter ago and what's
+on the phone already stays, as far as it's called so (`calledSo` in `src/client/alike.ts`): a shop's own search, home's, 商家's.
+
+**The font of its words comes with the page** (T224): asked for in the head (`index.html`), with the scripts, it's here by the
+first drawing. Left to the styles, it came after it on a first visit, and lines broke anew. Headings are in it too; the site's
+other face, Unbounded, is on no page of this tool, so nothing asks for it or keeps it.
+
+**What day it is, the server says** (T225, `src/client/now.ts`). A phone's own clock may be wrong: set by hand to the hour
+here with the time zone left at home's, it's most of a day out. Every answer says the time, in it (`now`) or over it
+(`Date`); `heardNow` takes it where answers come in (`api.ts`), and a page that says 今天 or 明天 asks `nowish()`, never
+`Date.now()`. A page or an order the phone kept for when there's no network says the time it was kept, so that isn't heard.
+
+**What's typed or pasted is read as it looks** (T226, `asSeen` in `src/engine/text.ts`). A phone number out of an iPhone's
+contacts has a mark on either side of it, a name out of a chat a space of no width in it, and nobody sees them. Names and notes
+(`cleanLine`, `cleanLines`), what's compared (`asCompared`), phones, emails, codes, amounts and every reader of a pasted text
+take them out first; an emoji made of several stays one. What a Chinese keyboard types wide is read for what it stands for
+(`typedNumber`, `typedDigits`, `typedEmail`). A new reader goes through them too (`tests/unseen.test.ts`).
 
 Then the pages. Checkout, an order, 我的 and the carts are grouped (`page-grouped`): white cards on a
 soft grey, as a phone's settings and payment sheets are, checkout's name in the middle of its bar.
@@ -1311,6 +1345,28 @@ hold: at 140% nothing is cut off, no word lies over another and no page is wider
 (`tests/e2e/big-text.spec.ts`, which puts the percentage where WeChat does). So a box that holds words has no height or
 width of its own that counts on their size: `min-width`, `min-height` and wrapping, and `white-space: nowrap` only where it may end in "…".
 
+## 旧一点的手机
+
+An iPhone 7 stays at iOS 15.8, and an Android's WeChat at the browser it came with. Nobody there sees an error, only a shop that looks
+broken or a page that says it can't connect, and nobody tells us. Since T219 (2026-12-31) the pages are whole from iOS 15 and
+Chrome 86 on. Three things stood in the way, and the build takes care of the first two, so write them as you like:
+
+- **A pattern that looks behind itself**, `(?<=…)` or `(?<!…)`, came with iOS 16.4. One of them stops the whole script it's in there: 贴清单,
+  贴名单, 收款对账 and the 开店 page's 先试试 never opened. What reads pasted text has over a hundred. `scripts/older.mjs` has each made by
+  `src/engine/older.ts`: `new RegExp` where the phone can; where it can't, the text is marked at every place that has the thing behind it, and
+  the pattern, made over to step across the marks, asks for a mark ahead. The phone still does all the finding, so it finds the same, three times
+  slower. `tests/older.test.mjs` asks both ways about every list the readers' tests have, pattern by pattern, and looks through the built scripts for
+  any that was missed. (Two things can't be marked, and fail there: `\1`, and looking ahead from behind.)
+- **A colour mixed on the page**, `color-mix()`, came with iOS 16.2 and Chrome 111; a browser without it drops whatever uses one, and two colours
+  in three are mixed from ink and paper. `scripts/mix.mjs` works out those that never change (212 of 304); one of a colour known only on the
+  page, a shop's own or a kind's, keeps its mix, with the nearest plain colour behind it in `@supports not`.
+- **Newer names**: a canvas's `roundRect` (iOS 16: every poster and picture, `rounded` in `ui/brush.ts` draws it by hand there), `AbortSignal.timeout`,
+  `.at()` and `Object.hasOwn` (`src/client/since.ts`, first in both apps). The same test has a list of them, and finds one that's used without asking.
+
+What such a phone goes without: a page turning into the next, notifications, and reading an Excel, Word or PDF file (it says so, and to copy the
+rows instead). `tests/e2e/older.spec.ts` buys, pastes and draws as an iPhone 7 each time; `OLDER_PHONE=1 npm run dev` shows
+the pages that way, `OLDER_PHONE=1 npx playwright test` runs everything so (`scripts/older-phone.mjs`).
+
 ## 买家页在电脑上
 
 Every buyer's page was a phone's, 560 px down the middle of a white screen. From 900 px (T99, the last section of
@@ -1446,6 +1502,10 @@ addresses or orders (the privacy page says so).
 
 One word is written two ways here and one thing has several names: 餃子 and 饺子; 土豆, 薯仔 and 马铃薯 (T127, 2026-12-24;
 `src/engine/alike.ts`). Until then a search in traditional characters found nothing by itself, and waited for Claude.
+
+Letters with a mark are found by the letters they are, and the other way round (T228, 2027-01-01): creme and Crème, banh mi and
+Bánh mì, pho and Phở; an iPhone's own apostrophe is the plain one. `asCompared` takes the marks off both sides; the database is
+told which they are for the letters typed (`MARKED` in `src/engine/alike.ts`, the commonest on a menu here).
 
 * **Both are compared in simplified characters**, what's typed and what it's looked for in, one character for one, so
   what was found can be marked where it is. A character that's a word of its own in both (面 and 麵) counts as one: it
@@ -1729,6 +1789,15 @@ roster, pasted (Steve's "继续", 2026-12-25, T147; `ui/ChainSheet.tsx`, a scrip
   the olive focaccia (`inEnglish`), nor `酸辣粉 微辣` the 凉皮 that comes 微辣. `tests/chain-many.test.ts` makes up two thousand rows,
   written the many ways people write them and half of them with a stranger in, and lets none be read as anything they don't say:
   each is right, or asked about. Run it before and after a rule is changed; when it's to be widened, its lists and `WAYS` are the place.
+- **Whatever number they wrote** (T216, 2026-12-31). People number themselves: two of them are 3, somebody skips to 9, somebody
+  writes none. Such a line used to be taken for more of what the one before wants, so her order went to him. Now a line with a
+  name and what that name wants is a row of its own (`isSomebodys`), after any number (`2.`, `2。`, `#2`, `No.2`, `1️⃣1️⃣`) or none; a
+  line under somebody that only goes on (`还要 鸡蛋1`, an address, `不要葱`) stays theirs, and `3.2楼张太` is 张太 on the second floor.
+  When someone said it, in a chat, is a day or an hour behind a name (`WHO_WHEN`), and no phone number. `共$56` is what an order comes
+  to, not a price in the list (`ALL_TOLD`). 大米五袋 is five where the good is 五常大米; 三杯鸡 is no three of anything.
+- **What came into nobody's row is said** (`readRoster`'s `left`): a line that says how many of something and couldn't be given to
+  anyone stands at the top of the sheet, under 没读进去的 n 行, as it was written. The goods' own list isn't counted in it.
+  `tests/chain-read.test.ts` writes rosters from orders it knows, numbered by the people themselves, and wants each of them back.
 - **Nobody is written down twice.** Each line is sent under a key made of its own words (`rowKeys`), so a second tap after the
   signal dropped, or the same roster pasted tomorrow with more people in it, from any of the shop's phones, adds only what's new. Who's
   in the list already (`GET /tuan/api/my/offers/<id>/write`, for those who may see the shop's customers) is left unticked. The same
@@ -2053,6 +2122,14 @@ second thing an empty editor offers, after 加商品, a new group buy's and a sh
   its sign is a good like the rest; one good a line is how a list goes, if most of its lines do (`asKinds`). Numbers that begin at one
   again are a new part under a heading, or one thing's sizes; else they're people's orders (`goesOn`), and those with a price on them are
   shown as left out. Its `MONEY_ZH`, `join` and `how` are the place to add another way of writing; then the rules.
+- **Nothing beside the price is a price** (T215, 2026-12-31). Lists written from goods we made up, a form at a time and then all
+  mixed, came back with one good in nine wrong, two in five of those at a wrong price. What several come to, beside what one does,
+  is said of it (`besides`): `10盒55`, `2 for $16`, `（两袋$40）`, `5磅以上 11.99`, `$20 for two`, only where the sum fits. What a line says
+  another way is first written the plain way (`saidPlainly`; `SAID_PLAINLY`, and `SAID_BARE` for lists with no signs): `2块5`, `22一袋`,
+  `一磅15`, `12个/$15`, `12.5（原价17）`, `27→21`. Sizes may stand behind their prices: `$16（小份）$27（大份）`, `$12/$22（半只/整只）`, or in
+  the heading over them, `饺子40个/80个`. A name with 半只 and 整只 under it has those for its options, whatever good comes next
+  (`sizesUnder`). `跨年菜单 12.31`, `Week 2` and `摊位12` have a day or a number in them, and no price; WeChat copies its pictures as
+  words, `[礼物]`, which aren't in the name. All of it is tried on text made to be slow: a paste can't keep a phone busy.
 - **A menu that's a picture** (T160): the phone takes the words off it (WeChat's 提取文字 on any phone, the iPhone's own in its
   photos; the sheet says how, and so does 先试试), and they're pasted like any list. What comes off has its prices on lines of
   their own: under each name, over it, or a column of them after a column of names. `fromPicture` puts each back with its
@@ -2099,6 +2176,17 @@ second thing an empty editor offers, after 加商品, a new group buy's and a sh
   Places each have their own time (`周日取货（上午10-12点 列治文 / 下午2-4点 温西）`), or stand a line each under `取货地点`. A fee
   goes with every area named before it (`温哥华、本拿比$5，列治文$8`), and `其他$5` with the rest. What isn't one day or one price
   (`提前一天截单`, `每天截单`, `5km内$5，10km内$8`) isn't put in: there's no box it would be right in.
+- **Whichever way it's put** (T217, 2026-12-31). `tests/terms-many.test.ts` makes up notices, when it closes, where, for how much, in the
+  many ways people write them, on lines of their own or all on one, and wants each back as it was. Before it was there, three closings in ten,
+  four places in ten and one fee in five were read wrong or not at all: an hour that's off closes a group buy on people who would
+  still have ordered. Days and times are read piece by piece (`SAID`, `TIME`, `whensIn`): a date with its year, a slash, a dot, a dash
+  (`6-30截单`; `2-5点` is from two to five) or a day of the week in brackets, its hour before it or after it, 平安夜, 跨年夜, 元旦前.
+  `接龙时间：周一至周五晚8点` closes on Friday. A date that's over is over; a weekday is the next one. A line that says two or three things is cut where
+  they part (`clauses`), at a space in Chinese, never between a day and its hour: what stands between two words goes to the nearer one,
+  or to the one that still wants it. Each sum goes to the areas it's said of (`costsIn`, `feesIn`): `$8 to North Van, $12 to Richmond`, `运费：$5（列治文）、$8（本拿比）`,
+  `列治文免费送货`; what's under the free amount, a deposit, a rush fee is none of them, and `市区$5，郊区$10` is no one fee. Both
+  readers agree on whose a line is: one that says when, where or for how much, right under a good, isn't said of it (`saysTerms`), and
+  `可送列治文，每单$6` or `$4.99 flat rate delivery` is no good (the same test puts goods and a notice in one list).
 - **Looked over, then put in**: each good is a row with its name, price and how it's sold to put right, and a place for
   its photo. Photos picked together go one to each good from the top; a tap on two of them changes them round. One the
   shop has already (the same name and option) changes its price and nothing else, or is left as it is at the same price,
@@ -2311,6 +2399,12 @@ Codex from card T2; `ui/Payments.tsx` at `/tuan/my/s/<shop>/pay`).
   and the earlier one, English or French), their subject lines, rows copied from online banking or a
   CSV, or lines typed by hand. Each notice gives an amount, who sent it, their message, the bank's
   reference (the same email pasted twice counts once) and the shop's order codes found in it.
+- **However it's copied** (T218, 2026-12-31). `tests/reconcile-many.test.ts` makes up payments and writes the bank's notices of them in
+  the layouts a mailbox or a bank's page gives. Where the reference stood on the line under its label, the word "Number" was
+  read as the reference of every one of them, and all after the first went as pasted twice: one payment in seven, and
+  nobody was told. A reference has a digit in it now, and may have `CAd1` in it without being a dollar. Money that went to somebody else
+  (`Your transfer of … to … was deposited`, a refund, with the order in its message) is never a payment. An order's code is taken out before a
+  line is read for money (`$20，7EDCXA` isn't 20.70). A line by hand or WeChat's is its order's own: `已转 32.5`, `18刀`, the sum under the code, or none said.
 - **Matching** (`matchNotices`): by the codes first (one payment may pay several orders: it's sure
   when the amount is what they come to together; otherwise it's one to check, and said why), then by
   the amount, and the name where several orders share it. A paid order says so, a cancelled one says
@@ -2349,7 +2443,7 @@ What came in a day, a week or a month at a time, as a shop admin's sales report 
 - **代收的税和小费** (T195, 2026-12-26; `Taxes`, `quartersOf`, `TaxPart`): what checkout put on top, which `sales` never
   counts: GST, PST and tips over the stretch, in the sales file a column each, and by calendar quarter where the report goes by
   month, as returns are filed (a quarter whose start isn't in the twelve months is left out). By the day of the order, cancelled ones
-  not in it, and money given back not taken off: the site only adds up, and the page says to ask an accountant. Nothing of it
+  and those given back whole not in it, and a part given back not taken off: the site only adds up, and the page says to ask an accountant. Nothing of it
   shows at a shop that charges none.
 - **The way in**: a tile on the merchant's home for each shop.
 - **A shop that takes bookings** has what its tables came to there too (台面, above).

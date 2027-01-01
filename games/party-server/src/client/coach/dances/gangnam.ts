@@ -1,6 +1,6 @@
 // 江南Style as its video has it, scene by scene (looked at half a beat at a time, 2026-12-31): the deck chair, little
 // PSY in the playground, the strut through the stable, arms thrown open in the storm of paper, a head on a shoulder
-// in the sauna, "hey!", the disco on the bus, walking off from the explosion, the horse and the lasso, "sexy lady",
+// in the sauna, "hey!", the disco on the bus, walking off from the explosion, the horse and the lasso, the hips on the hook,
 // the dance-off in the car park, the man in the lift, the slow-motion rope in the subway, clapping and pointing in
 // the disco, and everybody swaying low at the end. The horse is ridden the way they all ride it there: a knee is UP
 // on every beat (R L R R, L R L L) and both feet are down between two. (Until then ours landed on the beat, half a
@@ -140,13 +140,13 @@ move("disco-point", WIDE_SWAY, LOW_SEAT, [...[1, 2, 3, 4].flatMap((c): Hit[] => 
 const CROUCH: Part = P(CROSSED, { py: -0.16, cPitch: 0.3, hPitch: 0.12 });
 const BURST: Part = P(both(0.42, 0.46, 0.06), palms(0, 0.2, 1), elbows(1, 0.2, -0.3), fingers(0.6, 0.8, 0.1), { cPitch: -0.16, hPitch: -0.24 });
 move("gs-boom", [R(0, "step", 0.26, 0, 0.35), L(0, "step", -0.26, 0, -0.35), ...walk("RLRL", [0.16, 0.32, 0.46, 0.46], 4)], { bounce: 0.036, hip: 1.2, turn: 0.6, sink: 0.02 }, [[1, CROUCH, 0.7], [3, BURST, 0.4], [4, BURST, 0.4], [5, STRUT(1), 0.7], [6, STRUT(-1), 0.7], [7, STRUT(1), 0.7], [8, STRUT(-1), 0.7]]);
-/** "Oppan…": fists on the reins, a stamp of each foot, and the arm goes up for the rope */
+/** the call before the chorus: fists on the reins, a stamp of each foot, and the arm goes up for the rope */
 move("gs-ready", [R(0, "stomp", 0.24, 0, 0.4), L(1, "stomp", -0.24, 0, -0.4), R(4, "stomp", 0.24, 0, 0.4), L(5, "stomp", -0.24, 0, -0.4)], { bounce: 0.03, hip: 0.7, sink: 0.06 }, [
   [1, P(REINS(-0.15), { hPitch: 0.16, cPitch: 0.12 })], [2, P(REINS(-0.15), { hPitch: 0.10, cPitch: 0.12 })], [3, P(ACROSS, hand(1, [0.27, 0.44, 0.14], [0, -0.6, 0.8], [1, 0.3, 0]), { hPitch: -0.12 }), 0.8],
   [5, P(REINS(-0.15), { hPitch: 0.16, cPitch: 0.12 })], [6, P(REINS(-0.15), { hPitch: 0.10, cPitch: 0.12 })], [7, P(ACROSS, hand(1, [0.27, 0.44, 0.14], [0, -0.6, 0.8], [1, 0.3, 0]), { hPitch: -0.12 }), 0.8],
 ]);
 
-// ---------- "Eh~ sexy lady"
+// ---------- the hook
 
 const HIP = (s: Side): Part => P(AKIMBO, { px: 0.055 * s, roll: 0.15 * s, cRoll: -0.21 * s, hRoll: 0.12 * s, hPitch: -0.18, cPitch: -0.04 });
 const SUNK = (s: Side): Part => P(AKIMBO, { py: -0.13, px: 0.05 * s, roll: -0.02 * s, cRoll: -0.16 * s, cPitch: 0.14, hPitch: -0.12, hYaw: 0.16 * s });

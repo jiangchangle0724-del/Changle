@@ -725,6 +725,9 @@ try {
   assert.notEqual((await standing(page)).vault, firstVault);
   await until(page, "history.state === null", "erasing left no history step");
 
+  // (the cities' lists of shops: for a line that nothing files, or an import, and never for an empty book: src/app/local.ts)
+  const listsAsked = (): number => asked.filter((line) => line.includes("/assets/places-")).length;
+  assert.equal(listsAsked(), 0, "an empty book asked for the cities' lists of shops");
   // ---- importing a statement: which account first; then the file, read on this device; what it leaves open is asked;
   // the preview saves nothing; saved, it is sealed in the vault and sent (the statements are invented)
   // Check every app module, including Import and chunks shared with the demo. Only the reader worker
@@ -817,6 +820,7 @@ try {
   await screen(page, "import-preview");
   // nothing was saved by the preview
   assert.equal(times("sync/push"), pushedBefore);
+  assert.equal(listsAsked(), 1, "the import, opened three times, asks for the cities' lists of shops once");
   await page.getByRole("button", { name: "存进保险库（3 笔）" }).click();
   await title(page, "存好了").waitFor();
   await page.getByText("新加了 3 笔。", { exact: true }).waitFor();
@@ -4321,6 +4325,32 @@ try {
     await demo.goBack();
     await answer.filter({ hasText: "12 月 24 日" }).waitFor();
     await privateStep();
+    // In more of the words people use: a festival's days, the day with the most, how often, what part of it.
+    for (const [q, told] of [["感恩节花了多少", "10 月 10 日到 10 月 12 日花了"], ["上个月哪天花得最多", "上个月花得最多的一天"], ["多久去一次绒勺小馆", "天一次"], ["房租占支出多少", "房租占支出的"], ["哪个月存得最多", "留下最多的月份"], ["再存多久能到一万", "按现在每个月留下"], ["这个月有几天没花钱", "11 月没花钱的日子"]] as const) {
+      await question.fill(q);
+      await question.press("Enter");
+      await answer.filter({ hasText: told }).waitFor();
+    }
+    await screen(demo, "demo-ask-quiet-zh", true);
+    // A word it does not know is named, and the question without it is the first thing offered.
+    await question.fill("这学期外食花了多少？");
+    await question.press("Enter");
+    await askSheet.locator(".ask-lost").filter({ hasText: "没看懂「这学期」" }).waitFor();
+    await screen(demo, "demo-ask-lost-zh", true);
+    await askSheet.locator(".ask-questions button").first().filter({ hasText: "去掉「这学期」" }).click();
+    await answer.filter({ hasText: "外食一共花了" }).waitFor();
+    assert.equal(await question.inputValue(), "外食花了多少");
+    // And where to look first, to spend less: each leads to its lines, and Back to the answer.
+    await question.fill("哪里可以省？");
+    await question.press("Enter");
+    await answer.filter({ hasText: "想少花一点，可以先看这几样" }).waitFor();
+    assert.ok((await answer.locator("button.ask-row").count()) >= 2);
+    await screen(demo, "demo-ask-save-zh", true);
+    await answer.locator("button.ask-row").first().click();
+    await title(demo, "流水").waitFor();
+    await privateStep();
+    await demo.goBack();
+    await answer.filter({ hasText: "想少花一点，可以先看这几样" }).waitFor();
     // (asked once more, to be among the few that are kept as recent)
     await question.fill(questionZh);
     await question.press("Enter");
@@ -4648,7 +4678,7 @@ try {
       await asked.locator(".ahead-row").filter({ hasText: "Quillmoss Supper Club" }).filter({ hasText: "你在等的，还差 $150.00" }).click();
       await (await find("Duskloom", "Duskloom Outfitters")).filter({ hasText: /12\s月\s28\s日退回来了 \$61\.20/ }).waitFor();
       const rest = await find("Quillmoss", "Quillmoss Supper Club");
-      await rest.getByText("还了 $50.00，还在等 $100.00", { exact: true }).waitFor();
+      await rest.getByText("还在等 $100.00，已还 $50.00", { exact: true }).waitFor();
       await rest.locator(".line-head").click();
       await rest.getByRole("button", { name: "有人会还我（AA、退款、报销）", exact: true }).click();
       await rest.getByRole("button", { name: "不等了", exact: true }).click();

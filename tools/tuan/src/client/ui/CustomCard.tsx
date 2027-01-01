@@ -9,6 +9,7 @@ import { plainDollars } from "../../engine/money";
 import { keepCustoms, lookCustoms, myCustoms, photoUrl } from "../api";
 import { customGoing } from "../going";
 import { said, t, type Key } from "../i18n";
+import { nowish } from "../now";
 import { brandStyle, IconNext, money, svg } from "./common";
 import { StubDay } from "./Ticket";
 
@@ -126,7 +127,7 @@ export function MyCustoms() {
   }, []);
   const going = cards.filter(customGoing).sort((a, b) => Number(!!b.run) - Number(!!a.run) || Number(b.status === "quoted") - Number(a.status === "quoted") || a.day.localeCompare(b.day));
   if (!going.length) return null;
-  const now = Date.now();
+  const now = nowish();
   return (
     <section class="home-block" aria-labelledby="my-customs">
       <h2 class="home-title" id="my-customs">

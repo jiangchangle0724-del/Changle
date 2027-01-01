@@ -115,6 +115,23 @@ describe("orders CSV", () => {
     expect(row[19]).toBe(due);
   });
 
+  it("writes what's all digits so that a spreadsheet keeps it: a parcel's number, a number from China, a code like 7E2345", () => {
+    const book = sampleBook(NOW);
+    const rows = readCsv(ordersCsv(book, [
+      order(book, 1, undefined, { code: "7E2345", phone: "8613812345678", track: "7316971123456789" }),
+      order(book, 2, undefined, { phone: "852912345678", track: "123456789012" }),
+      order(book, 3, undefined, { phone: "16045550188", track: "CX473124829CN" }),
+    ], words)).slice(1);
+    const [code, number, track] = ["Code", "Phone", "Tracking"].map((name) => words.headers.indexOf(name));
+    expect(rows.map((row) => [row[code], row[number], row[track]])).toEqual([
+      ["7E2 345", "86-138-1234-5678", "7316 9711 2345 6789"],
+      ["ABC222", "85-291-234-5678", "1234 5678 9012"],
+      ["ABC322", "1-604-555-0188", "CX473124829CN"],
+    ]);
+    // (nothing left that reads as a number longer than a price, or with an E in it)
+    for (const cell of rows.flat()) expect(/^\d{12,}$|^\d+E\d+$/i.test(cell)).toBe(false);
+  });
+
   it("uses the same weights in orders, notices, chain text and CSV", () => {
     const book = sampleBook(NOW);
     const lines: OrderLine[] = [
@@ -236,7 +253,7 @@ describe("orders CSV", () => {
   });
 
   it.each([
-    ["6045550188", "604-555-0188"], ["16045550188", "1-604-555-0188"], ["8613800138000", "8613800138000"],
+    ["6045550188", "604-555-0188"], ["16045550188", "1-604-555-0188"], ["8613800138000", "86-138-0013-8000"],
     ["(604) 555-0188", "604-555-0188"], ["+1 (604) 555-0188", "1-604-555-0188"], ["26045550188", "26045550188"],
   ])("formats only the digits of phone %s", (phone, formatted) => {
     const book = sampleBook(NOW);

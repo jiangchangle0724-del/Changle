@@ -4,7 +4,9 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { BookingPlan } from "../../src/engine/booking.ts";
 import { SESSION } from "../accounts.ts";
-import { as, fits, ORDER_URL, phone, start, still, storeOf, word } from "./help.ts";
+import { as, fits, ORDER_URL, phone, putAway, start, still, storeOf, word } from "./help.ts";
+
+test.afterEach(putAway);
 
 const NET = { "cf-connecting-ip": "198.51.100.87" };
 const WIDE = { viewport: { width: 1280, height: 800 }, hasTouch: false, isMobile: false, extraHTTPHeaders: NET };

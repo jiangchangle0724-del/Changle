@@ -44,6 +44,7 @@ const LISTED = 4;
 const CONFIDENCE = { sure: "sortSure", likely: "sortLikely", maybe: "sortMaybe" } as const;
 
 function explanation({ by, reason }: Guess, category: string): string {
+  if (reason.kind === "list") return t("sortByList", { category });
   if (reason.kind === "hint") return t("sortGuess", { words: by, category });
   if (reason.kind === "recurring") return t("sortByBill", { words: by, rhythm: t(`rhythm_${reason.rhythm}`) });
   const places = reason.places > 1;

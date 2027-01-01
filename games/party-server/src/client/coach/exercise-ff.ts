@@ -28,7 +28,7 @@ const TOGETHER = (y: number, z: number, pa: V3 = [0, -1, 0.2]): Part => P({ hR: 
 // ---------- 预备节: sixteen counts to the left, sixteen to the right
 
 /** the arms folded level in front of the shoulders, the right one on top */
-const FOLDED: Part = P({ hR: [-0.115, 0.015, 0.25], hL: [0.115, -0.045, 0.23], pR: [0, -1, 0.1], pL: [0, -1, 0.1], eR: [1, 0.05, 0.1], eL: [-1, 0.05, 0.1] });
+const FOLDED: Part = P({ hR: [-0.115, 0.015, 0.25], hL: [0.115, -0.045, 0.222], pR: [0, -1, 0.1], pL: [0, -1, 0.1], eR: [1, 0.05, 0.1], eL: [-1, 0.05, 0.1] });
 /** on their way down from there, the head too */
 const UNFOLDING: Part = P({ hR: [-0.10, -0.10, 0.25], hL: [0.10, -0.145, 0.235], pR: [0, -1, 0], pL: [0, -1, 0], eR: [1, 0.1, 0], eL: [-1, 0.1, 0] }, { hPitch: 0.12, py: -0.03 });
 gym("ff-ready-1", [STAY_R, L(4.1, "step", -0.50, 0, -0.4), HOME_L(7.98)], film(

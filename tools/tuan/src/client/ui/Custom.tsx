@@ -15,7 +15,7 @@ import type { CustomOffer, CustomPage } from "../../api";
 import { BASE } from "../../base";
 import { CUSTOM_ANSWER_MAX, CUSTOM_SENT_MAX, CUSTOM_WORDS_MAX, customFrom, customGot, customOver, customOwed, CUSTOMS_PER_PHONE, quoteOver, type CustomAsk, type CustomMove } from "../../engine/custom";
 import { plainDollars } from "../../engine/money";
-import { phoneDigits, phoneText, TAIL_RE } from "../../engine/phone";
+import { phoneDigits, phoneText, TAIL_RE, typedTail } from "../../engine/phone";
 import { whereTo } from "../../engine/place";
 import { dayWords } from "../../engine/slots";
 import { vancouverDay } from "../../engine/time";
@@ -624,7 +624,7 @@ export function CustomTicket({ code, fresh, lost, asked = false }: { code: strin
             <h1 class="panel-title">{t("ctTailTitle", { code })}</h1>
             <label class="field">
               <span class="field-label">{t("ctTailLabel")}</span>
-              <input type="text" name="tail" inputMode="numeric" pattern="[0-9]*" maxLength={4} autocomplete="off" class="code-input" value={typed} aria-invalid={problem ? "true" : undefined} onInput={(event) => setTyped(event.currentTarget.value.replace(/\D/g, "").slice(0, 4))} />
+              <input type="text" name="tail" inputMode="numeric" pattern="[0-9]*" maxLength={24} autocomplete="off" class="code-input" value={typed} aria-invalid={problem ? "true" : undefined} onInput={(event) => setTyped((event.currentTarget.value = typedTail(event.currentTarget.value)))} />
             </label>
             {problem && (
               <p class="problem" role="alert">
