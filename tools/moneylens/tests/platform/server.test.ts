@@ -1241,7 +1241,7 @@ test("the inbox on the platform: a secret lets a PDF in, sealed at once; only it
     assert.equal((await post({ Authorization: `Bearer ${token}`, "Content-Type": "application/x-invented" }, new Uint8Array([0x50, 0x4b, 3, 4, 20, 0, 1, 0]))).status, 201);
     assert.equal((await call("inbox/stop", owner.jar)).status, 200);
     assert.deepEqual(await said(await post({ Authorization: `Bearer ${token}` })), [401, "no-inbox"]);
-    assert.deepEqual(((await (await call("inbox", owner.jar)).json()) as { on: boolean; drops: unknown[] }), { ok: true, on: false, drops: [], limits: { fileBytes: 4 * 1024 * 1024, waiting: 30, keepDays: 30 } });
+    assert.deepEqual(((await (await call("inbox", owner.jar)).json()) as { on: boolean; hears: boolean; drops: unknown[] }), { ok: true, on: false, hears: false, drops: [], limits: { fileBytes: 4 * 1024 * 1024, waiting: 30, keepDays: 30 } });
     // a secret given up is nobody's again, its own account's included
     assert.deepEqual(await said(await call("inbox/start", owner.jar, { key: base64url(pub), hash: await inboxHash(token) })), [409, "address-taken"]);
     // on again with a new one, then the vault erased: its secret lets nothing in any more
