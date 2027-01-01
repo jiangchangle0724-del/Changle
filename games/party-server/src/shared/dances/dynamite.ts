@@ -402,7 +402,7 @@ export const DYNAMITE: Readonly<Record<string, Figure>> = {
     once: true,
   },
   "dyn-friends": {
-    name: ["搭着肩摇", "Arms round your friends"],
+    name: ["搭着肩摇", "Round your friends"],
     how: ["双手搭在两边朋友的肩膀上，两拍往右摇，两拍往左摇", "Arms round the shoulders of whoever's next to you, sway right for two, left for two"],
     ready: ["站近一点，搭住两边朋友的肩膀", "Stand close, arms round your friends' shoulders"],
     lines: [

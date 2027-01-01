@@ -32,7 +32,7 @@ export const MINZUFENG: Readonly<Record<string, Figure>> = {
     once: true,
   },
   "zx-run": {
-    name: ["跑到右边，甩开手", "Run right, throw your arms open"],
+    name: ["跑到右边，甩开手", "Run right, arms open"],
     how: ["面朝右边小跑三步，拳头跟着甩；蹲一下双手交叉，左脚跟伸出去双手打开，做两次", "Three running steps to the right, fists pumping; dip with your arms crossed, left heel out and arms open, twice"],
     ready: ["双脚并拢，握拳，转向右边", "Feet together, fists ready, turned to the right"],
     lines: [
@@ -49,7 +49,7 @@ export const MINZUFENG: Readonly<Record<string, Figure>> = {
     once: true,
   },
   "zx-run-l": {
-    name: ["跑到左边，甩开手", "Run left, throw your arms open"],
+    name: ["跑到左边，甩开手", "Run left, arms open"],
     how: ["面朝左边小跑，拳头跟着甩；蹲一下双手交叉，右脚跟伸出去双手打开，做两次", "Running steps to the left, fists pumping; dip with your arms crossed, right heel out and arms open, twice"],
     ready: ["双脚并拢，握拳，转向左边", "Feet together, fists ready, turned to the left"],
     lines: [
@@ -83,7 +83,7 @@ export const MINZUFENG: Readonly<Record<string, Figure>> = {
     once: true,
   },
   "zx-reach": {
-    name: ["举、拉、推、开（右）", "Up, pull, out, open (right)"],
+    name: ["举、拉、推、开（右）", "Up, pull, open (right)"],
     how: ["右脚往右前方一大步，双手举高，拉到腰，往右推直；前臂叠在胸前，翻两下，双手打开", "A big step to the right: both arms up, pulled down to your waist, pushed out; forearms stacked, the top one opening twice; and wide open"],
     ready: ["双脚并拢，握拳放在腰边", "Feet together, fists at your waist"],
     lines: [
@@ -99,7 +99,7 @@ export const MINZUFENG: Readonly<Record<string, Figure>> = {
     once: true,
   },
   "zx-reach-l": {
-    name: ["举、拉、推、开（左）", "Up, pull, out, open (left)"],
+    name: ["举、拉、推、开（左）", "Up, pull, open (left)"],
     how: ["左脚往左前方一大步，双手举高，拉到腰，往左推直；前臂叠在胸前，翻两下，双手打开", "A big step to the left: both arms up, pulled down to your waist, pushed out; forearms stacked, the top one opening twice; and wide open"],
     ready: ["双脚并拢，握拳放在腰边", "Feet together, fists at your waist"],
     lines: [
@@ -223,7 +223,7 @@ export const MINZUFENG: Readonly<Record<string, Figure>> = {
     once: true,
   },
   "zx-wings": {
-    name: ["叉腰，展翅", "Hands on hips, and wings"],
+    name: ["叉腰，展翅", "Hips, then wings"],
     how: ["抬膝拍手，双手叉腰，手肘带着往上抬，双手打平", "A knee and a clap, hands on your hips, lift from the elbows, and open your arms level"],
     ready: SOFT,
     lines: [

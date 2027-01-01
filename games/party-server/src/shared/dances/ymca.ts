@@ -9,7 +9,7 @@ const RL8 = "right left right left right left right left";
 
 export const YMCA: Readonly<Record<string, Figure>> = {
   "ymca-man": {
-    name: ["「年轻人！」指、喊、拍", "Young man!"],
+    name: ["指、喊、拍", "Young man!"],
     how: ["右手指一个人；双拳跟着喇叭顶三下；双手围在嘴边喊；拍两下手", "Point at somebody; three pumps of both fists with the horns; shout through your hands; and two claps"],
     ready: SOFT,
     lines: [

@@ -18,32 +18,32 @@ export const WATCHME: Readonly<Record<string, Figure>> = {
     [3, 4, null, ["往前一指，指大家", "point them out in front, at everybody"]],
     [5, 8, null, ["换左手：眼睛，往前指", "with the left: your eyes, then out in front"]],
   ], "me look point you me look point you"),
-  "wm-whip": one(["甩方向盘，举手挥（Whip、Nae Nae）", "The whip, the nae nae"], ["双手握方向盘弹两下；右手往前一甩，身体往后靠，停住；右手举到最高，左右挥，四拍", "Hands on a wheel, two bounces; throw your right arm straight out and lean back from it, hold; then that arm up high, swaying from side to side for four"], ["双脚分开，双手像握着方向盘", "Feet apart, hands on a steering wheel"], [
+  "wm-whip": one(["Whip 甩手，挥手", "The whip, the nae nae"], ["双手握方向盘弹两下；右手往前一甩，身体往后靠，停住；右手举到最高，左右挥，四拍", "Hands on a wheel, two bounces; throw your right arm straight out and lean back from it, hold; then that arm up high, swaying from side to side for four"], ["双脚分开，双手像握着方向盘", "Feet apart, hands on a steering wheel"], [
     [1, 2, ["弹两下：右、左", "two bounces: right, left"], ["双手握着方向盘，左右转", "hands on the wheel, turning it each way"]],
     [3, 4, ["右脚跟往前点，停住", "right heel out in front, and hold"], ["右拳往前甩直，身体往后靠", "right fist straight out in front, lean back from it"]],
     [5, 8, ["右脚踩回来，左右摇，膝盖弯着", "step the right back in, sway from side to side, knees bent"], ["右手举到最高，左右挥，左手垂着", "right hand all the way up, over to the right, over to the left, the other arm hanging"]],
   ], "turn turn whip hold wave wave wave wave", "right left heel _ right left right left"),
-  "wm-whip2": one(["甩两下，举手挥", "Whip twice, the nae nae"], ["右手往前一甩，收，再一甩，停住；右手举到最高，左右挥，四拍", "Throw your right arm straight out, pull it in, throw it out again, hold; then that arm up high, swaying from side to side for four"], ["双脚分开，双手像握着方向盘", "Feet apart, hands on a steering wheel"], [
+  "wm-whip2": one(["Whip 两下，挥手", "Two whips, the nae nae"], ["右手往前一甩，收，再一甩，停住；右手举到最高，左右挥，四拍", "Throw your right arm straight out, pull it in, throw it out again, hold; then that arm up high, swaying from side to side for four"], ["双脚分开，双手像握着方向盘", "Feet apart, hands on a steering wheel"], [
     [1, 2, ["右脚跟往前点，收回来", "right heel out in front, and back"], ["右拳往前甩直，收回来", "right fist straight out, and back to the wheel"]],
     [3, 4, ["右脚跟再往前点，停住", "right heel out again, and hold"], ["再甩一次，身体往后靠", "out again, leaning back from it"]],
     [5, 8, ["右脚踩回来，左右摇，膝盖弯着", "step the right back in, sway from side to side, knees bent"], ["右手举到最高，左右挥，左手垂着", "right hand all the way up, swaying, the other arm hanging"]],
   ], "whip in whip hold wave wave wave wave", "heel right heel _ right left right left"),
-  "wm-stanky": one(["转膝盖（Stanky Leg）", "The stanky leg"], ["右脚尖点在旁边，膝盖往里扣、往外转，四拍；换左脚，四拍；双手跟着甩", "Right leg out on its toes, the knee rolled in, then out, for four; then the left leg for four; your arms swing with it"], ["重心放在左脚，右脚尖点在旁边", "Weight on your left, right toes out to the side"], [
+  "wm-stanky": one(["Stanky Leg 转膝盖", "The stanky leg"], ["右脚尖点在旁边，膝盖往里扣、往外转，四拍；换左脚，四拍；双手跟着甩", "Right leg out on its toes, the knee rolled in, then out, for four; then the left leg for four; your arms swing with it"], ["重心放在左脚，右脚尖点在旁边", "Weight on your left, right toes out to the side"], [
     [1, 4, ["右膝盖往里扣、往外转、往里扣，踩下去", "right knee in, out, in, and step on it"], ["扣进来双手低低甩到身体前面，转出去右手肘抬高", "swing your arms low across you as it goes in, right elbow up as it goes out"]],
     [5, 8, ["换左膝盖：里、外、里，踩下去", "the left knee: in, out, in, and step on it"], ["一样，换左手肘抬高", "the same, with the left elbow"]],
   ], "in out in out in out in out", "tap tap tap right tap tap tap left"),
-  "wm-break": one(["扣膝盖（Break Your Legs）", "Break your legs"], ["弯下腰，膝盖往里扣，双手在前面交叉；膝盖往外开，双手往两边打开；一拍一次", "Down over your legs: knees in and arms crossed in front; knees out and arms open; one a beat"], ["双脚站宽，身体往前弯一点", "Feet wide, leaning forward a little"], [[1, 8, ["小小跳一下：膝盖往里扣，再跳一下：往外开", "a little hop with your knees in, a little hop with your knees out"], ["扣进来双手交叉，开出去双手打开", "arms crossed on the way in, open on the way out"]]], "in out in out in out in out", "right right right right right right right right", { slip: ["跳不动就脚不离地，只扣膝盖", "No hopping? Keep your feet down and just knock your knees"] }),
-  "wm-bop": one(["横着弹（Bop）", "The bop"], ["往右走：开、并、开、点，拳头在右边胯旁边往回拉；往左走回来，拳头抬到胸前拉", "Off to the right: wide, close, wide, tap, your fists rowing by your right hip; and back to the left with them up at your chest"], ["双脚并拢，双手握拳放在身体前面", "Feet together, fists in front of you"], [
+  "wm-break": one(["Break Legs 扣膝盖", "Break your legs"], ["弯下腰，膝盖往里扣，双手在前面交叉；膝盖往外开，双手往两边打开；一拍一次", "Down over your legs: knees in and arms crossed in front; knees out and arms open; one a beat"], ["双脚站宽，身体往前弯一点", "Feet wide, leaning forward a little"], [[1, 8, ["小小跳一下：膝盖往里扣，再跳一下：往外开", "a little hop with your knees in, a little hop with your knees out"], ["扣进来双手交叉，开出去双手打开", "arms crossed on the way in, open on the way out"]]], "in out in out in out in out", "right right right right right right right right", { slip: ["跳不动就脚不离地，只扣膝盖", "No hopping? Keep your feet down and just knock your knees"] }),
+  "wm-bop": one(["Bop 横着弹", "The bop"], ["往右走：开、并、开、点，拳头在右边胯旁边往回拉；往左走回来，拳头抬到胸前拉", "Off to the right: wide, close, wide, tap, your fists rowing by your right hip; and back to the left with them up at your chest"], ["双脚并拢，双手握拳放在身体前面", "Feet together, fists in front of you"], [
     [1, 4, ["右脚开，左脚并，右脚开，左脚点，每一拍往下弹", "right, together, right, tap, dropping on every beat"], ["两个拳头一起往右边胯旁边拉", "both fists pulled back by your right hip"]],
     [5, 8, ["左脚开，右脚并，左脚开，右脚点", "left, together, left, tap"], ["拳头抬到胸前，往左边拉", "fists up at your chest, pulled to the left"]],
   ], "bounce bounce bounce bounce bounce bounce bounce bounce", "right left right tap left right left tap", { hands: "pull pull pull pull pull pull pull pull" }),
-  "wm-yule": one(["绕拳头，超人飞（Yule、Superman）", "The yule, and Superman"], ["身体后靠，拳头在右边胯旁边绕，三拍；往左上方一甩；蹲一下；双手往前伸直，右脚往后抬，飞三拍", "Lean back, fists rolling by your right hip for three; fling them out high to the left; down; then both arms straight out in front, right foot up behind you, and fly for three"], ["双脚分开，双手握拳放在右边胯旁边", "Feet apart, fists by your right hip"], [
+  "wm-yule": one(["Yule 绕拳，超人", "The yule, Superman"], ["身体后靠，拳头在右边胯旁边绕，三拍；往左上方一甩；蹲一下；双手往前伸直，右脚往后抬，飞三拍", "Lean back, fists rolling by your right hip for three; fling them out high to the left; down; then both arms straight out in front, right foot up behind you, and fly for three"], ["双脚分开，双手握拳放在右边胯旁边", "Feet apart, fists by your right hip"], [
     [1, 3, ["重心右、左，右脚再踩开一点", "weight right, left, and the right foot wider"], ["拳头在右边胯旁边绕圈", "fists rolling round each other by your right hip"]],
     [4, 4, ["重心甩到左边", "weight over to the left"], ["双手往左上方甩出去", "fling both arms out high to the left"]],
     [5, 5, ["双脚收近，蹲一下", "feet close, and down"], ["双手收到胯旁边", "hands down by your hips"]],
     [6, 8, ["左脚站稳，右脚往后抬", "stand on the left, right foot up behind you"], ["双手往前伸直，身体往前倾：超人", "both arms straight out in front, leaning forward: Superman"]],
   ], "roll roll roll throw down fly fly fly", "right left right left right curl _ _"),
-  "wm-duff": one(["抬手肘，甩胯（Duff）", "The duff"], ["右手肘抬高，手放胸前，两拍；换左手肘，两拍；双手打开，交叉；右手肘，左手肘；胯一直左右甩", "Right elbow up high with the hand at your chest, for two; the left, for two; arms open, and crossed; right elbow, left elbow; your hips going all the way through"], SOFT, [
+  "wm-duff": one(["Duff 抬肘甩胯", "The duff"], ["右手肘抬高，手放胸前，两拍；换左手肘，两拍；双手打开，交叉；右手肘，左手肘；胯一直左右甩", "Right elbow up high with the hand at your chest, for two; the left, for two; arms open, and crossed; right elbow, left elbow; your hips going all the way through"], SOFT, [
     [1, 2, ["左右换重心，胯用力甩", "rock side to side, hips swinging hard"], ["右手肘抬高，手放在胸前，左手垂着", "right elbow high, the hand at your chest, the left arm down"]],
     [3, 4, null, ["换左手肘", "the left elbow"]],
     [5, 6, null, ["双手往两边打开，再在前面交叉", "arms open, then crossed in front"]],

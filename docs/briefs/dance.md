@@ -250,6 +250,7 @@
   - 玩家的团子（同一天晚上）：头大手短，手一举过头顶就插进脑袋里，手指从额头穿出来；照视频重编的舞举手的多，更明显。改成手从头旁边绕上去（`solve.ts` 的 `beside`，`bones.ts` 来回找 14 遍，没有东西挡着就提前停，平均不比以前慢）；要从头的一边换到另一边的时候，按手的速度过去，不再一帧闪过去（`solve.ts` 的 `Way`，老师也用）。拿 487 个动作按每秒 60 帧量：手陷进头里 3 厘米以上的画面从 4.7% 降到 0.6%，一帧跳 10 厘米以上的从 270 次降到 9 次。`tests/touch.test.ts` 现在也查歌自己的舞（以前漏了），顺便查出两处手在抖：海草舞托下巴那一下、放飞理想预备节反方向抱臂那一下，都稳住了。
   - 老师的手（跨年夜）：两拍之间手是直着过去的，中间隔着另一只手、下巴或者胯的时候，到跟前才被弹开，一眨眼跳 10 到 20 厘米。现在提前从空的那一边绕几厘米过去（`coach/detours.ts`，259 处，全是 `scripts/detours.ts` 把每个动作穿着每首歌的衣服量一遍算出来的，不用手写）。跳 7 厘米以上的动作从 72 个降到 10 来个，最大从 20 厘米降到 10 厘米，测试里钉住。以后改动作或者加动作：`npx tsx scripts/detours.ts 动作的id`。
   - 老师的眼睛（跨年夜）：头跟着舞步转，眼睛一直看着镜头（`teacher.ts` 的 `watchedFrom`），头转过去很多才跟着走；偶尔瞟一眼别处，时间短了。
+  - 电视右上角那四张小图（跨年夜）：以前固定拍第 1、3、5、7 拍，拍手的动作四张都是张开的手；现在每两拍挑一张手停住、和旁边那张最不一样的（`stage/moments.ts`），「接下来」放最像这个动作的那一张。名字太长就写小一点，不再切掉一半（`hud.tsx` 的 `fit`）。
   - 换下来的动作：`gangnam-strut`、`apt-rlr-clap`、`apt-climb`、`apt-headphones`、`gee-groove`、`aini-skip-turn`、`dyn-head`、`gj-sway`、`gj-step`、`gm-snap`、`hc-look`、`hc-float`、`hc-bounce`、`zx-swing`、`zx-travel-clap`、`zx-flower`、`zx-reach-pull`（`gj-beckon` 没录过音），还有 `apt-drum`、`gee-shy`、`aini-wings`、`hc-dream`、`hc-where`、`hc-hero` 的旧录音（动作还在，只是不教了，词也变了）；`assets/voice/` 里它们的 mp3 还留着，没人用，删要 Steve 点头（`tests/lesson.test.ts` 的 `old` 是这张单子）。
 
 ## 现在

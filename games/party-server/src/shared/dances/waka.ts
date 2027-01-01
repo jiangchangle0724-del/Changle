@@ -160,7 +160,7 @@ export const WAKA: Readonly<Record<string, Figure>> = {
     once: true,
   },
   "waka-goal": {
-    name: ["助跑、射门、飞机庆祝", "Shoot, and the aeroplane"],
+    name: ["助跑、射门、飞机庆祝", "Shoot, and fly"],
     how: ["原地跑三步助跑，左脚踩稳，右脚大力一踢；进了！双手张开当飞机，左右倾斜", "Three running steps and plant your left foot, a big kick with your right: goal! Arms out like an aeroplane, tipping from side to side"],
     ready: ["双脚并拢，想象球在前面", "Feet together, the ball in front of you"],
     lines: [

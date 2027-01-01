@@ -23,7 +23,7 @@ export const HAICAOWU: Readonly<Record<string, Figure>> = {
     once: true,
   },
   "hc-cross": {
-    name: ["交叉甩手、海草手", "Cross, and a seaweed hand"],
+    name: ["交叉甩手、海草手", "Cross, then seaweed"],
     how: ["双手在身前交叉，打开，一拍一次，做三次；双手抱后脑勺；右手往前伸直，手掌一上一下地摆", "Cross your arms low and fling them open, one a beat, three times; hands behind your head; right arm straight out in front, its hand flopping up and down"],
     ready: SOFT,
     lines: [
