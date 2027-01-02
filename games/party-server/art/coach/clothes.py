@@ -88,16 +88,16 @@ def turned_up(name, slot, S, edge, guess, wide, away, hang="top", lift=(0.0019, 
         ring[-1] = ring[0]
         G, N = T.laid_out(S, ring, np.full((n + 1, 1), wide) * np.linspace(0, 1, len(lift)), V(*away))
         G[-1], N[-1] = G[0], N[0]
-        return T.shell(G, N, lift, thick, roll=roll, rows=rows)
+        return T.shell(G, N, lift, thick, roll=roll, rows=rows, slim=True)
 
     q = sewn(name, slot, make, hang, over=over)
     return (*q[:8], rib or q[8])
 
 
-def limb_end(name, slot, S, A, end, r, wide, hang="top", **k):
+def limb_end(name, slot, S, A, end, r, wide, hang="top", n=44, **k):
     """the same, at the end of a sleeve or of a trouser leg (A: ARM[s], LEG[s])"""
     th = np.linspace(-np.pi, np.pi, 49)[:-1, None]
-    return turned_up(name, slot, S, lambda P: A(P)[0] - end - 0.0008, A.a + A.d * end + (A.f * np.cos(th) + A.o * np.sin(th)) * r, wide, -A.d, hang, **k)
+    return turned_up(name, slot, S, lambda P: A(P)[0] - end - 0.0008, A.a + A.d * end + (A.f * np.cos(th) + A.o * np.sin(th)) * r, wide, -A.d, hang, n=n, **k)
 
 
 def neck_path(S, edge, low, top, at_side=(0.0725, 1.408, 0.004), behind=(0.056, 1.424, -0.046), back=1.427, n=46):
@@ -452,7 +452,7 @@ def crew(S, hole, wide=0.0250, past=0.0095):
     on = lambda P: smin(S(P), fit.clay(P) - 0.0024, 0.008)
 
     def make():
-        a, n = np.linspace(-np.pi, np.pi, 73)[:-1], 108
+        a, n = np.linspace(-np.pi, np.pi, 73)[:-1], 80
         ring = np.column_stack([np.sin(a) * 0.074, 1.392 - 0.034 * np.cos(a), np.cos(a) * 0.074 - 0.012])
         ring = T.crossing(on, lambda P: hole(P) - past, np.concatenate([ring, ring[:1]]))
         ring = T.evenly(ring, n + 1)[:-1]
@@ -463,7 +463,7 @@ def crew(S, hole, wide=0.0250, past=0.0095):
         u = np.linspace(0, 1, 6)
         G, N = T.laid_out(on, ring, np.full((n + 1, 1), wide) * u, V(0, 1, 0))
         G[-1], N[-1] = G[0], N[0]
-        return T.shell(G[:, ::-1], N[:, ::-1], 0.0012 + 0.0017 * np.sin(np.pi * u) ** 0.7, 0.0028, roll=0.0060)
+        return T.shell(G[:, ::-1], N[:, ::-1], 0.0012 + 0.0017 * np.sin(np.pi * u) ** 0.7, 0.0028, roll=0.0060, slim=True)
 
     return (*sewn("neckband", "rib", make, "collar")[:8], "neck")
 
@@ -488,11 +488,11 @@ def undershirt(neck=0.0580, wide=0.070):
     def band():
         a = np.linspace(-1.20, 1.20, 41)
         ring = T.crossing(tee_body, hole, np.column_stack([np.sin(a) * 0.066, np.full(41, 1.368), np.cos(a) * 0.070]))
-        ring = T.crossing(tee_body, hole, T.evenly(ring, 61), 4)
+        ring = T.crossing(tee_body, hole, T.evenly(ring, 41), 4)
         for _ in range(60):
             ring[1:-1] = ring[1:-1] * 0.5 + (ring[:-2] + ring[2:]) * 0.25
         u = np.linspace(0, 1, 5)
-        G, N = T.laid_out(tee_body, ring, np.full((61, 1), 0.0130) * u, V(0, -1, 0))
+        G, N = T.laid_out(tee_body, ring, np.full((41, 1), 0.0130) * u, V(0, -1, 0))
         return T.shell(G, N, 0.0014 + 0.0016 * np.sin(np.pi * u), 0.0024, roll=0.0070)
 
     return [("tee", "inner", f, *TORSO, 0.0034, 2000, "top", None), sewn("teeband", "inner", band)]
@@ -501,7 +501,7 @@ def undershirt(neck=0.0580, wide=0.070):
 def bottom(body, hem, wide=0.0200, name="hem"):
     """a loose top's lower edge, turned in and sewn"""
     a = np.linspace(-np.pi, np.pi, 73)[:-1]
-    return turned_up(name, "top", body, lambda P: hem - 0.0008 - P[:, 1], round_of(body, a, hem), wide, (0, 1, 0), n=96, rows=2, over=0.5)
+    return turned_up(name, "top", body, lambda P: hem - 0.0008 - P[:, 1], round_of(body, a, hem), wide, (0, 1, 0), n=76, rows=2, over=0.5)
 
 
 def tee(hem=0.862, sleeve_to=0.150, ease=0.012, flare=0.010, tight=False):
@@ -595,7 +595,7 @@ def cuffs(slot="rib", r=0.0345, a=0.492, b=0.545):
 def hem_rib(slot="rib", y0=0.916, y1=0.977, rx_=0.1345, rz_=0.0990, over=()):
     """a jacket's ribbed hem: round the waist, and over the seat (and what else it's over) where that's further out"""
     w = (0.004 if F.WHO == "boy" else 0.0) - 0.0021
-    q = hoop("hem", slot, y0, y1, rx_ + w, rz_ + w, 0.0060, -0.27, rib="trunk", n=96)
+    q = hoop("hem", slot, y0, y1, rx_ + w, rz_ + w, 0.0060, -0.27, rib="trunk", n=80)
     q[2].__self__.lie([lambda P: seat(P, 0.0099), *over], least=True)
     return q
 
@@ -625,7 +625,7 @@ def puffed(hem, **k):
     """a blouson's lower edge, turned in over its ribbed hem"""
     a = np.linspace(-np.pi, np.pi, 73)[:-1]
     on = lambda P: blouson(P, hem, cut=False, **k)
-    return turned_up("puff", "top", on, lambda P: hem + 0.0004 - P[:, 1], round_of(on, a, hem), 0.0130, (0, 1, 0), lift=(0.0014, 0.0015, 0.0013, 0.0008), n=120, rows=1, over=0.3)
+    return turned_up("puff", "top", on, lambda P: hem + 0.0004 - P[:, 1], round_of(on, a, hem), 0.0130, (0, 1, 0), lift=(0.0014, 0.0015, 0.0013, 0.0008), n=90, rows=1, over=0.3)
 
 
 def zip_pull(body, y):
@@ -645,8 +645,8 @@ def zip_sides(body, low, top):
     edge = lambda y: 0.0018 + 0.30 * max(0.0, y - low)
 
     def make():
-        fold = T.line(body, [(edge(y), y, front_of(body, edge(y), y)) for y in np.linspace(low - 0.003, top, 10)], 46)
-        G, N = T.laid_out(body, fold, np.full((46, 1), 0.0066) * np.linspace(0, 1, 4), V(1, 0, 0))
+        fold = T.line(body, [(edge(y), y, front_of(body, edge(y), y)) for y in np.linspace(low - 0.003, top, 10)], 32)
+        G, N = T.laid_out(body, fold, np.full((32, 1), 0.0066) * np.linspace(0, 1, 4), V(1, 0, 0))
         return T.both(T.shell(G, N, 0.0016, 0.0024, roll=0.0080, rows=1, ends=(False, False)))
 
     return sewn("zipsides", "metal", make)
@@ -1163,8 +1163,8 @@ def crop_top(hem=1.020):
 
     th = np.linspace(-np.pi, np.pi, 61)[:-1, None]
     up = (0.0018, 0.0016, 0.0013, 0.0008)
-    edges = [turned_up("armhem" + s, "top", whole, lambda P, s=s: armhole(P, s) - 0.0006, ARM[s].a - ARM[s].d * 0.012 + (ARM[s].f * np.cos(th) + ARM[s].o * np.sin(th)) * 0.058, 0.0105, -ARM[s].d, lift=up, roll=0.0055, rows=1) for s in "RL"]
-    edges.append(turned_up("neckhem", "top", whole, lambda P: neckline(P) - 0.0006, np.column_stack([np.sin(th) * 0.078, 1.375 - 0.045 * np.cos(th), np.cos(th) * 0.088 - 0.010]), 0.0115, (0, -1, 0), lift=up, roll=0.0055, n=90, rows=1, even=14))
+    edges = [turned_up("armhem" + s, "top", whole, lambda P, s=s: armhole(P, s) - 0.0006, ARM[s].a - ARM[s].d * 0.012 + (ARM[s].f * np.cos(th) + ARM[s].o * np.sin(th)) * 0.058, 0.0105, -ARM[s].d, lift=up, roll=0.0055, n=50, rows=1) for s in "RL"]
+    edges.append(turned_up("neckhem", "top", whole, lambda P: neckline(P) - 0.0006, np.column_stack([np.sin(th) * 0.078, 1.375 - 0.045 * np.cos(th), np.cos(th) * 0.088 - 0.010]), 0.0115, (0, -1, 0), lift=up, roll=0.0055, n=72, rows=1, even=14))
     return [("top", "top", f, *TORSO, 0.0026, 4600, "top", None), bottom(whole, hem, 0.0260), *edges, ("shoulders", "skin", skin, *UPPER, 0.0036, 5600, "top", None)], body
 
 
@@ -1446,7 +1446,7 @@ def high_socks(to=0.420, r=0.0530):
         # the ribbed top: drawn in to the leg at its edge
         A, th = LEG[s], np.linspace(-np.pi, np.pi, 49)[:-1, None]
         on = lambda P, s=s: F.leg(s)(P) - 0.0026
-        out.append(turned_up("sockband" + s, "sock2", on, lambda P, A=A: to - 0.0040 - A(P)[0], A.a + A.d * to + (A.f * np.cos(th) + A.o * np.sin(th)) * r, 0.0300, A.d, "leg" + s, (-0.0022, -0.0002, 0.0009, 0.0012, 0.0012, 0.0010), 0.0020, 0.0030, "leg" + s))
+        out.append(turned_up("sockband" + s, "sock2", on, lambda P, A=A: to - 0.0040 - A(P)[0], A.a + A.d * to + (A.f * np.cos(th) + A.o * np.sin(th)) * r, 0.0300, A.d, "leg" + s, (-0.0022, -0.0002, 0.0009, 0.0012, 0.0012, 0.0010), 0.0020, 0.0030, "leg" + s, n=44))
     return out
 
 
@@ -1548,25 +1548,57 @@ def skirt(hem=0.655, wide=0.255, pleats=22, deep=0.0085, tiers=1, y0=HIP + 0.070
 
 
 # ================================ things worn over
-def scarf(body, big=False):
-    """a neckerchief knotted at the throat"""
-    def f(P):
-        q = turned(P, (0, 1.392, -0.004), rx(0.24))
-        a = np.arctan2(q[:, 0], q[:, 2])
-        r = np.hypot(q[:, 0] / 1.04, q[:, 2])
-        R = 0.0700 + 0.004 * np.cos(a)
-        d = np.hypot((r - R), (q[:, 1] + 0.004 * np.cos(a)) / 1.25) - (0.0180 if big else 0.0145) - 0.0022 * np.sin(5 * a + q[:, 1] * 140)
-        # the point hanging in front, and the knot
-        z = lambda x, y: front_of(body, x, y)
-        k = ball(P, (0, 1.362, 0.094), 0.0165)
-        d = smin(d, k, 0.010)
-        for s, l, w in ((1, 0.080, 0.30), (-1, 0.064, 0.36)):
-            t = turned(P, (s * 0.004, 1.356, 0.096), rz(s * w) @ rx(0.10))
-            tri = np.maximum(np.abs(t[:, 0]) - 0.006 - 0.36 * np.clip(-t[:, 1], 0, l), np.maximum(t[:, 1], -t[:, 1] - l))
-            d = smin(d, smax(tri, np.abs(t[:, 2]) - 0.0040, 0.003), 0.004)
-        return d
+def sheet_of(P, out, closed=False):
+    """a grid of points as a surface (closed: its second way round comes back to where it began), facing `out` from there"""
+    n, m = P.shape[:2]
+    d = (np.roll(P, -1, 1) - np.roll(P, 1, 1)) if closed else np.gradient(P, axis=1)
+    N = np.cross(np.gradient(P, axis=0), d)
+    N /= np.maximum(np.linalg.norm(N, axis=2, keepdims=True), 1e-12)
+    N *= np.sign((N * (P - out)).sum(2, keepdims=True) + 1e-12)
+    i, j = [x.ravel() for x in np.meshgrid(np.arange(n - 1), np.arange(m if closed else m - 1), indexing="ij")]
+    k = (j + 1) % m
+    q = np.stack([i * m + j, (i + 1) * m + j, (i + 1) * m + k, i * m + k], 1)
+    return T.whole(P.reshape(-1, 3), N.reshape(-1, 3), np.concatenate([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]))
 
-    return ("scarf", "scarf", f, (-0.13, 1.24, -0.12), (0.13, 1.45, 0.16), 0.0022, 2000, "chest", None)
+
+def scarf(body, big=False):
+    """a neckerchief: rolled up, in the folds that makes, round the neck; knotted at the throat, its two corners hanging"""
+    at, R = V(0, 1.392, -0.004), rx(0.24)
+    knot = V(0, 1.3700, 0.0910 if big else 0.0865)
+
+    def make():
+        # the roll: an oval with pleats running along it, thinner where it goes into the knot
+        a, th = np.meshgrid(np.linspace(0.05, 2 * np.pi - 0.05, 51), np.arange(26) / 26 * 2 * np.pi, indexing="ij")
+        r = 0.0700 + 0.004 * np.cos(a)
+        k = ramp(0.0, 0.75, np.minimum(a, 2 * np.pi - a))
+        fat = (0.0150 if big else 0.0118) * (0.50 + 0.50 * k)
+        rho = np.full(a.shape, 1.06)
+        for at_, sway, turns, deep in ((-0.62, 0.34, 1, 0.24), (0.42, 0.30, 2, 0.28), (1.45, 0.40, 1, 0.22), (-1.70, 0.30, 2, 0.20), (2.60, 0.2, 1, 0.16)):
+            off = np.angle(np.exp(1j * (th - at_ - sway * np.sin(turns * a + 7 * at_))))
+            rho -= deep * np.exp(-np.abs(off / 0.30) ** 1.5) - 0.05 * np.exp(-((off - 0.55) / 0.35) ** 2)
+        rad, up = np.cos(th) * fat * rho * 0.92, np.sin(th) * fat * rho * (1.55 if big else 1.42)
+        q = np.stack([1.04 * np.sin(a) * (r + rad), up - 0.004 * np.cos(a), np.cos(a) * (r + rad)], 2)
+        mid = np.stack([1.04 * np.sin(a) * r, -0.004 * np.cos(a), np.cos(a) * r], 2)
+        roll = sheet_of(q @ R.T + at, mid @ R.T + at, True)
+        # the knot: the cloth once round itself, wider than it's thick
+        f, u = np.meshgrid(np.linspace(0.04, np.pi - 0.04, 12), np.arange(18) / 18 * 2 * np.pi, indexing="ij")
+        g = (1.18 if big else 1.0) * (1 + 0.10 * np.abs(np.sin(2.0 * f + 0.8 * np.sin(u))) ** 0.6 - 0.05 * np.cos(3 * u + f))
+        ball_ = np.stack([np.cos(f) * 0.0125, np.sin(f) * np.sin(u) * 0.0135, np.sin(f) * np.cos(u) * 0.0105], 2) * g[..., None]
+        ball_[..., :2] = ball_[..., :2] @ np.array([[np.cos(0.25), np.sin(0.25)], [-np.sin(0.25), np.cos(0.25)]])
+        parts = [roll, sheet_of(ball_ + knot, knot, True)]
+        # its corners: gathered at the knot, opening out, each with a fold or two
+        for i, (side, l, turn) in enumerate(((1, 0.088, 0.34), (-1, 0.072, 0.42))):
+            l = l * (1.10 if big else 1.0)
+            t, v = np.meshgrid(np.linspace(0, 1, 9) ** 0.85, np.linspace(-1, 1, 9), indexing="ij")
+            d, n = V(np.sin(side * turn), -np.cos(turn)), V(np.cos(turn), np.sin(side * turn))
+            far, wide = t * l * (1 - 0.40 * np.abs(v) ** 1.3 * t), v * (0.0055 + 0.34 * l * t)
+            X, Y = knot[0] + side * 0.003 + d[0] * far + n[0] * wide, knot[1] - 0.006 + d[1] * far + n[1] * wide
+            wave = (0.0042 * np.sin(v * 4.4 + side * 0.9) + 0.0018 * np.sin(v * 9.0 + 2 * side)) * (0.35 + 0.65 * t)
+            clear = knot[2] - 0.0030 - front_of(body, 0, knot[1] - 0.006)
+            parts.append(T.pinned(body, X, Y, 0.0068 + 0.0034 * i + wave + (clear - 0.0068) * (1 - t) ** 3, 0.0014, lined=True, rows=1, ends=(False, True)))
+        return T.joined(*parts)
+
+    return sewn("scarf", "scarf", make, "chest")
 
 
 def seg2(q, a, b):
@@ -1610,7 +1642,7 @@ def red_scarf(body, collar):
     return ("scarf", "scarf", f, (-0.14, 1.09, -0.14), (0.14, 1.48, 0.24), 0.0021, 2600, "top", None)
 
 
-BLOOM = 5 * 2 * (25 + 12)  # the points of one of a garland's flowers, with the one behind it
+BLOOM = 5 * (2 * 15 + 9)  # the points of one of a garland's flowers, with the one behind it
 
 
 def lei():

@@ -104,10 +104,11 @@ def laid_out(S, fold, dist, away, step=0.003):
 ROWS = {0: 0.0, 1: -0.5, 2: -1.0}  # how many rows of stitches, as the painter is told (teacher.ts)
 
 
-def shell(G, N, lift, thick=0.0022, roll=None, lined=False, rows=0, ends=(True, True)):
+def shell(G, N, lift, thick=0.0022, roll=None, lined=False, rows=0, ends=(True, True), slim=False):
     """a sheet from a grid of points and the way each faces: lifted, its edges turned down by its thickness. roll: its first row is a fold
     (round, not cut), going this far in under. lined: its other side is seen too. rows: of stitches along its cut edges (ends: whether its
-    two ends are cut ones): with any, a fourth thing comes back, for each point how far in from those edges it is (1: 20 mm) and ROWS"""
+    two ends are cut ones): with any, a fourth thing comes back, for each point how far in from those edges it is (1: 20 mm) and ROWS. slim: a
+    band that lies so close that its cut edges needn't be round"""
     n, m = G.shape[:2]
     lift = np.broadcast_to(lift, (n, m))[..., None]
     P = G + N * lift
@@ -125,7 +126,8 @@ def shell(G, N, lift, thick=0.0022, roll=None, lined=False, rows=0, ends=(True, 
     edge = across[:, -1:] - across
     if roll is None:
         edge = np.minimum(edge, across)
-    if np.linalg.norm(P[0] - P[-1], axis=1).max() > 1e-6:
+    closed = np.linalg.norm(P[0] - P[-1], axis=1).max() < 1e-6
+    if not closed:
         edge = np.min([edge, *([along] if ends[0] else []), *([along[-1:] - along] if ends[1] else [])], axis=0)
     i, j = np.meshgrid(np.arange(n - 1), np.arange(m - 1), indexing="ij")
     i, j = i.ravel(), j.ravel()
@@ -135,6 +137,8 @@ def shell(G, N, lift, thick=0.0022, roll=None, lined=False, rows=0, ends=(True, 
     for which, (row, face, inward) in dict(
         first=(P[:, 0], f[:, 0], P[:, min(1, m - 1)] - P[:, 0]), last=(P[:, -1], f[:, -1], P[:, -2] - P[:, -1]), start=(P[0], f[0], P[1] - P[0]), end=(P[-1], f[-1], P[-2] - P[-1])
     ).items():
+        if closed and which in ("start", "end"):
+            continue
         out = -(inward - face * (inward * face).sum(1)[:, None])
         # (a pointed end: its rows meet; any of its neighbours' ways will do)
         w = np.linalg.norm(out, axis=1)
@@ -148,6 +152,8 @@ def shell(G, N, lift, thick=0.0022, roll=None, lined=False, rows=0, ends=(True, 
             s = [row + out * 0.0010 - face * 0.0008, row + out * 0.0014 - face * roll * 0.5, row - face * roll]
             e = [out * 0.6 + face * 0.8, out, out * 0.7 - face * 0.7]
             ids = [{"first": np.arange(n) * m}[which]]
+        elif slim:
+            s, e, ids = [row, row - face * thick], [face * 0.35 + out * 0.94, out], []
         else:
             s, e = [row, row - face * thick * 0.35 + out * 0.0005, row - face * thick], [face * 0.5 + out * 0.86, out, out]
             ids = []
@@ -266,11 +272,11 @@ def facing(n):
     return np.array([x, np.cross(n, x), n])
 
 
-def button(at, n, r, sides=14):
+def button(at, n, r, sides=12):
     """a button: dished, with a rim. And for the painter (teacher.ts) where on it each point is, -1 to 1 each way: its four holes"""
     F = facing(n)
     k = r / 0.0056
-    prof = np.array([(0.0, 0.0012, 0.0, 1.0), (0.40, 0.0012, 0.0, 1.0), (0.62, 0.0014, -0.35, 0.94), (0.78, 0.0022, 0.0, 1.0), (0.93, 0.0019, 0.7, 0.7), (1.0, 0.0010, 1.0, 0.1), (0.96, -0.0016, 1.0, -0.1)])
+    prof = np.array([(0.0, 0.0012, 0.0, 1.0), (0.60, 0.0013, -0.30, 0.95), (0.78, 0.0022, 0.0, 1.0), (0.93, 0.0019, 0.7, 0.7), (1.0, 0.0010, 1.0, 0.1), (0.96, -0.0016, 1.0, -0.1)])
     th = np.arange(sides) / sides * 2 * np.pi
     c, s = np.cos(th), np.sin(th)
     v, m, q = [], [], []
@@ -290,7 +296,7 @@ def button(at, n, r, sides=14):
 def blossom(at, n, turn, R, petals=5, fine=True):
     """an open flower of five petals, each with one edge under its neighbour; for the painter how far out on a petal each point is, and how far across"""
     F = facing(n)
-    U, W = (np.array([0.03, 0.30, 0.58, 0.84, 1.0]), np.array([-1.0, -0.5, 0.0, 0.5, 1.0])) if fine else (np.array([0.10, 0.45, 0.80, 1.0]), np.array([-1.0, 0.0, 1.0]))
+    U, W = (np.array([0.03, 0.30, 0.58, 0.84, 1.0]), np.array([-1.0, 0.0, 1.0])) if fine else (np.array([0.10, 0.55, 1.0]), np.array([-1.0, 0.0, 1.0]))
     u, w = np.meshgrid(U, W, indexing="ij")
     a_, b_ = u.shape
     wide = 0.43 * np.sin(np.pi * np.clip(0.06 + 0.86 * u ** 0.80, 0, 1)) ** 0.80
@@ -308,7 +314,7 @@ def blossom(at, n, turn, R, petals=5, fine=True):
         f = np.stack([i * b_ + j, (i + 1) * b_ + j, (i + 1) * b_ + j + 1, i * b_ + j + 1], 1)
         f = np.concatenate([f[:, [0, 1, 2]], f[:, [0, 2, 3]]])
         q = np.column_stack([u.ravel(), w.ravel(), np.ones(u.size), np.full(u.size, -1.0)])
-        for side in (1, -1):
+        for side in (1, -1) if fine else (1,):
             parts.append((*whole(V2 + N2 * 0.0005 * side, N2 * side, f), q))
     return joined(*parts)
 
