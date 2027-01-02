@@ -105,7 +105,7 @@ jobs:
   # a few frames only: pictures of them
   stills:
     needs: [take, draw]
-    if: ${{ needs.take.outputs.only }}
+    if: ${{ !github.event.repository.private && needs.take.outputs.only }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -130,9 +130,8 @@ jobs:
           retention-days: 14
 
   films:
-    if: ${{ !github.event.repository.private }}
     needs: [take, draw]
-    if: ${{ !needs.take.outputs.only }}
+    if: ${{ !github.event.repository.private && !needs.take.outputs.only }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
