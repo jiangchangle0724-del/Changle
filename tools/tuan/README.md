@@ -2115,6 +2115,10 @@ at every tap: ours opens with what's known). `tests/e2e/browse.spec.ts`, `tests/
     changed or had again, 一起点, nor the next shop's order after one just placed.
   - *Its place*: it's checkout's own step of the history (`Offer.tsx`, `extras`), so back from it and back from checkout are both
     where 去结算 was tapped. A good's details open over it and close alone. Its script is checkout's.
+  - *Two quick taps are one* (`useFresh`): 去结算, its own way on and 提交订单 stand in the same place, one after the other. For
+    the first 0.6 seconds of a screen its button takes no tap, so none of them is passed by unseen, and no order is placed
+    unmeant. (Where a turn slides over the page it did that for the most part; a phone without one didn't.)
+  - On a simulated iPhone, with a finger from the edge at each step: `scripts/ios/plays/extra.mjs` (`ios-plays: extra`).
   - How often it came up, and how often something of it went along, is on 站长 · 增长 (`extrasee`, `extraadd`), and the privacy page
     says it's counted.
 - **The search says what there is** (T243, `ui/Hints.tsx`, `hintsOf` in `src/engine/hints.ts`): home's empty field says a word of its
