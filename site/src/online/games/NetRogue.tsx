@@ -386,10 +386,9 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
   const shake = useShakeToShuffle(canDeal, deal);
 
   const line: ReactNode =
-    rule && (rule.kind === "left" || rule.kind === "right") && v.drawer
+    rule && tb.neighbour
       ? (() => {
-          const id = tb.beside(v.drawer, rule.kind === "left" ? -1 : 1);
-          if (!id) return undefined;
+          const id = tb.neighbour;
           const who = id === me ? (zh ? "你" : "You") : nameOf(id);
           return zh ? (
             <>
