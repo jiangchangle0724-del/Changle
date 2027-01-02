@@ -480,7 +480,7 @@ function LobbyTable() {
                 zh ? "人齐了？报个数，座位就和真人一样" : "All here? Count off for your seats"
               ) : (
                 <>
-                  <span>{zh ? "人齐了？让座位和真人一样" : "Sit as you really do"}</span>
+                  <span>{zh ? "人齐了？让座位和真人一样" : "Match your real seats"}</span>
                   <em>{zh ? "报数" : "Count off"}</em>
                 </>
               )}
