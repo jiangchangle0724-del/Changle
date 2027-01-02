@@ -58,7 +58,7 @@
 .split-manual-quick li {
   counter-increment: quick;
 }
-.split-manual-quick button {
+.split-manual-quick li > button {
   position: relative;
   display: grid;
   align-content: start;
@@ -74,7 +74,12 @@
   text-align: start;
   cursor: pointer;
 }
-.split-manual-quick button:active {
+.split-manual-quick li > button:active {
+  background: var(--color-raised);
+}
+/* 跟着手指学一遍, for whoever would rather be shown (Sample.tsx) */
+.split-manual-quick > .split-lesson-card {
+  margin-top: var(--space-3);
   background: var(--color-raised);
 }
 .split-manual-little {
@@ -135,7 +140,7 @@
   display: inline-block;
 }
 /* (its number, on the corner of the picture) */
-.split-manual-quick button::before {
+.split-manual-quick li > button::before {
   content: counter(quick);
   position: absolute;
   z-index: 1;

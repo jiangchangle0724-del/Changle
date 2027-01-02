@@ -8,12 +8,18 @@
  * are in each. Every change is written back at once. Another tab open on the same ledger hears
  * about it and redraws; and a write always starts from what is kept at that moment, so two tabs
  * don't write over each other's work.
+ *
+ * The examples (示例账本, sample.ts) are kept too, in a record of their own. They answer to their ids here (heldOf, meOf,
+ * write, useSaved with one), so their pages are the pages of any ledger; and they are in no list of the phone's ledgers, so
+ * nothing that sends, counts or looks through those ever meets one.
  */
 import { useSyncExternalStore } from "react";
+import type { Lang } from "../i18n";
 import type { Ledger } from "./core";
 import type { Made } from "./picture";
+import { isSample, SAMPLE_ME, sampleLedger, SAMPLES, type SampleId } from "./sample";
 import { asHeld, isRecord, isText } from "./shape";
-import { shown, type Held } from "./sync";
+import { hold, shown, type Held } from "./sync";
 // (its name is there, for 约时间's ticket to read by: table.ts, heldHere)
 import { HELD as KEY } from "./table";
 
@@ -160,8 +166,8 @@ function seen(): View {
   return view;
 }
 
-/** Every ledger on this phone, and who you are in each; redraws when any of it changes. */
-export const useSaved = () => useSyncExternalStore(subscribe, seen);
+/** Every ledger on this phone, and who you are in each; redraws when any of it changes. With an example's id: that one, by itself. */
+export const useSaved = (id?: string) => useSyncExternalStore(subscribe, () => (id !== undefined && isSample(id) ? exampleSeen(id) : seen()));
 
 /** Did the last write reach the phone's storage? */
 export const isKept = () => kept;
@@ -190,7 +196,7 @@ export const newKey = () => random(32);
 export const everyHeld = (): Held[] => current().held;
 
 /** What this phone holds of one ledger; null when it isn't on this phone. */
-export const heldOf = (id: string): Held | null => current().held.find((h) => h.server.id === id) ?? null;
+export const heldOf = (id: string): Held | null => (isSample(id) ? examples().get(id)?.held : current().held.find((h) => h.server.id === id)) ?? null;
 
 /**
  * A ledger newly held goes on top of the list; `me` is which of its members this phone's owner is
@@ -206,6 +212,7 @@ export function keepHeld(h: Held, me?: string) {
 
 /** What the phone holds of one ledger changes (sync.ts says how). A change that leaves it as it was writes nothing. */
 export function write(id: string, how: (h: Held) => Held) {
+  if (isSample(id)) return changeExample(id, (x) => ({ ...x, held: how(x.held) }));
   const s = fresh();
   const before = s.held.find((h) => h.server.id === id);
   if (!before) return;
@@ -214,10 +221,11 @@ export function write(id: string, how: (h: Held) => Held) {
 }
 
 /** Which member of this ledger this phone's owner is; undefined when that isn't known (yet). */
-export const meOf = (id: string): string | undefined => current().me[id];
+export const meOf = (id: string): string | undefined => (isSample(id) ? examples().get(id)?.me : current().me[id]);
 
 /** Which member of this ledger this phone's owner is. */
 export function setMe(id: string, member: string) {
+  if (isSample(id)) return changeExample(id, (x) => ({ ...x, me: member }));
   const s = fresh();
   commit({ ...s, me: { ...s.me, [id]: member } });
 }
@@ -231,11 +239,97 @@ export function dropHeld(id: string) {
 }
 
 /** When this phone last made a ledger's 结清图, and the plan then; undefined when it hasn't. */
-export const pictureMade = (id: string): Made | undefined => current().pictures?.[id];
+export const pictureMade = (id: string): Made | undefined => (isSample(id) ? examples().get(id)?.picture : current().pictures?.[id]);
 
 /** This phone made a ledger's 结清图 just now, of the plan as it is. */
 export function keepPicture(id: string, made: Made) {
+  if (isSample(id)) return changeExample(id, (x) => ({ ...x, picture: made }));
   const s = fresh();
   if (!s.held.some((h) => h.server.id === id)) return;
   commit({ ...s, pictures: { ...s.pictures, [id]: made } });
+}
+
+// ---------- the examples ----------
+
+/** Where they are kept once somebody has changed one. */
+const EXAMPLES_KEY = "changle.split.samples.v1";
+/** An example on this phone. `made`: the language and the day it was made in, while nobody has touched it. */
+type Example = { held: Held; me: string; picture?: Made; made?: string };
+
+/** What was kept of them, however it has been damaged: one that doesn't read is made afresh. */
+export function parseExamples(raw: string | null): Map<string, Example> {
+  const all = new Map<string, Example>();
+  try {
+    const p: unknown = raw ? JSON.parse(raw) : null;
+    if (!isRecord(p)) return all;
+    for (const id of SAMPLES) {
+      const x = p[id];
+      const held = isRecord(x) ? asHeld(x.held) : null;
+      if (isRecord(x) && held && held.server.id === id && !held.made) all.set(id, { held, me: isText(x.me) ? x.me : SAMPLE_ME, ...(isMade(x.picture) ? { picture: x.picture } : {}) });
+    }
+  } catch {
+    // (as if none had been kept)
+  }
+  return all;
+}
+
+let kinds: Map<string, Example> | null = null;
+function examples(): Map<string, Example> {
+  if (kinds) return kinds;
+  let raw: string | null = null;
+  try {
+    raw = localStorage.getItem(EXAMPLES_KEY);
+  } catch {
+    // a browser that keeps nothing: they are there for as long as the page is
+  }
+  return (kinds = parseExamples(raw));
+}
+const exampleViews = new Map<string, View>();
+const NO_EXAMPLE: View = { ...NOTHING, ledgers: [] };
+function exampleSeen(id: string): View {
+  const x = examples().get(id);
+  if (!x) return NO_EXAMPLE;
+  let v = exampleViews.get(id);
+  if (!v) exampleViews.set(id, (v = { held: [x.held], me: { [id]: x.me }, ledgers: [look(x.held)], ...(x.picture ? { pictures: { [id]: x.picture } } : {}) }));
+  return v;
+}
+function putExample(id: string, x: Example) {
+  examples().set(id, x);
+  exampleViews.delete(id);
+  try {
+    // (one nobody has touched isn't kept: the next visit has it with that day's days)
+    const kept = [...examples()].filter(([, e]) => e.made === undefined);
+    if (kept.length) localStorage.setItem(EXAMPLES_KEY, JSON.stringify(Object.fromEntries(kept)));
+    else localStorage.removeItem(EXAMPLES_KEY);
+  } catch {
+    // (kept for as long as the page is open)
+  }
+  for (const l of listeners) l();
+}
+function changeExample(id: string, how: (x: Example) => Example) {
+  const x = examples().get(id);
+  if (!x) return;
+  const { made: _untouched, ...next } = how(x);
+  if (next.held !== x.held || next.me !== x.me || next.picture !== x.picture) putExample(id, next);
+}
+const madeOn = (lang: Lang, now: number) => `${lang} ${new Date(now).toDateString()}`;
+const newExample = (id: SampleId, lang: Lang, now: number): Example => ({ held: hold(sampleLedger(id, lang, now), newKey(), newKey()), me: SAMPLE_ME, made: madeOn(lang, now) });
+
+/** An example is about to be shown: as somebody left it, or, where nobody has touched it, in the language on the screen and with today's days. */
+export function readyExample(id: SampleId, lang: Lang, now = Date.now()): Ledger {
+  const there = examples().get(id);
+  if (!there || (there.made !== undefined && there.made !== madeOn(lang, now))) {
+    // (said to nobody: it is asked for as a page is being drawn, and that page draws it)
+    examples().set(id, newExample(id, lang, now));
+    exampleViews.delete(id);
+  }
+  return exampleSeen(id).ledgers[0];
+}
+/** Has somebody changed it? */
+export const exampleTouched = (id: SampleId): boolean => !!examples().get(id) && examples().get(id)!.made === undefined;
+/** 重新来过: as it was before anybody touched it. Returns how to have back what was there. */
+export function resetExample(id: SampleId, lang: Lang, now = Date.now()): () => void {
+  const was = examples().get(id);
+  putExample(id, newExample(id, lang, now));
+  return () => was && putExample(id, was);
 }

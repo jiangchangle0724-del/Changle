@@ -70,6 +70,8 @@ type Props = {
   onDeleted: (id: string) => void;
   /** several photos chosen at once for a new expense, to be an expense each: 几张小票 takes them from here */
   onSeveral?: (files: File[]) => void;
+  /** false: no photos can be kept with it (an example: they go to the server) */
+  photos?: boolean;
   /** closed unsaved a moment ago, after something was changed: what was typed then, to start from (LedgerPage keeps it) */
   kept?: Kept | null;
   /** closed without saving or deleting: what to keep (null when nothing was changed) */
@@ -85,7 +87,7 @@ const TWICE = 400;
 /** Where this phone remembers it has said an account's photos are filling up (said once, until they go back under). */
 const WARNED = "changle.split.photoWarned";
 
-export function AddExpense({ ledger, me, editing, like, told, title, lang, onClose, onSaved, onDeleted, onAgain, onSeveral, kept: keptNow, onKeep, onFresh }: Props) {
+export function AddExpense({ ledger, me, editing, like, told, title, lang, onClose, onSaved, onDeleted, onAgain, onSeveral, photos: withPhotos = true, kept: keptNow, onKeep, onFresh }: Props) {
   const toast = useToast();
   // (the ledger's own currency: what everything about sharing is in)
   const decimals = decimalsOf(ledger.currency);
@@ -504,7 +506,7 @@ export function AddExpense({ ledger, me, editing, like, told, title, lang, onClo
   const parts = draft.how === "exact" ? Object.fromEntries(Object.entries(draft.amounts).map(([id, n]) => [id, toMinor(n, decimals) ?? 0])) : partsNow(asClaimed, ledger, rot, amount);
 
   return (
-    <div className="split-page split-add">
+    <div className="split-page split-add" data-typed={draft.text}>
       <Bar
         lang={lang}
         close
@@ -675,7 +677,7 @@ export function AddExpense({ ledger, me, editing, like, told, title, lang, onClo
                 })}
               </div>
             )}
-            <PhotoButton ledger={ledger.id} files={files} sending={sending > 0} scanning={scanning} lang={lang} onPress={pressPhoto} />
+            {withPhotos && <PhotoButton ledger={ledger.id} files={files} sending={sending > 0} scanning={scanning} lang={lang} onPress={pressPhoto} />}
             <PhotoPicker input={picker} onPick={(chosen) => void pick(chosen)} />
           </div>
         </div>

@@ -474,7 +474,7 @@ export const ASKS: { q: T; a: T }[] = [
   { q: { zh: "要下载 App 吗？", en: "Is there an app to install?" }, a: { zh: "不用，在浏览器里打开 changle.ca/split 就是。想放在手机桌面上，用浏览器菜单里的添加到主屏幕。", en: "No. It's at changle.ca/split in your browser. To keep it on your home screen, use Add to Home Screen in the browser's menu." } },
   { q: { zh: "没有网能记吗？", en: "Does it work with no signal?" }, a: { zh: "能。先记在手机上，有信号了自己发出去。", en: "Yes. It's kept on your phone, and goes out by itself once there's a signal." } },
   { q: { zh: "钱是从两清转的吗？", en: "Does the money go through All Square?" }, a: { zh: "不是。两清只告诉你谁该给谁多少，钱你们自己转。", en: "No. It only tells you who owes whom. You pay each other however you like." } },
-  { q: { zh: "谁能看到我的账本？", en: "Who can see my ledger?" }, a: { zh: "只有拿到链接的人。邀请链接能看也能改，查看链接只能看。", en: "Only people with a link. The invite link can see and change it, the view link can only see it." } },
+  { q: { zh: "谁能看到我的账本？", en: "Who can see my ledger?" }, a: { zh: "只有拿到链接的人。邀请链接能看也能改，查看链接只能看。不想让人再改，开账本的人点右上角 ⋯ 里的「锁上账本」。", en: "Only people with a link. The invite link can see and change it, the view link can only see it. To stop changes, whoever started it taps “Lock the ledger” under ⋯ at the top right." } },
   { q: { zh: "换了手机，账本还在吗？", en: "What if I change phones?" }, a: { zh: "登录过就都在。没登录的话，让朋友把邀请链接再发你一次。", en: "If you've signed in, they're all there. If not, ask a friend to send you the invite link again." } },
   { q: { zh: "一个账本最多几个人？", en: "How many people can be in one ledger?" }, a: { zh: "三十个。", en: "Thirty." } },
 ];

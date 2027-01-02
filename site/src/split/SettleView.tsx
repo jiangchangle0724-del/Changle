@@ -71,6 +71,7 @@ export function SettleView({
   graphPage,
   made,
   viewing,
+  example,
   ledgerKey,
   onServer,
   signedIn,
@@ -86,6 +87,8 @@ export function SettleView({
   graphPage?: object;
   made?: Made;
   viewing?: boolean;
+  /** one of the examples (sample.ts): nobody in it is anybody, so nothing of a reminder goes out */
+  example?: boolean;
   /** the ledger's key, and whether the server has it: a reminder then carries the 查看链接 */
   ledgerKey?: string;
   onServer?: boolean;
@@ -226,7 +229,8 @@ export function SettleView({
   const burst = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!stamping) return;
-    track("set", "split");
+    // (an example is nobody's: nothing was settled)
+    if (!example) track("set", "split");
     const lands = window.setTimeout(() => {
       sfx.slam(0.8);
       haptic([24, 40, 12]);
@@ -421,7 +425,7 @@ export function SettleView({
           </header>
         )}
         {shown.steps.length > 0 && <ul className="split-rows">{shown.steps.map((s, i) => row(s, `${s.from}-${s.to}-${i}`))}</ul>}
-        {!square && me && !viewing && (
+        {!square && me && !viewing && !example && (
           <RemindAllRow
             ledger={ledger}
             all={asks}
@@ -561,6 +565,7 @@ export function SettleView({
             {reminding && (
               <Remind
                 key={opened}
+                example={example}
                 ledger={ledger}
                 line={line}
                 me={me}

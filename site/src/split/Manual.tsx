@@ -13,7 +13,6 @@ import type { Lang, T } from "../i18n";
 import { reduced } from "../lib/motion";
 import { pageY, scrollPage } from "../lib/ownScroll";
 import { haptic } from "../lib/sound";
-import { go } from "../router";
 import { useStore } from "../store";
 import { Button } from "../ui/Button";
 import { useToast } from "../ui/Toast";
@@ -21,10 +20,9 @@ import { SHOTS } from "./manualShots";
 import { ASKS, CAST, GUIDE, LEAD, type Part, type Topic } from "./manualWords";
 import { Bar, copyText, Tick } from "./parts";
 import { markOf } from "./people";
-import { SAMPLE } from "./sample";
+import { LessonCard, Practice } from "./Sample";
 import { byFinger } from "./share";
 import { useStartLedger } from "./Start";
-import { turn } from "./turns";
 import { say } from "./words";
 import { WorldPicture } from "./World";
 import { small } from "./worldart";
@@ -380,6 +378,8 @@ export function Manual({ onBack }: { onBack: () => void }) {
             </li>
           ))}
         </ol>
+        {/* (or not read at all: a finger shows it, on a real page) */}
+        <LessonCard lang={lang} />
       </section>
       <nav className="split-manual-chips" aria-label={l(LEAD.what)} ref={chips}>
         <div>
@@ -408,10 +408,8 @@ export function Manual({ onBack }: { onBack: () => void }) {
         <Button size="lg" block icon={Plus} onClick={start}>
           {l(LEAD.try)}
         </Button>
-        <Button tone="quiet" block onClick={() => turn("next", () => go({ kind: "split", id: SAMPLE }), true)}>
-          {say(lang, "trySample")}
-        </Button>
       </div>
+      <Practice lang={lang} />
       {sheet}
     </div>
   );

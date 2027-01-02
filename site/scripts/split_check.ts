@@ -155,6 +155,11 @@
  *                                           page, a new ledger and its ⋯; every topic opened, with its steps and its
  *                                           pictures; one by its address; the chips; its link sent on; back in one step
  *                                           however much was opened; no signal
+ *   npx tsx scripts/split_check.ts sample   the three examples and 跟着手指学一遍 (Sample.tsx, Lesson.tsx), on a phone with no
+ *                                           ledgers: changed like any ledger, kept, started over with 撤销, and what each
+ *                                           can't do; nothing of them asked of a server, or among the phone's ledgers; the
+ *                                           lesson tapped through, each step's place lit and nothing in its way, and
+ *                                           放给我看 by itself; left half way; a phone with ledgers has both in 怎么用; axe
  *   npx tsx scripts/split_check.ts friends  friends on changle.ca: picked while starting a ledger, or added to one that is going, and invited
  *                                           as it is made, invited from the invitation, told in the chat; their
  *                                           invitations joined, turned down, and out of date once the link
@@ -197,7 +202,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "adjust", "cover", "others", "fits", "behave", "photos", "gate", "friends", "read", "members", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "say", "monthly", "count", "table", "movein", "trips", "moment", "graph", "crowd", "total", "people", "way", "code", "review", "sheet", "keys", "amount", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "held", "undo", "hub", "carry", "import", "manual", "late", "thanks", "everyone", "ownmail", "auto", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "adjust", "cover", "others", "fits", "behave", "photos", "gate", "friends", "read", "members", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "say", "monthly", "count", "table", "movein", "trips", "moment", "graph", "crowd", "total", "people", "way", "code", "review", "sheet", "keys", "amount", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "held", "undo", "hub", "carry", "import", "manual", "late", "thanks", "everyone", "ownmail", "auto", "worst", "faces", "push", "turn", "sample", "speed"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -206,6 +211,8 @@ const local = ["127.0.0.1", "localhost", "[::1]"].includes(new URL(base).hostnam
 if (!local) console.log(`${base} is not this machine: its server is left alone (every phone here has no signal), and the checks that need one are skipped\n`);
 const API = "**/split/api/**";
 const KEPT = "changle.split.v2";
+/** The card of a ledger of the phone's own. (With none, the first page has three more, under 先练练手: the examples.) */
+const MINE = ".split-ledgers:not(.is-examples) .split-ledger";
 /** Where the site asks for exchange rates (the rooms server, src/tools/fx.ts), and what these phones are told instead: so many of each for one US dollar. */
 const FX = /\/api\/fx$/;
 const RATES = { CAD: 1.4012, CNY: 7.1, USD: 1, HKD: 7.8, EUR: 0.92, GBP: 0.79, JPY: 153.6, KRW: 1389.5, TWD: 32.3, SGD: 1.34, AUD: 1.52, MXN: 19.98, THB: 34.1, VND: 26040, MYR: 4.18 };
@@ -733,7 +740,7 @@ async function walk(lang: Lang, width: number, height: number) {
     ok(!!there && theirs.me[there.server.id] === there.server.members.find((m) => m.name === "Jason")?.id, `${lang} ${width}x${height}: 加入 opens the ledger on the friend's phone, as the Jason in it, without asking`);
     await shot("14c-invitation-joined", jp);
     await jp.goto(`${base}/split`);
-    await jp.locator(".split-ledger").first().waitFor();
+    await jp.locator(MINE).first().waitFor();
     await jp.waitForTimeout(800);
     ok((await jp.locator(".split-invitation").count()) === 0, `${lang} ${width}x${height}: and the invitation is used up: the ledger is on their list instead`);
     await jasons.close();
@@ -1036,7 +1043,7 @@ async function walk(lang: Lang, width: number, height: number) {
     await page.goto(`${base}/split`);
     await page.locator(".split-ledger-flag").waitFor();
     await shot("31f-ledgers-locked");
-    await page.locator(".split-ledger").first().click();
+    await page.locator(MINE).first().click();
     await button("more").click();
     await page.getByRole("button", { name: re(t("unlockIt")) }).click();
     await page.getByRole("button", { name: re(t("lockIt")) }).waitFor();
@@ -1259,7 +1266,7 @@ async function walk(lang: Lang, width: number, height: number) {
   // the server, when there is something to say about it (while all is well the pages above say nothing)
   if (local) {
     // no signal: what is recorded waits, and the page, the ⋯ sheet and the list say so
-    await page.locator(".split-ledger").first().click();
+    await page.locator(MINE).first().click();
     await button("addExpense").waitFor();
     await ctx.setOffline(true);
     await fill("12.50", null, "停车");
@@ -1304,7 +1311,7 @@ async function walk(lang: Lang, width: number, height: number) {
     await page.reload();
     await page.locator(".split-ledger-flag").waitFor();
     await shot("27-ledgers-lost");
-    await page.locator(".split-ledger").first().click();
+    await page.locator(MINE).first().click();
     await page.locator(".split-lost").waitFor();
     await shot("27b-lost");
     await page.getByRole("tab", { name: t("settle") }).click();
@@ -1382,7 +1389,7 @@ async function walk(lang: Lang, width: number, height: number) {
     await theirs.getByRole("button", { name: t("back"), exact: true }).click();
     await theirs.locator(".split-keep").waitFor();
     await shot("29fa-list-signed-out", theirs);
-    await theirs.locator(".split-ledger").click();
+    await theirs.locator(MINE).click();
     await theirs.locator(".split-standing").waitFor();
     // (joined signed out: not the owner, and the ledger is that phone's alone)
     await theirs.getByRole("button", { name: t("more"), exact: true }).click();
@@ -1406,7 +1413,7 @@ async function walk(lang: Lang, width: number, height: number) {
     await theirs.locator(".split-keys").waitFor({ state: "hidden" });
 
     // the owner locks the ledger: a friend's phone says so, and has nothing to press; someone new can still say who they are
-    await page.locator(".split-ledger", { hasText: "惠斯勒周末" }).click();
+    await page.locator(MINE, { hasText: "惠斯勒周末" }).click();
     await button("more").click();
     await page.getByRole("button", { name: re(t("lockIt")) }).click();
     await page.getByRole("button", { name: re(t("unlockIt")) }).waitFor();
@@ -1471,7 +1478,7 @@ async function walk(lang: Lang, width: number, height: number) {
     // its owner deletes the ledger: gone from the owner's list, and a friend's page says so
     await theirs.goto(invitation);
     await theirs.locator(".split-standing").waitFor();
-    await page.locator(".split-ledger", { hasText: "惠斯勒周末" }).click();
+    await page.locator(MINE, { hasText: "惠斯勒周末" }).click();
     await button("more").click();
     await page.getByRole("button", { name: re(t("eraseIt")) }).click();
     await page.getByRole("dialog").getByRole("button", { name: t("eraseYes"), exact: true }).click();
@@ -1621,7 +1628,7 @@ async function fits() {
     ],
     me: { [id]: "a" },
   };
-  // the first page, to someone new: the picture gives way, so that its three buttons are there without a scroll
+  // the first page, to someone new: the picture gives way, so that its three buttons are there without a scroll, and the head of 先练练手 under them
   const tall: [number, number, string][] = [[430, 739, "an iPhone 14 Pro Max in Safari"], [412, 732, "a Galaxy in Chrome"], [402, 678, "an iPhone 16 Pro in Safari"]];
   for (const lang of ["zh", "en"] as const) {
     for (const [w, h, phoneName] of [...sizes, ...tall]) {
@@ -1636,13 +1643,13 @@ async function fits() {
         const box = (s) => document.querySelector(s).getBoundingClientRect();
         const name = document.querySelector(".split-show-one strong");
         return {
-          scrolls: document.scrollingElement.scrollHeight - window.innerHeight,
           under: Math.round(window.innerHeight - box(".split-first-actions").bottom),
+          more: Math.round(window.innerHeight - box(".split-practice h2").top),
           picture: Math.round(box(".split-show").width),
           lines: Math.round(name.getBoundingClientRect().height / parseFloat(getComputedStyle(name).lineHeight)),
         };
-      })()`)) as { scrolls: number; under: number; picture: number; lines: number };
-      ok(m.scrolls <= 0 && m.under >= 0 && m.picture >= 160 && m.lines === 1, `${lang} ${w}x${h} (${phoneName}): the first page shows whole, its picture ${m.picture}px${m.scrolls > 0 ? `, but it scrolls ${m.scrolls}px` : ""}`);
+      })()`)) as { under: number; more: number; picture: number; lines: number };
+      ok(m.under >= 0 && m.more >= 20 && m.picture >= 136 && m.lines === 1, `${lang} ${w}x${h} (${phoneName}): the first page's buttons are in sight (${m.under}px to spare), and the head of what comes under them (${m.more}px), its picture ${m.picture}px`);
       await ctx.close();
     }
   }
@@ -2485,13 +2492,13 @@ async function behave() {
     ok((await page.locator(".split-row").count()) === 1 && path(page) === ledger, "saving puts the expense in the list and stays on the ledger");
 
     await button(page, "back").click();
-    await page.locator(".split-ledger").waitFor();
+    await page.locator(MINE).waitFor();
     ok(path(page) === "/split", "‹ on a ledger goes to the list of ledgers");
-    await page.locator(".split-ledger").click();
+    await page.locator(MINE).click();
     await button(page, "addExpense").waitFor();
     ok(path(page) === ledger && (await page.evaluate("window.__same")) === 1, "a ledger's card opens it without loading the site again");
     await page.goBack();
-    await page.locator(".split-ledger").waitFor();
+    await page.locator(MINE).waitFor();
     ok(path(page) === "/split", "the phone's back button on a ledger goes to the list");
     await page.goForward();
     await button(page, "addExpense").waitFor();
@@ -2512,7 +2519,7 @@ async function behave() {
     await page.getByRole("button", { name: re(t(local ? "removeMine" : "deleteLedger")) }).click();
     await button(page, local ? "removeMineYes" : "deleteYes").click();
     await button(page, "start").waitFor();
-    ok(path(page) === "/split" && (await page.locator(".split-ledger").count()) === 0, "taking a ledger off lands on the list, and the ledger is gone from it");
+    ok(path(page) === "/split" && (await page.locator(MINE).count()) === 0, "taking a ledger off lands on the list, and the ledger is gone from it");
     await page.goBack();
     await page.waitForTimeout(600);
     ok(path(page) !== ledger, `back after deleting doesn't open the deleted ledger (now at ${path(page)})`);
@@ -2530,14 +2537,14 @@ async function behave() {
     await direct.goto(`${base}${ledger}`);
     await button(direct, "addExpense").waitFor();
     await button(direct, "back").click();
-    await direct.locator(".split-ledger").waitFor();
+    await direct.locator(MINE).waitFor();
     ok(path(direct) === "/split", "‹ on a ledger opened from its address goes to the list, not off the site");
 
     await page.bringToFront();
     await button(page, "addExpense").click();
     await key(page, "9");
     await button(page, "done").click();
-    await direct.locator(".split-ledger").click();
+    await direct.locator(MINE).click();
     await direct.locator(".split-row").first().waitFor();
     ok((await direct.locator(".split-row-amount").first().textContent()) === "$9.00", "another tab shows what this one recorded");
     await page.locator("button.split-row").first().click();
@@ -2562,7 +2569,7 @@ async function behave() {
     await button(page, "done").click();
     await page.locator(".split-row").first().waitFor();
     await button(page, "back").click();
-    await page.locator(".split-ledger").waitFor();
+    await page.locator(MINE).waitFor();
     ok(await page.getByRole("alert").filter({ hasText: W.notKept.zh }).isVisible(), "with storage refused a ledger still works while the page is open, and the list says it won't be kept");
     await ctx.close();
   }
@@ -2738,7 +2745,7 @@ async function behave() {
       localStorage.setItem("changle.split.v1", JSON.stringify({ ledgers: [{ id: "old", name: "x", currency: "CAD", members: [{ id: "a", name: "A" }, { id: "b", name: "B" }], entries: [] }], me: {} }));
     });
     const page = await open(ctx);
-    ok((await page.locator(".split-ledger").count()) === 0 && (await page.evaluate("localStorage.getItem('changle.split.v1')")) === null, "the first sample's ledgers, kept on the phone alone, are not carried over, and the old record is off the phone");
+    ok((await page.locator(MINE).count()) === 0 && (await page.evaluate("localStorage.getItem('changle.split.v1')")) === null, "the first sample's ledgers, kept on the phone alone, are not carried over, and the old record is off the phone");
     await ctx.close();
   }
 
@@ -2773,7 +2780,7 @@ async function behave() {
       await button(page, "back").click();
       await page.locator(".split-ledger-flag").waitFor();
       ok((await page.locator(".split-ledger-flag").textContent()) === W.cardUnsent.zh, "and so does the ledger's card in the list");
-      await page.locator(".split-ledger").click();
+      await page.locator(MINE).click();
       await button(page, "addExpense").waitFor();
       await ctx.setOffline(false);
       await page.evaluate("window.dispatchEvent(new Event('online'))");
@@ -2824,7 +2831,7 @@ async function behave() {
       await button(pb, "back").click();
       await pb.locator(".split-ledger-flag").waitFor();
       ok((await pb.locator(".split-ledger-flag").textContent()) === W.cardLost.zh, "the list flags the ledger that has something that didn't stick");
-      await pb.locator(".split-ledger").click();
+      await pb.locator(MINE).click();
       await button(pb, "gotIt").click();
       await pb.locator(".split-lost").waitFor({ state: "detached" });
       await pb.reload();
@@ -3003,7 +3010,7 @@ async function behave() {
       await pa.getByRole("button", { name: re(t("unlockIt")) }).waitFor({ timeout: 8000 });
       await pa.keyboard.press("Escape");
       await closed(pa);
-      ok((await line(pa)) === t("lockedOwner") && (await button(pa, "addExpense").count()) === 0 && (await pa.locator("button.split-row").count()) === 0, "the owner locks it with one tap: the page says so, and has no 记一笔 and no row that opens");
+      ok((await line(pa)) === t("lockedOwner") && (await button(pa, "addExpense").count()) === 0 && (await pa.locator(".split-swipe").count()) === 0, "the owner locks it with one tap: the page says so, and has no 记一笔 and no row that slides");
       ok(typeof ((await onServer(pa, id, mine.key)).ledger as { locked?: number }).locked === "number", "and the server holds it locked");
       await b.setOffline(false);
       await pb.evaluate("window.dispatchEvent(new Event('online'))");
@@ -3165,7 +3172,7 @@ async function behave() {
       const a2 = await phone(390, 664, "zh");
       await signIn(a2, account);
       const pa2 = await open(a2, true);
-      await pa2.locator(".split-ledger").click({ timeout: 8000 });
+      await pa2.locator(MINE).click({ timeout: 8000 });
       await pa2.locator(".split-row").first().waitFor();
       const second = await keptBy(pa2);
       ok(second.held.length === 1 && second.held[0].owner === first.owner && second.held[0].acct === account && second.me[id] === kept.me[id] && (await amounts(pa2)) === "$30.00",
@@ -3202,11 +3209,11 @@ async function behave() {
       await pa2.getByRole("button", { name: re(t("removeMine")) }).click();
       await pa2.getByRole("dialog").getByRole("button", { name: t("removeMineYes"), exact: true }).click();
       await button(pa2, "start").waitFor();
-      ok((await pa2.locator(".split-ledger").count()) === 0 && (await keptBy(pa2)).held.length === 0 && (await myLedgers(pa2)).ledgers.length === 0, "with one, it comes off this phone and off the account");
+      ok((await pa2.locator(MINE).count()) === 0 && (await keptBy(pa2)).held.length === 0 && (await myLedgers(pa2)).ledgers.length === 0, "with one, it comes off this phone and off the account");
       await button(pa, "back").click();
-      await pa.locator(".split-ledger").waitFor();
+      await pa.locator(MINE).waitFor();
       await pa.evaluate("document.dispatchEvent(new Event('visibilitychange'))");
-      await pa.locator(".split-ledger").waitFor({ state: "detached", timeout: 8000 });
+      await pa.locator(MINE).waitFor({ state: "detached", timeout: 8000 });
       ok((await keptBy(pa)).held.length === 0, "the account's other phone takes it off too, the next time it comes to the front");
       ok((await onServer(pg, id, first.key)).ledger.entries.length === 1 && (await keptBy(pg)).held.length === 1, "and the ledger is still there for the others");
 
@@ -3237,17 +3244,17 @@ async function behave() {
       // (on the server, and so in the account, before signing out: one that isn't yet goes up with whoever signs in next)
       await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held.some((h) => h.server.name === "留下" && h.acct)`);
       await button(pa, "back").click();
-      await pa.locator(".split-ledger").waitFor();
+      await pa.locator(MINE).waitFor();
       await signTo(pa, null);
       await button(pa, "signInMine").waitFor();
-      ok((await pa.locator(".split-ledger").count()) === 0 && (await keptBy(pa)).held.length === 1, "signed out, the account's ledgers leave the list (they stay on the phone, out of sight)");
+      ok((await pa.locator(MINE).count()) === 0 && (await keptBy(pa)).held.length === 1, "signed out, the account's ledgers leave the list (they stay on the phone, out of sight)");
       await signTo(pa, anAccount());
       await button(pa, "start").waitFor();
       await pa.waitForTimeout(500);
-      ok((await pa.locator(".split-ledger").count()) === 0, "signed in on the same phone as someone else, they stay out of sight");
+      ok((await pa.locator(MINE).count()) === 0, "signed in on the same phone as someone else, they stay out of sight");
       await signTo(pa, account);
-      await pa.locator(".split-ledger", { hasText: "留下" }).waitFor({ timeout: 8000 });
-      ok((await pa.locator(".split-ledger").count()) === 1, "signed in again as the account, they are back");
+      await pa.locator(MINE, { hasText: "留下" }).waitFor({ timeout: 8000 });
+      ok((await pa.locator(MINE).count()) === 1, "signed in again as the account, they are back");
       for (const ctx of [a, a2, g]) await ctx.close();
     }
 
@@ -5727,6 +5734,43 @@ async function counting() {
   ok(sent.splice(0).join() === "set split -", "the last one paid: all square");
   await a.close();
   await b.close();
+  // somebody new: an example opened, changed, squared, left for a ledger of their own; then the lesson. Each once, and none of it as 两清's own
+  const c = await counted();
+  const pc = await open(c, true, false);
+  const said = (...what: string[]) => {
+    const got = sent.splice(0);
+    return ok(got.join() === what.join(), `${what.length ? what.join(", ") : "nothing"}: ${got.join(", ") || "nothing"}`);
+  };
+  const examples = pc.locator(".split-practice .split-ledger");
+  await examples.nth(2).click();
+  await pc.locator(".split-sample-band").waitFor();
+  await pc.waitForTimeout(300);
+  said("open split-try one");
+  await spend(pc, "90");
+  await pc.waitForTimeout(300);
+  said("fill split-try one");
+  await pc.getByRole("tab", { name: t("settle") }).click();
+  for (const ring = pc.locator("#split-settle .split-due-ring:not(.is-paid)"); await ring.count(); await pc.waitForTimeout(900)) await ring.first().click();
+  await pc.locator(".split-square").waitFor();
+  await pc.waitForTimeout(600);
+  said();
+  await pc.goBack();
+  await examples.first().click();
+  await button(pc, "sampleOwn").click();
+  await pc.locator("dialog[open] #split-who-me").waitFor();
+  said("set split-try one");
+  await pc.keyboard.press("Escape");
+  await closed(pc);
+  await pc.goto(`${base}/split`);
+  await pc.locator(".split-lesson-card").click();
+  await button(pc, "lessonShow").click();
+  await pc.locator(".split-coach.is-done").waitFor({ timeout: 60_000 });
+  await pc.waitForTimeout(300);
+  said("open split-lesson one", "fill split-lesson one");
+  await pc.locator(".split-coach-card").getByRole("button", { name: t("sampleStart"), exact: true }).click();
+  await pc.locator("dialog[open] #split-who-me").waitFor();
+  said("set split-lesson one");
+  await c.close();
 }
 
 // ---------- table: 算账, from 约时间's ticket ----------
@@ -6110,7 +6154,7 @@ async function momenting() {
   ok((await buzz()).at(-1) === 12, "记好了: a tick you feel as it lands (12 ms)");
   // the list: its card has its people's faces, and owing, no seal
   await pa.goto(`${base}/split`);
-  const owing = pa.locator(".split-ledger", { hasText: "惠斯勒周末" });
+  const owing = pa.locator(MINE, { hasText: "惠斯勒周末" });
   await owing.waitFor();
   ok((await owing.locator(".split-crew-pile .split-face").count()) === 3 && (await owing.locator(".split-ledger-seal").count()) === 0, "in the list, still owing: its three faces, no seal");
   await owing.click();
@@ -6185,7 +6229,7 @@ async function momenting() {
   await pa.getByRole("dialog").getByRole("button", { name: say("en", "ok"), exact: true }).click();
   await closed(pa);
   await pa.goto(`${base}/split`);
-  const card = pa.locator(".split-ledger", { hasText: "惠斯勒周末" });
+  const card = pa.locator(MINE, { hasText: "惠斯勒周末" });
   await card.waitFor();
   const look = await card.evaluate((e) => ({ faces: e.querySelectorAll(".split-crew-pile .split-face").length, seal: e.querySelector(".split-ledger-seal")?.textContent ?? "", wide: e.getBoundingClientRect().right <= window.innerWidth + 0.5 && [...e.querySelectorAll("*")].every((x) => x.getBoundingClientRect().right <= window.innerWidth + 0.5) }));
   ok(look.faces === 3 && look.seal === "两清" && look.wide, `its card in the list: the three faces, the seal (${look.seal}), and on a 320 phone it fits`);
@@ -7520,7 +7564,7 @@ async function carrying() {
   // from the old one it comes back all the same
   await pb.locator(".split-due", { hasText: "已导入" }).first().waitFor();
   await pa.locator(".split-bar button").first().click();
-  await pa.locator(".split-ledger", { hasText: "生日聚餐" }).click();
+  await pa.locator(MINE, { hasText: "生日聚餐" }).click();
   await pa.getByRole("tab", { name: t("settle") }).click();
   await pa.locator(".split-due", { hasText: "已导入" }).first().locator("button.split-row").click();
   await sheet.getByRole("button", { name: t("movedBack"), exact: true }).click();
@@ -7531,7 +7575,7 @@ async function carrying() {
   await pa.mouse.move(200, 640);
   await pa.locator(".ui-toast").waitFor({ state: "detached" });
   await pa.locator(".split-bar button").first().click();
-  await pa.locator(".split-ledger", { hasText: "圣诞大餐" }).click();
+  await pa.locator(MINE, { hasText: "圣诞大餐" }).click();
   await pa.locator(".split-standing").first().waitFor();
   await again();
   await pb.waitForFunction(`document.querySelector(".split-square")`);
@@ -7546,9 +7590,9 @@ async function carrying() {
   const asked = await yes.boundingBox();
   ok(!!asked && asked.y + asked.height <= 664, `deleting is asked about in sight, down to its buttons (${asked ? Math.round(asked.y + asked.height) : "?"} of 664)`);
   await yes.click();
-  await pa.locator(".split-ledger").first().waitFor();
+  await pa.locator(MINE).first().waitFor();
   await pb.waitForFunction(`!document.querySelector(".split-square")`);
-  ok((await planOf(pb)).filter((x) => !x.includes("已转")).length === 2 && (await pa.locator(".split-ledger").count()) === 1, "the new ledger deleted for everyone: unpaid in the old one again");
+  ok((await planOf(pb)).filter((x) => !x.includes("已转")).length === 2 && (await pa.locator(MINE).count()) === 1, "the new ledger deleted for everyone: unpaid in the old one again");
   await c.close();
   // and a new one, with something left in it too
   await start(pa, "跨年", ["阿甲", "阿乙", "阿丙"]);
@@ -7684,7 +7728,7 @@ async function importing() {
   ok(there.members.length === 5 && there.entries.length === 1 && there.entries[0].carried?.moves?.length === 3, `the server has it so too (${there.members.map((m) => m.name).join(", ")}; ${there.entries[0].carried?.moves?.length} transfers)`);
   // the old one: only 阿强's is left
   await back();
-  await pa.locator(".split-ledger", { hasText: "跨年大餐" }).click();
+  await pa.locator(MINE, { hasText: "跨年大餐" }).click();
   await pa.getByRole("tab", { name: t("settle") }).click();
   await pa.locator("#split-settle .split-due").first().waitFor();
   const oldPlan = await planOf(pa);
@@ -7912,6 +7956,218 @@ async function importing() {
   const alone = await lines();
   ok(alone.length === 3 && alone.filter((x) => x.includes("$50.00")).length === 2 && alone.some((x) => x.includes("$30.00")) && !(await keptBy(pd)).held.some((h) => h.waiting.length), `no signal: the same three (${alone.join(" | ")})`);
   await d.close();
+}
+
+// ---------- sample: 示例账本, and 跟着手指学一遍 ----------
+/**
+ * 示例账本 and 跟着手指学一遍 (Steve, 2027-01-02: 做出来三个示例账单供玩家编辑，并且也做一个手势引导教玩家怎么用; Sample.tsx, Lesson.tsx), on a phone
+ * that has no ledgers, in Chinese at 390 and in English at 320. An example is changed like any ledger, and is never anywhere
+ * but on the phone: every request made meanwhile is looked at. The lesson is tapped through with the page's own buttons, which
+ * only works while nothing of it is in their way; then it is left to tap by itself.
+ */
+async function sampling() {
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  for (const [lang, width, height] of [["zh", 390, 664], ["en", 320, 568]] as const) {
+    const at = `${lang} ${width}x${height}`;
+    const w = (k: Word) => W[k][lang];
+    const a = await phone(width, height, lang);
+    await a.grantPermissions(["clipboard-read", "clipboard-write"]);
+    const pa = await a.newPage();
+    watch(pa);
+    /** whatever asks 两清's server for anything, but for the phone's own ledgers as the list opens; and whatever names an example, anywhere */
+    const asked: string[] = [];
+    pa.on("websocket", (s) => asked.push(s.url()));
+    pa.on("request", (r) => {
+      if (!["fetch", "xhr", "ping", "other"].includes(r.resourceType())) return;
+      const u = new URL(r.url());
+      if ((u.pathname.startsWith("/split/api/") && !u.pathname.endsWith("/phone/ledgers")) || /sample/.test(u.pathname + (r.postData() ?? ""))) asked.push(u.pathname);
+    });
+    const press = (k: Word) => pa.getByRole("button", { name: w(k), exact: true });
+    const sheet = pa.locator("dialog[open]:not(.ui-sheet-leaving)");
+    const wrong = async (name: string) => {
+      const said = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.map((v) => `${v.id} ${v.nodes.slice(0, 3).map((n) => n.target).join(" ")}`);
+      const small = await pa.evaluate(() => [...document.querySelectorAll<HTMLElement>(".split-page button, .split-page a, .split-coach button, dialog[open] button")].filter((b) => b.getClientRects().length && !b.closest("[inert]") && Math.min(b.offsetHeight, b.offsetWidth) < 44).map((b) => b.textContent || b.getAttribute("aria-label")));
+      ok(!said.length && !small.length, `${at}: ${name}: nothing found by axe, nothing too small to press${said.length + small.length ? ` (${[...said, ...small].join("; ")})` : ""}`);
+      await pa.screenshot({ path: join(out, `sample-${name.replace(/\W+/g, "-")}-${lang}-${width}x${height}.png`) });
+    };
+    const put = async (digits: string) => {
+      await press("addExpense").click();
+      await type(pa, digits);
+      await press("done").click();
+      await pa.locator(".split-keys").waitFor({ state: "hidden" });
+    };
+    const sums = async () => (await pa.locator("#split-list .split-row-amount").allTextContents()).map((x) => x.replace(/\s/g, ""));
+    const mine = async () => ((await keptBy(pa)) as Kept | null)?.held.length ?? 0;
+
+    // ---- the first page ----
+    await pa.goto(`${base}/split`);
+    await press("start").waitFor();
+    const practice = pa.locator(".split-practice");
+    const cards = practice.locator(".split-ledger");
+    await cards.nth(2).waitFor();
+    const metas = await cards.locator(".split-ledger-meta").allInnerTexts();
+    const names = await cards.locator("strong").allInnerTexts();
+    const fits = await pa.evaluate(() => Math.round(innerHeight - document.querySelector(".split-first-actions .ui-button-primary")!.getBoundingClientRect().bottom));
+    ok(metas.length === 3 && metas.every((x) => x.startsWith(w("sampleTag"))) && new Set(names).size === 3 && (await practice.locator(".split-lesson-card").count()) === 1 && fits >= 0, `${at}: a phone with no ledgers: under 开一个账本 (${fits}px left of the first screen) the lesson and three examples, each said to be one (${names.join(" | ")})`);
+    await wrong("the first page");
+
+    // ---- one of them, changed ----
+    await cards.nth(1).click();
+    const band = pa.locator(".split-sample-band");
+    await band.waitFor();
+    const before = await sums();
+    ok(path(pa) === "/split/sample-hotpot" && before.length === 3 && (await press("sampleAgain").count()) === 0 && (await pa.locator(".split-page > .split-sync").count()) === 0, `${at}: it opens as any ledger does, said to be an example; nothing to start over yet (${before.join(" ")})`);
+    await wrong("an example");
+    await put("42");
+    ok((await sums()).length === 4 && (await sums()).some((x) => x.includes("42.00")) && (await press("sampleAgain").count()) === 1, `${at}: an expense goes in like in any other, and then it can be started over`);
+    // what it can't do: said, and the way to a ledger that can
+    const needs = async (said: Word, look = false) => {
+      const why = sheet.filter({ hasText: w(said) });
+      await why.waitFor();
+      ok((await why.getByRole("button", { name: w("sampleStart"), exact: true }).count()) === 1, `${at}: 「${w(said)}」, and the way to one`);
+      if (look) await wrong("what it can't do");
+      await pa.keyboard.press("Escape");
+      await closed(pa);
+    };
+    await press("more").click();
+    await sheet.getByRole("button", { name: w("invite"), exact: true }).click();
+    await needs("sampleNoInvite");
+    await pa.locator(".split-receipts-button").click();
+    await needs("sampleNoPhoto", true);
+    await press("more").click();
+    const menu = (await sheet.innerText()).replace(/\s+/g, " ");
+    ok(![w("storage"), w("signInHint"), w("removeMine"), w("synced")].some((x) => menu.includes(x)) && menu.includes(w("history")), `${at}: its ⋯ has nothing about an account, a server or a list it isn't on`);
+    await sheet.getByRole("button", { name: re(w("history")) }).click();
+    await sheet.locator(".split-log li, .split-history li").first().waitFor();
+    ok((await sheet.innerText()).includes("42.00"), `${at}: 改动记录 has what was done to it`);
+    await pa.keyboard.press("Escape");
+    await closed(pa);
+    // settled, the first of it: a ring
+    await pa.getByRole("tab", { name: w("settle") }).click();
+    const rings = pa.locator("#split-settle .split-due-ring");
+    await rings.first().waitFor();
+    const left = await pa.locator("#split-settle .split-due-ring:not(.is-paid)").count();
+    await pa.locator("#split-settle .split-due-ring:not(.is-paid)").first().click();
+    await nap(700);
+    ok((await pa.locator("#split-settle .split-due-ring:not(.is-paid)").count()) === left - 1, `${at}: a transfer ticked off (${left} to go before it)`);
+    await pa.locator(".split-view-button").click();
+    await needs("sampleNoLink");
+    // closed and opened again: as it was left, and in nobody's list
+    await pa.reload();
+    await band.waitFor();
+    ok((await sums()).some((x) => x.includes("42.00")) && (await mine()) === 0, `${at}: loaded again it is as it was left, and it is none of the phone's ledgers`);
+    await press("sampleAgain").click();
+    await press("undo").waitFor();
+    const fresh = await sums();
+    await press("undo").click();
+    await nap(300);
+    ok(fresh.join() === before.join() && (await sums()).some((x) => x.includes("42.00")), `${at}: 重新来过: as new; and 撤销 has it back as it was`);
+    await press("sampleAgain").click();
+    await nap(300);
+    await pa.goto(`${base}/split`);
+    await cards.nth(2).waitFor();
+    ok((await practice.count()) === 1 && (await press("start").count()) === 1, `${at}: the list is still the first page: nothing of an example is on it`);
+
+    // ---- the lesson, tapped ----
+    const coach = pa.locator(".split-coach"), card = pa.locator(".split-coach-card");
+    /** the step's line is up, its place is lit and in sight, the card is whole and not over what is to be tapped */
+    const step = async (k: Word, b?: Word, tapped?: string) => {
+      const line = b ? w(k).replace("{button}", w(b)) : w(k);
+      await card.getByText(line, { exact: true }).waitFor({ timeout: 8000 });
+      await nap(350);
+      const m = (await pa.evaluate(`(() => {
+        const box = (q) => document.querySelector(q).getBoundingClientRect();
+        const c = box(".split-coach-card"), l = box(".split-coach-light"), h = box(".split-coach-hand");
+        const t = ${tapped ? `box(${JSON.stringify(tapped)})` : "null"};
+        return {
+          whole: c.top >= 0 && c.bottom <= innerHeight && c.left >= 0 && c.right <= innerWidth,
+          lit: l.width > 20 && l.height > 20 && l.bottom > 0 && l.top < innerHeight,
+          clear: !t || c.right <= t.left || t.right <= c.left || c.bottom <= t.top || t.bottom <= c.top,
+          on: !t || (h.left >= t.left - 2 && h.left <= t.right + 2 && h.top >= t.top - 2 && h.top <= t.bottom + 2),
+        };
+      })()`)) as { whole: boolean; lit: boolean; clear: boolean; on: boolean };
+      ok(m.whole && m.lit && m.clear && m.on, `${at}: 「${line}」${m.whole ? "" : ", but its card is cut off"}${m.lit ? "" : ", but nothing is lit"}${m.clear ? "" : ", but the card is over what to tap"}${m.on ? "" : ", but the finger points elsewhere"}`);
+    };
+    await practice.locator(".split-lesson-card").click();
+    await step("lessonRecord", "addExpense", "#split-list ~ .split-dock .ui-button-primary");
+    await wrong("the lesson, to tap");
+    await press("addExpense").click();
+    await step("lessonAmount", undefined, ".split-add .split-keys");
+    await type(pa, "60");
+    await step("lessonWho");
+    await wrong("the lesson, to read");
+    await press("lessonNext").click();
+    await step("lessonSave", "done", ".split-add .split-dock > .ui-button-primary");
+    await press("done").click();
+    await step("lessonStands");
+    await press("lessonNext").click();
+    await step("lessonSwipe");
+    await press("lessonNext").click();
+    await step("lessonSettle", "settle");
+    await pa.getByRole("tab", { name: w("settle") }).click();
+    await step("lessonPlan");
+    await press("lessonNext").click();
+    await step("lessonMark", undefined, "#split-settle .split-due:has(> .split-due-ring:not(.is-paid)) .split-due-ring");
+    await pa.locator("#split-settle .split-due-ring:not(.is-paid)").first().click();
+    await pa.locator(".split-coach.is-done").waitFor({ timeout: 8000 });
+    await nap(300);
+    ok((await card.innerText()).includes(w("lessonDone")) && (await card.getByRole("button", { name: w("sampleStart"), exact: true }).count()) === 1, `${at}: and that is all of it, with the way to a ledger of one's own`);
+    await wrong("the lesson, over");
+    await press("lessonStay").click();
+    await coach.waitFor({ state: "detached" });
+    ok((await band.count()) === 1 && path(pa) === "/split/sample", `${at}: 接着玩示例: the example is there to go on with`);
+
+    // ---- shown, left half way, and its sheet ----
+    await pa.goto(`${base}/split`);
+    await practice.locator(".split-lesson-card").click();
+    await press("lessonShow").click();
+    const since = Date.now();
+    await pa.locator(".split-coach.is-done").waitFor({ timeout: 60_000 });
+    ok(true, `${at}: 放给我看: it goes through all of it by itself (${Math.round((Date.now() - since) / 1000)} s)`);
+    await card.getByRole("button", { name: w("sampleStart"), exact: true }).click();
+    await sheet.locator("#split-who-me").waitFor();
+    ok((await coach.count()) === 0, `${at}: 开一个自己的账本, at its end: the lesson is over and the sheet is up`);
+    await pa.keyboard.press("Escape");
+    await closed(pa);
+    await pa.goto(`${base}/split`);
+    await practice.locator(".split-lesson-card").click();
+    await card.waitFor();
+    await pa.goBack();
+    await practice.waitFor();
+    await nap(1800);
+    await pa.goForward();
+    await band.waitFor();
+    await nap(600);
+    ok((await coach.count()) === 0, `${at}: left by the phone's back button, it is over, and doesn't come up again`);
+    await pa.goto(`${base}/split`);
+    await practice.locator(".split-lesson-card").click();
+    await press("lessonSkip").click();
+    await coach.waitFor({ state: "detached" });
+
+    ok(!asked.length && (await mine()) === 0, `${at}: in all this nothing of an example was asked of a server, and the phone has no ledger more${asked.length ? ` (${[...new Set(asked)].join(", ")})` : ""}`);
+    await a.close();
+  }
+
+  // ---- a phone with a ledger: its list says who sees it, and both are in 怎么用 ----
+  if (!local) return;
+  const b = await phone(390, 664, "zh");
+  const pb = await open(b, true);
+  await start(pb, "周五火锅", ["阿甲"]);
+  await button(pb, "back").click();
+  await pb.locator(MINE).waitFor();
+  ok((await pb.getByText(t("listYours"), { exact: true }).count()) === 1 && (await pb.locator(".split-practice").count()) === 0, "a phone with a ledger: its list says who sees it, and has no examples among them");
+  await pb.screenshot({ path: join(out, "sample-list.png") });
+  await button(pb, "guide").click();
+  await pb.locator(".split-manual-quick .split-lesson-card").waitFor();
+  ok((await pb.locator(".split-practice .split-ledger").count()) === 3 && (await pb.locator(".split-lesson-card").count()) === 1, "怎么用 has the lesson with its three steps, and the examples at its foot");
+  await pb.locator(".split-lesson-card").click();
+  await pb.locator(".split-coach-card").waitFor();
+  await button(pb, "lessonSkip").click();
+  await pb.locator(".split-coach").waitFor({ state: "detached" });
+  await pb.goBack();
+  await pb.locator(".split-manual-quick").waitFor();
+  ok(path(pb) === "/split/guide", "from there back: 怎么用 again");
+  await b.close();
 }
 
 // ---------- manual: 怎么用 ----------
@@ -11942,14 +12198,14 @@ async function owning() {
   };
   const made = (page: Page, n: number) => page.waitForFunction(`(JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)}) ?? "{}").held ?? []).filter((h) => h.made && !h.waiting.length).length === ${n}`, undefined, { timeout: 10_000 });
 
-  ok((await pa.locator(".split-first-actions .ui-button-primary").allInnerTexts()).join() === t("start") && (await button(pa, "trySample").count()) === 1 && (await button(pa, "signInMine").count()) === 1,
-    "a phone nobody is signed in on, with no ledgers: 开一个账本 is the one main button, with the example and the way back to an account's ledgers under it");
+  ok((await pa.locator(".split-first-actions .ui-button-primary").allInnerTexts()).join() === t("start") && (await button(pa, "guide").count()) === 1 && (await button(pa, "signInMine").count()) === 1,
+    "a phone nobody is signed in on, with no ledgers: 开一个账本 is the one main button, with 怎么用 and the way back to an account's ledgers under it");
   ok((await a.cookies()).length === 0, "and no cookie for only looking");
   // the example's own button starts one just the same
-  await button(pa, "trySample").click();
-  await button(pa, "sampleStart").click();
+  await pa.locator(".split-practice .split-ledger").first().click();
+  await button(pa, "sampleOwn").click();
   await sheet.locator("#split-who-me").waitFor();
-  ok((await pa.locator("#si-email").count()) === 0, "照这样开一个, on the example: the sheet opens, and nobody is asked to sign in");
+  ok((await pa.locator("#si-email").count()) === 0, "开自己的, on an example: the sheet opens, and nobody is asked to sign in");
   await pa.keyboard.press("Escape");
   await closed(pa);
   await pa.goto(`${base}/split`);
@@ -11988,7 +12244,7 @@ async function owning() {
 
   // the line under the list comes once there is something worth keeping
   await button(pa, "back").click();
-  await pa.locator(".split-ledger").waitFor();
+  await pa.locator(MINE).waitFor();
   const early = await pa.locator(".split-keep").count();
   await button(pa, "start").click();
   await sheet.locator("#split-who-else").waitFor();
@@ -12001,7 +12257,7 @@ async function owning() {
   await made(pa, 2);
   await button(pa, "back").click();
   await pa.locator(".split-keep").waitFor();
-  ok(early === 0 && (await pa.locator(".split-ledger").count()) === 2, "two things recorded: nothing said about signing in; three: one line under the ledgers");
+  ok(early === 0 && (await pa.locator(MINE).count()) === 2, "two things recorded: nothing said about signing in; three: one line under the ledgers");
   await pa.waitForTimeout(500);
   await pa.screenshot({ path: join(out, "own-list.png") });
 
@@ -12022,19 +12278,19 @@ async function owning() {
   // (what was on the screen on the way, looked at every time it changed)
   await pa.addInitScript(`window.greeted = 0; new MutationObserver(() => { if (document.querySelector(".split-first-actions")) window.greeted++; }).observe(document, { childList: true, subtree: true });`);
   await wipe(pa);
-  await pa.locator(".split-ledger").nth(1).waitFor({ timeout: 10_000 });
+  await pa.locator(MINE).nth(1).waitFor({ timeout: 10_000 });
   ok((await pa.evaluate("window.greeted")) === 0, `coming back with nothing kept: nobody is greeted as someone new on the way (${await pa.evaluate("window.greeted")} times)`);
   const after = await keptBy(pa);
   ok(after.held.map((h) => h.server.name).join() === "周五火锅,惠斯勒周末" && after.held.every((h) => before.held.some((x) => x.server.id === h.server.id && x.key === h.key && x.owner === h.owner)) && JSON.stringify(Object.entries(after.me).sort()) === JSON.stringify(Object.entries(before.me).sort()),
     "everything the phone kept is wiped, and 两清 opened again: both ledgers are back, in their order, still its owner's, and as the same person in each");
-  await pa.locator(".split-ledger", { hasText: "惠斯勒周末" }).click();
+  await pa.locator(MINE, { hasText: "惠斯勒周末" }).click();
   ok((await amounts(pa)) !== "", "with what was recorded in them");
   await button(pa, "more").click();
   ok((await sheet.getByRole("button", { name: re(t("lockIt")) }).count()) === 1, "and the owner's lines in ⋯");
   await pa.keyboard.press("Escape");
   await closed(pa);
   await wipe(pb);
-  await pb.locator(".split-ledger").waitFor({ timeout: 10_000 });
+  await pb.locator(MINE).waitFor({ timeout: 10_000 });
   ok((await keptBy(pb)).me[id] === theirs[0].me, "the friend's phone too");
 
   // the same, but back by the link in the group chat, as people do: nobody is asked again who they are, and the
@@ -12064,11 +12320,11 @@ async function owning() {
   await pb.screenshot({ path: join(out, "own-unfound.png") });
   await pb.unroute("**/split/api/phone/ledgers", mute);
   await pb.getByRole("button", { name: t("ledgersRetry"), exact: true }).click();
-  await pb.locator(".split-ledger").waitFor({ timeout: 10_000 });
+  await pb.locator(MINE).waitFor({ timeout: 10_000 });
   ok((await keptBy(pb)).me[id] === theirs[0].me, "asked again: back, and as the same person");
 
   // taken off this phone: off its spare, so a wiped phone doesn't bring it back
-  await pb.locator(".split-ledger").click();
+  await pb.locator(MINE).click();
   await button(pb, "more").click();
   await pb.getByRole("dialog").getByRole("button", { name: re(t("deleteLedger")) }).click();
   await pb.getByRole("dialog").getByRole("button", { name: t("deleteYes"), exact: true }).click();
@@ -12077,7 +12333,7 @@ async function owning() {
   await wipe(pb);
   await pb.getByText(t("noLedgers")).waitFor({ state: "attached" });
   await pb.waitForTimeout(800);
-  ok((await pb.locator(".split-ledger").count()) === 0 && (await spare(pb)).length === 0, "taken off a phone, it stays off");
+  ok((await pb.locator(MINE).count()) === 0 && (await spare(pb)).length === 0, "taken off a phone, it stays off");
 
   // signed in at last, from the line under the ledgers
   await button(pa, "back").click();
@@ -12093,14 +12349,14 @@ async function owning() {
   // signed in, and a week away: the site finds the sign-in again by its own cookie, a moment after the page is up
   // (opened once more first, as they would have: the server says ledgers are waiting, the account's now)
   await pa.goto(`${base}/split`);
-  await pa.locator(".split-ledger").nth(1).waitFor();
+  await pa.locator(MINE).nth(1).waitFor();
   await pa.waitForFunction(`document.cookie.includes("split_waiting=1")`, undefined, { timeout: 5000 }).catch(() => undefined);
   await a.route("**/api/auth/restore", async (route) => {
     await new Promise((r) => setTimeout(r, 700));
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ token: sessionOf(account!), user: userOf(account!) }) });
   });
   await wipe(pa);
-  await pa.locator(".split-ledger").nth(1).waitFor({ timeout: 10_000 });
+  await pa.locator(MINE).nth(1).waitFor({ timeout: 10_000 });
   ok((await pa.evaluate("window.greeted")) === 0 && (await signedAs(pa)) === account, `signed in, and nothing kept: the ledgers are back with the sign-in, and nobody is greeted as someone new before it (${await pa.evaluate("window.greeted")} times)`);
   await pa.evaluate("localStorage.clear(), sessionStorage.clear()");
   await pa.goto(`${base}/split/${id}?again#k=${first.key}`);
@@ -13541,6 +13797,7 @@ if (what === "all" || what === "hub") await upToAFinger(hubbing);
 if (what === "all" || what === "late") await upToAFinger(lateness);
 if (what === "all" || what === "carry") await upToAFinger(carrying);
 if (what === "all" || what === "import") await upToAFinger(importing);
+if (what === "all" || what === "sample") await sampling();
 if (what === "all" || what === "manual") await manualing();
 if (what === "all" || what === "worst") await upToAFinger(worsting);
 if (what === "all" || what === "faces") await upToAFinger(facing);

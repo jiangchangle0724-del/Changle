@@ -13,6 +13,7 @@ import { Sheet } from "../ui/Sheet";
 import { Skeleton } from "../ui/Skeleton";
 import type { Ledger } from "./core";
 import { historyOf, whenText, type HistoryLine, type Logged } from "./history";
+import { isSample } from "./sample";
 import { heldOf } from "./store";
 import { record, recordOf } from "./syncing";
 import { say } from "./words";
@@ -51,13 +52,14 @@ export function HistorySheet({ open, onClose, ledger, me, lang }: { open: boolea
   }, [open, load]);
   // the ledger moved on while the record is open (what this phone did went up, or someone else's
   // came): read it again, keeping what is shown meanwhile
-  const seq = held?.seq;
+  const here = isSample(ledger.id);
+  const seq = here ? held?.waiting.length : held?.seq;
   useEffect(() => {
     if (open && read.current) void load(true);
   }, [open, seq, load]);
 
   const clock = Date.now();
-  const lines = log === undefined ? [] : historyOf(ledger, log ?? [], held?.waiting ?? [], me, lang, clock);
+  const lines = log === undefined ? [] : historyOf(ledger, log ?? [], here ? [] : (held?.waiting ?? []), me, lang, clock);
   const act = (l: HistoryLine) => {
     if (l.action) setRefused(record(ledger.id, l.action.change) ? null : l.key);
   };
