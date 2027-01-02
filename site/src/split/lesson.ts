@@ -63,9 +63,11 @@ export const useLesson = (): Lesson | null => useSyncExternalStore(subscribe, ()
 /** The example it is given on. */
 export const LESSON_ON = SAMPLES[0];
 export const inLesson = () => lesson !== null;
-export function startLesson() {
+/** `sent`: by its own address (/split/learn), whose place in the history its page takes. */
+export function startLesson(sent = false) {
   say({ since: Date.now(), read: [], shown: false });
-  turn("next", () => go({ kind: "split", id: LESSON_ON }), true);
+  if (sent) go({ kind: "split", id: LESSON_ON }, true);
+  else turn("next", () => go({ kind: "split", id: LESSON_ON }), true);
 }
 export const endLesson = () => lesson && say(null);
 export const readStep = (step: Step) => lesson && !lesson.read.includes(step) && say({ ...lesson, read: [...lesson.read, step] });

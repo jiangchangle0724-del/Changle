@@ -18,11 +18,13 @@ import { ToastProvider } from "../ui/Toast";
 import { viewKeyFrom } from "./invite";
 import { FromTable } from "./FromTable";
 import { heldCounts } from "./held";
-import { GUIDE } from "./manualAt";
+import { GUIDE, LEARN } from "./manualAt";
 import { LedgerPage } from "./LedgerPage";
 import { Ledgers } from "./Ledgers";
 import { LessonGuide } from "./Lesson";
+import { startLesson } from "./lesson";
 import { bookOf } from "./mailbook";
+import { count } from "./newcomers";
 import { Bar } from "./parts";
 import { isSample } from "./sample";
 import { SamplePage } from "./Sample";
@@ -84,11 +86,20 @@ export function SplitApp({ id, onBack }: { id?: string; onBack: () => void }) {
     <ToastProvider>
       {/* (a ledger's page starts afresh for each ledger: which view it was on belongs to that ledger) */}
       <div className="split ui-category-tool">
-        {id === GUIDE ? <GuidePage /> : id && isSample(id) ? <SamplePage key={id} id={id} /> : id ? <OneLedger key={id} id={id} /> : table ? <FromTable table={table} /> : <Ledgers onBack={onBack} />}
+        {id === GUIDE ? <GuidePage /> : id === LEARN ? <Learn /> : id && isSample(id) ? <SamplePage key={id} id={id} /> : id ? <OneLedger key={id} id={id} /> : table ? <FromTable table={table} /> : <Ledgers onBack={onBack} />}
       </div>
       <LessonGuide id={id} />
     </ToastProvider>
   );
+}
+
+/** changle.ca/split/learn: the lesson, at once. */
+function Learn() {
+  useLayoutEffect(() => {
+    count("open", "split-lesson");
+    startLesson(true);
+  }, []);
+  return null;
 }
 
 /** 怎么用: its words and its pictures' list come only when somebody asks for it. (With no signal the site's own guard waits for it: components/ScreenGuard.tsx) */

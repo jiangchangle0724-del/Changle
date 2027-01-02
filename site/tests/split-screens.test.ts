@@ -263,6 +263,7 @@ const roster = five.members.map((x) => x.id);
 const NOW = Date.UTC(2026, 10, 13, 19, 0);
 {
   eq(parse("/split/sample", ""), { kind: "split", id: "sample" }, "the example has its own address");
+  eq(parse("/split/learn", ""), { kind: "split", id: "learn" }, "and so has the lesson on it");
   const now = new Date(2026, 2, 9, 0, 0).getTime();
   const today = localDay(now);
   for (const lang of ["zh", "en"] as const) {

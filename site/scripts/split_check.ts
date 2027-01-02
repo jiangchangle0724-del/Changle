@@ -8139,10 +8139,15 @@ async function sampling() {
     await band.waitFor();
     await nap(600);
     ok((await coach.count()) === 0, `${at}: left by the phone's back button, it is over, and doesn't come up again`);
-    await pa.goto(`${base}/split`);
-    await practice.locator(".split-lesson-card").click();
+    // sent to somebody by its own address
+    await pa.goto(`${base}/split/learn`);
+    await step("lessonRecord", "addExpense", "#split-list ~ .split-dock .ui-button-primary");
+    ok(path(pa) === "/split/sample", `${at}: changle.ca/split/learn begins it at once, on the example's own page`);
     await press("lessonSkip").click();
     await coach.waitFor({ state: "detached" });
+    await press("back").click();
+    await practice.waitFor();
+    ok(path(pa) === "/split" && (await coach.count()) === 0, `${at}: 不学了, and back: the first page, and no lesson`);
 
     ok(!asked.length && (await mine()) === 0, `${at}: in all this nothing of an example was asked of a server, and the phone has no ledger more${asked.length ? ` (${[...new Set(asked)].join(", ")})` : ""}`);
     await a.close();
