@@ -70,3 +70,6 @@ export class HttpRemote implements Remote {
     return pushed;
   }
 }
+
+/** The server, until `over`: what is still asked of it then is cut off, and what is asked after that is not sent. */
+export const remoteUntil = (over: AbortSignal): HttpRemote => new HttpRemote((input, init) => fetch(input, { ...init, signal: over }));

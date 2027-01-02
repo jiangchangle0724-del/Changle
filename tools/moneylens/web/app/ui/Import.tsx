@@ -146,6 +146,8 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
   const keys = useRef(0);
   /** Each choice of files is a turn: what an earlier one still reads is let go of. */
   const turn = useRef(0);
+  /** This device would not write what was written down by hand here. */
+  const [unkept, setUnkept] = useState(false);
   /** Puts away what reads pictures, while it does. */
   const stop = useRef<(() => void) | null>(null);
   const ends = useRef({ locked, gone, signedOut });
@@ -653,7 +655,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
   };
 
   /** The person's word on something of theirs, kept and sent. */
-  const noted = (): void => { redraw((n) => n + 1); void sendOn(store); };
+  const noted = (): void => { redraw((n) => n + 1); void sendOn(store).then((kept) => alive.current && setUnkept(!kept)); };
 
   /** Done, and back where the person came from; a vault that locked or went meanwhile is asked about again. */
   const done = (sent: Key): void => (sent === "savedLocked" ? ends.current.locked() : sent === "savedGone" ? ends.current.gone() : back());
@@ -673,6 +675,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
       return (
         <Shell back={leave} at={0}>
           {step.at === "file" && step.why && <Note tone="error">{t(REFUSED[step.why])}</Note>}
+          {unkept && <Note tone="error">{t("syncWhyDevice")}</Note>}
           {step.at === "reading" ? (
             <p class="hint" role="status">{t(step.pdf ? "importReadingPdf" : "importReading")}</p>
           ) : (
@@ -684,7 +687,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
               <Help sign={MARK.words} said="importAppsTitle" steps={["importApps1", "importApps2", "importApps3", "importApps4"]} />
               <ShotsEntry chosen={start} />
               <Help sign={MARK.camera} said="importPaperTitle" steps={["importPaper1", "importPaper2", "importPaper3", "importPaper4"]} />
-              <EnterEntry store={store} changed={() => void sendOn(store)} row={{ said: t("enterNoStatement"), why: t("enterNoStatementWhy") }} />
+              <EnterEntry store={store} changed={() => void sendOn(store).then((kept) => alive.current && setUnkept(!kept))} row={{ said: t("enterNoStatement"), why: t("enterNoStatementWhy") }} />
               {!isDemo() && <InboxPanel ask={ask} store={store} open={(file, drop) => {
                 many.current = null;
                 fromDrop.current = drop;

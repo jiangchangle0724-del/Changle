@@ -29,7 +29,7 @@ import { researchOf, joinResearch, leavingResearch, queueResearchProfile, profil
 import { contributionsOf, demographics, queryOf } from "./research-schema";
 import { invitationDue, inviteSurvey, saveSurvey, surveyOf } from "./survey";
 import { isId } from "../core/ids";
-import { chunkTables, lastDay, pullChunks, pushChunks, startVault, vaultHeld, type Db } from "./chunks";
+import { chunkTables, lastDay, pullChunks, pushChunks, startVault, vaultCount, vaultHeld, type Db } from "./chunks";
 import { consentNeeded, consentsGiven, recordConsent } from "./consent";
 import { carrySpent, eraseVault } from "./erase";
 import { deleteDrops, forgetInbox, getDrop, inboxKey, INBOX, listDrops, startInbox, stopInbox } from "./inbox";
@@ -542,13 +542,16 @@ function acted(db: Db, asked: Asked, now: number, config: Config, session: Exclu
       // At once, by a session that has the vault open (VAULT-7), and only the vault it names: a device erases the vault
       // it has open, never one made since.
       const body = said(asked.body);
-      if (!body || !isId(body.vault)) return no(400, "bad-request");
+      if (!body || !isId(body.vault) || (body.seen !== undefined && !(Number.isSafeInteger(body.seen) && (body.seen as number) >= 0))) return no(400, "bad-request");
       // (a vault that is gone is said to be, before anything is asked of the session: every signed-in session can see
       // whether there is one; the review of this slice, finding 3)
       const held = vaultHeld(db);
       if (held === null) return no(404, "no-vault");
       if (held !== body.vault) return no(409, "another-vault");
       if (!isUnlocked(db, session.id)) return no(423, "locked");
+      // (`seen`: how far this device had read when it held the vault against what its person had exported. Another
+      // device has written since: said, and nothing is erased; the second look at #1856, finding 2)
+      if (body.seen !== undefined && body.seen !== vaultCount(db)) return no(409, "written-since");
       let inbox: string | null = null;
       db.atomically(() => {
         eraseVault(db);

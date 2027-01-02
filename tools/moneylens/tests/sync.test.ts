@@ -59,12 +59,15 @@ class Net implements Remote {
   gate?: Promise<void>;
   /** Something that happens between this device's look at the server and its write: another device's write, say. Once. */
   between?: () => Promise<void>;
+  /** What the person does on this device while it waits for the server's page. */
+  meanwhile?: () => Promise<void>;
   onReply?: (reply: Pushed) => void;
   constructor(readonly inner: Remote) {}
 
   async pull(vault: string, since: number): Promise<Pulled> {
     if (this.down) throw new Error("no network");
     this.pulls += 1;
+    await this.meanwhile?.();
     const page = await this.inner.pull(vault, since);
     if (page.ok) for (const chunk of page.chunks) this.pulledBytes += chunk.blob.length;
     return page;
@@ -565,6 +568,17 @@ test("a merged chunk too large to seal: the sync says so, nothing is written, an
   await a.store.flush();
   await a.reopen();
   assert.equal(a.store.get(idOf(0))!.note, big);
+  // but what is changed in that chunk now is not kept, and a save says so (the second review of #1856, finding 5)
+  assert.deepEqual((await a.store.sync(a.net)).ok, false);
+  await a.store.flush();
+  const other = "m".repeat(3900);
+  assert.deepEqual(a.store.change(idOf(0), { note: other }), { ok: true });
+  await assert.rejects(a.store.flush(), /too large to keep/);
+  await assert.rejects(a.store.settled(), /too large to keep/);
+  a.store.add("txn", "t/elsewhere", txn(1));
+  await assert.rejects(a.store.flush());
+  assert.deepEqual((await Store.open(vault, a.cache)).list("txn").filter((one) => one.note === big || one.id === idOf(1)).length > 0, true, "the rest is written all the same");
+  assert.equal(a.store.get(idOf(0))!.note, other);
   // taking the change back lets the sync through
   a.store.change(idOf(0), { note: undefined });
   ok(await a.store.sync(a.net));
@@ -1634,6 +1648,44 @@ test("the server's numbers only go up: a count that went back, or a number at or
   assert.deepEqual(holds(b.store), holds(a.store));
 });
 
+test("what is written down while the server is being asked is on this device at once, and goes with that same sync", async () => {
+  const vault = await testVault();
+  const remote = new MemoryRemote(vault.id), other = await device(vault, remote);
+  other.store.add("txn", "t/x", txn(9));
+  ok(await other.store.sync(other.net));
+  const cache = new Crashy(), store = await Store.open(vault, cache);
+  store.add("txn", "t/x", txn(1));
+  let answer!: () => void;
+  const slow = new Promise<void>((resolve) => (answer = resolve));
+  let over = false;
+  const syncing = store.sync({ pull: async (v, n) => { await slow; return remote.pull(v, n); }, push: (v, w) => remote.push(v, w) }).finally(() => (over = true));
+  const kept = async (): Promise<string[]> => (await Store.open(vault, cache)).list("txn").map((one) => one.id).sort();
+  // twice, one after the other, and two at a time
+  store.add("txn", "t/x", txn(2));
+  await store.flush();
+  assert.deepEqual(await kept(), [idOf(1), idOf(2)]);
+  store.add("txn", "t/x", txn(3));
+  const both = [store.flush(), store.flush()];
+  store.add("txn", "t/x", txn(4));
+  await Promise.all(both);
+  assert.deepEqual(await kept(), [idOf(1), idOf(2), idOf(3), idOf(4)]);
+  // the device refuses one: that save says so, and the sync still waits for the server
+  cache.failIn = 1;
+  store.add("txn", "t/x", txn(5));
+  await assert.rejects(store.flush(), /page was closed/);
+  assert.equal(over, false, "all of it while the server had not answered");
+  cache.failIn = Infinity;
+  // one asked for in the same breath as the answer comes is written too
+  answer();
+  const last = store.flush();
+  ok(await syncing);
+  await last;
+  assert.deepEqual(await kept(), [1, 2, 3, 4, 5, 9].map(idOf));
+  assert.deepEqual(store.status().pending, 0, "sent, by the sync that was waiting");
+  ok(await other.store.sync(other.net));
+  assert.deepEqual(holds(other.store), holds(store));
+});
+
 test("a server that never answers: the sync gives that request up, the saves behind it go on, and nothing that was sent is forgotten", async () => {
   const vault = await testVault();
   const remote = new MemoryRemote(vault.id);
@@ -1645,7 +1697,7 @@ test("a server that never answers: the sync gives that request up, the saves beh
   const started = Date.now();
   const hung = store.sync({ pull: () => never, push: (v, w) => remote.push(v, w) });
   store.add("txn", "t/x", txn(2));
-  const flushing = store.flush(); // waits its turn behind the sync
+  const flushing = store.flush(); // (written while the sync waits)
   const first = await hung;
   assert.deepEqual([first.ok, first.ok ? "" : first.why], [false, "offline"]);
   await flushing;
@@ -1798,7 +1850,7 @@ test("three devices, a bad network, pages closed half-way: they end the same, an
   const only = Number(process.env.MONEYLENS_SEED ?? 0);
   const runs = only ? 1 : Number(process.env.MONEYLENS_SEEDS ?? 8);
   /** How often each hard case came up, so that a change to the test that stops reaching one is noticed. */
-  const met = { stale: 0, lost: 0, late: 0, closed: 0, clashes: 0, refusedLate: 0, takenLate: 0 };
+  const met = { stale: 0, lost: 0, late: 0, closed: 0, clashes: 0, refusedLate: 0, takenLate: 0, meanwhile: 0 };
   for (let seed = only || 1; seed <= (only || runs); seed++) {
     const random = seeded(seed * 7919);
     const pick = (n: number) => Math.floor(random() * n);
@@ -1818,11 +1870,9 @@ test("three devices, a bad network, pages closed half-way: they end the same, an
       /** What was done, to hold the end state against. */
       const model = new Map<string, { removed: boolean; first: { [name: string]: Json }; writers: Map<string, Set<number>>; last: Map<string, Map<number, Json | undefined>>; ever: Map<string, Set<string>> }>();
       let next = 0;
-      for (let step = 0; step < 260; step++) {
-        const who = pick(3);
-        const d = devices[who]!;
-        const roll = pick(100);
-        const have = d.store.everything();
+      /** One thing a person does on a device: adds, changes or removes a record. */
+      const edit = (who: number, roll: number): void => {
+        const d = devices[who]!, have = d.store.everything();
         if (roll < 22) {
           const id = idOf(next++);
           const first = Object.fromEntries(names.filter(() => pick(2)).map((name) => [name, pick(5)]));
@@ -1844,9 +1894,23 @@ test("three devices, a bad network, pages closed half-way: they end the same, an
           const id = have[pick(have.length)]!.value.id;
           assert.deepEqual(d.store.remove(id), { ok: true });
           model.get(id)!.removed = true;
-        } else if (roll < 66) {
+        }
+      };
+      for (let step = 0; step < 260; step++) {
+        const who = pick(3);
+        const d = devices[who]!;
+        const roll = pick(100);
+        if (roll < 60) edit(who, roll);
+        else if (roll < 66) {
           await d.store.flush();
         } else if (roll < 86) {
+          // the person goes on while the server is asked: what they do is on the device before the server has answered
+          if (pick(3) === 0) d.net.meanwhile = async () => {
+            for (let n = pick(4); n--; ) edit(who, pick(60));
+            await d.store.flush();
+            met.meanwhile += 1;
+            if (pick(3) === 0) assert.deepEqual(holds(await Store.open(vault, d.cache)), holds(d.store), `seed ${seed}: something is not on the device`);
+          };
           d.net.plan = [(["ok", "ok", "ok", "ok", "lost", "dropped", "late"] as const)[pick(7)]!, (["ok", "ok", "lost"] as const)[pick(3)]!];
           if (d.net.plan.includes("lost")) met.lost += 1;
           d.net.down = pick(12) === 0;
@@ -1859,7 +1923,7 @@ test("three devices, a bad network, pages closed half-way: they end the same, an
             };
           }
           const result = await d.store.sync(d.net);
-          d.net.between = undefined;
+          d.net.between = d.net.meanwhile = undefined;
           met.clashes += result.clashes.length;
           d.net.down = false;
         } else if (roll < 91) {
@@ -1873,7 +1937,10 @@ test("three devices, a bad network, pages closed half-way: they end the same, an
           // the page is closed in the middle of a sync, at one of its saves
           await d.store.flush();
           d.cache.failIn = 1 + pick(4);
+          // (or as something is written while the server is asked)
+          if (pick(3) === 0) d.net.meanwhile = () => d.store.flush().catch(() => undefined);
           await d.store.sync(d.net).catch(() => (met.closed += 1));
+          d.net.meanwhile = undefined;
           d.cache.failIn = Infinity;
           await d.reopen();
         }

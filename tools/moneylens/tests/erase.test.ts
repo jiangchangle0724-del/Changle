@@ -9,7 +9,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { newId } from "../src/core/ids";
 import type { Ask } from "../src/app/door";
-import { eraseNow } from "../src/app/erase";
+import { eraseExported, eraseNow, noteExport } from "../src/app/erase";
+import { BOOK, groupOf } from "../src/app/ledger";
+import { MemoryCache } from "../src/vault/memory";
+import { Store } from "../src/vault/sync";
+import { HttpRemote } from "../src/web/remote";
+import { idOf, testVault } from "./vaulthelp";
 import { mailSent, mailToSend } from "../src/server/mail";
 import { configOf } from "../src/server/gate";
 import { hashOf, newToken } from "../src/server/sessions";
@@ -216,4 +221,114 @@ test("a mail queue write failure never stops erasure or its history, and rolls b
   assert.deepEqual(lines(db).at(-1), ["vault-erased", maker.session]);
   assert.deepEqual(mailToSend(db, T0 + 4), []);
   assert.equal(count(db, "mail_erased"), 0);
+});
+
+/** Two devices with the same vault open, each with its records, on one server; `line` writes one down and sends it. */
+async function twoDevices() {
+  const db = sqlite(), open = await testVault(), roomy = configOf({ CONSENT: "off", ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A, QUOTA_WRITES_PER_DAY: "1000", QUOTA_ACTS_PER_DAY: "50" })!;
+  let at = T0;
+  const make = async () => {
+    const hash = (await hashOf(newToken()))!;
+    assert.equal(signIn(db, { account: A, session: newId(), hash, label: "Chrome on Windows", owner: false }, at++, roomy.gate), "ok");
+    const run = async (action: string, body: Uint8Array): Promise<Answer> => (action.startsWith("sync/") ? act(db, { account: A, hash, action, body }, at++, roomy) : request(db, { account: A, hash, action, body }, at++, roomy));
+    const ask: Ask = async (action, body) => { const answer = await run(action, new TextEncoder().encode(JSON.stringify(body ?? {}))); return { status: answer.status, json: (answer.json ?? {}) as Record<string, unknown> }; };
+    /** What happens between a sync's answer and what is done with it; `down`: the line is. */
+    const net = { down: false, after: null as null | (() => Promise<void>) };
+    const remote = () => new HttpRemote((async (path: string, init: RequestInit) => {
+      if (net.down) throw new TypeError("invented: no network");
+      const answer = await run(path.replace("/api/", ""), typeof init.body === "string" ? new TextEncoder().encode(init.body) : (init.body as Uint8Array));
+      const { after } = net;
+      net.after = null;
+      await after?.();
+      return new Response((answer.bytes ?? JSON.stringify(answer.json ?? {})) as BodyInit, { status: answer.status });
+    }) as unknown as typeof fetch);
+    const store = await Store.open(open, new MemoryCache());
+    const line = async (n: number, account = idOf(1)): Promise<void> => {
+      assert.ok((await store.sync(remote())).ok);
+      assert.ok(store.add("txn", groupOf(account), { id: idOf(n), account, posted: "2026-11-02", description: `INVENTED SHOP ${n}`, amount: -100 - n }).ok);
+      assert.ok((await store.sync(remote())).ok);
+    };
+    return { ask, net, remote, store, line, run };
+  };
+  const mine = await make(), other = await make();
+  assert.equal((await mine.ask("vault/start", { vault: open.id, ways: accountWays() }))?.status, 200);
+  // (the second one opened the vault too: a session that has not may not sync)
+  assert.equal((await other.ask("vault/open", { vault: open.id }))?.status, 200);
+  mine.store.add("account", BOOK, { id: idOf(1), name: "Invented", kind: "chequing", currency: "CAD" });
+  await mine.line(10);
+  return { db, open, mine, other };
+}
+
+test("the server erases a vault only as far as the device had read it, where the device says how far", async () => {
+  const { db, maker, vault } = await withVault();
+  assert.equal(write(db, maker, vault, T0 + 10, 3).status, 200);
+  for (const seen of [-1, 1.5, "3", null, {}]) assert.deepEqual(said(await maker.ask("vault/erase", T0 + 11, { vault, seen })), [400, "bad-request"], String(seen));
+  const before = left(db);
+  for (const seen of [0, 2, 4]) assert.deepEqual(said(await maker.ask("vault/erase", T0 + 12, { vault, seen })), [409, "written-since"]);
+  assert.deepEqual(left(db), before, "nothing is erased");
+  assert.equal((await maker.ask("vault/erase", T0 + 13, { vault, seen: 3 })).status, 200);
+  assert.equal(count(db, "vault"), 0);
+});
+
+test("a vault that was exported is erased only if that is all of it; else nothing goes, and it is said (the reviews of #1856)", async () => {
+  const { db, open, mine, other } = await twoDevices();
+  const erase = () => eraseExported(mine.ask, open, mine.store, mine.remote());
+  noteExport(open, mine.store, "transactions")();
+  // the line is down: it cannot be known
+  mine.net.down = true;
+  assert.equal(await erase(), "unsure");
+  mine.net.down = false;
+  // another device wrote before the last look at the server
+  await other.line(20);
+  assert.equal(await erase(), "newer");
+  // or after it was answered, and before the erasure
+  noteExport(open, mine.store, "transactions")();
+  mine.net.after = () => other.line(21);
+  assert.equal(await erase(), "newer");
+  // or while the phone's own sheet still held the file: what was exported is what it was made with
+  const given = noteExport(open, mine.store, "transactions");
+  await other.line(22);
+  assert.ok((await mine.store.sync(mine.remote())).ok);
+  given();
+  assert.equal(await erase(), "newer");
+  // a line whose account is not there cannot be written into an export at all
+  const lost = async (add: boolean): Promise<void> => {
+    assert.ok((add ? other.store.add("txn", groupOf(idOf(9)), { id: idOf(30), account: idOf(9), posted: "2026-11-03", description: "INVENTED", amount: -1 }) : other.store.remove(idOf(30))).ok);
+    assert.ok((await other.store.sync(other.remote())).ok);
+  };
+  await lost(true);
+  assert.equal(await erase(), "unsure");
+  await lost(false);
+  // nor can it be known without this device's copy of the vault
+  assert.equal(await eraseExported(mine.ask, open, null, mine.remote()), "unsure");
+  assert.equal(count(db, "vault"), 1, "nothing was erased by any of these");
+  // what an export does not hold is no reason, even in the last moment: it is looked at again, and goes
+  assert.ok((await mine.store.sync(mine.remote())).ok);
+  noteExport(open, mine.store, "transactions")();
+  mine.net.after = async () => {
+    assert.ok(other.store.add("export", BOOK, { id: newId(), what: "settings", made: "2026-11-02T10:00:00Z" }).ok);
+    assert.ok((await other.store.sync(other.remote())).ok);
+  };
+  assert.equal(await erase(), "ok");
+  assert.equal(count(db, "vault"), 0);
+});
+
+test("a vault nothing was exported from is erased at once, whatever other devices wrote", async () => {
+  const { db, open, mine, other } = await twoDevices();
+  await other.line(20);
+  assert.equal(await eraseExported(mine.ask, open, mine.store, mine.remote()), "ok");
+  assert.equal(count(db, "vault"), 0);
+});
+
+test("a vault that is written to all the time is not erased behind an export's back, nor looked at for ever", async () => {
+  const { db, open, mine, other } = await twoDevices();
+  noteExport(open, mine.store, "settings")(); // (no line of it changes what the settings hold)
+  let n = 40, looks = 0;
+  const again = async (): Promise<void> => { looks++; await other.line(n++); mine.net.after = again; };
+  mine.net.after = again;
+  assert.equal(await eraseExported(mine.ask, open, mine.store, mine.remote()), "unsure");
+  assert.ok(looks >= 4 && looks < 20, String(looks));
+  assert.equal(count(db, "vault"), 1);
+  mine.net.after = null;
+  assert.equal(await eraseExported(mine.ask, open, mine.store, mine.remote()), "ok");
 });

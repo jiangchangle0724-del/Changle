@@ -6,9 +6,8 @@ import { accounts, imports, sameAccounts, txns } from "../../../src/app/ledger";
 import { unsureMoves } from "../../../src/app/moves";
 import { shopsHere } from "../../../src/app/shops";
 import type { AccountKind } from "../../../src/core/model";
-import type { Store } from "../../../src/vault/sync";
+import type { Store, Synced } from "../../../src/vault/sync";
 import { forgetCache } from "../../../src/web/idbcache";
-import { HttpRemote } from "../../../src/web/remote";
 import type { Key as DoorKey } from "../door-words";
 import { t, type Key } from "../first-words";
 import { type CalendarAt, Note, Shell, SyncLine, SyncRecovery, Title, todayHere, TopBar, useLang, WaysTo } from "./common";
@@ -17,7 +16,7 @@ import { Nav, type Place } from "./Nav";
 import { toTop } from "./motion";
 import type { Lifted } from "./Accounts";
 import { askedLast, ledgerPositionIn, lineSheetStep, type LedgerPosition, type LedgerPick } from "./ledger-shared";
-import { openRoom } from "./room";
+import { closeRoom, openRoom, roomRemote } from "./room";
 import { beginUsage, countUsage, rememberSource } from "./usage";
 import { Dashboard, HomeWays, Year, Tour } from "./Dashboard";
 import { netWorth } from "../../../src/app/balances";
@@ -167,6 +166,8 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
   useEffect(() => { rememberSource(); }, []);
   useLang();
   const [view, setView] = useState<View>({ at: "starting" });
+  // (locked, signed out of, erased, or asked about again: the vault's records go with the screens that showed them)
+  useLayoutEffect(() => { if (view.at !== "open") closeRoom(); }, [view.at]);
   useEffect(() => view.at === "open" ? warmTabs(TABS) : undefined, [view.at]);
   const signedIn = view.at === "open" || view.at === "new" || view.at === "consent";
   useEffect(() => signedIn ? beginUsage(ask) : undefined, [signedIn, ask]);
@@ -531,24 +532,27 @@ function Home({ ask, worth, balanceBack, calendar, calendarBack, survey, vault, 
   const left = useRef(false);
   /** (once asked, it stays: what came of the last answer is said there) */
   const asked = useRef(false);
+  /**
+   * The records brought into line with the server, and what came of it shown, unless this screen has `gone` or the
+   * session has ended. Null: this device would not write what was changed (the records are here all the same).
+   */
+  const look = async (store: Store, cache: Room["cache"], gone = () => left.current): Promise<Synced | null> => {
+    setRoom({ cache, sync: "syncing", accounts: heldOf(store) });
+    const remote = roomRemote();
+    const result = await store.flush().then(() => store.sync(remote)).catch(() => null);
+    heard = vault.id;
+    if (gone()) return null;
+    if (remote.signedOut !== null) ends.current.signedOut();
+    else if (remote.locked) ends.current.locked();
+    else {
+      const { pending } = store.status();
+      setRoom({ cache, sync: result === null ? { why: "device" } : result.ok ? (pending > 0 ? { pending } : "done") : result.why === "offline" ? "offline" : { why: result.why }, accounts: heldOf(store) });
+    }
+    return result;
+  };
   /** After this screen changed the vault: shown at once, kept on this device, and sent. */
   const changed = async (): Promise<void> => {
-    if (!store || !room) return;
-    const { cache } = room;
-    setRoom({ cache, sync: "syncing", accounts: heldOf(store) });
-    const remote = new HttpRemote();
-    let result: Awaited<ReturnType<Store["sync"]>> | null;
-    try {
-      await store.flush();
-      result = await store.sync(remote);
-    } catch {
-      result = null;
-    }
-    if (left.current) return;
-    if (remote.signedOut !== null) return ends.current.signedOut();
-    if (remote.locked) return ends.current.locked();
-    const { pending } = store.status();
-    setRoom({ cache, sync: result === null ? { why: "device" } : result.ok ? (pending > 0 ? { pending } : "done") : result.why === "offline" ? "offline" : { why: result.why }, accounts: heldOf(store) });
+    if (store && room) await look(store, room.cache);
   };
   useEffect(() => {
     let over = false;
@@ -560,26 +564,18 @@ function Home({ ask, worth, balanceBack, calendar, calendarBack, survey, vault, 
         if (over) return void (opened !== "taken" && opened.release());
         if (opened === "taken") return setRoom({ cache: "taken", sync: "done", accounts: [] });
         release = opened.release;
-        const { store, cache } = opened;
+        const { store } = opened;
         // (a question over the wallet comes with it, and pushes nothing down a moment later; on a slow line the wallet goes first)
         if (asksSame(store)) await Promise.race([Same.preload().catch(() => undefined), new Promise((late) => setTimeout(late, 600))]);
         if (over) return;
         setStore(store);
-        setRoom({ cache, sync: "syncing", accounts: heldOf(store) });
-        const remote = new HttpRemote();
-        const result = await store.sync(remote);
-        heard = vault.id;
-        if (over) return;
+        const result = await look(store, opened.cache, () => over);
         // Optional statistics never hold up the wallet. Ignore a late module if its room has closed.
-        if (result.ok) void import("../../../src/app/research")
+        if (result?.ok) void import("../../../src/app/research")
           .then(({ contributeResearch }) => over ? undefined : contributeResearch(store, ask))
           .catch(() => undefined);
-        if (remote.signedOut !== null) return ends.current.signedOut();
-        if (remote.locked) return ends.current.locked();
-        const { pending } = store.status();
-        setRoom({ cache, sync: result.ok ? (pending > 0 ? { pending } : "done") : result.why === "offline" ? "offline" : { why: result.why }, accounts: heldOf(store) });
       } catch {
-        // this device's copy cannot be opened or written (a full disk, a browser that refuses): said, not left "working"
+        // this device's copy cannot be opened (a browser that refuses): said, not left "working"
         if (!over) setRoom({ cache: "broken", sync: "done", accounts: [] });
       }
     })();

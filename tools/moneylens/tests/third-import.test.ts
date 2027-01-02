@@ -113,7 +113,9 @@ test("the import's code touches no storage of the browser, no network of its own
   // (since the demo, C20: the two syncs take their remote from the room, which makes the one real one; review)
   assert.equal((screen.match(/new HttpRemote\(\)/g) ?? []).length, 0);
   assert.equal((screen.match(/roomRemote\(\)/g) ?? []).length, 2);
-  assert.deepEqual(code("web/app/ui/room.ts").match(/new HttpRemote\(\)/g), ["new HttpRemote()"]);
+  // (since #1856 that one is cut off when the vault closes: made in remote.ts, for as long as the room says)
+  assert.deepEqual(code("web/app/ui/room.ts").match(/new HttpRemote|remoteUntil\([^)]*\)/g), ["remoteUntil(asking.signal)"]);
+  assert.deepEqual(code("src/web/remote.ts").match(/\bfetch\s*\([^)]*\)/g), ["fetch(input, init)", "fetch(input, { ...init, signal: over })"]);
   // (a file's type is never read; its name once, for the list of several, C80: said there where the file could not be
   // read, so that the person knows which it was, and in no record: batch.ts hands ledger.ts the statement alone)
   assert.doesNotMatch(screen, /file\.type/);

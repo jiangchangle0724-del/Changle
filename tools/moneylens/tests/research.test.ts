@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { contributeResearch, forgetResearch, researchMonths } from "../src/app/research";
+import { contributeResearch, dropContributions, forgetResearch, researchMonths } from "../src/app/research";
 import type { Ask } from "../src/app/door";
 import { accounts, BOOK, groupOf } from "../src/app/ledger";
 import { newId } from "../src/core/ids";
@@ -84,6 +84,31 @@ test("sends only after recorded consent; digest skips unchanged months, retries 
   store.add("txn",groupOf(idOf(1)),{id:newId(),account:idOf(1),posted:"2026-11-04",description:"INVENTED PRIVATE",amount:-375,category:"groceries"});
   await contributeResearch(store,ask,NOW);assert.equal(sends,3);assert.equal((received as {rows:unknown[]}).rows.length,1);assert.equal(JSON.stringify(received).includes("PRIVATE"),false);
   forgetResearch(store);assert.equal(store.list("research-digest").length,0);
+});
+
+test("leaving while a contribution is on its way: what was sent is not noted again, and nothing more is sent (the review of #1856, finding 5)",async()=>{
+  const store=await Store.open(await testVault(),new MemoryCache());store.add("account",BOOK,{id:idOf(1),name:"Invented",kind:"savings",currency:"CAD"});
+  store.add("account",BOOK,{id:idOf(2),name:"Invented too",kind:"savings",currency:"USD"}); // (24 months to send: more than one request)
+  const id=newId();let sends=0,answer!:()=>void,slow=new Promise<void>(done=>(answer=done));
+  const ask:Ask=async action=>{
+    if(action==="research")return {status:200,json:{ok:true,id,since:"2026-12",answers:{age:"25-34"}}};
+    sends++;await slow;return {status:200,json:{ok:true}};
+  };
+  const contributing=contributeResearch(store,ask,NOW);
+  while(!sends)await new Promise(done=>setTimeout(done,1));
+  forgetResearch(store); // (on the Privacy page, which shares the records with the home that was sending)
+  answer();await contributing;
+  assert.equal(store.list("research-digest").length,0);assert.equal(sends,1);
+  // joined again, it goes on as before
+  await contributeResearch(store,ask,NOW);
+  assert.equal(store.list("research-digest").length,24);assert.equal(sends,3);
+  // before a recovery puts the records anew, what is on its way is given up; what was noted before stays for the recovery to judge
+  store.add("txn",groupOf(idOf(1)),{id:newId(),account:idOf(1),posted:"2026-11-04",description:"INVENTED",amount:-375,category:"groceries"});
+  const hash=()=>store.list("research-digest").map(r=>r.hash).sort().join();const before=hash();
+  slow=new Promise<void>(done=>(answer=done));
+  const again=contributeResearch(store,ask,NOW);while(sends<4)await new Promise(done=>setTimeout(done,1));
+  dropContributions(store);answer();await again;
+  assert.equal(sends,4);assert.equal(hash(),before);
 });
 
 test("survey demographic deletion is queued independently; stale profile deliveries and stale sends cannot undo it",()=>{

@@ -1,10 +1,12 @@
 import { SurveyPrivacy } from "./Survey";
 import { Research } from "./Research";
+import { dropContributions } from "../../../src/app/research";
 import { countUsage } from "./usage";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { consents, type Given } from "../../../src/app/consent";
 import { askOver, type Ask } from "../../../src/app/door";
 import { exportName, settingsJson, transactionsCsv } from "../../../src/app/export";
+import { noteExport } from "../../../src/app/erase";
 import { recordExport, type ExportKind } from "../../../src/app/exports";
 import { accounts, bookOf, imports, txns } from "../../../src/app/ledger";
 import { putImportBack, removeImport } from "../../../src/app/transactions";
@@ -19,7 +21,7 @@ import { WayIn } from "./Dashboard";
 import { MARK } from "./glyphs";
 import { heldName } from "./MerchantName";
 import { spanText } from "./span";
-import { isDemo, openRoom, roomRemote, type Room } from "./room";
+import { isDemo, openRoom, renewing, roomRemote, type Room } from "./room";
 
 type Undo = { removed: Txn[]; record: ImportRecord };
 /** How many imports the page lists before it is asked for the rest. */
@@ -29,12 +31,14 @@ const FEW = 6;
  * Makes one export file for the person and, once they have it, notes that it was made (src/app/exports.ts), and tells the
  * server, which keeps a line of it in the account's record (SEC-17, card C30): not waited for, and a failure stops nothing.
  * "put-away": they let go of it again (`giveFile`); "failed": it could not be made. Nothing is noted or told then. That the
- * note could not be kept does not stop the file: it is the person's already.
+ * note could not be kept does not stop the file: it is the person's already. What it holds is remembered while the vault is
+ * open (src/app/erase.ts).
  */
-export async function makeExport(store: Store, kind: ExportKind): Promise<"kept" | "put-away" | "failed"> {
+export async function makeExport(vault: OpenVault, store: Store, kind: ExportKind): Promise<"kept" | "put-away" | "failed"> {
   try {
-    const today = todayHere();
+    const today = todayHere(), remember = noteExport(vault, store, kind);
     if (!(await giveFile(kind === "transactions" ? transactionsCsv(store, getLang()) : settingsJson(store, today), exportName(kind, today), kind === "transactions" ? "text/csv;charset=utf-8" : "application/json;charset=utf-8"))) return "put-away";
+    remember();
   } catch {
     return "failed";
   }
@@ -129,8 +133,9 @@ export function Privacy({ vault, ask, survey, read, back, erase, locked, gone, s
     setProblem(null);
     ++round.current;
     const remote = roomRemote();
+    dropContributions(store); // (what the home was still sending would note itself in the records as they are after this)
     try {
-      const result = await (takeServer ? store.useServer(remote) : store.putBack(remote));
+      const result = await renewing(takeServer ? store.useServer(remote) : store.putBack(remote));
       if (!alive.current) return;
       if (takeServer) setUndos([]);
       if (remote.signedOut !== null) return ends.current.signedOut();
@@ -168,7 +173,7 @@ export function Privacy({ vault, ask, survey, read, back, erase, locked, gone, s
     keep(store);
   };
   const exportFile = async (kind: ExportKind): Promise<void> => {
-    const came = await makeExport(store, kind);
+    const came = await makeExport(vault, store, kind);
     if (!alive.current) return;
     setProblem(came === "failed" ? "privacyExportFailed" : null);
     if (came !== "kept") return;
@@ -214,7 +219,7 @@ export function Privacy({ vault, ask, survey, read, back, erase, locked, gone, s
       <p>{t("privacyExportCopy")}</p>
     </section>
     {/* (what the person chose to share stands before the long list of imports) */}
-    {ask && !isDemo() && <Research ask={ask} store={store} signedOut={signedOut} />}
+    {ask && !isDemo() && <div inert={recoverBusy}><Research ask={ask} store={store} signedOut={signedOut} /></div>}
     {ask && !isDemo() && <SurveyPrivacy ask={ask} signedOut={signedOut} edit={survey} />}
     <section class="panel privacy-section" aria-labelledby="privacy-imports" inert={recoverBusy}>
       <h2 class="sub" id="privacy-imports">{t("privacyImports")}</h2>

@@ -2498,6 +2498,10 @@ try {
   // The existing erasing screen is reached from here; back returns here without erasing. (By the Privacy page's own
   // button, waited for: "清空保险库" is also a place behind "更多", and pressed before the page's button was drawn, that
   // one took the Privacy page's step in the history, so that back went home. The history's log, below, showed it.)
+  // (the server is slow to say what other devices sent: no export before that is in, or it would be without it)
+  let answers!: () => void;
+  const answered = new Promise<void>((done) => (answers = done));
+  await page.route("**/api/sync/pull", async (route) => { await answered; await route.continue(); });
   await page.getByRole("button", { name: "清空保险库", exact: true }).click();
   assert.equal(await page.evaluate("history.state?.moneylens"), "erase");
   // C26: before the word is typed, the same two export buttons; each records its export (sent with the rest) and makes its file
@@ -2508,7 +2512,12 @@ try {
   assert.ok(Number(await eraseWhat.locator("div").filter({ hasText: "交易" }).first().locator("dd").innerText()) > 0);
   const eraseExport = page.locator("#erase-export");
   await eraseExport.getByText("清空之前，先导出一份？", { exact: true }).waitFor();
+  const eraseOffer = page.locator('section[aria-labelledby="erase-export"]');
+  await eraseOffer.getByRole("status").waitFor();
+  assert.equal(await page.getByRole("button", { name: "导出交易（CSV）", exact: true }).count(), 0);
+  answers();
   await page.getByRole("button", { name: "导出交易（CSV）", exact: true }).waitFor();
+  await page.unroute("**/api/sync/pull");
   assert.ok((await page.getByRole("button", { name: "导出分类、预算等（JSON）", exact: true }).boundingBox())!.height >= 48);
   assert.equal(await page.getByRole("button", { name: "现在清空" }).isDisabled(), true, "erasing still waits for the word, not for an export");
   await screen(page, "erase-export");
@@ -2525,6 +2534,28 @@ try {
     assert.ok(tries < 200, "never: the record of the export made on the erase screen was sent");
     await new Promise((done) => setTimeout(done, 50));
   }
+  // Another device writes something down after that: said before the vault goes, and nothing is erased yet.
+  const others = await browser.newContext(mobile), other = await others.newPage();
+  watch(other);
+  await other.goto(`${ORIGIN}/`);
+  await other.getByRole("link", { name: "用 changle.ca 账号登录" }).click();
+  await homeTitle(other).waitFor();
+  await other.getByText("已同步", { exact: true }).waitFor();
+  await enterLine(other, { amount: "7.31", what: "Invented parking" });
+  const taken = other.locator(".snack").getByRole("button", { name: "撤销", exact: true });
+  await taken.waitFor();
+  await other.getByText("已同步", { exact: true }).waitFor();
+  await page.getByLabel("输入「清空」确认", { exact: true }).fill("清空");
+  const erasures = times("vault/erase");
+  await page.getByRole("button", { name: "现在清空", exact: true }).click();
+  await page.getByText("导出之后又有了新的改动。", { exact: false }).waitFor();
+  assert.equal(times("vault/erase"), erasures, "nothing is asked of the server that would erase it");
+  await screen(page, "erase-newer");
+  // (and taken out again there: what follows counts the lines)
+  await taken.click();
+  await other.getByText("Invented parking").waitFor({ state: "detached" });
+  await other.getByText("已同步", { exact: true }).waitFor();
+  await others.close();
   // (the page settled first: a frame painted after the download, so that the back step is not taken while the browser
   // still winds the download's navigation up; this step has timed out now and then with the back step not taken. If
   // it does again, what the page stood on is said, so that the next look starts from it.)

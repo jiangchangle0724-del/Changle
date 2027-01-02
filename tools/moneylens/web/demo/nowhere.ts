@@ -6,6 +6,4 @@
 const none = (): never => { throw new Error("the demo keeps nothing and asks nobody"); };
 export const holdCache = none;
 export const forgetCache = none;
-export class HttpRemote {
-  constructor() { none(); }
-}
+export const remoteUntil = none;

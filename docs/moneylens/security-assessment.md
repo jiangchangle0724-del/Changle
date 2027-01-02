@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.58, 1 January 2027 / 版本 0.58，2027 年 1 月 1 日 (0.54 to 0.56 are of changes still under review / 0.54 到 0.56 是还在审的改动)。It records the choices the requirements leave to this document
+Version 0.59, 1 January 2027 / 版本 0.59，2027 年 1 月 1 日 (0.55 and 0.56 are of changes still under review / 0.55 和 0.56 是还在审的改动)。It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security
@@ -129,6 +129,12 @@ as it is: no policy, no request and nothing kept that was not before.
 Version 0.53 adds the flowers (1.37): the person's months and year drawn on a canvas with WebGL, and a picture of a
 month's or the year's they can keep or send. No policy, no request and nothing kept that was not before.
 版本 0.53 加入花（1.37）：每个月和一整年用 WebGL 画在画布上，一个月或者一年的那朵花可以存成图或者发出去。安全策略、请求、留下的东西都没有变。
+
+Version 0.54 shares one opening of the device's copy among all screens of an open vault, writes what is changed on the
+device while the server is still being asked, and lets the server refuse an erasure when the vault was written to after
+its exports were held against it (1.38). Sync and storage code changes. Written by Claude; reviewed under SEC-9 on #1856
+(Codex, a non-author, by reading).
+版本 0.54（1.38）：一个打开的保险库，所有页面共用这台设备上打开的那一份；服务器还没回话的时候，改动就先写进这台设备；导出之后又有新写入的，服务器会拒绝清空。动了同步和本机存储的代码。Claude 写，Codex 作为非作者按 SEC-9 在 #1856 审。
 
 Version 0.57 adds trips (1.40): where somebody has been, worked out on the device from the lines they have, and a map drawn
 from what the app carries. No request, no permission and no store is added; no sign-in, session, encryption or sync code changes.
@@ -3289,6 +3295,63 @@ page. Nothing is stored.
 
 **Tests.** `tests/bloom.test.ts` and `tests/yearstory.test.ts` (the counting), `scripts/check-app.ts` (a tap on a petal,
 the story to its end, the year's picture with and without amounts, a month's).
+
+### 1.38 One opening of the device's copy, and an erasure that looks first (30 December 2026)
+
+Every screen used to open this device's copy of the vault for itself: storage opened, every chunk decrypted, everything
+worked out again, and first the screen before it waited for, whatever that was still asking the server. A change of
+screen took half a second to a second and a half on a large book, and on a dead line ten seconds, after which the page
+called itself "another tab". Written by Claude. It touches the store, the device's copy, and the server's erasure, so
+SEC-9 asks for a second reviewer: Codex, by reading, on #1856, in several rounds; each finding is named below or in the
+pull request, with what became of it.
+
+**What it is.** `web/app/ui/room.ts` keeps at most one opening of the copy. Each screen of the open vault holds it while
+it is shown; with nobody holding it, it closes after 30 seconds. It is closed at once when the vault is open no more
+(locked, signed out of, erased, gone): `closeRoom()`, a layout effect of `App.tsx`. The records in it are those the open
+vault's key can open at any moment anyway, and the key is there for exactly as long.
+
+**Who waits for whom.**
+- *Closing.* Everything the vault's screens still ask of the server is cut off (`remoteUntil`), so that what waits its
+  turn ends at once; what was changed is written; the lock is let go of. A screen that was still waiting for the copy
+  gets an error, not a copy: every wait in `openRoom` is followed by a look at whether a vault closed meanwhile.
+- *Closing because nobody holds it.* Not under work that still goes on, and not while this device refuses to write what
+  was changed: those records are the only place the change is. It is tried again every 30 seconds.
+- *A recovery* (1.26: the server's copy taken, or both put together) holds the opening itself until it has settled,
+  whatever screen is shown. A screen that comes meanwhile waits for it, and it and every later one opens the copy
+  afresh: a change made in the old records would have gone with them.
+- *A window that keeps nothing*: each screen has a store of its own in memory, as before.
+
+**A change is on the device while the server is still being asked.** `flush` waited its turn behind a sync; a sync waits
+for the server up to two minutes, and what was noted down meanwhile was only in memory. While a sync waits for a page
+(`Store.page`), it now does the flushes that are asked for, inside its own turn. It has sealed before it asked, and looks
+at the chunks afresh once it has the answer, so this is the same as a change made just before the request. A push is
+waited for as before. A flush fails where the cache refuses, and where a merge has made the changed chunk too large to
+seal. What a device refuses to write stays in the open records, every screen's look at the server tries it again first
+and says so when it cannot, and nothing goes to the server that is not on the device (as before).
+
+**Storage closed behind the page.** A phone may close the storage of a page left in the background. The page still holds
+the lock, so the storage is opened once more and the work done there (`idbcache.ts`, `on`), but never for a copy that was
+let go of.
+
+**Erasing after an export.** The export a person makes before erasing is their last copy. The erase screen offers it only
+once this device has been brought into line with the server (or says that it could not be). What each export held is
+remembered in the page's memory while the vault is open. When the word is typed, the vault is brought into line again,
+held against the exports, and `vault/erase` is sent with the server's count of versions up to which this device had read
+(`seen`); the server compares it in the same moment and answers 409 (`written-since`) if anything was written after it.
+More than was exported, or not to be known: that is said, nothing is erased, and a second press erases all the same. A
+vault nothing was exported from is erased at once, as before. `seen` tells the server nothing it does not have.
+
+| Threat | How | What stands against it |
+|---|---|---|
+| Records stay in memory after the vault closed | A screen still opening, a request that never ends | Every wait is checked against `closings`; requests are cut off; the queue then ends |
+| Another tab is kept out for ever | The lock held by an opening nobody uses | 30 seconds; longer only while the only copy of a change is in it |
+| A change lost on the way between screens | Leaving during a pull; a recovery; a full disk | Written during the pull; the recovery holds others up; kept and tried again, and said |
+| Something erased that the person thinks they have | Another device writes between the export and the erasure | Compared here, and by the server in the same moment |
+
+**Tests.** `tests/one-copy.test.ts` (the room, with stand-ins for the browser's locks and storage), `tests/sync.test.ts`
+(writing during a pull, by hand and in the random run with three devices), `tests/erase.test.ts` (two devices and the
+server's own code), `scripts/check-cache.ts` (the browser's real storage), `scripts/check-app.ts` (the erase screen with
+a slow server and a second device).
 
 ### 1.40 Where somebody has been (ACC-13, 1 January 2027)
 

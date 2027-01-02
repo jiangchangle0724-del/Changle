@@ -10,12 +10,12 @@ import { test } from "node:test";
 import { holdCache } from "../src/web/idbcache";
 import { MemoryCache } from "../src/vault/memory";
 import { Store } from "../src/vault/sync";
-import { openRoom } from "../web/app/ui/room";
+import { closeRoom, openRoom } from "../web/app/ui/room";
 import { testVault } from "./vaulthelp";
 
 const turn = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
 
-test("a screen that goes while still taking the copy: the next one waits for it, and gets the copy", async (t) => {
+test("a screen that goes while still taking the copy: the next one waits for it, and gets that same copy", async (t) => {
   const vault = await testVault();
   const locks = new Set<string>();
   const opened: (() => void)[] = [];
@@ -66,13 +66,14 @@ test("a screen that goes while still taking the copy: the next one waits for it,
     assert.notEqual(had, "taken");
     // the first screen has gone meanwhile, so it lets go as soon as it has the copy
     if (had !== "taken") had.release();
-    await turn();
-    await turn();
-    opened.shift()?.();
     const room = await next;
     assert.notEqual(room, "taken", "the next screen got the copy, not 'another tab'");
-    assert.deepEqual([locks.size, open], [1, 2]);
+    // (one opening for both, since the screens share it: room.ts, tests/one-copy.test.ts)
+    assert.deepEqual([locks.size, open], [1, 1]);
+    if (room !== "taken" && had !== "taken") assert.equal(room.store, had.store);
     if (room !== "taken") room.release();
+    closeRoom();
+    await turn();
     await turn();
     assert.equal(locks.size, 0);
   } finally {

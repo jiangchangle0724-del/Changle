@@ -190,6 +190,8 @@ read or settle waiting erasures. Legacy `erasing` and `mail_asked` tables are le
 unread. Old `erase-asked` and `erase-cancelled` history lines still display.
 
 `vault/erase` still requires an open vault and erases immediately, carrying the day's write count.
+Since 30 December 2026 it takes an optional `seen`: the server's count of versions (a pull's `cursor`) up to which the
+device had read. If the vault's count is another, 409 `written-since` and nothing is erased (security assessment 1.38).
 `src/server/mail.ts` queues at most three item 6 `erased` letters per account in any rolling
 24 hours (delivered letters still count), with both service time fields set to the erasure time.
 A fourth erasure proceeds without a letter; a slot returns after 24 hours. Queue or delivery

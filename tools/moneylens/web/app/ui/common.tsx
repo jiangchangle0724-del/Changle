@@ -6,7 +6,6 @@ import { standalone } from "./install";
 import type { AccountKind, Wallet } from "../../../src/core/model";
 import { exponentOf } from "../../../src/core/money";
 import { getLang, onLang, setLang, t, type Key } from "../first-words";
-import type { Trouble } from "../../../src/vault/sync";
 import { parted } from "./sentence";
 
 /** Re-render when the language changes. */
@@ -184,29 +183,6 @@ export type Sync = "working" | "done" | "offline" | { pending: number } | { why:
 export const dayHere = (at: number): string => { const d = new Date(at); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 export const todayHere = (): string => dayHere(Date.now());
 
-/**
- * Where the records stand with the server. In step, or on the way there, it is a small mark at the screen's top right,
- * out of the content's way (the screen's `.hero` holds it); anything to act on is a note in the screen itself.
- */
-/**
- * What a person reads for each way a sync can stop (`Trouble`; "device": this browser's storage failed), in words, with
- * what to do: a code alone says nothing to them. Every way has its words, or this does not compile.
- */
-const SYNC_WHY: Record<Exclude<Trouble, "offline"> | "device", Key> = {
-  "wrong-vault": "syncWhyGone",
-  "server-older": "syncWhyOlder",
-  newer: "syncWhyNewer",
-  unreadable: "syncWhyUnreadable",
-  malformed: "syncWhyUnreadable",
-  "too-big": "syncWhyTooBig",
-  "quota-bytes": "syncWhyFull",
-  "quota-writes": "syncWhyWrites",
-  "bad-request": "syncWhyServer",
-  "bad-reply": "syncWhyServer",
-  busy: "syncWhyBusy",
-  device: "syncWhyDevice",
-};
-
 /** 所有同步屏幕通往同一处恢复入口。 All syncing screens use the same recovery destination. */
 export const SyncRecovery = createContext<(() => void) | null>(null);
 /** The places an answer leads to (Ask.tsx), which can be asked for on more than one screen. */
@@ -215,6 +191,19 @@ export type WayTo = "tour" | "worth" | "coming" | "budgets" | "goals" | "import"
 export type CalendarAt = { month: string; picked: string | null };
 export const WaysTo = createContext<(place: WayTo, coming?: CalendarAt) => void>(() => {});
 
+/** What is said of each way a sync can stop (syncwhy.ts), once it was needed. */
+let whys: ((why: string) => string | null) | undefined;
+/** Why a sync stopped, in words and with what to do; in short where those cannot be fetched. */
+function Stopped({ why }: { why: string }) {
+  const [come, setCome] = useState(!!whys);
+  useEffect(() => { if (!come) void import("./syncwhy").then((m) => { whys = m.whyStopped; }, () => undefined).then(() => setCome(true)); }, []);
+  return come ? <Note tone="warn">{whys?.(why) ?? t("syncTrouble", { why })}</Note> : null;
+}
+
+/**
+ * Where the records stand with the server. In step, or on the way there, it is a small mark at the screen's top right,
+ * out of the content's way (the screen's `.hero` holds it); anything to act on is a note in the screen itself.
+ */
 export function SyncLine({ sync, recovery = false, open = false }: { sync: Sync; recovery?: boolean; open?: boolean }) {
   const resolve = useContext(SyncRecovery);
   // (open: the home's chip, where the open lock says the records are open, now the heading is the month: C74)
@@ -227,9 +216,10 @@ export function SyncLine({ sync, recovery = false, open = false }: { sync: Sync;
     );
   if (sync === "offline") return <Note tone="warn">{t("syncOffline")}</Note>;
   if ("pending" in sync) return <Note tone="warn">{t("syncPending", { n: sync.pending })}</Note>;
-  const said = Object.hasOwn(SYNC_WHY, sync.why) ? SYNC_WHY[sync.why as keyof typeof SYNC_WHY] : null;
+  // ("device": this browser's storage failed. Said at once: the line may be down too, and what was changed is only here)
+  if (sync.why === "device") return <Note tone="warn">{t("syncWhyDevice")}</Note>;
   return <>
-    <Note tone="warn">{said ? t(said) : t("syncTrouble", { why: sync.why })}</Note>
+    <Stopped why={sync.why} />
     {sync.why === "server-older" && !recovery && resolve && <button type="button" class="btn btn-quiet" onClick={resolve}>{t("syncResolve")}</button>}
   </>;
 }
