@@ -150,6 +150,7 @@ jobs:
       - run: npx tsx tests/price-book.test.ts
       - run: npx tsx tests/launch.test.ts
       - run: npx tsx tests/scan.test.ts
+      - run: npx tsx tests/lens.test.ts
       - run: npx tsx tests/split-glance.test.ts
       - run: npx tsx tests/split-smart.test.ts
       - run: npx tsx tests/split-screens.test.ts

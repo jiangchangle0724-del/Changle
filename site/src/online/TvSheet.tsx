@@ -17,7 +17,7 @@ import { TvSet } from "./table/TvSet";
 import { Viewfinder } from "./Viewfinder";
 
 type Say = { zh: string; en: string };
-const LOOKING: Say = { zh: "把电视上的二维码放进框里", en: "Fit the TV's QR code in the frame" };
+const LOOKING: Say = { zh: "对准电视上的二维码", en: "Aim at the TV's QR code" };
 const FOREIGN: Say = { zh: "这不是电视上的那个码", en: "That isn't the code on the TV" };
 const OWN: Say = { zh: "这是你们自己这桌的码，要电视上的那个", en: "That's this table's own code. You want the one on the TV" };
 const TAKEN: Say = { zh: "有人已经坐到那块屏幕前了。在电视上刷新一下，再来一次", en: "Someone has already sat down at that screen. Reload it on the TV, then try again" };

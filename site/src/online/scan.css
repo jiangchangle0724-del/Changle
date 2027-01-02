@@ -1,8 +1,10 @@
 /* Scan to join (ScanSheet.tsx): the camera's picture in a square, a frame in the online kind's
-   colour around the part that is read, and one line under it. Nothing moves. */
+   colour around the part that is read, and one line under it. Nothing moves.
+   Two fingers on it are the camera's (Viewfinder.tsx), not the page's; one still takes the sheet down. */
 .scan-view {
   position: relative;
-  width: min(100%, 320px);
+  /* (as large as leaves the words and the button under it on the screen: what is far away is small in it) */
+  width: min(100%, 360px, max(200px, 100svh - 264px));
   aspect-ratio: 1;
   margin: 0 auto;
   overflow: hidden;
@@ -10,10 +12,16 @@
   background: var(--night);
   border: 1px solid var(--line-soft);
 }
+.scan-view,
+.scan-view * {
+  touch-action: pan-y;
+}
+/* (--cut: what a camera without a zoom of its own, or at the end of it, leaves to us) */
 .scan-view video {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transform: scale(var(--cut, 1));
 }
 .scan-view video.is-mirrored {
   transform: scaleX(-1);
@@ -41,8 +49,42 @@
 .scan-view.is-off .scan-frame {
   border-color: var(--line-soft);
 }
+/* how near: three steps, where the frame is open at the bottom; the one that is lit says how near exactly */
+.scan-steps {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.scan-steps button {
+  display: grid;
+  place-items: center;
+  width: var(--tap-crowded);
+  height: var(--tap-crowded);
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: auto;
+}
+.scan-steps span {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--night) 88%, transparent);
+  color: var(--color-text);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.scan-steps button[aria-pressed="true"] span {
+  background: var(--type-online);
+  color: var(--color-on-accent);
+}
 .scan-status {
-  max-width: 320px;
+  max-width: 360px;
   margin: var(--space-4) auto 0;
   color: var(--color-text-2);
   font-size: var(--text-sm);
