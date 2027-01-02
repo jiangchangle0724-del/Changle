@@ -30,9 +30,9 @@ import { navigate } from "../router";
 const Watch = lazy(() => import("../tv/Watch"));
 // New Year's Eve only (online/eve)
 const EvePhone = lazy(() => import("./eve/EvePhone").catch(() => ({ default: () => null })));
+// 报数, and the one question for somebody who came after it (a phone that can't fetch it can still be tapped for, on the host's)
+const Count = lazy(() => import("./table/Count").catch(() => ({ default: () => null })));
 // a penalty only ever comes out of a game
-/** 报数, and the one question for somebody who came after it (table/Count.tsx) */
-const Count = lazy(() => import("./table/Count"));
 const NetPenaltyLayer = lazy(() => import("./Overlays").then((m) => ({ default: m.NetPenaltyLayer })));
 
 type Session = { name: string; create: boolean; n: number };
@@ -95,6 +95,9 @@ function Stage({ create, name, plays, onSeat, onExit, onRejoin, onForget }: { on
   // (kept once a game has been on: the last stamp may still be up when the lobby comes back)
   const played = useRef(false);
   if (room?.playing) played.current = true;
+  // (and once they have counted off: what is said when everybody is in their seat comes with its end)
+  const counts = useRef(false);
+  if (room?.line || room?.late) counts.current = true;
   const up = useCurtainFirst(room?.game?.id ?? null);
   const quiet = useOneSound(room, me);
   useQuietDoor(!room && !stopped);
@@ -199,7 +202,7 @@ function Stage({ create, name, plays, onSeat, onExit, onRejoin, onForget }: { on
           )}
         </ScreenGuard>
         <Serve room={room} ready={loadScreen} />
-        {!mirrored && (room.line || room.late) && (
+        {!mirrored && counts.current && (
           <Suspense fallback={null}>
             <Count />
           </Suspense>

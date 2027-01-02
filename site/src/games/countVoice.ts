@@ -8,7 +8,7 @@ import type { Lang } from "../i18n";
 import { bus } from "../lib/audio/engine";
 import { sfx } from "../lib/sfx";
 import { HOST } from "./rogueHostLines";
-import { fetchTape, speaker } from "./rogueTape";
+import { fetchTape, speaker, tapeWithin } from "./rogueTape";
 
 const silent = () => {
   try {
@@ -30,6 +30,9 @@ function say(line: string, lang: Lang, after: number) {
   if (b) mouth.say(b, HOST[lang].line, line, after);
 }
 
+/** How long the first word may take to get here: after that they have begun without it. */
+const FIRST_MS = 1800;
+
 /** Everybody is in their seat. */
 export function saySeated(lang: Lang) {
   sfx.sit();
@@ -45,8 +48,10 @@ export function useCountSound(line: string[] | null | undefined, on: boolean, la
     was.current = n;
     if (!on || n === null) return;
     if (before === null) {
-      warmCount(lang);
-      return say("line", lang, 0.1);
+      // (the lobby hasn't fetched it: said as soon as it is here, unless somebody has pressed by then)
+      const b = silent() ? null : bus();
+      if (b) void tapeWithin(b, HOST[lang].line, FIRST_MS).then((tape) => tape && was.current === n && say("line", lang, 0.1));
+      return;
     }
     if (n > before) {
       sfx.pluck(n - 1);

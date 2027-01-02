@@ -156,11 +156,8 @@ export function NetTruth({ v: view, onLeave }: { v: TruthView; onLeave: () => vo
   useEffect(() => {
     if (!over) setBoard(false);
   }, [over]);
-  /** they were all in their places, and then somebody new sat down */
-  const sat = useRef(placed);
-  if (placed) sat.current = true;
-  // (once they know how to spin, a word about the seats)
-  const askSeats = mayArrange && !arranging && !placed && (sat.current || (landings > 0 && landings < 5));
+  // (once they know how to spin, a word about the seats; whoever sits down after that is asked on their own phone, table/Count.tsx)
+  const askSeats = mayArrange && !arranging && !placed && !room?.late?.length && landings > 0 && landings < 5;
   /** the others hear that the seats are right now */
   const [seatsSaid, setSeatsSaid] = useState(false);
   const placedWas = useRef(placed);
@@ -792,7 +789,7 @@ export function NetTruth({ v: view, onLeave }: { v: TruthView; onLeave: () => vo
           ) : nudged ? (
             zh ? "再用力一点" : "A little harder"
           ) : askSeats ? (
-            // (more than a few of them: each says where they are on their own phone, 报数, online/table/Count.tsx. Whoever has only just come is asked that there, too)
+            // (more than a few of them: each says where they are on their own phone, 报数)
             <button type="button" className="td-hotter td-ask-seats" onClick={() => (seats.length > COUNTS ? act({ a: "line" }) : setArranging(true))}>
               <Armchair aria-hidden="true" />
               {seats.length > COUNTS ? (zh ? "报数，让小人坐到真实的位置" : "Count off, so everyone sits as they really do") : zh ? "让小人坐到真实的位置" : "Put everyone in their real seat"}

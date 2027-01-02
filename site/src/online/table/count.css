@@ -12,10 +12,16 @@
   padding: calc(var(--safe-top) + var(--space-4)) max(var(--space-4), env(safe-area-inset-right, 0px)) calc(var(--safe-bottom) + var(--space-4)) max(var(--space-4), env(safe-area-inset-left, 0px));
 }
 /* (a person is drawn standing on the lower part of their box, with room over their head for a hat: a little bigger here, and their
-   feet where the name begins) */
+   name clear of their feet) */
 .count-layer .rgq-face > * {
   transform: scale(1.25);
-  transform-origin: 50% 105%;
+  transform-origin: 50% 90%;
+}
+.count-layer .rgq-grid {
+  --under: 27px;
+}
+.count-layer .rgq-one .rgq-face {
+  margin-bottom: 2px;
 }
 .count-layer .rgq-line .rgq-face > * {
   transform-origin: 40% 84%;

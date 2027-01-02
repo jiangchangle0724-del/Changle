@@ -191,10 +191,11 @@
   /* (as few rows as they fill: on a short phone the last three to count off would be dots) */
   --rows: min(var(--most), (var(--n, 12) + var(--cols) - 1) / var(--cols));
   /* (the pictures have a rim of air: they may lie over each other's) */
-  --face: max(30px, min(100px, 100cqw / var(--cols) + 10px, 100cqh / var(--rows) - 14px));
-  display: grid;
-  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  --face: max(30px, min(100px, 100cqw / var(--cols) + 10px, 100cqh / var(--rows) - var(--under, 14px)));
+  display: flex;
+  flex-wrap: wrap;
   align-content: center;
+  justify-content: center;
   row-gap: 2px;
   width: 100%;
   height: 100%;
@@ -205,6 +206,10 @@
 }
 .rgq-one {
   display: grid;
+  /* (the last few stand in the middle; the hair's breadth is so that a full row is never a rounding too wide) */
+  flex: 0 0 calc(100% / var(--cols) - 0.1px);
+  /* (a face is wider than its column: over both edges alike, not over the right one) */
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   min-width: 0;
   min-height: var(--tap);
@@ -419,6 +424,13 @@
   .rgq-people[data-many] > .rgq-grid {
     --cols: 7;
     --most: 3;
+  }
+}
+/* (the smallest phone on its side, a full table: a finger's width each) */
+@media (orientation: landscape) and (max-width: 600px) and (pointer: coarse) {
+  .rgq-people[data-many] > .rgq-grid {
+    --cols: 6;
+    --most: 4;
   }
 }
 /* a short phone upright: two rows of those who have, and the room for those who haven't */

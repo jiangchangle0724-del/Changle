@@ -41,8 +41,9 @@ import { AskWay, playHere, toHall, useAwake, useUnseen, Ways, type Way } from ".
 import "./states.css";
 // the DJ booth brings the speaker (its own sound chain and music): only DJ tables load it
 const TvDj = lazy(() => import("../party/dj/TvDj"));
+// the table counting off for its seats
+const TvCount = lazy(() => import("../online/table/Count").then((m) => ({ default: m.TvCount })).catch(() => ({ default: () => null })));
 // New Year's Eve only
-const TvCount = lazy(() => import("../online/table/Count").then((m) => ({ default: m.TvCount })));
 const EveTv = lazy(() => import("../online/eve/EveTv").catch(() => ({ default: () => null })));
 
 /**
