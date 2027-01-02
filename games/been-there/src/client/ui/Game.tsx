@@ -144,14 +144,18 @@ export function Game({ v }: { v: RoomView }) {
   const urgent = rideUrgent(v, ride);
   // A baggage claim (ui/claim.ts): on the phone of whoever opens the cases the card counts what's out, from when the
   // carousel comes up till it has gone down again; whatever is asked next waits for that, here and on the others.
-  const claimOn = !!claim && performance.now() >= claim.up - 2;
+  // (With the game stopped there's nothing to count, and what's stopped it is said where the card and the strip lie: a host
+  // waiting for friends couldn't get back to them from under it.)
+  const claimOn = !!claim && !g.paused && !g.gather && performance.now() >= claim.up - 2;
   const claimOurs = !!claim && v.you.seats.includes(claim.who);
   const claiming = claimOn && claimOurs && (showing(claim) || !claim!.win);
   const open = claiming || (asked && !(claim && (claimOurs || showing(claim))) && (!riding || urgent));
-  // (only the big round button: no card over the table)
-  const bare = open && !claiming && isBare(v);
+  // (only the big round button: no card over the table. Shut, it's that already when that's what comes next: so it grows
+  // where it stays, and a quick finger finds it there; come up from below as a card does, it slid on from under one)
+  const round = !claiming && isBare(v);
+  const bare = open && round;
   // (and going, it goes with what was just answered on it: hud.css .playwin[data-open="0"])
-  const asIs = { v, bare, wait: riding && !urgent };
+  const asIs = { v, bare: round, wait: riding && !urgent, up: open };
   const leaving = useLeaving(asIs, open && !claiming, 220);
   const look = open ? asIs : leaving;
   // (the dice are in the hand, a finger on the button: what's said about them steps out of their way)
@@ -188,7 +192,7 @@ export function Game({ v }: { v: RoomView }) {
   // is only the card for a phone it isn't for, to read: the one to answer pops up, QuizPop.)
   const parts: Record<Part, preact.JSX.Element | null> = {
     card: <TurnCard key="card" v={look.v} wait={look.wait} />,
-    decision: claiming ? <ClaimAsk key="claim" v={v} claim={claim!} /> : <Decision key="decision" v={look.v} live={bare && !quiet} />,
+    decision: claiming ? <ClaimAsk key="claim" v={v} claim={claim!} /> : <Decision key="decision" v={look.v} live={bare && !quiet} up={look.up} />,
     trivia: <TriviaCard key="trivia" v={look.v} />,
   };
   // A new question goes back to the top of the card (the player may have scrolled down in the last one).
@@ -212,7 +216,7 @@ export function Game({ v }: { v: RoomView }) {
     );
   return (
     <div
-      class={`game ${side ? "side-by" : "stacked"}${myMove ? " my-move" : ""}${open && !bare ? " play-open" : ""}${look.bare ? " bare-up" : ""}${grip ? " in-hand" : ""}${ride ? " riding" : ""}${riding ? " away" : ""}${sheetUp ? " sheet-up" : ""}${tip ? " tip-up" : ""}${claimOn ? " claim-on" : ""}${falling ? " drop-on" : ""}`}
+      class={`game ${side ? "side-by" : "stacked"}${myMove ? " my-move" : ""}${open && !bare ? " play-open" : ""}${look.bare && look.up ? " bare-up" : ""}${grip ? " in-hand" : ""}${ride ? " riding" : ""}${riding ? " away" : ""}${sheetUp ? " sheet-up" : ""}${tip ? " tip-up" : ""}${claimOn ? " claim-on" : ""}${falling ? " drop-on" : ""}`}
     >
       <main class="stage" key="stage">
         <Board

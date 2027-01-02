@@ -80,6 +80,11 @@ async function untilOurRoll() {
     if ((await page.locator(ROLL).count()) && !(await page.locator(".ride").count())) return;
     const tapped = await page.evaluate(() => {
       if (document.querySelector(".settling")) return false;
+      // (Rio's lesson waits for its Start; a baggage claim for one of its cases)
+      const go = document.querySelector(".samba-full.ready .haptic-btn:not(.off)");
+      const bags = [...document.querySelectorAll(".bags button.bag:not([disabled])")];
+      const press = go ?? bags[Math.floor(Math.random() * bags.length)];
+      if (press) return press.click(), true;
       const panel = document.querySelector('.decide:not(.waiting):not([data-kind="roll"])');
       const b = panel?.querySelector(".btn.primary:not([disabled]):not(.off)") ?? panel?.querySelector(".btn:not([disabled]):not(.danger):not(.off)");
       b?.click();

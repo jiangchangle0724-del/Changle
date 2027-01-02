@@ -140,14 +140,16 @@ function useSettled(key: unknown, ms = 350) {
   return settled === key;
 }
 
-/** `live`: the player is looking at it, with nothing else up (the turn may end by itself then). */
-export function Decision({ v, live = true }: { v: RoomView; live?: boolean }) {
+/** `live`: the player is looking at it, with nothing else up (the turn may end by itself then). `up`: the card is. */
+export function Decision({ v, live = true, up = true }: { v: RoomView; live?: boolean; up?: boolean }) {
   const g = v.game!;
   const acting = v.you.seats.find((x) => g.mustAct.includes(x));
   // Each question of ours comes in fresh (its own state, its slide-in) and settles before it takes a
   // tap. While we only watch, the panel stays put, so its live updates are read out.
   const key = acting === undefined ? "watch" : `${g.decision}:${acting}`;
-  const settled = useSettled(key);
+  // (A card settles as it comes up, however long it has been waiting for that: the question is known while its move still
+  // plays, and a tap to skip the move, and another, found a choice under it. The round button is live at once.)
+  const settled = useSettled(isBare(v) ? key : `${key}|${up}`);
   // One answer per decision and team: a quick second tap would only come back as "too late". (A
   // refused answer can be tried again after a moment.)
   const sent = useRef({ key: "", at: 0 });
