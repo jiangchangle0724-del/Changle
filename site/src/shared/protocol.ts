@@ -251,6 +251,8 @@ export type RogueView = {
   line?: string[] | null;
   /** everyone sits as they really do (RoomView.placed) */
   seated?: boolean;
+  /** who has come since it was, and hasn't said whom they sit beside */
+  late?: string[];
   drawer: string | null;
   card: { rank: Rank; suit: Suit } | null;
   left: number;

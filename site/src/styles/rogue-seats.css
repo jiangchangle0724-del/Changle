@@ -15,6 +15,10 @@
     radial-gradient(90% 50% at 50% 30%, color-mix(in oklab, var(--dusk-3) 60%, transparent), transparent),
     var(--night);
 }
+/* (somebody else's drinking waits behind the one question) */
+.rgq.is-late {
+  z-index: 130;
+}
 .rgq h2 {
   margin: 0;
   color: var(--haze);
@@ -175,9 +179,11 @@
 }
 .rgq-grid {
   --cols: 4;
-  --rows: 3;
+  --most: 3;
+  /* (as few rows as they fill: on a short phone the last three to count off would be dots) */
+  --rows: min(var(--most), (var(--n, 12) + var(--cols) - 1) / var(--cols));
   /* (the pictures have a rim of air: they may lie over each other's) */
-  --face: min(100px, 100cqw / var(--cols) + 10px, 100cqh / var(--rows) - 14px);
+  --face: max(30px, min(100px, 100cqw / var(--cols) + 10px, 100cqh / var(--rows) - 14px));
   display: grid;
   grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
   align-content: center;
@@ -187,7 +193,7 @@
 }
 .rgq-people[data-many] > .rgq-grid {
   --cols: 5;
-  --rows: 4;
+  --most: 4;
 }
 .rgq-one {
   display: grid;
@@ -400,11 +406,18 @@
   }
   .rgq-people > .rgq-grid {
     --cols: 5;
-    --rows: 3;
+    --most: 3;
   }
   .rgq-people[data-many] > .rgq-grid {
     --cols: 7;
-    --rows: 3;
+    --most: 3;
+  }
+}
+/* a short phone upright: two rows of those who have, and the room for those who haven't */
+@media (orientation: portrait) and (max-height: 620px) {
+  .rgq:not(.is-tv) > .rgq-line {
+    flex: none;
+    max-height: 82px;
   }
 }
 

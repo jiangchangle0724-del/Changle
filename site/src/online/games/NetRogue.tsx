@@ -22,7 +22,7 @@ import { RogueRules, RogueSetup, SetupLine, setupSays } from "../../games/rogueH
 import { RogueLog } from "../../games/rogueLog";
 import { Faces, GardenPick, SevensStart } from "../../games/rogueParts";
 import { Dial, gardenArt, GARDENS } from "../../games/rogueRound";
-import { CountOff, PeopleGrid, RING_MAX, SeatOffer, useCountSound } from "../../games/rogueSeats";
+import { CountOff, LateSeat, PeopleGrid, RING_MAX, SeatOffer, useCountSound } from "../../games/rogueSeats";
 import { ShakeHint, useShakeToShuffle } from "../../games/rogueShake";
 import { warmHi } from "../../games/rogueSounds";
 import { RoundTable } from "../../games/rogueTable";
@@ -148,6 +148,8 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
 
   const name = (id: string | null | undefined, you = true): ReactNode => (id ? <b style={{ color: AV_COLORS[colors[id] ?? 0] }}>{id === me && you ? (zh ? "你" : "You") : nameOf(id)}</b> : null);
   const everyone = sat.map((p) => p.id);
+  // (this phone came to a table that is seated already, and knows best where it is)
+  const lost = !!v.late?.includes(me) && !watching && !v.line && sat.length > 2;
 
   // how far away this phone's own turn is, and who comes before that
   const untilMe = watching ? null : tb.turnsTo(me);
@@ -339,7 +341,8 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
   } else if (drinking) {
     // (the stamp says it all; this is under it, for whoever has put it away)
     const few = drinking.length <= 2;
-    const does = custom ? (zh ? "在受罚" : few && drinking.length === 1 ? "is paying" : "are paying") : zh ? "在喝" : few && drinking.length === 1 ? "is drinking" : "are drinking";
+    const is = drinking.length === 1 && drinking[0] !== me ? "is" : "are";
+    const does = zh ? (custom ? "在受罚" : "在喝") : `${is} ${custom ? "paying" : "drinking"}`;
     say = few ? (
       <>
         {drinking.map((id, i) => (
@@ -411,9 +414,22 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
         ? cupLine(zh, custom, tb.kings, v.cup ?? 0, drawer ? (zh ? "你" : "You") : nameOf(v.drawer), drawer)
         : undefined;
 
-  const rules = (
+  // (somebody came, or moved: the host has them count off again, between two cards)
+  const mayCount = isHost && sat.length > 2;
+  const quiet = (v.phase === "draw" || v.phase === "done") && !v.interrupt && !v.rest && !v.line && !shuffling;
+  const rules = (close?: () => void) => (
     <RogueRules
       house={house}
+      onCount={
+        close && mayCount
+          ? quiet
+            ? () => {
+                close();
+                g("line");
+              }
+            : null
+          : undefined
+      }
       onPick={isHost ? (rank, id) => g("house", { rank, id }) : undefined}
       onWrite={isHost ? (rank, way) => g("house", { rank, ...way }) : undefined}
       slow={v.slow}
@@ -438,7 +454,7 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
     <HouseContext.Provider value={house}>
       <NetFrame title={UI.gameRogue} rules={rules} onLeave={onLeave}>
         <div ref={root} className={`rgp is-net ${big ? "is-up" : ""} ${round && !up ? "is-round" : ""}`}>
-          <div className="rgp-bar" inert={!!v.line}>
+          <div className="rgp-bar" inert={!!v.line || lost}>
             <p className="rgp-say" role="status" key={big ? "up" : `${v.phase}${light ?? ""}${ask ?? ""}${drinking ? "d" : ""}`}>
               {say}
             </p>
@@ -453,7 +469,7 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
               </button>
             )}
           </div>
-          <div className="rgp-round" inert={!!v.line}>
+          <div className="rgp-round" inert={!!v.line || lost}>
             <RoundTable
               seats={plates}
               front={front}
@@ -475,18 +491,18 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
             {/* (too many round it to hit the right one with a thumb) */}
             {crowd && pick && onPick && <PeopleGrid people={roundFromMe.filter((p) => pick!.includes(p.id))} onPick={onPick} pickWord={pickWord} label={zh ? "点一个人" : "Pick somebody"} />}
           </div>
-          <div ref={hand} className="rgp-hand" inert={!!big || (!!round && !up) || !!v.line}>
+          <div ref={hand} className="rgp-hand" inert={!!big || (!!round && !up) || !!v.line || lost}>
             {canDeal ? <ShakeHint shake={shake} /> : fresh && sat.length > 2 && !ask ? <SeatOffer big={sat.length >= MANY} again={!!v.seated} onStart={() => g("line")} loud={sound} /> : <Hand cards={cards} />}
           </div>
           {/* before a deck's first card the host says how the kings play */}
           {fresh && v.left > 0 && !ask && (
             <div className="rgn-setup">
               <SetupLine says={setupSays(house, zh, !!v.quick, !!v.slow)}>
-                <RogueSetup house={house} onPick={(rank, id) => g("house", { rank, id })} quick={!!v.quick} onQuick={(on) => g("quick", { on })} slow={!!v.slow} onPace={(slow) => g("pace", { slow })} rules={rules} voice={false} />
+                <RogueSetup house={house} onPick={(rank, id) => g("house", { rank, id })} quick={!!v.quick} onQuick={(on) => g("quick", { on })} slow={!!v.slow} onPace={(slow) => g("pace", { slow })} rules={rules()} voice={false} />
               </SetupLine>
             </div>
           )}
-          <div className="rgn-acts" inert={!!v.line}>
+          <div className="rgn-acts" inert={!!v.line || lost}>
             {acts}
           </div>
           <BigCard
@@ -497,6 +513,7 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
             act={rule?.kind === "cup" && !tb.kings && v.cup ? CUP_ALL : undefined}
             onTap={drawer && (rule?.kind === "hold" || rule?.kind === "pick") ? tb.letGo : undefined}
           />
+          {lost && <LateSeat people={seats.filter((p) => p.id !== me && !v.late!.includes(p.id))} onPick={(id) => g("beside", { of: id })} onSkip={() => g("beside")} />}
           {v.line && (
             <CountOff
               people={seats}

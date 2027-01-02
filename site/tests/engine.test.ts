@@ -14556,6 +14556,38 @@ test("rogue: 报数 (Jan 1): the table counts off, each on the right of the one 
   t.g("p0", "draw");
   ok(rv().line === null && rv().drawer === "p0", "a card ends it");
 });
+
+test("rogue: somebody who comes late to a seated table says who is on their left, and draws after them; the table can count off again in the middle of a deck (Jan 1)", () => {
+  const t = setup(4);
+  const rv = () => t.view<Extract<GameView, { id: "rogue" }>>("p0");
+  const comes = (id: string) => (ok(t.eng.hello(id, id.toUpperCase(), false) === null, `${id} comes`), t.eng.flush());
+  t.act("p0", { a: "start", game: "rogue" });
+  comes("p4");
+  ok(!rv().late?.length, "a table that never counted asks nobody");
+  t.g("p0", "line");
+  for (const [who, after] of [["p2", "p0"], ["p1", "p2"], ["p4", "p1"], ["p3", "p4"]]) t.g(who, "here", { after });
+  ok(rv().order!.join() === "p0,p2,p1,p4,p3" && rv().seated === true && !rv().late!.length, `seated (${rv().order})`);
+  t.g("p0", "draw");
+  comes("p5");
+  comes("p6");
+  ok(rv().order!.join() === "p0,p2,p1,p4,p3,p5,p6" && rv().late!.join() === "p5,p6" && !rv().seated, "two come while a card is up: at the end, until they say");
+  t.g("p1", "beside", { of: "p0" });
+  ok(rv().order!.join() === "p0,p2,p1,p4,p3,p5,p6", "whoever is seated stays where they are");
+  t.g("p5", "beside", { of: "p2" });
+  ok(rv().order!.join() === "p0,p2,p5,p1,p4,p3,p6" && rv().late!.join() === "p6" && !rv().seated, `p2 is on p5's left: p5 draws right after them (${rv().order})`);
+  ok(t.eng.view("p0").seats.length === 7, "and nobody has lost their seat in the room");
+  t.g("p6", "beside");
+  ok(!rv().late!.length && rv().seated === true && rv().order!.join() === "p0,p2,p5,p1,p4,p3,p6", "p6 doesn't know: last, and not asked again");
+  t.g("p6", "beside", { of: "p0" });
+  ok(rv().order!.at(-1) === "p6", "once is once");
+  // everybody has moved: they count off again between two cards, and the turn stays with whoever had it
+  t.g("p0", "skip");
+  t.g("p0", "next");
+  ok(rv().turn === "p2", "p2 is next");
+  t.g("p0", "line");
+  for (const [who, after] of [["p6", "p0"], ["p5", "p6"], ["p4", "p5"], ["p3", "p4"], ["p2", "p3"], ["p1", "p2"]]) t.g(who, "here", { after });
+  ok(rv().order!.join() === "p0,p6,p5,p4,p3,p2,p1" && rv().turn === "p2" && rv().left === 51, `seated anew, and it is still p2's turn (${rv().order}, ${rv().turn})`);
+});
 test("rogue: 快局 (Dec 22): before a deck's first card the host has the table play with half of it, two of every rank; the next deck is dealt the same, and the king's cup is poured once and drunk once", () => {
   const t = setup(3);
   t.act("p0", { a: "start", game: "rogue" });

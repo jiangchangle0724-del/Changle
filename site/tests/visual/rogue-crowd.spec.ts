@@ -88,3 +88,17 @@ test('a dozen to pick from: a grid instead of the ring, in the order they sit', 
   await expect(page.locator('.stamp-layer')).toContainText('Mia');
   await expect(page.locator('.stamp-layer')).toContainText('Steve 点的');
 });
+
+test('somebody has moved: they count off again in the middle of a deck, from whoever is up, and it stays their turn', async ({ page }) => {
+  await table(page, 10);
+  await page.locator('header button:visible').last().tap();
+  await page.getByRole('button', { name: '玩法' }).last().tap();
+  await page.getByRole('button', { name: '重新报数排座位' }).tap();
+  const count = page.locator('.rgq');
+  await expect(count.locator('.rgq-ask')).toContainText('谁坐在 Steve 右手边？');
+  await count.locator('.rgq-one', { hasText: 'Mia' }).tap();
+  await count.locator('.rgq-one', { hasText: '老王' }).tap();
+  await count.getByRole('button', { name: '就这样坐' }).tap();
+  await expect(page.locator('.rgp-say')).toContainText('轮到 Steve');
+  await expect(page.locator('.rgp-say')).toContainText('下一个 Mia');
+});

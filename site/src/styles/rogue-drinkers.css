@@ -55,6 +55,12 @@
     display: none;
   }
 }
+/* a short phone: the word closer to who it is, or the last button is below the edge */
+@media (orientation: portrait) and (max-height: 620px) {
+  .stamp-stage:has(> .stamp-figure) > .stamp-seal {
+    min-height: 132px;
+  }
+}
 /* somebody else's (components/PenaltyStamp.tsx, `watch`): who is drinking, over the table alone, and nothing red: the phone
    that slams is theirs. The bar above and the row of cheers below stay in reach */
 .stamp-layer.is-watch {

@@ -107,6 +107,9 @@ function seated(s: S, api: Api) {
   if ((s.decks ?? 1) === 1 && !s.log?.length && s.phase === "draw") s.turn = s.order[0];
 }
 
+/** Who has come since the table was seated and hasn't said where: their phone asks them (Action "beside"). */
+const late = (s: S, api: Api) => (s.order ? api.ids().filter((id) => !s.order!.includes(id)) : []);
+
 /** Everyone in the order they sit: as they joined, or as they were seated; newcomers at the end. */
 function sit(s: S, api: Api) {
   const ids = api.ids();
@@ -492,6 +495,14 @@ export const rogue: GameDef<S> = {
         if (api.ids().every((id) => s.line!.includes(id) || !api.online(id))) seated(s, api);
         return;
       }
+      /* somebody who came late says who is on their left: they draw right after them (nobody named: last) */
+      case "beside": {
+        if (!s.order || !late(s, api).includes(pid)) return;
+        const i = s.order.indexOf(String(g.of ?? ""));
+        s.order.splice(i < 0 ? s.order.length : i + 1, 0, pid);
+        if (!late(s, api).length) api.sit?.(turned(sit(s, api)));
+        return;
+      }
       case "oops": {
         if (!s.line?.length || (s.line[s.line.length - 1] !== pid && !host)) return;
         s.line.pop();
@@ -794,6 +805,7 @@ export const rogue: GameDef<S> = {
       rest: s.rest ?? null,
       line: s.line ?? null,
       seated: !!api.placed,
+      late: late(s, api),
       garden: s.garden,
       grab: s.grab ? { next: s.grab.next, claimed: s.grab.claimed, opens: s.grab.opens, endsAt: s.grab.endsAt } : null,
       sevens: s.sevens ? { n: s.sevens.n, speaker: s.sevens.speaker, endsAt: s.sevens.endsAt, log: s.sevens.log } : null,

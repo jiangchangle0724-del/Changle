@@ -52,7 +52,8 @@ const DOTS: Record<PenaltyCall["kind"], number> = { sip: 1, two: 2, full: 1, eve
 
 export type GameShellProps = {
   title: T;
-  rules: ReactNode;
+  /** (a function: something in it closes the sheet) */
+  rules: ReactNode | ((close: () => void) => ReactNode);
   onBack: () => void;
   children: ReactNode;
   penalty: PenaltyCall | null;
@@ -296,7 +297,7 @@ export function GameShell({
           <span>{ui("language")}</span>
           <LangTab />
         </div>
-        <div className="rules-text">{rules}</div>
+        <div className="rules-text">{typeof rules === "function" ? rules(() => setRulesOpen(false)) : rules}</div>
       </Sheet>
       <GameTally open={tallyOpen} game={game ?? undefined} dots={dots} acts={acts} gel={gel ?? run?.gel} recap={typeof recap === "function" ? recap(() => setTallyOpen(false)) : recap} sofar={sofar} onKeep={() => setTallyOpen(false)} onAgain={again} onNext={next} onLeave={() => leave()} />
       <PenaltyStamp call={penalty} onDone={onPenaltyDone} figure={figure} company={company} names={stampNames} scene={scene} actions={drink} doneWord={doneWord} />

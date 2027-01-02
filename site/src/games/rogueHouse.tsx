@@ -5,7 +5,7 @@
  * switches; or the table writes one of its own. On one phone anyone switches and the phone remembers
  * for next time; online the host switches for the whole table (the room keeps it), the others read.
  */
-import { Check, Layers, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { Check, Layers, RotateCcw, SlidersHorizontal, UsersRound } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CUSTOM_KINDS, CUSTOM_RULE_MAX, CUSTOM_TITLE_MAX, customWay, hasCup, HOUSE_KEY, MANY, RANKS, ruleFor, ruleWords, VARIANTS, type CustomWay, type House, type Rank, type Rule } from "../data/rogue13";
 import type { T } from "../i18n";
@@ -64,6 +64,7 @@ export function RogueRules({
   how,
   slow,
   onPace,
+  onCount,
 }: {
   house: House;
   /** present: this phone may switch a rank's way (one phone: anyone; online: the host) */
@@ -77,6 +78,8 @@ export function RogueRules({
   /** 慢慢来, and whoever may change it */
   slow?: boolean;
   onPace?: (slow: boolean) => void;
+  /** 报数 again in the middle of a deck (somebody came, or moved), for whoever may start it; null: once this card is done */
+  onCount?: (() => void) | null;
 }) {
   const { tr, lang } = useStore();
   const zh = lang === "zh";
@@ -181,6 +184,14 @@ export function RogueRules({
           </li>
         ))}
       </ul>
+      {onCount !== undefined && (
+        <More
+          icon={<UsersRound aria-hidden="true" />}
+          label={zh ? "重新报数排座位" : "Count off again"}
+          note={onCount ? (zh ? "有人来了，有人换了位置" : "Somebody came, or somebody moved") : zh ? "等这张牌完了再排" : "Once this card is done"}
+          onOpen={onCount ?? undefined}
+        />
+      )}
       {onPace && (
         <Switch block on={!!slow} onChange={onPace}>
           {zh ? (custom ? "慢慢来：罚完了才轮到下一个" : "慢慢来：喝完了才轮到下一个") : custom ? "Slow: nobody draws until it's paid" : "Slow: nobody draws until they've drunk"}
@@ -204,7 +215,7 @@ export function setupSays(house: House, zh: boolean, quick: boolean, slow: boole
   const others = changedOf(house) - (cup ? 1 : 0);
   return [
     quick ? (zh ? "快局 26 张" : "26 cards") : zh ? "52 张" : "52 cards",
-    cup ? (zh ? "国王杯" : "King's Cup") : !others && (zh ? "经典玩法" : "Classic rules"),
+    cup ? (zh ? "国王杯" : "King's Cup") : !others && (zh ? "经典玩法" : slow ? "Classic" : "Classic rules"),
     others > 0 && (zh ? `改了 ${others} 张牌` : `${others} changed`),
     slow && (zh ? "慢慢来" : "Slow"),
   ];

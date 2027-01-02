@@ -61,7 +61,8 @@ export function NetFrame({
 }: {
   title?: T;
   center?: ReactNode;
-  rules?: ReactNode;
+  /** (a function: something in it closes the sheet) */
+  rules?: ReactNode | ((close: () => void) => ReactNode);
   children: ReactNode;
   className?: string;
   onLeave: () => void;
@@ -189,7 +190,7 @@ export function NetFrame({
 
       {rules && (
         <Sheet open={rulesOpen} onClose={() => setRulesOpen(false)} title={ui("rules")} gel={gel}>
-          <div className="rules-text">{rules}</div>
+          <div className="rules-text">{typeof rules === "function" ? rules(() => setRulesOpen(false)) : rules}</div>
         </Sheet>
       )}
       <RoomReal>

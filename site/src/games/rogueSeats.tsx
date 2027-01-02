@@ -37,7 +37,7 @@ export function PeopleGrid({ people, onPick, pickWord, lit = null, can, quick = 
   const { lang } = useStore();
   return (
     <div className="rgq-people" data-many={people.length > 12 ? "" : undefined} role="group" aria-label={label}>
-      <div className="rgq-grid">
+      <div className="rgq-grid" style={{ "--n": people.length } as CSSProperties}>
         {people.map((p) => (
           <button
             key={p.id}
@@ -188,6 +188,26 @@ export function CountOff({ people, line, way, me, onHere, onOops, onStop, onEnou
           )}
         </div>
       )}
+    </section>
+  );
+}
+
+/** Somebody who came late to a table that is seated: one tap on their own phone, and their turn comes where they sit. */
+export function LateSeat({ people, onPick, onSkip }: { people: Sitting[]; onPick: (id: string) => void; onSkip: () => void }) {
+  const zh = useStore().lang === "zh";
+  return (
+    <section className="rgq is-late" aria-label={zh ? "你坐在哪" : "Your seat"}>
+      <h2>{zh ? "你来得正好" : "Just in time"}</h2>
+      <div className="rgq-ask">
+        <p>{zh ? "谁坐在你左手边？" : "Who is on your left?"}</p>
+        <small>{zh ? "点一下，TA 抽完就轮到你" : "Tap them. You draw right after they do"}</small>
+      </div>
+      <PeopleGrid people={people} onPick={onPick} label={zh ? "谁坐在你左手边" : "Who is on your left"} />
+      <div className="rgq-foot">
+        <button type="button" className="btn btn-lg btn-ghost" onClick={onSkip}>
+          {zh ? "不在这儿，先排最后" : "Not here. Put me last"}
+        </button>
+      </div>
     </section>
   );
 }

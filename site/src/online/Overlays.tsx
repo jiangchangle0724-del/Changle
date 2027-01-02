@@ -24,7 +24,9 @@ export function NetPenaltyLayer() {
   const { pens, dismissPen, me, nameOf, room, act, drank } = useRoom();
   const { ui, tr, lang, sound } = useStore();
   const custom = usePenaltyText().isCustom;
-  const pen = pens[0] ?? null;
+  // (流氓十三张: one's own before anybody else's, or a phone could be watching while its owner owes a drink)
+  const pen = (room?.game?.id === "rogue" ? pens.find((p) => p.who.includes(me) && p.kind !== "safe") : undefined) ?? pens[0] ?? null;
+  const penId = pen?.id ?? "";
   const [called, setCalled] = useState<string | null>(null);
   const [mineDone, setMineDone] = useState<string | null>(null);
 
@@ -34,11 +36,16 @@ export function NetPenaltyLayer() {
   const rogue = room?.game?.id === "rogue" ? room.game : null;
   const watches = !!rogue && !!pen && !mine && pen.kind !== "safe";
   const waits = watches && !!rogue.rest && pen.who.some((id) => rogue.rest!.who.includes(id));
+  // (somebody answered 神经病 while this phone has a card to play, or a round is on: it isn't covered for that; the table shows who drinks)
+  const round = rogue?.phase === "garden" || rogue?.phase === "grab" || rogue?.phase === "sevens";
+  const busy = watches && (round || (rogue.drawer === me && rogue.phase !== "draw" && rogue.phase !== "done"));
+  useEffect(() => {
+    if (busy && penId) dismissPen(penId);
+  }, [busy, penId, dismissPen]);
   const drankIds = pen ? drank[pen.id] ?? [] : [];
   const iDrank = !!pen && (drankIds.includes(me) || mineDone === pen.id);
   // One call per penalty. The stamp plays its entrance whenever its call changes, so a fresh
   // object on every render replayed the whole stamp each time someone tapped "I drank".
-  const penId = pen?.id ?? "";
   const call = useMemo(
     () => (pen ? { who: pen.kind === "everyone" ? [] : pen.who.map((pid) => nameOf(pid)), kind: pen.kind, note: pen.note ? tr(pen.note) : undefined, say: pen.say ? tr(pen.say) : undefined, times: pen.times, much: pen.much ? tr(pen.much) : undefined, glass: pen.glass } : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -110,7 +117,7 @@ export function NetPenaltyLayer() {
     if (deal !== null) others.current.forEach((id) => dismissPen(id));
   }, [deal, dismissPen]);
 
-  if (!pen || !room || !call) return null;
+  if (!pen || !room || !call || busy) return null;
   const everyone = pen.kind === "everyone";
   // nobody drinks when the table has its own penalty (or the game named one): they did it
   const doneMark = custom || pen.say ? ui("doneMark") : ui("drankMark");

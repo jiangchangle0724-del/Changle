@@ -677,21 +677,25 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   // the phone goes round the room, and so does the turn: the order they were typed in gives way to the one they sit in
   const mayCount = !log.length && remaining > 0 && !card && players.length > 2 && !shuffling;
   const [counted, setCounted] = useState<string[] | null>(null);
-  const [inSeats, setInSeats] = useState(() => seatedTonight(players));
+  // (somebody who has come since is not in it: they are all asked again)
+  const who = setOf(players);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const inSeats = useMemo(() => seatedTonight(players), [who, counted]);
   useCountSound(counted, sound, table);
   const sit = (order: string[]) => {
     setCounted(null);
     setPlayers((people) => [...order.map((id) => people.find((p) => p.id === id)).filter((p): p is Player => !!p), ...people.filter((p) => !order.includes(p.id))]);
-    // (the very first card is the first one's; a later deck goes on with whoever was next, wherever they sit)
+    // (the very first card is the first one's; after it the game goes on with whoever was next, wherever they sit)
     const after = [...order, ...players.map((p) => p.id).filter((id) => !order.includes(id))];
-    turn.setIndex(decks > 1 && me ? Math.max(0, after.indexOf(me.id)) : 0);
-    setInSeats(true);
+    turn.setIndex((decks > 1 || log.length) && me ? Math.max(0, after.indexOf(me.id)) : 0);
     try {
-      localStorage.setItem(SEATED_KEY, JSON.stringify({ who: setOf(players), at: Date.now() }));
+      localStorage.setItem(SEATED_KEY, JSON.stringify({ who, at: Date.now() }));
     } catch {
       /* asked again next time, then */
     }
   };
+  // (once the game is on, it starts from whoever's turn it is: it stays theirs)
+  const startCount = () => setCounted((decks > 1 || log.length) && me ? [me.id] : []);
   const count = (id: string) => {
     const now = [...(counted ?? []), id];
     // (whoever is left at the end has only one place to sit)
@@ -846,7 +850,29 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     if (rank === "K") setCup(0);
     setHouse((h) => ({ ...h, [rank]: way }));
   };
-  const rules = <RogueRules house={house} onPick={pickWay} onWrite={writeWay} locked={card?.rank ?? null} how={howOnOnePhone} slow={slow} onPace={choosePace} />;
+  // (somebody came, or moved: they count off again, between two cards)
+  const between = !card && phase === "idle" && !using && !penalty.call && !round.round && !shuffling && !counted && remaining > 0;
+  const rules = (close?: () => void) => (
+    <RogueRules
+      house={house}
+      onPick={pickWay}
+      onWrite={writeWay}
+      locked={card?.rank ?? null}
+      how={howOnOnePhone}
+      slow={slow}
+      onPace={choosePace}
+      onCount={
+        close && players.length > 2
+          ? between
+            ? () => {
+                close();
+                startCount();
+              }
+            : null
+          : undefined
+      }
+    />
+  );
 
   // the cards lying on the pile: every one dealt from this deck but the one that is up and those being kept
   const keptAt = new Set(held.map(([rank]) => log.map((l) => l.rank).lastIndexOf(rank)));
@@ -898,7 +924,7 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
           ) : undefined
         }
         company={lady.company && { ...lady.company, note: lady.now && hostess ? noted(own, along(hostess.name, true)) : undefined }}
-        setup={fresh && !counted ? { says: setupSays(house, zh, quick, slow), children: <RogueSetup house={house} onPick={pickWay} quick={quick} onQuick={resize} slow={slow} onPace={choosePace} rules={rules} /> } : undefined}
+        setup={fresh && !counted ? { says: setupSays(house, zh, quick, slow), children: <RogueSetup house={house} onPick={pickWay} quick={quick} onQuick={resize} slow={slow} onPace={choosePace} rules={rules()} /> } : undefined}
         doneWord={slow && turnStamp && turn.right ? (zh ? `${custom ? "罚" : "喝"}完了，轮到 ${turn.right.name}` : `Done. ${turn.right.name} is up`) : undefined}
       >
         <div ref={root} className={`rgp ${big_ ? "is-up" : ""} ${round.round ? "is-round" : ""}`}>
@@ -952,7 +978,7 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
             {out ? (
               <ShakeHint shake={shake} />
             ) : mayCount ? (
-              <SeatOffer big={players.length >= MANY} again={inSeats} onStart={() => setCounted([])} loud={sound} />
+              <SeatOffer big={players.length >= MANY} again={inSeats} onStart={startCount} loud={sound} />
             ) : (
               <Hand cards={cards} />
             )}

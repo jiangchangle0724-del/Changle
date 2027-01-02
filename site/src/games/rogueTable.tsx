@@ -1,8 +1,9 @@
 /**
  * 流氓十三张's table (Dec 22): a round table with everyone sitting at it, seen from the side of whoever is
- * at the front. On one phone the table turns to the next player as the phone is passed on, so the
- * person on your left is on the left of the screen; online your own seat stays at the front and the
- * light goes round. Picking someone is touching them.
+ * at the front. On one phone the table turns to the next player as the phone is passed on; online your
+ * own seat stays at the front and the light goes round. The turn goes to the right: whoever draws after
+ * you is on your right, as they are in the room once the table has counted off (rogueSeats.tsx).
+ * Picking someone is touching them, up to RING_MAX of them; with more, they stand in a grid.
  *
  * The table is a picture (scripts/art/rogue_table.py) drawn by an eye EYE rims from its middle and LIFT
  * degrees up. The ring of ranks on it lies flat in CSS, laid back by the rest of the right angle, and
