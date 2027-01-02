@@ -370,7 +370,8 @@ export default function TvDj({ v }: { v: DjView }) {
   // the lights and the dancers follow the music the speakers are playing, which reaches a new
   // stretch of the night on the phrase after the host's tap
   const heard = useHeardPhase(dj, booth.status === "on");
-  const stage: DjPhase = v.phase === "end" || v.phase === "wait" ? v.phase : (heard ?? v.phase);
+  // (under a whole song the DJ's at rest, where it stood: the room's own stretch then)
+  const stage: DjPhase = v.phase === "end" || v.phase === "wait" || song ? v.phase : (heard ?? v.phase);
   // her look, and the lights while a song plays whole (Steve on Nov 18: "不同的曲风设计不同的衣服，不同的舞蹈，
   // 包括背景的灯光"): by the song's own tempo; the DJ's by the night's stretch (dancer/dances.ts)
   const mood = moodOf(v.phase, beat?.slow);

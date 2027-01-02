@@ -14,6 +14,7 @@ import { heatFor, limitsOf, promptText, sayNo, saysNo, type Heat, type Limit } f
 import { type Card, cardAt, dealsNow, deckSizes, grown, placesOf } from "../data/truthFestive";
 import { GUESTS, racedSays, type Guest } from "../data/truthGuests";
 import { fromOf } from "../data/truthWorld";
+import { inBoth, tongueOf } from "../shared/tongue";
 import { TRUTH_FLIP_MS, type TruthShow, type TruthShown, type TruthTally } from "../shared/protocol";
 import { fairSeats, headStart } from "../shared/truthFair";
 import { GameShell, usePenalty } from "./GameShell";
@@ -40,7 +41,7 @@ import { readLimits, writeLimits } from "./TruthLimits";
 import { TruthOwn } from "./TruthOwn";
 import { TruthPeople } from "./TruthPeople";
 import { TruthRecap } from "./TruthRecap";
-import { carryFrom, useCarry, useKeyFocus, useNoDoubleTap, WhoUp } from "./TruthReveal";
+import { carryFrom, OwnPill, useCarry, useKeyFocus, useNoDoubleTap, WarmPill, WhoUp } from "./TruthReveal";
 import { TruthRules } from "./TruthRules";
 import { EndButton, EndChoice, HeatBar, heatName, heatNote, TruthSetup, useGrownUps, useTurned } from "./TruthSetup";
 import { useShot, type Kept as ShotCard } from "./TruthShot";
@@ -48,7 +49,8 @@ import { hop, seatUnder, TruthTable, type SeatMoves } from "./TruthTable";
 import { WhisperCoin, WhisperNamed, WhisperNames, WhisperRead } from "./TruthWhisper";
 import { TruthRoom, useSpinMood, useTruthBed, type RoomMood } from "./TruthRoom";
 import { truthSfx } from "./truthSound";
-import { asideOf, freshFirst, markMet, meant, meantSays, readOwn, readSeating, seatedTonight, writeOwn, writeSeating, type OwnCard, type Seating } from "./truthRules";
+import { useOtherHalves } from "./truthHalves";
+import { asideOf, freshFirst, markMet, meant, meantSays, ownLang, readOwn, readSeating, seatedTonight, writeOwn, writeSeating, type OwnCard, type Seating } from "./truthRules";
 import "./TruthDare.css";
 
 type Phase = "spin" | "choose" | "card";
@@ -167,6 +169,8 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const custom = usePenaltyText().isCustom;
   /** ...or comes from another country: from where (TruthFrom.tsx) */
   const world = phase === "card" && prompt && "from" in prompt ? fromOf(prompt, custom) : undefined;
+  /** ...or is one that brings them closer (走心) */
+  const heartfelt = phase === "card" && !!prompt && "warm" in prompt && !!prompt.warm;
   /** 串场: ...or is played with a piece of another game (guest/): which, whether it's on now, and how it went */
   const cardGuest = phase === "card" && prompt && "guest" in prompt ? prompt.guest : undefined;
   const [show, setShow] = useState<Pick<TruthShow, "guest" | "at"> | null>(null);
@@ -222,7 +226,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
     }
   });
   /** whoever just answered or did it */
-  const [cheer, setCheer] = useState<{ id: string; n: number } | null>(null);
+  const [cheer, setCheer] = useState<{ id: string; n: number; warm?: boolean } | null>(null);
   const penalty = usePenalty();
   /** whoever is paying: on the stamp they're the ones drinking */
   const [payer, setPayer] = useState<string | null>(null);
@@ -471,7 +475,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
     from.current = at;
     const mine = (who && limits[who.id]) || [];
     const clear = (text: string, love?: boolean) => !limitsOf(text, k, love).some((l) => mine.includes(l));
-    const owned = k === "secret" ? [] : ownList.filter((c) => c.k === k && ownLeft.includes(c.id) && clear(c.text));
+    const owned = k === "secret" ? [] : ownList.filter((c) => c.k === k && ownLeft.includes(c.id) && clear(`${c.text} ${c.too ?? ""}`));
     const h = heatFor(heat, mine);
     const fresh = owned.length || k === "secret" ? null : ai.take(k, h, clear);
     if (owned.length) {
@@ -571,18 +575,20 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
     setWarm((n) => n + 1);
   };
 
+  const names = players.map((p) => p.name);
+  const keepOwn = (list: OwnCard[]) => {
+    setOwnList(list);
+    writeOwn(list);
+  };
   const addOwn = (k: "truth" | "dare", text: string) => {
     if (ownList.some((c) => c.k === k && c.text === text)) return;
-    const next: OwnCard = { id: Math.random().toString(36).slice(2, 9), k, text };
-    const list = [...ownList, next];
-    setOwnList(list);
-    writeOwn(list);
+    const next: OwnCard = { id: Math.random().toString(36).slice(2, 9), k, text, lang: tongueOf(text, names) };
+    keepOwn([...ownList, next]);
     setOwnLeft((left) => [...left, next.id]);
   };
+  useOtherHalves(ownList, lang, names, keepOwn);
   const removeOwn = (id: string) => {
-    const list = ownList.filter((c) => c.id !== id);
-    setOwnList(list);
-    writeOwn(list);
+    keepOwn(ownList.filter((c) => c.id !== id));
     setOwnLeft((left) => left.filter((x) => x !== id));
   };
   const setLimitsOf = (id: string, list: Limit[]) => {
@@ -592,7 +598,9 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   };
 
   const canSwap = !!who && !swapped.includes(who.id) && !asked;
-  const words = own ? { zh: own.text, en: own.text } : prompt ? promptText(prompt, custom) : null;
+  /** (its other half may have come since it was dealt) */
+  const mine = own && (ownList.find((c) => c.id === own.id) ?? own);
+  const words = mine ? inBoth(mine.text, ownLang(mine, names), mine.too) : prompt ? promptText(prompt, custom) : null;
   // a dare that names a time ("对视 20 秒") gets a countdown on the card
   const seconds = words && kind !== "secret" ? durationOf(words) : null;
   /** the card is there for everyone to read: a whisper only once the coin has opened it */
@@ -625,7 +633,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
     if (!who) return;
     count(who.id, kind === "truth" ? "t" : "d");
     if (sound) truthSfx.done();
-    setCheer((c) => ({ id: who.id, n: (c?.n ?? 0) + 1 }));
+    setCheer((c) => ({ id: who.id, n: (c?.n ?? 0) + 1, warm: heartfelt }));
     nextRound("phew", "done");
   };
 
@@ -863,12 +871,13 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
               name={who.name}
               face={<Dumpling color={colorOf(who.id)} wear={wearOf(who.id)} face={fate ? "near" : phase === "choose" || kind === "truth" ? "picked" : kind === "dare" ? "phew" : "idle"} />}
             >
-              {rand && !feastCard && (
+              {rand && !feastCard && !heartfelt && (
                 <Pill icon={Dices} tone="neutral">
                   {zh ? "听天由命" : "Random pick"}
                 </Pill>
               )}
-              {own && <Pill tone="warning">{zh ? "你们出的" : "Your group's card"}</Pill>}
+              {own && <OwnPill lang={lang} here />}
+              {heartfelt && readOut && <WarmPill lang={lang} />}
               {feastCard && <FeastPill season={feastCard} lang={lang} />}
               {aiCard && (
                 <Pill tone="accent" icon={Sparkles}>
@@ -887,7 +896,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
                 heat={heat}
                 lang={lang}
                 from={from.current}
-                text={own ? own.text : tr(words)}
+                text={tr(words)}
                 yes={doneWord}
                 no={zh ? "认罚" : "Penalty"}
                 onSwipe={kind === "secret" ? undefined : (dir) => (dir > 0 ? done() : pass())}
@@ -919,7 +928,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
                   </span>
                 }
                 who={whom && { faces: whom.who.map((p) => <Dumpling color={colorOf(p.id)} wear={{ hat: p.h }} />), says: meantSays(whom, zh) }}
-                note={kind === "dare" && saysNo(own ? own.text : words.zh) ? tr(sayNo(own ? own.text : words.zh)) : undefined}
+                note={kind === "dare" && saysNo(words.zh) ? tr(sayNo(words.zh)) : undefined}
                 foot={cardGuest ? <GuestFoot guest={cardGuest} shown={shown} out={raced && cardGuest.game === "tune" ? racedSays(cardGuest.how, raced, lang) : undefined} lang={lang} onAgain={() => lend()} /> : seconds !== null ? <TruthFuse key={drawn} seconds={seconds} lang={lang} /> : undefined}
               >
                 {kind === "secret" ? (

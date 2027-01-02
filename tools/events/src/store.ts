@@ -142,6 +142,8 @@ export async function storeEvents(db: D1Database, runId: string, events: Normali
       )
       .bind(JSON.stringify(list)),
   );
+  // (the twins and the names have something to settle again: src/ai.ts)
+  if (added || updated) stmts.push(db.prepare("UPDATE settled SET stored = stored + 1"));
   await db.batch(stmts);
   return { added, updated };
 }

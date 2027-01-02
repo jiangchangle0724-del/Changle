@@ -309,7 +309,7 @@ export const W = {
 
   // a receipt read for its amount (by Google, through the server): said under the amount
   readingReceipt: { zh: "Google 正在读小票上的金额", en: "Google is reading the receipt" },
-  readFromReceipt: { zh: "金额是从小票上读的，看一眼对不对", en: "Read off the receipt. Check it's right" },
+  readFromReceipt: { zh: "从小票上读的，不对就直接输对的", en: "Off the receipt. Wrong? Type the right one" },
   readNothing: { zh: "没读出金额，手填一下", en: "Couldn't read a total. Type it in" },
   readHint: { zh: "拍张小票", en: "Snap the receipt" },
   // what an AI does is the members' (docs/membership.md): the way in, where the reading would be
@@ -1023,7 +1023,7 @@ export const W = {
   dinner: { zh: "晚饭", en: "Dinner" },
   lateSnack: { zh: "夜宵", en: "Late-night snack" },
   everyoneEven: { zh: "全部 {n} 人平分", en: "All {n}, evenly" },
-  someEven: { zh: "{n} 人平分", en: "Split {n} ways" },
+  someEven: { zh: "{n} 人平分", en: "{n} people" },
   onlyOne: { zh: "只算{who}的", en: "All {who}'s" },
   onlyYou: { zh: "只算你的", en: "All yours" },
   byShares: { zh: "按份数", en: "By shares" },
@@ -1051,6 +1051,7 @@ export const W = {
   point: { zh: "小数点", en: "Decimal point" },
   plus: { zh: "加上", en: "Plus" },
   amount: { zh: "金额", en: "Amount" },
+  pickAmount: { zh: "选中金额，再输就换掉", en: "Pick the amount: what you type takes its place" },
 
   // paid in another currency
   currency: { zh: "货币", en: "Currency" },
@@ -1164,6 +1165,17 @@ export const W = {
   // 代付 (Steve, 2026-12-25: 他愿意把别人的一起付了; 2026-12-30: 里面只会有一个谁替他付的选项，并且点完后把他们两个人合成同一个; Cover.tsx)
   cover: { zh: "代付", en: "Pay for someone" },
   coverWho: { zh: "谁替{who}付？", en: "Who pays for {who}?" },
+  // (from the ledger's own page, the other way round: Steve, 2027-01-01, 这个上面应该要有一个替别人支付的选项)
+  coverFor: { zh: "替别人付", en: "Pay for others" },
+  coverPayer: { zh: "谁来付", en: "Who pays" },
+  coverWhom: { zh: "替谁付", en: "For whom" },
+  coverWhomHint: { zh: "可以选几个", en: "Pick one or more" },
+  coverForPick: { zh: "点一下要替谁付", en: "Tap who it's for" },
+  coverNobody: { zh: "别人都没有要转的了", en: "Nobody else has anything to pay" },
+  coverMany: { zh: "这 {n} 个人", en: "these {n} people" },
+  // (English has two: 小北 pays, you pay)
+  coverForOne: { zh: "{who}替{whom}付 {amount}", en: "{who} pays {amount} for {whom}" },
+  coverForUs: { zh: "{who}替{whom}付 {amount}", en: "{who} pay {amount} for {whom}" },
   coverSelf: { zh: "不用 TA 转了", en: "Lets it go" },
   coverOne: { zh: "{who}合成一个，后面记的账也算在一起", en: "{who} count as one from here on" },
   coverBetween: { zh: "随时能拆开。他们之间还不还，自己商量，这里不记。", en: "You can split them up at any time. Whether it is paid back is up to them. It isn't kept here." },

@@ -243,6 +243,16 @@ export type RogueView = {
   turn: string;
   /** whose draw it is now, or once the card that is up is done with: phones that are away are passed over (rooms from before it: the one after the drawer) */
   next?: string;
+  /** 慢慢来: this table takes its cards one at a time (data/rogue13.ts, PACE) */
+  slow?: boolean;
+  /** 慢慢来: who still has to drink before the next card, from when (the stamp) and until when at the latest */
+  rest?: { who: string[]; from: number; until: number } | null;
+  /** 报数: who has counted off so far, each on the right of the one before; null when nobody is */
+  line?: string[] | null;
+  /** everyone sits as they really do (RoomView.placed) */
+  seated?: boolean;
+  /** who has come since it was, and hasn't said whom they sit beside */
+  late?: string[];
   drawer: string | null;
   card: { rank: Rank; suit: Suit } | null;
   left: number;
@@ -336,10 +346,16 @@ export type TruthView = {
   rand?: boolean;
   /** the card on the table is one the table wrote */
   own?: boolean;
+  /** ...in which language (its words in that one say which card it is; its other half can come a moment later) */
+  wrote?: "zh" | "en";
+  /** ...and it has no other half yet: the phone of whoever was picked asks for one (lib/tongues.ts) */
+  bare?: true;
   /** ...or one that only comes up on a feast (data/truthFestive.ts): which */
   season?: Season;
   /** ...or one from around the world (data/truthWorld.ts): from where, and what people do there */
   from?: From;
+  /** 走心: one that brings friends closer (data/truthDare.ts) */
+  warm?: true;
   /** ...or one played with a piece of another game: which, and, once it has been played, how it went */
   guest?: Guest;
   shown?: TruthShown;
@@ -1845,6 +1861,8 @@ export type RoomView = {
   host: string;
   seats: SeatView[];
   penalty: string;
+  /** ...in both languages, when the host typed it and their phone has had it put into the other (a screen shows its own: online/RoomContext.tsx) */
+  penaltyBoth?: T;
   front: number;
   game: GameView | null;
   /** which game is on, even when this view leaves its details out (a big screen) */
@@ -1934,7 +1952,7 @@ export type Action =
   | { a: "buddy"; pen: string; line?: string }
   /** 流氓十三张: she says something, asked by whoever is her, or by those she drinks with once they have called her */
   | { a: "lady"; pen: string; line: string }
-  | { a: "penalty"; text: string }
+  | { a: "penalty"; text: string; both?: T }
   | { a: "g"; g: GameAction };
 
 /** Drawing ops; coordinates are 0..1 of the plate, width is a fraction of the plate size. */

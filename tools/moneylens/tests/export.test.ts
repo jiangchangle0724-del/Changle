@@ -172,3 +172,33 @@ test("browser download makes a Blob and temporary download link, then removes it
     else Reflect.deleteProperty(globalThis, "document");
   }
 });
+
+test("an iPhone's app on the home screen gives the file by the phone's own sheet, over the page; put away again it was not given; anywhere else, and where the sheet is not to be had, it is a download", async (t) => {
+  const { giveFile } = await import("../web/app/ui/aside");
+  const was = { document: Object.getOwnPropertyDescriptor(globalThis, "document"), navigator: Object.getOwnPropertyDescriptor(globalThis, "navigator") };
+  let downloads = 0;
+  const shared: File[] = [];
+  const phone = (standalone: boolean | undefined, share: (() => Promise<void>) | null, can = true): void =>
+    Object.defineProperty(globalThis, "navigator", { configurable: true, value: { standalone, ...(share ? { canShare: ({ files }: { files: File[] }) => can && files.length === 1, share: ({ files }: { files: File[] }) => (shared.push(...files), share()) } : {}) } }) as unknown as void;
+  Object.defineProperty(globalThis, "document", { configurable: true, value: { documentElement: {}, createElement: () => ({ click: () => downloads++, remove: () => {} }), body: { appendChild: () => {} } } });
+  t.mock.method(URL, "createObjectURL", () => "blob:invented");
+  t.mock.method(globalThis, "setTimeout", () => 0);
+  const refused = (name: string) => () => Promise.reject(Object.assign(new Error("no"), { name }));
+  const give = (): Promise<boolean> => giveFile("a,b\n1,2\n", "moneylens-2026.csv", "text/csv;charset=utf-8");
+  try {
+    phone(true, async () => {});
+    assert.deepEqual([await give(), downloads, shared.length], [true, 0, 1]);
+    assert.deepEqual([shared[0]!.name, shared[0]!.type, await shared[0]!.text()], ["moneylens-2026.csv", "text/csv;charset=utf-8", "a,b\n1,2\n"]);
+    phone(true, refused("AbortError"));
+    assert.deepEqual([await give(), downloads], [false, 0], "put away: nobody has it");
+    phone(true, refused("NotAllowedError"));
+    assert.deepEqual([await give(), downloads], [true, 1], "no sheet to be had");
+    for (const [standalone, share, can] of [[false, async () => {}, true], [undefined, async () => {}, true], [true, null, true], [true, async () => {}, false]] as const) {
+      phone(standalone, share, can);
+      assert.equal(await give(), true);
+    }
+    assert.deepEqual([downloads, shared.length], [5, 3], "a download, and no sheet, in Safari, on other phones, and where files cannot be shared");
+  } finally {
+    for (const name of ["document", "navigator"] as const) was[name] ? Object.defineProperty(globalThis, name, was[name]!) : Reflect.deleteProperty(globalThis, name);
+  }
+});

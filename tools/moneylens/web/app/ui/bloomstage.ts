@@ -53,7 +53,8 @@ export function stage(canvas: HTMLCanvasElement, { grown: open, bed, tapped, ove
       const part = i + 1, breeze = 0.035 * sway;
       flower.place.leanX = lean.x * mix(0.5, 1, e) + Math.cos(now / 1750 + part) * breeze - 0.12 * (1 - smooth(e));
       flower.place.leanY = lean.y * mix(0.5, 1, e) + Math.sin(now / 1300 + part) * breeze;
-      if (!row) return;
+      // (one by itself stands on nothing, also where there was a row of them before)
+      if (!row) return void (flower.stem = null);
       const bend = (i % 2 ? 1 : -1) * Math.min(4, wide * 0.07), long = foot - y, thick = mix(0.95, 2.7, smooth(e));
       flower.stem = {
         by: it.there(mix(own + bend, own + (w / 2 - own) * 0.06, e), mix(foot - long * 0.5, middle + (foot - middle) * 0.6, e), -0.3),

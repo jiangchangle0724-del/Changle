@@ -10,7 +10,7 @@ import { t, type Key } from "../i18n";
 import { appVersion, partsOf } from "../legal";
 import { BarList } from "./bars";
 import { monthText } from "./charts";
-import { dateText, downloadText } from "./aside";
+import { dateText, giveFile } from "./aside";
 import { amountText, Note, useLang } from "./common";
 import { choiceLabel, questionLabel } from "./Survey";
 import { countUsage } from "./usage";
@@ -94,7 +94,7 @@ export function OwnerResearch({ask,signedOut}: {ask:Ask;signedOut:()=>void}) {
         <div class="table-wrap" role="region" aria-label={t("researchOwner")} tabIndex={0}><table class="sample owner-table"><thead><tr><th>{t("researchGroup")}</th><th>{t("researchCategory")}</th><th>{t("researchContributors")}</th><th>{t("researchAverage")}</th></tr></thead>
           <tbody>{[...groups.values()].flatMap((group) => group.figures.map((f) => <tr key={group.name + f.currency + f.category}><td>{group.name || t("researchNone")}</td><td>{category(f.category)}</td><td>{f.peopleRounded}</td><td>{said(f)}</td></tr>))}</tbody></table></div>
       </details>
-      <button type="button" class="btn btn-quiet" onClick={() => downloadText(researchCsv(report), "moneylens-statistics.csv", "text/csv;charset=utf-8")}>{t("researchExport")}</button>
+      <button type="button" class="btn btn-quiet" onClick={() => void giveFile(researchCsv(report), "moneylens-statistics.csv", "text/csv;charset=utf-8")}>{t("researchExport")}</button>
     </>}
   </section>;
 }

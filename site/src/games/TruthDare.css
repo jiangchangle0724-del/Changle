@@ -1103,6 +1103,27 @@
   margin-left: auto;
   padding-bottom: var(--space-1);
 }
+/* 走心: a small heart in pink, filled */
+.td-warm {
+  display: inline-flex;
+}
+.td-warm .ui-pill {
+  --ui-tone: var(--gel-rose);
+}
+.td-warm svg {
+  fill: currentColor;
+}
+.td-own-near {
+  display: none;
+}
+@media (max-width: 359px) {
+  .td-own-far {
+    display: none;
+  }
+  .td-own-near {
+    display: inline;
+  }
+}
 .td-picks {
   grid-row: 2;
   container-type: size;
@@ -1607,6 +1628,10 @@
   .td-face .kind-tag > svg {
     display: none;
   }
+  /* (and closer buttons: “Truth” is wider than 真心话) */
+  .td-swap {
+    padding-inline: var(--space-2);
+  }
   /* (with flames after it, the two buttons beside it are words too) */
   .td-face-top:has(.td-flames) .td-swap svg {
     display: none;
@@ -1654,6 +1679,14 @@
   border-radius: 50%;
   background: radial-gradient(closest-side, var(--color-paper) 30%, var(--dp, var(--gel)));
   opacity: 0;
+}
+/* after a card of 走心: small hearts, each the right way up */
+.td-sparks[data-warm] i {
+  width: calc(var(--s) * 4px + 6px);
+  margin: calc(var(--s) * -2px - 3px) 0 0 calc(var(--s) * -2px - 3px);
+  border-radius: 0;
+  background: var(--gel-pink);
+  clip-path: polygon(50% 96%, 12% 58%, 3% 34%, 10% 14%, 27% 6%, 43% 12%, 50% 25%, 57% 12%, 73% 6%, 90% 14%, 97% 34%, 88% 58%);
 }
 
 /* ---------- 悄悄话 ---------- */
@@ -2000,11 +2033,20 @@
   color: var(--gel-amber);
 }
 .own-lead,
+.own-also,
 .own-count {
   margin: 0;
   color: var(--color-text-2);
   font-size: var(--text-sm);
   line-height: var(--leading);
+}
+/* (how the card somebody just wrote reads in the other language) */
+.own-also {
+  overflow-wrap: anywhere;
+}
+.own-also b {
+  color: var(--color-text);
+  font-weight: 600;
 }
 .own-list {
   display: grid;
@@ -2030,6 +2072,13 @@
   flex: 1;
   min-width: 0;
   overflow-wrap: anywhere;
+  line-height: var(--leading);
+}
+.own-text small {
+  display: block;
+  padding-bottom: var(--space-1);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
   line-height: var(--leading);
 }
 .own-empty {
@@ -2606,6 +2655,9 @@ span.people-name {
   .td-sparks i {
     animation: td-spark 760ms var(--ease-out) calc(var(--d) * 1ms + 180ms) both;
   }
+  .td-sparks[data-warm] i {
+    animation: td-heart 1100ms var(--ease-out) calc(var(--d) * 2ms + 180ms) both;
+  }
   .td-fuse[data-late] .td-fuse-bar b {
     animation: td-pop 1s var(--ease-out) infinite;
   }
@@ -2708,6 +2760,22 @@ span.people-name {
   100% {
     opacity: 0;
     transform: rotate(var(--a)) translateX(calc(var(--r) * 14px)) scale(0.5);
+  }
+}
+@keyframes td-heart {
+  0% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateX(calc(var(--r) * 5px)) rotate(calc(var(--a) * -1)) scale(0.4);
+  }
+  25% {
+    opacity: 1;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--a)) translateX(calc(var(--r) * 16px)) rotate(calc(var(--a) * -1)) translateY(-14px) scale(1);
   }
 }
 /* a finger flicking the bottle round: down on it, round a quarter turn, off (the hand stays upright) */

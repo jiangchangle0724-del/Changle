@@ -50,6 +50,7 @@ test("the files are asked for by their path alone: nothing of the request goes w
     { url: "https://assets.invalid/licences.txt", method: "GET", headers: [], body: false },
     { url: "https://assets.invalid/", method: "HEAD", headers: [], body: false },
   ]);
+  assert.equal((await get("/licences.txt")).headers.get("Content-Type"), "text/plain; charset=utf-8", "it begins in Chinese: a browser that has to guess gets that wrong");
 });
 
 test("the file, whole, or nothing: a redirect, a part, \"not changed\" or an error from the file store is not passed on", async () => {

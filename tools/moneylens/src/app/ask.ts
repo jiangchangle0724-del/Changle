@@ -5,7 +5,7 @@
  * the words around the figures. A question it does not wholly understand is never answered as if it did.
  */
 import { summarize } from "../core/analytics";
-import { CARD_PAYMENT, haystack, whoOf, writtenMerchant } from "../core/classify";
+import { CARD_BILL, CARD_PAYMENT, haystack, whoOf, writtenMerchant } from "../core/classify";
 import { addDays, addMonths, daysBetween, monthOf, type Day } from "../core/dates";
 import { parseAmount } from "../core/amounts";
 import { add, total } from "../core/money";
@@ -204,7 +204,7 @@ function alike(reach: ReadonlyMap<string, Reach>, today: Day, later: When, earli
 }
 
 /** What is paid and is no shop that anybody goes to. */
-const NO_SHOP: ReadonlySet<string> = new Set(["housing", "utilities", "insurance", "fees", "taxes", "subscriptions", "investing"]);
+const NO_SHOP: ReadonlySet<string> = new Set(["housing", "utilities", "insurance", "fees", "taxes", "subscriptions", "investing", CARD_BILL]);
 const inSubscriptions = inCategories(new Set(["subscriptions"]));
 
 /** `from`: who sent it, where it is somebody's part of what `merchant` was paid (ACC-10). */
@@ -437,12 +437,12 @@ function aheadStands(asked: Asked, home: Home, store: Store, today: Day, index: 
   return on < today ? null : answer({ about: "then", why: enough ? "enough" : "day", on, last, thens: thenOf(store, today, on) });
 }
 
-/** What came to the cards to pay them off, the newest first: said as the last time it was done, or as what it comes to in a time. */
+/** What came to the cards to pay them off, and what went to one that is not here, the newest first: said as the last time it was done, or as what it comes to in a time. */
 function paidToCard(store: Store, today: Day, ids: ReadonlySet<string> | null, when?: When): AskResult {
-  const rows = queryIndex(store).rows.filter(({ txn, account, classified }) => account.kind === "credit" && !account.closed && txn.amount > 0 && txn.posted <= today && (!ids || ids.has(account.id)) && (!when || covers(when, txn.posted))
-    && (classified.category === CARD_PAYMENT || txn.pair !== undefined));
-  const lines = rows.map(({ txn, account, classified }): Line => ({ id: txn.id, account: account.id, posted: txn.posted, currency: account.currency, merchant: account.name, category: classified.category ?? CARD_PAYMENT, value: txn.amount }));
-  const chips: Chip[] = [{ kind: "category", text: "还信用卡", without: "", ids: [CARD_PAYMENT], moved: true }, ...(when ? [{ kind: "time" as const, text: written(when), without: "", when: { ...when, named: true as const } }] : [])];
+  const rows = queryIndex(store).rows.filter(({ txn, account, classified }) => !account.closed && txn.posted <= today && (!when || covers(when, txn.posted)) && (account.kind === "credit"
+    ? txn.amount > 0 && (!ids || ids.has(account.id)) && (classified.category === CARD_PAYMENT || txn.pair !== undefined) : !ids && classified.category === CARD_BILL));
+  const lines = rows.map(({ txn, account, classified }): Line => ({ id: txn.id, account: account.id, posted: txn.posted, currency: account.currency, merchant: account.kind === "credit" ? account.name : lineMerchant(txn, classified), category: classified.category ?? CARD_PAYMENT, value: Math.abs(txn.amount) }));
+  const chips: Chip[] = [{ kind: "category", text: "还信用卡", without: "", ids: [CARD_PAYMENT, CARD_BILL], moved: true }, ...(when ? [{ kind: "time" as const, text: written(when), without: "", when: { ...when, named: true as const } }] : [])];
   return { status: "answer", intent: when ? "list" : "latest", chips, income: false, ...(when ? { when } : {}), results: [...group(lines, (l) => l.currency)].map(([currency, of]) => ({
     currency, value: when ? sum(of) : of[0]!.value, ...evidence(of), bars: [], label: of[0]!.merchant, on: of[0]!.posted, extreme: "line", lines: shownLines(of, true) })) };
 }

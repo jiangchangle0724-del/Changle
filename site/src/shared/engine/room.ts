@@ -51,6 +51,8 @@ export type RoomData = {
   seats: SeatData[];
   banned: string[];
   penalty: string;
+  /** the same in both languages (RoomView.penaltyBoth) */
+  penaltyBoth?: T;
   front: number;
   /** who the host has put where they really sit (RoomView.placed) */
   placed?: string[];
@@ -114,6 +116,8 @@ export type Output = {
 
 /** Nobody has played here for so long, and nobody is here: the table is over (Steve, 2026-12-25: 「这个桌子没有玩超过五小时后就可以关闭了」). */
 const OVER_AFTER = 5 * 3600_000;
+/** Nobody has been here for so long: the table's clocks stand still, and go on from there when somebody is again. */
+const STILL_AFTER = 10 * 60_000;
 const HOST_GRACE = 25_000;
 /** A seat left by 回大厅 is kept this long, as if its phone had only dropped: sometimes it was a slip (Steve, 2026-12-24). */
 const LEAVE_GRACE = 30_000;
@@ -215,6 +219,8 @@ export class RoomEngine {
   private quietAct = false;
   /** what is going on now is somebody playing, not a phone waking up or dropping off (RoomData.played) */
   private playing = false;
+  /** what is going on now is the table's own clock */
+  private ticked = false;
 
   constructor(
     public d: RoomData,
@@ -239,8 +245,10 @@ export class RoomEngine {
     if (o.changed) o.light = false;
     if (o.changed || o.light) {
       this.d.v += 1;
-      this.d.touched = this.h.now();
+      // (what its own clocks do with nobody there, nobody has done)
+      if (!this.ticked || !this.empty) this.d.touched = this.h.now();
     }
+    this.ticked = false;
     return o;
   }
 
@@ -258,7 +266,12 @@ export class RoomEngine {
    * wakes up on the table's page and goes back to sleep kept it alive for days, and the home page went on offering it.
    */
   get over() {
-    return this.h.now() >= this.overAt && !this.onlineCount() && !(this.d.screens ?? 0);
+    return this.h.now() >= this.overAt && this.empty;
+  }
+
+  /** Nobody is here: neither a phone nor a big screen. */
+  private get empty() {
+    return !this.onlineCount() && !(this.d.screens ?? 0);
   }
 
   onlineCount() {
@@ -623,10 +636,7 @@ export class RoomEngine {
         const here = this.players();
         if (!host || list.length !== here.length || !here.every((s) => list.includes(s.id))) return;
         if (d.game && !this.gameDef()?.def.reseat?.(d.game.s)) return;
-        const order = here.map((s) => s.id).sort((p, q) => list.indexOf(p) - list.indexOf(q));
-        d.seats = [...order.map((id) => here.find((s) => s.id === id)!), ...d.seats.filter((s) => s.watch)];
-        d.placed = order;
-        this.out.changed = true;
+        this.sit(here.map((s) => s.id).sort((p, q) => list.indexOf(p) - list.indexOf(q)));
         return;
       }
       case "look": {
@@ -832,6 +842,7 @@ export class RoomEngine {
         pen.drank.push(pid);
         this.event({ k: "drank", pid, pen: pen.id });
         this.out.persist = true;
+        if (d.game && this.gameDef()?.def.drank?.(d.game.s, pid, this.api(), pen.at)) this.out.changed = true;
         return;
       }
       case "buddy": {
@@ -857,6 +868,8 @@ export class RoomEngine {
       case "penalty": {
         if (!host) return;
         d.penalty = clean(a.text, 24);
+        const both = { zh: clean(a.both?.zh, 48), en: clean(a.both?.en, 48) };
+        d.penaltyBoth = both.zh && both.en && (both.zh === d.penalty || both.en === d.penalty) ? both : undefined;
         this.out.changed = true;
         return;
       }
@@ -1153,8 +1166,9 @@ export class RoomEngine {
 
   /* ---------------- time ---------------- */
 
+  /** When one of its clocks is due next. None is once the table has stood empty for a while: a round that starts the next by itself went on for nobody, all night. */
   nextAlarm(): number | null {
-    if (!this.d.timers.length) return null;
+    if (!this.d.timers.length || (this.empty && this.h.now() - this.d.touched >= STILL_AFTER)) return null;
     return Math.min(...this.d.timers.map((x) => x.at));
   }
 
@@ -1166,6 +1180,7 @@ export class RoomEngine {
       if (!ready) return;
       this.d.timers = this.d.timers.filter((x) => x !== ready);
       this.out.changed = true;
+      this.ticked = true;
       if (ready.key === "host-away") {
         // the host is still away: a player who is here takes the table. Nobody here? It waits for
         // the next one to arrive or come back (hostAway starts the clock again)
@@ -1195,8 +1210,7 @@ export class RoomEngine {
         continue;
       }
       if (ready.key.startsWith("pen:")) {
-        const p = ready.data as { who: string[]; kind: PenaltyKind; note?: T; buddy?: string; say?: T; times?: number; much?: T; glass?: [number, number]; quiet?: boolean };
-        this.penalty(p.who, p.kind, p.note, { buddy: p.buddy, say: p.say, times: p.times, much: p.much, glass: p.glass, quiet: p.quiet });
+        this.lands(ready.data);
         continue;
       }
       if (ready.key.startsWith("g:")) {
@@ -1253,8 +1267,9 @@ export class RoomEngine {
         ...(s.feel && s.feel.until > this.h.now() ? { feel: s.feel } : {}),
       })),
       penalty: d.penalty,
+      ...(d.penaltyBoth ? { penaltyBoth: d.penaltyBoth } : {}),
       front: d.front,
-      ...(d.placed && this.players().every((s) => d.placed!.includes(s.id)) ? { placed: true } : {}),
+      ...(this.placed() ? { placed: true } : {}),
       playing: d.game?.id ?? null,
       screens: d.screens ?? 0,
       ...(d.mute ? { mute: true } : {}),
@@ -1414,6 +1429,25 @@ export class RoomEngine {
     this.out.persist = true;
   }
 
+  /** A penalty that was given a while to wait. */
+  private lands(data: unknown) {
+    const p = data as { who: string[]; kind: PenaltyKind; note?: T; buddy?: string; say?: T; times?: number; much?: T; glass?: [number, number]; quiet?: boolean };
+    this.penalty(p.who, p.kind, p.note, { buddy: p.buddy, say: p.say, times: p.times, much: p.much, glass: p.glass, quiet: p.quiet });
+  }
+
+  /** Everyone where they really sit: `order` is all the players, as a clock goes round the table. */
+  private sit(order: string[]) {
+    const d = this.d;
+    const here = this.players();
+    d.seats = [...order.map((id) => here.find((s) => s.id === id)!), ...d.seats.filter((s) => s.watch)];
+    d.placed = order;
+    this.out.changed = true;
+  }
+  /** Whether everyone at the table has been put where they really sit. */
+  private placed() {
+    return !!this.d.placed && this.players().every((s) => this.d.placed!.includes(s.id));
+  }
+
   /** The seats in the games: everyone at the table except those just watching. */
   private players() {
     return this.d.seats.filter((s) => !s.watch);
@@ -1458,11 +1492,22 @@ export class RoomEngine {
       name: (pid: string) => this.d.seats.find((s) => s.id === pid)?.name ?? "",
       isHost: (pid: string) => pid === this.d.host,
       nameOf: (pid: string) => this.d.seats.find((s) => s.id === pid)?.name ?? "",
+      placed: this.placed(),
+      sit: (order: string[]) => {
+        const here = this.players();
+        if (order.length === here.length && here.every((s) => order.includes(s.id))) this.sit(order);
+      },
       isOwner: (pid: string) => this.d.seats.some((s) => s.id === pid && !!s.owner),
       anyDay: !!h.anyDay,
       next: (after, among) => step(after, among, 1),
       prev: (before, among) => step(before, among, -1),
       penalty: (who, kind, note, opts) => this.penalty(who, kind, note, opts),
+      land: () => {
+        const waiting = this.d.timers.filter((x) => x.key.startsWith("pen:")).sort((p, q) => p.at - q.at);
+        if (!waiting.length) return;
+        this.d.timers = this.d.timers.filter((x) => !waiting.includes(x));
+        waiting.forEach((x) => this.lands(x.data));
+      },
       fx: (fx, pid, data) => this.fx(fx, pid, data),
       won: (pids) => {
         const p = this.d.play;

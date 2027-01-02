@@ -1,4 +1,5 @@
 import { Check } from "lucide-react";
+import { AV_COLORS } from "../account/Avatar";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { allBut, PenaltyStamp } from "../components/PenaltyStamp";
 import { haptic } from "../lib/sfx";
@@ -20,19 +21,38 @@ export { useReactionLabel } from "./reactions";
 /* (a file of its own: the stamp and its glass come with the first game, not with the table: OnlineRoom.tsx) */
 
 export function NetPenaltyLayer() {
-  const { pens, dismissPen, me, nameOf, room, act, drank } = useRoom();
+  const { pens, dismissPen, me, nameOf, room, act, drank, now } = useRoom();
   const { ui, tr, lang, sound } = useStore();
   const custom = usePenaltyText().isCustom;
-  const pen = pens[0] ?? null;
+  // (流氓十三张: one's own before anybody else's, or a phone could be watching while its owner owes a drink; of the others' only the
+  // latest, or it could be showing who drank a card ago)
+  const own1st = room?.game?.id === "rogue";
+  const news = own1st ? pens.filter((p) => !p.who.includes(me) || p.kind === "safe") : [];
+  const pen = (own1st ? pens.find((p) => p.who.includes(me) && p.kind !== "safe") ?? news[news.length - 1] : pens[0]) ?? null;
+  const old = news.slice(0, -1).map((p) => p.id).join();
+  useEffect(() => {
+    if (old) old.split(",").forEach(dismissPen);
+  }, [old, dismissPen]);
+  const penId = pen?.id ?? "";
   const [called, setCalled] = useState<string | null>(null);
   const [mineDone, setMineDone] = useState<string | null>(null);
 
   const mine = !!pen && pen.who.includes(me) && pen.kind !== "safe";
+  // 流氓十三张: only the phone of whoever drinks slams and turns red; the others watch them (Steve, 01-01: 人多之后玩起来就很混乱),
+  // and at a big table nobody draws until they have drunk (慢慢来: data/rogue13.ts, PACE)
+  const rogue = room?.game?.id === "rogue" ? room.game : null;
+  const watches = !!rogue && !!pen && !mine && pen.kind !== "safe";
+  const waits = watches && !!rogue.rest && pen.who.some((id) => rogue.rest!.who.includes(id));
+  // (somebody answered 神经病 while this phone has a card to play, or a round is on: it isn't covered for that; the table shows who drinks)
+  const round = rogue?.phase === "garden" || rogue?.phase === "grab" || rogue?.phase === "sevens";
+  const busy = watches && (round || (rogue.drawer === me && rogue.phase !== "draw" && rogue.phase !== "done"));
+  useEffect(() => {
+    if (busy && penId) dismissPen(penId);
+  }, [busy, penId, dismissPen]);
   const drankIds = pen ? drank[pen.id] ?? [] : [];
   const iDrank = !!pen && (drankIds.includes(me) || mineDone === pen.id);
   // One call per penalty. The stamp plays its entrance whenever its call changes, so a fresh
   // object on every render replayed the whole stamp each time someone tapped "I drank".
-  const penId = pen?.id ?? "";
   const call = useMemo(
     () => (pen ? { who: pen.kind === "everyone" ? [] : pen.who.map((pid) => nameOf(pid)), kind: pen.kind, note: pen.note ? tr(pen.note) : undefined, say: pen.say ? tr(pen.say) : undefined, times: pen.times, much: pen.much ? tr(pen.much) : undefined, glass: pen.glass } : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -76,13 +96,25 @@ export function NetPenaltyLayer() {
   // it away when they are done: this is only in case it doesn't); with 小姐 on, once she has finished; and
   // whoever is her has time to come over
   const long = !!own;
+  const waited = useRef("");
   const said = lady.now ? `${lady.now.n}${lady.now.talking}` : "";
   useEffect(() => {
     if (!pen || mine || lady.now?.talking) return;
-    const id = window.setTimeout(() => dismissPen(pen.id), pen.kind === "safe" ? 2600 : long ? 40_000 : amHer ? 9000 : said ? 3000 : 4200);
+    if (waits) {
+      waited.current = pen.id;
+      return;
+    }
+    const id = window.setTimeout(() => dismissPen(pen.id), waited.current === pen.id ? 900 : pen.kind === "safe" ? 2600 : long ? 40_000 : amHer ? 9000 : said ? 3000 : 4200);
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pen, mine, long, said, amHer, dismissPen]);
+  }, [pen, mine, long, said, amHer, waits, dismissPen]);
+  // (whoever is next may go ahead all the same, once they have waited a while)
+  const [patient, setPatient] = useState("");
+  useEffect(() => {
+    if (!waits) return;
+    const id = window.setTimeout(() => setPatient(penId), 5000);
+    return () => window.clearTimeout(id);
+  }, [waits, penId]);
 
   // 流氓十三张: the next player draws without waiting, and the new card takes other people's stamps off this phone
   const deal = room?.game?.id === "rogue" ? room.game.left : null;
@@ -92,7 +124,7 @@ export function NetPenaltyLayer() {
     if (deal !== null) others.current.forEach((id) => dismissPen(id));
   }, [deal, dismissPen]);
 
-  if (!pen || !room || !call) return null;
+  if (!pen || !room || !call || busy) return null;
   const everyone = pen.kind === "everyone";
   // nobody drinks when the table has its own penalty (or the game named one): they did it
   const doneMark = custom || pen.say ? ui("doneMark") : ui("drankMark");
@@ -115,10 +147,10 @@ export function NetPenaltyLayer() {
       {pen.who.map((pid) => {
         const done = drankIds.includes(pid);
         return (
-          <span key={pid} className={`stamp-name ${done ? "is-done" : ""}`}>
+          <span key={pid} className={`stamp-name ${done ? "is-done" : ""}`} style={watches && colors ? { color: AV_COLORS[colors[pid] ?? 0] } : undefined}>
             {!colors && <SeatFace seat={room?.seats.find((x) => x.id === pid)} size={34} className="stamp-face" />}
-            {nameOf(pid)}
-            {pid === me && <span className="stamp-you">{ui("you")}</span>}
+            {rogue && pid === me ? <b className="stamp-me">{lang === "zh" ? "你" : "You"}</b> : nameOf(pid)}
+            {!rogue && pid === me && <span className="stamp-you">{ui("you")}</span>}
             {done && <Check size={22} strokeWidth={3} aria-label={doneMark} />}
           </span>
         );
@@ -131,6 +163,34 @@ export function NetPenaltyLayer() {
 
   const askHer = amHer || (hosted && mine && called === pen.id) ? <LadyButton here={!!lady.now} onAsk={() => askLady("lady")} small={mine} /> : null;
   const company = hosted ? { button: askHer, stage: lady.now && ladyLine(lady.now.id) ? <Lady {...lady.now} lang={lang} name={buddyName} /> : null } : undefined;
+
+  /** They will do it later: the table needn't wait for it. */
+  const later = () => {
+    // (an older one, with another to come: the table goes on waiting for that)
+    if (rogue?.rest && now() >= rogue.rest.from - 300 && pens.filter((p) => p.who.includes(me)).length === 1) act({ a: "g", g: { x: "enough", me: true } });
+    dismissPen(pen.id);
+  };
+  const next = rogue?.next;
+  const upNext = watches && next && !askHer ? (
+    next === me ? (
+      waits && patient !== penId ? (
+        <p className="stamp-next">{lang === "zh" ? (custom ? "罚完就轮到你" : "喝完就轮到你") : "You're up next"}</p>
+      ) : (
+        <button
+          type="button"
+          className={`btn btn-lg ${waits ? "btn-ghost" : "btn-porcelain"}`}
+          onClick={() => {
+            if (waits) act({ a: "g", g: { x: "enough" } });
+            dismissPen(pen.id);
+          }}
+        >
+          {waits ? (lang === "zh" ? "不等了，我先抽" : "I'll draw now") : lang === "zh" ? "轮到我了" : "My turn"}
+        </button>
+      )
+    ) : rogue.slow ? (
+      <p className="stamp-next">{pen!.who.length === 1 && pen!.who[0] === next ? (lang === "zh" ? (custom ? "罚完就轮到 TA 抽" : "喝完就轮到 TA 抽") : "Then it's their turn") : lang === "zh" ? `下一个抽牌：${nameOf(next)}` : `Draws next: ${nameOf(next)}`}</p>
+    ) : null
+  ) : null;
 
   const actions = mine && own?.button ? (
     own.button
@@ -174,18 +234,20 @@ export function NetPenaltyLayer() {
         {askHer ? (
           <div className="stamp-row">
             {askHer}
-            <button type="button" className="btn btn-ghost" onClick={() => dismissPen(pen.id)}>
+            <button type="button" className="btn btn-ghost" onClick={later}>
               {ui("later")}
             </button>
           </div>
         ) : (
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => dismissPen(pen.id)}>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={later}>
             {ui("later")}
           </button>
         )}
       </div>
     )
-  ) : undefined;
+  ) : (
+    (watches && (askHer ?? upNext)) || undefined
+  );
 
   return (
     <PenaltyStamp
@@ -207,6 +269,7 @@ export function NetPenaltyLayer() {
       )}
       company={company}
       scene={!!own}
+      watch={watches ? document.querySelector(".rgp.is-net") : null}
     />
   );
 }

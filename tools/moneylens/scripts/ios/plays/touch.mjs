@@ -145,4 +145,7 @@ export default async (h) => {
   await h.wait(9000);
   await h.shot("files");
   h.check((await h.js("window.chose").catch(() => "unknown")) !== false, "the press on 选择文件 was Safari's own");
+  // (put away again: the next play would press on it)
+  await h.glass({ do: "pull", x: 200, y: 110, tx: 200, ty: 820, s: 0.05, speed: 1800, end: 0 });
+  await h.wait(2500);
 };

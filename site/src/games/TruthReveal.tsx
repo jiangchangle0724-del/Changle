@@ -1,15 +1,18 @@
 import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode, type Ref, type RefObject, type SyntheticEvent } from "react";
+import { Heart } from "lucide-react";
+import type { Lang } from "../i18n";
 import { EASE, reduced } from "../lib/motion";
+import { Pill } from "../ui";
 import "./TruthDare.css";
 
 /* ---------- sparks, when something goes right ---------- */
 
 const BITS = Array.from({ length: 16 }, (_, i) => ({ a: i * 22.5 + ((i * 47) % 19) - 9, r: 3.2 + ((i * 31) % 7) / 3, d: ((i * 13) % 5) * 18, s: 1 + (i % 3) }));
 
-/** A handful of light thrown out from the middle once. */
-export function Sparks({ className = "" }: { className?: string }) {
+/** A handful of light thrown out from the middle once. `warm`: after a card of 走心 they're hearts. */
+export function Sparks({ className = "", warm = false }: { className?: string; warm?: boolean }) {
   return (
-    <span className={`td-sparks ${className}`} aria-hidden="true">
+    <span className={`td-sparks ${className}`} data-warm={warm || undefined} aria-hidden="true">
       {BITS.map((s, i) => (
         <i key={i} style={{ "--a": `${s.a}deg`, "--r": s.r, "--d": s.d, "--s": s.s } as CSSProperties} />
       ))}
@@ -105,6 +108,36 @@ export function WhoUp({ ref, place, face, name, children }: { ref: Ref<HTMLDivEl
     </div>
   );
 }
+
+/** Beside the name: somebody here wrote this card. `here`: on one phone it's 你们, at a table 大家. (The narrowest phone keeps that room for the name: fewer words in English.) */
+export const OwnPill = ({ lang, here = false }: { lang: Lang; here?: boolean }) => (
+  <Pill tone="warning">
+    {lang === "zh" ? (
+      here ? "你们出的" : "大家出的"
+    ) : (
+      <span>
+        Your <span className="td-own-far">group's card</span>
+        <span className="td-own-near">own</span>
+      </span>
+    )}
+  </Pill>
+);
+
+/** ...or the card is one of those that bring friends closer (data/truthDare.ts: `warm`). */
+export const WarmPill = ({ lang }: { lang: Lang }) => (
+  <span className="td-warm">
+    <Pill icon={Heart}>
+      {lang === "zh" ? (
+        "走心"
+      ) : (
+        <span>
+          <span className="td-own-far">From the heart</span>
+          <span className="td-own-near">Warm</span>
+        </span>
+      )}
+    </Pill>
+  </span>
+);
 
 /* ---------- a keyboard ---------- */
 

@@ -130,6 +130,7 @@ class Yt {
 
 const w = globalThis as unknown as Record<string, unknown>;
 w.window = globalThis;
+w.addEventListener = w.removeEventListener = () => {};
 w.document = { createElement: () => ({ remove() {} }), head: { appendChild() {} }, visibilityState: "visible", addEventListener() {}, removeEventListener() {} };
 w.YT = { Player: Yt };
 w.__tubeTapFirst = w.__tubeIos = IOS;

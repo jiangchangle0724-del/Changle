@@ -28,8 +28,8 @@ import { isKnown } from "./currencies";
 import { CurrencyPills } from "./CurrencyPills";
 import { abroad, amountOf, blankDraft, changed, draftLike, draftOf, draftProblem, extrasOf, extrasOver, newExpense, paidOf, payersOf, payersProblem, payIn, rated, readInto, saying, shareBy, sharers, splitOf, spreadRest, startedFrom, typeFor, withOneMore, withRest, type Draft, type How, type Kept } from "./draft";
 import { currencyName, currencyShort, dayBefore, decimalsOf, localDay, money, typed } from "./format";
-import { asAmountText, press, totalOf, type Key } from "./input";
-import { doneLeaves, enterGoesTo } from "./keys";
+import { asAmountText, keyed, pickAmount, there, totalOf, type Key } from "./input";
+import { allPicked, doneLeaves, enterGoesTo } from "./keys";
 import { CATEGORY_WORD, dayLabel, extrasText, nameFor, namesOf, rollOf, spentOn } from "./lines";
 import { DETAIL_MAX, DETAILS, isDay, NOTE_MAX, staying, type Detail } from "./ops";
 import { CATEGORIES, CATEGORY_GEL, type Category } from "./categories";
@@ -79,6 +79,9 @@ type Props = {
 };
 
 
+/** Two taps this close are one gesture. */
+const TWICE = 400;
+
 /** Where this phone remembers it has said an account's photos are filling up (said once, until they go back under). */
 const WARNED = "changle.split.photoWarned";
 
@@ -88,8 +91,9 @@ export function AddExpense({ ledger, me, editing, like, told, title, lang, onClo
   const decimals = decimalsOf(ledger.currency);
   // What 记一笔 starts as without a kept draft: a blank one, one like another, or the expense as
   // saved; and what that was, to tell a kept draft whose expense has changed since (draft.ts, Kept).
+  // Whatever amount it starts with was there already: a digit takes its place (input.ts, keyed).
   const [start] = useState(() => ({
-    draft: editing ? draftOf(editing, ledger) : like ? draftLike(like, ledger, Date.now()) : told ?? blankDraft(ledger, me, Date.now()),
+    draft: there(editing ? draftOf(editing, ledger) : like ? draftLike(like, ledger, Date.now()) : told ?? blankDraft(ledger, me, Date.now())),
     files: editing?.files ?? [],
     from: startedFrom(editing ?? like),
   }));
@@ -110,8 +114,9 @@ export function AddExpense({ ledger, me, editing, like, told, title, lang, onClo
   const away = abroad(draft, ledger);
   // the turn for the odd cents this expense has (or will get), so the parts shown are the parts recorded
   const rot = useMemo(() => editing?.rot ?? nextRot(ledger), [ledger, editing]);
-  // (whatever changes, by amounts whoever nobody typed a figure for takes up the rest: draft.ts, withRest)
-  const setDraft = (to: Draft | ((d: Draft) => Draft)) => setRaw((d) => withRest(typeof to === "function" ? to(d) : to, ledger, rot));
+  // (whatever changes, by amounts whoever nobody typed a figure for takes up the rest: draft.ts, withRest;
+  // and a picked amount is let go of)
+  const setDraft = (to: Draft | ((d: Draft) => Draft)) => setRaw((d) => withRest(pickAmount(typeof to === "function" ? to(d) : to, false), ledger, rot));
   // (and whoever came in just now takes theirs up once the ledger has them)
   useEffect(() => setDraft((d) => d), [ledger.members.length]);
   // Only an editable ledger opens AddExpense. Freeze the suggestions as it opens, even across a meal boundary.
@@ -178,7 +183,7 @@ export function AddExpense({ ledger, me, editing, like, told, title, lang, onClo
       // (one sent from here goes from the server, just below); nothing, when nothing was changed.
       if (!finished.current) {
         const keep = filesNow.current.filter((f) => !sentHere.current.has(f));
-        const d = draftNow.current;
+        const d = pickAmount(draftNow.current, false);
         keepNow.current?.(changed(d, keep, start.draft, start.files) ? { draft: d, files: keep, dayPicked: dayPicked.current, from: start.from, at: Date.now() } : null);
       }
       if (!saved.current) for (const f of sentHere.current) dropPhoto(ledger.id, f);
@@ -231,7 +236,7 @@ export function AddExpense({ ledger, me, editing, like, told, title, lang, onClo
     // (a total the currency can't be, like cents in yen: none)
     const filled = readInto(d, got, ledger, fxNow.current?.rates, Date.now(), dayPicked.current);
     if (!filled) return setReading("none");
-    setDraft(filled);
+    setDraft(there(filled));
     setFromReceipt(`${filled.currency} ${got.total}`);
     setJustRead(true);
     setReading(null);
@@ -259,7 +264,7 @@ export function AddExpense({ ledger, me, editing, like, told, title, lang, onClo
       return setReading("none");
     }
     const filled = read.every((r) => sameBill(r.said, read[0].said)) ? read.map((r) => r.filled).reduce(joinBill) : read[0].filled;
-    setDraft(filled);
+    setDraft(there(filled));
     setFromReceipt(`${filled.currency} ${filled.text}`);
     setJustRead(true);
     setReading(null);
@@ -334,16 +339,28 @@ export function AddExpense({ ledger, me, editing, like, told, title, lang, onClo
     openSignIn();
   };
 
-  const type = (k: Key) => {
+  // How many keys had nowhere to go (a digit after the cents of an amount typed here): each shakes the
+  // amount a little, so a key pressed is never met with nothing.
+  const [stuck, setStuck] = useState(0);
+  const type = (k: Key, held?: boolean) => {
     setReading((r) => (r === "none" || r === "members" ? null : r));
     setJustRead(false);
-    setDraft((d) => {
-      // amounts being added up go on from where they were, while they still come to the amount
-      const dec = decimalsOf(d.currency);
-      const now = press(d.terms !== undefined && totalOf(d.terms, dec) === d.text ? d.terms : d.text, k, dec);
-      return now.includes("+") ? { ...d, terms: now, text: totalOf(now, dec) } : { ...d, terms: undefined, text: now };
-    });
+    const key = (d: Draft) => keyed(d, k, decimalsOf(d.currency), held);
+    if (k !== "back" && key(draftNow.current) === draftNow.current) setStuck((n) => n + 1);
+    setDraft(key);
   };
+  // The amount tapped is picked, and the next key takes its place; tapped again, let go (but not by the
+  // second tap of two in a row: people tap twice to pick a word). Going on to anything else lets go too.
+  const isPicked = !!draft.pad?.picked;
+  const pickedAt = useRef(0);
+  const tapAmount = (at: number) => {
+    if (isPicked && at - pickedAt.current < TWICE) return;
+    pickedAt.current = at;
+    setRaw((d) => pickAmount(d, !isPicked));
+  };
+  useEffect(() => {
+    if (sheet || photos) setDraft((d) => d);
+  }, [sheet, photos]);
 
   // a swipe across the amount deletes its last digit, as a calculator's does
   const swipe = useSwipeDelete(() => type("back"));
@@ -404,7 +421,11 @@ export function AddExpense({ ledger, me, editing, like, told, title, lang, onClo
   const fresh = fromReceipt === `${draft.currency} ${draft.text}`;
   // (a refund has no tip or tax)
   const extras = draft.refund ? { tip: null, tax: null } : extrasOf(draft);
-  const extrasSaid = extrasText(extras.tip, extras.tax, draft.currency, lang);
+  // (the first digits of an amount typed over a receipt's come to less than its tip and tax: the line keeps
+  // its place, unseen, so that nothing under it moves while the rest is typed)
+  const unseen = !!draft.text && !draft.refund && extrasOver(draft);
+  const inPaid = (text: string) => toMinor(text, decimalsOf(draft.currency));
+  const extrasSaid = unseen ? extrasText(inPaid(draft.tip), inPaid(draft.tax), draft.currency, lang) : extrasText(extras.tip, extras.tax, draft.currency, lang);
   // (a receipt going and being read while nothing has been typed: its scan is where the amount will
   // be. Something typed stands, and the reading's amount would not go in, so the scan stops there)
   const scanning = reading === "busy" && !draft.text;
@@ -529,11 +550,15 @@ export function AddExpense({ ledger, me, editing, like, told, title, lang, onClo
             aria-label={say(lang, "amount")}
             onAnimationEnd={() => setJustRead(false)}
           >
-            {shown}
+            {/* (drawn anew each time a key had nowhere to go, so it shakes each time) */}
+            <span key={stuck} className={`split-figure-said${isPicked ? " is-picked" : ""}${stuck ? " is-stuck" : ""}`}>
+              {shown}
+            </span>
           </output>
+          {draft.text && !scanning && <button type="button" className="split-add-pick" aria-label={say(lang, "pickAmount")} aria-pressed={isPicked} onClick={(e) => tapAmount(e.timeStamp)} />}
           {scanning && <Scanning currency={draft.currency} lang={lang} />}
           {comes && (
-            // the whole block answers the tap: the line alone would be too thin a thing to press
+            // (the line is too thin a thing to press: with no amount to tap, the whole block answers; else all of it under the amount, split.css)
             <button type="button" className={`split-add-comes${comes.loud ? " is-loud" : ""}`} onClick={() => setSheet("rate")}>
               <span>
                 {comes.loud && <CircleAlert aria-hidden="true" />}
@@ -564,8 +589,8 @@ export function AddExpense({ ledger, me, editing, like, told, title, lang, onClo
             </p>
           )}
           {extrasLine && (
-            // (like the rate's line: the whole block answers the tap, the line at its foot)
-            <button type="button" className="split-add-extras" onClick={() => setSheet("details")}>
+            // (like the rate's line)
+            <button type="button" className={`split-add-extras${unseen ? " is-unseen" : ""}`} onClick={() => setSheet("details")}>
               <span>
                 <span>{extrasLine}</span>
                 <span className="ui-visually-hidden"> {say(lang, "changeDetails")}</span>
@@ -695,7 +720,7 @@ export function AddExpense({ ledger, me, editing, like, told, title, lang, onClo
         onFill={(d) => {
           // (a day said is a day picked: a receipt read afterwards doesn't change it)
           if (d.date !== draft.date) dayPicked.current = true;
-          setDraft(d);
+          setDraft(d.text === draft.text ? d : there(d));
           setSheet(null);
         }}
       />
@@ -868,6 +893,7 @@ function RateSheet({ open, onClose, ledger, lang, draft, fx, onChange }: { open:
               inputMode="decimal"
               value={draft.rate}
               onChange={(e) => set(asRateText(e.target.value))}
+              onFocus={allPicked}
               onKeyDown={doneLeaves}
               placeholder={today || "0"}
               aria-label={say(lang, "rateFor", { from: currencyName(draft.currency, lang), to: currencyName(ledger.currency, lang) })}
@@ -1024,6 +1050,7 @@ function DetailsSheet({
                 <input
                   value={draft[k]}
                   onChange={(e) => onExtras({ [k]: asAmountText(e.target.value, decimalsOf(draft.currency)) })}
+                  onFocus={allPicked}
                   onKeyDown={doneLeaves}
                   inputMode="decimal"
                   enterKeyHint="done"
@@ -1133,6 +1160,7 @@ function PayerSheet({ open, onClose, ledger, me, next, lang, title, draft, onCha
                   inputMode={decimals ? "decimal" : "numeric"}
                   value={draft.payers?.[m.id] ?? ""}
                   onChange={(e) => onChange({ ...draft, payers: { ...draft.payers, [m.id]: asAmountText(e.target.value, decimals) } })}
+                  onFocus={allPicked}
                   onKeyDown={doneLeaves}
                   placeholder="0"
                   aria-label={say(lang, "paidFor", { who: m.name })}
@@ -1407,6 +1435,7 @@ function ShareSheet({
                   // (a figure nobody typed is there as a hint: what the rest comes to for them)
                   value={draft.rest?.includes(m.id) ? "" : (draft.amounts[m.id] ?? "")}
                   onChange={(e) => onChange(typeFor(draft, m.id, asAmountText(e.target.value, decimals)))}
+                  onFocus={allPicked}
                   onKeyDown={doneLeaves}
                   placeholder={(draft.rest?.includes(m.id) && draft.amounts[m.id]) || "0"}
                   aria-label={say(lang, "amountFor", { who: m.name })}

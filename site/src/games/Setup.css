@@ -145,6 +145,9 @@
   padding: var(--space-2) 0;
   text-align: start;
 }
+.set-more:disabled {
+  opacity: 0.55;
+}
 .set-more > svg:first-child {
   flex: none;
   width: 24px;
