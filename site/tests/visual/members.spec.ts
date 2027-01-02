@@ -217,9 +217,10 @@ for (const [lang, width] of [['zh-CN', 320], ['en-CA', 320], ['en-CA', 1180]] as
   });
 
 test('on your own page: told once that it is kept, and your phones and places under 账号与安全', async ({ page }) => {
-  const you = { ...OWNER, ...person('uyou00000001', '小雨'), master: false, owner: false, admin: false, since: Date.UTC(2026, 11, 1) };
+  // (a photo for a face: no 3D stage to wait for)
+  const you = { ...OWNER, ...person('uyou00000001', '小雨'), face: 'photo', av: 1, master: false, owner: false, admin: false, since: Date.UTC(2026, 11, 1) };
   await office(page, { me: you });
-  await page.goto('/me');
+  await page.goto('/me', { waitUntil: 'domcontentloaded' });
   const note = page.locator('.me-news');
   await expect(note).toContainText('留 90 天');
   await note.getByRole('button', { name: '看看我的' }).tap();
@@ -229,7 +230,7 @@ test('on your own page: told once that it is kept, and your phones and places un
   // (who else is on your network is none of your business)
   await expect(page.locator('dialog[open]')).not.toContainText('个人');
   await page.goBack();
-  await page.reload();
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('button', { name: /账号与安全/ })).toBeVisible();
   await page.waitForTimeout(600);
   await expect(note).toHaveCount(0);
