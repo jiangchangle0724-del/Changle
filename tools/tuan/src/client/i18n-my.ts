@@ -1804,6 +1804,7 @@ export const MY_STRINGS = {
   // ---------- pages to print (PosterView.tsx PrintPages): the tables' codes, 袋子标签 ----------
   printPdf: { zh: "存成 PDF 去打印（共 {n} 页）", en: "Save a PDF to print ({n} page(s))" },
   printBusy: { zh: "正在画第 {n} 页，共 {of} 页…", en: "Drawing page {n} of {of}…" },
+  printReady: { zh: "PDF 做好了，点这里存下来（共 {n} 页）", en: "The PDF is ready. Tap here to save it ({n} page(s))" },
   printAgain: { zh: "再存一次 PDF（共 {n} 页）", en: "Save the PDF again ({n} page(s))" },
   printFailed: { zh: "PDF 没做出来，再点一次试试。", en: "The PDF didn't come out. Tap again to retry." },
   printPage: { zh: "第 {n} 页", en: "Page {n}" },

@@ -1,0 +1,58 @@
+// The app opened by its icon on an iPhone's home screen (T233). There's no browser round it: no downloads, and no button that
+// leads back from what isn't ours. How the phone itself does it is played by a finger on Apple's simulator (scripts/ios/plays).
+import { expect, test, type Page } from "@playwright/test";
+import { SESSION } from "../accounts";
+import { order, phone, putAway, start } from "./help";
+
+test.afterEach(putAway);
+
+/** The phone's own sheet, which takes a file in a press and at no other time: what it was given. */
+const sheet = async (page: Page): Promise<void> => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "standalone", { value: true });
+    const given: string[] = [];
+    Object.assign(window, { given, late: false });
+    Object.assign(navigator, {
+      canShare: () => true,
+      share: async ({ files = [] }: ShareData) => {
+        if (Reflect.get(window, "late")) throw new DOMException("not in a press", "NotAllowedError");
+        given.push(...files.map((file) => `${file.name} ${file.type}`));
+      },
+    });
+  });
+};
+const given = (page: Page) => page.evaluate(() => Reflect.get(window, "given") as string[]);
+
+test("a table, a picture and a page to print go by the phone's own sheet, and the page stays where it is", async ({ browser, request }) => {
+  const { id } = await start(request, { title: "周末水饺" });
+  await order(request, id, { name: "小林", phone: "604 555 0133" }, [["五常大米", 1000]]);
+  const page = await phone(browser, { session: SESSION.leader, viewport: { width: 390, height: 844 }, hasTouch: true });
+  await sheet(page);
+  let left = 0;
+  page.on("download", () => left++);
+  await page.goto(`/tuan/my/t/${id}`);
+  const tool = async (name: string) => {
+    const tools = page.getByRole("button", { name: "更多工具" });
+    if ((await tools.getAttribute("aria-expanded")) !== "true") await tools.click();
+    await page.getByRole("button", { name }).click();
+  };
+  await tool("导出表格");
+  await expect.poll(() => given(page)).toEqual([expect.stringMatching(/^周末水饺 订单 \d{4}-\d{2}-\d{2}\.csv text\/csv/)]);
+  await tool("生成海报");
+  await page.getByRole("dialog").getByRole("link", { name: "保存图片" }).click();
+  await expect.poll(async () => (await given(page)).length).toBe(2);
+  expect((await given(page))[1]).toMatch(/^周末水饺 海报\.(?:jpg|png) image\//);
+  await page.getByRole("dialog").getByRole("button", { name: "关闭" }).click();
+  // (drawn in its own time: the phone wants another press for it, and the button says so)
+  await tool("打印标签");
+  await page.evaluate(() => Reflect.set(window, "late", true));
+  await page.getByRole("button", { name: /存成 PDF 去打印/ }).click();
+  const ready = page.getByRole("button", { name: /^PDF 做好了，点这里存下来/ });
+  await expect(ready).toBeVisible();
+  await page.evaluate(() => Reflect.set(window, "late", false));
+  await ready.click();
+  await expect.poll(async () => (await given(page)).length).toBe(3);
+  expect((await given(page))[2]).toMatch(/\.pdf application\/pdf$/);
+  await expect(page.getByRole("button", { name: /^再存一次 PDF/ })).toBeVisible();
+  expect([left, new URL(page.url()).pathname]).toEqual([0, `/tuan/my/t/${id}`]);
+});

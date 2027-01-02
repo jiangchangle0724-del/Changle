@@ -145,7 +145,7 @@ function Post({ post: { parts, by, when, link, color, books = false, photos = []
               onClick={() => {
                 if (sendsPictures()) void navigator.share({ files }).catch(() => undefined);
                 // (a computer keeps them one by one: all in one breath, and it takes only the first)
-                else files.forEach((file, n) => setTimeout(() => saveFile(file.name, file), n * 250));
+                else files.forEach((file, n) => setTimeout(() => void saveFile(file.name, file), n * 250));
               }}
             >
               {t(sendsPictures() ? "moSend" : "moSave", { n: cells.length })}

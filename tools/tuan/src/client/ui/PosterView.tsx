@@ -10,6 +10,7 @@ import { saveFile } from "../save";
 import { type Drawing, useDrawing } from "./drawing";
 import { brandStyle, Sheet, Stepper, useLang } from "./common";
 import type { FlyerParts } from "./flyer";
+import { KeepPicture } from "./Keep";
 import { signOf } from "./standin";
 
 /** One good alone, as a picture of its own. */
@@ -76,9 +77,9 @@ function PosterWays({ drawing: { made, share }, quiet = false }: { drawing: Draw
           {t("posterShare")}
         </button>
       )}
-      <a class={quiet ? "btn btn-quiet btn-sm" : share ? "btn btn-quiet grow" : "btn btn-primary grow"} href={made?.url} download={made?.name}>
+      <KeepPicture made={made} class={quiet ? "btn btn-quiet btn-sm" : share ? "btn btn-quiet grow" : "btn btn-primary grow"}>
         {t("posterSave")}
-      </a>
+      </KeepPicture>
     </div>
   );
 }
@@ -108,6 +109,8 @@ export function PrintPages({ name, pages, printed, size, paper, draw }: { name: 
   // the page it's drawing, while it makes the PDF; then the file, to send on
   const [drawing, setDrawing] = useState<number | null>(null);
   const [file, setFile] = useState<File | null>(null);
+  // (made, and not saved yet: save.ts)
+  const [waits, setWaits] = useState(false);
   const [failed, setFailed] = useState(false);
   const now = useRef(printed);
   now.current = printed;
@@ -117,7 +120,7 @@ export function PrintPages({ name, pages, printed, size, paper, draw }: { name: 
   }, [printed]);
   async function print() {
     if (drawing !== null) return;
-    if (file) return saveFile(file.name, file);
+    if (file) return setWaits(!(await saveFile(file.name, file)));
     setFailed(false);
     setDrawing(0);
     try {
@@ -131,7 +134,7 @@ export function PrintPages({ name, pages, printed, size, paper, draw }: { name: 
       }
       const made = new File([pdfOf(drawn, size[0] * 2, size[1] * 2, paper)], `${name}.pdf`, { type: "application/pdf" });
       setFile(made);
-      saveFile(made.name, made);
+      setWaits(!(await saveFile(made.name, made)));
     } catch (e) {
       console.error("tuan print", e);
       setFailed(true);
@@ -145,7 +148,7 @@ export function PrintPages({ name, pages, printed, size, paper, draw }: { name: 
       {!inWeChat() && (
         <div class="row">
           <button type="button" class="btn btn-primary grow" disabled={drawing !== null} aria-busy={drawing !== null} onClick={() => void print()}>
-            {drawing !== null ? t("printBusy", { n: drawing + 1, of: pages }) : t(file ? "printAgain" : "printPdf", { n: pages })}
+            {drawing !== null ? t("printBusy", { n: drawing + 1, of: pages }) : t(!file ? "printPdf" : waits ? "printReady" : "printAgain", { n: pages })}
           </button>
           {sendable && (
             <button type="button" class="btn btn-quiet" onClick={() => void navigator.share({ files: [file], title: file.name }).catch(() => undefined)}>
