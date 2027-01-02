@@ -1,7 +1,7 @@
 /** Made by scripts/rogue_voice.py: where each of the host's lines is in its file (seconds in, seconds long). */
 export type HostFile = { file: string; lines: Record<string, [number, number]> };
 
-export const HOST: Record<"zh" | "en", Record<"base" | "pay" | "house" | "cup" | "cam" | "wc", HostFile>> = {
+export const HOST: Record<"zh" | "en", Record<"base" | "pay" | "house" | "cup" | "cam" | "wc" | "turn" | "line", HostFile>> = {
   zh: {
     base: {
       file: "/sounds/rogue/host-zh.mp3",
@@ -100,6 +100,44 @@ export const HOST: Record<"zh" | "en", Record<"base" | "pay" | "house" | "cup" |
         kept: [6.757, 1.739],
       },
     },
+    turn: {
+      file: "/sounds/rogue/host-zh-turn.mp3",
+      lines: {
+        before: [0.1, 1.437],
+        after: [1.737, 1.43],
+        both: [3.367, 1.693],
+        beforePay: [5.26, 1.425],
+        afterPay: [6.885, 1.413],
+        bothPay: [8.498, 1.96],
+      },
+    },
+    line: {
+      file: "/sounds/rogue/host-zh-line.mp3",
+      lines: {
+        line: [0.1, 2.164],
+        seated: [2.464, 1.657],
+        n1: [4.321, 0.6],
+        n2: [5.121, 0.592],
+        n3: [5.912, 0.659],
+        n4: [6.771, 0.666],
+        n5: [7.637, 0.683],
+        n6: [8.52, 0.619],
+        n7: [9.339, 0.629],
+        n8: [10.168, 0.566],
+        n9: [10.934, 0.627],
+        n10: [11.762, 0.653],
+        n11: [12.615, 0.825],
+        n12: [13.639, 0.869],
+        n13: [14.708, 0.897],
+        n14: [15.805, 0.89],
+        n15: [16.894, 0.829],
+        n16: [17.923, 0.894],
+        n17: [19.018, 0.897],
+        n18: [20.114, 0.907],
+        n19: [21.222, 0.885],
+        n20: [22.307, 0.848],
+      },
+    },
   },
   en: {
     base: {
@@ -196,6 +234,44 @@ export const HOST: Record<"zh" | "en", Record<"base" | "pay" | "house" | "cup" |
         duel: [2.413, 1.263],
         stolen: [3.876, 1.331],
         kept: [5.408, 1.612],
+      },
+    },
+    turn: {
+      file: "/sounds/rogue/host-en-turn.mp3",
+      lines: {
+        before: [0.1, 1.384],
+        after: [1.684, 1.23],
+        both: [3.114, 1.568],
+        beforePay: [4.882, 1.465],
+        afterPay: [6.547, 1.249],
+        bothPay: [7.996, 1.528],
+      },
+    },
+    line: {
+      file: "/sounds/rogue/host-en-line.mp3",
+      lines: {
+        line: [0.1, 1.809],
+        seated: [2.109, 1.275],
+        n1: [3.585, 0.619],
+        n2: [4.404, 0.593],
+        n3: [5.197, 0.62],
+        n4: [6.017, 0.639],
+        n5: [6.856, 0.643],
+        n6: [7.699, 0.687],
+        n7: [8.586, 0.713],
+        n8: [9.499, 0.621],
+        n9: [10.32, 0.663],
+        n10: [11.182, 0.634],
+        n11: [12.016, 0.705],
+        n12: [12.921, 0.684],
+        n13: [13.805, 0.775],
+        n14: [14.78, 0.779],
+        n15: [15.759, 0.769],
+        n16: [16.729, 0.755],
+        n17: [17.683, 0.833],
+        n18: [18.717, 0.673],
+        n19: [19.59, 0.759],
+        n20: [20.549, 0.663],
       },
     },
   },

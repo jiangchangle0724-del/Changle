@@ -26,7 +26,7 @@ import {
   countEvent,
   emptyTally,
 } from "./protocol";
-import { playMs, type Quick } from "./beats";
+import { BEAT, playMs, type Quick } from "./beats";
 import { readCarry, type Carried } from "./carry";
 import { FORFEITS } from "./party";
 import { readSetup, setRules } from "./setup";
@@ -227,6 +227,9 @@ interface Game {
    * decide nothing before it, so two moves never play on top of each other, and the turn (and every
    * camera with it) never goes over to the next team in the middle of a walk. */
   movedAt?: number;
+  /** When the thrower's own phone has its board back after a person's move (the camera pulls out of it once the
+   * token is down): a computer that threw before it would have its dice come and go unseen. */
+  backAt?: number;
   /** When each human seat's last phone went away. */
   awaySince: Record<number, number>;
   /** Seats the computer was covering at the last check (to announce changes). */
@@ -409,6 +412,7 @@ export class Room {
         worldHold: undefined,
         playedAt: undefined,
         movedAt: undefined,
+        backAt: undefined,
         paused: true,
         gather: true,
         pausedAt: now,
@@ -704,6 +708,13 @@ export class Room {
   private think(k: E.PendingKind): number {
     const ms = this.ms(k === "roll" ? "botRoll" : k === "end" ? "botEnd" : k === "bags" ? "botBag" : "bot");
     return this.st.hurry ? Math.min(ms, this.ms("botHurry")) : ms;
+  }
+
+  /** When the board is clear for a computer's decision of this kind: the last token is down, and to throw, the
+   * board is back on the phone of a person who has just moved. */
+  private clearAt(k: E.PendingKind): number {
+    const g = this.st.game!;
+    return Math.max(g.movedAt ?? 0, k === "roll" ? (g.backAt ?? 0) : 0);
   }
 
   // ---------- messages ----------
@@ -1258,6 +1269,7 @@ export class Room {
     if (g.worldHold !== undefined) g.worldHold += shift;
     if (g.playedAt !== undefined) g.playedAt += shift;
     if (g.movedAt !== undefined) g.movedAt += shift;
+    if (g.backAt !== undefined) g.backAt += shift;
     for (const t of g.trades) t.createdAt += shift;
     for (const k of Object.keys(g.awaySince)) g.awaySince[Number(k)] += shift;
   }
@@ -1292,7 +1304,10 @@ export class Room {
     const mover = (s.events ?? []).find((e) => e.t === "roll" || e.t === "move") as { p: number } | undefined;
     const quick = mover && this.quick(mover.p);
     const plays = mover ? playMs(s.events!, (s.ps[mover.p]?.turns ?? 0) + (s.turn === mover.p ? 1 : 0), quick) : 0;
-    if (plays) g.movedAt = now + plays * this.speed();
+    if (plays) {
+      g.movedAt = now + plays * this.speed();
+      g.backAt = quick ? undefined : g.movedAt + BEAT.pull * this.speed();
+    }
     for (const e of s.events ?? []) {
       // (every screen plays a computer's throw as quickly as the table waits for it)
       const q = e.t === "roll" && this.quick(e.p);
@@ -1950,7 +1965,7 @@ export class Room {
         // earlier, a room could only go back to sleep, every few milliseconds for as long as the card was up)
         const after = Math.max(
           g.pendingSince + this.think(pd.k),
-          g.movedAt ?? 0,
+          this.clearAt(pd.k),
           g.silenceUntil ?? 0,
           this.danceEnd(g),
           g.worldHold ?? 0,
@@ -2084,7 +2099,7 @@ export class Room {
     if (now < g.pendingSince + this.think(pd.k)) return false;
     // (the last token is still walking: the computer decides once it's down, so nobody's turn comes, and
     // no camera goes over to them, in the middle of a walk)
-    if (now < (g.movedAt ?? 0)) return false;
+    if (now < this.clearAt(pd.k)) return false;
     // (every screen is showing a world event's card, or one is about to come)
     if (g.worldHold !== undefined && now < g.worldHold) return false;
     if (this.worldWaits(g)) return false;

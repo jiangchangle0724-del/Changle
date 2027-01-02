@@ -6,24 +6,22 @@
  * everyone looks.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { cupNow, hasCup, KING, POWER_RANK, RANKS, ROGUE_MS, ruleFor, type Card, type House, type Power, type Rank, type Rule } from "../../data/rogue13";
+import { cupNow, hasCup, KING, paceOf, POWER_RANK, RANKS, ruleFor, type Card, type House, type Power, type Rank, type Rule } from "../../data/rogue13";
 import type { Mood } from "../../games/rogueArt";
 import { TURN_MS } from "../../games/rogueBig";
 import { cupCall, hostCalls, hostSays, hushHost, useHost, warmHost, type Table } from "../../games/rogueHost";
 import { ladyHello, warmLady } from "../../games/rogueLadyVoice";
 import { playPower, playSting, stingOf } from "../../games/rogueSounds";
 import type { Person } from "../../games/rogueLog";
+import type { TrioOf } from "../../games/rogueTrio";
 import type { TableSeat } from "../../games/rogueTable";
 import type { RogueView, SeatView } from "../../shared/protocol";
-import { useRoom } from "../RoomContext";
+import { useReached, useRoom } from "../RoomContext";
 import { tableColors } from "./rogueColors";
 
 const NO_HOUSE: House = {};
 /** A fresh deck: the pile comes back and the deck is shuffled before its first card comes up. */
 const RIFFLE_MS = 1050;
-/** A card that is kept, or that asks its drawer to pick somebody, is read for this long before it goes. */
-const KEEP_MS = 2700;
-const PICK_MS = 2000;
 
 /** The card's moment, on every screen that sounds (`on`): its power's cue or its kind's sting, as it lands. */
 export function useCardSting({ up, rule, cardKey }: ReturnType<typeof useOnlineTable>, on = true) {
@@ -99,6 +97,7 @@ export const tells = (r: Rule) => ["self-sip", "self-full", "left", "right", "si
 export function useOnlineTable(v: RogueView, players: readonly SeatView[], custom: boolean) {
   const { now } = useRoom();
   const house = v.house ?? NO_HOUSE;
+  const pace = paceOf(v.slow);
 
   /* ---------------- who sits where, and in what colour ---------------- */
   const key = players.map((p) => `${p.id}${p.uid ?? ""}${p.ac ?? ""}${p.c ?? ""}`).join();
@@ -147,10 +146,10 @@ export function useOnlineTable(v: RogueView, players: readonly SeatView[], custo
     let ms: number;
     if (v.phase === "garden" || v.phase === "sevens") ms = 0;
     else if (v.phase === "grab") ms = opens - now();
-    else if (tells(rule)) ms = ROGUE_MS.told;
-    else if (kind === "hold") ms = KEEP_MS;
+    else if (tells(rule)) ms = pace.told;
+    else if (kind === "hold") ms = pace.keep;
     else if (v.phase === "done") ms = 0;
-    else if (kind === "pick") ms = PICK_MS;
+    else if (kind === "pick") ms = pace.pick;
     else return;
     const id = window.setTimeout(() => setGone(cardKey), Math.max(0, ms));
     return () => window.clearTimeout(id);
@@ -161,10 +160,26 @@ export function useOnlineTable(v: RogueView, players: readonly SeatView[], custo
 
   /** Whose draw it is (once a card is done with, the next player's, who needn't wait for anyone): the room says. */
   const upNext = v.next ?? (v.phase === "draw" ? v.turn : beside(v.drawer, 1));
-  /** The neighbour the card that is up lands on: whoever the room has made pay, not whoever this screen would think. */
-  const neighbour = kind === "left" || kind === "right" ? (v.log?.[v.log.length - 1]?.hit[0] ?? beside(v.drawer, kind === "left" ? -1 : 1)) : null;
-  const idle = !up && !shuffling && (v.phase === "draw" || v.phase === "done");
-  const light = up || shuffling ? v.drawer : v.phase === "garden" ? (v.garden?.speaker ?? null) : v.phase === "sevens" ? (v.sevens?.speaker ?? null) : v.phase === "grab" ? null : idle ? upNext : v.drawer;
+  /** 上家, 下家: the card is about whoever came before its drawer, or comes after them: who they are, and whom it lands on (the room's word, not this screen's guess). */
+  const about = kind === "left" || kind === "right" || kind === "sides";
+  const hit = about ? (v.log?.[v.log.length - 1]?.hit ?? []) : [];
+  const trio: TrioOf | null =
+    about && v.drawer
+      ? {
+          before: (kind === "left" && hit[0]) || beside(v.drawer, -1) || v.drawer,
+          drawer: v.drawer,
+          after: (kind === "right" && hit[0]) || beside(v.drawer, 1) || v.drawer,
+          hit: kind === "left" ? "before" : kind === "right" ? "after" : "both",
+        }
+      : null;
+  /** 慢慢来: nobody draws until they have drunk. Who still has to, once their stamp has landed (until it is time, or they have). */
+  const waited = useReached(v.rest?.until ?? null);
+  const resting = !!v.rest?.who.length && !waited;
+  const still = !up && !shuffling && (v.phase === "draw" || v.phase === "done");
+  /** They are drinking, and the table is watching. */
+  const drinking = still && resting ? v.rest!.who : null;
+  const idle = still && !resting && !v.line;
+  const light = up || shuffling ? v.drawer : v.phase === "garden" ? (v.garden?.speaker ?? null) : v.phase === "sevens" ? (v.sevens?.speaker ?? null) : v.phase === "grab" ? null : drinking ? (drinking.length === 1 ? drinking[0] : null) : idle ? upNext : v.drawer;
 
   /* ---------------- what everyone is keeping ---------------- */
   const holdersKey = JSON.stringify(v.holders) + v.wcUsed + JSON.stringify(v.used ?? {}) + JSON.stringify(house);
@@ -249,5 +264,12 @@ export function useOnlineTable(v: RogueView, players: readonly SeatView[], custo
   if (v.phase === "grab" && v.grab && !up) for (const [id, n] of Object.entries(v.grab.claimed)) marks[id] = n;
   const said = v.phase === "sevens" ? v.sevens?.log[v.sevens.log.length - 1] : undefined;
 
-  return { house, rule, cardKey, up, shuffling, letGo, idle, upNext, neighbour, light, held, pile, seats, people, sat, colors, faces, marks, said, tally, beside, kings, cup, lit: up && v.card ? (v.card.rank as Rank) : null };
+  /** How many people draw before `id` does (0: they are up now), passing over phones that are away. */
+  const turnsTo = (id: string) => {
+    let who: string | null = upNext;
+    for (let k = 0; who && k < sat.length; k++, who = beside(who, 1)) if (who === id) return k;
+    return null;
+  };
+
+  return { house, rule, pace, cardKey, up, shuffling, letGo, idle, still, drinking, upNext, turnsTo, trio, light, held, pile, seats, people, sat, colors, faces, marks, said, tally, beside, kings, cup, lit: up && v.card ? (v.card.rank as Rank) : null };
 }

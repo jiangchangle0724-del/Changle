@@ -584,6 +584,26 @@ describe("the hourly catch-up", () => {
     expect(await row("vpl:e3")).toMatchObject({ title_zh: "中文名1" });
   });
 
+  it("an hour with nothing new doesn't read the events to settle them again; names written since are settled a few times a day", async () => {
+    const hour = 3600_000;
+    let settled = 0;
+    const db = {
+      prepare: (sql: string) => (sql.includes("WITH done AS") && settled++, env.DB.prepare(sql)),
+      batch: (list: D1PreparedStatement[]) => env.DB.batch(list),
+    } as unknown as D1Database;
+    /** `n` hours on: how often it settled. */
+    const look = async (n: number) => ((settled = 0), await catchUp(steps().t, db, RUN, NOW + n * hour), settled);
+    await storeEvents(env.DB, RUN, [event(1), event(2)]);
+    expect(await look(0)).toBe(1);
+    // (the two names the AI wrote then wait their turn)
+    expect([await look(1), await look(5), await look(6), await look(7)]).toEqual([0, 0, 1, 0]);
+    // the same events come again tomorrow: nothing new; then one is
+    await storeEvents(env.DB, RUN, [event(1), event(2)]);
+    expect(await look(8)).toBe(0);
+    await storeEvents(env.DB, RUN, [event(3)]);
+    expect([await look(8), await look(9)]).toEqual([1, 0]);
+  });
+
   it("leaves the publishing to this morning's run while it's under way; nothing without a published list", async () => {
     await storeEvents(env.DB, RUN, Array.from({ length: 5 }, (_, i) => event(i + 1)));
     await env.DB.prepare("INSERT INTO runs (run_id, next_source, next_part, started_at) VALUES (?1, 'vpl', 0, ?2)").bind(RUN, new Date(NOW).toISOString()).run();
