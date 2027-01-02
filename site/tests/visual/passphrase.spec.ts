@@ -1,8 +1,8 @@
 import type { Page } from '@playwright/test';
 import QRCode from 'qrcode';
 import { keyLink } from '../../src/party/passphrase/keycode';
-import { FLIP_MS } from '../../src/shared/engine/games/passphrase';
-import type { Table } from '../../src/shared/passphrase/rules';
+import { FLIP_MS, SEEN_MS } from '../../src/shared/engine/games/passphrase';
+import { CALL_MS, GLASS_MS, PICK_MS, type Table, type Team } from '../../src/shared/passphrase/rules';
 import type { Action } from '../../src/shared/protocol';
 import { expect, players, test } from './fixtures';
 import { ME, table } from './party';
@@ -184,6 +184,84 @@ for (const { width, height, lang } of phones) {
 }
 
 /**
+ * No sand-glass on, and somebody takes their time: whoever waits may turn one over. It comes in the middle of a turn, on
+ * everybody's phone, and what it has to say with it: the windows don't move for any of that.
+ */
+for (const { width, height, lang } of phones)
+  test(`somebody has waited long enough, ${width} by ${height}, ${lang}: the sand-glass, and no card moves`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await settings(page, lang, []);
+    const at = await table(page, 'PSPG');
+    const g = (pid: string, x: string, more: object = {}) => at.does(pid, { a: 'g', g: { x, ...more } } as Action);
+    const s = () => at.state() as { callers: Record<Team, string>; teams: Record<string, Team>; table: Table };
+    const zh = lang === 'zh';
+    at.does(ME, { a: 'start', game: 'passphrase' });
+    g(ME, 'how', { lang });
+    // (this phone guesses: somebody else is its team's captain)
+    const team = s().teams[ME];
+    const captain = Object.keys(s().teams).find(p => p !== ME && s().teams[p] === team)!;
+    g(captain, 'caller');
+    await page.goto('/t/PSPG');
+    await expect(page.locator('.stand-lobby')).toBeVisible();
+    g(ME, 'deal');
+    await expect(page.locator('.psp-foot')).toBeVisible();
+    const first = await cards(page);
+    const still = async (when: string) => {
+      expect(await cards(page), when).toEqual(first);
+      expect(await inView(page), when).toEqual([]);
+      // (and none of what is said runs out of its line, over what is above or below)
+      const high = await page.locator('.psp-says > p, .psp-does > p').evaluateAll(all => all.filter(e => {
+        const text = document.createRange();
+        text.selectNodeContents(e);
+        return text.getBoundingClientRect().height > e.parentElement!.getBoundingClientRect().height + 1;
+      }).map(e => e.textContent));
+      expect(high, when).toEqual([]);
+    };
+    const says = page.locator('.psp-says');
+    await expect(page.locator('.psp-turn')).toHaveCount(0);
+    at.later(CALL_MS - GLASS_MS, true);
+    await expect(page.locator('.psp-turn')).toBeVisible();
+    await still('this phone has waited long enough');
+    await page.locator('.psp-turn').click();
+    await expect.poll(() => at.asked.find(a => a.a === 'g' && a.g.x === 'glass')).toBeTruthy();
+    for (const a of at.asked.splice(0)) at.does(ME, a);
+    await expect(page.locator('.psp-glass[data-turned]')).toBeVisible();
+    await expect(says).toContainText(zh ? '小雨 翻了沙漏' : '小雨 turned the');
+    await expect(page.locator('.psp-turn')).toHaveCount(0);
+    await still('it runs');
+    at.later(GLASS_MS - 8000, true);
+    await expect(says).toContainText(zh ? '只剩十秒' : 'Ten seconds');
+    await still('ten seconds');
+    at.later(8500, true);
+    await expect(page.locator('.psp-glass')).toHaveCount(0);
+    await still('the turn went over');
+    // and on a captain's phone, who is writing; and while a team talks it over
+    if (s().table.team !== team) g(ME, 'skip', { step: s().table.step });
+    at.lay({ callers: { ...s().callers, [team]: ME } });
+    const box = page.locator('.psp-form input');
+    // (they have a window in mind first, and then a word)
+    await page.locator('.psp-card[data-owner=' + team + ']').first().click();
+    await expect(says).toContainText(zh ? '说的是' : 'One word for');
+    await box.fill('ㄅㄆ');
+    at.later(CALL_MS - GLASS_MS, true);
+    await expect(box).toHaveValue('ㄅㄆ');
+    g('p1', 'glass', { step: s().table.step });
+    await expect(page.locator('.psp-glass[data-turned]')).toBeVisible();
+    await expect(says).toContainText(zh ? 'jj 翻了沙漏' : 'jj turned the');
+    await expect(box).toHaveValue('ㄅㄆ');
+    expect(await cards(page), 'a captain is writing').toEqual(first);
+    at.does(ME, { a: 'g', g: { x: 'call', word: 'ㄅㄆ', n: 2 } } as Action);
+    await expect(page.locator('.psp-clue')).toBeVisible();
+    await expect(page.locator('.psp-glass')).toHaveCount(0);
+    at.later(PICK_MS - GLASS_MS, true);
+    await expect(page.locator('.psp-turn')).toBeVisible();
+    await still('the team talks and talks');
+    g(ME, 'glass', { step: s().table.step });
+    await expect(page.locator('.psp-does')).toContainText(zh ? '小雨 翻了沙漏' : '小雨 turned the');
+    await still('their minute');
+  });
+
+/**
  * The big screen is any shape (tests/visual/tv-shapes.spec.ts). On each the building stands on the ground (on an iPad there was a
  * strip of nothing under it), a long clue is one word on its tape, and when the assassin is met it is dark to every edge.
  * A phone that is cast to the television is one too: the rules for a phone on its side took the captains off it.
@@ -223,5 +301,12 @@ for (const [name, width, height, phone] of [['an iPad', 1024, 768], ['a TV', 128
     const dark = await box('.psp-killer');
     expect([dark.x, dark.y, dark.x + dark.width, dark.y + dark.height].map(x => Math.round(x) + 0)).toEqual([0, 0, width, height]);
     await expect(page.locator('.psp-talk[data-over] h2')).toBeVisible({ timeout: 9000 });
+    if (name !== 'a TV') return page.close();
+    // who drinks is up over what was said, not down on two of the windows
+    at.later(SEEN_MS);
+    await expect(page.locator('.tv-owes')).toBeVisible({ timeout: 9000 });
+    const owes = await box('.tv-owes');
+    const over = await page.locator('.psp-card').evaluateAll((all, o) => all.filter(c => { const r = c.getBoundingClientRect(); return r.left < o.x + o.width && r.right > o.x && r.top < o.y + o.height && r.bottom > o.y; }).length, owes);
+    expect(over, 'windows behind it').toBe(0);
     await page.close();
   });

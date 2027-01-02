@@ -8,7 +8,7 @@ import { VOICE } from "../src/party/passphrase/voice";
 import { agentOf, lineOf, LINES, neighbours, RADIO } from "../src/party/passphrase/who";
 import { freshRoom, RoomEngine } from "../src/shared/engine/room";
 import { FLIP_MS, SEEN_MS } from "../src/shared/engine/games/passphrase";
-import { allow, ANY, bestCall, call, CALL_MS, cover, dealWords, extrasOf, flip, foul, isZh, medals, mixedIn, newTable, PICK_MS, stop, timeUp, tooClose, troubleWith, unheard, waiting, type Owner, type Table, type Turn } from "../src/shared/passphrase/rules";
+import { allow, ANY, bestCall, call, CALL_MS, cover, dealWords, extrasOf, flip, foul, GLASS_MS, isZh, medals, mixedIn, newTable, PICK_MS, stop, timeUp, tooClose, troubleWith, unheard, waiting, type Owner, type Table, type Turn } from "../src/shared/passphrase/rules";
 import type { Action, PassphraseView, PenaltyEvent, RoomEvent } from "../src/shared/protocol";
 import { publicView } from "../src/tv/views";
 
@@ -559,6 +559,119 @@ test("the sand-glass runs out on whoever is slow", () => {
   assert.deepEqual([t.view("p0").phase, t.view("p0").team], ["call", team]);
 });
 
+test("no sand-glass on: whoever has to wait turns one over, and nobody has less time than with it", () => {
+  const t = table(4);
+  t.g("p0", "deal");
+  const team = t.view("p0").team;
+  const turn = (pid: string) => t.g(pid, "glass", { step: t.view(pid).step });
+  const waits = () => t.ids.filter((p) => p !== t.cap() && !(t.view("p0").phase === "pick" && t.eat().includes(p)));
+  const from = t.view("p0").glassAt!;
+  assert.deepEqual([t.view("p0").endsAt, t.view("p0").turned], [0, undefined]);
+  // too early; and never the captain themselves
+  turn(t.eat()[0]);
+  t.wait(CALL_MS - GLASS_MS - 1);
+  turn(t.eat()[0]);
+  assert.equal(t.view("p0").endsAt, 0, "too early");
+  t.wait(1);
+  turn(t.cap());
+  assert.equal(t.view("p0").endsAt, 0, "not by whoever is thinking");
+  t.g(waits()[0], "glass", { step: t.view("p0").step + 1 });
+  assert.equal(t.view("p0").endsAt, 0, "not for another turn");
+  const who = waits()[0];
+  turn(who);
+  const v = t.view("p0");
+  assert.deepEqual([v.endsAt, v.turned, v.glassAt], [from + GLASS_MS, who, undefined], "everybody sees who it was, and it can't be turned twice");
+  turn(waits()[1]);
+  assert.deepEqual([t.view("p0").endsAt, t.view("p0").turned], [v.endsAt, who]);
+  // it runs out like the other one: the turn goes over, and the next captain has all the time again
+  t.wait(GLASS_MS - 1);
+  assert.equal(t.view("p0").team, team);
+  t.wait(2);
+  const next = t.view("p0");
+  assert.deepEqual([next.phase, next.team !== team, next.endsAt, next.turned], ["call", true, 0, undefined]);
+  assert.ok(next.glassAt! > v.endsAt + CALL_MS - GLASS_MS - 5);
+  // a team that talks and talks: the captain may, and the others; each window that opens begins it again
+  const key = t.view(t.cap()).key!;
+  const mine = key.flatMap((k, i) => (k === next.team ? [i] : []));
+  t.g(t.cap(), "call", { word: CLUE, n: 3 });
+  t.wait(PICK_MS - GLASS_MS - 10);
+  t.all(mine[0]);
+  t.wait(PICK_MS - GLASS_MS - 10);
+  turn(t.cap());
+  assert.equal(t.view("p0").endsAt, 0, "somebody has just come out");
+  t.wait(20);
+  turn(t.eat()[0]);
+  assert.equal(t.view("p0").endsAt, 0, "not by whoever is guessing");
+  turn(t.cap());
+  const ends = t.view("p0").endsAt;
+  assert.ok(ends > 0 && t.view("p0").turned === t.cap());
+  // (it goes on running when they find another)
+  t.all(mine[1]);
+  assert.equal(t.view("p0").endsAt, ends);
+  t.wait(GLASS_MS);
+  assert.deepEqual([t.view("p0").phase, t.view("p0").team, t.view("p0").turned], ["call", team, undefined]);
+});
+
+test("the sand-glass anybody can turn: another captain in the middle of it begins afresh; with it on there is none", () => {
+  const t = table(6);
+  t.g("p0", "deal");
+  const gone = t.cap();
+  const stays = t.ids.find((p) => p !== gone && t.view(p).teams[p] !== t.view(p).team)!;
+  t.wait(CALL_MS - GLASS_MS);
+  t.g(stays, "glass", { step: t.view(stays).step });
+  assert.equal(t.view(stays).turned, stays);
+  t.wait(40_000);
+  t.act(gone, { a: "leave" });
+  const v = t.view(stays);
+  assert.ok(v.callers[v.team] && v.callers[v.team] !== gone);
+  assert.deepEqual([v.endsAt, v.turned], [0, undefined], "it was for the one who has gone");
+  t.wait(GLASS_MS);
+  assert.deepEqual([t.view(stays).phase, t.view(stays).team], ["call", v.team], "and nothing runs out any more");
+  const u = table(4);
+  u.g("p0", "how", { timer: true });
+  u.g("p0", "deal");
+  const ends = u.view("p0").endsAt;
+  u.wait(CALL_MS - GLASS_MS + 1000);
+  assert.equal(u.view("p0").glassAt, undefined);
+  u.g(u.eat()[0], "glass", { step: u.view("p0").step });
+  assert.deepEqual([u.view("p0").endsAt, u.view("p0").turned], [ends, undefined]);
+});
+
+test("the sand-glass anybody can turn, where a captain has to decide something", () => {
+  // one team: after the turn the captain lets one of the enemy's go
+  const t = table(2);
+  t.g("p0", "deal");
+  const cap = t.cap();
+  const [eats] = t.eat();
+  const key = t.view(cap).key!;
+  t.g(cap, "call", { word: CLUE, n: 1 });
+  t.all(key.indexOf("civil"));
+  assert.equal(t.view(eats).phase, "cover");
+  const step = t.view(eats).step;
+  t.wait(PICK_MS - GLASS_MS);
+  t.g(cap, "glass", { step });
+  assert.equal(t.view(eats).endsAt, 0);
+  t.g(eats, "glass", { step });
+  assert.equal(t.view(eats).turned, eats);
+  t.wait(GLASS_MS + 1);
+  assert.deepEqual([t.view(eats).phase, t.view(eats).waiting.blue], ["call", 7], "chance lets one go");
+  // a clue the phones aren't sure about: the other captain has to say, and doesn't
+  const u = table(4);
+  u.g("p0", "deal");
+  const who = u.cap();
+  u.g(who, "call", { word: "坐在沙滩上吧", n: 1 });
+  const v = u.view("p0");
+  assert.equal(v.phase, "rule");
+  const judge = v.callers[v.team === "red" ? "blue" : "red"]!;
+  u.wait(PICK_MS - GLASS_MS);
+  u.g(judge, "glass", { step: v.step });
+  assert.equal(u.view("p0").endsAt, 0);
+  u.g(who, "glass", { step: v.step });
+  assert.equal(u.view("p0").turned, who);
+  u.wait(GLASS_MS + 1);
+  assert.equal(u.view("p0").phase, "pick", "then it is allowed");
+});
+
 test("a phone goes dark, someone leaves, someone comes late", () => {
   const t = table(6);
   t.g("p0", "deal");
@@ -637,6 +750,46 @@ test("a whole game by phones that lift at random, two to twelve", () => {
     const v = t.view("p0");
     assert.ok(v.why && v.winner);
   }
+});
+
+test("the same with people who can't wait: a glass is turned whenever it may be, and runs out or doesn't", () => {
+  let turned = 0;
+  for (let n = 2; n <= 12; n++) {
+    const t = table(n);
+    const r = dice(n * 17 + 5);
+    if (n === 3) t.g("p0", "how", { three: "duel" });
+    t.g("p0", "deal");
+    let steps = 0;
+    while (t.view("p0").phase !== "end") {
+      assert.ok(++steps < 400, `${n} people never finish`);
+      t.wait(Math.floor(r() * 75_000));
+      const v = t.view("p0");
+      if (v.phase === "end") break;
+      // everybody presses at once: the first of those who wait has it, and the table says who
+      if (!v.endsAt && r() < 0.7) {
+        for (const p of t.ids) t.g(p, "glass", { step: v.step });
+        const w = t.view("p0");
+        assert.equal(!!w.endsAt, !!w.turned);
+        assert.equal(w.glassAt === undefined, !!w.endsAt);
+        if (w.turned) {
+          turned++;
+          assert.ok(v.phase === "pick" ? !t.eat().includes(w.turned) : w.turned !== t.cap(), "not by whoever is up");
+        }
+        if (r() < 0.4) {
+          t.wait(GLASS_MS + 1);
+          continue;
+        }
+      }
+      if (v.phase === "call") t.g(t.cap(), "call", { word: CLUE, n: 1 + Math.floor(r() * 3) });
+      else if (v.phase === "cover") t.g(t.cap(), "cover", { i: t.view(t.cap()).key!.findIndex((o, i) => o === "blue" && !v.up[i]) });
+      else {
+        const open = v.up.flatMap((x, i) => (x ? [] : [i]));
+        t.all(open[Math.floor(r() * open.length)]);
+      }
+    }
+    assert.deepEqual([t.view("p0").endsAt, t.view("p0").turned, t.view("p0").glassAt], [0, undefined, undefined], "nothing runs once it is over");
+  }
+  assert.ok(turned > 30, `only ${turned}`);
 });
 
 test("whoever opens has a line and a voice for it, and two in a row who look the same don't say the same", () => {

@@ -571,6 +571,15 @@ button.psp-card:active {
     .psp-van {
       width: 42px;
     }
+    /* (a captain has a button between them: the other team's name is short of a letter) */
+    .psp-score:has(> .psp-eye) .psp-van {
+      width: 34px;
+    }
+    /* (clear of the team's name) */
+    .psp-mine {
+      left: -2px;
+      padding-inline: 6px;
+    }
   }
 }
 /* 盖住底牌: for whoever has somebody looking over their shoulder */
@@ -1049,6 +1058,49 @@ button.psp-card:active {
 .psp-glass[data-late] {
   color: var(--color-danger);
 }
+/* (somebody has turned it over in the middle of a turn: it lies in the gap over the foot, which is as high as it is) */
+.psp-foot:has(> .psp-glass[data-turned]) {
+  position: relative;
+}
+.psp-glass[data-turned] {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(-1 * var(--space-2));
+  animation: psp-turned var(--dur-emphasis) var(--ease-out) both;
+}
+.psp-glass[data-turned] svg {
+  flex: none;
+  color: var(--psp);
+  animation: psp-over var(--dur-emphasis) var(--ease-out) both;
+}
+@keyframes psp-turned {
+  from {
+    opacity: 0;
+    clip-path: inset(0 100% 0 0);
+  }
+}
+@keyframes psp-over {
+  from {
+    rotate: 180deg;
+  }
+}
+/* (whoever has waited long enough: it comes when they are looking at nothing else) */
+.psp-turn {
+  gap: 6px;
+  padding-inline: var(--space-4);
+  font-size: var(--text-sm);
+  animation: psp-turn-in var(--dur-emphasis) var(--ease-out) both;
+}
+.psp-turn svg {
+  flex: none;
+  color: var(--psp);
+}
+@keyframes psp-turn-in {
+  from {
+    opacity: 0;
+    translate: 12px 0;
+  }
+}
 .psp-confetti {
   position: fixed;
   inset: 0;
@@ -1419,6 +1471,16 @@ button.psp-card:active {
   right: 56px;
   bottom: 104px;
   height: 290px;
+}
+/* (who drinks waits up over what was said: down in the corner it would lie on two windows) */
+:is(.tv-canvas, .watch-canvas):has(.psp-tv-table) .tv-owed {
+  inset: 18px 56px auto auto;
+  flex-direction: column;
+  align-items: flex-end;
+}
+:is(.tv-canvas, .watch-canvas):has(.psp-tv-table) .tv-stamp {
+  --owed-x: 560px;
+  --owed-y: -330px;
 }
 .psp-tv .psp-board {
   --gap: 20px;

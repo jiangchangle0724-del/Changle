@@ -149,6 +149,17 @@ export function pop(near: number) {
   burst(b, { type: "lowpass", f: 700 + near * 700, f2: 110, dur: 0.7, decay: 0.6, peak: 0.035 + near * 0.12, q: 0.6, wet: 0.6 });
   for (let i = 0; i < 4 + near * 5; i++) burst(b, { at: 0.3 + pan + Math.random() * 0.7, dur: 0.02, decay: 0.03, f: 3400 + Math.random() * 3600, q: 2.5, peak: 0.006 + near * 0.016, wet: 0.4 });
 }
+/** A sand-glass is turned over: off the table, round, and down again. Then there is only the sand. */
+export function glass() {
+  const b = bus();
+  if (!b) return;
+  for (const [at, f, peak] of [[0, 560, 0.1], [0.34, 410, 0.2]] as const) {
+    tone(b, { at, f, f2: f * 0.72, glide: 0.04, decay: 0.08, peak, wet: 0.12 });
+    burst(b, { at, dur: 0.02, decay: 0.03, f: 2100, q: 1.3, peak: peak * 0.8, wet: 0.12 });
+  }
+  burst(b, { at: 0.05, f: 480, f2: 1500, dur: 0.28, decay: 0.2, q: 0.8, peak: 0.05, wet: 0.1 });
+  for (let k = 0; k < 16; k++) burst(b, { at: 0.44 + k * 0.055, f: 5200 + Math.random() * 2600, dur: 0.05, decay: 0.05, q: 0.9, peak: 0.034 * (1 - k / 18), wet: 0.05 });
+}
 /** The power goes, and somebody is standing there. */
 export function blackout() {
   fx("power", { at: 0.1 });

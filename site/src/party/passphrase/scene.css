@@ -1026,6 +1026,25 @@
   color: var(--gel-honey);
   animation: psp-radio 500ms var(--ease-out) both;
 }
+.psp-tv .psp-hq > svg,
+.psp-hurry > svg {
+  width: 34px;
+  height: 34px;
+  margin-inline-end: 6px;
+  vertical-align: -6px;
+}
+.psp-tv .psp-hq > svg {
+  animation: psp-over 700ms var(--ease-out) 200ms both;
+}
+/* (whoever has waited long enough has their phone in their hand, and looks up here) */
+.psp-tv .psp-talk > h2 ~ .psp-hurry {
+  text-align: start;
+}
+.psp-tv .psp-talk > .psp-hurry {
+  color: var(--color-text-2);
+  font-size: 28px;
+  animation: psp-radio 500ms var(--ease-out) both;
+}
 @keyframes psp-radio {
   from {
     opacity: 0;
@@ -1118,6 +1137,11 @@
   .psp-eyes,
   .psp-year,
   .psp-tv .psp-hq,
+  .psp-tv .psp-hq > svg,
+  .psp-hurry,
+  .psp-glass,
+  .psp-glass svg,
+  .psp-turn,
   .psp-side *,
   .psp-killer,
   .psp-killer *,

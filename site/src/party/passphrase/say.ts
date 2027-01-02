@@ -49,6 +49,8 @@ export function slowSays(phase: keyof typeof SLOW, seconds: number, eve: boolean
   return eve && line === "slow-3" ? "slow-eve" : line;
 }
 export const radioSays = (line: Radio, zh: boolean) => `${zh ? "总部：" : "HQ: "}${RADIO[line][zh ? "zh" : "en"].replace(/。$/, "")}`;
+/** Who has turned the sand-glass over (headquarters only says that somebody has). `just`: a moment ago. */
+export const glassOn = (who: string, zh: boolean, just = true) => `${who}${zh ? " 翻了沙漏" : " turned the sand\u2060-\u2060glass"}${just ? (zh ? "，还有一分钟" : ": one minute") : ""}`;
 
 export const troubleSays = ({ what, word }: Problem, zh: boolean) => {
   switch (what) {
@@ -96,6 +98,7 @@ export function rulesText(lang: Lang, custom: boolean): string[] {
         "高手的数字：0 是「一扇都不沾边」，∞ 是「不限」。这两种想敲几扇敲几扇，至少敲一扇。",
         "暗号只能是一个词，按意思来，不能提示位置、字数和写法。中文：不能有窗上词里的任何一个字，不能用谐音，也不能只提示偏旁笔画，最好不超过四个字，成语可以。英文：不能是窗上词的变形，也不能是带着它的复合词。中英混着玩，还不能直接说窗上词的翻译。",
         "拿不准的，由对方队长说「同意」还是「犯规」。犯规就换对方，对方队长还可以先接走自己队的一个特工。",
+        "各用手机玩：队长想了一分钟还没报，或者半分钟没人敲窗，等着的人就能翻沙漏。翻过来只给一分钟，时间到就换对方。",
         "2 个人合作：一个当队长，一个敲窗，每轮之后队长替对方放走一个特工，对方走光就输。3 个人可以一起合作，也可以两个队长对决，中间那个人两边都帮。",
         custom ? "输的那队受罚；撞上刺客输的，罚两次。" : "输的那队喝一口；撞上刺客输的，喝两口。",
       ]
@@ -108,6 +111,7 @@ export function rulesText(lang: Lang, custom: boolean): string[] {
         "Two numbers for experts: 0 means none of ours fit, ∞ means as many as you like. With either you may knock on any number of windows, but at least one.",
         "A clue is one word and works by its meaning, not by where a window is or how a word is spelled. In English: no form of a word on a blind, and no compound with one inside. In Chinese: no character that is on a blind, nothing that only sounds like it. With both languages out, no translating a word either.",
         "When it's a close call, the other captain allows it or calls a foul. A foul ends the turn, and that captain may first get one of their own agents out.",
+        "With a phone each: once a captain has thought for a minute, or nobody has knocked for half a minute, whoever is waiting can turn the sand-glass. One minute, and then the turn goes over.",
         "Two people play together: one is captain, one knocks, and after every turn the captain lets one enemy agent get away. If they all get away, you lose. Three can do the same, or be two captains with one agent guessing for both.",
         custom ? "The losing team takes the penalty, twice if it met the assassin." : "The losing team drinks, twice if it met the assassin.",
       ];

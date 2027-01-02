@@ -614,6 +614,10 @@ export type PassphraseView = {
   last: { i: number; what: Owner; at: number } | null;
   /** 0: no sand-glass */
   endsAt: number;
+  /** there is none, and from then on whoever has to wait may turn one over (missing: not now; or a rooms server from before 2027-01-02) */
+  glassAt?: number;
+  /** who has turned it over (then it runs for GLASS_MS) */
+  turned?: string;
   step: number;
 };
 

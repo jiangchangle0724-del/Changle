@@ -19,6 +19,7 @@ import { usePenaltyText, useStore } from "../../store";
 import { standers, Stands, Teaming } from "../stand/Stand";
 import { Agents, Pair } from "./Agents";
 import { Board, Killer, useArt } from "./Board";
+import { useGlass, useSlow } from "./eve";
 import { HoldKey } from "./HoldKey";
 import { KeyCode } from "./KeyCode";
 import { keyLink } from "./keycode";
@@ -254,9 +255,13 @@ function PassphraseGame({ onBack, saved }: { onBack: () => void; saved: Kept | n
 
   const trouble = useMemo(() => (table?.phase === "call" && word.trim() ? troubleWith(word, table) : null), [word, table]);
   const shown = useMemo(() => table?.key.map((k, i) => (table.phase === "end" || table.up[i] ? k : null)) ?? [], [table]);
+  // (a captain takes their time, and the phone lies on the table: headquarters has something to say about it. Not while one of
+  // them has it in their hands, and not when they are writing already)
+  const slow = useSlow("call", table?.phase === "call" && !looking && !code && !open && !asking && !word.trim() ? `${table.words[0]}${table.turns.length}` : null);
+  const glass = useGlass(endsAt, false, Date.now);
   const show = useShow(
     table && { phase: table.phase, coop: table.coop, night: !!table.night, team: table.team, words: table.words, shown, turns: table.turns, waiting: { red: waiting(table, "red"), blue: waiting(table, "blue") }, flipping: knocking, last, winner: table.winner, why: table.why },
-    { sounds: true, lead: true, zh },
+    { sounds: true, lead: true, zh, slow: glass ?? slow },
   );
   const rules = rulesText(lang, custom).map((line) => <p key={line}>{line}</p>);
   const shell = { title: GAME_BY_ID.passphrase.name, rules, onBack, penalty: penalty.call, onPenaltyDone: penalty.done };
