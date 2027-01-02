@@ -41,6 +41,8 @@ const loadCount = () => import("./table/Count");
 const DishSheet = lazy(loadCard);
 
 const indexOf = (id: GameId) => ONLINE_GAMES.indexOf(id);
+/** From so many on, left and right are anybody's guess (Steve, 2027-01-01): counting off is said louder. */
+const MANY = 6;
 /** how often the host's phone tells the others where the table is while it turns */
 const TELL_MS = 90;
 
@@ -472,9 +474,16 @@ function LobbyTable() {
             after that it is among the host's other things (TableSheet.tsx) */}
         {isHost && !down && !calling && players.length > 2 && !known && (
           <p className="lobby-wait">
-            <button type="button" className="link-btn lobby-count" onClick={() => { haptic(12); act({ a: "line" }); }}>
+            <button type="button" className={`link-btn lobby-count ${players.length >= MANY ? "is-many" : ""}`} onClick={() => { haptic(12); act({ a: "line" }); }}>
               <UsersRound size={17} aria-hidden="true" />
-              {zh ? "人齐了？报个数，座位就和真人一样" : "All here? Count off for your seats"}
+              {players.length < MANY ? (
+                zh ? "人齐了？报个数，座位就和真人一样" : "All here? Count off for your seats"
+              ) : (
+                <>
+                  <span>{zh ? "人齐了？让座位和真人一样" : "Sit as you really do"}</span>
+                  <em>{zh ? "报数" : "Count off"}</em>
+                </>
+              )}
             </button>
           </p>
         )}
