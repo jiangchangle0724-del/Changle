@@ -206,9 +206,9 @@ function Panel({ v, acting, act, idle, live }: { v: RoomView; acting: number | u
 
 /** The throw: a tap throws the dice; a finger that stays down has them in the hand first, rattling, and lifts to throw. */
 function ThrowBtn({ roll, hero, children }: { roll: () => void; hero?: boolean; children: ComponentChildren }) {
-  const down = useHold(roll, () => (prefs.holdSaid = HOLD_SAID));
+  const { down, tap } = useHold(roll, () => (prefs.holdSaid = HOLD_SAID));
   return (
-    <HapticBtn kind="primary" wide hero={hero} onClick={roll} onDown={down}>
+    <HapticBtn kind="primary" wide hero={hero} onClick={tap} onDown={down}>
       {children}
     </HapticBtn>
   );

@@ -44,14 +44,17 @@ const RATTLE = { after: 170, every: 185 };
  * (Android's long press begins at 400 ms), so the button lets go by itself. */
 export const LONG = 350;
 /**
- * The throw button's finger, for its `onPointerDown`. Down: the dice are in the hand, this very frame. They rattle till it
- * lifts, and the click that comes of that throws them (`roll`, here, if none comes: a long press on an iPhone). Lifted
- * off the button, or taken away by the browser: they're put down again.
+ * The throw button's finger: `down` for its `onPointerDown`, `tap` for its click. Down: the dice are in the hand, this very
+ * frame. They rattle till it lifts, and the click that comes of that throws them (`roll`; here, if none comes: a long press
+ * on some phones). Lifted off the button, or taken away by the browser: they're put down again, whatever click an iPhone
+ * makes of it (the switch under the button, common.tsx HapticBtn, goes over when a finger slides across it).
  */
-export function useHold(roll: () => void, held?: () => void): (e: PointerEvent) => void {
+export function useHold(roll: () => void, held?: () => void): { down: (e: PointerEvent) => void; tap: () => void } {
   const latest = useRef({ roll, held });
   latest.current = { roll, held };
   const end = useRef<(() => void) | null>(null);
+  /** When they were last put down. */
+  const put = useRef(-Infinity);
   useEffect(
     () => () => {
       end.current?.();
@@ -59,11 +62,12 @@ export function useHold(roll: () => void, held?: () => void): (e: PointerEvent) 
     },
     [],
   );
-  return (e) => {
+  const down = (e: PointerEvent) => {
     const button = e.currentTarget as HTMLElement;
     if (!e.isPrimary || e.button > 0 || button.classList.contains("off")) return;
     end.current?.();
-    const down = performance.now();
+    put.current = -Infinity;
+    const since = performance.now();
     hold(true);
     let n = 0;
     const shake = () => {
@@ -76,12 +80,16 @@ export function useHold(roll: () => void, held?: () => void): (e: PointerEvent) 
       if (ev.pointerId !== e.pointerId) return;
       end.current?.();
       const r = button.getBoundingClientRect();
-      const on = ev.type === "pointerup" && ev.clientX > r.left && ev.clientX < r.right && ev.clientY > r.top && ev.clientY < r.bottom;
-      const long = performance.now() - down > LONG;
+      const lifted = ev.type === "pointerup";
+      const on = lifted && ev.clientX > r.left && ev.clientX < r.right && ev.clientY > r.top && ev.clientY < r.bottom;
+      const long = performance.now() - since > LONG;
       if (long) latest.current.held?.();
-      if (!on) return hold(false);
+      if (!on) {
+        if (lifted) put.current = performance.now();
+        return hold(false);
+      }
       window.setTimeout(() => {
-        if (at >= down) return;
+        if (at >= since) return;
         if (long && button.isConnected && !button.classList.contains("off")) latest.current.roll();
         else hold(false);
       }, 140);
@@ -95,6 +103,7 @@ export function useHold(roll: () => void, held?: () => void): (e: PointerEvent) 
     addEventListener("pointerup", up, true);
     addEventListener("pointercancel", up, true);
   };
+  return { down, tap: () => void (performance.now() - put.current > 400 && latest.current.roll()) };
 }
 
 /** When this phone last threw (this page's clock; -Infinity: never): one throw from the next. */

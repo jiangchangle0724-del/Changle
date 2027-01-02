@@ -5024,6 +5024,11 @@ button.trivia-opt:active {
   opacity: 0;
   cursor: pointer;
 }
+/* (held, a finger moves about: left to the browser, a couple of millimetres were a scroll, and it took the finger away) */
+.haptic-btn.holds,
+.haptic-btn.holds > .haptic {
+  touch-action: none;
+}
 .haptic-btn:has(.haptic:focus-visible) {
   outline: 2px solid var(--moon);
   outline-offset: 3px;

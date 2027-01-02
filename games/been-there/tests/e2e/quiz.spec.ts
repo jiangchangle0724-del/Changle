@@ -451,11 +451,13 @@ test("回合计时：一队 60 秒不动，所有人看到 15 秒倒计时，然
   await expect(other.page.locator(".banner.idle-warn"), "the other phone sees the countdown").toBeVisible({ timeout: 25_000 });
   await expect(idler.page.locator(".idle-warn").first(), "and so does the team that hasn't moved").toBeVisible();
   await expect(tv.page.locator(".boardcenter .idle-warn"), "and the big screen").toBeVisible();
+  // The computer throws for them, and the log says so. (It does again 15 s later if they still don't move. A phone shows only the
+  // last line, for as long as the token walks: looked for from here on, since three pictures can take longer than that.)
+  const told = expect(other.page.locator(".feed li").filter({ hasText: "电脑替他们走了这一步" }).first()).toBeVisible({ timeout: 30_000 });
   await tv.page.screenshot({ path: "test-results/turnclock-tv.png" });
   await idler.page.screenshot({ path: "test-results/turnclock-idler.png" });
   await other.page.screenshot({ path: "test-results/turnclock-other.png" });
-  // The computer throws for them, and the log says so. (It does again 15 s later if they still don't move.)
-  await expect(other.page.locator(".feed li").filter({ hasText: "电脑替他们走了这一步" }).first()).toBeVisible({ timeout: 10_000 });
+  await told;
   // The team isn't handed to the computer: its next move is its own to make.
   await expect(idler.page.locator(".banner.warn").filter({ hasText: "托管" })).toHaveCount(0);
   for (const p of [a, b, tv]) expect(p.errors, `${p.name}: page errors`).toEqual([]);

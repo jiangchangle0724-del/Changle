@@ -88,6 +88,39 @@ test("按住掷骰子：骰子在手里摇，不松手就不掷；滑开再松�
   expect(q.errors).toEqual([]);
 });
 
+test("按着的手指挪来挪去，骰子还在手里，松手照样掷；滑出去松手，iPhone 的开关自己补的那一下不算", async ({ browser, browserName }) => {
+  test.setTimeout(90_000);
+  const p = await newPhone(browser, "挪", { ...iphone, locale: "zh-CN" });
+  await p.ctx.addInitScript(`window.__demoTest = { dice: [1, 3, 1, 2, 1, 2, 1, 2, 1, 1], dropEvery: 99 };`);
+  await start(p);
+  const hand = p.page.locator(".throw-dice.held");
+  // Slid off and let go, and then a click all the same (the switch under the button goes over as a finger slides across it).
+  const f = await finger(p.page);
+  await expect(hand).toBeVisible({ timeout: 1_000 });
+  await p.page.locator(`${ROLL} input`).evaluate((i: HTMLInputElement) => addEventListener("pointerup", () => setTimeout(() => i.click()), { once: true }));
+  await f.up({ x: 60, y: 300 });
+  await p.page.waitForTimeout(300);
+  expect(await throws(p.page)).toBe(0);
+  await expect(p.page.locator(".throw-dice")).toHaveCount(0);
+  // A real finger, by the browser's own touches, which it may make a scroll of: it moves about, and still has the dice.
+  // (only Chromium takes touches one by one)
+  if (browserName !== "chromium") return;
+  const cdp = await p.ctx.newCDPSession(p.page);
+  const b = (await p.page.locator(ROLL).boundingBox())!;
+  const at = (dx: number, dy: number) => [{ x: b.x + b.width / 2 + dx, y: b.y + b.height / 2 + dy }];
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(0, 0) });
+  await expect(hand).toBeVisible({ timeout: 1_000 });
+  for (const [dx, dy] of [[0, -14], [10, -30], [-14, -34], [8, -6], [0, 22], [-24, 6], [20, 0]]) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(dx!, dy!) });
+    await p.page.waitForTimeout(80);
+    await expect(hand).toBeVisible();
+  }
+  expect(await throws(p.page)).toBe(0);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect.poll(() => throws(p.page), { timeout: 3_000 }).toBe(1);
+  expect(p.errors).toEqual([]);
+});
+
 test("立体棋盘：按住的时候骰子就在自己棋子旁边的空中摇，松手从手里掷出去", async ({ browser }) => {
   test.setTimeout(240_000);
   const p = await newPhone(browser, "立体", { ...iphone, locale: "zh-CN" });

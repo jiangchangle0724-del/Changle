@@ -3761,7 +3761,8 @@ input.switch:checked::after {
 /* (one thing said at a time) */
 .tip-up .status .feed,
 .tip-up .roll-more,
-.tip-up .map-hint {
+.tip-up .map-hint,
+.game:has(.playwin[data-open="1"] .shake-hint) .map-hint {
   display: none !important;
 }
 .buy-tip.lit {

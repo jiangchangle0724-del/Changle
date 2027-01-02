@@ -234,7 +234,7 @@ export function Btn(props: {
  */
 export function HapticBtn(props: { onClick: () => void; children: ComponentChildren; kind?: "primary" | "quiet"; wide?: boolean; disabled?: boolean; hero?: boolean; /** The finger comes down on it (ui/throwing.ts useHold). */ onDown?: (e: PointerEvent) => void }) {
   return (
-    <label onPointerDown={props.onDown} class={`btn haptic-btn ${props.kind ?? ""}${props.wide ? " wide" : ""}${props.hero ? " hero" : ""}${props.disabled ? " off" : ""}`} aria-disabled={props.disabled || undefined}>
+    <label onPointerDown={props.onDown} class={`btn haptic-btn ${props.kind ?? ""}${props.wide ? " wide" : ""}${props.hero ? " hero" : ""}${props.onDown ? " holds" : ""}${props.disabled ? " off" : ""}`} aria-disabled={props.disabled || undefined}>
       <input
         type="checkbox"
         class="haptic"
