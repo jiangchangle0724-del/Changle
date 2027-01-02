@@ -7319,9 +7319,17 @@ a.split-send-link {
   cursor: grab;
   touch-action: pan-y;
 }
-.split-graph-label .split-graph-grip {
+.split-graph .split-graph-grip {
   fill: transparent;
   stroke: none;
+}
+.split-graph-node,
+.split-graph:not(.is-live) .split-graph-label {
+  cursor: pointer;
+}
+.split-graph-node:active > .split-graph-dot,
+.split-graph:not(.is-live) .split-graph-label:active {
+  opacity: 0.7;
 }
 .split-graph-label.is-held > rect:first-child {
   fill: color-mix(in oklab, var(--tone) 42%, var(--color-raised));

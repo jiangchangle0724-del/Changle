@@ -265,6 +265,16 @@ type Held = {
 const ENOUGH = 0.55;
 const THROWN_PX = 12;
 
+/** The amount nearest a finger, of those near enough to be meant (they can sit close together). */
+const amountAt = (svg: SVGSVGElement, which: string, e: { clientX: number; clientY: number }) =>
+  [...svg.querySelectorAll<SVGGElement>(which)]
+    .map((label) => {
+      const r = label.querySelector("rect")!.getBoundingClientRect();
+      return { label, dx: Math.max(0, r.left - e.clientX, e.clientX - r.right), dy: Math.abs(e.clientY - (r.top + r.height / 2)) };
+    })
+    .filter((l) => l.dx <= 10 && l.dy <= 24)
+    .sort((a, b) => a.dy - b.dy || a.dx - b.dx)[0]?.label;
+
 /**
  * The push (推过去). `done` marks the transfer and says whether it could; `tap` opens it. Up and down
  * is still the page's to scroll.
@@ -335,15 +345,10 @@ function usePush(graph: RefObject<SVGSVGElement | null>, live: boolean, pushed: 
     };
     const down = (e: PointerEvent) => {
       if (!e.isPrimary || e.button !== 0 || held.current) return;
+      // (on a face: that one's own, whatever amount is close by)
+      if ((e.target as Element).closest(".split-graph-node")) return;
       const unit = svg.viewBox.baseVal.width / svg.getBoundingClientRect().width;
-      // the amount nearest the finger, of those near enough to be meant (they can sit close together)
-      const near = [...svg.querySelectorAll<SVGGElement>("[data-push], [data-paid]")]
-        .map((label) => {
-          const r = label.querySelector("rect")!.getBoundingClientRect();
-          return { label, dx: Math.max(0, r.left - e.clientX, e.clientX - r.right), dy: Math.abs(e.clientY - (r.top + r.height / 2)) };
-        })
-        .filter((l) => l.dx <= 10 && l.dy <= 24)
-        .sort((a, b) => a.dy - b.dy || a.dx - b.dx)[0]?.label;
+      const near = amountAt(svg, "[data-push], [data-paid]", e);
       if (!near) return;
       // (paid already: there is nothing to push, only what it was to look at, and to take back)
       if (near.dataset.paid) return touch(e, near.dataset.paid);
@@ -441,6 +446,7 @@ export function SettleGraph({
   live,
   onPush,
   onTap,
+  onPerson,
 }: {
   graph: RefObject<SVGSVGElement | null>;
   pushed: RefObject<string | null>;
@@ -456,6 +462,8 @@ export function SettleGraph({
   onPush: (s: Line) => boolean;
   /** an amount tapped; a paid one, by the transfer that paid it (the last of them, where one line stands for several) */
   onTap: (s: Line) => void;
+  /** a face tapped: whoever it is, or those who are one (Steve, 2027-01-02: 点了自己的名字后能看到自己都 involve 了哪些账单) */
+  onPerson: (id: string) => void;
 }) {
   const amounts = plan.steps.map((s) => money(dueNow(ledger, s, now), ledger.currency, lang));
   /** where you are in it: at your own face, or at that of whoever pays for you */
@@ -492,6 +500,14 @@ export function SettleGraph({
   if (!g) return null;
   const tones = tonesOf(ledger.members);
   const mark = (id: string) => markOf(ledger.members.find((m) => m.id === id)?.name ?? "");
+  /** what a finger gets of a face: it, its name, and a little round them */
+  const gripOf = (n: (typeof g.nodes)[number]) => {
+    const r = n.r + 6, half = Math.max(r, wide(n.id) / 2), beside = wide(n.id) + n.r * 2 + 14;
+    // (never past the picture's own edge)
+    const from = Math.max(0, n.name === "under" ? n.x - half : n.name === "before" ? n.x + r - beside : n.x - r);
+    const to = Math.min(g.width, n.name === "under" ? n.x + half : n.name === "before" ? n.x + r : n.x - r + beside);
+    return n.name === "under" ? { x: from, y: n.y - r, width: to - from, height: r * 2 + 14 } : { x: from, y: n.y - n.r - 4, width: to - from, height: n.r * 2 + 8 };
+  };
   // (until one has been pushed, the first of them leans the way it can go)
   const teach = live && !taught ? plan.steps.findIndex((s) => !s.paid) : -1;
   // (one paid and one still to come between the same two can be the very same amount)
@@ -502,7 +518,19 @@ export function SettleGraph({
   const under = (i: number) => edges[i].paid && edges.slice(i + 1).some((e) => e.tip.x === edges[i].tip.x && e.tip.y === edges[i].tip.y);
   return (
     <>
-      <svg ref={graph} className={`split-graph${live ? " is-live" : ""}`} viewBox={`0 0 ${g.width} ${g.height}`} aria-hidden="true">
+      <svg
+        ref={graph}
+        className={`split-graph${live ? " is-live" : ""}`}
+        viewBox={`0 0 ${g.width} ${g.height}`}
+        aria-hidden="true"
+        onClick={(e) => {
+          const face = (e.target as Element).closest<SVGGElement>(".split-graph-node")?.dataset.member;
+          if (face) return onPerson(face);
+          // (one that can be pushed takes its own taps: usePush)
+          const amount = live ? undefined : amountAt(e.currentTarget, ".split-graph-label", e);
+          if (amount) onTap(plan.steps[Number(amount.dataset.i)]);
+        }}
+      >
         {/* each one's curve, its arrowhead and its amount in the colour of the face it leaves (2026-12-20),
             so a line can be followed by its colour where several cross */}
         {edges.map((e, i) => (
@@ -514,6 +542,7 @@ export function SettleGraph({
         ))}
         {g.nodes.map((n) => (
           <g key={`${n.side}${n.id}`} className={`split-graph-node${n.side === "to" ? " is-payee" : ""}`} data-member={n.id}>
+            <rect className="split-graph-grip" {...gripOf(n)} />
             {n.side === "to" && <circle cx={n.x} cy={n.y} r={n.r} className="split-graph-pulse" />}
             {(() => {
               const [first, ...rest] = oneWith(ledger, n.id);
@@ -573,10 +602,11 @@ export function SettleGraph({
           );
         })}
       </svg>
-      {teach >= 0 && (
-        <p className="split-graph-hint">
+      {/* (where nothing can be marked, by a 查看链接 or locked, it is there to be read: what a tap tells) */}
+      {(teach >= 0 || !live) && (
+        <p className="split-graph-hint" aria-hidden={live ? undefined : "true"}>
           <Hand aria-hidden="true" />
-          {say(lang, "pushHint")}
+          {say(lang, live ? "pushHint" : "graphHint")}
         </p>
       )}
     </>

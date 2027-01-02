@@ -179,6 +179,8 @@ export function SettleView({
   // the last one, marked here a moment ago: its 撤销 stands under the seal, with the thank-you that is on its way
   const [lastPaid, setLastPaid] = useState<string | null>(null);
   const [locking, setLocking] = useState(false);
+  /** whose statement is up, from 每个人 or from their face in the picture */
+  const [person, setPerson] = useState<string | null>(null);
   const [lastSoon, setLastSoon] = useState<Soon | null>(null);
   // 收到钱，发邮件谢谢 (mailbook.ts): only money that comes to this phone's owner, and in a ledger the server has
   const mails = !!signedIn && !!onServer && !viewing;
@@ -433,6 +435,7 @@ export function SettleView({
           live={mayChange}
           onPush={(r) => markPaid(r, "picture")}
           onTap={openLine}
+          onPerson={setPerson}
         />
         {!square && <HubChoice ledger={ledger} me={me} lang={lang} plan={plan} mayChange={mayChange} owner={owner} />}
         {!square && (
@@ -465,7 +468,7 @@ export function SettleView({
           <ul className="split-rows">{shown.others.map((t) => row({ from: t.from, to: t.to, amount: t.amount, paid: t.id, late: t.late }, t.id))}</ul>
         </>
       )}
-      <People ledger={ledger} me={me} lang={lang} mayChange={mayChange} />
+      <People ledger={ledger} me={me} lang={lang} mayChange={mayChange} open={person} onOpen={setPerson} />
       <Summary ledger={ledger} me={me} lang={lang} onReview={onReview} />
       <PaidSheet ledger={ledger} id={paid} me={me} lang={lang} mayChange={mayChange} onClose={() => setPaid(null)} />
       <Sheet

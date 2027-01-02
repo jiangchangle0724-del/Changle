@@ -250,7 +250,7 @@ export const GUIDE: Part[] = [
         why: { zh: "每个人付了多少、摊了多少，一笔一笔都写着，谁都能自己对。", en: "What everyone paid and what their share is, line by line, so anyone can check it for themselves." },
         how: [
           { zh: "在结清里点开你要转的那一笔，看「怎么算出来的」：有你的账单都在，谁付的、几个人分、你那份多少，加起来就是这个数。", en: "Open your transfer on the settle-up page and look at “How it adds up”: every bill you're in on, who paid, how many split it and your part, down to this very sum." },
-          { zh: "在账目里点一个人的头像也看得到，上面还有一共「付了」多少、「摊」了多少。", en: "It's on a person's face too, on the ledger's page, with how much they “Paid” and their “Share” at the top." },
+          { zh: "点一个人的头像也看得到，账目里的、结清那张图上的都行，上面还有一共「付了」多少、「摊」了多少。", en: "It's on a person's face too, on the ledger's page and in the picture, with how much they “Paid” and their “Share” at the top." },
           { zh: "想看自己一共要付多少，看你该给、该收下面那一行，替别人付的、替大家垫的都算在里面。", en: "What you pay in all is on the line under what you owe or are owed, with what you pay for someone else and what you laid out for the rest in it." },
         ],
         note: { zh: "两个人合在一起付的，先各算各的，再合起来。", en: "When one of you pays for the other, each is added up first, then the two together." },
