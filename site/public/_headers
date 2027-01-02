@@ -4,6 +4,8 @@ https://:version.:project.pages.dev/*
   X-Robots-Tag: noindex
 /models/toy/*
   Cache-Control: public, max-age=31536000, immutable
+/models/dancer/film/*
+  Cache-Control: public, max-age=31536000, immutable
 /sounds/freeze/songs/*
   Cache-Control: public, max-age=31536000, immutable
 /sounds/loud/*
