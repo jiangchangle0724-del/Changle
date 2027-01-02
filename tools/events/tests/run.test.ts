@@ -10,6 +10,7 @@ import bpl from "./fixtures/bpl/events-2026-11-01.json?raw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useArrival } from "../src/arrival";
 import { keepHandoff } from "../src/handoff";
+import { lastStatus } from "../src/lastStatus";
 import { feedParts } from "../src/parsers/bibliocommons";
 import { LIVE_KEY, publish } from "../src/publish";
 import { fetchStep, morningTurn, runDay as trigger, type RunOptions, type StepRunner } from "../src/run";
@@ -72,6 +73,7 @@ function sources(opts: { lumaDown?: boolean; librariesRefuse?: boolean } = {}) {
 }
 
 const api = async (path: string) => {
+  lastStatus.at = 0;
   const res = await worker.fetch(new Request(`https://changle.ca${path}`) as Request<unknown, IncomingRequestCfProperties>, env);
   return { status: res.status, body: (await res.json()) as Record<string, unknown> };
 };

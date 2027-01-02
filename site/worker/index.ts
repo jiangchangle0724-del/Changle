@@ -924,9 +924,8 @@ export class Room extends DurableObject<Env> {
 
   async alarm() {
     const engine = await this.load();
-    engine.due();
-    const out = engine.flush();
-    if (engine.over && !out.changed) {
+    // (before its clocks: one that is over has nothing left to do)
+    if (engine.over) {
       const code = engine.d.code;
       await this.ctx.storage.deleteAll();
       this.engine = null;
@@ -934,7 +933,8 @@ export class Room extends DurableObject<Env> {
       if (code) await this.hub().roomReport({ code, game: "", screens: 0, seats: [] }).catch(() => {});
       return;
     }
-    await this.commit(out, true);
+    engine.due();
+    await this.commit(engine.flush(), true);
   }
 
   private hub() {
