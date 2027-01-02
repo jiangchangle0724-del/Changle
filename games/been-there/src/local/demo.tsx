@@ -9,7 +9,7 @@ import { render } from "preact";
 import { netWorth } from "../engine";
 import { WORLD_IDS, type WorldId } from "../engine/world";
 import { carryOf } from "../room/carry";
-import type { ClientMsg } from "../room/protocol";
+import type { ClientMsg, RoomView } from "../room/protocol";
 import { Room, type RoomState } from "../room/room";
 import { triviaSources } from "../room/trivia";
 import { visit } from "../client/count";
@@ -164,12 +164,16 @@ function persist() {
   if (st.game) kept = null;
 }
 
+/** What the page gets is a copy, as it is over the network: the engine goes on changing its own numbers in place, and the
+ * page keeps some as they were till their moment on the screen (ui/held.ts: a rival's cash, till its token is down). */
+const shown = () => JSON.parse(JSON.stringify(room.view(me.cid))) as RoomView;
+
 function pump() {
   const out = room.flush();
   for (const [id, msg] of out.direct) if (id === me.cid) onServer(msg);
   if (out.changed) {
     persist();
-    onServer({ t: "view", view: room.view(me.cid) });
+    onServer({ t: "view", view: shown() });
   }
   clearTimeout(timer);
   const wake = room.nextWake();
@@ -184,7 +188,7 @@ function pump() {
 function show() {
   pump();
   persist();
-  onServer({ t: "view", view: room.view(me.cid) });
+  onServer({ t: "view", view: shown() });
 }
 
 /** The start page, the game being played kept there. */

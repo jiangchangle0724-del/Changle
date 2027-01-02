@@ -26,9 +26,11 @@ export const CLAIM = {
   each: 52,
   /** From here on they can be opened. */
   ready: 950,
-  /** Three alike: they come together over the middle after `meet` (ms), and the whole of it goes once `show` is over, in `down`. */
+  /** Three alike: each is over the sign, in a row, in `meet` (ms); at `burst` they're gone in a shower of coins; and the
+   * whole of it goes down again once `show` is over, in `down`. */
   meet: 420,
-  show: 2100,
+  burst: 1450,
+  show: 2300,
   down: 520,
 };
 

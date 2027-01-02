@@ -3,7 +3,7 @@
 // (build here, or ask its owner for it), and then the place itself: its photo, its rule and the real
 // thing behind it, hello, the time and the weather there.
 import { useEffect } from "preact/hooks";
-import { BOARD, CITY_AT, ROUTE_SPACES, canGive, groupAt, ownsSet, priceOf, rentAt } from "../../engine";
+import { BOARD, CITY_AT, ROUTE_SPACES, canGive, groupAt, ownsSet, potOf, priceOf, rentAt } from "../../engine";
 import type { RoomView } from "../../room/protocol";
 import { money, spaceName, t, tx } from "../i18n";
 import { PlacePic, SetDots, otherName } from "./AskParts";
@@ -110,7 +110,7 @@ export function CitySheet({ v, at, onClose, onWant }: { v: RoomView; at: number;
             </div>
           </>
         )}
-        {!deed && <p class="corner-does">{t(`corner_${sp.k}` as "corner_go")}</p>}
+        {!deed && <p class="corner-does">{sp.k === "lounge" && s.cfg.pot ? t("potHere", { amount: money(potOf(s)) }) : t(`corner_${sp.k}` as "corner_go")}</p>}
       </div>
     </Sheet>
   );

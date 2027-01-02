@@ -104,6 +104,8 @@ export function pendingSummary(v: RoomView): string {
       return t("barrierAsk", { team: name(pd.visitor) });
     case "tango-reply":
       return `${name(pd.who)} · ${t("tangoReply", { from: name(pd.from) })}`;
+    case "bags":
+      return t("claimWatch", { team: name(pd.who), from: name(pd.from) });
     case "debt":
       return `${name(pd.who)} · ${t("debtTitle", { amount: money(pd.amount), cash: moneyOrHidden(s.ps[pd.who].cash) })}`;
     default:

@@ -11,7 +11,11 @@ import { getLang, money, t, tx, type Key } from "../i18n";
 import { MAP_SIZES, prefs, type MapSize } from "../prefs";
 import { TEAM_COLORS, TEAM_LETTERS, seatName, teamOf } from "./common";
 import { CitySheet } from "./CitySheet";
+import { Bags } from "./Bags";
+import { goneAt, useClaim } from "./claim";
 import { useHud, useSide, type Covered } from "./floats";
+import { usePot } from "./Pot";
+import type { Frame, Free } from "./frame";
 import { TURN_PUSH, ZOOM, useMapView } from "./mapView";
 import { LATE_MS, litSets, useNewSets } from "./Sets";
 import { useMidnight } from "./Midnight";
@@ -22,6 +26,7 @@ import { LandStamp, Ride, leanFit, mix, placeCamLayers, project, rest, viewBoard
 import { stage, type DrawNow, type TossNow } from "./stage3d";
 import { paintStamp } from "./stampPaint";
 import { CARD_DRAW } from "../world3d/beats";
+import { CLAIM } from "../world3d/claim";
 import { BEAT, beatsOf, cardDrawnAt, moveInPlay, noteStamp, planMove, ridesOn, stampOf, walkOf, withTimes, type Quick, type RidePlan } from "./ridePlan";
 import { sfx } from "../sound";
 import { World3D } from "./World3D";
@@ -64,6 +69,13 @@ export function moodOf(v: RoomView, seat: number): Mood {
       case "jail":
       case "bankrupt":
         if (e.p === seat) return "sad";
+        break;
+      case "bags":
+        if (e.p === seat) return "smug";
+        if (e.from === seat) return "shock";
+        break;
+      case "pot":
+        if (e.p === seat) return "happy";
         break;
       case "manage":
         if (e.p === seat && e.k === "build") return "happy";
@@ -599,6 +611,13 @@ export function Board({
   // (a city's own New Year: its space lights up as its clocks strike, a phone's map looks at its island
   // from a few seconds before, and the flat board has fireworks of its own: ui/Midnight.tsx)
   const feast = eve ? eve.m.cities.map((id) => CITY_AT.findIndex((c) => c?.id === id)) : [];
+  // (a team at an airport goes through somebody's suitcases: the carousel has the middle of the board, and the map
+  // looks at it: ui/claim.ts, ui/Bags.tsx)
+  const claim = useClaim(v);
+  // (what lies at the Transit Lounge: ui/Pot.tsx)
+  const lies = usePot(v);
+  const pot = ending ? null : lies;
+  const claimOn = claim && !ending && performance.now() >= claim.up - 2 ? claim : null;
   // (the spaces the question in play is about, lit: where a jump would land; or, for a moment, a city
   // this phone tapped in Mine or a trade: ui/spot.ts)
   const spotted = useSpot();
@@ -642,6 +661,7 @@ export function Board({
       visited={visited}
       aim={aim}
       straight={straight}
+      pot={drawn && pot ? pot.amount : null}
       turnAfter={ownFlight ? ownFlight + STRAIGHT_MS + 120 : 0}
     />
   );
@@ -671,7 +691,7 @@ export function Board({
     look: zoomable ? (tapped ? { at: tapped.spaces[0], key: tapped.key, push: ZOOM.m } : (builtHere(v) ?? (isles3d ? boughtHere(v) : null) ?? bigRentHere(v))) : null,
     // (the space a question is about, above the play window: at the middle size at least, so the map can
     // go to it whichever side of the board it's on)
-    aim: ending ? { at: s.ps[finale!]?.pos ?? 0, key: "finale", push: big ? FINALE.far : FINALE.zoom, mine: true, r: TOKEN_R } : zoomable && asked?.look ? { at: asked.spaces[0], key: asked.key, push: ZOOM.m, mine: v.you.seats.includes(asked.who) } : zoomable && under ? { at: feast[0], key: `year${eve.m.at}`, push: w3d ? ZOOM.l : ZOOM.m, mine: false, r: YEAR.r } : null,
+    aim: ending ? { at: s.ps[finale!]?.pos ?? 0, key: "finale", push: big ? FINALE.far : FINALE.zoom, mine: true, r: TOKEN_R } : claimOn ? { at: 0, key: `claim${claimOn.key}`, push: big ? CLAIM_FIT.tv : claimZoom(frame, free), mine: true, r: 0 } : zoomable && asked?.look ? { at: asked.spaces[0], key: asked.key, push: ZOOM.m, mine: v.you.seats.includes(asked.who) } : zoomable && under ? { at: feast[0], key: `year${eve.m.at}`, push: w3d ? ZOOM.l : ZOOM.m, mine: false, r: YEAR.r } : null,
     // (where a point of the board shows in its square, the board leaning back as it rests)
     place: (x, y, rot) => {
       const p = project(x, y, resting(rot + (ending ? live.current.yaw : 0)), 1000);
@@ -827,6 +847,14 @@ export function Board({
     };
   }, [ride, lean, boardAt]);
   const square = { left: `${frame.x}px`, top: `${frame.y}px`, width: `${frame.size}px`, height: `${frame.size}px` };
+  /** Where a point of the board shows on the screen, and px to a board unit there (without the 3D board, which tells
+   * the page itself): in its square as it leans, and the square as the map has moved it. */
+  const onScreen = (x: number, y: number) => {
+    const p = project(x, y, resting(rig.current?.rotation() ?? 0), frame.size);
+    const moved = /translate\(([-.\d]+)px, ([-.\d]+)px\) scale\(([.\d]+)\)/.exec(pan.current?.style.transform ?? "");
+    const [dx, dy, z] = moved ? moved.slice(1).map(Number) : [0, 0, 1];
+    return { x: frame.x + dx + z * p.x, y: frame.y + dy + z * p.y, s: z * p.s };
+  };
   const pick = (next: MapSize) => {
     setMapSize(next);
     map.recentre();
@@ -847,9 +875,11 @@ export function Board({
           {landings.map((l) => (
             <OtherStamp key={`${l.seat}-${l.land}`} rig={rig} seat={l.seat} at={l.at} land={l.land} />
           ))}
+          {claimOn && !w3d && <img class={`belt${claimOn.win && performance.now() > goneAt(claimOn) - CLAIM.down ? " going" : ""}`} src={file("flat/belt.webp")} alt="" aria-hidden="true" />}
         </div>
       </div>
-      {w3dWanted && lean > 0 && <World3D wrap={wrap} pan={pan} view={view} rig={rig} scale={tokenScale} dance={dance} teams={v.teams} flight={flightToFly(v)} startedAt={v.game?.startedAt ?? 0} big={!zoomable} cheer={party ?? cheer} onShown={setW3d} onGone={() => setNo3d(true)} onMiddle={setIsles3d} />}
+      {w3dWanted && lean > 0 && <World3D wrap={wrap} pan={pan} view={view} rig={rig} scale={tokenScale} dance={dance} teams={v.teams} flight={flightToFly(v)} startedAt={v.game?.startedAt ?? 0} big={!zoomable} cheer={party ?? cheer} claims={!!s.cfg.bags} pot={pot} onShown={setW3d} onGone={() => setNo3d(true)} onMiddle={setIsles3d} />}
+      {claimOn && !ride && <Bags key={claimOn.key} v={v} claim={claimOn} where={w3d ? undefined : onScreen} />}
       {zoomable && w3dWanted && <Curtain up={!w3d && !no3d && !ride && !throwing} />}
       {/* (what's drawn over the middle of the board moves with the big screen's camera on a move) */}
       {center && (
@@ -963,6 +993,11 @@ function builtHere(v: RoomView): { at: number; key: string } | null {
   }
   return null;
 }
+
+/** The carousel's cases across, and with what comes up out of them, of the board's width: a phone's map comes as
+ * near as shows them all in what's free of the screen, so each is as big under a finger as can be. */
+const CLAIM_FIT = { across: 0.53, up: 0.46, most: 2.6, tv: 1.32 };
+const claimZoom = (frame: Frame, free: Free) => Math.max(1, Math.min(CLAIM_FIT.most, free.w / (CLAIM_FIT.across * frame.size), free.h / (CLAIM_FIT.up * frame.size)));
 
 /** How close the map goes to the island of a city just bought, and for how long (ms): over to it, its landmark up
  * (world3d/isles.ts GROW), a look. */

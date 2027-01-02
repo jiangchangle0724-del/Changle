@@ -973,6 +973,24 @@ function AimMarks({ aim }: { aim: AimMark }) {
   );
 }
 
+/** Gold coins in a heap, bigger the more there is (pictures: scripts/toys/bags.cjs), and how much it comes to. */
+const HEAPS = [
+  { from: 0, w: 51, h: 17.5 },
+  { from: 250, w: 71, h: 32 },
+  { from: 700, w: 71, h: 53 },
+];
+function PotHeap({ amount }: { amount: number }) {
+  const k = HEAPS.reduce((best, x, i) => (amount >= x.from ? i : best), 0);
+  const { w, h } = HEAPS[k];
+  return (
+    <g class="potheap" aria-hidden="true">
+      <image href={file(`flat/pot-${k}.webp`)} x={-w / 2} y={12 - h} width={w} height={h} />
+      <rect x={-37} y={-20 - h} width="74" height="28" rx="6" />
+      <text y={1.5 - h}>${amount.toLocaleString("en-US")}</text>
+    </g>
+  );
+}
+
 /** A team that has just made a full set: its spaces light up one after another in its colour. */
 export interface LitSet {
   key: string;
@@ -1079,6 +1097,7 @@ export function RoundBoard({
   visited,
   aim,
   straight,
+  pot,
   turnAfter = 0,
 }: {
   marks: (SpaceMark | null)[];
@@ -1138,6 +1157,8 @@ export function RoundBoard({
   /** Tokens sent straight to a space (by seat: when they set off, performance.now() ms): they fly there
    * over the middle of the board, rather than walking round (`STRAIGHT_MS`). */
   straight?: Record<number, number>;
+  /** What lies at the Transit Lounge, drawn on its space (none: null; the 3D board has its own, world3d/pot.ts). */
+  pot?: number | null;
   /** The table waits until then (performance.now() ms) to turn to its new resting place: this phone's
    * own token flying straight across lands first, in sight. */
   turnAfter?: number;
@@ -1793,6 +1814,12 @@ export function RoundBoard({
                   gone={reduced ? undefined : gone.get(at)}
                 />
               ) : null}
+              {/* (what lies at the Transit Lounge: world3d/pot.ts has the 3D board's) */}
+              {sp.k === "lounge" && pot !== null && pot !== undefined && (
+                <Up x={xy(deg, 446)[0]} y={xy(deg, 446)[1]} rot={r} stand={stand}>
+                  <PotHeap key={pot} amount={pot} />
+                </Up>
+              )}
               {worldMark?.at === at && (
                 <>
                   {worldMark.id === "meteor" && (

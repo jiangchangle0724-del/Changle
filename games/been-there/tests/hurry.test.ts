@@ -123,6 +123,8 @@ test("a computer throws once a person's board is back: its dice aren't over befo
       if (pd && E.whoMustAct(t.g.s).includes(mine)) {
         // (answered at once, as somebody would who taps before their token is even down)
         t.on(1, { t: "act", d: t.g.decision, a: E.decide(t.g.s, mine, t.g.brains) });
+        // (Rio's dance waits for a Start, an auction for its clock)
+        if (t.g.s.pending === pd && pd.k !== "bags") t.step();
       } else t.step();
       const step = t.room.st.feed.filter((f) => f.id >= before && f.t === "game").map((f) => (f as { e: E.GameEvent }).e);
       const roll = step.find((e) => e.t === "roll") as { p: number } | undefined;

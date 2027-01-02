@@ -11,9 +11,11 @@ export const TIMING = {
   /** …this long before they throw, and this long before they end their turn: nobody is waiting to see those. */
   botRoll: 450,
   botEnd: 250,
-  /** …and this long over each suitcase (拿错行李), so the table sees it open; once three are alike, the
-   * table waits this long for what came of it. */
-  botBag: 520,
+  /** …and this long over each suitcase (拿错行李), so the table sees it open; the first once the carousel is up on
+   * every screen (`bagsUp`: client/world3d/claim.ts); and once three are alike, the table waits this long
+   * for what came of it. */
+  botBag: 380,
+  bagsUp: 1_250,
   bagsShow: 2_200,
   /** With the table in a hurry (快进: RoomState.hurry) a computer thinks no longer than this about anything. */
   botHurry: 60,

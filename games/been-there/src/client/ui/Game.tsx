@@ -7,6 +7,8 @@ import { colon, getLang, money, spaceName, t, tx } from "../i18n";
 import { sfx } from "../sound";
 import { getState, send, serverNow } from "../store";
 import { Assets } from "./Assets";
+import { PotCall, PotChip } from "./Pot";
+import { ClaimAsk, ClaimStrip } from "./Bags";
 import { Board, moodOf, reducedMotion, thisGame } from "./Board";
 import { Btn, Countdown, GroupIcon, SeatChip, Sheet, TeamChip, TeamFace, hostOf, moneyOrHidden, seatName, teamOf, useCountdown } from "./common";
 import { Decision, isBare } from "./Decision";
@@ -30,6 +32,7 @@ import { Turn, useTurn } from "./Turn";
 import { NewsBanner } from "./News";
 import { RulesNow } from "./RulesOn";
 import { ArrivalHello, ArrivalLocal, ArrivalSay, LocalSong, NowPlaying } from "./Local";
+import { showing, useClaim } from "./claim";
 import { ArrivalFrame } from "./Photo";
 import { moveInPlay, planMove, rideEnd, rideMode, rideReady, rideUrgent, useRide, type RidePlan } from "./ridePlan";
 import { SettingsSheet } from "./Settings";
@@ -112,7 +115,9 @@ export function Game({ v }: { v: RoomView }) {
   // Money changes hands with the question: this team's own ride's (sooner when it's skipped), or with
   // another team's, as its token lands here in step with the big screen.
   const playing = moveInPlay(v);
-  const holdUntil = riding ? readyAt : playing && !v.you.seats.includes(playing.seat) ? playing.ready : 0;
+  // (and out of somebody's suitcases, as three alike burst over the carousel)
+  const claim = useClaim(v);
+  const holdUntil = Math.max(riding ? readyAt : playing && !v.you.seats.includes(playing.seat) ? playing.ready : 0, claim?.pays ?? 0);
   const cashShown = useHeld(
     v.you.seats.reduce((a, x) => a + (s.ps[x]?.cash ?? 0), 0),
     holdUntil,
@@ -127,15 +132,20 @@ export function Game({ v }: { v: RoomView }) {
   // (on a ride it steps aside, and comes back with whatever there is to answer: at once if it's on a
   // clock, while the ride gives way)
   const urgent = rideUrgent(v, ride);
-  const open = asked && (!riding || urgent);
+  // A baggage claim (ui/claim.ts): on the phone of whoever opens the cases the card counts what's out, from when the
+  // carousel comes up till it has gone down again; whatever is asked next waits for that, here and on the others.
+  const claimOn = !!claim && performance.now() >= claim.up - 2;
+  const claimOurs = !!claim && v.you.seats.includes(claim.who);
+  const claiming = claimOn && claimOurs && (showing(claim) || !claim!.win);
+  const open = claiming || (asked && !(claim && (claimOurs || showing(claim))) && (!riding || urgent));
   // (only the big round button: no card over the table)
-  const bare = open && isBare(v);
+  const bare = open && !claiming && isBare(v);
   // (the sheets leave the board to be seen above them, or beside them: ui/common.tsx Sheet)
   const another = panel !== null || rival !== null || place;
   const gathering = gather && !looking && !another && !menu;
   const sheetUp = another || gathering;
   // (a new player's tips, one at a time, while nothing else is up)
-  const quiet = riding || !!ride || sheetUp || menu || fsGuide || (open && !bare) || g.paused || !!g.auction || !!g.trivia?.open;
+  const quiet = riding || !!ride || !!claim || sheetUp || menu || fsGuide || (open && !bare) || g.paused || !!g.auction || !!g.trivia?.open;
   // (a phone held upright is first told that the board is bigger sideways)
   const [turn, hideTurn] = useTurn();
   const [tip, hideTip] = useTip(s, mySeat, quiet || turn);
@@ -158,7 +168,7 @@ export function Game({ v }: { v: RoomView }) {
   // is only the card for a phone it isn't for, to read: the one to answer pops up, QuizPop.)
   const parts: Record<Part, preact.JSX.Element | null> = {
     card: <TurnCard key="card" v={v} wait={riding && !urgent} />,
-    decision: <Decision key="decision" v={v} live={bare && !quiet} />,
+    decision: claiming ? <ClaimAsk key="claim" v={v} claim={claim!} /> : <Decision key="decision" v={v} live={bare && !quiet} />,
     trivia: <TriviaCard key="trivia" v={v} />,
   };
   // A new question goes back to the top of the card (the player may have scrolled down in the last one).
@@ -182,7 +192,7 @@ export function Game({ v }: { v: RoomView }) {
     );
   return (
     <div
-      class={`game ${side ? "side-by" : "stacked"}${myMove ? " my-move" : ""}${open && !bare ? " play-open" : ""}${bare ? " bare-up" : ""}${ride ? " riding" : ""}${riding ? " away" : ""}${sheetUp ? " sheet-up" : ""}${tip ? " tip-up" : ""}`}
+      class={`game ${side ? "side-by" : "stacked"}${myMove ? " my-move" : ""}${open && !bare ? " play-open" : ""}${bare ? " bare-up" : ""}${ride ? " riding" : ""}${riding ? " away" : ""}${sheetUp ? " sheet-up" : ""}${tip ? " tip-up" : ""}${claimOn ? " claim-on" : ""}`}
     >
       <main class="stage" key="stage">
         <Board
@@ -192,7 +202,7 @@ export function Game({ v }: { v: RoomView }) {
           urgent={urgent}
           onRideReady={setReadyKey}
           onRideDone={rideDone}
-          covered={sheetUp ? "sheet" : open && !bare ? "play" : null}
+          covered={sheetUp ? "sheet" : open && !bare ? "play" : claimOn && !claimOurs ? "claim" : null}
           onSheet={setPlace}
           onWant={mySeat !== undefined ? askFor : undefined}
           over={
@@ -222,6 +232,7 @@ export function Game({ v }: { v: RoomView }) {
         <Rivals v={v} skip={mySeat} until={holdUntil} onPick={(seat) => (setPanel(null), setRival(seat))} />
         {side && <FullscreenButton onGuide={() => setFsGuide(true)} />}
         <div class="under-top">
+          <PotChip v={v} />
           <InForce v={v} onPick={() => show("now")} />
           <NowPlaying v={v} />
           {turn && <Turn onClose={hideTurn} />}
@@ -239,7 +250,7 @@ export function Game({ v }: { v: RoomView }) {
       </div>
       {/* Always built, up or not: a half-made choice survives a look at the board. */}
       <section
-        class={`playwin p-play${bare ? " bare" : ""}`}
+        class={`playwin p-play${bare ? " bare" : ""}${claiming ? " claiming" : ""}`}
         ref={card}
         aria-label={t("tab_play")}
         data-open={open ? "1" : "0"}
@@ -256,6 +267,7 @@ export function Game({ v }: { v: RoomView }) {
           {mySeat === undefined && <Bets v={v} />}
         </div>
       </section>
+      {claimOn && !claimOurs && (!claim!.win || showing(claim)) && <ClaimStrip v={v} claim={claim!} />}
       <Dock
         v={v}
         panel={panel}
@@ -316,6 +328,7 @@ export function Game({ v }: { v: RoomView }) {
       {fsGuide && <FullscreenGuide onClose={() => setFsGuide(false)} />}
       {!ride && <RollMoment v={v} />}
       <SetCall v={v} />
+      <PotCall v={v} />
       <MidnightCall v={v} />
       <DealCall v={v} />
       {dancingHere && <SambaLesson v={v} size="full" />}

@@ -707,6 +707,64 @@ export const sfx = {
       bell(1046.5, { at: done + 0.26, vol: 0.05, dur: 1.2 });
     }
   },
+  /** The baggage claim comes up (world3d/carousel.ts, in time with it): its buzzer twice, the belt's motor taking
+   * up, and the suitcases coming down on it one after another (`lands`: when each does, s). */
+  claim: (lands: readonly number[]) => {
+    for (const at of [0, 0.24]) {
+      tone(233, 0.17, { type: "square", vol: 0.045, at });
+      tone(247, 0.17, { type: "square", vol: 0.03, at });
+    }
+    swell(1.5, { type: "lowpass", freq: 120, sweep: 260, vol: 0.1, at: 0.1 });
+    lands.forEach((at, i) => {
+      tone(118 + (i % 4) * 9, 0.11, { vol: 0.1, slide: 62, at });
+      burst(0.045, { type: "lowpass", freq: 620, vol: 0.07, at });
+    });
+  },
+  /** A finger on a suitcase: its two latches. */
+  latch: () => {
+    burst(0.02, { type: "bandpass", freq: 3100, q: 5, vol: 0.13 });
+    burst(0.02, { type: "bandpass", freq: 2500, q: 5, vol: 0.11, at: 0.055 });
+  },
+  /** What was in it comes out: a pop, and its own sound (`kind`: socks, a camera's shutter, a diamond), a step higher for the
+   * second one of a kind (`nth`), when one more would do it. */
+  found: (kind: number, nth = 1) => {
+    const up = nth > 1 ? 1.26 : 1;
+    tone(210, 0.1, { vol: 0.1, slide: 420 });
+    if (kind === 0) {
+      burst(0.09, { type: "bandpass", freq: 760, q: 1.1, vol: 0.07, at: 0.05 });
+      bar(523.3 * up, { at: 0.07, vol: 0.055 });
+    } else if (kind === 1) {
+      burst(0.016, { type: "bandpass", freq: 3600, q: 4, vol: 0.13, at: 0.07 });
+      burst(0.03, { type: "bandpass", freq: 1900, q: 3, vol: 0.1, at: 0.12 });
+      bar(698.5 * up, { at: 0.13, vol: 0.06 });
+      bar(880 * up, { at: 0.19, vol: 0.05 });
+    } else {
+      [1046.5, 1318.5, 1568].forEach((f, i) => bar(f * up, { at: 0.06 + i * 0.05, vol: 0.05 }));
+      bell(2093 * up, { at: 0.2, vol: 0.035, dur: 1 });
+    }
+  },
+  /** Three alike: a note as each takes its place, a wave along the row, and a chord as they burst (`burst`, s). The
+   * dearer, the fuller. */
+  three: (kind: number, at = 1.45) => {
+    [698.5, 880, 1046.5].forEach((f, i) => bar(f, { at: 0.4 + i * 0.09, vol: 0.08 }));
+    [1046.5, 1174.7, 1396.9].forEach((f, i) => bar(f, { at: 0.72 + i * 0.1, vol: 0.06 }));
+    chord(kind === 2 ? [349.2, 440, 523.3, 698.5, 880] : kind === 1 ? [349.2, 440, 523.3, 698.5] : [349.2, 440, 523.3], 0.5 + 0.35 * kind, { type: "triangle", vol: 0.06, at });
+    burst(0.14, { type: "highpass", freq: 3800, vol: 0.06, at });
+    bell(1396.9, { at, vol: 0.05, dur: 1.3 });
+    if (kind === 2) [1396.9, 1760, 2093, 2793.8].forEach((f, i) => bell(f, { at: at + 0.1 + i * 0.09, vol: 0.03, dur: 1.2 }));
+  },
+  /** What lay at the lounge, taken: coins pouring out, more of them the more it was, up to a full chord. */
+  pot: (amount: number) => {
+    const n = Math.min(16, 6 + Math.floor(amount / 80));
+    for (let i = 0; i < n; i++) {
+      const at = 0.05 + i * 0.062;
+      burst(0.02, { type: "bandpass", freq: 3400 + ((i * 617) % 1500), q: 6, vol: 0.06, at });
+      bar(LADDER[Math.min(LADDER.length - 1, 3 + Math.floor((i * 9) / n))] * 2, { at, vol: 0.035, dur: 0.16 });
+    }
+    const end = 0.12 + n * 0.062;
+    chord([349.2, 440, 523.3, 698.5], 1, { type: "triangle", vol: 0.06, at: end });
+    bell(1396.9, { at: end, vol: 0.05, dur: 1.4 });
+  },
   /** A building sold back: a creak, and it sinks back into the ground with a falling thud. */
   sink: () => {
     tone(330, 0.5, { type: "triangle", vol: 0.05, slide: 165 });

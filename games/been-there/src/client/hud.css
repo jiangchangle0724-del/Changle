@@ -4545,3 +4545,483 @@ a.set-tile {
   animation: none;
 }
 
+
+/* ---------- 拿错行李 · the baggage claim (ui/Bags.tsx) ---------- */
+/* A button over each case as it goes round, on the 3D board; without it, the case itself. In board units (84 long,
+   as world3d/claim.ts has them), scaled and put in place every frame. */
+.bags {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  pointer-events: none;
+}
+.bags .bag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 92px;
+  height: 80px;
+  margin: -40px 0 0 -46px;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: none;
+  will-change: transform;
+}
+.bags button.bag {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.bags button.bag:disabled {
+  cursor: default;
+  opacity: 1;
+}
+/* (a finger that lands just beside one still has it) */
+.bags button.bag::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+}
+/* (none open yet: here, this one) */
+.bags button.bag.hint::before {
+  content: "";
+  position: absolute;
+  inset: -2px -4px;
+  border: 5px solid #fff3c4;
+  border-radius: 24px;
+  box-shadow: 0 0 22px 4px rgba(255, 214, 120, 0.8);
+  animation: bag-here 1.1s ease-in-out infinite;
+}
+@keyframes bag-here {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+.bags .bag:focus-visible {
+  outline: 4px solid var(--moon);
+  outline-offset: -4px;
+}
+
+/* Three alike: what they are, and the money, over the middle of it (and over every case: theirs is how far down the
+   screen they are). */
+.claim-call {
+  position: absolute;
+  z-index: 9999;
+  top: var(--y, 50%);
+  left: var(--x, 50%);
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  width: max-content;
+  max-width: 92vw;
+  transform: translate(-50%, -38%);
+  text-align: center;
+  color: #fff6dc;
+  animation: claim-call 2.3s var(--ease-out) 0.42s both;
+}
+.claim-call b {
+  font: 800 1.5rem/1.15 var(--display);
+  -webkit-text-stroke: 7px #2b1a4e;
+  paint-order: stroke fill;
+}
+.claim-call .num {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--gold);
+  font: 800 2.7rem/1 var(--mono);
+  letter-spacing: -0.02em;
+  -webkit-text-stroke: 9px #2b1a4e;
+  paint-order: stroke fill;
+  animation: claim-sum 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) 1.4s both;
+}
+.claim-call.lost .num {
+  color: #ff9d8a;
+}
+.claim-call .face-ring {
+  -webkit-text-stroke: 0;
+}
+@keyframes claim-call {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -20%) scale(0.7);
+  }
+  9%,
+  88% {
+    opacity: 1;
+    transform: translate(-50%, -38%);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -56%);
+  }
+}
+@keyframes claim-sum {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* What's out so far: three columns, the dearest last. */
+.tally {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tally li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 9px 4px 8px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  transition:
+    background-color 0.25s,
+    opacity 0.25s;
+}
+.tally img {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.4));
+}
+.slots {
+  display: flex;
+  gap: 5px;
+}
+.slots i {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: rgba(8, 6, 26, 0.55);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.22);
+}
+.slots i.on {
+  background: var(--gold);
+  box-shadow: inset 0 -2px 0 rgba(120, 70, 0, 0.35);
+  animation: slot-in 0.42s cubic-bezier(0.3, 1.9, 0.5, 1) both;
+}
+@keyframes slot-in {
+  from {
+    transform: scale(0);
+  }
+}
+.tally .num {
+  font: 800 1.05rem/1 var(--mono);
+  color: var(--moon);
+}
+/* (two of a kind: one more does it) */
+.tally .near {
+  background: rgba(255, 203, 92, 0.17);
+  box-shadow: inset 0 0 0 1.5px rgba(255, 203, 92, 0.5);
+}
+.tally .near img {
+  animation: near 0.5s ease-in-out infinite alternate;
+}
+@keyframes near {
+  from {
+    transform: rotate(-7deg);
+  }
+  to {
+    transform: rotate(7deg) scale(1.06);
+  }
+}
+.tally .won {
+  background: linear-gradient(#ffdf8e, var(--gold));
+  box-shadow: 0 0 26px rgba(255, 203, 92, 0.55);
+}
+.tally .won .num {
+  color: #2b1c00;
+}
+.tally .won .slots i.on {
+  background: #6b3d00;
+  box-shadow: none;
+}
+.tally .past {
+  opacity: 0.42;
+}
+
+/* On the card of whoever opens them. */
+.playwin.claiming .playwin-head {
+  height: 12px;
+  pointer-events: none;
+}
+.playwin.claiming .playwin-head > * {
+  display: none;
+}
+.playwin .claim-ask > .ask:first-of-type {
+  padding-right: 0;
+}
+.claim-ask {
+  display: grid;
+  gap: 8px;
+  text-align: center;
+}
+.claim-ask .ask {
+  font-size: 1.28rem;
+}
+.claim-ask .claim-line {
+  margin: 0 0 4px;
+  color: #cfcbea;
+  font: 600 0.92rem/1.45 var(--font);
+  text-wrap: balance;
+}
+/* On everybody else's: whose they are and what's out, where the last thing said stands otherwise. */
+.claim-strip {
+  position: absolute;
+  z-index: 5;
+  left: calc(var(--pad) + var(--sl));
+  right: calc(var(--pad) + var(--sr));
+  bottom: calc(var(--foot) + var(--bar) + 26px);
+  display: grid;
+  gap: 8px;
+  max-width: 420px;
+  margin-inline: auto;
+  padding: 9px 10px 10px;
+  border-radius: 24px;
+  background: linear-gradient(rgba(42, 37, 86, 0.96), rgba(29, 26, 62, 0.96));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 18px 44px -16px rgba(0, 0, 0, 0.8);
+  animation: strip-in 0.36s var(--rise) both;
+}
+@keyframes strip-in {
+  from {
+    opacity: 0;
+    transform: translateY(26px);
+  }
+}
+.claim-strip p {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--moon);
+  font: 700 0.92rem/1.3 var(--font);
+}
+.claim-strip.ours {
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 138, 107, 0.75),
+    0 18px 44px -16px rgba(0, 0, 0, 0.8);
+}
+.claim-strip .tally li {
+  grid-template-columns: auto auto;
+  justify-content: center;
+  align-items: center;
+  gap: 3px 7px;
+  padding: 5px 4px;
+  border-radius: 14px;
+}
+.claim-strip .tally img {
+  grid-row: 1 / 3;
+  width: 34px;
+  height: 34px;
+}
+.claim-strip .slots {
+  gap: 3px;
+}
+.claim-strip .slots i {
+  width: 10px;
+  height: 10px;
+}
+.claim-strip .tally .num {
+  font-size: 0.9rem;
+}
+.claim-on .status {
+  opacity: 0;
+}
+.claim-on .map-size,
+.claim-on .react-pick {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Without the 3D board: the belt lies on the board, the cases stand on it, and what's in them pops up. */
+.belt {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 50%;
+  width: 56.8%;
+  transform: translate(-50%, -50%);
+  animation: belt-in 0.5s cubic-bezier(0.3, 1.35, 0.5, 1) both;
+  pointer-events: none;
+}
+.belt.going {
+  animation: belt-out 0.45s ease-in both;
+}
+@keyframes belt-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.55);
+  }
+}
+@keyframes belt-out {
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.6);
+  }
+}
+.bag-pic {
+  position: absolute;
+  inset: 0;
+  display: block;
+  animation: bag-drop 0.42s cubic-bezier(0.3, 0, 0.6, 1) var(--drop, 0ms) both;
+}
+@keyframes bag-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-190px);
+  }
+  12% {
+    opacity: 1;
+  }
+  62% {
+    transform: none;
+  }
+  74% {
+    transform: translateY(5px) scale(1.09, 0.86);
+  }
+  100% {
+    transform: none;
+  }
+}
+.bag-pic img {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  width: 84px;
+  transform: translateX(-50%);
+  transform-origin: 50% 100%;
+}
+.bags button.bag:active .bag-shut {
+  transform: translateX(-50%) scale(1.05, 0.9);
+}
+.bag-wide,
+.bag.open .bag-shut {
+  visibility: hidden;
+}
+.bag.open .bag-wide {
+  visibility: visible;
+  animation: bag-open 0.4s cubic-bezier(0.3, 1.7, 0.5, 1) both;
+}
+@keyframes bag-open {
+  from {
+    transform: translateX(-50%) scale(1.06, 0.58);
+  }
+}
+.bag-pic .bag-thing {
+  bottom: 34px;
+  width: 58px;
+  filter: drop-shadow(0 5px 5px rgba(0, 0, 0, 0.45));
+  animation: thing-out 0.52s cubic-bezier(0.3, 1.7, 0.5, 1) 0.06s both;
+}
+@keyframes thing-out {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 34px) scale(0.3);
+  }
+}
+.won .bag .bag-thing {
+  opacity: 0;
+  transition: opacity 0.2s;
+  animation: none;
+}
+.bags.going .bag-pic {
+  opacity: 0;
+  transform: scale(0.5);
+  animation: none;
+  transition:
+    opacity 0.3s,
+    transform 0.4s ease-in;
+}
+.bag-sign {
+  position: absolute;
+  top: var(--y, 50%);
+  left: var(--x, 50%);
+  padding: 5px 12px;
+  border: 3px solid #2b2940;
+  border-radius: 9px;
+  background: #ffc62e;
+  color: #1d1b2e;
+  font: 800 0.86rem/1.2 var(--font);
+  white-space: nowrap;
+  transform: translate(-50%, -50%) scale(calc(var(--s, 0.4) * 2));
+  transition: opacity 0.25s;
+}
+.won .bag-sign,
+.going .bag-sign {
+  opacity: 0;
+}
+.claim-row {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+.claim-row img {
+  width: 62px;
+  height: 62px;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.5));
+  animation: slot-in 0.5s cubic-bezier(0.3, 1.7, 0.5, 1) calc(0.35s + var(--i) * 0.09s) both;
+}
+/* (nothing drops, pops or shakes: it's simply there) */
+@media (prefers-reduced-motion: reduce) {
+  :is(.belt, .bag-pic, .bag-thing, .claim-strip, .claim-row img, .claim-call .num, .tally .near img, .slots i.on),
+  .bag.open .bag-wide {
+    animation: none;
+  }
+  .claim-call {
+    animation: moment-out 2.3s linear 0.3s both;
+  }
+}
+:root[data-reduced="1"] :is(.belt, .bag-pic, .bag-thing, .claim-strip, .claim-row img, .claim-call .num, .tally .near img, .slots i.on),
+:root[data-reduced="1"] .bag.open .bag-wide {
+  animation: none;
+}
+:root[data-reduced="1"] .claim-call {
+  animation: moment-out 2.3s linear 0.3s both;
+}
+
+/* ---------- 休息室奖池 · the lounge's pot (ui/Pot.tsx) ---------- */
+.inforce-chip .coin {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #ffeeb0, var(--gold) 52%, #b67a12);
+  box-shadow:
+    inset 0 0 0 2px rgba(120, 72, 0, 0.35),
+    0 1px 2px rgba(0, 0, 0, 0.5);
+}
+.inforce-chip.pot {
+  animation: strip-in 0.3s var(--rise) both;
+}
+.pot-call {
+  top: 36%;
+  left: 50%;
+  animation-delay: 0s;
+}
+.pot-call .num {
+  animation-delay: 0.22s;
+}
+:root[data-reduced="1"] .inforce-chip.pot {
+  animation: none;
+}

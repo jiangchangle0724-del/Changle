@@ -48,8 +48,13 @@ import { Cards, type CamNow, type CardColors, type DrawIn, type FreePart } from 
 import { Sparks } from "./sparks";
 import { Town } from "./town";
 import { Lamps, lampAt } from "./night";
+import { BAGS } from "../../engine/fortune";
+import { BANK, POT } from "./ends";
+import { Carousel } from "./carousel";
+import { CLAIM, caseAt, type ClaimIn } from "./claim";
 import { Coins, GAP_S, coinsFor, type End } from "./coins";
 import { Pins, type OwnerIn } from "./pins";
+import { Pot } from "./pot";
 import { INK, Stamp3D, type StampIn } from "./stamp";
 import { bakePrint, type BoardPrint, type Paper, type PrintIn } from "./print";
 import { Room, type RoomNow } from "./room";
@@ -159,6 +164,11 @@ export interface FrameIn {
   /** How far round the table the camera has gone (degrees: a game's opening shot): the room turns
    * with the board by that much, where otherwise it stays put on the screen as the board turns. */
   orbit?: number;
+  /** The baggage claim while it's up (carousel.ts, claim.ts): the islands make way for it. */
+  claim?: ClaimIn | null;
+  /** What lies at the Transit Lounge, where that is (board units), and when it was last taken (another number,
+   * another time): pot.ts. Null: nothing does in this game. */
+  pot?: { x: number; y: number; amount: number; took: number } | null;
 }
 export interface WorldOptions {
   canvas: HTMLCanvasElement;
@@ -175,6 +185,11 @@ export interface WorldOptions {
   /** The dice of a throw have been thrown onto the board: where they'll lie (board units), for the
    * page's sum to pop over them. */
   onDice?(key: number, x: number, y: number): void;
+  /** Where the baggage claim's cases show now (px of the canvas): x and y of each one's middle, then px to a board
+   * unit there; each frame, for the page's buttons over them (ui/Bags.tsx). */
+  onCases?(at: Float32Array): void;
+  /** This game has baggage claims: what one is drawn with is made ready once the board is up and calm. */
+  claims?: boolean;
   onFail(why: string): void;
   /** Lighter: a smaller shadow map and drawing pixels. */
   light?: boolean;
@@ -724,6 +739,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
   /** How far the room's lamp is up now, and the islands' sand. */
   let lampNow = 0;
   const sand = new Color("#ffe9bd");
+  const water = new Color("#9fe3ff");
 
   const town = new Town(scene);
   // (the street lamps round the ring, lit when the room's lamp is: night.ts)
@@ -746,6 +762,18 @@ export function mountWorld(o: WorldOptions): WorldApi {
   const dice = new Dice3D(o.colors.die ?? { face: "#f4ead5", edge: "#c9b994", pip: "#1d2340", red: "#c8102e" });
   scene.add(dice.root);
   const seen3 = new Vector3();
+  // The baggage claim (carousel.ts), made as the first one comes, or before it: once the board is up and calm,
+  // what it's drawn with is asked for a little at a time (warm.ts), so the first one doesn't hold the page up.
+  let carousel: Carousel | null = null;
+  let toWarm: (() => void)[] | null = o.claims ? null : [];
+  const cases = new Float32Array(3 * BAGS);
+  const claims = () => {
+    if (!carousel) {
+      carousel = new Carousel(o.colors.die?.font ?? "sans-serif");
+      scene.add(carousel.root);
+    }
+    return carousel;
+  };
   // Sparks off a pin put in, fireworks for a set made (sparks.ts).
   const sparks = new Sparks();
   scene.add(sparks.points);
@@ -776,6 +804,10 @@ export function mountWorld(o: WorldOptions): WorldApi {
   const coins = new Coins(o.colors.coin);
   scene.add(coins.mesh);
   const gold = new Color(o.colors.coin ?? "#e9b949");
+  // What lies at the lounge (pot.ts).
+  const pot = new Pot(o.colors.coin ?? "#e9b949", o.colors.die?.font ?? "sans-serif");
+  scene.add(pot.root);
+  let potBusy = false;
   /** The payments already played (their ids), and what the last one was (for tests). */
   const paid = new Set<number>();
   let lastPay: { from: number; to: number; n: number } | null = null;
@@ -887,6 +919,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
       const busy =
         camNow !== camWas ||
         !!f.ride ||
+        !!f.claim ||
+        potBusy ||
         islesBusy ||
         dice.leaving ||
         dice.moving ||
@@ -1000,7 +1034,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
       const at = turn && (travelers.get(turn.seat)?.pos ?? spot.set(turn.x, 0, turn.y));
       const on = turn && at ? { deg: (Math.atan2(at.x, -at.z) * 180) / Math.PI, kind: turn.kind } : null;
       const feast = f.year && f.year.t > -YEAR_UP && f.year.t < f.year.show ? f.year.cities : null;
-      islesBusy = isles.update({ ...NOWHERE, ...f.isles, on, up: feast }, f.owners ?? [], now, dt, camYaw, lampNow, !!still?.matches, stage === "live");
+      islesBusy = isles.update({ ...NOWHERE, ...f.isles, on, up: feast, sunk: Carousel.sunk(f.claim ?? null) }, f.owners ?? [], now, dt, camYaw, lampNow, !!still?.matches, stage === "live");
       // (a landmark coming up blows a little sand about, and throws up a handful in its owner's colour)
       for (const { id, color } of isles.born.splice(0)) {
         if (!isles.place(id, spot)) continue;
@@ -1024,6 +1058,38 @@ export function mountWorld(o: WorldOptions): WorldApi {
         // (the big screen has the whole board in view, and is seen from across the room: bigger ones)
         sparks.rocket(at?.x ?? 0, at?.z ?? 0, next, n, left, o.big ? 1.3 : 1);
         if (n % 2 === 0) isles?.hop(id);
+      }
+    }
+    if (f.claim || carousel?.root.visible) {
+      const c = claims();
+      if (c.update(f.claim ?? null, camYaw) && f.claim) {
+        const turn = f.claim.still ? 0 : f.claim.t;
+        for (let i = 0; i < BAGS; i++) {
+          const [x, y] = caseAt(i, turn);
+          const d = -spot.set(x, CLAIM.top + 0.6 * CLAIM.high + c.root.position.y, y).applyMatrix4(view).z;
+          const px = pxK / Math.max(1, d);
+          spot.applyMatrix4(proj);
+          cases[3 * i] = (spot.x / 2 + 0.5) * f.w;
+          cases[3 * i + 1] = (0.5 - spot.y / 2) * f.h;
+          cases[3 * i + 2] = px;
+        }
+        o.onCases?.(cases);
+      }
+      if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dClaim: unknown }).__w3dClaim = { ...c.debug(), cases: f.claim ? Array.from(cases) : null };
+      const team = f.claim ? inked.set(f.claim.color) : gold;
+      for (const p of c.puffs.splice(0)) {
+        if (p.what === "up") sparks.splash(CLAIM.rim, water);
+        else if (p.what === "land") sparks.dust(p.x, p.z, 15, paper);
+        else if (p.what === "open") sparks.pin(p.x, p.z, team, "coin");
+        else sparks.burst(p.x, p.y, p.z, gold);
+      }
+    } else if (stage === "live" && calm > CALM && (!toWarm || toWarm.length)) {
+      // (one thing a frame, and only while nothing else is going on)
+      try {
+        toWarm ??= askScene(renderer, scene, camera, 3, claims().root);
+        toWarm.shift()?.();
+      } catch {
+        toWarm = [];
       }
     }
     // (the dice of the throw in play, thrown from the viewer's side to lie beside the thrower)
@@ -1240,6 +1306,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
       if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) tr.watchFold();
     }
     town.update(f.buildings, now, dt);
+    potBusy = pot.update(f.pot ?? null, camYaw, dt, !!still?.matches);
+    if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dPot: unknown }).__w3dPot = pot.debug();
     // (money changing hands: each payment the page plays crosses the board as coins at the same moment,
     // from the payer's chest to the receiver's; the bank is the treasure chest in the middle)
     for (const pay of f.pays ?? []) {
@@ -1251,6 +1319,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
         (seat: number): End =>
         (out) => {
           const tr = seat >= 0 ? travelers.get(seat) : undefined;
+          if (seat === POT && f.pot) return pot.top(out);
           return tr ? out.set(tr.root.position.x, tr.root.position.y + 0.95 * tr.root.scale.x, tr.root.position.z) : isles ? isles.bank(out) : out.set(0, 12, 0);
         };
       const payer = pay.from >= 0 ? travelers.get(pay.from) : undefined;
@@ -1259,13 +1328,13 @@ export function mountWorld(o: WorldOptions): WorldApi {
       const tall = (payer ?? payee)?.root.scale.x ?? UNITS_PER_M;
       const n = coins.pay(end(pay.from), end(pay.to), coinsFor(pay.amount), 1.3 * tall, pay.id, (last, at) => {
         if (!last) return;
-        if (pay.to < 0) isles?.paid();
+        if (pay.to === BANK) isles?.paid();
         // (the last one in: a glint where it lands, and whoever was paid is glad of it)
         sparks.pin(at.x, at.z, gold, "coin");
         if (payee && !payee.owed) payee.owed = "cheer";
       });
       if (!n) continue;
-      if (pay.from < 0) isles?.paid();
+      if (pay.from === BANK) isles?.paid();
       lastPay = { from: pay.from, to: pay.to, n };
       if (payer && payee) payer.pays = { x: payee.pos.x, z: payee.pos.z, until: clock + ((n - 1) * GAP_S + 0.35) * 1000 };
     }

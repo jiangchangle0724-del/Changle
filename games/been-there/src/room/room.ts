@@ -1369,6 +1369,9 @@ export class Room {
           botAt: now + (1500 + this.env.random() * 1500) * this.speed(),
         };
       } else if (pd?.k === "silence") g.silenceUntil = now + this.hush(pd.who);
+      // (a claim comes up once the token is down and the camera home; the computer waits for it: in fast forward
+      // there's none to see)
+      else if (pd?.k === "bags") g.movedAt = Math.max(g.movedAt ?? 0, now) + (this.st.hurry && this.botControlled(pd.who) ? 0 : this.ms("bagsUp"));
       else if (pd?.k === "scores") {
         // Rio: every screen plays the dance first, once its team is ready; the judges' time starts when it's over.
         this.openDance(pd.dancer);
@@ -2115,7 +2118,10 @@ export class Room {
     const clock = this.turnClock(g);
     if (clock && now >= clock.at) {
       this.push({ t: "idle", seat: clock.seat });
-      this.botMove(clock.seat);
+      // (somebody's suitcases: all the way to three alike, not one a minute)
+      const bags = pd.k === "bags";
+      do this.botMove(clock.seat);
+      while (bags && s.pending === pd);
       // (a whole new clock for whatever comes next, even the same decision)
       g.idleFrom = Math.max(g.idleFrom ?? 0, this.now);
       return true;

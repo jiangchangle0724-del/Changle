@@ -15,6 +15,7 @@ import {
   CircleGeometry,
   Color,
   CylinderGeometry,
+  ExtrudeGeometry,
   Group,
   InstancedMesh,
   LatheGeometry,
@@ -23,6 +24,7 @@ import {
   MeshStandardMaterial,
   PlaneGeometry,
   Quaternion,
+  Shape,
   SphereGeometry,
   SRGBColorSpace,
   Vector2,
@@ -34,7 +36,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { BAGS, BAG_KINDS } from "../../engine/fortune";
 import { CLAIM, caseAngle, lands, type ClaimIn } from "./claim";
 
-const { PI, abs, cos, exp, max, min, sin } = Math;
+const { PI, abs, cos, exp, hypot, max, min, sin } = Math;
 /** How far under the sea it waits (board units). */
 const DEEP = 96;
 const PLATES = 30;
@@ -42,8 +44,10 @@ const PLATES = 30;
 const LEAN = { in: 33, out: 17 };
 const slope = (r: number) => LEAN.in + ((LEAN.out - LEAN.in) * (r - CLAIM.inner)) / (CLAIM.outer - CLAIM.inner);
 const TILT = Math.atan((LEAN.in - LEAN.out) / (CLAIM.outer - CLAIM.inner));
-/** What's come out of a case hangs this high over the belt, this much bigger than it was in there. */
-const ITEM = { high: 62, big: 1.18, spin: 1.5 };
+/** What's come out of a case hangs this high over the belt, this much bigger than it was in there, leaning back
+ * to face the viewer (who looks down on it). Three alike line up over the sign, so far apart and so high. */
+const ITEM = { high: 66, big: 1.5, lean: -0.5 };
+const ROW = { apart: 88, high: 158, big: 2.1, each: 0.09 };
 
 /** One flat colour for the whole of a shape (the cases' shells stay white: each takes its instance's colour). */
 function tint(g: BufferGeometry, color: string): BufferGeometry {
@@ -65,58 +69,69 @@ function one(parts: BufferGeometry[]): BufferGeometry {
   for (const p of [...parts, ...flat]) p.dispose();
   return g;
 }
-const box = (w: number, h: number, d: number, r: number) => new RoundedBoxGeometry(w, h, d, 3, r);
+const box = (w: number, h: number, d: number, r: number, smooth = 1) => new RoundedBoxGeometry(w, h, d, smooth, r);
 
-const SHELL = "#ffffff";
-const TRIM = "#3a3a48";
-const STRAP = "#c9c9c9";
-const LINING = "#f2dfc0";
+/** A case's own colour is its team's (its instance's); these are everybody's. */
+const TRIM = "#33303f";
+const LINING = "#f7e7c8";
+const BRASS = "#f0c04f";
 
-/** The lower half of a case, its middle at the origin on the belt: shell, seam, straps, handle, feet, and the lining seen once it's open. */
-function caseBody(): BufferGeometry {
+/** The lower half of a case, lying on its back with its middle at the origin: what takes the team's colour (`own`),
+ * and its fittings: the seam, the handle (away from the hub), the feet, and the lining seen once it's open. */
+function caseBody(own: boolean): BufferGeometry {
   const { long: w, deep: d, high: h } = CLAIM;
   const low = h * 0.54;
+  if (own) return one([tint(box(w, low, d, 6, 2).translate(0, low / 2, 0), "#ffffff"), ...[-0.27, 0.27].map((k) => tint(box(8, low + 0.8, d + 1.8, 2).translate(k * w, low / 2, 0), "#b9b9b9"))]);
   return one([
-    tint(box(w, low, d, 6).translate(0, low / 2, 0), SHELL),
-    tint(box(w + 1, 2.4, d + 1, 1.1).translate(0, low - 0.9, 0), TRIM),
-    tint(new BoxGeometry(w - 11, 1.2, d - 11).translate(0, low + 0.5, 0), LINING),
-    ...[-0.27, 0.27].map((k) => tint(box(7.5, low + 0.6, d + 1.6, 2).translate(k * w, low / 2, 0), STRAP)),
-    // (the handle, on the side away from the hub)
-    tint(box(26, 4, 4, 1.8).translate(0, low * 0.62, d / 2 + 6.5), TRIM),
-    ...[-11, 11].map((x) => tint(box(4, 4, 8, 1.6).translate(x, low * 0.62, d / 2 + 3), TRIM)),
-    ...[-1, 1].map((k) => tint(new CylinderGeometry(4.2, 4.2, 5, 12).rotateZ(PI / 2).translate(k * (w / 2 - 9), 4.5, -d / 2 - 1.6), TRIM)),
+    tint(box(w + 1, 2.6, d + 1, 1.1).translate(0, low - 1, 0), TRIM),
+    tint(new BoxGeometry(w - 9, 1.2, d - 9).translate(0, low + 0.5, 0), LINING),
+    tint(new BoxGeometry(w - 20, 1.3, 1.6).translate(0, low + 0.7, 0), "#dcc49a"),
+    tint(box(28, 4.4, 4.4, 1.8).translate(0, low * 0.62, d / 2 + 7), TRIM),
+    ...[-12, 12].map((x) => tint(box(4.4, 4.4, 9, 1.6).translate(x, low * 0.62, d / 2 + 3), TRIM)),
+    ...[-1, 1].map((k) => tint(new CylinderGeometry(4.2, 4.2, 5, 10).rotateZ(PI / 2).translate(k * (w / 2 - 9), 4.5, -d / 2 - 1.6), TRIM)),
   ]);
 }
-/** The lid, its hinge (the side toward the hub) along the origin. */
-function caseLid(): BufferGeometry {
+/** The lid, its hinge (the side toward the hub) along the origin: the same two parts of it. */
+function caseLid(own: boolean): BufferGeometry {
   const { long: w, deep: d, high: h } = CLAIM;
   const up = h * 0.46;
+  if (own) return one([tint(box(w, up, d, 5.6, 2).translate(0, up / 2, d / 2), "#ffffff"), ...[-0.27, 0.27].map((k) => tint(box(8, up + 1.1, d + 1.8, 2).translate(k * w, up / 2, d / 2), "#b9b9b9"))]);
   return one([
-    tint(box(w, up, d, 5.6).translate(0, up / 2, d / 2), SHELL),
-    tint(new BoxGeometry(w - 11, 1, d - 11).translate(0, -0.4, d / 2), LINING),
-    ...[-0.27, 0.27].map((k) => tint(box(7.5, up + 0.9, d + 1.6, 2).translate(k * w, up / 2, d / 2), STRAP)),
-    ...[-0.27, 0.27].map((k) => tint(box(10, 4.4, 3, 1).translate(k * w, 1, d + 0.9), "#e9c46a")),
+    tint(new BoxGeometry(w - 9, 1, d - 9).translate(0, -0.4, d / 2), LINING),
+    tint(new BoxGeometry(w - 26, 1.2, d * 0.3).translate(0, -0.7, d * 0.66), "#e6cfa4"),
+    ...[-0.27, 0.27].map((k) => tint(box(11, 5, 3.4, 1).translate(k * w, 1, d + 1.1), BRASS)),
   ]);
 }
 
-/** A pair of socks, one behind the other, striped. */
+/** A pair of socks, one half behind the other: a cuff, a stripe, heel and toe in another colour. */
 function socks(): BufferGeometry {
-  const sock = (main: string, band: string) => [
-    tint(new CapsuleGeometry(7, 17, 4, 12).translate(0, 9, 0), main),
-    tint(new CapsuleGeometry(7, 13, 4, 12).rotateZ(PI / 2).translate(8, -5.5, 0), main),
-    tint(new SphereGeometry(7.3, 12, 10).translate(15, -5.5, 0), band),
-    tint(new SphereGeometry(7.25, 12, 10).translate(-0.6, -5, 0), band),
-    tint(new CylinderGeometry(7.5, 7.5, 3, 16).translate(0, 9, 0), band),
-    tint(new CylinderGeometry(7.5, 7.5, 3, 16).translate(0, 3.2, 0), "#fff6e4"),
-    tint(new CylinderGeometry(8, 7.6, 7, 16).translate(0, 19, 0), band),
+  // (each part its own slice of the sock's outline, so its colour ends where it does)
+  const slice = (pts: [number, number][], color: string, soft = 0) => {
+    const o = new Shape();
+    pts.forEach(([x, y], i) => (i ? o.lineTo(x, y) : o.moveTo(x, y)));
+    o.closePath();
+    const g = new ExtrudeGeometry(o, { depth: 6 - soft, bevelEnabled: true, bevelThickness: 2.6, bevelSize: 1.5, bevelSegments: 2, curveSegments: 4 });
+    return tint(g.translate(0, 0, -3 + soft / 2), color);
+  };
+  const arc = (cx: number, cy: number, r: number, from: number, to: number, n = 6): [number, number][] => Array.from({ length: n + 1 }, (_, i) => [cx + r * cos(from + ((to - from) * i) / n), cy + r * sin(from + ((to - from) * i) / n)]);
+  const sock = (main: string, band: string, lines: string) => [
+    slice([[-8, 15], [8, 15], [8.6, 23], [-8.6, 23]], band),
+    slice([[-8, 9], [8, 9], [8, 13], [-8, 13]], main),
+    slice([[-8, 4], [8, 4], [8, 7], [-8, 7]], lines),
+    // (the leg's end, round the heel and along the foot)
+    slice([[-8, 2], [-8, -4], ...arc(0, -6, 8, PI, 1.5 * PI), [14, -14], [14, -2], [9.5, -1], [8, 2]], main),
+    slice([...arc(-0.5, -6.5, 8.8, 0.95 * PI, 1.42 * PI), [-1, -7]], band, -1.4),
+    slice([[16, -14], ...arc(19, -8, 6, -0.5 * PI, 0.5 * PI), [16, -2]], band),
   ];
-  return one([...sock("#ff6f59", "#ffd166").map((g) => g.translate(-7, 1, -5.5)), ...sock("#ff6f59", "#ffd166").map((g) => g.rotateZ(-0.16).translate(-3, -1, 7.5))]);
+  const front = sock("#f2483f", "#ffcb66", "#ffffff").map((g) => g.rotateZ(0.1).translate(-3, -2, 6));
+  const back = sock("#d63c35", "#f5b84e", "#fff3dc").map((g) => g.rotateZ(-0.24).translate(-7, 1, -6));
+  return one([...front, ...back]);
 }
-/** A little camera: red, its lens out in front. */
+/** A little camera, its lens out in front. */
 function camera(): BufferGeometry {
   return one([
-    tint(box(42, 26, 15, 5), "#2f80d1"),
-    tint(box(42.6, 9, 15.6, 3).translate(0, -4, 0), "#f6efe0"),
+    tint(box(42, 26, 15, 5, 2), "#2f80d1"),
+    ...[7.1, -7.1].map((z) => tint(box(37, 8, 1.6, 0.7).translate(0, -4.5, z), "#f6efe0")),
     tint(box(16, 7, 11, 2.4).translate(0, 15, 0), "#2f80d1"),
     tint(new CylinderGeometry(10.5, 10.5, 9, 24).rotateX(PI / 2).translate(0, -1.5, 10), "#2b2d3a"),
     tint(new CylinderGeometry(7.6, 7.6, 10, 24).rotateX(PI / 2).translate(0, -1.5, 10.6), "#f6efe0"),
@@ -155,11 +170,19 @@ function gem(): BufferGeometry {
 /** The three, in the order of BAG_KINDS: also for their pictures (scripts/toys/bags.ts). */
 export const ITEMS: Record<(typeof BAG_KINDS)[number]["id"], () => BufferGeometry> = { socks, camera, gem };
 export const CASE = { body: caseBody, lid: caseLid };
+/** All of them the one colour, no two beside each other quite the same. */
+export const shade = (color: string, i: number, out = new Color()): Color => {
+  const k = [0, 0.035, -0.2, -0.07][i % 4];
+  return out.set(color).lerp(k > 0 ? WHITE : INK, abs(k));
+};
+const WHITE = new Color("#ffffff");
+const INK = new Color("#151428");
 
 /** One plate of the belt: a slice of the ring, leaning out, its front edge over the next one's back. */
 function plate(): BufferGeometry {
   const wide = (2 * PI) / PLATES;
   const pos: number[] = [];
+  const tone: number[] = [];
   const A = 5;
   const R = 3;
   const at = (i: number, j: number, lip = 0): [number, number, number] => {
@@ -169,18 +192,26 @@ function plate(): BufferGeometry {
     const bow = 0.055 * sin((PI * j) / R);
     return [r * sin(a + bow), slope(r) + 2.2 * (i / A) - lip, -r * cos(a + bow)];
   };
-  const tri = (...p: [number, number, number][]) => p.forEach((x) => pos.push(...x));
+  // (darker toward its back, where the one before it lies over it: each is seen for itself, from right above too)
+  const tri = (...p: [number, number, number][]) =>
+    p.forEach((x) => {
+      pos.push(...x);
+      const back = 1 - min(1, max(0, (x[1] - slope(hypot(x[0], x[2]))) / 2.2));
+      const k = 1 - 0.5 * back * back;
+      tone.push(k, k, k);
+    });
   for (let i = 0; i < A; i++)
     for (let j = 0; j < R; j++) {
       const [a, b, c, d] = [at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1)];
-      tri(a, c, b, b, c, d);
+      tri(a, b, c, b, d, c);
     }
   for (let j = 0; j < R; j++) {
     const [a, b, c, d] = [at(A, j), at(A, j + 1), at(A, j, 4), at(A, j + 1, 4)];
-    tri(a, b, c, b, d, c);
+    tri(a, c, b, b, c, d);
   }
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
+  g.setAttribute("color", new BufferAttribute(new Float32Array(tone), 3));
   g.computeVertexNormals();
   return g;
 }
@@ -226,6 +257,50 @@ function signFace(): { tex: CanvasTexture; write(label: string, font: string): v
     },
   };
 }
+/** The floor in the middle, painted: a dark round with an airliner in it, as on the signs. */
+function floorFace(): CanvasTexture {
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 512;
+  const c = cv.getContext("2d")!;
+  c.translate(256, 256);
+  c.fillStyle = "#26244a";
+  c.fillRect(-256, -256, 512, 512);
+  c.lineWidth = 9;
+  c.strokeStyle = "#ffc62e";
+  c.beginPath();
+  c.arc(0, 0, 226, 0, 2 * PI);
+  c.stroke();
+  // (seen from above, its nose away from the viewer)
+  c.fillStyle = "#ffc62e";
+  c.beginPath();
+  c.ellipse(0, 6, 21, 150, 0, 0, 2 * PI);
+  c.fill();
+  const wing = (k: number) => {
+    c.beginPath();
+    c.moveTo(k * 8, -42);
+    c.lineTo(k * 158, 52);
+    c.lineTo(k * 158, 82);
+    c.lineTo(k * 8, 40);
+    c.closePath();
+    c.fill();
+    c.beginPath();
+    c.moveTo(k * 6, 106);
+    c.lineTo(k * 62, 146);
+    c.lineTo(k * 62, 164);
+    c.lineTo(k * 6, 146);
+    c.closePath();
+    c.fill();
+    c.beginPath();
+    c.ellipse(k * 72, 8, 10, 24, 0, 0, 2 * PI);
+    c.fill();
+  };
+  wing(1);
+  wing(-1);
+  const tex = new CanvasTexture(cv);
+  tex.colorSpace = SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
 /** The round sticker with the team's letter on every case. */
 function stickerFace(): { tex: CanvasTexture; write(letter: string, color: string, font: string): void } {
   const cv = document.createElement("canvas");
@@ -257,11 +332,13 @@ const spring = (t: number, hz = 2.2, damp = 5.5) => (t <= 0 ? 0 : 1 - exp(-damp 
 export class Carousel {
   readonly root = new Group();
   private belt: InstancedMesh;
-  private body: InstancedMesh;
-  private lid: InstancedMesh;
+  /** The cases: their shells in the team's colour, and their fittings. */
+  private body: InstancedMesh[];
+  private lid: InstancedMesh[];
   private tag: InstancedMesh;
   private items: InstancedMesh[];
   private sign = new Group();
+  private floor: Mesh;
   private lamp: MeshStandardMaterial;
   private strip: MeshStandardMaterial;
   private face = signFace();
@@ -276,7 +353,7 @@ export class Carousel {
   private s = new Vector3(1, 1, 1);
   private c = new Color();
   /** Cases and things that came down or burst this frame, for sparks (main.ts). */
-  readonly puffs: { x: number; z: number; what: "land" | "open" | "win" }[] = [];
+  readonly puffs: { x: number; y: number; z: number; what: "up" | "land" | "open" | "win" }[] = [];
   private told = new Set<string>();
 
   constructor(font: string) {
@@ -288,11 +365,12 @@ export class Carousel {
       parent.add(x);
       return x;
     };
-    this.belt = mesh(plate(), new MeshStandardMaterial({ color: "#34343f", roughness: 0.62, metalness: 0.1 }), PLATES);
+    this.belt = mesh(plate(), new MeshStandardMaterial({ color: "#41414f", roughness: 0.58, metalness: 0.1, vertexColors: true }), PLATES);
     this.belt.castShadow = false;
-    const skin = new MeshStandardMaterial({ vertexColors: true, roughness: 0.36 });
-    this.body = mesh(caseBody(), skin, BAGS);
-    this.lid = mesh(caseLid(), skin, BAGS);
+    const skin = new MeshStandardMaterial({ vertexColors: true, roughness: 0.34 });
+    const fittings = new MeshStandardMaterial({ vertexColors: true, roughness: 0.5 });
+    this.body = [mesh(caseBody(true), skin, BAGS), mesh(caseBody(false), fittings, BAGS)];
+    this.lid = [mesh(caseLid(true), skin, BAGS), mesh(caseLid(false), fittings, BAGS)];
     this.tag = mesh(new CircleGeometry(10.5, 24).rotateX(-PI / 2), new MeshStandardMaterial({ map: this.stick.tex, roughness: 0.5 }), BAGS);
     this.tag.castShadow = false;
     const thing = new MeshStandardMaterial({ vertexColors: true, roughness: 0.38 });
@@ -312,11 +390,14 @@ export class Carousel {
       return x;
     };
     const cream = new MeshStandardMaterial({ color: "#f3e8d2", roughness: 0.5 });
-    lathe([[CLAIM.inner, -20], [CLAIM.inner, 35], [CLAIM.inner - 5, 40], [104, 46], [70, 50], [0, 51]], cream);
-    lathe([[CLAIM.outer - 1, 8], [CLAIM.outer - 1, 20], [CLAIM.outer + 3, 24], [CLAIM.rim - 4, 24], [CLAIM.rim, 19], [CLAIM.rim + 2, -24]], cream);
+    lathe([[CLAIM.inner, -20], [CLAIM.inner, 35], [CLAIM.inner - 5, 40], [112, 49], [106, 51], [0, 51]], cream);
+    lathe([[CLAIM.rim + 2, -24], [CLAIM.rim, 19], [CLAIM.rim - 4, 24], [CLAIM.outer + 3, 24], [CLAIM.outer - 1, 20], [CLAIM.outer - 1, 8]], cream);
     this.strip = new MeshStandardMaterial({ color: "#ffb13d", emissive: "#ff9a1f", emissiveIntensity: 1, roughness: 0.4 });
-    lathe([[CLAIM.rim - 8.5, 24.2], [CLAIM.rim - 7.5, 26], [CLAIM.rim - 5, 26], [CLAIM.rim - 4, 24.2]], this.strip).castShadow = false;
-    lathe([[CLAIM.inner - 12, 42.5], [CLAIM.inner - 20, 44.6]], new MeshStandardMaterial({ color: "#ffc62e", roughness: 0.5, side: 2 })).castShadow = false;
+    lathe([[CLAIM.rim - 4, 24.1], [CLAIM.rim - 5, 26], [CLAIM.rim - 8.5, 26], [CLAIM.rim - 9.5, 24.1]], this.strip).castShadow = false;
+    this.floor = new Mesh(new CircleGeometry(106, 64).rotateX(-PI / 2), new MeshStandardMaterial({ map: floorFace(), roughness: 0.55 }));
+    this.floor.position.y = 51.4;
+    this.floor.receiveShadow = true;
+    this.root.add(this.floor);
 
     // The sign, on two posts, with its light on top.
     const dark = new MeshStandardMaterial({ color: "#2b2940", roughness: 0.5 });
@@ -358,16 +439,12 @@ export class Carousel {
     this.told.clear();
     this.face.write(f.label, this.font);
     this.stick.write(f.letter, f.color, this.font);
-    const white = new Color("#ffffff");
-    const ink = new Color("#151428");
     for (let i = 0; i < BAGS; i++) {
-      // (all of one colour, no two beside each other quite the same)
-      const k = [0, 0.26, -0.16, 0.12][i % 4];
-      this.c.set(f.color).lerp(k > 0 ? white : ink, abs(k));
-      this.body.setColorAt(i, this.c);
-      this.lid.setColorAt(i, this.c);
+      shade(f.color, i, this.c);
+      this.body[0].setColorAt(i, this.c);
+      this.lid[0].setColorAt(i, this.c);
     }
-    this.body.instanceColor!.needsUpdate = this.lid.instanceColor!.needsUpdate = true;
+    this.body[0].instanceColor!.needsUpdate = this.lid[0].instanceColor!.needsUpdate = true;
   }
 
   /** A frame. `yaw`: which way the viewer is from the middle. True while it's up. */
@@ -384,6 +461,8 @@ export class Carousel {
     const gone = f.leaving === null ? 0 : smooth(clamp(f.leaving / CLAIM.down));
     const up = still ? (f.t > 0 ? 1 : 0) : spring((f.t - 180) / 1000, 1.15, 6.4);
     this.root.position.y = -DEEP * (1 - up) - DEEP * 1.25 * gone;
+    // (its rim comes out of the water)
+    if (!still && f.leaving === null && f.t < 900 && this.root.position.y > -30) this.tell("up", 0, "up");
 
     // The belt goes round; its light, and the sign's, blink as it starts, and again for three alike.
     for (let i = 0; i < PLATES; i++) {
@@ -395,8 +474,11 @@ export class Carousel {
     const blink = still ? 1 : t < 1.5 || won >= 0 ? 0.5 + 0.5 * sin(t * (won >= 0 ? 22 : 15)) : 0.45 + 0.12 * sin(t * 2.4);
     this.lamp.emissiveIntensity = 0.3 + 1.5 * blink;
     this.strip.emissiveIntensity = 0.35 + 1.1 * blink;
-    this.sign.rotation.y = yaw;
-    this.sign.rotation.z = still || won < 0 ? 0 : 0.05 * sin(won * 26) * exp(-won * 3);
+    this.sign.rotation.y = this.floor.rotation.y = yaw;
+    // (and makes way, down into the floor, for what three alike are called with)
+    const sign = won < 0 ? 1 : max(1e-4, 1 - smooth(clamp((won - 0.05) / 0.3)));
+    this.sign.scale.set(1, sign, 1);
+    this.sign.visible = sign > 0.01;
 
     const shown = BAG_KINDS.map(() => 0);
     for (let i = 0; i < BAGS; i++) {
@@ -422,38 +504,56 @@ export class Carousel {
       const sc = max(1e-4, there);
       this.s.set(sc * (1 + squash * 0.5 + held * 0.35), sc * (1 - squash - held), sc * (1 + squash * 0.5 + held * 0.35));
       this.m.compose(this.p, this.q, this.s);
-      this.body.setMatrixAt(i, this.m);
+      for (const x of this.body) x.setMatrixAt(i, this.m);
       // The lid, on its hinge on the hub's side: shut, or flung open.
       const open = o ? (still ? 1 : spring(age - 0.05, 2.3, 6)) : 0;
       this.n.makeRotationX(-1.95 * open).setPosition(0, CLAIM.high * 0.54, -CLAIM.deep / 2);
       this.n.premultiply(this.m);
-      this.lid.setMatrixAt(i, this.n);
+      for (const x of this.lid) x.setMatrixAt(i, this.n);
       this.tag.setMatrixAt(i, this.n.multiply(this.m.makeTranslation(0, CLAIM.high * 0.46 + 0.7, CLAIM.deep / 2)));
       if (!o) continue;
       if (age >= 0.04 && !still) this.tell(`open${i}`, a, "open");
 
-      // What was in it: up out of it and hanging there, turning. Three alike come together over the sign.
+      // What was in it: up out of it and hanging there, turning a little. Three alike line up over the sign, one
+      // after another, take a bow, and are gone in a shower of coins (main.ts has those).
       const k = o.kind;
       const mine = f.win?.kind === k;
       const out = still ? 1 : spring(age - 0.1, 1.9, 5);
       const nth = shown[k]++;
-      const meet = mine && won >= 0 ? smooth(clamp((won * 1000 - CLAIM.meet + 260) / 420)) : 0;
+      const go = mine ? won - nth * ROW.each : -1;
+      const meet = still && mine ? 1 : smooth(clamp(go / (CLAIM.meet / 1000)));
       const away = f.win && !mine ? smooth(clamp(won / 0.3)) : 0;
-      const a2 = a;
       const r0 = CLAIM.r + 4;
-      this.p.set(r0 * sin(a2), CLAIM.top + ITEM.high * out + (still ? 0 : 3 * sin(t * 2.2 + i)), -r0 * cos(a2));
+      this.p.set(r0 * sin(a), CLAIM.top + ITEM.high * out + (still ? 0 : 3 * sin(t * 2.2 + i)), -r0 * cos(a));
+      let spin = still ? 0 : sin(age * 1.5) * 0.6;
+      let bow = 0;
+      let big = ITEM.big * out;
       if (meet) {
-        const b = yaw + (nth / 3) * 2 * PI + won * 2.6;
-        const close = 40 * (1 - 0.35 * smooth(clamp((won - 0.75) / 0.3)));
-        this.p.lerp(this.s.set(close * sin(b), 178 + 8 * sin(won * 5), close * cos(b)), meet);
+        const side = (nth - 1) * ROW.apart;
+        // (over the sign, in a row across the viewer's way, along an arc)
+        this.s.set(side * cos(yaw), ROW.high - 16 * abs(nth - 1) * 0.5, -side * sin(yaw));
+        const lift = still ? 0 : 60 * sin(PI * meet);
+        this.p.lerp(this.s, meet);
+        this.p.y += lift;
+        big = ITEM.big + (ROW.big - ITEM.big) * meet;
+        const there = go - CLAIM.meet / 1000;
+        if (there > 0 && !still) {
+          // (each lands with a bounce; then a wave goes along the row, each once round)
+          big *= 1 + 0.22 * exp(-there * 7) * cos(there * 24);
+          const wave = clamp((there - 0.25) / 0.5);
+          bow = smooth(wave) * 2 * PI;
+          this.p.y += 26 * sin(PI * wave);
+        }
+        spin *= 1 - meet;
       }
-      this.q.setFromAxisAngle(UP, (still ? yaw : yaw + sin(age * ITEM.spin) * 0.75) + meet * won * 3);
-      const pulse = meet ? 1 + 0.5 * meet + 0.12 * sin(won * 18) * exp(-won * 1.5) : 1;
-      const big = max(1e-4, ITEM.big * out * (1 - away) * (1 - gone) * pulse);
-      this.items[k].setMatrixAt(nth, this.m.compose(this.p, this.q, this.s.setScalar(big)));
-      if (meet >= 1) this.tell("win", 0, "win");
+      if (f.win && mine && !still) big *= 1 - smooth(clamp((won * 1000 - CLAIM.burst) / 160));
+      this.q.setFromAxisAngle(UP, yaw + spin + bow);
+      this.r.setFromAxisAngle(this.s.set(1, 0, 0), ITEM.lean);
+      this.q.multiply(this.r);
+      this.items[k].setMatrixAt(nth, this.m.compose(this.p, this.q, this.s.setScalar(max(1e-4, big * (1 - away) * (1 - gone)))));
+      if (mine && !still && won * 1000 >= CLAIM.burst) this.tell(`win${nth}`, 0, "win", this.p);
     }
-    for (const x of [this.body, this.lid, this.tag]) x.instanceMatrix.needsUpdate = true;
+    for (const x of [...this.body, ...this.lid, this.tag]) x.instanceMatrix.needsUpdate = true;
     this.items.forEach((x, k) => {
       x.count = shown[k];
       x.instanceMatrix.needsUpdate = true;
@@ -461,15 +561,15 @@ export class Carousel {
     return true;
   }
 
-  /** Something to throw a little dust or a few sparks for, once. */
-  private tell(id: string, a: number, what: "land" | "open" | "win") {
+  /** Something to throw a little dust or a few sparks for, once (main.ts). */
+  private tell(id: string, a: number, what: "up" | "land" | "open" | "win", at?: Vector3) {
     if (this.told.has(id)) return;
     this.told.add(id);
-    this.puffs.push({ x: what === "win" ? 0 : CLAIM.r * sin(a), z: what === "win" ? 0 : -CLAIM.r * cos(a), what });
+    this.puffs.push(at ? { x: at.x, y: at.y, z: at.z, what } : { x: CLAIM.r * sin(a), y: CLAIM.top, z: -CLAIM.r * cos(a), what });
   }
 
   /** (tests) */
   debug() {
-    return { up: this.root.visible, y: Math.round(this.root.position.y), items: this.items.map((x) => x.count), triangles: [this.belt, this.body, this.lid, this.tag, ...this.items].reduce((n, x) => n + (x.geometry.index ? x.geometry.index.count : x.geometry.getAttribute("position").count) / 3 * x.count, 0) };
+    return { up: this.root.visible, y: Math.round(this.root.position.y), items: this.items.map((x) => x.count), triangles: [this.belt, ...this.body, ...this.lid, this.tag, ...this.items].reduce((n, x) => n + (x.geometry.index ? x.geometry.index.count : x.geometry.getAttribute("position").count) / 3 * x.count, 0) };
   }
 }

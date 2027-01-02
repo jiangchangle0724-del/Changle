@@ -2,6 +2,7 @@
 // stands on: the camera last put over the board (ui/Ride.tsx viewBoard) and, on a ride, where the
 // ridden token is. Written by the board, read by the layer (and the room's look, the other way);
 // nothing here draws.
+import type { Claim } from "./claim";
 import type { Walk } from "../stride";
 import type { Shell } from "../world3d/year";
 import type { Free } from "./frame";
@@ -155,6 +156,11 @@ export const stage: {
   plates?: Record<string, [number, number]>;
   /** The midnight on the screens, from its countdown on. Written by the page (ui/Midnight.tsx), read by the layer. */
   year?: YearNow | null;
+  /** The baggage claim (ui/claim.ts): whose cases they are, what the sign says, and the case under this phone's
+   * finger (-1: none). Written by the page (ui/Bags.tsx), read by the layer. */
+  claim?: { c: Claim; color: string; letter: string; label: string; press: number; still: boolean } | null;
+  /** Where its cases show (world3d/main.ts `onCases`: x, y, px to a board unit, each), while the layer draws them. */
+  cases?: Float32Array | null;
 } = { cam: null, ride: null, stood: new Map(), walks: new Map(), room: null, dice: null, diceAt: null, orbit: 0, toss: null, hand: null, draw: null, stamp: null, pays: [] };
 
 /** The page is about to play these payments, at `at` (the performance clock). Old ones are dropped. */
