@@ -4,6 +4,7 @@ import { env } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import raw from "./fixtures/weather/met-2026-12-22.json?raw";
 import { renderEventPage, renderPage } from "../src/hub";
+import { lastStatus } from "../src/lastStatus";
 import { slugOf } from "../src/share";
 import { parseWeather, refreshWeather, WEATHER_KEY, type Weather, type WeatherKind } from "../src/weather";
 import worker from "../src/worker";
@@ -153,7 +154,7 @@ describe("the weather on the page", () => {
 
 describe("the status says how old the weather is", () => {
   it("when it was asked and how many days it has; null when none is kept", async () => {
-    const status = async () => (await (await worker.fetch(new Request("https://changle.ca/go/api/status"), env)).json()) as { weather: unknown };
+    const status = async () => ((lastStatus.at = 0), await (await worker.fetch(new Request("https://changle.ca/go/api/status"), env)).json()) as { weather: unknown };
     await env.CACHE.put(WEATHER_KEY, JSON.stringify(weather));
     expect((await status()).weather).toEqual({ fetchedAt: AT, days: 10 });
     await env.CACHE.delete(WEATHER_KEY);
