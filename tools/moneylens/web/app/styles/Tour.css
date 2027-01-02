@@ -28,6 +28,9 @@
   gap: var(--space-4);
   box-sizing: border-box;
   width: min(calc(100% - var(--space-6)), 25rem);
+  /* (letters made very large on a small phone: what does not fit is scrolled to) */
+  max-height: calc(100% - var(--space-6));
+  overflow-y: auto;
   padding: var(--space-4) var(--space-4) var(--space-3);
   border-radius: var(--r-panel);
   background: var(--color-paper);

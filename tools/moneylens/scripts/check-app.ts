@@ -922,7 +922,7 @@ try {
     }
     await page.locator(".tour").waitFor({ state: "detached" });
   };
-  const ROUND = ["这个月花了多少", "花掉的钱，开成一朵花", "钱去了哪", "说一句，问一句", "分错了，点开改一次", "每个月来一次"];
+  const ROUND = ["一个月花了多少", "花掉的钱，开成一朵花", "钱去了哪", "说一句，问一句", "分错了，点开改一次", "每个月来一次"];
   await tour.waitFor();
   await goRound(ROUND, "tour");
   await homeTitle(page).waitFor();

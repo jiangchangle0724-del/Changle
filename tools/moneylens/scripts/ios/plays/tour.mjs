@@ -8,7 +8,7 @@ const LIT = `(() => {
   if (!card || !ring || !document.querySelector(".tour[data-here]")) return null;
   return { said: card.querySelector("h2").textContent, words: box(card.getBoundingClientRect()), light: box(ring.getBoundingClientRect()), screen: [innerWidth, innerHeight], seen: [visualViewport.offsetTop, visualViewport.height].map(Math.round), down: Math.round(scrollY) };
 })()`;
-const THING = { 这个月花了多少: ".dashboard-month .month-top", "花掉的钱，开成一朵花": ".dashboard-month .bloom", 钱去了哪: ".dashboard-spend", "说一句，问一句": ".home-ways", 每个月来一次: ".nav-import" };
+const THING = { 一个月花了多少: ".dashboard-month .wallet-amount", "花掉的钱，开成一朵花": ".dashboard-month .bloom", 钱去了哪: ".dashboard-spend", "说一句，问一句": ".home-ways", 每个月来一次: ".nav-import" };
 
 export default async (h) => {
   /** What is lit, once it has come to rest. */

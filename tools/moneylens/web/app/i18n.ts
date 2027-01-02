@@ -983,8 +983,9 @@ const STRINGS = {
   firstApp2: { zh: "没有账单，就打开流水那一页，从上往下一张一张截图，也能读。", en: "No statement there? Open the transactions and take screenshots from top to bottom: those can be read too." },
   firstGot: { zh: "拿到了，放进来", en: "Got it, bring it in" },
   // the look around (Tour.tsx)
-  tourMonth: { zh: "这个月花了多少", en: "What went out this month" },
+  tourMonth: { zh: "一个月花了多少", en: "What a month came to" },
   tourMonthWhy: { zh: "下面一句话告诉你，比上个月多了还是少了，差在哪。", en: "The line under it says whether that is more or less than the month before, and why." },
+  tourMonthFirst: { zh: "再放进来一个月的账单，下面就会告诉你多了还是少了，差在哪。", en: "Bring in another month, and a line under it will say whether that is more or less, and why." },
   tourFlower: { zh: "花掉的钱，开成一朵花", en: "Your spending, in bloom" },
   tourFlowerWhy: { zh: "一瓣是花掉的一小笔，颜色是花在哪。点下面的月份，看别的月。", en: "Each petal is so much spent, coloured by what it went on. Press a month below it to see another." },
   tourWhere: { zh: "钱去了哪", en: "Where it went" },

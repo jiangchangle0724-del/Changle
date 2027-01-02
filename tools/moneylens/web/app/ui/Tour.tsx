@@ -6,10 +6,14 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { t, type Key } from "../i18n";
 import { useLang } from "./common";
 
-/** One thing to look at: on which place, and by which of its parts: the first has to be there, all there are come in one light. */
-type Stop = { at: "home" | "ledger"; parts: readonly string[]; title: Key; why: Key };
+/**
+ * One thing to look at: on which place, and by which of its parts: the first has to be there, all there are come in one light.
+ * `or`: what is said instead where the last of them is not there.
+ */
+type Stop = { at: "home" | "ledger"; parts: readonly string[]; title: Key; why: Key; or?: Key };
 const STOPS: readonly Stop[] = [
-  { at: "home", parts: [".dashboard-month .month-top", ".dashboard-month .month-story"], title: "tourMonth", why: "tourMonthWhy" },
+  // (the first month has none to be set against)
+  { at: "home", parts: [".dashboard-month .month-top", ".dashboard-month .wallet-amount", ".dashboard-month .month-story", ".dashboard-month [data-stands]"], title: "tourMonth", why: "tourMonthWhy", or: "tourMonthFirst" },
   { at: "home", parts: [".dashboard-month .bloom"], title: "tourFlower", why: "tourFlowerWhy" },
   { at: "home", parts: [".dashboard-spend"], title: "tourWhere", why: "tourWhereWhy" },
   { at: "home", parts: [".home-ways"], title: "tourSay", why: "tourSayWhy" },
@@ -95,7 +99,7 @@ export function Tour({ done }: { done: () => void }) {
       }
       const stands = placeNow() === (stop?.at ?? "home") && !moving();
       if (!stop) {
-        if (stands && document.querySelector(".dashboard-month")) setStops(all.current = STOPS.filter((s) => s.at !== "home" || lightOf(s)));
+        if (stands && document.querySelector(".dashboard-month")) setStops(all.current = STOPS.filter((s) => s.at !== "home" || lightOf(s)).map((s) => (s.or && !findOf(s.parts.at(-1)!) ? { ...s, why: s.or } : s)));
         // (nothing in it yet: then the home itself says how to begin, First.tsx)
         else if ((stands && document.querySelector(".start")) || time - since > PATIENCE) end(false);
         return;
