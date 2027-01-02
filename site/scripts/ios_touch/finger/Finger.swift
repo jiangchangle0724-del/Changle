@@ -74,6 +74,12 @@ final class Finger: XCTestCase {
       case "tap": here.tap()
       case "look": _ = send("/__look?id=\(id)", look())
       case "hold": here.press(forDuration: number("s"))
+      // (an app's icon is looked for by its name, which is slow here, and done once)
+      case "icon":
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        let icon = glass.icons[want["name"] as? String ?? ""].firstMatch
+        if icon.waitForExistence(timeout: 120) { icon.tap() }
       case "pull": here.press(forDuration: number("s"), thenDragTo: place(number("tx"), number("ty")), withVelocity: XCUIGestureVelocity(rawValue: CGFloat(number("speed"))), thenHoldForDuration: number("end"))
       default: break
       }

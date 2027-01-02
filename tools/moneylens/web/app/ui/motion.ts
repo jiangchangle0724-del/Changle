@@ -129,6 +129,7 @@ export function navigation() {
     // (a step of the screen's own, as a statement looked at in the import's list: the screen behind it is the same one)
     const own = () => (history.state as { looking?: number } | null)?.looking !== undefined;
     if (standalone()) edge = edgeBack(() => own() ? undefined : steps.get(depth - 1)?.layer, () => depth > 0 && !document.querySelector("dialog[open]"), () => finish());
+    edge?.watch(level > 0);
     const events = new AbortController();
     let amounts: Stop | undefined;
     const preload = async () => {
@@ -168,7 +169,9 @@ export function navigation() {
     if (!active || (traversing && level === depth && to === "ledger")) return change();
     const root = document.documentElement;
     const back = level < depth;
-    const swiped = edge?.completed();
+    // (by the app's own swipe from the edge, or the browser's, which Safari and Android have outside an installed app: the page
+    // has been seen to move already, and is not moved again)
+    const swiped = edge?.completed() || (traversing && (window.event as PopStateEvent | undefined)?.hasUAVisualTransition);
     const sheet = matchMedia("(max-width: 899px)").matches;
     const fromSheet = sheet && main().querySelector(".sheet");
     const leavingSheet = back && fromSheet;
@@ -180,6 +183,7 @@ export function navigation() {
     tabHome = false;
     const old = depth;
     depth = level;
+    edge?.watch(level > 0);
     let pair = back ? steps.get(level)?.pair : undefined;
     if (kind === "push" && main().closest('[data-at="home"]')) {
       const name = to === "ledger" ? "category" : to === "worth" || to === "overview" ? to : null;
@@ -293,6 +297,11 @@ export function navigation() {
 
 // Only installed windows own the edge. Claim a single horizontal touch after
 // direction lock. The rest of the page (including pinch zoom) stays native.
+//
+// An iPhone asks a page about a finger's moves only where the page was listening for them before the finger came down, and
+// goes by the answer to the first of them (found with a real finger: scripts/ios/plays/app.mjs). So wherever there is a way
+// back the page listens all the time, and a first move to the right is kept. Should a move not be the page's all the same,
+// it is followed all the same: to the right there is nothing for the phone to scroll.
 function edgeBack(previous: () => HTMLElement | undefined, canBack: () => boolean, interrupt: Stop) {
   let width = 0;
   let startX = 0, startY = 0, offset = 0, x = 0, lastX = 0, lastTime = 0, velocity = 0;
@@ -310,7 +319,6 @@ function edgeBack(previous: () => HTMLElement | undefined, canBack: () => boolea
   function clear() {
     preview?.clear();
     tracking = dragging = committed = false;
-    window.removeEventListener("touchmove", move, true);
   }
   function start(e: TouchEvent) {
     if (committed || !canBack()) return;
@@ -332,18 +340,20 @@ function edgeBack(previous: () => HTMLElement | undefined, canBack: () => boolea
     lastTime = e.timeStamp;
     velocity = 0;
     if (dragging) paint();
-    window.addEventListener("touchmove", move, { passive: false, capture: true });
+    // (what the finger lies on is asked too, should that be taken away under it: nobody else is then told that the finger is up)
+    for (const what of ["touchend", "touchcancel"] as const) (e.target as HTMLElement).addEventListener(what, end);
   }
   function move(e: TouchEvent) {
-    if (!tracking || !e.cancelable || e.touches.length !== 1) return clear();
+    if (!tracking) return;
+    if (e.touches.length !== 1) return clear();
     const finger = e.touches[0]!;
     const dx = finger.clientX - startX, dy = finger.clientY - startY;
+    if (e.cancelable && (dragging || dx > Math.abs(dy))) e.preventDefault();
     if (!dragging) {
       if (Math.max(Math.abs(dx), Math.abs(dy)) < 6) return;
       if (dx <= Math.abs(dy) * 1.2) return clear();
       dragging = true;
     }
-    e.preventDefault();
     const dt = e.timeStamp - lastTime;
     velocity = dt > 0 && dt < 100 ? (finger.clientX - lastX) / dt : 0;
     lastTime = e.timeStamp;
@@ -356,7 +366,6 @@ function edgeBack(previous: () => HTMLElement | undefined, canBack: () => boolea
     if (!dragging) return clear();
     if (e.cancelable) e.preventDefault();
     tracking = dragging = false;
-    window.removeEventListener("touchmove", move, true);
     const back = e.type === "touchend" && swipeBack(x, width, e.timeStamp - lastTime < 80 ? velocity : 0);
     const done = back ? () => { committed = true; history.back(); } : clear;
     // With no preview yet (or reduced motion), a complete swipe is plain Back.
@@ -371,9 +380,14 @@ function edgeBack(previous: () => HTMLElement | undefined, canBack: () => boolea
   window.addEventListener("resize", clear, { signal });
   // (gone back within a screen, which says so: no screen gives way to another, so the page is put back here)
   window.addEventListener("stayed", () => { if (committed) clear(); }, { signal });
+  /** There is a way back, or none (on the home, which is scrolled most, no touch has to wait for the page's word). */
+  function watch(back: boolean) {
+    if (back) window.addEventListener("touchmove", move, { passive: false, capture: true });
+    else window.removeEventListener("touchmove", move, true);
+  }
   return {
-    preload,
+    preload, watch,
     completed() { const done = committed; clear(); return done; },
-    dispose() { events.abort(); clear(); },
+    dispose() { events.abort(); watch(false); clear(); },
   };
 }

@@ -259,10 +259,13 @@ amount cut in two, a mark at the start of a line, words past their box, a field 
 - The label `ios-moneylens` on a pull request: Apple's iPhone simulator on GitHub's Mac, with a picture of every screen, and how long each picture of a flower took it (`pace` in the notes: 17 to 36 ms on 26 December 2026).
   An hour or so. Do it after a change to how screens look.
 - The label `ios-moneylens-hand`: the same simulator with a real finger on the glass and the phone's own keyboard up
-  (`scripts/ios/plays`; the finger is the main site's, `site/scripts/ios_touch.mjs`), a quarter of an hour. `keys`: what is
+  (`scripts/ios/plays`; the finger is the main site's, `site/scripts/ios_touch.mjs`), half an hour. `keys`: what is
   typed into, and what is pressed next, is in sight above the keyboard. `first`: every press counts, from the moment the home
   is there. `touch`: what is done by touch, the months run along, a sheet pulled down, a line swiped and held, the calendar
-  turned, and the page scrolled by under all of it. `letters`: the phone's own letters made larger. Anything typed into or
+  turned, and the page scrolled by under all of it. `letters`: the phone's own letters made larger. `app`: the app itself and
+  not the demo, signed in to, with its own server behind the page (`scripts/ios/behind.ts`: the tests' server, and a door that
+  keeps the cookies for a page on plain `http`), opened by its icon on the home screen: pulled down to sync, and a finger from
+  the edge that leads back (`web/app/ui/motion.ts`), which the demo has not. Anything typed into or
   done by touch belongs in a play there: nothing else has a keyboard, or Safari's own mind about a finger. (Tried here
   first, without a phone: `HAND=finger` and `PLAYWRIGHT`, as that script's head says. A mouse plays the finger then, so what
   a finger scrolls does not move.)
@@ -280,6 +283,14 @@ better one: no other opens the phone's list of files). Style sheets that arrive 
 no click away (fifty presses tried on the phone). And while one screen gives way to the next, pictures of both lie over the
 page, and a press finds only the page's root under it: it ends the move, and a place in the bar or the rail that was under it
 is opened all the same.
+
+Opened from the home screen, a finger from the left edge leads back (`edgeBack` in `web/app/ui/motion.ts`), with the last screen
+under it. An iPhone asks a page about a finger's moves only where the page was listening for them, and not passively, before
+the finger came down, and goes by its answer to the first: a listener added on `touchstart` is told of every move and can keep
+none. Chrome does not mind, so the walk passed for a month while nothing happened on a phone (2 January 2027). And a browser tells
+the rest of a touch to what the finger lay on, and to nobody else once that has been taken out of the page (an empty place, when
+what belongs there comes): who waits for `touchend` higher up waits for it there too. Outside an installed app the edge is the
+browser's: it has moved the page by itself when the app hears of it (`hasUAVisualTransition`), which is then not moved again.
 
 With the phone's letters made larger (`web/app/ui/letters.ts`) the page carries `data-large` from a fifth larger on: where a
 name would end in dots it takes another line then, so that the English beside it can still be read.

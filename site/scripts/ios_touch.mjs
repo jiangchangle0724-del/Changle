@@ -27,13 +27,15 @@
  *   hand.slow(n)       from here on this page's own clock runs so many times slower (left out: as slow as the Mac): for
  *                      a game that gives ten seconds to answer, when the finger on a slow Mac takes longer than that
  *   hand.errors()      every error the page has had since it opened
+ *   hand.app("name")   the app by its icon on the home screen, put there before the phone starts (`CLIP="name /path"`). What is
+ *                      opened after it opens in there, so a play with it comes last
  *   hand.glass({ do: "tap", x, y })   a place on the glass itself: what the phone puts over a page (its own sheets, its prompts)
  *
  * On anything but a Mac, Playwright's WebKit stands in (PLAYWRIGHT=<where it is>), to try a script out before
  * waiting for a Mac: the same engine, without the iPhone round it and without Apple's sound formats.
  */
 import { execFileSync, spawn } from "node:child_process";
-import { appendFileSync, mkdirSync, openSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, loadavg, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -42,7 +44,8 @@ import { handOn } from "./ios_hand.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const site = join(here, "..");
 const OUT = join(site, "ios-touch");
-// (another app's own: what it has built, and the plays for it. `DIST=../tools/moneylens/dist/app PLAYS=../tools/moneylens/scripts/ios/plays`)
+// (another app's own: what it has built, and the plays for it. `DIST=../tools/moneylens/dist/app PLAYS=../tools/moneylens/scripts/ios/plays`.
+// An app with a server of its own has that behind the page: `BEHIND=http://127.0.0.1:8861` is asked for what is no file of `DIST`)
 const DIST = resolve(process.env.DIST ?? join(site, "dist"));
 const PLAYS = resolve(process.env.PLAYS ?? join(here, "ios_touch"));
 const PORT = 4173;
@@ -133,7 +136,11 @@ for (let k = 0; server && k < 60 && !(await fetch(`${BASE}/touch-setup.html`).th
 const simctl = (...a) => {
   const t = Date.now();
   try {
-    return execFileSync("xcrun", ["simctl", ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], timeout: 420_000, killSignal: "SIGKILL" });
+    return execFileSync("xcrun", ["simctl", ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], timeout: a[0] === "bootstatus" ? 900_000 : 420_000, killSignal: "SIGKILL" });
+  } catch (e) {
+    // (how far it was: a phone that starts for the first time says what it moves over)
+    say(`simctl ${a[0]}:`, String(e.stdout ?? "").trim().split("\n").slice(-6).join(" | "));
+    throw e;
   } finally {
     if (Date.now() - t > 5000) say(`simctl ${a[0]}: ${((Date.now() - t) / 1000).toFixed(0)} s`);
   }
@@ -148,6 +155,20 @@ function newestIPhone() {
   return found.sort((a, b) => a.v - b.v || a.name.localeCompare(b.name, "en", { numeric: true })).at(-1);
 }
 
+/** A page as an app on the home screen, as Safari's own "add to home screen" leaves it there: written down before the phone starts. `CLIP`: "name /path". */
+function clip(d) {
+  const [, title, path] = /^(.+) (\/\S*)$/.exec(process.env.CLIP ?? "") ?? [];
+  if (!title) return;
+  const at = join(homedir(), "Library/Developer/CoreSimulator/Devices", d.udid, "data/Library/WebClips", "C0DE0000C0DE4000A000C0DE0000C0DE.webclip");
+  mkdirSync(at, { recursive: true });
+  const icon = ["assets/apple-touch-icon.png", "assets/icon-180.png", "assets/icon-192.png", "apple-touch-icon.png", "icon-180.png"].map((name) => join(DIST, name)).find((one) => existsSync(one));
+  if (icon) copyFileSync(icon, join(at, "icon.png"));
+  for (const x of [["URL", "-string", BASE + path], ["Title", "-string", title], ["FullScreen", "-bool", "true"], ["ClassicMode", "-bool", "false"], ["IconIsPrecomposed", "-bool", "true"], ["IconIsScreenShotBased", "-bool", "false"], ["IgnoreManifestScope", "-bool", "false"], ["ConfigurationIsManaged", "-bool", "false"],
+    ["IsAppClip", "-bool", "false"], ["ScenelessBackgroundLaunch", "-bool", "false"], ["Orientations", "-int", "0"], ["ApplicationBundleVersion", "-int", "1"], ["ContentMode", "-string", "UIWebClipContentModeRecommended"], ["WebClipStatusBarStyle", "-string", "UIWebClipStatusBarStyleDefault"]])
+    execFileSync("defaults", ["write", join(at, "Info"), ...x]);
+  say("on the home screen:", title, readdirSync(at).join(" "));
+}
+
 /** the newest iPhone there is, up, in Chinese first (as most of the site's visitors have it) */
 function boot() {
   const d = newestIPhone();
@@ -156,6 +177,7 @@ function boot() {
   const prefs = join(homedir(), "Library/Developer/CoreSimulator/Devices", d.udid, "data/Library/Preferences");
   mkdirSync(prefs, { recursive: true });
   for (const x of [["AppleLanguages", "-array", "zh-Hans-CA", "en-CA"], ["AppleLocale", "-string", "zh_CA"]]) execFileSync("defaults", ["write", join(prefs, ".GlobalPreferences"), ...x]);
+  clip(d);
   simctl("boot", d.udid);
   simctl("bootstatus", d.udid, "-b");
   say("it's up");
@@ -322,16 +344,32 @@ async function rehearsal() {
       const w = phone.wanted.shift();
       if (!w) continue;
       if (w.do === "tap") await pg.touchscreen.tap(w.x, w.y);
+      // (no home screen here: the page thinks that it was opened from one)
+      if (w.do === "icon") await pg.evaluate(() => localStorage.setItem("touch.app", "1")), await pg.goto(BASE + (process.env.CLIP ?? "/").replace(/^.* (?=\/)/, ""), { waitUntil: "commit" });
       if (w.do === "hold" || w.do === "pull") {
+        // (Playwright's finger only taps: the page is told of a mouse, and by hand of a finger beside it, which scrolls nothing)
+        const told = (type, x, y) => pg.evaluate(([type, x, y]) => {
+          const at = (window.touchOn = type === "touchstart" ? document.elementFromPoint(x, y) : window.touchOn);
+          if (!at) return;
+          // (this engine still makes them the old way)
+          const one = document.createTouch(window, at, 1, x + scrollX, y + scrollY, x, y), all = document.createTouchList(one), none = document.createTouchList();
+          const left = type === "touchend" ? none : all;
+          at.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: left, targetTouches: left, changedTouches: all }));
+        }, [type, x, y]).catch(() => {});
         await pg.mouse.move(w.x, w.y);
         await pg.mouse.down();
+        await told("touchstart", w.x, w.y);
         await wait(w.s * 1000);
         const steps = w.do === "pull" ? 10 : 0;
+        let [x, y] = [w.x, w.y];
         for (let k = 1; k <= steps; k++) {
           await wait(((Math.hypot(w.tx - w.x, w.ty - w.y) / w.speed) * 1000) / steps);
-          await pg.mouse.move(w.x + ((w.tx - w.x) * k) / steps, w.y + ((w.ty - w.y) * k) / steps);
+          [x, y] = [w.x + ((w.tx - w.x) * k) / steps, w.y + ((w.ty - w.y) * k) / steps];
+          await pg.mouse.move(x, y);
+          await told("touchmove", x, y);
         }
         if (w.end) await wait(w.end * 1000);
+        await told("touchend", x, y);
         await pg.mouse.up();
       }
       phone.did(w.id);
@@ -408,6 +446,7 @@ try {
       tap: (css, which = 0, off) => phone.tap(css, which, off),
       shot: (name) => phone.shot(`${game}-${name}`),
       film: (name) => phone.film(`${game}-${name}`),
+      app: (name) => (phone.app ? phone.app(name) : phone.go(`${BASE}${(process.env.CLIP ?? "").replace(/^.* (?=\/)/, "")}`)),
       glass: async (what) => void (await phone.finger?.(what, 180_000)),
       async open(path, { players = 0, lang = "zh", store = {} } = {}) {
         await phone.go(`${BASE}/touch-setup.html`);

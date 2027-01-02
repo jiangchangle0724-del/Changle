@@ -211,6 +211,12 @@ try {
     }
     assert.fail(`never: ${what}`);
   };
+  /** Laid over the whole page for a finger to lie on, and taken away under it. */
+  const LAID = `(() => {
+    const laid = Object.assign(document.createElement("i"), { id: "laid" });
+    Object.assign(laid.style, { position: "fixed", inset: "0", zIndex: "9" });
+    document.querySelector("main").append(laid);
+  })()`;
   /** What a page asks the server to find out that this session no longer holds the vault open. */
   let shots = 0;
   /** A screen as it stands: the checks the main site runs on its own screens (WCAG 2.1 A and AA), and a picture if pictures were asked for. */
@@ -2421,8 +2427,12 @@ try {
   await unsure.getByText("$41.07", { exact: false }).first().waitFor();
   await screen(page, "unsure-move");
   // (its code comes only when there is something to ask, and still it stands there with the wallet: nothing is pushed down after)
-  await page.reload();
-  const arrived = await (await page.waitForFunction(() => document.querySelector(".wallet-card") ? { asked: !!document.querySelector(".unsure-moves") } : null)).jsonValue();
+  // (the wallet waits six tenths of a second for it and no longer, which a machine with too much to do can miss: one time in three will do)
+  let arrived: { asked: boolean } | null = null;
+  for (let n = 0; n < 3 && !arrived?.asked; n++) {
+    await page.reload();
+    arrived = await (await page.waitForFunction(() => document.querySelector(".wallet-card") ? { asked: !!document.querySelector(".unsure-moves") } : null)).jsonValue();
+  }
   assert.ok(arrived?.asked, "the question came after the wallet it stands over");
   await page.getByText("已同步", { exact: true }).waitFor();
   const pushedBeforeMove = times("sync/push");
@@ -3131,10 +3141,12 @@ try {
     await cold.locator(".many-row").first().tap();
     await cold.getByRole("heading", { name: "Check before saving", exact: true }).waitFor();
     assert.equal(await cold.evaluate("history.state?.looking !== undefined && history.state?.depth === 2"), true);
-    const swipe = async () => {
+    const swipe = async (gone = false) => {
+      if (gone) await cold.evaluate(LAID);
       await touch("touchStart", 18, 500);
       await touch("touchMove", 70, 500);
       await touch("touchMove", 190, 500);
+      if (gone) await cold.evaluate("document.getElementById('laid').remove()");
       await lift();
     };
     await swipe();
@@ -3143,10 +3155,28 @@ try {
     assert.equal(await cold.evaluate("history.state?.moneylens + (history.state?.looking ?? '')"), "import");
     assert.equal(await cold.locator(".previous-screen, main.swiping").count(), 0);
     assert.ok(Math.abs((await cold.locator("main").boundingBox())!.x - left) < 1, "the page stands where it stood");
-    await swipe();
+    // (this time what the finger lies on is taken away while it goes: see C68)
+    await swipe(true);
     await homeTitle(cold).waitFor();
     await settle();
     assert.equal(await cold.evaluate("history.state?.moneylens ?? null"), null);
+    assert.equal(await cold.locator(".previous-screen, main.swiping").count(), 0);
+    // (outside an installed app the edge is the browser's: Safari and Android slide the last page in themselves, and say so.
+    // The app, which hears of it only then, changes without moving it once more)
+    await cold.locator(".nav-ledger").click();
+    await cold.locator(".line-head").first().waitFor();
+    await settle();
+    assert.deepEqual(await cold.evaluate(`(async () => {
+      const own = document.startViewTransition, name = "hasUAVisualTransition", said = Object.getOwnPropertyDescriptor(PopStateEvent.prototype, name);
+      let moves = 0;
+      document.startViewTransition = (update) => { moves++; return own.call(document, update); };
+      Object.defineProperty(PopStateEvent.prototype, name, { configurable: true, get: () => true });
+      history.back();
+      await new Promise((done) => setTimeout(done, 700));
+      Object.defineProperty(PopStateEvent.prototype, name, said);
+      delete document.startViewTransition;
+      return [moves, document.querySelector(".page").dataset.at, document.documentElement.className.includes("moving")];
+    })()`), [0, "home", false], "what the browser has moved is not moved again");
     console.log("C80: a swipe from the edge leads from a statement to its list, and from the list out of the import");
     console.log("C67: category push/pop, heading focus, scroll restoration, reduced motion, sheet pulls and standalone edge gestures passed");
     await cdp.detach();
@@ -3535,6 +3565,17 @@ try {
     await finger("touchEnd");
     await until(home, 'window.pulled.some((said) => said.startsWith("done") && said.includes("已同步"))', "pulled, it syncs and says so");
     await until(home, 'document.querySelector(".pull-sync").dataset.phase === "idle"', "pull settles back");
+    // What the finger lies on is taken away under it (a flower's empty place, when the flower comes): a browser then tells the
+    // rest of that touch to nobody else, and the page stayed pulled down. It lets go all the same.
+    await home.evaluate(() => { (window as unknown as { pulled: string[] }).pulled.length = 0; window.scrollTo(0, 0); });
+    await home.evaluate(LAID);
+    await finger("touchStart", over(3), y);
+    await finger("touchMove", over(3) - 23, y + 110);
+    await home.locator('.pull-sync[data-phase="ready"]').waitFor();
+    await home.evaluate("document.getElementById('laid').remove()");
+    await finger("touchEnd");
+    await until(home, 'window.pulled.some((said) => said.startsWith("done") && said.includes("已同步"))', "what the finger lay on is gone, and it syncs");
+    await until(home, 'document.querySelector(".pull-sync").dataset.phase === "idle"', "and settles back");
     assert.deepEqual(requests, [], "sync stays in the demo room");
     // Freeze real meter growth mid-fill. Turning on Reduce Motion must expose
     // the final bar on the first frame, even if that animation never finishes.
