@@ -3767,7 +3767,7 @@ button.split-book {
 }
 .split-add-amount {
   /* (the air over and under it that answers a tap too: over it the amount, under it the line at its foot) */
-  --over: var(--space-3);
+  --over: calc(var(--space-4) + var(--space-1));
   --under: var(--space-4);
   display: grid;
   gap: var(--space-1);
@@ -5251,9 +5251,6 @@ label.split-field:focus-within {
   }
 }
 @media (max-height: 680px) {
-  .split-add-amount {
-    --over: calc(var(--space-4) + var(--space-1));
-  }
   .split-add-amount:has(.split-add-sum.is-above) > .split-figure {
     font-size: var(--text-xl);
   }
