@@ -22,7 +22,7 @@ import { DARES, SECRETS, TRUTHS } from "../src/data/truthDare";
 import { FESTIVE, WORLD } from "../src/data/truthFestive";
 import { countries, LANDS } from "../src/data/truthWorld";
 import { BANKS } from "../src/data/undercover";
-import { DEFAULT_SLICES } from "../src/data/wheel";
+import { PLAYS } from "../src/data/wheelPlays";
 import { GAME_BY_ID, type GameId } from "../src/games/registry";
 import type { Lang, T } from "../src/i18n";
 
@@ -82,7 +82,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
         ["有人不想玩太过的题怎么办？", "先选尺度：温和、辣、特辣，每档只抽自己这档的题。再点开「这桌的人」，替他关掉不想碰的那一类，轮到他就跳过。"],
         ["能加自己的题吗？", "能，自己写的题会放进牌堆，和别的题一起抽。"],
         ["有别的国家的玩法吗？", `有，${fromLands} 张，来自 ${lands} 个国家，卡片上贴着国旗，写着当地人怎么玩。像「${abroad("A nod means no").zh}」`],
-        ["有没有走心的、能增进感情的题？", `有，${over(warm.length)} 多道，旁边有颗爱心，混在牌堆里。像「${kind.zh}」`],
+        ["有没有走心的、能增进感情的题？", `有，${over(warm.length)} 多道，旁边有颗爱心，混在牌堆里。想只玩这种，点一下最上面的「走心」。像「${kind.zh}」`],
         ["圣诞、跨年、过年有应景的题吗？", `有，${festive} 多道，到日子自己混进牌堆，三张里有一张。圣诞（12 月 17 到 26 日）像「${feasts("xmas", "zh")}」，跨年（12 月 27 日到 1 月 3 日）像「${feasts("nye", "zh")}」，过年（除夕前九天到元宵节）像「${feasts("cny", "zh")}」`],
       ],
     },
@@ -94,7 +94,7 @@ const WORDS: Partial<Record<GameId, Found>> = {
         ["What if someone doesn't want the bold cards?", "First choose the level: Mild, Spicy or Extreme. Each level has its own cards. Then open People and turn off the kinds of cards that person doesn't want."],
         ["Can we add our own cards?", "Yes. The cards you write are mixed in with the others."],
         ["Are there cards from other countries?", `Yes, ${fromLands} of them, from ${lands} countries. The card has the country's flag on it and says what people do there. For example: “${abroad("A nod means no").en}”`],
-        ["Are there cards that bring friends closer?", `Yes, more than ${over(warm.length)}, mixed in with the others. They have a heart next to them. For example: “${kind.en}”`],
+        ["Are there cards that bring friends closer?", `Yes, more than ${over(warm.length)}, mixed in with the others. They have a heart next to them. Want only these? Tap the heart at the top. For example: “${kind.en}”`],
         ["Are there Christmas and New Year's truth or dare questions?", `Yes, more than ${festive}. They only come up on those days, one card in three. Christmas, December 17 to 26: “${feasts("xmas", "en")}” New Year's, December 27 to January 3: “${feasts("nye", "en")}” And Lunar New Year, up to the Lantern Festival: “${feasts("cny", "en")}”`],
       ],
     },
@@ -376,26 +376,28 @@ const WORDS: Partial<Record<GameId, Found>> = {
   wheel: {
     zh: {
       title: "命运转盘：聚会惩罚转盘，也能自己写",
-      about: "轮到谁谁甩转盘，停在哪格就做哪格。经典、清醒局、破冰、才艺秀、猛局，五套现成的；也能自己写每一格，或者手机传一圈，每人偷偷塞一格。{min} 到 {max} 人，免费。",
+      about: "轮到谁谁甩转盘，停在哪格就做哪格：真心话、全桌小游戏、管一整轮的规矩。六套现成的，玩过的格子会换成新的；也能自己写每一格。{min} 到 {max} 人，免费。",
       steps: ["挑一套现成的转盘，或者自己写。", "轮到谁，谁用手指把转盘甩起来。", "指针停在哪一格，就照那一格做。"],
       asks: [
         ["能自己做转盘吗？", "能，每一格自己写，做好了还能发给朋友。也可以选「大家来写」：手机传一圈，每人偷偷塞一格，转到了才知道是谁写的。"],
+        ["一个转盘上有多少东西？", "摆出来的有 16 格，后面还有几十样：数七、逛三园、大小西瓜这些全桌小游戏，不许说「我」这样的规矩，还有要做的事。玩过一样，就换上一样新的。"],
         ["能不能作弊，慢慢拨到想要的那格？", "不行。轻轻一碰、慢慢拨都不算，要真的甩起来。"],
-        ["有不喝酒的吗？", "有，清醒局一口酒都没有，破冰和才艺秀也都是要做的事。"],
+        ["有不喝酒的吗？", "有，清醒局、破冰和才艺秀一口酒都没有，输了就学一声猫叫、唱一句歌。"],
       ],
     },
     en: {
       title: "Spin the wheel for parties: ready made, or your own",
-      about: "Fling the wheel and do what it lands on. Five ready-made party wheels, one without a drop of drink, or write your own slices. {min} to {max} players, free, no app.",
+      about: "Fling the wheel, do what it lands on: a dare, a game for the whole table, a rule for a round. Six ready-made wheels, or write your own. {min} to {max} players, free.",
       steps: ["Pick a ready-made wheel, or write your own.", "On your turn, fling it with a finger.", "Do what the slice under the pointer says."],
       asks: [
         ["Can I make my own wheel?", "Yes. Write every slice, then send the wheel to friends. Or pass the phone round and let everyone sneak one in: whose it was comes out when the wheel stops on it."],
+        ["How much is on one wheel?", "Sixteen slices at a time, and dozens more behind them: table games like Sevens and Big melon, rules like No saying I, and things to do. Once you've played one, a new one takes its place."],
         ["Can someone nudge it to the slice they want?", "No. A tap or a slow turn doesn't count, it has to be a real fling."],
-        ["Is there one without drinking?", "Yes, there isn't a drop in the Sober wheel. Icebreaker and Showtime are all things to do as well."],
+        ["Is there one without drinking?", "Yes: Sober, Icebreaker and Showtime don't have a drop. Whoever loses meows like a cat or sings a line."],
       ],
     },
     like: ["truth", "rogue", "dice"],
-    some: { title: t("经典转盘上有这些", "What's on the classic wheel"), items: DEFAULT_SLICES.map((s) => s.label) },
+    some: { title: t("转盘上的小游戏", "Some of the games on it"), items: PLAYS.filter((p) => p.kind === "game").slice(0, 16).map((p) => p.label) },
   },
 
   undercover: {

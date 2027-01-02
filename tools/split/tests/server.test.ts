@@ -875,7 +875,7 @@ test("催一下 by mail: from the server's own words and numbers, to someone who
   assert.deepEqual(await reminding(id, key, { member: "w", to: " Wang@Example.com ", lang: "zh" }, steve.headers), { status: 200, data: { sent: true } });
   const [mail, ...more] = await mailsSent();
   assert.equal(more.length, 0);
-  const link = `https://changle.ca/split/${id}#v=${await viewKeyOf(key)}`;
+  const link = `https://changle.ca/split/${id}#v=${await viewKeyOf(key)}&as=w`;
   assert.deepEqual(mail, {
     app: "split",
     to: "wang@example.com",
@@ -1024,10 +1024,13 @@ test("提醒所有还没转的人: whoever started the ledger reminds everyone i
   assert.deepEqual(await remindingAll(id, key, ask("m", "j"), steve.headers), { status: 200, data: { reminded: { m: "sent", j: "sent" } } });
   const mails = await mailsSent();
   const by = "\n\n这封邮件是 Steve 用 changle.ca 的两清发给你的，直接回复就能联系到 Steve。";
-  const same = { app: "split", by: steve.id, subject: "圣诞大餐的账", link: `https://changle.ca/split/${id}#v=${await viewKeyOf(key)}`, lang: "zh" };
+  const same = { app: "split", by: steve.id, subject: "圣诞大餐的账", lang: "zh" };
+  // (each with the 查看链接 that opens on what is theirs)
+  const view = await viewKeyOf(key);
+  const link = (who: string) => `https://changle.ca/split/${id}#v=${view}&as=${who}`;
   assert.deepEqual(mails, [
-    { ...same, to: to("m"), text: `Hi 阿美，圣诞大餐的账还有 $20.00 没转给我，方便的时候转一下就好，谢谢！${by}` },
-    { ...same, to: to("j"), text: `Hi Jason，圣诞大餐的账还有 2 笔没转，一共 $20.00，方便的时候转一下就好，谢谢！\n转给 Steve $10.00\n转给 小王 $10.00（收款方式：wang@example.com）${by}` },
+    { ...same, to: to("m"), link: link("m"), text: `Hi 阿美，圣诞大餐的账还有 $20.00 没转给我，方便的时候转一下就好，谢谢！${by}` },
+    { ...same, to: to("j"), link: link("j"), text: `Hi Jason，圣诞大餐的账还有 2 笔没转，一共 $20.00，方便的时候转一下就好，谢谢！\n转给 Steve $10.00\n转给 小王 $10.00（收款方式：wang@example.com）${by}` },
   ]);
   // (a second time that day, by either way of asking: no; and it is each person's own)
   assert.deepEqual(await remindingAll(id, key, ask("m", "j"), steve.headers), { status: 200, data: { reminded: { m: "again", j: "again" } } });
@@ -1349,10 +1352,13 @@ test("过几天没转，自动提醒一次: off until it is switched on; then th
   assert.deepEqual(Object.keys((await autoIn(id, steve.headers)).marks), ["m", "j"]);
   await lookAt(steve.id, eleven(3, 1));
   const by = "\n\n过了 3 天还没转，两清替 Steve 自动提醒一次。\n已经转了的话，直接回复告诉 Steve 一声就好。";
-  const same = { app: "split", by: steve.id, subject: "圣诞大餐的账", link: `https://changle.ca/split/${id}#v=${await viewKeyOf(key)}`, lang: "zh" };
+  const same = { app: "split", by: steve.id, subject: "圣诞大餐的账", lang: "zh" };
+  // (each with the 查看链接 that opens on what is theirs)
+  const view = await viewKeyOf(key);
+  const link = (who: string) => `https://changle.ca/split/${id}#v=${view}&as=${who}`;
   assert.deepEqual(await mailsSent(), [
-    { ...same, to: to("m"), text: `Hi 阿美，圣诞大餐的账还有 $20.00 没转给我，方便的时候转一下就好，谢谢！${by}` },
-    { ...same, to: to("j"), text: `Hi Jason，圣诞大餐的账还有 2 笔没转，一共 $20.00，方便的时候转一下就好，谢谢！\n转给 Steve $10.00\n转给 小王 $10.00（收款方式：wang@example.com）${by}` },
+    { ...same, to: to("m"), link: link("m"), text: `Hi 阿美，圣诞大餐的账还有 $20.00 没转给我，方便的时候转一下就好，谢谢！${by}` },
+    { ...same, to: to("j"), link: link("j"), text: `Hi Jason，圣诞大餐的账还有 2 笔没转，一共 $20.00，方便的时候转一下就好，谢谢！\n转给 Steve $10.00\n转给 小王 $10.00（收款方式：wang@example.com）${by}` },
   ], "what a reminder by hand says, but for its end");
   const { marks } = await autoIn(id, steve.headers);
   assert.deepEqual([marks.m, marks.j], [{ told: eleven(2), self: eleven(3, 1) }, { told: eleven(2), self: eleven(3, 1) }]);

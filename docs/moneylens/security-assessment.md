@@ -1,6 +1,6 @@
 # MoneyLens security assessment
 
-Version 0.58, 1 January 2027 / 版本 0.58，2027 年 1 月 1 日 (0.54 to 0.56 are of changes still under review / 0.54 到 0.56 是还在审的改动)。It records the choices the requirements leave to this document
+Version 0.60, 2 January 2027 / 版本 0.60，2027 年 1 月 2 日 (0.54 to 0.56 are of changes still under review / 0.54 到 0.56 是还在审的改动)。It records the choices the requirements leave to this document
 ([`docs/moneylens.md`](../moneylens.md): VAULT-2, VAULT-6, VAULT-7) and grows with the code. So far
 it covers the vault's cryptography, which is the only security-sensitive code that exists
 (`tools/moneylens/src/vault/`). Sessions, the handoff, sync, the allowlist and the content security

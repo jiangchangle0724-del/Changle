@@ -1,5 +1,6 @@
 import QRCode from "qrcode";
 import { widthOf, type Slice } from "../../data/wheel";
+import type { ReadyId } from "../../data/wheelReady";
 import type { Lang } from "../../i18n";
 import { SEAT_COLORS, type Hat } from "../../shared/looks";
 import { guestPics, inks, pen, person, type Ctx, type Pics } from "../posterKit";
@@ -28,8 +29,9 @@ export type WheelPicture = {
   lang: Lang;
   /** tonight's people, as they look */
   people: readonly { name: string; c?: number; h?: Hat | null }[];
-  /** they wrote it themselves (大家来写) */
+  /** they wrote it themselves (大家来写); or it's this ready-made one */
   wrote?: boolean;
+  ready?: ReadyId | null;
   night?: Night;
 };
 
@@ -91,7 +93,7 @@ export async function drawWheel(p: WheelPicture): Promise<File> {
   const top = p.night?.top;
   const front = top?.i ?? Math.max(0, p.slices.findIndex((s) => s.kind === "custom"));
   const people = p.people.map((x, i) => ({ ...x, c: x.c ?? i % SEAT_COLORS.length }));
-  const link = wheelLink(p.name, p.slices, "poster", p.lang);
+  const link = wheelLink(p.name, p.slices, "poster", p.lang, p.ready);
   // (sixteen slices with as many words as each takes: a code of more dots, on a larger card)
   const many = QRCode.create(link, { errorCorrectionLevel: "M" }).modules.size > 77;
   const [wheel, pics, qr] = await Promise.all([

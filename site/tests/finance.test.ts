@@ -132,7 +132,7 @@ const passive = (source: string): string[] => {
     ts.forEachChild(node, visit);
   };
   visit(file);
-  if (anchors !== 2 || JSON.stringify(hrefs) !== JSON.stringify(["{`${MONEY}/demo`}", "{`${MONEY}/`}"])) wrong.push(`links: ${anchors} anchors, ${hrefs.join(" ")}`);
+  if (anchors !== 2 || JSON.stringify(hrefs) !== JSON.stringify(["{`${MONEY}/demo#tour`}", "{`${MONEY}/`}"])) wrong.push(`links: ${anchors} anchors, ${hrefs.join(" ")}`);
   return wrong;
 };
 const intro = readFileSync(new URL("../src/tools/FinanceIntro.tsx", import.meta.url), "utf8");

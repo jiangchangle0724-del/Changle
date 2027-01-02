@@ -9,7 +9,7 @@
 // itself 60 days after it was made (one that is every week: after it was last opened).
 import { DurableObject } from "cloudflare:workers";
 import { fileOf } from "../../../../site/worker/files";
-import { cutOff, doorOf, mayPass, networkOf, Pace, sealed, tooFast, type Limiter } from "../../../../site/worker/guard";
+import { cutOff, doorOf, mayPass, networkOf, Pace, sealed, smallBytes, tooFast, type Limiter } from "../../../../site/worker/guard";
 import { BASE, ours } from "../base";
 import { linkCard } from "../engine/card";
 import { toIcs } from "../engine/ics";
@@ -58,8 +58,9 @@ function keyOf(req: Request): string | null {
 }
 
 async function body(req: Request): Promise<Record<string, unknown> | null> {
-  const text = await req.text();
-  if (text.length > BODY_MAX) return null;
+  const bytes = await smallBytes(req, BODY_MAX * 3); // (a Chinese character is three)
+  const text = bytes ? new TextDecoder().decode(bytes) : "";
+  if (!text || text.length > BODY_MAX) return null;
   try {
     const value: unknown = JSON.parse(text);
     return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;

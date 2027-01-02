@@ -86,9 +86,9 @@ function tables(lang: Lang): { now: Ledger; then: Ledger; /** one with a receipt
 type Room = { seq: number; ledger: Ledger; seen: Map<string, boolean>; log: { seq: number; at: number; sent: Sent }[] };
 const user = (lang: Lang) => ({ id: "guideuser1", name: NAMES[lang].me, city: "", gender: "", bio: "", av: 0, ac: 2, handle: "noah", since: 0, email: "noah@example.com", phone: "", admin: false, member: { tier: "gift", until: null, since: 0 } });
 
-async function phone(lang: Lang, { signedIn = true, ledgers = [] as Ledger[], unknown = false, /** this phone started them */ starter = false } = {}): Promise<{ page: Page; close: () => Promise<void> }> {
+async function phone(lang: Lang, { signedIn = true, ledgers = [] as Ledger[], unknown = false, /** this phone started them */ starter = false, /** the server has these, and the phone doesn't hold them */ elsewhere = [] as Ledger[] } = {}): Promise<{ page: Page; close: () => Promise<void> }> {
   const ctx = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, deviceScaleFactor: SCALE, isMobile: true, hasTouch: true, locale: lang === "zh" ? "zh-CN" : "en-CA", timezoneId: "America/Vancouver", reducedMotion: "reduce", serviceWorkers: "block", userAgent: "changle-split-guide/1.0 (Linux; Android 14) Chrome Mobile" });
-  const rooms = new Map<string, Room>(ledgers.map((ledger) => [ledger.id, { seq: 1, ledger, seen: new Map(), log: [] }]));
+  const rooms = new Map<string, Room>([...ledgers, ...elsewhere].map((ledger) => [ledger.id, { seq: 1, ledger, seen: new Map(), log: [] }]));
   let people = ledgers.flatMap((l) => l.members.filter((m) => m.id === "a" || m.id === "b").map((m) => ({ ledger: l.id, member: m.id, name: m.name, email: `${(lang === "zh" ? { a: "ajie", b: "xiaomei" } : { a: "leo", b: "emma" })[m.id as "a" | "b"]}@example.com` })));
   let auto: unknown = { days: null, skip: [], marks: {} };
   await ctx.clock.install({ time: NOW });
@@ -451,6 +451,15 @@ for (const lang of ["zh", "en"] as const) {
     await p.locator(".split-view-button").click();
     await p.waitForTimeout(800);
     await take(p, lang, "look", [dialog(p)], [by(dialog(p), "sendViewLink")]);
+  });
+  // (and on the phone of somebody it was sent to, who has said who they are)
+  const without = addExpense(now, { id: "brunch", at: NOW - HOUR, payer: "a", amount: 5_200, note: w.lunch, category: "food", split: { how: "equal", among: ["me", "a"] } } as Parameters<typeof addExpense>[1]);
+  await scene(["looked"], { signedIn: false, elsewhere: [without] }, async (p) => {
+    await p.goto(`${base}/split/${NOW_ID}#v=${KEY}`);
+    await dialog(p).locator(".split-looks-one", { hasText: n.c }).click();
+    await p.waitForFunction(`!document.querySelector("dialog[open]")`);
+    await p.waitForTimeout(400);
+    await take(p, lang, "looked", [p.locator(".split-viewing-line"), p.locator("#split-list .split-row").nth(1)], [p.locator(".split-viewing-as")], { pad: 6 });
   });
 
   // ----- what the last one left -----

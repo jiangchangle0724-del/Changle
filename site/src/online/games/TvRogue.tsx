@@ -12,7 +12,6 @@ import { canSnatch, CUP_ALL, perRank, SNATCH_MS } from "../../data/rogue13";
 import { Hand, handSpot, type Held } from "../../games/rogueHand";
 import { Podium } from "../../games/rogueLog";
 import { gardenArt, GARDENS } from "../../games/rogueRound";
-import { CountOff, useCountSound } from "../../games/rogueSeats";
 import { Snatch, useSnatchSound } from "../../games/rogueSnatch";
 import { RoundTable } from "../../games/rogueTable";
 import { Trio } from "../../games/rogueTrio";
@@ -46,7 +45,6 @@ export default function TvRogue({ v, sound }: TvViewProps<RogueView>) {
   // the big screen speaks for the table, once its sound has been turned on
   useHostOnline(v, tb, { lang, custom }, { card: sound, power: sound, deck: sound });
   useCardSting(tb, sound);
-  useCountSound(v.line, sound, { lang, custom });
   const root = useRef<HTMLDivElement>(null);
   const hand = useRef<HTMLDivElement>(null);
   const top = useRef<DeckHandle>(null);
@@ -182,7 +180,6 @@ export default function TvRogue({ v, sound }: TvViewProps<RogueView>) {
             {!over && <Hand cards={cards} />}
           </div>
         </div>
-        {v.line && <CountOff people={seats} line={v.line} way="tv" />}
         <Fight v={v} colors={colors} sound={sound} custom={custom} />
         <Photo v={v} sound={sound} face={(id) => <SeatFace seat={seat(id)} size={44} />} name={name} art={(id) => seatArt(colors[id] ?? 0, "wow")} />
       </TvShow>

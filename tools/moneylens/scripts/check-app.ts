@@ -345,7 +345,7 @@ try {
   assert.equal(await page.getByRole("link", { name: "回大厅", exact: true }).getAttribute("href"), "https://changle.ca/tools");
   await page.getByText("存下来的账是加密的。钥匙由服务器另外保管，只在你登录以后用来打开你的账。我们不看你的账。").waitFor();
   // (by invitation still: whoever has none can look at the demo from here; and the way in is in sight before any scrolling)
-  assert.equal(await page.getByRole("link", { name: "先看看演示", exact: true }).getAttribute("href"), "/demo");
+  assert.equal(await page.getByRole("link", { name: "先看看演示", exact: true }).getAttribute("href"), "/demo#tour");
   const wayIn = (await page.getByRole("link", { name: "用 changle.ca 账号登录" }).boundingBox())!;
   assert.ok(wayIn.y + wayIn.height <= page.viewportSize()!.height, "the way in is in sight before scrolling");
   await screen(page, "signed-out");
@@ -939,6 +939,15 @@ try {
   await place(page, "怎么用");
   await tour.getByRole("heading", { name: ROUND[0]!, exact: true }).waitFor();
   await page.keyboard.press("Escape");
+  await page.locator(".tour").waitFor({ state: "detached" });
+  await homeTitle(page).waitFor();
+  // (led back from under it, by the browser or the phone: it is over, and they are where that leads)
+  await place(page, "怎么用");
+  await tour.getByRole("heading", { name: ROUND[0]!, exact: true }).waitFor();
+  for (const _ of ROUND.slice(2)) await page.keyboard.press("ArrowRight");
+  await tour.getByRole("heading", { name: ROUND[4]!, exact: true }).waitFor();
+  await until(page, `(() => { const light = document.querySelector(".tour-shade rect").getBoundingClientRect(), line = [...document.querySelectorAll(".month-lines .line")].find((e) => e.querySelector(".line-amount:not(.is-in):not(.is-moved)"))?.getBoundingClientRect(); return !!line && Math.abs(light.top - line.top) < 2 && Math.abs(light.bottom - line.bottom) < 2; })()`, "the light comes to a transaction, and to nothing over it");
+  await page.goBack();
   await page.locator(".tour").waitFor({ state: "detached" });
   await homeTitle(page).waitFor();
   await place(page, "怎么用");
