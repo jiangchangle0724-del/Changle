@@ -4,6 +4,7 @@ import { launchTile } from "../lib/launch";
 import { useStore } from "../store";
 import { Tile } from "../ui/Tile";
 import { MONEY } from "./financeDoor";
+import { straightIn } from "./financeWay";
 
 /**
  * 心里有数 · MoneyLens lives at money.changle.ca (tools/moneylens, its brief docs/briefs/moneylens.md). Its card on the
@@ -20,11 +21,12 @@ export function FinanceCard() {
   const { lang } = useStore();
   const zh = lang === "zh";
   // (the owner's alone, as long as it is open to him alone)
-  const mine = isOwner(useAccount().me);
+  const { me } = useAccount();
+  const mine = isOwner(me) && me;
   return (
     <section className="tool-finance" id="tool-finance" aria-label={zh ? "心里有数" : "MoneyLens"}>
       <Tile
-        {...launchTile("finance", { zh: "心里有数", en: "MoneyLens" }, Wallet)}
+        {...launchTile("finance", { zh: "心里有数", en: "MoneyLens" }, Wallet, undefined, mine ? () => straightIn(mine.id) : undefined)}
         lang={lang}
         category="tool"
         isNew={new Date().toISOString().slice(0, 10) < NEW_UNTIL}

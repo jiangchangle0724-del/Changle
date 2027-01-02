@@ -18,7 +18,8 @@
 //
 // For the test with a real browser (scripts/check-app.ts) it also stands in for the main site's own
 // page for MoneyLens, at main.changle.test/tools/finance: whoever a test said is signed in there
-// (`POST /test/who`) gets a code for the nonce the browser came with, and is sent back with it.
+// (`POST /test/who`) gets a code for the nonce the browser came with, and is sent back with it. Its `/tools` is a page
+// with a link to MoneyLens and nothing else: where somebody comes from who presses its card there.
 //
 // `Probe` is not part of the stand-in at all: it shows what this platform does with a transaction
 // inside a transaction, which signing in relies on (src/server/account.ts, `signIn`).
@@ -82,6 +83,7 @@ export default {
     }
     // The main site, as far as a browser on its way into MoneyLens sees it.
     if (url.hostname === "main.changle.test") {
+      if (url.pathname === "/tools") return new Response('<!doctype html><title>The main site</title><a id="link" href="https://money.changle.test/">MoneyLens</a>', { headers: { "Content-Type": "text/html; charset=utf-8", "Referrer-Policy": "strict-origin-when-cross-origin" } });
       const nonce = url.searchParams.get("handoff") ?? "";
       if (url.pathname !== "/tools/finance" || !/^[A-Za-z0-9_-]{20,64}$/.test(nonce)) return new Response("the stand-in has no such page", { status: 404 });
       if (!who) return new Response("nobody is signed in at the main site", { status: 200 });
