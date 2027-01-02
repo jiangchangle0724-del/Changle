@@ -206,6 +206,12 @@ if (woven) {
   deep = mix(1.0, c.y, min(1.0, vWear.w));
   vec2 uv = vec2(sp.round * (part == 3 ? 0.200 : sp.thick), sp.along);
   int kind = int(vWear.y + 0.5);
+  if (part == 1 && sp.limb == 0) {
+    // over the top of the shoulders the cloth runs on from front to back, and is joined along the ridge
+    float top = smoothstep(0.45, 0.85, vRestN.y) * smoothstep(1.28, 1.34, vRest.y), rear = vRest.z + 0.015;
+    uv.x = mix(uv.x, rear > 0.0 ? vRest.x : sign(vRest.x) * (0.402 - abs(vRest.x)), top);
+    uv.y -= smoothstep(1.28, 1.35, vRest.y) * max(0.0, 0.093 - abs(rear));
+  }
   if (kind > 0 && kind != 5) {
     vec2 pt = patterned(kind, uv, vWear.z, max(length(dFdx(vRest)), length(dFdy(vRest))));
     base = mix(base, vInk.rgb, pt.x * vInk.a);

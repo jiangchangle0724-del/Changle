@@ -85,6 +85,53 @@ def hang(sex):
     return _rows[sex]
 
 
+def cut_at(v, t, w, n, top):
+    """what of a mesh is below a height, cut off in a line, and that edge turned in"""
+    hi = v[:, 1] > top
+    k = hi[t].sum(1)
+    if not ((k == 1) | (k == 2)).any():
+        # (its edge is under a trouser leg)
+        return v, t[k == 0], w, n
+    keep, made, at = [t[k == 0]], [v, w, n], {}
+    V_, W_, N_ = [], [], []
+
+    def mid(a, b):
+        e = (min(a, b), max(a, b))
+        if e not in at:
+            f = (top - v[a, 1]) / (v[b, 1] - v[a, 1])
+            at[e] = len(v) + len(V_)
+            V_.append(v[a] * (1 - f) + v[b] * f), W_.append(w[a] * (1 - f) + w[b] * f), N_.append(n[a] * (1 - f) + n[b] * f)
+        return at[e]
+
+    edge = []
+    for q, c in zip(t[(k == 1) | (k == 2)], k[(k == 1) | (k == 2)]):
+        while hi[q[0]] != (c == 1) or hi[q[1]] == (c == 1):
+            q = np.roll(q, -1)
+        a, b, d = q
+        x, y = mid(a, b), mid(a, d)
+        # (one above: what's left is two; two above: one)
+        keep.append(np.array([[x, b, d], [x, d, y]] if c == 1 else [[a, x, y]]))
+        edge.append((y, x) if c == 1 else (x, y))
+    v, w, n = (np.concatenate([a, np.array(b)]) for a, b in zip(made, (V_, W_, N_)))
+    n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+    # the edge, turned in to the skin
+    edge = np.array(edge)
+    ids = np.unique(edge)
+    m, j = len(v), np.searchsorted(ids, edge)
+    up = np.array([0.0, 1, 0])
+    rim = [(v[ids] + up * 0.0008 - n[ids] * 0.0006, n[ids] * 0.6 + up * 0.8), (v[ids] + up * 0.0006 - n[ids] * 0.0042, np.broadcast_to(up, (len(ids), 3)))]
+    v, w, n = np.concatenate([v] + [a for a, _ in rim]), np.concatenate([w, w[ids], w[ids]]), np.concatenate([n] + [b for _, b in rim])
+    r0, r1 = edge, j + m
+    r2 = r1 + len(ids)
+    for a, b in ((r0, r1), (r1, r2)):
+        keep.append(np.concatenate([np.stack([a[:, 0], a[:, 1], b[:, 1]], 1), np.stack([a[:, 0], b[:, 1], b[:, 0]], 1)]))
+    t = np.concatenate(keep)
+    f = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
+    flip = (f * n[t].sum(1)).sum(1) < 0
+    t[flip] = t[flip][:, ::-1]
+    return v, t[np.linalg.norm(f, axis=1) > 1e-11], w, n
+
+
 def pieces(sex, covers, glove, sock=0.0, feet=False):
     """the skin that shows, its nails, and its socks: dicts of points, normals, triangles and weights (or None). covers: the garments, as
     distances, each with its box and whether it's as it was cut (on the clay figure); sock: how high up (m) the leg is in a sock; feet:
@@ -129,11 +176,13 @@ def pieces(sex, covers, glove, sock=0.0, feet=False):
     under = np.zeros(H.N)
     under[np.setdiff1d(body[lap], np.where(rim)[0])] = 1
     # a sock is the leg itself, a little thicker, its edge thicker still
-    knit = (0.0018 + 0.0012 * ramp(sock - 0.022, sock - 0.016, w[:, 1])) * (w[:, 1] < sock + 0.01) if sock else 0.0
-    w = w - n * (np.maximum(0.0007 * under, np.where(rim, 0, deep)) - knit)[:, None]
+    w = w - n * np.maximum(0.0007 * under, np.where(rim, 0, deep))[:, None]
     M, q = quads.refine(H.N, faces, fine)
-    # (which of the finer faces came from a nail, and which are a sock's)
-    kind = np.repeat(np.where(w0[body[which]][:, :, 1].mean(1) < sock, 2, nails()[which].astype(int)), np.where(fine, 4, 1))
+    # (which of the finer faces came from a nail)
+    kind = np.repeat(nails()[which].astype(int), np.where(fine, 4, 1))
+    if sock:
+        # no skin well inside the sock
+        kind[np.array([v_ < sock - 0.030 for v_ in (M @ w0)[[x[0] for x in q], 1]])] = 2
     wt = M @ hang(sex)
     v = M @ w
     nn = M @ n
@@ -148,9 +197,21 @@ def pieces(sex, covers, glove, sock=0.0, feet=False):
     # (where the head's file goes on, the clothes' shade on it fades out: that file doesn't know what's worn)
     seam, skin = cKDTree(w[rim]), fit.fit(sex).skin
     out = []
-    for x in tt:
+    for which, x in enumerate(tt):
         if x is None:
             out.append(None)
+            continue
+        if which == 2:
+            # the leg as it is, all of it that's near, cut off at the sock's edge, a little thicker, its ribbed top thicker still
+            x = quads.fan([y for y in q if min(v[i, 1] for i in y) < sock], v)
+            ids = np.unique(x)
+            p = M[ids] @ w0
+            g = nn[ids]
+            y, x, wk, g = cut_at(p + g * 0.0020, np.searchsorted(ids, x), wt[ids], g, sock)
+            b = ramp(sock - 0.024, sock - 0.019, y[:, 1]) * (y[:, 1] <= sock + 1e-6)
+            y = y + g * (0.0013 * b)[:, None]
+            ao = np.maximum(quads.smoothed(field.shade(y, g, [skin]), x, 3), 0.34)
+            out.append(dict(v=y, n=g, t=x, w=wk, ao=ao * (1 - 0.22 * ramp(sock - 0.030, sock - 0.024, y[:, 1]) * (1 - b)), free=np.ones(len(y))))
             continue
         ids = np.unique(x)
         t = np.searchsorted(ids, x)

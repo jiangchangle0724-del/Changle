@@ -199,7 +199,7 @@ DERBY = [
 
 # ---------- a boot: a shaft up the shin, a heel, a pointed toe
 def boot(tall=0.155, point=0.012):
-    wide = 0.0400 + 0.095 * tall
+    wide = 0.0385 + 0.095 * tall + (0.0015 if tall > 0.1 else -0.0020)
 
     def up(Q):
         d = _last(Q, point)
