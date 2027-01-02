@@ -46,6 +46,7 @@ import { copyText, FromTo, keepInSight, KindMark, Tick, tokenMs, useKeyboardUp }
 import { PayCodeSet, PayCodeShow } from "./PaymentCode";
 import { PayFor, People } from "./People";
 import { makeViewLink } from "./ViewLink";
+import { forOne } from "./viewKey";
 import { HubChoice } from "./Hub";
 import { isStale, type Made } from "./picture";
 import { Remind, remindedWhen } from "./Reminder";
@@ -558,7 +559,8 @@ export function SettleView({
                 me={me}
                 lang={lang}
                 now={now}
-                link={link}
+                // (the same for everyone in the ledger, and here for the one it is sent to: it opens on what is theirs)
+                link={link && forOne(link, line.from)}
                 mailKey={signedIn && onServer ? ledgerKey : undefined}
                 onSent={onSent}
                 keepMail={keepMail}

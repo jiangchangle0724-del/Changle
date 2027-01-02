@@ -6,10 +6,11 @@
  * whoever in the ledger sends it, and the server lets it read the ledger and do nothing else
  * (tools/split/src/room/protocol.ts). Changing the ledger's key turns it off.
  */
-import { Check, Copy, Eye, FileQuestion, RotateCw, Share2, WifiOff } from "lucide-react";
+import { Check, ChevronDown, Copy, Eye, FileQuestion, RotateCw, Share2, WifiOff } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Lang } from "../i18n";
 import { withLink } from "../lib/passOn";
+import { haptic } from "../lib/sound";
 import { track } from "../lib/track";
 import { go } from "../router";
 import { useStore } from "../store";
@@ -18,11 +19,16 @@ import { EmptyState } from "../ui/EmptyState";
 import { Sheet } from "../ui/Sheet";
 import { Skeleton } from "../ui/Skeleton";
 import { Tabs } from "../ui/Tabs";
+import { OffsetSheet } from "./Adjust";
+import { CarriedSheet } from "./Carry";
 import { settlement, type Ledger } from "./core";
-import { viewKeyOf, viewLink, viewText } from "./invite";
+import { viewAsFrom, viewKeyOf, viewLink, viewText } from "./invite";
 import { ExpenseList, ExpenseSearch, Hero, useSearching } from "./LedgerPage";
+import { rollOf } from "./lines";
+import { LookSheet } from "./Look";
+import { lookAs, lookedAs } from "./looking";
 import { viewNet } from "./net";
-import { Bar, copyText, Sentences } from "./parts";
+import { Bar, copyText, Face, Sentences, Tick } from "./parts";
 import { Seats } from "./Seats";
 import { SettleView } from "./SettleView";
 import { say } from "./words";
@@ -164,7 +170,10 @@ type Seen = { ledger: Ledger } | "loading" | "away" | "gone";
 
 /**
  * A 查看链接, opened: the ledger's two views as its people see them, with nothing that changes it.
- * The phone keeps nothing of it: the key stays in the address (so the same link, or the browser's
+ * It asks which of them is looking as it opens for the first time (or the link says, in a reminder to
+ * somebody), and is theirs from then on, every expense with their part of it; 先看看 leaves it
+ * nobody's. An expense opens to read (Look.tsx).
+ * The phone keeps who they said they are, and nothing else of it: the key stays in the address (so the same link, or the browser's
  * history, opens it again), and the ledger is read from the server as the page opens, every
  * LOOK_EVERY while it is in front, and as it comes back in front. Once read, the page keeps showing
  * it through a lost signal; a link that stops working (the key was changed, or the ledger deleted)
@@ -176,6 +185,12 @@ export function Viewing({ id, view }: { id: string; view: string }) {
   const [tab, setTab] = useState<View>("list");
   const [query, setQuery] = useState("");
   const { searching, setSearching, searchField, openSearch } = useSearching();
+  // who is looking: who this phone said last time, or whom the link was for, in a reminder to somebody (which isn't kept:
+  // passed on, the link says it to others too)
+  const [as, setAs] = useState(() => lookedAs(id) || (viewAsFrom(window.location.hash) ?? lookedAs(id)));
+  const [asking, setAsking] = useState(false);
+  /** an expense open to read, and one brought from another ledger, or between two people */
+  const [reading, setReading] = useState<{ kind: "look" | "carried" | "offset"; id: string } | null>(null);
   /** the latest read asked for: an earlier one that answers after it is let go */
   const asked = useRef(0);
   const look = useCallback(async () => {
@@ -201,6 +216,24 @@ export function Viewing({ id, view }: { id: string; view: string }) {
   }, [look]);
   const ledger = typeof seen === "object" ? seen.ledger : null;
   const plan = useMemo(() => (ledger ? settlement(ledger) : null), [ledger]);
+  const me = ledger?.members.some((m) => m.id === as) ? as : undefined;
+  // (asked once, as the ledger comes up; whoever only looks isn't asked again)
+  const here = !!ledger;
+  useEffect(() => {
+    if (ledger && !me && as !== "" && ledger.members.length > 1) setAsking(true);
+  }, [here]);
+  const iAm = (who: string) => {
+    haptic();
+    lookAs(id, who);
+    setAs(who);
+    setAsking(false);
+  };
+  const open = (entry: string) => {
+    const e = ledger?.entries.find((x) => x.id === entry);
+    if (e?.kind === "expense") setReading({ kind: e.carried ? "carried" : e.offset ? "offset" : "look", id: entry });
+  };
+  const readingNow = (kind: "look" | "carried" | "offset") => (reading?.kind === kind ? reading.id : null);
+  const closeReading = () => setReading(null);
   const toList = () => go({ kind: "split" }, true);
   const page = useWorldLight(ledger ? worldOf(ledger) : undefined);
 
@@ -245,22 +278,67 @@ export function Viewing({ id, view }: { id: string; view: string }) {
           { key: "settle", label: say(lang, "settle"), panelId: "split-settle" },
         ]}
       />
-      <p className="split-sync">
-        <Eye aria-hidden="true" />
-        {say(lang, "viewOnly")}
-      </p>
+      <div className="split-viewing-line">
+        <p className="split-sync">
+          <Eye aria-hidden="true" />
+          {say(lang, "viewOnly")}
+        </p>
+        {ledger.members.length > 1 && (
+          <button type="button" className={`split-viewing-as${me ? "" : " is-nobody"}`} onClick={() => setAsking(true)}>
+            {me && <Face name={ledger.members.find((m) => m.id === me)?.name ?? ""} ledger={ledger} id={me} />}
+            <span>{me ? say(lang, "viewAs", { who: ledger.members.find((m) => m.id === me)?.name ?? "" }) : say(lang, "viewPick")}</span>
+            {me && <span className="ui-visually-hidden">{say(lang, "viewAsChange")}</span>}
+            <ChevronDown aria-hidden="true" />
+          </button>
+        )}
+      </div>
       {tab === "list" ? (
         <section className="split-panel" id="split-list" role="tabpanel" aria-labelledby="split-list-tab">
-          <Hero ledger={ledger} me={undefined} lang={lang} rollFrom={null} />
-          <Seats ledger={ledger} me={undefined} lang={lang} />
+          <Hero ledger={ledger} me={me} lang={lang} rollFrom={null} />
+          <Seats ledger={ledger} me={me} lang={lang} />
           {(searching || query) && <ExpenseSearch field={searchField} value={query} onChange={setQuery} onDone={() => setSearching(false)} lang={lang} />}
-          <ExpenseList ledger={ledger} me={undefined} lang={lang} query={query} onSearch={searching || query ? undefined : openSearch} />
+          <ExpenseList ledger={ledger} me={me} lang={lang} query={query} onOpen={open} onSearch={searching || query ? undefined : openSearch} />
         </section>
       ) : (
         <section className="split-panel" id="split-settle" role="tabpanel" aria-labelledby="split-settle-tab">
-          <SettleView ledger={ledger} me={undefined} lang={lang} plan={plan} viewing />
+          <SettleView ledger={ledger} me={me} lang={lang} plan={plan} viewing />
         </section>
       )}
+      <LookSheet ledger={ledger} id={readingNow("look")} me={me} lang={lang} onClose={closeReading} />
+      <CarriedSheet ledger={ledger} id={readingNow("carried")} me={me} lang={lang} mayChange={false} onRemove={closeReading} onClose={closeReading} />
+      <OffsetSheet ledger={ledger} id={readingNow("offset")} me={me} lang={lang} mayChange={false} onRemove={closeReading} onClose={closeReading} />
+      <WhoLooks open={asking} onClose={() => (me ? setAsking(false) : iAm(""))} ledger={ledger} me={me} lang={lang} onPick={iAm} />
     </div>
+  );
+}
+
+/** 你是哪一位: everyone's face on one sheet, a tap on your own and the ledger is as you see it. Closed without one, you are only looking. */
+function WhoLooks({ open, onClose, ledger, me, lang, onPick }: { open: boolean; onClose: () => void; ledger: Ledger; me: string | undefined; lang: Lang; onPick: (who: string) => void }) {
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      lang={lang}
+      category="tool"
+      title={say(lang, "whoTitle")}
+      footer={
+        <Button tone="quiet" size="lg" block onClick={me ? () => onPick("") : onClose}>
+          {say(lang, "justLook")}
+        </Button>
+      }
+    >
+      <p className="split-note split-looks-why">{say(lang, "viewWhy")}</p>
+      <ul className="split-looks">
+        {rollOf(ledger).map((m) => (
+          <li key={m.id}>
+            <button type="button" className={`split-looks-one${m.id === me ? " is-on" : ""}`} aria-pressed={m.id === me} onClick={() => onPick(m.id)}>
+              <Face name={m.name} ledger={ledger} id={m.id} />
+              <span>{m.name}</span>
+              <Tick />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Sheet>
   );
 }
