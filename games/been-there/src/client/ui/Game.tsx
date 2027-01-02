@@ -23,6 +23,7 @@ import { Gather } from "./Gather";
 import { FullscreenButton, FullscreenGuide } from "./Fullscreen";
 import { useHeld, useLeaving, useRerenderAt } from "./held";
 import { useSide } from "./floats";
+import { useGrip } from "./throwing";
 import { Dock, FaceRing, InForce, Rivals, Wallet, wayTo, type Panel } from "./Hud";
 import { ChevronIcon } from "./icons";
 import { CardFace, MoneyFx, RollMoment, cardThisTurn, useFresh } from "./Moments";
@@ -153,6 +154,8 @@ export function Game({ v }: { v: RoomView }) {
   const asIs = { v, bare, wait: riding && !urgent };
   const leaving = useLeaving(asIs, open && !claiming, 220);
   const look = open ? asIs : leaving;
+  // (the dice are in the hand, a finger on the button: what's said about them steps out of their way)
+  const grip = useGrip();
   // (the sheets leave the board to be seen above them, or beside them: ui/common.tsx Sheet)
   const another = panel !== null || rival !== null || place;
   const gathering = gather && !looking && !another && !menu;
@@ -209,7 +212,7 @@ export function Game({ v }: { v: RoomView }) {
     );
   return (
     <div
-      class={`game ${side ? "side-by" : "stacked"}${myMove ? " my-move" : ""}${open && !bare ? " play-open" : ""}${look.bare ? " bare-up" : ""}${ride ? " riding" : ""}${riding ? " away" : ""}${sheetUp ? " sheet-up" : ""}${tip ? " tip-up" : ""}${claimOn ? " claim-on" : ""}${falling ? " drop-on" : ""}`}
+      class={`game ${side ? "side-by" : "stacked"}${myMove ? " my-move" : ""}${open && !bare ? " play-open" : ""}${look.bare ? " bare-up" : ""}${grip ? " in-hand" : ""}${ride ? " riding" : ""}${riding ? " away" : ""}${sheetUp ? " sheet-up" : ""}${tip ? " tip-up" : ""}${claimOn ? " claim-on" : ""}${falling ? " drop-on" : ""}`}
     >
       <main class="stage" key="stage">
         <Board

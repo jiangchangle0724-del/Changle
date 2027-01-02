@@ -45,10 +45,13 @@ test("按住掷骰子：骰子在手里摇，不松手就不掷；滑开再松�
   await expect(hand).toBeVisible({ timeout: 1_000 });
   await p.page.waitForTimeout(1_400);
   await expect(hand).toBeVisible();
+  // (what's said about it is out of the dice's way, and back when they're down)
+  for (const x of [".roll-more", ".status"]) await expect(p.page.locator(x)).toHaveCSS("opacity", "0");
   expect(await throws(p.page)).toBe(0);
   // Slid off and lifted: put down.
   await f.up({ x: 60, y: 300 });
   await expect(p.page.locator(".throw-dice")).toHaveCount(0);
+  await expect(p.page.locator(".roll-more")).toHaveCSS("opacity", "1");
   await p.page.waitForTimeout(400);
   expect(await throws(p.page)).toBe(0);
   await expect(p.page.locator(ROLL)).toBeVisible();

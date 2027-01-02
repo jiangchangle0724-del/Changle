@@ -1142,7 +1142,8 @@ site's own toys (`site/scripts/toy`), so the game looks like the rest of changle
   there; slid off the button and lifted, they're put down again. A tap is the same, only quick. The finger may
   move about meanwhile (`touch-action: none` on this one button: as a tap's, 14 px was a scroll to the browser, which
   took the finger away and the dice with it), and a slide off never throws, even where the phone makes a click of
-  it (an iPhone's switch, under the button for its tap back, goes over as a finger crosses it). So there's
+  it (an iPhone's switch, under the button for its tap back, goes over as a finger crosses it). What's said about them (the hint,
+  whose turn it is) fades while they're in the hand: on a small phone it lay in front of them. So there's
   something to do with a throw besides making it, for whoever likes to: three throws say so under the
   button, or until it's been tried. Where the hand is is chosen once, as it closes, and the throw lies where it aimed
   unless the token is off to that very place (chosen anew each frame, the hand jumped across the board as the

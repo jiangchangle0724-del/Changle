@@ -1528,6 +1528,27 @@ html:has(.game) {
 .bare-up .status {
   bottom: calc(var(--foot) + var(--bar) + 54px);
 }
+/* The dice are in the hand, low over the table: what's said lies in front of them on a small phone, and steps aside. The
+   button stays down, its die rattling, as long as they are, wherever on it the finger has got to. */
+.playwin .roll-more {
+  transition: opacity 0.15s;
+}
+.in-hand .playwin.bare .roll-more,
+.in-hand.bare-up .status {
+  opacity: 0;
+}
+.in-hand .playwin.bare .btn.hero.holds {
+  transform: scale(0.92);
+  filter: brightness(0.96);
+}
+.in-hand .haptic-btn.holds .roll-die {
+  animation: die-rattle 0.12s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .in-hand .haptic-btn.holds .roll-die {
+    animation: none;
+  }
+}
 
 /* ---------- a postcard from a new city (ui/Touchdown.tsx) ---------- */
 .postcard {
