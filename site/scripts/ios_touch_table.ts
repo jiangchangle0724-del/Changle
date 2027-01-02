@@ -130,3 +130,18 @@ window.fetch = (input, init) => {
   return Promise.resolve(Response.json(table ? table.info() : {}));
 };
 Object.assign(window, { WebSocket: Line });
+
+/** What moved the page, for a play to read when it isn't where it should be: [ms, what, how far down it is, how far the screen is pushed, how tall that is]. */
+const moves: [number, string, number, number, number][] = [];
+Object.assign(window, { moves });
+const seen = window.visualViewport;
+const note = (what: string) => {
+  const last = moves[moves.length - 1];
+  const now = [Math.round(window.scrollY), Math.round(seen?.offsetTop ?? 0), Math.round(seen?.height ?? 0)] as const;
+  if (last?.[1] === what && last.slice(2).join() === now.join()) return;
+  moves.push([Math.round(performance.now()), what, ...now]);
+  if (moves.length > 60) moves.shift();
+};
+for (const what of ["resize", "scroll"]) seen?.addEventListener(what, () => note(`screen ${what}`));
+for (const what of ["scroll", "touchstart", "focusin", "focusout", "submit"]) window.addEventListener(what, () => note(what), { capture: true, passive: true });
+setInterval(() => note("-"), 500);

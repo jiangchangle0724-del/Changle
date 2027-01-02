@@ -126,10 +126,15 @@ test.describe('an iPhone that goes on thinking its keyboard is up (pinned.spec.t
     const room = await table(page, CODE);
     await page.goto(`/t/${CODE}`);
     await expect(page.locator('.lobby-count')).toBeVisible();
+    // (found stuck, the page is in its box after a second: lib/unstick.ts)
+    await expect(page.locator('html')).toHaveClass(/(^| )is-boxed( |$)/);
     await page.evaluate(() => {
-      const box = document.documentElement.classList.contains('is-boxed') ? document.body : document.scrollingElement!;
-      box.scrollTop = 420;
+      // (by hand: until then the lobby holds itself at its top, online/fromTheTop.ts)
+      window.dispatchEvent(new WheelEvent('wheel'));
+      scrollTo(0, 420);
     });
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => scrollY)).toBe(420);
     room.does(ME, { a: 'line' });
     await expect(layer(page).locator('.rgq-one').first()).toBeVisible();
     await expect.poll(() => layer(page).evaluate(e => {
