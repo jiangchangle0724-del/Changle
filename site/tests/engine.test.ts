@@ -67,7 +67,7 @@ import { guessMatches, wordsOf } from "../src/data/postit";
 import { KINDS, QUESTIONS, suggest } from "../src/data/postitQuestions";
 import { deckFor, TITLE_PACK as SUPER_PACK, TITLES as SUPER_TITLES, yearTurns } from "../src/data/superlatives";
 import { lastTitles } from "../src/party/superlatives/last";
-import { cupNow, RANKS as ROGUE_RANKS, ROGUE_MS, RULES as ROGUE_RULES, ruleWords, SNATCH_MS, VARIANTS as ROGUE_VARIANTS, type Rank } from "../src/data/rogue13";
+import { cupNow, MANY, PACE, RANKS as ROGUE_RANKS, REST_MS, ROGUE_MS, RULES as ROGUE_RULES, ruleWords, SNATCH_MS, VARIANTS as ROGUE_VARIANTS, type Rank } from "../src/data/rogue13";
 import { DARES, limitsOf, promptText, saysNo, SECRETS, TRUTHS } from "../src/data/truthDare";
 import { cardAt, FESTIVE, placesOf as truthPlaces, WORLD } from "../src/data/truthFestive";
 import { GUEST_DARES, type Guest } from "../src/data/truthGuests";
@@ -841,7 +841,7 @@ test("rogue: draw cycle, grab collision, nose, sevens", () => {
         const next = v.grab!.next;
         t.g(t.ids.find((id) => v.grab!.claimed[id] === undefined)!, "grab", { n: next });
         ok(t.view<Extract<GameView, { id: "rogue" }>>("p0").grab!.next === next, "the number isn't open yet: the table is still reading the card");
-        t.advance(ROGUE_MS.ready);
+        t.advance(PACE.quick.ready);
         const free = t.ids.filter((id) => v.grab!.claimed[id] === undefined);
         t.g(free[0], "grab", { n: next });
         clock += 100;
@@ -13196,7 +13196,7 @@ test("custom penalty: no card, command or note tells anyone to drink", () => {
   const rs = r.eng.d.game!.s as { deck: number[]; holders: Record<string, string> };
   rs.deck.push(8); // the nine of spades, "drink yourself"
   r.g("p0", "draw");
-  r.advance(ROGUE_MS.told + 100);
+  r.advance(PACE.quick.told + 100);
   ok(r.pens().slice(-1)[0]?.note?.zh === "自罚", `a nine is 自罚 (${r.pens().slice(-1)[0]?.note?.zh})`);
   r.g("p1", "wc");
   ok(r.pens().slice(-1)[0]?.note?.zh === "没有 WC 票：先受罚再去", "no bathroom pass: penalty first");
@@ -14227,7 +14227,7 @@ test("rogue: the camera and the nose wait while a timed round is on", () => {
   t.g("p2", "camera");
   t.g("p3", "nose");
   ok(rv().interrupt === null, "neither the camera nor the nose goes off during it");
-  t.advance(16000 + ROGUE_MS.ready);
+  t.advance(16000 + PACE.quick.ready);
   ok(rv().phase === "done", "the round ends on its own clock");
   t.g("p2", "camera");
   ok(rv().interrupt?.kind === "camera", "now the camera works");
@@ -14295,7 +14295,7 @@ test("rogue: sevens never starts on a seven; a phone that is away sits out the g
   u.g(d, "draw");
   const free = u.ids.filter((id) => id !== d && id !== "p3");
   const before = u.pens().length;
-  u.advance(ROGUE_MS.ready);
+  u.advance(PACE.quick.ready);
   u.g(free[0], "grab", { n: 2 });
   u.advance(1000);
   const last = u.pens().slice(before)[0];
@@ -14445,7 +14445,7 @@ test("rogue: the next player draws straight on; the host moves people to where t
   // the right-hand card goes to whoever sits there now, not to whoever joined next
   s.deck.push(11); // the queen of spades: right
   t.g("p2", "draw");
-  t.advance(ROGUE_MS.told - 200);
+  t.advance(PACE.quick.told - 200);
   const waited = t.pens().length;
   t.advance(300);
   ok(waited === 0 && last()?.who.join() === "p3", `the queen lands on the right-hand neighbour, once the table has read the card (${last()?.who})`);
@@ -14457,7 +14457,7 @@ test("rogue: the next player draws straight on; the host moves people to where t
   ok(rv().phase === "done" && rv().drawer === "p2", "somebody further round can't draw yet");
   t.g("p3", "draw");
   ok(rv().drawer === "p3" && rv().card?.rank === "J", "the next player's draw moves the turn on by itself: nobody has to press anything first");
-  t.advance(ROGUE_MS.told + 100);
+  t.advance(PACE.quick.told + 100);
   // the deck runs out: whoever it landed on most has the crown for the next
   s.deck.length = 0;
   s.tally = { p1: 4, p2: 1, p3: 4 };
@@ -14478,7 +14478,7 @@ test("rogue: the next player draws straight on; the host moves people to where t
   s.deck.push(8); // the nine of spades
   t.g(up, "draw");
   ok(rv().drawer === up && rv().left === 52 && rv().log!.length === 1, "and they pull the first card");
-  t.advance(ROGUE_MS.told + 100);
+  t.advance(PACE.quick.told + 100);
   // straight from the last card: the next player shuffles, and the turn has moved on to them
   s.deck.length = 0;
   const next = rv().order![(rv().order!.indexOf(up) + 1) % 4];
@@ -14505,12 +14505,12 @@ test("rogue: phones asleep are passed over the same way for turns, neighbours an
     t.g("p0", "draw");
     ok(rv().log![0].hit.join() === "p3", `the queen passes over p1 and p2, who are asleep (${rv().log![0].hit}, ${how})`);
     ok(rv().next === "p3", `and every screen hears that p3 is next (${rv().next}, ${how})`);
-    t.advance(ROGUE_MS.told + 100);
+    t.advance(PACE.slow.told + 100);
     ok(t.pens().slice(-1)[0].who.join() === "p3", "the stamp is for whoever the card said");
     s.deck.push(10); // the jack of spades: whoever came before
     t.g("p3", "draw");
     ok(rv().drawer === "p3" && rv().log![1].hit.join() === "p0", `p3 draws without the host's help, and the jack finds p0 (${rv().drawer}, ${rv().log![1].hit}, ${how})`);
-    t.advance(ROGUE_MS.told + 100);
+    t.advance(PACE.slow.told + 100);
     // one of them wakes up: they are next again
     t.eng.setOnline("p5", true);
     t.eng.flush();
@@ -14518,6 +14518,186 @@ test("rogue: phones asleep are passed over the same way for turns, neighbours an
     t.g("p4", "draw");
     ok(rv().next === "p5", `whoever wakes up is back in the round (${rv().next}, ${how})`);
   }
+});
+test("rogue: 慢慢来 (Steve, 01-01: 人多之后玩起来就很混乱，节奏有点快): from six people on, nobody draws until whoever a card landed on has drunk", () => {
+  const rv = (t: ReturnType<typeof setup>) => t.view<Extract<GameView, { id: "rogue" }>>("p0");
+  const few = setup(MANY - 1);
+  few.act("p0", { a: "start", game: "rogue" });
+  (few.eng.d.game!.s as { deck: number[] }).deck.push(8);
+  few.g("p0", "draw");
+  ok(!rv(few).slow && !rv(few).rest, "a small table goes as it always did");
+  const t = setup(MANY);
+  t.act("p0", { a: "start", game: "rogue" });
+  const s = t.eng.d.game!.s as { deck: number[]; holders: Record<string, string>; phase: string };
+  ok(rv(t).slow === true && !rv(t).rest, "a big one takes its time by itself");
+  s.deck.push(11); // the queen of spades: p1, the next one
+  t.g("p0", "draw");
+  const told = clock + PACE.slow.told;
+  ok(rv(t).rest?.who.join() === "p1" && rv(t).rest?.from === told && rv(t).rest?.until === told + REST_MS.sip, `the table waits for p1, from their stamp on (${JSON.stringify(rv(t).rest)})`);
+  s.holders = { camera: "p3" };
+  t.g("p3", "camera");
+  ok(rv(t).interrupt === null, "nobody calls the camera in the middle of it");
+  t.advance(PACE.slow.told + 50);
+  const pen = t.pens().slice(-1)[0];
+  ok(pen.who.join() === "p1" && pen.note?.zh === "HOST 的下家".replace("HOST", "Host"), `the stamp says why it is theirs (${pen.note?.zh})`);
+  t.act("p1", { a: "drank", pen: pen.id });
+  ok(!rv(t).rest && rv(t).next === "p1", "they have drunk: the table goes on at once");
+  // whoever never says so is waited for only so long
+  s.deck.push(8);
+  t.g("p1", "draw");
+  t.advance(PACE.slow.told + REST_MS.sip - 100);
+  ok(rv(t).rest?.who.join() === "p1", "still waiting");
+  t.advance(200);
+  ok(!rv(t).rest, "and no longer");
+  // the one they never said so about, said at last while the table waits for their next: that one is still to drink
+  const late = t.pens().slice(-1)[0];
+  s.deck.push(10); // the jack of spades: p2 draws it, and p1 came before
+  t.g("p2", "draw");
+  t.act("p1", { a: "drank", pen: late.id });
+  ok(rv(t).rest?.who.join() === "p1", "an older one drunk at last: the table still waits for the one on this card");
+  t.advance(PACE.slow.told + 50);
+  t.act("p1", { a: "drank", pen: t.pens().slice(-1)[0].id });
+  ok(!rv(t).rest, "and goes on once that is down too");
+  // a page that draws before the last card's penalty has landed: it lands first, not over the new card
+  s.deck.push(8, 8);
+  t.g("p3", "draw");
+  const before = t.pens().length;
+  t.g("p4", "draw");
+  ok(t.pens().length === before + 1 && t.pens().slice(-1)[0].who.join() === "p3", `p3's lands as p4 draws (${t.pens().slice(before).map((p) => p.who)})`);
+  t.advance(PACE.slow.told + 50);
+  ok(t.pens().length === before + 2 && t.pens().slice(-1)[0].who.join() === "p4", "and once only");
+  t.advance(REST_MS.sip + 100);
+  s.holders = { camera: "p3" };
+  t.g("p0", "skip", { at: `done:${rv(t).turn}` });
+  for (let k = 0; k < MANY && rv(t).next !== "p2"; k++) {
+    t.g("p0", "next");
+    t.g("p0", "skip");
+  }
+  ok(rv(t).next === "p2" && !rv(t).rest, `p2 again (${rv(t).next})`);
+  // both neighbours: each of them counts; the next player may go on all the same, a bystander may not say so
+  t.g("p0", "house", { rank: "8", id: "sides" });
+  s.deck.push(7);
+  t.g("p2", "draw");
+  t.advance(PACE.slow.told + 50);
+  ok([...(rv(t).rest?.who ?? [])].sort().join() === "p1,p3", `both of them (${rv(t).rest?.who})`);
+  t.act("p1", { a: "drank", pen: t.pens().slice(-1)[0].id });
+  ok(rv(t).rest?.who.join() === "p3", "one down");
+  t.g("p5", "enough");
+  ok(rv(t).rest?.who.join() === "p3", "somebody looking on can't hurry them");
+  t.g("p3", "enough", { me: true });
+  ok(!rv(t).rest, "I'll do it later, says p3, and nobody waits for that");
+  s.deck.push(8);
+  t.g("p3", "draw");
+  t.advance(PACE.slow.told + 50);
+  t.g("p4", "enough");
+  ok(!rv(t).rest, "whoever is next may go ahead");
+  // an older page just draws
+  s.deck.push(8, 8);
+  t.g("p4", "draw");
+  t.advance(PACE.slow.told + 50);
+  t.g("p5", "draw");
+  ok(rv(t).drawer === "p5" && rv(t).rest?.who.join() === "p5", "a draw is always a draw");
+  t.advance(PACE.slow.told + REST_MS.sip + 100);
+  t.g("p3", "camera");
+  ok(rv(t).interrupt?.kind === "camera", "between two cards the camera may stop the table");
+  t.advance(ROGUE_MS.freeze + 50);
+  t.g("p3", "moved", { target: "p5" });
+  ok(rv(t).rest?.who.join() === "p5", "and whoever moved is waited for too");
+  t.g("p1", "pace", { slow: false });
+  ok(rv(t).slow === true, "a guest doesn't set the pace");
+  t.g("p0", "pace", { slow: false });
+  ok(rv(t).slow === false && !rv(t).rest, "the host does, and the waiting is over");
+  few.g("p0", "pace", { slow: true });
+  ok(rv(few).slow === true, "a small table may take its time as well");
+});
+
+test("rogue: 报数 (Jan 1): the table counts off, each on the right of the one before, and sits as the room does, in this game and every one after it", () => {
+  const t = setup(5);
+  t.act("p0", { a: "start", game: "rogue" });
+  const s = t.eng.d.game!.s as { deck: number[] };
+  const rv = () => t.view<Extract<GameView, { id: "rogue" }>>("p0");
+  t.g("p2", "line");
+  ok(!rv().line, "a guest doesn't start it");
+  t.g("p0", "line");
+  ok(rv().line?.join() === "p0", "the host is number one");
+  t.g("p3", "here", { after: "p0" });
+  t.g("p1", "here", { after: "p0" });
+  ok(rv().line?.join() === "p0,p3", `two at once: only the first of them sits beside the host (${rv().line})`);
+  t.g("p1", "here", { after: "p3" });
+  t.g("p3", "oops");
+  ok(rv().line?.join() === "p0,p3,p1", "only the last one takes it back");
+  t.g("p1", "oops");
+  ok(rv().line?.join() === "p0,p3", "like this");
+  t.g("p4", "here", { after: "p3", who: "p2" });
+  ok(rv().line?.join() === "p0,p3,p4", "a guest speaks for nobody else");
+  // p2's phone is asleep: the host says where they are
+  t.eng.setOnline("p2", false);
+  t.eng.flush();
+  t.g("p0", "here", { after: "p4", who: "p2" });
+  ok(rv().line?.join() === "p0,p3,p4,p2", "the host may");
+  t.g("p1", "here", { after: "p2" });
+  ok(rv().line === null && rv().seated === true && rv().order!.join() === "p0,p3,p4,p2,p1" && rv().turn === "p0", `everyone is seated (${rv().order})`);
+  ok(t.eng.view("p0").seats.map((x) => x.id).join() === "p0,p1,p2,p4,p3" && t.eng.view("p0").placed === true, `the room keeps it the way a clock goes (${t.eng.view("p0").seats.map((x) => x.id)})`);
+  t.eng.setOnline("p2", true);
+  t.eng.flush();
+  s.deck.push(10); // the jack: whoever came before, who sits on the left
+  t.g("p0", "draw");
+  ok(rv().log![0].hit.join() === "p1", "the jack finds whoever sits on the host's left");
+  // the next game of it, and a table another game has seated: the same seats
+  t.act("p0", { a: "end" });
+  t.act("p0", { a: "start", game: "rogue" });
+  ok(rv().order!.join() === "p0,p3,p4,p2,p1" && rv().seated === true, `nobody has to count again (${rv().order})`);
+  t.act("p0", { a: "end" });
+  t.act("p0", { a: "sit", order: ["p0", "p1", "p2", "p3", "p4"] });
+  t.act("p0", { a: "start", game: "rogue" });
+  ok(rv().order!.join() === "p0,p4,p3,p2,p1", "seated in Truth or Dare, where the next one is on the left: the same people beside each other here");
+  // called off; half of it is enough; somebody leaves in the middle
+  t.g("p0", "line");
+  t.g("p0", "line", { on: false });
+  ok(rv().line === null && rv().order!.join() === "p0,p4,p3,p2,p1", "called off, and nobody has moved");
+  t.g("p0", "line");
+  t.g("p2", "here", { after: "p0" });
+  t.act("p2", { a: "leave" });
+  ok(rv().line?.join() === "p0", "whoever leaves is out of the line");
+  t.g("p3", "here", { after: "p0" });
+  t.g("p0", "seated");
+  ok(rv().line === null && rv().order!.slice(0, 2).join() === "p0,p3" && rv().order!.length === 4, `that will do, says the host (${rv().order})`);
+  // a page that knows nothing of it draws, and that is that
+  t.g("p0", "line");
+  t.g("p0", "draw");
+  ok(rv().line === null && rv().drawer === "p0", "a card ends it");
+});
+
+test("rogue: somebody who comes late to a seated table says who is on their left, and draws after them; the table can count off again in the middle of a deck (Jan 1)", () => {
+  const t = setup(4);
+  const rv = () => t.view<Extract<GameView, { id: "rogue" }>>("p0");
+  const comes = (id: string) => (ok(t.eng.hello(id, id.toUpperCase(), false) === null, `${id} comes`), t.eng.flush());
+  t.act("p0", { a: "start", game: "rogue" });
+  comes("p4");
+  ok(!rv().late?.length, "a table that never counted asks nobody");
+  t.g("p0", "line");
+  for (const [who, after] of [["p2", "p0"], ["p1", "p2"], ["p4", "p1"], ["p3", "p4"]]) t.g(who, "here", { after });
+  ok(rv().order!.join() === "p0,p2,p1,p4,p3" && rv().seated === true && !rv().late!.length, `seated (${rv().order})`);
+  t.g("p0", "draw");
+  comes("p5");
+  comes("p6");
+  ok(rv().order!.join() === "p0,p2,p1,p4,p3,p5,p6" && rv().late!.join() === "p5,p6" && !rv().seated, "two come while a card is up: at the end, until they say");
+  t.g("p1", "beside", { of: "p0" });
+  ok(rv().order!.join() === "p0,p2,p1,p4,p3,p5,p6", "whoever is seated stays where they are");
+  t.g("p5", "beside", { of: "p2" });
+  ok(rv().order!.join() === "p0,p2,p5,p1,p4,p3,p6" && rv().late!.join() === "p6" && !rv().seated, `p2 is on p5's left: p5 draws right after them (${rv().order})`);
+  ok(t.eng.view("p0").seats.length === 7, "and nobody has lost their seat in the room");
+  t.g("p6", "beside");
+  ok(!rv().late!.length && rv().seated === true && rv().order!.join() === "p0,p2,p5,p1,p4,p3,p6", "p6 doesn't know: last, and not asked again");
+  t.g("p6", "beside", { of: "p0" });
+  ok(rv().order!.at(-1) === "p6", "once is once");
+  // everybody has moved: they count off again between two cards, and the turn stays with whoever had it
+  t.g("p0", "skip");
+  t.g("p0", "next");
+  ok(rv().turn === "p2", "p2 is next");
+  t.g("p0", "line");
+  for (const [who, after] of [["p6", "p0"], ["p5", "p6"], ["p4", "p5"], ["p3", "p4"], ["p2", "p3"], ["p1", "p2"]]) t.g(who, "here", { after });
+  ok(rv().order!.join() === "p0,p6,p5,p4,p3,p2,p1" && rv().turn === "p2" && rv().left === 51, `seated anew, and it is still p2's turn (${rv().order}, ${rv().turn})`);
 });
 test("rogue: 快局 (Dec 22): before a deck's first card the host has the table play with half of it, two of every rank; the next deck is dealt the same, and the king's cup is poured once and drunk once", () => {
   const t = setup(3);
@@ -14541,12 +14721,12 @@ test("rogue: 快局 (Dec 22): before a deck's first card the host has the table 
       t.g(by, "draw");
       if (rv().card?.rank === "K") {
         const n = t.pens().length;
-        t.advance(ROGUE_MS.told + 100);
+        t.advance(PACE.quick.told + 100);
         kings += 1;
         if (kings === 1) ok(rv().cup === 1 && t.pens().length === n, "the first king pours, and nobody drinks");
         else ok(t.pens().slice(-1)[0].kind === "full" && t.pens().slice(-1)[0].who.join() === by && t.pens().slice(-1)[0].note?.zh === "国王杯：整杯喝掉", "the second drinks the whole cup");
       }
-      t.advance(ROGUE_MS.told + 100);
+      t.advance(PACE.quick.told + 100);
       for (let k = 0; k < 4 && rv().phase !== "done"; k++) t.g("p0", "skip", { at: `${rv().phase}:${rv().turn}` });
       if (rv().log!.length === 1) {
         t.g("p0", "quick", { on: false });
@@ -14573,7 +14753,7 @@ test("rogue: 国王杯 (Dec 22): every king pours into the cup, and the deck's l
     s.deck = [...s.deck.filter((x) => x !== c), c];
     const by = rv().phase === "done" ? rv().order![(rv().order!.indexOf(rv().drawer!) + 1) % 3] : rv().turn;
     t.g(by, "draw");
-    t.advance(ROGUE_MS.told + 100);
+    t.advance(PACE.quick.told + 100);
     return by;
   };
   // nothing chosen: a king is a king
@@ -14634,7 +14814,7 @@ test("rogue: 国王杯 (Dec 22): every king pours into the cup, and the deck's l
     cs.deck = [...cs.deck.filter((x) => x !== k), k];
     who = cv().turn;
     c.g(who, "draw");
-    c.advance(ROGUE_MS.told + 100);
+    c.advance(PACE.quick.told + 100);
     if (k !== kings[3]) c.g(who, "next");
   }
   const paid = c.pens();
@@ -14660,7 +14840,7 @@ test("rogue: 每张牌可换玩法 (Steve, 11-26): the host picks a rank's way; 
   let d = rv().turn;
   const before = t.pens().length;
   t.g(d, "draw");
-  t.advance(ROGUE_MS.told + 100); // (the card's own penalty lands once the card has turned over)
+  t.advance(PACE.quick.told + 100); // (the card's own penalty lands once the card has turned over)
   ok(rv().phase === "done" && t.pens().length === before + 1 && last().kind === "everyone" && last().who.length === 4, "an ace is a waterfall: everyone, at once");
   ok(rv().log![rv().log!.length - 1].hit.length === 4 && t.ids.every((id) => rv().tally![id] === 1), "everyone on the ace's line and in the tally");
   t.g(d, "next");
@@ -14669,7 +14849,7 @@ test("rogue: 每张牌可换玩法 (Steve, 11-26): the host picks a rank's way; 
   s.deck.push(7);
   d = rv().turn;
   t.g(d, "draw");
-  t.advance(ROGUE_MS.told + 100);
+  t.advance(PACE.quick.told + 100);
   ok(last().who.length === 2 && !last().who.includes(d) && rv().holders.wc === undefined, "an 8 hits both neighbours and hands out no pass");
   t.g(d, "next");
   // 9 as a judged round: the drawer names the loser, or nobody
@@ -14747,7 +14927,7 @@ test("rogue: 每张牌可换玩法 (Steve, 11-26): the host picks a rank's way; 
   dj = rv().turn;
   const pk = t.pens().length;
   t.g(dj, "draw");
-  t.advance(ROGUE_MS.told + 100);
+  t.advance(PACE.quick.told + 100);
   ok(t.pens().length === pk + 1 && t.pens()[t.pens().length - 1].kind === "everyone" && t.pens()[t.pens().length - 1].note?.zh === "国王请客", "the written king: everyone, under its own name");
 });
 

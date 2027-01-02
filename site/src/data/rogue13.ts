@@ -14,9 +14,9 @@ export type RuleKind =
   | "pick" // choose a player to drink
   | "self-sip"
   | "self-full"
-  | "left"
-  | "right"
-  | "sides" // both neighbours
+  | "left" // 上家: whoever drew just before (the seat on the left)
+  | "right" // 下家: whoever draws next (the seat on the right)
+  | "sides" // both of them
   | "all" // everyone
   | "group" // one of the table's own rounds starts (`play`), the loser drinks
   | "judge" // the table plays something off the screen, then the drawer names who lost (or nobody)
@@ -89,16 +89,27 @@ export function customWay(x: unknown): CustomWay | null {
 /** Where one phone keeps the table's house rules between games. */
 export const HOUSE_KEY = "changle.rogue.house";
 
-/** The powers' clocks, in ms: the camera's freeze, then how long its holder has to say who moved (after that nobody did), and the nose's window. */
-export const ROGUE_MS = {
-  freeze: 3500,
-  judge: 20000,
-  nose: 6000,
-  /** a card that tells who pays: from the draw to the stamp, so the table has seen what it says */
-  told: 2700,
-  /** 抢数字: from the draw to the number, the same moment on every phone */
-  ready: 2400,
+/** The camera's clocks, in ms: the freeze, then how long its holder has to say who moved (after that nobody did). */
+export const ROGUE_MS = { freeze: 3500, judge: 20000 };
+
+/** From this many people on, a table takes its cards one at a time, unless it says otherwise (慢慢来). */
+export const MANY = 6;
+/**
+ * How fast a table goes, in ms (Steve, 2027-01-01, after a party: 人多之后玩起来就很混乱，节奏有点快). Quick: whoever is
+ * next draws as soon as the card has been seen. Slow: a card is up for longer, the rounds give everyone more time, and
+ * nobody draws until whoever it landed on has drunk (REST_MS at the most).
+ *
+ * `told`: a card that says who pays, from the draw to the stamp; `keep`, `pick`: one that is kept, or asks its drawer to
+ * pick somebody, before it goes; `ready`: 抢数字, from the draw to the number, the same moment on every phone; `grab`: the
+ * race itself; `garden`: one word of 逛三园; `sevens`: 逢七过's first number, and then from `from` down to `least`; `nose`: 摸鼻子's window.
+ */
+export const PACE = {
+  quick: { told: 2700, keep: 2700, pick: 2000, ready: 2400, grab: 15000, garden: 7000, sevens: 6000, from: 5200, least: 2600, nose: 6000 },
+  slow: { told: 4400, keep: 4200, pick: 3200, ready: 3600, grab: 20000, garden: 10000, sevens: 9000, from: 8000, least: 4200, nose: 9000 },
 };
+export const paceOf = (slow: boolean | undefined) => PACE[slow ? "slow" : "quick"];
+/** 慢慢来: how long the table waits for whoever drinks when they never say they have, by the penalty. */
+export const REST_MS = { sip: 12000, full: 20000, everyone: 15000 };
 
 /**
  * 抢票 (Dec 31)'s clocks, in ms. `dare`: how long the pass's holder has to take somebody on (online: they may not be
@@ -131,6 +142,16 @@ export const ROGUE_NOTES = {
   cup: { zh: "国王杯：整杯喝掉", en: "King's Cup: every last drop" },
   cupCustom: { zh: "国王杯：攒的都归你", en: "King's Cup: all of them are yours" },
 } satisfies Record<string, T>;
+
+/** The line under a card's own penalty, when it takes a name to say why it is yours: whose 上家 or 下家, whose pick. */
+export function whyNote(r: Rule, drawer: string): T | null {
+  if (!drawer) return null;
+  if (r.kind === "left") return { zh: `${drawer} 的上家`, en: `Drew just before ${drawer}` };
+  if (r.kind === "right") return { zh: `${drawer} 的下家`, en: `Next after ${drawer}` };
+  if (r.kind === "sides") return { zh: `${drawer} 的上家和下家`, en: `Before and after ${drawer}` };
+  if (r.kind === "pick") return { zh: `${drawer} 点的`, en: `${drawer}'s pick` };
+  return null;
+}
 
 /** A card's words for the table's penalty: drinking, or the host's own (`custom`). */
 export function ruleWords(r: Rule, custom: boolean): { title: T; rule: T; line: T; badge?: T } {
@@ -322,19 +343,19 @@ export const RULES: Rule[] = [
     id: "left",
     rank: "J",
     kind: "left",
-    title: { zh: "左边", en: "Left" },
-    rule: { zh: "你左边的人喝一口。", en: "The person on your left drinks." },
-    line: { zh: "左边的人喝一口", en: "The one on your left drinks." },
-    custom: { line: { zh: "左边的人受罚", en: "The one on your left pays." }, rule: { zh: "你左边的人受罚。", en: "The person on your left takes the penalty." } },
+    title: { zh: "上家", en: "Before You" },
+    rule: { zh: "上家喝一口。上家就是刚抽完牌的那个人。", en: "Whoever drew just before you drinks." },
+    line: { zh: "刚抽完的那个人喝一口", en: "Whoever drew just before you drinks." },
+    custom: { line: { zh: "刚抽完的那个人受罚", en: "Whoever drew just before you pays." }, rule: { zh: "上家受罚。上家就是刚抽完牌的那个人。", en: "Whoever drew just before you takes the penalty." } },
   },
   {
     id: "right",
     rank: "Q",
     kind: "right",
-    title: { zh: "右边", en: "Right" },
-    rule: { zh: "你右边的人喝一口。", en: "The person on your right drinks." },
-    line: { zh: "右边的人喝一口", en: "The one on your right drinks." },
-    custom: { line: { zh: "右边的人受罚", en: "The one on your right pays." }, rule: { zh: "你右边的人受罚。", en: "The person on your right takes the penalty." } },
+    title: { zh: "下家", en: "After You" },
+    rule: { zh: "下家喝一口。下家就是下一个要抽牌的人。", en: "Whoever draws next drinks." },
+    line: { zh: "下一个要抽的人喝一口", en: "Whoever draws next drinks." },
+    custom: { line: { zh: "下一个要抽的人受罚", en: "Whoever draws next pays." }, rule: { zh: "下家受罚。下家就是下一个要抽牌的人。", en: "Whoever draws next takes the penalty." } },
   },
   {
     id: "king",
@@ -467,7 +488,7 @@ export const VARIANTS: Record<Rank, Rule[]> = Object.fromEntries(
                   : rank === "7"
                     ? [HEAVEN]
                     : rank === "8"
-                      ? [SAFE_PASS, { id: "sides", kind: "sides", title: { zh: "左右", en: "Neighbours" }, rule: { zh: "你左右两边的人各喝一口。", en: "Both your neighbours drink." }, line: { zh: "左右两边，一人一口", en: "Both your neighbours drink." }, custom: { line: { zh: "左右两边都受罚", en: "Both your neighbours pay." }, rule: { zh: "你左右两边的人都受罚。", en: "Both your neighbours take the penalty." } } }]
+                      ? [SAFE_PASS, { id: "sides", kind: "sides", title: { zh: "上下家", en: "Before & After" }, rule: { zh: "上家和下家各喝一口：刚抽完的那个人，和下一个要抽的人。", en: "Whoever drew just before you and whoever draws next both drink." }, line: { zh: "上家下家，一人一口", en: "The one before you and the one after both drink." }, custom: { line: { zh: "上家下家都受罚", en: "The one before you and the one after both pay." }, rule: { zh: "上家和下家都受罚：刚抽完的那个人，和下一个要抽的人。", en: "Whoever drew just before you and whoever draws next both take the penalty." } } }]
                       : rank === "9"
                         ? [RHYME]
                         : rank === "10"

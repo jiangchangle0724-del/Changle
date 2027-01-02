@@ -1,4 +1,4 @@
-import { canSnatch, cardsOf, customWay, fullDeck, POWER_RANK, RANKS, ROGUE_MS, ROGUE_NOTES as N, ruleFor, ruleWords, SNATCH_MS, tenseFor, VARIANTS, type House, type Rank } from "../../../data/rogue13";
+import { canSnatch, cardsOf, customWay, fullDeck, MANY, paceOf, POWER_RANK, RANKS, REST_MS, ROGUE_MS, ROGUE_NOTES as N, ruleFor, ruleWords, SNATCH_MS, tenseFor, VARIANTS, whyNote, type House, type Rank } from "../../../data/rogue13";
 import type { T } from "../../../i18n";
 import type { RogueHolders, RoguePhase, RogueView, SnatchEnd } from "../../protocol";
 import { byPenalty, intIn, type Api, type GameDef } from "../api";
@@ -43,8 +43,14 @@ type S = {
   house?: House;
   /** which deck of the night this is, from 1 */
   decks?: number;
-  /** who sits where, once the host has moved somebody: left and right are the room's, not the order people joined in */
+  /** who sits where, once the table has been seated as the room is: the next one is on the right */
   order?: string[];
+  /** 报数: the table is counting off to be seated, each on the right of the one before: who has so far */
+  line?: string[] | null;
+  /** 慢慢来 or not, when the host has said; otherwise it goes by how many are here (MANY) */
+  pace?: "slow" | "quick";
+  /** 慢慢来: who has to drink before the next card, from when (their stamp) and until when at the latest */
+  rest?: { who: string[]; from: number; until: number } | null;
   /** whom the last deck landed on most: they wear the crown for this one */
   kings?: string[];
   /** 国王杯: how many kings have poured into the cup this deck (tables from before it have none) */
@@ -57,13 +63,54 @@ type S = {
 const ruleOf = (s: S, rank: Rank) => ruleFor(rank, s.house);
 const isRank = (x: unknown): x is Rank => typeof x === "string" && (RANKS as string[]).includes(x);
 
-const GARDEN_MS = 7000;
-const GRAB_MS = 15000;
 const COLLIDE_MS = 400;
 
 const isSeven = (n: number) => n % 7 === 0 || String(n).includes("7");
 
-/** Everyone in the order they sit: as they joined, or as the host moved them; newcomers at the end. */
+/** 慢慢来: one thing at a time. A big table does unless its host says otherwise. */
+const slow = (s: S, api: Api) => (s.pace ? s.pace === "slow" : api.ids().length >= MANY);
+const pace = (s: S, api: Api) => paceOf(slow(s, api));
+
+/** 慢慢来: the next card waits until they have drunk, or for so long. */
+function rest(s: S, api: Api, who: string[], kind: keyof typeof REST_MS, delay = 0) {
+  if (!slow(s, api) || !who.length) return;
+  const from = api.now + delay;
+  const was = s.rest;
+  s.rest = { who: [...new Set([...(was?.who ?? []), ...who])], from: Math.min(was?.from ?? from, from), until: Math.max(was?.until ?? 0, from + REST_MS[kind]) };
+  api.timer("rest", s.rest.until);
+}
+function rested(s: S, api: Api) {
+  if (!s.rest) return;
+  s.rest = null;
+  api.clear("rest");
+}
+/** One of them has drunk (or will, later). */
+function oneLess(s: S, api: Api, pid: string) {
+  if (!s.rest?.who.includes(pid)) return false;
+  s.rest.who = s.rest.who.filter((id) => id !== pid);
+  if (!s.rest.who.length) rested(s, api);
+  return true;
+}
+/** Between two cards, with nothing going on: what may be started then. */
+const calm = (s: S) => !s.interrupt && !s.rest && !s.line && (s.phase === "draw" || s.phase === "done");
+
+/** The room keeps its seats as a clock goes, the next one on your left (Action "sit"); this game goes round to the right. Either way round. */
+const turned = (o: string[]) => [...o.slice(0, 1), ...o.slice(1).reverse()];
+
+/** 报数 is over: everyone sits in the order they counted off; whoever didn't keeps their turn at the end. The room keeps it, for every game after this one. */
+function seated(s: S, api: Api) {
+  const said = s.line ?? [];
+  s.order = [...said, ...sit(s, api).filter((id) => !said.includes(id))];
+  s.line = null;
+  api.sit?.(turned(s.order));
+  // (the very first card is the first one's; later it stays with whoever it was)
+  if ((s.decks ?? 1) === 1 && !s.log?.length && s.phase === "draw") s.turn = s.order[0];
+}
+
+/** Who has come since the table was seated and hasn't said where: their phone asks them (Action "beside"). */
+const late = (s: S, api: Api) => (s.order ? api.ids().filter((id) => !s.order!.includes(id)) : []);
+
+/** Everyone in the order they sit: as they joined, or as they were seated; newcomers at the end. */
 function sit(s: S, api: Api) {
   const ids = api.ids();
   if (!s.order) return ids;
@@ -117,6 +164,8 @@ const isKing = (c: number) => DECK[c].rank === "K";
 
 /** A timed round of a card is on: the camera and the nose wait (their screen would cover the round's buttons while its clock ran on). */
 const inRound = (s: S) => s.phase === "garden" || s.phase === "grab" || s.phase === "sevens";
+/** Whether a power may stop the whole table now: at a slow one, only between two cards. */
+const mayStop = (s: S, api: Api) => (slow(s, api) ? calm(s) : !s.interrupt && !s.line && !inRound(s));
 
 /** The card's title, in the words of the table's penalty. */
 function noteFor(s: S, api: Api) {
@@ -135,6 +184,7 @@ function pen(s: S, api: Api, who: string[], kind: "sip" | "full", note = noteFor
   const line = s.log?.[s.log.length - 1];
   if (line && line.c === s.card) line.hit.push(...who);
   count(s, who, times);
+  rest(s, api, who, kind, delay);
 }
 
 /** The whole table's penalty (a waterfall, the king's round): everyone's, the buddy's included, on the card's line too. */
@@ -144,12 +194,14 @@ function penAll(s: S, api: Api, note: T | undefined, delay: number) {
   const line = s.log?.[s.log.length - 1];
   if (line && line.c === s.card) line.hit.push(...who);
   count(s, who);
+  rest(s, api, who, "everyone", delay);
 }
 
 /** A power's penalty: it lands during someone else's card, so it stays off that card's line (it still counts in the deck's tally). */
 function penPower(s: S, api: Api, who: string[], note: T) {
   api.penalty(who, "sip", note, { buddy: s.holders.buddy });
   count(s, who);
+  rest(s, api, who, "sip");
 }
 
 /** How many of each rank are still in the deck, in RANKS order (剩牌). */
@@ -181,13 +233,13 @@ function noseOthers(s: S, api: Api) {
 }
 
 function startGrab(s: S, api: Api, drawer: string) {
-  const opens = api.now + ROGUE_MS.ready;
-  s.grab = { next: 2, claimed: { [drawer]: 1 }, opens, endsAt: opens + GRAB_MS, last: null };
+  const opens = api.now + pace(s, api).ready;
+  s.grab = { next: 2, claimed: { [drawer]: 1 }, opens, endsAt: opens + pace(s, api).grab, last: null };
   s.phase = "grab";
   api.timer("grab", s.grab.endsAt);
   const left = remainingGrab(s, api);
   if (left.length <= 1) {
-    pen(s, api, left, "sip", N.grabLast, ROGUE_MS.told);
+    pen(s, api, left, "sip", N.grabLast, pace(s, api).told);
     endSub(s, api);
   }
 }
@@ -234,9 +286,12 @@ export const rogue: GameDef<S> = {
   id: "rogue",
   min: 2,
   init(api) {
+    const ids = api.ids();
     return {
       deck: api.shuffle(cardsOf(false)),
-      turn: api.ids()[0],
+      turn: ids[0],
+      // (seated as the room is already, in another game: the same seats, the other way round)
+      ...(api.placed ? { order: turned(ids) } : {}),
       drawer: null,
       card: null,
       phase: "draw",
@@ -258,10 +313,15 @@ export const rogue: GameDef<S> = {
     switch (g.x) {
       case "draw": {
         if (s.interrupt) return;
+        // (a page that knows nothing of counting off or of waiting just goes on)
+        s.line = null;
         // the next player may simply draw: that says the card before is done with
         if (s.phase === "done" && s.drawer && (pid === beside(s, api, s.drawer, 1) || host)) pass(s, api);
         if (s.phase !== "draw") return;
         if (pid !== s.turn && !host) return;
+        rested(s, api);
+        // (the last card's penalty, if it hasn't landed yet: now, and not over the new card)
+        api.land?.();
         const drawer = s.turn;
         s.reshuffled = false;
         // (a phone from before "shuffle": its draw off an empty deck does both)
@@ -272,7 +332,8 @@ export const rogue: GameDef<S> = {
         api.fx("card", drawer);
         const rank = DECK[s.card].rank;
         const rule = ruleOf(s, rank);
-        const title = ruleWords(rule, api.customPenalty).title;
+        const title = whyNote(rule, api.name?.(drawer) ?? "") ?? ruleWords(rule, api.customPenalty).title;
+        const told = pace(s, api).told;
         switch (rule.kind) {
           case "pick":
             s.phase = "pick";
@@ -281,36 +342,36 @@ export const rogue: GameDef<S> = {
             s.phase = "judge";
             return;
           case "self-sip":
-            pen(s, api, [drawer], "sip", title, ROGUE_MS.told);
+            pen(s, api, [drawer], "sip", title, told);
             s.phase = "done";
             return;
           case "self-full":
-            pen(s, api, [drawer], "full", title, ROGUE_MS.told);
+            pen(s, api, [drawer], "full", title, told);
             s.phase = "done";
             return;
           case "left":
-            pen(s, api, [beside(s, api, drawer, -1)], "sip", title, ROGUE_MS.told);
+            pen(s, api, [beside(s, api, drawer, -1)], "sip", title, told);
             s.phase = "done";
             return;
           case "right":
-            pen(s, api, [beside(s, api, drawer, 1)], "sip", title, ROGUE_MS.told);
+            pen(s, api, [beside(s, api, drawer, 1)], "sip", title, told);
             s.phase = "done";
             return;
           case "sides": {
             // (two players: the one neighbour, once)
             const sides = [...new Set([beside(s, api, drawer, -1), beside(s, api, drawer, 1)])];
-            pen(s, api, sides, "sip", title, ROGUE_MS.told);
+            pen(s, api, sides, "sip", title, told);
             s.phase = "done";
             return;
           }
           case "all":
-            penAll(s, api, title, ROGUE_MS.told);
+            penAll(s, api, title, told);
             s.phase = "done";
             return;
           /* every king pours some in; the deck's last one drinks it all (or does the table's own penalty for each one saved up; with nothing in it, a table that changed its mind late, it is a king like any other) */
           case "cup":
             if (s.deck.some(isKing)) s.cup = (s.cup ?? 0) + 1;
-            else pen(s, api, [drawer], "full", s.cup ? byPenalty(api, N.cup, N.cupCustom) : title, ROGUE_MS.told, api.customPenalty && (s.cup ?? 0) > 1 ? s.cup : undefined);
+            else pen(s, api, [drawer], "full", s.cup ? byPenalty(api, N.cup, N.cupCustom) : title, told, api.customPenalty && (s.cup ?? 0) > 1 ? s.cup : undefined);
             s.phase = "done";
             return;
           case "hold": {
@@ -339,6 +400,7 @@ export const rogue: GameDef<S> = {
         if (s.interrupt || s.deck.length || (s.phase !== "done" && s.phase !== "draw")) return;
         const next = s.phase === "done" && s.drawer ? beside(s, api, s.drawer, 1) : s.turn;
         if (pid !== next && !host) return;
+        rested(s, api);
         if (s.phase === "done") pass(s, api);
         freshDeck(s, api);
         return;
@@ -391,14 +453,67 @@ export const rogue: GameDef<S> = {
       case "pick": {
         const target = String(g.target ?? "");
         if (s.phase !== "pick" || (pid !== s.drawer && !host) || !api.has(target)) return;
-        pen(s, api, [target], "sip");
+        pen(s, api, [target], "sip", (s.card !== null && whyNote(ruleOf(s, DECK[s.card].rank), api.name?.(s.drawer ?? "") ?? "")) || undefined);
         s.phase = "done";
         return;
       }
 
       case "next": {
         if (s.interrupt) return;
-        if (s.phase === "done" && (pid === s.drawer || pid === s.turn || host)) pass(s, api);
+        if (s.phase === "done" && (pid === s.drawer || pid === s.turn || host)) {
+          rested(s, api);
+          pass(s, api);
+        }
+        return;
+      }
+
+      /* 慢慢来: the host has the table take its cards one at a time, or not */
+      case "pace": {
+        if (!host || typeof g.slow !== "boolean") return;
+        // (what it would do by itself is no choice: it goes by how many they are again)
+        s.pace = g.slow === api.ids().length >= MANY ? undefined : g.slow ? "slow" : "quick";
+        if (!g.slow) rested(s, api);
+        return;
+      }
+      /* 慢慢来: nobody waits any longer, says whoever is next (or the drawer, or the host); or one of those drinking will do it later (`me`) */
+      case "enough": {
+        if (g.me !== true && (host || pid === s.drawer || pid === upNext(s, api))) return rested(s, api);
+        oneLess(s, api, pid);
+        return;
+      }
+
+      /* 报数 (Jan 1): everyone presses in turn, each on the right of the one before, and the table sits as the room does. The host starts it, may press for somebody whose phone is away, and may leave it at that */
+      case "line": {
+        if (!host) return;
+        if (g.on === false) s.line = null;
+        else if (calm(s)) s.line = api.has(pid) ? [pid] : [];
+        return;
+      }
+      case "here": {
+        const who = host && g.who ? String(g.who) : pid;
+        // (`after`: whom they say they sit beside. Two at once: the second of them is beside somebody else by now)
+        if (!s.line || !api.has(who) || s.line.includes(who) || String(g.after ?? "") !== (s.line[s.line.length - 1] ?? "")) return;
+        s.line.push(who);
+        if (api.ids().every((id) => s.line!.includes(id) || !api.online(id))) seated(s, api);
+        return;
+      }
+      /* somebody who came late says who is on their left: they draw right after them (nobody named: last) */
+      case "beside": {
+        if (!s.order || !late(s, api).includes(pid)) return;
+        const i = s.order.indexOf(String(g.of ?? ""));
+        s.order.splice(i < 0 ? s.order.length : i + 1, 0, pid);
+        if (!late(s, api).length) api.sit?.(turned(sit(s, api)));
+        return;
+      }
+      case "oops": {
+        if (!s.line?.length || (s.line[s.line.length - 1] !== pid && !host)) return;
+        s.line.pop();
+        return;
+      }
+      case "seated": {
+        if (!host || !s.line) return;
+        if (s.line.length > 1) seated(s, api);
+        else s.line = null;
         return;
       }
 
@@ -410,6 +525,8 @@ export const rogue: GameDef<S> = {
         const [i, j] = [o.indexOf(a), o.indexOf(b)];
         [o[i], o[j]] = [o[j], o[i]];
         s.order = o;
+        // (a table seated as the room is stays so)
+        if (api.placed) api.sit?.(turned(o));
         // (the very first card is the first seat's; a later deck goes on with whoever was next)
         if ((s.decks ?? 1) === 1) s.turn = o[0];
         return;
@@ -418,6 +535,7 @@ export const rogue: GameDef<S> = {
       case "skip": {
         // (the turn or card the host meant to skip: a second tap, or one sent late, mustn't skip the next one too)
         if (!host || (g.at !== undefined && g.at !== `${s.phase}:${s.turn}`)) return;
+        rested(s, api);
         if (s.phase === "draw") {
           s.turn = beside(s, api, s.turn, 1);
           return;
@@ -430,7 +548,7 @@ export const rogue: GameDef<S> = {
       case "garden": {
         const kind = intIn(g.kind, 0, 2);
         if (s.phase !== "garden-pick" || kind === null || (pid !== s.drawer && !host) || !s.drawer) return;
-        s.garden = { kind, speaker: beside(s, api, s.drawer, 1), endsAt: api.now + GARDEN_MS, said: 0 };
+        s.garden = { kind, speaker: beside(s, api, s.drawer, 1), endsAt: api.now + pace(s, api).garden, said: 0 };
         s.phase = "garden";
         api.timer("garden", s.garden.endsAt);
         return;
@@ -440,7 +558,7 @@ export const rogue: GameDef<S> = {
         s.garden.last = pid;
         s.garden.speaker = beside(s, api, s.garden.speaker, 1);
         s.garden.said += 1;
-        s.garden.endsAt = api.now + GARDEN_MS;
+        s.garden.endsAt = api.now + pace(s, api).garden;
         api.timer("garden", s.garden.endsAt);
         return;
       }
@@ -487,7 +605,7 @@ export const rogue: GameDef<S> = {
         const start = intIn(g.start, 1, 20);
         // (the drawer says the first number out loud: not one that has to be a 过)
         if (s.phase !== "sevens-start" || start === null || isSeven(start) || (pid !== s.drawer && !host) || !s.drawer) return;
-        s.sevens = { n: start + 1, speaker: beside(s, api, s.drawer, 1), endsAt: api.now + 6000, streak: 0, log: [{ pid: s.drawer, n: start, pass: false }] };
+        s.sevens = { n: start + 1, speaker: beside(s, api, s.drawer, 1), endsAt: api.now + pace(s, api).sevens, streak: 0, log: [{ pid: s.drawer, n: start, pass: false }] };
         s.phase = "sevens";
         api.timer("sevens", s.sevens.endsAt);
         return;
@@ -510,14 +628,14 @@ export const rogue: GameDef<S> = {
           return;
         }
         sv.speaker = beside(s, api, sv.speaker, 1);
-        sv.endsAt = api.now + Math.max(2600, 5200 - sv.streak * 120);
+        sv.endsAt = api.now + Math.max(pace(s, api).least, pace(s, api).from - sv.streak * 120);
         api.timer("sevens", sv.endsAt);
         return;
       }
 
       /* standing powers */
       case "camera": {
-        if (pid !== s.holders.camera || s.interrupt || inRound(s) || s.used?.camera) return;
+        if (pid !== s.holders.camera || !mayStop(s, api) || s.used?.camera) return;
         (s.used ??= {}).camera = true;
         s.interrupt = { kind: "camera", by: pid, phase: "freeze", endsAt: api.now + ROGUE_MS.freeze };
         api.fx("camera", pid);
@@ -534,9 +652,9 @@ export const rogue: GameDef<S> = {
         return;
       }
       case "nose": {
-        if (pid !== s.holders.nose || s.interrupt || inRound(s) || s.used?.nose) return;
+        if (pid !== s.holders.nose || !mayStop(s, api) || s.used?.nose) return;
         (s.used ??= {}).nose = true;
-        s.interrupt = { kind: "nose", by: pid, endsAt: api.now + ROGUE_MS.nose, taps: {} };
+        s.interrupt = { kind: "nose", by: pid, endsAt: api.now + pace(s, api).nose, taps: {} };
         api.fx("nose", pid);
         api.timer("nose", s.interrupt.endsAt);
         return;
@@ -563,13 +681,15 @@ export const rogue: GameDef<S> = {
           api.fx("wc", pid);
           return;
         }
-        penPower(s, api, [pid], byPenalty(api, N.wc, N.wcCustom));
+        // (their own business: nobody waits for it)
+        api.penalty([pid], "sip", byPenalty(api, N.wc, N.wcCustom), { buddy: s.holders.buddy });
+        count(s, [pid]);
         return;
       }
 
       /* 抢票: somebody is after the pass; its holder takes them on, or lets them have it; on the word both slap */
       case "snatch": {
-        const holder = s.interrupt || inRound(s) ? null : after(s, pid, api);
+        const holder = mayStop(s, api) ? after(s, pid, api) : null;
         if (!holder) return;
         (s.tried ??= []).push(`${pid}>${holder}`);
         s.interrupt = { kind: "snatch", by: pid, holder, phase: "dare", opens: 0, endsAt: api.now + SNATCH_MS.dare, slaps: {} };
@@ -602,8 +722,12 @@ export const rogue: GameDef<S> = {
     }
   },
 
+  // (an older one they had put off: the table is still waiting for the one on this card)
+  drank: (s, pid, api, at) => !!s.rest && at >= s.rest.from - 300 && oneLess(s, api, pid),
+
   timer(s, key, _data, api) {
-    if (key === "garden" && s.phase === "garden" && s.garden) {
+    if (key === "rest") s.rest = null;
+    else if (key === "garden" && s.phase === "garden" && s.garden) {
       pen(s, api, [s.garden.speaker], "sip", N.gardenSlow);
       endSub(s, api);
     } else if (key === "grab" && s.phase === "grab" && s.grab) {
@@ -635,6 +759,8 @@ export const rogue: GameDef<S> = {
 
   leave(s, pid, api) {
     for (const k of Object.keys(s.holders) as (keyof RogueHolders)[]) if (s.holders[k] === pid) delete s.holders[k];
+    oneLess(s, api, pid);
+    if (s.line) s.line = s.line.filter((id) => id !== pid);
     if (s.interrupt && (s.interrupt.by === pid || (s.interrupt.kind === "snatch" && s.interrupt.holder === pid))) {
       s.interrupt = null;
       api.clear("camera");
@@ -678,6 +804,11 @@ export const rogue: GameDef<S> = {
       kings: s.kings ?? [],
       cup: s.cup ?? 0,
       quick: !!s.quick,
+      slow: slow(s, api),
+      rest: s.rest ?? null,
+      line: s.line ?? null,
+      seated: !!api.placed,
+      late: late(s, api),
       garden: s.garden,
       grab: s.grab ? { next: s.grab.next, claimed: s.grab.claimed, opens: s.grab.opens, endsAt: s.grab.endsAt } : null,
       sevens: s.sevens ? { n: s.sevens.n, speaker: s.sevens.speaker, endsAt: s.sevens.endsAt, log: s.sevens.log } : null,

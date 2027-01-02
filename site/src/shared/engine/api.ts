@@ -20,6 +20,10 @@ export interface Api {
   isHost(pid: string): boolean;
   /** A seat's name, for a line that has to say it (a card about someone at the table). In a room only. */
   nameOf?(pid: string): string;
+  /** The host has everyone where they really sit (RoomView.placed): `ids()` goes round the table as a clock does, the next one on your left. In a room only. */
+  placed?: boolean;
+  /** Put everyone in the seats of this order (all of `ids()`, as a clock goes), for this game and those after it: what the host's Action "sit" does. */
+  sit?(order: string[]): void;
   /** Signed in with one of the site owner's accounts (only the rooms server knows; false elsewhere). */
   isOwner(pid: string): boolean;
   /** local runs only: a new year's midnight on any day (Host.anyDay) */
@@ -30,6 +34,8 @@ export interface Api {
   prev(before: string, among?: string[]): string;
   /** `say`: what to do instead of drinking, when the game names it (push-ups, a dare). */
   penalty(who: string[], kind: PenaltyKind, note?: T, opts?: { buddy?: string; delay?: number; say?: T; times?: number; much?: T; glass?: [number, number]; quiet?: boolean }): void;
+  /** Penalties given a `delay` that hasn't run out land now: what they were waiting for is over. In a room only. */
+  land?(): void;
   fx(fx: Fx, pid?: string, data?: number[]): void;
   /** These players have just won a match of this game (a team, a side, a tie: all of them): tonight's record at the table counts it. */
   won(pids: string[]): void;
@@ -75,6 +81,8 @@ export interface GameDef<S> {
   timer?(s: S, key: string, data: unknown, api: Api): void;
   join?(s: S, pid: string, api: Api): void;
   leave?(s: S, pid: string, api: Api): void;
+  /** They said on their phone that they have done their penalty (Action "drank"), the one that landed `at`. True when the table has something new to hear. */
+  drank?(s: S, pid: string, api: Api, at: number): boolean;
   /** The host may put people in other seats now (Action "sit"): nothing going on counts on a place in `ids()`. */
   reseat?(s: S): boolean;
   /** A seated player's phone dropped off (on: false) or came back (on: true) mid-game. */

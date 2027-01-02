@@ -625,10 +625,7 @@ export class RoomEngine {
         const here = this.players();
         if (!host || list.length !== here.length || !here.every((s) => list.includes(s.id))) return;
         if (d.game && !this.gameDef()?.def.reseat?.(d.game.s)) return;
-        const order = here.map((s) => s.id).sort((p, q) => list.indexOf(p) - list.indexOf(q));
-        d.seats = [...order.map((id) => here.find((s) => s.id === id)!), ...d.seats.filter((s) => s.watch)];
-        d.placed = order;
-        this.out.changed = true;
+        this.sit(here.map((s) => s.id).sort((p, q) => list.indexOf(p) - list.indexOf(q)));
         return;
       }
       case "look": {
@@ -834,6 +831,7 @@ export class RoomEngine {
         pen.drank.push(pid);
         this.event({ k: "drank", pid, pen: pen.id });
         this.out.persist = true;
+        if (d.game && this.gameDef()?.def.drank?.(d.game.s, pid, this.api(), pen.at)) this.out.changed = true;
         return;
       }
       case "buddy": {
@@ -1199,8 +1197,7 @@ export class RoomEngine {
         continue;
       }
       if (ready.key.startsWith("pen:")) {
-        const p = ready.data as { who: string[]; kind: PenaltyKind; note?: T; buddy?: string; say?: T; times?: number; much?: T; glass?: [number, number]; quiet?: boolean };
-        this.penalty(p.who, p.kind, p.note, { buddy: p.buddy, say: p.say, times: p.times, much: p.much, glass: p.glass, quiet: p.quiet });
+        this.lands(ready.data);
         continue;
       }
       if (ready.key.startsWith("g:")) {
@@ -1259,7 +1256,7 @@ export class RoomEngine {
       penalty: d.penalty,
       ...(d.penaltyBoth ? { penaltyBoth: d.penaltyBoth } : {}),
       front: d.front,
-      ...(d.placed && this.players().every((s) => d.placed!.includes(s.id)) ? { placed: true } : {}),
+      ...(this.placed() ? { placed: true } : {}),
       playing: d.game?.id ?? null,
       screens: d.screens ?? 0,
       ...(d.mute ? { mute: true } : {}),
@@ -1419,6 +1416,25 @@ export class RoomEngine {
     this.out.persist = true;
   }
 
+  /** A penalty that was given a while to wait. */
+  private lands(data: unknown) {
+    const p = data as { who: string[]; kind: PenaltyKind; note?: T; buddy?: string; say?: T; times?: number; much?: T; glass?: [number, number]; quiet?: boolean };
+    this.penalty(p.who, p.kind, p.note, { buddy: p.buddy, say: p.say, times: p.times, much: p.much, glass: p.glass, quiet: p.quiet });
+  }
+
+  /** Everyone where they really sit: `order` is all the players, as a clock goes round the table. */
+  private sit(order: string[]) {
+    const d = this.d;
+    const here = this.players();
+    d.seats = [...order.map((id) => here.find((s) => s.id === id)!), ...d.seats.filter((s) => s.watch)];
+    d.placed = order;
+    this.out.changed = true;
+  }
+  /** Whether everyone at the table has been put where they really sit. */
+  private placed() {
+    return !!this.d.placed && this.players().every((s) => this.d.placed!.includes(s.id));
+  }
+
   /** The seats in the games: everyone at the table except those just watching. */
   private players() {
     return this.d.seats.filter((s) => !s.watch);
@@ -1463,11 +1479,22 @@ export class RoomEngine {
       name: (pid: string) => this.d.seats.find((s) => s.id === pid)?.name ?? "",
       isHost: (pid: string) => pid === this.d.host,
       nameOf: (pid: string) => this.d.seats.find((s) => s.id === pid)?.name ?? "",
+      placed: this.placed(),
+      sit: (order: string[]) => {
+        const here = this.players();
+        if (order.length === here.length && here.every((s) => order.includes(s.id))) this.sit(order);
+      },
       isOwner: (pid: string) => this.d.seats.some((s) => s.id === pid && !!s.owner),
       anyDay: !!h.anyDay,
       next: (after, among) => step(after, among, 1),
       prev: (before, among) => step(before, among, -1),
       penalty: (who, kind, note, opts) => this.penalty(who, kind, note, opts),
+      land: () => {
+        const waiting = this.d.timers.filter((x) => x.key.startsWith("pen:")).sort((p, q) => p.at - q.at);
+        if (!waiting.length) return;
+        this.d.timers = this.d.timers.filter((x) => !waiting.includes(x));
+        waiting.forEach((x) => this.lands(x.data));
+      },
       fx: (fx, pid, data) => this.fx(fx, pid, data),
       won: (pids) => {
         const p = this.d.play;

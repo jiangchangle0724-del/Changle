@@ -10,7 +10,9 @@ Steve：「人物模特还可以优化，我要这是你见过最逼真惊艳的
 
 `public/models/dancer/film/<名字>.film`：一支舞的一个循环（整小节），每秒 24 张，每张是一个小图片（WebP），不是视频。
 
-- 为什么不用视频：很多电视同一时间只能放一个视频，那一个要留给歌的 MV。
+- 每部还有一份视频版（`film/tape/<名字>.tape`，1 月 1 日起，`tape.py` 做）：同样的图编成一条 H.264，页面用 WebCodecs 一张一张取（`src/party/dj/film/tape.ts`），iPad 的 Safari、Chrome、Edge 都用它。
+  Steve 跨年派对上「模特有时候会很卡…声音一卡一卡的」：Safari 读一张 WebP 要占住整个页面 6 到 12 毫秒，一秒 24 张，YouTube 的播放器和页面在同一条线上，声音就断。苹果电脑上量过（`scripts/ios_dj/heat/her.mjs`，推 `claude/dj-mac-` 开头的分支就跑）：一秒里 WebP 占 190 到 360 毫秒，视频 7 到 30 毫秒。文件也小四成。
+- 电视自带的浏览器（三星、LG）还是用 WebP 版：它们同一时间只能放一个视频，那一个要留给歌的 MV。视频版在哪台上读坏了三次、或者跟不上，页面自己换回 WebP。
 - 页面按歌的拍子挑第几张，所以她永远在拍子上（`src/party/dj/film/reel.ts`）。长的舞按舞者自己的每一拍对（`film/beats.ts`，来历在 `../README.md`「真人的舞」）。
 - 每张图里有四样：她；背后两盏灯打亮的地方（白的，页面染成房间的颜色）；她有多实（头发丝和纱的边）；每个地方到下一张会走多远。最后这样是给页面补中间画面用的：慢歌把 24 张拉慢了会一顿一顿，页面照着它画出两张之间的她，电视刷新多快她就多顺。画在 `draw.ts`：追光、脚下的光斑、地板上的倒影也在那里。
 - 镜头跟着她的胯走，所以图里胯总在正中间；每张图里她往旁边走了多少米，另外写在文件头的 `travel`，页面照着把整张图挪过去（`DancerFilm.tsx`）。没有这一步，换重心时站着的脚会在地上滑（12-31 修的：莎莎舞每秒滑 52 厘米，挪了以后 3.5）。
@@ -33,7 +35,8 @@ pip install bpy==5.3.1 numpy scipy pillow opencv-python-headless OpenEXR playwri
 # 先照 ../README.md 把头和身体做出来（BODY_WORK、HEAD_WORK 指过去），本地开着网站（vite，5173）
 export FILM_WORK=~/dj-film
 python3 make.py silk-ballet          # films.json 里写着每部是什么；停了再跑会接着画
-npx tsx tests/dancer-film.test.ts    # 会说 FILMS_MADE 该写什么
+python3 tape.py silk-ballet          # 它的视频版
+npx tsx tests/dancer-film.test.ts    # 会说 FILMS_MADE、TAPES_MADE 该写什么
 python3 stand.py silk-ballet         # 跳这支舞她该站哪儿，手才不会伸出电视左边；算出来的那行写进 films.ts 的 STAND
 ```
 
@@ -57,7 +60,7 @@ python3 stand.py silk-ballet         # 跳这支舞她该站哪儿，手才不�
 - 礼服颜色：`films.json` 的 `look.dress`。浅金色在电视上远看和皮肤一个颜色，别用。
 - 短裙：腿抬得快，大腿会从裙子里戳出来一小块。`her.py` 的 `off_her` 画之前把那一处裙子往外顶（只在真戳出来的那几张）。
 - 动作大的舞，礼服的开衩会一直敞到胯：`look` 里写 `"shorts": true`，里面那条同色的短裤就画出来（她一直盖着的地方文件里没有皮肤，不画短裤，那里就空一截）。画完看一遍开衩那边和背后。
-- 放不了片子的屏幕用的小动图（`film/loop/`，三种风格各一张）：换了 `silk-ballet`、`party-rumba`、`club-wave` 这三部，跑一遍 `python3 loop.py`。
+- 放不了片子的屏幕用的小动图（`film/loop/`，三种风格各一张）：换了 `silk-ballet`、`party-rumba` 这两部，跑一遍 `python3 loop.py`（club 那张是拿删掉的 `club-wave` 做的，要重做得换一部转圈的）。
 - 加一部：`films.json` 加一项，`src/party/dj/film/films.ts` 的 `FILMS` 加一行。衣服用页面已有的（`outfit`：party、club、cloud……）不用落布，写了 `gown` 的才落。
 - 灯：`her.py` 的 `light`。脸对着的那盏（`key`）太亮脸会发白。想找灯的比例：`look` 里写 `"split": 1`，每盏灯单独存一张，自己调着加。
 - 只要一支舞里的一段：`take` 里写 `from`、`beats`（桑巴就是第 2 拍起的 12 拍：前后姿势差得最少，头不会猛地一晃）。

@@ -15,9 +15,8 @@ const VERT = `#version 300 es
 in vec2 at; out vec2 uv; void main() { uv = vec2( at.x * .5 + .5, .5 - at.y * .5 ); gl_Position = vec4( at, 0., 1. ); }`;
 const FRAG = `#version 300 es
 precision highp float; in vec2 uv; out vec4 o;
-uniform sampler2D a, b; uniform vec2 size; uniform vec4 frame; uniform vec2 tex; uniform float tween, apart, far, lift, beam, flash, foot, span, time, shows, spotAt; uniform vec3 left, right, spot;
-// a picture's strips (scripts/dj-dancer/film/develop.py): her; half as big, the lights behind her and how solid she is; a quarter as big, how far each place goes
-const vec3 cut = vec3( 4., 2., 1. ) / 7.;
+uniform sampler2D a, b; uniform vec2 size; uniform vec4 frame; uniform vec2 tex; uniform vec3 cut; uniform float tween, apart, far, lift, beam, flash, foot, span, time, shows, spotAt; uniform vec3 left, right, spot;
+// a picture's strips (scripts/dj-dancer/film/develop.py), 'cut' how much of it each has: her; half as big, the lights behind her and how solid she is; a quarter as big, how far each place goes
 // her frame at p (0 to 1 each way): c what she adds to the screen, w how solid she is there
 vec4 her( sampler2D t, vec2 p ) {
   if ( p.x <= 0. || p.x >= 1. || p.y <= 0. || p.y >= 1. ) return vec4( 0. );
@@ -30,7 +29,7 @@ vec4 her( sampler2D t, vec2 p ) {
 }
 // how far what's at p goes till the next frame (in frames' widths and heights); from .5 on in the strip, how far the quickest thing goes that passes p on its way there
 vec2 goes( vec2 p, float at ) {
-  vec2 h = .75 / tex; vec2 q = vec2( clamp( p.x * .25, h.x, .25 - h.x ) + at, clamp( cut.x + cut.y + p.y * cut.z, cut.x + cut.y + h.y, 1. - h.y ) );
+  vec2 h = .75 / tex; vec2 q = vec2( clamp( p.x * .25, h.x, .25 - h.x ) + at, clamp( cut.x + cut.y + p.y * cut.z, cut.x + cut.y + h.y, cut.x + cut.y + cut.z - h.y ) );
   vec2 u = ( vec2( texture( a, q ).g, texture( a, q + vec2( .25, 0. ) ).g ) * 255. - 128. ) / 127.; return sign( u ) * u * u * far * apart / ( tex * vec2( 1., cut.x ) );
 }
 float unlike( vec4 A, vec4 B ) { return smoothstep( .18, .55, max( abs( A.a - B.a ), dot( abs( A.rgb - B.rgb ), vec3( .8 ) ) ) ); }
@@ -112,6 +111,8 @@ export function gels(css: string) {
 export type Light = {
   /** her frame's place in the canvas, in its pixels: x, y, wide, high */
   frame: readonly [number, number, number, number];
+  /** her frame's own height, in the film's pixels */
+  tall: number;
   /** the line she stands on in it, from its top (0 to 1) */
   foot: number;
   /** how far she is from the first picture to the second (0: at the first), how many frames apart they are, and the film's `far` */
@@ -159,7 +160,7 @@ export function makeScreen(canvas: HTMLCanvasElement): Screen {
   gl.enableVertexAttribArray(at);
   gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
   const u = (name: string) => gl.getUniformLocation(prog, name);
-  const at_ = Object.fromEntries(["a", "b", "size", "frame", "tex", "tween", "apart", "far", "lift", "beam", "flash", "foot", "span", "time", "shows", "spotAt", "left", "right", "spot"].map((n) => [n, u(n)])) as Record<string, WebGLUniformLocation | null>;
+  const at_ = Object.fromEntries(["a", "b", "size", "frame", "tex", "cut", "tween", "apart", "far", "lift", "beam", "flash", "foot", "span", "time", "shows", "spotAt", "left", "right", "spot"].map((n) => [n, u(n)])) as Record<string, WebGLUniformLocation | null>;
   const tex = [0, 1].map(() => {
     const t = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, t);
@@ -172,16 +173,18 @@ export function makeScreen(canvas: HTMLCanvasElement): Screen {
   return {
     put(which, p) {
       const x = tex[which];
-      const w = "naturalWidth" in p ? p.naturalWidth : p.width;
-      const h = "naturalHeight" in p ? p.naturalHeight : p.height;
+      const film = typeof VideoFrame === "function" && p instanceof VideoFrame;
+      const w = film ? p.displayWidth : "naturalWidth" in p ? p.naturalWidth : (p as ImageBitmap).width;
+      const h = film ? p.displayHeight : "naturalHeight" in p ? p.naturalHeight : (p as ImageBitmap).height;
       gl.activeTexture(gl.TEXTURE0 + which);
       gl.bindTexture(gl.TEXTURE_2D, x.t);
-      if (x.w === w && x.h === h) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGB, gl.UNSIGNED_BYTE, p);
-      else {
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, p);
-        x.w = w;
-        x.h = h;
-      }
+      // (a video's picture is on the graphics chip already: given whole, it's copied there and never comes by the page)
+      if (film) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, p);
+      else if (x.w === w && x.h === h) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGB, gl.UNSIGNED_BYTE, p as TexImageSource);
+      else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, p as TexImageSource);
+      // (one put after the other kind is a new one, not a part of it)
+      x.w = film ? -w : w;
+      x.h = h;
     },
     swap() {
       tex.reverse();
@@ -196,7 +199,10 @@ export function makeScreen(canvas: HTMLCanvasElement): Screen {
       const foot = l.frame[1] + l.frame[3] * l.foot;
       gl.uniform2f(at_.size, w, h);
       gl.uniform4f(at_.frame, ...l.frame);
-      gl.uniform2f(at_.tex, tex[0].w, tex[0].h);
+      // (seven quarters of her frame high; a video's has a line more, for an even number)
+      const used = l.tall > 0 ? (l.tall * 7) / 4 / tex[0].h : 1;
+      gl.uniform2f(at_.tex, Math.abs(tex[0].w), tex[0].h);
+      gl.uniform3f(at_.cut, (4 / 7) * used, (2 / 7) * used, used / 7);
       gl.uniform1f(at_.tween, l.tween);
       gl.uniform1f(at_.apart, l.apart);
       gl.uniform1f(at_.far, l.far);

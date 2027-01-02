@@ -67,6 +67,8 @@ export function PenaltyStamp({
   figure,
   scene = false,
   company,
+  watch = null,
+  doneWord,
 }: {
   call: PenaltyCall | null;
   onDone: () => void;
@@ -86,6 +88,13 @@ export function PenaltyStamp({
   scene?: boolean;
   /** Who can be asked over, with `figure` (online, `actions` holds the button). */
   company?: Company;
+  /**
+   * Online, and it is somebody else's: who drinks, quietly, over the game alone (the element given here), so that the one
+   * phone that slams and turns red is theirs (流氓十三张; with a dozen people nobody could tell whose it was). A tap puts it away.
+   */
+  watch?: Element | null;
+  /** What its button says, where there is more to say than Continue (流氓十三张: whose turn it is then). */
+  doneWord?: string;
 }) {
   const { ui, lang, sound } = useStore();
   const local = usePenaltyText();
@@ -120,7 +129,7 @@ export function PenaltyStamp({
   }, [joined]);
 
   useEffect(() => {
-    if (!call) return;
+    if (!call || watch) return;
     const [from, to] = call.glass ?? [1, call.kind === "safe" ? 1 : call.kind === "full" ? 0.02 : call.kind === "two" ? 0.5 : 0.72];
     setLevel(from);
     haptic([20, 40, 30]);
@@ -150,7 +159,7 @@ export function PenaltyStamp({
   doneRef.current = onDone;
   useEffect(() => {
     const root = layer.current;
-    if (!call || !root) return;
+    if (!call || !root || watch) return;
     const before = document.activeElement as HTMLElement | null;
     (root.querySelector<HTMLElement>(".stamp-foot .stamp-done") ?? root.querySelector<HTMLElement>(".stamp-foot button"))?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
@@ -172,7 +181,7 @@ export function PenaltyStamp({
       window.removeEventListener("keydown", onKey, true);
       if (before?.isConnected && (document.activeElement === document.body || root.contains(document.activeElement))) before.focus({ preventScroll: true });
     };
-  }, [call]);
+  }, [call, watch]);
 
   useLayoutEffect(() => {
     if (!call || !layer.current) return;
@@ -180,6 +189,16 @@ export function PenaltyStamp({
     if (reduced()) return;
     const safe = call.kind === "safe";
     const tl = gsap.timeline();
+    if (watch) {
+      tl.fromTo(layer.current, { opacity: 0 }, { opacity: 1, duration: 0.24 })
+        .fromTo(q(".stamp-figure"), { y: 40, scale: 0.7, opacity: 0 }, { y: 0, scale: 1, opacity: 1, duration: 0.5, ease: "back.out(1.5)" }, 0.06)
+        .fromTo([...q(".stamp-names"), ...q(".stamp-does"), ...q(".stamp-note"), ...q(".stamp-foot")], { y: 12, opacity: 0 }, { y: 0, opacity: 1, duration: 0.34, stagger: 0.06 }, 0.14);
+      entrance.current = tl;
+      return () => {
+        tl.kill();
+        entrance.current = null;
+      };
+    }
     tl.fromTo(layer.current, { opacity: 0 }, { opacity: 1, duration: 0.18 })
       .fromTo(q(".stamp-flash"), { opacity: safe ? 0.55 : 0.9 }, { opacity: 0, duration: 0.7, ease: "power2.out" }, 0.06)
       .fromTo(q(".stamp-names"), { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.35 }, 0.05)
@@ -196,7 +215,7 @@ export function PenaltyStamp({
       tl.kill();
       entrance.current = null;
     };
-  }, [call]);
+  }, [call, watch]);
 
   // Upright, the glass stands at the stage's right edge beside the stamp. It goes as high as it can
   // without covering a word of the stamp, and whatever comes next (the note, the buttons) moves down
@@ -268,21 +287,41 @@ export function PenaltyStamp({
             : ui("sip");
 
   const names = call.who.length ? call.who.join(lang === "zh" ? "、" : ", ") : penalty.isCustom ? ui("everyone") : ui("everyoneDrinks");
+  const cast =
+    figure &&
+    !safe &&
+    (company ? (
+      <div className="stamp-cast">
+        {company.stage}
+        <div className="stamp-figure">{figure}</div>
+      </div>
+    ) : (
+      <div className="stamp-figure">{figure}</div>
+    ));
+
+  if (watch)
+    return createPortal(
+      <div className="stamp-layer is-watch" ref={layer} role="status" onClick={onDone}>
+        <div className={`stamp-stage ${joined && !safe ? "has-company" : ""}`}>
+          {cast}
+          <div className="stamp-names">{nameNode ?? names}</div>
+          <p className="stamp-does">{penalty.isCustom && !safe ? [big, second].filter(Boolean).join(" ") : second}</p>
+          {(company?.note ?? call.note) && <p className="stamp-note">{company?.note ?? call.note}</p>}
+          {actions && (
+            <div className="stamp-foot" onClick={(e) => e.stopPropagation()}>
+              <div className="stamp-actions">{actions}</div>
+            </div>
+          )}
+        </div>
+      </div>,
+      watch,
+    );
 
   return createPortal(
-    <div className={`stamp-layer ${safe ? "is-safe" : ""} ${scene ? "is-scene" : ""}`} ref={layer} role="alertdialog" aria-live="assertive">
+    <div className={`stamp-layer ${safe ? "is-safe" : ""} ${scene ? "is-scene" : ""}`} ref={layer} role="alertdialog" aria-live="assertive" aria-label={[names, second || big].join(lang === "zh" ? "，" : ": ")}>
       <div className="stamp-flash" aria-hidden="true" />
       <div className={`stamp-stage ${joined && !safe ? "has-company" : ""}`}>
-        {figure &&
-          !safe &&
-          (company ? (
-            <div className="stamp-cast">
-              {company.stage}
-              <div className="stamp-figure">{figure}</div>
-            </div>
-          ) : (
-            <div className="stamp-figure">{figure}</div>
-          ))}
+        {cast}
         <div className="stamp-names">{nameNode ?? names}</div>
         <div className={`stamp-seal ${safe ? "stamp-safe" : ""} ${penalty.isCustom && !safe ? "stamp-custom" : ""}`}>
           <span className={`stamp-big ${lang === "zh" && !penalty.isCustom ? "zh-display" : "en-display"}`}>{big}</span>
@@ -301,7 +340,7 @@ export function PenaltyStamp({
             <>
               {!safe && company?.button}
               <button className="btn btn-moon btn-lg stamp-done" onClick={onDone}>
-                {ui("continue")}
+                {doneWord ?? ui("continue")}
               </button>
             </>
           )}
