@@ -121,7 +121,7 @@ export function Bags({ v, claim, where }: { v: RoomView; claim: Claim; where?: (
     const g = v.game!;
     if (!ready || c.win || c.open.some((o) => o.slot === i)) return press(-1);
     const sent = asked.current;
-    for (const [slot, when] of sent) if (c.open.some((o) => o.slot === slot) || now - when > 1500) sent.delete(slot);
+    for (const [slot, when] of sent) if (c.open.some((o) => o.slot === slot) || performance.now() - when > 1500) sent.delete(slot);
     if (sent.has(i) || (sent.size && counts(c).some((n) => n === BAG_MATCH - 1))) return press(-1);
     sent.set(i, performance.now());
     press(i);

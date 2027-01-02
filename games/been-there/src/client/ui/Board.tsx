@@ -15,7 +15,7 @@ import { Bags } from "./Bags";
 import { goneAt, useClaim } from "./claim";
 import { useHud, useSide, type Covered } from "./floats";
 import { usePot } from "./Pot";
-import type { Frame, Free } from "./frame";
+import { CLAIM_FIT, claimZoom } from "./frame";
 import { TURN_PUSH, ZOOM, useMapView } from "./mapView";
 import { LATE_MS, litSets, useNewSets } from "./Sets";
 import { useMidnight } from "./Midnight";
@@ -691,7 +691,7 @@ export function Board({
     look: zoomable ? (tapped ? { at: tapped.spaces[0], key: tapped.key, push: ZOOM.m } : (builtHere(v) ?? (isles3d ? boughtHere(v) : null) ?? bigRentHere(v))) : null,
     // (the space a question is about, above the play window: at the middle size at least, so the map can
     // go to it whichever side of the board it's on)
-    aim: ending ? { at: s.ps[finale!]?.pos ?? 0, key: "finale", push: big ? FINALE.far : FINALE.zoom, mine: true, r: TOKEN_R } : claimOn ? { at: 0, key: `claim${claimOn.key}`, push: big ? CLAIM_FIT.tv : claimZoom(frame, free), mine: true, r: 0 } : zoomable && asked?.look ? { at: asked.spaces[0], key: asked.key, push: ZOOM.m, mine: v.you.seats.includes(asked.who) } : zoomable && under ? { at: feast[0], key: `year${eve.m.at}`, push: w3d ? ZOOM.l : ZOOM.m, mine: false, r: YEAR.r } : null,
+    aim: ending ? { at: s.ps[finale!]?.pos ?? 0, key: "finale", push: big ? FINALE.far : FINALE.zoom, mine: true, r: TOKEN_R } : claimOn ? { at: 0, key: `claim${claimOn.key}`, push: big ? CLAIM_FIT.tv : claimZoom(frame.size, free), mine: true, r: 0 } : zoomable && asked?.look ? { at: asked.spaces[0], key: asked.key, push: ZOOM.m, mine: v.you.seats.includes(asked.who) } : zoomable && under ? { at: feast[0], key: `year${eve.m.at}`, push: w3d ? ZOOM.l : ZOOM.m, mine: false, r: YEAR.r } : null,
     // (where a point of the board shows in its square, the board leaning back as it rests)
     place: (x, y, rot) => {
       const p = project(x, y, resting(rot + (ending ? live.current.yaw : 0)), 1000);
@@ -993,11 +993,6 @@ function builtHere(v: RoomView): { at: number; key: string } | null {
   }
   return null;
 }
-
-/** The carousel's cases across, and with what comes up out of them, of the board's width: a phone's map comes as
- * near as shows them all in what's free of the screen, so each is as big under a finger as can be. */
-const CLAIM_FIT = { across: 0.53, up: 0.46, most: 2.6, tv: 1.32 };
-const claimZoom = (frame: Frame, free: Free) => Math.max(1, Math.min(CLAIM_FIT.most, free.w / (CLAIM_FIT.across * frame.size), free.h / (CLAIM_FIT.up * frame.size)));
 
 /** How close the map goes to the island of a city just bought, and for how long (ms): over to it, its landmark up
  * (world3d/isles.ts GROW), a look. */

@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { test } from "node:test";
-import { CITIES } from "../src/engine";
+import { BAG_KINDS, CITIES } from "../src/engine";
 import { CHARACTERS, MOOD_CELL } from "../src/client/art/characters";
 import { FIGURE, MAP_R, MARK, PLACES, figure, landmark } from "../src/client/art/flat";
 import made from "../src/client/art/flat.json" with { type: "json" };
@@ -43,10 +43,19 @@ test("the drawn board has a picture of every toy in each of its moods, of every 
     assert.ok(x < 0 && x + w > 0 && y < 0 && y + h >= -3 && y + h <= MARK.below * MARK.cell, `${id} stands on its foot`);
     assert.ok(landmark(id, 119).height > 10, id);
   }
+  // (更多规则's two: what the suitcases hold, a case of each team's colour, shut and open, the belt, and the heap at
+  // the lounge in three sizes. Fetched as they're first needed.)
+  const fortune = [...BAG_KINDS.map((b) => `bag-${b.id}`), ...[..."ABCDEF"].flatMap((x) => [`case-${x}`, `case-${x}-open`]), "belt", "pot-0", "pot-1", "pot-2"].map((f) => `${f}.webp`);
   const files = readdirSync(DIR);
-  assert.deepEqual(files.sort(), [...want].sort());
-  const kb = files.reduce((n, f) => n + statSync(DIR + f).size, 0) / 1024;
-  assert.ok(kb < 520, `${kb.toFixed(0)} KB`);
+  assert.deepEqual(files.sort(), [...want, ...fortune].sort());
+  const kb = (list: Iterable<string>) => [...list].reduce((n, f) => n + statSync(DIR + f).size, 0) / 1024;
+  assert.ok(kb(want) < 520, `${kb(want).toFixed(0)} KB`);
+  assert.ok(kb(fortune) < 90, `${kb(fortune).toFixed(0)} KB`);
+  // (a case is the same picture in every colour, so one doesn't jump as it's opened; the heaps grow)
+  const [w] = size("case-A.webp");
+  for (const x of "ABCDEF") for (const open of ["", "-open"]) assert.ok(Math.abs(size(`case-${x}${open}.webp`)[0] - w) <= 2, x + open);
+  const heaps = [0, 1, 2].map((k) => size(`pot-${k}.webp`));
+  assert.ok(heaps[0][1] < heaps[1][1] && heaps[1][1] < heaps[2][1]);
 });
 
 test("on the drawn board each city's plate is where the 3D islands have it, and a flight from any to any other goes over the sea, round the bank's island", async () => {

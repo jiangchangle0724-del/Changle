@@ -57,12 +57,9 @@ export function nextClaim(was: Claim | null, news: News, now: number, from: numb
   const opened = (c: Claim, p: Pick<Pend, "bags" | "open">): Claim => {
     const more = p.open.slice(c.open.length);
     if (!more.length) return c;
-    const open = [...c.open];
-    for (const slot of more) {
-      const last = open[open.length - 1];
-      open.push({ slot, kind: p.bags[slot], at: Math.max(now - c.up, CLAIM.ready, last ? last.at + APART : 0) });
-    }
-    return { ...c, open };
+    // (one that comes by itself opens at once, however soon after the last: that's a quick finger)
+    const first = Math.max(now - c.up, CLAIM.ready);
+    return { ...c, open: [...c.open, ...more.map((slot, i) => ({ slot, kind: p.bags[slot], at: first + i * APART }))] };
   };
   if (live && c?.key !== live.key) {
     // (a page that comes in the middle of one finds it up, with what's open already)
@@ -76,7 +73,7 @@ export function nextClaim(was: Claim | null, news: News, now: number, from: numb
       // (its owner has paid already, in the room's own numbers)
       if (!mine) c = { key: `e${done.id}`, who: e.p, from: e.from, up: from, open: [], win: null, has: cash(e.from) < 0 ? -1 : cash(e.from) + e.amount, pays: 0 };
       c = opened(c!, e);
-      c = { ...c, win: { kind: e.kind, at: c.open[c.open.length - 1].at + CALLED, amount: e.amount } };
+      c = { ...c, win: { kind: e.kind, at: Math.max(...c.open.map((o) => o.at)) + CALLED, amount: e.amount } };
     }
     played.add(done.id);
   }
@@ -128,7 +125,7 @@ export function useClaim(v: RoomView): Claim | null {
   const c = claimNow(v);
   const [, tick] = useState(0);
   const at = performance.now();
-  const next = c ? [c.up, c.up + CLAIM.ready, c.win ? c.up + c.win.at : 0, paidAt(c), c.win ? goneAt(c) - CLAIM.down : 0, goneAt(c)].filter((x) => x > at && x < Infinity).sort((a, b) => a - b)[0] : undefined;
+  const next = c ? [c.up, c.up + CLAIM.ready, ...c.open.map((o) => c.up + o.at), c.win ? c.up + c.win.at : 0, paidAt(c), c.win ? goneAt(c) - CLAIM.down : 0, goneAt(c)].filter((x) => x > at && x < Infinity).sort((a, b) => a - b)[0] : undefined;
   useEffect(() => {
     if (next === undefined) return;
     const id = window.setTimeout(() => tick((n) => n + 1), Math.max(0, next - performance.now()) + 4);
