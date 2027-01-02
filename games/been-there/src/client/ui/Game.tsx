@@ -9,7 +9,7 @@ import { getState, send, serverNow } from "../store";
 import { Assets } from "./Assets";
 import { PotCall, PotChip } from "./Pot";
 import { ClaimAsk, ClaimStrip } from "./Bags";
-import { Drop } from "./Drop";
+import { Drop, useDropPictures } from "./Drop";
 import { dropShows, useDrop } from "./falling";
 import { Board, moodOf, reducedMotion, thisGame } from "./Board";
 import { Btn, Countdown, GroupIcon, SeatChip, Sheet, TeamChip, TeamFace, hostOf, moneyOrHidden, seatName, teamOf, useCountdown } from "./common";
@@ -98,6 +98,7 @@ export function Game({ v }: { v: RoomView }) {
   // (a game that waits for its people asks nobody anything yet)
   // (while parcels come down, and till everyone has seen who caught what, nobody is asked anything: ui/falling.ts)
   const drop = useDrop(v);
+  useDropPictures(v);
   const falling = dropShows(drop) && drop!.stopped === null;
   const myMove =
     !g.gather &&

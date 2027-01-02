@@ -1204,6 +1204,8 @@ export class Room {
     g.worldCount = count + 1;
     g.worldAt = this.worldNext(this.now);
     this.holdTable(g, this.now + this.ms("worldCard"));
+    // (and a drop that would have come right after it comes a round later)
+    if (g.dropTurn != null && !this.st.settings.dropEvery) g.dropTurn = Math.max(g.dropTurn, s.turns + E.activePlayers(s).length);
     this.afterMove();
     return true;
   }
@@ -1255,6 +1257,8 @@ export class Room {
     if (!g || !this.dropWaits(g) || this.now < this.seenAt(g)) return false;
     const { settings } = this.st;
     g.dropTurn = this.dropNext(g.s.turns, settings.dropEvery ?? DROP.every);
+    // (one thing after another: the last landing's question gives way, and a world event isn't on its heels)
+    g.triviaDue = null;
     const at = this.now + DROP.fly * this.speed();
     g.drop = {
       id: this.st.nextId++,
@@ -1266,6 +1270,7 @@ export class Room {
       bots: g.seats.map((_, seat) => (g.s.ps[seat].out ? 0 : botCatch(() => this.env.random()))),
     };
     this.holdTable(g, at + (DROP.fall + DROP.late + DROP.show) * this.speed());
+    if (g.worldAt != null && !settings.worldEvery) g.worldAt = Math.max(g.worldAt, g.worldHold! + DROP.quiet * this.speed());
     this.dirty = true;
     return true;
   }

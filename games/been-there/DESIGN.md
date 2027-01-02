@@ -198,7 +198,7 @@ each has to keep doing:
 | File | What |
 | --- | --- |
 | `src/client/art/art.css` | The printed things' inks (paper, ink, map, dice, coins, banknotes, weather), their three fonts, and the board, posters and stamps. |
-| `src/client/hud.css`, `tv.css` | A player's screen (what floats over the table, the lobby, the sheets, the ending), and the big screen's. They come after `styles.css`. |
+| `src/client/hud.css`, `drop.css`, `tv.css` | A player's screen (what floats over the table, the lobby, the sheets, the ending), the drop's layer over all of it, and the big screen's. They come after `styles.css`. |
 | `src/client/styles.css` | The frame: changle.ca's night tokens (`--night`, `--dusk`, `--gel`...) and the names the screens use (`--bg`, `--surface`, `--accent`...), the fonts, buttons, panels and sheets, the board's place in the page, and the scenes (a move, the touchdown, cards, the quiz). |
 | `src/client/art/characters.tsx`, `flat.ts`, `flat.json`, `src/client/media/flat/`, `scripts/toys/flat.*` | The six characters and their moods; the pictures of the toys, the islands and the landmarks for the board without 3D, where each goes, and what makes them. |
 | `src/client/art/posters*.tsx`, `stamps.tsx` | The 22 city posters and passport stamps. |
@@ -1174,6 +1174,27 @@ site's own toys (`site/scripts/toy`), so the game looks like the rest of changle
   onto it once its token is down. Within a throw of it (2 to 12 spaces) a chip under the top bar says how
   many spaces on it lies; tapped, the map shows where. Taken, it goes off the top while the coins
   cross to the traveler, 休息室奖池！ and the sum over the board, and the bank's $100 is put down again.
+* **Parcels from the sky** (空投: `room/drop.ts` has the fall, `world3d/fall.ts` where that is on a screen,
+  `world3d/rain.ts` the 3D one, `ui/Drop.tsx` the page's part, `ui/falling.ts` its clock). The one moment
+  when everybody's hands are busy at once. A toy plane crosses the screen, its word under it (2.3 s:
+  time to look up and pick up the phone), clouds come down along the top, and out of them parcels
+  under striped parachutes, near ones bigger and quicker, turning and swinging, seen from below while
+  they're up there and from above as they go by. Everything that floats over the table steps aside for it.
+  A finger *down* has one, never on lifting: it swells and is gone in a fifth of a second, its sum
+  floats off it, three coins fly out of it and then all to the count at the top, which counts each as it
+  gets there; each in a run is a note higher. The crate takes three knocks, its lid further open at
+  each. Where a thing is is a sum both sides work out (the layer that draws it and the page that finds it
+  under a finger), so what the eye sees is what the finger gets, 13 px of forgiveness round it. Along the
+  bottom a column for each team grows as it catches: who's ahead, without a word to read, and live, since
+  each phone tells the room four times a second. All down, the columns come to the middle, the
+  highest gets its crown and the $50, and the coins go to the teams as the table comes back (3.2 s). A phone
+  that has never caught one has a ring round the first. The big screen shows the same sky and says to look at
+  the phones; a catch bursts there in its team's colour. Nobody can throw meanwhile, and a question that was
+  due gives way. With reduced motion nothing falls: each is in one place while it lasts.
+  It's drawn after the table with a light of its own and no perspective (a unit is a px), in the
+  colours things are made of, untoned: a toy on a sky, not a thing in the room. Under 60,000 triangles,
+  nothing to fetch; without the 3D layer the same models' pictures (`scripts/toys/drop.cjs`, 130 KB,
+  fetched once the game is a few turns old). Around Chinese New Year: red envelopes printed in gold, red sky.
 * **Every space of a walk has its note** (`sfx.step`): up the five notes of the theme's own scale, the last
   one the home note, so a throw is a little tune that ends where the token does.
 * **A city bought:** the owner's mark stamps down, its ink spreads out round it and sparks fly out of

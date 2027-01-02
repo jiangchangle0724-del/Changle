@@ -378,6 +378,7 @@ function tallyOf(x: unknown): Tally {
     bought: n(t.bought),
     auctionsWon: n(t.auctionsWon),
     quizWins: n(t.quizWins),
+    caught: t.caught === undefined ? 0 : n(t.caught),
     jail: n(t.jail),
   };
 }

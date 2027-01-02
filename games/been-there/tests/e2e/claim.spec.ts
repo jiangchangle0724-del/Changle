@@ -158,8 +158,20 @@ test("立体棋盘：小岛沉下去、转盘升上来，按钮正好盖在箱�
     });
   });
   expect(Math.max(...off)).toBeLessThan(14);
+  // What hangs over the open cases is as many as are open. (Looked at in the page, frame by frame: a slow machine has put
+  // the whole carousel away between one question from here and the next.)
+  await p.page.evaluate(() => {
+    const w = window as unknown as { __w3dClaim?: { items: number[] }; __alike?: number };
+    w.__alike = 0;
+    const look = () => {
+      const open = document.querySelectorAll(".bag.open").length;
+      if (open === (w.__w3dClaim?.items ?? []).reduce((a, b) => a + b, 0)) w.__alike = Math.max(w.__alike!, open);
+      requestAnimationFrame(look);
+    };
+    look();
+  });
   await expect.poll(async () => ((await p.page.locator(".tally .won").count()) ? true : void (await tap(p))), { timeout: 60_000, intervals: [200] }).toBe(true);
-  expect((await claim()).items.reduce((a, b) => a + b, 0)).toBe(await p.page.locator(".bag.open").count());
+  await expect.poll(() => p.page.evaluate(() => (window as unknown as { __alike: number }).__alike), { timeout: 10_000 }).toBeGreaterThanOrEqual(3);
   await expect(p.page.locator(".bags")).toHaveCount(0, { timeout: 20_000 });
   await expect.poll(async () => (await claim())?.up, { timeout: 20_000 }).toBe(false);
   expect(p.errors).toEqual([]);

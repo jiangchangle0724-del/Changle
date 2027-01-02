@@ -304,6 +304,47 @@ test("a pause in the middle of it: it goes on from where it stood; a saved game 
   assert.equal(c.dropIn, t.g.dropTurn! - t.g.s.turns);
 });
 
+test("one thing after another: a landing's question gives way to a drop, and a world event and a drop keep apart", () => {
+  const t = table(1, 2, { world: true, trivia: true, dropEvery: undefined });
+  const { g } = t;
+  // A world event due just as the plane comes: a minute after it's over. One due long after isn't moved.
+  for (let i = 0; i < 400 && g.s.turns < DROP.first - 1; i++) answer(t, 1);
+  g.worldAt = t.clock.t + 30_000;
+  for (let i = 0; i < 200 && !g.drop; i++) {
+    g.triviaDue ??= { city: "cairo", seat: 1, at: t.clock.t + 1e9 };
+    answer(t, 1);
+  }
+  assert.ok(g.drop);
+  assert.equal(g.triviaDue, null);
+  assert.ok(g.worldAt! >= g.worldHold! + DROP.quiet);
+  while (g.drop) t.step();
+  // A drop due just as the world turns upside down: a round later.
+  g.dropTurn = g.s.turns + 1;
+  g.worldAt = t.clock.t;
+  const count = g.worldCount!;
+  for (let i = 0; i < 400 && g.worldCount === count; i++) {
+    g.dropTurn = Math.max(g.dropTurn!, g.s.turns + 1);
+    answer(t, 1);
+  }
+  assert.equal(g.worldCount, count + 1);
+  assert.ok(g.dropTurn! >= g.s.turns + 3, `${g.dropTurn} from ${g.s.turns}`);
+  assert.ok(!g.drop);
+});
+
+test("what each team has caught over the game is counted, for the trip report", () => {
+  const t = table(1, 2, { dropEvery: 2, testRounds: 8 });
+  const sums = [0, 0, 0];
+  for (let i = 0; i < 4000 && !t.g.s.over; i++) {
+    const before = t.room.st.nextId;
+    if (t.g.drop) t.step();
+    else answer(t, 1);
+    for (const f of t.room.st.feed) if (f.id >= before && f.t === "game" && f.e.t === "drop") f.e.got.forEach((x, p) => (sums[p] += x));
+  }
+  assert.ok(t.g.s.over);
+  assert.ok(sums.some((x) => x > 0));
+  assert.deepEqual(t.g.tally!.map((x) => x.caught), sums);
+});
+
 test("a game to the target goes as much further as the drops bring in; the lobby says the same", () => {
   const goal = (settings: Partial<Settings>) => {
     const end = table(1, 2, settings).g.s.cfg.end;

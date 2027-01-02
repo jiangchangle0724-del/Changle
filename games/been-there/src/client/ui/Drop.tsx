@@ -6,13 +6,14 @@
 // The parcels are the 3D layer's (world3d/rain.ts) where there is one, pictures here where there isn't (scripts/toys/drop.cjs).
 // Either way where they are is worked out by the same sums (world3d/fall.ts), so a finger finds what the eye sees.
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { BIG, DROP, DROP_ALL, worthOf } from "../../room/drop";
+import { BIG, DROP, DROP_ALL, dropLook, worthOf } from "../../room/drop";
 import type { RoomView } from "../../room/protocol";
 import { file } from "../base";
 import { BUZZ, buzz } from "../controls";
 import { money, t } from "../i18n";
 import { reducedMotion } from "../motion";
 import { sfx } from "../sound";
+import { serverNow } from "../store";
 import { HALF, RAIN, ROOM, spotOf, under, type RainIn } from "../world3d/fall";
 import { TEAM_COLORS, seatName, teamOf } from "./common";
 import { PAYS, caughtHere, dropTime, onDrop, report, sumOf, type Drop as DropNow } from "./falling";
@@ -32,6 +33,18 @@ let caughtBefore = false;
 
 const pic = (name: string) => file(`flat/${name}.webp`);
 const nearly = (k: number) => 1 - (1 - k) ** 3;
+
+/** Fetch the pictures of what falls at this time of year ahead of the first drop, on a screen that will need them: once the
+ * game is a couple of turns old, when the page has nothing else to fetch. */
+export function useDropPictures(v: RoomView) {
+  const soon = v.settings.drops !== false && !!v.game && !v.game.s.over && v.game.s.turns >= 3;
+  useEffect(() => {
+    if (!soon || (stage.room !== null && !reducedMotion())) return;
+    const look = v.game?.drop?.look ?? dropLook(serverNow());
+    const each = [0, 1, 2, 3];
+    for (const name of [`plane-${look}`, "clouds", ...(look === "air" ? [...each.map((i) => `parcel-${i}`), "crate-0", "crate-1", "crate-2"] : each.map((i) => `envelope-${i}`))]) new Image().src = pic(name);
+  }, [soon]);
+}
 
 export function Drop({ v, d, big }: { v: RoomView; d: DropNow; big?: boolean }) {
   const seats = v.you.seats;

@@ -46,8 +46,10 @@ test("the drawn board has a picture of every toy in each of its moods, of every 
   // (更多规则's two: what the suitcases hold, a case of each team's colour, shut and open, the belt, and the heap at
   // the lounge in three sizes. Fetched as they're first needed.)
   const fortune = [...BAG_KINDS.map((b) => `bag-${b.id}`), ...[..."ABCDEF"].flatMap((x) => [`case-${x}`, `case-${x}-open`]), "belt", "pot-0", "pot-1", "pot-2"].map((f) => `${f}.webp`);
+  // (and what a drop rains down: tests/rain.test.ts weighs them)
+  const drop = [...[0, 1, 2, 3].flatMap((i) => [`parcel-${i}`, `envelope-${i}`]), "crate-0", "crate-1", "crate-2", "plane-air", "plane-red", "clouds"].map((f) => `${f}.webp`);
   const files = readdirSync(DIR);
-  assert.deepEqual(files.sort(), [...want, ...fortune].sort());
+  assert.deepEqual(files.sort(), [...want, ...fortune, ...drop].sort());
   const kb = (list: Iterable<string>) => [...list].reduce((n, f) => n + statSync(DIR + f).size, 0) / 1024;
   assert.ok(kb(want) < 520, `${kb(want).toFixed(0)} KB`);
   assert.ok(kb(fortune) < 90, `${kb(fortune).toFixed(0)} KB`);

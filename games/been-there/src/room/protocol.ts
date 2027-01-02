@@ -499,6 +499,8 @@ export interface Tally {
   auctionsWon: number;
   /** Quiz questions this seat answered first. */
   quizWins: number;
+  /** What it caught out of the sky, in dollars (drop.ts). Missing in games from before drops. */
+  caught?: number;
   /** Times sent to Immigration. */
   jail: number;
 }
@@ -514,6 +516,7 @@ export const emptyTally = (): Tally => ({
   bought: 0,
   auctionsWon: 0,
   quizWins: 0,
+  caught: 0,
   jail: 0,
 });
 
@@ -555,6 +558,13 @@ export function countEvent(tally: Tally[], e: GameEvent) {
     case "bonus": {
       const t = of(e.p);
       if (t && e.why === "trivia") t.quizWins += 1;
+      return;
+    }
+    case "drop": {
+      e.got.forEach((x, seat) => {
+        const t = of(seat);
+        if (t) t.caught = (t.caught ?? 0) + x;
+      });
       return;
     }
     case "jail": {

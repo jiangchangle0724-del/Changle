@@ -29,6 +29,8 @@ export const DROP = {
   bot: [42, 82],
   /** What came of the last move has been seen, its money too, this long after the token is down (ms). */
   after: 900,
+  /** No world event (engine/world.ts) for so long after one. */
+  quiet: 60_000,
   /** The plane comes over, and what to do is on the screen, this long (ms); then the first one falls… */
   fly: 2300,
   /** …one after another, this far apart… */

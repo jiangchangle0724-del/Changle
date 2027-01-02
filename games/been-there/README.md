@@ -61,6 +61,14 @@ $250) and the rival pays that. **休息室奖池 · The lounge's pot:** what tea
 fines and cards piles up at the Transit Lounge, with $100 of the bank's own; whoever lands there takes
 it all. With both about, a game to the target goes $500 further, and lasts as long as it did.
 
+**空投 · The drop** (`src/room/drop.ts`, a switch in 更多规则 too): after eight turns, and every twenty
+from then on, a plane comes over between two turns and throws parcels out on parachutes, and every
+phone at the table catches what it can, all at once: a tap has one ($5), the crate takes three ($40),
+some nine seconds in all. What a team's best phone caught the bank pays it, and the team with the most
+has $50 on top; a computer team catches 42 to 82 of every $100. It's there for everybody who is
+waiting for their turn. From a week before Chinese New Year to the Lantern Festival it rains red
+envelopes instead (红包雨). A game to the target goes another $500 further for it.
+
 How the game looks and moves, and what a design change has to keep: [DESIGN.md](DESIGN.md).
 
 ## How it sits inside changle.ca
@@ -257,6 +265,11 @@ minute). Nothing is downloaded: previews stream from Apple. `npm test` checks th
   of the pot and how much further a game to the target goes (`POT_SEED`, `POT_TARGET`) in
   `src/engine/fortune.ts`; how quickly a computer opens its cases (`botBag`, `bagsUp`, `bagsShow`) in
   `TIMING`; when things happen on the carousel (`CLAIM`) in `src/client/world3d/claim.ts`.
+* 空投: when one comes, how many parcels, what they're worth, how long they fall, what the computers
+  catch and how much further a game to the target goes (`DROP`), and the dates it rains red envelopes
+  (`NEW_YEAR`: the table ends in 2032, and a year that isn't in it has parcels) in `src/room/drop.ts`;
+  how big things are on a screen and how near a finger has to come (`HALF`, `SLOP`) in
+  `src/client/world3d/fall.ts`.
 * 世界大动荡 (world upheaval, in 更多规则, on unless the host turns it off): what each of the six does
   and the shares and amounts (`WORLD`, `CRASH_SHARE`, `AI_GIFT`, `WORLD_ROUNDS` in
   `src/engine/world.ts`; what it does at once is `worldEvent` in `src/engine/play.ts`), how often

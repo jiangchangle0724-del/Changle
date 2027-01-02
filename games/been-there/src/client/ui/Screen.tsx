@@ -10,7 +10,7 @@ import { audioReady, isMuted, sfx } from "../sound";
 import { send, serverNow, useApp } from "../store";
 import { useWakeLock } from "../wake";
 import { ClaimStrip } from "./Bags";
-import { Drop } from "./Drop";
+import { Drop, useDropPictures } from "./Drop";
 import { dropShows, useDrop } from "./falling";
 import { PotCall } from "./Pot";
 import { Board, flightToFly, moodOf, reducedMotion } from "./Board";
@@ -223,6 +223,7 @@ function TvGame({ v }: { v: RoomView }) {
   const idle = eve ? null : warn;
   // (somebody's suitcases going round in the middle of the board: what's out of them so far, in the column)
   const drop = useDrop(v);
+  useDropPictures(v);
   const claim = useClaim(v);
   const bags = claim && performance.now() >= claim.up - 2 ? claim : null;
   // With the 3D board in its room a drawn card comes off the real deck on the table and is held up for
