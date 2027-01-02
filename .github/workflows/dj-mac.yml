@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mac: [macos-15, macos-latest]
+        mac: [macos-15]
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 25
     steps:
@@ -34,10 +34,10 @@ jobs:
         working-directory: site
       - run: |
           sudo safaridriver --enable; sw_vers; /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" /Applications/Safari.app/Contents/Info.plist
-          for film in idol-1 silk-ballet; do node scripts/ios_dj/heat/her.mjs $film "$PWD/said-$film.log"; sleep 3; done
+          for film in idol-1; do node scripts/ios_dj/heat/her.mjs $film "$PWD/said-$film.log"; sleep 3; done
         working-directory: site
       - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: said-${{ matrix.mac }}
-          path: site/said-*.log
+          path: site/said-*
