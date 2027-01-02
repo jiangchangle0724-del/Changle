@@ -31,6 +31,9 @@ export default async (h) => {
   await h.wait(3000);
   h.say("the app by its icon is at", await where());
 
+  // (what the app's own page hears while another lies over it)
+  const LISTEN = `(() => { for (const what of ["visibilitychange", "pagehide", "pageshow", "blur", "focus"]) addEventListener(what, () => navigator.sendBeacon("${AWAY}/note?" + what + "=" + document.visibilityState), true); return 1; })()`;
+  await h.js(LISTEN);
   // 1. asked from the app's own page first, then gone to
   await h.js(`(fetch("${AWAY}/knock", { method: "POST", credentials: "include" }).then((r) => r.json()).then((j) => (document.title = j.nonce), (e) => (document.title = String(e))), 1)`);
   await h.wait(3000);
@@ -39,9 +42,22 @@ export default async (h) => {
   await h.wait(6000);
   await h.shot("knocked");
   h.say("gone there:", await where());
+  // (its X, on the left or on the right)
+  for (const [side, x] of [["left", 32], ["right", 370]]) {
+    h.say(`a finger at the top ${side}`);
+    await h.glass({ do: "tap", x, y: 84 });
+    await h.wait(3500);
+    await h.shot(`closed-${side}`);
+  }
+  h.say("closed:", await where(), await h.js("document.visibilityState").catch(String));
+  // (and gone to by a finger on a link)
+  await h.js(`(document.body.insertAdjacentHTML("afterbegin", '<a id="over" href="${AWAY}/?tapped" style="display:block;font:30px system-ui;padding:30px;background:#fd8">over</a>'), scrollTo(0, 0), 1)`).catch((e) => h.say(String(e).slice(0, 100)));
+  await h.tap("#over").catch((e) => h.say("no tap:", String(e).slice(0, 120)));
+  await h.wait(5000);
+  await h.shot("tapped");
 
   // 2. back in the app, and there again by itself over its own way in
-  await h.app("心里有数");
+  await h.app("心里有数").catch((e) => h.say("the icon again:", String(e).slice(0, 120)));
   await h.wait(6000);
   await h.shot("app-again");
   h.say("opened again by its icon:", await where());
