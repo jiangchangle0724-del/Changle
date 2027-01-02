@@ -1215,6 +1215,19 @@ export function bonus(s: GameState, p: number, amount: number, why: string): boo
 }
 
 /**
+ * 空投 (room/drop.ts): the bank pays every team what it caught, `got` by seat, and the one with the most `more` on top
+ * (each of them, when it's a draw; nobody, when nothing was caught). Outside the board's rules, like `bonus`.
+ */
+export function drop(s: GameState, got: number[], more: number) {
+  if (s.over) return;
+  const caught = s.ps.map((p, i) => (p.out ? 0 : Math.max(0, Math.round(got[i] ?? 0))));
+  const top = Math.max(...caught);
+  const best = top > 0 ? caught.flatMap((x, i) => (x === top ? [i] : [])) : [];
+  caught.forEach((x, i) => (s.ps[i].cash += x + (best.includes(i) ? more : 0)));
+  ev(s, { t: "drop", got: caught, best, more });
+}
+
+/**
  * Take up to `amount` from a team for the bank (outside the board's rules: a wrong answer in the
  * waiting teams' quiz). Never more than the team has, so it can't put anyone in debt. Returns what was taken.
  */

@@ -10,6 +10,8 @@ import { audioReady, isMuted, sfx } from "../sound";
 import { send, serverNow, useApp } from "../store";
 import { useWakeLock } from "../wake";
 import { ClaimStrip } from "./Bags";
+import { Drop } from "./Drop";
+import { dropShows, useDrop } from "./falling";
 import { PotCall } from "./Pot";
 import { Board, flightToFly, moodOf, reducedMotion } from "./Board";
 import { useClaim } from "./claim";
@@ -152,7 +154,7 @@ function TvLobby({ v }: { v: RoomView }) {
 function TvTeams({ v }: { v: RoomView }) {
   const g = v.game!;
   const s = g.s;
-  const hold = Math.max(moveInPlay(v)?.ready ?? 0, useClaim(v)?.pays ?? 0);
+  const hold = Math.max(moveInPlay(v)?.ready ?? 0, useClaim(v)?.pays ?? 0, useDrop(v)?.end?.pays ?? 0);
   const ps = useHeld(s.ps, hold);
   const worth = useHeld(g.worth, hold);
   const best = Math.max(...worth.map((w, seat) => (ps[seat].out ? -1 : (w ?? -1))));
@@ -220,12 +222,13 @@ function TvGame({ v }: { v: RoomView }) {
   const warn = useIdleWarn(v);
   const idle = eve ? null : warn;
   // (somebody's suitcases going round in the middle of the board: what's out of them so far, in the column)
+  const drop = useDrop(v);
   const claim = useClaim(v);
   const bags = claim && performance.now() >= claim.up - 2 ? claim : null;
   // With the 3D board in its room a drawn card comes off the real deck on the table and is held up for
   // the room to read (world3d/cards.ts), not laid over the middle of the board: unless the middle is
   // showing something else (TvCenter, below: an auction, a quiz, the silence, the turn clock).
-  const midBusy = !!g.auction || !!g.quiz || (!!g.silenceUntil && g.silenceUntil > v.now) || !!idle;
+  const midBusy = !!g.auction || !!g.quiz || (!!g.silenceUntil && g.silenceUntil > v.now) || !!idle || !!drop;
   const onTable = useTableCard(v, midBusy ? null : card);
   // The end: the table stays where it is (the same one, not built again), its camera on the winner.
   if (v.phase === "over")
@@ -241,7 +244,7 @@ function TvGame({ v }: { v: RoomView }) {
       </main>
     );
   return (
-    <main class="screen">
+    <main class={`screen${dropShows(drop) ? " drop-on" : ""}`}>
       <div class="tv-board" key="board">
         <Board
           v={v}
@@ -300,9 +303,10 @@ function TvGame({ v }: { v: RoomView }) {
           <Clock v={v} />
         </p>
       </div>
-      <MoneyFx v={v} after={Math.max(rideReady(move), claim?.pays ?? 0)} />
+      <MoneyFx v={v} after={Math.max(rideReady(move), claim?.pays ?? 0, drop?.end?.pays ?? 0)} />
       <Touchdown v={v} big after={rideEnd(move)} />
       <LocalSong v={v} />
+      {drop && <Drop key={drop.id} v={v} d={drop} big />}
       <ForfeitHold v={v} big />
       <SoundHint />
     </main>

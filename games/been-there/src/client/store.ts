@@ -72,7 +72,12 @@ export function onServer(msg: ServerMsg) {
   else if (msg.t === "saved") update({ saved: msg.code });
   else if (msg.t === "fatal") update({ fatal: msg.key });
   else if (msg.t === "react") showReaction({ id: msg.id, team: msg.team, r: msg.r });
+  else if (msg.t === "caught") for (const hear of catches) hear(msg);
 }
+
+/** Who wants to hear of another phone's catch as a drop falls (ui/falling.ts). */
+const catches = new Set<(m: Extract<ServerMsg, { t: "caught" }>) => void>();
+export const onCaught = (f: (m: Extract<ServerMsg, { t: "caught" }>) => void) => void catches.add(f);
 
 /** Server time now, in ms. */
 export const serverNow = () => Date.now() + state.offset;

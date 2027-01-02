@@ -28,8 +28,9 @@ import {
 } from "./protocol";
 import { BEAT, playMs, type Quick } from "./beats";
 import { readCarry, type Carried } from "./carry";
+import { DROP, botCatch, dropLook, readCatch, worthOf, type DropLook } from "./drop";
 import { FORFEITS } from "./party";
-import { readSetup, setRules } from "./setup";
+import { readSetup, setRules, targetMore } from "./setup";
 import { LEGACY_ORDER, SEEN_KEEP, TRIVIA_BY_ID, cleanSeen, pickTrivia } from "./trivia";
 
 export interface RoomEnv {
@@ -139,6 +140,20 @@ interface HeldForfeit {
   at: number;
 }
 
+/** A drop that's on (drop.ts). */
+interface Fall {
+  id: number;
+  seed: number;
+  look: DropLook;
+  /** When the first parcel sets out (till then the plane comes over). */
+  at: number;
+  /** What each phone has caught (by member), and the phones that have said that's all. */
+  by: Record<string, number[]>;
+  done: string[];
+  /** What the computer catches for each seat it plays for. */
+  bots: number[];
+}
+
 /**
  * Rio's dance for the `scores` decision up now. A person's team gets a ready card and starts the
  * lesson itself (Start, then a countdown on every screen); a computer team's is short and starts at once.
@@ -220,7 +235,12 @@ interface Game {
    */
   worldAt?: number | null;
   worldCount?: number;
+  /** (…and so do a drop, from the plane till everybody has seen who caught what.) */
   worldHold?: number;
+  /** 空投 (drop.ts): the turn of the game the next one is due at (null: none), and the one that's on. Missing in
+   * games from before them: none comes. */
+  dropTurn?: number | null;
+  drop?: Fall | null;
   /** When every screen has played the last throw (its ride and stamp, or a first visit's landing scene). */
   playedAt?: number;
   /** When its token is down on every screen and what came of it is showing (beats.ts): computer teams
@@ -330,6 +350,7 @@ export class Room {
   private env: RoomEnv;
   private direct: [string, ServerMsg][] = [];
   /** When each member last reacted (表情), in this copy of the room only: reactions aren't kept. */
+  private catchAt = new Map<string, number>();
   private reactAt = new Map<string, number>();
   private reactId = 0;
   private dirty = false;
@@ -410,6 +431,8 @@ export class Room {
         // (the next world event as long after the restart as it was due after the save; saves from before them start counting now)
         worldAt: room.st.settings.world === false ? null : worldIn === null ? null : now + (worldIn ?? TIMING.worldEvery * (room.st.settings.speed ?? 1)),
         worldHold: undefined,
+        dropTurn: room.st.settings.drops === false ? null : (g.dropTurn ?? g.s.turns + DROP.first),
+        drop: null,
         playedAt: undefined,
         movedAt: undefined,
         backAt: undefined,
@@ -732,6 +755,8 @@ export class Room {
         return;
       case "react":
         return this.react(m, msg.r);
+      case "catch":
+        return this.caught(m, msg);
       case "ears":
         if (m.role !== "screen" || !!m.deaf === (msg.on === false)) return;
         if (msg.on === false) m.deaf = true;
@@ -829,7 +854,8 @@ export class Room {
       case "act": {
         if (msg.d !== g.decision) return this.toast(id, "tooLate");
         const pd = g.s.pending;
-        if (!pd) return;
+        // (the sky is full of parcels: nobody throws)
+        if (!pd || g.drop) return;
         const waiting = E.whoMustAct(g.s);
         const seat = pickSeat(
           msg.seat,
@@ -1048,6 +1074,7 @@ export class Room {
       ...this.gameOf(s, order),
       endsAt: mode === "target" || testRounds ? null : now + mode * 60_000 * this.speed(),
       worldAt: this.worldFirst(now),
+      dropTurn: this.dropNext(0, this.st.settings.dropEvery ?? DROP.first),
     };
     this.refreshAway();
     this.afterMove();
@@ -1061,7 +1088,7 @@ export class Room {
     if (auctions === false) cfg.auctions = false;
     cfg.pot = pot !== false;
     cfg.bags = bags !== false;
-    if (cfg.pot && cfg.end.kind === "target") cfg.end = { kind: "target", amount: cfg.end.amount + E.POT_TARGET };
+    if (cfg.end.kind === "target") cfg.end = { kind: "target", amount: cfg.end.amount + targetMore(this.st.settings) };
     if (mode !== "target") {
       // Timed games end on the clock (see tick); 15-minute games deal two cities each.
       cfg.end = { kind: "rounds", rounds: 9999 };
@@ -1107,6 +1134,8 @@ export class Room {
       covered: {},
       worldAt: null,
       worldCount: 0,
+      dropTurn: null,
+      drop: null,
     };
   }
 
@@ -1134,6 +1163,7 @@ export class Room {
       triviaAsked: on.asked,
       worldAt: st.settings.world === false || on.worldIn === null ? null : now + on.worldIn,
       worldCount: on.worlds,
+      dropTurn: on.dropIn === null ? null : this.dropNext(on.s.turns, on.dropIn),
       ...(on.tally ? { tally: on.tally } : {}),
     };
     st.game = g;
@@ -1173,8 +1203,7 @@ export class Room {
     E.worldEvent(s, order?.length ? order[count % order.length] : undefined);
     g.worldCount = count + 1;
     g.worldAt = this.worldNext(this.now);
-    g.worldHold = this.now + this.ms("worldCard");
-    g.idleFrom = Math.max(g.idleFrom ?? 0, g.worldHold);
+    this.holdTable(g, this.now + this.ms("worldCard"));
     this.afterMove();
     return true;
   }
@@ -1185,17 +1214,120 @@ export class Room {
    * throwing sooner puts it off to the next turn).
    */
   private worldWaits(g: Game): boolean {
+    return g.worldAt != null && this.now >= g.worldAt && this.betweenTurns(g);
+  }
+
+  /** The start of a turn with no question up and nothing on every screen already, the game running. */
+  private betweenTurns(g: Game): boolean {
     const s = g.s;
     return (
-      g.worldAt != null &&
-      this.now >= g.worldAt &&
       !s.over &&
       !g.timeUp &&
       !this.stopped(g) &&
       s.pending?.k === "roll" &&
       s.ps[s.turn].dbl === 0 &&
-      !g.trivia
+      !g.trivia &&
+      !g.drop &&
+      this.now >= (g.worldHold ?? 0)
     );
+  }
+
+  // ---------- 空投 (drop.ts) ----------
+
+  /** The turn the next drop is due at, `after` so many more than `turns`; never with the switch off. */
+  private dropNext(turns: number, after: number): number | null {
+    return this.st.settings.drops === false ? null : turns + after;
+  }
+
+  /** A drop is due, and the table is free for one: it comes once the last move has been seen, and the computer waits for it. */
+  private dropWaits(g: Game): boolean {
+    return g.dropTurn != null && g.s.turns >= g.dropTurn && this.betweenTurns(g) && !this.worldWaits(g);
+  }
+
+  /** When the last move has been seen on every screen. (A computer's has no landing scene, only the walk and what it cost.) */
+  private seenAt(g: Game): number {
+    return g.backAt === undefined ? (g.movedAt ?? -Infinity) + DROP.after * this.speed() : Math.max(g.playedAt ?? 0, g.backAt);
+  }
+
+  /** The plane comes over. Nothing else goes on till everybody has seen who caught what. */
+  private dueDrop(): boolean {
+    const g = this.st.game;
+    if (!g || !this.dropWaits(g) || this.now < this.seenAt(g)) return false;
+    const { settings } = this.st;
+    g.dropTurn = this.dropNext(g.s.turns, settings.dropEvery ?? DROP.every);
+    const at = this.now + DROP.fly * this.speed();
+    g.drop = {
+      id: this.st.nextId++,
+      seed: Math.floor(this.env.random() * 2 ** 31),
+      look: settings.dropLook ?? dropLook(this.now),
+      at,
+      by: {},
+      done: [],
+      bots: g.seats.map((_, seat) => (g.s.ps[seat].out ? 0 : botCatch(() => this.env.random()))),
+    };
+    this.holdTable(g, at + (DROP.fall + DROP.late + DROP.show) * this.speed());
+    this.dirty = true;
+    return true;
+  }
+
+  /** Every screen has something to see till `at`: the computer's moves and the turn clock wait for it, and so does a question. */
+  private holdTable(g: Game, at: number) {
+    g.worldHold = at;
+    g.idleFrom = Math.max(g.idleFrom ?? 0, at);
+  }
+
+  /**
+   * What a phone has caught so far (all of it each time, `done` with the last): kept for its team, and told to everybody
+   * else, whose screens show how each team is doing. A few times a second at most.
+   */
+  private caught(m: Member, msg: Extract<ClientMsg, { t: "catch" }>) {
+    const g = this.st.game;
+    const d = g?.drop;
+    if (!g || !d || msg.id !== d.id || this.stopped(g)) return;
+    const seats = this.seatsFor(m);
+    const got = readCatch(msg.got);
+    if (!seats.length || !got) return;
+    const last = this.catchAt.get(m.id);
+    if (!msg.done && last !== undefined && this.now - last < TIMING.catchEvery) return;
+    this.catchAt.set(m.id, this.now);
+    const had = d.by[m.id] ?? [];
+    const all = [...new Set([...had, ...got])];
+    d.by[m.id] = all;
+    const fresh = all.filter((i) => !had.includes(i));
+    if (fresh.length)
+      for (const x of Object.values(this.st.members))
+        if (x.online > 0 && x.id !== m.id) for (const seat of seats) this.direct.push([x.id, { t: "caught", id: d.id, seat, sum: this.catchOf(g, seat), got: fresh }]);
+    if (!msg.done || d.done.includes(m.id)) return;
+    d.done.push(m.id);
+    this.dirty = true;
+  }
+
+  /** What a team has caught: its best phone's. The computer's share, when it's the computer that plays for it and no phone of its own caught anything. */
+  private catchOf(g: Game, seat: number): number {
+    const d = g.drop!;
+    if (g.s.ps[seat].out) return 0;
+    const phones = this.st.settings.hotseat ? Object.values(this.st.members) : this.teamMembers(g.seats[seat]);
+    const best = this.teamAt(seat)?.bot ? 0 : Math.max(0, ...phones.map((x) => worthOf(d.by[x.id] ?? [])));
+    return !best && this.botControlled(seat) ? d.bots[seat] : best;
+  }
+
+  /** When it's over: the last parcel is down and every phone that could catch has said what it has, or no more can come in. */
+  private dropOver(g: Game): number {
+    const d = g.drop!;
+    const down = d.at + DROP.fall * this.speed();
+    const all = Object.values(this.st.members).every((m) => !m.online || !this.seatsFor(m).length || d.done.includes(m.id));
+    return all ? down : down + DROP.late * this.speed();
+  }
+
+  /** The last one is down: the bank pays, every screen shows who caught what, and then the game goes on. */
+  private shareDrop() {
+    const g = this.st.game!;
+    const got = g.seats.map((_, seat) => this.catchOf(g, seat));
+    g.drop = null;
+    this.catchAt.clear();
+    E.drop(g.s, got, DROP.most);
+    g.worldHold = this.now + DROP.show * this.speed();
+    this.afterMove();
   }
 
   private pause(on: boolean) {
@@ -1267,6 +1399,7 @@ export class Room {
     if (g.triviaDue) g.triviaDue.at += shift;
     if (g.worldAt != null) g.worldAt += shift;
     if (g.worldHold !== undefined) g.worldHold += shift;
+    if (g.drop) g.drop.at += shift;
     if (g.playedAt !== undefined) g.playedAt += shift;
     if (g.movedAt !== undefined) g.movedAt += shift;
     if (g.backAt !== undefined) g.backAt += shift;
@@ -1314,7 +1447,7 @@ export class Room {
       this.push({ t: "game", e: q ? { ...e, q } : e });
       countEvent((g.tally ??= s.ps.map(() => emptyTally())), e);
       // Side events don't make anyone's pending decision stale.
-      if (e.t !== "manage" && e.t !== "trade" && e.t !== "bonus" && e.t !== "fine" && e.t !== "world") g.progress += 1;
+      if (e.t !== "manage" && e.t !== "trade" && e.t !== "bonus" && e.t !== "fine" && e.t !== "world" && e.t !== "drop") g.progress += 1;
       // (every screen plays a throw's ride and landing from now: the turn clock waits for them)
       if (e.t === "roll" || e.t === "move") {
         g.moveAt = now;
@@ -1420,8 +1553,8 @@ export class Room {
       return ok;
     });
     this.dirty = true;
-    // A world event that was waiting for the start of a turn (when its move hasn't to play first).
-    if (!s.over) this.dueWorld();
+    // A world event, or a drop, that was waiting for the start of a turn (when its move hasn't to play first).
+    if (!s.over && !this.dueWorld()) this.dueDrop();
   }
 
   /** Room-level reactions to game events: spectator bets and party forfeits. */
@@ -1683,7 +1816,7 @@ export class Room {
   private dueTrivia(): boolean {
     const g = this.st.game!;
     const due = g.triviaDue;
-    if (!due || this.now < due.at || g.trivia || this.stopped(g)) return false;
+    if (!due || this.now < due.at || g.trivia || g.drop || this.now < (g.worldHold ?? 0) || this.stopped(g)) return false;
     const s = g.s;
     const drop = () => {
       g.triviaDue = null;
@@ -1973,6 +2106,7 @@ export class Room {
           this.danceEnd(g),
           g.worldHold ?? 0,
           this.worldWaits(g) ? (g.playedAt ?? 0) : 0,
+          this.dropWaits(g) ? this.seenAt(g) : 0,
         );
         for (const seat of E.whoMustAct(s)) {
           const team = this.teamAt(seat);
@@ -1992,6 +2126,9 @@ export class Room {
         if (at > this.now) times.push(at);
       }
       if (g.worldHold !== undefined && g.worldHold > this.now) times.push(g.worldHold);
+      // …and so does a drop, which is shared out once it's down.
+      if (g.drop) times.push(this.dropOver(g));
+      else if (this.dropWaits(g)) times.push(this.seenAt(g));
       const clock = this.turnClock(g);
       if (clock) times.push(clock.at);
       // Announce when the computer starts covering for a team that dropped off.
@@ -2058,7 +2195,11 @@ export class Room {
       this.dirty = true;
       return true;
     }
-    if (this.dueWorld()) return true;
+    if (this.dueWorld() || this.dueDrop()) return true;
+    if (g.drop && now >= this.dropOver(g)) {
+      this.shareDrop();
+      return true;
+    }
     const pd = s.pending;
     if (!pd) return false;
     if (pd.k === "auction" && g.auction) return this.auctionStep();
@@ -2105,7 +2246,7 @@ export class Room {
     if (now < this.clearAt(pd.k)) return false;
     // (every screen is showing a world event's card, or one is about to come)
     if (g.worldHold !== undefined && now < g.worldHold) return false;
-    if (this.worldWaits(g)) return false;
+    if (this.worldWaits(g) || this.dropWaits(g)) return false;
     if (pd.k === "silence" && g.silenceUntil !== null && now < g.silenceUntil) return false;
     if (pd.k === "scores" && this.dancing()) return false;
     for (const seat of waiting) {
@@ -2193,6 +2334,7 @@ export class Room {
         world: st.settings.world !== false,
         pot: st.settings.pot !== false,
         bags: st.settings.bags !== false,
+        drops: st.settings.drops !== false,
       },
       members: members.map((x) => ({ id: x.id, name: x.name, team: x.team, role: x.role, online: x.online > 0, score: x.score, ...(x.deaf ? { deaf: true } : {}) })),
       teams,
@@ -2267,7 +2409,8 @@ export class Room {
     return {
       s: pub,
       seats: g.seats,
-      mustAct: E.whoMustAct(s),
+      // (while parcels fall, everybody's hands are full)
+      mustAct: g.drop ? [] : E.whoMustAct(s),
       decision: g.decision,
       startedAt: g.startedAt,
       endsAt: g.endsAt,
@@ -2289,6 +2432,17 @@ export class Room {
         g.dancePlan && s.pending?.k === "scores"
           ? { seat: s.pending.dancer, at: g.danceAt ?? null, count: g.dancePlan.count, ms: g.dancePlan.len, short: g.dancePlan.short, auto: g.danceAt == null ? g.dancePlan.auto : null }
           : null,
+      drop: g.drop
+        ? {
+            id: g.drop.id,
+            seed: g.drop.seed,
+            look: g.drop.look,
+            at: g.drop.at,
+            pace: this.speed(),
+            bots: g.seats.map((_, seat) => (this.botControlled(seat) ? g.drop!.bots[seat] : 0)),
+            mine: (m && g.drop.by[m.id]) ?? [],
+          }
+        : null,
       bets: g.bets && {
         seat: g.bets.seat,
         open: g.bets.open,

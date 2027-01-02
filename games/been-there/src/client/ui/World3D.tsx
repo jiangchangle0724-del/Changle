@@ -17,6 +17,8 @@ import type {
 import type { OwnerIn } from "../world3d/pins";
 import { dayDuring } from "../world3d/year";
 import { CLAIM, type ClaimIn } from "../world3d/claim";
+import type { RainIn } from "../world3d/fall";
+import { dropLook } from "../../room/drop";
 import type { DiceIn } from "../world3d/dice";
 import type { DrawIn } from "../world3d/cards";
 import { RBLD, angleOf, xy, type Rig } from "../art/RoundBoard";
@@ -27,6 +29,7 @@ import { file } from "../base";
 import { SLOW_KEY, keepAnyway } from "./want3d";
 import { CAM } from "./Ride";
 import { goneAt } from "./claim";
+import { dropTime } from "./falling";
 import { planMove, withTimes, type RidePlan } from "./ridePlan";
 import { stage } from "./stage3d";
 import { OWNER_PATH } from "../art/boardType";
@@ -134,6 +137,18 @@ function claimIn(now: number): ClaimIn | null {
   return { key: c.key, t, leaving: going > 0 ? going : null, open: c.open.filter((o) => o.at <= t), win: c.win && c.win.at <= t ? { kind: c.win.kind, at: c.win.at } : null, ...look };
 }
 
+/** All down and shared out, what's left of a drop goes off the screen after so long, in so long (ms). */
+const CLEARS = [260, 440];
+/** The drop as it is at `now` (performance.now(), ms), for the layer: null when there's none, and once it's gone. */
+function rainIn(now: number): RainIn | null {
+  const on = stage.rain;
+  if (!on) return null;
+  const { d, bursts } = on;
+  const going = d.end ? now - d.end.at - CLEARS[0] : -1;
+  if (going > CLEARS[1]) return null;
+  return { key: d.id, fall: d.fall, look: d.look, t: dropTime(d), leaving: going >= 0 ? going : null, knocks: d.knocks, bursts };
+}
+
 /** A test can put a team's dice in the hand (`window.__w3dHand`: its seat; with `__w3dDebug`): a
  * throw is answered at once on a test machine, the hand never seen. */
 function heldForTest(): { seat: number } | null {
@@ -180,6 +195,7 @@ export function World3D({
   big,
   cheer,
   claims,
+  drops,
   pot,
   onShown,
   onGone,
@@ -205,6 +221,8 @@ export function World3D({
   cheer?: { key: string; colors: string[]; at: number } | null;
   /** This game has baggage claims (the host's switch): the layer gets ready for one. */
   claims?: boolean;
+  /** …and drops. */
+  drops?: boolean;
   /** What lies at the Transit Lounge as this screen shows it, and the last time it was taken (null: nothing does in
    * this game). */
   pot?: { amount: number; took: number } | null;
@@ -566,6 +584,7 @@ export function World3D({
         stamp: stage.stamp ? { ...stage.stamp, t: now - stage.stamp.land } : null,
         orbit: stage.orbit,
         claim: claimIn(now),
+        rain: rainIn(now),
         pot: potRef.current && { x: POT_AT[0], y: POT_AT[1], ...potRef.current },
       };
     };
@@ -673,6 +692,8 @@ export function World3D({
             stage.diceAt = { key, x, y };
           },
           claims,
+          rains: drops ? dropLook(serverNow()) : null,
+          onRain: () => (stage.rained = performance.now()),
           onCases: (at) => {
             stage.cases = at;
           },

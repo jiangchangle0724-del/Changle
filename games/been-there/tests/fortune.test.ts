@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as E from "../src/engine";
 import { random } from "../src/engine/rng";
+import { DROP } from "../src/room/drop";
 import { Room } from "../src/room/room";
 import { TIMING, type ClientMsg, type Settings } from "../src/room/protocol";
 
@@ -184,8 +185,8 @@ function room(settings: Partial<Settings> = {}, people = 2) {
 test("a room: both rules are on unless the host turns them off, the target moves with the pot; nobody is told what's in a shut case", () => {
   const t = room();
   assert.deepEqual([t.g.s.cfg.pot, t.g.s.cfg.bags], [true, true]);
-  assert.deepEqual(t.g.s.cfg.end, { kind: "target", amount: E.TARGETS.more + E.POT_TARGET });
-  const off = room({ pot: false, bags: false });
+  assert.deepEqual(t.g.s.cfg.end, { kind: "target", amount: E.TARGETS.more + E.POT_TARGET + DROP.target });
+  const off = room({ pot: false, bags: false, drops: false });
   assert.deepEqual([off.g.s.cfg.pot, off.g.s.cfg.bags], [false, false]);
   assert.deepEqual(off.g.s.cfg.end, { kind: "target", amount: E.TARGETS.more });
   assert.deepEqual([t.view(1).settings.pot, off.view(1).settings.bags], [true, false]);

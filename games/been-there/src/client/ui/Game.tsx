@@ -9,6 +9,8 @@ import { getState, send, serverNow } from "../store";
 import { Assets } from "./Assets";
 import { PotCall, PotChip } from "./Pot";
 import { ClaimAsk, ClaimStrip } from "./Bags";
+import { Drop } from "./Drop";
+import { dropShows, useDrop } from "./falling";
 import { Board, moodOf, reducedMotion, thisGame } from "./Board";
 import { Btn, Countdown, GroupIcon, SeatChip, Sheet, TeamChip, TeamFace, hostOf, moneyOrHidden, seatName, teamOf, useCountdown } from "./common";
 import { Decision, isBare } from "./Decision";
@@ -94,14 +96,18 @@ export function Game({ v }: { v: RoomView }) {
   const [looking, setLooking] = useState(false);
   const gather = g.gather && !picking && (v.you.host || !!v.you.team);
   // (a game that waits for its people asks nobody anything yet)
+  // (while parcels come down, and till everyone has seen who caught what, nobody is asked anything: ui/falling.ts)
+  const drop = useDrop(v);
+  const falling = dropShows(drop) && drop!.stopped === null;
   const myMove =
     !g.gather &&
+    !drop &&
     (v.you.seats.some((x) => g.mustAct.includes(x)) ||
       (!!g.auction && v.you.seats.length > 0) ||
       (!!g.quiz && v.you.seats.includes(g.quiz.visitor)));
   // Something for this phone to answer: its move; for someone watching, the bet. (The waiting teams'
   // quiz pops up by itself, QuizPop.)
-  const betting = !g.gather && mySeat === undefined && !!g.bets?.open;
+  const betting = !g.gather && !drop && mySeat === undefined && !!g.bets?.open;
   const needs = myMove || betting;
   const incoming = g.trades.filter((o) => v.you.seats.includes(o.to)).length;
   // The team's own move plays on the board (ridePlan.ts): first-person, or flat. The question and the
@@ -117,7 +123,7 @@ export function Game({ v }: { v: RoomView }) {
   const playing = moveInPlay(v);
   // (and out of somebody's suitcases, as three alike burst over the carousel)
   const claim = useClaim(v);
-  const holdUntil = Math.max(riding ? readyAt : playing && !v.you.seats.includes(playing.seat) ? playing.ready : 0, claim?.pays ?? 0);
+  const holdUntil = Math.max(riding ? readyAt : playing && !v.you.seats.includes(playing.seat) ? playing.ready : 0, claim?.pays ?? 0, drop?.end?.pays ?? 0);
   const cashShown = useHeld(
     v.you.seats.reduce((a, x) => a + (s.ps[x]?.cash ?? 0), 0),
     holdUntil,
@@ -145,13 +151,17 @@ export function Game({ v }: { v: RoomView }) {
   const gathering = gather && !looking && !another && !menu;
   const sheetUp = another || gathering;
   // (a new player's tips, one at a time, while nothing else is up)
-  const quiet = riding || !!ride || !!claim || sheetUp || menu || fsGuide || (open && !bare) || g.paused || !!g.auction || !!g.trivia?.open;
+  const quiet = riding || !!ride || !!claim || !!drop || sheetUp || menu || fsGuide || (open && !bare) || g.paused || !!g.auction || !!g.trivia?.open;
   // (a phone held upright is first told that the board is bigger sideways)
   const [turn, hideTurn] = useTurn();
   const [tip, hideTip] = useTip(s, mySeat, quiet || turn);
   const card = useRef<HTMLElement>(null);
   useSheetDrag(card, () => setAway(askKey), open && !bare && !side);
   // Rio: the dancing team's phone shows the lesson full screen while it dances.
+  // (half-typed words wait, the keyboard down)
+  useEffect(() => {
+    if (drop) (document.activeElement as HTMLElement | null)?.blur?.();
+  }, [drop?.id]);
   const dance = useDanceClock(v);
   const dancingHere = !!dance && !dance.over && !g.gather && v.you.seats.includes(dance.seat);
   const show = (x: Panel | null) => {
@@ -192,7 +202,7 @@ export function Game({ v }: { v: RoomView }) {
     );
   return (
     <div
-      class={`game ${side ? "side-by" : "stacked"}${myMove ? " my-move" : ""}${open && !bare ? " play-open" : ""}${bare ? " bare-up" : ""}${ride ? " riding" : ""}${riding ? " away" : ""}${sheetUp ? " sheet-up" : ""}${tip ? " tip-up" : ""}${claimOn ? " claim-on" : ""}`}
+      class={`game ${side ? "side-by" : "stacked"}${myMove ? " my-move" : ""}${open && !bare ? " play-open" : ""}${bare ? " bare-up" : ""}${ride ? " riding" : ""}${riding ? " away" : ""}${sheetUp ? " sheet-up" : ""}${tip ? " tip-up" : ""}${claimOn ? " claim-on" : ""}${falling ? " drop-on" : ""}`}
     >
       <main class="stage" key="stage">
         <Board
@@ -342,6 +352,7 @@ export function Game({ v }: { v: RoomView }) {
       <QuizPop v={v} />
       {/* (over the card too: on its own turn a team would miss it) */}
       <WorldCard v={v} />
+      {drop && <Drop key={drop.id} v={v} d={drop} />}
       <ForfeitHold v={v} />
     </div>
   );

@@ -152,6 +152,8 @@ export type GameEvent =
   | { t: "news"; id: string; on: boolean }
   /** What lay at the Transit Lounge, taken (fortune.ts). */
   | { t: "pot"; p: number; amount: number }
+  /** What fell out of the sky is shared out: what each seat caught, and who had the most (`more` on top for each). */
+  | { t: "drop"; got: number[]; best: number[]; more: number }
   /** Three of a `kind` out of `from`'s suitcases, and what they cost it. `bags` and `open` as they were decided. */
   | { t: "bags"; p: number; from: number; kind: number; amount: number; bags: number[]; open: number[] }
   /**

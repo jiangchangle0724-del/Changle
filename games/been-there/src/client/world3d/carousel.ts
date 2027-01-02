@@ -31,10 +31,9 @@ import {
   Vector3,
   type Material,
 } from "three";
-import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { BAGS, BAG_KINDS } from "../../engine/fortune";
 import { CLAIM, caseAngle, lands, type ClaimIn } from "./claim";
+import { box, one, tint } from "./shape";
 
 const { PI, abs, cos, exp, hypot, max, min, sin } = Math;
 /** How far under the sea it waits (board units). */
@@ -48,28 +47,6 @@ const TILT = Math.atan((LEAN.in - LEAN.out) / (CLAIM.outer - CLAIM.inner));
  * to face the viewer (who looks down on it). Three alike line up over the sign, so far apart and so high. */
 const ITEM = { high: 66, big: 1.5, lean: -0.5 };
 const ROW = { apart: 88, high: 158, big: 2.1, each: 0.09 };
-
-/** One flat colour for the whole of a shape (the cases' shells stay white: each takes its instance's colour). */
-function tint(g: BufferGeometry, color: string): BufferGeometry {
-  const c = new Color(color);
-  const n = g.getAttribute("position").count;
-  const a = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
-  g.setAttribute("color", new BufferAttribute(a, 3));
-  return g;
-}
-/** Shapes made one: the same attributes on all of them (a rounded box has no index, a box has). */
-function one(parts: BufferGeometry[]): BufferGeometry {
-  const flat = parts.map((p) => {
-    const g = p.index ? p.toNonIndexed() : p;
-    g.deleteAttribute("uv");
-    return g;
-  });
-  const g = mergeGeometries(flat)!;
-  for (const p of [...parts, ...flat]) p.dispose();
-  return g;
-}
-const box = (w: number, h: number, d: number, r: number, smooth = 1) => new RoundedBoxGeometry(w, h, d, smooth, r);
 
 /** A case's own colour is its team's (its instance's); these are everybody's. */
 const TRIM = "#33303f";

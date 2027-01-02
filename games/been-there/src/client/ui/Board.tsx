@@ -878,7 +878,7 @@ export function Board({
           {claimOn && !w3d && <img class={`belt${claimOn.win && performance.now() > goneAt(claimOn) - CLAIM.down ? " going" : ""}`} src={file("flat/belt.webp")} alt="" aria-hidden="true" />}
         </div>
       </div>
-      {w3dWanted && lean > 0 && <World3D wrap={wrap} pan={pan} view={view} rig={rig} scale={tokenScale} dance={dance} teams={v.teams} flight={flightToFly(v)} startedAt={v.game?.startedAt ?? 0} big={!zoomable} cheer={party ?? cheer} claims={!!s.cfg.bags} pot={pot} onShown={setW3d} onGone={() => setNo3d(true)} onMiddle={setIsles3d} />}
+      {w3dWanted && lean > 0 && <World3D wrap={wrap} pan={pan} view={view} rig={rig} scale={tokenScale} dance={dance} teams={v.teams} flight={flightToFly(v)} startedAt={v.game?.startedAt ?? 0} big={!zoomable} cheer={party ?? cheer} claims={!!s.cfg.bags} drops={v.settings.drops !== false} pot={pot} onShown={setW3d} onGone={() => setNo3d(true)} onMiddle={setIsles3d} />}
       {claimOn && !ride && <Bags key={claimOn.key} v={v} claim={claimOn} where={w3d ? undefined : onScreen} />}
       {zoomable && w3dWanted && <Curtain up={!w3d && !no3d && !ride && !throwing} />}
       {/* (what's drawn over the middle of the board moves with the big screen's camera on a move) */}

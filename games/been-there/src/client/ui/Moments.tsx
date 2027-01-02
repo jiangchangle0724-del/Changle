@@ -446,6 +446,7 @@ export function moneyOf(e: GameEvent, pot = false): { from: number; to: number; 
   if ((e.t === "passport" || e.t === "bonus") && e.amount > 0) return [{ from: BANK, to: e.p, amount: e.amount }];
   if (e.t === "pot" && e.amount > 0) return [{ from: POT, to: e.p, amount: e.amount }];
   if (e.t === "bags" && e.amount > 0) return [{ from: e.from, to: e.p, amount: e.amount }];
+  if (e.t === "drop") return e.got.flatMap((x, seat) => (x ? [{ from: BANK, to: seat, amount: x + (e.best.includes(seat) ? e.more : 0) }] : []));
   if (e.t === "fine" && e.amount > 0) return [{ from: e.p, to: BANK, amount: e.amount }];
   if (e.t === "trade")
     return [

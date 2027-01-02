@@ -8,7 +8,8 @@
 import qrcode from "qrcode-generator";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { MAX_TEAMS, MAX_TEAM_SIZE, TIMING, TRIVIA_PRIZE, TRIVIA_WRONG, type RoomView, type TeamView } from "../../room/protocol";
-import { POT_TARGET, START_CASH, START_CASH_CHOICES, TARGETS, type CashChoice, type Mode, type StyleId } from "../../engine";
+import { targetMore } from "../../room/setup";
+import { START_CASH, START_CASH_CHOICES, TARGETS, type CashChoice, type Mode, type StyleId } from "../../engine";
 import { getAlone, type Kept } from "../alone";
 import { backToTable, file, joinUrl, onChangle, served, tableFrom } from "../base";
 import { CHARACTERS } from "../art/characters";
@@ -455,7 +456,7 @@ function TeamSheet({ v, team, demo, onClose }: { v: RoomView; team: TeamView; de
 /** The game's rules the host can change: how it ends, forfeits, news, the quiz, and the more rules. */
 function RulesSheet({ v, onClose }: { v: RoomView; onClose: () => void }) {
   const st = v.settings;
-  const set = (s: Partial<Record<"party" | "news" | "trivia" | "auctions" | "hideCash" | "world" | "pot" | "bags", boolean>>) => send({ t: "settings", ...s });
+  const set = (s: Partial<Record<"party" | "news" | "trivia" | "auctions" | "hideCash" | "world" | "pot" | "bags" | "drops", boolean>>) => send({ t: "settings", ...s });
   return (
     <Sheet title={t("gameRules")} onClose={onClose}>
       <div class="rules-sheet">
@@ -480,6 +481,7 @@ function RulesSheet({ v, onClose }: { v: RoomView; onClose: () => void }) {
           hint={t("triviaSwitchHint", { mins: TIMING.triviaEvery / 60_000, amount: money(TRIVIA_PRIZE), fine: money(TRIVIA_WRONG) })}
         />
         <Switch on={st.bags !== false} onChange={(bags) => set({ bags })} label={t("bagsSwitch")} hint={t("bagsSwitchHint")} />
+        <Switch on={st.drops !== false} onChange={(drops) => set({ drops })} label={t("dropsSwitch")} hint={t("dropsSwitchHint")} />
         <Switch on={st.pot !== false} onChange={(pot) => set({ pot })} label={t("potSwitch")} hint={t("potSwitchHint")} />
         <Switch on={st.world !== false} onChange={(world) => set({ world })} label={t("worldSwitch")} hint={t("worldSwitchHint")} />
         <Switch on={st.auctions !== false} onChange={(auctions) => set({ auctions })} label={t("auctionsSwitch")} hint={t("auctionsSwitchHint")} />
@@ -504,9 +506,9 @@ function RulesSheet({ v, onClose }: { v: RoomView; onClose: () => void }) {
   );
 }
 
-/** A game to the target: the targets with the host's starting cash, and the lounge's pot (they move them). */
+/** A game to the target: the targets with the host's starting cash, the lounge's pot and the drops (they move them). */
 function targets(v: RoomView) {
-  const diff = START_CASH_CHOICES[v.settings.cash ?? "normal"] - START_CASH + (v.settings.pot === false ? 0 : POT_TARGET);
+  const diff = START_CASH_CHOICES[v.settings.cash ?? "normal"] - START_CASH + targetMore(v.settings);
   return { amount: money((v.teams.length === 2 ? TARGETS.two : TARGETS.more) + diff), two: money(TARGETS.two + diff) };
 }
 
@@ -520,6 +522,7 @@ function rulesNow(v: RoomView): string[] {
     ...(st.hideCash ? [t("rule_hideCash")] : []),
     ...(st.bags === false ? [t("rule_noBags")] : []),
     ...(st.pot === false ? [t("rule_noPot")] : []),
+    ...(st.drops === false ? [t("rule_noDrops")] : []),
     ...(st.world === false ? [t("rule_noWorld")] : []),
   ];
 }

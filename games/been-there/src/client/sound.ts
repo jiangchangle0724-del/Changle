@@ -765,6 +765,48 @@ export const sfx = {
     chord([349.2, 440, 523.3, 698.5], 1, { type: "triangle", vol: 0.06, at: end });
     bell(1396.9, { at: end, vol: 0.05, dur: 1.4 });
   },
+  /** A drop (ui/Drop.tsx): the plane from one side to the other, its parachutes opening behind it, and a rising call. */
+  dropIn: () => {
+    chord([98, 147, 196], 2.1, { vol: 0.1, detune: 9 });
+    swell(2.1, { type: "lowpass", freq: 240, sweep: 620, vol: 0.07 });
+    [1.15, 1.36, 1.55, 1.72].forEach((at, i) => burst(0.13, { type: "bandpass", freq: 520 + i * 90, sweep: 1500, q: 0.8, vol: 0.085, at }));
+    [523.3, 698.5, 880, 1046.5].forEach((f, i) => bar(f, { at: 1.62 + i * 0.11, vol: 0.085 }));
+  },
+  /** One caught: a pop and a coin, a note higher for each in a run (`quiet`: the big screen's, everybody's together). */
+  caught: (n: number, quiet = false) => {
+    const f = LADDER[Math.min(LADDER.length - 1, 3 + Math.max(0, n))];
+    const k = quiet ? 0.6 : 1;
+    if (!quiet) tone(260, 0.07, { vol: 0.1, slide: 640 });
+    bar(f, { at: quiet ? 0 : 0.03, vol: 0.085 * k, dur: 0.2 });
+    burst(0.02, { type: "bandpass", freq: 4200, q: 6, vol: 0.05 * k, at: 0.05 });
+    tone(f * 2, 0.16, { type: "triangle", vol: 0.03 * k, at: 0.06 });
+  },
+  /** A knock on the big one: on its wood, the lid a little further up each time. */
+  knock: (n: number) => {
+    burst(0.05, { type: "lowpass", freq: 760, vol: 0.26 });
+    tone(150 + n * 26, 0.12, { vol: 0.2, slide: 92 });
+    tone(330 + n * 90, 0.18, { type: "triangle", vol: 0.05, slide: 520 + n * 160, at: 0.03 });
+  },
+  /** …and it bursts: a crash of wood, and coins all the way up. */
+  jackpot: () => {
+    burst(0.16, { type: "lowpass", freq: 1100, vol: 0.28 });
+    burst(0.22, { type: "highpass", freq: 3200, vol: 0.07, at: 0.02 });
+    LADDER.slice(4).forEach((f, i) => bar(f, { at: 0.06 + i * 0.045, vol: 0.06, dur: 0.18 }));
+    chord([349.2, 523.3, 698.5, 880], 0.9, { type: "triangle", vol: 0.07, at: 0.3 });
+    bell(1396.9, { at: 0.48, vol: 0.05, dur: 1.2 });
+  },
+  /** All of it down: a roll as the columns come up, then who had the most (`won`: it's this phone's). */
+  dropOut: (any: boolean, won: boolean, at: number) => {
+    for (let i = 0; i < 9; i++) burst(0.03, { type: "bandpass", freq: 900, q: 1.2, vol: 0.05 + i * 0.008, at: (i * at) / 10 });
+    if (!any) return tone(330, 0.5, { type: "triangle", vol: 0.06, slide: 196, at });
+    if (won) {
+      chord([349.2, 440, 523.3, 698.5, 880], 1.1, { type: "triangle", vol: 0.08, at });
+      [1046.5, 1396.9, 1760].forEach((f, i) => bell(f, { at: at + 0.05 + i * 0.1, vol: 0.045, dur: 1.2 }));
+    } else {
+      chord([349.2, 440, 523.3], 0.8, { type: "triangle", vol: 0.055, at });
+      bell(1046.5, { at: at + 0.06, vol: 0.035, dur: 0.9 });
+    }
+  },
   /** A building sold back: a creak, and it sinks back into the ground with a falling thud. */
   sink: () => {
     tone(330, 0.5, { type: "triangle", vol: 0.05, slide: 165 });

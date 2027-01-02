@@ -5,6 +5,7 @@ import { test } from "node:test";
 import * as E from "../src/engine";
 import { random } from "../src/engine/rng";
 import { TIMING, TRIVIA_PRIZE, TRIVIA_WRONG, type ClientMsg, type RoomView, type ServerMsg } from "../src/room/protocol";
+import { DROP } from "../src/room/drop";
 import { Room, type RoomEnv } from "../src/room/room";
 import { playMs } from "../src/room/beats";
 import { FORFEITS } from "../src/room/party";
@@ -1845,7 +1846,7 @@ test("more rules: the starting cash the host picks; a game to the target moves i
     t.send(ps[0], { t: "start" });
     const s = t.game.s;
     s.ps.forEach((p, i) => assert.equal(p.cash, start + s.cfg.seatBonus[i]));
-    assert.deepEqual(s.cfg.end, { kind: "target", amount: E.TARGETS.more + E.POT_TARGET + start - E.START_CASH });
+    assert.deepEqual(s.cfg.end, { kind: "target", amount: E.TARGETS.more + E.POT_TARGET + DROP.target + start - E.START_CASH });
   }
   // A timed game keeps its clock; and a room from before the choice starts with $1,500.
   const t = new Table({ mode: 60 });

@@ -53,7 +53,7 @@ await copyFile("src/client/app.webmanifest", `${out}/app.webmanifest`);
 const FONT_FILES = ["unbounded.woff2", "figtree.woff2", "zcool.woff2", "bigshoulders.woff2", "spacemono-400.woff2", "spacemono-700.woff2"];
 const fontMark = markOf(...(await Promise.all(FONT_FILES.map((f) => readFile(`src/client/fonts/${f}`)))));
 const appCss = async () =>
-  (await readFile("src/client/fonts/fonts.css", "utf8")) + (await readFile("src/client/art/art.css", "utf8")) + (await readFile("src/client/styles.css", "utf8")) + (await readFile("src/client/hud.css", "utf8")) + (await readFile("src/client/tv.css", "utf8"));
+  (await readFile("src/client/fonts/fonts.css", "utf8")) + (await readFile("src/client/art/art.css", "utf8")) + (await readFile("src/client/styles.css", "utf8")) + (await readFile("src/client/hud.css", "utf8")) + (await readFile("src/client/drop.css", "utf8")) + (await readFile("src/client/tv.css", "utf8"));
 await mkdir(`${out}/fonts`, { recursive: true });
 for (const f of FONT_FILES) await copyFile(`src/client/fonts/${f}`, `${out}/fonts/${f}`);
 const css = (await appCss()).replace(/url\((fonts\/[\w-]+\.woff2)\)/g, `url($1?v=${fontMark})`);

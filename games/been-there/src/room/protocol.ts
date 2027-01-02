@@ -1,5 +1,6 @@
 // What phones, the big screen and the server say to each other.
 import type { Action, CashChoice, GameEvent, GameState, ManageKind, Mode, Offer, Pending, Player, StyleId, Text, WorldId } from "../engine";
+import type { DropLook } from "./drop";
 
 export type Lang = "zh" | "en";
 export type Role = "player" | "screen";
@@ -83,6 +84,8 @@ export const TIMING = {
    * in all; the table waits for it (the computer's moves, the turn clock).
    */
   worldCard: 7_000,
+  /** 空投 (drop.ts has its own times): a phone tells what it has caught this often at most. */
+  catchEvery: 220,
   /**
    * The turn clock: when the team the game is waiting for does nothing on a decision for this long,
    * everyone sees a countdown…
@@ -147,6 +150,11 @@ export interface Settings {
    * saves from before them. */
   pot?: boolean;
   bags?: boolean;
+  /** 空投 (room/drop.ts): on unless the host turns it off. Missing (on) in rooms and saves from before it. */
+  drops?: boolean;
+  /** Tests only: turns between drops (and before the first) instead of DROP's, and what falls instead of what's in season. */
+  dropEvery?: number;
+  dropLook?: DropLook;
   /** Tests only: ms between world events (the first too) instead of TIMING's, and which come, in turn. */
   worldEvery?: number;
   worldOrder?: WorldId[];
@@ -165,7 +173,7 @@ export interface Settings {
 }
 
 /** The rules a host may change before a game (any of them). */
-export type Rules = Partial<Pick<Settings, "mode" | "party" | "news" | "trivia" | "cash" | "auctions" | "hideCash" | "world" | "pot" | "bags">>;
+export type Rules = Partial<Pick<Settings, "mode" | "party" | "news" | "trivia" | "cash" | "auctions" | "hideCash" | "world" | "pot" | "bags" | "drops">>;
 
 /** A room opened by 邀请好友 on the one-phone game's start page: the table as it was set there. */
 export interface Setup {
@@ -199,6 +207,8 @@ export interface Carry {
   since: number;
   worldIn: number | null;
   worlds: number;
+  /** In how many turns its next drop is due (null: none). */
+  dropIn: number | null;
   /** The waiting teams' questions it has asked (ids), and what each seat has done (the finale's report card). */
   asked: string[];
   tally: Tally[] | null;
@@ -249,6 +259,8 @@ export type ClientMsg =
   | { t: "forfeit"; id: number; op: "done" | "skip" }
   /** Rio: the dancing team is ready (its Start button): the countdown begins, then the lesson. */
   | { t: "dance-go" }
+  /** 空投: everything this phone has caught of the drop `id` so far (drop.ts: places in its fall); `done`: it's down. */
+  | { t: "catch"; id: number; got: number[]; done?: boolean }
   /** A preset reaction (表情): the team's character with a mood and its word. No typing. */
   | { t: "react"; r: ReactionId }
   | { t: "save" }
@@ -267,7 +279,9 @@ export type ServerMsg =
   | { t: "pong"; now: number }
   | { t: "fatal"; key: string }
   /** Someone's reaction, to every page in the room as it happens (never kept in the room). */
-  | { t: "react"; id: number; team: string; r: ReactionId };
+  | { t: "react"; id: number; team: string; r: ReactionId }
+  /** 空投: what another phone has just caught of the drop `id` (`got`), and what its team has now. */
+  | { t: "caught"; id: number; seat: number; sum: number; got: number[] };
 
 /** A feed item: an engine event or a room event, numbered so clients can animate new ones. */
 export type FeedItem = { id: number; at: number } & (
@@ -445,10 +459,27 @@ export interface GameView {
   peek: number[] | null;
   /** Rio: a team's dance, the judges' buttons waiting until it's over. */
   dance: DanceView | null;
+  /** 空投: the one that's on (drop.ts). */
+  drop: DropView | null;
   bets: { seat: number; open: boolean; yes: number; no: number; mine: boolean | null } | null;
   worth: number[];
   /** What each seat did over the game (the finale's report card, 战报): only once the game is over. */
   tally: Tally[] | null;
+}
+
+/** A drop that's on: everything else about its fall is worked out from `seed` (drop.ts fallOf). */
+export interface DropView {
+  id: number;
+  seed: number;
+  look: DropLook;
+  /** When the first parcel sets out (server time). */
+  at: number;
+  /** How long its times are: 1 (a test's may be shorter). */
+  pace: number;
+  /** What the computer will have caught for each seat it plays for. */
+  bots: number[];
+  /** What this phone has said it caught (a page that was loaded again goes on from there). */
+  mine: number[];
 }
 
 /** What one seat did over a game, kept by the room for the finale's report card (战报). */

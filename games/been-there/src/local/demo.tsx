@@ -9,6 +9,7 @@ import { render } from "preact";
 import { netWorth } from "../engine";
 import { WORLD_IDS, type WorldId } from "../engine/world";
 import { carryOf } from "../room/carry";
+import type { DropLook } from "../room/drop";
 import type { ClientMsg, RoomView } from "../room/protocol";
 import { Room, type RoomState } from "../room/room";
 import { triviaSources } from "../room/trivia";
@@ -51,11 +52,11 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 /**
  * Tests only: a browser test can script the dice (thrown in the order the teams were made), the pace
  * and the world events (how often, in ms, and which) before the page loads,
- * `window.__demoTest = { dice: [4, 5], speed: 0.3, worldEvery: 4000, worldOrder: ["meteor"] }`, as it
+ * `window.__demoTest = { dice: [4, 5], speed: 0.3, worldEvery: 4000, worldOrder: ["meteor"], dropEvery: 2, dropLook: "red" }`, as it
  * fixes the map's sun with `__sunAt`. Anything else there is ignored.
  */
-function testSettings(): { dice?: number[]; inOrder?: boolean; speed?: number; worldEvery?: number; worldOrder?: WorldId[] } {
-  const t = (globalThis as { __demoTest?: { dice?: unknown; speed?: unknown; worldEvery?: unknown; worldOrder?: unknown } }).__demoTest;
+function testSettings(): { dice?: number[]; inOrder?: boolean; speed?: number; worldEvery?: number; worldOrder?: WorldId[]; dropEvery?: number; dropLook?: DropLook } {
+  const t = (globalThis as { __demoTest?: { dice?: unknown; speed?: unknown; worldEvery?: unknown; worldOrder?: unknown; dropEvery?: unknown; dropLook?: unknown } }).__demoTest;
   if (!t || typeof t !== "object") return {};
   const dice = Array.isArray(t.dice) && t.dice.length && t.dice.every((d) => Number.isInteger(d) && d >= 1 && d <= 6) ? (t.dice as number[]) : null;
   const speed = typeof t.speed === "number" && t.speed > 0 && t.speed <= 1 ? t.speed : null;
@@ -66,6 +67,8 @@ function testSettings(): { dice?: number[]; inOrder?: boolean; speed?: number; w
     ...(speed ? { speed } : {}),
     ...(every ? { worldEvery: every } : {}),
     ...(order.length ? { worldOrder: order } : {}),
+    ...(typeof t.dropEvery === "number" && t.dropEvery > 0 ? { dropEvery: Math.ceil(t.dropEvery) } : {}),
+    ...(t.dropLook === "air" || t.dropLook === "red" ? { dropLook: t.dropLook } : {}),
   };
 }
 

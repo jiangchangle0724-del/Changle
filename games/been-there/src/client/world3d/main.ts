@@ -58,6 +58,9 @@ import { Pot } from "./pot";
 import { INK, Stamp3D, type StampIn } from "./stamp";
 import { bakePrint, type BoardPrint, type Paper, type PrintIn } from "./print";
 import { Room, type RoomNow } from "./room";
+import { MATTER, Rain } from "./rain";
+import type { RainIn } from "./fall";
+import type { DropLook } from "../../room/drop";
 import { askOnly, askScene, askShadows, built, open, pictures, sliceFor } from "./warm";
 import { RISE, dimDuring, type Shell } from "./year";
 
@@ -169,6 +172,8 @@ export interface FrameIn {
   /** What lies at the Transit Lounge, where that is (board units), and when it was last taken (another number,
    * another time): pot.ts. Null: nothing does in this game. */
   pot?: { x: number; y: number; amount: number; took: number } | null;
+  /** A drop while it's on (rain.ts, fall.ts): drawn over everything else here. */
+  rain?: RainIn | null;
 }
 export interface WorldOptions {
   canvas: HTMLCanvasElement;
@@ -190,6 +195,10 @@ export interface WorldOptions {
   onCases?(at: Float32Array): void;
   /** This game has baggage claims: what one is drawn with is made ready once the board is up and calm. */
   claims?: boolean;
+  /** …and drops: what falls at this time of year (rain.ts). */
+  rains?: DropLook | null;
+  /** It has just drawn one (without that the page shows pictures of it: ui/Drop.tsx). */
+  onRain?(): void;
   onFail(why: string): void;
   /** Lighter: a smaller shadow map and drawing pixels. */
   light?: boolean;
@@ -774,6 +783,11 @@ export function mountWorld(o: WorldOptions): WorldApi {
     }
     return carousel;
   };
+  // What a drop rains down (rain.ts), in a picture of its own over the board's: made as the first one comes, or before
+  // it, like the baggage claim.
+  let rain: Rain | null = null;
+  let toWarmRain: (() => void)[] | null = o.rains ? null : [];
+  const rains = () => (rain ??= new Rain());
   // Sparks off a pin put in, fireworks for a set made (sparks.ts).
   const sparks = new Sparks();
   scene.add(sparks.points);
@@ -897,6 +911,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
   quality(level);
   // (when nothing but breathing moves, 30 frames a second is plenty, and kinder to a phone's battery)
   let calm = 0;
+  /** …and since anything on the board moved: while a drop is on, that's as good as nothing. */
+  let boardCalm = 0;
   let camWas = "";
   // (a probe asked for: how many frames it has waited for the camera to rest, -1: none asked; the
   // frames of it still to hold back; whether the last frame was drawn)
@@ -945,7 +961,8 @@ export function mountWorld(o: WorldOptions): WorldApi {
         } else probeWait++;
       }
       camWas = camNow;
-      calm = busy ? 0 : calm + 1;
+      boardCalm = busy ? 0 : boardCalm + 1;
+      calm = busy || f.rain ? 0 : calm + 1;
       if (hold > 0) {
         hold--;
         return;
@@ -1091,7 +1108,21 @@ export function mountWorld(o: WorldOptions): WorldApi {
       } catch {
         toWarm = [];
       }
+    } else if (stage === "live" && calm > CALM && (!toWarmRain || toWarmRain.length)) {
+      try {
+        if (!toWarmRain) {
+          const r = rains();
+          r.prepare(o.rains!);
+          r.scene.environment = scene.environment;
+          toWarmRain = askScene(renderer, r.scene, r.cam, 2);
+        }
+        toWarmRain.shift()?.();
+      } catch {
+        toWarmRain = [];
+      }
     }
+    const falls = f.rain || rain ? rains().update(f.rain ?? null, f.w, f.h) : false;
+    if ((window as unknown as { __w3dDebug?: boolean }).__w3dDebug) (window as unknown as { __w3dRain: unknown }).__w3dRain = falls ? rain!.debug() : null;
     // (the dice of the throw in play, thrown from the viewer's side to lie beside the thrower)
     const thrower = f.dice ? (f.ride?.seat === f.dice.seat ? f.ride : (f.tokens.find((t) => t.seat === f.dice!.seat) ?? null)) : null;
     const holder = !f.dice && f.hand ? (f.tokens.find((t) => t.seat === f.hand!.seat) ?? null) : null;
@@ -1455,11 +1486,21 @@ export function mountWorld(o: WorldOptions): WorldApi {
     }
     const drawing = took.first ? 0 : performance.now();
     // (the shadow map: again while something moves, now and then while only breathing does)
-    if (shadowDue(calm, shadowAge)) {
+    if (shadowDue(boardCalm, shadowAge)) {
       renderer.shadowMap.needsUpdate = true;
       shadowAge = 0;
     } else shadowAge++;
     renderer.render(scene, camera);
+    if (falls && rain) {
+      // (over the board whatever its depth, in a light of its own)
+      rain.scene.environment = scene.environment;
+      rain.scene.environmentIntensity = MATTER.room;
+      renderer.autoClear = false;
+      renderer.clearDepth();
+      renderer.render(rain.scene, rain.cam);
+      renderer.autoClear = true;
+      o.onRain?.();
+    }
     if (drawing) {
       took.first = Math.max(1, Math.round(performance.now() - drawing));
       if (stage === "drawn") {

@@ -6,6 +6,7 @@
 // that can be played on (the computer tries, on a copy, through the turn that's on and the one after). So what
 // comes in can neither break the room nor leave it waiting for ever. The dice to come are the room's own.
 import * as E from "../engine";
+import { DROP } from "./drop";
 import { MAX_TEAMS, TIMING, type Carry, type Tally } from "./protocol";
 import type { RoomState } from "./room";
 import { TRIVIA_BY_ID } from "./trivia";
@@ -50,6 +51,7 @@ export function carryOf(st: RoomState, id: string, now: number): Carry | null {
     since: Math.max(0, stood - g.startedAt),
     worldIn: till(g.worldAt),
     worlds: g.worldCount ?? 0,
+    dropIn: g.dropTurn == null ? null : Math.max(0, g.dropTurn - s.turns),
     asked: g.triviaAsked,
     tally: g.tally ?? null,
   };
@@ -355,6 +357,7 @@ function read(raw: unknown, mode: E.Mode, config: (teams: number) => E.GameConfi
     since: orElse(() => time(c.since, 30 * 24 * 3600_000), 0),
     worldIn: c.worldIn === null ? null : orElse(() => time(c.worldIn, TIMING.worldEvery), null),
     worlds: orElse(() => int(c.worlds, 0, 1000), 0),
+    dropIn: c.dropIn === null ? null : orElse(() => int(c.dropIn, 0, 1000), DROP.first),
     asked: orElse(() => [...new Set(list(c.asked, 0, 2000, (x) => x as string))].filter((x) => TRIVIA_BY_ID.has(x)), []),
     tally: orElse(() => list(c.tally, n, n, tallyOf), null),
   };

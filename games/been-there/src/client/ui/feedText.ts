@@ -2,7 +2,7 @@
 import { BAG_KINDS, BOARD, CITIES, TRASH_QUIZ, newsById, worldById, type GameEvent, type Offer } from "../../engine";
 import { FORFEITS } from "../../room/party";
 import type { FeedItem, RoomView } from "../../room/protocol";
-import { cardById, cardTitle, money, spaceName, t, tx, type Key } from "../i18n";
+import { cardById, cardTitle, getLang, money, spaceName, t, tx, type Key } from "../i18n";
 import { CHARACTERS } from "../art/characters";
 import { seatName, teamOf } from "./common";
 import { worldLine } from "./worldText";
@@ -95,6 +95,8 @@ export function gameEventText(v: RoomView, e: GameEvent, id = -1): string | null
     }
     case "pot":
       return t("log_pot", { team, amount: money(e.amount) });
+    case "drop":
+      return e.best.length ? t("log_drop", { team: e.best.map((x) => seatName(v, x)).join(getLang() === "zh" ? "、" : " & "), amount: money(e.got[e.best[0]] + e.more) }) : t("log_dropNone");
     case "bags":
       return t("log_bags", { team, from: seatName(v, e.from), three: tx(BAG_KINDS[e.kind].three), amount: money(e.amount) });
     case "jail":

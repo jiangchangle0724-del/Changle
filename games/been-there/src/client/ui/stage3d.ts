@@ -2,7 +2,9 @@
 // stands on: the camera last put over the board (ui/Ride.tsx viewBoard) and, on a ride, where the
 // ridden token is. Written by the board, read by the layer (and the room's look, the other way);
 // nothing here draws.
+import type { RainIn } from "../world3d/fall";
 import type { Claim } from "./claim";
+import type { Drop } from "./falling";
 import type { Walk } from "../stride";
 import type { Shell } from "../world3d/year";
 import type { Free } from "./frame";
@@ -161,6 +163,10 @@ export const stage: {
   claim?: { c: Claim; color: string; letter: string; label: string; press: number; still: boolean } | null;
   /** Where its cases show (world3d/main.ts `onCases`: x, y, px to a board unit, each), while the layer draws them. */
   cases?: Float32Array | null;
+  /** The drop on the screen (ui/falling.ts) and what has been caught of it. Written by the page (ui/Drop.tsx), read by the
+   * layer, which says when it last drew it (performance.now()): without that the page draws it in pictures. */
+  rain?: { d: Drop; bursts: RainIn["bursts"] } | null;
+  rained?: number;
 } = { cam: null, ride: null, stood: new Map(), walks: new Map(), room: null, dice: null, diceAt: null, orbit: 0, toss: null, hand: null, draw: null, stamp: null, pays: [] };
 
 /** The page is about to play these payments, at `at` (the performance clock). Old ones are dropped. */

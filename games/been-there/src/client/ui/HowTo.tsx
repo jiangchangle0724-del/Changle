@@ -2,12 +2,13 @@
 // and nothing they don't (the rest is said when it first happens). From the lobby and the menu.
 import { useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
-import { GROUPS, GROUP_SPACES, POT_TARGET, TARGETS, CITY_AT } from "../../engine";
+import { GROUPS, GROUP_SPACES, TARGETS, CITY_AT } from "../../engine";
 import { CityPoster } from "../art/posters";
 import { money, t, tx, type Key } from "../i18n";
 import { DiceIcon } from "./icons";
 import { FaceRing } from "./Hud";
 import { Btn, Sheet } from "./common";
+import { targetMore } from "../../room/setup";
 import { getState } from "../store";
 
 const pic = (id: string) => (
@@ -67,7 +68,7 @@ export function HowTo({ onClose }: { onClose: () => void }) {
             <li key={i}>
               {p}
               <h3>{t(`how_${i + 1}` as Key)}</h3>
-              <p>{t(`howText_${i + 1}` as Key, { amount: money(TARGETS.more + (getState().view?.settings.pot === false ? 0 : POT_TARGET)), set: tx(SET.name) })}</p>
+              <p>{t(`howText_${i + 1}` as Key, { amount: money(TARGETS.more + targetMore(getState().view?.settings ?? {})), set: tx(SET.name) })}</p>
             </li>
           ))}
         </ol>
