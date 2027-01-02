@@ -15,6 +15,7 @@ import { lookingAt } from "../look";
 import { CopyButton, IconCheck, money, priceSuffix, priceText, Sheet, Skeleton } from "./common";
 import { IconBox } from "./icons-my";
 import { TroublePanel, troubleOf, type Trouble } from "./My";
+import { Grows } from "./Grows";
 
 /** What a row says: what it costs (null: nothing written), or that it isn't an amount. */
 function read(typed: string): { cost: number | null; bad: boolean } {
@@ -115,6 +116,7 @@ export function CostSheet({ offerId, onClose, onSaved }: { offerId: string; onCl
         )
       }
     >
+      <Grows />
       {trouble ? (
         <TroublePanel trouble={trouble} onRetry={load} />
       ) : !page ? (

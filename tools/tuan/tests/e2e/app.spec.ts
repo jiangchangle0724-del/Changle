@@ -82,7 +82,9 @@ test("a shop's page kept yesterday, opened with no network: 今天 is today", as
   await buyer.goto(`/tuan/s/${slug}`);
   const day = buyer.locator('[role="group"][aria-label="哪天要"] button');
   const was = await day.allInnerTexts();
-  expect(was[1]).toContain("今天");
+  // (the second of the row, or in a day's last hour, when nothing of it is left, the first)
+  const tomorrow = was.findIndex((one) => one.includes("明天"));
+  expect(tomorrow).toBeGreaterThan(0);
   // a night goes by, and the phone has no network
   await buyer.addInitScript(() => {
     const Right = Date;
@@ -99,8 +101,7 @@ test("a shop's page kept yesterday, opened with no network: 今天 is today", as
   await expect(day.first()).toBeVisible();
   const is = await day.allInnerTexts();
   expect(is).toHaveLength(was.length);
-  expect(is[1]).not.toContain("今天");
-  expect(is[2]).toContain("今天");
+  expect(is.flatMap((one, at) => (one.includes("今天") ? [at] : []))).toEqual([tomorrow]);
 });
 
 test("how many wait is on the app's icon: as 今天 counted them, and one more with each push that brings one while it's shut", async ({ browser: small, browserName, request }) => {

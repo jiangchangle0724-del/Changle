@@ -9,7 +9,7 @@ import { SESSION } from "../accounts.ts";
 import { TAIL_HEADER, type Made, type MyOfferDoc } from "../../src/api.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc, sampleBook } from "../sample.ts";
-import { as, catchCopies, copied, DAY, fits, offerOf, order, ORDER_URL, phone, putAway, sheets, shopOnly, start, storeOf, unfold, WECHAT, whole, taught } from "./help.ts";
+import { as, catchCopies, copied, DAY, fits, offerOf, order, ORDER_URL, phone, putAway, sheets, shopOnly, start, step, storeOf, unfold, WECHAT, whole, taught } from "./help.ts";
 
 const field = (page: Page, name: string) => page.locator(`[name="${name}"]`);
 const done = (page: Page) => page.locator(".sheet").getByRole("button", { name: "确定" });
@@ -782,9 +782,9 @@ test("on a shop's page its goods go into the cart from their tiles and the cart 
   await buyer.goto(`/tuan/s/${slug}`);
   const rice = buyer.locator(".good-cell", { hasText: "五常大米 10kg" });
   await rice.getByRole("button", { name: "加一袋 五常大米 10kg" }).click();
-  await expect(rice.locator(".step-n")).toHaveText("1");
-  await rice.getByRole("button", { name: "增加 五常大米 10kg" }).click();
-  await expect(rice.locator(".step-n")).toHaveText("2");
+  await expect(rice.locator(".pic-n")).toHaveText("1");
+  await step(rice, "增加 五常大米 10kg");
+  await expect(rice.locator(".pic-n")).toHaveText("2");
   await expect(buyer.locator(".dock-count")).toHaveText("2 件");
   await expect(buyer.locator(".dock-total")).toHaveText("$76.00");
   // sold by weight: its + asks how much right there (choose.spec.ts), and its own page is a tap further
@@ -800,8 +800,8 @@ test("on a shop's page its goods go into the cart from their tiles and the cart 
   await expect(buyer).toHaveURL(new RegExp(`/tuan/s/${slug}$`));
   await expect(buyer.locator(".dock-count")).toHaveText("2 件");
   // taken out again, the cart bar goes
-  await rice.getByRole("button", { name: "减少 五常大米 10kg" }).click();
-  await rice.getByRole("button", { name: "减少 五常大米 10kg" }).click();
+  await step(rice, "减少 五常大米 10kg");
+  await step(rice, "减少 五常大米 10kg");
   await expect(rice.getByRole("button", { name: "加一袋 五常大米 10kg" })).toBeVisible();
   await expect(buyer.locator(".dock")).toHaveCount(0);
 
@@ -871,7 +871,7 @@ test("a shop's page reads like a delivery app's store: how its goods reach you u
   await fits(buyer, "a shop's page by its parts");
   // the same good in two places is the same good: added from its best sellers, its own part counts it too
   await buyer.locator(".shelf").first().getByRole("button", { name: "加一盒 土鸡蛋 30 枚" }).click();
-  await expect(buyer.locator(".shelf").nth(2).locator(".good-cell", { hasText: "土鸡蛋 30 枚" }).locator(".step-n")).toHaveText("1");
+  await expect(buyer.locator(".shelf").nth(2).locator(".good-cell", { hasText: "土鸡蛋 30 枚" }).locator(".pic-n")).toHaveText("1");
   await expect(buyer.locator(".dock-count")).toHaveText("1 件");
   // its own search: by a name or a part of its list, on one shelf; nothing found says so
   const find = buyer.getByRole("searchbox", { name: "在店里搜商品" });
@@ -1399,7 +1399,8 @@ test("满减 and codes: the merchant sets them in the editor; buyers see the 满
   await fits(buyer, "the cart with 凑单");
   await fill.getByRole("button", { name: "加一份 土鸡蛋 30 枚" }).click();
   await expect(buyer.locator(".sheet .save-nudge")).toHaveText("已减 $5.00");
-  await expect(fill).toHaveCount(0);
+  // (nothing's short any more: what goes with it, T242)
+  await expect(fill.locator(".fill-title")).toHaveText("再加点什么？");
   await buyer.locator(".sheet").getByRole("button", { name: "减少 土鸡蛋 30 枚" }).click();
   await buyer.locator(".sheet").getByRole("button", { name: "增加 五常大米 10kg" }).click();
   await expect(buyer.locator(".sheet .save-nudge")).toHaveText("已减 $5.00");

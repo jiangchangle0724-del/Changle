@@ -121,6 +121,10 @@
     padding: 0 var(--space-2);
   }
 }
+/* (禁言: as the bar in a game, online.css) */
+.emotes[data-quiet] .emote:not(.emote-loud) {
+  opacity: 0.4;
+}
 .emote-cheers {
   background: var(--gel-cyan);
 }

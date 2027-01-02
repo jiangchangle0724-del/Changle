@@ -10,6 +10,7 @@ import type { PayWay } from "../../engine/pay";
 import type { Permit } from "../../engine/permits";
 import { BASE } from "../../base";
 import { dollars } from "../../engine/money";
+import { dialled } from "../../engine/phone";
 import type { Announcement } from "../../engine/announce";
 import { backOn, isAway, type Away } from "../../engine/away";
 import { onlyRepeats, type Color } from "../../engine/look";
@@ -203,6 +204,9 @@ export const IconBack = ({ size = 20 }: IconProps) => svg(size, <path d="M14.5 5
 export const IconClose = ({ size = 20 }: IconProps) => svg(size, <path d="M6 6l12 12M18 6L6 18" />);
 export const IconPlus = ({ size = 20 }: IconProps) => svg(size, <path d="M12 5v14M5 12h14" />, 2.8);
 export const IconMinus = ({ size = 20 }: IconProps) => svg(size, <path d="M5 12h14" />, 2.8);
+/** One less, where that's the last: out of the cart. */
+export const IconBin = ({ size = 20 }: IconProps) => svg(size, <path d="M4.5 7h15M9.500 7V4.500h5V7M6.500 7l.8 12.500h9.400L17.500 7" />, 2.2);
+export const IconRows = ({ size = 20 }: IconProps) => svg(size, <path d="M4 7h16M4 12h16M4 17h10" />);
 export const IconDown = ({ size = 16 }: IconProps) => svg(size, <path d="M5.500 9l6.500 6.500L18.500 9" />);
 export const IconNext = ({ size = 18 }: IconProps) => svg(size, <path d="M9.5 5.5L16 12l-6.5 6.5" />);
 /** several people: 一起点, a shop's customers and its own */
@@ -581,6 +585,7 @@ export function TopBar({ at, children }: { at?: Place; /** the page's own button
   useLang();
   return (
     <header class="bar">
+      {!at && <WayBack />}
       {at && (
         <a class="bar-hall" href="/tools" aria-label={t("toHall")}>
           <IconHouse />
@@ -595,6 +600,20 @@ export function TopBar({ at, children }: { at?: Place; /** the page's own button
       {children}
       <LangSwitch />
     </header>
+  );
+}
+
+/**
+ * The way back to the page of ours this one was opened from (T241): an arrow at the top left, where every app has it, in
+ * place of our name. Somebody sent a link came from nowhere of ours, and has the name. (An app on a phone's home screen has
+ * no arrow of its own, and a swipe from its edge has to be known about. A computer's browser has one: styles.css.)
+ */
+export function WayBack() {
+  const from = (history.state as { previous?: unknown } | null)?.previous;
+  return typeof from !== "string" ? null : (
+    <a class="bar-way" href={from} aria-label={t("back")} data-back="">
+      <IconBack size={22} />
+    </a>
   );
 }
 
@@ -932,13 +951,13 @@ export function Roll({ text }: { text: string }) {
   );
 }
 
-export function Stepper({ text, lessLabel, moreLabel, onLess, onMore, canLess = true, canMore = true, large = false, arrives = false }: { text: string; lessLabel: string; moreLabel: string; onLess: () => void; onMore: () => void; canLess?: boolean; canMore?: boolean; large?: boolean; arrives?: boolean }) {
+export function Stepper({ text, lessLabel, moreLabel, onLess, onMore, canLess = true, canMore = true, large = false, arrives = false, last = false }: { text: string; lessLabel: string; moreLabel: string; onLess: () => void; onMore: () => void; canLess?: boolean; canMore?: boolean; large?: boolean; arrives?: boolean; /** one less, and it's out of the cart */ last?: boolean }) {
   // (whether it arrived is settled when it first draws: a stepper that was there all along never pops)
   const [arrived] = useState(arrives);
   return (
     <div class={`stepper${large ? " stepper-lg" : ""}${arrived ? " stepper-new" : ""}`}>
       <button type="button" class="step" aria-label={lessLabel} onClick={onLess} disabled={!canLess}>
-        <IconMinus size={large ? 22 : 18} />
+        {last ? <IconBin size={18} /> : <IconMinus size={large ? 22 : 18} />}
       </button>
       <output class="step-n" aria-live="polite">
         {text}
@@ -1033,7 +1052,7 @@ export function Reach({ look, contact, heading: Heading = "h3" }: Pick<OrderPage
         <div class="shop-reach">
           {look.wechat && <CopyButton text={look.wechat} label={`${t("shopWechat")} ${look.wechat}`} />}
           {look.phone && (
-            <a class="btn btn-quiet btn-sm" href={`tel:${look.phone}`}>
+            <a class="btn btn-quiet btn-sm" href={`tel:${dialled(look.phone)}`}>
               {t("shopCall")}
             </a>
           )}

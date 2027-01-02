@@ -194,6 +194,13 @@ describe("how many of what", () => {
     expect(one("王小美 鸡蛋60枚")).toBe("#1 王小美 | eggs×2");
   });
 
+  it("a number from China, in threes and fours or with its 86; what's pressed once somebody answers is no part of one", () => {
+    for (const number of ["138 0013 8000", "138-0013-8000", "+86 138 0013 8000", "86-138-0013-8000"]) expect(one(`王小美 ${number} 大米2 鸡蛋1`), number).toBe("#1 王小美 | rice×2 eggs×1 | ☎8613800138000");
+    expect(one("王小美 大米2 鸡蛋1 177 8555 0199")).toBe("#1 王小美 | rice×2 eggs×1 | ☎8617785550199");
+    expect(one("王小美 1 778 555 0199 大米2 鸡蛋1")).toBe("#1 王小美 | rice×2 eggs×1 | ☎7785550199");
+    expect(one("王小美 604-555-0123 ext 12 大米2 鸡蛋1")).toBe("#1 王小美 | rice×2 eggs×1 | ☎6045550123");
+  });
+
   it("with nothing between the name and it; a colon after the name; none said is one", () => {
     expect(one("王小美大米1鸡蛋2")).toBe("#1 王小美 | rice×1 eggs×2");
     expect(one("王小美2袋大米")).toBe("#1 王小美 | rice×2");

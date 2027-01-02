@@ -104,6 +104,10 @@ export function load(lead: boolean, lang: Lang) {
   void get(FX.file);
   if (lead) void get(VOICE[lang].file);
 }
+/** The same on a page nobody has tapped yet, where there is nothing to decode it on: by the time somebody does, it is on the phone. */
+export function warm(lang: Lang) {
+  for (const url of [FX.file, VOICE[lang].file]) void fetch(url).then((r) => r.arrayBuffer()).catch(nothing);
+}
 
 /* ------------------------------------------------------------------ what happens */
 
@@ -178,7 +182,9 @@ export function say(line: Line | Radio, lang: Lang) {
   if (!b) return;
   const tape = here.get(VOICE[lang].file);
   if (!tape) {
-    void get(VOICE[lang].file);
+    // (the first line of somebody who has just come: a moment late is better than not at all)
+    const asked = performance.now();
+    void get(VOICE[lang].file).then((there) => there && performance.now() - asked < 1200 && say(line, lang));
     return;
   }
   const spot = VOICE[lang].at[line];

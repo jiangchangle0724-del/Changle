@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { askOver, codeIn, draftAccount, enter, keep, leave, open, standing, type Ask, type AccountDraft, type Entered } from "../../../src/app/door";
 import { CONSENT_ITEMS, type ConsentItem } from "../../../src/core/consent";
-import { DoorArt } from "./art";
 import type { OpenVault } from "../../../src/vault/crypto";
 import { accounts, imports, sameAccounts, txns } from "../../../src/app/ledger";
 import { unsureMoves } from "../../../src/app/moves";
@@ -9,9 +8,9 @@ import { shopsHere } from "../../../src/app/shops";
 import type { AccountKind } from "../../../src/core/model";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { forgetCache } from "../../../src/web/idbcache";
+import type { Key as DoorKey } from "../door-words";
 import { t, type Key } from "../first-words";
 import { type CalendarAt, Note, Shell, SyncLine, SyncRecovery, Title, todayHere, TopBar, useLang, WaysTo } from "./common";
-import { MARK, Sign, signOf } from "./glyphs";
 import { homeDay, homeHeading } from "./greeting";
 import { Nav, type Place } from "./Nav";
 import { toTop } from "./motion";
@@ -19,10 +18,10 @@ import type { Lifted } from "./Accounts";
 import { askedLast, ledgerPositionIn, lineSheetStep, type LedgerPosition, type LedgerPick } from "./ledger-shared";
 import { closeRoom, openRoom, roomRemote } from "./room";
 import { beginUsage, countUsage, rememberSource } from "./usage";
-import { Dashboard, HomeWays, Year } from "./Dashboard";
+import { Dashboard, HomeWays, Year, Tour } from "./Dashboard";
 import { netWorth } from "../../../src/app/balances";
 import { WorthInfo } from "./Worth";
-import { installed, standalone } from "./install";
+import { standalone } from "./install";
 import { AppNotices } from "./AppNotices";
 import { LicenceLink } from "./MonthCard";
 import type { BudgetPosition } from "./Budgets";
@@ -30,6 +29,7 @@ import type { ReportPosition } from "./Report";
 import { checkBuild, screen, useBrought, useNavigation, warmTabs } from "./screen";
 import { Budgets, Coming, Goals, Import, Ledger, More, Overview, Privacy, Report, Review, RulesNames, Sort, TABS, Trips, Worth } from "./screens";
 
+const Door = screen(() => import("./Door"), "Door", (m) => m.Door, null, Starting);
 const Devices = screen(() => import("./Devices"), "Devices", (m) => m.Devices, "devices");
 const Feedback = screen(() => import("./Feedback"), "Feedback", (m) => m.Feedback, "feedbackTitle");
 const Survey = screen(() => import("./Survey"), "Survey", (m) => m.Survey, "surveyTitle");
@@ -44,14 +44,14 @@ const Consent = screen(() => import("./Consent"), "Consent", (m) => m.Consent, (
 
 type View =
   | { at: "starting" }
-  | { at: "signed-out"; note?: Key }
+  | { at: "signed-out"; note?: DoorKey }
   | { at: "trouble"; why: "offline" | "server" | "busy" }
   | { at: "new"; note?: Key }
   | { at: "open"; vault: OpenVault; note?: Key }
   /** What the account has still to agree to (CON-1, 1.22), before making a vault or, for one already made, opening it. */
   | { at: "consent"; needed: ConsentItem[]; then: { at: "new" } | { at: "account"; vault: string } };
 
-const ENTERED: Partial<Record<Entered, Key>> = { code: "outCode", "not-admitted": "outNotAdmitted", closed: "outClosed", "too-many": "outTooMany", "slow-down": "busy", "try-again": "outTryAgain" };
+const ENTERED: Partial<Record<Entered, DoorKey>> = { code: "outCode", "not-admitted": "outNotAdmitted", closed: "outClosed", "too-many": "outTooMany", "slow-down": "busy", "try-again": "outTryAgain" };
 
 /**
  * A vault is shown once the merchants the app knows are here (shops.ts): its lines are filed and named by them. Where
@@ -75,6 +75,8 @@ async function arrive(ask: Ask, closing: (at: number | null) => void): Promise<V
     if (entered === "offline" || entered === "server") return { at: "trouble", why: entered };
     if (entered !== "ok") return { at: "signed-out", note: ENTERED[entered] };
   }
+  // (the door comes while that is asked, for whoever the answer keeps there)
+  void Door.preload().catch(() => undefined);
   const stands = await standing(ask);
   if (stands.at === "no-vault" || stands.at === "vault") {
     closing(stands.closing);
@@ -349,9 +351,11 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
   // (the quick sort files transactions: while it is shown, the transactions are the place it belongs to)
   const at: Place | null = view.at !== "open" || over === "erase" ? null : over === null || over === "worth" || over === "coming" ? "home" : over.startsWith("doc-") ? "privacy" : over === "sort" ? "ledger" : over === "review" ? "overview" : over === "feedback" || over === "owner" || over === "survey" ? "more" : (over as Place);
   useBrought(at && (() => go("import", true)));
+  /** Being shown round (Tour.tsx). */
+  const [touring, setTouring] = useState(false);
   const leaving = () => <SignOut signOut={signOut} quiet />;
   return (
-    <SyncRecovery.Provider value={() => relay("privacy")}><WaysTo.Provider value={(place, coming) => { if (typeof place === "object") return "trip" in place ? (setTrip(place.trip), lay("trips")) : taxes(place.tax); if (place === "budgets") setBudgetPosition(undefined); lay(place, coming && { coming }); }}><div class={at ? "page page-nav" : "page"} data-at={at ? over ?? at : undefined}>
+    <SyncRecovery.Provider value={() => relay("privacy")}><WaysTo.Provider value={(place, coming) => { if (place === "tour") return setTouring(true); if (typeof place === "object") return "trip" in place ? (setTrip(place.trip), lay("trips")) : taxes(place.tax); if (place === "budgets") setBudgetPosition(undefined); lay(place, coming && { coming }); }}><div class={at ? "page page-nav" : "page"} data-at={at ? over ?? at : undefined}>
       <TopBar language={!over && (view.at === "signed-out" || view.at === "consent")} />
       {at && <Nav at={at} go={(place) => go(place, true)} signOut={leaving} feedback={() => lay("feedback")} survey={() => lay("survey")} owner={owner ? () => lay("owner") : undefined} />}
       <main class="main" key={over && over !== "worth" && over !== "coming" ? "devices" : view.at}>
@@ -380,7 +384,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
         {over === "erase" && view.at === "open" && <EraseNow ask={ask} vault={view.vault.id} open={view.vault} back={unlay} erased={startOver} elsewhere={startOver} signedOut={() => signedOut()} />}
         {(over === "doc-terms" || over === "doc-privacy" || over === "doc-disclaimers") && <LegalDoc key={over} document={over === "doc-terms" ? "terms" : over === "doc-privacy" ? "privacy" : "disclaimers"} back={unlay} />}
         {!over && view.at === "starting" && <Starting />}
-        {!over && view.at === "signed-out" && <SignedOut note={view.note} />}
+        {!over && view.at === "signed-out" && <Door note={view.note} />}
         {!over && view.at === "trouble" && <Trouble why={view.why} again={start} />}
         {!over && view.at === "consent" && <Consent ask={ask} needed={view.needed} opening={view.then.at !== "new"} done={() => (setConsentTicks([]), start())} signedOut={() => signedOut()} signOut={signOut} read={(document) => lay(`doc-${document}`)} ticked={consentTicks} setTicked={setConsentTicks} />}
         {/* (MoneyLens closing: every signed-in screen says so, and how to export first; no new vault is begun: ADM-5) */}
@@ -397,6 +401,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
       <footer class="foot">
         <LicenceLink>{t("licences")}</LicenceLink>
       </footer>
+      {touring && at && <Tour done={() => setTouring(false)} />}
     </div></WaysTo.Provider></SyncRecovery.Provider>
   );
 }
@@ -443,32 +448,6 @@ function Starting() {
       </p>
       <div class="skeleton" aria-hidden="true" />
       <div class="skeleton skeleton-short" aria-hidden="true" />
-    </section>
-  );
-}
-
-/** What it does, for whoever is here for the first time. */
-const OFFERS = [["outImport", "outImportWhy", MARK.export], ["outSee", "outSeeWhy", signOf("investing")], ["outSafe", "outSafeWhy", MARK.lock]] as const;
-
-function SignedOut({ note }: { note?: Key }) {
-  return (
-    <section class="hero door">
-      <DoorArt />
-      <div class="door-words">
-        <Title>{t("outTitle")}</Title>
-        <p class="lead">{t("outLead")}</p>
-        {note && <Note tone={note === "outLeft" ? "plain" : "warn"}>{t(note)}</Note>}
-        <a class="btn btn-primary btn-lg btn-block" href="/enter">
-          {t("signIn")}
-        </a>
-        {installed() && <p class="hint">{t("signInSafari")}</p>}
-        {/* (it is by invitation still: anyone can look at the demo, made-up figures, in this tab) */}
-        <a class="btn btn-quiet btn-lg btn-block" href="/demo">{t("dashSeeDemo")}</a>
-        <p class="hint">{t("outBeta")}</p>
-      </div>
-      <ul class="points">
-        {OFFERS.map(([what, why, sign]) => <li key={what}><Sign d={sign} /><div><strong>{t(what)}</strong><small>{t(why)}</small></div></li>)}
-      </ul>
     </section>
   );
 }
@@ -648,7 +627,7 @@ function Home({ ask, worth, balanceBack, calendar, calendarBack, survey, vault, 
       )}
       {room?.cache === "none" && <Note>{t("cacheNone")}</Note>}
       {store && (asked.current ||= asksSame(store)) && <Same store={store} changed={() => void changed()} ledger={() => ledger(null)} />}
-      <Dashboard invite={store && <SurveyInvite ask={ask} imports={imports(store).length} answer={survey} signedOut={signedOut} />} vault={vault} worth={worth} store={store} coming={sync === "syncing" && heard !== vault.id} importing={importing} ledger={ledger} overview={overview} privacy={privacy} budgets={budgets} goals={goals} sort={sort} review={review} spent={spent} calendar={calendar} taxes={taxes} />
+      <Dashboard toured={() => void changed()} invite={store && <SurveyInvite ask={ask} imports={imports(store).length} answer={survey} signedOut={signedOut} />} vault={vault} worth={worth} store={store} coming={sync === "syncing" && heard !== vault.id} importing={importing} ledger={ledger} overview={overview} privacy={privacy} budgets={budgets} goals={goals} sort={sort} review={review} spent={spent} calendar={calendar} taxes={taxes} />
     </section>
   );
 }

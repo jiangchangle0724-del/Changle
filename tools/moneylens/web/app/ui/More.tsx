@@ -1,8 +1,8 @@
 import type { ComponentChildren, JSX } from "preact";
-import { useId, useLayoutEffect, useRef } from "preact/hooks";
+import { useContext, useId, useLayoutEffect, useRef } from "preact/hooks";
 import { t, type Key } from "../i18n";
 import { attachSheet } from "./sheet";
-import { Head, useLang } from "./common";
+import { Head, useLang, WaysTo } from "./common";
 import { Chevron } from "./glyphs";
 import { MARK } from "./marks";
 import { Language, PlaceButton, PLACES, TABS, type Place } from "./Nav";
@@ -51,6 +51,7 @@ function Way({ sign, name, about, go, danger = false }: { sign: string; name: st
 /** A phone's "more": the places that are not in its bar, then what helps us make it better, then the ways out. */
 export function More({ back, go, places = PLACES, signOut, erase, feedback, owner, survey }: { back: () => void; go: (place: Place) => void; places?: readonly Place[]; signOut?: () => ComponentChildren; erase?: () => void; feedback?: () => void; owner?: () => void; survey?: () => void }) {
   useLang();
+  const to = useContext(WaysTo);
   return (
     <Sheet back={back}>
       <Language />
@@ -62,6 +63,9 @@ export function More({ back, go, places = PLACES, signOut, erase, feedback, owne
               <PlaceButton place={place} at="more" go={go} about={ABOUT[place] && t(ABOUT[place])} />
             </li>
           ))}
+      </ul>
+      <ul class="more-list">
+        <Way sign={MARK.look} name={t("tourName")} about={t("moreTour")} go={() => to("tour")} />
       </ul>
       {(feedback || owner) && <ul class="more-list">
         {feedback && <Way sign={MARK.words} name={t("feedbackTitle")} about={t("moreFeedback")} go={feedback} />}

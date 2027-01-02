@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { RunOrder, RunPage } from "../../api";
 import { BASE } from "../../base";
 import { refCustom } from "../../engine/custom";
-import { phoneDigits, tailOf } from "../../engine/phone";
+import { dialled, phoneDigits, tailOf } from "../../engine/phone";
 import { wayUrl } from "../../engine/place";
 import { placeOf, routeOf, sketchOf, type Place, type Spot } from "../../engine/route";
 import { moveRun, RUN_MAX, runOver, sampleDrops, startRun, toGo, type Run as Round, type RunMove, type Stop } from "../../engine/run";
@@ -647,11 +647,11 @@ function Door({ order, shop, slug, id }: { order: RunOrder; shop: string; /** it
         </a>
         {digits && (
           <>
-            <a class="btn btn-quiet" href={`tel:${digits.length === 10 ? `+1${digits}` : digits}`}>
+            <a class="btn btn-quiet" href={`tel:${dialled(digits)}`}>
               <IconPhone />
               {t("rnCall")}
             </a>
-            <a class="btn btn-quiet" href={`sms:${digits.length === 10 ? `+1${digits}` : digits}?&body=${encodeURIComponent(text)}`}>
+            <a class="btn btn-quiet" href={`sms:${dialled(digits)}?&body=${encodeURIComponent(text)}`}>
               <IconChat />
               {t("rnText")}
             </a>

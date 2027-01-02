@@ -1,4 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { art } from "../../lib/art";
 import { SEAT_COLORS } from "../../shared/looks";
 import type { Feel } from "../../shared/loud";
 import { SEAT, type SeatMood } from "../../shared/seat";
@@ -18,7 +19,7 @@ function paint(c: HTMLCanvasElement | null, m: Moods | null | undefined, mood: S
  * Someone signed in, at the table as their own 公仔 (from the waist up: the table hides the rest). In the
  * same box as Guest.tsx and moving like it. `instead`: what sits there when its picture doesn't come.
  */
-export const Mini = memo(function Mini({ uid, v, mood: does, feel, crown, own, className = "", instead }: { uid: string; v: number; mood: SeatMood; /** the mood they have put on (feel.ts) */ feel?: Feel; /** a layer for the top of its head */ crown?: ReactNode; /** their colour: what sits there while the picture is on its way, and which of the crowd's own times it breathes in */ own: number; className?: string; instead: ReactNode }) {
+export const Mini = memo(function Mini({ uid, v, mood: does, feel, hush, crown, own, className = "", instead }: { uid: string; v: number; mood: SeatMood; /** the mood they have put on (feel.ts) */ feel?: Feel; /** 禁言: tape over the mouth (Guest.tsx) */ hush?: boolean; /** a layer for the top of its head */ crown?: ReactNode; /** their colour: what sits there while the picture is on its way, and which of the crowd's own times it breathes in */ own: number; className?: string; instead: ReactNode }) {
   const [moods, setMoods] = useState(() => moodsOf(uid, v).moods);
   const mood = feel && RESTS.includes(does) ? ACTS[feel].as : does;
   useEffect(() => {
@@ -49,6 +50,7 @@ export const Mini = memo(function Mini({ uid, v, mood: does, feel, crown, own, c
       <span className="guest-body">
         <canvas ref={face} className="guest-face" />
         {mood === "idle" && !feel && <canvas ref={shut} className="guest-blink" />}
+        {hush && <img className="mini-hush" src={art("guest", "hush")} alt="" width={360} height={360} draggable={false} />}
         {crown && <span className="mini-crown">{crown}</span>}
       </span>
       {feel && <Off f={feel} />}

@@ -55,7 +55,7 @@ export function Story({ standing, month, currency, categoryText }: { standing: S
   // ("11 月" is one word: no line ends in the middle of it)
   const then = getLang() === "zh" ? said.replace(/ /g, "\u00a0") : said;
   const way = by > 0 ? "is-up" : "is-down";
-  return <p class="month-story">
+  return <p class="month-story" data-stands>
     {span === "reach" && parted(t("storyReach"))}
     {near ? parted(t("storyNear", { then })) : <>
       {set(by > 0 ? "storyMore" : "storyLess", { then }, "amount", <strong class={way}>{amountText(Math.abs(by), currency)}</strong>)}

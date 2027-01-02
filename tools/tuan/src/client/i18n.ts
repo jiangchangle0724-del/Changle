@@ -165,6 +165,8 @@ const STRINGS = {
   searchGroup: { zh: "团购", en: "group buy" },
   searchMore: { zh: "先列出最相关的 {n} 样，多打几个字能找得更准。", en: "The {n} closest matches. Add a word to narrow it down." },
   searchRecent: { zh: "最近搜过", en: "Recent searches" },
+  toTop: { zh: "回到顶部", en: "Back to top" },
+  partsAll: { zh: "全部分类", en: "All sections" },
   searchClear: { zh: "清除", en: "Clear" },
   homeKinds: { zh: "按种类看", en: "By kind" },
   homeAll: { zh: "全部", en: "All" },
@@ -331,6 +333,7 @@ const STRINGS = {
   add: { zh: "加一份 {name}", en: "Add one {name}" },
   less: { zh: "减少 {name}", en: "Less {name}" },
   more: { zh: "增加 {name}", en: "More {name}" },
+  picQty: { zh: "改数量 {name}", en: "Change how many: {name}" },
   choose: { zh: "选重量：{name}", en: "Choose a weight: {name}" },
   chooseMore: { zh: "看详情", en: "See more about it" },
   optsLabel: { zh: "选规格：{name}", en: "Choose an option: {name}" },
@@ -392,6 +395,7 @@ const STRINGS = {
   dealMore: { zh: "再买 {m} 减 {off}", en: "Add {m} more to save {off}" },
   couponMore: { zh: "再买 {m} 就能用减 {off} 的券", en: "Add {m} more to use your {off} coupon" },
   fillTitle: { zh: "凑单推荐", en: "Add a little more" },
+  alsoTitle: { zh: "再加点什么？", en: "Anything else?" },
   fillAdd: { zh: "加一份 {name}", en: "Add {name}" },
   couponMin: { zh: "满 {m} 可用", en: "On {m} or more" },
   couponAny: { zh: "无门槛", en: "No minimum" },
@@ -477,6 +481,9 @@ const STRINGS = {
   quoteSave: { zh: "确认修改 · {m}", en: "Confirm changes · {m}" },
   errPrice: { zh: "有商品的价格变了，看一眼再下单。", en: "A price has changed. Have a look, then order." },
   savedLine: { zh: "比原价省了", en: "Saved on prices before" },
+  sumsOff: { zh: "省了 {m}", en: "Saved {m}" },
+  wayFrom: { zh: "+{m} 起", en: "from +{m}" },
+  wayArea: { zh: "看地区", en: "by area" },
   againCan: { zh: "可以加", en: "Can add" },
   againPrice: { zh: "变价了", en: "Price changed" },
   againGone: { zh: "没货了", en: "Not available" },
@@ -1205,6 +1212,11 @@ export const storedLang = (): Lang | null => {
 
 /** WeChat's own browser, WeCom's, and a mini program's pages all say so in the user agent. */
 export const inWeChat = (): boolean => /MicroMessenger/i.test(navigator.userAgent);
+/**
+ * Whether a download is one here. The app on an iPhone's home screen has none (T233): a press leaves the page for another that
+ * shows the file's name and little else.
+ */
+export const downloads = (): boolean => (navigator as Navigator & { standalone?: boolean }).standalone !== true;
 
 let lang: Lang = storedLang() ?? (inWeChat() || /^zh\b/i.test(navigator.language || "zh") ? "zh" : "en");
 const listeners = new Set<() => void>();

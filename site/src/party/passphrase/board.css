@@ -1018,9 +1018,14 @@ button.psp-card:active {
 .psp-peek[data-open] {
   transform: scale(0.98);
 }
+/* (it has a window's word on it: more of the row, and as large as the whole of it fits) */
+.game-actions:has(> .psp-go) {
+  container-type: inline-size;
+}
 .psp-go {
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex: 1.6 !important;
+  padding-inline: 10px;
+  font-size: min(var(--text-lg), calc((61.5cqi - 38px) / var(--w)));
   white-space: nowrap;
 }
 .psp-glass {
