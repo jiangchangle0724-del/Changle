@@ -89,6 +89,8 @@ export const FILMS: readonly FilmId[] = [
  */
 export const ACT_BPM = 109.1;
 export const ACTS: readonly FilmId[] = ["slip", "ballet", "halter", "mesh", "chain", "fringe", "party"].map((w) => ({ id: `closer-${w}-1`, dance: "closer", wears: w, looks: [], bpm: ACT_BPM, part: 1, beats: 32, video: true }));
+/** The kiss she blows you lands on the glass (Coach.tsx; the print: scripts/dj-dancer/kiss.py): the beat of her walk her hand leaves her lips on. */
+export const KISS = { beat: 18.9, file: `${DANCER_DIR}/film/kiss.webp?v=1` } as const;
 /** what she changes into for it: from a long gown, the leather, the qipao */
 const FOR_IT: Record<string, string> = { "silk-red": "slip", cloud: "slip", club: "mesh", qipao: "halter" };
 export const actIn = (wears: string): FilmId => ACTS.find((f) => f.wears === (FOR_IT[wears] ?? wears)) ?? ACTS[0];
