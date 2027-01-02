@@ -13,7 +13,7 @@ import type { Lang } from "../i18n";
 import { haptic } from "../lib/sound";
 import { Button } from "../ui/Button";
 import { Pill } from "../ui/Pill";
-import { Sheet } from "../ui/Sheet";
+import { Sheet } from "./Sheet";
 import { useToast } from "../ui/Toast";
 import { comesTo, said } from "./Adjust";
 import { coverOf, headOf, oneWith, ownParts, settlement, type Ledger } from "./core";

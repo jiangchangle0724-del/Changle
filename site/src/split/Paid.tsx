@@ -9,7 +9,7 @@ import { useRef } from "react";
 import type { Lang } from "../i18n";
 import { sizeClass } from "../tools/money";
 import { Button } from "../ui/Button";
-import { Sheet } from "../ui/Sheet";
+import { Sheet } from "./Sheet";
 import { useToast } from "../ui/Toast";
 import { useSendBack, whyNot } from "./Carry";
 import { endsOf } from "./carrying";

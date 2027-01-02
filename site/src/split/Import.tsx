@@ -17,7 +17,7 @@ import { haptic } from "../lib/sound";
 import type { FxState } from "../tools/fx";
 import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
-import { Sheet } from "../ui/Sheet";
+import { Sheet } from "./Sheet";
 import { useToast } from "../ui/Toast";
 import { called, duesOf, fromBefore, hubAfter, isNew, leftIn, lookOver, stepKey, type Ask, type Carry, type How, type Told } from "./carry";
 import { PassedOn } from "./Carry";

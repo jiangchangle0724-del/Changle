@@ -11,7 +11,7 @@ import { withLink } from "../lib/passOn";
 import { track } from "../lib/track";
 import { savedName } from "../online/config";
 import { Button } from "../ui/Button";
-import { Sheet } from "../ui/Sheet";
+import { Sheet } from "./Sheet";
 import { FriendsToInvite } from "./Friends";
 import { MAX_MEMBERS, type Ledger, type Member } from "./core";
 import { inviteLink, inviteText, qrPath } from "./invite";

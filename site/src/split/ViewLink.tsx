@@ -16,7 +16,7 @@ import { go } from "../router";
 import { useStore } from "../store";
 import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
-import { Sheet } from "../ui/Sheet";
+import { Sheet } from "./Sheet";
 import { Skeleton } from "../ui/Skeleton";
 import { Tabs } from "../ui/Tabs";
 import { CarriedSheet } from "./Carry";

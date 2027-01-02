@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Lang } from "../i18n";
 import { setLight } from "../lib/motion";
 import { haptic } from "../lib/sound";
-import { Sheet } from "../ui/Sheet";
+import { Sheet } from "./Sheet";
 import type { Ledger } from "./core";
 import { WORLD_WORD } from "./lines";
 import { record } from "./syncing";

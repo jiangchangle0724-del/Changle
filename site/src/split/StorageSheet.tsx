@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import type { Lang } from "../i18n";
 import { Button } from "../ui/Button";
-import { Sheet } from "../ui/Sheet";
+import { Sheet } from "./Sheet";
 import { roomNet, type MyRoom } from "./net";
 import { megabytes, QUOTA, receiptsLeft, WARN_AT } from "./photos";
 import { everyHeld } from "./store";

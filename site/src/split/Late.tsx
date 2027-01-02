@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import type { Lang } from "../i18n";
 import { haptic } from "../lib/sound";
 import { Button } from "../ui/Button";
-import { Sheet } from "../ui/Sheet";
+import { Sheet } from "./Sheet";
 import { useToast } from "../ui/Toast";
 import { bcDay, daysLate, graceDay, interestOn, LATE_BEST, LATE_RATE_MOST, type Ledger, type Settlement } from "./core";
 import { money } from "./format";

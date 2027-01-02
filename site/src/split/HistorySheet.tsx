@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Lang } from "../i18n";
 import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
-import { Sheet } from "../ui/Sheet";
+import { Sheet } from "./Sheet";
 import { Skeleton } from "../ui/Skeleton";
 import type { Ledger } from "./core";
 import { historyOf, whenText, type HistoryLine, type Logged } from "./history";

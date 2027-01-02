@@ -15,7 +15,7 @@ import type { Lang } from "../i18n";
 import { haptic } from "../lib/sound";
 import { track } from "../lib/track";
 import { Button } from "../ui/Button";
-import { Sheet } from "../ui/Sheet";
+import { Sheet } from "./Sheet";
 import { Switch } from "../ui/Switch";
 import { useToast } from "../ui/Toast";
 import { bcDay, type Ledger } from "./core";

@@ -6,7 +6,7 @@ import { Check, Copy, Pencil } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Lang } from "../i18n";
 import { Button } from "../ui/Button";
-import { Sheet } from "../ui/Sheet";
+import { Sheet } from "./Sheet";
 import { AdjustButton, Changed, useAdjusting } from "./Adjust";
 import { headOf, type Ledger, type Member } from "./core";
 import { canCover, CoverButton, Together, useCovering } from "./Cover";
