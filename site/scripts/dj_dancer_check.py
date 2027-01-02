@@ -221,6 +221,8 @@ with sync_playwright() as p:
     tv.screenshot(path=os.path.join(OUT, "dancer-0-loop.png"))
     ok(old(tv) == 0, "none of the older figures")
     tv.unroute("**/dancer/film/*.film*")
+    # (the line that was down was this check's own doing)
+    errs[:] = [e for e in errs if "ERR_FAILED" not in e]
     ok(until(lambda: film().get("is") == "on" and tv.locator(".dj-coach-loop").count() == 0, 60000), f"the line back: her film's on again ({film()})")
     tv.context.close()
 

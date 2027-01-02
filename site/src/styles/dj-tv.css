@@ -1638,6 +1638,10 @@
    watches, and back into it. What makes it: the door stays behind her, she's in front of everything else, and the half of the stage she comes to goes dark
    round her. The video gives way, off to the right and a little smaller (nothing may ever lie over YouTube's player), the song's strip with it; the 歌单
    waits out of sight */
+.tvx {
+  /* something this big that moves aside starts and stops gently */
+  --ease-glide: cubic-bezier(0.65, 0, 0.35, 1);
+}
 .tvx :is(.dj-tube, .tvx-film, .tvx-file, .tvx-now) {
   transform-origin: 0 0;
 }
