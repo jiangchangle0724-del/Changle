@@ -342,7 +342,7 @@ try {
   assert.equal(await page.getByRole("link", { name: "回大厅", exact: true }).getAttribute("href"), "https://changle.ca/tools");
   await page.getByText("存下来的账是加密的。钥匙由服务器另外保管，只在你登录以后用来打开你的账。我们不看你的账。").waitFor();
   // (by invitation still: whoever has none can look at the demo from here; and the way in is in sight before any scrolling)
-  assert.equal(await page.getByRole("link", { name: "先看看演示", exact: true }).getAttribute("href"), "/demo");
+  assert.equal(await page.getByRole("link", { name: "先看看演示", exact: true }).getAttribute("href"), "/demo#tour");
   const wayIn = (await page.getByRole("link", { name: "用 changle.ca 账号登录" }).boundingBox())!;
   assert.ok(wayIn.y + wayIn.height <= page.viewportSize()!.height, "the way in is in sight before scrolling");
   await screen(page, "signed-out");

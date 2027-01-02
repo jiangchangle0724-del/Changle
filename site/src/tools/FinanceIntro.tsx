@@ -42,7 +42,8 @@ function Points({ points, zh }: { points: readonly Point[]; zh: boolean }) {
 
 /**
  * changle.ca/tools/finance opened by itself (no nonce: Finance.tsx): what 心里有数 · MoneyLens is, the demo
- * (money.changle.ca/demo: invented money, no sign-in, nothing sent anywhere), and that it is not open yet.
+ * (money.changle.ca/demo: invented money, no sign-in, nothing sent anywhere; `#tour`: whoever comes from here is shown round
+ * it), and that it is not open yet.
  * Plain links only: this part reads nothing of the address and takes nobody anywhere by itself.
  */
 export function FinanceIntro({ zh }: { zh: boolean }) {
@@ -56,7 +57,7 @@ export function FinanceIntro({ zh }: { zh: boolean }) {
           ? "把银行账单变成一本看得懂的账，一个月开一朵花。一瓣是花掉的一小笔，颜色是花在哪；一籽是留下的一小笔。"
           : "Your bank statements, turned into a ledger you can read. Every month is a flower: a petal is so much spent, coloured by what it went on, and a seed is so much kept."}
       </p>
-      <a className="ui-button ui-button-primary ui-button-lg ui-button-block" href={`${MONEY}/demo`}>
+      <a className="ui-button ui-button-primary ui-button-lg ui-button-block" href={`${MONEY}/demo#tour`}>
         <span className="ui-button-content">
           <Play aria-hidden="true" />
           {zh ? "看演示" : "Try the demo"}
