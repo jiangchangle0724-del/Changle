@@ -273,6 +273,16 @@ with sync_playwright() as p:
     tell(ben, "next")
     ok(until(lambda: film().get("is") == "on" and film().get("video") is True, 60000, 100), f"by another song, a while later: as video again ({film()})")
     ok(until(lambda: call.count() == 1 and change.count() == 1, 15000), "and the keys with it")
+    # (a TV too slow for it, and found so while she's up at the glass: as this machine is, when it's watched. Jan 2, seen on the real site)
+    ok(until(lambda: call.is_enabled(), 60000), "she can be called again")
+    call.click()
+    until(lambda: "is-near" in (stage.get_attribute("class") or ""), 30000, 50)
+    tv.evaluate("() => { window.__djWatch = true }")
+    late = until(lambda: film().get("is") == "on" and film().get("video") is False, 45000, 50)
+    near = "is-near" in (stage.get_attribute("class") or "")
+    ok(not late or not near, f"too slow for video, in the middle of it: in her corner again, as pictures ({film()})")
+    if not late:
+        print("     (this machine was quick enough for it this time)")
     tv.context.close()
 
     print("== a TV with no graphics chip: the small picture")
