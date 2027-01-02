@@ -67,14 +67,14 @@ export const FILMS: readonly FilmId[] = [
   { id: "fierce-1", dance: "fierce", wears: "club", looks: ["club"], bpm: 153.5, part: 1, beats: 20 },
   { id: "fierce-2", dance: "fierce", wears: "club", looks: ["club"], bpm: 153.5, part: 2, beats: 20 },
 ];
-/**
- * Films still in the folder that no song has any more: two seconds of a dance round and round, two guessed from a video with their accents smoothed
- * away, two bars of a body wave, and one whose silk gown her leg had come through (Dec 31). (`party-rumba` is still what the small stand-in picture is made of: DancerLoop.tsx.)
- */
-export const RETIRED: readonly string[] = ["party-rumba", "party-salsa", "club-itsme", "club-itsme5", "club-wave", "silk-shenyun"];
+/** Films still in the folder that no song has any more: what the small stand-in picture of a party is made of (DancerLoop.tsx). (The other five went on Jan 1, Steve: "删掉".) */
+export const RETIRED: readonly string[] = ["party-rumba"];
 /** Which making of the films this is, in their addresses (tests/dancer-film.test.ts says what to write when they've changed). */
 export const FILMS_MADE = "b0aa4122";
 export const filmFile = (id: string) => `${DANCER_DIR}/film/${id}.film?v=${FILMS_MADE}`;
+/** The same film as one video track (tape.ts), and which making of those this is. */
+export const TAPES_MADE = "939d3f2f";
+export const tapeFile = (id: string) => `${DANCER_DIR}/film/tape/${id}.tape?v=${TAPES_MADE}`;
 /** What she wears in the films for a cut of the figure drawn on the page (the song's: dances.ts outfitFor) no film of a dance is in. */
 const WEARS: Record<string, string> = { gown: "silk-red", qipao: "silk-red" };
 /** A film's dance's own tempo: as she danced it, or as it was cut. */
