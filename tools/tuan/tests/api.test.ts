@@ -5731,7 +5731,7 @@ describe("站长 · 增长", () => {
     const data = (await get<GrowthPage>(path, owner)).data;
     expect(JSON.stringify(data)).not.toContain(device);
     expect(data.events.at(-1)).toEqual({
-      funnel: [1, 1, 1, 1], directAdds: 0,
+      funnel: [1, 1, 1, 1], directAdds: 0, extra: { seen: 0, added: 0 },
       sources: [{ source: "xhs", devices: 1, orders: 1 }],
       searches: { helped: [], missing: [] },
       shops: [],
