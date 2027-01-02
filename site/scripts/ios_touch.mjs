@@ -330,13 +330,13 @@ async function webkitPage() {
   const { webkit, devices } = await import(process.env.PLAYWRIGHT ?? "playwright").then((m) => m.default ?? m);
   const proxy = process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: "127.0.0.1,localhost" } : undefined;
   const b = await webkit.launch({ proxy });
-  const pg = await (await b.newContext({ ...devices["iPhone 13"], locale: "zh-CN" })).newPage();
-  return { b, pg };
+  const fresh = async () => (await b.newContext({ ...devices["iPhone 13"], locale: "zh-CN" })).newPage();
+  return { b, pg: await fresh(), fresh };
 }
 
 /** The whole of the finger's way of working, tried out without a Mac (HAND=finger on Linux): only the finger is Playwright's. */
 async function rehearsal() {
-  const { b, pg } = await webkitPage();
+  let { b, pg, fresh } = await webkitPage();
   const phone = await handOn({ dist: DIST, port: PORT, say, openUrl: (url) => pg.goto(url, { waitUntil: "commit" }) });
   let on = true;
   void (async () => {
@@ -344,8 +344,12 @@ async function rehearsal() {
       const w = phone.wanted.shift();
       if (!w) continue;
       if (w.do === "tap") await pg.touchscreen.tap(w.x, w.y);
-      // (no home screen here: the page thinks that it was opened from one)
-      if (w.do === "icon") await pg.evaluate(() => localStorage.setItem("touch.app", "1")), await pg.goto(BASE + (process.env.CLIP ?? "/").replace(/^.* (?=\/)/, ""), { waitUntil: "commit" });
+      // (no home screen here: the page thinks that it was opened from one, and as there it has nothing that Safari has, no sign-in either)
+      if (w.do === "icon") {
+        pg = await fresh();
+        await pg.addInitScript(() => localStorage.setItem("touch.app", "1"));
+        await pg.goto(BASE + (process.env.CLIP ?? "/").replace(/^.* (?=\/)/, ""), { waitUntil: "commit" });
+      }
       if (w.do === "hold" || w.do === "pull") {
         // (Playwright's finger only taps: the page is told of a mouse, and by hand of a finger beside it, which scrolls nothing)
         const told = (type, x, y) => pg.evaluate(([type, x, y]) => {

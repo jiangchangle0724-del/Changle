@@ -7,10 +7,10 @@ import { meaningOf } from "../../../src/app/yearstory";
 import type { MonthSum } from "../../../src/app/month";
 import { getLang, t, type Key } from "../i18n";
 import type { Stage } from "./bloomstage";
-import { installed } from "./aside";
 import { categoryClass } from "./category";
 import { monthName } from "./charts";
-import { amountText, useLang } from "./common";
+import { amountText, Note, useLang } from "./common";
+import { installed } from "./install";
 import { drawPoster, type Poster } from "./poster";
 import { useSheet } from "./sheet";
 
@@ -109,6 +109,13 @@ export function KeepSheet({ heading, back, children }: { heading: string; back: 
       <div class="keep">{children}</div>
     </div>
   </dialog>;
+}
+
+/** The licences, which are a page of nothing but words, under the words that led to them (`LicenceLink`, MonthCard.tsx). */
+export function Licences({ heading, back }: { heading: string; back: () => void }) {
+  const [said, say] = useState<string | null>("");
+  useEffect(() => void fetch("/licences.txt").then((answer) => (answer.ok ? answer.text() : null)).catch(() => null).then(say), []);
+  return <KeepSheet heading={heading} back={back}>{said === null ? <Note tone="error">{t("endOffline")}</Note> : <pre class="words">{said}</pre>}</KeepSheet>;
 }
 
 /** A month's. */

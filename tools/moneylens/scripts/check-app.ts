@@ -576,7 +576,7 @@ try {
   await standalone(phone);
   watch(phone);
   await phone.goto(`${ORIGIN}/`);
-  await phone.getByText("在 Safari 里登录后再打开").waitFor();
+  await phone.getByText("在 Safari 里登录过，这里也要再登录一次。").waitFor();
   assert.equal(await phone.locator(".bar a[href='https://changle.ca/tools']").count(), 0);
   await phone.getByRole("link", { name: "用 changle.ca 账号登录" }).click();
   await homeTitle(phone).waitFor().catch(async (error: unknown) => { console.error("second device:", await phone.locator("main").innerText()); throw error; });
@@ -671,7 +671,7 @@ try {
   assert.equal((await standing(phone)).status, 401);
   const entries = times("session");
   await phone.reload();
-  await phone.getByText("在 Safari 里登录后再打开").waitFor();
+  await phone.getByText("在 Safari 里登录过，这里也要再登录一次。").waitFor();
   await foreground();
   await phone.getByRole("link", { name: "用 changle.ca 账号登录" }).waitFor();
   assert.equal(times("session"), entries, "a missing standalone session never redirects on its own");
@@ -3598,6 +3598,17 @@ try {
     await finger("touchEnd");
     await until(home, 'window.pulled.some((said) => said.startsWith("done") && said.includes("已同步"))', "what the finger lay on is gone, and it syncs");
     await until(home, 'document.querySelector(".pull-sync").dataset.phase === "idle"', "and settles back");
+    // (the licences are a page of nothing but words. In a window of its own, as in a browser, it has no way out here: it comes in a sheet)
+    await home.getByRole("button", { name: "更多", exact: true }).click();
+    await home.locator(".foot a").click();
+    const words = home.locator("dialog[open] .words");
+    await words.filter({ hasText: /^心里有数 · MoneyLens/ }).waitFor();
+    assert.equal(living.pages().length, 1, "the licences opened a window of their own");
+    await screen(home, "licences-sheet-zh");
+    await home.getByRole("button", { name: "关掉", exact: true }).click();
+    await words.waitFor({ state: "detached" });
+    await home.goBack();
+    await home.locator(".spend-bar").first().waitFor();
     assert.deepEqual(requests, [], "sync stays in the demo room");
     // Freeze real meter growth mid-fill. Turning on Reduce Motion must expose
     // the final bar on the first frame, even if that animation never finishes.

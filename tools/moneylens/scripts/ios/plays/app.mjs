@@ -10,7 +10,7 @@
  *
  * It comes last when several are played: what is opened after it stays in there.
  */
-import { begin } from "../vault.mjs";
+import { begin, signIn } from "../vault.mjs";
 
 export default async (h) => {
   const at = (where, ms = 8000) => h.until(`document.querySelector('.page')?.dataset.at === ${JSON.stringify(where)} && !document.documentElement.className.includes('moving-')`, ms);
@@ -18,9 +18,14 @@ export default async (h) => {
 
   await begin(h);
 
-  // ---- by its icon
+  // ---- by its icon. It is signed in to apart from Safari, as its door says, and over another address, which the phone shows in
+  // a window of its own over the app: that leads back into it
   await h.app("心里有数");
-  h.check(await h.seen(".spend-pick", 60000), "the home is up, from its icon, with what was saved");
+  h.check(await h.seen("a[href='/enter']", 60000) && (await h.js("document.querySelectorAll('.door .hint').length")) === 2, "by its icon it wants a sign-in of its own, and says so");
+  await h.wait(1500);
+  await h.shot("door");
+  await h.tap("a[href='/enter']");
+  h.check(await signIn(h, ".spend-pick"), "signed in, it is the app again, and the home has what was saved");
   h.check(await h.js("navigator.standalone === true && document.documentElement.hasAttribute('data-standalone')"), "with no Safari round it");
   h.say("the page:", JSON.stringify(await h.js("[innerWidth, innerHeight, screen.height, document.documentElement.className]")));
   await still();
@@ -143,6 +148,14 @@ export default async (h) => {
   await h.glass({ do: "tap", x: 200, y: 130 });
   await h.wait(2500);
   await h.shot("export-put-away");
+  // ---- the licences come in a sheet: a window of their own, which this phone opens with nothing round it, had no way out
+  await middle(".foot a");
+  await h.tap(".foot a");
+  h.check(await h.until("document.querySelector('dialog[open] .words')?.textContent.startsWith('心里有数')", 15000), "the licences are in a sheet");
+  await h.wait(1200);
+  await h.shot("licences");
+  await h.tap("dialog[open] .hero-head button");
+  h.check(await h.until("!document.querySelector('dialog[open]')", 6000) && await at("privacy"), "and put away again");
   const errors = await h.errors();
   h.check(!errors.length, `no errors (${JSON.stringify(errors)})`);
 };

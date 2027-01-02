@@ -22,6 +22,16 @@ export function statement() {
   return ["Date,Description,Withdrawals,Deposits,Balance", ...rows].join("\n");
 }
 
+/** Over the page that signing in leads to, which is one large button (behind.ts): a tip of the phone's own may take the first tap. */
+export async function signIn(h, there) {
+  for (let n = 0; n < 5; n++) {
+    await h.wait(3000);
+    await h.glass({ do: "tap", x: 200, y: 450 });
+    if (await h.seen(there, 8000).catch(() => false)) return true;
+  }
+  return false;
+}
+
 /**
  * In Safari, from the door to a home with something in it. Not pressed with the finger: a phone that has just been started
  * puts tips of its own over the page, for some minutes, and this is only the way in.
@@ -32,7 +42,7 @@ export async function begin(h) {
   h.check(await h.seen("a[href='/enter']", 60000), "the door is there");
   await h.wait(1500);
   await press("a[href='/enter']");
-  h.check(await h.seen(".consent-all input", 40000), "signed in, and asked to agree");
+  h.check(await signIn(h, ".consent-all input"), "signed in, and asked to agree");
   await press(".consent-all input");
   await h.until("document.querySelector('.consent-all input').checked && !document.querySelector('.consent-go .btn').disabled", 4000);
   await press(".consent-go .btn");
