@@ -50,11 +50,19 @@
   width: 22px;
   height: 22px;
 }
-.ts-penalty {
+.ts-penalty,
+.ts-lets {
   display: grid;
   gap: var(--space-2);
 }
+/* what everybody may send: the host's two switches */
+.ts-lets > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
 .ts-penalty h3,
+.ts-lets h3,
 .ts-heir h3 {
   margin: 0;
   font-size: var(--text-md);
@@ -447,10 +455,12 @@
   margin: 0;
   font: 900 var(--text-2xl) / 1.2 var(--font-text);
 }
+/* (three to a row: the host has six) */
 .who-acts {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
-  gap: var(--space-2);
+  gap: var(--space-4) var(--space-2);
   width: 100%;
   margin-top: var(--space-4);
 }
@@ -458,8 +468,7 @@
   display: grid;
   justify-items: center;
   gap: var(--space-1);
-  flex: 1;
-  max-width: 104px;
+  flex: 0 0 min(104px, 31%);
   color: var(--color-text);
   font: 700 var(--text-sm) / 1.25 var(--font-text);
 }
@@ -481,6 +490,10 @@
 }
 .who-act.is-out {
   color: var(--color-danger);
+}
+.who-acts ~ .hint {
+  margin-top: var(--space-3);
+  text-wrap: balance;
 }
 .who-sure {
   display: grid;

@@ -6,6 +6,7 @@ import { track } from "../lib/track";
 import { useStore } from "../store";
 import { penaltyHere } from "./penalty";
 import { keep } from "./same";
+import { refused } from "./shh";
 import { TableClock } from "./now";
 import { RoomSocket, type Status, type Stop } from "./socket";
 import { savedLook, saveLook } from "./table/look";
@@ -296,12 +297,14 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
   }, [seated, color]);
 
   const act = useCallback((a: Action) => {
+    const no = refused(roomRef.current, me, a);
+    if (no) return listeners.current.forEach((fn) => fn(no));
     if (!inGame(a)) return void sock.current?.send({ t: "act", a });
     const game = roomRef.current?.game ?? null;
     const later = () => void held.current.push({ a, game, at: Date.now() });
     if (!fresh.current) return later();
     sock.current?.send({ t: "act", a }, madeAgain(game) ? later : undefined);
-  }, []);
+  }, [me]);
   const g = useCallback(
     (x: string, rest: Record<string, unknown> = {}) => {
       // 再来一局, from a game's last screen (打碟 counts its own)

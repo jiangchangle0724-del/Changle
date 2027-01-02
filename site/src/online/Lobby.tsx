@@ -1,4 +1,4 @@
-import { BookOpenText, Check, Dices, Hand, Link2, Play, RotateCw, Share2, Trophy, Tv, UserPlus, VolumeX } from "lucide-react";
+import { BookOpenText, Check, Crown, Dices, Hand, Link2, Play, RotateCw, Share2, Trophy, Tv, UserPlus, VolumeX } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { GAME_BY_ID, isNewGame, type GameId } from "../games/registry";
 import { mod } from "../home/round";
@@ -429,6 +429,14 @@ function LobbyTable() {
         ) : (
           <>
             <div className="lobby-actions">
+              {/* (the site owner, at somebody else's table: it is his when he likes) */}
+              {room.boss && (
+                <button type="button" className="btn btn-ghost btn-lg lobby-spin" onClick={() => { haptic(12); act({ a: "takeHost" }); }}>
+                  <Crown size={20} aria-hidden="true" />
+                  {zh ? "我来当主人" : "I'll host"}
+                  <Tick />
+                </button>
+              )}
               <button type="button" className={`btn btn-lg ${wish ? "btn-ghost is-wished" : "btn-primary"}`} aria-pressed={wish} onClick={() => wishFor(game.id)} disabled={!still || casting}>
                 {wish ? <Check size={19} aria-hidden="true" /> : <Hand size={19} aria-hidden="true" />}
                 {wish ? (zh ? `${first(hostName)}知道你想玩了` : `${hostName} knows`) : zh ? "想玩这个" : "I want this one"}
