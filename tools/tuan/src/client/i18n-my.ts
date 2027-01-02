@@ -1813,6 +1813,12 @@ export const MY_STRINGS = {
   printNext: { zh: "下一页", en: "The next page" },
   printWeChat: { zh: "微信里存不了 PDF。长按图片存到相册，或者点右上角「…」，用浏览器打开再存。", en: "WeChat can't save a PDF. Press and hold the picture to save it, or tap … at the top right and open this in your browser." },
   labelsButton: { zh: "打印标签", en: "Print labels" },
+  // ---------- a list on paper (ui/Paper.tsx) ----------
+  paperPrint: { zh: "打印", en: "Print" },
+  paperMade: { zh: "{when} 打印", en: "Printed {when}" },
+  paperAll: { zh: "一共", en: "All together" },
+  paperPaid: { zh: "已付", en: "Paid" },
+  paperOwes: { zh: "未付 {m}", en: "Owes {m}" },
   momentsButton: { zh: "发朋友圈", en: "Make a post" },
   xhsButton: { zh: "发小红书", en: "RedNote" },
   xhsTitle: { zh: "发小红书", en: "Post on RedNote (Xiaohongshu)" },

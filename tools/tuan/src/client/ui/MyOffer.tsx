@@ -4,6 +4,7 @@
 // counts as having been told of its new orders (the server stops the mail for them).
 import { IconPresent } from "./Stamps";
 import { bagsOf } from "../../engine/party";
+import { mealText } from "../../engine/meal";
 import { comesFor, type PresentTo } from "../../engine/present";
 import type { JSX } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -50,6 +51,7 @@ import { buyPost, MomentsButton, shopPost, useMoments } from "./MomentsDoor";
 import { XhsButton, XhsSheet } from "./XhsSheet";
 import { IconAgain, IconBox, IconChat, IconDots, IconDownload, IconEdit, IconEye, IconLink, IconLock, IconOpen, IconPhone, IconPoster, IconPrint, IconWeekly } from "./icons-my";
 import { onBody } from "./onbody";
+import { PrintButton } from "./Paper";
 import { EarnedCard, useCosts } from "./Earned";
 import { useOwed } from "./OwedDoor";
 import type { OwedList } from "./OwedSheet";
@@ -1707,6 +1709,14 @@ function LabelsButton({ page, place, tile = false }: { page: MyOfferPage; place?
 }
 
 const stopKey = (place: PlaceTotal) => place.how + ":" + place.id;
+/** What's in a bag and where it goes, as it's put on paper. */
+const paperLines = (order: Order) => (
+  <>
+    {order.lines.map((line) => <span key={line.itemId}>{line.name} × {amountOf(line.unit, line.qty)}</span>)}
+    {order.how === "delivery" && order.address && <span>{order.address}</span>}
+    {[order.note, order.to?.note, order.to?.words].map((words, n) => words && <span key={n}>{n === 2 ? t("giftCard", { words }) : t("orderNote", { note: words })}</span>)}
+  </>
+);
 
 function PackingList({ page, now }: { page: MyOfferPage; now: number }) {
   const { places } = page.summary;
@@ -1769,6 +1779,16 @@ function PackingList({ page, now }: { page: MyOfferPage; now: number }) {
       </ul>
       <div class="row">
         <CopyButton key={stopKey(place)} text={placeText(page, place)} label={t("copySheet")} />
+        <PrintButton
+          of={() => ({
+            title: `${t(way(place))} · ${place.name}`,
+            line: [page.shop.name, page.offer.kind === "store" ? t("shopGoods") : page.offer.title, t("placeOrders", { n: place.orders })].join(" · "),
+            parts: [
+              { title: t("paperAll"), rows: place.items.map((item) => ({ key: `${item.itemId}:${item.name}`, what: item.name, more: item.meal?.length ? mealText(item.meal) : "", much: amountOf(item.unit, item.qty) })) },
+              { title: t("tabPlaces"), ticks: true, rows: orders.map((order) => ({ key: order.code, what: `#${order.seq} ${handLabel(order)} ${orderPhone({ ...order, ...comesFor(order) }, true)}`, more: paperLines(order), much: order.to ? t("giftNoPrice") : order.paidAt === null ? t("paperOwes", { m: money(dueOf(order)) }) : t("paperPaid") })) },
+            ],
+          })}
+        />
         <LabelsButton page={page} place={place} />
       </div>
       <ol class="who">

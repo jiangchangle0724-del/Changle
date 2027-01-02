@@ -18095,6 +18095,72 @@ html[data-merchant] .made-week button.tab[aria-pressed="true"]::before {
   }
 }
 
+/* ---------- a list on paper (T236, ui/Paper.tsx): on the page nobody sees it, on paper there's nothing else ---------- */
+.paper {
+  display: none;
+}
+@media print {
+  [data-paper] body > :not(.paper) {
+    display: none;
+  }
+  .paper {
+    display: block;
+    color: var(--color-text);
+    font-size: var(--text-md);
+  }
+}
+.paper-title {
+  font-size: var(--text-2xl);
+  overflow-wrap: anywhere;
+}
+.paper-line {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-bottom: var(--space-3);
+  border-bottom: 2px solid;
+  font-size: var(--text-sm);
+}
+.paper-part {
+  margin-top: var(--space-6);
+  font-size: var(--text-lg);
+  break-after: avoid;
+}
+.paper-rows > li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-line);
+  break-inside: avoid;
+}
+/* (a box for the pen) */
+.paper-rows[data-ticks] > li::before {
+  content: "";
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  border: 2px solid;
+  border-radius: var(--r-small);
+}
+.paper-what {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.paper-what > strong {
+  display: block;
+}
+.paper-more {
+  display: block;
+  font-size: var(--text-sm);
+  white-space: pre-line;
+}
+.paper-more > span {
+  display: block;
+}
+
 /* ---------- 商家后台 on a computer (T84; Desk.tsx useWide has the same width): the places down the side, and a
    place's parts in two columns ---------- */
 .wb-body {
