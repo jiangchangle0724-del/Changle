@@ -34,6 +34,7 @@ import { add, isCurrency, isMinor } from "./money";
 import { MAX_LINES } from "./ofx";
 import { runningBalances } from "./reconcile";
 import { headerMark, plain, shown } from "./marks";
+import { isTotals } from "./sums";
 import { lastFour, tidy, wordsOf } from "./text";
 
 /**
@@ -158,9 +159,9 @@ function headerAt(rows: readonly string[][]): number {
   return -1;
 }
 
-/** A row that adds the others up: it says so in a cell of its own, and has no day. */
+/** A row that adds the others up: it says so in a cell of its own; one that says no more than "Total" has no day either (with one it can be a shop). */
 const SUM = /^(?:sub ?total|sous total|(?:grand )?totals?|合计|总计|小计)$/;
-const isSum = (row: readonly string[]): boolean => row.some((cell) => cell.length < 16 && SUM.test(plain(cell))) && !row.some(anyDay);
+const isSum = (row: readonly string[]): boolean => row.some((cell) => cell.length < 48 && isTotals(cell)) || (row.some((cell) => cell.length < 16 && SUM.test(plain(cell))) && !row.some(anyDay));
 
 /**
  * The table in those rows: the rows of the commonest width. What comes before and after it (a

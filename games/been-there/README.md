@@ -235,6 +235,8 @@ minute). Nothing is downloaded: previews stream from Apple. `npm test` checks th
 * How long a flight takes on the map (`FLY_MS` in `src/client/art/RouteMap.tsx`), and how strongly a city's
   space takes its region's colour (`tint` in `src/client/art/RoundBoard.tsx`).
 
+* How quickly computers play: `QUICK` in `src/room/beats.ts` (their throws: 1 as a rule, 2 in 快进) and
+  `botRoll`, `botEnd`, `bot`, `botHurry`, `auctionGone` in `TIMING` (`src/room/protocol.ts`).
 * Room timings (auction countdown, vote time, how soon the computer covers a dropped phone, how long
   the quiz rests between two questions (`triviaEvery`, eight minutes: the lobby's switch says the
   number; `triviaFirst`, four, before a game's first) and its time to answer, the turn clock's 60 + 15 seconds): `TIMING` in `src/room/protocol.ts`.

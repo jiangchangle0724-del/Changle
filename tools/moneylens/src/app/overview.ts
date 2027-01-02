@@ -1,6 +1,6 @@
 /** Read-only descriptions of the person's past (ACC-4): in one currency (onemoney.ts), or in each account's own. */
 import { monthly, summarize, type Entry, type Totals } from "../core/analytics";
-import { classify, merchantOf, whoOf, type CategoryKind, type Classified } from "../core/classify";
+import { CARD_BILL, classify, merchantOf, whoOf, type CategoryKind, type Classified } from "../core/classify";
 import { addDays, addMonths, monthOf, type Day } from "../core/dates";
 import { howName, isMove, moveName, said } from "../core/how";
 import { add, total } from "../core/money";
@@ -85,7 +85,7 @@ function draw(store: Store, o: { month?: string; today: Day }): Overview {
     for (const txn of lines) {
       if (txn.posted < first || txn.posted > last || kept.get(txn.account)!.currency !== currency || txn.pair !== undefined) continue;
       const classified = classify(txn, book);
-      if (kindOf(classified.category ?? "") === "transfer") continue;
+      if (kindOf(classified.category ?? "") === "transfer" || classified.category === CARD_BILL) continue;
       const name = merchantOf(txn, classified), key = fold(name);
       const was = by.get(key);
       by.set(key, was ? { merchant: was.merchant, amount: add(was.amount, -txn.amount), lines: was.lines + 1 } : { merchant: name, amount: -txn.amount, lines: 1 });

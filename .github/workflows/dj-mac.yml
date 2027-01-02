@@ -1,0 +1,43 @@
+# 打碟 in a Mac's own Safari, which has the engine an iPad's has: her film as WebP pictures and as video, the same picture or not, and what each holds the
+# page up with (site/scripts/ios_dj/heat/her.mjs). Push a branch named claude/dj-mac-…; the run's log and its artifact say. Free on a public repository.
+# Nothing here goes live.
+name: dj mac
+
+on:
+  push:
+    branches: ["claude/dj-mac-*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dj-mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  her:
+    if: ${{ !github.event.repository.private }}
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15, macos-latest]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+        working-directory: site
+      - run: |
+          sudo safaridriver --enable; sw_vers; /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" /Applications/Safari.app/Contents/Info.plist
+          for film in idol-1 silk-ballet; do node scripts/ios_dj/heat/her.mjs $film "$PWD/said-$film.log"; sleep 3; done
+        working-directory: site
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: said-${{ matrix.mac }}
+          path: site/said-*.log

@@ -66,6 +66,12 @@ export const NextIcon = (p: P) => (
   </Icon>
 );
 /** Put away, or bring back. */
+/** Fast forward: two solid arrows. */
+export const FastIcon = (p: P) => (
+  <Icon {...p} fill>
+    <path d="M3.2 6.3c0-1 1-1.5 1.8-1l7 4.9V6.3c0-1 1-1.5 1.8-1l7.4 5.5c.8.6.8 1.8 0 2.4l-7.4 5.5c-.8.5-1.8 0-1.8-1v-3.9l-7 4.9c-.8.5-1.8 0-1.8-1z" />
+  </Icon>
+);
 export const ChevronIcon = ({ size, up }: P & { up?: boolean }) => (
   <Icon size={size}>
     <path d={up ? "M6 14.5l6-6 6 6" : "M6 9.5l6 6 6-6"} stroke-width="2.4" />

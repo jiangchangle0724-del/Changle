@@ -45,7 +45,7 @@ test("consent starts absent, exact text required, joining idempotent; withdrawal
 });
 
 test("strict minimized wire: ended months, 12 before joining, 13 per request, known categories only",()=>{
-  assert.deepEqual(SPENDING,[...CATEGORIES.filter(c=>c.kind==="expense").map(c=>c.id),"unsorted"]);
+  assert.deepEqual(SPENDING,[...CATEGORIES.filter(c=>c.kind==="expense" && !c.hidden).map(c=>c.id),"unsorted"]);
   const good=rows().map(({answers,...r})=>r);
   assert.equal(contributionsOf(good,"2026-12",NOW)!.length,12);
   for(const bad of [[...good,...good], [{...good[0],month:"2026-12"}], [{...good[0],month:"2025-11"}], [{...good[0],currency:"invented"}], [{...good[0],account:"uinvented"}], [{...good[0],totals:{...totals(),pay:9}}], [{...good[0],totals:{...totals(),groceries:Infinity}}], [good[0],good[0]]]) assert.equal(contributionsOf(bad,"2026-12",NOW),null);

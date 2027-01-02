@@ -196,7 +196,8 @@ with `category_by` "ai", only where the parsers gave none. Its steps are logged 
 (`found` asked, `updated` written).
 Twins (0005, index `events_text` on `source, text_hash`): the same text in a source, a weekly
 storytime's every date or a show's three nights. Only the soonest is asked; its answer, or its try,
-goes to them all (`ai_tries` is the most any of them has had). Every hour, before asking, `settle`
+goes to them all (`ai_tries` is the most any of them has had). When events were stored since the last
+time, and a few times a day for what the AI wrote since (`settleIfDue`, the table `settled`), `settle`
 gives twins that lack it or say it otherwise (written before) the commonest answer among them, then
 renames a name the AI wrote two ways for one English title (two branches' "Babytime") the
 commonest way, a translation before the English kept, a tie by the name itself. Only answers for the
@@ -521,6 +522,11 @@ no street or town after it, a street no name before it, and a place that is only
   (`x-go-said`), and one past its time is made again. Never the owner's pages, the status, the
   preview. A kept page can be five minutes behind a publish. And each isolate keeps the list it read for a minute (`published`
   in `src/worker.ts`). A search looks through each event once (it took 9 of a request's 10 ms).
+- Robots (`src/robots.ts`, 1 January 2027): the page in every mix of its filters is a few hundred thousand
+  addresses of the same two weeks. robots.txt (`site/public/robots.txt`) lets robots read `/go/`, the weekend's
+  page, both in each language, and every event's own page; a program that says it's one and asks for a mix
+  anyway gets a 404 of one line, kept a day, before the list is read. What draws a link's picture in a chat
+  (Facebook, WhatsApp, Telegram and so on) gets the page: people pass filtered lists on.
 - Every answer goes out with `x-content-type-options: nosniff`, and every page with a
   Content-Security-Policy (`src/safety.ts`, 10 December 2026): its own scripts and styles (inline:
   ours are in the page, and Cloudflare adds its own), pictures from anywhere over https, the visitor
@@ -537,7 +543,8 @@ no street or town after it, a street no name before it, and a place that is only
 - `GET /go/api/events?from=YYYY-MM-DD&to=YYYY-MM-DD&cat=a,b&area=x,y&tag=free,kids`
 - `GET /go/api/events.ics` with the same filters: a calendar to subscribe to (`src/ics.ts`, task C6),
   named by its filters in Chinese and English (`玩什么 · What's On · 亲子家庭 Family & Kids`).
-- `GET /go/api/status`: the last run step by step (the fetch log) and what's published; also
+- `GET /go/api/status`: the last run step by step (the fetch log) and what's published, put together at
+  most once a minute; also
   `sources` (each source in the code's list: `id`, `name`, `enabled`, `lastOkRun`, the last run it was
   read to the end, and `lastError`) and `history` (the last 8 runs, newest first: `run`, `count`
   published) for the daily health check (`src/health.ts`), which reads it on the Worker's own address;

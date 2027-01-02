@@ -189,6 +189,8 @@ function table() {
   const kept = new Map<string, unknown>();
   /** what the storage was asked to keep, and whether the table waits till that is safe on several machines */
   const puts: { k: string; o?: { allowUnconfirmed?: boolean } }[] = [];
+  /** how many seats the hub heard of, each time */
+  const told: number[] = [];
   let slow: Promise<void> | null = null;
   let lines: Line[] = [];
   const state = {
@@ -197,13 +199,22 @@ function table() {
     getWebSockets: () => lines.filter((l) => !l.closed),
     acceptWebSocket: (l: Line) => void lines.push(l),
   };
-  const hub = { admit: async ({ auth }: { auth: string }) => ({ who: auth ? { uid: auth, name: auth, av: 0, ac: 0 } : null }), roomReport: async () => {} };
+  const hub = { admit: async ({ auth }: { auth: string }) => ({ who: auth ? { uid: auth, name: auth, av: 0, ac: 0 } : null }), roomReport: async (r: { seats: unknown[] }) => void told.push(r.seats.length) };
   const env = { HUB: { idFromName: () => "hub", get: () => hub } };
   let room = new Room(state as never, env as never);
   const load = () => (room as unknown as { load(c: string): Promise<{ d: { code: string } }> }).load("ABCD");
   return {
     kept,
     puts,
+    told,
+    /** its alarm goes off, this long after it was last played at, with a clock of its game's due */
+    async ring(hours: number) {
+      const d = kept.get("room") as { played: number; touched: number; timers: unknown[] };
+      d.played = d.touched = Date.now() - hours * 3_600_000;
+      d.timers = [{ key: "g:next", at: Date.now() - 1000 }];
+      room = new Room(state as never, env as never);
+      await room.alarm();
+    },
     /** the storage takes its time from here on, until what this gives is called */
     drag() { let done = () => {}; slow = new Promise((r) => { done = r; }); return () => { slow = null; done(); }; },
     async wake() { room = new Room(state as never, env as never); await load(); },
@@ -255,6 +266,17 @@ const K = (x: string) => x.repeat(24);
   assert.ok(adopt(await t.hello("ann-id", "Eve", K("e"))));
   assert.doesNotMatch(JSON.stringify([...t.kept]), new RegExp(K("a")));
   ok("the table still knows it after a sleep, and keeps a fingerprint, never the key");
+}
+{
+  const t = table();
+  const both = [await t.hello("ann-id", "Ann", K("a"), { create: true }), await t.hello("bob-id", "Bob", K("b"))];
+  await t.says(both[0], { t: "act", a: { a: "start", game: "king" } });
+  for (const l of both) await t.leave(l);
+  await t.ring(4.9);
+  assert.ok(t.kept.has("room") && t.told.at(-1) === 2);
+  await t.ring(5.1);
+  assert.ok(!t.kept.size && t.told.at(-1) === 0);
+  ok("a table nobody has played at for five hours is cleared away at its next alarm, whatever its game's clock still had to do, and the hub hears of it");
 }
 {
   const t = table();

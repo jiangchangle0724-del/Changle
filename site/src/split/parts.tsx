@@ -190,7 +190,7 @@ const FAST_MS = 50;
  * that scrolls (a phone too small for 记一笔 to fit), a key goes in on the tap as before, so a scroll
  * that starts on a key types nothing.
  */
-export function Keypad({ onKey, decimals, lang, still = pageFits }: { onKey: (k: Key) => void; decimals: Decimals; lang: Lang; /** what it is on stays where it is under a finger: nothing to scroll */ still?: () => boolean }) {
+export function Keypad({ onKey, decimals, lang, still = pageFits }: { /** `held`: delete going on by itself, held down */ onKey: (k: Key, held?: boolean) => void; decimals: Decimals; lang: Lang; /** what it is on stays where it is under a finger: nothing to scroll */ still?: () => boolean }) {
   // the keys pressed as a finger came down: when, and when it lifted (a tap from that finger is the same press)
   const pressed = useRef(new Map<Key, { up?: number }>());
   const again = useRef<number | null>(null);
@@ -199,9 +199,9 @@ export function Keypad({ onKey, decimals, lang, still = pageFits }: { onKey: (k:
     again.current = null;
   };
   useEffect(() => stop, []);
-  const press = (k: Key) => {
+  const press = (k: Key, held?: boolean) => {
     haptic();
-    onKey(k);
+    onKey(k, held);
   };
   return (
     <div className="split-keys">
@@ -229,7 +229,7 @@ export function Keypad({ onKey, decimals, lang, still = pageFits }: { onKey: (k:
               stop();
               let n = 0;
               const more = () => {
-                press("back");
+                press("back", true);
                 n += 1;
                 again.current = window.setTimeout(more, n < 6 ? AGAIN_MS : FAST_MS);
               };
@@ -396,7 +396,7 @@ export function bringIntoSight(rows: (HTMLElement | null)[]) {
 }
 
 /** A real keyboard types the amount too (a computer, or a phone with one attached), while `on`; what is typed into a field stays in it. */
-export function useRealKeys(on: boolean, type: (k: Key) => void) {
+export function useRealKeys(on: boolean, type: (k: Key, held?: boolean) => void) {
   useEffect(() => {
     if (!on) return;
     const onKey = (e: KeyboardEvent) => {
@@ -404,7 +404,7 @@ export function useRealKeys(on: boolean, type: (k: Key) => void) {
       const at = e.target as HTMLElement | null;
       if (at && (at.tagName === "INPUT" || at.tagName === "TEXTAREA")) return;
       if (/^[0-9.+]$/.test(e.key)) type(e.key as Key);
-      else if (e.key === "Backspace") type("back");
+      else if (e.key === "Backspace") type("back", e.repeat);
       else return;
       e.preventDefault();
     };

@@ -11,12 +11,23 @@ import { monthName, monthSaid } from "./charts";
 import { amountText, moneyText, todayHere } from "./common";
 import { Figure } from "./figure";
 import { Chevron } from "./glyphs";
+import { standalone } from "./install";
 import { dayText } from "./meters";
 import { screen } from "./screen";
 import { parted } from "./sentence";
 
 export const Blooms = screen(() => import("./Bloom"), "Bloom", (m) => m.Blooms, null, () => <div class="bloom" aria-hidden="true" />);
 export const MonthKeep = screen(() => import("./Keep"), "Keep", (m) => m.MonthKeep, null);
+const Licences = screen(() => import("./Keep"), "Keep", (m) => m.Licences, null);
+
+/** The way to the licences. A page of its own in a browser; an app on the home screen opens that with nothing round it, and no way out, so there they come in a sheet. */
+export function LicenceLink({ class: name, children }: { class?: string; children: string }) {
+  const [open, setOpen] = useState(false);
+  return <>
+    <a class={name} href="/licences.txt" target="_blank" rel="noopener noreferrer" onClick={(e) => { if (standalone()) e.preventDefault(), setOpen(true); }}>{children}</a>
+    {open && <Licences heading={children} back={() => setOpen(false)} />}
+  </>;
+}
 
 /** A sentence with one part set apart: the words around it come from the translation, in its own order. */
 function set(key: Key, values: Record<string, string>, part: string, as: ComponentChildren) {

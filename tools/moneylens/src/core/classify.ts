@@ -46,6 +46,12 @@ export type Category = { id: string; kind: CategoryKind; zh: string; en: string;
 /** Paired moves between the user's own accounts land in these two. */
 export const TRANSFER = "transfer";
 export const CARD_PAYMENT = "card-payment";
+/**
+ * A payment to a card whose own lines are not here (`unseen`; Steve, 1 January 2027: some people only import the account
+ * at their bank). What was bought with the card cannot be seen, so the payment is what was spent, and counts as that. It
+ * goes by the payment's name and is never offered beside it: which of the two it is, is found out (app/cardpaid.ts).
+ */
+export const CARD_BILL = "card-bill";
 
 /** The categories a new vault starts with. Their ids never change; the user can hide them and add their own. */
 export const CATEGORIES: readonly Category[] = [
@@ -65,6 +71,7 @@ export const CATEGORIES: readonly Category[] = [
   { id: "insurance", kind: "expense", zh: "保险", en: "Insurance" },
   { id: "fees", kind: "expense", zh: "手续费和利息", en: "Fees and interest" },
   { id: "taxes", kind: "expense", zh: "税", en: "Taxes" },
+  { id: CARD_BILL, kind: "expense", zh: "还信用卡", en: "Credit card payment", hidden: true },
   { id: "other", kind: "expense", zh: "其他支出", en: "Other spending" },
   { id: "pay", kind: "income", zh: "工资", en: "Pay" },
   { id: "benefits", kind: "income", zh: "政府补助", en: "Government benefits" },
@@ -123,6 +130,8 @@ export type Book = {
   places?: Places;
   /** The ids of the user's credit card accounts: what tells a payment to a card (step 5). Left out, none is told. */
   cards?: ReadonlySet<string>;
+  /** The first day that the lines of a card still in use tell of: of the one these words (`haystack`) have the number of, or of any; null with none. Left out, every payment to a card is taken to be told of on it too. */
+  cardsFrom?: (hay: string) => string | null;
   /** Is there an account for cash? Then money taken out of a machine goes there, and is spent when it is paid with. */
   cash?: boolean;
   /** Which payment app a line only puts money into, if its bill has the payment: by the line's id (app/funds.ts). */
@@ -147,6 +156,7 @@ export type Classifiable = {
   trade?: string;
   /** Is its account a credit card? Said for a line of an account not kept yet (a preview); otherwise `book.cards` says. */
   card?: boolean;
+  posted?: string;
   suggested?: { category: string; confidence: number };
   pair?: string;
   /** For a paired move: is one side a credit card? */
@@ -345,13 +355,23 @@ const takesCash = (t: Classifiable, hay: string, book: Book): string | undefined
 const onCard = (t: Classifiable, book: Book): boolean => t.card ?? book.cards?.has(t.account) ?? false;
 /**
  * Is this line a payment to a credit card, by its own words (step 5)? On a card, it is the card's own line for money it
- * received. Otherwise it is of the account that left: said only where the vault holds a card, since without one the
- * payment is the only trace of what the card bought.
+ * received. Otherwise it is of the account that left.
  */
 function paysCard(t: Classifiable, hay: string, book: Book): boolean {
   // (money moved into it from an account of the person's own pays it too, whatever it is called)
   if (onCard(t, book)) return t.amount > 0 && (CARD_PAID.test(hay) || betweenOwn(hay));
-  return t.amount < 0 && (book.cards?.size ?? 0) > 0 && paysACard(hay);
+  return t.amount < 0 && ((book.cards?.size ?? 0) > 0 || !!book.cardsFrom) && paysACard(hay);
+}
+/** Does it pay a card, whether what the card bought is here or not? */
+export const isCardPaid = (category: string | null | undefined): boolean => category === CARD_PAYMENT || category === CARD_BILL;
+/**
+ * A payment to a card, by what is here of cards: with no card's lines for that day the payment is the only trace of what
+ * was bought, and is spending; otherwise those lines are, and it is money moved.
+ */
+function paidAs(category: string, t: Classifiable, hay: string, book: Book): string {
+  if (category !== CARD_PAYMENT || t.amount >= 0 || !book.cardsFrom || onCard(t, book)) return category;
+  const from = book.cardsFrom(hay);
+  return from === null || (t.posted !== undefined && t.posted < from) ? CARD_BILL : category;
 }
 
 /** "PAY" is the bank's own word where it ends a line of money in, or what says how that came; not where it is a wallet's name. */
@@ -414,8 +434,10 @@ export function classify(t: Classifiable, book: Book): Classified {
   const part = entry && partOf(entry, hay, book);
   const merchant = alias?.name ?? part?.name ?? (entry && !(isKindOfLine(entry) && namesSomeone(t)) ? entry.name : undefined);
   const named = merchant ? { merchant } : {};
-  if (t.category !== undefined && known.has(t.category)) return { category: t.category, source: "user", ...named };
-  if (t.pair !== undefined && (!book.reciprocal || (t.id !== undefined && book.reciprocal(t.id, t.pair)))) {
+  const paired = t.pair !== undefined && (!book.reciprocal || (t.id !== undefined && book.reciprocal(t.id, t.pair)));
+  // (said to pay a card, and found on one: the two lines say more than the word does)
+  if (t.category !== undefined && known.has(t.category) && !(paired && isCardPaid(t.category))) return { category: paidAs(t.category, t, hay, book), source: "user", ...named };
+  if (t.pair !== undefined && paired) {
     const other = book.pairedAccount?.(t.pair);
     const card = other === undefined ? t.pairKind === "card-payment" : book.cards?.has(t.account) || book.cards?.has(other);
     return { category: card ? CARD_PAYMENT : TRANSFER, source: "pair", by: t.pair, ...named };
@@ -424,10 +446,10 @@ export function classify(t: Classifiable, book: Book): Classified {
   const forIt = t.back !== undefined && t.amount > 0 ? book.paidFor?.(t.back) : undefined;
   if (forIt) return { category: forIt.category !== null && known.has(forIt.category) ? forIt.category : null, source: "back", by: t.back!, of: forIt.merchant, ...named };
   for (const rule of book.rules) {
-    if (known.has(rule.category) && ruleMatches(rule, t, hay)) return { category: rule.category, source: "rule", by: rule.id, ...named };
+    if (known.has(rule.category) && ruleMatches(rule, t, hay)) return { category: paidAs(rule.category, t, hay, book), source: "rule", by: rule.id, ...named };
   }
-  if (alias?.category !== undefined && known.has(alias.category)) return { category: alias.category, source: "alias", by: alias.id, ...named };
-  if (known.has(CARD_PAYMENT) && paysCard(t, hay, book)) return { category: CARD_PAYMENT, source: "card", ...named };
+  if (alias?.category !== undefined && known.has(alias.category)) return { category: paidAs(alias.category, t, hay, book), source: "alias", by: alias.id, ...named };
+  if (known.has(CARD_PAYMENT) && paysCard(t, hay, book)) return { category: paidAs(CARD_PAYMENT, t, hay, book), source: "card", ...named };
   const app = known.has(TRANSFER) && t.id !== undefined ? book.funds?.(t.id) : undefined;
   if (app) return { category: TRANSFER, source: "funds", by: app, ...named };
   const cash = known.has(TRANSFER) ? takesCash(t, hay, book) : undefined;

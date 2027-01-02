@@ -19,7 +19,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DANCE_BEATS, DANCES, lookOf, LOOKS, OUTFITS } from "../src/party/dj/dancer/dances";
 import { beatAt, ownBeats, placeAt } from "../src/party/dj/film/beats";
-import { filmAt, filmBpm, filmFile, type FilmId, filmOn, filmRate, FILMS, FILMS_MADE, goesOn, idleFilm, RETIRED, standOf, STANDS } from "../src/party/dj/film/films";
+import { filmAt, filmBpm, filmFile, type FilmId, filmOn, filmRate, FILMS, FILMS_MADE, goesOn, idleFilm, RETIRED, standOf, STANDS, tapeFile, TAPES_MADE } from "../src/party/dj/film/films";
 import { loopFile } from "../src/party/dj/DancerLoop";
 import { readFilm, Reel, type FilmFile, type Picture } from "../src/party/dj/film/reel";
 
@@ -79,7 +79,7 @@ for (const f of FILMS.filter((x) => x.part)) {
 ok(heaviest < 9.5e6, `none heavier than a TV should fetch for one dance (the heaviest ${(heaviest / 1e6).toFixed(1)} MB)`);
 const there = existsSync(dir) ? readdirSync(dir) : [];
 // (`loop`: the small pictures for a screen that can't play the films, DancerLoop.tsx)
-const used = [...FILMS.map((f) => f.id), ...RETIRED].map((id) => `${id}.film`).concat("loop");
+const used = [...FILMS.map((f) => f.id), ...RETIRED].map((id) => `${id}.film`).concat("loop", "tape");
 ok(RETIRED.every((id) => !FILMS.some((f) => f.id === id)), `what's been retired is in no song (${RETIRED.join(", ") || "none"})`);
 for (const look of LOOKS) {
   const path = join(here, "public", loopFile(look).split("?")[0]);
@@ -95,6 +95,35 @@ const made = createHash("sha256");
 for (const f of FILMS.map((x) => `${x.id}.film`).sort()) if (existsSync(join(dir, f))) made.update(f).update(readFileSync(join(dir, f)));
 const now = made.digest("hex").slice(0, 8);
 ok(FILMS_MADE === now, `their addresses are this making of them (films.ts: FILMS_MADE = "${now}")`);
+
+/* The same films as video (film/tape.ts): what each says of itself is what its film says, every picture's there, and those that should stand on their own do */
+const tapes = createHash("sha256");
+const wrong: string[] = [];
+let weigh = 0;
+for (const id of FILMS.map((f) => f.id).sort()) {
+  const path = join(here, "public", tapeFile(id).split("?")[0]);
+  const film = films.get(id);
+  if (!existsSync(path) || !film) {
+    wrong.push(`${id} (none)`);
+    continue;
+  }
+  const u = readFileSync(path);
+  weigh += u.length;
+  tapes.update(id).update(u);
+  const { head: h, bytes, at } = readFilm(u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer);
+  const { video: v, sizes: _sizes, ...says } = h;
+  const { sizes: _was, ...said } = film.head;
+  // (H.264 as a stream: a picture begins with its mark, 9; one that stands on its own has the stream's own settings, 7 and 8, before it)
+  const begins = (i: number) => bytes[at[i]] === 0 && bytes[at[i] + 2] === 0 && bytes[at[i] + 3] === 1 && (bytes[at[i] + 4] & 31) === 9;
+  const own = (i: number) => [...Array(40).keys()].some((k) => bytes[at[i] + k] === 0 && bytes[at[i] + k + 1] === 0 && bytes[at[i] + k + 2] === 1 && (bytes[at[i] + k + 3] & 31) === 7);
+  const fine = v && /^avc1\.6400(1|2)[0-9A-F]$/.test(v.codec) && v.high >= (h.h * 7) / 4 && v.high % 2 === 0 && v.high - (h.h * 7) / 4 < 2 && v.key >= 8 && v.key <= 48 && JSON.stringify(says) === JSON.stringify(said) && h.sizes.length === film.head.sizes.length && h.sizes.every((_, i) => begins(i) && own(i) === (i % v.key === 0)) && u.length < 6e6;
+  if (!fine) wrong.push(id);
+}
+ok(!wrong.length, `each film as a video too, the same dance picture for picture, every one a second standing on its own (${(weigh / 1e6).toFixed(0)} MB in all)${wrong.length ? `: not ${wrong.join(", ")}` : ""}`);
+const taped = existsSync(join(dir, "tape")) ? readdirSync(join(dir, "tape")) : [];
+ok(taped.every((f) => FILMS.some((x) => `${x.id}.tape` === f)), "and none the page doesn't use");
+const tapesNow = tapes.digest("hex").slice(0, 8);
+ok(TAPES_MADE === tapesNow, `their addresses too (films.ts: TAPES_MADE = "${tapesNow}")`);
 
 /* ---- 2 ---- */
 {

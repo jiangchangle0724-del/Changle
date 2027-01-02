@@ -9,7 +9,10 @@ import { moodOf } from "./Board";
 import { TEAM_COLORS, TEAM_LETTERS, TeamFace, moneyOrHidden, seatName, teamOf, useCountdown } from "./common";
 import { useHeld } from "./held";
 import { Tip } from "./Tip";
-import { CityIcon, LogIcon, MenuIcon, RobotIcon, SwapIcon } from "./icons";
+import { CityIcon, FastIcon, LogIcon, MenuIcon, RobotIcon, SwapIcon } from "./icons";
+import { buzz, BUZZ } from "../controls";
+import { sfx } from "../sound";
+import { send } from "../store";
 import { Cash } from "./Moments";
 import { currentNews } from "./News";
 import { newsTag } from "./newsTag";
@@ -153,7 +156,9 @@ export type Panel = "mine" | "trade" | "log" | "now";
 /**
  * The bar at the bottom: Mine and the trades, the big round button's place in the middle, the log and
  * the menu. The middle says whose turn it is while there's nothing for this phone to press (their face,
- * a light going round it), and brings back a question the player has put away to look at the table.
+ * a light going round it), and brings back a question the player has put away to look at the table. While
+ * that's a computer's turn, pressing it is 快进: the computers' turns go by in a moment from then on, until
+ * it's pressed again (whoever plays on one phone, or the room's host).
  */
 export function Dock({
   v,
@@ -184,6 +189,7 @@ export function Dock({
 }) {
   const s = v.game!.s;
   const team = teamOf(v, s.turn);
+  const fast = !needs && !playOpen && v.you.host && !!team?.bot && !s.over;
   const tab = (id: Panel, label: string, icon: ComponentChildren, badge = 0) => (
     <button type="button" class={`tab tab-${id}`} aria-pressed={panel === id} onClick={() => onPanel(id)}>
       {icon}
@@ -195,17 +201,37 @@ export function Dock({
     <nav class="tabs" data-hud="bottom">
       {tab("mine", t("tab_mine"), <CityIcon />)}
       {tab("trade", t("tab_trade"), <SwapIcon />, incoming)}
-      <button
-        type="button"
-        class={`tab-play${needs ? " needs" : ""}`}
-        aria-label={t("tab_play")}
-        aria-expanded={playOpen}
-        disabled={!needs && !playOpen}
-        onClick={onPlay}
-      >
-        {needs ? <b class="tab-ask">?</b> : <FaceRing color={team?.color ?? 0} size={62} p={null} mood={moodOf(v, s.turn)} />}
-        {needs && !playOpen && <i class="badge">1</i>}
-      </button>
+      {fast ? (
+        <button
+          type="button"
+          class={`tab-play fast${v.hurry ? " on" : ""}`}
+          aria-label={t("hurrySay")}
+          aria-pressed={v.hurry}
+          onClick={() => {
+            sfx.tap();
+            buzz(BUZZ.tap);
+            send({ t: "hurry", on: !v.hurry });
+          }}
+        >
+          <FaceRing color={team?.color ?? 0} size={62} p={null} mood={moodOf(v, s.turn)} />
+          <span class="fast-pill">
+            <FastIcon size={16} />
+            {t("hurry")}
+          </span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          class={`tab-play${needs ? " needs" : ""}`}
+          aria-label={t("tab_play")}
+          aria-expanded={playOpen}
+          disabled={!needs && !playOpen}
+          onClick={onPlay}
+        >
+          {needs ? <b class="tab-ask">?</b> : <FaceRing color={team?.color ?? 0} size={62} p={null} mood={moodOf(v, s.turn)} />}
+          {needs && !playOpen && <i class="badge">1</i>}
+        </button>
+      )}
       {tab("log", t("tab_log"), <LogIcon />)}
       <button type="button" class="tab menu-btn" onClick={onMenu}>
         <MenuIcon />

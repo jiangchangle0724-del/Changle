@@ -3,3 +3,5 @@
 .keep-picture { align-self: center; width: auto; min-height: 0; max-width: 100%; height: auto; max-height: min(58vh, 36rem); border-radius: var(--r-panel); font-family: var(--font-text); box-shadow: var(--shadow-lift); }
 .keep-figures { display: inline-flex; align-items: center; gap: var(--space-3); min-height: var(--tap); font-weight: 600; }
 .keep-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-3); }
+/* (the licences: a page of nothing but words, as it was written) */
+.words { justify-self: start; max-width: 100%; margin: 0; font-family: inherit; font-size: var(--text-xs); line-height: var(--leading); text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; }

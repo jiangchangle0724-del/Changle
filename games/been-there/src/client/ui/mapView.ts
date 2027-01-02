@@ -85,9 +85,10 @@ export interface MapViewOptions {
    * and come back. None or 0: the view only goes over to them. */
   turnPush?: number;
   /** A city to look at for a moment (one this phone just built on; a big rent paid there, pushing in
-   * on it: `push`, the zoom to look at it with at least), keyed so each looks again; from `from`
-   * (performance.now() ms: the rent's token down on the city), or now. */
-  look?: { at: number; key: string; from?: number; push?: number } | null;
+   * on it: `push`, the zoom to look at it with at least; one just bought, on its island: `spot`, a point of
+   * the board instead), keyed so each looks again; from `from` (performance.now() ms: the rent's token
+   * down on the city), or now, for `ms` (LOOK_MS). */
+  look?: { at: number; key: string; from?: number; push?: number; spot?: [number, number]; ms?: number } | null;
   /** The space the question in play is about (ui/aim.ts: where a jump would land), looked at for as long
    * as the question is up, with the zoom `push` at least, in place of the token; keyed by the question.
    * On the phone asked (`mine`), even after a drag. */
@@ -155,6 +156,8 @@ interface View {
   lookFrom: number;
   lookUntil: number;
   lookPush: number;
+  /** The point it looks at there (board units; null: the city on the ring). */
+  lookSpot: [number, number] | null;
   raf: number;
   last: number;
   shown: string;
@@ -170,7 +173,7 @@ interface View {
 export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLDivElement>, rig: RefObject<Rig | null>, o: MapViewOptions): MapView {
   const opts = useRef(o);
   opts.current = o;
-  const view = useRef<View>({ cx: 0, cy: 0, fx: o.free.x, fy: o.free.y, z: Math.max(1, o.zoom), held: false, ridden: false, vx: 0, vy: 0, until: 0, lookAt: null, lookFrom: 0, lookUntil: 0, lookPush: 1, raf: 0, last: 0, shown: "", pinch: null, pinched: 0, turnAt: -1e12, push: { a: 0, b: 0 } });
+  const view = useRef<View>({ cx: 0, cy: 0, fx: o.free.x, fy: o.free.y, z: Math.max(1, o.zoom), held: false, ridden: false, vx: 0, vy: 0, until: 0, lookAt: null, lookFrom: 0, lookUntil: 0, lookPush: 1, lookSpot: null, raf: 0, last: 0, shown: "", pinch: null, pinched: 0, turnAt: -1e12, push: { a: 0, b: 0 } });
   const kick = useRef<(watch?: number) => void>(() => {});
   const write = useRef<() => void>(() => {});
 
@@ -231,7 +234,7 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
       const seat = opts.current.follow;
       const r = rig.current;
       if (r && v.lookAt !== null && looking()) {
-        const [x, y] = xy(angleOf(v.lookAt), LOOK_R);
+        const [x, y] = v.lookSpot ?? xy(angleOf(v.lookAt), LOOK_R);
         return shown(x, y, r);
       }
       const aim = opts.current.aim;
@@ -604,6 +607,8 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
   useEffect(() => {
     const v = view.current;
     if (o.turnKey !== turnWas.current || performance.now() - v.pinched > 1000) v.held = false;
+    // (it has passed while the map was at an island, for a city just bought: on to the next team, then)
+    if (o.turnKey !== turnWas.current && v.lookSpot) v.lookUntil = Math.min(v.lookUntil, performance.now() + 150);
     // (the turn has passed: in on the team it passed to)
     if (o.turnKey !== turnWas.current && o.turnPush && !o.reduced) v.turnAt = performance.now();
     turnWas.current = o.turnKey;
@@ -632,8 +637,9 @@ export function useMapView(wrap: RefObject<HTMLDivElement>, pan: RefObject<HTMLD
     const now = performance.now();
     v.lookAt = o.look.at;
     v.lookFrom = Math.max(now, o.look.from ?? now);
-    v.lookUntil = v.lookFrom + LOOK_MS;
+    v.lookUntil = v.lookFrom + (o.look.ms ?? LOOK_MS);
     v.lookPush = o.look.push ?? 1;
+    v.lookSpot = o.look.spot ?? null;
     v.held = false;
     v.vx = v.vy = 0;
     kick.current(v.lookUntil - now + 1500);

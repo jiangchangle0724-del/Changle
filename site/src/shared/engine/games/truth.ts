@@ -7,18 +7,19 @@ import type { T } from "../../../i18n";
 import { DRAW_ROUND_MS, TRUTH_DRAW_COUNT_MS, TRUTH_FLIP_MS, type GameAction, type TruthLive, type TruthShow, type TruthShown, type TruthTally, type TruthView, type TuneView } from "../../protocol";
 import { seasonOf } from "../../season";
 import { headStart } from "../../truthFair";
+import { cardRoom, inBoth, says, tongueOf, type Tongue } from "../../tongue";
 import { packMet, unpackMet, type Met } from "../../truthMet";
 import { isList } from "../../../data/records";
 import { crew } from "../../kingPlay";
 import { clean, intIn, num, type Api, type GameDef } from "../api";
 import { begin, end, gone, play, seen, tick, type Had, type Turn } from "./kingPlay";
 
-/** A card the table wrote, dropped in anonymously; dealt before the built-in ones. */
-type Slip = { id: string; k: "truth" | "dare"; text: string; by: string };
+/** A card the table wrote, dropped in anonymously; dealt before the built-in ones. `lang`: what it was written in; `too`: the same in the other language, once somebody's phone has it (lib/tongues.ts). */
+type Slip = { id: string; k: "truth" | "dare"; text: string; by: string; lang?: Tongue | null; too?: string };
 
-/** The most cards of their own a table can have waiting, and the longest one. */
+/** The most cards of their own a table can have waiting (how long one may be: cardRoom), and the longest other half. */
 export const SLIP_MAX = 40;
-export const SLIP_TEXT = 60;
+const TOO_MAX = 260;
 /** 悄悄话: how long the coin spins before everyone sees how it landed (ms). */
 export const FLIP_MS = TRUTH_FLIP_MS;
 /** 串场: no piece of another game lasts this long; one that never said it was over is (its screen was shut, say). */
@@ -35,8 +36,8 @@ type S = {
   kind: Kind | null;
   /** the card on the table, a place in its kind's list */
   prompt: number | null;
-  /** the card on the table is one the table wrote: its words, as written */
-  own: string | null;
+  /** the card on the table is one the table wrote */
+  own: Slip | null;
   /** 听天由命: truth or dare was left to chance */
   rand: boolean;
   /** cards still to come, by kind and heat ("truth1", "dare2", "secret1"…), dealt from the end */
@@ -108,6 +109,8 @@ function fill(s: S, api: Api) {
   s.slips ??= [];
   s.slipN ??= 0;
   s.own ??= null;
+  // (a room from before 2027-01-02 kept its words alone)
+  if (typeof s.own === "string") s.own = { id: "", k: s.kind === "dare" ? "dare" : "truth", text: s.own, by: "" };
   s.rand ??= false;
   s.named ??= null;
   s.coin ??= null;
@@ -134,6 +137,11 @@ function fill(s: S, api: Api) {
   s.decks = grown(s.decks, s.sizes, api.shuffle);
   s.sizes = deckSizes();
 }
+
+/** What somebody here writes in. */
+const written = (text: string, api: Api) => tongueOf(text, api.ids().map((id) => api.nameOf?.(id) ?? ""));
+/** (a card from before 2027-01-02 never said) */
+const inOwn = (x: Slip, api: Api) => (x.lang === undefined ? written(x.text, api) : x.lang);
 
 const count = (s: S, pid: string, key: keyof TruthTally) => {
   const t = (s.tally[pid] ??= {});
@@ -259,11 +267,11 @@ function deal(s: S, kind: Kind, to: string, api: Api) {
   s.shown = null;
   s.raced = null;
   if (kind !== "secret") {
-    const slips = s.slips.filter((x) => x.k === kind && x.by !== to && clear(limitsOf(x.text, kind), limits));
+    const slips = s.slips.filter((x) => x.k === kind && x.by !== to && clear(limitsOf(`${x.text} ${x.too ?? ""}`, kind), limits));
     if (slips.length) {
       const slip = slips[api.int(slips.length)];
       s.slips = s.slips.filter((x) => x.id !== slip.id);
-      s.own = slip.text;
+      s.own = slip;
       s.prompt = null;
       return;
     }
@@ -456,11 +464,25 @@ export const truth: GameDef<S> = {
       }
       case "add": {
         // anyone at the table can drop in a card; nobody sees who wrote it
-        const text = clean(g.text, SLIP_TEXT);
+        const text = clean(g.text, cardRoom(String(g.text ?? "")));
         const k = g.kind === "dare" ? "dare" : "truth";
         if (!text || s.slips.length >= SLIP_MAX || s.slips.some((x) => x.k === k && x.text === text)) return;
         s.slipN += 1;
-        s.slips.push({ id: `o${s.slipN}`, k, text, by: pid });
+        s.slips.push({ id: `o${s.slipN}`, k, text, by: pid, lang: written(text, api) });
+        return;
+      }
+      case "too": {
+        // one of those in the other language, so that everybody reads it in their own: from the phone it was written on, or, once
+        // it's on the table, from whoever was picked (the other couldn't, or has gone). The first one counts
+        const is = (x: Slip | null) => !!x && x.k === g.kind && x.text === g.text && x.too === undefined;
+        const open = is(s.own) && (pid === s.own?.by || pid === s.chosen || host) ? s.own : null;
+        const card = open ?? s.slips.find((x) => x.by === pid && is(x));
+        const too = clean(g.too, TOO_MAX);
+        const lang = card && inOwn(card, api);
+        if (!card || !lang || !too || !says(too, lang === "zh" ? "en" : "zh")) return api.quiet();
+        card.too = too;
+        // (one still in the pile: nobody has anything new to hear)
+        if (!open) api.quiet(true);
         return;
       }
       case "clearOwn": {
@@ -561,13 +583,15 @@ export const truth: GameDef<S> = {
       chosen: s.chosen,
       revealAt: s.revealAt,
       kind: s.kind,
-      prompt: unheard ? null : s.own !== null ? { zh: s.own, en: s.own } : p ? promptText(p, api.customPenalty) : null,
+      prompt: unheard ? null : s.own ? inBoth(s.own.text, inOwn(s.own, api), s.own.too) : p ? promptText(p, api.customPenalty) : null,
       picked: s.picked,
       head: s.head,
       rand: s.rand,
-      own: s.own !== null,
+      own: !!s.own,
+      ...(s.own ? { wrote: inOwn(s.own, api) ?? "zh", ...(s.own.too === undefined && inOwn(s.own, api) ? { bare: true as const } : {}) } : {}),
       ...(p?.season && !unheard ? { season: p.season } : {}),
       ...(p?.from && !unheard ? { from: fromOf(p, api.customPenalty) } : {}),
+      ...(p?.warm && !unheard ? { warm: true as const } : {}),
       ...(p?.guest && !unheard ? { guest: p.guest, ...(s.shown ? { shown: s.shown } : {}) } : {}),
       ...(s.show ? { show: s.show } : {}),
       ...(s.race ? { play: { at: s.race.at, game: "tune", who: s.race.who, v: s.race.s ? { ...(seen(s.race, pid, runs(s, api), api) as TuneView), free: true } : null } } : {}),

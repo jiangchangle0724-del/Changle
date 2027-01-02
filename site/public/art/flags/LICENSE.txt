@@ -1,4 +1,5 @@
 The flags in this folder are from circle-flags 2.8.3 (https://github.com/HatScripts/circle-flags).
+(online.svg is no flag and not from there: changle.ca drew it, for cards that come from the internet.)
 
 MIT License
 

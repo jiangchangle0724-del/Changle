@@ -146,6 +146,12 @@
 /* (why it is filed there, and beside it, for one filed by hand, the way back to the rules) */
 .line-why { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .line-why > .hint { flex: 1; min-width: 0; font-size: var(--text-sm); }
+/* a payment to a card: whether the card has it, and what can be said of it */
+.line-paid { display: grid; gap: var(--space-3); min-width: 0; }
+.line-paid > .hint { font-size: var(--text-sm); }
+.unfound-paid > .list { margin: 0; }
+/* (what only moved between the person's own accounts is in no sum, and says so more quietly) */
+.line-amount.is-moved { color: var(--color-text-2); font-weight: 600; }
 .line-note-row {
   display: flex;
   gap: var(--space-2);

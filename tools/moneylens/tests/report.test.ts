@@ -106,6 +106,9 @@ test("a split counts by its parts, a refund lowers its category, and moves are n
   line("2026-04-03", -500, { category: "shopping" });
   line("2026-05-03", 200, { category: "shopping" }); // a refund
   line("2026-04-04", -2500, { category: "transfer" });
+  // (to a card whose own lines are here for that day: with none of them it would be what was spent, cardpaid.test.ts)
+  assert.ok(store.add("account", BOOK, { id: idOf(902), name: "Invented card", kind: "credit", currency: "CAD" }).ok);
+  assert.ok(store.add("txn", groupOf(idOf(902)), { id: idOf(903), account: idOf(902), posted: "2026-04-01", amount: -1, description: "INVENTED", category: "transfer" }).ok);
   line("2026-04-05", -800, { category: "card-payment" });
   otherSide(store, line("2026-04-06", 4000, { pair: idOf(900) }), idOf(900));
   otherSide(store, line("2026-04-07", -700, { pair: idOf(901), splits: [{ amount: -700, category: "dining" }] }), idOf(901)); // a move, split or not
@@ -120,7 +123,7 @@ test("a split counts by its parts, a refund lowers its category, and moves are n
   assert.deepEqual(c.spending.months, [0, 0, 0, 1500, -200, 0, 0, 0, 0, 0, 0, 0]);
   assert.equal(c.income.total, 0);
   assert.deepEqual(c.incomeRows, []);
-  assert.equal(c.movedOut, 2500 + 800 + 700); assert.equal(c.movedIn, 4000);
+  assert.equal(c.movedOut, 2500 + 800 + 700 + 1); assert.equal(c.movedIn, 4000);
   assert.ok(![...c.spendingRows, ...c.incomeRows].some((r) => ["transfer", "card-payment", "investing"].includes(r.category)));
 });
 

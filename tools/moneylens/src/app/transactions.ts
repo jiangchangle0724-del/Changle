@@ -10,7 +10,7 @@
  *
  * Nothing here touches the page or the network: tested on Node (tests/transactions.test.ts).
  */
-import { aliasFinder, classify, entryFor, guessMerchant, haystack, phraseOf, whoOf, type Classified, type Rule } from "../core/classify";
+import { aliasFinder, CARD_BILL, CARD_PAYMENT, classify, entryFor, guessMerchant, haystack, isCardPaid, phraseOf, whoOf, type Classified, type Rule } from "../core/classify";
 import { previewRule } from "../core/previews";
 import { isMove, moveName, said } from "../core/how";
 import { newId } from "../core/ids";
@@ -25,7 +25,8 @@ import { lineMerchant } from "./overview";
 import { layoutsOf, numbers } from "./relationships";
 import { plain } from "../core/marks";
 import type { Store } from "../vault/sync";
-import { accounts, BOOK, bookOf, groupOf, imports, madeAt, sameAccounts, storedTxns, txns } from "./ledger";
+import { accounts, BOOK, bookOf, everyTxn, groupOf, imports, madeAt, sameAccounts, storedTxns, txns } from "./ledger";
+import { cardWords } from "./cardwords";
 import { pairSavedMoves, unsureMoves } from "./moves";
 import { asHeard } from "./settle";
 import { onceFor } from "./once";
@@ -178,9 +179,15 @@ const outcome = (o: { ok: boolean; why?: string }): Changed => (o.ok ? { ok: tru
 /** The category the person chose for one transaction (CLS-1); null gives it back to the rules. Only a category the book knows. What it paid back, if it did, it does no more. */
 export function choose(store: Store, id: string, category: string | null): Changed {
   if (category !== null && !bookOf(store).categories.some((c) => c.id === category)) return { ok: false, why: "invalid" };
-  const line = shownOf(store, id);
-  if (!line) return { ok: false, why: "unknown" };
-  return outcome(store.change(id, { category: category ?? undefined, ...(line.txn.back === undefined ? {} : { back: undefined }) }));
+  const txn = shownOf(store, id)?.txn, partner = txn?.pair;
+  if (!txn) return { ok: false, why: "unknown" };
+  // (said to pay a card, it is looked for on one at once; said to be something else after that, it is no half of it any more)
+  const apart = partner !== undefined && isCardPaid(txn.category) && !isCardPaid(category);
+  const changed = outcome(store.change(id, { category: category ?? undefined, ...(txn.back === undefined ? {} : { back: undefined }), ...(apart ? { pair: undefined } : {}) }));
+  if (!changed.ok) return changed;
+  if (apart) store.change(partner, { pair: undefined });
+  if (apart || isCardPaid(category)) pairSavedMoves(store);
+  return changed;
 }
 
 /** The person's note on one transaction: tidied, at most NOTE_MAX characters; an empty one is taken out. */
@@ -209,11 +216,14 @@ export function ruleWords(txn: Txn): string {
 
 /** A rule as offered: what it is, and which transactions it would change and how (CLS-2), newest first. Null when its words or category will not do. */
 export type Offer = { rule: Rule; changes: { txn: Txn; account: Account; from: Classified; to: Classified }[] };
-export function offerRule(store: Store, words: string, category: string): Offer | null {
+/** What a payment to a card teaches holds for money out of the account it left, and for no card's own purchases. */
+const scopeOf = (txn: Txn, category: string): Pick<Rule, "account" | "direction"> => (isCardPaid(category) && txn.amount < 0 ? { account: txn.account, direction: "out" } : {});
+
+export function offerRule(store: Store, words: string, category: string, scope: Pick<Rule, "account" | "direction"> = {}): Offer | null {
   const text = tidy(words, PHRASE_MAX);
   const book = bookOf(store);
   if (!phraseOf(text) || !book.categories.some((c) => c.id === category)) return null;
-  const rule: Rule = { id: newId(), category, text, made: firstTime(store) };
+  const rule: Rule = { id: newId(), category, text, ...scope, made: firstTime(store) };
   const all = new Map(txns(store).map((t) => [t.id, t] as const));
   const kept = new Map(accounts(store).map((a) => [a.id, a] as const));
   const changes = previewRule(rule, [...all.values()], book)
@@ -265,19 +275,39 @@ export function chooseAndLearn(store: Store, id: string, category: string | null
   const chosen = choose(store, id, category);
   if (!chosen.ok) return chosen;
   const txn = txns(store).find((t) => t.id === id);
-  if (category === null || !txn || txn.pair !== undefined || txn.splits?.length) return { ok: true, learned: null, offer: null };
-  const offer = offerRule(store, ruleWords(txn), category);
+  // (a payment to a card teaches too where it was found on one: the next one worded like it can be to a day no card tells of)
+  if (category === null || !txn || (txn.pair !== undefined && !isCardPaid(category)) || txn.splits?.length) return { ok: true, learned: null, offer: null };
+  const offer = offerRule(store, (isCardPaid(category) && cardWords(store, txn)) || ruleWords(txn), category, scopeOf(txn, category));
   if (!offer) return { ok: true, learned: null, offer: null };
   // (what files this line with the person's choice set aside)
-  const { category: _chosen, ...bare } = txn;
+  const { category: _chosen, pair: _pair, ...bare } = txn;
   const before = classify(bare, bookOf(store));
+  // (the bank's own words say that it pays a card: nothing to learn)
+  if (before.source === "card" && category === CARD_PAYMENT) return { ok: true, learned: null, offer: null };
   if (before.source === "rule" || before.source === "alias") return { ok: true, learned: null, offer: before.category === category ? null : offer };
   const text = offer.rule.text ?? "";
   // (one word of somebody's name, away from the words that say it was sent, is in too many other lines)
   const loose = isMove(said(txn.description).how) && !phraseOf(text).includes(" ");
   if (!learnable(text) || loose || offer.changes.some((change) => change.from.category !== null)) return { ok: true, learned: null, offer };
   if (!makeRule(store, offer.rule).ok) return { ok: true, learned: null, offer };
+  if (isCardPaid(category)) pairSavedMoves(store);
   return { ok: true, learned: { rule: offer.rule, filed: offer.changes.length }, offer: null };
+}
+
+/**
+ * What the person says of a payment to a card that none of their cards has (cardpaid.ts): `spent`, it went to a card they
+ * do not import, so it is what was spent; or it stays out of their spending. The same goes for the lines worded like it,
+ * and for a later statement's, by a rule as from any choice: one found on a card after all is that payment all the same.
+ */
+export function sayPaid(store: Store, id: string, spent: boolean): { ok: true; learned: Learned | null } | Extract<Changed, { ok: false }> {
+  const txn = txns(store).find((t) => t.id === id), category = spent ? CARD_BILL : CARD_PAYMENT;
+  if (!txn || txn.pair !== undefined || txn.amount >= 0) return { ok: false, why: txn ? "invalid" : "unknown" };
+  const chosen = choose(store, id, category);
+  if (!chosen.ok) return chosen;
+  const said = cardWords(store, txn), words = said ?? ruleWords(txn), offer = said !== null || learnable(words) ? offerRule(store, words, category, scopeOf(txn, category)) : null;
+  if (!offer || !makeRule(store, offer.rule).ok) return { ok: true, learned: null };
+  pairSavedMoves(store);
+  return { ok: true, learned: { rule: offer.rule, filed: offer.changes.length } };
 }
 
 /** The latest time a Date can hold: a rule from another device cannot push a new one past it. */
@@ -388,7 +418,7 @@ export function setUnpaired(store: Store, id: string, other: string, reject: boo
 /** `stays`: of a copy that goes, the line that stays in its place, which what friends paid back for it is then for. */
 function removal(store: Store, removed: Txn[], records: ImportRecord[], eraseRecords = false, stays?: ReadonlyMap<string, string>): Whole {
   const ids = new Set(removed.map((t) => t.id));
-  const pairs = storedTxns(store).filter((t) => t.pair !== undefined && ids.has(t.pair) && !ids.has(t.id));
+  const pairs = everyTxn(store).filter((t) => t.pair !== undefined && ids.has(t.pair) && !ids.has(t.id));
   const steps = pairs.map((t) => changeStep(store, t.id, { pair: undefined }));
   if (stays) for (const t of storedTxns(store)) if (t.back !== undefined && ids.has(t.back) && !ids.has(t.id) && stays.has(t.back)) steps.push(changeStep(store, t.id, { back: stays.get(t.back)! }));
   for (const r of records) {
@@ -434,7 +464,7 @@ export function mergeAccounts(store: Store, keep: string, others: readonly strin
 function moveInto(store: Store, keep: string, others: readonly string[]): Whole {
   const gone = new Set(others);
   const steps: Step[] = [];
-  for (const t of storedTxns(store)) if (gone.has(t.account)) steps.push(changeStep(store, t.id, { account: keep }));
+  for (const t of everyTxn(store)) if (gone.has(t.account)) steps.push(changeStep(store, t.id, { account: keep }));
   for (const r of imports(store)) if (gone.has(r.account)) steps.push(changeStep(store, r.id, { account: keep }));
   for (const kind of ["goal", "rule"]) for (const v of store.list(kind)) if (typeof v.account === "string" && gone.has(v.account)) steps.push(changeStep(store, v.id, { account: keep }));
   // (the layout a CSV was read with stays known, when only one of the others had it; every other one, in `layouts`)
@@ -639,7 +669,7 @@ export function putBack(store: Store, removed: readonly Txn[], records: readonly
 export function removeImport(store: Store, importId: string): { ok: true; removed: Txn[]; record: ImportRecord; heard: string[] } | { ok: false; why: "unknown" | "invalid" | "full" } {
   const record = imports(store).find((r) => r.id === importId);
   if (!record) return { ok: false, why: "unknown" };
-  const removed = storedTxns(store).filter((t) => t.importId === importId);
+  const removed = everyTxn(store).filter((t) => t.importId === importId);
   const result = removal(store, removed, [record], true);
   if (!result.ok) return result;
   const heard = removed.flatMap((t) => { const again = asHeard(t, newId()); return again && store.add("txn", groupOf(t.account), valueOf(again)).ok ? [again.id] : []; });

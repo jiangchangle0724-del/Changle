@@ -1,6 +1,8 @@
+/** Opened by its icon on the home screen of an iPhone or an iPad, which alone have this word for it. It is signed in to apart from Safari
+ * (the door says so), and a download or a link to a window of its own would leave its page (`giveFile`, aside.tsx; `LicenceLink`, MonthCard.tsx). */
+export const installed = (): boolean => (navigator as Navigator & { standalone?: boolean }).standalone === true;
 // Home Screen windows on older iPhones expose only navigator.standalone.
-export const standalone = (): boolean =>
-  matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
+export const standalone = (): boolean => matchMedia("(display-mode: standalone)").matches || installed();
 export const onIPhone = (): boolean => /\biPhone\b/.test(navigator.userAgent);
 
 /** On an iPhone the tabs at the foot stay there, whatever its keyboard did: opened from the home screen, the page scrolls in a

@@ -12,9 +12,9 @@
   width: 100%;
   height: calc(var(--wide) * 0.94 + 28px);
 }
-/* the camera in its place: its square and the line under it are as tall as the TV was, so nothing below moves */
+/* the camera in its place: larger than the TV was, since the one it looks for is across the room */
 .tv-set .scan-view {
-  width: calc(var(--wide) * 0.9);
+  width: min(100%, 300px, 46svh);
 }
 .tv-set .scan-status {
   margin-top: var(--space-2);

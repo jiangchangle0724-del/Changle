@@ -35,6 +35,14 @@ for (const path of [...PATHS, ...HIDDEN]) assert.ok(!known.includes(`"${path}`) 
 assert.equal(PATHS.length + HIDDEN.length + FORMS.length, 18);
 ok("fourteen addresses that lead nowhere, sent here and nowhere else, and the two robots are asked to leave alone");
 
+/** What robots.txt says to a robot it doesn't name: the longest line that fits decides, and of two as long the kind one (RFC 9309). */
+const everyone = robots.slice(robots.indexOf("User-agent: *"), robots.indexOf("User-agent: GPTBot"));
+const rules = [...everyone.matchAll(/^(Allow|Disallow): (\S+)$/gm)].map(([, word, path]) => ({ may: word === "Allow", long: path.length, fits: new RegExp("^" + path.replace(/[.?+()[\]\\{}|^]/g, "\\$&").replace(/\*/g, ".*")) }));
+const mayRead = (address: string) => rules.filter((x) => x.fits.test(address)).sort((a, b) => b.long - a.long || Number(b.may) - Number(a.may))[0]?.may ?? true;
+for (const open of ["/", "/g/truth-or-dare", "/go/", "/go/?lang=zh", "/go/?lang=en", "/go/?day=weekend", "/go/?day=weekend&lang=en", "/go/?lang=zh&day=weekend", "/go/e/8ozj0t", "/go/e/8ozj0t?lang=en", "/tuan/s/demo-cloud-bakery"]) assert.ok(mayRead(open), open);
+for (const shut of ["/go?cat=music", "/go/?lang=zh&day=2027-01-03", "/go/?lang=en&cat=music", "/go/?lang=zh&day=weekend&cat=music&area=burnaby", "/go/?q=lights", "/go/s/8ozj0t,1kfbiym", "/go/e/8ozj0t.ics?lang=zh", "/go/api/deck", "/eat/api/table"]) assert.ok(!mayRead(shut), shut);
+ok("robots.txt: of 玩什么 the whole list, the weekend's and each event; none of the hundred thousand mixes of its filters");
+
 /* ---------------- who came ---------------- */
 
 const CHROME = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
