@@ -83,7 +83,9 @@ const sheetNames = (metafile) => Object.keys(metafile.outputs).filter((path) => 
 
 async function page(metafile, cssName, styles, demo = false) {
   if (demo && Object.keys(metafile.inputs).some((path) => /src\/web\/(?:idbcache|remote)\.ts$/.test(path))) throw new Error("The demo carries the code that keeps a vault on the device, or that talks to the server (web/demo/nowhere.ts)");
-  const html = await readFile("web/app/index.html", "utf8");
+  const said = await readFile("web/app/index.html", "utf8");
+  // (a link to the demo says that it is one: nobody is asked to sign in, and the money in it is invented)
+  const html = demo ? said.replace(/(<meta (?:name="|property="og:)description" content="[^"]*?。)([^"]*)/g, "$1这是演示，不用登录，里面的账都是编的。$2 This is the demo: no sign-in, and the money in it is invented.") : said;
   const filename = (path) => path.split("/").pop();
   const initial = firstScripts(metafile, demo ? "web/demo/main.tsx" : "web/app/main.tsx");
   const [js, ...shared] = initial.map(filename);

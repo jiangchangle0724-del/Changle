@@ -8,7 +8,7 @@
  * line once. Pages are put with the statement they are of. And of every line it is known where on which picture it
  * stands, so that the person can hold the one against the other; a row that became no line is said, never passed over.
  */
-import { listOn, overList } from "./applist";
+import { listOn, overList, PAGE, tableOf } from "./applist";
 import type { Day } from "./dates";
 import type { ParsedLine, ParsedStatement, ReadResult } from "./model";
 import { type PdfHints, type Place, readPdfStatement } from "./pdfstatement";
@@ -18,7 +18,7 @@ import { alike, type Piece, type Shot, type Where } from "./shots";
 import { maskNumbers, tidy } from "./text";
 
 /** A picture's width as a page of a PDF has it: a letter's, in points. */
-export const PAGE = 612;
+export { PAGE };
 
 // ---------------------------------------------------------------------------------------------
 // What a reading says, as it was printed
@@ -184,7 +184,8 @@ export type Part = { shot: number; from: number; down: number; row?: [y: number,
 /** How far its columns lean for every width down it: by so much, and by so much more for every width to the right. `about`: from which row, in widths, it was set upright. */
 type Slant = { by: number; more: number };
 /** A statement's pages, made of pictures: on which picture each part of a page is; how far each picture leans; where something with a digit in it was read with doubt; where an amount is what the balances leave for it (`reckonedOn`); and whether some lines were left out as not posted yet. */
-export type Scan = { pages: PdfPage[]; parts: Part[][]; falls: (Shot["fall"] | null)[]; low: Spot[]; reckoned?: Spot[]; pending?: boolean };
+/** `pasted`: of no picture at all, but a list copied off a page (pasted.ts): nothing of it is to be held against one. */
+export type Scan = { pasted?: true; pages: PdfPage[]; parts: Part[][]; falls: (Shot["fall"] | null)[]; low: Spot[]; reckoned?: Spot[]; pending?: boolean };
 type Spot = { page: number; y: number };
 
 /** Less sure than this of a line with a digit in it, it is to be looked at. */
@@ -281,17 +282,13 @@ function joined(leaves: readonly Leaf[]): Leaf[] {
 function tabled(leaf: Leaf, by: Day): Leaf | null {
   const list = listOn(leaf.page, by), lines = (list ?? []).filter((line) => !line.pending);
   if (!list || !lines.length) return null;
-  const at = (text: string, x: number, y: number): PdfRun => ({ text, x, y, w: text.length * 4.4, h: 8 }), to = (text: string, right: number, y: number): PdfRun => ({ ...at(text, right - text.length * 4.4, y) });
-  const over = overList(leaf.page, list[0]!.top), top = Math.max(20, ...over.map((run) => run.y)) + 26, yuan = lines.filter((line) => /[¥￥]/.test(line.amount)).length * 2 > lines.length, low: number[] = [], parts: Part[] = [];
-  const amount = (text: string): string => text.replace(/[¥￥]\s?/, ""), runs = lines.flatMap((line, i): PdfRun[] => {
-    const y = top + 18 + i * 24, part = partOf(leaf.parts, line.top + 1);
+  const { page, rows } = tableOf(lines, overList(leaf.page, list[0]!.top)), low: number[] = [], parts: Part[] = [];
+  for (const [i, line] of lines.entries()) {
+    const y = rows[i]!, part = partOf(leaf.parts, line.top + 1);
     parts.push({ shot: part.shot, from: y - 12, down: y - line.foot + part.down, row: [Math.max(0, line.top - part.down) / PAGE, (line.foot - part.down) / PAGE] });
     if (leaf.low.some((one) => one > line.top && one < line.foot + 2)) low.push(y);
-    return [at(line.day, 40, y), at(line.name, 120, y), ...(line.more ? [at(line.more, 330, y)] : []), to(amount(line.amount), 470, y), ...(line.balance ? [to(amount(line.balance), 570, y)] : [])];
-  });
-  // (what the bank files a line under is no part of its name: a column of its own, as some statements have)
-  const names = [at("Date", 40, top), at("Description", 120, top), ...(lines.some((line) => line.more) ? [at("Category", 330, top)] : []), to("Amount", 470, top), ...(lines.some((line) => line.balance) ? [to("Balance", 570, top)] : []), ...(yuan ? [at("Currency: CNY", 40, top - 13)] : [])];
-  return { page: { width: PAGE, height: top + 60 + lines.length * 24, runs: [...over, ...names, ...runs] }, low, parts: [{ ...leaf.parts[0]!, from: -Infinity }, ...parts], ...(lines.length < list.length ? { pending: true } : {}) };
+  }
+  return { page, low, parts: [{ ...leaf.parts[0]!, from: -Infinity }, ...parts], ...(lines.length < list.length ? { pending: true } : {}) };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -352,7 +349,7 @@ export function readScan(scan: Scan, hints: PdfHints = {}): ScanRead {
     const dayless = daysDoubted(lines, places, scan.pages);
     where.push(lines.map((line, i) => {
       const place = places.get(line);
-      if (!place) return null;
+      if (!place || scan.pasted) return null;
       const part = partOf(scan.parts[place.page]!, place.y), fall = scan.falls[part.shot], lean = fall ? fall.by + (fall.more * (place.y - part.down)) / PAGE : 0;
       // (sums that agree leave no doubt of a digit; of one worked out from them, the picture has to say)
       const marked = (spots: readonly Spot[] = []): boolean => spots.some(({ page, y }) => page === place.page && isOn(y, place)), reckoned = marked(scan.reckoned), low = reckoned || dayless.has(i) || (!agree && marked(scan.low));
@@ -365,7 +362,7 @@ export function readScan(scan: Scan, hints: PdfHints = {}): ScanRead {
       // (with no balances to check it by, all of it is looked at before it goes in: "read-with-doubt")
       // (a picture of a statement with its period on it is that statement; one of some lines is a list of them)
       ...statement, parser: from && to ? "pdf" : "scan", ...(!to && closing !== undefined && lines.at(-1)?.balance === closing ? { closingAsOf: lines.at(-1)!.posted } : {}), unread: statement.unread + more.length, ...(more.length || statement.unreadWords ? { unreadWords: [...(statement.unreadWords ?? []), ...more].slice(0, 5) } : {}),
-      warnings: [...new Set([...statement.warnings, ...(scan.pending && !n ? ["pending-left-out" as const] : []), ...(more.length ? ["lines-left-out" as const] : []), ...(!agree || where[n]!.some((one) => one?.unsure) ? ["read-with-doubt" as const] : [])])],
+      warnings: [...new Set([...statement.warnings, ...(scan.pending && !n ? ["pending-left-out" as const] : []), ...(more.length ? ["lines-left-out" as const] : []), ...(!scan.pasted && (!agree || where[n]!.some((one) => one?.unsure)) ? ["read-with-doubt" as const] : [])])],
     };
   });
   return { read: { ...read, statements }, where };

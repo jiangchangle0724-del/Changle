@@ -5,7 +5,7 @@
  * it quick on a slow Mac: Safari's own driver (`HAND=driver`) needs minutes for a session there, and often gets none.
  */
 import { createReadStream, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { createServer } from "node:http";
+import { createServer, request } from "node:http";
 import { extname, join, normalize } from "node:path";
 
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".avif": "image/avif", ".woff2": "font/woff2", ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".mp4": "video/mp4", ".xml": "application/xml", ".txt": "text/plain", ".glb": "model/gltf-binary", ".wasm": "application/wasm" };
@@ -107,7 +107,9 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
     ear = null;
     s.end(JSON.stringify({ id: job.id, code: job.code }));
   };
+  const left = new Set(); // pages that lie behind an app opened by its icon: Safari keeps them going for a while
   const heard = (w, s) => {
+    if (left.has(w.me)) return void setTimeout(() => s.end("{}"), 4000);
     if (w.id && out.has(w.id)) {
       const job = out.get(w.id);
       out.delete(w.id);
@@ -193,6 +195,12 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
     }
     const at = (p) => join(dist, normalize(decodeURIComponent(p)).replace(/^(\.\.[/\\])+/, ""));
     let file = [at(pathname), at(`${pathname}.html`), at(join(pathname, "index.html"))].find((f) => existsSync(f) && statSync(f).isFile());
+    // (an app that has a server of its own: what is no file of it is asked there. `BEHIND`: where that is)
+    if (!file && process.env.BEHIND) {
+      const there = request(process.env.BEHIND + q.url, { method: q.method, headers: q.headers }, (r) => (s.writeHead(r.statusCode, r.headers), r.pipe(s)));
+      there.on("error", () => s.writeHead(502).end());
+      return void q.pipe(there);
+    }
     // (as Cloudflare Pages has it: an address that's no file is the site's one page)
     if (!file && !extname(pathname)) file = at("index.html");
     if (!file) return void s.writeHead(404).end();
@@ -390,6 +398,15 @@ export async function handOn({ dist, port, say, openUrl, blank = "/touch-setup.h
     // (its keyboard is up, from the tap before; the letters themselves are put in, as a finger on its keys would be minutes)
     type: (css, text) =>
       js(`(() => { const el = document.querySelector(${JSON.stringify(css)}); el.focus(); const set = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value").set; let s = el.value; for (const c of ${JSON.stringify(text)}) { s += c; set.call(el, s); el.dispatchEvent(new Event("input", { bubbles: true })); } return el.value; })()`),
+    /** an app opened by its icon on the home screen: a page of its own, with no Safari round it, that lies elsewhere on the glass */
+    app: async (name) => {
+      const was = now?.me;
+      left.add(was);
+      await finger({ do: "icon", name }, 300_000);
+      for (const end = Date.now() + 120_000; now?.me === was && Date.now() < end; await wait(200));
+      if (now?.me === was) throw new Error(`${name} never came up`);
+      await settle();
+    },
     /** a picture of the glass, taken by the finger */
     look: (to) => finger({ do: "look", to }, 180_000),
     finger,
