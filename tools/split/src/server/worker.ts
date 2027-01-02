@@ -20,14 +20,14 @@
 // is charged what the ledgers keep. When a changle.ca account is deleted, the rooms server says so
 // through `Internal`, and its files go.
 import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
-import { cutOff, doorOf as whereFrom, mayPass, networkOf, Pace, sealed, tooFast, type Limiter } from "../../../../site/worker/guard";
+import { cutOff, doorOf as whereFrom, mayPass, networkOf, Pace, sealed, smallBytes, tooFast, type Limiter } from "../../../../site/worker/guard";
 import { afresh, autoplan, nextLook, soundDays, toldNow, type Mark } from "../../../../site/src/split/autoplan";
 import { bcDay, changedAt, MAX_MEMBERS, settlement, type Ledger, type Member } from "../../../../site/src/split/core";
 import { money } from "../../../../site/src/split/format";
 import { NAME_MAX, tidy } from "../../../../site/src/split/ops";
 import { comingMail, owingMe, reminderOf, stillOwing, type Owing } from "../../../../site/src/split/owing";
 import { isEmail, mailOf, signedBy, thanksOf, type Address } from "../../../../site/src/split/remind";
-import { viewKeyOf, viewLink } from "../../../../site/src/split/viewKey";
+import { forOne, viewKeyOf, viewLink } from "../../../../site/src/split/viewKey";
 import { AccountRoom, INVITES_PER_DAY, STARTS_PER_DAY, type AccountFile, type AccountStore, type Invite, type Invited, type Kept, type Mine, type Reserved, type Storage } from "../room/account";
 import { ID_RE, LedgerRoom, SETTLING_MS, type Count, type ErrorCode, type Fail, type FileInfo, type Logged, type Meta, type Store, type StoredFile, type Usage } from "../room/ledger";
 import { nextNight } from "../room/nightly";
@@ -147,11 +147,10 @@ const today = (now = Date.now()) => new Date(now).toISOString().slice(0, 10);
 const dayHere = (now: number) => `here${bcDay(now)}`;
 
 async function body(req: Request): Promise<Record<string, unknown> | null> {
-  if (Number(req.headers.get("content-length") ?? 0) > BODY_MAX) return null;
-  const text = await req.text();
-  if (text.length > BODY_MAX) return null;
+  const bytes = await smallBytes(req, BODY_MAX);
+  if (!bytes) return null;
   try {
-    const value: unknown = JSON.parse(text);
+    const value: unknown = JSON.parse(new TextDecoder().decode(bytes));
     return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
   } catch {
     return null;
@@ -258,8 +257,8 @@ async function files(req: Request, env: Env, ctx: ExecutionContext, stub: Durabl
   const account = accountOf(env, who.id);
   const quota = quotaOf(env);
   if (may.kept) return json({ file: may.kept, used: await account.used(), quota } satisfies Stored);
-  const bytes = new Uint8Array(await req.arrayBuffer());
-  if (bytes.length > FILE_MAX) return refuse("big", 413);
+  const bytes = await smallBytes(req, FILE_MAX);
+  if (!bytes) return refuse("big", 413);
   if (!bytes.length || !looksLike(bytes, type)) return refuse("bad", 400);
   const room = await account.reserve({ ledger, id, size: bytes.length, day: today(), quota, account: who.id });
   if (!room.ok) return refuse(room.error, room.error === "quota" ? 413 : 429);
@@ -535,7 +534,7 @@ async function remindOne(env: Env, r: { by: { id: string; name: string }; ledger
   const page = await r.link();
   let sent: Mailed;
   try {
-    sent = env.MAIL ? await doorOf(env.MAIL).send({ app: "split", to, by: by.id, subject, text, ...(page ? { link: page } : {}), lang }) : { status: "failed", why: "no-mail" };
+    sent = env.MAIL ? await doorOf(env.MAIL).send({ app: "split", to, by: by.id, subject, text, ...(page ? { link: forOne(page, o.who.id) } : {}), lang }) : { status: "failed", why: "no-mail" };
   } catch (e) {
     console.error("split: a reminder didn't reach the mail door", e);
     sent = { status: "failed", why: "down" };

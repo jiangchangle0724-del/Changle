@@ -121,10 +121,10 @@ LINES = {
             "afterPay": ("下家，受罚！", 1.06),
             "bothPay": "上家下家，都受罚！",
         },
-        # 报数: a table counting off for its seats
+        # 报数: a table counting off for its seats, in the lobby and in any game (so not a word about cards)
         "line": {
             "line": "报数！往右，一个一个来！",
-            "seated": "都坐好了！开抽！",
+            "seated": "都坐好了！开玩！",
             **{f"n{i + 1}": (f"{w}号！", 1.16) for i, w in enumerate("一 二 三 四 五 六 七 八 九 十 十一 十二 十三 十四 十五 十六 十七 十八 十九 二十".split())},
         },
     },
@@ -222,6 +222,8 @@ LINES = {
         },
     },
 }
+# files whose words have changed since they went live: a phone keeps what it has, so they get a new name
+NEWER = {("zh", "line"): "line2"}
 # who says it: voice, semitones up, the usual speed; and the crowd for "go" (voice, semitones up, seconds late)
 HOST = {"zh": ("zf_038", 1.0, 1.16), "en": ("af_bella", 1.8, 1.1)}
 CROWD = {
@@ -327,12 +329,12 @@ def main():
                 print(f"{lang} {part:5} {key:10} {long:4.2f}s  {words}" + (f"   heard: {check(x)}" if check else ""), flush=True)
                 parts += [x, np.zeros(int(GAP * RATE), np.float32)]
                 at += long + int(GAP * RATE) / RATE
-            name = f"host-{lang}" + ("" if part == "base" else f"-{part}") + ".mp3"
+            name = f"host-{lang}" + ("" if part == "base" else f"-{NEWER.get((lang, part), part)}") + ".mp3"
             wav = os.path.join(tempfile.gettempdir(), name[:-4] + ".wav")
             sf.write(wav, np.concatenate(parts), RATE)
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", wav, "-c:a", "libmp3lame", "-b:a", "48k", "-ac", "1", os.path.join(OUT, name)], check=True)
             table[lang][part] = (f"/sounds/rogue/{name}", where)
-    if len(langs) < len(LINES):
+    if len(langs) < len(LINES) and not only:
         return
     with open(TS, "w") as f:
         f.write("/** Made by scripts/rogue_voice.py: where each of the host's lines is in its file (seconds in, seconds long). */\n")

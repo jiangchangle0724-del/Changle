@@ -3,10 +3,10 @@
 // what lands next, where the month went, the budgets and goals, and what the records show. Everything is worked out
 // once (src/app/home.ts); choosing another month only draws again.
 import type { ComponentChildren } from "preact";
-import { useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
 import { reminderOf, taxSaved } from "../../../src/app/exports";
 import { homeOf } from "../../../src/app/home";
-import { txns } from "../../../src/app/ledger";
+import { BOOK, txns } from "../../../src/app/ledger";
 import { tellingOf } from "../../../src/app/onemoney";
 import { storyYear } from "../../../src/app/storyyear";
 import { taxSeason } from "../../../src/app/taxseason";
@@ -15,14 +15,15 @@ import type { StatementDue } from "../../../src/app/statements";
 import { unsorted } from "../../../src/app/unsorted";
 import { CARD_PAYMENT } from "../../../src/core/classify";
 import { daysBetween } from "../../../src/core/dates";
+import { newId } from "../../../src/core/ids";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store } from "../../../src/vault/sync";
 import { getLang, t } from "../first-words";
 import { Accounts, cardOf, type Lifted } from "./Accounts";
 import { Ahead } from "./Ahead";
-import { DoorArt } from "./art";
 import { Spend, monthName, monthSaid } from "./charts";
-import { amountText, todayHere, useLang } from "./common";
+import { amountText, todayHere, useLang, WaysTo } from "./common";
+import { DoorArt } from "./art";
 import { Chevron, MARK, Sign, signOf, Swatch } from "./glyphs";
 import { askedLast, type LedgerPick } from "./ledger-shared";
 import { heldName } from "./MerchantName";
@@ -45,8 +46,6 @@ const ARRIVAL = 1600;
 const PLUS = "M12 5v14M5 12h14";
 
 /** How to begin, with nothing in the vault yet. */
-const STEPS = [["start1", "start1Why"], ["start2", "start2Why"], ["start3", "start3Why"]] as const;
-
 /** A row that leads somewhere: a sign (the tray's, by default), what is there, why it matters, and a chevron. Why it
  * matters is the button's description, kept out of its name. */
 export function WayIn({ sign, said, why, go }: { sign?: string; said: string; why: string; go: () => void }) {
@@ -76,6 +75,9 @@ export function InsightSkeleton() {
   </section>;
 }
 
+/** The look around: it lies over whichever screen there is (App.tsx, Demo.tsx). */
+export const Tour = screen(() => import("./Tour"), "Tour", (m) => m.Tour, null, () => null, true);
+const First = screen(() => import("./First"), "First", (m) => m.First, null, () => <div class="skeleton" aria-hidden="true" />);
 const Noticed = screen(() => import("./Insights"), "Insights", (m) => m.Noticed, null, InsightSkeleton);
 const MoneyNote = screen(() => import("./Money"), "Money", (m) => m.MoneyNote, null, () => <p class="hint" aria-hidden="true">{"\u00a0"}</p>);
 const PullSync = screen(() => import("./PullSync"), "PullSync", (m) => m.PullSync, null, () => null, true);
@@ -140,7 +142,7 @@ const SOON = 8;
 /** The month the person last chose on the home, for coming back to it from a screen laid over it. No amounts. */
 let chosen: { vault: string; currency?: string; month?: string } | null = null;
 
-export function Dashboard({ store, coming, vault, worth, importing, ledger, overview, privacy, budgets, goals, sort, review, spent, calendar, taxes, invite }: {
+export function Dashboard({ store, coming, vault, worth, importing, ledger, overview, privacy, budgets, goals, sort, review, spent, calendar, taxes, invite, toured }: {
   store: Store | null; vault: OpenVault; worth: () => void; importing: () => void; ledger: (account: string | null, card?: Lifted) => void;
   overview: (month?: string) => void; privacy: () => void; budgets: () => void; goals: () => void; sort?: () => void; review?: (month: string) => void; spent?: (share: LedgerPick) => void;
   /** A new device is still fetching the vault: nothing in it yet says nothing about it. */
@@ -149,6 +151,8 @@ export function Dashboard({ store, coming, vault, worth, importing, ledger, over
   calendar?: () => void;
   /** What is for a year's tax return, on its report (TaxTime.tsx). */
   taxes?: (year: string) => void;
+  /** That somebody was shown round was noted: to be kept and sent. */
+  toured?: () => void;
   /** What we would like to ask the person, now and then: under all there is of their own money. It comes late, too: last, it moves nothing. */
   invite?: ComponentChildren;
 }) {
@@ -160,6 +164,23 @@ export function Dashboard({ store, coming, vault, worth, importing, ledger, over
     const done = setTimeout(() => setArriving(false), ARRIVAL);
     return () => clearTimeout(done);
   }, []);
+  const to = useContext(WaysTo), something = !!store && !coming && txns(store).length > 0;
+  // The first time there is something to see, somebody is shown round (Tour.tsx), and that is kept: once, on whichever device.
+  // The demo does so where a link asks for it.
+  useEffect(() => {
+    if (!something || (isDemo() ? location.hash !== "#tour" : store!.list("notice").some((n) => n.toured))) return;
+    let soon = 0;
+    // (not over something they opened meanwhile)
+    const start = (): void => {
+      if (document.querySelector("dialog[open]")) return wait(1000);
+      if (isDemo()) history.replaceState(history.state, "", location.pathname);
+      else if (store!.add("notice", BOOK, { id: newId(), toured: true }).ok) toured?.();
+      to("tour");
+    };
+    const wait = (ms: number): void => void (soon = window.setTimeout(() => void Tour.preload().then(() => soon && start(), () => undefined), ms));
+    wait(ARRIVAL + 600);
+    return () => { clearTimeout(soon); soon = 0; };
+  }, [something]);
   // (a screen wide enough for the second column has room for a year of months)
   const [wide] = useState(() => typeof matchMedia === "function" && matchMedia("(min-width: 1180px)").matches);
   const today = todayHere();
@@ -221,18 +242,7 @@ export function Dashboard({ store, coming, vault, worth, importing, ledger, over
   return <div ref={root} class={`dashboard${arriving ? " dash-arrive" : ""}`}>
     {standalone() && <PullSync store={store} refresh={() => redraw((n) => n + 1)} />}
     {/* (an empty vault: how to begin, and what it comes to) */}
-    {home.lines === 0 && (coming ? <div class="skeleton" aria-hidden="true" /> : <section class="start" aria-labelledby="start-title">
-      <div class="panel">
-        <h2 class="sub" id="start-title">{t("startTitle")}</h2>
-        <ol class="points">
-          {STEPS.map(([what, why], i) => <li key={what}><span class="point-n" aria-hidden="true">{i + 1}</span><div><strong>{t(what)}</strong><small>{t(why)}</small></div></li>)}
-        </ol>
-        <button type="button" class="btn btn-primary btn-lg btn-block" onClick={importing}>{t("importFirst")}</button>
-        {/* (what it looks like with statements in it, before bringing one: the demo, made-up figures, in this tab) */}
-        {!isDemo() && <a class="btn btn-quiet btn-lg btn-block" href="/demo">{t("dashSeeDemo")}</a>}
-      </div>
-      <DoorArt />
-    </section>)}
+    {home.lines === 0 && (coming ? <div class="skeleton" aria-hidden="true" /> : <section class="start" aria-labelledby="start-title"><First importing={importing} demo={isDemo()} /><DoorArt /></section>)}
     <div class="dash-main">
       {of && month && <MonthCard of={vault.id} months={of.months} month={month} choose={(month) => choose({ currency, month })} currency={currency} standing={of.standing(month)} categoryText={categoryText} overview={overview} open={spent && ((category) => spent({ month, currency, category }))} asked={pointed === null ? undefined : pointed || null}
         note={home.mixed && <MoneyNote store={store} month={month} today={today} changed={() => redraw((n) => n + 1)} />}

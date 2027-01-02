@@ -39,6 +39,8 @@ import "../styles/tv-show.css";
 import { Skeleton } from "../ui/Skeleton";
 import "./states.css";
 
+// the table counting off for its seats
+const TvCount = lazy(() => import("../online/table/Count").then((m) => ({ default: m.TvCount })).catch(() => ({ default: () => null })));
 // New Year's Eve only
 const EveTv = lazy(() => import("../online/eve/EveTv").catch(() => ({ default: () => null })));
 
@@ -111,6 +113,11 @@ export default function Watch({ v }: { v?: GameView }) {
           </div>
           <div className={`watch-canvas ${v ? "" : "is-loose"}`} style={{ ...stageOf(W, H, !!v), ["--gel" as string]: gel } as CSSProperties}>
             {body}
+            {room && room.seats.length > 2 && (
+              <Suspense fallback={null}>
+                <TvCount sound={showSound} />
+              </Suspense>
+            )}
             {room && <TvCorner room={room} on={v?.id ?? null} chip={!!v && !["dj", "trip", "hide", "dance", "hangon"].includes(v.id)} gel={gel} sound={false} />}
             <Shouts screen />
             <TvVote sound={showSound} />

@@ -16,7 +16,7 @@ import { stingOf, type Sting } from "./rogueSounds";
 import { fetchTape, speaker } from "./rogueTape";
 
 /** Things the host says that are not a card. */
-export type Call = "line" | "seated" | `n${number}` | "go" | "early" | "last" | "time" | "wrong" | "slow" | "again" | "noses" | "freeze" | "out" | "fresh" | "open" | "caught" | "both" | "steady" | "duel" | "stolen" | "kept";
+export type Call = "go" | "early" | "last" | "time" | "wrong" | "slow" | "again" | "noses" | "freeze" | "out" | "fresh" | "open" | "caught" | "both" | "steady" | "duel" | "stolen" | "kept";
 
 /** The table as the host needs to know it: which language, and whether it has a penalty of its own. */
 export type Table = { lang: Lang; custom: boolean };
@@ -84,7 +84,7 @@ function fileOf(line: string, { lang, custom }: Table): HostFile | null {
   const f = HOST[lang];
   if (custom && line in f.pay.lines) return f.pay;
   if (line in f.base.lines) return f.base;
-  return [f.house, f.cup, f.cam, f.wc, f.turn, f.line].find((part) => line in part.lines) ?? null;
+  return [f.house, f.cup, f.cam, f.wc, f.turn].find((part) => line in part.lines) ?? null;
 }
 
 /** Somebody at this table may come for the bathroom pass (抢票): what is called out then, on a phone that otherwise leaves the calling to others. */
@@ -93,12 +93,6 @@ export function warmFight(lang: Lang) {
   if (!b || !hostOn()) return;
   void fetchTape(b, HOST[lang].base);
   void fetchTape(b, HOST[lang].wc);
-}
-
-/** A table may be about to count off (报数): the numbers, for the one screen that says them. */
-export function warmCount(lang: Lang) {
-  const b = bus();
-  if (b && hostOn()) void fetchTape(b, HOST[lang].line);
 }
 
 /** The camera is coming out: what it may have to say of them (caught, both, steady) is fetched while they freeze. */

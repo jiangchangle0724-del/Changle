@@ -1,5 +1,5 @@
 import { heatFor, LIMITS, limitsOf, promptText, type Heat, type Limit } from "../../../data/truthDare";
-import { cardAt, dealsNow, deckSizes, freshest, grown, placesOf, type CardKind as Kind } from "../../../data/truthFestive";
+import { cardAt, dealsNow, deckSizes, freshest, grown, placesOf, warmAgain, type CardKind as Kind } from "../../../data/truthFestive";
 import { DRAW_WORDS } from "../../../data/drawGuess";
 import { followed, forAll, guestOf } from "../../../data/truthGuests";
 import { fromOf } from "../../../data/truthWorld";
@@ -14,8 +14,8 @@ import { crew } from "../../kingPlay";
 import { clean, intIn, num, type Api, type GameDef } from "../api";
 import { begin, end, gone, play, seen, tick, type Had, type Turn } from "./kingPlay";
 
-/** A card the table wrote, dropped in anonymously; dealt before the built-in ones. `lang`: what it was written in; `too`: the same in the other language, once somebody's phone has it (lib/tongues.ts). */
-type Slip = { id: string; k: "truth" | "dare"; text: string; by: string; lang?: Tongue | null; too?: string };
+/** A card the table wrote, dropped in anonymously; dealt before the built-in ones. `lang`: what it was written in; `too`: the same in the other language, once somebody's phone has it (lib/tongues.ts); `heart`: written while only 走心 was being dealt. */
+type Slip = { id: string; k: "truth" | "dare"; text: string; by: string; lang?: Tongue | null; too?: string; heart?: true };
 
 /** The most cards of their own a table can have waiting (how long one may be: cardRoom), and the longest other half. */
 export const SLIP_MAX = 40;
@@ -27,6 +27,8 @@ const SHOW_MS = 5 * 60_000;
 
 type S = {
   heat: Heat;
+  /** 只玩走心: only the warm cards (data/truthDare.ts) are dealt */
+  heart?: boolean;
   phase: "spin" | "choose" | "card" | "end";
   /** 结算: when the host ended it, the same moment on every screen */
   endAt?: number;
@@ -257,17 +259,20 @@ const clear = (tags: Limit[], limits: Limit[]) => !tags.some((t) => limits.inclu
 /**
  * The next card of a kind for `to`: one the table wrote first (never their own), then the deck. A
  * player's limits skip the cards they'd rather not get, and `mild` deals them mild ones at a spicy
- * table; when nothing at all fits, the limits give way rather than the game stopping.
+ * table; when nothing at all fits, the limits give way rather than the game stopping. 只玩走心 takes the
+ * warm ones out of the same piles, and of the table's own those written since it was turned on: the
+ * others wait till it's off.
  */
 function deal(s: S, kind: Kind, to: string, api: Api) {
   const limits = s.limits[to] ?? [];
+  const only = !!s.heart;
   stopRace(s, api);
   s.kind = kind;
   s.show = null;
   s.shown = null;
   s.raced = null;
   if (kind !== "secret") {
-    const slips = s.slips.filter((x) => x.k === kind && x.by !== to && clear(limitsOf(`${x.text} ${x.too ?? ""}`, kind), limits));
+    const slips = s.slips.filter((x) => x.k === kind && x.by !== to && (!only || x.heart) && clear(limitsOf(`${x.text} ${x.too ?? ""}`, kind), limits));
     if (slips.length) {
       const slip = slips[api.int(slips.length)];
       s.slips = s.slips.filter((x) => x.id !== slip.id);
@@ -279,19 +284,22 @@ function deal(s: S, kind: Kind, to: string, api: Api) {
   const tonight = seasonOf(api.now);
   const take = (heat: number, fresh: boolean, any = false) => {
     const key = `${kind}${heat}`;
+    if (!s.decks[key]) s.decks[key] = deckFor(s.met, kind, heat, api);
     // (all of a pile has come up tonight: whoever knew them before, now everybody does)
-    if (fresh || !s.decks[key]) s.decks[key] = deckFor(s.decks[key] ? {} : s.met, kind, heat, api);
+    else if (fresh) s.decks[key] = only ? warmAgain(kind, s.decks[key], heat as Heat, tonight, api.shuffle) : deckFor({}, kind, heat, api);
     const deck = s.decks[key];
     for (let at = deck.length - 1; at >= 0; at--) {
       const card = cardAt(kind, deck[at]);
-      if (dealsNow(card, heat as Heat, tonight) && (any || clear(limitsOf(card.zh, kind, card.love), limits))) return deck.splice(at, 1)[0];
+      if (dealsNow(card, heat as Heat, tonight) && (!only || card.warm) && (any || clear(limitsOf(card.zh, kind, card.love), limits))) return deck.splice(at, 1)[0];
     }
     return null;
   };
-  // this heat's deck, then the same reshuffled, then each milder heat; at worst the limits give way
+  // this heat's deck, then the same reshuffled, then each milder heat (只玩走心 has a dozen or two at each: the milder ones before
+  // any comes up again); at worst the limits give way
   const heat = heatFor(s.heat, limits);
   let card: number | null = null;
-  for (let h = heat; h >= 1 && card === null; h--) card = take(h, false) ?? take(h, true);
+  for (let h = heat; h >= 1 && card === null; h--) card = take(h, false) ?? (only ? null : take(h, true));
+  for (let h = heat; only && h >= 1 && card === null; h--) card = take(h, true);
   s.prompt = card ?? take(heat, true, true);
   s.own = null;
 }
@@ -468,7 +476,7 @@ export const truth: GameDef<S> = {
         const k = g.kind === "dare" ? "dare" : "truth";
         if (!text || s.slips.length >= SLIP_MAX || s.slips.some((x) => x.k === k && x.text === text)) return;
         s.slipN += 1;
-        s.slips.push({ id: `o${s.slipN}`, k, text, by: pid, lang: written(text, api) });
+        s.slips.push({ id: `o${s.slipN}`, k, text, by: pid, lang: written(text, api), ...(s.heart ? { heart: true as const } : {}) });
         return;
       }
       case "too": {
@@ -502,6 +510,11 @@ export const truth: GameDef<S> = {
         // (a pile they had been at already goes on where it was: nothing comes up twice)
         s.decks[`truth${s.heat}`] ??= deckFor(s.met, "truth", s.heat, api);
         s.decks[`dare${s.heat}`] ??= deckFor(s.met, "dare", s.heat, api);
+        return;
+      }
+      case "heart": {
+        // 只玩走心, and back
+        if (host) s.heart = g.on === true;
         return;
       }
       case "met": {
@@ -577,6 +590,7 @@ export const truth: GameDef<S> = {
     return {
       id: "truth",
       heat: s.heat,
+      ...(s.heart ? { heart: true as const } : {}),
       phase: s.phase,
       ...(s.phase === "end" ? { endAt: s.endAt, been: s.been } : {}),
       spinner: s.spinner,

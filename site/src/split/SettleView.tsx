@@ -46,6 +46,7 @@ import { copyText, FromTo, keepInSight, KindMark, Tick, tokenMs, useKeyboardUp }
 import { PayCodeSet, PayCodeShow } from "./PaymentCode";
 import { PayFor, People } from "./People";
 import { makeViewLink } from "./ViewLink";
+import { forOne } from "./viewKey";
 import { HubChoice } from "./Hub";
 import { isStale, type Made } from "./picture";
 import { Remind, remindedWhen } from "./Reminder";
@@ -350,12 +351,14 @@ export function SettleView({
               {hint(r)}
             </span>
           )}
+          {/* (改金额, 代付: how much of it was changed, or is somebody else's, so whoever else looks can tell why it isn't what
+              the expenses come to. Under the names, where it can wrap: beside the amount, two long names in it left these no
+              room at all. Steve's picture, 2027-01-02) */}
+          {!r.paid && changedText(ledger, r, me, lang) && <span>{changedText(ledger, r, me, lang)}</span>}
         </span>
         <span className={`split-row-amount${way(r)}`}>
           {money(dueNow(ledger, r, now), ledger.currency, lang)}
           {lateOn(ledger, r, now) > 0 && <small>{say(lang, "lateIn", { amount: money(lateOn(ledger, r, now), ledger.currency, lang) })}</small>}
-          {/* (改金额: how much of it was changed, so whoever else looks can tell why it isn't what the expenses come to) */}
-          {!r.paid && changedText(ledger, r, me, lang) && <small>{changedText(ledger, r, me, lang)}</small>}
         </span>
       </button>
     </li>
@@ -558,7 +561,8 @@ export function SettleView({
                 me={me}
                 lang={lang}
                 now={now}
-                link={link}
+                // (the same for everyone in the ledger, and here for the one it is sent to: it opens on what is theirs)
+                link={link && forOne(link, line.from)}
                 mailKey={signedIn && onServer ? ledgerKey : undefined}
                 onSent={onSent}
                 keepMail={keepMail}

@@ -6,7 +6,7 @@ import { goesOn } from "../src/online/goesOn";
 import { roomLeft } from "../src/online/roomLeft";
 import { lastRoom, saveLastRoom } from "../src/online/phone";
 import { amid, first } from "../src/online/names";
-import { places, seating, STOOL_UNTIL, toward } from "../src/online/table/layout";
+import { knownSeats, places, seating, STOOL_UNTIL, toward } from "../src/online/table/layout";
 import { isIdea, nameIdea, wardrobe, inSeason } from "../src/online/table/look";
 import { dishes, isOver, nextDish, servable } from "../src/online/table/menu";
 import { nightAwards, nightLength, served } from "../src/online/table/nightAwards";
@@ -53,6 +53,39 @@ const who = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `p${i}` })
   }
   const stool = seating(who(STOOL_UNTIL - 1), "p0", true);
   ok(stool.stool && Math.abs(stool.stool.x) > 100, "the empty stool stands at the end of the row");
+}
+/* 报数 (Count.tsx): once the table has counted off, the row in the lobby is the real one. p0 to pn as a clock goes round the real table, and p2 hosts */
+for (let n = 3; n <= MAX_SEATS; n++) {
+  const known = who(n).map((s) => s.id);
+  const { at, order } = seating(who(n), "p2", false, known);
+  const place = (i: number) => at.get(`p${((i % n) + n) % n}`)!;
+  ok(at.size === n && new Set([...at.values()].map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`)).size === n && order.length === n, `${n} counted off: a place for each, and one only`);
+  const all = [...at.values()];
+  const front = all.filter((p) => !p.back);
+  const across = [...front].sort((a, b) => a.x - b.x);
+  ok(Math.min(...front.map((p) => Math.abs(p.x))) > Math.abs(place(2).x) - 0.01 && !place(2).back, `${n}: the host in the middle still`);
+  // whoever is next as a clock goes, on the host's left, is on the right of them for somebody across the table; along the back it goes on the other way
+  const next = (i: number) => {
+    const [a, b] = [place(i), place(i + 1)];
+    if (!a.back && !b.back) return across.indexOf(b) === across.indexOf(a) + 1;
+    if (a.back && b.back) return b.x < a.x;
+    // (round the corner, from one row to the other)
+    return a.back ? b === across[0] : a === across[across.length - 1];
+  };
+  const beside = known.filter((_, i) => next(i)).length;
+  // (with one row its two ends are neighbours as well, across the front of the table)
+  ok(beside === (front.length === n ? n - 1 : n), `${n}: whoever sits beside you in the room sits beside you here (${beside})`);
+}
+{
+  const seats = [...who(6), { id: "tv", watch: true }, { id: "new" }];
+  const room = { seats, late: ["new"] };
+  const known = knownSeats(room)!;
+  ok(known.join() === "p0,p1,p2,p3,p4,p5", "a screen that only looks on isn't in the ring, nor is whoever hasn't said where they are");
+  const { at, stool } = seating(seats, "p0", true, known);
+  const x = [...at].sort((a, b) => a[1].x - b[1].x).map(([id]) => id);
+  ok(Math.min(x.indexOf("tv"), x.indexOf("new")) === 0 && Math.max(x.indexOf("tv"), x.indexOf("new")) >= 6 && !!stool, `they are at the ends, and so is the stool (${x})`);
+  ok(x.filter((id) => id.startsWith("p")).join() === "p4,p5,p0,p1,p2,p3", `and the six between them as they sit (${x})`);
+  ok(knownSeats({ seats: who(4) }) === undefined && seating(who(4), "p2", false, undefined).order[0].id === "p2", "before anybody has counted off it is as it always was");
 }
 ok(toward(-150, 100) === "right" && toward(150, 0) === "left" && toward(10, 0) === "down", "eyes go the right way");
 

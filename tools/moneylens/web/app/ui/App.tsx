@@ -20,7 +20,7 @@ import type { Lifted } from "./Accounts";
 import { askedLast, ledgerPositionIn, lineSheetStep, type LedgerPosition, type LedgerPick } from "./ledger-shared";
 import { openRoom } from "./room";
 import { beginUsage, countUsage, rememberSource } from "./usage";
-import { Dashboard, HomeWays, Year } from "./Dashboard";
+import { Dashboard, HomeWays, Year, Tour } from "./Dashboard";
 import { netWorth } from "../../../src/app/balances";
 import { WorthInfo } from "./Worth";
 import { installed, standalone } from "./install";
@@ -348,9 +348,11 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
   // (the quick sort files transactions: while it is shown, the transactions are the place it belongs to)
   const at: Place | null = view.at !== "open" || over === "erase" ? null : over === null || over === "worth" || over === "coming" ? "home" : over.startsWith("doc-") ? "privacy" : over === "sort" ? "ledger" : over === "review" ? "overview" : over === "feedback" || over === "owner" || over === "survey" ? "more" : (over as Place);
   useBrought(at && (() => go("import", true)));
+  /** Being shown round (Tour.tsx). */
+  const [touring, setTouring] = useState(false);
   const leaving = () => <SignOut signOut={signOut} quiet />;
   return (
-    <SyncRecovery.Provider value={() => relay("privacy")}><WaysTo.Provider value={(place, coming) => { if (typeof place === "object") return "trip" in place ? (setTrip(place.trip), lay("trips")) : taxes(place.tax); if (place === "budgets") setBudgetPosition(undefined); lay(place, coming && { coming }); }}><div class={at ? "page page-nav" : "page"} data-at={at ? over ?? at : undefined}>
+    <SyncRecovery.Provider value={() => relay("privacy")}><WaysTo.Provider value={(place, coming) => { if (place === "tour") return setTouring(true); if (typeof place === "object") return "trip" in place ? (setTrip(place.trip), lay("trips")) : taxes(place.tax); if (place === "budgets") setBudgetPosition(undefined); lay(place, coming && { coming }); }}><div class={at ? "page page-nav" : "page"} data-at={at ? over ?? at : undefined}>
       <TopBar language={!over && (view.at === "signed-out" || view.at === "consent")} />
       {at && <Nav at={at} go={(place) => go(place, true)} signOut={leaving} feedback={() => lay("feedback")} survey={() => lay("survey")} owner={owner ? () => lay("owner") : undefined} />}
       <main class="main" key={over && over !== "worth" && over !== "coming" ? "devices" : view.at}>
@@ -396,6 +398,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
       <footer class="foot">
         <LicenceLink>{t("licences")}</LicenceLink>
       </footer>
+      {touring && at && <Tour done={() => setTouring(false)} />}
     </div></WaysTo.Provider></SyncRecovery.Provider>
   );
 }
@@ -652,7 +655,7 @@ function Home({ ask, worth, balanceBack, calendar, calendarBack, survey, vault, 
       )}
       {room?.cache === "none" && <Note>{t("cacheNone")}</Note>}
       {store && (asked.current ||= asksSame(store)) && <Same store={store} changed={() => void changed()} ledger={() => ledger(null)} />}
-      <Dashboard invite={store && <SurveyInvite ask={ask} imports={imports(store).length} answer={survey} signedOut={signedOut} />} vault={vault} worth={worth} store={store} coming={sync === "syncing" && heard !== vault.id} importing={importing} ledger={ledger} overview={overview} privacy={privacy} budgets={budgets} goals={goals} sort={sort} review={review} spent={spent} calendar={calendar} taxes={taxes} />
+      <Dashboard toured={() => void changed()} invite={store && <SurveyInvite ask={ask} imports={imports(store).length} answer={survey} signedOut={signedOut} />} vault={vault} worth={worth} store={store} coming={sync === "syncing" && heard !== vault.id} importing={importing} ledger={ledger} overview={overview} privacy={privacy} budgets={budgets} goals={goals} sort={sort} review={review} spent={spent} calendar={calendar} taxes={taxes} />
     </section>
   );
 }

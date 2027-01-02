@@ -39,7 +39,8 @@ type Props = {
   ledger: string;
   files: string[];
   lang: Lang;
-  onRemove: (file: string) => void;
+  /** without it, a photo is only to look at */
+  onRemove?: (file: string) => void;
   onReturn: (file: string) => void;
   /** where a photo's tile is on the screen: it opens out of it, and goes back into it */
   tileOf?: (file: string) => DOMRect | null;
@@ -421,7 +422,7 @@ export function PhotoView(props: Props) {
       <div ref={top} className="split-view-bar">
         <Button tone="icon" icon={X} label={say(props.lang, "photoViewClose")} onClick={shut} />
         <span aria-hidden="true">{props.files.length > 1 ? `${at + 1} / ${props.files.length}` : ""}</span>
-        <Button tone="icon" icon={Trash2} label={say(props.lang, "photoRemove")} onClick={() => { if (file) { close(); props.onRemove(file); } }} />
+        {props.onRemove && <Button tone="icon" icon={Trash2} label={say(props.lang, "photoRemove")} onClick={() => { if (file) { close(); props.onRemove?.(file); } }} />}
       </div>
       <p className="ui-visually-hidden" role="status" aria-live="polite" aria-atomic="true">{open ? say(props.lang, "photoNth", { n: at + 1, of: props.files.length }) : ""}</p>
       <div ref={frame} className="split-view-frame" data-no-drag>

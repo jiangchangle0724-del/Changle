@@ -23,6 +23,7 @@ export function TruthOwn({
   onAdd,
   list,
   onRemove,
+  heart = false,
   counts,
   last,
   onClear,
@@ -35,6 +36,8 @@ export function TruthOwn({
   /** one phone: the cards themselves */
   list?: OwnCard[];
   onRemove?: (id: string) => void;
+  /** only 走心 is being dealt: what they write now comes up, what they wrote before waits */
+  heart?: boolean;
   /** online: how many are waiting, and how many of them this phone wrote */
   counts?: { truth: number; dare: number; mine: number };
   /** online: the last card this phone wrote, in the other language, once that has come */
@@ -80,7 +83,11 @@ export function TruthOwn({
   const form = (
       <form className="own-form" onSubmit={submit}>
         <p className="own-lead">
-          {list
+          {heart
+            ? zh
+              ? "现在只玩走心：新写的先抽，之前写的先留着，关了走心再抽。"
+              : "Right now it's only from the heart. New cards come up first. The ones from before wait until you turn it off."
+            : list
             ? zh
               ? "你们自己出的题先抽，抽完再抽题库里的。题存在这台手机上，下次打开还在。"
               : "Your own cards come up first. This phone keeps them for next time."

@@ -613,28 +613,28 @@ export const SHOTS = {
  },
  "look": {
   "zh": {
-   "file": "look-zh-530eae5f.webp",
+   "file": "look-zh-c01b4535.webp",
    "w": 390,
-   "h": 283,
+   "h": 309,
    "marks": [
     [
      51,
-     76.7,
+     78.6,
      44.9,
-     17.7
+     16.2
     ]
    ]
   },
   "en": {
-   "file": "look-en-1a7a341f.webp",
+   "file": "look-en-7df6fba7.webp",
    "w": 390,
-   "h": 300,
+   "h": 324,
    "marks": [
     [
      51,
-     78,
+     79.6,
      44.9,
-     16.7
+     15.4
     ]
    ]
   }
@@ -940,6 +940,34 @@ export const SHOTS = {
      84.6,
      70.5,
      11.3,
+     8.1
+    ]
+   ]
+  }
+ },
+ "looked": {
+  "zh": {
+   "file": "looked-zh-c20c77ef.webp",
+   "w": 390,
+   "h": 549,
+   "marks": [
+    [
+     61,
+     1.1,
+     34.9,
+     8
+    ]
+   ]
+  },
+  "en": {
+   "file": "looked-en-ecf5eb3c.webp",
+   "w": 390,
+   "h": 543,
+   "marks": [
+    [
+     58.2,
+     1.1,
+     37.7,
      8.1
     ]
    ]

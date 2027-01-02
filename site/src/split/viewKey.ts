@@ -12,6 +12,12 @@
 export const viewLink = (origin: string, id: string, view: string) => `${origin}/split/${id}#v=${view}`;
 
 /**
+ * The same link for one of the ledger's people, in a reminder to them: it opens on what is theirs
+ * (looking.ts). After the #, so which of them it was is no more in any server's log than the key is.
+ */
+export const forOne = (link: string, who: string) => `${link}&as=${who}`;
+
+/**
  * The 查看链接's key, made from the ledger's own: every phone that holds the ledger makes the same one
  * (so the link someone sent keeps working when another sends it again), a new key makes a new one,
  * and nothing of the ledger's key can be worked back from it. 32 bytes, written as keys are.

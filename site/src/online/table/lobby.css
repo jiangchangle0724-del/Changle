@@ -247,6 +247,41 @@
   align-self: center;
   min-height: var(--tap);
 }
+.lobby-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: -8px 0;
+  color: var(--color-text);
+  text-decoration-color: color-mix(in oklab, var(--color-warning) 70%, transparent);
+}
+.lobby-count svg {
+  flex: none;
+  color: var(--color-warning);
+}
+/* (a big table: something to press, not a line to read) */
+.lobby-count.is-many {
+  gap: 8px;
+  min-height: var(--tap);
+  margin: 4px 0 0;
+  padding: 0 6px 0 14px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-warning) 13%, transparent);
+  text-decoration: none;
+}
+.lobby-count em {
+  padding: 8px 14px;
+  border-radius: var(--r-pill);
+  background: var(--color-warning);
+  color: var(--on-gel);
+  font-style: normal;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+.lobby:has(.lobby-count.is-many) {
+  --rest: 252px;
+}
 .lobby-wait {
   display: flex;
   align-items: center;

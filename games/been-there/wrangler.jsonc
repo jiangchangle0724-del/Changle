@@ -17,7 +17,9 @@
     { "pattern": "changle.ca/trip", "zone_name": "changle.ca" },
     { "pattern": "changle.ca/trip/*", "zone_name": "changle.ca" }
   ],
+  // (an older version's own address, which wrangler gives each one where workers.dev is on: none)
   "workers_dev": true,
+  "preview_urls": false,
   // The guard at the door (site/worker/guard.ts): how often one network may ask, and open a room.
   "ratelimits": [
     { "name": "ASKS", "namespace_id": "7501", "simple": { "limit": 600, "period": 60 } },

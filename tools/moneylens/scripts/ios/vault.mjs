@@ -1,3 +1,5 @@
+import { skipRound } from "./round.mjs";
+
 // The way into the app itself for a play (plays/app.mjs), with its own server behind the page (behind.ts): signed in, agreed
 // to, and half a year of an invented person's money brought in (SEC-12).
 const two = (n) => String(n).padStart(2, "0");
@@ -61,4 +63,7 @@ export async function begin(h) {
   await h.shot("safari-saved");
   await h.js("([...document.querySelectorAll('main button')].find((one) => one.textContent.trim() === '好了')?.click(), 1)");
   h.check(await h.seen("h1[data-home]", 20000), "and the home again");
+  // (once for a vault, whichever device it is opened on: it is kept and sent before anything else is done)
+  await skipRound(h);
+  await h.wait(2500);
 }

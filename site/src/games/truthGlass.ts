@@ -11,7 +11,7 @@
  *
  * Everything is measured in table radii: the table is a circle of 1, the canvas reaches GLASS_REACH.
  */
-import type { Heat } from "../data/truthDare";
+import type { Look } from "../data/truthDare";
 import { ART } from "../lib/art";
 import type { Season } from "../shared/season";
 import { prop, TABLE_LIP } from "../ui/props";
@@ -552,15 +552,16 @@ export function tableTop(): Promise<HTMLCanvasElement> {
   return top;
 }
 
-/** The neon, its partner and the lamp at each heat, by their names in styles/tokens.css. */
-export const GLASS_ROOMS: Record<Heat, { gel: string; gel2: string; hot: string }> = {
+/** The neon, its partner and the lamp at each heat (and by candlelight, for 只玩走心), by their names in styles/tokens.css. */
+export const GLASS_ROOMS: Record<Look, { gel: string; gel2: string; hot: string }> = {
   1: { gel: "--gel-pink", gel2: "--gel-periwinkle", hot: "--moon" },
   2: { gel: "--gel-coral", gel2: "--gel-amber", hot: "--gel-honey" },
   3: { gel: "--stop", gel2: "--gel-tangerine", hot: "--gel-tangerine" },
+  heart: { gel: "--gel-rose", gel2: "--gel-honey", hot: "--gel-honey" },
 };
 
-/** How strong it says it is, for the heat it deals: a joke on the label (nothing in it for a family table). */
-const PROOF: Record<Heat, string> = { 1: "5%", 2: "38%", 3: "66%" };
+/** How strong it says it is, for the heat it deals: a joke on the label (nothing in it for a family table; all heart for 只玩走心). */
+const PROOF: Record<Look, string> = { 1: "5%", 2: "38%", 3: "66%", heart: "100%" };
 
 /** What the star on the label wears on a feast: a Santa hat, a party hat, a gold ingot. Drawn round its top point, (128, 52). */
 const HATS: Record<Season, (x: CanvasRenderingContext2D) => void> = {
@@ -647,8 +648,21 @@ function putOn(x: CanvasRenderingContext2D, feast: Season, ink: string) {
   x.restore();
 }
 
-/** The label, as on the home page's bottle: two bands and a star, which here has a face, and the proof. */
-export function drawLabel(o: { heat: Heat; dry: boolean; color: (token: string) => string; feast?: Season }): HTMLCanvasElement {
+/** A heart about (x, y), `r` from its middle to its side: the same one as the hearts after a card of 走心. */
+function heartPath(x: CanvasRenderingContext2D, cx: number, cy: number, r: number) {
+  x.beginPath();
+  x.moveTo(cx, cy + r * 0.92);
+  x.bezierCurveTo(cx - r * 0.55, cy + r * 0.5, cx - r, cy + r * 0.12, cx - r, cy - r * 0.34);
+  x.bezierCurveTo(cx - r, cy - r * 0.78, cx - r * 0.66, cy - r * 0.9, cx - r * 0.46, cy - r * 0.9);
+  x.bezierCurveTo(cx - r * 0.22, cy - r * 0.9, cx - r * 0.06, cy - r * 0.74, cx, cy - r * 0.52);
+  x.bezierCurveTo(cx + r * 0.06, cy - r * 0.74, cx + r * 0.22, cy - r * 0.9, cx + r * 0.46, cy - r * 0.9);
+  x.bezierCurveTo(cx + r * 0.66, cy - r * 0.9, cx + r, cy - r * 0.78, cx + r, cy - r * 0.34);
+  x.bezierCurveTo(cx + r, cy + r * 0.12, cx + r * 0.55, cy + r * 0.5, cx, cy + r * 0.92);
+  x.closePath();
+}
+
+/** The label, as on the home page's bottle: two bands and a star, which here has a face, and the proof. For 只玩走心 the star is a heart. */
+export function drawLabel(o: { heat: Look; dry: boolean; color: (token: string) => string; feast?: Season }): HTMLCanvasElement {
   const c = document.createElement("canvas");
   c.width = 256;
   c.height = 320;
@@ -656,6 +670,7 @@ export function drawLabel(o: { heat: Heat; dry: boolean; color: (token: string) 
   if (!x) return c;
   const ink = o.color("--night");
   const paper = o.color("--moon");
+  const heart = o.heat === "heart";
   const gel = o.color(o.heat === 3 ? "--stop" : o.heat === 2 ? "--gel-tangerine" : "--gel-pink");
   x.fillStyle = paper;
   x.fillRect(0, 0, 256, 320);
@@ -663,13 +678,16 @@ export function drawLabel(o: { heat: Heat; dry: boolean; color: (token: string) 
   x.fillRect(0, 22, 256, 20);
   x.fillRect(0, 278, 256, 20);
   // the star, its points a little round
-  x.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const r = i % 2 ? 40 : 76;
-    const a = (i * Math.PI) / 5 - Math.PI / 2;
-    x.lineTo(128 + r * Math.cos(a), 128 + r * Math.sin(a));
+  if (heart) heartPath(x, 128, 130, 72);
+  else {
+    x.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 ? 40 : 76;
+      const a = (i * Math.PI) / 5 - Math.PI / 2;
+      x.lineTo(128 + r * Math.cos(a), 128 + r * Math.sin(a));
+    }
+    x.closePath();
   }
-  x.closePath();
   x.lineJoin = "round";
   x.lineWidth = 16;
   x.strokeStyle = gel;
@@ -692,6 +710,13 @@ export function drawLabel(o: { heat: Heat; dry: boolean; color: (token: string) 
   x.textAlign = "center";
   const face = getComputedStyle(document.documentElement).getPropertyValue("--font-display") || "sans-serif";
   x.font = `900 30px ${face}`;
-  x.fillText(`${o.dry ? "0%" : PROOF[o.heat]} VOL`, 128, 258);
+  if (!heart) {
+    x.fillText(`${o.dry ? "0%" : PROOF[o.heat]} VOL`, 128, 258);
+    return c;
+  }
+  // (100% of it, drink or no drink)
+  x.fillText(PROOF.heart, 110, 258);
+  heartPath(x, 110 + x.measureText(PROOF.heart).width / 2 + 24, 248, 13);
+  x.fill();
   return c;
 }
