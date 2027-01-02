@@ -19,7 +19,7 @@ for (const at of [
   // (the daily walk, scripts/patrol.mjs, and a version's own address)
   "https://changle-ets.pages.dev/tools", "https://e6da48ae.changle-ets.pages.dev/",
   // (this computer, a phone on the same wifi, the tests)
-  "http://localhost:5173/", "http://127.0.0.1:4173/g/king/play", "http://[::1]:4173/", "http://192.168.1.20:4173/", "http://10.0.0.5/", "http://172.20.10.2:5173/", "http://steves-pc:4173/", "http://steves-mac.local:4173/",
+  "http://localhost:5173/", "http://127.0.0.1:4173/g/king/play", "http://[::1]:4173/", "http://192.168.1.20:4173/", "http://10.0.0.5/", "http://172.20.10.2:5173/", "http://steves-pc:4173/", "http://steves-mac.local:4173/", "https://table.invalid/g/king/play",
   // (a page passed on, by a translator or an archive)
   "https://changle-ca.translate.goog/?_x_tr_tl=ja", "https://web.archive.org/web/20270102000000/https://changle.ca/",
 ]) assert.equal(homeOf(new URL(at)), "", at);

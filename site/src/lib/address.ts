@@ -4,10 +4,10 @@ const HOME = "changle.ca";
 
 /**
  * Where the pages run besides: at Pages' own address and each version's, on this computer and the network round it, where
- * they are tried, and at two places that only pass a page on, Google's translator and the Internet Archive. To try the built
- * site anywhere else (through a tunnel, say), name the place here first.
+ * they are tried (.invalid is nowhere: some tests), and at two places that only pass a page on, Google's translator and the
+ * Internet Archive. To try the built site anywhere else (through a tunnel, say), name the place here first.
  */
-const KNOWN = /(^|\.)(changle\.ca|changle-ets\.pages\.dev|translate\.goog|archive\.org|local)$|^(127|10|192\.168|172)\.|^\[|^[^.]+$/;
+const KNOWN = /(^|\.)(changle\.ca|changle-ets\.pages\.dev|translate\.goog|archive\.org|local|invalid)$|^(127|10|192\.168|172)\.|^\[|^[^.]+$/;
 
 type Place = { hostname: string; pathname: string; search: string; hash: string };
 
