@@ -45,3 +45,9 @@ test("a link to it, sent to a friend, shows a flower and says what this is: the 
   assert.deepEqual([bytes.readUInt16BE(at + 7), bytes.readUInt16BE(at + 5)].map(String), [said("og:image:width"), said("og:image:height")]);
   assert.ok(bytes.length < 300_000, "small enough for every chat (some leave out a picture over 300 KB)");
 });
+
+test("no browser offers to translate it: that would send every line of somebody's money to the browser's maker", () => {
+  const page = read("index.html");
+  assert.match(page, /<html [^>]*translate="no"/);
+  assert.match(page, /<meta name="google" content="notranslate"/);
+});

@@ -2880,6 +2880,11 @@ that never stop erasure, daily write accounting, and retained security history.
   opinion, was fixed in #727); a passphrase held as a string by the page cannot be.
 - **The device.** Malware, an extension with access to the page, or someone at the unlocked screen
   is outside what the vault defends.
+- **A browser's own translator.** Chrome, Edge and others offer to translate a page that is not in
+  the language of the browser, some without asking once they were told to, and send the page's words
+  to their maker for it: here shops, amounts and balances. The page asks not to be translated
+  (`translate="no"` and the tag Chrome goes by, since 2 January 2027; it has both languages itself).
+  A browser that does not heed that is outside what the page can do.
 - **Passkeys.** A passkey's answer is only as steady as the system that gives it. A few pairs of
   systems have given another answer through a phone used by scanning a code than on the phone
   itself (Safari before iOS 18.4), and some give none that way. Such a passkey opens nothing, and a
