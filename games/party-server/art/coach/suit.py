@@ -30,6 +30,8 @@ class Piece:
     even = 0  # how far round each point its weights are evened out (m)
     under = None  # what lies over it, as a distance (on the clay figure), and how that hangs: under it it's drawn in, hangs the same and ends out of sight
     belts = ()  # the belts and bands it's in under (clothes.Belt)
+    full = 0  # how much of a tucked in top there is over its belt (1: a loose shirt)
+    rides = None  # the garment it's sewn on, that does
     falls = None  # how taut it falls down the limb it's on ("leg" or "arm", 0 to 1: fit.Fall); the first of a suit's pieces for each says for the rest
     ready = None  # everything given outright (skin, hair): dict(v, n, t, w, and for hair aux, ao, seed)
 
@@ -104,12 +106,22 @@ def halved(t, m):
     return np.concatenate([np.array(x, dtype=np.int64).reshape(-1, 3) for x in out])
 
 
-def cinched(v, n, t, belt):
+def blouses(v, belt, full, high=0.0):
+    """how far out a tucked in shirt falls over its belt's upper edge at these points (on it, or this far off it: a button)"""
+    q = v - np.array([belt.at[0], 0, belt.at[1]])
+    up, th = v[:, 1] - (belt.mid + belt.h - 0.0015), np.arctan2(q[:, 0], q[:, 2])
+    r, k = belt.out(th)
+    # (in soft gathers; in front its buttons hold it flat)
+    to = r + k * belt.h + full * (belt.thick * 0.9 + cloth.ramp(0.15, 0.60, np.abs(th)) * (0.0024 + 0.0022 * np.sin(13 * th + 2.0 * np.sin(3 * th + 1))))
+    return np.maximum(0, to - (np.hypot(q[:, 0], q[:, 2]) - high)) * cloth.ramp(-0.002, 0.005, up) * cloth.ramp(0.066, 0.008, up) * (up > 0)
+
+
+def cinched(v, n, t, belt, full=0.0):
     """a garment drawn in under a belt: no further out than the belt's inner face from one of its edges to the other, with points along
-    both, so that it comes out from under it in a clean line"""
+    both, so that it comes out from under it in a clean line; and falling over its upper edge a little (full)"""
     low, high = belt.mid - belt.h + 0.0015, belt.mid + belt.h - 0.0015
     off = lambda P: np.hypot(P[:, 0] - belt.at[0], P[:, 2] - belt.at[1])
-    for y in (low, high):
+    for y in (low, high, *((high + 0.005, high + 0.012, high + 0.024, high + 0.040) if full else ())):
         e = np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), axis=1)
         e, back = np.unique(e, axis=0, return_inverse=True)
         a, b = v[e[:, 0], 1] - y, v[e[:, 1], 1] - y
@@ -125,7 +137,21 @@ def cinched(v, n, t, belt):
     r, k = belt.out(np.arctan2(q[:, 0], q[:, 2]))
     r = r + k * (v[:, 1] - belt.mid) - 0.0004
     far = np.where((v[:, 1] > low - 0.0004) & (v[:, 1] < high + 0.0004), np.minimum(1, r / np.maximum(off(v), 1e-6)), 1)
-    return np.column_stack([belt.at[0] + q[:, 0] * far, v[:, 1], belt.at[1] + q[:, 2] * far]), n, t
+    if full:
+        outer = (n[:, [0, 2]] * q[:, [0, 2]]).sum(1) > 0
+        far = np.where(outer & (v[:, 1] > high), 1 + blouses(v, belt, full) / np.maximum(off(v), 1e-6), far)
+    w = np.column_stack([belt.at[0] + q[:, 0] * far, v[:, 1], belt.at[1] + q[:, 2] * far])
+    moved = far > 1 + 1e-6
+    if moved.any():
+        # (which way it faces now)
+        f = np.cross(w[t[:, 1]] - w[t[:, 0]], w[t[:, 2]] - w[t[:, 0]])
+        m = np.zeros_like(w)
+        for i in range(3):
+            np.add.at(m, t[:, i], f)
+        m /= np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-12)
+        near = (w[:, 1] > high - 0.0005) & (w[:, 1] < high + 0.062) & ((m * n).sum(1) > 0)
+        n = np.where(near[:, None], m, n)
+    return w, n, t
 
 
 def finish(p, v, t, near=None):
@@ -320,7 +346,12 @@ def build(name, pieces, extra, skin=None, bare=None):
         on = sewn.get(id(p.fit)) if p.made is None else None
         v, n, t = p.made() if p.made is not None else finish(p, *next(lean), None if on is None else lambda P: on.query(P, distance_upper_bound=0.01)[0])
         for b in p.belts:
-            v, n, t = cinched(v, n, t, b)
+            v, n, t = cinched(v, n, t, b, p.full)
+        if p.rides is not None and p.rides.full:
+            # (a shirt's buttons go where it goes)
+            for b in p.rides.belts:
+                q = v - np.array([b.at[0], 0, b.at[1]])
+                v = v + q * [1, 0, 1] * (blouses(v, b, p.rides.full, p.rides.f(v)) / np.maximum(np.hypot(q[:, 0], q[:, 2]), 1e-6))[:, None]
         # (on the clay figure; and on the person)
         v0, n0, world = v, n, p.world()
         if p.under is not None:
@@ -339,6 +370,10 @@ def build(name, pieces, extra, skin=None, bare=None):
                     falls[limb] = fit.Fall(v, *dict(leg=(cloth.LEG, 0.06), arm=(cloth.ARM, 0.05))[limb], k)
                 v, n = falls[limb].carry(v, n)
         aux = np.zeros((len(v), 5)) if p.aux is None else p.aux(v0)
+        if p.aux is None and p.slot in ("top", "inner"):
+            # (tucked in under a belt: a raised thigh doesn't push that out through what's over it)
+            for b in p.belts:
+                aux[:, 1] = np.minimum(aux[:, 1], -cloth.ramp(b.mid + b.h, b.mid, v0[:, 1]))
         if p.place is not None:
             # its own frame -> the model's (mirrored for the left)
             at, R, flip = p.place

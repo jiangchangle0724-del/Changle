@@ -124,7 +124,7 @@ def glove(who):
     band = Piece("handhem", "glow", None, lo, hi, 0.0017, 0, HANG["handR"])
     made = hem()
     band.made, band.f = lambda: made, tailor.near(lambda: made, 0.0014)
-    return [Piece("handR", "glow", shape, lo, hi, 0.0017, 4700, HANG["handR"]), band]
+    return [Piece("handR", "glow", shape, lo, hi, 0.0017, 4400, HANG["handR"]), band]
 
 
 def shoes(kind):
@@ -231,6 +231,8 @@ OUTFITS = {
 GLASSES = ("lens", "rims")
 # how taut the trousers and the sleeves fall, from where the limb's thickest (1: a straight line; 0: close to the body all the way)
 FALL = {"track": (0.50, 0.60), "school": (0.50, 0.60), "senior": (0.50, 0.60), "drum": (0.50, 0.40), "jeans": (0.10, 0.0), "disco": (0.25, 0.60), "suit": (0.70, 0.80), "fedora": (0.70, 0.80), "waiter": (0.70, 0.70), "wealth": (0.70, 0.40), "cowboy": (0.45, 0.70), "kimono": (0, 0)}
+# how loosely a tucked in shirt hangs over its belt (the topmost of its bands: suit.cinched)
+FULL = {"waiter": 1.0, "disco": 0.7, "jeans": 0.5}
 LEGS, ARMS = ("pants", "turnup", "rib2"), ("top", "rib", "button", "trim", "inner", "vest")
 
 
@@ -259,6 +261,11 @@ def make(name):
             p.under = vest.f, vest.hang
     leg, arm = FALL.get(name.split("-")[0], (0.65, 0.60))
     for p in dressed:
+        if p.name == "top" and p.belts:
+            p.full, p.belts = FULL.get(name.split("-")[0], 0), sorted(p.belts, key=lambda b: b.mid + b.h)
+            for q in dressed:
+                if q.name in ("placket", "buttons"):
+                    q.rides = p
         p.falls = [("leg", leg)] if p.slot in LEGS and leg else [("arm", arm)] if p.slot in ARMS and arm else None
     pieces = h + glove(who) + w + dressed + shoes([q for q in sh if not isinstance(q, str)])
     if room:

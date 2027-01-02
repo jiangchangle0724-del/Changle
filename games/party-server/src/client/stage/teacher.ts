@@ -247,6 +247,8 @@ if (woven) {
     } else if (part == 1) {
       if (sp.limb == 1) { if (cos(sp.round) > -0.25) seam(sp.along + 0.0095); }
       else if (vRest.y < uFrame.y - 0.10) seam((abs(sp.round) - 1.5708) * 0.12);
+      // (down the middle of a hood)
+      if (vRest.z < -0.140 && vRest.y > 1.24) seam(vRest.x);
     } else if (part == 2 && sp.limb == 2) {
       seam(min(abs(sp.round), 3.1416 - abs(sp.round)) * sp.thick);
       if (stuff == 8) {
@@ -296,6 +298,8 @@ const LAST = /* glsl */ `
     outgoingLight += base * f * f * f * 0.45 * vTag.z;
   }
   float edge = pow(1.0 - saturate(dot(smoothN, V)), 2.6);
+  // (hardly any of it gets in where the legs meet)
+  if (int(vWear.x + 0.5) == 2) edge *= 1.0 - 0.9 * exp(-vRest.x * vRest.x * 200.0 - (vRest.y - 0.79) * (vRest.y - 0.79) * 190.0);
   outgoingLight += mix(uRimA, uRimB, smoothstep(-0.35, 0.35, smoothN.x)) * edge * uRim * mix(0.30, 1.0, vTag.z) * (0.55 + 0.45 * smoothstep(-0.6, 0.5, smoothN.y)) * (stuff == 1 ? 0.62 : 1.0);
 }
 #include <opaque_fragment>`;

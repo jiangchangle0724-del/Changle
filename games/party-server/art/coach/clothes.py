@@ -455,8 +455,9 @@ def neck_axis(P, at=(0, 1.402, -0.012), lean=0.20):
     return turned(P, at, rx(lean))
 
 
-def neck_hole(P, r=0.0600, floor=1.372, at=(0, -0.010)):
-    return np.maximum(np.hypot(P[:, 0] / 1.06, P[:, 2] - at[1]) - r, floor - P[:, 1])
+def neck_hole(P, r=0.0600, floor=1.372, at=(0, -0.010), behind=0.030):
+    """where a garment is cut out round the neck: down to `floor` in front, and not so low behind"""
+    return np.maximum(np.hypot(P[:, 0] / 1.06, P[:, 2] - at[1]) - r, floor + behind * ramp(0.0, -0.045, P[:, 2]) - P[:, 1])
 
 
 def crew(S, hole, wide=0.0250, past=0.0095):
@@ -692,8 +693,8 @@ def track_jacket(over=()):
         r = np.hypot(q[:, 0], q[:, 2] * 1.02)
         w = 0.006 if F.WHO == "boy" else 0.0
         R = 0.0685 + w + 0.10 * np.clip(q[:, 1], -0.03, 0.05)
-        # (behind it goes further down, to where the jacket's neck is)
-        low = 0.011 * ramp(0.01, -0.05, q[:, 2])
+        # (behind it goes a little further down, to where the jacket's neck is)
+        low = 0.0035 * ramp(0.01, -0.05, q[:, 2])
         g = np.stack([np.abs(r - R) - 0.0028, np.abs(q[:, 1] - 0.012 + low) - 0.026 - low], 1)
         d = np.linalg.norm(np.maximum(g, 0), axis=1) + np.minimum(g.max(1), 0) - 0.0040
         return smax(d, -(np.maximum(np.abs(q[:, 0]) - (0.026 + 0.55 * np.maximum(0, q[:, 1] + 0.012)), -q[:, 2])), 0.006)
@@ -754,10 +755,13 @@ def hoodie(pocket=True):
         r = 0.0205 + 0.0100 * back
         R = 0.0800 + 0.0160 * back
         d = np.hypot(np.hypot(q[:, 0] / 1.05, q[:, 2]) - R, (q[:, 1] - 0.006 * back) / (1.25 + 0.25 * back)) - r - 0.0022 * np.sin(6 * a + 1) * np.sin(3 * a)
-        bag = ell(P, (0, 1.334, -0.128), (0.0980, 0.0820, 0.0400))
+        bag = ell(P, (0, 1.334, -0.128), (0.1000, 0.0840, 0.0400))
         d = smin(d, bag, 0.040)
-        # (its opening)
-        d = smax(d, -ell(P, (0, 1.412, -0.106), (0.0620, 0.0560, 0.0260)), 0.014)
+        # (what hangs behind falls in folds from one shoulder to the other)
+        low_ = P[:, 1] - 3.2 * P[:, 0] ** 2
+        d = d - ramp(-0.105, -0.145, P[:, 2]) * (0.0042 * np.sin((low_ - 1.300) / 0.0078) * ramp(1.285, 1.325, low_) + 0.0020 * np.sin(low_ / 0.0041 + P[:, 0] * 30) * ramp(1.33, 1.37, low_))
+        # (its opening, up where the neck comes out)
+        d = smax(d, -ell(P, (0, 1.428, -0.090), (0.0700, 0.0560, 0.0240)), 0.012)
         return smax(d, -(np.maximum(np.abs(P[:, 0]) - 0.006 - 0.25 * np.maximum(0, P[:, 1] - 1.35), 0.03 - P[:, 2])), 0.010)
 
     on = lambda P: blouson(P, low, 0.017, True, False, rib[2])
@@ -770,7 +774,7 @@ def hoodie(pocket=True):
         X = X * (0.112 - 0.75 * np.maximum(0, Y - 1.008))
         return T.pinned(on, X, Y, 0.0036 + 0.0022 * (1 - np.abs(u[:, None]) ** 3), 0.0032, rows=2)
 
-    out = [("top", "top", f, *UPPER, 0.0034, 9600, "top", None), ("hood", "top", hood, (-0.17, 1.22, -0.22), (0.17, 1.48, 0.12), 0.0030, 3000, "hood", None), rib, *cuffs(r=0.0365)]
+    out = [("top", "top", f, *UPPER, 0.0034, 9600, "top", None), ("hood", "top", hood, (-0.17, 1.22, -0.22), (0.17, 1.48, 0.12), 0.0026, 4200, "hood", None), rib, *cuffs(r=0.0365)]
     if pocket:
         out.append(sewn("pouch", "top", pouch, over=on))
     out += [puffed(low, ease=0.017, long=True, rib=rib[2]), *sleeve_ends(body, SL, 0.036)]
@@ -903,7 +907,7 @@ def shirt_front(collar_open=False, tie=None):
     return out
 
 
-def bow_tie(at=None, k=1.0):
+def bow_tie(at=None, k=1.0, thick=0.0022):
     """a bow: on each side a wing in front and one behind, gathered at the knot"""
     c = V(0, 1.372, 0.066) if at is None else V(*at)
 
@@ -918,7 +922,7 @@ def bow_tie(at=None, k=1.0):
             z = 0.0035 + 0.0048 * np.sin(np.pi * np.clip(u * 0.94 + 0.03, 0, 1)) * np.sqrt(np.maximum(0, 1 - 0.80 * w * w)) + pleat
             G = np.stack([x, h * w - 0.0015 * u, z if front else z - 0.0095], 2)
             N = np.broadcast_to(V(0, 0, 1.0), G.shape)
-            parts.append(T.shell(G, N, 0.0, 0.0022, lined=True))
+            parts.append(T.shell(G, N, 0.0, thick, lined=True))
         wings = T.both(T.joined(*parts))
         # the knot
         a, b = np.meshgrid(np.linspace(0, 2 * np.pi, 17), np.linspace(-1, 1, 7), indexing="ij")
@@ -1037,7 +1041,7 @@ def waistcoat(over):
         for s in "RL":
             d = smax(d, -hole(P, s), 0.003)
         # (behind, straight across under the collar)
-        return smax(d, -neck_hole(P, 0.0760, 1.352 + 0.046 * ramp(0.0, -0.045, P[:, 2])), 0.006)
+        return smax(d, -neck_hole(P, 0.0760, 1.352, behind=0.046), 0.006)
 
     def bound():
         # the binding: down a front edge, round the corner and along the hem to the middle of the back, in one
@@ -1064,7 +1068,7 @@ def waistcoat(over):
         k = dict(roll=0.0060, rows=1, ends=(False, False))
         return T.both(T.joined(T.shell(G, N, 0.0016, 0.0022, **k), T.shell(R, M, 0.0016, 0.0022, **k)), body)
 
-    return [("vest", "vest", f, *TORSO, 0.0026, 5600, "vest", None), sewn("vesttrim", "trim", bound, "vest")]
+    return [("vest", "vest", f, *TORSO, 0.0026, 5000, "vest", None), sewn("vesttrim", "trim", bound, "vest")]
 
 
 def tang(hem=0.830, robe=False, tails=False):
@@ -1078,7 +1082,7 @@ def tang(hem=0.830, robe=False, tails=False):
         d = smin(d, ell(P, (0, HIP - 0.01, -0.006), (0.1600, 0.1300, 0.1160)), 0.070)
         if robe:
             y = P[:, 1]
-            w = 0.178 + 0.17 * np.clip(HIP - y, 0, 1)
+            w = 0.178 + 0.085 * (np.sqrt((HIP - y) ** 2 + 0.035**2) + HIP - y)
             q = np.hypot(P[:, 0] / w, P[:, 2] / (w * 0.80)) - 1
             skirt = np.maximum(q * w * 0.80, y - HIP - 0.02)
             a = np.arctan2(P[:, 0], P[:, 2])
@@ -1181,7 +1185,7 @@ def crop_top(hem=1.020):
         # a scooped neck, in front and behind
         scoop = ell(P - V(0, 1.400, 0.030), (0, 0, 0), (0.078, 0.078, 0.110))
         behind = np.maximum(ell(P, (0, 1.430, -0.060), (0.0780, 0.0860, 0.2000)), P[:, 2] + 0.010)
-        return smin(scoop, np.minimum(np.maximum(neck_hole(P, 0.0700, 1.350), -P[:, 2] - 0.012), behind), 0.022)
+        return smin(scoop, np.minimum(np.maximum(neck_hole(P, 0.0700, 1.350, behind=0), -P[:, 2] - 0.012), behind), 0.022)
 
     def f(P):
         arms = np.minimum(armhole(P, "R"), armhole(P, "L"))
@@ -1301,23 +1305,23 @@ def kimono():
         hoop("obicord", "cord", 0.980, 0.996, 0.1425, 0.1115, 0.0062),
     ]
 
-    def big_bow(P):
-        q = P - V(0, 0.992, -0.141)
-        X = np.column_stack([np.abs(q[:, 0]), q[:, 1], q[:, 2]])
-        d = None
-        for a, l, w in ((0.42, 0.150, 0.046), (-0.30, 0.130, 0.040)):
-            k = turned(X, (0.012, 0, 0), rz(a))
-            e = ell(k, (l * 0.5, 0, -0.006), (l * 0.55, w, 0.024))
-            e = smax(e, -ell(k, (l * 0.62, 0, -0.006), (l * 0.40, w * 0.66, 0.040)), 0.006)
-            d = e if d is None else smin(d, e, 0.006)
-        # (its ends hang over the skirt, which comes further out the lower it is)
-        H = X + np.column_stack([np.zeros((len(P), 2)), 0.42 * np.maximum(0, -0.020 - q[:, 1])])
-        for a, l in ((-1.25, 0.20), (-1.42, 0.24)):
-            k = turned(H, (0.010, -0.010, 0), rz(a))
-            d = smin(d, rbox(k, (l * 0.5, 0, -0.004), (l * 0.5, 0.026, 0.0050), 0.0040), 0.006)
-        return smin(d, rbox(q, (0, 0, 0.004), (0.026, 0.030, 0.026), 0.012), 0.008)
+    def great_bow():
+        # two wings a side, gathered at the knot; and its two ends, hanging over the skirt, which comes further out the lower it is
+        v, n, t = bow_tie((0, 0, 0), 3.4, 0.0013)[6]()
+        turn = np.array([-1.0, 1, -1])
+        parts = [(v * turn, n * turn, t)]
+        for s, lean, long in ((1, 0.20, 0.215), (-1, 0.13, 0.255)):
+            u, w = np.meshgrid(np.linspace(-1, 1, 7), np.linspace(0, 1, 12), indexing="ij")
+            down = 0.012 + long * w * np.cos(lean)
+            G = np.stack([s * (0.010 + long * w * np.sin(lean)) + u * (0.017 + 0.016 * ramp(0.0, 0.5, w)), -down + 0.010 * w * u * s, -(0.004 if s > 0 else -0.002) - 0.44 * np.maximum(0, down - 0.030) - 0.0050 * np.cos(u * 2.6 + s) * (1 - 0.4 * w)], 2)
+            N = np.cross(np.gradient(G, axis=0), np.gradient(G, axis=1))
+            N /= np.linalg.norm(N, axis=2, keepdims=True)
+            N *= -np.sign(N[..., 2].mean())
+            parts.append(T.shell(G, N, 0.0, 0.0038, lined=True))
+        v, n, t = T.joined(*parts)
+        return v + V(0, 0.992, -0.152), n, t
 
-    out.append(("bigbow", "waist", big_bow, (-0.22, 0.70, -0.29), (0.22, 1.12, -0.08), 0.0030, 3000, "bigbow", None))
+    out.append(sewn("bigbow", "waist", great_bow, "bigbow", 0.0030))
     out.append(("lining", "trim", lining, *UPPER, 0.0026, 1500, "top", None))
     return out, body
 
@@ -1771,7 +1775,7 @@ def sash(body, slot="sash", out=0.0):
             parts.append(T.shell(G, way, 0.0, 0.0024, lined=True))
         return T.joined(*parts)
 
-    return [("sash", slot, f, (-0.21, 0.90, -0.17), (0.23, 1.02, 0.20), 0.0024, 1900, "sash", None), sewn("sashends", slot, ends, "sash")]
+    return [("sash", slot, f, (-0.21, 0.90, -0.17), (0.23, 1.02, 0.20), 0.0022, 3200, "sash", None), sewn("sashends", slot, ends, "sash")]
 
 
 def apron(body):
@@ -1812,5 +1816,5 @@ def apron(body):
         return np.maximum(np.maximum(d, np.maximum(low - P[:, 1], P[:, 1] - top)), -P[:, 2])
 
     edge = []
-    told = lambda v: np.column_stack([np.zeros(len(v)), -ramp(0.878, 0.922, v[:, 1]), edge[-1], np.full(len(v), T.ROWS[1]), np.zeros(len(v))])
+    told = lambda v: np.column_stack([np.zeros(len(v)), -ramp(0.858, 0.906, v[:, 1]), edge[-1], np.full(len(v), T.ROWS[1]), np.zeros(len(v))])
     return [("apron", "apron", f, (-0.26, 0.47, -0.05), (0.26, 0.98, 0.26), 0.0032, made, "skirt", told), hoop("apronband", "apron2", 0.926, 0.964, 0.1390, 0.1072, 0.0064, -0.05)]
