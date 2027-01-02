@@ -69,6 +69,8 @@ async function check(page: Page, screen: string) {
   // (from its top, where the slim bar that says whose page it is has gone: what's looked at is there all at once)
   await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
   await expect(page.locator(".mini-on")).toHaveCount(0);
+  // (checkout's own button takes no tap in its first moment: two quick taps are one, Extra.tsx)
+  await expect(page.locator("[data-fresh]")).toHaveCount(0);
   await still(page);
   // (the phone's own size: on a phone, innerWidth grows with a page that's too wide)
   const phone = page.viewportSize()!;

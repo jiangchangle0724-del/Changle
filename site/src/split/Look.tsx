@@ -8,7 +8,7 @@ import { CircleSlash2 } from "lucide-react";
 import { useRef, type ReactNode } from "react";
 import type { Lang } from "../i18n";
 import { sizeClass } from "../tools/money";
-import { Sheet } from "../ui/Sheet";
+import { Sheet } from "./Sheet";
 import { ClaimList, ClaimNotes } from "./Claim";
 import type { Expense, Ledger } from "./core";
 import { localDay, money, signedMoney } from "./format";

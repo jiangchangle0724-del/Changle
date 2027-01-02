@@ -1020,6 +1020,8 @@ export const MY_STRINGS = {
   growthManual: { zh: "另有站长直接新建的店 {n} 家，未计入批准周。", en: "{n} additional shops created by the owner, outside approval weeks." },
   growthDirect: { zh: "从商品页直接加", en: "Added from a good's page" },
   growthDirectHint: { zh: "含店页，按设备另计。", en: "Includes shop pages. Counted separately by device." },
+  growthExtra: { zh: "结算前那页「再加点什么？」", en: "The Anything else? page before checkout" },
+  growthExtraN: { zh: "出现 {n} 次，{m} 次加了东西", en: "shown {n} times, something added {m} times" },
   growthAgainHint: { zh: "回头客按这 12 段里至少两天有下单的号码计，全站去重。", en: "Came back counts distinct numbers ordering on two or more days across these 12 periods, site-wide." },
   growthThreshold: { zh: "只列至少有 5 台设备看过店页的店。", en: "Only shops viewed by at least 5 devices." },
   reportHanded: { zh: "已交付 {n} 单", en: "{n} handed over" },

@@ -20,6 +20,7 @@ import { HELLO } from "../local";
 import { preloadCity, sfx } from "../sound";
 import { serverNow } from "../store";
 import { useWeather, weatherLabel } from "../weather";
+import { nthCity } from "./Album";
 import { flightToFly, reducedMotion } from "./Board";
 import { SeatChip } from "./common";
 import { yearLine } from "./Midnight";
@@ -44,12 +45,12 @@ function latestStamp(v: RoomView, seats: number[] | null): Landing | null {
   return null;
 }
 
-/** Something is up on a clock: an auction, Shanghai's quiz, Seoul's silence or a table vote. */
+/** Something is up on a clock: an auction, Shanghai's quiz, Seoul's silence, a table vote or a drop. */
 function onClock(v: RoomView): boolean {
   const g = v.game;
   if (!g) return false;
   const now = serverNow();
-  return !!g.auction || !!g.quiz || (g.silenceUntil ?? 0) > now || (g.deadline ?? 0) > now;
+  return !!g.auction || !!g.quiz || !!g.drop || (g.silenceUntil ?? 0) > now || (g.deadline ?? 0) > now;
 }
 
 /** Whether the landing's team has thrown the dice again since. */
@@ -62,7 +63,7 @@ export const POSTCARD = { all: 4200, stamp: 620 };
  * turn, or for the city's landmark coming up as it's bought (ui/Board.tsx boughtHere). */
 const ENOUGH = { shown: 1900, bought: 900, away: 300 };
 
-export function Touchdown({ v, big, after, busy }: { v: RoomView; big?: boolean; after?: number; busy?: boolean }) {
+export function Touchdown({ v, big, after, busy, onUp }: { v: RoomView; big?: boolean; after?: number; busy?: boolean; /** It's up, or gone again. */ onUp?: (on: boolean) => void }) {
   const land = latestStamp(v, big ? null : v.you.seats);
   // A landing from before this page opened isn't replayed.
   const seen = useRef(land?.id ?? 0);
@@ -75,9 +76,9 @@ export function Touchdown({ v, big, after, busy }: { v: RoomView; big?: boolean;
   // The newest view, for the timers below.
   const latest = useRef(v);
   latest.current = v;
-  // (a postcard lies clear of the card with the question: only an auction, the room's eyes on one city,
-  // sends it off; the big screen's scene covers everything, and gives way to any clock)
-  const inTheWay = (r: RoomView) => (big ? onClock(r) : !!r.game?.auction);
+  // (a postcard lies clear of the card with the question: only an auction, the room's eyes on one city, or
+  // a drop, everybody's on the sky, sends it off; the big screen's scene covers everything, and gives way to any clock)
+  const inTheWay = (r: RoomView) => (big ? onClock(r) : !!r.game?.auction || !!r.game?.drop);
   const clocked = inTheWay(v) || !!busy;
   const busyNow = useRef(busy);
   busyNow.current = busy;
@@ -157,6 +158,8 @@ export function Touchdown({ v, big, after, busy }: { v: RoomView; big?: boolean;
     return () => clearTimeout(id);
   }, [passed, bought, show?.id]);
 
+  const up = !!show && !rolledAgain && !clocked;
+  useEffect(() => onUp?.(up), [up]);
   // (Gone in the same frame as the new dice or the clock, not one frame later.)
   if (!show || rolledAgain || clocked) return null;
   const city = CITIES.find((c) => c.id === show.city);
@@ -168,6 +171,7 @@ export function Touchdown({ v, big, after, busy }: { v: RoomView; big?: boolean;
   const lang = getLang();
   const hello = HELLO[city.id];
   const say = hello?.say[lang];
+  const nth = big ? null : nthCity(city.id);
   if (!big)
     return (
       <div class={`postcard${away ? " away" : ""}`} key={show.id} role="dialog" aria-label={tx(city.name)} onClick={stop} style={{ "--life": `${POSTCARD.all}ms`, "--stamp": `${POSTCARD.stamp}ms` }}>
@@ -175,7 +179,11 @@ export function Touchdown({ v, big, after, busy }: { v: RoomView; big?: boolean;
           <CityPoster id={city.id} />
         </div>
         <div class="pc-back">
-          <p class="pc-first">{t("touchdownFirst")}</p>
+          <p class="pc-first">
+            {t("touchdownFirst")}
+            {/* (new to the album too, all their games together: ui/Album.tsx) */}
+            {nth !== null && <b>{t("passNth", { n: nth, all: CITIES.length })}</b>}
+          </p>
           <h2>
             {tx(city.name)} <small>{lang === "zh" ? city.name.en : city.name.zh}</small>
           </h2>

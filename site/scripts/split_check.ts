@@ -259,8 +259,8 @@ const upToAFinger = (part: () => Promise<void>) =>
 const errors: string[] = [];
 /** A browser says so in its console when a request fails. Where a check takes the signal away on purpose, that is expected. */
 const noSignal = /Failed to load resource|WebSocket connection to|ERR_INTERNET_DISCONNECTED/;
-/** Safari's engine says this of whatever was still being asked for as its page was left; and of a layout that settled a frame late (no fault to the site either: lib/oopsWords.ts). */
-const leftBehind = WEBKIT ? /Fetch API cannot load .* due to access control checks|ResizeObserver loop/ : /^$/;
+/** Safari's engine says this of whatever was still being asked for as its page was left (the world's pictures being unpacked from their bytes too: TurningWorld.tsx); and of a layout that settled a frame late (no fault to the site either: lib/oopsWords.ts). */
+const leftBehind = WEBKIT ? /(Fetch API cannot|Cannot) load .* due to access control checks|ResizeObserver loop/ : /^$/;
 const watch = (page: Page, signalMayGo = !local) => {
   page.on("console", (m) => m.type() === "error" && !(signalMayGo && noSignal.test(m.text())) && !leftBehind.test(m.text()) && errors.push(`${page.url()}: ${m.text()}`));
   page.on("pageerror", (e) => !notOurs(page, `${e}`) && !leftBehind.test(`${e}`) && errors.push(`${page.url()}: ${e}`));
@@ -449,6 +449,8 @@ const myLedgers = async (page: Page) =>
 /** From here on this phone gets no rates from anywhere, and has none kept. */
 const noRates = async (ctx: BrowserContext, page: Page) => {
   await ctx.route(FX, (route) => route.abort("internetdisconnected"));
+  // (on a busy machine the last ones asked for come in late, and are kept again)
+  await page.waitForTimeout(400);
   await page.evaluate(`localStorage.removeItem(${JSON.stringify(FX_KEPT)})`);
 };
 /** What a phone keeps of its ledgers (src/split/store.ts). */
@@ -4490,9 +4492,9 @@ async function viewing() {
   await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].made === true`);
   await spend(pa, "60");
   await pa.getByRole("tab", { name: t("settle") }).click();
-  const made = async () => {
-    await button(pa, "viewLink").click();
-    const copy = pa.getByRole("dialog").getByRole("button", { name: t("copyLink"), exact: true });
+  const made = async (from?: () => Promise<void>) => {
+    await (from ? from() : button(pa, "viewLink").click());
+    const copy = pa.locator("dialog[open]", { hasText: t("viewLinkNote") }).getByRole("button", { name: t("copyLink"), exact: true });
     await copy.waitFor({ timeout: 15_000 });
     await copy.click();
     const link = (await pa.evaluate(() => navigator.clipboard.readText())).split("\n").pop() ?? "";
@@ -4505,6 +4507,15 @@ async function viewing() {
   const viewKey = new URL(link).hash.slice(3);
   ok(viewKey.length === 43 && viewKey !== kept.key && !link.includes(kept.key), "the link carries a key of its own, not the ledger's");
   ok((await made()) === link, "made again, it is the same link");
+  // where friends are invited, for whoever isn't to change anything
+  const fromInvite = await made(async () => {
+    await button(pa, "more").click();
+    await pa.getByRole("dialog").getByRole("button", { name: t("invite"), exact: true }).click();
+    await button(pa, "inviteLook").waitFor({ timeout: 15_000 });
+    await pa.screenshot({ path: join(out, "view-invite-zh-390x664.png") });
+    await button(pa, "inviteLook").click();
+  });
+  ok(fromInvite === link && (await pa.locator(".split-view-button").count()) === 1, "「只给看」 on the invitation leads to the same link, and closed again it is the page it was");
 
   // opened on another phone: the ledger, to look at
   const b = await phone(390, 664, "zh");
@@ -4588,6 +4599,24 @@ async function viewing() {
   ok(true, "and everyone's statement opens on it too");
   await pb.keyboard.press("Escape");
   await closed(pb);
+  // the picture takes a tap as well, and says so: their own face, and the amount on their line (点了自己的名字后)
+  const jia = kept.server.members.find((m) => m.name === "阿甲")!.id;
+  const touched = async (where: string) => {
+    const at = pb.locator(where).first();
+    await at.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await pb.waitForTimeout(150);
+    const r = (await at.boundingBox())!;
+    await pb.touchscreen.tap(r.x + r.width / 2, r.y + r.height / 2);
+    await pb.getByRole("dialog").locator(".split-worked").waitFor({ timeout: 5000 });
+    const said = flatten(await pb.getByRole("dialog").innerText());
+    await pb.keyboard.press("Escape");
+    await closed(pb);
+    return said;
+  };
+  const hint = flatten(await pb.locator(".split-graph-hint").innerText());
+  const face = await touched(`.split-graph-node[data-member="${jia}"] .split-graph-grip`);
+  const amount = await touched(".split-graph-label > rect");
+  ok(hint === t("graphHint") && face.startsWith("你 ") && face.includes(t("personShare")) && face.includes("$30.00") && amount.startsWith("你 给 ") && amount.includes("$30.00"), `「${hint}」: their face has their own sums (${face.slice(0, 60)}…), the amount its transfer (${amount.slice(0, 40)}…)`);
   await pb.getByRole("tab", { name: t("expenses") }).click();
   const refused = await pb.evaluate(
     ([id, key]) => fetch(`/split/api/ledgers/${id}/changes`, { method: "POST", headers: { "x-split-key": key, "content-type": "application/json" }, body: JSON.stringify({ changes: [] }) }).then((r) => r.status),
@@ -6285,6 +6314,16 @@ async function graphing() {
   await pa.screenshot({ path: join(out, "graph-zh-390x664.png") });
   const found = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
   ok(!found.length, `the settle page with its picture: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  // a face in it, tapped: that one's own sums. Nothing is marked by it
+  const jia = (await keptBy(pa)).held[0].server.members.find((m) => m.name === "阿甲")!.id;
+  const grip = graph.locator(`.split-graph-node[data-member="${jia}"] .split-graph-grip`);
+  const box = (await grip.boundingBox())!;
+  await pa.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await pa.getByRole("dialog").locator(".split-statement").waitFor({ timeout: 5000 });
+  ok(box.width >= 44 && box.height >= 44 && (await pa.getByRole("dialog").locator("h2").innerText()).trim() === "阿甲" && (await pa.getByRole("dialog").count()) === 1, `阿甲's face, tapped (${Math.round(box.width)}x${Math.round(box.height)}): what they paid, their share, and how it adds up`);
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  ok((await graph.locator(".is-paid").count()) === 0, "and nothing is marked by that");
   // one marked: its curve goes faint
   await pa.locator(".split-rows").first().locator("button.split-row").first().click();
   await marking(pa).click();
@@ -13047,6 +13086,9 @@ async function ticking() {
   ok(labels.length === 2 && labels.every((l) => l?.startsWith("标成已转：") && l.includes("$30.00")), `结清: a ring at the start of each transfer still to come, saying what it does (${labels.join(" | ")})`);
   const found = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
   ok(!found.length, `the rings: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+  // (the picture and the ways to settle are over the list: on this phone its first row is under the buttons at the foot)
+  await rings.first().evaluate((e) => e.scrollIntoView({ block: "center" }));
+  await nap(200);
   const size = (await rings.first().boundingBox())!;
   ok(size.width >= 48 && size.height >= 48, `each ring is a crowded target's size (${Math.round(size.width)}x${Math.round(size.height)})`);
 
@@ -13267,6 +13309,15 @@ async function undoing() {
   ok(seal.y >= -1 && seal.y < 400, `the seal in sight, wherever the page was as the last one was marked (${Math.round(seal.y)}px down)`);
   await pa.screenshot({ path: join(out, "undo-square-zh-390x664.png"), fullPage: true });
   await axe("all square, with its picture");
+  // whoever started it closes it from there, for everyone, and opens it again from the toast
+  const lock = pa.locator(".split-square").getByRole("button", { name: t("lockIt"), exact: true });
+  await lock.click();
+  await pa.getByText(t("lockedOwner"), { exact: true }).first().waitFor({ timeout: 8000 });
+  ok((await pa.locator(".split-square").count()) === 1 && (await pa.locator(".split-square .ui-button").count()) === 0, "锁上账本, under the seal: locked, the seal stays, and nothing under it is left to press");
+  await pa.screenshot({ path: join(out, "undo-locked-zh-390x664.png") });
+  await pa.locator(".ui-toast").getByRole("button", { name: t("undo"), exact: true }).click();
+  await lock.waitFor({ timeout: 8000 });
+  ok(true, "撤销 in its toast: anybody can change it again");
   await pa.locator(".split-graph-label[data-paid]", { hasText: "$42.00" }).evaluate((e) => e.scrollIntoView({ block: "center" }));
   await nap(200);
   await tap("$42.00");
@@ -13327,9 +13378,14 @@ async function firstScreen() {
   for (const amount of ["15", "25", "35", "45", "55"]) await spend(p, amount);
   await openPeople(p);
   const name = p.locator("#split-add-person");
+  // (each is asked about since 2026-12-31: in from now on)
+  const later = p.locator("dialog[open] .split-answer", { hasText: t("countInLater") });
   for (let i = 6; i <= 30; i++) {
     await name.fill(`Guest ${i}`);
     await name.press("Enter");
+    await later.click();
+    await later.waitFor({ state: "hidden" });
+    await p.waitForTimeout(350);
   }
   await p.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].server.members.length === 30`);
   const { server, key } = (await keptBy(p)).held[0];

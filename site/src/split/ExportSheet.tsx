@@ -8,7 +8,7 @@ import { CircleAlert, Download, Share } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { Lang } from "../i18n";
 import { Button } from "../ui/Button";
-import { Sheet } from "../ui/Sheet";
+import { Sheet } from "./Sheet";
 import type { Ledger } from "./core";
 import { csvOf } from "./csv";
 import { canShareFile, datedName, inWeChat, saveFile, shareFile } from "./share";

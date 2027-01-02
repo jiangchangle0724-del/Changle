@@ -13,7 +13,7 @@ import type { Lang } from "../i18n";
 import { haptic } from "../lib/sound";
 import type { FxState } from "../tools/fx";
 import { Button } from "../ui/Button";
-import { Sheet } from "../ui/Sheet";
+import { Sheet } from "./Sheet";
 import { useToast } from "../ui/Toast";
 import { applyChange, type Change } from "./changes";
 import { nextRot, spent, toMinor, type Expense, type Ledger } from "./core";

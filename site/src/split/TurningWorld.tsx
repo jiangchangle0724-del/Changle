@@ -35,15 +35,21 @@ type Sheet = HTMLImageElement | ImageBitmap;
 
 /** A world's sheet, ready to draw from; null when it can't be had. */
 async function fetched(world: World): Promise<Sheet | null> {
+  // (from its bytes, a browser unpacks it beside the page, not in it: made from an <img> it stopped a
+  // slow phone for 150 ms, just when somebody had looked around and tapped 结清. As a bitmap it stays
+  // unpacked, too: the first frame drawn long after doesn't stop to unpack it again)
+  try {
+    const r = await fetch(sheetOf(world));
+    if (r.ok) return await createImageBitmap(await r.blob());
+  } catch {
+    // (no signal, or a phone that makes no bitmaps from bytes: the way every phone knows)
+  }
   const img = new Image();
   img.src = sheetOf(world);
-  try {
-    await img.decode();
-  } catch {
-    return null;
-  }
-  // (as a bitmap it stays unpacked: the first frame drawn long after doesn't stop to unpack it again)
-  return typeof createImageBitmap === "function" ? createImageBitmap(img).catch(() => img) : img;
+  return img.decode().then(
+    () => img,
+    () => null,
+  );
 }
 
 /** The last two are kept while the page is open (each is a good 20 MB unpacked): the same world on the next view is there at once. */

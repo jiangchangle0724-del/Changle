@@ -313,8 +313,23 @@ export function allCarts(): { offerId: string; cart: Cart }[] {
 }
 export function saveCart(offerId: string, cart: Cart): void {
   if (Object.keys(cart).length > LINES_MAX) return;
+  if (!Object.keys(cart).length) extraSeen(offerId, false);
   write(`tuan.cart.${offerId}`, JSON.stringify(cart));
   for (const hear of heedful) hear(offerId);
+}
+/**
+ * 结算前再看看 (T249, Extra.tsx): whether this cart has been through that page, or now has. Once is enough: kept with the tab, and
+ * an emptied cart forgets it. (Where nothing can be kept, it has.)
+ */
+export function extraSeen(offerId: string, now?: boolean): boolean {
+  const key = `tuan.extra.${offerId}`;
+  try {
+    if (now) sessionStorage.setItem(key, "1");
+    if (now === false) sessionStorage.removeItem(key);
+    return sessionStorage.getItem(key) !== null;
+  } catch {
+    return true;
+  }
 }
 /** How many different goods are in this phone's carts, all together. */
 export const goodsInCarts = (): number => allCarts().reduce((sum, { cart }) => sum + Object.values(cart).filter((qty) => qty > 0).length, 0);

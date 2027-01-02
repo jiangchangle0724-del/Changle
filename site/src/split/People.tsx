@@ -6,7 +6,7 @@ import { Check, Copy, Pencil } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Lang } from "../i18n";
 import { Button } from "../ui/Button";
-import { Sheet } from "../ui/Sheet";
+import { Sheet } from "./Sheet";
 import { AdjustButton, Changed, useAdjusting } from "./Adjust";
 import { headOf, type Ledger, type Member } from "./core";
 import { canCover, CoverButton, Together, useCovering } from "./Cover";
@@ -198,9 +198,8 @@ export function PersonSheet({ ledger, who, onClose, me, lang, mayChange, onEdit 
  * 每个人: a row each, in the roster's order: their name and what they paid and shared (and sent and
  * received), and on the right where that leaves them. A row opens that person's statement. Those who are one (代付) have one row.
  */
-export function People({ ledger, me, lang, mayChange }: { ledger: Ledger; me: string | undefined; lang: Lang; mayChange?: boolean }) {
+export function People({ ledger, me, lang, mayChange, open, onOpen }: { ledger: Ledger; me: string | undefined; lang: Lang; mayChange?: boolean; /** whose statement is up: a face in the picture opens one too (Flow.tsx) */ open: string | null; onOpen: (who: string | null) => void }) {
   const people = peopleOf(ledger);
-  const [open, setOpen] = useState<string | null>(null);
   const sum = (n: number) => money(n, ledger.currency, lang);
   const stands = (p: { net: number }) => {
     const s = personStands(p);
@@ -222,7 +221,7 @@ export function People({ ledger, me, lang, mayChange }: { ledger: Ledger; me: st
           const reach = (Math.abs(p.net) / most) * 100;
           return (
             <li key={p.id}>
-              <button type="button" className="split-row is-person" onClick={() => setOpen(p.id)}>
+              <button type="button" className="split-row is-person" onClick={() => onOpen(p.id)}>
                 <OneFace ledger={ledger} id={p.id} />
                 <span className="split-row-text">
                   <strong>{oneName(ledger, p.id, me, lang)}</strong>
@@ -251,7 +250,7 @@ export function People({ ledger, me, lang, mayChange }: { ledger: Ledger; me: st
           );
         })}
       </ul>
-      <PersonSheet ledger={ledger} who={open} onClose={() => setOpen(null)} me={me} lang={lang} mayChange={mayChange} />
+      <PersonSheet ledger={ledger} who={open} onClose={() => onOpen(null)} me={me} lang={lang} mayChange={mayChange} />
     </>
   );
 }

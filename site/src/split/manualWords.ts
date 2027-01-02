@@ -74,7 +74,7 @@ export const GUIDE: Part[] = [
           { zh: "让朋友扫码，或者点「发给朋友」，把链接发到群里。", en: "Let them scan the code, or tap “Share” and send the link to the group chat." },
           { zh: "朋友点开，点一下自己的名字，就进来了。", en: "They open it, tap their own name, and they're in." },
         ],
-        note: { zh: "不用下载，也不用注册。有这条链接的人能看也能改，只发给一起的人。", en: "Nothing to install, no account. Whoever has the link can see it and change it, so send it only to your group." },
+        note: { zh: "不用下载，也不用注册。有这条链接的人能看也能改。只想给人看，点同一个地方的「只给看」，发另一条。", en: "Nothing to install, no account. Whoever has the link can see it and change it. To only let people look, tap “View only” in the same place and send that link instead." },
         shots: ["invite", "who"],
       },
       {
@@ -250,7 +250,7 @@ export const GUIDE: Part[] = [
         why: { zh: "每个人付了多少、摊了多少，一笔一笔都写着，谁都能自己对。", en: "What everyone paid and what their share is, line by line, so anyone can check it for themselves." },
         how: [
           { zh: "在结清里点开你要转的那一笔，看「怎么算出来的」：有你的账单都在，谁付的、几个人分、你那份多少，加起来就是这个数。", en: "Open your transfer on the settle-up page and look at “How it adds up”: every bill you're in on, who paid, how many split it and your part, down to this very sum." },
-          { zh: "在账目里点一个人的头像也看得到，上面还有一共「付了」多少、「摊」了多少。", en: "It's on a person's face too, on the ledger's page, with how much they “Paid” and their “Share” at the top." },
+          { zh: "点一个人的头像也看得到，账目里的、结清那张图上的都行，上面还有一共「付了」多少、「摊」了多少。", en: "It's on a person's face too, on the ledger's page and in the picture, with how much they “Paid” and their “Share” at the top." },
           { zh: "想看自己一共要付多少，看你该给、该收下面那一行，替别人付的、替大家垫的都算在里面。", en: "What you pay in all is on the line under what you owe or are owed, with what you pay for someone else and what you laid out for the rest in it." },
         ],
         note: { zh: "两个人合在一起付的，先各算各的，再合起来。", en: "When one of you pays for the other, each is added up first, then the two together." },
@@ -329,7 +329,7 @@ export const GUIDE: Part[] = [
         name: { zh: "给大家看，但不让改", en: "Let people look, not change" },
         why: { zh: "想让大家看到每一笔花在哪，又不想账被改动。", en: "Show everyone where the money went without letting anyone change it." },
         how: [
-          { zh: "在结清最下面，点「查看链接」。", en: "At the bottom of the settle-up page, tap “View link”." },
+          { zh: "在结清最下面，点「查看链接」。邀请朋友的那一页上，点「只给看」也一样。", en: "At the bottom of the settle-up page, tap “View link”. “View only”, where you invite friends, leads there too." },
           { zh: "点「发到群里」，或者「复制链接」自己贴。", en: "Tap “Share”, or “Copy link” and paste it." },
           { zh: "大家点开，先选自己是谁。每一笔都写着有没有他、他那份多少，点开看得到小票、谁付的、分给了谁。「结清」里点自己那一笔，看得到是怎么算出来的。", en: "Whoever opens it picks their name. Each expense then says whether it includes them and their part, and a tap on one shows its receipt, who paid and who shared it. Under “Settle up”, their own transfer shows how it adds up." },
         ],
@@ -460,7 +460,7 @@ export const GUIDE: Part[] = [
         how: [
           { zh: "搬过来：开账本的时候，点「从 Splitwise 搬过来」。", en: "Moving in: while starting a ledger, tap “Move in from Splitwise”." },
           { zh: "导出：点右上角 ⋯ 里的「导出账目」，存成表格，Excel 能打开。", en: "Exporting: tap “Export” under ⋯ at the top right for a table that opens in Excel." },
-          { zh: "锁上：开账本的人点 ⋯ 里的「锁上账本」，之后还能打开。", en: "Locking: whoever started it taps “Lock the ledger” under ⋯, and can open it again." },
+          { zh: "锁上：开账本的人点 ⋯ 里的「锁上账本」，都两清以后章下面也有。之后还能打开。", en: "Locking: whoever started it taps “Lock the ledger” under ⋯, or under the seal once everyone is square, and can open it again." },
         ],
         note: { zh: "邀请链接发错了群，开账本的人点「换邀请链接」，旧的就作废了。", en: "Sent the invite to the wrong chat? Whoever started the ledger taps “Change the link”, and the old one stops working." },
         shots: ["menu"],

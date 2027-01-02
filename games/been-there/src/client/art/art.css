@@ -2326,3 +2326,28 @@ div.year-dark {
 :root[data-reduced="1"] .roundboard .gavel {
   display: none;
 }
+
+/* What lies at the Transit Lounge, on the board without 3D (RoundBoard.tsx PotHeap): it gives a hop as the sum changes. */
+.potheap {
+  animation: pot-hop 0.5s cubic-bezier(0.3, 1.7, 0.5, 1) both;
+}
+.potheap rect {
+  fill: #26204d;
+  stroke: #f0c04f;
+  stroke-width: 2.5;
+}
+.potheap text {
+  fill: #ffd873;
+  font: 800 20px/1 var(--mono);
+  text-anchor: middle;
+}
+@keyframes pot-hop {
+  from {
+    transform: translateY(-14px) scale(0.8);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .potheap {
+    animation: none;
+  }
+}

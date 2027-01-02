@@ -12,7 +12,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { Lang } from "../i18n";
 import { track } from "../lib/track";
 import { Button } from "../ui/Button";
-import { Sheet } from "../ui/Sheet";
+import { Sheet } from "./Sheet";
 import { Skeleton } from "../ui/Skeleton";
 import { pngOf } from "./paint";
 import { byFinger, canShareFile, datedName, inWeChat, saveFile, shareFile } from "./share";

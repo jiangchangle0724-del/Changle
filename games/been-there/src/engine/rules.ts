@@ -97,12 +97,18 @@ export function transfer(s: GameState, from: number, to: number, amount: number)
   if (to >= 0) s.ps[to].cash += amount;
 }
 
+/** Money owed, paid. To the bank (-1) it's for the pot at the Transit Lounge, where that rule is on (fortune.ts). */
+export function payUp(s: GameState, p: number, to: number, amount: number) {
+  transfer(s, p, to, amount);
+  if (to < 0 && amount > 0 && s.cfg.pot) s.pot = (s.pot ?? 0) + amount;
+}
+
 /** Make `p` pay; if they can't, the game waits for them to raise cash or go bankrupt. */
 export function charge(s: GameState, p: number, amount: number, to: number, quiet = false) {
   amount = Math.round(amount);
   if (amount <= 0 || s.ps[p].out) return;
   if (s.ps[p].cash >= amount) {
-    transfer(s, p, to, amount);
+    payUp(s, p, to, amount);
     if (!quiet) ev(s, { t: "pay", p, to, amount });
     return;
   }

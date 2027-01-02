@@ -2,20 +2,21 @@
 // the goods that fill it (凑单), or, where nothing's short, what goes with it (再加点什么, T242); friends to fill it with (一起点);
 // all of it out. A script of its own, fetched once there's something in the cart.
 import type { ComponentChildren } from "preact";
-import { goesWith } from "../../engine/also";
-import { fillGoal, fillOrder, type Coupon, type SpendDeal } from "../../engine/deals";
-import { lineAmount } from "../../engine/money";
+import { worthAdding } from "../../engine/also";
+import type { OnDays } from "../../engine/days";
+import { fillGoal, type Coupon, type SpendDeal } from "../../engine/deals";
 import { fullName, type Item } from "../../engine/types";
 import { claimedCoupons, photoUrl } from "../api";
 import { t } from "../i18n";
 import { CartLines, TogetherDoor } from "./CartLines";
 import { IconPlus, initial, money, priceText, Sheet } from "./common";
+import { daysOf } from "./Days";
 import { SpendNudge } from "./Deals";
 
 /** The most goods shown to add. */
 const MORE_MAX = 8;
 
-type InCart = Parameters<typeof CartLines>[0]["lines"][number]["item"] & Pick<Item, "section" | "price" | "unit" | "step" | "least"> & { ordered?: number };
+type InCart = Parameters<typeof CartLines>[0]["lines"][number]["item"] & Pick<Item, "section" | "price" | "unit" | "step" | "least"> & OnDays & { ordered?: number };
 
 export function CartSheet<T extends InCart>({ offerId, lines, left, estimate, deals, coupons, shelf, mostOf, shut = false, alone = false, empty, footer, onQty, onClear, onClose }: {
   offerId: string;
@@ -44,7 +45,7 @@ export function CartSheet<T extends InCart>({ offerId, lines, left, estimate, de
   const first = (item: T) => Math.max(item.least, item.step);
   const held = new Set(lines.map(({ item }) => item.id));
   const more = shut ? [] : shelf.filter((item) => !held.has(item.id) && item.price > 0 && mostOf(item) >= first(item));
-  const goods = goal ? fillOrder(more.map((item) => ({ item, adds: lineAmount(item.price, first(item)) })), goal.need, MORE_MAX) : goesWith(lines.map(({ item }) => item), more, MORE_MAX);
+  const goods = worthAdding(lines.map(({ item }) => item), more, goal?.need ?? null, MORE_MAX);
   return (
     <Sheet title={t("cart")} onClose={onClose} footer={lines.length > 0 && footer}>
       {lines.length === 0 ? (
@@ -71,6 +72,7 @@ export function CartSheet<T extends InCart>({ offerId, lines, left, estimate, de
                     </span>
                     <span class="fill-name">{fullName(item)}</span>
                     <span class="fill-price">{priceText(item.price, item.unit)}</span>
+                    {item.days && <span class="hint good-when">{daysOf(item)}</span>}
                   </li>
                 ))}
               </ul>

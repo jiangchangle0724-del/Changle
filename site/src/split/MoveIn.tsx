@@ -14,7 +14,7 @@ import { savedName, saveName } from "../online/config";
 import { go } from "../router";
 import type { FxState } from "../tools/fx";
 import { Button } from "../ui/Button";
-import { Sheet } from "../ui/Sheet";
+import { Sheet } from "./Sheet";
 import { balances, expensesOf, MAX_MEMBERS, spent, transfersOf } from "./core";
 import { brief, currencyName, money } from "./format";
 import { justStarted } from "./invites";

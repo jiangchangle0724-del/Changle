@@ -51,6 +51,13 @@ export function frameOf(w: number, h: number, rest: Insets): Frame {
   return { size, x: f.x - size / 2, y: f.y - size / 2 };
 }
 
+/** The baggage carousel's cases across (world3d/claim.ts), and with what comes up out of them, of the board's width: a
+ * phone's map comes as near as shows them all in what's free of the screen, so each is as big under a finger as
+ * can be. (`tv`: the big screen's, whose board is big already.) */
+export const CLAIM_FIT = { across: 0.53, up: 0.46, most: 2.6, tv: 1.32 };
+export const claimZoom = (size: number, free: { w: number; h: number }): number =>
+  Math.max(1, Math.min(CLAIM_FIT.most, free.w / (CLAIM_FIT.across * size), free.h / (CLAIM_FIT.up * size)));
+
 /** How far past where the board's edge meets the free part's edge the view may go (board units), once
  * the map is bigger than its square: a token near the rim then stands well inside the screen, the table
  * beyond the board in sight. */

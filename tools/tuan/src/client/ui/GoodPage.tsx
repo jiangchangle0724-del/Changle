@@ -73,7 +73,8 @@ export interface GoodPageProps {
   onLess: () => void;
   onPick: () => void;
   onCart: () => void;
-  onCheckout: () => void;
+  /** `now`: 立即购买, which goes straight there */
+  onCheckout: (now: boolean) => void;
   onHow: () => void;
   /** 到货告诉我: the page's toast, and it's there after all */
   say: (text: string) => void;
@@ -141,7 +142,7 @@ export function GoodPage(props: GoodPageProps) {
   const canBuy = open && !gone && !noDay && qty === 0;
   const buyNow = () => {
     props.onAdd();
-    props.onCheckout();
+    props.onCheckout(true);
   };
   return (
     <>
@@ -302,7 +303,7 @@ export function GoodPage(props: GoodPageProps) {
               {byWeight ? t("pickWeight") : t("addToCart", { m: money(lineAmount(item.price, item.least)) })}
             </button>
           ) : (
-            <button type="button" class="btn btn-primary" onClick={props.onCheckout}>
+            <button type="button" class="btn btn-primary" onClick={() => props.onCheckout(false)}>
               {t("checkout")}
             </button>
           )}

@@ -14,7 +14,7 @@ import { Check, Lock, LockOpen } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Lang } from "../i18n";
 import { haptic } from "../lib/sound";
-import { Sheet } from "../ui/Sheet";
+import { Sheet } from "./Sheet";
 import { Switch } from "../ui/Switch";
 import { Tabs } from "../ui/Tabs";
 import { useToast } from "../ui/Toast";

@@ -15,7 +15,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Lang } from "../i18n";
 import { haptic } from "../lib/sound";
 import { Button } from "../ui/Button";
-import { Sheet } from "../ui/Sheet";
+import { Sheet } from "./Sheet";
 import type { Change } from "./changes";
 import { headOf, MAX_MEMBERS, ownParts, sinceSquare, type Ledger, type Member } from "./core";
 import { bears, cameIn, countIn, earlier, madeOf, takeOff, tiesOf, type Both, type Ties } from "./everyone";

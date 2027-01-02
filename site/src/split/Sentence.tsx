@@ -9,7 +9,7 @@ import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent }
 import type { Lang } from "../i18n";
 import type { Rates } from "../tools/money";
 import { Button } from "../ui/Button";
-import { Sheet } from "../ui/Sheet";
+import { Sheet } from "./Sheet";
 import type { Ledger } from "./core";
 import { withSaid, type Draft } from "./draft";
 import { localDay } from "./format";

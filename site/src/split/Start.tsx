@@ -18,7 +18,7 @@ import { go } from "../router";
 import { Button } from "../ui/Button";
 import { Pill } from "../ui/Pill";
 import { RosterChip } from "../ui/RosterChip";
-import { Sheet } from "../ui/Sheet";
+import { Sheet } from "./Sheet";
 import { MAX_MEMBERS } from "./core";
 import { freshNames, nameOnce } from "./familiar";
 import { CurrencyPills } from "./CurrencyPills";

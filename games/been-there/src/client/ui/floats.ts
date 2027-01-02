@@ -39,10 +39,11 @@ function laid(el: HTMLElement): { left: number; top: number; right: number; bott
 }
 
 const upNow = (covered: Covered) =>
-  covered ? document.querySelector<HTMLElement>(covered === "play" ? ".game > .playwin" : ".sheet-bg:not([hidden]) > .sheet.half") : null;
+  covered ? document.querySelector<HTMLElement>(covered === "play" ? ".game > .playwin" : covered === "claim" ? ".game > .claim-strip" : ".sheet-bg:not([hidden]) > .sheet.half") : null;
 
-/** What is up over the table: the card with a question, or a sheet (Mine, the trades, the log). */
-export type Covered = "play" | "sheet" | null;
+/** What is up over the table: the card with a question, a sheet (Mine, the trades, the log), or the count of another
+ * team's suitcases (ui/Bags.tsx). */
+export type Covered = "play" | "sheet" | "claim" | null;
 
 const floating = (tv: boolean) => Array.from(document.querySelectorAll<HTMLElement>(tv ? ".screen > [data-hud]" : ".game > [data-hud]"));
 

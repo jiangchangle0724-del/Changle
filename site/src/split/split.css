@@ -1326,7 +1326,34 @@
   line-height: var(--leading);
 }
 .ui-sheet-footer > .split-invite-who {
-  margin-bottom: var(--space-2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-1);
+}
+.split-invite-who > button {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: var(--space-2);
+  min-height: var(--tap);
+  margin-inline-end: calc(var(--space-2) * -1);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--r-pill);
+  color: var(--color-text);
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.split-invite-who > button:active {
+  background: var(--color-raised);
+}
+.split-invite-who > button > svg {
+  width: var(--text-lg);
+  height: var(--text-lg);
 }
 /* a sentence stays whole while there is room for it (parts.tsx, Sentences) */
 .split-sentence {
@@ -4025,7 +4052,11 @@ button.split-book {
 .split-square-world > .split-seal > :first-child {
   font-size: var(--text-2xl);
 }
-.split-square > .ui-button {
+.split-square-ways {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
   margin-top: var(--space-3);
 }
 /* (thrown up as it lands, in everyone's colours: SettleView.tsx, throwLights) */
@@ -7288,9 +7319,17 @@ a.split-send-link {
   cursor: grab;
   touch-action: pan-y;
 }
-.split-graph-label .split-graph-grip {
+.split-graph .split-graph-grip {
   fill: transparent;
   stroke: none;
+}
+.split-graph-node,
+.split-graph:not(.is-live) .split-graph-label {
+  cursor: pointer;
+}
+.split-graph-node:active > .split-graph-dot,
+.split-graph:not(.is-live) .split-graph-label:active {
+  opacity: 0.7;
 }
 .split-graph-label.is-held > rect:first-child {
   fill: color-mix(in oklab, var(--tone) 42%, var(--color-raised));

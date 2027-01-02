@@ -1,3 +1,4 @@
+import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import {
   BOARD,
@@ -30,7 +31,7 @@ import { FaceRing } from "./Hud";
 import { isNew, tell } from "./Tip";
 import { canBuildNow, nothingLeft } from "./tips";
 import { sfx } from "../sound";
-import { startThrow } from "./throwing";
+import { startThrow, useHold } from "./throwing";
 import { SambaLesson, useDanceClock } from "./Samba";
 import { quizItemText } from "./feedText";
 import { IdleNote, useIdleWarn, type IdleWarn } from "./TurnClock";
@@ -97,13 +98,15 @@ export function pendingSummary(v: RoomView): string {
     case "quiz":
       return g.quiz ? t("quizWatch", { team: name(pd.visitor), item: quizItemText(g.quiz.item) }) : "";
     case "silence":
-      return t("silenceTitle");
+      return t(v.game?.alone ? "silenceAlone" : "silenceTitle");
     case "buy":
       return `${name(pd.who)} · ${t("buyAsk", { space: spaceName(pd.at) })}`;
     case "barrier":
       return t("barrierAsk", { team: name(pd.visitor) });
     case "tango-reply":
       return `${name(pd.who)} · ${t("tangoReply", { from: name(pd.from) })}`;
+    case "bags":
+      return t("claimWatch", { team: name(pd.who), from: name(pd.from) });
     case "debt":
       return `${name(pd.who)} · ${t("debtTitle", { amount: money(pd.amount), cash: moneyOrHidden(s.ps[pd.who].cash) })}`;
     default:
@@ -137,14 +140,16 @@ function useSettled(key: unknown, ms = 350) {
   return settled === key;
 }
 
-/** `live`: the player is looking at it, with nothing else up (the turn may end by itself then). */
-export function Decision({ v, live = true }: { v: RoomView; live?: boolean }) {
+/** `live`: the player is looking at it, with nothing else up (the turn may end by itself then). `up`: the card is. */
+export function Decision({ v, live = true, up = true }: { v: RoomView; live?: boolean; up?: boolean }) {
   const g = v.game!;
   const acting = v.you.seats.find((x) => g.mustAct.includes(x));
   // Each question of ours comes in fresh (its own state, its slide-in) and settles before it takes a
   // tap. While we only watch, the panel stays put, so its live updates are read out.
   const key = acting === undefined ? "watch" : `${g.decision}:${acting}`;
-  const settled = useSettled(key);
+  // (A card settles as it comes up, however long it has been waiting for that: the question is known while its move still
+  // plays, and a tap to skip the move, and another, found a choice under it. The round button is live at once.)
+  const settled = useSettled(isBare(v) ? key : `${key}|${up}`);
   // One answer per decision and team: a quick second tap would only come back as "too late". (A
   // refused answer can be tried again after a moment.)
   const sent = useRef({ key: "", at: 0 });
@@ -201,6 +206,25 @@ function Panel({ v, acting, act, idle, live }: { v: RoomView; acting: number | u
   );
 }
 
+/** The throw: a tap throws the dice; a finger that stays down has them in the hand first, rattling, and lifts to throw. */
+function ThrowBtn({ roll, hero, children }: { roll: () => void; hero?: boolean; children: ComponentChildren }) {
+  const { down, tap } = useHold(roll, () => (prefs.holdSaid = HOLD_SAID));
+  return (
+    <HapticBtn kind="primary" wide hero={hero} onClick={tap} onDown={down}>
+      {children}
+    </HapticBtn>
+  );
+}
+/** …which a few throws say, once the shaking has been said, until it's been tried. */
+const HOLD_SAID = 3;
+function HoldHint() {
+  const [say] = useState(() => prefs.holdSaid < HOLD_SAID && !isNew("throw"));
+  useEffect(() => {
+    if (say) prefs.holdSaid += 1;
+  }, []);
+  return say ? <span class="shake-hint">{t("holdHint")}</span> : null;
+}
+
 /** The first few throws on a phone say it can be shaken; after that it's known (and in the menu). */
 const SHAKE_SAID = 3;
 /**
@@ -221,7 +245,7 @@ function ShakeToRoll({ roll }: { roll: () => void }) {
   useEffect(() => onShake(() => latest.current()), [state]);
   // (straight from the tap: nothing may come before the question, or an iPhone won't ask it)
   const ask = () => void allowShake().then((s) => setTried(s !== "on"));
-  if (state === "off" || (!say && !tried)) return null;
+  if (state === "off" || (!say && !tried)) return <HoldHint />;
   if (state === "on") return <span class="shake-hint">{t("shakeHint")}</span>;
   if (state === "ask" && !tried)
     return (
@@ -247,16 +271,18 @@ function ShakeToRoll({ roll }: { roll: () => void }) {
 function Scores({ v, dancer, act }: { v: RoomView; dancer: number; act: (a: Action) => void }) {
   const dance = useDanceClock(v);
   const dancing = dance !== null && !dance.over;
+  // (a computer dances a short one, and nobody has to see it out: a score can be given at once)
+  const early = dancing && dance.short;
   // (the one-phone demo: this phone is the dancing team's too, and shows the lesson full screen over
   // these buttons until it's over; a second teacher dancing unseen under it would only cost frames)
   const covered = dancing && v.you.seats.includes(dance.seat);
   return (
     <>
       {dance && !covered && <SambaLesson v={v} size="small" />}
-      <p class="ask">{dancing ? t("sambaWatch", { team: seatName(v, dancer) }) : t("scoreAsk", { team: seatName(v, dancer) })}</p>
+      <p class="ask">{dancing && !early ? t("sambaWatch", { team: seatName(v, dancer) }) : t("scoreAsk", { team: seatName(v, dancer) })}</p>
       <div class="choices grid5">
         {Array.from({ length: 10 }, (_, i) => (
-          <Btn key={i} disabled={dancing} onClick={() => act({ score: i + 1 })}>
+          <Btn key={i} disabled={dancing && !early} onClick={() => act({ score: i + 1 })}>
             {i + 1}
           </Btn>
         ))}
@@ -503,14 +529,13 @@ function Ask({ v, pd, seat, act, live }: { v: RoomView; pd: Pending; seat: numbe
         sfx.tap();
         act(a);
       };
+      const roll = () => throwDice(pd.jail ? { how: "roll" } : {});
       // (no "your turn" line: the banner over the board says it)
       return (
         <>
           {pd.jail ? (
             <>
-              <HapticBtn kind="primary" wide onClick={() => throwDice({ how: "roll" })}>
-                {t("rollJail")}
-              </HapticBtn>
+              <ThrowBtn roll={roll}>{t("rollJail")}</ThrowBtn>
               <Btn wide onClick={() => act({ how: "pay" })}>
                 {t("payOut")}
               </Btn>
@@ -521,20 +546,20 @@ function Ask({ v, pd, seat, act, live }: { v: RoomView; pd: Pending; seat: numbe
               )}
             </>
           ) : (
-            <HapticBtn kind="primary" wide hero onClick={() => throwDice({})}>
-              {/* (one item in the button's grid: held down, the dice rattle in the hand, hud.css) */}
+            <ThrowBtn hero roll={roll}>
+              {/* (one item in the button's grid: held down, its die rattles with the ones in the hand, hud.css) */}
               <span class="hero-in">
                 <span class="roll-die">
                   <DiceIcon />
                 </span>
                 <span>{t("roll")}</span>
               </span>
-            </HapticBtn>
+            </ThrowBtn>
           )}
           {me.jetlag && <p class="muted">{t("jetlag")}</p>}
           {/* (one line under the dice where they fit: shaking, and where building is) */}
           <div class="roll-more hint">
-            <ShakeToRoll roll={() => throwDice(pd.jail ? { how: "roll" } : {})} />
+            <ShakeToRoll roll={roll} />
             {canBuildNow(s, seat) && <span>{t("manageFirst")}</span>}
           </div>
         </>
@@ -990,9 +1015,9 @@ function SilencePanel({ v, acting, act, pd }: { v: RoomView; acting: number | un
   if (left !== null && left > 0)
     return (
       <div class="decide silence" aria-live="polite">
-        <p class="ask">{t("silenceTitle")}</p>
+        <p class="ask">{t(g.alone ? "silenceAlone" : "silenceTitle")}</p>
         <p class="huge num">{left}</p>
-        <p class="muted">{t("silencePull")}</p>
+        <p class="muted">{t(g.alone ? "silenceSneeze" : "silencePull")}</p>
       </div>
     );
   if (acting !== pd.who) return <Waiting v={v} />;

@@ -19,7 +19,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Lang } from "../i18n";
 import { Button } from "../ui/Button";
 import { Pill } from "../ui/Pill";
-import { Sheet } from "../ui/Sheet";
+import { Sheet } from "./Sheet";
 import { itemPortions, MAX_PORTION, type Expense, type Item, type Ledger, type Split } from "./core";
 import { calledOf } from "./lines";
 import { money } from "./format";

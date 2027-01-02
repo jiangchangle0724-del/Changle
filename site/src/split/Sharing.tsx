@@ -15,7 +15,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 import type { Lang } from "../i18n";
 import { haptic } from "../lib/sound";
 import { Button } from "../ui/Button";
-import { Sheet } from "../ui/Sheet";
+import { Sheet } from "./Sheet";
 import { MAX_MEMBERS, type Ledger, type Member } from "./core";
 import { freshNames } from "./familiar";
 import { money } from "./format";
