@@ -54,6 +54,19 @@ test("a table, a picture and a page to print go by the phone's own sheet, and th
   await expect.poll(async () => (await given(page)).length).toBe(3);
   expect((await given(page))[2]).toMatch(/\.pdf application\/pdf$/);
   await expect(page.getByRole("button", { name: /^再存一次 PDF/ })).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "关闭" }).click();
+  // a list for the wall: that app prints nothing but empty sheets, so it's a PDF, which the phone's sheet prints
+  await tool("分拣单");
+  await page.evaluate(() => Reflect.set(window, "late", true));
+  await page.getByRole("button", { name: "打印（PDF）" }).click();
+  const list = page.getByRole("button", { name: "做好了，点这里打印" });
+  await expect(list).toBeVisible();
+  await page.evaluate(() => Reflect.set(window, "late", false));
+  await list.click();
+  await expect.poll(async () => (await given(page)).length).toBe(4);
+  expect((await given(page))[3]).toMatch(/^自提 · 温哥华西区\.pdf application\/pdf$/);
+  await expect(page.getByRole("button", { name: "打印（PDF）" })).toBeVisible();
+  await expect(page.locator("body > .paper")).toHaveCount(0);
   expect([left, new URL(page.url()).pathname]).toEqual([0, `/tuan/my/t/${id}`]);
 });
 

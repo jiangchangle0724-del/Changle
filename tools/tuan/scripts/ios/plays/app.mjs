@@ -30,9 +30,9 @@ export default async (h) => {
     await h.tap("[data-press]");
     await h.wait(after);
   };
-  /** what the phone has put over the page is put away: by a press above it (the printer's fills the glass: by its ✕), and the page felt nothing of that */
-  const away = async (name, x = 200, y = 90) => {
-    await h.glass({ do: "tap", x, y });
+  /** what the phone has put over the page is put away: by a press above it, and the page felt nothing of that */
+  const away = async (name) => {
+    await h.glass({ do: "tap", x: 200, y: 90 });
     await h.wait(2000);
     await h.shot(`${name}-put-away`);
   };
@@ -82,10 +82,11 @@ export default async (h) => {
     await go(buy);
     await press(/更多工具/);
     await press(/分拣单/);
-    await press(/^打印$/, 8000);
+    // (a PDF: what the app itself prints is an empty sheet, ways.mjs)
+    await press(/^打印/, 6000);
     await h.shot("printer");
     h.check(await at(buy), "what's printed leaves the page where it is");
-    await away("printer", 37, 100);
+    await away("printer");
   });
   await way("edge", async () => {
     await go(buy);
