@@ -171,6 +171,28 @@ with sync_playwright() as p:
     ok(until(lambda: (yt(tv) or {}).get("video") == vid("晴天") and playing(), 8000), "切歌: heard, no tap")
     right_place(tv, "the next")
     ok(not said(tv, ".dj-tube-note") and not deck(ben).get("tap"), "nobody's asked for one")
+
+    print("== a busy Wi-Fi, the next song fourteen seconds on its way (Jan 1, Steve after New Year's Eve: 放着放着他会要我再重新点一下屏幕)")
+    SLOW = L("网有点慢", "The connection is slow")
+    ask(ben, "七里香")
+    ok(until(lambda: (deck(tv).get("up") or {}).get("yt") == vid("七里香"), 8000), "one more on the 歌单")
+    tv.wait_for_timeout(5000)
+    tv.evaluate("() => { window.__ytConf.slowMs = 14000 }")
+    tell(ben, "next")
+    asked, slow = 0, False
+    for _ in range(110):
+        note = said(tv, ".dj-tube-note")
+        asked += TAP in note or bool(deck(ben).get("tap"))
+        slow = slow or SLOW in note
+        if slow and playing():
+            break
+        tv.wait_for_timeout(250)
+    ok(not asked, f"nobody's asked for a finger (asked in {asked} looks)")
+    ok(slow, "the screen says the line is slow, and that the song's coming")
+    shot(tv, "ipad-4-slow")
+    ok(until(lambda: (yt(tv) or {}).get("video") == vid("七里香") and playing(), 40000), "it comes, and plays by itself")
+    tv.evaluate("() => { window.__ytConf.slowMs = 0 }")
+    right_place(tv, "after a slow start")
     ok(not tv._errs, f"no errors ({tv._errs[:3]})")
     tv_in.close()
     phones_in.close()
