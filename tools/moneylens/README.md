@@ -357,7 +357,8 @@ in `web/app/index.html` and `site/scripts/postbuild.ts`.
 | `web/app/ui/screen.tsx`, `screens.ts` | How a screen that loads when it is opened waits, fails and is tried again; and those of an open vault, for the app and the demo alike. What only they use stays out of the files the first screen needs (`aside.tsx`, `rings.tsx`, `src/core/amounts.ts`): `scripts/budget.mjs` holds both first downloads to a limit |
 | `web/app/ui/motion.ts`, `move.ts`, `edge.ts` | One screen giving way to the next, and back with a finger from the edge. The place the person is at already, pressed again, goes to its top (`toTop`), and a screen whose work is done hears "again" and begins anew (a statement is saved: the next one) |
 | `web/app/ui/common.tsx` | The bar at the top, a field for a secret, the copy button, a note |
-| `web/app/i18n.ts` | Every word a person reads, in Chinese and English; those of the first download are in `first-words.ts`, those of the screen with the terms in `consent-words.ts`, what the demo says over its screens in `demo-words.ts` |
+| `web/app/i18n.ts` | Every word a person reads, in Chinese and English; those of the first download are in `first-words.ts`, those of the door in `door-words.ts`, those of the screen with the terms in `consent-words.ts`, what the demo says over its screens in `demo-words.ts` |
+| `web/app/ui/Door.tsx` | What somebody sees who is not signed in: what this is, and the way in. It is fetched while the server is asked whether they are (`arrive` in `App.tsx`): nobody else needs it |
 | `web/app/styles.css`, `tokens.css`, `fonts/` | Its styles; changle.ca's tokens and fonts, copied (a test keeps `tokens.css` the same as the site's) |
 
 Rules for whoever adds a screen, each held by `tests/design.test.ts`:
