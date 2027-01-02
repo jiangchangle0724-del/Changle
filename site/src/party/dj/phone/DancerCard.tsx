@@ -55,7 +55,7 @@ export function DancerCard({ v, g, zh }: { v: DjView; g: G; zh: boolean }) {
       </button>
       <button
         type="button"
-        className="djr-her-key"
+        className="djr-her-key is-wear"
         disabled={changed}
         onClick={() => {
           haptic(10);
