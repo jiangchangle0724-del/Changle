@@ -89,12 +89,12 @@ jobs:
       - run: npm run build
       # (the app itself, signed in to, has its own server behind the page: scripts/ios/behind.ts)
       - run: |
-          npx tsx scripts/ios/behind.ts 8861 > behind.log 2>&1 &
+          npx tsx scripts/ios/behind.ts 8861 away > behind.log 2>&1 &
           for n in $(seq 1 90); do grep -q "behind http" behind.log && break; sleep 1; done
           cat behind.log
       # (cut off here, not with the whole job: then what it found so far still goes up. The app by its icon comes last: what is
       # opened after it stays in there)
-      - run: node scripts/ios_touch.mjs saves
+      - run: node scripts/ios_touch.mjs enter
         working-directory: site
         timeout-minutes: 45
         env:

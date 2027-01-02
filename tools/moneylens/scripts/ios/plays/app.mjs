@@ -76,6 +76,11 @@ export default async (h) => {
   await still();
   await h.glass({ do: "pull", x: 10, y: 640, tx: 16, ty: 300, s: 0.02, speed: 700, end: 0 });
   h.check(await h.until("scrollY > 100", 4000) && await at("ledger"), `a finger that goes up from the edge scrolls the page (by ${await h.js("Math.round(scrollY)")})`);
+  await h.wait(1200);
+  const down = await h.js("Math.round(scrollY)");
+  await h.glass({ do: "pull", x: 200, y: 300, tx: 206, ty: 640, s: 0.02, speed: 900, end: 0 });
+  await h.wait(1200);
+  h.check((await h.js("Math.round(scrollY)")) < down - 100, `and so does one anywhere else, though the page listens to it first (from ${down} to ${await h.js("Math.round(scrollY)")})`);
   await h.tap(".nav-home");
   await at("home", 20000);
   await still();
@@ -119,6 +124,25 @@ export default async (h) => {
   await h.shot("keyboard");
   const seen = await h.js("[visualViewport.height, Math.round(document.querySelector('.enter-save .btn').getBoundingClientRect().bottom - visualViewport.offsetTop)]");
   h.check(seen[1] <= seen[0], `the way to save is over the keyboard (${seen[1]} of ${seen[0]})`);
+  // ---- an export goes by the phone's own sheet, over the page, which is still there (a download would leave it)
+  await h.js("(document.activeElement.blur(), document.querySelector('dialog[open] .hero-head button').click(), 1)");
+  await h.wait(1500);
+  const middle = (css) => h.js(`(document.querySelector(${JSON.stringify(css)}).scrollIntoView({ block: "center", behavior: "instant" }), 1)`).then(() => h.wait(600));
+  await h.tap(".nav-more");
+  await h.seen(".sheet .nav-privacy", 15000);
+  await h.wait(1500);
+  await middle(".sheet .nav-privacy");
+  await h.tap(".sheet .nav-privacy");
+  h.check(await h.seen("#privacy-export", 20000), "隐私和数据 is up");
+  await h.wait(1500);
+  await middle("[aria-labelledby=privacy-export] .btn");
+  await h.tap("[aria-labelledby=privacy-export] .btn");
+  await h.wait(6000);
+  await h.shot("export");
+  h.check(await at("privacy"), "an export is taken by the phone's own sheet, and the page is still there under it");
+  await h.glass({ do: "tap", x: 200, y: 130 });
+  await h.wait(2500);
+  await h.shot("export-put-away");
   const errors = await h.errors();
   h.check(!errors.length, `no errors (${JSON.stringify(errors)})`);
 };

@@ -292,6 +292,10 @@ the rest of a touch to what the finger lay on, and to nobody else once that has 
 what belongs there comes): who waits for `touchend` higher up waits for it there too. Outside an installed app the edge is the
 browser's: it has moved the page by itself when the app hears of it (`hasUAVisualTransition`), which is then not moved again.
 
+A file made here (an export, a table for the taxes) is given by `giveFile` (`web/app/ui/aside.tsx`): a download, except in an
+iPhone's app on the home screen, which has none and would leave the page for one that shows the file's name; there the phone's
+own sheet takes it, over the page. An export is noted only once the person has it.
+
 With the phone's letters made larger (`web/app/ui/letters.ts`) the page carries `data-large` from a fifth larger on: where a
 name would end in dots it takes another line then, so that the English beside it can still be read.
 

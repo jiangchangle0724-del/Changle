@@ -328,7 +328,7 @@ async function driven() {
 /** Anything but a Mac: Playwright's WebKit, the size of an iPhone. */
 async function webkitPage() {
   const { webkit, devices } = await import(process.env.PLAYWRIGHT ?? "playwright").then((m) => m.default ?? m);
-  const proxy = process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: "127.0.0.1" } : undefined;
+  const proxy = process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: "127.0.0.1,localhost" } : undefined;
   const b = await webkit.launch({ proxy });
   const pg = await (await b.newContext({ ...devices["iPhone 13"], locale: "zh-CN" })).newPage();
   return { b, pg };
