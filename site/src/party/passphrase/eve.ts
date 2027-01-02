@@ -33,14 +33,19 @@ export function useSlow(phase: "call" | "pick", key: string | null): Radio | nul
   return key && at.key === key ? slowSays(phase, at.s, lastDay()) : null;
 }
 
-/** Comes back with another picture at each of these times, by the clock `now` goes by. */
+/** Comes back with another picture at each of these times, by the clock `now` goes by. (A phone that was put away has had its timers stand still: it looks again as it comes back.) */
 function useAt(times: number[], now: () => number) {
-  const [, again] = useState(0);
+  const [n, again] = useState(0);
   useEffect(() => {
-    const timers = times.map((at) => at - now()).filter((ms) => ms > 0).map((ms) => window.setTimeout(() => again((x) => x + 1), ms + 20));
-    return () => timers.forEach((t) => window.clearTimeout(t));
+    const look = () => again((x) => x + 1);
+    const timers = times.map((at) => at - now()).filter((ms) => ms > 0).map((ms) => window.setTimeout(look, ms + 20));
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      timers.forEach((t) => window.clearTimeout(t));
+      document.removeEventListener("visibilitychange", look);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [times.join()]);
+  }, [times.join(), n]);
 }
 
 /** Is it that time yet? (missing: it isn't going to be) */
