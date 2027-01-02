@@ -38,7 +38,7 @@
 - 状态：`docs/status/moneylens.md`（十行以内，每次收尾更新）
 - Codex 的任务卡：`docs/codex-tasks/moneylens/`（C1：另一家的模型给保险库的加密出第二意见，#692 合并，报告在 `docs/moneylens/reviews/vault-second-opinion.md`；C2：按 C1 的发现改一处，Codex 写、Claude 逐行审，#727 合并；C3：存和同步这一层的第二意见，#736，结论是要改，七条发现，都改了；C4：第二轮，看改得对不对，顺带审浏览器缓存，2026-11-25 发出，分支 `codex/moneylens-c4-sync-second-round`，PR 开到 `claude/moneylens-vault-records` 上）
 
-主站那一页（changle.ca/tools/finance，`site/src/tools/FinanceIntro.tsx`，样式在 `site/src/styles/tools.css` 的 `.finance-…`）：说现在能做什么、账怎么保管、什么时候能用，中间一张演示首页的图。图都是 `site/src/tools/` 里的 webp：最上面那朵花 `finance-flower.webp`（应用自己的 `flower3d.ts` 画的，透明底）；首页 `finance-home-zh.webp` 和 `-en.webp`（`money.changle.ca/demo` 在 390px 宽、两倍像素下从问候那一行截 620px 高，藏掉顶栏、演示提示和底栏，时钟定在 12 月 26 日中午）；`finance-year-zh.webp` 和 `-en.webp` 是「你的 2026」最后那张图。首页大改以后重新截一次。这一页自己不许加载或运行任何东西（`site/tests/finance.test.ts` 逐个名字、标签、属性地管着，图由样式表画），故意改了它就把那几张清单一起改。
+主站那一页（changle.ca/tools/finance，`site/src/tools/FinanceIntro.tsx`，样式在 `site/src/styles/tools.css` 的 `.finance-…`）：说现在能做什么、账怎么保管、什么时候能用，中间一张演示首页的图。图都是 `site/src/tools/` 里的 webp：最上面那朵花 `finance-flower.webp`（应用自己的 `flower3d.ts` 画的，透明底）；首页 `finance-home-zh.webp` 和 `-en.webp`（`money.changle.ca/demo` 在 390px 宽、两倍像素下从问候那一行截 620px 高，藏掉顶栏、演示提示和底栏，时钟定在 12 月 26 日中午）；`finance-year-zh.webp` 和 `-en.webp` 是「你的 2026」最后那张图。首页大改以后重新截一次。这一页自己不许加载或运行任何东西（`site/tests/finance.test.ts` 逐个名字、标签、属性地管着，图由样式表画），故意改了它就把那几张清单一起改。链接发到聊天里显示的那张图是 `site/public/og/finance.jpg`（1200×630，这一页和 money.changle.ca 共用），`tools/moneylens/scripts/link-picture.mjs` 用应用自己的花画的；很多聊天只显示正中间的一方块，要紧的都放在那里面。
 
 共用文件里加了自己那一行：
 
@@ -142,6 +142,10 @@ Steve 定的（要求第 1 节的六个决定，加一条对 IN-2 的修订）�
 
 ## 现在
 
+- 2027-01-01 **发给朋友的链接显示一朵花（#2870）**（Claude 自己做）。以前 `money.changle.ca`、它的演示和 `changle.ca/tools/finance` 的链接发到 iMessage、WhatsApp 这些聊天里，只有一行地址或者主站的通用图。
+  - 图是 `site/public/og/finance.jpg`：几个月的花，中间一朵大的，「花掉的钱，开成一朵花」，用应用自己的花和颜色画（`tools/moneylens/scripts/link-picture.mjs`），账是编的。只显示正中间一方块的聊天里，花和字也都在。微信里粘贴的链接本来就没有图，它不看这些。
+  - 演示的链接说清楚是演示（不用登录，账是编的）。页面上只多了几行 `<meta>`，要下载的脚本一个字节没多。
+  - 介绍页「导入账单」那一条写上了 #2867 和 #2868。
 - 2027-01-01 **网银页面上复制，这里粘贴（#2868）**（Claude 自己做）。「账单在哪里下载」是很多人卡住的第一步，有的网银根本没有。电脑上，流水就在网页上：
   - 从第一笔选到最后一笔，复制，在心里有数随便哪一页按 Ctrl+V（Mac 是 ⌘V），就到了「导入账单」的核对那一步：哪个账户（认尾号）、哪笔是花出去哪笔是收进来、余额对不对得上、银行自己分的类，都认出来了。「导入账单」下面多了一行「网银上没有下载？」，点一下也行。从 Excel、Google 表格里复制的一样。
   - 网页给出来的有三种样子：真的表格、用方块摆成的表格、一行一样东西（中间夹着按钮和标题）。规则在 `src/core/pasted.ts`；`tests/pasted.test.ts` 把同一份编的流水按十种摆法、六种日期写法各排一遍，都读成一样的。**Steve 碰到读不对的网银，说是哪种摆法，往那里加一行。** 不点名银行，也没看过任何一家的真页面。
