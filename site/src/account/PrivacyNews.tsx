@@ -40,7 +40,7 @@ export function PrivacyNews({ me, onLook }: { me: SelfUser; onLook: () => void }
     <section className="me-news">
       <ShieldCheck size={20} aria-hidden="true" />
       <p>
-        {zh ? "隐私说明更新了：你在哪种手机、哪个城市登录过，现在会记下来，留 90 天，账号被偷了好查。你自己随时看得到。" : "The privacy note has changed: what kind of phone and which city you sign in from is now kept for 90 days, to look into if your account is ever stolen. You can see it any time."}{" "}
+        {zh ? "隐私说明更新了：你用哪种手机、在哪个城市、哪个网络地址（IP）登录，现在会留 90 天，账号被偷了好查。你自己看得到，管网站的 Steve 也看得到。" : "The privacy note has changed: the kind of phone, the city and the network address (IP) you sign in from are now kept for 90 days, to look into if your account is ever stolen. You can see yours, and so can Steve, who runs the site."}{" "}
         <a href="/privacy">{zh ? "隐私说明" : "Read it"}</a>
       </p>
       <div>
