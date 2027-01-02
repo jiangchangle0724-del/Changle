@@ -8,7 +8,7 @@ import { homeDay, homeHeading } from "./greeting";
 import { parted } from "./sentence";
 import type { BudgetPosition } from "./Budgets";
 import type { ReportPosition } from "./Report";
-import { Dashboard, HomeWays, Year } from "./Dashboard";
+import { Dashboard, HomeWays, Year, Tour } from "./Dashboard";
 import { netWorth } from "../../../src/app/balances";
 import { WorthInfo } from "./Worth";
 import { Nav, type Place } from "./Nav";
@@ -91,8 +91,9 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
   };
   const spent = (pick: LedgerPick): void => moveTo(() => { setLedgerPosition(undefined); setAccount(null); setCard(null); setShare(pick); lay("ledger", { share: pick }); });
   const balances = laid === "worth" ? netWorth(store, todayHere()) : null;
+  const [touring, setTouring] = useState(false);
   const taxes = (year: string): void => (setReportPosition({ year, top: 0, left: {}, tax: true, asked: true }), lay("report"));
-  return <WaysTo.Provider value={(place, coming) => { if (typeof place === "object") return "trip" in place ? (setTrip(place.trip), lay("trips")) : taxes(place.tax); if (place === "budgets") setBudgetPosition(undefined); lay(place, coming && { coming }); }}><div class="page page-nav" data-at={laid ?? "home"}>
+  return <WaysTo.Provider value={(place, coming) => { if (place === "tour") return setTouring(true); if (typeof place === "object") return "trip" in place ? (setTrip(place.trip), lay("trips")) : taxes(place.tax); if (place === "budgets") setBudgetPosition(undefined); lay(place, coming && { coming }); }}><div class="page page-nav" data-at={laid ?? "home"}>
     <TopBar backToApp={document.documentElement.hasAttribute("data-standalone")} />
     <Nav at={laid === "worth" || laid === "coming" ? "home" : laid === "sort" ? "ledger" : laid === "review" ? "overview" : laid ?? "home"} go={moving} places={PLACES} />
     <main class="main">
@@ -127,5 +128,6 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
         </section>}
     </main>
     <footer class="foot"><LicenceLink>{t("licences")}</LicenceLink></footer>
+    {touring && <Tour done={() => setTouring(false)} />}
   </div></WaysTo.Provider>;
 }

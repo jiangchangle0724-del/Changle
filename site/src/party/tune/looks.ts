@@ -17,6 +17,8 @@ export type Look = {
   crown?: boolean;
   /** at a table: the mood they have put on (shared/loud.ts) */
   feel?: SeatView["feel"];
+  /** at a table: the host keeps them quiet */
+  quiet?: boolean;
   /** what the big screen's 3D floor puts on them (it has fewer things to wear) */
   prop: Prop;
 };
@@ -69,7 +71,7 @@ export function looksOfSeats(seats: SeatView[], host: string | undefined, today 
       const hat = s.h ?? hats.get(s.id)!;
       const crown = s.id === host;
       const c = (s.c ?? seedColor(s.id)) % SEAT_COLORS.length;
-      return [s.id, { c, color: SEAT_COLORS[c], hat, crown, feel: s.feel, prop: crown ? "crown" : (WORN[hat] ?? props.get(s.id) ?? "sprout") }];
+      return [s.id, { c, color: SEAT_COLORS[c], hat, crown, feel: s.feel, quiet: s.quiet, prop: crown ? "crown" : (WORN[hat] ?? props.get(s.id) ?? "sprout") }];
     }),
   );
 }

@@ -1804,6 +1804,7 @@ export const MY_STRINGS = {
   // ---------- pages to print (PosterView.tsx PrintPages): the tables' codes, 袋子标签 ----------
   printPdf: { zh: "存成 PDF 去打印（共 {n} 页）", en: "Save a PDF to print ({n} page(s))" },
   printBusy: { zh: "正在画第 {n} 页，共 {of} 页…", en: "Drawing page {n} of {of}…" },
+  printReady: { zh: "PDF 做好了，点这里存下来（共 {n} 页）", en: "The PDF is ready. Tap here to save it ({n} page(s))" },
   printAgain: { zh: "再存一次 PDF（共 {n} 页）", en: "Save the PDF again ({n} page(s))" },
   printFailed: { zh: "PDF 没做出来，再点一次试试。", en: "The PDF didn't come out. Tap again to retry." },
   printPage: { zh: "第 {n} 页", en: "Page {n}" },
@@ -1812,6 +1813,15 @@ export const MY_STRINGS = {
   printNext: { zh: "下一页", en: "The next page" },
   printWeChat: { zh: "微信里存不了 PDF。长按图片存到相册，或者点右上角「…」，用浏览器打开再存。", en: "WeChat can't save a PDF. Press and hold the picture to save it, or tap … at the top right and open this in your browser." },
   labelsButton: { zh: "打印标签", en: "Print labels" },
+  // ---------- a list on paper (ui/Paper.tsx) ----------
+  paperPrint: { zh: "打印", en: "Print" },
+  paperPdf: { zh: "打印（PDF）", en: "Print (PDF)" },
+  paperReady: { zh: "做好了，点这里打印", en: "Ready. Tap to print" },
+  paperAgain: { zh: "没做出来，再点一次", en: "Didn't work. Tap again" },
+  paperMade: { zh: "{when} 打印", en: "Printed {when}" },
+  paperAll: { zh: "一共", en: "All together" },
+  paperPaid: { zh: "已付", en: "Paid" },
+  paperOwes: { zh: "未付 {m}", en: "Owes {m}" },
   momentsButton: { zh: "发朋友圈", en: "Make a post" },
   xhsButton: { zh: "发小红书", en: "RedNote" },
   xhsTitle: { zh: "发小红书", en: "Post on RedNote (Xiaohongshu)" },

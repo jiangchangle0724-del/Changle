@@ -18,4 +18,12 @@ await ask(`/my/offers/${id}/doc`, { ...offerDoc(Date.now() + 86_400_000), title:
 const group = await ask(`/my/shops/${slug}/offers`, offerDoc(Date.now() + 86_400_000), SESSION.leader);
 const { points, items } = await ask(`/offers/${group.id}`);
 await ask(`/offers/${group.id}/orders`, { key: "iosseedorderiosseedorder", name: "王小美", phone: "604 555 0101", how: "pickup", pickupId: points[0].id, lines: [{ itemId: items[0].id, qty: 1000 }] });
-console.log(`seeded ${slug}`);
+// (for the walk through the app itself, plays/app.mjs: a group buy picked up at a time and a place, and an order in it that's confirmed)
+const days = { days: [0, 1, 2, 3, 4, 5, 6], from: 0, to: 1440, length: 60, cap: 0, lead: 0, ahead: 3 };
+const doc = offerDoc(Date.now() + 86_400_000);
+const timed = await ask(`/my/shops/${slug}/offers`, { ...doc, title: "约时间来取", slots: days, points: [{ name: "列治文", address: "4700 Kingsway, Burnaby, BC V5H 4N2", hours: "" }] }, SESSION.leader);
+const page = await ask(`/offers/${timed.id}`);
+const slot = page.slots.at(-1).slots.at(-1);
+const sent = await ask(`/offers/${timed.id}/orders`, { key: "iosseedordertimeddertimed", name: "王小美", phone: "604 555 0101", how: "pickup", pickupId: page.points[0].id, slot: slot.at, lines: [{ itemId: page.items[0].id, qty: 1000 }] });
+await ask(`/my/offers/${timed.id}/orders/${sent.order.id}`, { do: "confirm" }, SESSION.leader).catch((error) => console.log(String(error)));
+console.log(JSON.stringify({ slug, store: id, group: group.id, timed: timed.id, order: sent.order.code, ics: `/tuan/api/shops/${slug}/pickup.ics?at=${slot.at}&end=${slot.end}&how=pickup&point=${page.points[0].id}&lang=zh` }));

@@ -246,7 +246,15 @@
   transform: translateY(var(--crown, 0%)) scale(0.82);
   transform-origin: 50% 37%;
 }
-.mini-crown img {
+.mini-crown img,
+.mini-hush {
   width: 100%;
   height: 100%;
+}
+/* (drawn for a 团子's mouth: theirs is higher up, and smaller) */
+.mini-hush {
+  position: absolute;
+  inset: 0;
+  transform: translateY(-17%) scale(0.68);
+  transform-origin: 50% 83%;
 }

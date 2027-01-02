@@ -20,12 +20,13 @@ import { both, calledSo, matchingQuery, otherNames, plainOf, useAlike } from "..
 import { useLookAgain } from "../back";
 import { hadOn } from "../../engine/days";
 import { homeRow, onceAShop } from "../../engine/foryou";
+import { hintsOf } from "../../engine/hints";
 import { weekdayOf } from "../../engine/slots";
 import { plainDollars } from "../../engine/money";
 import { SHOP_KINDS, type ShopKind } from "../../engine/types";
 import { booted, getHome, keptGoods, keptShops, myOrders } from "../api";
 import { forgetSearches, getForYou, getGoods, goodsQuery, pickupArgs, recentSearches, rememberSearch, searchGoods, searchAlso } from "../api-home";
-import { leftText, said, t } from "../i18n";
+import { getLang, leftText, said, t } from "../i18n";
 import { AllGoods, nameOf } from "./AllGoods";
 import { MyNumbers } from "./BookCard";
 import { areaNames, CardPicture, DAY, Finder, GAP, Kinds, KindsComing, kindIn, shopSays, shortWhen, SmallShops, typed, useAddress } from "./Cards";
@@ -35,6 +36,7 @@ import { tilesOf } from "./Good";
 import { QuickGood } from "./Quick";
 import { countedAs, openedAt, useSeen } from "./seen";
 import { asideOf, saidOf, TileMark, useFront, YoursTile, type Front } from "./Top";
+import { Up } from "./Up";
 import { nowish } from "../now";
 import { SaleClock, saleState } from "./Sale";
 
@@ -191,6 +193,9 @@ export function Home({ search }: { search: URLSearchParams }) {
     return kind ? { goods: all.goods.filter((good) => good.shop.kind === kind), total: 0 } : all;
   }, [page, kind, kindHere, picked]);
   const demo = useMemo(() => new Set((raw?.shops ?? []).filter((shop) => shop.demo).map((shop) => shop.slug)), [raw]);
+  // (T243: what the empty search says there is)
+  const lang = getLang();
+  const hints = useMemo(() => hintsOf((raw?.all?.goods ?? []).map(({ name, shop }) => ({ name: said(name), shop }))), [raw, lang]);
   const colors = useMemo(() => new Map((raw?.shops ?? []).map((shop) => [shop.slug, shop.color])), [raw]);
 
   const publicQuery = looksPersonal(query) ? "" : query.trim();
@@ -354,6 +359,7 @@ export function Home({ search }: { search: URLSearchParams }) {
       {!bare && (
         <Finder
           label={t("homeSearch")}
+          hints={hints}
           value={query}
           onType={(value) => {
             toFound();
@@ -528,6 +534,7 @@ export function Home({ search }: { search: URLSearchParams }) {
       <p class="foot">{t("footMoney")}</p>
       <a class="link-btn foot-link" href={`${BASE}/privacy`}>{t("privacyLink")}</a>
       <PickupSheet {...pickup} change={changePickup} />
+      <Up />
       <TabBar at="home" />
     </div>
   );

@@ -10,6 +10,7 @@ import { LangSwitch, Skeleton, useLang, useTitle } from "./common";
 import { OwnerLocked, BackLink, useMerchant, troubleOf, TroublePanel, type Trouble } from "./My";
 import type { FlyerParts } from "./flyer";
 import { offerFlyer } from "./flyers";
+import { KeepPicture } from "./Keep";
 import { closesWords, posterHeading, shopParts } from "./ShopPoster";
 import { XhsFields, xhsFlyer, xhsWords } from "./XhsSheet";
 
@@ -218,7 +219,8 @@ function Draft({ plan }: { plan: Plan }) {
               ) : slot && <img class="poster-img" src={slot.url} alt={slot.name} width={1080} height={1440} />}
             </div>
             {!wechat && <div class="row">{slot && slot !== "failed" &&
-              <a class="btn btn-quiet" href={slot.url} download={slot.file.name}>{t("posterSave")}</a>}</div>}
+              // (by its place in the post, 1, 2…: an album keeps them in order)
+              <KeepPicture made={{ ...slot, name: slot.file.name }} class="btn btn-quiet">{t("posterSave")}</KeepPicture>}</div>}
           </div>
         ))}
         {!wechat && files.length === slots.length && navigator.canShare?.({ files }) && (

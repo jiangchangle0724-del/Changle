@@ -203,7 +203,7 @@ test("passed over and put back, given up, and written down at the desk", async (
   // how to reach whoever left a number
   await row(page, "Kevin").locator(".minding-what").click();
   const card = page.getByRole("dialog", { name: "2 号 · Kevin" });
-  await expect(card.getByRole("link", { name: "打电话" })).toHaveAttribute("href", "tel:6045550145");
+  await expect(card.getByRole("link", { name: "打电话" })).toHaveAttribute("href", "tel:+16045550145");
   await expect(card.getByRole("link", { name: "发短信" })).toHaveAttribute("href", /^sms:\+16045550145\?&body=.*%2Ftuan%2Fq%2F/);
   expect(await lineOf(request, slug)).toEqual(["1 left", "2 waiting", "3 waiting"]);
 });

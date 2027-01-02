@@ -2,7 +2,7 @@ import { useState, type CSSProperties } from "react";
 import { art } from "../lib/art";
 import { AV_COLORS } from "../lib/people";
 import { CHANGED, useFeel } from "../online/table/feel";
-import { FeltFace, FeltFire, FeltOff, FeltSkin } from "../online/table/Felt";
+import { FeltFace, FeltFire, FeltOff, FeltSkin, FeltTape } from "../online/table/Felt";
 import { TUCKED } from "../online/table/mood";
 import type { Hat } from "../shared/looks";
 import type { SeatView } from "../shared/protocol";
@@ -40,7 +40,7 @@ export const bodyOf = (color: string | undefined, pose: Pose) => {
 };
 
 /** What they put on in the lobby (shared/looks.ts), and the host's crown. */
-export type Wear = { hat?: Hat | null; crown?: boolean; /** at a table: the mood they have put on (shared/loud.ts) */ feel?: SeatView["feel"] };
+export type Wear = { hat?: Hat | null; crown?: boolean; /** at a table: the mood they have put on (shared/loud.ts) */ feel?: SeatView["feel"]; /** at a table: the host keeps them quiet */ quiet?: boolean };
 type Worn = Hat | "crown";
 export const wornBy = (w: Wear | undefined): Worn[] => {
   const hat = w?.hat && !(w.crown && TUCKED.includes(w.hat)) ? w.hat : null;
@@ -166,6 +166,7 @@ export function Dumpling({ color, face, wear, className = "" }: { color?: string
       {feel && <FeltSkin f={feel} className="dp-hat" />}
       {FACES}
       {feel && <FeltFace f={feel} className="dp-hat" />}
+      {wear?.quiet && <FeltTape className="dp-hat" />}
       {worn.map((name) => (
         <img key={name} src={hatArt(name)} className="dp-hat" data-hat={name} alt="" draggable={false} decoding="sync" />
       ))}

@@ -12,6 +12,7 @@ import { IconMinus, IconPlus, Sheet, Skeleton } from "./common";
 import { IconBox } from "./icons-my";
 import { tick as felt } from "./haptic";
 import { TroublePanel, troubleOf, type Trouble } from "./My";
+import { Grows } from "./Grows";
 
 interface Typed {
   left: string;
@@ -94,6 +95,7 @@ export function StockSheet({ offerId, focus, onClose, onSaved }: { offerId: stri
         )
       }
     >
+      <Grows />
       {trouble ? (
         <TroublePanel trouble={trouble} onRetry={load} />
       ) : !page ? (

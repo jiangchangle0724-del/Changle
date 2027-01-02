@@ -22,6 +22,7 @@ import { multiText, Perks } from "./Deals";
 import { SaleBand } from "./Sale";
 import { DemoBanner } from "./ShopParts";
 import { Good, tilesOf } from "./Good";
+import { Mini } from "./Mini";
 import { BuyerShots, Rating, ReviewItem } from "./Reviews";
 import { pickupMatch } from "../../engine/areas";
 import { timesFor } from "../../engine/days";
@@ -124,6 +125,7 @@ export function GoodPage(props: GoodPageProps) {
   const cheaper = kept && item.price < kept.price ? kept.price - item.price : 0;
   const pictures = item.photo ? [item.photo, ...item.photos] : [];
   const store = page.offer.kind === "store";
+  const nameRef = useRef<HTMLHeadingElement>(null);
   const skew = useMemo(() => page.now - Date.now(), [page.now]);
   const stateLine = open && !store
     ? `${t("orderBefore", { when: whenText(page.offer.closesAt) })} · ${t("closesIn", { left: leftText(page.offer.closesAt - Date.now() - skew) })}`
@@ -157,7 +159,10 @@ export function GoodPage(props: GoodPageProps) {
           parts={({ goodFlyer }) => goodFlyer({ good: item, shop: page.shop, stars: talk?.stars, closesAt: store || !open ? null : page.offer.closesAt, points: page.points, rules: page.rules, link, from: "friend" })}
         />
       </TopBar>
-      {/* all of each picture, edge to edge, on a blur of itself; more than one, a row to swipe through */}
+      <Mini of={nameRef} title={name} />
+      {/* all of each picture, edge to edge, on a blur of itself; more than one, a row to swipe through. (On a computer it stays
+          in sight beside the words, as far as they go: T248.) */}
+      <div class="detail-side">
       <div class="detail-media">
         {pictures.length ? (
           <div class="gallery-track" role="group" aria-label={name} tabIndex={pictures.length > 1 ? 0 : undefined} onScroll={(event) => setSeen(Math.round(event.currentTarget.scrollLeft / Math.max(1, event.currentTarget.clientWidth)))}>
@@ -179,11 +184,14 @@ export function GoodPage(props: GoodPageProps) {
           </span>
         )}
       </div>
+      </div>
 
       {/* (on a computer beside its pictures: T99) */}
       <div class="room-main">
       <section class="detail-info">
-        <h1 class="detail-name">{item.name}</h1>
+        <h1 class="detail-name" ref={nameRef}>
+          {item.name}
+        </h1>
         <p class="item-price detail-price">
           <strong>
             <Price cents={item.price} />

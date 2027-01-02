@@ -10,6 +10,7 @@ import { getLang, t, type Key } from "../i18n";
 import { Rests, Sheet, Skeleton } from "./common";
 import { tick as felt } from "./haptic";
 import { TroublePanel, troubleOf, type Trouble } from "./My";
+import { Grows } from "./Grows";
 
 const HOLIDAYS: Record<Holiday, Key> = { christmas: "awayChristmas", newyear: "awayNewYear", lunar: "awayLunar" };
 /** The holidays offered: so many days ahead. */
@@ -101,6 +102,7 @@ export function AwaySheet({ slug, daily, groups, start, onClose, onSaved }: { sl
         )
       }
     >
+      <Grows />
       {trouble ? (
         <TroublePanel trouble={trouble} onRetry={load} />
       ) : !page ? (

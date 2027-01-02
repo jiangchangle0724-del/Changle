@@ -321,7 +321,7 @@ function Take({ page, take, onPage, onAgain }: { page: PresentPage; take: NonNul
           <StepTitle done={!!name.trim() && !!phoneDigits(phone)}>{t("gfReach")}</StepTitle>
           {page.shop.demo && (
             <p class="demo-note" role="note">
-              {t("demoCheckout")}
+              {t("demoCheckout")}{" "}
               <button type="button" class="link-btn" onClick={() => set({ name: t("demoName"), phone: `604555${String(100 + Math.floor(Math.random() * 100)).padStart(4, "0")}` })}>
                 {t("demoFill")}
               </button>

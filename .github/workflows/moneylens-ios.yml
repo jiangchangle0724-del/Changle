@@ -7,6 +7,7 @@
 # demo's money is invented, and nothing else is opened (SEC-12). The actions are pinned by commit (SEC-7).
 # `ios-moneylens-hand` has a real finger on the glass instead, and the phone's own keyboard (scripts/ios/plays; the finger is
 # the main site's, site/scripts/ios_touch.mjs): what a person types into, and what they press next, has to be in sight above it.
+# All of it takes the better part of an hour: a line "ios-moneylens: tour app" in the pull request's text plays just those.
 name: moneylens ios
 
 on:
@@ -94,10 +95,13 @@ jobs:
           cat behind.log
       # (cut off here, not with the whole job: then what it found so far still goes up. The app by its icon comes last: what is
       # opened after it stays in there)
-      - run: node scripts/ios_touch.mjs first keys letters touch app
+      - run: |
+          ONLY=$(printf '%s\n' "$TEXT" | tr -d '\r' | sed -n 's/^ios-moneylens: *//p' | head -1 | tr -cd 'a-z ')
+          node scripts/ios_touch.mjs ${ONLY:-first tour keys letters touch app}
         working-directory: site
         timeout-minutes: 45
         env:
+          TEXT: ${{ github.event.pull_request.body }}
           DIST: ../tools/moneylens/dist/app
           PLAYS: ../tools/moneylens/scripts/ios/plays
           BEHIND: http://127.0.0.1:8861

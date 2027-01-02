@@ -4,7 +4,7 @@ import { haptic, sfx } from "../../lib/sfx";
 import { trackShare } from "../../lib/track";
 import { bestCall, FIRST, isZh, NUMBERS, SECOND, unheard, type Medal, type Owner, type Team, type Turn } from "../../shared/passphrase/rules";
 import { shareTable, type File25 } from "./poster";
-import { numberSays, teamName, teamShort, wideInk } from "./say";
+import { numberSays, teamName, teamShort, wideInk, wideLine } from "./say";
 import { art, morse, operation } from "./who";
 
 /**
@@ -135,10 +135,10 @@ export function Past({ turns, zh }: { turns: readonly Turn[]; zh: boolean }) {
 /**
  * Every clue of the game and what it brought out; the best one first. Once it is over, also the cards the captain had in
  * mind and nobody found, which is what everybody talks about then. `brief`: the list alone, the latest first (the big
- * screen, during the game).
+ * screen, during the game). `plain`: the list alone, as it went (headquarters' telegrams: nobody here thought of them).
  */
-export function Clues({ turns, words, owners, zh, brief }: { turns: Turn[]; words: string[]; owners: (Owner | null)[]; zh: boolean; brief?: boolean }) {
-  const best = brief ? null : bestCall(turns);
+export function Clues({ turns, words, owners, zh, brief, plain }: { turns: Turn[]; words: string[]; owners: (Owner | null)[]; zh: boolean; brief?: boolean; plain?: boolean }) {
+  const best = brief || plain ? null : bestCall(turns);
   const said = turns.filter((c) => !c.quiet);
   if (brief) said.reverse();
   return (
@@ -169,7 +169,7 @@ export function Clues({ turns, words, owners, zh, brief }: { turns: Turn[]; word
                 {c.foul && <em data-owner="foul">{zh ? "犯规" : "Foul"}</em>}
                 {unheard(c).length > 0 && (
                   <span className="psp-meant">
-                    {zh ? "其实还有" : "also meant"}
+                    {c.hits.length ? (zh ? "其实还有" : "also meant") : zh ? "说的是" : "meant"}
                     {unheard(c).map((i) => (
                       <em key={i}>{words[i]}</em>
                     ))}
@@ -251,6 +251,13 @@ export function ShareTable({ make }: { make: () => File25 }) {
     </button>
   );
 }
+
+/** The main button while somebody chooses a window: it says which, and a long word is smaller, never cut. */
+export const GoButton = ({ says, disabled, onClick }: { says: string; disabled?: boolean; onClick: () => void }) => (
+  <button type="button" className="btn btn-primary btn-lg psp-go" style={{ "--w": wideLine(says).toFixed(2) } as React.CSSProperties} disabled={disabled} onClick={onClick}>
+    {says}
+  </button>
+);
 
 /** Pressed once it asks, pressed again it does it; left alone, it goes back. `label`: what it is, when it is only a sign. */
 export function SureButton({ ask, label, children, onSure, disabled }: { ask: string; label?: string; children: ReactNode; onSure: () => void; disabled?: boolean }) {

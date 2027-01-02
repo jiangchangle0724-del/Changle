@@ -3,7 +3,7 @@ import { vancouverDay } from "../../src/engine/time.ts";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc } from "../sample.ts";
-import { as, DAY, fits, offerOf, order, ORDER_URL, sheets, start, storeOf } from "./help.ts";
+import { as, DAY, fits, offerOf, order, ORDER_URL, sheets, start, step, storeOf } from "./help.ts";
 
 // Use whole future days so neither midnight nor the booking cutoff can split the first row.
 const today = new Date(vancouverDay(Date.now())).getUTCDay();
@@ -278,7 +278,7 @@ test("11 · waiting, empty, browse, Buy now, then edit the placed order", async 
   await expect(page).toHaveURL(ORDER_URL);
   const receipt = page.url();
   await page.getByRole("link", { name: "改订单" }).click();
-  await page.getByRole("button", { name: "增加 " + items[0].name }).click();
+  await step(page, "增加 " + items[0].name);
   await page.locator(".dock .btn-primary").click();
   await expect(page.locator("form .sums-total")).toContainText("$76.00");
   await page.locator('form [type="submit"]').click();
