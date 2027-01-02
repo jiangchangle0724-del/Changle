@@ -36,6 +36,8 @@ export type YtPlayer = {
   getPlayerState(): number;
   getCurrentTime(): number;
   getDuration?(): number;
+  /** the video its words are about (its address) */
+  getVideoUrl?(): string;
   destroy(): void;
 };
 type YtEvents = {
@@ -133,7 +135,9 @@ export type TubeStatus =
   | "tap"
   /** the room paused it (暂停 on a phone): held where it is */
   | "paused"
-  /** YouTube couldn't be reached; this is retriable and doesn't ban the video. */
+  /** asked to play, and the line's slow: it goes on trying by itself, the DJ plays on till it's heard */
+  | "slow"
+  /** YouTube couldn't be reached: tried again by itself every so often; it doesn't ban the video. */
   | "offline"
   /** YouTube won't play this video here */
   | "bad";
@@ -175,6 +179,10 @@ type Hooks = {
   playing(video: string): void;
   /** it couldn't start by itself (the browser wants a tap on the video): the DJ plays on */
   blocked(video: string): void;
+  /** songs have been heard here tonight, and the browser wants a tap all the same: what it did */
+  again?(why: string): void;
+  /** nothing's come of it yet, the line's slow: the DJ plays on till it's heard */
+  slow?(video: string): void;
   ended(video: string): void;
   /** `video` just ended: the one to go straight on with (null: the room says what's next) */
   next(video: string): string | null;
@@ -236,9 +244,21 @@ const GIVE_UP_MS = 6000;
 const GIVE_UP_AD_MS = 45_000;
 /** Going straight on with its sound up: no time passing for this long is an ad, muted till it's over. */
 const AD_MS = 700;
-/** A start asked for and nothing seen: this browser wants a tap. (Stopped again as its sound came on: sooner said) */
+/** The night's first start in Safari, and nothing seen: it wants its tap. (Stopped again as its sound came on, in any browser: sooner said) */
 const BLOCKED_MS = 2500;
 const STOPPED_MS = 900;
+/**
+ * Once a song's been heard from this player it may start the next by itself (and in any browser but Safari from the first on): nothing seen for a while
+ * is a slow line then, not a browser that wants a tap. Only the browser's own no is: it says so, or it stops the video as its sound comes on. (Jan 1,
+ * Steve after New Year's Eve, his iPad as the TV: "有个bug，放着放着他会要我再重新点一下屏幕": six seconds of a busy Wi-Fi were enough, and the whole night
+ * after it waited for fingers.) The DJ's back after SLOW_MS; the song's asked for again, muted first, each time a while longer (longer still while it
+ * says it's loading); after two of those the screen says YouTube can't be reached, and it's tried again by itself every so often.
+ */
+const SLOW_MS = 5000;
+const ASK_AGAIN_MS = [12_000, 24_000, 30_000, 45_000, 60_000];
+const LOADING_TIMES = 2.5;
+const SAY_OFFLINE = 2;
+const TRY_AGAIN_MS = [6000, 10_000, 20_000];
 /**
  * Straight on with its sound up, and nothing seen for this long: once more, muted till its picture moves, as the night's
  * first song starts (a browser that lets this player play may still not have that; or the network's slow). Twice, or
@@ -344,6 +364,12 @@ export class Tube {
   private covers = 0;
   private timer = 0;
   private tick = 0;
+  /** how often this song's been asked for and nothing came; how often in a row YouTube couldn't be reached, and the next try of it */
+  private asks = 0;
+  private downs = 0;
+  private tryTimer = 0;
+  /** stopped as its sound came on, and asked to go on once already */
+  private nudged = false;
   private broken = new Set<string>();
   private there = new Set<string>();
   private retried = new Set<string>();
@@ -353,6 +379,7 @@ export class Tube {
     this.armed = !tapFirst();
     this.refused = ios() && stopsToday();
     document.addEventListener("visibilitychange", this.seen);
+    window.addEventListener("online", this.online);
   }
 
   /** Someone clicked the video here, or put a finger on it (a stop right then is theirs). */
@@ -383,6 +410,12 @@ export class Tube {
     this.movedAt = performance.now();
     if (this.lost && this.step === "paused") this.h.hand(true, this.video);
     this.lost = false;
+  };
+
+  /** The line's back: no waiting for the next try, nor for an answer to one from before. */
+  private online = () => {
+    if (!this.gone && this.status === "slow" && this.step === "start") this.load(true);
+    else this.retry();
   };
 
   /** Its sound down under something else for a while (the last seconds of the year), or back up. An iPhone's player has no volume of its own: nothing there. */
@@ -526,7 +559,7 @@ export class Tube {
       return;
     }
     window.clearTimeout(this.timer);
-    this.reloads = this.covers = 0;
+    this.reloads = this.covers = this.asks = 0;
     this.carriedAt = -Infinity;
     // (the bar a rolling video was started for, before this song's moment takes its place)
     const rolledFor = this.goAt;
@@ -576,6 +609,7 @@ export class Tube {
       p.unMute();
       p.setVolume(this.loud);
     }
+    this.nudged = false;
     this.asked = { moves: true, till: performance.now() + LOADS_MS };
     p.loadVideoById(this.video);
     this.to("start", "starting");
@@ -602,7 +636,7 @@ export class Tube {
       this.going = true;
       this.goAt = performance.now();
       this.from = 0;
-      this.reloads = this.covers = 0;
+      this.reloads = this.covers = this.asks = 0;
       this.carriedAt = -Infinity;
       this.blockedSaid = false;
       this.note("straight on");
@@ -634,6 +668,16 @@ export class Tube {
     const stands = (this.step === "tap" || (this.step === "on" && !this.onAgainAt)) && this.stopped();
     if (!stands) this.ask(false);
     this.to("paused", "paused");
+  }
+
+  /** What the player says is about another video than the one it was given. */
+  private another(): boolean {
+    try {
+      const id = /[?&]v=([\w-]{11})/.exec(this.p?.getVideoUrl?.() ?? "")?.[1];
+      return !!id && id !== this.video;
+    } catch {
+      return false;
+    }
   }
 
   /** The player says it stands still. */
@@ -695,7 +739,9 @@ export class Tube {
   dispose() {
     this.gone = true;
     document.removeEventListener("visibilitychange", this.seen);
+    window.removeEventListener("online", this.online);
     window.clearTimeout(this.timer);
+    window.clearTimeout(this.tryTimer);
     window.clearInterval(this.tick);
     try {
       this.p?.destroy();
@@ -780,17 +826,17 @@ export class Tube {
               window.setTimeout(() => {
                 if (this.gone || this.step !== "start" || this.stepAt !== at || (this.byFinger && !this.moves)) return;
                 if (this.loudStart) this.quieter(2);
-                else this.blocked();
+                else this.blocked("it won't start one");
               }, TOUCH_LATE_MS);
             },
           },
         });
       },
       () => {
-        // YouTube's player didn't load (offline, blocked): nothing will play here
+        // YouTube's player didn't load (offline, blocked): nothing plays here till it does
         this.making = false;
         el.remove();
-        if (this.video) this.to("none", "offline");
+        if (this.video) this.offline();
       },
     );
   }
@@ -890,26 +936,47 @@ export class Tube {
       return;
     }
     window.clearTimeout(this.timer);
-    if (!FOR_GOOD.has(code)) {
-      this.to("none", "offline");
-      return;
-    }
+    if (!FOR_GOOD.has(code)) return this.offline();
     this.broken.add(v);
     if (THERE.has(code)) this.there.add(v);
     this.to("none", "bad");
     this.h.bad(v, this.there.has(v));
   }
 
+  /** YouTube can't be reached: the screen says so, and it's tried again in a while (Jan 1; it used to wait for somebody to press 再试一次 on the TV). */
+  private offline() {
+    window.clearTimeout(this.timer);
+    window.clearTimeout(this.tryTimer);
+    this.to("none", "offline");
+    this.tryTimer = window.setTimeout(() => this.retry(), TRY_AGAIN_MS[Math.min(this.downs++, TRY_AGAIN_MS.length - 1)]);
+  }
+
   /** Retry a connection failure without marking a playable video as forbidden. */
   retry() {
     if (this.gone || this.status !== "offline" || !this.video) return;
+    window.clearTimeout(this.tryTimer);
     this.retried.delete(this.video);
     if (!this.p || !this.live) return this.make(this.video, this.going ? "start" : "cue");
-    if (this.going) this.load();
+    if (this.going) this.load(true);
     else {
       this.p.cueVideoById(this.video);
       this.to("cue", "buffering");
     }
+  }
+
+  /** Asked to play, and nothing's come of it for `age` ms, in a browser that lets it: the line's slow. */
+  private nothing(st: number, age: number) {
+    if (age > SLOW_MS && this.status !== "slow") {
+      this.note(`nothing for ${Math.round(age / 1000)} s (${st}): a slow line`);
+      this.say("slow");
+      this.h.slow?.(this.video);
+    }
+    if (age < ASK_AGAIN_MS[Math.min(this.asks, ASK_AGAIN_MS.length - 1)] * (st === BUFFERING ? LOADING_TIMES : 1)) return;
+    this.asks++;
+    if (this.asks >= SAY_OFFLINE) return this.offline();
+    this.note("asked for again, muted first");
+    this.load(true);
+    this.say("slow");
   }
 
   /** The song's moment: ask the ready video to play a little before it, by what starts have taken. */
@@ -980,9 +1047,11 @@ export class Tube {
   }
 
   /** It can't start by itself: ask for a tap. */
-  private blocked() {
+  private blocked(why: string) {
     const p = this.p;
     if (!p || this.step === "tap") return;
+    this.note(`wants a tap: ${why}`);
+    if (this.proved && !this.firstAt) this.h.again?.(why);
     this.armed = this.proved = false;
     this.refused = true;
     if (ios()) stopsToday(true);
@@ -1030,7 +1099,7 @@ export class Tube {
     this.firstAt = this.proved || this.touchedAt > Math.min(this.stepAt, now - PRESS_MS) ? 0 : now;
     this.armed = this.proved = true;
     this.refused = false;
-    this.from = 0;
+    this.from = this.asks = this.downs = 0;
     this.to("on", "playing");
     this.h.playing(this.video);
   }
@@ -1157,10 +1226,9 @@ export class Tube {
           return;
         }
         if (this.stale) {
-          // (it ended, or it plays further in than this one can have got: the video before's, still)
-          if (st === ENDED || (st === PLAYING && t > age / 1000 + 1)) {
-            if (this.loudStart && age > LOUD_MS) return this.quieter();
-            if (age > 20_000) this.blocked();
+          // (it says whose words they are; or it ended, or it plays further in than this one can have got: the video before's, still)
+          if (this.another() || st === ENDED || (st === PLAYING && t > age / 1000 + 1)) {
+            if (this.step === "start") this.nothing(st, age);
             return;
           }
           this.stale = false;
@@ -1193,7 +1261,7 @@ export class Tube {
             // the browser started it without its sound: once more, then it needs a tap
             p.unMute();
             if (!this.mutedAt) this.mutedAt = now;
-            else if (now - this.mutedAt > 700) this.blocked();
+            else if (now - this.mutedAt > 700) this.blocked("it plays them without their sound");
             return;
           }
           this.heard(t, now);
@@ -1210,10 +1278,23 @@ export class Tube {
           this.ask(true);
           return this.to("start", "starting");
         }
-        if (this.loudStart && age > LOUD_MS && st !== BUFFERING) return this.quieter();
-        // (its sound came on, and the browser stopped it there: the night's first, nobody having touched the page)
-        if (!this.proved && !this.loudStart && st === PAUSED && age > STOPPED_MS) return this.blocked();
-        if ((age > BLOCKED_MS && st !== BUFFERING && !this.loudStart) || age > 20_000) this.blocked();
+        // (its sound came on, and the browser stopped it there: the night's first, nobody having touched the page. Later on in the night
+        // it's asked to go on once: it may have been something else's doing)
+        if (!this.quiet && !this.loudStart && st === PAUSED && age > STOPPED_MS) {
+          if (!this.proved || (this.nudged && age > BLOCKED_MS)) return this.blocked("it stopped one as its sound came on");
+          if (this.nudged) return;
+          this.nudged = true;
+          this.note("stopped as its sound came on: asked to go on");
+          return this.ask(true);
+        }
+        // (the night's first in Safari: its tap is wanted anyway)
+        if (!this.proved && tapFirst()) {
+          if ((age > BLOCKED_MS && st !== BUFFERING) || age > 20_000) this.blocked("the night's first");
+          return;
+        }
+        // (its sound up from the start, and it stands still at once: once more, muted till its picture moves)
+        if (this.loudStart && st === PAUSED && age > LOUD_MS) return this.quieter();
+        this.nothing(st, age);
         return;
       }
       case "paused": {
@@ -1244,7 +1325,7 @@ export class Tube {
           if (!this.handAt) this.handAt = now;
           if (this.firstAt && this.handAt - this.firstAt < FIRST_MS && this.touchedAt < this.firstAt) {
             // (it never was heard: the browser wants its tap. Any but Safari may let it play on, asked to: tried first)
-            if (tapFirst() ? now - this.handAt > GOES_ON_MS : this.onAgainAt && now - this.handAt > BLOCKED_MS) return this.blocked();
+            if (tapFirst() ? now - this.handAt > GOES_ON_MS : this.onAgainAt && now - this.handAt > BLOCKED_MS) return this.blocked("the night's first, stopped again");
             if (tapFirst()) return;
           }
           // a finger on it while it stood still: it's to play, and gets as long again to do so; stopped by one: theirs, from then

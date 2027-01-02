@@ -27,6 +27,12 @@ const LATE = 0.3;
 const SETTLE_MS = 10_000;
 /** Too slow twice running, she's shown every second frame, then every third, every fourth at the most (what's between is drawn all the same); still too slow, the drawn figure. */
 const EVERY = 4;
+/**
+ * And back again, one step at a time, after this many good looks in a row (twice as many after each time it didn't last): a busy half minute, a slow line
+ * or a song starting, had her on every fourth picture for the rest of the night (Jan 1, Steve: "模特有时候会很卡，进入slow mode").
+ */
+const WELL = 4;
+const WELL_MOST = 48;
 /** The follow spot goes this much of the way with her (its pool wider than she goes): she moves in the light, not the floor under her. */
 const SPOT = 0.45;
 /** How long her light takes to go over to where she stands for the next dance (she's there in the flash): ms. */
@@ -146,6 +152,14 @@ export function DancerFilm({ clock, look, outfit, first, light = false, onReady,
     let late = 0;
     let slow = 0;
     let bad = 0;
+    let well = 0;
+    let enough = WELL / 2;
+    /** every how many pictures is read from now on */
+    const readEvery = (n: number) => {
+      every = n;
+      well = 0;
+      for (const r of reels.values()) r.step = n;
+    };
     const frame = () => {
       const t = performance.now();
       raf = requestAnimationFrame(frame);
@@ -276,9 +290,11 @@ export function DancerFilm({ clock, look, outfit, first, light = false, onReady,
           if (bad > 1) {
             bad = 0;
             if (every >= EVERY) return stop("slow");
-            every++;
-            for (const r of reels.values()) r.step = every;
+            enough = Math.min(WELL_MOST, enough * 2);
+            readEvery(every + 1);
           }
+          well = late < (seen * LATE) / 6 && slow < seen * 0.2 ? well + 1 : 0;
+          if (every > 1 && well >= enough) readEvery(every - 1);
         }
         lookAt = t;
         seen = late = slow = 0;

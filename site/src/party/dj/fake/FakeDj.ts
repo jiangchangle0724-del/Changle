@@ -366,7 +366,8 @@ export class FakeDj {
   }
 
   private makeNext(): void {
-    if (this.making || this.dead) return;
+    // (a whole song plays over it: it goes on recording once it's wanted again, `feed`; what it comes back with is there)
+    if (this.making || this.dead || (this.speaker?.atRest && this.made.size > 0)) return;
     const id = this.wanted.shift();
     if (!id) return;
     const sec = sectionById(id);
@@ -404,7 +405,8 @@ export class FakeDj {
 
   private feed() {
     const sp = this.speaker;
-    if (!sp || this.dead || !playing(this.phase) || performance.now() < this.heldUntil) return;
+    if (!sp || this.dead || !playing(this.phase) || sp.atRest || performance.now() < this.heldUntil) return;
+    if (this.wanted.length && !this.making) this.makeNext();
     for (let guard = 0; guard < 40 && sp.buffered() < AHEAD_S; guard++) {
       if (!this.cur) {
         const base = nextSection(this.phase, this.prev);

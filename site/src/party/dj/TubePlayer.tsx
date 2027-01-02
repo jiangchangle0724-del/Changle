@@ -6,6 +6,7 @@ import { appleTouch } from "./device";
 import { REFUSALS, REFUSED, THERES } from "./out";
 import type { Speaker } from "./speaker/speaker";
 import { loadYt, tapFirst, Tube, type TubeStatus } from "./tube";
+import { oops } from "../../lib/oops";
 import { EmptyState } from "../../ui/EmptyState";
 import "./states.css";
 
@@ -184,6 +185,10 @@ export function TubePlayer({
       },
       // it won't start by itself (the browser wants a tap on it): the DJ plays on till it's heard
       blocked: () => back(0.6),
+      // (told to the site: nobody at a party can say what their iPad did)
+      again: (why) => oops("error", `dj tv: a tap asked for again, songs were heard already: ${why}`),
+      // (and while a slow line brings it)
+      slow: () => back(0.6),
       ended: (yt) => {
         const L = latest.current;
         if (L.target?.yt === yt && L.target.room) over(L.target.id);
@@ -437,7 +442,7 @@ export function TubePlayer({
         <div className="dj-tube-frame" ref={slot} />
       </div>
       <div className={`dj-tube-note ${status === "tap" || (mode === "next" && status === "ready" && !armed) ? "is-ask" : ""}`} role="status">
-        {status === "offline" ? <EmptyState tone="error" title={zh ? "没连上 YouTube，检查一下网络" : "Couldn't reach YouTube. Check your connection"} action={{ label: zh ? "再试一次" : "Try again", onClick: () => tube.current?.retry() }} /> : mode === "next" ? <NextNote status={status} armed={armed} zh={zh} /> : <OnNote status={held ? (v.full ? "paused" : "playing") : status} zh={zh} />}
+        {status === "offline" ? <EmptyState tone="error" title={zh ? "没连上 YouTube，正在自己重试。检查一下网络" : "Couldn't reach YouTube. Trying again by itself. Check your connection"} action={{ label: zh ? "现在就试" : "Try now", onClick: () => tube.current?.retry() }} /> : mode === "next" ? <NextNote status={status} armed={armed} zh={zh} /> : <OnNote status={held ? (v.full ? "paused" : "playing") : status} zh={zh} />}
       </div>
     </section>
   );
@@ -478,6 +483,13 @@ function OnNote({ status, zh }: { status: TubeStatus; zh: boolean }) {
       <>
         <Hand size={18} aria-hidden="true" />
         {tapFirst() ? (zh ? "点一下视频，开始放歌" : "Tap the video to start the music") : zh ? "点一下屏幕，开始放歌" : "Tap the screen to start the music"}
+      </>
+    );
+  if (status === "slow")
+    return (
+      <>
+        <Loader2 size={16} className="dj-spin" aria-hidden="true" />
+        {zh ? "网有点慢，这首正在加载，DJ 先接着放" : "The connection is slow. This song is loading, the DJ plays on till then"}
       </>
     );
   if (status === "ad")
