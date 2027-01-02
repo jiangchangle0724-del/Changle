@@ -5,9 +5,9 @@
 import { Fragment, render } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { fetched } from "../again";
-import { inWeChat, t, whenText } from "../i18n";
+import { downloads, inWeChat, t, whenText } from "../i18n";
 import { nowish } from "../now";
-import { downloads, saveFile } from "../save";
+import { saveFile } from "../save";
 import { useLang } from "./common";
 import { IconPrint } from "./icons-my";
 

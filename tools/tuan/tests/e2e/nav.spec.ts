@@ -354,8 +354,11 @@ test.describe("T66 #14 merchant startup", () => {
     await expect(page.locator(".wb-name")).toBeVisible();
     const cold = await links();
     expect(cold).toContainEqual(expect.stringMatching(/^\/tuan\/assets\/my-[A-Z0-9]+\.js$/));
+    // (what the app asks for once all of the page is here, translated.ts, isn't part of its start)
+    const app = [...scripts].find(path => path.includes("/app-"))!;
+    const [, late] = /addEventListener\("load",[^"]*import\("([^"]+)"\)/.exec(await (await request.get(app)).text())!;
     for (const path of scripts) {
-      if (!path.includes("/assets/") || path.includes("/app-")) continue;
+      if (!path.includes("/assets/") || path === app || path === late) continue;
       expect(cold).toContain(path);
     }
     expect([...buyer].some(path => path.includes("/my-"))).toBe(false);

@@ -6,8 +6,10 @@
  *   bash scripts/ios/hand.sh ways
  *
  * As it was on iOS 26.5 (2027-01-01): Safari prints a page (and asks first where it's printed a second time), and puts a day
- * for the calendar over the page, with a button that adds it. The app prints an empty sheet, whatever is on its page, and does
- * nothing at all with a link to a day.
+ * for the calendar over the page, with a button that adds it. The app prints an empty sheet, whatever is on its page. With a
+ * link to a day it does nothing at all, and by the sheet that takes a table or a picture nothing came up either; a day that
+ * the page has made a file of (`blob:`) it puts over the page just as Safari does, which is how 加到日历 goes there
+ * (ui/ToCalendar.tsx).
  */
 const LEADER = "test-session-leader-000000";
 
@@ -32,8 +34,9 @@ export default async (h) => {
     await h.js(`(document.querySelector("#x").onclick = () => { ${act} }, 1)`);
   };
   const link = (words, attrs) => put(`<a ${LOOKS} ${attrs}>${words}</a>`);
-  /** pressed, and seen twice: some take their time. Then put away, by what most of them have at the top left, or a press above them */
-  const way = async (name, what) => {
+  /** pressed, and seen twice: some take their time. Then put away, by what's at the top left of most of them, or a press above them; a day for the calendar by its tick, at the top right */
+  const DONE = { x: 364, y: 100 };
+  const way = async (name, what, close = { x: 37, y: 100 }) => {
     h.say(`-- ${name}`);
     try {
       await what();
@@ -43,7 +46,7 @@ export default async (h) => {
       await h.wait(5000);
       await h.shot(`${name}-later`);
       h.say("the page:", await h.js("location.pathname + ' ' + document.visibilityState + ' ' + (window.said ?? '')").catch((e) => String(e).split("\n")[0]));
-      await h.glass({ do: "tap", x: 37, y: 100 });
+      await h.glass({ do: "tap", ...close });
       await h.wait(2500);
       await h.shot(`${name}-after`);
     } catch (e) {
@@ -53,16 +56,19 @@ export default async (h) => {
   };
   const PAPER = `<style>.paper{display:none} @media print { body > :not(.paper) { display:none } .paper { display:block } }</style><div class="paper"><h1>On paper</h1><p>One line of it</p></div>`;
 
-  for (const where of ["app"]) {
+  for (const where of ["safari", "app"]) {
     await h.open("/tuan/my");
     if (where === "app") await h.app("温村好物商家");
     await h.wait(2000);
     await h.js(`(localStorage.setItem("changle.session", "${LEADER}"), localStorage.setItem("tuan.lang", "zh"), 1)`);
     h.say(`==== ${where}: standalone`, await h.js("String(navigator.standalone)"));
+    await way(`${where}-print-page`, () => button("prints this page", "print()"));
+    await way(`${where}-print-paper`, () => button("prints what's hidden", "print()", PAPER));
+    await way(`${where}-ics-link`, () => link("a link to a day", `href="${ics}"`), DONE);
     await way(`${where}-ics-share`, () => button("by the sheet", `fetch("${ics}").then((r) => r.text()).then((words) => navigator.share({ files: [new File([words], "pickup.ics", { type: "text/calendar" })] })).then(() => { window.said = "shared"; }, (e) => { window.said = String(e); })`));
-    await way(`${where}-ics-data`, () => button("as a file of the page's", `fetch("${ics}").then((r) => r.blob()).then((one) => { location.href = URL.createObjectURL(one); })`));
+    await way(`${where}-ics-data`, () => button("as a file of the page's", `fetch("${ics}").then((r) => r.blob()).then((one) => { location.href = URL.createObjectURL(one); })`), DONE);
     // (the last ones: they may open something the finger doesn't come back from)
-    await way(`${where}-ics-blank`, () => link("in a tab of its own", `href="${ics}" target="_blank"`));
+    await way(`${where}-ics-blank`, () => link("in a tab of its own", `href="${ics}" target="_blank"`), DONE);
     await way(`${where}-ics-webcal`, () => link("as a calendar", `href="webcal://127.0.0.1:8861${ics}"`));
   }
 };

@@ -1,12 +1,12 @@
 // A file the phone or the computer keeps: a spreadsheet of orders, a report, the codes to print, a picture.
 
-/**
- * Whether a download is one here. The app on an iPhone's home screen has none: a press leaves the page for another that shows
- * the file's name and little else. There the phone's own sheet takes the file, over the page: into 照片, 文件, a chat.
- */
-export const downloads = (): boolean => (navigator as Navigator & { standalone?: boolean }).standalone !== true;
+import { downloads } from "./i18n";
 
-/** Save a file under a name any computer takes (Windows won't have \ / : * ? " < > | in one). False: it's still to be saved, by a press of its own (that sheet comes up in a press, and not once the file took its time). */
+/**
+ * Save a file under a name any computer takes (Windows won't have \ / : * ? " < > | in one). Where there are no downloads, the
+ * phone's own sheet takes it, over the page: into 照片, 文件, a chat. False: it's still to be saved, by a press of its own (that
+ * sheet comes up in a press, and not once the file took its time).
+ */
 export async function saveFile(name: string, file: Blob): Promise<boolean> {
   const called = name.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").trim();
   const files = downloads() ? [] : [new File([file], called, { type: file.type })];

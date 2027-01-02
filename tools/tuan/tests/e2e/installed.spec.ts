@@ -2,7 +2,7 @@
 // leads back from what isn't ours. How the phone itself does it is played by a finger on Apple's simulator (scripts/ios/plays).
 import { expect, test, type Page } from "@playwright/test";
 import { SESSION } from "../accounts";
-import { order, phone, putAway, start } from "./help";
+import { DAY, order, phone, putAway, start } from "./help";
 
 test.afterEach(putAway);
 
@@ -68,6 +68,17 @@ test("a table, a picture and a page to print go by the phone's own sheet, and th
   await expect(page.getByRole("button", { name: "打印（PDF）" })).toBeVisible();
   await expect(page.locator("body > .paper")).toHaveCount(0);
   expect([left, new URL(page.url()).pathname]).toEqual([0, `/tuan/my/t/${id}`]);
+});
+
+test("a day for the calendar is handed over as a file the page has made: a link to one does nothing there", async ({ browser, request }) => {
+  const { url } = await start(request, { opensAt: Date.now() + 2 * DAY, closesAt: Date.now() + 4 * DAY });
+  const page = await phone(browser);
+  await sheet(page);
+  await page.goto(url);
+  const taken = page.waitForEvent("download");
+  await page.getByRole("link", { name: "加到日历" }).click();
+  expect((await taken).url()).toMatch(/^blob:/);
+  await expect(page).toHaveURL(url);
 });
 
 test("the code is in the mail: back from there, on a page the phone had to open afresh, it's the code that's asked for", async ({ browser }) => {

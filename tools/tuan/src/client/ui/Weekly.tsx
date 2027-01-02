@@ -219,7 +219,8 @@ function Draft({ plan }: { plan: Plan }) {
               ) : slot && <img class="poster-img" src={slot.url} alt={slot.name} width={1080} height={1440} />}
             </div>
             {!wechat && <div class="row">{slot && slot !== "failed" &&
-              <KeepPicture made={slot} class="btn btn-quiet">{t("posterSave")}</KeepPicture>}</div>}
+              // (by its place in the post, 1, 2…: an album keeps them in order)
+              <KeepPicture made={{ ...slot, name: slot.file.name }} class="btn btn-quiet">{t("posterSave")}</KeepPicture>}</div>}
           </div>
         ))}
         {!wechat && files.length === slots.length && navigator.canShare?.({ files }) && (

@@ -150,7 +150,7 @@ const MERCHANT_PAGES = {
 // group brings in all of it.
 const GROUPS = [
   // what every page has
-  { of: ["nav.ts", "pictures.ts", "api.ts", "again.ts", "halfway.ts", "i18n.ts", "track.ts", "look.ts", "ui/common.tsx", "ui/install.tsx", "ui/push.tsx", "ui/Slip.tsx", "ui/Ticket.tsx", "ui/confetti.ts", "ui/haptic.ts", "ui/clock.ts", "ui/lazy.tsx", "ui/pace.ts"], into: ["main.tsx", ...PAGES.map((one) => `ui/${one.from}.tsx`), "ui/LineWatch.tsx", "ui/photos.ts", "ui/Near.tsx", "ui/ShareSheet.tsx", "ui/flyer.ts", "ui/flyers.ts", "i18n-my.ts", "ui/arrows.ts", "ui/table-text.ts", "../engine/pdf-rows.ts"] },
+  { of: ["nav.ts", "pictures.ts", "api.ts", "again.ts", "halfway.ts", "i18n.ts", "track.ts", "look.ts", "ui/common.tsx", "ui/install.tsx", "ui/push.tsx", "ui/Slip.tsx", "ui/Ticket.tsx", "ui/ToCalendar.tsx", "ui/confetti.ts", "ui/haptic.ts", "ui/clock.ts", "ui/lazy.tsx", "ui/pace.ts"], into: ["main.tsx", ...PAGES.map((one) => `ui/${one.from}.tsx`), "ui/LineWatch.tsx", "ui/photos.ts", "ui/Near.tsx", "ui/ShareSheet.tsx", "ui/flyer.ts", "ui/flyers.ts", "i18n-my.ts", "ui/arrows.ts", "ui/table-text.ts", "../engine/pdf-rows.ts"] },
   // goods: how they're shown, sold and spoken of
   { of: ["ui/Good.tsx", "ui/Sale.tsx", "ui/Deals.tsx", "ui/Stamps.tsx", "ui/Ways.tsx", "ui/Tabs.tsx", "ui/fly.ts", "ui/ShopParts.tsx", "ui/CartLines.tsx"], into: ["ui/Home.tsx", "ui/Shops.tsx", "ui/Shop.tsx", "ui/Offer.tsx", "ui/GoodPage.tsx", "ui/Order.tsx", "ui/Me.tsx", "ui/Custom.tsx", "ui/Near.tsx", "ui/flyers.ts"] },
   // what buyers said of them, and the pictures sent with it (not on a group buy's own page, T167)

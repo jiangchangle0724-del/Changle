@@ -1205,6 +1205,11 @@ export const storedLang = (): Lang | null => {
 
 /** WeChat's own browser, WeCom's, and a mini program's pages all say so in the user agent. */
 export const inWeChat = (): boolean => /MicroMessenger/i.test(navigator.userAgent);
+/**
+ * Whether a download is one here. The app on an iPhone's home screen has none (T233): a press leaves the page for another that
+ * shows the file's name and little else.
+ */
+export const downloads = (): boolean => (navigator as Navigator & { standalone?: boolean }).standalone !== true;
 
 let lang: Lang = storedLang() ?? (inWeChat() || /^zh\b/i.test(navigator.language || "zh") ? "zh" : "en");
 const listeners = new Set<() => void>();

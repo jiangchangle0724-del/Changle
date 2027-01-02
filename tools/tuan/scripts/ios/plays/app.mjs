@@ -30,9 +30,9 @@ export default async (h) => {
     await h.tap("[data-press]");
     await h.wait(after);
   };
-  /** what the phone has put over the page is put away: by a press above it, and the page felt nothing of that */
-  const away = async (name) => {
-    await h.glass({ do: "tap", x: 200, y: 90 });
+  /** what the phone has put over the page is put away: by a press above it, or where its tick is, and the page felt nothing of that */
+  const away = async (name, where = { x: 200, y: 90 }) => {
+    await h.glass({ do: "tap", ...where });
     await h.wait(2000);
     await h.shot(`${name}-put-away`);
   };
@@ -76,7 +76,8 @@ export default async (h) => {
     await press(/加到日历/, 7000);
     await h.shot("calendar");
     h.check(await at(order), "a day for the calendar leaves the page where it is");
-    await away("calendar");
+    await away("calendar", { x: 364, y: 100 });
+    h.check(await h.js("!!document.querySelector('.ticket')"), "and the order is there under it");
   });
   await way("printer", async () => {
     await go(buy);
