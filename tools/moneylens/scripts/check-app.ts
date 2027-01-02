@@ -480,6 +480,30 @@ try {
   assert.equal(await page.getByRole("region", { name: "三步看清自己的钱", exact: true }).locator("ol > li").count(), 3);
   const begin = (await page.getByRole("button", { name: "导入第一份账单", exact: true }).boundingBox())!;
   assert.ok(begin.y + begin.height <= (await page.locator(".nav").boundingBox())!.y, "the first step is in sight before scrolling");
+  // Every other page of somebody who has only just begun says what will be on it, under a flower that has not opened, and leads
+  // to the import (Empty.tsx). And a budget can be set before there is any account: until 2 January 2027 a press on a category
+  // broke the page.
+  await page.getByRole("button", { name: "流水", exact: true }).click();
+  const bud = page.locator(".empty");
+  await bud.getByRole("heading", { name: "还没有交易", exact: true }).waitFor();
+  await screen(page, "empty-ledger");
+  await bud.getByRole("button", { name: "导入账单", exact: true }).click();
+  await page.locator("#statement-file").waitFor({ state: "attached" });
+  await back(page);
+  await page.getByRole("button", { name: "预算", exact: true }).click();
+  await bud.getByRole("heading", { name: "还不知道你平常花多少", exact: true }).waitFor();
+  await page.getByRole("button", { name: /^现在就定，挑一类/ }).click();
+  await page.locator(".budget-row").filter({ hasText: "外食" }).click();
+  await page.locator(".budget-editor input").fill("200");
+  await screen(page, "empty-budgets");
+  await page.getByRole("button", { name: "取消", exact: true }).click();
+  for (const [name, said] of [["看板", "还没有交易"], ["年度报告", "还没有交易"], ["旅行", "还没看到出门的日子"]] as const) {
+    await place(page, name);
+    await bud.getByRole("heading", { name: said, exact: true }).waitFor();
+    await bud.getByRole("button", { name: "导入账单", exact: true }).waitFor();
+  }
+  await page.getByRole("button", { name: "首页", exact: true }).click();
+  await homeTitle(page).waitFor();
   const firstVault = (await standing(page)).vault!;
   const opens = times("vault/open");
   await page.reload();
