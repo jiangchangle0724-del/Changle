@@ -51,9 +51,9 @@ def legs(w,name,mat,top,low=.06,off=.0022,hide=False,slope=0.,rim=.0006,smooth=2
         m=h.w(sd+'UpLeg',sd+'Leg',sd+'Foot',sd+'ToeBase')>.5; a,b=h.T[sd+'UpLeg'],h.T[sd+'Foot']; out=(h.v[:,0]*(1 if sd=='Left' else -1)-.09); y=h.v[:,1]; phi=np.where(m,np.minimum(top+slope*out-y,y-low),-1.); cx=lambda yy,a=a,b=b: a[0]+(b[0]-a[0])*np.clip((a[1]-yy)/(a[1]-b[1]),0,1); uv=lambda P,cx=cx,a=a: np.column_stack([(np.arctan2(P[:,0]-cx(P[:,1]),P[:,2]-.01)/(2*np.pi)+.5)*cells[0],P[:,1]/cells[1]]); w.shell(name+sd[0],phi,off,mat,smooth=smooth,uv=uv,rim=rim,hide=hide,edge=.006,only=[sd+'UpLeg',sd+'Leg',sd+'Foot',sd+'ToeBase','Hips'])
 def choker(w,y,mat,width=.010,name='choker',off=.0022,dip=.004):
     h=w.h; f=(h.w('Neck','Head','Spine2')>.5)&h.on&(h.v[:,1]>1.36)&(h.v[:,1]<1.56)&(np.abs(h.v[:,0])<.12); N2=Tube(h,h.t[f[h.t].all(1)],[[0,1.505,.004],[0,1.47,-.003],[0,1.43,-.008],[0,1.40,-.006]],na=120,step=.003,even=(4.,6.)); a=np.linspace(0,2*np.pi,61); Y=y-dip*np.cos(a); L=N2.at(np.interp(-Y,-N2.C[:,1],N2.u),a,off+.0016); L[:-1]=gaussian_filter1d(L[:-1],2.2,axis=0,mode='wrap'); L[-1]=L[0]; F=L-N2.at(np.interp(-Y,-N2.C[:,1],N2.u),a,-.02); w.ribbon(name,L,F/np.linalg.norm(F,axis=1,keepdims=True),width,mat,.0018,only=['Neck','Spine2']); return N2
-def suit(w,phi,mat,off=.0044,smooth=9,uv=None,name='dress',edge=.0026,bump=None,rim=.0044,hide=True):
+def suit(w,phi,mat,off=.0044,smooth=9,uv=None,name='dress',edge=.0026,bump=None,rim=.0044,hide=True,only=SK):
     """a stretchy piece straight on her trunk, cut by phi; the small relief of what's under it gone"""
-    h=w.h; v=h.v; tips=[v[m][np.argmax(v[m][:,2])] for m in (h.on&(h.w('Spine2','Spine1')>.5)&(np.sign(v[:,0])==g)&(np.abs(v[:,0])>.03)&(np.abs(v[:,0])<.15)&(v[:,1]>1.2)&(v[:,1]<1.34) for g in (-1,1))]; soft=np.clip(sum(np.exp(-(np.linalg.norm(v-t_,axis=1)/.030)**2) for t_ in tips),0,1); return w.shell(name,phi,off,mat,smooth=smooth,uv=uv,bump=bump,rim=rim,edge=edge,only=SK,soft=soft,hide=hide)
+    h=w.h; v=h.v; tips=[v[m][np.argmax(v[m][:,2])] for m in (h.on&(h.w('Spine2','Spine1')>.5)&(np.sign(v[:,0])==g)&(np.abs(v[:,0])>.03)&(np.abs(v[:,0])<.15)&(v[:,1]>1.2)&(v[:,1]<1.34) for g in (-1,1))]; soft=np.clip(sum(np.exp(-(np.linalg.norm(v-t_,axis=1)/.030)**2) for t_ in tips),0,1); return w.shell(name,phi,off,mat,smooth=smooth,uv=uv,bump=bump,rim=rim,edge=edge,only=only,soft=soft,hide=hide)
 def edging(w,P,N_,E,width,mat,name,keep=lambda q: True,thick=.0018,only=SK,lift=.0006):
     for i,c in enumerate(chainup(E)):
         c=np.array(c); q=P[c]
@@ -87,9 +87,9 @@ def ballet():
             q=np.linspace(0,1,110); a=d0+sg*(1 if k else -1)*q*2*np.pi*1.5; u=T2.L*(.985-.80*q); L=T2.at(u,a,.0018); F=L-T2.at(u,a,-.02); w.ribbon(f'calf{sd[0]}{k}',L,F/np.linalg.norm(F,axis=1,keepdims=True),.0078,'satin:f2c3cd',.0010,only=[sd+'Leg',sd+'Foot'],soft_w=2)
         c=T2.at(T2.L*.185,np.pi+.0,.004); bow(w,c,[0,0,-1.],[0,1,0],.030,'satin:f2c3cd',f'cbow{sd[0]}',tails=1.9,only=[sd+'Leg'])
     sandals(w,'satin:d79aa6'); w.skin(); w.save()
-def briefs(w,mat,top=1.0,leg=.835,off=.0046):
+def briefs(w,mat,top=1.0,leg=.835,off=.0046,only=('Hips','Spine','LeftUpLeg','RightUpLeg')):
     """what's under a skirt, or worn by itself: outfits.py's pants(), further off her, her skin gone right up to its edge (she turned, and it came through)"""
-    h=w.h; x=np.abs(h.v[:,0]); y=h.v[:,1]; phi=np.where(arms(h)<.2,np.minimum(top-y,y-(leg+.30*np.maximum(x-.06,0))),-1.); w.shell('shorts',phi,off,mat,smooth=12,rim=.0046,edge=.0022,only=['Hips','Spine','LeftUpLeg','RightUpLeg'])
+    h=w.h; x=np.abs(h.v[:,0]); y=h.v[:,1]; phi=np.where(arms(h)<.2,np.minimum(top-y,y-(leg+.30*np.maximum(x-.06,0))),-1.); w.shell('shorts',phi,off,mat,smooth=12,rim=.0046,edge=.0022,only=only)
 def halter():
     """新中式：墨绿织金的肚兜式吊带，颈后和背上各一条细带，低腰裹裙侧面开衩，腰上两圈珍珠链垂着流苏；金色高跟鞋，耳边一枝花"""
     h,w,T,yc,U=start('halter'); w.nail='nail:a9192b'; v=h.v; y=v[:,1]; x=np.abs(v[:,0]); z=v[:,2]; green='brocade:0c4a3a'
@@ -110,11 +110,11 @@ def mesh():
     h,w,T,yc,U=start('mesh'); w.nail='nail:14060a'; v=h.v; y=v[:,1]; x=v[:,0]; z=v[:,2]; A_=np.arctan2(x,z+.010); arm=arms(h); nk=np.hypot(x,z+.012)
     ok=h.w('Head')<.2
     # the net: from a high neck down to where the skirt begins
-    net=np.minimum.reduce([y-.93,1.462-y,(.30-arm)*.12]); net=np.where(ok,net,-1.); w.shell('net',net,.0036,'mesh:08070a',smooth=3,rim=.0006,hide=False,only=SK+['Neck','LeftArm','RightArm'],uv=lambda P: np.column_stack([np.arctan2(P[:,0],P[:,2]+.01)*.13,P[:,1]]))
+    net=np.minimum.reduce([y-.93,1.462-y,(.30-arm)*.12]); net=np.where(ok,net,-1.); w.shell('net',net,.0036,'mesh:08070a',smooth=3,rim=.0006,hide=False,uv=lambda P: np.column_stack([np.arctan2(P[:,0],P[:,2]+.01)*.13,P[:,1]]))
     # the bandages: over her bust, and two winding down and round to her hips
-    band=lambda mid,wide: wide-np.abs(y-mid); bust=np.minimum(y-(1.196+.030*np.sin(A_)),(1.360-.055*ss(np.abs(A_),.80,1.5)-.060*np.exp(-(A_/.15)**2))-y); w1=band(1.128+.072*np.sin(A_-.35),.020+.010*np.cos(A_)); w2=band(1.030+.060*np.sin(A_+2.5),.024); hip=np.minimum(y-.90,(1.018+.018*np.sin(A_+.4))-y); tie=np.minimum(.017-np.abs(x-.0),np.minimum(y-1.28,1.452-y)); tie=np.where(z>0,tie,-1.); coll=np.minimum(1.462-y,y-1.436)
-    phi=np.maximum.reduce([bust,w1,w2,hip,tie,np.where(h.w('Neck','Spine2')>.5,coll,-1.)]); phi=np.where(ok,np.minimum(phi,armless(h)),-1.); P,N_,E=suit(w,phi,'bandage:0b0a0d',off=.0068,smooth=9,name='dress',edge=.0026,uv=lambda P: np.column_stack([np.arctan2(P[:,0],P[:,2]+.01)*.13,P[:,1]])); w.hide&=y<1.40
-    w.skirt(T,.955,.915,.205,1.06,nu=76,nv=13,weight=.55,bend=.60,air=.4,keep=70); w.shapes(); w.meta['layers']=[dict(mat='bandage:0b0a0d',off=0,to=1)]; briefs(w,'bandage:0b0a0d',1.02,.832); boots(w,'patent',top=.640); w.skin(); w.save()
+    band=lambda mid,wide: wide-np.abs(y-mid); bust=np.minimum(y-(1.196+.030*np.sin(A_)),(1.360-.055*ss(np.abs(A_),.80,1.5)-.060*np.exp(-(A_/.15)**2))-y); w1=band(1.128+.072*np.sin(A_-.35),.020+.010*np.cos(A_)); w2=band(1.044+.078*np.sin(A_+2.5),.027); hip=np.minimum(y-.90,1.027+.045*ss(A_,-2.6,-2.0)*(1-ss(A_,.35,.8))-y); tie=np.minimum(.017-np.abs(x-.0),np.minimum(y-1.28,1.452-y)); tie=np.where(z>0,tie,-1.); coll=np.minimum(1.462-y,y-1.436)
+    phi=np.maximum.reduce([bust,w1,w2,hip,tie,np.where(h.w('Neck','Spine2')>.5,coll,-1.)]); phi=np.where(ok,np.minimum(phi,armless(h)),-1.); P,N_,E=suit(w,phi,'bandage:0b0a0d',off=.0068,smooth=9,name='dress',edge=.0026,only=None,uv=lambda P: np.column_stack([np.arctan2(P[:,0],P[:,2]+.01)*.13,P[:,1]])); w.hide&=y<1.40
+    w.skirt(T,.955,.915,.205,1.06,nu=76,nv=13,weight=.55,bend=.60,air=.4,keep=70); w.shapes(); w.meta['layers']=[dict(mat='bandage:0b0a0d',off=0,to=1)]; briefs(w,'bandage:0b0a0d',1.02,.832,only=None); boots(w,'patent',top=.640); w.skin(); w.save()
 def chain():
     """银链：银色金属片吊带垂成荡领，整个背露着，只有几条细链；低腰银灰皮短裤，腰链，腿上一层水钻渔网；银色高跟鞋"""
     h,w,T,yc,U=start('chain'); w.nail='nail:8f95a6'

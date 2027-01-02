@@ -15398,6 +15398,45 @@ test("dj: the dancer on the big screen, the host's switch (Steve on Nov 18: \"�
   ok(!nothing(g("p1", "dancer", { on: true })) && dv("p2").dancer === true, "the host turns her on again");
 });
 
+test("dj: she comes up to the glass, and changes (Steve on Jan 1: 可以让人物前进后退…感觉人物像是能走出屏幕撩你的感觉): any phone calls her over, once in forty seconds for the room; any phone has her change; neither with her off, nor before the night starts", () => {
+  const e = new RoomEngine(freshRoom("DJCL", clock), host);
+  e.screenHello("tv-cl", true, "dj");
+  for (const [p, n] of [
+    ["p1", "Amy"],
+    ["p2", "Ben"],
+  ])
+    e.hello(p, n, false);
+  e.flush();
+  const dv = (pid: string) => e.view(pid).game as V<"dj">;
+  const g = (pid: string, x: string, rest: Record<string, unknown> = {}) => {
+    e.act(pid, { a: "g", g: { x, ...rest } });
+    return e.flush();
+  };
+  const nothing = (o: Output) => !o.changed && !o.light && !o.persist && o.events.length === 0;
+  e.screenAct("tv-cl", { x: "live", source: "fake" });
+  e.flush();
+  ok(dv("p2").closer === 0 && dv("p2").wear === 0, "nobody's called her yet, and she's in what the song goes with");
+  const o = g("p2", "closer");
+  ok(o.events.some((x) => x.k === "fx" && x.fx === "closer" && x.pid === "p2") && dv("p1").closer === clock, "anyone calls her: the big screen hears it and who did, every phone sees when");
+  ok(nothing(g("p1", "closer")), "again straight away, from anyone: nothing (she's on her way)");
+  clock += 39_000;
+  ok(nothing(g("p1", "closer")), "39 s on: not yet");
+  clock += 1_500;
+  ok(!nothing(g("p1", "closer")) && dv("p2").closer === clock, "after 40 s she comes again");
+  ok(!nothing(g("p2", "wear")) && dv("p1").wear === 1, "换一套: the next of what goes with the song");
+  ok(nothing(g("p1", "wear")) && dv("p1").wear === 1, "a second tap in the same moment: still that one");
+  clock += 4_500;
+  ok(!nothing(g("p1", "wear")) && dv("p2").wear === 2, "and the next");
+  g("p1", "dancer", { on: false });
+  clock += 60_000;
+  ok(nothing(g("p2", "closer")) && nothing(g("p2", "wear")), "with her turned off: nothing");
+  g("p1", "dancer", { on: true });
+  g("p1", "phase", { phase: "end" });
+  ok(nothing(g("p2", "closer")), "nor once the night's over");
+  g("p1", "again");
+  ok(dv("p2").wear === 2, "another set: she keeps what she has on");
+});
+
 test("dj: songs from the phones (Steve on Nov 13: \"要允许所有玩家都可以上传自己的歌上去，不仅是host\"): a song file a phone sent goes on the 歌单 as theirs the moment the big screen has it, plays whole like a YouTube one, the next after it; one the big screen had already goes on theirs too; one the big screen no longer has is skipped", () => {
   const e = new RoomEngine(freshRoom("DJPS", clock), host);
   e.screenHello("tv-ps", true, "dj");
