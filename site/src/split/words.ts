@@ -1165,6 +1165,17 @@ export const W = {
   // 代付 (Steve, 2026-12-25: 他愿意把别人的一起付了; 2026-12-30: 里面只会有一个谁替他付的选项，并且点完后把他们两个人合成同一个; Cover.tsx)
   cover: { zh: "代付", en: "Pay for someone" },
   coverWho: { zh: "谁替{who}付？", en: "Who pays for {who}?" },
+  // (from the ledger's own page, the other way round: Steve, 2027-01-01, 这个上面应该要有一个替别人支付的选项)
+  coverFor: { zh: "替别人付", en: "Pay for others" },
+  coverPayer: { zh: "谁来付", en: "Who pays" },
+  coverWhom: { zh: "替谁付", en: "For whom" },
+  coverWhomHint: { zh: "可以选几个", en: "Pick one or more" },
+  coverForPick: { zh: "点一下要替谁付", en: "Tap who it's for" },
+  coverNobody: { zh: "别人都没有要转的了", en: "Nobody else has anything to pay" },
+  coverMany: { zh: "这 {n} 个人", en: "these {n} people" },
+  // (English has two: 小北 pays, you pay)
+  coverForOne: { zh: "{who}替{whom}付 {amount}", en: "{who} pays {amount} for {whom}" },
+  coverForUs: { zh: "{who}替{whom}付 {amount}", en: "{who} pay {amount} for {whom}" },
   coverSelf: { zh: "不用 TA 转了", en: "Lets it go" },
   coverOne: { zh: "{who}合成一个，后面记的账也算在一起", en: "{who} count as one from here on" },
   coverBetween: { zh: "随时能拆开。他们之间还不还，自己商量，这里不记。", en: "You can split them up at any time. Whether it is paid back is up to them. It isn't kept here." },

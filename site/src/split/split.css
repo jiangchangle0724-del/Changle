@@ -1372,13 +1372,26 @@ button.split-hero-world:active > .split-turning {
 /* 一桌人 (Seats.tsx): everyone as their face, with where they stand under it, in one row that slides
    sideways when it is long; the empty seat at its end, 邀请, stays in sight. The ring says owed or
    owing too, and the sign before the sum, so the colour never says it alone */
+/* (over the faces: how many they are at one end, 替别人付 at the other while there is something to pay) */
+.split-seats-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-block: calc(-1 * var(--space-1));
+  white-space: nowrap;
+}
+.split-seats-head > .ui-button {
+  flex: none;
+  padding-inline: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+}
 .split-seats-all {
   display: flex;
   align-items: center;
   gap: var(--space-1);
   width: fit-content;
   min-height: var(--tap);
-  margin-block: calc(-1 * var(--space-1));
   padding: 0 var(--space-2) 0 0;
   border: 0;
   border-radius: var(--r-small);
@@ -3715,6 +3728,37 @@ button.split-book {
 .split-cover-ends {
   display: grid;
   gap: var(--space-3);
+}
+/* (who pays: the faces as on 记一笔's 谁付的, from one side of the sheet to the other) */
+.split-cover-payers {
+  --row: calc(var(--space-12) + var(--space-8));
+  margin-inline: calc(-1 * var(--gutter));
+  padding-inline: calc(var(--gutter) - var(--space-1));
+}
+.split-cover-payers.is-long {
+  --edges: linear-gradient(to right, black calc(100% - var(--space-8)), transparent);
+}
+.split-cover-payers .split-cell {
+  width: calc(var(--space-12) + var(--space-3));
+}
+.split-cover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--tap);
+}
+.split-cover-head > .split-subhead {
+  margin: 0;
+}
+.split-cover-head small {
+  margin-inline-start: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+.split-cover-head > .ui-pill {
+  flex: none;
+  white-space: nowrap;
 }
 .split-cover-ends > .split-adjust-is {
   margin: 0;
