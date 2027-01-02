@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { SESSION } from "../accounts.ts";
-import { catchCopies, copied, fits, order, phone, putAway, start, still } from "./help.ts";
+import { as, catchCopies, copied, fits, order, phone, putAway, start, still } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -53,8 +53,9 @@ test("on paper: that list, and what goes into which bag, with a box to tick befo
   const { id, slug } = await start(request, { title: "周末的团" });
   await order(request, id, { name: "王小美", phone: "6045550195" }, [["五常大米", 2000], ["土鸡蛋", 1000]], { note: "米要新的" });
   const two = await order(request, id, { name: "李雷", phone: "6045550196" }, [["五常大米", 1000]]);
-  expect((await request.post(`/tuan/api/my/offers/${id}/orders/${two.order.code}`, { headers: { authorization: `Bearer ${SESSION.leader}` }, data: { do: "paid", on: true } })).ok()).toBe(true);
-  const page = await phone(browser, { session: SESSION.leader, viewport: { width: 1280, height: 900 } });
+  const paid = await request.post(`/tuan/api/my/orders/${two.order.code}`, { headers: as(SESSION.leader), data: { do: "paid", on: true, code: two.order.code, expectedRev: 0, expectedDue: 3800 } });
+  expect(paid.ok(), await paid.text()).toBe(true);
+  const page = await phone(browser, { session: SESSION.leader, viewport: { width: 1280, height: 900 }, hasTouch: false, isMobile: false });
   // (the computer's own window for it can't be looked into: what's there for it is)
   await page.addInitScript(() => {
     window.print = () => Reflect.set(window, "printed", ((Reflect.get(window, "printed") as number | undefined) ?? 0) + 1);
