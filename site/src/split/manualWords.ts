@@ -123,7 +123,7 @@ export const GUIDE: Part[] = [
         why: { zh: "照片跟着这一笔留着，以后对账有凭据。一次能选好几张，每张记一笔。", en: "The photo stays with the expense, so there's proof later. Pick several at once and each becomes its own." },
         how: [
           { zh: "点「拍小票」，拍一张，或者从相册里选。", en: "Tap “Receipt”, then take a photo or pick some." },
-          { zh: "看一眼金额对不对，不对就改。", en: "Check the amounts, and fix any that are off." },
+          { zh: "看一眼金额对不对。不对就直接输对的，原来的会换掉。", en: "Check the amounts. If one is off, just type the right one over it." },
           { zh: "点最下面的按钮，全部记上。", en: "Tap the button at the bottom to save them all." },
         ],
         note: { zh: "存照片要登录。会员的金额由 AI 从小票上读，不是会员就自己填一下，照片一样留着。", en: "Photos need a sign-in. For members, AI reads the amount off the receipt. Everyone else types it in, and the photo is kept all the same." },
@@ -199,7 +199,7 @@ export const GUIDE: Part[] = [
         name: { zh: "改、删、再记一笔一样的", en: "Change, delete, repeat" },
         why: { zh: "记错了随时能改。每次都买的东西，不用从头再记。", en: "Mistakes are easy to fix, and what you buy every time needn't be typed again." },
         how: [
-          { zh: "点那一笔，就能改。", en: "Tap an expense to change it." },
+          { zh: "点那一笔，就能改。金额不对，直接输新的。", en: "Tap an expense to change it. If the amount is wrong, just type the new one." },
           { zh: "把它往左滑：「再记一笔」照着记一笔一样的，「删除」是删掉。", en: "Slide it to the left: “Record again” makes another like it, and “Delete” removes it." },
           { zh: "删错了，马上点「撤销」。", en: "Deleted the wrong one? Tap “Undo”." },
         ],
@@ -291,14 +291,14 @@ export const GUIDE: Part[] = [
       },
       {
         id: "cover",
-        name: { zh: "代付：一个人替另一个人付", en: "One person pays for another" },
-        why: { zh: "情侣、室友、兄妹，一个人愿意把两份一起转了，就不用转两次。", en: "Couples, flatmates, siblings: one of them pays for both, in one transfer." },
+        name: { zh: "替别人付", en: "Pay for others" },
+        why: { zh: "情侣、室友、兄妹，一个人愿意把几份一起转了，就不用各转各的。你请客也行，点「全选」。", en: "Couples, flatmates, siblings: one of them pays for everyone, in one transfer. Your treat? Tap “Everyone”." },
         how: [
-          { zh: "在结清里点开要别人替付的那一笔，点「代付」。", en: "Open the transfer someone else will pay, and tap “Pay for someone”." },
-          { zh: "点一下谁来付，再点「就这样」。", en: "Tap who pays, then “Save”." },
-          { zh: "从这以后两个人合成一个：一个头像、一个数、一笔转账，后面记的账也算在一起。想分开，点那个头像，再点「拆开」。", en: "From then on the two count as one: one face, one sum, one transfer, for whatever is added later too. To undo it, tap that face, then “Split up”." },
+          { zh: "在账目那一页，点头像上面的「替别人付」。", en: "On the ledger's page, tap “Pay for others” over the faces." },
+          { zh: "「谁来付」本来就是你，不是你就换一个。「替谁付」点要替的人，可以点几个，再点「就这样」。", en: "“Who pays” starts with you: tap someone else if it isn't. Under “For whom”, tap everyone it's for, then “Save”." },
+          { zh: "从这以后合成一个：一个头像、一个数，该转的一起转，后面记的账也算在一起。想分开，点那个头像，再点「拆开」。", en: "From then on you count as one: one face, one sum, one transfer, for whatever is added later too. To undo it, tap that face, then “Split up”." },
         ],
-        note: { zh: "他们两个人之间还不还，自己商量，这里不记。", en: "Whether they pay each other back is up to them. It isn't kept here." },
+        note: { zh: "点一个人的头像，或者结清里的一笔，也有「代付」，选谁替 TA 付。他们之间还不还，自己商量，这里不记。", en: "There's “Pay for someone” on a person's face and on a transfer too: pick who pays for them. Whether it's paid back is up to them. It isn't kept here." },
         shots: ["cover"],
       },
       {
