@@ -117,9 +117,13 @@ test("a search's goods and 为你推荐 have it too, and in another tab the coun
   const other = await page.context().newPage();
   await other.goto("/tuan/me");
   await page.goto("/tuan/");
+  // (what's on the page already is looked through at once, and the server's answer takes its place a moment later: a tap just
+  // as it does would be on neither, which no finger is quick enough for)
+  const answered = page.waitForResponse(/\/tuan\/api\/search\?/);
   await page.getByRole("searchbox").fill("五常大米");
-  // (the home's own goods stand there until what was found takes their place: a tap just then would be on neither)
+  await answered;
   await expect(page.getByRole("heading", { name: /^找到的商品/ })).toBeVisible();
+  await still(page);
   const found = page.locator("section[aria-labelledby='home-goods'] .good-cell").first();
   await found.getByRole("button", { name: /^加一袋 五常大米/ }).click();
   await expect(badge(page)).toHaveText("1");
