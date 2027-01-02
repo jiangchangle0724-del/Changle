@@ -14,6 +14,7 @@ import field
 import figure as F
 import human as H
 import quads
+from cloth import ramp
 from human import BN, BODY, N, V, W, bw, unit
 
 OUT = Path(__file__).resolve().parent.parent.parent / "assets" / "coach"
@@ -44,7 +45,7 @@ RIM_IN, RIM, FOLD = 13352, 6785, 6874
 LIPS = [537, 520, 474, 468, 509, 467, 466, 455, 362, 5342]
 LOW = 540  # where they meet, on the lower lip
 MAW = [554, 571, 588, 605, 622]  # inwards
-LASH = {"girl": dict(n=(30, 12), len=(0.0066, 0.0026), wide=0.00018), "boy": dict(n=(22, 8), len=(0.0050, 0.0022), wide=0.00020)}
+LASH = {"girl": dict(n=(42, 14), len=(0.0054, 0.0019), wide=0.00015), "boy": dict(n=(26, 6), len=(0.0034, 0.0013), wide=0.00016)}
 
 NB = quads.neighbours(BODY)
 _twin = None
@@ -109,6 +110,25 @@ def shut_lips(w, press=0.0003, at=2.4):
     return w
 
 
+def upper(w, mouth):
+    """which points are the upper lip's side of the mouth"""
+    r = ring(LIPS[0])
+    P = w[r]
+    x = np.abs(P[:, 0])
+    o = np.argsort(x)
+    mid = np.interp(np.abs(w[:, 0]), x[o], np.convolve(np.pad(P[o, 1], 4, mode="edge"), np.ones(9) / 9, "valid"))
+    up = w[:, 1] > mid
+    for i in LIPS + MAW:
+        q = ring(i)
+        m, X = len(q), w[q][:, 0]
+        a, b = int(np.argmin(X)), int(np.argmax(X))
+        one, two = ([q[(a + k) % m] for k in range(((b - a) % m) + 1)], [q[(b + k) % m] for k in range(((a - b) % m) + 1)])
+        if w[one][:, 1].mean() < w[two][:, 1].mean():
+            one, two = two, one
+        up[two], up[one] = False, True
+    return up
+
+
 def maw():
     """how deep inside the mouth each point is: 0 outside and where the lips meet, 1 a centimetre in and further"""
     k, seen, edge, n = np.zeros(N), set(ring(LIPS[0])) | set(ring(LIPS[1])), [j for j in ring(MAW[0])], 1
@@ -167,6 +187,18 @@ def ours(w_rows=slice(None)):
             o[:, rig.N[n]] += W[:, i] * q
     o[W.sum(1) < 0.5, rig.N["head"]] = 1
     return (o / o.sum(1, keepdims=True))[w_rows]
+
+
+def young(d, lip, rounds=14):
+    """a look's shifts, evened out over the cheeks and round the mouth: skin this young moves without a crease"""
+    free = (lip >= 9) & (np.abs(d).max(1) + 1 > 0)
+    free[np.setdiff1d(np.arange(N), bw)] = False
+    e = np.array([(a, b) for a in np.where(free)[0] for b in NB[a]])
+    k = np.bincount(e[:, 0], minlength=N)
+    for _ in range(rounds):
+        s = np.stack([np.bincount(e[:, 0], d[e[:, 1], i], minlength=N) for i in range(3)], 1)
+        d = np.where(free[:, None], d * 0.4 + 0.6 * s / np.maximum(k, 1)[:, None], d)
+    return d
 
 
 # ---------- the pieces that aren't skin
@@ -317,14 +349,10 @@ def skin(sex):
     return dict(p=p, w=w, M=M, v=v, t=t, n=n, mouth=mouth, eyes=eyes)
 
 
-def make(sex, quick=False):
-    import headpack
-    import rig
-
-    h = skin(sex)
-    w, M, v, t, n, mouth, eyes = (h[k] for k in ("w", "M", "v", "t", "n", "mouth", "eyes"))
-    rng = np.random.default_rng(5)
-    share = head_share()[:, None] * h["p"]["s"] * np.array([1.0, 1.0, 1.0])
+def looks(h):
+    """how far each point of the body goes for each of a face's shapes; which ring of the lips it's on (0: where they meet; 12: none; -1: inside); what's inside"""
+    w, mouth = h["w"], h["mouth"]
+    share = head_share()[:, None] * h["p"]["s"] * np.ones(3)
     share[:, 0] *= 1 - 0.34 * maw()
     raw = {m: sum(k * H.target(x) for x, k in p) * share for m, p in MORPHS.items()}
     # the mouth's inside; and how many rings out of where the lips meet each point is
@@ -337,6 +365,58 @@ def make(sex, quick=False):
         deep[edge] = 1
         edge = list({j for i in edge for j in NB[i]} - seen)
     lip[deep > 0] = -1
+    for m, thin in (("smile", 0.20), ("grin", 0.10), ("cheek", 0)):
+        raw[m] = young(raw[m], lip)
+        k = (lip >= 0) & (lip < 9)
+        raw[m][k, 1] -= (w[k, 1] - mouth[1]) * thin
+    # a smile as people have it: closed, its corners a little lower than MakeHuman's; showing teeth, wide, the lower lip round under them
+    # (not down to a point), the upper one lifted off them
+    x, y = np.abs(w[:, 0]), w[:, 1] - mouth[1]
+    front = ramp(0.020, 0.008, mouth[2] - w[:, 2])
+    raw["smile"][:, 1] *= 1 - 0.26 * front
+    up = upper(w, mouth)
+    low, high = np.where(up, 0, ramp(-0.036, -0.014, y)) * front, np.where(up, ramp(0.026, 0.011, y), 0) * front
+    r = np.array(ring(LIPS[0]))
+    for m, wider, rise, bend in (("smile", 0.0, 0.0, (1.8, 1.8)), ("grin", 0.0030, 0.0014, (2.1, 2.6))):
+        g = raw[m]
+        half = x[r].max()
+        g[:, 0] += np.sign(w[:, 0]) * wider * np.clip(x / half, 0, 1) * np.maximum(low, high)
+        P = (w + g)[r] - [0, mouth[1], 0]
+        wide = np.abs(P[:, 0]).max()
+        corner = P[np.abs(P[:, 0]) > wide * 0.97, 1].mean()
+        for part, k, by_, n in ((up[r], high, rise, bend[0]), (~up[r], low, 0.0, bend[1])):
+            q = P[part]
+            o = np.argsort(np.abs(q[:, 0]))
+            qx, qy = np.abs(q[o, 0]), q[o, 1]
+            mid = qy[qx < 0.0035].mean()
+            by = mid + by_ + (corner - mid - by_) * np.linspace(0, 1, 40) ** n - np.interp(np.linspace(0, 1, 40) * wide, qx, qy)
+            g[:, 1] += np.interp(np.abs(w[:, 0] + g[:, 0]) / wide, np.linspace(0, 1, 40), by, right=0.0) * k
+    # eyes shut: the upper lid comes all the way down to the lower one, over the ball and not through it
+    for S, (c, rad) in h["eyes"].items():
+        g = raw["shut" + S]
+        U, L = lids(w, S)
+        a, b = (w + g)[U], (w + g)[L]
+        o, q = np.argsort(a[:, 0]), np.argsort(b[:, 0])
+        gap = a[o, 1] - np.interp(a[o, 0], b[q, 0], b[q, 1]) + 0.0003
+        k = np.clip(1 + gap / np.maximum(-g[np.array(U)[o], 1], 0.0015), 0.5, 2.2)
+        near = np.linalg.norm((w - c) * [0.8, 1, 1], axis=1) < rad * 2.2
+        down = near & (g[:, 1] < -1e-5) & (w[:, 1] > c[1] - 0.004)
+        g[down] *= np.interp(w[down, 0], w[np.array(U)[o], 0], np.convolve(np.pad(k, 2, mode="edge"), np.ones(5) / 5, "valid"))[:, None]
+        p = w + g - c
+        d = np.linalg.norm(p, axis=1)
+        out = near & (d < rad + 0.0009) & (p[:, 2] > 0) & (lip > 9)
+        g[out] += p[out] / d[out, None] * (rad + 0.0009 - d[out])[:, None]
+    return raw, lip, deep
+
+
+def make(sex, quick=False):
+    import headpack
+    import rig
+
+    h = skin(sex)
+    w, M, v, t, n, mouth, eyes = (h[k] for k in ("w", "M", "v", "t", "n", "mouth", "eyes"))
+    rng = np.random.default_rng(5)
+    raw, lip, deep = looks(h)
     lip, deep = M @ lip, M @ deep > 0.45
     inside = deep[t].all(1)
     # where it is in the picture: round the head, most of it for the front
@@ -359,9 +439,12 @@ def make(sex, quick=False):
     ao[deep] *= 0.55
     import bare
 
-    wt = M @ bare.hang(sex)[:, : rig._BODY]
+    # (the picture's laid on the face with its eyes shut, when nothing of the lids is folded away: what's painted on them stays as it was)
+    asleep = w + raw["shutR"] + raw["shutL"]
+    flat_ = M @ asleep
+    wt = M @ (ours() if quick else bare.hang(sex)[:, : rig._BODY])
     D = moved(v, t, n, {m: M @ d for m, d in raw.items()})
-    base = dict(v=v, nrm=n, w=wt / wt.sum(1, keepdims=True), ao=ao, uv=uvs(v), tag=np.clip((12 - lip) / 13, 0, 1), d=D)
+    base = dict(v=v, nrm=n, w=wt / wt.sum(1, keepdims=True), ao=ao, uv=uvs(flat_), tag=np.clip((12 - lip) / 13, 0, 1), d=D)
     # (a point on the seam at the back is at both ends of the picture)
     tt = t[~inside].copy()
     ids = np.where((np.abs(v[:, 0]) < 1e-5) & (v[:, 2] < z0))[0]
@@ -382,7 +465,7 @@ def make(sex, quick=False):
     low = np.unique(np.array(H.GROUP("helper-lower-teeth")))
     zs = w[low][:, 2]
     fr, bk = low[zs > np.quantile(zs, 0.8)], low[zs < np.quantile(zs, 0.2)]
-    for lower, back in ((False, V(0, -0.0042, -0.0115)), (True, V(0, -0.0044, -0.0142))):
+    for lower, back in ((False, V(0, -0.0042, -0.0115)), (True, V(0, -0.0054, -0.0162))):
         q, tt, gum, dark = teeth(mouth, back, lower)
         nn = quads.normals(q, tt)
         # the lower row goes with the jaw, as MakeHuman's own teeth do
@@ -399,8 +482,8 @@ def make(sex, quick=False):
     # ---- the face seen from ahead (m, from between the eyes): where that is in the picture, and the lines on it
     o = V(0, eyes["R"][0][1])
     used = np.unique(t[~inside])
-    front = used[(n[used, 2] > 0.05) & (v[used, 2] > z0 + 0.02)]
-    P, uv = v[front][:, :2] - o, uvs(v[front])
+    front = used[(quads.normals(flat_, t)[used, 2] > 0.05) & (v[used, 2] > z0 + 0.02)]
+    P, uv = flat_[front][:, :2] - o, uvs(flat_[front])
     gx, gy = (-0.084, 0.084, 29), (-0.110, 0.110, 37)
     G = np.array([(x, y) for y in np.linspace(*gy) for x in np.linspace(*gx)])
     g = LinearNDInterpolator(P, uv)(G)
@@ -410,7 +493,9 @@ def make(sex, quick=False):
     lines = {"lip": flat(quads.iso(v, t[~inside], lip, 7.45, v[:, :2])), "part": flat(w[ring(LIPS[0])])}
     for S in "RL":
         for name, i in (("rim", RIM), ("rimIn", RIM_IN), ("fold", FOLD)):
-            lines[name + S] = flat(w[[j if S == "R" else twin()[j] for j in ring(i)]])
+            lines[name + S] = flat(asleep[[j if S == "R" else twin()[j] for j in ring(i)]])
+        # (and where the lids' edge is with the eye open, for the shade they throw on it)
+        lines["open" + S] = flat(w[[j if S == "R" else twin()[j] for j in ring(RIM_IN)]])
     r5 = lambda q: [round(float(x), 5) for x in q]
     meta = dict(
         who=sex, eyes={S: r5([*c, r]) for S, (c, r) in eyes.items()}, uv=dict(z=r5([z0])[0], lo=r5([lo])[0], hi=r5([hi])[0], th=r5([th])[0]), mid=r5([0, o[1]]),

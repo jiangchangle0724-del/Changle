@@ -20,6 +20,39 @@ export interface Fit {
   skirt?: readonly [down: number, wide: number];
 }
 
+/** A body's shape, for what its hands stay out of: round bars, each [half its width, up, forwards, how thick] in the chest's space (the last
+ * two: the hips'); the neck [up, forwards, up, forwards, thick below, thick above]; the head [x, up, forwards, x, up, forwards, thick, thick] in
+ * its own. Measured off the two of them (art/coach/human.py), skin and hair. */
+interface Shape {
+  trunk: readonly (readonly [number, number, number, number])[];
+  neck: readonly [number, number, number, number, number, number];
+  head: readonly (readonly [number, number, number, number, number, number, number, number])[];
+  arm: readonly [number, number, number];
+  leg: readonly [number, number, number];
+}
+const SHAPES: { girl: Shape; boy: Shape } = {
+  girl: {
+    trunk: [[0.114, 0.257, -0.021, 0.079], [0.064, 0.157, 0.004, 0.107], [0.050, 0.124, 0.050, 0.050], [0.044, 0.010, 0.009, 0.083], [0.055, 0.107, 0.014, 0.084], [0.076, -0.012, -0.003, 0.102]],
+    neck: [0.342, -0.024, 0.427, -0.011, 0.060, 0.040],
+    head: [[0, 0.136, -0.012, 0, 0.136, 0.018, 0.093, 0.093], [-0.030, 0.066, 0.062, 0.030, 0.066, 0.062, 0.046, 0.046], [0, 0.034, 0.036, 0, 0.012, 0.070, 0.046, 0.034]],
+    arm: [0.048, 0.038, 0.027],
+    leg: [0.092, 0.056, 0.038],
+  },
+  boy: {
+    trunk: [[0.112, 0.265, -0.022, 0.079], [0.062, 0.154, 0.001, 0.111], [0.034, 0.063, 0.005, 0.106], [0.028, -0.037, 0.014, 0.097], [0.028, 0.071, 0.014, 0.096], [0.033, -0.036, 0.001, 0.109]],
+    neck: [0.273, -0.024, 0.434, -0.013, 0.066, 0.048],
+    head: [[0, 0.142, -0.018, 0, 0.142, 0.014, 0.094, 0.094], [-0.030, 0.066, 0.058, 0.030, 0.066, 0.058, 0.049, 0.049], [0, 0.034, 0.030, 0, 0.010, 0.066, 0.049, 0.037]],
+    arm: [0.056, 0.046, 0.032],
+    leg: [0.099, 0.062, 0.046],
+  },
+};
+/** And the figure the moves were made on: a bigger head, a slimmer trunk. A hand put on it, or near it, goes as near the real one. */
+const MADE = (b: number): { trunk: Shape["trunk"]; neck: Shape["neck"]; head: Shape["head"] } => ({
+  trunk: [[0.095 + b, 0.238, -0.013, 0.050], [0.044 + b, 0.135, -0.007, 0.101], [0.050 + b * 0.6, 0.124 + b, 0.050 - b * 0.7, 0.050], [0.036, -0.030, -0.002, 0.099], [0.048, 0.020, -0.004, 0.100], [0.054, -0.030, -0.022, 0.100]],
+  neck: [0.270, -0.012, 0.400, 0.004, 0.050, 0.047],
+  head: [[0, 0.136, -0.008, 0, 0.138, -0.004, 0.133, 0.133], [-0.030, 0.076, 0.034, 0.030, 0.076, 0.034, 0.092, 0.092], [0, 0, 0.048, 0, 0.026, 0.048, 0.044, 0.044]],
+});
+
 const SIDES = ["R", "L"] as const;
 type Side = (typeof SIDES)[number];
 const HIP_DROP = 0.04;
@@ -93,8 +126,10 @@ export class Body {
   private lastFeet = { R: 0, L: 0 };
   private pressure = 0;
   private fit: Fit = {};
-  private readonly boy: boolean;
-  private readonly hat: readonly [number, number] | null;
+  private readonly shape: Shape;
+  private readonly made: ReturnType<typeof MADE>;
+  private readonly was = { trunk: new Float64Array(CAP * 7), head: new Float64Array(CAP * 3) };
+  private readonly hat: Suit["hat"];
   private readonly shoulderW: number;
   private readonly hipW: number;
   private readonly restArm: { R: Vector3; L: Vector3 };
@@ -130,11 +165,13 @@ export class Body {
     this.hips = bone("hips");
     this.chest = bone("chest");
     this.head.scale.setScalar(o.head ?? 1);
-    this.boy = suit.who === "boy";
+    this.shape = SHAPES[suit.who === "boy" ? "boy" : "girl"];
+    // (his shoulders and ribs are broader)
+    this.made = MADE(suit.who === "boy" ? 0.014 : 0);
     this.hat = suit.hat;
     this.shoulderW = this.node("shR").at.x;
     this.hipW = this.node("thR").at.x;
-    this.build = { upper: UPPER_ARM, fore: FOREARM, thigh: THIGH, shin: SHIN, armR: [0.050, 0.048, 0.036], legR: [0.086, 0.063, 0.045], palm: 0.0145, hand: 1, shoe: 0.047 };
+    this.build = { upper: UPPER_ARM, fore: FOREARM, thigh: THIGH, shin: SHIN, armR: this.shape.arm, legR: this.shape.leg, palm: 0.0145, hand: 1, shoe: 0.047 };
     this.fingers = { R: new Fingers(suit.joints, "R", this.build.palm), L: new Fingers(suit.joints, "L", this.build.palm) };
     const down = (s: string) => new Vector3(0, -1, 0).applyQuaternion(this.node(s).restQ);
     this.restArm = { R: down("upR"), L: down("upL") };
@@ -169,10 +206,10 @@ export class Body {
   /** What it's wearing. */
   wear(f: Fit) {
     this.fit = f;
-    const a = f.arms ?? 0;
-    this.build.armR = [0.050 + a, 0.048 + a, 0.036 + a * 0.6];
-    const l = f.legs ?? 0;
-    this.build.legR = [0.086 + l, 0.063 + l, 0.045 + l];
+    const a = (f.arms ?? 0) + 0.004, l = (f.legs ?? 0) + 0.003;
+    const { arm, leg } = this.shape;
+    this.build.armR = [arm[0] + a, arm[1] + a, arm[2] + a * 0.6];
+    this.build.legR = [leg[0] + l, leg[1] + l, leg[2] + l];
   }
 
   /** Forget how it was moving: a jump to another moment, or a still picture. */
@@ -267,34 +304,46 @@ export class Body {
     const hips = this.node("hips");
     const head = this.node("head");
     const e = this.fit.trunk ?? 0;
+    const { trunk, neck: N, head: h } = this.shape;
+    // the shoulders, the ribs, the chest's front, the waist, the hips, the seat; the neck
     const T = w.trunk;
-    // (his shoulders and ribs are broader)
-    const b = this.boy ? 0.014 : 0;
-    // the shoulders, the ribs, the chest's front, the waist, the hips, the seat, the neck
-    this.put(T, 0, chest, -0.095 - b, 0.238, -0.013, 0.095 + b, 0.238, -0.013, 0.050 + e * 0.6);
-    this.put(T, 1, chest, -0.044 - b, 0.135, -0.007, 0.044 + b, 0.135, -0.007, 0.101 + e);
-    this.put(T, 2, chest, -0.050 - b * 0.6, 0.124 + b, 0.050 - b * 0.7, 0.050 + b * 0.6, 0.124 + b, 0.050 - b * 0.7, 0.050 + e * 0.8);
-    this.put(T, 3, chest, -0.036, -0.030, -0.002, 0.036, -0.030, -0.002, 0.099 + e);
-    this.put(T, 4, hips, -0.048, 0.020, -0.004, 0.048, 0.020, -0.004, 0.100 + e * 0.5);
-    this.put(T, 5, hips, -0.054, -0.030, -0.022, 0.054, -0.030, -0.022, 0.100 + e * 0.5);
-    this.put(T, 6, chest, 0, 0.270, -0.012, 0, 0.400, 0.004, 0.050, 0.047);
+    trunk.forEach(([x, y, z, r], i) => this.put(T, i, i < 4 ? chest : hips, -x, y, z, x, y, z, r + e * (i === 0 ? 0.5 : i < 4 ? 0.8 : 0.5)));
+    this.put(T, 6, chest, 0, N[0], N[1], 0, N[2], N[3], N[4], N[5]);
     w.trunkN = 7;
     if (this.fit.skirt) {
       const [d, r] = this.fit.skirt;
       this.put(T, 7, hips, -0.055, -0.04 - d, 0, 0.055, -0.04 - d, 0, r - 0.055);
       w.trunkN = 8;
     }
-    // the head: its round back and top with the hair, the face, the jaw
+    // the head: its round back and top with the hair, the face, the jaw; a hat
     const H = w.head;
-    const z = this.o.head ?? 1;
-    this.put(H, 0, head, 0, 0.170 * z, -0.016 * z, 0, 0.172 * z, -0.012 * z, 0.133 * z);
-    this.put(H, 1, head, -0.030 * z, 0.110 * z, 0.026 * z, 0.030 * z, 0.110 * z, 0.026 * z, 0.092 * z);
-    this.put(H, 2, head, 0, 0.034 * z, 0.040 * z, 0, 0.060 * z, 0.040 * z, 0.044 * z);
+    const k = this.o.head ?? 1;
+    h.forEach((c, i) => this.put(H, i, head, c[0] * k, c[1] * k, c[2] * k, c[3] * k, c[4] * k, c[5] * k, c[6] * k, c[7] * k));
     w.headN = 3;
     if (this.hat) {
-      const [up, r] = this.hat;
-      this.put(H, 3, head, 0, 0.170, -0.012, 0, 0.170 + up, -0.012, r, r * 0.9);
+      const [y0, y1, r] = this.hat;
+      this.put(H, 3, head, 0, y0 * k, -0.010, 0, y1 * k, -0.010, r * k, r * 0.9 * k);
       w.headN = 4;
+    }
+    // the same of the figure the moves were made on
+    const M = this.made, was = this.was;
+    M.trunk.forEach(([x, y, z, r], i) => this.put(was.trunk, i, i < 4 ? chest : hips, -x, y, z, x, y, z, r + e * (i < 4 ? 0.8 : 0.5)));
+    this.put(was.trunk, 6, chest, 0, M.neck[0], M.neck[1], 0, M.neck[2], M.neck[3], M.neck[4], M.neck[5]);
+    M.head.forEach((c, i) => this.put(was.head, i, head, c[0], c[1], c[2], c[3], c[4], c[5], c[6], c[7]));
+  }
+
+  /** A place for a hand, on or near the figure the moves were made on: as near this body. */
+  private beside(p: Vector3) {
+    const w = this.world, was = this.was;
+    for (const [old, n, now, m] of [[was.trunk, 7, w.trunk, 7], [was.head, 3, w.head, 3]] as const) {
+      const d = field(old, n, p.x, p.y, p.z);
+      const k = smooth(0.15, 0.05, d);
+      if (k <= 0) continue;
+      for (let i = 0; i < 2; i++) {
+        const by = (d - field(now, m, p.x, p.y, p.z)) * k;
+        p.set(p.x + out.x * by, p.y + out.y * by, p.z + out.z * by);
+        if (k < 1) break;
+      }
     }
   }
 
@@ -348,7 +397,8 @@ export class Body {
         const pole = this.v.b.copy(F).multiplyScalar(Math.cos(yaw)).addScaledVector(O, Math.sin(yaw));
         this.bend(h, g, pole, THIGH, SHIN);
         const i = s === "R" ? 0 : 2;
-        putCap(C, i * CAP, h.x, h.y, h.z, g.kx, g.ky, g.kz, b.legR[0], b.legR[1]);
+        // (a thigh's more in front of its bone than behind it)
+        putCap(C, i * CAP, h.x + g.ox * 0.024, h.y + g.oy * 0.024, h.z + g.oz * 0.024, g.kx + g.ox * 0.011, g.ky + g.oy * 0.011, g.kz + g.oz * 0.011, b.legR[0], b.legR[1]);
         putCap(C, (i + 1) * CAP, g.kx, g.ky, g.kz, g.ax, g.ay, g.az, b.legR[1], b.legR[2]);
       }
       if (it === 3) break;
@@ -388,7 +438,7 @@ export class Body {
     for (let it = 0; it < 3; it++) {
       for (const [f, o] of [[R, 0], [L, CAP]] as const) {
         const c = Math.cos(f.yaw), s = Math.sin(f.yaw);
-        putCap(S, o, f.x - s * 0.034, f.lift, f.z - c * 0.034, f.x + s * 0.128, f.lift, f.z + c * 0.128, r, r);
+        putCap(S, o, f.x - s * 0.016, f.lift, f.z - c * 0.016, f.x + s * 0.146, f.lift, f.z + c * 0.146, r, r);
       }
       const d = between(S, 0, S, CAP);
       if (d >= 0) return;
@@ -407,8 +457,8 @@ export class Body {
   /** How high the ankle is for this foot: tipped up on its heel, or up on its toes, it still stands on the floor. */
   private stand(f: Foot): number {
     const a = f.pitch;
-    const heel = ANKLE_Y * Math.cos(a) + 0.070 * Math.sin(a);
-    const ball = ANKLE_Y * Math.cos(a) - 0.092 * Math.sin(a);
+    const heel = ANKLE_Y * Math.cos(a) + 0.052 * Math.sin(a);
+    const ball = ANKLE_Y * Math.cos(a) - 0.110 * Math.sin(a);
     // (tipped over on its outer edge, that edge is what it stands on)
     const e = f.edge ?? 0;
     const edge = e > 0 ? ANKLE_Y * Math.cos(e) + 0.042 * Math.sin(e) : 0;
@@ -442,6 +492,8 @@ export class Body {
     g.gx = (m.x * c - n.x * s) * r;
     g.gy = (m.y * c - n.y * s) * r;
     g.gz = (m.z * c - n.z * s) * r;
+    // (which way the knee sticks out, bent or straight)
+    [g.ox, g.oy, g.oz] = [n.x * c + m.x * s, n.y * c + m.y * s, n.z * c + m.z * s];
   }
 
   /** a leg's bones where its knee and ankle are; its foot, and its toes flat when the heel's up */
@@ -457,6 +509,8 @@ export class Body {
     foot.p.set(g.ax, g.ay, g.az);
     // swung from how it stands in the model
     this.swung(th, hips.q, this.restLeg[s], this.v.a.copy(kn.p).sub(th.p).normalize());
+    // the kneecap faces the way the knee goes
+    this.rolled(th, this.v.b.set(g.ox, g.oy, g.oz), 1.25);
     const shin = this.v.a.copy(foot.p).sub(kn.p).normalize().applyQuaternion(this.q.a.copy(th.q).invert());
     kn.q.copy(th.q).multiply(this.q.b.setFromUnitVectors(DOWN, shin));
     foot.q.copy(rootQ).multiply(this.q.a.setFromAxisAngle(UP, f.yaw)).multiply(this.q.b.setFromAxisAngle(this.v.a.set(1, 0, 0), -f.pitch));
@@ -486,6 +540,7 @@ export class Body {
     const sz = sh[1] + 0.022 * fwd + 0.014 * across - 0.006 * up;
     const S = this.v.a.set(sx, sy, sz).applyQuaternion(chest.q).add(chest.p);
     const T = this.v.b.set(hand[0], SHOULDER_Y + hand[1] + sh[0], hand[2] + sh[1]).applyQuaternion(chest.q).add(chest.p);
+    this.beside(T);
     [a.sx, a.sy, a.sz] = [S.x, S.y, S.z];
     [a.tx, a.ty, a.tz] = [T.x, T.y, T.z];
     const E = this.v.c.set(elbow[0], elbow[1], elbow[2]).applyQuaternion(chest.q);
@@ -524,6 +579,11 @@ export class Body {
     this.m.makeBasis(this.v.a.fromArray(a.X), this.v.b.fromArray(a.Y), this.v.c.fromArray(a.Z));
     hand.q.setFromRotationMatrix(this.m);
     const d = this.v.a.copy(hand.p).sub(lo.p).normalize();
+    // the inside of the elbow faces the way the forearm folds (a straight arm: as it hangs)
+    const u = this.v.c.copy(lo.p).sub(up.p).normalize();
+    const fold = this.v.b.copy(d).addScaledVector(u, -d.dot(u));
+    const bent = fold.length();
+    if (bent > 0.05) this.rolled(up, fold.divideScalar(bent), 1.55, smooth(0.08, 0.42, bent));
     lo.q.copy(up.q).multiply(this.q.b.setFromUnitVectors(DOWN, this.v.b.copy(d).applyQuaternion(this.q.a.copy(up.q).invert())));
     // how far the hand's turned round the forearm from how it hangs in the model: part of it all the way up
     const rest = this.node(`hand${s}`).turn;
@@ -532,9 +592,11 @@ export class Body {
     if (twist > Math.PI) twist -= 2 * Math.PI;
     if (twist < -Math.PI) twist += 2 * Math.PI;
     twist = Math.min(2.4, Math.max(-2.4, twist));
-    const arm = twist * 0.34;
+    // (a forearm turns so far by itself; the rest of it, and some of it while the arm's straight, is the whole arm's)
+    const over = twist - Math.min(1.25, Math.max(-1.25, twist));
+    const arm = over * 0.7 + (twist - over) * 0.30 * (1 - smooth(0.08, 0.42, bent));
     up.q.multiply(this.q.a.setFromAxisAngle(UP, arm));
-    lo.q.multiply(this.q.a.setFromAxisAngle(UP, arm));
+    lo.q.copy(up.q).multiply(this.q.b.setFromUnitVectors(DOWN, this.v.b.copy(hand.p).sub(lo.p).normalize().applyQuaternion(this.q.a.copy(up.q).invert())));
     twist -= arm;
     fo.q.copy(lo.q).multiply(this.q.a.setFromAxisAngle(UP, twist * 0.5));
     fo.p.copy(lo.p).lerp(hand.p, 0.5);
@@ -557,6 +619,21 @@ export class Body {
   private swung(n: Node, parentQ: Quaternion, rest: Vector3, dir: Vector3) {
     const local = this.v.c.copy(dir).applyQuaternion(this.q.c.copy(parentQ).invert()).normalize();
     n.q.copy(parentQ).multiply(this.q.b.setFromUnitVectors(rest, local)).multiply(n.restQ);
+  }
+
+  /** a limb's bone turned round itself, so what faces the front as the model stands faces this way: no further than `most`, and only `k` of it */
+  private rolled(n: Node, to: Vector3, most: number, k = 1) {
+    const axis = this.v.d.set(0, 1, 0).applyQuaternion(n.q);
+    // (the front, in this bone's own space as it stands)
+    const was = this.v.e.set(0, 0, 1).applyQuaternion(this.q.c.copy(n.restQ).invert()).applyQuaternion(n.q);
+    was.addScaledVector(axis, -was.dot(axis)).normalize();
+    const t = TO.copy(to).addScaledVector(axis, -to.dot(axis));
+    if (t.lengthSq() < 1e-6) return;
+    t.normalize();
+    let a = Math.atan2(CROSS.crossVectors(was, t).dot(axis), was.dot(t));
+    // (near half a turn either way is as good: less and less of it, so it never jumps)
+    a = Math.min(most, Math.max(-most, a)) * smooth(Math.PI, Math.PI - 0.7, Math.abs(a)) * k;
+    n.q.multiply(this.q.c.setFromAxisAngle(UP, a));
   }
 
   /** a half-way bone: between how it would be if the joint were straight, and the bone past it */
@@ -640,8 +717,10 @@ export class Body {
 }
 
 const DOWN = new Vector3(0, -1, 0);
-/** a leg: its ankle, how far its knee's turned aside, the knee, and which way it goes as it turns */
-const limb = () => ({ ax: 0, ay: 0, az: 0, sw: 0, kx: 0, ky: 0, kz: 0, gx: 0, gy: 0, gz: 0 });
+const TO = new Vector3();
+const CROSS = new Vector3();
+/** a leg: its ankle, how far its knee's turned aside, the knee, which way it goes as it turns, and which way it sticks out */
+const limb = () => ({ ax: 0, ay: 0, az: 0, sw: 0, kx: 0, ky: 0, kz: 0, gx: 0, gy: 0, gz: 0, ox: 0, oy: 0, oz: 1 });
 type Limb = ReturnType<typeof limb>;
 const EULER = new Euler();
 const PAIRS = [[1, 3], [0, 3], [1, 2]] as const;

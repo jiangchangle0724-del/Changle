@@ -13,6 +13,8 @@ from clay import V, ball, bend, cut, ell, rbox, ring, rod, rx, ry, rz, smax, smi
 HIP_Y, SPINE_Y, CHEST_Y, SHOULDER_Y = 0.875, 0.08, 0.14, 0.26
 UPPER_ARM, FOREARM = 0.29, 0.27
 HIP_DROP, THIGH, SHIN, ANKLE_Y = 0.04, 0.40, 0.40, 0.075
+# how far ahead of the ankle a shoe's own middle is (shoes.py draws them round the ankle): a heel is less than five centimetres behind it
+SHOE_Z = 0.018
 ARM_OUT, LEG_OUT = np.radians(62), np.radians(5)
 CHEST = V(0, HIP_Y + SPINE_Y + CHEST_Y, 0)
 SIZES = {

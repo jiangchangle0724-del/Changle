@@ -104,6 +104,10 @@ def light(parts, skin=None):
             occ += k * np.clip((h - d) / h, 0, 1.4)
         # (what's inside something else can come out as a joint bends: not as black as in there)
         ao = np.maximum(np.clip(1 - 0.92 * occ, 0, 1) ** 0.9, 0.30)
+        if p["slot"] == "pants":
+            # (where the legs meet in front it's smooth cloth, not a hollow)
+            k = np.exp(-((v[:, 0] / 0.085) ** 2) - ((v[:, 1] - 0.825) / 0.075) ** 2) * (v[:, 2] > 0)
+            ao = ao + (1 - ao) * 0.75 * k
         if p.get("free") is not None:
             ao = 1 - (1 - ao) * p["free"]
         p["ao"] = ao if p.get("ao") is None else p["ao"] * ao
@@ -262,7 +266,7 @@ def build(name, pieces, extra, skin=None, bare=None):
     print("  hung", round(time.time() - t0, 1), flush=True)
     if bare is not None:
         k = [q for q in parts if q["world"] is not None]
-        for slot, r in zip(("skin", "nail"), bare([(q["world"], q["v"].min(0) - 0.01, q["v"].max(0) + 0.01) for q in k])):
+        for slot, r in zip(("skin", "nail", "sock"), bare([(q["world"], q["v"].min(0) - 0.01, q["v"].max(0) + 0.01, False) if q["cut"] is None else (q["f"], q["cut"][0].min(0) - 0.01, q["cut"][0].max(0) + 0.01, True) for q in k])):
             if r is not None:
                 m = len(r["v"])
                 parts.append(dict(name=slot, slot=slot, v=r["v"], n=r["n"], t=r["t"], w=np.pad(r["w"], ((0, 0), (0, len(rig.BONES) - r["w"].shape[1]))), aux=np.zeros((m, 5)), seeds=np.zeros(m), ao=r["ao"], free=r["free"], world=None))

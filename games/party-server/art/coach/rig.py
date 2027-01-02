@@ -67,7 +67,7 @@ def stand():
         bone("kn" + s, "th" + s, F.KN[s], L)
         ft = ry(side * 0.14)
         bone("foot" + s, "kn" + s, F.AN[s], ft)
-        bone("toe" + s, "foot" + s, F.AN[s] + ft @ V(0, -F.ANKLE_Y + 0.022, 0.088), ft)
+        bone("toe" + s, "foot" + s, F.AN[s] + ft @ V(0, -F.ANKLE_Y + 0.022, 0.088 + F.SHOE_Z), ft)
     _BODY = len(BONES)
     index()
 
@@ -238,7 +238,7 @@ def shoe_w(s):
         out = zero(v)
         p, r = REST["foot" + s]
         z = ((v - p) @ r)[:, 2]
-        k = ramp(0.058, 0.118, z)
+        k = ramp(0.058 + F.SHOE_Z, 0.118 + F.SHOE_Z, z)
         out[:, N["foot" + s]], out[:, N["toe" + s]] = 1 - k, k
         return out
 

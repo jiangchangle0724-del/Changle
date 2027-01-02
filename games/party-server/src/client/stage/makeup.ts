@@ -108,10 +108,10 @@ export function paintFace(h: HeadFile, m: Makeup, size = SIZE, canvas: HTMLCanva
     soft(s * 0.070, 0.030, 0.022, 0.040, warm, 0.35);
     // (round the jaw)
     soft(s * 0.060, mouthY - 0.006, 0.020, 0.040, dusk, 0.20, s * -0.5);
-    soft(s * 0.0110, -0.0385, 0.0080, 0.0085, red, 0.42);
+    soft(s * 0.0110, -0.0385, 0.0080, 0.0085, red, 0.20);
     soft(s * 0.0125, mouthY + 0.0015, 0.012, 0.010, warm, 0.5);
   });
-  soft(0, -0.0365, 0.0125, 0.0095, red, 0.40);
+  soft(0, -0.0365, 0.0125, 0.0095, red, 0.18);
   soft(0, mouthY - 0.0195, 0.013, 0.006, dusk, 0.28);
   soft(0, mouthY - 0.040, 0.014, 0.011, red, 0.12);
   // the ears
@@ -149,8 +149,8 @@ export function paintFace(h: HeadFile, m: Makeup, size = SIZE, canvas: HTMLCanva
     c.fill();
   }
   const mole = (x: number, y: number, d: number, a: number) => { const [px, py] = at(x, y); c.fillStyle = rgba("#4a2620", a); c.beginPath(); c.arc(px, py, (d / 2) * PX, 0, 7); c.fill(); };
-  if (girl) mole(0.0365, -0.0215, 0.00135, 0.80);
-  else { mole(-0.0260, mouthY + 0.008, 0.0015, 0.75); mole(0.058, -0.030, 0.0011, 0.55); }
+  if (girl) mole(0.0355, -0.0205, 0.00115, 0.66);
+  else { mole(-0.0400, -0.034, 0.0012, 0.55); mole(0.058, -0.022, 0.0010, 0.45); }
 
   // ---- the eyes, each from its own lids' edges
   const line = (n: string) => h.lines[n] as Line;
@@ -232,9 +232,9 @@ export function paintFace(h: HeadFile, m: Makeup, size = SIZE, canvas: HTMLCanva
     c.stroke();
 
     // ---- the brow: soft first, then hair by hair
-    const B = m.browed ?? 1, arch = m.arch ?? 1;
-    const bx0 = inn[0] * s - 0.0010, bx1 = out[0] * s + 0.0088;
-    const by = my + (girl ? 0.0168 : 0.0172);
+    const B = m.browed ?? (girl ? 1 : 1.35), arch = m.arch ?? (girl ? 0.55 : 0.42);
+    const bx0 = inn[0] * s + (girl ? 0.0004 : -0.0012), bx1 = out[0] * s + (girl ? 0.0066 : 0.0074);
+    const by = my + (girl ? 0.0172 : 0.0160);
     const mid = (t: number): P => [s * (bx0 + (bx1 - bx0) * t), by + (0.0052 * Math.sin(Math.min(1, t * 1.28) * 1.72) * arch - 0.0052 * Math.max(0, t - 0.66) * 2.6) - 0.0018 * (1 - t)];
     const half = (t: number) => (0.00315 * Math.min(1, 0.52 + t * 2.4) * Math.min(1, (1.02 - t) * 2.35)) * B + 0.00016;
     for (const [w, a] of [[1.25, 0.10], [0.95, 0.16], [0.62, 0.20]] as const) {
@@ -277,14 +277,19 @@ export function paintFace(h: HeadFile, m: Makeup, size = SIZE, canvas: HTMLCanva
     }
   });
 
-  // ---- lips: what they are, then what's on them
+  // ---- lips: what they are, then what's on them: most where they meet, fading to their edge, which is never a line
   const lip = line("lip");
-  const own = times(skin, 0.90, 0.60, 0.585);
+  const own = girl ? times(skin, 0.93, 0.66, 0.64) : times(skin, 0.90, 0.70, 0.67);
   const [lc, lm] = m.lips;
-  for (const [grow, a] of [[0.0009, 0.22], [0.0004, 0.45], [0, 1], [-0.0004, 1]] as const) {
-    const cx = 0, cy = mouthY;
-    path(lip.map(([x, y]) => { const d = Math.hypot(x - cx, y - cy) || 1; return [x + ((x - cx) / d) * grow, y + ((y - cy) / d) * grow] as P; }), true);
-    c.fillStyle = rgba(blend(own, lc, lm), a * (girl ? 0.92 : 0.80));
+  const grown = (k: number, d0: number) => lip.map(([x, y]) => { const d = Math.hypot(x, y - mouthY) || 1; return [x * k + (x / d) * d0, mouthY + (y - mouthY) * k + ((y - mouthY) / d) * d0] as P; });
+  for (const [grow, a] of [[0.0016, 0.10], [0.0010, 0.16], [0.0005, 0.26], [0, 0.40], [-0.0005, 0.55], [-0.0012, 0.62]] as const) {
+    path(grown(1, grow), true);
+    c.fillStyle = rgba(blend(own, lc, lm * 0.55), a * (girl ? 1 : 0.72));
+    c.fill();
+  }
+  for (const [k, a] of [[0.90, 0.16], [0.78, 0.18], [0.64, 0.20], [0.50, 0.22], [0.36, 0.24]] as const) {
+    path(grown(k, 0), true);
+    c.fillStyle = rgba(blend(own, lc, Math.min(1, lm * 1.35)), a * (girl ? 1 : 0.5));
     c.fill();
   }
   c.save();
@@ -292,7 +297,7 @@ export function paintFace(h: HeadFile, m: Makeup, size = SIZE, canvas: HTMLCanva
   c.clip();
   soft(0, mouthY - 0.0080, 0.0140, 0.0042, blend(blend(own, lc, lm), "#ffffff", 0.5), 0.30);
   both((s) => soft(s * 0.0062, mouthY + 0.0085, 0.0070, 0.0030, blend(blend(own, lc, lm), "#ffffff", 0.45), 0.20));
-  both((s) => soft(s * 0.0250, mouthY, 0.0070, 0.0080, times(blend(own, lc, lm), 0.62, 0.52, 0.52), 0.40));
+  both((s) => soft(s * 0.0250, mouthY, 0.0070, 0.0080, times(blend(own, lc, lm), 0.72, 0.60, 0.60), 0.26));
   const part = line("part");
   path(part, true);
   c.strokeStyle = rgba(times(blend(own, lc, lm), 0.48, 0.32, 0.34), 0.13);
@@ -337,7 +342,8 @@ export function paintFace(h: HeadFile, m: Makeup, size = SIZE, canvas: HTMLCanva
       }
       c.restore();
     };
-    const dark = times(m.hair, 0.62, 0.62, 0.62);
+    const light = (parseInt(m.hair.slice(1, 3), 16) + 2 * parseInt(m.hair.slice(3, 5), 16) + parseInt(m.hair.slice(5, 7), 16)) / 1020, on = 0.62 + 0.26 * light;
+    const dark = times(m.hair, on, on, on);
     for (const [d, a] of [[-0.0022, 0.16], [0.0006, 0.28], [0.0034, 0.45], [0.0066, 0.75], [0.0100, 1]] as const) {
       c.beginPath();
       c.moveTo(0, 0);

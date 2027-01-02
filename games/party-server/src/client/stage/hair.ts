@@ -1,9 +1,9 @@
-// A teacher's hair: thin strips of strands in layers (art/coach/tress.py says where each runs), the strands
+// A teacher's hair: thin strips of strands in layers (art/coach/hair.py says where each runs), the strands
 // themselves drawn here: some longer than others, thinning out at a strip's sides and its end, each its own
 // shade, with the two shines hair has: a white one and a deeper one in its own colour. What isn't a strand
 // isn't drawn: a point covers as many of the pixel's samples as there's hair in it (alpha to coverage), so
 // nothing has to be sorted, and without samples (the floor's mirror, a cut-out picture) it's there or not.
-import { Color, DoubleSide, MeshStandardMaterial, Vector2, Vector4 } from "three";
+import { Color, CustomBlending, DoubleSide, MeshStandardMaterial, OneFactor, Vector2, Vector4, ZeroFactor } from "three";
 
 export interface HairUniforms {
   uHair: { value: Color };
@@ -69,7 +69,7 @@ float soft = 0.10 + 0.25 * (1.0 - k2);
 float alpha = smoothstep(th - soft, th + soft, n + 0.24 * cover);
 if (uHard > 0.5) { if (alpha < 0.42) discard; alpha = 1.0; }
 else if (alpha < 0.05) discard;
-float shade = 1.0 + (hash1(seed * 0.37) - 0.5) * 0.16 + (s1 - 0.5) * 0.22 + (s2 - 0.5) * 0.44 * k2 + (s3 - 0.5) * 0.44 * k3;
+float shade = 1.0 + (hash1(seed * 0.37) - 0.5) * 0.10 + (s1 - 0.5) * 0.22 + (s2 - 0.5) * 0.44 * k2 + (s3 - 0.5) * 0.44 * k3;
 vec3 base = mix(uHair, uTip.rgb, smoothstep(uTipAt.x, uTipAt.y, along + (s1 - 0.5) * 0.22) * uTip.a * step(127.5, seed));
 base *= shade * vec3(1.0 + 0.10 * (s2 - 0.5), 1.0, 1.0 - 0.10 * (s2 - 0.5));
 diffuseColor = vec4(base, alpha);`;
@@ -101,7 +101,7 @@ const LAST = /* glsl */ `
   #endif
   vec3 H = normalize(L + V);
   // the two shines run across the strands, one nearer the root, one nearer the tip and in the hair's own colour
-  float j = (s2 - 0.5) * k2 + (hash1(seed * 0.71) - 0.5) * 0.8 + (s1 - 0.5) * 0.5;
+  float j = (s2 - 0.5) * k2 + (hash1(seed * 0.71) - 0.5) * 0.45 + (s1 - 0.5) * 0.5;
   float t1 = dot(normalize(T + smoothN * (-0.10 + 0.22 * j)), H), t2 = dot(normalize(T + smoothN * (0.16 + 0.30 * j)), H);
   float k1 = pow(sqrt(max(0.0, 1.0 - t1 * t1)), 190.0), kk = pow(sqrt(max(0.0, 1.0 - t2 * t2)), 34.0);
   float face_ = smoothstep(-0.25, 0.55, dot(smoothN, L));
@@ -115,6 +115,8 @@ const LAST = /* glsl */ `
 
 export function hairMaterial(u: HairUniforms): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, side: DoubleSide, alphaToCoverage: true });
+  // (its alpha says how many samples it covers; what's written stays opaque, or the page would show through the hair)
+  Object.assign(m, { blending: CustomBlending, blendSrc: OneFactor, blendDst: ZeroFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneFactor });
   m.customProgramCacheKey = () => "hair";
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);

@@ -189,7 +189,8 @@ def stand(sex, w, head=0.250, chin=None, girth=1.13, arm=1.0, leg=1.0, finger=1.
             put(b + L, stretch(swing(n_ - k_, F.AN[S] - F.KN[S]), n_ - k_, F.SHIN, gl), k_, F.KN[S])
         for b in BN:
             if b.startswith(("foot", "toe")) and b.endswith(L):
-                put(b, np.eye(3) * gl, n_, F.AN[S])
+                # (as long as the shoes are made for)
+                put(b, np.diag([1.05, 1.0, 1.15]) * gl, n_, F.AN[S])
     assert len(done) == len(BN), [b for b in BN if b not in done]
     o = np.einsum("nb,bnk->nk", W, X)
     loose = W.sum(1) < 0.5

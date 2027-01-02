@@ -132,6 +132,7 @@ def straight(P, d, w=0.1500, z=0.1120):
 def side_folds(P, y0=1.130, deep=0.0032, seed=0.0):
     """soft creases from the armpits to the waist"""
     X = mirror(P)
+    deep = deep * (1.0 if F.WHO == "boy" else 0.55)
     w = 2 * np.pi * ((X[:, 1] - 1.12) * 0.80 + X[:, 0] * 0.95) / 0.052 + 0.9 * np.sin(P[:, 0] * 23 + P[:, 2] * 9 + seed)
     m = np.exp(-(((X[:, 0] - 0.118) / 0.050) ** 2) - ((P[:, 1] - y0) / 0.075) ** 2)
     return deep * m * np.sin(w)
@@ -833,6 +834,9 @@ def bodice(hem=0.945):
     ], body
 
 
+SHOULDER = [(-0.05, 0.0380), (-0.01, 0.0470), (0.05, 0.0540), (0.16, 0.0580), (0.24, 0.0620)]
+
+
 def kimono():
     """a dancer's kimono top: crossed over, wide sleeves that swing, a sash with a great bow behind"""
     def body(P):
@@ -855,22 +859,24 @@ def kimono():
         # crossed at the throat: a V
         cut = np.maximum(np.abs(P[:, 0]) - 0.42 * np.maximum(0, P[:, 1] - 1.262), np.maximum(-P[:, 2], -(F.body(P) - 0.002)))
         d = smax(d, -cut, 0.004)
-        return smax(d, -neck_hole(P, 0.0640, 1.362), 0.005)
+        return smax(d, -neck_hole(P, 0.0640, 1.380), 0.005)
 
-    def edge(P):
+    body.sleeved = lambda P: smin(smin(body(P), sleeve(P, "R", SHOULDER, 0, end_folds=0.0), 0.034), sleeve(P, "L", SHOULDER, 0, end_folds=0.0), 0.034)
+    lies = lambda P: smin(body.sleeved(P), F.neck(P) - 0.0110, 0.010)
+
+    def edge():
         # the crossed collar: one side runs on down over the other
-        d = body(P)
-        out = None
-        for s, lift, low in ((1, 0.0050, 1.246), (-1, 0.0090, 1.055)):
-            e = s * P[:, 0] - 0.42 * (P[:, 1] - 1.262)
-            b = smax(np.maximum(d - lift, -d - 0.004), np.maximum(-e - 0.001, e - 0.040), 0.0028)
-            b = np.maximum(b, np.maximum(-P[:, 2] - 0.015, np.maximum(low - P[:, 1], P[:, 1] - 1.388)))
-            out = b if out is None else np.minimum(out, b)
-        q = turned(P, (0, 1.392, -0.014), rx(0.25))
-        r = np.hypot(q[:, 0] / 1.05, q[:, 2])
-        c = np.stack([np.abs(r - 0.0740 - 0.30 * np.clip(-q[:, 1], -0.01, 0.03)) - 0.0040, np.abs(q[:, 1]) - 0.0190], 1)
-        c = np.linalg.norm(np.maximum(c, 0), axis=1) + np.minimum(c.max(1), 0) - 0.0034
-        return smin(out, smax(c, P[:, 2] - 0.012, 0.006), 0.008)
+        out = []
+        for s, lift, low in ((1, 0.0026, 1.240), (-1, 0.0060, 1.046)):
+            fold = neck_path(lies, lambda y: 0.42 * (y - 1.262), low, 1.372, (0.0700, 1.406, 0.004), (0.054, 1.419, -0.046), 1.420, 52)
+            f = ramp(-0.015, 0.035, fold[:, 2])[:, None]
+            u = np.linspace(0, 1, 7)
+            G, N = T.fair(lies, T.laid_out(lies, fold, np.full((52, 1), 0.038) * u, V(1, 0, 0) * f + V(0.3, -1, -0.6) * (1 - f))[0], 3, 3)
+            # (folded double: a little fuller along its middle)
+            v, n, t = T.shell(G, N, lift + 0.0014 * np.sin(np.pi * u), 0.0030, roll=0.0060)
+            m = np.array([s, 1.0, 1.0])
+            out.append((v * m, n * m, t if s > 0 else t[:, ::-1]))
+        return T.joined(*out)
 
     def lining(P):
         # the sleeves' edges, another colour
@@ -885,7 +891,7 @@ def kimono():
 
     out = [
         ("top", "top", f, *UPPER, 0.0032, 7600, "top", None),
-        ("edge", "trim", edge, (-0.14, 1.03, -0.14), (0.14, 1.44, 0.2), 0.0022, 1900, "top", None),
+        sewn("edge", "trim", edge),
         undershirt(0.0560),
         ("obi", "waist", lambda P: belt(P, 0.925, 1.050, 0.1440, 0.1120, 0.0120), (-0.20, 0.90, -0.18), (0.20, 1.08, 0.18), 0.0028, 1700, "hem", None),
         ("obicord", "cord", lambda P: belt(P, 0.980, 0.996, 0.1510, 0.1190, 0.0100), (-0.20, 0.95, -0.18), (0.20, 1.03, 0.18), 0.0022, 700, "hem", None),

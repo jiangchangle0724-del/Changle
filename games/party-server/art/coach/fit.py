@@ -257,6 +257,15 @@ class Fit:
         # (folded right over, in a crease: as it faced)
         return go(v), np.where(np.einsum("ij,ij->i", m, n)[:, None] < -0.2, n, m)
 
+    def under(self, P):
+        """where on the clay figure's own skin points of the person's are, and which way is off it there"""
+        F.be(self.sex)
+        Q = self.old(P)
+        for _ in range(5):
+            g, k = grad(clay, Q, 0.002)
+            Q = Q - g * (np.clip(clay(Q), -0.01, 0.01) / np.maximum(k, 0.5))[:, None]
+        return Q, grad(clay, Q, 0.003)[0]
+
     def worn(self, f):
         return lambda P: f(self.old(P))
 

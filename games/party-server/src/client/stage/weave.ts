@@ -47,7 +47,8 @@ Spot spotOf(int part, vec3 p) {
 vec2 lapped(vec3 p, float seed) {
   vec2 a = vec2(abs(p.x) + 0.020, p.y - (uFrame.w - 0.018));
   float r = length(a);
-  return vec2(folds(vec2(atan(a.y, a.x) * 2.7 + seed, r * 9.0 + (p.z > 0.0 ? 0.0 : 3.7))), exp(-r * r / 0.0150) * smoothstep(0.018, 0.070, r));
+  // (out towards the hips; the middle is smooth)
+  return vec2(folds(vec2(atan(a.y, a.x) * 2.7 + seed, r * 9.0 + (p.z > 0.0 ? 0.0 : 3.7))), exp(-r * r / 0.0150) * smoothstep(0.018, 0.070, r) * smoothstep(0.030, 0.085, abs(p.x)) * 0.6);
 }
 
 /** how high the cloth stands here (m), and in y how deep in a fold it is (0 the bottom, 1 the top) */
@@ -122,10 +123,11 @@ float stitch(float d, float along) {
   return line * mix(smoothstep(0.30, 0.42, abs(fract(along * 230.0) - 0.5)), 0.45, smoothstep(0.3, 1.0, b));
 }
 
-/** a pattern at uv (m): how much of its colour shows, and in y how much it stands out */
-vec2 patterned(int kind, vec2 uv, float size) {
+/** a pattern at uv (m): how much of its colour shows, and in y how much it stands out; px: how big a pixel is there (m), which is all it's
+ * softened by where two stretches of cloth meet and uv jumps */
+vec2 patterned(int kind, vec2 uv, float size, float px) {
   vec2 q = uv / size;
-  vec2 fw = fwidth(q) + 1e-5;
+  vec2 fw = min(fwidth(q), vec2(1.7 * px / size)) + 1e-5;
   float a = max(fw.x, fw.y);
   if (kind == 1) {
     // tartan: broad bands crossing, a thin line down the middle of what's between

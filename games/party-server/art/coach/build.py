@@ -116,14 +116,15 @@ def shoes(kind):
     out = []
     for s in "RL":
         at, R = rig.REST["foot" + s]
+        at = at + R @ V(0, 0, F.SHOE_Z)
         for name, slot, f, st, n in kind:
             out.append(Piece(name + s, slot, f, V(-0.08, -0.09, -0.11), V(0.08, 0.22, 0.21), st, n, HANG["shoe" + s], place=(at, R, s == "L")))
     return out
 
 
 # what goes round the neck: a collar lies on the neck, a scarf and a garland on what's worn under them
-COLLARS = {"collar": 0.0018, "stand": 0.0020, "edge": 0.0020}
-EVEN = {"lapels": 0.050, "fall": 0.040}
+COLLARS = {"collar": 0.0018, "stand": 0.0020}
+EVEN = {"lapels": 0.050, "fall": 0.040, "edge": 0.045}
 LIES = {"scarf": (-0.0050, 0.024), "lanyard": (0.0002, 0.012), "lei0": (-0.0010, None), "lei1": (-0.0010, None), "lei2": (-0.0010, None)}
 
 
@@ -157,8 +158,8 @@ def garments(list_, chains, fitted):
     return out
 
 
-SOCK = ("sock", "sock", S.sock, 0.0030, 240)
-INSTEP = ("instep", "sock", S.instep, 0.0030, 500)
+# what's seen of the foot in a shoe: a short sock over the ankle; the whole foot in its sock; the bare foot
+SOCK, INSTEP, BARE = "sock", "instep", "bare"
 
 
 def track(who, whistle=True, scarf=False):
@@ -181,7 +182,7 @@ OUTFITS = {
     "senior-g": ("girl", H.bob, [], lambda: track("girl", False), S.TRAINER + [SOCK]),
     "pop-g": ("girl", H.twintails, [], lambda: C.tee(0.945, 0.105, 0.006, 0.0, True)[0] + C.skirt(0.665, 0.250, 24) + C.high_socks(), S.TRAINER),
     "jeans-g": ("girl", H.bob, [T.bow], lambda: C.tee(0.938, 0.115, 0.009, 0.0)[0] + C.jeans(True), S.TRAINER + [SOCK]),
-    "dress-g": ("girl", H.long, [T.blossom], lambda: C.bodice()[0] + C.skirt(0.560, 0.285, tiers=3, y0=F.HIP_Y + 0.085), S.SLIPPER),
+    "dress-g": ("girl", H.long, [T.blossom], lambda: C.bodice()[0] + C.skirt(0.560, 0.285, tiers=3, y0=F.HIP_Y + 0.085), S.SLIPPER + [BARE]),
     "summer-g": ("girl", H.ponytail, [T.headband], lambda: C.crop_top()[0] + C.shorts() + C.lei(), S.TRAINER + [SOCK]),
     "kimono-g": ("girl", H.buns, [T.blossom], lambda: C.kimono()[0] + C.skirt(0.615, 0.245, 26, 0.0060) + C.high_socks(0.500, 0.0490), S.SLIPPER + [INSTEP]),
     "disco-g": ("girl", H.long, [T.stars], lambda: C.shirt(False, True)[0] + [C.undershirt(0.056)] + C.slacks(True), S.boot(0.06, 0.004)),
@@ -192,7 +193,7 @@ OUTFITS = {
     "hoodie-b": ("boy", H.crop, [lambda: T.cap(True)], lambda: C.hoodie()[0] + C.jeans(belted=False), S.TRAINER + [SOCK]),
     "beanie-b": ("boy", H.crop, [T.beanie], lambda: C.tee(0.850, 0.165, 0.020, 0.012)[0] + C.jeans(belted=False), S.TRAINER + [SOCK]),
     "cowboy-b": ("boy", H.crop, [T.cowboy], lambda: (lambda sh: sh[0] + C.waistcoat(sh[1]) + [C.scarf(sh[1])] + C.jeans())(C.shirt(False, True)), S.boot(0.17, 0.014)),
-    "beach-b": ("boy", H.crop, [T.seaweed, T.shades], lambda: C.shirt(True, False, True)[0] + [C.undershirt(0.066)] + C.shorts(0.245, 0.104, False) + C.lei(), S.SLIPPER + [INSTEP]),
+    "beach-b": ("boy", H.crop, [T.seaweed, T.shades], lambda: C.shirt(True, False, True)[0] + [C.undershirt(0.066)] + C.shorts(0.245, 0.104, False) + C.lei(), S.SLIPPER + [BARE]),
     "waiter-b": ("boy", H.slick, [], lambda: (lambda sh: sh[0] + [C.bow_tie((0, 1.366, 0.082)), C.undershirt(0.052)] + C.apron(sh[1]) + C.slacks())(C.shirt(False, True)), S.DERBY + [SOCK]),
     # 花鼓灯's drummer: a plain jacket, a red sash and headband, loose trousers, cloth shoes
     "drum-b": ("boy", H.crop, [T.headband], lambda: (lambda t: t[0] + [C.sash(t[1])] + C.joggers())(C.tang(0.850)), S.SLIPPER + [INSTEP]),
@@ -220,8 +221,14 @@ def make(name):
     for p in w:
         if p.name in GLASSES:
             p.fit = eyes
-    pieces = h + glove(who) + w + garments(clothes(), chains, body) + shoes(sh)
-    build(name, pieces, dict(who=who, chains=chains, **({"hat": room} if room else {})), body.skin, lambda covers: bare.pieces(who, covers, True))
+    worn = [q for q in sh if isinstance(q, str)]
+    pieces = h + glove(who) + w + garments(clothes(), chains, body) + shoes([q for q in sh if not isinstance(q, str)])
+    if room:
+        # (told round the clay head, as the hats are)
+        up, out = room
+        q = hats.new(F.HEAD + np.array([[0, 0.170, -0.012], [0, 0.170 + up, -0.012]])) - F.HEAD_AT
+        room = [round(float(x), 4) for x in (q[0, 1], q[1, 1], out * hats.S[0] / hats.hs)]
+    build(name, pieces, dict(who=who, chains=chains, **({"hat": room} if room else {})), body.skin, lambda covers: bare.pieces(who, covers, True, 0.165 if worn and worn[0] != BARE else 0, worn and worn[0] != SOCK))
 
 
 if __name__ == "__main__":

@@ -31,7 +31,7 @@ export interface HeadFile {
   wrap: { z: number; lo: number; hi: number; th: number };
   /** the face seen from ahead (m, from between the eyes) -> where that is in the picture, on a grid */
   map: { x: readonly [number, number, number]; y: readonly [number, number, number]; uv: readonly number[] };
-  /** lines on the face, in the same metres: the lips' edge, the lids' */
+  /** lines on the face, in the same metres: the lips' edge, the lids' (as they are shut: that's how the picture lies on them), their edge open */
   lines: Record<string, Line>;
 }
 
@@ -206,7 +206,7 @@ function cubic(pts: readonly (readonly [number, number])[]): [number, number, nu
 }
 
 /** the edge of her lids round the screen's right eye, in two: the upper, the lower; x from the eye's middle */
-export function lidLines(h: HeadFile, name = "rimIn"): { up: [number, number][]; low: [number, number][] } {
+export function lidLines(h: HeadFile, name = "open"): { up: [number, number][]; low: [number, number][] } {
   const e = h.eyes.R;
   const P = h.lines[`${name}R`]!.map(([x, y]) => [x - e[0], y + h.mid[1] - e[1]] as [number, number]);
   const n = P.length;
@@ -409,6 +409,8 @@ const LAST = /* glsl */ `
   }
   if (slot != SLOT_MAW) {
     float edge = pow(1.0 - saturate(dot(smoothN, V)), 2.8);
+    // (the nose's own hollows get none of it)
+    if (slot == SLOT_FACE) edge *= 1.0 - 0.85 * exp(-pow(fp.x / 0.017, 2.0) - pow((fp.y + 0.041) / 0.0090, 2.0)) * step(0.0, vRest.z - uEyeR.z);
     outgoingLight += mix(uRimA, uRimB, smoothstep(-0.35, 0.35, smoothN.x)) * edge * uRim * mix(0.15, 1.0, vTag.z * vTag.z) * (0.55 + 0.45 * smoothstep(-0.6, 0.5, smoothN.y)) * (eye > 0.0 || slot > SLOT_EYE ? 0.0 : 0.62 - 0.44 * scalp);
   }
 }

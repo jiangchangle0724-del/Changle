@@ -113,7 +113,8 @@ vec3 outOfLegs(vec3 p) {
     vec3 d = b - a;
     float t = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0);
     vec3 q = a + d * t;
-    float r = mix(uLegs[i * 2].w, uLegs[i * 2 + 1].w, t);
+    // (at the hip joint it lies on the hips)
+    float r = mix(uLegs[i * 2].w, uLegs[i * 2 + 1].w, t) * ((i & 1) == 0 ? smoothstep(-0.10, 0.24, t) : 1.0);
     vec3 o = p - q;
     float l = length(o);
     if (l < r) {
@@ -202,7 +203,7 @@ if (woven) {
   vec2 uv = vec2(sp.round * (part == 3 ? 0.200 : sp.thick), sp.along);
   int kind = int(vWear.y + 0.5);
   if (kind > 0 && kind != 5) {
-    vec2 pt = patterned(kind, uv, vWear.z);
+    vec2 pt = patterned(kind, uv, vWear.z, max(length(dFdx(vRest)), length(dFdy(vRest))));
     base = mix(base, vInk.rgb, pt.x * vInk.a);
     hgt += pt.y * 0.0006;
   }
@@ -438,8 +439,8 @@ export class Teacher {
     const dress: Makeup = {
       skin, hair, hairline: her ? HAIRLINE.girl : HAIRLINE.boy,
       // (a brow is a shade of the hair, never as light as bleached hair is)
-      brow: a.brows ?? mixed(hair, "#2c1c18", 0.62), browed: a.browed ?? (her ? 1 : 1.3), arch: a.arch ?? (her ? 0.75 : 0.5),
-      lips: a.lips ?? (her ? ["#dd5a68", 0.58] : ["#b8695c", 0.25]),
+      brow: a.brows ?? mixed(hair, "#2c1c18", 0.62), browed: a.browed ?? (her ? 1 : 1.35), arch: a.arch ?? (her ? 0.55 : 0.42),
+      lips: a.lips ?? (her ? ["#e0566a", 0.60] : ["#c4705f", 0.30]),
       ...(a.shadow ? { shadow: a.shadow } : {}), ...(a.liner ? { liner: a.liner } : {}), ...(a.blush ? { blush: a.blush } : {}), ...(a.gems ? { gems: a.gems } : {}), ...(a.freckles === undefined ? {} : { freckles: a.freckles }),
     };
     this.h.uFace.value?.dispose();
@@ -518,12 +519,15 @@ export class Teacher {
     const say = this.talking;
     const f = (q: keyof Look) => n[SHAPES.indexOf(q)]!;
     const m = this.head.morphTargetInfluences!;
+    // a lid at rest lies on the iris's edge, and goes with the eye as it looks down or up
+    const lid = Math.max(0, 0.10 - 0.55 * Math.min(0.12, this.h.uGaze.value.y)) * (1 - Math.min(1, f("wide") * 1.6));
+    const shutting = (v: number) => { const a = v + (1 - v) * lid; return a + (1 - a) * shut; };
     this.skull.morphs.forEach((x, i) => {
       const v = f(x.name as keyof Look) ?? 0;
       // a word: the mouth opens a little, whatever it was doing; a blink comes over whatever the eyes were
-      m[i] = x.name === "jaw" ? Math.max(v, say * 0.20) : x.name === "part" ? Math.max(v, say * 0.45) : x.name === "grin" ? v * (1 - say * 0.45) : x.name === "shutR" || x.name === "shutL" ? v + (1 - v) * shut : x.name === "wide" ? v * (1 - shut) : v;
+      m[i] = x.name === "jaw" ? Math.max(v, say * 0.20) : x.name === "part" ? Math.max(v, say * 0.45) : x.name === "grin" ? v * (1 - say * 0.45) : x.name === "shutR" || x.name === "shutL" ? shutting(v) : x.name === "wide" ? v * (1 - shut) : v;
     });
-    const open = (v: number) => (1 - v) * (1 - shut) * (1 - 0.30 * f("squint")) + 0.14 * f("wide");
+    const open = (v: number) => (1 - shutting(v)) * (1 - 0.30 * f("squint")) + 0.14 * f("wide");
     this.h.uLids.value.set(open(f("shutR")), open(f("shutL")));
     this.h.uGlossy.value.z = Math.min(1, f("jaw") * 2.2 + f("grin") * 0.8 + f("part") + f("kiss") * 0.5 + say * 0.5);
     // how far its elbows, knees and waist are bent: that's where its clothes crease

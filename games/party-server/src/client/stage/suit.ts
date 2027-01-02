@@ -22,8 +22,8 @@ export interface Chain {
 
 export interface Suit {
   who: "girl" | "boy";
-  /** a hat: how high above the head's middle and how far out hands stay */
-  hat: readonly [up: number, out: number] | null;
+  /** a hat, as a round bar on the head hands stay out of: from how high up to how high, and how thick (m, in the head's own space) */
+  hat: readonly [from: number, to: number, out: number] | null;
   slots: readonly string[];
   joints: readonly Joint[];
   chains: readonly Chain[];
@@ -48,7 +48,7 @@ interface Meta {
   parts: { n: string; s: number; v: [number, number]; i: [number, number] }[];
   bones: { n: string; a: number; p: [number, number, number]; q: [number, number, number, number] }[];
   who: "girl" | "boy";
-  hat?: [number, number];
+  hat?: [number, number, number];
   chains: Chain[];
 }
 
