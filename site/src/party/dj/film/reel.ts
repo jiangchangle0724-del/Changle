@@ -5,7 +5,7 @@
  * is one dance's loop, whole bars long, and the page picks its frame by the song's beat, so she's on it as she always was.
  *
  * Each frame is its own small picture (WebP), not a video: many TVs can play only one video at a time, and that one is the
- * song's. This file fetches a film and keeps the next few frames ready.
+ * song's. (A browser that can read a video one picture at a time has them as one: tape.ts.) This file fetches a film and keeps the next few frames ready.
  *
  * A picture holds her, on black, already faded at her edges; under it, half as big, on the left what the two lights behind
  * her add when they're white (draw.ts gives them the room's colour), on the right how solid she is; under those, a quarter
@@ -41,6 +41,8 @@ export type FilmHead = {
    * slid under her as her weight went from one to the other, 57 cm a second in the salsa). (With `over`, one more.)
    */
   travel?: number[];
+  /** Its pictures are one video track (tape.ts): how they're packed, every how many of them one stands on its own, how high they are (a line may be added: even). */
+  video?: { codec: string; key: number; high: number };
 };
 export type FilmFile = { head: FilmHead; bytes: Uint8Array; at: number[] };
 
@@ -63,7 +65,7 @@ export async function fetchFilm(url: string): Promise<FilmFile> {
   return readFilm(await res.arrayBuffer());
 }
 
-export type Picture = ImageBitmap | HTMLImageElement;
+export type Picture = ImageBitmap | HTMLImageElement | VideoFrame;
 /** One frame, ready to be drawn. (Read off the page's own thread where the browser can.) */
 async function develop(b: Blob): Promise<Picture> {
   if (typeof createImageBitmap === "function") return createImageBitmap(b);
@@ -83,11 +85,15 @@ const AHEAD = 7;
 const AT_ONCE = 3;
 
 export class Reel {
-  private ready = new Map<number, Picture>();
+  protected ready = new Map<number, Picture>();
   private busy = new Set<number>();
-  private gone = false;
+  protected gone = false;
+  /** how many of the next frames are kept ready */
+  protected ahead = AHEAD;
   /** every how many frames one is shown (a TV that can't read them all: every other) */
   step = 1;
+  /** it can't be read here after all */
+  broken = false;
   constructor(
     readonly film: FilmFile,
     private read: (b: Blob) => Promise<Picture> = develop,
@@ -130,9 +136,12 @@ export class Reel {
   at(i: number): { picture: Picture; frame: number; late: number } | null {
     const { frames: n, over } = this.film.head;
     const s = this.step;
+    const ahead = this.ahead;
     // (past the end of one that's no loop there's only the picture it goes on into)
-    for (let k = 0; k < AHEAD; k++) if (over === undefined || i + k * s < n) this.ask((i + k * s) % n);
-    if (over && i + AHEAD * s > n) this.ask(n);
+    const soon: number[] = [];
+    for (let k = 0; k < ahead; k++) if (over === undefined || i + k * s < n) soon.push((i + k * s) % n);
+    if (over && i + ahead * s > n) soon.push(n);
+    this.want(soon);
     let got: { picture: Picture; frame: number; late: number } | null = null;
     for (let back = 0; back < n && !got; back += 1) {
       const j = (i - back + n) % n;
@@ -141,8 +150,8 @@ export class Reel {
       if (back > 24) break;
     }
     for (const [j, p] of this.ready) {
-      const ahead = j === n ? n - i : (j - i + n) % n;
-      if (ahead >= AHEAD * s && j !== got?.frame) {
+      const on = j === n ? n - i : (j - i + n) % n;
+      if (on >= ahead * s && j !== got?.frame) {
         this.ready.delete(j);
         if ("close" in p) p.close();
       }
@@ -152,15 +161,13 @@ export class Reel {
   /** Whether the first frames from `i` on are ready (before she's shown, or changed to). */
   has(i: number, many = 3): boolean {
     const { frames: n, over } = this.film.head;
-    let all = true;
-    for (let k = 0; k < many; k++) {
-      const j = over === undefined ? (i + k * this.step) % n : Math.min(i + k * this.step, n - 1);
-      if (!this.ready.has(j)) {
-        all = false;
-        this.ask(j);
-      }
-    }
-    return all;
+    const first = Array.from({ length: many }, (_, k) => (over === undefined ? (i + k * this.step) % n : Math.min(i + k * this.step, n - 1)));
+    this.want(first);
+    return first.every((j) => this.ready.has(j));
+  }
+  /** These are shown next, in this order: the ones that aren't ready are read. */
+  protected want(soon: readonly number[]) {
+    for (const j of soon) this.ask(j);
   }
   private ask(j: number) {
     if (this.gone || this.ready.has(j) || this.busy.has(j) || this.busy.size >= AT_ONCE) return;
