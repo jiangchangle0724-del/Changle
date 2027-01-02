@@ -117,7 +117,7 @@ class Film:
         by += .0012*int(n[5])
         from mathutils.bvhtree import BVHTree; b = s.names.index('body')
         if not hasattr(s, 'legs'):
-            r = s.get('body', 'rest'); on = (r[:, 1] > .5) & (r[:, 1] < .99) & (np.abs(r[:, 0]) < .26); f = s.Z[f'{b}_idx'].astype(int).reshape(-1, 3); s.legs = f[on[f].all(1)]; s.pants = s.names.index('shorts') if 'shorts' in s.names else None; s.hips = s.M['bones'].index('Hips')
+            r = s.get('body', 'rest'); on = (r[:, 1] > .5) & (r[:, 1] < 1.12) & (np.abs(r[:, 0]) < .26); f = s.Z[f'{b}_idx'].astype(int).reshape(-1, 3); s.legs = f[on[f].all(1)]; s.pants = s.names.index('shorts') if 'shorts' in s.names else None; s.hips = s.M['bones'].index('Hips')
             if s.pants is not None: s.legs = np.concatenate([s.legs, s.Z[f'{s.pants}_idx'].astype(int).reshape(-1, 3)+len(r)])
             s.woven = {}
         if k not in s.woven:
