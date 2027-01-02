@@ -344,6 +344,8 @@ export type TruthView = {
   season?: Season;
   /** ...or one from around the world (data/truthWorld.ts): from where, and what people do there */
   from?: From;
+  /** 走心: one that brings friends closer (data/truthDare.ts) */
+  warm?: true;
   /** ...or one played with a piece of another game: which, and, once it has been played, how it went */
   guest?: Guest;
   shown?: TruthShown;
