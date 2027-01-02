@@ -850,8 +850,8 @@ const NOW = Date.UTC(2026, 10, 13, 19, 0);
   ok([`#v=${view}&from=singlemessage`, `#from=timeline&v=${view}`].every((hash) => viewKeyFrom(hash) === view) && viewKeyFrom(`#v=${view}。`) === view, "whatever an app adds around it, or a full stop stuck to it, the key is still found");
   for (const [what, hash] of [["no # part", ""], ["no key", "#v="], ["a key too short", "#v=abc"], ["another name", `#view=${view}`], ["a name that only ends in v", `#dev=${view}`]] as [string, string][])
     ok(viewKeyFrom(hash) === null, `${what} is no 查看链接`);
-  ok(viewText("惠斯勒周末", link, "zh") === `「惠斯勒周末」的账目和结清，点开就能看：\n${link}`, "what is pasted into the group: what it is, then the link on a line of its own");
-  ok(viewText("Whistler", link, "en") === `See the expenses and who pays whom in "Whistler" on All Square:\n${link}`, "and in English");
+  ok(viewText("惠斯勒周末", link, "zh") === `「惠斯勒周末」的账在这里，点开选自己，就看得到哪几笔有你、该付多少：\n${link}`, "what is pasted into the group: what it is, then the link on a line of its own");
+  ok(viewText("Whistler", link, "en") === `Open this and pick your name to see your part of "Whistler" on All Square:\n${link}`, "and in English");
 }
 
 // ---------- 9. words ----------

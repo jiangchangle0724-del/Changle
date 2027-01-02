@@ -378,6 +378,13 @@ export function freshest(kind: CardKind, pile: number[], times: (at: number) => 
   return [...lots.keys()].sort((a, b) => b - a).flatMap((n) => woven(lots.get(n)!, (at) => cardAt(kind, at)));
 }
 
+/**
+ * 只玩走心, and every warm one of this pile has come up: those once more, spread through what's left of it. (That mode deals the warm
+ * cards out of the same piles, so nothing comes up twice in an evening because somebody turned it on or off.)
+ */
+export const warmAgain = (kind: CardKind, pile: number[], heat: Heat, season: Season | undefined, shuffle: (a: number[]) => number[]): number[] =>
+  woven([...pile, ...shuffle(placesOf(kind, heat, season).filter((i) => cardAt(kind, i)?.warm && !pile.includes(i)))], (i) => cardAt(kind, i));
+
 /** Where a card lies, by its words: a phone used to remember them by those (truthRules.ts: readMet). */
 export const placeOf = (kind: CardKind, zh: string): number | undefined => {
   const everyday = DECK[kind].findIndex((c) => c.zh === zh);

@@ -348,6 +348,13 @@
 .tvtd-flames[data-heat="3"] {
   color: var(--stop);
 }
+.tvtd-flames.is-heart {
+  margin-right: 8px;
+  color: var(--gel-rose);
+}
+.tvtd-flames + .is-heart {
+  margin-left: 6px;
+}
 .tvtd-flames svg {
   fill: currentColor;
 }

@@ -2082,6 +2082,94 @@ test("truth: each player's own limits, and the tally", () => {
   ({ seed, clock } = was);
 });
 
+test("truth: 只玩走心, only the cards that bring them closer, out of the same piles", () => {
+  type TV = Extract<GameView, { id: "truth" }>;
+  type K = "truth" | "dare" | "secret";
+  const was = { seed, clock };
+  /** a table, and a way to have somebody dealt a card: what it was, and where it lies in its list */
+  const seated = () => {
+    const t = setup(3);
+    t.act("p0", { a: "start", game: "truth" });
+    let spinner = "p0";
+    const turn = (to: number, kind: K) => {
+      const id = `p${to}`;
+      t.act(spinner, { a: "spin", scope: "truth", index: to, delta: 720, duration: 1 });
+      clock += 1200;
+      t.g(id, "pick", { kind });
+      const v = t.view<TV>(id);
+      if (kind === "secret") t.g(id, "name", { who: "p0" });
+      t.g(id, "done");
+      spinner = id;
+      return { v, at: v.card, card: v.card === undefined ? undefined : cardAt(kind, v.card) };
+    };
+    return { t, turn, decks: () => (t.eng.d.game!.s as { decks: Record<string, number[]> }).decks };
+  };
+  const heartOf = (k: K, h: 1 | 2 | 3) => truthPlaces(k, h, undefined).filter((i) => cardAt(k, i)!.warm);
+
+  // the host has it, and every phone knows
+  {
+    const { t, turn, decks } = seated();
+    t.g("p1", "heart", { on: true });
+    ok(t.view<TV>("p1").heart === undefined, "only the host turns it on");
+    t.g("p2", "add", { kind: "truth", text: "开着之前写的" });
+    t.g("p0", "heart", { on: true });
+    ok(t.view<TV>("p1").heart === true && t.view<TV>("p2").heart === true, "on: every phone knows");
+    t.g("p2", "add", { kind: "truth", text: "开着之后写的" });
+    ok(turn(1, "truth").v.prompt?.zh === "开着之后写的", "what the table writes while it's on comes first");
+    const dealt = Array.from({ length: 9 }, () => turn(1, "truth"));
+    ok(dealt.every((x) => x.card?.warm && x.v.warm), "then only warm ones");
+    ok(t.view<TV>("p0").slips!.truth === 1, "...and what they wrote before waits");
+    ok(dealt.every((x) => !decks().truth1.includes(x.at!)), "each comes out of the pile everybody plays with");
+    const left = decks().truth1.length;
+    t.g("p0", "heart", { on: false });
+    ok(t.view<TV>("p1").heart === undefined, "off again");
+    ok(turn(1, "truth").v.prompt?.zh === "开着之前写的", "and there is the one from before");
+    const after = Array.from({ length: 12 }, () => turn(1, "truth"));
+    ok(after.some((x) => !x.card?.warm) && !after.some((x) => dealt.some((d) => d.at === x.at)), "all kinds of cards again, and none of them twice");
+    ok(decks().truth1.length === left - 12, "the pile goes on where it was");
+  }
+  // at each level its own, then the milder ones, and only when all of them have been out does any come up again
+  for (const heat of [3, 2, 1] as const)
+    for (const kind of ["truth", "dare", "secret"] as const) {
+      const { t, turn } = seated();
+      t.g("p0", "heat", { heat });
+      t.g("p0", "heart", { on: true });
+      const lots = [3, 2, 1].filter((h) => h <= heat).map((h) => heartOf(kind, h as 1));
+      const all = lots.flat().length;
+      const dealt = Array.from({ length: all + 6 }, () => turn(1, kind));
+      ok(dealt.every((x) => x.card?.warm), `heat ${heat}, ${kind}: nothing but warm ones`);
+      ok(new Set(dealt.slice(0, all).map((x) => x.at)).size === all, `heat ${heat}, ${kind}: all ${all} of them before any comes up again`);
+      ok(lots.every((lot, i) => dealt.slice(lots.slice(0, i).flat().length, lots.slice(0, i + 1).flat().length).every((x) => lot.includes(x.at!))), `heat ${heat}, ${kind}: its own first, then the milder ones (${lots.map((l) => l.length)})`);
+      ok(dealt.slice(all).every((x) => x.card?.heat === heat), `heat ${heat}, ${kind}: then its own once more`);
+    }
+  // whoever doesn't want to be touched isn't, and whoever wants mild ones gets those
+  {
+    const { t, turn } = seated();
+    t.g("p0", "heat", { heat: 3 });
+    t.g("p0", "heart", { on: true });
+    t.g("p1", "limits", { list: ["touch", "love", "phone"] });
+    t.g("p2", "limits", { list: ["mild"] });
+    for (let i = 0; i < 40; i++) {
+      const mine = turn(1, i % 2 ? "truth" : "dare");
+      const hit = limitsOf(mine.card!.zh, i % 2 ? "truth" : "dare", mine.card!.love).filter((l) => l !== "mild" && l !== "hot");
+      ok(!!mine.card?.warm && hit.length === 0, `warm, and within their limits: ${mine.card?.zh} ${hit}`);
+      const theirs = turn(2, i % 2 ? "dare" : "secret");
+      ok(!!theirs.card?.warm && theirs.card.heat === 1, `warm and mild: ${theirs.card?.zh}`);
+    }
+  }
+  // 再来一局 keeps it; the next game starts with all of them
+  {
+    const { t, turn } = seated();
+    t.g("p0", "heart", { on: true });
+    turn(1, "dare");
+    t.g("p0", "end");
+    t.g("p0", "again");
+    ok(t.view<TV>("p1").heart === true, "once more with the same people: still on");
+    ok(seated().t.view<TV>("p1").heart === undefined, "a new game: off");
+  }
+  ({ seed, clock } = was);
+});
+
 test("truth: a room from before whispers and limits plays on", () => {
   type TV = Extract<GameView, { id: "truth" }>;
   const was = { seed, clock };

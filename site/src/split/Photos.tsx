@@ -89,6 +89,44 @@ export function PhotoButton({ ledger, files, sending, scanning = false, lang, on
   );
 }
 
+/**
+ * An expense's photos as tiles, for in a sheet (`open`), and the viewer one of them opens in, above it: beside the sheet and
+ * not in it, as what a finger does to a photo is none of the sheet's business. Without `onRemove`, only to look at.
+ */
+export function usePhotoTiles({ open, ledger, files, lang, onRemove }: { open: boolean; ledger: string; files: string[]; lang: Lang; onRemove?: (file: string) => void }) {
+  const viewer = useRef<PhotoViewHandle>(null);
+  const tiles = useRef(new Map<string, HTMLButtonElement>());
+  return {
+    tiles: files.length > 0 && (
+      <ul className="split-photos">
+        {files.map((f, i) => (
+          <li key={f}>
+            <button
+              type="button"
+              className="split-photo-tile"
+              ref={(b) => {
+                if (b) tiles.current.set(f, b);
+                else tiles.current.delete(f);
+              }}
+              onClick={() => viewer.current?.show(f)}
+            >
+              <span className="ui-visually-hidden">
+                {say(lang, "photoView")} {i + 1}{" "}
+              </span>
+              <Thumb ledger={ledger} file={f} lang={lang} />
+            </button>
+          </li>
+        ))}
+      </ul>
+    ),
+    viewer: (
+      <PhotoView ref={viewer} enabled={open} ledger={ledger} files={files} lang={lang} onRemove={onRemove}
+        onReturn={(file) => (tiles.current.get(file) ?? tiles.current.values().next().value)?.focus()}
+        tileOf={(file) => tiles.current.get(file)?.querySelector(".split-thumb")?.getBoundingClientRect() ?? null} />
+    ),
+  };
+}
+
 /** An expense's tiles stay in the sheet; a tile opens the full-screen viewer above it. */
 export function PhotosSheet({
   open,
@@ -116,8 +154,7 @@ export function PhotosSheet({
   onRemove: (file: string) => void;
   onSignIn: () => void;
 }) {
-  const viewer = useRef<PhotoViewHandle>(null);
-  const tiles = useRef(new Map<string, HTMLButtonElement>());
+  const { tiles, viewer } = usePhotoTiles({ open, ledger, files, lang, onRemove });
   // (a picker of the sheet's own: while a sheet is open, everything outside it is out of reach)
   const picker = useRef<HTMLInputElement>(null);
   const full = files.length >= MAX_FILES;
@@ -154,32 +191,9 @@ export function PhotosSheet({
         }
       >
         <PhotoPicker input={picker} onPick={onPick} />
-        {files.length > 0 && (
-            <ul className="split-photos">
-              {files.map((f, i) => (
-                <li key={f}>
-                  <button
-                    type="button"
-                    className="split-photo-tile"
-                    ref={(b) => {
-                      if (b) tiles.current.set(f, b);
-                      else tiles.current.delete(f);
-                    }}
-                    onClick={() => viewer.current?.show(f)}
-                  >
-                    <span className="ui-visually-hidden">
-                      {say(lang, "photoView")} {i + 1}{" "}
-                    </span>
-                    <Thumb ledger={ledger} file={f} lang={lang} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-        )}
+        {tiles}
       </Sheet>
-    <PhotoView ref={viewer} enabled={open} ledger={ledger} files={files} lang={lang} onRemove={onRemove}
-      onReturn={(file) => (tiles.current.get(file) ?? tiles.current.values().next().value)?.focus()}
-      tileOf={(file) => tiles.current.get(file)?.querySelector(".split-thumb")?.getBoundingClientRect() ?? null} />
+      {viewer}
     </>
   );
 }

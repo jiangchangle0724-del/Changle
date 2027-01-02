@@ -361,6 +361,8 @@ export type TruthView = {
   id: "truth";
   /** 1 mild, 2 spicy, 3 extreme (特辣) */
   heat: 1 | 2 | 3;
+  /** 只玩走心: the host has it deal only the cards that bring friends closer, of this heat */
+  heart?: true;
   /** end: the host has ended it, and every screen goes through how it went (games/TruthFinale.tsx) */
   phase: "spin" | "choose" | "card" | "end";
   /** ...since when */
