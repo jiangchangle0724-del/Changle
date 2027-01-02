@@ -125,6 +125,8 @@ with sync_playwright() as p:
     ok(tv.evaluate("() => window.__drawn") == 0 and not tv.evaluate("() => window.__coach3dIs"), "the drawn one never shown while it came, nor the one in 3D made")
     f = until(lambda: (lambda f: f if f.get("film") in FILMS else None)(film()), 30000, 200) or {}
     ok(f, f"one of her films ({f or film()})")
+    # (the page's first seconds, the DJ finding its beat, have everything else in them too)
+    tv.wait_for_timeout(5000)
     seen, late = set(), []
     for _ in range(24):
         f = film()
