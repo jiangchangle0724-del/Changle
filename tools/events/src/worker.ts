@@ -33,6 +33,7 @@ import { learnOrganizers } from "./follows";
 import { receiveHandoff } from "./handoff";
 import { toIcs } from "./ics";
 import { AREA_LABEL, CATEGORY_LABEL, TAG_LABEL, type Lang } from "./labels";
+import { lastStatus } from "./lastStatus";
 import { renderAdmin, renderSubmit } from "./forms";
 import { noticeOwner, ownerOf } from "./owner";
 import { deckFile, pickLang, renderEventPage, renderOffline, renderPage, renderPlan, TOKENS } from "./hub";
@@ -44,6 +45,7 @@ import { LANGS } from "./evs";
 import { safe } from "./safety";
 import { LIVE_KEY, MERGES_KEY, publish, putOut, type Found } from "./publish";
 import { filterEvents, readQuery } from "./query";
+import { isCrawler, isPart, noPart } from "./robots";
 import { fetchStep, morningTurn, runDay, type StepArgs, type StepRunner } from "./run";
 import { ensureSchema } from "./schema";
 import { CALENDAR_PATH, calendarOf, EVENT_PATH, PLAN_PATH } from "./share";
@@ -208,7 +210,12 @@ async function listEvents(url: URL, env: Env, ics = false, live = false): Promis
   return json({ runId: pub.runId, generatedAt: pub.generatedAt, from, to, count: events.length, events }, 200, "public, max-age=300, stale-while-revalidate=3600");
 }
 
+/** (Put together at most once a minute: anybody may ask, and it takes eleven questions and thousands of rows of the database.) */
 async function status(env: Env): Promise<Response> {
+  if (Date.now() - lastStatus.at >= 60_000) Object.assign(lastStatus, { said: await statusNow(env), at: Date.now() });
+  return json(lastStatus.said);
+}
+async function statusNow(env: Env): Promise<unknown> {
   await ensureSchema(env.DB);
   const LAST = "(SELECT max(run_id) FROM fetch_log)";
   // One trip to the database for all of it, the stored answers asked beside it (10 December 2026:
@@ -250,7 +257,7 @@ async function status(env: Env): Promise<Response> {
   const counts = (rows[5].results as { run: string; source: string; found: number }[]).filter((c) => SOURCE_BY_ID[c.source]);
   // of the places the published list uses, how many are on the map (src/geo.ts)
   const places = pub ? await placesCount(env.DB, Math.max(Date.now(), windowOf(pub.runId).fromMs), windowOf(pub.runId).toMs) : null;
-  return json({
+  return {
     run: last?.run ?? null,
     progress,
     steps,
@@ -265,7 +272,7 @@ async function status(env: Env): Promise<Response> {
     places,
     // whether each key a source needs is set in Cloudflare (yes or no, never the key itself)
     keys: Object.fromEntries([...new Set(SOURCES.flatMap((s) => (s.needs ? [s.needs] : [])))].map((k) => [k, !!env[k]])),
-  });
+  };
 }
 
 /** A GET for anything but the hand-over, the owner's own and a submission: the pages, the list, the files. */
@@ -377,6 +384,7 @@ async function answer(req: Request, env: Env, ctx?: ExecutionContext): Promise<R
   // page's address when it's passed on from its own menu: 玩什么 opened at /go and passed on opened
   // as the site's home page for the friend. Passed on from /go/, it opens 玩什么 (changle.ca/go/*).
   if (url.pathname === "/go") return new Response(null, { status: 301, headers: { location: `/go/${url.search}`, "cache-control": "public, max-age=86400" } });
+  if (path === "/go" && isPart(url.searchParams) && isCrawler(req.headers.get("user-agent"))) return noPart();
   // what everyone gets the same is kept at the edge for its five minutes (src/edge.ts); a test
   // (no context) keeps nothing from one request to the next
   const key = ctx && req.method === "GET" ? edgeKey(url, path, pickLang(url.searchParams, req.headers.get("accept-language")), env.VERSION?.id) : null;

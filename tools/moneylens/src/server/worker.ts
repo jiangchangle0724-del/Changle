@@ -273,7 +273,8 @@ async function page(request: Request, env: Env, config: Config, path: string): P
   const found = await env.ASSETS.fetch(new Request(`https://assets.invalid${asset}`, { method: request.method }));
   // (the file, whole, or nothing: a redirect, a part or "not changed" from there is not passed on, and neither is any header but the kind)
   if (found.status !== 200) return refuse(404, "no-such-thing");
-  const type = path === "/manifest.webmanifest" ? "application/manifest+json" : found.headers.get("Content-Type");
+  // (words in two languages: without the letters they are in, a browser guesses at the first line)
+  const type = path === "/manifest.webmanifest" ? "application/manifest+json" : path === "/licences.txt" ? "text/plain; charset=utf-8" : found.headers.get("Content-Type");
   return reply(200, found.body, type, [], file ? { "Cache-Control": KEPT, ...(OCR.test(path) ? { "Content-Security-Policy": ocrPolicy(config.origin) } : {}) } : front ? { "Content-Security-Policy": PAGE_POLICY } : {});
 }
 

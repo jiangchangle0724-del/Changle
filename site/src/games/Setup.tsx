@@ -122,9 +122,9 @@ export function Ways<V extends string>({ label, value, options, onPick }: { labe
 }
 
 /** The way to a screen of its own (自己出题, 每人底线): its name, what it is, how many so far. */
-export function More({ icon, label, note, count, onOpen }: { icon: ReactNode; label: string; note?: ReactNode; count?: number; onOpen: () => void }) {
+export function More({ icon, label, note, count, onOpen }: { icon: ReactNode; label: string; note?: ReactNode; count?: number; /** missing: not just now (the note says when) */ onOpen?: () => void }) {
   return (
-    <button type="button" className="set-more" onClick={onOpen}>
+    <button type="button" className="set-more" onClick={onOpen} disabled={!onOpen}>
       {icon}
       <span>
         <strong>{label}</strong>

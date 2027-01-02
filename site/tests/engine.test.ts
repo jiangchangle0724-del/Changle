@@ -67,7 +67,7 @@ import { guessMatches, wordsOf } from "../src/data/postit";
 import { KINDS, QUESTIONS, suggest } from "../src/data/postitQuestions";
 import { deckFor, TITLE_PACK as SUPER_PACK, TITLES as SUPER_TITLES, yearTurns } from "../src/data/superlatives";
 import { lastTitles } from "../src/party/superlatives/last";
-import { cupNow, RANKS as ROGUE_RANKS, ROGUE_MS, RULES as ROGUE_RULES, ruleWords, SNATCH_MS, VARIANTS as ROGUE_VARIANTS, type Rank } from "../src/data/rogue13";
+import { cupNow, MANY, PACE, RANKS as ROGUE_RANKS, REST_MS, ROGUE_MS, RULES as ROGUE_RULES, ruleWords, SNATCH_MS, VARIANTS as ROGUE_VARIANTS, type Rank } from "../src/data/rogue13";
 import { DARES, limitsOf, promptText, saysNo, SECRETS, TRUTHS } from "../src/data/truthDare";
 import { cardAt, FESTIVE, placesOf as truthPlaces, WORLD } from "../src/data/truthFestive";
 import { GUEST_DARES, type Guest } from "../src/data/truthGuests";
@@ -166,6 +166,130 @@ test("room basics: join, errors, host transfer, kick", () => {
   ok(t.eng.hello("p2", "back", false) === "kicked", "the site owner's ban keeps them out");
 });
 
+test("投票请离桌: more than half of everybody else, and the seat goes", () => {
+  const t = setup(6);
+  const room = (pid = "p0") => t.eng.view(pid);
+  const vote = () => room().vote;
+  const said = (k: "vote" | "stays" | "left") => t.events.filter((e) => e.k === k);
+  const say = (pid: string, yes: boolean, n = vote()?.n ?? 0) => t.act(pid, { a: "ballot", n, yes });
+  ok(t.act("p1", { a: "vote", pid: "p1" }).events.length === 0 && !vote(), "nobody asks about themselves");
+  ok(t.act("p1", { a: "vote", pid: "nobody" }).events.length === 0 && !vote(), "nor about somebody who isn't at the table");
+
+  // p1 (not the host) asks about p5: five others, three of them have to agree, p1 is the first
+  t.act("p1", { a: "vote", pid: "p5" });
+  ok(vote()?.who === "p5" && vote()?.by === "p1" && vote()?.yes === 1 && vote()?.need === 3 && vote()?.can.join() === "p0,p1,p2,p3,p4" && said("vote").length === 1, `a vote is on: 1 of 3 (${JSON.stringify(vote())})`);
+  ok(room("p1").ballot === true && room("p2").ballot === undefined && room("p5").ballot === undefined, "a phone is told its own answer");
+  t.act("p2", { a: "vote", pid: "p3" });
+  ok(vote()?.who === "p5", "one vote at a time");
+  say("p5", false);
+  ok(vote()?.voted.join() === "p1", "whoever it is about has no say in it");
+  say("p2", true, 999);
+  ok(vote()?.yes === 1, "an answer to another vote counts for nothing");
+  say("p2", true);
+  say("p2", true);
+  ok(vote()?.yes === 2 && vote()?.voted.join() === "p1,p2" && !JSON.stringify(room("p3").vote).includes("no"), "nobody answers twice, and nobody is told who said what");
+  say("p2", false);
+  ok(vote()?.yes === 1 && room("p2").ballot === false, "but they can change their mind");
+  say("p2", true);
+  const o = say("p0", true);
+  ok(!vote() && !t.eng.d.seats.some((s) => s.id === "p5") && o.kicked.join() === "p5" && o.voted === "p5", "the third yes: the seat goes, and their phone hears it was the table");
+  ok((said("left").at(-1) as { voted?: true }).voted === true && !t.eng.d.timers.some((x) => x.key === "vote"), "everybody hears why");
+  ok(t.eng.hello("p5", "P5", false) === null, "the code lets them back in, as after the host's kick");
+
+  // enough people say no: it is over at once, and nobody can ask about them again for a while
+  clock += 60_000;
+  t.act("p1", { a: "vote", pid: "p2" });
+  const n = vote()!.n;
+  for (const p of ["p3", "p4"]) say(p, false);
+  ok(!!vote(), "two of five say no: three could still say yes");
+  say("p5", false);
+  ok(!vote() && t.eng.d.seats.some((s) => s.id === "p2") && said("stays").length === 1 && (room().spared?.p2 ?? 0) > clock, "the third no: they stay");
+  say("p0", true, n);
+  clock += 60_000;
+  t.act("p3", { a: "vote", pid: "p2" });
+  ok(!vote(), "somebody the table has let stay isn't asked about again right away, whoever asks");
+  t.act("p3", { a: "vote", pid: "p4" });
+  ok(vote()?.who === "p4", "somebody else can be");
+  // time runs out with too few answers
+  say("p0", true);
+  t.advance(46_000);
+  ok(!vote() && t.eng.d.seats.some((s) => s.id === "p4") && said("stays").length === 2, "nobody else says anything: of somebody who is here it takes more than half");
+  t.act("p3", { a: "vote", pid: "p1" });
+  ok(vote()?.who === "p1", "the same person asks again, a while later");
+  t.act("p1", { a: "leave" });
+  ok(!vote() && said("stays").length === 2, "they leave by themselves: nothing left to vote on");
+  t.advance(200_000);
+  ok(!room().spared, "and in the end everything is as it was");
+});
+
+test("投票请离桌: a phone that has dropped, the host, a big screen, few people", () => {
+  const room = (t: ReturnType<typeof setup>) => t.eng.view("p0");
+  const off = (t: ReturnType<typeof setup>, pid: string, on = false) => {
+    t.eng.setOnline(pid, on);
+    const o = t.eng.flush();
+    t.events.push(...o.events);
+  };
+  // dropped: back before it is settled, there is nothing left to vote on
+  const t = setup(5);
+  off(t, "p4");
+  t.act("p1", { a: "vote", pid: "p4" });
+  ok(room(t).vote?.need === 3 && room(t).vote?.can.join() === "p0,p1,p2,p3", "four here: three have to agree");
+  off(t, "p4", true);
+  ok(!room(t).vote && (t.events.at(-1) as { k: string; back?: true }).k === "stays" && (t.events.at(-1) as { back?: true }).back === true && !room(t).spared, "their phone is back: no vote any more");
+  // ... and when the time is up, whatever most of those who answered said
+  off(t, "p4");
+  t.advance(30_000);
+  t.act("p1", { a: "vote", pid: "p4" });
+  t.advance(46_000);
+  ok(!t.eng.d.seats.some((s) => s.id === "p4"), "of somebody who isn't here, a yes and no no is enough once the time is up");
+
+  // a phone that was asleep when it began wakes up and answers; one that came later doesn't
+  const u = setup(6);
+  for (const p of ["p3", "p4"]) off(u, p);
+  u.act("p1", { a: "vote", pid: "p5" });
+  ok(room(u).vote?.need === 2 && room(u).vote?.can.join() === "p0,p1,p2", "three here to answer");
+  u.eng.hello("p9", "P9", false);
+  u.act("p9", { a: "ballot", n: room(u).vote!.n, yes: true });
+  ok(room(u).vote?.yes === 1, "somebody who has only just sat down has no say in it");
+  off(u, "p3", true);
+  ok(room(u).vote?.need === 3, "one more is here: one more to ask");
+  u.act("p3", { a: "ballot", n: room(u).vote!.n, yes: true });
+  ok(room(u).vote?.yes === 2, "and their answer counts");
+  u.act("p2", { a: "ballot", n: room(u).vote!.n, yes: true });
+  ok(!u.eng.d.seats.some((s) => s.id === "p5"), "three of four");
+
+  // the host can be voted off like anybody: the table passes on, and a game goes on without them
+  const h = setup(4);
+  h.act("p0", { a: "start", game: "wheel" });
+  h.act("p2", { a: "vote", pid: "p0" });
+  h.act("p1", { a: "ballot", n: h.eng.d.vote!.n, yes: true });
+  ok(h.eng.d.host === "p1" && !h.eng.d.seats.some((s) => s.id === "p0") && h.eng.view("p1").game?.id === "wheel", "the host is voted off: the next one has the table, and the wheel is still on");
+
+  // one other person is not a table
+  const two = setup(2);
+  two.act("p1", { a: "vote", pid: "p0" });
+  ok(!two.eng.d.vote && two.eng.d.seats.length === 2, "two people: one can't send the other off");
+  off(two, "p0");
+  two.act("p1", { a: "vote", pid: "p0" });
+  ok(two.eng.d.seats.length === 1 && two.eng.d.host === "p1", "unless the other's phone is gone: then there is nobody else to ask");
+
+  // a seat that only watches (a phone that is the TV) has no say; it can be asked about
+  const w = setup(4);
+  w.act("p0", { a: "watch", pid: "p3", on: true });
+  w.act("p3", { a: "vote", pid: "p1" });
+  ok(!w.eng.d.vote, "a big screen doesn't ask");
+  w.act("p1", { a: "vote", pid: "p3" });
+  ok(room(w).vote?.can.join() === "p0,p1,p2", "nor answers");
+  w.act("p0", { a: "kick", pid: "p3" });
+  ok(!w.eng.d.vote && !w.eng.d.seats.some((s) => s.id === "p3"), "the host's own word settles it");
+  // the same code for another party
+  w.act("p1", { a: "vote", pid: "p2" });
+  for (const p of ["p0", "p1", "p2"]) off(w, p);
+  w.advance(40_000);
+  clock += 700_000;
+  ok(w.eng.hello("z0", "Z", true) === null && !w.eng.view("z0").vote && !w.eng.view("z0").spared, "a code that is used again begins with no vote on");
+});
+
 test("over: five hours after the last play, with nobody there", () => {
   const H = 3_600_000;
   const t = setup(2);
@@ -237,6 +361,63 @@ test("over: not while somebody plays, or a phone or a big screen is there", () =
   ok(old.eng.exists, "an older table has its five hours too");
   old.advance(1.1 * H);
   ok(!old.eng.exists, "and no more");
+});
+
+test("over: a game whose rounds go on by themselves, and everybody has left: ten minutes more at most, and over like any other", () => {
+  // (the clock and the dice put back after: tests further down count on where they were)
+  const [was, dice] = [clock, seed];
+  const H = 3_600_000;
+  const games = {
+    limbo: (t: ReturnType<typeof setup>) => {
+      for (const p of t.ids) t.g(p, "sensor", { on: true });
+      t.g("p0", "go");
+    },
+    superlatives: (t: ReturnType<typeof setup>) => {
+      t.g("p0", "config", { mode: "whisper" });
+      t.g("p0", "start");
+    },
+  };
+  /** As the rooms server does (worker/index.ts, alarm and arm): on to its next alarm, until there's none before `until`. How often it woke. */
+  const alone = (eng: RoomEngine, until: number) => {
+    for (let woke = 0; ; woke++) {
+      const at = Math.min(eng.nextAlarm() ?? eng.overAt, eng.overAt);
+      if (eng.over || at > until || woke > 5000) return woke;
+      clock = Math.max(clock + 50, at);
+      if (eng.over) continue;
+      eng.due();
+      eng.flush();
+    }
+  };
+  for (const [game, go] of Object.entries(games) as [keyof typeof games, (t: ReturnType<typeof setup>) => void][]) {
+    const left = () => {
+      const t = setup(4);
+      t.act("p0", { a: "start", game });
+      go(t);
+      for (const p of t.ids) t.eng.setOnline(p, false);
+      t.eng.flush();
+      return { ...t, at: clock };
+    };
+    for (const older of [false, true]) {
+      const t = left();
+      // (stored before 2026-12-25: it only knows when anything last changed)
+      if (older) delete t.eng.d.played;
+      const woke = alone(t.eng, t.at + 24 * H);
+      ok(woke > 3 && woke < 150, `${game}: its clock ran on for a while, and stopped (${woke} times)`);
+      ok(t.eng.over && clock - t.at > 4.9 * H && clock - t.at <= 5 * H + 1000, `${game}${older ? ", an older table" : ""}: over after five hours (${((clock - t.at) / H).toFixed(2)})`);
+    }
+    // somebody is back after an hour: it goes on from where it stood
+    const t = left();
+    alone(t.eng, t.at + H);
+    clock = t.at + H;
+    const v = t.eng.d.v;
+    ok(t.eng.nextAlarm() === null && t.eng.exists, `${game}: nothing to wake up for, and still theirs`);
+    ok(t.eng.hello("p1", "B", false) === null, "back in its seat");
+    t.eng.flush();
+    ok((t.eng.nextAlarm() ?? Infinity) <= clock, `${game}: its clock goes on at once`);
+    alone(t.eng, clock + 60_000);
+    ok(t.eng.d.v > v + 2, `${game}: and the rounds with it`);
+  }
+  [clock, seed] = [was, dice];
 });
 
 test("looks: a colour nobody else at the table has, a hat from the list", () => {
@@ -841,7 +1022,7 @@ test("rogue: draw cycle, grab collision, nose, sevens", () => {
         const next = v.grab!.next;
         t.g(t.ids.find((id) => v.grab!.claimed[id] === undefined)!, "grab", { n: next });
         ok(t.view<Extract<GameView, { id: "rogue" }>>("p0").grab!.next === next, "the number isn't open yet: the table is still reading the card");
-        t.advance(ROGUE_MS.ready);
+        t.advance(PACE.quick.ready);
         const free = t.ids.filter((id) => v.grab!.claimed[id] === undefined);
         t.g(free[0], "grab", { n: next });
         clock += 100;
@@ -1686,6 +1867,92 @@ test("truth: the table's own cards", () => {
   const words = (t.eng.d.game!.s as { slips: { text: string }[] }).slips;
   ok(words.length === 0, "nothing left behind");
   ({ seed, clock } = was);
+});
+
+test("truth: a card the table wrote, in both languages", () => {
+  type TV = Extract<GameView, { id: "truth" }>;
+  const was = { seed, clock };
+  const t = setup(4);
+  t.act("p0", { a: "start", game: "truth" });
+  const turn = (index: number, kind: string) => {
+    const pid = `p${index}`;
+    if (t.view<TV>("p0").phase === "card") t.g(t.view<TV>("p0").chosen!, "done");
+    t.act(t.view<TV>("p0").spinner, { a: "spin", scope: "truth", index, delta: 720, duration: 1 });
+    clock += 1200;
+    t.g(pid, "pick", { kind });
+    return t.view<TV>(pid);
+  };
+  // the phone it was written on sends its other half as soon as it has it, and nobody hears of it
+  const zh = "给左边的人唱一句生日歌", en = "Sing a line of the birthday song to the person on your left.";
+  t.g("p2", "add", { kind: "dare", text: zh });
+  const before = JSON.stringify(t.view<TV>("p0"));
+  t.g("p1", "too", { kind: "dare", text: zh, too: "Something else" });
+  t.g("p2", "too", { kind: "truth", text: zh, too: "Something else" });
+  t.g("p2", "too", { kind: "dare", text: zh, too: "给左边的人唱歌" });
+  t.g("p2", "too", { kind: "dare", text: zh, too: "" });
+  t.g("p2", "too", { kind: "dare", text: zh, too: en });
+  t.g("p2", "too", { kind: "dare", text: zh, too: "And now another" });
+  ok(JSON.stringify(t.view<TV>("p0")) === before, "what it says stays in the pile, whatever language it is in");
+  let v = turn(1, "dare");
+  ok(v.own === true && v.prompt?.zh === zh && v.prompt.en === en && v.wrote === "zh" && !v.bare, `everybody reads it in their own (${JSON.stringify(v.prompt)})`);
+  ok(JSON.stringify(t.view<TV>("p3").prompt) === JSON.stringify(v.prompt) && !JSON.stringify(v).includes('"by"'), "on every phone alike, and nobody is told who wrote it");
+  // written in English, and its phone couldn't: whoever was picked asks for it once the card is up
+  const text = "Who here would you call at 3 a.m. if you needed help moving a couch, and who would never pick up the phone?";
+  t.g("p3", "add", { kind: "truth", text });
+  v = turn(0, "truth");
+  ok(text.length > 100 && v.prompt?.en === text && v.prompt.zh === text && v.wrote === "en" && v.bare === true, `no other half yet: as it was typed, all of it (${v.prompt?.en.length} letters)`);
+  t.g("p1", "too", { kind: "truth", text, too: "凌晨三点要搬沙发，在座你会打给谁？" });
+  ok(t.view<TV>("p1").bare === true, "not from just anybody");
+  t.g("p0", "too", { kind: "truth", text, too: "凌晨三点要搬沙发，在座你会打给谁？谁绝对不接电话？" });
+  v = t.view<TV>("p2");
+  ok(v.prompt?.zh.startsWith("凌晨三点") && v.prompt.en === text && !v.bare, `and there it is, for everybody (${v.prompt?.zh})`);
+  // the phone it was written on may still be the one that brings it, and a name in it keeps its own letters
+  t.g("p1", "add", { kind: "dare", text: "学 小雨 走路" });
+  t.g("p0", "done");
+  v = turn(2, "dare");
+  ok(v.own === true && v.bare === true, "dealt before it has come");
+  t.g("p1", "too", { kind: "dare", text: "学 小雨 走路", too: "Walk like 小雨." });
+  ok(t.view<TV>("p2").prompt?.en === "Walk like 小雨.", "it comes a moment later");
+  // (in English, about somebody with a Chinese name)
+  t.eng.act("p3", { a: "rename", name: "小雨" });
+  t.g("p3", "add", { kind: "dare", text: "Kiss 小雨" });
+  t.g("p3", "too", { kind: "dare", text: "Kiss 小雨", too: "亲一下小雨。" });
+  v = turn(0, "dare");
+  ok(v.wrote === "en" && v.prompt?.en === "Kiss 小雨" && v.prompt.zh === "亲一下小雨。", `a Chinese name in it doesn't make it Chinese (${JSON.stringify(v.prompt)})`);
+  // nothing to put into words is never asked for
+  t.g("p1", "add", { kind: "truth", text: "??? 666 🔥" });
+  v = turn(3, "truth");
+  ok(v.own === true && !v.bare && v.prompt?.zh === v.prompt?.en, `no words, no other half (${v.prompt?.zh})`);
+  // a limit is read in both: it says a kiss in English, and its other half says so too
+  t.g("p0", "clearOwn");
+  t.g("p0", "add", { kind: "dare", text: "让右边的人在你额头上盖个章" });
+  t.g("p0", "too", { kind: "dare", text: "让右边的人在你额头上盖个章", too: "Let the person on your right kiss your forehead." });
+  t.g("p1", "limits", { list: ["touch"] });
+  v = turn(1, "dare");
+  ok(v.own === false, "whoever would rather not be kissed isn't dealt it");
+  // a room from before kept the card's words alone
+  const st = t.eng.d.game!.s as { own: unknown; prompt: unknown };
+  st.own = "学猫叫";
+  st.prompt = null;
+  v = t.view<TV>("p1");
+  ok(v.own === true && v.prompt?.zh === "学猫叫" && v.prompt.en === "学猫叫", "a game under way when this shipped carries on");
+  ({ seed, clock } = was);
+});
+
+test("a table's penalty, in the other language too", () => {
+  const t = setup(3);
+  const sent = () => t.eng.view("p1");
+  const both = { zh: "洗碗", en: "Do the dishes" };
+  t.act("p0", { a: "penalty", text: "洗碗" });
+  ok(sent().penalty === "洗碗" && sent().penaltyBoth === undefined, "as the host typed it");
+  t.act("p1", { a: "penalty", text: "洗碗", both });
+  ok(sent().penaltyBoth === undefined, "the host's alone");
+  t.act("p0", { a: "penalty", text: "洗碗", both: { zh: "扫地", en: "Sweep the floor" } });
+  ok(sent().penalty === "洗碗" && sent().penaltyBoth === undefined, "not another one's");
+  t.act("p0", { a: "penalty", text: "洗碗", both });
+  ok(sent().penalty === "洗碗" && sent().penaltyBoth?.en === "Do the dishes", "both languages, once the host's phone has them");
+  t.act("p0", { a: "penalty", text: "十个深蹲", both: 5 as never });
+  ok(sent().penalty === "十个深蹲" && sent().penaltyBoth === undefined, "another one starts without");
 });
 
 test("truth: 悄悄话, a whisper answered with a name and a coin", () => {
@@ -13110,7 +13377,7 @@ test("custom penalty: no card, command or note tells anyone to drink", () => {
   const rs = r.eng.d.game!.s as { deck: number[]; holders: Record<string, string> };
   rs.deck.push(8); // the nine of spades, "drink yourself"
   r.g("p0", "draw");
-  r.advance(ROGUE_MS.told + 100);
+  r.advance(PACE.quick.told + 100);
   ok(r.pens().slice(-1)[0]?.note?.zh === "自罚", `a nine is 自罚 (${r.pens().slice(-1)[0]?.note?.zh})`);
   r.g("p1", "wc");
   ok(r.pens().slice(-1)[0]?.note?.zh === "没有 WC 票：先受罚再去", "no bathroom pass: penalty first");
@@ -14141,7 +14408,7 @@ test("rogue: the camera and the nose wait while a timed round is on", () => {
   t.g("p2", "camera");
   t.g("p3", "nose");
   ok(rv().interrupt === null, "neither the camera nor the nose goes off during it");
-  t.advance(16000 + ROGUE_MS.ready);
+  t.advance(16000 + PACE.quick.ready);
   ok(rv().phase === "done", "the round ends on its own clock");
   t.g("p2", "camera");
   ok(rv().interrupt?.kind === "camera", "now the camera works");
@@ -14209,7 +14476,7 @@ test("rogue: sevens never starts on a seven; a phone that is away sits out the g
   u.g(d, "draw");
   const free = u.ids.filter((id) => id !== d && id !== "p3");
   const before = u.pens().length;
-  u.advance(ROGUE_MS.ready);
+  u.advance(PACE.quick.ready);
   u.g(free[0], "grab", { n: 2 });
   u.advance(1000);
   const last = u.pens().slice(before)[0];
@@ -14359,7 +14626,7 @@ test("rogue: the next player draws straight on; the host moves people to where t
   // the right-hand card goes to whoever sits there now, not to whoever joined next
   s.deck.push(11); // the queen of spades: right
   t.g("p2", "draw");
-  t.advance(ROGUE_MS.told - 200);
+  t.advance(PACE.quick.told - 200);
   const waited = t.pens().length;
   t.advance(300);
   ok(waited === 0 && last()?.who.join() === "p3", `the queen lands on the right-hand neighbour, once the table has read the card (${last()?.who})`);
@@ -14371,7 +14638,7 @@ test("rogue: the next player draws straight on; the host moves people to where t
   ok(rv().phase === "done" && rv().drawer === "p2", "somebody further round can't draw yet");
   t.g("p3", "draw");
   ok(rv().drawer === "p3" && rv().card?.rank === "J", "the next player's draw moves the turn on by itself: nobody has to press anything first");
-  t.advance(ROGUE_MS.told + 100);
+  t.advance(PACE.quick.told + 100);
   // the deck runs out: whoever it landed on most has the crown for the next
   s.deck.length = 0;
   s.tally = { p1: 4, p2: 1, p3: 4 };
@@ -14392,7 +14659,7 @@ test("rogue: the next player draws straight on; the host moves people to where t
   s.deck.push(8); // the nine of spades
   t.g(up, "draw");
   ok(rv().drawer === up && rv().left === 52 && rv().log!.length === 1, "and they pull the first card");
-  t.advance(ROGUE_MS.told + 100);
+  t.advance(PACE.quick.told + 100);
   // straight from the last card: the next player shuffles, and the turn has moved on to them
   s.deck.length = 0;
   const next = rv().order![(rv().order!.indexOf(up) + 1) % 4];
@@ -14400,6 +14667,219 @@ test("rogue: the next player draws straight on; the host moves people to where t
   ok(rv().deck === 3 && rv().turn === next && rv().drawer === null, "off a finished card, the next player's shuffle moves the turn on");
 });
 
+test("rogue: phones asleep are passed over the same way for turns, neighbours and what every screen says (Steve, 01-01: 左边右边都很不明确)", () => {
+  for (const moved of [false, true]) {
+    const t = setup(6);
+    t.act("p0", { a: "start", game: "rogue" });
+    const s = t.eng.d.game!.s as { deck: number[] };
+    const rv = () => t.view<Extract<GameView, { id: "rogue" }>>("p0");
+    // (the host having moved somebody used to change the rule)
+    if (moved) {
+      t.g("p0", "seat", { a: "p1", b: "p2" });
+      t.g("p0", "seat", { a: "p1", b: "p2" });
+    }
+    const how = moved ? "after the host has moved people" : "as they joined";
+    ok(rv().order!.join() === "p0,p1,p2,p3,p4,p5" && rv().next === "p0", `everyone is here (${how})`);
+    for (const id of ["p1", "p2", "p5"]) t.eng.setOnline(id, false);
+    t.eng.flush();
+    s.deck.push(11); // the queen of spades: whoever comes after
+    t.g("p0", "draw");
+    ok(rv().log![0].hit.join() === "p3", `the queen passes over p1 and p2, who are asleep (${rv().log![0].hit}, ${how})`);
+    ok(rv().next === "p3", `and every screen hears that p3 is next (${rv().next}, ${how})`);
+    t.advance(PACE.slow.told + 100);
+    ok(t.pens().slice(-1)[0].who.join() === "p3", "the stamp is for whoever the card said");
+    s.deck.push(10); // the jack of spades: whoever came before
+    t.g("p3", "draw");
+    ok(rv().drawer === "p3" && rv().log![1].hit.join() === "p0", `p3 draws without the host's help, and the jack finds p0 (${rv().drawer}, ${rv().log![1].hit}, ${how})`);
+    t.advance(PACE.slow.told + 100);
+    // one of them wakes up: they are next again
+    t.eng.setOnline("p5", true);
+    t.eng.flush();
+    s.deck.push(8);
+    t.g("p4", "draw");
+    ok(rv().next === "p5", `whoever wakes up is back in the round (${rv().next}, ${how})`);
+  }
+});
+test("rogue: 慢慢来 (Steve, 01-01: 人多之后玩起来就很混乱，节奏有点快): from six people on, nobody draws until whoever a card landed on has drunk", () => {
+  const rv = (t: ReturnType<typeof setup>) => t.view<Extract<GameView, { id: "rogue" }>>("p0");
+  const few = setup(MANY - 1);
+  few.act("p0", { a: "start", game: "rogue" });
+  (few.eng.d.game!.s as { deck: number[] }).deck.push(8);
+  few.g("p0", "draw");
+  ok(!rv(few).slow && !rv(few).rest, "a small table goes as it always did");
+  const t = setup(MANY);
+  t.act("p0", { a: "start", game: "rogue" });
+  const s = t.eng.d.game!.s as { deck: number[]; holders: Record<string, string>; phase: string };
+  ok(rv(t).slow === true && !rv(t).rest, "a big one takes its time by itself");
+  s.deck.push(11); // the queen of spades: p1, the next one
+  t.g("p0", "draw");
+  const told = clock + PACE.slow.told;
+  ok(rv(t).rest?.who.join() === "p1" && rv(t).rest?.from === told && rv(t).rest?.until === told + REST_MS.sip, `the table waits for p1, from their stamp on (${JSON.stringify(rv(t).rest)})`);
+  s.holders = { camera: "p3" };
+  t.g("p3", "camera");
+  ok(rv(t).interrupt === null, "nobody calls the camera in the middle of it");
+  t.advance(PACE.slow.told + 50);
+  const pen = t.pens().slice(-1)[0];
+  ok(pen.who.join() === "p1" && pen.note?.zh === "HOST 的下家".replace("HOST", "Host"), `the stamp says why it is theirs (${pen.note?.zh})`);
+  t.act("p1", { a: "drank", pen: pen.id });
+  ok(!rv(t).rest && rv(t).next === "p1", "they have drunk: the table goes on at once");
+  // whoever never says so is waited for only so long
+  s.deck.push(8);
+  t.g("p1", "draw");
+  t.advance(PACE.slow.told + REST_MS.sip - 100);
+  ok(rv(t).rest?.who.join() === "p1", "still waiting");
+  t.advance(200);
+  ok(!rv(t).rest, "and no longer");
+  // the one they never said so about, said at last while the table waits for their next: that one is still to drink
+  const late = t.pens().slice(-1)[0];
+  s.deck.push(10); // the jack of spades: p2 draws it, and p1 came before
+  t.g("p2", "draw");
+  t.act("p1", { a: "drank", pen: late.id });
+  ok(rv(t).rest?.who.join() === "p1", "an older one drunk at last: the table still waits for the one on this card");
+  t.advance(PACE.slow.told + 50);
+  t.act("p1", { a: "drank", pen: t.pens().slice(-1)[0].id });
+  ok(!rv(t).rest, "and goes on once that is down too");
+  // a page that draws before the last card's penalty has landed: it lands first, not over the new card
+  s.deck.push(8, 8);
+  t.g("p3", "draw");
+  const before = t.pens().length;
+  t.g("p4", "draw");
+  ok(t.pens().length === before + 1 && t.pens().slice(-1)[0].who.join() === "p3", `p3's lands as p4 draws (${t.pens().slice(before).map((p) => p.who)})`);
+  t.advance(PACE.slow.told + 50);
+  ok(t.pens().length === before + 2 && t.pens().slice(-1)[0].who.join() === "p4", "and once only");
+  t.advance(REST_MS.sip + 100);
+  s.holders = { camera: "p3" };
+  t.g("p0", "skip", { at: `done:${rv(t).turn}` });
+  for (let k = 0; k < MANY && rv(t).next !== "p2"; k++) {
+    t.g("p0", "next");
+    t.g("p0", "skip");
+  }
+  ok(rv(t).next === "p2" && !rv(t).rest, `p2 again (${rv(t).next})`);
+  // both neighbours: each of them counts; the next player may go on all the same, a bystander may not say so
+  t.g("p0", "house", { rank: "8", id: "sides" });
+  s.deck.push(7);
+  t.g("p2", "draw");
+  t.advance(PACE.slow.told + 50);
+  ok([...(rv(t).rest?.who ?? [])].sort().join() === "p1,p3", `both of them (${rv(t).rest?.who})`);
+  t.act("p1", { a: "drank", pen: t.pens().slice(-1)[0].id });
+  ok(rv(t).rest?.who.join() === "p3", "one down");
+  t.g("p5", "enough");
+  ok(rv(t).rest?.who.join() === "p3", "somebody looking on can't hurry them");
+  t.g("p3", "enough", { me: true });
+  ok(!rv(t).rest, "I'll do it later, says p3, and nobody waits for that");
+  s.deck.push(8);
+  t.g("p3", "draw");
+  t.advance(PACE.slow.told + 50);
+  t.g("p4", "enough");
+  ok(!rv(t).rest, "whoever is next may go ahead");
+  // an older page just draws
+  s.deck.push(8, 8);
+  t.g("p4", "draw");
+  t.advance(PACE.slow.told + 50);
+  t.g("p5", "draw");
+  ok(rv(t).drawer === "p5" && rv(t).rest?.who.join() === "p5", "a draw is always a draw");
+  t.advance(PACE.slow.told + REST_MS.sip + 100);
+  t.g("p3", "camera");
+  ok(rv(t).interrupt?.kind === "camera", "between two cards the camera may stop the table");
+  t.advance(ROGUE_MS.freeze + 50);
+  t.g("p3", "moved", { target: "p5" });
+  ok(rv(t).rest?.who.join() === "p5", "and whoever moved is waited for too");
+  t.g("p1", "pace", { slow: false });
+  ok(rv(t).slow === true, "a guest doesn't set the pace");
+  t.g("p0", "pace", { slow: false });
+  ok(rv(t).slow === false && !rv(t).rest, "the host does, and the waiting is over");
+  few.g("p0", "pace", { slow: true });
+  ok(rv(few).slow === true, "a small table may take its time as well");
+});
+
+test("rogue: 报数 (Jan 1): the table counts off, each on the right of the one before, and sits as the room does, in this game and every one after it", () => {
+  const t = setup(5);
+  t.act("p0", { a: "start", game: "rogue" });
+  const s = t.eng.d.game!.s as { deck: number[] };
+  const rv = () => t.view<Extract<GameView, { id: "rogue" }>>("p0");
+  t.g("p2", "line");
+  ok(!rv().line, "a guest doesn't start it");
+  t.g("p0", "line");
+  ok(rv().line?.join() === "p0", "the host is number one");
+  t.g("p3", "here", { after: "p0" });
+  t.g("p1", "here", { after: "p0" });
+  ok(rv().line?.join() === "p0,p3", `two at once: only the first of them sits beside the host (${rv().line})`);
+  t.g("p1", "here", { after: "p3" });
+  t.g("p3", "oops");
+  ok(rv().line?.join() === "p0,p3,p1", "only the last one takes it back");
+  t.g("p1", "oops");
+  ok(rv().line?.join() === "p0,p3", "like this");
+  t.g("p4", "here", { after: "p3", who: "p2" });
+  ok(rv().line?.join() === "p0,p3,p4", "a guest speaks for nobody else");
+  // p2's phone is asleep: the host says where they are
+  t.eng.setOnline("p2", false);
+  t.eng.flush();
+  t.g("p0", "here", { after: "p4", who: "p2" });
+  ok(rv().line?.join() === "p0,p3,p4,p2", "the host may");
+  t.g("p1", "here", { after: "p2" });
+  ok(rv().line === null && rv().seated === true && rv().order!.join() === "p0,p3,p4,p2,p1" && rv().turn === "p0", `everyone is seated (${rv().order})`);
+  ok(t.eng.view("p0").seats.map((x) => x.id).join() === "p0,p1,p2,p4,p3" && t.eng.view("p0").placed === true, `the room keeps it the way a clock goes (${t.eng.view("p0").seats.map((x) => x.id)})`);
+  t.eng.setOnline("p2", true);
+  t.eng.flush();
+  s.deck.push(10); // the jack: whoever came before, who sits on the left
+  t.g("p0", "draw");
+  ok(rv().log![0].hit.join() === "p1", "the jack finds whoever sits on the host's left");
+  // the next game of it, and a table another game has seated: the same seats
+  t.act("p0", { a: "end" });
+  t.act("p0", { a: "start", game: "rogue" });
+  ok(rv().order!.join() === "p0,p3,p4,p2,p1" && rv().seated === true, `nobody has to count again (${rv().order})`);
+  t.act("p0", { a: "end" });
+  t.act("p0", { a: "sit", order: ["p0", "p1", "p2", "p3", "p4"] });
+  t.act("p0", { a: "start", game: "rogue" });
+  ok(rv().order!.join() === "p0,p4,p3,p2,p1", "seated in Truth or Dare, where the next one is on the left: the same people beside each other here");
+  // called off; half of it is enough; somebody leaves in the middle
+  t.g("p0", "line");
+  t.g("p0", "line", { on: false });
+  ok(rv().line === null && rv().order!.join() === "p0,p4,p3,p2,p1", "called off, and nobody has moved");
+  t.g("p0", "line");
+  t.g("p2", "here", { after: "p0" });
+  t.act("p2", { a: "leave" });
+  ok(rv().line?.join() === "p0", "whoever leaves is out of the line");
+  t.g("p3", "here", { after: "p0" });
+  t.g("p0", "seated");
+  ok(rv().line === null && rv().order!.slice(0, 2).join() === "p0,p3" && rv().order!.length === 4, `that will do, says the host (${rv().order})`);
+  // a page that knows nothing of it draws, and that is that
+  t.g("p0", "line");
+  t.g("p0", "draw");
+  ok(rv().line === null && rv().drawer === "p0", "a card ends it");
+});
+
+test("rogue: somebody who comes late to a seated table says who is on their left, and draws after them; the table can count off again in the middle of a deck (Jan 1)", () => {
+  const t = setup(4);
+  const rv = () => t.view<Extract<GameView, { id: "rogue" }>>("p0");
+  const comes = (id: string) => (ok(t.eng.hello(id, id.toUpperCase(), false) === null, `${id} comes`), t.eng.flush());
+  t.act("p0", { a: "start", game: "rogue" });
+  comes("p4");
+  ok(!rv().late?.length, "a table that never counted asks nobody");
+  t.g("p0", "line");
+  for (const [who, after] of [["p2", "p0"], ["p1", "p2"], ["p4", "p1"], ["p3", "p4"]]) t.g(who, "here", { after });
+  ok(rv().order!.join() === "p0,p2,p1,p4,p3" && rv().seated === true && !rv().late!.length, `seated (${rv().order})`);
+  t.g("p0", "draw");
+  comes("p5");
+  comes("p6");
+  ok(rv().order!.join() === "p0,p2,p1,p4,p3,p5,p6" && rv().late!.join() === "p5,p6" && !rv().seated, "two come while a card is up: at the end, until they say");
+  t.g("p1", "beside", { of: "p0" });
+  ok(rv().order!.join() === "p0,p2,p1,p4,p3,p5,p6", "whoever is seated stays where they are");
+  t.g("p5", "beside", { of: "p2" });
+  ok(rv().order!.join() === "p0,p2,p5,p1,p4,p3,p6" && rv().late!.join() === "p6" && !rv().seated, `p2 is on p5's left: p5 draws right after them (${rv().order})`);
+  ok(t.eng.view("p0").seats.length === 7, "and nobody has lost their seat in the room");
+  t.g("p6", "beside");
+  ok(!rv().late!.length && rv().seated === true && rv().order!.join() === "p0,p2,p5,p1,p4,p3,p6", "p6 doesn't know: last, and not asked again");
+  t.g("p6", "beside", { of: "p0" });
+  ok(rv().order!.at(-1) === "p6", "once is once");
+  // everybody has moved: they count off again between two cards, and the turn stays with whoever had it
+  t.g("p0", "skip");
+  t.g("p0", "next");
+  ok(rv().turn === "p2", "p2 is next");
+  t.g("p0", "line");
+  for (const [who, after] of [["p6", "p0"], ["p5", "p6"], ["p4", "p5"], ["p3", "p4"], ["p2", "p3"], ["p1", "p2"]]) t.g(who, "here", { after });
+  ok(rv().order!.join() === "p0,p6,p5,p4,p3,p2,p1" && rv().turn === "p2" && rv().left === 51, `seated anew, and it is still p2's turn (${rv().order}, ${rv().turn})`);
+});
 test("rogue: 快局 (Dec 22): before a deck's first card the host has the table play with half of it, two of every rank; the next deck is dealt the same, and the king's cup is poured once and drunk once", () => {
   const t = setup(3);
   t.act("p0", { a: "start", game: "rogue" });
@@ -14422,12 +14902,12 @@ test("rogue: 快局 (Dec 22): before a deck's first card the host has the table 
       t.g(by, "draw");
       if (rv().card?.rank === "K") {
         const n = t.pens().length;
-        t.advance(ROGUE_MS.told + 100);
+        t.advance(PACE.quick.told + 100);
         kings += 1;
         if (kings === 1) ok(rv().cup === 1 && t.pens().length === n, "the first king pours, and nobody drinks");
         else ok(t.pens().slice(-1)[0].kind === "full" && t.pens().slice(-1)[0].who.join() === by && t.pens().slice(-1)[0].note?.zh === "国王杯：整杯喝掉", "the second drinks the whole cup");
       }
-      t.advance(ROGUE_MS.told + 100);
+      t.advance(PACE.quick.told + 100);
       for (let k = 0; k < 4 && rv().phase !== "done"; k++) t.g("p0", "skip", { at: `${rv().phase}:${rv().turn}` });
       if (rv().log!.length === 1) {
         t.g("p0", "quick", { on: false });
@@ -14454,7 +14934,7 @@ test("rogue: 国王杯 (Dec 22): every king pours into the cup, and the deck's l
     s.deck = [...s.deck.filter((x) => x !== c), c];
     const by = rv().phase === "done" ? rv().order![(rv().order!.indexOf(rv().drawer!) + 1) % 3] : rv().turn;
     t.g(by, "draw");
-    t.advance(ROGUE_MS.told + 100);
+    t.advance(PACE.quick.told + 100);
     return by;
   };
   // nothing chosen: a king is a king
@@ -14515,7 +14995,7 @@ test("rogue: 国王杯 (Dec 22): every king pours into the cup, and the deck's l
     cs.deck = [...cs.deck.filter((x) => x !== k), k];
     who = cv().turn;
     c.g(who, "draw");
-    c.advance(ROGUE_MS.told + 100);
+    c.advance(PACE.quick.told + 100);
     if (k !== kings[3]) c.g(who, "next");
   }
   const paid = c.pens();
@@ -14541,7 +15021,7 @@ test("rogue: 每张牌可换玩法 (Steve, 11-26): the host picks a rank's way; 
   let d = rv().turn;
   const before = t.pens().length;
   t.g(d, "draw");
-  t.advance(ROGUE_MS.told + 100); // (the card's own penalty lands once the card has turned over)
+  t.advance(PACE.quick.told + 100); // (the card's own penalty lands once the card has turned over)
   ok(rv().phase === "done" && t.pens().length === before + 1 && last().kind === "everyone" && last().who.length === 4, "an ace is a waterfall: everyone, at once");
   ok(rv().log![rv().log!.length - 1].hit.length === 4 && t.ids.every((id) => rv().tally![id] === 1), "everyone on the ace's line and in the tally");
   t.g(d, "next");
@@ -14550,7 +15030,7 @@ test("rogue: 每张牌可换玩法 (Steve, 11-26): the host picks a rank's way; 
   s.deck.push(7);
   d = rv().turn;
   t.g(d, "draw");
-  t.advance(ROGUE_MS.told + 100);
+  t.advance(PACE.quick.told + 100);
   ok(last().who.length === 2 && !last().who.includes(d) && rv().holders.wc === undefined, "an 8 hits both neighbours and hands out no pass");
   t.g(d, "next");
   // 9 as a judged round: the drawer names the loser, or nobody
@@ -14628,7 +15108,7 @@ test("rogue: 每张牌可换玩法 (Steve, 11-26): the host picks a rank's way; 
   dj = rv().turn;
   const pk = t.pens().length;
   t.g(dj, "draw");
-  t.advance(ROGUE_MS.told + 100);
+  t.advance(PACE.quick.told + 100);
   ok(t.pens().length === pk + 1 && t.pens()[t.pens().length - 1].kind === "everyone" && t.pens()[t.pens().length - 1].note?.zh === "国王请客", "the written king: everyone, under its own name");
 });
 

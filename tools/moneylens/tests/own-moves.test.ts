@@ -8,7 +8,7 @@ import { accounts, BOOK, bookOf, groupOf, txns } from "../src/app/ledger";
 import { pairSavedMoves, unsureMoves } from "../src/app/moves";
 import { openLedger } from "../src/app/relationships";
 import { answerMove, setUnpaired } from "../src/app/transactions";
-import { CATEGORIES, classify, type Book } from "../src/core/classify";
+import { CARD_BILL, CATEGORIES, classify, type Book } from "../src/core/classify";
 import { addDays, type Day } from "../src/core/dates";
 import { betweenOwn, isETransfer, paysACard } from "../src/core/how";
 import type { AccountKind, ParsedLine, Txn } from "../src/core/model";
@@ -176,7 +176,13 @@ test("eighty invented households: each move is left out, whether or not the othe
     pairSavedMoves(store);
     asked += unsureMoves(store).length;
     const kinds = new Map(CATEGORIES.map((c) => [c.id, c.kind])), its = bookOf(store);
-    for (const t of txns(store)) assert.equal(kinds.get(classify(t, its).category ?? "") === "transfer", moves.has(t.id), `household ${k}: ${t.description} ${t.amount} on ${t.posted}`);
+    // (a payment to a card from before the first line of any card here: what it paid for is nowhere here, and it is what was spent, cardpaid.ts)
+    const cards = txns(store).filter((t) => t.account === ids.a || t.account === ids.b).map((t) => t.posted).sort()[0]!;
+    for (const t of txns(store)) {
+      const { category } = classify(t, its), unseen = category === CARD_BILL;
+      if (unseen) assert.ok(t.posted < cards && t.pair === undefined, `household ${k}: ${t.description} on ${t.posted}`);
+      assert.equal(unseen || kinds.get(category ?? "") === "transfer", moves.has(t.id), `household ${k}: ${t.description} ${t.amount} on ${t.posted}`);
+    }
   }
   assert.ok(asked <= 8, `asked about ${asked} pairs that are none`);
 });

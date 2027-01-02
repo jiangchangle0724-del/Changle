@@ -42,8 +42,9 @@ const WATER = 2.2;
 const LAND = 1;
 /** How long the airliner's puffs last (s), and how many there can be. */
 const PUFF = { life: 1.5, most: 28, each: 0.055 };
-/** A landmark coming up: its springs, and how long after its plate it, and the flag, start (s). */
-const GROW = { hz: 1.9, damp: 0.36, mark: 0.12, flag: 0.45 };
+/** A landmark coming up: its springs, and how long after its plate it, and the flag, start (s): the map of the
+ * phone that bought the city is over its island by then (ui/Board.tsx boughtHere, sound.ts `grow`). */
+const GROW = { hz: 1.9, damp: 0.36, mark: 0.5, flag: 0.85 };
 /** The islands coming up at the start of a game: how long after the board's there, and one after another (s). */
 const OPEN = { wait: 0.9, each: 0.16 };
 /** A plate that's for sale. */
@@ -81,7 +82,7 @@ export interface IslesOptions {
   /** A light phone: the middle casts no shadows. */
   light?: boolean;
   /** It's there: the page puts its flat map away. */
-  onUp(): void;
+  onUp(places: Record<string, [number, number]>): void;
 }
 
 export interface IslesIn {
@@ -138,6 +139,8 @@ interface City {
   dip: Spring;
   hop: number;
   turn: number;
+  /** Just bought: its landmark hasn't started up yet. */
+  due?: boolean;
 }
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -328,7 +331,7 @@ export class Isles {
     }
     this.ready = true;
     this.root.visible = true;
-    this.o.onUp();
+    this.o.onUp(Object.fromEntries([...this.cities.values()].map((c) => [c.id, [round(c.x * UNIT), round(c.z * UNIT)]])));
   }
 
   /** A city's plate and flag in its owner's colour (greyed: mortgaged). */
@@ -369,7 +372,7 @@ export class Isles {
         c.dip.v -= 9;
         // (another team's now: it jumps right round)
         if (sold) this.hop(c.id, true);
-        if (bought) this.born.push(c.id);
+        if (bought) c.due = true;
       }
     }
     // (an island all one team's keeps a ring of its colour)
@@ -379,8 +382,9 @@ export class Isles {
     });
   }
   private readonly sets: (string | null)[] = [];
-  /** The landmarks that have just started up: main.ts blows a little sand about at each. */
-  readonly born: string[] = [];
+  /** The landmarks that have just started up, and their owner's colour: main.ts blows a little sand about at each,
+   * and a handful of sparks. */
+  readonly born: { id: string; color: string }[] = [];
 
   /** A city's landmark jumps (its rent paid; `round`: right round, a new owner's). */
   hop(id: string, round = false) {
@@ -493,6 +497,11 @@ export class Isles {
       const shown = f.up?.includes(c.id) ? 1 : 0;
       const up = shown || (owned && age < GROW.mark ? 0 : owned);
       const pole = owned && age < GROW.flag ? 0 : owned * (c.down ? 0.62 : 1);
+      if (owned && age < GROW.flag + 0.1) busy = true;
+      if (c.due && age >= GROW.mark) {
+        c.due = false;
+        if (c.color) this.born.push({ id: c.id, color: c.color });
+      }
       if (!c.up.still(up)) busy = true;
       c.up.step(up, dt, up ? GROW.hz : 1.6, up ? GROW.damp : 1);
       c.pole.step(pole, dt, 2.3, owned ? 0.42 : 1);

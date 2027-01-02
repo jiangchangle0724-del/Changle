@@ -101,11 +101,12 @@ function useSheetButton(sheet: { preload: () => Promise<void> }, open: () => voi
 
 /** A way to write a line down by hand: a pill on the home and over the transactions, or a row that says why (the import page). */
 export function EnterEntry({ store, initial, saved, changed, row }: Omit<Parameters<typeof Enter>[0], "back"> & { row?: { said: string; why: string } }) {
-  const [open, setOpen] = useState(false), button = useSheetButton(Enter, () => setOpen(true));
+  // (counted: while it still says what was written down last, a press is for the next one)
+  const [open, setOpen] = useState(0), button = useSheetButton(Enter, () => setOpen((n) => n + 1));
   return <>
     {row ? <WayIn sign={PLUS} {...row} go={button.onClick} />
       : <button {...button} class="ask-entry is-small" aria-label={t("ledgerEnter")}><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><path d={PLUS} /></svg><span class="ask-name">{t("enterShort")}</span></button>}
-    {open && <Enter store={store} initial={initial} saved={saved} changed={changed} back={() => setOpen(false)} />}
+    {open > 0 && <Enter key={open} store={store} initial={initial} saved={saved} changed={changed} back={() => setOpen(0)} />}
   </>;
 }
 

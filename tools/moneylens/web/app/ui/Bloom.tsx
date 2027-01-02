@@ -63,9 +63,6 @@ export function Blooms({ of, months, month, choose = () => {}, currency, categor
     return { worth, blooms, order: [...new Set(blooms.flatMap((b) => b.parts.map((p) => p.category)))] };
   }, [months]);
   const at = Math.max(0, months.findIndex((m) => m.month === month)), shown = blooms[at]!, sum = months[at]!;
-  const now = useRef({ order, at });
-  now.current = { order, at };
-
   const plants = (): Plant[] => {
     const most = Math.max(1, ...blooms.map((b) => b.petals)), top = Math.max(1, ...months.map((m) => m.spending));
     return blooms.map((b: Bloom, i) => ({
@@ -73,13 +70,16 @@ export function Blooms({ of, months, month, choose = () => {}, currency, categor
       look: { most, seeds: b.seeds, petals: b.parts.flatMap((p) => Array.from({ length: p.petals }, () => ({ ink: ink.current!(p.category), group: order.indexOf(p.category) }))) },
     }));
   };
+  // (as it all stands now: a phone that took the canvas back from a page it had put away gives it again hours later, and a month may have come since)
+  const held = { order, at, plants, whose: [of, currency, ...months.map((m) => m.month)].join() }, now = useRef(held);
+  now.current = held;
   // (before the page is shown: come back to, it has its flower from the first moment)
   useLayoutEffect(() => {
     const partOf = (group: number | null): Part | null => (group === null ? null : group === HEART ? "kept" : { category: now.current.order[group] ?? null });
     ink.current = inksOf(root.current!);
     let later: ReturnType<typeof setTimeout> | undefined;
     const off = onStage(host.current!, (it) => {
-      const here = plants(), whose = [of, currency, ...months.map((m) => m.month)].join(), last = alone ? undefined : seen[kind], known = last?.whose === whose ? last.plants : null;
+      const { plants, whose, at } = now.current, here = plants(), last = alone ? undefined : seen[kind], known = last?.whose === whose ? last.plants : null;
       scene.current = stage(it, {
         grown: !!known, failed: () => setFlat(true),
         bed: alone ? null : { foot: 0, head: 48, reach: 72, top: 0, side: 8 },
@@ -89,8 +89,8 @@ export function Blooms({ of, months, month, choose = () => {}, currency, categor
       if (!scene.current) return setFlat(true), null;
       if (alone) return scene.current.plant(here, 0), alone(scene.current), scene.current;
       const was = known?.some((p, i) => said(p) !== said(here[i]!)) ? known : null;
-      scene.current.plant(was ?? here, now.current.at);
-      if (was) later = setTimeout(() => scene.current?.plant(plants(), now.current.at), 900);
+      scene.current.plant(was ?? here, at);
+      if (was) later = setTimeout(() => scene.current?.plant(now.current.plants(), now.current.at), 900);
       seen[kind] = { whose, plants: here };
       lend?.(scene.current);
       return scene.current;
@@ -102,8 +102,8 @@ export function Blooms({ of, months, month, choose = () => {}, currency, categor
     if (first.current) return void (first.current = false);
     const here = plants();
     scene.current?.plant(here, at);
-    const last = alone ? undefined : seen[kind];
-    if (last) last.plants = here;
+    // (whose they are as well: with a month that came and went again there are not as many of them)
+    if (!alone && seen[kind]) seen[kind] = { whose: held.whose, plants: here };
   }, [blooms]);
   useEffect(() => { scene.current?.choose(at); }, [at]);
 

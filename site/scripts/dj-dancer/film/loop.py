@@ -6,7 +6,7 @@ import io, json, os, struct, sys
 import cv2, numpy as np
 from PIL import Image
 
-LOOPS = {'sweet': 'silk-ballet', 'party': 'party-rumba', 'club': 'club-wave'}
+LOOPS = {'sweet': 'silk-ballet', 'party': 'party-rumba'}  # ('club' was made of club-wave, which is gone: the next one needs another film that goes round)
 HIGH = 640  # (her frame's height; on a TV she's 760 of the stage's 900)
 LEFT, RIGHT = np.float32([.86, .76, .98]), np.float32([.76, .86, 1.])
 

@@ -87,6 +87,7 @@
 
 ## 交给别的对话
 
+- （2027-01-01，真心话大冒险的对话）`worker/aiGloss.ts` 现在也翻大家自己写的题和惩罚（请求里是 `cards`，要求是另一段 `CARD_SYSTEM`），你们的 `lines` 那一半一个字没动；钱和次数合在一起算（一张题大约 0.2 美分）。`otherTongue` 搬到 `src/shared/tongue.ts`，`mayGloss` 搬到 `src/lib/tongues.ts`，你们原来的地方还能 import。
 - 一本正经、真心话大冒险、我从来没有、国王游戏、心愿单、跨年夜和年夜饭的页面：iPhone 的 Safari（26.6 的内核量的）对 `word-break: keep-all` 有毛病，句子里有引号或括号时，会在「 后面换行，也会让 」、逗号、句号跑到下一行开头。拿一本正经的 200 句带引号的词义试，14 个字宽的一栏里有 86 句这样断。不写 `keep-all` 就没事；想让词不断开，照神回复的 `show/words.ts` 的 `soft` 做：词里面每两个字之间放 `U+2060`，词和词之间放 `U+200B`，样式里不写 `keep-all`。`copyPatch.ts` 比较文字时两种记号都不看了，「改字」照样对得上。
 - 平台 · 全站设计：「把手机交给」卡片（`party/common.tsx` 的 `PassCurtain`，`party.css` 的 `.pass-name`，字号写死 34px）。320 宽的手机竖着拿，Christopher、Maximiliano 这种长英文名会从词中间断成两行，四个传手机的游戏都这样。建议名字长时字号跟着缩小（用 token）。神回复横屏那一列已经在 `landscape.css` 自己那段改了。
 - 平台 · 房间与联机：联机反应栏的按钮（干杯、好、哈哈、喝，`online.css` 的 `.react-btn`）只有 42px 高，规矩是至少 44、挨在一起的 48；顶上的桌号按钮（`NetFrame.tsx` 的 `.table-btn`）axe 报 label-content-name-mismatch：看得到的字不在它的 aria-label 里。11-20 神回复全面检查时量到的，每个联机游戏都一样。

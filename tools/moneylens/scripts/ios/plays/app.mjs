@@ -10,7 +10,7 @@
  *
  * It comes last when several are played: what is opened after it stays in there.
  */
-import { begin } from "../vault.mjs";
+import { begin, signIn } from "../vault.mjs";
 
 export default async (h) => {
   const at = (where, ms = 8000) => h.until(`document.querySelector('.page')?.dataset.at === ${JSON.stringify(where)} && !document.documentElement.className.includes('moving-')`, ms);
@@ -18,9 +18,14 @@ export default async (h) => {
 
   await begin(h);
 
-  // ---- by its icon
+  // ---- by its icon. It is signed in to apart from Safari, as its door says, and over another address, which the phone shows in
+  // a window of its own over the app: that leads back into it
   await h.app("心里有数");
-  h.check(await h.seen(".spend-pick", 60000), "the home is up, from its icon, with what was saved");
+  h.check(await h.seen("a[href='/enter']", 60000) && (await h.js("document.querySelectorAll('.door .hint').length")) === 2, "by its icon it wants a sign-in of its own, and says so");
+  await h.wait(1500);
+  await h.shot("door");
+  await h.tap("a[href='/enter']");
+  h.check(await signIn(h, ".spend-pick"), "signed in, it is the app again, and the home has what was saved");
   h.check(await h.js("navigator.standalone === true && document.documentElement.hasAttribute('data-standalone')"), "with no Safari round it");
   h.say("the page:", JSON.stringify(await h.js("[innerWidth, innerHeight, screen.height, document.documentElement.className]")));
   await still();
@@ -76,6 +81,11 @@ export default async (h) => {
   await still();
   await h.glass({ do: "pull", x: 10, y: 640, tx: 16, ty: 300, s: 0.02, speed: 700, end: 0 });
   h.check(await h.until("scrollY > 100", 4000) && await at("ledger"), `a finger that goes up from the edge scrolls the page (by ${await h.js("Math.round(scrollY)")})`);
+  await h.wait(1200);
+  const down = await h.js("Math.round(scrollY)");
+  await h.glass({ do: "pull", x: 200, y: 300, tx: 206, ty: 640, s: 0.02, speed: 900, end: 0 });
+  await h.wait(1200);
+  h.check((await h.js("Math.round(scrollY)")) < down - 100, `and so does one anywhere else, though the page listens to it first (from ${down} to ${await h.js("Math.round(scrollY)")})`);
   await h.tap(".nav-home");
   await at("home", 20000);
   await still();
@@ -92,6 +102,22 @@ export default async (h) => {
   h.check(await at("home"), "and the edge leads back from them");
   h.check(await h.until(`Math.abs(scrollY - ${was}) < 3`, 4000), `to where the home was left (${was})`);
 
+  // ---- a place in the bar, pressed while the screen before it is still on its way in (slowed down here, to have the time), counts
+  const slowly = (on) => h.js(`(["--dur-push", "--dur-tab"].forEach((name) => document.documentElement.style.setProperty(name, ${JSON.stringify(on ? "6s" : "")})), 1)`);
+  const here = (where, ms) => h.until(`document.querySelector(".page")?.dataset.at === ${JSON.stringify(where)}`, ms);
+  await h.js("(document.querySelector('.spend-pick').scrollIntoView({ block: 'center', behavior: 'instant' }), 1)");
+  await h.wait(700);
+  await slowly(true);
+  await h.tap(".spend-pick");
+  await here("ledger", 6000);
+  await h.wait(700);
+  const under = await h.js(`(() => { const r = document.querySelector(".nav-home").getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.tagName; })()`);
+  await h.tap(".nav-home");
+  h.check(await here("home", 4000), `a tab pressed while a category is still coming in counts (under the finger: ${under})`);
+  await slowly(false);
+  await at("home");
+  await still();
+
   // ---- 记一笔, over the keyboard
   await h.tap(".nav-home");
   await h.until("scrollY === 0", 6000);
@@ -103,6 +129,33 @@ export default async (h) => {
   await h.shot("keyboard");
   const seen = await h.js("[visualViewport.height, Math.round(document.querySelector('.enter-save .btn').getBoundingClientRect().bottom - visualViewport.offsetTop)]");
   h.check(seen[1] <= seen[0], `the way to save is over the keyboard (${seen[1]} of ${seen[0]})`);
+  // ---- an export goes by the phone's own sheet, over the page, which is still there (a download would leave it)
+  await h.js("(document.activeElement.blur(), document.querySelector('dialog[open] .hero-head button').click(), 1)");
+  await h.wait(1500);
+  const middle = (css) => h.js(`(document.querySelector(${JSON.stringify(css)}).scrollIntoView({ block: "center", behavior: "instant" }), 1)`).then(() => h.wait(600));
+  await h.tap(".nav-more");
+  await h.seen(".sheet .nav-privacy", 15000);
+  await h.wait(1500);
+  await middle(".sheet .nav-privacy");
+  await h.tap(".sheet .nav-privacy");
+  h.check(await h.seen("#privacy-export", 20000), "隐私和数据 is up");
+  await h.wait(1500);
+  await middle("[aria-labelledby=privacy-export] .btn");
+  await h.tap("[aria-labelledby=privacy-export] .btn");
+  await h.wait(6000);
+  await h.shot("export");
+  h.check(await at("privacy"), "an export is taken by the phone's own sheet, and the page is still there under it");
+  await h.glass({ do: "tap", x: 200, y: 130 });
+  await h.wait(2500);
+  await h.shot("export-put-away");
+  // ---- the licences come in a sheet: a window of their own, which this phone opens with nothing round it, had no way out
+  await middle(".foot a");
+  await h.tap(".foot a");
+  h.check(await h.until("document.querySelector('dialog[open] .words')?.textContent.startsWith('心里有数')", 15000), "the licences are in a sheet");
+  await h.wait(1200);
+  await h.shot("licences");
+  await h.tap("dialog[open] .hero-head button");
+  h.check(await h.until("!document.querySelector('dialog[open]')", 6000) && await at("privacy"), "and put away again");
   const errors = await h.errors();
   h.check(!errors.length, `no errors (${JSON.stringify(errors)})`);
 };

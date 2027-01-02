@@ -392,6 +392,18 @@ export class DeckDriver {
     const nowMs = performance.now();
     if (nowMs - this.checked < 1000 || !this.on) return;
     this.checked = nowMs;
+    const room = this.deck?.grid;
+    if (this.sp.atRest) {
+      // (at rest under a whole song its own bars stand still: it says the room's own again as often as ever, so the room knows that this screen's there
+      // and plays. Gone quiet, it was taken for one that had left: a second screen at the table started the song as well)
+      // (a night that opens on a song: the room has no bars yet, and any will do to say so)
+      const from = room ?? { at: this.now(), bar: 0, bpm: this.dj.bpm };
+      if (nowMs - this.sentAt < (room ? GRID_STILL_MS : GRID_AGAIN_MS)) return;
+      this.sentAt = nowMs;
+      const barMs = 240_000 / from.bpm;
+      const n = Math.ceil((this.now() - from.at) / barMs);
+      return this.sendGrid({ at: Math.round(from.at + n * barMs), bar: from.bar + n, bpm: from.bpm });
+    }
     const heard = this.dj.beat();
     if (!(heard > 0)) return;
     // (a sound that stopped, its clock standing still: its bars say nothing new until it moves
@@ -406,7 +418,6 @@ export class DeckDriver {
     const at = this.now() + (t - this.sp.heardTime()) * 1000;
     const bpm = this.dj.bpm;
     const beatMs = 60_000 / bpm;
-    const room = this.deck?.grid;
     const same = !!room && room.bpm === bpm && Math.abs(room.at + (bar - room.bar) * 4 * beatMs - at) < GRID_SAME * beatMs;
     if (nowMs - this.sentAt < (same ? GRID_STILL_MS : GRID_AGAIN_MS)) return;
     this.sentAt = nowMs;

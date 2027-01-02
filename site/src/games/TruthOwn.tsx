@@ -1,9 +1,10 @@
 import { Crown, Plus, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import type { Lang } from "../i18n";
+import { cardRoom, type Tongue } from "../shared/tongue";
 import { Button, Pill, Sheet, Tabs } from "../ui";
 import { TruthAiForm, type AiDeal } from "./TruthAiSheet";
-import { OWN_MAX, OWN_TEXT, type OwnCard } from "./truthRules";
+import { OWN_MAX, type OwnCard } from "./truthRules";
 import "./TruthDare.css";
 
 type Kind = "truth" | "dare";
@@ -11,8 +12,9 @@ type Kind = "truth" | "dare";
 /**
  * 加题: more cards for this table, dealt before the built-in ones. 自己写: on one phone they are listed
  * and kept on the phone; online each phone drops its own into the pile, unseen and unsigned, like
- * slips of paper in a hat, and nobody is dealt one they wrote. AI 出题 (one phone, while it's on): ten
- * at a time, for this game only.
+ * slips of paper in a hat, and nobody is dealt one they wrote. Either way a card is put into the other
+ * language too (lib/tongues.ts), and whoever wrote it sees how it reads there. AI 出题 (one phone, while
+ * it's on): ten at a time, for this game only.
  */
 export function TruthOwn({
   open,
@@ -22,6 +24,7 @@ export function TruthOwn({
   list,
   onRemove,
   counts,
+  last,
   onClear,
   ai,
 }: {
@@ -34,6 +37,8 @@ export function TruthOwn({
   onRemove?: (id: string) => void;
   /** online: how many are waiting, and how many of them this phone wrote */
   counts?: { truth: number; dare: number; mine: number };
+  /** online: the last card this phone wrote, in the other language, once that has come */
+  last?: { too: string; lang: Tongue } | null;
   /** online, the host: empty the pile */
   onClear?: () => void;
   /** one phone: AI cards, while they're on */
@@ -61,9 +66,11 @@ export function TruthOwn({
   const total = list ? list.length : counts ? counts.truth + counts.dare : 0;
   const full = total >= OWN_MAX;
   const words = text.replace(/\s+/g, " ").trim();
+  /** (half as many in Chinese: an English card with a Chinese word put in at the end can be over) */
+  const long = words.length > cardRoom(words);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!words || full) return;
+    if (!words || full || long) return;
     onAdd(kind, words);
     setText("");
     setAdded(Date.now());
@@ -94,7 +101,7 @@ export function TruthOwn({
         <label className="field">
           <input
             value={text}
-            maxLength={OWN_TEXT}
+            maxLength={cardRoom(text)}
             enterKeyHint="done"
             autoComplete="off"
             aria-label={label(kind)}
@@ -110,10 +117,17 @@ export function TruthOwn({
             onChange={(e) => setText(e.target.value)}
           />
         </label>
-        <Button type="submit" tone="primary" block icon={Plus} disabled={!words || full}>
+        <Button type="submit" tone="primary" block icon={Plus} disabled={!words || full || long}>
           {added ? (zh ? "放进去了，再来一张" : "Added. One more?") : zh ? "放进牌堆" : "Add this card"}
         </Button>
+        {long && <p className="own-lead">{zh ? `太长了，有中文的最多 ${cardRoom(words)} 个字。` : `Too long. A card with Chinese in it takes ${cardRoom(words)} characters at most.`}</p>}
         {full && <p className="own-lead">{zh ? `最多 ${OWN_MAX} 张，先抽掉一些再加。` : `You can add ${OWN_MAX} cards at most. Play some of them first.`}</p>}
+        {last && (
+          <p className="own-also" aria-live="polite">
+            {last.lang === "en" ? (zh ? "看英文的朋友会看到：" : "In English it says: ") : zh ? "看中文的朋友会看到：" : "In Chinese it says: "}
+            <b lang={last.lang}>{last.too}</b>
+          </p>
+        )}
 
         {counts && (
           <p className="own-count" aria-live="polite">
@@ -134,7 +148,10 @@ export function TruthOwn({
             {list.map((c) => (
               <li key={c.id} className="own-row" data-kind={c.k}>
                 <Pill>{label(c.k)}</Pill>
-                <span className="own-text">{c.text}</span>
+                <span className="own-text">
+                  {c.text}
+                  {c.too && <small lang={c.lang === "zh" ? "en" : "zh"}>{c.too}</small>}
+                </span>
                 <Button tone="icon" icon={X} label={zh ? `删掉：${c.text}` : `Remove: ${c.text}`} onClick={() => onRemove?.(c.id)} />
               </li>
             ))}

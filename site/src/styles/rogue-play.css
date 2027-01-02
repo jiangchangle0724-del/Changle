@@ -49,6 +49,14 @@
 .rgp-say b {
   font-weight: 900;
 }
+/* whoever is next, under whoever is up */
+.rgp-say small {
+  display: block;
+  color: var(--haze);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.3;
+}
 .rgp-left {
   position: absolute;
   right: var(--space-2);
@@ -87,15 +95,6 @@
   visibility: hidden;
 }
 
-.rgp-seats {
-  margin: 10px 0 0;
-  padding: 0 var(--gutter);
-  color: var(--haze);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  text-align: center;
-  text-wrap: balance;
-}
 
 /* ---------- the kept cards (games/rogueHand.tsx) ---------- */
 .rgh {
@@ -500,7 +499,7 @@
   .app .game-screen .game-body > .rgp {
     max-width: none;
   }
-  .rgp > .rgt {
+  .rgp > .rgp-round {
     grid-area: 1 / 1 / 3 / 2;
     height: 100%;
   }
@@ -520,10 +519,6 @@
     height: auto;
     justify-content: flex-start;
     padding-top: var(--space-2);
-  }
-  .rgp-seats {
-    padding: 0;
-    text-align: left;
   }
   .rgh {
     flex-wrap: wrap;

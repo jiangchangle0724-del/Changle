@@ -39,7 +39,7 @@ import { StepBar } from "./pickers";
 import { Sign, SIGN, Swatch } from "./glyphs";
 import { EnterEntry, WayIn } from "./Dashboard";
 import { isDemo, openRoom, roomRemote, sampleStatement, sendOn, type Room } from "./room";
-import { InboxPanel } from "./Inbox";
+import { InboxPanel, Way } from "./Inbox";
 import { dayText } from "./meters";
 import { CardBill, CardBills } from "./CardBill";
 import { Many } from "./Many";
@@ -178,8 +178,9 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
   }, []);
 
   // What was brought to any page (brought.ts) is taken once this one is ready, or as it comes; not while another is in hand.
+  // (said as soon as the page shows it, and not a moment later: by then something may have been let go of over it)
   const begin = useRef<(what: Brought) => void>(() => undefined), stands = !!room && typeof room === "object", takes = step.at === "file" || through.current;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const come = (): void => {
       const what = stands && takes ? takeBrought() : null;
       if (what) begin.current(what);
@@ -700,14 +701,17 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
             <p class="hint" role="status">{t(step.pdf ? "importReadingPdf" : "importReading")}</p>
           ) : (
             <>
-            <FilePicker again={step.why !== undefined} terms={isDemo() ? undefined : () => read?.("terms")} chosen={start} />
-            {step.at === "file" && <Statements store={store} changed={noted} />}
-            {step.at === "file" && <section class="panel todo">
-              <ShotsEntry chosen={start} />
+            {/* (every way there is, in the one box: Steve, 2027-01-01) */}
+            <FilePicker again={step.why !== undefined} terms={isDemo() ? undefined : () => read?.("terms")} chosen={start}>
+              <Help sign={MARK.export} said="importHelpTitle" steps={["importHelp1", "importHelp2", "importHelp3", "importHelp4"]} />
               <PasteEntry take={begin.current} />
+              <Help sign={MARK.words} said="importAppsTitle" steps={["importApps1", "importApps2", "importApps3", "importApps4"]} />
+              <ShotsEntry chosen={start} />
+              <Help sign={MARK.camera} said="importPaperTitle" steps={["importPaper1", "importPaper2", "importPaper3", "importPaper4"]} />
               <EnterEntry store={store} changed={() => void sendOn(store)} row={{ said: t("enterNoStatement"), why: t("enterNoStatementWhy") }} />
-            </section>}
-            {step.at === "file" && !isDemo() && <InboxPanel ask={ask} store={store} take={(all) => void takeWaiting(all)} />}
+              {!isDemo() && <InboxPanel ask={ask} store={store} take={(all) => void takeWaiting(all)} />}
+            </FilePicker>
+            <Statements store={store} changed={noted} />
             </>
           )}
           {isDemo() && step.at === "file" && <button type="button" class="btn btn-quiet btn-block" onClick={() => {
@@ -991,8 +995,13 @@ function PasteEntry({ take }: { take: (what: Brought) => void }) {
   return <WayIn sign={MARK.paste} said={t("pasteEntry")} why={t(said)} go={() => void clipboard().then((what) => (what === "asked" ? say("pasteKeys") : take(what ?? { pasted: { text: "", html: "" } })))} />;
 }
 
-/** The file: chosen, or dropped on any page, or pasted (brought.ts). */
-function FilePicker({ chosen, again, terms }: { chosen: (files: File[]) => void; again: boolean; terms?: () => void }) {
+/** How to get at a statement, step by step, under its own row. (The hardest step is before the file is there. No bank is named: every bank is welcome.) */
+const Help = ({ sign, said, steps }: { sign: string; said: Key; steps: readonly Key[] }) => <Way sign={sign} said={t(said)}>
+  <ol class="drop-help-steps">{steps.map((step) => <li key={step}>{t(step)}</li>)}</ol>
+</Way>;
+
+/** The file: chosen, or dropped on any page, or pasted (brought.ts); and under it every other way, a row for each. */
+function FilePicker({ chosen, again, terms, children }: { chosen: (files: File[]) => void; again: boolean; terms?: () => void; children: ComponentChildren }) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <div class="panel drop">
@@ -1033,25 +1042,7 @@ function FilePicker({ chosen, again, terms }: { chosen: (files: File[]) => void;
         <button type="button" class="link-btn" onClick={terms}>{t("importWhoseTerms")}</button>
       </p>}
       <p class="hint drop-private">{t("importFileHint")}</p>
-      {/* (the hardest step is before this one: finding the bank's own download. No bank is named: every bank is welcome) */}
-      <details class="chart-details drop-help">
-        <summary>{t("importHelpTitle")}</summary>
-        <ol class="drop-help-steps">
-          {(["importHelp1", "importHelp2", "importHelp3", "importHelp4"] as const).map((step) => <li key={step}>{t(step)}</li>)}
-        </ol>
-      </details>
-      <details class="chart-details drop-help">
-        <summary>{t("importPaperTitle")}</summary>
-        <ol class="drop-help-steps">
-          {(["importPaper1", "importPaper2", "importPaper3", "importPaper4"] as const).map((step) => <li key={step}>{t(step)}</li>)}
-        </ol>
-      </details>
-      <details class="chart-details drop-help">
-        <summary>{t("importAppsTitle")}</summary>
-        <ol class="drop-help-steps">
-          {(["importApps1", "importApps2", "importApps3", "importApps4"] as const).map((step) => <li key={step}>{t(step)}</li>)}
-        </ol>
-      </details>
+      <div class="drop-ways">{children}</div>
     </div>
   );
 }

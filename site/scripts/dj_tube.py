@@ -8,7 +8,8 @@ from party_test import view  # noqa: E402
 # YouTube's IFrame API, standing in: a player that loads, buffers a video's start the first time,
 # plays an ad first (__ytConf.ads), errors on a video it won't play (__ytConf.bad), and with
 # __ytConf.sound false wants a tap on the video before it plays with sound (muted is fine);
-# __ytConf.wordMs: how late its words come (the real one's are messages from another page)
+# __ytConf.wordMs: how late its words come (the real one's are messages from another page);
+# __ytConf.slowMs: how long a slow line takes to bring a video before anything is seen of it
 FAKE_YT = r"""(() => {
 const C = (window.__ytConf = Object.assign({ readyMs: 500, bufferMs: 900, againMs: 180, lateMs: 250, wordMs: 0, ads: {}, bad: {}, sound: true }, window.__ytConf || {}));
 window.YT = { Player: function (el, o) {
@@ -68,10 +69,11 @@ window.YT = { Player: function (el, o) {
   this.cueVideoById = (id, start) => { halt(); note('cue', id); S.video = id; S.t = start || 0; set(-1); setTimeout(() => set(5), 80); };
   // (what it says comes late, as the real one's messages do: for a moment it's still the video before's)
   let late = null;
-  const said = () => (late && performance.now() < late.till ? late : { state: told, t: inAd() ? 0 : S.t });
-  this.loadVideoById = (id) => { late = { ...said(), till: performance.now() + C.lateMs }; note('load', id); this.cueVideoById(id); setTimeout(() => play(false), 100); };
+  const said = () => (late && performance.now() < late.till ? late : { state: told, t: inAd() ? 0 : S.t, video: S.video });
+  this.loadVideoById = (id) => { late = { ...said(), till: performance.now() + C.lateMs }; note('load', id); if (C.slowMs) { halt(); S.video = id; S.t = 0; set(-1); pend = setTimeout(() => play(false), C.slowMs); return; } this.cueVideoById(id); setTimeout(() => play(false), 100); };
   this.getPlayerState = () => said().state;
   this.getCurrentTime = () => said().t;
+  this.getVideoUrl = () => 'https://www.youtube.com/watch?v=' + said().video;
   this.getDuration = () => (inAd() || S.state < 0 ? 0 : C.length || 269);
   this.destroy = () => { halt(); f.remove(); window.__yt = null; };
   S.end = () => { halt(); set(0); };

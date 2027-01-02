@@ -27,11 +27,13 @@
   - 瓶子公平不公平：`site/src/shared/truthFair.ts`（`fairSeats` 谁能被指到，`headStart` 晚来的人从哪里算起；单机和房间服务器都用）
   - 中文在哪里换行（`phrasesOf`、`marked`、`layLines`、`fitLines`）、手机上存的题 `site/src/games/truthRules.ts`；样式 `site/src/games/TruthDare.css`（只跟游戏一起加载）
 - 悄悄话的题 `SECRETS` 和底线标签 `limitsOf` 也在 `site/src/data/truthDare.ts`
+- 桌上自己写的题，两种语言（2027-01-01）：去翻的是 `site/src/lib/tongues.ts`（`otherHalves`：写的那部手机问，一次一个请求，最多问两次），看一句话是哪种语言、把名字换成 P1、P2 再换回来、最长写多少在 `site/src/shared/tongue.ts`，给 AI 的要求在 `site/worker/aiGloss.ts` 的 `CARD_SYSTEM`（和神回复的「回答配翻译」同一个接口，钱和次数也合在一起算）。单机 `site/src/games/truthHalves.ts`（手机是哪种语言，就只翻另一种语言写的，翻好存在卡上）；联机规则是 `engine/games/truth.ts` 的 `too`，`TruthView` 的 `wrote`（用哪种语言写的，认卡靠它，见 `truthRules.ts` 的 `cardSays`）和 `bare`（另一半还没来）。桌主自己写的惩罚也一样：`site/src/online/penalty.ts`，`RoomView.penaltyBoth`，在 `RoomContext.tsx` 一处换成这块屏的语言，所有游戏都跟着对
 - 大屏：`site/src/online/games/TvTruth.tsx` 和 `site/src/styles/tv-truth.css`（舞台是 1600×900）：和手机同一张桌子、同两张牌。翻开的那张 2026-12-25 起给全桌看：题目大字在桌子右边，另一种语言写在下面，「左边的人」是谁写在名字旁边；悄悄话要等硬币抛到正面才上屏（`tv/views.tsx` 的 `publicView`）。测试是 `site/scripts/watch_test.py` 里的 `t_truth`
 - 联机手机和大屏共用：`site/src/online/games/truthSeat.tsx`（画一个人用 `Sits`：自己的公仔、照片，都没有就是团子；颜色、戴什么 `wearOf`；公仔有多高 `useRises`；`useRing` 一圈人的顺序，桌主排座位；`useSway` 有人换座位时瓶子跟着转过去；瓶子平时停在谁面前 `useBottleAt`）
 - 自己的公仔（「我的」里打扮的那个）坐到瓶子旁边：`site/src/online/games/TruthToy.tsx` 和 `truthToy.css`（2026-12-22）。图是大厅那一张（`online/table/moods.ts`，十二个表情），表情和团子一一对应（`MOOD`）。桌子照旧在座位上写 `data-face`，平时再写 `data-look`（头转向瓶口：左、右、下、正面），它听着座位自己换画，React 不用重画
 - 内容：`site/src/data/truthDare.ts`；应景题 `site/src/data/truthFestive.ts`（圣诞、跨年、过年）
-- 世界各地的题（2026-12-26）：`site/src/data/truthWorld.ts`（160 张、73 个国家；怎么写和出处见 [truth-world.md](../truth-world.md)），卡片上的邮票、国旗、国家和当地人怎么玩 `site/src/games/TruthFrom.tsx` 和 `truthFrom.css`（手机、大屏都用；存图在 `truthPicture.ts` 的 `origin`、`stripes`）。国旗和国王游戏共用 `public/art/flags/`
+- 世界各地的题（2026-12-26，2027-01-01 加到现在这么多）：`site/src/data/truthWorld.ts`（334 张、100 个国家，里面 29 张是「网上很火」的，不算国家；怎么写和出处见 [truth-world.md](../truth-world.md)），卡片上的邮票、国旗、国家和当地人怎么玩 `site/src/games/TruthFrom.tsx` 和 `truthFrom.css`（手机、大屏都用；存图在 `truthPicture.ts` 的 `origin`、`stripes`）。国旗和国王游戏共用 `public/art/flags/`
+- 走心的题（2027-01-01）：`Prompt` 上写 `warm`，在 `truthDare.ts` 和 `truthWorld.ts` 里用 `warm(…)`、`from(…, { warm: true })` 成批写。怎么混进牌堆在 `truthFestive.ts` 的 `woven`（`WARM_EVERY`、`WARM_ON_A_FEAST`）；名字旁边的爱心 `TruthReveal.tsx` 的 `WarmPill`，做完飘的爱心是同一个文件的 `Sparks`（`data-warm`）；房间里是 `TruthView.warm`（悄悄话要等公开了才有）
 - 串场（2026-12-31，借别的游戏来当大冒险）：题和歌 `site/src/data/truthGuests.ts`（106 张，位置从 3000 起；`DANCE_SONGS` 是 25 支舞的名字、颜色、速度，`PLAYS` 是 19 段戏的名字和布景，`DRAW_ASKS` 是画自己的事时全桌要猜什么），19 段戏的台词 `site/src/data/truthPlays.ts`（怎么写在文件开头，开演才下载），画面都在 `site/src/games/guest/`：
   - `TruthGuest.tsx` 卡片上的小舞台、灯泡边、卡片下面那一行；`GuestStage.tsx` 盖在桌子上面的那一层；`GuestList.tsx`「全桌来一段」；`guest.css`。电视那张在 `styles/tv-truth.css`
   - 跳舞：一起跳借给所有游戏的那一页 `/party/act`（国王游戏先用的），放在一个框里。两边直接说话，约定在 `games/party-server/src/client/act-link.ts`；名字不写在网址里
@@ -55,11 +57,13 @@
 - `truth_check.py ending`：座位上的次数（瓶塞落下才加），桌主结束，动画自己走完或者点着走，记分板和座位上的数一样；接着玩、再来一局；联机三部手机加大屏同时放，中途刷新的手机回来还在里面
 - `truth_check.py feasts`：圣诞、跨年、过年各玩一遍（`?now=` 假装是那天，中文 390 宽、英文 320 宽）：第一张是应景的，往后三张一张，只有它们挂灯；特辣只有火星；平常的日子什么都没有。单机的其他几段都假装是 11 月的一天；联机那几段用房间服务器的真日期，过节那几天跑就会抽到应景题
 - `truth_check.py world`（2026-12-26）：世界各地的题。单机中英文各玩八轮（第一张就是，往后三张一张；刷新后还是那张；记分板写着去过几个国家），每种长短里最长的那张在四种手机上放得下、收起来的那段点得开，联机三部手机加大屏都写着哪个国家，悄悄话只有看题的人知道
+- `truth_check.py warm`（2027-01-01）：走心的题名字旁边有爱心、做完飘爱心，不走心的没有；五种手机大小，三部手机加大屏；悄悄话走不走心也保密
 - 小红书的视频和封面：`python3 scripts/film_truth.py xmas|nye|cny 视频.mp4`（28 秒，9 分钟拍完，带声音）或 `封面.png`；每个节的两张题、开头那句话、罚什么都写在文件开头的 `NIGHTS`。稿子在 Project 的 `claude/xiaohongshu-truth-2026-12.md`
 - 真的 iPhone（苹果的模拟器，真手指）：`site/scripts/ios_touch/truth.mjs`，PR 贴 `ios-touch` 标签、正文写一行 `ios-touch: truth` 就跑；在 Linux 上先用 Playwright 的 WebKit 试（那个文件夹的说明里写了怎么开）
 - 串场里跟着看的（你画我猜、戏精大赏）：`truth_check.py follow`（三部手机加电视、没有电视：每条线都到、词不漏、猜中回到卡上；两部手机轮流念台词、谢幕）。Linux 上的 Safari 引擎一开就崩，是软件显卡的事，前面加 `GALLIUM_OVERRIDE_CPU_CAPS=sse4.1`
 - 串场里的猜歌名：`truth_check.py songs`（三部手机加电视两个人抢、没有电视一个人猜：每块屏都换过去又换回来、不会罚两次、卡上写谁输了、中途刷新、半路停下）。苹果的试听在脚本里换成一段没声音的
 - 串场：`site/tests/guests.test.ts`（歌都是一起跳肯借的，颜色速度一样；题怎么写；每段戏的台词、布景、音效都在，没有他和她）、`engine.test.ts` 的「truth: 串场」、`tests/visual/guest.spec.ts`（一部手机，用一个假的跳舞页，CI 里跑）、`truth_check.py guests`（三部手机加电视：在电视上放、跳过教学、挪到手机上、中途刷新、全桌来一段；没有电视时在被指到的人手机上）。想看真的舞台：在 `games/party-server` 里 `npm run build && npx wrangler dev --port 8793`，网站的开发服务器会把 `/party` 转过去；没有显卡的浏览器要在 `/party/act` 后面加 `?gl=any` 才画 3D
+- `truth_check.py tongues`（2027-01-01）：单机英文手机、联机一中一英加电视，用一个假的 AI：自己写的题和惩罚每块屏都是自己的语言，名字没送出去，AI 一时不行也不耽误，来了就在原地换；最后把英文手机的每个弹层、每种题、三档尺度走一遍，屏上一个中文字都不许有。真的 AI 翻得怎么样只能在线上看（钥匙只在那里）
 - `truth_check.py chairs`：联机的真实座位（四部手机加大屏，后来又来一个人）：每个人都在自己手机最下面、帽子和皇冠、桌主拖人、别人拖不动、题卡写出左边是谁、转到一半、刷新
 - `truth_check.py toys`：联机时自己的公仔（三个编的公仔，`tests/fixtures/seats`，在脚本里给座位换上；还有一个图下不来的，变回团子）：每块屏都在、头朝着瓶子、被指到和欢呼、题卡边上、存图（给朋友的是公仔，给陌生人的是团子）、点名、手机走了就睡着
 - `truth_check.py pictures`：存图那一段（二维码读回来、两种版本、照片、微信里长按、七种屏幕、联机三部手机；装了 OpenCV 才读二维码）
@@ -171,11 +175,23 @@
   - 猜歌名（12 张，「之类的游戏」里再接一个；国王游戏那边问过，他说都要）：三首歌的前奏。一个人猜，至少中两首；和对面、左边、右边的人抢；或者全桌抢，一首都没抢到的都认罚。联机时每部手机和电视直接变成猜歌名，两个人抢的时候别人听着。桌子没按真实座位排过，就先点一下跟谁抢。答错不另外喝：输了怎么办写在卡上。特辣只罚抽到卡的人（输了坐到 TA 腿上、亲脖子……）。
   - 几种玩法轮着来（跳舞、画画、演戏、猜歌、小玩意），不会连着两次一样：跳舞的卡最多，光靠洗牌一晚上都在跳舞。种类多了一倍，所以从六张里一张改成四张里一张。
   - 台词里没有他和她，谁演谁都行；温和的谁也不碰谁，特辣的碰到谁都能不做。
+- 2027-01-01 Steve：「你好像有一些没有翻译成英文的」（截图是一张「大家出的」，中文写的，英文手机上也是中文）。
+  - 大家自己写的题，写完就配上另一种语言：看英文的手机是英文，电视上两种都有，存图也跟着手机的语言。写的人在「加题」里看得到别人会看到什么。
+  - 抽到的时候另一半还没来，先照写的样子出，几秒后在同一张卡上换过来，不重新翻。翻不了（没网、额度用完）就照写的样子，什么都不提示，游戏照玩。
+  - 送给 AI 的只有那句话，桌上每个人的名字换成编号，不送是谁写的；隐私说明里写了。不用登录、不是会员也能用（照 Steve 12-23 的「翻译放开」，上限和神回复合在一起）。
+  - 英文写的题最长 120 个字母（以前和中文一样是 60，英文一句话都写不下）。
+  - 整个游戏用英文走了一遍，另外找到两处：桌主定的惩罚（现成的几个和自己写的）在英文手机上是中文，「全桌来一段」里十个歌手的名字是中文，都改了。
+- 2027-01-01 晚 Steve：「再多加一些增进友谊温暖的真心话大冒险题库，可以是来自各个国家的也可以来一些网上比较火的。看看能不能再多加一些动作类的题库，或者一些国家或者文化传统类的行为来丰富题库。」加了 384 张，中英文都有：温和 245 张、辣 70 张、特辣 69 张。
+  - 走心的 217 张：谢谢谁、夸夸谁、道个歉、约好下次做什么。名字旁边有颗粉色爱心，写着「走心」，做完飘的是爱心，不是火花；手机、电视都一样。没有开关，哪一档都有，平均六张左右出一张，一局刚开始就会来一张（`woven`：不靠洗牌，免得一晚上一张都没有）。
+  - 动起来的：推手、木马赛跑、人浪、变脸、划龙舟、背靠背站起来，都在自己那一档里，坐着不方便的人能认罚，或者换一张。
+  - 各国的 145 张，新来了 27 个国家，正好 100 个；「网上很火」的 29 张，邮票是自己画的。邮票和国旗以前就有，这次没动样子。
+  - 走心的特辣也走心（最难熬的时候、没说出口的话），不全是身体的；碰到谁都点名，那个人能不做。
+  - 没有照搬别人的题库：网上那三十六个问题只用了三个，用自己的话写，卡上说明从哪来。
 - 换行（2026-12-31）：iPhone 上一行不会停在《或者“后面，也不会从》”开头（`truthRules.ts` 的 `glue`：前后粘一个看不见的 `U+2060`；读页面上的字要连它一起去掉）。
 
 ## 还剩什么
 
-题库 2026-11-23 重写：真心话 69 温和 + 66 辣，大冒险 55 温和 + 49 辣，共 239 张（原来 40 + 40）。2026-12-02 加了特辣：真心话 31、大冒险 31、悄悄话 16，连悄悄话一共 385 张。2026-12-12 特辣又加了真心话 13、大冒险 11、悄悄话 7，特辣现在是真心话 44、大冒险 42、悄悄话 23，连悄悄话一共 416 张。新题都接在各自列表的最后，老房间存的题号不变。2026-12-25 特辣又加了 400 张（真心话 163、大冒险 167、悄悄话 70），那时一共 989 张：平常的 816 张，应景的 173 张。2026-12-26 加了世界各地的 160 张（真心话 38、大冒险 110、悄悄话 12，温和 64、辣 59、特辣 37），那时一共 1149 张。2026-12-31 加了串场 106 张，现在一共 1255 张。搜索页的字（`site/scripts/found.ts`）自己数，也写了有多少国家的玩法。
+题库 2026-11-23 重写：真心话 69 温和 + 66 辣，大冒险 55 温和 + 49 辣，共 239 张（原来 40 + 40）。2026-12-02 加了特辣：真心话 31、大冒险 31、悄悄话 16，连悄悄话一共 385 张。2026-12-12 特辣又加了真心话 13、大冒险 11、悄悄话 7，特辣现在是真心话 44、大冒险 42、悄悄话 23，连悄悄话一共 416 张。新题都接在各自列表的最后，老房间存的题号不变。2026-12-25 特辣又加了 400 张（真心话 163、大冒险 167、悄悄话 70），那时一共 989 张：平常的 816 张，应景的 173 张。2026-12-26 加了世界各地的 160 张（真心话 38、大冒险 110、悄悄话 12，温和 64、辣 59、特辣 37），那时一共 1149 张。2026-12-31 加了串场 106 张，那时一共 1255 张。2027-01-01 加了 384 张（平常的 210 张、世界和网上的 174 张），现在一共 1639 张：平常的 1026 张，世界各地的 334 张，应景的 173 张，串场 106 张。搜索页的字（`site/scripts/found.ts`）自己数，也写了有多少国家的玩法。
 
 2026-11-04 查出的五个问题 2026-11-26 都修了（瓶子停在原处、碰一下不算转、长名字缩小再截、小屏倒计时、真心话写「答完了」、非主持人看到的是尺度标签）。
 
@@ -191,6 +207,8 @@
 
 ## 交给别的对话
 
+- 命运转盘（2027-01-01）：你们发的温和、辣的题也多了（真心话 52 张、大冒险 87 张，接在两个列表最后，最长的英文 160 个字母）。在你们的卡片上看过最长的几张：390×664、320×568 都放得下，横屏和以前一样能往上滑。题上有 `warm` 的是走心的，想标出来就用它。
+- 每个对话（2027-01-01）：大家在桌上自己写的字，要让看另一种语言的人也看得懂，用 `site/src/lib/tongues.ts` 的 `otherHalves`（名字不会送出去，没有就是 null，照原样显示）；给 AI 的说法不一样时，在 `worker/aiGloss.ts` 的 `KINDS` 加一种。最佳称号自己写的称号、便利贴问出来的问题现在两种语言是同一句话（`t(text, text)`），可以照着接。`RoomView.penalty` 在手机上已经是那块屏的语言了。
 - 国王游戏（2026-12-31）：你们的 `/party/act` 真心话大冒险也用了，一行没改。请你们的 `DanceAct.tsx` 加一行：跳舞那页用的是我们页面的声音（`audio()`，这边也一样），歌在放的时候这边的声音要是停一下再开（有人入座的那一声、焦点从视频回来），iPhone 就把声音从歌那里拿走，歌停（打碟 12-24 查到的）。这边在 `at("title")` 时 `lendSound(true, true)`（`lib/audio/core.ts`：声音照跑，谁也别碰），完了 `lendSound(false)`；`tests/visual/guest.spec.ts` 里有一条照着查。
 - 每个对话（2026-12-31）：想借一起跳的一支舞，看 `site/src/games/guest/GuestStage.tsx` 的 `Dance`；想借木头人、憋住别笑、顶住了、你画我猜、戏精大赏的一小段，同一个文件夹里各有一个。
 - 你画我猜（2026-12-31）：`party/draw/Wall.tsx` 多了一个可以不写的 `bricks`（不在舞台上、盖在别的游戏上面的墙，砖要小一点）。别的一行没动。
@@ -227,6 +245,8 @@
 
 ## 最近的改动
 
+- 2027-01-01 Truth or Dare: 384 new cards: ones that bring friends closer (a heart beside the name, hearts when it's done), ones that get people moving, customs from 27 more countries (100 now), and games that went round the internet
+- 2027-01-01 Truth or Dare: a card somebody at the table writes is in both languages, on every phone and the TV; so is the penalty the host picks or types, in every game; singers' names in English
 - 2026-12-31 Truth or Dare: a dare can bring a piece of another game (Gangnam Style with 一起跳's teacher, 木头人, 憋住别笑, 顶住了), then the bottle goes on
 - 2026-12-30 The sounds of 闹一闹 are heard at a table whose TV nobody has clicked: the phones play them, and say where the sound is (since #2705, 12-31, only the big screen sounds, and the phones say to tap it)
 - 2026-12-26 Truth or Dare: a table online starts with the cards nobody there has met, on any evening
@@ -311,3 +331,6 @@
   查过：engine（新加一条把三首歌的每一种结局都走一遍）、truth、guests、king、tune、twenty、duration、tokens、rules、found、guard、one-sound；`guest.spec.ts` 十三条；`truth_check.py songs`；国王游戏自己的 `king_play_check.py`（一部手机、有电视）。看过：一部手机一个人、两个人、七个人、二十个人，320 到 844 宽，横着竖着，中英文，Safari 引擎；三部手机有电视、没有电视，六部手机，手机当大屏，电视半路才开，中途刷新，有人走了，半路停下。
   一桌现在能坐二十个人（同一天别的对话做的），串场跟着改了两处：画在座的人时，人一多最上面一排够不着；选搭档、选对手时脸排得密一点。320 宽的手机上《最后一个饺子》不再把 》 单独甩到下一行。
   上线（#2813，下午 2:32）以后在 changle.ca 上走过六遍：猜歌名一部手机、三部手机加电视、三部手机没有电视；画画和演戏在三部手机加电视上各又走了一遍；一部手机画在座的人。歌在这里放不出来（苹果的试听连不上），用的是一段假的，真的歌要在真手机上听。
+- 2027-01-01 晚上，自己写的题配上另一种语言（见「定过的事」，#2876，8:39 上线）。上线后在 changle.ca 上用真的翻译试了 36 条编的题和惩罚：左边、右边、对面、几秒都没翻错，念着也自然，`CARD_SYSTEM` 没再改。房间的消息现在几条合成一个数组发，自己写脚本听 `window.__room` 的要先认数组。
+- 2027-01-01 夜里，384 张新题（见「定过的事」）。查过的出处在 `docs/truth-world.md`（41 个网页），查不到的没写。测试和看图挑出来改掉的：读起来像点名座位的「旁边」、会被「每人底线」认错的字（揉、咬、耳朵）、特辣里没写「不想怎么办」的两张、以引号收尾的句子、断在词中间的换行（`truthRules.ts` 的 `KNOWN` 多了一排词）。
+  查过：engine、truth（新加：走心的题在每一档、过节和平常都匀着出）、guests、duration、tokens、rules、found、table-line、king、tune、twenty、punchline、wheel、guard、one-sound、ai-gloss；`truth_check.py` 的 warm（新）、world、single、small、online、feasts、guests、tongues、cards（平常和应景的每一张，三种手机大小，中英文）；命运转盘的卡片放最长的几张。真 iPhone 没试，英文没请母语的人看。

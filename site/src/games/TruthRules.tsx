@@ -1,4 +1,4 @@
-import { Armchair, Dices, Ear, Hand, ImageDown, Layers, Music2, Plane, RefreshCw, ShieldCheck, Thermometer, type LucideIcon } from "lucide-react";
+import { Armchair, Dices, Ear, Hand, Heart, ImageDown, Layers, Music2, Plane, RefreshCw, ShieldCheck, Thermometer, type LucideIcon } from "lucide-react";
 import type { Lang } from "../i18n";
 import { LAND_COUNT } from "./TruthFrom";
 import "./TruthDare.css";
@@ -48,9 +48,14 @@ const rulesFor = (net: boolean): Rule[] => [
     en: ["Whisper", "Hold the button to read the question. Only you can see it. Say one person's name out loud. Then a coin is tossed. Heads: everyone sees the question. Tails: it stays secret, but the person you named can take the penalty to see it."],
   },
   {
+    icon: Heart,
+    zh: ["走心的题", "名字旁边有颗爱心的题，是让大家更亲近的：谢谢谁，夸夸谁，约好下次一起做什么。做完会飘起爱心。"],
+    en: ["From the heart", "A card with a heart next to the name brings people closer. You thank someone, praise them, or plan something together. When it's done, hearts fly up."],
+  },
+  {
     icon: Plane,
-    zh: ["世界各地的玩法", `有些题来自别的国家，一共 ${LAND_COUNT} 个：卡片边上是红白蓝条纹，上面写着哪个国家、叫什么、当地人怎么玩，虚线下面是你要做的。`],
-    en: ["From around the world", `Some cards come from other countries, ${LAND_COUNT} in all. They have red, white and blue stripes. The top says which country it is, what it's called and what people do there. What you have to do is under the dashed line.`],
+    zh: ["世界各地的玩法", `有些题来自别的国家，一共 ${LAND_COUNT} 个：卡片边上是红白蓝条纹，上面写着哪个国家、叫什么、当地人怎么玩，虚线下面是你要做的。写着「网上很火」的，是大家在网上玩的。`],
+    en: ["From around the world", `Some cards come from other countries, ${LAND_COUNT} in all. They have red, white and blue stripes. The top says which country it is, what it's called and what people do there. What you have to do is under the dashed line. “Popular online” means people play it on the internet.`],
   },
   {
     icon: Music2,
