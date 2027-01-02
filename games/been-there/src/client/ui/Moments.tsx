@@ -75,7 +75,7 @@ export function TvDice({ v, played }: { v: RoomView; played?: RidePlan | null })
   if (real && !dbl) return null;
   return (
     <div class={`tv-dice${dbl ? " knock" : ""}${real ? " real" : ""}`} key={hit.id} aria-hidden="true">
-      {!real && <Dice dice={roll.dice} seed={hit.id} size={70} />}
+      {!real && <Dice dice={roll.dice} seed={hit.id} size={70} look={teamOf(v, roll.p)?.dice} />}
       {!real && <p class="dice-sum num">{thrown(roll)}</p>}
       {dbl && <DoublesCall kind={dbl} />}
       {dbl === "speeding" && <Police />}
@@ -102,7 +102,7 @@ export function RollMoment({ v, short }: { v: RoomView; short?: boolean }) {
   if (real && !dbl) return null;
   return (
     <div class={`roll-moment${dbl ? " knock" : ""}`} key={roll.id} aria-hidden="true" style={{ "--moment": `${ms}ms` }}>
-      {!real && <Dice dice={roll.x.dice} seed={roll.id} size={76} />}
+      {!real && <Dice dice={roll.x.dice} seed={roll.id} size={76} look={teamOf(v, roll.x.p)?.dice} />}
       {!real && <p class="dice-sum num">{thrown(roll.x)}</p>}
       {dbl && <DoublesCall kind={dbl} />}
     </div>

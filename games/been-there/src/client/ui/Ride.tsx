@@ -13,6 +13,7 @@
 // loop on the animation clock, from the server's moment of the throw.
 import { useLayoutEffect, useMemo, useRef } from "preact/hooks";
 import { BOARD, CITY_AT, GROUPS, JOURNEY_CARDS, POSTCARDS } from "../../engine";
+import type { DiceId } from "../../room/protocol";
 import { CharacterArt, type Mood } from "../art/characters";
 import { Dice } from "../art/dice";
 import { TOKEN_R, TOKEN_SCALE, angleOf, pressSpace, xy, type Rig } from "../art/RoundBoard";
@@ -356,6 +357,7 @@ export function Ride({
   plan,
   rig,
   kind,
+  dice: look,
   mood,
   mode,
   urgent,
@@ -368,6 +370,8 @@ export function Ride({
   rig: { current: Rig | null };
   /** The token's character (its team colour). */
   kind: number;
+  /** The dice its team throws (diceLooks.ts). */
+  dice?: DiceId;
   /** How big the token is drawn, as on the board (TOKEN_SCALE). */
   scale?: number;
   /** A phone's map at the size picked (ui/mapView.ts): the camera takes the view over from it and gives
@@ -993,7 +997,7 @@ export function Ride({
             {plan.thrown}
             {plan.banned && <small>{t("banShort")}</small>}
           </p>
-          <Dice dice={plan.dice} seed={plan.key} size={mode === "tv" ? 64 : 40} />
+          <Dice dice={plan.dice} seed={plan.key} size={mode === "tv" ? 64 : 40} look={look} />
         </div>
       )}
       <div class="ride-land" style={group ? { "--group": group.color } : undefined}>

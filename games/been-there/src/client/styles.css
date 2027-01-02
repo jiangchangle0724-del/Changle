@@ -2771,6 +2771,34 @@ button.trivia-opt:active {
 .die3d .f4 i {
   background: var(--die-red);
 }
+/* An earned pair (diceLooks.ts, its colours set on .dice3d): what's drawn on its faces under the pips, as on the real ones
+   (world3d/dice.ts mark), and a light across the ones that shine. */
+.dice3d[data-mark="grain"] .face {
+  background-image: repeating-linear-gradient(96deg, transparent 0 7%, var(--die-mark) 7% 9%, transparent 9% 15%, var(--die-mark) 15% 16%), radial-gradient(circle at 30% 25%, var(--die-face), var(--die-edge) 140%);
+}
+.dice3d[data-mark="veins"] .face {
+  background-image: linear-gradient(118deg, transparent 30%, color-mix(in srgb, var(--die-mark) 62%, transparent) 31% 32%, transparent 34%), linear-gradient(64deg, transparent 61%, color-mix(in srgb, var(--die-mark) 62%, transparent) 62% 64%, transparent 65%), linear-gradient(152deg, transparent 72%, color-mix(in srgb, var(--die-mark) 62%, transparent) 73% 74%, transparent 75%),
+    radial-gradient(circle at 30% 25%, var(--die-face), var(--die-edge) 140%);
+}
+.dice3d[data-mark="flecks"] .face {
+  background-image: radial-gradient(circle at 20% 52%, var(--die-mark) 4%, transparent 5%), radial-gradient(circle at 52% 14%, #4be0d0 4%, transparent 5%), radial-gradient(circle at 84% 46%, #fff 4%, transparent 5%), radial-gradient(circle at 48% 88%, #8a5cff 4%, transparent 5%),
+    radial-gradient(circle at 30% 25%, var(--die-face), var(--die-edge) 140%);
+}
+.dice3d[data-mark="ring"] .face,
+.dice3d[data-mark="frame"] .face {
+  box-shadow:
+    inset 0 0 0 calc(var(--s) * 0.045) var(--die-edge),
+    inset 0 0 0 calc(var(--s) * 0.075) var(--die-mark);
+}
+.dice3d.shiny .face {
+  background-image: linear-gradient(125deg, transparent 28%, rgba(255, 255, 255, 0.42) 40%, transparent 52%), radial-gradient(circle at 30% 25%, var(--die-face), var(--die-edge) 140%);
+}
+/* Lying there (a picture of them), not thrown. */
+.dice3d.still .die-air,
+.dice3d.still .cube,
+.dice3d.still .die-shadow {
+  animation: none;
+}
 /* A thrown die spins freely in the air and loses its spin each time it hits the table: three hits,
    each lower, then it rocks past its face a hair and settles (the turns left: 28% at the first, 7% at
    the second). Timed with die-throw and die-shadow. */

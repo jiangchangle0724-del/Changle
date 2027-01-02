@@ -7,7 +7,7 @@
 // comes in can neither break the room nor leave it waiting for ever. The dice to come are the room's own.
 import * as E from "../engine";
 import { DROP } from "./drop";
-import { MAX_TEAMS, TIMING, type Carry, type Tally } from "./protocol";
+import { DICE, MAX_TEAMS, TIMING, type Carry, type DiceId, type Tally } from "./protocol";
 import type { RoomState } from "./room";
 import { TRIVIA_BY_ID } from "./trivia";
 
@@ -23,7 +23,7 @@ export function carryOf(st: RoomState, id: string, now: number): Carry | null {
   return {
     teams: g.seats.map((x) => {
       const t = st.teams.find((y) => y.id === x);
-      return { name: t?.name ?? "", bot: t?.bot ?? null, color: t?.color ?? 0 };
+      return { name: t?.name ?? "", bot: t?.bot ?? null, color: t?.color ?? 0, ...(t?.dice ? { dice: t.dice } : {}) };
     }),
     me: mine >= 0 && !s.ps[mine].out ? mine : null,
     s: {
@@ -118,7 +118,7 @@ function read(raw: unknown, mode: E.Mode, config: (teams: number) => E.GameConfi
   const c = rec(raw);
   const teams = list(c.teams, 2, MAX_TEAMS, (x) => {
     const t = rec(x);
-    return { name: typeof t.name === "string" ? t.name : "", bot: t.bot === null ? null : oneOf(t.bot, STYLES), color: int(t.color, 0, MAX_TEAMS - 1) };
+    return { name: typeof t.name === "string" ? t.name : "", bot: t.bot === null ? null : oneOf(t.bot, STYLES), color: int(t.color, 0, MAX_TEAMS - 1), ...(DICE.includes(t.dice as DiceId) ? { dice: t.dice as DiceId } : {}) };
   });
   once(teams.map((t) => t.color));
   const n = teams.length;

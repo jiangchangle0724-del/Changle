@@ -126,6 +126,10 @@ export const SEEN_KEEP = 200;
 export const REACTIONS = ["happy", "shock", "sad", "curious", "smug"] as const;
 export type ReactionId = (typeof REACTIONS)[number];
 
+/** The dice a team throws: ivory, or a pair its player has earned (client/album.ts says how). Only how they look. */
+export const DICE = ["ivory", "ebony", "carnival", "turquoise", "casino", "porcelain", "mango", "marble", "onyx", "gold"] as const;
+export type DiceId = (typeof DICE)[number];
+
 export const MAX_TEAMS = 6;
 /** (six teams of them: a full table at changle.ca, twenty people) */
 export const MAX_TEAM_SIZE = 4;
@@ -189,7 +193,7 @@ export interface Setup {
  */
 export interface Carry {
   /** By seat. */
-  teams: { name: string; bot: StyleId | null; color: number }[];
+  teams: { name: string; bot: StyleId | null; color: number; dice?: DiceId }[];
   /** The seat of whoever opens the room, or null: their team went broke, and they were only watching. */
   me: number | null;
   /** The table as it stands. Not in it, since the room has its own: the rules' numbers, the dice to come, the teams' ids. */
@@ -229,6 +233,8 @@ export type ClientMsg =
   /** The traveler a team plays as (its colour, 0 to 5): its own, or any team's from the host. One a computer
    * team has, or that the host gives away, is swapped. */
   | { t: "team"; op: "look"; color: number; team?: string }
+  /** The dice this phone's team throws from here on, the game on or not. */
+  | { t: "team"; op: "dice"; dice: DiceId }
   /** The host takes away a team nobody is on (the one-phone game's extra teams of people). */
   | { t: "team"; op: "drop"; team: string }
   | { t: "bot"; op: "add"; style?: StyleId }
@@ -326,6 +332,8 @@ export interface TeamView {
   covered: boolean;
   /** Kept for whoever moved the game here, until they're in. */
   held: boolean;
+  /** The dice it throws. */
+  dice: DiceId;
 }
 
 export interface TradeView {

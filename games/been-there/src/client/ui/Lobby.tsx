@@ -18,6 +18,7 @@ import { canShare, inviteFrom, sendLink } from "../invite";
 import { lastRoom, type LastRoom } from "../lastRoom";
 import { prefs } from "../prefs";
 import { send, update } from "../store";
+import { AlbumButton, TeamDice } from "./Album";
 import { FaceRing } from "./Hud";
 import { HowTo } from "./HowTo";
 import { sawLobby } from "./JoinIn";
@@ -104,7 +105,10 @@ export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
         ) : (
           <span />
         )}
-        <LangButton />
+        <span class="lobby-right">
+          <AlbumButton />
+          <LangButton />
+        </span>
       </header>
       <div class="lobby-card">
         <MidnightNext />
@@ -147,6 +151,7 @@ export function Lobby({ v, demo }: { v: RoomView; demo?: boolean }) {
                       <RobotIcon size={14} />
                     </i>
                   )}
+                  <TeamDice team={x} />
                   <b>{teamLabel(x)}</b>
                   <small class="muted">{x.bot ? t("computerTeam") : who || (demo ? t("onThisPhone") : t("isIn"))}</small>
                 </button>

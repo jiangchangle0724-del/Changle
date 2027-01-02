@@ -9,6 +9,7 @@
 // the dice shake in the air (in the hand), and are thrown from there.
 import { CanvasTexture, Color, Group, Matrix4, Mesh, MeshStandardMaterial, Quaternion, SRGBColorSpace, Sprite, SpriteMaterial, Vector3 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import type { DiceLook } from "../diceLooks";
 
 const RAD = Math.PI / 180;
 /** A die's edge (board units: some 3 cm to a traveler's 6, big enough to read from a chair). */
@@ -91,6 +92,8 @@ export interface DiceIn {
   /** What the throw makes ("7", or "7 → 0"), to pop over the dice once they lie: for a throw no ride
    * plays (a ride's sum is the page's own). */
   sum?: string;
+  /** How the thrower's dice look (diceLooks.ts). None: ivory. */
+  look?: DiceLook;
 }
 
 const X = new Vector3(1, 0, 0);
@@ -210,8 +213,88 @@ export function dieAt(th: Throw, ms: number, pos: Vector3, quat: Quaternion): vo
   pos.y = low + air;
 }
 
-/** A face of a die: its pips on ivory, the one and the four red (as Chinese dice, and art/dice.tsx). */
-function face(v: number, c: { face: string; edge: string; pip: string; red: string }): CanvasTexture {
+/** What's drawn on a face under its pips (art/dice.tsx has its flat cousin): wood's grain, stone's veins, a potter's
+ * rings with a leaf in each corner, a line round it, confetti. Each face its own, the same on every screen. */
+function mark(g: CanvasRenderingContext2D, S: number, v: number, m: NonNullable<DiceLook["mark"]>): void {
+  const r = rand(v * 977 + 31);
+  g.save();
+  g.lineCap = g.lineJoin = "round";
+  g.strokeStyle = g.fillStyle = m.color;
+  if (m.kind === "grain") {
+    for (let y = -S * 0.05; y < S * 1.05; y += S * (0.045 + r() * 0.05)) {
+      g.lineWidth = S * (0.006 + r() * 0.018);
+      g.beginPath();
+      const a = S * (0.01 + r() * 0.03);
+      const p = r() * 6.3;
+      for (let x = 0; x <= S; x += S / 12) g.lineTo(x, y + Math.sin(p + (x / S) * 4.4) * a);
+      g.stroke();
+    }
+  } else if (m.kind === "veins") {
+    for (let i = 0; i < 4; i++) {
+      let x = r() < 0.5 ? 0 : r() * S;
+      let y = x ? 0 : r() * S;
+      let a = Math.atan2(S * (0.3 + r() * 0.4) - y, S * (0.3 + r() * 0.4) - x);
+      g.lineWidth = S * (0.008 + r() * 0.016);
+      g.beginPath();
+      g.moveTo(x, y);
+      for (let k = 0; k < 16; k++) {
+        a += (r() - 0.5) * 1.1;
+        x += Math.cos(a) * S * 0.09;
+        y += Math.sin(a) * S * 0.09;
+        g.lineTo(x, y);
+      }
+      g.stroke();
+    }
+  } else if (m.kind === "flecks") {
+    const colors = m.color.split(",");
+    for (let i = 0; i < 34; i++) {
+      g.save();
+      g.translate(r() * S, r() * S);
+      g.rotate(r() * 6.3);
+      g.fillStyle = colors[i % colors.length];
+      if (i % 3) g.fillRect(-S * 0.03, -S * 0.011, S * 0.06, S * 0.022);
+      else {
+        g.beginPath();
+        g.arc(0, 0, S * 0.017, 0, 6.283);
+        g.fill();
+      }
+      g.restore();
+    }
+  } else {
+    const line = (inset: number, w: number) => {
+      const q = S * inset;
+      g.lineWidth = S * w;
+      g.beginPath();
+      g.roundRect(q, q, S - q * 2, S - q * 2, S * 0.13);
+      g.stroke();
+    };
+    line(0.065, 0.02);
+    if (m.kind === "ring") {
+      line(0.105, 0.008);
+      // (a leaf in each corner, inside the rings)
+      for (const [cx, cy, turn] of [[0.2, 0.2, 45], [0.8, 0.2, 135], [0.8, 0.8, 225], [0.2, 0.8, 315]]) {
+        if (PIPS[v].some((p) => Math.abs(0.24 + ((p - 1) % 3) * 0.26 - cx) < 0.1 && Math.abs(0.24 + Math.floor((p - 1) / 3) * 0.26 - cy) < 0.1)) continue;
+        g.save();
+        g.translate(cx * S, cy * S);
+        g.rotate((turn * Math.PI) / 180);
+        for (const s of [-1, 0, 1]) {
+          g.save();
+          g.rotate(s * 0.75);
+          g.beginPath();
+          g.ellipse(S * 0.045, 0, S * 0.045, S * 0.016, 0, 0, 6.283);
+          g.fill();
+          g.restore();
+        }
+        g.restore();
+      }
+    }
+  }
+  g.restore();
+}
+
+/** A face of a die: its pips on ivory, the one and the four red (as Chinese dice, and art/dice.tsx), or as an earned
+ * pair looks. */
+function face(v: number, c: { face: string; edge: string; pip: string; red: string; mark?: DiceLook["mark"] }): CanvasTexture {
   const S = 128;
   const cv = document.createElement("canvas");
   cv.width = cv.height = S;
@@ -221,6 +304,7 @@ function face(v: number, c: { face: string; edge: string; pip: string; red: stri
   bg.addColorStop(1, c.edge);
   g.fillStyle = bg;
   g.fillRect(0, 0, S, S);
+  if (c.mark) mark(g, S, v, c.mark);
   const red = v === 1 || v === 4;
   for (const p of PIPS[v]) {
     const x = S * (0.24 + ((p - 1) % 3) * 0.26);
@@ -285,11 +369,18 @@ function sign(c: { paper: string; ink: string; font: string }) {
 }
 
 const Q = new Quaternion();
+/** (the pair the page's own colours make: see diceLooks.ts) */
+const IVORY = "Ivory dice";
 
 /** The dice on the board: one or two, made once and thrown again and again. */
 export class Dice3D {
   root = new Group();
-  private dice: { mesh: Mesh; mats: MeshStandardMaterial[] }[] = [];
+  private dice: { mesh: Mesh }[] = [];
+  /** What each pair that's been thrown here is made of, its six sides (both dice of a pair wear the same). */
+  private kits = new Map<string, MeshStandardMaterial[]>();
+  private kit: MeshStandardMaterial[];
+  /** The pair they are now: its English name, for tests. */
+  private wears = "";
   private key: number | null = null;
   private lay: Throw[] = [];
   private gone = 1;
@@ -321,15 +412,15 @@ export class Dice3D {
 
   constructor(colors: { face: string; edge: string; pip: string; red: string; paper?: string; ink?: string; font?: string }) {
     const geo = new RoundedBoxGeometry(DIE, DIE, DIE, 4, DIE * 0.14);
-    const faces = [1, 2, 3, 4, 5, 6].map((v) => face(v, colors));
+    this.kit = this.make({ ...colors, rough: 0.32, metal: 0 });
+    this.kits.set("", this.kit);
     for (let i = 0; i < 2; i++) {
-      const mats = SIDES.map((v) => new MeshStandardMaterial({ map: faces[v - 1], roughness: 0.32, metalness: 0, emissive: this.glow, emissiveIntensity: 0 }));
-      const mesh = new Mesh(geo, mats);
+      const mesh = new Mesh(geo, this.kit);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       mesh.visible = false;
       this.root.add(mesh);
-      this.dice.push({ mesh, mats });
+      this.dice.push({ mesh });
     }
     this.sayer = sign({ paper: colors.paper ?? "#1c2238", ink: colors.ink ?? "#f1e6cf", font: colors.font || "system-ui, sans-serif" });
     // (a sign, not a thing in the room's light: its own colours whatever the hour, over everything)
@@ -346,14 +437,35 @@ export class Dice3D {
     }
   }
 
+  private make(c: { face: string; edge: string; pip: string; red: string; rough: number; metal: number; mark?: DiceLook["mark"] }): MeshStandardMaterial[] {
+    const faces = [1, 2, 3, 4, 5, 6].map((v) => face(v, c));
+    return SIDES.map((v) => new MeshStandardMaterial({ map: faces[v - 1], roughness: c.rough, metalness: c.metal, emissive: this.glow, emissiveIntensity: 0 }));
+  }
+  /** Be this pair (made the first time it's thrown: six little pictures). Ivory, everyone's, was made at the start. */
+  private wear(look: DiceLook | undefined): void {
+    const id = !look || look.name.en === IVORY ? "" : look.name.en;
+    if (id === this.wears) return;
+    let kit = this.kits.get(id);
+    if (!kit) this.kits.set(id, (kit = this.make(look!)));
+    this.wears = id;
+    this.kit = kit;
+    for (const die of this.dice) die.mesh.material = kit;
+  }
+  private glowing(k: number): void {
+    for (const m of this.kit) m.emissiveIntensity = k;
+  }
+
   /**
    * A frame. `d`: the throw in play (null: none, the dice leave). `mover`: where its thrower stands,
    * `tokens` where everyone does (board units), `yaw` the camera's, `dt` seconds since the last frame.
    * `holder`: with no throw in play, where the team stands whose dice are in the hand (the throw
-   * hasn't been answered yet), or null. True: a new throw has just been laid out (`at` says where).
+   * hasn't been answered yet), or null, and `look` how those look. True: a new throw has just been laid out (`at`
+   * says where).
    */
-  update(d: DiceIn | null, mover: { x: number; y: number } | null, tokens: { x: number; y: number }[], yaw: number, dt: number, holder: { x: number; y: number } | null = null): boolean {
+  update(d: DiceIn | null, mover: { x: number; y: number } | null, tokens: { x: number; y: number }[], yaw: number, dt: number, holder: { x: number; y: number } | null = null, look?: DiceLook): boolean {
     const was = this.key;
+    // (a throw stays the pair it was thrown as, and a pair on its way out what it was)
+    if (d ? d.key !== this.key : holder) this.wear(d ? d.look : look);
     this.step(d, mover, tokens, yaw, dt, holder);
     this.label(d, dt);
     return this.key !== null && this.key !== was;
@@ -387,8 +499,8 @@ export class Dice3D {
           die.mesh.visible = true;
           heldAt(i, this.dice.length, this.held, this.over, die.mesh.position, die.mesh.quaternion);
           die.mesh.scale.setScalar(Math.max(0.001, k * (2 - k)));
-          for (const m of die.mats) m.emissiveIntensity = 0;
         });
+        this.glowing(0);
         this.gone = 0;
         return;
       }
@@ -433,8 +545,8 @@ export class Dice3D {
         die.mesh.position.y += hop * KNOCK_UP;
         die.mesh.rotateOnWorldAxis(X, (i ? -1 : 1) * hop * 0.2);
       }
-      for (const m of die.mats) m.emissiveIntensity = hop * 0.26;
     });
+    this.glowing(hop * 0.26);
     if (this.ease < 1) this.ease = Math.min(1, this.ease + (dt * 1000) / HELD.blend);
   }
 
@@ -504,7 +616,7 @@ export class Dice3D {
   }
 
   /** For tests: what the sum's sign says (null: it isn't up), and whether the dice are in the hand. */
-  debugToss(): { sum: string | null; hand: boolean } {
-    return { sum: this.sum.visible && !this.fading ? this.said : null, hand: this.held > 0 };
+  debugToss(): { sum: string | null; hand: boolean; look: string } {
+    return { sum: this.sum.visible && !this.fading ? this.said : null, hand: this.held > 0, look: this.wears };
   }
 }

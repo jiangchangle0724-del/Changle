@@ -795,6 +795,14 @@ export const sfx = {
     chord([349.2, 523.3, 698.5, 880], 0.9, { type: "triangle", vol: 0.07, at: 0.3 });
     bell(1396.9, { at: 0.48, vol: 0.05, dur: 1.2 });
   },
+  /** A pair of dice earned (我的护照): the two rattle in the cup and are thrown, and a bright run up over a held chord. */
+  earned: () => {
+    [0, 0.07, 0.13, 0.22].forEach((at, i) => burst(0.04, { at, freq: 1800 + i * 260, q: 4, vol: 0.1 }));
+    [0.5, 0.7, 0.8].forEach((at) => burst(0.04, { type: "bandpass", at, freq: 1500, q: 2, vol: 0.14 }));
+    LADDER.slice(2, 8).forEach((f, i) => bar(f, { at: 0.52 + i * 0.055, vol: 0.055, dur: 0.2 }));
+    chord([349.2, 440, 523.3, 698.5], 1.3, { type: "triangle", vol: 0.065, at: 0.86 });
+    [1396.9, 1760, 2093].forEach((f, i) => bell(f, { at: 0.9 + i * 0.09, vol: 0.035, dur: 1.3 }));
+  },
   /** All of it down: a roll as the columns come up, then who had the most (`won`: it's this phone's). */
   dropOut: (any: boolean, won: boolean, at: number) => {
     for (let i = 0; i < 9; i++) burst(0.03, { type: "bandpass", freq: 900, q: 1.2, vol: 0.05 + i * 0.008, at: (i * at) / 10 });

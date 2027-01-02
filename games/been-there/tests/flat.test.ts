@@ -1,6 +1,7 @@
 // The drawn board's pictures (media/flat, made by scripts/toys/flat.cjs from the 3D board's own toys and
 // islands): all of them there, cut to what's in them and put where flat.json says; each city's plate where the
 // 3D islands have it; and what flies between two islands keeps clear of the bank's in the middle.
+import { DICE } from "../src/room/protocol";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { test } from "node:test";
@@ -48,11 +49,15 @@ test("the drawn board has a picture of every toy in each of its moods, of every 
   const fortune = [...BAG_KINDS.map((b) => `bag-${b.id}`), ...[..."ABCDEF"].flatMap((x) => [`case-${x}`, `case-${x}-open`]), "belt", "pot-0", "pot-1", "pot-2"].map((f) => `${f}.webp`);
   // (and what a drop rains down: tests/rain.test.ts weighs them)
   const drop = [...[0, 1, 2, 3].flatMap((i) => [`parcel-${i}`, `envelope-${i}`]), "crate-0", "crate-1", "crate-2", "plane-air", "plane-red", "clouds"].map((f) => `${f}.webp`);
+  // (and the dice a passport earns, all lying the same way: fetched as the album, or the end of a game, shows them)
+  const dice = DICE.map((d) => `dice-${d}.webp`);
+  for (const f of dice) assert.deepEqual(size(f), size(dice[0]), f);
   const files = readdirSync(DIR);
-  assert.deepEqual(files.sort(), [...want, ...fortune, ...drop].sort());
+  assert.deepEqual(files.sort(), [...want, ...fortune, ...drop, ...dice].sort());
   const kb = (list: Iterable<string>) => [...list].reduce((n, f) => n + statSync(DIR + f).size, 0) / 1024;
   assert.ok(kb(want) < 520, `${kb(want).toFixed(0)} KB`);
   assert.ok(kb(fortune) < 90, `${kb(fortune).toFixed(0)} KB`);
+  assert.ok(kb(dice) < 120, `${kb(dice).toFixed(0)} KB`);
   // (a case is the same picture in every colour, so one doesn't jump as it's opened; the heaps grow)
   const [w] = size("case-A.webp");
   for (const x of "ABCDEF") for (const open of ["", "-open"]) assert.ok(Math.abs(size(`case-${x}${open}.webp`)[0] - w) <= 2, x + open);

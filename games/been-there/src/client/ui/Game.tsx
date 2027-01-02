@@ -41,6 +41,7 @@ import { SettingsSheet } from "./Settings";
 import { spot } from "./spot";
 import { stage } from "./stage3d";
 import { Tip, useTip } from "./Tip";
+import { NewDice } from "./Album";
 import { Touchdown } from "./Touchdown";
 import { Trade, type DealWith } from "./Trade";
 import { Deeds } from "./Deeds";
@@ -86,6 +87,7 @@ export function Game({ v }: { v: RoomView }) {
   const [menu, setMenu] = useState(false);
   const [place, setPlace] = useState(false);
   const [fsGuide, setFsGuide] = useState(false);
+  const [postcard, setPostcard] = useState(false);
   const mySeat = useMySeat(v);
   // Here since the game was on already, with no team: a computer one is there to be taken over.
   const late = !v.settings.hotseat && !v.you.team;
@@ -348,7 +350,8 @@ export function Game({ v }: { v: RoomView }) {
       <MoneyFx v={v} phone after={Math.max(holdUntil, playing && !v.you.seats.includes(playing.seat) ? playing.ready : 0)} />
       <SpeedMeter />
       <TurnCall myMove={myMove} />
-      <Touchdown v={v} after={rideEnd(ride)} busy={dancingHere} />
+      <Touchdown v={v} after={rideEnd(ride)} busy={dancingHere} onUp={setPostcard} />
+      <NewDice hold={riding || !!ride || postcard || !!claim || !!drop || sheetUp || menu || g.paused || !!g.auction || !!g.trivia?.open || !!g.quiz || dancingHere} />
       <LocalSong v={v} />
       <QuizPop v={v} />
       {/* (over the card too: on its own turn a team would miss it) */}

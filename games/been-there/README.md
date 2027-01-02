@@ -69,6 +69,16 @@ has $50 on top; a computer team catches 42 to 82 of every $100. It's there for e
 waiting for their turn. From a week before Chinese New Year to the Lantern Festival it rains red
 envelopes instead (红包雨). A game to the target goes another $500 further for it.
 
+**我的护照 · My passport** (`src/client/album.ts`): what goes on from game to game. Every city a phone's
+team lands on, in any game, is stamped into a passport kept on that phone (`localStorage`
+`bt.passport`: nobody to sign in to, and nobody is told), and the ones it has owned are marked. A
+region whose cities have all been visited gives a pair of dice of its own (ebony for Africa,
+blue-and-white for East Asia…, eight of them), and having owned all 22 cities the gold ones. They only
+look different: the throws are the server's as ever. Everybody at the table sees them thrown, on
+every phone and the big screen. The book opens from the lobby's top right, once there's a stamp in it, and
+from the end of a game, which says what the trip put in and which city would fill the next region. A
+phone that several people share has one passport, and all of its teams throw its dice.
+
 How the game looks and moves, and what a design change has to keep: [DESIGN.md](DESIGN.md).
 
 ## How it sits inside changle.ca
@@ -270,6 +280,10 @@ minute). Nothing is downloaded: previews stream from Apple. `npm test` checks th
   (`NEW_YEAR`: the table ends in 2032, and a year that isn't in it has parcels) in `src/room/drop.ts`;
   how big things are on a screen and how near a finger has to come (`HALF`, `SLOP`) in
   `src/client/world3d/fall.ts`.
+* 我的护照's dice: what each pair looks like and which region gives it (`DICE_LOOKS`, `DICE_OF`) in
+  `src/client/diceLooks.ts`, their names there too; their pictures on the page come from
+  `node scripts/toys/dice.cjs`. A new pair goes into `DICE` in `src/room/protocol.ts` first: the room
+  passes on no other.
 * 世界大动荡 (world upheaval, in 更多规则, on unless the host turns it off): what each of the six does
   and the shares and amounts (`WORLD`, `CRASH_SHARE`, `AI_GIFT`, `WORLD_ROUNDS` in
   `src/engine/world.ts`; what it does at once is `worldEvent` in `src/engine/play.ts`), how often

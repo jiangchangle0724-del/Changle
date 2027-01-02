@@ -198,7 +198,7 @@ each has to keep doing:
 | File | What |
 | --- | --- |
 | `src/client/art/art.css` | The printed things' inks (paper, ink, map, dice, coins, banknotes, weather), their three fonts, and the board, posters and stamps. |
-| `src/client/hud.css`, `drop.css`, `tv.css` | A player's screen (what floats over the table, the lobby, the sheets, the ending), the drop's layer over all of it, and the big screen's. They come after `styles.css`. |
+| `src/client/hud.css`, `drop.css`, `album.css`, `tv.css` | A player's screen (what floats over the table, the lobby, the sheets, the ending), the drop's layer over all of it, 我的护照, and the big screen's. They come after `styles.css`. |
 | `src/client/styles.css` | The frame: changle.ca's night tokens (`--night`, `--dusk`, `--gel`...) and the names the screens use (`--bg`, `--surface`, `--accent`...), the fonts, buttons, panels and sheets, the board's place in the page, and the scenes (a move, the touchdown, cards, the quiz). |
 | `src/client/art/characters.tsx`, `flat.ts`, `flat.json`, `src/client/media/flat/`, `scripts/toys/flat.*` | The six characters and their moods; the pictures of the toys, the islands and the landmarks for the board without 3D, where each goes, and what makes them. |
 | `src/client/art/posters*.tsx`, `stamps.tsx` | The 22 city posters and passport stamps. |
@@ -1195,6 +1195,20 @@ site's own toys (`site/scripts/toy`), so the game looks like the rest of changle
   colours things are made of, untoned: a toy on a sky, not a thing in the room. Under 60,000 triangles,
   nothing to fetch; without the 3D layer the same models' pictures (`scripts/toys/drop.cjs`, 130 KB,
   fetched once the game is a few turns old). Around Chinese New Year: red envelopes printed in gold, red sky.
+* **我的护照, a passport that fills up** (`album.ts`, `ui/Album.tsx`, `album.css`). The one thing that is still there
+  tomorrow, so it's made of things that last: a red leather cover pressed with gold (the count is foil, a dot of gold
+  for each city, in its region's row), a tray of green felt with ten pairs of dice in it, the ones not earned yet
+  only their hollow in the cloth, and a page of passport paper for each region, its rings in the region's ink.
+  Everything says what's missing by showing its place: a city still to go to is its stamp, faint. One
+  line of words, always the nearest goal with the prize beside it ("再去开普敦，就得乌木骰子"). A stamp that's new
+  comes down, with its thump, when its page is first seen, not before anybody looks.
+  In a game it keeps out of the way: a postcard from a city that's new to it says which one it is, and a region filled
+  is told after the postcard, when nothing else is up: the pair tumbles in over a turning light, 3.6 s, a tap
+  sends it off. It's thrown from the next throw on: the one that earned it stays what it was.
+  The dice are the board's own with other faces (`world3d/dice.ts`: grain, veins, a potter's rings, confetti are
+  drawn on them; the gold is half a metal), the red one and four kept wherever the colours let them; on the
+  page, pictures of those very dice, or the page's cubes in the same colours when they tumble. Ivory
+  stays the commonest on the table: a computer never has anything else, so a special pair is somebody's.
 * **Every space of a walk has its note** (`sfx.step`): up the five notes of the theme's own scale, the last
   one the home note, so a throw is a little tune that ends where the token does.
 * **A city bought:** the owner's mark stamps down, its ink spreads out round it and sparks fly out of

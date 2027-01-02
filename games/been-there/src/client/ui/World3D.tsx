@@ -19,6 +19,7 @@ import { dayDuring } from "../world3d/year";
 import { CLAIM, type ClaimIn } from "../world3d/claim";
 import type { RainIn } from "../world3d/fall";
 import { dropLook } from "../../room/drop";
+import { DICE_LOOKS, type DiceLook } from "../diceLooks";
 import type { DiceIn } from "../world3d/dice";
 import type { DrawIn } from "../world3d/cards";
 import { RBLD, angleOf, xy, type Rig } from "../art/RoundBoard";
@@ -575,8 +576,8 @@ export function World3D({
         year: stage.year ? { key: stage.year.at, t: sNow - stage.year.at, cities: stage.year.cities, shells: stage.year.shells, show: stage.year.show } : null,
         // (a ride's own throw; or the latest throw no ride plays, which makes way for dice in the hand)
         // (and for a baggage claim: its belt goes round where they lie)
-        dice: stage.dice ?? (stage.hand || stage.claim ? null : tossNow()),
-        hand: stage.hand ?? heldForTest(),
+        dice: dressed(stage.dice ?? (stage.hand || stage.claim ? null : tossNow())),
+        hand: dressed(stage.hand ?? heldForTest()),
         free: stage.free,
         cheer: cheerRef.current ?? cheerForTest(),
         draw: stage.draw ? { key: stage.draw.key, deck: stage.draw.deck, t: now - stage.draw.at, label: stage.draw.label, title: stage.draw.title, text: stage.draw.text, mine: stage.draw.mine, who: stage.draw.who, far: stage.draw.far, back: stage.draw.back } : drawForTest(),
@@ -588,6 +589,10 @@ export function World3D({
         pot: potRef.current && { x: POT_AT[0], y: POT_AT[1], ...potRef.current },
       };
     };
+    /** …as the dice of the team that throws it look. */
+    function dressed<T extends { seat: number }>(x: T | null): (T & { look: DiceLook }) | null {
+      return x && { ...x, look: DICE_LOOKS[teamsRef.current.find((t) => t.seat === x.seat)?.dice ?? "ivory"] };
+    }
     const stop = () => {
       gone = true;
       api?.dispose();

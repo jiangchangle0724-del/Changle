@@ -4,6 +4,7 @@
 // comes due, and send each person their view().
 import * as E from "../engine";
 import {
+  DICE,
   MAX_TEAMS,
   MAX_TEAM_SIZE,
   REACTIONS,
@@ -11,6 +12,7 @@ import {
   TRIVIA_PRIZE,
   TRIVIA_WRONG,
   type ClientMsg,
+  type DiceId,
   type FeedItem,
   type GameView,
   type Lang,
@@ -64,6 +66,8 @@ interface Team {
   bot: E.StyleId | null;
   autoplay: boolean;
   color: number;
+  /** The dice it throws (protocol.ts DICE). Missing: ivory. */
+  dice?: DiceId;
 }
 
 interface LiveAuction {
@@ -996,6 +1000,10 @@ export class Room {
       if (other && !other.bot && !host) return this.toast(m.id, "lookTaken");
       if (other) other.color = team.color;
       team.color = msg.color;
+    } else if (msg.op === "dice") {
+      // (a phone that several people share: all of theirs)
+      if (!DICE.includes(msg.dice)) return;
+      for (const t of this.st.teams) if (!t.bot && (this.st.settings.hotseat || t.id === m.team)) t.dice = msg.dice;
     } else if (msg.op === "drop") {
       const team = this.st.teams.find((t) => t.id === msg.team);
       if (g || this.st.hostId !== m.id || !team || team.bot || this.teamMembers(team.id).length) return;
@@ -1147,7 +1155,7 @@ export class Room {
   private goOnWith(on: Carried) {
     const now = this.now;
     const { st } = this;
-    st.teams = on.teams.map((t, i) => ({ id: `t${st.nextId++}`, name: t.bot ? "" : clampName(t.name, `${i + 1}`), bot: t.bot, autoplay: false, color: t.color }));
+    st.teams = on.teams.map((t, i) => ({ id: `t${st.nextId++}`, name: t.bot ? "" : clampName(t.name, `${i + 1}`), bot: t.bot, autoplay: false, color: t.color, ...(t.dice ? { dice: t.dice } : {}) }));
     st.places = st.teams.length;
     if (on.me !== null && st.ownerId) st.ownerTeam = st.teams[on.me].id;
     on.s.ps.forEach((p, i) => (p.name = st.teams[i].id));
@@ -2309,6 +2317,7 @@ export class Room {
         seat: seat >= 0 ? seat : null,
         covered: !!g && seat >= 0 && !t.bot && !g.s.over && !g.s.ps[seat].out && this.botControlled(seat),
         held: t.id === st.ownerTeam,
+        dice: t.dice ?? "ivory",
       };
     });
     return {

@@ -893,6 +893,7 @@ export function Board({
           plan={ride}
           rig={rig}
           kind={teamOf(v, ride.seat)?.color ?? 0}
+          dice={teamOf(v, ride.seat)?.dice}
           mood={moodOf(v, ride.seat)}
           mode={rideMode}
           urgent={!!urgent}
@@ -905,7 +906,7 @@ export function Board({
       {/* (this phone's dice are in the air: they tumble at once, before the server answers) */}
       {throwing && !ride && (
         <div class="throw-dice" aria-hidden="true">
-          <Dice dice={[3, 5]} seed={7} size={40} />
+          <Dice dice={[3, 5]} seed={7} size={40} look={teamOf(v, s.turn)?.dice} />
         </div>
       )}
       {/* (what the big screen lays over its board is placed on the board's square) */}

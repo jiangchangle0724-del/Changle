@@ -6,6 +6,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { RoomView } from "../../room/protocol";
 import { getLang, money, spaceName, t } from "../i18n";
+import { TeamDice } from "./Album";
 import { audioReady, isMuted, sfx } from "../sound";
 import { send, serverNow, useApp } from "../store";
 import { useWakeLock } from "../wake";
@@ -135,6 +136,7 @@ function TvLobby({ v }: { v: RoomView }) {
                     <RobotIcon size={26} />
                   </i>
                 )}
+                <TeamDice team={team} size={74} />
                 <b>{teamLabel(team)}</b>
                 {who.length > 0 && <small>{who.join("、")}</small>}
               </li>

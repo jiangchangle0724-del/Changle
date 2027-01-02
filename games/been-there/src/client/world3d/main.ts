@@ -43,6 +43,7 @@ import { CALM, SHADOW_REST, drawDue, shadowDue } from "./pace";
 import { loadToy, Toy, type Act, type Base, type ToyKit, type Who } from "./toy";
 import { landmarkTown } from "./landmarks";
 import { Isles, type IslesIn, type IslesOptions } from "./isles";
+import type { DiceLook } from "../diceLooks";
 import { Dice3D, type DiceIn } from "./dice";
 import { Cards, type CamNow, type CardColors, type DrawIn, type FreePart } from "./cards";
 import { Sparks } from "./sparks";
@@ -147,7 +148,7 @@ export interface FrameIn {
   dice?: DiceIn | null;
   /** No throw in play, and this team's dice are in the hand (its throw hasn't been answered yet):
    * they shake in the air beside it. */
-  hand?: { seat: number } | null;
+  hand?: { seat: number; look?: DiceLook } | null;
   /** A card being drawn (cards.ts): it comes off its pile on the table and up to the viewer. */
   draw?: DrawIn | null;
   /** The part of the canvas nothing of the page is over: where a card is held up. */
@@ -1126,7 +1127,7 @@ export function mountWorld(o: WorldOptions): WorldApi {
     // (the dice of the throw in play, thrown from the viewer's side to lie beside the thrower)
     const thrower = f.dice ? (f.ride?.seat === f.dice.seat ? f.ride : (f.tokens.find((t) => t.seat === f.dice!.seat) ?? null)) : null;
     const holder = !f.dice && f.hand ? (f.tokens.find((t) => t.seat === f.hand!.seat) ?? null) : null;
-    if (dice.update(f.dice ?? null, thrower, f.tokens, camYaw, dt, holder) && dice.at && f.dice) o.onDice?.(f.dice.key, dice.at.x, dice.at.y);
+    if (dice.update(f.dice ?? null, thrower, f.tokens, camYaw, dt, holder, f.hand?.look) && dice.at && f.dice) o.onDice?.(f.dice.key, dice.at.x, dice.at.y);
     if (dice.sum.visible) {
       // (the sum's sign is as big on every screen whatever the camera: a sprite's size is the view's,
       // in which a length `d` away shows `m L / d` times as long: cameraFor)
