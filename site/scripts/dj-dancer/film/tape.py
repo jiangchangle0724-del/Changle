@@ -29,7 +29,12 @@ def tape(head, pictures, out, crf=CRF):
     sps = U[0][U[0].index(b'\x00\x00\x01\x67')+4:][:3]; head = {**head, 'sizes': [len(x) for x in U], 'video': {'codec': 'avc1.'+sps.hex().upper(), 'key': KEY, 'high': high}}
     j = json.dumps(head, separators=(',', ':')).encode(); out.parent.mkdir(exist_ok=True); open(out, 'wb').write(struct.pack('<I', len(j))+j+b''.join(U)); return head
 def film(name):
-    src = Path(name) if name.endswith('.film') else OUT/f'{name}.film'; name = src.stem; head, L = read(src); h = tape(head, (np.array(Image.open(io.BytesIO(x)).convert('RGB')) for x in L), TAPES/f'{name}.tape'); print(name, h['video']['codec'], round(sum(head['sizes'])/1e6, 2), 'MB ->', round(sum(h['sizes'])/1e6, 2), flush=True)
+    src = Path(name) if name.endswith('.film') else OUT/f'{name}.film'; name = src.stem; head, L = read(src); 
+    # (red stones all over her, right up at the glass, are fifteen megabytes as fine as the rest: none more than ten)
+    for crf in (CRF, CRF+3, CRF+6):
+        h = tape(head, (np.array(Image.open(io.BytesIO(x)).convert('RGB')) for x in L), TAPES/f'{name}.tape', crf)
+        if sum(h['sizes']) < 10e6: break
+    print(name, h['video']['codec'], round(sum(head['sizes'])/1e6, 2), 'MB ->', round(sum(h['sizes'])/1e6, 2), flush=True)
 if __name__ == '__main__':
     for n in sys.argv[1:] or sorted(p.stem for p in OUT.glob('*.film')):
         t = TAPES/f'{n}.tape'
