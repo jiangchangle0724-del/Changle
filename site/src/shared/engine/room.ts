@@ -122,6 +122,8 @@ export type Output = {
 
 /** Nobody has played here for so long, and nobody is here: the table is over (Steve, 2026-12-25: 「这个桌子没有玩超过五小时后就可以关闭了」). */
 const OVER_AFTER = 5 * 3600_000;
+/** Nobody has been here for so long: the table's clocks stand still, and go on from there when somebody is again. */
+const STILL_AFTER = 10 * 60_000;
 const HOST_GRACE = 25_000;
 /** A seat left by 回大厅 is kept this long, as if its phone had only dropped: sometimes it was a slip (Steve, 2026-12-24). */
 const LEAVE_GRACE = 30_000;
@@ -228,6 +230,8 @@ export class RoomEngine {
   private quietAct = false;
   /** what is going on now is somebody playing, not a phone waking up or dropping off (RoomData.played) */
   private playing = false;
+  /** what is going on now is the table's own clock */
+  private ticked = false;
 
   constructor(
     public d: RoomData,
@@ -252,8 +256,10 @@ export class RoomEngine {
     if (o.changed) o.light = false;
     if (o.changed || o.light) {
       this.d.v += 1;
-      this.d.touched = this.h.now();
+      // (what its own clocks do with nobody there, nobody has done)
+      if (!this.ticked || !this.empty) this.d.touched = this.h.now();
     }
+    this.ticked = false;
     return o;
   }
 
@@ -271,7 +277,12 @@ export class RoomEngine {
    * wakes up on the table's page and goes back to sleep kept it alive for days, and the home page went on offering it.
    */
   get over() {
-    return this.h.now() >= this.overAt && !this.onlineCount() && !(this.d.screens ?? 0);
+    return this.h.now() >= this.overAt && this.empty;
+  }
+
+  /** Nobody is here: neither a phone nor a big screen. */
+  private get empty() {
+    return !this.onlineCount() && !(this.d.screens ?? 0);
   }
 
   onlineCount() {
@@ -1248,8 +1259,9 @@ export class RoomEngine {
 
   /* ---------------- time ---------------- */
 
+  /** When one of its clocks is due next. None is once the table has stood empty for a while: a round that starts the next by itself went on for nobody, all night. */
   nextAlarm(): number | null {
-    if (!this.d.timers.length) return null;
+    if (!this.d.timers.length || (this.empty && this.h.now() - this.d.touched >= STILL_AFTER)) return null;
     return Math.min(...this.d.timers.map((x) => x.at));
   }
 
@@ -1261,6 +1273,7 @@ export class RoomEngine {
       if (!ready) return;
       this.d.timers = this.d.timers.filter((x) => x !== ready);
       this.out.changed = true;
+      this.ticked = true;
       if (ready.key === "host-away") {
         // the host is still away: a player who is here takes the table. Nobody here? It waits for
         // the next one to arrive or come back (hostAway starts the clock again)
