@@ -12,7 +12,7 @@ with sync_playwright() as p:
     K = 0 if s['own'] else min(14, n//4)
     for _ in range(s['lead']-K): pg.evaluate("() => void window.next(false)")
     # (frame by frame into numbers: a long one's words fill the memory)
-    get = lambda r: dict(travel=r['travel'], bones=F(r['bones']), points=[F(x) if x else None for x in r['points']]); R = [get(pg.evaluate("() => window.next(true)")) for _ in range(K+n+(1 if s['own'] else 0))]; b.close(); got = len(R)
+    get = lambda r: dict(travel=r['travel'], ground=r['ground'], bones=F(r['bones']), points=[F(x) if x else None for x in r['points']]); R = [get(pg.evaluate("() => window.next(true)")) for _ in range(K+n+(1 if s['own'] else 0))]; b.close(); got = len(R)
 def shut(x):
     """x: from K frames before the loop on. Her hair and her skirts swing on their own and never come round quite the same: over the loop's last K frames they go over to how they were before its first"""
     if not K: return x
@@ -22,4 +22,5 @@ for k, m in enumerate(s['parts']):
     P = shut(np.array([r['points'][k] for r in R]).reshape(got, -1, 3)) if R[0]['points'][k] is not None else np.zeros((got-K, 0, 3), np.float32); D[f'P{k}'] = P.astype(np.float32); D[f'{k}_idx'] = F(m['idx'], np.uint32).reshape(-1, 3); meta['parts'].append(dict(name=m['name'], mat=m['mat']))
     if m.get('uv'): D[f'{k}_uv'] = F(m['uv']).reshape(-1, 2)
     for a, q in m['attr'].items(): v = F(q); D[f'{k}_{a}'] = v.reshape(-1, {'rest': 3, 'si': 4, 'sw': 4}.get(a, 1))
+if ask.get('eye'): import box; D['ground'] = np.array([r['ground'] for r in R])[K:]; D['box'] = box.boxes(D, meta, ask['eye'], n if s['own'] else 0); meta['eye_at'] = ask['eye']
 D['meta'] = np.array(json.dumps(meta)); np.savez(WORK/f'{name}.take.npz', **D); B = D['bones']; far = lambda i, j: max(float(np.linalg.norm(D[f'P{k}'][i]-D[f'P{k}'][j], axis=1).max()) for k in range(len(meta['parts'])) if D[f'P{k}'].shape[1]); step = [far(i, (i+1) % (got-K)) for i in range(n)]; print(name, n, 'frames of', s['beats'], 'beats; the farthest anything goes in a frame, cm: usually', round(100*float(np.median(step)), 1), 'at most', round(100*max(step), 1), *(() if s['own'] else ('round the join', round(100*step[-1], 1))))
