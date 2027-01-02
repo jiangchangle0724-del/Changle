@@ -37,6 +37,7 @@ export function carryOf(st: RoomState, id: string, now: number): Carry | null {
       world: s.world ?? null,
       worldSeen: s.worldSeen ?? [],
       struck: s.struck ?? [],
+      pot: s.pot ?? 0,
       turns: s.turns,
       pending: s.pending,
       stack: s.stack,
@@ -98,6 +99,7 @@ const orElse = <T>(one: () => T, without: T): T => {
 };
 
 const MONEY = 1_000_000;
+const POT_MOST = 20_000;
 const STYLES = Object.keys(E.STYLES) as E.StyleId[];
 const CITIES = E.CITIES.map((c) => c.id);
 const NEWS = E.NEWS.map((n) => n.id);
@@ -196,6 +198,8 @@ function read(raw: unknown, mode: E.Mode, config: (teams: number) => E.GameConfi
     world,
     worldSeen: orElse(() => once(list(g.worldSeen, 0, E.WORLD_IDS.length, (x) => oneOf(x, E.WORLD_IDS))), []),
     struck: [...new Set(orElse(() => list(g.struck, 0, 60, town), []))],
+    // (not more in it than the teams could ever have paid)
+    ...(cfg.pot ? { pot: orElse(() => int(g.pot, 0, POT_MOST), 0) } : {}),
     turns,
     pending: null,
     stack: [],
@@ -293,6 +297,13 @@ function read(raw: unknown, mode: E.Mode, config: (teams: number) => E.GameConfi
         return { k, who: alive(p.who), to: p.to === p.who ? no() : payee(p.to) };
       case "silence":
         return { k, who: alive(p.who), at: seoul };
+      case "bags": {
+        // (twelve cases, as they're always packed, whatever lies where; and not three alike open already)
+        const bags = list(p.bags, E.BAGS, E.BAGS, (y) => int(y, 0, E.BAG_KINDS.length - 1));
+        const open = once(list(p.open, 0, E.BAGS - 1, (y) => int(y, 0, E.BAGS - 1)));
+        if (!cfg.bags || p.from === p.who || E.BAG_KINDS.some((b, i) => bags.filter((y) => y === i).length !== b.n) || E.bagsOut(bags, open).some((x) => x >= E.BAG_MATCH)) no();
+        return { k, who: alive(p.who), from: alive(p.from), bags, open };
+      }
       default:
         return no();
     }
@@ -325,6 +336,8 @@ function read(raw: unknown, mode: E.Mode, config: (teams: number) => E.GameConfi
         return { t: i.t, p: seat(i.p), amount: int(i.amount, 0, MONEY), to: i.to === -1 ? -1 : seat(i.to) };
       case "card":
         return { t: i.t, p: seat(i.p), deck: oneOf(i.deck, ["journey", "postcard"] as const) };
+      case "bags":
+        return { t: i.t, p: seat(i.p) };
       default:
         return no();
     }

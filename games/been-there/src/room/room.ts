@@ -702,7 +702,7 @@ export class Room {
 
   /** How long the computer takes over this decision (ms). */
   private think(k: E.PendingKind): number {
-    const ms = this.ms(k === "roll" ? "botRoll" : k === "end" ? "botEnd" : "bot");
+    const ms = this.ms(k === "roll" ? "botRoll" : k === "end" ? "botEnd" : k === "bags" ? "botBag" : "bot");
     return this.st.hurry ? Math.min(ms, this.ms("botHurry")) : ms;
   }
 
@@ -1044,10 +1044,13 @@ export class Room {
 
   /** The numbers a game of so many teams runs on, by this room's rules. */
   private numbers(teams: number): E.GameConfig {
-    const { mode, testRounds, cash, auctions, news } = this.st.settings;
+    const { mode, testRounds, cash, auctions, news, pot, bags } = this.st.settings;
     // (the host's starting cash moves a game's target with it)
     const cfg = E.withStartCash(E.defaultConfig(teams), E.START_CASH_CHOICES[cash ?? "normal"] ?? E.START_CASH);
     if (auctions === false) cfg.auctions = false;
+    cfg.pot = pot !== false;
+    cfg.bags = bags !== false;
+    if (cfg.pot && cfg.end.kind === "target") cfg.end = { kind: "target", amount: cfg.end.amount + E.POT_TARGET };
     if (mode !== "target") {
       // Timed games end on the clock (see tick); 15-minute games deal two cities each.
       cfg.end = { kind: "rounds", rounds: 9999 };
@@ -1302,6 +1305,8 @@ export class Room {
         g.moveAt = now;
         g.playedAt = Math.max(g.playedAt ?? 0, now + this.ms("triviaLand"));
       }
+      // (what came out of the suitcases is seen first: a computer's next move waits for it)
+      if (e.t === "bags") g.movedAt = Math.max(g.movedAt ?? 0, now + (this.st.hurry ? this.ms("botHurry") * 6 : this.ms("bagsShow")));
       if (e.t === "land" && e.p === s.turn) {
         const sp = E.BOARD[e.at];
         landed = sp.k === "city" && s.ps[e.p].pos === e.at ? sp.id : null;
@@ -1909,6 +1914,8 @@ export class Room {
     const a = E.decide(s, seat, g.brains, this.tradeHooks(seat));
     // (nothing it could do: it tries again after a while, not at once and for ever)
     if (s.pending === pd && !E.act(s, seat, a) && !E.act(s, seat, E.fallbackAction(s, seat, pd.k))) g.pendingSince = this.now;
+    // (one suitcase at a time: the next is thought about from here)
+    if (pd.k === "bags") g.pendingSince = this.now;
     this.afterMove();
   }
 
@@ -2163,6 +2170,8 @@ export class Room {
         auctions: st.settings.auctions !== false,
         hideCash: !!st.settings.hideCash,
         world: st.settings.world !== false,
+        pot: st.settings.pot !== false,
+        bags: st.settings.bags !== false,
       },
       members: members.map((x) => ({ id: x.id, name: x.name, team: x.team, role: x.role, online: x.online > 0, score: x.score, ...(x.deaf ? { deaf: true } : {}) })),
       teams,
@@ -2189,6 +2198,9 @@ export class Room {
       } else if (pd.k === "peek") {
         if (mine.includes(pd.who)) peek = pd.cards;
         pending = { ...pd, cards: [] };
+      } else if (pd.k === "bags") {
+        // (what's in a case nobody has opened is nobody's to know: -1)
+        pending = { ...pd, bags: pd.bags.map((x, i) => (pd.open.includes(i) ? x : -1)) };
       }
     }
     // With the money hidden (更多规则), another team's cash and worth go to this page as -1 until the end.

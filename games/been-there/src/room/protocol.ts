@@ -11,6 +11,10 @@ export const TIMING = {
   /** …this long before they throw, and this long before they end their turn: nobody is waiting to see those. */
   botRoll: 450,
   botEnd: 250,
+  /** …and this long over each suitcase (拿错行李), so the table sees it open; once three are alike, the
+   * table waits this long for what came of it. */
+  botBag: 520,
+  bagsShow: 2_200,
   /** With the table in a hurry (快进: RoomState.hurry) a computer thinks no longer than this about anything. */
   botHurry: 60,
   /** What is only a show when a computer does it: its dance in a hurry, Seoul's silence on one phone. */
@@ -137,6 +141,10 @@ export interface Settings {
   hideCash?: boolean;
   /** 世界大动荡 (engine/world.ts): on unless the host turns it off. Missing (on) in rooms and saves from before it. */
   world?: boolean;
+  /** 休息室奖池 and 拿错行李 (engine/fortune.ts): on unless the host turns them off. Missing (on) in rooms and
+   * saves from before them. */
+  pot?: boolean;
+  bags?: boolean;
   /** Tests only: ms between world events (the first too) instead of TIMING's, and which come, in turn. */
   worldEvery?: number;
   worldOrder?: WorldId[];
@@ -155,7 +163,7 @@ export interface Settings {
 }
 
 /** The rules a host may change before a game (any of them). */
-export type Rules = Partial<Pick<Settings, "mode" | "party" | "news" | "trivia" | "cash" | "auctions" | "hideCash" | "world">>;
+export type Rules = Partial<Pick<Settings, "mode" | "party" | "news" | "trivia" | "cash" | "auctions" | "hideCash" | "world" | "pot" | "bags">>;
 
 /** A room opened by 邀请好友 on the one-phone game's start page: the table as it was set there. */
 export interface Setup {
@@ -175,7 +183,7 @@ export interface Carry {
   /** The seat of whoever opens the room, or null: their team went broke, and they were only watching. */
   me: number | null;
   /** The table as it stands. Not in it, since the room has its own: the rules' numbers, the dice to come, the teams' ids. */
-  s: Pick<GameState, "deeds" | "turn" | "dir" | "decks" | "fx" | "news" | "newsSeen" | "world" | "worldSeen" | "struck" | "turns" | "stack" | "dice"> & {
+  s: Pick<GameState, "deeds" | "turn" | "dir" | "decks" | "fx" | "news" | "newsSeen" | "world" | "worldSeen" | "struck" | "pot" | "turns" | "stack" | "dice"> & {
     ps: Omit<Player, "name">[];
     pending: Pending | null;
     /** From its statistics, what a screen still shows: landings by space, rent by owner. */

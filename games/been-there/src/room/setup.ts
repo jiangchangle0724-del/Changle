@@ -4,7 +4,7 @@
 import { STYLES, type StyleId } from "../engine";
 import { MAX_TEAMS, type Rules, type Settings, type Setup } from "./protocol";
 
-const SWITCHES = ["party", "news", "trivia", "auctions", "hideCash", "world"] as const;
+const SWITCHES = ["party", "news", "trivia", "auctions", "hideCash", "world", "pot", "bags"] as const;
 
 /** Change the rules `r` names; anything else in it is ignored. */
 export function setRules(st: Settings, r: Rules) {

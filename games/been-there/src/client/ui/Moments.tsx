@@ -2,7 +2,7 @@
 // cash counting up or down. All of it is decoration over the game: it never takes a tap, and with
 // reduced motion it isn't drawn (the numbers, the cards and the log still say everything).
 import { useEffect, useRef, useState } from "preact/hooks";
-import { BOARD, JOURNEY_CARDS, POSTCARDS, houseCostAt, priceOf, type GameEvent, type GameState } from "../../engine";
+import { BOARD, JOURNEY_CARDS, LOUNGE, POSTCARDS, houseCostAt, priceOf, type GameEvent, type GameState } from "../../engine";
 import { footMs } from "../../room/beats";
 import type { FeedItem, RoomView } from "../../room/protocol";
 import { Dice } from "../art/dice";
@@ -386,6 +386,14 @@ function walletMoves(e: GameEvent, mine: (seat: number) => boolean, s: GameState
     case "bonus":
       if (mine(e.p)) add(1, { seat: e.p }, e.amount);
       break;
+    case "pot":
+      // (off its heap at the Transit Lounge)
+      if (mine(e.p)) add(1, { at: LOUNGE }, e.amount);
+      break;
+    case "bags":
+      if (mine(e.p) && !mine(e.from)) add(1, party(e.from), e.amount);
+      else if (mine(e.from) && !mine(e.p)) add(-1, party(e.p), e.amount);
+      break;
     case "fine":
       if (mine(e.p)) add(-1, { bank: true }, e.amount);
       break;
@@ -432,7 +440,8 @@ const NEXT_MS = 280;
 export function moneyOf(e: GameEvent): { from: number; to: number; amount: number }[] {
   if ((e.t === "rent" || e.t === "pay") && e.amount > 0) return [{ from: e.p, to: e.to, amount: e.amount }];
   if (e.t === "move" && e.salary) return [{ from: -1, to: e.p, amount: e.salary }];
-  if ((e.t === "passport" || e.t === "bonus") && e.amount > 0) return [{ from: -1, to: e.p, amount: e.amount }];
+  if ((e.t === "passport" || e.t === "bonus" || e.t === "pot") && e.amount > 0) return [{ from: -1, to: e.p, amount: e.amount }];
+  if (e.t === "bags" && e.amount > 0) return [{ from: e.from, to: e.p, amount: e.amount }];
   if (e.t === "fine" && e.amount > 0) return [{ from: e.p, to: -1, amount: e.amount }];
   if (e.t === "trade")
     return [

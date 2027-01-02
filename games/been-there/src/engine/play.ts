@@ -13,6 +13,7 @@ import {
   cityAt,
 } from "./board";
 import type { GameConfig } from "./config";
+import { BAG_KINDS, BAG_MATCH, bagsOf, bagsOut, packBags, potOf } from "./fortune";
 import { raisePlan } from "./helper";
 import { BOARD, CITIES, GROUPS, JOURNEY_CARDS, POSTCARDS } from "./data";
 import { NEWS, NEWS_EVERY, NEWS_ROUNDS, newsFor } from "./news";
@@ -34,6 +35,7 @@ import {
   log,
   mortgage,
   netWorth,
+  payUp,
   priceOf,
   rentAt,
   seatDistance,
@@ -50,6 +52,7 @@ export function newGame(cfg: GameConfig, names: string[], seed: number, opts: { 
   const s: GameState = {
     cfg,
     seed: seed | 0,
+    ...(cfg.pot ? { pot: 0 } : {}),
     ps: names.map((name) => ({
       name,
       cash: cfg.startCash,
@@ -301,6 +304,8 @@ function step(s: GameState, item: StackItem) {
       return charge(s, item.p, item.amount, item.to);
     case "card":
       return drawCard(s, item.p, item.deck);
+    case "bags":
+      return baggageClaim(s, item.p);
     case "check":
       return checkEnd(s);
   }
@@ -345,7 +350,10 @@ function land(s: GameState, p: number, noTango: boolean) {
       if (fee && s.deeds[at]!.owner !== p) s.stack.push({ t: "pay", p, amount: fee, to: -1 });
       return;
     }
+    case "lounge":
+      return takePot(s, p);
     case "route":
+      return atAirport(s, p, at);
     case "service":
       s.stack.push({ t: "prop", p, at });
       return;
@@ -362,6 +370,28 @@ function land(s: GameState, p: number, noTango: boolean) {
     default:
       return;
   }
+}
+
+/** Whoever comes to the Transit Lounge takes what lies there (fortune.ts). */
+function takePot(s: GameState, p: number) {
+  const amount = potOf(s);
+  if (!amount) return;
+  credit(s, p, amount);
+  s.pot = 0;
+  ev(s, { t: "pot", p, amount });
+}
+
+/** At an airport: its own business first (to buy, or a fare to pay), then the baggage claim. */
+function atAirport(s: GameState, p: number, at: number, double?: boolean) {
+  if (s.cfg.bags) s.stack.push({ t: "bags", p });
+  s.stack.push(double ? { t: "prop", p, at, double } : { t: "prop", p, at });
+}
+
+/** The baggage claim (fortune.ts): twelve cases come out, all of them the richest rival's. */
+function baggageClaim(s: GameState, p: number) {
+  const from = bagsOf(s, p);
+  if (from === null || !s.cfg.bags) return;
+  s.pending = { k: "bags", who: p, from, bags: packBags(s), open: [] };
 }
 
 /** Landing on something ownable: offer to buy, or collect rent (after city-rule modifiers). */
@@ -557,7 +587,7 @@ function drawCard(s: GameState, p: number, deck: "journey" | "postcard") {
       const route = ROUTE_SPACES.find((r) => r > pl.pos) ?? ROUTE_SPACES[0];
       moveTo(s, p, route);
       s.stats.landings[route] += 1;
-      s.stack.push({ t: "prop", p, at: route, double: true });
+      atAirport(s, p, route, true);
       return;
     }
     case "miles":
@@ -643,6 +673,7 @@ function drawCard(s: GameState, p: number, deck: "journey" | "postcard") {
     case "airport":
       moveTo(s, p, LOUNGE);
       s.stats.landings[LOUNGE] += 1;
+      takePot(s, p);
       return;
     case "jetlag":
       pl.jetlag = true;
@@ -696,6 +727,8 @@ export type Action = {
   bet?: number;
   target?: number;
   sound?: number | null;
+  /** The suitcase to open (0 to 11). */
+  bag?: number;
 };
 
 /** Apply seat `p`'s decision. Returns false if it isn't theirs to make or isn't valid (nothing changes). */
@@ -750,12 +783,25 @@ export function act(s: GameState, p: number, a: Action): boolean {
           for (const op of plan.ops) manage(s, p, op);
         }
         s.pending = null;
-        transfer(s, p, pd.to, pd.amount);
+        payUp(s, p, pd.to, pd.amount);
         ev(s, { t: "pay", p, to: pd.to, amount: pd.amount });
       } else if (a.bankrupt === true) {
         s.pending = null;
         bankrupt(s, p, pd.to);
       } else return false;
+      break;
+    }
+    case "bags": {
+      const i = Number(a.bag);
+      if (!Number.isInteger(i) || i < 0 || i >= pd.bags.length || pd.open.includes(i)) return false;
+      pd.open.push(i);
+      const kind = pd.bags[i];
+      // (till three of a kind are out there's another to open)
+      if (bagsOut(pd.bags, pd.open)[kind] < BAG_MATCH) return true;
+      s.pending = null;
+      const amount = Math.min(BAG_KINDS[kind].take, s.ps[pd.from].cash);
+      transfer(s, pd.from, p, amount);
+      ev(s, { t: "bags", p, from: pd.from, kind, amount, bags: [...pd.bags], open: [...pd.open] });
       break;
     }
     case "end":
@@ -768,7 +814,7 @@ export function act(s: GameState, p: number, a: Action): boolean {
       s.pending = null;
       moveTo(s, p, at);
       s.stats.landings[at] += 1;
-      s.stack.push({ t: "prop", p, at });
+      atAirport(s, p, at);
       break;
     }
     case "card-player": {
@@ -1176,7 +1222,7 @@ export function fine(s: GameState, p: number, amount: number, why: string): numb
   if (s.over || !s.ps[p] || s.ps[p].out) return 0;
   const take = Math.min(Math.round(amount), s.ps[p].cash);
   if (take <= 0) return 0;
-  s.ps[p].cash -= take;
+  payUp(s, p, -1, take);
   ev(s, { t: "fine", p, amount: take, why });
   return take;
 }

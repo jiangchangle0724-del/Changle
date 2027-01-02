@@ -6,6 +6,7 @@ export * from "./state";
 export * from "./rules";
 export * from "./news";
 export * from "./world";
+export * from "./fortune";
 export * from "./helper";
 export { newGame, act, manage, whoMustAct, rollDie, settleLiveAuction, endAfterThisRound, bonus, fine, worldEvent } from "./play";
 export type { Action, ManageKind } from "./play";

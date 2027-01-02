@@ -1,5 +1,5 @@
 // Turn feed items (game and room events) into one line of plain language.
-import { BOARD, CITIES, TRASH_QUIZ, newsById, worldById, type GameEvent, type Offer } from "../../engine";
+import { BAG_KINDS, BOARD, CITIES, TRASH_QUIZ, newsById, worldById, type GameEvent, type Offer } from "../../engine";
 import { FORFEITS } from "../../room/party";
 import type { FeedItem, RoomView } from "../../room/protocol";
 import { cardById, cardTitle, money, spaceName, t, tx, type Key } from "../i18n";
@@ -93,6 +93,10 @@ export function gameEventText(v: RoomView, e: GameEvent, id = -1): string | null
       const c = cardById(e.id);
       return t("log_card", { team, deck: t(e.deck === "journey" ? "journey" : "postcard"), title: c ? tx(c.title) : e.id, text: c ? tx(c.text) : "" });
     }
+    case "pot":
+      return t("log_pot", { team, amount: money(e.amount) });
+    case "bags":
+      return t("log_bags", { team, from: seatName(v, e.from), three: tx(BAG_KINDS[e.kind].three), amount: money(e.amount) });
     case "jail":
       return t("log_jail", { team });
     case "manage":

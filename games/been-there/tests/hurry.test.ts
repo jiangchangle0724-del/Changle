@@ -60,6 +60,19 @@ function auctionAt(t: T, at: number, cash: number[]) {
   return t.g.auction!;
 }
 
+/** One step of the table: what phone 1's team (`mine`) has to answer, answered at once (never a bid), or on to the next timer. */
+function answer(t: T, mine: number) {
+  const { g } = t;
+  if (g.auction && !g.auction.out!.includes(mine) && g.auction.leader !== mine) return t.on(1, { t: "pass", aid: g.auction.id });
+  if (g.s.pending?.k === "scores" && g.danceAt == null) t.on(1, { t: "dance-go" });
+  else if (!g.auction && !g.quiz && E.whoMustAct(g.s).includes(mine) && !(g.silenceUntil && t.clock.t < g.silenceUntil)) {
+    const was = [g.decision, JSON.stringify(g.s.pending)];
+    t.on(1, { t: "act", d: g.decision, a: E.decide(g.s, mine, g.brains) });
+    if (g.decision !== was[0] || JSON.stringify(g.s.pending) !== was[1]) return;
+  }
+  t.step();
+}
+
 const leg = (steps: number): Leg => ({ from: 0, to: steps, dir: 1, steps, salary: 0, by: "dice", cut: false });
 
 test("a computer's throw: the same walk, everything round it quicker; in fast forward, all of it in under a second", () => {
@@ -79,15 +92,10 @@ test("computers' throws say how quick they go, a person's don't; the table waits
   const t = table(1, 2);
   const mine = t.view().you.seats[0];
   let theirs = 0;
-  for (let i = 0; i < 400 && theirs < 6; i++) {
+  for (let i = 0; i < 2000 && theirs < 6 && !t.g.s.over; i++) {
     const before = t.room.st.nextId;
-    const pd = t.g.s.pending;
     const at = t.clock.t;
-    if (pd && E.whoMustAct(t.g.s).includes(mine)) {
-      if (t.clock.t < (t.g.movedAt ?? 0)) t.clock.t = t.g.movedAt!;
-      const a = E.decide(t.g.s, mine, t.g.brains);
-      t.on(1, { t: "act", d: t.g.decision, a });
-    } else t.step();
+    answer(t, mine);
     const step = t.room.st.feed.filter((f) => f.id >= before && f.t === "game").map((f) => (f as { e: E.GameEvent }).e);
     for (const e of step) {
       if (e.t !== "roll") continue;
@@ -99,7 +107,6 @@ test("computers' throws say how quick they go, a person's don't; the table waits
       const ms = playMs(step, turns, 1);
       if (ms && t.clock.t > at) assert.equal(Math.round(t.g.movedAt! - t.clock.t), Math.round(ms));
     }
-    if (t.g.s.over) break;
   }
   assert.ok(theirs >= 6);
 });
@@ -108,17 +115,7 @@ test("fast forward: a round of computers goes by in a moment, and a walk that's 
   const t = table(1, 3, { hotseat: true });
   const mine = t.view().you.seats[0];
   assert.equal(t.view().hurry, false);
-  /** One step of the table: what this phone has to answer, answered at once (never a bid), or on to the next timer. */
-  const go = () => {
-    if (t.g.auction && !t.g.auction.out!.includes(mine) && t.g.auction.leader !== mine) return t.on(1, { t: "pass", aid: t.g.auction.id });
-    if (t.g.s.pending?.k === "scores" && t.g.danceAt == null) t.on(1, { t: "dance-go" });
-    else if (!t.g.auction && !t.g.quiz && E.whoMustAct(t.g.s).includes(mine) && !(t.g.silenceUntil && t.clock.t < t.g.silenceUntil)) {
-      const was = t.g.decision;
-      t.on(1, { t: "act", d: was, a: E.decide(t.g.s, mine, t.g.brains) });
-      if (t.g.decision !== was) return;
-    }
-    t.step();
-  };
+  const go = () => answer(t, mine);
   const round = () => {
     for (let i = 0; i < 300 && t.g.s.turn === mine && !t.g.s.over; i++) go();
     const from = Math.max(t.clock.t, t.g.movedAt ?? 0);

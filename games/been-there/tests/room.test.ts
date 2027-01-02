@@ -1398,7 +1398,8 @@ test("computers wait for the last token to be down on every screen: their next t
       turn = { n: g.s.turns, seat: g.s.turn };
     }
     for (const f of t.seen.slice(seen)) {
-      if (f.t !== "game" || f.e.t !== "roll") continue;
+      // (a computer's card that throws again, in the same step: that's the first throw's move still)
+      if (f.t !== "game" || f.e.t !== "roll" || (f.at === last?.at && botAt(f.e.p))) continue;
       if (last && botAt(f.e.p)) {
         assert.ok(f.at >= last.ready - 1e-6, `threw ${last.ready - f.at} ms too soon`);
         if (f.at < last.ready + 60) waited++;
@@ -1844,7 +1845,7 @@ test("more rules: the starting cash the host picks; a game to the target moves i
     t.send(ps[0], { t: "start" });
     const s = t.game.s;
     s.ps.forEach((p, i) => assert.equal(p.cash, start + s.cfg.seatBonus[i]));
-    assert.deepEqual(s.cfg.end, { kind: "target", amount: E.TARGETS.more + start - E.START_CASH });
+    assert.deepEqual(s.cfg.end, { kind: "target", amount: E.TARGETS.more + E.POT_TARGET + start - E.START_CASH });
   }
   // A timed game keeps its clock; and a room from before the choice starts with $1,500.
   const t = new Table({ mode: 60 });
