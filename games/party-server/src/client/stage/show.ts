@@ -193,8 +193,13 @@ export class Show {
     if (!this.wardrobe.has(song)) {
       if (this.asked !== song) {
         this.asked = song;
+        this.askedAt = this.secs;
         this.wardrobe.want(song);
         this.world.setTheme(themeOf(song), this.fresh);
+      } else if (this.secs - this.askedAt > 4) {
+        // (it may have got lost on the way: asked for again, which does nothing while it's still coming)
+        this.askedAt = this.secs;
+        this.wardrobe.want(song);
       }
       if (this.song !== undefined) return;
       song = null;
@@ -211,6 +216,7 @@ export class Show {
   }
 
   private asked: string | null | undefined;
+  private askedAt = 0;
   /** This song's suit is here: its coach can walk on already dressed for it. */
   dressed(song: string | null): boolean {
     return this.wardrobe.has(song);

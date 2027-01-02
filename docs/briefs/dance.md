@@ -381,7 +381,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
-- 2027-01-02 一起跳: their clothes are sewn like clothes（#2927）
+- 2027-01-02 一起跳: their clothes are sewn like clothes, their shoes made like shoes（#2927）
 - 2027-01-02 一起跳: the two teachers are real people now, and nothing comes through their clothes（#2907）
 - 2027-01-01 一起跳: the recordings nobody says any more are gone（#2872）
 - 2026-12-31 一起跳: 舞动青春 and 放飞理想, whole, beside 七彩阳光; straight arms and kicks in all three; 七彩阳光's beat put right（#2798）
