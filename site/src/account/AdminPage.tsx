@@ -140,6 +140,7 @@ function BackOffice({ next, desk: first = "now", onBack }: { next?: string; desk
   const waits: { key: string; face: ReactNode; text: string; to: AdminDesk; at: string }[] = [
     ...(todo?.scenes ? [{ key: "scenes", face: <Art name="drama" />, text: zh ? `${todo.scenes} 个剧本等你审` : `${todo.scenes} ${todo.scenes === 1 ? "scene" : "scenes"} to read`, to: "content" as const, at: "adm-scenes" }] : []),
     ...(todo?.cards ? [{ key: "cards", face: <Art name="straightface" />, text: zh ? `${todo.cards} 张卡被玩家报了` : `${todo.cards} ${todo.cards === 1 ? "card" : "cards"} flagged by players`, to: "content" as const, at: "adm-cards" }] : []),
+    ...(todo?.copies ? [{ key: "copies", face: <TriangleAlert />, text: zh ? `网站被人搬走了，${todo.copies} 个网址` : `Copies of the site put up elsewhere, at ${todo.copies} ${todo.copies === 1 ? "address" : "addresses"}`, to: "numbers" as const, at: "adm-oops" }] : []),
     ...(todo?.oops ? [{ key: "oops", face: <TriangleAlert />, text: zh ? `有人的页面出错了，${todo.oops} 种` : `Pages broke for people, in ${todo.oops} ${todo.oops === 1 ? "way" : "ways"}`, to: "numbers" as const, at: "adm-oops" }] : []),
     ...(held ? [{ key: "held", face: <Hourglass />, text: zh ? `${held} 个账号等着删除或者换邮箱` : `${held} ${held === 1 ? "account" : "accounts"} waiting to go or to move`, to: "now" as const, at: "adm-waiting" }] : []),
     ...(todo?.unlocked ? [{ key: "lock", face: <KeyRound />, text: zh ? "后台还没上锁" : "No lock on the back office yet", to: "settings" as const, at: "adm-lock" }] : []),

@@ -21,6 +21,7 @@ const KINDS: Record<string, T> = {
   killed: { zh: "页面被手机关掉了（多半是内存不够）", en: "The phone closed the page (most likely out of memory)" },
   webgl: { zh: "3D 画面没了", en: "The 3D picture was lost" },
   screen: { zh: "这一屏打不开，出现了「这里出了点问题」", en: "A screen broke, and said so" },
+  copy: { zh: "有人把网站搬到了这个网址。打开它的人都自动回到了 changle.ca", en: "Somebody put a copy of the site up here. Whoever opened it was brought back to changle.ca" },
 };
 
 /** Where it was, as people call it: the page's address without a table's code (lib/oopsSend.ts, where). */
@@ -71,9 +72,11 @@ export function AdminOops() {
       `${zh ? "多少次" : "How often"}: ${zh ? `近 14 天 ${sum(p.days)} 次，第一次 ${when.format(p.first)}，最近 ${when.format(p.last)}（温哥华时间）` : `${sum(p.days)} in 14 days, first ${when.format(p.first)}, last ${when.format(p.last)} (Vancouver)`}`,
       `${zh ? "什么手机" : "Browsers"}: ${list(p.b)}`,
       `${zh ? "哪几版" : "Versions"}: ${list(p.v)}`,
-      `${zh ? "原话" : "Message"}: ${p.m}`,
+      `${p.k === "copy" ? (zh ? "网址" : "Address") : zh ? "原话" : "Message"}: ${p.m}`,
       ...(p.s ? [p.s, zh ? "（对照源码：在 site/ 里跑 node scripts/where.mjs \"上面任意一行\"）" : "(to see the source: in site/, node scripts/where.mjs \"any line above\")"] : []),
-      zh ? "请找到原因修好，补上测试，上线后告诉我。" : "Please find the cause, fix it, add a test, and tell me when it is live.",
+      p.k === "copy"
+        ? zh ? "请看看这个网址是谁的、放在哪家服务商，留好证据，找到举报入口，写一封下架信的草稿给我看。先别发。" : "Please find out whose address this is and who hosts it, keep the evidence, find where to report it, and draft a takedown letter for me. Don't send anything yet."
+        : zh ? "请找到原因修好，补上测试，上线后告诉我。" : "Please find the cause, fix it, add a test, and tell me when it is live.",
     ];
     toast((await copyText(lines.join("\n"))) ? (zh ? "复制好了，发给管这个的对话" : "Copied. Paste it to the chat that looks after this") : zh ? "没复制上，再试一次" : "That didn't copy. Please try again");
   };
@@ -105,13 +108,16 @@ export function AdminOops() {
           <ul className="oops-list">
             {report.problems.map((p) => {
               const [w] = most(p.w)[0];
-              const place = placeOf(w, lang);
+              // (a copy of the site somebody opened: it goes by its address, not by the page)
+              const copied = p.k === "copy";
+              const place = copied ? { name: p.m, game: undefined } : placeOf(w, lang);
+              const places = copied ? 1 : Object.keys(p.w).length;
               const top = Math.max(...p.days);
               return (
                 <li key={p.id}>
                   <span className="oops-face">{place.game ? <Art name={place.game} /> : <TriangleAlert aria-hidden="true" />}</span>
                   <div className="oops-what">
-                    <strong>{place.name}{Object.keys(p.w).length > 1 && <small> {zh ? `等 ${Object.keys(p.w).length} 处` : `and ${Object.keys(p.w).length - 1} more`}</small>}</strong>
+                    <strong>{place.name}{places > 1 && <small> {zh ? `等 ${places} 处` : `and ${places - 1} more`}</small>}</strong>
                     <span>{what(p)}</span>
                     <span className="oops-days" role="img" aria-label={zh ? `近 14 天每天：${p.days.join("、")}` : `Each of the last 14 days: ${p.days.join(", ")}`}>
                       {p.days.map((n, i) => <i key={i} style={{ height: `${(n / top) * 100}%` }} />)}
@@ -125,7 +131,7 @@ export function AdminOops() {
                   </div>
                   <div className="oops-do">
                     <Button size="sm" icon={ClipboardCopy} onClick={() => void copy(p)}>{zh ? "复制" : "Copy"}</Button>
-                    <Button size="sm" tone="quiet" icon={Check} busy={busy === p.id} onClick={() => void fixed(p)}>{zh ? "修好了" : "Fixed"}</Button>
+                    <Button size="sm" tone="quiet" icon={Check} busy={busy === p.id} onClick={() => void fixed(p)}>{copied ? (zh ? "处理了" : "Done") : zh ? "修好了" : "Fixed"}</Button>
                   </div>
                 </li>
               );

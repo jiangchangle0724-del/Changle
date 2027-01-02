@@ -26,36 +26,36 @@ for (const at of [
 ok("at home, where it's tried, and where it's only passed on: it stays");
 
 for (const [at, home] of [
-  ["https://copy.example/", "https://changle.ca/"],
-  ["https://copy.example/g/truth?from=xhs#rules", "https://changle.ca/g/truth?from=xhs#rules"],
-  ["http://203.0.113.7:8080/zh/tools", "https://changle.ca/zh/tools"],
+  ["https://copy.example/", "/?copy=copy.example"],
+  ["https://copy.example/g/truth?from=xhs#rules", "/g/truth?from=xhs&copy=copy.example#rules"],
+  ["http://203.0.113.7:8080/zh/tools", "/zh/tools?copy=203.0.113.7"],
   // (a copying tool gives every page an ending, which the real site takes off again)
-  ["https://copy.example/g/truth.html", "https://changle.ca/g/truth.html"],
-  ["https://copy.example/index.html", "https://changle.ca/index.html"],
-  ["https://changle.ca.copy.example/en", "https://changle.ca/en"],
+  ["https://copy.example/g/truth.html", "/g/truth.html?copy=copy.example"],
+  ["https://copy.example/index.html", "/index.html?copy=copy.example"],
+  ["https://changle.ca.copy.example/en", "/en?copy=changle.ca.copy.example"],
   // (a name that only looks like ours)
-  ["https://changle.ca-games.example/", "https://changle.ca/"],
-  ["https://xchangle.ca/", "https://changle.ca/"],
-  ["https://changle-ets.pages.dev.copy.example/", "https://changle.ca/"],
-  ["https://latest.example/", "https://changle.ca/"],
-  ["http://100.20.30.40/", "https://changle.ca/"],
+  ["https://changle.ca-games.example/", "/?copy=changle.ca-games.example"],
+  ["https://xchangle.ca/", "/?copy=xchangle.ca"],
+  ["https://changle-ets.pages.dev.copy.example/", "/?copy=changle-ets.pages.dev.copy.example"],
+  ["https://latest.example/", "/?copy=latest.example"],
+  ["http://100.20.30.40/", "/?copy=100.20.30.40"],
   // (saved to a disk: where it lay says nothing)
-  ["file:///C:/Users/someone/Downloads/changle.ca/g/truth.html", "https://changle.ca/"],
+  ["file:///C:/Users/someone/Downloads/changle.ca/g/truth.html", "/?copy="],
   // (never anywhere but home, whatever the address says)
-  ["https://copy.example//elsewhere.example/x", "https://changle.ca//elsewhere.example/x"],
-  ["https://copy.example/@elsewhere.example", "https://changle.ca/@elsewhere.example"],
+  ["https://copy.example//elsewhere.example/x", "//elsewhere.example/x?copy=copy.example"],
+  ["https://copy.example/@elsewhere.example", "/@elsewhere.example?copy=copy.example"],
 ] as const) {
-  assert.equal(homeOf(new URL(at)), home, at);
-  assert.equal(new URL(home).origin, "https://changle.ca");
+  assert.equal(homeOf(new URL(at)), `https://changle.ca${home}`, at);
+  assert.equal(new URL(homeOf(new URL(at))).origin, "https://changle.ca");
 }
-ok("anywhere else: the same page on the real site");
+ok("anywhere else: the same page on the real site, which hears where it was");
 
 openAt("https://changle.ca/g/king");
 assert.equal(goHome(), false);
 assert.equal(went, "");
 openAt("https://copy.example/g/king");
 assert.equal(goHome(), true);
-assert.equal(went, "https://changle.ca/g/king");
+assert.equal(went, "https://changle.ca/g/king?copy=copy.example");
 ok("it goes, and says so");
 
 openAt("https://copy.example/g/king");
@@ -65,9 +65,9 @@ ok("brought straight back to the same place, it stays instead of going round in 
 
 kept.home = Date.now() - 11_000;
 assert.equal(goHome(), true);
-assert.equal(went, "https://changle.ca/g/king");
+assert.equal(went, "https://changle.ca/g/king?copy=copy.example");
 openAt("https://copy.example/");
 Object.defineProperty(globalThis, "sessionStorage", { get() { throw new Error("no storage"); } });
 assert.equal(goHome(), true);
-assert.equal(went, "https://changle.ca/");
+assert.equal(went, "https://changle.ca/?copy=copy.example");
 ok("opened again later, or where nothing can be stored: it goes");

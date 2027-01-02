@@ -32,7 +32,7 @@ test('a copy leads to the same page of the real site, and draws nothing', async 
   }, drawn);
   await page.goto('https://copy.example/g/dj-booth?from=xhs#rules', { waitUntil: 'commit' });
   await expect(page).toHaveTitle('the real one', { timeout: 20_000 });
-  expect(page.url()).toBe('https://changle.ca/g/dj-booth?from=xhs#rules');
+  expect(page.url()).toBe('https://changle.ca/g/dj-booth?from=xhs&copy=copy.example#rules');
   expect(seen).toBe(0);
 });
 

@@ -2705,7 +2705,7 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
           cards: Number(this.one(`SELECT COUNT(DISTINCT card) AS n FROM sf_reports WHERE status = 'new'`)?.n ?? 0),
           unlocked: !hasKeys(this.sql, me.id),
           pay: modeOf(this.env.STRIPE_SECRET_KEY?.trim()) ?? "none",
-          oops: oopsLately(this.sql, now),
+          ...oopsLately(this.sql, now),
         },
       });
     }

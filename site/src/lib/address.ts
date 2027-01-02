@@ -11,10 +11,13 @@ const KNOWN = /(^|\.)(changle\.ca|changle-ets\.pages\.dev|translate\.goog|archiv
 
 type Place = { hostname: string; pathname: string; search: string; hash: string };
 
-/** The same page on the real site; "" where it may be. (One saved to a disk says nothing of where it came from: the front page.) */
+/**
+ * The same page on the real site, which hears where it was opened instead (`copy`, lib/oopsSend.ts); "" where it may be.
+ * (One saved to a disk says nothing of where it came from: the front page.)
+ */
 export const homeOf = (at: Place) =>
   // (in pieces: some copying tools change every whole address they find in a script)
-  KNOWN.test(at.hostname) ? "" : ["https:", "", HOME + (at.hostname ? at.pathname : "/") + at.search + at.hash].join("/");
+  KNOWN.test(at.hostname) ? "" : ["https:", "", HOME + (at.hostname ? at.pathname : "/") + (at.search ? at.search + "&" : "?") + "copy=" + at.hostname + at.hash].join("/");
 
 /** Leaves for the real site from a page that is somewhere else. True: it's on its way, so there is nothing to draw. */
 export function goHome(): boolean {

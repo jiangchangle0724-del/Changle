@@ -16,7 +16,7 @@
 - `site/worker/trapsDoor.ts`：别的工具的 Worker 来问的门（`Traps`，只有绑定了的 Worker 进得来）；`trapsTool.ts`：工具那边怎么问、怎么报（温村好物、两清、玩什么在用，绑定名 `TRAPS`）
 - `site/worker/index.ts` 里「the traps」那一段：门口怎么挡，`STILL` 是被拉黑了也照给的
 - `site/src/account/AdminTraps.tsx`：后台的「陷阱」和「放行」；`site/src/ui/BlankBox.tsx`：看不见的格子
-- `site/src/lib/address.ts`：主站的页面只在自己的地址上开。被人整站搬到别的网址、存到硬盘上，一打开就去真的 changle.ca 的同一页，什么也不画
+- `site/src/lib/address.ts`：主站的页面只在自己的地址上开。被人整站搬到别的网址、存到硬盘上，一打开就去真的 changle.ca 的同一页，什么也不画，还带上那个网址（`?copy=`）：后台「数据 · 出错」里多一条，写着搬到了哪儿（`lib/oopsSend.ts`、`worker/oops.ts` 的 `copy`）
 - 别的门在各自的档案里：登录和限次 `worker/guard.ts`、`worker/signGates.ts`（账号），后台的锁 `worker/passkeys.ts`（账号）
 
 ## 测试
@@ -37,7 +37,7 @@
 
 ## 最近的改动
 
-- 2027-01-02：主站的页面认自己的地址（`address.ts`）。测试：`tests/address.test.ts`（哪些地址算自己的）、`tests/visual/address.spec.ts`（打好的包放到别的网址上，真的开一遍）。谷歌翻译和互联网档案馆转过来看的照常开。
+- 2027-01-02：主站的页面认自己的地址（`address.ts`）。测试：`tests/address.test.ts`（哪些地址算自己的）、`tests/visual/address.spec.ts`（打好的包放到别的网址上，真的开一遍）。谷歌翻译和互联网档案馆转过来看的照常开。副本在哪儿，后台自己会知道：只记网址，不记是谁打开的。
 - 2027-01-01：账号服务器的几道限量。
   - 按名字找人：中文两个字、英文三个字母起按开头找，再短就要一字不差；一次十个，一小时四十次，封了的不出现（`hub.ts` 的 `search`）。
   - 大家一天共用的东西，一个网络最多拿四分之三：发给新人的验证码（`netDay`）、打碟和唱歌在 YouTube 上没人搜过的新搜索（`songs`，都在 `signGates.ts`）。

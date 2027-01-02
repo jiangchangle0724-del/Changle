@@ -115,6 +115,18 @@ try {
   assert.deepEqual(rows().map((r) => r.k).sort(), ["error", "error", "file", "freeze", "freeze"]);
   console.log("ok   one row a kind of problem, whichever version it was in");
 
+  // a copy of the site somebody opened: its address and nothing else, one row for each
+  const before = rows().length;
+  for (const m of ["copy1.example", "copy2.example", "20270102.copy.example", "203.0.113.7", "xn--fiqs8s.example", "copy1.example"]) await post({ k: "copy", m, s: "", w: "home", b: "iOS 18 Safari 18", v: "0nKI0xTm" });
+  for (const m of ["", "nowhere", "two words.example", "https://copy.example/x", "小明.example", "a@copy.example", "<b>.example", `${"a".repeat(260)}.example`]) await post({ k: "copy", m, s: "", w: "home", b: "?", v: "?" });
+  const copies = rows().filter((r) => r.k === "copy");
+  assert.deepEqual(copies.map((r) => r.m).sort(), ["20270102.copy.example", "203.0.113.7", "copy1.example", "copy2.example", "xn--fiqs8s.example"]);
+  assert.equal(rows().length, before + 5);
+  assert.equal(db.prepare("SELECT n FROM oops_days WHERE id = ?").get(String(copies.find((r) => r.m === "copy1.example")!.id))!.n, 2);
+  db.exec("DELETE FROM oops WHERE k = 'copy'");
+  db.exec("DELETE FROM oops_days WHERE id NOT IN (SELECT id FROM oops)");
+  console.log("ok   where a copy of the site was opened: the address alone");
+
   for (let i = 0; i < 40; i++) await post({ ...one, m: `Error: storm ${"abcdefghijklmnopqrstuvwxyz"[i % 26]}${i > 25 ? "x" : ""}` }, "192.0.2.77");
   const storm = db.prepare("SELECT COUNT(*) AS n FROM oops WHERE m LIKE 'Error: storm%'").get()!.n;
   assert.equal(storm, 20);
@@ -135,8 +147,11 @@ try {
   assert.equal(report.late, 2);
   assert.deepEqual(report.problems.map((p) => p.k).sort(), ["error", "error", "freeze", "freeze"]);
   assert.deepEqual([report.problems[0].m, report.problems[0].days], [one.m, [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1]]);
-  const overview = (await hub.call({ method: "GET", path: "/admin/overview", body: {}, token: owner, device: "", ip: "192.0.2.9" })).json as { todo: { oops: number } };
-  assert.equal(overview.todo.oops, 4);
+  await post({ k: "copy", m: "copy.example", s: "", w: "home", b: "?", v: "?" });
+  const overview = (await hub.call({ method: "GET", path: "/admin/overview", body: {}, token: owner, device: "", ip: "192.0.2.9" })).json as { todo: { oops: number; copies: number } };
+  assert.deepEqual([overview.todo.oops, overview.todo.copies], [4, 1]);
+  const copied = ((await read(owner)).json as Report).problems.find((p) => p.k === "copy")!;
+  assert.deepEqual([copied.m, copied.days.at(-1)], ["copy.example", 1]);
   const after = (await hub.call({ method: "POST", path: "/admin/oops/fixed", body: { id: report.problems[0].id }, token: owner, device: "", ip: "192.0.2.9" })).json as Report;
   assert.deepEqual(after.problems.map((p) => p.m).includes(one.m), false);
   await post(one);
