@@ -78,7 +78,7 @@ class Scalp:
         return V(self.mid[0], q[1], self.mid[2]) + d * lo
 
 LINE_G = [[0, 0.066], [14, 0.065], [32, 0.055], [48, 0.034], [60, 0.012], [70, -0.004], [78, -0.014], [88, 0.004], [102, 0.002], [118, -0.036], [140, -0.068], [180, -0.078]]
-LINE_B = [[0, 0.076], [14, 0.077], [30, 0.071], [46, 0.054], [58, 0.026], [70, -0.006], [78, -0.022], [88, 0.004], [102, 0.002], [118, -0.030], [140, -0.058], [180, -0.066]]
+LINE_B = [[0, 0.071], [14, 0.072], [30, 0.067], [46, 0.052], [58, 0.026], [70, -0.006], [78, -0.022], [88, 0.004], [102, 0.002], [118, -0.030], [140, -0.058], [180, -0.066]]
 
 class Groom:
     """strands grown from all over the scalp: each goes the way it's combed, lies over the ones that start below it, hangs where the head
@@ -457,8 +457,10 @@ def long(S, rng):
 
         def way(p, n):
             y = p[:, 1:2] - S.eye[1]
+            # (from the back of the head it hangs straight down: it doesn't follow the neck in)
+            k = (ramp(0.035, -0.015, y[:, 0]) * np.where(fore, 0.0, 1.0))[:, None]
             # behind the shoulders, not over them
-            return comb(p, n) + (V(0, 0, -1.25) * ramp(-0.110, -0.070, p[:, 2:3]) + V(-1, 0, 0) * np.sign(p[:, :1]) * np.clip(np.abs(p[:, :1]) - 0.066, 0, 0.1) * 14) * ramp(-0.02, -0.07, y) * np.where(fore, 0.10, 1.0)[:, None]
+            return comb(p, n) * (1 - k) + V(0, -1, 0) * k + (V(0, 0, -1.0) * ramp(-0.100, -0.050, p[:, 2:3]) + V(-1, 0, 0) * np.sign(p[:, :1]) * np.clip(np.abs(p[:, :1]) - 0.090, 0, 0.1) * 12) * ramp(-0.05, -0.11, y) * np.where(fore, 0.10, 1.0)[:, None]
 
         P = G.grow(R, way, lambda p: p[:, 1] - S.eye[1] - end, (0.0035 + 0.0040 * k, 0.0050 + 0.0090 * k**0.8)[L] + rng.uniform(0, 0.0014, len(R)), rise=(0.015, 0.045)[L], most=90, off=0.020)
         # (one that went astray round the crown isn't kept)

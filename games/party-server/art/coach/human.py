@@ -187,10 +187,18 @@ def stand(sex, w, head=0.250, chin=None, girth=1.13, arm=1.0, leg=1.0, finger=1.
             put(b + L, stretch(swing(k_ - a, F.KN[S] - F.HJ[S]), k_ - a, F.THIGH, gl), a, F.HJ[S])
         for b in ("lowerleg01", "lowerleg02"):
             put(b + L, stretch(swing(n_ - k_, F.AN[S] - F.KN[S]), n_ - k_, F.SHIN, gl), k_, F.KN[S])
-        for b in BN:
-            if b.startswith(("foot", "toe")) and b.endswith(L):
-                # (as long as the shoes are made for)
-                put(b, np.diag([1.05, 1.0, 1.15]) * gl, n_, F.AN[S])
+        # the foot as long, as wide and as high as the shoes are made for, its heel where theirs is, and turned out as they are
+        ft = [b for b in BN if b.startswith(("foot", "toe")) and b.endswith(L)]
+        fv = bw[W[bw][:, [BN.index(b) for b in ft]].sum(1) > 0.7]
+        q = w[fv] - n_
+        heel, tip = q[q[:, 2].argmin()], Ta("toe2-3" + L) - n_
+        turn = about(V(0, 1, 0), -np.arctan2(tip[0] - heel[0], tip[2] - heel[2]))
+        q = q @ turn.T
+        lo, hi = q.min(0), q.max(0)
+        size = np.array([0.0790 / (hi[0] - lo[0]), (F.ANKLE_Y - 0.0125) / -lo[1], 0.2140 / (hi[2] - lo[2])])
+        out = about(V(0, 1, 0), side * 0.14)
+        for b in ft:
+            put(b, out @ np.diag(size) @ turn, n_, F.AN[S] + out @ V(-(lo[0] + hi[0]) / 2 * size[0] - 0.004, 0, -0.0470 - lo[2] * size[2]))
     assert len(done) == len(BN), [b for b in BN if b not in done]
     o = np.einsum("nb,bnk->nk", W, X)
     loose = W.sum(1) < 0.5

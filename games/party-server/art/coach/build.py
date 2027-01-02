@@ -52,7 +52,7 @@ def ribs(kind, n):
 HANG = {
     "top": rig.top_w, "pants": rig.pants_w, "hem": rig.hem_w, "collar": rig.collar_w, "neck": rig.neck_w, "skirt": rig.skirt_w, "robe": rig.robe_w, "sash": rig.sash_w, "bigbow": rig.hem_w,
     "chest": rig.rigid("chest"), "hood": rig.rigid("chest"), "hips": rig.rigid("hips"), "head": rig.rigid("head"),
-    **{k + s: f(s) for s in "RL" for k, f in (("arm", rig.arm_only), ("hand", rig.hand_w), ("shoe", rig.shoe_w))},
+    **{k + s: f(s) for s in "RL" for k, f in (("arm", rig.arm_only), ("hand", rig.hand_w), ("shoe", rig.shoe_w), ("boot", rig.boot_w))},
     **{k + s: rig.rigid(b + s) for s in "RL" for k, b in (("fore", "wr"), ("shin", "kn"))},
     **{"leg" + s: rig.pants_w for s in "RL"},
 }
@@ -118,7 +118,7 @@ def shoes(kind):
         at, R = rig.REST["foot" + s]
         at = at + R @ V(0, 0, F.SHOE_Z)
         for name, slot, f, st, n in kind:
-            out.append(Piece(name + s, slot, f, V(-0.08, -0.09, -0.11), V(0.08, 0.22, 0.21), st, n, HANG["shoe" + s], place=(at, R, s == "L")))
+            out.append(Piece(name + s, slot, f, V(-0.08, -0.09, -0.11), V(0.08, 0.22, 0.21), st, n, HANG[("boot" if "shaft" in name else "shoe") + s], place=(at, R, s == "L")))
     return out
 
 
@@ -192,16 +192,19 @@ OUTFITS = {
     "fedora-b": ("boy", H.crop, [T.fedora, T.shades], lambda: C.blazer(shawl=False)[0] + C.shirt_front(True) + C.slacks(), S.DERBY + [SOCK]),
     "hoodie-b": ("boy", H.crop, [lambda: T.cap(True)], lambda: C.hoodie()[0] + C.jeans(belted=False), S.TRAINER + [SOCK]),
     "beanie-b": ("boy", H.crop, [T.beanie], lambda: C.tee(0.850, 0.165, 0.020, 0.012)[0] + C.jeans(belted=False), S.TRAINER + [SOCK]),
-    "cowboy-b": ("boy", H.crop, [T.cowboy], lambda: (lambda sh: sh[0] + C.waistcoat(sh[1]) + [C.scarf(sh[1])] + C.jeans())(C.shirt(False, True)), S.boot(0.17, 0.014)),
+    "cowboy-b": ("boy", H.crop, [T.cowboy], lambda: (lambda sh: sh[0] + C.waistcoat(sh[1]) + [C.scarf(sh[1])] + C.jeans(tucked=True))(C.shirt(False, True)), S.boot(0.17, 0.014)),
     "beach-b": ("boy", H.crop, [T.seaweed, T.shades], lambda: C.shirt(True, False, True)[0] + [C.undershirt(0.066)] + C.shorts(0.245, 0.104, False) + C.lei(), S.SLIPPER + [BARE]),
-    "waiter-b": ("boy", H.slick, [], lambda: (lambda sh: sh[0] + [C.bow_tie((0, 1.366, 0.082)), C.undershirt(0.052)] + C.apron(sh[1]) + C.slacks())(C.shirt(False, True)), S.DERBY + [SOCK]),
+    "waiter-b": ("boy", H.slick, [], lambda: (lambda sh: sh[0] + [C.bow_tie((0, 1.372, 0.080))] + C.apron(sh[1]) + C.slacks())(C.shirt(False, True, shut=True)), S.DERBY + [SOCK]),
     # 花鼓灯's drummer: a plain jacket, a red sash and headband, loose trousers, cloth shoes
-    "drum-b": ("boy", H.crop, [T.headband], lambda: (lambda t: t[0] + [C.sash(t[1])] + C.joggers())(C.tang(0.850)), S.SLIPPER + [INSTEP]),
-    "wealth-b": ("boy", H.crop, [T.wealth], lambda: (lambda t: t[0] + [C.sash(t[1])] + C.slacks())(C.tang(robe=True)), S.boot(0.06, 0.0)),
+    "drum-b": ("boy", H.crop, [T.headband], lambda: (lambda t: t[0] + C.sash(t[1], out=0.006) + C.joggers())(C.tang(0.800, tails=True)), S.SLIPPER + [INSTEP]),
+    "wealth-b": ("boy", H.crop, [T.wealth], lambda: (lambda t: t[0] + C.sash(t[1]) + C.slacks())(C.tang(robe=True)), S.boot(0.06, 0.0)),
 }
 
 
 GLASSES = ("lens", "rims")
+# how taut the trousers and the sleeves fall, from where the limb's thickest (1: a straight line; 0: close to the body all the way)
+FALL = {"track": (0.50, 0.60), "school": (0.50, 0.60), "senior": (0.50, 0.60), "drum": (0.50, 0.40), "jeans": (0.10, 0.0), "disco": (0.25, 0.60), "suit": (0.70, 0.80), "fedora": (0.70, 0.80), "waiter": (0.70, 0.70), "wealth": (0.70, 0.40), "cowboy": (0.45, 0.70), "kimono": (0, 0)}
+LEGS, ARMS = ("pants", "turnup", "rib2"), ("top", "rib", "button", "trim", "inner", "vest")
 
 
 def make(name):
@@ -222,7 +225,11 @@ def make(name):
         if p.name in GLASSES:
             p.fit = eyes
     worn = [q for q in sh if isinstance(q, str)]
-    pieces = h + glove(who) + w + garments(clothes(), chains, body) + shoes([q for q in sh if not isinstance(q, str)])
+    dressed = garments(clothes(), chains, body)
+    leg, arm = FALL.get(name.split("-")[0], (0.65, 0.60))
+    for p in dressed:
+        p.falls = [("leg", leg)] if p.slot in LEGS and leg else [("arm", arm)] if p.slot in ARMS and arm else None
+    pieces = h + glove(who) + w + dressed + shoes([q for q in sh if not isinstance(q, str)])
     if room:
         # (told round the clay head, as the hats are)
         up, out = room

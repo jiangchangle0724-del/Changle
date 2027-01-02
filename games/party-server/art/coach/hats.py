@@ -92,7 +92,8 @@ def cap(back=False):
 
 def beanie():
     def line(Q):
-        return Q[:, 1] - 0.176 + 0.10 * (Q[:, 2] + 0.01)
+        # (pushed back a little: the hair in front shows)
+        return Q[:, 1] - 0.183 - 0.11 * (Q[:, 2] + 0.01)
 
     def top(Q):
         a = np.arctan2(Q[:, 0], Q[:, 2] + 0.012)

@@ -233,6 +233,21 @@ def sash_w(v):
     return a * (1 - k) + b * k
 
 
+def boot_w(s):
+    """a boot: what's above the ankle goes with the shin"""
+    low = shoe_w(s)
+
+    def w(v):
+        out = low(v)
+        p, r = REST["foot" + s]
+        k = ramp(0.004, 0.060, ((v - p) @ r)[:, 1])[:, None]
+        up = zero(v)
+        up[:, N["kn" + s]] = 1
+        return out * (1 - k) + up * k
+
+    return w
+
+
 def shoe_w(s):
     def w(v):
         out = zero(v)

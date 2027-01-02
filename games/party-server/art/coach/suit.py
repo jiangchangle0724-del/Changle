@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial import cKDTree
 import clay
+import cloth
 import figure as F
 import fit
 import proto
@@ -27,6 +28,7 @@ class Piece:
     fit = None  # cut on the clay figure: how it's fitted to the body it's on (fit.py)
     on = None  # it goes round the neck: [what it lies on, how deep in that it may sink, how stiff it is] (fit.laid)
     even = 0  # how far round each point its weights are evened out (m)
+    falls = None  # how taut it falls down the limb it's on ("leg" or "arm", 0 to 1: fit.Fall); the first of a suit's pieces for each says for the rest
     ready = None  # everything given outright (skin, hair): dict(v, n, t, w, and for hair aux, ao, seed)
 
     def __init__(self, name, slot, f, lo, hi, step, tris, hang, aux=None, place=None, seed=0):
@@ -234,7 +236,7 @@ def build(name, pieces, extra, skin=None, bare=None):
     dense = [None if p.made is not None or p.ready is not None else model(p) for p in pieces]
     print("  modelled", round(time.time() - t0, 1), flush=True)
     lean = iter(thin([(*d, p.tris) for p, d in zip(pieces, dense) if d is not None]))
-    parts = []
+    parts, falls = [], {}
     for p in pieces:
         if p.ready is not None:
             r = p.ready
@@ -248,6 +250,10 @@ def build(name, pieces, extra, skin=None, bare=None):
             for on in p.on or []:
                 v0, n0 = fit.laid(v0, n0, t, *on)
             v, n = p.fit.carry(v0, n0)
+            for limb, k in p.falls or []:
+                if limb not in falls:
+                    falls[limb] = fit.Fall(v, *dict(leg=(cloth.LEG, 0.06), arm=(cloth.ARM, 0.05))[limb], k)
+                v, n = falls[limb].carry(v, n)
         aux = np.zeros((len(v), 5)) if p.aux is None else p.aux(v0)
         if p.place is not None:
             # its own frame -> the model's (mirrored for the left)

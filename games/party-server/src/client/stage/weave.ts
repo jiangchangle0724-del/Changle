@@ -17,8 +17,13 @@ uniform vec4 uTrunk;   // the chest against the hips: turned, leaning aside, ben
 uniform vec4 uHems;    // where the top ends (m up), its sleeves (m along the arm), the trousers (m down the leg), the skirt (m up)
 uniform vec4 uFrame;   // the shoulder and the hip joint as the model stands: x, y, x, y
 
-/** round ridges with pinched valleys between, 0 in the valley */
-float folds(vec2 p) { float n = vnoise(p) * 2.0 - 1.0; return sqrt(n * n + 0.010) - 0.1; }
+/** round ridges with pinched valleys between, 0 in the valley (no sharper than the screen can show them) */
+float folds(vec2 p) {
+  float n = vnoise(p) * 2.0 - 1.0;
+  float e = min(1.0, 3.0 * max(fwidth(p.x), fwidth(p.y)));
+  e = 0.010 + e * e;
+  return sqrt(n * n + e) - sqrt(e);
+}
 float hill(float x, float w) { x /= w; return exp(-x * x); }
 /** folds so close together on the screen that they'd only flicker aren't drawn */
 float seen(float v) { return smoothstep(1.25, 0.45, fwidth(v)); }

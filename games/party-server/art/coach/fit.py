@@ -119,6 +119,72 @@ def laid(v, n, t, under, least, near=None):
     return v, m / np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-9)
 
 
+def moved(go, v, n, e=0.002):
+    """points taken somewhere else, and the way each faces there"""
+    # how the space round each point is stretched and turned there, and so the way it faces
+    J = np.stack([(go(v + d) - go(v - d)) / (2 * e) for d in np.eye(3) * e], 2)
+    m = np.cross(J[:, :, 1], J[:, :, 2]) * n[:, :1] + np.cross(J[:, :, 2], J[:, :, 0]) * n[:, 1:2] + np.cross(J[:, :, 0], J[:, :, 1]) * n[:, 2:]
+    m /= np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-9)
+    # (folded right over, in a crease: as it faced)
+    return go(v), np.where(np.einsum("ij,ij->i", m, n)[:, None] < -0.2, n, m)
+
+
+class Fall:
+    """Cloth doesn't follow a limb in: a trouser leg falls straight from the thigh to the calf and from the calf to the shoe, a sleeve from the
+    shoulder to the forearm. Worked out from the garment's own points on the body: round the limb, how far out it gets anywhere along it,
+    and a taut line over the hollows."""
+
+    def __init__(self, v, limb, start, k, far=0.17):
+        self.parts, self.k, self.far = {}, k, far
+        for s in "RL":
+            t, off, th = limb[s](v)
+            mine = (t > start - 0.03) & (off < far) & ((v[:, 0] > 0) == (s == "R"))
+            if mine.sum() < 200:
+                continue
+            t, off, th = t[mine], off[mine], th[mine]
+            end = np.percentile(t, 99.7)
+            if end < start + 0.20:
+                continue
+            nt, na = 72, 48
+            T_ = np.linspace(start, end, nt)
+            R = np.full((na, nt), np.nan)
+            i = np.round((th / (2 * np.pi)) * na).astype(int) % na
+            j = np.round((t - start) / (end - start) * (nt - 1)).astype(int)
+            ok = (j >= 0) & (j < nt)
+            for a, b, r in zip(i[ok], j[ok], off[ok]):
+                if not R[a, b] >= r:
+                    R[a, b] = r
+            # (where no point fell: as its neighbours)
+            have = ~np.isnan(R)
+            x = np.where(have, R, 0.0)
+            w = gaussian_filter(have.astype(float), (0.9, 1.2), mode=("wrap", "nearest"))
+            R = gaussian_filter(x, (0.9, 1.2), mode=("wrap", "nearest")) / np.maximum(w, 1e-3)
+            E = np.empty_like(R)
+            for a in range(na):
+                h = []
+                for b in range(nt):
+                    while len(h) > 1 and (R[a, h[-1]] - R[a, h[-2]]) * (b - h[-2]) <= (R[a, b] - R[a, h[-2]]) * (h[-1] - h[-2]):
+                        h.pop()
+                    h.append(b)
+                E[a] = np.interp(np.arange(nt), h, R[a, h])
+            self.parts[s] = (limb[s], start, end, gaussian_filter(E - R, (1.6, 1.6), mode=("wrap", "nearest")))
+
+    def go(self, P):
+        P = P.copy()
+        for s, (A, start, end, D) in self.parts.items():
+            t, off, th = A(P)
+            na, nt = D.shape
+            d = map_coordinates(np.concatenate([D[-3:], D, D[:3]]), [(th / (2 * np.pi)) % 1.0 * na + 3, np.clip((t - start) / (end - start), 0, 1) * (nt - 1)], order=1, mode="nearest")
+            side = ramp(0.0, 0.012, P[:, 0] * (1 if s == "R" else -1))
+            k = self.k * ramp(start, start + 0.09, t) * (1 - ramp(self.far, self.far + 0.03, off)) * side
+            out = P - A.a - t[:, None] * A.d
+            P += out / np.maximum(off, 1e-6)[:, None] * (d * k)[:, None]
+        return P
+
+    def carry(self, v, n):
+        return moved(self.go, v, n)
+
+
 class Fit:
     def __init__(self, sex):
         import head
@@ -248,14 +314,7 @@ class Fit:
 
     def carry(self, v, n):
         """points made on the clay figure, and the way each faces, on the new body"""
-        go = lambda P: P + np.stack([map_coordinates(self.flow[..., k], ((P - LO) / STEP).T, order=3, prefilter=False, mode="nearest") for k in range(3)], 1)
-        e = 0.002
-        # how the space round each point is stretched and turned there, and so the way it faces
-        J = np.stack([(go(v + d) - go(v - d)) / (2 * e) for d in np.eye(3) * e], 2)
-        m = np.cross(J[:, :, 1], J[:, :, 2]) * n[:, :1] + np.cross(J[:, :, 2], J[:, :, 0]) * n[:, 1:2] + np.cross(J[:, :, 0], J[:, :, 1]) * n[:, 2:]
-        m /= np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-9)
-        # (folded right over, in a crease: as it faced)
-        return go(v), np.where(np.einsum("ij,ij->i", m, n)[:, None] < -0.2, n, m)
+        return moved(lambda P: P + np.stack([map_coordinates(self.flow[..., k], ((P - LO) / STEP).T, order=3, prefilter=False, mode="nearest") for k in range(3)], 1), v, n)
 
     def under(self, P):
         """where on the clay figure's own skin points of the person's are, and which way is off it there"""

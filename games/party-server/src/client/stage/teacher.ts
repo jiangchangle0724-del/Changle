@@ -88,6 +88,8 @@ interface Uniforms {
   uFlash: { value: Vector4 };
   /** the thighs and shins as capsules, for what hangs round them */
   uLegs: { value: Vector4[] };
+  /** how much further out than a leg what hangs round it has to be (there are trousers under it) */
+  uHang: { value: number };
 }
 
 const VERT = /* glsl */ `
@@ -98,6 +100,7 @@ uniform vec4 uMat[${SLOTS}];
 uniform vec4 uWear[${SLOTS}];
 uniform vec4 uInk[${SLOTS}];
 uniform vec4 uLegs[8];
+uniform float uHang;
 varying vec4 vCol;
 varying vec4 vMat;
 varying vec4 vWear;
@@ -106,15 +109,16 @@ varying vec4 vRun;
 varying vec4 vTag;
 varying vec3 vRest;
 varying vec3 vRestN;
-/** a skirt, an apron: outside the legs, wherever they go */
-vec3 outOfLegs(vec3 p) {
+/** a skirt, an apron: outside the legs, wherever they go; over: how much further out again, for what lies on top of it */
+vec3 outOfLegs(vec3 p, float over) {
   for (int i = 0; i < 4; i++) {
     vec3 a = uLegs[i * 2].xyz, b = uLegs[i * 2 + 1].xyz;
+    // (where it joins the hips a thigh reaches no further out than they do)
+    if ((i & 1) == 0) a += (uLegs[i == 0 ? 4 : 0].xyz - a) * 0.13;
     vec3 d = b - a;
     float t = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0);
     vec3 q = a + d * t;
-    // (at the hip joint it lies on the hips)
-    float r = mix(uLegs[i * 2].w, uLegs[i * 2 + 1].w, t) * ((i & 1) == 0 ? smoothstep(-0.10, 0.24, t) : 1.0);
+    float r = mix(uLegs[i * 2].w, uLegs[i * 2 + 1].w, t) + uHang + over;
     vec3 o = p - q;
     float l = length(o);
     if (l < r) {
@@ -307,7 +311,8 @@ vRun = aRun;
 `,
     );
     s.vertexShader = s.vertexShader.replace("#include <skinning_vertex>", `#include <skinning_vertex>
-if (uMat[int(aTag.x * 255.0 + 0.5)].z > 0.5 && position.y < 0.93) transformed = outOfLegs(transformed);`);
+float hang = uMat[int(aTag.x * 255.0 + 0.5)].z;
+if (hang > 0.0 && position.y < 0.93) transformed = outOfLegs(transformed, hang - 0.001);`);
     s.fragmentShader = s.fragmentShader
       .replace("#include <common>", `#include <common>\n${FRAG}`)
       .replace("#include <lights_physical_pars_fragment>", LIGHT_PARS)
@@ -374,6 +379,7 @@ export class Teacher {
       uRim: { value: 0.9 },
       uFlash: { value: new Vector4(1, 1, 1, 0) },
       uLegs: { value: Array.from({ length: 8 }, () => new Vector4()) },
+      uHang: { value: suit.slots.includes("pants") ? 0.006 : 0 },
     };
     this.h = headUniforms(skull);
     this.s = hairUniforms();
@@ -426,7 +432,7 @@ export class Teacher {
       const f = d.finish ?? FINISH[stuff];
       const c = new Color(d.color);
       this.u.uCol.value[i]!.set(c.r, c.g, c.b, f[2]);
-      this.u.uMat.value[i]!.set(f[0], f[1], HANGS.has(name) || (name === "top" && a.robe) ? 1 : 0, STUFF.indexOf(stuff));
+      this.u.uMat.value[i]!.set(f[0], f[1], name in HANGS ? HANGS[name]! + 0.001 : 0, STUFF.indexOf(stuff));
       const [pattern, ink, size, much] = d.all ?? ["plain", "#ffffff", 0.05, 0];
       const k = new Color(ink);
       this.u.uWear.value[i]!.set(PARTS.indexOf(COVERS[name] ?? "none"), PATTERNS.indexOf(pattern), size, stuff === "satin" ? 0.85 : stuff === "sequin" ? 0.5 : 1);
@@ -628,8 +634,8 @@ function hemsOf(suit: Suit): Vector4 {
 /** which part of the body each of the files' colours covers */
 const COVERS: Record<string, Part> = { top: "top", inner: "top", pants: "pants", turnup: "pants", skirt: "skirt", apron: "skirt", apron2: "skirt", sock: "sock" };
 
-/** what hangs round the legs */
-const HANGS = new Set(["skirt", "apron", "sash"]);
+/** what hangs round the legs, or can (a raised thigh goes under it); and how far over the rest of it each lies (m) */
+const HANGS: Record<string, number> = { skirt: 0, apron: 0, top: 0, vest: 0, trim: 0.0015, sash: 0.007 };
 /** What each of the files' colours is made of, unless a costume says otherwise. */
 const DEFAULT: Record<string, Stuff> = {
   skin: "skin", hair: "hair", glow: "glow", top: "cloth", pants: "cloth", inner: "cloth", skirt: "cloth", rib: "knit", rib2: "knit", metal: "metal", tie: "satin",
