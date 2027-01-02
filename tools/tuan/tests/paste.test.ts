@@ -448,6 +448,9 @@ Ground pork $13/lb, over 5 lb $11.5/lb`)).toEqual([
     // (said again further down: the same one)
     expect(goods("水饺 $22 手工\n红烧肉 $15\n水饺 $22 皮薄馅大")).toEqual(["红烧肉 | $15", "水饺 | $22 «手工⏎皮薄馅大»"]);
   });
+  it("somebody's name and number under a good is nothing that's said of it, however the number's written", () => {
+    for (const who of ["王小美 604-555-0123", "王小美 6045550123", "王小美 138-0013-8000", "王小美 138 0013 8000", "王小美 13800138000"]) expect([goods(`牛肉面 12\n鸡腿 9\n${who}`), readList(`牛肉面 12\n鸡腿 9\n${who}`).left], who).toEqual([["牛肉面 | $12", "鸡腿 | $9"], [who]]);
+  });
   it("a price that forgot its sign, and begins otherwise than the rest", () => {
     expect(goods("Beef jerky $27 for a dozen\nKimchi $16 for a dozen\n* Egg tarts - 15\nLemon tart 26/box")).toEqual(["Beef jerky | $27 /portion · 12 pcs", "Kimchi | $16 /portion · 12 pcs", "Egg tarts | $15", "Lemon tart | $26 /box"]);
   });

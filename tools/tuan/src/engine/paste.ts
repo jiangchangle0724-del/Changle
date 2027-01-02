@@ -365,7 +365,7 @@ const NOT_GOODS = /^\W*(?:get |save |take |extra )*\$?\d+ ?%? ?off\b|% ?off (?:o
 const NOT_NAMES = /^(?:满|滿|加|另加|每单|全场|合计|小计|总共|一共|共|total|subtotal|free over|over|orders? over|消费|立减|减|省|save)$/i;
 const NOT_AFTER = /^\s*(?:起送|免|减|以上|以下|包邮|送|off\b|or more)/i;
 /** A line that's a number to call, a link or an address to write to. */
-const REACH = /https?:|www\.|@|\d{3}[)\-. ]{1,2}\d{3}[-. ]?\d{4}|^[\d\s\-+().]+$/;
+const REACH = /https?:|www\.|@|\d{3}[)\-. ]{1,2}\d{3,4}[-. ]?\d{4}|(?<!\d)(?:1[3-9]\d{9}|1?[2-9]\d\d[2-9]\d{6})(?!\d)|^[\d\s\-+().]+$/;
 /** One with no price to go by. */
 const NO_PRICE = /[时時]价|[时時]價|询价|面议|另议|market price|\bm\.?p\.?$|ask for price/i;
 /** "加珍珠 +$1": more of something, not a good. */
