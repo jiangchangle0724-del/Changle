@@ -1,7 +1,7 @@
-// A dressed teacher's file, assets/coach/<name>.gz, as art/coach/suit.py packs it: the points of
-// everything from the head to the shoes, in pieces by colour; which four bones each follows; how much
-// light its fold gets; which way hair runs and what a knitted band goes round; and the bones as they
-// stand in the model. Small steps from one point to the next, gzipped.
+// What a teacher has on, assets/coach/<name>.gz, as art/coach/suit.py packs it: the points of everything
+// from the hair to the shoes but the head itself (head.ts), in pieces by colour; which four bones each
+// follows; how much light its fold gets; which way hair runs and what a knitted band goes round; and the
+// bones as they stand in the model. Small steps from one point to the next, gzipped.
 import { gunzipSync } from "fflate";
 
 export interface Joint {
@@ -27,8 +27,6 @@ export interface Suit {
   slots: readonly string[];
   joints: readonly Joint[];
   chains: readonly Chain[];
-  /** the point between the eyes, how far forward the face starts, and how big it's drawn */
-  face: readonly [number, number, number, number];
   position: Float32Array;
   normal: Int8Array;
   bones: Uint8Array;
@@ -38,6 +36,8 @@ export interface Suit {
   /** which way it runs (x, y, z), and how far across */
   run: Int8Array;
   index: Uint16Array | Uint32Array;
+  /** where the hair's triangles are in the index (the last ones) */
+  hair: readonly [from: number, count: number];
 }
 
 interface Meta {
@@ -45,11 +45,10 @@ interface Meta {
   slots: string[];
   verts: number;
   idx: number;
-  parts: { n: string; s: number; v: [number, number]; i: [number, number]; d: number }[];
+  parts: { n: string; s: number; v: [number, number]; i: [number, number] }[];
   bones: { n: string; a: number; p: [number, number, number]; q: [number, number, number, number] }[];
   who: "girl" | "boy";
   hat?: [number, number];
-  face: [number, number, number, number];
   chains: Chain[];
 }
 
@@ -69,6 +68,7 @@ export function unpackSuit(gz: Uint8Array): Suit {
   const wei = planes(3);
   const ao = plane(V);
   const aux = planes(5);
+  const own = plane(V);
   const ilo = plane(meta.idx);
   const ihi = plane(meta.idx);
   const position = new Float32Array(V * 3);
@@ -78,6 +78,11 @@ export function unpackSuit(gz: Uint8Array): Suit {
   const tag = new Uint8Array(V * 4);
   const run = new Int8Array(V * 4);
   const index = V > 65535 ? new Uint32Array(meta.idx) : new Uint16Array(meta.idx);
+  // (the hair's triangles go last: they're drawn by themselves)
+  const isHair = (p: { s: number }) => meta.slots[p.s] === "hair";
+  let to = 0;
+  const into = new Map(meta.parts.filter((p) => !isHair(p)).concat(meta.parts.filter(isHair)).map((p) => [p, (to += p.i[1]) - p.i[1]] as const));
+  const hairy = meta.parts.filter(isHair).reduce((n, p) => n + p.i[1], 0);
   for (const p of meta.parts) {
     const [v0, nv] = p.v;
     const [i0, ni] = p.i;
@@ -95,6 +100,7 @@ export function unpackSuit(gz: Uint8Array): Suit {
       }
     }
     let lit = 0;
+    let sd = 0;
     const a = [0, 0, 0, 0, 0];
     for (let i = v0; i < end; i++) {
       let rest = 255;
@@ -111,14 +117,15 @@ export function unpackSuit(gz: Uint8Array): Suit {
       tag[i * 4] = p.s;
       tag[i * 4 + 1] = a[4]!;
       tag[i * 4 + 2] = lit;
-      tag[i * 4 + 3] = (p.d * 37) & 255;
+      tag[i * 4 + 3] = sd = (sd + own[i]!) & 255;
     }
     let high = 0;
+    const j0 = into.get(p)!;
     for (let i = 0; i < ni; i++) {
       const v = high - (ilo[i0 + i]! | (ihi[i0 + i]! << 8));
-      index[i0 + i] = v + v0;
+      index[j0 + i] = v + v0;
       if (v === high) high++;
     }
   }
-  return { who: meta.who, hat: meta.hat ?? null, slots: meta.slots, joints: meta.bones.map((x) => ({ name: x.n, parent: x.a, at: x.p, turn: x.q })), chains: meta.chains, face: meta.face, position, normal, bones, shares, tag, run, index };
+  return { who: meta.who, hat: meta.hat ?? null, slots: meta.slots, joints: meta.bones.map((x) => ({ name: x.n, parent: x.a, at: x.p, turn: x.q })), chains: meta.chains, position, normal, bones, shares, tag, run, index, hair: [meta.idx - hairy, hairy] };
 }

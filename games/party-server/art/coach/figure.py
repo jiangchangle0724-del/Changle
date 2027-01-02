@@ -21,6 +21,10 @@ SIZES = {
 }
 SH, EL, WR, HJ, KN, AN = {}, {}, {}, {}, {}, {}
 CHIN = np.zeros(3)
+# Their heads and necks are people's since 2027 (head.py), smaller than the ones the clothes were cut round and a little higher: where
+# the neck and the head really turn, and how high the chin is
+CHIN_AT = {"girl": 1.473, "boy": 1.477}
+NECK_AT, HEAD_AT = np.zeros(3), np.zeros(3)
 WHO = None
 SHOULDER_W = HIP_W = NECK_Y = HEAD_Y = HS = 0.0
 NECK = HEAD = None
@@ -42,6 +46,8 @@ def be(who):
     NECK = CHEST + V(0, NECK_Y, -0.012)
     HEAD = NECK + V(0, HEAD_Y, 0.004)
     CHIN[:] = HEAD + V(0, -0.012, 0)
+    NECK_AT[:] = V(0, CHIN_AT[who] - 0.082, -0.018)
+    HEAD_AT[:] = V(0, CHIN_AT[who] + 0.026, -0.016)
     for s, side in (("R", 1), ("L", -1)):
         SH[s], EL[s], WR[s] = limb(side, CHEST + V(side * SHOULDER_W, SHOULDER_Y, 0), ARM_OUT, UPPER_ARM, FOREARM)
         HJ[s], KN[s], AN[s] = limb(side, V(side * HIP_W, HIP_Y - HIP_DROP, 0), LEG_OUT, THIGH, SHIN)

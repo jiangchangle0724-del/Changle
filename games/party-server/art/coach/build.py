@@ -1,4 +1,6 @@
-"""Models the teachers, dressed for each song, and packs them: ../../assets/coach/<name>.gz
+"""Models the teachers' clothes, hats, shoes and hair for each song, with the skin that shows between them, and packs them:
+../../assets/coach/<name>.gz (the head is a file of its own: head.py). The clothes are cut on a clay figure and fitted to the
+person's body (fit.py).
     python build.py            all of them (about half a minute each)
     python build.py track-g    just these"""
 import sys
@@ -7,22 +9,23 @@ from pathlib import Path
 sys.path[:0] = [str(Path(__file__).resolve().parent.parent), str(Path(__file__).resolve().parent)]
 import numpy as np
 from clay import V, turned
+import bare
 import clothes as C
 import figure as F
-import hair as H
+import fit
+import head
+import human
 import hand as D
 import hats as T
+import quads
 import rig
 import shoes as S
+import hair as H
 from cloth import ARM, LEG
+from field import Field
 from suit import Piece, build
 
 C3 = F.CHIN
-
-
-def run(f):
-    """which way the hair goes, how far across its lock and along it"""
-    return lambda v: f.flow(v)[:, :5]
 
 
 def ribs(kind, n):
@@ -56,47 +59,57 @@ HANG = {
 RIBS = {"trunk": 96, "neck": 60, "armR": 34, "armL": 34, "legR": 40, "legL": 40, "head": 72}
 
 
-def head(style, under=None, bald=False):
-    lo, hi = C3 + V(-0.17, -0.17, -0.17), C3 + V(0.17, 0.36, 0.17)
-    out = [
-        Piece("head", "skin", F.head, lo, hi, 0.0030, 5000, HANG["head"]),
-        Piece("neck", "skin", F.neck, C3 + V(-0.09, -0.17, -0.11), C3 + V(0.09, 0.1, 0.08), 0.0040, 600, HANG["neck"]),
-    ]
-    h = style()
-    if bald:
-        h.pop("fringe", None)
-    swing = h.pop("swing", {})
-    chains = []
-    for name, f in h.items():
-        hang = HANG["head"]
-        if name in swing:
-            c = swing[name]
-            hang, ch = swinging(name, "head", [C3 + np.asarray(p) * F.HS for p in c["pts"]], c.get("stiff", 60), c.get("damp", 7))
-            chains.append(ch)
-        if isinstance(f, H.Hair):
-            if under is not None and name in ("top", "fringe"):
-                f.under = under
-            n = {"top": 5600, "fringe": 4000}.get(name, 3000)
-            out.append(Piece(name, "hair", f, C3 + V(-0.17, -0.06, -0.34), C3 + V(0.17, 0.36, 0.17), 0.0026, n, hang, run(f), seed=len(out)))
-        else:
-            out.append(Piece(name, "tie", f, C3 + V(-0.17, -0.06, -0.34), C3 + V(0.17, 0.36, 0.17), 0.0024, 1000, HANG["head"]))
-    return out, chains
+LINES = {"girl": H.LINE_G, "boy": H.LINE_B}
+
+
+def hair(who, style, under=None):
+    """the style's strips, which of them swing, and the bands that hold them. under: how far inside a hat's edge a point is"""
+    S_ = H.Scalp(head.skin(who), LINES[who])
+    parts, chains, ties = style(S_, np.random.default_rng(7))
+    out, swing = [], []
+    for name, h in parts.items():
+        m = h.made()
+        if under is not None:
+            m = H.tucked(m, S_, under)
+        w = HANG["head"](m["v"])
+        if name in chains:
+            c = chains[name]
+            hang, ch = swinging(name, "head", [np.asarray(q) for q in c["pts"]], c.get("stiff", 60), c.get("damp", 7), first=c.get("first", 0.35))
+            swing.append(ch)
+            w = hang(m["v"])
+        p = Piece(name, "hair", None, None, None, 0, 0, None)
+        p.ready = dict(v=m["v"], n=m["n"], t=m["t"], w=w, aux=np.column_stack([m["d"], m["across"], m["along"]]), ao=m["ao"], seed=m["seed"])
+        out.append(p)
+    for name, (at, axis, *size) in ties.items():
+        f = H.band(at, axis, *size)
+        out.append(Piece(name, "tie", f, at - 0.05, at + 0.05, 0.0018, 900, HANG["head"]))
+    return out, swing
 
 
 def swinging(name, parent, pts, stiff, damp, before=None, first=0.35):
     bones = rig.chain(name, parent, pts)
-    return rig.chain_w(bones, pts, before or parent, first), dict(bones=bones, stiff=stiff, damp=damp, len=round(float(np.linalg.norm(pts[-1] - pts[-2])), 4))
+    return (lambda v: rig.chain_w(bones, pts, before or parent, first)(v)), dict(bones=bones, stiff=stiff, damp=damp, len=round(float(np.linalg.norm(pts[-1] - pts[-2])), 4))
 
 
-def hands(glove=True):
-    out = []
-    for s in "RL":
-        at, R = rig.REST["hand" + s]
-        g = glove and s == "R"
-        out.append(Piece("hand" + s, "glow" if g else "skin", (lambda P: D.hand(P, 0.0016)) if g else D.hand, V(-0.08, -0.23, -0.05), V(0.13, 0.05, 0.06), 0.0016, 3200, HANG["hand" + s], place=(at, R, s == "L")))
-        if not g:
-            out.append(Piece("nails" + s, "nail", D.nails, V(-0.08, -0.23, -0.05), V(0.13, 0.05, 0.06), 0.0010, 360, HANG["hand" + s], place=(at, R, s == "L")))
-    return out
+def glove(who):
+    """on the hand that says which is right: the hand's own shape, a little thicker, with a knitted edge at the wrist"""
+    w = head.person(who)["w"]
+    m = human.W[:, [i for i, b in enumerate(human.BN) if b.endswith(".L") and b.startswith(("wrist", "meta", "finger", "lowerarm"))]].sum(1)
+    faces = [q for q in human.BODY if m[q].mean() > 0.5 and np.mean([w[i, 0] for i in q]) > F.WR["R"][0] - 0.07]
+    M, q = quads.refine(human.N, faces, np.ones(len(faces), bool))
+    v = M @ w
+    t = quads.fan(q, v)
+    f = Field(v, quads.normals(v, t), t, 0.0016, 0.012, gap=0.0009)
+    at, R = rig.REST["handR"]
+
+    def shape(P):
+        y = (P - at) @ R[:, 1]
+        d = C.smax(f(P) - 0.0014, y - 0.0215, 0.0015)
+        # the edge, rolled
+        return C.smin(d, np.hypot(np.maximum(np.abs(f(P) - 0.0016) - 0.0012, 0), np.maximum(np.abs(y - 0.0180) - 0.0038, 0)) - 0.0011, 0.0016)
+
+    lo, hi = v.min(0) - 0.006, v.max(0) + 0.006
+    return [Piece("handR", "glow", shape, lo, hi, 0.0017, 5200, HANG["handR"])]
 
 
 def shoes(kind):
@@ -108,9 +121,12 @@ def shoes(kind):
     return out
 
 
-def garments(list_, chains):
+def garments(list_, chains, fitted):
     out = []
     for name, slot, f, lo, hi, st, n, hang, rib in list_:
+        # (bare skin is the body's own: bare.py)
+        if slot == "skin":
+            continue
         if hang.startswith("wing"):
             # a wide sleeve's hanging part swings from the forearm
             A = ARM[hang[4]]
@@ -122,6 +138,7 @@ def garments(list_, chains):
         else:
             w = HANG[hang]
         p = Piece(name, slot, f, V(*lo), V(*hi), st, n, w, ribs(rib, RIBS[rib]) if rib else None)
+        p.fit = fitted
         if callable(n):
             p.made = n
         out.append(p)
@@ -150,20 +167,20 @@ OUTFITS = {
     # and the same without it, for the secondary school's two sets: a boy, a girl
     "school-b": ("boy", H.crop, [], lambda: track("boy", False), S.TRAINER + [SOCK]),
     "senior-g": ("girl", H.bob, [], lambda: track("girl", False), S.TRAINER + [SOCK]),
-    "pop-g": ("girl", H.twintails, [], lambda: C.tee(0.945, 0.105, 0.006, 0.0, True)[0] + C.bare_arms(0.045) + C.skirt(0.665, 0.250, 24) + C.bare_legs(0.05) + C.high_socks(), S.TRAINER),
-    "jeans-g": ("girl", H.bob, [T.bow], lambda: C.tee(0.938, 0.115, 0.009, 0.0)[0] + C.bare_arms(0.055) + C.jeans(True), S.TRAINER + [SOCK]),
-    "dress-g": ("girl", H.long, [T.blossom], lambda: C.bodice()[0] + C.bare_arms(0.070) + C.skirt(0.560, 0.285, tiers=3, y0=F.HIP_Y + 0.085) + C.bare_legs(0.05), S.SLIPPER),
+    "pop-g": ("girl", H.twintails, [], lambda: C.tee(0.945, 0.105, 0.006, 0.0, True)[0] + C.skirt(0.665, 0.250, 24) + C.high_socks(), S.TRAINER),
+    "jeans-g": ("girl", H.bob, [T.bow], lambda: C.tee(0.938, 0.115, 0.009, 0.0)[0] + C.jeans(True), S.TRAINER + [SOCK]),
+    "dress-g": ("girl", H.long, [T.blossom], lambda: C.bodice()[0] + C.skirt(0.560, 0.285, tiers=3, y0=F.HIP_Y + 0.085), S.SLIPPER),
     "summer-g": ("girl", H.ponytail, [T.headband], lambda: C.crop_top()[0] + C.shorts() + C.lei(), S.TRAINER + [SOCK]),
-    "kimono-g": ("girl", H.buns, [T.blossom], lambda: C.kimono()[0] + C.bare_arms(0.16) + C.skirt(0.615, 0.245, 26, 0.0060) + C.bare_legs(0.05) + C.high_socks(0.500, 0.0490), S.SLIPPER + [INSTEP]),
+    "kimono-g": ("girl", H.buns, [T.blossom], lambda: C.kimono()[0] + C.skirt(0.615, 0.245, 26, 0.0060) + C.high_socks(0.500, 0.0490), S.SLIPPER + [INSTEP]),
     "disco-g": ("girl", H.long, [T.stars], lambda: C.shirt(False, True)[0] + [C.undershirt(0.056)] + C.slacks(True), S.boot(0.06, 0.004)),
-    "tang-g": ("girl", H.buns, [], lambda: C.tang(0.905)[0] + C.skirt(0.620, 0.240, 20) + C.bare_legs(0.05) + C.high_socks(0.470, 0.0510), S.SLIPPER + [INSTEP]),
-    "goat-g": ("girl", H.bob, [T.goat], lambda: C.hoodie()[0] + [C.scarf(lambda P: C.trunk(P, 0.018), True)] + C.skirt(0.660, 0.250, 24) + C.bare_legs(0.05) + C.high_socks(0.380, 0.0560), S.boot(0.075, 0.0)),
+    "tang-g": ("girl", H.buns, [], lambda: C.tang(0.905)[0] + C.skirt(0.620, 0.240, 20) + C.high_socks(0.470, 0.0510), S.SLIPPER + [INSTEP]),
+    "goat-g": ("girl", H.bob, [T.goat], lambda: C.hoodie()[0] + [C.scarf(lambda P: C.trunk(P, 0.018), True)] + C.skirt(0.660, 0.250, 24) + C.high_socks(0.380, 0.0560), S.boot(0.075, 0.0)),
     "suit-b": ("boy", H.slick, [T.shades], lambda: C.blazer()[0] + C.shirt_front(tie="bow") + C.slacks(), S.DERBY + [SOCK]),
     "fedora-b": ("boy", H.crop, [T.fedora, T.shades], lambda: C.blazer(shawl=False)[0] + C.shirt_front(True) + C.slacks(), S.DERBY + [SOCK]),
     "hoodie-b": ("boy", H.crop, [lambda: T.cap(True)], lambda: C.hoodie()[0] + C.jeans(belted=False), S.TRAINER + [SOCK]),
-    "beanie-b": ("boy", H.crop, [T.beanie], lambda: C.tee(0.850, 0.165, 0.020, 0.012)[0] + C.bare_arms(0.08) + C.jeans(belted=False), S.TRAINER + [SOCK]),
+    "beanie-b": ("boy", H.crop, [T.beanie], lambda: C.tee(0.850, 0.165, 0.020, 0.012)[0] + C.jeans(belted=False), S.TRAINER + [SOCK]),
     "cowboy-b": ("boy", H.crop, [T.cowboy], lambda: (lambda sh: sh[0] + C.waistcoat(sh[1]) + [C.scarf(sh[1])] + C.jeans())(C.shirt(False, True)), S.boot(0.17, 0.014)),
-    "beach-b": ("boy", H.crop, [T.seaweed, T.shades], lambda: C.shirt(True, False, True)[0] + [C.undershirt(0.066)] + C.bare_arms(0.09) + C.shorts(0.245, 0.104, False) + C.lei(), S.SLIPPER + [INSTEP]),
+    "beach-b": ("boy", H.crop, [T.seaweed, T.shades], lambda: C.shirt(True, False, True)[0] + [C.undershirt(0.066)] + C.shorts(0.245, 0.104, False) + C.lei(), S.SLIPPER + [INSTEP]),
     "waiter-b": ("boy", H.slick, [], lambda: (lambda sh: sh[0] + [C.bow_tie((0, 1.366, 0.082)), C.undershirt(0.052)] + C.apron(sh[1]) + C.slacks())(C.shirt(False, True)), S.DERBY + [SOCK]),
     # 花鼓灯's drummer: a plain jacket, a red sash and headband, loose trousers, cloth shoes
     "drum-b": ("boy", H.crop, [T.headband], lambda: (lambda t: t[0] + [C.sash(t[1])] + C.joggers())(C.tang(0.850)), S.SLIPPER + [INSTEP]),
@@ -171,10 +188,14 @@ OUTFITS = {
 }
 
 
+GLASSES = ("lens", "rims")
+
+
 def make(name):
     who, style, on, clothes, sh = OUTFITS[name]
     F.be("girl" if who == "boy" else "boy")
     F.be(who)
+    body, hats, eyes = fit.fit(who), fit.HatFit(who), fit.HatFit(who, True)
     wear, under, room = [], [], None
     for h in on:
         p, line, r = hat(h())
@@ -182,11 +203,13 @@ def make(name):
         if line is not None:
             under.append(line)
         room = r or room
-    # (nothing hangs out from under a cap worn backwards)
-    h, chains = head(style, (lambda Q: np.max([u(Q) for u in under], axis=0)) if under else None, name in ("hoodie-b", "beanie-b"))
-    pieces = h + hands() + garments(wear + clothes(), chains) + shoes(sh)
-    e = V(0, F.EYE[1], 0) * F.HS + C3
-    build(name, pieces, dict(who=who, face=[0, round(float(e[1]), 5), round(float(C3[2]), 5), round(F.HS / 1.17, 4)], chains=chains, **({"hat": room} if room else {})))
+    h, chains = hair(who, style, (lambda P: np.max([u(hats.q(P)) for u in under], axis=0)) if under else None)
+    w = garments(wear, chains, hats)
+    for p in w:
+        if p.name in GLASSES:
+            p.fit = eyes
+    pieces = h + glove(who) + w + garments(clothes(), chains, body) + shoes(sh)
+    build(name, pieces, dict(who=who, chains=chains, **({"hat": room} if room else {})), body.skin, lambda covers: bare.pieces(who, covers, True))
 
 
 if __name__ == "__main__":

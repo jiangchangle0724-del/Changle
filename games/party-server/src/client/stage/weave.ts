@@ -17,12 +17,6 @@ uniform vec4 uTrunk;   // the chest against the hips: turned, leaning aside, ben
 uniform vec4 uHems;    // where the top ends (m up), its sleeves (m along the arm), the trousers (m down the leg), the skirt (m up)
 uniform vec4 uFrame;   // the shoulder and the hip joint as the model stands: x, y, x, y
 
-float rnd2(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-float vnoise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(rnd2(i), rnd2(i + vec2(1.0, 0.0)), f.x), mix(rnd2(i + vec2(0.0, 1.0)), rnd2(i + vec2(1.0, 1.0)), f.x), f.y);
-}
 /** round ridges with pinched valleys between, 0 in the valley */
 float folds(vec2 p) { float n = vnoise(p) * 2.0 - 1.0; return sqrt(n * n + 0.010) - 0.1; }
 float hill(float x, float w) { x /= w; return exp(-x * x); }

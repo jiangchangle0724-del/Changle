@@ -37,8 +37,8 @@ def stand():
     bone("hips", "root", HIPS)
     bone("spine", "hips", HIPS + V(0, F.SPINE_Y, 0))
     bone("chest", "spine", F.CHEST)
-    bone("neck", "chest", F.NECK)
-    bone("head", "neck", F.HEAD)
+    bone("neck", "chest", F.NECK_AT)
+    bone("head", "neck", F.HEAD_AT)
     for s, side in (("R", 1), ("L", -1)):
         A, L = rz(side * F.ARM_OUT), rz(side * F.LEG_OUT)
         bone("sh" + s, "chest", F.SH[s])
