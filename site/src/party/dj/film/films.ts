@@ -75,6 +75,9 @@ export const RETIRED: readonly string[] = ["party-rumba", "party-salsa", "club-i
 /** Which making of the films this is, in their addresses (tests/dancer-film.test.ts says what to write when they've changed). */
 export const FILMS_MADE = "b0aa4122";
 export const filmFile = (id: string) => `${DANCER_DIR}/film/${id}.film?v=${FILMS_MADE}`;
+/** The same film as one video track (tape.ts), and which making of those this is. */
+export const TAPES_MADE = "";
+export const tapeFile = (id: string) => `${DANCER_DIR}/film/tape/${id}.tape?v=${TAPES_MADE}`;
 /** What she wears in the films for a cut of the figure drawn on the page (the song's: dances.ts outfitFor) no film of a dance is in. */
 const WEARS: Record<string, string> = { gown: "silk-red", qipao: "silk-red" };
 /** A film's dance's own tempo: as she danced it, or as it was cut. */

@@ -2,7 +2,9 @@ import { useEffect, useRef } from "react";
 import { DANCE_BEATS, type Look } from "./dancer/dances";
 import { gels, HIGH_M, makeScreen } from "./film/draw";
 import { fetchFilm, Reel } from "./film/reel";
-import { FILMS, filmFile, filmOn, filmRate, goesOn, idleFilm, standOf, type FilmId } from "./film/films";
+import { Tape, tapes } from "./film/tape";
+import { FILMS, filmFile, filmOn, filmRate, goesOn, idleFilm, standOf, tapeFile, type FilmId } from "./film/films";
+import { oops } from "../../lib/oops";
 import { anyGl, glOf, ratioFor, SLOW_MS, watchFrames } from "./robot3d";
 
 type Clock = { beat: () => number; energy: () => number; bpm: () => number };
@@ -25,8 +27,11 @@ const LOOK_MS = 5000;
 const LATE = 0.3;
 /** Her first seconds aren't judged: a page that has just opened has everything else to start too. */
 const SETTLE_MS = 10_000;
-/** Too slow twice running, she's shown every second frame, then every third, every fourth at the most (what's between is drawn all the same); still too slow, the drawn figure. */
-const EVERY = 4;
+/**
+ * Too slow twice running, she's drawn a little coarser and, a film of WebP pictures, read every second frame only (what's between is drawn all the same); then
+ * coarser still and every third, every fourth at the most; still too slow, the drawn figure.
+ */
+const COARSER = [1, 0.85, 0.7, 0.6];
 /**
  * And back again, one step at a time, after this many good looks in a row (twice as many after each time it didn't last): a busy half minute, a slow line
  * or a song starting, had her on every fourth picture for the rest of the night (Jan 1, Steve: "模特有时候会很卡，进入slow mode").
@@ -70,8 +75,11 @@ export function DancerFilm({ clock, look, outfit, first, light = false, onReady,
     tell("trying");
     let raf = 0;
     let over = false;
-    /** every how many of her frames are read (every film's) */
-    let every = 1;
+    /** how much easier it's made for the TV: 0 not at all (COARSER) */
+    let ease = 0;
+    const stepFor = (r: Reel) => (r instanceof Tape ? 1 : 1 + ease);
+    /** her films as video, where the browser can read one picture at a time; not, once that's gone wrong here */
+    let video = true;
     const canvas = document.createElement("canvas");
     const stop = (why?: Is) => {
       if (over) return;
@@ -91,12 +99,17 @@ export function DancerFilm({ clock, look, outfit, first, light = false, onReady,
     const load = (f: FilmId) => {
       let p = loading.get(f.id);
       if (!p) {
-        p = fetchFilm(filmFile(f.id)).then((file) => {
-          if (over) return;
-          const r = new Reel(file);
-          r.step = every;
-          reels.set(f.id, r);
-        });
+        const pictures = () => fetchFilm(filmFile(f.id));
+        p = tapes()
+          .then((can) => (can && video ? fetchFilm(tapeFile(f.id)).catch(pictures) : pictures()))
+          .then((file) => {
+            if (over) return;
+            // (given up on as video while this one was on its way)
+            if (file.head.video && !video) return void loading.delete(f.id);
+            const r = file.head.video ? new Tape(file) : new Reel(file);
+            r.step = stepFor(r);
+            reels.set(f.id, r);
+          });
         loading.set(f.id, p);
         // (one that didn't come is asked for again in a while)
         p.catch(() => setTimeout(() => loading.delete(f.id), 20_000));
@@ -131,6 +144,7 @@ export function DancerFilm({ clock, look, outfit, first, light = false, onReady,
     const start = performance.now();
     let prev = start;
     let readAt = -1e9;
+    /** when she first was there (0: not yet) */
     let shown = 0;
     // (`from`: the beat of the song she began this film on)
     let cur: { film: FilmId; reel: Reel; from: number; /** the frames on the screen: where she is, and the one after */ frame: number; then: number } | null = null;
@@ -154,11 +168,26 @@ export function DancerFilm({ clock, look, outfit, first, light = false, onReady,
     let bad = 0;
     let well = 0;
     let enough = WELL / 2;
-    /** every how many pictures is read from now on */
-    const readEvery = (n: number) => {
-      every = n;
+    /** made easier, or less so again */
+    const easier = (n: number) => {
+      ease = n;
       well = 0;
-      for (const r of reels.values()) r.step = n;
+      readAt = -1e9;
+      for (const r of reels.values()) r.step = stepFor(r);
+    };
+    /** no more video here (its decoder keeps breaking, or can't keep up): her films as WebP pictures from now on. She stands in the picture she's in till the first is there. */
+    const noVideo = () => {
+      video = false;
+      for (const [id, r] of reels)
+        if (r instanceof Tape) {
+          r.dispose();
+          reels.delete(id);
+          loading.delete(id);
+        }
+      if (cur?.reel instanceof Tape) cur = null;
+      if (next?.reel instanceof Tape) next = null;
+      bad = well = 0;
+      oops("error", "dj tv: her films as video don't go here");
     };
     const frame = () => {
       const t = performance.now();
@@ -172,7 +201,7 @@ export function DancerFilm({ clock, look, outfit, first, light = false, onReady,
         beamK = kOf("--beam-k", beamK);
         flashK = kOf("--flash-k", flashK);
         // (her canvas as sharp as it's shown, and no sharper than her frames)
-        const k = Math.min(1.25, ratioFor(el));
+        const k = Math.min(1.25, ratioFor(el)) * COARSER[ease];
         const w = Math.round(el.clientWidth * k);
         const h = Math.round(el.clientHeight * k);
         if (w && h && (canvas.width !== w || canvas.height !== h)) Object.assign(canvas, { width: w, height: h });
@@ -188,6 +217,7 @@ export function DancerFilm({ clock, look, outfit, first, light = false, onReady,
       const now = on && !pick ? filmOn(b, lookNow.current(), bpm, outfitNow.current(), firstNow.current?.() ?? 0) : null;
       const want = pick ?? (on ? now?.film : idleFilm());
       if (!want && !cur) return stop("failed");
+      if (cur?.reel.broken || next?.reel.broken) noVideo();
       /** when the film that's wanted began */
       const from = now ? b - now.beat / filmRate(now.film, bpm).rate : pick ? b - (b % ((pick.beats ?? DANCE_BEATS) / filmRate(pick, bpm).rate)) : 0;
       if (want) {
@@ -211,9 +241,11 @@ export function DancerFilm({ clock, look, outfit, first, light = false, onReady,
         if (r && p && p.late <= OLD * r.step) {
           if (!cur) {
             cur = { film: want, reel: r, from, frame: -1, then: -1 };
-            shown = t;
-            tell("on");
-            ready.current();
+            if (!shown) {
+              shown = t;
+              tell("on");
+              ready.current();
+            }
           } else if (goesOn(cur.film, want)) {
             // (the same dance's next eight bars: she's where she was, there's nothing to hide)
             cur.reel.rest();
@@ -289,12 +321,16 @@ export function DancerFilm({ clock, look, outfit, first, light = false, onReady,
           bad = late > seen * LATE || slow > seen * 0.6 ? bad + 1 : 0;
           if (bad > 1) {
             bad = 0;
-            if (every >= EVERY) return stop("slow");
-            enough = Math.min(WELL_MOST, enough * 2);
-            readEvery(every + 1);
+            // (a video's every picture has to be read: where that's what is too slow, a WebP film can leave some out)
+            if (cur.reel instanceof Tape && late > seen * LATE) noVideo();
+            else if (ease >= COARSER.length - 1) return stop("slow");
+            else {
+              enough = Math.min(WELL_MOST, enough * 2);
+              easier(ease + 1);
+            }
           }
           well = late < (seen * LATE) / 6 && slow < seen * 0.2 ? well + 1 : 0;
-          if (every > 1 && well >= enough) readEvery(every - 1);
+          if (ease && well >= enough) easier(ease - 1);
         }
         lookAt = t;
         seen = late = slow = 0;
@@ -310,8 +346,8 @@ export function DancerFilm({ clock, look, outfit, first, light = false, onReady,
       lit = Number.isNaN(lit) || still.matches ? stand : lit + (stand - lit) * (1 - Math.exp(-gap / SPOT_MS));
       const slide = stand + aside ? `translate3d(${((stand + aside) * perM).toFixed(2)}px, 0, 0)` : "";
       if (slide !== slid) el.style.transform = slid = slide;
-      screen!.draw({ frame: [(w - wide) / 2, 0, wide, high], foot: cur.reel.film.head.foot, tween, apart: place.apart, far: cur.reel.film.head.far, spotAt: ((lit - stand + (SPOT - 1) * aside) * high) / HIGH_M, lift, beam: beamK, flash, shows: Math.min(1, (t - shown) / 600), ...lamps, seconds: still.matches ? 0 : (t - start) / 1000 });
-      if (import.meta.env.DEV) tell("on", { film: cur.film.id, stand, frame: cur.frame, late: p?.late ?? -1, step: cur.reel.step, films: [...reels.keys()], next: next?.film.id ?? null, beat: at, song: on ? b : null, left: now?.left ?? null, bpm: on ? bpm : null, t });
+      screen!.draw({ frame: [(w - wide) / 2, 0, wide, high], tall: cur.reel.film.head.h, foot: cur.reel.film.head.foot, tween, apart: place.apart, far: cur.reel.film.head.far, spotAt: ((lit - stand + (SPOT - 1) * aside) * high) / HIGH_M, lift, beam: beamK, flash, shows: Math.min(1, (t - shown) / 600), ...lamps, seconds: still.matches ? 0 : (t - start) / 1000 });
+      if (import.meta.env.DEV) tell("on", { film: cur.film.id, stand, frame: cur.frame, late: p?.late ?? -1, step: cur.reel.step, ease, video: cur.reel instanceof Tape, films: [...reels.keys()], next: next?.film.id ?? null, beat: at, song: on ? b : null, left: now?.left ?? null, bpm: on ? bpm : null, t });
     };
     raf = requestAnimationFrame(frame);
     return () => stop();
