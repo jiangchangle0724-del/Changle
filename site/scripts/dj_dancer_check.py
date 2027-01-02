@@ -5,7 +5,9 @@ only her, and three.js isn't even downloaded; the host's switch takes her off th
 to take any WebGL she's there as her film (since Dec 24: src/party/dj/film/): on the speaker's beat, a film
 of the night's look, the next one coming in after eight bars; to a song, a longer dance played through part after part with
 nothing to be seen between them, the next dance coming in on the beat; to a fast song, at its
-own tempo; no film to be had, and she's drawn on the page,
+own tempo; out of a video as well, and there she comes up to the glass when a phone calls her
+(since Jan 1): the video makes room and comes back, she's where she was; another outfit when a
+phone asks for one; no film to be had, and she's drawn on the page,
 where she's there in 3D (since Dec 22 made over: src/party/dj/dancer/figure.ts): the drawn one
 never shows while she loads; she dances one of her look's dances on the speaker's beat, in one of its
 outfits, and changes both when the night's look does; told to,
@@ -40,9 +42,8 @@ def tell(pg, x, **kw):
     pg.evaluate("(m) => window.__ws.send(JSON.stringify(m))", {"t": "act", "a": {"a": "g", "g": {"x": x, **kw}}})
 
 
-# her films (src/party/dj/film/films.ts): which looks each is for
-_FT = open(os.path.join(os.path.dirname(__file__), "../src/party/dj/film/films.ts"), encoding="utf-8").read()
-FILMS = {i: re.findall(r'"(\w+)"', m) for i, m in re.findall(r'\{ id: "([\w-]+)", dance: "\w+", wears: "[\w-]+", looks: \[([^\]]*)\]', _FT)}
+# her films (src/party/dj/film/films.ts, asked of a page: night()): which looks each is for, what she wears in it, and whether it's only a video
+FILMS, WEARS_IN, ONLY_VIDEO = {}, {}, set()
 
 
 def night(br, any_gl, films=False, video=False):
@@ -60,6 +61,11 @@ def night(br, any_gl, films=False, video=False):
     tv.add_init_script("localStorage.setItem('lazysusan.settings.v1', %s);" % json.dumps(json.dumps({"lang": "zh", "sound": True, "music": False, "customPenalty": "", "players": []})))
     tv.goto(BASE + "dj", wait_until="domcontentloaded")
     tv.wait_for_url(re.compile(r"/tv/[A-Z0-9]{4}"), timeout=30000)
+    if not FILMS:
+        for f in tv.evaluate("() => import('/src/party/dj/film/films.ts').then((m) => m.FILMS)"):
+            FILMS[f["id"]], WEARS_IN[f["id"]] = f["looks"], f["wears"]
+            if f.get("video"):
+                ONLY_VIDEO.add(f["id"])
     code = re.search(r"/tv/([A-Z0-9]{4})", tv.url).group(1)
     ben = phone(br, "Ben", "zh")
     ben.add_init_script(SOCK)
@@ -75,6 +81,20 @@ def night(br, any_gl, films=False, video=False):
 
 
 now = lambda tv: tv.evaluate("() => window.__coach3d") or {}
+
+
+def keeps_on(tv, what, do, ms=7000):
+    """(Jan 2) she never stands like a photo while the song's paused, dragged or changed: the longest she's in one picture, and no place in a film that's no number"""
+    tv.evaluate("() => { const w = (window.__was = []); const go = () => { const f = window.__film || {}; w.push([performance.now(), f.film, f.frame, f.beat]); window.__wasRun = requestAnimationFrame(go); }; go(); }")
+    do()
+    tv.wait_for_timeout(ms)
+    seen = tv.evaluate("() => { cancelAnimationFrame(window.__wasRun); return window.__was; }")
+    still = run = 0
+    for a, b in zip(seen, seen[1:]):
+        run = run + b[0] - a[0] if a[1:3] == b[1:3] else 0
+        still = max(still, run)
+    slow = max([b[0] - a[0] for a, b in zip(seen, seen[1:])] or [0])
+    ok(len(seen) > 5 and still < 900 + 2 * slow and all(x[3] is not None and x[3] == x[3] for x in seen), f"{what}: she goes on (in one picture at most {still:.0f} ms; this machine's slowest {slow:.0f})")
 errs, three = [], []
 with sync_playwright() as p:
     br = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
@@ -105,6 +125,8 @@ with sync_playwright() as p:
     ok(tv.evaluate("() => window.__drawn") == 0 and not tv.evaluate("() => window.__coach3dIs"), "the drawn one never shown while it came, nor the one in 3D made")
     f = until(lambda: (lambda f: f if f.get("film") in FILMS else None)(film()), 30000, 200) or {}
     ok(f, f"one of her films ({f or film()})")
+    # (the page's first seconds, the DJ finding its beat, have everything else in them too)
+    tv.wait_for_timeout(5000)
     seen, late = set(), []
     for _ in range(24):
         f = film()
@@ -123,13 +145,13 @@ with sync_playwright() as p:
     one = film().get("film")
     ok(until(lambda: film().get("film") not in (None, one), 60000, 300), f"after eight bars another ({one}, then {film().get('film')})")
     each = []
-    for name in FILMS:
+    for name in [n for n in FILMS if n not in ONLY_VIDEO]:
         tv.evaluate("(f) => { window.__djFilm = f }", name)
         if not until(lambda: film().get("film") == name and not film().get("next"), 30000, 100):
             each.append(name)
         tv.wait_for_timeout(700)
         tv.screenshot(path=os.path.join(OUT, f"dancer-1-{name}.png"))
-    ok(not each, f"every one of them can be shown ({', '.join(FILMS)}; not: {each})")
+    ok(not each, f"every one of the {len(FILMS) - len(ONLY_VIDEO)} that are pictures can be shown (not: {each})")
     # (a slow dance with her arms wide: a step nearer the video, and nothing of her cut off by the screen's left edge, all the dance long)
     tv.evaluate("() => { window.__djFilm = 'tender-silk-1' }")
     until(lambda: film().get("film") == "tender-silk-1" and not film().get("next"), 30000, 100)
@@ -145,7 +167,7 @@ with sync_playwright() as p:
     print("== to a song (104 a minute): dances played through")
     ask(ben, "A Song")
     # (in what this song wears: the sequin dress, or the qipao)
-    here = lambda: sum(f.startswith(("sway", "silly")) for f in film().get("films", [])) >= 4
+    here = lambda: sum("party" in FILMS.get(f, []) for f in film().get("films", [])) >= 4
     ok(until(lambda: "party" in FILMS.get(film().get("film"), []) and not film().get("next") and here(), 90000, 200), f"the party's dances, the next ones fetched ahead ({film()})")
     tv.evaluate("""() => { const w = window.__seq = []; const go = () => { const f = window.__film || {}; const l = w[w.length - 1]; if (!l || l.film !== f.film || l.next !== f.next) w.push({ film: f.film, next: f.next, from: f.beat, frame: f.frame, to: f.beat, left: f.left }); else { l.to = f.beat; l.left = f.left; } window.__seqRun = requestAnimationFrame(go); }; go(); }""")
     parts = lambda: tv.evaluate("() => window.__seq")
@@ -165,6 +187,11 @@ with sync_playwright() as p:
     other = [(a, b) for a, b in on if (a, b) not in same]
     ok(same and all(not a["flashed"] and b["from"] < 1 and a["to"] > 14.5 for a, b in same), f"one part goes on into the next: no flash, from its last beat to the next one's first ({[(a['film'], round(a['to'], 1), b['film'], round(b['from'], 1)) for a, b in same]})")
     ok(other and all(a["flashed"] and b["from"] < 1 for a, b in other), f"another dance comes in a flash, on its first beat ({[(a['film'], round(a['to'], 1), b['film'], round(b['from'], 1)) for a, b in other]})")
+    keeps_on(tv, "the song paused", lambda: tell(ben, "pause"))
+    keeps_on(tv, "on again", lambda: tell(ben, "play"))
+    keeps_on(tv, "dragged on", lambda: tell(ben, "seek", to=100))
+    ask(ben, "B Song")
+    keeps_on(tv, "the next song", lambda: tell(ben, "next"))
     print("== to a fast one of our own (149 a minute): at its own tempo, its own kind of dance")
     tv.route("http://127.0.0.1:8787/api/yt/bpm*", lambda r: r.fulfill(status=200, body='{"bpm": 149, "look": "club"}', headers={"Access-Control-Allow-Origin": "*", "Content-Type": "application/json"}))
     ask(ben, "A Fast Song")
@@ -194,6 +221,8 @@ with sync_playwright() as p:
     tv.screenshot(path=os.path.join(OUT, "dancer-0-loop.png"))
     ok(old(tv) == 0, "none of the older figures")
     tv.unroute("**/dancer/film/*.film*")
+    # (the line that was down was this check's own doing)
+    errs[:] = [e for e in errs if "ERR_FAILED" not in e]
     ok(until(lambda: film().get("is") == "on" and tv.locator(".dj-coach-loop").count() == 0, 60000), f"the line back: her film's on again ({film()})")
     tv.context.close()
 
@@ -208,11 +237,42 @@ with sync_playwright() as p:
     tv.screenshot(path=os.path.join(OUT, "dancer-1-video.png"))
     ask(ben, "A Song")
     ok(until(lambda: "party" in FILMS.get(film().get("film"), []) and film().get("video"), 90000, 200), f"to a song too ({film().get('film')}, {tv.evaluate('() => window.__decoders')} decoders so far)")
-    ok(got and all(x.endswith(".tape") for x in got), f"only the videos fetched ({len(got)})")
-    tv.evaluate("() => { window.__breaks = true }")
+    ok(got and all(x.endswith(".tape") for x in got), f"only the videos fetched ({len(got)}, not: {[x for x in got if not x.endswith('.tape')]})")
+    print("== she comes up to the glass")
+    stage, mid = tv.locator(".dj-stage"), lambda: tv.locator(".dj-tube").first.bounding_box() or {}
+    before = mid()
+    ben.locator("#djr-tab-vibe").click()
+    call, change = ben.locator(".djr-her-key.is-come"), ben.locator(".djr-her-key.is-wear")
+    ok(until(lambda: call.count() == 1 and call.is_enabled(), 8000) and change.count() == 1, "on a phone, under 气氛: 叫她过来 and 换一套")
+    tv.wait_for_timeout(1500)
+    call.click()
+    ok(until(lambda: (film().get("film") or "").startswith("closer-"), 25000, 50), f"called: on the next bar she comes ({film().get('film')})")
+    ok(until(lambda: "is-near" in (stage.get_attribute("class") or ""), 15000, 50), "the stage makes room for her")
+    ok(until(lambda: mid().get("x", 0) > before["x"] + 200 and mid().get("width", 9999) < before["width"] * 0.9, 6000), f"the video goes aside, smaller, all of it still there ({before} to {mid()})")
+    v = mid()
+    ok(v["x"] + v["width"] <= 1600 and v["y"] >= 0 and v["y"] + v["height"] <= 900, "none of it off the screen")
+    tv.wait_for_timeout(3500)
+    tv.screenshot(path=os.path.join(OUT, "dancer-1-near.png"))
+    ok(not call.is_enabled(), "the phone's key waits while she's here")
+    ok(until(lambda: "is-near" not in (stage.get_attribute("class") or ""), 30000, 50), "she goes back")
+    ok(until(lambda: abs(mid().get("x", 0) - before["x"]) < 2 and abs(mid().get("width", 0) - before["width"]) < 2, 6000), "the video's back where it was")
+    ok(until(lambda: film().get("film") in FILMS and not film().get("next"), 30000), f"and she dances on ({film().get('film')})")
+    wore = WEARS_IN.get(film().get("film"))
+    change.click()
+    ok(until(lambda: WEARS_IN.get(film().get("film"), wore) != wore and not film().get("next"), 60000), f"换一套: in something else ({wore}, then {WEARS_IN.get(film().get('film'))})")
+    tv.screenshot(path=os.path.join(OUT, "dancer-1-changed.png"))
+    # (while she's in something that's only on video: nothing of it is left to show)
+    tv.evaluate("() => { window.__breaks = true; window.__djAgain = 8000 }")
     ok(until(lambda: film().get("is") == "on" and film().get("video") is False, 60000, 100), f"video no good here after all: on with her WebP films, by herself ({film()})")
     was = film().get("frame")
     ok(until(lambda: film().get("frame") not in (None, -1, was), 15000) and old(tv) == 0 and tv.locator(".dj-coach-loop.is-here").count() == 0, "she moves, and nothing older stood in")
+    ok(until(lambda: call.count() == 0 and change.count() == 0, 15000), "the phones' two keys gone with them")
+    tv.evaluate("() => { window.__breaks = false }")
+    tv.wait_for_timeout(8500)
+    ask(ben, "B Song")
+    tell(ben, "next")
+    ok(until(lambda: film().get("is") == "on" and film().get("video") is True, 60000, 100), f"by another song, a while later: as video again ({film()})")
+    ok(until(lambda: call.count() == 1 and change.count() == 1, 15000), "and the keys with it")
     tv.context.close()
 
     print("== a TV with no graphics chip: the small picture")

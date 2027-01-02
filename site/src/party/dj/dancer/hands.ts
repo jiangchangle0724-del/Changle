@@ -157,13 +157,13 @@ function push(d: number): number {
  * returned in `scanned`) and in `_dir` the way out of her for all its places in her, the deeper the more.
  */
 let scanned = -1;
-function scan(b: Body, arm: Arm): number {
+function scan(b: Body, arm: Arm, near = 0): number {
   let worst = 0;
   scanned = -1;
   _dir.set(0, 0, 0);
   for (let i = 0; i < ALONG.length; i++) {
     place(arm, i, _p);
-    const d = push(depthAt(b, _p, ALONG[i][1], _n));
+    const d = push(depthAt(b, _p, Math.max(0.002, ALONG[i][1] - near), _n));
     if (d <= 1e-5) continue;
     _dir.addScaledVector(_n, d);
     if (d > worst) {
@@ -201,15 +201,16 @@ function bend(arm: Arm): number {
  * deepest in her each time: her whole arm turned at the shoulder, or, when that won't take it out, her
  * forearm at the elbow (about its hinge, never bending it back). A turn that would take any of it
  * further in is taken back and tried at half, twice, three times or a quarter of it.
+ * `near`: so much nearer her they may be (m; a hand laid on her hip: its flesh gives, and it lies flatter than a ball round its bone).
  */
-export function keepHands(b: Body) {
+export function keepHands(b: Body, near = 0) {
   posed(b);
   for (const arm of b.arms) {
     for (let pass = 0; pass < 8; pass++) {
       let moved = false;
       for (const joint of [arm.up, arm.knee]) {
         // (where it's deepest in her now, and the way out)
-        const worst = scan(b, arm);
+        const worst = scan(b, arm, near);
         if (worst <= 1e-4 || (joint === arm.knee && scanned < 1)) break;
         joint.getWorldPosition(_s);
         if (joint === arm.up) {
@@ -228,7 +229,7 @@ export function keepHands(b: Body) {
         for (const k of TRIES) {
           turnBy(joint, k <= 1 ? _qk.copy(ONE).slerp(_q, k) : _qk.copy(_q).multiply(k > 2 ? _q : ONE).multiply(_q));
           const fine = joint !== arm.knee || bend(arm) >= Math.min(was, 0) - 0.02;
-          if (fine && scan(b, arm) < worst - 1e-5) {
+          if (fine && scan(b, arm, near) < worst - 1e-5) {
             moved = true;
             break;
           }

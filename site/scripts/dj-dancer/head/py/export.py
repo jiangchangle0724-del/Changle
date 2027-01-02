@@ -33,6 +33,8 @@ wl=wide*(d['v'][:,:1]>0); wr=wide*(d['v'][:,:1]<=0)
 morphs={'blinkL':bk['blink_L']-wl,'blinkR':bk['blink_R']-wr,
  'soft':(E_('mouthSmile_L')+E_('mouthSmile_R'))*.62+(E_('mouthDimple_L')+E_('mouthDimple_R'))*.22+(E_('cheekSquint_L')+E_('cheekSquint_R'))*.25+(E_('mouthPress_L')+E_('mouthPress_R'))*.12,'smile':SM-seal,'cheek':E_('cheekSquint_L')+E_('cheekSquint_R'),'squint':E_('eyeSquint_L')+E_('eyeSquint_R'),'browUp':E_('browInnerUp_L')+E_('browInnerUp_R'),'browOut':E_('browOuterUp_L')+E_('browOuterUp_R'),
  'open':E_('jawOpen'),'upper':E_('mouthUpperUp_L')+E_('mouthUpperUp_R'),'lower':E_('mouthLowerDown_L')+E_('mouthLowerDown_R'),'stretch':E_('mouthStretch_L')+E_('mouthStretch_R'),'dimple':E_('mouthDimple_L')+E_('mouthDimple_R'),'pucker':E_('mouthPucker'),
+ # (only her films have these: one side at a time, her lower lip caught in her teeth, brows that frown)
+ 'smileL':E_('mouthSmile_L')*.9+E_('mouthDimple_L')*.35+E_('cheekSquint_L')*.55,'smileR':E_('mouthSmile_R')*.9+E_('mouthDimple_R')*.35+E_('cheekSquint_R')*.55,'squintL':E_('eyeSquint_L')+E_('cheekSquint_L')*.5,'squintR':E_('eyeSquint_R')+E_('cheekSquint_R')*.5,'browOutL':E_('browOuterUp_L'),'browOutR':E_('browOuterUp_R'),'browDown':E_('browDown_L')+E_('browDown_R'),'rollLow':E_('mouthRollLower'),'funnel':E_('mouthFunnel'),
  'lookD':E_('eyeLookDown_L')+E_('eyeLookDown_R'),'lookU':E_('eyeLookUp_L')+E_('eyeLookUp_R'),'close':E_('mouthClose')}
 morphs={k:beauty.morph(v0,q.astype(float)) for k,q in morphs.items()}
 def part(name,mats,uoff=0,flip=False):

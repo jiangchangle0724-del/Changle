@@ -112,8 +112,9 @@ Steve：「感觉她的舞步不够真实，可以学一些kpop 或者其他舞�
 
 | 舞 | 从哪来 | 能怎么用 |
 | --- | --- | --- |
-| `idol`、`idolb` | Unity 日本的 Unity-Chan 舞台秀「Candy Rock Star」（偶像团舞，140 拍，三个舞者各四分钟）：[unity3d-jp/unitychan-crs](https://github.com/unity3d-jp/unitychan-crs)，用的是 `C86unitychan_001_SAK01_Final.fbx` 和手指的 `Hand_expression.fbx` | 套到别的人物身上，只按 Asset Store 的条款：做进自己的作品可以，**动作文件本身不能传出去**。所以 FBX、`own-*.bin.gz`、`*.take.npz` 都不进仓库、不进 GitHub 的附件，仓库里只有画好的片子 |
-| `sway`、`silly`、`cool`、`fierce`、`calm`、`tender` | 微软 [Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)（MIT）的 `f_dancing_affective`、`silly`、`cool`、`aggressive`、`neutral`，`tender` 是 `m_dancing_sexy` 的前十六拍 | MIT，随便用 |
+| `idol`、`idolb`、`idolc` | Unity 日本的 Unity-Chan 舞台秀「Candy Rock Star」（偶像团舞，140 拍，三个舞者各四分钟）：[unity3d-jp/unitychan-crs](https://github.com/unity3d-jp/unitychan-crs)，用的是 `C86unitychan_001_SAK01_Final.fbx` 和手指的 `Hand_expression.fbx` | 套到别的人物身上，只按 Asset Store 的条款：做进自己的作品可以，**动作文件本身不能传出去**。所以 FBX、`own-*.bin.gz`、`*.take.npz` 都不进仓库、不进 GitHub 的附件，仓库里只有画好的片子 |
+| `sway`、`silly`、`cool`、`fierce`、`calm`、`tender` | 微软 [Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox)（MIT）的 `f_dancing_affective`、`silly`、`cool`、`aggressive`、`neutral`，`tender` 是 `m_dancing_sexy` 的前十六拍 | MIT，随便用（许可放在 `film/dances/LICENSE`，跟着文件走） |
+| `tease`、`melt`、`strut`、`closer`（1 月 1 日） | 还是 Rocketbox：一支舞或几段走路、转身、撩头发接起来（`act.py`），手、手指、往哪看由我们按拍子摆（`gest.py`） | 同上 |
 
 ```sh
 export FILM_WORK=~/dj-film MOTION=$FILM_WORK/motion                       # 都在仓库外面
@@ -126,6 +127,8 @@ python3 scripts/dj-dancer/film/watch.py look.jpg '{"outfit": "club", "dance": "o
 - 舞者在台上慢慢走开的那部分去掉（`home`），每一步落在哪就在落地的时候挪好，所以站着的脚不滑：站着的时间里每秒动 1.8 厘米（以前的莎莎舞是 52）。
 - 她自己的拍子（`beats.py`，12 月 31 日下午）：真人跳舞不是节拍器，这一步拖一点，那一步赶一点。以前把每支舞当成从第一张起匀速的，`sway` 连速度都填错了（写的 100 拍，她左右摆其实是 115 拍），胯永远落不在鼓点上。现在从动作里把每一拍找出来（胯最低、脚落地、整个人一停；摇摆的舞看胯摆到最边上），写进 `src/party/dj/film/beats.ts`，页面让歌的每一拍正好碰上她的一拍，两拍之间快慢差一点看不出来。
   准不准，拿有音乐的那场舞台秀验过：`MOTION=… python3 scripts/dj-dancer/mocap/beats.py --check 音乐.mp3`，三个舞者里 `003_NOT01` 正好踩在音乐上，只看动作找出来的拍子和音乐差不到 25 毫秒；我们用的 `001_SAK01` 在文件里整个早了 133 毫秒（三分之一拍），`beats.ts` 的 `EARLY` 补回来。换了舞或者重新剪过，跑一遍 `beats.py`，把它打出来的抄进去。
+- **自己编的几支（2027 年 1 月 1 日起）**，Steve：「和相衬的新舞蹈…可以让人物前进后退类似的，感觉人物像是能走出屏幕撩你的感觉」。`act.py` 把几段 Rocketbox 接成一段长的（每段对准上一段停下的地方，快慢、转向都能改）；`gest.py` 在上面摆手势：手去她自己头上、胸前、腰上的哪个点，手指什么形状（`point`、`hook` 是勾手指，`flat`、`give` 是飞吻，`bye`），什么时候回去；没摆的还是真人原来的动作。
+  - `tease.py`：慢摇（真人的 `sway` 左右反过来），手从锁骨滑到腰、撩起头发、勾手指、食指放唇上，都踩在拍子上；`melt` 是更慢的一支；`strut.py`：走台步过来，停在一步之外跳，再退回去；`closer.py`：走到屏幕前（`film/README.md`）。
 - 剪的时候用的拍子：舞台秀的音乐在动作开始后 2.0167 秒才响，第一拍再晚 0.239 秒，所以拍子在 2.256 + 0.42857 × n 秒。哪几段不会走出她那块地方、也不会背对大家太久：29.7 到 84.5 秒、115.4 到 142.8 秒、177 到 218 秒。
 - 哪首 K-pop 歌自己的编舞不照搬（那是人家的作品）；AIST、AIST++、Motorica、LAFAN1、FineDance 这些数据集不许商用，不用。
 

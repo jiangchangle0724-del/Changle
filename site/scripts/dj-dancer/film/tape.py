@@ -1,6 +1,6 @@
 """A film's pictures as one video track (H.264), for browsers that can read one picture of a video at a time (WebCodecs: an iPad's Safari since 16.4,
 Chrome, Edge): python3 tape.py [film ...] makes public/models/dancer/film/tape/<film>.tape of public/models/dancer/film/<film>.film; none named: every one
-that has none yet, or an older one. A third of the download, and above all a picture of a video holds Safari's page for a tenth of what a WebP does (Jan 1:
+that has none yet, or an older one. A path to a .film anywhere does too: one that's only to be there as a video (films.ts `video: true`). A third of the download, and above all a picture of a video holds Safari's page for a tenth of what a WebP does (Jan 1:
 6 to 12 ms each, 24 a second, on the thread YouTube's player shares with the page: its sound broke up; `scripts/ios_dj/heat/` measures it on a real Mac).
 The same file as a .film: a header's length, the header (JSON), the pictures one after another; the header's `video` says how they're packed. No picture needs
 one that comes after it (no B-frames), and every KEY-th stands on its own, so the page can start anywhere."""
@@ -29,7 +29,12 @@ def tape(head, pictures, out, crf=CRF):
     sps = U[0][U[0].index(b'\x00\x00\x01\x67')+4:][:3]; head = {**head, 'sizes': [len(x) for x in U], 'video': {'codec': 'avc1.'+sps.hex().upper(), 'key': KEY, 'high': high}}
     j = json.dumps(head, separators=(',', ':')).encode(); out.parent.mkdir(exist_ok=True); open(out, 'wb').write(struct.pack('<I', len(j))+j+b''.join(U)); return head
 def film(name):
-    head, L = read(OUT/f'{name}.film'); h = tape(head, (np.array(Image.open(io.BytesIO(x)).convert('RGB')) for x in L), TAPES/f'{name}.tape'); print(name, h['video']['codec'], round(sum(head['sizes'])/1e6, 2), 'MB ->', round(sum(h['sizes'])/1e6, 2), flush=True)
+    src = Path(name) if name.endswith('.film') else OUT/f'{name}.film'; name = src.stem; head, L = read(src); 
+    # (red stones all over her, right up at the glass, are fifteen megabytes as fine as the rest: none more than ten)
+    for crf in (CRF, CRF+3, CRF+6):
+        h = tape(head, (np.array(Image.open(io.BytesIO(x)).convert('RGB')) for x in L), TAPES/f'{name}.tape', crf)
+        if sum(h['sizes']) < 10e6: break
+    print(name, h['video']['codec'], round(sum(head['sizes'])/1e6, 2), 'MB ->', round(sum(h['sizes'])/1e6, 2), flush=True)
 if __name__ == '__main__':
     for n in sys.argv[1:] or sorted(p.stem for p in OUT.glob('*.film')):
         t = TAPES/f'{n}.tape'

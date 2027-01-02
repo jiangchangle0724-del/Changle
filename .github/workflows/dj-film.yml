@@ -1,8 +1,8 @@
 # 打碟's dancer (site/scripts/dj-dancer/film/): a film of her is hundreds of pictures drawn ahead by Blender, ten seconds each
-# on two cores. This draws them on eight of GitHub's machines at once, in minutes. For dances whose motion may be passed on
+# on two cores. This draws them on ten of GitHub's machines at once (the other ten are for everybody else's checks), a dance in minutes, a walk up to the glass, drawn bigger, in half an hour. For dances whose motion may be passed on
 # (film/dances/, MIT) in clothes that need nothing of her own work on Steve's side (not the silk gown): the rest is drawn where
 # their files are. Push a branch named claude/dj-draw-… with film/draw.json saying which films (`{"films": ["sway"]}`, as in
-# film/films.json); the finished files are the run's artifact `films` (`gh run download`). Free on a public repository.
+# film/films.json); with `"only": "20,206"` just those frames of each, as pictures to look at (the artifact `stills`); `"at_once": 6` on so many machines; `"again": <run>` makes the films once more from what that run drew (kept three days). The finished files are the run's artifact `films` (`gh run download`). Free on a public repository.
 # Nothing here goes live by itself.
 name: dj film
 
@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: dj-film-${{ github.ref }}
@@ -30,9 +31,12 @@ jobs:
   take:
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 90
     outputs:
       films: ${{ steps.which.outputs.films }}
+      only: ${{ steps.which.outputs.only }}
+      at_once: ${{ steps.which.outputs.at_once }}
+      again: ${{ steps.which.outputs.again }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -46,16 +50,24 @@ jobs:
         with:
           python-version: "3.13"
       - id: which
-        run: echo "films=$(python3 -c "import json; print(' '.join(json.load(open('draw.json'))['films']))")" >> "$GITHUB_OUTPUT"
-      - run: npm ci
+        run: |
+          echo "films=$(python3 -c "import json; print(' '.join(json.load(open('draw.json'))['films']))")" >> "$GITHUB_OUTPUT"
+          echo "only=$(python3 -c "import json; print(json.load(open('draw.json')).get('only', ''))")" >> "$GITHUB_OUTPUT"
+          echo "again=$(python3 -c "import json; print(json.load(open('draw.json')).get('again', ''))")" >> "$GITHUB_OUTPUT"
+          echo "at_once=$(python3 -c "import json; print(json.load(open('draw.json')).get('at_once', 10))")" >> "$GITHUB_OUTPUT"
+      - if: ${{ !steps.which.outputs.again }}
+        run: npm ci
         working-directory: site
-      - run: pip install -q numpy==2.5.3 pillow opencv-python-headless OpenEXR playwright==1.63.0 && python3 -m playwright install --with-deps chromium
+      - if: ${{ !steps.which.outputs.again }}
+        run: pip install -q numpy==2.5.3 scipy pillow opencv-python-headless OpenEXR playwright==1.63.0 && python3 -m playwright install --with-deps chromium
       - name: She dances them
+        if: ${{ !steps.which.outputs.again }}
         run: |
           (cd ../../.. && npx vite --port 5173 --host 127.0.0.1 --strictPort > /tmp/vite.log 2>&1 &)
           timeout 60 sh -c 'until curl -sf -o /dev/null http://127.0.0.1:5173/scripts/dj-dancer/film/page.html; do sleep 1; done'
-          python3 make.py ${{ steps.which.outputs.films }} --take
+          echo ${{ steps.which.outputs.films }} | tr ' ' '\n' | xargs -P 3 -I{} python3 make.py {} --take
       - uses: actions/upload-artifact@v5
+        if: ${{ !steps.which.outputs.again }}
         with:
           name: take
           path: dj-film/*.take.npz
@@ -63,14 +75,15 @@ jobs:
           compression-level: 1
 
   draw:
-    if: ${{ !github.event.repository.private }}
+    if: ${{ !github.event.repository.private && !needs.take.outputs.again }}
     needs: take
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 350
     strategy:
       fail-fast: false
+      max-parallel: ${{ fromJSON(needs.take.outputs.at_once) }}
       matrix:
-        k: [0, 1, 2, 3, 4, 5, 6, 7]
+        k: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     steps:
       - uses: actions/checkout@v5
         with:
@@ -85,7 +98,7 @@ jobs:
         with:
           name: take
           path: dj-film
-      - run: python3 make.py ${{ needs.take.outputs.films }} --draw ${{ matrix.k }}/8 | grep -v "Saved\|^$"
+      - run: python3 make.py ${{ needs.take.outputs.films }} --draw ${{ matrix.k }}/20 ${{ needs.take.outputs.only && format('--only {0}', needs.take.outputs.only) || '' }} | grep -v "Saved\|^$"
       - uses: actions/upload-artifact@v5
         with:
           name: frames-${{ matrix.k }}
@@ -96,11 +109,38 @@ jobs:
           retention-days: 3
           compression-level: 0
 
-  films:
-    if: ${{ !github.event.repository.private }}
+  # a few frames only: pictures of them
+  stills:
     needs: [take, draw]
+    if: ${{ !github.event.repository.private && needs.take.outputs.only }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install -q numpy==2.5.3 scipy pillow opencv-python-headless OpenEXR
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: frames-*
+          merge-multiple: true
+          path: dj-film
+      - run: |
+          mkdir -p "$GITHUB_WORKSPACE/out" && for d in "$FILM_WORK"/*-*/; do n=$(basename "$d"); python3 stills.py "$GITHUB_WORKSPACE/out/$n.jpg" $(ls "$d" | grep base.exr | sort | sed "s/^\([0-9]*\)\..*/$n:\1/"); done
+      - uses: actions/upload-artifact@v5
+        with:
+          name: stills
+          path: out/*.jpg
+          retention-days: 14
+
+  films:
+    needs: [take, draw]
+    if: ${{ !cancelled() && !github.event.repository.private && needs.take.result == 'success' && !needs.take.outputs.only && (needs.draw.result == 'success' || needs.take.outputs.again) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v5
         with:
@@ -114,9 +154,12 @@ jobs:
           pattern: "{take,frames-*}"
           merge-multiple: true
           path: dj-film
+          # (another run's: `again`)
+          run-id: ${{ needs.take.outputs.again || github.run_id }}
+          github-token: ${{ github.token }}
       - run: |
           for f in ${{ needs.take.outputs.films }}; do python3 make.py $f --films & done; wait
-          mkdir -p "$GITHUB_WORKSPACE/out" && for f in ${{ needs.take.outputs.films }}; do cp ../../../public/models/dancer/film/$f-*.film "$GITHUB_WORKSPACE/out/"; done; ls -la "$GITHUB_WORKSPACE/out"
+          mkdir -p "$GITHUB_WORKSPACE/out" && for f in ${{ needs.take.outputs.films }}; do for x in ../../../public/models/dancer/film/$f.film ../../../public/models/dancer/film/$f-[0-9].film; do [ ! -f "$x" ] || cp "$x" "$GITHUB_WORKSPACE/out/"; done; done; ls -la "$GITHUB_WORKSPACE/out"
       - uses: actions/upload-artifact@v5
         with:
           name: films

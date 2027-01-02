@@ -5,6 +5,7 @@ her, white: the page gives them the room's colour)."""
 import bpy, json, math, os, sys, time, numpy as np
 from mathutils import Matrix, Vector
 from mesh import weld, edges, finer
+import stuffs
 from where import *
 up = lambda p: np.stack([p[..., 0], -p[..., 2], p[..., 1]], -1)
 lin = lambda h, k=1.: tuple(k*((x/255/12.92) if x/255 <= .04045 else ((x/255+.055)/1.055)**2.4) for x in (int(h[i:i+2], 16) for i in (0, 2, 4)))+(1.,)
@@ -108,20 +109,33 @@ class Film:
         s.sub['person'] = (K_@Sm).tocsr(); s.pose_person(0)
     def pose_person(s, t): s.move('person', *s.both(lambda t: s.tucked(np.concatenate([s.at(n, t) for n in ('face', 'back', 'body')])[s.pfi], t), t))
     def off_her(s, n, k, X, t, by=.0034):
-        """a short skirt pushed out where her thigh comes through it (a leg lifted high, faster than the page's skirt follows)"""
-        if not n.startswith('skirt0') or s.G is not None or s.names.count('skirt1'): return X
-        from scipy.spatial import cKDTree; b = s.names.index('body')
+        """a short skirt pushed out where her thigh comes through it (a leg lifted high, faster than the page's skirt follows), or the shorts she has on under
+        it; not in the first centimetre under its seam. From a little under each place of it straight out: if what's met first is left by the back door, the place was inside her.
+        (Till Jan 2 by the nearest place on her: at the hem of her shorts that's their turned-in edge, which looks down; and never one with a second layer over it,
+        as the white satin has its lace: two holes in it, where her thighs are.) A wide gown of many layers hangs clear of her"""
+        if not n.startswith('skirt') or s.G is not None or s.names.count('skirt2'): return X
+        by += .0012*int(n[5])
+        from mathutils.bvhtree import BVHTree; b = s.names.index('body')
         if not hasattr(s, 'legs'):
-            r = s.get('body', 'rest'); on = (r[:, 1] > .5) & (r[:, 1] < .99) & (np.abs(r[:, 0]) < .26); f = s.Z[f'{b}_idx'].astype(int); s.legs = f[on[f].all(1)]
-            g = s.Z[f'{k}_idx'].astype(int); _, G, _ = weld(s.at(k, 0), g, 2e-5); e = np.concatenate([G[:, [0, 1]], G[:, [1, 2]], G[:, [2, 0]]]); e = np.unique(np.concatenate([e, e[:, ::-1]]), axis=0); s.near = e[e[:, 0] != e[:, 1]]
-        P, f = s.at(b, t), s.legs; A, B, C = P[f[:, 0]], P[f[:, 1]], P[f[:, 2]]; c = np.cross(B-A, C-A); N = np.zeros_like(P); [np.add.at(N, f[:, z], c) for z in range(3)]; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
-        _, j = cKDTree((A+B+C)/3).query(X, k=12); T = f[j]; A, B, C = P[T[..., 0]], P[T[..., 1]], P[T[..., 2]]; ab, ac, ap = B-A, C-A, X[:, None]-A; d1, d2, a, b_, c = [(x*y).sum(-1) for x, y in ((ab, ap), (ac, ap), (ab, ab), (ab, ac), (ac, ac))]; q = np.maximum(a*c-b_*b_, 1e-18); v, w = np.clip((c*d1-b_*d2)/q, 0, 1), np.clip((a*d2-b_*d1)/q, 0, 1); h = np.maximum(v+w, 1); v, w = v/h, w/h
-        Y = A+ab*v[..., None]+ac*w[..., None]; e = np.linalg.norm(X[:, None]-Y, axis=-1); i = e.argmin(1); r = np.arange(len(X)); T, v, w, Y = T[r, i], v[r, i], w[r, i], Y[r, i]; n_ = N[T[:, 0]]*(1-v-w)[:, None]+N[T[:, 1]]*v[:, None]+N[T[:, 2]]*w[:, None]; n_ /= np.maximum(np.linalg.norm(n_, axis=1, keepdims=True), 1e-12)
-        d = ((X-Y)*n_).sum(1); aside = np.linalg.norm(X-Y-d[:, None]*n_, axis=1); out = np.where((aside < .004) & (d > -.03) & (d < by), by-d, 0.); s.pushed = float(out.max(initial=0.)); s.through = int((out > by).sum())
-        if s.through == 0: return X     # (it only lies on her: that's how it hangs)
-        i, j = s.near.T; m = out
-        for _ in range(5): m = np.maximum(out, np.bincount(i, m[j], len(X))/np.maximum(np.bincount(i, minlength=len(X)), 1))
-        return X+n_*m[:, None]
+            r = s.get('body', 'rest'); on = (r[:, 1] > .5) & (r[:, 1] < 1.12) & (np.abs(r[:, 0]) < .26); f = s.Z[f'{b}_idx'].astype(int).reshape(-1, 3); s.legs = f[on[f].all(1)]; s.pants = s.names.index('shorts') if 'shorts' in s.names else None; s.hips = s.M['bones'].index('Hips')
+            if s.pants is not None: s.legs = np.concatenate([s.legs, s.Z[f'{s.pants}_idx'].astype(int).reshape(-1, 3)+len(r)])
+            s.woven = {}
+        if k not in s.woven:
+            q = s.Z.get(f'{k}_rest'); _, G, fi = weld((s.at(k, 0) if q is None else q).astype(float), s.Z[f'{k}_idx'].astype(int).reshape(-1, 3), 2e-5); e = np.concatenate([G[:, [0, 1]], G[:, [1, 2]], G[:, [2, 0]]]); e = e[e[:, 0] != e[:, 1]]; e, c = np.unique(np.sort(e, axis=1), axis=0, return_counts=True); rim = np.unique(e[c == 1])
+            p = s.at(k, 0)[fi]; h = np.linalg.inv(s.Z['bones'][0][s.hips]); y = (p@h[:3, :3].T+h[:3, 3])[:, 1]; seam = rim[y[rim] > y[rim].max()-.05]; w = np.linalg.norm(p[e[:, 0]]-p[e[:, 1]], axis=1); d = np.full(len(p), 9.); d[seam] = 0
+            for _ in range(8): np.minimum.at(d, e[:, 0], d[e[:, 1]]+w); np.minimum.at(d, e[:, 1], d[e[:, 0]]+w)     # how far down the cloth from its seam: only the first few centimetres matter
+            s.woven[k] = G, np.concatenate([e, e[:, ::-1]]), np.clip((d-.004)/.012, 0, 1)
+        P, (G, near, low) = s.at(b, t), s.woven[k]; P = P if s.pants is None else np.concatenate([P, s.at(s.pants, t)]); tree = BVHTree.FromPolygons(P.tolist(), s.legs.tolist())
+        A, B, C = X[G[:, 0]], X[G[:, 1]], X[G[:, 2]]; c = np.cross(B-A, C-A); N = np.zeros_like(X); [np.add.at(N, G[:, z], c) for z in range(3)]; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
+        q = X-np.array([X[:, 0].mean(), 0, X[:, 2].mean()]); N *= np.sign((N[:, [0, 2]]*q[:, [0, 2]]).sum()) or 1.; out = np.zeros(len(X)); O_ = X-N*by
+        for i in np.where(low > 0)[0]:
+            v = Vector(N[i]); _, m, _, d = tree.ray_cast(Vector(O_[i]), v, by+.03)
+            if d is not None and m.dot(v) > .15: out[i] = d*low[i]
+        s.pushed = float(out.max(initial=0.)); s.through = int((out > by).sum())
+        if not s.pushed: return X     # (always as far off her as that, not only once it's through: what lay half a millimetre off her was under her when it had been smoothed)
+        i, j = near.T; m = out
+        for _ in range(5): m = np.maximum(out, low*np.bincount(i, m[j], len(X))/np.maximum(np.bincount(i, minlength=len(X)), 1))
+        return X+N*m[:, None]
     def tucked(s, X, t):
         """where a silk gown falls open to her hip, her shorts under it show (look: shorts): her leg goes in under their hem, not through it"""
         if s.G is None or not s.O.get('shorts'): return X
@@ -177,7 +191,14 @@ class Film:
         def clear(ior, tint=1.): m, t, o = nodes(name); g = add(t, 'BsdfGlass', i={'IOR': ior, 'Roughness': 0., 'Color': (tint, tint, tint, 1)}); tr = add(t, 'BsdfTransparent'); lp = add(t, 'LightPath'); q = add(t, 'Math', operation='MAXIMUM', i={0: lp.outputs['Is Shadow Ray'], 1: lp.outputs['Is Diffuse Ray']}); x = add(t, 'MixShader', i={0: q.outputs[0], 1: g.outputs[0], 2: tr.outputs[0]}); t.links.new(x.outputs[0], o.inputs[0]); return m
         if k == 'eye':
             m, t, o = nodes('eye'); tx = add(t, 'TexImage', image=s.img('eye')); g = add(t, 'HueSaturation', i={'Color': tx.outputs[0], 'Saturation': 1.05, 'Value': O.get('eye', 1.25)}); p = add(t, 'BsdfPrincipled', i={'Base Color': g.outputs[0], 'Roughness': .55, 'Specular IOR Level': .1, 'Subsurface Weight': .35, 'Subsurface Radius': (1., .45, .35), 'Subsurface Scale': .0010}); t.links.new(p.outputs[0], o.inputs[0])
-        elif k == 'wet': m = clear(1.336)
+        elif k == 'wet':
+            m = clear(1.336); t = m.node_tree
+            if O.get('glint'):
+                # (the lamp in her eyes. Glass as thin as this mirrors one ray in forty: with a dozen rays a dot the lamp came out as grey over her irises. Worked out instead: where her eye would mirror it, it's there)
+                o = next(n for n in t.nodes if n.type == 'OUTPUT_MATERIAL'); was = o.inputs[0].links[0].from_socket; tc = add(t, 'TexCoord'); cam = add(t, 'LightPath').outputs['Is Camera Ray']; tot = None
+                for at, r, soft, k_ in (((-.30, .16, 1.), 11., 2.5, O['glint']), ((.34, -.50, 1.), 9., 6., O['glint']*.12)):
+                    at = np.array(up(np.array(at)))/np.linalg.norm(at); d = add(t, 'VectorMath', operation='DOT_PRODUCT', i={0: tc.outputs['Reflection'], 1: tuple(at)}); q = add(t, 'MapRange', interpolation_type='SMOOTHSTEP', i={0: d.outputs['Value'], 1: math.cos(math.radians(r+soft)), 2: math.cos(math.radians(max(r-soft, 0))), 3: 0., 4: k_}); tot = q.outputs[0] if tot is None else add(t, 'Math', operation='ADD', i={0: tot, 1: q.outputs[0]}).outputs[0]
+                e = add(t, 'Emission', i={'Color': lin('fffaf4'), 'Strength': add(t, 'Math', operation='MULTIPLY', i={0: tot, 1: cam}).outputs[0]}); t.links.new(add(t, 'AddShader', i={0: was, 1: e.outputs[0]}).outputs[0], o.inputs[0])
         elif k == 'tear': m = clear(1.33)
         elif k == 'lash': m, t, o = nodes('lash'); tx = add(t, 'TexImage', image=s.img('lash')); a = add(t, 'Math', operation='MULTIPLY', use_clamp=True, i={0: tx.outputs[1], 1: 1.15}); x = add(t, 'MixShader', i={0: a.outputs[0], 1: add(t, 'BsdfTransparent').outputs[0], 2: add(t, 'BsdfDiffuse', i={'Color': (.010, .007, .006, 1)}).outputs[0]}); t.links.new(x.outputs[0], o.inputs[0])
         elif k == 'teeth': m = plain(**{'Base Color': (.80, .75, .68, 1), 'Roughness': .18, 'Subsurface Weight': .5, 'Subsurface Scale': .0012, 'Coat Weight': .6})
@@ -193,6 +214,7 @@ class Film:
         elif k == 'gold': m = plain(**{'Base Color': (.93, .66, .36, 1), 'Metallic': 1., 'Roughness': .2})
         elif k == 'silver': m = plain(**{'Base Color': (.86, .87, .90, 1), 'Metallic': 1., 'Roughness': .18})
         elif k == 'nail': m = plain(**{'Base Color': lin(O.get('nail') or (r if len(r) == 6 else 'b3182f')), 'Roughness': .2, 'Coat Weight': 1., 'Coat Roughness': .03})
+        elif k in stuffs.KINDS: m = stuffs.KINDS[k](s, r)
         else: m = plain(**{'Base Color': (.6, .6, .62, 1), 'Roughness': .5})
         s.MATS[name] = m; return m
     def satin(s, col):
@@ -288,11 +310,20 @@ class Film:
     def hair(s):
         O = s.O; p0, take, each, s.hp, s.b0, s.b1, w_, names = strands(O.get('thin', 4), O.get('front', .055)); r = np.random.default_rng(4); r.random(len(p0)//24+1)
         # (one in `thin` of them drawn, thicker by as much)
+        if O.get('fine', 1) > 1: each, w_ = s.finer_hair(O['fine'], O.get('frizz', 1.), each, w_); take = np.repeat(take, O['fine'])
         s.hw = w_[..., None]; nm = list(s.M['bones']); s.hb = [nm.index(q) for q in names]; n, k = s.hp.shape[:2]; hc = bpy.data.hair_curves.new('hair'); hc.add_curves([k]*n); u = np.linspace(0, 1, k); rad = O.get('hair_mm', .05)/1000*np.interp(u, [0, .04, .7, 1.], [.75, 1., .85, .25]); R_ = rad[None]*np.sqrt(each)[:, None]*r.uniform(.8, 1.2, (n, 1)); hc.points.foreach_set('radius', R_.astype(np.float32).ravel())
         # (a guide's hairs are nearly of one colour and the next guide's a little darker or lighter: from across a room that's what says hair)
         at = take//24; lk = r.random(at.max()+1)[at]*.7+r.random((at.max()+1)*4)[at*4+np.arange(n) % 4]*.3; q_ = hc.attributes.new('lock', 'FLOAT', 'CURVE'); q_.data.foreach_set('value', lk.astype(np.float32))
+        # (and the strands within a lock, a millimetre or two of hairs that lie together: each catches the light a little higher or lower on her, which near by is what hair looks like)
+        ts = r.random((at.max()+1)*6)[at*6+(take//4) % 6]; q_ = hc.attributes.new('tress', 'FLOAT', 'CURVE'); q_.data.foreach_set('value', ts.astype(np.float32))
         m, t, o = nodes('hair'); lk = add(t, 'Attribute', attribute_name='lock').outputs['Fac']; way = lambda mid, by: add(t, 'MapRange', i={0: lk, 1: 0., 2: 1., 3: mid-by, 4: mid+by}).outputs[0]; ml = O.get('melanin', .93); st = O.get('streak', .15)
-        h = add(t, 'BsdfHairPrincipled', model='CHIANG', parametrization='MELANIN', i={'Melanin': way(ml-st*.35, st), 'Melanin Redness': O.get('red', .30), 'Roughness': way(O.get('hr', .18), st*.25), 'Radial Roughness': O.get('hrr', .30), 'Random Color': .22, 'Random Roughness': .2, 'IOR': 1.55, 'Offset': math.radians(2.6)}); t.links.new(h.outputs[0], o.inputs[0]); hc.materials.append(m); s.hob = bpy.data.objects.new('hair', hc); s.S.collection.objects.link(s.hob); s.S.cycles_curves.shape = 'RIBBONS'; s.S.cycles_curves.subdivisions = 2; s.pose_hair(0)
+        h = add(t, 'BsdfHairPrincipled', model='CHIANG', parametrization='MELANIN', i={'Melanin': way(ml-st*.35, st), 'Melanin Redness': O.get('red', .30), 'Roughness': way(O.get('hr', .18), st*.25), 'Radial Roughness': O.get('hrr', .30), 'Random Color': .22, 'Random Roughness': .2, 'IOR': 1.55, 'Offset': add(t, 'MapRange', i={0: add(t, 'Attribute', attribute_name='tress').outputs['Fac'], 1: 0., 2: 1., 3: math.radians(2.6-O.get('tress', 0.)), 4: math.radians(2.6+O.get('tress', 0.))}).outputs[0]}); t.links.new(h.outputs[0], o.inputs[0]); hc.materials.append(m); s.hob = bpy.data.objects.new('hair', hc); s.S.collection.objects.link(s.hob); s.S.cycles_curves.shape = 'RIBBONS'; s.S.cycles_curves.subdivisions = 2; s.pose_hair(0)
+    def finer_hair(s, n, frizz, each, w):
+        """each hair of them `n` finer ones, a little apart and each with its own small waves; a few that got away: for when she's near"""
+        r = np.random.default_rng(8); m, k = s.hp.shape[:2]; u = np.linspace(0, 1, k); M = m*n; way = lambda a: r.normal(0, 1, (M, 3))[:, None]*a[None, :, None]
+        d = way(np.interp(u, [0, .1, .5, 1.], [.00035, .0008, .0011, .0022]))*frizz**.5
+        for f0, a in ((2.2, .0009), (5., .0006), (11., .00028)): f, ph = f0*r.uniform(.7, 1.4, (M, 1, 3)), r.uniform(0, 6.283, (M, 1, 3)); d += np.sin(6.283*f*u[None, :, None]+ph)*r.normal(0, a, (M, 1, 3))*np.interp(u, [0, .12, 1.], [0, 1., 1.6])[None, :, None]*frizz
+        away = r.random(M) < .035; d[away] *= np.interp(u, [0, .2, 1.], [1., 2.2, 3.6])[None, :, None]; s.hp = (np.repeat(s.hp, n, 0)+d).astype(np.float32); s.b0, s.b1 = np.repeat(s.b0, n, 0), np.repeat(s.b1, n, 0); return np.repeat(each, n)/n, np.repeat(w, n, 0)
     def pose_hair(s, t):
         q, v = s.both(lambda t: s.hairs(np.asarray(s.Z['bones'][t])), t); d = s.hob.data; d.points.foreach_set('position', up(q).astype(np.float32).ravel())
         if v is not None: s.fast(d, v.reshape(-1, 3))
@@ -303,7 +334,7 @@ class Film:
         return q
     # ------------------------------------------------------------ the light on her, the camera
     def area(s, at, to, size, watt, col, group):
-        l = bpy.data.lights.new(group, 'AREA'); l.shape = 'DISK'; l.size = size; l.energy = watt; l.color = col[:3]; q = bpy.data.objects.new(group, l); at, to = Vector(up(np.array(at, float))), Vector(up(np.array(to, float))); q.location = at; q.rotation_euler = (to-at).to_track_quat('-Z', 'Y').to_euler(); s.S.collection.objects.link(q); q.lightgroup = group; q.visible_camera = False; return q
+        l = bpy.data.lights.new(group, 'AREA'); l.shape = 'DISK'; l.size = size; l.energy = watt; l.color = col[:3]; q = bpy.data.objects.new(group, l); at, to = Vector(up(np.array(at, float))), Vector(up(np.array(to, float))); q.location = at; q.rotation_euler = (to-at).to_track_quat('-Z', 'Y').to_euler(); s.S.collection.objects.link(q); q.lightgroup = group; q.visible_camera = False; s.rig = getattr(s, 'rig', []); s.rig.append((q, at)); return q
     def light(s):
         # (`split`, to find their balance: each light a picture of its own)
         O = s.O; L = {'key': 56, 'key_size': .75, 'key_at': (-.45, .85, 2.25), 'fill': 16, 'under': 9, 'rim': 60, 'top': 9, 'room': .22, 'eye': 7, **O.get('light', {})}; vl = s.S.view_layers[0]; one = (lambda n: n) if O.get('split') else (lambda n: 'rim' if n == 'rim' else 'base'); s.groups = ('key', 'fill', 'under', 'top', 'eye', 'room', 'rim') if O.get('split') else ('base', 'rim'); [vl.lightgroups.add(name=n) for n in s.groups]; e = O.get('eyes', 1.60); face = (0, e-.02, .05); body = (0, e-.45, 0); k = L['key_at']
@@ -311,6 +342,7 @@ class Film:
         s.area((k[0], e+k[1], k[2]), (0, e-.18, 0), L['key_size'], L['key'], lin('fff1e6'), one('key')); s.area((1.9, e+.05, 2.3), body, 1.7, L['fill'], lin('ffe9ec'), one('fill')); s.area((.1, e-1.0, 2.1), (0, e-.3, 0), 1.2, L['under'], lin('ffe6da'), one('under')); s.area((.15, e+1.25, -.75), (0, e, 0), .7, L['top'], lin('fff0e4'), one('top'))
         # (what her eyes mirror: a window up on one side, a low soft one: only the wet of her eyes sees them)
         only = bpy.data.collections.new('wet'); [only.objects.link(s.obs[f'wet{e_}']) for e_ in range(2)]
+        for e_ in range(2): s.obs[f'wet{e_}'].lightgroup = one('eye')     # (its glint is light too: of no group, it was in neither picture)
         for at, sz, sy, w_ in (((-.42, e+.55, .95), .55, .70, L['eye']), ((.55, e-.38, 1.0), .7, .28, L['eye']*.10)):
             q = s.area(at, (0, e, .08), sz, w_, lin('fdfaff'), one('eye')); q.data.shape = 'RECTANGLE'; q.data.size_y = sy; q.light_linking.receiver_collection = only
         s.area((-1.75, e+.45, -1.6), (0, e-.4, 0), .75, L['rim'], (1, 1, 1), 'rim'); s.area((1.85, e+.35, -1.6), (0, e-.4, 0), .75, L['rim'], (1, 1, 1), 'rim')
@@ -318,12 +350,22 @@ class Film:
     def camera(s):
         """where the TV page's own camera stands (Dancer3D.tsx): she's as big on the stage as the figure drawn there; HIGH_M in film/draw.ts is what it sees at her feet"""
         O = s.O; cam = bpy.data.cameras.new('c'); co = s.co = bpy.data.objects.new('c', cam); s.S.collection.objects.link(co); s.S.camera = co; cam.sensor_fit = 'VERTICAL'; cam.clip_start = .05; x, y, z, tx, ty, fov = O.get('cam', CAM); at, to = Vector(up(np.array([x, y, z], float))), Vector(up(np.array([tx, ty, 0.], float))); co.location = at; co.rotation_euler = (to-at).to_track_quat('-Z', 'Y').to_euler(); cam.angle = math.radians(fov)
+        s.box = s.Z.get('box')
+        if s.box is not None: e = s.M['eye_at']; co.location = Vector(up(np.array(e, float))); co.rotation_euler = Vector((0, 1, 0)).to_track_quat('-Z', 'Z').to_euler(); s.aim(0)
         if O.get('dof'): cam.dof.use_dof = True; cam.dof.focus_distance = (co.location-Vector(up(np.array([0, O.get('eyes', 1.6), .09])))).length; cam.dof.aperture_fstop = O['dof']
+    def lit(s, t):
+        """the lights go with her, a little after her (left where she dances, she walked out of them)"""
+        if not hasattr(s, 'floor'): from box import even; s.floor = even(s.Z['ground'].astype(float), 7.)
+        x, z = s.floor[t]
+        for q, at in s.rig: q.location = at+Vector((x, -z, 0))
+    def aim(s, t):
+        """the camera where it stands, seeing just this frame's part of what it sees (box.py)"""
+        c, (x, y, h) = s.co.data, s.box[t]; c.angle = 2*math.atan(h/2/s.M['eye_at'][2]); c.shift_x, c.shift_y = x/h, y/h
     def layers(s):
         """the two lights' pictures, each cleaned of its noise, as they are (linear)"""
         S = s.S; vl = S.view_layers[0]; vl.cycles.denoising_store_passes = True; soft = s.O.get('shutter', .4); vl.use_pass_vector = vl.use_pass_z = True; g = bpy.data.node_groups.new('c', 'CompositorNodeTree'); S.compositing_node_group = g; r = g.nodes.new('CompositorNodeRLayers'); r.scene = S; bpy.context.view_layer.update(); outs = {o.name: o for o in r.outputs}; s.fo = []
         for n in s.groups:
-            src = next(o for k, o in outs.items() if k.lower().replace(' ', '_') == f'combined_{n}'); d = g.nodes.new('CompositorNodeDenoise'); g.links.new(src, d.inputs['Image']); g.links.new(outs['Denoising Albedo'], d.inputs['Albedo']); g.links.new(outs['Denoising Normal'], d.inputs['Normal']); d.inputs['Prefilter'].default_value = 'Fast'; f = g.nodes.new('CompositorNodeOutputFile'); f.format.media_type = 'IMAGE'; f.format.file_format = 'OPEN_EXR'; f.format.color_mode = 'RGBA'; f.format.color_depth = '16'; f.format.exr_codec = 'ZIP'; f.file_output_items.new('RGBA', n); a = g.nodes.new('CompositorNodeSetAlpha'); a.mode if False else None
+            src = next(o for k, o in outs.items() if k.lower().replace(' ', '_') == f'combined_{n}'); d = g.nodes.new('CompositorNodeDenoise'); g.links.new(src, d.inputs['Image']); g.links.new(outs['Denoising Albedo'], d.inputs['Albedo']); g.links.new(outs['Denoising Normal'], d.inputs['Normal']); d.inputs['Prefilter'].default_value = s.O.get('prefilter', 'Fast'); f = g.nodes.new('CompositorNodeOutputFile'); f.format.media_type = 'IMAGE'; f.format.file_format = 'OPEN_EXR'; f.format.color_mode = 'RGBA'; f.format.color_depth = '16'; f.format.exr_codec = 'ZIP'; f.file_output_items.new('RGBA', n); a = g.nodes.new('CompositorNodeSetAlpha'); a.mode if False else None
             g.links.new(d.outputs[0], a.inputs['Image']); g.links.new(outs['Alpha'], a.inputs['Alpha']); end = a.outputs[0]
             # (what a film camera's open shutter does to what moves: from how far each point went, not by tracing it, which takes twice as long)
             if soft: q = g.nodes.new('CompositorNodeVecBlur'); g.links.new(end, q.inputs['Image']); g.links.new(outs['Vector'], q.inputs['Speed']); g.links.new(next(o for k, o in outs.items() if k in ('Depth', 'Z')), q.inputs['Z']); q.inputs['Samples'].default_value = 32; q.inputs['Shutter'].default_value = soft; end = q.outputs[0]
@@ -340,16 +382,17 @@ class Film:
         s.sub['gown'] = K.tocsr() if s.sub.get('gown') is None else (s.sub['gown']@K).tocsr()
     def frame(s, t):
         """her at frame t of the take"""
+        if s.box is not None: s.aim(t); s.lit(t)
         s.pose_person(t); s.pose_eyes(t); s.pose_hair(t)
         for n, k, fi in s.simple: s.move(n, *s.both(lambda t: s.off_her(n, k, s.at(k, t)[fi], t), t))
         if s.G is not None: s.move('gown', *s.both(lambda t: s.G['P'][t].astype(float), t))
     def where(s):
         """the part of the picture she's in, with room for what's soft round her, in pixels from its left and its top (whole eights: what's drawn is the same cut or not)"""
-        S = s.S; w, h = S.render.resolution_x, S.render.resolution_y; M = np.array(s.co.matrix_world.inverted()); k = h/2/math.tan(s.co.data.angle/2); lo, hi = [], []
+        S = s.S; w, h = S.render.resolution_x, S.render.resolution_y; M = np.array(s.co.matrix_world.inverted()); k = h/2/math.tan(s.co.data.angle/2); sx, sy = s.co.data.shift_x*h, s.co.data.shift_y*h; lo, hi = [], []
         for n, o in s.obs.items():
             if o.type != 'MESH' or n.startswith('wet'): continue
-            x = np.empty(len(o.data.vertices)*3, np.float32); o.data.vertices.foreach_get('co', x); x = x.reshape(-1, 3)[::3]@M[:3, :3].T+M[:3, 3]; q = np.stack([w/2-x[:, 0]/x[:, 2]*k, h/2+x[:, 1]/x[:, 2]*k], 1); lo.append(q.min(0)); hi.append(q.max(0))
-        x = np.empty(len(s.hob.data.points)*3, np.float32); s.hob.data.points.foreach_get('position', x); x = x.reshape(-1, 3)[::7]@M[:3, :3].T+M[:3, 3]; q = np.stack([w/2-x[:, 0]/x[:, 2]*k, h/2+x[:, 1]/x[:, 2]*k], 1); lo.append(q.min(0)); hi.append(q.max(0))
+            x = np.empty(len(o.data.vertices)*3, np.float32); o.data.vertices.foreach_get('co', x); x = x.reshape(-1, 3)[::3]@M[:3, :3].T+M[:3, 3]; x = x[x[:, 2] < -.05]; q = np.stack([w/2-x[:, 0]/x[:, 2]*k-sx, h/2+x[:, 1]/x[:, 2]*k+sy], 1); lo.append(q.min(0)); hi.append(q.max(0))
+        x = np.empty(len(s.hob.data.points)*3, np.float32); s.hob.data.points.foreach_get('position', x); x = x.reshape(-1, 3)[::7]@M[:3, :3].T+M[:3, 3]; q = np.stack([w/2-x[:, 0]/x[:, 2]*k-sx, h/2+x[:, 1]/x[:, 2]*k+sy], 1); lo.append(q.min(0)); hi.append(q.max(0))
         a, b = np.min(lo, 0)-20, np.max(hi, 0)+20; a = np.maximum(np.floor(a/8)*8, 0).astype(int); b = np.minimum(np.ceil(b/8)*8, [w, h]).astype(int); return int(a[0]), int(a[1]), int(b[0]), int(b[1])
     def shoot(s, out):
         d, b = os.path.split(os.path.abspath(out)); os.makedirs(d, exist_ok=True)

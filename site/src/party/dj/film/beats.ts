@@ -22,9 +22,13 @@ const OWN: Record<string, readonly number[]> = {
   calm: [13, 100, 184, 266, 354, 445, 536, 627, 716, 801, 886, 972, 1058, 1149, 1243, 1338, 1435],
   // 68.5 a minute; a beat of hers is 0.88 to 1.07 of that
   tender: [0, 77, 169, 263, 353, 442, 532, 623, 715, 807, 896, 983, 1070, 1154, 1234, 1315, 1401],
+  // the same dance, all of it. 69.5 a minute; a beat of hers is 0.86 to 1.08 of that
+  melt: [0, 78, 170, 263, 353, 443, 532, 624, 716, 807, 896, 984, 1071, 1154, 1234, 1316, 1401, 1488, 1575, 1659, 1742, 1827, 1913, 1996, 2071],
+  // (her hips and feet are `sway`'s, in a mirror: scripts/dj-dancer/mocap/tease.py)
+  tease: [17, 69, 122, 176, 231, 286, 340, 392, 443, 493, 543, 594, 645, 700, 756, 812, 868, 922, 976, 1032, 1087, 1139, 1190, 1238, 1287, 1335, 1384, 1433, 1481, 1530, 1581, 1635, 1690],
 };
 /** Dances in even time whose beats come this much before the ones they were cut on, in beats: danced to music, but filed ahead of it; or cut from a recording with none. */
-const EARLY: Record<string, number> = { idol: 0.31, idolb: 0.31, ballet3: 0.36 };
+const EARLY: Record<string, number> = { idol: 0.31, idolb: 0.31, idolc: 0.31, ballet3: 0.36 };
 
 /** A dance's own tempo, by its own beats (null: as it was filed). */
 export function ownBpm(dance: string): number | null {

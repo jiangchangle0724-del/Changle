@@ -37,6 +37,7 @@ import {
   QUEUE_MAX,
   REQ_CHARS,
   CHEER,
+  CLOSER,
   GIFT,
   BDAY_WORDS,
   SET_PHASES,
@@ -103,6 +104,10 @@ function fresh(set: number): RoomState {
     danmuOn: true,
     danmuAt: {},
     dancer: true,
+    closerAt: 0,
+    walks: false,
+    wearAt: 0,
+    wear: 0,
     sfxAt: {},
     sfxLast: [],
     cheerAt: {},
@@ -144,6 +149,10 @@ function norm(s: RoomState): RoomState {
   s.danmuOn ??= true;
   s.danmuAt ??= {};
   s.dancer ??= true;
+  s.closerAt ??= 0;
+  s.walks ??= false;
+  s.wearAt ??= 0;
+  s.wear ??= 0;
   s.sfxAt ??= {};
   s.sfxLast ??= [];
   s.cheerAt ??= {};
@@ -1521,6 +1530,8 @@ export const dj: GameDef<RoomState> = {
         next.danmuOn = s.danmuOn;
         next.danmuN = s.danmuN;
         next.dancer = s.dancer;
+        next.wear = s.wear;
+        next.walks = s.walks;
         next.autoNext = s.autoNext;
         next.first = s.first;
         next.plan = s.plan;
@@ -1679,6 +1690,18 @@ export const dj: GameDef<RoomState> = {
         s.dancer = on;
         return;
       }
+      case "closer":
+        // 叫她过来 (Jan 1): she walks up to the glass; the big screen knows whether she can just now
+        if (!s.dancer || !s.walks || !playing(s.phase) || api.now - s.closerAt < CLOSER.gapMs) return api.quiet();
+        s.closerAt = api.now;
+        api.fx("closer", pid);
+        return;
+      case "wear":
+        // 换一套: she puts on something else, for every song from now on
+        if (!s.dancer || !playing(s.phase) || api.now - s.wearAt < CLOSER.wearGapMs) return api.quiet();
+        s.wearAt = api.now;
+        s.wear = (s.wear + 1) % 840;
+        return;
       case "autonext": {
         // anyone: 歌单空了自动续歌 on or off (off: the speaker's pick waiting goes)
         const on = g.on === true;
@@ -1743,6 +1766,13 @@ export const dj: GameDef<RoomState> = {
           resets: s.speaker.resets + Math.round(resets),
           seconds: s.speaker.seconds + Math.round(seconds),
         };
+        return true;
+      }
+      case "walks": {
+        // the dancer's walk up to the glass: what this screen can show
+        const can = g.can === true;
+        if (!fromSpeaker(s, sid, api) || s.walks === can) return false;
+        s.walks = can;
         return true;
       }
       case "grid": {
@@ -2231,6 +2261,9 @@ export const dj: GameDef<RoomState> = {
       danmu: s.danmu.filter((l) => api.now - l.at < DANMU.freshMs),
       danmuOn: s.danmuOn,
       dancer: s.dancer,
+      closer: s.closerAt,
+      walks: s.walks,
+      wear: s.wear,
       autoNext: s.autoNext,
       boil: s.boil,
       first: { list: s.first.list, done: s.first.done, on: s.first.on, ...(s.first.here ? { off: tableClock(s, api) ?? undefined } : {}) },

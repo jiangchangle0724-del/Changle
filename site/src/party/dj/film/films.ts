@@ -2,7 +2,7 @@
  * Her films: which there are, and which one goes with the music now. Made by site/scripts/dj-dancer/film (README there), each
  * one dance (dances.ts) in one outfit, a loop of whole bars; played on the song's beat like the dances on the page.
  */
-import { cutOf, DANCE_BEATS, danceRate, DANCER_DIR, DANCES, type Look } from "../dancer/dances";
+import { cutOf, DANCE_BEATS, danceRate, DANCER_DIR, DANCES, numberOf, type Look } from "../dancer/dances";
 import { beatAt, ownBeats, ownBpm, placeAt } from "./beats";
 
 export type FilmId = {
@@ -23,7 +23,15 @@ export type FilmId = {
   beats?: number;
   /** One that goes round: how many beats a round is. She goes round twice at the most before the next dance. */
   loop?: number;
+  /** Only made as a video (tape.ts): a browser that can't read one picture of a video at a time doesn't have it. */
+  video?: true;
 };
+/** A longer dance's films in one outfit, one after another. */
+const whole = (dance: string, wears: string, looks: readonly Look[], bpm: number, parts: number, beats: number): FilmId[] =>
+  Array.from({ length: parts }, (_, k) => ({ id: `${dance}-${wears}-${k + 1}`, dance, wears, looks, bpm, part: k + 1, beats, video: true as const }));
+/** The soft ones and the hard ones of the new clothes (WARDROBE below). */
+const SOFT = ["slip", "ballet"] as const;
+const HARD = ["mesh", "chain", "fringe"] as const;
 export const FILMS: readonly FilmId[] = [
   { id: "silk-ballet", dance: "ballet3", wears: "silk-red", looks: ["sweet"], idle: true, loop: 8 },
   { id: "cloud-ballet", dance: "ballet3", wears: "cloud", looks: ["sweet"], loop: 8 },
@@ -66,17 +74,58 @@ export const FILMS: readonly FilmId[] = [
   { id: "cool-1", dance: "cool", wears: "club", looks: ["club"], bpm: 147.5, part: 1 },
   { id: "fierce-1", dance: "fierce", wears: "club", looks: ["club"], bpm: 153.5, part: 1, beats: 20 },
   { id: "fierce-2", dance: "fierce", wears: "club", looks: ["club"], bpm: 153.5, part: 2, beats: 20 },
+  // (Jan 1, Steve: "多设计中国网上比较火的几套纯欲风的服装，和西方性感裸露一点的衣服，和相衬的新舞蹈…可以让人物前进后退类似的": two slow ones and a runway she walks down to you and
+  // back, a face of its own for each, in six new outfits. As video only: a quarter of the download, and a folder of pictures is big enough)
+  ...SOFT.flatMap((w) => [...whole("melt", w, ["sweet"], 68.6, 3, 8), ...whole("calm", w, ["sweet"], 67, 2, 8)]),
+  ...["slip", "ballet", "halter", "party"].flatMap((w) => [...whole("tease", w, ["party"], 113.5, 2, 16), ...whole("strut", w, ["party"], 109.1, 2, 16)]),
+  ...whole("sway", "halter", ["party"], 100, 2, 16),
+  ...HARD.flatMap((w) => [...whole("tease", w, ["party", "club"], 113.5, 2, 16), ...whole("strut", w, ["party", "club"], 109.1, 2, 16), ...whole("cool", w, ["club"], 147.5, 1, 32), ...whole("fierce", w, ["club"], 153.5, 2, 20)]),
+  // (the stage show's third stretch: only finished pictures of it may be here, LICENSES.md)
+  ...whole("idolc", "chain", ["club"], 140, 3, 32),
 ];
+/**
+ * She comes up to the glass, calls you with a finger, winks, blows a kiss and goes back (Jan 1, Steve: "感觉人物像是能走出屏幕撩你的感觉"). Not a dance to a song:
+ * put in between two (DancerFilm.tsx), once a song by itself and when somebody at the table asks. One for each thing she wears; where there's none she changes for it.
+ */
+export const ACT_BPM = 109.1;
+export const ACTS: readonly FilmId[] = ["slip", "ballet", "halter", "mesh", "chain", "fringe", "party"].map((w) => ({ id: `closer-${w}-1`, dance: "closer", wears: w, looks: [], bpm: ACT_BPM, part: 1, beats: 32, video: true }));
+/** The kiss she blows you lands on the glass (Coach.tsx; the print: scripts/dj-dancer/kiss.py): the beat of her walk her hand leaves her lips on. */
+export const KISS = { beat: 18.9, file: `${DANCER_DIR}/film/kiss.webp?v=1` } as const;
+/** what she changes into for it: from a long gown, the leather, the qipao */
+const FOR_IT: Record<string, string> = { "silk-red": "slip", cloud: "slip", club: "mesh", qipao: "halter" };
+export const actIn = (wears: string): FilmId => ACTS.find((f) => f.wears === (FOR_IT[wears] ?? wears)) ?? ACTS[0];
+/** How many of its beats go to one of a song's: her steps on the song's beats (or on every other one, or two to each) where that's near how fast she walked; else just as fast as she walked. */
+export function actRate(bpm: number): number {
+  for (const k of [1, 0.5, 2]) {
+    const x = (bpm * k) / ACT_BPM;
+    if (x > 0.82 && x < 1.2) return k;
+  }
+  return ACT_BPM / bpm;
+}
 /** Films still in the folder that no song has any more: what the small stand-in picture of a party is made of (DancerLoop.tsx). (The other five went on Jan 1, Steve: "删掉".) */
 export const RETIRED: readonly string[] = ["party-rumba"];
 /** Which making of the films this is, in their addresses (tests/dancer-film.test.ts says what to write when they've changed). */
 export const FILMS_MADE = "b0aa4122";
 export const filmFile = (id: string) => `${DANCER_DIR}/film/${id}.film?v=${FILMS_MADE}`;
 /** The same film as one video track (tape.ts), and which making of those this is. */
-export const TAPES_MADE = "939d3f2f";
+export const TAPES_MADE = "4140a59e";
 export const tapeFile = (id: string) => `${DANCER_DIR}/film/tape/${id}.tape?v=${TAPES_MADE}`;
-/** What she wears in the films for a cut of the figure drawn on the page (the song's: dances.ts outfitFor) no film of a dance is in. */
-const WEARS: Record<string, string> = { gown: "silk-red", qipao: "silk-red" };
+/** What she wears in the films for a cut of the figure drawn on the page (the song's: dances.ts outfitFor) no film of a dance is in; and for one that's only on video, where that can't be played. */
+const WEARS: Record<string, string> = { gown: "silk-red", qipao: "silk-red", slip: "silk-red", ballet: "cloud", halter: "qipao", mesh: "club", chain: "party", fringe: "party" };
+/**
+ * What she wears, by what the music is like (Jan 1): the soft ones to a slow song or an easy one (milk-white satin with lace; a dancer's rose corset and a
+ * skirt you see through; a halter of green brocade, the new Chinese way), the hard ones to a fast one (black mesh and bandage; silver chain; red stones with a
+ * fringe), what she had before among them. One song, one outfit; `turn`: how many times the table has asked her to change.
+ */
+export const WARDROBE: Record<Look, readonly string[]> = {
+  sweet: ["cloud", "slip", "silk-red", "ballet"],
+  party: ["slip", "halter", "fringe", "party", "ballet", "chain", "qipao", "mesh"],
+  club: ["mesh", "chain", "club", "fringe"],
+};
+export function wearFor(look: Look, song: string | null, turn = 0): string {
+  const list = WARDROBE[look];
+  return list[((song ? numberOf(song) : 0) + turn) % list.length];
+}
 /** A film's dance's own tempo: as she danced it, or as it was cut. */
 const danceOf = (dance: string): { bpm: number; slow?: number } => {
   const own = FILMS.find((f) => f.dance === dance && f.bpm);
@@ -101,6 +150,16 @@ const STAND: Readonly<Record<string, number>> = {
   "silly qipao": 0.03,
   "idol club": 0.1,
   "idolb club": 0.1,
+  "idolc chain": 0.13,
+  "melt slip": 0.12,
+  "melt ballet": 0.12,
+  "strut slip": 0.06,
+  "strut ballet": 0.06,
+  "strut halter": 0.06,
+  "strut party": 0.06,
+  "strut mesh": 0.06,
+  "strut chain": 0.06,
+  "strut fringe": 0.06,
 };
 export const standOf = (f: Pick<FilmId, "dance" | "wears">): number => STAND[`${f.dance} ${f.wears}`] ?? 0;
 /** The dances and outfits that have such a place (the test looks that each is one of hers). */
@@ -132,8 +191,8 @@ const fineFor = (look: Look) => (look === "sweet" ? 0.45 : 0.35);
  * What the song wears, if two of the look's dances that look fine at its tempo have been filmed in it; or else the outfit most
  * have. All of those that look fine, the nearest first (at a tempo fewer than two do, the nearest few).
  */
-function dancesFor(look: Look, bpm: number, outfit: string): { dance: string; wears: string }[] {
-  const mine = FILMS.filter((f) => f.looks.includes(look));
+function dancesFor(look: Look, bpm: number, outfit: string, video: boolean): { dance: string; wears: string }[] {
+  const mine = FILMS.filter((f) => f.looks.includes(look) && (video || !f.video));
   const all = [...new Set(mine.map((f) => f.dance))].map((dance) => ({ dance, ...filmRate({ dance }, bpm) })).sort((x, y) => x.off - y.off);
   // (a lively song isn't danced to at half its time where two dances go with it as it is; a slow one may be)
   const fine = fineFor(look);
@@ -152,16 +211,16 @@ function dancesFor(look: Look, bpm: number, outfit: string): { dance: string; we
 /** One turn of what she dances to a song: a dance (all its films, one after another), how it goes to the song, and how many of the song's beats it's on. */
 type Turn = { films: readonly FilmId[]; rate: 1 | 0.5; beats: number };
 /** Her turns over a song at `bpm`, one after another and round again: all of a longer dance, one that goes round twice at the most (and eight bars at the most); in what this song wears (`outfit`, as dances.ts has it) where it's been filmed in that. */
-function turnsFor(look: Look, bpm: number, outfit: string): Turn[] {
+function turnsFor(look: Look, bpm: number, outfit: string, video: boolean): Turn[] {
   // (asked for every picture: worked out once for each song)
-  const key = `${look} ${bpm} ${outfit}`;
-  if (key !== lastTurns.key) lastTurns = { key, turns: workOut(look, bpm, outfit) };
+  const key = `${look} ${bpm} ${outfit} ${video}`;
+  if (key !== lastTurns.key) lastTurns = { key, turns: workOut(look, bpm, outfit, video) };
   return lastTurns.turns;
 }
 let lastTurns: { key: string; turns: Turn[] } = { key: "", turns: [] };
-function workOut(look: Look, bpm: number, outfit: string): Turn[] {
-  return dancesFor(look, bpm, outfit).map(({ dance, wears }) => {
-    const on = FILMS.filter((f) => f.dance === dance && f.wears === wears && f.looks.includes(look));
+function workOut(look: Look, bpm: number, outfit: string, video: boolean): Turn[] {
+  return dancesFor(look, bpm, outfit, video).map(({ dance, wears }) => {
+    const on = FILMS.filter((f) => f.dance === dance && f.wears === wears && f.looks.includes(look) && (video || !f.video));
     const { rate } = filmRate({ dance }, bpm);
     // (a longer dance's eight bars are eight of its own: half-time they take the song sixteen)
     if (on[0].part) return { films: [...on].sort((a, b) => a.part! - b.part!), rate, beats: ownBeats(dance, on.reduce((s, f) => s + longOf(f), 0)) / rate };
@@ -174,9 +233,10 @@ const longOf = (f: FilmId) => f.beats ?? DANCE_BEATS;
 /**
  * What's on at beat `b` of a song at `bpm`: the film, how far into it she is (in the beats it was cut on: her own beats are on the song's, beats.ts), how
  * many of the song's beats are left of it, and the one after it. `first`: which of her dances this song starts with (any number: another for another song).
+ * `video`: whether the ones made as video can be played here (tape.ts).
  */
-export function filmOn(b: number, look: Look, bpm: number, outfit = "", first = 0): { film: FilmId; beat: number; left: number; next: FilmId } | null {
-  const turns = turnsFor(look, bpm, outfit);
+export function filmOn(b: number, look: Look, bpm: number, outfit = "", first = 0, video = true): { film: FilmId; beat: number; left: number; next: FilmId } | null {
+  const turns = turnsFor(look, bpm, outfit, video);
   if (!turns.length) return null;
   const from = ((Math.floor(first) % turns.length) + turns.length) % turns.length;
   const turn = (i: number) => turns[(from + i) % turns.length];
@@ -200,6 +260,6 @@ export function filmOn(b: number, look: Look, bpm: number, outfit = "", first = 
 /** Whether `b` goes on where `a` stopped: the same dance's next eight bars. */
 export const goesOn = (a: FilmId, b: FilmId) => a.dance === b.dance && a.wears === b.wears && !!a.part && b.part === a.part + 1;
 /** The film on beat `b` of a song at `bpm`. */
-export const filmAt = (b: number, look: Look, bpm: number, outfit = "", first = 0): FilmId | null => filmOn(b, look, bpm, outfit, first)?.film ?? null;
+export const filmAt = (b: number, look: Look, bpm: number, outfit = "", first = 0, video = true): FilmId | null => filmOn(b, look, bpm, outfit, first, video)?.film ?? null;
 /** No song: she goes slowly, at her own tempo. */
 export const idleFilm = (): FilmId | null => FILMS.find((f) => f.idle) ?? null;

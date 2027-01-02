@@ -146,7 +146,8 @@ class Wear:
         o=np.broadcast_to(np.asarray(off,float),len(v)); n=normals(v,h.t); q=v+n*o[:,None]; c,cn,_,_=closest(q,h.v,h.t,h.n); d=((q-c)*cn).sum(1); q=q+cn*np.maximum(o*.8-d,0)[:,None]
         if bump is not None: q=q+n*bump(v)[:,None]
         for _ in range(2): q=q+(L@q-q)*.4*h.on[:,None]
-        n=normals(q,h.t)
+        # (smoothed, it's drawn in where her triangles are big and she's round, at her hips: out again, or she comes through it there)
+        c,cn,_,_=closest(q,h.v,h.t,h.n); d=((q-c)*cn).sum(1); q=q+cn*np.maximum(o*.75-d,0)[:,None]; n=normals(q,h.t)
         if over is not None: q,n=over(q,n)
         T=h.t[h.on[h.t].all(1)]; P,N_,A_,I,E=clip(T,phi,[q,n,h.A[:,s.B]]); N_/=np.linalg.norm(N_,axis=1,keepdims=True)
         # its edge turned in

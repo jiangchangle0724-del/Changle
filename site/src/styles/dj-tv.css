@@ -1632,6 +1632,155 @@
   }
 }
 
+/* ------------------------------------------------------------------ 走出来 (Jan 1, DancerFilm.tsx): she comes up to the glass */
+
+/* Steve: "把人物做得更有3D 感一些，可以让人物前进后退类似的，感觉人物像是能走出屏幕撩你的感觉". She steps out of a door of light where she stands, up to whoever
+   watches, and back into it. What makes it: the door stays behind her, she's in front of everything else, and the half of the stage she comes to goes dark
+   round her. The video gives way, off to the right and a little smaller (nothing may ever lie over YouTube's player), the song's strip with it; the 歌单
+   waits out of sight */
+.tvx {
+  /* something this big that moves aside starts and stops gently */
+  --ease-glide: cubic-bezier(0.65, 0, 0.35, 1);
+}
+.tvx :is(.dj-tube, .tvx-film, .tvx-file, .tvx-now) {
+  transform-origin: 0 0;
+}
+.tvx :is(.tvx-film, .tvx-file, .tvx-now) {
+  transition:
+    transform 1100ms var(--ease-glide),
+    opacity 400ms linear;
+}
+/* (with how it goes over the whole TV and back: dj.css; an iPhone or iPad does that at once) */
+.tvx .dj-tube:not(.is-off) {
+  transition:
+    transform 1100ms var(--ease-glide),
+    top var(--dur-emphasis) var(--ease-out),
+    left var(--dur-emphasis) var(--ease-out),
+    width var(--dur-emphasis) var(--ease-out),
+    padding var(--dur-emphasis) var(--ease-out),
+    border-radius var(--dur-emphasis) var(--ease-out);
+}
+.dj-stage.is-light.tvx .dj-tube:not(.is-off) {
+  transition: transform 1100ms var(--ease-glide);
+}
+.tvx .tvx-now {
+  transform-origin: 0 -560px;
+}
+.tvx.is-near :is(.dj-tube, .tvx-film):not(.is-full),
+.tvx.is-near :is(.tvx-file, .tvx-now) {
+  transform: translate(492px, 84px) scale(0.785);
+}
+.tvx .djx-line {
+  transition: opacity 400ms linear;
+}
+.tvx.is-near .djx-line {
+  opacity: 0;
+}
+.tvx .dj-coach.is-near {
+  z-index: 30;
+}
+.tvx .dj-coach.is-near::before {
+  position: absolute;
+  top: calc(-140px - 2 * var(--out-y, 0px));
+  bottom: -160px;
+  left: calc(-20px - var(--out-x, 0px));
+  width: calc(820px + var(--out-x, 0px));
+  background: radial-gradient(62% 78% at 36% 58%, color-mix(in oklab, var(--night) 84%, transparent) 18%, transparent 100%);
+  content: "";
+  animation: dj-near-dark 900ms linear both;
+}
+.dj-coach-3d.is-film.is-near {
+  inset: -120px auto auto -8px;
+  width: 1010px;
+  height: 900px;
+}
+.dj-coach-door {
+  position: absolute;
+  inset: -34px 4px 22px;
+  border: 3px solid color-mix(in oklab, var(--gel) 42%, white);
+  border-radius: 24px;
+  background: radial-gradient(70% 62% at 50% 62%, color-mix(in oklab, var(--gel) 30%, transparent), transparent);
+  box-shadow:
+    0 0 34px color-mix(in oklab, var(--gel) 78%, transparent),
+    0 0 120px color-mix(in oklab, var(--gel) 40%, transparent),
+    inset 0 0 46px color-mix(in oklab, var(--gel) 46%, transparent);
+  animation: dj-near-door 620ms var(--ease-out) both;
+}
+/* her kiss: off her lips, at you, and on the glass beside her, where it stays till she's nearly home */
+.dj-kiss {
+  position: absolute;
+  top: 132px;
+  left: 560px;
+  width: 210px;
+  height: 168px;
+  animation: dj-kiss 6.2s linear both;
+}
+@keyframes dj-kiss {
+  0% {
+    opacity: 0;
+    transform: translate(-315px, -84px) rotate(6deg) scale(0.08);
+    animation-timing-function: cubic-bezier(0.55, 0.06, 0.85, 0.5);
+  }
+  2% {
+    opacity: 1;
+  }
+  8.6% {
+    opacity: 1;
+    transform: rotate(-15deg) scale(1.24);
+  }
+  10.6% {
+    transform: rotate(-15deg) scale(0.93);
+  }
+  13% {
+    opacity: 0.96;
+    transform: rotate(-15deg);
+  }
+  84% {
+    opacity: 0.92;
+    transform: rotate(-15deg);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(-15deg);
+  }
+}
+@keyframes dj-kiss-still {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  12%,
+  84% {
+    opacity: 0.94;
+  }
+}
+@keyframes dj-near-dark {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes dj-near-door {
+  from {
+    opacity: 0;
+    transform: scaleX(0.04);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tvx :is(.tvx-film, .tvx-file, .tvx-now),
+  .tvx .dj-tube:not(.is-off),
+  .dj-stage.is-light.tvx .dj-tube:not(.is-off) {
+    transition: none;
+  }
+  .dj-coach-door,
+  .tvx .dj-coach.is-near::before {
+    animation: none;
+  }
+  .dj-kiss {
+    transform: rotate(-15deg);
+    animation-name: dj-kiss-still;
+  }
+}
+
 /* ------------------------------------------------------------------ 跨年 (party/dj/midnight/) */
 
 /* how long to midnight, and the song ahead for its first: under what's next, or in the record's empty corner */

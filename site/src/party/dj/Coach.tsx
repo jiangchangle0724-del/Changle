@@ -5,9 +5,9 @@ import { Choreo } from "../tune/moves";
 import { Performer } from "../tune/performer";
 import { Coach3D } from "./Coach3D";
 import { Dancer3D } from "./Dancer3D";
-import { DancerFilm } from "./DancerFilm";
+import { DancerFilm, type Act } from "./DancerFilm";
 import { DancerLoop } from "./DancerLoop";
-import { FILMS } from "./film/films";
+import { FILMS, KISS } from "./film/films";
 import { anyGl, glOf } from "./robot3d";
 import type { Look } from "./dancer/dances";
 
@@ -40,14 +40,31 @@ type Clock = { beat: () => number; energy: () => number; bpm: () => number };
  * she may walk the stage (no song's video in the middle, someone on the floor); `light`: an iPhone or
  * iPad as the speaker.
  */
-type Props = { clock: Clock; mood: Mood; look: Look; outfit?: string; /** which of her dances this song starts with (any number, the song's own) */ first?: number; roam?: boolean; light?: boolean; over: boolean };
+type Props = {
+  clock: Clock;
+  mood: Mood;
+  look: Look;
+  /** what she wears in her films (films.ts wearFor); `drawn`: the figure drawn on the page (dances.ts outfitFor) */
+  outfit?: string;
+  drawn?: string;
+  /** which of her dances this song starts with (any number, the song's own) */
+  first?: number;
+  roam?: boolean;
+  light?: boolean;
+  over: boolean;
+  /** her walk up to the glass: whether she may now, and when she's asked; told when she's on her way, and back */
+  act?: () => Act;
+  onNear?: (on: boolean) => void;
+  /** whether she can at all on this screen */
+  onWalks?: (can: boolean) => void;
+};
 
 export function Coach(p: Props) {
   const [films] = useState(filmsHere);
-  return films ? <Her {...p} /> : <OldCoach {...p} />;
+  return films ? <Her {...p} /> : <OldCoach {...p} outfit={p.drawn} />;
 }
 
-function Her({ clock, look, outfit = "club", first = 0, light = false, over }: Props) {
+function Her({ clock, look, outfit = "club", first = 0, light = false, over, act, onNear, onWalks }: Props) {
   // which try of the film is on (0: none just now)
   const [film, setFilm] = useState(1);
   const [on, setOn] = useState(false);
@@ -65,6 +82,7 @@ function Her({ clock, look, outfit = "club", first = 0, light = false, over }: P
   const [getFirst] = useState(() => () => songFirst.current);
   const stopped = (why: "slow" | "none" | "failed") => {
     setOn(false);
+    if (why !== "failed") onWalks?.(false);
     setFilm(0);
     const t = tries.current;
     // (no picture program here at all: her small picture at once)
@@ -89,6 +107,15 @@ function Her({ clock, look, outfit = "club", first = 0, light = false, over }: P
     return () => window.clearTimeout(t);
   }, [on]);
   const between = !film;
+  const [near, setNear] = useState(false);
+  // (a print of her lips on the glass, a while: each kiss one of its own)
+  const [kiss, setKiss] = useState(0);
+  const told = useRef(onNear);
+  told.current = onNear;
+  const [say] = useState(() => (is: boolean) => {
+    setNear(is);
+    told.current?.(is);
+  });
   useEffect(() => {
     if (on) return setAway(false);
     const t = window.setTimeout(() => setAway(true), between ? AWAY_MS : FIRST_MS);
@@ -96,10 +123,13 @@ function Her({ clock, look, outfit = "club", first = 0, light = false, over }: P
   }, [on, between]);
   return (
     // (only a picture: nothing in it to read)
-    <div className={`dj-coach ${over ? "is-over" : ""}`} aria-hidden="true">
+    <div className={`dj-coach ${over ? "is-over" : ""} ${near ? "is-near" : ""}`} aria-hidden="true">
       <div className="dj-coach-stage">
+        {/* (a door of light where she stands, while she's out of it: what says that she's stepped out) */}
+        {near && <span className="dj-coach-door" />}
         {away && !on && <DancerLoop look={look} />}
-        {film > 0 && <DancerFilm key={film} clock={clock} look={getLook} outfit={getOutfit} first={getFirst} light={light} onReady={() => setOn(true)} onFail={stopped} />}
+        {film > 0 && <DancerFilm key={film} clock={clock} look={getLook} outfit={getOutfit} first={getFirst} light={light} act={act} onNear={say} onKiss={() => setKiss((n) => n + 1)} onWalks={onWalks} onReady={() => setOn(true)} onFail={stopped} />}
+        {kiss > 0 && near && <img key={`kiss${kiss}`} className="dj-kiss" src={KISS.file} alt="" onAnimationEnd={() => setKiss(0)} />}
       </div>
     </div>
   );
