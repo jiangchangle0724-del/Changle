@@ -1,6 +1,7 @@
 // The inbox on the Import screen (assessment 1.33; src/app/inbox.ts): statements sent by email or from the iPhone share
 // sheet, waiting to be imported; turning it on, its address, the Shortcut's steps, a new address, turning it off.
-import { useEffect, useRef, useState } from "preact/hooks";
+import type { ComponentChildren, Ref } from "preact";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { addressOf, deleteDrops, inboxOf, listDrops, openWaiting, startInbox, stopInbox, type Drop, type Failed } from "../../../src/app/inbox";
 import type { DropHead } from "../../../src/core/inbox-seal";
 import type { Ask } from "../../../src/app/door";
@@ -8,11 +9,15 @@ import type { Store } from "../../../src/vault/sync";
 import { t, type Key } from "../i18n";
 import { dateText } from "./aside";
 import { Note } from "./common";
+import { Chevron, Sign } from "./glyphs";
+import { MARK } from "./marks";
 import { roomRemote } from "./room";
 
 const FAILED: Record<Failed, Key> = { offline: "inboxOffline", locked: "inboxLocked", busy: "busy", server: "inboxServer" };
 /** At most so many waiting statements are opened ahead, to show their names and senders. */
 const AHEAD = 10;
+/** An email takes a minute or two: it is looked for this often, for so long after the person last did something here (ms). */
+const OFTEN = 8_000, LONG = 5 * 60_000;
 
 /** A value to copy: in a text field (the one thing on a page that can be selected), with a button that copies it. */
 function CopyField({ id, label, value }: { id: string; label: Key; value: string }) {
@@ -36,6 +41,14 @@ function CopyField({ id, label, value }: { id: string; label: Key; value: string
   );
 }
 
+/** One of the ways in the import's box: a row like those that lead somewhere (WayIn, Dashboard.tsx), which opens where it is. */
+export function Way({ sign, said, why, class: name = "", at, children }: { sign: string; said: string; why?: string; class?: string; at?: Ref<HTMLDetailsElement>; children: ComponentChildren }) {
+  return <details class={`drop-way ${name}`} ref={at}>
+    <summary class="sort-prompt"><Sign d={sign} /><span class="sort-prompt-text"><span>{said}</span>{why && <span>{why}</span>}</span><Chevron /></summary>
+    {children}
+  </details>;
+}
+
 const sizeText = (bytes: number): string => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 
 /**
@@ -50,13 +63,16 @@ export function InboxPanel({ ask, store, open, openAll }: { ask: Ask; store: Sto
   const [confirming, setConfirming] = useState<"new" | "off" | null>(null);
   // (each waiting statement opened ahead, so that its name and sender show, and its import needs no second fetch)
   const [opened, setOpened] = useState<Record<string, { head: DropHead; file: Uint8Array } | "failed">>({});
-  const alive = useRef(true);
+  const alive = useRef(true), row = useRef<HTMLDetailsElement>(null);
   const inbox = inboxOf(store);
+  /** Whether it is being asked for what has come, and has been since the person asked. */
+  const [looked, setLooked] = useState<"now" | "not-yet" | null>(null);
 
-  const refresh = async (): Promise<void> => {
+  /** `quiet`: nobody asked for it, and nothing is said when it fails. */
+  const refresh = async (quiet = false): Promise<void> => {
     const listed = await listDrops(ask);
     if (!alive.current) return;
-    if (typeof listed === "string") return void setSaid({ tone: "error", key: FAILED[listed] });
+    if (typeof listed === "string") return quiet ? undefined : void setSaid({ tone: "error", key: FAILED[listed] });
     setState(listed);
     if (!inbox) return;
     for (const drop of listed.drops.slice(0, AHEAD)) {
@@ -69,6 +85,40 @@ export function InboxPanel({ ask, store, open, openAll }: { ask: Ask; store: Sto
     void refresh();
     return () => void (alive.current = false);
   }, []);
+
+  const look = async (): Promise<void> => {
+    setSaid(null);
+    setLooked("now");
+    await refresh();
+    if (alive.current) setLooked("not-yet");
+  };
+  // (somebody who has just sent one is waiting for it: back from their mail it is looked for at once, and every few seconds after)
+  const latest = useRef(refresh), since = useRef(Date.now());
+  latest.current = refresh;
+  const isOn = state?.on === true && inbox !== null;
+  useEffect(() => {
+    if (!isOn) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const next = (): void => {
+      clearTimeout(timer);
+      if (document.visibilityState === "visible" && row.current?.open && Date.now() - since.current < LONG) timer = setTimeout(() => void latest.current(true).then(() => alive.current && next()), OFTEN);
+    };
+    const here = (): void => {
+      if (document.visibilityState !== "visible") return clearTimeout(timer);
+      since.current = Date.now();
+      void latest.current(true).then(() => alive.current && next());
+    };
+    const at = row.current, opened = (): void => { since.current = Date.now(); next(); };
+    next();
+    document.addEventListener("visibilitychange", here);
+    at?.addEventListener("toggle", opened);
+    return () => { clearTimeout(timer); document.removeEventListener("visibilitychange", here); at?.removeEventListener("toggle", opened); };
+  }, [isOn]);
+
+  // (on here and on the server: on; the record without the server's half, or the other way round, is put right by turning it on again)
+  const waiting = isOn ? state.drops.length : 0;
+  // (as soon as something waits in it, it stands open)
+  useLayoutEffect(() => { if (waiting && row.current) row.current.open = true; }, [waiting > 0]);
 
   const run = async (work: () => Promise<"ok" | Failed>, done: Key): Promise<void> => {
     setBusy(true);
@@ -105,14 +155,11 @@ export function InboxPanel({ ask, store, open, openAll }: { ask: Ask; store: Sto
     if (alive.current) openAll(all);
   };
 
-  // (on here and on the server: on; the record without the server's half, or the other way round, is put right by turning it on again)
-  const on = state?.on === true && inbox !== null;
-  const host = location.hostname;
   return (
-    <section class="panel inbox" aria-labelledby="inbox-title">
-      <h2 class="sub" id="inbox-title">{t("inboxTitle")}</h2>
+    <Way class="inbox" at={row} sign={MARK.mail} said={t("inboxTitle")} why={waiting ? t("inboxWaits", { n: waiting }) : t("inboxRow")}>
+      <div class="inbox-in">
       {said && <Note tone={said.tone}>{t(said.key)}</Note>}
-      {state === null ? <p class="hint" role="status">{t("working")}</p> : !on ? (
+      {state === null ? <p class="hint" role="status">{t("working")}</p> : !isOn ? (
         <>
           <p class="hint">{t("inboxWhat")}</p>
           <button type="button" class="btn btn-quiet" disabled={busy} onClick={() => void run(() => startInbox(ask, store, true), "inboxTurnedOn")}>{t("inboxTurnOn")}</button>
@@ -140,8 +187,11 @@ export function InboxPanel({ ask, store, open, openAll }: { ask: Ask; store: Sto
               })}
             </ul>
           )}
-          {state.drops.length === 0 && <p class="hint">{t("inboxEmpty")}</p>}
-          <CopyField id="inbox-address" label="inboxAddress" value={addressOf(inbox, host)} />
+          {state.drops.length === 0 && <div class="inbox-none">
+            <p class="hint" role="status">{t(looked === "now" ? "inboxLooking" : looked ? "inboxNotYet" : "inboxEmpty")}</p>
+            <button type="button" class="btn btn-quiet btn-small" disabled={looked === "now"} onClick={() => void look()}>{t("inboxLook")}</button>
+          </div>}
+          <CopyField id="inbox-address" label="inboxAddress" value={addressOf(inbox, location.hostname)} />
           <details class="chart-details inbox-shortcut">
             <summary>{t("inboxShortcutTitle")}</summary>
             <ol class="inbox-steps">
@@ -177,6 +227,7 @@ export function InboxPanel({ ask, store, open, openAll }: { ask: Ask; store: Sto
           )}
         </>
       )}
-    </section>
+      </div>
+    </Way>
   );
 }

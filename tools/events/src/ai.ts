@@ -301,8 +301,11 @@ export async function keepWritten(db: D1Database, events: ToWrite[], written: (W
         .bind(e.id, w.titleZh, w.summaryZh, w.category, AI_VERSION, ...twins, w.summaryEn),
     );
   });
+  const wrote = events.length - failed;
+  // (names to settle, the next time that's due: settleIfDue)
+  if (wrote) stmts.push(db.prepare("UPDATE settled SET wrote = wrote + 1"));
   if (stmts.length) await db.batch(stmts);
-  return { wrote: events.length - failed, failed, why };
+  return { wrote, failed, why };
 }
 
 /**
@@ -513,13 +516,27 @@ export function aiNote(r: Wrote): string | null {
   return notes.length ? notes.join("; ") : null;
 }
 
+/** With no new events, only names the AI wrote since: settled this often. */
+const SETTLE_AGAIN_MS = 6 * 3600_000;
+/**
+ * Settling reads every event not over yet three times over, and was done every hour, mostly to change nothing. Now when events
+ * have been stored since the last time; for what the AI wrote since, a few times a day.
+ */
+async function settleIfDue(db: D1Database, fromMs: number, toMs: number, now: number): Promise<number> {
+  const s = await db.prepare("SELECT stored, wrote, stored_then, wrote_then, at FROM settled").first<{ stored: number; wrote: number; stored_then: number; wrote_then: number; at: number }>();
+  if (s && s.stored === s.stored_then && (s.wrote === s.wrote_then || now - s.at < SETTLE_AGAIN_MS)) return 0;
+  const changed = await settle(db, fromMs, toMs);
+  if (s) await db.prepare("UPDATE settled SET stored_then = ?1, wrote_then = ?2, at = ?3").bind(s.stored, s.wrote, now).run();
+  return changed;
+}
+
 export interface Translator {
   translate(args: { runId: string; ids: string[]; part?: number }): Promise<Wrote>;
   publish(args: { runId: string; note?: string }): Promise<unknown>;
 }
 
 /**
- * Every hour: the twins first (settle), then what the published page still lacks in Chinese, a few
+ * Every hour: the twins first (settleIfDue), then what the published page still lacks in Chinese, a few
  * requests at a time (each a step of its own), until none is left, a round writes nothing, or the
  * time is up; then the page again, unless this morning's run is under way (it publishes them itself).
  */
@@ -537,7 +554,7 @@ export async function catchUp(
   const from = Math.max(now, w.fromMs);
   const started = Date.now();
   // the new dates of what's written already, before anything is asked
-  let settled = await settle(db, from, w.toMs);
+  let settled = await settleIfDue(db, from, w.toMs, now);
   let wrote = 0;
   let steps = 0;
   for (let round = 0; round < rounds && Date.now() - started < maxMs; round++) {
@@ -553,8 +570,8 @@ export async function catchUp(
     // that was the last of them, or nothing usable came back (the allowance, the model: next hour)
     if (ids.length < AI_BATCH * parallel || wroteNow === 0) break;
   }
-  // the names just written, the commonest way
-  if (wrote) settled += await settle(db, from, w.toMs);
+  // the names just written, the commonest way, when it's time for that again
+  if (wrote) settled += await settleIfDue(db, from, w.toMs, now);
   const today = await db.prepare("SELECT published_at FROM runs WHERE run_id = ?1").bind(vanParts(now).date).first<{ published_at: string | null }>();
   // (also: something else the page needs again, the hour's places found: src/geo.ts)
   if (!(wrote || settled || opts.also) || (today && !today.published_at)) return { wrote, settled, steps, published: false };

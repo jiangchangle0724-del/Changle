@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { fits, offerOf, ORDER_URL, start, typeWho } from "./help.ts";
+import { fits, offerOf, ORDER_URL, start, step, typeWho } from "./help.ts";
 
 const deals = [{ kind: "spend", min: 1200, off: 500 }];
 const rice = "五常大米 10kg";
@@ -30,11 +30,11 @@ test("B01 · at 60 kinds, another unit fits but another kind does not", async ({
   const cart = Object.fromEntries(offer.items.slice(0, 60).map(item => [item.id, 1000]));
   await page.addInitScript(({ id, cart }) => localStorage.setItem("tuan.cart." + id, JSON.stringify(cart)), { id, cart });
   await page.goto(url);
-  await page.getByRole("button", { name: "增加 Roll 0", exact: true }).click();
+  await step(page, "增加 Roll 0");
   await add(page, "Roll 60");
   expect(await saved(page, id)).toEqual({ ...cart, [offer.items[0].id]: 2000 });
   await expect(page.locator(".toast")).toContainText("60");
-  await page.getByRole("button", { name: "减少 Roll 1", exact: true }).click();
+  await step(page, "减少 Roll 1");
   await add(page, "Roll 60");
   expect((await saved(page, id))[offer.items[60].id]).toBe(1000);
 });
@@ -67,7 +67,7 @@ test("B02 · a late 201 only removes the quantities sent", async ({ page, reques
     expect(await ready).toBe(201);
     await page.locator(".bar-back").click();
     await add(page, "东北珍珠米 15lb");
-    await page.getByRole("button", { name: "增加 " + rice }).click();
+    await step(page, "增加 " + rice);
     await expect(page.locator(".dock-total")).toHaveText("$93.50");
   } finally {
     release();

@@ -13,7 +13,7 @@ import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
 import { DOCUMENTS, TEXTS, partsOf, type Document } from "../legal";
-import { dateText, downloadText, IconBin } from "./aside";
+import { dateText, giveFile, IconBin } from "./aside";
 import { Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
 import { WayIn } from "./Dashboard";
 import { MARK } from "./glyphs";
@@ -26,22 +26,22 @@ type Undo = { removed: Txn[]; record: ImportRecord };
 const FEW = 6;
 
 /**
- * Makes one export file for the person and notes that it was made (src/app/exports.ts), and tells the server, which
- * keeps a line of it in the account's record (SEC-17, card C30): not waited for, and a failure stops nothing. False when
- * the file could not be made (nothing is noted or told then). That the note could not be kept does not stop the file:
- * it is the person's already.
+ * Makes one export file for the person and, once they have it, notes that it was made (src/app/exports.ts), and tells the
+ * server, which keeps a line of it in the account's record (SEC-17, card C30): not waited for, and a failure stops nothing.
+ * "put-away": they let go of it again (`giveFile`); "failed": it could not be made. Nothing is noted or told then. That the
+ * note could not be kept does not stop the file: it is the person's already.
  */
-export function makeExport(store: Store, kind: ExportKind): boolean {
+export async function makeExport(store: Store, kind: ExportKind): Promise<"kept" | "put-away" | "failed"> {
   try {
     const today = todayHere();
-    downloadText(kind === "transactions" ? transactionsCsv(store, getLang()) : settingsJson(store, today), exportName(kind, today), kind === "transactions" ? "text/csv;charset=utf-8" : "application/json;charset=utf-8");
+    if (!(await giveFile(kind === "transactions" ? transactionsCsv(store, getLang()) : settingsJson(store, today), exportName(kind, today), kind === "transactions" ? "text/csv;charset=utf-8" : "application/json;charset=utf-8"))) return "put-away";
   } catch {
-    return false;
+    return "failed";
   }
   countUsage("export-done");
   recordExport(store, kind);
   if (!isDemo()) void askOver()("vault/exported", { what: kind });
-  return true;
+  return "kept";
 }
 
 /** The two export buttons, as the Privacy page and the erase screen both have them. */
@@ -167,9 +167,11 @@ export function Privacy({ vault, ask, survey, read, back, erase, locked, gone, s
     setUndos((all) => all.filter((u) => u !== item));
     keep(store);
   };
-  const exportFile = (kind: ExportKind): void => {
-    if (!makeExport(store, kind)) return setProblem("privacyExportFailed");
-    setProblem(null);
+  const exportFile = async (kind: ExportKind): Promise<void> => {
+    const came = await makeExport(store, kind);
+    if (!alive.current) return;
+    setProblem(came === "failed" ? "privacyExportFailed" : null);
+    if (came !== "kept") return;
     if (needsRecovery) {
       // 提供导出不能默默选择恢复或写回账本。 Offering an export must not implicitly choose recovery or push records.
       void store.flush().catch(() => alive.current && setProblem("syncWhyDevice"));
@@ -189,7 +191,7 @@ export function Privacy({ vault, ask, survey, read, back, erase, locked, gone, s
         <button type="button" class="btn btn-quiet" onClick={() => setChoice("export")}>{t("syncTake")}</button>
         {choice === "export" && <div class="privacy-section">
           <p>{t("syncExportFirst")}</p>
-          <ExportButtons onExport={exportFile} />
+          <ExportButtons onExport={(kind) => void exportFile(kind)} />
           <button type="button" class="btn btn-quiet" onClick={() => setChoice("take")}>{t("syncExportOffered")}</button>
         </div>}
         {(choice === "put" || choice === "take") && <div class="privacy-section">
@@ -208,7 +210,7 @@ export function Privacy({ vault, ask, survey, read, back, erase, locked, gone, s
     </section>
     <section class="panel privacy-section" aria-labelledby="privacy-export" inert={recoverBusy}>
       <h2 class="sub" id="privacy-export">{t("privacyExport")}</h2>
-      <ExportButtons onExport={exportFile} />
+      <ExportButtons onExport={(kind) => void exportFile(kind)} />
       <p>{t("privacyExportCopy")}</p>
     </section>
     {/* (what the person chose to share stands before the long list of imports) */}

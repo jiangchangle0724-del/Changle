@@ -9,7 +9,8 @@ import { getLang, t, type Key } from "../i18n";
 import type { Stage } from "./bloomstage";
 import { categoryClass } from "./category";
 import { monthName } from "./charts";
-import { amountText, useLang } from "./common";
+import { amountText, Note, useLang } from "./common";
+import { installed } from "./install";
 import { drawPoster, type Poster } from "./poster";
 import { useSheet } from "./sheet";
 
@@ -85,7 +86,8 @@ export function Keep({ stage, whose, large, beside, trip, meaning, spending, net
     <label class="check keep-figures"><input type="checkbox" checked={figures} onChange={(e) => setFigures(e.currentTarget.checked)} /><span>{t("yearAmounts")}</span></label>
     <div class="keep-acts">
       {shares && <button type="button" class="btn btn-primary btn-lg" disabled={!flower} onClick={() => void send()}>{t("yearShare")}</button>}
-      <button type="button" class={shares ? "btn btn-quiet btn-lg" : "btn btn-primary btn-lg"} disabled={!flower} onClick={() => void save()}>{t("yearSave")}</button>
+      {/* (an iPhone's app on the home screen has no downloads, see `giveFile`: there the sheet has 存储图像 itself) */}
+      {!(shares && installed()) && <button type="button" class={shares ? "btn btn-quiet btn-lg" : "btn btn-primary btn-lg"} disabled={!flower} onClick={() => void save()}>{t("yearSave")}</button>}
     </div>
   </>;
 }
@@ -107,6 +109,13 @@ export function KeepSheet({ heading, back, children }: { heading: string; back: 
       <div class="keep">{children}</div>
     </div>
   </dialog>;
+}
+
+/** The licences, which are a page of nothing but words, under the words that led to them (`LicenceLink`, MonthCard.tsx). */
+export function Licences({ heading, back }: { heading: string; back: () => void }) {
+  const [said, say] = useState<string | null>("");
+  useEffect(() => void fetch("/licences.txt").then((answer) => (answer.ok ? answer.text() : null)).catch(() => null).then(say), []);
+  return <KeepSheet heading={heading} back={back}>{said === null ? <Note tone="error">{t("endOffline")}</Note> : <pre class="words">{said}</pre>}</KeepSheet>;
 }
 
 /** A month's. */

@@ -195,6 +195,9 @@ describe("POST /go/api/handoff", () => {
       expect(res.status, path).toBe(404);
     }
     const res = await call(new Request("https://changle.ca/go/api/status"));
+    // (and the same again within the minute, without asking the database)
+    const again = await worker.fetch(new Request("https://changle.ca/go/api/status"), { ...env, DB: null as unknown as D1Database });
+    expect(await again.json()).toEqual(await res.clone().json());
     expect(res.status).toBe(200);
     // whether each key is set, never the key (the tests set neither)
     expect(((await res.json()) as { keys: unknown }).keys).toEqual({ EVENTBRITE_TOKEN: false, TICKETMASTER_KEY: false });

@@ -40,6 +40,8 @@ for (const id of songs) {
   ok(existsSync(new URL(`../../games/party-server/assets/covers/${id}.webp`, import.meta.url)), `${mine.name.en}: its dancer has a picture`);
 }
 
+ok(songs.every((id) => !/[\u3400-\u9fff]/.test(DANCE_SONGS[id].name.en + DANCE_SONGS[id].by.en)), "in English nothing about a song is in Chinese");
+
 // 2. the cards
 ok(GUEST.dare === GUEST_DARES && !GUEST.truth.length && !GUEST.secret.length, "they are dares, all of them");
 ok(songs.every((id) => GUEST_DARES.some((c) => c.guest.game === "dance" && c.guest.song === id)), "every song has a card");

@@ -7,6 +7,7 @@ import { ApiFail, getMyShop, saveTells } from "../api";
 import { t, type Key } from "../i18n";
 import { payLabels, Sheet, Skeleton } from "./common";
 import { TroublePanel, troubleOf, type Trouble } from "./My";
+import { Grows } from "./Grows";
 
 export function TellSheet({ slug, email, onClose, onTold }: { slug: string; /** the account's: what an e-Transfer most likely goes to */ email: string; onClose: () => void; onTold: () => void }) {
   const [page, setPage] = useState<MyShopPage>();
@@ -59,6 +60,7 @@ export function TellSheet({ slug, email, onClose, onTold }: { slug: string; /** 
         )
       }
     >
+      <Grows />
       {trouble ? (
         <TroublePanel trouble={trouble} onRetry={load} />
       ) : !page ? (

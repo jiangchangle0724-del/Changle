@@ -117,7 +117,7 @@
     max-width: none;
     margin-inline: 0;
   }
-  .rgp.is-net > .rgt {
+  .rgp.is-net > .rgp-round {
     grid-area: 1 / 1 / 4 / 2;
   }
   .rgp.is-net > .rgb {

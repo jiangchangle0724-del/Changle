@@ -1,5 +1,6 @@
 /**
- * 神回复's answers in the other language (worker/aiGloss.ts): real Hub routes, in-memory SQLite, a stand-in for fetch.
+ * 神回复's answers in the other language, and the cards and penalties a table writes for itself (worker/aiGloss.ts): real Hub
+ * routes, in-memory SQLite, a stand-in for fetch.
  * npx tsx --import ./tests/support/cloudflare.mjs tests/ai-gloss.test.ts
  */
 import assert from "node:assert/strict";
@@ -128,6 +129,48 @@ assert.equal(read([], three[0]), null);
 assert.equal(read("Call the police", three[0]), null);
 assert.equal(checkedGloss({} as never, [{ text: "快报警", to: "en", ask: "", asked: "" }]), null);
 console.log("ok   A line belongs to its answer, without the prompt, and one that says nothing new to anybody is left out.");
+
+// 大家出的题 (真心话大冒险) and the table's penalty go the same way, with what they are in place of a prompt
+type Carded = { n: number; kind: string; card: string; into: string };
+const carded = async (lines: unknown[]) => {
+  const { cards } = JSON.parse((await sentLast()).messages[0].content) as { cards: Carded[] };
+  return Response.json({ content: [{ type: "tool_use", name: "translate", input: { lines: lines.map((l, i) => ({ n: cards[i].n, card: cards[i].card, means: "", line: l })) } }], usage });
+};
+const asking = requests.length;
+for (const no of [
+  { cards: [] }, { cards: "真心话" }, { cards: [null] }, { cards: [{ text: "学猫叫" }] }, { cards: [{ kind: "secret", text: "学猫叫" }] }, { cards: [{ kind: "dare", text: "" }] },
+  { cards: [{ kind: "dare", text: "长".repeat(GLOSS.card + 1) }] }, { cards: [{ kind: "truth", text: "666" }] }, { cards: Array(GLOSS.many + 1).fill({ kind: "dare", text: "学猫叫" }) },
+]) assert.equal((await call(no, "card-phone")).status, 400, JSON.stringify(no));
+assert.equal(requests.length, asking);
+const cards = { cards: [{ kind: "truth", text: "在座谁最抠门" }, { kind: "dare", text: "Sing to P1 for ten seconds" }, { kind: "penalty", text: "十个俯卧撑" }] };
+// (in English with a name in Chinese in it: it goes into Chinese)
+respond = async () => carded(["你会跟老王约会吗？"]);
+assert.deepEqual(await gloss({ cards: [{ kind: "truth", text: "Would you ever go on a date with 老王?" }] }, "card-phone"), { lines: ["你会跟老王约会吗？"] });
+respond = async () => carded(["Who here hates spending money the most?", "对着 P1 唱十秒。", "10 push-ups"]);
+assert.deepEqual(await gloss(cards, "card-phone"), { lines: ["Who here hates spending money the most?", "对着 P1 唱十秒。", "10 push-ups"] });
+const card = await sentLast();
+assert.deepEqual(JSON.parse(card.messages[0].content), {
+  cards: [{ n: 1, kind: "truth", card: "在座谁最抠门", into: "English" }, { n: 2, kind: "dare", card: "Sing to P1 for ten seconds", into: "Simplified Chinese" }, { n: 3, kind: "penalty", card: "十个俯卧撑", into: "English" }],
+});
+assert.ok(card.system[0].text !== sent.system[0].text && card.system[0].text.includes("Truth or Dare") && !card.system[0].text.includes("抠门"), "a card has instructions of its own, and stays out of them");
+assert.equal(rows("uses").length, 0, "nobody's use of the members' AI either");
+const turned = (l: unknown, text: string, to: "zh" | "en" = "en", kind = "dare") =>
+  checkedGloss({ content: [{ type: "tool_use", name: "translate", input: { lines: [{ n: 1, card: text, means: "", line: l }] } }] } as never, [{ text, to, kind, ask: "", asked: "" }])?.[0];
+assert.equal(turned("Dare: Kiss the person on your left on the cheek.", "亲一下左边的人的脸"), "Kiss the person on your left on the cheek.", "what it is isn't said again");
+assert.equal(turned("Truth: a game you hate?", "真心话：你讨厌什么游戏"), "Truth: a game you hate?", "(unless the card says so itself)");
+assert.equal(turned("Kiss the person on your right on the cheek.", "亲一下左边的人的脸"), undefined, "the wrong person: asked for again");
+assert.equal(turned("Arm-wrestle the person opposite you.", "和对面的人掰手腕"), "Arm-wrestle the person opposite you.");
+assert.equal(turned("Arm-wrestle the person next to you.", "和对面的人掰手腕"), undefined);
+assert.equal(turned("Everyone on both sides of you gets a hug.", "抱一下左右两边的人"), "Everyone on both sides of you gets a hug.", "both sides are neither");
+assert.equal(turned("亲一下右边的人。", "Kiss the person on your right.", "zh"), "亲一下右边的人。");
+assert.equal(turned("亲一下左边的人。", "Kiss the person on your right.", "zh"), undefined);
+assert.equal(turned("现在就唱。", "Sing right now.", "zh"), "现在就唱。", "right now is no seat");
+assert.ok(turned("If you had to live with someone here for a whole year, and you could not say no to anything they asked you to do at home, from the dishes to the cat, who would you pick, and what is the very first thing that you would fight about, do you think?", "如果必须和在座的一个人同居一整年，而且家里的事都得听 TA 的，从洗碗到喂猫，你选谁？你们第一次吵架会是因为什么？", "en", "truth"), "a long card may take as long");
+assert.equal(turned("十个俯卧撑", "十个俯卧撑", "en", "penalty"), "", "said back as it was");
+assert.equal(turned("唱一句 Let It Go，要大声", "大声唱 Let It Go"), "", "or in the language it came in");
+assert.equal(turned("Say “我爱你” to P1.", "对P1说我爱你"), "Say “我爱你” to P1.", "what somebody is to say may stay in it");
+assert.equal(turned("Do ten push-ups in front of everybody while they count out loud", "十个俯卧撑", "en", "penalty"), "", "too long for its stamp");
+console.log("ok   A card somebody wrote goes the same way: what it is, its words, and the same seat in both languages.");
 
 respond = async () => said([]);
 assert.deepEqual(await gloss(), { off: "error" });

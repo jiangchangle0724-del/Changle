@@ -40,10 +40,35 @@ async function account<T>(path: "code" | "verify" | "signup", body: Record<strin
   return data;
 }
 
+/**
+ * The code is in the mail, and the way to it leads out of here: a phone short of memory opens the page afresh on the way
+ * back (an app on an iPhone's home screen nearly always), and asked for the email again, with the code for it in hand. So
+ * who was written to is kept as long as a code is good for (site/worker/hub.ts).
+ */
+const SENT = "tuan.signin";
+const GOOD_FOR = 10 * 60_000;
+function writtenTo(): string | null {
+  try {
+    const { email, at } = JSON.parse(localStorage.getItem(SENT) ?? "{}") as { email?: unknown; at?: unknown };
+    return typeof email === "string" && typeof at === "number" && Date.now() >= at && Date.now() - at < GOOD_FOR ? email : null;
+  } catch {
+    return null;
+  }
+}
+/** null: nobody, any more */
+function keepWritten(email: string | null): void {
+  try {
+    if (email) localStorage.setItem(SENT, JSON.stringify({ email, at: Date.now() }));
+    else localStorage.removeItem(SENT);
+  } catch {
+    // (a phone that keeps nothing asks again)
+  }
+}
+
 export function SignInForm({ onIn }: { onIn: () => void }) {
   useLang();
   const [email, setEmail] = useState("");
-  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [sentTo, setSentTo] = useState(writtenTo);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Key | null>(null);
@@ -67,6 +92,7 @@ export function SignInForm({ onIn }: { onIn: () => void }) {
     try {
       const got = await account<{ sent: boolean; dev?: string }>("code", { email: to, lang: getLang() });
       setSentTo(to);
+      keepWritten(to);
       // (a test server says the code instead of mailing it)
       setCode(got.dev ?? "");
       setWait(45);
@@ -90,6 +116,7 @@ export function SignInForm({ onIn }: { onIn: () => void }) {
           setBusy(false);
           return void setProblem("signInErrStore");
         }
+        keepWritten(null);
         setBusy(false);
         return onIn();
       }
@@ -106,8 +133,12 @@ export function SignInForm({ onIn }: { onIn: () => void }) {
       <SignUp
         email={sentTo ?? ""}
         ticket={ticket}
-        onIn={onIn}
+        onIn={() => {
+          keepWritten(null);
+          onIn();
+        }}
         onStale={() => {
+          keepWritten(null);
           setTicket(null);
           setSentTo(null);
           setCode("");
@@ -157,6 +188,7 @@ export function SignInForm({ onIn }: { onIn: () => void }) {
             class="btn btn-quiet btn-sm"
             disabled={busy}
             onClick={() => {
+              keepWritten(null);
               setSentTo(null);
               setCode("");
               setProblem(null);

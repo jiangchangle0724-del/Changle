@@ -6,14 +6,23 @@ export type Role = "player" | "screen";
 
 /** Room timings in milliseconds (scaled down by settings.speed in tests). */
 export const TIMING = {
-  /** Computer players think this long before each move. */
+  /** Computer players think this long before they decide something… */
   bot: 900,
+  /** …this long before they throw, and this long before they end their turn: nobody is waiting to see those. */
+  botRoll: 450,
+  botEnd: 250,
+  /** With the table in a hurry (快进: RoomState.hurry) a computer thinks no longer than this about anything. */
+  botHurry: 60,
+  /** What is only a show when a computer does it: its dance in a hurry, Seoul's silence on one phone. */
+  botShort: 3_000,
   /** A player's reactions (表情): one at most this often (ms); quicker ones are dropped. */
   reactEvery: 1_500,
   /** First bid window of a live auction. */
   auctionOpen: 10_000,
-  /** "Count to five": each bid restarts this countdown. */
+  /** "Count to five": each bid restarts this countdown… */
   auctionStep: 5_000,
+  /** …but with nobody left who wants it (or can pay more), it's gone this long after the last bid. */
+  auctionGone: 1_100,
   /** Whole-table votes and sealed bids: people who haven't answered get the default after this. */
   vote: 25_000,
   /**
@@ -210,6 +219,10 @@ export type ClientMsg =
   | { t: "act"; d: number; a: Action; seat?: number }
   | { t: "manage"; k: ManageKind; at: number; seat?: number }
   | { t: "bid"; aid: number; amount: number; seat?: number }
+  /** 不要了: this team is out of the auction. With only computers left in it they settle it at once. */
+  | { t: "pass"; aid: number; seat?: number }
+  /** 快进: the computers' turns go by in a moment, until it's turned off again (the host's, or the one phone's). */
+  | { t: "hurry"; on: boolean }
   | { t: "quiz"; qid: number; choice: number }
   | { t: "trivia"; id: number; choice: number; seat?: number }
   /** 这题不答: this phone passes on the waiting teams' question `id` (no charge). */
@@ -308,6 +321,10 @@ export interface AuctionView {
   leader: number | null;
   endsAt: number;
   bids: number;
+  /** The teams that said they're out of it (不要了). */
+  out: number[];
+  /** Nobody is left to outbid the leader (or to bid at all): it's going, going… */
+  going: boolean;
 }
 
 export interface QuizView {
@@ -521,5 +538,7 @@ export interface RoomView {
   members: MemberView[];
   teams: TeamView[];
   game: GameView | null;
+  /** 快进: the computers' turns go by in a moment. */
+  hurry: boolean;
   feed: FeedItem[];
 }

@@ -13,6 +13,7 @@ import { amountOf, said, t } from "../i18n";
 import { lookingAt } from "../look";
 import { CopyButton, IconCheck, Sheet } from "./common";
 import { tick as felt } from "./haptic";
+import { PrintButton } from "./Paper";
 import { dayWords } from "./PrepDoor";
 
 const KEPT = "tuan.prep";
@@ -66,7 +67,29 @@ export function PrepSheet({ shop, batches, lists, counted, now, onClose }: { sho
     ...(asked.length ? ["", t("ppAsked"), ...asked.map((order) => t("ppNote", { seq: order.seq, name: whoOf(order), note: order.note!.replace(/\s*\n\s*/g, " ") }))] : []),
   ].join("\n");
   return (
-    <Sheet title={t("ppTitle")} onClose={onClose} footer={<CopyButton text={text} label={t("ppCopy")} />}>
+    <Sheet
+      title={t("ppTitle")}
+      onClose={onClose}
+      footer={
+        <div class="row">
+          <div class="grow">
+            <CopyButton class="btn btn-quiet btn-block" text={text} label={t("ppCopy")} />
+          </div>
+          <PrintButton
+            block
+            of={() => ({
+              title: `${t("ppTitle")} · ${nameOf(batch)}`,
+              line: `${shop.name} · ${t("placeOrders", { n: batch.orders.length })}`,
+              parts: [
+                { ticks: true, rows: things.map((thing) => ({ key: thing.key, what: thing.name, more: inSets(thing), much: muchOf(thing, thing.qty) })) },
+                { title: t("ppSets"), rows: meals.map((one, n) => ({ key: String(n), what: one.name, more: mealText(one.meal), much: amountOf(one.unit, one.qty) })) },
+                { title: t("ppAsked"), rows: asked.map((order) => ({ key: order.code, what: `#${order.seq} ${whoOf(order)}`, more: order.note })) },
+              ],
+            })}
+          />
+        </div>
+      }
+    >
       <div class="stack">
         {batches.length > 1 && (
           <fieldset class="made-ask">

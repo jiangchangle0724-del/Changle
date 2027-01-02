@@ -10,7 +10,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AV_COLORS } from "../../account/Avatar";
 import { TimerArc } from "../../components/TimerArc";
-import { canSnatch, CUP_ALL, perRank, POWER_RANK, ROGUE_MS, ruleFor, type Power, type Rule } from "../../data/rogue13";
+import { canSnatch, CUP_ALL, MANY, paceOf, perRank, POWER_RANK, ROGUE_MS, ruleFor, type Power, type Rule } from "../../data/rogue13";
 import { seatArt } from "../../games/rogueArt";
 import { BigCard } from "../../games/rogueBig";
 import { askOf, canShoot, Opening, releaseShot, SavePhoto, Snapshot, useEye, useViewfinder, Viewfinder, type Shot } from "../../games/rogueCamera";
@@ -22,9 +22,11 @@ import { RogueRules, RogueSetup, SetupLine, setupSays } from "../../games/rogueH
 import { RogueLog } from "../../games/rogueLog";
 import { Faces, GardenPick, SevensStart } from "../../games/rogueParts";
 import { Dial, gardenArt, GARDENS } from "../../games/rogueRound";
+import { CountOff, LateSeat, PeopleGrid, RING_MAX, SeatOffer, useCountSound } from "../../games/rogueSeats";
 import { ShakeHint, useShakeToShuffle } from "../../games/rogueShake";
 import { warmHi } from "../../games/rogueSounds";
 import { RoundTable } from "../../games/rogueTable";
+import { Trio } from "../../games/rogueTrio";
 import { warmCards } from "../../games/rogueWarm";
 import { UI, type T } from "../../i18n";
 import { haptic, sfx } from "../../lib/sfx";
@@ -85,7 +87,7 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
   const players = usePlayers();
   const watching = useWatching();
   const tb = useOnlineTable(v, players, custom);
-  const { house, rule, up, shuffling, idle, upNext, light, held, seats, people, sat, colors } = tb;
+  const { house, rule, up, shuffling, idle, drinking, upNext, light, held, seats, people, sat, colors } = tb;
   const drawer = v.drawer === me;
   const busy = !!v.interrupt;
   const pay = custom ? (zh ? "受罚" : "pays") : zh ? "喝" : "drinks";
@@ -101,6 +103,8 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
   useCardSting(tb);
   // one voice for the table: the big screen's when there is one (`sound` is off here then), else the phone the moment belongs to
   useHostOnline(v, tb, { lang, custom }, { card: sound && drawer, power: sound && v.interrupt?.by === me, deck: sound && isHost });
+  // (报数: everybody's own phone buzzes as they press; the host's counts out loud)
+  useCountSound(v.line, sound && isHost, { lang, custom });
 
   /* ---------------- where the card comes from, and where it goes ---------------- */
   const root = useRef<HTMLDivElement>(null);
@@ -119,35 +123,41 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
 
   /* ---------------- what this phone is asking its owner ---------------- */
   const [ask, setAsk] = useState<"trouble" | "wc" | null>(null);
-  const [swap, setSwap] = useState<string | null>(null);
   // the drawer has read the card and is ready to name whoever lost
   const [naming, setNaming] = useState("");
   useEffect(() => setAsk(null), [tb.cardKey, v.phase]);
-  // (before the first card the host can have two people change places)
-  const seating = isHost && v.phase === "draw" && !v.log?.length && !shuffling && sat.length > 2 && !busy;
+  // before a deck's first card the host can have the table seated as the room is (报数: games/rogueSeats.tsx)
+  const fresh = isHost && v.phase === "draw" && !v.log?.length && !shuffling && !busy && !v.line;
 
   const mine = upNext === me && idle && !busy && !watching;
   // someone's phone has gone quiet: the host can draw for them, or pass them by
   const away = !!upNext && !sat.find((p) => p.id === upNext)?.on;
-  const stuckKey = `${v.phase}-${v.turn}-${v.drawer}-${up}`;
+  const stuckKey = `${v.phase}-${v.turn}-${v.drawer}-${up}-${!!drinking}-${!!v.line}`;
   const [slow, setSlow] = useState("");
   useEffect(() => {
     if (!isHost) return;
     const id = window.setTimeout(() => setSlow(stuckKey), away ? 1500 : SLOW_MS);
     return () => window.clearTimeout(id);
   }, [isHost, stuckKey, away]);
-  const helpOut = isHost && slow === stuckKey && !busy;
+  const helpOut = isHost && slow === stuckKey && !busy && !drinking && !v.line;
+  // (慢慢来: they have been drinking for a while, and whoever is next may go on)
+  const long = useReached(v.rest ? v.rest.from + 5000 : null);
   /** What the drawer has to press is the drawer's; the host's too once the drawer's phone has gone quiet. */
   const drawerActs = drawer || (helpOut && !!v.drawer);
   const judging = v.phase === "judge" && drawerActs && naming === tb.cardKey;
 
   const name = (id: string | null | undefined, you = true): ReactNode => (id ? <b style={{ color: AV_COLORS[colors[id] ?? 0] }}>{id === me && you ? (zh ? "你" : "You") : nameOf(id)}</b> : null);
   const everyone = sat.map((p) => p.id);
+  // (this phone came to a table that is seated already, and knows best where it is)
+  const lost = !!v.late?.includes(me) && !watching && !v.line && sat.length > 2;
+
+  // how far away this phone's own turn is, and who comes before that
+  const untilMe = watching ? null : tb.turnsTo(me);
+  const afterNext = tb.beside(upNext, 1) ?? "";
 
   let say: ReactNode = null;
   let pick: string[] | null = null;
   let onPick: ((id: string) => void) | undefined;
-  let pickWord: string | undefined;
   let middle: ReactNode = null;
   let acts: ReactNode = null;
   const tip = (words: string) => <p className="rg-tip">{words}</p>;
@@ -162,7 +172,7 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
   const risky = canSnatch(house) && !!v.tried && !!v.holders.wc && !v.wcUsed;
   const mayTake = risky && !watching && v.holders.wc !== me && !v.tried!.includes(me) && !!sat.find((p) => p.id === v.holders.wc)?.on;
   // (a timed round's buttons would be covered while its clock ran on)
-  const wait = busy || v.phase === "garden" || v.phase === "grab" || v.phase === "sevens";
+  const wait = busy || v.phase === "garden" || v.phase === "grab" || v.phase === "sevens" || (!!v.slow && !idle);
   if (ask === "trouble") {
     const cousin = ruleFor(POWER_RANK.trouble, house).id;
     say = zh ? (cousin === "rulemaker" ? "谁犯规了？" : cousin === "question" ? "谁答了？" : "谁接话了？") : cousin === "rulemaker" ? "Who broke it?" : "Who answered?";
@@ -269,7 +279,7 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
     const one = tr(GARDENS[gd.kind]?.one ?? GARDENS[0].one);
     say = zh ? <>{name(gd.speaker)} 说{one}</> : <>{name(gd.speaker)}: {one}</>;
     middle = (
-      <NetDial key={`${gd.speaker}-${gd.said}`} total={7000} endsAt={gd.endsAt} onTap={speaking ? () => g("said") : undefined} label={zh ? "说了，下一个" : "Said it, next"}>
+      <NetDial key={`${gd.speaker}-${gd.said}`} total={tb.pace.garden} endsAt={gd.endsAt} onTap={speaking ? () => g("said") : undefined} label={zh ? "说了，下一个" : "Said it, next"}>
         <img src={gardenArt(gd.kind)} alt="" draggable={false} />
         <span>{speaking ? (zh ? "说了" : "Said it") : zh ? "在说" : "naming"}</span>
         <em className="tabular" data-t={gd.said} />
@@ -297,7 +307,7 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
     const racing = got === undefined && !watching;
     say = racing ? (zh ? "抢！" : "Grab it!") : got !== undefined ? (zh ? `你抢到了 ${got}` : `You got ${got}`) : zh ? "抢数字" : "The race is on";
     middle = (
-      <NetDial key={`g${gr.next}`} total={15000} endsAt={gr.endsAt} onDown={racing ? () => (haptic(12), g("grab", { n: gr.next })) : undefined} label={zh ? `抢 ${gr.next}` : `Grab ${gr.next}`}>
+      <NetDial key={`g${gr.next}`} total={tb.pace.grab} endsAt={gr.endsAt} onDown={racing ? () => (haptic(12), g("grab", { n: gr.next })) : undefined} label={zh ? `抢 ${gr.next}` : `Grab ${gr.next}`}>
         <strong className="tabular is-num">{gr.next}</strong>
       </NetDial>
     );
@@ -308,7 +318,7 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
     const last = tb.said;
     say = speaking ? (zh ? <>到{name(me)}，报数还是过？</> : <>{name(me)}: the number, or pass?</>) : zh ? <>到 {name(sv.speaker)}</> : <>{name(sv.speaker)} is up</>;
     middle = (
-      <NetDial key={sv.n} total={5200} endsAt={sv.endsAt}>
+      <NetDial key={sv.n} total={tb.pace.from} endsAt={sv.endsAt}>
         <strong className={last?.pass ? "is-word" : "tabular"}>{last ? (last.pass ? (zh ? "过" : "pass") : last.n) : ""}</strong>
         <span>{zh ? "刚才说的" : "just said"}</span>
       </NetDial>
@@ -328,17 +338,29 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
   } else if (shuffling) {
     say = zh ? "洗牌中" : "Shuffling";
     acts = tip(zh ? "新的一副，留着的牌都收回去了" : "A fresh deck: the kept cards are back in it");
+  } else if (drinking) {
+    // (the stamp says it all; this is under it, for whoever has put it away)
+    const few = drinking.length <= 2;
+    const is = drinking.length === 1 && drinking[0] !== me ? "is" : "are";
+    const does = zh ? (custom ? "在受罚" : "在喝") : `${is} ${custom ? "paying" : "drinking"}`;
+    say = few ? (
+      <>
+        {drinking.map((id, i) => (
+          <span key={id}>
+            {i > 0 && (zh ? "、" : " & ")}
+            {name(id)}
+          </span>
+        ))}{" "}
+        {does}
+      </>
+    ) : zh ? (
+      `还有 ${drinking.length} 个人${does}`
+    ) : (
+      `${drinking.length} ${does}`
+    );
+    acts = upNext === me && !watching ? (long ? ghost(zh ? "不等了，我先抽" : "I'll draw now", () => g("enough")) : tip(zh ? "喝完就轮到你" : "You're up next")) : tip(zh ? `下一个抽牌：${nameOf(upNext ?? "")}` : `Draws next: ${nameOf(upNext ?? "")}`);
   } else {
-    if (seating) {
-      pick = everyone;
-      pickWord = zh ? "换位置" : "swap seats";
-      onPick = (id) => {
-        if (!swap) return setSwap(id);
-        if (swap !== id) g("seat", { a: swap, b: id });
-        setSwap(null);
-      };
-    }
-    say = swap ? zh ? <>{name(swap, false)} 和谁换位置？</> : <>Swap {name(swap, false)} with?</> : mine ? (zh ? "轮到你了" : "Your turn") : zh ? <>轮到 {name(upNext)}</> : <>{name(upNext)}&rsquo;s turn</>;
+    say = mine ? (zh ? "轮到你了" : "Your turn") : zh ? <>轮到 {name(upNext)}</> : <>{name(upNext)}&rsquo;s turn</>;
     acts = mine ? (
       <button type="button" className="btn btn-lg btn-primary" onClick={() => (v.left === 0 ? deal() : top.current?.take())}>
         {v.left === 0 ? (zh ? "洗牌，下一副" : "Shuffle, next deck") : zh ? "抽牌" : "Draw"}
@@ -349,7 +371,7 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
         <HostButton onClick={() => (v.phase === "done" ? g("next") : g("skip", { at: `${v.phase}:${v.turn}` }))}>{zh ? "跳过" : "Skip"}</HostButton>
       </div>
     ) : (
-      tip(watching ? (zh ? "你在旁观" : "You're watching") : seating ? (zh ? "坐的顺序不对？点两个人换位置" : "Sitting in another order? Tap two people to swap") : upNext === tb.beside(me, -1) ? (zh ? "下一个就是你" : "You're next") : "")
+      tip(watching ? (zh ? "你在旁观" : "You're watching") : untilMe === 1 ? (zh ? "下一个就是你" : "You're next") : untilMe ? (zh ? `还有 ${untilMe} 个人到你，下一个是 ${nameOf(afterNext)}` : `${untilMe} before you. Next: ${nameOf(afterNext)}`) : "")
     );
   }
   // a card whose drawer has gone quiet: the host may end it
@@ -386,30 +408,32 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
   const shake = useShakeToShuffle(canDeal, deal);
 
   const line: ReactNode =
-    rule && (rule.kind === "left" || rule.kind === "right") && v.drawer
-      ? (() => {
-          const id = tb.beside(v.drawer, rule.kind === "left" ? -1 : 1);
-          if (!id) return undefined;
-          const who = id === me ? (zh ? "你" : "You") : nameOf(id);
-          return zh ? (
-            <>
-              {rule.kind === "left" ? "左边" : "右边"}的 <strong>{who}</strong> {custom ? "受罚" : "喝一口"}
-            </>
-          ) : (
-            <>
-              <strong>{who}</strong>, on the {rule.kind}, {custom ? (id === me ? "pay" : "pays") : id === me ? "drink" : "drinks"}
-            </>
-          );
-        })()
+    tb.trio
+      ? <Trio trio={tb.trio} nameOf={(id) => (id === me ? (zh ? "你" : "You") : nameOf(id))} colorOf={(id) => colors[id] ?? 0} me={me} />
       : rule?.kind === "cup" && v.drawer
         ? cupLine(zh, custom, tb.kings, v.cup ?? 0, drawer ? (zh ? "你" : "You") : nameOf(v.drawer), drawer)
         : undefined;
 
-  const rules = (
+  // (somebody came, or moved: the host has them count off again, between two cards)
+  const mayCount = isHost && sat.length > 2;
+  const quiet = (v.phase === "draw" || v.phase === "done") && !v.interrupt && !v.rest && !v.line && !shuffling;
+  const rules = (close?: () => void) => (
     <RogueRules
       house={house}
+      onCount={
+        close && mayCount
+          ? quiet
+            ? () => {
+                close();
+                g("line");
+              }
+            : null
+          : undefined
+      }
       onPick={isHost ? (rank, id) => g("house", { rank, id }) : undefined}
       onWrite={isHost ? (rank, way) => g("house", { rank, ...way }) : undefined}
+      slow={v.slow}
+      onPace={isHost ? (slow) => g("pace", { slow }) : undefined}
       locked={v.card && v.phase !== "draw" && v.phase !== "done" ? v.card.rank : null}
       how={(r) => onlineHow(r, custom)}
     />
@@ -422,13 +446,16 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
   const big = up && v.card ? { ...v.card, key: tb.cardKey } : null;
   const round = v.phase === "garden" || v.phase === "grab" || v.phase === "sevens";
   const plates = useMemo(() => seats.map((s) => (s.id === me ? { ...s, me: true, name: zh ? "你" : "You" } : s)), [seats, me, zh]);
+  const crowd = sat.length > RING_MAX;
+  const roundFromMe = [...plates.slice(mySeat + 1), ...plates.slice(0, mySeat + 1)];
+  const pickWord = zh ? `他${pay}` : pay;
 
   return (
     <HouseContext.Provider value={house}>
       <NetFrame title={UI.gameRogue} rules={rules} onLeave={onLeave}>
         <div ref={root} className={`rgp is-net ${big ? "is-up" : ""} ${round && !up ? "is-round" : ""}`}>
-          <div className="rgp-bar">
-            <p className="rgp-say" role="status" key={big ? "up" : `${v.phase}${light ?? ""}${ask ?? ""}${swap ?? ""}`}>
+          <div className="rgp-bar" inert={!!v.line || lost}>
+            <p className="rgp-say" role="status" key={big ? "up" : `${v.phase}${light ?? ""}${ask ?? ""}${drinking ? "d" : ""}`}>
               {say}
             </p>
             {endCard ? (
@@ -442,38 +469,42 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
               </button>
             )}
           </div>
-          <RoundTable
-            seats={plates}
-            front={front}
-            turn={light}
-            pick={pick}
-            onPick={onPick}
-            pickWord={pickWord ?? (zh ? `他${pay}` : pay)}
-            seating={seating && !ask}
-            chosen={swap}
-            moods={tb.faces}
-            marks={marks}
-            stock={v.stock}
-            per={per}
-            lit={tb.lit}
-            sober={custom}
-            dim={!!big}
-          >
-            {tb.cup && <KingsCup {...tb.cup} per={per} next={tb.kings === 1} sound={sound && drawer} wait={pens.length > 0} />}
-            {middle ?? <Deck ref={top} remaining={v.left} played={tb.pile} canDraw={mine && !ask} onDraw={draw} onPile={() => setLogOpen(true)} shuffling={shuffling} />}
-          </RoundTable>
-          <div ref={hand} className="rgp-hand" inert={!!big || (!!round && !up)}>
-            {canDeal ? <ShakeHint shake={shake} /> : <Hand cards={cards} />}
+          <div className="rgp-round" inert={!!v.line || lost}>
+            <RoundTable
+              seats={plates}
+              front={front}
+              turn={light}
+              pick={crowd ? null : pick}
+              onPick={crowd ? undefined : onPick}
+              pickWord={pickWord}
+              moods={tb.faces}
+              marks={marks}
+              stock={v.stock}
+              per={per}
+              lit={tb.lit}
+              sober={custom}
+              dim={!!big}
+            >
+              {tb.cup && <KingsCup {...tb.cup} per={per} next={tb.kings === 1} sound={sound && drawer} wait={pens.length > 0} />}
+              {middle ?? <Deck ref={top} remaining={v.left} played={tb.pile} canDraw={mine && !ask} onDraw={draw} onPile={() => setLogOpen(true)} shuffling={shuffling} />}
+            </RoundTable>
+            {/* (too many round it to hit the right one with a thumb) */}
+            {crowd && pick && onPick && <PeopleGrid people={roundFromMe.filter((p) => pick!.includes(p.id))} onPick={onPick} pickWord={pickWord} label={zh ? "点一个人" : "Pick somebody"} />}
+          </div>
+          <div ref={hand} className="rgp-hand" inert={!!big || (!!round && !up) || !!v.line || lost}>
+            {canDeal ? <ShakeHint shake={shake} /> : fresh && sat.length > 2 && !ask ? <SeatOffer big={sat.length >= MANY} again={!!v.seated} onStart={() => g("line")} loud={sound} /> : <Hand cards={cards} />}
           </div>
           {/* before a deck's first card the host says how the kings play */}
-          {isHost && v.phase === "draw" && !v.log?.length && !shuffling && v.left > 0 && !busy && !ask && (
+          {fresh && v.left > 0 && !ask && (
             <div className="rgn-setup">
-              <SetupLine says={setupSays(house, zh, !!v.quick)}>
-                <RogueSetup house={house} onPick={(rank, id) => g("house", { rank, id })} quick={!!v.quick} onQuick={(on) => g("quick", { on })} rules={rules} voice={false} />
+              <SetupLine says={setupSays(house, zh, !!v.quick, !!v.slow)}>
+                <RogueSetup house={house} onPick={(rank, id) => g("house", { rank, id })} quick={!!v.quick} onQuick={(on) => g("quick", { on })} slow={!!v.slow} onPace={(slow) => g("pace", { slow })} rules={rules()} voice={false} />
               </SetupLine>
             </div>
           )}
-          <div className="rgn-acts">{acts}</div>
+          <div className="rgn-acts" inert={!!v.line || lost}>
+            {acts}
+          </div>
           <BigCard
             card={big}
             from={cameFrom.current.spot}
@@ -482,6 +513,19 @@ export function NetRogue({ v, onLeave }: { v: RogueView; onLeave: () => void }) 
             act={rule?.kind === "cup" && !tb.kings && v.cup ? CUP_ALL : undefined}
             onTap={drawer && (rule?.kind === "hold" || rule?.kind === "pick") ? tb.letGo : undefined}
           />
+          {lost && <LateSeat people={seats.filter((p) => p.id !== me && !v.late!.includes(p.id))} onPick={(id) => g("beside", { of: id })} onSkip={() => g("beside")} />}
+          {v.line && (
+            <CountOff
+              people={seats}
+              line={v.line}
+              way={isHost ? "host" : watching ? "look" : "phone"}
+              me={me}
+              onHere={(id) => g("here", { after: v.line?.[v.line.length - 1] ?? "", ...(id === me ? {} : { who: id }) })}
+              onOops={() => g("oops")}
+              onStop={() => g("line", { on: false })}
+              onEnough={() => g("seated")}
+            />
+          )}
         </div>
         <RogueLog open={logOpen} onClose={() => setLogOpen(false)} stock={v.stock ?? []} per={per} log={v.log ?? []} people={people} recap={out} onShuffle={canDeal ? deal : undefined} recapExtra={canDeal ? <ShakeHint shake={shake} /> : undefined} deck={v.deck ?? 1} />
         <NetSnatch v={v} colors={colors} sound={sound} offset={offset} />
@@ -593,7 +637,7 @@ function Interrupts({ v, colors, sound, offset, arming, onSkip, onArmed }: { v: 
             <p className="rgn-small">
               {zh ? `${nameOf(it.by)} 喊的，最慢的${pen.isCustom ? "受罚" : "喝"}` : `${nameOf(it.by)} called it: the slowest ${pen.isCustom ? "pays" : "drinks"}`}
             </p>
-            <TimerArc seconds={ROGUE_MS.nose / 1000} running endsAt={it.endsAt} offset={offset} size={56} />
+            <TimerArc seconds={paceOf(v.slow).nose / 1000} running endsAt={it.endsAt} offset={offset} size={56} />
           </motion.div>
         )}
         {arming && !it && (

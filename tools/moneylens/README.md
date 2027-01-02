@@ -41,6 +41,7 @@ and tests). The decisions taken, where it stands and what is next: `docs/briefs/
 | `reconcile.ts` | Opening balance plus lines equals closing balance, to the cent (ACC-2) |
 | `dedupe.ts` | Duplicates across overlapping files of one account (ACC-3), two kinds of file that go by two days included |
 | `transfers.ts` | Pairing moves between the user's own accounts and card payments (ACC-4), by what the two lines say of each other and what the person said of two like them; the vault's side is `src/app/moves.ts` |
+| `sums.ts` | Words that only a sum of the lines has ("Closing totals", 合计): no transaction, whatever day stands before it. The readers of PDFs and tables ask it of every row |
 | `how.ts` | A line's wording taken apart: how its money moved, and whom it went to or came from; whether that is an account of the user's own (`betweenOwn`) or a credit card (`paysACard`) |
 | `currency.ts` | The currency a PDF statement says its amounts are in, by what its account is called or what it says of all of them |
 | `kinds.ts` | What tells one kind of account from another where its statement does not say: what the lines of a bank account, of a savings account and of a card are called, and which way what is paid goes beside what is bought (`whoPays`) |
@@ -263,9 +264,10 @@ amount cut in two, a mark at the start of a line, words past their box, a field 
   typed into, and what is pressed next, is in sight above the keyboard. `first`: every press counts, from the moment the home
   is there. `touch`: what is done by touch, the months run along, a sheet pulled down, a line swiped and held, the calendar
   turned, and the page scrolled by under all of it. `letters`: the phone's own letters made larger. `app`: the app itself and
-  not the demo, signed in to, with its own server behind the page (`scripts/ios/behind.ts`: the tests' server, and a door that
-  keeps the cookies for a page on plain `http`), opened by its icon on the home screen: pulled down to sync, and a finger from
-  the edge that leads back (`web/app/ui/motion.ts`), which the demo has not. Anything typed into or
+  not the demo, with its own server behind the page (`scripts/ios/behind.ts`: the tests' server, and a door that keeps the
+  cookies for a page on plain `http`): signed in to in Safari and given a statement, then opened by its icon on the home screen,
+  signed in to there, pulled down to sync, led back by a finger from the edge (`web/app/ui/motion.ts`), which the demo has not,
+  and asked for an export. Anything typed into or
   done by touch belongs in a play there: nothing else has a keyboard, or Safari's own mind about a finger. (Tried here
   first, without a phone: `HAND=finger` and `PLAYWRIGHT`, as that script's head says. A mouse plays the finger then, so what
   a finger scrolls does not move.)
@@ -291,6 +293,14 @@ none. Chrome does not mind, so the walk passed for a month while nothing happene
 the rest of a touch to what the finger lay on, and to nobody else once that has been taken out of the page (an empty place, when
 what belongs there comes): who waits for `touchend` higher up waits for it there too. Outside an installed app the edge is the
 browser's: it has moved the page by itself when the app hears of it (`hasUAVisualTransition`), which is then not moved again.
+
+A file made here (an export, a table for the taxes) is given by `giveFile` (`web/app/ui/aside.tsx`): a download, except in an
+iPhone's app on the home screen, which has none and would leave the page for one that shows the file's name; there the phone's
+own sheet takes it, over the page. An export is noted only once the person has it. A page of this address in a window of its own
+(`target="_blank"`) has nothing round it there, and no way back: the licences come in a sheet (`LicenceLink`,
+`web/app/ui/MonthCard.tsx`). And it is signed in to apart from Safari, as its door says: signing in leads over changle.ca, which
+the phone shows in a window of its own over the app, and back into it. (All of it seen on an iPhone, 2 January 2027. The door used to
+send people to Safari, which does nothing for the app.)
 
 With the phone's letters made larger (`web/app/ui/letters.ts`) the page carries `data-large` from a fifth larger on: where a
 name would end in dots it takes another line then, so that the English beside it can still be read.
@@ -321,12 +331,14 @@ in `web/app/index.html` and `site/scripts/postbuild.ts`.
 | `web/app/ui/Round.tsx` | On a merchant's own lines: what of it keeps coming round, and that it is cancelled, as the person says (ACC-12). What that leaves out is `src/app/cancelled.ts` (`Charge.over`, which `comingRound` goes by); what was charged all the same, `cancelling.ts` |
 | `web/app/ui/PaidBack.tsx` | What friends pay back (ACC-10), and what is still to come back of a payment (ACC-11: by how many it was shared, all of it, or a sum, with the words to send the others): the line that money which came was for, among the likeliest; in the quick sort, where one is likely, and in a line's own panel, from either side. Which they are, how likely, and what was the person's own is `src/app/paidback.ts`; that the money is filed where that line is, `classify` (`Txn.back`) |
 | `web/app/ui/Trips.tsx`, `TripMap.tsx`, `tripname.ts` | Where the person has been (ACC-13; "Where somebody has been", below): the year's trips in flower, the one in sight on its map, its days, and what may have been paid for it beforehand. The map is in the year's story and in an answer too |
+| `src/app/cardpaid.ts` | A payment to a credit card, in the list's opened line and over the lines (Ledger.tsx): found on the card, still to come, on none of them, or with no card here to tell. Only where no card's lines reach that day, or by the person's word, does it count as spent (`CARD_BILL` in classify.ts, which goes by the payment's own name and is never offered); `cardwords.ts` has the words the next one is told by |
 | `web/app/ui/CardBill.tsx` | What a card's last statement asks for: on the card's transactions, and where its statement was just saved (several are one list). How much is left of it, and what has been paid since, is `src/app/dues.ts`, which the home, the month's calendar and Ask go by too; the day for the phone's calendar is `src/app/ics.ts` |
 | `web/app/ui/Coming.tsx` | The month's calendar of pay and bills: the account's balance on each day, known then expected (`monthPlan` in `src/app/calendar.ts`), the days, and the list of what comes next. `thenOf` is the same for one day ahead: what Ask says of the month's end, of a bill, or of the lowest day in between |
 | `web/app/ui/line.ts`, `run.ts`, `pace.tsx` | What the line charts share: a smooth line and an element's size, a finger or the pointer running along it, and the month's own line and its days by depth |
 | `web/app/ui/flower3d.ts` | The flowers: petals, seeds, stems and their shadows, on WebGL 2 with no library. `Flower` is what one looks like and how far it has come to it (a spring for every number), `Garden` draws them |
 | `web/app/ui/stagecraft.ts`, `bloomstage.ts`, `yearstage.ts`, `goalstage.ts` | A canvas and its clock, which runs only while something moves; the home's months and the one risen out of them; the year's scenes; the goals' plants (`Goals.tsx`) |
 | `web/app/ui/Bloom.tsx`, `Year.tsx`, `Keep.tsx`, `TripKeep.tsx`, `poster.ts`, `petals.ts` | The home's flowers (or bars, where they cannot be drawn) and a month's by itself, the year's story, the picture to take along (a year's, a month's, or a trip's under its map), and the petals' colours |
+| `web/app/ui/Empty.tsx` | A page with nothing on it yet: a flower that has not opened, in the page's own colour, what will be here, and the way to the import (the transactions, budgets, trips, the overview, the year's report) |
 | `web/app/ui/art.tsx`, `DoorArt.tsx`, `LoneFlower.tsx` | Nobody's flowers, for the signed-out page and an empty vault; and one by itself, for the eye only: what was just imported, and the lines of a quick sort |
 | `src/app/bloom.ts`, `yearstory.ts`, `storyyear.ts` | What a petal is worth, how many there are and how they are shared; what the year's story says and when it is offered |
 | `web/app/ui/Survey.tsx`, `Owner.tsx`, `Research.tsx`, `bars.tsx` | The optional survey (answered with a tap) and what the owner sees: how much the app is used, what people wrote, the survey's and the statistics' totals, as named bars (`BarList`) |
@@ -1153,7 +1165,8 @@ be counted. The rules they keep:
   motion puts everything where it is going at once. A machine that cannot keep up draws fewer points, then stops swaying;
   its moves take as long as anywhere, in fewer pictures, and at rest there is one as sharp as the screen.
 * One canvas goes from screen to screen (`onStage`), ready to draw, so that the home has its flower from the first moment
-  one comes back to it.
+  one comes back to it. A phone may take its memory back from a page it has put away, and gives it again hours later: what
+  is put on it then is what there is at that moment, so `start` asks for it and keeps nothing of the day it was written.
 * What the light sees is kept as a colour and compared in our own shader, not by the graphics chip (`sampler2DShadow`):
   in Apple's simulator that found everything in the dark.
 * No picture is loaded and no library: `flower3d.ts` comes after the first paint, into a room kept for it.

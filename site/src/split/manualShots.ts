@@ -101,7 +101,7 @@ export const SHOTS = {
  },
  "ways": {
   "zh": {
-   "file": "ways-zh-80692480.webp",
+   "file": "ways-zh-ea130d64.webp",
    "w": 390,
    "h": 92,
    "marks": [
@@ -114,7 +114,7 @@ export const SHOTS = {
    ]
   },
   "en": {
-   "file": "ways-en-1644b5c3.webp",
+   "file": "ways-en-99624c6d.webp",
    "w": 390,
    "h": 92,
    "marks": [
@@ -136,32 +136,32 @@ export const SHOTS = {
     [
      4.1,
      43.8,
-     21.5,
+     19.5,
      20.5
     ],
     [
      4.1,
      64.3,
-     21.5,
+     19.5,
      20.5
     ]
    ]
   },
   "en": {
-   "file": "add-en-ede6651b.webp",
+   "file": "add-en-e188e06b.webp",
    "w": 390,
    "h": 410,
    "marks": [
     [
      4.1,
      43.8,
-     21.5,
+     19.5,
      20.5
     ],
     [
      4.1,
      64.3,
-     21.5,
+     19.5,
      20.5
     ]
    ]
@@ -267,7 +267,7 @@ export const SHOTS = {
  },
  "monthly": {
   "zh": {
-   "file": "monthly-zh-58107e22.webp",
+   "file": "monthly-zh-67494076.webp",
    "w": 390,
    "h": 340,
    "marks": [
@@ -280,7 +280,7 @@ export const SHOTS = {
    ]
   },
   "en": {
-   "file": "monthly-en-1c67b834.webp",
+   "file": "monthly-en-12fa5053.webp",
    "w": 390,
    "h": 333,
    "marks": [
@@ -557,28 +557,28 @@ export const SHOTS = {
  },
  "cover": {
   "zh": {
-   "file": "cover-zh-1b3efbe8.webp",
+   "file": "cover-zh-32e979c0.webp",
    "w": 390,
-   "h": 577,
+   "h": 686,
    "marks": [
     [
      4.1,
-     44.8,
+     42.5,
      91.8,
-     9.8
+     23
     ]
    ]
   },
   "en": {
-   "file": "cover-en-d6998c5a.webp",
+   "file": "cover-en-7d383bc0.webp",
    "w": 390,
-   "h": 562,
+   "h": 675,
    "marks": [
     [
      4.1,
-     44.9,
+     42.8,
      91.8,
-     9.7
+     23.4
     ]
    ]
   }

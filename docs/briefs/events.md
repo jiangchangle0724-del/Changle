@@ -124,6 +124,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2027-01-01（攻击测试的对话）：搜索机器人只看整份清单、周末那一页和每个活动自己的页；日期、分类、地区、价钱、搜索词随便组合的那几十万种地址，robots.txt 请它们别看，自己报了名还来要的回一句 404，不读清单、不画页面（`src/robots.ts`）。1 月 1 日有一家一天要了两万页，页面偶尔画不完。发链接时抓预览图的（微信、Facebook、WhatsApp、Telegram）照给。
 - 2026-11-30 What's On: Eventbrite's venue lists take no page_size (HTTP 400 for each of the ten on 30 November)
 - 2026-11-29 What's On: Eventbrite reads the venues of the organizers followed (an organization's own list is for its members only), and a refused page logs what the site said
 - 2026-11-29 What's On: three venues' own calendars and the City of Coquitlam's (Roundhouse, The Dance Centre, Evergreen)
@@ -362,3 +363,4 @@
   - 旅游局写「NWSS Dance: “Descendance” & “Into the Runway”」，冒号后面的剧名被当成了地点；带引号的不再当地点。
   - 第一次打开时团子说的那句话压到了左上角的钟：往下放了一点，矮屏幕（iPhone SE、mini）分两行放在钟旁边。
   - 下午三点以后手动跑 `events-libraries`，交的是第二天的页，当天的清单不会重新发布；要马上用新规则重新发布，只能在 06:00 到 15:00 之间跑。
+- 2027-01-01 少读数据库（安防的对话）：每小时把译名统一一遍（`settle`），要把两周的活动读三遍，一天四十次，大多什么也没改，占了玩什么一天读数的八成多。现在早上那轮真有新活动才做，AI 新写了译名的话一天补做几次（`settleIfDue`，表 `settled`，迁移 0021）；所以刚写的译名和同名活动不一样时，最多六小时后才统一。状态页一分钟最多重新算一次。旧版本不再各有一个地址（`preview_urls`）。

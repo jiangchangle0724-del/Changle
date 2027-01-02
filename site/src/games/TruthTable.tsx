@@ -516,8 +516,8 @@ export function TruthTable({
   };
   /** a finger showing how to spin it (someone's first game) */
   finger?: boolean;
-  /** whoever just did it: sparks round them, once for each `n` */
-  cheer?: { id: string; n: number } | null;
+  /** whoever just did it: sparks round them, once for each `n` (`warm`: hearts, after a card of 走心) */
+  cheer?: { id: string; n: number; warm?: boolean } | null;
   moves?: SeatMoves;
 }) {
   const n = Math.max(1, slots);
@@ -914,7 +914,7 @@ export function TruthTable({
                     {p.times}
                   </span>
                 )}
-                {cheer?.id === p.id && <Sparks key={cheer.n} />}
+                {cheer?.id === p.id && <Sparks key={cheer.n} warm={cheer.warm} />}
               </span>
               <span className="td-seat-name">{p.name}</span>
             </li>

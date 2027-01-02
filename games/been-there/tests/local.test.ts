@@ -74,6 +74,7 @@ function view(o: Opts): RoomView {
     hostId: o.host ?? "a1",
     table: null,
     places: null,
+    hurry: false,
     settings: { mode: "target", party: false, hotseat: false },
     members: (o.members ?? [{ id: "a1", team: "t1", role: "player", online: true }, { id: "b1", team: "t2", role: "player", online: true }]).map((m) => ({ name: m.id!, score: 0, team: null, ...m })) as MemberView[],
     teams: (o.teams ?? [

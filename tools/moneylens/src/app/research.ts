@@ -14,7 +14,8 @@ export function researchMonths(store: Store, since: string, current: string): Co
   const {entries,kindOf}=overviewData(store,{from:first+"-01",to:addDays(current+"-01",-1),asOf:addDays(current+"-01",-1)});
   const currencies=[...new Set(accounts(store).filter(a=>!a.closed).map(a=>a.currency))].filter(c=>/^[A-Z]{3}$/.test(c)).sort();
   if(currencies.length>8) return []; // fail closed instead of making unbounded payloads
-  const built=new Set(CATEGORIES.filter(c=>c.kind==="expense").map(c=>c.id));
+  // (one the statistics have no name for, a card's bill too, is other spending)
+  const built=new Set(CATEGORIES.filter(c=>c.kind==="expense" && SPENDING.includes(c.id)).map(c=>c.id));
   const out:Contribution[]=[];
   for(let month=first;month<current;month=shiftMonth(month,1)) {
     const totals=summarize(entries,kindOf,{from:month+"-01",to:addDays(shiftMonth(month,1)+"-01",-1)});

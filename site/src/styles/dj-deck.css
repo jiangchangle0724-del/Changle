@@ -70,6 +70,20 @@
   flex-direction: column;
   gap: var(--space-2);
 }
+/* (the host has them off for everybody) */
+.djk-board.is-off {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 72px;
+  padding: var(--space-3) var(--space-4);
+  border-radius: 20px;
+  background: var(--color-surface);
+  color: var(--color-text-2);
+}
+.djk-board.is-off > svg {
+  flex: none;
+}
 .djk-board-title {
   color: var(--color-text);
   font-size: var(--text-md);

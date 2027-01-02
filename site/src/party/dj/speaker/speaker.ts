@@ -38,6 +38,8 @@ export type SpeakerOptions = {
 
 /** how far the music dips while the TV speaks (报幕) */
 const DUCK = 0.4;
+/** The DJ gone quiet under a whole song: it stops working this long after its fade (Jan 1). */
+const REST_MS = 2000;
 
 /**
  * An iPhone or iPad: its sound runs at the rate the phone itself plays at (Steve on Nov 14: the
@@ -74,6 +76,13 @@ export class Speaker {
   /** the pads that are a sound of their own, over a whole song: their own way out, past the fade */
   private overSong: GainNode;
   private away = false;
+  /**
+   * Resting (Jan 1; Steve after New Year's Eve, his iPad as the TV: "声音一卡一卡的"). Under a whole song the DJ used to play on with its sound at
+   * nothing: half a processor all night long for music nobody heard, next to the song's own video. Now its stream stands still where it is, nothing more of
+   * it is made (it's made as it's used), and it goes on from there the moment it's wanted.
+   */
+  private resting = false;
+  private restTimer = 0;
   private room: GainNode;
   /** the beginner deck's effects (fx.ts plays them): the filters the music passes through, the echo's send, and where its own sounds go */
   readonly fxNodes: FxNodes;
@@ -210,13 +219,37 @@ export class Speaker {
       processorOptions: { rate: this.rate, prebuffer: this.opts.prebuffer, resume: this.opts.resume, seconds: this.opts.seconds },
     });
     node.port.onmessage = (e: MessageEvent<Tick & { t: string }>) => {
-      if (e.data?.t !== "tick") return;
+      // (one from before it rested, still on its way)
+      if (e.data?.t !== "tick" || this.resting) return;
       this.last = e.data;
       for (const fn of this.listeners) fn(e.data);
     };
     node.connect(this.mixer.input);
     this.mixer.attachCrusher(new AudioWorkletNode(this.ctx, "dj-crush", { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] }));
     this.node = node;
+    if (this.away) this.restSoon(0);
+  }
+
+  private restSoon(ms: number) {
+    window.clearTimeout(this.restTimer);
+    this.restTimer = window.setTimeout(() => this.away && this.rest(true), ms);
+  }
+  private rest(on: boolean) {
+    const node = this.node;
+    if (!node || this.resting === on) return;
+    this.resting = on;
+    node.port.postMessage({ t: "rest", on });
+    if (on) {
+      const at = this.heardFrame();
+      if (this.last) this.last = { ...this.last, pos: at, state: "waiting" };
+      // (off the chain: what comes after it has nothing to work on, and the audio thread doesn't ask it for anything)
+      node.disconnect();
+    } else node.connect(this.mixer.input);
+  }
+
+  /** A whole song plays over it, and nothing it makes now would be heard. */
+  get atRest() {
+    return this.resting;
   }
 
   get running() {
@@ -365,7 +398,8 @@ export class Speaker {
   stats() {
     const t = this.last;
     return {
-      state: (t?.state ?? "waiting") as PlayerState,
+      // (at rest on purpose: nothing's the matter with it)
+      state: (this.resting ? "playing" : (t?.state ?? "waiting")) as PlayerState,
       stalls: t?.stalls ?? 0,
       drops: t?.drops ?? 0,
       buffered: this.buffered(),
@@ -435,6 +469,11 @@ export class Speaker {
     const now = this.ctx.currentTime;
     const t = Math.max(now, at ?? now);
     const end = t + Math.max(0.05, seconds);
+    if (away) this.restSoon((end - now) * 1000 + REST_MS);
+    else {
+      window.clearTimeout(this.restTimer);
+      this.rest(false);
+    }
     for (const [g, to] of [
       [this.talkFade, away ? 0 : 1],
       [this.overSong, away ? this.volume : 0],
@@ -462,6 +501,7 @@ export class Speaker {
 
   close() {
     document.removeEventListener("visibilitychange", this.wake);
+    window.clearTimeout(this.restTimer);
     this.listeners.clear();
     try {
       this.node?.disconnect();

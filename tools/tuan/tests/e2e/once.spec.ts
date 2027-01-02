@@ -276,6 +276,30 @@ test("a sheet whose answer takes a moment comes up once: what's in it is filled 
   await expect(page.locator(".wb-group").first()).toBeVisible();
 });
 
+test("a sheet that came before what's in it rises to its new height: its top isn't somewhere else from one frame to the next", async ({ browser, request }) => {
+  const { id } = await start(request);
+  await order(request, id, { name: "周小满", phone: "604 555 0194" }, [["五常大米", 1000]]);
+  const page = await phone(browser, { session: SESSION.leader, viewport: { width: 390, height: 844 } });
+  await page.addInitScript(() => {
+    const rises: string[] = [];
+    Reflect.set(window, "rises", rises);
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (frames, how) {
+      if (this.matches(".sheet")) rises.push(String((frames as Keyframe[])[0].transform));
+      return animate.call(this, frames, how);
+    };
+  });
+  await page.goto(`/tuan/my/t/${id}`);
+  await page.getByRole("button", { name: "更多", exact: true }).click();
+  // (the receipt is drawn here, and that takes a moment)
+  await page.getByRole("button", { name: "单子图" }).click();
+  await expect(page.getByRole("dialog").locator(".poster-img")).toBeVisible();
+  await still(page);
+  const rises = ((await page.evaluate(() => Reflect.get(window, "rises"))) as string[]).map((one) => Number(/^translateY\((-?[\d.]+)px\)$/.exec(one)?.[1]));
+  expect(rises).toHaveLength(1);
+  expect(rises[0]).toBeGreaterThan(200);
+});
+
 test("a search isn't emptied at each letter: what's called so stays till the answer is in (a shop's own, home's, 商家's)", async ({ browser, request }) => {
   const mark = word().slice(0, 5);
   const names = ["红烧牛肉", "酱牛肉", "清炖牛腩", "葱爆羊肉", "凉拌海带", "土豆丝", "蒜蓉空心菜", "手撕包菜", "番茄炒蛋", "麻婆豆腐", "酸辣汤", "米饭", "花卷"].map((name) => `${name} ${mark}`);

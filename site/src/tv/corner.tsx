@@ -125,7 +125,7 @@ function Come({ room, on, gel, code, came, by, going, onClose }: { room: RoomVie
       <i className="tv-come-dim" />
       <div className="tv-come-card">
         <div className="tv-come-qr" aria-hidden="true">
-          {came === null ? <span dangerouslySetInnerHTML={{ __html: qr }} /> : who && <Guest c={seatColor(who)} hat={who.h} mood="cheer" />}
+          {came === null ? <span dangerouslySetInnerHTML={{ __html: qr }} /> : who && <Guest c={seatColor(who)} hat={who.h} hush={who.quiet} mood="cheer" />}
         </div>
         <div className="tv-come-words">
           <h2 style={{ ["--name" as string]: ems(name).toFixed(2) } as CSSProperties}>
@@ -140,7 +140,7 @@ function Come({ room, on, gel, code, came, by, going, onClose }: { room: RoomVie
       </div>
       {came === null && who && (
         <div className="tv-come-who" aria-hidden="true">
-          <Guest c={seatColor(who)} hat={who.h} crown={who.id === room.host} mood={who.on ? "wave" : "sleep"} />
+          <Guest c={seatColor(who)} hat={who.h} hush={who.quiet} crown={who.id === room.host} mood={who.on ? "wave" : "sleep"} />
         </div>
       )}
     </div>

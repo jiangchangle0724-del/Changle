@@ -3,7 +3,10 @@ import type { Action, GameView, PenaltyEvent, RoomEvent, RoomView, ServerMsg, St
 import { clearIntent, isCode, keepTablePid, lastRoom, saveLastRoom, saveName, screenId, tablePid } from "./config";
 import { useAccount } from "../account/AccountContext";
 import { track } from "../lib/track";
+import { useStore } from "../store";
+import { penaltyHere } from "./penalty";
 import { keep } from "./same";
+import { refused } from "./shh";
 import { TableClock } from "./now";
 import { RoomSocket, type Status, type Stop } from "./socket";
 import { savedLook, saveLook } from "./table/look";
@@ -294,12 +297,14 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
   }, [seated, color]);
 
   const act = useCallback((a: Action) => {
+    const no = refused(roomRef.current, me, a);
+    if (no) return listeners.current.forEach((fn) => fn(no));
     if (!inGame(a)) return void sock.current?.send({ t: "act", a });
     const game = roomRef.current?.game ?? null;
     const later = () => void held.current.push({ a, game, at: Date.now() });
     if (!fresh.current) return later();
     sock.current?.send({ t: "act", a }, madeAgain(game) ? later : undefined);
-  }, []);
+  }, [me]);
   const g = useCallback(
     (x: string, rest: Record<string, unknown> = {}) => {
       // 再来一局, from a game's last screen (打碟 counts its own)
@@ -366,17 +371,24 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
     return roomRef.current?.seats.find((s) => s.id === pid)?.name ?? "?";
   }, []);
 
+  // (every game shows the penalty here in its own places: they all have it in this screen's language)
+  const { lang } = useStore();
+  const read = useMemo(() => {
+    const penalty = room ? penaltyHere(room, lang) : "";
+    return room && penalty !== room.penalty ? { ...room, penalty } : room;
+  }, [room, lang]);
+
   const value = useMemo<RoomApi>(
     () => ({
       code,
       me,
       screen,
       status,
-      room,
+      room: read,
       stopped,
       offset,
       now,
-      isHost: !!room && room.host === me,
+      isHost: !!read && read.host === me,
       act,
       g,
       stroke,
@@ -396,7 +408,7 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
       drank,
       dismissPen,
     }),
-    [code, me, screen, status, room, stopped, offset, now, act, g, stroke, sendStroke, on, mute, sendBytes, bytesWaiting, onBytes, strokes, nameOf, reconnect, clock, leave, rename, pens, drank, dismissPen],
+    [code, me, screen, status, read, stopped, offset, now, act, g, stroke, sendStroke, on, mute, sendBytes, bytesWaiting, onBytes, strokes, nameOf, reconnect, clock, leave, rename, pens, drank, dismissPen],
   );
 
   return (

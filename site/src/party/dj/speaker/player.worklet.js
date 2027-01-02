@@ -26,6 +26,7 @@
  * In (port):  { t: "pcm", l, r, l2?, r2?, own? }   one chunk, planar, at `rate` (l2/r2: deck B;
  *             own false: only B's ring-out)
  *             { t: "flush" }   drop what is waiting (a new stream starts with a full prebuffer)
+ *             { t: "rest", on }   stand still where the stream is, silent (a whole song plays over it), and go on from there
  *             { t: "move", kind, at, dur, until }   a move, audio times in seconds ("brake" works
  *             as kind "brake")
  * Out:        { t: "tick", pos, written, time, state, stalls, drops }   about 23 times a second:
@@ -95,6 +96,7 @@ class DjPlayer extends AudioWorkletProcessor {
     this.stalls = 0;
     this.drops = 0;
     this.quanta = 0;
+    this.resting = false;
     this.port.onmessage = (e) => this.onMessage(e.data);
   }
 
@@ -107,6 +109,11 @@ class DjPlayer extends AudioWorkletProcessor {
       this.move = null;
       this.state = "waiting";
       this.gain = 0;
+    } else if (m.t === "rest") {
+      this.resting = !!m.on;
+      this.gain = 0;
+      this.move = null;
+      this.vpos = this.pos;
     } else if ((m.t === "move" || m.t === "brake") && Number.isFinite(m.at) && Number.isFinite(m.until) && m.until > m.at) {
       const kind = m.t === "brake" ? "brake" : MOVE_KINDS.includes(m.kind) ? m.kind : null;
       if (kind) this.move = { kind, at: m.at, dur: Math.max(0.01, Number(m.dur) || 0.3), until: m.until };
@@ -160,6 +167,8 @@ class DjPlayer extends AudioWorkletProcessor {
   }
 
   process(_inputs, outputs, parameters) {
+    // (what's in `outputs` is silence till something's written there)
+    if (this.resting) return true;
     // where this block starts, for the page's clock (the stream's own place: a brake doesn't stop it)
     const pos0 = this.vpos;
     const time0 = currentTime;

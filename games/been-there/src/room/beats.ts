@@ -68,35 +68,54 @@ export const BEAT = {
   fresh: 9000,
 };
 
+/**
+ * How much quicker a computer team's throw goes than a person's (the roll's `q`, room.ts): 1, briskly,
+ * every one of them (nobody has to follow a computer's every step, and somebody is waiting for their own turn);
+ * 2, fast forward (whoever plays alone against computers asked for it: ui/Hurry.tsx).
+ */
+export type Quick = 1 | 2;
+type Beats = Omit<typeof BEAT, "touch" | "fresh">;
+const QUICK: Record<Quick, Beats> = {
+  // (a space still takes its 230 ms: it's the rest that goes)
+  1: { dice: 440, push: 60, slow: 230, quick: 230, walk: 3000, pause: 220, cardStep: 190, cutPast: 6, cut: 360, hop: 220, stamp: 230, gate: 260, pull: 320 },
+  2: { dice: 170, push: 0, slow: 66, quick: 42, walk: 420, pause: 60, cardStep: 42, cutPast: 6, cut: 140, hop: 90, stamp: 130, gate: 90, pull: 120 },
+};
+/** The beats a throw is played by. */
+export const beatsOf = (q?: Quick): Beats => (q ? QUICK[q] : BEAT);
+
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 
 /** How fast a team's moves go by now: its turn number this game, and whether this is a throw after doubles. */
 export const paceOf = (turn: number, again: boolean) => Math.min(turn <= 3 ? 1 : turn <= 10 ? 0.85 : 0.7, again ? 0.85 : 1);
 
 /** ms a space for a throw's own walk. */
-export const perSpace = (steps: number, pace: number) => Math.max(BEAT.quick, clamp(BEAT.walk / Math.max(1, steps), BEAT.quick, BEAT.slow) * pace);
+export const perSpace = (steps: number, pace: number, q?: Quick) => {
+  const B = beatsOf(q);
+  return Math.max(B.quick, clamp(B.walk / Math.max(1, steps), B.quick, B.slow) * pace);
+};
 
-export function timesFor(legs: Leg[], jail: boolean, pace = 1, rolled = true): RideTimes {
-  const dice = rolled ? BEAT.dice : 0;
-  const walk = dice + BEAT.push * pace;
+export function timesFor(legs: Leg[], jail: boolean, pace = 1, rolled = true, q?: Quick): RideTimes {
+  const B = beatsOf(q);
+  const dice = rolled ? B.dice : 0;
+  const walk = dice + B.push * pace;
   let t = walk;
   const out: RideTimes["legs"] = [];
   legs.forEach((l, i) => {
-    if (i) t += BEAT.pause * pace;
+    if (i) t += B.pause * pace;
     if (!l.steps) {
-      out.push({ at: t, per: BEAT.hop });
-      t += BEAT.hop;
+      out.push({ at: t, per: B.hop });
+      t += B.hop;
     } else if (l.cut) {
-      out.push({ at: t, per: 0, cut: BEAT.cut });
-      t += BEAT.cut;
+      out.push({ at: t, per: 0, cut: B.cut });
+      t += B.cut;
     } else {
-      const per = i ? BEAT.cardStep : perSpace(l.steps, pace);
+      const per = i ? B.cardStep : perSpace(l.steps, pace, q);
       out.push({ at: t, per });
       t += l.steps * per;
     }
   });
-  const ready = t + BEAT.stamp + (jail ? BEAT.gate : 0);
-  return { dice, walk, legs: out, land: t, ready, end: ready + BEAT.pull };
+  const ready = t + B.stamp + (jail ? B.gate : 0);
+  return { dice, walk, legs: out, land: t, ready, end: ready + B.pull };
 }
 
 const fwd = (from: number, to: number) => (((to - from) % N) + N) % N;
@@ -129,9 +148,9 @@ export const footMs = (steps: number) => (steps ? steps * perSpace(steps, 1) : 0
 /**
  * How long every screen plays the moves of one step on the server for (ms from now), to the moment the
  * decision window is back; 0 when nobody moved. `events` are the step's, `turn` which of its turns this
- * is for the team that moved (its pace).
+ * is for the team that moved (its pace), `q` how much quicker than a person's its moves go.
  */
-export function playMs(events: readonly GameEvent[], turn: number): number {
+export function playMs(events: readonly GameEvent[], turn: number, q?: Quick): number {
   const legs: Leg[] = [];
   let seat = -1;
   let roll: Roll | null = null;
@@ -148,5 +167,5 @@ export function playMs(events: readonly GameEvent[], turn: number): number {
       roll = null;
     } else if (e.t === "jail" && e.p === seat) jail = true;
   }
-  return legs.length ? timesFor(legs, jail, paceOf(Math.max(1, turn), false), rolled).ready : 0;
+  return legs.length ? timesFor(legs, jail, paceOf(Math.max(1, turn), false), rolled, q).ready : 0;
 }
