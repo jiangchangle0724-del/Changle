@@ -94,7 +94,7 @@ jobs:
           cat behind.log
       # (cut off here, not with the whole job: then what it found so far still goes up. The app by its icon comes last: what is
       # opened after it stays in there)
-      - run: node scripts/ios_touch.mjs first keys letters touch app
+      - run: node scripts/ios_touch.mjs first tour keys letters touch app
         working-directory: site
         timeout-minutes: 45
         env:
