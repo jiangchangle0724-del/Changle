@@ -14,17 +14,19 @@ if not (WORK/'strands.npz').exists() and not (HERE/'strands.npz').exists(): run(
 def long(name, only):
     """a dance played once through: its take, its frames, and its films, one for each part"""
     import gzip, struct, numpy as np; from develop import film; from watch import dance
-    f = F[name]; t = f['take']; b = gzip.open(dance(t['dance'])).read(); h = json.loads(b[4:4+struct.unpack('<I', b[:4])[0]]); take = WORK/f'{name}.take.npz'; d = WORK/f'{name}-{H}'; P = f['parts']
+    f = F[name]; t = f['take']; b = gzip.open(dance(t['dance'])).read(); h = json.loads(b[4:4+struct.unpack('<I', b[:4])[0]]); take = WORK/f'{name}.take.npz'; W_, H_ = f.get('size', [W, H]); d = WORK/f'{name}-{H_}'; P = f['parts']
     if not take.exists(): run('take.py', name, json.dumps(t))
     if ONLY == '--take': return
     if 'gown' in f and not (WORK/f'{name}.gown.npz').exists(): run('gown.py', name, json.dumps(f['gown']))
-    if not only and ONLY != '--films': run('dance.py', name, d, W, H, f.get('samples', SAMPLES), f'{SHARE[0]}::{SHARE[1]}' if SHARE else ':', json.dumps(f.get('look', {})))
+    if not only and ONLY != '--films': run('dance.py', name, d, W_, H_, f.get('samples', SAMPLES), f'{SHARE[0]}::{SHARE[1]}' if SHARE else ':', json.dumps(f.get('look', {})))
     if ONLY == '--draw': return
-    x = np.load(take)['travel']; n = len(x)-1; m = n//P; assert n == m*P, (n, P); x = x-(x[:n].max()+x[:n].min())/2; at = lambda i: str(d/f'{i:03d}'); foot = None; OUT.mkdir(exist_ok=True)
+    Z = np.load(take, allow_pickle=True); x = Z['travel']; n = len(x)-1; m = n//P; assert n == m*P, (n, P); x = x-(x[:n].max()+x[:n].min())/2; at = lambda i: str(d/f'{i:03d}'); foot = None; OUT.mkdir(exist_ok=True)
+    # (a camera that stands still and sees her come and go, box.py: where each picture goes, and where she stands then)
+    box = Z['box'] if 'box' in Z.files else None; row = lambda q, k=3: [[round(float(v), k) for v in r] for r in q]; still = (lambda a, z: {}) if box is None else lambda a, z: dict(eye=t['eye'], box=row(box[a:z]), ground=row(Z['ground'][a:z]))
     for k in range(P):
         if only and k+1 not in only: continue
-        a, z, over = k*m, (k+1)*m, int(k+1 < P); head = dict(id=f'{name}-{k+1}', dance=f.get('as', name), outfit=f['wears'], beats=h['take']//P, bpm=h['bpm'], over=over, travel=[round(float(v), 4) for v in x[a:z+over]], foot=f.get('foot') or foot)
-        foot = film([at(i) for i in range(a, z+over)], str(OUT/f'{name}-{k+1}.film'), head, f.get('grade', {}), at(a-1) if a else None, at(z+1) if over else None)
+        a, z, over = k*m, (k+1)*m, int(k+1 < P); head = dict(id=f'{name}-{k+1}', dance=f.get('as', name), outfit=f['wears'], beats=h['take']//P, bpm=h['bpm'], over=over, travel=[round(float(v), 4) for v in x[a:z+over]], foot=f.get('foot') or foot, **still(a, z+over))
+        foot = film([at(i) for i in range(a, z+over)], str(OUT/f'{name}-{k+1}.film'), head, f.get('grade', {}), at(a-1) if a else None, at(z+1) if over else None, box)
 for name in [a for a in sys.argv[1:] if not a.startswith('--')]:
     name, _, only = name.partition(':')
     if F[name]['take']['dance'].startswith('own-'): long(name, [int(q) for q in only.split(',')] if only else []); continue

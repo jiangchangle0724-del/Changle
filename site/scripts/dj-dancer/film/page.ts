@@ -14,7 +14,16 @@ import { feetOf, standFeet } from "../../../src/party/dj/dancer/plant";
 import { stageLight } from "../../../src/party/dj/dancer/stage";
 
 /** `from`, `beats`: only this stretch of the dance, in its beats; `secs`: the loop's length (a whole number of frames); `warm`: how many times round first, till hair and skirt have found their own loop; `blinks`: when, in seconds; `wide`: her eyes this much wider open than the page has them; `heed`: how much of the way a real dancer's face is turned to the room; `skirt`: other numbers for her skirt's cloth (SkirtData: a fast dance threw a leather one up to her waist) */
-type Take = { outfit: string; dance: string; from?: number; beats?: number; fps: number; secs?: number; warm?: number; rot?: number; smile?: number; blinks?: number[]; wide?: number; nod?: number; steps?: number; heed?: number; skirt?: { keep?: number; air?: number; weight?: number; bend?: number }; /** where the camera stands */ eye?: [number, number, number]; /** what her face does, over the seconds: how much of each expression (head/py/export.py), eased from one to the next */ face?: [number, Record<string, number>][] };
+type Take = { outfit: string; dance: string; from?: number; beats?: number; fps: number; secs?: number; warm?: number; rot?: number; smile?: number; blinks?: number[]; wide?: number; nod?: number; steps?: number; heed?: number; skirt?: { keep?: number; air?: number; weight?: number; bend?: number }; /** where the camera stands */ eye?: [number, number, number]; /** her hands laid on her, not held off her: how much nearer (m), over the seconds */ touch?: [number, number][]; /** what her face does, over the seconds: how much of each expression (head/py/export.py), eased from one to the next */ face?: [number, Record<string, number>][] };
+/** How much nearer her than usual her hands may be, `t` seconds into it. */
+function touch(t: number): number {
+  const q = run?.a.touch;
+  if (!q) return 0;
+  const k = q.findIndex((x) => x[0] > t);
+  if (k <= 0) return q[k < 0 ? q.length - 1 : 0][1];
+  const u = (t - q[k - 1][0]) / (q[k][0] - q[k - 1][0]);
+  return q[k - 1][1] + (q[k][1] - q[k - 1][1]) * u * u * (3 - 2 * u);
+}
 /** What a real dancer's motion made for her (../mocap/onto.py) says beside the dance: how many beats of it come before the first one filmed, how many are filmed (some more follow), and where the camera is, to the side, at each of its frames (metres). */
 type OwnHead = { own?: boolean; lead?: number; take?: number; cam?: number[]; fps: number; frames: number; beats: number };
 const scene = new T.Scene();
@@ -201,7 +210,7 @@ function next(want: boolean) {
     root.position.x = -travel;
     root.updateMatrixWorld(true);
     if (body) {
-      keepHands(body);
+      keepHands(body, touch((i - k / steps) / a.fps));
       root.updateMatrixWorld(true);
     }
     if (own) away = face(root, a.heed ?? 0.35);
