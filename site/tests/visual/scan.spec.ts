@@ -88,9 +88,21 @@ test('two fingers on the picture bring the camera nearer, and not the page', asy
   await expect(page.locator('.ui-sheet-up .scan-steps')).toBeVisible();
   const cdp = await context.newCDPSession(page);
   // (on the words under it they are the page's, as everywhere: that this counts as a pinch here)
-  await pinch(cdp, await middle(page, '.scan-status'), 100, 260);
-  await expect.poll(() => scale(page)).toBeGreaterThan(1.3);
-  await pinch(cdp, { x: 195, y: 400 }, 300, 60);
+  const words = await middle(page, '.scan-status');
+  await pinch(cdp, words, 100, 260);
+  // (and back on the same words: with the page zoomed, Chrome counts a finger's place from the corner of what is in sight, so the
+  // same numbers as before were now and then on the picture, where two fingers are the camera's. Once it has stopped moving)
+  const sight = { x: 0, y: 0 };
+  await expect
+    .poll(async () => {
+      const was = `${await scale(page)} ${sight.x} ${sight.y}`;
+      await page.waitForTimeout(150);
+      Object.assign(sight, await page.evaluate(() => ({ x: window.visualViewport!.offsetLeft, y: window.visualViewport!.offsetTop })));
+      const is = await scale(page);
+      return is > 1.3 && was === `${is} ${sight.x} ${sight.y}`;
+    })
+    .toBe(true);
+  await pinch(cdp, { x: words.x - sight.x, y: words.y - sight.y }, 300, 60);
   await expect.poll(() => scale(page)).toBe(1);
   // too far away: nothing so far
   await page.waitForTimeout(1200);

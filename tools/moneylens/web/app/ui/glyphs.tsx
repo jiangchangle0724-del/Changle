@@ -4,7 +4,7 @@
 // (the Colour-Is-Data rule: the colour sits in the swatch, the name stays ink). A category of the person's own has the
 // tag; what is not sorted yet, the tray. The signs are pictures beside words that say the same, so they are hidden from
 // screen readers.
-import { CARD_PAYMENT, TRANSFER } from "../../../src/core/classify";
+import { CARD_BILL, CARD_PAYMENT, TRANSFER } from "../../../src/core/classify";
 import { categoryClass } from "./category";
 
 /** A circle as a path, so that a sign can be one path. */
@@ -13,6 +13,7 @@ export const circle = (cx: number, cy: number, r: number): string => `M${cx - r}
 export const box = (x: number, y: number, w: number, h: number, r: number): string =>
   `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${-(w - 2 * r)}a${r} ${r} 0 0 1 ${-r} ${-r}v${-(h - 2 * r)}a${r} ${r} 0 0 1 ${r} ${-r}Z`;
 
+const CARD = `${box(3, 5.5, 18, 13, 2.5)}M3 10h18M7 14.5h3`;
 /** On a grid of 24, with room of 3 or so all round. */
 const SIGNS: Record<string, string> = {
   housing: "M3.5 11 12 4l8.5 7M5.5 9.5V19a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5M10 20v-5.5h4V20",
@@ -37,7 +38,8 @@ const SIGNS: Record<string, string> = {
   interest: "M3.5 17 9 11.5l3.5 3.5L20.5 7M15 7h5.5v5.5",
   "other-income": `${circle(12, 12, 8.5)}M12 8v8M8 12h8`,
   [TRANSFER]: "M4 8h15l-3.5-3.5M20 16H5l3.5 3.5",
-  [CARD_PAYMENT]: `${box(3, 5.5, 18, 13, 2.5)}M3 10h18M7 14.5h3`,
+  [CARD_PAYMENT]: CARD,
+  [CARD_BILL]: CARD,
   investing: "M11 4.5A8.5 8.5 0 1 0 19.5 13H11ZM13 3a8 8 0 0 1 8 8h-8Z",
 };
 /** What is not sorted yet: a tray waiting to be emptied. */

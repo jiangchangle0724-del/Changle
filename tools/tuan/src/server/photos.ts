@@ -6,6 +6,8 @@
 // may keep it for a year. D1's `photos` says which there are, whose, and which have a medium copy
 // (src/server/store.ts). Served at /tuan/img/<id>, /tuan/img/<id>/m and /tuan/img/<id>/s.
 
+import { tooFast } from "../../../../site/worker/guard";
+
 /** The most each copy may weigh, and a whole upload with its wrapping. */
 export const PHOTO_MAX = 450_000;
 export const MEDIUM_MAX = 140_000;
@@ -90,14 +92,17 @@ export function mediumFits(bytes: Uint8Array | null, large: number): PhotoType |
   return photoType(bytes);
 }
 
-/** A picture as a phone asks for it: from Cloudflare's cache when it's there, else from KV (and into the cache).
+/** A picture as a phone asks for it: from Cloudflare's cache when it's there, else from KV (and into the cache; `may`: so often for one network).
  * A medium copy that isn't there yet (a picture from before T61, until the owner's 补上) is answered with the large
  * copy's bytes, kept by nobody for long, so the real one takes over once it exists. */
-export async function servePhoto(req: Request, env: Env, ctx: ExecutionContext | undefined, id: string, size: boolean | PhotoSize): Promise<Response> {
+export async function servePhoto(req: Request, env: Env, ctx: ExecutionContext | undefined, id: string, size: boolean | PhotoSize, may: () => Promise<boolean> = async () => true): Promise<Response> {
   const cache = caches.default;
-  const key = new Request(new URL(req.url).toString());
+  // (by its address alone: whatever is asked after it, it's the same picture)
+  const { origin, pathname } = new URL(req.url);
+  const key = new Request(origin + pathname);
   const hit = await cache.match(key);
   if (hit) return hit;
+  if (!(await may())) return tooFast();
   let found = await env.PHOTOS.getWithMetadata<{ type?: string }>(photoKey(id, size), "arrayBuffer");
   const stand = size === "m" && !found.value;
   if (stand) found = await env.PHOTOS.getWithMetadata<{ type?: string }>(photoKey(id, false), "arrayBuffer");

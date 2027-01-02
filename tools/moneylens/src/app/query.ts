@@ -1,7 +1,7 @@
 /** Ledger queries. Everything here is derived from the open book and the caller's calendar day.
  * No clock, storage or network. The index lives for one revision of the book, not one keystroke. */
 import { receivedFrom, spentOn } from "../core/counted";
-import { classify, entryFor, whoOf, type CategoryKind } from "../core/classify";
+import { CARD_BILL, CARD_PAYMENT, classify, entryFor, whoOf, type CategoryKind } from "../core/classify";
 import { monthOf, type Day } from "../core/dates";
 import { historyOf } from "./balances";
 import type { Account, ImportRecord, Txn } from "../core/model";
@@ -215,7 +215,8 @@ export function queryLines(store: Store, o: Query) {
       return { kind: "kind", test: (r) => tagged(r) || recurring.has(r.txn.id) };
     }
     const category = index.categoryNames.get(s);
-    if (category) return { kind: "category", test: inCategories(new Set([category])) };
+    // (a payment to a card goes by one name, whether it counts as spent or not)
+    if (category) return { kind: "category", test: inCategories(new Set(category === CARD_PAYMENT ? [category, CARD_BILL] : [category])) };
     const name = index.merchants.get(merchantKey(s));
     if (name) return { kind: "merchant", test: (r) => name.has(r.txn.id) };
   });
@@ -244,12 +245,19 @@ export function queryLines(store: Store, o: Query) {
 }
 
 /** Signed movement, including refunds and transfers, across the entire result, before paging.
- * In the one currency the sums are told in, or each by itself. The last day on a page gets its whole total too. */
-export function ledgerTotals(rows: readonly Pick<Shown, "txn" | "account" | "told">[]) {
+ * In the one currency the sums are told in, or each by itself. The last day on a page gets its whole total too.
+ * A day's is what was spent and what came in, as its month's is: without what only `moved` between the person's own
+ * accounts, a card paid off with them, whose purchases are in there already. (Where the list is of nothing else, it is of them.) */
+export function ledgerTotals<R extends Pick<Shown, "txn" | "account" | "told">>(rows: readonly R[], moved: (row: R) => boolean = () => false) {
   const all = new Map<string, number>();
   const days = new Map<string, Map<string, number>>();
+  const only = rows.every(moved);
   for (const row of rows) {
     const { posted } = row.txn, { amount, currency } = counted(row);
+    if (!only && moved(row)) {
+      all.set(currency, add(all.get(currency) ?? 0, amount));
+      continue;
+    }
     let day = days.get(posted);
     if (!day) days.set(posted, day = new Map());
     day.set(currency, add(day.get(currency) ?? 0, amount));
