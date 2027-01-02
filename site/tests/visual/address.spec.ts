@@ -39,9 +39,10 @@ test('a copy leads to the same page of the real site, and draws nothing', async 
 test('brought straight back there, it opens instead of going round in circles', async ({ page, baseURL }) => {
   await putUpAt(page, 'https://proxy.example', baseURL!);
   let left = 0;
+  // (by a page of its own: what a redirect leads to is asked for past these routes)
   await page.route('https://changle.ca/**', route => {
     left++;
-    return route.fulfill({ status: 302, headers: { location: 'https://proxy.example/g/dj-booth' } });
+    return route.fulfill({ contentType: 'text/html', body: '<script>location.replace("https://proxy.example/g/dj-booth")</script>' });
   });
   await page.goto('https://proxy.example/g/dj-booth', { waitUntil: 'commit' });
   await expect(page.locator(drawn).first()).toBeAttached({ timeout: 20_000 });
