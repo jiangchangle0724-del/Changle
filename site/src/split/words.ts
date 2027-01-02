@@ -1324,7 +1324,7 @@ export const W = {
   reviewRow: { zh: "{label}：{value}", en: "{label}: {value}" },
   // 查看链接 (Steve, 2026-11-23): besides the picture, a link for the group to come and look
   viewLink: { zh: "查看链接", en: "View link" },
-  viewLinkLead: { zh: "发到群里，大家点开选一下自己，就看得到哪几笔有自己、该付多少。\n只能看，改不了。", en: "Send it to the group: everyone picks their name, then sees which expenses they're in on and what they owe.\nThey can look, but not change anything." },
+  viewLinkLead: { zh: "发到群里，大家点开选一下自己，就看得到哪几笔有自己、该付多少。\n只能看，改不了。", en: "Send it to the group: everyone picks their name, then sees which expenses include them and what they owe.\nThey can look, but not change anything." },
   viewLinkNote: { zh: "换了邀请链接，这个链接也一起作废。", en: "Changing the invite link turns this one off too." },
   viewLinkMaking: { zh: "正在做链接", en: "Making the link" },
   viewLinkAway: { zh: "没连上，做不了链接。检查一下网络，再试一次。", en: "Couldn't connect to make the link. Check your connection and try again." },
@@ -1333,15 +1333,15 @@ export const W = {
   sendViewLink: { zh: "发到群里", en: "Share" },
   viewOnly: { zh: "查看链接，只能看", en: "View only" },
   // who is looking (Steve, 2027-01-01, a friend's phone on one: 别的玩家点进去，看不到哪个账单他们是不是有involved; looking.ts)
-  viewWhy: { zh: "点自己的名字，每一笔就写清楚有没有你、你那份多少。", en: "Tap your name. Each expense then says whether you're in on it, and your part." },
-  viewPick: { zh: "选自己", en: "Pick yourself" },
+  viewWhy: { zh: "点自己的名字，每一笔就写清楚有没有你、你那份多少。", en: "Tap your name. Each expense then says whether it includes you, and your part." },
+  viewPick: { zh: "选自己", en: "Pick your name" },
   viewAs: { zh: "你是{who}", en: "You're {who}" },
   viewAsChange: { zh: "，点一下换人", en: ", tap to change" },
   // an expense, to read (Look.tsx)
   lookMine: { zh: "你那份", en: "Your part" },
   lookBack: { zh: "退给你", en: "Back to you" },
-  lookOut: { zh: "这一笔没算你", en: "You're not in on this one" },
-  lookNotIn: { zh: "没算的", en: "Not in on it" },
+  lookOut: { zh: "这一笔没算你", en: "You're not part of this" },
+  lookNotIn: { zh: "没算的", en: "Not included" },
   lookItems: { zh: "谁吃了什么", en: "Who had what" },
   viewOnlyPaid: { zh: "转了钱以后，账本里的人会标上已转。", en: "Once it's paid, someone in the ledger marks it." },
   viewGone: { zh: "这个查看链接打不开了", en: "This view link no longer opens" },

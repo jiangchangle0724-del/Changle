@@ -330,7 +330,7 @@ export const GUIDE: Part[] = [
         how: [
           { zh: "在结清最下面，点「查看链接」。", en: "At the bottom of the settle-up page, tap “View link”." },
           { zh: "点「发到群里」，或者「复制链接」自己贴。", en: "Tap “Share”, or “Copy link” and paste it." },
-          { zh: "大家点开，先选自己是谁。每一笔都会写有没有他、他那份多少，点一笔看得到谁付的、分给了谁。", en: "Whoever opens it picks their name. Each expense then says whether they're in on it and their part, and a tap on one shows who paid and who shared it." },
+          { zh: "大家点开，先选自己是谁。每一笔都会写有没有他、他那份多少，点一笔看得到谁付的、分给了谁。", en: "Whoever opens it picks their name. Each expense then says whether it includes them and their part, and a tap on one shows who paid and who shared it." },
         ],
         shots: ["look", "looked"],
       },

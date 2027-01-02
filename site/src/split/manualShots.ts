@@ -626,7 +626,7 @@ export const SHOTS = {
    ]
   },
   "en": {
-   "file": "look-en-99bcc7db.webp",
+   "file": "look-en-7df6fba7.webp",
    "w": 390,
    "h": 324,
    "marks": [
