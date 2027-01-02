@@ -260,15 +260,17 @@ amount cut in two, a mark at the start of a line, words past their box, a field 
 - The label `ios-moneylens` on a pull request: Apple's iPhone simulator on GitHub's Mac, with a picture of every screen, and how long each picture of a flower took it (`pace` in the notes: 17 to 36 ms on 26 December 2026).
   An hour or so. Do it after a change to how screens look.
 - The label `ios-moneylens-hand`: the same simulator with a real finger on the glass and the phone's own keyboard up
-  (`scripts/ios/plays`; the finger is the main site's, `site/scripts/ios_touch.mjs`), half an hour. `keys`: what is
+  (`scripts/ios/plays`; the finger is the main site's, `site/scripts/ios_touch.mjs`), the better part of an hour for all of
+  them; a line `ios-moneylens: tour app` in the pull request's text plays just those. `keys`: what is
   typed into, and what is pressed next, is in sight above the keyboard. `first`: every press counts, from the moment the home
   is there. `touch`: what is done by touch, the months run along, a sheet pulled down, a line swiped and held, the calendar
-  turned, and the page scrolled by under all of it. `letters`: the phone's own letters made larger. `app`: the app itself and
+  turned, and the page scrolled by under all of it. `letters`: the phone's own letters made larger. `tour`: the
+  look round somebody gets the first time, light by light. `app`: the app itself and
   not the demo, with its own server behind the page (`scripts/ios/behind.ts`: the tests' server, and a door that keeps the
   cookies for a page on plain `http`): signed in to in Safari and given a statement, then opened by its icon on the home screen,
-  signed in to there, pulled down to sync, led back by a finger from the edge (`web/app/ui/motion.ts`), which the demo has not,
-  and asked for an export. Anything typed into or
-  done by touch belongs in a play there: nothing else has a keyboard, or Safari's own mind about a finger. (Tried here
+  signed in to there, pulled down to sync, shown round once more (`scripts/ios/round.mjs`: the page scrolls in a box there),
+  led back by a finger from the edge (`web/app/ui/motion.ts`), which the demo has not, and asked for an export. Anything typed
+  into or done by touch belongs in a play there: nothing else has a keyboard, or Safari's own mind about a finger. (Tried here
   first, without a phone: `HAND=finger` and `PLAYWRIGHT`, as that script's head says. A mouse plays the finger then, so what
   a finger scrolls does not move.)
 
