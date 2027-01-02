@@ -50,13 +50,15 @@ def ribs(kind, n):
 
 
 HANG = {
+    # (legs apart pull a shirt's hem apart; the strip its buttons are on stays as wide as it is)
+    "placket": lambda v: rig.top_w(v * np.array([0.0, 1.0, 1.0])),
     "top": rig.top_w, "vest": rig.vest_w, "pants": rig.pants_w, "hem": rig.hem_w, "collar": rig.collar_w, "neck": rig.neck_w, "skirt": rig.skirt_w, "robe": rig.robe_w, "sash": rig.sash_w, "bigbow": rig.hem_w,
     "chest": rig.rigid("chest"), "hood": rig.rigid("chest"), "hips": rig.rigid("hips"), "head": rig.rigid("head"),
     **{k + s: f(s) for s in "RL" for k, f in (("arm", rig.arm_only), ("hand", rig.hand_w), ("shoe", rig.shoe_w), ("boot", rig.boot_w))},
     **{k + s: rig.rigid(b + s) for s in "RL" for k, b in (("fore", "wr"), ("shin", "kn"))},
     **{"leg" + s: rig.pants_w for s in "RL"},
 }
-RIBS = {"trunk": 96, "neck": 60, "armR": 34, "armL": 34, "legR": 40, "legL": 40, "head": 72}
+RIBS = {"trunk": 120, "neck": 84, "armR": 44, "armL": 44, "legR": 60, "legL": 60, "head": 84}
 
 
 LINES = {"girl": H.LINE_G, "boy": H.LINE_B}
@@ -125,12 +127,19 @@ def shoes(kind):
 # what goes round the neck: a collar lies on the neck, a scarf and a garland on what's worn under them
 COLLARS = {"collar": 0.0018, "stand": 0.0020}
 EVEN = {"lapels": 0.050, "fall": 0.040, "edge": 0.045}
-LIES = {"scarf": (-0.0004, 0.030), "lanyard": (0.0002, 0.012), "lei0": (-0.0010, None), "lei1": (-0.0010, None), "lei2": (-0.0010, None)}
+LIES = {"scarf": (-0.0004, 0.030), "lanyard": (0.0002, 0.012), **{f"lei{k}": (-0.0012, C.BLOOM) for k in range(3)}}
 
 
 def garments(list_, chains, fitted):
     out = []
     beneath = [q[2] for q in list_ if q[1] in ("top", "inner", "trim", "rib", "vest") and q[7] in ("top", "vest", "collar", "hood", "chest")]
+    # a belt is drawn tight over what it holds
+    for name, _, f, *_ in list_:
+        if name in ("belt", "waist") and isinstance(getattr(f, "__self__", None), C.Belt):
+            f.__self__.lie([C.skin_under, *(q[2] for q in list_ if q[0] in ("pants", "skirt"))], [q[2] for q in list_ if q[0] in ("top", "tee")])
+    for name, _, f, *_ in list_:
+        if name == "apronband":
+            f.__self__.lie([q[2] for q in list_ if q[0] in ("top", "pants", "belt", "apron")])
     for name, slot, f, lo, hi, st, n, hang, rib in list_:
         # (bare skin is the body's own: bare.py)
         if slot == "skin":
@@ -145,7 +154,7 @@ def garments(list_, chains, fitted):
             chains.append(ch)
         else:
             w = HANG[hang]
-        p = Piece(name, slot, f, V(*lo), V(*hi), st, n, w, ribs(rib, RIBS[rib]) if rib else None)
+        p = Piece(name, slot, f, V(*lo), V(*hi), st, n, w, rib if callable(rib) else ribs(rib, RIBS[rib]) if rib else None)
         p.fit = fitted
         p.even = EVEN.get(name, 0)
         if name in COLLARS:
@@ -163,8 +172,9 @@ SOCK, INSTEP, BARE = "sock", "instep", "bare"
 
 
 def track(who, whistle=True, scarf=False):
-    a, body, collar = C.track_jacket()
-    return a + (C.whistle(body, collar) if whistle else []) + ([C.red_scarf(body, collar)] if scarf else []) + C.joggers()
+    j = C.joggers()
+    a, body, collar = C.track_jacket([q[2] for q in j if q[0] in ("pants", "waist")])
+    return a + (C.whistle(body, collar) if whistle else []) + ([C.red_scarf(body, collar)] if scarf else []) + j
 
 
 def hat(h):
@@ -187,7 +197,7 @@ OUTFITS = {
     "kimono-g": ("girl", H.buns, [T.blossom], lambda: C.kimono()[0] + C.skirt(0.615, 0.245, 26, 0.0060) + C.high_socks(0.500, 0.0490), S.SLIPPER + [INSTEP]),
     "disco-g": ("girl", H.long, [T.stars], lambda: C.shirt(False, True)[0] + C.undershirt(0.056) + C.slacks(True), S.boot(0.06, 0.004)),
     "tang-g": ("girl", H.buns, [], lambda: C.tang(0.905)[0] + C.skirt(0.620, 0.240, 20) + C.high_socks(0.470, 0.0510), S.SLIPPER + [INSTEP]),
-    "goat-g": ("girl", H.bob, [T.goat], lambda: C.hoodie()[0] + [C.scarf(lambda P: C.trunk(P, 0.018), True)] + C.skirt(0.660, 0.250, 24, y0=F.HIP_Y + 0.030) + C.high_socks(0.380, 0.0560), S.boot(0.075, 0.0)),
+    "goat-g": ("girl", H.bob, [T.goat], lambda: C.hoodie()[0] + [C.scarf(lambda P: C.trunk(P, 0.018), True)] + C.skirt(0.660, 0.250, 24, y0=F.HIP_Y + 0.030, under=0.873) + C.high_socks(0.380, 0.0560), S.boot(0.075, 0.0)),
     "suit-b": ("boy", H.slick, [T.shades], lambda: C.blazer()[0] + C.shirt_front(tie="bow") + C.slacks(), S.DERBY + [SOCK]),
     "fedora-b": ("boy", H.crop, [T.fedora, T.shades], lambda: C.blazer(shawl=False)[0] + C.shirt_front(True) + C.slacks(), S.DERBY + [SOCK]),
     "hoodie-b": ("boy", H.crop, [lambda: T.cap(True)], lambda: C.hoodie()[0] + C.jeans(belted=False), S.TRAINER + [SOCK]),

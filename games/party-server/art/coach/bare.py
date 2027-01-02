@@ -157,8 +157,12 @@ def pieces(sex, covers, glove, sock=0.0, feet=False):
     deep = np.array([0.0015 + 0.0025 * all(hid[j] for j in head.NB[i]) if hid[i] and i in head.NB else 0.0 for i in range(H.N)])
     # (a centimetre and a half further in under the cloth than its edge)
     far = hid.copy()
-    for _ in range(2):
-        far = far & np.array([all(hid[j] for j in head.NB[i]) if i in head.NB else True for i in range(H.N)])
+    # (less of it below a bare armpit, and further in: an arm that hangs pushes the skin there out)
+    pit = (np.abs(w[:, 0]) > 0.085) & (np.abs(w[:, 0]) < 0.200) & (w[:, 1] > 1.13) & (w[:, 1] < 1.30)
+    deep = deep + np.where(pit & (deep > 0), 0.0045, 0)
+    for k in range(2):
+        ring = far & np.array([all(hid[j] for j in head.NB[i]) if i in head.NB else True for i in range(H.N)])
+        far = np.where(pit, far, ring) if k else ring
         hid = far
     body = np.array(H.BODY)
     up = head.collar(w)
