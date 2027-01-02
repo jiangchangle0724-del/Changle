@@ -3,7 +3,7 @@
 // (ReportCard.tsx) and its picture (reportPicture.ts) both read it.
 import type { Tally } from "../../room/protocol";
 
-export type AwardKind = "landlord" | "dearest" | "quiz" | "auction" | "hotDice" | "doubles" | "immigration";
+export type AwardKind = "landlord" | "dearest" | "quiz" | "catcher" | "auction" | "hotDice" | "doubles" | "immigration";
 
 export interface Award {
   kind: AwardKind;
@@ -41,6 +41,7 @@ export function awards(tally: Tally[]): Award[] {
     out.push({ kind: "dearest", value: top, seats, at: tally[seats[0]].topRent!.at });
   }
   best("quiz", (t) => t.quizWins);
+  best("catcher", (t) => t.caught ?? 0);
   best("auction", (t) => t.auctionsWon);
   best("hotDice", (t) => (t.throws >= 3 ? Math.round((t.pips / t.throws) * 10) / 10 : 0));
   best("doubles", (t) => t.doubles);

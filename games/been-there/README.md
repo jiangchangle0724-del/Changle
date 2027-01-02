@@ -53,6 +53,32 @@ Rio's samba, a forfeit and a pause. The menu's 背景音乐 turns it off on a de
 (`scripts/music/score.mjs`); `npm run music` plays and mixes it (FluidSynth with the GeneralUser GS
 SoundFont, and ffmpeg) into the files in `src/client/media/music`.
 
+Two bits of fortune (`src/engine/fortune.ts`), each a switch in 更多规则, on unless the host turns it
+off. **拿错行李 · The wrong suitcase:** a team that comes to an airport ends up at the baggage claim,
+where twelve suitcases go round that all belong to the rival with the most cash; it taps them open one
+after another till three are alike (three pairs of socks $40, three cameras $100, three diamonds
+$250) and the rival pays that. **休息室奖池 · The lounge's pot:** what teams pay the bank in taxes,
+fines and cards piles up at the Transit Lounge, with $100 of the bank's own; whoever lands there takes
+it all. With both about, a game to the target goes $500 further, and lasts as long as it did.
+
+**空投 · The drop** (`src/room/drop.ts`, a switch in 更多规则 too): after eight turns, and every twenty
+from then on, a plane comes over between two turns and throws parcels out on parachutes, and every
+phone at the table catches what it can, all at once: a tap has one ($5), the crate takes three ($40),
+some nine seconds in all. What a team's best phone caught the bank pays it, and the team with the most
+has $50 on top; a computer team catches 42 to 82 of every $100. It's there for everybody who is
+waiting for their turn. From a week before Chinese New Year to the Lantern Festival it rains red
+envelopes instead (红包雨). A game to the target goes another $500 further for it.
+
+**我的护照 · My passport** (`src/client/album.ts`): what goes on from game to game. Every city a phone's
+team lands on, in any game, is stamped into a passport kept on that phone (`localStorage`
+`bt.passport`: nobody to sign in to, and nobody is told), and the ones it has owned are marked. A
+region whose cities have all been visited gives a pair of dice of its own (ebony for Africa,
+blue-and-white for East Asia…, eight of them), and having owned all 22 cities the gold ones. They only
+look different: the throws are the server's as ever. Everybody at the table sees them thrown, on
+every phone and the big screen. The book opens from the lobby's top right, once there's a stamp in it, and
+from the end of a game, which says what the trip put in and which city would fill the next region. A
+phone that several people share has one passport, and all of its teams throw its dice.
+
 How the game looks and moves, and what a design change has to keep: [DESIGN.md](DESIGN.md).
 
 ## How it sits inside changle.ca
@@ -225,8 +251,10 @@ minute). Nothing is downloaded: previews stream from Apple. `npm test` checks th
 * Rio's samba, in `TIMING` (`src/room/protocol.ts`): how long the ready card waits before the lesson
   starts by itself (`danceReady`, 60 s), the countdown (`danceCount`, 5 s), the lesson (`dance`, 40 s:
   64 beats and a pose, so a longer lesson is a slower one) and a computer team's short dance
-  (`danceBot`, 10 s). The lesson's figures, their words and the teacher's drawing are in
+  (`danceBot`, 10 s at the most: it's over as soon as every person has scored it). The lesson's figures, their words and the teacher's drawing are in
   `src/client/ui/Samba.tsx`; the band is `samba()` in `src/client/sound.ts`.
+* Seoul's silence there too: ten seconds (`silence`), and, when everybody else at the table is a computer, five
+  (`hush`), in which one of them sneezes six times in ten (`Room.slips`).
 * Exchange rates for prices in local money: `RATES` in `src/client/local.ts`, with the date they're
   from (`RATES_DATE`, shown on the credits page). The game's $ counts as US dollars.
 * How each city's hello is said and what it means: `HELLO` in `src/client/local.ts`.
@@ -245,6 +273,19 @@ minute). Nothing is downloaded: previews stream from Apple. `npm test` checks th
   target moves with it, `withStartCash`), auctions on or off (`auctions` in the game's config: off, a
   city its visitor doesn't buy stays with the bank), and hidden money (each phone gets the other teams'
   cash and worth as -1 until the end, `gameView` in `src/room/room.ts`; the big screen gets none).
+* 拿错行李 and 休息室奖池: how many cases hold what and what three are worth (`BAG_KINDS`), the bank's share
+  of the pot and how much further a game to the target goes (`POT_SEED`, `POT_TARGET`) in
+  `src/engine/fortune.ts`; how quickly a computer opens its cases (`botBag`, `bagsUp`, `bagsShow`) in
+  `TIMING`; when things happen on the carousel (`CLAIM`) in `src/client/world3d/claim.ts`.
+* 空投: when one comes, how many parcels, what they're worth, how long they fall, what the computers
+  catch and how much further a game to the target goes (`DROP`), and the dates it rains red envelopes
+  (`NEW_YEAR`: the table ends in 2032, and a year that isn't in it has parcels) in `src/room/drop.ts`;
+  how big things are on a screen and how near a finger has to come (`HALF`, `SLOP`) in
+  `src/client/world3d/fall.ts`.
+* 我的护照's dice: what each pair looks like and which region gives it (`DICE_LOOKS`, `DICE_OF`) in
+  `src/client/diceLooks.ts`, their names there too; their pictures on the page come from
+  `node scripts/toys/dice.cjs`. A new pair goes into `DICE` in `src/room/protocol.ts` first: the room
+  passes on no other.
 * 世界大动荡 (world upheaval, in 更多规则, on unless the host turns it off): what each of the six does
   and the shares and amounts (`WORLD`, `CRASH_SHARE`, `AI_GIFT`, `WORLD_ROUNDS` in
   `src/engine/world.ts`; what it does at once is `worldEvent` in `src/engine/play.ts`), how often

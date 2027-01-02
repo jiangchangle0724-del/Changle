@@ -5,6 +5,7 @@ import { test } from "node:test";
 import * as E from "../src/engine";
 import { random } from "../src/engine/rng";
 import { TIMING, TRIVIA_PRIZE, TRIVIA_WRONG, type ClientMsg, type RoomView, type ServerMsg } from "../src/room/protocol";
+import { DROP } from "../src/room/drop";
 import { Room, type RoomEnv } from "../src/room/room";
 import { playMs } from "../src/room/beats";
 import { FORFEITS } from "../src/room/party";
@@ -1398,7 +1399,8 @@ test("computers wait for the last token to be down on every screen: their next t
       turn = { n: g.s.turns, seat: g.s.turn };
     }
     for (const f of t.seen.slice(seen)) {
-      if (f.t !== "game" || f.e.t !== "roll") continue;
+      // (a computer's card that throws again, in the same step: that's the first throw's move still)
+      if (f.t !== "game" || f.e.t !== "roll" || (f.at === last?.at && botAt(f.e.p))) continue;
       if (last && botAt(f.e.p)) {
         assert.ok(f.at >= last.ready - 1e-6, `threw ${last.ready - f.at} ms too soon`);
         if (f.at < last.ready + 60) waited++;
@@ -1700,6 +1702,121 @@ test("Rio: the dance waits for its team's Start, counts down on every screen, an
   assert.deepEqual(t.refusals, []);
 });
 
+test("Seoul with only computers at the table: they try to keep quiet, one may sneeze at any moment and pays; nobody is asked. With a friend there it's the ten seconds and the question", () => {
+  /** A person lands in Seoul (nobody's yet) among `humans` people and `bots` computers. */
+  const seoul = (humans: number, bots: number, seed: number) => {
+    const t = new Table({ speed: 1, trivia: false }, seed);
+    const ps = lobby(t, humans, bots);
+    t.send(ps[0], { t: "start" });
+    const s = t.game.s;
+    const me = t.view(ps[0]).you.seats[0];
+    s.turn = me;
+    s.ps[me].pos = E.CITY_SPACE.seoul;
+    s.pending = { k: "silence", who: me, at: E.CITY_SPACE.seoul };
+    s.stack = [{ t: "endMove", p: me, again: false }, { t: "after", p: me, at: E.CITY_SPACE.seoul }];
+    (t.room as unknown as { afterMove(): void }).afterMove();
+    t.settle();
+    return { t, ps, me, s, from: t.clock.t, asked: () => s.pending?.k as string | undefined };
+  };
+  const sneezes: number[] = [];
+  const when = new Set<number>();
+  const quiet: number[] = [];
+  for (let seed = 1; seed <= 60; seed++) {
+    const { t, ps, me, s, from, asked } = seoul(1, 3, seed);
+    const g = () => t.view(ps[0]).game!;
+    assert.equal(g().alone, true);
+    assert.equal(g().silenceUntil, from + TIMING.hush);
+    // (what the page is sent doesn't say who or when)
+    assert.ok(!JSON.stringify(g()).includes('"slip"'));
+    const cash = s.ps.map((p) => p.cash);
+    // Saying who it was doesn't work: it isn't ours to say.
+    t.send(ps[0], { t: "act", d: g().decision, a: { sound: (me + 1) % 4 }, seat: me });
+    assert.equal(ps[0].toasts.at(-1), "stillQuiet");
+    while (asked() === "silence") {
+      const next = t.room.nextWake()!;
+      assert.ok(next <= from + TIMING.hush, `seed ${seed}: woken by ${next - from}`);
+      t.clock.t = Math.max(t.clock.t + 1, next);
+      t.room.tick();
+      t.settle();
+    }
+    const said = t.seen.flatMap((f) => (f.t === "game" && f.e.t === "rule" && f.e.city === "seoul" ? [f.e.sound as number] : []));
+    assert.equal(said.length, 1);
+    if (said[0] < 0) {
+      assert.equal(t.clock.t, from + TIMING.hush, "five seconds, and nobody did");
+      assert.deepEqual(s.ps.map((p) => p.cash), cash);
+      quiet.push(seed);
+    } else {
+      assert.ok(t.clock.t >= from + TIMING.hush * 0.3 && t.clock.t <= from + TIMING.hush * 0.9);
+      assert.notEqual(said[0], me);
+      assert.equal(s.ps[said[0]].cash, cash[said[0]] - 50);
+      assert.equal(s.ps[me].cash, cash[me] + 50);
+      when.add(t.clock.t - from);
+      sneezes.push(said[0]);
+    }
+    // And the visit goes on: Seoul is for sale.
+    assert.equal(asked(), "buy");
+    assert.deepEqual(t.refusals, []);
+  }
+  assert.ok(sneezes.length > 24 && sneezes.length < 48 && quiet.length > 10, `${sneezes.length} of 60`);
+  assert.ok(new Set(sneezes).size >= 3 && when.size > 20, "any of them, at any moment");
+
+  // A friend at the table: it's the two of them who keep quiet, and the one on turn says who didn't.
+  const two = seoul(2, 2, 5);
+  assert.equal(two.t.view(two.ps[0]).game!.alone, false);
+  assert.equal(two.t.view(two.ps[0]).game!.silenceUntil, two.from + TIMING.silence);
+  two.t.clock.t = two.from + TIMING.silence + 1;
+  two.t.room.tick();
+  assert.equal(two.asked(), "silence", "it waits for the answer");
+});
+
+test("Rio: a computer's short dance can be scored at once, and is over as soon as every person has; a person's own can be skipped", () => {
+  // Two people and two computers; a computer dances.
+  const t = new Table({ speed: 1, trivia: false }, 4);
+  const ps = lobby(t, 2, 2);
+  t.send(ps[0], { t: "start" });
+  const s = t.game.s;
+  const people = ps.map((p) => t.view(p).you.seats[0]);
+  const bot = s.ps.findIndex((_, i) => !people.includes(i));
+  const asked = () => s.pending?.k as string | undefined;
+  s.turn = bot;
+  s.pending = { k: "dance", who: bot };
+  (t.room as unknown as { afterMove(): void }).afterMove();
+  t.clock.t += TIMING.bot;
+  t.room.tick();
+  t.settle();
+  assert.equal(asked(), "scores");
+  const at = t.view(ps[0]).game!.dance!;
+  assert.ok(at.short && at.at! + at.ms > t.clock.t, "it's dancing");
+  const vote = (i: number) => t.send(ps[i], { t: "act", d: t.view(ps[i]).game!.decision, a: { score: 8 }, seat: people[i] });
+  const votes = () => (t.game.s.pending?.k === "scores" ? Object.keys(t.game.s.pending.votes).map(Number) : null);
+  vote(0);
+  assert.deepEqual(votes(), [people[0]], "counted, and the dance goes on for the other one");
+  assert.equal(t.view(ps[0]).game!.dance!.at, at.at);
+  vote(1);
+  const now = t.view(ps[0]).game!.dance;
+  assert.ok(!now || now.at! + now.ms <= t.clock.t, "over");
+  const from = t.clock.t;
+  for (let i = 0; i < 10 && asked() === "scores"; i++) {
+    t.clock.t = Math.max(t.clock.t + 1, t.room.nextWake()!);
+    t.room.tick();
+    t.settle();
+  }
+  assert.notEqual(asked(), "scores", "the other computer has scored it, and it's paid");
+  assert.ok(t.clock.t - from < 4000, `${t.clock.t - from} ms later`);
+  assert.deepEqual(t.refusals, []);
+
+  // A person who said yes and would rather not: no dance, and the judges can score.
+  const rio = rioTable();
+  rio.t.send(rio.judge!, { t: "dance-go", skip: true });
+  assert.equal(rio.judge!.toasts.at(-1), "notYours");
+  rio.t.send(rio.dancerPhone, { t: "dance-go", skip: true });
+  const over = rio.t.view(rio.judge!).game!.dance!;
+  assert.ok(over.at! + over.ms <= rio.t.clock.t);
+  assert.equal(rio.t.game.deadline, rio.t.clock.t + TIMING.vote);
+  const seat = rio.score(rio.judge!, 3);
+  assert.equal(rio.votes()[seat], 3);
+});
+
 test("Rio: a dance nobody starts begins by itself after a minute, so nobody holds the game; not in the one-phone demo", () => {
   const { t, ps, said } = rioTable();
   assert.equal(t.room.nextWake(), said + TIMING.danceReady, "the room wakes for it");
@@ -1752,10 +1869,10 @@ test("Rio: a computer team dances a short one straight away, and so does a team 
   assert.deepEqual(t.view(ps[0]).game!.dance, { seat: bot, at, count: 0, ms: TIMING.danceBot, short: true, auto: null });
   assert.equal(t.game.deadline, at + TIMING.danceBot + TIMING.vote);
   const mine = t.view(ps[0]).you.seats[0];
+  // (nobody has to see a computer's out: the only judge scores it, and that's that)
+  t.clock.t = at + 1500;
   t.send(ps[0], { t: "act", d: t.view(ps[0]).game!.decision, a: { score: 9 }, seat: mine });
-  assert.equal(ps[0].toasts.at(-1), "stillDancing");
-  t.clock.t = at + TIMING.danceBot;
-  t.send(ps[0], { t: "act", d: t.view(ps[0]).game!.decision, a: { score: 9 }, seat: mine });
+  assert.deepEqual(ps[0].toasts, []);
   assert.ok(t.seen.some((f) => f.t === "game" && f.e.t === "rule" && f.e.city === "rio"), "scored, and the bank paid");
 
   // A person's team says yes, then all its phones drop off: after the takeover time the computer plays
@@ -1844,7 +1961,7 @@ test("more rules: the starting cash the host picks; a game to the target moves i
     t.send(ps[0], { t: "start" });
     const s = t.game.s;
     s.ps.forEach((p, i) => assert.equal(p.cash, start + s.cfg.seatBonus[i]));
-    assert.deepEqual(s.cfg.end, { kind: "target", amount: E.TARGETS.more + start - E.START_CASH });
+    assert.deepEqual(s.cfg.end, { kind: "target", amount: E.TARGETS.more + E.POT_TARGET + DROP.target + start - E.START_CASH });
   }
   // A timed game keeps its clock; and a room from before the choice starts with $1,500.
   const t = new Table({ mode: 60 });

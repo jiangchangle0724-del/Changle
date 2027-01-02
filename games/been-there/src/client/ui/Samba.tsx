@@ -976,6 +976,17 @@ export function SambaLesson({ v, size }: { v: RoomView; size: "full" | "small" |
           >
             {t("sambaGo")}
           </HapticBtn>
+          <button
+            type="button"
+            class="samba-skip"
+            disabled={sent}
+            onClick={() => {
+              setSent(true);
+              send({ t: "dance-go", skip: true });
+            }}
+          >
+            {t("sambaSkip")}
+          </button>
           {/* (the band plays on this phone, and its sound is off) */}
           {speaker && prefs.muted && (
             <button

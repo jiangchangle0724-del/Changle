@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Matrix4, Quaternion, Vector3 } from "three";
-import { DIE, HITS, dieAt, handOver, heldAt, layThrow } from "../src/client/world3d/dice";
+import { DIE, Dice3D, HITS, beside, dieAt, handOver, heldAt, layThrow } from "../src/client/world3d/dice";
 
 const RAD = Math.PI / 180;
 const HALF = DIE / 2;
@@ -17,6 +17,9 @@ const reach = (q: Quaternion) => {
   return HALF * (Math.abs(e[1]) + Math.abs(e[5]) + Math.abs(e[9]));
 };
 const LONG = 2000;
+// (no page here: a canvas that takes any drawing, and says every letter is 10 wide)
+const ink: unknown = new Proxy({}, { get: (_t, k) => (k === "measureText" ? (x: string) => ({ width: x.length * 10 }) : k === "createRadialGradient" ? () => ink : () => undefined), set: () => true });
+(globalThis as { document?: unknown }).document = { createElement: () => ({ width: 0, height: 0, getContext: () => ink }) };
 
 test("every throw comes to rest flat on the board with its roll up", () => {
   const pos = new Vector3();
@@ -117,7 +120,7 @@ test("in the hand the dice shake in the air on the viewer's side of where they'l
     const at = key * 47;
     const tokens = [spot(at), spot(at + 20), spot(at + 170)];
     const plain = layThrow(key, [3, 4], tokens[0], tokens, yaw);
-    handOver(tokens[0], tokens, yaw, over);
+    handOver(beside(tokens[0], tokens, yaw), yaw, over);
     // The hand: back toward the viewer from where the two will lie.
     const lie = plain[0].to.clone().add(plain[1].to).multiplyScalar(0.5);
     const off = over.clone().sub(lie).setY(0);
@@ -149,5 +152,37 @@ test("in the hand the dice shake in the air on the viewer's side of where they'l
       dieAt(th, LONG, pos, quat);
       assert.ok(new Vector3(...FACES[i ? 4 : 3]).applyQuaternion(quat).y > 0.999999 && Math.abs(pos.y - HALF) < 1e-6);
     });
+  }
+});
+
+test("the hand stays where it closed: the answer comes (its token counts as there already), and the throw goes from the hand with no jump", () => {
+  for (let key = 1; key <= 120; key++) {
+    const d = new Dice3D({ face: "#fff", edge: "#ccc", pip: "#000", red: "#c00" });
+    const yaw = key * 0.41;
+    const at = key * 31;
+    // (everyone on one space, as a game begins; then the thrower is counted on the space it's going to)
+    const here = [spot(at), spot(at, 236), spot(at, 191), spot(at + 9)];
+    const there = [spot(at + 9 * (2 + (key % 11))), ...here.slice(1)];
+    const was: Vector3[] = [];
+    let moved = 0;
+    const frame = (f: () => void) => {
+      f();
+      const now = d.root.children.slice(0, 2).map((x) => x.position.clone());
+      if (was.length) moved = Math.max(moved, ...now.map((p, i) => p.distanceTo(was[i])));
+      was.splice(0, 2, ...now);
+    };
+    const dt = 1 / 60;
+    for (let i = 0; i < 40; i++) frame(() => d.update(null, null, here, yaw, dt, here[0]));
+    const hand = was.map((p) => p.clone());
+    frame(() => d.update(null, null, there, yaw, dt, there[0]));
+    assert.ok(moved < 12, `it jumped in the hand: ${moved.toFixed(0)}`);
+    assert.ok(was.every((p, i) => p.distanceTo(hand[i]) < 12));
+    for (let t = 0; t <= 1000; t += dt * 1000) frame(() => d.update({ key, seat: 0, values: [5, 3], t, knock: null }, here[0], there, yaw, dt));
+    assert.ok(moved < 75, `it jumped on its way: ${moved.toFixed(0)}`);
+    // (and it lies beside the thrower, clear of everybody, where the hand meant it to unless the thrower is off to there)
+    for (const p of was) {
+      assert.ok(Math.hypot(p.x - here[0].x, p.z - here[0].y) < 300, "beside the thrower");
+      for (const t of there) assert.ok(Math.hypot(p.x - t.x, p.z - t.y) >= 60, "clear of the tokens");
+    }
   }
 });

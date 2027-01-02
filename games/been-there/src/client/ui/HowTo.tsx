@@ -8,6 +8,8 @@ import { money, t, tx, type Key } from "../i18n";
 import { DiceIcon } from "./icons";
 import { FaceRing } from "./Hud";
 import { Btn, Sheet } from "./common";
+import { targetMore } from "../../room/setup";
+import { getState } from "../store";
 
 const pic = (id: string) => (
   <span class="place-pic poster">
@@ -66,7 +68,7 @@ export function HowTo({ onClose }: { onClose: () => void }) {
             <li key={i}>
               {p}
               <h3>{t(`how_${i + 1}` as Key)}</h3>
-              <p>{t(`howText_${i + 1}` as Key, { amount: money(TARGETS.more), set: tx(SET.name) })}</p>
+              <p>{t(`howText_${i + 1}` as Key, { amount: money(TARGETS.more + targetMore(getState().view?.settings ?? {})), set: tx(SET.name) })}</p>
             </li>
           ))}
         </ol>

@@ -2,7 +2,7 @@
 // cash counting up or down. All of it is decoration over the game: it never takes a tap, and with
 // reduced motion it isn't drawn (the numbers, the cards and the log still say everything).
 import { useEffect, useRef, useState } from "preact/hooks";
-import { BOARD, JOURNEY_CARDS, POSTCARDS, houseCostAt, priceOf, type GameEvent, type GameState } from "../../engine";
+import { BOARD, JOURNEY_CARDS, LOUNGE, POSTCARDS, houseCostAt, priceOf, type GameEvent, type GameState } from "../../engine";
 import { footMs } from "../../room/beats";
 import type { FeedItem, RoomView } from "../../room/protocol";
 import { Dice } from "../art/dice";
@@ -16,6 +16,7 @@ import { rideUrgent, type RidePlan } from "./ridePlan";
 import { DoublesCall, Police, doublesKind } from "./Doubles";
 import { notePays, realCards, realCoins, realDice, stage, type DrawNow } from "./stage3d";
 import { CARD_DRAW } from "../world3d/beats";
+import { BANK, POT } from "../world3d/ends";
 import { notesFor } from "./notes";
 
 interface Hit<T> {
@@ -74,7 +75,7 @@ export function TvDice({ v, played }: { v: RoomView; played?: RidePlan | null })
   if (real && !dbl) return null;
   return (
     <div class={`tv-dice${dbl ? " knock" : ""}${real ? " real" : ""}`} key={hit.id} aria-hidden="true">
-      {!real && <Dice dice={roll.dice} seed={hit.id} size={70} />}
+      {!real && <Dice dice={roll.dice} seed={hit.id} size={70} look={teamOf(v, roll.p)?.dice} />}
       {!real && <p class="dice-sum num">{thrown(roll)}</p>}
       {dbl && <DoublesCall kind={dbl} />}
       {dbl === "speeding" && <Police />}
@@ -101,7 +102,7 @@ export function RollMoment({ v, short }: { v: RoomView; short?: boolean }) {
   if (real && !dbl) return null;
   return (
     <div class={`roll-moment${dbl ? " knock" : ""}`} key={roll.id} aria-hidden="true" style={{ "--moment": `${ms}ms` }}>
-      {!real && <Dice dice={roll.x.dice} seed={roll.id} size={76} />}
+      {!real && <Dice dice={roll.x.dice} seed={roll.id} size={76} look={teamOf(v, roll.x.p)?.dice} />}
       {!real && <p class="dice-sum num">{thrown(roll.x)}</p>}
       {dbl && <DoublesCall kind={dbl} />}
     </div>
@@ -292,10 +293,10 @@ function middle(el: Element | null | undefined): [number, number] | null {
   const r = el.getBoundingClientRect();
   return r.width || r.height ? [r.left + r.width / 2, r.top + r.height / 2] : null;
 }
-/** Where a team's token stands on screen; the bank is the middle of the board. (A team gone broke: where
- * its token lies, fallen over, art/RoundBoard.tsx.) */
+/** Where a team's token stands on screen; the bank is the middle of the board, and the heap at the lounge on its
+ * space. (A team gone broke: where its token lies, fallen over, art/RoundBoard.tsx.) */
 const standsAt = (board: SVGSVGElement, seat: number): [number, number] =>
-  middle(seat >= 0 ? (board.querySelector(`[data-seat="${seat}"]`) ?? board.querySelector(`[data-fallen="${seat}"]`)) : null) ??
+  middle(seat >= 0 ? (board.querySelector(`[data-seat="${seat}"]`) ?? board.querySelector(`[data-fallen="${seat}"]`)) : seat === POT ? board.querySelector(`.sp[data-at="${LOUNGE}"] .wedge`) : null) ??
   middle(board.querySelector(".rim")) ??
   middle(board)!;
 /** On screen: an end off the edge, a token the map has scrolled away, comes in from the edge. */
@@ -371,7 +372,8 @@ function walletMoves(e: GameEvent, mine: (seat: number) => boolean, s: GameState
   const add = (dir: 1 | -1, end: End, amount: number, quiet = false) => {
     if (amount > 0) out.push({ dir, end, amount, quiet });
   };
-  const party = (seat: number): End => (seat >= 0 ? { seat } : { bank: true });
+  // (what's paid to the bank goes onto the heap at the lounge, in a game that has one)
+  const party = (seat: number): End => (seat >= 0 ? { seat } : s.cfg.pot ? { at: LOUNGE } : { bank: true });
   switch (e.t) {
     case "rent":
     case "pay":
@@ -385,6 +387,14 @@ function walletMoves(e: GameEvent, mine: (seat: number) => boolean, s: GameState
     case "passport":
     case "bonus":
       if (mine(e.p)) add(1, { seat: e.p }, e.amount);
+      break;
+    case "pot":
+      // (off its heap at the Transit Lounge)
+      if (mine(e.p)) add(1, { at: LOUNGE }, e.amount);
+      break;
+    case "bags":
+      if (mine(e.p) && !mine(e.from)) add(1, party(e.from), e.amount);
+      else if (mine(e.from) && !mine(e.p)) add(-1, party(e.p), e.amount);
       break;
     case "fine":
       if (mine(e.p)) add(-1, { bank: true }, e.amount);
@@ -428,12 +438,16 @@ const LANDS_MS = 840;
 const NOTE_MS = 70;
 const NEXT_MS = 280;
 
-/** Who pays whom in a game event (-1 is the bank): none, one payment, or a deal's both ways. */
-export function moneyOf(e: GameEvent): { from: number; to: number; amount: number }[] {
-  if ((e.t === "rent" || e.t === "pay") && e.amount > 0) return [{ from: e.p, to: e.to, amount: e.amount }];
-  if (e.t === "move" && e.salary) return [{ from: -1, to: e.p, amount: e.salary }];
-  if ((e.t === "passport" || e.t === "bonus") && e.amount > 0) return [{ from: -1, to: e.p, amount: e.amount }];
-  if (e.t === "fine" && e.amount > 0) return [{ from: e.p, to: -1, amount: e.amount }];
+/** Who pays whom in a game event (-1 is the bank, -2 the heap at the Transit Lounge, world3d/ends.ts): none, one
+ * payment, or a deal's both ways. `pot`: this game has that heap, and what's paid to the bank goes there. */
+export function moneyOf(e: GameEvent, pot = false): { from: number; to: number; amount: number }[] {
+  if ((e.t === "rent" || e.t === "pay") && e.amount > 0) return [{ from: e.p, to: e.to < 0 && pot ? POT : e.to, amount: e.amount }];
+  if (e.t === "move" && e.salary) return [{ from: BANK, to: e.p, amount: e.salary }];
+  if ((e.t === "passport" || e.t === "bonus") && e.amount > 0) return [{ from: BANK, to: e.p, amount: e.amount }];
+  if (e.t === "pot" && e.amount > 0) return [{ from: POT, to: e.p, amount: e.amount }];
+  if (e.t === "bags" && e.amount > 0) return [{ from: e.from, to: e.p, amount: e.amount }];
+  if (e.t === "drop") return e.got.flatMap((x, seat) => (x ? [{ from: BANK, to: seat, amount: x + (e.best.includes(seat) ? e.more : 0) }] : []));
+  if (e.t === "fine" && e.amount > 0) return [{ from: e.p, to: BANK, amount: e.amount }];
   if (e.t === "trade")
     return [
       ...(e.give.cash ? [{ from: e.a, to: e.b, amount: e.give.cash }] : []),
@@ -462,6 +476,7 @@ export function MoneyFx({ v, phone, after }: { v: RoomView; phone?: boolean; aft
     seen.current = news[news.length - 1].id;
     const mine = (seat: number) => v.you.seats.includes(seat);
     const gs = v.game?.s;
+    const pot = !!gs?.cfg.pot;
     // A phone's own money, the bank's too: into its wallet or out of it.
     const purse = phone && gs ? news.flatMap((f) => (f.t === "game" && serverNow() - f.at < 4000 ? walletMoves(f.e, mine, gs) : [])) : [];
     // (when the cash shows it: with the move's decision window, or now)
@@ -481,14 +496,14 @@ export function MoneyFx({ v, phone, after }: { v: RoomView; phone?: boolean; aft
     }
     const moves = phone
       ? []
-      : fresh.flatMap((f) => (f.t === "game" ? moneyOf(f.e).map((m, i) => ({ id: f.id * 4 + i, ...m })) : []));
+      : fresh.flatMap((f) => (f.t === "game" ? moneyOf(f.e, pot).map((m, i) => ({ id: f.id * 4 + i, ...m })) : []));
     const wallet0 = document.querySelector(".top .cash-tick");
     const purseOn = phone && purse.length > 0 && !!wallet0;
     const wait = after && after > serverNow() ? after - serverNow() + 180 : walk + 120;
     // (on the 3D board the same payments cross the table as coins, traveler to traveler, at this same
     // moment, whoever's they are: world3d/coins.ts)
     notePays(
-      fresh.flatMap((f) => (f.t === "game" ? moneyOf(f.e).map((m, i) => ({ id: f.id * 4 + i, ...m })) : [])),
+      fresh.flatMap((f) => (f.t === "game" ? moneyOf(f.e, pot).map((m, i) => ({ id: f.id * 4 + i, ...m })) : [])),
       performance.now() + wait,
     );
     if (!moves.length && !purseOn) return;

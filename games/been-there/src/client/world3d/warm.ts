@@ -59,10 +59,11 @@ export function open(renderer: WebGLRenderer, until: number): boolean {
  * The scene's own programs, hidden things' too, asked for `per` things at a time, with the scene's
  * lights as they are: what `renderer.compile(scene, camera)` does in one go, which works every
  * material's program out at once, a tenth of a second and more of the page's time on a computer.
+ * (`only`: just this part of it.)
  */
-export function askScene(renderer: WebGLRenderer, scene: Scene, camera: Camera, per = 10): (() => void)[] {
+export function askScene(renderer: WebGLRenderer, scene: Scene, camera: Camera, per = 10, only: Object3D = scene): (() => void)[] {
   const things: Object3D[] = [];
-  scene.traverse((o) => {
+  only.traverse((o) => {
     if ((o as unknown as { material?: unknown }).material) things.push(o);
   });
   const asks: (() => void)[] = [];

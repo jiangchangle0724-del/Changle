@@ -6,7 +6,8 @@
 // that can be played on (the computer tries, on a copy, through the turn that's on and the one after). So what
 // comes in can neither break the room nor leave it waiting for ever. The dice to come are the room's own.
 import * as E from "../engine";
-import { MAX_TEAMS, TIMING, type Carry, type Tally } from "./protocol";
+import { DROP } from "./drop";
+import { DICE, MAX_TEAMS, TIMING, type Carry, type DiceId, type Tally } from "./protocol";
 import type { RoomState } from "./room";
 import { TRIVIA_BY_ID } from "./trivia";
 
@@ -22,7 +23,7 @@ export function carryOf(st: RoomState, id: string, now: number): Carry | null {
   return {
     teams: g.seats.map((x) => {
       const t = st.teams.find((y) => y.id === x);
-      return { name: t?.name ?? "", bot: t?.bot ?? null, color: t?.color ?? 0 };
+      return { name: t?.name ?? "", bot: t?.bot ?? null, color: t?.color ?? 0, ...(t?.dice ? { dice: t.dice } : {}) };
     }),
     me: mine >= 0 && !s.ps[mine].out ? mine : null,
     s: {
@@ -37,6 +38,7 @@ export function carryOf(st: RoomState, id: string, now: number): Carry | null {
       world: s.world ?? null,
       worldSeen: s.worldSeen ?? [],
       struck: s.struck ?? [],
+      pot: s.pot ?? 0,
       turns: s.turns,
       pending: s.pending,
       stack: s.stack,
@@ -49,6 +51,7 @@ export function carryOf(st: RoomState, id: string, now: number): Carry | null {
     since: Math.max(0, stood - g.startedAt),
     worldIn: till(g.worldAt),
     worlds: g.worldCount ?? 0,
+    dropIn: g.dropTurn == null ? null : Math.max(0, g.dropTurn - s.turns),
     asked: g.triviaAsked,
     tally: g.tally ?? null,
   };
@@ -98,6 +101,7 @@ const orElse = <T>(one: () => T, without: T): T => {
 };
 
 const MONEY = 1_000_000;
+const POT_MOST = 20_000;
 const STYLES = Object.keys(E.STYLES) as E.StyleId[];
 const CITIES = E.CITIES.map((c) => c.id);
 const NEWS = E.NEWS.map((n) => n.id);
@@ -114,7 +118,7 @@ function read(raw: unknown, mode: E.Mode, config: (teams: number) => E.GameConfi
   const c = rec(raw);
   const teams = list(c.teams, 2, MAX_TEAMS, (x) => {
     const t = rec(x);
-    return { name: typeof t.name === "string" ? t.name : "", bot: t.bot === null ? null : oneOf(t.bot, STYLES), color: int(t.color, 0, MAX_TEAMS - 1) };
+    return { name: typeof t.name === "string" ? t.name : "", bot: t.bot === null ? null : oneOf(t.bot, STYLES), color: int(t.color, 0, MAX_TEAMS - 1), ...(DICE.includes(t.dice as DiceId) ? { dice: t.dice as DiceId } : {}) };
   });
   once(teams.map((t) => t.color));
   const n = teams.length;
@@ -196,6 +200,8 @@ function read(raw: unknown, mode: E.Mode, config: (teams: number) => E.GameConfi
     world,
     worldSeen: orElse(() => once(list(g.worldSeen, 0, E.WORLD_IDS.length, (x) => oneOf(x, E.WORLD_IDS))), []),
     struck: [...new Set(orElse(() => list(g.struck, 0, 60, town), []))],
+    // (not more in it than the teams could ever have paid)
+    ...(cfg.pot ? { pot: orElse(() => int(g.pot, 0, POT_MOST), 0) } : {}),
     turns,
     pending: null,
     stack: [],
@@ -293,6 +299,13 @@ function read(raw: unknown, mode: E.Mode, config: (teams: number) => E.GameConfi
         return { k, who: alive(p.who), to: p.to === p.who ? no() : payee(p.to) };
       case "silence":
         return { k, who: alive(p.who), at: seoul };
+      case "bags": {
+        // (twelve cases, as they're always packed, whatever lies where; and not three alike open already)
+        const bags = list(p.bags, E.BAGS, E.BAGS, (y) => int(y, 0, E.BAG_KINDS.length - 1));
+        const open = once(list(p.open, 0, E.BAGS - 1, (y) => int(y, 0, E.BAGS - 1)));
+        if (!cfg.bags || p.from === p.who || E.BAG_KINDS.some((b, i) => bags.filter((y) => y === i).length !== b.n) || E.bagsOut(bags, open).some((x) => x >= E.BAG_MATCH)) no();
+        return { k, who: alive(p.who), from: alive(p.from), bags, open };
+      }
       default:
         return no();
     }
@@ -325,6 +338,8 @@ function read(raw: unknown, mode: E.Mode, config: (teams: number) => E.GameConfi
         return { t: i.t, p: seat(i.p), amount: int(i.amount, 0, MONEY), to: i.to === -1 ? -1 : seat(i.to) };
       case "card":
         return { t: i.t, p: seat(i.p), deck: oneOf(i.deck, ["journey", "postcard"] as const) };
+      case "bags":
+        return { t: i.t, p: seat(i.p) };
       default:
         return no();
     }
@@ -342,6 +357,7 @@ function read(raw: unknown, mode: E.Mode, config: (teams: number) => E.GameConfi
     since: orElse(() => time(c.since, 30 * 24 * 3600_000), 0),
     worldIn: c.worldIn === null ? null : orElse(() => time(c.worldIn, TIMING.worldEvery), null),
     worlds: orElse(() => int(c.worlds, 0, 1000), 0),
+    dropIn: c.dropIn === null ? null : orElse(() => int(c.dropIn, 0, 1000), DROP.first),
     asked: orElse(() => [...new Set(list(c.asked, 0, 2000, (x) => x as string))].filter((x) => TRIVIA_BY_ID.has(x)), []),
     tally: orElse(() => list(c.tally, n, n, tallyOf), null),
   };
@@ -362,6 +378,7 @@ function tallyOf(x: unknown): Tally {
     bought: n(t.bought),
     auctionsWon: n(t.auctionsWon),
     quizWins: n(t.quizWins),
+    caught: t.caught === undefined ? 0 : n(t.caught),
     jail: n(t.jail),
   };
 }

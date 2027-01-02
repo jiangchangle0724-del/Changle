@@ -16,15 +16,21 @@ import type {
 } from "../world3d/main";
 import type { OwnerIn } from "../world3d/pins";
 import { dayDuring } from "../world3d/year";
+import { CLAIM, type ClaimIn } from "../world3d/claim";
+import type { RainIn } from "../world3d/fall";
+import { dropLook } from "../../room/drop";
+import { DICE_LOOKS, type DiceLook } from "../diceLooks";
 import type { DiceIn } from "../world3d/dice";
 import type { DrawIn } from "../world3d/cards";
 import { RBLD, angleOf, xy, type Rig } from "../art/RoundBoard";
-import { BOARD, CITY_AT } from "../../engine";
+import { BOARD, CITY_AT, LOUNGE } from "../../engine";
 import { lightDevice } from "../device";
 import { FLY_MS, type Flight } from "../art/RouteMap";
 import { file } from "../base";
 import { SLOW_KEY, keepAnyway } from "./want3d";
 import { CAM } from "./Ride";
+import { goneAt } from "./claim";
+import { dropTime } from "./falling";
 import { planMove, withTimes, type RidePlan } from "./ridePlan";
 import { stage } from "./stage3d";
 import { OWNER_PATH } from "../art/boardType";
@@ -80,6 +86,8 @@ function risesNow(startedAt: number): boolean {
  * of its name (which reaches about 446 out, read across a space at the side of the board) and just in
  * from its set's sign (475), small enough to stand clear of both. */
 const LANDMARK = { r: 462, scale: 0.72 };
+/** …and where the heap of coins lies on the Transit Lounge's (world3d/pot.ts), board units. */
+const POT_AT = xy(angleOf(LOUNGE), 452);
 /** An owner's pin stands at the rim of its place, this far in, and this much of the space's width to
  * one side of its middle (where the landmark and the set's sign are). */
 const PIN = { r: 479, aside: 0.3 };
@@ -116,6 +124,30 @@ function tossNow(): DiceIn | null {
   if (!s) return null;
   const t = (serverNow() - s.at) * (s.rate ?? 1);
   return { key: s.key, values: s.values, t, seat: s.seat, knock: s.doubles && t >= TOSS_KNOCK ? t - TOSS_KNOCK : null, sum: s.sum };
+}
+
+/** The baggage claim as it is at `now` (performance.now(), ms), for the layer: null before it comes up, and once it's gone. */
+function claimIn(now: number): ClaimIn | null {
+  const on = stage.claim;
+  if (!on) return null;
+  const { c, ...look } = on;
+  const t = now - c.up;
+  const end = goneAt(c);
+  if (t < 0 || now >= end) return null;
+  const going = now - (end - CLAIM.down);
+  return { key: c.key, t, leaving: going > 0 ? going : null, open: c.open.filter((o) => o.at <= t), win: c.win && c.win.at <= t ? { kind: c.win.kind, at: c.win.at } : null, ...look };
+}
+
+/** All down and shared out, what's left of a drop goes off the screen after so long, in so long (ms). */
+const CLEARS = [260, 440];
+/** The drop as it is at `now` (performance.now(), ms), for the layer: null when there's none, and once it's gone. */
+function rainIn(now: number): RainIn | null {
+  const on = stage.rain;
+  if (!on) return null;
+  const { d, bursts } = on;
+  const going = d.end ? now - d.end.at - CLEARS[0] : -1;
+  if (going > CLEARS[1]) return null;
+  return { key: d.id, fall: d.fall, look: d.look, t: dropTime(d), leaving: going >= 0 ? going : null, knocks: d.knocks, bursts };
 }
 
 /** A test can put a team's dice in the hand (`window.__w3dHand`: its seat; with `__w3dDebug`): a
@@ -163,6 +195,9 @@ export function World3D({
   startedAt,
   big,
   cheer,
+  claims,
+  drops,
+  pot,
   onShown,
   onGone,
   onMiddle,
@@ -185,12 +220,21 @@ export function World3D({
   /** A set just made (ui/Sets.tsx): fireworks over the middle of the board in these colours (the
    * team's, the set's), from `at` (Date.now() ms: as the set's spaces light up). */
   cheer?: { key: string; colors: string[]; at: number } | null;
+  /** This game has baggage claims (the host's switch): the layer gets ready for one. */
+  claims?: boolean;
+  /** …and drops. */
+  drops?: boolean;
+  /** What lies at the Transit Lounge as this screen shows it, and the last time it was taken (null: nothing does in
+   * this game). */
+  pot?: { amount: number; took: number } | null;
   onShown: (on: boolean) => void;
   /** The layer won't be coming after all (its files didn't arrive, the screen is too slow for it). */
   onGone?: () => void;
   /** The islands are there: the flat map steps aside. */
   onMiddle: (on: boolean) => void;
 }) {
+  const potRef = useRef<{ amount: number; took: number } | null>(null);
+  potRef.current = pot ?? null;
   const flightRef = useRef(flight);
   flightRef.current = flight;
   const startedRef = useRef(startedAt);
@@ -531,16 +575,24 @@ export function World3D({
         day: stage.year ? dayDuring(roomDay(startedRef.current), sNow - stage.year.at, stage.year.show) : roomDay(startedRef.current),
         year: stage.year ? { key: stage.year.at, t: sNow - stage.year.at, cities: stage.year.cities, shells: stage.year.shells, show: stage.year.show } : null,
         // (a ride's own throw; or the latest throw no ride plays, which makes way for dice in the hand)
-        dice: stage.dice ?? (stage.hand ? null : tossNow()),
-        hand: stage.hand ?? heldForTest(),
+        // (and for a baggage claim: its belt goes round where they lie)
+        dice: dressed(stage.dice ?? (stage.hand || stage.claim ? null : tossNow())),
+        hand: dressed(stage.hand ?? heldForTest()),
         free: stage.free,
         cheer: cheerRef.current ?? cheerForTest(),
         draw: stage.draw ? { key: stage.draw.key, deck: stage.draw.deck, t: now - stage.draw.at, label: stage.draw.label, title: stage.draw.title, text: stage.draw.text, mine: stage.draw.mine, who: stage.draw.who, far: stage.draw.far, back: stage.draw.back } : drawForTest(),
         owners,
         stamp: stage.stamp ? { ...stage.stamp, t: now - stage.stamp.land } : null,
         orbit: stage.orbit,
+        claim: claimIn(now),
+        rain: rainIn(now),
+        pot: potRef.current && { x: POT_AT[0], y: POT_AT[1], ...potRef.current },
       };
     };
+    /** …as the dice of the team that throws it look. */
+    function dressed<T extends { seat: number }>(x: T | null): (T & { look: DiceLook }) | null {
+      return x && { ...x, look: DICE_LOOKS[teamsRef.current.find((t) => t.seat === x.seat)?.dice ?? "ivory"] };
+    }
     const stop = () => {
       gone = true;
       api?.dispose();
@@ -551,6 +603,7 @@ export function World3D({
       onMiddleRef.current(false);
       stage.room = null;
       stage.diceAt = null;
+      stage.cases = null;
     };
     const fresh = risesNow(startedRef.current);
     const start = () => loadWorld()
@@ -642,6 +695,12 @@ export function World3D({
           // asks the stage for them, ui/Ride.tsx)
           onDice: (key, x, y) => {
             stage.diceAt = { key, x, y };
+          },
+          claims,
+          rains: drops ? dropLook(serverNow()) : null,
+          onRain: () => (stage.rained = performance.now()),
+          onCases: (at) => {
+            stage.cases = at;
           },
           // (the big screen's is the same room: its dice's sum and its cards are sized for a room to read)
           big,

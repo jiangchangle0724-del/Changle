@@ -1,10 +1,11 @@
 // The rules a host changes before a game, and a room opened from the one-phone game's start page (邀请好友):
 // the table as it was set there. It comes from a page, so nothing in it is taken as it is: what doesn't look
 // right is left out.
-import { STYLES, type StyleId } from "../engine";
+import { POT_TARGET, STYLES, type StyleId } from "../engine";
+import { DROP } from "./drop";
 import { MAX_TEAMS, type Rules, type Settings, type Setup } from "./protocol";
 
-const SWITCHES = ["party", "news", "trivia", "auctions", "hideCash", "world"] as const;
+const SWITCHES = ["party", "news", "trivia", "auctions", "hideCash", "world", "pot", "bags", "drops"] as const;
 
 /** Change the rules `r` names; anything else in it is ignored. */
 export function setRules(st: Settings, r: Rules) {
@@ -12,6 +13,9 @@ export function setRules(st: Settings, r: Rules) {
   if (r.cash === "low" || r.cash === "normal" || r.cash === "high") st.cash = r.cash;
   for (const k of SWITCHES) if (typeof r[k] === "boolean") st[k] = r[k];
 }
+
+/** How much further a game to the target goes for the rules that put more money about (the lounge's pot, the drops). */
+export const targetMore = (st: Pick<Settings, "pot" | "drops">): number => (st.pot === false ? 0 : POT_TARGET) + (st.drops === false ? 0 : DROP.target);
 
 const whole = (x: unknown, from: number, to: number): x is number => typeof x === "number" && Number.isInteger(x) && x >= from && x <= to;
 

@@ -86,6 +86,9 @@ export interface GameConfig {
   news?: boolean;
   /** False: a city its visitor doesn't buy stays unsold instead of going to auction. */
   auctions?: boolean;
+  /** 休息室奖池 and 拿错行李 (fortune.ts): off unless the room switches them on. */
+  pot?: boolean;
+  bags?: boolean;
 }
 
 /**

@@ -83,7 +83,10 @@ export type Pending =
   | { k: "barrier"; who: number; visitor: number; at: number }
   | { k: "sales"; who: number }
   | { k: "policy"; who: number; to: number }
-  | { k: "silence"; who: number; at: number };
+  | { k: "silence"; who: number; at: number }
+  /** 拿错行李 (fortune.ts): what each of `from`'s twelve cases holds (secret: a page gets -1 for one that's
+   * still shut), and the ones `who` has opened, in order. */
+  | { k: "bags"; who: number; from: number; bags: number[]; open: number[] };
 
 export type PendingKind = Pending["k"];
 
@@ -96,6 +99,8 @@ export type StackItem =
   | { t: "endMove"; p: number; again: boolean }
   | { t: "pay"; p: number; amount: number; to: number }
   | { t: "card"; p: number; deck: "journey" | "postcard" }
+  /** The baggage claim, once the airport's own business is done. */
+  | { t: "bags"; p: number }
   | { t: "check" };
 
 export interface Stats {
@@ -145,6 +150,12 @@ export type GameEvent =
   /** Money taken by the bank outside the rules of the board (a wrong answer in the waiting teams' quiz). */
   | { t: "fine"; p: number; amount: number; why: string }
   | { t: "news"; id: string; on: boolean }
+  /** What lay at the Transit Lounge, taken (fortune.ts). */
+  | { t: "pot"; p: number; amount: number }
+  /** What fell out of the sky is shared out: what each seat caught, and who had the most (`more` on top for each). */
+  | { t: "drop"; got: number[]; best: number[]; more: number }
+  /** Three of a `kind` out of `from`'s suitcases, and what they cost it. `bags` and `open` as they were decided. */
+  | { t: "bags"; p: number; from: number; kind: number; amount: number; bags: number[]; open: number[] }
   /**
    * A world event (world.ts) comes (`on`) or its two rounds are over. `at`: the city a meteor hit or the
    * one locked down; `lost`: what the crisis took from each seat; `gift`: what the AI earned each team;
@@ -177,6 +188,8 @@ export interface GameState {
   worldSeen?: WorldId[];
   /** Cities a meteor has wrecked this game: their sets may be built back up from uneven (rules.ts evenAfter). */
   struck?: number[];
+  /** What has been paid to the bank since the pot was last taken (fortune.ts; the bank's own share isn't in it). */
+  pot?: number;
   turns: number;
   pending: Pending | null;
   stack: StackItem[];

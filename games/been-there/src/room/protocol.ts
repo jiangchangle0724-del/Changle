@@ -1,5 +1,6 @@
 // What phones, the big screen and the server say to each other.
 import type { Action, CashChoice, GameEvent, GameState, ManageKind, Mode, Offer, Pending, Player, StyleId, Text, WorldId } from "../engine";
+import type { DropLook } from "./drop";
 
 export type Lang = "zh" | "en";
 export type Role = "player" | "screen";
@@ -11,6 +12,12 @@ export const TIMING = {
   /** …this long before they throw, and this long before they end their turn: nobody is waiting to see those. */
   botRoll: 450,
   botEnd: 250,
+  /** …and this long over each suitcase (拿错行李), so the table sees it open; the first once the carousel is up on
+   * every screen (`bagsUp`: client/world3d/claim.ts); and once three are alike, the table waits this long
+   * for what came of it. */
+  botBag: 380,
+  bagsUp: 1_250,
+  bagsShow: 2_200,
   /** With the table in a hurry (快进: RoomState.hurry) a computer thinks no longer than this about anything. */
   botHurry: 60,
   /** What is only a show when a computer does it: its dance in a hurry, Seoul's silence on one phone. */
@@ -43,6 +50,8 @@ export const TIMING = {
   quiz: 5_000,
   /** Seoul: the silent ten seconds. */
   silence: 10_000,
+  /** …and with only computers to keep them: so long, unless one of them can't. */
+  hush: 5_000,
   /**
    * Waiting players' quiz: at least this long between two questions. Once it has passed, the next
    * team to land on a city brings one, about that city.
@@ -77,6 +86,8 @@ export const TIMING = {
    * in all; the table waits for it (the computer's moves, the turn clock).
    */
   worldCard: 7_000,
+  /** 空投 (drop.ts has its own times): a phone tells what it has caught this often at most. */
+  catchEvery: 220,
   /**
    * The turn clock: when the team the game is waiting for does nothing on a decision for this long,
    * everyone sees a countdown…
@@ -117,6 +128,10 @@ export const SEEN_KEEP = 200;
 export const REACTIONS = ["happy", "shock", "sad", "curious", "smug"] as const;
 export type ReactionId = (typeof REACTIONS)[number];
 
+/** The dice a team throws: ivory, or a pair its player has earned (client/album.ts says how). Only how they look. */
+export const DICE = ["ivory", "ebony", "carnival", "turquoise", "casino", "porcelain", "mango", "marble", "onyx", "gold"] as const;
+export type DiceId = (typeof DICE)[number];
+
 export const MAX_TEAMS = 6;
 /** (six teams of them: a full table at changle.ca, twenty people) */
 export const MAX_TEAM_SIZE = 4;
@@ -137,6 +152,15 @@ export interface Settings {
   hideCash?: boolean;
   /** 世界大动荡 (engine/world.ts): on unless the host turns it off. Missing (on) in rooms and saves from before it. */
   world?: boolean;
+  /** 休息室奖池 and 拿错行李 (engine/fortune.ts): on unless the host turns them off. Missing (on) in rooms and
+   * saves from before them. */
+  pot?: boolean;
+  bags?: boolean;
+  /** 空投 (room/drop.ts): on unless the host turns it off. Missing (on) in rooms and saves from before it. */
+  drops?: boolean;
+  /** Tests only: turns between drops (and before the first) instead of DROP's, and what falls instead of what's in season. */
+  dropEvery?: number;
+  dropLook?: DropLook;
   /** Tests only: ms between world events (the first too) instead of TIMING's, and which come, in turn. */
   worldEvery?: number;
   worldOrder?: WorldId[];
@@ -155,7 +179,7 @@ export interface Settings {
 }
 
 /** The rules a host may change before a game (any of them). */
-export type Rules = Partial<Pick<Settings, "mode" | "party" | "news" | "trivia" | "cash" | "auctions" | "hideCash" | "world">>;
+export type Rules = Partial<Pick<Settings, "mode" | "party" | "news" | "trivia" | "cash" | "auctions" | "hideCash" | "world" | "pot" | "bags" | "drops">>;
 
 /** A room opened by 邀请好友 on the one-phone game's start page: the table as it was set there. */
 export interface Setup {
@@ -171,11 +195,11 @@ export interface Setup {
  */
 export interface Carry {
   /** By seat. */
-  teams: { name: string; bot: StyleId | null; color: number }[];
+  teams: { name: string; bot: StyleId | null; color: number; dice?: DiceId }[];
   /** The seat of whoever opens the room, or null: their team went broke, and they were only watching. */
   me: number | null;
   /** The table as it stands. Not in it, since the room has its own: the rules' numbers, the dice to come, the teams' ids. */
-  s: Pick<GameState, "deeds" | "turn" | "dir" | "decks" | "fx" | "news" | "newsSeen" | "world" | "worldSeen" | "struck" | "turns" | "stack" | "dice"> & {
+  s: Pick<GameState, "deeds" | "turn" | "dir" | "decks" | "fx" | "news" | "newsSeen" | "world" | "worldSeen" | "struck" | "pot" | "turns" | "stack" | "dice"> & {
     ps: Omit<Player, "name">[];
     pending: Pending | null;
     /** From its statistics, what a screen still shows: landings by space, rent by owner. */
@@ -189,6 +213,8 @@ export interface Carry {
   since: number;
   worldIn: number | null;
   worlds: number;
+  /** In how many turns its next drop is due (null: none). */
+  dropIn: number | null;
   /** The waiting teams' questions it has asked (ids), and what each seat has done (the finale's report card). */
   asked: string[];
   tally: Tally[] | null;
@@ -209,6 +235,8 @@ export type ClientMsg =
   /** The traveler a team plays as (its colour, 0 to 5): its own, or any team's from the host. One a computer
    * team has, or that the host gives away, is swapped. */
   | { t: "team"; op: "look"; color: number; team?: string }
+  /** The dice this phone's team throws from here on, the game on or not. */
+  | { t: "team"; op: "dice"; dice: DiceId }
   /** The host takes away a team nobody is on (the one-phone game's extra teams of people). */
   | { t: "team"; op: "drop"; team: string }
   | { t: "bot"; op: "add"; style?: StyleId }
@@ -238,7 +266,10 @@ export type ClientMsg =
   /** The party forfeit `id` is over: done (its team), or skipped (the host). */
   | { t: "forfeit"; id: number; op: "done" | "skip" }
   /** Rio: the dancing team is ready (its Start button): the countdown begins, then the lesson. */
-  | { t: "dance-go" }
+  /** Rio's dance: its team is ready; or (`skip`) would rather not after all, and the judges score it as it is. */
+  | { t: "dance-go"; skip?: true }
+  /** 空投: everything this phone has caught of the drop `id` so far (drop.ts: places in its fall); `done`: it's down. */
+  | { t: "catch"; id: number; got: number[]; done?: boolean }
   /** A preset reaction (表情): the team's character with a mood and its word. No typing. */
   | { t: "react"; r: ReactionId }
   | { t: "save" }
@@ -257,7 +288,9 @@ export type ServerMsg =
   | { t: "pong"; now: number }
   | { t: "fatal"; key: string }
   /** Someone's reaction, to every page in the room as it happens (never kept in the room). */
-  | { t: "react"; id: number; team: string; r: ReactionId };
+  | { t: "react"; id: number; team: string; r: ReactionId }
+  /** 空投: what another phone has just caught of the drop `id` (`got`), and what its team has now. */
+  | { t: "caught"; id: number; seat: number; sum: number; got: number[] };
 
 /** A feed item: an engine event or a room event, numbered so clients can animate new ones. */
 export type FeedItem = { id: number; at: number } & (
@@ -302,6 +335,8 @@ export interface TeamView {
   covered: boolean;
   /** Kept for whoever moved the game here, until they're in. */
   held: boolean;
+  /** The dice it throws. */
+  dice: DiceId;
 }
 
 export interface TradeView {
@@ -425,6 +460,8 @@ export interface GameView {
    */
   turnClock: { seat: number; warnAt: number; at: number } | null;
   silenceUntil: number | null;
+  /** …and nobody will be asked who made a sound: the others at the table are all computers (Room.slips). */
+  alone: boolean;
   auction: AuctionView | null;
   quiz: QuizView | null;
   trivia: TriviaView | null;
@@ -435,10 +472,27 @@ export interface GameView {
   peek: number[] | null;
   /** Rio: a team's dance, the judges' buttons waiting until it's over. */
   dance: DanceView | null;
+  /** 空投: the one that's on (drop.ts). */
+  drop: DropView | null;
   bets: { seat: number; open: boolean; yes: number; no: number; mine: boolean | null } | null;
   worth: number[];
   /** What each seat did over the game (the finale's report card, 战报): only once the game is over. */
   tally: Tally[] | null;
+}
+
+/** A drop that's on: everything else about its fall is worked out from `seed` (drop.ts fallOf). */
+export interface DropView {
+  id: number;
+  seed: number;
+  look: DropLook;
+  /** When the first parcel sets out (server time). */
+  at: number;
+  /** How long its times are: 1 (a test's may be shorter). */
+  pace: number;
+  /** What the computer will have caught for each seat it plays for. */
+  bots: number[];
+  /** What this phone has said it caught (a page that was loaded again goes on from there). */
+  mine: number[];
 }
 
 /** What one seat did over a game, kept by the room for the finale's report card (战报). */
@@ -458,6 +512,8 @@ export interface Tally {
   auctionsWon: number;
   /** Quiz questions this seat answered first. */
   quizWins: number;
+  /** What it caught out of the sky, in dollars (drop.ts). Missing in games from before drops. */
+  caught?: number;
   /** Times sent to Immigration. */
   jail: number;
 }
@@ -473,6 +529,7 @@ export const emptyTally = (): Tally => ({
   bought: 0,
   auctionsWon: 0,
   quizWins: 0,
+  caught: 0,
   jail: 0,
 });
 
@@ -514,6 +571,13 @@ export function countEvent(tally: Tally[], e: GameEvent) {
     case "bonus": {
       const t = of(e.p);
       if (t && e.why === "trivia") t.quizWins += 1;
+      return;
+    }
+    case "drop": {
+      e.got.forEach((x, seat) => {
+        const t = of(seat);
+        if (t) t.caught = (t.caught ?? 0) + x;
+      });
       return;
     }
     case "jail": {

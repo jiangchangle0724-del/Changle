@@ -311,6 +311,8 @@ function Buildings({ at, n, from, rot, stand, gone }: { at: number; n: number; f
 }
 
 /** What was sold off a city a moment ago (it sinks), and what stood there before. */
+/** What comes in on the board is at rest by then (ms: art.css): a chip put down and its sparks, a building up, or sold. */
+const REST = { chip: 2500, built: 7000 };
 export interface Gone {
   was: number;
   n: number;
@@ -973,6 +975,24 @@ function AimMarks({ aim }: { aim: AimMark }) {
   );
 }
 
+/** Gold coins in a heap, bigger the more there is (pictures: scripts/toys/bags.cjs), and how much it comes to. */
+const HEAPS = [
+  { from: 0, w: 51, h: 17.5 },
+  { from: 250, w: 71, h: 32 },
+  { from: 700, w: 71, h: 53 },
+];
+function PotHeap({ amount }: { amount: number }) {
+  const k = HEAPS.reduce((best, x, i) => (amount >= x.from ? i : best), 0);
+  const { w, h } = HEAPS[k];
+  return (
+    <g class="potheap" aria-hidden="true">
+      <image href={file(`flat/pot-${k}.webp`)} x={-w / 2} y={12 - h} width={w} height={h} />
+      <rect x={-37} y={-20 - h} width="74" height="28" rx="6" />
+      <text y={1.5 - h}>${amount.toLocaleString("en-US")}</text>
+    </g>
+  );
+}
+
 /** A team that has just made a full set: its spaces light up one after another in its colour. */
 export interface LitSet {
   key: string;
@@ -1079,6 +1099,7 @@ export function RoundBoard({
   visited,
   aim,
   straight,
+  pot,
   turnAfter = 0,
 }: {
   marks: (SpaceMark | null)[];
@@ -1138,6 +1159,8 @@ export function RoundBoard({
   /** Tokens sent straight to a space (by seat: when they set off, performance.now() ms): they fly there
    * over the middle of the board, rather than walking round (`STRAIGHT_MS`). */
   straight?: Record<number, number>;
+  /** What lies at the Transit Lounge, drawn on its space (none: null; the 3D board has its own, world3d/pot.ts). */
+  pot?: number | null;
   /** The table waits until then (performance.now() ms) to turn to its new resting place: this phone's
    * own token flying straight across lands first, in sight. */
   turnAfter?: number;
@@ -1640,6 +1663,8 @@ export function RoundBoard({
     hand: Map<number, Moved>;
     off: Map<number, Moved>;
     broke: Set<number>;
+    /** What has just come in and isn't at rest yet ("o5": the chip on space 5; "b5": its buildings), and when it is. */
+    rest: Map<string, number>;
     k: number;
   } | null>(null);
   born.current ??= {
@@ -1651,9 +1676,10 @@ export function RoundBoard({
     hand: new Map(),
     off: new Map(),
     broke: new Set((fallen ?? []).map((f) => f.key)),
+    rest: new Map(),
     k: 0,
   };
-  const { owned, built, gone, stillMort, chips, hand, off, broke } = born.current;
+  const { owned, built, gone, stillMort, chips, hand, off, broke, rest } = born.current;
   // (a team gone broke this time: its cities go once its token has fallen)
   const nowMs = performance.now();
   const breaking = (fallen ?? []).find((f) => !broke.has(f.key));
@@ -1681,7 +1707,38 @@ export function RoundBoard({
     built.set(at, { n, from: n > was.n ? was.n : was.n >= 5 && n > 0 ? 0 : n });
     if (n < was.n) gone.set(at, { was: was.n, n, key: ++born.current!.k });
     else gone.delete(at);
+    rest.delete(`b${at}`);
   });
+  // Once it's come to rest, what came in is like what was there: the sparks, the dust and the big one it came up as are
+  // taken off the board. (Left on it, done and unseen, they were 300 elements an hour into a game, each still a
+  // finished animation for the browser to look after.)
+  const atRest = (key: string, fresh: boolean, ms: number, done: () => void) => {
+    const when = rest.get(key);
+    if (!fresh) rest.delete(key);
+    else if (when === undefined) rest.set(key, nowMs + ms);
+    else if (when <= nowMs) {
+      rest.delete(key);
+      done();
+    }
+  };
+  marks.forEach((m, at) => {
+    atRest(`o${at}`, !!m?.owner && !owned.has(at), REST.chip, () => owned.add(at));
+    const b = built.get(at);
+    atRest(`b${at}`, !!b && (b.from < b.n || gone.has(at)), REST.built, () => {
+      built.set(at, { n: b!.n, from: b!.n });
+      gone.delete(at);
+    });
+  });
+  const [, settle] = useState(0);
+  const nextRest = rest.size ? Math.min(...rest.values()) : null;
+  useEffect(() => {
+    if (nextRest === null) return;
+    // (not in the middle of a move: the board isn't drawn again while a token walks on it)
+    let id = 0;
+    const look = () => void (ridingRef.current ? (id = window.setTimeout(look, 400)) : settle((x) => x + 1));
+    id = window.setTimeout(look, Math.max(0, nextRest - performance.now()) + 30);
+    return () => clearTimeout(id);
+  }, [nextRest]);
 
   // (one lying face down, mortgaged, turns over face down: art.css)
   const handedOver = (at: number) => !reduced && hand.has(at);
@@ -1793,6 +1850,12 @@ export function RoundBoard({
                   gone={reduced ? undefined : gone.get(at)}
                 />
               ) : null}
+              {/* (what lies at the Transit Lounge: world3d/pot.ts has the 3D board's) */}
+              {sp.k === "lounge" && pot !== null && pot !== undefined && (
+                <Up x={xy(deg, 446)[0]} y={xy(deg, 446)[1]} rot={r} stand={stand}>
+                  <PotHeap key={pot} amount={pot} />
+                </Up>
+              )}
               {worldMark?.at === at && (
                 <>
                   {worldMark.id === "meteor" && (

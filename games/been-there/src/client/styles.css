@@ -2771,6 +2771,34 @@ button.trivia-opt:active {
 .die3d .f4 i {
   background: var(--die-red);
 }
+/* An earned pair (diceLooks.ts, its colours set on .dice3d): what's drawn on its faces under the pips, as on the real ones
+   (world3d/dice.ts mark), and a light across the ones that shine. */
+.dice3d[data-mark="grain"] .face {
+  background-image: repeating-linear-gradient(96deg, transparent 0 7%, var(--die-mark) 7% 9%, transparent 9% 15%, var(--die-mark) 15% 16%), radial-gradient(circle at 30% 25%, var(--die-face), var(--die-edge) 140%);
+}
+.dice3d[data-mark="veins"] .face {
+  background-image: linear-gradient(118deg, transparent 30%, color-mix(in srgb, var(--die-mark) 62%, transparent) 31% 32%, transparent 34%), linear-gradient(64deg, transparent 61%, color-mix(in srgb, var(--die-mark) 62%, transparent) 62% 64%, transparent 65%), linear-gradient(152deg, transparent 72%, color-mix(in srgb, var(--die-mark) 62%, transparent) 73% 74%, transparent 75%),
+    radial-gradient(circle at 30% 25%, var(--die-face), var(--die-edge) 140%);
+}
+.dice3d[data-mark="flecks"] .face {
+  background-image: radial-gradient(circle at 20% 52%, var(--die-mark) 4%, transparent 5%), radial-gradient(circle at 52% 14%, #4be0d0 4%, transparent 5%), radial-gradient(circle at 84% 46%, #fff 4%, transparent 5%), radial-gradient(circle at 48% 88%, #8a5cff 4%, transparent 5%),
+    radial-gradient(circle at 30% 25%, var(--die-face), var(--die-edge) 140%);
+}
+.dice3d[data-mark="ring"] .face,
+.dice3d[data-mark="frame"] .face {
+  box-shadow:
+    inset 0 0 0 calc(var(--s) * 0.045) var(--die-edge),
+    inset 0 0 0 calc(var(--s) * 0.075) var(--die-mark);
+}
+.dice3d.shiny .face {
+  background-image: linear-gradient(125deg, transparent 28%, rgba(255, 255, 255, 0.42) 40%, transparent 52%), radial-gradient(circle at 30% 25%, var(--die-face), var(--die-edge) 140%);
+}
+/* Lying there (a picture of them), not thrown. */
+.dice3d.still .die-air,
+.dice3d.still .cube,
+.dice3d.still .die-shadow {
+  animation: none;
+}
 /* A thrown die spins freely in the air and loses its spin each time it hits the table: three hits,
    each lower, then it rocks past its face a hair and settles (the turns left: 28% at the first, 7% at
    the second). Timed with die-throw and die-shadow. */
@@ -2840,8 +2868,8 @@ button.trivia-opt:active {
    rising like a ball does (fast off the table, slow at the top) and falling the same way. */
 @keyframes die-throw {
   0% {
-    transform: translateY(170%) scale(0.72);
-    opacity: 0;
+    transform: translateY(var(--from-y, 170%)) scale(var(--from-k, 0.72));
+    opacity: var(--from-o, 0);
     animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
   }
   10% {
@@ -4085,6 +4113,12 @@ button.trivia-opt:active {
   animation-duration: 0.53s;
   animation-delay: calc(var(--delay, 0ms) - var(--late, 0ms));
 }
+/* (out of this phone's own hand, where they shook in the middle of the board: from there, and seen from the first frame) */
+.ride-dice.handed {
+  --from-y: 0%;
+  --from-k: 1;
+  --from-o: 1;
+}
 .ride-dice.still .die-air,
 .ride-dice.still .die-shadow,
 .ride-dice.still .die3d .cube,
@@ -4173,6 +4207,23 @@ button.trivia-opt:active {
 }
 .throw-dice .die3d .cube {
   animation: die-spin 0.53s linear infinite;
+}
+/* (in the hand, a finger on the button: shaken, not flying) */
+.throw-dice.held {
+  animation: in-hand 0.19s ease-in-out infinite alternate;
+}
+@keyframes in-hand {
+  from {
+    transform: translate(-50%, -50%) translate(-9px, 5px) rotate(-5deg);
+  }
+  to {
+    transform: translate(-50%, -50%) translate(9px, -7px) rotate(6deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .throw-dice.held {
+    animation: none;
+  }
 }
 /* Another team's token lands (a phone): a small stamp beside it, in time with the thrower's. */
 .other-stamp {
@@ -4973,6 +5024,11 @@ button.trivia-opt:active {
   opacity: 0;
   cursor: pointer;
 }
+/* (held, a finger moves about: left to the browser, a couple of millimetres were a scroll, and it took the finger away) */
+.haptic-btn.holds,
+.haptic-btn.holds > .haptic {
+  touch-action: none;
+}
 .haptic-btn:has(.haptic:focus-visible) {
   outline: 2px solid var(--moon);
   outline-offset: 3px;
@@ -5164,6 +5220,24 @@ button.trivia-opt:active {
 .samba-sound svg {
   width: 20px;
   height: 20px;
+}
+/* (thought better of it) */
+.samba-skip {
+  flex: none;
+  min-height: 48px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--haze);
+  font: 700 0.95rem/1.2 var(--font);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.samba-skip:active {
+  color: var(--moon);
 }
 .samba-auto {
   min-height: 1.4em;
