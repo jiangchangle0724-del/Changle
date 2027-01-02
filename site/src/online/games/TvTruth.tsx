@@ -1,4 +1,4 @@
-import { Dices, Flame } from "lucide-react";
+import { Dices, Flame, Heart } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { fetchFollow, GuestFollow } from "../../games/guest/GuestFollow";
 import { GuestStage } from "../../games/guest/GuestStage";
@@ -9,11 +9,12 @@ import { FeastPill } from "../../games/TruthFest";
 import { TruthFinale } from "../../games/TruthFinale";
 import { WarmPill } from "../../games/TruthReveal";
 import { TruthRoom, useSpinMood, type RoomMood } from "../../games/TruthRoom";
+import { heatNote, useTurned } from "../../games/TruthSetup";
 import { TruthTable } from "../../games/TruthTable";
 import { WhisperCoin } from "../../games/TruthWhisper";
 import { asideOf, cardSays, meant, meantSays } from "../../games/truthRules";
 import { truthSfx } from "../../games/truthSound";
-import { sayNo, saysNo } from "../../data/truthDare";
+import { lookOf, sayNo, saysNo } from "../../data/truthDare";
 import { asKnown, followed, forAll, racedSays } from "../../data/truthGuests";
 import { reduced } from "../../lib/motion";
 import type { TruthView } from "../../shared/protocol";
@@ -62,8 +63,18 @@ export default function TvTruth({ v: sent, sound }: TvViewProps<TruthView>) {
   const choosing = v.phase === "choose" && landed;
 
   // the room and its sounds: a heartbeat as the bottle crawls, the cork, the choice, applause when a
-  // truth is told or a dare done, the coin
-  const spinMood = useSpinMood(table.rotation, () => sound && truthSfx.beat(v.heat));
+  // truth is told or a dare done, the coin; 只玩走心, and its candlelight, as the host turns it on or off
+  const heart = !!v.heart;
+  const look = lookOf(v.heat, heart);
+  const newHeat = useTurned(v.heat, heart);
+  const heartWas = useRef(heart);
+  useEffect(() => {
+    if (heartWas.current === heart) return;
+    heartWas.current = heart;
+    if (sound) truthSfx.hearts(heart);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [heart]);
+  const spinMood = useSpinMood(table.rotation, () => sound && truthSfx.beat(look));
   const [pop, setPop] = useState(0);
   const [up, setUp] = useState(v.phase === "card" || choosing);
   const landedWas = useRef(choosing);
@@ -75,7 +86,7 @@ export default function TvTruth({ v: sent, sound }: TvViewProps<TruthView>) {
     if (table.frontIndex !== rest) table.jump(rest);
     setPop((n) => n + 1);
     if (!sound) return;
-    truthSfx.landed(v.heat, true);
+    truthSfx.landed(look, true);
     truthSfx.cork();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [choosing]);
@@ -149,7 +160,7 @@ export default function TvTruth({ v: sent, sound }: TvViewProps<TruthView>) {
     if (!reads || readAt.current === reads) return;
     readAt.current = reads;
     if (!sound) return;
-    truthSfx.revealed(kind, v.heat);
+    truthSfx.revealed(kind, look);
     if (feast) truthSfx.feast(feast);
     if (v.from) truthSfx.stamped(0.62);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -211,7 +222,7 @@ export default function TvTruth({ v: sent, sound }: TvViewProps<TruthView>) {
         <h1 className="tvtd-head">
           {v.phase === "spin" ? tx(`${name(v.spinner)} 来转`, `${name(v.spinner)} spins`) : <Bi t={{ zh: "转呀转……", en: "Round and round…" }} />}
         </h1>
-        <p className="tvtd-line">{v.phase === "spin" ? tx("在自己手机上拨一下瓶子", "Flick the bottle on your phone") : tx("瓶口指到谁，谁来", "The person it points to is next")}</p>
+        <p className="tvtd-line">{v.phase === "spin" ? (newHeat ? tx(heatNote(v.heat, true, heart), heatNote(v.heat, false, heart)) : tx("在自己手机上拨一下瓶子", "Flick the bottle on your phone")) : tx("瓶口指到谁，谁来", "The person it points to is next")}</p>
       </div>
     );
   else if (v.phase === "choose" || fating)
@@ -254,6 +265,7 @@ export default function TvTruth({ v: sent, sound }: TvViewProps<TruthView>) {
         <TruthCard
           kind={kind}
           heat={v.heat}
+          heart={!!v.heart}
           lang={lang}
           from={null}
           text={tr(words)}
@@ -302,7 +314,7 @@ export default function TvTruth({ v: sent, sound }: TvViewProps<TruthView>) {
   else
     side = (
       <div className="tvtd-side" key={`card-${v.chosen}-${v.kind}`} data-kind={kind}>
-        <div className={`td-card tvtd-card is-${kind}`} data-kind={kind} data-heat={v.heat}>
+        <div className={`td-card tvtd-card is-${kind}`} data-kind={kind} data-heat={look}>
           <CardArt kind={kind} lang={lang} />
         </div>
         <p className="tvtd-up">
@@ -319,15 +331,22 @@ export default function TvTruth({ v: sent, sound }: TvViewProps<TruthView>) {
       game="truth"
       className={`tvtd is-${v.phase}${words ? " has-word" : ""}${away ? " is-away" : ""}`}
       phase={v.phase}
-      set={<TruthRoom inline className="is-tv" heat={v.heat} mood={mood} flash={pop} />}
+      set={<TruthRoom inline className="is-tv" heat={look} mood={mood} flash={pop} />}
       round={
         <RoundTag>
-          <span className="tvtd-flames" data-heat={v.heat} aria-hidden="true">
-            {Array.from({ length: v.heat }, (_, i) => (
-              <Flame key={i} size={30} strokeWidth={2.4} />
-            ))}
-          </span>
-          {v.heat === 3 ? tx("特辣", "Extreme") : v.heat === 2 ? tx("辣", "Spicy") : tx("温和", "Mild")}
+          {(v.heat > 1 || !v.heart) && (
+            <span className="tvtd-flames" data-heat={v.heat} aria-hidden="true">
+              {Array.from({ length: v.heat }, (_, i) => (
+                <Flame key={i} size={30} strokeWidth={2.4} />
+              ))}
+            </span>
+          )}
+          {v.heart && (
+            <span className="tvtd-flames is-heart" aria-hidden="true">
+              <Heart size={30} strokeWidth={2.4} />
+            </span>
+          )}
+          {v.heart ? tx("走心", "From the heart") : v.heat === 3 ? tx("特辣", "Extreme") : v.heat === 2 ? tx("辣", "Spicy") : tx("温和", "Mild")}
         </RoundTag>
       }
     >
@@ -338,7 +357,7 @@ export default function TvTruth({ v: sent, sound }: TvViewProps<TruthView>) {
             slots={count}
             rotation={table.rotation}
             sway={sway}
-            heat={v.heat}
+            heat={look}
             dry={custom}
             lang={lang}
             picked={v.phase === "card" || choosing ? v.chosen : null}
@@ -362,7 +381,7 @@ export default function TvTruth({ v: sent, sound }: TvViewProps<TruthView>) {
           picked={v.picked ?? {}}
           tally={v.tally ?? {}}
           been={v.been}
-          heat={v.heat}
+          heat={look}
           dry={custom}
           lang={lang}
           since={now() - (v.endAt ?? 0)}

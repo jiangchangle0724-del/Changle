@@ -15,7 +15,8 @@ finale the host ends it with (结算), on every screen at once, then on with the
 their flag, country and custom, on phones, the big screen and the scoreboard; 串场, a dare that brings a piece of another game: on the big
 screen for everybody, on the phone of whoever was picked, or for the whole table between two spins; a drawing and a scene, which
 every other screen follows as they go; three songs of 猜歌名 on every screen at once, and who lost them on the card; what the table writes
-itself, its cards and its penalty, in each phone's own language (with a stand-in for the AI), and nothing in Chinese left on a phone in English; the heart by a card that brings people closer, and its hearts; picking up after a reload; every moment on one screen, nothing cut off or over anything else, on small phones and
+itself, its cards and its penalty, in each phone's own language (with a stand-in for the AI), and nothing in Chinese left on a phone in English; the heart by a card that brings people closer, and its hearts, and a table that
+plays nothing else (只玩走心); picking up after a reload; every moment on one screen, nothing cut off or over anything else, on small phones and
 on their side.
 Screenshots go to $SHOTS (default /tmp/truth-shots). Exits 1 on any failed check or page error.
 """
@@ -2690,6 +2691,188 @@ def warm(browser):
         x.context.close()
 
 
+def ai_cards(browser):
+    """A card the AI wrote has three buttons beside its kind (举报, 换一张, 存图): all of them on the card, at every level. Made while only 走心 is dealt, it is one of those, and those from before wait."""
+    asked = []
+
+    def wrote(route):
+        asked.append(json.loads(route.request.post_data))
+        n = len(asked)
+        route.fulfill(json={"left": 5, "cards": [{"kind": k, "zh": f"第 {n} 批：给左边的人编一个外号，大家都说好才算（{i}）", "en": f"Batch {n}: give the person on your left a nickname that everyone likes ({i})"} for i in range(5) for k in ("truth", "dare")]})
+
+    def ask(pg, zh):
+        TD.more(pg, "加题" if zh else "Add cards")
+        tab = pg.get_by_role("tab", name=re.compile("AI"))
+        if tab.count():
+            tab.first.click()
+        pg.wait_for_timeout(250)
+        pg.locator("dialog[open] .own-form button[type=submit]").last.click()
+        pg.wait_for_timeout(600)
+        if pg.locator(".game-setup-done button").count():
+            TD.close(pg)
+        pg.wait_for_timeout(300)
+
+    for lang, w, h in (("en", 320, 568), ("zh", 320, 568), ("en", 360, 640), ("en", 390, 844)):
+        for level in (1, 2, 3):
+            ctx, pg = phone(browser, lang, w, h, storage={"changle.truth.grown": "1"})
+            ctx.route("**/ai/status", lambda route: route.fulfill(json={"on": True, "left": 9}))
+            ctx.route("**/ai/cards", wrote)
+            open_single(pg)
+            pg.wait_for_timeout(700)
+            TD.heat(pg, level)
+            ask(pg, lang == "zh")
+            at = f"an AI card, {lang} {w}x{h}, level {level}"
+            if level == 1:
+                pg.locator(".td-heart").click()
+                spin(pg)
+                pick(pg, "truth")
+                pg.wait_for_timeout(700)
+                ok("Batch" not in card_text(pg) and "批" not in card_text(pg) and pg.locator(".td-warm").count() == 1, f"{at}: with the heart on, one made before waits ({card_text(pg)})")
+                TD.done(pg)
+                pg.wait_for_timeout(700)
+                ask(pg, lang == "zh")
+                ok(asked[-1]["theme"].startswith("走心") and len(asked[-1]["theme"]) <= 40, f"{at}: the AI is asked for warm ones ({asked[-1]['theme']})")
+            spin(pg)
+            pick(pg, "truth")
+            pg.wait_for_timeout(800)
+            ok(re.search(rf"(Batch|第) {len(asked)}", card_text(pg)) is not None and pg.locator(".td-warm").count() == (level == 1) and pg.locator(".td-corner > *").count() == 3, f"{at}: it's there, with its three buttons ({card_text(pg)[:30]})")
+            fits(pg, at)
+            ok(not pg._errs, f"{at}: no page errors {pg._errs[:2]}")
+            ctx.close()
+
+
+# the keys over the table: how wide and tall each is, and the room left on either side of its words
+KEYS = r"""() => [...document.querySelectorAll('.td-heat button, .td-heart')].map((e) => {
+  const r = e.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(e); const w = g.getBoundingClientRect();
+  return { says: e.innerText.replace(/\s+/g, ' ').trim(), w: Math.round(r.width), h: Math.round(r.height), l: Math.round(w.left - r.left), r: Math.round(r.right - w.right) };
+})"""
+
+
+def only_warm(browser):
+    """只玩走心: the heart beside the levels, on and off: nothing but warm cards, the room by candlelight, on one phone, in a family, and at a table with a TV."""
+    for lang, w, h in (("zh", 390, 844), ("en", 360, 640), ("en", 320, 568), ("en", 667, 331), ("zh", 568, 320)):
+        at = f"{lang} {w}x{h}"
+        ctx, pg = phone(browser, lang, w, h, storage={"changle.truth.grown": "1"})
+        open_single(pg)
+        keys = pg.evaluate(KEYS)
+        ok(len(keys) == 4 and all(k["w"] >= 44 and k["h"] >= 44 and k["l"] >= 0 and k["r"] >= 0 for k in keys), f"{at}: three levels and a heart, each with its words inside ({keys})")
+        room = lambda: pg.locator(".truth-room").get_attribute("data-heat")
+        ok(pg.locator(".td-heart").get_attribute("aria-pressed") == "false" and room() == "1", f"{at}: the heart is off to begin with")
+        pg.locator(".td-heart").click()
+        pg.wait_for_timeout(500)
+        ok(pg.locator(".td-heart").get_attribute("aria-pressed") == "true" and room() == "heart" and pg.locator(".truth-room-hearts i").count() == 9, f"{at}: on, by candlelight, hearts in the air")
+        ok(("走心" if lang == "zh" else "heart") in pg.locator(".td-hint").inner_text() and ("走心" if lang == "zh" else "heart") in pg.locator(".game-setup-says").inner_text(), f"{at}: it says so ({pg.locator('.td-hint').inner_text()!r}, {pg.locator('.game-setup-says').inner_text()!r})")
+        fits(pg, f"{at}, the heart on")
+        shot(pg, f"heart-{lang}-{w}x{h}")
+        ctx.close()
+    # one phone through an evening: each level, each kind, a reload
+    ctx, pg = phone(browser, "zh", storage={"changle.truth.grown": "1"})
+    open_single(pg)
+    kept = lambda: (json.loads(pg.evaluate("() => localStorage.getItem('changle.game.truth')") or "{}").get("data") or {})
+
+    def one(kind):
+        spin(pg)
+        if kind == "secret":
+            dock(pg).first.click()
+        else:
+            pick(pg, kind)
+        pg.wait_for_timeout(700)
+        card = kept().get("prompt") or {}
+        pill = pg.locator(".td-warm").count()
+        if kind == "secret":
+            pg.locator(".td-dock .ui-button").first.click()  # (the penalty: on to the next)
+            pg.wait_for_timeout(500)
+            T.clear_stamps([pg])
+        else:
+            TD.done(pg)
+        pg.wait_for_timeout(700)
+        return card, pill
+
+    pg.locator(".td-heart").click()
+    for level in (1, 2, 3):
+        TD.heat(pg, level)
+        for kind in ("truth", "dare", "secret"):
+            card, pill = one(kind)
+            ok(card.get("warm") is True and card.get("heat") == level and pill == (kind != "secret"), f"the heart on, level {level}, {kind}: {card.get('zh')}")
+    pg.reload(wait_until="networkidle")
+    pg.get_by_role("button", name=re.compile("继续|Pick it up")).first.click()
+    pg.wait_for_selector(".td-dock .ui-button", timeout=20000)
+    pg.wait_for_timeout(500)
+    ok(pg.locator(".td-heart").get_attribute("aria-pressed") == "true" and one("dare")[0].get("warm") is True, "after a reload it is still on")
+    # what they write now comes first, and what was there before waits
+    pg.locator(".td-heart").click()
+    ok(pg.locator(".td-heart").get_attribute("aria-pressed") == "false" and pg.locator(".truth-room").get_attribute("data-heat") == "3", "off: the room is as hot as the level again")
+    write = lambda text: (TD.more(pg, "加题"), pg.wait_for_selector(".own-form input"), pg.locator(".own-form input").fill(text), pg.locator(".own-form button[type=submit]").click(), TD.back(pg))
+    write("开之前写的一题")
+    pg.locator(".td-heart").click()
+    write("开之后写的一题")
+    said = []
+    for _ in range(2):
+        spin(pg)
+        pick(pg, "truth")
+        pg.wait_for_timeout(600)
+        said.append(card_text(pg))
+        TD.done(pg)
+        pg.wait_for_timeout(700)
+    ok(said[0] == "开之后写的一题" and said[1] != "开之前写的一题", f"the heart on: what they write now comes first, what they wrote before waits ({said})")
+    pg.locator(".td-heart").click()
+    cold = [one(k)[0] for k in ("truth", "dare", "dare", "truth", "dare", "truth")]
+    ok(not all(c.get("warm") for c in cold), f"off: all kinds of cards again ({[bool(c.get('warm')) for c in cold]})")
+    ok(not pg._errs, f"the heart on one phone: no page errors {pg._errs[:3]}")
+    ctx.close()
+    # a family table has no levels, and the heart
+    ctx, pg = phone(browser, "zh")
+    ctx.add_init_script("(() => { const k = 'lazysusan.settings.v1', s = JSON.parse(localStorage.getItem(k) ?? '{}'); s.family = true; localStorage.setItem(k, JSON.stringify(s)); })()")
+    open_single(pg)
+    ok(pg.locator(".td-heat").count() == 0 and pg.locator(".td-heart").inner_text() == "只玩走心", "a family: the heart alone, in full")
+    pg.locator(".td-heart").click()
+    pg.wait_for_timeout(400)
+    spin(pg)
+    pick(pg, "truth")
+    pg.wait_for_timeout(700)
+    ok(pg.locator(".td-warm").count() == 1, f"...and a warm card ({card_text(pg)})")
+    shot(pg, "heart-family")
+    ctx.close()
+    # a table with a TV: the host's to turn on, and every screen goes with it
+    host, guests_, code = T.seat_table(browser, ["小明", "Ann", "Ben"])
+    everyone = [host] + guests_
+    tv = browser.new_context(viewport={"width": 1600, "height": 900}).new_page()
+    tv._errs = []
+    tv.on("pageerror", lambda e: tv._errs.append(str(e)))
+    tv.goto(BASE + f"/tv/{code}", wait_until="networkidle")
+    T.start_game(host, everyone, "truth")
+    screens_ = everyone + [tv]
+    for x in screens_:
+        ready(x)
+    ok(host.locator(".td-heart").count() == 1 and not any(g.locator(".td-heart").count() for g in guests_), "at a table only the host has the heart")
+    host.locator(".td-heart").click()
+    ok(T.until(lambda: all(x.locator(".truth-room").get_attribute("data-heat") == "heart" for x in screens_), 5000), "on: every phone and the TV by candlelight")
+    ok(all("走心" in g.locator(".td-heat").inner_text() for g in guests_) and tv.locator(".tvtd-flames.is-heart").count() == 1, f"...and every one says so ({[g.locator('.td-heat').inner_text() for g in guests_]}, {tv.locator('.tvx-round-name').first.inner_text()!r})")
+    shot(tv, "heart-tv")
+    shot(guests_[0], "heart-guest")
+    by = {T.me(x): x for x in everyone}
+    for kind in ("truth", "dare", "truth"):
+        spinner = by[T.view(host)["spinner"]]
+        T.until(lambda: dock(spinner).last.is_enabled(), 9000)
+        TD.spin(spinner)
+        T.until(lambda: T.view(host)["phase"] == "choose", 20000)
+        up = by[T.view(host)["chosen"]]
+        T.until(lambda: TD.may_pick(up), 20000)
+        pick(up, kind)
+        T.until(lambda: T.view(host)["phase"] == "card", 6000)
+        up.wait_for_timeout(1200)
+        ok(T.view(host).get("warm") is True and all(x.evaluate(HEART) for x in screens_), f"at the table with the heart on, {kind}: {T.view(host)['prompt']['zh']}")
+        TD.done(up)
+        T.until(lambda: T.view(host)["phase"] == "spin", 9000)
+        host.wait_for_timeout(600)
+    host.locator(".td-heart").click()
+    ok(T.until(lambda: all(x.locator(".truth-room").get_attribute("data-heat") == "1" for x in screens_), 5000) and tv.locator(".tvtd-flames.is-heart").count() == 0, "off: every screen is back")
+    for x in screens_:
+        errs = [e for e in getattr(x, "_errs", []) if "Content Security" not in e]
+        ok(not errs, f"the heart at a table: no page errors {errs[:2]}")
+        x.context.close()
+
+
 if __name__ == "__main__":
     with sync_playwright() as p:
         browser = p.chromium.launch()
@@ -2725,6 +2908,8 @@ if __name__ == "__main__":
             tongues(browser)
         if "warm" in ONLY:
             warm(browser)
+            only_warm(browser)
+            ai_cards(browser)
         if "online" in ONLY:
             online(browser)
         if "ending" in ONLY:

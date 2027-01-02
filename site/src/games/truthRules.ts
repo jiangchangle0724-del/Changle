@@ -214,8 +214,8 @@ export const cardSays = (v: { prompt: T | null; wrote?: "zh" | "en" }): string |
 
 /* ---------- what one phone keeps between games ---------- */
 
-/** `lang`: what it was written in; `too`: the same in the other language ("": there is none), once it has been asked for (lib/tongues.ts) */
-export type OwnCard = { id: string; k: "truth" | "dare"; text: string; lang?: Tongue | null; too?: string };
+/** `lang`: what it was written in; `too`: the same in the other language ("": there is none), once it has been asked for (lib/tongues.ts); `heart`: written while only 走心 was being dealt */
+export type OwnCard = { id: string; k: "truth" | "dare"; text: string; lang?: Tongue | null; too?: string; heart?: true };
 /** What one was written in (`names`: everybody here; one kept from before 2027-01-02 never said). */
 export const ownLang = (c: OwnCard, names: readonly string[]): Tongue | null => (c.lang === undefined ? tongueOf(c.text, names) : c.lang);
 export const OWN_MAX = 40;
@@ -231,7 +231,7 @@ export function readOwn(): OwnCard[] {
     if (!Array.isArray(list)) return [];
     return list
       .filter((c): c is OwnCard => !!c && typeof c === "object" && typeof c.id === "string" && typeof c.text === "string" && (c.k === "truth" || c.k === "dare"))
-      .map(({ id, k, text, lang, too }) => ({ id, k, text, ...(lang === "zh" || lang === "en" || lang === null ? { lang } : {}), ...(typeof too === "string" ? { too } : {}) }))
+      .map(({ id, k, text, lang, too, heart }) => ({ id, k, text, ...(lang === "zh" || lang === "en" || lang === null ? { lang } : {}), ...(typeof too === "string" ? { too } : {}), ...(heart === true ? { heart } : {}) }))
       .slice(0, OWN_MAX);
   } catch {
     return [];

@@ -236,7 +236,7 @@ email. The Resend key stays on the rooms server.
   the settlement, not yet paid; else 409 `settled`). Everything the mail says is the server's own,
   from the ledger (`site/src/split/remind.ts`, `mailOf`): who, which ledger, how much, the account's
   person's 收款方式, who it is from, and the ledger's 查看链接 as its button (made here as the phones
-  make it, `site/src/split/viewKey.ts`). The address is passed to the door and kept nowhere (only a
+  make it, `site/src/split/viewKey.ts`, with whom it is for after the `#` too, so it opens on what is theirs). The address is passed to the door and kept nowhere (only a
   fingerprint of it, for its day's count).
 - A day: each person in a ledger once (429 `again`; B.C.'s day, UTC-7, so it doesn't turn at five
   in the afternoon there); so many from one account, and to one address from anyone (`REMINDS_PER_DAY`,
