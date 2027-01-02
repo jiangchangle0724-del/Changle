@@ -303,7 +303,7 @@ class Film:
         return q
     # ------------------------------------------------------------ the light on her, the camera
     def area(s, at, to, size, watt, col, group):
-        l = bpy.data.lights.new(group, 'AREA'); l.shape = 'DISK'; l.size = size; l.energy = watt; l.color = col[:3]; q = bpy.data.objects.new(group, l); at, to = Vector(up(np.array(at, float))), Vector(up(np.array(to, float))); q.location = at; q.rotation_euler = (to-at).to_track_quat('-Z', 'Y').to_euler(); s.S.collection.objects.link(q); q.lightgroup = group; q.visible_camera = False; return q
+        l = bpy.data.lights.new(group, 'AREA'); l.shape = 'DISK'; l.size = size; l.energy = watt; l.color = col[:3]; q = bpy.data.objects.new(group, l); at, to = Vector(up(np.array(at, float))), Vector(up(np.array(to, float))); q.location = at; q.rotation_euler = (to-at).to_track_quat('-Z', 'Y').to_euler(); s.S.collection.objects.link(q); q.lightgroup = group; q.visible_camera = False; s.rig = getattr(s, 'rig', []); s.rig.append((q, at)); return q
     def light(s):
         # (`split`, to find their balance: each light a picture of its own)
         O = s.O; L = {'key': 56, 'key_size': .75, 'key_at': (-.45, .85, 2.25), 'fill': 16, 'under': 9, 'rim': 60, 'top': 9, 'room': .22, 'eye': 7, **O.get('light', {})}; vl = s.S.view_layers[0]; one = (lambda n: n) if O.get('split') else (lambda n: 'rim' if n == 'rim' else 'base'); s.groups = ('key', 'fill', 'under', 'top', 'eye', 'room', 'rim') if O.get('split') else ('base', 'rim'); [vl.lightgroups.add(name=n) for n in s.groups]; e = O.get('eyes', 1.60); face = (0, e-.02, .05); body = (0, e-.45, 0); k = L['key_at']
@@ -318,7 +318,17 @@ class Film:
     def camera(s):
         """where the TV page's own camera stands (Dancer3D.tsx): she's as big on the stage as the figure drawn there; HIGH_M in film/draw.ts is what it sees at her feet"""
         O = s.O; cam = bpy.data.cameras.new('c'); co = s.co = bpy.data.objects.new('c', cam); s.S.collection.objects.link(co); s.S.camera = co; cam.sensor_fit = 'VERTICAL'; cam.clip_start = .05; x, y, z, tx, ty, fov = O.get('cam', CAM); at, to = Vector(up(np.array([x, y, z], float))), Vector(up(np.array([tx, ty, 0.], float))); co.location = at; co.rotation_euler = (to-at).to_track_quat('-Z', 'Y').to_euler(); cam.angle = math.radians(fov)
+        s.box = s.Z.get('box')
+        if s.box is not None: e = s.M['eye_at']; co.location = Vector(up(np.array(e, float))); co.rotation_euler = Vector((0, 1, 0)).to_track_quat('-Z', 'Z').to_euler(); s.aim(0)
         if O.get('dof'): cam.dof.use_dof = True; cam.dof.focus_distance = (co.location-Vector(up(np.array([0, O.get('eyes', 1.6), .09])))).length; cam.dof.aperture_fstop = O['dof']
+    def lit(s, t):
+        """the lights go with her, a little after her (left where she dances, she walked out of them)"""
+        if not hasattr(s, 'floor'): from box import even; s.floor = even(s.Z['ground'].astype(float), 7.)
+        x, z = s.floor[t]
+        for q, at in s.rig: q.location = at+Vector((x, -z, 0))
+    def aim(s, t):
+        """the camera where it stands, seeing just this frame's part of what it sees (box.py)"""
+        c, (x, y, h) = s.co.data, s.box[t]; c.angle = 2*math.atan(h/2/s.M['eye_at'][2]); c.shift_x, c.shift_y = x/h, y/h
     def layers(s):
         """the two lights' pictures, each cleaned of its noise, as they are (linear)"""
         S = s.S; vl = S.view_layers[0]; vl.cycles.denoising_store_passes = True; soft = s.O.get('shutter', .4); vl.use_pass_vector = vl.use_pass_z = True; g = bpy.data.node_groups.new('c', 'CompositorNodeTree'); S.compositing_node_group = g; r = g.nodes.new('CompositorNodeRLayers'); r.scene = S; bpy.context.view_layer.update(); outs = {o.name: o for o in r.outputs}; s.fo = []
@@ -340,16 +350,17 @@ class Film:
         s.sub['gown'] = K.tocsr() if s.sub.get('gown') is None else (s.sub['gown']@K).tocsr()
     def frame(s, t):
         """her at frame t of the take"""
+        if s.box is not None: s.aim(t); s.lit(t)
         s.pose_person(t); s.pose_eyes(t); s.pose_hair(t)
         for n, k, fi in s.simple: s.move(n, *s.both(lambda t: s.off_her(n, k, s.at(k, t)[fi], t), t))
         if s.G is not None: s.move('gown', *s.both(lambda t: s.G['P'][t].astype(float), t))
     def where(s):
         """the part of the picture she's in, with room for what's soft round her, in pixels from its left and its top (whole eights: what's drawn is the same cut or not)"""
-        S = s.S; w, h = S.render.resolution_x, S.render.resolution_y; M = np.array(s.co.matrix_world.inverted()); k = h/2/math.tan(s.co.data.angle/2); lo, hi = [], []
+        S = s.S; w, h = S.render.resolution_x, S.render.resolution_y; M = np.array(s.co.matrix_world.inverted()); k = h/2/math.tan(s.co.data.angle/2); sx, sy = s.co.data.shift_x*h, s.co.data.shift_y*h; lo, hi = [], []
         for n, o in s.obs.items():
             if o.type != 'MESH' or n.startswith('wet'): continue
-            x = np.empty(len(o.data.vertices)*3, np.float32); o.data.vertices.foreach_get('co', x); x = x.reshape(-1, 3)[::3]@M[:3, :3].T+M[:3, 3]; q = np.stack([w/2-x[:, 0]/x[:, 2]*k, h/2+x[:, 1]/x[:, 2]*k], 1); lo.append(q.min(0)); hi.append(q.max(0))
-        x = np.empty(len(s.hob.data.points)*3, np.float32); s.hob.data.points.foreach_get('position', x); x = x.reshape(-1, 3)[::7]@M[:3, :3].T+M[:3, 3]; q = np.stack([w/2-x[:, 0]/x[:, 2]*k, h/2+x[:, 1]/x[:, 2]*k], 1); lo.append(q.min(0)); hi.append(q.max(0))
+            x = np.empty(len(o.data.vertices)*3, np.float32); o.data.vertices.foreach_get('co', x); x = x.reshape(-1, 3)[::3]@M[:3, :3].T+M[:3, 3]; x = x[x[:, 2] < -.05]; q = np.stack([w/2-x[:, 0]/x[:, 2]*k-sx, h/2+x[:, 1]/x[:, 2]*k+sy], 1); lo.append(q.min(0)); hi.append(q.max(0))
+        x = np.empty(len(s.hob.data.points)*3, np.float32); s.hob.data.points.foreach_get('position', x); x = x.reshape(-1, 3)[::7]@M[:3, :3].T+M[:3, 3]; q = np.stack([w/2-x[:, 0]/x[:, 2]*k-sx, h/2+x[:, 1]/x[:, 2]*k+sy], 1); lo.append(q.min(0)); hi.append(q.max(0))
         a, b = np.min(lo, 0)-20, np.max(hi, 0)+20; a = np.maximum(np.floor(a/8)*8, 0).astype(int); b = np.minimum(np.ceil(b/8)*8, [w, h]).astype(int); return int(a[0]), int(a[1]), int(b[0]), int(b[1])
     def shoot(s, out):
         d, b = os.path.split(os.path.abspath(out)); os.makedirs(d, exist_ok=True)

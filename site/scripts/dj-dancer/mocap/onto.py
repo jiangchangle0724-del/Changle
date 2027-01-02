@@ -82,15 +82,18 @@ class Onto:
         need = np.zeros(n); long = {x: (np.linalg.norm(REST[x+'Leg']-REST[x+'UpLeg']), np.linalg.norm(REST[x+'Foot']-REST[x+'Leg'])) for x in SIDES}
         for x in SIDES: d = goal[x]-top(x); need = np.maximum(need, (s.stand[x] > .3)*np.maximum(0, -d[:, 1]-np.sqrt(np.maximum(0, (sum(long[x])*.988)**2-(d[:, [0, 2]]**2).sum(1)))))
         s.hips[:, 1] -= lowpass(around(need, int(.12*fps))[:, None], .2, fps)[:, 0]
+        s.goal, s.long = goal, long; s.reach()
+    def reach(s):
+        """her legs from her hips, wherever those are, to where her feet are to be"""
         for x in SIDES:
-            u, l, f = (x+b for b in ('UpLeg', 'Leg', 'Foot')); W1, _, ax = s.legs_[x]; (a, b), h = long[x], top(x); to = goal[x]-h; c = np.linalg.norm(to, axis=1); d = unit(to); L = a+b; r = .985*L; c = np.maximum(np.where(c > r, r+(.9975*L-r)*(1-np.exp(-(c-r)/(.9975*L-r))), c), abs(a-b)+1e-3)     # (a knee never snaps straight)
+            u, l, f = (x+b for b in ('UpLeg', 'Leg', 'Foot')); W1, _, ax = s.legs_[x]; (a, b), h = s.long[x], s.hips+qrot(s.W['Hips'], REST[x+'UpLeg']-REST['Hips']); to = s.goal[x]-h; c = np.linalg.norm(to, axis=1); d = unit(to); L = a+b; r = .985*L; c = np.maximum(np.where(c > r, r+(.9975*L-r)*(1-np.exp(-(c-r)/(.9975*L-r))), c), abs(a-b)+1e-3)     # (a knee never snaps straight)
             hw = qrot(W1, ax); hw = unit(hw-(hw*d).sum(1, keepdims=True)*d); al = (a*a-b*b+c*c)/(2*c); kn = h+d*al[:, None]+np.cross(d, hw)*np.sqrt(np.maximum(0, a*a-al*al))[:, None]; s.W[u] = mat2q(frame(kn-h, hw)@frame(REST[l]-REST[u], ax).T); s.W[l] = mat2q(frame(h+d*c[:, None]-kn, hw)@frame(REST[f]-REST[l], ax).T)
     def places(s):
         P = {'Hips': s.hips}
         for b in BONES:
             if UP[b] in P and UP[b] in s.W: P[b] = P[UP[b]]+qrot(s.W[UP[b]], REST[b]-REST[UP[b]])
         return P
-    def write(s, id, t0, bpm, take, lead=4, tail=2, soft=.8, wide=.86, fps=30):
+    def write(s, id, t0, bpm, take, lead=4, tail=2, soft=.8, wide=.86, fps=30, still=False):
         """a stretch of it as a dance file for her page, and where the film's camera is, frame by frame: with her, a little towards the side she reaches to, so nothing of her leaves the picture (`wide` metres from its middle)"""
         per = 60/bpm; B = lead+take+tail; N = round(B*per*fps); t = (t0-lead*per+np.arange(N)/N*B*per)*s.m.fps; assert 0 <= t[0] and t[-1] < s.m.n-1, ('no room', t[0]/s.m.fps, t[-1]/s.m.fps, s.m.n/s.m.fps); f = np.floor(t).astype(int); u = t-f; names = [b for b in BONES if b in s.W]; Q = np.zeros((N, len(names), 4)); at = lambda x: x[f]*(1-u[:, None])+x[f+1]*u[:, None]
         for k, b in enumerate(names):
@@ -100,7 +103,8 @@ class Onto:
             push = np.maximum(0, hi-cam-wide)-np.maximum(0, cam-lo-wide)
             if np.abs(push).max() < .004: break
             cam += lowpass(np.array([(w := push[max(0, j-6):j+7])[np.abs(w).argmax()] for j in range(N)])[:, None], .35, fps)[:, 0]
+        if still: cam[:] = 0     # (she goes somewhere on purpose: the film's picture follows her, ../film/take.py)
         head = dict(id=id, fps=fps, frames=N, beats=B, beat=round(per, 5), bpm=round(bpm, 1), energy=0, bones=names, mm=.2, own=True, lead=lead, take=take, cam=[round(float(c), 4) for c in cam]); j = json.dumps(head, separators=(',', ':')).encode(); j += b' '*(-(4+len(j)) % 4); out = WORK/'dance'/f'{id}.bin.gz'; out.parent.mkdir(parents=True, exist_ok=True)
         out.write_bytes(gzip.compress(struct.pack('<I', len(j))+j+np.round(Q*32767).astype(np.int16).tobytes()+np.round((hips-REST['Hips'])*5000).astype(np.int16).tobytes(), 6)); a, z = int(lead/B*N), int((lead+take)/B*N); print(out, f'{take} beats at {bpm:.1f}, {take*per:.1f} s; her hips go {hips[a:z, 0].min():.2f} to {hips[a:z, 0].max():.2f} m across, {hips[a:z, 2].min():.2f} to {hips[a:z, 2].max():.2f} to and fro; she reaches {(cam-lo)[a:z].max():.2f} and {(hi-cam)[a:z].max():.2f} from the camera')
 if __name__ == '__main__':
-    o = json.loads(sys.argv[1]); d = Onto(Dancer(o['dancer']), o['shoe'], o.get('home', (.8, 1.)), Dancer(o['hands']) if o.get('hands') else None); d.write(o['id'], o['from'], o['bpm'], o['take'], **{k: o[k] for k in ('lead', 'tail', 'soft', 'wide') if k in o})
+    o = json.loads(sys.argv[1]); d = Onto(Dancer(o['dancer']), o['shoe'], o.get('home', (.8, 1.)), Dancer(o['hands']) if o.get('hands') else None); d.write(o['id'], o['from'], o['bpm'], o['take'], **{k: o[k] for k in ('lead', 'tail', 'soft', 'wide', 'still') if k in o})

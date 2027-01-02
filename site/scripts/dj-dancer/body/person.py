@@ -2,9 +2,12 @@
 from wear import *
 from head import *
 KEEP=['blinkL','blinkR','smile','soft','cheek','browUp','open','lookD']
+import os
+FILM=bool(os.environ.get('FILM'))     # (for her films: every expression her head has, and a name of its own: make.sh film)
+if FILM: KEEP=KEEP+['squint','squintL','squintR','browOutL','browOutR','browDown','upper','lower','stretch','pucker','funnel','rollLow','smileL','smileR','lookU','close']
 def hairbones(p,info_az=None): pass
 def build(hair=str(W/'web/hair')):
-    h=Her(); w=Wear(h,'person'); H=head(h); m,A=read(HW/'head.json',HW/'head.bin'); R=lambda q,k: A(q).reshape(-1,k).astype(float); nb=len(BASE)
+    h=Her(); w=Wear(h,'film' if FILM else 'person'); H=head(h); m,A=read(HW/'head.json',HW/'head.bin'); R=lambda q,k: A(q).reshape(-1,k).astype(float); nb=len(BASE)
     def neckw(p,low):
         """her head moves her down to her jaw; her neck between; what lies on her body goes as her body goes"""
         y=(p[:,1]-HO[1])/HS; b=w.skinw(p); hd=np.zeros((len(p),nb)); hd[:,BONES.index('Head')]=1; nk=np.zeros((len(p),nb)); nk[:,BONES.index('Neck')]=1; jaw=ss(p[:,2],-.02,.055); k=ss(y,-8.2-3.7*jaw,-3.6-5.7*jaw)[:,None]; low=ss(low,.05,.92)[:,None]; q=hd*k+nk*(1-k); return q*(1-low)+b*low
