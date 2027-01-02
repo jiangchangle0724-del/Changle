@@ -8,6 +8,19 @@ Disallow: /trip/api/
 Disallow: /split/api/
 Disallow: /admin-backup/
 Disallow: /api/internal/
+# What's On: the whole two weeks, this weekend's, and each event's own page. Every mix of its filters is the same
+# events again, a few hundred thousand addresses of them.
+Disallow: /go?
+Disallow: /go/?
+Disallow: /go/s/
+Disallow: /go/e/*.ics
+Allow: /go/?lang=zh$
+Allow: /go/?lang=en$
+Allow: /go/?day=weekend$
+Allow: /go/?day=weekend&lang=zh$
+Allow: /go/?day=weekend&lang=en$
+Allow: /go/?lang=zh&day=weekend$
+Allow: /go/?lang=en&day=weekend$
 Content-signal: search=yes, ai-input=no, ai-train=no
 
 # Search engines may index changle.ca. No AI may train on it, or fetch it for someone to copy.
