@@ -1406,7 +1406,7 @@ test("computers wait for the last token to be down on every screen: their next t
       // (what came of this throw at once; the scripted person can throw again in the same moment)
       const step = t.seen.filter((x) => x.t === "game" && x.at === f.at && x.id >= f.id).map((x) => (x as { e: E.GameEvent }).e);
       // (at the quickest pace it could have had: a later turn's)
-      const ms = playMs(step, 20);
+      const ms = playMs(step, 20, f.e.q);
       last = ms ? { at: f.at, ready: f.at + ms * 0.05 } : null;
     }
     seen = t.seen.length;

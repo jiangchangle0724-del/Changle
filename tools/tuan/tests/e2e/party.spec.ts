@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { SESSION } from "../accounts.ts";
-import { catchCopies, copied, fits, offerOf, ORDER_URL, phone, putAway, sheets, start, still, storeOf, typeWho } from "./help.ts";
+import { catchCopies, copied, fits, offerOf, ORDER_URL, phone, putAway, sheets, start, step, still, storeOf, typeWho } from "./help.ts";
 
 test.afterEach(putAway);
 
@@ -117,7 +117,7 @@ test("three people, one order: everybody picks their own, one checks out, each s
 
   // changed, and put in again
   await li.getByRole("link", { name: "改一改" }).click();
-  await li.getByRole("button", { name: `减少 ${MILLET}` }).click();
+  await step(li, `减少 ${MILLET}`);
   await li.locator(".dock").getByRole("button", { name: "放进去" }).click();
   await expect(li).toHaveURL(link);
   await expect.poll(() => parts(li)).toEqual([`你: ${PEARL}1`, `小王: ${RICE}1 ${PEARL}1`, `Amy: ${EGGS}1`]);
@@ -236,7 +236,7 @@ test("too late for it, more than there is, called off: each is said, and nobody 
   await li.goto(link);
   await li.getByRole("link", { name: "选我的" }).click();
   await add(li, MILLET);
-  await li.getByRole("button", { name: `增加 ${MILLET}` }).click();
+  await step(li, `增加 ${MILLET}`);
   await li.locator(".dock").getByRole("button", { name: "放进去" }).click();
   await li.getByRole("dialog", { name: "大家怎么叫你" }).getByRole("textbox").fill("小李");
   await li.getByRole("dialog", { name: "大家怎么叫你" }).getByRole("button", { name: "放进去" }).click();
@@ -271,7 +271,7 @@ test("too late for it, more than there is, called off: each is said, and nobody 
   await looks(amy, "too late");
   await amy.getByRole("link", { name: "自己下一单" }).click();
   await expect(amy.locator(".dock")).toContainText("1 件");
-  await expect(amy.getByRole("button", { name: `减少 ${EGGS}` })).toBeVisible();
+  await expect(amy.getByRole("button", { name: `1 · 改数量 ${EGGS}` })).toBeVisible();
 
   // another, called off: what its host picked is in their cart again, and the others are told
   const next = await begin(host, url, [PEARL]);

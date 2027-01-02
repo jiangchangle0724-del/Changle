@@ -5,7 +5,7 @@
  * it (src/split/people.ts, outlayOf). Run with `npx tsx tests/split-cover.test.ts`.
  */
 import { accept, applyChange, parseSent, type Seen } from "../src/split/changes";
-import { afterCover, cameAsOne, coverLine, owes, takersOf } from "../src/split/cover";
+import { afterCover, cameAsOne, coverLine, coverSeveral, owes, payableBy, seatsOf, takersOf } from "../src/split/cover";
 import { balances, boughtOf, changedAt, collectors, coveredBy, coverOf, headOf, hubOf, oneWith, ownParts, settle, settlement, spent, type Expense, type Ledger, type Step } from "../src/split/core";
 import { csvOf } from "../src/split/csv";
 import { rowPart } from "../src/split/glance";
@@ -19,6 +19,7 @@ import { outlayOf, peopleOf, statementOf } from "../src/split/people";
 import { pictureOf } from "../src/split/picture";
 import { reminderText } from "../src/split/remind";
 import { asLedger } from "../src/split/shape";
+import { randomLedger, rng } from "./split/ledgers";
 
 let failed = 0;
 const ok = (cond: unknown, msg: string) => {
@@ -285,6 +286,49 @@ eq([owes(dinner, "j"), owes(dinner, "s"), owes(one.ledger, "j"), coverLine(dinne
     }
   }
   eq(wrong, [], Object.entries(count).map(([what, times]) => `${what} (${times})`).join("; "));
+}
+
+// ---------- for several at once, from the ledger's own page (Steve, 2027-01-01: 这个上面应该要有一个替别人支付的选项) ----------
+{
+  const several = (l: Ledger, from: string, whom: string[]) => coverSeveral(l, from, whom, 9, (i) => `several-${i}`);
+  const two = several(dinner, "w", ["j", "l"])!;
+  eq(two.lines.map((e) => [e.id, e.at, e.payer, e.split.how === "equal" && e.split.among, e.amount, e.covers]), [["several-0", 9, "j", ["w"], 7000, true], ["several-1", 10, "l", ["w"], 7000, true]], "老王 pays for 阿杰 and 小林: a line for each, one after the other");
+  eq([steps(two.ledger), two.who, oneWith(two.ledger, "j"), two.own.length, two.around], [["w>m 3000", "w>s 18000"], "w", ["w", "j", "l"], 2, []], "three who are one, and what comes of it");
+  eq(steps(two.ledger), steps(cover(cover(dinner, "w", "j").ledger, "w", "l").ledger), "the same as one and then the other");
+  eq(steps(two.lines.reduce((l, e) => out(l, e.id), two.ledger)), steps(dinner), "all of them taken back: as it was");
+  eq([steps(several(dinner, "s", ["j", "w", "l"])!.ledger), several(dinner, "s", ["j", "w", "l"])!.own.map((x) => [x.from, x.to, x.amount])], [["s>m 3000"], [["s", "m", 3000]]], "Steve's treat: nobody pays him, and he pays 小美 what is hers");
+  eq([several(dinner, "w", []), several(dinner, "w", ["m"]), several(dinner, "w", ["j", "s"]), several(dinner, "w", ["j", "j"]), several(dinner, "w", ["w"])], [null, null, null, null, null], "for nobody, for somebody with nothing to pay, for the same one twice, or for themselves: nothing to keep");
+  // who is asked about: everybody with something to pay but whoever pays, a seat each
+  eq([seatsOf(dinner, dinner.members), payableBy(dinner, everyone, "s"), payableBy(dinner, everyone, "w"), payableBy(dinner, everyone, undefined)], [everyone, ["j", "w", "l"], ["j", "l"], ["j", "w", "l"]], "those who still have something to pay, but whoever pays");
+  eq(payableBy(dinner, everyone, "s", (id) => id === "l"), ["l", "j", "w"], "whoever came along last time comes first");
+  eq([seatsOf(two.ledger, two.ledger.members), payableBy(two.ledger, seatsOf(two.ledger, two.ledger.members), "s")], [["s", "m", "w"], ["w"]], "those who are one have one seat, and are paid for together");
+  const chain = coverSeveral(two.ledger, "s", ["w"], 20, () => "then")!;
+  eq([steps(chain.ledger), oneWith(chain.ledger, "l"), chain.lines[0].amount], [["s>m 3000"], ["s", "j", "w", "l"], 21000], "somebody who pays for two others, paid for: all of theirs");
+  const gone: Ledger = { ...dinner, members: dinner.members.map((m) => (m.id === "j" ? { ...m, away: 1 } : m)) };
+  eq([seatsOf(gone, gone.members), seatsOf(pay(gone, "t", "j", "s", 7000), gone.members), seatsOf(pay(gone, "t", "j", "s", 7000), gone.members, "j")], [everyone, ["s", "m", "w", "l"], everyone], "somebody who isn't counted any more has a seat until they have paid (or it is their own phone)");
+  // whatever the ledger: whoever pays stands at their own and theirs, nobody else's sum changes, and nothing is spent
+  let bad = "";
+  let tried = 0;
+  const r = rng(101);
+  for (let seed = 1; seed <= 300 && !bad; seed++) {
+    const l = randomLedger(seed);
+    const seats = seatsOf(l, l.members);
+    const payer = seats[Math.floor(r() * seats.length)];
+    const whom = payableBy(l, seats, payer).filter(() => r() < 0.6);
+    const then = coverSeveral(l, payer, whom, 5);
+    if (!whom.length) {
+      if (then) bad = `seed ${seed}: for nobody, and something all the same`;
+      continue;
+    }
+    if (!then) continue;
+    const [was, is] = [balances(l), balances(then.ledger)];
+    if (is[payer] !== was[payer] + whom.reduce((sum, id) => sum + was[id], 0)) bad = `seed ${seed}: whoever pays stands at ${is[payer]}`;
+    else if (seats.some((id) => id !== payer && is[id] !== (whom.includes(id) ? 0 : was[id]))) bad = `seed ${seed}: somebody else's sum changed`;
+    else if (spent(then.ledger) !== spent(l) || then.lines.length !== whom.length) bad = `seed ${seed}: something was spent, or a line is missing`;
+    else if (then.own.some((s) => s.from !== payer && s.to !== payer) || settlement(then.ledger).steps.some((s) => !s.paid && (whom.includes(s.from) || whom.includes(s.to)))) bad = `seed ${seed}: one who is paid for has a transfer of their own`;
+    tried++;
+  }
+  ok(!bad && tried > 150, `${tried} made-up ledgers, somebody paying for some of the others: their sums are one, nobody else's change, and nothing is spent${bad ? ` (${bad})` : ""}`);
 }
 
 console.log(failed ? `\n${failed} FAILED` : "\nall passed");

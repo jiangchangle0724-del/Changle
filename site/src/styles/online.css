@@ -241,6 +241,11 @@
   position: absolute;
   inset: -4px;
 }
+/* (禁言, and lines the host has turned off: still there to tap, which says why nothing comes of it: shh.ts) */
+.react-dock[data-quiet] .react-btn:not(.react-loud),
+[data-shh] {
+  opacity: 0.4;
+}
 .react-btn.react-drink {
   color: var(--gel-amber);
 }

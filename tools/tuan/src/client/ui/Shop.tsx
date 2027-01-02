@@ -35,7 +35,9 @@ import { tilesOf } from "./Good";
 import { Nowhere } from "./NotFound";
 import { SectionTabs } from "./Tabs";
 import { LastTime, useLastTime } from "./LastTime";
-import { HowSheet, matchesFor, PickupLine, PickupSheet, pickupText, usePickup } from "./Ways";
+import { Mini } from "./Mini";
+import { HowSheet } from "./How";
+import { matchesFor, PickupLine, PickupSheet, pickupText, usePickup } from "./Ways";
 import { Rating, ReviewItem, ReviewsSheet } from "./Reviews";
 import { asWritten, type Key, said, t, translated, whenText } from "../i18n";
 import { nowish } from "../now";
@@ -243,8 +245,6 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
   const [reviewing, setReviewing] = useState(false);
   // kept on this phone (收藏): home has it near the top
   const [kept, setKept] = useState(() => keptShops().includes(slug));
-  // past its name, a slim bar at the top says which shop this is
-  const [pastName, setPastName] = useState(false);
   const nameRef = useRef<HTMLHeadingElement>(null);
   const storeId = page?.store?.id ?? null;
   // 邀请有礼: opened from a friend's link, whose it is (T143)
@@ -311,13 +311,6 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
     return () => { current = false; observer.disconnect(); };
   }, [slug, catalog, query, answers, failed]);
 
-  useEffect(() => {
-    const name = nameRef.current;
-    if (!name) return;
-    const seen = new IntersectionObserver(([entry]) => setPastName(!entry.isIntersecting && entry.boundingClientRect.top < 0));
-    seen.observe(name);
-    return () => seen.disconnect();
-  }, [page !== null]);
   // 照上次的来一份 (T187)
   const mine = page?.store && !page.store.rests && !given && !previewing && !mirrored ? page.store : null;
   const last = useLastTime(mine && page ? { slug, offerId: mine.id, store: true, now: page.now } : null, mine?.goods, (good) => (good.left ? good.most : 0), !!mine && !Object.keys(savedCart(mine.id)).length);
@@ -446,7 +439,7 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
             {menuDays.length > 1 && !query && !inParts && <DayRow days={menuDays} day={day} onDay={pickDay} />}
             {query && !(failed && !tiles.length) && <p class="hint">{tiles.length ? t("shopFound", { n: tiles.length }) : t(asking ? "searching" : "shopNoneFound")}</p>}
             {inParts && (
-              <SectionTabs names={shelves.map((shelf) => shelf.name)} ids={shelves.map((shelf) => `shelf-${shelf.key}`)} label={t("shopGoods")}>
+              <SectionTabs names={shelves.map((shelf) => shelf.name)} ids={shelves.map((shelf) => `shelf-${shelf.key}`)} counts={catalog?.next ? undefined : shelves.map((shelf) => shelf.tiles.length)} label={t("shopGoods")}>
                 {menuDays.length > 1 && <DayPick days={menuDays} day={day} goods={all} onDay={pickDay} />}
               </SectionTabs>
             )}
@@ -628,9 +621,7 @@ export function ShopView({ slug, previewing, mirrored, given }: { slug: string; 
           <span class="store-blank" />
         )}
       </div>
-      <div class={pastName ? "mini mini-on" : "mini"} aria-hidden="true">
-        <span class="mini-title">{shop.name}</span>
-      </div>
+      <Mini of={nameRef} title={shop.name} />
 
       <section class="shop-head">
         <div class="shop-title">

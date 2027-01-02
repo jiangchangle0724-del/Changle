@@ -35,7 +35,7 @@ import { SambaLesson, useDanceClock } from "./Samba";
 import { quizItemText } from "./feedText";
 import { IdleNote, useIdleWarn, type IdleWarn } from "./TurnClock";
 import { LocalMoney } from "./Local";
-import { DiceIcon, NextIcon } from "./icons";
+import { CloseIcon, DiceIcon, NextIcon } from "./icons";
 import { cardThisTurn } from "./Moments";
 
 /** One line saying what the table is waiting for (for people who aren't deciding, and the big screen). */
@@ -442,7 +442,7 @@ function Debt({ v, amount, to, seat, act }: { v: RoomView; amount: number; to: n
 }
 
 /** How long the end of a turn with nothing left to do waits before it goes by itself (ms). */
-const END_MS = 4000;
+const END_MS = 2600;
 
 /**
  * The end of the turn: the big round button. With nothing left to do (ui/tips.ts nothingLeft) the ring
@@ -933,7 +933,7 @@ function AuctionPanel({ v }: { v: RoomView }) {
           )}
         </div>
       </div>
-      <Fuse key={a.price} until={a.endsAt} ms={a.leader === null ? TIMING.auctionOpen : TIMING.auctionStep} />
+      <Fuse key={`${a.price}${a.going ? "!" : ""}`} until={a.endsAt} ms={a.going ? TIMING.auctionGone : a.leader === null ? TIMING.auctionOpen : TIMING.auctionStep} />
       <div class="choices answers bidders">
         {seats.map((seat) => (
           <div class={`bids${seats.length > 1 ? " shared" : ""}`} key={seat}>
@@ -948,6 +948,10 @@ function AuctionPanel({ v }: { v: RoomView }) {
                 {seats.length > 1 ? money(amount) : t("bidAt", { price: money(amount) })}
               </Btn>
             ))}
+            {/* (out of it: with only computers left they settle it at once, and nobody sits through the count) */}
+            <Btn class="bid-pass" kind="quiet" title={t("bidPass")} disabled={a.leader === seat || a.out.includes(seat)} onClick={() => send({ t: "pass", aid: a.id, seat })}>
+              {seats.length > 1 ? <CloseIcon size={20} /> : t(a.out.includes(seat) ? "bidOut" : "bidPass")}
+            </Btn>
           </div>
         ))}
       </div>

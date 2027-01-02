@@ -18,6 +18,8 @@ export function FeltFire({ f, className }: { f: Feel; className: string }) {
 export function FeltFace({ f, className }: { f: Feel; className: string }) {
   return <img key={f} className={`${className} felt-face`} src={art("guest", `face-${f}`)} alt="" width={360} height={360} draggable={false} decoding="async" />;
 }
+/** 禁言: the tape over the mouth of whoever the host keeps quiet (SeatView.quiet), as Guest.tsx has it. */
+export const FeltTape = ({ className }: { className: string }) => <img className={className} src={art("guest", "hush")} alt="" width={360} height={360} draggable={false} decoding="async" />;
 export function FeltOff({ f, className }: { f: Feel; className: string }) {
   return (
     <span className={className}>

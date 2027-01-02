@@ -10,6 +10,7 @@
  *     大家来写: every phone puts its slices on, nobody hears whose is whose until one lands.
  *     Tonight's luck says so when somebody is on a streak, and nothing the rest of the time.
  *     被抽中几次: every landing counts for whom it came down on, and only for them; 结束 and the ways back.
+ *     掉线: a phone that has dropped keeps its turn, the wheel turns for it, and it comes up twice as often.
  *  4. A wheel sent as a link or in a picture's code comes back as it was, the code has few enough dots to scan,
  *     the links people already have still open, and one somebody made up can't do harm.
  */
@@ -345,6 +346,181 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
   // widths go to the table, and nothing else does
   l.g("p0", "slices", { slices: [{ id: "sip", kind: "drink", label: { zh: "喝一口", en: "A sip" }, w: WIDTHS.big }, { id: "own-sing-1", kind: "custom", label: { zh: "唱", en: "Sing" }, w: 99 }] });
   ok(l.v().slices.length === 2 && l.v().slices[0].w === WIDTHS.big && l.v().slices[1].w === undefined, "a slice can be wide or narrow, not anything");
+}
+
+/* ---------- 掉线: no way out ---------- */
+{
+  type V = Extract<GameView, { id: "wheel" }>;
+  let clock = 1_800_000_000_000;
+  const table = (n: number) => {
+    const eng = new RoomEngine(freshRoom("DROP", clock), { now: () => clock, rand } as never);
+    const events: RoomEvent[] = [];
+    for (let i = 0; i < n; i++) eng.hello(`p${i}`, `P${i}`, i === 0);
+    const keep = () => events.push(...eng.flush().events);
+    const act = (pid: string, a: Action) => (eng.act(pid, a), keep());
+    const g = (pid: string, x: string, more: Record<string, unknown> = {}) => act(pid, { a: "g", g: { x, ...more } });
+    const on = (pid: string, here: boolean) => (eng.setOnline(pid, here), keep());
+    const wait = (ms: number) => ((clock += ms), eng.due(), keep());
+    act("p0", { a: "start", game: "wheel" });
+    const v = (pid = "p0") => eng.view(pid).game as V;
+    /** one turn from its beginning to the next one's, whoever spins it; whose it was */
+    const play = () => {
+      const was = v();
+      const here = () => eng.d.seats.find((s) => s.id === was.turn)!.on;
+      const spin = () => here() && g(was.turn, "spin", { from: 0, speed: 900 + 700 * rand() });
+      spin();
+      for (let k = 0; k < 200 && v().turn === was.turn; k++) {
+        if (v().again && v().phase === "spin") spin();
+        else if (v().phase === "prompt") g("p0", "done");
+        else if (v().phase === "pick" && here()) g(was.turn, "pick", { target: eng.d.seats.find((s) => s.id !== was.turn)!.id });
+        wait(1000);
+      }
+      return { who: was.turn, extra: !!was.extra };
+    };
+    return { eng, act, g, on, wait, events, v, play, pens: () => events.filter((e) => e.k === "penalty") as Extract<RoomEvent, { k: "penalty" }>[] };
+  };
+
+  // their turn comes as anybody's does, and the wheel turns for them by itself
+  const t = table(4);
+  t.on("p1", false);
+  t.g("p0", "skip", { at: "spin:p0" });
+  ok(t.v().turn === "p1" && t.v().phase === "spin", "a phone has dropped: its turn comes all the same");
+  t.wait(2000);
+  ok(t.v().phase === "spin", "a moment for everyone to read whose it is");
+  t.wait(700);
+  ok(t.v().phase === "spinning" && !!t.v().spin && t.v().result === turn(ringOf(t.v().slices.map(widthOf)), t.v().spin!.from, t.v().spin!.speed).index, "and the wheel turns for them, to where every screen sees it stop");
+  ok(!t.v().had?.p1?.far, "nobody's hand was on it: it's no best spin of theirs");
+  t.wait(t.v().revealAt - clock + SHOW + 5);
+  ok(t.v().phase !== "spinning" && t.v().turn === "p1", "what it says is theirs");
+
+  // back before it turns: it's in their own hands again
+  const b = table(4);
+  b.on("p1", false);
+  b.g("p0", "skip", { at: "spin:p0" });
+  b.wait(1500);
+  b.on("p1", true);
+  b.wait(60_000);
+  ok(b.v().turn === "p1" && b.v().phase === "spin", "their phone is back in time: the wheel waits for their own hand");
+  b.on("p1", false);
+  b.wait(5000);
+  ok(b.v().phase === "spin", "dropped in the middle of their turn: a little longer, it may be back");
+  b.on("p2", false);
+  b.on("p2", true);
+  b.wait(2500);
+  ok(b.v().phase === "spinning", "and then the wheel turns; others coming and going change nothing about it");
+
+  // nobody's phone is here: nothing goes on by itself, and nothing is lost
+  const n = table(3);
+  for (const p of ["p0", "p1", "p2"]) n.on(p, false);
+  n.wait(600_000);
+  ok(n.v().phase === "spin" && n.v().turn === "p0", "nobody here: the wheel stands still");
+  n.on("p2", true);
+  n.wait(2700);
+  ok(n.v().phase === "spinning", "the first one back sees it turn for the one whose turn it is");
+
+  // twice the turns of everybody else, in the long run, and never two in a row
+  for (const [people, gone] of [[3, 1], [5, 1], [6, 2], [10, 3], [20, 5]] as const) {
+    const x = table(people);
+    for (let i = 1; i <= gone; i++) x.on(`p${i * 2}`, false);
+    const away = new Set(Array.from({ length: gone }, (_, i) => `p${(i + 1) * 2}`));
+    const had: Record<string, number> = {};
+    let twice = 0;
+    let extras = 0;
+    let last = "";
+    for (let i = 0; i < people * 60; i++) {
+      const { who, extra } = x.play();
+      had[who] = (had[who] ?? 0) + 1;
+      if (who === last) twice++;
+      if (extra && !away.has(who)) extras++;
+      last = who;
+    }
+    const mean = (list: string[]) => list.reduce((a, id) => a + (had[id] ?? 0), 0) / list.length;
+    const all = Array.from({ length: people }, (_, i) => `p${i}`);
+    const ratio = mean(all.filter((id) => away.has(id))) / mean(all.filter((id) => !away.has(id)));
+    ok(ratio > 1.75 && ratio < 2.25, `${people} at the table, ${gone} dropped: they get ${ratio.toFixed(2)} turns for everybody else's one`);
+    ok(twice === 0 && extras === 0, `... never two in a row (${twice}), and nobody who is here gets an extra one (${extras})`);
+    const here = all.filter((id) => !away.has(id)).map((id) => had[id] ?? 0);
+    ok(Math.max(...here) - Math.min(...here) <= 1, `... and the others still take turns as they sit (${Math.min(...here)} to ${Math.max(...here)})`);
+  }
+  const two = table(2);
+  two.on("p1", false);
+  const seq = Array.from({ length: 8 }, () => two.play().who).join();
+  ok(seq === "p0,p1,p0,p1,p0,p1,p0,p1", `two at the table: turn about, as ever (${seq})`);
+
+  // the names' side: theirs is twice as wide, and comes up twice as often
+  const f = table(4);
+  f.g("p0", "who", { who: "fate" });
+  f.on("p3", false);
+  const named: Record<string, number> = {};
+  for (let i = 0; i < 1500; i++) {
+    const at = f.v().slices.findIndex((y) => y.id === "sip");
+    const who = f.v().turn;
+    if (who === "p3") {
+      f.g("p0", "skip", { at: "spin:p3" });
+      continue;
+    }
+    f.act(who, { a: "spin", scope: "wheel", index: at, delta: 900, duration: 2 });
+    f.wait(f.v().revealAt - clock + SHOW + 5);
+    const fate = f.v().fate!;
+    if (i === 0) ok(fate.wide?.join() === "1,1,1,2", `the names: whoever has dropped has twice the room (${fate.wide?.join()})`);
+    const go = turn(ringOf(fate.wide ?? fate.list.map(() => 1)), 0, fate.speed);
+    f.wait(TURN_OVER + go.time * 1000 + SHOW + 5);
+    const hit = f.pens().at(-1)!.who[0];
+    if (hit !== fate.list[go.index]) ok(false, "every screen sees the same name come up");
+    named[hit] = (named[hit] ?? 0) + 1;
+    f.g("p0", "next");
+  }
+  const sum = Object.values(named).reduce((a, b2) => a + b2, 0);
+  ok(Math.abs((named.p3 ?? 0) / sum - 0.4) < 0.05 && ["p0", "p1", "p2"].every((p) => Math.abs((named[p] ?? 0) / sum - 0.2) < 0.045), `a second spin picks them twice as often (${JSON.stringify(named)})`);
+  f.on("p3", true);
+  f.g("p0", "who", { who: "fate" });
+  while (f.v().turn === "p3" || f.v().phase !== "spin") (f.g("p0", "skip", { at: `${f.v().phase}:${f.v().turn}` }), f.wait(10));
+  f.act(f.v().turn, { a: "spin", scope: "wheel", index: f.v().slices.findIndex((y) => y.id === "sip"), delta: 900, duration: 2 });
+  f.wait(f.v().revealAt - clock + SHOW + 5);
+  ok(f.v().phase === "fate" && !f.v().fate!.wide, "back again: as much room as everybody else");
+
+  // what needs a hand or a word: 指定一人喝 is fate's to pick, a card the host's to close
+  const c = table(4);
+  const stop = (x: ReturnType<typeof table>, id: string) => {
+    x.act("p0", { a: "spin", scope: "wheel", index: x.v().slices.findIndex((y) => y.id === id), delta: 900, duration: 2 });
+    x.wait(x.v().revealAt - clock + SHOW + 5);
+  };
+  c.on("p1", false);
+  c.g("p0", "skip", { at: "spin:p0" });
+  stop(c, "pick");
+  ok(c.v().phase === "pick", "指定一人喝, and they aren't here to say who");
+  c.wait(2700);
+  ok(c.v().phase === "fate" && c.v().fate?.why === "pick" && c.v().fate?.list.join() === "p0,p2,p3", "fate picks for them");
+  const d = table(3);
+  d.on("p1", false);
+  d.g("p0", "skip", { at: "spin:p0" });
+  stop(d, "dare");
+  d.wait(120_000);
+  ok(d.v().phase === "prompt", "a dare waits for the people at the table");
+  d.g("p2", "pass");
+  ok(d.v().phase === "prompt", "not for just anybody's tap");
+  d.g("p0", "pass");
+  ok(d.v().phase === "result" && d.pens().at(-1)?.who.join() === "p1", "the host says they'd rather pay, and it's theirs");
+  const e = table(3);
+  e.g("p0", "skip", { at: "spin:p0" });
+  stop(e, "dare");
+  const before = e.pens().length;
+  e.g("p0", "pass");
+  ok(e.pens().length === before, "of somebody who is here only their own phone says that");
+
+  // the one the round goes on after leaves during somebody's extra turn: it goes on after them
+  const l = table(6);
+  l.on("p4", false);
+  const cutNow = () => (l.eng.d.game!.s as { cut?: string }).cut ?? "";
+  for (let i = 0; i < 400 && !(l.v().extra && cutNow() !== "p0"); i++) l.play();
+  const cut = cutNow();
+  ok(l.v().turn === "p4" && !!cut, `an extra turn for p4, in the middle of the round (after ${cut})`);
+  const order = l.eng.d.seats.map((s) => s.id);
+  const then = order[(order.indexOf(cut) + 1) % order.length];
+  l.act(cut, { a: "leave" } as Action);
+  ok(l.v().turn === "p4", "somebody else leaves: p4's turn goes on");
+  l.play();
+  ok(l.v().turn === then && !l.v().extra, `${cut} leaves meanwhile: the round goes on with ${then} (${l.v().turn})`);
 }
 
 /* ---------- 大家来写: everyone puts a slice on the wheel from their own phone ---------- */

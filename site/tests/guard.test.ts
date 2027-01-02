@@ -10,6 +10,7 @@ import { cutOff, doorOf, isLocal, keyPrint, mayPass, networkOf, Pace, pageFor, s
 import { pageHeaders, policy } from "../scripts/headers.mjs";
 import { forgetPhones, GATES, gateTables, knowPhone, knowsPhone, opensAt, pass, shut } from "../worker/signGates";
 import worker, { Room, type Env } from "../worker/index";
+import { encodePiece } from "../src/shared/dj/songwire";
 import { validPid } from "../src/shared/engine/room";
 
 let n = 0;
@@ -179,7 +180,7 @@ class Line {
   heard = 0;
   at: unknown = { pid: "" };
   closed = 0;
-  send(x: string) { this.heard++; this.sent.push(...([JSON.parse(x)].flat() as Sent[])); }
+  send(x: string | ArrayBuffer) { this.heard++; this.sent.push(...(typeof x === "string" ? ([JSON.parse(x)].flat() as Sent[]) : [{ t: "piece" }])); }
   hush() { this.sent.length = this.heard = 0; }
   close(code: number) { this.closed = code || 1; }
   serializeAttachment(a: unknown) { this.at = a; }
@@ -199,7 +200,7 @@ function table() {
     getWebSockets: () => lines.filter((l) => !l.closed),
     acceptWebSocket: (l: Line) => void lines.push(l),
   };
-  const hub = { admit: async ({ auth }: { auth: string }) => ({ who: auth ? { uid: auth, name: auth, av: 0, ac: 0 } : null }), roomReport: async (r: { seats: unknown[] }) => void told.push(r.seats.length) };
+  const hub = { admit: async ({ auth }: { auth: string }) => ({ who: auth ? { uid: auth, name: auth, av: 0, ac: 0 } : null, owner: auth === "the-owner" }), roomReport: async (r: { seats: unknown[] }) => void told.push(r.seats.length) };
   const env = { HUB: { idFromName: () => "hub", get: () => hub } };
   let room = new Room(state as never, env as never);
   const load = () => (room as unknown as { load(c: string): Promise<{ d: { code: string } }> }).load("ABCD");
@@ -226,6 +227,8 @@ function table() {
       return l;
     },
     async says(l: Line, m: Record<string, unknown>) { await room.webSocketMessage(l as never, JSON.stringify(m)); },
+    /** a piece of a file */
+    async raw(l: Line, b: ArrayBuffer) { await room.webSocketMessage(l as never, b); },
     /** lines opened and left silent */
     crowd(n: number) { const more = Array.from({ length: n }, () => new Line()); lines.push(...more); return more; },
     async knock() {
@@ -507,6 +510,41 @@ const act = (t: ReturnType<typeof table>, l: Line, a: Record<string, unknown>) =
   await t.says(bob, { t: "act", a: { a: "watch", on: false } });
   assert.deepEqual(now(ann), [0, false]);
   ok("a phone put on the TV says it too, and it counts only while it is there");
+}
+
+/* ---------------- whose table it is ---------------- */
+
+{
+  const t = table();
+  const view = (l: Line) => l.sent.filter((m) => m.t === "room").at(-1)!.room! as unknown as { host: string; boss?: true; above?: string[]; seats: { id: string; quiet?: true }[]; you: string };
+  const ann = await t.hello("ann-id", "Ann", K("a"), { create: true });
+  // (what a phone says of itself counts for nothing: only the account it is signed in to, as the hub knows it)
+  const bob = await t.hello("bob-id", "Bob", K("b"), { owner: true, boss: true, auth: "somebody" });
+  const steve = await t.hello("own-id", "S", K("s"), { auth: "the-owner" });
+  assert.deepEqual([view(ann).boss, view(bob).boss, view(steve).boss], [undefined, undefined, true]);
+  await t.says(bob, { t: "act", a: { a: "takeHost" } });
+  assert.equal(view(ann).host, "ann-id");
+  await t.says(steve, { t: "act", a: { a: "takeHost" } });
+  assert.equal(view(ann).host, "own-id");
+  ok("only the site owner's own account takes a table from its host, whatever a phone says of itself");
+  // the same seat, signed out: an ordinary one
+  await t.says(steve, { t: "act", a: { a: "makeHost", pid: "ann-id" } });
+  const out = await t.hello("own-id", "S", K("s"));
+  await t.says(out, { t: "act", a: { a: "takeHost" } });
+  assert.deepEqual([view(out).boss, view(ann).host, view(ann).above], [undefined, "ann-id", undefined]);
+  ok("signed out, that phone is a guest's");
+  // 禁言: their photos don't go up on 打碟's screen either, and their songs do
+  await t.says(ann, { t: "act", a: { a: "start", game: "dj" } });
+  const tv = await t.hello("tv-1", "", undefined, { screen: true });
+  const sends = async (type: string) => {
+    const was = tv.sent.length;
+    await t.raw(bob, encodePiece({ id: "file1", i: 0, n: 1, size: 4, type, name: "x" }, new Uint8Array([1, 2, 3, 4])));
+    return tv.sent.slice(was).filter((m) => m.t === "piece").length;
+  };
+  assert.deepEqual([await sends("image/jpeg"), await sends("audio/mpeg")], [1, 1]);
+  await t.says(ann, { t: "act", a: { a: "quiet", pid: "bob-id", on: true } });
+  assert.deepEqual([await sends("image/jpeg"), await sends("audio/mpeg")], [0, 1]);
+  ok("whoever the host keeps quiet sends no photos to the booth's screen, and songs all the same");
 }
 
 console.log(`\n${n} checks passed`);

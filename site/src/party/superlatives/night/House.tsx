@@ -65,7 +65,7 @@ export type HouseHandle = {
  * one and they throw something at the stage: a rose, a kiss, a hand, a tomato, a slipper. The things fly in
  * a layer over the stage and land on whoever `target` says; roses stay lying round the podium.
  */
-export const House = forwardRef<HouseHandle, { people: Star[]; target: RefObject<WinnerHandle | null>; onToss?: (from: string, kind: Thrown) => void; /** the one of them whose phone this is (nobody: "") */ only?: string; /** the whole stage throws for `only`: a tap anywhere */ pad?: boolean; label: string; quiet?: boolean; hint?: string; /** AI 写你们的奖: the title was about this one, who thought they had got away with it */ caught?: string | null }>(function House({ people, target, onToss, only, pad, label, quiet, hint, caught }, handle) {
+export const House = forwardRef<HouseHandle, { people: Star[]; target: RefObject<WinnerHandle | null>; onToss?: (from: string, kind: Thrown) => void; /** the one of them whose phone this is (nobody: "") */ only?: string; /** the whole stage throws for `only`: a tap anywhere */ pad?: boolean; /** the host keeps that phone quiet: nothing flies, and a tap says so */ shh?: boolean; label: string; quiet?: boolean; hint?: string; /** AI 写你们的奖: the title was about this one, who thought they had got away with it */ caught?: string | null }>(function House({ people, target, onToss, only, pad, shh, label, quiet, hint, caught }, handle) {
   const row = useRef<HTMLDivElement>(null);
   const air = useRef<HTMLDivElement>(null);
   const flying = useRef<HTMLElement[]>([]);
@@ -172,6 +172,7 @@ export const House = forwardRef<HouseHandle, { people: Star[]; target: RefObject
 
   const throwOne = (id: string) => {
     const kind = pickThrown();
+    if (shh) return onToss?.(id, kind);
     haptic(9);
     toss(id, kind);
     onToss?.(id, kind);

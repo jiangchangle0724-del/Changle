@@ -124,6 +124,7 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2027-01-01（攻击测试的对话）：搜索机器人只看整份清单、周末那一页和每个活动自己的页；日期、分类、地区、价钱、搜索词随便组合的那几十万种地址，robots.txt 请它们别看，自己报了名还来要的回一句 404，不读清单、不画页面（`src/robots.ts`）。1 月 1 日有一家一天要了两万页，页面偶尔画不完。发链接时抓预览图的（微信、Facebook、WhatsApp、Telegram）照给。
 - 2026-11-30 What's On: Eventbrite's venue lists take no page_size (HTTP 400 for each of the ten on 30 November)
 - 2026-11-29 What's On: Eventbrite reads the venues of the organizers followed (an organization's own list is for its members only), and a refused page logs what the site said
 - 2026-11-29 What's On: three venues' own calendars and the City of Coquitlam's (Roundhouse, The Dance Centre, Evergreen)

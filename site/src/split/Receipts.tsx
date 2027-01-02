@@ -29,7 +29,7 @@ import { TROUBLE_WORD } from "./photos";
 import { newId } from "./store";
 import { dropPhoto, readPhoto, record, sendPhoto } from "./syncing";
 import { joinBill, saidOf, twinsOf, type Said, type Twin } from "./twins";
-import { doneLeaves } from "./keys";
+import { allPicked, doneLeaves } from "./keys";
 import { useMember } from "./member";
 import { say, type Word } from "./words";
 
@@ -228,6 +228,7 @@ export function Receipts({ ledger, me, files, lang, onClose, onSaved }: Props) {
                   <input
                     value={r.draft.text}
                     onChange={(e) => put(i, { draft: { ...r.draft, text: asAmountText(e.target.value, decimalsOf(r.draft.currency)) }, touched: true })}
+                    onFocus={allPicked}
                     inputMode={decimalsOf(r.draft.currency) ? "decimal" : "numeric"}
                     onKeyDown={doneLeaves}
                     enterKeyHint="done"

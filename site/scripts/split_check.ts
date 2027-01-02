@@ -43,6 +43,11 @@
  *                                           from a keyboard, a swipe across the amount deletes a digit (not from the
  *                                           screen's edge), the iPhone's tick (a hidden switch flipped by the tap),
  *                                           axe, and a page small enough to scroll: a scroll from a key types nothing
+ *   npx tsx scripts/split_check.ts amount   an amount that is there already, changed (input.ts, keyed): a receipt's, typed
+ *                                           over and back again; tapped, it is picked and no sheet opens; a digit with
+ *                                           nowhere to go shakes it; nothing moves as it is typed; saved and opened again,
+ *                                           in another currency too; the line under it opens the details; the fields in the
+ *                                           sheets and 几张小票's rows typed over the same way; in English at 320
  *   npx tsx scripts/split_check.ts swipe    an expense's row slid aside (SwipeRow.tsx): once on a phone the top row shows
  *                                           it slides; followed, thrown open, tapped shut; 删除 with 撤销, 再记一笔 (and
  *                                           from 记一笔); one open at a time, closed by a scroll and by Esc; a drag
@@ -107,6 +112,10 @@
  *                                           list, the row of faces, 每个人, a friend's phone), with 撤销; something bought
  *                                           later is theirs as one too; split up again; you let one go; the next ledger
  *                                           remembers the two; in English at 320
+ *   npx tsx scripts/split_check.ts others   替别人付 from the ledger's own page (Cover.tsx, CoverSheet): over the faces while somebody
+ *                                           else has something to pay; you pay, for as many as you like, and what comes of it;
+ *                                           somebody else pays; all of them at once; one face, one sum, on a friend's phone
+ *                                           too, with 撤销 for all of it; locked, not there; in English at 320
  *   npx tsx scripts/split_check.ts total    你一共付了多少 under where you stand (LedgerPage.tsx, MyTotal): still to pay, paid at the
  *                                           till for everyone, somebody else's in it; a tap opens your statement; whose turn
  *                                           it is, still said in 谁付的; in English at 320
@@ -188,7 +197,7 @@ import { say, W, type Word } from "../src/split/words";
 type Lang = "zh" | "en";
 const args = process.argv.slice(2);
 const flag = (name: string) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
-const what = args.find((a) => ["walk", "adjust", "cover", "fits", "behave", "photos", "gate", "friends", "read", "members", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "say", "monthly", "count", "table", "movein", "trips", "moment", "graph", "crowd", "total", "people", "way", "code", "review", "sheet", "keys", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "held", "undo", "hub", "carry", "import", "manual", "late", "thanks", "everyone", "ownmail", "auto", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
+const what = args.find((a) => ["walk", "adjust", "cover", "others", "fits", "behave", "photos", "gate", "friends", "read", "members", "view", "search", "pay", "kinds", "refund", "payers", "items", "remind", "keyboard", "sentence", "say", "monthly", "count", "table", "movein", "trips", "moment", "graph", "crowd", "total", "people", "way", "code", "review", "sheet", "keys", "amount", "swipe", "motion", "enter", "own", "begin", "ticket", "place", "kept", "tick", "held", "undo", "hub", "carry", "import", "manual", "late", "thanks", "everyone", "ownmail", "auto", "worst", "faces", "push", "turn", "speed"].includes(a)) ?? "all";
 const base = flag("--base") ?? "http://127.0.0.1:5173";
 const out = flag("--out") ?? join(tmpdir(), "split-check");
 mkdirSync(out, { recursive: true });
@@ -3966,7 +3975,7 @@ async function reading() {
   ok((await extras.textContent())?.includes("含小费 $20.50 · 税 $5.25") && !(await extras.textContent())?.includes("从小票"), "opened again, the line says the tip and tax it keeps");
   for (let i = 0; i < 6; i++) await pa.locator(".split-key.is-back").click();
   await type(pa, "10");
-  ok((await extras.count()) === 0 && (await detailsLine(pa).innerText()).includes("Joe's Diner"), "the amount typed down below them: the line under it goes (they wouldn't be kept), the business stays on the 详情 line");
+  ok(!(await extras.isVisible()) && (await detailsLine(pa).innerText()).includes("Joe's Diner"), "the amount typed down below them: the line under it isn't seen (they wouldn't be kept), the business stays on the 详情 line");
   await button(pa, "close").first().click();
   await pa.locator(".split-keys").waitFor({ state: "hidden" });
 
@@ -6719,6 +6728,125 @@ async function hubbing() {
  * dinner you paid: 阿甲 pays for 阿乙, and the two are one from then on, on every phone and of what is bought later, until they
  * are split up; you let 阿丁's go. Each said before it is saved.
  */
+/** 替别人付 over the faces (Steve, 2027-01-01: 这个上面应该要有一个替别人支付的选项). */
+async function payingForOthers() {
+  if (!local) {
+    console.log("others: skipped (it starts ledgers, so it needs the server on this machine)");
+    return;
+  }
+  const flat = (x: string) => x.replace(/\s+/g, " ").trim();
+  const nap = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  for (const [lang, w, h] of [["zh", 390, 664], ["en", 320, 568]] as const) {
+    const T = (k: Word, fill?: Record<string, string | number>) => say(lang, k, fill);
+    const at = `${lang} ${w}x${h}`;
+    const a = await phone(w, h, "zh");
+    await a.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => undefined);
+    const pa = await open(a, true);
+    const synced = () => pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held.every((h) => h.made && !h.waiting.length)`);
+    await start(pa, "跨年", ["小北", "小李", "小美", "阿杰"]);
+    await synced();
+    const opener = (page: Page) => page.locator(".split-seats-head .ui-button");
+    ok((await opener(pa).count()) === 0, `${at}: nothing recorded yet: no 替别人付`);
+    await spend(pa, "250");
+    await synced();
+    if (lang === "en") {
+      await pa.evaluate(`localStorage.setItem("lazysusan.settings.v1", ${JSON.stringify(JSON.stringify({ lang, players: [], sound: false, music: false, customPenalty: "" }))})`);
+      await pa.reload();
+    }
+    await opener(pa).waitFor();
+    const { page: pb, ctx: b } = lang === "zh" ? await friendIn(pa, "小北") : { page: null, ctx: null };
+    const sheet = pa.getByRole("dialog");
+    const seats = async (page = pa) => (await page.locator(".split-seats .split-seat:not(.is-empty)").allInnerTexts()).map(flat);
+    const line = await pa.evaluate(`(() => {
+      const box = (q) => document.querySelector(q).getBoundingClientRect();
+      const [all, pay] = [box(".split-seats-all"), box(".split-seats-head .ui-button")];
+      return { same: Math.abs(all.top + all.height / 2 - pay.top - pay.height / 2) < 1, apart: Math.round(pay.left - all.right), right: Math.round(innerWidth - pay.right), tall: Math.round(Math.min(all.height, pay.height)), lines: Math.round(box(".split-seats-all strong").height) };
+    })()`) as { same: boolean; apart: number; right: number; tall: number; lines: number };
+    ok(line.same && line.apart >= 0 && line.right >= 0 && line.tall >= 44 && line.lines < 30, `${at}: over the faces, how many at one end and ${T("coverFor")} at the other, on one line (${JSON.stringify(line)})`);
+    await pa.screenshot({ path: join(out, `others-page-${at.replace(" ", "-")}.png`) });
+
+    // 1. it opens with you paying, and everybody who owes, each with what they have to pay
+    await opener(pa).click();
+    const save = sheet.getByRole("button", { name: T("coverSave"), exact: true });
+    const payer = () => sheet.locator('[role=radio][aria-checked="true"]').innerText().then(flat);
+    const face = (who: string) => sheet.locator("[role=radio]", { hasText: who });
+    const picks = async () => (await sheet.locator(".split-pick").allInnerTexts()).map(flat);
+    const pick = (who: string) => sheet.locator(".split-pick", { hasText: who }).first();
+    const ticked = () => sheet.locator('.split-pick[aria-pressed="true"]').count();
+    const says = async () => flat(await sheet.locator(".split-adjust-is").innerText());
+    await save.waitFor();
+    await nap(400);
+    const first = await picks();
+    ok((await payer()).endsWith(T("youInList")) || (await payer()).endsWith(lang === "zh" ? "你" : "You"), `${at}: you are who pays, to begin with (${await payer()})`);
+    ok(first.length === 4 && first.every((x) => x.includes("$50.00")) && (await save.isDisabled()) && (await says()) === T("coverForPick"), `${at}: the four who owe, $50 each, and nothing to save yet (${first.join(" | ")})`);
+
+    // 2. for two of them: what comes of it, over the button
+    await pick("小美").click();
+    await pick("阿杰").click();
+    const two = await says();
+    const you = lang === "zh" ? "你" : "You";
+    ok(two.startsWith(T("coverForUs", { who: you, whom: ["小美", "阿杰"].join(T("nameAnd")), amount: "$100.00" })) && (await save.isEnabled()), `${at}: two of them: ${two}`);
+    await pa.screenshot({ path: join(out, `others-two-${at.replace(" ", "-")}.png`) });
+    const room = await pa.locator("dialog[open]").evaluate((d) => {
+      const shown = [...d.querySelectorAll("button")].map((x) => x.getBoundingClientRect()).filter((r) => r.width > 1 && r.height > 1);
+      return { small: Math.round(Math.min(...shown.map((r) => r.height))), wide: Math.max(0, ...[...d.querySelectorAll(".ui-sheet-footer *, .split-picks *, .split-cover-head *")].map((e) => Math.round(e.getBoundingClientRect().right - innerWidth))) };
+    });
+    ok(room.small >= 44 && room.wide <= 0, `${at}: nothing to tap under 44px (${room.small}), nothing out at a side (${room.wide})`);
+    const found = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+    ok(!found.length, `${at}: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+
+    // 3. somebody else pays: they are off the list, and whoever else was picked stays
+    await face("小美").click();
+    const other = await picks();
+    ok(other.length === 3 && !other.some((x) => x.includes("小美")) && (await ticked()) === 1 && (await says()).startsWith(T("coverForOne", { who: "小美", whom: "阿杰", amount: "$50.00" })), `${at}: 小美 pays instead: not for herself, still for 阿杰 (${await says()})`);
+    // all of them: 全选, and off again
+    await face(lang === "zh" ? "你" : "You").click();
+    const all = sheet.getByRole("button", { name: T("everyone"), exact: true });
+    await all.click();
+    ok((await ticked()) === 4 && (await all.getAttribute("aria-pressed")) === "true" && (await says()).startsWith(T("coverForUs", { who: you, whom: T("coverMany", { n: 4 }), amount: "$200.00" })), `${at}: all of them: ${await says()}`);
+    await all.click();
+    ok((await ticked()) === 0 && (await save.isDisabled()), `${at}: and none again`);
+
+    // 4. saved: one face and one sum, here and on a friend's phone; 撤销 takes all of it back
+    await pick("小美").click();
+    await pick("阿杰").click();
+    await save.click();
+    await closed(pa);
+    const one = T("oneOfMany", { who: lang === "zh" ? "你" : "You", n: 2 });
+    await pa.waitForFunction(`document.querySelectorAll(".split-seats .split-seat").length === 4`);
+    const after = await seats();
+    ok(after.some((x) => x.includes(one) && x.includes("+$100")) && after.length === 4, `${at}: saved: one face for the three (${after.join(" | ")})`);
+    await pa.screenshot({ path: join(out, `others-done-${at.replace(" ", "-")}.png`) });
+    if (pb) {
+      await pb.waitForFunction(`document.querySelectorAll(".split-seats .split-seat").length === 4`, null, { timeout: 15_000 });
+      ok((await seats(pb)).some((x) => x.includes("我和另外 2 人") && x.includes("+$100")), `${at}: on a friend's phone too (${(await seats(pb)).join(" | ")})`);
+    }
+    await pa.locator(".ui-toast").getByRole("button", { name: T("undo"), exact: true }).click();
+    await pa.waitForFunction(`document.querySelectorAll(".split-seats .split-seat").length === 6`);
+    await synced();
+    ok((await seats()).every((x) => !x.includes(one)), `${at}: taken back: everyone on their own again (${(await seats()).join(" | ")})`);
+
+    // 5. nobody else with anything to pay, or locked: it isn't there
+    if (pb && b) {
+      await opener(pa).click();
+      await all.click();
+      await save.click();
+      await closed(pa);
+      await opener(pa).waitFor({ state: "detached" });
+      await opener(pb).waitFor({ state: "detached" });
+      ok(true, `${at}: all four paid for: nothing left to pay for, and it's gone`);
+      await pa.locator(".ui-toast").getByRole("button", { name: T("undo"), exact: true }).click();
+      await opener(pb).waitFor();
+      await button(pa, "more").click();
+      await sheet.getByRole("button", { name: re(t("lockIt")) }).click();
+      await opener(pb).waitFor({ state: "detached", timeout: 15_000 });
+      ok(true, `${at}: locked: it isn't there, on a friend's phone either`);
+      await b.close();
+    }
+    await a.close();
+  }
+}
+
 async function covering() {
   if (!local) {
     console.log("cover: skipped (it starts ledgers, so it needs the server on this machine)");
@@ -10932,6 +11060,194 @@ async function keysing() {
   } else ok(false, `记一笔 scrolls on a phone 480px tall (by ${scrolls}px)`);
   await a.close();
 }
+// ---------- amount: one that is there already, changed (Steve, 2027-01-01: 扫了小票就没办法再改金额) ----------
+async function retyping() {
+  if (!local) {
+    console.log("amount: skipped (it starts a ledger, so it needs the server on this machine)");
+    return;
+  }
+  const flat = (x: string | null) => (x ?? "").replace(/\s+/g, " ").trim();
+  for (const [lang, w, h] of [["zh", 390, 664], ["en", 320, 568]] as const) {
+    const T = (k: Word, fill?: Record<string, string | number>) => say(lang, k, fill);
+    const at = `${lang} ${w}x${h}`;
+    const a = await phone(w, h, "zh");
+    const pa = await open(a, true);
+    await start(pa, "跨年", ["小北", "小李", "小美"]);
+    await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].made === true`);
+    if (lang === "en") {
+      await pa.evaluate(`localStorage.setItem("lazysusan.settings.v1", ${JSON.stringify(JSON.stringify({ lang, players: [], sound: false, music: false, customPenalty: "" }))})`);
+      await pa.reload();
+    }
+    const btn = (k: Word) => pa.getByRole("button", { name: T(k), exact: true });
+    await btn("addExpense").waitFor();
+    const shown = async () => flat(await amountShown(pa));
+    const attach = (text: string) => pa.locator(".split-note-row input[type=file]").setInputFiles({ name: "receipt.pdf", mimeType: "application/pdf", buffer: aPdf(text) });
+    const pick = pa.locator(".split-add-pick");
+    const picked = async () => (await pick.getAttribute("aria-pressed")) === "true";
+    const back = () => pa.locator(".split-key.is-back").click();
+    const sheets = () => pa.locator("dialog[open]").count();
+    const gone = () => pa.locator(".split-keys").waitFor({ state: "hidden" });
+    /** a finger on the digits themselves */
+    const tapAmount = async () => {
+      const b = (await pa.locator(".split-figure-said").boundingBox())!;
+      await pa.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+      await pa.waitForTimeout(120);
+    };
+    const later = () => pa.waitForTimeout(450);
+    /** where the faces and the keys are */
+    const spots = async () => (await pa.evaluate(`[".split-strip", ".split-keys"].map((q) => Math.round(document.querySelector(q).getBoundingClientRect().top))`)) as number[];
+
+    // 1. read off a receipt: a digit takes its place, the next go on from that, and nothing under it moves
+    await btn("addExpense").click();
+    await attach("receipt:128.46 CAD Green Market tax=6.80");
+    const line = pa.locator(".split-add-extras");
+    await line.filter({ hasText: "Green Market" }).waitFor({ timeout: 15_000 });
+    const was = await spots();
+    await pa.waitForTimeout(300);
+    await key(pa, "1");
+    const one = { says: await shown(), at: await spots(), line: await line.isVisible() };
+    await type(pa, "30.5");
+    ok(one.says === "$1" && (await shown()) === "$130.5", `${at}: a receipt's $128.46, and 1 pressed: ${one.says}; 30.5 after it: ${await shown()}`);
+    ok(one.at.join() === was.join() && (await spots()).join() === was.join() && !one.line && (await line.isVisible()), `${at}: less than its tax so far, that line is unseen and keeps its place: the faces and the keys stay where they were (${was.join()}, ${one.at.join()}, ${(await spots()).join()})`);
+    for (let i = 0; i < 5; i++) await back();
+    ok((await shown()) === "$128.46" && flat(await line.textContent()).includes("Green Market"), `${at}: all of it deleted again, one at a time: the receipt's amount is back (${await shown()})`);
+
+    // 2. tapped: picked, and no sheet; a digit takes its place, delete takes all of it
+    await tapAmount();
+    ok((await picked()) && !(await sheets()), `${at}: a tap on the amount picks it, and opens nothing`);
+    await pa.screenshot({ path: join(out, `amount-picked-${at.replace(" ", "-")}.png`) });
+    await tapAmount();
+    ok(await picked(), `${at}: a second tap right after the first is the same gesture: still picked`);
+    await later();
+    await tapAmount();
+    ok(!(await picked()), `${at}: tapped again later: let go`);
+    await later();
+    await tapAmount();
+    await back();
+    ok(!/[1-9]/.test(await shown()) && !(await pick.count()), `${at}: picked and delete: all of it gone (${await shown()})`);
+    await type(pa, "7");
+    await back();
+    ok(!/[1-9]/.test(await shown()), `${at}: and it stays gone`);
+
+    // 3. typed here in full: a digit more has nowhere to go, and it says so
+    await type(pa, "86.40");
+    const before = await pa.locator(".split-figure-said.is-stuck").count();
+    await key(pa, "5");
+    ok(!before && (await shown()) === "$86.40" && (await pa.locator(".split-figure-said.is-stuck").count()) === 1, `${at}: $86.40 typed and 5 more: it stays, and shakes`);
+    await tapAmount();
+    await key(pa, "9");
+    ok((await shown()) === "$9" && !(await picked()), `${at}: picked, 9 takes its place`);
+    await back();
+    ok((await shown()) === "$86.40", `${at}: and deleted, $86.40 is back`);
+    await pa.locator(".split-key.is-plus").click();
+    await key(pa, "5");
+    ok((await shown()) === "$91.40", `${at}: + goes on from it (${await shown()})`);
+
+    // 4. a mouse that swipes across it deletes a digit and picks nothing
+    await back();
+    await back();
+    const box = (await pa.locator(".split-figure-said").boundingBox())!;
+    const y = box.y + box.height / 2;
+    await pa.mouse.move(w * 0.7, y);
+    await pa.mouse.down();
+    await pa.mouse.move(w * 0.5, y + 2, { steps: 3 });
+    await pa.mouse.move(w * 0.35, y + 2, { steps: 2 });
+    await pa.mouse.up();
+    await pa.waitForTimeout(150);
+    ok((await shown()) === "$86.4" && !(await picked()), `${at}: a swipe across it deletes its last digit, and picks nothing (${await shown()})`);
+
+    // 5. picked, and on to something else: let go
+    await tapAmount();
+    const first = await picked();
+    await pa.locator("button.split-head").first().click();
+    await pa.locator("dialog[open]").waitFor();
+    await pa.keyboard.press("Escape");
+    await closed(pa);
+    ok(first && !(await picked()), `${at}: picked, and then who paid looked at: let go`);
+    const found = (await new AxeBuilder({ page: pa }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.flatMap((v) => v.nodes.map((n) => `${v.id} ${JSON.stringify(n.target)}`));
+    ok(!found.length, `${at}: nothing found by axe${found.length ? `\n     ${found.join("\n     ")}` : ""}`);
+    await btn("done").click();
+    await gone();
+
+    // 6. saved, and opened again: the same, and saved it is the new one, on the server too
+    await pa.locator("button.split-row").first().click();
+    await pa.locator(".split-keys").waitFor();
+    ok((await shown()) === "$86.40", `${at}: opened again: ${await shown()}`);
+    await type(pa, "112.3");
+    ok((await shown()) === "$112.3", `${at}: typed over: ${await shown()}`);
+    // (the line under it is the details' own, and the amount isn't)
+    const under = (await line.boundingBox())!;
+    const fig = (await pick.boundingBox())!;
+    ok(under.height >= 44 && fig.height >= 44 && under.y + 1 >= fig.y + fig.height - 13, `${at}: the amount ${Math.round(fig.height)}px to tap, the line under it ${Math.round(under.height)}px, each its own`);
+    await pa.touchscreen.tap(w / 2, under.y + under.height - 12);
+    await pa.locator("dialog[open]").waitFor();
+    const tax = pa.getByRole("dialog").getByLabel(T("extrasTax"), { exact: true });
+    ok((await tax.inputValue()) === "6.80", `${at}: a tap on the line opens the details, its tax there (${await tax.inputValue()})`);
+    const days = await pa.evaluate(`[...document.querySelectorAll("dialog[open] .split-day-line .ui-pill")].map((p) => Math.round(p.getBoundingClientRect().height))`) as number[];
+    ok(days.length === 2 && days.every((d) => d === 44), `${at}: 今天 and 昨天 each on one line (${days.join()})`);
+    await pa.screenshot({ path: join(out, `amount-details-${at.replace(" ", "-")}.png`) });
+    // (a field come to with an amount in it: what is typed takes its place)
+    await tax.scrollIntoViewIfNeeded();
+    await tax.click();
+    await pa.waitForTimeout(120);
+    await pa.keyboard.type("5.35");
+    ok((await tax.inputValue()) === "5.35", `${at}: its tax typed over (${await tax.inputValue()})`);
+    await pa.keyboard.press("Escape");
+    await closed(pa);
+    // (and by amounts, somebody's part)
+    await pa.locator("button.split-head").nth(1).click();
+    await pa.getByRole("radio", { name: T("amounts"), exact: true }).click();
+    const part = pa.getByRole("dialog").getByLabel(T("amountFor", { who: "小北" }), { exact: true });
+    await part.fill("40.25");
+    await part.blur();
+    await part.click();
+    await pa.waitForTimeout(120);
+    await pa.keyboard.type("30");
+    ok((await part.inputValue()) === "30", `${at}: somebody's part typed over (${await part.inputValue()})`);
+    await pa.getByRole("dialog").getByRole("radio", { name: T("evenly"), exact: true }).click();
+    await pa.keyboard.press("Escape");
+    await closed(pa);
+    await btn("saveChanges").click();
+    await gone();
+    const id = (await keptBy(pa)).held[0].server.id;
+    const k = (await keptBy(pa)).held[0].key;
+    await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].waiting.length === 0`);
+    const there = (await pa.evaluate(`fetch("/split/api/ledgers/${id}", { headers: { "x-split-key": ${JSON.stringify(k)} } }).then((r) => r.json())`)) as { ledger: { entries: { amount: number; tax?: number }[] } };
+    ok(there.ledger.entries[0].amount === 11230 && there.ledger.entries[0].tax === 535, `${at}: saved: $112.30 with $5.35 tax, on the server too (${JSON.stringify(there.ledger.entries.map((e) => [e.amount, e.tax]))})`);
+
+    // 7. paid in another currency: the same, and its line is the rate's
+    await btn("addExpense").click();
+    await attach("receipt:3200 JPY Ichiran Ramen");
+    await pa.locator(".split-add-comes").waitFor({ timeout: 15_000 });
+    await type(pa, "28");
+    ok((await shown()) === "JP¥28", `${at}: a receipt in yen typed over (${await shown()})`);
+    await type(pa, "00");
+    const rate = (await pa.locator(".split-add-comes").boundingBox())!;
+    await pa.touchscreen.tap(w / 2, rate.y + rate.height - 12);
+    await pa.locator("dialog[open]").waitFor();
+    const field = pa.getByRole("dialog").locator(".split-rate input");
+    await field.click();
+    await pa.waitForTimeout(120);
+    await pa.keyboard.type("0.01");
+    ok((await field.inputValue()) === "0.01" && (await shown()) === "JP¥2,800", `${at}: its line opens the rate, and the rate is typed over (${await field.inputValue()})`);
+    await pa.keyboard.press("Escape");
+    await closed(pa);
+    await pa.screenshot({ path: join(out, `amount-yen-${at.replace(" ", "-")}.png`) });
+    await btn("close").first().click();
+    await gone();
+
+    // 8. 几张小票: each row's amount, typed over
+    await pa.locator("input[type=file][multiple]").first().setInputFiles(["receipt:18.20 CAD Blenz", "receipt:64.10 CAD Nando's"].map((x, i) => ({ name: `r${i}.pdf`, mimeType: "application/pdf", buffer: aPdf(x) })));
+    const row = pa.locator(".split-batch-amount input").first();
+    await row.waitFor({ timeout: 20_000 });
+    await pa.waitForTimeout(600);
+    await row.click();
+    await pa.waitForTimeout(120);
+    await pa.keyboard.type("19.05");
+    ok((await row.inputValue()) === "19.05", `${at}: a row of several receipts typed over (${await row.inputValue()})`);
+    await a.close();
+  }
+}
 /** The keypad's keys in the order they are drawn (parts.tsx). */
 const KEYS_AT = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "back", "+"];
 
@@ -12984,6 +13300,7 @@ if (what === "all" || what === "graph") await upToAFinger(graphing);
 if (what === "all" || what === "crowd") await upToAFinger(crowding);
 if (what === "all" || what === "adjust") await upToAFinger(adjusting);
 if (what === "all" || what === "cover") await upToAFinger(covering);
+if (what === "all" || what === "others") await upToAFinger(payingForOthers);
 if (what === "all" || what === "total") await upToAFinger(totalling);
 if (what === "all" || what === "people") await upToAFinger(everybody);
 if (what === "all" || what === "way") await upToAFinger(keepingTheWay);
@@ -12997,6 +13314,7 @@ if (what === "all" || what === "auto") await upToAFinger(remindingItself);
 if (what === "all" || what === "remind" || what === "keyboard") await upToAFinger(keyboarding);
 if (what === "all" || what === "sheet") await upToAFinger(sheeting);
 if (what === "all" || what === "keys") await upToAFinger(keysing);
+if ((what === "all" || what === "amount") && local) await upToAFinger(retyping);
 if (what === "all" || what === "swipe") await upToAFinger(swiping);
 if (what === "all" || what === "motion") await upToAFinger(turning);
 if (what === "all" || what === "enter") await upToAFinger(entering);

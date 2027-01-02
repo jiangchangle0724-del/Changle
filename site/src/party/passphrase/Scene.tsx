@@ -96,12 +96,12 @@ export const Streak = ({ n, i, team, zh }: { n: number; i: number; team: Team; z
   </p>
 );
 
-/** As the lights come on: what tonight's operation is called, and who starts. */
-export function Title({ words, first, night, coop, zh }: { words: readonly string[]; first?: Team; night?: boolean; coop?: boolean; zh: boolean }) {
+/** As the lights come on: what tonight's operation is called, and who starts. `top`, `says`: other words over and under it. `stays`: until it is told otherwise. */
+export function Title({ words, first, night, coop, zh, top, says, stays }: { words: readonly string[]; first?: Team; night?: boolean; coop?: boolean; zh: boolean; top?: string; says?: string; stays?: boolean }) {
   const name = operation(words, night)[zh ? "zh" : "en"];
   return (
-    <div className="psp-title" data-team={first} aria-hidden="true">
-      <small>{isEve() ? (zh ? "跨年行动" : "New Year operation") : zh ? "行动代号" : "Operation"}</small>
+    <div className="psp-title" data-team={first} data-stays={stays || undefined} aria-hidden="true">
+      <small>{top ?? (isEve() ? (zh ? "跨年行动" : "New Year operation") : zh ? "行动代号" : "Operation")}</small>
       <strong style={{ "--w": Math.max(...(zh ? [name] : name.split(" ")).map(wideInk)).toFixed(2) } as React.CSSProperties}>
         {(zh ? [...name] : name.split(" ")).map((c, k) => (
           <i key={k} style={{ "--k": k } as React.CSSProperties}>
@@ -109,7 +109,7 @@ export function Title({ words, first, night, coop, zh }: { words: readonly strin
           </i>
         ))}
       </strong>
-      {first && <span>{coop ? (zh ? "全员一队" : "All on one team") : zh ? `${teamName(first, true)}先手` : `${teamName(first, false)} starts`}</span>}
+      {first && <span>{says ?? (coop ? (zh ? "全员一队" : "All on one team") : zh ? `${teamName(first, true)}先手` : `${teamName(first, false)} starts`)}</span>}
     </div>
   );
 }
