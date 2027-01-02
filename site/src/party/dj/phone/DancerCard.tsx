@@ -50,7 +50,7 @@ export function DancerCard({ v, g, zh }: { v: DjView; g: G; zh: boolean }) {
         <Footprints size={24} aria-hidden="true" />
         <span>
           <b>{zh ? (walking ? "她来了" : "叫她过来") : walking ? "On her way" : "Call her over"}</b>
-          <small>{wide ? (zh ? "视频缩回小窗才行" : "Needs the small video") : zh ? "走到屏幕前来找你" : "She walks up to the glass"}</small>
+          <small>{wide ? (zh ? "视频缩回小窗才行" : "Needs the small video") : zh ? "走到屏幕前来找你" : "Up to the glass"}</small>
         </span>
       </button>
       <button
@@ -66,7 +66,7 @@ export function DancerCard({ v, g, zh }: { v: DjView; g: G; zh: boolean }) {
         <Shirt size={24} aria-hidden="true" />
         <span>
           <b>{zh ? "换一套" : "New outfit"}</b>
-          <small>{zh ? "让她换身衣服跳" : "She changes and dances on"}</small>
+          <small>{zh ? "让她换身衣服跳" : "Another look"}</small>
         </span>
       </button>
     </section>
