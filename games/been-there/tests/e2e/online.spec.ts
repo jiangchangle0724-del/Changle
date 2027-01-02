@@ -179,7 +179,9 @@ test("两人同时出价不出错", async ({ browser, request, contextOptions })
 
 test("窄屏手机、英文界面、长队名：顶栏和页面都不超出屏幕", async ({ browser, request, playwright, contextOptions }) => {
   const { defaultBrowserType: _ignored, ...se } = playwright.devices["iPhone SE"];
-  const code = await createRoom(request, {});
+  // (the first team made throws first, and waits for it: with a computer first, what it landed on could ask the whole
+  // table something within a few seconds, and the bar at the bottom makes room for the card)
+  const code = await createRoom(request, { inOrder: true });
   const en = await newPhone(browser, "Alexandra the Great", { ...contextOptions, ...se, locale: "en-US" });
   await en.page.goto(`/trip/r/${code}`);
   await expect(en.page.locator(".lobby")).toBeVisible({ timeout: 20_000 });

@@ -104,6 +104,33 @@ test("computers' throws say how quick they go, a person's don't; the table waits
   assert.ok(theirs >= 6);
 });
 
+test("a computer throws once a person's board is back: its dice aren't over before the camera is out of their move", () => {
+  for (const hurry of [false, true]) {
+    const t = table(1, 2);
+    if (hurry) t.on(1, { t: "hurry", on: true });
+    const mine = t.view().you.seats[0];
+    let seen = 0;
+    for (let i = 0, back = 0; i < 300 && seen < 4; i++) {
+      const before = t.room.st.nextId;
+      const pd = t.g.s.pending;
+      if (pd && E.whoMustAct(t.g.s).includes(mine)) {
+        // (answered at once, as somebody would who taps before their token is even down)
+        t.on(1, { t: "act", d: t.g.decision, a: E.decide(t.g.s, mine, t.g.brains) });
+      } else t.step();
+      const step = t.room.st.feed.filter((f) => f.id >= before && f.t === "game").map((f) => (f as { e: E.GameEvent }).e);
+      const roll = step.find((e) => e.t === "roll") as { p: number } | undefined;
+      if (!roll) continue;
+      if (roll.p === mine) back = t.g.movedAt! + BEAT.pull;
+      else if (back) {
+        assert.ok(t.clock.t >= back - 1, `thrown ${Math.round(back - t.clock.t)} ms too early`);
+        back = 0;
+        seen++;
+      }
+    }
+    assert.ok(seen >= 3, `${seen}`);
+  }
+});
+
 test("fast forward: a round of computers goes by in a moment, and a walk that's on gives way to it", () => {
   const t = table(1, 3, { hotseat: true });
   const mine = t.view().you.seats[0];
