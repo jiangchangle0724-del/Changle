@@ -52,7 +52,7 @@ def ribs(kind, n):
 HANG = {
     # (legs apart pull a shirt's hem apart; the strip its buttons are on stays as wide as it is)
     "placket": lambda v: rig.top_w(v * np.array([0.0, 1.0, 1.0])),
-    "top": rig.top_w, "vest": rig.vest_w, "pants": rig.pants_w, "hem": rig.hem_w, "collar": rig.collar_w, "neck": rig.neck_w, "skirt": rig.skirt_w, "robe": rig.robe_w, "sash": rig.sash_w, "bigbow": rig.hem_w,
+    "top": rig.top_w, "vest": rig.vest_w, "pants": rig.pants_w, "hem": rig.hem_w, "ribbed": rig.ribbed_w, "collar": rig.collar_w, "neck": rig.neck_w, "skirt": rig.skirt_w, "robe": rig.robe_w, "sash": rig.sash_w, "bigbow": rig.hem_w,
     "chest": rig.rigid("chest"), "hood": rig.rigid("chest"), "hips": rig.rigid("hips"), "head": rig.rigid("head"),
     **{k + s: f(s) for s in "RL" for k, f in (("arm", rig.arm_only), ("hand", rig.hand_w), ("shoe", rig.shoe_w), ("boot", rig.boot_w))},
     **{k + s: rig.rigid(b + s) for s in "RL" for k, b in (("fore", "wr"), ("shin", "kn"))},

@@ -218,6 +218,12 @@ def hem_w(v):
     return out
 
 
+def ribbed_w(v):
+    """a jacket's ribbed hem: its top goes with the jacket it's sewn to, its edge with the trousers"""
+    k = ramp(v[:, 1].min() + 0.006, v[:, 1].max() - 0.008, v[:, 1])[:, None]
+    return hem_w(v) * (1 - k) + top_w(v) * k
+
+
 def skirt_w(v):
     """from the hips, going with whichever thigh is nearer, more towards the hem"""
     out = zero(v)

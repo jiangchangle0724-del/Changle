@@ -579,8 +579,14 @@ def blouson(P, hem=0.968, ease=0.010, long=False, cut=True, rib=None):
     d = d - 0.011 * k * ramp(hem - 0.012, hem + 0.022, y) - gather(a, 15, 0.0030, k * ramp(hem - 0.01, hem + 0.02, y))
     d = d - side_folds(P)
     if rib is not None:
-        d = smin(d, rib(P) - 0.0022, 0.010)
-    return smax(d + drawn_in(y - hem, 0.0130) * 0.8, hem - y, 0.012) if cut else d
+        # out to where the rib is, and over its top, sloping in from there to the waist
+        b = rib.__self__
+        x, z = P[:, 0] - b.at[0], P[:, 2] - b.at[1]
+        r, k = b.out(np.arctan2(x, z))
+        far = r + k * np.minimum(y - b.mid, b.h) + b.thick + 0.0022 - 0.42 * np.maximum(0, y - b.mid - b.h)
+        d = smin(d, smax((np.hypot(x, z) - far) * 0.90, np.maximum(b.mid - y, y - b.mid - b.h - 0.100), 0.006), 0.020)
+    # (whole as far as under its turned edge: rounded off any sooner, it would leave that standing by itself when she bends)
+    return smax(d + drawn_in(y - hem, 0.0150) * 0.8, hem - y, 0.003) if cut else d
 
 
 def vee(P, low=1.262):
@@ -595,7 +601,7 @@ def cuffs(slot="rib", r=0.0345, a=0.492, b=0.545):
 def hem_rib(slot="rib", y0=0.916, y1=0.977, rx_=0.1345, rz_=0.0990, over=()):
     """a jacket's ribbed hem: round the waist, and over the seat (and what else it's over) where that's further out"""
     w = (0.004 if F.WHO == "boy" else 0.0) - 0.0021
-    q = hoop("hem", slot, y0, y1, rx_ + w, rz_ + w, 0.0060, -0.27, rib="trunk", n=80)
+    q = hoop("hem", slot, y0, y1, rx_ + w, rz_ + w, 0.0060, -0.27, hang="ribbed", rib="trunk", n=80)
     q[2].__self__.lie([lambda P: seat(P, 0.0099), *over], least=True)
     return q
 
@@ -625,7 +631,7 @@ def puffed(hem, **k):
     """a blouson's lower edge, turned in over its ribbed hem"""
     a = np.linspace(-np.pi, np.pi, 73)[:-1]
     on = lambda P: blouson(P, hem, cut=False, **k)
-    return turned_up("puff", "top", on, lambda P: hem + 0.0004 - P[:, 1], round_of(on, a, hem), 0.0130, (0, 1, 0), lift=(0.0014, 0.0015, 0.0013, 0.0008), n=90, rows=1, over=0.3)
+    return turned_up("puff", "top", on, lambda P: hem + 0.0004 - P[:, 1], round_of(on, a, hem), 0.0155, (0, 1, 0), lift=(0.0014, 0.0015, 0.0013, 0.0008), n=90, rows=1, over=0.3)
 
 
 def zip_pull(body, y):
