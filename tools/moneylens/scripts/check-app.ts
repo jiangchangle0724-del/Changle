@@ -487,9 +487,6 @@ try {
   const bud = page.locator(".empty");
   await bud.getByRole("heading", { name: "还没有交易", exact: true }).waitFor();
   await screen(page, "empty-ledger");
-  await bud.getByRole("button", { name: "导入账单", exact: true }).click();
-  await page.locator("#statement-file").waitFor({ state: "attached" });
-  await back(page);
   await page.getByRole("button", { name: "预算", exact: true }).click();
   await bud.getByRole("heading", { name: "还不知道你平常花多少", exact: true }).waitFor();
   await page.getByRole("button", { name: /^现在就定，挑一类/ }).click();
@@ -779,6 +776,13 @@ try {
   assert.ok(!/cloudpebble/i.test(scripts) && !scripts.includes("snapshot(){return{seq:this.seq"), "the demo and MemoryRemote stay out of the app");
   const workerScript = source(readerFile);
   for (const word of ["BANKTRANLIST", "titulaire", "CCSTMTRS"]) assert.deepEqual([scripts.includes(word), workerScript.includes(word)], [false, true], word);
+  // (the way to it from a page with nothing on it yet)
+  await page.getByRole("button", { name: "流水", exact: true }).click();
+  await page.locator(".empty").getByRole("button", { name: "导入账单", exact: true }).click();
+  await title(page, "导入账单").waitFor();
+  await back(page);
+  await page.getByRole("button", { name: "首页", exact: true }).click();
+  await homeTitle(page).waitFor();
   await page.getByRole("button", { name: "导入账单" }).click();
   await title(page, "导入账单").waitFor();
   assert.equal(await page.evaluate("history.state?.moneylens"), "import");
@@ -802,7 +806,7 @@ try {
   // (and the two payment apps', which say how to get theirs)
   for (const said of ["怎么从网银下载账单", "怎么导出支付宝、微信账单"]) {
     await page.getByText(said, { exact: true }).click();
-    assert.equal(await page.locator(".drop-help[open] li:visible").count(), 4, said);
+    assert.equal(await page.locator(".drop-way[open] li:visible").count(), 4, said);
     await page.getByText(said, { exact: true }).click();
   }
   // (dropped on the picker, as from a computer's own file window: the same way in as choosing it)
@@ -1000,8 +1004,8 @@ try {
   // (no cookie needed: the secret is the header) waits sealed, is listed with its name, opens into the same preview as
   // a chosen file, and is deleted; then the inbox is turned off. Nothing is saved, so the rest of the walk is unchanged.
   await page.getByRole("button", { name: "导入账单" }).click();
-  const inboxPanel = page.locator("section.inbox");
-  await inboxPanel.getByRole("heading", { name: "用邮件或分享菜单发账单" }).waitFor();
+  const inboxPanel = page.locator(".drop .inbox"), inboxRow = inboxPanel.locator("summary").first();
+  await inboxRow.filter({ hasText: "用邮件或分享菜单发账单" }).click();
   await inboxPanel.getByRole("button", { name: "打开", exact: true }).click();
   await inboxPanel.getByText("打开了。用下面的地址发账单。").waitFor();
   assert.match(await page.locator("#inbox-address").inputValue(), /^money\+[a-z2-7]{32}@changle\.test$/);
@@ -1010,12 +1014,18 @@ try {
   const inboxSecret = (await page.locator("#inbox-header").inputValue()).replace(/^Bearer /, "");
   assert.match(inboxSecret, /^[a-z2-7]{32}$/);
   await screen(page, "inbox-on");
+  // (somebody who has just sent one asks whether it has come; and back from their mail it is looked for without being asked)
+  await inboxPanel.getByRole("button", { name: "刷新", exact: true }).click();
+  await inboxPanel.getByText("还没到。一般一两分钟就到，到了会自己出现在这里。", { exact: true }).waitFor();
   const postCard = (name: string): Promise<number> => page.evaluate(async ([secret, bytes, called]) => (await fetch("/inbox", { method: "POST", credentials: "omit", headers: { "Content-Type": "application/pdf", Authorization: `Bearer ${secret}`, "X-Name": encodeURIComponent(called as string) }, body: new Uint8Array(bytes as number[]) })).status,
     [inboxSecret, [...makePdf([{ runs: CARD_SUMMARY }, { runs: CARD_TABLE }])], name] as const);
   assert.equal(await postCard("invented-card.pdf"), 201);
+  const waiting = inboxPanel.locator(".inbox-drop");
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await waiting.getByText("invented-card.pdf").waitFor();
+  await inboxRow.filter({ hasText: "1 份等着导入" }).waitFor();
   await page.getByRole("button", { name: "首页", exact: true }).click();
   await page.getByRole("button", { name: "导入账单" }).click();
-  const waiting = inboxPanel.locator(".inbox-drop");
   await waiting.getByText("invented-card.pdf").waitFor();
   await waiting.getByText(/^快捷指令 · /).waitFor();
   await screen(page, "inbox-waiting");
@@ -1037,6 +1047,7 @@ try {
   await page.getByRole("button", { name: "好了", exact: true }).click();
   await homeTitle(page).waitFor();
   await page.getByRole("button", { name: "导入账单" }).click();
+  await inboxRow.click();
   await inboxPanel.getByText("还没收到账单。").waitFor();
   await inboxPanel.getByRole("button", { name: "关掉", exact: true }).click();
   await inboxPanel.getByText("关掉后地址和快捷指令都会失效，还没导入的账单会被删除。").waitFor();

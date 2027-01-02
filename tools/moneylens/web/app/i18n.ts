@@ -660,6 +660,8 @@ const STRINGS = {
   evExportedSettings: { zh: "导出了分类、规则、预算和目标（JSON）", en: "Exported categories, rules, budgets and goals (JSON)" },
   // ---------- the inbox: statements sent by email or from the share sheet (Inbox.tsx; assessment 1.33) ----------
   inboxTitle: { zh: "用邮件或分享菜单发账单", en: "Send statements by email or Share" },
+  inboxRow: { zh: "转发账单邮件，或者从 iPhone 的分享菜单发过来。", en: "Forward the bank's email, or send it from your iPhone's Share menu." },
+  inboxWaits: { zh: "{n} 份等着导入", en: "{n} {n:statement|statements} waiting to be imported" },
   inboxWhat: { zh: "打开后你会有一个私密邮箱地址，iPhone 的分享菜单里也能加一个「发到心里有数」。PDF 账单一到就加密封好，只有你登录后在这里才能打开，点一下就导入。30 天内没导入的会自动删除。", en: "Turn this on for a private email address, and a Send to MoneyLens button in your iPhone's Share menu. A PDF statement is sealed the moment it arrives, opens only here once you're signed in, and imports with one tap. Anything not imported within 30 days is deleted." },
   inboxTurnOn: { zh: "打开", en: "Turn on" },
   inboxTurnedOn: { zh: "打开了。用下面的地址发账单。", en: "It's on. Send statements to the address below." },
@@ -672,6 +674,9 @@ const STRINGS = {
   inboxDelete: { zh: "删除", en: "Delete" },
   inboxDeleted: { zh: "删掉了。", en: "Deleted." },
   inboxEmpty: { zh: "还没收到账单。", en: "Nothing received yet." },
+  inboxLook: { zh: "刷新", en: "Check again" },
+  inboxLooking: { zh: "正在看…", en: "Checking…" },
+  inboxNotYet: { zh: "还没到。一般一两分钟就到，到了会自己出现在这里。", en: "Not here yet. It usually takes a minute or two, and then shows up here by itself." },
   inboxAddress: { zh: "发到这个邮箱（只给自己用）", en: "Email them to this address (keep it to yourself)" },
   inboxCopy: { zh: "复制", en: "Copy" },
   inboxCopied: { zh: "复制好了。", en: "Copied." },
