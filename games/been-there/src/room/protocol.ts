@@ -264,7 +264,8 @@ export type ClientMsg =
   /** The party forfeit `id` is over: done (its team), or skipped (the host). */
   | { t: "forfeit"; id: number; op: "done" | "skip" }
   /** Rio: the dancing team is ready (its Start button): the countdown begins, then the lesson. */
-  | { t: "dance-go" }
+  /** Rio's dance: its team is ready; or (`skip`) would rather not after all, and the judges score it as it is. */
+  | { t: "dance-go"; skip?: true }
   /** 空投: everything this phone has caught of the drop `id` so far (drop.ts: places in its fall); `done`: it's down. */
   | { t: "catch"; id: number; got: number[]; done?: boolean }
   /** A preset reaction (表情): the team's character with a mood and its word. No typing. */

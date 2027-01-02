@@ -309,6 +309,7 @@ const S = {
     "Stand up and leave room for a step. After Start comes a {count}-second countdown, then {secs} seconds of samba with the teacher.",
   ],
   sambaGo: ["开始", "Start"],
+  sambaSkip: ["不跳了，直接打分", "Skip it, just score"],
   sambaAuto: ["{n} 秒后自动开始", "Starts by itself in {n} s"],
   sambaWait: ["等 {team} 准备好", "Waiting for {team} to get ready"],
   sambaSlowR: ["慢慢来：右、左、右", "Slowly: right, left, right"],

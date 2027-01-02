@@ -515,6 +515,16 @@ export class Room {
     this.dirty = true;
   }
 
+  /** The dance is over now, danced or not: the judges score it (their 25 s from now). */
+  private endDance() {
+    const g = this.st.game!;
+    if (!g.dancePlan) return;
+    g.dancePlan = { ...g.dancePlan, count: 0, short: true, auto: null };
+    g.danceAt = this.now - g.dancePlan.len;
+    g.deadline = this.now + this.ms("vote");
+    this.dirty = true;
+  }
+
   /** When Rio's dance is over: Infinity while its team hasn't started it, 0 when none is up. */
   private danceEnd(g: Game): number {
     if (g.s.pending?.k !== "scores" || !g.dancePlan) return 0;
@@ -868,9 +878,12 @@ export class Room {
         if (seat < 0 || !waiting.includes(seat)) return this.toast(id, "notYourTurn");
         if (pd.k === "auction" || pd.k === "quiz") return;
         if (pd.k === "silence" && g.silenceUntil !== null && this.now < g.silenceUntil) return this.toast(id, "stillQuiet");
-        if (pd.k === "scores" && this.dancing()) return this.toast(id, "stillDancing");
+        // (a person's dance is watched to its end; a computer's short one waits for nobody: below)
+        if (pd.k === "scores" && this.dancing() && !g.dancePlan?.short) return this.toast(id, "stillDancing");
         const a = msg.a && typeof msg.a === "object" ? msg.a : {};
         if (!E.act(g.s, seat, a)) return this.toast(id, "cantDoThat");
+        // Every person has scored a dance nobody is really dancing: it's over.
+        if (pd.k === "scores" && g.s.pending === pd && this.dancing() && E.whoMustAct(g.s).every((x) => this.botControlled(x))) this.endDance();
         return this.afterMove();
       }
       case "dance-go": {
@@ -878,7 +891,7 @@ export class Room {
         const pd = g.s.pending;
         if (pd?.k !== "scores" || !g.dancePlan || g.danceAt != null) return;
         if (!mine.includes(pd.dancer)) return this.toast(id, "notYours");
-        return this.startDance();
+        return msg.skip ? this.endDance() : this.startDance();
       }
       case "manage": {
         const seat = pickSeat(msg.seat, mine);

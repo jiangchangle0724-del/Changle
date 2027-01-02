@@ -1702,6 +1702,54 @@ test("Rio: the dance waits for its team's Start, counts down on every screen, an
   assert.deepEqual(t.refusals, []);
 });
 
+test("Rio: a computer's short dance can be scored at once, and is over as soon as every person has; a person's own can be skipped", () => {
+  // Two people and two computers; a computer dances.
+  const t = new Table({ speed: 1, trivia: false }, 4);
+  const ps = lobby(t, 2, 2);
+  t.send(ps[0], { t: "start" });
+  const s = t.game.s;
+  const people = ps.map((p) => t.view(p).you.seats[0]);
+  const bot = s.ps.findIndex((_, i) => !people.includes(i));
+  const asked = () => s.pending?.k as string | undefined;
+  s.turn = bot;
+  s.pending = { k: "dance", who: bot };
+  (t.room as unknown as { afterMove(): void }).afterMove();
+  t.clock.t += TIMING.bot;
+  t.room.tick();
+  t.settle();
+  assert.equal(asked(), "scores");
+  const at = t.view(ps[0]).game!.dance!;
+  assert.ok(at.short && at.at! + at.ms > t.clock.t, "it's dancing");
+  const vote = (i: number) => t.send(ps[i], { t: "act", d: t.view(ps[i]).game!.decision, a: { score: 8 }, seat: people[i] });
+  const votes = () => (t.game.s.pending?.k === "scores" ? Object.keys(t.game.s.pending.votes).map(Number) : null);
+  vote(0);
+  assert.deepEqual(votes(), [people[0]], "counted, and the dance goes on for the other one");
+  assert.equal(t.view(ps[0]).game!.dance!.at, at.at);
+  vote(1);
+  const now = t.view(ps[0]).game!.dance;
+  assert.ok(!now || now.at! + now.ms <= t.clock.t, "over");
+  const from = t.clock.t;
+  for (let i = 0; i < 10 && asked() === "scores"; i++) {
+    t.clock.t = Math.max(t.clock.t + 1, t.room.nextWake()!);
+    t.room.tick();
+    t.settle();
+  }
+  assert.notEqual(asked(), "scores", "the other computer has scored it, and it's paid");
+  assert.ok(t.clock.t - from < 4000, `${t.clock.t - from} ms later`);
+  assert.deepEqual(t.refusals, []);
+
+  // A person who said yes and would rather not: no dance, and the judges can score.
+  const rio = rioTable();
+  rio.t.send(rio.judge!, { t: "dance-go", skip: true });
+  assert.equal(rio.judge!.toasts.at(-1), "notYours");
+  rio.t.send(rio.dancerPhone, { t: "dance-go", skip: true });
+  const over = rio.t.view(rio.judge!).game!.dance!;
+  assert.ok(over.at! + over.ms <= rio.t.clock.t);
+  assert.equal(rio.t.game.deadline, rio.t.clock.t + TIMING.vote);
+  const seat = rio.score(rio.judge!, 3);
+  assert.equal(rio.votes()[seat], 3);
+});
+
 test("Rio: a dance nobody starts begins by itself after a minute, so nobody holds the game; not in the one-phone demo", () => {
   const { t, ps, said } = rioTable();
   assert.equal(t.room.nextWake(), said + TIMING.danceReady, "the room wakes for it");
@@ -1754,10 +1802,10 @@ test("Rio: a computer team dances a short one straight away, and so does a team 
   assert.deepEqual(t.view(ps[0]).game!.dance, { seat: bot, at, count: 0, ms: TIMING.danceBot, short: true, auto: null });
   assert.equal(t.game.deadline, at + TIMING.danceBot + TIMING.vote);
   const mine = t.view(ps[0]).you.seats[0];
+  // (nobody has to see a computer's out: the only judge scores it, and that's that)
+  t.clock.t = at + 1500;
   t.send(ps[0], { t: "act", d: t.view(ps[0]).game!.decision, a: { score: 9 }, seat: mine });
-  assert.equal(ps[0].toasts.at(-1), "stillDancing");
-  t.clock.t = at + TIMING.danceBot;
-  t.send(ps[0], { t: "act", d: t.view(ps[0]).game!.decision, a: { score: 9 }, seat: mine });
+  assert.deepEqual(ps[0].toasts, []);
   assert.ok(t.seen.some((f) => f.t === "game" && f.e.t === "rule" && f.e.city === "rio"), "scored, and the bank paid");
 
   // A person's team says yes, then all its phones drop off: after the takeover time the computer plays

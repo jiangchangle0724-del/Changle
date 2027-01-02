@@ -46,3 +46,39 @@ test("一台手机：落到里约说跳，准备卡一直等开始键；按了�
   await expect(p.page.locator(".samba")).toHaveCount(0);
   expect(p.errors).toEqual([]);
 });
+
+test("说了跳又不想跳，一点就直接打分；电脑队跳的时候，不用等它跳完就能打", async ({ browser }) => {
+  test.setTimeout(150_000);
+  const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
+  const p = await newPhone(browser, "一台", { ...iphone, locale: "zh-CN" });
+  // Everybody's first throw goes to Rio, ours first.
+  await p.ctx.addInitScript(`window.__demoTest = { dice: [4, 5, 4, 5, 4, 5, 4, 5], dropEvery: 99 };`);
+  await p.page.goto("/trip/demo");
+  await p.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(p.page.locator(".game")).toBeVisible({ timeout: 15_000 });
+  await p.page.locator(ROLL).click({ timeout: 15_000 });
+  await p.page.locator('.decide[data-kind="dance"]:not(.waiting) .btn.primary:not(.off)').click({ timeout: 15_000 });
+  const card = p.page.locator(".samba.samba-full.ready");
+  await expect(card).toBeVisible({ timeout: 5_000 });
+  const skip = card.getByRole("button", { name: "不跳了，直接打分" });
+  expect((await skip.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await skip.tap();
+  // (no countdown, no lesson: the computers score it, and the question is whether to buy Rio)
+  await expect(p.page.locator(".samba")).toHaveCount(0, { timeout: 3_000 });
+  await expect(p.page.locator('.decide[data-kind="buy"]:not(.waiting)')).toBeVisible({ timeout: 8_000 });
+  await p.page.locator('.decide[data-kind="buy"] .btn.primary').click();
+
+  // A computer's dance, ten seconds of it: its judges' buttons are there from the start, and one tap is the end of it.
+  const scores = p.page.locator('.decide[data-kind="scores"]:not(.waiting) .grid5 .btn');
+  await expect
+    .poll(async () => ((await scores.count()) ? true : void (await p.page.evaluate(() => document.querySelector<HTMLElement>('.decide[data-kind="end"]:not(.waiting) .btn.primary:not(.off)')?.click()))), { timeout: 60_000, intervals: [100] })
+    .toBe(true);
+  await expect(p.page.locator(".samba-small")).toHaveAttribute("data-phase", "dance");
+  await expect(scores.nth(7)).toBeEnabled();
+  await expect(p.page.locator('.decide[data-kind="scores"] .ask')).toContainText("打分");
+  const at = Date.now();
+  await scores.nth(7).tap();
+  await expect(p.page.locator(".samba")).toHaveCount(0, { timeout: 5_000 });
+  expect(Date.now() - at).toBeLessThan(5_000);
+  expect(p.errors).toEqual([]);
+});

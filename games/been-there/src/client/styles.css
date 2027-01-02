@@ -5193,6 +5193,24 @@ button.trivia-opt:active {
   width: 20px;
   height: 20px;
 }
+/* (thought better of it) */
+.samba-skip {
+  flex: none;
+  min-height: 48px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--haze);
+  font: 700 0.95rem/1.2 var(--font);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.samba-skip:active {
+  color: var(--moon);
+}
 .samba-auto {
   min-height: 1.4em;
   color: var(--haze);

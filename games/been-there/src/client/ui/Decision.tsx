@@ -249,16 +249,18 @@ function ShakeToRoll({ roll }: { roll: () => void }) {
 function Scores({ v, dancer, act }: { v: RoomView; dancer: number; act: (a: Action) => void }) {
   const dance = useDanceClock(v);
   const dancing = dance !== null && !dance.over;
+  // (a computer dances a short one, and nobody has to see it out: a score can be given at once)
+  const early = dancing && dance.short;
   // (the one-phone demo: this phone is the dancing team's too, and shows the lesson full screen over
   // these buttons until it's over; a second teacher dancing unseen under it would only cost frames)
   const covered = dancing && v.you.seats.includes(dance.seat);
   return (
     <>
       {dance && !covered && <SambaLesson v={v} size="small" />}
-      <p class="ask">{dancing ? t("sambaWatch", { team: seatName(v, dancer) }) : t("scoreAsk", { team: seatName(v, dancer) })}</p>
+      <p class="ask">{dancing && !early ? t("sambaWatch", { team: seatName(v, dancer) }) : t("scoreAsk", { team: seatName(v, dancer) })}</p>
       <div class="choices grid5">
         {Array.from({ length: 10 }, (_, i) => (
-          <Btn key={i} disabled={dancing} onClick={() => act({ score: i + 1 })}>
+          <Btn key={i} disabled={dancing && !early} onClick={() => act({ score: i + 1 })}>
             {i + 1}
           </Btn>
         ))}
