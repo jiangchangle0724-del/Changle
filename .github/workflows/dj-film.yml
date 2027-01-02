@@ -159,7 +159,7 @@ jobs:
           github-token: ${{ github.token }}
       - run: |
           for f in ${{ needs.take.outputs.films }}; do python3 make.py $f --films & done; wait
-          mkdir -p "$GITHUB_WORKSPACE/out" && for f in ${{ needs.take.outputs.films }}; do cp ../../../public/models/dancer/film/$f-*.film "$GITHUB_WORKSPACE/out/"; done; ls -la "$GITHUB_WORKSPACE/out"
+          mkdir -p "$GITHUB_WORKSPACE/out" && for f in ${{ needs.take.outputs.films }}; do for x in ../../../public/models/dancer/film/$f.film ../../../public/models/dancer/film/$f-[0-9].film; do [ ! -f "$x" ] || cp "$x" "$GITHUB_WORKSPACE/out/"; done; done; ls -la "$GITHUB_WORKSPACE/out"
       - uses: actions/upload-artifact@v5
         with:
           name: films
