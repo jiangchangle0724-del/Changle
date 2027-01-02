@@ -8,7 +8,8 @@ import type { Lang, T } from "../../i18n";
 import { durationOf } from "../../lib/duration";
 import { useStore } from "../../store";
 import type { Wheel } from "./engine";
-import { presetOf, wheelName } from "./presets";
+import type { ReadyId } from "../../data/wheelReady";
+import { wheelName } from "./presets";
 import { wheelSfx } from "./sound";
 import "../GameShell.css";
 import "./parts.css";
@@ -78,12 +79,12 @@ export function GoButton({ wheel, disabled, sound, onGo, children }: { wheel: Wh
  * What's on, in the line every game has over its button (GameShell `setup`): the wheel's name and what
  * isn't as usual. It opens the shelf; without `onOpen` (online, someone else's table) it only says it.
  */
-export function WheelName({ slices, heat, fate, wrote = false, away, disabled, onOpen, onKeep, onEnd }: { slices: readonly Slice[]; heat: Heat; /** a second spin picks who does it */ fate: boolean; /** everyone put a slice in */ wrote?: boolean; away: boolean; disabled?: boolean; onOpen?: () => void; /** a phone that can't change it can still take it home, as a picture */ onKeep?: () => void; /** 结束, for whoever runs the game, once there is something to sum up */ onEnd?: () => void }) {
+export function WheelName({ slices, ready, heat, fate, wrote = false, away, disabled, onOpen, onKeep, onEnd }: { slices: readonly Slice[]; /** it's this ready-made one */ ready?: ReadyId | null; heat: Heat; /** a second spin picks who does it */ fate: boolean; /** everyone put a slice in */ wrote?: boolean; away: boolean; disabled?: boolean; onOpen?: () => void; /** a phone that can't change it can still take it home, as a picture */ onKeep?: () => void; /** 结束, for whoever runs the game, once there is something to sum up */ onEnd?: () => void }) {
   const { tr, ui, lang } = useStore();
   const zh = lang === "zh";
   const spicy = heat === 2 && slices.some((x) => x.kind === "truth" || x.kind === "dare");
-  const says = [tr(wheelName(slices, wrote)), spicy && ui("spicy"), fate && (zh ? "命运点名" : "fate picks who")];
-  if (!spicy && !fate && !onEnd && presetOf(slices) && onOpen) says.push(zh ? "也能大家来写" : "or fill it together");
+  const says = [tr(wheelName(slices, wrote, ready)), spicy && ui("spicy"), fate && (zh ? "命运点名" : "fate picks who")];
+  if (!spicy && !fate && !onEnd && ready && onOpen) says.push(zh ? "也能大家来写" : "or fill it together");
   const line = says.filter(Boolean).join(" · ");
   return (
     <div className={`wheel-pick ${away ? "is-away" : ""}`}>
@@ -108,8 +109,8 @@ export const wordy = (text: string) => {
   return n > 46 ? 2 : n > 30 ? 1 : 0;
 };
 
-/** A truth or a dare the wheel dealt: whose it is, what it says, and the countdown if it names a time. */
-export function WheelCard({ kind, who, face, title, text, color, deal, foot }: { kind: "truth" | "dare"; who: string; face: ReactNode; title: string; text: T; color: string; deal: string | number; foot?: ReactNode }) {
+/** What the wheel dealt, a truth, a dare, a game, a rule: whose it is, what it says, and the countdown if it names a time. */
+export function WheelCard({ kind, who, face, title, text, color, deal, foot }: { kind: "truth" | "dare" | "game" | "rule"; who: string; face: ReactNode; title: string; text: T; color: string; deal: string | number; foot?: ReactNode }) {
   const { tr, lang } = useStore();
   const seconds = durationOf(text);
   return (

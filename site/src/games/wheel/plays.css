@@ -1,0 +1,126 @@
+/*
+ * 命运转盘 · 小游戏 and 立规矩 (wheel/Plays.tsx): the rules that hold just now over the wheel's foot, and who a game has
+ * caught so far on its card.
+ */
+.wheel-rules {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  gap: var(--space-2);
+  pointer-events: none;
+  transition: opacity var(--dur-enter) var(--ease-out);
+}
+.wheel-rules[data-away] {
+  opacity: 0;
+}
+.wheel-rule {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.wheel-rules[data-n="2"] > .wheel-rule {
+  max-width: calc(50% - var(--space-1));
+}
+.wheel-rule > button,
+.wheel-rule:not(:has(> button)) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  padding: 4px var(--space-4) 4px 6px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--night) 84%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--gel-amber) 62%, transparent);
+  color: var(--color-text);
+  text-align: start;
+}
+.wheel-rule > button {
+  width: 100%;
+  pointer-events: auto;
+}
+.wheel-rules[data-away] .wheel-rule > button {
+  pointer-events: none;
+}
+.wheel-rule > button:active {
+  scale: 0.96;
+}
+.wheel-rule img {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+.wheel-rule span {
+  display: grid;
+  min-width: 0;
+}
+.wheel-rule b,
+.wheel-rule small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wheel-rule b {
+  font: 800 var(--text-sm) / 1.25 var(--font-display);
+}
+.wheel-rule small {
+  color: var(--color-text-2);
+  font-size: var(--text-xs);
+  line-height: 1.25;
+}
+/* a line over the wheel's foot makes room for them */
+.wheel-stage:has(> .wheel-rules > .wheel-rule) > .wheel-toast {
+  bottom: 58px;
+}
+
+/* ---------- whom it has caught so far, on everybody's card ---------- */
+.wheel-in {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wheel-in li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 12em;
+  padding: 3px 12px 3px 3px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--slice, var(--gel)) 42%, #ffffff);
+  font-size: var(--text-sm);
+  font-weight: 800;
+}
+.wheel-in li > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* (the quiet one of the two, on a white card) */
+.wheel-card .wheel-card-ways > .btn-ghost {
+  border-color: color-mix(in oklab, var(--night) 34%, transparent);
+  color: var(--night);
+}
+@media (prefers-reduced-motion: reduce) {
+  .wheel-rules {
+    transition: none;
+  }
+}
+/* a phone held sideways: over the line under the wheel, in the right half (parts.css) */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .wheel-rules {
+    inset: auto 0 0;
+  }
+}
+/* which rule it is about, under the question */
+.wheel-ask-line {
+  margin: calc(-1 * var(--space-2)) 0 0;
+  color: var(--color-text-2);
+  font-size: var(--text-md);
+  font-weight: 700;
+}

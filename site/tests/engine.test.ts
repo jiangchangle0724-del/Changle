@@ -76,7 +76,7 @@ import { FLIP_MS, SLIP_MAX } from "../src/shared/engine/games/truth";
 import { fairSeats } from "../src/shared/truthFair";
 import { KING_TOSS_MS } from "../src/shared/engine/games/king";
 import { DECK_GROUPS as HEADS_DECK_GROUPS, HEADS_DECKS, NOTES } from "../src/data/postit";
-import { DEFAULT_SLICES, sliceLabel } from "../src/data/wheel";
+import { BUILT_IN, sliceLabel } from "../src/data/wheel";
 import { SHOW as WHEEL_SHOW } from "../src/shared/wheelSpin";
 import { SONG_ROWS } from "../src/data/songs";
 import { CAT_BIT, decoysFor, fourTitles, fromRow, inPool, moodOf, pickSong, poolSize, samePool, singersOf } from "../src/shared/songs";
@@ -13330,7 +13330,7 @@ test("custom penalty: no card, command or note tells anyone to drink", () => {
   // (in the king's orders people lie down and count down, and a bar or a hotel isn't a drink)
   const told = (x: { zh: string; en: string }) => /喝|酒(?!吧|店)|干杯/.test(x.zh) || /\b(drinks?|drank|drinking|sips?|downs? (it|the|a|your|their))\b/i.test(x.en);
   for (const c of KING_COMMANDS) ok(!told(commandText(c, true)), `king command without drinking (${commandText(c, true).zh})`);
-  for (const sl of DEFAULT_SLICES) ok(!drinks(sliceLabel(sl, true)), `wheel slice ${sl.id} without drinking (${sliceLabel(sl, true).zh})`);
+  for (const sl of BUILT_IN) ok(!drinks(sliceLabel(sl, true)), `wheel slice ${sl.id} without drinking (${sliceLabel(sl, true).zh})`);
   for (const d of [...DARES, ...FESTIVE.dare]) if (d.custom) ok(!drinks(promptText(d, true)), `dare without drinking (${promptText(d, true).zh})`);
   // the wheel of fate deals the mild cards as they are, so a drinking card is spicy and has a dry version
   // (told by its Chinese: "turned down" or "get down on one knee" isn't a drink)

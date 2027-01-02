@@ -280,16 +280,38 @@
 .ws-words input {
   font-weight: 700;
 }
-.ws-tray p {
-  margin: 0 0 var(--space-2);
-  color: var(--color-text-2);
-  font-size: var(--text-sm);
-  font-weight: 700;
+/* what this slice can be: one tray at a time */
+.ws-tray {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
 }
-.ws-tray > div {
+.ws-tabs {
+  display: flex;
+  padding: 3px;
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--moon) 9%, transparent);
+}
+.ws-tabs > button {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: var(--tap);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--color-text);
+  font: 700 var(--text-sm) / 1.2 var(--font-text);
+  white-space: nowrap;
+}
+.ws-tabs > button[aria-pressed="true"] {
+  background: var(--moon);
+  color: var(--night);
+}
+.ws-chips {
   display: grid;
   grid-auto-flow: column;
-  grid-template-rows: auto auto;
+  grid-template-rows: repeat(3, auto);
   grid-auto-columns: max-content;
   justify-content: start;
   gap: var(--space-2);
@@ -299,15 +321,15 @@
   scrollbar-width: none;
   overscroll-behavior-x: contain;
 }
-.ws-tray > div::-webkit-scrollbar {
+.ws-chips::-webkit-scrollbar {
   display: none;
 }
-.ws-tray .chip {
+.ws-chips .chip {
   gap: 4px;
   padding-inline: 6px 14px;
   white-space: nowrap;
 }
-.ws-tray .chip[aria-pressed="true"] {
+.ws-chips .chip[aria-pressed="true"] {
   background: var(--moon);
   color: var(--night);
 }

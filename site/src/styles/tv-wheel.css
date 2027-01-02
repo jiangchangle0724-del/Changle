@@ -189,6 +189,65 @@
   text-wrap: balance;
 }
 
+/* how a game goes, or a rule: longer than a truth or a dare, in both languages */
+.tvw-prompt[data-play] .tvw-prompt-main {
+  font-size: 42px;
+  line-height: 1.32;
+}
+.tvw-prompt[data-play] .tvw-prompt-sub {
+  font-size: 26px;
+  line-height: 1.34;
+}
+.tvw-prompt[data-play="2"] .tvw-prompt-main {
+  font-size: 37px;
+}
+.tvw-prompt[data-play="2"] .tvw-prompt-sub {
+  font-size: 24px;
+}
+.tvw-side:has(> .tvw-prompt[data-play]) {
+  top: 110px;
+  bottom: 150px;
+  gap: 18px;
+}
+.tvw-side:has(> .tvw-prompt[data-play]) > .tvw-chip {
+  padding: 12px 40px 16px;
+}
+.tvw-side:has(> .tvw-prompt[data-play]) > .tvw-chip .tvx-bi {
+  font-size: 54px;
+}
+
+/* 立规矩: what holds just now, at the very top of the wheel's other half */
+.tvw-rules {
+  position: absolute;
+  left: 850px;
+  right: 60px;
+  top: 26px;
+  height: 96px;
+  transition: opacity 0.25s var(--ease-out);
+}
+.tvw-rules.is-away {
+  opacity: 0;
+}
+.tvw-rules .wheel-rules {
+  inset: 0;
+  gap: 18px;
+}
+.tvw-rules .wheel-rule:not(:has(> button)) {
+  gap: 14px;
+  min-height: 92px;
+  padding: 8px 34px 8px 14px;
+}
+.tvw-rules .wheel-rule img {
+  width: 72px;
+  height: 72px;
+}
+.tvw-rules .wheel-rule b {
+  font-size: 32px;
+}
+.tvw-rules .wheel-rule small {
+  font-size: 22px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tvw-side,
   .tvw-chip,
@@ -196,7 +255,8 @@
   .tvw-prompt {
     animation: none;
   }
-  .tvw-side.is-away {
+  .tvw-side.is-away,
+  .tvw-rules {
     transition: none;
   }
 }

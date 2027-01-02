@@ -4,6 +4,8 @@ import { sliceLabel, type Slice } from "../../data/wheel";
 import { hitsOf } from "../../data/wheelNight";
 import { Crew, nth, type Mate } from "../../games/wheel/Crew";
 import type { Show } from "../../games/wheel/engine";
+import { wordy } from "../../games/wheel/parts";
+import { Rules } from "../../games/wheel/Plays";
 import { colorsFor } from "../../games/wheel/looks";
 import { WheelStage } from "../../games/wheel/Stage";
 import type { WheelSliceView, WheelView } from "../../shared/protocol";
@@ -72,6 +74,8 @@ export default function TvWheel({ v, sound }: TvViewProps<WheelView>) {
   const line = () => {
     if (!shown) return "";
     if (v.phase === "pick") return custom ? tx(`${name(v.turn)} 在挑谁受罚`, `${name(v.turn)} is choosing who takes the penalty`) : tx(`${name(v.turn)} 在挑谁喝`, `${name(v.turn)} is choosing who drinks`);
+    if (v.phase === "prompt" && v.promptKind === "game") return v.play?.in.length ? tx(`中招的：${v.play.in.map(name).join("、")}`, `Caught: ${v.play.in.map(name).join(", ")}`) : tx("中招了，就在自己手机上点一下", "It caught you? Tap your own phone");
+    if (v.phase === "prompt" && v.promptKind === "rule") return tx("有人犯规，就在手机上点一下它", "Somebody breaks it? Tap it on your phone");
     if (v.phase === "prompt") return tx(`看 ${name(doer)} 的`, `Over to ${name(doer)}`);
     if (chosen) return tx(`命运点了 ${name(chosen)}`, `Fate picked ${name(chosen)}`);
     if (v.by) return v.by === v.turn ? tx(`${name(v.by)} 自己塞的！`, `${name(v.by)}'s own idea!`) : tx(`${name(v.by)} 塞的`, `${name(v.by)} put this in`);
@@ -83,6 +87,11 @@ export default function TvWheel({ v, sound }: TvViewProps<WheelView>) {
   return (
     <TvShow game="wheel" className={`tvw is-${v.phase} ${w.close ? "is-close" : ""}`} phase={v.phase}>
       <WheelStage wheel={w.wheel} slices={w.faces} sizes={w.sizes} side={w.side} front={w.front} hand={false} zoom={0.92} show={ended ? (ending?.show ?? null) : null} className={`tvw-wheel ${ended ? (ending?.sum ? "is-sum" : "is-show") : ""}`} label={tx("命运转盘", "Wheel of Fate")} />
+      {!!v.rules?.length && !ended && !write && (
+        <div className={`tvw-rules ${w.close ? "is-away" : ""}`}>
+          <Rules rules={v.rules} name={name} />
+        </div>
+      )}
       {ended ? (
         <Suspense fallback={null}>
           <Finale
@@ -109,7 +118,7 @@ export default function TvWheel({ v, sound }: TvViewProps<WheelView>) {
             <Bi t={{ zh: "大家来写", en: "Fill the wheel" }} />
           </h1>
           <p className="tvw-line">
-            {write.each === 1 ? tx("拿起手机，往转盘里塞一格", "Grab your phone and put a slice on") : tx(`拿起手机，每人塞 ${write.each} 格`, `Grab your phone: ${write.each === 2 ? "two" : "three"} slices each`)}
+            {write.each === 1 ? tx("拿起手机，往转盘里塞一格", "Grab your phone and put a slice on") : tx(`拿起手机，每人塞 ${write.each} 格`, `Grab your phone: ${["", "", "two", "three", "four"][write.each] ?? write.each} slices each`)}
           </p>
           {waiting.length > 0 ? (
             <TvLineup people={waiting.slice(0, 5).map((x) => ({ seat: x, state: "speaking" as const }))} big={Math.min(200, Math.floor(620 / Math.min(5, waiting.length)))} className="tvw-who" />
@@ -124,7 +133,7 @@ export default function TvWheel({ v, sound }: TvViewProps<WheelView>) {
             <Bi t={label(result)} />
           </p>
           {v.phase === "prompt" && v.prompt ? (
-            <div className="tvw-prompt">
+            <div className="tvw-prompt" data-play={v.play ? wordy(tr(v.prompt)) : undefined}>
               <p className="tvw-prompt-main">{tr(v.prompt)}</p>
               <p className="tvw-prompt-sub">{other(v.prompt)}</p>
             </div>

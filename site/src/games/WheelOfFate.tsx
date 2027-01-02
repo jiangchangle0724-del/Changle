@@ -5,8 +5,10 @@ import { usePenaltyText, useStore, type Player } from "../store";
 import { Deck, shuffle } from "../lib/random";
 import { personColor } from "../lib/people";
 import { haptic, sfx } from "../lib/sfx";
-import { DEFAULT_SLICES, eachOf, mostHit, NO_LUCK, putInBy, sliceLabel, stampNote, takenBut, wheelOf, widthOf, withLuck, type Slice } from "../data/wheel";
-import { cameDown, fallsOn, hitsOf, namesNext, wentRound } from "../data/wheelNight";
+import { eachOf, mostHit, NO_LUCK, putInBy, sliceLabel, stampNote, takenBut, wheelOf, widthOf, withLuck, type Slice } from "../data/wheel";
+import { cameDown, fallsOn, hitsOf, lostAs, namesNext, wentRound } from "../data/wheelNight";
+import { forfeitOf, howTo, payOn, playOf, without, withRule, type Pay, type Ruled } from "../data/wheelPlays";
+import { copyOf, deal, PRESETS, readyOf, swap, wasReady, type ReadyId } from "../data/wheelReady";
 import { DARES, promptText, TRUTHS, type Heat, type Prompt } from "../data/truthDare";
 import { useGameRun } from "./GameRun";
 import { GameShell, usePenalty, useTurnOrder } from "./GameShell";
@@ -23,6 +25,7 @@ import { HitCall, timesOver, type Hit, type Mate } from "./wheel/Crew";
 import { Wheel, type Show } from "./wheel/engine";
 import { colorsFor, facesOf, slicesOf, soundOf } from "./wheel/looks";
 import { GoButton, spinWords, WheelAsk, WheelCard, WheelName, WheelToast } from "./wheel/parts";
+import { caughtWords, Rules } from "./wheel/Plays";
 import { readWheel } from "./wheel/code";
 import { isSame, loadMine, refresh, storeMine } from "./wheel/presets";
 import type { Tonight } from "./wheel/Send";
@@ -39,6 +42,8 @@ const loadFinale = () => import("./wheel/finale/Finale");
 const Finale = lazy(loadFinale);
 
 const KEY = "lazysusan.wheel.v2";
+/** (beside it: which ready-made wheel that is, if it is one) */
+const READY_KEY = "lazysusan.wheel.ready";
 const HEAT_KEY = "lazysusan.wheel.heat";
 const WHO_KEY = "lazysusan.wheel.who";
 const TAUGHT_KEY = "lazysusan.wheel.taught";
@@ -64,14 +69,22 @@ const keep = (key: string, value: string) => {
   }
 };
 
-function loadSlices(): Slice[] {
+/** The wheel that is on: its slices; which ready-made one it is, what has been up on it (data/wheelReady.ts `swap`) and which slice is fresh. */
+type Worn = { slices: Slice[]; ready: ReadyId | null; seen: string[]; news: number | null };
+const wear = (slices: Slice[], ready: ReadyId | null = null): Worn => ({ slices, ready, seen: [], news: null });
+
+function loadWheel(): Worn {
   try {
     const parsed = JSON.parse(kept(KEY) ?? "null") as Slice[] | null;
-    if (Array.isArray(parsed) && parsed.length >= 2) return refresh(parsed);
+    if (Array.isArray(parsed) && parsed.length >= 2) {
+      // (a ready-made one starts the night with other games on it; one from before they had sixteen slices is today's)
+      const ready = readyOf(kept(READY_KEY))?.id ?? wasReady(parsed);
+      return ready ? wear(deal(ready, Math.random), ready) : wear(refresh(parsed));
+    }
   } catch {
     /* defaults */
   }
-  return DEFAULT_SLICES;
+  return wear(copyOf(PRESETS[0].slices), "classic");
 }
 
 /** The mild cards, or the spicy ones: a deck each for truths and dares. */
@@ -79,8 +92,15 @@ function decksFor(heat: Heat) {
   return { truths: new Deck(TRUTHS.filter((p) => p.heat === heat)), dares: new Deck(DARES.filter((p) => p.heat === heat)) };
 }
 
+/** A game or a rule on the card: whose spin it was, and what getting caught costs. */
+type Playing = { id: string; who: string; pay: Pay };
+
 type Kept = {
   slices: Slice[];
+  ready?: ReadyId | null;
+  seen?: string[];
+  playing?: Playing | null;
+  rules?: Ruled[];
   /** the table wrote this wheel: who each slice is from, in the wheel's order (null: ours) */
   by?: (string | null)[] | null;
   heat?: Heat;
@@ -114,7 +134,8 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
   const still = useReducedMotion() ?? false;
   const custom = usePenaltyText().isCustom;
 
-  const [slices, setSlices] = useState<Slice[]>(() => (saved ? refresh(saved.slices) : loadSlices()));
+  const [worn, setWorn] = useState<Worn>(() => (saved ? { slices: refresh(saved.slices), ready: saved.ready ?? null, seen: saved.seen ?? [], news: null } : loadWheel()));
+  const { slices, ready, news } = worn;
   const [heatSet, setHeat] = useState<Heat>(() => saved?.heat ?? (kept(HEAT_KEY) === "2" ? 2 : 1));
   // a family table only ever gets the mild cards, whatever was set before
   const heat: Heat = family ? 1 : heatSet;
@@ -128,13 +149,19 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
   const [writing, setWriting] = useState<{ at: number; open: boolean; got: Record<string, Slice[]> } | null>(null);
   const [gift, setGift] = useState(() => {
     const g = sent ? readWheel(sent) : null;
-    return g && !isSame(g.slices, slices) ? g : null;
+    return g && !(g.ready ? g.ready === ready : isSame(g.slices, slices)) ? g : null;
   });
 
   /** the slice it stopped on, until its turn is over */
   const [result, setResult] = useState<Slice | null>(saved?.result ?? null);
   const [picking, setPicking] = useState(saved?.picking ?? false);
   const [prompt, setPrompt] = useState<Prompt | null>(saved?.prompt ?? null);
+  /** a game for the whole table, or a new rule, is on the card */
+  const [playing, setPlaying] = useState<Playing | null>(saved?.playing ?? null);
+  /** whom it caught, while somebody is saying so; or who has broken a rule */
+  const [caught, setCaught] = useState<string[] | null>(null);
+  const [broken, setBroken] = useState<string | null>(null);
+  const [rules, setRules] = useState<Ruled[]>(saved?.rules ?? []);
   /** whose the card is, when a second spin picked someone else for it */
   const [cardFor, setCardFor] = useState<string | null>(saved?.doer ?? null);
   /** the disc's other side: the people on it, and what the one it stops on is for */
@@ -174,9 +201,10 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
 
   useEffect(() => {
     keep(KEY, JSON.stringify(slices));
+    keep(READY_KEY, ready ?? "");
     keep(HEAT_KEY, String(heatSet));
     keep(WHO_KEY, doer);
-  }, [slices, heatSet, doer]);
+  }, [slices, ready, heatSet, doer]);
 
   /* ---------- the wheel ---------- */
   const [wheel] = useState(() => new Wheel(ringOf(slices.map(widthOf))));
@@ -186,7 +214,7 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
     ? facesOf(players.map((p) => ({ name: p.name, color: colorOf(p), mood: writing.got[p.id]?.length ? "cheer" : "idle" })))
     : names
       ? facesOf(names.list.map((p) => ({ name: p.name, color: colorOf(p), plate: hitsOf(stats.by[p.id]) ? timesOver(hitsOf(stats.by[p.id]), lang) : undefined })))
-      : slicesOf(slices, label, custom);
+      : slicesOf(slices, label, custom, news, lang);
   /** 结束: since when (on the page's clock); picked up again after a reload the show is long over */
   const [over, setOver] = useState<{ at: number } | null>(saved?.over ? { at: -1e9 } : null);
   const [ending, setEnding] = useState<{ show: Show; sum: boolean } | null>(null);
@@ -198,7 +226,7 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
     return () => window.clearTimeout(id);
   }, [spun]);
   // the disc is on its way back to the hand: nothing decided, nothing open
-  const free = !over && !inFlight && !result && !picking && !prompt && !names && !stamped && !writing;
+  const free = !over && !inFlight && !result && !picking && !prompt && !playing && !broken && !names && !stamped && !writing;
 
   const settled = (i: number) => {
     // (a phone put away mid-spin comes back with its clicks still to play: it has landed, no more of them)
@@ -294,11 +322,11 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
     return () => window.clearInterval(id);
   }, [taught, free, still, editing, gift, wheel]);
 
-  const wearWheel = (list: Slice[]) => {
-    if (isSame(list, slices)) return;
+  const wearWheel = (list: Slice[], is: ReadyId | null = null) => {
+    if (isSame(list, slices) && is === ready) return;
     // (once the sheet is out of the way, so the disc is seen turning over)
     window.setTimeout(() => {
-      setSlices(list);
+      setWorn(wear(list, is));
       setBy(null);
       setFront(0);
       setAgain(false);
@@ -308,7 +336,7 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
   };
 
   /* ---------- 大家来写: the phone goes round, and everyone puts something on ---------- */
-  const each = eachOf(players.length);
+  const each = eachOf(players.length, "one");
   const writer = writing ? players[writing.at] : undefined;
   const theirs = (writer && writing?.got[writer.id]) || [];
   // the disc comes round to whoever writes
@@ -348,7 +376,7 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
     if (sound) wheelSfx.over();
     if (!put.length) return;
     const made = wheelOf(put, shuffle);
-    setSlices(made.slices);
+    setWorn(wear(made.slices));
     setBy(made.by);
     // (a new wheel: the same words on the one before came up for somebody else's, and whose these are is a secret)
     setStats((st) => ({ ...st, hits: undefined }));
@@ -368,8 +396,19 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
   const [chosen, setChosen] = useState<Player | null>(null);
 
   const finish = () => {
+    // what has come up on a ready-made wheel makes room for something fresh
+    const spent = result && slices[front]?.id === result.id ? front : null;
+    setWorn((w) => {
+      const next = spent === null ? null : swap(w.ready, w.slices, spent, w.seen, Math.random);
+      return next ? { ...w, ...next, news: spent } : w.news === null ? w : { ...w, news: null };
+    });
+    // (a rule holds until whoever laid it down spins again)
+    const after = players[(turn.index + 1) % Math.max(1, players.length)];
+    if (after) setRules((r) => without(r, after.id));
     setResult(null);
     setPicking(false);
+    setPlaying(null);
+    setCaught(null);
     setPrompt(null);
     setCardFor(null);
     setNames(null);
@@ -406,6 +445,13 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
     // (nobody is left to be picked here: `go` asks who first)
     const on = fallsOn(s, p.id, ids) ?? [];
     setStats((st) => ({ ...countLanding(st, s, p.id, on, from && players.find((x) => x.name === from)?.id), luck }));
+    if (s.kind === "game" || s.kind === "rule") {
+      const pay = payOn(slices, custom, Math.random);
+      setPlaying({ id: s.id, who: p.id, pay });
+      if (s.kind === "rule") setRules((r) => withRule(r, { id: s.id, who: p.id, pay }));
+      setDrawn((k) => k + 1);
+      return;
+    }
     if (s.kind === "truth" || s.kind === "dare") {
       // (the name a second spin stopped on stays up behind the card)
       setCardFor(p.name);
@@ -438,11 +484,12 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
       wheel.away();
       return;
     }
-    if (result.id === "pick" && result.kind === "drink") {
+    if ((result.id === "pick" || result.id === "fate") && result.kind === "drink") {
       // (alone at the table it's theirs, with one other it can only be them: `fallsOn`)
       const on = fallsOn(result, me.id, ids);
       setStats((st) => countLanding(st, result, me.id, [], from && players.find((x) => x.name === from)?.id));
-      if (!on) return setPicking(true);
+      // (命运点名: the wheel says who, whoever that is)
+      if (!on) return result.id === "fate" ? askWheel(players, "pick") : setPicking(true);
       return drinkFor(players.find((p) => p.id === on[0]) ?? me, result, label(result));
     }
     if (doer === "fate" && namesNext(result, players.length)) return askWheel(players, "doer");
@@ -450,9 +497,23 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
   };
   const latest = useRef(go);
   latest.current = go;
+
+  /** A game has caught these, or somebody has broken a rule: what that costs them, and then. */
+  const pays = (who: string[], what: string, pay: Pay, then?: () => void) => {
+    const say = forfeitOf(pay);
+    const note = playOf(what)?.label;
+    setStats((st) => ({ ...st, by: cameDown(st.by, who, lostAs(pay)) }));
+    penalty.show({ who: who.map(nameOf), kind: !say && who.length > 1 && who.length === players.length ? "everyone" : "sip", say: say && tr(say), note: note && tr(note) }, then);
+  };
+  const game = playing && playOf(playing.id);
+  const lost = (who: string[]) => {
+    if (!playing) return;
+    if (!who.length) return finish();
+    pays(who, playing.id, playing.pay, finish);
+  };
   /** whose slice it stopped on */
   const from = result ? by?.[front] : null;
-  const showing = !inFlight && !stamped && !prompt && !picking && !editing && (names ? !!chosen : !!result);
+  const showing = !inFlight && !stamped && !prompt && !playing && !picking && !editing && (names ? !!chosen : !!result);
   useEffect(() => {
     if (!showing) return;
     const id = window.setTimeout(() => latest.current(), SHOW + (from && !names ? SHOW_BY : 0));
@@ -476,13 +537,18 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
   useKeepProgress<Kept>(
     {
       slices,
+      ready,
+      seen: worn.seen,
       by,
       heat: heatSet,
       stats,
+      playing: stamped ? null : playing,
+      rules: stamped && !broken ? without(rules, players[(turn.index + 1) % Math.max(1, players.length)]?.id ?? "") : rules,
       result: inFlight && !names ? null : stamped ? null : result,
       picking: !stamped && (picking || names?.why === "pick"),
       prompt: stamped ? null : prompt,
-      turn: stamped ? (turn.index + 1) % Math.max(1, players.length) : turn.index,
+      // (a broken rule's stamp is between two turns: whoever was to spin still is)
+      turn: stamped && !broken ? (turn.index + 1) % Math.max(1, players.length) : turn.index,
       front: inFlight && !names ? 0 : front,
       truths: decks.truths.keep(),
       dares: decks.dares.keep(),
@@ -500,14 +566,27 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
   const hit: Hit | null = onto?.length ? { who: onto, n: (id) => hitsOf(stats.by[id]) + (prompt ? 0 : 1) } : null;
 
   /* ---------- the screen ---------- */
-  const close = inFlight || showing || picking || !!prompt || !!names;
+  const close = inFlight || showing || picking || !!prompt || !!playing || !!names;
   const sideways = useSideways();
-  useEffect(() => wheel.makeRoom(sideways && (picking || !!prompt)), [wheel, sideways, picking, prompt]);
+  const beside = sideways && (picking || !!prompt || !!playing || !!broken);
+  useEffect(() => wheel.makeRoom(beside), [wheel, beside]);
+  // 转过的换新: a fresh one is on the wheel, and everybody sees it arrive
+  useEffect(() => {
+    if (worn.news === null) return;
+    const i = worn.news;
+    const id = window.setTimeout(() => {
+      wheel.burst(colors[i], 18, 0.8);
+      if (sound) wheelSfx.pop();
+    }, 420);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [worn]);
+  const say = caughtWords(zh);
   const words = spinWords(lang, me?.name, again);
   // for the picture of tonight's wheel: who is here, whether they wrote it, what came up most and whose that was
   const most = mostHit(slices, stats.hits);
   const seat = (name?: string | null) => (players.some((p) => p.name === name) ? players.findIndex((p) => p.name === name) : undefined);
-  const tonight: Tonight = { people: players, wrote: !!by, night: { spins: stats.spins, top: most && { ...most, by: seat(by?.[most.i]) } } };
+  const tonight: Tonight = { people: players, wrote: !!by, ready, night: { spins: stats.spins, top: most && { ...most, by: seat(by?.[most.i]) } } };
 
   const full = theirs.length >= each;
   const last = !!writing && writing.at === players.length - 1;
@@ -542,6 +621,34 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
         {last ? (zh ? "翻开转盘" : "Turn it over") : full || theirs.length ? (zh ? `好了，传给 ${nextUp}` : `Done. Pass it to ${nextUp}`) : zh ? `跳过，传给 ${nextUp}` : `Skip. Pass it to ${nextUp}`}
       </button>
     )
+  ) : broken ? (
+    <button type="button" className="btn btn-ghost btn-lg" onClick={() => setBroken(null)}>
+      {say.nobody}
+    </button>
+  ) : playing && caught ? (
+    <>
+      <button type="button" className="btn btn-ghost btn-lg" onClick={() => setCaught(null)}>
+        {say.back}
+      </button>
+      {!game?.one && (
+        <button type="button" className="btn btn-primary btn-lg" disabled={!caught.length} onClick={() => lost(caught)}>
+          {say.these(caught.length)}
+        </button>
+      )}
+    </>
+  ) : playing && game?.kind === "rule" ? (
+    <button type="button" className="btn btn-primary btn-lg" onClick={finish}>
+      {say.got}
+    </button>
+  ) : playing ? (
+    <>
+      <button type="button" className="btn btn-ghost btn-lg" style={{ color: "var(--haze)" }} onClick={() => lost([])}>
+        {say.none}
+      </button>
+      <button type="button" className="btn btn-primary btn-lg" onClick={() => setCaught([])}>
+        {say.who}
+      </button>
+    </>
   ) : prompt ? (
     <>
       <button type="button" className="btn btn-ghost btn-lg" style={{ color: "var(--haze)" }} onClick={() => penalty.show({ who: [cardFor ?? me.name], kind: "sip" }, finish)}>
@@ -566,18 +673,30 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
     </GoButton>
   );
 
-  const rules = (
-    <p>
-      {zh
-        ? "轮到谁谁转：用手指把转盘甩起来，或者点一下按钮；按住按钮能蓄力。指针停在哪一格，就照那一格做。轻轻一碰、慢慢拨，都不算。点按钮上面那一行，可以换一套转盘、自己写每一格，或者选「大家来写」：手机传一圈，每人偷偷塞一格，转到了才知道是谁塞的。也可以让转盘再转一次，点名谁来做。头像上的数字是被抽中了几次；玩够了，点「结束」，看今晚的总结。"
-        : "Whoever's turn it is spins: fling the wheel with a finger, or tap the button; hold it to wind up. Do what the slice under the pointer says. A tap or a slow turn on the wheel doesn't count. Tap the line above the button to swap wheels, write your own slices, or pass the phone round so that everyone puts a secret one in: whose it was comes out when the wheel stops on it. A second spin can also pick who does it. The number on a face is how often the wheel has picked them; when you've had enough, tap End and it sums up the night."}
-    </p>
+  const help = (
+    <>
+      <p>
+        {zh
+          ? "轮到谁谁转：用手指把转盘甩起来，或者点一下按钮；按住按钮能蓄力。指针停在哪一格，就照那一格做。轻轻一碰、慢慢拨，都不算。"
+          : "Whoever's turn it is spins: fling the wheel with a finger, or tap the button; hold it to wind up. Do what the slice under the pointer says. A tap or a slow turn on the wheel doesn't count."}
+      </p>
+      <p>
+        {zh
+          ? "停在小游戏上，全桌一起玩，谁中招就点谁。停在规矩上，这条规矩管到 TA 下次转；有人犯规，点一下转盘下面的那条。现成的转盘，玩过的格子会换成新的。"
+          : "On a game, the whole table plays; then tap whoever it caught. A rule holds until whoever spun it spins again: when somebody breaks it, tap it under the wheel. On a ready-made wheel, what you've played makes room for something new."}
+      </p>
+      <p>
+        {zh
+          ? "点按钮上面那一行，可以换一套转盘、自己写每一格，或者选「大家来写」：手机传一圈，每人偷偷塞一格，转到了才知道是谁塞的。也可以让转盘再转一次，点名谁来做。头像上的数字是被抽中了几次；玩够了，点「结束」，看今晚的总结。"
+          : "Tap the line above the button to swap wheels, write your own slices, or pass the phone round so that everyone puts a secret one in: whose it was comes out when the wheel stops on it. A second spin can also pick who does it. The number on a face is how often the wheel has picked them; when you've had enough, tap End and it sums up the night."}
+      </p>
+    </>
   );
 
   return (
     <GameShell
       title={UI.gameWheel}
-      rules={rules}
+      rules={help}
       onBack={onBack}
       penalty={penalty.call}
       onPenaltyDone={penalty.done}
@@ -617,6 +736,7 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
             <WheelToast key="teach">{zh ? "用手指甩转盘，或按住按钮蓄力" : "Fling the wheel, or hold the button to wind up"}</WheelToast>
           ) : null}
         </AnimatePresence>
+        {rules.length > 0 && !over && !writing && <Rules rules={rules} name={nameOf} away={close || stamped || !!broken} disabled={!free || editing} onTap={setBroken} />}
         {/* nobody has to wait for the show: a tap anywhere and what it means comes at once */}
         {showing && <div className="wheel-skip" aria-hidden="true" onClick={() => latest.current()} />}
       </WheelStage>
@@ -683,12 +803,33 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
           )}
         </div>
       ) : (
-        <WheelName slices={slices} heat={heat} fate={doer === "fate"} wrote={!!by} away={close || stamped} disabled={!free} onOpen={() => setEditing(true)} onEnd={spun ? () => setOver({ at: performance.now() }) : undefined} />
+        <WheelName slices={slices} ready={ready} heat={heat} fate={doer === "fate"} wrote={!!by} away={close || stamped || !!broken} disabled={!free} onOpen={() => setEditing(true)} onEnd={spun ? () => setOver({ at: performance.now() }) : undefined} />
       )}
 
       <AnimatePresence>
         {prompt && result ? (
           <WheelCard key="card" kind={result.kind === "dare" ? "dare" : "truth"} who={cardFor ?? me.name} face={<NameFace name={cardFor ?? me.name} size={34} />} title={label(result)} text={promptText(prompt, custom)} color={tint} deal={drawn} />
+        ) : playing && game && caught ? (
+          <WheelAsk key="caught" title={say.ask} color={tint}>
+            <PlayerPicker players={players} selected={game.one ? undefined : caught} onPick={(p) => (game.one ? lost([p.id]) : setCaught((x) => (x?.includes(p.id) ? x.filter((id) => id !== p.id) : [...(x ?? []), p.id])))} />
+          </WheelAsk>
+        ) : playing && game ? (
+          <WheelCard
+            key={`play-${drawn}`}
+            kind={game.kind}
+            who={nameOf(playing.who)}
+            face={<NameFace name={nameOf(playing.who)} size={34} />}
+            title={tr(game.label)}
+            text={howTo(game, nameOf(playing.who), playing.pay)}
+            color={tint}
+            deal={drawn}
+            foot={game.kind === "rule" && players.length > 1 && <p className="wheel-card-no">{say.tap}</p>}
+          />
+        ) : broken && !stamped ? (
+          <WheelAsk key="broke" title={say.broke} color={tint}>
+            <p className="wheel-ask-line">{tr(playOf(broken)?.label ?? { zh: "", en: "" })}</p>
+            <PlayerPicker players={players} onPick={(p) => pays([p.id], broken, rules.find((r) => r.id === broken)?.pay ?? "sip", () => setBroken(null))} />
+          </WheelAsk>
         ) : picking && result ? (
           <WheelAsk key="ask" title={custom ? (zh ? `${me.name}，你说罚谁？` : `${me.name}, who takes the penalty?`) : zh ? `${me.name}，你说谁喝？` : `${me.name}, who drinks?`} color={tint}>
             <PlayerPicker
@@ -704,13 +845,13 @@ function WheelGame({ onBack, saved, sent }: { onBack: () => void; saved: Kept | 
         ) : null}
       </AnimatePresence>
 
-      <WheelShop open={editing} onClose={() => setEditing(false)} slices={slices} onUse={wearWheel} onWrite={players.length > 1 ? startWriting : undefined} phones="one" heat={heatSet} onHeat={setHeat} doer={doer} onDoer={setDoer} tonight={tonight} />
+      <WheelShop open={editing} onClose={() => setEditing(false)} slices={slices} ready={ready} onUse={wearWheel} onWrite={players.length > 1 ? startWriting : undefined} phones="one" heat={heatSet} onHeat={setHeat} doer={doer} onDoer={setDoer} tonight={tonight} />
       <GiftSheet
         gift={gift}
         onClose={giftOver}
-        onUse={(list, name) => {
+        onUse={({ slices: list, name, ready: is }) => {
           if (name && !loadMine().some((w) => isSame(w.slices, list))) storeMine([{ id: `w${Date.now()}`, name, slices: list, heat: heatSet }, ...loadMine()]);
-          wearWheel(list);
+          wearWheel(list, is);
           giftOver();
         }}
       />

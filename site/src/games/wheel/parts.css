@@ -85,7 +85,7 @@
   transition: opacity var(--dur-enter) var(--ease-out);
 }
 /* the card's two buttons stand on the night, not on the wheel: right across, however wide the screen is */
-.game-screen:has(.wheel-card) > .game-foot::before {
+.game-screen:has(:is(.wheel-card, .wheel-ask)) > .game-foot::before {
   content: "";
   position: fixed;
   inset: auto 0 0;
@@ -254,7 +254,7 @@
   .game-screen:has(.wheel-stage) > .game-foot {
     margin-bottom: 0;
   }
-  .game-screen:has(.wheel-card) > .game-foot::before {
+  .game-screen:has(:is(.wheel-card, .wheel-ask)) > .game-foot::before {
     content: none;
   }
   .game-screen:has(.wheel-card) > .game-foot .btn-ghost {
