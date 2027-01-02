@@ -398,10 +398,11 @@ const LAST = /* glsl */ `
 {
   vec3 V = normalize(vViewPosition);
   if (soft > 0.0) outgoingLight += through(base, smoothN, V, vTag.z) * (1.0 - lips * 0.6);
-  // a face is never in the dark, under a hat's brim either: a soft light from where you are, most where there's least
+  // a face is never in the dark, under a hat's brim either: a soft light from where you are, most where there's least (none of it
+  // low on the neck, where the body's own skin goes on)
   if (soft > 0.0 || eye > 0.0) {
     float there = dot(outgoingLight, vec3(0.3, 0.6, 0.1));
-    outgoingLight += base * vec3(1.0, 0.97, 0.94) * 0.17 * mix(1.0, 0.25, smoothstep(0.12, 0.50, there)) * pow(saturate(dot(smoothN, V)), 1.5) * mix(0.35, 1.0, vTag.z) * shade * (1.0 - scalp);
+    outgoingLight += base * vec3(1.0, 0.97, 0.94) * 0.17 * mix(1.0, 0.25, smoothstep(0.12, 0.50, there)) * pow(saturate(dot(smoothN, V)), 1.5) * mix(0.35, 1.0, vTag.z) * shade * (1.0 - scalp) * smoothstep(-0.175, -0.115, fp.y);
   }
   if (eye > 0.0) {
     // what the eye mirrors: a big soft lamp up on the left, a small one low on the right

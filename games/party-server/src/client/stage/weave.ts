@@ -16,6 +16,7 @@ uniform vec4 uBend;    // elbow R, elbow L, knee R, knee L: straight 0, folded r
 uniform vec4 uTrunk;   // the chest against the hips: turned, leaning aside, bent forward; how fine it's drawn
 uniform vec4 uHems;    // where the top ends (m up), its sleeves (m along the arm), the trousers (m down the leg), the skirt (m up)
 uniform vec4 uFrame;   // the shoulder and the hip joint as the model stands: x, y, x, y
+uniform vec3 uCone;    // a skirt, as a cone: how high up its point would be (m), the sine and the cosine of how far it opens
 
 /** round ridges with pinched valleys between, 0 in the valley (no sharper than the screen can show them) */
 float folds(vec2 p) {
@@ -49,6 +50,31 @@ Spot spotOf(int part, vec3 p) {
     return Spot(dot(q, vec2(0.0876, -0.9962)), atan(p.z, dot(q, vec2(0.9962, 0.0876))), 0.045, 2, s);
   }
   return Spot(1.40 - p.y, atan(p.x, p.z), 0.128, 0, s);
+}
+
+/** where this is on the piece of cloth it was cut from, laid flat (m): across, and down. What's printed on it keeps its size and its shape
+ * wherever it goes, and only breaks at a seam: down the sides, under an arm, behind a skirt */
+vec2 cutFrom(int part, Spot o, vec3 p, vec3 n) {
+  if (part == 1 && o.limb == 1) {
+    vec2 q = vec2(abs(p.x), p.y) - uFrame.xy;
+    return vec2(o.round * length(vec2(dot(q, vec2(0.469, 0.883)), p.z)), o.along);
+  }
+  if (part == 1) {
+    vec2 e = vec2(p.x / 1.12, p.z * 1.12);
+    float a = atan(e.x, e.y);
+    vec2 uv = vec2((abs(a) < 1.5708 ? a : a - sign(a) * 3.1416) * length(e), o.along);
+    // over the top of the shoulders the cloth runs on from front to back, and is joined along the ridge
+    float top = smoothstep(0.45, 0.85, n.y) * smoothstep(1.28, 1.34, p.y), rear = p.z + 0.015;
+    uv.x = mix(uv.x, rear > 0.0 ? p.x : -p.x, top);
+    uv.y -= smoothstep(1.28, 1.35, p.y) * max(0.0, 0.093 - abs(rear));
+    return uv;
+  }
+  if (part == 3) {
+    float a = atan(p.x / 1.08, p.z * 1.08) * uCone.y, r = (uCone.x - p.y) / uCone.z;
+    return vec2(sin(a), cos(a)) * r;
+  }
+  if (part == 2 && o.limb == 2) return vec2(o.side * (0.115 - (o.round - 1.5708) * o.thick), 1.40 - uFrame.w + o.along); // on from the trunk's
+  return vec2(o.round * o.thick, o.along);
 }
 
 /** trousers where the legs meet: folds that fan out to the hips; and how much of them there is here */
@@ -85,8 +111,9 @@ vec2 creased(int part, Spot o, vec3 p, float seed) {
     float w = hill(y - 0.085, 0.070) * (0.42 + 0.9 * lean) * mix(0.55, 1.0, abs(sin(o.round))) * seen(y * 34.0);
     vec2 a = vec2(abs(p.x) - (uFrame.x - 0.022), p.y - (uFrame.y - 0.095));
     float r = length(a), th = atan(-a.x, -a.y);
-    float g = folds(vec2(th * 3.6 + seed, r * 7.0 + seed));
-    float wg = exp(-r * r / 0.0070) * 0.75 * smoothstep(0.012, 0.045, r) * seen(th * 3.6);
+    // (each curves down as it goes: one that ran straight in from both sides would be a line across the chest)
+    float g = folds(vec2(th * 3.6 + seed + r * 8.0, r * 7.0 + seed));
+    float wg = exp(-r * r / 0.0052) * 0.75 * smoothstep(0.012, 0.045, r) * seen(th * 3.6);
     float d = folds(vec2(o.round * 2.6 + 0.8 * vnoise(vec2(o.round * 2.0, y * 8.0)) + seed, y * 4.0));
     float wd = smoothstep(0.34, 0.20, y) * 0.7;
     vec2 q = vec2(abs(p.x), p.y) - uFrame.xy;
@@ -124,17 +151,86 @@ vec2 creased(int part, Spot o, vec3 p, float seed) {
   return vec2(h, clamp(deep, 0.0, 1.0));
 }
 
-/** a seam d metres away: x how dark, y how it dips; two rows of stitches beside it when it's a hem */
-vec2 seamed(float d, float w) { float a = fwidth(d) + 1e-5; float k = 1.0 - smoothstep(w * 0.5 - a * 0.5, w * 0.5 + a, abs(d)); return vec2(k * min(1.0, w / a), hill(d, w * 1.6)); }
-float stitch(float d, float along) {
-  float a = fwidth(d) + 1e-5, b = fwidth(along * 230.0);
-  float line = (1.0 - smoothstep(0.0005, 0.0005 + a, abs(d))) * min(1.0, 0.0011 / a);
-  return line * mix(smoothstep(0.30, 0.42, abs(fract(along * 230.0) - 0.5)), 0.45, smoothstep(0.3, 1.0, b));
+// the nearest row of stitches (how far off, where along it) and the nearest seam: whatever has them says so, and they're drawn once
+float sOff = 1.0, sAlong = 0.0, sSeam = 1.0;
+void row(float d, float along) { d = abs(d); if (d < sOff) { sOff = d; sAlong = along; } }
+/** two rows beside an edge that's d away (m) */
+void rows(float d, float along) { row(abs(d - 0.0054) - 0.0028, along); }
+void seam(float d) { sSeam = min(sSeam, abs(d)); }
+/** x how much of a stitch is here, y how much of a seam; px: how big a pixel is (m) */
+vec2 sewn(float px) {
+  vec2 k = (1.0 - smoothstep(vec2(0.0005, 0.0006), vec2(0.0005, 0.0006) + px, vec2(sOff, sSeam))) * min(vec2(1.0), vec2(0.0011, 0.0014) / px);
+  return vec2(k.x * mix(1.0 - smoothstep(0.32, 0.40, abs(fract(sAlong * 230.0) - 0.5)), 0.72, smoothstep(0.3, 1.0, px * 230.0)), k.y);
+}
+float oval(vec2 p, vec2 r) { p /= r; return exp(-dot(p, p)); }
+/** a strap of it, a belt's loop: sewn along both its edges, and those worn (x: across it, -1 to 1) */
+vec3 strap(float x, float along) { row((abs(x) - 0.56) * 0.005, along); return vec3(0.10 + 0.55 * smoothstep(0.72, 0.95, abs(x)), 0.0, 0.0); }
+/** what makes trousers of denim jeans: x where they've worn pale (down the thighs, the knees, the seat, in creases that fan out to the hips,
+ * along every edge), y how high it stands (m), z the rivets; and their seams and stitches. ridge: 1 on top of a fold, 0 down in it */
+vec3 jeans(vec3 p, vec3 n, Spot o, float ridge) {
+  // (from the hips' widest: the belt's 0.046 above it, the legs part 0.07 below)
+  float ax = abs(p.x), y = p.y - uFrame.w - 0.040, side = n.x * sign(p.x);
+  float leg = ax - uFrame.z - 0.088 * max(0.0, -0.040 - y);
+  float front = smoothstep(0.10, 0.60, n.z), rear = smoothstep(0.10, 0.60, -n.z);
+  float worn = front * 0.95 * exp(-leg * leg / 0.0016) * smoothstep(0.010, -0.120, y) * smoothstep(-0.400, -0.220, y);
+  worn += front * 0.85 * oval(vec2(leg, y + 0.430), vec2(0.040, 0.052)) * mix(0.45, 1.0, ridge);
+  worn += rear * 0.60 * oval(vec2(ax - 0.076, y + 0.034), vec2(0.052, 0.062));
+  worn += rear * 0.70 * oval(vec2(leg, y + 0.440), vec2(0.050, 0.060)) * smoothstep(0.55, 0.95, ridge);
+  float rise = 0.0, rivet = 0.0;
+  if (y > -0.14 && front > 0.0) {
+    // creases from sitting
+    vec2 c = vec2(ax + 0.012, y + 0.088);
+    float r = length(c);
+    vec4 t = (vec4(atan(c.y, c.x) + 0.05 * sin(r * 46.0 + sign(p.x))) - vec4(0.100, 0.335, 0.570, 0.805)) * vec4(25.0, 20.0, 25.0, 20.0);
+    worn += front * 0.62 * dot(exp(-t * t), vec4(1.0)) * smoothstep(0.050, 0.085, r) * smoothstep(0.185, 0.125, r);
+  }
+  worn *= 0.72 + 0.56 * vnoise(vec2(p.x * 70.0 + p.z * 40.0, p.y * 19.0));
+  if (y > -0.15 && y < 0.060) {
+    float edge = 1.0;
+    if (y < -0.11) seam(p.x - (p.z > 0.0 ? 0.0015 : 0.0));
+    else if (p.z > 0.0) {
+      // the fly: it closes left over right, and is sewn down in a curve
+      float u = -p.x, low = y + 0.026;
+      if (u > 0.0) {
+        float d = low > 0.0 ? u - 0.027 : (length(vec2(u / 0.027, low / 0.036)) - 1.0) * 0.030, al = low > 0.0 ? y : atan(u, -low) * 0.030;
+        row(d, al);
+        row(d + 0.0056, al);
+      }
+      seam(p.x - 0.0015);
+      edge = abs(p.x - 0.0035) + 0.1 * step(y, -0.060);
+      rise = 0.0012 * smoothstep(0.0025, 0.0005, p.x) * smoothstep(-0.034, -0.014, p.x) * smoothstep(-0.078, -0.046, y);
+      // the front pockets: a curved edge, what's behind it, and on the right a small one inside
+      if (side < 0.97 && y < 0.048) {
+        float q = length(vec2(ax - 0.150, y - 0.052)) - 0.064;
+        rows(q, atan(y - 0.052, ax - 0.150) * 0.064);
+        seam(q + 0.0006);
+        edge = min(edge, abs(q - 0.0010));
+        rise -= 0.0014 * (1.0 - smoothstep(-0.0006, 0.0008, q));
+        if (q < 0.0 && p.x > 0.0) { rows(0.027 - y, ax); seam(y - 0.0275); rise += 0.0008 * smoothstep(0.0280, 0.0268, y); }
+        rivet = 1.0 - smoothstep(0.0036, 0.0044, min(length(vec2(ax - 0.0805, y - 0.0385)), length(vec2(ax - 0.1335, y + 0.0160))));
+      }
+    } else {
+      // behind: two pockets, and round them the yoke and the seam down the middle
+      float k = y - 0.006 - 0.17 * ax, u = ax - 0.071 - 0.07 * y;
+      float q = max(max(abs(u) - 0.0345 - 0.05 * (y + 0.040), y + 0.004), 0.42 * abs(u) - 0.083 - y);
+      if (q < 0.0) { rows(-q, y + u * 0.8); row(y + 0.0175, u); }
+      else { rows(p.x, y); rows(k, ax); seam(p.x); seam(k); }
+      seam(q - 0.0008);
+      edge = abs(q + 0.0010);
+      rise = mix((0.0009 * smoothstep(-0.0008, 0.0008, k) + 0.0007 * smoothstep(-0.0008, 0.0008, p.x)) * smoothstep(-0.110, -0.085, y), 0.0022, smoothstep(0.0007, -0.0007, q));
+    }
+    // (an edge wears first)
+    worn = max(worn, 0.75 * hill(edge, 0.0014));
+  }
+  // down the outside
+  if (y > -0.12 && side > 0.5) { seam(p.z); rows(p.z, y); }
+  if (rivet > 0.0) { sOff += rivet; sSeam += rivet; }
+  return vec3(clamp(worn, 0.0, 1.0), rise + rivet * 0.0012, rivet);
 }
 
 /** a pattern at uv (m): how much of its colour shows, and in y how much it stands out; px: how big a pixel is there (m), which is all it's
- * softened by where two stretches of cloth meet and uv jumps */
-vec2 patterned(int kind, vec2 uv, float size, float px) {
+ * softened by where two stretches of cloth meet and uv jumps; tilt: how much further it is down the cloth than straight down (1: it hangs) */
+vec2 patterned(int kind, vec2 uv, float size, float px, float tilt) {
   vec2 q = uv / size;
   vec2 fw = min(fwidth(q), vec2(1.7 * px / size)) + 1e-5;
   float a = max(fw.x, fw.y);
@@ -148,7 +244,7 @@ vec2 patterned(int kind, vec2 uv, float size, float px) {
   }
   if (kind == 2) {
     vec2 c = q; c.x += 0.5 * mod(floor(c.y), 2.0);
-    return vec2(1.0 - smoothstep(0.24 - a, 0.24 + a, length(fract(c) - 0.5)), 0.0);
+    return vec2(1.0 - smoothstep(0.24 - a, 0.24 + a, length((fract(c) - 0.5) * vec2(1.0, tilt))), 0.0);
   }
   if (kind == 3) return vec2(1.0 - smoothstep(0.17 - a, 0.17 + a, abs(fract(q.y) - 0.5)), 0.0);
   if (kind == 4) {
@@ -168,7 +264,7 @@ vec2 patterned(int kind, vec2 uv, float size, float px) {
   }
   if (kind == 6) {
     vec2 c = q; c.x += 0.5 * mod(floor(c.y), 2.0);
-    vec2 f = fract(c) - 0.5;
+    vec2 f = (fract(c) - 0.5) * vec2(1.0, tilt);
     float t = atan(f.x, f.y), r = length(f);
     float w = abs(fract(t / 1.2566) - 0.5) * 1.2566;
     float star = r * cos(w) + r * sin(w) * 0.62 * -1.0;

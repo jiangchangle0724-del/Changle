@@ -92,15 +92,16 @@ def clay(P):
 
 def laid(v, n, t, under, least, near=None):
     """something that goes round the neck, brought out to where it lies on what's under it (a shape) instead of in it: no point of it within `near`
-    of another deeper than `least` off that; near None: each loose piece of it as a whole (a garland's flowers)"""
+    of another deeper than `least` off that; near a whole number: it's made of pieces of so many points each, and each goes as a whole (a
+    garland's flowers)"""
     was = quads.normals(v, t)
     v = v.copy()
     for _ in range(3):
         d = under(v)
         g = grad(under, v, 0.004)[0]
-        if near is None:
-            e = np.concatenate([t[:, :2], t[:, 1:]])
-            k, who = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(v), len(v))), directed=False)
+        if isinstance(near, int):
+            who = np.arange(len(v)) // near
+            k = who[-1] + 1
             low = np.full(k, 1e9)
             np.minimum.at(low, who, d)
             deep = np.exp(-(d - low[who]) / 0.003)

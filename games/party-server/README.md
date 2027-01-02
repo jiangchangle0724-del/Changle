@@ -584,8 +584,13 @@ Everybody's models are made by code, in Python 3.11 (`pip install bpy numpy pill
   the camera compares people with it. `head.py` makes the two heads (sixteen shapes the looks are blended from, lids that
   close over the ball, lashes, teeth), a file each; `hair.py` grows every hairstyle strand by strand from the scalp; `bare.py` is what shows of
   the skin in each suit, and the socks. The clothes are cut as distances round a plain clay figure (`figure.py`, `clothes.py`,
-  `hats.py`, `shoes.py`, `hand.py`), lapels, collars, sashes and the like as real sheets of cloth (`tailor.py`), and carried to the two bodies by one smooth field
-  (`fit.py`), trouser legs and sleeves then falling straight instead of following the limb in (`Fall`). Simplified
+  `hats.py`, `hand.py`), lapels, collars, pockets, sashes and the like as real sheets of cloth (`tailor.py`), every hem and every sleeve's end turned in
+  (`turned_up` in `clothes.py`), belts and ribbed hems drawn tight round whatever they hold (`Belt`), which comes out from under them along a clean line (`cinched` in `suit.py`), and carried to the two bodies by one smooth field
+  (`fit.py`), trouser legs and sleeves then falling straight instead of following the limb in (`Fall`). What's sewn on tells the painter how far each of its points is from
+  its edge, and `teacher.ts` draws the stitches there; jeans' pockets, seams and worn places are all drawn (`jeans` in `weave.ts`), and prints are
+  laid out as on the flat cloth a piece is cut from (`cutFrom`). Shoes (`shoes.py`) are made of a shoe's own pieces: an upper over a last, a surface
+  that's known everywhere (`Last`), its caps, stays, counters and stripes cut out of that with their stitches, laces from side to side, a sole with its wall
+  and its tread; they keep clear of each person's own foot, and what's in them isn't drawn. Simplified
   (`thin.mjs`: `npm install --no-save meshoptimizer` here first), given their light in the folds, hung on 64 bones (`rig.py`) and packed
   (`suit.py`). `art/coach/all.sh` makes both heads and every suit, two at a time, in about a quarter of an hour; `all.sh <suits…>`
   only those, half a minute each (`PYTHON=` for the Python to use). `python head.py girl quick` tries a face in two seconds. `build.py` lists

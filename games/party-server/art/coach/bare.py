@@ -157,8 +157,12 @@ def pieces(sex, covers, glove, sock=0.0, feet=False):
     deep = np.array([0.0015 + 0.0025 * all(hid[j] for j in head.NB[i]) if hid[i] and i in head.NB else 0.0 for i in range(H.N)])
     # (a centimetre and a half further in under the cloth than its edge)
     far = hid.copy()
-    for _ in range(2):
-        far = far & np.array([all(hid[j] for j in head.NB[i]) if i in head.NB else True for i in range(H.N)])
+    # (less of it below a bare armpit, and further in: an arm that hangs pushes the skin there out)
+    pit = (np.abs(w[:, 0]) > 0.085) & (np.abs(w[:, 0]) < 0.200) & (w[:, 1] > 1.13) & (w[:, 1] < 1.30)
+    deep = deep + np.where(pit & (deep > 0), 0.0045, 0)
+    for k in range(2):
+        ring = far & np.array([all(hid[j] for j in head.NB[i]) if i in head.NB else True for i in range(H.N)])
+        far = np.where(pit, far, ring) if k else ring
         hid = far
     body = np.array(H.BODY)
     up = head.collar(w)
@@ -166,7 +170,7 @@ def pieces(sex, covers, glove, sock=0.0, feet=False):
     rim = np.zeros(H.N, bool)
     rim[np.intersect1d(body[up], body[~up])] = True
     lap = up & rim[body].any(1)
-    see = ~far[body].all(1) & (~up | lap) & (w[body][:, :, 1].mean(1) < F.NECK_AT[1] + 0.08) & (feet or w[body][:, :, 1].min(1) > 0.045)
+    see = ~far[body].all(1) & (~up | lap) & (w[body][:, :, 1].mean(1) < F.NECK_AT[1] + 0.08) & (feet or w[body][:, :, 1].min(1) > -0.012)
     hand = H.W[:, [i for i, b in enumerate(H.BN) if b.startswith(("wrist", "meta", "finger"))]].sum(1)
     if glove:
         see &= ~((hand[body].mean(1) > 0.5) & (w[body][:, :, 0].mean(1) > 0))

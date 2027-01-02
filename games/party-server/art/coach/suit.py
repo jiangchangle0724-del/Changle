@@ -24,11 +24,15 @@ class Piece:
     """name; slot: which colour it takes; f: its shape; box and step to look for it with; about how many
     triangles; hang: points -> weights; aux: points -> [x, y, z, across] and along (hair's run, ribs' round)"""
 
+    hides = None  # a shape of its own for what it hides of the skin and of what goes down inside it (a shoe)
     made = None  # points, normals and triangles given outright (a skirt's pleats), instead of looked for
     fit = None  # cut on the clay figure: how it's fitted to the body it's on (fit.py)
     on = None  # it goes round the neck: [what it lies on, how deep in that it may sink, how stiff it is] (fit.laid)
     even = 0  # how far round each point its weights are evened out (m)
     under = None  # what lies over it, as a distance (on the clay figure), and how that hangs: under it it's drawn in, hangs the same and ends out of sight
+    belts = ()  # the belts and bands it's in under (clothes.Belt)
+    full = 0  # how much of a tucked in top there is over its belt (1: a loose shirt)
+    rides = None  # the garment it's sewn on, that does
     falls = None  # how taut it falls down the limb it's on ("leg" or "arm", 0 to 1: fit.Fall); the first of a suit's pieces for each says for the rest
     ready = None  # everything given outright (skin, hair): dict(v, n, t, w, and for hair aux, ao, seed)
 
@@ -66,8 +70,97 @@ def model(p):
     return proto.mesh(p.f, p.lo, p.hi, p.step)
 
 
-def finish(p, v, t):
+def split(f, v, t, near, worn, rounds=3):
+    """where a garment is drawn in under what's sewn on it (near: how far off that is), its light triangles span the dip and come through:
+    each side of one that runs clear of the surface gets a point in its middle. worn: the same points on the person, whose hollows aren't
+    all the clay figure's"""
+    for _ in range(rounds):
+        e = np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), axis=1)
+        e, back = np.unique(e, axis=0, return_inverse=True)
+        mid = (v[e[:, 0]] + v[e[:, 1]]) / 2
+        k = np.flatnonzero((np.linalg.norm(v[e[:, 0]] - v[e[:, 1]], axis=1) > 0.0030) & (near(mid) < 0.0060))
+        if not len(k):
+            break
+        m, n = clay.settle(f, mid[k], 3)
+        own, back_ = np.unique(e[k], return_inverse=True)
+        w, back_ = worn(v[own], clay.settle(f, v[own], 1)[1])[0], back_.reshape(-1, 2)
+        q, n = worn(m, n)
+        high = (((w[back_[:, 0]] + w[back_[:, 1]]) / 2 - q) * n).sum(1) > 0.0004
+        k, m = k[high], m[high]
+        if not len(k):
+            break
+        new = np.full(len(e), -1)
+        new[k] = len(v) + np.arange(len(k))
+        v, t = np.concatenate([v, m]), halved(t, new[back.reshape(-1)].reshape(3, -1).T)
+    return v, t
+
+
+def halved(t, m):
+    """triangles some of whose sides have a new point on them (m: which, for each triangle's sides ab, bc, ca; -1: none)"""
+    out = [t[(m < 0).all(1)]]
+    for (a, b, c), q in zip(t[(m >= 0).any(1)].tolist(), m[(m >= 0).any(1)].tolist()):
+        # (turned so that its first side is a split one, and the last isn't if only one isn't)
+        while q[0] < 0 or (q[2] >= 0 and min(q) < 0):
+            a, b, c, q = b, c, a, [q[1], q[2], q[0]]
+        ab, bc, ca = q
+        out.append([[a, ab, c], [ab, b, c]] if bc < 0 else [[a, ab, c], [ab, bc, c], [ab, b, bc]] if ca < 0 else [[a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]])
+    return np.concatenate([np.array(x, dtype=np.int64).reshape(-1, 3) for x in out])
+
+
+def blouses(v, belt, full, high=0.0):
+    """how far out a tucked in shirt falls over its belt's upper edge at these points (on it, or this far off it: a button)"""
+    q = v - np.array([belt.at[0], 0, belt.at[1]])
+    up, th = v[:, 1] - (belt.mid + belt.h - 0.0015), np.arctan2(q[:, 0], q[:, 2])
+    r, k = belt.out(th)
+    # (in soft gathers; in front its buttons hold it flat)
+    to = r + k * belt.h + full * (belt.thick * 0.9 + cloth.ramp(0.15, 0.60, np.abs(th)) * (0.0024 + 0.0022 * np.sin(13 * th + 2.0 * np.sin(3 * th + 1))))
+    return np.maximum(0, to - (np.hypot(q[:, 0], q[:, 2]) - high)) * cloth.ramp(-0.002, 0.005, up) * cloth.ramp(0.066, 0.008, up) * (up > 0)
+
+
+def cinched(v, n, t, belt, full=0.0):
+    """a garment drawn in under a belt: no further out than the belt's inner face from one of its edges to the other, with points along
+    both, so that it comes out from under it in a clean line; and falling over its upper edge a little (full)"""
+    low, high = belt.mid - belt.h + 0.0015, belt.mid + belt.h - 0.0015
+    off = lambda P: np.hypot(P[:, 0] - belt.at[0], P[:, 2] - belt.at[1])
+    for y in (low, high, *((high + 0.005, high + 0.012, high + 0.024, high + 0.040) if full else ())):
+        e = np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), axis=1)
+        e, back = np.unique(e, axis=0, return_inverse=True)
+        a, b = v[e[:, 0], 1] - y, v[e[:, 1], 1] - y
+        k = np.flatnonzero((a * b < 0) & (np.minimum(np.abs(a), np.abs(b)) > 0.0003) & (np.maximum(off(v[e[:, 0]]), off(v[e[:, 1]])) < 0.24))
+        if len(k):
+            f = (a[k] / (a[k] - b[k]))[:, None]
+            new = np.full(len(e), -1)
+            new[k] = len(v) + np.arange(len(k))
+            m = n[e[k, 0]] * (1 - f) + n[e[k, 1]] * f
+            v, n = np.concatenate([v, v[e[k, 0]] * (1 - f) + v[e[k, 1]] * f]), np.concatenate([n, m / np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-9)])
+            t = halved(t, new[back.reshape(-1)].reshape(3, -1).T)
+    q = v - np.array([belt.at[0], 0, belt.at[1]])
+    r, k = belt.out(np.arctan2(q[:, 0], q[:, 2]))
+    r = r + k * (v[:, 1] - belt.mid) - 0.0004
+    far = np.where((v[:, 1] > low - 0.0004) & (v[:, 1] < high + 0.0004), np.minimum(1, r / np.maximum(off(v), 1e-6)), 1)
+    if full:
+        outer = (n[:, [0, 2]] * q[:, [0, 2]]).sum(1) > 0
+        far = np.where(outer & (v[:, 1] > high), 1 + blouses(v, belt, full) / np.maximum(off(v), 1e-6), far)
+    w = np.column_stack([belt.at[0] + q[:, 0] * far, v[:, 1], belt.at[1] + q[:, 2] * far])
+    moved = far > 1 + 1e-6
+    if moved.any():
+        # (which way it faces now)
+        f = np.cross(w[t[:, 1]] - w[t[:, 0]], w[t[:, 2]] - w[t[:, 0]])
+        m = np.zeros_like(w)
+        for i in range(3):
+            np.add.at(m, t[:, i], f)
+        m /= np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-12)
+        near = (w[:, 1] > high - 0.0005) & (w[:, 1] < high + 0.062) & ((m * n).sum(1) > 0)
+        n = np.where(near[:, None], m, n)
+    return w, n, t
+
+
+def finish(p, v, t, near=None):
+    """settled on its shape again once it's light; near: how far off anything sewn on it is"""
     v, n = clay.settle(p.f, v, 3)
+    if near is not None:
+        v, t = split(p.f, v, t, near, p.fit.carry)
+        v, n = clay.settle(p.f, v, 1)
     a, b, c = v[t[:, 0]], v[t[:, 1]], v[t[:, 2]]
     face = np.cross(b - a, c - a)
     flip = np.einsum("ij,ij->i", face, n[t].mean(1)) < 0
@@ -238,13 +331,28 @@ def build(name, pieces, extra, skin=None, bare=None):
     print("  modelled", round(time.time() - t0, 1), flush=True)
     lean = iter(thin([(*d, p.tris) for p, d in zip(pieces, dense) if d is not None]))
     parts, falls = [], {}
+    # (what's sewn on each garment, on the clay figure: every half a millimetre or so of it)
+    sewn = {}
+    for p in pieces:
+        if p.made is not None and isinstance(p.fit, fit.Fit):
+            v, _, t = p.made()
+            sewn.setdefault(id(p.fit), []).append(np.concatenate([v, v[t].mean(1)]))
+    sewn = {k: cKDTree(np.concatenate(q)) for k, q in sewn.items()}
     for p in pieces:
         if p.ready is not None:
             r = p.ready
             k = len(r["v"])
             parts.append(dict(name=p.name, slot=p.slot, v=r["v"], n=r["n"], t=r["t"], w=r["w"], aux=r.get("aux", np.zeros((k, 5))), ao=r.get("ao"), seeds=r.get("seed", np.zeros(k)), world=None))
             continue
-        v, n, t = p.made() if p.made is not None else finish(p, *next(lean))
+        on = sewn.get(id(p.fit)) if p.made is None else None
+        v, n, t = p.made() if p.made is not None else finish(p, *next(lean), None if on is None else lambda P: on.query(P, distance_upper_bound=0.01)[0])
+        for b in p.belts:
+            v, n, t = cinched(v, n, t, b, p.full)
+        if p.rides is not None and p.rides.full:
+            # (a shirt's buttons go where it goes)
+            for b in p.rides.belts:
+                q = v - np.array([b.at[0], 0, b.at[1]])
+                v = v + q * [1, 0, 1] * (blouses(v, b, p.rides.full, p.rides.f(v)) / np.maximum(np.hypot(q[:, 0], q[:, 2]), 1e-6))[:, None]
         # (on the clay figure; and on the person)
         v0, n0, world = v, n, p.world()
         if p.under is not None:
@@ -263,6 +371,10 @@ def build(name, pieces, extra, skin=None, bare=None):
                     falls[limb] = fit.Fall(v, *dict(leg=(cloth.LEG, 0.06), arm=(cloth.ARM, 0.05))[limb], k)
                 v, n = falls[limb].carry(v, n)
         aux = np.zeros((len(v), 5)) if p.aux is None else p.aux(v0)
+        if p.aux is None and p.slot in ("top", "inner"):
+            # (tucked in under a belt: a raised thigh doesn't push that out through what's over it)
+            for b in p.belts:
+                aux[:, 1] = np.minimum(aux[:, 1], -cloth.ramp(b.mid + b.h, b.mid, v0[:, 1]))
         if p.place is not None:
             # its own frame -> the model's (mirrored for the left)
             at, R, flip = p.place
@@ -273,20 +385,34 @@ def build(name, pieces, extra, skin=None, bare=None):
             if flip:
                 t = t[:, ::-1]
             world = lambda P, f=p.f, at=at, M=M: f((P - at) @ M)
+            hides = None if p.hides is None else lambda P, f=p.hides, at=at, M=M: f((P - at) @ M)
         w = p.hang(v0 if p.fit is not None else v)
         if p.under is not None:
             w = w * (1 - under)[:, None] + hangs(v0) * under[:, None]
         if p.even:
             w = evened(w, v0, p.even)
-        parts.append(dict(name=p.name, slot=p.slot, v=v, n=n, t=t, w=w, aux=aux, world=world, f=p.f, cut=(v0, n0) if isinstance(p.fit, fit.Fit) else None, seeds=np.full(len(v), (p.seed * 37) & 255)))
+        parts.append(dict(name=p.name, slot=p.slot, v=v, n=n, t=t, w=w, aux=aux, world=world, hides=hides if p.place is not None and p.hides is not None else None, f=p.f, cut=(v0, n0) if isinstance(p.fit, fit.Fit) else None, over=p.made is not None, seeds=np.full(len(v), (p.seed * 37) & 255)))
     print("  hung", round(time.time() - t0, 1), flush=True)
     if bare is not None:
         k = [q for q in parts if q["world"] is not None]
-        for slot, r in zip(("skin", "nail", "sock"), bare([(q["world"], q["v"].min(0) - 0.01, q["v"].max(0) + 0.01, False) if q["cut"] is None else (q["f"], q["cut"][0].min(0) - 0.01, q["cut"][0].max(0) + 0.01, True) for q in k])):
+        for slot, r in zip(("skin", "nail", "sock"), bare([(q.get("hides") or q["world"], q["v"].min(0) - 0.01, q["v"].max(0) + 0.01, False) if q["cut"] is None else (q["f"], q["cut"][0].min(0) - 0.01, q["cut"][0].max(0) + 0.01, True) for q in k])):
             if r is not None:
                 m = len(r["v"])
                 parts.append(dict(name=slot, slot=slot, v=r["v"], n=r["n"], t=r["t"], w=np.pad(r["w"], ((0, 0), (0, len(rig.BONES) - r["w"].shape[1]))), aux=np.zeros((m, 5)), seeds=np.zeros(m), ao=r["ao"], free=r["free"], world=None))
+    # (what's down inside a boot isn't there at all: it can't come through as the ankle bends)
+    boots = [q for q in parts if q["name"].startswith("shaftfoot")]
+    for p in parts:
+        if boots and p["slot"] in ("pants", "sock", "sock2"):
+            deep = np.min([q["hides"](p["v"]) for q in boots], axis=0) < 0
+            p["t"] = p["t"][~deep[p["t"]].all(1)]
+    # (nor is a sock any way up inside a trouser leg)
+    low = min([q["v"][:, 1].min() for q in parts if q["name"] == "pants"], default=1.0)
+    for p in parts:
+        if p["name"] == "sock" and low < 0.30:
+            p["t"] = p["t"][~(p["v"][p["t"]][:, :, 1] > low + 0.035).all(1)]
     light(parts, skin)
+    # (what's sewn on or worn over the rest is drawn first: what it hides is then not drawn at all)
+    parts.sort(key=lambda q: not q.get("over"))
     print("  lit", round(time.time() - t0, 1), flush=True)
     pack(parts, extra, OUT / f"{name}.gz")
     print("  packed", round(time.time() - t0, 1), flush=True)

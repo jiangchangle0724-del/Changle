@@ -43,6 +43,7 @@ interface Uniforms {
   uTrunk: { value: Vector4 };
   uHems: { value: Vector4 };
   uFrame: { value: Vector4 };
+  uCone: { value: Vector3 };
   uStripe: { value: Vector4 };
   uPrint: { value: Texture | null };
   uPrintAt: { value: Vector4 };
@@ -86,10 +87,13 @@ vec3 outOfLegs(vec3 p, float over) {
     float r = mix(uLegs[i * 2].w, uLegs[i * 2 + 1].w, t) + uHang * (1.0 + 1.8 * ((i & 1) == 0 ? t : 1.0 - t)) + over;
     vec3 o = p - q;
     float l = length(o);
-    if (l < r) {
+    // (little by little, from a few millimetres off it: cloth goes over a thigh in a curve, with no corner where it begins to touch)
+    float h = clamp(0.5 + (r - l) / 0.020, 0.0, 1.0);
+    if (h > 0.0) {
       vec3 mid = vec3(q.x * 0.55, q.y, q.z - 0.02);
       vec3 n = normalize(o + (p - mid) * 0.35 + 1e-5);
-      p = q + n * r;
+      float far = mix(l, r, h) + 0.010 * h * (1.0 - h), b = dot(o, n);
+      p += n * (sqrt(max(0.0, b * b + far * far - l * l)) - b);
     }
   }
   return p;
@@ -126,6 +130,8 @@ float deep = 1.0;
 float soft = 0.0;
 float rough = vMat.x;
 vec3 tilt = vec3(0.0);
+float bare = 0.0; // metal on cloth: a rivet
+float spark = 1.0; // a sequin, and not what's between
 bool woven = stuff == 3 || stuff == 7 || stuff == 8 || stuff == 9;
 if (stuff == 1) {
   // skin: redder where the bones are near it (knees, elbows, knuckles, fingertips), paler between
@@ -143,15 +149,45 @@ if (stuff == 1) {
   float th = atan(vRun.y, vRun.x) * vRun.w * 127.0;
   float fine = clamp(1.4 - fwidth(th) * 0.75, 0.0, 1.0);
   base *= 0.86 + 0.14 * cos(th) * fine + 0.05 * (1.0 - fine);
+} else if ((stuff == 0 || stuff == 5) && vRun.w < -0.75) {
+  if (vRun.z > 0.5) {
+    // a flower: yellow deep inside, a crease down the middle of each petal, paler towards its edge
+    float u = vRun.x, v = abs(vRun.y);
+    base = mix(base, base * 0.74, (1.0 - smoothstep(0.02, 0.30, v)) * smoothstep(1.0, 0.5, u) * 0.8);
+    base = mix(base, mix(base, vec3(1.0), 0.35), smoothstep(0.55, 1.0, max(u, v)) * 0.6);
+    base = mix(vec3(0.98, 0.62, 0.06), base, smoothstep(0.16, 0.46, u));
+    rough = 0.68;
+  } else {
+    // a button: four holes and the thread through them
+    vec2 b = abs(vRun.xy);
+    float a = fwidth(vRun.x) + fwidth(vRun.y) + 1e-5;
+    float hole = 1.0 - smoothstep(0.085 - a * 0.5, 0.100 + a, length(b - 0.20));
+    float thread = (1.0 - smoothstep(0.050, 0.060 + a, abs(b.y - 0.20))) * (1.0 - smoothstep(0.19, 0.20 + a, b.x));
+    base = mix(base * (1.0 - 0.80 * hole), mix(base, vec3(0.9), 0.35) * 0.85, thread);
+    hgt = -0.0005 * hole;
+  }
+} else if (stuff == 0 && vRun.w < -0.25) {
+  // leather: two rows of stitches along each piece's edge, lighter than it if it's dark
+  float e = vRun.z * 0.020, a = max(length(dFdx(vRest)), length(dFdy(vRest))) + 1e-5;
+  rows(e + 0.0014, dot(vRest, vec3(0.70, 1.0, 0.85)));
+  float s = sewn(a).x * smoothstep(0.08, 0.34, abs(dot(normalize(vNormal), normalize(vViewPosition))));
+  base = mix(base, base * 0.55 + 0.16 * (1.0 - dot(base, vec3(0.3, 0.6, 0.1))), s * 0.8);
+} else if (stuff == 5 && vRun.w < -0.25) {
+  // a zip: its teeth, one side's between the other's, on a dark tape
+  float e = vRun.z * 0.020, k = vRest.y * 380.0 + step(0.0, vRest.x) * 0.5, a = fwidth(vRest.y) * 380.0;
+  float tooth = smoothstep(0.0016, 0.0022, e) * mix(smoothstep(0.30, 0.22, abs(fract(k) - 0.5)), 0.5, smoothstep(0.25, 0.8, a));
+  base *= mix(0.30, 1.15, tooth);
+  hgt = tooth * 0.0006;
+  rough = mix(0.75, rough, tooth);
 }
 if (uStripe.w > 0.5) {
   // down the outside of each sleeve and leg
-  bool sleeve = vRest.y > 1.02 && abs(vRest.x) > 0.13;
+  bool sleeve = vRest.y > 1.02 && abs(vRest.x) > 0.13 && dot(vec2(abs(vRest.x), vRest.y) - uFrame.xy, vec2(0.469, 0.883)) > -0.075;
   bool leg = vRest.y < 0.93;
   float side = (stuff == 3 || stuff == 7) && sleeve ? smoothstep(0.25, 0.45, vRestN.y) : (stuff == 3 || stuff == 7 || stuff == 8) && leg ? smoothstep(0.30, 0.55, vRestN.x * sign(vRest.x)) : 0.0;
   if (side > 0.0) {
     float z = vRest.z + 0.004;
-    float k = uStripe.w > 2.5 ? max(band(z, 0.0058), band(abs(z) - 0.0170, 0.0058)) : uStripe.w > 1.5 ? band(abs(z) - 0.0100, 0.0062) : band(z, 0.0100);
+    float k = uStripe.w > 2.5 ? max(band(z - 0.0060, 0.0098), band(z + 0.0150, 0.0036)) : uStripe.w > 1.5 ? band(abs(z) - 0.0100, 0.0062) : band(z, 0.0100);
     base = mix(base, uStripe.rgb, side * k);
   }
 }
@@ -172,17 +208,12 @@ if (woven) {
   vec2 c = fine ? creased(part, sp, vRest, 1.7 + sp.side * 2.3) : vec2(0.0, 1.0);
   hgt = c.x * vWear.w;
   deep = mix(1.0, c.y, min(1.0, vWear.w));
-  vec2 uv = vec2(sp.round * (part == 3 ? 0.200 : sp.thick), sp.along);
-  if (part == 2 && sp.limb == 2) uv = vec2(sp.side * (0.115 - (sp.round - 1.5708) * sp.thick), 1.40 - uFrame.w + sp.along); // on from the trunk's
   int kind = int(vWear.y + 0.5);
-  if (part == 1 && sp.limb == 0) {
-    // over the top of the shoulders the cloth runs on from front to back, and is joined along the ridge
-    float top = smoothstep(0.45, 0.85, vRestN.y) * smoothstep(1.28, 1.34, vRest.y), rear = vRest.z + 0.015;
-    uv.x = mix(uv.x, rear > 0.0 ? vRest.x : sign(vRest.x) * (0.402 - abs(vRest.x)), top);
-    uv.y -= smoothstep(1.28, 1.35, vRest.y) * max(0.0, 0.093 - abs(rear));
-  }
+  float px = max(length(dFdx(vRest)), length(dFdy(vRest))) + 1e-5;
+  // (only what's printed on it, or sewn all over it, needs to know where on the flat cloth this is)
+  vec2 uv = kind > 0 || stuff == 9 || part == 2 ? cutFrom(part, sp, vRest, vRestN) : vec2(sp.round * sp.thick, sp.along);
   if (kind > 0 && kind != 5) {
-    vec2 pt = patterned(kind, uv, vWear.z, max(length(dFdx(vRest)), length(dFdy(vRest))));
+    vec2 pt = patterned(kind, uv, vWear.z, px, part == 1 && sp.limb == 0 ? inversesqrt(max(0.25, 1.0 - vRestN.y * vRestN.y)) : 1.0);
     base = mix(base, vInk.rgb, pt.x * vInk.a * (1.0 - badge));
     hgt += pt.y * 0.0006 * (1.0 - badge);
   }
@@ -191,40 +222,51 @@ if (woven) {
     vec2 q = uv / 0.0062; q.x += 0.5 * mod(floor(q.y), 2.0);
     vec2 id = floor(q);
     float far = smoothstep(0.5, 1.6, max(fwidth(q.x), fwidth(q.y)));
-    tilt = (vec3(rnd2(id), rnd2(id + 17.3), rnd2(id + 41.7)) - 0.5) * mix(1.15, 0.30, far);
     float disc = 1.0 - smoothstep(0.42, 0.52, length(fract(q) - 0.5));
+    // (each is round: what shows between them doesn't flash)
+    spark = mix(disc, 0.78, far);
+    tilt = (vec3(rnd2(id), rnd2(id + 17.3), rnd2(id + 41.7)) - 0.5) * mix(1.15 * disc, 0.30, far);
     base *= mix(mix(0.30, 0.72 + 0.62 * rnd2(id + 7.1), disc), 0.80, far);
   } else if (fine) {
     float t = threads(stuff, uv);
     hgt += (t - 0.5) * 0.00010;
     base *= 1.0 + (t - 0.5) * (stuff == 8 ? 0.34 : 0.14);
     if (stuff == 8) {
-      // denim: uneven yarn down its length, worn paler on the thighs and the knees
+      // denim: uneven yarn down its length, deep blue where nothing has rubbed it
       float slub = vnoise(vec2(uv.x * 640.0, uv.y * 26.0)) * 0.6 + vnoise(vec2(uv.x * 230.0, uv.y * 12.0 + 7.0)) * 0.4;
-      base *= 0.86 + 0.28 * slub;
+      base *= 0.82 + 0.36 * slub;
       if (part == 2) {
-        float worn = (hill(sp.along - 0.20, 0.13) * 0.9 + hill(sp.along - 0.405, 0.065)) * smoothstep(0.1, 0.9, sin(sp.round)) * step(1.5, float(sp.limb));
-        base = mix(base, base * 1.22 + 0.055, worn * (0.45 + 0.55 * c.y));
+        vec3 j = vRun.w > 0.5 ? strap(vRun.x, vRest.y) : jeans(vRest, vRestN, sp, c.y);
+        float grey = dot(base, vec3(0.25, 0.60, 0.15));
+        base = mix(base, mix(base, vec3(grey), 0.38) * 2.5 + vec3(0.050, 0.056, 0.066), j.x * 0.72);
+        base = mix(base, vec3(0.62, 0.27, 0.12), j.z);
+        rough = mix(rough, 0.34, j.z);
+        bare = j.z;
+        hgt += j.y;
       }
     }
-    // where it's sewn together
-    vec2 sm = vec2(0.0);
-    float sew = 0.0;
-    if (part == 1) {
-      if (sp.limb == 1) {
-        sm = max(sm, seamed(sp.along - 0.002, 0.0016) * smoothstep(-0.3, 0.2, cos(sp.round)));
-        if (uHems.y < 0.40) sew = max(sew, stitch(uHems.y - sp.along - 0.0150, sp.round * 0.055));
-      } else {
-        sm = max(sm, seamed((abs(sp.round) - 1.5708) * 0.12, 0.0014) * step(vRest.y, uFrame.y - 0.10));
-        if (uHems.x > 0.0) { sew = max(sew, stitch(vRest.y - uHems.x - 0.0170, sp.round * 0.13)); sew = max(sew, stitch(vRest.y - uHems.x - 0.0215, sp.round * 0.13)); }
-      }
+    // where it's sewn together: seams, and the rows of stitches beside them
+    if (vRun.w < -0.25) {
+      // a hem, a pocket, a collar: one row along its edges, or two
+      float e = vRun.z * 0.020, al = dot(vRest, vec3(0.62, 1.0, 0.47));
+      if (vRun.w < -0.75) rows(e, al); else row(e - 0.0040, al);
+    } else if (part == 1) {
+      if (sp.limb == 1) { if (cos(sp.round) > -0.25) seam(sp.along + 0.0095); }
+      else if (vRest.y < uFrame.y - 0.10) seam((abs(sp.round) - 1.5708) * 0.12);
+      // (down the middle of a hood)
+      if (vRest.z < -0.140 && vRest.y > 1.24) seam(vRest.x);
     } else if (part == 2 && sp.limb == 2) {
-      sm = max(seamed(sp.round * sp.thick, 0.0016), seamed((3.1416 - abs(sp.round)) * sp.thick, 0.0014));
-      if (stuff == 8) sew = max(stitch(sp.round * sp.thick - 0.0052, sp.along), stitch(uHems.z - sp.along - 0.0180, sp.round * 0.06));
-    } else if (part == 3 && uHems.w > 0.0) sew = stitch(vRest.y - uHems.w - 0.0130, sp.round * 0.2);
-    base *= 1.0 - 0.52 * sm.x;
-    hgt -= 0.0011 * sm.y;
-    base = mix(base, stuff == 8 ? vec3(0.78, 0.42, 0.13) : base * 0.55, sew * 0.85);
+      seam(min(abs(sp.round), 3.1416 - abs(sp.round)) * sp.thick);
+      if (stuff == 8) {
+        if (legOf(vRest) > 0.08) row(sp.round * sp.thick - 0.0052, sp.along);
+        row(uHems.z - sp.along - 0.0180, sp.round * 0.06);
+      }
+    } else if (part == 3 && uHems.w > 0.0) row(vRest.y - uHems.w - 0.0130, sp.round * 0.2);
+    // (not where it turns away from you: a hair's breadth of it there would only flicker)
+    vec2 sw = sewn(px) * smoothstep(0.08, 0.34, abs(dot(normalize(vNormal), normalize(vViewPosition))));
+    base *= 1.0 - 0.52 * sw.y;
+    hgt -= 0.0011 * hill(sSeam, 0.0025);
+    base = mix(base, stuff == 8 ? vec3(0.78, 0.42, 0.13) : base * 0.55, sw.x * 0.85);
   }
   base *= mix(0.66, 1.05, deep);
 }
@@ -232,7 +274,7 @@ diffuseColor.rgb = base;`;
 
 const NORMAL = /* glsl */ `
 vec3 smoothN = normal;
-if (woven || stuff == 1) {
+if (woven || stuff == 1 || (stuff == 5 && vRun.w < -0.25) || (stuff == 0 && vRun.w < -0.75)) {
   normal = bumped(normal, vViewPosition, hgt, 1.0, faceDirection);
   if (stuff == 9) normal = normalize(normal + tilt);
 }`;
@@ -255,13 +297,15 @@ const LAST = /* glsl */ `
     vec3 N9 = normalize(smoothN + tilt * 0.9);
     vec3 L9 = normalize((viewMatrix * vec4(0.30, 0.80, 0.52, 0.0)).xyz);
     float f1 = pow(max(0.0, dot(N9, normalize(L + V))), 90.0), f2 = pow(max(0.0, dot(N9, normalize(L9 + V))), 90.0);
-    outgoingLight += (mix(vec3(1.0), base * 2.2, 0.45) * f1 + base * 2.6 * f2) * 1.15 * vTag.z;
+    outgoingLight += (mix(vec3(1.0), base * 2.2, 0.45) * f1 + base * 2.6 * f2) * 1.15 * spark * vTag.z;
   } else if (stuff == 3 || stuff == 4 || stuff == 8) {
     // the nap of cloth catches light along its edges
     float f = 1.0 - saturate(dot(smoothN, V));
     outgoingLight += base * f * f * f * 0.45 * vTag.z;
   }
   float edge = pow(1.0 - saturate(dot(smoothN, V)), 2.6);
+  // (hardly any of it gets in where the legs meet)
+  if (int(vWear.x + 0.5) == 2) edge *= 1.0 - 0.9 * exp(-vRest.x * vRest.x * 200.0 - (vRest.y - 0.79) * (vRest.y - 0.79) * 190.0);
   outgoingLight += mix(uRimA, uRimB, smoothstep(-0.35, 0.35, smoothN.x)) * edge * uRim * mix(0.30, 1.0, vTag.z) * (0.55 + 0.45 * smoothstep(-0.6, 0.5, smoothN.y)) * (stuff == 1 ? 0.62 : 1.0);
 }
 #include <opaque_fragment>`;
@@ -287,13 +331,19 @@ vRun = aRun;
     );
     s.vertexShader = s.vertexShader.replace("#include <skinning_vertex>", `#include <skinning_vertex>
 float hang = uMat[int(aTag.x * 255.0 + 0.5)].z;
-if (hang > 0.0 && position.y < 0.93) transformed = outOfLegs(transformed, hang - 0.001);`);
+float push = smoothstep(0.945, 0.925, position.y) * smoothstep(-1.0, -0.62, aRun.y);
+if (hang > 0.0 && push > 0.0) {
+  // (the strip a shirt's buttons are on goes as its middle does: it stays as wide as it is)
+  vec3 beside = aRun.y > 0.9 ? (bindMatrixInverse * (boneMatX * (bindMatrix * vec4(position.x, 0.0, 0.0, 0.0)))).xyz : vec3(0.0);
+  // (what's sewn on lies as far over the rest as it does when nothing pushes; what's under a belt stays there)
+  transformed = mix(transformed, outOfLegs(transformed - beside, hang - 0.001 + aRun.y * 0.0048) + beside, push);
+}`);
     s.fragmentShader = s.fragmentShader
       .replace("#include <common>", `#include <common>\n${FRAG}`)
       .replace("#include <lights_physical_pars_fragment>", LIGHT_PARS)
       .replace("#include <color_fragment>", COLOR)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = rough;\nskinSoft = soft;")
-      .replace("#include <metalnessmap_fragment>", "float metalnessFactor = vMat.y;")
+      .replace("#include <metalnessmap_fragment>", "float metalnessFactor = mix(vMat.y, 0.9, bare);")
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${NORMAL}`)
       .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance += base * glow + uFlash.rgb * uFlash.w;")
       .replace("#include <aomap_fragment>", LIGHT)
@@ -347,6 +397,7 @@ export class Teacher {
       uTrunk: { value: new Vector4(0, 0, 0, 1) },
       uHems: { value: hems },
       uFrame: { value: new Vector4(this.bones.rest("shR").x, this.bones.rest("shR").y, this.bones.rest("thR").x, this.bones.rest("thR").y) },
+      uCone: { value: coneOf(suit) },
       uStripe: { value: new Vector4() },
       uPrint: { value: null },
       uPrintAt: { value: new Vector4(1.16, 0.2, 0, 0) },
@@ -409,7 +460,9 @@ export class Teacher {
       const f = d.finish ?? FINISH[stuff];
       const c = new Color(d.color);
       this.u.uCol.value[i]!.set(c.r, c.g, c.b, f[2]);
-      this.u.uMat.value[i]!.set(f[0], f[1], name in HANGS ? HANGS[name]! + 0.001 : 0, STUFF.indexOf(stuff));
+      // (a jacket's ribbed hem is over the skirt under it)
+      const out = name in HANGS ? HANGS[name]! : name === "rib" && this.suit.slots.includes("skirt") ? 0.0024 : -0.001;
+      this.u.uMat.value[i]!.set(f[0], f[1], out + 0.001, STUFF.indexOf(stuff));
       const [pattern, ink, size, much] = d.all ?? ["plain", "#ffffff", 0.05, 0];
       const k = new Color(ink);
       this.u.uWear.value[i]!.set(PARTS.indexOf(COVERS[name] ?? "none"), PATTERNS.indexOf(pattern), size, stuff === "satin" ? 0.85 : stuff === "sequin" ? 0.5 : 1);
@@ -608,6 +661,20 @@ function hemsOf(suit: Suit): Vector4 {
   return h;
 }
 
+/** A skirt as the cone it comes nearest to: how high up its point would be, the sine and the cosine of how far it opens. */
+function coneOf(suit: Suit): Vector3 {
+  const skirt = suit.slots.indexOf("skirt"), P = suit.position;
+  let [n, y1, r1, yy, yr] = [0, 0, 0, 0, 0];
+  for (let i = 0; i < suit.tag.length / 4; i++) {
+    if (suit.tag[i * 4] !== skirt) continue;
+    const y = P[i * 3 + 1]!, r = Math.hypot(P[i * 3]! / 1.08, P[i * 3 + 2]! * 1.08);
+    n++; y1 += y; r1 += r; yy += y * y; yr += y * r;
+  }
+  if (!n || skirt < 0) return new Vector3(1.4, 0.3, 0.954);
+  const k = Math.max(0.05, -(n * yr - y1 * r1) / (n * yy - y1 * y1)), c = 1 / Math.hypot(1, k);
+  return new Vector3((r1 / n) / k + y1 / n, k * c, c);
+}
+
 /** which part of the body each of the files' colours covers */
 const COVERS: Record<string, Part> = { top: "top", inner: "top", pants: "pants", turnup: "pants", skirt: "skirt", apron: "skirt", apron2: "skirt", sock: "sock" };
 
@@ -615,5 +682,5 @@ const COVERS: Record<string, Part> = { top: "top", inner: "top", pants: "pants",
 const HANGS: Record<string, number> = { skirt: 0, apron: 0, top: 0, vest: 0, trim: 0.0015, sash: 0.007 };
 /** What each of the files' colours is made of, unless a costume says otherwise. */
 const DEFAULT: Record<string, Stuff> = {
-  skin: "skin", hair: "hair", glow: "glow", top: "cloth", pants: "cloth", inner: "cloth", skirt: "cloth", rib: "knit", rib2: "knit", metal: "metal", tie: "satin",
+  skin: "skin", hair: "hair", glow: "glow", top: "cloth", pants: "cloth", inner: "cloth", skirt: "cloth", rib: "knit", rib2: "knit", sock2: "knit", metal: "metal", tie: "satin",
 };
