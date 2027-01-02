@@ -15,7 +15,7 @@
 //   GET  /hang-on/r/CODE                    二维码的链接：手柄页，房间码填好
 //   /hang-on/、/hang-on/pad/、/hang-on/watch/ 页面（dist/hang-on，vite build；watch 是观众页，11-26）
 import { DurableObject } from 'cloudflare:workers';
-import { cutOff, doorOf, mayPass, Pace, sealed, SeatKeys, smallBody, tooFast } from '../../../../site/worker/guard';
+import { cutOff, doorOf, mayPass, Pace, sealed, SeatKeys, smallBody, smallBytes, tooFast } from '../../../../site/worker/guard';
 import { fileOf } from '../../../../site/worker/files';
 import { CODE_ALPHABET, CODE_RE, HOST_KEY_RE, LINE_ASK, LINE_OK, SEAT_ID_RE, type ClientMsg, type FatalKey, type ServerMsg } from '../net/protocol';
 import { browserOf, keepReport, makeLimiter, readReport, reportSummary, topFrame, type ReportIn, type ReportStore } from './reports';
@@ -252,8 +252,9 @@ function refused(why: string, req: Request, bytes: number): Response {
 
 /** 页面的一份报：收拾、截短，写进日志，放进盒子。 */
 async function report(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-  const text = await req.text().catch(() => '');
-  if (text.length > 8192) return new Response(null, { status: 413 });
+  const bytes = await smallBytes(req, 24_576);
+  const text = bytes ? new TextDecoder().decode(bytes) : '';
+  if (!bytes || text.length > 8192) return new Response(null, { status: 413 });
   let body: unknown;
   try {
     body = JSON.parse(text);

@@ -76,7 +76,7 @@ import { FLIP_MS, SLIP_MAX } from "../src/shared/engine/games/truth";
 import { fairSeats } from "../src/shared/truthFair";
 import { KING_TOSS_MS } from "../src/shared/engine/games/king";
 import { DECK_GROUPS as HEADS_DECK_GROUPS, HEADS_DECKS, NOTES } from "../src/data/postit";
-import { DEFAULT_SLICES, sliceLabel } from "../src/data/wheel";
+import { BUILT_IN, sliceLabel } from "../src/data/wheel";
 import { SHOW as WHEEL_SHOW } from "../src/shared/wheelSpin";
 import { SONG_ROWS } from "../src/data/songs";
 import { CAT_BIT, decoysFor, fourTitles, fromRow, inPool, moodOf, pickSong, poolSize, samePool, singersOf } from "../src/shared/songs";
@@ -113,7 +113,10 @@ function setup(n: number) {
   eng.flush();
   const events: RoomEvent[] = [];
   const act = (pid: string, a: Action) => {
+    const dice = seed;
     eng.act(pid, a);
+    // (命运转盘 deals other games onto its wheel every night: the tests after one that opens it mustn't feel that)
+    if (a.a === "start" && a.game === "wheel") seed = dice;
     const o = eng.flush();
     events.push(...o.events);
     return o;
@@ -129,6 +132,9 @@ function setup(n: number) {
   const pens = () => events.filter((e): e is PenaltyEvent => e.k === "penalty");
   return { eng, ids, act, g, view, advance, events, pens };
 }
+
+/** 命运转盘: where the slice with this id is on the wheel. */
+const sliceAt = (t: ReturnType<typeof setup>, id: string) => t.view<Extract<GameView, { id: "wheel" }>>("p0").slices.findIndex((x) => x.id === id);
 
 /** 命运转盘: the wheel stops, shows what it stopped on, and what that means begins. */
 function wheelLands(t: ReturnType<typeof setup>) {
@@ -4754,12 +4760,15 @@ test("dice + wheel", () => {
   seed = were;
   for (let i = 0; i < 18; i++) host.rand();
   t.act("p0", { a: "start", game: "wheel" });
-  t.act("p0", { a: "spin", scope: "wheel", index: 4, delta: 900, duration: 2 }); // "all"
+  t.act("p0", { a: "spin", scope: "wheel", index: sliceAt(t, "all"), delta: 900, duration: 2 });
   ok(t.view<Extract<GameView, { id: "wheel" }>>("p1").phase === "spinning", "wheel spinning");
   wheelLands(t);
   const last = t.pens().slice(-1)[0];
   ok(last && last.kind === "everyone" && last.who.length === 3, "everyone drinks slice");
 });
+// (how often a phone's old way of spinning rolls the dice depends on how many slices there are: the tests after this one
+// were written with the dice standing here)
+seed = 762_216_183;
 
 test("wheel: a table of one, a reworded slice, and reset mid-result", () => {
   // (the decks shuffle with the shared dice: left as found, so the tests after this one don't feel it)
@@ -4803,7 +4812,7 @@ test("wheel: a table of one, a reworded slice, and reset mid-result", () => {
   wheelLands(t);
   ok(v().phase === "result", "wheel: a sip shows as a result");
   t.g("p0", "reset");
-  ok(v().phase === "spin" && v().result === null && v().turn === "p2" && v().slices[1].label.zh === "喝一杯", `wheel: reset mid-result goes back to p2's spin (${v().phase})`);
+  ok(v().phase === "spin" && v().result === null && v().turn === "p2" && v().slices[sliceAt(t, "full")]?.label.zh === "喝一杯", `wheel: reset mid-result goes back to p2's spin (${v().phase})`);
 
   // the heat of the cards: mild until the host says spicy; only the host; the decks refill at the new heat
   ok(v().heat === 1, "wheel: the cards start mild");
@@ -13418,7 +13427,7 @@ test("custom penalty: no card, command or note tells anyone to drink", () => {
   // (in the king's orders people lie down and count down, and a bar or a hotel isn't a drink)
   const told = (x: { zh: string; en: string }) => /喝|酒(?!吧|店)|干杯/.test(x.zh) || /\b(drinks?|drank|drinking|sips?|downs? (it|the|a|your|their))\b/i.test(x.en);
   for (const c of KING_COMMANDS) ok(!told(commandText(c, true)), `king command without drinking (${commandText(c, true).zh})`);
-  for (const sl of DEFAULT_SLICES) ok(!drinks(sliceLabel(sl, true)), `wheel slice ${sl.id} without drinking (${sliceLabel(sl, true).zh})`);
+  for (const sl of BUILT_IN) ok(!drinks(sliceLabel(sl, true)), `wheel slice ${sl.id} without drinking (${sliceLabel(sl, true).zh})`);
   for (const d of [...DARES, ...FESTIVE.dare]) if (d.custom) ok(!drinks(promptText(d, true)), `dare without drinking (${promptText(d, true).zh})`);
   // the wheel of fate deals the mild cards as they are, so a drinking card is spicy and has a dry version
   // (told by its Chinese: "turned down" or "get down on one knee" isn't a drink)
@@ -13447,16 +13456,16 @@ test("custom penalty: no card, command or note tells anyone to drink", () => {
   const w = setup(3);
   w.act("p0", { a: "penalty", text: PEN });
   w.act("p0", { a: "start", game: "wheel" });
-  w.act("p0", { a: "spin", scope: "wheel", index: 0, delta: 900, duration: 2 }); // "sip"
+  w.act("p0", { a: "spin", scope: "wheel", index: sliceAt(w, "sip"), delta: 900, duration: 2 });
   wheelLands(w);
   let last = w.pens().slice(-1)[0];
   ok(last?.kind === "sip" && last.who.join() === "p0" && !last.note, `a sip slice is the spinner's penalty, and the stamp needs no more words (${last?.note?.zh})`);
   w.g("p0", "next");
-  w.act("p1", { a: "spin", scope: "wheel", index: 4, delta: 900, duration: 2 }); // "all"
+  w.act("p1", { a: "spin", scope: "wheel", index: sliceAt(w, "all"), delta: 900, duration: 2 });
   wheelLands(w);
   last = w.pens().slice(-1)[0];
   ok(last?.kind === "everyone" && !!last.note && !drinks(last.note), `the whole table slice (${last?.note?.zh})`);
-  ok(w.view<V<"wheel">>("p0").slices[0].label.zh === "喝一口", "the slices themselves are kept: each phone words them");
+  ok(w.view<V<"wheel">>("p0").slices[sliceAt(w, "sip")].label.zh === "喝一口", "the slices themselves are kept: each phone words them");
 
   // rogue: the card's title, the bathroom pass and the buddy
   const r = setup(3);

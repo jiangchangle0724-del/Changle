@@ -7,8 +7,8 @@
  *
  * As it was on iOS 26.5 (2027-01-01): Safari prints a page (and asks first where it's printed a second time), and puts a day
  * for the calendar over the page, with a button that adds it. The app prints an empty sheet, whatever is on its page. A link to
- * a day did nothing there once, on an order's page (the file was asked for, and nothing came up), and came up over an empty
- * page another time. A day that the page has made a file of (`blob:`) came up each time, which is how 加到日历 goes there
+ * a day did nothing there once, on an order's page (the file was asked for, and nothing came up), and came up twice since. A
+ * day that the page has made a file of (`blob:`) came up each of three times, which is how 加到日历 goes there
  * (ui/ToCalendar.tsx). The sheet that takes a table or a picture takes a day as well, but only to keep its file.
  */
 const LEADER = "test-session-leader-000000";

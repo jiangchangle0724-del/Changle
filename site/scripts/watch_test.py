@@ -1164,8 +1164,8 @@ def go_wheel(t, seen, label):
         ok(pen_on(t), "wheel: whoever they pick, the penalty on the screens")
     elif ph == "prompt":
         p = v["prompt"]
-        ok(t.tv.locator(".tvw-prompt-main").inner_text().strip() in (p["zh"], p["en"]), "wheel: the truth or dare it landed on (on every phone too)")
-        turn.get_by_role("button", name=L("做完了", "Done")).click()
+        ok(t.tv.locator(".tvw-prompt-main").inner_text().strip() in (p["zh"], p["en"]), "wheel: the card it landed on (on every phone too)")
+        turn.get_by_role("button", name=re.compile(L("做完了|没人中招|知道了", "Done|Nobody|Got it"))).click()
     return v
 
 
@@ -1187,14 +1187,14 @@ def t_wheel(t):
     ok(all(g and g[0] == n for g in got), f"wheel: all {n} slices on every screen's wheel {got}")
     ok(all(pg.locator(".wheel-go, .wheel-pick-name").count() == 0 for pg in t.screens), "wheel: nothing on a screen to spin it with, or to change it")
     seen = set()
-    # (one slice in ten is a truth, one a dare: spin until one comes up)
+    # (a truth, a dare, a game or a rule: spin until one comes up)
     for r in range(18):
         go_wheel(t, seen, f"spin {r}")
         next_wheel(t)
         if "prompt" in seen and len(seen) > 2:
             break
     print("  wheel phases seen:", sorted(seen), flush=True)
-    ok("prompt" in seen, "wheel: a truth or a dare came up and showed")
+    ok("prompt" in seen, "wheel: a card came up and showed")
 
     # 大家来写: the screens say who the table still waits for, and not a word of what anyone wrote
     clear_stamps(t.players)
@@ -1219,13 +1219,14 @@ def t_wheel(t):
             shot(t.screens, "wh-04-write")
     ok(t.wait_phase("spin", 9000), "wheel: all in, and the disc turns over by itself")
     v = view(t.tv)
-    ok(sorted(x for ws in words.values() for x in ws) == sorted(x["label"][LANG] for x in v["slices"] if x["kind"] == "custom"), "wheel: everyone's words are on it")
+    ok({x for ws in words.values() for x in ws} <= {x["label"][LANG] for x in v["slices"] if x["kind"] == "custom"}, "wheel: everyone's words are on it")
     ok("author" not in json.dumps(v) and not v.get("by"), "wheel: whose is whose, nobody is told")
     names = {me(g): g._name for g in t.players}
     for r in range(8):
         next_wheel(t)
         v = go_wheel(t, seen, f"the table's own, spin {r}")
-        if v["phase"] != "result" or v["slices"][v["result"]]["kind"] != "custom":
+        # (a few of ours fill it up)
+        if v["phase"] != "result" or v["slices"][v["result"]]["kind"] != "custom" or not v.get("by"):
             continue
         wrote = next(who for who, ws in words.items() if v["slices"][v["result"]]["label"][LANG] in ws)
         line = t.tv.locator(".tvw-line").inner_text()
