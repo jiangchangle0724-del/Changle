@@ -425,17 +425,19 @@ for (const lang of ["zh", "en"] as const) {
     await list.first().evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 300));
     await take(p, lang, "paid", [list.first(), list.nth(2)], [list.nth(1).locator("button.split-due-ring")], { pad: 6 });
   });
-  await scene(["transfer", "adjust", "cover"], { ledgers: [now] }, async (p) => {
+  await scene(["cover"], { ledgers: [now] }, async (p) => {
+    await open(p);
+    await p.locator(".split-seats-head .ui-button").click();
+    for (const who of [n.b, n.d]) await dialog(p).locator(".split-pick", { hasText: who }).first().click();
+    await take(p, lang, "cover", [dialog(p)], [dialog(p).locator(".split-picks")]);
+  });
+  await scene(["transfer", "adjust"], { ledgers: [now] }, async (p) => {
     await open(p, NOW_ID, "settle");
     await p.locator("#split-settle .split-due .split-row", { hasText: n.c }).first().click();
     await take(p, lang, "transfer", [dialog(p).locator(".ui-sheet-handle"), by(dialog(p), "cover")], [by(dialog(p), "adjust"), by(dialog(p), "cover")], { pad: 20 });
     await by(dialog(p), "adjust").click();
     await typed(p, "20");
     await take(p, lang, "adjust", [dialog(p)], [dialog(p).getByRole("radiogroup", { name: t("adjustHow") })], { top: 545 });
-    await by(dialog(p), "adjustBack").click();
-    await by(dialog(p), "cover").click();
-    await dialog(p).locator(".split-pick", { hasText: n.d }).first().click();
-    await take(p, lang, "cover", [dialog(p)], [dialog(p).locator(".split-pick", { hasText: n.d }).first()]);
   });
   await scene(["poster", "look"], { ledgers: [now] }, async (p) => {
     await open(p, NOW_ID, "settle");

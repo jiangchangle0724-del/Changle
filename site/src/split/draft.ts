@@ -12,7 +12,7 @@ import type { Rates } from "../tools/money";
 import { allot, convert, boughtOf, fromMinor, isAmount, problem, toMinor, type Decimals, type Expense, type Item, type Ledger, type Problem, type Split } from "./core";
 import { isKnown } from "./currencies";
 import { dayBefore, decimalsOf, localDay } from "./format";
-import { press, type Key } from "./input";
+import { press, type Key, type Pad } from "./input";
 import { NOTE_MAX, staying, tidy, type ExpenseEdit } from "./ops";
 import type { Said } from "./sentence";
 import { lastPaidIn, paidInOf, RECENT, settled, startingRate, todaysRate } from "./rates";
@@ -31,6 +31,8 @@ export type Draft = {
    * no longer comes to `text` and is let go.
    */
   terms?: string;
+  /** how the keypad stands with the amount: was it there already, is it picked (input.ts, keyed) */
+  pad?: Pad;
   /** the currency it was paid in: the ledger's own, or another the site knows */
   currency: string;
   /** paid in another currency: how many of the ledger's for one of it, as typed or filled in; empty while there is none */
@@ -215,10 +217,11 @@ export const startedFrom = (e: Expense | undefined) => (e ? canon({ ...e, items:
 /**
  * Has anything been changed in 记一笔: the draft as it stands against the one it started as, and the
  * photos it keeps against those it started with. Who shares it evenly is a set: someone left out and
- * put back is no change.
+ * put back is no change. Nor is how the keypad stands with the amount (the amount tapped, or typed
+ * over and back again).
  */
 export function changed(now: Draft, files: string[], start: Draft, startFiles: string[]): boolean {
-  const said = (d: Draft) => canon({ ...d, among: [...d.among].sort() });
+  const said = (d: Draft) => canon({ ...d, pad: undefined, among: [...d.among].sort() });
   return said(now) !== said(start) || canon(files) !== canon(startFiles);
 }
 
@@ -278,11 +281,14 @@ export function readInto(d: Draft, got: Reading, l: Ledger, today: Rates | null 
 
 export function payIn(d: Draft, currency: string, l: Ledger, today: Rates | null | undefined, now: number): Draft {
   if (currency === d.currency) return d;
-  const text = decimalsOf(currency) === 0 ? d.text.split(".")[0] : d.text;
+  const less = (text: string) => (decimalsOf(currency) === 0 ? text.split(".")[0] : text);
+  // (and so does what a digit took the place of, should it come back)
+  const text = less(d.text);
+  const pad = d.pad?.was ? { ...d.pad, was: { ...d.pad.was, text: less(d.pad.was.text) } } : d.pad;
   // (a tip and tax were in the old currency)
-  if (currency === l.currency) return { ...d, text, currency, rate: "", asking: false, untouched: false, tip: "", tax: "" };
+  if (currency === l.currency) return { ...d, text, pad, currency, rate: "", asking: false, untouched: false, tip: "", tax: "" };
   const rate = startingRate(l, currency, today, now);
-  return { ...d, text, currency, rate, asking: !rate, untouched: false, tip: "", tax: "" };
+  return { ...d, text, pad, currency, rate, asking: !rate, untouched: false, tip: "", tax: "" };
 }
 
 /** The parts of a sentence that went into the draft (sentence.ts, Said). */

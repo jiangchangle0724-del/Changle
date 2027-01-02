@@ -105,6 +105,7 @@ Its own Cloudflare Worker (`tuan`) with its own D1 database (`changle-tuan`), li
 | `src/server/notify.ts`, `src/server/mail.ts` | Telling a merchant of new orders by mail, through the rooms server's mail door (below). What the mail says is `src/engine/notice.ts`; the mails about asking for a shop are in `src/engine/apply.ts`. |
 | `src/server/photos.ts` | Pictures of the goods: reading the two copies a phone sends, and handing them out (below). |
 | `src/server/gate.ts` | The daily allowances. |
+| `src/server/standing.ts` | What's the same for everybody (home, its goods, the sitemap), put together once and kept (below). |
 | `src/server/schema.ts` | Applies `migrations/` (numbered files, each once, in order) when the Worker starts. Nothing to run by hand. |
 | `src/client/` | The pages, in Preact: `main.tsx` (which page an address is; a buyer's pages), `my.tsx` (the merchant's pages, a script of their own), `ui/Offer.tsx` (a group buy and checkout), `ui/Order.tsx`, `ui/Home.tsx` (the goods), `ui/AllGoods.tsx` (全部商品), `ui/Quick.tsx` (a tile with its +), `ui/choose.tsx` and `ui/ChooseSheet.tsx` (在原地选: its option or how much, asked over the list), `ui/NextCart.tsx` (the next shop's order, after one), `ui/Shops.tsx` (商家), `ui/Cards.tsx` (what those two share: the search, the kinds, a shop's small card), `ui/Shop.tsx` (a shop's own page), `ui/My.tsx` (a merchant's home, and what a merchant's page says when it can't show its content), `ui/MyOffer.tsx` (a group buy's orders and sheets), `ui/sheets.ts` (the sheets as text to copy), `ui/Editor.tsx` (starting a group buy and changing one), `ui/photos.ts` (a picture made ready on the phone), `ui/ShopEdit.tsx` (what a shop says, for its merchant), `ui/Apply.tsx` (the way in, asking for a shop a step at a time, and where the asking stands), `ui/Review.tsx` (the owner answering), `ui/Owner.tsx` (the owner's panel), `ui/common.tsx` (the bar, sheets, the stepper, the copy button), `api.ts` (talking to the server, and what this phone remembers), `i18n.ts` and `i18n-my.ts` (every line, in Chinese and English), `styles.css`, and the site's `tokens.css` and fonts. |
 | `scripts/build.mjs` | Builds the pages into `dist/client/tuan` (esbuild). wrangler runs it before `wrangler dev` and `wrangler deploy`. On the way the colours that never change are mixed (`mix.mjs`) and the patterns an older iPhone can't read are made another way (`older.mjs`): 旧一点的手机, below. |
@@ -731,6 +732,7 @@ carefully (`src/server/notify.ts`):
 | Goods in a group buy; pickup points; delivery areas | 200; 12; 12 |
 | Orders a table may have that nobody has brought yet; the most of one thing in one; what one network's tables may ask for in a day | 5; 20; 1,200 |
 | New pictures a day for one shop; for the whole tool (KV's free plan writes 1,000 a day, two a picture) | 150; 300 |
+| In a minute, from one network: pages and answers; changes; home narrowed, and searches | 1,200; 240; 120 |
 
 A network is told apart by its address, kept only as a fingerprint, in the `gates` table (one row
 a key a day, dropped two days later).
@@ -1627,6 +1629,24 @@ that the kept counts are what counting again gives and that no change goes uncou
 now and then (顾客, 销售报表, 收款对账, 发券, the owner's 增长) still read each order a few times.
 
 Once 0077 is in, the code from before it can't come back: it tests `meta.changes` for exactly 1.
+
+## 一样的只算一次
+
+Home is the same for everybody who opens it, and was put together for each of them: about 1,400 rows with
+four shops, 41,000 with sixty shops and 1,800 goods. Since 2027-01-01 it's put together once and stands
+(`standing`, `migrations/0111_standing.sql`, `src/server/standing.ts`): whoever opens home or 商家 next is
+given that, by the clock of the moment, in one trip and a row for each shop. So are the pages of 全部商品
+(each from where the one before it ends) and the sitemap.
+
+* It's put together again the moment anything at any shop has changed (`shop_revs` counts that), and every
+  two minutes at the most for what goes by the clock alone: a sale that ends, a table that's free again.
+  What home shows that isn't a shop's own (推广商品's places, the best sellers) says so itself (`anew`).
+* However many ask at that moment, one of them puts it together and the others have the last one.
+* It belongs to its release (`env.VERSION`): the next one may put it together another way.
+
+Home by a day, an area or a way, its goods so narrowed, and the search are put together for whoever asks:
+120 a minute for one network (`SEEKS` in `wrangler.jsonc`). A picture has one address: what's written after
+it makes no other copy at the edge.
 
 ## 一趟问完
 

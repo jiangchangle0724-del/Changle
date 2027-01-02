@@ -12,6 +12,7 @@ import { Bi, TvLineup, TvShow, useLang, useSeats, type PersonState } from "../..
 import type { TvViewProps } from "../../tv/views";
 import { Sitter } from "../table/Sitter";
 import { useNetWheel } from "../useNetWheel";
+import { first } from "../names";
 import { useRoom } from "../RoomContext";
 import { useHit } from "./wheelHit";
 import "../../games/wheel.css";
@@ -61,8 +62,10 @@ export default function TvWheel({ v, sound }: TvViewProps<WheelView>) {
   const waiting = missing.map(seat).filter((x) => !!x);
 
   // 被抽中几次: everybody's while the wheel waits, and this one's as it lands
-  const mates: Mate[] = players.map((s) => ({ id: s.id, name: s.name, n: hitsOf(v.had?.[s.id]), color: AV_COLORS[seatColor(s)], face: (mood) => <Sitter seat={s} mood={s.on ? mood : "sleep"} later /> }));
+  const mates: Mate[] = players.map((s) => ({ id: s.id, name: s.name, n: hitsOf(v.had?.[s.id]), color: AV_COLORS[seatColor(s)], away: !s.on, face: (mood) => <Sitter seat={s} mood={s.on ? mood : "sleep"} later /> }));
   const hit = useHit(v, w, players);
+  // (掉线: the wheel turns for them)
+  const gone = !!who && !who.on;
   const counted = mates.some((p) => p.n > 0);
   const times = hit && hit.who.length === 1 ? nth(hit.n(hit.who[0]), lang) : null;
 
@@ -143,7 +146,13 @@ export default function TvWheel({ v, sound }: TvViewProps<WheelView>) {
           {/* (once somebody has been picked, their numbers take the title's place) */}
           {(v.again || !counted) && <h1 className="tvw-head">{v.again ? <Bi t={{ zh: "再转一次", en: "Spin again" }} /> : <Bi t={{ zh: "转转盘", en: "Spin the wheel" }} />}</h1>}
           {who && <TvLineup people={[{ seat: who, state }]} big={players.length > 8 ? (counted && !v.again ? 180 : 150) : counted && v.again ? 180 : 230} className="tvw-who" />}
-          <p className="tvw-line">{tx(`${name(v.turn)} 在手机上转`, `${name(v.turn)} spins it on their phone`)}</p>
+          <p className="tvw-line">
+            {!gone
+              ? tx(`${name(v.turn)} 在手机上转`, `${name(v.turn)} spins it on their phone`)
+              : v.extra
+                ? tx(`${first(name(v.turn))}掉线了，加转一把`, `${name(v.turn)}'s phone dropped: an extra spin`)
+                : tx(`${first(name(v.turn))}掉线了，转盘替 TA 转`, `${name(v.turn)}'s phone dropped: the wheel spins for them`)}
+          </p>
           {counted && !v.again && players.length < 13 && <p className="tvw-crew">{tx("被抽中几次", "Picked so far")}</p>}
           <Crew people={mates} turn={v.turn} hold={w.close} lang={lang} />
         </div>

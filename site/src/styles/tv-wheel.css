@@ -129,6 +129,18 @@
   padding: 1px 12px 3px;
   font-size: 24px;
 }
+.tvw-side .wheel-crew-away {
+  top: 2px;
+  padding: 1px 10px 3px;
+  font-size: 22px;
+}
+/* 投票请离桌: the flapper is at the top of this one, so the vote stands at its foot, between who has just had to drink and everybody's numbers (tv/vote.css) */
+.tvw ~ .tv-vote {
+  --over: 0;
+  top: auto;
+  bottom: 24px;
+  left: 330px;
+}
 .tvw-times {
   display: flex;
   align-items: baseline;
