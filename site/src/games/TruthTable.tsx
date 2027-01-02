@@ -1,7 +1,7 @@
 import { BottleWine } from "lucide-react";
 import type { MotionValue } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import type { Heat } from "../data/truthDare";
+import type { Look } from "../data/truthDare";
 import type { Lang } from "../i18n";
 import { art } from "../lib/art";
 import { landing } from "../lib/flight";
@@ -53,7 +53,7 @@ export function GlassTable({
   turn?: number;
   /** degrees the bottle still has to go to someone who has just changed seats */
   sway?: MotionValue<number>;
-  heat: Heat;
+  heat: Look;
   /** nothing in it for a family table or one with its own penalty: 0% on the label */
   dry: boolean;
   picked: boolean;
@@ -351,7 +351,7 @@ export function GlassTable({
 }
 
 /** Where there's no WebGL: the bottle's picture on the same table, only turned. */
-function DrawnBottle({ rotation, sway, points, turn, host, ...looks }: { rotation: MotionValue<number>; sway?: MotionValue<number>; points: () => number; turn: number; host: { current: HTMLDivElement | null }; heat: Heat; dry: boolean; feast?: Season }) {
+function DrawnBottle({ rotation, sway, points, turn, host, ...looks }: { rotation: MotionValue<number>; sway?: MotionValue<number>; points: () => number; turn: number; host: { current: HTMLDivElement | null }; heat: Look; dry: boolean; feast?: Season }) {
   const bottle = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     let idle = 0;
@@ -495,7 +495,7 @@ export function TruthTable({
   turn?: number;
   /** degrees the bottle still has to go to someone who has just changed seats */
   sway?: MotionValue<number>;
-  heat: Heat;
+  heat: Look;
   dry: boolean;
   lang: Lang;
   /** whoever the bottle has landed on */

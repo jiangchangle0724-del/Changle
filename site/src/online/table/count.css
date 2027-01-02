@@ -1,0 +1,78 @@
+/*
+ * 报数 over a whole phone, or the whole big screen (Count.tsx; what is in it: styles/count-off.css). Over the lobby's table and
+ * every game, under nothing (on a phone it is a dialog, in the browser's top layer): for the ten seconds it takes, it is the one
+ * thing there is to do.
+ */
+.count-layer {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: var(--night);
+  color: var(--moon);
+}
+.count-layer::backdrop {
+  background: var(--night);
+}
+.count-layer:focus-visible {
+  outline: none;
+}
+.count-layer > .rgq {
+  padding: calc(var(--safe-top) + var(--space-4)) max(var(--space-4), env(safe-area-inset-right, 0px)) calc(var(--safe-bottom) + var(--space-4)) max(var(--space-4), env(safe-area-inset-left, 0px));
+}
+/* (a person is drawn standing on the lower part of their box, with room over their head for a hat: a little bigger here, and their
+   name clear of their feet) */
+.count-layer .rgq-face > * {
+  transform: scale(1.25);
+  transform-origin: 50% 90%;
+}
+.count-layer .rgq-grid {
+  --under: 27px;
+}
+.count-layer .rgq-one .rgq-face {
+  margin-bottom: 2px;
+}
+.count-layer .rgq-line .rgq-face > * {
+  transform-origin: 40% 84%;
+}
+/* (both arms in the air: clear of the number and of the name) */
+.count-layer .rgq-line .is-last .rgq-face {
+  margin-inline: 5px 6px;
+}
+/* (the whole phone is theirs: so is what there is to press) */
+.count-layer .rgq-me {
+  max-height: 460px;
+}
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .count-layer > .rgq {
+    padding-block: var(--space-3);
+  }
+  .count-layer .rgq:not(.is-tv) > .rgq-mine {
+    align-self: center;
+    width: min(36vw, 78vh);
+    height: auto;
+    aspect-ratio: 1;
+  }
+}
+.count-layer.is-tv {
+  position: absolute;
+  z-index: 60;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* (what is in it, not the layer: nothing plays on a dialog while it opens) */
+  .count-layer > .rgq {
+    animation: count-in var(--dur-enter) var(--ease-out);
+  }
+}
+@keyframes count-in {
+  from {
+    opacity: 0;
+  }
+}

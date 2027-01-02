@@ -95,7 +95,7 @@ export function useHostOnline(v: RogueView, tb: ReturnType<typeof useOnlineTable
 export const tells = (r: Rule) => ["self-sip", "self-full", "left", "right", "sides", "all", "cup"].includes(r.kind);
 
 export function useOnlineTable(v: RogueView, players: readonly SeatView[], custom: boolean) {
-  const { now } = useRoom();
+  const { now, room } = useRoom();
   const house = v.house ?? NO_HOUSE;
   const pace = paceOf(v.slow);
 
@@ -178,7 +178,7 @@ export function useOnlineTable(v: RogueView, players: readonly SeatView[], custo
   const still = !up && !shuffling && (v.phase === "draw" || v.phase === "done");
   /** They are drinking, and the table is watching. */
   const drinking = still && resting ? v.rest!.who : null;
-  const idle = still && !resting && !v.line;
+  const idle = still && !resting && !room?.line;
   const light = up || shuffling ? v.drawer : v.phase === "garden" ? (v.garden?.speaker ?? null) : v.phase === "sevens" ? (v.sevens?.speaker ?? null) : v.phase === "grab" ? null : drinking ? (drinking.length === 1 ? drinking[0] : null) : idle ? upNext : v.drawer;
 
   /* ---------------- what everyone is keeping ---------------- */

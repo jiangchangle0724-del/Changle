@@ -60,12 +60,41 @@ export function places(n: number): Place[] {
   return [...outward(row(front, near, 1.6, size)), ...outward(row(back, far, 2.2, size * 1.04, true, (front - back) % 2 ? 0 : 0.5))];
 }
 
-/** Who sits where: the host first, then everyone in the order they sat down, then the empty stool. */
-export function seating<S extends { id: string }>(seats: readonly S[], host: string, stool: boolean) {
+/**
+ * Who sits where: the host first, then everyone in the order they sat down, then the empty stool.
+ *
+ * Once the table has counted off (报数: Count.tsx; `known`: who is known to sit where, as a clock goes round the real
+ * table) the row is the real one: the host in the middle still, and from there both ways whoever sits beside them in the
+ * room, as somebody across the table sees them (on the host's left is the right of the screen). A second row goes on from
+ * the end of the first, behind it and back again, so that neighbours stay neighbours. Whoever hasn't said where they are,
+ * or only looks on, is at the ends.
+ */
+export function seating<S extends { id: string }>(seats: readonly S[], host: string, stool: boolean, known?: readonly string[]) {
   const order = [...seats.filter((s) => s.id === host), ...seats.filter((s) => s.id !== host)];
   const spots = places(order.length + (stool ? 1 : 0));
-  return { order, at: new Map(order.map((s, i) => [s.id, spots[i]])), stool: stool ? spots[order.length] : null };
+  const ring = (known ?? []).flatMap((id) => seats.find((s) => s.id === id) ?? []);
+  if (ring.length < 2) return { order, at: new Map(order.map((s, i) => [s.id, spots[i]])), stool: stool ? spots[order.length] : null };
+
+  const first = Math.max(0, ring.findIndex((s) => s.id === host));
+  const round = [...ring.slice(first), ...ring.slice(0, first)];
+  const front = spots.filter((p) => !p.back);
+  const back = spots.filter((p) => p.back).sort((a, b) => b.x - a.x);
+  const n = Math.min(round.length, front.length);
+  const [right, left] = [Math.floor(n / 2), Math.floor((n - 1) / 2)];
+  const at = new Map<string, Place>();
+  round.forEach((s, i) => {
+    const before = round.length - i;
+    at.set(s.id, i <= right ? front[i && 2 * i - 1] : before <= left ? front[2 * before] : back[i - right - 1]);
+  });
+  const others = order.filter((s) => !at.has(s.id));
+  const free = [...front.slice(n), ...back.slice(round.length - n)];
+  others.forEach((s, i) => at.set(s.id, free[i]));
+  return { order: [...round, ...others], at, stool: stool ? free[others.length] : null };
 }
+
+/** `known` of `seating`, as the room says it: the players, without whoever hasn't said yet; nothing before the table has counted off. */
+export const knownSeats = (room: { seats: readonly { id: string; watch?: boolean }[]; placed?: boolean; late?: readonly string[] } | null | undefined) =>
+  room?.placed || room?.late ? room.seats.flatMap((s) => (s.watch || room.late?.includes(s.id) ? [] : s.id)) : undefined;
 
 /** Which way someone there looks to see the dish at the front, or a person at `x`. */
 export const toward = (from: number, x = 0) => (from < x - 40 ? "right" : from > x + 40 ? "left" : "down");

@@ -282,13 +282,14 @@ ok(
 );
 
 // 5. the soundtrack: four bars of sixteen steps a part, slow and quiet enough to talk over
-for (const h of [1, 2, 3] as const) {
+for (const h of [1, 2, 3, "heart"] as const) {
   const s = BEDS[h];
   const bars = [s.bass, s.chords?.prog, s.lead?.bars].filter((x) => x !== undefined);
   ok(bars.every((b) => b.length === 4) && [s.bass, s.lead?.bars].every((b) => !b || b.every((bar) => bar.length === 16)), `heat ${h}: every part of the groove runs four bars`);
   ok(s.bpm >= 60 && s.bpm <= 100 && s.gain <= 0.45, `heat ${h}: ${s.bpm} bpm at ${s.gain}, under the table's talk`);
 }
 ok(BEDS[1].bpm < BEDS[2].bpm && BEDS[3].kick?.filter(Boolean).length === 2, "spicy runs quicker than mild; 特辣 beats like a heart (two kicks a bar)");
+ok(BEDS.heart.bpm < BEDS[1].bpm && !BEDS.heart.hat && !BEDS.heart.clap && BEDS.heart.lead?.inst === "musicbox", "只玩走心: slower than mild, a music box and no drums to speak of");
 
 // 6. that somebody has put them where they sit (the order itself, and everyone's color: tests/crowd.test.ts)
 const moved = ["c", "b", "a", "d"];

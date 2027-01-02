@@ -3058,8 +3058,8 @@ told of things only by an app on its home screen, so there every bell opens this
   its own, and signing in is at `/signin`: an iPhone's manifests (`-ios`, made by the build) hold all of
   changle.ca.
 - **The app on an iPhone isn't Safari** (T233, T236, T239, 2027-01-01). It has no downloads: a table, a poster or a label's PDF used to
-  turn the whole page into one with a file's name on it and no way back. It prints nothing but empty sheets. And it does nothing with
-  a link to a day for the calendar. So there (`downloads` in `src/client/i18n.ts`): what's kept goes by the phone's own sheet, into 照片,
+  turn the whole page into one with a file's name on it and no way back. It prints nothing but empty sheets. And a link to a day for
+  the calendar once did nothing there. So there (`downloads` in `src/client/i18n.ts`): what's kept goes by the phone's own sheet, into 照片,
   文件 or a chat (`src/client/save.ts`, `ui/Keep.tsx`); a list for the wall is a PDF, which that sheet prints; and the calendar is given the day as a
   file the page has made, which puts it over the page as Safari does (`ui/ToCalendar.tsx`). A code for signing in that's in the mail is
   still asked for when they're back, though the phone may have opened the page afresh (`ui/SignIn.tsx`, ten minutes).

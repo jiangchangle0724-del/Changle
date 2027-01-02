@@ -45,8 +45,6 @@ type S = {
   decks?: number;
   /** who sits where, once the table has been seated as the room is: the next one is on the right */
   order?: string[];
-  /** 报数: the table is counting off to be seated, each on the right of the one before: who has so far */
-  line?: string[] | null;
   /** 慢慢来 or not, when the host has said; otherwise it goes by how many are here (MANY) */
   pace?: "slow" | "quick";
   /** 慢慢来: who has to drink before the next card, from when (their stamp) and until when at the latest */
@@ -92,23 +90,13 @@ function oneLess(s: S, api: Api, pid: string) {
   return true;
 }
 /** Between two cards, with nothing going on: what may be started then. */
-const calm = (s: S) => !s.interrupt && !s.rest && !s.line && (s.phase === "draw" || s.phase === "done");
+const calm = (s: S) => !s.interrupt && !s.rest && (s.phase === "draw" || s.phase === "done");
 
-/** The room keeps its seats as a clock goes, the next one on your left (Action "sit"); this game goes round to the right. Either way round. */
-const turned = (o: string[]) => [...o.slice(0, 1), ...o.slice(1).reverse()];
-
-/** 报数 is over: everyone sits in the order they counted off; whoever didn't keeps their turn at the end. The room keeps it, for every game after this one. */
-function seated(s: S, api: Api) {
-  const said = s.line ?? [];
-  s.order = [...said, ...sit(s, api).filter((id) => !said.includes(id))];
-  s.line = null;
-  api.sit?.(turned(s.order));
-  // (the very first card is the first one's; later it stays with whoever it was)
-  if ((s.decks ?? 1) === 1 && !s.log?.length && s.phase === "draw") s.turn = s.order[0];
-}
-
-/** Who has come since the table was seated and hasn't said where: their phone asks them (Action "beside"). */
-const late = (s: S, api: Api) => (s.order ? api.ids().filter((id) => !s.order!.includes(id)) : []);
+/**
+ * The room knows who really sits beside whom (报数: room.ts), as a clock goes, the next one on your left; this game goes round to
+ * the right, as they counted, and as 下家 is to anyone who plays mahjong: the same seats, the other way round.
+ */
+const seatsOf = (api: Api) => (api.seated?.length ? [...api.seated.slice(0, 1), ...api.seated.slice(1).reverse()] : undefined);
 
 /** Everyone in the order they sit: as they joined, or as they were seated; newcomers at the end. */
 function sit(s: S, api: Api) {
@@ -165,7 +153,7 @@ const isKing = (c: number) => DECK[c].rank === "K";
 /** A timed round of a card is on: the camera and the nose wait (their screen would cover the round's buttons while its clock ran on). */
 const inRound = (s: S) => s.phase === "garden" || s.phase === "grab" || s.phase === "sevens";
 /** Whether a power may stop the whole table now: at a slow one, only between two cards. */
-const mayStop = (s: S, api: Api) => (slow(s, api) ? calm(s) : !s.interrupt && !s.line && !inRound(s));
+const mayStop = (s: S, api: Api) => (slow(s, api) ? calm(s) : !s.interrupt && !inRound(s));
 
 /** The card's title, in the words of the table's penalty. */
 function noteFor(s: S, api: Api) {
@@ -290,8 +278,7 @@ export const rogue: GameDef<S> = {
     return {
       deck: api.shuffle(cardsOf(false)),
       turn: ids[0],
-      // (seated as the room is already, in another game: the same seats, the other way round)
-      ...(api.placed ? { order: turned(ids) } : {}),
+      order: seatsOf(api),
       drawer: null,
       card: null,
       phase: "draw",
@@ -313,8 +300,6 @@ export const rogue: GameDef<S> = {
     switch (g.x) {
       case "draw": {
         if (s.interrupt) return;
-        // (a page that knows nothing of counting off or of waiting just goes on)
-        s.line = null;
         // the next player may simply draw: that says the card before is done with
         if (s.phase === "done" && s.drawer && (pid === beside(s, api, s.drawer, 1) || host)) pass(s, api);
         if (s.phase !== "draw") return;
@@ -482,41 +467,6 @@ export const rogue: GameDef<S> = {
         return;
       }
 
-      /* 报数 (Jan 1): everyone presses in turn, each on the right of the one before, and the table sits as the room does. The host starts it, may press for somebody whose phone is away, and may leave it at that */
-      case "line": {
-        if (!host) return;
-        if (g.on === false) s.line = null;
-        else if (calm(s)) s.line = api.has(pid) ? [pid] : [];
-        return;
-      }
-      case "here": {
-        const who = host && g.who ? String(g.who) : pid;
-        // (`after`: whom they say they sit beside. Two at once: the second of them is beside somebody else by now)
-        if (!s.line || !api.has(who) || s.line.includes(who) || String(g.after ?? "") !== (s.line[s.line.length - 1] ?? "")) return;
-        s.line.push(who);
-        if (api.ids().every((id) => s.line!.includes(id) || !api.online(id))) seated(s, api);
-        return;
-      }
-      /* somebody who came late says who is on their left: they draw right after them (nobody named: last) */
-      case "beside": {
-        if (!s.order || !late(s, api).includes(pid)) return;
-        const i = s.order.indexOf(String(g.of ?? ""));
-        s.order.splice(i < 0 ? s.order.length : i + 1, 0, pid);
-        if (!late(s, api).length) api.sit?.(turned(sit(s, api)));
-        return;
-      }
-      case "oops": {
-        if (!s.line?.length || (s.line[s.line.length - 1] !== pid && !host)) return;
-        s.line.pop();
-        return;
-      }
-      case "seated": {
-        if (!host || !s.line) return;
-        if (s.line.length > 1) seated(s, api);
-        else s.line = null;
-        return;
-      }
-
       /* before a deck's first card: the host has two people change places, so that left and right are the room's */
       case "seat": {
         const [a, b] = [String(g.a ?? ""), String(g.b ?? "")];
@@ -525,8 +475,6 @@ export const rogue: GameDef<S> = {
         const [i, j] = [o.indexOf(a), o.indexOf(b)];
         [o[i], o[j]] = [o[j], o[i]];
         s.order = o;
-        // (a table seated as the room is stays so)
-        if (api.placed) api.sit?.(turned(o));
         // (the very first card is the first seat's; a later deck goes on with whoever was next)
         if ((s.decks ?? 1) === 1) s.turn = o[0];
         return;
@@ -723,6 +671,15 @@ export const rogue: GameDef<S> = {
   },
 
   // (an older one they had put off: the table is still waiting for the one on this card)
+  // everyone may change seats between two cards, and somebody who has just come may be put between two of them at any time
+  reseat: calm,
+  squeeze: () => true,
+  reseated(s, api, all) {
+    s.order = seatsOf(api);
+    // (the very first card is the first one's; later it stays with whoever it was)
+    if (all && s.order && (s.decks ?? 1) === 1 && !s.log?.length && s.phase === "draw") s.turn = s.order[0];
+  },
+
   drank: (s, pid, api, at) => !!s.rest && at >= s.rest.from - 300 && oneLess(s, api, pid),
 
   timer(s, key, _data, api) {
@@ -760,7 +717,6 @@ export const rogue: GameDef<S> = {
   leave(s, pid, api) {
     for (const k of Object.keys(s.holders) as (keyof RogueHolders)[]) if (s.holders[k] === pid) delete s.holders[k];
     oneLess(s, api, pid);
-    if (s.line) s.line = s.line.filter((id) => id !== pid);
     if (s.interrupt && (s.interrupt.by === pid || (s.interrupt.kind === "snatch" && s.interrupt.holder === pid))) {
       s.interrupt = null;
       api.clear("camera");
@@ -806,9 +762,6 @@ export const rogue: GameDef<S> = {
       quick: !!s.quick,
       slow: slow(s, api),
       rest: s.rest ?? null,
-      line: s.line ?? null,
-      seated: !!api.placed,
-      late: late(s, api),
       garden: s.garden,
       grab: s.grab ? { next: s.grab.next, claimed: s.grab.claimed, opens: s.grab.opens, endsAt: s.grab.endsAt } : null,
       sevens: s.sevens ? { n: s.sevens.n, speaker: s.sevens.speaker, endsAt: s.sevens.endsAt, log: s.sevens.log } : null,

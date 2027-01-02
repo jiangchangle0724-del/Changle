@@ -48,6 +48,8 @@ export const RoundTable = forwardRef<
     me?: string;
     /** what "me" is called on their own name tag */
     you?: string;
+    /** who is known to sit where in the room (layout.ts, `seating`), once the table has counted off */
+    known?: readonly string[];
     crowd?: Crowd;
     /** the table is turning: everyone's eyes are on it */
     watching?: boolean;
@@ -70,19 +72,26 @@ export const RoundTable = forwardRef<
     className?: string;
     children?: ReactNode;
   }
->(function RoundTable({ seats, host, me, you, crowd = NOBODY, watching, games, first, onFront, onOpen, onTurn, hub, stool, ghost, onBody, onTag, onWant, wantLabel, labelOf, className = "", children }, table) {
+>(function RoundTable({ seats: here, host, me, you, known, crowd = NOBODY, watching, games, first, onFront, onOpen, onTurn, hub, stool, ghost, onBody, onTag, onWant, wantLabel, labelOf, className = "", children }, table) {
   useEffect(fetchFaces, []);
+  // (in the order the seats came, whatever order they are in now, so nobody's picture is moved about in the page, which would
+  // start its motions over)
+  const came = useRef<string[]>([]).current;
+  for (const s of here) if (!came.includes(s.id)) came.push(s.id);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const seats = useMemo(() => [...here].sort((a, b) => came.indexOf(a.id) - came.indexOf(b.id)), [here]);
   const leaving = useLeaving(seats);
   const free = !!stool;
   const Stool = stool?.onTap ? "button" : "span";
-  const { order, at: now, stool: empty } = useMemo(() => seating(seats, host, free), [seats, host, free]);
+  const sits = known?.join();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const { order, at: now, stool: empty } = useMemo(() => seating(seats, host, free, known), [seats, host, free, sits]);
   // (someone leaving goes from where they sat)
   const where = useRef(new Map<string, Place>()).current;
   for (const [id, p] of now) where.set(id, p);
   // everyone who is here when the table is first seen pops up one after another; later, each as they sit down
   const early = useRef(new Map(order.map((s, i) => [s.id, i]))).current;
 
-  // (in the order the seats came, so nobody's picture is moved about in the page, which would start its motions over)
   const everyone = [...seats, ...leaving];
   return (
     <Table

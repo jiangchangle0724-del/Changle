@@ -26,19 +26,19 @@ TABLES = {
     "the longest words": "{ name: '一二三四五六七八九十一二三四五六', slices: Array.from({ length: 16 }, (_, i) => say('一二三四五六七八九十一二三四五'.slice(0, 15) + i % 10)), people: P.slice(0, 7), night: { spins: 120, top: { i: 11, n: 14, by: 4 } } }",
     "a ready-made wheel, in English": "{ name: 'Christmas wheel', lang: 'en', label: (s) => s.label.en, slices: SEASONS[0].slices, people: P.slice(0, 6), night: { spins: 7, top: { i: 0, n: 2 } } }",
     "three slices and one person": "{ name: '我们的转盘', slices: many.slice(0, 3), people: P.slice(0, 1) }",
-    "a table with a penalty of its own": "{ name: '经典转盘', slices: DEFAULT_SLICES, people: P.slice(0, 2), dry: true, label: (s) => sliceLabel(s, true).zh }",
+    "a table with a penalty of its own": "{ name: '经典转盘', slices: PRESETS[0].slices, ready: 'classic', people: P.slice(0, 2), dry: true, label: (s) => sliceLabel(s, true).zh }",
 }
 
 DRAW = """async ([what, flat]) => {
   window.__wheelGl = !flat;
-  const { DEFAULT_SLICES, sliceLabel } = await import('/src/data/wheel.ts');
-  const { ownSlice, SEASONS } = await import('/src/games/wheel/presets.ts');
+  const { ours, sliceLabel } = await import('/src/data/wheel.ts');
+  const { ownSlice, PRESETS, SEASONS } = await import('/src/games/wheel/presets.ts');
   const { toyFor } = await import('/src/games/wheel/looks.ts');
   const { readWheel } = await import('/src/games/wheel/code.ts');
   const { drawWheel } = await import('/src/games/wheel/poster.ts');
   const say = (zh) => ownSlice(toyFor(zh), { zh, en: zh });
   const many = ['学老板开会', '给前任点赞', '唱一句副歌', '夸左边三句', '拍丑照发群', '交出遥控器', '谁迟到谁洗碗', '说粤语点菜', '学猫叫三声', '讲件糗事', '跳十秒舞', '倒立五秒', '叫对面老板', '喝口酱油'].map(say);
-  many.splice(3, 0, DEFAULT_SLICES[5]); many.splice(9, 0, DEFAULT_SLICES[4]);
+  many.splice(3, 0, ours('safe')); many.splice(9, 0, ours('all'));
   const hats = ['beanie', 'flower', 'shades', 'bow', 'chef', 'cat', null, 'bunny', 'party', 'sprout', 'egg', null, 'steamer', 'phones', 'horns'];
   const P = hats.map((h, i) => ({ name: 'P' + i, c: (i * 4 + 3) % 15, h }));
   const o = { label: (s) => s.label.zh, dry: false, lang: 'zh', ...eval('(' + what + ')') };

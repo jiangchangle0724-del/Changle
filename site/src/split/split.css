@@ -697,6 +697,146 @@
   color: var(--color-text);
   font-weight: 700;
 }
+/* a 查看链接 (ViewLink.tsx): what it is, and at the other end who is looking, a tap to say or change it */
+.split-viewing-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.split-viewing-line > .split-sync {
+  margin: 0;
+}
+.split-viewing-as {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 55%;
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--r-pill);
+  color: var(--color-text);
+  background: var(--color-raised);
+  font: 700 var(--text-sm) / var(--leading-tight) var(--font-text);
+  cursor: pointer;
+}
+.split-viewing-as.is-nobody {
+  color: var(--color-on-accent);
+  background: var(--type-tool);
+}
+.split-viewing-as > .split-face {
+  width: var(--space-6);
+  height: var(--space-6);
+  font-size: var(--text-xs);
+}
+.split-viewing-as > span:not(.split-face, .ui-visually-hidden) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.split-viewing-as > svg {
+  flex: none;
+  width: var(--text-md);
+  height: var(--text-md);
+}
+/* (and once they have said: the expenses they aren't in on step back, so theirs are the ones that are seen) */
+.split-viewing .split-row:has(.split-row-part.is-none) :is(strong, .split-row-amount) {
+  color: var(--color-text-2);
+}
+/* 你是哪一位: everyone's face, as many across as fit, so a table of fifteen is on one screen */
+.split-looks-why {
+  margin: 0 0 var(--space-3);
+}
+.split-looks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--space-12) * 1.5), 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.split-looks-one {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-2);
+  width: 100%;
+  height: 100%;
+  padding: var(--space-3) var(--space-1);
+  border: 2px solid transparent;
+  border-radius: var(--r-field);
+  color: var(--color-text);
+  background: transparent;
+  font: 600 var(--text-sm) / var(--leading-tight) var(--font-text);
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.split-looks-one:active {
+  background: var(--color-raised);
+}
+.split-looks-one.is-on {
+  border-color: var(--type-tool);
+}
+.split-looks-one > .split-face {
+  width: var(--space-12);
+  height: var(--space-12);
+  font-size: var(--text-lg);
+}
+/* 这一笔, to read (Look.tsx): the sum, then whether whoever looks is in on it, in the page's own strong voice */
+.split-look {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.split-look > :is(.split-figure, .split-note:not(.split-claim-notes)) {
+  justify-content: center;
+  margin: 0 0 var(--space-1);
+  text-align: center;
+}
+.split-look-mine {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-field);
+  background: var(--color-raised);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.split-look-mine.is-out {
+  color: var(--color-text-2);
+  font-size: var(--text-md);
+}
+.split-look-mine > svg {
+  flex: none;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+.split-look-people > li > .split-row {
+  min-height: var(--tap-crowded);
+  padding-block: var(--space-1);
+}
+.split-look-people .split-face {
+  width: var(--space-8);
+  height: var(--space-8);
+  font-size: var(--text-sm);
+}
+.split-look-people .is-me strong {
+  color: var(--type-tool);
+}
+.split-look-out {
+  margin: 0;
+  color: var(--color-text-2);
+  line-height: var(--leading);
+}
 /* a change that didn't stick: which one, why, what to do, and one button to say it has been read */
 .split-lost {
   margin-top: var(--space-4);
@@ -2076,6 +2216,12 @@ button.split-hero-world:active > .split-turning {
   font-variant-numeric: tabular-nums;
   line-height: var(--leading-tight);
 }
+/* (whatever stands under an amount wraps before it leaves the words beside it no room) */
+.split-row:not(.is-person) > .split-row-amount {
+  max-width: 60%;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
 .split-day .split-row-text {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -3293,7 +3439,7 @@ button.split-book {
   transition: width var(--dur-emphasis) var(--ease-out);
 }
 /* under the lines: what they don't say, and what nobody has claimed yet, a line each */
-.split-claim-notes {
+.split-note.split-claim-notes {
   display: grid;
   gap: var(--space-1);
   margin-block-start: var(--space-4);

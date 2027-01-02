@@ -15,14 +15,16 @@ export const FEELS: Record<Reaction, Mood> = { cheers: "toast", nice: "love", ha
  * What everyone at the table is up to: a face for what just happened to them, a word over their head,
  * and now and then a glance at a neighbour. The same on every phone and on the TV, from the table's events.
  */
-export function useCrowd(seats: SeatView[], host: string, stool: boolean) {
+export function useCrowd(seats: SeatView[], host: string, stool: boolean, known?: readonly string[]) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const label = useReactionLabel();
   const [crowd, setCrowd] = useState<Crowd>({ moods: {}, says: {}, pokes: {} });
   const timers = useRef(new Map<string, number>()).current;
   const said = useRef(0);
-  const { order, at } = useMemo(() => seating(seats, host, stool), [seats, host, stool]);
+  const sits = known?.join();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const { order, at } = useMemo(() => seating(seats, host, stool, known), [seats, host, stool, sits]);
   const table = useRef({ order, at, moods: crowd.moods });
   table.current = { order, at, moods: crowd.moods };
 
@@ -106,6 +108,9 @@ export function useCrowd(seats: SeatView[], host: string, stool: boolean) {
       });
     } else if (e.k === "host") {
       feel(e.pid, "cheer", 1800);
+    } else if (e.k === "seated") {
+      // (once they have walked to where they really sit)
+      later("seated", 700, wave);
     }
   });
 

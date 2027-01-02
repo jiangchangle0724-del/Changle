@@ -22,8 +22,8 @@ export function Door({ note }: { note?: Key }) {
           {t("signIn")}
         </a>
         {installed() && <p class="hint">{t("signInSafari")}</p>}
-        {/* (it is by invitation still: anyone can look at the demo, made-up figures, in this tab) */}
-        <a class="btn btn-quiet btn-lg btn-block" href="/demo">{t("dashSeeDemo")}</a>
+        {/* (it is by invitation still: anyone can look at the demo, made-up figures, in this tab, and is shown round it: Tour.tsx) */}
+        <a class="btn btn-quiet btn-lg btn-block" href="/demo#tour">{t("dashSeeDemo")}</a>
         <p class="hint">{t("outBeta")}</p>
       </div>
       <ul class="points">

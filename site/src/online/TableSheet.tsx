@@ -121,6 +121,23 @@ export function TableSheet({ open, onClose, onInvite, onLeave, onPerson, onDress
           </span>
           <ChevronRight aria-hidden="true" />
         </button>
+        {isHost && !room.playing && room.seats.filter((s) => !s.watch).length > 2 && (
+          <button
+            type="button"
+            className="ts-tv ts-count"
+            onClick={() => {
+              onClose();
+              act({ a: "line" });
+            }}
+          >
+            <UsersRound aria-hidden="true" />
+            <span>
+              <b>{room.placed ? (zh ? "重新报数排座位" : "Count off again") : zh ? "报数排座位" : "Count off for seats"}</b>
+              <small>{room.placed ? (zh ? "有人换了位置" : "Somebody has moved") : zh ? "轮流玩的游戏，就照真人的座位来" : "Then every game goes round as you really sit"}</small>
+            </span>
+            <ChevronRight aria-hidden="true" />
+          </button>
+        )}
         {isHost && <HandOver key={String(open)} onDone={onClose} />}
         {onFire && (
           <button
