@@ -1103,6 +1103,37 @@ function fakeStripe(live: boolean) {
   globalThis.fetch = realFetch;
 }
 
+// ---- finding somebody by name ----
+{
+  const { hub, s } = await hubOn();
+  const me = await join(hub, "me@example.test", "me-phone-0001");
+  const called: Record<string, string> = {};
+  for (const [i, name] of ["王小明", "王小美", "王", "Annie", "Ann", "Al", "50%_off"].entries()) {
+    const u = await join(hub, `someone${i}@example.test`, `someone-phone-${i}1`);
+    s.db.prepare("UPDATE users SET name = ?, last_seen = ? WHERE id = ?").run(name, 1000 - i, u.id);
+    called[name] = u.id;
+  }
+  s.db.prepare("UPDATE users SET name = '我' WHERE id = ?").run(me.id);
+  const find = async (q: string) => ((await req(hub, "GET", "/users", { q }, me.token, "me-phone-0001")).json.users as Row[]).map((u) => String(u.name));
+  assert.deepEqual(await find("王小"), ["王小明", "王小美"], "two characters: everybody whose name begins so");
+  assert.deepEqual([await find("王"), await find("a"), await find("Al"), await find("an")], [["王"], [], ["Al"], []], "fewer: only somebody called just that");
+  assert.deepEqual(await find("ann"), ["Ann", "Annie"], "the very name first");
+  assert.deepEqual([await find("50%"), await find("%%%"), await find("___"), await find("")], [["50%_off"], [], [], []], "a sign for anything stands for itself");
+  const handle = String((s.db.prepare("SELECT handle FROM users WHERE id = ?").get(called.Al) as Row).handle);
+  assert.deepEqual(await find(handle.toLowerCase()), ["Al"], "the friend code, however it's typed");
+  s.db.prepare("UPDATE users SET banned = 1 WHERE id = ?").run(called["王小美"]);
+  assert.deepEqual(await find("王小"), ["王小明"], "nobody who is banned");
+  for (let i = 0; i < 12; i++) {
+    const u = await join(hub, `chen${i}@example.test`, `chen-phone-${i}-1`);
+    s.db.prepare("UPDATE users SET name = ? WHERE id = ?").run(`陈大${i}`, u.id);
+  }
+  assert.equal((await find("陈大")).length, 10, "ten at a time");
+  let more = 0;
+  while ((await req(hub, "GET", "/users", { q: "王小" }, me.token, "me-phone-0001")).status === 200 && more < 100) more++;
+  assert.ok(more > 20 && more < 40, `${more} more in the hour`);
+  ok("somebody by their name or friend code: never a list of everyone, and forty looks an hour");
+}
+
 // ---- kept out here: MoneyLens told, so a vault's emptying waits (its request 5) ----
 {
   const held: [string, number][] = [];
@@ -1594,6 +1625,19 @@ function fakeStripe(live: boolean) {
   assert.equal((await knock("/auth/verify", { email: "one-more@example.test", code: "000000", ask: late.json.ask }, stranger, "198.51.120.1")).json.error, "wrong");
   assert.equal((await knock("/auth/verify", { email: "ann@example.test", code: "000000", ask: annToo.json.ask }, stranger, "198.51.120.2")).json.error, "wrong");
   ok("the day's codes for newcomers used up: whoever has an account is still sent one, and everyone asking is told the same");
+
+  // one network, all by itself: three quarters of the day's at most, and the rest of them are everybody else's
+  s.db.prepare("DELETE FROM gates").run();
+  for (let i = 0; i < 45; i++) {
+    assert.equal((await code(`crowd${i}@example.test`, stranger, "198.51.130.1")).json.busy, undefined, `the ${i + 1}th from one Wi-Fi`);
+  }
+  const past = [await code("crowd-past@example.test", stranger, "198.51.130.1"), await code("ann@example.test", stranger, "198.51.130.1")];
+  assert.deepEqual(past.map((r) => [r.status, r.json.sent, r.json.busy]), [[200, true, true], [200, true, true]], "told the same, with an account or without");
+  assert.deepEqual([past[0].json.dev, typeof past[1].json.dev], [undefined, "string"], "and only whoever has one is sent it");
+  assert.equal((await code("ann@example.test", hers, "198.51.130.1")).json.busy, undefined, "her own phone, on that same Wi-Fi");
+  for (let i = 0; i < 15; i++) assert.equal((await code(`elsewhere${i}@example.test`, stranger, `198.51.131.${i}`)).json.busy, undefined);
+  assert.equal((await code("elsewhere-late@example.test", stranger, "198.51.131.99")).json.busy, true, "all sixty are gone");
+  ok("one network can't use up the day's codes for newcomers: a quarter of them are everybody else's");
 
   s.db.prepare("DELETE FROM gates WHERE k LIKE 'code%'").run();
   let went = 0;

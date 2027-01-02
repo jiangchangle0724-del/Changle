@@ -22,7 +22,7 @@
 // Each room is one Durable Object: the single source of truth for that game. It saves itself after
 // every change, so a phone that drops (or a server restart) never loses the game.
 import { DurableObject } from "cloudflare:workers";
-import { cutOff, doorOf, mayPass, Pace, pageFor, sealed, smallBody, tooFast, type Limiter } from "../../../../site/worker/guard";
+import { cutOff, doorOf, mayPass, Pace, pageFor, sealed, smallBody, smallBytes, tooFast, type Limiter } from "../../../../site/worker/guard";
 import { COORDS } from "../client/art/coords";
 import { WORLD_IDS, type WorldId } from "../engine/world";
 import { LINE_ASK, LINE_OK, type ClientMsg, type Settings } from "../room/protocol";
@@ -105,8 +105,9 @@ function refused(why: string, req: Request, bytes: number): Response {
 
 /** A page's report: checked, cut short, written to the logs and kept in the box. */
 async function report(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-  const text = await req.text().catch(() => "");
-  if (text.length > 8192) return new Response(null, { status: 413 });
+  const bytes = await smallBytes(req, 24_576);
+  const text = bytes ? new TextDecoder().decode(bytes) : "";
+  if (!bytes || text.length > 8192) return new Response(null, { status: 413 });
   let body: unknown;
   try {
     body = JSON.parse(text);

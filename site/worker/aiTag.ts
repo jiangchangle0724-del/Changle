@@ -12,6 +12,7 @@
  */
 import { MOST_TAGS, PHOTO_BYTES, readTag, TAG_CURRENCIES, TAG_UNIT_IDS, type ReadTag } from "../src/shared/priceTag";
 import type { AiEnv, Answer, Off } from "./ai";
+import { smallBytes } from "./guard";
 
 export type TagEnv = AiEnv & {
   /** local runs without a key: any photo reads as two bottles of shampoo */
@@ -91,9 +92,8 @@ function base64(bytes: ArrayBuffer): string {
 export async function aiTag(req: Request, env: TagEnv, hub: TagHub, who: { token: string; device: string }): Promise<Response> {
   const kind = (req.headers.get("Content-Type") ?? "").split(";")[0].trim();
   if (!KINDS.includes(kind)) return Response.json({ error: "bad" }, { status: 400 });
-  if (Number(req.headers.get("Content-Length") ?? 0) > PHOTO_BYTES) return Response.json({ error: "size" }, { status: 413 });
-  const photo = await req.arrayBuffer();
-  if (photo.byteLength > PHOTO_BYTES) return Response.json({ error: "size" }, { status: 413 });
+  const photo = (await smallBytes(req, PHOTO_BYTES))?.buffer;
+  if (!photo) return Response.json({ error: "size" }, { status: 413 });
   if (photo.byteLength < 100) return Response.json({ error: "bad" }, { status: 400 });
   if (env.DEV_FAKE_TAG === "1")
     return Response.json({

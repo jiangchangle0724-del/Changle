@@ -179,7 +179,7 @@ import { due, floorNow, floorOf, sampleFloor, type FloorRow } from "../engine/fl
 import { homeRow } from "../engine/foryou";
 import { bump, giveBack, networkOf, sha256, tailKey, take, tried, used } from "./gate";
 import { together } from "./together";
-import { doorOf as whereFrom, mayPass, sealed, tooFast } from "../../../../site/worker/guard";
+import { doorOf as whereFrom, mayPass, sealed, smallBytes, tooFast } from "../../../../site/worker/guard";
 import { isRobot, isShutOut } from "../../../../site/worker/trapsTool";
 import { doorOf } from "./mail";
 import { describeItem, LISTING_MODEL, searchTerms, writeXhs } from "./claude";
@@ -509,11 +509,10 @@ const rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 /** A JSON object sent as JSON (which another site's page can't send here), or null. */
 async function body(req: Request, max: number): Promise<Record<string, unknown> | null> {
   if (!(req.headers.get("content-type") ?? "").toLowerCase().startsWith("application/json")) return null;
-  if (Number(req.headers.get("content-length") ?? 0) > max) return null;
-  const sent = await req.text();
-  if (sent.length > max) return null;
+  const sent = await smallBytes(req, max);
+  if (!sent) return null;
   try {
-    const value: unknown = JSON.parse(sent);
+    const value: unknown = JSON.parse(new TextDecoder().decode(sent));
     return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
   } catch {
     return null;

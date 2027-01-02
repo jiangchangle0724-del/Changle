@@ -68,10 +68,12 @@ function FindSomeone({ lang, onAsked }: { lang: Lang; onAsked: () => void }) {
   const zh = lang === "zh";
   const [q, setQ] = useState("");
   const [found, setFound] = useState<Found[] | null | undefined>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<"" | "net" | "often">("");
   /** asked by an address or number, and what came of it: never whether anybody is there (worker/friendAsks.ts) */
   const [asked, setAsked] = useState<{ said: string; by: Reach["by"]; how: "going" | "sent" | "again" | "self" | "full" | "failed" } | null>(null);
   const reach = reachOf(q);
+  // (a name is found by how it begins from two characters of Chinese or three letters on: worker/hub.ts, search)
+  const few = [...q.trim()].length < (/[^\x00-\x7f]/.test(q) ? 2 : 3);
   const ask = async ({ said, by }: Reach) => {
     setAsked({ said, by, how: "going" });
     try {
@@ -89,17 +91,17 @@ function FindSomeone({ lang, onAsked }: { lang: Lang; onAsked: () => void }) {
     if (!s) return;
     if (reach) {
       setFound(null);
-      setFailed(false);
+      setFailed("");
       return ask(reach);
     }
     setAsked(null);
-    setFailed(false);
+    setFailed("");
     setFound(undefined);
     try {
       setFound((await api<{ users: Found[] }>(`/users?q=${encodeURIComponent(s)}`)).users);
-    } catch {
+    } catch (e) {
       setFound(null);
-      setFailed(true);
+      setFailed(e instanceof ApiError && e.status === 429 ? "often" : "net");
     }
   };
   return (
@@ -123,8 +125,9 @@ function FindSomeone({ lang, onAsked }: { lang: Lang; onAsked: () => void }) {
       <div aria-live="polite">
         {asked && asked.how !== "going" && <Sent {...asked} lang={lang} />}
         {found === undefined && <Skeleton lang={lang} lines={2} height="var(--tap)" slowText={zh ? "网有点慢，马上就好" : "Slow connection, nearly there"} />}
-        {failed && <EmptyState tone="error" title={zh ? "没搜成，检查一下网络" : "The search didn't go through. Check your connection"} action={{ label: zh ? "再试一次" : "Try again", onClick: () => void search() }} />}
-        {found?.length === 0 && <p className="add-none">{zh ? "没找到这个人，看看好友码有没有输错" : "Nobody by that code or name. Check for a typo"}</p>}
+        {failed === "often" && <p className="add-none">{zh ? "找了很多次了，过一会儿再找" : "That's a lot of searches. Try again in a while"}</p>}
+        {failed === "net" && <EmptyState tone="error" title={zh ? "没搜成，检查一下网络" : "The search didn't go through. Check your connection"} action={{ label: zh ? "再试一次" : "Try again", onClick: () => void search() }} />}
+        {found?.length === 0 && <p className="add-none">{few ? (zh ? "名字再多打一点，只打一个字找不全" : "Type a little more of the name, three letters at least") : zh ? "没找到这个人，看看好友码有没有输错" : "Nobody by that code or name. Check for a typo"}</p>}
         {!!found?.length && <Someone list={found} lang={lang} onAsked={onAsked} say={(u) => u.city} />}
       </div>
     </section>
