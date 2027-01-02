@@ -73,11 +73,20 @@ export default async (h) => {
       await h.js("(document.querySelector('main form .btn-primary').click(), 1)");
       await h.wait(3000);
     }
-    await press(/加到日历/, 7000);
+    await press(/加到日历/, 4000);
     await h.shot("calendar");
+    await h.wait(8000);
+    await h.shot("calendar-later");
     h.check(await at(order), "a day for the calendar leaves the page where it is");
     await away("calendar", { x: 364, y: 100 });
     h.check(await h.js("!!document.querySelector('.ticket')"), "and the order is there under it");
+    // (and what the plain link does there, as it is in Safari: once it did nothing, ways.mjs)
+    await h.js("(Object.defineProperty(navigator, 'standalone', { value: false, configurable: true }), 1)");
+    await press(/加到日历/, 4000);
+    await h.shot("calendar-by-link");
+    await h.wait(8000);
+    await h.shot("calendar-by-link-later");
+    await away("calendar-by-link", { x: 364, y: 100 });
   });
   await way("printer", async () => {
     await go(buy);

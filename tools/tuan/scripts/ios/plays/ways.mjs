@@ -6,10 +6,10 @@
  *   bash scripts/ios/hand.sh ways
  *
  * As it was on iOS 26.5 (2027-01-01): Safari prints a page (and asks first where it's printed a second time), and puts a day
- * for the calendar over the page, with a button that adds it. The app prints an empty sheet, whatever is on its page. With a
- * link to a day it does nothing at all, and by the sheet that takes a table or a picture nothing came up either; a day that
- * the page has made a file of (`blob:`) it puts over the page just as Safari does, which is how 加到日历 goes there
- * (ui/ToCalendar.tsx).
+ * for the calendar over the page, with a button that adds it. The app prints an empty sheet, whatever is on its page. A link to
+ * a day did nothing there once, on an order's page (the file was asked for, and nothing came up), and came up over an empty
+ * page another time. A day that the page has made a file of (`blob:`) came up each time, which is how 加到日历 goes there
+ * (ui/ToCalendar.tsx). The sheet that takes a table or a picture takes a day as well, but only to keep its file.
  */
 const LEADER = "test-session-leader-000000";
 
@@ -68,7 +68,8 @@ export default async (h) => {
     await way(`${where}-ics-share`, () => button("by the sheet", `fetch("${ics}").then((r) => r.text()).then((words) => navigator.share({ files: [new File([words], "pickup.ics", { type: "text/calendar" })] })).then(() => { window.said = "shared"; }, (e) => { window.said = String(e); })`));
     await way(`${where}-ics-data`, () => button("as a file of the page's", `fetch("${ics}").then((r) => r.blob()).then((one) => { location.href = URL.createObjectURL(one); })`), DONE);
     // (the last ones: they may open something the finger doesn't come back from)
-    await way(`${where}-ics-blank`, () => link("in a tab of its own", `href="${ics}" target="_blank"`), DONE);
+    // (in the app that's a browser of its own over it, with an X at its top left)
+    await way(`${where}-ics-blank`, () => link("in a tab of its own", `href="${ics}" target="_blank"`), where === "app" ? { x: 37, y: 84 } : DONE);
     await way(`${where}-ics-webcal`, () => link("as a calendar", `href="webcal://127.0.0.1:8861${ics}"`));
   }
 };
