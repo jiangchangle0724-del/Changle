@@ -176,8 +176,9 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
   }, []);
 
   // What was brought to any page (brought.ts) is taken once this one is ready, or as it comes; not while another is in hand.
+  // (said as soon as the page shows it, and not a moment later: by then something may have been let go of over it)
   const begin = useRef<(what: Brought) => void>(() => undefined), stands = !!room && typeof room === "object", takes = step.at === "file" || through.current;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const come = (): void => {
       const what = stands && takes ? takeBrought() : null;
       if (what) begin.current(what);

@@ -23,8 +23,9 @@ import { beginUsage, countUsage, rememberSource } from "./usage";
 import { Dashboard, HomeWays, Year } from "./Dashboard";
 import { netWorth } from "../../../src/app/balances";
 import { WorthInfo } from "./Worth";
-import { onIPhone, standalone } from "./install";
+import { installed, standalone } from "./install";
 import { AppNotices } from "./AppNotices";
+import { LicenceLink } from "./MonthCard";
 import type { BudgetPosition } from "./Budgets";
 import type { ReportPosition } from "./Report";
 import { checkBuild, screen, useBrought, useNavigation, warmTabs } from "./screen";
@@ -393,7 +394,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
         }} overview={overview} privacy={() => lay("privacy")} budgets={() => (setBudgetPosition(undefined), lay("budgets"))} goals={() => lay("goals")} sort={() => lay("sort")} review={review} spent={spent} taxes={taxes} />}
       </main>
       <footer class="foot">
-        <a href="/licences.txt" target="_blank" rel="noopener noreferrer">{t("licences")}</a>
+        <LicenceLink>{t("licences")}</LicenceLink>
       </footer>
     </div></WaysTo.Provider></SyncRecovery.Provider>
   );
@@ -459,7 +460,7 @@ function SignedOut({ note }: { note?: Key }) {
         <a class="btn btn-primary btn-lg btn-block" href="/enter">
           {t("signIn")}
         </a>
-        {standalone() && onIPhone() && <p class="hint">{t("signInSafari")}</p>}
+        {installed() && <p class="hint">{t("signInSafari")}</p>}
         {/* (it is by invitation still: anyone can look at the demo, made-up figures, in this tab) */}
         <a class="btn btn-quiet btn-lg btn-block" href="/demo">{t("dashSeeDemo")}</a>
         <p class="hint">{t("outBeta")}</p>

@@ -263,9 +263,10 @@ amount cut in two, a mark at the start of a line, words past their box, a field 
   typed into, and what is pressed next, is in sight above the keyboard. `first`: every press counts, from the moment the home
   is there. `touch`: what is done by touch, the months run along, a sheet pulled down, a line swiped and held, the calendar
   turned, and the page scrolled by under all of it. `letters`: the phone's own letters made larger. `app`: the app itself and
-  not the demo, signed in to, with its own server behind the page (`scripts/ios/behind.ts`: the tests' server, and a door that
-  keeps the cookies for a page on plain `http`), opened by its icon on the home screen: pulled down to sync, and a finger from
-  the edge that leads back (`web/app/ui/motion.ts`), which the demo has not. Anything typed into or
+  not the demo, with its own server behind the page (`scripts/ios/behind.ts`: the tests' server, and a door that keeps the
+  cookies for a page on plain `http`): signed in to in Safari and given a statement, then opened by its icon on the home screen,
+  signed in to there, pulled down to sync, led back by a finger from the edge (`web/app/ui/motion.ts`), which the demo has not,
+  and asked for an export. Anything typed into or
   done by touch belongs in a play there: nothing else has a keyboard, or Safari's own mind about a finger. (Tried here
   first, without a phone: `HAND=finger` and `PLAYWRIGHT`, as that script's head says. A mouse plays the finger then, so what
   a finger scrolls does not move.)
@@ -291,6 +292,14 @@ none. Chrome does not mind, so the walk passed for a month while nothing happene
 the rest of a touch to what the finger lay on, and to nobody else once that has been taken out of the page (an empty place, when
 what belongs there comes): who waits for `touchend` higher up waits for it there too. Outside an installed app the edge is the
 browser's: it has moved the page by itself when the app hears of it (`hasUAVisualTransition`), which is then not moved again.
+
+A file made here (an export, a table for the taxes) is given by `giveFile` (`web/app/ui/aside.tsx`): a download, except in an
+iPhone's app on the home screen, which has none and would leave the page for one that shows the file's name; there the phone's
+own sheet takes it, over the page. An export is noted only once the person has it. A page of this address in a window of its own
+(`target="_blank"`) has nothing round it there, and no way back: the licences come in a sheet (`LicenceLink`,
+`web/app/ui/MonthCard.tsx`). And it is signed in to apart from Safari, as its door says: signing in leads over changle.ca, which
+the phone shows in a window of its own over the app, and back into it. (All of it seen on an iPhone, 2 January 2027. The door used to
+send people to Safari, which does nothing for the app.)
 
 With the phone's letters made larger (`web/app/ui/letters.ts`) the page carries `data-large` from a fifth larger on: where a
 name would end in dots it takes another line then, so that the English beside it can still be read.
@@ -1153,7 +1162,8 @@ be counted. The rules they keep:
   motion puts everything where it is going at once. A machine that cannot keep up draws fewer points, then stops swaying;
   its moves take as long as anywhere, in fewer pictures, and at rest there is one as sharp as the screen.
 * One canvas goes from screen to screen (`onStage`), ready to draw, so that the home has its flower from the first moment
-  one comes back to it.
+  one comes back to it. A phone may take its memory back from a page it has put away, and gives it again hours later: what
+  is put on it then is what there is at that moment, so `start` asks for it and keeps nothing of the day it was written.
 * What the light sees is kept as a colour and compared in our own shader, not by the graphics chip (`sampler2DShadow`):
   in Apple's simulator that found everything in the dark.
 * No picture is loaded and no library: `flower3d.ts` comes after the first paint, into a room kept for it.
