@@ -143,6 +143,11 @@ Version 0.58 adds a shop's receipt photographed for a line entered by hand (1.41
 request, no policy and no store is added; no sign-in, session, encryption or sync code changes.
 版本 0.58 加入拍小票记一笔（1.41），跟账单的图一样在设备上认（1.35）。没有多发请求、安全策略没有动、没有多存一处；登录、会话、加密、同步的代码没有动。
 
+Version 0.59 adds what is copied off a bank's own page and pasted (1.42), read in the readers' worker as a file is. The
+clipboard is looked at only when the person pastes or asks for it. No request, no policy and no store is added; no sign-in,
+session, encryption or sync code changes.
+版本 0.59 加入从网银页面上复制、粘贴进来的流水（1.42），跟文件一样在读取用的 worker 里读。只有人自己粘贴、或者点了那一行，才看一眼剪贴板。没有多发请求、安全策略没有动、没有多存一处；登录、会话、加密、同步的代码没有动。
+
 ## 1. The vault
 
 ### 1.1 What is used
@@ -3341,3 +3346,27 @@ with the whole number on it is treated the same.
 
 **Tests.** `tests/receipt.test.ts` (invented receipts), `tests/ocr.test.ts` (a till's type), and the walk
 (`scripts/check-app.ts`, `tests/pictures/slip.jpg`: drawn, every name and sum made up).
+
+### 1.42 What is copied off a bank's page and pasted (1 January 2027)
+
+Written by Claude. It touches no sign-in, session, encryption, sync or authorization code, so SEC-9 asks for no second reviewer.
+
+**What is looked at.** On a computer or a tablet, a paste on any page of an open vault, outside a field (on a phone, on the import page alone): a picture or a file goes the way a
+chosen one goes; words are taken only where there are at least two amounts among them (`web/app/ui/brought.ts`), and anything
+else is left alone, unread and unsaid. The row 「网银上没有下载？」 asks the browser for the clipboard when it is pressed, and the
+browser asks the person. Nothing looks at the clipboard by itself.
+
+**What happens to it.** The words, and the piece of the page as it is built where the browser gives it, go to the readers'
+worker, whose own policy lets it load and send nothing. `src/core/pasted.ts` takes the transactions out of them, and from there
+they are read as a file's are, looked at in the preview, and saved by the person or not at all. What was pasted stays in the
+page's memory until then, as a file's text does, and goes with the screen.
+
+| Threat | How | What stands against it |
+|---|---|---|
+| Something private on the clipboard is taken in | A password or a message was copied last | Without two amounts in it nothing is taken; what is taken is kept nowhere but in this page until the person saves the lines they see; nothing is sent |
+| A page made to harm whoever copies it | Scripts, pictures, handlers or styles in what the browser copies along | It is never put into a page: the marks are read as text in the worker, by patterns that a long or broken one does not slow (`tests/pasted.test.ts`), and what comes of it is shown as text only (IMP-5) |
+| Lines that were not seen on the page | A page can have words on it that do not show, and they are copied too | The preview shows every line, its sum and its balance before anything is saved (IMP-6); where the balances do not agree, it says so |
+| Money out taken for money in | A page prints no sign, and its columns are gone with the copying | What was left after each line says which way it went; where nothing says it, the person is asked, as for any statement |
+
+**Tests.** `tests/pasted.test.ts`: the same invented transactions laid out the ways pages lay them out, as tables, as boxes
+called rows, and with each thing on a line of its own. The walk copies an invented page and pastes it with the keys.

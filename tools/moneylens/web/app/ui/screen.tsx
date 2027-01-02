@@ -1,7 +1,7 @@
 // Split screens keep their own heading and Back button while their code arrives.
 // Share both the in-flight request and its result with idle tab warming.
 import type { FunctionComponent } from "preact";
-import { useLayoutEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { t, type Key } from "../first-words";
 import { screenStyles, stylesheet } from "../screenStyles";
 import { Head, Title } from "./common";
@@ -18,6 +18,20 @@ export function useNavigation(vault: string | null, depth: number) {
     return () => { cancel(); session.stop(); };
   }, [vault]);
   return motion;
+}
+
+/** On a computer or a tablet, files dropped on any page of an open vault, and what is pasted there, go to the import screen (brought.ts). `go`: to it; null: there is none now. */
+export function useBrought(go: (() => void) | null): void {
+  const to = useRef(go), on = !!go;
+  to.current = go;
+  useEffect(() => {
+    if (!on || window.screen.width < 700) return;
+    // (with the import screen, which is fetched ahead anyway: a piece of its own would part the first download in two. Not as late
+    // as a browser may find itself idle, with flowers opening: somebody comes here with a file in hand)
+    let stop: (() => void) | undefined, gone = false;
+    const timer = setTimeout(() => void import("./Import").then(({ bringing }) => { if (!gone) stop = bringing(() => to.current?.()); }).catch(() => undefined), 1200);
+    return () => { gone = true; clearTimeout(timer); stop?.(); };
+  }, [on]);
 }
 
 // A failed module URL can stay failed in the browser's module map. Retry the

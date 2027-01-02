@@ -127,4 +127,22 @@ export default async (h) => {
   await h.shot("calendar");
   await quiet();
   h.check(!(await h.errors()).length, `no errors (${JSON.stringify(await h.errors())})`);
+
+  // ---- a day is handed to the phone's calendar, which puts its own sheet up for it (ui/Statements.tsx), and a file is chosen with
+  // the phone's own list, which comes only for a press of its own (ui/press.ts). Both are the phone's, not the page's: what shows
+  // that they are up are the pictures. (On a phone just started each takes some seconds the first time)
+  await h.tap(".nav-import");
+  h.check(await h.seen("label[for=statement-file]", 20000) && (await h.seen(".statement-sitting button", 20000)), "导入账单 is up");
+  await still();
+  await h.tap(".statement-sitting button");
+  h.check(await h.until("/日历会提醒你|calendar will remind you/.test(document.querySelector('.statement-sitting').textContent)", 5000), "the day is handed over");
+  await h.wait(9000);
+  await h.shot("calendar-sheet");
+  await h.glass({ do: "pull", x: 200, y: 110, tx: 200, ty: 820, s: 0.05, speed: 1800, end: 0 });
+  await h.wait(2500);
+  await h.js(`(document.querySelector("label[for=statement-file]").addEventListener("click", (e) => { window.chose = e.isTrusted; }), window.chose = null, 1)`);
+  await h.tap("label[for=statement-file]");
+  await h.wait(9000);
+  await h.shot("files");
+  h.check((await h.js("window.chose").catch(() => "unknown")) !== false, "the press on 选择文件 was Safari's own");
 };

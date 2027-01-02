@@ -24,6 +24,7 @@ import { duesOf, isPaid } from "../../../src/app/dues";
 import { afterSaving, cameIn, type Came } from "../../../src/app/saving";
 import { parted } from "./sentence";
 import type { Account, AccountKind, CsvLayout, ParsedStatement, Txn } from "../../../src/core/model";
+import type { Pasted } from "../../../src/core/pasted";
 import type { PdfPage } from "../../../src/core/pdftext";
 import { keyOf, putRight } from "../../../src/core/shots";
 import { repeatsName } from "../../../src/core/tidyname";
@@ -36,7 +37,7 @@ import { amountText, Head, kindText, moneyText, Note, sentences, Title, todayHer
 import { currencyName } from "./rates";
 import { StepBar } from "./pickers";
 import { Sign, SIGN, Swatch } from "./glyphs";
-import { EnterEntry } from "./Dashboard";
+import { EnterEntry, WayIn } from "./Dashboard";
 import { isDemo, openRoom, roomRemote, sampleStatement, sendOn, type Room } from "./room";
 import { InboxPanel } from "./Inbox";
 import { dayText } from "./meters";
@@ -47,11 +48,15 @@ import { heldName, MerchantName, merchantText, wording } from "./MerchantName";
 import { LoneFlower } from "./LoneFlower";
 import { SavedMark } from "./SavedMark";
 import { isPicture, notesOf, pagesRead, readPictures, type Went } from "./pictures";
-import { better, type Keys, readWhole, type Whole } from "./reading";
+import { better, type Keys, readPasted, readWhole, type Whole } from "./reading";
+import { bringing, type Brought, clipboard, shutOut, takeBrought } from "./brought";
+import { MARK } from "./marks";
 import { ShotLine, ShotsEntry, ShotsFacts, ShotsReading, ShotsSum } from "./Shots";
-import { Statements } from "./Statements";
+import { Statements, StatementsLeft } from "./Statements";
 import { isZip, Locked, unzipped } from "./Unzip";
 import { deleteDrops } from "../../../src/app/inbox";
+
+export { bringing } from "./brought";
 
 const KINDS: readonly AccountKind[] = ["chequing", "savings", "credit"];
 const CURRENCIES = ["CAD", "USD"] as const;
@@ -115,6 +120,7 @@ const REFUSED: Record<Refusal, Key> = {
   "no-payments": "refusedNoPayments",
   "no-picture": "refusedNoPicture",
   "no-picture-reader": "refusedNoPictureReader",
+  "nothing-pasted": "refusedNothingPasted",
 };
 
 function today(): string {
@@ -148,6 +154,9 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
   ends.current = { locked, gone, signedOut };
   const at = useRef(step.at);
   at.current = step.at;
+  /** One has just been saved, and nothing else is to be done about it: the next can be chosen. */
+  const through = useRef(false);
+  through.current = step.at === "saved" && step.sent !== "savedLocked" && step.sent !== "savedGone";
   /** Going back over the step a look took, by the page itself: what is shown has changed already. */
   const quiet = useRef(false);
   /** The list, and one of it, as the screen last drew them: for the page's history, which asks later. */
@@ -160,6 +169,28 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     void import("./later").then(({ placesSoon }) => placesSoon()).catch(() => undefined);
     return () => window.removeEventListener("rates", again);
   }, []);
+
+  // (the bar's own 导入账单, pressed when one has just been saved: the next one is to be chosen)
+  useEffect(() => {
+    const next = (): void => { if (through.current) setStep({ at: "file" }); };
+    addEventListener("again", next);
+    return () => removeEventListener("again", next);
+  }, []);
+
+  // What was brought to any page (brought.ts) is taken once this one is ready, or as it comes; not while another is in hand.
+  const begin = useRef<(what: Brought) => void>(() => undefined), stands = !!room && typeof room === "object", takes = step.at === "file" || through.current;
+  useEffect(() => {
+    const come = (): void => {
+      const what = stands && takes ? takeBrought() : null;
+      if (what) begin.current(what);
+    };
+    shutOut(!takes);
+    come();
+    addEventListener("brought", come);
+    return () => { shutOut(false); removeEventListener("brought", come); };
+  }, [stands, takes]);
+  // (here on a phone too, where no other page takes anything)
+  useEffect(() => bringing(() => undefined), []);
 
   // One of the list being looked at is a step of the page's history: the phone's Back leads to the list, with all that
   // was read still in it. Any other step is App's or the demo's to follow.
@@ -339,6 +370,20 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
       went(undefined, wholes[0]!.reading);
     });
   };
+
+  /** What was copied off a bank's own page, read as a file with the same in it is. */
+  const paste = async (pasted: Pasted): Promise<void> => {
+    const now = ++turn.current;
+    many.current = null;
+    fromDrop.current = null;
+    pdfSource.current = null, pdfSaid.current = {};
+    setStep({ at: "reading", pdf: false });
+    const whole = await readPasted(pasted, hintsFor(), () => alive.current && now === turn.current);
+    if (!whole) return;
+    pdfSource.current = whole.pages ?? null;
+    went(undefined, whole.reading);
+  };
+  begin.current = (what) => ("files" in what ? start(what.files) : void paste(what.pasted));
 
   /** The zips among them opened first, each with the password the person gives for it. Null: the screen has gone on without them. */
   const openZips = async (files: readonly File[]): Promise<File[] | null> => {
@@ -630,6 +675,9 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     else back();
   };
 
+  /** The person's word on something of theirs, kept and sent. */
+  const noted = (): void => { redraw((n) => n + 1); void sendOn(store); };
+
   /** Done, and back where the person came from; a vault that locked or went meanwhile is asked about again. */
   const done = (sent: Key): void => (sent === "savedLocked" ? ends.current.locked() : sent === "savedGone" ? ends.current.gone() : back());
 
@@ -653,9 +701,10 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
           ) : (
             <>
             <FilePicker again={step.why !== undefined} terms={isDemo() ? undefined : () => read?.("terms")} chosen={start} />
-            {step.at === "file" && <Statements store={store} />}
+            {step.at === "file" && <Statements store={store} changed={noted} />}
             {step.at === "file" && <section class="panel todo">
               <ShotsEntry chosen={start} />
+              <PasteEntry take={begin.current} />
               <EnterEntry store={store} changed={() => void sendOn(store)} row={{ said: t("enterNoStatement"), why: t("enterNoStatementWhy") }} />
             </section>}
             {step.at === "file" && !isDemo() && <InboxPanel ask={ask} store={store} take={(all) => void takeWaiting(all)} />}
@@ -832,6 +881,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
           </> : <button type="button" class="btn btn-primary btn-block" onClick={() => done(step.sent)}>
             {t("importDone")}
           </button>}
+          {kept && through.current && <StatementsLeft store={store} next={() => setStep({ at: "file" })} changed={noted} />}
         </section>
       );
     }
@@ -933,58 +983,19 @@ function AccountStep({ held, target, next, cancel }: { held: Account[]; target: 
 /** The kinds of file read, as the picker names them. */
 const KINDS_READ = ["CSV", "Excel", "OFX", "QFX", "PDF"] as const;
 
-/**
- * The file: chosen, or dropped on the picker from a computer's own file window (the same way in). While it is shown, a
- * file dropped anywhere else on the page is not opened by the browser in its place, which would leave the app.
- */
+/** What was copied off a bank's page, or out of a sheet, on a computer: asked of the clipboard, or brought with the keys. */
+function PasteEntry({ take }: { take: (what: Brought) => void }) {
+  const [said, say] = useState<Key>("pasteEntryWhy");
+  // (a phone's bank app lets nothing be copied: a screenshot is its way)
+  if (window.screen.width < 700) return null;
+  return <WayIn sign={MARK.paste} said={t("pasteEntry")} why={t(said)} go={() => void clipboard().then((what) => (what === "asked" ? say("pasteKeys") : take(what ?? { pasted: { text: "", html: "" } })))} />;
+}
+
+/** The file: chosen, or dropped on any page, or pasted (brought.ts). */
 function FilePicker({ chosen, again, terms }: { chosen: (files: File[]) => void; again: boolean; terms?: () => void }) {
   const input = useRef<HTMLInputElement>(null);
-  const [over, setOver] = useState(false);
-  const take = useRef(chosen);
-  take.current = chosen;
-  useEffect(() => {
-    const keep = (event: DragEvent): void => {
-      if (event.dataTransfer?.types.includes("Files")) event.preventDefault();
-    };
-    // (a screenshot just taken on a computer, or copied out of a chat, is on its clipboard)
-    const paste = (event: ClipboardEvent): void => {
-      const files = [...(event.clipboardData?.files ?? [])];
-      if (!files.length) return;
-      event.preventDefault();
-      take.current(files);
-    };
-    window.addEventListener("dragover", keep);
-    window.addEventListener("drop", keep);
-    window.addEventListener("paste", paste);
-    return () => {
-      window.removeEventListener("dragover", keep);
-      window.removeEventListener("drop", keep);
-      window.removeEventListener("paste", paste);
-    };
-  }, []);
   return (
-    <div
-      class={over ? "panel drop is-over" : "panel drop"}
-      onDragEnter={(event) => {
-        if (!event.dataTransfer?.types.includes("Files")) return;
-        event.preventDefault();
-        setOver(true);
-      }}
-      onDragOver={(event) => {
-        if (!event.dataTransfer?.types.includes("Files")) return;
-        event.preventDefault();
-        event.dataTransfer.dropEffect = "copy";
-      }}
-      onDragLeave={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false);
-      }}
-      onDrop={(event) => {
-        event.preventDefault();
-        setOver(false);
-        const files = [...(event.dataTransfer?.files ?? [])];
-        if (files.length) chosen(files);
-      }}
-    >
+    <div class="panel drop">
       <span class="drop-icon" aria-hidden="true">
         <svg viewBox="0 0 24 24" focusable="false">
           <path d="M7 3.5h7l4.5 4.5v12.5H7z" />

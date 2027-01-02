@@ -93,20 +93,21 @@ export function fillDemo(store: Store, today: Day): void {
   type Line = Txn & { pairKind?: "transfer" | "card-payment" };
   const line = (account: string, posted: Day, amount: number, description: string, extra: Partial<Line> = {}): Line =>
     ({ id: id(), account, posted, amount, description, ...extra });
+  const first = `${today.slice(0, 7)}-01`;
   /** What was put on the card the month before: each month pays that off, so the card owes no more than a month. */
   let owed = 98650;
   const balances = new Map([[chequing, 480000], [credit, -owed], [savings, 1200000]]);
+  // (a month that is over is the bank's own statement of it, so that the next one's day can be told; this month's lines are a download)
   const statement = (account: string, from: Day, to: Day, lines: Line[], duplicate = false, asks: { due?: Day; least?: number } = {}): void => {
     const importId = id();
     const opening = balances.get(account)!;
     const closing = opening + lines.reduce((sum, l) => sum + l.amount, 0);
-    put("import", BOOK, { id: importId, account, parser: "demo-csv", at: `${to}T00:00:00.000Z`, from, to, lines: lines.length, duplicates: 0, reconciliation: "reconciled", opening, closing, ...asks });
+    put("import", BOOK, { id: importId, account, parser: from < to && to < first ? "pdf" : "demo-csv", at: `${to}T00:00:00.000Z`, from, to, lines: lines.length, duplicates: 0, reconciliation: "reconciled", opening, closing, ...asks });
     for (const l of lines) put("txn", groupOf(account), { ...l, importId, parser: "demo-csv" });
     // A second copy of the very same statement retains its stated balances, rather than inventing a second debit.
     if (!duplicate) balances.set(account, closing);
   };
 
-  const first = `${today.slice(0, 7)}-01`;
   // One older statement is necessary evidence for the yearly detector (two charges 355–375 days apart).
   const yearlyDay = addMonths(first, -12);
   balances.set(credit, -owed + 7200);

@@ -88,6 +88,9 @@ export function PullSync({ store, refresh }: { store: Store; refresh: () => void
         home.querySelector('.hero[aria-busy=true], .wallet-toggle[aria-expanded=true]') ||
         (e.target as Element).closest('input, textarea, select, [role=slider]')) return;
       start = e.touches[0];
+      // (what the finger lies on can be taken away under it, a flower's empty place when the flower comes. That alone is then
+      // told that the finger is up, and the page would stay pulled down)
+      for (const what of ["touchend", "touchcancel"] as const) (e.target as HTMLElement).addEventListener(what, end);
       motion?.pause();
       origin = y = motion && css.transform !== "none" ? Math.max(0, new DOMMatrixReadOnly(css.transform).m42) : 0;
     };
