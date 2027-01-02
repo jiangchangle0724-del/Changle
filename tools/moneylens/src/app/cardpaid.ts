@@ -12,7 +12,7 @@
 import { CARD_BILL, haystack, isCardPaid, type Classified } from "../core/classify";
 import { addDays, daysBetween, isDay, type Day } from "../core/dates";
 import type { Txn } from "../core/model";
-import { numbered } from "../core/transfers";
+import { numbered } from "../core/how";
 import type { Store } from "../vault/sync";
 import { cardWords } from "./cardwords";
 import { accounts, bookOf, imports, txns } from "./ledger";

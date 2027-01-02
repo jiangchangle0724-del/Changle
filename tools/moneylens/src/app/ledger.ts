@@ -15,7 +15,7 @@ import { isId } from "../core/ids";
 import { WALLETS, type Wallet, type Account, type AccountKind, type ImportRecord, type Txn } from "../core/model";
 import { isMinor } from "../core/money";
 import type { Places } from "../core/places";
-import { numbered } from "../core/transfers";
+import { numbered } from "../core/how";
 import type { Value } from "../vault/records";
 import type { Store } from "../vault/sync";
 import { onceFor, turnAll } from "./once";

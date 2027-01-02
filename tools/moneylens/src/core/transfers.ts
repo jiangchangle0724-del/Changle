@@ -31,7 +31,7 @@
  * wrong one would hide both.
  */
 import { dayNumber, type Day } from "./dates";
-import { betweenOwn, isETransfer, namesACard, paysACard, said } from "./how";
+import { betweenOwn, isETransfer, namesACard, numbered, paysACard, said } from "./how";
 import type { AccountKind } from "./model";
 import { fold } from "./text";
 
@@ -72,8 +72,6 @@ function readsAsTransfer(line: { description: string; memo?: string; type?: stri
 
 /** An account as pairing needs it: `last4` and `also`, the digits its numbers end in. */
 type Side = { kind: AccountKind; currency: string; last4?: string; also?: readonly string[] };
-/** Does this wording have a number that ends in the last digits of that account? */
-export const numbered = (hay: string, account: Pick<Side, "last4" | "also">): boolean => [account.last4, ...(account.also ?? [])].some((n) => n !== undefined && n.length === 4 && hay.includes(`${n} `));
 /** Whom an e-transfer went to or came from: the words of it that can be a name's. */
 const nameIn = (line: Leg): string[] => fold(said(line.description).who).split(" ").filter((word) => word.length > 2 && !/\d/.test(word));
 /** Do these two e-transfers name two people? Their own bank and a friend's can both be how the person is called there. */
