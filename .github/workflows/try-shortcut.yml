@@ -1,0 +1,40 @@
+name: try shortcut
+on:
+  push:
+    branches: [claude/try-shortcut]
+permissions:
+  contents: read
+jobs:
+  sign:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - run: |
+          sw_vers; mkdir -p out; python3 .try/make.py out/unsigned.shortcut; plutil -lint out/unsigned.shortcut
+          for mode in anyone people-who-know-me; do
+            echo "== $mode"; (shortcuts sign --mode $mode --input out/unsigned.shortcut --output out/$mode.shortcut & P=$!; for n in $(seq 1 90); do kill -0 $P 2>/dev/null || break; sleep 1; done; kill $P 2>/dev/null; wait $P; echo "exit $?"); ls -la out; head -c 64 out/$mode.shortcut 2>/dev/null | xxd
+          done
+      - name: on a phone
+        if: always()
+        run: |
+          set +e
+          cp out/anyone.shortcut out/send.shortcut 2>/dev/null || cp out/unsigned.shortcut out/send.shortcut
+          (cd out && python3 -m http.server 8123 --bind 127.0.0.1 > served.log 2>&1 &)
+          xcrun simctl list devices available | grep iPhone | head -12
+          ID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print([x["udid"] for k in sorted(d) if "iOS" in k for x in d[k] if x["name"].startswith("iPhone")][-1])')
+          echo "phone $ID"; time xcrun simctl boot $ID; xcrun simctl bootstatus $ID -b > /dev/null
+          xcrun simctl listapps $ID | grep -i "shortcuts\|CFBundleIdentifier" | head -40
+          shot() { xcrun simctl io $ID screenshot out/$1.png > /dev/null 2>&1; }
+          sleep 20
+          xcrun simctl openurl $ID "shortcuts://import-shortcut?url=http://127.0.0.1:8123/send.shortcut&name=MoneyLens"; for n in 1 2 3 4 5 6; do sleep 10; shot scheme-$n; done
+          xcrun simctl openurl $ID "http://127.0.0.1:8123/send.shortcut"; for n in 1 2 3 4; do sleep 8; shot safari-$n; done
+          cat out/served.log
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: always()
+        with:
+          name: try-shortcut
+          path: out/
+          retention-days: 3
