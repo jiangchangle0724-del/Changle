@@ -49,7 +49,9 @@ import { gzipSync } from "node:zlib";
 // online table, their colours and hats).
 // 112 → 112.5 (2026-12-31): main stood at 112.0, so nothing fitted any more. Twenty at a table: those guests have
 // five more colours to come in, and the first fifteen are given first (shared/looks.ts); it adds 0.2.
-const BUDGET = { js: 112.5, css: 22 };
+// 112.5 → 112.8 (2027-01-02): main stood at 112.2. Whether the page is at the site's own address (lib/address.ts) has to
+// be known before anything is drawn, so it can't load later; it adds 0.2.
+const BUDGET = { js: 112.8, css: 22 };
 
 const dist = join(dirname(fileURLToPath(import.meta.url)), "..", "dist");
 const html = readFileSync(join(dist, "index.html"), "utf8");

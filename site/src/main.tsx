@@ -11,11 +11,15 @@ import "./styles/day.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import { goHome } from "./lib/address";
 import { missed } from "./lib/freshness";
 import { listen, oops } from "./lib/oops";
 import { watchPictures } from "./lib/pictures";
 
 listen();
+
+// A copy of the site at somebody else's address: off to the real one.
+const leaving = import.meta.env.PROD && goHome();
 
 // A double tap never zooms. iPhone Safari honours touch-action (global.css gives it to every element)
 // only on a tap near something that listens for clicks, so the page itself listens.
@@ -61,8 +65,9 @@ import("./lib/copy").then((m) => m.startCopy()).catch(() => {});
 const landing = location.href;
 requestAnimationFrame(() => setTimeout(() => import("./lib/oopsSend").then((m) => m.begin(landing)).catch(() => {})));
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+if (!leaving)
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
