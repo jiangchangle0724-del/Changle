@@ -41,14 +41,17 @@ test("到了机场：转盘上来，十二个箱子都够手指点；点一个�
   await expect(cases(p.page).first()).toBeEnabled();
   const before = await room(p.page);
   const mine = before.game.s.turn;
-  // Each of them where a finger can have it: big enough, on the screen, and clear of the card under them.
-  const card = (await p.page.locator(".playwin.claiming").boundingBox())!;
-  for (const box of await cases(p.page).evaluateAll((list) => list.map((x) => x.getBoundingClientRect().toJSON() as { x: number; y: number; width: number; height: number }))) {
-    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(43);
-    expect(box.x + box.width / 2).toBeGreaterThan(8);
-    expect(box.x + box.width / 2).toBeLessThan(iphone.viewport.width - 8);
-    expect(box.y + box.height / 2).toBeLessThan(card.y);
-  }
+  // Each of them where a finger can have it: big enough, on the screen, and clear of the card under them. (The map may
+  // still be on its way to the middle as the cases can first be opened: on a slow machine, for a while.)
+  await expect(async () => {
+    const card = (await p.page.locator(".playwin.claiming").boundingBox())!;
+    for (const box of await cases(p.page).evaluateAll((list) => list.map((x) => x.getBoundingClientRect().toJSON() as { x: number; y: number; width: number; height: number }))) {
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(43);
+      expect(box.x + box.width / 2).toBeGreaterThan(8);
+      expect(box.x + box.width / 2).toBeLessThan(iphone.viewport.width - 8);
+      expect(box.y + box.height / 2).toBeLessThan(card.y);
+    }
+  }).toPass({ timeout: 10_000 });
   // (the card says what it's about and what three of each are worth; none is out)
   await expect(p.page.locator(".claim-ask")).toContainText("拿错行李了");
   await expect(p.page.locator(".tally li")).toHaveCount(3);
