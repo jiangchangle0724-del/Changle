@@ -61,7 +61,7 @@
 - `src/data/king.ts` 国王的圣旨（三档尺度，一共 822 道：连着 `kingHot.ts` 特辣 18+、`kingWorld.ts` 各国玩法、`kingFate.ts` 天意转轮、`kingDance.ts` 一起跳的舞、`kingPlay.ts` 借你画我猜和猜歌名玩一轮；画面、3D 大殿和声音在 `src/party/king/`）
 - `src/data/drama.ts` 戏精大赏的剧本、秘密任务、对决台词和惩罚，以及玩家剧本留空时随机发的小秘密和反转（图片在 `public/drama/`；玩家投稿的剧本在服务器上，不在这里）。联机的手机和大屏不带剧本库（服务器发牌）：画面只从 `dramaKit.ts`、`dramaReadingKinds.ts`、`dramaClassicSets.ts` 拿种类、演法、情绪这些小东西。演技 PK 的每个演法（`dramaKit.ts` 的 `PK_STYLES`）带三样：`how` 怎么演（小学生能看懂的话）、`demo` 把「外面下雨了」用这个演法说一遍、`see` 视频搜索词（中文搜 B 站，英文搜 YouTube，换平台改 `pkSeeUrl`）。中文和英文是分开写的，不是互相翻译：中文用中文观众熟的东西（琼瑶剧、宫斗剧、电视购物），英文用英语观众熟的（肥皂剧、白雪公主的皇后、电视广告）；同一个演法两边的名字意思要对得上，因为一桌人可能有人看中文、有人看英文
 - `src/data/prompts.ts` 我从来没有 / 谁最有可能
-- `src/data/rogue13.ts` 十三张牌的规则
+- `src/data/rogue13.ts` 十三张牌的规则；几个人算人多（`MANY`）、快慢两套时长（`PACE`）、等人喝多久（`REST_MS`）
 - `src/data/wheel.ts` 转盘默认的格子（现成的几套和「要做的事」在 `src/games/wheel/presets.ts`）
 - `src/data/superlatives.ts` 最佳称号的奖项
 - `src/data/punchline.ts` 神回复的题目
