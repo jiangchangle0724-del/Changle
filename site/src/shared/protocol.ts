@@ -241,6 +241,8 @@ export type SnatchEnd = "slow" | "early" | "nobody" | "given";
 export type RogueView = {
   id: "rogue";
   turn: string;
+  /** whose draw it is now, or once the card that is up is done with: phones that are away are passed over (rooms from before it: the one after the drawer) */
+  next?: string;
   drawer: string | null;
   card: { rank: Rank; suit: Suit } | null;
   left: number;

@@ -14486,6 +14486,39 @@ test("rogue: the next player draws straight on; the host moves people to where t
   ok(rv().deck === 3 && rv().turn === next && rv().drawer === null, "off a finished card, the next player's shuffle moves the turn on");
 });
 
+test("rogue: phones asleep are passed over the same way for turns, neighbours and what every screen says (Steve, 01-01: 左边右边都很不明确)", () => {
+  for (const moved of [false, true]) {
+    const t = setup(6);
+    t.act("p0", { a: "start", game: "rogue" });
+    const s = t.eng.d.game!.s as { deck: number[] };
+    const rv = () => t.view<Extract<GameView, { id: "rogue" }>>("p0");
+    // (the host having moved somebody used to change the rule)
+    if (moved) {
+      t.g("p0", "seat", { a: "p1", b: "p2" });
+      t.g("p0", "seat", { a: "p1", b: "p2" });
+    }
+    const how = moved ? "after the host has moved people" : "as they joined";
+    ok(rv().order!.join() === "p0,p1,p2,p3,p4,p5" && rv().next === "p0", `everyone is here (${how})`);
+    for (const id of ["p1", "p2", "p5"]) t.eng.setOnline(id, false);
+    t.eng.flush();
+    s.deck.push(11); // the queen of spades: whoever comes after
+    t.g("p0", "draw");
+    ok(rv().log![0].hit.join() === "p3", `the queen passes over p1 and p2, who are asleep (${rv().log![0].hit}, ${how})`);
+    ok(rv().next === "p3", `and every screen hears that p3 is next (${rv().next}, ${how})`);
+    t.advance(ROGUE_MS.told + 100);
+    ok(t.pens().slice(-1)[0].who.join() === "p3", "the stamp is for whoever the card said");
+    s.deck.push(10); // the jack of spades: whoever came before
+    t.g("p3", "draw");
+    ok(rv().drawer === "p3" && rv().log![1].hit.join() === "p0", `p3 draws without the host's help, and the jack finds p0 (${rv().drawer}, ${rv().log![1].hit}, ${how})`);
+    t.advance(ROGUE_MS.told + 100);
+    // one of them wakes up: they are next again
+    t.eng.setOnline("p5", true);
+    t.eng.flush();
+    s.deck.push(8);
+    t.g("p4", "draw");
+    ok(rv().next === "p5", `whoever wakes up is back in the round (${rv().next}, ${how})`);
+  }
+});
 test("rogue: 快局 (Dec 22): before a deck's first card the host has the table play with half of it, two of every rank; the next deck is dealt the same, and the king's cup is poured once and drunk once", () => {
   const t = setup(3);
   t.act("p0", { a: "start", game: "rogue" });
