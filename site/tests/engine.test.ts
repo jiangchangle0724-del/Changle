@@ -14549,6 +14549,31 @@ test("rogue: 慢慢来 (Steve, 01-01: 人多之后玩起来就很混乱，节奏
   ok(rv(t).rest?.who.join() === "p1", "still waiting");
   t.advance(200);
   ok(!rv(t).rest, "and no longer");
+  // the one they never said so about, said at last while the table waits for their next: that one is still to drink
+  const late = t.pens().slice(-1)[0];
+  s.deck.push(10); // the jack of spades: p2 draws it, and p1 came before
+  t.g("p2", "draw");
+  t.act("p1", { a: "drank", pen: late.id });
+  ok(rv(t).rest?.who.join() === "p1", "an older one drunk at last: the table still waits for the one on this card");
+  t.advance(PACE.slow.told + 50);
+  t.act("p1", { a: "drank", pen: t.pens().slice(-1)[0].id });
+  ok(!rv(t).rest, "and goes on once that is down too");
+  // a page that draws before the last card's penalty has landed: it lands first, not over the new card
+  s.deck.push(8, 8);
+  t.g("p3", "draw");
+  const before = t.pens().length;
+  t.g("p4", "draw");
+  ok(t.pens().length === before + 1 && t.pens().slice(-1)[0].who.join() === "p3", `p3's lands as p4 draws (${t.pens().slice(before).map((p) => p.who)})`);
+  t.advance(PACE.slow.told + 50);
+  ok(t.pens().length === before + 2 && t.pens().slice(-1)[0].who.join() === "p4", "and once only");
+  t.advance(REST_MS.sip + 100);
+  s.holders = { camera: "p3" };
+  t.g("p0", "skip", { at: `done:${rv(t).turn}` });
+  for (let k = 0; k < MANY && rv(t).next !== "p2"; k++) {
+    t.g("p0", "next");
+    t.g("p0", "skip");
+  }
+  ok(rv(t).next === "p2" && !rv(t).rest, `p2 again (${rv(t).next})`);
   // both neighbours: each of them counts; the next player may go on all the same, a bystander may not say so
   t.g("p0", "house", { rank: "8", id: "sides" });
   s.deck.push(7);

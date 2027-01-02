@@ -320,6 +320,8 @@ export const rogue: GameDef<S> = {
         if (s.phase !== "draw") return;
         if (pid !== s.turn && !host) return;
         rested(s, api);
+        // (the last card's penalty, if it hasn't landed yet: now, and not over the new card)
+        api.land?.();
         const drawer = s.turn;
         s.reshuffled = false;
         // (a phone from before "shuffle": its draw off an empty deck does both)
@@ -720,7 +722,8 @@ export const rogue: GameDef<S> = {
     }
   },
 
-  drank: (s, pid, api) => oneLess(s, api, pid),
+  // (an older one they had put off: the table is still waiting for the one on this card)
+  drank: (s, pid, api, at) => !!s.rest && at >= s.rest.from - 300 && oneLess(s, api, pid),
 
   timer(s, key, _data, api) {
     if (key === "rest") s.rest = null;
