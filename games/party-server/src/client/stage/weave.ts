@@ -38,8 +38,8 @@ Spot spotOf(int part, vec3 p) {
   if (part == 1) {
     vec2 q = vec2(ax, p.y) - uFrame.xy;
     float al = dot(q, vec2(0.883, -0.469)), n = dot(q, vec2(0.469, 0.883));
-    // (past the armpit there's only arm, however far a sleeve hangs from it)
-    if (al > -0.012 && n > -0.086 - 2.0 * max(0.0, al - 0.05)) return Spot(al, atan(p.z, n), 0.052, 1, s);
+    // (past the armpit a sleeve may hang further from the arm)
+    if (al > -0.012 && n > -0.086 - min(0.050, 2.0 * max(0.0, al - 0.05))) return Spot(al, atan(p.z, n), 0.052, 1, s);
   } else if (part == 2 && legOf(p) > 0.0) {
     vec2 q = vec2(ax, p.y) - uFrame.zw;
     float al = dot(q, vec2(0.0876, -0.9962)), n = dot(q, vec2(0.9962, 0.0876));

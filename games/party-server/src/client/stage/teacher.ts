@@ -337,6 +337,7 @@ export class Teacher {
   ) {
     this.bones = new Body(suit);
     const v4 = () => Array.from({ length: SLOTS }, () => new Vector4());
+    const hems = hemsOf(suit);
     this.u = {
       uCol: { value: v4() },
       uMat: { value: v4() },
@@ -344,7 +345,7 @@ export class Teacher {
       uInk: { value: v4() },
       uBend: { value: new Vector4() },
       uTrunk: { value: new Vector4(0, 0, 0, 1) },
-      uHems: { value: hemsOf(suit) },
+      uHems: { value: hems },
       uFrame: { value: new Vector4(this.bones.rest("shR").x, this.bones.rest("shR").y, this.bones.rest("thR").x, this.bones.rest("thR").y) },
       uStripe: { value: new Vector4() },
       uPrint: { value: null },
@@ -354,7 +355,8 @@ export class Teacher {
       uRim: { value: 0.9 },
       uFlash: { value: new Vector4(1, 1, 1, 0) },
       uLegs: { value: Array.from({ length: 8 }, () => new Vector4()) },
-      uHang: { value: suit.slots.includes("apron") ? 0.012 : suit.slots.includes("pants") ? 0.006 : 0 },
+      // (a robe goes down over the thighs, and a leg put out to the side fills its trousers)
+      uHang: { value: suit.slots.includes("apron") ? 0.012 : suit.slots.includes("pants") ? (Math.abs(hems.x) < 0.72 ? 0.019 : 0.006) : 0 },
     };
     this.h = headUniforms(skull);
     this.s = hairUniforms();
@@ -571,7 +573,7 @@ function antialiased(r: WebGLRenderer): boolean {
 /** where hair starts: degrees round from the front, m up from between the eyes (the strips of art/coach/hair.py start there too) */
 const HAIRLINE = {
   girl: [[0, 0.066], [14, 0.065], [32, 0.055], [48, 0.034], [60, 0.012], [70, -0.004], [78, -0.014], [88, 0.004], [102, 0.002], [118, -0.036], [140, -0.068], [180, -0.078]],
-  boy: [[0, 0.076], [14, 0.077], [30, 0.071], [46, 0.054], [58, 0.026], [70, -0.006], [78, -0.022], [88, 0.004], [102, 0.002], [118, -0.030], [140, -0.058], [180, -0.066]],
+  boy: [[0, 0.071], [14, 0.072], [30, 0.067], [46, 0.052], [58, 0.026], [70, -0.006], [78, -0.022], [88, 0.004], [102, 0.002], [118, -0.030], [140, -0.058], [180, -0.066]],
 } as const;
 
 const E1 = new Vector3();
@@ -591,7 +593,7 @@ function hemsOf(suit: Suit): Vector4 {
     const [x, y, z] = [Math.abs(P[i * 3]!), P[i * 3 + 1]!, P[i * 3 + 2]!];
     if (c === top) {
       const al = (x - sx) * 0.883 - (y - sy) * 0.469, n = (x - sx) * 0.469 + (y - sy) * 0.883;
-      if (al > -0.012 && n > -0.086 - 2 * Math.max(0, al - 0.05)) h.y = Math.max(h.y, al);
+      if (al > -0.012 && n > -0.086 - Math.min(0.05, 2 * Math.max(0, al - 0.05))) h.y = Math.max(h.y, al);
       else {
         const k = Math.floor(((Math.atan2(P[i * 3]!, z) / Math.PI + 1) / 2) * 23.99);
         low[k] = Math.min(low[k]!, y);
