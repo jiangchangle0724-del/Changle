@@ -280,10 +280,16 @@ export async function tap(p: Phone, o: TapOptions = {}): Promise<string | null> 
         }
         return null;
       }
+      // Somebody's suitcases on the carousel: the next one that's shut.
+      const shut = document.querySelector<HTMLButtonElement>(".bags button.bag:not([disabled])");
+      if (shut && !o.skip?.includes("bags")) {
+        shut.click();
+        return "bags";
+      }
       const panel = document.querySelector<HTMLElement>(".decide:not(.waiting)");
       if (!panel) return null;
       const kind = panel.dataset.kind ?? panel.className;
-      if (o.skip?.includes(kind)) return null;
+      if (kind === "bags" || o.skip?.includes(kind)) return null;
       const buttons = Array.from(panel.querySelectorAll<HTMLButtonElement>(".btn:not([disabled]):not(.danger):not(.off)"));
       // (In debt with nothing left to sell, the only way on is a danger button: going broke, below.)
       if (!buttons.length && kind !== "debt") return null;

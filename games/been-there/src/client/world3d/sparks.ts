@@ -105,7 +105,7 @@ export class Sparks {
   private r = rand(977);
   private c = new Color();
   /** For tests: how many bursts have gone off, of each kind. */
-  count = { pin: 0, coin: 0, shell: 0, stamp: 0, rocket: 0, crown: 0 };
+  count = { pin: 0, coin: 0, shell: 0, stamp: 0, rocket: 0, crown: 0, burst: 0, splash: 0 };
 
   constructor() {
     const geo = new BufferGeometry();
@@ -197,6 +197,38 @@ export class Sparks {
       this.put(x + Math.cos(a) * rim, 8 + r() * 12, z + Math.sin(a) * rim, Math.cos(a) * out, 170 + r() * 230, Math.sin(a) * out, 0.6 + r() * 0.5, 4.5 + r() * 4.5, BURST + 0.45, c);
     }
     this.count.crown++;
+    this.points.visible = true;
+    this.wrote();
+  }
+
+  /** In the air at (x, y, z): one of three alike, gone in a burst of gold (the baggage claim: carousel.ts). */
+  burst(x: number, y: number, z: number, color: Color) {
+    const r = this.r;
+    for (let i = 0; i < 54; i++) {
+      // (even round a ball, out from it)
+      const up = 1 - (2 * (i + 0.5)) / 54;
+      const a = i * 2.39996 + r() * 0.3;
+      const flat = Math.sqrt(1 - up * up);
+      const out = 190 + r() * 210;
+      const c = i % 4 === 3 ? WHITE : this.c.copy(color).lerp(GOLD, r());
+      this.put(x + Math.cos(a) * flat * 16, y + up * 16, z + Math.sin(a) * flat * 16, Math.cos(a) * flat * out, up * out + 130, Math.sin(a) * flat * out, 0.7 + r() * 0.6, 9 + r() * 8, BURST + 0.4, c);
+    }
+    this.count.burst++;
+    this.points.visible = true;
+    this.wrote();
+  }
+
+  /** Water thrown up round something coming out of the sea, `rim` from the board's middle. */
+  splash(rim: number, color: Color) {
+    const r = this.r;
+    const n = 84;
+    for (let i = 0; i < n; i++) {
+      const a = ((i + r()) / n) * Math.PI * 2;
+      const out = 20 + r() * 90;
+      const from = rim + (r() - 0.5) * 20;
+      this.put(Math.cos(a) * from, 4, Math.sin(a) * from, Math.cos(a) * out, 130 + r() * 230, Math.sin(a) * out, 0.45 + r() * 0.4, 7 + r() * 9, 0, this.c.copy(color).lerp(WHITE, r() * 0.6), r() * 0.12);
+    }
+    this.count.splash++;
     this.points.visible = true;
     this.wrote();
   }

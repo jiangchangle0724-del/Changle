@@ -332,6 +332,10 @@ export function decide(s: GameState, p: number, brains: Brain[], hooks?: TradeHo
         return { sound: others[Math.floor(rand() * others.length)] };
       }
       return { sound: null };
+    case "bags": {
+      const shut = pd.bags.map((_, i) => i).filter((i) => !pd.open.includes(i));
+      return { bag: shut[Math.floor(rand() * shut.length)] };
+    }
   }
   return {};
 }
@@ -384,6 +388,10 @@ export function fallbackAction(s: GameState, p: number, k: PendingKind): Action 
       return { partner: null };
     case "silence":
       return { sound: null };
+    case "bags": {
+      const pd = s.pending as { bags: number[]; open: number[] };
+      return { bag: pd.bags.findIndex((_, i) => !pd.open.includes(i)) };
+    }
     case "bet":
       return { bet: 0 };
     case "roll":

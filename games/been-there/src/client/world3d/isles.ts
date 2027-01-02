@@ -97,6 +97,9 @@ export interface IslesIn {
   /** Cities whose landmark is up whoever has them, or nobody: the real ones are having their New Year
    * (client/midnight.ts), and each has a ring of gold in the water round its island. */
   up?: readonly string[] | null;
+  /** How far down the islands and everything about them are (0: they're up): the baggage claim has their place
+   * (carousel.ts). */
+  sunk?: number;
 }
 
 /** A thing chasing where it should be, and going past it a little on the way. */
@@ -483,12 +486,18 @@ export class Isles {
         for (const r of this.risen) r.x = 1;
       }
     }
-    this.risen.forEach((r, i) => {
+    // (and down again, one after another, for the baggage claim; what sails and floats about them goes too)
+    const sunk = f.sunk ?? 0;
+    const rise = (i: number) => this.risen[i].x * (sunk ? 1 - ease(min(1, max(0, sunk * 1.5 - (i % 5) * 0.12))) : 1);
+    const about = 1 - ease(sunk);
+    if (sunk > 0 && sunk < 1) busy = true;
+    this.risen.forEach((_, i) => {
       const b = this.bones[h.joints.indexOf(`isle${i}`)];
       const [x, z] = i ? h.isles[i - 1].at : [0, 0];
-      const k = max(1e-4, 0.4 + 0.6 * r.x);
-      b.scale.set(k, max(1e-4, r.x), k);
-      b.position.set(x * (1 - k), min(0, r.x - 1) * 0.1, z * (1 - k));
+      const up = rise(i);
+      const k = max(1e-4, 0.4 + 0.6 * up);
+      b.scale.set(k, max(1e-4, up), k);
+      b.position.set(x * (1 - k), min(0, up - 1) * 0.1, z * (1 - k));
     });
 
     for (const c of this.cities.values()) {
@@ -520,7 +529,7 @@ export class Isles {
           twist = c.turn * 2 * PI * ease(c.hop);
         }
       }
-      const isle = this.risen[c.isle].x;
+      const isle = rise(c.isle);
       const g = max(0, c.up.x) * max(0, isle);
       const y = g + max(-0.3, c.dip.x * 0.25);
       c.mark.scale.set(max(1e-4, g ? 1 + (1 - g) * 0.45 : 0), max(1e-4, y), max(1e-4, g ? 1 + (1 - g) * 0.45 : 0));
@@ -545,7 +554,7 @@ export class Isles {
     this.jump.step(0, dt, 2.6, 0.3);
     if (!this.lid.still(1) || !this.jump.still(0)) busy = true;
     const hop = max(-0.12, this.jump.x);
-    const bank = max(1e-4, this.risen[0].x);
+    const bank = max(1e-4, rise(0));
     chest.position.set(0, h.ground * bank + 0.006 + max(0, hop) * 0.22, 0.012);
     chest.rotation.y = face;
     const big = 1.12 * bank;
@@ -566,7 +575,7 @@ export class Isles {
       const b = J(n);
       b.position.set(r * sin(a), (WATER - LAND) / UNIT + 0.012 + 0.006 * sin(this.clock.value * 1.7 + a0), -r * cos(a));
       b.rotation.set(0.05 * sin(this.clock.value * 1.3 + a0), -a + (w > 0 ? 0 : PI), 0.05 * sin(this.clock.value * 1.9 + a0), "YXZ");
-      b.scale.setScalar(size);
+      b.scale.setScalar(max(1e-4, size * about));
     };
     sail("boatA", 0.7, -0.075, 2.1, 0.92);
     sail("boatB", 1.655, 0.034, 4.3, 0.8);
@@ -582,7 +591,7 @@ export class Isles {
       const b = J(`cloud${i}`);
       b.position.set(r * sin(a), y + 0.02 * sin(this.clock.value * 0.7 + i), -r * cos(a));
       b.rotation.y = face;
-      b.scale.setScalar(size);
+      b.scale.setScalar(max(1e-4, size * about));
     });
     // The balloon, over the water between the bank and the island of the team on turn.
     if (!f.on) this.near = 0;
@@ -613,7 +622,7 @@ export class Isles {
     const balloon = J("balloon");
     balloon.position.set(this.balloon.x.x, 0.24 + 0.03 * sin(this.clock.value * 0.8), this.balloon.z.x);
     balloon.rotation.set(-this.balloon.z.v * 0.5, face + 0.4 * sin(this.clock.value * 0.23), -this.balloon.x.v * 0.5);
-    balloon.scale.setScalar(0.74);
+    balloon.scale.setScalar(max(1e-4, 0.74 * about));
 
     // The ring in the water: round the island of the team on turn, or one that's all a team's own.
     for (let i = 1; i < this.rings.length; i++) {

@@ -198,7 +198,7 @@ each has to keep doing:
 | File | What |
 | --- | --- |
 | `src/client/art/art.css` | The printed things' inks (paper, ink, map, dice, coins, banknotes, weather), their three fonts, and the board, posters and stamps. |
-| `src/client/hud.css`, `tv.css` | A player's screen (what floats over the table, the lobby, the sheets, the ending), and the big screen's. They come after `styles.css`. |
+| `src/client/hud.css`, `drop.css`, `album.css`, `tv.css` | A player's screen (what floats over the table, the lobby, the sheets, the ending), the drop's layer over all of it, 我的护照, and the big screen's. They come after `styles.css`. |
 | `src/client/styles.css` | The frame: changle.ca's night tokens (`--night`, `--dusk`, `--gel`...) and the names the screens use (`--bg`, `--surface`, `--accent`...), the fonts, buttons, panels and sheets, the board's place in the page, and the scenes (a move, the touchdown, cards, the quiz). |
 | `src/client/art/characters.tsx`, `flat.ts`, `flat.json`, `src/client/media/flat/`, `scripts/toys/flat.*` | The six characters and their moods; the pictures of the toys, the islands and the landmarks for the board without 3D, where each goes, and what makes them. |
 | `src/client/art/posters*.tsx`, `stamps.tsx` | The 22 city posters and passport stamps. |
@@ -542,6 +542,10 @@ one now, as pictures.
   does, with the name beside them in the player's language. Corners, the band of each region and everything else
   printed are as they were.
 
+**The two bits of fortune without 3D:** the belt is a picture lying on the board, the suitcases and what's in
+them pictures standing on it (`scripts/toys/bags.cjs` takes them all from the 3D ones), moved by the
+same sums; the heap at the lounge is a picture in three sizes with its sum on a tag.
+
 ## Your move, first-person
 
 From the press on the dice to the question after the landing, in beats every screen plays from the
@@ -549,7 +553,7 @@ server's moment of the throw (`ui/ridePlan.ts`; the beat sheet's clock is `room/
 
 | ms from the throw | what happens |
 | --- | --- |
-| 0 | the dice tumble (on the thrower's phone from the press, before the server answers) |
+| 0 | the dice are thrown (on the thrower's phone they're in the hand from the finger's first touch, and wait there for the server's answer) |
 | 600 | they settle, the number jumps out; the camera pushes in for 300 ms, without turning |
 | 900 | the walk: 290 ms a space, a long move steps along (3 s at most), never under 230 ms a space: each space can be counted as it's stepped on (12-22, Steve: slower; it was 200 and 150) |
 | land | the stamp comes down (80 ms; the 3D board's real one has been falling for 300), holds (120 ms), lifts and leaves its ink; Immigration's gate +400 ms |
@@ -1132,11 +1136,25 @@ site's own toys (`site/scripts/toy`), so the game looks like the rest of changle
 
 * **Your turn.** The edge of the screen glows gel twice, with the airport chime and a buzz. On the
   big screen the chime is the next team's boarding call, its flight number on the departures board.
-* **The dice** are in the air the moment the button is pressed (under 0.1 s), clack twice as they
-  land, and their number comes up with a tick. They are cubes (`art/dice.tsx`, CSS 3D) that come to
-  rest as dice do on a table seen from a chair: the number on the top face, two sides showing, their
-  shadow on the table under them, staying there while they're in the air. Held down, the throw
-  button rattles its die in the hand.
+* **The dice are in the hand** the moment a finger is on the button, not when it lifts (`useHold` in
+  `ui/throwing.ts`): the two go round each other in the air on the viewer's side of the token, and rattle for as
+  long as the finger stays (every 185 ms, with a tick in the hand). Lifted, they're thrown from
+  there; slid off the button and lifted, they're put down again. A tap is the same, only quick. The finger may
+  move about meanwhile (`touch-action: none` on this one button: as a tap's, 14 px was a scroll to the browser, which
+  took the finger away and the dice with it), and a slide off never throws, even where the phone makes a click of
+  it (an iPhone's switch, under the button for its tap back, goes over as a finger crosses it). What's said about them (the hint,
+  whose turn it is) fades while they're in the hand: on a small phone it lay in front of them. So there's
+  something to do with a throw besides making it, for whoever likes to: three throws say so under the
+  button, or until it's been tried. Where the hand is is chosen once, as it closes, and the throw lies where it aimed
+  unless the token is off to that very place (chosen anew each frame, the hand jumped across the board as the
+  answer came: the token counts as there already). On the drawn board they shake in the middle and fly from there, seen from the first
+  frame (`.ride-dice.handed`). They clack twice as they land, and their number comes up with a tick.
+  The drawn ones are cubes (`art/dice.tsx`, CSS 3D) that come to rest as dice do on a table seen from a chair: the
+  number on the top face, two sides showing, their shadow on the table under them, staying there while
+  they're in the air.
+* **What's answered leaves as it was** (`useLeaving` in `ui/held.ts`). The round button, or a card with its
+  question, goes out with what was on it. The next question is known by then, the dice still in the
+  air: it used to show on the way out for a tenth of a second, and told the landing.
 * **Doubles** (`ui/Doubles.tsx`): as the dice settle they knock together and light up, and the call
   pops up: 双数！再掷一次 in gold (out of Immigration: 免费出关, no second throw). The third in a row
   is speeding: 连掷三次双数！超速 in red with the police lights, red at the screen's left edge and
@@ -1149,6 +1167,69 @@ site's own toys (`site/scripts/toy`), so the game looks like the rest of changle
   beside it, with a sound that climbs as it grows (`sfx.grow`); two seconds, and back to the table. The
   first-visit postcard leaves as the city is bought, so nothing is in front of it. A turn that passes
   ends the look. Whatever is bought should be *seen*: it's the moment the money was for.
+* **The wrong suitcase** (`ui/claim.ts` has its clock, `ui/Bags.tsx` the page's part, `world3d/claim.ts` its
+  times and places, `world3d/carousel.ts` the 3D one). Once the token that came to the airport is down and
+  the camera is home, the islands go down into the sea and a baggage belt comes up in their place,
+  a splash round its rim, its buzzer going, and twelve suitcases drop onto it one by one, all in
+  their owner's colour with its letter on. On every screen the map goes to it, as near as shows all twelve:
+  each is at least 44 px under a finger on a 320 px phone (`tests/claim.test.ts`). A button lies over each
+  as it goes round; the nearest has a light round it till somebody taps one. A tap: the latches click
+  at once and the case stays pressed down till the server says what's in it (nobody's page knows
+  before), its lid flies up and the thing comes out and hangs over it. The card under it counts what's
+  out, three places a kind; two alike and that place shakes. Three alike fly to a row over the
+  middle, each goes once round, and they burst as the coins leave their owner. Up to the last case
+  0.95 s, then as quick as fingers go; what's asked next waits till it's gone (2.8 s). On other phones
+  a strip says whose cases they are and counts along, and its owner's is told so; the big screen has it in
+  the column. A computer opens one every 0.38 s; in 快进 there's nothing of it but the coins.
+  Made of a few simple shapes in the browser, under 30,000 triangles, nothing to fetch; its programs are
+  asked for ahead, once the board is up and calm (`warm.ts`), so the first one doesn't hold the page up.
+* **What lies at the lounge** (`world3d/pot.ts`, `ui/Pot.tsx`): gold coins in stacks on its space, one
+  for every $25, and a sign behind them with the sum. Money paid to the bank flies there and drops
+  onto it once its token is down. Within a throw of it (2 to 12 spaces) a chip under the top bar says how
+  many spaces on it lies; tapped, the map shows where. Taken, it goes off the top while the coins
+  cross to the traveler, 休息室奖池！ and the sum over the board, and the bank's $100 is put down again.
+* **Parcels from the sky** (空投: `room/drop.ts` has the fall, `world3d/fall.ts` where that is on a screen,
+  `world3d/rain.ts` the 3D one, `ui/Drop.tsx` the page's part, `ui/falling.ts` its clock). The one moment
+  when everybody's hands are busy at once. A toy plane crosses the screen, its word under it (2.3 s:
+  time to look up and pick up the phone), clouds come down along the top, and out of them parcels
+  under striped parachutes, near ones bigger and quicker, turning and swinging, seen from below while
+  they're up there and from above as they go by. Everything that floats over the table steps aside for it.
+  A finger *down* has one, never on lifting: it swells and is gone in a fifth of a second, its sum
+  floats off it, three coins fly out of it and then all to the count at the top, which counts each as it
+  gets there; each in a run is a note higher. The crate takes three knocks, its lid further open at
+  each. Where a thing is is a sum both sides work out (the layer that draws it and the page that finds it
+  under a finger), so what the eye sees is what the finger gets, 13 px of forgiveness round it. Along the
+  bottom a column for each team grows as it catches: who's ahead, without a word to read, and live, since
+  each phone tells the room four times a second. All down, the columns come to the middle, the
+  highest gets its crown and the $50, and the coins go to the teams as the table comes back (3.2 s). A phone
+  that has never caught one has a ring round the first. The big screen shows the same sky and says to look at
+  the phones; a catch bursts there in its team's colour. Nobody can throw meanwhile, and a question that was
+  due gives way. Nor is the team to throw asked while one is about to come: quick hands threw first, and
+  put it off turn after turn. It comes as soon as the last move has been seen (`DROP.after`, 0.9 s from its
+  token down; 2.7 s with a new stamp's postcard; at once when the turn ended with a press). With reduced motion nothing falls: each is in one place while it lasts.
+  It's drawn after the table with a light of its own and no perspective (a unit is a px), in the
+  colours things are made of, untoned: a toy on a sky, not a thing in the room. Under 60,000 triangles,
+  nothing to fetch; without the 3D layer the same models' pictures (`scripts/toys/drop.cjs`, 130 KB,
+  fetched once the game is a few turns old). Around Chinese New Year: red envelopes printed in gold, red sky.
+* **Nobody waits for nobody.** A wait that's for people (a friend's samba, ten seconds of silence round a table) is
+  there when there are people to have it; when a computer is the one dancing, or the only ones to keep quiet, it's
+  over as soon as the person has done their part, or turns into something to watch (one of them sneezes). And what
+  only came in with something (sparks, dust, a ring) is taken off the board when it has settled: an unseen
+  finished animation still costs every frame.
+* **我的护照, a passport that fills up** (`album.ts`, `ui/Album.tsx`, `album.css`). The one thing that is still there
+  tomorrow, so it's made of things that last: a red leather cover pressed with gold (the count is foil, a dot of gold
+  for each city, in its region's row), a tray of green felt with ten pairs of dice in it, the ones not earned yet
+  only their hollow in the cloth, and a page of passport paper for each region, its rings in the region's ink.
+  Everything says what's missing by showing its place: a city still to go to is its stamp, faint. One
+  line of words, always the nearest goal with the prize beside it ("再去开普敦，就得乌木骰子"). A stamp that's new
+  comes down, with its thump, when its page is first seen, not before anybody looks.
+  In a game it keeps out of the way: a postcard from a city that's new to it says which one it is, and a region filled
+  is told after the postcard, when nothing else is up: the pair tumbles in over a turning light, 3.6 s, a tap
+  sends it off. It's thrown from the next throw on: the one that earned it stays what it was.
+  The dice are the board's own with other faces (`world3d/dice.ts`: grain, veins, a potter's rings, confetti are
+  drawn on them; the gold is half a metal), the red one and four kept wherever the colours let them; on the
+  page, pictures of those very dice, or the page's cubes in the same colours when they tumble. Ivory
+  stays the commonest on the table: a computer never has anything else, so a special pair is somebody's.
 * **Every space of a walk has its note** (`sfx.step`): up the five notes of the theme's own scale, the last
   one the home note, so a throw is a little tune that ends where the token does.
 * **A city bought:** the owner's mark stamps down, its ink spreads out round it and sparks fly out of

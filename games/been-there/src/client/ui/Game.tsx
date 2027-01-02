@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { BOARD, CITY_AT, groupAt, type City } from "../../engine";
+import { BOARD, CITY_AT, groupAt, type City, type GameEvent } from "../../engine";
 import type { FeedItem, RoomView } from "../../room/protocol";
 import { Stamp } from "../art/stamps";
 import { BUZZ, buzz } from "../controls";
@@ -7,6 +7,10 @@ import { colon, getLang, money, spaceName, t, tx } from "../i18n";
 import { sfx } from "../sound";
 import { getState, send, serverNow } from "../store";
 import { Assets } from "./Assets";
+import { PotCall, PotChip } from "./Pot";
+import { ClaimAsk, ClaimStrip } from "./Bags";
+import { Drop, useDropPictures } from "./Drop";
+import { dropShows, useDrop } from "./falling";
 import { Board, moodOf, reducedMotion, thisGame } from "./Board";
 import { Btn, Countdown, GroupIcon, SeatChip, Sheet, TeamChip, TeamFace, hostOf, moneyOrHidden, seatName, teamOf, useCountdown } from "./common";
 import { Decision, isBare } from "./Decision";
@@ -17,8 +21,9 @@ import { JoinIn, cameLate, openTeams } from "./JoinIn";
 import { ForfeitHold } from "./Forfeit";
 import { Gather } from "./Gather";
 import { FullscreenButton, FullscreenGuide } from "./Fullscreen";
-import { useHeld, useRerenderAt } from "./held";
+import { useHeld, useLeaving, useRerenderAt } from "./held";
 import { useSide } from "./floats";
+import { useGrip } from "./throwing";
 import { Dock, FaceRing, InForce, Rivals, Wallet, wayTo, type Panel } from "./Hud";
 import { ChevronIcon } from "./icons";
 import { CardFace, MoneyFx, RollMoment, cardThisTurn, useFresh } from "./Moments";
@@ -30,12 +35,14 @@ import { Turn, useTurn } from "./Turn";
 import { NewsBanner } from "./News";
 import { RulesNow } from "./RulesOn";
 import { ArrivalHello, ArrivalLocal, ArrivalSay, LocalSong, NowPlaying } from "./Local";
+import { showing, useClaim } from "./claim";
 import { ArrivalFrame } from "./Photo";
 import { moveInPlay, planMove, rideEnd, rideMode, rideReady, rideUrgent, useRide, type RidePlan } from "./ridePlan";
 import { SettingsSheet } from "./Settings";
 import { spot } from "./spot";
 import { stage } from "./stage3d";
 import { Tip, useTip } from "./Tip";
+import { NewDice } from "./Album";
 import { Touchdown } from "./Touchdown";
 import { Trade, type DealWith } from "./Trade";
 import { Deeds } from "./Deeds";
@@ -81,6 +88,7 @@ export function Game({ v }: { v: RoomView }) {
   const [menu, setMenu] = useState(false);
   const [place, setPlace] = useState(false);
   const [fsGuide, setFsGuide] = useState(false);
+  const [postcard, setPostcard] = useState(false);
   const mySeat = useMySeat(v);
   // Here since the game was on already, with no team: a computer one is there to be taken over.
   const late = !v.settings.hotseat && !v.you.team;
@@ -91,14 +99,19 @@ export function Game({ v }: { v: RoomView }) {
   const [looking, setLooking] = useState(false);
   const gather = g.gather && !picking && (v.you.host || !!v.you.team);
   // (a game that waits for its people asks nobody anything yet)
+  // (while parcels come down, and till everyone has seen who caught what, nobody is asked anything: ui/falling.ts)
+  const drop = useDrop(v);
+  useDropPictures(v);
+  const falling = dropShows(drop) && drop!.stopped === null;
   const myMove =
     !g.gather &&
+    !drop &&
     (v.you.seats.some((x) => g.mustAct.includes(x)) ||
       (!!g.auction && v.you.seats.length > 0) ||
       (!!g.quiz && v.you.seats.includes(g.quiz.visitor)));
   // Something for this phone to answer: its move; for someone watching, the bet. (The waiting teams'
   // quiz pops up by itself, QuizPop.)
-  const betting = !g.gather && mySeat === undefined && !!g.bets?.open;
+  const betting = !g.gather && !drop && mySeat === undefined && !!g.bets?.open;
   const needs = myMove || betting;
   const incoming = g.trades.filter((o) => v.you.seats.includes(o.to)).length;
   // The team's own move plays on the board (ridePlan.ts): first-person, or flat. The question and the
@@ -112,7 +125,9 @@ export function Game({ v }: { v: RoomView }) {
   // Money changes hands with the question: this team's own ride's (sooner when it's skipped), or with
   // another team's, as its token lands here in step with the big screen.
   const playing = moveInPlay(v);
-  const holdUntil = riding ? readyAt : playing && !v.you.seats.includes(playing.seat) ? playing.ready : 0;
+  // (and out of somebody's suitcases, as three alike burst over the carousel)
+  const claim = useClaim(v);
+  const holdUntil = Math.max(riding ? readyAt : playing && !v.you.seats.includes(playing.seat) ? playing.ready : 0, claim?.pays ?? 0, drop?.end?.pays ?? 0);
   const cashShown = useHeld(
     v.you.seats.reduce((a, x) => a + (s.ps[x]?.cash ?? 0), 0),
     holdUntil,
@@ -127,21 +142,36 @@ export function Game({ v }: { v: RoomView }) {
   // (on a ride it steps aside, and comes back with whatever there is to answer: at once if it's on a
   // clock, while the ride gives way)
   const urgent = rideUrgent(v, ride);
-  const open = asked && (!riding || urgent);
+  // A baggage claim (ui/claim.ts): on the phone of whoever opens the cases the card counts what's out, from when the
+  // carousel comes up till it has gone down again; whatever is asked next waits for that, here and on the others.
+  const claimOn = !!claim && performance.now() >= claim.up - 2;
+  const claimOurs = !!claim && v.you.seats.includes(claim.who);
+  const claiming = claimOn && claimOurs && (showing(claim) || !claim!.win);
+  const open = claiming || (asked && !(claim && (claimOurs || showing(claim))) && (!riding || urgent));
   // (only the big round button: no card over the table)
-  const bare = open && isBare(v);
+  const bare = open && !claiming && isBare(v);
+  // (and going, it goes with what was just answered on it: hud.css .playwin[data-open="0"])
+  const asIs = { v, bare, wait: riding && !urgent };
+  const leaving = useLeaving(asIs, open && !claiming, 220);
+  const look = open ? asIs : leaving;
+  // (the dice are in the hand, a finger on the button: what's said about them steps out of their way)
+  const grip = useGrip();
   // (the sheets leave the board to be seen above them, or beside them: ui/common.tsx Sheet)
   const another = panel !== null || rival !== null || place;
   const gathering = gather && !looking && !another && !menu;
   const sheetUp = another || gathering;
   // (a new player's tips, one at a time, while nothing else is up)
-  const quiet = riding || !!ride || sheetUp || menu || fsGuide || (open && !bare) || g.paused || !!g.auction || !!g.trivia?.open;
+  const quiet = riding || !!ride || !!claim || !!drop || sheetUp || menu || fsGuide || (open && !bare) || g.paused || !!g.auction || !!g.trivia?.open;
   // (a phone held upright is first told that the board is bigger sideways)
   const [turn, hideTurn] = useTurn();
   const [tip, hideTip] = useTip(s, mySeat, quiet || turn);
   const card = useRef<HTMLElement>(null);
   useSheetDrag(card, () => setAway(askKey), open && !bare && !side);
   // Rio: the dancing team's phone shows the lesson full screen while it dances.
+  // (half-typed words wait, the keyboard down)
+  useEffect(() => {
+    if (drop) (document.activeElement as HTMLElement | null)?.blur?.();
+  }, [drop?.id]);
   const dance = useDanceClock(v);
   const dancingHere = !!dance && !dance.over && !g.gather && v.you.seats.includes(dance.seat);
   const show = (x: Panel | null) => {
@@ -157,9 +187,9 @@ export function Game({ v }: { v: RoomView }) {
   // What this phone has to answer is always first on the card. Each part is keyed, so it keeps its state (a half-made bid, a chosen option). (The quiz here
   // is only the card for a phone it isn't for, to read: the one to answer pops up, QuizPop.)
   const parts: Record<Part, preact.JSX.Element | null> = {
-    card: <TurnCard key="card" v={v} wait={riding && !urgent} />,
-    decision: <Decision key="decision" v={v} live={bare && !quiet} />,
-    trivia: <TriviaCard key="trivia" v={v} />,
+    card: <TurnCard key="card" v={look.v} wait={look.wait} />,
+    decision: claiming ? <ClaimAsk key="claim" v={v} claim={claim!} /> : <Decision key="decision" v={look.v} live={bare && !quiet} />,
+    trivia: <TriviaCard key="trivia" v={look.v} />,
   };
   // A new question goes back to the top of the card (the player may have scrolled down in the last one).
   const playBody = useRef<HTMLDivElement>(null);
@@ -182,7 +212,7 @@ export function Game({ v }: { v: RoomView }) {
     );
   return (
     <div
-      class={`game ${side ? "side-by" : "stacked"}${myMove ? " my-move" : ""}${open && !bare ? " play-open" : ""}${bare ? " bare-up" : ""}${ride ? " riding" : ""}${riding ? " away" : ""}${sheetUp ? " sheet-up" : ""}${tip ? " tip-up" : ""}`}
+      class={`game ${side ? "side-by" : "stacked"}${myMove ? " my-move" : ""}${open && !bare ? " play-open" : ""}${look.bare ? " bare-up" : ""}${grip ? " in-hand" : ""}${ride ? " riding" : ""}${riding ? " away" : ""}${sheetUp ? " sheet-up" : ""}${tip ? " tip-up" : ""}${claimOn ? " claim-on" : ""}${falling ? " drop-on" : ""}`}
     >
       <main class="stage" key="stage">
         <Board
@@ -192,7 +222,7 @@ export function Game({ v }: { v: RoomView }) {
           urgent={urgent}
           onRideReady={setReadyKey}
           onRideDone={rideDone}
-          covered={sheetUp ? "sheet" : open && !bare ? "play" : null}
+          covered={sheetUp ? "sheet" : open && !bare ? "play" : claimOn && !claimOurs ? "claim" : null}
           onSheet={setPlace}
           onWant={mySeat !== undefined ? askFor : undefined}
           over={
@@ -222,6 +252,7 @@ export function Game({ v }: { v: RoomView }) {
         <Rivals v={v} skip={mySeat} until={holdUntil} onPick={(seat) => (setPanel(null), setRival(seat))} />
         {side && <FullscreenButton onGuide={() => setFsGuide(true)} />}
         <div class="under-top">
+          <PotChip v={v} />
           <InForce v={v} onPick={() => show("now")} />
           <NowPlaying v={v} />
           {turn && <Turn onClose={hideTurn} />}
@@ -239,7 +270,7 @@ export function Game({ v }: { v: RoomView }) {
       </div>
       {/* Always built, up or not: a half-made choice survives a look at the board. */}
       <section
-        class={`playwin p-play${bare ? " bare" : ""}`}
+        class={`playwin p-play${look.bare ? " bare" : ""}${claiming ? " claiming" : ""}`}
         ref={card}
         aria-label={t("tab_play")}
         data-open={open ? "1" : "0"}
@@ -256,13 +287,14 @@ export function Game({ v }: { v: RoomView }) {
           {mySeat === undefined && <Bets v={v} />}
         </div>
       </section>
+      {claimOn && !claimOurs && (!claim!.win || showing(claim)) && <ClaimStrip v={v} claim={claim!} />}
       <Dock
         v={v}
         panel={panel}
         onPanel={toggle}
         onMenu={() => setMenu(true)}
         incoming={incoming}
-        needs={needs}
+        needs={needs && !(claimOn && !claimOurs)}
         playOpen={open}
         onPlay={() => setAway(asked ? askKey : "")}
         tip={tip === "build" || tip === "deal" ? tip : null}
@@ -316,6 +348,7 @@ export function Game({ v }: { v: RoomView }) {
       {fsGuide && <FullscreenGuide onClose={() => setFsGuide(false)} />}
       {!ride && <RollMoment v={v} />}
       <SetCall v={v} />
+      <PotCall v={v} />
       <MidnightCall v={v} />
       <DealCall v={v} />
       {dancingHere && <SambaLesson v={v} size="full" />}
@@ -324,11 +357,13 @@ export function Game({ v }: { v: RoomView }) {
       <MoneyFx v={v} phone after={Math.max(holdUntil, playing && !v.you.seats.includes(playing.seat) ? playing.ready : 0)} />
       <SpeedMeter />
       <TurnCall myMove={myMove} />
-      <Touchdown v={v} after={rideEnd(ride)} busy={dancingHere} />
+      <Touchdown v={v} after={rideEnd(ride)} busy={dancingHere} onUp={setPostcard} />
+      <NewDice hold={riding || !!ride || postcard || !!claim || !!drop || sheetUp || menu || g.paused || !!g.auction || !!g.trivia?.open || !!g.quiz || dancingHere} />
       <LocalSong v={v} />
       <QuizPop v={v} />
       {/* (over the card too: on its own turn a team would miss it) */}
       <WorldCard v={v} />
+      {drop && <Drop key={drop.id} v={v} d={drop} />}
       <ForfeitHold v={v} />
     </div>
   );
@@ -656,6 +691,9 @@ export const lastId = (v: RoomView) => (v.feed.length ? v.feed[v.feed.length - 1
  * Immigration, an auction, a trade offer, going broke. A phone that can't vibrate (an iPhone) gets
  * the sounds and what's on screen.
  */
+/** Seoul, and a computer couldn't keep quiet (Room.slips). */
+const sneezed = (v: RoomView, e: GameEvent) => e.t === "rule" && e.city === "seoul" && typeof e.sound === "number" && e.sound >= 0 && !!teamOf(v, e.sound)?.bot;
+
 function usePhoneSounds(v: RoomView, myMove: boolean, cash: number, ride: RidePlan | null) {
   const g = v.game!;
   const ask = g.trivia?.open && g.trivia.answerFor !== null ? g.trivia.id : 0;
@@ -684,6 +722,7 @@ function usePhoneSounds(v: RoomView, myMove: boolean, cash: number, ride: RidePl
         buzz(BUZZ.doubles);
       }, 1000);
     if (ev.some((e) => e.t === "news" && e.on)) sfx.news();
+    if (ev.some((e) => sneezed(v, e))) sfx.sneeze();
     // (with motion on, the touchdown plays the stamp in time with its own)
     if (reducedMotion() && ev.some((e) => e.t === "stamp" && mine(e.p))) sfx.stamp();
     const bought = ev.some((e) => (e.t === "buy" && mine(e.p)) || (e.t === "auction" && mine(e.winner)));

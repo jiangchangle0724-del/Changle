@@ -16,6 +16,7 @@ import { Btn, TEAM_COLORS, seatName, teamOf } from "./common";
 import { FitColumn } from "./Fit";
 import { FaceRing, wayTo } from "./Hud";
 import { ShareIcon } from "./icons";
+import { AlbumSheet, Trip } from "./Album";
 import { ReportCard, useReport } from "./ReportCard";
 
 /** The big screen turns between the standings and the report card, this long each (ms). */
@@ -151,6 +152,7 @@ export function PhoneFinale({ v }: { v: RoomView }) {
   const alone = v.settings.hotseat && v.you.seats.length < 2;
   const table = v.settings.hotseat ? null : tableFrom(v);
   const card = useRef<HTMLElement>(null);
+  const [album, setAlbum] = useState(false);
   const report = useReport(v);
   // (for our own count of the evening's games: one phone, a table, or a table with a big screen)
   const mode = v.settings.hotseat ? "one" : v.members.some((m) => m.role === "screen" && m.online) ? "tv" : "net";
@@ -187,8 +189,9 @@ export function PhoneFinale({ v }: { v: RoomView }) {
             </p>
           )}
         </div>
+        {/* (what the trip put in the album, and what's nearest: under the button for another game) */}
+        <Trip v={v} from={at(0) + 1.2} onOpen={() => setAlbum(true)} />
         <ReportCard v={v} at={at(0) + 1.2} save={false} />
-        {s.ps.some((p, seat) => v.you.seats.includes(seat) && p.stamps.length > 0) && <Trip v={v} />}
         {v.you.host && table && (
           <Btn kind="quiet" wide onClick={() => backToTable(table, { over: v.code })}>
             {t("backToTable")}
@@ -197,24 +200,8 @@ export function PhoneFinale({ v }: { v: RoomView }) {
       </section>
       {won !== null && !still && at(0) > -3 && <Confetti at={at(0)} />}
       {report.sheet}
+      {album && <AlbumSheet onClose={() => setAlbum(false)} />}
     </>
-  );
-}
-
-/** Where this phone's team has been: its stamps, dealt out. */
-function Trip({ v }: { v: RoomView }) {
-  const seat = v.you.seats.find((x) => v.game!.s.ps[x].stamps.length > 0)!;
-  const ids = v.game!.s.ps[seat].stamps;
-  const lang = getLang();
-  return (
-    <section class="fin-trip">
-      <h2>{t("passport")}</h2>
-      <p>
-        {ids.map((id, i) => (
-          <Stamp key={id} id={id} size={64} turn={(i % 2 ? 1 : -1) * (3 + ((i * 7) % 10))} lang={lang} />
-        ))}
-      </p>
-    </section>
   );
 }
 

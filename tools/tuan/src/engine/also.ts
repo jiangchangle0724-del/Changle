@@ -1,4 +1,6 @@
 import { daysTogether, type OnDays } from "./days";
+import { fillOrder } from "./deals";
+import { lineAmount } from "./money";
 
 /** What's asked of a good, in the cart or on the shelf. */
 interface Shelved extends OnDays {
@@ -24,4 +26,29 @@ export function goesWith<T extends Shelved>(cart: readonly Shelved[], shelf: rea
     .filter((good) => !names.has(good.name) && names.add(good.name) && daysTogether([...cart, good]).length > 0)
     .sort((a, b) => worth(b) - worth(a) || (b.ordered ?? 0) - (a.ordered ?? 0))
     .slice(0, most);
+}
+
+/** What a tap puts in: how much of it an order takes at least. */
+interface Sold {
+  least: number;
+  step: number;
+}
+
+/**
+ * What's worth adding to a cart, most so first. A little short of what comes off next (`need`, deals.ts `fillGoal`): the
+ * goods that fill it up (凑单); else what goes with it. None that can't be had on a day all of the cart can.
+ */
+export function worthAdding<T extends Shelved & Sold>(cart: readonly Shelved[], shelf: readonly T[], need: number | null, most: number): T[] {
+  if (need === null) return goesWith(cart, shelf, most);
+  const had = shelf.filter((good) => daysTogether([...cart, good]).length > 0);
+  return fillOrder(had.map((item) => ({ item, adds: lineAmount(item.price, Math.max(item.least, item.step)) })), need, most);
+}
+
+/** 结算前再看看 is a page of pictures: so many, two abreast on a phone and three on a computer; one alone isn't worth a page. */
+const [EXTRA_MAX, EXTRA_MIN] = [6, 2];
+/** What's on it (T249): what's worth adding that has a picture, one of each good, and none that's in the cart by another of its options. Empty: no such page. */
+export function extrasFor<T extends Shelved & Sold & { photo: string | null }>(cart: readonly Shelved[], shelf: readonly T[], need: number | null): T[] {
+  const names = new Set(cart.map((good) => good.name));
+  const some = worthAdding(cart, shelf.filter((good) => good.photo && !names.has(good.name) && names.add(good.name)), need, EXTRA_MAX);
+  return some.length < EXTRA_MIN ? [] : some;
 }

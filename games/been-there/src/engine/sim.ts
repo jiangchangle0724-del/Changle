@@ -38,6 +38,8 @@ export const DECISION_SECONDS: Partial<Record<PendingKind, number>> = {
   sales: 5,
   policy: 6,
   silence: 15,
+  // (each case; five or six to a claim)
+  bags: 1,
 };
 export const CARD_SECONDS = 7;
 export const TRADE_SECONDS = 35;
