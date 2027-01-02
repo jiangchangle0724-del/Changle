@@ -22,6 +22,9 @@
  * What the person once said of two lines holds for the next two with the same words (`told`): a move
  * that comes back each month is asked about once.
  *
+ * A line the person says pays a card (`card`) is looked for on one: the same amount coming into it, up to ten days on, is
+ * that payment whatever either side is worded like, unless it says that a shop gave it back.
+ *
  * Each line goes in one pair at most, the sure ones first, then the likeliest, then the closest days
  * (`pairMoves`). That can leave out a pair a different choice would have made (four lines of one amount
  * in a few days); it is kept so, because a pair left out is only counted as spent and earned, where a
@@ -32,8 +35,8 @@ import { betweenOwn, isETransfer, namesACard, paysACard, said } from "./how";
 import type { AccountKind } from "./model";
 import { fold } from "./text";
 
-/** `known`: what the line is for is known, and it is no move: never asked about. */
-export type Leg = { id: string; account: string; posted: Day; amount: number; description: string; memo?: string; type?: string; pair?: string; unpaired?: boolean; notWith?: readonly string[]; known?: boolean };
+/** `known`: what the line is for is known, and it is no move: never asked about. `card`: the person says that it pays a card. */
+export type Leg = { id: string; account: string; posted: Day; amount: number; description: string; memo?: string; type?: string; pair?: string; unpaired?: boolean; notWith?: readonly string[]; known?: boolean; card?: boolean };
 
 export type Pairing = {
   /** The line that left an account, and the line that arrived in another. */
@@ -70,7 +73,7 @@ function readsAsTransfer(line: { description: string; memo?: string; type?: stri
 /** An account as pairing needs it: `last4` and `also`, the digits its numbers end in. */
 type Side = { kind: AccountKind; currency: string; last4?: string; also?: readonly string[] };
 /** Does this wording have a number that ends in the last digits of that account? */
-const numbered = (hay: string, account: Side): boolean => [account.last4, ...(account.also ?? [])].some((n) => n !== undefined && n.length === 4 && hay.includes(`${n} `));
+export const numbered = (hay: string, account: Pick<Side, "last4" | "also">): boolean => [account.last4, ...(account.also ?? [])].some((n) => n !== undefined && n.length === 4 && hay.includes(`${n} `));
 /** Whom an e-transfer went to or came from: the words of it that can be a name's. */
 const nameIn = (line: Leg): string[] => fold(said(line.description).who).split(" ").filter((word) => word.length > 2 && !/\d/.test(word));
 /** Do these two e-transfers name two people? Their own bank and a friend's can both be how the person is called there. */
@@ -90,6 +93,7 @@ const BOUGHT = / (?:PURCHASE|ACHAT|REFUND|RETURN|REVERSAL|REMBOURSEMENT|CASHBACK
  */
 function likely(out: Leg, into: Leg, from: Side, to: Side, left: string, came: string): number | null {
   const sent = isETransfer(left), card = to.kind === "credit";
+  if (out.card) return card ? numbered(left, to) || numbered(came, from) ? 0 : 1 : null;
   if (sent !== isETransfer(came) || (sent && card) || (!card && namesACard(left))) return null;
   if (from.kind === "credit" && !readsAsTransfer(out) && !ADVANCE.test(left) && !paysACard(left)) return null;
   if (sent && strangers(out, into)) return 3;
@@ -106,7 +110,7 @@ export type Told = { yes: number; no: number };
  * `told`: what was said before of two lines with these words.
  */
 export function pairMoves(legs: readonly Leg[], accounts: Readonly<Record<string, Side>>, options: { window?: number; told?: (out: Leg, into: Leg) => Told | undefined } = {}): Pairing[] {
-  const window = options.window ?? 5;
+  const window = options.window ?? 5, late = Math.max(window, 10);
   const free = legs.filter((l) => !l.pair && !l.unpaired && l.amount !== 0 && accounts[l.account]);
   const ins = new Map<string, Leg[]>();
   for (const l of free) {
@@ -121,7 +125,7 @@ export function pairMoves(legs: readonly Leg[], accounts: Readonly<Record<string
   for (const out of free) {
     if (out.amount >= 0) continue;
     const from = accounts[out.account]!;
-    const outMove = looksLikeMove(out);
+    const outMove = out.card || looksLikeMove(out), within = out.card ? late : window;
     const bucket = ins.get(`${from.currency}|${-out.amount}`);
     if (!bucket) continue;
     const day = dayNumber(out.posted), left = ` ${hayOf(out)}`;
@@ -134,19 +138,18 @@ export function pairMoves(legs: readonly Leg[], accounts: Readonly<Record<string
     for (let i = low; i < bucket.length; i++) {
       const into = bucket[i]!;
       const delta = dayNumber(into.posted) - day;
-      if (delta > window) break;
+      if (delta > within) break;
       if (into.account === out.account) continue;
       // (the person said these two are not one move: either line saying so is enough)
       if (out.notWith?.includes(into.id) || into.notWith?.includes(out.id)) continue;
       const days = Math.abs(delta);
-      if (days > window) continue;
       const inMove = looksLikeMove(into);
       if (!outMove && !inMove) continue;
       const to = accounts[into.account]!, came = ` ${hayOf(into)}`, rank = likely(out, into, from, to, left, came);
       if (rank === null) continue;
       // (a card payment is money into the card; money out of one, a cash advance, is a transfer)
       const card = to.kind === "credit", was = options.told?.(out, into);
-      const both = outMove && inMove && rank < 3 && (card || (readsAsTransfer(out) && readsAsTransfer(into)));
+      const both = outMove && (inMove || (!!out.card && !BOUGHT.test(came))) && rank < 3 && (card || (readsAsTransfer(out) && readsAsTransfer(into)));
       const sure = !was?.no && (both || !!was?.yes);
       // (asked about only if it could be one: what neither was for is known, and it was not said twice that it is none)
       if (!sure && (out.known || into.known || BOUGHT.test(left) || BOUGHT.test(came) || (!both && !was?.yes && (was?.no ?? 0) > 1))) continue;

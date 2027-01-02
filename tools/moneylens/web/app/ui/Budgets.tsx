@@ -144,7 +144,7 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
   const wentOut = (id: string): number => recent[currency]?.byCategory[id] ?? 0;
   // (nothing is known of what somebody new spends: the categories are in the order they have everywhere else)
   const fresh = !txns(book).length;
-  const rows = bookOf(store).categories.filter((c) => c.kind === "expense").sort((a, b) => {
+  const rows = bookOf(store).categories.filter((c) => c.kind === "expense" && (!c.hidden || amounts.has(c.id) || averages.has(c.id) || wentOut(c.id) > 0)).sort((a, b) => {
     const group = (id: string): number => amounts.has(id) ? 0 : averages.has(id) ? 1 : 2;
     return group(a.id) - group(b.id) || (group(a.id) === 0 ? amounts.get(b.id)! - amounts.get(a.id)! : group(a.id) === 1 ? averages.get(b.id)! - averages.get(a.id)! : wentOut(b.id) - wentOut(a.id))
       || (fresh ? CATEGORIES.findIndex((c) => c.id === a.id) - CATEGORIES.findIndex((c) => c.id === b.id) : 0) || name(a).localeCompare(name(b), getLang() === "zh" ? "zh-CN" : "en") || a.id.localeCompare(b.id);

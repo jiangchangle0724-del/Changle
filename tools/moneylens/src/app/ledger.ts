@@ -15,6 +15,7 @@ import { isId } from "../core/ids";
 import { WALLETS, type Wallet, type Account, type AccountKind, type ImportRecord, type Txn } from "../core/model";
 import { isMinor } from "../core/money";
 import type { Places } from "../core/places";
+import { numbered } from "../core/transfers";
 import type { Value } from "../vault/records";
 import type { Store } from "../vault/sync";
 import { onceFor, turnAll } from "./once";
@@ -75,9 +76,16 @@ export function setExcluded(store: Store, id: string, excluded: boolean): Change
 }
 
 export const imports = (store: Store): ImportRecord[] => listed(store, "imports", () => read<ImportRecord>(store, "import", isImport));
-/** Transactions, of one account or of all. In no particular order. */
+/** Every line as it was kept: for what moves them or takes them out. */
+export const everyTxn = (store: Store): Txn[] => listed(store, "every line", () => read<Txn>(store, "txn", isTxn));
+/** What a statement adds its lines up in (core/sums.ts, which the readers go by since), as the PDF reader had let it through. */
+const A_SUM = /^(?:[a-z-]+ ){0,2}totals$|^closing total$/i;
+/**
+ * Transactions, of one account or of all. In no particular order. Not among them: the line a statement adds its others up
+ * in ("Closing totals"), which was read as one of them until 2 January 2027. It is no money, and counts nowhere.
+ */
 export const storedTxns = (store: Store, account?: string): Txn[] => {
-  const all = listed(store, "stored lines", () => read<Txn>(store, "txn", isTxn));
+  const all = listed(store, "stored lines", () => everyTxn(store).filter((t) => t.importId === undefined || !A_SUM.test(t.description)));
   return account === undefined ? all : all.filter((t) => t.account === account);
 };
 
@@ -140,6 +148,20 @@ export function goByPlaces(found: Places): boolean {
   return true;
 }
 
+/** The first day that the lines and the statements of the credit cards still in use tell of (classify.ts, `cardsFrom`): of the one whose number is in these words, or of any. */
+function cardsFrom(store: Store): (hay: string) => Day | null {
+  const cards = accounts(store).filter((a) => a.kind === "credit" && !a.closed), since = new Map<string, Day | null>(cards.map((a) => [a.id, null]));
+  const seen = (account: string, day: unknown): void => { const was = since.get(account); if (was !== undefined && isCalendarDay(day) && (was === null || day < was)) since.set(account, day); };
+  if (cards.length) {
+    for (const i of imports(store)) seen(i.account, i.from);
+    for (const t of storedTxns(store)) seen(t.account, t.posted);
+  }
+  return (hay) => {
+    const named = cards.filter((a) => numbered(hay, a));
+    return (named.length ? named : cards).flatMap((a) => since.get(a.id) ?? []).sort()[0] ?? null;
+  };
+}
+
 /** What classification goes by: the built-in categories and the person's own, their rules and their aliases. */
 export function bookOf(store: Store): Book {
   return onceFor(store, "book", (): Book => ({
@@ -164,6 +186,7 @@ export function bookOf(store: Store): Book {
       return { merchant: merchantOf(paid, classified), category: paid.splits?.length ? [...paid.splits].sort((a, b) => a.amount - b.amount)[0]!.category : classified.category };
     },
     cards: new Set(accounts(store).filter((a) => a.kind === "credit").map((a) => a.id)),
+    cardsFrom: cardsFrom(store),
     cash: accounts(store).some((a) => a.wallet === "cash" && !a.closed),
     funds: (id) => funds?.(store).get(id),
   }));
