@@ -461,6 +461,17 @@ for (const lang of ["zh", "en"] as const) {
     await p.waitForTimeout(400);
     await take(p, lang, "looked", [p.locator(".split-viewing-line"), p.locator("#split-list .split-row").nth(1)], [p.locator(".split-viewing-as")], { pad: 6 });
   });
+  await scene(["worked"], { signedIn: false, elsewhere: [now] }, async (p) => {
+    await p.goto(`${base}/split/${NOW_ID}#v=${KEY}`);
+    await dialog(p).locator(".split-looks-one", { hasText: n.c }).click();
+    await p.waitForFunction(`!document.querySelector("dialog[open]")`);
+    await p.getByRole("tab", { name: t("settle") }).click();
+    await p.locator("#split-settle .split-rows .split-row").first().click();
+    await p.waitForTimeout(600);
+    const sum = dialog(p).locator(".split-worked");
+    await sum.evaluate((el) => el.scrollIntoView({ block: "end" }));
+    await take(p, lang, "worked", [sum], [], { pad: 16 });
+  });
 
   // ----- what the last one left -----
   await scene(["import", "part"], { ledgers: [now, then] }, async (p) => {

@@ -176,6 +176,9 @@ jobs:
       - run: npx tsx tests/split-offset.test.ts
       - run: npx tsx tests/split-cover.test.ts
       - run: npx tsx tests/split-looking.test.ts
+      - run: npx tsx tests/split-worked.test.ts
+      - run: npx tsx tests/split-everyone.test.ts
+      - run: npx tsx tests/split-movein.test.ts
       - run: npx tsx tests/split-owing.test.ts
       - run: npx tsx tests/split-own-mail.test.ts
       - run: npx tsx tests/split-auto.test.ts
@@ -196,6 +199,7 @@ jobs:
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/passkeys.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/traps.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/google-in.test.ts
+      - run: npx tsx --import ./tests/support/cloudflare.mjs tests/seen-from.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/events.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/oops.test.ts
       - run: npx tsx --import ./tests/support/cloudflare.mjs tests/ai-line.test.ts

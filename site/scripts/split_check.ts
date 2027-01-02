@@ -2127,6 +2127,49 @@ async function photos() {
   await pa.locator(".split-photo-count", { hasText: "2" }).waitFor({ timeout: 10_000 });
   ok(true, "the owner's phone has the friend's PDF too, without touching anything");
 
+  // through a 查看链接 too (Steve, 2027-01-02: 别的玩家点进去某个账单，应该能看到我上传的receipt): in the expense, big at a tap, and
+  // from the sum it is part of
+  await b.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await pb.getByRole("tab", { name: t("settle") }).click();
+  await button(pb, "viewLink").click();
+  const copyLook = pb.getByRole("dialog").getByRole("button", { name: t("copyLink"), exact: true });
+  await copyLook.waitFor({ timeout: 15_000 });
+  ok((await pb.getByRole("dialog").innerText()).includes(t("viewLinkNote")), "做查看链接: it says receipt photos show there");
+  await copyLook.click();
+  const lookLink = (await pb.evaluate(() => navigator.clipboard.readText())).split("\n").pop() ?? "";
+  await pb.keyboard.press("Escape");
+  await closed(pb);
+  await pb.getByRole("tab", { name: t("expenses") }).click();
+  const v = await phone(390, 664, "zh");
+  const pv = await v.newPage();
+  watch(pv, true);
+  await pv.goto(lookLink);
+  await pv.locator(".split-viewing").waitFor({ timeout: 15_000 });
+  await lookingAs(pv, "阿甲");
+  const clips = () => pv.locator("dialog[open] .split-look .split-photo-tile");
+  await pv.locator("#split-list button.split-row").first().click();
+  await clips().first().locator("img").waitFor({ timeout: 15_000 });
+  const drawn = (await clips().first().locator("img").evaluate((i) => (i as HTMLImageElement).naturalWidth)) as number;
+  ok((await clips().count()) === 2 && drawn > 0 && (await pv.locator("dialog[open] input, dialog[open] .split-photos-foot").count()) === 0, `through a 查看链接 the expense has both of its receipts, to look at (${drawn} px wide)`);
+  await pv.waitForTimeout(300);
+  await pv.screenshot({ path: join(out, "photos-view-zh-390x664.png") });
+  await clips().first().click();
+  await pv.locator(".split-view-frame img").first().waitFor({ timeout: 15_000 });
+  ok((await pv.getByRole("button", { name: t("photoRemove"), exact: true }).count()) === 0, "big at a tap, and nothing takes it off");
+  await pv.keyboard.press("Escape");
+  await clips().first().waitFor();
+  await pv.keyboard.press("Escape");
+  await closed(pv);
+  await pv.getByRole("tab", { name: t("settle") }).click();
+  await pv.locator("#split-settle .split-row").first().click();
+  const inSum = pv.locator("dialog[open] .split-worked button.split-row");
+  await inSum.first().waitFor();
+  ok((await inSum.locator(".lucide-paperclip").count()) === 1, "and in how theirs adds up that bill has its paperclip");
+  await inSum.first().click();
+  await clips().first().locator("img").waitFor({ timeout: 15_000 });
+  ok((await clips().count()) === 2, "which opens the same receipts");
+  await v.close();
+
   // taken off: off the expense, still on the server (改回去 brings it back), and the record says so
   await pa.locator(".split-photo-button").click();
   await pa.locator("dialog[open] .split-photo-tile").nth(1).click();
@@ -4510,9 +4553,27 @@ async function viewing() {
   await closed(pb);
   ok((await keptOf()) !== JSON.stringify({ [at]: "" }) && !(await onIt()).key && !(await onIt()).money, "the phone keeps which of them they said, and still nothing of the ledger");
   await pb.getByRole("tab", { name: t("settle") }).click();
-  await pb.locator("#split-settle .split-row").first().click();
+  // 怎么算出来的 (Steve, 2027-01-02: 点了自己的名字后能看到自己都involve了哪些账单，他要付的钱是怎么计算出来的): theirs says so on its
+  // row, and opened has every bill they are in on and what it comes to; a bill opens over it, and back leads to the sum
+  const theirs = pb.locator("#split-settle .split-row").first();
+  ok(flatten(await theirs.innerText()).includes(t("rowWhy")), `their own transfer says what opening it is for (${flatten(await theirs.innerText())})`);
+  await theirs.click();
   await pb.getByRole("dialog").getByText(t("viewOnlyPaid")).waitFor();
   ok((await marking(pb).count()) === 0, "a transfer on it can't be marked paid: it says someone in the ledger marks it");
+  const sum = pb.locator("dialog[open] .split-worked");
+  const lines = (await sum.locator(".split-row").allInnerTexts()).map(flatten);
+  ok(lines.length === 1 && lines[0].includes(say("zh", "workedEven", { amount: "$60.00", n: 2 })) && lines[0].endsWith("$30.00") && flatten(await sum.locator(".split-worked-total").innerText()).endsWith("$30.00"), `and how it adds up: every bill they are in on, down to the sum over it (${flatten(await sum.innerText())})`);
+  await sum.scrollIntoViewIfNeeded();
+  await pb.waitForTimeout(300);
+  await pb.screenshot({ path: join(out, "view-worked-zh-390x664.png") });
+  await axe("how it adds up");
+  await sum.locator("button.split-row").first().click();
+  await readIt.waitFor();
+  ok((await pb.locator("dialog[open]").count()) === 2 && flatten(await readIt.locator(".split-look-mine").innerText()) === `${t("lookMine")} $30.00`, "a bill in it opens over it, to read");
+  await pb.goBack();
+  await readIt.waitFor({ state: "hidden" });
+  await pb.waitForTimeout(300);
+  ok((await pb.locator("dialog[open]").count()) === 1 && (await sum.isVisible()), "back leads to the sum again");
   await pb.keyboard.press("Escape");
   await closed(pb);
   await pb.locator(".split-people .split-row").first().click();
@@ -4931,7 +4992,7 @@ async function refunding() {
   ok(said.includes(t("summaryRefunds")) && said.includes("$90.00") && said.includes("$210.00"), "总结: 一共花了 $210.00, and 退回来的 $90.00");
   await pa.locator(".split-people .split-row").first().click();
   const statement = await sheet.locator(".split-statement").innerText();
-  ok(statement.includes(`${t("refundGot")} $90.00`) && statement.includes(t("refundBack")) && statement.includes("$45.00"), "my statement: the refund I got ($90.00), and my part of it back ($45.00)");
+  ok(statement.includes(say("zh", "workedGot", { paid: "$90.00" })) && statement.includes("$90.00 ÷ 2 人 = $45.00"), "my statement: the refund I got ($90.00), and my part of it ($45.00)");
   await pa.screenshot({ path: join(out, "refund-statement-zh-390x664.png") });
   await pa.keyboard.press("Escape");
   await closed(pa);
@@ -5353,16 +5414,28 @@ async function sayingIt() {
   await pa.waitForTimeout(400);
   await pa.screenshot({ path: join(out, "say-owes-zh-390x664.png") });
   await save.click();
-  await pa.locator("#split-list .split-row", { hasText: "上次奶茶" }).waitFor();
+  await pa.locator("#split-list .split-row", { hasText: "打车" }).waitFor();
   await onLedger();
+  ok((await listed()).length === 1, `账目 has the bill and not the other (${(await listed()).join(" | ")})`);
   await pa.getByRole("tab", { name: t("settle") }).evaluate((b: HTMLElement) => b.click());
   await pa.locator("#split-settle .split-row").first().waitFor();
   const plan = flat(await pa.locator("#split-settle .split-rows").first().locator(".split-row").allInnerTexts());
   const spent = flat([await pa.locator(".split-summary").innerText()])[0];
-  ok(plan.some((x) => x.startsWith("阿甲 给 你") && x.includes(`$15.00 ${say("zh", "adjustedLess", { amount: "$5.00" })}`)) && plan.some((x) => x.startsWith("阿乙 给 你") && x.includes("$20.00")) && spent.includes("$60.00"), `结清: 阿甲 pays that much less, 阿乙 what they did, and $60 was spent (${plan.join(" | ")})`);
+  ok(plan.some((x) => x.startsWith("阿甲 给 你") && x.includes(`${say("zh", "adjustedLess", { amount: "$5.00" })} $15.00`)) && plan.some((x) => x.startsWith("阿乙 给 你") && x.includes("$20.00")) && spent.includes("$60.00"), `结清: 阿甲 pays that much less, 阿乙 what they did, and $60 was spent (${plan.join(" | ")})`);
   await pa.getByRole("tab", { name: t("expenses") }).evaluate((b: HTMLElement) => b.click());
   await pa.getByRole("button", { name: t("undo"), exact: true }).click();
   await pa.locator("#split-list .split-row").first().waitFor({ state: "detached" });
+  // by itself: no bill, so 结清 comes up, where it shows
+  await way.click();
+  await field.fill("之前欠阿甲 5");
+  await save.click();
+  await closed(pa);
+  await pa.locator("#split-settle .split-row").first().waitFor();
+  const alone = flat(await pa.locator("#split-settle .split-rows").first().locator(".split-row").allInnerTexts());
+  ok((await pa.getByRole("tab", { name: t("settle") }).getAttribute("aria-selected")) === "true" && alone.length === 1 && alone[0].startsWith("你 给 阿甲") && alone[0].includes("$5.00"), `之前欠阿甲 5 by itself: 结清 comes up with it (${alone.join(" | ")})`);
+  await pa.getByRole("button", { name: t("undo"), exact: true }).click();
+  await pa.locator("#split-settle .split-row").first().waitFor({ state: "detached" });
+  await pa.getByRole("tab", { name: t("expenses") }).evaluate((b: HTMLElement) => b.click());
 
   // several at once: a list as it stands in a chat
   await way.click();
@@ -6415,7 +6488,7 @@ async function adjusting() {
   await nap(700);
   const told = flat(await toast.innerText());
   const less = await rows();
-  ok(told.includes(say("zh", "adjustDone", { line: "老王 给 你 $50.00" })) && less.find((x) => x.includes("老王"))!.includes(`$50.00 ${say("zh", "adjustedLess", { amount: "$20.00" })}`) && less.filter((x) => x.includes("$70.00")).length === 2, `saved: said, its row says so, and nobody else's changed (${told}; ${less.join(" | ")})`);
+  ok(told.includes(say("zh", "adjustDone", { line: "老王 给 你 $50.00" })) && less.find((x) => x.includes("老王"))!.includes(`${say("zh", "adjustedLess", { amount: "$20.00" })} $50.00`) && less.filter((x) => x.includes("$70.00")).length === 2, `saved: said, its row says so, and nobody else's changed (${told}; ${less.join(" | ")})`);
   ok((await drawnAs()).filter((x) => x.includes("$50.00")).length === 1, `the picture too (${(await drawnAs()).join(", ")})`);
   await pa.screenshot({ path: join(out, "adjust-saved-zh-390x844.png") });
   await toast.getByRole("button", { name: t("undo") }).click();
@@ -6435,18 +6508,22 @@ async function adjusting() {
   };
   await change("老王", "adjustLess", "20", "上次打车");
   await tab(pa, "expenses");
-  const listed = pa.locator("button.split-row", { hasText: "上次打车" });
-  ok((await listed.count()) === 1 && flat(await listed.innerText()).includes(say("zh", "offsetLine", { from: "你", to: "老王" })), `账目 has a line of it, saying who makes it up (${flat(await listed.first().innerText())})`);
-  await pa.screenshot({ path: join(out, "adjust-list-zh-390x844.png") });
-  await listed.click();
-  await sheet.getByRole("button", { name: t("offsetRemove") }).waitFor();
+  const bills = (await pa.locator("#split-list .split-row").allInnerTexts()).map(flat);
+  ok(bills.length === 2 && !bills.some((x) => x.includes("上次打车")), `账目 is only the bills (${bills.join(" | ")})`);
+  await tab(pa, "settle");
+  // 怎么算出来的 under it: shut until it is asked for, and the change is a line of it
+  await row("老王").first().click();
+  const unfold = sheet.locator(".split-worked-open");
+  ok((await unfold.getAttribute("aria-expanded")) === "false" && (await sheet.locator(".split-worked .split-row").count()) === 0, "a transfer to you: how it adds up waits to be asked for");
+  await unfold.click();
   await nap(350);
-  ok(flat(await sheet.innerText()).includes(t("offsetBody")), "opened: that it is nothing that was spent, and taking it off");
-  await pa.screenshot({ path: join(out, "adjust-line-zh-390x844.png") });
-  await axe(pa, "its line, opened");
+  const sums = (await sheet.locator(".split-worked .split-row").allInnerTexts()).map(flat);
+  const total = flat(await sheet.locator(".split-worked-total").innerText());
+  ok(sums.length === 3 && sums.some((x) => x.startsWith("上次打车") && x.includes(say("zh", "offsetLine", { from: "你", to: "老王" })) && x.endsWith("\u2212$20.00")) && total.endsWith("$50.00"), `asked for: two bills, and what was changed (${sums.join(" | ")} | ${total})`);
+  await pa.screenshot({ path: join(out, "adjust-worked-zh-390x844.png") });
+  await axe(pa, "how it adds up");
   await pa.keyboard.press("Escape");
   await closed(pa);
-  await tab(pa, "settle");
   const spentAll = flat(await pa.locator(".split-summary").innerText());
   ok(spentAll.includes("$350.00") && spentAll.includes("2 笔"), `总结: what was spent is what it was (${spentAll.slice(0, 60)})`);
 
@@ -6454,7 +6531,7 @@ async function adjusting() {
   await change("阿杰", "adjustMore", "5");
   await change("小林", "adjustTo", "30");
   const three = await rows();
-  ok(three.find((x) => x.includes("阿杰"))!.includes(`$75.00 ${say("zh", "adjustedMore", { amount: "$5.00" })}`) && three.find((x) => x.includes("小林"))!.includes(`$30.00 ${say("zh", "adjustedLess", { amount: "$40.00" })}`), `5 more, and set to 30 (${three.join(" | ")})`);
+  ok(three.find((x) => x.includes("阿杰"))!.includes(`${say("zh", "adjustedMore", { amount: "$5.00" })} $75.00`) && three.find((x) => x.includes("小林"))!.includes(`${say("zh", "adjustedLess", { amount: "$40.00" })} $30.00`), `5 more, and set to 30 (${three.join(" | ")})`);
   await row("小林").click();
   const off = sheet.locator(".split-changed button");
   await off.waitFor();
@@ -6524,7 +6601,7 @@ async function adjusting() {
   await pc.locator("#split-settle .split-row", { hasText: "老王" }).first().click();
   await pc.getByRole("dialog").locator(".split-changed").waitFor();
   const reads = [await pc.getByRole("dialog").getByRole("button", { name: t("adjust"), exact: true }).count(), await pc.getByRole("dialog").locator(".split-changed button").count()];
-  ok(seen.some((x) => x.includes("老王") && x.includes(`$50.00 ${say("zh", "adjustedLess", { amount: "$20.00" })}`)) && reads.join() === "0,0", `by a 查看链接: what was changed is there to read, and nothing to change (${seen.join(" | ")})`);
+  ok(seen.some((x) => x.includes("老王") && x.includes(`${say("zh", "adjustedLess", { amount: "$20.00" })} $50.00`)) && reads.join() === "0,0", `by a 查看链接: what was changed is there to read, and nothing to change (${seen.join(" | ")})`);
   await c.close();
 
   // 5. the fewest transfers, and one between two others, who pays you too: it is between the two of them
@@ -6635,7 +6712,7 @@ async function adjusting() {
   await pe.waitForFunction(`!document.querySelector("dialog[open]")`);
   await tab(pa, "settle");
   await pa.locator(".split-due .split-row", { hasText: "老王" }).filter({ hasText: "$37.50" }).waitFor({ timeout: 15_000 });
-  ok((await rows()).find((x) => x.includes("老王"))!.includes(`$37.50 ${say("zh", "adjustedLess", { amount: "$32.50" })}`), "and your phone has it a moment later");
+  ok((await rows()).find((x) => x.includes("老王"))!.includes(`${say("zh", "adjustedLess", { amount: "$32.50" })} $37.50`), "and your phone has it a moment later");
   // (the record says who did it)
   await button(pa, "more").click();
   await sheet.getByRole("button", { name: re(t("history")) }).click();
@@ -7103,21 +7180,14 @@ async function covering() {
   await seat.waitFor();
   await gone();
   ok(flat(await seat.innerText()).includes("\u2212$100.00"), "撤销: one again");
-  // its line under 账目
-  const listed = pa.locator("button.split-row", { hasText: t("coverTitle") });
-  ok((await listed.count()) === 1 && flat(await listed.innerText()).includes(say("zh", "coverLine", { from: "阿甲", to: "阿乙" })) && flat(await listed.innerText()).includes("$50.00"), `账目 has a line of it (${flat(await listed.first().innerText())})`);
+  // no line of it under 账目: the bills are there, and who pays for whom is what 结清 and the seat say
+  const listed = pa.locator("#split-list .split-row");
+  ok((await listed.count()) === 1, `账目 is only the bill (${(await listed.allInnerTexts()).map(flat).join(" | ")})`);
   // bought afterwards: theirs as one too
   await synced();
   await spend(pa, "50");
   await synced();
-  ok(flat(await seat.innerText()).includes("\u2212$120.00") && flat(await listed.innerText()).includes("$60.00"), `something bought later: the two of them owe that as one as well (${flat(await seat.innerText())}; ${flat(await listed.innerText())})`);
-  await listed.click();
-  await sheet.getByRole("button", { name: t("coverRemove"), exact: true }).waitFor();
-  await nap(300);
-  await pa.screenshot({ path: join(out, "cover-line-zh-390x664.png") });
-  await axe("its line, opened");
-  await pa.keyboard.press("Escape");
-  await closed(pa);
+  ok(flat(await seat.innerText()).includes("\u2212$120.00") && (await listed.count()) === 2, `something bought later: the two of them owe that as one as well (${flat(await seat.innerText())})`);
   // split up on the transfer itself, and put together again
   await tab(pa, "settle");
   await row(both).click();
@@ -7344,11 +7414,12 @@ async function carrying() {
   await pa.keyboard.press("Escape");
   await closed(pa);
   const listed = flat(await row.innerText());
-  const paidRow = pa.locator("#split-list .split-row", { hasText: say("zh", "paidPart", { name: "生日聚餐" }) });
-  ok(listed.includes(say("zh", "partRow", { amount: "$30.00" })) && (await paidRow.count()) === 1, `账目: what is left of it, and the payment on a row of its own (${listed}; ${flat(await paidRow.innerText())})`);
+  ok(listed.includes(say("zh", "partRow", { amount: "$30.00" })) && (await pa.locator("#split-list .split-row", { hasText: say("zh", "paidPart", { name: "生日聚餐" }) }).count()) === 0, `账目: what is left of it, and the payment isn't a bill (${listed})`);
   await pa.screenshot({ path: join(out, "carry-part-list-zh-390x664.png") });
   await pa.getByRole("tab", { name: t("settle") }).click();
   await nap(500);
+  const paidRow = pa.locator("#split-settle .split-row", { hasText: say("zh", "paidPart", { name: "生日聚餐" }) });
+  ok((await paidRow.count()) === 1, `结清 has the payment (${flat(await paidRow.innerText())})`);
   const less = await planOf(pa);
   ok(less.some((x) => x.includes("阿丙") && x.includes("$80.00")) && !less.some((x) => x.includes("$100.00")), `结清: 阿丙 has that much less to pay (${less.join(" | ")})`);
   await pa.screenshot({ path: join(out, "carry-part-settle-zh-390x664.png") });
@@ -8103,6 +8174,9 @@ async function lateness() {
   const theirs = pb.getByRole("dialog");
   await theirs.getByText(say("zh", "latePart", { amount: "$100.00", late: "$0.35", days: say("zh", "lateMany", { n: 7 }) })).waitFor();
   ok((await theirs.getByRole("button", { name: say("zh", "lateWaive", { amount: "$100.00" }) }).count()) === 0, "their own, opened: $100.00 and 35 cents; and no letting oneself off");
+  const adds = (await theirs.locator(".split-worked .split-row").allInnerTexts()).map(flat);
+  const total = flat(await theirs.locator(".split-worked-total").innerText());
+  ok(adds.at(-1) === `${t("workedLate")} ${say("zh", "lateMany", { n: 7 })} $0.35` && total.endsWith("$100.35"), `how it adds up has the interest too (${adds.join(" | ")} | ${total})`);
   await nap(300);
   await pb.screenshot({ path: join(out, "late-theirs-zh-390x664.png") });
   await theirs.getByRole("button", { name: t("sentIt"), exact: true }).click();
@@ -8158,10 +8232,11 @@ async function lateness() {
   await pa.locator(".split-square").waitFor();
   const all = (await there()).entries.filter((e) => e.kind === "transfer" && e.gone === undefined);
   ok(all.length === 2 && all.filter((e) => e.late).length === 1 && (await row.count()) === 0, `let off: just the $100.00, everyone is square, and nothing is left to say about interest (${JSON.stringify(all.map(({ amount, late }) => ({ amount, late })))})`);
-  // in 账目, and in the record
+  // in what has been paid, and in the record
+  const list = (await pa.locator("#split-settle .split-due").allInnerTexts()).map(flat);
+  ok(list.some((x) => x.includes("$100.35") && x.includes(say("zh", "lateIn", { amount: "$0.35" }))) && list.some((x) => x.includes("阿乙") && x.includes("$100.00") && !x.includes("利息")), `已经转过的: what was paid, and how much of it was interest (${list.join(" | ")})`);
   await pa.getByRole("tab", { name: t("expenses") }).click();
-  const list = (await pa.locator("#split-list .split-row").allInnerTexts()).map(flat);
-  ok(list.some((x) => x.includes("$100.35") && x.includes(say("zh", "lateIn", { amount: "$0.35" }))) && list.some((x) => x.includes("阿乙") && x.includes("$100.00") && !x.includes("利息")), `账目: what was paid, and how much of it was interest (${list.join(" | ")})`);
+  ok(!(await pa.locator("#split-list").innerText()).includes("利息"), "账目 is only the bills");
   await button(pa, "more").click();
   await pa.getByRole("button", { name: re(t("history")) }).click();
   await pa.getByRole("dialog").locator(".split-history-line").first().waitFor({ timeout: 15_000 });
@@ -8232,6 +8307,9 @@ async function worsting() {
       const name = el.tagName.toLowerCase() + "." + String(el.className).split(" ").join(".");
       if (r.right > w + 0.5 || r.left < -0.5) found.push("wide " + name + " " + Math.round(r.left) + ".." + Math.round(r.right));
       const text = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+      // (a column with no room left: words a letter or two wide, one under the other. Steve's picture, 2027-01-02)
+      const letter = parseFloat(s.fontSize);
+      if (text && el.textContent.trim().length > 5 && r.width < letter * 2.5 && r.height > letter * 4) found.push("squeezed " + name + " " + JSON.stringify(el.textContent.slice(0, 24)) + " " + Math.round(r.width) + "x" + Math.round(r.height));
       if (text && el.scrollWidth > el.clientWidth + 1 && s.textOverflow !== "ellipsis" && s.overflowX === "hidden") found.push("cut " + name + " " + JSON.stringify(el.textContent.slice(0, 24)));
     }
     for (const svg of document.querySelectorAll("svg.split-graph")) {
@@ -8270,6 +8348,13 @@ async function worsting() {
   await setNote(pa, note);
   await button(pa, "saveChanges").click();
   await pa.locator(".split-keys").waitFor({ state: "hidden" });
+  // two with long names are one (代付): both names, and whose is in it, on one row (Steve's picture, 2027-01-02)
+  await pa.locator(".split-seats-head .ui-button").click();
+  await pa.getByRole("dialog").locator("[role=radio]", { hasText: people[7] }).click();
+  await pa.getByRole("dialog").locator(".split-pick", { hasText: people[6] }).first().click();
+  await pa.getByRole("dialog").getByRole("button", { name: t("coverSave"), exact: true }).click();
+  await closed(pa);
+  await pa.locator(".split-seat.is-one, .split-seats > .is-one").first().waitFor();
   for (const [lang, w, h] of [["zh", 390, 664], ["en", 320, 568]] as const) {
     const size = `${w}x${h}`;
     if (lang === "en") {
@@ -8294,6 +8379,19 @@ async function worsting() {
     await pa.getByRole("tab", { name: T("settle") }).click();
     await pa.locator("svg.split-graph, .split-rows").first().waitFor();
     await look(pa, "settle", lang, size);
+    const two = pa.locator("#split-settle .split-due", { hasText: people[7] }).filter({ hasText: people[6] }).first();
+    await two.scrollIntoViewIfNeeded();
+    await look(pa, "settle-two", lang, size);
+    await two.locator("button.split-row").click();
+    await pa.locator("dialog[open] .split-step").waitFor();
+    const folded = pa.locator('dialog[open] .split-worked-open[aria-expanded="false"]');
+    if (await folded.count()) await folded.click();
+    const total = pa.locator("dialog[open] .split-worked-total");
+    await total.scrollIntoViewIfNeeded();
+    await look(pa, "worked", lang, size);
+    ok((await pa.locator("dialog[open] .split-worked-one").count()) === 2 && ((await total.locator("small").textContent()) ?? "").includes(" = "), `worst case, two who are one: each of them by themselves, then together (${lang}: ${((await total.textContent()) ?? "").trim()})`);
+    await pa.keyboard.press("Escape");
+    await closed(pa);
     await pa.locator("ul.split-rows.split-people").first().scrollIntoViewIfNeeded();
     await look(pa, "settle-people", lang, size);
     await pa.getByRole("radiogroup", { name: T("settleWay") }).getByRole("radio", { name: T("wayHub") }).click();
@@ -12847,10 +12945,12 @@ async function undoing() {
   await pa.keyboard.press("Escape");
   await closed(pa);
 
-  // 1. from 账目: its row opens it: who, how much, when, what it did to what you pass on; 撤销已转; and back
+  // 1. from the list: its row opens it: who, how much, when, what it did to what you pass on; 撤销已转; and back
+  const row = (n: string) => pa.locator("#split-settle .split-due", { hasText: `${n} 给 ` }).filter({ has: pa.locator(".split-due-ring.is-paid") }).locator("button.split-row");
+  ok((await row(who).count()) === 1 && (await row(other).count()) === 1, "已经转过的: both are rows to press");
   await tab("expenses");
-  const row = (n: string) => pa.locator("#split-list button.split-row", { hasText: `${n} 转给` });
-  ok((await row(who).count()) === 1 && (await row(other).count()) === 1, "账目: both 已转 are rows to press");
+  ok((await pa.locator("#split-list .split-row", { hasText: "转给" }).count()) === 0, "账目 is only the bills");
+  await tab("settle");
   await row(who).click();
   const sheet = pa.getByRole("dialog");
   await sheet.getByRole("button", { name: t("undoPaid"), exact: true }).waitFor();
@@ -12863,9 +12963,8 @@ async function undoing() {
   await closed(pa);
   await nap(300);
   const toast = pa.locator(".ui-toast").filter({ hasText: t("paidUndone") });
-  ok((await row(who).count()) === 0 && (await toast.count()) === 1, "撤销已转: its row is gone, and a toast says it is still to be paid");
+  ok((await pa.locator("#split-settle .split-due", { hasText: `${who} 给 阿甲` }).locator("button.split-due-ring.is-paid").count()) === 0 && (await toast.count()) === 1, "撤销已转: it is to be paid again, and a toast says so");
   await pa.screenshot({ path: join(out, "undo-toast-zh-390x664.png") });
-  await tab("settle");
   const undone = await scene();
   ok(undone.amounts.join() === ["$54.00", "$54.00", "$54.00 ✓", "$96.00"].join() && undone.live === 3, `结清: ${who} pays you again, and you pass on the whole $96.00 (${undone.amounts.join(", ")})`);
   await toast.getByRole("button", { name: t("paidAfterAll"), exact: true }).click();
@@ -12873,6 +12972,8 @@ async function undoing() {
   ok((await scene()).amounts.join() === after.amounts.join(), "改回已转 in the toast: as it was");
 
   // 2. from the picture: a tap on a checked amount opens it; put away, nothing has changed
+  await pa.evaluate(() => window.scrollTo(0, 0));
+  await nap(200);
   const tap = async (text: string) => {
     const box = (await pa.locator(".split-graph-label[data-paid]", { hasText: text }).first().locator("rect").first().boundingBox())!;
     await pa.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
@@ -12922,7 +13023,9 @@ async function undoing() {
   await nap(300);
   const locked = await scene();
   await tab("expenses");
-  ok(locked.open === 0 && locked.live === 0 && locked.amounts.length === 4 && (await row(who).count()) === 0 && (await pa.locator("#split-list .split-row.is-still", { hasText: "转给" }).count()) === 3, "a locked ledger: everyone in the picture, the payments in 账目, and nothing to take back");
+  const bills = await pa.locator("#split-list .split-row").allInnerTexts();
+  await tab("settle");
+  ok(locked.open === 0 && locked.live === 0 && locked.amounts.length === 4 && bills.length > 0 && !bills.some((x) => x.includes("转给")) && (await pa.locator("#split-settle button.split-due-ring").count()) === 0, "a locked ledger: everyone in the picture, the bills in 账目, and nothing to take back");
   await button(pa, "more").click();
   await pa.getByRole("dialog").getByRole("button", { name: re(t("unlockIt")) }).click();
   await pa.getByRole("dialog").getByRole("button", { name: re(t("lockIt")) }).waitFor();
@@ -12936,45 +13039,14 @@ async function undoing() {
     localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ ...kept, lang: "en" }));
   });
   await pa.reload();
-  await pa.locator("#split-list button.split-row", { hasText: who }).filter({ hasText: say("en", "paid") }).first().click();
+  await pa.getByRole("tab", { name: say("en", "settle") }).click();
+  await pa.locator("#split-settle .split-due", { hasText: who }).filter({ has: pa.locator(".split-due-ring.is-paid") }).locator("button.split-row").first().click();
   await sheet.getByRole("button", { name: say("en", "undoPaid"), exact: true }).waitFor();
   await nap(400);
   await pa.screenshot({ path: join(out, "undo-sheet-en-320x568.png") });
   const fits = await pa.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && [...document.querySelectorAll("dialog[open] *")].every((e) => e.closest(".ui-visually-hidden") || e.getBoundingClientRect().right <= window.innerWidth + 0.5));
   ok(fits, `in English on a 320 phone it fits (${(await sheet.innerText()).replace(/\s+/g, " ")})`);
   await a.close();
-
-  // 5. slid aside, a payment's row has 撤销 behind it, and only that
-  if (!WEBKIT) {
-    const b = await phone(390, 664, "zh", "no-preference");
-    const pb = await open(b, true);
-    await start(pb, "左滑撤销", ["阿甲"]);
-    await spend(pb, "90");
-    await pb.getByRole("tab", { name: t("settle") }).click();
-    await pb.locator("button.split-due-ring:not(.is-paid)").first().click();
-    await pb.locator(".split-square").waitFor({ timeout: 4000 });
-    await nap(900);
-    await pb.getByRole("tab", { name: t("expenses") }).click();
-    await nap(900);
-    const slid = pb.locator(".split-swipe", { hasText: "转给" });
-    const box = (await slid.locator(".split-swipe-face").boundingBox())!;
-    const f = await oneFinger(pb);
-    await f.down(box.x + box.width - 40, box.y + box.height / 2);
-    await f.to(box.x + box.width - 180, box.y + box.height / 2, 4, 8);
-    await f.up();
-    await nap(600);
-    const acts = await slid.locator(".split-swipe-act").allInnerTexts();
-    const act = (await slid.locator(".split-swipe-act").boundingBox())!;
-    await pb.screenshot({ path: join(out, "undo-swipe-zh-390x664.png") });
-    ok(acts.join() === t("undo") && act.width >= 48 && act.height >= 48, `slid aside: 撤销 behind it, and only that (${acts.join()}, ${Math.round(act.width)} by ${Math.round(act.height)}px)`);
-    await pb.touchscreen.tap(act.x + act.width / 2, act.y + act.height / 2);
-    await nap(600);
-    ok((await slid.count()) === 0 && (await pb.locator(".ui-toast").filter({ hasText: t("paidUndone") }).count()) === 1, "撤销: gone, and said, with the way back");
-    await pb.locator(".ui-toast").getByRole("button", { name: t("paidAfterAll"), exact: true }).click();
-    await nap(500);
-    ok((await slid.count()) === 1, "改回已转: it is back");
-    await b.close();
-  }
 }
 
 /** U8 #1: paying before more spending means each new payment remakes the plan instead of

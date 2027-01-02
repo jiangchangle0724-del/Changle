@@ -8,16 +8,18 @@ import { near, type Ring } from "../../shared/wheelSpin";
 
 export type FaceSlice = { label: string; color: string; toy: CanvasImageSource | null; /** a few letters on a plate at the toy's feet */ plate?: string };
 
-/** Where a slice's toy sits: how far out from the middle, and how big (radii). Its words: half as wide as they are (radii), and how far along the slice from its middle they stand (degrees; a wide slice says them more than once). */
-export type Spot = { y: number; d: number; w: number; off: readonly number[] };
+/** Where a slice's toy sits: how far out from the middle, and how big (radii). Its words: half as wide as they are, how far out (radii), and how far along the slice from its middle they stand (degrees; a wide slice says them more than once). */
+export type Spot = { y: number; d: number; w: number; r?: number; off: readonly number[] };
 export const NO_SPOT: Spot = { y: 0.5, d: 0.4, w: 0, off: [0] };
 /** The picture on the disc, and what is where on it. */
 export type Face = { canvas: HTMLCanvasElement; ring: Ring; colors: string[]; spots: Spot[] };
 
 const DEG = Math.PI / 180;
 export const NIGHT = "#0e0c22";
-/** the words' ring and the toy's, in radii */
+/** the words' ring, in radii; with many slices they move out toward the rim, where a slice is widest, and a little nearer its edges */
 const WORDS = 0.805;
+const PAD = 0.075;
+const MANY = { from: 13, words: 0.838, pad: 0.05 };
 const LINE = 1.08;
 /** nothing is written past this */
 const RIM = 0.945;
@@ -43,7 +45,7 @@ export function wordsAt(mid: number, spot: Spot, turned: number): number {
  */
 export function towardWords(mid: number, spot: Spot, turned: number, room: number): number {
   const a = near(wordsAt(mid, spot, turned) + turned) * DEG;
-  const x = WORDS * Math.sin(a);
+  const x = (spot.r ?? WORDS) * Math.sin(a);
   const over = Math.abs(x) + spot.w * Math.cos(a) + 0.03 - room;
   return over > 0 ? Math.sign(x) * Math.min(over, 0.32) : 0;
 }
@@ -87,22 +89,26 @@ function bits(text: string): string[] {
       words = null;
     }
   }
-  const list = words ? Array.from(words.segment(text), (x) => x.segment) : Array.from(text);
-  // no line starts with a full stop or a closing bracket
-  return list.reduce<string[]>((all, x) => (all.length && /^[\p{P}\s]+$/u.test(x) ? [...all.slice(0, -1), all[all.length - 1] + x] : [...all, x]), []);
+  // (从来没有 is two words to whoever reads it: a long one can go on two lines)
+  const list = words ? Array.from(words.segment(text), (x) => (x.segment.length > 3 && WIDE.test(x.segment) ? [x.segment.slice(0, x.segment.length >> 1), x.segment.slice(x.segment.length >> 1)] : [x.segment])).flat() : Array.from(text);
+  // no line starts with a full stop or a closing bracket, and none ends with an opening one
+  return list.reduce<string[]>((all, x) => {
+    const last = all[all.length - 1];
+    return last !== undefined && (/[\p{Ps}\p{Pi}]$/u.test(last) || /^(?![\p{Ps}\p{Pi}])[\p{P}\s]+$/u.test(x)) ? [...all.slice(0, -1), last + x] : [...all, x];
+  }, []);
 }
 
-/** The biggest the label can be on a slice this wide, and how it breaks. Sizes are in radii. */
-export function fit(text: string, wide: number, measure: (s: string) => number): { size: number; lines: string[] } {
+/** The biggest the label can be on a slice this wide, and how it breaks. Sizes are in radii; `words`: how far out its first line stands, `pad`: what stays free beside it. */
+export function fit(text: string, wide: number, measure: (s: string) => number, words = WORDS, pad = PAD): { size: number; lines: string[] } {
   const half = Math.min(wide, 120) / 2;
-  const room = (r: number) => 2 * r * Math.tan(half * DEG) - 0.075;
+  const room = (r: number) => 2 * r * Math.tan(half * DEG) - pad;
   const top = wide > 60 ? 0.15 : 0.135;
   let best = { size: 0, lines: [text] };
   for (const lines of linesOf(text, 3)) {
     let size = lines.length === 1 ? top : lines.length === 2 ? top * 0.86 : top * 0.7;
     lines.forEach((l, i) => {
       // the lower lines have less room: the slice narrows toward the middle
-      const at = WORDS - i * size * LINE;
+      const at = words - i * size * LINE;
       const w = Math.max(0.001, measure(l));
       size = Math.min(size, room(at - size * 0.45) / w);
       // and a long word on a wide slice stays clear of the rim at both its ends
@@ -140,6 +146,8 @@ export function paintFace(canvas: HTMLCanvasElement, ring: Ring, slices: readonl
   g.translate(R, R);
   g.font = `800 100px ${font}`;
   const measure = (s: string) => g.measureText(s).width / 100;
+  const many = slices.length >= MANY.from;
+  const words = many ? MANY.words : WORDS;
   slices.forEach((s, i) => {
     const wide = ring.wide[i];
     // canvas angles start at three o'clock; the disc's zero is at the top
@@ -174,10 +182,10 @@ export function paintFace(canvas: HTMLCanvasElement, ring: Ring, slices: readonl
     const off = along(wide);
     const own = wide / off.length;
     g.font = `800 100px ${font}`;
-    const { size: em, lines } = fit(s.label, own, measure);
-    const spot = { y: 0.5, d: 0, w: (Math.max(...lines.map(measure)) * em) / 2, off };
+    const { size: em, lines } = fit(s.label, own, measure, words, many ? MANY.pad : PAD);
+    const spot = { y: 0.5, d: 0, w: (Math.max(...lines.map(measure)) * em) / 2, r: words, off };
     if (s.toy) {
-      const foot = WORDS - (lines.length - 1) * em * LINE - em * 0.62;
+      const foot = words - (lines.length - 1) * em * LINE - em * 0.62;
       const half = Math.min(own, 120) / 2;
       // as big as it goes between the words and the hub, inside the slice's two edges
       let d = Math.min(0.52, (foot - 0.2) * 1.12);
@@ -193,7 +201,7 @@ export function paintFace(canvas: HTMLCanvasElement, ring: Ring, slices: readonl
       g.textAlign = "center";
       g.textBaseline = "middle";
       g.font = `800 ${em * R}px ${font}`;
-      lines.forEach((l, k) => g.fillText(l, 0, -(WORDS - k * em * LINE) * R));
+      lines.forEach((l, k) => g.fillText(l, 0, -(words - k * em * LINE) * R));
       if (s.toy) {
         g.shadowColor = "rgba(10,6,30,.42)";
         g.shadowBlur = R * 0.028;

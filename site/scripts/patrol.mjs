@@ -6,20 +6,47 @@
  * went wrong, a file that isn't there, a page that breaks or stays empty. It also asks GitHub whether the newest
  * finished Cloudflare build of every part went well: when one fails the old version just stays up, and nobody hears of it.
  *
- *   node scripts/patrol.mjs [https://changle-ets.pages.dev] [--issue]
+ *   node scripts/patrol.mjs [http://127.0.0.1:4173] [--issue]
  *
  * With --issue (and GITHUB_TOKEN, GITHUB_REPOSITORY) what it finds becomes an issue that mentions the owner, so GitHub
- * emails him; it says more only when that changes, and closes it when a day goes well again. It reads the Pages
- * project's own address (changle.ca's bot protection answers GitHub's machines with a challenge), and asks our servers
- * for nothing: a robot is never counted as a visitor, and what breaks here isn't told of twice.
+ * emails him; it says more only when that changes, and closes it when a day goes well again. It walks the version that is
+ * live at that version's own address on Pages (changle.ca's bot protection answers GitHub's machines with a challenge),
+ * and asks our servers for nothing: a robot is never counted as a visitor, and what breaks here isn't told of twice.
  */
 import { chromium, webkit } from "@playwright/test";
 
 const args = process.argv.slice(2);
-const BASE = args.find((a) => a.startsWith("http")) ?? "https://changle-ets.pages.dev";
 const REPO = process.env.GITHUB_REPOSITORY ?? "jiangchangle0724-del/Changle";
 const OWNER = REPO.split("/")[0];
 const MARK = "<!-- site-patrol:";
+
+const github = async (path, method = "GET", body) => {
+  const key = process.env.GITHUB_TOKEN;
+  const answer = await fetch(`${process.env.GITHUB_API_URL ?? "https://api.github.com"}/repos/${REPO}${path}`, { method, headers: { ...(key && { authorization: `Bearer ${key}` }), accept: "application/vnd.github+json", "user-agent": "changle-patrol" }, body: body && JSON.stringify(body) });
+  if (!answer.ok) throw new Error(`GitHub ${method} ${path.split("?")[0]}: ${answer.status}`);
+  return answer.json();
+};
+
+/** Which version answers there: the script its page starts with (scripts/keep.ts writes it down). */
+const version = async (at) => (await (await fetch(`${at}/kept.json?z=${Math.random()}`, { headers: { "user-agent": "changle-patrol" } })).json()).entry;
+
+/** Where the version that is live has its own address: Cloudflare's check on each commit of main says where that one went. */
+async function live() {
+  const now = await version("https://changle.ca").catch(() => null);
+  let newest = "";
+  for (const { sha } of await github("/commits?sha=main&per_page=50")) {
+    const { check_runs } = await github(`/commits/${sha}/check-runs?check_name=Cloudflare%20Pages`);
+    const at = /https:\/\/\w+\.changle-ets\.pages\.dev/.exec(check_runs.find((run) => run.conclusion === "success")?.output.summary ?? "")?.[0];
+    if (!at) continue;
+    // (changle.ca doesn't say: the newest that went out)
+    if (!now || (await version(at)) === now) return at;
+    newest ||= at;
+  }
+  if (!newest) throw new Error("none of main's last 50 commits went out on Pages");
+  return newest;
+}
+const BASE = args.find((a) => a.startsWith("http")) ?? (await live());
+console.log(`walking ${BASE}`);
 
 /** addresses that are other Workers' (they look after themselves), and pages of ours that no map lists */
 const ELSEWHERE = /^\/(eat|trip|go|tuan|when|hide|party|hang-on)\/?$/;
@@ -51,7 +78,7 @@ async function visit([path, locale, phone], patience) {
   // (a game opened with nobody at the table shows its card instead)
   if (path.endsWith("/play")) await page.addInitScript((lang) => localStorage.setItem("lazysusan.settings.v1", JSON.stringify({ lang, sound: false, players: ["Ann", "Ben", "Cy", "Di", "Eve"].map((name, i) => ({ id: `p${i}`, name })) })), locale.slice(0, 2));
   const wrong = new Set();
-  await page.route(/^https?:\/\/(?!changle-ets\.pages\.dev|127\.0\.0\.1|localhost)|\/cdn-cgi\//, (route) => route.abort());
+  await page.route(/^https?:\/\/(?!\w+\.changle-ets\.pages\.dev|127\.0\.0\.1|localhost)|\/cdn-cgi\//, (route) => route.abort());
   page.on("pageerror", (e) => NOTHING.test(e.message) || wrong.add(`出错：${e.message.split("\n")[0].slice(0, 160)}`));
   page.on("response", (r) => r.status() >= 400 && wrong.add(`${r.status()}：${r.url().replace(BASE, "").slice(0, 120)}`));
   try {
@@ -119,12 +146,6 @@ for (const phone of phones) await PHONES[phone].browser.close();
 const pages = bad.map(([[path, locale, phone], wrong]) => `\`${path}\`（${phone}，${locale === "zh-CN" ? "中文" : "英文"}）：${wrong.join("；")}`).sort();
 console.log(`${jobs.length} pages (${phones.join(", ")}) in ${Math.round((Date.now() - started) / 1000)} s, ${pages.length} with something wrong`);
 for (const line of pages) console.log(line);
-
-const github = async (path, method = "GET", body) => {
-  const answer = await fetch(`${process.env.GITHUB_API_URL ?? "https://api.github.com"}/repos/${REPO}${path}`, { method, headers: { authorization: `Bearer ${process.env.GITHUB_TOKEN}`, accept: "application/vnd.github+json", "user-agent": "changle-patrol" }, body: body && JSON.stringify(body) });
-  if (!answer.ok) throw new Error(`GitHub ${method} ${path.split("?")[0]}: ${answer.status}`);
-  return answer.json();
-};
 
 /** The parts whose newest finished build on Cloudflare failed. */
 async function builds() {

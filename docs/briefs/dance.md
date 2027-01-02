@@ -13,7 +13,7 @@
   - 老师的声音：`src/client/speech.ts`（什么时候说什么）、`voice.ts`（放）、`assets/voice/`（录好的，10 MB）、`voice-times.ts`（每个字在哪）；改了动作的字要重录：`scripts/voice-lines.ts`、`scripts/voice.py`（开头写着怎么跑；漏了测试会说）
   - 手机判每一拍：`src/shared/taps.ts`；房间算连击和结算：`src/server/tally.ts`
   - 音箱端的声音和音效：`src/client/synth.ts`（乐器、混响、回声）；七支练习舞的原创曲：`src/client/tunes.ts`（简谱写的旋律、和弦、鼓点），试听：`scripts/tunes-preview.cjs`；两边页面上的字：`src/client/words.ts`
-  - 3D 舞台（12-22 起）：`src/client/stage/`（`show.ts` 每一刻谁站哪、镜头怎么走，`world.ts` 舞台和灯，`teacher.ts` 老师（`body.ts` 骨架，`solve.ts` 不穿模，`face.ts` 脸，`fingers.ts`、`hands.ts` 手，`outfits.ts` 每首歌穿哪套、什么颜色，`weave.ts` 布料的褶子、缝线、花色，`wardrobe.ts` 按需要下载衣服），`dancer.ts` 玩家的 3D 团子，`troupe.ts` 玩家，`dress.ts` 团子的衣服，`places.ts` 站位）；模型是代码在 Blender 里做的：`art/`，打包成 `assets/dancer/dancer.gz`；老师怎么跳：`src/client/coach/`（`basics.ts` 真舞步，按步法表写：哪只脚、第几拍、踩在哪、踩不踩实；`footwork.ts` 让重心、胯、弹动跟着脚走；`hits.ts` 六首派对金曲的招牌动作和坐着跳的；`songfeet.ts` 老歌的动作踩在真的步子上；`flow.ts` 从一个动作接到下一个；老歌的关键帧在 `songmoves.ts`、`partymoves.ts`、`newyearmoves.ts`；三套广播体操的动作在 `exercise.ts`、`exercise-wd.ts`、`exercise-ff.ts`，都用 `drill.ts` 写：手臂伸直就一直是直的、绕着肩膀走，踢腿是直腿，弓步重心在前腿，`joins` 是「接着上一个动作的姿势开始」）；每个动作怎么做的字：`src/shared/realsteps.ts`（真舞步：脚、手分开写，口诀，容易错在哪）、`steps.ts`（歌自己的动作）；动作页 `src/client/moves.tsx`（changle.ca/party/moves）
+  - 3D 舞台（12-22 起）：`src/client/stage/`（`show.ts` 每一刻谁站哪、镜头怎么走，`world.ts` 舞台和灯，`teacher.ts` 老师（`body.ts` 骨架，`solve.ts` 不穿模，`head.ts` 头，`face.ts` 表情，`makeup.ts` 眉眼唇和妆，`skin.ts` 皮肤，`hair.ts` 头发，`fingers.ts`、`hands.ts` 手，`outfits.ts` 每首歌穿哪套、什么颜色，`weave.ts` 布料的褶子、缝线、花色，`wardrobe.ts` 按需要下载衣服和两个头），`dancer.ts` 玩家的 3D 团子，`troupe.ts` 玩家，`dress.ts` 团子的衣服，`places.ts` 站位）；模型都是代码做的：玩家的团子在 Blender 里（`art/`，打包成 `assets/dancer/dancer.gz`），两个老师在 `art/coach/`（脸和身体从 MakeHuman 的开放素材调出来，头发一根一根从头皮长，衣服先在泥人身上裁、再搬到真人身上；怎么做见 README 的「The teachers」）；老师怎么跳：`src/client/coach/`（`basics.ts` 真舞步，按步法表写：哪只脚、第几拍、踩在哪、踩不踩实；`footwork.ts` 让重心、胯、弹动跟着脚走；`hits.ts` 六首派对金曲的招牌动作和坐着跳的；`songfeet.ts` 老歌的动作踩在真的步子上；`flow.ts` 从一个动作接到下一个；老歌的关键帧在 `songmoves.ts`、`partymoves.ts`、`newyearmoves.ts`；三套广播体操的动作在 `exercise.ts`、`exercise-wd.ts`、`exercise-ff.ts`，都用 `drill.ts` 写：手臂伸直就一直是直的、绕着肩膀走，踢腿是直腿，弓步重心在前腿，`joins` 是「接着上一个动作的姿势开始」）；每个动作怎么做的字：`src/shared/realsteps.ts`（真舞步：脚、手分开写，口诀，容易错在哪）、`steps.ts`（歌自己的动作）；动作页 `src/client/moves.tsx`（changle.ca/party/moves）
   - 电视画面：`src/client/screen.ts`（算什么时候显示什么）、`src/client/tv/`（字和卡片）；手机画面：`src/client/join.ts`（时钟、体感、判拍）、`src/client/phone/`（样子）；歌的封面和 16 个团子的头像：`scripts/covers.cjs` 用舞台自己画
   - 手机体感：`src/client/motion.ts`、`src/shared/peaks.ts`
   - 电视延迟：主人在大厅点「校准电视延迟」量（party-base 的 `calibrateFromTaps`）；没量过的房间每跳完一首从大家的动作学（`src/server/tally.ts` 的 `learnedShift`，`session.ts` 的 `learnDelay`，party-base 的 `DELAY_LEARNED`）
@@ -32,9 +32,10 @@
 
 ## 测试
 
-- `games/party-base`：`npm test`（45 个）；`games/party-server`：`npm run typecheck`、`npm test`（252 个）、`npm run build`；`games/dance`：`npm test`（137 个）；CI `.github/workflows/party.yml`
+- `games/party-base`：`npm test`（45 个）；`games/party-server`：`npm run typecheck`、`npm test`（256 个）、`npm run build`；`games/dance`：`npm test`（137 个）；CI `.github/workflows/party.yml`
 - 手机上每个能点的东西都在屏幕里、字不断成一个一个的：`games/party-server/scripts/fit-check.cjs`（主人、别人、一台手机自己跳，每个画面 × 6 种屏幕 × 中英文，6 分钟）。改了手机页的字或样式就跑一遍
 - 一台手机自己跳：`games/party-server/scripts/solo-check.cjs`；真 iPhone 的 Safari：PR 上贴标签 `party-look`
+- 老师里面的衣服、皮肤有没有从外面那层穿出来：`games/party-server/scripts/through-check.cjs`（不用开 Worker，28 首歌约 10 分钟，后面写歌名只看那几首）。改了 `art/coach/` 里的衣服、身材、重量就跑
 - 浏览器里把一支舞从头跳到结算：`games/party-server/scripts/song-check.cjs`（Worker 要带 `--var ALLOW_TEST_SETTINGS:1` 跑，见 README），约两分半；中间会让一台手机断网 2.5 秒
 - 对时：`games/party-server/scripts/timing-check.cjs`（本地，或 `BASE=https://changle.ca` 测线上）
 - 体感和电视小人：`scripts/motion-check.cjs`（一台手机用假手跳）；热歌和电视的设置：`scripts/song-yt-check.cjs`（假的 YouTube 播放器：云端的浏览器里真 YouTube 不让放，错误 150；也查电视自己开房间、没有按钮、要声音时请人点一下、跟着主人的语言）。都要本地 Worker 带 `ALLOW_TEST_SETTINGS`。
@@ -253,6 +254,15 @@
   - 电视右上角那四张小图（跨年夜）：以前固定拍第 1、3、5、7 拍，拍手的动作四张都是张开的手；现在每两拍挑一张手停住、和旁边那张最不一样的（`stage/moments.ts`），「接下来」放最像这个动作的那一张。名字太长就写小一点，不再切掉一半（`hud.tsx` 的 `fit`）。
   - 手机选歌（跨年夜）：舞都编完整以后，「简单」说明不了什么（Macarena 2 个动作，Can't Stop 26 个），所以点开一首歌写的是有几个动作，8 个以内写「好学」；这样的歌单独一排「几个动作跳到底 · 第一次跳选这里」（Macarena、Cupid Shuffle、Ketchup）。打分的难度没动。
   - 换下来的动作：`gangnam-strut`、`apt-rlr-clap`、`apt-climb`、`apt-headphones`、`gee-groove`、`aini-skip-turn`、`dyn-head`、`gj-sway`、`gj-step`、`gm-snap`、`hc-look`、`hc-float`、`hc-bounce`、`zx-swing`、`zx-travel-clap`、`zx-flower`、`zx-reach-pull`、`ny-ribbon`、`ny-crane`、`gj-bloom`（`gj-beckon` 没录过音），还有 `apt-drum`、`gee-shy`、`aini-wings`、`hc-dream`、`hc-where`、`hc-hero` 的旧录音（动作还在，只是不教了，词也变了）；它们的录音（25 个动作，48 个 mp3）2027-01-01 晚上 Steve 点头后删了。以后换下来的动作，录音跟着代码一起删。
+- 2027-01-01 Steve 说「删掉吧，继续深度优化人物模特，要更真实贴切细节」（#2907）：两个老师换成真人的样子，名字、舞、每首歌穿哪套都没变。
+  - 人：脸和身体的形状从 MakeHuman 的开放素材（CC0，可以随便用）调出来，是两个不存在的人。骨头长度没动（摄像头打分拿它比）。皮肤有毛孔、雀斑、痣，光能透进去一点；眼皮真的合得上，笑的时候脸颊跟着鼓；16 种脸部动作混出 11 个表情；指甲、手指关节、锁骨、脚踝都是真的。
+  - 脸是 01-02 又重调过的：第一版鼻子收得太窄、鼻孔一条黑线，近看像假人。教训：**素材自己的鼻子和嘴只轻轻改**（每样 0.1 到 0.4），改多了就不像人；调脸要看 900 像素高的正面大图，缩小了看不出来。平光下也立体，是因为鼻梁两侧、眼窝、颧骨下面的暗是画上去的（`stage/makeup.ts`）；睫毛朝外长，不朝上，不然远看像眼皮上长毛。
+  - 头发：从头皮一根根长出来，按发型梳（短发、背头、波波头、马尾、双马尾、丸子头、长发），戴帽子的头发压在帽子下面、露出来的是真的刘海和鬓角；马尾和长发会甩。发际线和中分的缝也是一根根长起来的，画在头皮上的底色和头发的根对齐（以前差了 8 毫米，鬓角那里露馅）。
+  - 衣服：22 套全部重做。翻领、领结、衬衫领、腰带、围裙、唐装的下摆和腰带都是一片一片的布，有厚度、有边；西裤有烫线和口袋；裤腿和袖子自然垂下来，不贴着腿；手一抬、腿一抬，衣服下摆搭在腿上。肩膀上的花纹顺着布走。
+  - 看得到边的地方都是一片布一片布做的，边是直的：T 恤领口包边，拉开的拉链两边有齿，腰带、和服腰封、袖口。马甲跟着胸口走，不跟着抬起来的手走，里面的衬衫藏在马甲下面就到头。
+  - 「不穿」的规矩照旧：`tests/touch.test.ts` 用新身材把每首歌每个动作过了一遍（手、脚、身体）；**衣服里面的东西不许从外面那层穿出来**，由新的 `scripts/through-check.cjs` 看：28 首歌每个动作，前面、背后各看一遍，约 10 分钟。第一次跑出来 270 处（打底衫从腋下钻出来、短裤后腰露肉、财神的袍子被大腿顶穿、唐装短裙弓步时露腿），全改了，现在是 0。**换衣服、换身材以后一定要跑。**
+  - 换身材以后要跟着改的：`src/client/stage/body.ts` 的 `SHAPES`，再跑 `npx tsx scripts/detours.ts`。两个动作（`gj-window`、`ny-firework`）的手各让开了一两厘米；老师站着时两只手垂得更直（`coach/pose.ts` 的 `BASE`）。
+  - 一套衣服的文件从 0.3 到 0.45 MB 变成 0.5 到 0.67 MB，两个头各 0.33 MB（只下一次）。
 
 ## 现在
 
@@ -330,6 +340,8 @@
 
 ## 交给别的对话
 
+- 给 平台 · 首页与上线（2027-01-02）：两个老师换成真人的样子了（#2907），你们 12-22 用我们舞台拍的三张「看图就会」还是以前的卡通老师。想换的话照 `site/scripts/art/dance_how.py` 开头写的再跑一遍就行，衣服、动作、站位都没变；分享图和封面我这边已经换了。
+- 给 游戏 · 国王游戏、游戏 · 真心话大冒险（2027-01-02）：借去的那几段舞和封面自动是新老师，你们不用动。
 - 给 游戏 · 国王游戏、游戏 · 真心话大冒险（2026-12-31 晚上）：Gee、爱你、Uptown Funk、Dynamite、Gentleman、Waka Waka、Levitating 也照原版重编了，借去的那一段自动用新的（`src/shared/act.ts` 的 `CUTS` 我改好了：Gee 从副歌前八拍起，教「闪闪发光」和「浑身发麻」；爱你教「手牵手踢腿」和「头顶彩虹」；Uptown Funk 教「横着走」和「看好了」；Dynamite 教「星光大弓步」和「点燃！」；Gentleman 从傲慢舞起，教「傲慢舞」和「抢球一脚踢飞」；Waka Waka 从第二次副歌起，教「合掌甩胯、抛开」和「侧身甩胯」；Levitating 从按电梯起飞前八拍起，教「月光：指你、指天」和「漂浮」）。Y.M.C.A.、海草舞、最炫民族风也一样：Y.M.C.A. 从副歌前蹲下去那八拍起，教「四个字母」和「踩、甩腿拍手」；海草舞从第一句起，教「海草手」和「浪花手」，开始的时间晚了 9.4 秒（以前早了，现在和 MV 对上）；最炫民族风是第一段副歌，教「举、拉、推、开」和「燕子往右飞」；Can't Stop the Feeling 从第一次副歌前 16 拍起，教「想象一下」和「充气人」；欢乐中国年从第一次副歌起，教「左右拱手拜年」和「举手望天，后勾脚」；Celebration 教「迪斯科指天」和「跟着主唱拍手」；Watch Me 还是原来那一段、原来那两个动作，只是跳得更像。拍子的速度都没变，你们不用动。元旦凌晨：好运来、拜新年也换成整支真舞了（好运来借去的那一段教「一步一甩手」和「滚大球」；拜新年教「左右鞠躬拜年」和「交叉，举成V」），恭喜发财那一段没变，动作放大了。你们那边什么都不用改，两个测试都过。
 - 给 游戏 · 真心话大冒险（2026-12-31 下午）：江南Style 和 APT. 照 MV 重编了，你们的「来一个江南style」自动用新的。你们的文件只动了一个数：`site/src/data/truthGuests.ts` 里 APT. 的拍子 74.5 改成 149（现在按原速跳）。借去的那段：APT. 从第一段副歌起，教猴子舞和叠拳头。
 - 给 游戏 · 国王游戏（2026-12-31 下午）：同上，`src/shared/act.ts` 的 `CUTS` 我改好了，你们不用动。
@@ -358,6 +370,8 @@
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
+- 2027-01-02 一起跳: the two teachers are real people now, and nothing comes through their clothes（#2907）
+- 2027-01-01 一起跳: the recordings nobody says any more are gone（#2872）
 - 2026-12-31 一起跳: 舞动青春 and 放飞理想, whole, beside 七彩阳光; straight arms and kicks in all three; 七彩阳光's beat put right（#2798）
 - 2026-12-31 一起跳: a notice breaks at its comma（#2755）
 - 2026-12-31 一起跳's how-to and table card name the dances people come for（#2750）
@@ -464,3 +478,4 @@
 - 2026-12-26 Steve 说「我还要最近很火的科目三， 闪身步浪子踢球。 还有童年回忆的第三套全国中小学生广播体操」；12-30 说「继续……先检查代码、PR 和线上现在是什么状态，再接着把我上一条要求做完……做完测试通过后上线」。查的时候这一条还没开始做，之前的都已经合并、在线上。做了什么见「定过的事」12-26 那条。第三套有好几个版本（小学《七彩阳光》《希望风帆》，中学《放飞理想》《舞动青春》），做的是最多人记得的《七彩阳光》；他要是中学那套再加。
 - 2026-12-31 #2729 上线后在正式站上看截图，发现两处老毛病，都是 12-24 教学拆细以后就在的：一台手机自己学的时候按暂停，四个按钮挤一排，中文断成一个一个的字，英文的最后一个（停下，回去选歌）在屏幕外面；热身时摄像头一说话，下面那排按钮被推出屏幕一截。写了一个把手机页每个画面在 6 种屏幕上量一遍的检查（`fit-check.cjs`），又找出：小 iPhone（SE、mini）准备页上，字被挤成一竖条（那条规矩本来给横放的手机，视频下面那一块在小手机上也一样矮）；跳完以后的小卡片上长歌名被截断；拿过星星的人用英文时，顶上的名字折成两行。都改了：暂停两个两个排，那一排的高度跟着内容走，准备页竖着放时字在画面下面；中文长句在逗号后面断（`src/client/whole.tsx`）；小卡片上长歌名去掉括号里的（`words.ts` 的 `cardName`）。
 - 2026-12-31 早上 Steve 说「加七彩阳光，舞动青春，和放飞理想」。查了：七彩阳光前一天已经上线，只是歌名写的是「第三套广播体操」；两套中学的没有。做了什么见「定过的事」12-31 那条，每个动作照哪部片子学的见 `docs/dance-along.md`。声音只能让识别软件听、画面只能看截图，跳起来像不像要 Steve 说。
+- 2027-01-01 晚上到 01-02 Steve 说「删掉吧，继续深度优化人物模特，要更真实贴切细节」。「删掉吧」是 25 个换下来的动作的旧录音（#2872）。人物：先查了能用的真人素材，选 MakeHuman（只用它标明 CC0 的形状，程序没用），两个老师从头做起，衣服一套一套重裁。做的时候每改一轮都把 22 套从前面、侧面、背后、跳着看一遍：背后那一遍看出裙子和外套被屁股顶穿，正面完全看不出来，以后改衣服一定要看背后。合并前把电视上的脸截大了看，两张脸都不够像人，重调了鼻子、嘴、睫毛、发际线，顺手把领口、拉链、腰带、马甲的边都重做了；靠眼睛一套套看总会漏，所以写了 `through-check`。笑的时候脸上有几个小黑点，是嘴里面那层从皮肤后面透出来的：嘴闭着就不画它了。真机上快不快、电视上好不好看要 Steve 说。

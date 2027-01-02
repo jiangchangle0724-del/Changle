@@ -47,7 +47,7 @@ export function SignUpForm({ name, busy, error, onSubmit }: { name: string; busy
         </button>
       </div>
       <p className="hint pf-privacy">
-        {zh ? "年龄、生日和邮箱只有你自己看得到。注册就是同意" : "Only you can see your age, birthday and email. Signing up means you agree to the "}
+        {zh ? "年龄、生日和邮箱，别的玩家看不到。注册就是同意" : "Other players can't see your age, birthday or email. Signing up means you agree to the "}
         <a href="/terms" target="_blank" rel="noopener">
           {zh ? "使用规则" : "rules"}
         </a>

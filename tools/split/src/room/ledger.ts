@@ -45,7 +45,7 @@ export type Meta = {
   keyHash: string;
   /** the fingerprint of its owner's key; a ledger made before there were owners has none, and no owner */
   ownerHash?: string;
-  /** the fingerprint of its 查看链接's key, which lets people look and do nothing else; none until one is made */
+  /** the fingerprint of its 查看链接's key, which lets people look (at the photos on its expenses too) and do nothing else; none until one is made */
   viewHash?: string;
   /**
    * the changle.ca account that started it, and what it is called there: whoever signed in with the owner's key. For
@@ -397,6 +397,19 @@ export class LedgerRoom {
     if (!this.opens(keyHash)) return fail("key");
     const kept = this.store.file(id);
     return kept ? { ok: true, file: info(kept) } : fail("gone");
+  }
+
+  /**
+   * One file, to look at: for whoever holds the key, any the ledger keeps; through its 查看链接, one that is on an expense
+   * in the ledger now (Steve, 2027-01-02: 别的玩家点进去某个账单，应该能看到我上传的receipt). One taken off its expense, or whose
+   * expense was deleted, is kept a while for the record only, and the link shows neither.
+   */
+  showFile(keyHash: string | null, id: string): Ok<{ file: FileInfo }> | Fail {
+    if (!this.meta || !this.ledger) return fail("gone");
+    if (this.opens(keyHash)) return this.file(keyHash, id);
+    if (!this.shows(keyHash)) return fail("key");
+    const kept = this.store.file(id);
+    return kept && usedFiles(this.ledger).used.has(id) ? { ok: true, file: info(kept) } : fail("gone");
   }
 
   /** Every file kept with the ledger, the first stored first, for whoever holds the key. */

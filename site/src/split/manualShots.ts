@@ -447,13 +447,13 @@ export const SHOTS = {
  },
  "statement": {
   "zh": {
-   "file": "statement-zh-f973478d.webp",
+   "file": "statement-zh-fdb6fd7f.webp",
    "w": 390,
    "h": 545,
    "marks": []
   },
   "en": {
-   "file": "statement-en-ac8b3091.webp",
+   "file": "statement-en-87a50c5f.webp",
    "w": 390,
    "h": 545,
    "marks": []
@@ -489,40 +489,40 @@ export const SHOTS = {
  },
  "transfer": {
   "zh": {
-   "file": "transfer-zh-2fa06643.webp",
+   "file": "transfer-zh-2007e2c6.webp",
    "w": 390,
-   "h": 320,
+   "h": 380,
    "marks": [
     [
      18.2,
-     80.1,
+     83.2,
      32.8,
-     13.8
+     11.6
     ],
     [
      53.1,
-     80.1,
+     83.2,
      28.7,
-     13.8
+     11.6
     ]
    ]
   },
   "en": {
-   "file": "transfer-en-fee81236.webp",
+   "file": "transfer-en-005bc947.webp",
    "w": 390,
-   "h": 372,
+   "h": 432,
    "marks": [
     [
      24.6,
-     68.9,
+     73.2,
      50.8,
-     11.8
+     10.2
     ],
     [
      23.8,
-     82.8,
+     85.2,
      52.4,
-     11.8
+     10.2
     ]
    ]
   }
@@ -613,28 +613,28 @@ export const SHOTS = {
  },
  "look": {
   "zh": {
-   "file": "look-zh-c01b4535.webp",
+   "file": "look-zh-844c9a96.webp",
    "w": 390,
-   "h": 309,
+   "h": 332,
    "marks": [
     [
      51,
-     78.6,
+     80.1,
      44.9,
-     16.2
+     15.1
     ]
    ]
   },
   "en": {
-   "file": "look-en-7df6fba7.webp",
+   "file": "look-en-dd50f8c3.webp",
    "w": 390,
-   "h": 324,
+   "h": 345,
    "marks": [
     [
      51,
-     79.6,
+     80.9,
      44.9,
-     15.4
+     14.5
     ]
    ]
   }
@@ -971,6 +971,20 @@ export const SHOTS = {
      8.1
     ]
    ]
+  }
+ },
+ "worked": {
+  "zh": {
+   "file": "worked-zh-4a08fd1e.webp",
+   "w": 390,
+   "h": 381,
+   "marks": []
+  },
+  "en": {
+   "file": "worked-en-c670db35.webp",
+   "w": 390,
+   "h": 368,
+   "marks": []
   }
  }
 } as Record<string, Record<"zh" | "en", Shot>>;

@@ -545,8 +545,16 @@ def t_wheel(host, everyone):
         shot(everyone[2], f"wheel-result{r}")
         if v["phase"] == "pick":
             turn.locator(".who-picker .who:not([disabled])").first.click()
+        elif v["phase"] == "prompt" and v["promptKind"] == "game":
+            # (whoever it caught says so on their own phone; a game that catches only one is over with that)
+            rest = [g for g in everyone if g is not turn and g is not host]
+            rest[0].locator(".wheel-card-ways .btn").click()
+            ok(until(lambda: view(host)["phase"] == "result" or view(host)["play"]["in"] == [me(rest[0])], 4000), f"[wheel] {label}: one of them says it caught them")
+            if view(host)["phase"] == "prompt":
+                turn.locator(".wheel-card-ways .btn-primary").click()
+            ok(until(lambda: stamps_up(everyone), 4000), f"[wheel] {label}: and pays")
         elif v["phase"] == "prompt":
-            turn.get_by_role("button", name="做完了").click()
+            turn.get_by_role("button", name=re.compile("做完了|知道了")).click()
         ok(until(lambda: view(host)["phase"] in ("result", "spin"), 5000), f"[wheel] spin {r}: what it said is done")
         clear_stamps(everyone)
         # (the next one's turn comes by itself)

@@ -9,11 +9,12 @@ import { csvOf } from "../src/split/csv";
 import { historyOf } from "../src/split/history";
 import { calledOf, carriedLine, personLine, planText } from "../src/split/lines";
 import { addExpense, addTransfer, startLedger, takeOut } from "../src/split/ops";
-import { peopleOf, statementOf } from "../src/split/people";
+import { peopleOf } from "../src/split/people";
 import { asLedger } from "../src/split/shape";
 import { suggestNames } from "../src/split/smart";
 import { summaryOf } from "../src/split/summary";
 import { holds } from "../src/split/sync";
+import { workedOut } from "../src/split/worked";
 import { randomLedger, rng } from "./split/ledgers";
 
 let failed = 0;
@@ -65,7 +66,7 @@ const second = startLedger("dinner-02", "圣诞大餐", "CAD", people([["p0", "s
   eq([spent(into), summaryOf(into).count, summaryOf(into).paidMost, suggestNames(into, Date.UTC(2026, 11, 24, 12), "zh").some((n) => n.name.includes("生日"))], [0, 0, null, false], "nothing was spent here: not in the total, the count, who paid the most, nor among the names to pick again");
   eq(peopleOf(into).map((p) => [p.paid, p.share, p.carried, p.net]), [[0, 0, -2_050, -2_050], [0, 0, 12_050, 12_050], [0, 0, -1_800, -1_800], [0, 0, -6_400, -6_400], [0, 0, -1_800, -1_800]], "每个人: what came with it is said by itself");
   eq([personLine(peopleOf(into)[1], "CAD", "zh"), personLine(peopleOf(into)[0], "CAD", "en")], ["付了 $0.00 · 摊 $0.00 · 上一本该收 $120.50", "Paid $0.00 · Share $0.00 · Owing from before $20.50"], "…in words");
-  eq(statementOf(into, "p1").expenses, [], "and it isn't an expense on anyone's statement");
+  eq(workedOut(into, "p1", true).people.map((p) => p.lines.map((x) => [x.e.id === e.id, x.by])), [[[true, -12_050]]], "and on a statement it is a line of its own: what they were owed from before");
   eq([calledOf(e, "zh"), calledOf(e, "en"), carriedLine(e, into, "p0", "zh"), carriedLine(e, into, undefined, "en")], ["《生日聚餐》没转的", "Unpaid from 生日聚餐", "Ann该收 · 4 人该给", "Owed to Ann · owed by 4"], "its row says what it is");
   ok(csvOf(into, "zh").includes("上一本没转的") && csvOf(old, "zh").includes("导入下一本"), "the file says so too, in both");
   ok(planText(old, settlement(old), "zh").includes("（已导入下一本）") && !planText(old, settlement(old), "zh").includes("（已转）"), "the old plan as text: taken on, not paid");

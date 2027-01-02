@@ -7,7 +7,7 @@ import { balances, portionsOf, type Expense, type Ledger } from "../src/split/co
 import { inviteLink, keyFrom, viewAsFrom, viewKeyFrom, viewLink } from "../src/split/invite";
 import { lookAs, lookAt, lookedAs } from "../src/split/looking";
 import { forOne } from "../src/split/viewKey";
-import { randomLedger, rng } from "./split/ledgers";
+import { randomLedger } from "./split/ledgers";
 
 // ---------- the link for one of them ----------
 {
@@ -75,10 +75,9 @@ assert.deepEqual(lookAt(meal, { ...ledger, members: ledger.members.map((m) => (m
 }
 // in ledgers of every kind: what is listed is what the sums count, all of it, once each
 {
-  const r = rng(20270101);
   let seen = 0;
   for (let i = 0; i < 300; i++) {
-    const l = randomLedger(r);
+    const l = randomLedger(20270101 + i);
     for (const e of l.entries) {
       if (e.kind !== "expense") continue;
       for (const me of [undefined, l.members[0].id]) {

@@ -24,7 +24,8 @@ import { KissMark, useLadyHere } from "./rogueLady";
 import { hushLady, ladyHello, warmLady } from "./rogueLadyVoice";
 import { Faces, GardenPick, SevensStart } from "./rogueParts";
 import { useSoloRound } from "./rogueRound";
-import { CountOff, PeopleGrid, RING_MAX, SeatOffer, useCountSound } from "./rogueSeats";
+import { saySeated, useCountSound } from "./countVoice";
+import { CountOff, PeopleGrid, RING_MAX, SeatOffer } from "./rogueSeats";
 import { ShakeHint, useShakeToShuffle } from "./rogueShake";
 import { useSoloSnatch, warmSnatch } from "./rogueSnatch";
 import { cupCall, hostCalls, hostLeft, hostOpens, hostSays, hushHost, useHost, warmHost, type Table } from "./rogueHost";
@@ -673,7 +674,7 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
     [players, tally, powersKey, kings],
   );
 
-  /* ---------------- before a deck's first card: who sits where (报数, rogueSeats.tsx) ---------------- */
+  /* ---------------- before a deck's first card: who sits where (报数, countOff.tsx) ---------------- */
   // the phone goes round the room, and so does the turn: the order they were typed in gives way to the one they sit in
   const mayCount = !log.length && remaining > 0 && !card && players.length > 2 && !shuffling;
   const [counted, setCounted] = useState<string[] | null>(null);
@@ -681,9 +682,10 @@ function RogueGame({ onBack, saved }: { onBack: () => void; saved: Kept | null }
   const who = setOf(players);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const inSeats = useMemo(() => seatedTonight(players), [who, counted]);
-  useCountSound(counted, sound, table);
+  useCountSound(counted, sound, lang);
   const sit = (order: string[]) => {
     setCounted(null);
+    if (sound) saySeated(lang);
     setPlayers((people) => [...order.map((id) => people.find((p) => p.id === id)).filter((p): p is Player => !!p), ...people.filter((p) => !order.includes(p.id))]);
     // (the very first card is the first one's; after it the game goes on with whoever was next, wherever they sit)
     const after = [...order, ...players.map((p) => p.id).filter((id) => !order.includes(id))];

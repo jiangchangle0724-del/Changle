@@ -64,22 +64,31 @@ export function AdminOops() {
   const what = (p: Trouble) => KINDS[p.k]?.[lang] ?? (zh ? "代码出错" : "An error in the code");
   const list = (names: Record<string, number>, name = (x: string) => x) => most(names).map(([x, n]) => `${name(x)} ×${n}`).join(zh ? "，" : ", ");
 
-  const copy = async (p: Trouble) => {
-    const lines = [
-      zh ? "【changle.ca 自动记录的出错】" : "[An error changle.ca recorded by itself]",
-      `${zh ? "哪里" : "Where"}: ${list(p.w, (w) => `${placeOf(w, lang).name} (/${w})`)}`,
-      `${zh ? "什么" : "What"}: ${what(p)}`,
-      `${zh ? "多少次" : "How often"}: ${zh ? `近 14 天 ${sum(p.days)} 次，第一次 ${when.format(p.first)}，最近 ${when.format(p.last)}（温哥华时间）` : `${sum(p.days)} in 14 days, first ${when.format(p.first)}, last ${when.format(p.last)} (Vancouver)`}`,
-      `${zh ? "什么手机" : "Browsers"}: ${list(p.b)}`,
-      `${zh ? "哪几版" : "Versions"}: ${list(p.v)}`,
-      `${p.k === "copy" ? (zh ? "网址" : "Address") : zh ? "原话" : "Message"}: ${p.m}`,
-      ...(p.s ? [p.s, zh ? "（对照源码：在 site/ 里跑 node scripts/where.mjs \"上面任意一行\"）" : "(to see the source: in site/, node scripts/where.mjs \"any line above\")"] : []),
-      p.k === "copy"
-        ? zh ? "请看看这个网址是谁的、放在哪家服务商，留好证据，找到举报入口，写一封下架信的草稿给我看。先别发。" : "Please find out whose address this is and who hosts it, keep the evidence, find where to report it, and draft a takedown letter for me. Don't send anything yet."
-        : zh ? "请找到原因修好，补上测试，上线后告诉我。" : "Please find the cause, fix it, add a test, and tell me when it is live.",
-    ];
-    toast((await copyText(lines.join("\n"))) ? (zh ? "复制好了，发给管这个的对话" : "Copied. Paste it to the chat that looks after this") : zh ? "没复制上，再试一次" : "That didn't copy. Please try again");
-  };
+  /** everything there is to know about one of them */
+  const told = (p: Trouble) => [
+    `${zh ? "哪里" : "Where"}: ${list(p.w, (w) => `${placeOf(w, lang).name} (/${w})`)}`,
+    `${zh ? "什么" : "What"}: ${what(p)}`,
+    `${zh ? "多少次" : "How often"}: ${zh ? `近 14 天 ${sum(p.days)} 次，第一次 ${when.format(p.first)}，最近 ${when.format(p.last)}（温哥华时间）` : `${sum(p.days)} in 14 days, first ${when.format(p.first)}, last ${when.format(p.last)} (Vancouver)`}`,
+    `${zh ? "什么手机" : "Browsers"}: ${list(p.b)}`,
+    `${zh ? "哪几版" : "Versions"}: ${list(p.v)}`,
+    `${p.k === "copy" ? (zh ? "网址" : "Address") : zh ? "原话" : "Message"}: ${p.m}`,
+    ...(p.s ? [p.s] : []),
+  ];
+  const SOURCE = zh ? "（对照源码：在 site/ 里跑 node scripts/where.mjs \"上面任意一行\"）" : "(to see the source: in site/, node scripts/where.mjs \"any line above\")";
+  /** what to do about a copy of the site, which nobody here can put right */
+  const TAKEN = zh ? "请看看那个网址是谁的、放在哪家服务商，留好证据，找到举报入口，写一封下架信的草稿给我看。先别发。" : "Please find out whose address that is and who hosts it, keep the evidence, find where to report it, and draft a takedown letter for me. Don't send anything yet.";
+  const give = async (lines: string[]) => toast((await copyText(lines.join("\n"))) ? (zh ? "复制好了，发给管这个的对话" : "Copied. Paste it to the chat that looks after this") : zh ? "没复制上，再试一次" : "That didn't copy. Please try again");
+  const copy = (p: Trouble) => give([zh ? "【changle.ca 自动记录的出错】" : "[An error changle.ca recorded by itself]", ...told(p), ...(p.s ? [SOURCE] : []), p.k === "copy" ? TAKEN : zh ? "请找到原因修好，补上测试，上线后告诉我。" : "Please find the cause, fix it, add a test, and tell me when it is live."]);
+  /** all of them in one go: he needn't know which chat looks after which */
+  const copyAll = (all: Trouble[]) =>
+    give([
+      zh ? `【changle.ca 自动记录的出错，一共 ${all.length} 种】` : `[${all.length} kinds of errors changle.ca recorded by itself]`,
+      ...all.flatMap((p, i) => ["", `${i + 1}.`, ...told(p)]),
+      "",
+      SOURCE,
+      zh ? "请一条一条找到原因修好，补上测试，上线后告诉我。哪条归别的对话管，告诉我发给谁。" : "Please find the cause of each, fix it, add a test, and tell me when it is live. If one belongs to another chat, tell me which.",
+      ...(all.some((p) => p.k === "copy") ? [(zh ? "网站被人搬走的那几条：" : "Where a copy of the site was put up: ") + TAKEN] : []),
+    ]);
   const fixed = async (p: Trouble) => {
     setBusy(p.id);
     try {
@@ -105,6 +114,11 @@ export function AdminOops() {
               ? zh ? "大家的页面自己报来的，不知道是谁。复制一条，发给管那个游戏的对话；修好了点「修好了」，再出现还会回来。" : "Told by people's pages by themselves, without saying whose. Copy one to the chat that looks after that game. Mark it fixed when it is; it comes back if it happens again."
               : zh ? "近 14 天没有人的页面出错。" : "Nobody's page broke in the last 14 days."}
           </p>
+          {report.problems.length > 1 && (
+            <Button block icon={ClipboardCopy} onClick={() => void copyAll(report.problems)}>
+              {zh ? `${report.problems.length} 条一起复制` : `Copy all ${report.problems.length}`}
+            </Button>
+          )}
           <ul className="oops-list">
             {report.problems.map((p) => {
               const [w] = most(p.w)[0];

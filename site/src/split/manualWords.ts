@@ -249,11 +249,12 @@ export const GUIDE: Part[] = [
         name: { zh: "为什么我要付这么多？", en: "Why do I owe this much?" },
         why: { zh: "每个人付了多少、摊了多少，一笔一笔都写着，谁都能自己对。", en: "What everyone paid and what their share is, line by line, so anyone can check it for themselves." },
         how: [
-          { zh: "在账目里点一个人的头像。", en: "On the ledger's page, tap someone's face." },
-          { zh: "上面是一共「付了」多少、「摊」了多少、还差多少，往下是「每一笔」。", en: "At the top: how much they “Paid”, their “Share”, and the difference. Below that, under “Expenses”, every one of them." },
+          { zh: "在结清里点开你要转的那一笔，看「怎么算出来的」：有你的账单都在，谁付的、几个人分、你那份多少，加起来就是这个数。", en: "Open your transfer on the settle-up page and look at “How it adds up”: every bill you're in on, who paid, how many split it and your part, down to this very sum." },
+          { zh: "在账目里点一个人的头像也看得到，上面还有一共「付了」多少、「摊」了多少。", en: "It's on a person's face too, on the ledger's page, with how much they “Paid” and their “Share” at the top." },
           { zh: "想看自己一共要付多少，看你该给、该收下面那一行，替别人付的、替大家垫的都算在里面。", en: "What you pay in all is on the line under what you owe or are owed, with what you pay for someone else and what you laid out for the rest in it." },
         ],
-        shots: ["statement"],
+        note: { zh: "两个人合在一起付的，先各算各的，再合起来。", en: "When one of you pays for the other, each is added up first, then the two together." },
+        shots: ["worked", "statement"],
       },
       {
         id: "paid",
@@ -330,8 +331,9 @@ export const GUIDE: Part[] = [
         how: [
           { zh: "在结清最下面，点「查看链接」。", en: "At the bottom of the settle-up page, tap “View link”." },
           { zh: "点「发到群里」，或者「复制链接」自己贴。", en: "Tap “Share”, or “Copy link” and paste it." },
-          { zh: "大家点开，先选自己是谁。每一笔都会写有没有他、他那份多少，点一笔看得到谁付的、分给了谁。", en: "Whoever opens it picks their name. Each expense then says whether it includes them and their part, and a tap on one shows who paid and who shared it." },
+          { zh: "大家点开，先选自己是谁。每一笔都写着有没有他、他那份多少，点开看得到小票、谁付的、分给了谁。「结清」里点自己那一笔，看得到是怎么算出来的。", en: "Whoever opens it picks their name. Each expense then says whether it includes them and their part, and a tap on one shows its receipt, who paid and who shared it. Under “Settle up”, their own transfer shows how it adds up." },
         ],
+        note: { zh: "大家的收款方式不会给他们看。", en: "How people get paid isn't shown to them." },
         shots: ["look", "looked"],
       },
     ],

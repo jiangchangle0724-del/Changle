@@ -84,7 +84,7 @@ export const HOW: Record<GameId, { how: T; custom?: T; family?: T }> = {
     custom: t("音乐响就跳，突然停下时所有人定住不动。动了的人受罚。联机时每部手机同时停。", "Dance while it plays. When it cuts out, everyone freezes. Whoever moves takes the penalty. Online, every phone stops at the same moment."),
   },
   wheel: {
-    how: t("轮到谁谁甩转盘，指针停在哪格就做哪格。五套现成的，也能自己做一个发给朋友。", "Take turns flinging the wheel and do what the pointer says. Five ready-made wheels, or make your own and send it to friends."),
+    how: t("轮到谁谁甩转盘，指针停在哪格就做哪格：真心话、全桌小游戏，或者一条新规矩。六套现成的，玩过的格子会换成新的；也能自己做一个发给朋友。", "Take turns flinging the wheel and do what the pointer says: a truth, a quick game for everyone, a new rule. Six ready-made wheels, where a new slice takes the place of what you've played. Or make your own and send it to friends."),
   },
   undercover: {
     how: t("每人拿到一个词，卧底的词和大家不同。轮流描述，投票找出卧底。人多就玩快局：说一圈、投一次，当场揭晓。词有日常的、温哥华的，也能自己出题。", "Everyone gets a word; the undercover's is slightly different. Describe yours in turn, then vote out the undercover. A big group plays the quick game: once round, one vote, and the truth. Play with everyday words, Vancouver ones, or your own."),

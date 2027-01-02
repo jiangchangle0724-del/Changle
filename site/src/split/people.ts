@@ -6,14 +6,10 @@
  * where they stand = paid − share + sent − received, and what was brought from another ledger (carry.ts), which nobody
  * paid or shared here: `carried`, above zero what they were owed there; and what two people changed between them
  * (offset.ts): `offset`, above zero what others made up to them. Those who are one (代付, cover.ts) are one of these, with
- * everything of theirs together; what one of them gave the other is no matter of anybody's else.
- *
- * And one member's statement: every expense they paid or share in, and every transfer they made or
- * got, each with what it did for them. Only what counts (expensesOf, transfersOf), in the ledger's
- * currency.
+ * everything of theirs together; what one of them gave the other is no matter of anybody's else. Only what counts
+ * (expensesOf, transfersOf), in the ledger's currency. Bill by bill, it is worked.ts.
  */
-import { balances, boughtOf, coveredBy, coverOf, expensesOf, headOf, oneWith, ownNets, paidBy, portionsOf, transfersOf, type Expense, type Ledger, type Transfer } from "./core";
-import { byDay } from "./lines";
+import { balances, coveredBy, coverOf, expensesOf, headOf, oneWith, ownNets, paidBy, portionsOf, transfersOf, type Ledger } from "./core";
 
 /** One member's sums, in the ledger's currency, with those of everyone they pay for. `net` above zero: they are owed; below: they owe. */
 export type Person = { id: string; paid: number; share: number; sent: number; received: number; carried: number; offset: number; net: number };
@@ -91,23 +87,6 @@ export function outlayOf(l: Ledger, id: string): Outlay | null {
   const others = covered.filter((c) => c.amount > 0);
   const [brought, lent] = [Math.max(0, -carried), Math.max(0, net)];
   return { total, left: Math.max(0, -balances(l)[id]), own: total - others.reduce((sum, c) => sum + c.amount, 0) - brought - lent, others, brought, lent };
-}
-
-/** One line of a member's statement: an expense they paid or share in, with how much of each (a refund's: what they got, and their part of it, both as they are). */
-export type Spent = { expense: Expense; paid: number; share: number };
-
-/** A member's statement: their expenses (the day spent, newest first, as the list has them) and their transfers (newest first); of those who are one, all of theirs. */
-export function statementOf(l: Ledger, id: string): { expenses: Spent[]; transfers: Transfer[] } {
-  const all = oneWith(l, id);
-  const sum = (of: Record<string, number>) => all.reduce((n, x) => n + (of[x] ?? 0), 0);
-  const expenses = byDay(boughtOf(l))
-    .flatMap(([, day]) => day)
-    .map((e) => ({ expense: e, paid: sum(paidBy(e)), share: sum(portionsOf(e, l)) }))
-    .filter((s) => s.paid > 0 || s.share > 0);
-  const transfers = transfersOf(l)
-    .filter((t) => all.includes(t.from) || all.includes(t.to))
-    .sort((a, b) => b.at - a.at);
-  return { expenses, transfers };
 }
 
 /**

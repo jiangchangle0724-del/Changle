@@ -2,17 +2,20 @@ import { Check, ChevronLeft, ChevronRight, Crown, Image as Picture, Pencil, Plus
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Sheet } from "../../components/Sheet";
 import type { Heat } from "../../data/truthDare";
-import { DEFAULT_SLICES, labelRoom, sliceLabel, WIDTHS, widthOf, type Slice } from "../../data/wheel";
+import { BUILT_IN, labelRoom, ours, playSlice, sliceLabel, WIDTHS, widthOf, type Slice } from "../../data/wheel";
+import { GROWN, PLAYS } from "../../data/wheelPlays";
+import { copyOf, deal, type ReadyId } from "../../data/wheelReady";
 import type { T } from "../../i18n";
 import { MembersAi } from "../../member/MembersAi";
 import { usePenaltyText, useStore } from "../../store";
 import { useGameRun } from "../GameRun";
 import { GAME_BY_ID } from "../registry";
-import { slicesOf, toyOf, type Toy } from "./looks";
+import { slicesOf, toyFor, toyOf, type Toy } from "./looks";
 import { toyPic } from "./pictures";
 import { IDEAS, isSame, loadMine, MAX_SAVED, NAME_MAX, ownSlice, PRESETS, presetOf, seasonWheels, SLICES_MAX, storeMine, wheelName, type SavedWheel } from "./presets";
 import { mod } from "../../shared/wheelSpin";
 import { SendWheel, type Tonight } from "./Send";
+import type { Sent } from "./code";
 import { SmallWheel } from "./SmallWheel";
 import { useWheelAi, type WheelAiOff } from "./wheelAi";
 import "./shop.css";
@@ -30,7 +33,10 @@ export type ShopProps = {
   open: boolean;
   onClose: () => void;
   slices: Slice[];
-  onUse: (list: Slice[]) => void;
+  /** the wheel that's on is this ready-made one */
+  ready?: ReadyId | null;
+  /** `ready`: which ready-made one it is, if it is one */
+  onUse: (list: Slice[], ready?: ReadyId | null) => void;
   /** 大家来写: everyone puts a slice in. Left out where there is nobody to ask */
   onWrite?: () => void;
   /** each on their own phone, or the one phone goes round */
@@ -44,7 +50,7 @@ export type ShopProps = {
   tonight: Tonight;
 };
 
-export function WheelShop({ open, onClose, slices, onUse, onWrite, phones = "each", heat, onHeat, doer, onDoer, tonight }: ShopProps) {
+export function WheelShop({ open, onClose, slices, ready: on = null, onUse, onWrite, phones = "each", heat, onHeat, doer, onDoer, tonight }: ShopProps) {
   const { tr, ui, lang, family } = useStore();
   const zh = lang === "zh";
   const custom = usePenaltyText().isCustom;
@@ -67,6 +73,7 @@ export function WheelShop({ open, onClose, slices, onUse, onWrite, phones = "eac
   const [mine, setMine] = useState<SavedWheel[]>([]);
   const [draft, setDraft] = useState<{ id: string | null; name: string; slices: Slice[] }>({ id: null, name: "", slices: [] });
   const [at, setAt] = useState(0);
+  const [tray, setTray] = useState<TrayKey | null>(null);
   const [sure, setSure] = useState(false);
   useEffect(() => {
     if (!open) return;
@@ -76,12 +83,13 @@ export function WheelShop({ open, onClose, slices, onUse, onWrite, phones = "eac
     setSure(false);
   }, [open]);
 
-  const use = (list: Slice[]) => {
-    onUse(list.map((x) => ({ ...x, label: { ...x.label } })));
+  const use = (list: readonly Slice[], ready: ReadyId | null = null) => {
+    onUse(copyOf(list), ready);
     onClose();
   };
-  const make = (list: Slice[], from: SavedWheel | null) => {
-    setDraft({ id: from?.id || null, name: from?.name ?? "", slices: list.map((x) => ({ ...x, label: { ...x.label } })) });
+  const make = (list: readonly Slice[], from: SavedWheel | null) => {
+    setDraft({ id: from?.id || null, name: from?.name ?? "", slices: copyOf(list) });
+    setTray(null);
     setAt(0);
     setSure(false);
     setPage("make");
@@ -97,12 +105,13 @@ export function WheelShop({ open, onClose, slices, onUse, onWrite, phones = "eac
   };
 
   const ready = [...seasonWheels(new Date()), ...PRESETS.filter((p) => !(family && p.id === "heavy"))];
-  const now = presetOf(slices)?.id ?? mine.find((w) => isSame(w.slices, slices))?.id ?? null;
+  const now = on ?? mine.find((w) => isSame(w.slices, slices))?.id ?? null;
   const cards = slices.some((x) => x.kind === "truth" || x.kind === "dare");
 
-  const tile = (id: string, name: string, blurb: string, list: Slice[], from: SavedWheel | null) => (
+  /** `go`: what a tap puts on */
+  const tile = (id: string, name: string, blurb: string, list: readonly Slice[], from: SavedWheel | null, go = () => use(list)) => (
     <div key={id} className={`ws-tile ${now === id ? "is-on" : ""}`}>
-      <button type="button" className="ws-use" aria-pressed={now === id} onClick={() => use(list)}>
+      <button type="button" className="ws-use" aria-pressed={now === id} onClick={go}>
         <SmallWheel slices={slicesOf(list, label, custom)} sizes={list.map(widthOf)} />
         <b>{name}</b>
         {blurb && <small>{blurb}</small>}
@@ -144,10 +153,11 @@ export function WheelShop({ open, onClose, slices, onUse, onWrite, phones = "eac
         </div>
       )}
       <div className="ws-grid">
-        {now === null && tile("now", tr(wheelName(slices, tonight.wrote)), zh ? "正在用的" : "On the table now", slices, null)}
+        {now === null && tile("now", tr(wheelName(slices, tonight.wrote, on)), zh ? "正在用的" : "On the table now", slices, null)}
         {mine.map((w) => tile(w.id, w.name, "", w.slices, w))}
-        {ready.map((p) => tile(p.id, tr(p.name), tr((custom && p.dry) || p.blurb), p.slices, null))}
-        <button type="button" className="ws-new" onClick={() => make([DEFAULT_SLICES[0], ownSlice("sing", IDEAS[0].label), DEFAULT_SLICES[6], ownSlice("star", IDEAS[10].label), DEFAULT_SLICES[5], ownSlice("joke", IDEAS[2].label)].map((x) => ({ ...x })), null)}>
+        {/* (one that is on already stays as it is, with what has been swapped on it) */}
+        {ready.map((p) => tile(p.id, tr(p.name), tr((custom && p.dry) || p.blurb), p.slices, null, () => (now === p.id ? onClose() : use(deal(p.id, Math.random), p.id))))}
+        <button type="button" className="ws-new" onClick={() => make([ours("sip"), ownSlice("sing", IDEAS[0].label), playSlice(PLAYS[1]), ours("truth"), ownSlice("joke", IDEAS[2].label), ours("safe"), playSlice(PLAYS[13]), ours("again")], null)}>
           <Plus size={34} aria-hidden="true" />
           <b>{zh ? "自己做一个" : "Make your own"}</b>
         </button>
@@ -194,12 +204,21 @@ export function WheelShop({ open, onClose, slices, onUse, onWrite, phones = "eac
   const cur = draft.slices[i];
   const put = (x: Slice) => setDraft((d) => ({ ...d, slices: d.slices.map((y, k) => (k === i ? x : y)) }));
   const written = draft.slices.filter((x) => tr(x.label).trim());
+  /** the tray that is open: till somebody opens another one, the one this slice is from */
+  const shown = tray ?? (!cur ? "ours" : cur.kind === "game" || cur.kind === "rule" ? cur.kind : cur.kind === "custom" ? "do" : "ours");
+  const items = (): TrayItem[] => {
+    const w = cur && widthOf(cur) !== 1 ? { w: cur.w } : {};
+    if (shown === "ours") return BUILT_IN.map((x) => ({ key: x.id, toy: toyOf(x, custom), text: label(x), on: cur.id === x.id, pick: () => put({ ...ours(x.id), ...w }) }));
+    if (shown === "do") return IDEAS.map((x) => ({ key: x.label.en, toy: x.toy, text: tr(x.label), on: cur.kind === "custom" && cur.label.zh === x.label.zh, pick: () => put(ownSlice(x.toy, x.label as T, cur.w)) }));
+    return PLAYS.filter((x) => x.kind === shown && !(family && GROWN.includes(x.id) && cur.id !== x.id)).map((x) => ({ key: x.id, toy: x.toy as Toy, text: tr(x.label), on: cur.id === x.id, pick: () => put({ ...playSlice(x), ...w }) }));
+  };
   const save = () => {
     const list = written.map((x) => ({ ...x, label: { zh: x.label.zh.trim(), en: x.label.en.trim() } }));
     if (list.length < 2) return;
     // one of the ready-made wheels, unchanged: nothing to keep
-    if (!presetOf(list)) keep(draft.id, draft.name.trim() || mine.find((w) => w.id === draft.id)?.name || "", list);
-    use(list);
+    const p = presetOf(list);
+    if (!p) keep(draft.id, draft.name.trim() || mine.find((w) => w.id === draft.id)?.name || "", list);
+    use(list, p?.id);
   };
   const maker = cur && (
     <div className="ws-make">
@@ -220,7 +239,11 @@ export function WheelShop({ open, onClose, slices, onUse, onWrite, phones = "eac
           maxLength={labelRoom(label(cur))}
           placeholder={zh ? "写点什么" : "Write something"}
           aria-label={zh ? `第 ${i + 1} 格写什么` : `What slice ${i + 1} says`}
-          onChange={(e) => put({ ...cur, label: { zh: e.target.value, en: e.target.value } })}
+          onChange={(e) => {
+            const label = { zh: e.target.value, en: e.target.value };
+            // (a game's or a rule's card is its own: in other words it's a thing to do)
+            put(cur.kind === "game" || cur.kind === "rule" ? ownSlice(toyFor(label.zh), label, cur.w) : { ...cur, label });
+          }}
         />
         <button
           type="button"
@@ -236,11 +259,16 @@ export function WheelShop({ open, onClose, slices, onUse, onWrite, phones = "eac
           <Trash2 size={18} aria-hidden="true" />
         </button>
       </div>
-      <Tray
-        title={zh ? "点一下就换上" : "Tap to put it on"}
-        items={DEFAULT_SLICES.map((x) => ({ key: x.id, toy: toyOf(x, custom), text: label(x), on: cur.id === x.id, pick: () => put({ ...x, label: { ...x.label }, ...(widthOf(cur) !== 1 ? { w: cur.w } : {}) }) }))}
-      />
-      <Tray title={zh ? "要做的事" : "Things to do"} items={IDEAS.map((x) => ({ key: x.label.en, toy: x.toy, text: tr(x.label), on: cur.kind === "custom" && cur.label.zh === x.label.zh, pick: () => put(ownSlice(x.toy, x.label as T, cur.w)) }))} />
+      <div className="ws-tray">
+        <div className="ws-tabs" role="group" aria-label={zh ? "点一下就换上" : "Tap to put it on"}>
+          {TRAYS.map((x) => (
+            <button key={x.key} type="button" aria-pressed={x.key === shown} onClick={() => setTray(x.key)}>
+              {tr(x.name)}
+            </button>
+          ))}
+        </div>
+        <Tray key={shown} title={tr(TRAYS.find((x) => x.key === shown)!.name)} items={items()} />
+      </div>
       <Choice
         title={zh ? "这格多大" : "How wide"}
         value={widthOf(cur) === WIDTHS.small ? "small" : widthOf(cur) === WIDTHS.big ? "big" : "normal"}
@@ -259,12 +287,15 @@ export function WheelShop({ open, onClose, slices, onUse, onWrite, phones = "eac
         className="btn btn-ghost btn-lg"
         disabled={n >= SLICES_MAX}
         onClick={() => {
-          const x = IDEAS[(n * 7) % IDEAS.length];
-          setDraft((d) => ({ ...d, slices: [...d.slices.slice(0, i + 1), ownSlice(x.toy, x.label), ...d.slices.slice(i + 1)] }));
+          // (something that isn't on it yet, by turns to play and to do)
+          const fresh = [PLAYS.map(playSlice), IDEAS.map((x) => ownSlice(x.toy, x.label))][n % 2].filter((x) => !draft.slices.some((y) => y.label.zh === x.label.zh));
+          const x = fresh[(n * 7) % fresh.length];
+          setDraft((d) => ({ ...d, slices: [...d.slices.slice(0, i + 1), x, ...d.slices.slice(i + 1)] }));
+          setTray(null);
           setAt(i + 1);
         }}
       >
-        <Plus size={18} aria-hidden="true" /> {n >= SLICES_MAX ? (zh ? "满了，最多 12 格" : "Full: 12 at most") : zh ? "加一格" : "Add a slice"}
+        <Plus size={18} aria-hidden="true" /> {n >= SLICES_MAX ? (zh ? `满了，最多 ${SLICES_MAX} 格` : `Full: ${SLICES_MAX} at most`) : zh ? "加一格" : "Add a slice"}
       </button>
       <div className="field ws-name">
         <input value={draft.name} maxLength={NAME_MAX} placeholder={zh ? "给它起个名（不起也行）" : "Name it (or don't)"} aria-label={zh ? "转盘的名字" : "The wheel's name"} onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} />
@@ -348,18 +379,24 @@ function Choice<K extends string>({ title, value, options, onChange }: { title: 
   );
 }
 
-function Tray({ title, items }: { title: string; items: { key: string; toy: Toy; text: string; on: boolean; pick: () => void }[] }) {
+/** What a slice can be, a tray each. */
+type TrayKey = "ours" | "game" | "rule" | "do";
+const TRAYS: { key: TrayKey; name: T }[] = [
+  { key: "ours", name: { zh: "转盘的", en: "Basics" } },
+  { key: "game", name: { zh: "小游戏", en: "Games" } },
+  { key: "rule", name: { zh: "立规矩", en: "Rules" } },
+  { key: "do", name: { zh: "要做的事", en: "To do" } },
+];
+type TrayItem = { key: string; toy: Toy; text: string; on: boolean; pick: () => void };
+function Tray({ title, items }: { title: string; items: TrayItem[] }) {
   return (
-    <div className="ws-tray">
-      <p>{title}</p>
-      <div>
-        {items.map((x) => (
-          <button key={x.key} type="button" className="chip" aria-pressed={x.on} onClick={x.pick}>
-            <img src={toyPic(x.toy)} alt="" width={30} height={30} loading="lazy" />
-            {x.text}
-          </button>
-        ))}
-      </div>
+    <div className="ws-chips" role="group" aria-label={title}>
+      {items.map((x) => (
+        <button key={x.key} type="button" className="chip" aria-pressed={x.on} onClick={x.pick}>
+          <img src={toyPic(x.toy)} alt="" width={30} height={30} loading="lazy" />
+          {x.text}
+        </button>
+      ))}
     </div>
   );
 }
@@ -390,7 +427,7 @@ function AskAi({ ai, label, dry, family, onUse, onChange }: { ai: ReturnType<typ
   const { words, setWords } = ai;
   const go = (line: string) => void ai.make(line, { drinks: !dry, family });
   const made = ai.made;
-  const shown = made?.slices ?? DEFAULT_SLICES;
+  const shown = made?.slices ?? PRESETS[0].slices;
   const name = made ? (made.name ? tr(made.name) : zh ? "AI 做的转盘" : "The AI's wheel") : "";
   const why = ai.off && ai.off !== "limit" ? NO_WHEEL[ai.off] : null;
   // on a short phone the wheel and its buttons come up into view by themselves
@@ -449,7 +486,7 @@ function AskAi({ ai, label, dry, family, onUse, onChange }: { ai: ReturnType<typ
 }
 
 /** Someone sent this phone a wheel: what it is, and whether to put it on. */
-export function GiftSheet({ gift, onUse, onClose }: { gift: { name: string; slices: Slice[] } | null; onUse: (list: Slice[], name: string) => void; onClose: () => void }) {
+export function GiftSheet({ gift, onUse, onClose }: { gift: Sent | null; onUse: (gift: Sent) => void; onClose: () => void }) {
   const { tr, lang } = useStore();
   const zh = lang === "zh";
   const custom = usePenaltyText().isCustom;
@@ -459,12 +496,12 @@ export function GiftSheet({ gift, onUse, onClose }: { gift: { name: string; slic
       {gift && (
         <div className="ws-send">
           <SmallWheel className="ws-big" slices={slicesOf(gift.slices, (s) => tr(sliceLabel(s, custom)), custom)} sizes={gift.slices.map(widthOf)} />
-          <p className="ws-send-name">{gift.name || (presetOf(gift.slices) ? tr(wheelName(gift.slices)) : zh ? "没起名的转盘" : "A wheel with no name")}</p>
+          <p className="ws-send-name">{gift.name || (gift.ready ? tr(wheelName(gift.slices, false, gift.ready)) : zh ? "没起名的转盘" : "A wheel with no name")}</p>
           <div className="ws-send-ways">
             <button type="button" className="btn btn-ghost btn-lg" onClick={onClose}>
               {zh ? "不用了" : "Not now"}
             </button>
-            <button type="button" className="btn btn-primary btn-lg" onClick={() => onUse(gift.slices, gift.name)}>
+            <button type="button" className="btn btn-primary btn-lg" onClick={() => onUse(gift)}>
               {zh ? "就玩这个" : "Play with it"}
             </button>
           </div>

@@ -17,19 +17,20 @@ uniform vec4 uTrunk;   // the chest against the hips: turned, leaning aside, ben
 uniform vec4 uHems;    // where the top ends (m up), its sleeves (m along the arm), the trousers (m down the leg), the skirt (m up)
 uniform vec4 uFrame;   // the shoulder and the hip joint as the model stands: x, y, x, y
 
-float rnd2(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-float vnoise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(rnd2(i), rnd2(i + vec2(1.0, 0.0)), f.x), mix(rnd2(i + vec2(0.0, 1.0)), rnd2(i + vec2(1.0, 1.0)), f.x), f.y);
+/** round ridges with pinched valleys between, 0 in the valley (no sharper than the screen can show them) */
+float folds(vec2 p) {
+  float n = vnoise(p) * 2.0 - 1.0;
+  float e = min(1.0, 3.0 * max(fwidth(p.x), fwidth(p.y)));
+  e = 0.010 + e * e;
+  return sqrt(n * n + e) - sqrt(e);
 }
-/** round ridges with pinched valleys between, 0 in the valley */
-float folds(vec2 p) { float n = vnoise(p) * 2.0 - 1.0; return sqrt(n * n + 0.010) - 0.1; }
 float hill(float x, float w) { x /= w; return exp(-x * x); }
 /** folds so close together on the screen that they'd only flicker aren't drawn */
 float seen(float v) { return smoothstep(1.25, 0.45, fwidth(v)); }
 
 /** where it is on what it covers: m along (down an arm, a leg, the trunk), round it (radians, 0 outside of a limb or straight ahead), how thick that is (m) */
+/** how far below the groin it is (m), where trousers' legs start; what's between them is still the trunk's */
+float legOf(vec3 p) { return uFrame.w - 0.025 - 0.092 * max(0.0, 1.0 - abs(p.x) / 0.080) - p.y; }
 struct Spot { float along; float round; float thick; int limb; float side; };
 Spot spotOf(int part, vec3 p) {
   float s = p.x < 0.0 ? -1.0 : 1.0;
@@ -37,8 +38,9 @@ Spot spotOf(int part, vec3 p) {
   if (part == 1) {
     vec2 q = vec2(ax, p.y) - uFrame.xy;
     float al = dot(q, vec2(0.883, -0.469)), n = dot(q, vec2(0.469, 0.883));
-    if (al > -0.012 && n > -0.086) return Spot(al, atan(p.z, n), 0.052, 1, s);
-  } else if (part == 2 && p.y < uFrame.w - 0.025) {
+    // (past the armpit a sleeve may hang further from the arm)
+    if (al > -0.012 && n > -0.086 - min(0.050, 2.0 * max(0.0, al - 0.05))) return Spot(al, atan(p.z, n), 0.052, 1, s);
+  } else if (part == 2 && legOf(p) > 0.0) {
     vec2 q = vec2(ax, p.y) - uFrame.zw;
     float al = dot(q, vec2(0.0876, -0.9962)), n = dot(q, vec2(0.9962, 0.0876));
     return Spot(al, atan(p.z, n), mix(0.080, 0.052, clamp(al / 0.75, 0.0, 1.0)), 2, s);
@@ -53,7 +55,8 @@ Spot spotOf(int part, vec3 p) {
 vec2 lapped(vec3 p, float seed) {
   vec2 a = vec2(abs(p.x) + 0.020, p.y - (uFrame.w - 0.018));
   float r = length(a);
-  return vec2(folds(vec2(atan(a.y, a.x) * 2.7 + seed, r * 9.0 + (p.z > 0.0 ? 0.0 : 3.7))), exp(-r * r / 0.0150) * smoothstep(0.018, 0.070, r));
+  // (out towards the hips; the middle is smooth)
+  return vec2(folds(vec2(atan(a.y, a.x) * 2.7 + seed, r * 9.0 + (p.z > 0.0 ? 0.0 : 3.7))), exp(-r * r / 0.0150) * smoothstep(0.018, 0.070, r) * smoothstep(0.030, 0.085, abs(p.x)) * 0.6);
 }
 
 /** how high the cloth stands here (m), and in y how deep in a fold it is (0 the bottom, 1 the top) */
@@ -100,8 +103,9 @@ vec2 creased(int part, Spot o, vec3 p, float seed) {
     vec2 g = lapped(p, seed);
     float wg = g.y * (0.75 + 0.6 * bendK);
     float d = folds(vec2(o.round * 1.4 + o.along * 1.6 + seed, o.along * 7.0));
-    h = f * w * 0.0100 + c * wc * 0.0064 + g.x * wg * 0.0070 + d * 0.0030 * smoothstep(0.02, 0.10, o.along);
-    deep = 1.0 - (1.0 - f) * min(1.0, w) * 0.50 - (1.0 - c) * wc * 0.40 - (1.0 - g.x) * min(1.0, wg) * 0.42 - (1.0 - d) * 0.14;
+    float wd = smoothstep(0.0, 0.080, legOf(p));
+    h = f * w * 0.0100 + c * wc * 0.0064 + g.x * wg * 0.0070 + d * 0.0030 * wd;
+    deep = 1.0 - (1.0 - f) * min(1.0, w) * 0.50 - (1.0 - c) * wc * 0.40 - (1.0 - g.x) * min(1.0, wg) * 0.42 - (1.0 - d) * 0.14 * wd;
   } else if (part == 2) {
     vec2 g = lapped(p, seed);
     float wg = g.y * (0.75 + 0.6 * bendK);
@@ -128,10 +132,11 @@ float stitch(float d, float along) {
   return line * mix(smoothstep(0.30, 0.42, abs(fract(along * 230.0) - 0.5)), 0.45, smoothstep(0.3, 1.0, b));
 }
 
-/** a pattern at uv (m): how much of its colour shows, and in y how much it stands out */
-vec2 patterned(int kind, vec2 uv, float size) {
+/** a pattern at uv (m): how much of its colour shows, and in y how much it stands out; px: how big a pixel is there (m), which is all it's
+ * softened by where two stretches of cloth meet and uv jumps */
+vec2 patterned(int kind, vec2 uv, float size, float px) {
   vec2 q = uv / size;
-  vec2 fw = fwidth(q) + 1e-5;
+  vec2 fw = min(fwidth(q), vec2(1.7 * px / size)) + 1e-5;
   float a = max(fw.x, fw.y);
   if (kind == 1) {
     // tartan: broad bands crossing, a thin line down the middle of what's between

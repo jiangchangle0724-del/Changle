@@ -57,6 +57,8 @@ import { record } from "./syncing";
 import { TurningWorld } from "./TurningWorld";
 import { worldOf } from "./worldname";
 import { say, W } from "./words";
+import { whoseSum } from "./worked";
+import { WorkedOut } from "./Worked";
 
 /** A tap on a tick this soon after the one that made it does nothing. */
 const AGAIN_MS = 1000;
@@ -299,14 +301,15 @@ export function SettleView({
   // still pay in the colour of what you owe; others' transfers, and paid ones, as they were
   const way = (r: Line): string => (r.paid || !you ? "" : r.to === you ? " is-owed" : r.from === you ? " is-owing" : "");
   // Under a transfer still to be made, what opening it is for: how to pay yours, or when you last
-  // reminded whoever owes you (还没转 on every line said nothing; someone who only looks is told it).
+  // reminded whoever owes you (还没转 on every line said nothing; someone who only looks is told it, and on
+  // theirs that it says how it adds up).
   const hint = (r: Line): string => {
     const went = movedOf(ledger, r.paid);
     if (went) return say(lang, "movedTo", { name: went.name });
     const whole = partOf(ledger, r.paid);
     if (whole) return say(lang, "paidPart", { name: whole });
     if (r.paid) return say(lang, thanked?.[r.paid]?.state === "sent" ? "paidThanked" : "paid");
-    if (viewing || !me) return say(lang, "notPaid");
+    if (viewing || !me) return say(lang, you && (r.from === you || r.to === you) ? "rowWhy" : "notPaid");
     // (代付: yours too, and somebody else's to make, or to get)
     if (you !== me && r.from === you) return say(lang, "coverMover", { who: inList(ledger, r.from, me, lang) });
     if (you !== me && r.to === you) return say(lang, "coverGetter", { who: inList(ledger, r.to, me, lang) });
@@ -351,12 +354,14 @@ export function SettleView({
               {hint(r)}
             </span>
           )}
+          {/* (改金额, 代付: how much of it was changed, or is somebody else's, so whoever else looks can tell why it isn't what
+              the expenses come to. Under the names, where it can wrap: beside the amount, two long names in it left these no
+              room at all. Steve's picture, 2027-01-02) */}
+          {!r.paid && changedText(ledger, r, me, lang) && <span>{changedText(ledger, r, me, lang)}</span>}
         </span>
         <span className={`split-row-amount${way(r)}`}>
           {money(dueNow(ledger, r, now), ledger.currency, lang)}
           {lateOn(ledger, r, now) > 0 && <small>{say(lang, "lateIn", { amount: money(lateOn(ledger, r, now), ledger.currency, lang) })}</small>}
-          {/* (改金额: how much of it was changed, so whoever else looks can tell why it isn't what the expenses come to) */}
-          {!r.paid && changedText(ledger, r, me, lang) && <small>{changedText(ledger, r, me, lang)}</small>}
         </span>
       </button>
     </li>
@@ -506,6 +511,8 @@ export function SettleView({
                 if (left && !settlement(left).steps.some((s) => !s.paid && [s.from, s.to].includes(line.from) && [s.from, s.to].includes(line.to))) setOpen(null);
               }}
             />
+            {/* 怎么算出来的 (Steve, 2027-01-02): shut here, where what to do comes first; open at the foot for everybody else */}
+            {reminding && <WorkedOut key={`sum-${opened}`} ledger={ledger} id={whoseSum(ledger, line)} me={me} lang={lang} on={{ step: line, of: plan.steps, now }} folded />}
             {(!reminding || mayChange) && (
               <div className="split-step-ways">
                 {!reminding && (
@@ -574,6 +581,7 @@ export function SettleView({
             {!viewing && receiver && (receiver.code ? <PayCodeShow member={receiver} me={me} lang={lang} /> : receiver.id === me && mayChange && <PayCodeSet ledger={ledger} member={receiver} me={me} lang={lang} invite />)}
             {/* (a locked ledger can't be told a transfer was made, nor can a 查看链接: it says why, in place of how) */}
             <p className="split-note">{say(lang, ledger.locked !== undefined ? "locked" : viewing ? "viewOnlyPaid" : "noMoney")}</p>
+            {!reminding && <WorkedOut ledger={ledger} id={whoseSum(ledger, line)} me={me} lang={lang} on={{ step: line, of: plan.steps, now }} />}
           </div>
         )}
       </Sheet>

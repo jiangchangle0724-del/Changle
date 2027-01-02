@@ -146,8 +146,11 @@ try {
   // (exchange rates are the Bank of Canada's, asked for by the server: none here, so that nothing hangs on the network; the
   // walk with cash in two currencies brings its own)
   const openContext = browser.newContext.bind(browser);
+  /** Somebody new to it is shown round by the app itself, once there is something to see (Tour.tsx): gone through in the walk's own vault, and skipped by every newcomer after that. */
+  let newcomers = false;
   browser.newContext = async (options) => {
     const made = await openContext(options);
+    if (newcomers) made.on("page", (on) => void on.addLocatorHandler(on.locator(".tour[data-here]"), () => on.locator(".tour .btn-quiet").click()));
     await made.route("**/rates/*", (route) => route.fulfill({ json: {} }));
     // (the browser's own frames, under the test's clock too: that would ask for one every 16 ms whether or not the last
     // has been shown, and the flowers, drawn here without a graphics card, would leave nothing else its turn)
@@ -339,7 +342,7 @@ try {
   assert.equal(await page.getByRole("link", { name: "回大厅", exact: true }).getAttribute("href"), "https://changle.ca/tools");
   await page.getByText("存下来的账是加密的。钥匙由服务器另外保管，只在你登录以后用来打开你的账。我们不看你的账。").waitFor();
   // (by invitation still: whoever has none can look at the demo from here; and the way in is in sight before any scrolling)
-  assert.equal(await page.getByRole("link", { name: "先看看演示", exact: true }).getAttribute("href"), "/demo");
+  assert.equal(await page.getByRole("link", { name: "先看看演示", exact: true }).getAttribute("href"), "/demo#tour");
   const wayIn = (await page.getByRole("link", { name: "用 changle.ca 账号登录" }).boundingBox())!;
   assert.ok(wayIn.y + wayIn.height <= page.viewportSize()!.height, "the way in is in sight before scrolling");
   await screen(page, "signed-out");
@@ -476,10 +479,29 @@ try {
   await unreadable("created");
   await screen(page, "created");
   // C54: the empty home shows the demo first, in this tab; before it, how to begin in three steps, the button clear of the tabs
-  assert.equal(await page.getByRole("link", { name: "先看看演示", exact: true }).getAttribute("href"), "/demo");
+  // (and somebody who goes to the demo from here is shown round in it: Tour.tsx)
+  assert.equal(await page.getByRole("link", { name: "先看看演示", exact: true }).getAttribute("href"), "/demo#tour");
   assert.equal(await page.getByRole("region", { name: "三步看清自己的钱", exact: true }).locator("ol > li").count(), 3);
   const begin = (await page.getByRole("button", { name: "导入第一份账单", exact: true }).boundingBox())!;
   assert.ok(begin.y + begin.height <= (await page.locator(".nav").boundingBox())!.y, "the first step is in sight before scrolling");
+  // Where theirs is, and how it is got at there (First.tsx): one way open at a time, and the way on says so
+  const ways = page.getByRole("group", { name: "拿到账单", exact: true }).getByRole("button");
+  assert.deepEqual(await ways.allInnerTexts(), ["网银", "银行 App", "支付宝、微信", "纸质账单"]);
+  for (const [n, step] of [/格式选 CSV/, /一张一张截图，也能读/, /微信：我 → 服务/, /放平，光线均匀/].entries()) {
+    const way = ways.nth(n);
+    assert.ok((await way.boundingBox())!.height >= 48);
+    await way.click();
+    assert.deepEqual(await ways.evaluateAll((all) => all.map((one) => one.getAttribute("aria-expanded"))), [0, 1, 2, 3].map((at) => String(at === n)));
+    await page.locator(".first-steps > li").filter({ hasText: step }).waitFor();
+  }
+  await page.getByRole("button", { name: "拿到了，放进来", exact: true }).waitFor();
+  await screen(page, "first-way");
+  await ways.nth(3).click();
+  await page.getByRole("button", { name: "导入第一份账单", exact: true }).waitFor();
+  // (there is nothing to be shown round in yet: asked for, that is where somebody ends up)
+  await place(page, "怎么用");
+  await homeTitle(page).waitFor();
+  await page.locator(".tour").waitFor({ state: "detached" });
   // Every other page of somebody who has only just begun says what will be on it, under a flower that has not opened, and leads
   // to the import (Empty.tsx). And a budget can be set before there is any account: until 2 January 2027 a press on a category
   // broke the page.
@@ -876,6 +898,67 @@ try {
   await back(page);
   await homeTitle(page).waitFor();
   await page.locator(".wallet-card").filter({ hasText: "Maple 支票" }).filter({ hasText: "3 笔交易" }).waitFor({ state: "attached" });
+  // ---- the first time there is something to see, somebody is shown round (Tour.tsx): by itself, over what is their own, and once
+  const tour = page.locator(".tour[data-here]");
+  /** What is lit and what is said of it: both on the glass and clear of each other, the thing under its light, once they have come to rest. */
+  const LIT = `(() => {
+    const box = (r) => [r.left, r.top, r.right, r.bottom], words = box(document.querySelector(".tour-card").getBoundingClientRect()), light = box(document.querySelector(".tour-shade rect").getBoundingClientRect());
+    const inside = ([a, b, c, d]) => a >= 0 && b >= 0 && c <= innerWidth && d <= innerHeight;
+    return { at: words.concat(light).map(Math.round).join(), ok: inside(words) && inside(light) && light[2] - light[0] > 40 && light[3] - light[1] > 40 && (words[1] >= light[3] || words[3] <= light[1]) };
+  })()`;
+  const goRound = async (said: readonly string[], look?: string): Promise<void> => {
+    for (const [n, name] of said.entries()) {
+      await tour.getByRole("heading", { name, exact: true }).waitFor();
+      let was = "", now = { at: "-", ok: false };
+      for (let tries = 0; now.at !== was && tries < 100; tries++) {
+        was = now.at;
+        await new Promise((done) => setTimeout(done, 120));
+        now = (await page.evaluate(LIT)) as typeof now;
+      }
+      assert.ok(now.ok, `${name}: the light and the words (${now.at})`);
+      assert.equal(await tour.locator(".sr-only").innerText(), `第 ${n + 1} 步，一共 ${said.length} 步`);
+      if (look && (n === 0 || n === said.length - 1)) await screen(page, `${look}-${n + 1}`, true);
+      await tour.getByRole("button", { name: n === said.length - 1 ? "开始用" : "下一步", exact: true }).click();
+    }
+    await page.locator(".tour").waitFor({ state: "detached" });
+  };
+  const ROUND = ["一个月花了多少", "花掉的钱，开成一朵花", "钱去了哪", "说一句，问一句", "分错了，点开改一次", "每个月来一次"];
+  await tour.waitFor();
+  await goRound(ROUND, "tour");
+  await homeTitle(page).waitFor();
+  // (that they were is kept with what is theirs: not once more, here or on another device. Asked for, it comes again from wherever they are, and
+  // goes at a press of Escape; and at its end, which says "press here", a press there does what the button does)
+  await page.reload();
+  await homeTitle(page).waitFor();
+  await page.getByText("已同步", { exact: true }).waitFor();
+  await new Promise((done) => setTimeout(done, 3000));
+  assert.equal(await page.locator(".tour").count(), 0, "somebody is shown round a second time");
+  await place(page, "怎么用");
+  await tour.getByRole("heading", { name: ROUND[0]!, exact: true }).waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator(".tour").waitFor({ state: "detached" });
+  await homeTitle(page).waitFor();
+  // (led back from under it, by the browser or the phone: it is over, and they are where that leads)
+  await place(page, "怎么用");
+  await tour.getByRole("heading", { name: ROUND[0]!, exact: true }).waitFor();
+  for (const _ of ROUND.slice(2)) await page.keyboard.press("ArrowRight");
+  await tour.getByRole("heading", { name: ROUND[4]!, exact: true }).waitFor();
+  await until(page, `(() => { const light = document.querySelector(".tour-shade rect").getBoundingClientRect(), line = [...document.querySelectorAll(".month-lines .line")].find((e) => e.querySelector(".line-amount:not(.is-in):not(.is-moved)"))?.getBoundingClientRect(); return !!line && Math.abs(light.top - line.top) < 2 && Math.abs(light.bottom - line.bottom) < 2; })()`, "the light comes to a transaction, and to nothing over it");
+  await page.goBack();
+  await page.locator(".tour").waitFor({ state: "detached" });
+  await homeTitle(page).waitFor();
+  await place(page, "怎么用");
+  await tour.getByRole("heading", { name: ROUND[0]!, exact: true }).waitFor();
+  for (const _ of ROUND.slice(1)) await page.keyboard.press("ArrowRight");
+  await tour.getByRole("heading", { name: ROUND.at(-1)!, exact: true }).waitFor();
+  await until(page, `(() => { const light = document.querySelector(".tour-shade rect").getBoundingClientRect(), way = [...document.querySelectorAll(".nav-import")].find((e) => e.getClientRects().length).getBoundingClientRect(); return Math.abs(light.top + 8 - way.top) < 3 && Math.abs(light.left + 8 - way.left) < 3; })()`, "the light comes to the way to bring one in");
+  const way = (await page.locator(".nav-import:visible").boundingBox())!;
+  await page.mouse.click(way.x + way.width / 2, way.y + way.height / 2);
+  await title(page, "导入账单").waitFor();
+  await page.locator(".tour").waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "首页", exact: true }).click();
+  await homeTitle(page).waitFor();
+  newcomers = true;
   // the import screen gone, so is the readers' worker
   assert.equal(await Promise.race([readerEnds, new Promise((resolve) => setTimeout(() => resolve("still running"), 5000))]), "ended");
   // what the browser keeps of it: the vault's sealed lines, and none of the statement's words

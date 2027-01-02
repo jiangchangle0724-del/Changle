@@ -234,7 +234,7 @@ void main() {
       this.tint.setXYZ(n, c.r, c.g, c.b);
       this.q.setFromAxisAngle(this.y, turn);
       // (a pose's foot is its ankle: the sole lies ahead of it)
-      this.mesh.setMatrixAt(n, this.m.compose(this.p.set(s.x + 0.05 * Math.sin(shown.yaw), 0.006, s.z + 0.05 * Math.cos(shown.yaw)), this.q, this.s));
+      this.mesh.setMatrixAt(n, this.m.compose(this.p.set(s.x + 0.068 * Math.sin(shown.yaw), 0.006, s.z + 0.068 * Math.cos(shown.yaw)), this.q, this.s));
       n++;
     }
     this.mesh.count = n;

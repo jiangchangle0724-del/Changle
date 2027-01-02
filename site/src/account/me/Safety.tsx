@@ -1,5 +1,5 @@
 import { LogOut, Smartphone, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Lang } from "../../i18n";
 import { api, ApiError } from "../../lib/api";
 import { Button } from "../../ui/Button";
@@ -7,14 +7,20 @@ import { Sheet } from "../../ui/Sheet";
 import { useToast } from "../../ui/Toast";
 import { useAccount, type SelfUser } from "../AccountContext";
 import { EmailChange } from "../EmailChange";
+import { SeenList, type Seen } from "../SeenList";
 
-/** 账号与安全: the address you sign in with, the other phones, signing out, and leaving for good. */
+/** 账号与安全: the address you sign in with, the phones and places your account is used from, signing the others out, and leaving for good. */
 export function Safety({ open, onClose, me, lang }: { open: boolean; onClose: () => void; me: SelfUser; lang: Lang }) {
   const zh = lang === "zh";
   const toast = useToast();
   const { setMe, signOut } = useAccount();
   const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState<"" | "others" | "out" | "delete">("");
+  // (what the owner sees of where you sign in, you see too; nothing is said while it can't be read)
+  const [seen, setSeen] = useState<Seen[]>([]);
+  useEffect(() => {
+    if (open) void api<{ seen: Seen[] }>("/me/seen").then((r) => setSeen(r.seen), () => {});
+  }, [open]);
 
   const signOutOthers = async () => {
     setBusy("others");
@@ -66,6 +72,13 @@ export function Safety({ open, onClose, me, lang }: { open: boolean; onClose: ()
     <>
       <Sheet open={open} onClose={onClose} lang={lang} title={zh ? "账号与安全" : "Account and security"} gel="var(--color-text)">
         <EmailChange me={me} onChanged={setMe} />
+        {seen.length > 0 && (
+          <section className="safe-seen">
+            <h3>{zh ? "最近在哪里用过" : "Where it's been used lately"}</h3>
+            <p className="hint">{zh ? "不认识的？先退出其他手机，再换个邮箱。地点是按网络估的。" : "Don't know one? Sign out the other phones, then change the email. Places are estimated from the network."}</p>
+            <SeenList seen={seen} lang={lang} />
+          </section>
+        )}
         <div className="safe-list">
           {/* (a phone left signed in somewhere, or someone else's: this one stays, the rest sign out) */}
           <Button tone="quiet" block icon={Smartphone} busy={busy === "others"} onClick={() => void signOutOthers()}>

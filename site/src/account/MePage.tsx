@@ -19,6 +19,7 @@ import { FriendsPage } from "./Friends";
 import type { HistoryRow } from "./History";
 import { MeLinks } from "./MeLinks";
 import { MemberMark } from "./MemberMark";
+import { PrivacyNews } from "./PrivacyNews";
 import { AddFriend } from "./me/AddFriend";
 import { Cabinet, shelfOf } from "./me/Cabinet";
 import { EditProfile } from "./me/EditProfile";
@@ -178,6 +179,7 @@ function Mine({ me }: { me: SelfUser }) {
           {/* a deletion waiting its 7 days, on every phone signed in to the account */}
           <DeletePending me={me} onChanged={setMe} />
           <BirthdayGift me={me} />
+          <PrivacyNews me={me} onLook={() => setSafety(true)} />
 
           <FriendsRow lists={lists} met={met} failed={friendsFailed} lang={lang} onAdd={() => setAdding(true)} />
 

@@ -17,13 +17,13 @@ const rulesFor = (net: boolean): Rule[] => [
     zh: [
       "坐到真实的位置",
       net
-        ? "每个人都在自己手机的最下面。桌主按住小人，拖到 TA 真实坐的地方，每部手机上的瓶子就真的指着那个人，题卡也会写出「左边的人」是谁。"
+        ? "每个人都在自己手机的最下面。人多就报数，每人在自己手机上按一下就排好了；人少，桌主按住小人，拖到 TA 真实坐的地方。瓶子就真的指着那个人，题卡也会写出「左边的人」是谁。"
         : "按住桌边的小人，拖到 TA 坐的地方，瓶子就真的指着那个人，题卡也会写出「左边的人」是谁。有人来了、有人先走了，在右上角菜单的「这桌的人」里改。",
     ],
     en: [
       "Put everyone in their real seat",
       net
-        ? "You are always at the bottom of your own phone. The host can hold a person and drag them to where they really sit. Then the bottle points at the real person on every phone, and cards say who is on your left."
+        ? "You are always at the bottom of your own phone. When there are many of you, count off: everyone taps once on their own phone. Or the host holds a person and drags them to where they really sit. Then the bottle points at the real person, and cards say who is on your left."
         : "Hold a person at the table and drag them to where they really sit. Then the bottle points at the real person, and cards say who is on your left. When someone comes or leaves, open the menu at the top right and tap People.",
     ],
   },

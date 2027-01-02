@@ -141,8 +141,11 @@ phone in the ledger makes the same one; the server keeps its fingerprint beside 
   `x-split-view`: the link's key is kept (the same again changes nothing; another takes its place).
   A locked ledger can have one. It can't be the ledger's key or its owner's (400 `bad`).
 - `GET …/ledgers/<id>` with the link's key where the ledger's key goes: the ledger, as with its own
-  key. That is the only thing it opens: its record, changes, the live connection, photos,
-  invitations, another 查看链接 and keeping it in an account's list all answer 403 `key`.
+  key, but for anyone's 收款方式.
+- `GET …/ledgers/<id>/files/<file>` with the link's key: a photo that is on one of the ledger's expenses
+  (2027-01-02). One taken off its expense, or on a deleted one, is 404 `gone`.
+- Those two are all it opens: its record, changes, the live connection, the list of files, storing or
+  taking off a file, invitations, another 查看链接 and keeping it in an account's list all answer 403 `key`.
 - Changing the ledger's key lets the link's go too: the link stops working (403 `key`), and the
   next one made from the new key is another link.
 

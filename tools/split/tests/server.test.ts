@@ -305,6 +305,28 @@ test("a 查看链接: its key reads the ledger, and nothing else", async () => {
   assert.equal(socket, "refused", "no live connection");
 });
 
+test("a 查看链接 shows the receipts on the ledger's expenses, and no other file (Steve, 2027-01-02)", async () => {
+  const { id, key } = await make();
+  const steve = someone();
+  const [shown, loose] = [jpeg(1_200), jpeg(800, 9)];
+  await putFile(id, "f-shown01", shown, key, steve);
+  await putFile(id, "f-loose01", loose, key, steve);
+  const sent = expense("e1");
+  if (sent.change.do === "expense") sent.change.expense.files = ["f-shown01"];
+  await call("POST", `/ledgers/${id}/changes`, key, { changes: [sent] });
+  const view = newKey();
+  const look = (file: string, method = "GET") => fetch(`${API}/ledgers/${id}/files/${file}`, { method, headers: { [KEY_HEADER]: view } });
+  assert.equal((await look("f-shown01")).status, 403, "before the link is made, nothing");
+  await call("PUT", `/ledgers/${id}/view`, key, undefined, { [VIEW_HEADER]: view });
+  const got = await look("f-shown01");
+  assert.deepEqual([got.status, got.headers.get("content-type"), got.headers.get("content-security-policy")], [200, "image/jpeg", "default-src 'none'; sandbox"]);
+  assert.deepEqual(new Uint8Array(await got.arrayBuffer()), shown, "the receipt as it was sent");
+  assert.deepEqual([(await look("f-loose01")).status, (await look("f-nope0001")).status], [404, 404], "one on no expense isn't shown, no more than one that isn't there");
+  assert.deepEqual([(await look("f-shown01", "DELETE")).status, (await putFile(id, "f-other01", loose, view, steve)).status, (await look("f-shown01/read", "POST")).status], [403, 403, 401], "and it takes none off, stores none, and has none read");
+  await call("POST", `/ledgers/${id}/changes`, key, { changes: [{ id: `c-${randomUUID()}`, at: Date.now(), change: { do: "out", entry: "e1", at: Date.now() } }] });
+  assert.equal((await look("f-shown01")).status, 404, "its expense deleted, the link shows it no more");
+});
+
 test("addresses that aren't there", async () => {
   const { id, key } = await make();
   for (const [method, path] of [["GET", ""], ["GET", "/ledgers"], ["GET", "/ledgers/abc"], ["PUT", `/ledgers/${id}`], ["GET", `/ledgers/${id}/changes`], ["POST", `/ledgers/${id}/nope`], ["GET", `/ledgers/${id}/key`], ["GET", `/ledgers/${id}/lock`], ["GET", `/ledgers/${id}/live/more`], ["GET", "/other"]]) {

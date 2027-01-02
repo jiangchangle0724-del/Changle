@@ -2,26 +2,24 @@
  * 改金额 (Steve, 2026-12-25), in place on the sheet it is opened from: a transfer still to be made, or somebody's
  * statement. What they pay is made less, more, or set to a sum, and somebody else makes up the difference (offset.ts has
  * the sums). It says what comes of it before it is saved: what they then pay, and any other transfer that changes with
- * it. Under an amount, what has been changed on it so far, each with a way to take it off (Changed); and its line under
- * 账目, opened (OffsetSheet).
+ * it. Under an amount, what has been changed on it so far, each with a way to take it off (Changed).
  */
-import { Check, Diff, Split, Trash2, X } from "lucide-react";
+import { Check, Diff, Split, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Lang } from "../i18n";
 import { haptic } from "../lib/sound";
 import { sizeClass } from "../tools/money";
 import { Button } from "../ui/Button";
-import { Sheet } from "../ui/Sheet";
 import { Tabs } from "../ui/Tabs";
 import { useToast } from "../ui/Toast";
-import { balances, coveredBy, headOf, offsetEnds, lateOn, settlement, toMinor, type Expense, type Ledger, type Step } from "./core";
+import { balances, headOf, offsetEnds, lateOn, settlement, toMinor, type Expense, type Ledger, type Step } from "./core";
 import { decimalsOf, money, typed as asTyped } from "./format";
 import { press, totalOf, type Key } from "./input";
 import { dueNow } from "./interest";
-import { calledOf, coverSaid, inList, lessOrMore, nameFor, offsetLine, oneName, stepLine } from "./lines";
+import { coverSaid, inList, lessOrMore, nameFor, offsetLine, oneName, stepLine } from "./lines";
 import { after, offsetOf, WAYS, type Sides, type Told, type Way } from "./offset";
 import { NOTE_MAX } from "./ops";
-import { FromTo, OneFace, Keypad, keepInSight, useRealKeys } from "./parts";
+import { Keypad, keepInSight, useRealKeys } from "./parts";
 import { newId } from "./store";
 import { record } from "./syncing";
 import { say, type Word } from "./words";
@@ -187,6 +185,11 @@ export function Changed({ ledger, told, amount, on, me, lang, mayChange, onOff }
   const [off, setOff] = useState(false);
   // (all there is of it is there for them, or it went the other way before: then between whom, not less or more)
   const plain = amount - told.reduce((sum, t) => sum + t.by, 0) > 0;
+  // (代付: what whoever they pay for owes is more than all of it: then what they are owed themselves comes off, and is said too)
+  const own = (on ?? []).flatMap((end) => {
+    const by = amount - told.reduce((sum, t) => (t.e.covers && headOf(ledger, t.e.payer) === end ? sum + t.by : sum), 0);
+    return by < 0 ? [coverSaid(ledger, [{ who: end, by }], me, lang, end === on![1])] : [];
+  });
   return (
     <>
       <span className="ui-visually-hidden" role="status">
@@ -221,52 +224,13 @@ export function Changed({ ledger, told, amount, on, me, lang, mayChange, onOff }
               </li>
             );
           })}
+          {own.map((line) => (
+            <li key={line}>
+              <span>{line}</span>
+            </li>
+          ))}
         </ul>
       )}
     </>
-  );
-}
-
-/** A changed amount's line under 账目, opened: between whom, how much, why, and taking it off. */
-export function OffsetSheet({ ledger, id, me, lang, mayChange, onRemove, onClose }: { ledger: Ledger; /** the entry open; null: none */ id: string | null; me: string | undefined; lang: Lang; mayChange: boolean; onRemove: (id: string) => void; onClose: () => void }) {
-  const found = ledger.entries.find((e): e is Expense => e.id === id && e.kind === "expense" && !!e.offset && e.gone === undefined);
-  const last = useRef(found);
-  if (found) last.current = found;
-  const e = last.current;
-  const ends = e && offsetEnds(e);
-  // (代付: what it comes to so far)
-  const comes = e?.covers ? coveredBy(ledger, e) : null;
-  const sum = money(Math.abs(comes ?? e?.amount ?? 0), ledger.currency, lang);
-  return (
-    <Sheet
-      open={!!found}
-      onClose={onClose}
-      lang={lang}
-      category="tool"
-      title={e ? (calledOf(e, lang) ?? "") : ""}
-      footer={
-        e &&
-        mayChange && (
-          <Button tone="quiet" size="lg" block icon={e.covers ? Split : Trash2} onClick={() => (onClose(), onRemove(e.id))}>
-            {say(lang, e.covers ? "coverRemove" : "offsetRemove")}
-          </Button>
-        )
-      }
-    >
-      {e && ends && (
-        <div className="split-step">
-          {comes === null ? (
-            <FromTo ledger={ledger} from={ends.from} to={ends.to} />
-          ) : (
-            <span className="split-one-big">
-              <OneFace ledger={ledger} id={ends.to} />
-            </span>
-          )}
-          <p className={`split-figure ${sizeClass(sum)}`}>{sum}</p>
-          <p className="split-note">{offsetLine(e, ledger, me, lang, comes ?? 0)}</p>
-          <p className="split-note">{comes === null ? say(lang, "offsetBody") : say(lang, "coverBody", { who: inList(ledger, headOf(ledger, ends.to), me, lang) })}</p>
-        </div>
-      )}
-    </Sheet>
   );
 }

@@ -837,6 +837,118 @@
   color: var(--color-text-2);
   line-height: var(--leading);
 }
+/* 怎么算出来的 (Worked.tsx): a receipt under a transfer. Each bill a line, its part at the end; two who are one have a
+   face over theirs; then what it comes to, ruled off */
+.split-worked {
+  justify-self: stretch;
+  width: 100%;
+  min-width: 0;
+  text-align: start;
+}
+.split-worked-open {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--r-pill);
+  color: var(--color-text);
+  background: transparent;
+  font: 700 var(--text-sm) / var(--leading-tight) var(--font-text);
+  cursor: pointer;
+}
+.split-worked-open > svg {
+  width: var(--text-md);
+  height: var(--text-md);
+  transition: transform var(--dur-exit) var(--ease-out);
+}
+.split-worked-open[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+.split-worked .split-subhead:has(> .split-worked-open) {
+  margin: 0;
+  text-align: center;
+}
+.split-worked .split-row {
+  min-height: var(--tap-crowded);
+  padding-block: var(--space-2);
+}
+.split-worked .split-row-text > span:not(.split-row-title) {
+  display: block;
+}
+.split-worked .split-note {
+  justify-content: start;
+  margin: var(--space-2) 0 0;
+  text-align: start;
+}
+.split-worked-who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-4) 0 0;
+}
+.split-worked-who > strong {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.split-worked-who > span:last-child {
+  max-width: 60%;
+  font-weight: 700;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.split-worked-who > .split-face {
+  width: var(--space-8);
+  height: var(--space-8);
+  font-size: var(--text-sm);
+}
+.split-worked-sent {
+  border-top: 1px solid var(--color-line-soft);
+}
+.split-worked-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: var(--space-3) 0;
+  border-top: 2px solid var(--color-line);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.split-worked-total small {
+  flex: 1 0 100%;
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+.split-worked-total > strong {
+  flex: none;
+}
+/* (several transfers make it up: this one in the page's own voice, the others quiet) */
+.split-worked-made {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.split-worked-made > li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading);
+  font-variant-numeric: tabular-nums;
+}
+.split-worked-made > .is-this {
+  color: var(--color-text);
+  font-weight: 700;
+}
 /* a change that didn't stick: which one, why, what to do, and one button to say it has been read */
 .split-lost {
   margin-top: var(--space-4);
@@ -2215,6 +2327,12 @@ button.split-hero-world:active > .split-turning {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   line-height: var(--leading-tight);
+}
+/* (whatever stands under an amount wraps before it leaves the words beside it no room) */
+.split-row:not(.is-person) > .split-row-amount {
+  max-width: 60%;
+  text-align: end;
+  overflow-wrap: anywhere;
 }
 .split-day .split-row-text {
   grid-template-columns: minmax(0, 1fr);
