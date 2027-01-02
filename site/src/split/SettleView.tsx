@@ -146,12 +146,11 @@ export function SettleView({
   useEffect(() => {
     if (!reminding || !ledgerKey || !onServer) return;
     let live = true;
-    const who = line.from;
-    void makeViewLink(ledger, ledgerKey).then((got) => live && setLink(got && forOne(got, who)));
+    void makeViewLink(ledger, ledgerKey).then((got) => live && setLink(got));
     return () => {
       live = false;
     };
-  }, [reminding, line?.from, ledgerKey, onServer, ledger.id]);
+  }, [reminding, ledgerKey, onServer, ledger.id]);
   const [, setReminded] = useState(0);
   /** how often somebody was reminded from here: how the automatic ones stand is asked again (AutoRemind.tsx) */
   const [sent, setSent] = useState(0);
@@ -560,7 +559,8 @@ export function SettleView({
                 me={me}
                 lang={lang}
                 now={now}
-                link={link}
+                // (the same for everyone in the ledger, and here for the one it is sent to: it opens on what is theirs)
+                link={link && forOne(link, line.from)}
                 mailKey={signedIn && onServer ? ledgerKey : undefined}
                 onSent={onSent}
                 keepMail={keepMail}
