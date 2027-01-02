@@ -177,7 +177,9 @@ folder under `site/src/party/`. TypeScript flags most of what's missing.
 2. **Protocol**: in `site/src/shared/protocol.ts`, add the id to `GameId`, `ONLINE_GAMES` (board
    order) and `ONLINE_MIN`; write its view type (`id: "<id>"`) and add it to `GameView`. `view()`
    builds each phone's own view: whatever must stay secret (words, votes, hands) never goes into
-   another player's view. Lines, sounds or things thrown for fun of the game's own go in `GAME_NOISE`
+   another player's view. Turns go round by `api.next`: once the table has counted off (报数, `docs/briefs/rooms.md`)
+   that is how people really sit, the next one on your left, so in a ring you draw the next seat stands on the left of
+   the one at the bottom. Lines, sounds or things thrown for fun of the game's own go in `GAME_NOISE`
    there, so that the host can turn them off and keep one person quiet.
 3. **Card on the board**: `site/src/games/registry.ts`, the same id in its `GameId` and an entry in
    `GAMES`: its `slug` (its address, changle.ca/g/<slug>: English words joined by `-`, never changed
