@@ -280,12 +280,14 @@ test("changing an order starts with its quantities and a slow refresh leaves edi
     await route.continue();
   });
   const response = page.waitForResponse(endpoint);
-  const qty = page.locator(".items .step-n").first();
+  const qty = page.locator(".items .pic-n").first();
   try {
     await page.locator(`a[href$="?change=${code}"]`).click();
     await expect(page).toHaveURL(url + "?change=" + code);
     await expect(qty).toHaveText("1");
-    await page.locator(".items .step-more").first().click();
+    // (there since the page opened, it's folded: a tap opens it, T240)
+    await page.locator(".items .pic-open").first().click();
+    await page.locator(".items .pic-more").first().click();
     await expect(qty).toHaveText("2");
   } finally {
     resume();

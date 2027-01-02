@@ -220,6 +220,28 @@ h1[tabindex="-1"]:focus {
   font-size: var(--text-sm);
   font-weight: 600;
 }
+/* (T241) an arrow back to the page before, in place of our name; a computer's browser has its own */
+.bar-way {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  margin-left: calc(var(--space-2) * -1);
+  border-radius: var(--r-pill);
+  color: var(--color-text);
+}
+.bar-way + .bar-brand {
+  display: none;
+}
+@media (min-width: 900px) {
+  .bar-way {
+    display: none;
+  }
+  .bar-way + .bar-brand {
+    display: inline-flex;
+  }
+}
 .bar-brand {
   display: inline-flex;
   align-items: center;
@@ -1465,6 +1487,7 @@ a.shop-name {
   transform: scale(0.95);
 }
 .search {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -1492,8 +1515,39 @@ a.shop-name {
 .search input:focus-visible {
   outline: none;
 }
+.search input::placeholder {
+  color: var(--color-text-2);
+  opacity: 1;
+}
 .search-icon {
   flex-shrink: 0;
+}
+/* what there is to look for, a word at a time where the placeholder stands (T243, ui/Hints.tsx): each comes up into its place */
+.search-hint {
+  position: absolute;
+  inset: 0 var(--space-4) 0 calc(var(--space-4) + 20px + var(--space-2));
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  color: var(--color-text-2);
+  font-size: var(--text-md);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.search-hint > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .search-hint > span {
+    animation: hint-in var(--dur-emphasis) var(--ease-out);
+  }
+}
+@keyframes hint-in {
+  from {
+    opacity: 0;
+    transform: translateY(60%);
+  }
 }
 /* (a row that stays where it is: no sticky strip's own backing, so a shop's page shows its tint behind it) */
 .home-kinds {
@@ -2454,6 +2508,40 @@ a.shop-name {
   margin-left: calc(var(--space-2) * -1);
 }
 
+/* 回到顶部 (T244, ui/Up.tsx): over the bar along the foot, on the way back up a long page */
+.up {
+  position: fixed;
+  bottom: calc(var(--safe-bottom) + var(--tap-crowded) + var(--space-6));
+  left: 50%;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--tap);
+  padding: 0 var(--space-4);
+  border-radius: var(--r-pill);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-float);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  visibility: hidden;
+  opacity: 0;
+  transform: translate(-50%, var(--space-3));
+  transition:
+    transform var(--dur-enter) var(--ease-out),
+    opacity var(--dur-enter) var(--ease-out),
+    visibility var(--dur-enter);
+}
+.up[data-on] {
+  visibility: visible;
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.up[data-on]:active {
+  transform: translate(-50%, 0) scale(0.96);
+}
+
 /* ---------- the cart ---------- */
 .dock {
   position: fixed;
@@ -3038,6 +3126,16 @@ button.choice .choice-what {
   font-family: var(--font-display);
   font-size: var(--text-xl);
   font-weight: 700;
+}
+/* (T245) what came off, in a word beside the total's name */
+.sums-off {
+  margin-inline-start: var(--space-2);
+  padding: 2px var(--space-2);
+  border-radius: var(--r-pill);
+  background: color-mix(in oklab, var(--color-success) 22%, var(--color-paper));
+  color: color-mix(in oklab, var(--color-success) 42%, var(--night));
+  font-size: var(--text-sm);
+  white-space: nowrap;
 }
 .pay-how {
   gap: var(--space-2);
@@ -5056,6 +5154,10 @@ button.choice .choice-what {
   right: var(--side);
   z-index: 2;
 }
+.page-cover .bar > .bar-way {
+  margin-left: 0;
+}
+.page-cover .bar > .bar-way,
 .page-cover .bar-brand,
 .page-cover .bar-lang,
 .page-cover .bar-share {
@@ -5098,14 +5200,16 @@ button.choice .choice-what {
   background: color-mix(in oklab, var(--color-bg) 92%, transparent);
   -webkit-backdrop-filter: var(--blur-glass);
   backdrop-filter: var(--blur-glass);
+  visibility: hidden;
   opacity: 0;
-  pointer-events: none;
   transform: translate(-50%, -100%);
   transition:
     transform var(--dur-enter) var(--ease-out),
-    opacity var(--dur-enter) var(--ease-out);
+    opacity var(--dur-enter) var(--ease-out),
+    visibility var(--dur-enter);
 }
 .mini-on {
+  visibility: visible;
   opacity: 1;
   transform: translate(-50%, 0);
 }
@@ -5202,6 +5306,34 @@ button.choice .choice-what {
   box-shadow: none;
   color: var(--on-press);
 }
+/* 全部分类 (T247, Tabs.tsx), last in the row where a menu has many parts: it stays at the right, and they go by under it */
+.tabs-line:has(> .tab-all) {
+  padding-right: 0;
+}
+.tab-all {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  min-width: calc(var(--tap) + var(--side) - var(--space-2));
+  min-height: var(--tap-crowded);
+  margin-left: auto;
+  padding-right: calc(var(--side) - var(--space-2));
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+.tab-all::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 100%;
+  bottom: var(--space-1);
+  width: var(--space-6);
+  background: linear-gradient(to left, var(--color-bg), transparent);
+  pointer-events: none;
+}
 .tab-ink {
   --ink-x: 0;
   --ink-w: 0;
@@ -5282,54 +5414,152 @@ button.choice .choice-what {
   overflow: hidden;
   box-shadow: var(--shadow-flat);
 }
-/* on a picture: the add button is a paper circle on its corner; once it holds some, a pill of ink
-   along the picture's foot, opening out from where the circle was */
+/* the way into the cart on a picture's corner (T240): a small round + of paper, drawn smaller than what takes the tap */
 .item-pic .add,
-.item-pic .stepper {
+.item-pic .pic-step {
   position: absolute;
-  right: 0;
-  bottom: calc(var(--space-2) * -1);
+  right: var(--space-1);
+  bottom: var(--space-1);
 }
-.item-pic .add {
+.item-pic .add,
+.good-buy .add {
   min-width: var(--tap);
   height: var(--tap);
   padding: 0;
+  background: none;
+  color: var(--night);
+  isolation: isolate;
+}
+.good-buy .add {
+  position: relative;
+}
+.item-pic .add::before,
+.good-buy .add::before {
+  content: "";
+  position: absolute;
+  inset: var(--space-1);
+  z-index: -1;
+  border-radius: var(--r-pill);
   background: var(--color-paper);
   box-shadow: var(--shadow-float);
+}
+/* (so much of it is in the cart: its weight, or how many of its options) */
+.item-pic .add-has,
+.good-buy .add-has {
+  padding: 0 var(--space-4);
+  box-shadow: none;
+  color: var(--on-press);
+}
+.item-pic .add-has::before,
+.good-buy .add-has::before,
+.item .add.add-waits::before {
+  background: var(--press);
+}
+/* …tapped, it opens into less, how many, more: a small capsule of paper. Looked past, that folds to the number, in ink, where
+   the + was (ui/PicStepper.tsx). What's drawn is smaller than what takes the tap. */
+.pic-step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: calc(var(--tap) * 2 + var(--space-6));
+  /* (a menu's picture is hardly wider: it stays inside) */
+  max-width: calc(100% - var(--space-2));
+  height: var(--tap);
   color: var(--night);
+  isolation: isolate;
 }
-.item-pic .add-has {
-  padding: 0 var(--space-3);
-  background: var(--press);
+.pic-step::before {
+  content: "";
+  position: absolute;
+  inset: var(--space-1);
+  z-index: -1;
+  border-radius: var(--r-pill);
+  background: var(--color-paper);
   box-shadow: var(--shadow-float);
-  color: var(--on-press);
 }
-.item-pic .stepper {
-  left: calc(var(--space-2) * -1);
-  justify-content: space-between;
+.pic-less,
+.pic-more {
+  display: grid;
+  flex: 0 0 var(--tap);
+  place-items: center;
+  height: var(--tap);
+  color: inherit;
+}
+.pic-more:disabled {
+  color: var(--color-text-3);
+}
+.pic-n {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-sm);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+.pic-step:not([data-open]) {
+  color: var(--on-press);
+  pointer-events: none;
+}
+.pic-step:not([data-open])::before {
+  left: calc(100% - var(--tap) + var(--space-1));
   background: var(--press);
-  box-shadow: var(--shadow-float);
-  color: var(--on-press);
 }
-.item-pic .step,
-.item-pic .step-more {
+.pic-step:not([data-open]) :is(.pic-less, .pic-more) {
+  visibility: hidden;
+  opacity: 0;
+}
+.pic-step:not([data-open]) .pic-n {
+  transform: translateX(calc(50% + var(--tap) / 2));
+}
+.pic-open {
+  position: absolute;
+  top: 0;
+  right: 0;
   width: var(--tap);
   height: var(--tap);
-  background: none;
-  color: var(--on-press);
+  border-radius: var(--r-pill);
+  pointer-events: auto;
 }
-.item-pic .step-more:disabled {
-  color: color-mix(in oklab, var(--on-press) 40%, transparent);
-}
-.item-pic .stepper-new {
-  animation: open-out var(--dur-emphasis) var(--ease-out);
-}
-@keyframes open-out {
-  from {
-    clip-path: inset(0 0 0 calc(100% - var(--tap)) round var(--r-pill));
+@media (prefers-reduced-motion: no-preference) {
+  .pic-step::before {
+    transition:
+      left var(--dur-enter) var(--ease-out),
+      background-color var(--dur-exit) var(--ease-out);
   }
-  to {
-    clip-path: inset(0 round var(--r-pill));
+  .pic-n {
+    transition: transform var(--dur-enter) var(--ease-out);
+  }
+  .pic-less,
+  .pic-more {
+    transition:
+      opacity var(--dur-exit) var(--ease-out),
+      transform var(--dur-press) var(--ease-out);
+  }
+  /* (folding, they fade before they're gone; opened, they're there at once, for the keyboard that opened them too) */
+  .pic-step:not([data-open]) :is(.pic-less, .pic-more) {
+    transition:
+      opacity var(--dur-exit) var(--ease-out),
+      visibility var(--dur-exit);
+  }
+  .pic-less:active,
+  .pic-more:active:not(:disabled) {
+    transform: scale(0.85);
+  }
+  /* (put in just now: it grows out of the + that was tapped) */
+  .pic-step-new::before {
+    animation: pic-open var(--dur-enter) var(--ease-out);
+  }
+  .pic-step-new .pic-less {
+    animation: fade var(--dur-enter) var(--ease-out);
+  }
+  .pic-step-new .pic-n {
+    animation: pop-in var(--dur-enter) var(--ease-pop);
+  }
+}
+@keyframes pic-open {
+  from {
+    left: calc(100% - var(--tap) + var(--space-1));
   }
 }
 /* (no picture: a quiet round +, the same as on a shop's page) */
@@ -7224,6 +7454,10 @@ button.choice .choice-what {
   color: var(--night);
   font-size: var(--text-sm);
 }
+/* (a word of it that's a button: as tall and wide to a finger as any, and in the line as the other words are) */
+.demo-note > .link-btn {
+  margin: calc(var(--space-3) * -1) calc(var(--space-2) * -1);
+}
 .dock-ink .btn-primary:disabled {
   background: var(--color-raised);
   color: var(--color-text-2);
@@ -7892,7 +8126,7 @@ button.choice .choice-what {
   min-height: var(--tap);
   padding-right: calc(var(--tap) + var(--space-3));
 }
-.good-row.good-plain:has(.stepper) .good {
+.good-row.good-plain:has(.pic-step) .good {
   padding-right: calc(var(--pic) + var(--space-4));
 }
 /* large, sideways, the next one looking in: the first shelf of a shop's page */
@@ -8105,7 +8339,7 @@ button.choice .choice-what {
   justify-content: flex-end;
   width: 100%;
   aspect-ratio: 1;
-  padding: var(--space-2);
+  padding: var(--space-1);
   pointer-events: none;
 }
 .good-buy > * {
@@ -8119,8 +8353,6 @@ button.choice .choice-what {
   right: 0;
   left: auto;
   width: var(--pic);
-  padding: 0;
-  margin: var(--space-1) calc(var(--space-1) * -1) 0 0;
 }
 .good-row.good-plain .good-buy {
   top: 0;
@@ -8129,60 +8361,11 @@ button.choice .choice-what {
   aspect-ratio: auto;
   margin: 0;
 }
-.good-buy .add {
-  min-width: var(--tap);
-  height: var(--tap);
-  padding: 0;
-  background: var(--color-paper);
-  box-shadow: var(--shadow-float);
-  color: var(--night);
-}
-.good-buy .add-has {
-  padding: 0 var(--space-3);
-  background: var(--press);
-  color: var(--on-press);
-}
-.good-plain .good-buy .add {
+/* (no picture: a quiet grey one, on the row itself) */
+.good-plain .good-buy .add:not(.add-has)::before,
+.good-plain .good-buy .pic-step[data-open]::before {
   background: var(--color-raised);
   box-shadow: none;
-}
-.good-plain .good-buy .add-has {
-  background: var(--press);
-}
-.good-buy .stepper {
-  justify-content: space-between;
-  width: 100%;
-  max-width: 11rem;
-  background: var(--press);
-  box-shadow: var(--shadow-float);
-  color: var(--on-press);
-}
-.good-buy .step,
-.good-buy .step-more {
-  flex: 0 0 var(--tap);
-  width: var(--tap);
-  height: var(--tap);
-  background: none;
-  color: var(--on-press);
-}
-.good-buy .step-n {
-  flex: 1 1 0;
-  min-width: 0;
-  padding: 0;
-}
-.good-buy .step-more:disabled {
-  color: color-mix(in oklab, var(--on-press) 40%, transparent);
-}
-.good-buy .stepper-new {
-  animation: fade var(--dur-enter) var(--ease-out);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .good-buy .stepper-new {
-    animation: open-out var(--dur-emphasis) var(--ease-out);
-  }
-  .good-buy .stepper-new .step-n {
-    animation: pop-in var(--dur-emphasis) var(--ease-pop);
-  }
 }
 /* sold out: greyed, with a word on its picture */
 .good-out .good-pic img {
@@ -8216,7 +8399,7 @@ button.choice .choice-what {
   color: var(--color-text);
 }
 /* (− 1 + stands along the picture's foot: nothing looks out from behind it) */
-.good-cell:has(.stepper) .good-tag-said {
+.good-cell:has(.pic-step) .good-tag-said {
   display: none;
 }
 .medal-place {
@@ -8258,6 +8441,9 @@ button.choice .choice-what {
 
 /* ---------- a good's own page (GoodPage.tsx), as a shop's product page is on Shopify or Taobao ---------- */
 /* its pictures, square, edge to edge under the bar: all of each, on a blur of itself */
+.detail-side {
+  display: contents;
+}
 .detail-media {
   position: relative;
   margin: 0 calc(var(--side) * -1);
@@ -8528,19 +8714,27 @@ button.choice .choice-what {
 .fill-pic .good-initial {
   font-size: var(--text-2xl);
 }
+/* (the same small + as on a picture anywhere: drawn smaller than what takes the tap) */
 .fill-add {
   position: absolute;
-  right: var(--space-1);
-  bottom: var(--space-1);
+  right: 0;
+  bottom: 0;
   display: grid;
   place-items: center;
   width: var(--tap);
   height: var(--tap);
-  border-radius: var(--r-pill);
-  background: var(--color-sheet);
-  box-shadow: var(--shadow-float);
-  color: var(--color-text);
+  color: var(--night);
+  isolation: isolate;
   transition: transform var(--dur-exit) var(--ease-out);
+}
+.fill-add::before {
+  content: "";
+  position: absolute;
+  inset: var(--space-1);
+  z-index: -1;
+  border-radius: var(--r-pill);
+  background: var(--color-paper);
+  box-shadow: var(--shadow-float);
 }
 .fill-add:active {
   transform: scale(0.9);
@@ -19727,8 +19921,14 @@ div:has(> .gift-stage) + .gift-hint {
     gap: 0 var(--space-12);
     padding-bottom: var(--space-12);
   }
-  .page-room.page-good > .detail-media {
+  /* (a browser lets what's sticky in a grid go on past its row, over what comes after it: this is as tall as the row, and it
+     stays in this, T248) */
+  .page-room.page-good > .detail-side {
+    display: block;
     grid-column: 1;
+    align-self: stretch;
+  }
+  .page-room.page-good .detail-media {
     position: sticky;
     top: calc(var(--head) + var(--space-2));
     margin: var(--space-2) 0 0;
@@ -19760,6 +19960,9 @@ div:has(> .gift-stage) + .gift-hint {
   .page-room.page-good > .detail-more {
     margin: var(--space-12) 0 0;
     padding: 0;
+  }
+  .page-room.page-good > .foot {
+    margin-top: var(--space-8);
   }
 
   /* 开店: what it is and the way in beside the film of it at work; then three steps side by side, what comes with a

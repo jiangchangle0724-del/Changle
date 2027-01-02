@@ -23,7 +23,7 @@ test("an order being changed, its page unable to come: asked again, it comes wit
   await expect(page.locator(".empty h1")).toHaveText(DOWN);
   await page.unroute(goods);
   await page.getByRole("button", { name: "再试一次" }).click();
-  await expect(page.locator(".item", { hasText: "五常大米" }).locator(".stepper")).toContainText("2");
+  await expect(page.locator(".item", { hasText: "五常大米" }).locator(".pic-n")).toHaveText("2");
   await expect(page.locator(".dock")).toBeVisible();
 });
 

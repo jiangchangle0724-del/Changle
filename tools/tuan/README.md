@@ -296,10 +296,10 @@ sheet on top (`Sheet` in `ui/common.tsx`). `a11y.spec.ts` asks axe for these as 
 A group buy's page reads like a delivery app's menu (Steve, 2026-11-29: "高级版 Uber Eats"). The
 first picture of its goods runs across the top and drifts slower than the page as it scrolls
 (scroll-driven, where the browser has it); the page's card slides over it on round shoulders, and
-past the title a slim bar at the top says which group buy it is and how long is left. The sections
+past the title a slim bar at the top says which group buy it is and how long is left (`ui/Mini.tsx`). The sections
 are words in a row with a line under the one in view that slides along to the next. Each row is
 words on the left and the picture on the right, the way into the cart a paper circle on its corner
-that opens out into a pill of ink; an item without a picture has none, as on a menu. What's sold is in the first
+that opens out into less, how many and more (从 Uber Eats 学来的, below); an item without a picture has none, as on a menu. What's sold is in the first
 screen (T139): whose it is and how many are in share a line, and what only matters once somebody has ordered (邀请有礼)
 waits under the goods. The cart is a
 bar of ink floating above the foot of the page. Motion, all of it skipped with reduced motion:
@@ -349,9 +349,8 @@ its closing time is `STORE_CLOSES` (2100, a whole minute in Vancouver, so the ed
 gives it back exactly), kept with its list off whatever a change sends. It pauses rather than
 closes. Its goods are the first part of the shop's page (a look saved before goods were a part
 shows them first: looks carry a version), as a grid of tiles that each open the goods' page with
-that item's details (`?item=`) and go into the cart from their picture's corner, a paper + and then
-a pill of ink with − and + (goods sold by weight: the + opens their details, where the weight is
-chosen). It's the goods' page's own cart, kept on the phone, so the cart bar on the shop's page opens
+that item's details (`?item=`) and go into the cart from their picture's corner, a paper + that opens
+into − and + (goods sold by weight: the + opens their details, where the weight is chosen). It's the goods' page's own cart, kept on the phone, so the cart bar on the shop's page opens
 what's in it there (`ui/ShopCart.tsx`, below) or goes straight to its checkout (`?go=checkout`), and
 back from that finds the cart as it was. Home's finds are goods with pictures from the shops shown there, a few a shop: a grid, or past four a row that scrolls sideways so the shops and group buys stay near. The
 goods' page says 随时下单 where a group buy says when it closes. For the merchant, its orders open on
@@ -383,7 +382,8 @@ buy's page and its checkout do without it (T158).
 
 Checkout (`ui/Checkout.tsx`) is a script of its own too (T189): most of who opens a group buy's link in WeChat looks at
 the goods first, and what they wait for is 10 KB lighter without it. It's asked for as soon as the cart has something in
-it (and with the other usual pages, once the phone is idle), so it's there by the time 去结算 is tapped. An address that
+it (and with the other usual pages, once the phone is idle), so it's there by the time 去结算 is tapped. So are the cart's
+sheet, a good's details and the rules of a deal (`ui/CartSheet.tsx`, `ui/Look.tsx`, `ui/How.tsx`, T242). An address that
 opens at checkout (`?go=checkout`, `?go=again`, `?change=`: `buyerScript`) brings both. With no network for it, checkout says so and can be
 asked for again. That takes an address of its own (`src/client/again.ts`, which every page and every sheet fetched later goes
 through; a rule in `design.test.mjs` sees to it): most browsers remember a script that failed, and don't ask for it twice while the page is open (Chrome until late
@@ -845,7 +845,7 @@ set in its editor:
   than the best one they reach ("再买 $16.50 就能用减 $5.00 的券"), whichever needs less. Under it, a
   row of goods not in the cart yet that can be had (`fillOrder`): the ones one tap of fills it
   first, the nearest above it first, then the biggest short of it, eight at most; each picture has
-  its + on it. Reached, the row goes.
+  its + on it. Reached, the row says what goes with the cart (再加点什么, T242).
 * **我的券** (Steve's "都要", 2026-12-03): 我的 lists the coupons kept on the phone, as they stand
   (`POST /tuan/api/coupons/look`, the last 40 group buys with any, ten codes each): each a ticket
   with what it takes off, from how much, whose it is (the shop, and a group buy's title and the time
@@ -2057,13 +2057,43 @@ parts has no such row, so its days still are one. A part tapped is the lit one a
 ## 在店铺页就能看购物车，返回就是刚才那一页
 
 What's in the cart opens over the shop's own page (T141, `ui/ShopCart.tsx`, `tests/e2e/shop-cart.spec.ts`), as on a group
-buy's: more or less of each, what a little more would take off and the goods on the page that fill it, all of it out and back
-in, and checkout. Before, the bar went to another page of the same goods, whose own bar had to be tapped to see it.
+buy's (`ui/CartSheet.tsx`, one for both): more or less of each, what a little more would take off and the goods on the page
+that fill it, all of it out and back in, and checkout. Before, the bar went to another page of the same goods, whose own bar
+had to be tapped to see it.
 
 Back goes where a person came from. 去结算 tapped on another of this app's pages (a shop's, the carts', an order's) is that
 tap's own step (`tapped` in `ui/Offer.tsx`: the step says which page was before it), so back from checkout is that page; a link
 from outside still has the goods behind it. An order placed takes checkout's step: back from it is the shop or the group buy,
 not a checkout with nothing left in it.
+
+## 从 Uber Eats 学来的
+
+Steve recorded himself ordering on Uber Eats ("从全方位的角度去学习他们专业的软件", 2027-01-01). It was gone through a frame
+at a time beside our own pages. What was better there is here now, in our own look: its manners, never its pictures, words or
+marks. What was as good already stays (a page comes up from the foot and a step towards paying from the right; back is the
+same the other way, and the list is where it was left). What makes people wait wasn't taken (grey shapes for a second or two
+at every tap: ours opens with what's known), nor the page between the cart and checkout that asks for a second order.
+`tests/e2e/browse.spec.ts`, `tests/also.test.ts`, `tests/hints.test.ts`.
+
+- **How many, on the picture** (T240, `ui/PicStepper.tsx`; home, a shop's page, a group buy's). The + is small (36 px drawn,
+  44 to tap), so the food is what's seen. Tapped, it opens along the picture's foot into less, how many and more, the + still
+  under the finger; the last one's less is a bin. Once the page is scrolled on, that folds to the number in ink, and a tap on
+  the number opens it again. It doesn't fold while a keyboard is on it, nor in the moment after a tap, when the page may be
+  moving the tile clear of the cart's bar (`fly.ts`).
+- **The way back, at the top left** (T241, `WayBack` in `ui/common.tsx`, `ui/Mini.tsx`), for who came from a page of ours: over the
+  picture, and in the slim bar that says whose page it is, which a good's page has as well. An app on a phone's home screen has
+  no arrow of its own. Who came by a link has our name there, and a computer's browser has its own arrow.
+- **再加点什么** (T242, `goesWith` in `src/engine/also.ts`): where nothing's short of a deal, the cart says what goes with what's in
+  it. First goods of another part than the cart's, and no dearer than its dearest (a soup or a side, with the dumplings); then
+  what most people have had; then as the shop lists them. One of each name, and only what can be had on a day all of the cart can.
+- **The search says what there is** (T243, `ui/Hints.tsx`, `hintsOf` in `src/engine/hints.ts`): home's empty field says a word of its
+  own, then the names of goods that are really here, one a shop in turn, each for three seconds; the search key looks for the
+  one it says. It stays while the field is in use, and with reduced motion it says only its own.
+- **回到顶部** (T244, `ui/Up.tsx`; home, 商家): two screens down, and only on the way back up.
+- **Checkout** (T245, T246): each way says what it costs where it's chosen (免费, +$8, +$5 起, or 看地区 where some areas are free), and
+  all that came off stands in green beside the total. Nothing is said where nothing costs anything, or nothing came off.
+- **All of a menu's parts** (T247, `ui/Tabs.tsx`): from seven on, the row ends in a button for a list of them, with how many goods
+  each has. One chosen there comes up under the row, as from the row itself.
 
 ## 店铺封面
 

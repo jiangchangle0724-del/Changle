@@ -4,13 +4,19 @@
 // keep the lit one in sight: the page keeps its place.
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { inkTo } from "./common";
+import { t } from "../i18n";
+import { IconRows, inkTo, Sheet } from "./common";
+import { onBody } from "./onbody";
+
+/** From so many sections on, the row ends in a way to see them all at once (T247): by the row alone, the last is many swipes away. */
+const MANY = 7;
 
 const smooth = (): ScrollBehavior => (matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth");
 
-/** `ids`: the sections' elements, in the order of `names`. `children`: what stands before them in the row, and stays there. */
-export function SectionTabs({ names, ids, label, children }: { names: string[]; ids: string[]; label: string; children?: ComponentChildren }) {
+/** `ids`: the sections' elements, in the order of `names`. `counts`: how many goods each has. `children`: what stands before them in the row, and stays there. */
+export function SectionTabs({ names, ids, counts, label, children }: { names: string[]; ids: string[]; counts?: number[]; label: string; children?: ComponentChildren }) {
   const [lit, setLit] = useState(0);
+  const [all, setAll] = useState(false);
   const strip = useRef<HTMLElement>(null);
   const ink = useRef<HTMLSpanElement>(null);
   const restoring = useRef<number | undefined>(history.state?.rows?.sections);
@@ -65,9 +71,10 @@ export function SectionTabs({ names, ids, label, children }: { names: string[]; 
       row.scrollLeft = restoring.current;
       return;
     }
-    // (the middle of what's left of the row, beside what stays before the names)
+    // (the middle of what's left of the row, between what stays before the names and what stays after them)
     const before = (ink.current?.previousElementSibling as HTMLElement | null)?.offsetWidth ?? 0;
-    row.scrollTo({ left: on.offsetLeft - before - (row.clientWidth - before - on.offsetWidth) / 2, behavior: smooth() });
+    const after = row.querySelector<HTMLElement>(".tab-all")?.offsetWidth ?? 0;
+    row.scrollTo({ left: on.offsetLeft - before - (row.clientWidth - before - after - on.offsetWidth) / 2, behavior: smooth() });
   }, [lit, names.join("\n")]);
 
   const goTo = (at: number) => {
@@ -85,6 +92,35 @@ export function SectionTabs({ names, ids, label, children }: { names: string[]; 
           {name}
         </button>
       ))}
+      {names.length >= MANY && (
+        <button type="button" class="tab-all" aria-label={t("partsAll")} aria-haspopup="dialog" onClick={() => setAll(true)}>
+          <IconRows />
+        </button>
+      )}
+      {all &&
+        onBody(
+          <Sheet title={t("partsAll")} onClose={() => setAll(false)}>
+            <ul class="mine">
+              {names.map((name, at) => (
+                <li key={ids[at]}>
+                  <button
+                    type="button"
+                    class="row-btn"
+                    aria-current={lit === at ? "true" : undefined}
+                    onClick={() => {
+                      setAll(false);
+                      // (once the sheet has given its step of the history back: the page keeps its place till then)
+                      setTimeout(() => goTo(at));
+                    }}
+                  >
+                    <span class="mine-what">{lit === at ? <strong>{name}</strong> : name}</span>
+                    {counts && <span class="hint">{counts[at]}</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Sheet>,
+        )}
     </nav>
   );
 }

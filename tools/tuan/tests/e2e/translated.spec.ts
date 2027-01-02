@@ -79,7 +79,7 @@ for (const how of ["for", "beside", "texts"] as const)
     await page.getByRole("button", { name: "加一份 五常大米 10kg" }).click();
     await reads(dock).toContain("$38.00");
     const more = page.locator(".items").getByRole("button", { name: "增加 五常大米 10kg" });
-    const many = page.locator(".item", { hasText: "五常大米 10kg" }).locator(".stepper");
+    const many = page.locator(".item", { hasText: "五常大米 10kg" }).locator(".pic-n");
     await more.click();
     await expect(many).toHaveText("[2]");
     await more.click();
@@ -118,9 +118,9 @@ for (const how of ["for", "texts"] as const)
     await page.getByRole("button", { name: "中文" }).click();
     await expect(page.getByRole("button", { name: "English" })).toBeVisible();
     await page.getByRole("button", { name: "加一份 五常大米 10kg" }).click();
-    await expect(rice.locator(".stepper")).toHaveText("1");
+    await expect(rice.locator(".pic-n")).toHaveText("1");
     await page.locator(".items").getByRole("button", { name: "增加 五常大米 10kg" }).click();
-    await expect(rice.locator(".stepper")).toHaveText("2");
+    await expect(rice.locator(".pic-n")).toHaveText("2");
     await expect(page.locator(".dock")).toContainText("$76.00");
     expect(broke).toEqual([]);
   });

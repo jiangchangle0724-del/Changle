@@ -465,7 +465,7 @@ function Asking({ page, kind: askedKind, like: askedLike, onAgain }: { page: Cus
           </Step>
           {shop.demo && (
             <p class="demo-note" role="note">
-              {t("demoCheckout")}
+              {t("demoCheckout")}{" "}
               {whoOpen && (
                 <button
                   type="button"

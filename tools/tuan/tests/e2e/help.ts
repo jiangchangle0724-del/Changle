@@ -200,6 +200,21 @@ export async function openDay(root: Page | Locator, n: number): Promise<Locator>
   return open.nth(n - left);
 }
 
+/**
+ * One more or one less of a good, on its picture (T240, src/client/ui/PicStepper.tsx): how many are in the cart
+ * folds to a number once the page is scrolled on, and a tap on that opens it again. `what` is the button's word,
+ * with the good's name: 增加 大米.
+ */
+export async function step(within: Page | Locator, what: string): Promise<void> {
+  const name = what.slice(what.indexOf(" ") + 1);
+  const button = within.getByRole("button", { name: what, exact: true });
+  const folded = within.getByRole("button", { name: new RegExp(`(改数量 |Change how many: )${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`) });
+  await expect(async () => {
+    if (await folded.count()) await folded.first().click({ timeout: 2000 });
+    await button.first().click({ timeout: 2000 });
+  }).toPass({ timeout: 20_000 });
+}
+
 /** A part of the editor folded to a row (T95, src/client/ui/Editor.tsx), opened by its name. */
 export async function unfold(page: Page, name: string): Promise<void> {
   const fold = page.locator("details.fold").filter({ has: page.locator("summary strong", { hasText: new RegExp(`^${name}$`) }) });

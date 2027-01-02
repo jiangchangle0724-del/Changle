@@ -1,7 +1,7 @@
 // A good's tile on home has a + (T130): into the cart from where it stands. What's added flies to 购物车 along the bottom,
 // which counts it; the shop's page and the cart have it (one that needs choosing first: choose.spec.ts). Made-up shops only.
 import { expect, test, type Page } from "@playwright/test";
-import { fits, phone, putAway, shopOf, start, still, storeOf, word } from "./help.ts";
+import { fits, phone, putAway, shopOf, start, step, still, storeOf, word } from "./help.ts";
 
 test.afterEach(putAway);
 const tile = (page: Page, name: string) => page.locator(".home-all .good-cell", { hasText: name });
@@ -25,10 +25,10 @@ for (const width of [320, 390])
 
     await polish.getByRole("button", { name: `加一份 甲油 ${w}` }).click();
     await expect(page).toHaveURL("/tuan/?kind=salon");
-    await expect(polish.locator(".step-n")).toHaveText("1");
+    await expect(polish.locator(".pic-n")).toHaveText("1");
     await expect(badge(page)).toHaveText("1");
-    await polish.getByRole("button", { name: `增加 甲油 ${w}` }).click();
-    await expect(polish.locator(".step-n")).toHaveText("2");
+    await step(polish, `增加 甲油 ${w}`);
+    await expect(polish.locator(".pic-n")).toHaveText("2");
     // (how many different goods, not how many of each)
     await expect(badge(page)).toHaveText("1");
     await tile(page, `发圈 ${w}`).getByRole("button", { name: `加一份 发圈 ${w}` }).click();
@@ -47,9 +47,9 @@ for (const width of [320, 390])
     await expect(badge(page)).toHaveText("1");
     await page.goBack();
     await expect(tile(page, `发圈 ${w}`).getByRole("button", { name: `加一份 发圈 ${w}` })).toBeVisible();
-    await expect(polish.locator(".step-n")).toHaveText("2");
-    await polish.getByRole("button", { name: `减少 甲油 ${w}` }).click();
-    await polish.getByRole("button", { name: `减少 甲油 ${w}` }).click();
+    await expect(polish.locator(".pic-n")).toHaveText("2");
+    await step(polish, `减少 甲油 ${w}`);
+    await step(polish, `减少 甲油 ${w}`);
     await expect(polish.getByRole("button", { name: `加一份 甲油 ${w}` })).toBeVisible();
     await expect(badge(page)).toHaveCount(0);
   });
@@ -61,20 +61,20 @@ test("only so many as there are; the only option there is needs no choosing; a s
   await page.goto("/tuan/?kind=salon");
   const few = tile(page, `限量 ${w}`);
   await few.getByRole("button", { name: `加一份 限量 ${w}` }).click();
-  await few.getByRole("button", { name: `增加 限量 ${w}` }).click();
-  await expect(few.locator(".step-n")).toHaveText("2");
+  await step(few, `增加 限量 ${w}`);
+  await expect(few.locator(".pic-n")).toHaveText("2");
   await expect(few.getByRole("button", { name: `增加 限量 ${w}` })).toBeDisabled();
   const lone = tile(page, `香包 ${w}`);
   await expect(lone.locator(".good-name")).toHaveText(`香包 ${w} · 小号`);
   await lone.getByRole("button", { name: `加一份 香包 ${w} · 小号` }).click();
-  await expect(lone.locator(".step-n")).toHaveText("1");
+  await expect(lone.locator(".pic-n")).toHaveText("1");
   await expect(badge(page)).toHaveText("2");
   // (sold out: found by a search, with nothing to tap)
   await page.goto("/tuan/");
   await page.getByRole("searchbox").fill(`没了 ${w}`);
   const gone = page.locator("section[aria-labelledby='home-goods'] .good-cell");
   await expect(gone).toHaveCount(1);
-  await expect(gone.locator(".add, .stepper")).toHaveCount(0);
+  await expect(gone.locator(".add, .pic-step")).toHaveCount(0);
 });
 
 test("what's added flies to 购物车: along the bottom on a phone, in the header on a computer; with reduced motion it's just there", async ({ browser, request }) => {
@@ -142,7 +142,7 @@ test("a tap the moment it's drawn is heard: + on a tile, and English", async ({ 
     }).observe(document, { subtree: true, childList: true });
   }, `加一份 甲油 ${w}`);
   await page.goto("/tuan/?kind=salon");
-  await expect(tile(page, `甲油 ${w}`).locator(".step-n")).toHaveText("1");
+  await expect(tile(page, `甲油 ${w}`).locator(".pic-n")).toHaveText("1");
   await expect(badge(page)).toHaveText("1");
   await page.goto("/tuan/shops#words");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Shops");

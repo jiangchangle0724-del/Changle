@@ -221,9 +221,9 @@ test.describe("13 · the shop's first screen", () => {
       // The product link and the add button need distinct hit targets, including in WebKit.
       await first.locator("a.good").click({ trial: true, timeout: 3000 });
       await add.click();
-      await expect(first.locator(".step-n")).toHaveText("1");
+      await expect(first.locator(".pic-n")).toHaveText("1");
       expect(await page.evaluate(() => scrollY)).toBe(0);
-      const animation = await first.locator(".stepper").evaluate(el => {
+      const animation = await first.locator(".pic-step").evaluate(el => {
         const style = getComputedStyle(el);
         return [style.animationName, style.animationDuration, style.animationTimingFunction, style.animationIterationCount];
       });
@@ -234,7 +234,7 @@ test.describe("13 · the shop's first screen", () => {
         expect(animation[3]).toBe("1");
       } else expect(animation[0]).toBe("fade");
       await expect(page.locator(".dock-total")).toHaveText("$12.50");
-      await first.locator(".step").first().click();
+      await first.locator(".pic-less").click();
       await expect(page.locator(".dock")).toHaveCount(0);
       await page.getByRole("searchbox").fill("Maple");
       await expect(page.locator(".good-name")).toHaveText(["Maple"]);
