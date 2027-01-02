@@ -1,7 +1,7 @@
 import { memo, useLayoutEffect, useRef, type CSSProperties } from "react";
 import { AV_COLORS } from "../../account/Avatar";
 import { CHANGED, useFeel } from "../../online/table/feel";
-import { FeltFace, FeltFire, FeltOff, FeltSkin } from "../../online/table/Felt";
+import { FeltFace, FeltFire, FeltOff, FeltSkin, FeltTape } from "../../online/table/Felt";
 import { UC_ART, type Member } from "./cast";
 import type { Parts, Pose, StageEngine } from "./engine";
 import { Face, type FaceName } from "./Face";
@@ -87,6 +87,7 @@ export const Puppet = memo(function Puppet({
           </div>
           <Face face={face} eyes={eyes} />
           {feel && felt && <FeltFace f={feel} className="uc-felt" />}
+          {who.quiet && !blank && <FeltTape className="uc-felt" />}
           <div className="uc-p-skin">
             {uc ? img("wear/fedora", "uc-wear uc-put-on") : look.role === "judge" ? img("wear/wig", "uc-wear uc-put-on") : hat && !blank ? img(`wear/${hat}`, "uc-wear uc-hat") : null}
             {look.out && img("wear/cage-front", "uc-wear uc-cage")}

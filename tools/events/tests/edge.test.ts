@@ -185,4 +185,28 @@ describe("through the Worker", () => {
       vi.useRealTimers();
     }
   });
+
+  it("a robot gets the whole list, the weekend's and each event; for a mix of the filters nothing is read or drawn", async () => {
+    const meta = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 (compatible; meta-webindexer/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler))";
+    const google = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
+    const phone = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Mobile/15E148 Safari/604.1";
+    vi.useFakeTimers({ now: Date.parse("2026-12-11T20:00:00Z"), toFake: ["Date"] });
+    await env.CACHE.put(LIVE_KEY, JSON.stringify(list("The Robot Show")));
+    const read = vi.spyOn(env.CACHE, "get");
+    try {
+      for (const agent of [meta, google, "Mozilla/5.0 (compatible; Epochal-Search/1.0; +https://crawler.epochal.com)"])
+        for (const mix of ["?lang=zh&day=2026-12-11", "?cat=concerts&lang=en", "?lang=en&day=weekend&q=lights", "?view=map", "?price=free"]) {
+          const { res, text } = await ask(`https://changle.ca/go/${mix}`, { "user-agent": agent });
+          expect([mix, res.status, res.headers.get("x-robots-tag"), text.length < 100]).toEqual([mix, 404, "noindex, nofollow", true]);
+        }
+      expect(read).not.toHaveBeenCalled();
+      for (const whole of ["", "?lang=en", "?lang=zh&day=weekend", "?utm_source=wechat"]) expect([whole, (await ask(`https://changle.ca/go/${whole}`, { "user-agent": meta })).res.status]).toEqual([whole, 200]);
+      // somebody's phone, and what draws a link's picture in a chat
+      for (const agent of [phone, "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)", "TelegramBot (like TwitterBot)", "WhatsApp/2.23.20.0", `${phone} MicroMessenger/8.0.50`, ""])
+        expect([agent, (await ask("https://changle.ca/go/?lang=en&cat=family", agent ? { "user-agent": agent } : {})).res.status]).toEqual([agent, 200]);
+    } finally {
+      read.mockRestore();
+      vi.useRealTimers();
+    }
+  });
 });

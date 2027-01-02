@@ -1,4 +1,4 @@
-import { Check, Crown, Hand, LogOut, Sparkles, Tv, UserCheck, UserPlus, Vote } from "lucide-react";
+import { Check, Crown, Hand, LogOut, MessageCircleMore, MessageCircleOff, Sparkles, Tv, UserCheck, UserPlus, Vote } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useAccount, type PublicUser } from "../../account/AccountContext";
 import { Avatar, seatColor } from "../../account/Avatar";
@@ -86,11 +86,13 @@ function Person({ seat: opened, onClose, onFire }: { seat: SeatView | null; onCl
     window.setTimeout(() => setMood("happy"), 420);
     window.setTimeout(() => setMood("idle"), 1700);
   };
+  // the site owner, at a table somebody else has: nobody asks him to leave, or to be quiet
+  const above = !!seat && !!room?.above?.includes(seat.id);
   // asking for a friend: only of someone with an account, and not when it is settled already
   const ask = uid && uid !== me?.id && (rel === "none" || rel === "received" || status !== "in");
   // 投票请走: for whoever isn't the host; somebody who is here isn't up to one other person
   const others = room?.seats.filter((s) => s.on && !s.watch && s.id !== seat?.id) ?? [];
-  const votes = !isHost && !!seat && seat.id !== mine && others.some((s) => s.id === mine) && (!seat.on || others.length > 1);
+  const votes = !isHost && !above && !!seat && seat.id !== mine && others.some((s) => s.id === mine) && (!seat.on || others.length > 1);
   const wait = !votes ? "" : room?.vote ? (zh ? "正在投一票，投完再说" : "There's a vote on. Wait till it's over") : (room?.spared?.[seat.id] ?? 0) > now() ? (zh ? "刚投过，大家让 TA 留下。过几分钟再问" : "The table has just let them stay. Ask again in a few minutes") : "";
 
   return (
@@ -157,6 +159,22 @@ function Person({ seat: opened, onClose, onFire }: { seat: SeatView | null; onCl
                   {zh ? "庆祝一下" : "Celebrate"}
                 </button>
               )}
+              {/* (the site owner, and somebody else has the table: theirs is the head to take it from) */}
+              {room?.boss && !isHost && seat.id === room.host && (
+                <button
+                  type="button"
+                  className="who-act"
+                  onClick={() => {
+                    act({ a: "takeHost" });
+                    onClose();
+                  }}
+                >
+                  <i>
+                    <Crown aria-hidden="true" />
+                  </i>
+                  {zh ? "我来当主人" : "I'll host"}
+                </button>
+              )}
               {isHost && seat.id !== mine && (
                 <>
                   <button
@@ -179,12 +197,28 @@ function Person({ seat: opened, onClose, onFire }: { seat: SeatView | null; onCl
                     </i>
                     {seat.watch ? (zh ? "变回玩家" : "Play again") : zh ? "当电视" : "Be the TV"}
                   </button>
-                  <button type="button" className="who-act is-out" onClick={() => setSure(true)}>
-                    <i>
-                      <LogOut aria-hidden="true" />
-                    </i>
-                    {ui("kick")}
-                  </button>
+                  {!above && (
+                    <>
+                      <button
+                        type="button"
+                        className="who-act"
+                        aria-pressed={!!seat.quiet}
+                        onClick={() => {
+                          haptic(12);
+                          act({ a: "quiet", pid: seat.id, on: !seat.quiet });
+                        }}
+                      >
+                        <i>{seat.quiet ? <MessageCircleMore aria-hidden="true" /> : <MessageCircleOff aria-hidden="true" />}</i>
+                        {seat.quiet ? (zh ? "解除禁言" : "Unmute") : zh ? "禁言" : "Mute"}
+                      </button>
+                      <button type="button" className="who-act is-out" onClick={() => setSure(true)}>
+                        <i>
+                          <LogOut aria-hidden="true" />
+                        </i>
+                        {ui("kick")}
+                      </button>
+                    </>
+                  )}
                 </>
               )}
               {votes && (
@@ -199,6 +233,8 @@ function Person({ seat: opened, onClose, onFire }: { seat: SeatView | null; onCl
           )}
           {wait && !sure && <p className="hint">{wait}</p>}
           {isHost && seat.watch && !sure && <p className="hint">{zh ? "这台手机显示大屏画面，TA 不参加游戏。" : "This phone shows the big screen's view, and they sit the games out."}</p>}
+          {isHost && seat.quiet && !sure && <p className="hint">{zh ? "TA 的弹幕、音效、表情、烟花和照片都发不出来，游戏和点歌照样行。" : "No lines, sounds, reactions, fireworks or photos from them. They still play, and ask for songs."}</p>}
+          {above && !sure && <p className="hint">{zh ? "TA 是站长，谁也请不走，也禁不了言。" : "They run this site: nobody can mute them or ask them to leave."}</p>}
 
           {ask && !sure && (
             <button type="button" className="btn btn-primary btn-lg who-friend" disabled={busy} onClick={() => void add()}>

@@ -1,9 +1,10 @@
-import { ExternalLink, Hand, Mic } from "lucide-react";
+import { ExternalLink, Hand, MessageCircleOff, Mic } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { GAME_BY_ID } from "../../../games/registry";
 import { confetti } from "../../../lib/confetti";
 import { askWhere, hereOffset } from "../../../lib/here";
 import { haptic } from "../../../lib/sfx";
+import { useMay } from "../../../online/may";
 import { useRoom, useTicker } from "../../../online/RoomContext";
 import { midnightSoon } from "../../../shared/dj/midnight";
 import { sideOf } from "../../../shared/dj/relay";
@@ -71,6 +72,7 @@ export function DeckPad({ v }: { v: DjView }) {
   const { lang } = useStore();
   const zh = lang === "zh";
   const nameOf = useDjNames(zh);
+  const { quiet } = useMay();
   const live = v.phase !== "wait" && v.phase !== "end";
   const gel = GAME_BY_ID.dj.gel;
   // (the 歌单's order: one player's two songs 10 minutes apart)
@@ -195,10 +197,24 @@ export function DeckPad({ v }: { v: DjView }) {
       </div>
       <div id="djr-panel-vibe" role="tabpanel" aria-labelledby="djr-tab-vibe" className="djr-panel" hidden={playing || tab !== "vibe"}>
         {!relay && <RelayCard zh={zh} open={() => setSheet("relay")} />}
-        <TossPad v={v} g={g} zh={zh} nameOf={nameOf} me={me} meter={meter} others={others} />
+        {quiet ? (
+          <p className="djr-shh" role="status">
+            <MessageCircleOff size={28} aria-hidden="true" />
+            <span>
+              {zh ? "主人让你先安静一下" : "The host has muted you"}
+              <small>{zh ? "点歌照样行，别的先发不了" : "You can still ask for songs. Nothing else goes up for now"}</small>
+            </span>
+          </p>
+        ) : (
+          <TossPad v={v} g={g} zh={zh} nameOf={nameOf} me={me} meter={meter} others={others} />
+        )}
         {!relay && canTeach(v) && !v.deck.song?.step && <StepCard zh={zh} open={() => setSheet("step")} />}
-        <Composer v={v} g={g} zh={zh} />
-        <SoundBoard g={g} zh={zh} nameOf={nameOf} here={noTv} />
+        {!quiet && (
+          <>
+            <Composer v={v} g={g} zh={zh} />
+            <SoundBoard g={g} zh={zh} nameOf={nameOf} here={noTv} />
+          </>
+        )}
       </div>
 
       <div className="djr-bottom" hidden={playing}>
