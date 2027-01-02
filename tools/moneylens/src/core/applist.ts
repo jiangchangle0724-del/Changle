@@ -124,6 +124,21 @@ export function listOn(page: PdfPage, by: Day): Listed[] | null {
   return list.length >= 2 && list.length >= amounts.length * 0.5 ? list : null;
 }
 
+/** A letter-size page's width, in PDF points: what pictures are made into (scans.ts). */
+export const PAGE = 612;
+/** The lines set out as the table they could be, under what stands over the list (`over`); `rows`: how far down the page each is. */
+export function tableOf(lines: readonly Pick<Listed, "day" | "name" | "more" | "amount" | "balance">[], over: readonly PdfRun[]): { page: PdfPage; rows: number[] } {
+  const at = (text: string, x: number, y: number): PdfRun => ({ text, x, y, w: text.length * 4.4, h: 8 }), to = (text: string, right: number, y: number): PdfRun => ({ ...at(text, right - text.length * 4.4, y) });
+  const top = Math.max(20, ...over.map((run) => run.y)) + 26, yuan = lines.filter((line) => /[¥￥]/.test(line.amount)).length * 2 > lines.length, rows = lines.map((_, i) => top + 18 + i * 24);
+  const amount = (text: string): string => text.replace(/[¥￥]\s?/, ""), runs = lines.flatMap((line, i): PdfRun[] => {
+    const y = rows[i]!;
+    return [at(line.day, 40, y), at(line.name, 120, y), ...(line.more ? [at(line.more, 330, y)] : []), to(amount(line.amount), 470, y), ...(line.balance ? [to(amount(line.balance), 570, y)] : [])];
+  });
+  // (what the bank files a line under is no part of its name: a column of its own, as some statements have)
+  const names = [at("Date", 40, top), at("Description", 120, top), ...(lines.some((line) => line.more) ? [at("Category", 330, top)] : []), to("Amount", 470, top), ...(lines.some((line) => line.balance) ? [to("Balance", 570, top)] : []), ...(yuan ? [at("Currency: CNY", 40, top - 13)] : [])];
+  return { page: { width: PAGE, height: top + 60 + lines.length * 24, runs: [...over, ...names, ...runs] }, rows };
+}
+
 /** The last four figures of an account, as an app sets them by themselves under its name: "•••• 4431", "(4431)", "...4431". */
 const FOUR = /^(?:[•●·*xX.…\s-]*[•●·*xX.…][•●·*xX.…\s-]*(\d{4})|\((\d{4})\))$/;
 /** What stands over the list: whose account it is, its number said as a statement says it. */

@@ -706,6 +706,23 @@ html:has(.info-sheet[open]), html.is-boxed:has(.info-sheet[open]) > body { overf
   .info-sheet .sub { touch-action: pinch-zoom; cursor: grab; }
 }
 
+/* a file held over the page, on a computer: all of it takes it (brought.ts) */
+html[data-drop]::after {
+  content: attr(data-drop);
+  position: fixed;
+  inset: var(--space-4);
+  z-index: 99;
+  display: grid;
+  place-items: center;
+  border: 3px dashed var(--cobalt);
+  border-radius: var(--r-sheet);
+  background: color-mix(in oklab, var(--cobalt) 8%, color-mix(in oklab, var(--color-paper) 94%, transparent));
+  color: var(--cobalt);
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  pointer-events: none;
+}
+
 /* ---------- lists: the devices that are signed in, and what has happened ---------- */
 h2,
 ul {
@@ -1682,7 +1699,7 @@ html:is(.moving-pop,.moving-sheet)::view-transition-old(root) { z-index: 1; }
 .sort-prompt-text > :last-child { display: -webkit-box; overflow: hidden; color: var(--color-text-2); font-size: var(--text-sm); line-height: var(--leading); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .todo { gap: 0; padding-block: 0; }
 :is(.todo, .ways) > .sort-prompt { padding-inline: 0; border-radius: var(--r-none); background: none; box-shadow: none; }
-:is(.todo, .ways) > .sort-prompt + .sort-prompt { border-top: 1px solid var(--color-line-soft); }
+:is(.todo, .ways) > .sort-prompt ~ .sort-prompt { border-top: 1px solid var(--color-line-soft); }
 
 /* ---------- the accounts (Accounts.tsx): what they come to, and a card for each in its own colour ---------- */
 .accounts { display: grid; grid-template-columns: minmax(0, 1fr); padding-top: var(--space-2); }

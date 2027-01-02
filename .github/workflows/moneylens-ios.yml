@@ -64,7 +64,7 @@ jobs:
     if: ${{ !github.event.repository.private && (github.event.label.name == 'ios-moneylens-hand' && github.event.pull_request.head.repo.full_name == github.repository) }}
     # (the finger needs a Mac with a graphics chip: ios-touch.yml)
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: tools/moneylens
@@ -87,13 +87,21 @@ jobs:
           cache-dependency-path: tools/moneylens/package-lock.json
       - run: npm ci
       - run: npm run build
-      # (cut off here, not with the whole job: then what it found so far still goes up)
-      - run: node scripts/ios_touch.mjs
+      # (the app itself, signed in to, has its own server behind the page: scripts/ios/behind.ts)
+      - run: |
+          npx tsx scripts/ios/behind.ts 8861 > behind.log 2>&1 &
+          for n in $(seq 1 90); do grep -q "behind http" behind.log && break; sleep 1; done
+          cat behind.log
+      # (cut off here, not with the whole job: then what it found so far still goes up. The app by its icon comes last: what is
+      # opened after it stays in there)
+      - run: node scripts/ios_touch.mjs first keys letters touch app
         working-directory: site
-        timeout-minutes: 33
+        timeout-minutes: 45
         env:
           DIST: ../tools/moneylens/dist/app
           PLAYS: ../tools/moneylens/scripts/ios/plays
+          BEHIND: http://127.0.0.1:8861
+          CLIP: "心里有数 /"
           PATIENCE: "2"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         if: always()

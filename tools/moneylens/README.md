@@ -259,10 +259,13 @@ amount cut in two, a mark at the start of a line, words past their box, a field 
 - The label `ios-moneylens` on a pull request: Apple's iPhone simulator on GitHub's Mac, with a picture of every screen, and how long each picture of a flower took it (`pace` in the notes: 17 to 36 ms on 26 December 2026).
   An hour or so. Do it after a change to how screens look.
 - The label `ios-moneylens-hand`: the same simulator with a real finger on the glass and the phone's own keyboard up
-  (`scripts/ios/plays`; the finger is the main site's, `site/scripts/ios_touch.mjs`), a quarter of an hour. `keys`: what is
+  (`scripts/ios/plays`; the finger is the main site's, `site/scripts/ios_touch.mjs`), half an hour. `keys`: what is
   typed into, and what is pressed next, is in sight above the keyboard. `first`: every press counts, from the moment the home
   is there. `touch`: what is done by touch, the months run along, a sheet pulled down, a line swiped and held, the calendar
-  turned, and the page scrolled by under all of it. `letters`: the phone's own letters made larger. Anything typed into or
+  turned, and the page scrolled by under all of it. `letters`: the phone's own letters made larger. `app`: the app itself and
+  not the demo, signed in to, with its own server behind the page (`scripts/ios/behind.ts`: the tests' server, and a door that
+  keeps the cookies for a page on plain `http`), opened by its icon on the home screen: pulled down to sync, and a finger from
+  the edge that leads back (`web/app/ui/motion.ts`), which the demo has not. Anything typed into or
   done by touch belongs in a play there: nothing else has a keyboard, or Safari's own mind about a finger. (Tried here
   first, without a phone: `HAND=finger` and `PLAYWRIGHT`, as that script's head says. A mouse plays the finger then, so what
   a finger scrolls does not move.)
@@ -274,10 +277,20 @@ somebody types: an iPhone can go on saying so after it has gone.
 Every press counts (`web/app/ui/press.ts`, since 1 January 2027). When something that can be pressed comes into sight while a
 finger is down, a panel that fades in, a list that arrives, Safari takes the tap for a mouse that only passes over: the page
 feels the pointer come, and never a click. In the first two seconds of the home much comes in, and a quick finger on 记一笔
-could be lost. Such a tap is given to what it was on, once. Style sheets that arrive under a finger, and a busy page, take
+could be lost. Such a tap is given to what it was on, once. Safari says so itself: it moves the pointer there once for a tap
+that will be a click, and twice for one it keeps, so the tap is given at the second move and never before (its own click is the
+better one: no other opens the phone's list of files). Style sheets that arrive under a finger, and a busy page, take
 no click away (fifty presses tried on the phone). And while one screen gives way to the next, pictures of both lie over the
 page, and a press finds only the page's root under it: it ends the move, and a place in the bar or the rail that was under it
 is opened all the same.
+
+Opened from the home screen, a finger from the left edge leads back (`edgeBack` in `web/app/ui/motion.ts`), with the last screen
+under it. An iPhone asks a page about a finger's moves only where the page was listening for them, and not passively, before
+the finger came down, and goes by its answer to the first: a listener added on `touchstart` is told of every move and can keep
+none. Chrome does not mind, so the walk passed for a month while nothing happened on a phone (2 January 2027). And a browser tells
+the rest of a touch to what the finger lay on, and to nobody else once that has been taken out of the page (an empty place, when
+what belongs there comes): who waits for `touchend` higher up waits for it there too. Outside an installed app the edge is the
+browser's: it has moved the page by itself when the app hears of it (`hasUAVisualTransition`), which is then not moved again.
 
 With the phone's letters made larger (`web/app/ui/letters.ts`) the page carries `data-large` from a fifth larger on: where a
 name would end in dots it takes another line then, so that the English beside it can still be read.
@@ -285,6 +298,10 @@ name would end in dots it takes another line then, so that the English beside it
 `npx tsx scripts/ios/moves.ts OUT` films what moves when one screen gives way to the next, slowed down, in the real app
 (signed in to an invented vault) and in the same engine; with `old`, as an iPhone before iOS 18 shows it. Do it after a
 change to `web/app/ui/motion.ts`, `sheet.ts` or what the styles say of a view transition.
+
+`CHROME_PATH=… node scripts/link-picture.mjs` draws the picture a chat shows with a link to the app, its demo or its page on
+changle.ca (`site/public/og/finance.jpg`): made-up months, in the app's own flowers and colours. What it says beside that is
+in `web/app/index.html` and `site/scripts/postbuild.ts`.
 
 | File | What it does |
 | --- | --- |
@@ -295,6 +312,7 @@ change to `web/app/ui/motion.ts`, `sheet.ts` or what the styles say of a view tr
 | `web/app/ui/Consent.tsx` | Before first use: the five things agreed to, each a box of its own, the documents a tap away, "not for me" for whoever is not in BC or under 19 (CON-1 to CON-6). The texts are `legal/*.md` (drafts for counsel, English authoritative), taken in whole by the build (`web/app/legal.ts`); their hashes are `src/core/consent.ts`, checked against the files by `tests/consent.test.ts`; the record is `src/server/consent.ts`, and `vault/start` waits for it where `CONSENT` is "required" (wrangler.jsonc; assessment 1.22) |
 | `web/app/ui/Ledger.tsx` | The transactions: an account's lines, or every account's, searched; a category chosen for one, a rule made from one and taken back, a note (`src/app/transactions.ts`). Opened from a line of "where the money went" (the overview, the home, a month's review, a budget: `share`), only that category's lines of that month, under its total; a line filed elsewhere there stays in view (`listed`'s `share` and `keep`, `spentOn`). The category and the overview's month are kept with their steps of the browser's history, so a reload keeps them (`App.tsx`, `shareIn`, `monthIn`) |
 | `web/app/ui/Import.tsx` | Importing statements: the file, what it leaves open, the columns of a table two readings fit, the preview, the account, saving and sending |
+| `web/app/ui/Statements.tsx` | Each account's statements by their months, and which are missing (`src/app/statements.ts`): under the place a file is chosen, and, of those still to come, where one has just been saved. With them the one day a month on which all are there (`src/app/sitting.ts`), which a press puts in the person's own calendar (`src/app/ics.ts`); the vault keeps only which day that is (a `notice`), and no server knows of it. An iPhone puts its calendar's own sheet up for the file |
 | `web/app/ui/Many.tsx` | Several statements at once (C80): the list, under their accounts; which go in with one press and which are looked at first is `src/app/batch.ts`; which files that name no account are one account's is `src/app/kin.ts` |
 | `web/app/ui/Ask.tsx`, `Answer.tsx`, `asked.ts`, `ask-ways.ts` | Ask: a question in the person's own words, its answer as a card, and what is worth asking next. What a question says is read by `src/app/asked.ts` (with `when.ts` for times, `feasts.ts` for festivals, seasons, long weekends and parts of a month by their names, and `simplified.ts` for traditional characters), and worked out by `src/app/ask.ts` from the open ledger, on the device: no model, no request. A new way of saying something is a pattern in `asked.ts` (or, where it is another question said shortly, a line of `SHORT` in `ask.ts`) and a line in `tests/ask-everyday.test.ts` or `tests/ask-said.test.ts`, which holds nine hundred more to what each of them asks for; every question the page offers must be one it understands (the same test asks them all, in both languages). A word it does not know is named and never left out in silence: what is offered then is the question without it, or with its spelling put right, and the closest of `ask-ways.ts`, one question for each thing Ask can answer |
 | `web/app/ui/TaxTime.tsx`, `tax-words.ts` | On a year's report: what of it may matter for the tax return (ACC-9), each kind with its lines to tick, and as a table. What is found, and what of it is beyond doubt, is `src/app/taxtime.ts`; the home says so from February to the end of April (`taxseason.ts`). **Every January**: that year's figures into `MEDICAL_FROM` and `RENTER_TO`, from the CRA's page on lines 33099 and 33199 and the province's on the renter's tax credit; a year that has none is told without them |
@@ -312,6 +330,7 @@ change to `web/app/ui/motion.ts`, `sheet.ts` or what the styles say of a view tr
 | `web/app/ui/art.tsx`, `DoorArt.tsx`, `LoneFlower.tsx` | Nobody's flowers, for the signed-out page and an empty vault; and one by itself, for the eye only: what was just imported, and the lines of a quick sort |
 | `src/app/bloom.ts`, `yearstory.ts`, `storyyear.ts` | What a petal is worth, how many there are and how they are shared; what the year's story says and when it is offered |
 | `web/app/ui/Survey.tsx`, `Owner.tsx`, `Research.tsx`, `bars.tsx` | The optional survey (answered with a tap) and what the owner sees: how much the app is used, what people wrote, the survey's and the statistics' totals, as named bars (`BarList`) |
+| `web/app/ui/brought.ts` | What a computer or a tablet brings to any page, and a phone to the import page: a file let go of over it, and what was copied and is pasted ("What is copied off a bank's page", below) |
 | `web/app/ui/reading.ts` | A chosen file read whole, in the readers' worker, with its clock: the one place a file's bytes are read |
 | `web/app/ui/Receipt.tsx` | A receipt's picture in 记一笔, while it is read and once it is |
 | `web/app/ui/Say.tsx` | 「说一句」 in 记一笔: what was said, as the lines it will be |
@@ -322,6 +341,7 @@ change to `web/app/ui/motion.ts`, `sheet.ts` or what the styles say of a view tr
 | `web/app/ui/HomeNotices.tsx` | The invitation to the survey at the home's foot, fetched once the home stands: it is the last thing there, and whether to ask is the server's word. And the words for an end that was not done (`Erase.tsx`) |
 | `web/app/ui/Same.tsx` | What the home asks over the wallet when it comes upon it: are these two lines the same money (`unsureMoves`), are these cards one account (`sameAccounts`)? Most people never see either, so it is fetched only when there is something to ask, and the home waits for it (`App.tsx`, `asksSame`) |
 | `web/app/ui/screen.tsx`, `screens.ts` | How a screen that loads when it is opened waits, fails and is tried again; and those of an open vault, for the app and the demo alike. What only they use stays out of the files the first screen needs (`aside.tsx`, `rings.tsx`, `src/core/amounts.ts`): `scripts/budget.mjs` holds both first downloads to a limit |
+| `web/app/ui/motion.ts`, `move.ts`, `edge.ts` | One screen giving way to the next, and back with a finger from the edge. The place the person is at already, pressed again, goes to its top (`toTop`), and a screen whose work is done hears "again" and begins anew (a statement is saved: the next one) |
 | `web/app/ui/common.tsx` | The bar at the top, a field for a secret, the copy button, a note |
 | `web/app/i18n.ts` | Every word a person reads, in Chinese and English; those of the first download are in `first-words.ts`, those of the screen with the terms in `consent-words.ts`, what the demo says over its screens in `demo-words.ts` |
 | `web/app/styles.css`, `tokens.css`, `fonts/` | Its styles; changle.ca's tokens and fonts, copied (a test keeps `tokens.css` the same as the site's) |
@@ -1007,6 +1027,24 @@ reader. There is no second set of rules for what a statement is.
    page turns it (`turned` in `pictures.ts`) and asks again.
 
 Days with no year on the page are the last such days there have been; a PDF that says no year is still refused.
+
+## What is copied off a bank's page
+
+Some banks' pages offer no file, or hide it well. On a computer the transactions are there to be selected, copied, and pasted on
+whichever page of the app is open (1 January 2027; `web/app/ui/brought.ts`, which also takes a file let go of over any page, and
+keeps the browser from opening it in the app's place). `src/core/pasted.ts`, in the readers' worker (`op: "pasted"`), makes of it
+what a reader knows already:
+
+* a table, as the page is built (`<table>`, or what it calls a row and a cell to who listens: `gridText`), or words with tabs
+  between them: a CSV file's text, for the reader of any bank's;
+* each thing a line of its own (`pastedList`): a day, over its lines, beside each, under it, or as a leaf of a calendar; a name;
+  what it is filed under; an amount, its column's name over it or not; what was left. Buttons, headings and what the page says
+  of every line alike are told from names, and a shop that is called what a button is keeps its name. It is set out as the table
+  it was (`tableOf`, which a bank app's list off a screenshot is, too), for the PDF reader.
+
+What waits to be posted is left out and said, and what is still to come is left out. The account's last four figures are taken
+from what stands over the list. A new way for a page to lay its transactions out is a line of `WAYS` in `tests/pasted.test.ts`,
+which holds every way to the same transactions, with six ways to write a day, with balances and without, signed and not.
 
 ## A shop's receipt, for a line entered by hand
 
