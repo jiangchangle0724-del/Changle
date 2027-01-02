@@ -41,6 +41,14 @@ export type FilmHead = {
    * slid under her as her weight went from one to the other, 57 cm a second in the salsa). (With `over`, one more.)
    */
   travel?: number[];
+  /**
+   * The camera stood still and she came and went (Jan 1; Steve: "把人物做得更有3D 感一些，可以让人物前进后退类似的"): where it stood (metres, from her place on
+   * the floor); what part of what it sees each picture is ([to the right, up, high], metres at her place, from the middle of what it sees: a picture is as
+   * much as she fills then); and where on the floor she is ([to the right, towards you]). (With `over`, one more. scripts/dj-dancer/film/box.py)
+   */
+  eye?: readonly [number, number, number];
+  box?: (readonly [number, number, number])[];
+  ground?: (readonly [number, number])[];
   /** Its pictures are one video track (tape.ts): how they're packed, every how many of them one stands on its own, how high they are (a line may be added: even). */
   video?: { codec: string; key: number; high: number };
 };
@@ -124,6 +132,16 @@ export class Reel {
     if (!t) return 0;
     const x = this.place(beat);
     return (t[x.frame] ?? 0) + ((t[x.then] ?? 0) - (t[x.frame] ?? 0)) * x.on;
+  }
+  /** Where she is at `beat` when the camera stood still: the part of what it saw her picture is then, and where on the floor she stands. Null: it went with her. */
+  seen(beat: number): { box: readonly [number, number, number]; ground: readonly [number, number] } | null {
+    const { box, ground } = this.film.head;
+    if (!box || !ground) return null;
+    const x = this.place(beat);
+    const [a, b] = [box[x.frame], box[x.then] ?? box[x.frame]];
+    const [g, h] = [ground[x.frame], ground[x.then] ?? ground[x.frame]];
+    const mix = (p: number, q: number) => p + (q - p) * x.on;
+    return { box: [mix(a[0], b[0]), mix(a[1], b[1]), mix(a[2], b[2])], ground: [mix(g[0], h[0]), mix(g[1], h[1])] };
   }
   /** The picture of frame `i`, if it's ready. */
   get(i: number): Picture | null {
