@@ -2,7 +2,7 @@
 # on two cores. This draws them on ten of GitHub's machines at once (the other ten are for everybody else's checks), a dance in minutes, a walk up to the glass, drawn bigger, in half an hour. For dances whose motion may be passed on
 # (film/dances/, MIT) in clothes that need nothing of her own work on Steve's side (not the silk gown): the rest is drawn where
 # their files are. Push a branch named claude/dj-draw-… with film/draw.json saying which films (`{"films": ["sway"]}`, as in
-# film/films.json); with `"only": "20,206"` just those frames of each, as pictures to look at (the artifact `stills`). The finished files are the run's artifact `films` (`gh run download`). Free on a public repository.
+# film/films.json); with `"only": "20,206"` just those frames of each, as pictures to look at (the artifact `stills`); `"at_once": 6` on so many machines. The finished files are the run's artifact `films` (`gh run download`). Free on a public repository.
 # Nothing here goes live by itself.
 name: dj film
 
@@ -34,6 +34,7 @@ jobs:
     outputs:
       films: ${{ steps.which.outputs.films }}
       only: ${{ steps.which.outputs.only }}
+      at_once: ${{ steps.which.outputs.at_once }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -50,6 +51,7 @@ jobs:
         run: |
           echo "films=$(python3 -c "import json; print(' '.join(json.load(open('draw.json'))['films']))")" >> "$GITHUB_OUTPUT"
           echo "only=$(python3 -c "import json; print(json.load(open('draw.json')).get('only', ''))")" >> "$GITHUB_OUTPUT"
+          echo "at_once=$(python3 -c "import json; print(json.load(open('draw.json')).get('at_once', 10))")" >> "$GITHUB_OUTPUT"
       - run: npm ci
         working-directory: site
       - run: pip install -q numpy==2.5.3 scipy pillow opencv-python-headless OpenEXR playwright==1.63.0 && python3 -m playwright install --with-deps chromium
@@ -72,7 +74,7 @@ jobs:
     timeout-minutes: 350
     strategy:
       fail-fast: false
-      max-parallel: 10
+      max-parallel: ${{ fromJSON(needs.take.outputs.at_once) }}
       matrix:
         k: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     steps:
