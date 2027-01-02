@@ -155,11 +155,14 @@ if (uStripe.w > 0.5) {
     base = mix(base, uStripe.rgb, side * k);
   }
 }
+// (what's woven all over the cloth stops at a badge)
+float badge = 0.0;
 if (uPrintAt.w > 0.5 && (stuff == 3 || stuff == 7) && vRestN.z > 0.1 && vRest.z > 0.0) {
   vec2 uv = vec2(vRest.x / uPrintAt.y + 0.5, (vRest.y - uPrintAt.x) / uPrintAt.y + 0.5);
   if (uv.x > 0.0 && uv.x < 1.0 && uv.y > 0.0 && uv.y < 1.0) {
     vec4 pr = texture2D(uPrint, uv);
-    base = mix(base, pr.rgb, pr.a * smoothstep(0.1, 0.3, vRestN.z));
+    badge = pr.a * smoothstep(0.1, 0.3, vRestN.z);
+    base = mix(base, pr.rgb, badge);
   }
 }
 if (woven) {
@@ -179,8 +182,8 @@ if (woven) {
   }
   if (kind > 0 && kind != 5) {
     vec2 pt = patterned(kind, uv, vWear.z, max(length(dFdx(vRest)), length(dFdy(vRest))));
-    base = mix(base, vInk.rgb, pt.x * vInk.a);
-    hgt += pt.y * 0.0006;
+    base = mix(base, vInk.rgb, pt.x * vInk.a * (1.0 - badge));
+    hgt += pt.y * 0.0006 * (1.0 - badge);
   }
   if (stuff == 9) {
     // sequins: each turned its own way, so they catch the light one after another
@@ -350,7 +353,7 @@ export class Teacher {
       uRim: { value: 0.9 },
       uFlash: { value: new Vector4(1, 1, 1, 0) },
       uLegs: { value: Array.from({ length: 8 }, () => new Vector4()) },
-      uHang: { value: suit.slots.includes("pants") ? 0.006 : 0 },
+      uHang: { value: suit.slots.includes("apron") ? 0.012 : suit.slots.includes("pants") ? 0.006 : 0 },
     };
     this.h = headUniforms(skull);
     this.s = hairUniforms();
