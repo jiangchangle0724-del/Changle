@@ -1,4 +1,5 @@
 import type { Slice } from "./wheel";
+import type { Pay } from "./wheelPlays";
 
 /**
  * 命运转盘 · what the wheel did to everybody tonight: each player by their id, on one phone and at an online table
@@ -35,25 +36,31 @@ const COUNTS: Partial<Record<Slice["kind"], keyof Had>> = { drink: "drink", trut
 
 /**
  * Whom a slice comes down on when `doer` has to do what it says, out of the table in its order (`ids`): nobody
- * (免罪), the two beside them, everyone. Null: they still have to say who.
+ * (免罪; a game, until somebody has lost it), the one before or after them, everyone. Null: somebody still has to say who,
+ * they themselves (指定一人喝) or the wheel (命运点名).
  */
 export function fallsOn(slice: Landed, doer: string, ids: readonly string[]): string[] | null {
   if (!COUNTS[slice.kind]) return [];
   if (slice.kind !== "drink") return [doer];
   const others = ids.filter((id) => id !== doer);
   if (slice.id === "all") return ids.length ? [...ids] : [doer];
-  if (slice.id === "neighbors" && others.length) {
+  if ((slice.id === "neighbors" || slice.id === "next" || slice.id === "prev") && others.length) {
     const i = ids.indexOf(doer);
     const n = ids.length;
-    return [ids[(i - 1 + n) % n], ids[(i + 1) % n]].filter((id, k, a) => id !== doer && a.indexOf(id) === k);
+    const two = [ids[(i - 1 + n) % n], ids[(i + 1) % n]];
+    return (slice.id === "prev" ? two.slice(0, 1) : slice.id === "next" ? two.slice(1) : two).filter((id, k, a) => id !== doer && a.indexOf(id) === k);
   }
+  if (slice.id === "fate") return others.length ? null : [doer];
   // alone at the table there is nobody to point at, so it's theirs; with one other it can only be them
   if (slice.id === "pick") return others.length > 1 ? null : [others[0] ?? doer];
   return [doer];
 }
 
 /** 再转一次，点名: whether a second spin says who does it: only for what one person does. */
-export const namesNext = (slice: Landed, people: number) => people > 1 && slice.kind !== "safe" && slice.kind !== "again" && slice.id !== "all" && slice.id !== "pick";
+export const namesNext = (slice: Landed, people: number) => people > 1 && !!COUNTS[slice.kind] && slice.id !== "all" && slice.id !== "pick" && slice.id !== "fate";
+
+/** What losing a game or breaking a rule is, to whoever it happened to: a drink, or a thing to do. */
+export const lostAs = (pay: Pay): Landed => ({ id: "lost", kind: typeof pay === "number" ? "custom" : "drink" });
 
 /** It came down on these people. */
 export function cameDown(all: Hads, who: readonly string[], slice: Landed): Hads {

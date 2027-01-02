@@ -18,7 +18,7 @@ import { isWire, openWire, signWire, TALK } from "../src/shared/strike/wire";
 import type { StrikeState } from "../src/shared/engine/games/strike";
 import { songRows } from "./songRows";
 import { skyRoute } from "./sky";
-import { ANSWER_HEADERS, cutOff, isLocal, keyPrint, mayPass, networkOf, Pace, strangerId, type Limiter } from "./guard";
+import { ANSWER_HEADERS, cutOff, isLocal, keyPrint, mayPass, networkOf, Pace, smallBody, smallBytes, strangerId, type Limiter } from "./guard";
 import { fromOf } from "./seenFrom";
 import { ShutOut } from "./shut";
 import { filled, hitOf, trapAt, type Trap } from "./traps";
@@ -291,14 +291,15 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
   if (path === "/songs" && req.method === "GET") return cors(songRows(url), req, "public, max-age=3600");
   // 打碟's songs from YouTube: a link's title, a search (the owner's key)
   if (path.startsWith("/yt/") && req.method === "GET") {
-    const res = await youtube(path, url, env, ctx);
+    const res = await youtube(path, url, env, ctx, () => hubOf(env).maySearch(net).catch(() => true));
     if (res) return cors(res, req, res.headers.get("Cache-Control") ?? "no-store");
   }
   const hub = env.HUB.get(env.HUB.idFromName("hub"));
   // Stripe's events (worker/stripe.ts): the body handed over exactly as it came, for its signature
   if (path === "/stripe/webhook" && req.method === "POST") {
-    if (Number(req.headers.get("Content-Length") ?? 0) > 1_000_000) return new Response("size", { status: 413 });
-    const r = await hub.stripeWebhook(await req.text(), req.headers.get("Stripe-Signature") ?? "");
+    const said = await smallBytes(req, 1_000_000);
+    if (!said) return new Response("size", { status: 413 });
+    const r = await hub.stripeWebhook(new TextDecoder().decode(said), req.headers.get("Stripe-Signature") ?? "");
     return new Response(r.body, { status: r.status, headers: { "Content-Type": "text/plain" } });
   }
   if (path === "/live") {
@@ -372,35 +373,23 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
     return cors(r ? withCookie(withSessionCookie(json({ ok: true }), req, token), req, PHONE_COOKIE, phone) : json({ error: "signin" }, 401), req);
   }
   if (path === "/avatar/allowance" && req.method === "POST") {
-    let b: Record<string, unknown> = {};
-    try {
-      b = (await req.json()) as Record<string, unknown>;
-    } catch {
-      /* none */
-    }
+    const b = ((await smallBody(req)) ?? {}) as Record<string, unknown>;
     const r = await hub.drawAllowance({ token, ticket: typeof b.ticket === "string" ? b.ticket : "" });
     return cors("error" in r ? json(r, 401) : json(r), req);
   }
   if (path === "/avatar/draw" && req.method === "POST") return cors(await drawAvatar(req, env, hub, token), req);
   // 现编一出: a scene for 戏精大赏, written while the table watches (a line of JSON at a time)
-  if (path === "/ai/scene" && req.method === "POST") return cors(await aiScene(await req.json().catch(() => null), env, hub, { token, device: (req.headers.get("X-Device") ?? "").slice(0, 48) }, ctx), req);
+  if (path === "/ai/scene" && req.method === "POST") return cors(await aiScene(await smallBody(req, 65_536), env, hub, { token, device: (req.headers.get("X-Device") ?? "").slice(0, 48) }, ctx), req);
   // 拍价签: price tags read off a photo for 哪个更划算 (/tools/price)
   if (path === "/ai/tag" && req.method === "POST") return cors(await aiTag(req, env, hub, { token, device: (req.headers.get("X-Device") ?? "").slice(0, 48) }), req);
   let body: unknown = undefined;
   let bytes: ArrayBuffer | undefined;
   if (req.method === "GET") body = Object.fromEntries(url.searchParams);
   else if (type.startsWith("image/")) {
-    const len = Number(req.headers.get("Content-Length") ?? 0);
-    if (len > 450_000) return cors(json({ error: "size" }, 413), req);
-    bytes = await req.arrayBuffer();
-    if (bytes.byteLength > 450_000) return cors(json({ error: "size" }, 413), req);
-  } else {
-    try {
-      body = await req.json();
-    } catch {
-      body = {};
-    }
-  }
+    bytes = (await smallBytes(req, 450_000))?.buffer;
+    if (!bytes) return cors(json({ error: "size" }, 413), req);
+    // (the longest is a figure, its three pictures in base64: PUT /me/figure)
+  } else body = (await smallBody(req, 3_000_000)) ?? {};
   // (a box nobody sees, on the sign-in form: a robot filled it in, and does so again; a person's page empties it and asks them once more)
   if (path === "/auth/code" && filled(body)) {
     ctx.waitUntil(rung(req, env, ctx, "sign-in"));
@@ -453,12 +442,8 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
  * comes straight back. Nothing is kept.
  */
 async function drawAvatar(req: Request, env: Env, hub: DurableObjectStub<Hub>, token: string): Promise<Response> {
-  let b: Record<string, unknown>;
-  try {
-    b = (await req.json()) as Record<string, unknown>;
-  } catch {
-    return json({ error: "bad" }, 400);
-  }
+  const b = (await smallBody(req, 2_000_000)) as Record<string, unknown> | null;
+  if (!b) return json({ error: "bad" }, 400);
   if (!drawReady(env)) return json({ error: "not-ready" }, 503);
   const from = b.from === "figure" || b.from === "saved" ? b.from : "photo";
   let pic: Pic;

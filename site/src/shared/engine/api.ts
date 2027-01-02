@@ -20,10 +20,10 @@ export interface Api {
   isHost(pid: string): boolean;
   /** A seat's name, for a line that has to say it (a card about someone at the table). In a room only. */
   nameOf?(pid: string): string;
-  /** The host has everyone where they really sit (RoomView.placed): `ids()` goes round the table as a clock does, the next one on your left. In a room only. */
+  /** Everyone is where they really sit (RoomView.placed): `ids()` goes round the table as a clock does, the next one on your left. In a room only. */
   placed?: boolean;
-  /** Put everyone in the seats of this order (all of `ids()`, as a clock goes), for this game and those after it: what the host's Action "sit" does. */
-  sit?(order: string[]): void;
+  /** Who is known to sit where (the same way round), when anybody is: somebody who has just come isn't yet. In a room only. */
+  seated?: string[];
   /** Signed in with one of the site owner's accounts (only the rooms server knows; false elsewhere). */
   isOwner(pid: string): boolean;
   /** local runs only: a new year's midnight on any day (Host.anyDay) */
@@ -83,8 +83,12 @@ export interface GameDef<S> {
   leave?(s: S, pid: string, api: Api): void;
   /** They said on their phone that they have done their penalty (Action "drank"), the one that landed `at`. True when the table has something new to hear. */
   drank?(s: S, pid: string, api: Api, at: number): boolean;
-  /** The host may put people in other seats now (Action "sit"): nothing going on counts on a place in `ids()`. */
+  /** The host may put people in other seats now (Actions "sit" and "line"): nothing going on counts on a place in `ids()`. */
   reseat?(s: S): boolean;
+  /** Somebody who came late may be put between two of the others now (Action "beside"). Left out: whenever all of them may be. */
+  squeeze?(s: S): boolean;
+  /** They sit elsewhere now: all of them (`all`), or somebody who came late has said where they are. */
+  reseated?(s: S, api: Api, all: boolean): void;
   /** A seated player's phone dropped off (on: false) or came back (on: true) mid-game. */
   presence?(s: S, pid: string, on: boolean, api: Api): void;
   canStroke?(s: S, pid: string): boolean;

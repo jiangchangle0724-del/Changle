@@ -1,7 +1,8 @@
 import { Dices, Pencil, Plus, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { cutLabel, DEFAULT_SLICES, IDEAS, labelRoom, sliceLabel, type Slice } from "../../data/wheel";
+import { cutLabel, IDEAS, labelRoom, ours, playSlice, sliceLabel, type Slice } from "../../data/wheel";
+import { PLAYS } from "../../data/wheelPlays";
 import { haptic } from "../../lib/sfx";
 import { useStore } from "../../store";
 import { toyFor, toyOf } from "./looks";
@@ -16,10 +17,10 @@ import "./write.css";
  * shows everyone's name, and whoever is done is cheering on it.
  */
 
-/** What a tap can put in besides the things to do: the wheel's own slices that fall on somebody else. */
-const OURS = ["all", "neighbors", "pick", "truth", "dare"];
+/** What a tap can put in besides the games and the things to do: the wheel's own slices that fall on somebody else. */
+const OURS = ["all", "neighbors", "pick", "fate", "truth", "dare"].map(ours);
 const shuffled = <X,>(list: readonly X[]) => list.map((x) => [Math.random(), x] as const).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
-const pool = (): Slice[] => shuffled([...IDEAS.map((x) => ownSlice(x.toy, x.label)), ...DEFAULT_SLICES.filter((x) => OURS.includes(x.id))]);
+const pool = (): Slice[] => shuffled([...IDEAS.map((x) => ownSlice(x.toy, x.label)), ...PLAYS.map(playSlice), ...OURS]);
 
 /**
  * One person's slices: `mine` are in already, `each` is how many there are to put in. Each one goes on

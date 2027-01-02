@@ -1283,7 +1283,7 @@ await test("youtube: how long a found video is, and only what plays in Canada (D
   const found = "abcdefgh".split("").map((c) => ({ id: c.repeat(11), t: c, a: "" }));
   ok(JSON.stringify(timed(found, can).map((h) => [h.t, h.s])) === JSON.stringify([["c", 298], ["g", null], ["a", 724]]), `the songs first, what's longer after them, one that's live without a length (${JSON.stringify(timed(found, can))})`);
 
-  const ask = async (path: string, key: string | undefined, answer: (what: string, u: URL) => Response, kept?: unknown) => {
+  const ask = async (path: string, key: string | undefined, answer: (what: string, u: URL) => Response, kept?: unknown, may?: () => Promise<boolean>) => {
     const asked: string[] = [];
     const real = globalThis.fetch;
     const g = globalThis as unknown as { caches?: unknown };
@@ -1296,7 +1296,7 @@ await test("youtube: how long a found video is, and only what plays in Canada (D
       return answer(what, url);
     }) as typeof fetch;
     try {
-      const res = await youtube(path.split("?")[0], new URL(`https://rooms.changle.ca/api${path}`), key ? { YOUTUBE_API_KEY: key } : {}, { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext);
+      const res = await youtube(path.split("?")[0], new URL(`https://rooms.changle.ca/api${path}`), key ? { YOUTUBE_API_KEY: key } : {}, { waitUntil() {}, passThroughOnException() {} } as unknown as ExecutionContext, may);
       return { status: res?.status ?? 0, body: res ? ((await res.json()) as { hits?: { id: string; s?: number }[]; id?: string; s?: number; can?: Record<string, number>; nokey?: true; quota?: true; error?: string }) : null, asked };
     } finally {
       globalThis.fetch = real;
@@ -1327,6 +1327,13 @@ test("a song nobody picks a video for: one of a song's length, its singer's if t
   const s2 = await ask("/yt/search?q=if+only", "k", (what, u) => (what === "videos" ? full() : fine(what, u)));
   ok(s2.body?.hits?.length === 3 && s2.body.hits[0].s === undefined, "not told how long they are: what was found, as before");
   ok((await ask("/yt/search?q=if+only", "k", full)).body?.quota === true && (await ask("/yt/search?q=if+only", undefined, fine)).body?.nokey === true, "the day used up, or no key: said so");
+  // a network that has had its share of the day's: told the same, and YouTube isn't asked; what somebody has looked for lately is still there for it
+  let counted = 0;
+  const had = async () => (counted++, false);
+  const s3 = await ask("/yt/search?q=if+only", "k", fine, undefined, had);
+  ok(s3.body?.quota === true && !s3.asked.length && counted === 1, `its share used up: ${JSON.stringify(s3)}`);
+  const s4 = await ask("/yt/search?q=if+only", "k", fine, { hits: [{ id: "aaaaaaaaaaa", t: "a", a: "" }] }, had);
+  ok(s4.body?.hits?.length === 1 && !s4.asked.length && counted === 1, `found lately, and not counted: ${JSON.stringify(s4)}`);
   // what's asked of YouTube: as ever; to sing to (Dec 26: twice as many, for the same price); with nothing left out for its words; the ones YouTube keeps to itself too
   const how = async (path: string) => {
     let q = new URLSearchParams();

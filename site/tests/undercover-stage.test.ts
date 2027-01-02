@@ -14,7 +14,7 @@
  *  7. With reduced motion everyone is where they belong at once.
  *  8. A long Chinese word breaks on its card between the words in it, never inside a name.
  */
-import { angleAt, BODY, HAT, lineup, onTable, room, type Frame } from "../src/party/undercover/layout";
+import { angleAt, asTheySit, BODY, HAT, lineup, onTable, room, type Frame } from "../src/party/undercover/layout";
 import { StageEngine, type Parts, type Shot } from "../src/party/undercover/engine";
 import { BY_HAND, cut, lineEms, wordEms } from "../src/party/undercover/fit";
 import { BANKS } from "../src/data/undercover";
@@ -77,6 +77,12 @@ const FRAMES: [string, Frame][] = [
   ok(!out, `round the table everyone is on the screen${out && `: ${out}`}`);
   ok(!bar, `and clear of the top bar and the words${bar && `: ${bar}`}`);
   ok(covered > 0.5, `nobody hides more than half of the next one (at the closest ${covered.toFixed(2)} of a body apart: ${at})`);
+
+  // online the order goes with the clock: whoever comes after you sits on your left. With each of them at the front, as on their own phone:
+  const seats = ["Steve", "大鹏", "Lily", "小雨", "阿强", "Kevin"];
+  const ring = asTheySit(seats);
+  const x = (who: string, front: string) => onTable(((ring.indexOf(who) - ring.indexOf(front)) * 2 * Math.PI) / ring.length).x;
+  ok(ring[0] === seats[0] && seats.every((me, i) => x(seats[(i + 1) % 6], me) < -0.5 && x(seats[(i + 5) % 6], me) > 0.5), "online, whoever is on your left in the room is on your left round this table, and so on your right");
 }
 
 // ---------- 3. the line-up ----------

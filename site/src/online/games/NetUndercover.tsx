@@ -7,6 +7,7 @@ import { castOnline, type Member } from "../../party/undercover/cast";
 import { Choices, ChoicesLine, ChoicesSheet, OWN_MIN, saysOf, WordsRow } from "../../party/undercover/Choices";
 import type { StageEngine, Shot } from "../../party/undercover/engine";
 import type { FaceName } from "../../party/undercover/Face";
+import { asTheySit } from "../../party/undercover/layout";
 import { Left } from "../../party/undercover/Left";
 import type { Look } from "../../party/undercover/Puppet";
 import { Rounds, roundsOf } from "../../party/undercover/Rounds";
@@ -51,6 +52,7 @@ export function NetUndercover({ v, onLeave }: { v: UndercoverView; onLeave: () =
   const judge = v.judge ?? null;
   const seated = useMemo(() => (room?.seats ?? []).filter((s) => (playing ? v.inGame.includes(s.id) || (v.phase === "end" && s.id === judge) : players.some((p) => p.id === s.id))), [room?.seats, playing, v.inGame, v.phase, judge, players]);
   const cast = useMemo(() => castOnline(seated, room?.host).map((m) => (m.id === me ? { ...m, name: ui("you") } : m)), [seated, room?.host, me, ui]);
+  const round = useMemo(() => asTheySit(cast), [cast]);
   const writer = useMemo(() => castOnline((room?.seats ?? []).filter((s) => s.id === judge), room?.host)[0], [room?.seats, room?.host, judge]);
   const who = (id: string | null | undefined): Member | undefined => cast.find((m) => m.id === id) ?? (id && id === judge ? writer : undefined);
   const nameOf = (id: string | null | undefined) => who(id)?.name ?? "";
@@ -761,7 +763,7 @@ export function NetUndercover({ v, onLeave }: { v: UndercoverView; onLeave: () =
     <NetFrame title={UI.gameUndercover} rules={rules} onLeave={onLeave} follow={false}>
       <div className="uc-fill" style={{ "--below": `${free.bottom}px` } as CSSProperties}>
         <Stage
-          cast={cast}
+          cast={round}
           looks={looks}
           shot={shot}
           light={light}

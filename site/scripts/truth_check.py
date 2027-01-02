@@ -1202,7 +1202,7 @@ def chairs(browser):
         ok(host.locator(".td-table[data-seating]").count() == 0, "somebody spun it: arranging is over")
         over(by[T.view(host)["chosen"]])
 
-    # someone new: where they sit is anybody's guess, so no card names a seat until the host has put them there
+    # someone new: where they sit is anybody's guess, so their own phone asks them (报数: online/table/Count.tsx)
     new = T.phone(browser, "Zoe")
     new.goto(BASE + f"/t/{code}", wait_until="networkidle")
     new.wait_for_timeout(250)
@@ -1213,16 +1213,20 @@ def chairs(browser):
     by[T.me(new)], names[T.me(new)] = new, "Zoe"
     host.wait_for_timeout(800)
     at_the_bottom("with one more")
-    ok(not T.room(host).get("placed") and T.until(lambda: host.locator(".td-ask-seats").count() == 1, 3000), "the host is asked where")
+    ok(not T.room(host).get("placed") and T.until(lambda: new.locator(".rgq.is-late").count() == 1, 4000), "she is asked on her own phone, whom she has on her left")
+    ok(host.locator(".td-ask-seats").count() == 0 and not any(g.locator(".count-layer").count() for g in everyone if g is not new), "and nobody else is asked anything")
+    before = TD.seats(host)
+    new.locator(".rgq.is-late .rgq-one", has_text="Kevin").click()
+    want = before[:-1]
+    want.insert(want.index("Kevin"), "Zoe")
+    ok(T.until(lambda: T.room(mia).get("placed") is True and all(TD.seats(g) == want for g in everyone + [tv]), 5000), f"and sits there on every screen, with Kevin on her left {TD.seats(tv)}")
     up = left_card("给左边的人扇扇风")
     for g in everyone:
         landed(g)
-    ok(not any(g.locator(".td-whom").count() for g in everyone), "until then no card says who is on the left")
+    left = want[(want.index(up._name) + 1) % 5]
+    said = {g._name: g.locator(".td-whom").inner_text().strip() for g in everyone}
+    ok(all(said[n] == (f"左边是 {left}" if n != left else "左边就是你") for n in said), f"from then on a card names the right one again: {up._name}'s left is {left} {said}")
     over(up)
-    host.locator(".td-ask-seats").click()
-    host.wait_for_timeout(400)
-    dock(host).last.click()
-    ok(T.until(lambda: T.room(mia).get("placed") is True, 3000), "left as it is counts as an answer")
     kevin.reload(wait_until="networkidle")
     ready(kevin)
     kevin.wait_for_timeout(700)

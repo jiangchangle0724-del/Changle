@@ -66,7 +66,7 @@ async function lookedAt(env: Env, hits: YtHit[]): Promise<{ hits: YtHit[]; out: 
 }
 
 /** /yt/info and /yt/search: an answer, or null when the path is neither. */
-export async function youtube(path: string, url: URL, env: Env, ctx: ExecutionContext): Promise<Response | null> {
+export async function youtube(path: string, url: URL, env: Env, ctx: ExecutionContext, /** may this network have one more search that isn't kept? */ may: () => Promise<boolean> = async () => true): Promise<Response | null> {
   if (path === "/yt/bpm") return bpmOf(url, ctx);
   if (path === "/yt/list") return listOf(url, env, ctx);
   if (path === "/yt/look") return lookOf(url, env);
@@ -117,6 +117,8 @@ export async function youtube(path: string, url: URL, env: Env, ctx: ExecutionCo
   const bare = !!less && none(kept) && !kept?.less;
   // (kept before Dec 25, one that left some out didn't say their ids: asked again)
   if (hit && !bare && !kept?.out?.some((x) => !x.id)) return hit;
+  // (a network that has looked for so many new ones today hears what everybody does once the key's are used up)
+  if (!(await may())) return new Response(JSON.stringify({ quota: true }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
   const ask = (words: string) => dataApi(env, "search", { part: "snippet", type: "video", ...(any ? { safeSearch: "none" } : { videoEmbeddable: "true", videoSyndicated: "true", safeSearch: free ? "none" : "moderate" }), maxResults: free || KTV.test(q) ? "12" : "6", q: words });
   const r = await ask(bare ? less : q);
   if (!r.ok) {

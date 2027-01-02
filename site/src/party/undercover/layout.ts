@@ -18,12 +18,15 @@ export const BODY = 1.18;
 export const HEAD = 1.2;
 export const HAT = 1.62;
 
-/** A point on the table: `angle` from the front, clockwise as seen from above; `r` in rings; `k`: how much bigger than in the middle. */
+/** A point on the table: `angle` from the front to the right (against the clock, seen from above); `r` in rings; `k`: how much bigger than in the middle. */
 export function onTable(angle: number, r = 1): { x: number; y: number; k: number; near: number } {
   const near = r * Math.cos(angle);
   const k = EYE / (EYE - near * FLAT);
   return { x: r * Math.sin(angle) * k, y: near * TALL * k, k, near };
 }
+
+/** People online, whose order goes with the clock, for the ring here, which goes against it: then whoever is on your left in the room (报数: online/table/Count.tsx) is on your left on the screen. */
+export const asTheySit = <P>(people: readonly P[]): P[] => [...people.slice(0, 1), ...people.slice(1).reverse()];
 
 /** The other way: which angle of the table is under a point of the screen (in rings from its middle). */
 export function angleAt(x: number, y: number): { angle: number; r: number } {
