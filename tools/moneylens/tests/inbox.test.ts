@@ -4,18 +4,24 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { base64url, newId } from "../src/core/ids";
 import { inboxHash, isInboxToken, isPdf, newInboxToken, openDrop, sealDrop, type DropHead } from "../src/core/inbox-seal";
-import { canTake, deleteDrops, getDrop, INBOX, inboxKey, isStatement, listDrops, nextExpiry, putDrop, startInbox, stopInbox, expireDrops } from "../src/server/inbox";
+import { canNote, canTake, deleteDrops, deleteNotes, earOf, getDrop, INBOX, inboxKey, isStatement, listDrops, listNotes, nextExpiry, noteLast, noticeOf, NOTES, putDrop, putNote, sentNote, setEar, startInbox, stopInbox, expireDrops } from "../src/server/inbox";
 import { inboxFind, inboxForget, inboxSet, registryTables } from "../src/server/registry";
 import { statementsIn } from "../src/server/mailin";
-import { addressOf, nameOf } from "../src/app/inbox";
+import type { Ask } from "../src/app/door";
+import { addressOf, deafTo, hearingWith, inboxOf, nameOf, setDeaf, setHearing, startInbox as turnOn, stopInbox as turnOff } from "../src/app/inbox";
+import { CONSENT_ITEMS, CURRENT, HASHES } from "../src/core/consent";
+import { recordConsent } from "../src/server/consent";
+import { MemoryCache } from "../src/vault/memory";
+import { Store } from "../src/vault/sync";
 import { sqlite } from "./sqlremote";
 import { readFileSync } from "node:fs";
-import { finishInboxStart, signIn } from "../src/server/account";
+import { act, finishInboxStart, signIn } from "../src/server/account";
 import { configOf } from "../src/server/gate";
 import { hashOf, newToken } from "../src/server/sessions";
 import { accountWays, request } from "./accounthelp";
 import { alipayFile, wechatFile, type Row } from "./walletsamples";
 import { oldWorkbook } from "./oldbook";
+import { testVault } from "./vaulthelp";
 import { excelDay, zipOf } from "./workbook";
 
 const CURVE = { name: "ECDH", namedCurve: "P-256" } as const;
@@ -132,6 +138,102 @@ test("a new secret keeps what waits; a new key pair, or turning off, deletes it"
   assert.deepEqual(startInbox(db, fresh.public, "short", 60), { ok: false });
 });
 
+// ---- a phone's notices of payments (assessment 1.39)
+
+const json = (x: unknown): Uint8Array => new TextEncoder().encode(JSON.stringify(x));
+
+test("what a Shortcut sent: its two secrets, as they were pasted, and the rest; nothing that is no JSON of parts", () => {
+  const one = newInboxToken(), two = newInboxToken();
+  assert.deepEqual(sentNote(json({ secret: ` ${one}.${two}\n`, title: "a" })), { secret: one, second: two, parts: { title: "a" } });
+  for (const secret of [one, `${one}.`, `${one}.${two}.${two}`, `Bearer ${one}.${two}`, `${one} ${two}`, `${one}.${two.toUpperCase()}`, 7, null, undefined, [one, two]])
+    assert.deepEqual(sentNote(json({ secret, title: "a" })), { secret: undefined, second: undefined, parts: { title: "a" } });
+  for (const wrong of [[], "text", null, 3]) assert.equal(sentNote(json(wrong)), null);
+  assert.equal(sentNote(new TextEncoder().encode("title=Purchase")), null);
+  assert.equal(sentNote(new Uint8Array([0xff, 0xfe, 0x7b])), null);
+});
+
+test("a phone's notice: its own parts and only text, and whether it is of a payment at all", () => {
+  const paid = { title: "Purchase alert", body: "You made a purchase of $12.34 at PEARBELL GROCER on your card ending in 4821.", app: "Pebble" };
+  assert.deepEqual(noticeOf({ ...paid, extra: "no part of one", subtitle: 7 }), { notice: paid, paid: true });
+  assert.deepEqual(noticeOf({ merchant: "Skylark Transit", amount: 3.2, card: "Pebble Visa" }), { notice: { merchant: "Skylark Transit", amount: "3.2", card: "Pebble Visa" }, paid: true });
+  assert.equal(noticeOf({ title: "x".repeat(5000) }).notice.title?.length, NOTES.chars);
+  // (let go as soon as it is looked at: a code, an offer, a balance, a friend's message, whatever amounts they have)
+  for (const body of ["Your verification code is 482913.", "Earn $50 when you spend $500 by January 31.", "Your balance is $85.12.", "I paid $50 for lunch, you owe me $25", "see you at 6", "Your payment of $123.45 is due on January 5."])
+    assert.equal(noticeOf({ title: "Pebble", body }).paid, false, body);
+  // (and a Shortcut run by hand, with nothing in it)
+  for (const empty of [{}, { extra: "a" }, { title: 3 }, { title: "", subtitle: "", body: "", app: "" }, { merchant: "", amount: "", card: "" }]) assert.equal(noticeOf(empty).paid, false);
+});
+
+/** An inbox that takes notices too, and the hash of the secret they need. */
+async function hearing() {
+  const made = await inbox(), ear = (await inboxHash(newInboxToken()))!;
+  assert.equal(setEar(made.db, ear), true);
+  return { ...made, ear };
+}
+
+test("notices are taken only once that is turned on, and only with the secret made for it, which is no other's", async () => {
+  const { db, mine, hash } = await inbox(), ear = (await inboxHash(newInboxToken()))!, other = (await inboxHash(newInboxToken()))!;
+  assert.deepEqual([earOf(db), canNote(db, hash, ear, 10)], [null, "no-inbox"]);
+  assert.deepEqual([setEar(db, "short"), setEar(db, ear), earOf(db)], [false, true, ear]);
+  assert.deepEqual([canNote(db, hash, ear, 10), canNote(db, hash, hash, 10), canNote(db, hash, other, 10), canNote(db, other, ear, 10)], [null, "no-inbox", "no-inbox", "no-inbox"]);
+  const id = newId();
+  putNote(db, id, await sealDrop(mine.public, id, { v: 1, via: "notice", at: 10 }, json({ title: "a" })), 10);
+  // a new address keeps it, with what waits; a new key does not, as nothing sealed to the old one opens any more
+  const next = (await inboxHash(newInboxToken()))!;
+  startInbox(db, mine.public, next, 20);
+  assert.deepEqual([canNote(db, hash, ear, 30), canNote(db, next, ear, 30), listNotes(db, 30).notes.length], ["no-inbox", null, 1]);
+  startInbox(db, (await pair()).public, next, 40);
+  assert.deepEqual([earOf(db), listNotes(db, 50).notes.length], [null, 0]);
+  // turned off: what waits goes, and the files stay; and with the inbox off there is nothing to turn on
+  setEar(db, ear);
+  putNote(db, id, new Uint8Array(90), 60);
+  await keep(db, mine.public, 60);
+  assert.deepEqual([setEar(db, null), earOf(db), listNotes(db, 70).notes.length, listDrops(db, 70).length], [true, null, 0, 1]);
+  stopInbox(db);
+  assert.equal(setEar(db, ear), false);
+});
+
+test("the server keeps notices sealed, hands them out a page at a time, and deletes them by id", async () => {
+  const { db, mine, hash, ear } = await hearing();
+  const put = async (at: number): Promise<string> => { const id = newId(); putNote(db, id, await sealDrop(mine.public, id, { v: 1, via: "notice", at }, json({ title: "PEARBELL GROCER", body: "$12.34" })), at); return id; };
+  assert.deepEqual(listNotes(db, 1), { notes: [], more: false, last: null, kept: false });
+  assert.deepEqual([canNote(db, hash, ear, 10), canNote(db, "x".repeat(43), ear, 10)], [null, "no-inbox"]);
+  const ids: string[] = [];
+  for (let n = 0; n < NOTES.page + 3; n++) ids.push(await put(10 + n));
+  const first = listNotes(db, 100);
+  assert.deepEqual([first.notes.map((n) => n.id), first.more, first.last, first.kept], [ids.slice(0, NOTES.page), true, 12 + NOTES.page, true]);
+  const opened = await openDrop(mine.privateKey, mine.public, ids[0]!, first.notes[0]!.sealed);
+  assert.deepEqual([opened?.head, JSON.parse(new TextDecoder().decode(opened!.file))], [{ v: 1, via: "notice", at: 10 }, { title: "PEARBELL GROCER", body: "$12.34" }]);
+  assert.ok(!Buffer.from(first.notes[0]!.sealed).includes(Buffer.from("PEARBELL")), "nothing of it is in the clear");
+  assert.equal(deleteNotes(db, [...ids.slice(0, NOTES.page), ids[0]!, "x"]), NOTES.page);
+  assert.deepEqual(listNotes(db, 100).notes.map((n) => n.id), ids.slice(NOTES.page));
+  // (one that was of no payment leaves the time it came at, and nothing else)
+  noteLast(db, 200, false);
+  const { notes, last, kept } = listNotes(db, 300);
+  assert.deepEqual([notes.length, last, kept], [3, 200, false]);
+});
+
+test("how many notices it takes, and when they go: two hundred a day, three hundred waiting, thirty days, or with the inbox", async () => {
+  const { db, mine, hash, ear } = await hearing(), day = 86_400_000, sealed = await sealDrop(mine.public, newId(), { v: 1, via: "notice", at: 1 }, json({ title: "a" }));
+  for (let n = 0; n < NOTES.perDay; n++) { assert.equal(canNote(db, hash, ear, 100 + n), null); putNote(db, newId(), sealed, 100 + n); }
+  assert.equal(canNote(db, hash, ear, 400), "too-many");
+  assert.equal(canTake(db, hash, PDF.length, 400), null, "a statement still comes in");
+  for (let n = 0; n < NOTES.waiting - NOTES.perDay; n++) { assert.equal(canNote(db, hash, ear, 100 + day + NOTES.perDay + n), null); putNote(db, newId(), sealed, 100 + day + NOTES.perDay + n); }
+  assert.equal(canNote(db, hash, ear, 100 + 3 * day), "full");
+  assert.equal(nextExpiry(db), 100 + INBOX.keepDays * day);
+  await keep(db, mine.public, 50);
+  assert.equal(nextExpiry(db), 50 + INBOX.keepDays * day, "whichever is the older");
+  expireDrops(db, 99 + NOTES.perDay + NOTES.keepDays * day);
+  assert.equal(listNotes(db, 99 + NOTES.perDay + NOTES.keepDays * day).more, true);
+  assert.equal(Number(db.sql.exec(`SELECT COUNT(*) AS n FROM inbox_notes`).toArray()[0]?.n), NOTES.waiting - NOTES.perDay);
+  // a new secret keeps them; a new key, which opens none of them, or turning it off, does not
+  const next = (await inboxHash(newInboxToken()))!;
+  startInbox(db, mine.public, next, 500);
+  assert.equal(Number(db.sql.exec(`SELECT COUNT(*) AS n FROM inbox_notes`).toArray()[0]?.n), NOTES.waiting - NOTES.perDay);
+  startInbox(db, (await pair()).public, next, 600);
+  assert.deepEqual(listNotes(db, 700), { notes: [], more: false, last: null, kept: false });
+});
+
 test("the registry finds whose a secret is: one per account, never another's, never one given up", async () => {
   const db = sqlite();
   registryTables(db);
@@ -232,8 +334,11 @@ test("what the inbox's code on the device talks to: the vault's sync, its own ac
   const app = readFileSync(new URL("../src/app/inbox.ts", import.meta.url), "utf8");
   const panel = readFileSync(new URL("../web/app/ui/Inbox.tsx", import.meta.url), "utf8");
   assert.deepEqual(app.match(/fetcher\("[^"]+"/g), ['fetcher("/api/inbox/get"']);
-  assert.deepEqual([...app.matchAll(/ask\("([^"]+)"/g)].map((m) => m[1]), ["inbox/start", "inbox/stop", "inbox", "inbox/delete"]);
-  for (const code of [app, panel]) assert.doesNotMatch(code, /localStorage|sessionStorage|indexedDB|document\.cookie|sendBeacon|XMLHttpRequest|WebSocket|innerHTML|console\./);
+  assert.deepEqual([...app.matchAll(/ask\("([^"]+)"/g)].map((m) => m[1]), ["inbox/start", "inbox/hear", "inbox/stop", "inbox", "inbox/delete"]);
+  const heard = readFileSync(new URL("../src/app/heard.ts", import.meta.url), "utf8");
+  assert.deepEqual([...heard.matchAll(/ask\("([^"]+)"/g)].map((m) => m[1]), ["inbox/notes", "inbox/notes/delete"]);
+  assert.doesNotMatch(heard, /\bfetch\b/);
+  for (const code of [app, panel, heard]) assert.doesNotMatch(code, /localStorage|sessionStorage|indexedDB|document\.cookie|sendBeacon|XMLHttpRequest|WebSocket|innerHTML|console\./);
   assert.doesNotMatch(panel, /\bfetch\s*\(/);
 });
 
@@ -258,4 +363,56 @@ test("turning the inbox on keeps the new key only while the vault is there (the 
   const gone = finishInboxStart(db, { account: A, hash }, T + 3, cfg, key, (await inboxHash(newInboxToken()))!);
   assert.deepEqual([gone.status, gone.json?.why], [404, "no-vault"]);
   assert.equal(inboxKey(db)?.hash, kept);
+});
+
+test("taking notices is for an open vault whose inbox is on and whose person agreed to it; the security record has it, on and off", async () => {
+  const A = "uaaaaaa1", T = Date.UTC(2027, 0, 2, 12);
+  const cfg = configOf({ ORIGIN: "https://money.changle.test", GATE: "list", ALLOWED_ACCOUNTS: A, QUOTA_WRITES_PER_DAY: "10" })!;
+  const db = sqlite(), hash = (await hashOf(newToken()))!, ear = await inboxHash(newInboxToken());
+  assert.equal(signIn(db, { account: A, session: newId(), hash, label: "Chrome on Windows", owner: false }, T, cfg.gate), "ok");
+  const asked = (action: string, body: object = {}) => ({ account: A, hash, action, body: new TextEncoder().encode(JSON.stringify(body)) });
+  const hear = (to: string | null) => { const { status, json } = act(db, asked("inbox/hear", { hash: to }), T + 2, cfg); return [status, json?.why]; };
+  const agree = (): void => void recordConsent(db, A, CONSENT_ITEMS.map((item) => ({ item, version: CURRENT[item], hash: HASHES[`${item}/${CURRENT[item]}/en`]!.at(-1)! })), "en", "invented", T);
+  assert.deepEqual(hear(ear), [423, "locked"]);
+  agree();
+  assert.equal((await request(db, asked("vault/start", { vault: newId(), ways: accountWays() }), T + 1, cfg)).status, 200);
+  assert.deepEqual(hear(ear), [400, "bad-request"], "no inbox to take them");
+  assert.equal(finishInboxStart(db, { account: A, hash }, T + 2, cfg, base64url((await pair()).public), (await inboxHash(newInboxToken()))!).status, 200);
+  // (someone who has not agreed to the notice that says what is done with them: not before they do; turning it off needs no agreement)
+  db.sql.exec("DELETE FROM consents WHERE item = 'privacy'");
+  assert.deepEqual([hear(ear), hear(null)], [[428, "consent"], [200, undefined]]);
+  agree();
+  assert.deepEqual([hear(ear), earOf(db) === ear, (act(db, asked("inbox"), T + 3, cfg).json as { hears: boolean }).hears], [[200, undefined], true, true]);
+  const kinds = db.sql.exec("SELECT kind FROM events").toArray().map((row) => row.kind);
+  assert.deepEqual(["hearing-on", "hearing-off"].map((kind) => kinds.filter((one) => one === kind).length), [1, 1]);
+});
+
+test("the device makes both secrets, tells the server their hashes only, and keeps the second with the first's new address", async () => {
+  const store = await Store.open(await testVault(), new MemoryCache()), told: [string, Record<string, unknown>][] = [];
+  let answers = 200;
+  const ask = (async (action: string, body: Record<string, unknown>) => { told.push([action, body]); return { status: answers, json: { ok: answers === 200 } }; }) as unknown as Ask;
+  assert.deepEqual([await setHearing(ask, store, true), told.length], ["server", 0], "an inbox comes first");
+  assert.equal(await turnOn(ask, store, true), "ok");
+  assert.equal(hearingWith(inboxOf(store)), null);
+  assert.equal(await setHearing(ask, store, true), "ok");
+  const first = inboxOf(store)!, [, secret, second] = /^([a-z2-7]{32})\.([a-z2-7]{32})$/.exec(hearingWith(first)!)!;
+  assert.deepEqual([secret, secret === second, told.at(-1)], [first.token, false, ["inbox/hear", { hash: await inboxHash(second) }]]);
+  assert.ok(!addressOf(first, "money.changle.test").includes(second!) && !JSON.stringify(told).includes(second!) && !JSON.stringify(told).includes(secret!));
+  // refused: as it was
+  answers = 423;
+  assert.deepEqual([await setHearing(ask, store, false), inboxOf(store)?.ear], ["locked", second]);
+  answers = 200;
+  // a new address: the same second secret, and what is not to be written down stays so; a new key: turned on again by hand
+  assert.ok(setDeaf(store, "card pebble visa"));
+  assert.equal(await turnOn(ask, store, false), "ok");
+  const next = inboxOf(store)!;
+  assert.deepEqual([next.token === first.token, next.ear, deafTo(next)], [false, second, ["card pebble visa"]]);
+  assert.equal(await turnOn(ask, store, true), "ok");
+  assert.deepEqual([hearingWith(inboxOf(store)), deafTo(inboxOf(store))], [null, ["card pebble visa"]]);
+  // on again makes another; off: none, and the inbox stays
+  assert.equal(await setHearing(ask, store, true), "ok");
+  assert.notEqual(inboxOf(store)?.ear, second);
+  assert.equal(await setHearing(ask, store, false), "ok");
+  assert.deepEqual([told.at(-1), hearingWith(inboxOf(store)), inboxOf(store) !== null], [["inbox/hear", { hash: null }], null, true]);
+  assert.deepEqual([await turnOff(ask, store), inboxOf(store)], ["ok", null]);
 });

@@ -1,0 +1,27 @@
+/* ---------- what the phone told of (Heard.tsx), over the sheet's own frame and head (Sheet.css) ---------- */
+.heard-ask { display: grid; gap: var(--space-3); }
+.heard-ask > * { margin: 0; }
+/* a card nobody has said the name of: its outline, beside what the phone calls it */
+.heard-card { display: flex; align-items: center; gap: var(--space-3); }
+.heard-card > div { display: grid; gap: var(--space-1); min-width: 0; }
+.heard-card h3 { margin: 0; font-size: var(--text-lg); line-height: var(--leading-tight); overflow-wrap: anywhere; }
+.heard-card .facts { margin: 0; color: var(--color-text-2); font-size: var(--text-sm); }
+.heard-chip {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--space-12);
+  height: var(--space-8);
+  border: 2px dashed var(--color-text-3);
+  border-radius: var(--r-small);
+  color: var(--color-text-2);
+  font-weight: 800;
+}
+.heard-pick { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.heard-pick > .btn { max-width: 100%; min-height: var(--tap-crowded); gap: var(--space-2); padding-inline: var(--space-4); }
+.heard-dot { flex: none; width: var(--space-3); height: var(--space-3); border-radius: var(--r-pill); background: var(--card, var(--color-line)); }
+.heard-ask > .link-btn { justify-self: start; padding-inline: 0; }
+/* a notice in its own words */
+.heard-words { padding: var(--space-3) var(--space-4); border-radius: var(--r-field); background: var(--color-raised); color: var(--color-text-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.heard-done { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; color: var(--success-ink); font-weight: 600; }
+.heard-done > li { display: flex; align-items: center; gap: var(--space-2); }

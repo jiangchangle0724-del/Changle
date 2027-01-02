@@ -1,6 +1,6 @@
 /** End-of-day account balances, in signed minor units. A missing day is never a zero. */
 import { addDays, addMonths, isDay, monthOf, type Day } from "../core/dates";
-import type { Account, ImportRecord, Txn } from "../core/model";
+import { unconfirmed, type Account, type ImportRecord, type Txn } from "../core/model";
 import { add, isMinor } from "../core/money";
 import type { Store } from "../vault/sync";
 import { accounts, imports, storedTxns } from "./ledger";
@@ -25,14 +25,15 @@ export type Net = {
 
 /**
  * Only dates connected by evidence can share an anchor. An older statement still describes
- * its own stretch across a hole in the history. A manual line covers its posted day alone.
+ * its own stretch across a hole in the history. A manual line covers its posted day alone; one the phone wrote down
+ * covers none, and moves no balance, until a statement tells of it.
  * On the same closing day, prefer the last import (then id, as for goals), then a typed correction.
  */
 export function historyOf(account: Account, records: ImportRecord[], lines: Txn[]) {
   const spans: Span[] = [];
   // Older CSV imports may lack period bounds. Their own rows give coverage, never a closing date.
   const bounds = new Map<string, Span>();
-  const posted = lines.filter((line) => isDay(line.posted));
+  const posted = lines.filter((line) => isDay(line.posted) && !unconfirmed(line));
   for (const line of posted) {
     const day = line.posted;
     if (line.importId === undefined) spans.push({ from: day, to: day });

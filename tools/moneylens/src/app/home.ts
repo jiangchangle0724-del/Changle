@@ -19,7 +19,7 @@ import { onceFor } from "./once";
 import { inOne, rawOf } from "./onemoney";
 import { monthsOf, monthShown, standingOf, type MonthSum, type Standing } from "./month";
 import { overviewData } from "./overview";
-import { coverOf, inUse, paidOver, reachOf, stoppedAt, type Cover } from "./reach";
+import { coverOf, followedTo, inUse, paidOver, reachOf, stoppedAt, type Cover } from "./reach";
 import { LOOKBACK_MONTHS, SELDOM_MONTHS } from "./series";
 import { statementsDue, type StatementDue } from "./statements";
 
@@ -94,7 +94,7 @@ function draw(store: Store, today: Day, most: number): Home {
     const using = [...reach.values()].filter((r) => r.currency === currency && r.spending && !r.excluded && inUse(r, today));
     const known = new Map<string, Standing | Cover | null>();
     return {
-      currency, months: list, first: monthShown(list, today, using.map((r) => r.to)) ?? monthOf(today),
+      currency, months: list, first: monthShown(list, today, using.map((r) => followedTo(r, today))) ?? monthOf(today),
       standing: (month) => {
         if (!known.has(month)) known.set(month, standingOf(data, currency, month, today, reach) ?? coverOf(store, reach, today, `${month}-01`, addDays(addMonths(`${month}-01`, 1), -1), currency));
         return known.get(month)!;

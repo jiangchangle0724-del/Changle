@@ -19,11 +19,11 @@ export function decodeText(bytes: Uint8Array, hint?: Charset): string {
   if (hint && hint !== "utf-8" && hint !== "windows-1252") return new TextDecoder(hint).decode(bytes);
   try {
     // (also where a file says Windows-1252: "É" in UTF-8 is two bytes that no word in the other has side by side)
-    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes);
   } catch {
     if (hint === "windows-1252") return new TextDecoder(hint).decode(bytes);
     try {
-      const text = new TextDecoder("gb18030", { fatal: true }).decode(bytes);
+      const text = new TextDecoder("gb18030", { fatal: true, ignoreBOM: false }).decode(bytes);
       if (/交易|金额|日期|支出|收入|余额|摘要/.test(text)) return text;
     } catch { /* (not Chinese) */ }
     return new TextDecoder("windows-1252").decode(bytes);

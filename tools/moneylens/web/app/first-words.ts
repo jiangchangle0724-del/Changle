@@ -140,6 +140,7 @@ export const FIRST = {
   monthBlind: { zh: "账单里没看到工资，还不知道收入和结余。", en: "No pay in the statements, so income isn't known." },
   monthNothing: { zh: "这个月还没有账。", en: "Nothing in the records for this month yet." },
   coverTo: { zh: "账单只到 {to}。", en: "Your statements go up to {to}." },
+  coverHeard: { zh: "后面是手机记的。", en: "What's after that is from your phone." },
   coverSome: { zh: "有的账单只到 {to}。", en: "One of your statements only goes up to {to}." },
   coverSince: { zh: "账单从 {since}开始。", en: "Your statements start on {since}." },
   coverSpan: { zh: "账单只有 {since}到 {to}的。", en: "Your statements cover {since} to {to}." },

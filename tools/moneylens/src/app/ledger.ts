@@ -45,15 +45,16 @@ const listed = <T>(store: Store, what: string, make: () => T[]): T[] => [...once
 
 // A malformed optional field must not hide the account and all its lines, or enter a settings export.
 export const accounts = (store: Store): Account[] => listed(store, "accounts", () => read<Account>(store, "account", isAccount).map((account) => {
-  const { balance, excluded, wallet } = account;
+  const { balance, excluded, wallet, heard } = account;
   const validBalance = balance === undefined || (isMinor(balance?.amount) && isCalendarDay(balance?.on));
   const validExclusion = excluded === undefined || typeof excluded === "boolean";
-  const validWallet = wallet === undefined || WALLETS.includes(wallet);
-  if (validBalance && validExclusion && validWallet) return account;
+  const validWallet = wallet === undefined || WALLETS.includes(wallet), validHeard = heard === undefined || (Array.isArray(heard) && heard.every(isText));
+  if (validBalance && validExclusion && validWallet && validHeard) return account;
   const checked = { ...account };
   if (!validBalance) delete checked.balance;
   if (!validExclusion) delete checked.excluded;
   if (!validWallet) delete checked.wallet;
+  if (!validHeard) delete checked.heard;
   return checked;
 }));
 

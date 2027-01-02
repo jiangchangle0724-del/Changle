@@ -28,6 +28,7 @@ import type { Store } from "../vault/sync";
 import { accounts, BOOK, bookOf, everyTxn, groupOf, imports, madeAt, sameAccounts, storedTxns, txns } from "./ledger";
 import { cardWords } from "./cardwords";
 import { pairSavedMoves, unsureMoves } from "./moves";
+import { asHeard } from "./settle";
 import { onceFor } from "./once";
 import { tellerOf, type Told } from "./onemoney";
 import { DICTIONARY, ZH_NAMES } from "./shops";
@@ -477,6 +478,9 @@ function moveInto(store: Store, keep: string, others: readonly string[]): Whole 
   const also = new Set(had);
   for (const id of others) for (const n of numbers(store.get(id))) if (n !== kept?.last4) also.add(n);
   if (also.size > had.size) steps.push(changeStep(store, keep, { also: [...also].sort() }));
+  // (and what the phone's notices call them: heard.ts)
+  const called = [keep, ...others].flatMap((id) => { const heard = store.get(id)?.heard; return Array.isArray(heard) ? heard.filter((key): key is string => typeof key === "string") : []; }), calls = [...new Set(called)].sort();
+  if (others.some((id) => store.get(id)?.heard !== undefined)) steps.push(changeStep(store, keep, { heard: calls }));
   for (const id of others) steps.push(changeStep(store, id, { mergedInto: keep }));
   return whole(steps);
 }
@@ -658,17 +662,22 @@ export function putBack(store: Store, removed: readonly Txn[], records: readonly
   return whole(steps);
 }
 
-/** Takes away every line of one import and its record, whole or not at all. */
-export function removeImport(store: Store, importId: string): { ok: true; removed: Txn[]; record: ImportRecord } | { ok: false; why: "unknown" | "invalid" | "full" } {
+/**
+ * Takes away every line of one import and its record, whole or not at all. What the phone had written down of them as it
+ * was paid stands again as it did (`heard`: the lines made for it), as no statement tells of it any more.
+ */
+export function removeImport(store: Store, importId: string): { ok: true; removed: Txn[]; record: ImportRecord; heard: string[] } | { ok: false; why: "unknown" | "invalid" | "full" } {
   const record = imports(store).find((r) => r.id === importId);
   if (!record) return { ok: false, why: "unknown" };
   const removed = everyTxn(store).filter((t) => t.importId === importId);
   const result = removal(store, removed, [record], true);
-  return result.ok ? { ok: true, removed, record } : result;
+  if (!result.ok) return result;
+  const heard = removed.flatMap((t) => { const again = asHeard(t, newId()); return again && store.add("txn", groupOf(t.account), valueOf(again)).ok ? [again.id] : []; });
+  return { ok: true, removed, record, heard };
 }
 
-/** Puts an import back as it was, without stealing a partner that has been paired since. */
-export function putImportBack(store: Store, removed: readonly Txn[], record: ImportRecord): Changed {
+/** Puts an import back as it was, without stealing a partner that has been paired since; `heard`: what stood in for it meanwhile goes. */
+export function putImportBack(store: Store, removed: readonly Txn[], record: ImportRecord, heard: readonly string[] = []): Changed {
   if (store.get(record.id) || !entryOf("import", 0, valueOf(record)) || removed.some((t) => t.importId !== record.id)) return { ok: false, why: "invalid" };
   const ids = new Set(removed.map((t) => t.id));
   const restore = removed.map((t) => {
@@ -677,7 +686,9 @@ export function putImportBack(store: Store, removed: readonly Txn[], record: Imp
     clearedPairs.set(line, clearedPairs.get(t) ?? []);
     return line;
   });
+  const stood = heard.flatMap((id) => { const line = store.get(id); return line && store.kind(id) === "txn" ? [line] : []; });
   return whole([
+    ...stood.map((line): Step => ({ run: () => store.remove(line.id), undo: () => { store.add("txn", groupOf(String(line.account)), line); } })),
     { run: () => store.add("import", BOOK, valueOf(record)), undo: () => { store.remove(record.id); } },
     // putBack rolls its own partial work back before this outer operation removes the import again.
     { run: () => putBack(store, restore, []), undo: () => {} },

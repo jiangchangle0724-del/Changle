@@ -1088,7 +1088,7 @@ try {
   // a chosen file, and is deleted; then the inbox is turned off. Nothing is saved, so the rest of the walk is unchanged.
   await page.getByRole("button", { name: "导入账单" }).click();
   const inboxPanel = page.locator(".drop .inbox"), inboxRow = inboxPanel.locator("summary").first();
-  await inboxRow.filter({ hasText: "用邮件或分享菜单发账单" }).click();
+  await inboxRow.filter({ hasText: "让账单和付款自己进来" }).click();
   await inboxPanel.getByRole("button", { name: "打开", exact: true }).click();
   await inboxPanel.getByText("打开了。用下面的地址发账单。").waitFor();
   assert.match(await page.locator("#inbox-address").inputValue(), /^money\+[a-z2-7]{32}@changle\.test$/);
@@ -1150,6 +1150,64 @@ try {
   await page.getByRole("button", { name: "导入账单" }).click();
   await waiting.getByRole("button", { name: "删除", exact: true }).click();
   await inboxPanel.getByText("还没收到账单。").waitFor();
+  // Payments the person's iPhone passes on as they are made (IMP-11, assessment 1.39): a code is not kept; a payment of a
+  // card with a name of its own waits sealed, is asked about once on the home, written down, and then deleted; one that is
+  // not clear is shown in its own words. The line is taken out again, so that the rest of the walk is unchanged.
+  await page.getByRole("button", { name: "不想等账单？" }).click();
+  // (turned on by itself, with a second secret: the first is in every email sent to the address)
+  await inboxPanel.getByRole("button", { name: "打开，看步骤", exact: true }).click();
+  await inboxPanel.getByText("打开了。照下面的步骤在 iPhone 上设一次。").waitFor();
+  await inboxPanel.getByText("还没收到过。做完第 4 步，这里会变。").waitFor();
+  assert.equal(await page.locator("#note-url").inputValue(), `${ORIGIN}/inbox/note`);
+  const noteSecret = await page.locator("#note-secret").inputValue();
+  assert.match(noteSecret, /^[a-z2-7]{32}\.[a-z2-7]{32}$/);
+  assert.ok(noteSecret.startsWith(`${inboxSecret}.`));
+  await screen(page, "heard-set-up");
+  const tell = (notice: Record<string, string>, secret = noteSecret): Promise<unknown> => page.evaluate(async (body) => {
+    const answer = await fetch("/inbox/note", { method: "POST", credentials: "omit", headers: { "Content-Type": "application/json" }, body });
+    return [answer.status, ((await answer.json()) as { kept: boolean }).kept];
+  }, JSON.stringify({ secret, ...notice }));
+  // (the Shortcut run by hand, with nothing in it, and the person back from it: it is said at once that it got here)
+  assert.deepEqual(await tell({ title: "", subtitle: "", body: "", app: "" }), [200, false]);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await inboxPanel.getByText(/^最近一次收到：.*不是付款，没留下。$/).waitFor();
+  assert.deepEqual(await tell({ title: "Invented Bank", body: "You paid $9.00 to INVENTED STALL." }, inboxSecret), [401, undefined], "the address's own secret lets no payment in");
+  assert.deepEqual(await tell({ title: "Invented Bank", body: "Your verification code is 482913." }), [200, false]);
+  assert.deepEqual(await tell({ title: "Invented Gold Visa", subtitle: "INVENTED TEA HOUSE", body: "$7.25", app: "Wallet" }), [201, true]);
+  assert.deepEqual(await tell({ title: "Did you make this purchase?", body: "$80.00 at INVENTED AIR. Reply YES or NO.", app: "Invented Bank" }), [201, true]);
+  const forgotten = times("inbox/notes/delete");
+  await page.reload();
+  await page.getByRole("button", { name: "首页", exact: true }).click();
+  const told = page.locator(".snack");
+  await told.getByText("手机转来 2 笔，要你说一句是哪个账户的。").waitFor();
+  await told.getByRole("button", { name: "说一下", exact: true }).click();
+  const heard = page.locator("dialog[aria-labelledby='heard-title'][open]"), newCard = heard.getByRole("region", { name: "Invented Gold Visa", exact: true });
+  await newCard.getByText("INVENTED TEA HOUSE").waitFor();
+  await screen(page, "heard-asks", true);
+  await newCard.getByRole("button", { name: "Maple 信用卡", exact: true }).click();
+  await heard.getByText("1 笔，记进「Maple 信用卡」了。").waitFor();
+  await heard.getByText("Did you make this purchase? · $80.00 at INVENTED AIR. Reply YES or NO.").waitFor();
+  await heard.getByRole("button", { name: "不用记", exact: true }).click();
+  await heard.getByText("$80.00，不记。").waitFor();
+  await heard.getByRole("button", { name: "好了", exact: true }).click();
+  await heard.waitFor({ state: "detached" });
+  // (written down here and sent first; only then does the server forget each)
+  for (let tries = 0; times("inbox/notes/delete") < forgotten + 2; tries++) {
+    assert.ok(tries < 100, "the server still keeps what was written down");
+    await new Promise((done) => setTimeout(done, 50));
+  }
+  await place(page, "流水");
+  await page.locator("#ledger-search").fill("INVENTED TEA");
+  const tea = page.locator(".line").filter({ hasText: "$7.25" });
+  await tea.locator(".line-head").click();
+  await tea.getByText("付款时手机记下的，账单来了换成账单上的。").waitFor();
+  await screen(page, "heard-line");
+  await tea.getByRole("button", { name: "移除这一笔", exact: true }).click();
+  await tea.waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "导入账单" }).click();
+  await inboxPanel.getByText("付款时让 iPhone 自动记一笔").click();
+  await inboxPanel.getByText(/^最近一次收到：.*记下了。$/).waitFor();
+  console.log("IMP-11: what an iPhone tells of: a code not kept, a card asked about once, its payment written down and forgotten by the server, one that was not clear let go");
   await inboxPanel.getByRole("button", { name: "关掉", exact: true }).click();
   await inboxPanel.getByText("关掉后地址和快捷指令都会失效，还没导入的账单会被删除。").waitFor();
   await inboxPanel.getByRole("group").getByRole("button", { name: "关掉", exact: true }).click();

@@ -25,7 +25,8 @@ export type ConsentLang = (typeof CONSENT_LANGS)[number];
 // a wording that does not matter to what was agreed to: the same version; and since 30 December 2026 it calls what a
 // person sends to their inbox a statement file, not a PDF, now that it takes the other kinds the app reads: what is done
 // with it, where it is kept and for how long are as agreed, and nothing comes but what the person sends)
-export const CURRENT: Readonly<Record<ConsentItem, number>> = { terms: 3, privacy: 5, disclaimers: 1, import: 1, eligibility: 1 };
+// (privacy 6, 1 January 2027: notices of payments that a person's iPhone passes on, assessment 1.39)
+export const CURRENT: Readonly<Record<ConsentItem, number>> = { terms: 3, privacy: 6, disclaimers: 1, import: 1, eligibility: 1 };
 /** The lowest version still counted as agreed to: raised with a change that matters, and everyone is asked again. */
 // (privacy 2, 2 December 2026: the letters about an erasing sent through the changle.ca account service, deletion through
 // the weekly check, and closing with sixty days' notice; a change that matters, so everyone is asked again)
@@ -34,7 +35,9 @@ export const CURRENT: Readonly<Record<ConsentItem, number>> = { terms: 3, privac
 // that matters, so everyone is asked again)
 // (privacy 5, 20 December 2026: statements sent by email or Share reach the server, sealed; a change that matters, so
 // everyone is asked again)
-export const REQUIRED: Readonly<Record<ConsentItem, number>> = { terms: 3, privacy: 5, disclaimers: 1, import: 1, eligibility: 1 };
+// (privacy 6, 1 January 2027: a kind of information that never came before, of every payment as it is made, and what is
+// done with a notice that is of none; a change that matters, so everyone is asked again)
+export const REQUIRED: Readonly<Record<ConsentItem, number>> = { terms: 3, privacy: 6, disclaimers: 1, import: 1, eligibility: 1 };
 
 /**
  * The SHA-256 of each text, by `item/version/language`, in hex: of every version there has been, and within a version
@@ -48,6 +51,8 @@ export const HASHES: Readonly<Record<string, readonly string[]>> = {
   "privacy/4/zh": ["188412a457f5244c019ef8d0b5e3c4ac06e1996fa0809878598742b0d216efe7", "8b28e3eb42ce1810936fe9f9f9914bfd7a8df46c183177ef553b1734366fafd7"],
   "privacy/5/en": ["6b73fcae5be4926e2f19e2b7f71d52edb15807167d2d437b84d3bbeb22edc6ee", "a2787f02420b4117c5e6492ec943ada765b1be7b200fc6f5d094cb4bf71dbe5f", "6b32a6a864faf786b1b33b37eaf3127d72f84873c2b95d2c41db63d14316b29b"],
   "privacy/5/zh": ["f9e4a7a230bdda8e310e1377d54dcdbda6067684ba174b4f501943d2ee218b84", "88efcf4fdb8668fcfd78d9fe5f9aae54ef07fec4e9e518a962aaf374ea0dfb4d", "b1bef06fcf93c3c5b5564091b54027cf580c6a0db2b529dda144c396452c3150"],
+  "privacy/6/en": ["73f2b9bb09f48364c96d31d051b378e1e9a62030e4b945cc650b662aca3a1992"],
+  "privacy/6/zh": ["48d62aaa781a15cec55d24d2f97db19af0d3bd4f0950d07a57c1f2dd2d3a48de"],
 
   "terms/1/en": ["96fb2349edb79430d9cfcbed2da95eaaf86ac5f351685eb213450ff853ffeed7"],
   "terms/1/zh": ["f0937d659bc3278cd569975bd7946ff18c3496f987f24d118f15dc57584a2fa9"],

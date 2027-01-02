@@ -1,8 +1,10 @@
 // The inbox on the Import screen (assessment 1.33; src/app/inbox.ts): statements sent by email or from the iPhone share
-// sheet, waiting to be imported; turning it on, its address, the Shortcut's steps, a new address, turning it off.
+// sheet, waiting to be imported; turning it on, its address, the Shortcut's steps, a new address, turning it off. And how
+// to have an iPhone pass on its notices of payments, which the home writes down (1.39; Heard.tsx).
 import type { ComponentChildren, Ref } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { addressOf, deleteDrops, inboxOf, listDrops, nameOf, openWaiting, startInbox, stopInbox, type Drop, type Failed } from "../../../src/app/inbox";
+import { addressOf, deafTo, deleteDrops, hearingWith, inboxOf, listDrops, nameOf, openWaiting, setDeaf, setHearing, startInbox, stopInbox, type Drop, type Failed } from "../../../src/app/inbox";
+import { listNotes } from "../../../src/app/heard";
 import type { DropHead } from "../../../src/core/inbox-seal";
 import type { Ask } from "../../../src/app/door";
 import type { Store } from "../../../src/vault/sync";
@@ -41,6 +43,56 @@ function CopyField({ id, label, value }: { id: string; label: Key; value: string
   );
 }
 
+/**
+ * Having an iPhone write payments down as they are made: turned on by itself, since it needs a secret of its own (1.39);
+ * then the steps, whether anything has come (asked only when they are looked at), and what is not to be written down.
+ * `show`: they were asked for, and open by themselves. `on`: the server takes them; `turn`: on or off.
+ */
+function PhoneNotes({ ask, store, busy, on, turn, changed, show }: { ask: Ask; store: Store; busy: boolean; on: boolean; turn: (on: boolean) => void; changed: () => void; show: number }) {
+  const [last, setLast] = useState<{ at: number | null; kept: boolean } | null>(null), steps = useRef<HTMLDetailsElement>(null);
+  useEffect(() => { if (show && steps.current) { steps.current.open = true; steps.current.scrollIntoView({ block: "start" }); } }, [show]);
+  const look = async (): Promise<void> => { const waiting = await listNotes(ask); if (waiting) setLast({ at: waiting.last, kept: waiting.kept }); };
+  // (on here and there, as the inbox is: one without the other is put right by turning it on again)
+  const inbox = inboxOf(store), deaf = deafTo(inbox), secret = on ? hearingWith(inbox) : null;
+  // (and each time the person comes back: from the Shortcut they have just tried)
+  useEffect(() => {
+    const back = (): void => { if (secret && steps.current?.open && document.visibilityState === "visible") void look(); };
+    back();
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, [secret]);
+  return (
+    <details class="chart-details inbox-shortcut" ref={steps} onToggle={(e) => { if (e.currentTarget.open && secret) void look(); }}>
+      <summary>{t("heardSetTitle")}</summary>
+      <div class="inbox-phone">
+      <p class="hint">{t("heardSetWhat")}</p>
+      {!secret ? <>
+        <p class="hint">{t("heardSetOnly")}</p>
+        <div class="inbox-ways"><button type="button" class="btn btn-quiet" disabled={busy} onClick={() => turn(true)}>{t("heardTurnOn")}</button></div>
+      </> : <>
+      {last && <Note tone={last.at !== null && last.kept ? "done" : "plain"}>{last.at === null ? t("heardNever") : t(last.kept ? "heardLast" : "heardLastNone", { when: dateText(last.at) })}</Note>}
+      <ol class="inbox-steps">
+        <li>{t("heardSet1")}<CopyField id="note-url" label="inboxUrl" value={`${location.origin}/inbox/note`} /></li>
+        <li>{t("heardSet2")}<CopyField id="note-secret" label="inboxHeader" value={secret} /></li>
+        <li>{t("heardSet3")}</li>
+        <li>{t("heardSetTry")}</li>
+        <li>{t("heardSet4")}</li>
+        <li>{t("heardSet5")}</li>
+      </ol>
+      <p class="hint">{t("heardSetOnly")}</p>
+      <h3 class="field-label">{t("heardSetOlder")}</h3>
+      <p class="hint">{t("heardSetTap")}</p>
+      {deaf.length > 0 && <>
+        <h3 class="field-label">{t("heardSilent")}</h3>
+        <div class="inbox-ways">{deaf.map((key) => <button type="button" class="btn btn-quiet btn-small" key={key} onClick={() => { if (setDeaf(store, key, true)) changed(); }}>{t("heardAgain", { name: key.replace(/^(?:card|no|app) /, "") })}</button>)}</div>
+      </>}
+      <div class="inbox-ways"><button type="button" class="btn btn-quiet btn-small" disabled={busy} onClick={() => turn(false)}>{t("heardTurnOff")}</button></div>
+      </>}
+      </div>
+    </details>
+  );
+}
+
 /** One of the ways in the import's box: a row like those that lead somewhere (WayIn, Dashboard.tsx), which opens where it is. */
 export function Way({ sign, said, why, class: name = "", at, children }: { sign: string; said: string; why?: string; class?: string; at?: Ref<HTMLDetailsElement>; children: ComponentChildren }) {
   return <details class={`drop-way ${name}`} ref={at}>
@@ -56,8 +108,8 @@ const sizeText = (bytes: number): string => (bytes < 1024 * 1024 ? `${Math.max(1
  * its file); once saved, the screen deletes it from the server (Import.tsx). Turning the inbox on or off is synced at
  * once, so that the record of its key reaches the person's other devices.
  */
-export function InboxPanel({ ask, store, take }: { ask: Ask; store: Store; take: (all: { file: File | null; drop: string }[]) => void }) {
-  const [state, setState] = useState<{ on: boolean; drops: Drop[] } | null>(null);
+export function InboxPanel({ ask, store, take, show = 0 }: { ask: Ask; store: Store; take: (all: { file: File | null; drop: string }[]) => void; /** how often the steps for the iPhone were asked for from above */ show?: number }) {
+  const [state, setState] = useState<{ on: boolean; hears: boolean; drops: Drop[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ tone: "error" | "done"; key: Key } | null>(null);
   const [confirming, setConfirming] = useState<"new" | "off" | null>(null);
@@ -65,6 +117,7 @@ export function InboxPanel({ ask, store, take }: { ask: Ask; store: Store; take:
   const [opened, setOpened] = useState<Record<string, { head: DropHead; file: Uint8Array } | "failed">>({});
   const alive = useRef(true), row = useRef<HTMLDetailsElement>(null);
   const inbox = inboxOf(store);
+  useEffect(() => { if (show && row.current) { row.current.open = true; row.current.scrollIntoView({ block: "start" }); } }, [show]);
   /** Whether it is being asked for what has come, and has been since the person asked. */
   const [looked, setLooked] = useState<"now" | "not-yet" | null>(null);
 
@@ -209,6 +262,7 @@ export function InboxPanel({ ask, store, take }: { ask: Ask; store: Store; take:
               <li>{t("inboxStep6")}</li>
             </ol>
           </details>
+          <PhoneNotes ask={ask} store={store} busy={busy} show={show} on={state.hears} turn={(on) => void run(() => setHearing(ask, store, on), on ? "heardTurnedOn" : "heardTurnedOff")} changed={() => { setOpened((was) => ({ ...was })); void store.flush().then(() => store.sync(roomRemote())).catch(() => undefined); }} />
           <p class="hint">{t("inboxKeeps")}</p>
           {confirming ? (
             <div class="inbox-confirm" role="group" aria-labelledby="inbox-confirm-said">

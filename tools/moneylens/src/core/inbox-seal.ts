@@ -20,7 +20,8 @@ const TAG_BYTES = 16;
 const INFO = new TextEncoder().encode("moneylens-inbox-v1");
 const CURVE = { name: "ECDH", namedCurve: "P-256" } as const;
 
-export type Via = "email" | "shortcut";
+/** How it came: a file by email or from a Shortcut, or a notice of a payment that a Shortcut passed on (1.39). */
+export type Via = "email" | "shortcut" | "notice";
 export type DropHead = { v: 1; via: Via; at: number; name?: string; from?: string };
 
 /** The longest name and sender kept in a head. */
@@ -98,7 +99,7 @@ export async function sealDrop(recipient: Uint8Array, id: string, head: DropHead
 const isHead = (x: unknown): x is DropHead => {
   if (typeof x !== "object" || x === null || Array.isArray(x)) return false;
   const h = x as Record<string, unknown>;
-  return h.v === 1 && (h.via === "email" || h.via === "shortcut") && typeof h.at === "number" && Number.isSafeInteger(h.at) && h.at >= 0
+  return h.v === 1 && (h.via === "email" || h.via === "shortcut" || h.via === "notice") && typeof h.at === "number" && Number.isSafeInteger(h.at) && h.at >= 0
     && (h.name === undefined || (typeof h.name === "string" && h.name.length <= NAME_CHARS))
     && (h.from === undefined || (typeof h.from === "string" && h.from.length <= FROM_CHARS));
 };

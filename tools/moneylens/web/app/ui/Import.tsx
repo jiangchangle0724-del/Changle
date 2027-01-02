@@ -23,7 +23,7 @@ import { lineTitle, type Share } from "../../../src/app/overview";
 import { duesOf, isPaid } from "../../../src/app/dues";
 import { afterSaving, cameIn, type Came } from "../../../src/app/saving";
 import { parted } from "./sentence";
-import type { Account, AccountKind, CsvLayout, ParsedStatement, Txn } from "../../../src/core/model";
+import { unconfirmed, type Account, type AccountKind, type CsvLayout, type ParsedStatement, type Txn } from "../../../src/core/model";
 import type { Pasted } from "../../../src/core/pasted";
 import type { PdfPage } from "../../../src/core/pdftext";
 import { keyOf, putRight } from "../../../src/core/shots";
@@ -44,7 +44,7 @@ import { dayText } from "./meters";
 import { CardBill, CardBills } from "./CardBill";
 import { Many } from "./Many";
 import { MaybeHeld } from "./MaybeHeld";
-import { heldName, MerchantName, merchantText, wording } from "./MerchantName";
+import { asWorded, heldName, MerchantName, merchantText, wording } from "./MerchantName";
 import { LoneFlower } from "./LoneFlower";
 import { SavedMark } from "./SavedMark";
 import { isPicture, notesOf, pagesRead, readPictures, type Went } from "./pictures";
@@ -75,7 +75,7 @@ type Step =
   | { at: "many"; items: Item[]; reading?: { n: number; of: number }; done?: Done }
   /** What a file leaves open. A CSV is read again with its layout changed, a PDF with its pages and what was said of them (`pdfSaid`). */
   | { at: "ask"; target: Target; text?: string; layout?: CsvLayout; statement: ParsedStatement; questions: Question[] }
-  | { at: "preview"; target: Target; statement: ParsedStatement; layout?: CsvLayout; text?: string; shown: Preview; alsoNew: number[]; without: number[]; editing?: boolean; why?: string }
+  | { at: "preview"; target: Target; statement: ParsedStatement; layout?: CsvLayout; text?: string; shown: Preview; alsoNew: number[]; without: number[]; keepHeard?: boolean; editing?: boolean; why?: string }
   | { at: "saving" }
   | ({ at: "saved"; sent: Key; why?: string; unread?: Refusal[]; came: Came } & Done);
 
@@ -132,6 +132,8 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
   useLang();
   const [room, setRoom] = useState<Room | "taken" | "broken" | null>(null);
   const [step, setStep] = useState<Step>({ at: "file" });
+  // (how often the steps for having an iPhone write payments down were asked for: they open, down in the inbox's panel)
+  const [phoned, setPhoned] = useState(0);
   const alive = useRef(true);
   const pdfSource = useRef<readonly PdfPage[] | null>(null);
   const pdfSaid = useRef<Answers>({});
@@ -612,7 +614,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
     // (the vault locked, or the person left, while it was asked: the copy is let go of, and nothing is written into it)
     if (!alive.current) return;
     const target = now.target;
-    const saved = save(store, now.shown, { account: "held" in target ? target.held.id : { name: target.fresh.name, kind: target.fresh.kind }, alsoNew: now.alsoNew, without: now.without, ...(now.layout ? { layout: now.layout } : {}) });
+    const saved = save(store, now.shown, { account: "held" in target ? target.held.id : { name: target.fresh.name, kind: target.fresh.kind }, alsoNew: now.alsoNew, without: now.without, ...(now.keepHeard ? { keepHeard: true } : {}), ...(now.layout ? { layout: now.layout } : {}) });
     if (!saved.ok && saved.why === "changed-account") return show(suggest(now.statement, now.layout), now.statement, now.layout, now.text, saved.why);
     if (!saved.ok) return setStep({ ...now, why: saved.why });
     const counted: Done = { statements: 1, added: saved.added, skipped: saved.skipped, filled: saved.filled, imports: saved.importId ? [saved.importId] : [], noted: saved.noted ? [saved.noted] : [] };
@@ -709,7 +711,8 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
               <ShotsEntry chosen={start} />
               <Help sign={MARK.camera} said="importPaperTitle" steps={["importPaper1", "importPaper2", "importPaper3", "importPaper4"]} />
               <EnterEntry store={store} changed={() => void sendOn(store)} row={{ said: t("enterNoStatement"), why: t("enterNoStatementWhy") }} />
-              {!isDemo() && <InboxPanel ask={ask} store={store} take={(all) => void takeWaiting(all)} />}
+              {!isDemo() && <WayIn sign={TELLS} said={t("heardEntry")} why={t("heardEntryWhy")} go={() => setPhoned((n) => n + 1)} />}
+              {!isDemo() && <InboxPanel ask={ask} store={store} take={(all) => void takeWaiting(all)} show={phoned} />}
             </FilePicker>
             <Statements store={store} changed={noted} />
             </>
@@ -828,7 +831,8 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
             book={bookOf(store)}
             toggle={(i, list = "alsoNew") => setStep({ ...step, [list]: step[list].includes(i) ? step[list].filter((n) => n !== i) : [...step[list], i] })}
             amend={(statement) => amend(step, statement)}
-            held={"held" in step.target ? txns(store, step.target.held.id) : []}
+            leave={(keepHeard) => setStep({ ...step, keepHeard })}
+            held={"held" in step.target ? txns(store, step.target.held.id).filter((line) => !unconfirmed(line)) : []}
             keep={() => void keep(step)}
             cancel={leave}
             listed={looking.current !== null}
@@ -1172,6 +1176,9 @@ function Columns({ table, read }: { table: Table; read: (layout: CsvLayout) => v
 const dayOf = (day: string | undefined): string => (day ? dayText(day, todayHere()) : "");
 
 /** What a statement brings, said without what it does not: none already here, or nothing else. */
+/** A phone that says something: the way to having it write payments down. */
+const TELLS = "M6.5 2.5h6a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2ZM8.5 18h2M17.5 9.2a4.6 4.6 0 0 1 0 5.6M20 7a8 8 0 0 1 0 10";
+
 function countsText({ fresh, exact, likely }: { fresh: number; exact: number; likely: number }): string {
   if (exact + likely === 0) return t("previewAllNew", { n: fresh });
   if (fresh + likely === 0) return t("previewAllHeld", { n: exact });
@@ -1234,10 +1241,10 @@ function Unread({ statement: { unread, unreadWords = [] }, adds }: { statement: 
   </div>;
 }
 
-function PreviewView({ store, step, book, toggle, amend, held, keep, cancel, change, into, listed, follow }: {
+function PreviewView({ store, step, book, toggle, amend, leave, held, keep, cancel, change, into, listed, follow }: {
   store: Store; /** how many of the list go where this one goes (kin.ts) */ follow: number;
   /** which account it is, by its id, or that it is a new one (MaybeHeld.tsx) */ into: (said: string) => void; change: () => void; /** one of several: the way out is back to the list */ listed: boolean; step: Step & { at: "preview" }; book: ReturnType<typeof bookOf>;
-  toggle: (i: number, list?: "alsoNew" | "without") => void; amend: (statement: ParsedStatement) => void; /** the account's lines so far */ held: readonly Txn[]; keep: () => void; cancel: () => void;
+  toggle: (i: number, list?: "alsoNew" | "without") => void; amend: (statement: ParsedStatement) => void; /** what the phone wrote down and the statement does not have: kept, or not */ leave: (keep: boolean) => void; /** the account's lines so far */ held: readonly Txn[]; keep: () => void; cancel: () => void;
 }) {
   const { shown, statement } = step;
   const currency = statement.account.currency;
@@ -1246,6 +1253,8 @@ function PreviewView({ store, step, book, toggle, amend, held, keep, cancel, cha
   const shots = notesOf.get(statement.lines), bill = shots?.bill, unsure = shots && !bill ? [...shots.where.values()].filter((one) => one.unsure).length : 0, moves = new Set<string | null>(book.categories.filter((c) => c.kind === "transfer").map((c) => c.id));
   const r = shown.reconciliation;
   const own = new Set(book.aliases.map((alias) => alias.name));
+  // (what the phone wrote down as it was paid, and the statement tells of now: settle.ts)
+  const heard = new Set([...(shown.heard?.by.keys() ?? [])].filter((i) => shown.rows[i]!.status === "fresh")), gone = shown.heard?.gone ?? [];
   const fills = new Map(shown.fills.map((fill) => [fill.id, fill.category]));
   const category = (id: string | null): string => {
     const found = id ? book.categories.find((c) => c.id === id) : undefined;
@@ -1286,6 +1295,12 @@ function PreviewView({ store, step, book, toggle, amend, held, keep, cancel, cha
       <p class="hint">{sentences(countsText(shown.counts), ...(taking > 0 && shown.fills.length > 0 ? [t("previewFillsToo", { n: shown.fills.length })] : []))}</p>
       {/* (this file says what kind of merchant each is, which the lines here already did not have) */}
       {taking === 0 && shown.fills.length > 0 && <Note tone="done">{t("previewFills", { n: shown.fills.length })}</Note>}
+      {heard.size > 0 && <p class="hint">{t("previewHeard", { n: heard.size })}</p>}
+      {gone.length > 0 && <div>
+        <p class="hint">{t("previewHeardGone", { n: gone.length })}</p>
+        <ul class="list">{gone.slice(0, 5).map((line) => <li class="list-sub facts" key={line.id}><span>{dayOf(line.posted)}</span><span>{asWorded(line.description)}</span><span>{moneyText(line.amount, currency)}</span></li>)}</ul>
+        <label class="check"><input type="checkbox" checked={step.keepHeard === true} onChange={(e) => leave(e.currentTarget.checked)} /><span>{t("previewHeardKeep")}</span></label>
+      </div>}
       {shots && <p class="hint">{t("shotsTap")}</p>}
       {/* (a year of a payment app's bill is thousands of rows: only those near the screen are laid out) */}
       <ul class={shown.rows.length > 150 ? "list lines is-long" : "list lines"}>
@@ -1302,6 +1317,7 @@ function PreviewView({ store, step, book, toggle, amend, held, keep, cancel, cha
             <span class="list-sub facts">
               <span>{dayOf(row.line.posted)}</span>
               <span>{left ? t("shotLeft") : row.status === "fresh" ? category(row.classified.category) : fill ? t("rowFills", { category: category(fill) }) : t(row.status === "exact" ? "rowExact" : "rowLikely")}</span>
+              {heard.has(i) && !left && <span>{t("rowHeard")}</span>}
             </span>
             {row.status === "likely" && (
               <label class="check">

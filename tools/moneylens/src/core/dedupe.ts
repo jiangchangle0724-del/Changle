@@ -50,11 +50,11 @@ const mayBeOne = (a: { ref?: string }, b: { ref?: string }): boolean => {
   return apart > 0 && (apart <= 10 || (apart % 60 === 0 && apart <= 20 * 60));
 };
 /** The longest a purchase takes to be taken from the account: some days, a weekend and a holiday. */
-const LONGEST = 9;
+export const LONGEST = 9;
 /** The words of a line that can name a shop: numbers and short ones left out. */
-const naming = (words: string): string[] => [...new Set(fold(words).split(" ").filter((word) => word.length > 2 && !/\d/.test(word)))];
+export const naming = (words: string): string[] => [...new Set(fold(words).split(" ").filter((word) => word.length > 2 && !/\d/.test(word)))];
 /** Do two lines name the same shop: every word of the one in the other, or two of them? */
-function sameName(x: readonly string[], y: readonly string[]): boolean {
+export function sameName(x: readonly string[], y: readonly string[]): boolean {
   const common = x.filter((word) => y.includes(word)).length;
   return common > 1 || (common > 0 && common === Math.min(x.length, y.length));
 }

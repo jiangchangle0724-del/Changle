@@ -10,19 +10,24 @@
  *   and a record of the import. All of it or none of it, and since they go to the server as one
  *   batch (sync.ts), all of it or none of it there too.
  *
+ * What the phone wrote down as it was paid (heard.ts) is no line the account holds: the statement's own takes its place
+ * (settle.ts), and that is said in the preview.
+ *
  * Nothing here reads a file or touches the network. The lines come from core/read.ts, already
  * cut down to what may be kept (card numbers to four digits, no name, no address).
  */
 import { classify, type Classified } from "../core/classify";
 import { findDuplicates } from "../core/dedupe";
 import { newId } from "../core/ids";
-import type { Account, AccountKind, CsvLayout, ImportRecord, ParsedLine, ParsedStatement, Txn } from "../core/model";
+import type { Day } from "../core/dates";
+import { unconfirmed, type Account, type AccountKind, type CsvLayout, type ImportRecord, type ParsedLine, type ParsedStatement, type Txn } from "../core/model";
 import { reconcile, type Reconciliation } from "../core/reconcile";
 import { entryOf, type Json, type Value } from "../vault/records";
 import type { Store } from "../vault/sync";
 import { accounts, BOOK, bookOf, groupOf, imports, txns } from "./ledger";
 import { pairSavedMoves } from "./moves";
 import { numbers } from "./relationships";
+import { confirmed, settle, type Settled } from "./settle";
 
 export type Row = {
   line: ParsedLine;
@@ -48,6 +53,8 @@ export type Preview = {
    * reading of it did not: saving it fills that in, and files them under `category`.
    */
   fills: { id: string; trade: string; category: string }[];
+  /** What the phone had written down of these days: which line of the statement each is, and what of it the statement does not have. */
+  heard?: Settled;
   /** The import this statement came in by before, where the day a card has to be paid by was not noted then: saving it notes that. */
   due?: string;
 };
@@ -57,12 +64,12 @@ export type Preview = {
  * account is the one whose last four digits the file names, if the vault has exactly one such.
  */
 export function preview(store: Store, statement: ParsedStatement, into?: string): Preview {
-  const all = accounts(store);
+  const open = accounts(store);
   // (a bank's statement is never cash's or a payment app's, nor one app's the other's)
-  const candidates = all.filter((a) => !a.closed && a.wallet === statement.account.wallet && a.currency === statement.account.currency && (!statement.account.kind || a.kind === statement.account.kind));
+  const candidates = open.filter((a) => !a.closed && a.wallet === statement.account.wallet && a.currency === statement.account.currency && (!statement.account.kind || a.kind === statement.account.kind));
   const named = statement.account.last4 ? candidates.filter((a) => a.last4 === statement.account.last4) : [];
-  const account = into !== undefined ? (all.find((a) => a.id === into) ?? null) : named.length === 1 ? named[0]! : null;
-  const held = account ? txns(store, account.id) : [];
+  const account = into !== undefined ? (open.find((a) => a.id === into) ?? null) : named.length === 1 ? named[0]! : null;
+  const all = account ? txns(store, account.id) : [], held = all.filter((t) => !unconfirmed(t)), waiting = all.filter(unconfirmed);
   const found = findDuplicates(
     held.map((t) => ({ id: t.id, posted: t.posted, amount: t.amount, description: t.description, ...(t.ref ? { ref: t.ref } : {}) })),
     statement.lines,
@@ -76,6 +83,9 @@ export function preview(store: Store, statement: ParsedStatement, into?: string)
     const classified = classify({ account: account?.id ?? "", amount: line.amount, description: line.description, ...(line.memo ? { memo: line.memo } : {}), ...(line.trade ? { trade: line.trade } : {}), ...(account ? {} : { card: statement.account.kind === "credit" }) }, book);
     return { line, status: "fresh", classified, ...status.get(index) };
   });
+  const heard = account && waiting.length ? settle(waiting, rows, toldBy(statement, imports(store).filter((i) => i.account === account.id))) : undefined;
+  // (one the person has filed already stays filed so)
+  for (const [index, { category }] of heard?.by ?? []) if (category && rows[index]!.status === "fresh") rows[index] = { ...rows[index]!, classified: classify({ account: account!.id, amount: rows[index]!.line.amount, description: rows[index]!.line.description, category }, book) };
   const byId = new Map(held.map((t) => [t.id, t]));
   const fills = rows.flatMap(({ status: is, held: id, line: { trade } }) => {
     const t = is === "exact" && trade ? byId.get(id!) : undefined;
@@ -105,8 +115,16 @@ export function preview(store: Store, statement: ParsedStatement, into?: string)
     rows,
     counts: { fresh: found.fresh.length, exact: found.exact.length, likely: found.likely.length },
     fills,
+    ...(heard ? { heard } : {}),
     ...(before ? { due: before.id } : {}),
   };
+}
+
+/** The days a statement tells of, and those that the account's others do; an app's list off a screenshot tells of no day for certain. */
+function toldBy(statement: ParsedStatement, others: readonly ImportRecord[]): { covered: (day: Day) => boolean; end: Day | null } {
+  const days = statement.lines.map((line) => line.posted).sort(), from = statement.from ?? days[0], to = statement.to ?? statement.closingAsOf ?? days.at(-1);
+  const spans = [{ from, to }, ...others].flatMap((one) => (one.from && one.to ? [{ from: one.from, to: one.to }] : []));
+  return { covered: (day) => spans.some((one) => day >= one.from && day <= one.to), end: statement.parser === "scan" ? null : to ?? null };
 }
 
 export type Choice = {
@@ -118,6 +136,8 @@ export type Choice = {
   without?: readonly number[];
   /** The layout a CSV file was read with, to keep with the account for the next file (anycsv.ts). */
   layout?: CsvLayout;
+  /** What the phone wrote down and the statement does not have is kept all the same. */
+  keepHeard?: boolean;
 };
 
 export type Saved =
@@ -164,11 +184,16 @@ export function save(store: Store, shown: Preview, choice: Choice, now: Date = n
     const noted = shown.due !== undefined && store.change(shown.due, asks).ok, filled = fill();
     return filled || noted ? { ok: true, account: account.id, added: 0, skipped: shown.rows.length, filled, ...(noted ? { noted: shown.due! } : {}) } : { ok: false, why: "nothing-new" };
   }
-  const importId = newId();
-  for (const { line } of taken) {
-    const { balance: _balance, ...kept } = line;
+  const importId = newId(), places: { line: Txn; fields: Value }[] = [];
+  shown.rows.forEach(({ line }, index) => {
+    if (!takes(shown, index, choice)) return;
+    const { balance: _balance, ...kept } = line, wrote = shown.heard?.by.get(index), now = wrote && store.get(wrote.id);
+    // (written down as it was paid: the statement's own words and day take its place, if it is still there as it was)
+    if (now && unconfirmed(now)) return void places.push({ line: now as unknown as Txn, fields: confirmed(now as unknown as Txn, line, importId, statement.parser) as Value });
     records.push({ kind: "txn", group: groupOf(account.id), value: without({ id: newId(), account: account.id, ...kept, importId, parser: statement.parser } satisfies Txn) });
-  }
+  });
+  // (what it does not have of them goes; and what the account held already from another statement was there twice)
+  const gone = [...(choice.keepHeard ? [] : shown.heard?.gone ?? []), ...[...(shown.heard?.by ?? [])].flatMap(([index, line]) => (shown.rows[index]!.status === "fresh" || takes(shown, index, choice) ? [] : [line]))].filter((line) => { const now = store.get(line.id); return now !== undefined && unconfirmed(now); });
   // A CSV gives no statement period, and nor does an app's list off a screenshot. Keep their posted span before
   // removing duplicates, and the as-of day of a running balance so it can anchor the account.
   let { from, to = statement.closingAsOf } = statement;
@@ -197,14 +222,14 @@ export function save(store: Store, shown: Preview, choice: Choice, now: Date = n
   };
   records.push({ kind: "import", group: BOOK, value: without(record) });
   // Everything is looked at before anything is added, so that a file is saved whole or not at all.
-  if (records.some((r) => !entryOf(r.kind, 0, r.value))) return { ok: false, why: "too-big" };
-  const added: string[] = [];
-  for (const r of records) {
-    if (!store.add(r.kind, r.group, r.value).ok) {
-      for (const id of added) store.remove(id);
-      return { ok: false, why: "too-big" };
-    }
-    added.push(r.value.id);
+  if (records.some((r) => !entryOf(r.kind, 0, r.value)) || places.some(({ line, fields }) => !entryOf("txn", 0, without({ ...line, ...fields })))) return { ok: false, why: "too-big" };
+  const undo: (() => void)[] = [], all = (steps: readonly { run: () => { ok: boolean }; undo: () => void }[]): boolean => steps.every((step) => { const { ok } = step.run(); if (ok) undo.push(step.undo); return ok; });
+  const whole = all(records.map((r) => ({ run: () => store.add(r.kind, r.group, r.value), undo: () => { store.remove(r.value.id); } })))
+    && all(places.map(({ line, fields }) => ({ run: () => store.change(line.id, fields), undo: () => { store.change(line.id, Object.fromEntries(Object.keys(fields).map((key) => [key, (line as unknown as Value)[key]]))); } })))
+    && all(gone.map((line) => ({ run: () => store.remove(line.id), undo: () => { store.add("txn", groupOf(line.account), line as unknown as Value); } })));
+  if (!whole) {
+    for (const back of undo.reverse()) back();
+    return { ok: false, why: "too-big" };
   }
   if (typeof choice.account === "string" && choice.layout) store.change(account.id, { layout: choice.layout as Json });
   const filled = fill();

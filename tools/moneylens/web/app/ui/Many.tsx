@@ -76,7 +76,7 @@ export function Many({ items, reading, done, store, refused, look, settle, keep,
     const { counts } = item.shown;
     if (nothingNew(item)) return row(item, spanText(daysOf(item)), null, <span class="many-none">{t("manyAllHeld")}</span>);
     if (follows) return row(item, spanText(daysOf(item)), null, <span class="many-none">{t("manyFresh", { n: counts.fresh })}</span>);
-    const looks = lookOf(item), why = asked && looks === "whose" ? null : looks, held = counts.exact > 0 && <span>{t("manyHeld", { n: counts.exact })}</span>;
+    const looks = lookOf(item), why = asked && looks === "whose" ? null : looks, gone = item.shown.heard?.gone.length ?? 0, held = (counts.exact > 0 || gone > 0) && <>{counts.exact > 0 && <span>{t("manyHeld", { n: counts.exact })}</span>}{gone > 0 && <span>{t("manyGone", { n: gone })}</span>}</>;
     return why
       ? row(item, spanText(daysOf(item)), <><span class="many-why">{t(why === "unread" && item.read.from === "shots" ? "manyCut" : why === "mismatch" && item.statement.off ? "manySumsOff" : why === "whose" && "fresh" in item.target ? "manyWhoseHeld" : LOOKS[why], { n: why === "unread" ? item.statement.unread : counts.likely })}</span>{held}</>, check)
       : row(item, spanText(daysOf(item)), held, <strong class="many-count">{counts.fresh > 0 ? t("manyFresh", { n: counts.fresh }) : item.shown.fills.length > 0 ? t("manyFills", { n: item.shown.fills.length }) : t("manyDue")}</strong>);

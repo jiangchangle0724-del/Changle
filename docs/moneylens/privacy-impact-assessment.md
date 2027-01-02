@@ -208,3 +208,28 @@ Reviewed by Claude, an AI, not a lawyer; a non-author security review is recorde
 apps mail). Same purpose, same sender (the person), same sealing, places and retention. A zip's password is typed on the
 device and never reaches the server, which does not open the zip. The notice says "statement file" where it said "PDF";
 its version stays 5, since what is done with a file the person sends is what was agreed to.
+
+## Notices update: payments written down as they are made (1 January 2027)
+
+New purpose: a book that has a payment soon after it is made, instead of weeks later with the statement (IMP-11, security
+assessment 1.39). Optional and off until the person turns it on, next to the inbox, and then sets a Shortcut up on their
+own iPhone; nothing here reads the phone by itself. New collection: for each notice of an app the person chose, its title,
+subtitle, text and the app's name (on an older iPhone, the shop, the amount and the card's name of a payment made by
+holding it near a reader), and when it came.
+
+Is it no more than is needed? The phone cannot tell a payment's notice from the same app's others, so the server has to.
+It does so once, in memory, by program (`readNotice`); what is of no payment is dropped there and then, with only the
+time of the last one kept, so that a person setting this up can see that it works. What is of a payment is sealed to the
+person's own key, waits until a device has written it down, 30 days at most, and is then deleted; the vault keeps the
+line, not the notice. An app that is also a chat would pass its messages on: the steps name the condition that keeps them
+on the phone, and the notice says what happens without it. Other people appear as they do on a statement: who was paid, or
+who paid.
+
+New for the operator to see: when each payment's notice came, until a device has taken it. Less would do if the phone
+could seal a notice itself, which a Shortcut cannot. Notice: the privacy notice, version 6, asked again of everyone (CON-4,
+a kind of information that did not come before), the steps on the Import screen, and the version the server asks for
+before this can be turned on. Residual risks: whoever has the Shortcut's value can have false payments written down, which
+show as the phone's, go when the statement comes, and stop when the value is changed; chats passed on by mistake go
+through the server's memory; under A′ the operator could open the vault's inbox key as every record. A phone can miss a
+notice, so the statement stays what the book goes by, and the app says so. Written by Claude, an AI, not a lawyer; a
+non-author security review is recorded on the pull request before it is merged (SEC-9).

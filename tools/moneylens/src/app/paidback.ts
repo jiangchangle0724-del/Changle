@@ -14,7 +14,7 @@ import { haystack } from "../core/classify";
 import { fold } from "../core/text";
 import { daysBetween } from "../core/dates";
 import { isETransfer } from "../core/how";
-import type { Txn } from "../core/model";
+import { othersOwe, PEOPLE, sharedBy } from "../core/shared";
 import type { Store } from "../vault/sync";
 import { bookOf } from "./ledger";
 import { onceFor } from "./once";
@@ -44,15 +44,7 @@ export function shareOf(store: Store, row: Shown): { back: number; own: number; 
   return { back, own: -amountOf(row) - back, lines };
 }
 
-/** Shared by so many, the person among them, the same each to the cent: what the others owe of it. */
-export const othersOwe = (cost: number, people: number): number => Math.round(cost / people) * (people - 1);
-/** More than this many at one table is not counted out; a sum can be written down. */
-export const PEOPLE = 12;
-/** By how many a payment was shared, as far as what is owed of it tells; 0 where that is no even share of it. */
-export function sharedBy({ txn }: Pick<Shown, "txn">): number {
-  for (let people = 2; people <= PEOPLE; people++) if (txn.owed === othersOwe(-txn.amount, people)) return people;
-  return 0;
-}
+export { othersOwe, PEOPLE, sharedBy };
 
 /** What is to come back of a payment, in the currency the sums are told in: in all, what has come, and what has not. `shop`: what its own shop gave back, to the cent, found without being asked about. */
 export type Waiting = { row: Shown; owed: number; came: number; left: number; shop?: Shown };

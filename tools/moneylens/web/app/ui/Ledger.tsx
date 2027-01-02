@@ -11,7 +11,7 @@ import { accountNow } from "../../../src/app/home";
 import { offeredFor, usualOf, type Usual } from "../../../src/app/usual";
 import { monthly } from "../../../src/core/analytics";
 import { ACCOUNT_NAME_MAX, addLine, choose, counted, chooseAndLearn, joinable, joinAccounts, makeRule, noteOn, NOTE_MAX, offerRule, PHRASE_MAX, nearTwice, notACopy, putBack, removeLine, removeNearTwice, removeTwice, renameAccount, ruleWords, sayPaid, setUnpaired, shownOf, splitLine, takeBack, twice, type Offer, type LinePick, type Shown } from "../../../src/app/transactions";
-import type { Account, ImportRecord, Txn } from "../../../src/core/model";
+import { unconfirmed, type Account, type ImportRecord, type Txn } from "../../../src/core/model";
 import { parseAmount, toDecimalString } from "../../../src/core/amounts";
 import { CARD_BILL, CARD_PAYMENT, isCardPaid, type Alias, type CategoryKind, type Classified, type Rule } from "../../../src/core/classify";
 import { cardPaid, unfoundPaid, type CardPaid, type Unfound } from "../../../src/app/cardpaid";
@@ -772,8 +772,8 @@ function Line({ row, part, balance, merchantLines, all, open, toggle, categoryTe
           {moved && <span>{t(txn.amount < 0 ? "notSpent" : "notIncome")}</span>}
           {all && <span>{heldName(account.name)}</span>}
           {row.told && <span>{t("fxAbout", { amount: amountText(Math.abs(row.told.amount), row.told.currency) })}</span>}
-          {open && (txn.splits?.length ? <span class="line-source">{t("sourceSplit")}</span> : classified.source !== "none" && <span class="line-source">{t(SOURCE[classified.source])}</span>)}
-          {open && txn.importId === undefined && <span class="line-source">{t("sourceEntered")}</span>}
+          {open && (txn.splits?.length ? <span class="line-source">{t("sourceSplit")}</span> : classified.source !== "none" && <span class="line-source">{t(txn.importId === undefined && SOURCE[classified.source] === "sourceKind" ? "sourceWords" : SOURCE[classified.source])}</span>)}
+          {open && txn.importId === undefined && <span class="line-source">{t(unconfirmed(txn) ? "sourceHeard" : "sourceEntered")}</span>}
         </span>
         {part !== undefined && <span class="list-sub">{t("askPart", { amount: moneyText(part, counted(row).currency) })}</span>}
         {paid && <span class="list-sub">{paid}</span>}
@@ -789,7 +789,7 @@ function Line({ row, part, balance, merchantLines, all, open, toggle, categoryTe
           {/* what it is filed under comes first: that is what a line is mostly opened for */}
           {!txn.splits?.length && classified.source !== "back" && <CategoryPick legend={t("ledgerCategory")} usual={txn.amount < 0 ? usual.out : usual.in} groups={offeredFor(store, txn.amount)} current={current === CARD_BILL ? CARD_PAYMENT : current} pick={pick} />}
           {toCard ? <PaidToCard paid={toCard} row={row} today={today} say={sayPaidOf(store, did, made)} rules={classified.source === "user" ? () => pick(null) : undefined} /> : <div class="line-why">
-            <p class="hint">{sentences(txn.splits?.length ? t("whySplit") : txn.pair !== undefined && classified.source === "user" ? t("whyUserPair") : why(classified, store, today), ...(txn.importId === undefined ? [t("whyEntered")] : []))}</p>
+            <p class="hint">{sentences(txn.splits?.length ? t("whySplit") : txn.pair !== undefined && classified.source === "user" ? t("whyUserPair") : why(classified, store, today, txn.importId !== undefined), ...(unconfirmed(txn) ? [t("whyHeard"), ...(txn.heard!.about ? [t("whyHeardAbout")] : [])] : txn.importId === undefined ? [t("whyEntered")] : []))}</p>
             {!txn.splits?.length && classified.source === "user" && <button type="button" class="more-link" onClick={() => pick(null)}>{t("ledgerBackToRules")}</button>}
           </div>}
           {!txn.splits?.length && words !== null && current !== null && !offer && (
@@ -1026,7 +1026,9 @@ function SplitLine({ row, store, categoryText, changed, close }: {
 }
 
 /** Where a category came from, in a sentence (CLS-2). */
-function why(classified: Classified, store: Store, today: string): string {
+function why(classified: Classified, store: Store, today: string, onStatement: boolean): string {
+  // (what a person wrote, or a phone's notice did, is on no statement)
+  const says = t(onStatement ? "saysStatement" : "saysLine");
   switch (classified.source) {
     case "back": {
       const owed = shownOf(store, classified.by ?? "");
@@ -1045,9 +1047,9 @@ function why(classified: Classified, store: Store, today: string): string {
     case "funds":
       return t("whyFunds", { app: t(classified.by === "wechat" ? "wechat" : "alipay") });
     case "move":
-      return t("whyMove", { words: classified.by ?? "" });
+      return t("whyMove", { says, words: classified.by ?? "" });
     case "kind":
-      return t("whyKind", { words: classified.by ?? "" });
+      return t("whyKind", { says, words: classified.by ?? "" });
     case "alias":
     case "dictionary":
       return t("whyMerchant", { name: merchantText(classified.merchant ?? "", ownNames(store)) });

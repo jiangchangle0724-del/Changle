@@ -50,6 +50,8 @@
  * sending `money@changle.ca` to this Worker). Neither has a session or an
  * Origin: the secret is what lets a PDF in, the registry finds whose it is by its hash, and that person's object seals
  * it at once and decides whether it is taken (inbox.ts). The gate and the address limiter count as for everything.
+ * A phone's notice of a payment comes the same way, as JSON, to `/inbox/note` (1.39): looked at here once, and let go at
+ * once when it is of no payment.
  *
  * `Internal` is the other way in, for the accounts service alone, over a service binding: an
  * account deleted there is emptied here, and an account whose email changed is signed out
@@ -65,7 +67,8 @@ import { accountChanged, accountGone, signInHere, tradeCode, type Doors, type En
 import { configOf, listed, NOTICE, type Config, type Settings } from "./gate";
 import { disclosure } from "./disclosure";
 import { accountsAfter, closingSeen, countAccounts, forgetAccount, forgetClosing, foundAgain, inboxFind, inboxForget, inboxSet, missingSince, noteAccount, noteMissing, registryTables, serverKey, setStamp, stampOf } from "./registry";
-import { canTake, expireDrops, forgetInbox, inboxKey, INBOX, isStatement, nextExpiry, putDrop } from "./inbox";
+import { canNote, canTake, earOf, expireDrops, forgetInbox, inboxKey, INBOX, isStatement, nextExpiry, noteLast, noticeOf, NOTES, putDrop, putNote, sentNote } from "./inbox";
+import type { Notice } from "../core/notice";
 import { FROM_CHARS, inboxHash, NAME_CHARS, sealDrop, type Via } from "../core/inbox-seal";
 import { statementsIn } from "./mailin";
 import { sweep, windDown, type SweepDoors, type Swept } from "./sweep";
@@ -221,6 +224,7 @@ async function route(request: Request, env: Env): Promise<Response> {
   const path = new URL(request.url).pathname;
   if (path === "/enter") return enter(request, config);
   if (path === "/inbox") return inboxPost(request, env, config);
+  if (path === "/inbox/note") return notePost(request, env, config);
   if (path.startsWith("/rates/")) return rates(request, env, config, path);
   if (!path.startsWith("/api/")) return page(request, env, config, path);
   if (request.method !== "POST") return reply(405, JSON.stringify({ ok: false, why: "post-only" }), `${JSON_TYPE}; charset=utf-8`, [], { Allow: "POST" });
@@ -447,6 +451,36 @@ async function inboxPost(request: Request, env: Env, config: Config): Promise<Re
   return refuse(took === "no-inbox" ? 401 : took === "too-big" ? 413 : took === "not-statement" ? 415 : took === "closed" ? 403 : 429, took);
 }
 
+/**
+ * `POST /inbox/note`: a notice of a payment, passed on by an iPhone's Shortcut as it came. The body is JSON with the parts
+ * of the notice, or of the wallet's own word of it (src/core/notice.ts, `PARTS`), and `secret`, `<one>.<two>`: the
+ * inbox's secret, which finds whose it is, and one made for this alone, which is in no email address. (In the body, where
+ * a person setting a Shortcut up puts the rest: a header is one more thing to find there, and to spell.) One that is of no
+ * payment is not kept: the answer says so, with 200, so that the Shortcut ends quietly.
+ */
+async function notePost(request: Request, env: Env, config: Config): Promise<Response> {
+  if (request.method !== "POST") return reply(405, JSON.stringify({ ok: false, why: "post-only" }), `${JSON_TYPE}; charset=utf-8`, [], { Allow: "POST" });
+  if (config.gate.mode === "closed") return refuse(403, "closed");
+  if (!isLimiter(env.ASKS)) return refuse(503, "not-set-up");
+  if (!typed(request, JSON_TYPE)) return refuse(415, "content-type");
+  const length = lengthOf(request);
+  if (length !== null && length > NOTES.bytes) return refuse(413, "too-big");
+  const body = await bodyAtMost(request, NOTES.bytes);
+  if (body === null) return refuse(413, "too-big");
+  const sent = sentNote(body);
+  if (!sent) return refuse(400, "bad-request");
+  const hash = await inboxHash(sent.secret), ear = await inboxHash(sent.second);
+  if (!hash || !ear) return refuse(401, "no-inbox");
+  // (from here the request asks the registry: counted first, by the address it came from)
+  if (!(await within(env.ASKS, request))) return refuse(429, "slow-down");
+  const account = await registryOf(env).inboxFind(hash);
+  if (!account || !listed(config.gate, account)) return refuse(401, "no-inbox");
+  const said = noticeOf(sent.parts);
+  const took = await env.VAULTS.get(env.VAULTS.idFromName(account)).inboxNote({ hash, ear, notice: said.paid ? said.notice : null });
+  if (took === "kept" || took === "let-go") return json(took === "kept" ? 201 : 200, { ok: true, kept: took === "kept" });
+  return refuse(took === "no-inbox" ? 401 : took === "closed" ? 403 : 429, took);
+}
+
 /** The body, read up to `most` bytes; null past that (a body may say no length, or a wrong one). */
 async function bodyAtMost(request: Request, most: number): Promise<Uint8Array | null> {
   if (!request.body) return new Uint8Array(0);
@@ -519,6 +553,36 @@ export class VaultDO extends DurableObject<Env> {
     putDrop(db, id, sealed, drop.bytes.length, now);
     await this.alarmBy(nextExpiry(db));
     return "taken";
+  }
+
+  /**
+   * From the Worker: a phone's notice of a payment (`/inbox/note`), with the hashes of the two secrets it came with; null
+   * for one that is of no payment, of which only the time is kept. Checked and sealed as a statement is (`inboxDrop`).
+   */
+  async inboxNote({ hash, ear, notice }: { hash: string; ear: string; notice: Notice | null }): Promise<"kept" | "let-go" | "closed" | "no-inbox" | "full" | "too-many"> {
+    const config = configOf(this.env);
+    if (!config || config.gate.mode === "closed") return "closed";
+    const db = dbOf(this.ctx.storage);
+    const now = Date.now();
+    const open = (): boolean => !this.erasingSurvey && admitted(db, config.gate) && vaultHeld(db) !== null;
+    const key = open() ? inboxKey(db) : null;
+    if (!key || key.hash !== hash || earOf(db) !== ear) return "no-inbox";
+    if (!notice) {
+      noteLast(db, now, false);
+      return "let-go";
+    }
+    const first = canNote(db, hash, ear, now);
+    if (first) return first;
+    const id = newId();
+    const sealed = await sealDrop(key.public, id, { v: 1, via: "notice", at: now }, new TextEncoder().encode(JSON.stringify(notice)));
+    // (the inbox may have been turned off or given another key while it was sealed, or the account emptied)
+    const again = open() ? inboxKey(db) : null;
+    if (!again || again.hash !== hash || !again.public.every((x, i) => x === key.public[i])) return "no-inbox";
+    const still = canNote(db, hash, ear, now);
+    if (still) return still;
+    putNote(db, id, sealed, now);
+    await this.alarmBy(nextExpiry(db));
+    return "kept";
   }
 
   /** From the Worker, before it reads a mailed message: would a file come in now? (the review of #1794, finding 2) */

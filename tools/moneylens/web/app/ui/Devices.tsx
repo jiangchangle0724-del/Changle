@@ -44,6 +44,8 @@ const HAPPENED: Record<Kind, Key> = {
   "exported-settings": "evExportedSettings",
   "inbox-on": "evInboxOn",
   "inbox-off": "evInboxOff",
+  "hearing-on": "evHearingOn",
+  "hearing-off": "evHearingOff",
   "passphrase-changed": "evPassphraseChanged",
   "recovery-changed": "evRecoveryChanged",
   "passkey-added": "evPasskeyAdded",
@@ -73,6 +75,8 @@ const MARKED: Record<Kind, string> = {
   "consent-given": MARK.agreed,
   "inbox-on": MARK.mail,
   "inbox-off": MARK.mail,
+  "hearing-on": MARK.phone,
+  "hearing-off": MARK.phone,
   other: MARK.dot,
 };
 
