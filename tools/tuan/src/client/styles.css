@@ -2567,6 +2567,10 @@ a.shop-name {
     transform: translate(-50%, 100%);
   }
 }
+/* (two quick taps are one: the second isn't for the button that has just come where the first one's was, Extra.tsx) */
+.dock[data-fresh] .btn {
+  pointer-events: none;
+}
 .dock-cart {
   flex: 1 1 auto;
   display: flex;

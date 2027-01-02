@@ -2,6 +2,7 @@
 // checkout, what goes with what's in it (or fills it up to what comes off next), each a tap away, and the way on. Once a cart,
 // and never on the way back: back from checkout is where 去结算 was tapped. None where the shop has nothing with a picture to
 // show. A part of checkout's script (Checkout.tsx), so it's here whenever that is.
+import { useEffect, useState } from "preact/hooks";
 import type { OfferPage, PublicItem } from "../../api";
 import { extrasFor } from "../../engine/also";
 import { fillGoal } from "../../engine/deals";
@@ -16,6 +17,22 @@ import { tick } from "./haptic";
 import { CheckoutHeader } from "./Offer";
 import { PicStepper } from "./PicStepper";
 import { SaleTag } from "./Sale";
+
+/** How long a screen's way on leaves a tap to the button that stood in its place a moment ago (ms). */
+const TWICE = 600;
+/**
+ * Two quick taps are one (T249): the second falls where the next screen's button has just come, and isn't for it. "" for that
+ * moment, then nothing: `data-fresh` on this page's dock and checkout's (styles.css). A turn between pages lies over them for
+ * part of it; a phone that has none, or wants less motion, shows the next screen at once.
+ */
+export function useFresh(): "" | undefined {
+  const [fresh, setFresh] = useState<"" | undefined>("");
+  useEffect(() => {
+    const timer = setTimeout(() => setFresh(undefined), TWICE);
+    return () => clearTimeout(timer);
+  }, []);
+  return fresh;
+}
 
 /** What to show beside this cart, settled as checkout opens: what's added there stays in its place. */
 export function extrasOf(page: OfferPage, cart: Cart): string[] {
@@ -44,6 +61,7 @@ export function Extra({ page, goods, qtyOf, canMore, left, total, estimate, onLe
   onGo: () => void;
 }) {
   const drawn = useDrawn();
+  const fresh = useFresh();
   const some = goods.some((item) => qtyOf(item) > 0);
   const goal = fillGoal(page.deals, page.coupons, claimedCoupons(page.offer.id), left);
   return (
@@ -121,7 +139,7 @@ export function Extra({ page, goods, qtyOf, canMore, left, total, estimate, onLe
           );
         })}
       </ul>
-      <div class="dock">
+      <div class="dock" data-fresh={fresh}>
         <button type="button" class="btn btn-primary btn-block btn-lg" onClick={onGo}>
           {some ? `${t("checkout")} · ${estimate ? `${t("estimate")} ` : ""}${money(total)}` : t("extraNo")}
         </button>

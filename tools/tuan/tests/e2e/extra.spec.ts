@@ -1,8 +1,8 @@
 // 结算前再看看 (T249; Steve, 2027-01-02: 「结算前再推销一页 这个可以有」): the page between the cart and checkout, as Uber Eats has one.
 // What goes with the cart, each a tap away, and the way on; once a cart, and never on the way back. Made-up shops only.
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { as, DAY, fits, offerOf, ORDER_URL, phone, putAway, shopOf, still, typeWho, word } from "./help.ts";
+import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
+import { as, DAY, fits, offerOf, ORDER_URL, phone, putAway, sheets, shopOf, still, typeWho, word } from "./help.ts";
 import { SESSION } from "../accounts.ts";
 import { offerDoc } from "../sample.ts";
 
@@ -267,4 +267,44 @@ test("where an order asks for a sign-in first, it's after this; in English on a 
   expect(tops).toBe(1);
   expect(Math.abs(row!.width - button!.width)).toBeLessThanOrEqual(1);
   expect(Math.abs(row!.x - button!.x)).toBeLessThanOrEqual(1);
+});
+
+test("two quick taps on the way on are one: the page before checkout isn't passed by unseen, nor an order placed unmeant", async ({ browser, request }) => {
+  const w = word();
+  const goods = [`甲油 ${w}`, `护手霜 ${w}`, `发圈 ${w}`];
+  const { slug, id } = await shopOf(request, "salon", goods, {}, HERE);
+  // (with reduced motion, as on a phone that has no turns between pages, nothing lies over the new screen's buttons)
+  const page = await phone(browser, { hasTouch: true, reducedMotion: "reduce", extraHTTPHeaders: NET });
+  const twice = async (at: Locator) => {
+    const { x, y, width, height } = (await at.boundingBox())!;
+    for (let n = 0; n < 2; n++) {
+      await page.touchscreen.tap(x + width / 2, y + height / 2);
+      await page.waitForTimeout(150);
+    }
+  };
+  // (who it's for is known after the first order: nothing is left to fill in at the next one's checkout)
+  await page.goto(`/tuan/s/${slug}`);
+  await put(page, goods[0]);
+  await checkout(page).click();
+  await on(page).click();
+  await typeWho(page, "林小姐", "604 555 0142");
+  await page.locator('form.page button[type="submit"]').click();
+  await expect(page).toHaveURL(ORDER_URL);
+
+  await page.goto(`/tuan/s/${slug}`);
+  await put(page, goods[1]);
+  await still(page);
+  await twice(checkout(page));
+  await expect(names(page)).toHaveText([goods[0], goods[2]]);
+  await page.waitForTimeout(700);
+  await expect(names(page)).toHaveText([goods[0], goods[2]]);
+  await twice(on(page));
+  await atCheckout(page);
+  await expect(page.locator("form.page")).toContainText("林小姐");
+  await page.waitForTimeout(1200);
+  await atCheckout(page);
+  expect((await sheets(request, id)).orders).toHaveLength(1);
+  // a tap meant for it is
+  await page.locator('form.page button[type="submit"]').click();
+  await expect(page).toHaveURL(ORDER_URL);
 });

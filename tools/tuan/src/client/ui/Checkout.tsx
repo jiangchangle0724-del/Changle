@@ -26,7 +26,7 @@ import { address } from "../nav";
 import { Apart, dayAsked, LeftOut, SomeDays } from "./Days";
 import { CodeField, codeTrouble, DealLines, SpendNudge } from "./Deals";
 import { CheckoutHeader, lineLimit, type Together } from "./Offer";
-import { Extra, extrasOf } from "./Extra";
+import { Extra, extrasOf, useFresh } from "./Extra";
 import { SlotPicker, StepTitle, timeToPick } from "./SlotPicker";
 import { IconPresent } from "./Stamps";
 import { TicketHead } from "./Ticket";
@@ -327,6 +327,7 @@ export function Checkout({
   const [busy, setBusy] = useState(false);
   const wide = useWide();
   const sheet = useRef<HTMLFormElement>(null);
+  const fresh = useFresh();
   const set = (change: Partial<Typed>) => {
     if ("how" in change || "pickupId" in change || "ruleId" in change || "slot" in change || "phone" in change || "code" in change) setReview(null);
     const next = { ...form, ...change };
@@ -576,7 +577,7 @@ export function Checkout({
     </>
   );
   const dock = (
-      <div class="dock">
+      <div class="dock" data-fresh={fresh}>
         {/* (when and where, as picked: the parts that say it have scrolled away by now) */}
         {!review && (slot || chosen) && (
           <p class="dock-when">
