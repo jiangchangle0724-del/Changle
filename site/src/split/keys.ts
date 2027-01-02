@@ -25,3 +25,23 @@ export const enterGoesTo = (to: () => { focus: () => void } | null | undefined) 
   e.preventDefault();
   to()?.focus();
 };
+
+/** A finger's caret lands this soon after the field it tapped has the focus. */
+const CARET_LANDS = 60;
+
+/**
+ * An amount's field, come to with an amount in it: all of it is picked, so what is typed takes its
+ * place, as on the keypad (input.ts, keyed). It has its cents already, and a digit typed after them had
+ * nowhere to go. (An iPhone picks nothing with select() alone, and puts the finger's caret down after
+ * the focus: so it is picked again then, unless something was typed or picked by hand meanwhile.)
+ */
+export const allPicked = (e: { currentTarget: HTMLInputElement }) => {
+  const field = e.currentTarget;
+  const was = field.value;
+  if (!was) return;
+  const all = () => field.setSelectionRange(0, field.value.length);
+  all();
+  window.setTimeout(() => {
+    if (document.activeElement === field && field.value === was && field.selectionStart === field.selectionEnd) all();
+  }, CARET_LANDS);
+};

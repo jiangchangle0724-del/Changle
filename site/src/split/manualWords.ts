@@ -123,7 +123,7 @@ export const GUIDE: Part[] = [
         why: { zh: "照片跟着这一笔留着，以后对账有凭据。一次能选好几张，每张记一笔。", en: "The photo stays with the expense, so there's proof later. Pick several at once and each becomes its own." },
         how: [
           { zh: "点「拍小票」，拍一张，或者从相册里选。", en: "Tap “Receipt”, then take a photo or pick some." },
-          { zh: "看一眼金额对不对，不对就改。", en: "Check the amounts, and fix any that are off." },
+          { zh: "看一眼金额对不对。不对就直接输对的，原来的会换掉。", en: "Check the amounts. If one is off, just type the right one over it." },
           { zh: "点最下面的按钮，全部记上。", en: "Tap the button at the bottom to save them all." },
         ],
         note: { zh: "存照片要登录。会员的金额由 AI 从小票上读，不是会员就自己填一下，照片一样留着。", en: "Photos need a sign-in. For members, AI reads the amount off the receipt. Everyone else types it in, and the photo is kept all the same." },
@@ -199,7 +199,7 @@ export const GUIDE: Part[] = [
         name: { zh: "改、删、再记一笔一样的", en: "Change, delete, repeat" },
         why: { zh: "记错了随时能改。每次都买的东西，不用从头再记。", en: "Mistakes are easy to fix, and what you buy every time needn't be typed again." },
         how: [
-          { zh: "点那一笔，就能改。", en: "Tap an expense to change it." },
+          { zh: "点那一笔，就能改。金额不对，直接输新的。", en: "Tap an expense to change it. If the amount is wrong, just type the new one." },
           { zh: "把它往左滑：「再记一笔」照着记一笔一样的，「删除」是删掉。", en: "Slide it to the left: “Record again” makes another like it, and “Delete” removes it." },
           { zh: "删错了，马上点「撤销」。", en: "Deleted the wrong one? Tap “Undo”." },
         ],
