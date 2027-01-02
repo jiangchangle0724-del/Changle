@@ -103,6 +103,9 @@ export const RADIO = {
   "streak-3": t("漂亮，一个接一个！", "Lovely! One after another!"),
   "streak-4": t("神了，这队长是读心术吧！", "Incredible! Is that captain a mind reader?"),
   "new-year": t("今晚跨年，注意烟花。", "It's New Year's Eve. Mind the fireworks."),
+  // (somebody who waits has turned the sand-glass; and when it has nearly run out)
+  "glass-on": t("有人翻了沙漏，还有一分钟。", "Somebody turned the sand-glass. One minute."),
+  "glass-ten": t("只剩十秒了！", "Ten seconds!"),
   // (to somebody who plays alone: Solo.tsx)
   "solo-go": t("今晚就靠你一个人了。", "You're on your own tonight. Good luck."),
   "solo-next": t("新电报，听好了。", "New telegram. Listen closely."),
