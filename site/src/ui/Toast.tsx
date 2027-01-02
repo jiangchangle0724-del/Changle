@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -35,6 +36,16 @@ export function Toast({
       remaining.current = Math.max(0, remaining.current - (Date.now() - start));
     };
   }, [paused, message, duration, action]);
+  // Over an open sheet too: a sheet is in the browser's top layer, and whatever isn't stays behind it however
+  // high its z-index, so what went wrong in a sheet was said where nobody saw it (2027-01-02). An older
+  // browser without popovers shows it as before.
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const node = box.current;
+    if (!node?.showPopover || !document.querySelector("dialog[open]")) return;
+    node.setAttribute("popover", "manual");
+    node.showPopover();
+  }, []);
   const Icon =
     tone === "success"
       ? CheckCircle2
@@ -45,6 +56,7 @@ export function Toast({
           : Info;
   return (
     <div
+      ref={box}
       className={`ui-toast ui-toast-${tone}`}
       role={tone === "danger" ? "alert" : "status"}
       aria-atomic="true"

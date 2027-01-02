@@ -4,7 +4,7 @@
  */
 import { createRoot } from "react-dom/client";
 import type { ReactNode } from "react";
-import { cutLabel, DEFAULT_SLICES, IDEAS, type Slice } from "../../src/data/wheel";
+import { BUILT_IN, cutLabel, IDEAS, type Slice } from "../../src/data/wheel";
 import { restingLook, type Look } from "../../src/games/wheel/engine";
 import { facesOf, slicesOf, toyFor, toyOf } from "../../src/games/wheel/looks";
 import { hostPic, picture, toyPic, type StageSlice } from "../../src/games/wheel/pictures";
@@ -36,7 +36,7 @@ export type Shot = { w: number; h: number; light: string; wheels?: WheelAt[]; ba
 const say = (zh: boolean) => (s: Slice) => (zh ? s.label.zh : s.label.en);
 
 function sliceOf(word: string): Slice {
-  const ours = DEFAULT_SLICES.find((x) => x.id === word);
+  const ours = BUILT_IN.find((x) => x.id === word);
   if (ours) return ours;
   const idea = IDEAS.find((x) => x.label.zh === word);
   if (idea) return ownSlice(idea.toy, idea.label);

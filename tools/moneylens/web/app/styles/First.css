@@ -1,0 +1,28 @@
+/* ---------- the home with nothing in it yet (First.tsx): where a statement is, and how to get at it ---------- */
+.first-where { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); margin-top: var(--space-3); }
+.first-way {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--tap-crowded);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-field);
+  background: var(--color-raised);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: var(--leading-tight);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--dur-press) var(--ease-out), color var(--dur-press) var(--ease-out);
+}
+.first-way > .glyph { flex: none; width: var(--space-6); height: var(--space-6); }
+.first-way[aria-expanded="true"] { background: var(--color-text); color: var(--color-paper); }
+.first-steps { display: grid; gap: var(--space-2); margin: var(--space-3) 0 0; padding: 0; list-style: none; color: var(--color-text-2); font-size: var(--text-sm); line-height: var(--leading); animation: first-open var(--dur-enter) var(--ease-out); }
+.first-steps > li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--space-2); }
+.first-steps > li::before { content: ""; width: var(--space-1); height: var(--space-1); margin-top: calc((var(--leading) * 1em - var(--space-1)) / 2); border-radius: var(--r-pill); background: currentColor; }
+@keyframes first-open { from { opacity: 0; transform: translateY(calc(-1 * var(--space-1))); } }
+@media (prefers-reduced-motion: reduce) {
+  .first-way { transition: none; }
+  .first-steps { animation: none; }
+}

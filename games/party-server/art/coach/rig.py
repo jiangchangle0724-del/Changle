@@ -37,8 +37,8 @@ def stand():
     bone("hips", "root", HIPS)
     bone("spine", "hips", HIPS + V(0, F.SPINE_Y, 0))
     bone("chest", "spine", F.CHEST)
-    bone("neck", "chest", F.NECK)
-    bone("head", "neck", F.HEAD)
+    bone("neck", "chest", F.NECK_AT)
+    bone("head", "neck", F.HEAD_AT)
     for s, side in (("R", 1), ("L", -1)):
         A, L = rz(side * F.ARM_OUT), rz(side * F.LEG_OUT)
         bone("sh" + s, "chest", F.SH[s])
@@ -67,7 +67,7 @@ def stand():
         bone("kn" + s, "th" + s, F.KN[s], L)
         ft = ry(side * 0.14)
         bone("foot" + s, "kn" + s, F.AN[s], ft)
-        bone("toe" + s, "foot" + s, F.AN[s] + ft @ V(0, -F.ANKLE_Y + 0.022, 0.088), ft)
+        bone("toe" + s, "foot" + s, F.AN[s] + ft @ V(0, -F.ANKLE_Y + 0.022, 0.088 + F.SHOE_Z), ft)
     _BODY = len(BONES)
     index()
 
@@ -136,14 +136,19 @@ def arm_w(v, out, s, k):
     out[:, N["wr" + s]] += k * up * lo * g
 
 
-def top_w(v):
+def top_w(v, sleeve=True):
+    """sleeve: False for what has none (a waistcoat): the arm takes a little of it along over the shoulder, hardly any of it under the arm"""
     out = zero(v)
     rest = np.ones(len(v))
     for s in "RL":
-        t, off, _ = ARM[s](v)
+        t, off, th = ARM[s](v)
         # (a wide sleeve is the arm's too, however far from it)
         wide = 0.110 * ramp(0.16, 0.28, t)
-        k = ramp(-0.070, 0.045, t) * (1 - ramp(0.080 + wide, 0.140 + wide, off))
+        # (under the arm the chest keeps hold of it longer: a raised arm draws it taut there, no ball of it comes out)
+        low = ramp(0.0, -0.9, np.sin(th)) * ramp(0.060, 0.045, off)
+        k = ramp(-0.070 + 0.030 * low, 0.045 + 0.050 * low, t) * (1 - ramp(0.080 + wide, 0.140 + wide, off))
+        if not sleeve:
+            k = k * (0.10 + 0.55 * ramp(-0.5, 0.7, np.sin(th)))
         arm_w(v, out, s, k)
         rest = rest - k
         side = 1 if s == "R" else -1
@@ -153,6 +158,9 @@ def top_w(v):
         rest = rest - c
     trunk_w(v, out, np.clip(rest, 0, 1))
     return out
+
+
+vest_w = lambda v: top_w(v, False)
 
 
 def arm_only(s):
@@ -181,7 +189,10 @@ def pants_w(v):
         out[:, N["kh" + s]] += k * th * kh
         out[:, N["kn" + s]] += k * th * lo
         rest = rest - k
-    out[:, N["hips"]] += np.clip(rest, 0, 1)
+    # (their top goes with the belt: hem_w)
+    up = np.clip(rest, 0, 1) * 0.62 * ramp(0.900, 0.985, v[:, 1])
+    out[:, N["hips"]] += np.clip(rest, 0, 1) - up
+    out[:, N["spine"]] += up
     return out
 
 
@@ -233,12 +244,27 @@ def sash_w(v):
     return a * (1 - k) + b * k
 
 
+def boot_w(s):
+    """a boot: what's above the ankle goes with the shin"""
+    low = shoe_w(s)
+
+    def w(v):
+        out = low(v)
+        p, r = REST["foot" + s]
+        k = ramp(0.004, 0.060, ((v - p) @ r)[:, 1])[:, None]
+        up = zero(v)
+        up[:, N["kn" + s]] = 1
+        return out * (1 - k) + up * k
+
+    return w
+
+
 def shoe_w(s):
     def w(v):
         out = zero(v)
         p, r = REST["foot" + s]
         z = ((v - p) @ r)[:, 2]
-        k = ramp(0.058, 0.118, z)
+        k = ramp(0.058 + F.SHOE_Z, 0.118 + F.SHOE_Z, z)
         out[:, N["foot" + s]], out[:, N["toe" + s]] = 1 - k, k
         return out
 

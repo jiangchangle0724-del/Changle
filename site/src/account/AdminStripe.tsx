@@ -8,7 +8,7 @@ type Status = { mode: "test" | "live"; prices: Record<"month" | "year" | "life",
 type Reply = { key: boolean; status: Status | null };
 
 /**
- * 付款 in the back office, above 会员 (worker/stripe.ts): whether Stripe's key is in, test or live,
+ * 付款 in the back office, under 设置 (worker/stripe.ts): whether Stripe's key is in, test or live,
  * and one button that makes what's missing in Stripe (the prices, the billing page, the webhook).
  */
 export function AdminStripe() {

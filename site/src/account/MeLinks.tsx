@@ -49,7 +49,7 @@ export function MeLinks({ me, onSafety }: { me?: SelfUser | null; onSafety?: () 
         {me && onSafety && (
           <button type="button" onClick={onSafety}>
             <UserRoundCog className="me-link-icon" aria-hidden="true" />
-            {words(zh ? "账号与安全" : "Account and security", zh ? "换邮箱、退出登录、删除账号" : "Email, signing out, deleting it")}
+            {words(zh ? "账号与安全" : "Account and security", zh ? "换邮箱、在哪里登录过、退出、删除账号" : "Email, where you've signed in, deleting it")}
           </button>
         )}
         <button

@@ -147,7 +147,11 @@ export function DancerFilm({ clock, look, outfit, first, light = false, onReady,
     /** when she first was there (0: not yet) */
     let shown = 0;
     // (`from`: the beat of the song she began this film on)
-    let cur: { film: FilmId; reel: Reel; from: number; /** the frames on the screen: where she is, and the one after */ frame: number; then: number } | null = null;
+    let cur: { film: FilmId; reel: Reel; from: number; /** how far into her dance she is, in its beats */ at: number; /** the frames on the screen: where she is, and the one after */ frame: number; then: number } | null = null;
+    /** whether there was a beat to go by a picture ago; and where she was in her dance when there stopped being one, since when */
+    let was = false;
+    let lastB = 0;
+    let easy = { at: 0, t: start };
     let next: { film: FilmId; reel: Reel; from: number; at: number; flash: typeof NEXT; swapped: boolean } | null = null;
     /** The two after the one that's on: fetched ahead (on an iPhone or iPad only the first). */
     let coming: string[] = [];
@@ -233,14 +237,33 @@ export function DancerFilm({ clock, look, outfit, first, light = false, onReady,
         }
       }
       /** where a film is now: on the song's beat (half-time to one too fast for it), or slowly at its own tempo */
-      const beatOf = (f: FilmId, r: Reel, since: number) => (on ? (b - since) * filmRate(f, bpm).rate : (((t - start) / 60_000) * r.film.head.bpm) * EASY);
-      if (cur && want && cur.film.id === want.id) cur.from = from;
+      // (one that isn't on yet: at its start)
+      const beatOf = (f: FilmId, r: Reel, since: number) => (on ? (b - since) * filmRate(f, bpm).rate : r === cur?.reel ? easy.at + ((t - easy.t) / 60_000) * r.film.head.bpm * EASY : 0);
+      // (a song paused, dragged, or over and the next one on: she goes on from where she is, slowly while there's no beat, and from there on the new one's. Jan 2: counted
+      // from where the last one had been, or from no number at all, she stood like a photo till her next film was here)
+      if (on !== was || (on && Math.abs(b - lastB - (gap * bpm) / 60_000) > 0.5)) {
+        was = on;
+        if (!on) easy = { at: cur?.at ?? 0, t };
+        else {
+          if (cur) cur.from = b - cur.at / filmRate(cur.film, bpm).rate;
+          if (next && !next.swapped) next.from = b;
+          // (the same film, but the song has her somewhere else in it by now: over to there in the flash, not in a jump)
+          else if (cur && want?.id === cur.film.id && Math.abs((b - from) * filmRate(want, bpm).rate - cur.at) > 0.5) next = { film: want, reel: cur.reel, from, at: t, flash: NEXT, swapped: false };
+        }
+      }
+      lastB = b;
+      /** a film comes on, `from` that beat of the song */
+      const put = (film: FilmId, reel: Reel, since: number) => {
+        cur = { film, reel, from: since, at: 0, frame: -1, then: -1 };
+        easy = { at: 0, t };
+      };
+      if (cur && want && cur.film.id === want.id && (!next || next.swapped || next.film.id !== want.id)) cur.from = from;
       if (want && (!cur || (!next && cur.film.id !== want.id))) {
         const r = reels.get(want.id);
         const p = r?.at(r.frameAt(beatOf(want, r, from)));
         if (r && p && p.late <= OLD * r.step) {
           if (!cur) {
-            cur = { film: want, reel: r, from, frame: -1, then: -1 };
+            put(want, r, from);
             if (!shown) {
               shown = t;
               tell("on");
@@ -249,12 +272,12 @@ export function DancerFilm({ clock, look, outfit, first, light = false, onReady,
           } else if (goesOn(cur.film, want)) {
             // (the same dance's next eight bars: she's where she was, there's nothing to hide)
             cur.reel.rest();
-            cur = { film: want, reel: r, from, frame: -1, then: -1 };
+            put(want, r, from);
             tidy();
           } else next = { film: want, reel: r, from, at: t, flash: want.wears === cur.film.wears ? NEXT : CHANGE, swapped: false };
         } else if (cur && cur.reel.over(beatOf(cur.film, cur.reel, cur.from))) {
           // (a dance played through is over and the next one isn't here yet, the line's slow: this one once more, not standing still)
-          next = { film: cur.film, reel: cur.reel, from: b, at: t, flash: NEXT, swapped: false };
+          next = { film: cur.film, reel: cur.reel, from: on ? b : 0, at: t, flash: NEXT, swapped: false };
         }
       } else if (now && cur && !next && now.next.id !== cur.film.id) {
         // the one after: its first frames ready, and the flash begun so that it's brightest, and she's in the next dance, on the beat
@@ -282,7 +305,7 @@ export function DancerFilm({ clock, look, outfit, first, light = false, onReady,
         if (k >= 0.5 && !next.swapped) {
           next.swapped = true;
           cur.reel.rest();
-          cur = { film: next.film, reel: next.reel, from: next.from, frame: -1, then: -1 };
+          put(next.film, next.reel, next.from);
         }
         if (k >= 1) {
           next = null;
@@ -290,6 +313,7 @@ export function DancerFilm({ clock, look, outfit, first, light = false, onReady,
         }
       }
       const at = Math.max(on ? 0 : -Infinity, beatOf(cur.film, cur.reel, cur.from));
+      cur.at = at;
       const place = cur.reel.place(at);
       const p = cur.reel.at(place.frame);
       if (p && p.frame !== cur.frame) {

@@ -149,6 +149,19 @@ try {
   assert.deepEqual(rows().map((r) => r.m), ["Error: another"]);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM oops_days").get()!.n, 1);
   console.log("ok   kept for sixty days");
+
+  // from everywhere at once, all day: three thousand of a day are kept
+  now += 3 * 86_400_000;
+  const heard = () => Number(db.prepare("SELECT SUM(n) AS n FROM oops_days GROUP BY day ORDER BY day DESC LIMIT 1").get()!.n);
+  for (let ten = 0; ten < 12; ten++) {
+    now += 11 * 60_000;
+    for (let i = 0; i < 300; i++) await post(one, `198.51.100.${i % 20}`);
+  }
+  assert.equal(heard(), 3000);
+  now += 86_400_000;
+  await post(one);
+  assert.equal(heard(), 1);
+  console.log("ok   three thousand a day, whoever sends them");
 } finally {
   Date.now = clock;
 }

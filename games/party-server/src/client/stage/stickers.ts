@@ -69,7 +69,8 @@ export class Stickers {
     }
     this.dancer = this.wardrobe.dressed(song);
     if (!this.dancer) return this.wardrobe.want(song);
-    this.dancer.mesh.castShadow = this.dancer.mesh.receiveShadow = false;
+    this.dancer.cutOut = true;
+    this.dancer.mesh.traverse((o) => { o.castShadow = o.receiveShadow = false; });
     this.scene.add(this.dancer.mesh);
   }
 

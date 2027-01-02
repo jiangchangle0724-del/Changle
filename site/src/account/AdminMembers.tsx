@@ -1,153 +1,144 @@
-import { Crown, Mail } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
-import { api, ApiError } from "../lib/api";
-import { tierName, untilText } from "../member/words";
-import { LIFE_SLOTS, type Tier } from "../shared/member";
+import { ChevronRight, KeyRound, Search, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api } from "../lib/api";
+import { sfx } from "../lib/sfx";
 import { useStore } from "../store";
+import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
+import { Pill } from "../ui/Pill";
 import { Skeleton } from "../ui/Skeleton";
-import { useToast } from "../ui/Toast";
-import { AdminStripe } from "./AdminStripe";
+import type { Overview } from "./AdminPeople";
+import { AdminPerson, PersonRow, type Person, type Someone } from "./AdminPerson";
 
-type Row = { uid: string; name: string; email: string; tier: Tier; until: number | null; since: number; source: string; note: string; active: boolean };
-type Reply = { members: Row[]; lifeLeft: number };
-type How = "1" | "12" | "life";
+type Kind = "all" | "online" | "vip" | "fresh" | "banned";
+type Reply = { users: Person[]; more?: boolean; counts?: Record<Kind, number> };
+const KINDS: { key: Kind; zh: string; en: string; none: { zh: string; en: string } }[] = [
+  { key: "all", zh: "全部", en: "Everyone", none: { zh: "还没有人注册。", en: "Nobody has signed up yet." } },
+  { key: "online", zh: "在线", en: "Online", none: { zh: "现在没有登录的人在线。", en: "Nobody signed in is online." } },
+  { key: "vip", zh: "VIP", en: "VIP", none: { zh: "还没有人是 VIP。点开一个人就能送。", en: "No VIPs yet. Open somebody to give it." } },
+  { key: "fresh", zh: "这周新来的", en: "New this week", none: { zh: "这周还没有人注册。", en: "Nobody new this week." } },
+  { key: "banned", zh: "已拉黑", en: "Banned", none: { zh: "没有拉黑的人。", en: "Nobody is banned." } },
+];
 
 /**
- * 会员 in the back office (docs/membership.md): everyone with a membership, and the owner giving
- * one by email (a month, a year, or one of the five lifetime ones) or ending one. Until payments
- * open, this is how anyone becomes a member.
+ * 用户 / Members in the back office (Steve, Jan 2, 2027: 「我点一下members 应该能看到所有member的信息」): everybody with an account,
+ * found by typing or by kind; a tap opens their card, with everything there is and everything he can do (AdminPerson.tsx).
+ * `onLock`: to adding the lock on these pages, while there is none.
  */
-export function AdminMembers() {
-  const toast = useToast();
+export function AdminMembers({ o, reload, onLock }: { o: Overview | null; reload: () => Promise<void>; onLock?: () => void }) {
   const { lang } = useStore();
   const zh = lang === "zh";
-  const [data, setData] = useState<Reply | null>(null);
+  const [kind, setKind] = useState<Kind>("all");
+  const [q, setQ] = useState("");
+  const [list, setList] = useState<Reply | null>(null);
   const [failed, setFailed] = useState(false);
-  const [email, setEmail] = useState("");
-  const [how, setHow] = useState<How>("1");
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [sure, setSure] = useState("");
+  const [more, setMore] = useState(false);
+  const [who, setWho] = useState<Someone | null>(null);
+  const text = q.trim();
+  // (an answer to what was typed before this is no longer wanted)
+  const turn = useRef(0);
 
-  const load = useCallback(async () => {
-    try {
-      setData(await api<Reply>("/admin/members"));
-      setFailed(false);
-    } catch {
-      setFailed(true);
-    }
-  }, []);
-  useEffect(() => void load(), [load]);
+  /** The list, from the top, as far as `upTo` people (or the page that holds them). */
+  const load = useCallback(
+    async (upTo = 1) => {
+      const mine = ++turn.current;
+      try {
+        let users: Person[] = [];
+        let r: Reply;
+        let from = 0;
+        do {
+          // (typing looks through everybody, whatever kind was open)
+          r = await api<Reply>(`/admin/users?${new URLSearchParams(text ? { q: text, from: String(from) } : { f: kind, from: String(from) })}`);
+          if (turn.current !== mine) return;
+          from += r.users.length;
+          users = [...users, ...r.users.filter((u) => !users.some((x) => x.id === u.id))];
+        } while (r.more && r.users.length && from < upTo);
+        setList({ ...r, users });
+        setFailed(false);
+      } catch {
+        if (turn.current === mine) setFailed(true);
+      }
+    },
+    [kind, text],
+  );
+  useEffect(() => {
+    const id = window.setTimeout(() => void load(), text ? 250 : 0);
+    return () => window.clearTimeout(id);
+  }, [load, text]);
+  // somebody came, left or signed up: the first page again (further down he's reading)
+  const pulse = `${o?.counts.users} ${o?.counts.online} ${o?.counts.rooms}`;
+  const shown = list?.users.length ?? 0;
+  const reading = shown > 40;
+  useEffect(() => {
+    if (!reading) void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pulse]);
 
-  const why = (e: unknown) => {
-    const code = e instanceof ApiError ? e.code : "";
-    if (code === "no-account") return zh ? "没有用这个邮箱的账号" : "No account has that email";
-    if (code === "full") return zh ? "终身的 5 个已经都给出去了" : "All 5 lifetime memberships are taken";
-    if (code === "life") return zh ? "已经是终身会员了" : "Already a lifetime member";
-    return zh ? "没成功，再试一次" : "That didn't go through. Try again";
-  };
-
-  const give = async () => {
-    if (!email.trim() || busy) return;
-    setBusy(true);
-    try {
-      setData(await api<Reply>("/admin/members", { body: { email: email.trim(), ...(how === "life" ? { life: true } : { months: Number(how) }), note: note.trim() } }));
-      setEmail("");
-      setNote("");
-      toast(zh ? "送好了" : "Given");
-    } catch (e) {
-      toast(why(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const end = async (r: Row) => {
-    if (sure !== r.uid) return setSure(r.uid);
-    setSure("");
-    setBusy(true);
-    try {
-      setData(await api<Reply>("/admin/members", { body: { uid: r.uid, end: true } }));
-    } catch (e) {
-      toast(why(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const active = data?.members.filter((r) => r.active) ?? [];
-  const HOWS: [How, string][] = [
-    ["1", zh ? "一个月" : "A month"],
-    ["12", zh ? "一年" : "A year"],
-    ["life", zh ? "终身" : "Lifetime"],
-  ];
+  const counts = list?.counts;
   return (
-    <section className="adm-members" data-copy-off>
-      <h2 className="adm-h">
-        {zh ? "会员" : "Members"}
-        {active.length > 0 && <span className="adm-badge tabular">{active.length}</span>}
-      </h2>
-      <p className="hint adm-members-hint">
-        {data
-          ? zh
-            ? `终身还剩 ${data.lifeLeft} 个（一共 ${LIFE_SLOTS} 个）。在这里送会员；结束一个付费会员会马上停掉他的订阅，退款在 Stripe 里退。`
-            : `${data.lifeLeft} of ${LIFE_SLOTS} lifetime memberships left. Give memberships here; ending a paid one stops its subscription at once (refunds are made in Stripe).`
-          : ""}
-      </p>
-      <AdminStripe />
-      <form
-        className="adm-members-give"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void give();
-        }}
-      >
-        <label className="field">
-          <Mail size={17} aria-hidden="true" />
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={zh ? "对方账号的邮箱" : "Their account's email"} aria-label={zh ? "对方账号的邮箱" : "Their account's email"} autoComplete="off" required />
-        </label>
-        <div className="seg" role="group" aria-label={zh ? "送多久" : "How long"}>
-          {HOWS.map(([k, label]) => (
-            <button key={k} type="button" aria-pressed={how === k} onClick={() => setHow(k)} disabled={k === "life" && data?.lifeLeft === 0}>
-              {label}
-            </button>
+    <section className="adm-people" data-copy-off>
+      <label className="field adm-search">
+        <Search size={18} aria-hidden="true" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={zh ? "名字、邮箱、手机号、好友码或 IP" : "Name, email, phone, code or IP"} aria-label={zh ? "找人" : "Find someone"} enterKeyHint="search" autoComplete="off" autoCapitalize="none" spellCheck={false} />
+        {q && <Button tone="icon" icon={X} label={zh ? "清空" : "Clear"} onClick={() => setQ("")} />}
+      </label>
+
+      {!text && (
+        <div className="adm-kinds" role="group" aria-label={zh ? "看哪些人" : "Who to show"}>
+          {/* (a kind with nobody in it stays out of the way) */}
+          {KINDS.filter((k) => k.key === "all" || k.key === kind || counts?.[k.key]).map((k) => (
+            <Pill key={k.key} kind="toggle" selected={kind === k.key} onToggle={() => (sfx.tap(), setKind(k.key))}>
+              {zh ? k.zh : k.en}
+              {counts && <span className="tabular">{counts[k.key]}</span>}
+            </Pill>
           ))}
         </div>
-        <label className="field">
-          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={zh ? "备注，可以不填" : "A note, if you like"} aria-label={zh ? "备注" : "Note"} maxLength={120} />
-        </label>
-        <button type="submit" className="btn btn-primary" disabled={busy || !email.trim()}>
-          <Crown size={16} aria-hidden="true" /> {zh ? "送会员" : "Give membership"}
+      )}
+
+      {onLock && (
+        <button type="button" className="adm-nolock" onClick={onLock}>
+          <KeyRound size={18} aria-hidden="true" />
+          <span>{zh ? "后台还没上锁。这里有大家的邮箱和 IP，先加一把" : "No lock here yet, and this page has everyone's email and IP. Add one"}</span>
+          <ChevronRight size={18} aria-hidden="true" />
         </button>
-      </form>
+      )}
+
       {failed ? (
         <EmptyState tone="error" title={zh ? "没连上，检查一下网络" : "Couldn't connect. Check your connection"} action={{ label: zh ? "再试一次" : "Try again", onClick: () => void load() }} />
-      ) : !data ? (
-        <Skeleton lang={lang} lines={2} height="var(--tap)" slowText={zh ? "网有点慢，马上就好" : "Slow connection, nearly there"} />
-      ) : !data.members.length ? (
-        <p className="hint adm-empty">{zh ? "还没有会员。" : "No members yet."}</p>
+      ) : !list ? (
+        <Skeleton lang={lang} lines={4} height="var(--tap)" slowText={zh ? "网有点慢，马上就好" : "Slow connection, nearly there"} />
+      ) : !list.users.length ? (
+        <p className="adm-none">{text ? (zh ? "没找到。名字、邮箱、手机号、好友码、IP 都可以试试。" : "No one found. Try a name, an email, a phone number, a friend code or an IP.") : KINDS.find((k) => k.key === kind)!.none[lang]}</p>
       ) : (
         <ul className="adm-list">
-          {data.members.map((r) => (
-            <li key={r.uid} className={`adm-row${r.active ? "" : " is-away"}`}>
-              <div className="adm-who">
-                <span className="adm-name">{r.name || r.email}</span>
-                <span className="adm-sub">
-                  {[tierName(r.tier, lang), r.source === "stripe" ? "Stripe" : "", r.active ? untilText(r.until, lang) : zh ? "已结束" : "Ended", r.email, r.note].filter(Boolean).join(" · ")}
-                </span>
-              </div>
-              {r.active && (
-                <div className="seat-row-actions">
-                  <button type="button" className={`btn btn-sm ${sure === r.uid ? "btn-porcelain" : "btn-ghost"}`} disabled={busy} onClick={() => void end(r)}>
-                    {sure === r.uid ? (zh ? "确定结束" : "Really end") : zh ? "结束" : "End"}
-                  </button>
-                </div>
-              )}
-            </li>
+          {list.users.map((p) => (
+            <PersonRow key={p.id} p={p} lang={lang} onOpen={() => (sfx.tap(), setWho(p))} />
           ))}
         </ul>
       )}
+      {list?.more && !failed && (
+        <Button
+          tone="quiet"
+          block
+          busy={more}
+          onClick={() => {
+            setMore(true);
+            void load(shown + 1).finally(() => setMore(false));
+          }}
+        >
+          {zh ? "再看一些" : "Show more"}
+        </Button>
+      )}
+
+      <AdminPerson
+        p={who}
+        onClose={() => setWho(null)}
+        onChanged={() => Promise.all([load(shown), reload()])}
+        onNet={(net) => {
+          setWho(null);
+          setQ(net);
+        }}
+      />
     </section>
   );
 }

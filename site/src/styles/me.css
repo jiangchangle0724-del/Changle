@@ -988,6 +988,45 @@ img.card-pic {
 .safe-list .link-btn {
   min-height: var(--tap);
 }
+/* once, on top of the rest: what the privacy note says anew (PrivacyNews.tsx) */
+.me-news {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--r-panel);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-flat);
+  line-height: var(--leading);
+}
+.me-news > svg {
+  margin-top: 2px;
+  color: var(--color-success);
+}
+.me-news p {
+  margin: 0;
+}
+.me-news a {
+  color: var(--color-text-2);
+}
+.me-news > div {
+  display: flex;
+  grid-column: 2;
+  gap: var(--space-2);
+}
+.safe-seen {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-6);
+}
+.safe-seen h3 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+.safe-seen .hint {
+  margin: 0;
+}
 .say {
   line-height: var(--leading);
 }

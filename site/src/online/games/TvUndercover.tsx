@@ -3,6 +3,7 @@ import { sfx } from "../../lib/sfx";
 import { castOnline, type Member } from "../../party/undercover/cast";
 import type { StageEngine, Shot } from "../../party/undercover/engine";
 import type { FaceName } from "../../party/undercover/Face";
+import { asTheySit } from "../../party/undercover/layout";
 import type { Look } from "../../party/undercover/Puppet";
 import { ucSfx } from "../../party/undercover/sounds";
 import { tellQuick } from "../../party/undercover/quick";
@@ -65,6 +66,7 @@ function Office({ v, sound }: { v: UndercoverView; sound: boolean }) {
   const judge = v.judge ?? null;
   const seated = useMemo(() => (playing ? seats.filter((s) => v.inGame.includes(s.id) || (v.phase === "end" && s.id === judge)) : players), [playing, seats, players, v.inGame, v.phase, judge]);
   const cast = useMemo(() => castOnline(seated, room?.host), [seated, room?.host]);
+  const round = useMemo(() => asTheySit(cast), [cast]);
   const writer = useMemo(() => castOnline(seats.filter((s) => s.id === judge), room?.host)[0], [seats, room?.host, judge]);
   const who = (id: string | null | undefined): Member | undefined => cast.find((m) => m.id === id) ?? (id && id === judge ? writer : undefined);
   const N = ({ id }: { id: string | null | undefined }) => {
@@ -299,7 +301,7 @@ function Office({ v, sound }: { v: UndercoverView; sound: boolean }) {
   return (
     <>
       <div className="tvu-office">
-        <Stage cast={cast} looks={looks} shot={shot} light={light} watch={watch} free={free} engineRef={engine} threads={verdict.threads} bulbs={bulbs} />
+        <Stage cast={round} looks={looks} shot={shot} light={light} watch={watch} free={free} engineRef={engine} threads={verdict.threads} bulbs={bulbs} />
         <i className="tvu-shade" aria-hidden="true" />
       </div>
       {v.phase === "talk" && !writing && <Lines v={v} who={who} />}

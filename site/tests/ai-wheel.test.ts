@@ -4,8 +4,11 @@
  */
 import assert from "node:assert/strict";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
-import { DEFAULT_SLICES, OWN_TOYS, WIDTHS, type Slice } from "../src/data/wheel";
+import { existsSync } from "node:fs";
+import { BUILT_IN, OWN_TOYS, WIDTHS, type Slice } from "../src/data/wheel";
+import { playOf } from "../src/data/wheelPlays";
 import { packWheel, readWheel } from "../src/games/wheel/code";
+import { toyPic } from "../src/games/wheel/pictures";
 
 const usage = { input_tokens: 1200, output_tokens: 500 };
 type Row = { kind: string; toy?: string; zh?: string; en?: string; size?: string };
@@ -26,6 +29,7 @@ globalThis.fetch = async (input, init) => {
 };
 
 const { Hub } = await import("../worker/hub");
+const { filled } = await import("../worker/aiWheel");
 const { allowance } = await import("../worker/membership");
 const db = new DatabaseSync(":memory:");
 let ready: Promise<unknown>;
@@ -55,7 +59,9 @@ async function wheel(body: unknown = SAID, token?: string, device?: string) {
   assert.equal(r.status, 200, JSON.stringify(r.json));
   return r.json as Made;
 }
-const said = (m: Made) => m.slices.map((x) => x.label.zh);
+/** what the AI said, without the games and the rule that go between (worker/aiWheel.ts `filled`) */
+const theirs = (m: Made) => m.slices.filter((x) => x.kind !== "game" && x.kind !== "rule");
+const said = (m: Made) => theirs(m).map((x) => x.label.zh);
 const uses = () => db.prepare("SELECT n FROM uses").all().map((r) => Number((r as { n: number }).n));
 
 assert.deepEqual(await wheel(), { off: "key" });
@@ -80,15 +86,18 @@ const hers = await wheel(SAID, token);
 assert.equal(hers.left, null);
 assert.deepEqual(hers.name, { zh: "寿星专场", en: "Birthday Star" });
 assert.deepEqual(said(hers), ["寿星学猫叫", "喝两口", "唱句生日歌", "免罪", "说件寿星糗事", "夸寿星三句", "全桌喝", "和寿星自拍", "再转一次", "带全场跳一段"]);
-const two = DEFAULT_SLICES.find((x) => x.id === "two")!;
-assert.deepEqual(hers.slices[1], two, "one of our own slices, by its name: it does what it always does");
-assert.deepEqual(hers.slices.map((x) => x.w), [undefined, undefined, undefined, undefined, undefined, undefined, WIDTHS.small, undefined, undefined, WIDTHS.big]);
+assert.deepEqual(theirs(hers)[1], BUILT_IN.find((x) => x.id === "two"), "one of our own slices, by its name: it does what it always does");
+const between = hers.slices.filter((x) => playOf(x.id));
+assert.ok(hers.slices.length === 16 && between.length === 6 && between.filter((x) => x.kind === "rule").length === 1 && new Set(hers.slices.map((x) => x.label.zh)).size === 16, "as much on it as on a ready-made one: five games and a rule of ours");
+assert.ok(hers.slices.every((x, i) => !playOf(x.id) || !playOf(hers.slices[(i + 1) % 16].id) || !playOf(hers.slices[(i + 2) % 16].id)), "spread round the wheel");
+assert.deepEqual(theirs(hers).map((x) => x.w), [undefined, undefined, undefined, undefined, undefined, undefined, WIDTHS.small, undefined, undefined, WIDTHS.big]);
 assert.deepEqual(uses(), [], "nothing is counted for a member");
 const sent = await requests[0].json();
 assert.equal(sent.model, "claude-haiku-5-5");
 assert.deepEqual(sent.tool_choice, { type: "tool", name: "make_wheel" });
 assert.deepEqual(JSON.parse(sent.messages[0].content), SAID, "the words and the table's two settings, and nothing else");
-assert.deepEqual(sent.tools[0].input_schema.properties.slices.items.properties.toy.enum, OWN_TOYS);
+const toys: (typeof OWN_TOYS)[number][] = sent.tools[0].input_schema.properties.slices.items.properties.toy.enum;
+assert.ok(toys.length > 20 && toys.every((x) => OWN_TOYS.includes(x) && existsSync(`public${toyPic(x)}`)), "it chooses among toys we have");
 // (every wheel fits in a link and comes back the same)
 const back = readWheel(packWheel("寿星专场", hers.slices, "zh"));
 assert.deepEqual(back?.slices.map((x) => [x.kind, x.label.zh, x.label.en, x.w]), hers.slices.map((x) => [x.kind, x.label.zh, x.label.en, x.w]));
@@ -106,6 +115,7 @@ for (const table of [{ drinks: false, family: false }, { drinks: true, family: t
   assert.deepEqual(said(dry), ["寿星学猫叫", "唱句生日歌", "免罪", "说件寿星糗事", "夸寿星三句", "和寿星自拍", "再转一次", "带全场跳一段"]);
   assert.deepEqual(JSON.parse((await requests.at(-1)!.json()).messages[0].content), { words: "爸妈和小孩都在", drinks: false, family: table.family });
 }
+assert.ok(Array.from({ length: 200 }, () => filled(theirs(hers), true)).every((w) => w.length === 16 && !w.some((x) => x.id === "g-single")), "a family's table isn't asked who is single");
 console.log("ok   Not drinking, or a family's table: not a drop, in the slices of ours or of theirs.");
 
 // what won't do is left out: too long, twice, nothing to say, not for this site; there is always a way out
@@ -115,7 +125,7 @@ respond = async () => made([
 ]);
 const kept = await phone(SAID, "phone-5");
 assert.deepEqual(said(kept), ["学机器人", "寿星学猫叫", "唱句生日歌", "免罪", "说件寿星糗事", "夸寿星三句", "说段脱口秀"]);
-assert.ok(kept.slices[0].id.startsWith("own-star-") && kept.slices[0].label.en === "Do the robot", "a toy we don't have is a star, and a slice has no full stop");
+assert.ok(theirs(kept)[0].id.startsWith("own-star-") && theirs(kept)[0].label.en === "Do the robot", "a toy we don't have is a star, and a slice has no full stop");
 assert.equal(new Set(kept.slices.map((x) => x.id)).size, kept.slices.length);
 console.log("ok   What won't fit or won't do is left out, and there is always a way out.");
 

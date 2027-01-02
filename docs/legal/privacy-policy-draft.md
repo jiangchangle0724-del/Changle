@@ -19,9 +19,9 @@ We only collect personal information needed to run the features you choose to us
 
 ### 2.1 Accounts, Profiles, and Sign-In (`changle.ca`)
 - **What we collect:** Your email address, display name, unique handle, and a phone number, city, gender and short bio. These four profile fields are **required** to create an account (the sign-up form and the server refuse without them). You must also tick a box saying you are 19 or older. We also keep your avatar photo, AI-generated anime figure, and 3D figure settings.
-- **Technical & session data:** Sign-in one-time codes (hashed, expire in 10 minutes), email-change history (old/new email, IP address, and device ID), device IDs used to enforce bans, and session tokens (stored in your browser's `localStorage` and an `HttpOnly` cookie `cs` valid for 400 days; server sessions remain active for up to 5 years from last use).
+- **Technical & session data:** Sign-in one-time codes (hashed, expire in 10 minutes), email-change history (old/new email, IP address, and device ID), device IDs used to enforce bans, and session tokens (stored in your browser's `localStorage` and an `HttpOnly` cookie `cs` valid for 400 days; server sessions remain active for up to 5 years from last use). Since January 2, 2027, where you use your account from: the kind of phone and browser, the IP address (of an IPv6 address only the network part), the approximate city derived from it, and when and how you signed in there, kept until 90 days after the last use. You can see your own list under Account and security.
 - **Who can see your profile:** Your name, city, gender and bio are shown on your public profile, which other signed-in users and game tables can load. Your avatar and figure are **public**: anyone who has your user id can fetch them from the site, with no sign-in. Your email address and phone number are not part of the public profile. `[PLACEHOLDER: Steve to confirm this is the intended visibility.]`
-- **Who else can see it:** The site operator can see accounts, tables in use, bans, submitted scenes (with the submitter's email and name) and memberships in the back office. Direct chat messages have no viewer in the back office, but the operator has technical access to the database where they are stored. Admin alerts about site activity are also emailed to the operator.
+- **Who else can see it:** The site operator can see accounts in full (your profile, email, phone number, age range and birthday, where you use your account from, which games you have played and how often), tables in use, bans, submitted scenes (with the submitter's email and name) and memberships in the back office. Direct chat messages have no viewer in the back office, but the operator has technical access to the database where they are stored. Admin alerts about site activity are also emailed to the operator.
 - **Why:** To authenticate you without passwords, display your profile and avatar (see above), prevent abuse/bans (bans are kept by email and by device id), and notify you of security events such as email changes.
 
 ### 2.2 Friends, Direct Chat, Wishes, and Game Submissions
@@ -125,9 +125,9 @@ changle.ca（包括网站上的派对游戏、联机房间及各类工具）由 
 
 ### 2.1 账号、个人资料与登录（`changle.ca`）
 - **收集的信息：** 您的邮箱地址、昵称、唯一账号代号（handle），以及电话、城市、性别和个人简介。这四项资料是创建账号的**必填项**（注册表单和服务器都会拒绝缺项）。您还必须勾选已满 19 岁。我们还会保存头像图片、AI 生成的动漫形象及 3D 形象参数。
-- **技术与会话数据：** 一次性登录验证码（哈希存储，10 分钟过期）、更换邮箱记录（旧邮箱、新邮箱、IP 地址及设备编号）、用于封禁处理的设备编号，以及登录会话凭证（保存在浏览器 `localStorage` 中，另有有效期 400 天的 `HttpOnly` Cookie `cs`；服务器会话在最后一次使用后最长保留 5 年）。
+- **技术与会话数据：** 一次性登录验证码（哈希存储，10 分钟过期）、更换邮箱记录（旧邮箱、新邮箱、IP 地址及设备编号）、用于封禁处理的设备编号，以及登录会话凭证（保存在浏览器 `localStorage` 中，另有有效期 400 天的 `HttpOnly` Cookie `cs`；服务器会话在最后一次使用后最长保留 5 年）。自 2027 年 1 月 2 日起，还包括您在哪里使用账号：手机和浏览器的种类、IP 地址（IPv6 只保留网络部分）、由此估计的城市，以及在那里登录的时间和方式，保留至最后一次使用后 90 天。您可以在「账号与安全」中查看自己的记录。
 - **谁能看到您的资料：** 您的昵称、城市、性别和简介会显示在您的公开资料页上，其他已登录用户和游戏桌可以读取。您的头像和形象是**公开的**：任何知道您用户编号的人都可以从网站获取，无需登录。邮箱和电话不在公开资料中。`[PLACEHOLDER: 请 Steve 确认这是否为预期的可见范围。]`
-- **还有谁能看到：** 站长可在后台看到账号、在用牌桌、封禁记录、投稿剧本（含投稿人的邮箱和名字）以及会员情况。私信聊天在后台没有查看页面，但站长在技术上可以访问存放私信的数据库。网站活动的管理提醒也会发邮件给站长。
+- **还有谁能看到：** 站长可在后台看到账号的全部资料（个人资料、邮箱、电话、年龄段和生日、在哪里使用账号、玩过哪些游戏和次数）、在用牌桌、封禁记录、投稿剧本（含投稿人的邮箱和名字）以及会员情况。私信聊天在后台没有查看页面，但站长在技术上可以访问存放私信的数据库。网站活动的管理提醒也会发邮件给站长。
 - **用途：** 免密码验证身份、展示您的资料与头像（见上）、防止滥用与封禁（封禁按邮箱和设备编号记录），以及在更换邮箱等安全事件时向您发送通知。
 
 ### 2.2 好友、私信聊天、心愿单与游戏投稿

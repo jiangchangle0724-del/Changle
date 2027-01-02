@@ -36,6 +36,7 @@ import { oopsFixed, oopsLately, oopsReport, oopsSchema, recordOops } from "./oop
 import { caught, letIn, ring, shutNow, SHUT_MOST, trapTables, type Hit } from "./traps";
 import { cameBy, dropAsk, friendAskTables, markOf, noteAsk, reaches, waitingFor, whoIsAt } from "./friendAsks";
 import { reachOf, telKey, type Reach } from "../src/shared/reach";
+import { lastPlace, netTyped, noteSeen, othersOn, SEEN_EVERY, seenOf, seenTables, sweepSeen, type From, type How } from "./seenFrom";
 import { forgetPhones, gateTables, knowPhone, knowsPhone, opensAt, pass, share, shut, type Gate } from "./signGates";
 import { grant, lifeLeft, listMembers, memberOf, memberSchema, revoke, standingOf, useTool } from "./membership";
 import { isPlan, modeOf, Pay, siteOf, stripeSchema } from "./stripe";
@@ -85,7 +86,8 @@ export type HubEnv = AiEnv & {
 };
 
 /** `phone`: the cookie of a phone signing in, by which an account knows it again; `place`: where that is, for the owner's own alarm (both index.ts) */
-export type Call = { method: string; path: string; token: string; device: string; ip: string; body?: unknown; bytes?: ArrayBuffer; type?: string; phone?: string; place?: string };
+/** `from`: what kind of phone is asking and roughly where it is, with somebody signed in on it or signing in (seenFrom.ts). */
+export type Call = { method: string; path: string; token: string; device: string; ip: string; body?: unknown; bytes?: ArrayBuffer; type?: string; phone?: string; place?: string; from?: From };
 export type Reply = { status: number; json?: unknown; bytes?: ArrayBuffer; type?: string; cache?: string };
 
 export type GameRecord = { game: string; room: string; started: number; ended: number; players: { pid: string; uid?: string; name: string; drinks: number }[] };
@@ -101,6 +103,8 @@ const CODE_TTL = 10 * 60_000;
 const TRAPS_A_DAY = 2000;
 // (an hour: the sign-up form now includes drawing an avatar)
 const TICKET_TTL = 60 * 60_000;
+/** how many accounts the back office lists at a time */
+const PEOPLE_A_PAGE = 40;
 /** how far back the back office shows email changes, and may put an address back (`/admin/email/revert`) */
 const REVERT_WITHIN = 30 * 86_400_000;
 /**
@@ -187,6 +191,8 @@ export class Hub extends DurableObject<HubEnv> {
   private paused = false;
   /** which phones a signed-in person used lately, noted at most hourly */
   private seenDevice = new Map<string, number>();
+  /** when each account was last written down on a phone, in a place (noteFrom) */
+  private seenFrom = new Map<string, number>();
 
   constructor(ctx: DurableObjectState, env: HubEnv) {
     super(ctx, env);
@@ -295,6 +301,9 @@ export class Hub extends DurableObject<HubEnv> {
     aiSchema(q);
     // what signing in counts while the hub sleeps, and the phones an account knows (worker/signGates.ts)
     gateTables(this.sql);
+    // the phones and places an account is used from, for 90 days (worker/seenFrom.ts)
+    seenTables(this.sql);
+    sweepSeen(this.sql);
     // members and the free uses of the counted tools (worker/membership.ts, docs/membership.md)
     memberSchema(q);
     // what was paid with Stripe, and what setting it up made there (worker/stripe.ts)
@@ -383,6 +392,7 @@ export class Hub extends DurableObject<HubEnv> {
     if (path === "/ai/words" && m === "POST") return aiWords(this.sql, this.env, me?.id, owner, c.device, b, Date.now());
     if (path === "/ai/gloss" && m === "POST") return aiGloss(this.sql, this.env, me?.id, owner, c.device, b, Date.now(), (k, n) => this.allow(`gloss:${k === "phone" ? c.device || c.ip : c.ip}`, n, 86400_000));
     if (me && c.device) this.noteDevice(me.id, c.device);
+    if (me) this.noteFrom(me.id, c);
 
     // ---- wishlist ----
     if (path === "/wishes" || path.startsWith("/wishes/")) return wishRoute(this.wishDesk(), c, { device: c.device, ip: c.ip, uid: me?.id ?? "", admin: !!me && this.isAdmin(me), locked: owner && !master }, b);
@@ -511,6 +521,8 @@ export class Hub extends DurableObject<HubEnv> {
       for (const who of [me.id, mark]) this.sql.exec(`INSERT INTO birthday_gifts (user_id, year, at) VALUES (?, ?, ?)`, who, year, now);
       return ok({ user: this.selfView(me, master) });
     }
+    // the phones and places your account was used from lately: what the owner sees of it, you see too (账号与安全)
+    if (path === "/me/seen" && m === "GET") return ok({ seen: seenOf(this.sql, me.id), phones: this.phonesIn(me.id) });
     // your membership and the free uses left of each counted tool
     if (path === "/me/member" && m === "GET") return ok({ ...this.memberView(me, owner), lifeLeft: lifeLeft(this.sql) });
     // ---- paying for a membership (worker/stripe.ts): Checkout, the billing page, back from paying ----
@@ -734,7 +746,7 @@ export class Hub extends DurableObject<HubEnv> {
       return ok({ user: { ...this.publicView(u), ...this.faceOf(u.id) }, relation: rel, stats: this.stats(u.id), recent: rel === "friends" || rel === "self" ? this.history(u.id, 8) : [], ...(mine ? { blockedByMe: true } : {}) });
     }
     if (path === "/users" && m === "GET") {
-      if (!this.allow(`find:${me.id}`, 120, 3600_000)) return err(429, "slow-down");
+      if (!this.allow(`find:${me.id}`, 40, 3600_000)) return err(429, "slow-down");
       const q = clean((c.body as { q?: string } | undefined)?.q ?? "", 30);
       return ok({ users: this.search(me.id, q) });
     }
@@ -1027,6 +1039,17 @@ export class Hub extends DurableObject<HubEnv> {
     this.seenDevice.set(k, now);
     if (this.seenDevice.size > 5000) this.seenDevice.clear();
     this.sql.exec(`INSERT INTO devices (user_id, device, at) VALUES (?, ?, ?) ON CONFLICT(user_id, device) DO UPDATE SET at = excluded.at`, uid, device, now);
+  }
+
+  /** Note the phone, the network and the city an account is used from (seenFrom.ts): every quarter of an hour at most, and whenever it signs in (`how`). */
+  private noteFrom(uid: string, c: Call, how: How | "" = "") {
+    if (!c.from) return;
+    const k = `${uid}|${c.ip}|${c.from.phone}`;
+    const now = Date.now();
+    if (!how && now - (this.seenFrom.get(k) ?? 0) < SEEN_EVERY) return;
+    if (this.seenFrom.size > 5000) this.seenFrom.clear();
+    this.seenFrom.set(k, now);
+    noteSeen(this.sql, uid, c.ip, c.from, how, now);
   }
 
   private userById(id: string): U | null {
@@ -1428,6 +1451,11 @@ export class Hub extends DurableObject<HubEnv> {
     this.push(uid, { t: "perk", perk, about: clean(about, 200) });
   }
 
+  /** One more song to look for on YouTube that nobody has looked for lately (youtube.ts), from this network? */
+  async maySearch(net: string): Promise<boolean> {
+    return !net || pass(this.sql, "songs", net);
+  }
+
   /** Who holds this session (for the table server). */
   async whoami(token: string): Promise<Who | null> {
     const u = await this.session(token);
@@ -1467,9 +1495,11 @@ export class Hub extends DurableObject<HubEnv> {
     // asking then is told the same (`busy`), and their code is waited for the same, so nobody learns here
     // which addresses have an account
     const [forNew, forAll] = [share("strangers", this.env.MAILS_A_DAY), share("unknown", this.env.MAILS_A_DAY)];
-    const busy = !known && (shut(this.sql, "strangers", "all", now, forNew) || shut(this.sql, "unknown", "all", now, forAll));
+    const out = !known && (shut(this.sql, "strangers", "all", now, forNew) || shut(this.sql, "unknown", "all", now, forAll));
+    // (one network has its own share of them, and is told the same once that is used up)
+    const busy = out || (!known && !pass(this.sql, "netDay", c.ip, now, share("netDay", this.env.MAILS_A_DAY)));
     const goes = !busy || (there && !shut(this.sql, "unknown", "all", now, forAll));
-    if (busy) this.alarmOwner("strangers", "今天的验证码快发完了", `今天发给新人的验证码已经到上限（${forNew} 次）。已有账号的人在自己的手机上照常登录，新人要等明天。\n\n平时没有这么多人注册的话，可能有人在用程序乱发。`);
+    if (out) this.alarmOwner("strangers", "今天的验证码快发完了", `今天发给新人的验证码已经到上限（${forNew} 次）。已有账号的人在自己的手机上照常登录，新人要等明天。\n\n平时没有这么多人注册的话，可能有人在用程序乱发。`);
     for (const g of gates) pass(this.sql, g, email, now);
     if (goes && !known) {
       pass(this.sql, "unknown", "all", now, forAll);
@@ -1971,7 +2001,7 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
       if (!known && this.isAdmin(user)) this.newPhoneNote(user, c.place ?? "");
       if (print) knowPhone(this.sql, user.id, print, now);
       if (tied) tie(this.sql, tied, user.id, now);
-      return ok({ token: await this.newSession(user.id), user: this.selfView(user) });
+      return ok({ token: await this.newSession(user.id, c, "code"), user: this.selfView(user) });
     }
     this.sql.exec(`INSERT INTO tickets (hash, email, expires, google) VALUES (?, ?, ?, ?)`, ticketHash, email, now + TICKET_TTL, tied);
     return ok({ ticket, email });
@@ -2006,7 +2036,7 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
       if (!known && this.isAdmin(user)) this.newPhoneNote(user, c.place ?? "");
       if (print) knowPhone(this.sql, user.id, print, now);
       tie(this.sql, g.sub, user.id, now);
-      return ok({ token: await this.newSession(user.id), user: this.selfView(user) });
+      return ok({ token: await this.newSession(user.id, c, "google"), user: this.selfView(user) });
     }
     if (!g.sure) return ok({ confirm: g.email, tie: await waitForMail(this.sql, g, now) });
     this.sql.exec(`INSERT INTO tickets (hash, email, expires, google) VALUES (?, ?, ?, ?)`, ticketHash, g.email, now + TICKET_TTL, g.sub);
@@ -2075,10 +2105,11 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     if (t.google) tie(this.sql, String(t.google), id, now);
     this.sql.exec(`DELETE FROM tickets WHERE hash = ?`, ticketHash);
     if (print) knowPhone(this.sql, id, print, now);
-    return ok({ token: await this.newSession(id), user: this.selfView(this.userById(id)!) });
+    return ok({ token: await this.newSession(id, c, "signup"), user: this.selfView(this.userById(id)!) });
   }
 
-  private async newSession(uid: string) {
+  private async newSession(uid: string, c: Call, how: How) {
+    this.noteFrom(uid, c, how);
     const token = randomToken(32);
     const now = Date.now();
     this.sql.exec(`INSERT INTO sessions (hash, user_id, created_at, last_used, expires) VALUES (?, ?, ?, ?, ?)`, await sha(token), uid, now, now, now + SESSION_TTL);
@@ -2094,6 +2125,7 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
       `DELETE FROM sessions WHERE user_id = ?`,
       `DELETE FROM devices WHERE user_id = ?`,
       `DELETE FROM phones WHERE user_id = ?`,
+      `DELETE FROM seen_from WHERE user_id = ?`,
       `DELETE FROM passkeys WHERE user_id = ?`,
       `DELETE FROM passkey_asks WHERE user_id = ?`,
       `DELETE FROM google_ids WHERE user_id = ?`,
@@ -2360,11 +2392,19 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
     return { friends, incoming, outgoing, blocked, asks: waitingFor(this.sql, me, Date.now()) };
   }
 
+  /**
+   * People by their friend code, or by their name: the whole of it, or how it begins once that says something (two
+   * characters of Chinese, three letters), so that one letter isn't a list of everybody here.
+   */
   private search(me: string, q: string) {
     if (!q) return [];
-    const handle = q.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const handle = q.toUpperCase().replace(/[^A-Z0-9]/g, "") || "-";
+    const begins = [...q].length >= (/[^\x00-\x7f]/.test(q) ? 2 : 3) ? `${q.replace(/[\\%_]/g, (m) => "\\" + m)}%` : "";
     const rows = this.sql
-      .exec(`SELECT * FROM users WHERE id != ? AND (handle = ? OR name LIKE ? ESCAPE '\\') ORDER BY (handle = ?) DESC, last_seen DESC LIMIT 20`, me, handle, `${q.replace(/[\\%_]/g, (m) => "\\" + m)}%`, handle)
+      .exec(
+        `SELECT * FROM users WHERE id != ? AND banned = 0 AND (handle = ? OR name = ? COLLATE NOCASE OR (? != '' AND name LIKE ? ESCAPE '\\')) ORDER BY (handle = ?) DESC, (name = ? COLLATE NOCASE) DESC, last_seen DESC LIMIT 10`,
+        me, handle, q, begins, begins, handle, q,
+      )
       .toArray() as Row[];
     return rows.map((r) => ({ ...this.publicView(asUser(r)), relation: this.relation(me, String(r.id)) }));
   }
@@ -2511,7 +2551,38 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
 
   private adminPerson(u: U, online: boolean, rooms: LiveRoom[]) {
     const at = rooms.find((r) => r.seats.some((s) => s.uid === u.id && s.on));
-    return { ...this.publicView(u), email: u.email, banned: u.banned, online, seen: u.last_seen, master: this.isMaster(u), where: at ? { code: at.code, game: at.game } : null };
+    return { ...this.publicView(u), email: u.email, banned: u.banned, online, seen: u.last_seen, master: this.isMaster(u), where: at ? { code: at.code, game: at.game } : null, near: lastPlace(this.sql, u.id), vip: memberOf(this.sql, u.id, Date.now()) };
+  }
+
+  /** how many phones and computers an account is signed in on now */
+  private phonesIn(uid: string) {
+    return Number(this.one(`SELECT COUNT(*) AS n FROM sessions WHERE user_id = ? AND expires > ?`, uid, Date.now())?.n ?? 0);
+  }
+
+  /** signed in with the site open, or sitting at a table (a phone can be at a table without the live socket) */
+  private hereNow(rooms: LiveRoom[]) {
+    return new Set([...this.onlineUids(), ...rooms.flatMap((r) => r.seats.filter((s) => s.on && s.uid).map((s) => s.uid!))]);
+  }
+
+  /** Everything the back office shows of one account (AdminPerson.tsx): what they told the site, where it is used from, what they play, their membership. Never what they write to each other. */
+  private adminAbout(u: U, now: number) {
+    const rooms = this.liveRooms();
+    const games = (this.sql.exec(`SELECT game, COUNT(*) AS n, MAX(created_at) AS at FROM history WHERE user_id = ? GROUP BY game ORDER BY n DESC, at DESC`, u.id).toArray() as Row[]).map((r) => ({ game: String(r.game), n: Number(r.n), at: Number(r.at) }));
+    // (one that has ended too: when it did, and what was written down with it)
+    const had = this.one(`SELECT tier, until, since, source, note FROM members WHERE uid = ?`, u.id);
+    return {
+      person: this.adminPerson(u, this.hereNow(rooms).has(u.id), rooms),
+      phone: u.phone,
+      age: u.age,
+      birthday: u.birthday,
+      google: !!this.one(`SELECT 1 AS x FROM google_ids WHERE user_id = ?`, u.id),
+      phones: this.phonesIn(u.id),
+      seen: seenOf(this.sql, u.id, now).map((x) => ({ ...x, others: othersOn(this.sql, u.id, x.net, now) })),
+      games,
+      friends: this.stats(u.id).friends,
+      vip: had && { tier: String(had.tier), until: had.until == null ? null : Number(had.until), since: Number(had.since), source: String(had.source), note: String(had.note), on: !!memberOf(this.sql, u.id, now) },
+      lifeLeft: lifeLeft(this.sql),
+    };
   }
 
   private roomStub(code: string): RoomRpc | null {
@@ -2576,12 +2647,15 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
       if (b.end === true) {
         await this.payFor()?.end(target.id);
         revoke(this.sql, target.id);
+        // (their own phones show it, or stop showing it, right away)
+        this.push(target.id, { t: "me" });
         return ok({ members: listMembers(this.sql, now), lifeLeft: lifeLeft(this.sql) });
       }
       const note = typeof b.note === "string" ? b.note.trim().slice(0, 120) : "";
       const r = grant(this.sql, target.id, b.life === true ? { life: true } : { months: Number(b.months) }, note, me.id, now);
       if ("error" in r) return err(400, r.error);
       if (b.life === true) await this.payFor()?.stopRenewing(target.id);
+      this.push(target.id, { t: "me" });
       return ok({ members: listMembers(this.sql, now), lifeLeft: lifeLeft(this.sql) });
     }
 
@@ -2631,8 +2705,7 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
 
     if (path === "/admin/overview" && m === "GET") {
       const rooms = this.liveRooms();
-      // signed in with the site open, or sitting at a table (a phone can be at a table without the live socket)
-      const ids = new Set([...this.onlineUids(), ...rooms.flatMap((r) => r.seats.filter((s) => s.on && s.uid).map((s) => s.uid!))]);
+      const ids = this.hereNow(rooms);
       const online = [...ids]
         .map((id) => this.userById(id))
         .filter((u): u is U => !!u)
@@ -2695,17 +2768,51 @@ ${body}${button}${note ? `\n<p style="margin:0;color:#b6b4d0;font-size:14px">${e
       });
     }
 
+    // ---- everybody with an account: forty at a time (`from`), of one kind (`f`), or whoever `q` finds ----
     if (path === "/admin/users" && m === "GET") {
-      const q = clean((c.body as { q?: string } | undefined)?.q ?? "", 60);
-      const like = `%${q.replace(/[\\%_]/g, (x) => "\\" + x)}%`;
-      const rows = (
-        q
-          ? this.sql.exec(`SELECT * FROM users WHERE email LIKE ? ESCAPE '\\' OR name LIKE ? ESCAPE '\\' OR handle = ? ORDER BY last_seen DESC LIMIT 40`, like, like, q.toUpperCase())
-          : this.sql.exec(`SELECT * FROM users ORDER BY last_seen DESC LIMIT 40`)
-      ).toArray() as Row[];
+      const q = clean(b.q ?? "", 60);
       const rooms = this.liveRooms();
-      const online = new Set(this.onlineUids());
-      return ok({ users: rows.map((r) => asUser(r)).map((u) => this.adminPerson(u, online.has(u.id), rooms)) });
+      const online = this.hereNow(rooms);
+      const ids = JSON.stringify([...online]);
+      const week = now - 7 * 86_400_000;
+      // (each with what it asks for in its place; the first is everybody)
+      const KINDS = {
+        all: [`1 = 1`],
+        online: [`id IN (SELECT value FROM json_each(?))`, ids],
+        vip: [`id IN (SELECT uid FROM members WHERE tier = 'life' OR until > ?)`, now],
+        fresh: [`created_at > ?`, week],
+        banned: [`banned = 1`],
+      } as const;
+      const kind = Object.hasOwn(KINDS, String(b.f)) ? (String(b.f) as keyof typeof KINDS) : "all";
+      const counts = Object.fromEntries(Object.entries(KINDS).map(([k, [where, ...args]]) => [k, Number(this.one(`SELECT COUNT(*) AS n FROM users WHERE ${where}`, ...args)?.n ?? 0)]));
+      const [where, ...args] = KINDS[kind];
+      // by a name, an address, a city, a friend code, a phone number, or the network they came from
+      const like = (x: string) => `%${x.replace(/[\\%_]/g, (y) => "\\" + y)}%`;
+      const digits = q.replace(/[\s()+.-]/g, "");
+      const net = netTyped(q);
+      const finds = [
+        ...["email", "name", "city"].map((col) => [`${col} LIKE ? ESCAPE '\\'`, like(q)]),
+        [`handle = ?`, q.toUpperCase()],
+        ...(/^\d{4,}$/.test(digits) ? [[`REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '(', ''), ')', ''), '.', '') LIKE ?`, `%${digits}%`]] : []),
+        ...(net ? [[`id IN (SELECT user_id FROM seen_from WHERE net LIKE ?)`, `${net}%`]] : []),
+      ];
+      const from = Math.max(0, Math.floor(Number(b.from)) || 0);
+      const rows = this.sql
+        .exec(
+          `SELECT * FROM users WHERE ${where} ${q ? `AND (${finds.map(([f]) => f).join(" OR ")})` : ""} ORDER BY ${kind === "fresh" ? "created_at" : "last_seen"} DESC, id LIMIT ? OFFSET ?`,
+          ...args,
+          ...(q ? finds.map(([, x]) => x) : []),
+          PEOPLE_A_PAGE + 1,
+          from,
+        )
+        .toArray() as Row[];
+      return ok({ users: rows.slice(0, PEOPLE_A_PAGE).map((r) => this.adminPerson(asUser(r), online.has(String(r.id)), rooms)), more: rows.length > PEOPLE_A_PAGE, counts });
+    }
+
+    // ---- one of them, all of it ----
+    if (path === "/admin/user" && m === "GET") {
+      const u = this.userById(String(b.uid ?? ""));
+      return u ? ok(this.adminAbout(u, now)) : err(404, "none");
     }
 
     // a deletion or an email change waiting on someone's account, cancelled from the back office

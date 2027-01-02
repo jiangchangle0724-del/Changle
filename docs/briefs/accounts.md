@@ -8,7 +8,7 @@
 
 ## 文件
 
-- 画面：`site/src/account/`（登录和注册 `SignIn.tsx`、「我的」`MePage.tsx`、别人的页 `UserPage.tsx`、好友页 `Friends.tsx`、聊天 `ChatPage.tsx`、AI 头像编辑器 `avatar/`、后台 `AdminPage.tsx`（最上面那块和五页）、`AdminPeople.tsx`（人和桌）、`AdminEvents.tsx`（数据）、`AdminScenes.tsx`；`AdminCards.tsx` 是一本正经那个对话的）。「我的」的零件在 `account/me/`：舞台 `ToyHero.tsx`、还没有公仔时的 `InviteHero.tsx`、好友一排 `FriendsRow.tsx`、加好友和名片 `AddFriend.tsx` + `card.ts`、最近的局 `Nights.tsx` + `nights.ts`（按晚分组，纯函数）、合照 `photo.ts`、名片和合照的「存、发」`Handover.tsx`、玩具架 `Cabinet.tsx`、编辑资料 `EditProfile.tsx`、账号与安全 `Safety.tsx`；样式 `styles/me.css`
+- 画面：`site/src/account/`（登录和注册 `SignIn.tsx`、「我的」`MePage.tsx`、别人的页 `UserPage.tsx`、好友页 `Friends.tsx`、聊天 `ChatPage.tsx`、AI 头像编辑器 `avatar/`、后台 `AdminPage.tsx`（最上面那块和五页）、`AdminPeople.tsx`（现在：在线的人和桌）、`AdminMembers.tsx`（用户：所有注册的人）、`AdminPerson.tsx`（一个人的卡片，两页共用）、`AdminEvents.tsx`（数据）、`AdminScenes.tsx`；`AdminCards.tsx` 是一本正经那个对话的）。「我的」的零件在 `account/me/`：舞台 `ToyHero.tsx`、还没有公仔时的 `InviteHero.tsx`、好友一排 `FriendsRow.tsx`、加好友和名片 `AddFriend.tsx` + `card.ts`、最近的局 `Nights.tsx` + `nights.ts`（按晚分组，纯函数）、合照 `photo.ts`、名片和合照的「存、发」`Handover.tsx`、玩具架 `Cabinet.tsx`、编辑资料 `EditProfile.tsx`、账号与安全 `Safety.tsx`；样式 `styles/me.css`
 - 公仔：`site/src/shared/toy.ts`（有哪些零件、`Toy` 这个样子、`checkToy`、`randomToy`，页面和服务器共用）；`site/src/account/toy/`（换装页 `ToyMaker.tsx`、React 的壳 `Toy3D.tsx`、舞台 `stage.ts`、动作 `moves.ts` 和不穿身体的 `rig.ts`、画脸 `face.ts`、头像图 `pictures.ts`、坐在桌边的那一张 `seat.ts`（十二种表情一张图，格子的规矩在 `src/shared/seat.ts`）、聊天贴纸 `Sticker.tsx` `StickerTray.tsx`，后台画小图的 `studio.ts`、会动的那一张 `theatre.ts`）；零件 `site/public/models/toy/` 由 `site/scripts/toy/` 算出来（怎么加一样东西看那里的 README）；服务器 `site/worker/toys.ts`（表 `toys`）；坐在联机的桌边：`site/src/online/table/`（`Sitter.tsx` 有公仔的画公仔、没有的画团子，`Mini.tsx`，`moods.ts` 把图抠成透明的），图在 `/figure/<id>/seat`
 - 以前的写实 3D 小人（没有入口了，等 Steve 说删）：`site/src/account/figure/`（页面 `FigurePage.tsx`，动作和捏脸两页；React 的壳 `Figure3D.tsx`；three.js 的那一块 `FigureStage.ts`，和它一起懒加载的道具 `props.ts`、冒出来的东西 `fx.ts`；动作表和每个动作的表情 `moves.ts`；捏脸的滑杆、肤色、发型、存在手机上的那几十个数字 `look.ts`）、模型 `site/public/models/figure/`（男女各一个主文件，别的发型一款一个文件在 `hair/` 里，都 gzip 过，页面自己解压；来历和许可在 `LICENSES.md`）；`Figure3D.tsx` 借用打碟的 `party/dj/robot3d.ts` 里的 `glOf()`（有没有图形芯片）和 `ratioFor()`，没改那个文件
 - 编动作：`site/src/account/figure/pose/`（`keys.ts` 写关键姿势，`anim.ts` 插值采样，`rig.ts` 解到骨头上，手和胳膊不穿身体）；页面拿到身体后现解，`body.ts` 从模型量出骨架和身体的形状，身材滑杆一动把骨架挪过去；`shape.ts` 在 CPU 上混滑杆的形状
@@ -70,7 +70,13 @@
   - 联机的桌边也是公仔：有公仔又正用它当头像的人，坐在转桌边的就是他的公仔（上半身，会眨眼、左右看、举手欢呼、挥手、被拍晕、趴着睡），大厅、电视、门口、上菜那一下、喊话、今晚战绩和战绩图、放烟花和它的图、投到电视都一样；喊「干杯」举起一大杯，「喝」闭着眼喝，「哈哈」捧着肚子笑，「好」比心，干杯和跨年的烟花下面全桌举杯（12-22 加的四格；以前画的只有三排，主人下次打开「我的」会自己重画，在那之前用老表情）；联机游戏里也是（尤克牌四把椅子和战报、神回复和我从来没有的那一排人、最佳称号的台上和得奖卡、大屏上所有的脸）。自己画人的几个游戏还没跟上：国王游戏的大殿、谁是卧底、额头便利贴、流氓十三张、木头人的舞厅。没登录的、用照片或动漫的还是骰子团子，颜色和主人的皇冠照旧。桌上不下 3D：保存公仔时手机画好十二个表情拼成一张 JPEG（Safari 只会存这一种小图，下半张是黑白的抠图），约 120 KB 一个人。以前存的公仔，本人打开一次「我的」就补上。
   - 叫好友来坐（`online/table/CallFriends.tsx`）：在桌上，自己一个人时的桌子下面和「叫人」里有一排好友，点一下就叫。叫就是发一条只写着 `[table:桌号]` 的聊天（`src/shared/calls.ts`），聊天里是一张卡片（`TableCall.tsx`：现在谁在、去坐、散了没有）；对方只要开着这个网站，不管在哪一页，上面掉下来一条「谁叫你去坐」（`Called.tsx`，25 秒），点「去坐」直接用账号的名字坐下，不再问。聊天里也能叫：自己有一桌开着时输入框上面多一个「叫 TA 来」。同一个好友十分钟最多叫三次（服务器管），点了 × 的那桌不再弹。网站关着的人收不到，要等做了推送（见「还剩什么」）。
   - AI 画动漫头像只给会员（Steve 12-22：「所有 AI 做的都是 VIP 才有的功能」；别的 AI 功能由「命运转盘」那个对话改）。会员一个月最多 20 张，防的是费用；站长和管理员不限。许的愿上线了的人也能画，因为答应过他们限量服饰。以前画好的那张一直是自己的，随时能换回去。
-  - 后台分成五页（以前十几块排成一长条）：现在、数据、内容、会员、设置，网址 `/admin?desk=`；电脑上在左边一列。最上面是全站的开关和四个数，下面「等你处理」只列真要他做的（等审的剧本、被报的卡、等着的删号和换邮箱、后台没上锁、付款还没开），点了就到那一块；数在 `/admin/overview` 的 `todo` 里。踢出、拉黑不再摆在每一行上，点人才出来，各写着会怎样。新加一块就放到它该在的那一页，要他处理的就给 `todo` 加一个数。
+  - 后台分成五页（以前十几块排成一长条）：现在、数据、内容、用户（英文 Members，2027-01-02 以前叫会员）、设置，网址 `/admin?desk=`；电脑上在左边一列。最上面是全站的开关和四个数，下面「等你处理」只列真要他做的（等审的剧本、被报的卡、等着的删号和换邮箱、后台没上锁、付款还没开），点了就到那一块；数在 `/admin/overview` 的 `todo` 里。踢出、拉黑不再摆在每一行上，点人才出来，各写着会怎样。新加一块就放到它该在的那一页，要他处理的就给 `todo` 加一个数。
+  - 后台「用户」（2027-01-02，Steve：「我点一下members 应该能看到所有member的信息，并且我也可以拉黑，查看他们的ip，具体的profile，登录信息地点等，也可以给他们vip」）：
+    - 一页列出所有有账号的人（一次 40 个），能按名字、邮箱、手机号、好友码、城市、IP 找，能只看在线、VIP、这周新来、已拉黑的。点一个人是一张卡：上面四个键（送 VIP、看主页、踢出、拉黑，按了先说会怎样再做），下面是资料、登录和地点、玩过什么。「现在」那一页点人开的是同一张卡。**聊天永远不在后台里**。
+    - 登录和地点（`site/worker/seenFrom.ts`，表 `seen_from`）：一个账号在一种手机、一个网络上是一行：手机和浏览器（从 User-Agent 看）、IP（IPv6 只留前半段）、Cloudflare 按网络估的城市、第一次和最近一次、怎么登录的。登录时写，登录着用网站时最多 15 分钟写一次，所以 1 月 2 日以前登录的人，下次打开网站就有了。最后一次用过之后留 90 天，一个账号最多 40 行，删号就没了。iPad 说自己是 Mac，所以写「Mac 或 iPad」。
+    - 自己的自己看得到：「我的 › 账号与安全」里同一份（`GET /api/me/seen`），少一样：同一个 IP 上还有几个人，只有站长看。老账号在「我的」上看到一次说明（`PrivacyNews.tsx`）。
+    - 接口：`GET /api/admin/users?f=&q=&from=`、`GET /api/admin/user?uid=`，都只给站长，而且后台上了锁的话要开了锁的手机。加一样给站长看的东西，隐私说明（`LegalPage.tsx`）和 `docs/legal/site-data-inventory.md` 同一个 PR 里改。
+    - 没做按 IP 拉黑：一家人、一个宿舍是同一个 IP，会把不相干的人一起关在外面。拉黑一个人，账号、邮箱和用过的手机都算。
   - 库里 `users.av`（头像图的编号）只涨不回头：不用头像时变成负的，不会再撞上手机里存着的旧图。
 - 2026-11-13 Steve 定的（跟一单的档案）：订单邮件由房间服务器代发，新 Worker 上不再放钥匙。
 - 2026-11-13 Steve 定的：头像「画成」的第三个选项就叫「中性」（10-30 他写的是「双性别」，今天确认用「中性」）；屏蔽要能解除，做成好友页里的「已屏蔽」名单。
@@ -211,6 +217,9 @@
 - 打碟那个对话，供参考（不急）：Cloudflare 不压 .glb，`site/public/models/robot.glb` 线上是 453 KB，gzip 以后 130 KB。想省的话可以照 3D 小人的做法：放 `robot.glb.gz`，用 `site/src/account/figure/FigureStage.ts` 里 `fetchModel()` 那样解压（DecompressionStream，旧 Safari 用 three.js 自带的 fflate）。
 
 ## 最近的改动
+
+- 2027-01-02 账号（全站设计的对话做的）：后台「用户」列出所有注册的人，点一个人看全部资料、登录的手机、IP 和城市，送 VIP、踢出、拉黑；每个人在「账号与安全」看得到自己的；隐私说明跟着改
+- 2027-01-01（平台 · 安防做的）：加好友按名字找，中文两个字、英文三个字母起才按开头找，更短的要一字不差，一次十个，一小时四十次；一个网络一天最多用掉发给新人的验证码的四分之三，用完了说的话和全站用完时一样，老账号照发（`signGates.ts` 的 `netDay`）。
 
 提交记录原文，最新的在上面。代码 2026-10-29 搬进这个仓库，更早的历史不在 git 里。
 
