@@ -16,7 +16,7 @@ import { stingOf, type Sting } from "./rogueSounds";
 import { fetchTape, speaker } from "./rogueTape";
 
 /** Things the host says that are not a card. */
-export type Call = "go" | "early" | "last" | "time" | "wrong" | "slow" | "again" | "noses" | "freeze" | "out" | "fresh" | "open" | "caught" | "both" | "steady" | "duel" | "stolen" | "kept";
+export type Call = "line" | "seated" | `n${number}` | "go" | "early" | "last" | "time" | "wrong" | "slow" | "again" | "noses" | "freeze" | "out" | "fresh" | "open" | "caught" | "both" | "steady" | "duel" | "stolen" | "kept";
 
 /** The table as the host needs to know it: which language, and whether it has a penalty of its own. */
 export type Table = { lang: Lang; custom: boolean };
@@ -60,6 +60,9 @@ export const useHost = () =>
 
 /* ---------------- the recordings ---------------- */
 
+/** What he says of a card that lands on whoever came before, or comes next (in a file of its own: left and right, which it was until Jan 1, are still in the others). */
+const NEIGHBOUR: Partial<Record<Rule["kind"], string>> = { left: "before", right: "after", sides: "both" };
+
 /** Fetch what this table will need, ahead of its first card: a third of a photo each, and only with the sound on. */
 export function warmHost({ lang, custom }: Table, house: House) {
   if (!hostOn()) return;
@@ -70,6 +73,8 @@ export function warmHost({ lang, custom }: Table, house: House) {
   if (custom) void fetchTape(b, f.pay);
   // (the other ways of playing a rank: in the penalty's own file, or in one of their own)
   if (RANKS.some((r) => !(custom && ruleFor(r, house).id in f.pay.lines) && ruleFor(r, house).id in f.house.lines)) void fetchTape(b, f.house);
+  // (上家, 下家: the jack, the queen, and the two of them together)
+  if (RANKS.some((r) => ruleFor(r, house).kind in NEIGHBOUR)) void fetchTape(b, f.turn);
   if (hasCup(house)) void fetchTape(b, f.cup);
   if (canSnatch(house)) void fetchTape(b, f.wc);
 }
@@ -79,7 +84,7 @@ function fileOf(line: string, { lang, custom }: Table): HostFile | null {
   const f = HOST[lang];
   if (custom && line in f.pay.lines) return f.pay;
   if (line in f.base.lines) return f.base;
-  return [f.house, f.cup, f.cam, f.wc].find((part) => line in part.lines) ?? null;
+  return [f.house, f.cup, f.cam, f.wc, f.turn, f.line].find((part) => line in part.lines) ?? null;
 }
 
 /** Somebody at this table may come for the bathroom pass (抢票): what is called out then, on a phone that otherwise leaves the calling to others. */
@@ -88,6 +93,12 @@ export function warmFight(lang: Lang) {
   if (!b || !hostOn()) return;
   void fetchTape(b, HOST[lang].base);
   void fetchTape(b, HOST[lang].wc);
+}
+
+/** A table may be about to count off (报数): the numbers, for the one screen that says them. */
+export function warmCount(lang: Lang) {
+  const b = bus();
+  if (b && hostOn()) void fetchTape(b, HOST[lang].line);
 }
 
 /** The camera is coming out: what it may have to say of them (caught, both, steady) is fetched while they freeze. */
@@ -140,6 +151,8 @@ export const cupCall = (kings: number, poured: number): CupCall => (kings > 0 ? 
 export function hostCalls(rule: Rule, table: Table, cup: CupCall = "cup", after?: number) {
   const sting = stingOf(rule);
   if (rule.kind === "cup") return say(cup === "king" ? cup : `${cup}${table.custom ? "Pay" : ""}`, table, AFTER.king);
+  const beside = NEIGHBOUR[rule.kind];
+  if (beside) return say(`${beside}${table.custom ? "Pay" : ""}`, table, after ?? AFTER[sting ?? "tick"]);
   const f = HOST[table.lang];
   const known = [f.base, f.house, f.wc].some((part) => rule.id in part.lines);
   say(known ? rule.id : "own", table, after ?? AFTER[sting ?? rule.power ?? "tick"]);

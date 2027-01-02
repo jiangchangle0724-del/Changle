@@ -319,10 +319,10 @@ button.rgt-touch:focus-visible .rgt-pic {
   max-width: none;
   pointer-events: none;
 }
-/* before the first card people may swap seats: tap one, tap the other */
-.rgt.is-seating .rgt-body,
-.rgt.is-seating .rgt-plate {
-  transition: transform 0.42s var(--ease-pop);
+/* the table has just been seated (报数): everyone walks to their place */
+.rgt.is-walking .rgt-body,
+.rgt.is-walking .rgt-plate {
+  transition: transform 0.7s var(--ease-out);
 }
 .rgt-body.is-chosen .rgt-pic {
   animation: rgt-hop 0.52s var(--ease-out) infinite;

@@ -157,6 +157,93 @@
 .rgc-line > span {
   display: inline-block;
 }
+/* 上家, 下家 (games/rogueTrio.tsx): the three of them in the order they draw, in place of the card's name, which stands over whoever it lands on */
+.rgc-words:has(.rg3) {
+  left: 2cqw;
+  right: 2cqw;
+  top: 91.5cqw;
+  bottom: 2.5cqw;
+}
+.rgc-words:has(.rg3) :is(.rgc-name, .rgc-other) {
+  display: none;
+}
+.rgc-words:has(.rg3) .rgc-line {
+  margin: 0;
+}
+.rg3 {
+  display: grid;
+  justify-items: center;
+  gap: 1.4cqw;
+}
+.rg3-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.rg3-one {
+  display: grid;
+  justify-items: center;
+  width: 25cqw;
+  font-size: 4.3cqw;
+  line-height: 1.3;
+  opacity: 0.5;
+}
+.rg3-one.is-drew {
+  width: 21cqw;
+  opacity: 0.8;
+}
+.rg3-one.is-hit {
+  width: 32cqw;
+  font-size: 5cqw;
+  opacity: 1;
+}
+.rg3-one em {
+  font-style: normal;
+  font-weight: 800;
+}
+.rg3-one.is-hit em {
+  margin-bottom: 0.6cqw;
+  padding: 0.2cqw 3.6cqw;
+  border-radius: var(--r-pill);
+  background: var(--red);
+  color: var(--color-paper);
+  font-size: 7cqw;
+  font-weight: 900;
+  line-height: 1.24;
+}
+.rg3-one.is-hit em:lang(en) {
+  font-size: 5.8cqw;
+}
+.rg3-one img {
+  width: 15.5cqw;
+  height: 12.6cqw;
+  object-fit: cover;
+  object-position: 50% 88%;
+}
+.rg3-one.is-hit img {
+  width: 23cqw;
+  height: 17cqw;
+}
+.rg3-one b {
+  max-width: 100%;
+  overflow: hidden;
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* the way the turn goes */
+.rg3-to {
+  flex: none;
+  width: 4.4cqw;
+  height: 4.4cqw;
+  margin: 0 -1cqw 10.4cqw;
+  background: color-mix(in oklab, var(--ink) 42%, transparent);
+  clip-path: polygon(0 36%, 52% 36%, 52% 8%, 100% 50%, 52% 92%, 52% 64%, 0 64%);
+}
+.rg3-says {
+  font-size: 7cqw;
+  line-height: 1.2;
+}
 /* small: the picture fills the card, the rank stays in its corner */
 .rgc.is-small .rgc-in {
   border-radius: 10cqw;

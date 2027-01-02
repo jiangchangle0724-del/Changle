@@ -7,7 +7,7 @@
  */
 import { Check, Layers, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { CUSTOM_KINDS, CUSTOM_RULE_MAX, CUSTOM_TITLE_MAX, customWay, hasCup, HOUSE_KEY, RANKS, ruleFor, ruleWords, VARIANTS, type CustomWay, type House, type Rank, type Rule } from "../data/rogue13";
+import { CUSTOM_KINDS, CUSTOM_RULE_MAX, CUSTOM_TITLE_MAX, customWay, hasCup, HOUSE_KEY, MANY, RANKS, ruleFor, ruleWords, VARIANTS, type CustomWay, type House, type Rank, type Rule } from "../data/rogue13";
 import type { T } from "../i18n";
 import { haptic } from "../lib/sfx";
 import { usePenaltyText, useStore } from "../store";
@@ -62,6 +62,8 @@ export function RogueRules({
   onWrite,
   locked = null,
   how,
+  slow,
+  onPace,
 }: {
   house: House;
   /** present: this phone may switch a rank's way (one phone: anyone; online: the host) */
@@ -72,6 +74,9 @@ export function RogueRules({
   locked?: Rank | null;
   /** how this screen plays the rule, if it has anything to add */
   how: (rule: Rule) => T | undefined;
+  /** 慢慢来, and whoever may change it */
+  slow?: boolean;
+  onPace?: (slow: boolean) => void;
 }) {
   const { tr, lang } = useStore();
   const zh = lang === "zh";
@@ -176,6 +181,11 @@ export function RogueRules({
           </li>
         ))}
       </ul>
+      {onPace && (
+        <Switch block on={!!slow} onChange={onPace}>
+          {zh ? (custom ? "慢慢来：罚完了才轮到下一个" : "慢慢来：喝完了才轮到下一个") : custom ? "Slow: nobody draws until it's paid" : "Slow: nobody draws until they've drunk"}
+        </Switch>
+      )}
       <Switch block on={host} onChange={setHost}>
         {zh ? "主持人报牌" : "The host calls the cards"}
       </Switch>
@@ -188,23 +198,24 @@ export function RogueRules({
 /** How many ranks this table plays another way. */
 const changedOf = (house: House) => RANKS.filter((r) => ruleFor(r, house).id !== VARIANTS[r][0].id).length;
 
-/** What the line says: how many cards, how the kings play, how many other cards the table has changed. */
-export function setupSays(house: House, zh: boolean, quick: boolean) {
+/** What the line says: how many cards, how the kings play, how many other cards the table has changed, and that it takes its time. */
+export function setupSays(house: House, zh: boolean, quick: boolean, slow: boolean) {
   const cup = hasCup(house);
   const others = changedOf(house) - (cup ? 1 : 0);
   return [
     quick ? (zh ? "快局 26 张" : "26 cards") : zh ? "52 张" : "52 cards",
     cup ? (zh ? "国王杯" : "King's Cup") : !others && (zh ? "经典玩法" : "Classic rules"),
     others > 0 && (zh ? `改了 ${others} 张牌` : `${others} changed`),
+    slow && (zh ? "慢慢来" : "Slow"),
   ];
 }
 
 /**
- * What its sheet has: how many cards (快局), the king's cup, the host, and the way to all thirteen cards (`rules`, the rules
+ * What its sheet has: how many cards (快局), how fast (慢慢来), the king's cup, the host, and the way to all thirteen cards (`rules`, the rules
  * sheet's own page). `voice` false: online the host's voice is each phone's own business (it is on the
  * rules sheet), not the table's.
  */
-export function RogueSetup({ house, onPick, quick, onQuick, rules, voice = true }: { house: House; onPick: (rank: Rank, id: string) => void; quick: boolean; onQuick: (on: boolean) => void; rules: ReactNode; voice?: boolean }) {
+export function RogueSetup({ house, onPick, quick, onQuick, slow, onPace, rules, voice = true }: { house: House; onPick: (rank: Rank, id: string) => void; quick: boolean; onQuick: (on: boolean) => void; slow: boolean; onPace: (slow: boolean) => void; rules: ReactNode; voice?: boolean }) {
   const zh = useStore().lang === "zh";
   const custom = usePenaltyText().isCustom;
   const host = useHost();
@@ -233,6 +244,28 @@ export function RogueSetup({ house, onPick, quick, onQuick, rules, voice = true 
           if (on === quick) return;
           haptic(10);
           onQuick(on);
+        }}
+      />
+      <Choice
+        label={zh ? "节奏" : "Pace"}
+        note={
+          slow
+            ? zh
+              ? `一次一件事，${custom ? "罚" : "喝"}完了才轮到下一个。${MANY} 个人以上自动这样。`
+              : `One thing at a time: nobody draws until the last one has ${custom ? "paid" : "drunk"}. From ${MANY} people on it is like this by itself.`
+            : zh
+              ? "看到牌，下一个人就能抽。"
+              : "Whoever is next draws as soon as they have seen the card."
+        }
+        value={slow}
+        options={[
+          { value: true, label: zh ? "慢慢来" : "Slow" },
+          { value: false, label: zh ? "快一点" : "Quick" },
+        ]}
+        onPick={(on) => {
+          if (on === slow) return;
+          haptic(10);
+          onPace(on);
         }}
       />
       <Toggle

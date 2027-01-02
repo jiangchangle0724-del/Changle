@@ -36,8 +36,9 @@ export const sevensStart = () => {
 };
 
 /** How long each has, in ms: it tightens as the round goes on. */
-const GARDEN = (said: number) => Math.max(4000, 8500 - said * 350);
-const SEVENS = (streak: number) => Math.max(2800, 5600 - streak * 130);
+/** (`k`: a table that takes its time, 慢慢来, has half as long again) */
+const GARDEN = (said: number, k: number) => Math.max(4000, 8500 - said * 350) * k;
+const SEVENS = (streak: number, k: number) => Math.max(2800, 5600 - streak * 130) * k;
 const SLAP_MS = 7000;
 
 type Round =
@@ -62,7 +63,8 @@ export type RoundView = {
 type Lose = (who: Player[], note: T) => void;
 
 /** `name`: someone's name in their own colour. */
-export function useSoloRound(players: Player[], drawer: number, name: (p: Player) => ReactNode, lose: Lose) {
+export function useSoloRound(players: Player[], drawer: number, name: (p: Player) => ReactNode, lose: Lose, slow = false) {
+  const k = slow ? 1.5 : 1;
   const { lang, sound } = useStore();
   const zh = lang === "zh";
   const [round, setRound] = useState<Round | null>(null);
@@ -98,8 +100,8 @@ export function useSoloRound(players: Player[], drawer: number, name: (p: Player
   };
   const clock = (ms: number) => ({ from: performance.now(), ends: performance.now() + ms });
 
-  const startGarden = (kind: number) => begin({ play: "garden", kind, at: next(drawer), said: 0, last: null, ...clock(GARDEN(0) + 1500) });
-  const startSevens = (start: number) => begin({ play: "sevens", n: start + 1, at: next(drawer), streak: 0, called: { who: drawer, n: start, pass: false }, ...clock(SEVENS(0) + 1200) });
+  const startGarden = (kind: number) => begin({ play: "garden", kind, at: next(drawer), said: 0, last: null, ...clock(GARDEN(0, k) + 1500) });
+  const startSevens = (start: number) => begin({ play: "sevens", n: start + 1, at: next(drawer), streak: 0, called: { who: drawer, n: start, pass: false }, ...clock(SEVENS(0, k) + 1200) });
   const startGrab = () => {
     begin({ play: "grab", step: "ready", got: [], ...clock(1500 + Math.random() * 2700) });
     if (sound) sfx.drumroll(1.2, 0.5);
@@ -146,7 +148,7 @@ export function useSoloRound(players: Player[], drawer: number, name: (p: Player
     if (round?.play !== "garden" || over.current) return;
     if (sound) sfx.pluck(Math.min(10, round.said + 2), 0.9);
     haptic(10);
-    setRound({ ...round, at: next(round.at), last: round.at, said: round.said + 1, ...clock(GARDEN(round.said + 1)) });
+    setRound({ ...round, at: next(round.at), last: round.at, said: round.said + 1, ...clock(GARDEN(round.said + 1, k)) });
   };
   const call = (pass: boolean) => {
     if (round?.play !== "sevens" || over.current) return;
@@ -161,7 +163,7 @@ export function useSoloRound(players: Player[], drawer: number, name: (p: Player
       else sfx.pluck(round.n % 10, 0.8);
     }
     haptic(10);
-    setRound({ ...round, called: { who: round.at, n: round.n, pass }, n: round.n + 1, at: next(round.at), streak: round.streak + 1, ...clock(SEVENS(round.streak + 1)) });
+    setRound({ ...round, called: { who: round.at, n: round.n, pass }, n: round.n + 1, at: next(round.at), streak: round.streak + 1, ...clock(SEVENS(round.streak + 1, k)) });
   };
   const slap = (id: string) => {
     if (round?.play !== "grab" || over.current || round.got.includes(id)) return;
