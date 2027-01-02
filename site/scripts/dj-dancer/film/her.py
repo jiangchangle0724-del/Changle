@@ -5,6 +5,7 @@ her, white: the page gives them the room's colour)."""
 import bpy, json, math, os, sys, time, numpy as np
 from mathutils import Matrix, Vector
 from mesh import weld, edges, finer
+import stuffs
 from where import *
 up = lambda p: np.stack([p[..., 0], -p[..., 2], p[..., 1]], -1)
 lin = lambda h, k=1.: tuple(k*((x/255/12.92) if x/255 <= .04045 else ((x/255+.055)/1.055)**2.4) for x in (int(h[i:i+2], 16) for i in (0, 2, 4)))+(1.,)
@@ -193,6 +194,7 @@ class Film:
         elif k == 'gold': m = plain(**{'Base Color': (.93, .66, .36, 1), 'Metallic': 1., 'Roughness': .2})
         elif k == 'silver': m = plain(**{'Base Color': (.86, .87, .90, 1), 'Metallic': 1., 'Roughness': .18})
         elif k == 'nail': m = plain(**{'Base Color': lin(O.get('nail') or (r if len(r) == 6 else 'b3182f')), 'Roughness': .2, 'Coat Weight': 1., 'Coat Roughness': .03})
+        elif k in stuffs.KINDS: m = stuffs.KINDS[k](s, r)
         else: m = plain(**{'Base Color': (.6, .6, .62, 1), 'Roughness': .5})
         s.MATS[name] = m; return m
     def satin(s, col):
@@ -288,11 +290,20 @@ class Film:
     def hair(s):
         O = s.O; p0, take, each, s.hp, s.b0, s.b1, w_, names = strands(O.get('thin', 4), O.get('front', .055)); r = np.random.default_rng(4); r.random(len(p0)//24+1)
         # (one in `thin` of them drawn, thicker by as much)
+        if O.get('fine', 1) > 1: each, w_ = s.finer_hair(O['fine'], O.get('frizz', 1.), each, w_); take = np.repeat(take, O['fine'])
         s.hw = w_[..., None]; nm = list(s.M['bones']); s.hb = [nm.index(q) for q in names]; n, k = s.hp.shape[:2]; hc = bpy.data.hair_curves.new('hair'); hc.add_curves([k]*n); u = np.linspace(0, 1, k); rad = O.get('hair_mm', .05)/1000*np.interp(u, [0, .04, .7, 1.], [.75, 1., .85, .25]); R_ = rad[None]*np.sqrt(each)[:, None]*r.uniform(.8, 1.2, (n, 1)); hc.points.foreach_set('radius', R_.astype(np.float32).ravel())
         # (a guide's hairs are nearly of one colour and the next guide's a little darker or lighter: from across a room that's what says hair)
         at = take//24; lk = r.random(at.max()+1)[at]*.7+r.random((at.max()+1)*4)[at*4+np.arange(n) % 4]*.3; q_ = hc.attributes.new('lock', 'FLOAT', 'CURVE'); q_.data.foreach_set('value', lk.astype(np.float32))
+        # (and the strands within a lock, a millimetre or two of hairs that lie together: each catches the light a little higher or lower on her, which near by is what hair looks like)
+        ts = r.random((at.max()+1)*6)[at*6+(take//4) % 6]; q_ = hc.attributes.new('tress', 'FLOAT', 'CURVE'); q_.data.foreach_set('value', ts.astype(np.float32))
         m, t, o = nodes('hair'); lk = add(t, 'Attribute', attribute_name='lock').outputs['Fac']; way = lambda mid, by: add(t, 'MapRange', i={0: lk, 1: 0., 2: 1., 3: mid-by, 4: mid+by}).outputs[0]; ml = O.get('melanin', .93); st = O.get('streak', .15)
-        h = add(t, 'BsdfHairPrincipled', model='CHIANG', parametrization='MELANIN', i={'Melanin': way(ml-st*.35, st), 'Melanin Redness': O.get('red', .30), 'Roughness': way(O.get('hr', .18), st*.25), 'Radial Roughness': O.get('hrr', .30), 'Random Color': .22, 'Random Roughness': .2, 'IOR': 1.55, 'Offset': math.radians(2.6)}); t.links.new(h.outputs[0], o.inputs[0]); hc.materials.append(m); s.hob = bpy.data.objects.new('hair', hc); s.S.collection.objects.link(s.hob); s.S.cycles_curves.shape = 'RIBBONS'; s.S.cycles_curves.subdivisions = 2; s.pose_hair(0)
+        h = add(t, 'BsdfHairPrincipled', model='CHIANG', parametrization='MELANIN', i={'Melanin': way(ml-st*.35, st), 'Melanin Redness': O.get('red', .30), 'Roughness': way(O.get('hr', .18), st*.25), 'Radial Roughness': O.get('hrr', .30), 'Random Color': .22, 'Random Roughness': .2, 'IOR': 1.55, 'Offset': add(t, 'MapRange', i={0: add(t, 'Attribute', attribute_name='tress').outputs['Fac'], 1: 0., 2: 1., 3: math.radians(2.6-O.get('tress', 0.)), 4: math.radians(2.6+O.get('tress', 0.))}).outputs[0]}); t.links.new(h.outputs[0], o.inputs[0]); hc.materials.append(m); s.hob = bpy.data.objects.new('hair', hc); s.S.collection.objects.link(s.hob); s.S.cycles_curves.shape = 'RIBBONS'; s.S.cycles_curves.subdivisions = 2; s.pose_hair(0)
+    def finer_hair(s, n, frizz, each, w):
+        """each hair of them `n` finer ones, a little apart and each with its own small waves; a few that got away: for when she's near"""
+        r = np.random.default_rng(8); m, k = s.hp.shape[:2]; u = np.linspace(0, 1, k); M = m*n; way = lambda a: r.normal(0, 1, (M, 3))[:, None]*a[None, :, None]
+        d = way(np.interp(u, [0, .1, .5, 1.], [.00035, .0008, .0011, .0022]))*frizz**.5
+        for f0, a in ((2.2, .0009), (5., .0006), (11., .00028)): f, ph = f0*r.uniform(.7, 1.4, (M, 1, 3)), r.uniform(0, 6.283, (M, 1, 3)); d += np.sin(6.283*f*u[None, :, None]+ph)*r.normal(0, a, (M, 1, 3))*np.interp(u, [0, .12, 1.], [0, 1., 1.6])[None, :, None]*frizz
+        away = r.random(M) < .035; d[away] *= np.interp(u, [0, .2, 1.], [1., 2.2, 3.6])[None, :, None]; s.hp = (np.repeat(s.hp, n, 0)+d).astype(np.float32); s.b0, s.b1 = np.repeat(s.b0, n, 0), np.repeat(s.b1, n, 0); return np.repeat(each, n)/n, np.repeat(w, n, 0)
     def pose_hair(s, t):
         q, v = s.both(lambda t: s.hairs(np.asarray(s.Z['bones'][t])), t); d = s.hob.data; d.points.foreach_set('position', up(q).astype(np.float32).ravel())
         if v is not None: s.fast(d, v.reshape(-1, 3))

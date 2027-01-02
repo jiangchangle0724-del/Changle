@@ -31,6 +31,8 @@ export type SkirtData = {
   keep?: number;
   /** how far off her it's kept (m; a wide net needs more, or a knee comes through between its points) */
   clear?: number;
+  /** strings, not a sheet: how little one holds on to the next (1 and up; none: cloth) */
+  loose?: number;
   /** slits: between column `u` and the next, which lie on top of each other above row `v` and are open from there down */
   cuts?: { u: number; v: number }[];
 };
@@ -111,16 +113,17 @@ export class Cloth {
     // how much a tie gives, for its share of a step: hardly at all along the cloth, a little on the bias, more in bending
     const bias = 2e-6 / mass;
     const bend = (3e-3 * Math.pow(10, -3.2 * d.bend)) / mass;
+    const aside = d.loose ? 4e-4 * d.loose : 0;
     for (let j = 0; j < nv; j++) {
       const r = d.round[j] / 1000;
       for (let u = 0; u < nu; u++) {
         const open = cut.has(u);
-        if (j >= d.sewn && (!open || j < cut.get(u)!)) tie(at(u, j), at(u + 1, j), open ? 0 : r, 0);
-        if (j >= d.sewn && !open && !cut.has((u + 1) % nu)) tie(at(u, j), at(u + 2, j), r * 2, bend);
+        if (j >= d.sewn && (!open || j < cut.get(u)!)) tie(at(u, j), at(u + 1, j), open ? 0 : r, aside);
+        if (j >= d.sewn && !open && !d.loose && !cut.has((u + 1) % nu)) tie(at(u, j), at(u + 2, j), r * 2, bend);
         if (j + 1 < nv && j + 1 >= d.sewn) {
           const h = d.drop[j] / 1000;
           tie(at(u, j), at(u, j + 1), h, 0);
-          if (!open) {
+          if (!open && !d.loose) {
             const m = (d.round[j] + d.round[j + 1]) / 2000;
             const k = Math.hypot(h, m);
             tie(at(u, j), at(u + 1, j + 1), k, bias);
