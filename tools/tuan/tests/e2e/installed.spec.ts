@@ -74,7 +74,7 @@ test("the code is in the mail: back from there, on a page the phone had to open 
   await expect(email).toBeVisible();
   await email.fill("leader@example.com");
   await page.getByRole("button", { name: "发验证码" }).click();
-  await page.getByRole("button", { name: "换一个邮箱" }).click();
+  await page.getByRole("button", { name: "换个邮箱" }).click();
   await page.reload();
   await expect(email).toBeVisible();
   // and nothing of it stays once they're in
