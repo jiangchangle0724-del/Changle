@@ -2,7 +2,7 @@
 // tap each; what's typed found in a name however it's written; what's picked and typed kept in the page's address; a
 // card's picture; and shops as small cards, a row to slide.
 import type { ComponentChildren, RefObject } from "preact";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { HomeShop } from "../../api";
 import { BASE } from "../../base";
 import { calledAreas } from "../../engine/areas";
@@ -14,6 +14,7 @@ import { clockText, getLang, said, slotDayWords, t } from "../i18n";
 import { replaceAddress } from "../nav";
 import { seen, whenNear } from "../pictures";
 import { brandStyle, IconSearch, initial, KindIcon, kindWord } from "./common";
+import { Hint, useHint } from "./Hints";
 import { SearchInput } from "./Search";
 
 export const DAY = 24 * 60 * 60 * 1000;
@@ -53,25 +54,37 @@ export function useAddress(path: string, search: URLSearchParams, picked: Record
 export const kindIn = (search: URLSearchParams): ShopKind | null => SHOP_KINDS.find((kind) => kind === search.get("kind")) ?? null;
 
 /** The box to search in: it stays at the top while the list goes by. `children`: what hangs under it. */
-export function Finder({ label, value, onType, onFocus, onComposing, onDone, children }: { label: string; value: string; onType: (value: string) => void; onFocus?: (here: boolean) => void; onComposing?: (composing: boolean) => void; onDone?: () => void; children?: ComponentChildren }) {
+const NO_HINTS: readonly string[] = [];
+export function Finder({ label, hints = NO_HINTS, value, onType, onFocus, onComposing, onDone, children }: { label: string; /** what there is to look for, said in the empty field in turn (Hints.tsx) */ hints?: readonly string[]; value: string; onType: (value: string) => void; onFocus?: (here: boolean) => void; onComposing?: (composing: boolean) => void; onDone?: () => void; children?: ComponentChildren }) {
+  const [here, setHere] = useState(false);
+  const words = useMemo(() => [label, ...hints], [label, hints]);
+  const hint = useHint(words, here || value !== "");
   return (
     <div class="finder">
       <label class="search">
         <IconSearch />
+        {!value && hints.length > 0 && <Hint word={hint} />}
         <SearchInput
           name="q"
           enterKeyHint="search"
           autocomplete="off"
           aria-label={label}
-          placeholder={label}
+          placeholder={hints.length ? undefined : label}
           value={value}
           onType={onType}
-          onFocus={() => onFocus?.(true)}
-          onBlur={() => onFocus?.(false)}
+          onFocus={() => {
+            setHere(true);
+            onFocus?.(true);
+          }}
+          onBlur={() => {
+            setHere(false);
+            onFocus?.(false);
+          }}
           onComposing={onComposing}
           // (the keyboard's search key puts the keyboard away: what's found is already there)
           onKeyDown={(event) => {
             if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
+            if (!value && hint !== label) onType(hint);
             onDone?.();
             event.currentTarget.blur();
           }}

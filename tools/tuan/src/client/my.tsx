@@ -309,6 +309,8 @@ addEventListener("storage", event => {
 
 startApp(true);
 if (matchMedia("(hover: hover) and (pointer: fine)").matches) void import("./ui/arrows").then(({ rowArrows }) => rowArrows(), () => {});
+// (read through a browser's translator, the page still changes as it's used: T238)
+addEventListener("load", () => void import("./translated").catch(() => {}));
 document.documentElement.addEventListener("click", () => {});
 holdStill();
 document.addEventListener("click", event => {

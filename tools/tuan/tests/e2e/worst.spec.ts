@@ -66,6 +66,9 @@ async function setup(request: APIRequestContext, page: Page) {
 }
 
 async function check(page: Page, screen: string) {
+  // (from its top, where the slim bar that says whose page it is has gone: what's looked at is there all at once)
+  await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+  await expect(page.locator(".mini-on")).toHaveCount(0);
   await still(page);
   // (the phone's own size: on a phone, innerWidth grows with a page that's too wide)
   const phone = page.viewportSize()!;
@@ -127,9 +130,11 @@ async function check(page: Page, screen: string) {
       button.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
       const box = button.getBoundingClientRect();
       const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-      if (box.height < 44 || box.width < 44 || box.left < -0.5 || box.right > phone.width + 0.5 || box.top < -0.5 || box.bottom > innerHeight + 0.5)
+      // (再加点什么 is a row that slides, and snaps to a good's start: the next one's + may stand half past the edge)
+      const edge = button.matches(".fill-row *") ? Infinity : phone.width;
+      if (box.height < 44 || box.width < 44 || box.left < -0.5 || box.right > edge + 0.5 || box.top < -0.5 || box.bottom > innerHeight + 0.5)
         problems.add(describe(button) + " bounds " + [box.x, box.y, box.width, box.height].map(Math.round));
-      if (!button.contains(hit)) problems.add(describe(button) + " under " + (hit && describe(hit)));
+      if (!button.contains(hit) && box.x + box.width / 2 < phone.width) problems.add(describe(button) + " under " + (hit && describe(hit)));
     }
     window.scrollTo({ top: 0, behavior: "instant" });
     return [...problems];

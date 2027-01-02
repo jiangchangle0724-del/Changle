@@ -13,7 +13,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { signedIn, signInAt } from "../../../../../site/src/lib/door";
 import type { OrderPage, TalkPage } from "../../api";
 import { BASE } from "../../base";
-import { TAIL_RE, typedTail } from "../../engine/phone";
+import { dialled, TAIL_RE, typedTail } from "../../engine/phone";
 import { weighed } from "../../engine/types";
 import { pushCan, PushChip, PushToggle, usePush } from "./push";
 import { lookHref } from "../look";
@@ -867,7 +867,7 @@ export function OrderView({ code, fresh, asked = false, talking = false }: { cod
               <p class="talk-tell">
                 <span class="hint">{t("talkUnread")}</span>
                 {shop.look.phone ? (
-                  <a class="btn btn-quiet btn-sm" href={`tel:${shop.look.phone}`}>
+                  <a class="btn btn-quiet btn-sm" href={`tel:${dialled(shop.look.phone)}`}>
                     {t("shopCall")}
                   </a>
                 ) : (

@@ -97,6 +97,13 @@ test("from a shop to an order on a computer: what it is stays beside what there 
   // 店里还有: more than fits, so an arrow under the mouse takes it on and another back
   const row = page.locator(".detail-more .goods-row");
   await row.scrollIntoViewIfNeeded();
+  // (the picture stays beside the words, and goes with them: it isn't over what comes after, T248)
+  await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
+  await expect.poll(async () => {
+    const [picture, more] = [(await page.locator(".detail-media").boundingBox())!, (await page.locator(".detail-more").first().boundingBox())!];
+    return picture.y + picture.height <= more.y;
+  }, "the picture ends where the rows under it begin").toBe(true);
+  await row.scrollIntoViewIfNeeded();
   await expect(page.locator(".row-arrow")).toHaveCount(0);
   await row.hover();
   const [back, on] = [page.locator(".row-arrow").first(), page.locator(".row-arrow").last()];
