@@ -29,8 +29,12 @@
   // The guard at the door (site/worker/guard.ts): how often one network may ask, and change something.
   "ratelimits": [
     { "name": "ASKS", "namespace_id": "7513", "simple": { "limit": 1200, "period": 60 } },
-    { "name": "WRITES", "namespace_id": "7514", "simple": { "limit": 240, "period": 60 } }
+    { "name": "WRITES", "namespace_id": "7514", "simple": { "limit": 240, "period": 60 } },
+    // home by a day, an area or a way, its list so narrowed, and the search: each puts an answer together for whoever asks
+    { "name": "SEEKS", "namespace_id": "7517", "simple": { "limit": 120, "period": 60 } }
   ],
+  // This deploy's own id (env.VERSION.id): home as it was last put together is the deploy's own (src/server/standing.ts).
+  "version_metadata": { "binding": "VERSION" },
   // Created by the first deploy (no id here). The Worker applies migrations/ itself (src/server/schema.ts).
   "d1_databases": [{ "binding": "DB", "database_name": "changle-tuan" }],
   // pictures of the goods (src/server/photos.ts): no id, so the first deploy makes the namespace (2026-11-12, Steve: KV, free)
