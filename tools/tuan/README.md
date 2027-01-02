@@ -160,7 +160,8 @@ medium copy, or a page's the large one, a smaller copy this phone has just shown
 **A sheet comes up once** (T222). One that the page draws in the place of another, the answer in or its next step, stands
 where that one stood: what's behind stays dark, and it only grows by what it's taller (`lately` in `ui/common.tsx`; the same
 drawing of the page has to put the one away and draw the other). Shut by whoever it's for, a sheet sinks away, and the next
-comes up from the foot of the screen.
+comes up from the foot of the screen. One that's there before what's in it (a picture still being drawn, what was written down
+last time) has `<Grows />` inside (`ui/Grows.tsx`, T234): when its words come it rises to its new height, and doesn't jump there.
 
 **A search isn't emptied at each letter** (T223). Till the answer to what's typed is in, what was found a letter ago and what's
 on the phone already stays, as far as it's called so (`calledSo` in `src/client/alike.ts`): a shop's own search, home's, 商家's.
@@ -185,6 +186,19 @@ contacts has a mark on either side of it, a name out of a chat a space of no wid
 (`cleanLine`, `cleanLines`), what's compared (`asCompared`), phones, emails, codes, amounts and every reader of a pasted text
 take them out first; an emoji made of several stays one. What a Chinese keyboard types wide is read for what it stands for
 (`typedNumber`, `typedDigits`, `typedEmail`). A new reader goes through them too (`tests/unseen.test.ts`).
+
+**A phone number is whose country's it is** (T237, `src/engine/phone.ts`). Ten digits are from here, and eleven that begin with 13 to 19
+are a mobile number in China, however they're spaced: kept with its 86, shown as +86 138-0013-8000 and called there. It used to be
+taken for +1 380-013-8000. What comes after 转, 分机 or `ext` is an extension and no part of the number: it was, so the last four
+digits its buyer typed to open the order weren't the ones asked for. Whatever shows, calls or compares a number asks this file.
+
+**Read through a browser's translator, a page still changes** (T238, `src/client/translated.ts`). Somebody who reads neither Chinese
+nor English has Chrome, Edge or Safari turn a page into Korean or Persian. Chrome and Edge take every text of ours out and put a
+`<font>` with their own words there, Safari a text of its own (and another again for the page as it was); Preact goes on writing in
+the text it knows, which is nowhere any more. Three in the cart, and the page said 1 for ever; the language button did nothing. Now a
+text that was taken out and is written to comes back to where it stood, and is translated anew. Nothing is set up till the first text
+is taken, and the script is fetched once the page is there. People's names stay as they are (`translate={false}`).
+`tests/e2e/translated.spec.ts` buys something and confirms an order so, each way a translator may go about it.
 
 Then the pages. Checkout, an order, 我的 and the carts are grouped (`page-grouped`): white cards on a
 soft grey, as a phone's settings and payment sheets are, checkout's name in the middle of its bar.
@@ -1369,7 +1383,10 @@ Chrome 86 on. Three things stood in the way, and the build takes care of the fir
 - **Newer names**: a canvas's `roundRect` (iOS 16: every poster and picture, `rounded` in `ui/brush.ts` draws it by hand there), `AbortSignal.timeout`,
   `.at()` and `Object.hasOwn` (`src/client/since.ts`, first in both apps). The same test has a list of them, and finds one that's used without asking.
 
-What such a phone goes without: a page turning into the next, notifications, and reading an Excel, Word or PDF file (it says so, and to copy the
+Nor did anybody see what an Android phone does that has websites made dark for it: our buttons are dark on light, and it turned
+them into light on light. The pages say `color-scheme: only light` (T235), and are left as they are.
+
+What an older iPhone goes without: a page turning into the next, notifications, and reading an Excel, Word or PDF file (it says so, and to copy the
 rows instead). `tests/e2e/older.spec.ts` buys, pastes and draws as an iPhone 7 each time; `OLDER_PHONE=1 npm run dev` shows
 the pages that way, `OLDER_PHONE=1 npx playwright test` runs everything so (`scripts/older-phone.mjs`).
 
@@ -1882,6 +1899,9 @@ added up tomorrow's in its head.
   says 勾完又来了 2 袋. Ticks stay on the phone (`tuan.prep`, the last forty lists).
 - It's worked out from the list the page has already (`DESK_MAX` orders), which now carries each order's note and what's in its 套餐;
   the note stands on its card as well. A visitor to an example shop's back office sees only the samples' notes.
+- **打印** (T236, 2027-01-01; `ui/Paper.tsx`), here and on the 分拣单: the list on paper for the kitchen's wall or the pickup table, a box
+  to tick before each line, and nothing else of the page. Where the app on an iPhone's home screen can't print, it's a PDF
+  (`ui/paged.ts`; On the home screen, below).
 
 ## 订单批量操作
 
@@ -2141,6 +2161,12 @@ second thing an empty editor offers, after 加商品, a new group buy's and a sh
   the heading over them, `饺子40个/80个`. A name with 半只 and 整只 under it has those for its options, whatever good comes next
   (`sizesUnder`). `跨年菜单 12.31`, `Week 2` and `摊位12` have a day or a number in them, and no price; WeChat copies its pictures as
   words, `[礼物]`, which aren't in the name. All of it is tried on text made to be slow: a paste can't keep a phone busy.
+- **Nothing is dropped without a word** (T232, 2027-01-01). `奶茶 原味/芋泥`, a good with no price on it, used to become a heading, or a
+  word about the good over it: now it's shown as left out (`comesIn`). Of two prices on a line one went: `酱牛肉 $12/$15` has both, as 规格 1
+  and 规格 2, to be named in the sheet, and `$15 $12` is what it was and what it is (`unsaid`; `12/15` with no sign, where the list has
+  none, only if it can't be a day: `paired`). Of two goods with one name the earlier went: 粽子 $4（咸蛋黄） and 粽子 $3（红枣） are told apart
+  by what's said of each (`byWhatsSaid`). A line that forgot its money sign though it begins otherwise than the rest is a good too
+  (`SOLD_ONE`). And a number to call, whoever's, is in nobody's description (`REACH`).
 - **A menu that's a picture** (T160): the phone takes the words off it (WeChat's 提取文字 on any phone, the iPhone's own in its
   photos; the sheet says how, and so does 先试试), and they're pasted like any list. What comes off has its prices on lines of
   their own: under each name, over it, or a column of them after a column of names. `fromPicture` puts each back with its
@@ -2981,6 +3007,14 @@ told of things only by an app on its home screen, so there every bell opens this
   from a merchant's page, it opens on 今天. An iPhone shows what's outside an app's scope in a browser of
   its own, and signing in is at `/signin`: an iPhone's manifests (`-ios`, made by the build) hold all of
   changle.ca.
+- **The app on an iPhone isn't Safari** (T233, T236, T239, 2027-01-01). It has no downloads: a table, a poster or a label's PDF used to
+  turn the whole page into one with a file's name on it and no way back. It prints nothing but empty sheets. And it does nothing with
+  a link to a day for the calendar. So there (`downloads` in `src/client/i18n.ts`): what's kept goes by the phone's own sheet, into 照片,
+  文件 or a chat (`src/client/save.ts`, `ui/Keep.tsx`); a list for the wall is a PDF, which that sheet prints; and the calendar is given the day as a
+  file the page has made, which puts it over the page as Safari does (`ui/ToCalendar.tsx`). A code for signing in that's in the mail is
+  still asked for when they're back, though the phone may have opened the page afresh (`ui/SignIn.tsx`, ten minutes).
+  `tests/e2e/installed.spec.ts`; and on a simulated iPhone a finger tries each way there is (`scripts/ios/plays/ways.mjs`) and walks through the
+  app as it is (`plays/app.mjs`): `ios-plays: ways app` in a pull request's text, and the label `ios-tuan-hand`.
 
 The browser tests keep the service worker out (`serviceWorkers: "block"`) except in
 `tests/e2e/app.spec.ts`, which opens an order, turns the network off and opens it again (Chromium:
