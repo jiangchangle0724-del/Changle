@@ -224,7 +224,7 @@ for (const video of [false, true]) {
       }
   ok(!bad.size, `every song from 60 to 180, and the DJ in every stretch, has films: two dances or more of the look's own, near how they were danced, one outfit all song (${[...bad].slice(0, 6).join("; ") || "all"})`);
   // (the one she goes slowly to when no song's on may be in none)
-  ok(FILMS.every((f) => seen.has(f.id) || f.idle), `every film is on some time (${FILMS.filter((f) => !seen.has(f.id)).map((f) => f.id).join(", ") || "all"})`);
+  ok(FILMS.every((f) => seen.has(f.id) || f.idle || (f.video && !video)), `every film is on some time (${FILMS.filter((f) => !seen.has(f.id) && !(f.video && !video)).map((f) => f.id).join(", ") || "all"})`);
   ok(idleFilm(), "one for when no song plays");
 }
 {

@@ -178,7 +178,14 @@ class Film:
         def clear(ior, tint=1.): m, t, o = nodes(name); g = add(t, 'BsdfGlass', i={'IOR': ior, 'Roughness': 0., 'Color': (tint, tint, tint, 1)}); tr = add(t, 'BsdfTransparent'); lp = add(t, 'LightPath'); q = add(t, 'Math', operation='MAXIMUM', i={0: lp.outputs['Is Shadow Ray'], 1: lp.outputs['Is Diffuse Ray']}); x = add(t, 'MixShader', i={0: q.outputs[0], 1: g.outputs[0], 2: tr.outputs[0]}); t.links.new(x.outputs[0], o.inputs[0]); return m
         if k == 'eye':
             m, t, o = nodes('eye'); tx = add(t, 'TexImage', image=s.img('eye')); g = add(t, 'HueSaturation', i={'Color': tx.outputs[0], 'Saturation': 1.05, 'Value': O.get('eye', 1.25)}); p = add(t, 'BsdfPrincipled', i={'Base Color': g.outputs[0], 'Roughness': .55, 'Specular IOR Level': .1, 'Subsurface Weight': .35, 'Subsurface Radius': (1., .45, .35), 'Subsurface Scale': .0010}); t.links.new(p.outputs[0], o.inputs[0])
-        elif k == 'wet': m = clear(1.336)
+        elif k == 'wet':
+            m = clear(1.336); t = m.node_tree
+            if O.get('glint'):
+                # (the lamp in her eyes. Glass as thin as this mirrors one ray in forty: with a dozen rays a dot the lamp came out as grey over her irises. Worked out instead: where her eye would mirror it, it's there)
+                o = next(n for n in t.nodes if n.type == 'OUTPUT_MATERIAL'); was = o.inputs[0].links[0].from_socket; tc = add(t, 'TexCoord'); cam = add(t, 'LightPath').outputs['Is Camera Ray']; tot = None
+                for at, r, soft, k_ in (((-.30, .16, 1.), 11., 2.5, O['glint']), ((.34, -.50, 1.), 9., 6., O['glint']*.12)):
+                    at = np.array(up(np.array(at)))/np.linalg.norm(at); d = add(t, 'VectorMath', operation='DOT_PRODUCT', i={0: tc.outputs['Reflection'], 1: tuple(at)}); q = add(t, 'MapRange', interpolation_type='SMOOTHSTEP', i={0: d.outputs['Value'], 1: math.cos(math.radians(r+soft)), 2: math.cos(math.radians(max(r-soft, 0))), 3: 0., 4: k_}); tot = q.outputs[0] if tot is None else add(t, 'Math', operation='ADD', i={0: tot, 1: q.outputs[0]}).outputs[0]
+                e = add(t, 'Emission', i={'Color': lin('fffaf4'), 'Strength': add(t, 'Math', operation='MULTIPLY', i={0: tot, 1: cam}).outputs[0]}); t.links.new(add(t, 'AddShader', i={0: was, 1: e.outputs[0]}).outputs[0], o.inputs[0])
         elif k == 'tear': m = clear(1.33)
         elif k == 'lash': m, t, o = nodes('lash'); tx = add(t, 'TexImage', image=s.img('lash')); a = add(t, 'Math', operation='MULTIPLY', use_clamp=True, i={0: tx.outputs[1], 1: 1.15}); x = add(t, 'MixShader', i={0: a.outputs[0], 1: add(t, 'BsdfTransparent').outputs[0], 2: add(t, 'BsdfDiffuse', i={'Color': (.010, .007, .006, 1)}).outputs[0]}); t.links.new(x.outputs[0], o.inputs[0])
         elif k == 'teeth': m = plain(**{'Base Color': (.80, .75, .68, 1), 'Roughness': .18, 'Subsurface Weight': .5, 'Subsurface Scale': .0012, 'Coat Weight': .6})
@@ -322,6 +329,7 @@ class Film:
         s.area((k[0], e+k[1], k[2]), (0, e-.18, 0), L['key_size'], L['key'], lin('fff1e6'), one('key')); s.area((1.9, e+.05, 2.3), body, 1.7, L['fill'], lin('ffe9ec'), one('fill')); s.area((.1, e-1.0, 2.1), (0, e-.3, 0), 1.2, L['under'], lin('ffe6da'), one('under')); s.area((.15, e+1.25, -.75), (0, e, 0), .7, L['top'], lin('fff0e4'), one('top'))
         # (what her eyes mirror: a window up on one side, a low soft one: only the wet of her eyes sees them)
         only = bpy.data.collections.new('wet'); [only.objects.link(s.obs[f'wet{e_}']) for e_ in range(2)]
+        for e_ in range(2): s.obs[f'wet{e_}'].lightgroup = one('eye')     # (its glint is light too: of no group, it was in neither picture)
         for at, sz, sy, w_ in (((-.42, e+.55, .95), .55, .70, L['eye']), ((.55, e-.38, 1.0), .7, .28, L['eye']*.10)):
             q = s.area(at, (0, e, .08), sz, w_, lin('fdfaff'), one('eye')); q.data.shape = 'RECTANGLE'; q.data.size_y = sy; q.light_linking.receiver_collection = only
         s.area((-1.75, e+.45, -1.6), (0, e-.4, 0), .75, L['rim'], (1, 1, 1), 'rim'); s.area((1.85, e+.35, -1.6), (0, e-.4, 0), .75, L['rim'], (1, 1, 1), 'rim')
