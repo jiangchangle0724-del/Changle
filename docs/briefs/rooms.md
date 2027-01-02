@@ -39,6 +39,7 @@
 - `site/tests/tool-door.test.ts`（工具的门：真的 hub，假的 Claude；每天 3 次、每月上限、写坏了只算钱、什么能计数）
 - `site/tests/stage.test.ts`（一起跳、抓紧了的桌上版本：引擎、在桌单里的位置、每台手机和舞台的网址）
 - `site/tests/table.test.ts`（座位、今晚的称号、名字、回桌；CI）；`site/tests/visual` 里 `table-*` 十一张截图带无障碍检查（CI，桌子是 `tables.ts` 编的）
+- 坐下先看到桌子：`site/tests/visual/from-the-top.spec.ts`（在门口打过名字，大厅照样从最上面开始；CI）
 - 报数：`site/tests/visual/count-off.spec.ts`（主人、别人、晚来的人、大屏、盖在开着的单子上、键盘收不干净的 iPhone，按真的规则走；CI），规则是 `engine.test.ts` 里 `room: 报数` 开头的两条，桌边谁挨着谁在 `table.test.ts`（3 到 20 个人）。苹果模拟器里真手指走一遍：`gh workflow run ios-touch.yml --ref <分支> -f only=count-off`（`scripts/ios_touch/count-off.mjs`：刚打完名字的晚来的人、主人替睡着的人点。整张桌子装在网页里，`scripts/ios_touch_table.ts`，按真的规则走：GitHub 的 Mac 带一部手机就满了，旁边再开一个房间服务器，线一直断）。平时想在本机看报数：`npx tsx scripts/count_people.mts <桌号> 5 crown`，坐五个自己会报数的人
 - `site/tests/visual/openings.spec.ts`（第一张画面和程序接手后的画面逐个部件对位置，手机竖横、小手机、电视各一遍；CI）
 - 真 iPhone 的 Safari：PR 正文写一行 `ios-look: table`，再贴 `ios-look` 标签，录下从链接进门、坐下、跟着主人转、上菜、喊话的一分钟（`scripts/ios_look/table.mjs`：别人的动作是录好的，改了协议要重录，写在文件开头；`ios-look: table-fire` 录放烟花）
@@ -246,3 +247,4 @@
   - 「这台设备（电视手机电脑）当投屏Airplay当大屏幕」：首页那张纸上「开一桌」下面多一个「这台当大屏幕」，进 `/tv`；点的那一下顺便开声音、能全屏的全屏（`beTv.ts` 的 `fillScreen`）。竖着的手机上 `/tv` 先教怎么投（`mirror.ts`）。
   - 「另外房主后面也可以assign 一个玩家当电视」：本来就有（桌上的电视图标、点一个人的卡片），卡片上那个键从「用来投屏」改叫「当电视」，再点是「变回玩家」。
 - 2027-01-02 报数搬进房间（流氓十三张那个对话做的；Steve 01-01 夜里说「可以」）：原来只有流氓十三张里能报，现在大厅里报一次，轮流玩的都照它。做完把三十个联机游戏在「Kevin 坐 Steve 右手边」的桌上各开了一遍（二十六个在本机，手机和大屏都看；到此一游、藏在人群里、一起跳、抓紧了有自己的页面，上线后在 changle.ca 上用手机看）：只有谁是卧底那一圈是左右反的，改了；别的不是画成一排就是本来就对。到此一游哪队先走是开局抽的，后走的队多给钱，那是它的规则，没动。PR #2911，02:25 上线，当场在 changle.ca 上七个人加大屏走了一遍：报数、大厅、晚来的人、真心话、流氓十三张、谁是卧底都对。来晚的人原来要桌主去排（真心话），现在问他自己。
+- 2027-01-02 在苹果模拟器（iPhone 18 Pro，iOS 27）里用真手指走报数，全过；顺便看到一个老毛病：在门口打过名字的人坐下以后，看到的是大厅的下半截（键盘把页面顶上去了，大厅来的时候键盘还没收），桌子和自己都在上面看不见。现在大厅和每个游戏一样从最上面开始，键盘收的时候也不跟着走，手指一碰就随他（`online/fromTheTop.ts`，游戏的 `NetFrame` 也用它）。

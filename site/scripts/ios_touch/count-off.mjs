@@ -79,6 +79,8 @@ export default async (h) => {
     h.check(await h.until(`!document.querySelector(".count-layer")`, 60000), "one tap, and it is gone");
     await h.wait(3000);
     await h.shot("5-sits");
+    const at2 = await h.js(`({ y: Math.round(scrollY), sign: Math.round(document.querySelector(".rt-sign")?.getBoundingClientRect().top ?? -1) })`);
+    h.check(at2.y <= 1 && at2.sign > 60, `the table is in sight, though the keyboard had pushed the page up: ${JSON.stringify(at2)}`);
     h.say("the row:", (await h.js(ROW)).join(" "));
     const errors = await h.errors();
     h.check(!errors.length, `no errors ${errors.slice(0, 3).join(" | ")}`);
