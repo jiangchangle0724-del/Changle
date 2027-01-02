@@ -17,10 +17,10 @@ for (const width of [320, 390])
     const polish = tile(page, `甲油 ${w}`);
     await polish.scrollIntoViewIfNeeded();
     await still(page);
-    // the + stands on the picture's lower corner, whatever browser draws it
+    // the + stands on the picture's lower corner, whatever browser draws it (its circle is 4 px inside what a finger taps, T240)
     const [pic, add] = [(await polish.locator(".good-pic").boundingBox())!, (await polish.getByRole("button", { name: `加一份 甲油 ${w}` }).boundingBox())!];
-    expect(Math.abs(pic.x + pic.width - (add.x + add.width) - 8)).toBeLessThanOrEqual(1);
-    expect(Math.abs(pic.y + pic.height - (add.y + add.height) - 8)).toBeLessThanOrEqual(1);
+    expect(Math.abs(pic.x + pic.width - (add.x + add.width) - 4)).toBeLessThanOrEqual(1);
+    expect(Math.abs(pic.y + pic.height - (add.y + add.height) - 4)).toBeLessThanOrEqual(1);
     await expect(badge(page)).toHaveCount(0);
 
     await polish.getByRole("button", { name: `加一份 甲油 ${w}` }).click();

@@ -139,9 +139,10 @@ test("reduced motion fades without any sliding or scaling", async ({ browser, re
     if (document.documentElement.dataset.flip !== "fade") return;
     const all = document.getAnimations();
     // The outgoing snapshot must not eat taps on the incoming controls.
-    const brand = document.querySelector(".bar-brand")!;
-    const box = brand.getBoundingClientRect();
-    if (!brand.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))) return;
+    const back = document.querySelector(".bar-way");
+    if (!back) return;
+    const box = back.getBoundingClientRect();
+    if (!back.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2))) return;
     // (a rise of no height, as a list just come has with reduced motion, only fades)
     return all.filter(a => a.effect instanceof KeyframeEffect && a.effect.getKeyframes()
       .some(frame => frame.transform && !/^(none|translate[XY]\(0(px)?\))$/.test(String(frame.transform)))).map(a => a instanceof CSSAnimation ? a.animationName : a.id);

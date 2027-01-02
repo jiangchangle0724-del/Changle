@@ -81,7 +81,7 @@ export default async (h) => {
     await away("calendar", { x: 364, y: 100 });
     h.check(await h.js("!!document.querySelector('.ticket')"), "and the order is there under it");
     // (and what the plain link does there, as it is in Safari: once it did nothing, ways.mjs)
-    await h.js("(Object.defineProperty(navigator, 'standalone', { value: false, configurable: true }), 1)");
+    await h.js("(() => { const day = document.querySelector('a[href*=\".ics\"]'); day.replaceWith(day.cloneNode(true)); return 1; })()");
     await press(/加到日历/, 4000);
     await h.shot("calendar-by-link");
     await h.wait(8000);
