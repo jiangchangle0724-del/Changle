@@ -2110,7 +2110,9 @@ at every tap: ours opens with what's known). `tests/e2e/browse.spec.ts`, `tests/
   tap away, with the way on at its foot (不用了，去结算; the total, once something's in).
   - *What's on it* (`extrasFor`): goods of the same shop that have a picture and can be had on a day all of the cart can, one of
     each, six at most: what goes with the cart; where the next 满减 or a claimed coupon is no further off than the cart comes
-    to, what reaches it first. Fewer than two, and there's no such page. Nobody can pay to be on it.
+    to, what reaches it first. Fewer than two, and there's no such page. Nobody can pay to be on it. What's had on some days
+    only (哪几天有) says which and comes after the rest, in the cart's row too, since with it the order is for one of those.
+    Where a time is booked, it's what can be had on a day the cart can be, or on the one picked over the shop's goods.
   - *Once a cart* (`extraSeen` in `api.ts`): kept with the tab, and an emptied cart forgets it. Never for 立即购买, an order that's
     changed or had again, 一起点, nor the next shop's order after one just placed.
   - *Its place*: it's checkout's own step of the history (`Offer.tsx`, `extras`), so back from it and back from checkout are both
