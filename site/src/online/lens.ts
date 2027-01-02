@@ -69,9 +69,17 @@ type Decode = (img: Image, opts?: DecodeOpts) => string;
 export const PAD = 1080;
 
 /**
- * One look at the picture: what a code in it says, or null. By turns the whole square that is on the screen, and its middle twice
- * as large. A code that is there but too small to read is looked at once more, by itself and larger still: then two
- * of the camera's dots to each of its squares are enough (without it, more than three).
+ * What is read by turns: the whole square that is on the screen every other time (a code held up to the camera fills it), and
+ * between, its middle larger. A small code's squares can fall between the camera's dots at one size, and not at the next
+ * (measured on drawn rooms: each size misses some that another reads).
+ */
+const TURNS = [1, 1.5, 1, 1.75];
+/** ...and a code that was found, but is too small to read, once more by itself, this much larger. */
+const ALONE = 7;
+
+/**
+ * One look at the picture: what a code in it says, or null. From the sofa a TV's code is less than two of the camera's dots to
+ * each of its squares: that is enough this way, and took more than three before.
  */
 export function look(video: HTMLVideoElement, cut: number, turn: number, pad: CanvasRenderingContext2D, decode: Decode): string | null {
   const w = video.videoWidth;
@@ -86,13 +94,13 @@ export function look(video: HTMLVideoElement, cut: number, turn: number, pad: Ca
       return { text: null, box };
     }
   };
-  const side = Math.min(w, h) / cut / (turn % 2 ? 2 : 1);
+  const side = Math.min(w, h) / cut / TURNS[turn % TURNS.length];
   const x = (w - side) / 2;
   const y = (h - side) / 2;
   const { text, box } = read(x, y, side, PAD);
   if (text !== null || !box) return text;
   const one = closer(box, { x, y, side }, { w, h });
-  return read(one.x, one.y, one.side, Math.min(PAD, Math.round(one.side * (turn % 4 < 2 ? 4 : 3)))).text;
+  return read(one.x, one.y, one.side, Math.min(PAD, Math.round(one.side * ALONE))).text;
 }
 
 /** Where in the camera's picture (`w` by `h`) a code is that was found at `box` in the square read from it, with the white round it. */

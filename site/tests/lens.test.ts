@@ -2,7 +2,7 @@
  * The zoom of the camera that reads QR codes (src/online/lens.ts). Run with `npx tsx tests/lens.test.ts`
  *  1. Its own zoom does all it can, whatever it counts from; the rest is cut out of its picture; without one, all of it is.
  *  2. A code too small to read is looked for again where it was found, never outside the picture.
- *  3. What two looks at a picture read: the whole square on the screen, then its middle; a found code once more, larger.
+ *  3. What is read of a picture: the whole square on the screen and its middle by turns; a found code once more, larger.
  * The camera on a page, with two fingers on it: tests/visual/scan.spec.ts.
  */
 import { closer, litStep, look, nearest, ownZoom, PAD, share, times } from "../src/online/lens";
@@ -54,11 +54,12 @@ const reads = (says: (n: number) => string | { x: number; y: number; width: numb
   return { drawn, see: (cut: number, turn: number) => look({ videoWidth: 1080, videoHeight: 1920 } as HTMLVideoElement, cut, turn, pad, decode as never) };
 };
 const nothing = reads(() => ({ x: 0, y: 0, width: 0, height: 0 }));
-ok(nothing.see(1, 0) === null && nothing.see(1, 1) === null && same(nothing.drawn, [[0, 420, 1080, 1080, 0, 0, PAD, PAD], [270, 690, 540, 540, 0, 0, PAD, PAD]]), "the whole square, then its middle twice as large");
+const sides = [0, 1, 2, 3, 4].map((turn) => (nothing.see(1, turn), nothing.drawn.at(-1)!));
+ok(nothing.see(1, 0) === null && same(sides[0], [0, 420, 1080, 1080, 0, 0, PAD, PAD]) && same(sides[1], [180, 600, 720, 720, 0, 0, PAD, PAD]) && same(sides[2], sides[0]) && sides[3][2] < 720 && same(sides[4], sides[0]), "the whole square every other time, and its middle between, at two sizes");
 const cut = reads(() => "a code");
 ok(cut.see(4, 0) === "a code" && same(cut.drawn, [[405, 825, 270, 270, 0, 0, PAD, PAD]]), "cut four times: only what is on the screen");
 const far = reads((n) => (n === 1 ? { x: 500, y: 500, width: 60, height: 60 } : "a code"));
-ok(far.see(1, 0) === "a code" && same(far.drawn[1], [477, 897, 106, 106, 0, 0, 424, 424]), "found but too small: once more by itself, four times as large");
+ok(far.see(1, 0) === "a code" && same(far.drawn[1], [477, 897, 106, 106, 0, 0, 742, 742]), "found but too small: once more by itself, seven times as large");
 
 console.log(failed ? `\n${failed} failed` : "\nall good");
 process.exit(failed ? 1 : 0);

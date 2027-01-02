@@ -2,7 +2,7 @@
  * The camera that reads QR codes, with two fingers on it, on an iPhone (../ios_touch.mjs). Steve, 2027-01-01, from the sofa:
  * they made the whole page bigger, the camera's picture stayed as it was, and the TV's code was never read. A page is
  * pinched first without the camera, to see that two fingers do zoom one here. The simulator has no camera: a drawn room
- * stands in, with a TV and a code on it that is too small to read until the camera comes nearer, and an iPhone's own zoom.
+ * stands in, with a TV and a code on it that is too small to read until the camera is nearly as near as it goes, and an iPhone's own zoom.
  * (Every browser's: tests/visual/scan.spec.ts.)
  */
 import QRCode from "qrcode";
@@ -69,7 +69,7 @@ export default async (h) => {
   await h.open("/", { players: 0 });
   await h.seen(".dock-join", 60000);
   await h.calm();
-  await h.js(`(${room})(${JSON.stringify({ size, data: Array.from(data), dots: 0.45 })})`);
+  await h.js(`(${room})(${JSON.stringify({ size, data: Array.from(data), dots: 0.3 })})`);
   await h.js(`(() => { window.where = []; for (const t of ["touchstart", "gesturestart"]) document.addEventListener(t, (e) => window.where.push([t, e.defaultPrevented, ...Array.from(e.touches ?? []).map((f) => [Math.round(f.clientX), Math.round(f.clientY), f.target.className || f.target.tagName])]), { passive: true }); return 1; })()`);
   await h.tap(".dock-join");
   await h.seen(".join-scan", 20000);
@@ -91,8 +91,8 @@ export default async (h) => {
 
   await h.tap(".scan-steps button", 2);
   await h.wait(600);
-  const at4 = await h.js(`location.pathname.startsWith("/t/") ? "4×" : ${lit}`);
+  const at4 = await h.js(lit);
   h.check(at4 === "4×", `and a step goes straight there (${at4})`);
-  if (!(await h.until(`location.pathname === "/t/GTMD"`, 4000))) await h.glass({ do: "pinch", scale: 2, speed: 2 });
+  await h.glass({ do: "pinch", scale: 2, speed: 2 });
   h.check(await h.until(`location.pathname === "/t/GTMD"`, 30000), "near enough, the code is read, and its table opens");
 };
