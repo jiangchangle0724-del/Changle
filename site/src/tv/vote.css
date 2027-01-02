@@ -1,0 +1,88 @@
+/* 投票请离桌 on the big screen (TvVote.tsx), on the stage's own 1600x900 pixels: along its top, over whatever the table is at. */
+.tv-vote {
+  position: absolute;
+  top: 26px;
+  left: 50%;
+  z-index: 26;
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  min-width: 620px;
+  max-width: 1000px;
+  padding: 16px 34px 16px 22px;
+  border: 2px solid var(--color-line);
+  border-radius: 34px;
+  background: var(--color-raised);
+  box-shadow: var(--shadow-float);
+  color: var(--color-text);
+  transform: translateX(-50%);
+  animation: tv-vote-in var(--dur-emphasis) var(--ease-pop);
+}
+@keyframes tv-vote-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -40px);
+  }
+}
+.tv-vote-face {
+  display: block;
+  flex: none;
+  width: 124px;
+  margin: -26px -8px -12px -10px;
+}
+.tv-vote-words {
+  display: grid;
+  flex: 1;
+  gap: 1px;
+  min-width: 0;
+}
+.tv-vote-words b {
+  font-family: var(--font-display);
+  font-size: 40px;
+  line-height: 1.2;
+}
+.tv-vote-words small {
+  color: var(--color-text-2);
+  font-size: 25px;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.tv-vote-count {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  gap: 8px;
+}
+.tv-vote-count > b {
+  color: var(--color-success);
+  font-family: var(--font-display);
+  font-size: 46px;
+  line-height: 1;
+}
+.tv-vote-count > b i {
+  color: var(--color-text-2);
+  font-size: 30px;
+  font-style: normal;
+}
+.tv-vote-count .vote-marks {
+  gap: 9px;
+}
+.tv-vote-count .vote-marks i {
+  width: 34px;
+  height: 34px;
+  border-width: 3px;
+}
+.tv-vote-count .vote-marks svg {
+  width: 22px;
+  height: 22px;
+}
+.tv-vote-count small {
+  color: var(--color-text-2);
+  font-size: 24px;
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tv-vote {
+    animation: none;
+  }
+}

@@ -134,7 +134,7 @@
   padding: 1px 10px 3px;
   font-size: 22px;
 }
-/* 投票请离桌: the flapper is at the top of this one, so the vote stands at its foot (online/vote/vote.css) */
+/* 投票请离桌: the flapper is at the top of this one, so the vote stands at its foot (tv/vote.css) */
 .tvw ~ .tv-vote {
   top: auto;
   bottom: 24px;

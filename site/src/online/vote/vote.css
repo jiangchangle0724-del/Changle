@@ -1,4 +1,4 @@
-/* 投票请离桌 (Vote.tsx): a card under the top bar of every phone, over whatever the table is at; on the big screen, along its top. */
+/* 投票请离桌 (Vote.tsx): a card under the top bar of every phone, over whatever the table is at. */
 .vote {
   position: fixed;
   top: calc(var(--safe-top) + var(--bar-h));
@@ -22,8 +22,9 @@
   padding: var(--space-3);
   overflow: hidden;
   border-radius: var(--r-panel);
+  border: 1px solid var(--color-line);
   background: var(--color-raised);
-  box-shadow: var(--shadow-float), inset 0 0 0 1px var(--color-line);
+  box-shadow: var(--shadow-float);
 }
 .vote-head {
   display: flex;
@@ -101,12 +102,12 @@
   place-items: center;
   width: 20px;
   height: 20px;
+  border: 2px solid var(--color-text-3);
   border-radius: 50%;
-  box-shadow: inset 0 0 0 2px var(--color-text-3);
 }
 .vote-marks i[data-in] {
+  border-color: var(--color-success);
   background: var(--color-success);
-  box-shadow: none;
   color: var(--color-on-accent);
   animation: vote-in var(--dur-emphasis) var(--ease-pop);
 }
@@ -151,8 +152,9 @@
   min-height: var(--tap);
   padding: 0 var(--space-4) 0 var(--space-2);
   border-radius: var(--r-pill);
+  border: 1px solid var(--color-line);
   background: var(--color-raised);
-  box-shadow: var(--shadow-float), inset 0 0 0 1px var(--color-line);
+  box-shadow: var(--shadow-float);
   color: var(--color-text);
   font-size: var(--text-sm);
 }
@@ -182,82 +184,4 @@
   color: var(--color-text-2);
   font-weight: 800;
   text-align: end;
-}
-
-/* ---------- the big screen, on its own 1600x900 pixels ---------- */
-.tv-vote {
-  position: absolute;
-  top: 26px;
-  left: 50%;
-  z-index: 26;
-  display: flex;
-  align-items: center;
-  gap: 22px;
-  min-width: 620px;
-  max-width: 1000px;
-  padding: 16px 34px 16px 22px;
-  border-radius: 34px;
-  background: var(--color-raised);
-  box-shadow: var(--shadow-float), inset 0 0 0 2px var(--color-line);
-  color: var(--color-text);
-  transform: translateX(-50%);
-  animation: tv-vote-in var(--dur-emphasis) var(--ease-pop);
-}
-@keyframes tv-vote-in {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -40px);
-  }
-}
-.tv-vote .vote-face {
-  width: 124px;
-  margin: -26px -8px -12px -10px;
-}
-.tv-vote .vote-words b {
-  font-family: var(--font-display);
-  font-size: 40px;
-  line-height: 1.2;
-}
-.tv-vote .vote-words small {
-  font-size: 25px;
-  white-space: nowrap;
-}
-.tv-vote-count {
-  display: grid;
-  flex: none;
-  justify-items: center;
-  gap: 8px;
-  max-width: 270px;
-}
-.tv-vote-count .vote-marks {
-  gap: 9px;
-}
-.tv-vote-count .vote-marks i {
-  width: 34px;
-  height: 34px;
-}
-.tv-vote-count .vote-marks svg {
-  width: 22px;
-  height: 22px;
-}
-.vote-figures {
-  color: var(--color-success);
-  font-family: var(--font-display);
-  font-size: 46px;
-  line-height: 1;
-}
-.vote-figures i {
-  color: var(--color-text-2);
-  font-size: 30px;
-  font-style: normal;
-}
-.tv-vote-count small {
-  color: var(--color-text-2);
-  font-size: 24px;
-  font-weight: 700;
-}
-@media (prefers-reduced-motion: reduce) {
-  .tv-vote {
-    animation: none;
-  }
 }

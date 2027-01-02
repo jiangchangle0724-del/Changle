@@ -1,6 +1,6 @@
 import { Check, ThumbsDown, ThumbsUp } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { haptic, sfx } from "../../lib/sfx";
 import type { SeatView } from "../../shared/protocol";
 import { VOTE, type VoteView } from "../../shared/vote";
@@ -10,55 +10,36 @@ import { useRoom, useRoomEvent, useTicker } from "../RoomContext";
 import { Sitter } from "../table/Sitter";
 import "./vote.css";
 
-/** How long what came of it stays up on a big screen. */
-const SAID_MS = 3600;
 /** An answer is in: the card says so, and then makes room for the game. */
 const TUCK_MS = 900;
 
 /**
  * 投票请离桌 (shared/vote.ts), over whatever the table is at. Somebody has asked whether somebody else should leave: every
  * phone gets the question, with two buttons, and the card makes room for the game once it is answered. Whoever it is
- * about sees it too, without the buttons. `screen`: the big screen shows how it stands, and what came of it.
+ * about sees it too, without the buttons. (The big screen's: tv/TvVote.tsx.)
  */
-export function Vote({ screen = false, sound = false }: { screen?: boolean; /** a big screen that can be heard */ sound?: boolean }) {
-  const { room, me, now } = useRoom();
+export function Vote() {
+  const { room, me } = useRoom();
   const v = room?.vote;
-  useTicker(!!v, 500);
-  // (whoever has just been sent off has no seat any more: who it was about is kept for what is said at the end)
-  const about = useRef<SeatView | undefined>(undefined);
-  if (v) about.current = room?.seats.find((s) => s.id === v.who) ?? about.current;
-  const [said, setSaid] = useState<{ seat: SeatView; how: "out" | "stays" | "back" } | null>(null);
+  const left = useLeft(v);
   useRoomEvent((e) => {
-    if (e.k === "vote") {
-      setSaid(null);
-      if (screen ? sound : true) sfx.vote(0);
-      if (!screen && e.pid !== me) haptic([12, 50, 12]);
-    }
-    const over = e.k === "left" && e.voted ? "out" : e.k === "stays" ? (e.back ? "back" : "stays") : null;
-    if (!screen || !over || !about.current) return;
-    setSaid({ seat: about.current, how: over });
-    if (sound) (over === "out" ? sfx.leave : sfx.correct).call(sfx);
+    if (e.k !== "vote") return;
+    sfx.vote(0);
+    if (e.pid !== me) haptic([12, 50, 12]);
   });
-  useEffect(() => {
-    if (!said) return;
-    const id = window.setTimeout(() => setSaid(null), SAID_MS);
-    return () => window.clearTimeout(id);
-  }, [said]);
   const seat = v && room?.seats.find((s) => s.id === v.who);
-  const left = v ? Math.max(0, Math.ceil((v.until - now()) / 1000)) : 0;
-  if (screen) return <OnScreen v={v && seat ? v : null} seat={seat} left={left} said={said} />;
   return <AnimatePresence>{v && seat && <Card key={v.n} v={v} seat={seat} left={left} />}</AnimatePresence>;
 }
 
-/** As many marks as it takes, and how many are in. `most`: past that many, in figures (a big screen's card would grow a second row). */
-function Marks({ v, most = 99 }: { v: VoteView; most?: number }) {
-  if (v.need > most)
-    return (
-      <b className="vote-figures tabular" aria-hidden="true">
-        {v.yes}
-        <i>/{v.need}</i>
-      </b>
-    );
+/** How many seconds the table has left to make up its mind. */
+export function useLeft(v: VoteView | undefined) {
+  const { now } = useRoom();
+  useTicker(!!v, 500);
+  return v ? Math.max(0, Math.ceil((v.until - now()) / 1000)) : 0;
+}
+
+/** As many marks as it takes, and how many are in. */
+export function Marks({ v }: { v: VoteView }) {
   return (
     <span className="vote-marks" aria-hidden="true">
       {Array.from({ length: v.need }, (_, i) => (
@@ -70,7 +51,7 @@ function Marks({ v, most = 99 }: { v: VoteView; most?: number }) {
   );
 }
 
-function useWords(v: VoteView | null, seat: SeatView | undefined) {
+export function useWords(v: VoteView | null, seat: SeatView | undefined) {
   const { nameOf } = useRoom();
   const { lang } = useStore();
   const zh = lang === "zh";
@@ -157,34 +138,5 @@ function Card({ v, seat, left }: { v: VoteView; seat: SeatView; left: number }) 
         {`${w.ask} ${w.more}`}
       </p>
     </motion.section>
-  );
-}
-
-/** The big screen: who it is about, how many are in, where to answer; then what came of it. */
-function OnScreen({ v, seat, left, said }: { v: VoteView | null; seat: SeatView | undefined; left: number; said: { seat: SeatView; how: "out" | "stays" | "back" } | null }) {
-  const { lang } = useStore();
-  const w = useWords(v, seat);
-  const zh = lang === "zh";
-  const who = seat ?? said?.seat;
-  if (!who || (!v && !said)) return null;
-  const name = first(who.name);
-  const title = v ? w.ask : said!.how === "out" ? (zh ? `${name}离席了` : `${who.name} has been voted off`) : said!.how === "back" ? (zh ? `${name}回来了` : `${who.name} is back`) : zh ? `${name}留下` : `${who.name} stays`;
-  const line = v ? [w.gone || w.by, zh ? "在手机上投票" : "vote on your phones"].join(" · ") : said!.how === "out" ? (zh ? "过半数同意" : "More than half said yes") : said!.how === "back" ? (zh ? "投票取消" : "No need to vote any more") : zh ? "投票没通过" : "The vote didn't pass";
-  return (
-    <div className="tv-vote" role="status" data-said={!v || undefined} key={v ? v.n : "said"}>
-      <span className="vote-face" aria-hidden="true">
-        <Sitter seat={who} mood={v ? (who.on ? "wow" : "sleep") : said!.how === "out" ? "wave" : "cheer"} />
-      </span>
-      <span className="vote-words">
-        <b>{title}</b>
-        <small>{line}</small>
-      </span>
-      {v && (
-        <span className="tv-vote-count">
-          <Marks v={v} most={5} />
-          <small className="tabular">{zh ? `还差 ${Math.max(0, v.need - v.yes)} 票 · ${left} 秒` : `${Math.max(0, v.need - v.yes)} more · ${left} s`}</small>
-        </span>
-      )}
-    </div>
   );
 }
