@@ -47,6 +47,7 @@ import { CarriedSheet, CarryNudge, useSendBack } from "./Carry";
 import { endsOf, tellMoves } from "./carrying";
 import { dayCounted, lateDays, rateDay, rateYear } from "./interest";
 import { useDay } from "./Late";
+import { LookSheet } from "./Look";
 import { lookAgain, startedHere, thankSoon, useBookOpen } from "./mailbook";
 import { MailSheet } from "./Mails";
 import { OwnMailRow, OwnMailSheet } from "./OwnMail";
@@ -204,6 +205,8 @@ export function LedgerPage({ id }: { id: string }) {
   const [carried, setCarried] = useState<string | null>(null);
   /** an amount changed between two people (Adjust.tsx), open: its line's id */
   const [offset, setOffset] = useState<string | null>(null);
+  /** an expense open to read, in a locked ledger */
+  const [looking, setLooking] = useState<string | null>(null);
   /** 换小世界's sheet is open */
   const [worlds, setWorlds] = useState(false);
   /** the invitation's sheet: to send it, or (its owner) to change it. A ledger just started comes up with it open */
@@ -516,6 +519,14 @@ export function LedgerPage({ id }: { id: string }) {
     else if (e?.kind === "expense" && e.items) setClaiming(id);
     else openEntry(id);
   };
+  // (locked: the same to read, nothing in it changes the ledger)
+  const readRow = (id: string) => {
+    const e = ledger.entries.find((x) => x.id === id);
+    if (e?.kind !== "expense") return;
+    if (e.carried) setCarried(id);
+    else if (e.offset) setOffset(id);
+    else setLooking(id);
+  };
 
   return (
     <div className={pageClass} ref={page}>
@@ -563,7 +574,7 @@ export function LedgerPage({ id }: { id: string }) {
             landed={landed}
             from={landFrom}
             onLanded={clearLanding}
-            onOpen={locked ? undefined : openRow}
+            onOpen={locked ? readRow : openRow}
             onAgain={locked ? undefined : (again) => openEntry(null, again)}
             onDelete={locked ? undefined : deleteRow}
             onPaid={locked ? undefined : setPaid}
@@ -697,6 +708,7 @@ export function LedgerPage({ id }: { id: string }) {
         }}
       />
       <OffsetSheet ledger={ledger} id={offset} me={me} lang={lang} mayChange={!locked} onRemove={takeOut} onClose={() => setOffset(null)} />
+      <LookSheet ledger={ledger} id={looking} me={me} lang={lang} onClose={() => setLooking(null)} />
       <CarriedSheet
         ledger={ledger}
         id={carried}
@@ -1234,8 +1246,8 @@ export function ExpenseList({
     }
     if (reduced() || !rows.at(-1)) onLanded?.();
   }, [last, onLanded]);
-  // Editable ledgers have the checklist. Locked ledgers and view links have no actions.
-  if (!kept.size) return onOpen ? null : <EmptyState icon={ReceiptText} title={say(lang, "noExpenses")} />;
+  // Editable ledgers have the checklist. In locked ledgers and view links a row only opens to read (Look.tsx).
+  if (!kept.size) return onAgain ? null : <EmptyState icon={ReceiptText} title={say(lang, "noExpenses")} />;
   return (
     <>
       {/* what a search found, said once as it changes */}

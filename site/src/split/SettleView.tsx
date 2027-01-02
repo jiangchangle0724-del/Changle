@@ -46,6 +46,7 @@ import { copyText, FromTo, keepInSight, KindMark, Tick, tokenMs, useKeyboardUp }
 import { PayCodeSet, PayCodeShow } from "./PaymentCode";
 import { PayFor, People } from "./People";
 import { makeViewLink } from "./ViewLink";
+import { forOne } from "./viewKey";
 import { HubChoice } from "./Hub";
 import { isStale, type Made } from "./picture";
 import { Remind, remindedWhen } from "./Reminder";
@@ -145,11 +146,12 @@ export function SettleView({
   useEffect(() => {
     if (!reminding || !ledgerKey || !onServer) return;
     let live = true;
-    void makeViewLink(ledger, ledgerKey).then((got) => live && setLink(got));
+    const who = line.from;
+    void makeViewLink(ledger, ledgerKey).then((got) => live && setLink(got && forOne(got, who)));
     return () => {
       live = false;
     };
-  }, [reminding, ledgerKey, onServer, ledger.id]);
+  }, [reminding, line?.from, ledgerKey, onServer, ledger.id]);
   const [, setReminded] = useState(0);
   /** how often somebody was reminded from here: how the automatic ones stand is asked again (AutoRemind.tsx) */
   const [sent, setSent] = useState(0);

@@ -329,9 +329,10 @@ export const GUIDE: Part[] = [
         why: { zh: "想让大家看到每一笔花在哪，又不想账被改动。", en: "Show everyone where the money went without letting anyone change it." },
         how: [
           { zh: "在结清最下面，点「查看链接」。", en: "At the bottom of the settle-up page, tap “View link”." },
-          { zh: "点「发到群里」，或者「复制链接」自己贴。大家点开能看账目和结清，改不了。", en: "Tap “Share”, or “Copy link” and paste it. It opens the expenses and the plan, and nothing can be changed." },
+          { zh: "点「发到群里」，或者「复制链接」自己贴。", en: "Tap “Share”, or “Copy link” and paste it." },
+          { zh: "大家点开，先选自己是谁。每一笔都会写有没有他、他那份多少，点一笔看得到谁付的、分给了谁。", en: "Whoever opens it picks their name. Each expense then says whether they're in on it and their part, and a tap on one shows who paid and who shared it." },
         ],
-        shots: ["look"],
+        shots: ["look", "looked"],
       },
     ],
   },

@@ -27,7 +27,7 @@ import { money } from "../../../../site/src/split/format";
 import { NAME_MAX, tidy } from "../../../../site/src/split/ops";
 import { comingMail, owingMe, reminderOf, stillOwing, type Owing } from "../../../../site/src/split/owing";
 import { isEmail, mailOf, signedBy, thanksOf, type Address } from "../../../../site/src/split/remind";
-import { viewKeyOf, viewLink } from "../../../../site/src/split/viewKey";
+import { forOne, viewKeyOf, viewLink } from "../../../../site/src/split/viewKey";
 import { AccountRoom, INVITES_PER_DAY, STARTS_PER_DAY, type AccountFile, type AccountStore, type Invite, type Invited, type Kept, type Mine, type Reserved, type Storage } from "../room/account";
 import { ID_RE, LedgerRoom, SETTLING_MS, type Count, type ErrorCode, type Fail, type FileInfo, type Logged, type Meta, type Store, type StoredFile, type Usage } from "../room/ledger";
 import { nextNight } from "../room/nightly";
@@ -535,7 +535,7 @@ async function remindOne(env: Env, r: { by: { id: string; name: string }; ledger
   const page = await r.link();
   let sent: Mailed;
   try {
-    sent = env.MAIL ? await doorOf(env.MAIL).send({ app: "split", to, by: by.id, subject, text, ...(page ? { link: page } : {}), lang }) : { status: "failed", why: "no-mail" };
+    sent = env.MAIL ? await doorOf(env.MAIL).send({ app: "split", to, by: by.id, subject, text, ...(page ? { link: forOne(page, o.who.id) } : {}), lang }) : { status: "failed", why: "no-mail" };
   } catch (e) {
     console.error("split: a reminder didn't reach the mail door", e);
     sent = { status: "failed", why: "down" };
