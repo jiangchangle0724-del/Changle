@@ -56,3 +56,32 @@ test("a table, a picture and a page to print go by the phone's own sheet, and th
   await expect(page.getByRole("button", { name: /^再存一次 PDF/ })).toBeVisible();
   expect([left, new URL(page.url()).pathname]).toEqual([0, `/tuan/my/t/${id}`]);
 });
+
+test("the code is in the mail: back from there, on a page the phone had to open afresh, it's the code that's asked for", async ({ browser }) => {
+  const page = await phone(browser);
+  await page.route("**/api/auth/**", (route) => route.fulfill({ json: route.request().url().endsWith("/code") ? { sent: true } : { token: SESSION.leader, user: { id: "uleader1" } } }));
+  await page.goto("/tuan/my");
+  const email = page.getByRole("textbox", { name: "邮箱" }), code = page.getByRole("textbox", { name: "验证码" });
+  await email.fill("leader@example.com");
+  await page.getByRole("button", { name: "发验证码" }).click();
+  await expect(code).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("验证码发到 leader@example.com 了")).toBeVisible();
+  await expect(code).toBeVisible();
+  // a code is good for ten minutes, and so is this; another email forgets it at once
+  await page.evaluate(() => localStorage.setItem("tuan.signin", JSON.stringify({ email: "leader@example.com", at: Date.now() - 11 * 60_000 })));
+  await page.reload();
+  await expect(email).toBeVisible();
+  await email.fill("leader@example.com");
+  await page.getByRole("button", { name: "发验证码" }).click();
+  await page.getByRole("button", { name: "换一个邮箱" }).click();
+  await page.reload();
+  await expect(email).toBeVisible();
+  // and nothing of it stays once they're in
+  await email.fill("leader@example.com");
+  await page.getByRole("button", { name: "发验证码" }).click();
+  await code.fill("424242");
+  await page.getByRole("button", { name: "登录", exact: true }).click();
+  await expect(code).toHaveCount(0);
+  expect(await page.evaluate(() => [localStorage.getItem("tuan.signin"), localStorage.getItem("changle.session")])).toEqual([null, SESSION.leader]);
+});
