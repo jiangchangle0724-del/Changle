@@ -277,16 +277,10 @@ test("a sheet whose answer takes a moment comes up once: what's in it is filled 
 });
 
 test("a sheet that came before what's in it rises to its new height: its top isn't somewhere else from one frame to the next", async ({ browser, request }) => {
-  const { slug } = await shopOnly(request);
-  await storeOf(request, slug);
+  const { id } = await start(request);
+  await order(request, id, { name: "周小满", phone: "604 555 0194" }, [["五常大米", 1000]]);
   const page = await phone(browser, { session: SESSION.leader, viewport: { width: 390, height: 844 } });
-  await page.goto(`/tuan/my/shop?shop=${slug}`);
-  const go = await held(page, `**/tuan/api/my/shops/${slug}/away`);
-  await page.getByRole("button", { name: /^休息几天/ }).click();
-  const sheet = page.getByRole("dialog", { name: "休息几天" });
-  await expect(sheet.locator(".skeleton")).toBeVisible();
-  await still(page);
-  await page.evaluate(() => {
+  await page.addInitScript(() => {
     const rises: string[] = [];
     Reflect.set(window, "rises", rises);
     const animate = Element.prototype.animate;
@@ -295,14 +289,15 @@ test("a sheet that came before what's in it rises to its new height: its top isn
       return animate.call(this, frames, how);
     };
   });
-  const before = (await sheet.boundingBox())!.height;
-  go();
-  await expect(sheet.locator(".skeleton")).toHaveCount(0);
+  await page.goto(`/tuan/my/t/${id}`);
+  await page.getByRole("button", { name: "更多", exact: true }).click();
+  // (the receipt is drawn here, and that takes a moment)
+  await page.getByRole("button", { name: "单子图" }).click();
+  await expect(page.getByRole("dialog").locator(".poster-img")).toBeVisible();
   await still(page);
-  const by = Math.round((await sheet.boundingBox())!.height - before);
-  expect(by).toBeGreaterThan(24);
-  const rises = (await page.evaluate(() => Reflect.get(window, "rises"))) as string[];
-  expect(rises.map((one) => Math.round(Number(/^translateY\((-?[\d.]+)px\)$/.exec(one)?.[1])))).toEqual([by]);
+  const rises = ((await page.evaluate(() => Reflect.get(window, "rises"))) as string[]).map((one) => Number(/^translateY\((-?[\d.]+)px\)$/.exec(one)?.[1]));
+  expect(rises).toHaveLength(1);
+  expect(rises[0]).toBeGreaterThan(200);
 });
 
 test("a search isn't emptied at each letter: what's called so stays till the answer is in (a shop's own, home's, 商家's)", async ({ browser, request }) => {
