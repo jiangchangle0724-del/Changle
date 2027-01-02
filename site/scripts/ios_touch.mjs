@@ -27,7 +27,8 @@
  *   hand.slow(n)       from here on this page's own clock runs so many times slower (left out: as slow as the Mac): for
  *                      a game that gives ten seconds to answer, when the finger on a slow Mac takes longer than that
  *   hand.errors()      every error the page has had since it opened
- *   hand.app("name")   the app by its icon on the home screen, put there before the phone starts (`CLIP="name /path"`)
+ *   hand.app("name")   the app by its icon on the home screen, put there before the phone starts (`CLIP="name /path"`). What is
+ *                      opened after it opens in there, so a play with it comes last
  *   hand.glass({ do: "tap", x, y })   a place on the glass itself: what the phone puts over a page (its own sheets, its prompts)
  *
  * On anything but a Mac, Playwright's WebKit stands in (PLAYWRIGHT=<where it is>), to try a script out before
@@ -43,7 +44,8 @@ import { handOn } from "./ios_hand.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const site = join(here, "..");
 const OUT = join(site, "ios-touch");
-// (another app's own: what it has built, and the plays for it. `DIST=../tools/moneylens/dist/app PLAYS=../tools/moneylens/scripts/ios/plays`)
+// (another app's own: what it has built, and the plays for it. `DIST=../tools/moneylens/dist/app PLAYS=../tools/moneylens/scripts/ios/plays`.
+// An app with a server of its own has that behind the page: `BEHIND=http://127.0.0.1:8861` is asked for what is no file of `DIST`)
 const DIST = resolve(process.env.DIST ?? join(site, "dist"));
 const PLAYS = resolve(process.env.PLAYS ?? join(here, "ios_touch"));
 const PORT = 4173;

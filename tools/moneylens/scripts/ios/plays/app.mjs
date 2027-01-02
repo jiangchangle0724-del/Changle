@@ -58,15 +58,27 @@ export default async (h) => {
   await h.tap(".nav-ledger");
   h.check(await at("ledger", 20000), "流水 is up");
   await still();
-  const film = await h.film("edge");
+  const x = await h.js("Math.round(document.querySelector('main').getBoundingClientRect().x)");
   await edge(110, { speed: 240, end: 0.4 });
-  h.check(await at("ledger") && await h.until("Math.abs(document.querySelector('main').getBoundingClientRect().x) < 1", 4000), "a finger from the edge that stops short leaves it where it is");
+  h.check(await at("ledger") && await h.until(`Math.round(document.querySelector('main').getBoundingClientRect().x) === ${x}`, 4000), "a finger from the edge that stops short leaves it where it is");
   await still();
-  await edge(330, { speed: 900 });
-  h.check(await at("home"), "one that goes across leads back");
-  await film?.();
+  // (held half way, for a look at what is under it: a picture of the glass takes a second or two)
+  const going = edge(215, { speed: 500, end: 6 });
+  await h.wait(3500);
+  await h.shot("edge-half-way");
+  await going;
+  h.check(await at("home"), "one that goes across leads back, to what was seen under it");
   await still();
   await h.shot("edge");
+  // (up, from the edge: the page scrolls, and nobody goes back)
+  await h.tap(".nav-ledger");
+  await at("ledger", 20000);
+  await still();
+  await h.glass({ do: "pull", x: 10, y: 640, tx: 16, ty: 300, s: 0.02, speed: 700, end: 0 });
+  h.check(await h.until("scrollY > 100", 4000) && await at("ledger"), `a finger that goes up from the edge scrolls the page (by ${await h.js("Math.round(scrollY)")})`);
+  await h.tap(".nav-home");
+  await at("home", 20000);
+  await still();
 
   // ---- into a category and back by the edge: the home is where it was left
   await h.js("(document.querySelector('.spend-pick').scrollIntoView({ block: 'center', behavior: 'instant' }), 1)");
@@ -81,8 +93,8 @@ export default async (h) => {
   h.check(await h.until(`Math.abs(scrollY - ${was}) < 3`, 4000), `to where the home was left (${was})`);
 
   // ---- 记一笔, over the keyboard
-  await h.js("(scrollTo({ top: 0, behavior: 'instant' }), 1)");
-  await h.wait(600);
+  await h.tap(".nav-home");
+  await h.until("scrollY === 0", 6000);
   await h.tap(".home-ways .ask-entry");
   h.check(await h.seen(".enter-sheet", 20000), "记一笔 is up");
   await h.wait(1200);
