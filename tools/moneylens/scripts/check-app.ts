@@ -938,6 +938,15 @@ try {
   await page.keyboard.press("Escape");
   await page.locator(".tour").waitFor({ state: "detached" });
   await homeTitle(page).waitFor();
+  // (led back from under it, by the browser or the phone: it is over, and they are where that leads)
+  await place(page, "怎么用");
+  await tour.getByRole("heading", { name: ROUND[0]!, exact: true }).waitFor();
+  for (const _ of ROUND.slice(2)) await page.keyboard.press("ArrowRight");
+  await tour.getByRole("heading", { name: ROUND[4]!, exact: true }).waitFor();
+  await until(page, `(() => { const light = document.querySelector(".tour-shade rect").getBoundingClientRect(), line = [...document.querySelectorAll(".month-lines .line")].find((e) => e.querySelector(".line-amount:not(.is-in):not(.is-moved)"))?.getBoundingClientRect(); return !!line && Math.abs(light.top - line.top) < 2 && Math.abs(light.bottom - line.bottom) < 2; })()`, "the light comes to a transaction, and to nothing over it");
+  await page.goBack();
+  await page.locator(".tour").waitFor({ state: "detached" });
+  await homeTitle(page).waitFor();
   await place(page, "怎么用");
   await tour.getByRole("heading", { name: ROUND[0]!, exact: true }).waitFor();
   for (const _ of ROUND.slice(1)) await page.keyboard.press("ArrowRight");

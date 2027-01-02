@@ -93,6 +93,8 @@ export function Tour({ done }: { done: () => void }) {
       const seconds = Math.min(0.05, Math.max(0, time - before) / 1000);
       before = time;
       const stop = all.current[at.current];
+      // (led away from under it, by the phone's or the browser's way back: then it is over, and they are where that leads)
+      if (stop && here === at.current && placeNow() !== stop.at) return end(false);
       if (out !== at.current) {
         out = at.current;
         since = time;
