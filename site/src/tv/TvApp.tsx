@@ -13,6 +13,7 @@ import { Fireworks } from "../online/fire/Fireworks";
 import { nyeNear } from "../online/eve/useNye";
 import { Loud } from "../online/loud/Loud";
 import { Shouts } from "../online/table/Shouts";
+import { Vote } from "../online/vote/Vote";
 import { useWakeLock } from "../party/sensors";
 import { cameBackFromEnd, markWent, tripUrl, wentTo } from "../party/trip/link";
 import { readdress } from "../router";
@@ -226,6 +227,7 @@ function TvScreen({ create, back, onFresh, onJoin, onAgain }: { create: boolean;
         {status === "reconnecting" && <div className="tv-reconnecting" role="status">{zh ? "网断了，正在重连" : "Connection lost. Reconnecting"}</div>}
         {room && <TvCorner room={room} on={on ?? null} chip={on !== "dj"} gel={light} sound={audio} />}
         {room && <Shouts screen />}
+        {room && <Vote screen sound={audio} />}
         {room && <Loud screen />}
         {room && <Fireworks screen />}
         {room && !stopped && (nyeNear(now()) || room.eve?.show) && (

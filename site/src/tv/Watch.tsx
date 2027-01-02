@@ -24,6 +24,7 @@ import { Fireworks } from "../online/fire/Fireworks";
 import { nyeNear } from "../online/eve/useNye";
 import { Loud } from "../online/loud/Loud";
 import { Shouts } from "../online/table/Shouts";
+import { Vote } from "../online/vote/Vote";
 import { TvCorner } from "./corner";
 import { TvPenalties } from "./penalty";
 import { useTellMute } from "./mute";
@@ -112,6 +113,7 @@ export default function Watch({ v }: { v?: GameView }) {
             {body}
             {room && <TvCorner room={room} on={v?.id ?? null} chip={!!v && !["dj", "trip", "hide", "dance", "hangon"].includes(v.id)} gel={gel} sound={false} />}
             <Shouts screen />
+            <Vote screen sound={showSound} />
             <Loud screen />
             <Fireworks screen />
             {room && (nyeNear(now()) || room.eve?.show) && (

@@ -35,6 +35,7 @@ import type { Feel, Style } from "./loud";
 import type { Hat } from "./looks";
 import type { Season } from "./season";
 import type { EveHas, EveSong, EveStep, EveView } from "./eve";
+import type { VoteView } from "./vote";
 
 export const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/;
@@ -228,7 +229,12 @@ export type RoomEvent =
   /** in the lobby `by` is the host, or whoever said 想玩: the table turns to their game by itself */
   | { k: "spin"; scope: SpinScope; by: string; index: number; delta: number; duration: number }
   | { k: "join"; pid: string }
-  | { k: "left"; pid: string }
+  /** `voted`: the table voted for it (shared/vote.ts) */
+  | { k: "left"; pid: string; voted?: true }
+  /** 投票请离桌: `by` asks the table whether `pid` should leave it (RoomView.vote has how it stands)... */
+  | { k: "vote"; pid: string; by: string }
+  /** ...and they stay: not enough people wanted them gone, or (`back`) their phone has come back meanwhile */
+  | { k: "stays"; pid: string; back?: true }
   | { k: "host"; pid: string }
   | { k: "fx"; fx: Fx; pid?: string; data?: number[] };
 
@@ -886,14 +892,16 @@ export type WheelView = {
   revealAt: number;
   /** this spin, from which every phone works out the same turn (shared/wheelSpin.ts): where the disc was, how hard, and when (server time) */
   spin: { from: number; speed: number; at: number } | null;
-  /** the names on the disc's other side, in order, and their own spin (from 0) */
-  fate: { list: string[]; speed: number; at: number; why: "pick" | "doer" } | null;
+  /** the names on the disc's other side, in order, and their own spin (from 0). `wide`: how wide each is next to the others, when somebody's phone has dropped (left out: all the same) */
+  fate: { list: string[]; speed: number; at: number; why: "pick" | "doer"; wide?: number[] } | null;
   /** whose the card is, when a second spin picked someone other than the spinner */
   doer: string | null;
   /** who does what it says: the one who spun, or someone a second spin picks (the host sets it) */
   who: "self" | "fate";
   /** 再转一次: the same person spins again */
   again: boolean;
+  /** an extra turn: their phone has dropped, and until it is back they get more of them than anybody else */
+  extra?: true;
   prompt: T | null;
   promptKind: "truth" | "dare" | null;
   /** the truth and dare cards: 1 mild, 2 spicy (the host sets it) */
@@ -1877,6 +1885,10 @@ export type RoomView = {
   mute?: boolean;
   /** the host has turned 弹幕 and sounds off for now */
   hush?: boolean;
+  /** 投票请离桌 (shared/vote.ts): should somebody leave the table? `ballot`: what this phone has said in it. `spared`: whom nobody can ask about again yet, and until when */
+  vote?: VoteView;
+  ballot?: boolean;
+  spared?: Record<string, number>;
   /** 零点节目, on New Year's Eve (shared/eve.ts) */
   eve?: EveView;
   /** the evening so far; in the lobby only, and only once a game has been finished */
@@ -1903,6 +1915,9 @@ export type Action =
   | { a: "start"; game: GameId }
   | { a: "end" }
   | { a: "kick"; pid: string }
+  /** 投票请离桌: ask the table whether somebody should leave it; and what this phone says to vote number `n` */
+  | { a: "vote"; pid: string }
+  | { a: "ballot"; n: number; yes: boolean }
   /** just watch (or play again): yourself, or the host for anyone */
   | { a: "watch"; pid?: string; on: boolean }
   /** `hold`: the seat is kept for half a minute, in case it was a slip */
@@ -1982,7 +1997,8 @@ export type ServerMsg =
   | { t: "stroke"; op: StrokeOp }
   | { t: "strokes"; list: Stroke[] }
   | { t: "pong"; c: number; s: number }
-  | { t: "error"; code: ErrorCode }
+  /** `voted`, with "kicked": it was the table's vote */
+  | { t: "error"; code: ErrorCode; voted?: true }
   /** this phone is a seat that dropped (its name or account): say hello again as that seat (RoomEngine.claim) */
   | { t: "adopt"; pid: string }
   /** to a big screen nobody is sitting at: someone at another table scanned it, so it shows that table from now on */
