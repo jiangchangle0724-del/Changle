@@ -8,16 +8,17 @@ import { useLang } from "./common";
 
 /**
  * One thing to look at: on which place, and by which of its parts: the first has to be there, all there are come in one light.
- * `or`: what is said instead where the last of them is not there.
+ * `or`: what is said instead where the last of them is not there. `snug`: one of a list, with words right over and under it: no
+ * room is made round it there, or the light cuts them in two.
  */
-type Stop = { at: "home" | "ledger"; parts: readonly string[]; title: Key; why: Key; or?: Key };
+type Stop = { at: "home" | "ledger"; parts: readonly string[]; title: Key; why: Key; or?: Key; snug?: true };
 const STOPS: readonly Stop[] = [
   // (the first month has none to be set against)
   { at: "home", parts: [".dashboard-month .month-top", ".dashboard-month .wallet-amount", ".dashboard-month .month-story", ".dashboard-month [data-stands]"], title: "tourMonth", why: "tourMonthWhy", or: "tourMonthFirst" },
   { at: "home", parts: [".dashboard-month .bloom"], title: "tourFlower", why: "tourFlowerWhy" },
   { at: "home", parts: [".dashboard-spend"], title: "tourWhere", why: "tourWhereWhy" },
   { at: "home", parts: [".home-ways"], title: "tourSay", why: "tourSayWhy" },
-  { at: "ledger", parts: [".month-lines .line"], title: "tourFile", why: "tourFileWhy" },
+  { at: "ledger", parts: [".month-lines .line"], title: "tourFile", why: "tourFileWhy", snug: true },
   { at: "ledger", parts: [".nav-import"], title: "tourBring", why: "tourBringWhy" },
 ];
 
@@ -44,8 +45,8 @@ function lightOf(stop: Stop): Lit | null {
     const r = one.getBoundingClientRect();
     [left, top, right, bottom] = [Math.min(left, r.left), Math.min(top, r.top), Math.max(right, r.right), Math.max(bottom, r.bottom)];
   }
-  const panel = first.classList.contains("panel"), round = panel ? 0 : ROUND;
-  return { first, box: { x: left - round, y: top - round, w: right - left + 2 * round, h: bottom - top + 2 * round, r: panel ? parseFloat(getComputedStyle(first).borderTopLeftRadius) || CORNER : CORNER } };
+  const panel = first.classList.contains("panel"), round = panel ? 0 : ROUND, high = stop.snug ? 0 : round;
+  return { first, box: { x: left - round, y: top - high, w: right - left + 2 * round, h: bottom - top + 2 * high, r: panel ? parseFloat(getComputedStyle(first).borderTopLeftRadius) || CORNER : CORNER } };
 }
 const placeNow = (): string | undefined => document.querySelector<HTMLElement>(".page")?.dataset.at;
 /** To a place, by its own button in the bar or the rail. */
