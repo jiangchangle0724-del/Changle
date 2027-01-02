@@ -63,7 +63,7 @@ export type Act = { may: boolean; calls: number; song: string | null; left: numb
  * a file that can't be had, no film for this music, or a TV that can't read her frames fast enough. The figure drawn on the
  * page (Dancer3D) goes on from there. `first`: which of her dances this song starts with (any number, the song's own).
  */
-export function DancerFilm({ clock, look, outfit, first, light = false, act, onNear, onKiss, onReady, onFail }: { clock: Clock; look: () => Look; outfit: () => string; first?: () => number; light?: boolean; act?: () => Act; /** she's on her way up to the glass, or back in her place */ onNear?: (on: boolean) => void; /** her kiss has left her hand */ onKiss?: () => void; onReady: () => void; onFail: (why: "slow" | "none" | "failed") => void }) {
+export function DancerFilm({ clock, look, outfit, first, light = false, act, onNear, onKiss, onWalks, onReady, onFail }: { clock: Clock; look: () => Look; outfit: () => string; first?: () => number; light?: boolean; act?: () => Act; /** she's on her way up to the glass, or back in her place */ onNear?: (on: boolean) => void; /** her kiss has left her hand */ onKiss?: () => void; /** whether she can come up to the glass here at all: as video only */ onWalks?: (can: boolean) => void; onReady: () => void; onFail: (why: "slow" | "none" | "failed") => void }) {
   const box = useRef<HTMLDivElement>(null);
   const ready = useRef(onReady);
   const fail = useRef(onFail);
@@ -77,6 +77,8 @@ export function DancerFilm({ clock, look, outfit, first, light = false, act, onN
   nearNow.current = onNear;
   const kissNow = useRef(onKiss);
   kissNow.current = onKiss;
+  const walksNow = useRef(onWalks);
+  walksNow.current = onWalks;
   ready.current = onReady;
   fail.current = onFail;
   lookNow.current = look;
@@ -100,7 +102,10 @@ export function DancerFilm({ clock, look, outfit, first, light = false, act, onN
     let video = true;
     /** whether it can (null: not known for a moment yet) */
     let reads: boolean | null = null;
-    void tapes().then((can) => (reads = can));
+    void tapes().then((can) => {
+      reads = can;
+      if (!over) walksNow.current?.(can);
+    });
     const canvas = document.createElement("canvas");
     const stop = (why?: Is) => {
       if (over) return;
@@ -235,6 +240,7 @@ export function DancerFilm({ clock, look, outfit, first, light = false, act, onN
     /** no more video here (its decoder keeps breaking, or can't keep up): her films as WebP pictures from now on. She stands in the picture she's in till the first is there. */
     const noVideo = () => {
       video = false;
+      walksNow.current?.(false);
       for (const [id, r] of reels)
         if (r instanceof Tape) {
           r.dispose();

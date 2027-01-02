@@ -32,7 +32,7 @@ export function DancerCard({ v, g, zh }: { v: DjView; g: G; zh: boolean }) {
     const t = window.setTimeout(() => setChanged(false), CLOSER.wearGapMs);
     return () => window.clearTimeout(t);
   }, [changed]);
-  if (v.closer === undefined || v.dancer === false || v.phase === "wait" || v.phase === "end") return null;
+  if (!v.walks || v.dancer === false || v.phase === "wait" || v.phase === "end") return null;
   const song = v.deck.song;
   const wide = v.full && !!song;
   const can = !!song && !song.out && !wide && !v.deck.paused && !song.sing;

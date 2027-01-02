@@ -55,6 +55,8 @@ type Props = {
   /** her walk up to the glass: whether she may now, and when she's asked; told when she's on her way, and back */
   act?: () => Act;
   onNear?: (on: boolean) => void;
+  /** whether she can at all on this screen */
+  onWalks?: (can: boolean) => void;
 };
 
 export function Coach(p: Props) {
@@ -62,7 +64,7 @@ export function Coach(p: Props) {
   return films ? <Her {...p} /> : <OldCoach {...p} outfit={p.drawn} />;
 }
 
-function Her({ clock, look, outfit = "club", first = 0, light = false, over, act, onNear }: Props) {
+function Her({ clock, look, outfit = "club", first = 0, light = false, over, act, onNear, onWalks }: Props) {
   // which try of the film is on (0: none just now)
   const [film, setFilm] = useState(1);
   const [on, setOn] = useState(false);
@@ -80,6 +82,7 @@ function Her({ clock, look, outfit = "club", first = 0, light = false, over, act
   const [getFirst] = useState(() => () => songFirst.current);
   const stopped = (why: "slow" | "none" | "failed") => {
     setOn(false);
+    if (why !== "failed") onWalks?.(false);
     setFilm(0);
     const t = tries.current;
     // (no picture program here at all: her small picture at once)
@@ -125,7 +128,7 @@ function Her({ clock, look, outfit = "club", first = 0, light = false, over, act
         {/* (a door of light where she stands, while she's out of it: what says that she's stepped out) */}
         {near && <span className="dj-coach-door" />}
         {away && !on && <DancerLoop look={look} />}
-        {film > 0 && <DancerFilm key={film} clock={clock} look={getLook} outfit={getOutfit} first={getFirst} light={light} act={act} onNear={say} onKiss={() => setKiss((n) => n + 1)} onReady={() => setOn(true)} onFail={stopped} />}
+        {film > 0 && <DancerFilm key={film} clock={clock} look={getLook} outfit={getOutfit} first={getFirst} light={light} act={act} onNear={say} onKiss={() => setKiss((n) => n + 1)} onWalks={onWalks} onReady={() => setOn(true)} onFail={stopped} />}
         {kiss > 0 && near && <img key={`kiss${kiss}`} className="dj-kiss" src={KISS.file} alt="" onAnimationEnd={() => setKiss(0)} />}
       </div>
     </div>

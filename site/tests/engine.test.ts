@@ -15303,7 +15303,7 @@ test("dj: the dancer on the big screen, the host's switch (Steve on Nov 18: \"�
   ok(!nothing(g("p1", "dancer", { on: true })) && dv("p2").dancer === true, "the host turns her on again");
 });
 
-test("dj: she comes up to the glass, and changes (Steve on Jan 1: 可以让人物前进后退…感觉人物像是能走出屏幕撩你的感觉): any phone calls her over, once in forty seconds for the room; any phone has her change; neither with her off, nor before the night starts", () => {
+test("dj: she comes up to the glass, and changes (Steve on Jan 1: 可以让人物前进后退…感觉人物像是能走出屏幕撩你的感觉): any phone calls her over, once in forty seconds for the room; any phone has her change; neither with her off, nor before the night starts, nor on a screen that can't show it", () => {
   const e = new RoomEngine(freshRoom("DJCL", clock), host);
   e.screenHello("tv-cl", true, "dj");
   for (const [p, n] of [
@@ -15321,6 +15321,14 @@ test("dj: she comes up to the glass, and changes (Steve on Jan 1: 可以让人�
   e.screenAct("tv-cl", { x: "live", source: "fake" });
   e.flush();
   ok(dv("p2").closer === 0 && dv("p2").wear === 0, "nobody's called her yet, and she's in what the song goes with");
+  ok(nothing(g("p2", "closer")) && dv("p2").walks === false, "a screen that hasn't said she can walk: nobody can call her, and no phone offers it");
+  e.screenAct("tv-cl", { x: "grid", at: clock, bar: 0, bpm: 120 });
+  e.screenHello("tv-two", true, "dj");
+  e.screenAct("tv-two", { x: "walks", can: true });
+  e.flush();
+  ok(dv("p2").walks === false, "another screen's word isn't the speaker's");
+  e.screenAct("tv-cl", { x: "walks", can: true });
+  ok(e.flush().changed && dv("p2").walks === true, "the one that plays says she can");
   const o = g("p2", "closer");
   ok(o.events.some((x) => x.k === "fx" && x.fx === "closer" && x.pid === "p2") && dv("p1").closer === clock, "anyone calls her: the big screen hears it and who did, every phone sees when");
   ok(nothing(g("p1", "closer")), "again straight away, from anyone: nothing (she's on her way)");
