@@ -311,6 +311,8 @@ function Buildings({ at, n, from, rot, stand, gone }: { at: number; n: number; f
 }
 
 /** What was sold off a city a moment ago (it sinks), and what stood there before. */
+/** What comes in on the board is at rest by then (ms: art.css): a chip put down and its sparks, a building up, or sold. */
+const REST = { chip: 2500, built: 7000 };
 export interface Gone {
   was: number;
   n: number;
@@ -1661,6 +1663,8 @@ export function RoundBoard({
     hand: Map<number, Moved>;
     off: Map<number, Moved>;
     broke: Set<number>;
+    /** What has just come in and isn't at rest yet ("o5": the chip on space 5; "b5": its buildings), and when it is. */
+    rest: Map<string, number>;
     k: number;
   } | null>(null);
   born.current ??= {
@@ -1672,9 +1676,10 @@ export function RoundBoard({
     hand: new Map(),
     off: new Map(),
     broke: new Set((fallen ?? []).map((f) => f.key)),
+    rest: new Map(),
     k: 0,
   };
-  const { owned, built, gone, stillMort, chips, hand, off, broke } = born.current;
+  const { owned, built, gone, stillMort, chips, hand, off, broke, rest } = born.current;
   // (a team gone broke this time: its cities go once its token has fallen)
   const nowMs = performance.now();
   const breaking = (fallen ?? []).find((f) => !broke.has(f.key));
@@ -1702,7 +1707,38 @@ export function RoundBoard({
     built.set(at, { n, from: n > was.n ? was.n : was.n >= 5 && n > 0 ? 0 : n });
     if (n < was.n) gone.set(at, { was: was.n, n, key: ++born.current!.k });
     else gone.delete(at);
+    rest.delete(`b${at}`);
   });
+  // Once it's come to rest, what came in is like what was there: the sparks, the dust and the big one it came up as are
+  // taken off the board. (Left on it, done and unseen, they were 300 elements an hour into a game, each still a
+  // finished animation for the browser to look after.)
+  const atRest = (key: string, fresh: boolean, ms: number, done: () => void) => {
+    const when = rest.get(key);
+    if (!fresh) rest.delete(key);
+    else if (when === undefined) rest.set(key, nowMs + ms);
+    else if (when <= nowMs) {
+      rest.delete(key);
+      done();
+    }
+  };
+  marks.forEach((m, at) => {
+    atRest(`o${at}`, !!m?.owner && !owned.has(at), REST.chip, () => owned.add(at));
+    const b = built.get(at);
+    atRest(`b${at}`, !!b && (b.from < b.n || gone.has(at)), REST.built, () => {
+      built.set(at, { n: b!.n, from: b!.n });
+      gone.delete(at);
+    });
+  });
+  const [, settle] = useState(0);
+  const nextRest = rest.size ? Math.min(...rest.values()) : null;
+  useEffect(() => {
+    if (nextRest === null) return;
+    // (not in the middle of a move: the board isn't drawn again while a token walks on it)
+    let id = 0;
+    const look = () => void (ridingRef.current ? (id = window.setTimeout(look, 400)) : settle((x) => x + 1));
+    id = window.setTimeout(look, Math.max(0, nextRest - performance.now()) + 30);
+    return () => clearTimeout(id);
+  }, [nextRest]);
 
   // (one lying face down, mortgaged, turns over face down: art.css)
   const handedOver = (at: number) => !reduced && hand.has(at);

@@ -532,6 +532,8 @@ const S = {
   policyAsk: ["花 $50 买保单，下次付租金只付一半？", "Pay $50 for a policy that halves your next rent?"],
   buyPolicy: ["买", "Buy"],
   silenceTitle: ["首尔高考听力：全场安静 10 秒！", "Seoul listening exam: ten seconds of silence!"],
+  silenceAlone: ["首尔高考听力：看谁忍不住出声", "Seoul listening exam: who can't keep quiet?"],
+  silenceSneeze: ["哪一队先出声，就替你付租金", "The first team to make a sound pays your rent"],
   silencePull: ["可以做鬼脸。第一个出声的人替你付租金", "Pull faces. The first person to make a sound pays your rent"],
   silenceAsk: ["谁先出声了？", "Who made a sound first?"],
   nobody: ["没人出声", "Nobody"],

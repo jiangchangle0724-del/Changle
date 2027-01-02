@@ -50,6 +50,8 @@ export const TIMING = {
   quiz: 5_000,
   /** Seoul: the silent ten seconds. */
   silence: 10_000,
+  /** …and with only computers to keep them: so long, unless one of them can't. */
+  hush: 5_000,
   /**
    * Waiting players' quiz: at least this long between two questions. Once it has passed, the next
    * team to land on a city brings one, about that city.
@@ -458,6 +460,8 @@ export interface GameView {
    */
   turnClock: { seat: number; warnAt: number; at: number } | null;
   silenceUntil: number | null;
+  /** …and nobody will be asked who made a sound: the others at the table are all computers (Room.slips). */
+  alone: boolean;
   auction: AuctionView | null;
   quiz: QuizView | null;
   trivia: TriviaView | null;

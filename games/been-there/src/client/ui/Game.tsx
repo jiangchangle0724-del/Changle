@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "preact/hooks";
-import { BOARD, CITY_AT, groupAt, type City } from "../../engine";
+import { BOARD, CITY_AT, groupAt, type City, type GameEvent } from "../../engine";
 import type { FeedItem, RoomView } from "../../room/protocol";
 import { Stamp } from "../art/stamps";
 import { BUZZ, buzz } from "../controls";
@@ -287,7 +287,7 @@ export function Game({ v }: { v: RoomView }) {
         onPanel={toggle}
         onMenu={() => setMenu(true)}
         incoming={incoming}
-        needs={needs}
+        needs={needs && !(claimOn && !claimOurs)}
         playOpen={open}
         onPlay={() => setAway(asked ? askKey : "")}
         tip={tip === "build" || tip === "deal" ? tip : null}
@@ -684,6 +684,9 @@ export const lastId = (v: RoomView) => (v.feed.length ? v.feed[v.feed.length - 1
  * Immigration, an auction, a trade offer, going broke. A phone that can't vibrate (an iPhone) gets
  * the sounds and what's on screen.
  */
+/** Seoul, and a computer couldn't keep quiet (Room.slips). */
+const sneezed = (v: RoomView, e: GameEvent) => e.t === "rule" && e.city === "seoul" && typeof e.sound === "number" && e.sound >= 0 && !!teamOf(v, e.sound)?.bot;
+
 function usePhoneSounds(v: RoomView, myMove: boolean, cash: number, ride: RidePlan | null) {
   const g = v.game!;
   const ask = g.trivia?.open && g.trivia.answerFor !== null ? g.trivia.id : 0;
@@ -712,6 +715,7 @@ function usePhoneSounds(v: RoomView, myMove: boolean, cash: number, ride: RidePl
         buzz(BUZZ.doubles);
       }, 1000);
     if (ev.some((e) => e.t === "news" && e.on)) sfx.news();
+    if (ev.some((e) => sneezed(v, e))) sfx.sneeze();
     // (with motion on, the touchdown plays the stamp in time with its own)
     if (reducedMotion() && ev.some((e) => e.t === "stamp" && mine(e.p))) sfx.stamp();
     const bought = ev.some((e) => (e.t === "buy" && mine(e.p)) || (e.t === "auction" && mine(e.winner)));

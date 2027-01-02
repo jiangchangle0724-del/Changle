@@ -97,7 +97,7 @@ export function pendingSummary(v: RoomView): string {
     case "quiz":
       return g.quiz ? t("quizWatch", { team: name(pd.visitor), item: quizItemText(g.quiz.item) }) : "";
     case "silence":
-      return t("silenceTitle");
+      return t(v.game?.alone ? "silenceAlone" : "silenceTitle");
     case "buy":
       return `${name(pd.who)} · ${t("buyAsk", { space: spaceName(pd.at) })}`;
     case "barrier":
@@ -994,9 +994,9 @@ function SilencePanel({ v, acting, act, pd }: { v: RoomView; acting: number | un
   if (left !== null && left > 0)
     return (
       <div class="decide silence" aria-live="polite">
-        <p class="ask">{t("silenceTitle")}</p>
+        <p class="ask">{t(g.alone ? "silenceAlone" : "silenceTitle")}</p>
         <p class="huge num">{left}</p>
-        <p class="muted">{t("silencePull")}</p>
+        <p class="muted">{t(g.alone ? "silenceSneeze" : "silencePull")}</p>
       </div>
     );
   if (acting !== pd.who) return <Waiting v={v} />;

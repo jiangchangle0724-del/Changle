@@ -386,9 +386,9 @@ function TvCenter({ v, card, idle }: { v: RoomView; card: ReturnType<typeof useF
   if (g.silenceUntil && g.silenceUntil > v.now)
     return (
       <div class="boardcenter big">
-        <p class="pending">🤫 {t("silenceTitle")}</p>
+        <p class="pending">🤫 {t(g.alone ? "silenceAlone" : "silenceTitle")}</p>
         <Countdown until={g.silenceUntil} />
-        <small class="muted">{t("silencePull")}</small>
+        <small class="muted">{t(g.alone ? "silenceSneeze" : "silencePull")}</small>
       </div>
     );
   // The turn clock's last 15 seconds.

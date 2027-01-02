@@ -795,6 +795,14 @@ export const sfx = {
     chord([349.2, 523.3, 698.5, 880], 0.9, { type: "triangle", vol: 0.07, at: 0.3 });
     bell(1396.9, { at: 0.48, vol: 0.05, dur: 1.2 });
   },
+  /** Somebody who was keeping quiet couldn't: a breath in, held, and a small sneeze (Seoul). */
+  sneeze: () => {
+    swell(0.34, { type: "bandpass", freq: 700, sweep: 1900, q: 1.4, vol: 0.07 });
+    tone(420, 0.16, { type: "triangle", vol: 0.05, slide: 620, at: 0.12 });
+    burst(0.05, { type: "highpass", freq: 2600, vol: 0.2, at: 0.46 });
+    burst(0.16, { type: "bandpass", freq: 1500, q: 0.8, vol: 0.16, at: 0.48 });
+    tone(540, 0.18, { type: "triangle", vol: 0.1, slide: 250, at: 0.47 });
+  },
   /** A pair of dice earned (我的护照): the two rattle in the cup and are thrown, and a bright run up over a held chord. */
   earned: () => {
     [0, 0.07, 0.13, 0.22].forEach((at, i) => burst(0.04, { at, freq: 1800 + i * 260, q: 4, vol: 0.1 }));

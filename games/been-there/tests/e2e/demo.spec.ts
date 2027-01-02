@@ -4,7 +4,7 @@
 // the lesson, and the computer teams' scores.
 import { devices, expect, test } from "@playwright/test";
 import { TIMING } from "../../src/room/protocol";
-import { closeAll, newPhone } from "./phones";
+import { closeAll, newPhone, tap } from "./phones";
 
 test.afterEach(closeAll);
 
@@ -80,5 +80,27 @@ test("说了跳又不想跳，一点就直接打分；电脑队跳的时候，�
   await scores.nth(7).tap();
   await expect(p.page.locator(".samba")).toHaveCount(0, { timeout: 5_000 });
   expect(Date.now() - at).toBeLessThan(5_000);
+  expect(p.errors).toEqual([]);
+});
+
+test("买下一座城，火花和灰尘落定以后就从棋盘上拿走：只留牌子，玩多久也不越堆越多", async ({ browser }) => {
+  test.setTimeout(90_000);
+  const { defaultBrowserType: _ignored, ...iphone } = devices["iPhone 13"];
+  const p = await newPhone(browser, "一台", { ...iphone, locale: "zh-CN" });
+  await p.ctx.addInitScript(`window.__demoTest = { dice: [1, 2], dropEvery: 99 };`);
+  await p.page.goto("/trip/demo");
+  await p.page.getByRole("button", { name: "开始", exact: true }).click();
+  await expect(p.page.locator(".game")).toBeVisible({ timeout: 15_000 });
+  const mine = p.page.locator('.sp[data-at="3"]');
+  const buy = p.page.locator('.decide[data-kind="buy"]:not(.waiting) .btn.primary:not(.off)');
+  // (Cape Town asks its own question first)
+  await expect.poll(async () => ((await buy.count()) ? true : void (await tap(p, { skip: ["buy"] }))), { timeout: 40_000, intervals: [100] }).toBe(true);
+  await buy.click();
+  await expect(mine.locator(".spark")).toHaveCount(8, { timeout: 5_000 });
+  await expect(mine.locator(".owned.stamp-in")).toHaveCount(1);
+  await expect(mine.locator(".spark, .stamp-ring, .om-shadow.fresh, .owned.stamp-in")).toHaveCount(0, { timeout: 12_000 });
+  // (the chip lies where it came down, its own size)
+  await expect(mine.locator(".owned")).toHaveCount(1);
+  expect(["none", "matrix(1, 0, 0, 1, 0, 0)"]).toContain(await mine.locator(".owned").evaluate((e) => getComputedStyle(e).transform));
   expect(p.errors).toEqual([]);
 });

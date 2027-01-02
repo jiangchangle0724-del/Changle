@@ -201,6 +201,9 @@ interface Game {
   moveAt?: number;
   deadline: number | null;
   silenceUntil: number | null;
+  /** Seoul with nobody at the table to hear: the computer that will make a sound (null: none), and when (a page is
+   * never told), or till when they'd all keep quiet. */
+  slip?: { by: number | null; at: number; until: number } | null;
   /**
    * Rio: when the lesson of the dance up now starts (the judges wait until it's over), or null while
    * its team hasn't pressed Start. Missing in older saves.
@@ -552,6 +555,14 @@ export class Room {
     for (const x of Object.values(this.st.members)) if (x.online > 0) this.direct.push([x.id, out]);
   }
 
+  /** A computer's traveler acts something out by itself. */
+  private jump(seat: number) {
+    const team = this.teamAt(seat);
+    if (!team) return;
+    const out: ServerMsg = { t: "react", id: ++this.reactId, team: team.id, r: "shock" };
+    for (const x of Object.values(this.st.members)) if (x.online > 0) this.direct.push([x.id, out]);
+  }
+
   private toast(member: string, key: string, vars?: Record<string, string | number>) {
     this.direct.push([member, { t: "toast", key, vars }]);
   }
@@ -739,6 +750,20 @@ export class Room {
   private hush(seat: number): number {
     if (!this.botControlled(seat)) return this.ms("silence");
     return this.st.hurry ? this.ms("botHurry") : this.ms(this.st.settings.hotseat ? "botShort" : "silence");
+  }
+
+  /**
+   * Seoul, a person's turn, and everybody else at the table is a computer: there's nobody to keep quiet and nobody to
+   * hear. So they try to, five seconds of it from when the token is down (`from`), and six times in ten one of them can't:
+   * a sneeze, at any moment, and it pays. Null: somebody is there, and it's theirs to play.
+   */
+  private slips(who: number, from: number): Game["slip"] {
+    const others = E.activePlayers(this.st.game!.s).filter((q) => q !== who);
+    if (this.botControlled(who) || !others.every((q) => this.botControlled(q))) return null;
+    const all = this.ms("hush");
+    const until = from + all;
+    if (this.env.random() >= 0.6) return { by: null, at: until, until };
+    return { by: others[Math.floor(this.env.random() * others.length)], at: from + all * (0.3 + 0.6 * this.env.random()), until };
   }
 
   /** How long the computer takes over this decision (ms). */
@@ -1402,6 +1427,7 @@ export class Room {
     g.endsAt = later(g.endsAt);
     g.deadline = later(g.deadline);
     g.silenceUntil = later(g.silenceUntil);
+    if (g.slip) g.slip = { ...g.slip, at: g.slip.at + shift, until: g.slip.until + shift };
     g.danceAt = later(g.danceAt ?? null);
     if (g.dancePlan && g.dancePlan.auto !== null) g.dancePlan.auto += shift;
     g.pendingSince += shift;
@@ -1503,6 +1529,7 @@ export class Room {
       g.idleFrom = now;
       g.deadline = null;
       g.silenceUntil = null;
+      g.slip = null;
       g.danceAt = null;
       g.dancePlan = null;
       if (pd?.k !== "auction") g.auction = null;
@@ -1527,7 +1554,10 @@ export class Room {
           endsAt: now + this.ms("quiz"),
           botAt: now + (1500 + this.env.random() * 1500) * this.speed(),
         };
-      } else if (pd?.k === "silence") g.silenceUntil = now + this.hush(pd.who);
+      } else if (pd?.k === "silence") {
+        g.slip = this.slips(pd.who, Math.max(now, g.movedAt ?? 0));
+        g.silenceUntil = g.slip ? g.slip.until : now + this.hush(pd.who);
+      }
       // (a claim comes up once the token is down and the camera home; the computer waits for it: in fast forward
       // there's none to see)
       else if (pd?.k === "bags") g.movedAt = Math.max(g.movedAt ?? 0, now) + (this.st.hurry && this.botControlled(pd.who) ? 0 : this.ms("bagsUp"));
@@ -2139,6 +2169,8 @@ export class Room {
           if (!team || team.bot || team.autoplay) times.push(after);
           else if (g.awaySince[seat] !== undefined) times.push(Math.max(after, g.awaySince[seat] + this.ms("takeover")));
         }
+        // Seoul, and only computers to keep quiet: one of them makes a sound, or none has.
+        if (pd.k === "silence" && g.slip) times.push(g.slip.at);
         // Rio: a dance its team hasn't started starts by itself (at once, if the computer now plays for that team).
         if (pd.k === "scores" && g.dancePlan && g.danceAt == null) {
           if (this.botControlled(pd.dancer)) times.push(this.now);
@@ -2273,7 +2305,15 @@ export class Room {
     // (every screen is showing a world event's card, or one is about to come)
     if (g.worldHold !== undefined && now < g.worldHold) return false;
     if (this.worldWaits(g) || this.dropWaits(g)) return false;
-    if (pd.k === "silence" && g.silenceUntil !== null && now < g.silenceUntil) return false;
+    if (pd.k === "silence" && g.silenceUntil !== null && now < g.silenceUntil && !(g.slip && now >= g.slip.at)) return false;
+    if (pd.k === "silence" && g.slip) {
+      const { by } = g.slip;
+      E.act(s, pd.who, { sound: by });
+      // (and the one it was jumps, on every screen)
+      if (by !== null) this.jump(by);
+      this.afterMove();
+      return true;
+    }
     if (pd.k === "scores" && this.dancing()) return false;
     for (const seat of waiting) {
       if (this.botControlled(seat)) {
@@ -2449,6 +2489,7 @@ export class Room {
       deadline: g.deadline,
       turnClock: this.turnClock(g),
       silenceUntil: g.silenceUntil,
+      alone: !!g.slip,
       auction: g.auction && { id: g.auction.id, at: g.auction.at, price: g.auction.price, leader: g.auction.leader, endsAt: g.auction.endsAt, bids: g.auction.bids, out: g.auction.out ?? [], going: !!g.auction.going },
       quiz: q && { id: q.id, visitor: q.visitor, owner: q.owner, item: q.item, endsAt: q.endsAt },
       trivia,
