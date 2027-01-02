@@ -19,6 +19,7 @@ import type { StrikeState } from "../src/shared/engine/games/strike";
 import { songRows } from "./songRows";
 import { skyRoute } from "./sky";
 import { ANSWER_HEADERS, cutOff, isLocal, keyPrint, mayPass, networkOf, Pace, smallBody, smallBytes, strangerId, type Limiter } from "./guard";
+import { fromOf } from "./seenFrom";
 import { ShutOut } from "./shut";
 import { filled, hitOf, trapAt, type Trap } from "./traps";
 
@@ -170,11 +171,8 @@ const phoneOf = (req: Request) => cookieOf(req, PHONE_COOKIE) || btoa(String.fro
 
 /** Where a request comes from, as the owner's alarm says it: "Vancouver, CA · iPhone Safari". */
 function placeOf(req: Request): string {
-  const cf = req.cf as { city?: string; country?: string } | undefined;
-  const ua = req.headers.get("User-Agent") ?? "";
-  const on = /iPhone|iPad/.test(ua) ? "iPhone" : /Android/.test(ua) ? "Android" : /Mac OS X/.test(ua) ? "Mac" : /Windows/.test(ua) ? "Windows" : "";
-  const by = /MicroMessenger/.test(ua) ? "微信" : /Edg\//.test(ua) ? "Edge" : /Chrome|CriOS/.test(ua) ? "Chrome" : /Firefox|FxiOS/.test(ua) ? "Firefox" : /Safari/.test(ua) ? "Safari" : "";
-  return [[cf?.city, cf?.country].filter(Boolean).join(", "), [on, by].filter(Boolean).join(" ")].filter(Boolean).join(" · ");
+  const { city, country, phone } = fromOf(req) ?? { city: "", country: "", phone: "" };
+  return [[city, country].filter(Boolean).join(", "), phone.replace(" · ", " ").replace("WeChat", "微信")].filter(Boolean).join(" · ");
 }
 
 /* ---------------- exchange rates ---------------- */
@@ -401,6 +399,8 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
   const kept = path === "/auth/logout" ? cookieOf(req, SESSION_COOKIE) : "";
   const signing = /^\/auth\/(code|verify|google|signup)$/.test(path);
   const phone = signing ? phoneOf(req) : "";
+  // (where somebody signed in, or signing in, is: seenFrom.ts)
+  const from = token || signing ? fromOf(req) : null;
   const r = (await hub.call({
     method: req.method,
     path,
@@ -413,6 +413,7 @@ async function api(req: Request, env: Env, ctx: ExecutionContext, url: URL): Pro
     ...(signing ? { phone } : {}),
     // (where from: for the owner's alarms and his log)
     ...(signing || /^\/(admin|me\/passkeys)\//.test(path) ? { place: placeOf(req) } : {}),
+    ...(from ? { from } : {}),
   })) as unknown as Reply;
   if (r.bytes)
     return cors(

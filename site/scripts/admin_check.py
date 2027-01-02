@@ -184,6 +184,8 @@ def main():
         owner.locator(".adm-open", has_text=player_email).first.click()
         owner.wait_for_selector("dialog[open] :text('拉黑')", timeout=5000)
         check(owner.locator("dialog[open] :text('踢出')").count() >= 1, "tapping someone opens what can be done about them")
+        owner.wait_for_selector("dialog[open] .seen li", timeout=5000)
+        check("IP" in owner.locator("dialog[open] .seen li").first.inner_text(), "…and where they sign in from")
         shot(owner, "admin-person")
         owner.keyboard.press("Escape")
         owner.wait_for_timeout(400)

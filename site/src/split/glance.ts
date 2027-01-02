@@ -1,26 +1,20 @@
 import type { Lang } from "../i18n";
 import { CATEGORIES, CATEGORY_GEL } from "./categories";
-import { balances, coveredBy, coverOf, offsetEnds, paidBy, portionsOf, problem, soundTransfer, type Entry, type Ledger } from "./core";
+import { balances, coveredBy, coverOf, offsetEnds, paidBy, portionsOf, problem, type Expense, type Ledger } from "./core";
 import { dayBefore, dayName, localDay } from "./format";
 import { say } from "./words";
 
-/** The amount is unsigned, in the ledger's smallest units. A transfer already shows it on the row. */
+/** The amount is unsigned, in the ledger's smallest units. */
 type RowPart = {
-  word: "rowLent" | "rowBorrowed" | "rowOwn" | "rowNone" | "rowSent" | "rowGot";
+  word: "rowLent" | "rowBorrowed" | "rowOwn" | "rowNone";
   amount: number;
 };
 
-/** One entry's contribution to your balance. No personal line for a viewer or an entry that doesn't count. */
-export function rowPart(e: Entry, l: Ledger, me: string | undefined): RowPart | null {
+/** One expense's contribution to your balance. No personal line for a viewer or an expense that doesn't count. */
+export function rowPart(e: Expense, l: Ledger, me: string | undefined): RowPart | null {
   if (!me || e.gone !== undefined) return null;
   const roster = l.members.map((m) => m.id);
   if (!roster.includes(me)) return null;
-  if (e.kind === "transfer") {
-    if (!soundTransfer(e, roster)) return null;
-    if (e.from === me) return { word: "rowSent", amount: e.amount };
-    if (e.to === me) return { word: "rowGot", amount: e.amount };
-    return null; // between two others: the row says who and how much, and that's all
-  }
   if (problem(e, roster)) return null;
   // (代付: what it comes to so far, for whoever pays and for whoever is paid for)
   if (e.covers) {

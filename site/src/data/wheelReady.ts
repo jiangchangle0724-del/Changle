@@ -79,7 +79,7 @@ export const PRESETS: readonly Ready[] = [
     // (with 全桌喝 on it: whoever loses here drinks, as on 经典; on a wheel with no drink at all they do something small instead, data/wheelPlays.ts `payOn`)
     id: "games",
     name: { zh: "小游戏", en: "Mini games" },
-    blurb: { zh: "一格一种玩法，玩过就换", en: "Play one, and a new one is on" },
+    blurb: { zh: "一格一种玩法，玩过就换", en: "Play one, get a new one" },
     slices: list("g-seven g-likely r-king g-melon g-eyes safe g-lie g-bomb all r-me g-have g-three again g-kinds g-rpsall g-frog"),
     more: { game: GAMES, rule: RULES },
   },

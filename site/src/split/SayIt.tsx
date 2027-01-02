@@ -37,8 +37,8 @@ type Props = {
   lang: Lang;
   /** the field: whoever opens the sheet puts the cursor in it, in the tap itself (a phone's keyboard comes up for nothing less) */
   field: RefObject<HTMLTextAreaElement | null>;
-  /** recorded: which expenses, in the order they were said, and where each one's row was on the screen */
-  onSaved: (ids: string[], from: DOMRect[]) => void;
+  /** recorded: all there was, in the order it was said; which of it are bills, and where each of those had its row on the screen */
+  onSaved: (ids: string[], bills: string[], from: DOMRect[]) => void;
   /** 改一改: what was read, for 记一笔 to start from */
   onEdit: (draft: Draft) => void;
 };
@@ -89,11 +89,13 @@ export function SayItSheet({ open, onClose, ledger, me, lang, field, onSaved, on
 
   const save = () => {
     if (!ready) return;
-    const ids = made(() => newId(), Date.now()).flatMap((c) => (c?.do === "expense" && record(ledger.id, c) ? [c.expense.id] : []));
+    const at = [...(list.current?.children ?? [])].map((row) => row.getBoundingClientRect());
+    const done = made(() => newId(), Date.now()).flatMap((c, i) => (c?.do === "expense" && record(ledger.id, c) ? [{ e: c.expense, at: at[i] }] : []));
     // (refused only when the ledger changed under this sheet: someone on another phone got there first)
-    if (!ids.length) return toast(say(lang, "notSaved"), { tone: "warning" });
+    if (!done.length) return toast(say(lang, "notSaved"), { tone: "warning" });
     haptic(12);
-    onSaved(ids, [...(list.current?.children ?? [])].map((row) => row.getBoundingClientRect()));
+    const bills = done.filter((x) => !x.e.offset);
+    onSaved(done.map((x) => x.e.id), bills.map((x) => x.e.id), bills.map((x) => x.at));
   };
   // (on a computer Enter records it; a phone's Enter starts the next line, 记好了 stands right over its keyboard)
   const onKey = (e: ReactKeyboardEvent<HTMLTextAreaElement>) => {

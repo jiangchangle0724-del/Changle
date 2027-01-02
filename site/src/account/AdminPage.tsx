@@ -19,9 +19,11 @@ import { AdminCopy } from "./AdminCopy";
 import { AdminDoors } from "./AdminDoors";
 import { AdminMembers } from "./AdminMembers";
 import { AdminOops } from "./AdminOops";
-import { AdminPeople, useRun, type Overview } from "./AdminPeople";
+import { AdminPeople, type Overview } from "./AdminPeople";
+import { useRun } from "./adminRun";
 import { AdminScenes } from "./AdminScenes";
 import { AdminLocked, AdminSecurity } from "./AdminSecurity";
+import { AdminStripe } from "./AdminStripe";
 import { mailToday } from "./adminMails";
 import "../styles/admin.css";
 
@@ -30,7 +32,7 @@ const DESKS: { key: AdminDesk; zh: string; en: string }[] = [
   { key: "now", zh: "现在", en: "Now" },
   { key: "numbers", zh: "数据", en: "Numbers" },
   { key: "content", zh: "内容", en: "Content" },
-  { key: "members", zh: "会员", en: "Members" },
+  { key: "members", zh: "用户", en: "Members" },
   { key: "settings", zh: "设置", en: "Settings" },
 ];
 
@@ -59,7 +61,7 @@ function goTo(id: string) {
 /**
  * /admin: the owner's back office. On top, whether the site is open, tonight in four numbers, and what waits
  * for him; under that five desks (?desk=): 现在 the people, 数据 the numbers, 内容 what players sent in and the
- * site's words, 会员, 设置. A new section goes on the desk it belongs to.
+ * site's words, 用户 everybody with an account, 设置. A new section goes on the desk it belongs to.
  */
 export function AdminPage(props: { next?: string; desk?: AdminDesk; onBack: () => void }) {
   return (
@@ -140,10 +142,11 @@ function BackOffice({ next, desk: first = "now", onBack }: { next?: string; desk
   const waits: { key: string; face: ReactNode; text: string; to: AdminDesk; at: string }[] = [
     ...(todo?.scenes ? [{ key: "scenes", face: <Art name="drama" />, text: zh ? `${todo.scenes} 个剧本等你审` : `${todo.scenes} ${todo.scenes === 1 ? "scene" : "scenes"} to read`, to: "content" as const, at: "adm-scenes" }] : []),
     ...(todo?.cards ? [{ key: "cards", face: <Art name="straightface" />, text: zh ? `${todo.cards} 张卡被玩家报了` : `${todo.cards} ${todo.cards === 1 ? "card" : "cards"} flagged by players`, to: "content" as const, at: "adm-cards" }] : []),
+    ...(todo?.copies ? [{ key: "copies", face: <TriangleAlert />, text: zh ? `网站被人搬走了，${todo.copies} 个网址` : `Copies of the site put up elsewhere, at ${todo.copies} ${todo.copies === 1 ? "address" : "addresses"}`, to: "numbers" as const, at: "adm-oops" }] : []),
     ...(todo?.oops ? [{ key: "oops", face: <TriangleAlert />, text: zh ? `有人的页面出错了，${todo.oops} 种` : `Pages broke for people, in ${todo.oops} ${todo.oops === 1 ? "way" : "ways"}`, to: "numbers" as const, at: "adm-oops" }] : []),
     ...(held ? [{ key: "held", face: <Hourglass />, text: zh ? `${held} 个账号等着删除或者换邮箱` : `${held} ${held === 1 ? "account" : "accounts"} waiting to go or to move`, to: "now" as const, at: "adm-waiting" }] : []),
     ...(todo?.unlocked ? [{ key: "lock", face: <KeyRound />, text: zh ? "后台还没上锁" : "No lock on the back office yet", to: "settings" as const, at: "adm-lock" }] : []),
-    ...(todo && todo.pay !== "live" ? [{ key: "pay", face: <CreditCard />, text: todo.pay === "test" ? (zh ? "付款还在测试，别人买不了会员" : "Payments are in test mode: nobody can buy yet") : zh ? "付款还没接上，别人买不了会员" : "Payments aren't connected: nobody can buy yet", to: "members" as const, at: "adm-pay" }] : []),
+    ...(todo && todo.pay !== "live" ? [{ key: "pay", face: <CreditCard />, text: todo.pay === "test" ? (zh ? "付款还在测试，别人买不了会员" : "Payments are in test mode: nobody can buy yet") : zh ? "付款还没接上，别人买不了会员" : "Payments aren't connected: nobody can buy yet", to: "settings" as const, at: "adm-pay" }] : []),
   ];
   const sent = (todo?.scenes ?? 0) + (todo?.cards ?? 0);
   const desks = (
@@ -244,17 +247,16 @@ function BackOffice({ next, desk: first = "now", onBack }: { next?: string; desk
                 </ul>
               </>
             )}
-            {desk === "members" && (
-              <div id="adm-pay">
-                <AdminMembers />
-              </div>
-            )}
+            {desk === "members" && <AdminMembers o={o} reload={load} onLock={todo?.unlocked ? () => open("settings", "adm-lock") : undefined} />}
             {desk === "settings" && (
               <>
                 <div id="adm-lock">
                   <AdminSecurity />
                 </div>
                 <AdminDoors />
+                <div id="adm-pay">
+                  <AdminStripe />
+                </div>
               </>
             )}
           </div>

@@ -1,8 +1,8 @@
-// Consent can be the landing page; the pull (PullSync), what may be the same (Same) and the invitation (HomeNotices) belong to the home: all use the first stylesheet.
+// The door and Consent can be the landing page; the pull (PullSync), what may be the same (Same) and the invitation (HomeNotices) belong to the home: all use the first stylesheet.
 // Erase and Privacy share the stored-record summary, and Erase otherwise uses
 // only the common fields, buttons and notices.
 export function screenStyles(file: string): string[] {
-  if (["Consent", "PullSync", "Same", "HomeNotices"].includes(file)) return [];
+  if (["Door", "Consent", "PullSync", "Same", "HomeNotices"].includes(file)) return [];
   // (the month day by day is drawn on both)
   if (file === "Overview") return ["Pace", "Overview"];
   if (file === "Review") return ["Pace", "Review"];

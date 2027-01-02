@@ -10,15 +10,17 @@ import { Sheet } from "../ui/Sheet";
 import { AdjustButton, Changed, useAdjusting } from "./Adjust";
 import { headOf, type Ledger, type Member } from "./core";
 import { canCover, CoverButton, Together, useCovering } from "./Cover";
-import { localDay, money } from "./format";
+import { money } from "./format";
 import { useDay } from "./Late";
-import { calledOf, dayLabel, nameFor, oneName, paysLine, personLine, personStands, spentOn } from "./lines";
+import { nameFor, oneName, personLine, personStands } from "./lines";
 import { changedFor, sidesFor } from "./offset";
 import { PAY_MAX, tidy } from "./ops";
 import { copyText, OneFace, useKeyboardUp } from "./parts";
-import { peopleOf, statementOf } from "./people";
+import { peopleOf } from "./people";
 import { record } from "./syncing";
 import { say } from "./words";
+import { workedOut, type WorkedLine } from "./worked";
+import { WorkedOut } from "./Worked";
 
 /**
  * One person's 收款方式 on a transfer to them (or on their statement): what they said, to copy. When
@@ -79,8 +81,8 @@ export function PayFor({ ledger, member, me, lang, mayChange }: { ledger: Ledger
 export const toneOf = (net: number) => (net > 0 ? "is-owed" : net < 0 ? "is-owing" : "is-even");
 
 /**
- * One person's statement, on a sheet: the sums as a sum, then every expense they paid or share in and
- * every transfer they made or got. Opened from 每个人, and by their face on the ledger's page (Seats.tsx).
+ * One person's statement, on a sheet: the sums as a sum, then every bill they paid or share in and every transfer they
+ * made or got, each with what it does to where they stand (Worked.tsx). Opened from 每个人, and by their face on the ledger's page (Seats.tsx).
  * What they still pay, or get, can be changed here in all (改金额, Adjust.tsx; Steve, 2026-12-25: 修改他个人的总金额), but
  * for your own: yours goes by each transfer. Those who are one (代付) have one between them, with whose is what on top.
  */
@@ -91,11 +93,10 @@ export function PersonSheet({ ledger, who, onClose, me, lang, mayChange, onEdit 
   const open = who ?? last.current;
   const shown = open && headOf(ledger, open);
   const person = shown ? peopleOf(ledger).find((p) => p.id === shown) : undefined;
-  const statement = shown ? statementOf(ledger, shown) : null;
   const sum = (n: number) => money(n, ledger.currency, lang);
-  const today = localDay(Date.now());
-  const paidCount = statement?.expenses.filter((x) => x.paid > 0).length ?? 0;
-  const shareCount = statement?.expenses.filter((x) => x.share > 0).length ?? 0;
+  /** over how many bills: what they paid, and what they share in (of those who are one, a bill counts once) */
+  const over = (has: (x: WorkedLine) => boolean) => new Set(shown ? workedOut(ledger, shown, true).people.flatMap((p) => p.lines.filter((x) => !x.e.carried && !x.e.offset && has(x)).map((x) => x.e.id)) : []).size;
+  const [paidCount, shareCount] = [over((x) => x.paid > 0), over((x) => x.share > 0)];
   const counted = (n: number) => (n === 1 ? say(lang, "personCountOne") : say(lang, "personCount", { n }));
   const sides = useMemo(() => (shown && mayChange ? sidesFor(ledger, shown, me) : null), [ledger, shown, me, mayChange]);
   const adjusting = useAdjusting({ ledger, sides, me, lang, now: useDay(), keyboard: useKeyboardUp(!!who), onSaved: onClose });
@@ -112,7 +113,7 @@ export function PersonSheet({ ledger, who, onClose, me, lang, mayChange, onEdit 
     <Sheet open={!!who} onClose={onClose} lang={lang} category="tool" title={shown ? oneName(ledger, shown, me, lang) : ""} footer={adjusting.ends ?? covering.ends}>
       {adjusting.body}
       {covering.body}
-      {person && statement && !adjusting.on && !covering.on && (
+      {person && !adjusting.on && !covering.on && (
         <div className="split-statement">
           <Together ledger={ledger} id={person.id} me={me} lang={lang} mayChange={mayChange} onApart={onClose} />
           <dl className="split-summary">
@@ -172,58 +173,8 @@ export function PersonSheet({ ledger, who, onClose, me, lang, mayChange, onEdit 
             const m = ledger.members.find((x) => x.id === person.id);
             return m?.pay ? <PayFor ledger={ledger} member={m} me={me} lang={lang} mayChange={false} /> : null;
           })()}
-          {statement.expenses.length > 0 && (
-            <>
-              <h3 className="split-subhead">{say(lang, "statementExpenses")}</h3>
-              <ul className="split-rows">
-                {statement.expenses.map(({ expense: e, paid, share }) => (
-                  <li key={e.id}>
-                    <div className="split-row is-still">
-                      <span className="split-row-text">
-                        <strong className={calledOf(e, lang) ? undefined : "is-quiet"}>{calledOf(e, lang) ?? say(lang, "noNote")}</strong>
-                        <span>
-                          {dayLabel(spentOn(e), today, lang)}
-                          {/* (a refund: what they got back, and their part of it, back to them) */}
-                          {paid > 0 && ` · ${say(lang, e.refund ? "refundGot" : "personPaid")} ${sum(paid)}`}
-                        </span>
-                      </span>
-                      <span className="split-row-amount">
-                        {share > 0 ? (
-                          <>
-                            <small>{say(lang, e.refund ? "refundBack" : "personShare")}</small>
-                            {sum(share)}
-                          </>
-                        ) : (
-                          <small>{say(lang, "personNoShare")}</small>
-                        )}
-                      </span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-          {statement.transfers.length > 0 && (
-            <>
-              <h3 className="split-subhead">{say(lang, "statementTransfers")}</h3>
-              <ul className="split-rows">
-                {statement.transfers.map((t) => (
-                  <li key={t.id}>
-                    <div className="split-row is-still">
-                      <span className="split-row-text">
-                        <strong>{paysLine(ledger, t.from, t.to, me, lang)}</strong>
-                        <span>{dayLabel(localDay(t.at), today, lang)}</span>
-                      </span>
-                      <span className="split-row-amount">
-                        {sum(t.amount)}
-                        {!!t.late && <small>{say(lang, "lateExtra", { amount: sum(t.late) })}</small>}
-                      </span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
+          {/* every bill, and every transfer, as a sum that comes to where they stand (Worked.tsx) */}
+          <WorkedOut ledger={ledger} id={person.id} me={me} lang={lang} every />
           {onEdit && (
             <Button
               tone="quiet"

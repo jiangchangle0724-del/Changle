@@ -194,10 +194,10 @@ export function EditProfile({ open, onClose, me, setMe, lang }: { open: boolean;
 
           <GenderPicker value={v.gender} onChange={(gender) => (sfx.tap(), set({ gender }))} zh={zh} />
 
-          {/* the rest nobody else is shown: said once, over all of it */}
+          {/* the rest no other player is shown: said once, over all of it */}
           <h3 className="edit-own">
             <Lock size={15} aria-hidden="true" />
-            {zh ? "下面这些只有你自己看得到" : "Only you see these"}
+            {zh ? "下面这些，别的玩家看不到" : "Other players don't see these"}
           </h3>
           <AgePicker value={v.age} onChange={(age) => (sfx.tap(), set({ age }))} zh={zh} />
           <BirthdayPicker value={v.birthday} kept={isBirthday(me.birthday)} onChange={(birthday) => set({ birthday })} zh={zh} />

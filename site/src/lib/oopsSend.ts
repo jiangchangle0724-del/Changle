@@ -10,8 +10,9 @@ import { IOS } from "../ui/screenAnchor";
  * stood still for seconds or lost its 3D picture, one that the phone closed on somebody. It says what, where (the
  * page, not the table's code or anybody's name), on what kind of browser and in which version; the server takes out
  * what a person may have typed (worker/oops.ts). Each problem once, eight a page at most, and only on changle.ca.
+ * It also tells at which address somebody opened a copy of the site, whose pages lead here (lib/address.ts).
  */
-type Kind = Wrong[0] | "freeze" | "killed" | "webgl";
+type Kind = Wrong[0] | "freeze" | "killed" | "webgl" | "copy";
 const MOST = 8;
 /** a beat this late, with the page in front of somebody all the while, is a page that stood still; later still, a computer with its lid shut */
 const FROZEN = 6000;
@@ -86,6 +87,8 @@ export function begin(landing: string) {
   const tells = !navigator.webdriver && location.hostname === "changle.ca";
   if (IOS) void import("./unstick").then((m) => m.startUnstick((what) => tells && send("error", what, ""))).catch(() => {});
   if (!tells) return hear(() => {});
+  const copy = new URL(landing).searchParams.get("copy");
+  if (copy) send("copy", copy, "");
   hear((w) => {
     const t = told(w);
     if (t) send(w[0], ...t);

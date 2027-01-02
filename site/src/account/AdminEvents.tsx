@@ -36,6 +36,9 @@ const tools: Record<string, T> = {
   when: { zh: "约时间", en: "When Works" },
   eat: { zh: "随便", en: "Whatever's Fine" },
   split: { zh: "两清", en: "All Square" },
+  // (its three examples, and the lesson given on one of them: split/newcomers.ts)
+  "split-try": { zh: "两清 · 示例账本", en: "All Square · Examples" },
+  "split-lesson": { zh: "两清 · 跟着手指学", en: "All Square · The lesson" },
   jian: { zh: "见山", en: "Worth the Climb" },
   wish: { zh: "许愿罐", en: "The Wish Jar" },
   // (a game's level of the day, which a friend's link leads straight to: games/hide-crowd/src/client/track.ts)
@@ -50,7 +53,7 @@ const tools: Record<string, T> = {
   third: { zh: "第三次来，问要不要注册", en: "Third visit: an account?" },
 };
 /** whose toy stands for it, where that isn't its own id */
-const toys: Record<string, string> = { "hide-today": "hide", "prompts-who": "bag-left", third: "king" };
+const toys: Record<string, string> = { "split-try": "split", "split-lesson": "split", "hide-today": "hide", "prompts-who": "bag-left", third: "king" };
 const toy = (id: string) => toys[id] ?? id;
 /** What people do in a tool, in order. One that counts any of the three in the middle gets its steps shown (grow-C1-events.md). */
 const steps = {
@@ -75,6 +78,16 @@ const own: Record<string, Partial<Record<StepName, T>>> = {
     open: { zh: "朋友点开", en: "Opened by one" },
     fill: { zh: "朋友过关了", en: "Got through" },
     set: { zh: "比发的人快", en: "And quicker" },
+  },
+  "split-try": {
+    open: { zh: "点开示例", en: "Opened one" },
+    fill: { zh: "动手改了", en: "Changed it" },
+    set: { zh: "去开自己的", en: "On to their own" },
+  },
+  "split-lesson": {
+    open: { zh: "开始学", en: "Began" },
+    fill: { zh: "学完了", en: "Finished" },
+    set: { zh: "去开自己的", en: "On to their own" },
   },
   "draw-friend": {
     open: steps.open,

@@ -249,11 +249,12 @@ export const GUIDE: Part[] = [
         name: { zh: "为什么我要付这么多？", en: "Why do I owe this much?" },
         why: { zh: "每个人付了多少、摊了多少，一笔一笔都写着，谁都能自己对。", en: "What everyone paid and what their share is, line by line, so anyone can check it for themselves." },
         how: [
-          { zh: "在账目里点一个人的头像。", en: "On the ledger's page, tap someone's face." },
-          { zh: "上面是一共「付了」多少、「摊」了多少、还差多少，往下是「每一笔」。", en: "At the top: how much they “Paid”, their “Share”, and the difference. Below that, under “Expenses”, every one of them." },
+          { zh: "在结清里点开你要转的那一笔，看「怎么算出来的」：有你的账单都在，谁付的、几个人分、你那份多少，加起来就是这个数。", en: "Open your transfer on the settle-up page and look at “How it adds up”: every bill you're in on, who paid, how many split it and your part, down to this very sum." },
+          { zh: "在账目里点一个人的头像也看得到，上面还有一共「付了」多少、「摊」了多少。", en: "It's on a person's face too, on the ledger's page, with how much they “Paid” and their “Share” at the top." },
           { zh: "想看自己一共要付多少，看你该给、该收下面那一行，替别人付的、替大家垫的都算在里面。", en: "What you pay in all is on the line under what you owe or are owed, with what you pay for someone else and what you laid out for the rest in it." },
         ],
-        shots: ["statement"],
+        note: { zh: "两个人合在一起付的，先各算各的，再合起来。", en: "When one of you pays for the other, each is added up first, then the two together." },
+        shots: ["worked", "statement"],
       },
       {
         id: "paid",
@@ -330,8 +331,9 @@ export const GUIDE: Part[] = [
         how: [
           { zh: "在结清最下面，点「查看链接」。", en: "At the bottom of the settle-up page, tap “View link”." },
           { zh: "点「发到群里」，或者「复制链接」自己贴。", en: "Tap “Share”, or “Copy link” and paste it." },
-          { zh: "大家点开，先选自己是谁。每一笔都会写有没有他、他那份多少，点一笔看得到谁付的、分给了谁。", en: "Whoever opens it picks their name. Each expense then says whether it includes them and their part, and a tap on one shows who paid and who shared it." },
+          { zh: "大家点开，先选自己是谁。每一笔都写着有没有他、他那份多少，点开看得到小票、谁付的、分给了谁。「结清」里点自己那一笔，看得到是怎么算出来的。", en: "Whoever opens it picks their name. Each expense then says whether it includes them and their part, and a tap on one shows its receipt, who paid and who shared it. Under “Settle up”, their own transfer shows how it adds up." },
         ],
+        note: { zh: "大家的收款方式不会给他们看。", en: "How people get paid isn't shown to them." },
         shots: ["look", "looked"],
       },
     ],
@@ -472,7 +474,7 @@ export const ASKS: { q: T; a: T }[] = [
   { q: { zh: "要下载 App 吗？", en: "Is there an app to install?" }, a: { zh: "不用，在浏览器里打开 changle.ca/split 就是。想放在手机桌面上，用浏览器菜单里的添加到主屏幕。", en: "No. It's at changle.ca/split in your browser. To keep it on your home screen, use Add to Home Screen in the browser's menu." } },
   { q: { zh: "没有网能记吗？", en: "Does it work with no signal?" }, a: { zh: "能。先记在手机上，有信号了自己发出去。", en: "Yes. It's kept on your phone, and goes out by itself once there's a signal." } },
   { q: { zh: "钱是从两清转的吗？", en: "Does the money go through All Square?" }, a: { zh: "不是。两清只告诉你谁该给谁多少，钱你们自己转。", en: "No. It only tells you who owes whom. You pay each other however you like." } },
-  { q: { zh: "谁能看到我的账本？", en: "Who can see my ledger?" }, a: { zh: "只有拿到链接的人。邀请链接能看也能改，查看链接只能看。", en: "Only people with a link. The invite link can see and change it, the view link can only see it." } },
+  { q: { zh: "谁能看到我的账本？", en: "Who can see my ledger?" }, a: { zh: "只有拿到链接的人。邀请链接能看也能改，查看链接只能看。不想让人再改，开账本的人点右上角 ⋯ 里的「锁上账本」。", en: "Only people with a link. The invite link can see and change it, the view link can only see it. To stop changes, whoever started it taps “Lock the ledger” under ⋯ at the top right." } },
   { q: { zh: "换了手机，账本还在吗？", en: "What if I change phones?" }, a: { zh: "登录过就都在。没登录的话，让朋友把邀请链接再发你一次。", en: "If you've signed in, they're all there. If not, ask a friend to send you the invite link again." } },
   { q: { zh: "一个账本最多几个人？", en: "How many people can be in one ledger?" }, a: { zh: "三十个。", en: "Thirty." } },
 ];

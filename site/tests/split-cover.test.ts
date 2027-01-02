@@ -15,10 +15,11 @@ import { calledOf, changedText, offsetLine, oneName, planText, standing, stepLin
 import { changedFor, changedOn, offsetOf, sidesOf } from "../src/split/offset";
 import { addExpense, startLedger } from "../src/split/ops";
 import { reminderOf, stillOwing } from "../src/split/owing";
-import { outlayOf, peopleOf, statementOf } from "../src/split/people";
+import { outlayOf, peopleOf } from "../src/split/people";
 import { pictureOf } from "../src/split/picture";
 import { reminderText } from "../src/split/remind";
 import { asLedger } from "../src/split/shape";
+import { workedOut } from "../src/split/worked";
 import { randomLedger, rng } from "./split/ledgers";
 
 let failed = 0;
@@ -136,10 +137,12 @@ eq([owes(dinner, "j"), owes(dinner, "s"), owes(one.ledger, "j"), coverLine(dinne
   eq([standing(l, "j", "zh"), whereYouAre(l, "j", "zh")?.by, standing(l, "w", "zh"), standing(pay(l, "t", "w", "s", 14000), "j", "zh")], ["老王替你付 $70.00", "w", "你该给 $140.00", "你两清了"], "for whoever is paid for: who pays, and what of it is theirs");
   const rows = Object.fromEntries(peopleOf(l).map((p) => [p.id, [p.share, p.net]]));
   eq(rows, { s: [7000, 18000], m: [7000, 3000], w: [14000, -14000], l: [7000, -7000] }, "one row for the two under 每个人, with both their shares");
-  eq([statementOf(l, "w").expenses.map((x) => x.share), statementOf(l, "j").expenses.length], [[4000, 10000], 2], "and one statement");
+  eq([workedOut(l, "w", true).people.map((p) => [p.id, p.lines.map((x) => x.share)]), workedOut(l, "j", true).by], [[["w", [2000, 5000]], ["j", [2000, 5000]]], 14000], "and one statement: each one's own bills, and what they come to together");
   eq([changedOn(l, s).map((t) => [t.e.id, t.by]), changedFor(l, "w")], [[[e.id, 7000]], []], "it can be taken off the transfer; an amount changed it is not");
   const asked = stillOwing(l, "s", true).find((o) => o.who.id === "w")!;
   eq([reminderText(reminderOf(l, asked, "s", "Steve", 1, "zh"), "zh").split("\n")[1], stillOwing(l, "s", true).map((o) => o.who.id)], ["里面有阿杰的 $70.00，说好由你一起付。", ["w", "l"]], "a reminder goes to whoever pays, and says whose is in it");
+  const lessOf = (lang: "zh" | "en") => reminderText(reminderOf(owed, stillOwing(owed, "s", true).find((o) => o.who.id === "m")!, "s", "Steve", 1, lang), lang).split("\n")[1];
+  eq([lessOf("zh"), lessOf("en")], ["阿杰该给的 $70.00 说好由你来付，减掉你该收的 $30.00。", "阿杰 owes $70.00, which you are paying, less the $30.00 owed to you."], "theirs is more than all of it: what comes off, and whose");
   const table = csvOf(pay(l, "t9", "j", "w", 7000), "zh").trim().split("\r\n").map((line) => line.split(",").slice(-5).map(Number));
   const sums = table.slice(1, -1).reduce((all, line) => all.map((n, i) => n + line[i]), [0, 0, 0, 0, 0]);
   eq([table.at(-1), sums.map((n) => Math.round(n * 100) / 100)], [[180, 30, 0, -140, -70], [180, 30, 0, -140, -70]], "in the exported file each one's column comes to where they stand");

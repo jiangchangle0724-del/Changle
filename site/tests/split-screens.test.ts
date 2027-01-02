@@ -50,7 +50,7 @@ import { SAMPLE_ME, sampleLedger } from "../src/split/sample";
 import { DAYS_SHOWN, inTeas, reviewOf, reviewPicture } from "../src/split/review";
 import { csvOf } from "../src/split/csv";
 import { datedName } from "../src/split/share";
-import { markOf, peopleOf, statementOf, tonesOf, TONES } from "../src/split/people";
+import { markOf, peopleOf, tonesOf, TONES } from "../src/split/people";
 import { CATEGORIES, isCategory } from "../src/split/categories";
 import { byKind, categoryOf, guessed } from "../src/split/kinds";
 import { bare as bareText, matches, sumOf } from "../src/split/search";
@@ -65,6 +65,7 @@ import { listed } from "../src/split/syncing";
 import { WORLDS } from "../src/split/worlds";
 import { joinBill, sameBill, saidOf, twinIn, twinsOf, type Said } from "../src/split/twins";
 import { say, W, type Word } from "../src/split/words";
+import { workedOut } from "../src/split/worked";
 import { CURRENCIES } from "../src/tools/money";
 import { randomLedger, rng } from "./split/ledgers";
 
@@ -80,6 +81,11 @@ const eq = (got: unknown, want: unknown, msg: string) => {
   const g = JSON.stringify(got);
   const w = JSON.stringify(want);
   ok(g === w, `${msg} → ${g}${g === w ? "" : `, wanted ${w}`}`);
+};
+/** A person's statement: every bill they are in on, and every transfer, as 怎么算出来的 has them (worked.ts). */
+const statementOf = (l: Ledger, id: string) => {
+  const w = workedOut(l, id, true);
+  return { expenses: w.people.flatMap((p) => p.lines), transfers: w.transfers.map((x) => x.t) };
 };
 
 // ---------- 1. the keypad ----------
@@ -257,10 +263,11 @@ const roster = five.members.map((x) => x.id);
 const NOW = Date.UTC(2026, 10, 13, 19, 0);
 {
   eq(parse("/split/sample", ""), { kind: "split", id: "sample" }, "the example has its own address");
+  eq(parse("/split/learn", ""), { kind: "split", id: "learn" }, "and so has the lesson on it");
   const now = new Date(2026, 2, 9, 0, 0).getTime();
   const today = localDay(now);
   for (const lang of ["zh", "en"] as const) {
-    const trip = sampleLedger(lang, now);
+    const trip = sampleLedger("sample", lang, now);
     const expenses = expensesOf(trip);
     const plan = settlement(trip);
     eq(trip.name, lang === "zh" ? "惠斯勒周末" : "Whistler weekend", "the example weekend in this language");
@@ -273,8 +280,8 @@ const NOW = Date.UTC(2026, 10, 13, 19, 0);
     eq(expenses.filter((e) => e.payers).map((e) => e.payers), [{ w: 34000, s: 16000 }], "two people paid for the lodging");
     eq(expenses.filter((e) => e.paidIn).map((e) => [e.paidIn, e.amount]), [[{ currency: "USD", amount: 2500, rate: "1.4" }, 3500]], "US dollars at the recorded rate");
     eq([trip.entries.length, plan.steps.filter((s) => s.paid).length, plan.others.length, plan.clear], [8, 1, 0, false], "one real step marked paid, more to explore");
-    eq(sampleLedger(lang, now), trip, "the same trip for the same clock and language");
-    ok(sampleLedger(lang, now).entries !== trip.entries, "another visit gets independent entries");
+    eq(sampleLedger("sample", lang, now), trip, "the same trip for the same clock and language");
+    ok(sampleLedger("sample", lang, now).entries !== trip.entries, "another visit gets independent entries");
   }
 }
 {
@@ -1614,9 +1621,9 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   eq([personLine(jason, "CAD", "zh"), personLine(jason, "CAD", "en")], ["还没有账", "Nothing yet"], "Jason's: nothing yet");
   eq([personStands(steve), personStands(wang), personStands(jason)], [{ word: "personGets", amount: 4500 }, { word: "personOwes", amount: 500 }, { word: "personSquare", amount: null }], "where they stand: gets back, owes, square");
   const mine = statementOf(l, "s");
-  eq(mine.expenses.map((x) => [x.expense.id, x.paid, x.share]), [["e2", 0, 1500], ["e1", 12000, 4000]], "Steve's statement: the taxi (newest day first), his share of it; dinner, what he paid and his share; not the one taken out");
+  eq(mine.expenses.map((x) => [x.e.id, x.paid, x.share]), [["e2", 0, 1500], ["e1", 12000, 4000]], "Steve's statement: the taxi (newest day first), his share of it; dinner, what he paid and his share; not the one taken out");
   eq(mine.transfers.map((t) => t.id), ["t1"], "and the transfer he received");
-  eq([statementOf(l, "m").expenses.map((x) => x.expense.id), statementOf(l, "m").transfers], [["e1"], []], "阿美's: only dinner, and no transfers");
+  eq([statementOf(l, "m").expenses.map((x) => x.e.id), statementOf(l, "m").transfers], [["e1"], []], "阿美's: only dinner, and no transfers");
   eq(statementOf(l, "j"), { expenses: [], transfers: [] }, "Jason's: nothing");
   const onlyPaid: Ledger = { ...l, entries: [{ ...dinner, split: { how: "equal", among: ["w", "m"] } }] };
   eq(statementOf(onlyPaid, "s").expenses.map((x) => [x.paid, x.share]), [[12000, 0]], "paid for the others and none of it his: there, with no share");
@@ -1638,8 +1645,8 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
       if (st.expenses.reduce((a, x) => a + x.paid, 0) !== p.paid || st.expenses.reduce((a, x) => a + x.share, 0) !== p.share) bad = `seed ${seed} ${p.id}: the statement's expenses don't come to the row`;
       else if (st.transfers.reduce((a, t) => a + (t.from === p.id ? t.amount : 0), 0) !== p.sent || st.transfers.reduce((a, t) => a + (t.to === p.id ? t.amount : 0), 0) !== p.received) bad = `seed ${seed} ${p.id}: the statement's transfers don't come to the row`;
       else if (st.expenses.some((x) => !x.paid && !x.share)) bad = `seed ${seed} ${p.id}: an expense that isn't theirs is on their statement`;
-      const order = byDay(expensesOf(r)).flatMap(([, day]) => day.map((e) => e.id)).filter((id) => st.expenses.some((x) => x.expense.id === id));
-      if (!bad && JSON.stringify(order) !== JSON.stringify(st.expenses.map((x) => x.expense.id))) bad = `seed ${seed} ${p.id}: the statement isn't in the list's order`;
+      const order = byDay(expensesOf(r)).flatMap(([, day]) => day.map((e) => e.id)).filter((id) => st.expenses.some((x) => x.e.id === id));
+      if (!bad && JSON.stringify(order) !== JSON.stringify(st.expenses.map((x) => x.e.id))) bad = `seed ${seed} ${p.id}: the statement isn't in the list's order`;
     }
   }
   ok(!bad, `400 random ledgers: everyone's nets are the balances and add up to zero, paid and shared each come to what was spent, and every statement adds up to its row${bad ? ` (${bad})` : ""}`);
@@ -1860,7 +1867,7 @@ ok(read("src/lib/api.ts").includes(`const TOKEN = "${SESSION_KEY}";`), `两清 s
   eq(summaryLines(l, "s", "en")[1].more, "1 refund", "in English, a refund counted as one");
   eq([signedMoney(-9000, "CAD", "zh"), signedMoney(9000, "CAD", "en"), signedMoney(0, "JPY", "en")], ["\u2212$90.00", "$90.00", "JP¥0"], "a sum below nothing has a minus in front");
   eq(peopleOf(l).map((p) => [p.id, p.paid, p.share, p.net]), peopleOf(asIf).map((p) => [p.id, p.paid, p.share, p.net]), "每个人: what each paid and shares, less the refund, as if the hotel was $210");
-  eq(statementOf(l, "w").expenses.map((x) => [x.expense.id, x.paid, x.share]), [["e2", 0, 3000], ["e1", 0, 10000]], "a statement: the refund with their part of it, as it is");
+  eq(statementOf(l, "w").expenses.map((x) => [x.e.id, x.paid, x.share]), [["e2", 0, 3000], ["e1", 0, 10000]], "a statement: the refund with their part of it, as it is");
   const alone = addExpense(start, { id: "e9", at: 1000, payer: "s", amount: 9000, note: "押金", split: three, refund: true });
   eq(personLine(peopleOf(alone)[0], "CAD", "zh"), "付了 \u2212$90.00 · 摊 \u2212$30.00", "only money back: what they paid and share is below nothing, with a minus");
   eq(byKind(l).map((k) => [k.kind, k.amount, k.count]), [["lodging", 30000, 1]], "按分类: a refund whose words say no kind is 其他's, which comes to less than nothing, so it's left out");

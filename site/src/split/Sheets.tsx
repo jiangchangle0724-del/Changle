@@ -32,6 +32,8 @@ import { say } from "./words";
 import { worldOf } from "./worldname";
 
 type MenuProps = {
+  /** one of the examples (sample.ts): on this phone and nowhere else, and in nobody's list */
+  example?: boolean;
   open: boolean;
   onClose: () => void;
   ledger: Ledger;
@@ -87,7 +89,7 @@ function Ask({ children }: { children: ReactNode }) {
   );
 }
 
-export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey, made, owner, changing, away, mine, onDeleted, inviting, onInviting, onInviteSent, people, onPeople, onMails, ownMail, onOwnMail, onWorlds, onReview, onCarry }: MenuProps) {
+export function LedgerMenu({ example = false, open, onClose, ledger, me, lang, status, inviteKey, made, owner, changing, away, mine, onDeleted, inviting, onInviting, onInviteSent, people, onPeople, onMails, ownMail, onOwnMail, onWorlds, onReview, onCarry }: MenuProps) {
   const { openSignIn, status: account } = useAccount();
   const [history, setHistory] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -131,12 +133,14 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
     <>
       <Sheet open={open} onClose={onClose} lang={lang} category="tool" title={ledger.name}>
         <div className="split-form">
-          {/* the page says nothing while all is well; here, asked for, it says so */}
-          <p className={`split-sync${status?.loud ? " is-loud" : ""}`}>
-            {!status ? <CloudCheck aria-hidden="true" /> : status.lock ? <Lock aria-hidden="true" /> : status.loud ? <CircleAlert aria-hidden="true" /> : <CloudOff aria-hidden="true" />}
-            {/* (the page tells its owner where to open a locked ledger: here, that is the line below) */}
-            {!status ? say(lang, "synced") : status.lock && !status.loud ? say(lang, "locked") : status.text}
-          </p>
+          {/* the page says nothing while all is well; here, asked for, it says so (an example is nowhere but here) */}
+          {!example && (
+            <p className={`split-sync${status?.loud ? " is-loud" : ""}`}>
+              {!status ? <CloudCheck aria-hidden="true" /> : status.lock ? <Lock aria-hidden="true" /> : status.loud ? <CircleAlert aria-hidden="true" /> : <CloudOff aria-hidden="true" />}
+              {/* (the page tells its owner where to open a locked ledger: here, that is the line below) */}
+              {!status ? say(lang, "synced") : status.lock && !status.loud ? say(lang, "locked") : status.text}
+            </p>
+          )}
           {/* what it is opened for most: three taps side by side */}
           <div className="split-menu-tiles">
             <button
@@ -256,7 +260,7 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
             <ChevronRight aria-hidden="true" />
           </button>
           {/* (an account's room: photos are sent signed in) */}
-          {account === "in" && (
+          {account === "in" && !example && (
             <button
               type="button"
               className="split-field split-menu-row"
@@ -272,7 +276,7 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
             </button>
           )}
           {/* nobody signed in: the ledger is this phone's, until someone does (this sheet gives way: the site's sign-in is drawn under any sheet still open) */}
-          {account === "out" && (
+          {account === "out" && !example && (
             <button
               type="button"
               className="split-field split-menu-row"
@@ -324,7 +328,8 @@ export function LedgerMenu({ open, onClose, ledger, me, lang, status, inviteKey,
             <span className="field-label">{say(lang, "language")}</span>
             <LangTab />
           </div>
-          {deleting === "ask" || deleting === "busy" ? (
+          {/* (an example isn't on any list: 重新来过, over its page, is all there is to take off) */}
+          {example ? null : deleting === "ask" || deleting === "busy" ? (
             <Ask>
               <p>{say(lang, mine ? "removeMineAsk" : "deleteAsk")}</p>
               {owner && <p>{say(lang, mine ? "removeMineOwner" : "deleteOwner")}</p>}

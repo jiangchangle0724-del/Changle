@@ -9,7 +9,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAccount } from "../account/AccountContext";
 import { BiTitle, LangTab } from "../components/TopBar";
 import type { Lang } from "../i18n";
-import { go, navigate } from "../router";
+import { navigate } from "../router";
 import { useStore } from "../store";
 import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
@@ -18,13 +18,13 @@ import { useToast } from "../ui/Toast";
 import { balances, expensesOf, spent, transfersOf, type Ledger } from "./core";
 import { change, timings } from "./reveal";
 import { FirstTime, HowTo, toGuide } from "./FirstTime";
-import { SAMPLE } from "./sample";
 import { money, signedMoney } from "./format";
 import { lastChange, overall } from "./glance";
 import { whereYouAre } from "./lines";
 import { turn } from "./turns";
 import { Invitations, useInvitations } from "./Friends";
 import { Bar, FacePile } from "./parts";
+import { Practice } from "./Sample";
 import { useStartLedger } from "./Start";
 import { everyHeld, isKept, useSaved } from "./store";
 import type { Held } from "./sync";
@@ -143,6 +143,8 @@ export function Ledgers({ onBack }: { onBack: () => void }) {
               </li>
             ))}
           </ul>
+          {/* (Steve, 2027-01-02, his own phone's list before him: 为什么任何人点进去两清后都能看到这三个账单. Nobody does) */}
+          <p className="split-fine">{say(lang, "listYours")}</p>
           {worthKeeping && (
             <div className="split-keep">
               <span>{say(lang, "keepAll")}</span>
@@ -176,9 +178,6 @@ export function Ledgers({ onBack }: { onBack: () => void }) {
         </Button>
         {empty && (
           <div className="split-first-more">
-            <Button tone="quiet" onClick={() => turn("next", () => go({ kind: "split", id: SAMPLE }), true)}>
-              {say(lang, "trySample")}
-            </Button>
             <Button tone="quiet" onClick={toGuide}>
               {say(lang, "guide")}
             </Button>
@@ -191,6 +190,8 @@ export function Ledgers({ onBack }: { onBack: () => void }) {
           </div>
         )}
       </div>
+      {/* 先练练手: under the button, where the page goes on. Somebody with ledgers finds them by 怎么用 */}
+      {empty && <Practice lang={lang} lesson />}
       {sheet}
     </div>
   );
@@ -231,7 +232,7 @@ function Together({ shown, me, lang }: { shown: Ledger[]; me: Record<string, str
  * in it. And one more line only when something recorded on this phone hasn't reached the server, or
  * didn't stick.
  */
-function LedgerCard({ ledger, held, me, lang, now, below }: { ledger: Ledger; held: Held; me: string | undefined; lang: Lang; now: number; /** further down than a phone shows at first */ below: boolean }) {
+export function LedgerCard({ ledger, held, me, lang, now, below, tag }: { ledger: Ledger; held: Held; me: string | undefined; lang: Lang; now: number; /** further down than a phone shows at first */ below: boolean; /** said before what it came to: an example (Sample.tsx) */ tag?: string }) {
   const world = worldOf(ledger);
   const sync = useSync(ledger.id);
   const when = lastChange(ledger, now, lang);
@@ -266,8 +267,10 @@ function LedgerCard({ ledger, held, me, lang, now, below }: { ledger: Ledger; he
           <strong>{ledger.name}</strong>
           {status && <span className={`split-ledger-standing ${tone}`}>{status}</span>}
           <span className="split-ledger-meta">
+            {tag && `${tag} · `}
             {say(lang, "spent", { amount: total })}
-            {when && <span className="split-ledger-time"> · {when}</span>}
+            {/* (an example's last change is nobody's) */}
+            {when && !tag && <span className="split-ledger-time"> · {when}</span>}
           </span>
           {/* who is in it, as their faces, and read out as how many */}
           <span className="split-ledger-who">

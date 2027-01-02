@@ -103,6 +103,7 @@
   margin-top: 0;
 }
 .tvw-side .wheel-crew {
+  --hats: 0px;
   --one: clamp(70px, calc(690px / var(--n)), 104px);
   flex-wrap: wrap;
   margin: 20px 0 0;

@@ -21,6 +21,13 @@
   line-height: var(--leading);
   animation: ui-toast-in var(--dur-enter) var(--ease-out);
 }
+/* (over a sheet, ui/Toast.tsx: what the browser sets on a popover of its own goes) */
+.ui-toast[popover] {
+  right: auto;
+  bottom: auto;
+  margin: 0;
+  overflow: visible;
+}
 .ui-toast > svg {
   width: var(--icon-sm);
   height: var(--icon-sm);

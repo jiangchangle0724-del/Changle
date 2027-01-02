@@ -215,8 +215,9 @@ function fileResponse(object: R2ObjectBody, file: FileInfo): Response {
 }
 
 /**
- * A ledger's files: listed, stored, read, and taken off. Every one needs the key; storing one
- * also needs a sign-in, and is charged to that account before it goes in the bucket.
+ * A ledger's files: listed, stored, read, and taken off. Every one needs the key (one on an expense can be
+ * read with its 查看链接's too); storing one also needs a sign-in, and is charged to that account before it
+ * goes in the bucket.
  */
 async function files(req: Request, env: Env, ctx: ExecutionContext, stub: DurableObjectStub<LedgerDO>, ledger: string, id: string | undefined, keyHash: string | null): Promise<Response> {
   if (id === undefined) {
@@ -226,7 +227,8 @@ async function files(req: Request, env: Env, ctx: ExecutionContext, stub: Durabl
   }
   if (!ID_RE.test(id)) return refuse("notfound", 404);
   if (req.method === "GET") {
-    const got = await stub.file(keyHash, id);
+    // (a 查看链接's key shows those on the ledger's expenses)
+    const got = await stub.showFile(keyHash, id);
     if (!got.ok) return failed(got);
     const object = await env.FILES.get(fileKey(ledger, id));
     return object ? fileResponse(object, got.file) : refuse("gone", 404);
@@ -913,7 +915,7 @@ async function answer(req: Request, env: Env, ctx: ExecutionContext): Promise<Re
   if (parts.length === 2 && req.method === "GET") {
     const since = url.searchParams.get("since");
     if (since === null) {
-      // (the one thing a 查看链接's key does)
+      // (what a 查看链接's key does, and the photos on its expenses: files(), above)
       const got = await stub.look(keyHash);
       return got.ok ? json({ seq: got.seq, ledger: got.ledger } satisfies Snapshot) : failed(got);
     }
@@ -1259,6 +1261,10 @@ export class LedgerDO extends DurableObject<Env> {
 
   async file(keyHash: string | null, id: string): Promise<ReturnType<LedgerRoom["file"]>> {
     return this.room.file(keyHash, id);
+  }
+
+  async showFile(keyHash: string | null, id: string): Promise<ReturnType<LedgerRoom["showFile"]>> {
+    return this.room.showFile(keyHash, id);
   }
 
   async listFiles(keyHash: string | null): Promise<ReturnType<LedgerRoom["listFiles"]>> {
