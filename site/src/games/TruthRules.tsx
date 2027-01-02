@@ -49,8 +49,8 @@ const rulesFor = (net: boolean): Rule[] => [
   },
   {
     icon: Heart,
-    zh: ["走心的题", "名字旁边有颗爱心的题，是让大家更亲近的：谢谢谁，夸夸谁，约好下次一起做什么。做完会飘起爱心。"],
-    en: ["From the heart", "A card with a heart next to the name brings people closer. You thank someone, praise them, or plan something together. When it's done, hearts fly up."],
+    zh: ["走心的题", `名字旁边有颗爱心的题，是让大家更亲近的：谢谢谁，夸夸谁，约好下次一起做什么。做完会飘起爱心。想只玩这种，${net ? "桌主" : ""}点最上面的「走心」，再点一下就变回来。`],
+    en: ["From the heart", `A card with a heart next to the name brings people closer. You thank someone, praise them, or plan something together. When it's done, hearts fly up. Want only these? ${net ? "The host taps" : "Tap"} the heart at the top. Tap it again to go back.`],
   },
   {
     icon: Plane,

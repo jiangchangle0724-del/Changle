@@ -4,10 +4,16 @@ import type { Heat } from "../data/truthDare";
 import { api } from "../lib/api";
 
 type Card = { kind: "truth" | "dare"; zh: string; en: string };
-export type AiCard = Card & { heat: Heat; family: boolean };
+/** `warm`: made while only 走心 was being dealt, and asked to be one of those */
+export type AiCard = Card & { heat: Heat; family: boolean; warm?: true };
 type Status = { on: boolean; left: number | null };
 export type AiOff = "key" | "cap" | "limit" | "timeout" | "error";
 type Deal = { cards: Card[]; left: number | null } | { off: AiOff };
+
+/** What tonight is, said so that the ten cards come out warm (a theme has room for 40 characters: worker/ai.ts). */
+const THEME_MAX = 40;
+const WARMLY = "走心的：谢谢、夸奖、回忆、约好下次";
+const warmly = (theme: string) => Array.from(theme ? `${WARMLY}，${theme}` : WARMLY).slice(0, THEME_MAX).join("");
 
 /** Only this game holds these cards. They never go into the saved piles or the phone's seen list. */
 export function useTruthAi(family: boolean) {
@@ -48,7 +54,7 @@ export function useTruthAi(family: boolean) {
     if (!pending.current) refresh();
   };
 
-  const deal = async (heat: Heat, theme: string, players: number) => {
+  const deal = async (heat: Heat, theme: string, players: number, heart: boolean) => {
     if (pending.current || !status?.on || status.left === 0) return;
     checking.current?.abort();
     const request = new AbortController();
@@ -59,7 +65,7 @@ export function useTruthAi(family: boolean) {
     const level = family ? 1 : heat;
     try {
       const result = await api<Deal>("/ai/cards", {
-        body: { heat: level, family, theme: theme.trim(), players },
+        body: { heat: level, family, theme: heart ? warmly(theme.trim()) : theme.trim(), players },
         signal: request.signal,
       });
       if ("off" in result) {
@@ -68,7 +74,7 @@ export function useTruthAi(family: boolean) {
         if (result.off === "cap" || result.off === "key") setStatus({ ...status, on: false });
         return;
       }
-      pile.current.unshift(...result.cards.map((card) => ({ ...card, heat: level, family })));
+      pile.current.unshift(...result.cards.map((card) => ({ ...card, heat: level, family, ...(heart ? { warm: true as const } : {}) })));
       setWaiting(pile.current.length);
       setStatus({ on: true, left: result.left });
       setOpen(false);
@@ -81,8 +87,9 @@ export function useTruthAi(family: boolean) {
     }
   };
 
-  const take = (kind: Card["kind"], heat: Heat, clear: (text: string) => boolean) => {
-    const at = pile.current.findIndex((c) => c.kind === kind && c.heat === heat && c.family === family && clear(c.zh) && clear(c.en));
+  /** `heart`: only 走心 now (the ones made before wait till it's off) */
+  const take = (kind: Card["kind"], heat: Heat, clear: (text: string) => boolean, heart: boolean) => {
+    const at = pile.current.findIndex((c) => c.kind === kind && c.heat === heat && c.family === family && (!heart || c.warm) && clear(c.zh) && clear(c.en));
     if (at < 0) return null;
     const [card] = pile.current.splice(at, 1);
     setWaiting(pile.current.length);

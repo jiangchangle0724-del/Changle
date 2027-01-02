@@ -81,7 +81,7 @@ def film(browser, base, night, out):
           const { FESTIVE } = await import('/src/data/truthFestive.ts');
           for (const [k, says] of [['truth', truth], ['dare', dare]]) { const keep = FESTIVE[k].filter((c) => c.zh.startsWith(says)); FESTIVE[k].splice(0, FESTIVE[k].length, ...keep); }
           const css = document.createElement('style');
-          css.textContent = '.ui-game-header, .td-hint, .td-setup, .td-heat { visibility: hidden !important }';
+          css.textContent = '.ui-game-header, .td-hint, .td-setup, .td-modes { visibility: hidden !important }';
           document.head.append(css);
           %s
         }""" % INTO, [n["truth"], n["dare"]])
