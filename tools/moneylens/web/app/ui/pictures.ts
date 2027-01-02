@@ -30,7 +30,13 @@ export type ShotNotes = {
 export const notesOf = new WeakMap<readonly ParsedLine[], ShotNotes>();
 
 /** What pages were made of, where that was pictures: by the pages themselves, as long as they are. */
-const madeOf = new WeakMap<readonly PdfPage[], { scan: Omit<Scan, "pages">; files: readonly File[] }>();
+const madeOf = new WeakMap<readonly PdfPage[], { scan: Omit<Scan, "pages">; files?: readonly File[] }>();
+/** The page a pasted list was made into: read again as that, and held against no picture. */
+export function pagesOf(page: PdfPage, scan: Omit<Scan, "pages">): readonly PdfPage[] {
+  const pages = [page];
+  madeOf.set(pages, { scan });
+  return pages;
+}
 function noted(reading: Reading, files: readonly File[]): Reading {
   if (reading.is === "read") for (const [n, { lines }] of reading.statements.entries()) {
     notesOf.set(lines, { files, where: new Map(lines.flatMap((line, i): [string, Where][] => { const at = reading.where?.[n]?.[i]; return at ? [[keyOf(line, i), at]] : []; })) });
@@ -40,7 +46,7 @@ function noted(reading: Reading, files: readonly File[]): Reading {
 /** Reads a PDF's pages; or those pictures were made into, and then of each line it is known where on them it is. */
 export async function pagesRead(pages: readonly PdfPage[], hints: Hints): Promise<Reading> {
   const made = madeOf.get(pages), reading = await readIn({ op: "pages", pages, hints, ...(made ? { scan: made.scan } : {}) });
-  return made ? noted(reading, made.files) : reading;
+  return made?.files ? noted(reading, made.files) : reading;
 }
 
 /** How far the reading is: which picture, how much of what reads them has come (the first time), what is on it so far. */

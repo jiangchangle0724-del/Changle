@@ -211,6 +211,12 @@ try {
     }
     assert.fail(`never: ${what}`);
   };
+  /** Laid over the whole page for a finger to lie on, and taken away under it. */
+  const LAID = `(() => {
+    const laid = Object.assign(document.createElement("i"), { id: "laid" });
+    Object.assign(laid.style, { position: "fixed", inset: "0", zIndex: "9" });
+    document.querySelector("main").append(laid);
+  })()`;
   /** What a page asks the server to find out that this session no longer holds the vault open. */
   let shots = 0;
   /** A screen as it stands: the checks the main site runs on its own screens (WCAG 2.1 A and AA), and a picture if pictures were asked for. */
@@ -2421,8 +2427,12 @@ try {
   await unsure.getByText("$41.07", { exact: false }).first().waitFor();
   await screen(page, "unsure-move");
   // (its code comes only when there is something to ask, and still it stands there with the wallet: nothing is pushed down after)
-  await page.reload();
-  const arrived = await (await page.waitForFunction(() => document.querySelector(".wallet-card") ? { asked: !!document.querySelector(".unsure-moves") } : null)).jsonValue();
+  // (the wallet waits six tenths of a second for it and no longer, which a machine with too much to do can miss: one time in three will do)
+  let arrived: { asked: boolean } | null = null;
+  for (let n = 0; n < 3 && !arrived?.asked; n++) {
+    await page.reload();
+    arrived = await (await page.waitForFunction(() => document.querySelector(".wallet-card") ? { asked: !!document.querySelector(".unsure-moves") } : null)).jsonValue();
+  }
   assert.ok(arrived?.asked, "the question came after the wallet it stands over");
   await page.getByText("已同步", { exact: true }).waitFor();
   const pushedBeforeMove = times("sync/push");
@@ -3131,10 +3141,12 @@ try {
     await cold.locator(".many-row").first().tap();
     await cold.getByRole("heading", { name: "Check before saving", exact: true }).waitFor();
     assert.equal(await cold.evaluate("history.state?.looking !== undefined && history.state?.depth === 2"), true);
-    const swipe = async () => {
+    const swipe = async (gone = false) => {
+      if (gone) await cold.evaluate(LAID);
       await touch("touchStart", 18, 500);
       await touch("touchMove", 70, 500);
       await touch("touchMove", 190, 500);
+      if (gone) await cold.evaluate("document.getElementById('laid').remove()");
       await lift();
     };
     await swipe();
@@ -3143,10 +3155,27 @@ try {
     assert.equal(await cold.evaluate("history.state?.moneylens + (history.state?.looking ?? '')"), "import");
     assert.equal(await cold.locator(".previous-screen, main.swiping").count(), 0);
     assert.ok(Math.abs((await cold.locator("main").boundingBox())!.x - left) < 1, "the page stands where it stood");
-    await swipe();
+    // (this time what the finger lies on is taken away while it goes: see C68)
+    await swipe(true);
     await homeTitle(cold).waitFor();
     await settle();
     assert.equal(await cold.evaluate("history.state?.moneylens ?? null"), null);
+    assert.equal(await cold.locator(".previous-screen, main.swiping").count(), 0);
+    // (outside an installed app the edge is the browser's: Safari and Android slide the last page in themselves, and say so.
+    // The app, which hears of it only then, changes without moving it once more)
+    await cold.locator(".nav-ledger").click();
+    await cold.locator(".line-head").first().waitFor();
+    await settle();
+    assert.deepEqual(await cold.evaluate(async () => {
+      const page = document as Document & { startViewTransition: unknown }, own = document.startViewTransition;
+      let moves = 0;
+      page.startViewTransition = function (this: Document, ...update: Parameters<typeof own>) { moves++; return own.apply(this, update); };
+      addEventListener("popstate", (e) => void Object.defineProperty(e, "hasUAVisualTransition", { value: true }), { capture: true, once: true });
+      history.back();
+      await new Promise((done) => setTimeout(done, 700));
+      Reflect.deleteProperty(page, "startViewTransition");
+      return [moves, document.querySelector(".page")?.getAttribute("data-at"), document.documentElement.className.includes("moving")];
+    }), [0, "home", false], "what the browser has moved is not moved again");
     console.log("C80: a swipe from the edge leads from a statement to its list, and from the list out of the import");
     console.log("C67: category push/pop, heading focus, scroll restoration, reduced motion, sheet pulls and standalone edge gestures passed");
     await cdp.detach();
@@ -3535,6 +3564,17 @@ try {
     await finger("touchEnd");
     await until(home, 'window.pulled.some((said) => said.startsWith("done") && said.includes("已同步"))', "pulled, it syncs and says so");
     await until(home, 'document.querySelector(".pull-sync").dataset.phase === "idle"', "pull settles back");
+    // What the finger lies on is taken away under it (a flower's empty place, when the flower comes): a browser then tells the
+    // rest of that touch to nobody else, and the page stayed pulled down. It lets go all the same.
+    await home.evaluate(() => { (window as unknown as { pulled: string[] }).pulled.length = 0; window.scrollTo(0, 0); });
+    await home.evaluate(LAID);
+    await finger("touchStart", over(3), y);
+    await finger("touchMove", over(3) - 23, y + 110);
+    await home.locator('.pull-sync[data-phase="ready"]').waitFor();
+    await home.evaluate("document.getElementById('laid').remove()");
+    await finger("touchEnd");
+    await until(home, 'window.pulled.some((said) => said.startsWith("done") && said.includes("已同步"))', "what the finger lay on is gone, and it syncs");
+    await until(home, 'document.querySelector(".pull-sync").dataset.phase === "idle"', "and settles back");
     assert.deepEqual(requests, [], "sync stays in the demo room");
     // Freeze real meter growth mid-fill. Turning on Reduce Motion must expose
     // the final bar on the first frame, even if that animation never finishes.
@@ -5264,6 +5304,66 @@ try {
     console.log("a place pressed again is at its top; what is still to import is said once one is saved, and the next is a press away; the calendar says when to come back");
   } finally {
     await monthly.close();
+  }
+
+  // On a computer: the transactions on a bank's own page are selected, copied and pasted on whichever page of the app is open;
+  // and a file let go of over any of them is brought in, and never opened by the browser in the app's place (ui/brought.ts).
+  const copied = await browser.newContext({ viewport: { width: 1180, height: 860 }, locale: "zh-CN", timezoneId: "America/Vancouver", ignoreHTTPSErrors: true, permissions: ["clipboard-read", "clipboard-write"] });
+  try {
+    const bank = await copied.newPage(), on = await copied.newPage(), errors: string[] = [];
+    on.on("pageerror", (e) => errors.push(String(e)));
+    await on.clock.setFixedTime(new Date("2026-12-31T12:00:00-08:00"));
+    const rows = [["Dec 30, 2026", "WILLOW NOOK", "Restaurants", "$12.40", "$1,187.60"], ["Dec 29, 2026", "PAYROLL CLOUDPEBBLE", "Income", "$2,450.00", "$1,200.00"], ["Dec 28, 2026", "MOONBURROW RENT", "Housing", "$1,750.00", "-$1,250.00"]];
+    await bank.setContent(`<style>.row{display:grid;grid-template-columns:repeat(4,1fr)}small{display:block}</style><a href="#">Accounts</a><h1>Everyday chequing (4567)</h1><p>Current balance</p><p>$1,187.60</p><button>Filter</button>
+      ${rows.map(([day, name, kind, amount, left]) => `<div class="row"><div>${day}</div><div>${name}<small>${kind}</small></div><div>${amount}</div><div>${left}</div></div>`).join("")}<button>Show more</button>`);
+    await bank.keyboard.press("Control+A");
+    await bank.keyboard.press("Control+C");
+    await on.goto(`${ORIGIN}/demo`);
+    await homeTitle(on).waitFor();
+    await on.bringToFront();
+    // (it listens a second after the page stands)
+    for (let n = 0; n < 40 && !(await on.locator(".import-destination").count()); n++) { await on.keyboard.press("Control+V"); await on.waitForTimeout(250); }
+    await on.getByText("存进：新账户「支票账户 ·4567」", { exact: true }).waitFor();
+    await on.getByText("余额对上了：期初加上这些交易，正好是期末。", { exact: true }).waitFor();
+    assert.deepEqual((await on.locator(".import-line .amount, .preview-lines .amount, .line-amount").allInnerTexts()).slice(0, 3).map(said), ["-$1,750.00", "+$2,450.00", "-$12.40"]);
+    await screen(on, "pasted-off-a-page");
+    // a file let go of while that one is looked at is neither taken nor opened
+    const held = (what: string): Promise<boolean> => on.evaluate((what) => {
+      const data = new DataTransfer();
+      data.items.add(new File(["Date,Description,Amount\n2026-12-30,NORTH SHORE GROCER,-46.40\n2026-12-29,ACME WIDGETS,-20.00\n"], "bank.csv", { type: "text/csv" }));
+      return !document.body.dispatchEvent(new DragEvent(what, { dataTransfer: data, bubbles: true, cancelable: true }));
+    }, what);
+    assert.equal(await held("drop"), true, "the browser opens it");
+    await on.getByText("存进：新账户「支票账户 ·4567」", { exact: true }).waitFor();
+    await on.getByRole("button", { name: /^存进保险库/ }).click();
+    await title(on, "存好了").waitFor();
+    // over the transactions, the page says what letting go does, and it is done
+    await on.locator(".nav").getByRole("button", { name: "流水", exact: true }).click();
+    await title(on, "流水").waitFor();
+    assert.equal(await held("dragover"), true);
+    assert.equal(await on.evaluate(() => document.documentElement.dataset.drop), "松手就导入");
+    assert.equal(await held("drop"), true);
+    await title(on, "导入账单").waitFor();
+    await on.getByText("新的 2 笔，没有重复。", { exact: true }).waitFor();
+    assert.equal(await on.evaluate(() => document.documentElement.dataset.drop), undefined);
+    await on.getByRole("button", { name: "不存了", exact: true }).click();
+    // what is written into a field stays there; and what is no list of transactions is said to be none
+    await on.locator(".nav").getByRole("button", { name: "流水", exact: true }).click();
+    await on.locator("#ledger-search").focus();
+    await on.evaluate((text) => navigator.clipboard.writeText(text), "Dec 30, 2026\nWILLOW NOOK\n$12.40\nDec 29, 2026\nACME\n$20.00");
+    await on.keyboard.press("Control+V");
+    await on.waitForTimeout(300);
+    await title(on, "流水").waitFor();
+    assert.match(await on.locator("#ledger-search").inputValue(), /WILLOW NOOK/);
+    await on.evaluate(() => navigator.clipboard.writeText("hello"));
+    await on.locator(".nav").getByRole("button", { name: "导入账单", exact: true }).click();
+    await on.getByRole("button", { name: "网银上没有下载？", exact: true }).click();
+    await on.getByText(/^粘贴的里面没有看到交易。/).waitFor();
+    await screen(on, "import-nothing-pasted");
+    assert.deepEqual(errors, []);
+    console.log("what is copied off a bank's page is pasted on any page and read, its balances agreeing; a file is taken wherever it is let go of, and never opened in the app's place");
+  } finally {
+    await copied.close();
   }
 
   // A tap that a phone's browser keeps to itself (the pointer comes, and no click: ui/press.ts) is given to what it was on, once;

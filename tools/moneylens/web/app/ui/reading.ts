@@ -10,7 +10,8 @@ import { isScan, pdfPictures } from "../../../src/web/pdfdraw";
 import { saysUsDollars } from "../../../src/app/batch";
 import { endPdfReader, pdfReader } from "../../../src/web/pdfload";
 import { readIn } from "../../../src/web/readerload";
-import { widestOf } from "./pictures";
+import type { Pasted } from "../../../src/core/pasted";
+import { pagesOf, widestOf } from "./pictures";
 
 /**
  * What a file holds; a PDF's comes with its pages' text, to be read again as another kind of account or currency. A
@@ -45,6 +46,13 @@ async function drawn(file: File, bytes: Uint8Array, here: () => boolean, passwor
   endPdfReader();
   if (!here()) return null;
   return made.ok ? { ...refused("no-text"), pictures: made.pictures } : refused(made.error === "too-long" ? "long-scan" : made.error);
+}
+
+/** What was copied off a bank's own page (src/core/pasted.ts), read in the worker as a file is. */
+export async function readPasted(pasted: Pasted, hints: Hints, here: () => boolean): Promise<Whole | null> {
+  const read = await readIn({ op: "pasted", pasted, hints });
+  if (!here()) return null;
+  return read.is === "pasted" ? { reading: read.reading, ...(read.page && read.scan ? { pages: pagesOf(read.page, read.scan) } : {}) } : { reading: read };
 }
 
 /** For PDFs that ask for a password: those that opened one before, while the screen is there, and how the person is asked for another (`wrong`: the last one given was not it; null: it stays shut). */

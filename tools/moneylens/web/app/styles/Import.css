@@ -149,11 +149,6 @@ label.btn {
   text-align: center;
   outline: 2px dashed color-mix(in oklab, var(--cobalt) 30%, var(--color-sheet));
   outline-offset: calc(var(--space-2) * -1);
-  transition: outline-color var(--dur-enter) var(--ease-out), background-color var(--dur-enter) var(--ease-out);
-}
-.drop.is-over {
-  outline-color: var(--cobalt);
-  background: color-mix(in oklab, var(--cobalt) 6%, var(--color-sheet));
 }
 .drop-icon {
   display: grid;
@@ -163,12 +158,8 @@ label.btn {
   border-radius: var(--r-pill);
   background: color-mix(in oklab, var(--cobalt) 12%, var(--color-sheet));
   color: var(--cobalt);
-  transition: transform var(--dur-enter) var(--ease-out);
 }
 .drop-icon svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-@media (prefers-reduced-motion: no-preference) {
-  .drop.is-over .drop-icon { transform: translateY(calc(var(--space-1) * -1)); }
-}
 .drop-title { margin: 0; font-size: var(--text-lg); font-weight: 700; line-height: var(--leading-tight); }
 .drop-or, .drop-many { margin: 0; color: var(--color-text-2); }
 .drop-many { font-size: var(--text-sm); text-wrap: balance; }
@@ -292,7 +283,6 @@ label.btn {
 
 @media (prefers-reduced-motion: reduce) {
   .step.is-now::before, .many-come { animation: none; }
-  .drop, .drop-icon { transition: none; }
 }
 
 /* The inbox (Inbox.tsx; assessment 1.33): statements sent by email or from the share sheet, waiting to be imported. */

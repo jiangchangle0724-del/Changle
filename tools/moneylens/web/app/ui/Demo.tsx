@@ -16,7 +16,7 @@ import { toTop } from "./motion";
 import { moveTo } from "./move";
 import type { Lifted } from "./Accounts";
 import { askedLast, ledgerPositionIn, lineSheetStep, type LedgerPick, type LedgerPosition } from "./ledger-shared";
-import { warmTabs } from "./screen";
+import { useBrought, warmTabs } from "./screen";
 import { ALL, Budgets, Coming, Goals, Import, Ledger, More, Overview, Privacy, Report, Review, RulesNames, Sort, Trips, Worth } from "./screens";
 
 const LAID = ["import", "worth", "coming", "ledger", "sort", "review", "overview", "privacy", "budgets", "goals", "trips", "rules", "report", "more"] as const;
@@ -77,6 +77,7 @@ export function Demo({ vault, store }: { vault: OpenVault; store: Store }) {
   // (the place one is at: its top, or the whole of what it shows a part of)
   const part = (): boolean => laid === "ledger" ? !!(account || card || share) : laid === "overview" ? overviewMonth !== undefined : laid === "trips" && trip !== undefined;
   const moving = (place: Place): void => place === (laid ?? "home") && !part() ? toTop() : moveTo(() => { go(place); if (place === laid) scrollTo(0, 0); });
+  useBrought(() => { if (laid !== "import") moving("import"); });
   const back = (): void => history.back();
   const props = { vault, back, locked: stay, gone: stay, signedOut: stay };
   const [ledgerPosition, setLedgerPosition] = useState<LedgerPosition>();
