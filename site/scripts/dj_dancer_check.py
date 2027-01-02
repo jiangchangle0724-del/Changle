@@ -81,6 +81,20 @@ def night(br, any_gl, films=False, video=False):
 
 
 now = lambda tv: tv.evaluate("() => window.__coach3d") or {}
+
+
+def keeps_on(tv, what, do, ms=7000):
+    """(Jan 2) she never stands like a photo while the song's paused, dragged or changed: the longest she's in one picture, and no place in a film that's no number"""
+    tv.evaluate("() => { const w = (window.__was = []); const go = () => { const f = window.__film || {}; w.push([performance.now(), f.film, f.frame, f.beat]); window.__wasRun = requestAnimationFrame(go); }; go(); }")
+    do()
+    tv.wait_for_timeout(ms)
+    seen = tv.evaluate("() => { cancelAnimationFrame(window.__wasRun); return window.__was; }")
+    still = run = 0
+    for a, b in zip(seen, seen[1:]):
+        run = run + b[0] - a[0] if a[1:3] == b[1:3] else 0
+        still = max(still, run)
+    slow = max([b[0] - a[0] for a, b in zip(seen, seen[1:])] or [0])
+    ok(len(seen) > 5 and still < 900 + 2 * slow and all(x[3] is not None and x[3] == x[3] for x in seen), f"{what}: she goes on (in one picture at most {still:.0f} ms; this machine's slowest {slow:.0f})")
 errs, three = [], []
 with sync_playwright() as p:
     br = p.chromium.launch(args=["--autoplay-policy=no-user-gesture-required", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
@@ -171,6 +185,11 @@ with sync_playwright() as p:
     other = [(a, b) for a, b in on if (a, b) not in same]
     ok(same and all(not a["flashed"] and b["from"] < 1 and a["to"] > 14.5 for a, b in same), f"one part goes on into the next: no flash, from its last beat to the next one's first ({[(a['film'], round(a['to'], 1), b['film'], round(b['from'], 1)) for a, b in same]})")
     ok(other and all(a["flashed"] and b["from"] < 1 for a, b in other), f"another dance comes in a flash, on its first beat ({[(a['film'], round(a['to'], 1), b['film'], round(b['from'], 1)) for a, b in other]})")
+    keeps_on(tv, "the song paused", lambda: tell(ben, "pause"))
+    keeps_on(tv, "on again", lambda: tell(ben, "play"))
+    keeps_on(tv, "dragged on", lambda: tell(ben, "seek", to=100))
+    ask(ben, "B Song")
+    keeps_on(tv, "the next song", lambda: tell(ben, "next"))
     print("== to a fast one of our own (149 a minute): at its own tempo, its own kind of dance")
     tv.route("http://127.0.0.1:8787/api/yt/bpm*", lambda r: r.fulfill(status=200, body='{"bpm": 149, "look": "club"}', headers={"Access-Control-Allow-Origin": "*", "Content-Type": "application/json"}))
     ask(ben, "A Fast Song")
