@@ -187,7 +187,7 @@ def main():
           const dares = (await import('/src/data/truthDare.ts')).DARES;
           dares.splice(0, dares.length, ...dares.filter((d) => d.zh.includes('对视 20 秒')));
           // (the wheel this phone has on: nothing but dares)
-          const dare = (await import('/src/data/wheel.ts')).DEFAULT_SLICES.find((x) => x.kind === 'dare');
+          const dare = (await import('/src/data/wheel.ts')).BUILT_IN.find((x) => x.kind === 'dare');
           localStorage.setItem('lazysusan.wheel.v2', JSON.stringify([dare, dare, dare, dare]));
         }""")
         pg.evaluate("() => { history.pushState({ inSite: true }, '', '/g/wheel-of-fate/play'); dispatchEvent(new Event('changle:navigate')); }")

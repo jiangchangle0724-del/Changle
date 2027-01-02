@@ -34,6 +34,9 @@ export function picture(src: string): Promise<HTMLImageElement | null> {
   return p;
 }
 
-/** (the champagne and the lantern are the site's own, docs/ART.md) */
-export const toyPic = (toy: string) => (toy === "nye" || toy === "cny" ? `/art/v1/thumb/${toy}.webp` : `/art/v1/wheel/${toy}.webp`);
+/** The wheel's own toys (scripts/art/wheel.py). Every other one is the site's (docs/ART.md), and a game's or a rule's says where it is itself (data/wheelPlays.ts). */
+const WHEELS = new Set(
+  "me crowd sip two full pick next prev neighbors all safe truth dare again up upshut star sing dance joke mimic animal praise photo squat gift ghost frog melon radish".split(" "),
+);
+export const toyPic = (toy: string) => `/art/v1/${toy.includes("/") ? toy : `${toy === "fate" ? "thumb/wheel" : WHEELS.has(toy) ? `wheel/${toy}` : `thumb/${toy}`}`}.webp`;
 export const hostPic = (mood: string) => `/art/v1/mascot/${mood}.webp`;

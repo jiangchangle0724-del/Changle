@@ -20,8 +20,10 @@ function item(e: string, i: unknown, door: boolean) {
   return /^[a-z0-9-]{1,32}$/.test(i) ? i : "other";
 }
 
-// One minute's allowance per hub. No address goes into the database.
-const counters = new WeakMap<SqlStorage, { minute: number; counts: Map<string, number>; day: string }>();
+// A minute's allowance for one network, and a day's (a party of thirty on one Wi-Fi does a few hundred things). No address goes into the database.
+const counters = new WeakMap<SqlStorage, { minute: number; counts: Map<string, number>; day: string; whole: Map<string, number>; whose: string }>();
+const A_MINUTE = 60;
+const A_DAY = 2000;
 
 export function eventSchema(sql: SqlStorage) {
   sql.exec(`CREATE TABLE IF NOT EXISTS events (
@@ -29,7 +31,7 @@ export function eventSchema(sql: SqlStorage) {
     n INTEGER NOT NULL, PRIMARY KEY (day, e, i, m, s))`);
   // A hub can wake more than once a day. The last day written has already been pruned.
   const day = String(sql.exec(`SELECT MAX(day) AS day FROM events`).one().day ?? "");
-  counters.set(sql, { minute: -1, counts: new Map(), day });
+  counters.set(sql, { minute: -1, counts: new Map(), day, whole: new Map(), whose: "" });
 }
 
 // index.ts otherwise serializes the reply as JSON. Workers turns an empty buffer into a null body on 204.
@@ -46,11 +48,17 @@ export function recordEvent(sql: SqlStorage, ip: string, b: Record<string, unkno
     counter.counts.clear();
     counter.minute = minute;
   }
-  const n = counter.counts.get(ip) ?? 0;
-  if (n >= 60) return empty();
-  counter.counts.set(ip, n + 1);
-
   const day = calendar.format(now);
+  if (day !== counter.whose) {
+    counter.whole.clear();
+    counter.whose = day;
+  }
+  const [n, all] = [counter.counts.get(ip) ?? 0, counter.whole.get(ip) ?? 0];
+  // (a tool's own server asks for everybody who uses it)
+  if (n >= A_MINUTE || (!door && all >= A_DAY)) return empty();
+  counter.counts.set(ip, n + 1);
+  counter.whole.set(ip, all + 1);
+
   if (day !== counter.day) {
     sql.exec(`DELETE FROM events WHERE day < date(?, '-400 days')`, day);
     counter.day = day;

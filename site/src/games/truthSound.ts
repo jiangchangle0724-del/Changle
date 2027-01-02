@@ -6,7 +6,7 @@
 import { bus, burst, clave, crash, duck, kick, midiHz, note, strike, tone } from "../lib/audio/engine";
 import { quietly } from "../lib/safely";
 import { sfx } from "../lib/sfx";
-import type { Heat } from "../data/truthDare";
+import type { Look } from "../data/truthDare";
 import type { Season } from "../shared/season";
 
 type Kind = "truth" | "dare" | "secret";
@@ -91,10 +91,15 @@ export const truthSfx = /* @__PURE__ */ quietly({
    * The bottle comes to rest on someone: the glass knocks, then the table's heat answers. `settled`:
    * the spin already rang its own little chime (online), so mild adds nothing more.
    */
-  landed(heat: Heat, settled = false) {
+  landed(heat: Look, settled = false) {
     const b = bus();
     if (!b) return;
     knock(0.16);
+    if (heat === "heart") {
+      // (gently: whoever it is has something to say)
+      [67, 71, 74, 79].forEach((m, i) => note(b, "musicbox", { f: midiHz(m), at: 0.1 + i * 0.1, peak: 0.07 }));
+      return;
+    }
     if (heat === 1) {
       if (settled) return;
       note(b, "marimba", { f: midiHz(79), at: 0.08, peak: 0.18 });
@@ -120,8 +125,17 @@ export const truthSfx = /* @__PURE__ */ quietly({
   },
 
   /** One beat of a held breath while the bottle crawls; a hotter table hears it louder. */
-  beat(heat: Heat) {
-    sfx.heartbeat(0.45 + heat * 0.18);
+  beat(heat: Look) {
+    sfx.heartbeat(0.45 + (heat === "heart" ? 1 : heat) * 0.18);
+  },
+
+  /** 只玩走心, on: a heartbeat, and a music box runs up; off: it runs down again. */
+  hearts(on: boolean) {
+    const b = bus();
+    if (!b) return;
+    if (on) sfx.heartbeat(0.6);
+    const run = on ? [67, 71, 74, 78, 83] : [79, 74, 71];
+    run.forEach((m, i) => note(b, "musicbox", { f: midiHz(m), at: (on ? 0.3 : 0) + i * 0.085, peak: 0.09 }));
   },
 
   /** What the one picked chose: porcelain for a truth, a brass dare, a hush for a whisper. */
@@ -150,10 +164,16 @@ export const truthSfx = /* @__PURE__ */ quietly({
     clave(b, { pitch: step % 2 ? 1.26 : 1, peak: 0.13 + Math.min(step, 8) * 0.01 });
   },
 
-  /** The lid is off: each kind has its sting, and 特辣 adds the boom and the embers. */
-  revealed(kind: Kind, heat: Heat) {
+  /** The lid is off: each kind has its sting, and 特辣 adds the boom and the embers. (只玩走心 has neither brass nor cymbal.) */
+  revealed(kind: Kind, heat: Look) {
     const b = bus();
     if (!b) return;
+    if (heat === "heart" && kind !== "secret") {
+      (kind === "truth" ? [79, 83, 86, 91] : [74, 79, 83, 86]).forEach((m, i) => note(b, "musicbox", { f: midiHz(m), at: i * 0.075, peak: 0.1 }));
+      [55, 62, 66, 71].forEach((m) => note(b, "pad", { f: midiHz(m), dur: 1.1, peak: 0.028 }));
+      if (kind === "dare") kick(b, { at: 0.02, peak: 0.3, tone: 0.8 });
+      return;
+    }
     if (kind === "truth") {
       [79, 84, 88, 91].forEach((m, i) => note(b, "bell", { f: midiHz(m), at: i * 0.06, peak: 0.06 }));
     } else if (kind === "dare") {

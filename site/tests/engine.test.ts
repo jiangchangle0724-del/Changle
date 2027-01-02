@@ -76,7 +76,7 @@ import { FLIP_MS, SLIP_MAX } from "../src/shared/engine/games/truth";
 import { fairSeats } from "../src/shared/truthFair";
 import { KING_TOSS_MS } from "../src/shared/engine/games/king";
 import { DECK_GROUPS as HEADS_DECK_GROUPS, HEADS_DECKS, NOTES } from "../src/data/postit";
-import { DEFAULT_SLICES, sliceLabel } from "../src/data/wheel";
+import { BUILT_IN, sliceLabel } from "../src/data/wheel";
 import { SHOW as WHEEL_SHOW } from "../src/shared/wheelSpin";
 import { SONG_ROWS } from "../src/data/songs";
 import { CAT_BIT, decoysFor, fourTitles, fromRow, inPool, moodOf, pickSong, poolSize, samePool, singersOf } from "../src/shared/songs";
@@ -113,7 +113,10 @@ function setup(n: number) {
   eng.flush();
   const events: RoomEvent[] = [];
   const act = (pid: string, a: Action) => {
+    const dice = seed;
     eng.act(pid, a);
+    // (命运转盘 deals other games onto its wheel every night: the tests after one that opens it mustn't feel that)
+    if (a.a === "start" && a.game === "wheel") seed = dice;
     const o = eng.flush();
     events.push(...o.events);
     return o;
@@ -129,6 +132,9 @@ function setup(n: number) {
   const pens = () => events.filter((e): e is PenaltyEvent => e.k === "penalty");
   return { eng, ids, act, g, view, advance, events, pens };
 }
+
+/** 命运转盘: where the slice with this id is on the wheel. */
+const sliceAt = (t: ReturnType<typeof setup>, id: string) => t.view<Extract<GameView, { id: "wheel" }>>("p0").slices.findIndex((x) => x.id === id);
 
 /** 命运转盘: the wheel stops, shows what it stopped on, and what that means begins. */
 function wheelLands(t: ReturnType<typeof setup>) {
@@ -1105,7 +1111,7 @@ test("real seats: the host puts everyone where they sit, and every game after go
   sit("p0", ["p0", "p2", "p1", "p3"]);
   ok(order() === "p0,p1,p2,p3", "not while somebody is up");
   t.act("p0", { a: "end" });
-  t.act("p0", { a: "start", game: "rogue" });
+  t.act("p0", { a: "start", game: "dice" });
   sit("p0", ["p0", "p2", "p1", "p3"]);
   ok(order() === "p0,p1,p2,p3", "nor under a game that hasn't said it can");
   t.act("p0", { a: "end" });
@@ -2072,6 +2078,94 @@ test("truth: each player's own limits, and the tally", () => {
     t.g("p0", "pick", { kind: i % 2 ? "truth" : "dare" });
     ok(heatOf(t.view<TV>("p0").prompt!.zh) === 3, `everyone else at 特辣: ${t.view<TV>("p0").prompt!.zh}`);
     t.g("p0", "done");
+  }
+  ({ seed, clock } = was);
+});
+
+test("truth: 只玩走心, only the cards that bring them closer, out of the same piles", () => {
+  type TV = Extract<GameView, { id: "truth" }>;
+  type K = "truth" | "dare" | "secret";
+  const was = { seed, clock };
+  /** a table, and a way to have somebody dealt a card: what it was, and where it lies in its list */
+  const seated = () => {
+    const t = setup(3);
+    t.act("p0", { a: "start", game: "truth" });
+    let spinner = "p0";
+    const turn = (to: number, kind: K) => {
+      const id = `p${to}`;
+      t.act(spinner, { a: "spin", scope: "truth", index: to, delta: 720, duration: 1 });
+      clock += 1200;
+      t.g(id, "pick", { kind });
+      const v = t.view<TV>(id);
+      if (kind === "secret") t.g(id, "name", { who: "p0" });
+      t.g(id, "done");
+      spinner = id;
+      return { v, at: v.card, card: v.card === undefined ? undefined : cardAt(kind, v.card) };
+    };
+    return { t, turn, decks: () => (t.eng.d.game!.s as { decks: Record<string, number[]> }).decks };
+  };
+  const heartOf = (k: K, h: 1 | 2 | 3) => truthPlaces(k, h, undefined).filter((i) => cardAt(k, i)!.warm);
+
+  // the host has it, and every phone knows
+  {
+    const { t, turn, decks } = seated();
+    t.g("p1", "heart", { on: true });
+    ok(t.view<TV>("p1").heart === undefined, "only the host turns it on");
+    t.g("p2", "add", { kind: "truth", text: "开着之前写的" });
+    t.g("p0", "heart", { on: true });
+    ok(t.view<TV>("p1").heart === true && t.view<TV>("p2").heart === true, "on: every phone knows");
+    t.g("p2", "add", { kind: "truth", text: "开着之后写的" });
+    ok(turn(1, "truth").v.prompt?.zh === "开着之后写的", "what the table writes while it's on comes first");
+    const dealt = Array.from({ length: 9 }, () => turn(1, "truth"));
+    ok(dealt.every((x) => x.card?.warm && x.v.warm), "then only warm ones");
+    ok(t.view<TV>("p0").slips!.truth === 1, "...and what they wrote before waits");
+    ok(dealt.every((x) => !decks().truth1.includes(x.at!)), "each comes out of the pile everybody plays with");
+    const left = decks().truth1.length;
+    t.g("p0", "heart", { on: false });
+    ok(t.view<TV>("p1").heart === undefined, "off again");
+    ok(turn(1, "truth").v.prompt?.zh === "开着之前写的", "and there is the one from before");
+    const after = Array.from({ length: 12 }, () => turn(1, "truth"));
+    ok(after.some((x) => !x.card?.warm) && !after.some((x) => dealt.some((d) => d.at === x.at)), "all kinds of cards again, and none of them twice");
+    ok(decks().truth1.length === left - 12, "the pile goes on where it was");
+  }
+  // at each level its own, then the milder ones, and only when all of them have been out does any come up again
+  for (const heat of [3, 2, 1] as const)
+    for (const kind of ["truth", "dare", "secret"] as const) {
+      const { t, turn } = seated();
+      t.g("p0", "heat", { heat });
+      t.g("p0", "heart", { on: true });
+      const lots = [3, 2, 1].filter((h) => h <= heat).map((h) => heartOf(kind, h as 1));
+      const all = lots.flat().length;
+      const dealt = Array.from({ length: all + 6 }, () => turn(1, kind));
+      ok(dealt.every((x) => x.card?.warm), `heat ${heat}, ${kind}: nothing but warm ones`);
+      ok(new Set(dealt.slice(0, all).map((x) => x.at)).size === all, `heat ${heat}, ${kind}: all ${all} of them before any comes up again`);
+      ok(lots.every((lot, i) => dealt.slice(lots.slice(0, i).flat().length, lots.slice(0, i + 1).flat().length).every((x) => lot.includes(x.at!))), `heat ${heat}, ${kind}: its own first, then the milder ones (${lots.map((l) => l.length)})`);
+      ok(dealt.slice(all).every((x) => x.card?.heat === heat), `heat ${heat}, ${kind}: then its own once more`);
+    }
+  // whoever doesn't want to be touched isn't, and whoever wants mild ones gets those
+  {
+    const { t, turn } = seated();
+    t.g("p0", "heat", { heat: 3 });
+    t.g("p0", "heart", { on: true });
+    t.g("p1", "limits", { list: ["touch", "love", "phone"] });
+    t.g("p2", "limits", { list: ["mild"] });
+    for (let i = 0; i < 40; i++) {
+      const mine = turn(1, i % 2 ? "truth" : "dare");
+      const hit = limitsOf(mine.card!.zh, i % 2 ? "truth" : "dare", mine.card!.love).filter((l) => l !== "mild" && l !== "hot");
+      ok(!!mine.card?.warm && hit.length === 0, `warm, and within their limits: ${mine.card?.zh} ${hit}`);
+      const theirs = turn(2, i % 2 ? "dare" : "secret");
+      ok(!!theirs.card?.warm && theirs.card.heat === 1, `warm and mild: ${theirs.card?.zh}`);
+    }
+  }
+  // 再来一局 keeps it; the next game starts with all of them
+  {
+    const { t, turn } = seated();
+    t.g("p0", "heart", { on: true });
+    turn(1, "dare");
+    t.g("p0", "end");
+    t.g("p0", "again");
+    ok(t.view<TV>("p1").heart === true, "once more with the same people: still on");
+    ok(seated().t.view<TV>("p1").heart === undefined, "a new game: off");
   }
   ({ seed, clock } = was);
 });
@@ -4666,12 +4760,15 @@ test("dice + wheel", () => {
   seed = were;
   for (let i = 0; i < 18; i++) host.rand();
   t.act("p0", { a: "start", game: "wheel" });
-  t.act("p0", { a: "spin", scope: "wheel", index: 4, delta: 900, duration: 2 }); // "all"
+  t.act("p0", { a: "spin", scope: "wheel", index: sliceAt(t, "all"), delta: 900, duration: 2 });
   ok(t.view<Extract<GameView, { id: "wheel" }>>("p1").phase === "spinning", "wheel spinning");
   wheelLands(t);
   const last = t.pens().slice(-1)[0];
   ok(last && last.kind === "everyone" && last.who.length === 3, "everyone drinks slice");
 });
+// (how often a phone's old way of spinning rolls the dice depends on how many slices there are: the tests after this one
+// were written with the dice standing here)
+seed = 762_216_183;
 
 test("wheel: a table of one, a reworded slice, and reset mid-result", () => {
   // (the decks shuffle with the shared dice: left as found, so the tests after this one don't feel it)
@@ -4715,7 +4812,7 @@ test("wheel: a table of one, a reworded slice, and reset mid-result", () => {
   wheelLands(t);
   ok(v().phase === "result", "wheel: a sip shows as a result");
   t.g("p0", "reset");
-  ok(v().phase === "spin" && v().result === null && v().turn === "p2" && v().slices[1].label.zh === "喝一杯", `wheel: reset mid-result goes back to p2's spin (${v().phase})`);
+  ok(v().phase === "spin" && v().result === null && v().turn === "p2" && v().slices[sliceAt(t, "full")]?.label.zh === "喝一杯", `wheel: reset mid-result goes back to p2's spin (${v().phase})`);
 
   // the heat of the cards: mild until the host says spicy; only the host; the decks refill at the new heat
   ok(v().heat === 1, "wheel: the cards start mild");
@@ -13330,7 +13427,7 @@ test("custom penalty: no card, command or note tells anyone to drink", () => {
   // (in the king's orders people lie down and count down, and a bar or a hotel isn't a drink)
   const told = (x: { zh: string; en: string }) => /喝|酒(?!吧|店)|干杯/.test(x.zh) || /\b(drinks?|drank|drinking|sips?|downs? (it|the|a|your|their))\b/i.test(x.en);
   for (const c of KING_COMMANDS) ok(!told(commandText(c, true)), `king command without drinking (${commandText(c, true).zh})`);
-  for (const sl of DEFAULT_SLICES) ok(!drinks(sliceLabel(sl, true)), `wheel slice ${sl.id} without drinking (${sliceLabel(sl, true).zh})`);
+  for (const sl of BUILT_IN) ok(!drinks(sliceLabel(sl, true)), `wheel slice ${sl.id} without drinking (${sliceLabel(sl, true).zh})`);
   for (const d of [...DARES, ...FESTIVE.dare]) if (d.custom) ok(!drinks(promptText(d, true)), `dare without drinking (${promptText(d, true).zh})`);
   // the wheel of fate deals the mild cards as they are, so a drinking card is spicy and has a dry version
   // (told by its Chinese: "turned down" or "get down on one knee" isn't a drink)
@@ -13359,16 +13456,16 @@ test("custom penalty: no card, command or note tells anyone to drink", () => {
   const w = setup(3);
   w.act("p0", { a: "penalty", text: PEN });
   w.act("p0", { a: "start", game: "wheel" });
-  w.act("p0", { a: "spin", scope: "wheel", index: 0, delta: 900, duration: 2 }); // "sip"
+  w.act("p0", { a: "spin", scope: "wheel", index: sliceAt(w, "sip"), delta: 900, duration: 2 });
   wheelLands(w);
   let last = w.pens().slice(-1)[0];
   ok(last?.kind === "sip" && last.who.join() === "p0" && !last.note, `a sip slice is the spinner's penalty, and the stamp needs no more words (${last?.note?.zh})`);
   w.g("p0", "next");
-  w.act("p1", { a: "spin", scope: "wheel", index: 4, delta: 900, duration: 2 }); // "all"
+  w.act("p1", { a: "spin", scope: "wheel", index: sliceAt(w, "all"), delta: 900, duration: 2 });
   wheelLands(w);
   last = w.pens().slice(-1)[0];
   ok(last?.kind === "everyone" && !!last.note && !drinks(last.note), `the whole table slice (${last?.note?.zh})`);
-  ok(w.view<V<"wheel">>("p0").slices[0].label.zh === "喝一口", "the slices themselves are kept: each phone words them");
+  ok(w.view<V<"wheel">>("p0").slices[sliceAt(w, "sip")].label.zh === "喝一口", "the slices themselves are kept: each phone words them");
 
   // rogue: the card's title, the bathroom pass and the buddy
   const r = setup(3);
@@ -14792,93 +14889,179 @@ test("rogue: 慢慢来 (Steve, 01-01: 人多之后玩起来就很混乱，节奏
   ok(rv(few).slow === true, "a small table may take its time as well");
 });
 
-test("rogue: 报数 (Jan 1): the table counts off, each on the right of the one before, and sits as the room does, in this game and every one after it", () => {
+/** 报数: they say so one after another, from whoever did last. */
+const counts = (t: ReturnType<typeof setup>, who: string[]) => {
+  for (const id of who) t.act(id, { a: "here", after: t.eng.view("p0").line?.at(-1) ?? "" });
+};
+const round = (t: ReturnType<typeof setup>) => t.eng.view("p0").seats.map((x) => x.id).join();
+
+test("room: 报数 (Jan 1): everybody says so in turn, each on the right of the one before, and the table sits as the room does", () => {
+  const t = setup(6);
+  const rv = () => t.eng.view("p0");
+  t.act("p2", { a: "line" });
+  ok(!rv().line, "a guest doesn't start it");
+  t.act("p0", { a: "line" });
+  ok(rv().line?.join() === "p0", "the host is number one");
+  t.act("p3", { a: "here", after: "p0" });
+  t.act("p1", { a: "here", after: "p0" });
+  ok(rv().line?.join() === "p0,p3", `two at once: only the first of them sits beside the host (${rv().line})`);
+  t.act("p1", { a: "here", after: "p3" });
+  t.act("p3", { a: "oops" });
+  ok(rv().line?.join() === "p0,p3,p1", "only the last one takes it back");
+  t.act("p1", { a: "oops" });
+  ok(rv().line?.join() === "p0,p3", "like this");
+  t.act("p4", { a: "here", after: "p3", who: "p2" });
+  ok(rv().line?.join() === "p0,p3,p4", "a guest speaks for nobody else");
+  // p2's phone is away: the host says where they are. p5's is too, and nobody says anything
+  for (const id of ["p2", "p5"]) t.eng.setOnline(id, false);
+  t.eng.flush();
+  t.act("p0", { a: "here", after: "p4", who: "p2" });
+  ok(rv().line?.join() === "p0,p3,p4,p2" && !rv().placed, "the host may");
+  const heard = t.events.length;
+  counts(t, ["p1"]);
+  ok(!rv().line && rv().placed === true && round(t) === "p0,p1,p2,p4,p3,p5", `everyone who is here is seated, the way a clock goes, and whoever isn't comes after them (${round(t)})`);
+  ok(t.events.slice(heard).some((e) => e.k === "seated"), "and every screen hears so");
+  // p5 is back, and is asked; so is somebody new; nobody else is
+  t.eng.setOnline("p5", true);
+  t.eng.flush();
+  ok(!rv().placed && rv().late?.join() === "p5", "p5 is back: where are they?");
+  t.act("p1", { a: "beside", of: "p3" });
+  ok(round(t) === "p0,p1,p2,p4,p3,p5", "whoever is seated stays where they are");
+  t.act("p5", { a: "beside", of: "p4" });
+  ok(rv().placed === true && !rv().late && round(t) === "p0,p1,p2,p5,p4,p3", `p4 is on p5's left, so comes after them as a clock goes (${round(t)})`);
+  ok(t.eng.hello("p6", "P6", false) === null, "somebody new");
+  t.eng.flush();
+  t.act("p6", { a: "beside", of: "p0" });
+  ok(rv().placed === true && round(t) === "p0,p1,p2,p5,p4,p3,p6", `before the first is after the last: the first stays the first (${round(t)})`);
+  ok(t.eng.hello("p7", "P7", false) === null, "and another");
+  t.eng.flush();
+  ok(rv().late?.join() === "p7" && !rv().placed, "asked too");
+  t.act("p7", { a: "beside" });
+  ok(rv().placed === true && !rv().late && round(t).endsWith("p6,p7"), "can't say: nobody asks them again");
+  // called off; nobody presses for a good while; the host leaves it at that; one alone says nothing
+  t.act("p0", { a: "line" });
+  t.act("p0", { a: "line", on: false });
+  ok(!rv().line && rv().placed === true && round(t) === "p0,p1,p2,p5,p4,p3,p6,p7", "called off, and nobody has moved");
+  t.act("p0", { a: "line" });
+  counts(t, ["p7"]);
+  t.advance(80_000);
+  ok(!rv().line && round(t) === "p0,p1,p2,p5,p4,p3,p6,p7", "the host has wandered off: no phone waits for ever");
+  t.act("p0", { a: "line" });
+  t.act("p0", { a: "seated" });
+  ok(!rv().line && rv().placed === true, "only the host has: nothing has been said");
+  t.act("p0", { a: "line" });
+  counts(t, ["p7", "p2"]);
+  t.act("p0", { a: "seated" });
+  ok(round(t).startsWith("p0,p2,p7,") && rv().late?.length === 5 && !rv().placed, `that will do: the others are asked on their own phones (${round(t)}; ${rv().late})`);
+  // somebody goes in the middle of it, and it was them the others were waiting for
+  t.act("p0", { a: "line" });
+  counts(t, ["p1", "p2", "p3", "p4", "p5", "p6"]);
+  t.act("p3", { a: "leave" });
+  ok(rv().line?.join() === "p0,p1,p2,p4,p5,p6", "whoever leaves is out of it");
+  t.act("p7", { a: "leave" });
+  ok(!rv().line && rv().placed === true && round(t) === "p0,p6,p5,p4,p2,p1", `and the last one who hadn't has gone: that was it (${round(t)})`);
+  // a screen that only looks on isn't in it, and a host who does may still run it
+  t.act("p0", { a: "watch", on: true });
+  t.act("p0", { a: "line" });
+  ok(rv().line?.length === 0, "the host only looks on: whoever they tap is the first");
+  for (const who of ["p4", "p6", "p1"]) t.act("p0", { a: "here", after: rv().line?.at(-1) ?? "", who });
+  t.act("p0", { a: "here", after: "p1", who: "p0" });
+  ok(rv().line?.join() === "p4,p6,p1", "they aren't counted themselves");
+  counts(t, ["p2", "p5"]);
+  ok(rv().placed === true && round(t) === "p4,p5,p2,p1,p6,p0", `the five who play are seated (${round(t)})`);
+  t.act("p0", { a: "watch", on: false });
+  ok(rv().late?.join() === "p0" && !rv().placed, "and the host is asked, once they play again");
+  // a game begins: whoever was counting isn't any more; and under a game that isn't ready for it, nobody does
+  t.act("p0", { a: "line" });
+  t.act("p0", { a: "start", game: "undercover" });
+  ok(!rv().line && !rv().late, "a game is on: nobody counts, and nobody is asked");
+  t.act("p0", { a: "line" });
+  ok(!rv().line, "not in the middle of it");
+});
+
+test("room: the seats counted off are the order every game that goes round goes round in; 真心话大冒险 may count off between two spins (Jan 1)", () => {
+  const t = setup(5);
+  t.act("p0", { a: "line" });
+  counts(t, ["p3", "p1", "p4", "p2"]);
+  ok(round(t) === "p0,p2,p4,p1,p3", `as a clock goes (${round(t)})`);
+  t.act("p0", { a: "start", game: "prompts" });
+  const pv = () => t.view<Extract<GameView, { id: "prompts" }>>("p0");
+  ok(pv().next === "p2", `我从来没有: the next one to read is the host's neighbour (${pv().next})`);
+  t.act("p0", { a: "end" });
+  t.act("p0", { a: "start", game: "truth" });
+  ok(t.eng.view("p0").placed === true, "the bottle points at the real person from the first spin");
+  t.act("p0", { a: "line" });
+  ok(t.eng.view("p0").line?.join() === "p0", "somebody has moved: between two spins they count off again");
+  counts(t, ["p1", "p2", "p3", "p4"]);
+  ok(round(t) === "p0,p4,p3,p2,p1" && t.eng.view("p0").placed === true, `and sit anew (${round(t)})`);
+  t.act("p0", { a: "line" });
+  t.act("p0", { a: "spin", scope: "truth", index: 2, delta: 1800, duration: 3 });
+  ok(!t.eng.view("p0").line, "a spin ends it: nobody changes seats under a bottle on its way");
+  t.act("p0", { a: "line" });
+  ok(!t.eng.view("p0").line, "nor starts to");
+});
+
+test("rogue: a table that has counted off goes round to the right, as it counted, and the jack and the queen find the people beside you (Jan 1)", () => {
   const t = setup(5);
   t.act("p0", { a: "start", game: "rogue" });
   const s = t.eng.d.game!.s as { deck: number[] };
   const rv = () => t.view<Extract<GameView, { id: "rogue" }>>("p0");
-  t.g("p2", "line");
-  ok(!rv().line, "a guest doesn't start it");
-  t.g("p0", "line");
-  ok(rv().line?.join() === "p0", "the host is number one");
-  t.g("p3", "here", { after: "p0" });
-  t.g("p1", "here", { after: "p0" });
-  ok(rv().line?.join() === "p0,p3", `two at once: only the first of them sits beside the host (${rv().line})`);
-  t.g("p1", "here", { after: "p3" });
-  t.g("p3", "oops");
-  ok(rv().line?.join() === "p0,p3,p1", "only the last one takes it back");
-  t.g("p1", "oops");
-  ok(rv().line?.join() === "p0,p3", "like this");
-  t.g("p4", "here", { after: "p3", who: "p2" });
-  ok(rv().line?.join() === "p0,p3,p4", "a guest speaks for nobody else");
-  // p2's phone is asleep: the host says where they are
-  t.eng.setOnline("p2", false);
-  t.eng.flush();
-  t.g("p0", "here", { after: "p4", who: "p2" });
-  ok(rv().line?.join() === "p0,p3,p4,p2", "the host may");
-  t.g("p1", "here", { after: "p2" });
-  ok(rv().line === null && rv().seated === true && rv().order!.join() === "p0,p3,p4,p2,p1" && rv().turn === "p0", `everyone is seated (${rv().order})`);
-  ok(t.eng.view("p0").seats.map((x) => x.id).join() === "p0,p1,p2,p4,p3" && t.eng.view("p0").placed === true, `the room keeps it the way a clock goes (${t.eng.view("p0").seats.map((x) => x.id)})`);
-  t.eng.setOnline("p2", true);
-  t.eng.flush();
+  const line = () => t.eng.view("p0").line;
+  t.act("p0", { a: "line" });
+  counts(t, ["p3", "p4", "p2", "p1"]);
+  ok(!line() && rv().order!.join() === "p0,p3,p4,p2,p1" && rv().turn === "p0", `in the order they said so (${rv().order})`);
+  ok(round(t) === "p0,p1,p2,p4,p3" && t.eng.view("p0").placed === true, `the room keeps it the way a clock goes (${round(t)})`);
   s.deck.push(10); // the jack: whoever came before, who sits on the left
   t.g("p0", "draw");
   ok(rv().log![0].hit.join() === "p1", "the jack finds whoever sits on the host's left");
   // the next game of it, and a table another game has seated: the same seats
   t.act("p0", { a: "end" });
   t.act("p0", { a: "start", game: "rogue" });
-  ok(rv().order!.join() === "p0,p3,p4,p2,p1" && rv().seated === true, `nobody has to count again (${rv().order})`);
+  ok(rv().order!.join() === "p0,p3,p4,p2,p1", `nobody has to count again (${rv().order})`);
   t.act("p0", { a: "end" });
   t.act("p0", { a: "sit", order: ["p0", "p1", "p2", "p3", "p4"] });
   t.act("p0", { a: "start", game: "rogue" });
   ok(rv().order!.join() === "p0,p4,p3,p2,p1", "seated in Truth or Dare, where the next one is on the left: the same people beside each other here");
-  // called off; half of it is enough; somebody leaves in the middle
-  t.g("p0", "line");
-  t.g("p0", "line", { on: false });
-  ok(rv().line === null && rv().order!.join() === "p0,p4,p3,p2,p1", "called off, and nobody has moved");
-  t.g("p0", "line");
-  t.g("p2", "here", { after: "p0" });
-  t.act("p2", { a: "leave" });
-  ok(rv().line?.join() === "p0", "whoever leaves is out of the line");
-  t.g("p3", "here", { after: "p0" });
-  t.g("p0", "seated");
-  ok(rv().line === null && rv().order!.slice(0, 2).join() === "p0,p3" && rv().order!.length === 4, `that will do, says the host (${rv().order})`);
+  // half of it is enough; whoever hasn't said is at the end until they have
+  t.act("p0", { a: "line" });
+  counts(t, ["p3"]);
+  t.act("p0", { a: "seated" });
+  ok(rv().order!.slice(0, 2).join() === "p0,p3" && rv().order!.length === 5, `that will do, says the host (${rv().order})`);
   // a page that knows nothing of it draws, and that is that
-  t.g("p0", "line");
+  t.act("p0", { a: "line" });
   t.g("p0", "draw");
-  ok(rv().line === null && rv().drawer === "p0", "a card ends it");
+  ok(!line() && rv().drawer === "p0", "a card ends it");
+  t.act("p0", { a: "line" });
+  ok(!!line() === (rv().phase === "done" && !rv().rest), "and nobody counts off while it is up and asks for something");
 });
 
 test("rogue: somebody who comes late to a seated table says who is on their left, and draws after them; the table can count off again in the middle of a deck (Jan 1)", () => {
   const t = setup(4);
   const rv = () => t.view<Extract<GameView, { id: "rogue" }>>("p0");
   const comes = (id: string) => (ok(t.eng.hello(id, id.toUpperCase(), false) === null, `${id} comes`), t.eng.flush());
+  const room = () => t.eng.view("p0");
   t.act("p0", { a: "start", game: "rogue" });
   comes("p4");
-  ok(!rv().late?.length, "a table that never counted asks nobody");
-  t.g("p0", "line");
-  for (const [who, after] of [["p2", "p0"], ["p1", "p2"], ["p4", "p1"], ["p3", "p4"]]) t.g(who, "here", { after });
-  ok(rv().order!.join() === "p0,p2,p1,p4,p3" && rv().seated === true && !rv().late!.length, `seated (${rv().order})`);
+  ok(!room().late, "a table that never counted asks nobody");
+  t.act("p0", { a: "line" });
+  counts(t, ["p2", "p1", "p4", "p3"]);
+  ok(rv().order!.join() === "p0,p2,p1,p4,p3" && room().placed === true && !room().late, `seated (${rv().order})`);
   t.g("p0", "draw");
   comes("p5");
   comes("p6");
-  ok(rv().order!.join() === "p0,p2,p1,p4,p3,p5,p6" && rv().late!.join() === "p5,p6" && !rv().seated, "two come while a card is up: at the end, until they say");
-  t.g("p1", "beside", { of: "p0" });
-  ok(rv().order!.join() === "p0,p2,p1,p4,p3,p5,p6", "whoever is seated stays where they are");
-  t.g("p5", "beside", { of: "p2" });
-  ok(rv().order!.join() === "p0,p2,p5,p1,p4,p3,p6" && rv().late!.join() === "p6" && !rv().seated, `p2 is on p5's left: p5 draws right after them (${rv().order})`);
-  ok(t.eng.view("p0").seats.length === 7, "and nobody has lost their seat in the room");
-  t.g("p6", "beside");
-  ok(!rv().late!.length && rv().seated === true && rv().order!.join() === "p0,p2,p5,p1,p4,p3,p6", "p6 doesn't know: last, and not asked again");
-  t.g("p6", "beside", { of: "p0" });
-  ok(rv().order!.at(-1) === "p6", "once is once");
+  ok(rv().order!.join() === "p0,p2,p1,p4,p3,p5,p6" && room().late!.join() === "p5,p6" && !room().placed, "two come while a card is up: at the end, until they say");
+  t.act("p5", { a: "beside", of: "p2" });
+  ok(rv().order!.join() === "p0,p2,p5,p1,p4,p3,p6" && room().late!.join() === "p6" && !room().placed, `p2 is on p5's left: p5 draws right after them (${rv().order})`);
+  ok(room().seats.length === 7, "and nobody has lost their seat in the room");
+  t.act("p6", { a: "beside" });
+  ok(!room().late && room().placed === true && rv().order!.join() === "p0,p6,p2,p5,p1,p4,p3", `p6 doesn't know: between the first and the last, and not asked again (${rv().order})`);
   // everybody has moved: they count off again between two cards, and the turn stays with whoever had it
   t.g("p0", "skip");
   t.g("p0", "next");
-  ok(rv().turn === "p2", "p2 is next");
-  t.g("p0", "line");
-  for (const [who, after] of [["p6", "p0"], ["p5", "p6"], ["p4", "p5"], ["p3", "p4"], ["p2", "p3"], ["p1", "p2"]]) t.g(who, "here", { after });
-  ok(rv().order!.join() === "p0,p6,p5,p4,p3,p2,p1" && rv().turn === "p2" && rv().left === 51, `seated anew, and it is still p2's turn (${rv().order}, ${rv().turn})`);
+  ok(rv().turn === "p6", "p6 is next");
+  t.act("p0", { a: "line" });
+  counts(t, ["p6", "p5", "p4", "p3", "p2", "p1"]);
+  ok(rv().order!.join() === "p0,p6,p5,p4,p3,p2,p1" && rv().turn === "p6" && rv().left === 51, `seated anew, and it is still p6's turn (${rv().order}, ${rv().turn})`);
 });
 test("rogue: 快局 (Dec 22): before a deck's first card the host has the table play with half of it, two of every rank; the next deck is dealt the same, and the king's cup is poured once and drunk once", () => {
   const t = setup(3);

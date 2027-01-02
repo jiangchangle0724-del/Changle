@@ -287,7 +287,80 @@ def gift():
     group(c.objs, (0, 0, 0.02), (0, 0, 20), 0.98)
 
 
-TOYS = dict(me=me, crowd=crowd, gift=gift, sip=sip, two=two, full=full, pick=pick, neighbors=neighbors, all=everyone, safe=safe, truth=truth, dare=dare, again=again, star=own, sing=sing, animal=animal, praise=praise, squat=squat, mimic=mimic, joke=joke, dance=dance, photo=photo)
+# ---------------------------------------------------------------- the one before and the one after, and a few of the games (src/data/wheelPlays.ts)
+def prev():
+    dumpling((0.34, 0, 0.14), 0.74, arms="none", mood="wow", look=(-0.5, 0.1))
+    g = arrow("pink", (-0.16, -0.05, 0.66), -1); g.scale = (1.3, 1.3, 1.0)
+
+
+def next_():
+    dumpling((-0.34, 0, 0.14), 0.74, arms="none", mood="wow", look=(0.5, 0.1))
+    g = arrow("cyan", (0.16, -0.05, 0.66), 1); g.scale = (1.3, 1.3, 1.0)
+
+
+def frog():
+    """青蛙跳水: a green one of them, all eyes and mouth, on its way into the water"""
+    g = "#63d66b"; skin = mat("frog", g, rough=0.34, coat=0.6, sss=0.2)
+    dumpling((0, 0, 0.16), 0.92, tint=g, arms="none", mood="none", pip=False)
+    for s in (-1, 1):
+        ball(0.25, (s * 0.30, -0.10, 1.10), m=skin); ball(0.185, (s * 0.30, -0.22, 1.13), m=mat("fw", "#ffffff", rough=0.12, coat=1)); ball(0.098, (s * 0.285, -0.375, 1.13), (1, 0.55, 1.1), INK()); ball(0.03, (s * 0.285 + 0.035, -0.43, 1.18), m=mat("fg", "#ffffff", rough=0.1, emit=1.0))
+        ball(0.085, (s * 0.37, -0.475, 0.60), (1.25, 0.3, 0.8), mat("fc", "#ff8fbe", rough=0.5))
+        for k in (-1, 0, 1): ball(0.10, (s * 0.50 + k * 0.10, -0.42, 0.13), (0.8, 1.5, 0.62), skin)
+    tube([(-0.25, -0.475, 0.72), (-0.10, -0.50, 0.615), (0.10, -0.50, 0.615), (0.25, -0.475, 0.72)], 0.030, INK(), bez=True)
+    w = mat("splash", "#4fc6ff", rough=0.08, coat=1, emit=0.25)
+    torus(0.80, 0.055, (0, -0.06, 0.06), m=w)
+    for x, z, r in ((-0.92, 0.52, 0.085), (-0.78, 0.80, 0.055), (0.94, 0.56, 0.085), (0.80, 0.86, 0.055)): ball(r, (x, -0.1, z), (0.85, 0.85, 1.25), w)
+
+
+def melon():
+    """大小西瓜: a big one and a small one"""
+    skin, dark, stem = mat("mel", "#57c85f", rough=0.25, coat=1, sss=0.1), mat("mld", "#14803f", rough=0.3, coat=0.9), mat("stem", "#8a6a3a", rough=0.6)
+    def one(R, loc, mood):
+        with Collect() as c:
+            ball(R, (0, 0, R), (1, 1, 0.96), skin, 72)
+            for k in range(8):
+                a = math.radians(22.5 + 45 * k); pts = []
+                for i in range(13):
+                    t = math.radians(12 + 156 * i / 12); r = R * 1.004; w = 0.055 * math.sin(i * 2.1)
+                    pts.append((r * math.sin(t) * math.cos(a + w), r * math.sin(t) * math.sin(a + w), R + r * 0.96 * math.cos(t)))
+                tube(pts, R * 0.085, dark, res=6, radii=[0.25 + 0.75 * math.sin(math.pi * i / 12) for i in range(13)])
+            tube([(0, 0, R * 1.94), (0.03 * R, 0, R * 2.10), (0.16 * R, -0.03, R * 2.20)], 0.05 * R + 0.012, stem, bez=True)
+            face(0, -R * 1.02, R * 0.98, R * 1.15, mood=mood)
+        group([o for o in c.objs if o.parent is None], loc)
+    one(0.66, (-0.30, 0.16, 0.06), "happy"); one(0.36, (0.66, -0.34, 0.04), "wow")
+
+
+def radish():
+    """萝卜蹲: a white radish going down for it, leaves up"""
+    skin, top = mat("rad", "#fbf7ff", rough=0.34, coat=0.6, sss=0.25), mat("radt", "#b7e36a", rough=0.4, coat=0.5, sss=0.2)
+    f = lambda X, Y, Z: smin(sd_ell(X, Y, Z, (0, 0, 0.66), (0.60, 0.54, 0.56)), sd_cap(X, Y, Z, (0, 0, 0.40), (0, 0, 0.02), 0.34, 0.10), 0.16)
+    sdf_mesh(f, (-0.8, -0.75, -0.2), (0.8, 0.75, 1.4), 130, skin)
+    ball(0.40, (0, 0, 1.06), (1, 0.92, 0.42), top)
+    leaf = mat("leaf", "#35c45a", rough=0.35, coat=0.7, sss=0.15)
+    for a, k in ((-46, 0.84), (-15, 1.0), (17, 1.02), (48, 0.84)):
+        g = lambda X, Y, Z: smin(sd_cap(X, Y, Z, (0, 0, 0), (0, 0, 0.30), 0.045, 0.06), sd_ell(X, Y, Z, (0, 0, 0.44), (0.155, 0.06, 0.24)), 0.07)
+        o = sdf_mesh(g, (-0.3, -0.2, -0.1), (0.3, 0.2, 0.8), 80, leaf, (0.10 * math.sin(math.radians(a)), 0, 1.12), (0, a, 0)); o.scale = (k, k, k)
+    face(0, -0.545, 0.72, 0.92, mood="squeeze")
+    for s in (-1, 1):
+        ball(0.16, (s * 0.30, -0.16, 0.05), (1.1, 1.35, 0.55), skin)
+        tube([(s * 0.55, -0.05, 0.62), (s * 0.74, -0.30, 0.56), (s * 0.66, -0.56, 0.58)], 0.075, skin, bez=True)
+
+
+def ghost():
+    """隐身: nobody can see this one"""
+    m = mat("gho", "#dfe6ff", rough=0.28, coat=0.8, sss=0.35, emit=0.12)
+    def f(X, Y, Z):
+        d = sd_cap(X, Y, Z, (0, 0, 0.90), (0, 0, 0.42), 0.55, 0.60)
+        hem = 0.24 + 0.085 * np.cos(np.arctan2(Y, X) * 7)
+        d = np.maximum(d, hem - Z)
+        for s in (-1, 1): d = smin(d, sd_cap(X, Y, Z, (s * 0.50, -0.06, 0.78), (s * 0.84, -0.20, 1.02), 0.13, 0.10), 0.09)
+        return d
+    sdf_mesh(f, (-1.1, -0.9, 0.0), (1.1, 0.9, 1.7), 150, m, (0, 0, 0.05), (0, 6, 0))
+    face(0.0, -0.575, 0.98, 1.0, mood="wow")
+    for x, z, r in ((-0.86, 0.42, 0.05), (0.90, 0.50, 0.065), (0.74, 1.52, 0.05), (-0.72, 1.46, 0.07)): ball(r, (x, -0.1, z), m=mat("dust", "#b9c4ff", rough=0.2, coat=1, emit=0.8))
+
+
+TOYS = dict(prev=prev, next=next_, frog=frog, melon=melon, radish=radish, ghost=ghost, me=me, crowd=crowd, gift=gift, sip=sip, two=two, full=full, pick=pick, neighbors=neighbors, all=everyone, safe=safe, truth=truth, dare=dare, again=again, star=own, sing=sing, animal=animal, praise=praise, squat=squat, mimic=mimic, joke=joke, dance=dance, photo=photo)
 
 
 # ---------------------------------------------------------------- 骰子团子 on the hub

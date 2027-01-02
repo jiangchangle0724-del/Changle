@@ -56,6 +56,11 @@ export function viewKeyFrom(hash: string): string | null {
   return new RegExp(`(?:^#|&)v=(${KEY})(?![A-Za-z0-9_-])`).exec(hash)?.[1] ?? null;
 }
 
+/** Whom a 查看链接 was made for, when it was for one of the ledger's people (viewKey.ts, forOne), or null; whether they are in the ledger is for whoever asks. */
+export function viewAsFrom(hash: string): string | null {
+  return /(?:^#|&)as=([A-Za-z0-9_-]{1,64})/.exec(hash)?.[1] ?? null;
+}
+
 /** What is pasted into the group with a 查看链接: what it is, then the address on a line of its own. */
 export const viewText = (name: string, link: string, lang: Lang) => `${say(lang, "viewLine", { name })}\n${link}`;
 

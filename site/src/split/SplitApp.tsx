@@ -24,6 +24,7 @@ import { GUIDE } from "./manualAt";
 import { SAMPLE, SAMPLE_ME, sampleLedger } from "./sample";
 import { ExpenseList, ExpenseSearch, Hero, LedgerPage, useSearching, ViewTabs } from "./LedgerPage";
 import { Ledgers } from "./Ledgers";
+import { LookSheet } from "./Look";
 import { bookOf } from "./mailbook";
 import { Bar } from "./parts";
 import { Seats } from "./Seats";
@@ -123,6 +124,8 @@ function SamplePage() {
   const [tab, setTab] = useState<"list" | "settle">("list");
   const [query, setQuery] = useState("");
   const { searching, setSearching, searchField, openSearch } = useSearching();
+  /** an expense open to read */
+  const [reading, setReading] = useState<string | null>(null);
   const graphPage = useRef({});
   const fromSite = useRef(!!mark()?.inSite && !mark()?.sheet);
   const toList = () => turn("back", () => (fromSite.current ? back() : go({ kind: "split" }, true)), true);
@@ -143,13 +146,14 @@ function SamplePage() {
           <Hero ledger={ledger} me={SAMPLE_ME} lang={lang} rollFrom={null} />
           <Seats ledger={ledger} me={SAMPLE_ME} lang={lang} />
           {(searching || query) && <ExpenseSearch field={searchField} value={query} onChange={setQuery} onDone={() => setSearching(false)} lang={lang} />}
-          <ExpenseList ledger={ledger} me={SAMPLE_ME} lang={lang} query={query} onSearch={searching || query ? undefined : openSearch} />
+          <ExpenseList ledger={ledger} me={SAMPLE_ME} lang={lang} query={query} onOpen={setReading} onSearch={searching || query ? undefined : openSearch} />
         </section>
       ) : (
         <section className="split-panel" id="split-settle" role="tabpanel" aria-labelledby="split-settle-tab">
           <SettleView ledger={ledger} me={SAMPLE_ME} lang={lang} plan={plan} graphPage={graphPage.current} viewing />
         </section>
       )}
+      <LookSheet ledger={ledger} id={reading} me={SAMPLE_ME} lang={lang} onClose={() => setReading(null)} />
       {sheet}
     </div>
   );

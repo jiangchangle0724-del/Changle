@@ -304,18 +304,28 @@
     display: none;
   }
 }
-/* how far the cards go: three keys over the table, each with its flames (TruthSetup's HeatBar). The one
-   it's at is lit in its own color, and the light under it slides to the next */
-.td-heat {
-  --lit: var(--gel);
+/* over the table: how far the cards go, and beside it a heart for 只玩走心 (TruthSetup's HeatBar) */
+.td-modes {
   grid-row: 1;
   z-index: 1;
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  gap: var(--space-2);
   justify-self: center;
   width: min(100% - var(--gutter) * 2, 27rem);
   margin: 0 0 var(--space-2);
+  transition: opacity var(--dur-emphasis) var(--ease-out);
+}
+.td-modes[data-away] {
+  opacity: 0;
+  transition-duration: var(--dur-exit);
+}
+/* three keys, each with its flames. The one it's at is lit in its own color, and the light under it slides to the next */
+.td-heat {
+  --lit: var(--gel);
+  flex: 1;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   padding: var(--space-1);
   border-radius: var(--r-panel);
   background: color-mix(in oklab, var(--night) 58%, transparent);
@@ -369,6 +379,13 @@
   white-space: nowrap;
   transition: color var(--dur-enter) var(--ease-out);
 }
+/* (the narrowest phones: "Extreme" has just its key) */
+@media (max-width: 359px) {
+  .td-heat button {
+    padding: 0;
+    font-size: var(--text-md);
+  }
+}
 .td-heat button[aria-pressed="true"] {
   color: var(--night);
 }
@@ -391,17 +408,83 @@
 .td-heat.is-said > .td-heat-flames svg {
   fill: currentColor;
 }
+/* the heart: a switch, as tall as the keys, dark until it's on */
+.td-heart {
+  --lit: var(--gel-rose);
+  flex: none;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 1px;
+  width: calc(var(--tap-crowded) + var(--space-3));
+  min-height: var(--tap-crowded);
+  border-radius: var(--r-panel);
+  background: color-mix(in oklab, var(--night) 58%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--lit) 48%, transparent);
+  color: color-mix(in oklab, var(--lit) 82%, var(--color-paper));
+  font: 900 var(--text-sm) / 1.15 var(--font-text);
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-emphasis) var(--ease-out),
+    color var(--dur-enter) var(--ease-out),
+    box-shadow var(--dur-emphasis) var(--ease-out);
+}
+.td-heart svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.4;
+  transition: transform var(--dur-enter) var(--ease-pop);
+}
+.td-heart:active svg {
+  transform: scale(1.18);
+}
+.td-heart[aria-pressed="true"] {
+  background:
+    linear-gradient(color-mix(in oklab, var(--color-paper) 30%, transparent), transparent 55%),
+    var(--lit);
+  box-shadow: 0 var(--space-1) var(--space-4) color-mix(in oklab, var(--lit) 55%, transparent);
+  color: var(--night);
+}
+.td-heart[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+/* (a family table has it alone, and says it in full) */
+.td-heart:only-child {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: auto;
+  margin-inline: auto;
+  padding: 0 var(--space-6);
+  border-radius: var(--r-pill);
+  font-size: var(--text-md);
+}
 /* (online, whoever isn't the host: what it's at, and nothing that looks like a key) */
 .td-heat.is-said {
+  grid-row: 1;
+  z-index: 1;
+  justify-self: center;
   display: flex;
   align-items: center;
   gap: var(--space-2);
   width: auto;
+  margin: 0 0 var(--space-2);
   padding: var(--space-2) var(--space-4);
   border-radius: var(--r-pill);
   color: color-mix(in oklab, var(--lit) 70%, var(--color-paper));
   font: 900 var(--text-lg) / 1.2 var(--font-text);
   white-space: nowrap;
+}
+.td-heart-said {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--gel-rose);
+}
+.td-heart-said svg {
+  width: 17px;
+  height: 17px;
+  fill: currentColor;
 }
 .td-heat.is-said small {
   color: var(--color-text-2);
@@ -542,6 +625,10 @@
 .td-table[data-heat="3"] {
   --neon: var(--stop);
   --neon-2: var(--gel-tangerine);
+}
+.td-table[data-heat="heart"] {
+  --neon: var(--gel-rose);
+  --neon-2: var(--gel-honey);
 }
 .td-laid {
   isolation: isolate;
@@ -869,6 +956,16 @@
   width: var(--text-lg);
   height: var(--text-lg);
   color: var(--stop);
+}
+
+/* (the party is nearly over: a few from the heart) */
+.td-late {
+  background: color-mix(in oklab, var(--gel-rose) 20%, var(--night));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--gel-rose) 55%, transparent);
+}
+.td-late svg {
+  color: var(--gel-rose);
+  fill: currentColor;
 }
 
 /* (about the seats: a tip, nothing hot about it) */
@@ -1345,6 +1442,18 @@
 .td-corner:has(> :nth-child(3)) .td-keep > span {
   display: none;
 }
+/* (a card the AI wrote has three, 举报 first: beside flames all of them are just their pictures) */
+.td-face-top:has(.td-flames) .td-corner:has(> :nth-child(3)) > .td-swap {
+  width: var(--tap);
+  justify-content: center;
+  padding: 0;
+}
+.td-face-top:has(.td-flames) .td-corner:has(> :nth-child(3)) > .td-swap > span {
+  display: none;
+}
+.td-face-top:has(.td-flames) .td-corner:has(> :nth-child(3)) > .td-swap > svg {
+  display: block;
+}
 .td-face .kind-tag {
   display: inline-flex;
   align-items: center;
@@ -1620,6 +1729,13 @@
     padding-inline: var(--space-2);
   }
   .td-face-top:has(.td-flames > :nth-child(3)) .td-swap svg {
+    display: none;
+  }
+  /* (a card the AI wrote: three pictures, and no room for the flames, which the keys over the table have; with none, two words and a picture) */
+  .td-face-top:has(.td-corner > :nth-child(3)) .td-flames {
+    display: none;
+  }
+  .td-corner:has(> :nth-child(3)) > .td-swap:not(.td-keep) svg {
     display: none;
   }
 }
@@ -2320,6 +2436,14 @@ span.people-name {
   --td-glow: 0.9;
   --td-breath: 2.4s;
 }
+/* 只玩走心, at any heat: candlelight, breathing slowly */
+.truth-room[data-heat="heart"] {
+  --td-light: color-mix(in oklab, var(--gel-rose) 52%, var(--gel-honey));
+  --td-top: 34%;
+  --td-floor: 30%;
+  --td-glow: 0.6;
+  --td-breath: 6s;
+}
 .truth-room > div {
   position: absolute;
   inset: 0;
@@ -2369,6 +2493,20 @@ span.people-name {
   box-shadow: 0 0 var(--space-2) var(--td-ember);
   opacity: 0;
 }
+/* (the same heart as after a card of 走心) */
+.truth-room-hearts i {
+  position: absolute;
+  bottom: calc(var(--space-8) * -1);
+  left: calc(var(--x) * 1%);
+  width: calc(var(--size) * var(--space-2) + var(--space-1));
+  aspect-ratio: 1;
+  background: linear-gradient(160deg, var(--gel-rose), var(--gel-pink));
+  clip-path: polygon(50% 96%, 12% 58%, 3% 34%, 10% 14%, 27% 6%, 43% 12%, 50% 25%, 57% 12%, 73% 6%, 90% 14%, 97% 34%, 88% 58%);
+  opacity: 0;
+}
+.truth-room.is-tv .truth-room-hearts i {
+  width: calc(var(--size) * var(--space-4) + var(--space-3));
+}
 @keyframes truth-fade-out {
   from {
     opacity: 1;
@@ -2387,15 +2525,21 @@ span.people-name {
   .truth-room-embers i {
     animation: truth-ember calc(var(--dur) * 1s) linear calc(var(--delay) * 1s) infinite;
   }
+  .truth-room-hearts i {
+    animation: truth-afloat calc(var(--dur) * 1s) linear calc(var(--delay) * 1s) infinite;
+  }
+  .td-heart[aria-pressed="true"] svg {
+    animation: td-beat 900ms var(--ease-out);
+  }
   /* The room's own motion rests while the bottle spins and just after it lands, so a phone draws one
      moving thing at a time: on iPhone Safari a breathing room behind a spinning bottle made every
      frame several times dearer, and the sound stuttered (Steve, 12-04). */
   .truth-room[data-mood="fast"] .truth-room-pulse,
   .truth-room[data-mood="slow"] .truth-room-pulse,
   .truth-room[data-mood="picked"] .truth-room-pulse,
-  .truth-room[data-mood="fast"] .truth-room-embers i,
-  .truth-room[data-mood="slow"] .truth-room-embers i,
-  .truth-room[data-mood="picked"] .truth-room-embers i {
+  .truth-room[data-mood="fast"] :is(.truth-room-embers, .truth-room-hearts) i,
+  .truth-room[data-mood="slow"] :is(.truth-room-embers, .truth-room-hearts) i,
+  .truth-room[data-mood="picked"] :is(.truth-room-embers, .truth-room-hearts) i {
     animation-play-state: paused;
   }
 }
@@ -2423,6 +2567,39 @@ span.people-name {
   }
   34% {
     opacity: calc(var(--td-glow) * 0.85);
+  }
+}
+/* lub-dub, once, as it's switched on */
+@keyframes td-beat {
+  0%,
+  34%,
+  100% {
+    transform: none;
+  }
+  16% {
+    transform: scale(1.3);
+  }
+  52% {
+    transform: scale(1.2);
+  }
+}
+@keyframes truth-afloat {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(var(--tilt)) scale(0.7);
+    opacity: 0;
+  }
+  14% {
+    opacity: 0.6;
+  }
+  50% {
+    transform: translate3d(calc(var(--sway) * var(--space-2)), -52vh, 0) rotate(calc(var(--tilt) * -0.6)) scale(1);
+  }
+  78% {
+    opacity: 0.34;
+  }
+  100% {
+    transform: translate3d(calc(var(--sway) * var(--space-2) * -0.5), -108vh, 0) rotate(var(--tilt)) scale(0.8);
+    opacity: 0;
   }
 }
 @keyframes truth-ember {
@@ -2465,15 +2642,25 @@ span.people-name {
     column-gap: var(--space-4);
     margin-inline: 0;
   }
-  .td-heat {
-    grid-area: 1 / 2;
-    width: 100%;
-  }
+  .td-modes,
   .td-heat.is-said {
-    width: auto;
+    grid-area: 1 / 2;
+  }
+  .td-modes {
+    width: 100%;
   }
   .td-heat button {
     font-size: var(--text-md);
+  }
+  /* (a small phone on its side: the column is 240 wide) */
+  @media (max-width: 720px) {
+    .td-heat button {
+      padding: 0;
+      font-size: var(--text-sm);
+    }
+    .td-heart {
+      width: var(--tap-crowded);
+    }
   }
   .td-hint {
     grid-area: 3 / 2;

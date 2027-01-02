@@ -6,14 +6,16 @@
   /* as many as there are fit across the phone, till they are as narrow as a face: from then on the row scrolls */
   --edge: var(--space-2);
   --one: clamp(34px, calc((min(100vw, var(--page-max)) - 2 * var(--edge)) / var(--n)), 58px);
+  /* (a row that scrolls cuts off whatever stands out of it: room for a tall hat on whoever is bigger, because it's their turn. As far as the bar above, no further: its buttons are for a finger) */
+  --hats: 16px;
   display: flex;
   flex: none;
   align-items: end;
   /* (safe: a row longer than the screen starts at its first one) */
   justify-content: safe center;
-  min-height: 74px;
-  margin: 0 calc(-1 * var(--gutter));
-  padding: 0 var(--edge);
+  min-height: calc(74px + var(--hats));
+  margin: calc(-1 * var(--hats)) calc(-1 * var(--gutter)) 0;
+  padding: var(--hats) var(--edge) 0;
   overflow-x: auto;
   scrollbar-width: none;
   overscroll-behavior-x: contain;
@@ -114,7 +116,7 @@
 /* (a short phone keeps the room for the wheel: faces and numbers only) */
 @media (max-height: 620px) and (orientation: portrait) {
   .wheel-crew {
-    min-height: 56px;
+    min-height: calc(56px + var(--hats));
   }
   .wheel-crew-name {
     display: none;
@@ -259,7 +261,7 @@
   .wheel-crew {
     --one: clamp(34px, calc(50vw / var(--n)), 52px);
     margin-inline: 0;
-    padding: 0;
+    padding-inline: 0;
   }
   .wheel-hit,
   .wheel-hit.is-top {

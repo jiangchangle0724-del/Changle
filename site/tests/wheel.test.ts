@@ -17,12 +17,17 @@
 import jsQR from "jsqr";
 import QRCode from "qrcode";
 import { cameDown, fallsOn, hitsOf, landed, namesNext, wentRound, type Hads } from "../src/data/wheelNight";
-import { cutLabel, DEFAULT_SLICES, eachOf, IDEAS, LABEL_WIDE, NO_LUCK, widthOf, WIDTHS, withLuck, WRITTEN, type Slice } from "../src/data/wheel";
+import { existsSync } from "node:fs";
+import { BUILT_IN, cutLabel, eachOf, IDEAS, LABEL_WIDE, NO_LUCK, ours, playSlice, sliceLabel, widthOf, WIDTHS, withLuck, wheelOf, WRITTEN, type Slice } from "../src/data/wheel";
+import { FORFEITS, GROWN, howTo, payOn, playOf, PLAYS, RULES_MAX, type Pay } from "../src/data/wheelPlays";
+import { deal, readyOf, refresh, swap, THINGS, wasReady } from "../src/data/wheelReady";
+import { durationOf } from "../src/lib/duration";
 import { NEAR_R, Wheel } from "../src/games/wheel/engine";
 import { along, towardWords, wordsAt, type Spot } from "../src/games/wheel/face";
-import { KNOWN, packWheel, readWheel, things, wheelLink } from "../src/games/wheel/code";
+import { KNOWN, packWheel, PLAYED, readWheel, wheelLink } from "../src/games/wheel/code";
 import { OWN_TOYS, toyFor, toyOf } from "../src/games/wheel/looks";
-import { isSame, NAME_MAX, ownSlice, presetOf, PRESETS, refresh, SEASONS, seasonWheels, SLICES_MAX } from "../src/games/wheel/presets";
+import { toyPic } from "../src/games/wheel/pictures";
+import { isSame, NAME_MAX, ownSlice, presetOf, PRESETS, SEASONS, seasonWheels, SLICES_MAX } from "../src/games/wheel/presets";
 import { freshRoom, RoomEngine } from "../src/shared/engine/room";
 import type { Action, GameView, RoomEvent } from "../src/shared/protocol";
 import { MIN_TRAVEL, near, ringOf, SHOW, speedTo, turn, TURN_OVER, under } from "../src/shared/wheelSpin";
@@ -41,6 +46,9 @@ const rand = () => {
   return seed / 2147483647;
 };
 
+/** A plain wheel of ten, always the same one (经典 as it was until 2027-01-01): what is tested below is where it stops and what that does. */
+const TEN: Slice[] = ["sip", "full", "pick", "neighbors", "all", "safe", "truth", "dare", "two", "again"].map(ours);
+
 /* ---------- 1. the disc ---------- */
 for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], Array.from({ length: 12 }, (_, i) => [0.55, 1, 1.7][i % 3])]) {
   const ring = ringOf(sizes);
@@ -51,7 +59,7 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
 
 /* ---------- 2. the physics ---------- */
 {
-  const ring = ringOf(DEFAULT_SLICES.map(() => 1));
+  const ring = ringOf(TEN.map(() => 1));
   let bad = 0;
   let longest = 0;
   let shortest = 99;
@@ -91,7 +99,7 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
   ok(jumps === 0, "the picture moves without a jump from frame to frame");
   ok(Math.abs(turn(ring, 0, 60).to) < 40 && turn(ring, 0, 0).time < 1, "a nudge stays near where it was");
   ok(turn(ringOf([1]), 0, 900).index === 0 && turn(ring, 0, 1e5).time <= 12.01, "one slice, or a wild speed: it still ends");
-  ok(DEFAULT_SLICES.every((_, i) => turn(ring, 0, speedTo(ring, 0, i, rand)).index === i), "speedTo finds a fling for every slice");
+  ok(TEN.every((_, i) => turn(ring, 0, speedTo(ring, 0, i, rand)).index === i), "speedTo finds a fling for every slice");
 }
 
 /* ---------- the landed slice's words are on the screen (src/games/wheel/face.ts) ---------- */
@@ -118,7 +126,7 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
 
 /* ---------- the wheel's own clock (src/games/wheel/engine.ts) ---------- */
 {
-  const ring = ringOf(DEFAULT_SLICES.map(() => 1));
+  const ring = ringOf(TEN.map(() => 1));
   const make = (still = false) => {
     const w = new Wheel(ring);
     w.still = still;
@@ -251,6 +259,7 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
     };
     const g = (pid: string, x: string, more: Record<string, unknown> = {}) => act(pid, { a: "g", g: { x, ...more } });
     act("p0", { a: "start", game: "wheel" });
+    g("p0", "slices", { slices: TEN });
     return { eng, act, g, wait, events, v: () => eng.view("p1" in eng ? "p1" : "p0").game as V, pens: () => events.filter((e) => e.k === "penalty") as Extract<RoomEvent, { k: "penalty" }>[] };
   };
 
@@ -362,6 +371,7 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
     const on = (pid: string, here: boolean) => (eng.setOnline(pid, here), keep());
     const wait = (ms: number) => ((clock += ms), eng.due(), keep());
     act("p0", { a: "start", game: "wheel" });
+    g("p0", "slices", { slices: TEN });
     const v = (pid = "p0") => eng.view(pid).game as V;
     /** one turn from its beginning to the next one's, whoever spins it; whose it was */
     const play = () => {
@@ -536,6 +546,7 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
     const wait = (ms: number) => ((clock += ms), eng.due(), flush());
     const g = (pid: string, x: string, more: Record<string, unknown> = {}) => act(pid, { a: "g", g: { x, ...more } });
     act("p0", { a: "start", game: "wheel" });
+    g("p0", "slices", { slices: TEN });
     const v = (pid = "p0") => eng.view(pid).game as V;
     /** it stops on slice `at`, and what that means begins */
     const force = (at: number) => {
@@ -547,7 +558,9 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
   const say = (zh: string, toy = "star") => ({ id: `own-${toy}`, label: { zh, en: zh } });
   const names = (v: V) => v.slices.map((x) => x.label.zh);
 
-  ok([1, 2, 3, 4, 5, 6, 9, 15].map(eachOf).join() === "3,3,2,2,2,1,1,1" && [2, 3, 4, 5, 6, 15].every((n) => n * eachOf(n) >= 6), "few people put in more each: six slices or more either way");
+  const many = [1, 2, 3, 4, 5, 6, 9, 15, 20];
+  ok(many.map((n) => eachOf(n)).join() === "4,4,3,3,3,2,2,1,1" && many.slice(1).every((n) => n * eachOf(n) >= 8 && n * eachOf(n) < WRITTEN.most), "few people put in more each: eight slices or more either way, and room for the way out");
+  ok(many.map((n) => eachOf(n, "one")).join() === "3,3,2,2,2,1,1,1,1", "fewer where one phone goes round and everybody waits");
   ok(cutLabel("一二三四五六七八九十一二三四五六七八") === "一二三四五六七八九十一二三四五六" && cutLabel("Bark at the person across from you all night") === "Bark at the person across from" && cutLabel("  ") === "", "a slice's words: 16 characters, or 30 letters");
   ok(IDEAS.every((x) => cutLabel(x.label.zh) === x.label.zh && cutLabel(x.label.en) === x.label.en && OWN_TOYS.includes(x.toy)) && new Set(IDEAS.map((x) => x.label.zh)).size === IDEAS.length, `every ready-made thing to do fits a slice, and none is there twice (${IDEAS.length})`);
 
@@ -555,29 +568,29 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
   t.g("p1", "write");
   ok(t.v().phase === "spin", "only the host asks everyone");
   t.g("p0", "write");
-  ok(t.v().phase === "write" && t.v().write?.each === 2 && Object.values(t.v().write!.in).join() === "0,0,0,0", "the host does: four people, two each");
-  t.g("p1", "put", { slices: [say("学猫叫", "animal"), { id: "all" }, say("多出来的")] });
-  ok(t.v().write!.in.p1 === 2 && t.v().write!.mine.length === 0, "everyone sees how many are in, not what they say");
-  ok(t.v().write!.taken.join() === "全桌喝" && t.v("p1").write!.taken.length === 0, "a ready-made one that is in isn't offered to the others again; somebody's own words aren't told");
-  ok(t.v("p1").write!.mine.map((x) => x.label.zh).join() === "学猫叫,全桌喝" && t.v("p1").write!.mine[1].kind === "drink", "a phone sees its own; one of the wheel's own slices stays what it is");
-  t.g("p1", "put", { slices: [say("学狗叫"), { id: "all" }] });
+  ok(t.v().phase === "write" && t.v().write?.each === 3 && Object.values(t.v().write!.in).join() === "0,0,0,0", "the host does: four people, three each");
+  t.g("p1", "put", { slices: [say("学猫叫", "animal"), { id: "all" }, { id: "g-seven", label: { zh: "数八" } }, say("多出来的")] });
+  ok(t.v().write!.in.p1 === 3 && t.v().write!.mine.length === 0, "everyone sees how many are in, not what they say");
+  ok(t.v().write!.taken.join() === "全桌喝,数七" && t.v("p1").write!.taken.length === 0, "a ready-made one that is in isn't offered to the others again; somebody's own words aren't told");
+  ok(t.v("p1").write!.mine.map((x) => x.label.zh).join() === "学猫叫,全桌喝,数七" && t.v("p1").write!.mine.map((x) => x.kind).join() === "custom,drink,game", "a phone sees its own; one of the wheel's own slices, and a game, stay what they are");
+  t.g("p1", "put", { slices: [say("学狗叫"), { id: "all" }, { id: "g-seven" }] });
   ok(t.v("p1").write!.mine[0].label.zh === "学狗叫", "and can change its mind");
   t.g("p2", "put", { slices: [{ id: "own-bomb", label: { zh: "  fuck\u200b 这个\n转盘  " } }, { label: 5 }, null] });
   ok(t.v("p2").write!.mine.length === 1 && t.v("p2").write!.mine[0].id === "own-star" && t.v("p2").write!.mine[0].label.zh === "**** 这个 转盘", `the worst words are starred out, on one line (${t.v("p2").write!.mine[0].label.zh})`);
   t.g("p0", "skip", { at: "write:p0" });
   t.act("p0", { a: "spin", scope: "wheel", index: 1, delta: 900, duration: 2 });
   ok(t.v().phase === "write", "nobody spins or is skipped meanwhile");
-  t.g("p0", "put", { slices: [say("一"), say("二")] });
-  t.g("p3", "put", { slices: [say("三"), say("四")] });
+  t.g("p0", "put", { slices: [say("一"), say("二"), say("七")] });
+  t.g("p3", "put", { slices: [say("三"), say("四"), say("八")] });
   t.wait(2000);
-  ok(t.v().phase === "write", "p2 has put in one of two: the table waits");
-  t.g("p2", "put", { slices: [say("五"), say("六")] });
+  ok(t.v().phase === "write", "p2 has put in one of three: the table waits");
+  t.g("p2", "put", { slices: [say("五"), say("六"), say("九")] });
   t.wait(500);
   ok(t.v().phase === "write", "all in: a breath to see it");
   t.wait(1000);
   const v = t.v();
-  ok(v.phase === "spin" && v.turn === "p0" && v.wrote === 1 && !v.write && names(v).slice().sort().join() === ["学狗叫", "全桌喝", "一", "二", "三", "四", "五", "六", "免罪"].sort().join(), `then the disc turns over: theirs, and one way out (${names(v).join(" ")})`);
-  ok(new Set(v.slices.filter((x) => x.kind === "custom").map((x) => x.id)).size === 7 && v.slices.every((x) => x.id.length <= 16) && !JSON.stringify(t.v("p2")).includes('"pid"') && v.by === null, "nothing says whose is whose");
+  ok(v.phase === "spin" && v.turn === "p0" && v.wrote === 1 && !v.write && names(v).slice().sort().join() === ["学狗叫", "全桌喝", "数七", "一", "二", "三", "四", "五", "六", "七", "八", "九", "免罪"].sort().join(), `then the disc turns over: theirs, and one way out (${names(v).join(" ")})`);
+  ok(new Set(v.slices.filter((x) => x.kind === "custom").map((x) => x.id)).size === 10 && v.slices.every((x) => x.id.length <= 16) && !JSON.stringify(t.v("p2")).includes('"pid"') && v.by === null, "nothing says whose is whose");
 
   // somebody's own words land: whose they are, and that one may be changed
   const at = names(v).indexOf("三");
@@ -588,7 +601,7 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
   t.g("p3", "put", { slices: [say("新的", "sing")] });
   ok(names(t.v())[at] === "三" && !t.v("p3").due, "it waits for the turn to be over");
   t.wait(4600);
-  ok(t.v().phase === "spin" && t.v().turn === "p1" && names(t.v())[at] === "新的" && t.v().slices[at].id.startsWith("own-sing") && t.v().slices.length === 9 && !names(t.v()).includes("不该有"), "then it's on the wheel, in the same place");
+  ok(t.v().phase === "spin" && t.v().turn === "p1" && names(t.v())[at] === "新的" && t.v().slices[at].id.startsWith("own-sing") && t.v().slices.length === 13 && !names(t.v()).includes("不该有"), "then it's on the wheel, in the same place");
   t.force(names(t.v()).indexOf("学狗叫"));
   ok(t.pens().at(-1)!.who.join() === "p1" && t.pens().at(-1)!.note!.zh === "自己塞的，自己来", "their own words, on their own turn");
   t.wait(4600);
@@ -600,7 +613,7 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
   t.force(names(t.v()).indexOf("免罪"));
   ok(t.v().by === null, "the way out is nobody's");
   t.wait(4600);
-  ok(t.v().slices.length === 10 && t.v().slices[9].id === "neighbors" && t.v("p9").due === null, "it's one more slice from the next turn on");
+  ok(t.v().slices.length === 14 && t.v().slices[13].id === "neighbors" && t.v("p9").due === null, "it's one more slice from the next turn on");
   t.g("p0", "slices", { slices: [{ id: "sip", kind: "drink", label: { zh: "喝一口", en: "A sip" } }, { id: "safe", kind: "safe", label: { zh: "免罪", en: "Safe" } }] });
   ok(t.v().wrote === 0 && !t.v("p1").due && !t.v("p9").due, "another wheel on: it isn't the table's any more");
 
@@ -620,7 +633,7 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
   n.force(5);
   n.wait(4600);
   n.g("p0", "write");
-  for (const p of ["p0", "p1", "p2"]) n.g(p, "put", { slices: [say(`${p}的`), p === "p1" ? { id: "full" } : say(`${p}又`)] });
+  for (const p of ["p0", "p1", "p2"]) n.g(p, "put", { slices: [say(`${p}的`), p === "p1" ? { id: "full" } : say(`${p}又`), say(`${p}再`)] });
   n.wait(1400);
   const full = names(n.v()).indexOf("喝一杯");
   ok(n.v().night!.top?.i === full && !("by" in n.v().night!.top!), "it came up on the wheel before this one: who put it on this one stays a secret");
@@ -644,9 +657,9 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
   ok(w.v().phase === "write", "with nothing in there is nothing to turn over");
   w.g("p1", "put", { slices: [say("唱一句歌")] });
   w.g("p0", "up");
-  ok(w.v().phase === "spin" && w.v().slices.length === 6 && new Set(names(w.v())).size === 6 && names(w.v()).includes("免罪"), `the host doesn't wait: what's in, the way out, and some of ours to make six (${names(w.v()).join(" ")})`);
+  ok(w.v().phase === "spin" && w.v().slices.length === WRITTEN.least && new Set(names(w.v())).size === WRITTEN.least && names(w.v()).includes("免罪") && ["game", "rule", "custom"].every((k) => w.v().slices.some((x) => x.kind === k)), `the host doesn't wait: what's in, the way out, and some of ours to play and to do (${names(w.v()).join(" ")})`);
   w.g("p0", "write");
-  for (const p of ["p0", "p1"]) w.g(p, "put", { slices: [say(`${p}a`), say(`${p}b`)] });
+  for (const p of ["p0", "p1"]) w.g(p, "put", { slices: [say(`${p}a`), say(`${p}b`), say(`${p}c`)] });
   w.wait(3000);
   ok(w.v().phase === "write", "p2 hasn't");
   w.eng.setOnline("p2", false);
@@ -673,8 +686,8 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
   const dry = table(2);
   dry.act("p0", { a: "penalty", text: "做五个深蹲" } as Action);
   dry.g("p0", "write");
-  dry.g("p0", "put", { slices: [{ id: "sip" }, say("甲"), say("乙")] });
-  dry.g("p1", "put", { slices: [say("丙"), say("丁"), say("戊")] });
+  dry.g("p0", "put", { slices: [{ id: "sip" }, say("甲"), say("乙"), say("己")] });
+  dry.g("p1", "put", { slices: [say("丙"), say("丁"), say("戊"), say("庚")] });
   dry.wait(1400);
   dry.force(dry.v().slices.findIndex((x) => x.id === "sip"));
   ok(!/喝/.test(JSON.stringify(dry.pens().at(-1)!.note)), "a table with a penalty of its own is told nothing about drinking");
@@ -686,7 +699,7 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
     let luck = NO_LUCK;
     const said: string[] = [];
     for (const id of list) {
-      const r = withLuck(luck, "阿明", DEFAULT_SLICES.find((x) => x.id === id)!, custom);
+      const r = withLuck(luck, "阿明", ours(id), custom);
       luck = r.luck;
       said.push(r.line ? `${r.line.zh}|${r.line.en}` : "");
     }
@@ -699,15 +712,195 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
   ok([...play(["sip", "sip", "sip", "all"], true)].every((x) => !/喝|drink|round/i.test(x)), "a table with its own penalty is never told it drinks");
 }
 
+/* ---------- 小游戏, 立规矩 (src/data/wheelPlays.ts), and the wheels they are on (src/data/wheelReady.ts) ---------- */
+{
+  const wide = (text: string) => Array.from(text).length;
+  const pays: Pay[] = ["sip", "penalty", ...FORFEITS.map((_, i) => i)];
+  const said = PLAYS.flatMap((p) => pays.map((pay) => ({ p, pay, t: howTo(p, "Kevin", pay) })));
+  ok(new Set(PLAYS.map((p) => p.id)).size === PLAYS.length && new Set(PLAYS.map((p) => p.label.zh)).size === PLAYS.length && PLAYS.every((p) => p.id.startsWith(p.kind === "game" ? "g-" : "r-") && p.id.length <= 16 && playOf(p.id) === p), `${PLAYS.length} games and rules, each one once`);
+  ok(PLAYS.every((p) => wide(p.label.zh) <= 6 && p.label.en.length <= 20 && cutLabel(p.label.en) === p.label.en), "their names fit a slice");
+  const open = said.filter(({ t }) => /[{}]|undefined|NaN/.test(t.zh + t.en));
+  ok(!open.length, `no gap is left open in what they say ${open.slice(0, 2).map((x) => x.p.id)}`);
+  ok(said.every(({ p, pay, t }) => /喝一口|受罚/.test(t.zh) === (typeof pay !== "number") && /takes? (a sip|the penalty)/.test(t.en) === (typeof pay !== "number") && (p.kind !== "rule" || (t.zh.endsWith("管到 Kevin 下次转。") && t.en.endsWith("It holds until Kevin spins again.")))), "both languages say what it costs, and a rule how long it holds");
+  ok(said.filter((x) => x.pay === 0).every(({ t }) => !/喝|酒|drink|sip|beer|wine/i.test(t.zh + t.en)), "nothing else in them is about drinking");
+  const late = said.filter((x) => x.pay === "sip" && (wide(x.t.zh) > 84 || x.t.en.length > 260));
+  ok(!late.length, `short enough to read out ${late.map((x) => `${x.p.id} ${wide(x.t.zh)}/${x.t.en.length}`)}`);
+  ok(said.every(({ p, t }) => durationOf(t) === ({ "g-three": 5, "g-mime": 30 }[p.id] ?? null)), "a countdown under the two that run against the clock, and under no other");
+  ok(said.every(({ t }) => !/[“”’]|\.{4}|。。|\s{2}|[，。：；！？、「」] | [，。：；！？、「」]|[\u4e00-\u9fff]Kevin|Kevin[\u4e00-\u9fff]/.test(t.en + "|" + t.zh.replace(/……/g, ""))), "plain marks only, and a name in Latin letters stands off the Chinese round it");
+  ok(howTo(playOf("g-squat")!, "小美", "sip").zh.startsWith("每人当一种菜。小美先蹲，"), "one in Chinese doesn't");
+  const files = [...PLAYS.map((p) => toyPic(p.toy)), ...OWN_TOYS.map((x) => toyPic(x)), ...BUILT_IN.flatMap((x) => [toyPic(toyOf(x)), toyPic(toyOf(x, true))])].filter((f) => !existsSync(`public${f}`));
+  ok(!files.length, `every slice has its picture ${files}`);
+  ok(payOn(TEN, false, rand) === "sip" && payOn(TEN, true, rand) === "penalty" && typeof payOn([ours("truth"), playSlice(PLAYS[0])], false, rand) === "number", "it costs a sip, or the table's own penalty; with no drink on the wheel a little thing to do");
+
+  // the ready-made wheels: sixteen up, and what waits behind them
+  const keyOf = (x: Slice) => (x.kind === "custom" ? x.label.zh : x.id);
+  for (const p of [...PRESETS, ...SEASONS]) {
+    const words = p.slices.filter((x) => x.kind !== "drink" && x.kind !== "truth" && x.kind !== "dare").map(keyOf);
+    ok(new Set(words).size === words.length && p.slices.filter((x) => x.id === "safe").length === 1 && p.slices.filter((x) => x.id === "again").length === 1 && p.slices.filter((x) => x.kind === "rule").length <= 2, `${p.id}: one 免罪, one 再转一次, nothing to play or to do twice`);
+    ok(p.slices.every((x, i) => keyOf(x) !== keyOf(p.slices[(i + 1) % p.slices.length]) && !(x.kind === p.slices[(i + 1) % p.slices.length].kind && (x.kind === "truth" || x.kind === "dare"))), `${p.id}: no two alike side by side`);
+    const behind = new Set(Object.values(p.more).flatMap((l) => l!.map(keyOf)));
+    const fixed = p.slices.filter((x) => !p.more[x.kind]).map(keyOf);
+    ok(behind.size + fixed.length >= (p.id === "show" ? 50 : 60), `${p.id}: ${behind.size + fixed.length} different things can come up on it`);
+    ok(Object.entries(p.more).every(([kind, l]) => l!.every((x) => x.kind === kind)) && ["drink", "safe", "truth", "dare", "again"].every((k) => !(k in p.more)), `${p.id}: a game makes room for a game, and what does something by itself stays`);
+    const night = deal(p.id, rand);
+    ok(night.length === 16 && night.every((x, i) => x.kind === p.slices[i].kind && (!!p.more[x.kind] || keyOf(x) === keyOf(p.slices[i]))) && new Set(night.filter((x) => p.more[x.kind]).map(keyOf)).size === night.filter((x) => p.more[x.kind]).length, `${p.id}: another night, other games in the same places`);
+  }
+  ok(PRESETS.filter((p) => p.id !== "heavy").concat(SEASONS).every((p) => !p.slices.some((x) => x.id === "g-single") && !p.more.game!.some((x) => x.id === "g-single")), "单身的 is only on the wheel a family isn't shown");
+  ok(!readyOf("sober")!.slices.some((x) => x.kind === "drink") && ["ice", "show"].every((id) => !readyOf(id)!.slices.some((x) => x.kind === "drink")), "no drink on the wheels that say so");
+  {
+    let on = deal("games", rand);
+    let seen: string[] = [];
+    const up = new Set(on.map(keyOf));
+    let bad = 0;
+    for (let k = 0; k < 400; k++) {
+      const i = Math.floor(rand() * 16);
+      const next = swap("games", on, i, seen, rand);
+      if (on[i].kind !== "game" && on[i].kind !== "rule") {
+        if (next) bad++;
+        continue;
+      }
+      if (!next || next.slices[i].kind !== on[i].kind || keyOf(next.slices[i]) === keyOf(on[i]) || on.some((x) => keyOf(x) === keyOf(next.slices[i])) || next.slices.some((x, j) => j !== i && x !== on[j])) bad++;
+      // (everything of its kind is up once before anything comes back)
+      const kin = readyOf("games")!.more[on[i].kind]!;
+      if (next && up.has(keyOf(next.slices[i])) && kin.some((x) => !up.has(keyOf(x)))) bad++;
+      if (next) (on = next.slices), (seen = next.seen), up.add(keyOf(next.slices[i]));
+    }
+    ok(bad === 0 && up.size === PLAYS.length - 1 + 3, `four hundred spins on 小游戏: always something fresh in its place, all ${up.size - 3} of them before any comes back (${bad} went wrong)`);
+  }
+  ok(wasReady(TEN) === "classic" && wasReady([...TEN].reverse()) === null && wasReady(TEN.map((x, i) => (i ? x : { ...x, w: WIDTHS.big }))) === null && wasReady(PRESETS[0].slices) === null, "a phone that kept one of the old ready-made wheels gets today's; one that somebody has changed stays theirs");
+  const mix = wheelOf([{ slice: ours("sip"), by: "a" }], (l) => l);
+  ok(mix.slices.length === WRITTEN.least && mix.by.filter((x) => x === "a").length === 1 && mix.slices.filter((x) => x.kind === "rule").length <= 2 && mix.slices.filter((x) => x.kind === "game").length >= 4, "a thin wheel is filled up with things to play and to do");
+  const thin = Array.from({ length: 300 }, () => wheelOf([{ slice: ours("sip"), by: "a" }], (l) => l.map((x) => ({ x, r: rand() })).sort((p, q) => p.r - q.r).map(({ x }) => x)));
+  ok(new Set(thin.flatMap((w) => w.slices.map((x) => x.id))).size > 40 && thin.every((w) => w.slices.every((x) => !GROWN.includes(x.id))), "...with others every time, and never with the one for grown-ups");
+
+  // the same at an online table
+  type V = Extract<GameView, { id: "wheel" }>;
+  let clock = 1_950_000_000_000;
+  const table = (n: number, up: string[], more: Record<string, unknown> = {}, custom = "") => {
+    const eng = new RoomEngine(freshRoom("PLAY", clock), { now: () => clock, rand } as never);
+    const events: RoomEvent[] = [];
+    const keep = () => void events.push(...eng.flush().events);
+    for (let i = 0; i < n; i++) eng.hello(`p${i}`, `P${i}`, i === 0);
+    const act = (pid: string, a: Action) => (eng.act(pid, a), keep());
+    const g = (pid: string, x: string, o: Record<string, unknown> = {}) => act(pid, { a: "g", g: { x, ...o } });
+    const wait = (ms: number) => ((clock += ms), eng.due(), keep());
+    act("p0", { a: "start", game: "wheel" });
+    if (custom) act("p0", { a: "penalty", text: custom } as Action);
+    if (up.length) g("p0", "slices", { slices: up.map((id) => (playOf(id) ? { id, kind: "game", label: { zh: "别的字", en: "other" } } : ours(id))), ...more });
+    const v = (pid = "p0") => eng.view(pid).game as V;
+    const force = (id: string) => {
+      act(v().turn, { a: "spin", scope: "wheel", index: v().slices.findIndex((x) => x.id === id), delta: 900, duration: 2 });
+      wait(v().revealAt - clock + SHOW + 5);
+    };
+    return { eng, act, g, wait, force, v, pens: () => events.filter((e) => e.k === "penalty") as Extract<RoomEvent, { k: "penalty" }>[], hits: () => Array.from({ length: n }, (_, i) => hitsOf(v().had?.[`p${i}`])).join("") };
+  };
+  const a = table(4, []);
+  ok(a.v().ready === "classic" && a.v().slices.length === 16 && a.v().slices.map((x) => x.kind).join() === PRESETS[0].slices.map((x) => x.kind).join(), "a table starts with 经典, sixteen slices on it");
+
+  // a game that catches one: whoever it is says so, and that's the end of it
+  const up = ["sip", "g-seven", "g-never", "r-me", "r-king", "r-no", "again", "safe"];
+  const t = table(4, up, { ready: "classic" });
+  ok(t.v().slices[1].label.zh === "数七" && t.v().slices[3].kind === "rule", "a game says what it is, whatever a phone calls it");
+  t.force("g-seven");
+  ok(t.v().phase === "prompt" && t.v().promptKind === "game" && t.v().prompt!.zh === howTo(playOf("g-seven")!, "P0", "sip").zh && t.v().play?.id === "g-seven" && t.hits() === "0000", "数七: how it goes is on every phone, and nobody has lost yet");
+  t.wait(300_000);
+  ok(t.v().phase === "prompt", "the table plays as long as it likes");
+  t.g("p2", "in");
+  ok(t.v().phase === "result" && t.pens().at(-1)!.who.join() === "p2" && t.pens().at(-1)!.kind === "sip" && t.pens().at(-1)!.note!.zh === "数七" && t.hits() === "0010", "it caught p2, who says so: a sip, and it counts");
+  t.wait(4600);
+  ok(t.v().phase === "spin" && t.v().turn === "p1" && t.v().news === 1 && t.v().slices[1].kind === "game" && t.v().slices[1].id !== "g-seven" && t.v().slices.every((x, i) => i === 1 || x.id === up[i]), `and a fresh one is in its place for the next turn (${t.v().slices[1].label.zh})`);
+  // one that catches some: everybody for themselves, whoever spun ends it
+  t.force("g-never");
+  t.g("p3", "in");
+  t.g("p0", "in");
+  t.g("p0", "in", { on: false });
+  t.g("p2", "in");
+  ok(t.v().phase === "prompt" && t.v().play!.in.join() === "p3,p2", "我从来没有: one after another says so, and can take it back");
+  t.g("p3", "lost", { who: ["p2"] });
+  ok(t.v().phase === "prompt", "only whoever spun, or the host, says it's over");
+  t.g("p1", "lost", { who: ["p2", "p3", "p3", "nobody"] });
+  ok(t.v().phase === "result" && t.pens().at(-1)!.who.join() === "p2,p3" && t.hits() === "0021", "p1 does: those two");
+  t.wait(4600);
+  // a rule holds till its owner spins again
+  const n = t.pens().length;
+  t.force("r-me"); // p2's
+  ok(t.v().phase === "prompt" && t.v().promptKind === "rule" && t.v().rules!.map((r) => `${r.id}:${r.who}`).join() === "r-me:p2" && t.pens().length === n, "不许说「我」: it holds from now on");
+  t.wait(11_100);
+  ok(t.v().phase === "spin" && t.v().turn === "p3" && t.v().rules!.length === 1, "the next turn comes by itself");
+  t.g("p0", "broke", { rule: "r-me", who: "p1" });
+  t.g("p2", "broke", { rule: "r-me", who: "p1" });
+  ok(t.pens().length === n + 1 && t.pens().at(-1)!.who.join() === "p1" && t.pens().at(-1)!.note!.zh === "不许说「我」" && t.v().phase === "spin" && t.v().turn === "p3" && t.hits() === "0121", "p1 says 我: whoever hears it taps it, once for one slip, and the turn goes on");
+  t.wait(3000);
+  t.g("p0", "broke", { rule: "r-king", who: "p1" });
+  ok(t.pens().length === n + 1, "a rule that doesn't hold can't be broken");
+  const r = t.v().slices.findIndex((x) => x.id === "r-me");
+  ok(r < 0, "a rule that has come up makes room for another one too");
+  t.force("r-king"); // p3's
+  t.g("p3", "done");
+  t.wait(1000);
+  t.force("r-no"); // p0's
+  ok(t.v().rules!.length === RULES_MAX && t.v().rules!.map((x) => x.id).join() === "r-king,r-no", "a third rule: the oldest one goes");
+  t.g("p0", "done");
+  t.wait(1000);
+  ok(t.v().turn === "p1", "p1 is up");
+  for (const who of ["p1", "p2"]) (ok(t.v().turn === who && t.v().rules!.length === 2, `${who}: both hold`), t.force("sip"), t.wait(4600));
+  ok(t.v().turn === "p3" && t.v().rules!.map((x) => x.id).join() === "r-no", "p3 spins again: theirs is over");
+  t.act("p0", { a: "leave" } as Action);
+  ok(t.v("p1").rules!.length === 0, "p0 leaves, and takes theirs along");
+
+  // nobody lost; whoever spun has dropped; a wheel with no drink on it; a table with a penalty of its own
+  const q = table(3, ["sip", "g-seven", "g-never", "safe"]);
+  q.force("g-seven");
+  q.g("p0", "lost", { who: [] });
+  q.wait(1000);
+  ok(q.pens().length === 0 && q.v().phase === "spin" && q.v().turn === "p1" && q.v().slices[1].id === "g-seven" && q.v().news === null, "nobody lost: on to the next; a wheel of somebody's own keeps what is on it");
+  q.force("g-never");
+  q.eng.setOnline("p1", false);
+  q.g("p2", "lost", { who: ["p0"] });
+  ok(q.v().phase === "result" && q.pens().at(-1)!.who.join() === "p0", "whoever spun has dropped: anybody can say how it ended");
+  const s = table(3, ["truth", "g-seven", "g-never", "safe"]);
+  s.force("g-seven");
+  const pay = s.v().play!.pay;
+  ok(typeof pay === "number" && !/喝|受罚/.test(s.v().prompt!.zh), `no drink on the wheel: ${s.v().prompt!.zh}`);
+  s.g("p1", "in");
+  ok(s.pens().at(-1)!.say!.zh === FORFEITS[pay as number].say.zh && s.v().had!.p1.did === 1, "the stamp says what to do, and it counts as something done");
+  s.wait(4600);
+  s.force("truth");
+  s.g("p1", "pass");
+  ok(s.v().phase === "result" && FORFEITS.some((x) => x.say.zh === s.pens().at(-1)!.say?.zh), "and passing a card there is no drink either");
+  const c = table(3, ["sip", "g-never", "r-no", "safe"], {}, "做五个深蹲");
+  c.force("g-never");
+  ok(/受罚/.test(c.v().prompt!.zh) && !/喝/.test(c.v().prompt!.zh), "a table with a penalty of its own pays that");
+  c.g("p0", "lost", { who: ["p0", "p1", "p2"] });
+  ok(c.pens().at(-1)!.kind === "everyone" && c.hits() === "111", "all of them at once is the whole table");
+
+  // 命运点名, 下家, 上家
+  const f = table(4, ["fate", "next", "prev", "safe"]);
+  f.force("next");
+  ok(f.pens().at(-1)!.who.join() === "p1" && sliceLabel(ours("next"), true).zh === "下家罚", "下家喝: whoever spins next");
+  f.wait(4600);
+  f.force("prev");
+  ok(f.v().turn === "p1" && f.pens().at(-1)!.who.join() === "p0", "上家喝: whoever spun before");
+  f.wait(4600);
+  f.eng.setOnline("p3", false);
+  f.force("fate");
+  const names = f.v().fate!;
+  ok(f.v().phase === "fate" && names.why === "pick" && names.list.join() === "p0,p1,p2,p3" && names.wide?.join() === "1,1,1,2", "命运点名: everybody's name comes up, whoever spun too, and the one who has dropped twice as wide");
+  f.wait(TURN_OVER + turn(ringOf(names.wide!), 0, names.speed).time * 1000 + SHOW + 5);
+  ok(f.v().phase === "result" && f.pens().at(-1)!.who.join() === names.list[turn(ringOf(names.wide!), 0, names.speed).index], "and the one it stops on drinks");
+}
+
 /* ---------- 被抽中几次, and 结束 (src/data/wheelNight.ts) ---------- */
 {
-  const slice = (id: string) => DEFAULT_SLICES.find((x) => x.id === id)!;
+  const slice = ours;
   const own: Slice = { id: "own-sing-1", kind: "custom", label: { zh: "唱", en: "Sing" } };
   const four = ["a", "b", "c", "d"];
   const on = (id: string, doer = "a", ids = four) => fallsOn(slice(id), doer, ids)?.join("") ?? "?";
   ok([on("sip"), on("two"), on("full"), on("truth"), on("dare"), on("all"), on("neighbors"), on("neighbors", "c"), on("pick"), on("safe"), on("again")].join() === "a,a,a,a,a,abcd,db,bd,?,,", "whom each slice comes down on, at a table of four");
   ok(fallsOn(own, "b", four)?.join("") === "b" && on("neighbors", "a", ["a", "b"]) === "b" && on("pick", "a", ["a", "b"]) === "b" && on("neighbors", "a", ["a"]) === "a" && on("pick", "a", ["a"]) === "a" && on("all", "a", ["a"]) === "a", "with two it can only be the other one; alone it's theirs");
-  ok(["sip", "neighbors", "truth"].every((id) => namesNext(slice(id), 3)) && !["safe", "again", "all", "pick"].some((id) => namesNext(slice(id), 3)) && !namesNext(slice("sip"), 1), "a second spin says who only where one person does it");
+  ok([on("next"), on("prev"), on("next", "d"), on("prev", "b"), on("fate"), on("next", "a", ["a", "b"]), on("prev", "a", ["a", "b"]), on("next", "a", ["a"]), on("fate", "a", ["a"])].join() === "b,d,a,a,?,b,b,a,a", "下家, 上家: whoever spins next, and whoever spun before; 命运点名: the wheel has to say who");
+  ok(["sip", "neighbors", "truth", "next", "prev"].every((id) => namesNext(slice(id), 3)) && !["safe", "again", "all", "pick", "fate"].some((id) => namesNext(slice(id), 3)) && !namesNext(slice("sip"), 1), "a second spin says who only where one person does it");
+  ok(PLAYS.every((p) => fallsOn(p, "a", four)?.length === 0 && !namesNext(p, 3)), "a game is the whole table's: nobody has lost it yet");
   let had: Hads = {};
   had = landed(had, { slice: slice("neighbors"), doer: "a", who: ["d", "b"], author: "c" });
   had = landed(had, { slice: slice("safe"), doer: "b", who: [] });
@@ -724,6 +917,7 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
   const act = (pid: string, x: string, more: Record<string, unknown> = {}) => (eng.act(pid, { a: "g", g: { x, ...more } }), void eng.flush());
   const wait = (ms: number) => ((clock += ms), eng.due(), void eng.flush());
   eng.act("p0", { a: "start", game: "wheel" });
+  act("p0", "slices", { slices: TEN });
   const v = (pid = "p1") => eng.view(pid).game as V;
   const force = (id: string) => {
     eng.act(v().turn, { a: "spin", scope: "wheel", index: v().slices.findIndex((x) => x.id === id), delta: 900, duration: 2 });
@@ -753,7 +947,7 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
   ok(v().phase === "end" && v().over?.at === at && v().over!.ms > 15_000 && v().over!.ms < 40_000 && v().turn === "p0" && v().result === null && hits() === "3122", `结束: the summary, on every screen from the same moment (${v().over?.ms} ms of play)`);
   act("p0", "skip");
   act("p0", "reset");
-  act("p0", "slices", { slices: DEFAULT_SLICES });
+  act("p0", "slices", { slices: TEN });
   eng.act("p0", { a: "spin", scope: "wheel", index: 1, delta: 900, duration: 2 });
   wait(9000);
   ok(v().phase === "end", "nothing else happens meanwhile");
@@ -769,7 +963,7 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
   act(host, "finish");
   ok(v().over!.ms < 60_000, "the time it stood still doesn't count");
   act(host, "again");
-  ok(v().phase === "spin" && v().night!.spins === 0 && Object.keys(v().had ?? {}).length === 0 && v().slices.length === DEFAULT_SLICES.length, "再来一局: the same wheel, everybody at none");
+  ok(v().phase === "spin" && v().night!.spins === 0 && Object.keys(v().had ?? {}).length === 0 && v().slices.length === TEN.length, "再来一局: the same wheel, everybody at none");
 }
 
 /* ---------- 4. a wheel as a link, and as a code to scan ---------- */
@@ -777,8 +971,16 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
   /** how many dots across its code is */
   const dots = (link: string) => QRCode.create(link, { errorCorrectionLevel: "M" }).modules.size;
   for (const p of [...PRESETS, ...SEASONS]) {
-    for (const scan of [false, true]) ok(isSame(readWheel(packWheel(p.name.zh, p.slices, "zh", scan))!.slices, p.slices), `${p.id} goes through ${scan ? "a code" : "a link"} and is itself again`);
-    ok(p.slices.length >= 8 && p.slices.length <= SLICES_MAX && p.slices.every((x) => Array.from(x.label.zh).length <= 7 && x.label.en.length <= 22), `${p.id}: the words fit their slices`);
+    const later = swap(p.id, p.slices, p.slices.findIndex((x) => x.kind === "game"), [], rand)!.slices;
+    for (const scan of [false, true]) {
+      const back = readWheel(packWheel(p.name.zh, p.slices, "zh", scan))!;
+      ok(isSame(back.slices, p.slices) && back.ready === p.id, `${p.id} goes through ${scan ? "a code" : "a link"} and is itself again`);
+      ok(readWheel(packWheel(p.name.zh, later, "zh", scan, p.id))!.ready === p.id, "... also once something on it has been swapped");
+      const own = readWheel(packWheel(p.name.zh, later, "zh", scan))!;
+      ok(!own.ready && own.slices.every((x, i) => x.kind === later[i].kind && x.label.zh === later[i].label.zh && x.label.en === later[i].label.en && toyOf(x) === toyOf(later[i])), "... and as a wheel of somebody's own, slice by slice");
+      if (scan) ok(dots(wheelLink(p.name.zh, later, "poster", "zh")) <= 49, `... which is a small code too (${dots(wheelLink(p.name.zh, later, "poster", "zh"))} across)`);
+    }
+    ok(p.slices.length === 16 && p.slices.length <= SLICES_MAX && p.slices.every((x) => Array.from(x.label.zh).length <= 7 && x.label.en.length <= 22), `${p.id}: the words fit their slices`);
     ok(p.slices.some((x) => x.kind === "safe") && presetOf(p.slices)?.id === p.id, `${p.id}: has its 免罪, and is itself`);
   }
   ok(dots(wheelLink("", PRESETS[0].slices, "qr", "zh")) <= 37, "a ready-made wheel is a small code");
@@ -786,10 +988,10 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
   ok(out(2026, 12, 14) === "" && out(2026, 12, 21) === "xmas,nye" && out(2026, 12, 26) === "xmas,nye" && out(2026, 12, 27) === "nye" && out(2027, 1, 1) === "nye" && out(2027, 1, 2) === "", "the Christmas and New Year's Eve wheels come and go on their days");
   ok(out(2027, 1, 20) === "cny" && out(2027, 2, 20) === "cny" && out(2027, 2, 21) === "", "so does 过年's");
 
-  const own: Slice[] = [{ ...DEFAULT_SLICES[0], w: WIDTHS.small }, { ...DEFAULT_SLICES[1], label: { zh: "喝一杯啤酒", en: "喝一杯啤酒" } }, ownSlice("dance", { zh: "跳舞", en: "跳舞" }, WIDTHS.big)];
+  const own: Slice[] = [{ ...TEN[0], w: WIDTHS.small }, { ...TEN[1], label: { zh: "喝一杯啤酒", en: "喝一杯啤酒" } }, ownSlice("dance", { zh: "跳舞", en: "跳舞" }, WIDTHS.big)];
   for (const scan of [false, true]) {
     const back = readWheel(packWheel("我们的", own, "zh", scan))!;
-    ok(back.name === "我们的" && back.slices[0].w === WIDTHS.small && back.slices[0].kind === "drink" && back.slices[0].label.en === DEFAULT_SLICES[0].label.en, "a built-in slice keeps its words, its effect and its width");
+    ok(back.name === "我们的" && back.slices[0].w === WIDTHS.small && back.slices[0].kind === "drink" && back.slices[0].label.en === TEN[0].label.en, "a built-in slice keeps its words, its effect and its width");
     ok(back.slices[1].id === "full" && back.slices[1].kind === "drink" && back.slices[1].label.zh === "喝一杯啤酒", "a reworded one its effect and its new words");
     ok(toyOf(back.slices[2]) === "dance" && back.slices[2].kind === "custom" && back.slices[2].w === WIDTHS.big, "one of the table's own its toy and its width");
     ok(!isSame(own, back.slices.slice(0, 2)) && isSame(own.slice(0, 2), back.slices.slice(0, 2)), "and two wheels are the same only when every slice is");
@@ -798,7 +1000,7 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
   // a wheel eight people wrote: ours, ready-made ones and lines of their own, sixteen slices and all of them there
   const say = (zh: string, en = zh) => ownSlice(toyFor(zh), { zh, en });
   const typed = ["学老板开会", "给前任点赞", "说粤语点菜", "唱一句副歌", "夸左边三句", "拍丑照发群", "谁迟到谁喝", "交出遥控器"];
-  const wrote = [...typed.map((x) => say(x)), ...IDEAS.slice(3, 9).map((x) => ownSlice(x.toy, x.label)), { ...DEFAULT_SLICES[5] }, { ...DEFAULT_SLICES[4] }];
+  const wrote = [...typed.map((x) => say(x)), ...IDEAS.slice(3, 9).map((x) => ownSlice(x.toy, x.label)), ours("safe"), ours("all")];
   const link = wheelLink("大家写的转盘", wrote, "poster", "zh");
   const got = readWheel(new URL(link).searchParams.get("c")!)!;
   ok(got.name === "大家写的转盘" && got.slices.length === 16 && got.slices.every((x, i) => x.kind === wrote[i].kind && x.label.zh === wrote[i].label.zh && x.label.en === wrote[i].label.en && toyOf(x) === toyOf(wrote[i])), "a wheel of sixteen, every slice in its own words and with its own toy");
@@ -834,7 +1036,8 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
   const FIRST =
     "唱一句歌|跳十秒舞|讲个冷笑话|模仿一个人|学动物叫|夸左边的人|和左边合影|深蹲十个|用方言说句话|讲件糗事|来段绕口令|走一圈猫步|全桌合唱|单脚站十秒|摆搞怪表情|学左边的人说话|学机器人走路|憋笑十秒|叫对面一声老板|一轮不许说「我」|学一个表情包|唱生日快乐歌|给大家倒一圈水|用屁股写名字|五个俯卧撑|大喊我最棒|假装接老板电话|学猫叫三声|说一个小秘密|和对面击掌|介绍右边的人|夸对面一句|说首本命歌|模仿在座一人|唱句圣诞歌|送左边一样东西|学圣诞老人笑|谢在座一个人|学麋鹿跑一圈|全桌合影|说出你的愿望|说句祝酒词|今年最糗的事|唱你的年度歌|明年想做的事|大喊十秒倒数|今年最后合影|说句吉祥话|发个小红包|学羊叫三声|学亲戚催婚|夸长辈一句|唱句过年的歌|拍张全家福|学春晚主持人";
   ok(KNOWN.join("|").startsWith(FIRST) && new Set(KNOWN).size === KNOWN.length && KNOWN.length <= 128, "the things to do in a code keep their numbers");
-  const missing = [...things.keys()].filter((x) => !KNOWN.includes(x));
+  ok(PLAYED.join(" ").startsWith("g-seven g-kinds g-frog g-chain g-melon g-back g-moves g-shop g-hotpot g-sing g-story g-whisper g-squat g-hands g-nose g-laugh g-freeze g-eyes g-palms g-opposite g-count g-catch g-fingers g-rps g-rpsall g-time g-likely g-have g-never g-lie g-bomb g-hide g-mime g-three g-battery g-screen g-unread g-steps g-match g-glasses g-black g-birthday g-late g-far g-single r-me r-no r-name r-tongue r-meow r-hush r-teeth r-left r-ask r-ghost r-king r-thumb r-own r-mate") && PLAYS.every((p) => PLAYED.includes(p.id)) && PLAYED.length <= 128, "so do the games and the rules: add new ones at the end of PLAYED in wheel/code.ts");
+  const missing = [...THINGS.keys()].filter((x) => !KNOWN.includes(x));
   ok(!missing.length, `every thing to do of ours has a number: add new ones at the end of KNOWN in wheel/code.ts ${missing}`);
 
   // links from before 2026-12-23 are still in people's chats
@@ -858,7 +1061,7 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
     ok(readWheel(code) === null, `a link that is ${what} is no wheel`);
   const odd = readWheel(pack([1, "a\u0000b\nc", [["safe", "<b>免罪</b>", "x", 40], ["truth"], ["__proto__", "hi"], ["own-bomb", "‮abc"]]]))!;
   ok(odd.name === "a b c" && odd.slices[0].w === undefined && odd.slices[0].kind === "safe" && odd.slices[2].kind === "custom" && odd.slices[2].id.startsWith("own-star") && odd.slices[3].label.zh === "abc", "odd words and widths come out plain");
-  ok(OWN_TOYS.every((toy) => toyOf(ownSlice(toy, { zh: "x", en: "x" })) === toy && ownSlice(toy, { zh: "x", en: "x" }).id.length <= 16), "every toy a slice can have is in its id, and the id fits the table's 16");
+  ok(OWN_TOYS.every((toy) => toyOf(ownSlice(toy, { zh: "x", en: "x" })) === toy && toyOf({ id: ownSlice(toy, { zh: "x", en: "x" }).id.slice(0, 16), kind: "custom" }) === toy), "every toy a slice can have is in its id, in the sixteen letters a table keeps of it");
 
   const old: Slice[] = [{ id: "task-impersonate", kind: "custom", label: { zh: "模仿一个人", en: "Impersonate" } }, { id: "task-sing", kind: "custom", label: { zh: "唱两句", en: "唱两句" } }];
   ok(refresh(old)[0].label.en === "Mimic someone" && refresh(old)[1].label.zh === "唱两句", "a wheel kept from before gets today's English, and keeps the table's own words");

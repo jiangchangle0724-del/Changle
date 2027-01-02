@@ -1,6 +1,9 @@
 import type { T } from "../i18n";
 
 export type Heat = 1 | 2 | 3;
+/** What a table looks and sounds like: as hot as its cards, or candlelight while it deals nothing but 走心 (只玩走心, at any heat). */
+export type Look = Heat | "heart";
+export const lookOf = (heat: Heat, heart: boolean | undefined): Look => (heart ? "heart" : heat);
 /**
  * `custom`: the card when the table plays for its own penalty instead of drinks. `love`: it's about love
  * lives, whatever words it uses (每人底线 reads the others off their words: limitsOf). `warm`: 走心, one that

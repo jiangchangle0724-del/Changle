@@ -10,6 +10,7 @@ import { useRoom, useRoomEvent } from "../online/RoomContext";
 import { nightAwards } from "../online/table/nightAwards";
 import { useCrowd } from "../online/table/useCrowd";
 import { useTurning } from "../online/table/useTurning";
+import { knownSeats } from "../online/table/layout";
 import { RoundTable } from "../online/table/RoundTable";
 import { useLastLook } from "../online/table/Serve";
 import { runOf, TableSign } from "../online/table/TableSign";
@@ -62,7 +63,8 @@ export function TvLobby({ room, audio, ask, mirrored, onJoin, onGel }: { room: R
   useLastLook(mirrored ? "" : ".tv-lobby");
   const qr = useQr(inviteLink(code, "qr"));
   const nobody = !room.seats.length;
-  const { crowd, feel, say, wave } = useCrowd(room.seats, room.host, nobody);
+  const known = knownSeats(room);
+  const { crowd, feel, say, wave } = useCrowd(room.seats, room.host, nobody, known);
   const { table, games, at, game, front, place, still, onFront } = useTurning(wave, loadTvView);
   // (a seat that just watches isn't one of the players the game needs)
   const need = Math.max(0, ONLINE_MIN[game.id] - playersOf(room.seats).length);
@@ -166,7 +168,7 @@ export function TvLobby({ room, audio, ask, mirrored, onJoin, onGel }: { room: R
       <NeonSign name={game.name[lang]} sub={game.name[zh ? "en" : "zh"]} lit={still} />
       <div className="tv-table" onPointerDown={() => !ask && !mirrored && setTold(true)}>
         <div inert>
-          <RoundTable ref={table} seats={room.seats} host={room.host} crowd={crowd} watching={!still} games={games} first={at} onFront={onFront} hub={<TableSign code={code} label="" />} stool={nobody ? { label: zh ? "主人坐这里" : "The host's seat" } : undefined} />
+          <RoundTable ref={table} seats={room.seats} host={room.host} known={known} crowd={crowd} watching={!still} games={games} first={at} onFront={onFront} hub={<TableSign code={code} label="" />} stool={nobody ? { label: zh ? "主人坐这里" : "The host's seat" } : undefined} />
         </div>
       </div>
       {nobody && onJoin && (

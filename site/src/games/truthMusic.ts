@@ -1,19 +1,19 @@
 /**
  * The table's own soundtrack on one phone (with the site's music on): a low groove under the game
  * that follows the heat, candlelight for mild, something slinkier for spicy and a slow heartbeat for
- * 特辣. It holds the site's music while it plays (as the Punchline show does), sits back while the
+ * 特辣; while only 走心 is dealt, a music box. It holds the site's music while it plays (as the Punchline show does), sits back while the
  * bottle spins, as if the room held its breath, and opens up again when the bottle stops.
  */
 import { bus, type Bus } from "../lib/audio/engine";
 import { chord, holdBackground, line, playStep, v, type Style } from "../lib/music";
-import type { Heat } from "../data/truthDare";
+import type { Look } from "../data/truthDare";
 
 const N = null;
 /** under the table's talk: a little below the site's own music */
 const QUIET = 0.8;
 const rest = () => [N, N, N, N, N, N, N, N, N, N, N, N, N, N, N, N];
 
-export const BEDS: Record<Heat, Style> = {
+export const BEDS: Record<Look, Style> = {
   // candlelight: brushed rim clicks, a soft kick, warm major sevenths
   1: {
     bpm: 76,
@@ -79,18 +79,48 @@ export const BEDS: Record<Heat, Style> = {
     crackle: true,
     gain: 0.4,
   },
+  // 只玩走心: a music box over an electric piano, no drums but a soft heartbeat at the top of each bar
+  heart: {
+    bpm: 66,
+    swing: 0.06,
+    kick: v("-..-............"),
+    bass: [
+      line("G2 . . . . . . . D3 . . . . . . ."),
+      line("F#2 . . . . . . . D3 . . . . . . ."),
+      line("E2 . . . . . . . B2 . . . . . . ."),
+      line("C2 . . . . . . . G2 . . . . . . ."),
+    ],
+    bassLen: 7,
+    chords: {
+      inst: "ep",
+      prog: [chord("B3", "D4", "F#4", "A4"), chord("A3", "D4", "F#4"), chord("G3", "B3", "D4", "F#4"), chord("G3", "B3", "C4", "E4")],
+      hits: [[0, 16]],
+      peak: 0.036,
+    },
+    lead: {
+      inst: "musicbox",
+      bars: [
+        line(". . . . D5 . . . B4 . . . A4 . . ."),
+        line(". . . . D5 . . . F#4 . . . . . . ."),
+        line(". . . . B4 . . . G4 . . . F#4 . . ."),
+        line(". . . . E5 . D5 . B4 . . . . . . ."),
+      ],
+      peak: 0.045,
+    },
+    gain: 0.34,
+  },
 };
 
 export type Bed = {
   /** Change the groove at the next bar. */
-  heat: (h: Heat) => void;
+  heat: (h: Look) => void;
   /** Sit back (the bottle is spinning) or come forward again. */
   hush: (on: boolean) => void;
   stop: () => void;
 };
 
 /** Start the soundtrack, or null when sound is off. */
-export function startBed(first: Heat): Bed | null {
+export function startBed(first: Look): Bed | null {
   const b: Bus | null = bus();
   if (!b) return null;
   const release = holdBackground();

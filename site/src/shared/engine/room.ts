@@ -61,8 +61,10 @@ export type RoomData = {
   /** the same in both languages (RoomView.penaltyBoth) */
   penaltyBoth?: T;
   front: number;
-  /** who the host has put where they really sit (RoomView.placed) */
+  /** who is known to sit where, as a clock goes round the table (RoomView.placed) */
   placed?: string[];
+  /** 报数: who has counted off so far (RoomView.line) */
+  line?: string[];
   /** the host is off at a game's own page with the others, and somebody here has the table meanwhile: whose it is again once back */
   lent?: string;
   game: { id: GameId; s: unknown } | null;
@@ -136,6 +138,8 @@ const STILL_AFTER = 10 * 60_000;
 const HOST_GRACE = 25_000;
 /** A seat left by 回大厅 is kept this long, as if its phone had only dropped: sometimes it was a slip (Steve, 2026-12-24). */
 const LEAVE_GRACE = 30_000;
+/** 报数: every phone waits for the next one to say so this long; then the host has wandered off, and nobody waits any more */
+const COUNT_MS = 75_000;
 /** What the host has a hand on, or has only just put at the front, stays there this long before somebody's 想玩 turns the table. */
 const HANDS_OFF = 4000;
 /** And one person's 想玩 turns it this often at most, however quickly they change their mind. */
@@ -544,6 +548,7 @@ export class RoomEngine {
   private presence(pid: string, on: boolean) {
     const g = this.gameDef();
     if (g && this.d.game) g.def.presence?.(this.d.game.s, pid, on, this.api());
+    this.recount();
   }
 
   /**
@@ -637,6 +642,7 @@ export class RoomEngine {
     const g = this.gameDef();
     d.seats = d.seats.filter((s) => s.id !== pid);
     if (g && d.game) g.def.leave?.(d.game.s, pid, this.api());
+    this.recount();
     this.event({ k: "left", pid, ...(voted ? { voted: true as const } : {}) });
     this.handOn(pid);
     // the last one out ends the game, except one a big screen runs (the DJ booth plays on)
@@ -715,6 +721,7 @@ export class RoomEngine {
           if (a.on) g.def.leave?.(d.game.s, target.id, this.api());
           else g.def.join?.(d.game.s, target.id, this.api());
         }
+        this.recount();
         this.out.changed = true;
         return;
       }
@@ -727,6 +734,7 @@ export class RoomEngine {
         const g = this.gameDef();
         d.seats = d.seats.filter((s) => s.id !== a.pid);
         if (g && d.game) g.def.leave?.(d.game.s, a.pid, this.api());
+        this.recount();
         this.out.kicked.push(a.pid);
         this.event({ k: "left", pid: a.pid });
         this.voteHeard();
@@ -783,9 +791,49 @@ export class RoomEngine {
         // order, and turns, rings and rounds all go by it. Never under a game that isn't ready for it
         const list: unknown[] = Array.isArray(a.order) ? a.order : [];
         const here = this.players();
-        if (!host || list.length !== here.length || !here.every((s) => list.includes(s.id))) return;
-        if (d.game && !this.gameDef()?.def.reseat?.(d.game.s)) return;
-        this.sit(here.map((s) => s.id).sort((p, q) => list.indexOf(p) - list.indexOf(q)));
+        if (!host || list.length !== here.length || !here.every((s) => list.includes(s.id)) || !this.mayMove()) return;
+        this.uncount();
+        this.sit(here.map((s) => s.id).sort((p, q) => list.indexOf(p) - list.indexOf(q)), true);
+        return;
+      }
+      /* 报数 (Jan 1; Steve, after a party: 左边右边都很不明确): everybody says "here" in turn, on their own phone, each on the right of
+         the one before, and the table sits as the room does, in every game from then on. The host starts it, may say it for
+         somebody who isn't holding their phone, and may leave it at that */
+      case "line": {
+        if (!host) return;
+        if (a.on === false) this.uncount();
+        else if (this.players().length > 2 && this.mayMove()) this.counting(this.players().some((s) => s.id === pid) ? [pid] : []);
+        this.out.changed = true;
+        return;
+      }
+      case "here": {
+        const who = host && typeof a.who === "string" ? a.who : pid;
+        // (`after`: whom they say they sit beside. Two at once: the second of them is beside somebody else by now)
+        if (!d.line || d.line.includes(who) || !this.players().some((s) => s.id === who) || (a.after ?? "") !== (d.line[d.line.length - 1] ?? "")) return;
+        this.counting([...d.line, who]);
+        this.out.changed = true;
+        return;
+      }
+      case "oops": {
+        if (!d.line?.length || (d.line[d.line.length - 1] !== pid && !host)) return;
+        this.counting(d.line.slice(0, -1));
+        this.out.changed = true;
+        return;
+      }
+      case "seated": {
+        if (!host || !d.line) return;
+        this.counted();
+        this.out.changed = true;
+        return;
+      }
+      /* somebody who came after that says who is on their left: as a clock goes, that is who comes after them (nobody named: between the last and the first) */
+      case "beside": {
+        if (!this.late().includes(pid) || !this.maySqueeze()) return;
+        const known = (d.placed ?? []).filter((id) => id !== pid);
+        const i = typeof a.of === "string" ? known.indexOf(a.of) : -1;
+        // (before the first is after the last: the first of them stays the first)
+        known.splice(i > 0 ? i : known.length, 0, pid);
+        this.sit(known, false);
         return;
       }
       case "look": {
@@ -1234,6 +1282,7 @@ export class RoomEngine {
     const def = GAMES[id] as GameDef<unknown>;
     this.clearGameTimers();
     this.clearTimer("wish");
+    this.uncount();
     this.finishPlay();
     d.strokes = [];
     this.out.strokesReset = true;
@@ -1266,6 +1315,8 @@ export class RoomEngine {
     else this.out.changed = true;
     this.lightAct = false;
     this.quietAct = false;
+    // (the game has gone on, from a page that knows nothing of it: nobody counts off over that)
+    if (this.d.line && !this.mayMove()) this.uncount();
   }
 
   /** A line or a sound (or, from somebody kept quiet, anything thrown about for fun) that the host doesn't want now: this game's own move, by its name. */
@@ -1358,6 +1409,11 @@ export class RoomEngine {
         this.filmDue();
         continue;
       }
+      if (ready.key === "line") {
+        // (nobody has said anything for a good while: every phone is waiting for it)
+        this.d.line = undefined;
+        continue;
+      }
       if (ready.key === "vote") {
         // (time's up. Of somebody who isn't here: whatever most of those who answered said; of somebody who is, it takes more than half)
         const v = this.d.vote;
@@ -1441,7 +1497,7 @@ export class RoomEngine {
       penalty: d.penalty,
       ...(d.penaltyBoth ? { penaltyBoth: d.penaltyBoth } : {}),
       front: d.front,
-      ...(this.placed() ? { placed: true } : {}),
+      ...this.seatView(),
       playing: d.game?.id ?? null,
       screens: d.screens ?? 0,
       ...(d.mute ? { mute: true } : {}),
@@ -1452,6 +1508,11 @@ export class RoomEngine {
       ...(!d.game && d.night?.games.length ? { night: this.nightView(d.night) } : {}),
       v: d.v,
     };
+  }
+
+  private seatView(): Pick<RoomView, "placed" | "line" | "late"> {
+    const late = this.d.line || !this.maySqueeze() ? [] : this.late();
+    return { ...(this.placed() ? { placed: true } : {}), ...(this.d.line ? { line: this.d.line } : {}), ...(late.length ? { late } : {}) };
   }
 
   private nightView(n: NightView): NightView {
@@ -1609,17 +1670,68 @@ export class RoomEngine {
     this.penalty(p.who, p.kind, p.note, { buddy: p.buddy, say: p.say, times: p.times, much: p.much, glass: p.glass, quiet: p.quiet });
   }
 
-  /** Everyone where they really sit: `order` is all the players, as a clock goes round the table. */
-  private sit(order: string[]) {
+  /* ---------------- who really sits beside whom ---------------- */
+
+  /** The seats, where they really are: `order`, as a clock goes round the table; whoever isn't in it comes after them, and is asked. `all`: the whole table has been, not one newcomer. */
+  private sit(order: string[], all: boolean) {
     const d = this.d;
     const here = this.players();
-    d.seats = [...order.map((id) => here.find((s) => s.id === id)!), ...d.seats.filter((s) => s.watch)];
     d.placed = order;
+    d.seats = [...order.flatMap((id) => here.find((s) => s.id === id) ?? []), ...here.filter((s) => !order.includes(s.id)), ...d.seats.filter((s) => s.watch)];
+    const g = this.gameDef();
+    if (g && d.game) g.def.reseated?.(d.game.s, this.api(), all);
     this.out.changed = true;
   }
-  /** Whether everyone at the table has been put where they really sit. */
+  /** Who is known to sit where, of those who are here; nobody, while it is only one of them. */
+  private seated() {
+    const here = this.players();
+    const known = (this.d.placed ?? []).filter((id) => here.some((s) => s.id === id));
+    return known.length > 1 ? known : [];
+  }
+  /** Whether that is everyone at the table (somebody whose phone is away is asked when it is back). */
   private placed() {
-    return !!this.d.placed && this.players().every((s) => this.d.placed!.includes(s.id));
+    const known = this.seated();
+    return known.length > 0 && this.players().every((s) => known.includes(s.id) || !s.on);
+  }
+  /** Who has sat down since, and hasn't said where. */
+  private late() {
+    const known = this.seated();
+    return known.length ? this.players().flatMap((s) => (known.includes(s.id) ? [] : s.id)) : [];
+  }
+  /** Whether the whole table may change seats now, and whether one newcomer may be put between two of them. */
+  private mayMove() {
+    return !this.d.game || !!this.gameDef()?.def.reseat?.(this.d.game.s);
+  }
+  private maySqueeze() {
+    const def = this.gameDef()?.def;
+    return !this.d.game || !!(def?.squeeze ?? def?.reseat)?.(this.d.game.s);
+  }
+
+  /** 报数, so far. Everyone who is here has said so: that was it. */
+  private counting(line: string[]) {
+    this.d.line = line;
+    this.setTimer("line", this.h.now() + COUNT_MS);
+    if (line.length > 1 && this.players().every((s) => line.includes(s.id) || !s.on)) this.counted();
+  }
+  /** They sit in that order from now on (one of them alone says nothing). */
+  private counted() {
+    const line = this.d.line ?? [];
+    this.uncount();
+    // (they counted to the right, and the seats go as a clock does, to the left)
+    if (line.length < 2) return;
+    this.sit([line[0], ...line.slice(1).reverse()], true);
+    this.event({ k: "seated" });
+  }
+  private uncount() {
+    this.d.line = undefined;
+    this.clearTimer("line");
+  }
+  /** Somebody has gone, or their phone has: they aren't in it, and it may have been them the others were waiting for. */
+  private recount() {
+    const line = this.d.line;
+    if (!line) return;
+    const left = line.filter((id) => this.players().some((s) => s.id === id));
+    if (left.length !== line.length || this.players().every((s) => left.includes(s.id) || !s.on)) this.counting(left);
   }
 
   /** The seats in the games: everyone at the table except those just watching. */
@@ -1667,10 +1779,7 @@ export class RoomEngine {
       isHost: (pid: string) => pid === this.d.host,
       nameOf: (pid: string) => this.d.seats.find((s) => s.id === pid)?.name ?? "",
       placed: this.placed(),
-      sit: (order: string[]) => {
-        const here = this.players();
-        if (order.length === here.length && here.every((s) => order.includes(s.id))) this.sit(order);
-      },
+      seated: this.seated(),
       isOwner: (pid: string) => this.d.seats.some((s) => s.id === pid && !!s.owner),
       anyDay: !!h.anyDay,
       next: (after, among) => step(after, among, 1),

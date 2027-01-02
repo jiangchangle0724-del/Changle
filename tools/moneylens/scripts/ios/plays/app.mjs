@@ -41,11 +41,14 @@ export default async (h) => {
   h.check(await h.seen(".spend-pick", 30000), "and the home is there again");
   await still();
 
-  // ---- the look round, asked for from 更多: the page scrolls in a box here, and not as it does in Safari
+  // ---- the look round, asked for from 更多: the page scrolls in a box here, and not as it does in Safari. (In here it speaks the
+  // phone's own language until it is told another: what was chosen in Safari stayed there)
   h.check(!(await h.js("!!document.querySelector('.tour')")), "nobody is shown round a second time");
   await h.tap(".nav-more");
   await h.seen(".sheet", 15000);
   await h.wait(1500);
+  await h.tap(".sheet .language button:first-child");
+  h.check(await h.until("[...document.querySelectorAll('.sheet .nav-item')].some((one) => one.textContent.startsWith('怎么用'))", 6000), "in Chinese, when that is pressed");
   await h.js("([...document.querySelectorAll('.sheet .nav-item')].find((one) => one.textContent.startsWith('怎么用')).click(), 1)");
   await goRound(h, "round");
   await pressThere(h);

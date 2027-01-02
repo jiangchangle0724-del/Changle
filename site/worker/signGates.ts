@@ -9,6 +9,9 @@
  *     it knows get in till tomorrow, so guessing gets nowhere and doesn't shut her out
  *   - from one network, phones that aren't known: sixty codes and a hundred and fifty tries an hour
  *     (thirty guests signing up at one party, twice over)
+ *   - and of what everybody has in a day, one network gets three quarters at most (most of it is one big
+ *     party's Wi-Fi): past that its newcomers wait till tomorrow, or come in with Google, as all do when
+ *     the site's share is used up
  *   - new accounts from one network, by code or with Google: sixty a day
  *   - of the mails Resend sends in a day (MAILS_A_DAY, a hundred on its free plan, for the whole site):
  *     six in ten may go to addresses with no account yet, and all but fifteen to phones that aren't
@@ -37,6 +40,10 @@ export const GATES = {
   /** codes asked for, and codes typed, from one network */
   net: { max: 60, ms: HOUR },
   tries: { max: 150, ms: HOUR },
+  /** codes asked for in a day from one network, by phones that aren't known: three quarters of `strangers` (sharing a mail plan's: `share`) */
+  netDay: { max: 45, ms: DAY },
+  /** songs looked for on YouTube that nobody has looked for lately, from one network: the key has about a hundred a day for everybody */
+  songs: { max: 75, ms: DAY },
   /** new accounts from one network */
   joins: { max: 60, ms: DAY },
   /** wrong codes for one address, from phones it doesn't know */
@@ -56,7 +63,7 @@ export function gateTables(sql: Sql) {
 const row = (sql: Sql, k: string, now: number) => sql.exec(`SELECT n, until FROM gates WHERE k = ? AND until > ?`, k, now).toArray()[0];
 
 /** A gate's part of the site's mails for a day, when it may send more (or fewer) than a hundred. */
-export const share = (gate: "strangers" | "unknown", mails: unknown): number => Math.floor((GATES[gate].max / 100) * (Number(mails) > 0 ? Number(mails) : 100));
+export const share = (gate: "strangers" | "unknown" | "netDay", mails: unknown): number => Math.floor((GATES[gate].max / 100) * (Number(mails) > 0 ? Number(mails) : 100));
 
 /** Whether this gate is shut for `who`, without counting this one. */
 export function shut(sql: Sql, gate: Gate, who: string, now = Date.now(), max: number = GATES[gate].max): boolean {

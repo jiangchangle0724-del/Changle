@@ -1,154 +1,19 @@
 import type { Heat } from "../../data/truthDare";
-import { DEFAULT_SLICES, IDEAS, widthOf, type Slice } from "../../data/wheel";
+import { IDEAS, widthOf, type Slice } from "../../data/wheel";
+import { PRESETS, readyOf, refresh, SEASONS, type Ready, type ReadyId } from "../../data/wheelReady";
 import type { T } from "../../i18n";
 import { homeSeason } from "../../router";
 import type { Toy } from "./looks";
 
-export { IDEAS };
+export { IDEAS, PRESETS, refresh, SEASONS };
 
 /**
- * 命运转盘 · the wheels a table can put on: the ready-made ones, the things to do a slice can say, and
- * the ones this phone keeps. (A wheel as a link or a code to scan: code.ts.)
+ * 命运转盘 · the wheels a table can put on, on this phone: the ready-made ones that are out today (what is on them:
+ * data/wheelReady.ts), and the ones this phone keeps. (A wheel as a link or a code to scan: code.ts.)
  */
 
-const s = (id: string, zh: string, en: string, kind: Slice["kind"] = "custom"): Slice => ({ id, label: { zh, en }, kind });
-const SIP = DEFAULT_SLICES.find((x) => x.id === "sip")!;
-const built = (id: string) => ({ ...(DEFAULT_SLICES.find((x) => x.id === id) ?? SIP) });
-
-export type Preset = { id: "classic" | "sober" | "heavy" | "ice" | "show" | "xmas" | "nye" | "cny"; name: T; blurb: T; /** the line for a table with a penalty of its own */ dry?: T; slices: Slice[] };
-
-/**
- * Each goes on with one tap and can be changed from there. A written slice is a thing to do (it lands
- * as its own stamp); the drinking ones are the built-in kinds, so a table that plays for its own
- * penalty (设置里的自定义惩罚) sees them in those words.
- */
-export const PRESETS: Preset[] = [
-  { id: "classic", name: { zh: "经典", en: "Classic" }, blurb: { zh: "喝的、问的、做的都有", en: "Drinks, questions, dares" }, dry: { zh: "罚的、问的、做的都有", en: "Penalties, questions, dares" }, slices: DEFAULT_SLICES },
-  {
-    id: "sober",
-    name: { zh: "清醒局", en: "Sober" },
-    blurb: { zh: "一口酒都没有", en: "Not a drop" },
-    slices: [
-      built("truth"),
-      s("task-sing", "唱一句歌", "Sing a line"),
-      built("dare"),
-      s("task-animal", "学动物叫", "Animal sound"),
-      built("safe"),
-      s("task-compliment", "夸左边的人", "Praise your left"),
-      built("truth"),
-      s("task-squats", "深蹲十个", "Ten squats"),
-      built("again"),
-      s("task-impersonate", "模仿一个人", "Mimic someone"),
-      built("dare"),
-      s("task-joke", "讲个冷笑话", "Tell a bad joke"),
-    ],
-  },
-  {
-    id: "ice",
-    name: { zh: "破冰", en: "Icebreaker" },
-    blurb: { zh: "刚认识的人先玩这个", en: "For people who just met" },
-    slices: [
-      built("truth"),
-      s("own-star-i1", "和对面击掌", "High-five across"),
-      s("own-joke-i2", "讲件糗事", "An oops story"),
-      s("own-photo-i3", "和左边合影", "Selfie, your left"),
-      built("safe"),
-      s("own-mimic-i4", "介绍右边的人", "Introduce your right"),
-      s("own-animal-i5", "学动物叫", "Animal sound"),
-      built("truth"),
-      s("own-praise-i6", "夸对面一句", "Praise one across"),
-      built("again"),
-      s("own-sing-i7", "说首本命歌", "Name your song"),
-    ],
-  },
-  {
-    id: "show",
-    name: { zh: "才艺秀", en: "Showtime" },
-    blurb: { zh: "又唱又跳又演", en: "Sing it, dance it, act it" },
-    slices: [
-      s("own-sing-s1", "唱一句歌", "Sing a line"),
-      s("own-dance-s2", "跳十秒舞", "Dance ten seconds"),
-      s("own-mimic-s3", "模仿在座一人", "Mimic someone here"),
-      s("own-sing-s4", "全桌合唱", "All sing"),
-      built("safe"),
-      s("own-joke-s5", "讲个冷笑话", "Tell a bad joke"),
-      s("own-dance-s6", "走一圈猫步", "One catwalk lap"),
-      s("own-animal-s7", "学猫叫三声", "Meow three times"),
-      built("again"),
-      s("own-star-s8", "来段绕口令", "Tongue twister"),
-      s("own-photo-s9", "摆搞怪表情", "Silliest face"),
-    ],
-  },
-  {
-    id: "heavy",
-    name: { zh: "猛局", en: "Heavy" },
-    blurb: { zh: "酒多话少，免罪只有一格", en: "More drinking, one Safe" },
-    dry: { zh: "罚多话少，免罪只有一格", en: "More penalties, one Safe" },
-    slices: [built("sip"), built("two"), built("full"), built("all"), built("neighbors"), built("pick"), built("dare"), built("safe"), built("sip"), built("again")],
-  },
-];
-
-/** The ones that come out for a few days a year, at the front of the shelf. */
-export const SEASONS: Preset[] = [
-  {
-    id: "xmas",
-    name: { zh: "圣诞", en: "Christmas" },
-    blurb: { zh: "只摆到 26 号", en: "Here till the 26th" },
-    slices: [
-      s("own-sing-x1", "唱句圣诞歌", "Sing a carol"),
-      built("truth"),
-      s("own-gift-x2", "送左边一样东西", "Give your left a gift"),
-      s("own-mimic-x3", "学圣诞老人笑", "Ho ho ho like Santa"),
-      built("safe"),
-      s("own-praise-x4", "谢在座一个人", "Thank someone here"),
-      built("dare"),
-      s("own-dance-x5", "学麋鹿跑一圈", "One reindeer lap"),
-      built("again"),
-      s("own-photo-x6", "全桌合影", "Group photo"),
-      s("own-star-x7", "说出你的愿望", "Say your wish aloud"),
-    ],
-  },
-  {
-    id: "nye",
-    name: { zh: "跨年", en: "New Year's Eve" },
-    blurb: { zh: "倒数之前先转几把", en: "A few spins before midnight" },
-    slices: [
-      s("own-nye-n1", "说句祝酒词", "Make a toast"),
-      s("own-joke-n2", "今年最糗的事", "Your worst moment"),
-      built("truth"),
-      s("own-praise-n3", "谢在座一个人", "Thank someone here"),
-      built("safe"),
-      s("own-sing-n4", "唱你的年度歌", "Your song of the year"),
-      s("own-star-n5", "明年想做的事", "One wish for next year"),
-      built("again"),
-      s("own-nye-n6", "大喊十秒倒数", "Shout a countdown"),
-      built("all"),
-      s("own-photo-n7", "今年最后合影", "Last photo of the year"),
-      built("dare"),
-    ],
-  },
-  {
-    id: "cny",
-    name: { zh: "过年", en: "Lunar New Year" },
-    blurb: { zh: "吉祥话、小红包、学羊叫", en: "Lucky words and red packets" },
-    slices: [
-      s("own-cny-c1", "说句吉祥话", "A lucky wish"),
-      s("own-gift-c2", "发个小红包", "A tiny red packet"),
-      built("truth"),
-      s("own-animal-c3", "学羊叫三声", "Bleat three times"),
-      built("safe"),
-      s("own-mimic-c4", "学亲戚催婚", "Play the nosy aunt"),
-      s("own-praise-c5", "夸长辈一句", "Praise an elder"),
-      built("again"),
-      s("own-sing-c6", "唱句过年的歌", "Sing a New Year song"),
-      s("own-photo-c7", "拍张全家福", "Family photo"),
-      s("own-joke-c8", "学春晚主持人", "Host the big gala"),
-      built("dare"),
-    ],
-  },
-];
-/** Which of them are out today, on this phone's clock. (New Year's Eve and 过年 come and go with the home page's own.) */
-export function seasonWheels(today: Date): Preset[] {
+/** Which of the seasons' are out today, on this phone's clock. (New Year's Eve and 过年 come and go with the home page's own.) */
+export function seasonWheels(today: Date): Ready[] {
   const at = homeSeason(today);
   const xmas = today.getMonth() === 11 && today.getDate() >= 15 && today.getDate() <= 26;
   return SEASONS.filter((p) => (p.id === "xmas" ? xmas : p.id === at));
@@ -159,34 +24,25 @@ let made = 0;
 export const ownSlice = (toy: Toy, label: T, w?: number): Slice => ({ id: `own-${toy}-${(made = (made + 1) % 1000).toString(36)}`, kind: "custom", label: { ...label }, ...(w && w !== 1 ? { w } : {}) });
 
 const same = (a: readonly Slice[], b: readonly Slice[]) => a.length === b.length && a.every((x, i) => x.id === b[i].id && x.kind === b[i].kind && x.label.zh === b[i].label.zh && x.label.en === b[i].label.en && widthOf(x) === widthOf(b[i]));
-
-/** Which ready-made wheel a list of slices still is, if any. */
-export const presetOf = (list: readonly Slice[]) => [...PRESETS, ...SEASONS].find((p) => same(p.slices, list)) ?? null;
-
-/** What the wheel on the screen is called: one the table `wrote`, a ready-made one, one this phone keeps, or just the table's own. */
-export function wheelName(list: readonly Slice[], wrote = false): T {
-  if (wrote) return { zh: "大家写的转盘", en: "Everyone's wheel" };
-  const ready = presetOf(list);
-  if (ready) return { zh: `${ready.name.zh}转盘`, en: `${ready.name.en} wheel` };
-  const mine = loadMine().find((w) => same(w.slices, list));
-  return mine ? { zh: mine.name, en: mine.name } : { zh: "我们的转盘", en: "Our own wheel" };
-}
 export const isSame = same;
 
-/** A wheel kept by an older version of the page, its ready-made slices in today's words. */
-export function refresh(list: readonly Slice[]): Slice[] {
-  const now = new Map([...PRESETS.flatMap((p) => p.slices), ...DEFAULT_SLICES].map((x) => [x.id, x]));
-  return list.map((x) => {
-    const n = now.get(x.id);
-    return n && n.label.zh === x.label.zh ? { ...x, label: { ...n.label } } : x;
-  });
+/** Which ready-made wheel a list of slices is, slice by slice, if any. */
+export const presetOf = (list: readonly Slice[]) => [...PRESETS, ...SEASONS].find((p) => same(p.slices, list)) ?? null;
+
+/** What the wheel on the screen is called: one the table `wrote`, a `ready`-made one, one this phone keeps, or just the table's own. */
+export function wheelName(list: readonly Slice[], wrote = false, ready?: ReadyId | null): T {
+  if (wrote) return { zh: "大家写的转盘", en: "Everyone's wheel" };
+  const p = readyOf(ready) ?? presetOf(list);
+  if (p) return { zh: `${p.name.zh}转盘`, en: `${p.name.en} wheel` };
+  const mine = loadMine().find((w) => same(w.slices, list));
+  return mine ? { zh: mine.name, en: mine.name } : { zh: "我们的转盘", en: "Our own wheel" };
 }
 
 /* ---------- the ones this phone keeps ---------- */
 
 /** What a wheel may be called, and how many slices the maker puts on one. */
 export const NAME_MAX = 16;
-export const SLICES_MAX = 12;
+export const SLICES_MAX = 20;
 
 export type SavedWheel = { id: string; name: string; slices: Slice[]; heat: Heat };
 const MINE_KEY = "lazysusan.wheel.mine.v1";
