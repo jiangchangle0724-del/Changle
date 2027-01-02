@@ -1,5 +1,5 @@
 import type { T } from "../i18n";
-import { PLAYS, type Play } from "./wheelPlays";
+import { GROWN, PLAYS, type Play } from "./wheelPlays";
 
 export type Slice = {
   id: string;
@@ -253,7 +253,7 @@ const FILL = ["game", "custom", "game", "rule", "custom", "game", "custom"] as c
 export function wheelOf<W>(put: readonly { slice: Slice; by: W }[], shuffle: <X>(list: X[]) => X[]): { slices: Slice[]; by: (W | null)[] } {
   const all: { slice: Slice; by: W | null }[] = [...put, { slice: ours("safe"), by: null }];
   const more = {
-    game: shuffle(PLAYS.filter((p) => p.kind === "game").map(playSlice)),
+    game: shuffle(PLAYS.filter((p) => p.kind === "game" && !GROWN.includes(p.id)).map(playSlice)),
     rule: shuffle(PLAYS.filter((p) => p.kind === "rule").map(playSlice)),
     custom: shuffle(IDEAS.map((x): Slice => ({ id: `own-${x.toy}`, kind: "custom", label: { ...x.label } }))),
   };

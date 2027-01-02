@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Sheet } from "../../components/Sheet";
 import type { Heat } from "../../data/truthDare";
 import { BUILT_IN, labelRoom, ours, playSlice, sliceLabel, WIDTHS, widthOf, type Slice } from "../../data/wheel";
-import { PLAYS } from "../../data/wheelPlays";
+import { GROWN, PLAYS } from "../../data/wheelPlays";
 import { copyOf, deal, type ReadyId } from "../../data/wheelReady";
 import type { T } from "../../i18n";
 import { MembersAi } from "../../member/MembersAi";
@@ -210,7 +210,7 @@ export function WheelShop({ open, onClose, slices, ready: on = null, onUse, onWr
     const w = cur && widthOf(cur) !== 1 ? { w: cur.w } : {};
     if (shown === "ours") return BUILT_IN.map((x) => ({ key: x.id, toy: toyOf(x, custom), text: label(x), on: cur.id === x.id, pick: () => put({ ...ours(x.id), ...w }) }));
     if (shown === "do") return IDEAS.map((x) => ({ key: x.label.en, toy: x.toy, text: tr(x.label), on: cur.kind === "custom" && cur.label.zh === x.label.zh, pick: () => put(ownSlice(x.toy, x.label as T, cur.w)) }));
-    return PLAYS.filter((x) => x.kind === shown).map((x) => ({ key: x.id, toy: x.toy as Toy, text: tr(x.label), on: cur.id === x.id, pick: () => put({ ...playSlice(x), ...w }) }));
+    return PLAYS.filter((x) => x.kind === shown && !(family && GROWN.includes(x.id) && cur.id !== x.id)).map((x) => ({ key: x.id, toy: x.toy as Toy, text: tr(x.label), on: cur.id === x.id, pick: () => put({ ...playSlice(x), ...w }) }));
   };
   const save = () => {
     const list = written.map((x) => ({ ...x, label: { zh: x.label.zh.trim(), en: x.label.en.trim() } }));

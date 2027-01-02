@@ -1,6 +1,6 @@
 import type { T } from "../i18n";
 import { BUILT_IN, IDEAS, ours, playSlice, RETIRED, widthOf, type OwnToy, type Slice } from "./wheel";
-import { playOf, PLAYS, type PlayKind } from "./wheelPlays";
+import { GROWN, playOf, PLAYS, type PlayKind } from "./wheelPlays";
 
 /**
  * 命运转盘 · the ready-made wheels, for the phones and the rooms server alike. Each has sixteen slices up at a time and far
@@ -57,10 +57,9 @@ function one(name: string): Slice {
   return x ? { id: `own-${x.toy}-${NUMBER.get(name)}`, kind: "custom", label: { ...x.label } } : ours(name);
 }
 const list = (names: string): Slice[] => names.split(/\s+/).filter(Boolean).map(one);
-const plays = (kind: PlayKind, but: string[] = []) => PLAYS.filter((p) => p.kind === kind && !but.includes(p.id)).map(playSlice);
+const plays = (kind: PlayKind, but: readonly string[] = []) => PLAYS.filter((p) => p.kind === kind && !but.includes(p.id)).map(playSlice);
 const ideas = () => IDEAS.map((x) => one(x.label.zh));
-/** (singles are for a table of grown-ups) */
-const GAMES = plays("game", ["g-single"]);
+const GAMES = plays("game", GROWN);
 const RULES = plays("rule");
 
 /**

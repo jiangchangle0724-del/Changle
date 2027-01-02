@@ -88,7 +88,8 @@ export const PLAYS: readonly Play[] = [
   rule("me", "thumb/rude", "不许说「我」", "No saying I", "谁说「我」，谁{罚}。", "Anyone who says 'I' {pays}."),
   rule("no", "thumb/fail", "不许说「不」", "No saying no", "谁说「不」，谁{罚}。", "Anyone who says 'no' {pays}."),
   rule("name", "thumb/hide", "不许叫名字", "No names", "谁叫了别人的名字，谁{罚}。", "Anyone who calls somebody by name {pays}."),
-  rule("tongue", "thumb/abroad", "只许说英文", "No English", "谁说了一句中文，谁{罚}。", "Anyone who says something in English {pays}."),
+  // (a big screen shows both: it can't say "only English" in one and "no English" in the other)
+  rule("tongue", "thumb/abroad", "换门语言", "Switch language", "都换一门语言说话：英文、粤语、家乡话，自己编的也行。忘了的{罚}。", "Everyone switches to another language. Any will do, even one you make up. Whoever forgets {pays}."),
   rule("meow", "wheel/animal", "句句加喵", "Say meow", "每句话最后都要加一声「喵」。忘了的{罚}。", "End every sentence with 'meow'. Whoever forgets {pays}."),
   rule("hush", "thumb/cozy", "小声说话", "Whisper only", "全桌只能小声说话。谁大声，谁{罚}。", "Everyone whispers. Whoever gets loud {pays}."),
   rule("teeth", "thumb/cold", "不许露牙", "No teeth", "笑可以，不许露牙齿。露出来的{罚}。", "You can laugh, but don't show your teeth. Whoever does {pays}."),
@@ -103,6 +104,9 @@ export const PLAYS: readonly Play[] = [
     tap: { zh: "一个挨罚了，就点一下转盘下面的这条规矩", en: "One of them got caught? Tap it under the wheel" },
   }),
 ];
+
+/** For a table of grown-ups: it only comes up where somebody puts it on, or on the wheels that are for them. */
+export const GROWN: readonly string[] = ["g-single"];
 
 const BY_ID = new Map(PLAYS.map((p) => [p.id, p]));
 export const playOf = (id: string): Play | undefined => BY_ID.get(id);

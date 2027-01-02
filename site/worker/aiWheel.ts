@@ -5,7 +5,7 @@
  * slice, each with one of our toys. The words go to the model and nowhere else.
  */
 import { BUILT_IN, cutLabel, LABEL_LETTERS, ours, playSlice, WIDTHS, type OwnToy, type Slice } from "../src/data/wheel";
-import { PLAYS } from "../src/data/wheelPlays";
+import { GROWN, PLAYS } from "../src/data/wheelPlays";
 import { ask, bad, BLOCK, FAMILY_BLOCK, gate, ok, text, type AiEnv, type Answer } from "./ai";
 import { standingOf } from "./membership";
 import type { Reply } from "./hub";
@@ -134,7 +134,7 @@ export function checkedWheel(answer: Answer, table: { drinks: boolean; family: b
 
 /** The AI's wheel with some of our games and one rule in between: as many as it takes, none of them twice. */
 export function filled(slices: readonly Slice[], family: boolean, rand: () => number = Math.random): Slice[] {
-  const left = PLAYS.filter((p) => !(family && p.id === "g-single") && !slices.some((x) => x.label.zh === p.label.zh));
+  const left = PLAYS.filter((p) => !(family && GROWN.includes(p.id)) && !slices.some((x) => x.label.zh === p.label.zh));
   const out = [...slices];
   for (let k = 0; out.length < FULL; k++) {
     const from = left.filter((p) => p.kind === (k === 2 ? "rule" : "game"));

@@ -19,7 +19,7 @@ import QRCode from "qrcode";
 import { cameDown, fallsOn, hitsOf, landed, namesNext, wentRound, type Hads } from "../src/data/wheelNight";
 import { existsSync } from "node:fs";
 import { BUILT_IN, cutLabel, eachOf, IDEAS, LABEL_WIDE, NO_LUCK, ours, playSlice, sliceLabel, widthOf, WIDTHS, withLuck, wheelOf, WRITTEN, type Slice } from "../src/data/wheel";
-import { FORFEITS, howTo, payOn, playOf, PLAYS, RULES_MAX, type Pay } from "../src/data/wheelPlays";
+import { FORFEITS, GROWN, howTo, payOn, playOf, PLAYS, RULES_MAX, type Pay } from "../src/data/wheelPlays";
 import { deal, readyOf, refresh, swap, THINGS, wasReady } from "../src/data/wheelReady";
 import { durationOf } from "../src/lib/duration";
 import { NEAR_R, Wheel } from "../src/games/wheel/engine";
@@ -770,6 +770,8 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
   ok(wasReady(TEN) === "classic" && wasReady([...TEN].reverse()) === null && wasReady(TEN.map((x, i) => (i ? x : { ...x, w: WIDTHS.big }))) === null && wasReady(PRESETS[0].slices) === null, "a phone that kept one of the old ready-made wheels gets today's; one that somebody has changed stays theirs");
   const mix = wheelOf([{ slice: ours("sip"), by: "a" }], (l) => l);
   ok(mix.slices.length === WRITTEN.least && mix.by.filter((x) => x === "a").length === 1 && mix.slices.filter((x) => x.kind === "rule").length <= 2 && mix.slices.filter((x) => x.kind === "game").length >= 4, "a thin wheel is filled up with things to play and to do");
+  const thin = Array.from({ length: 300 }, () => wheelOf([{ slice: ours("sip"), by: "a" }], (l) => l.map((x) => ({ x, r: rand() })).sort((p, q) => p.r - q.r).map(({ x }) => x)));
+  ok(new Set(thin.flatMap((w) => w.slices.map((x) => x.id))).size > 40 && thin.every((w) => w.slices.every((x) => !GROWN.includes(x.id))), "...with others every time, and never with the one for grown-ups");
 
   // the same at an online table
   type V = Extract<GameView, { id: "wheel" }>;
