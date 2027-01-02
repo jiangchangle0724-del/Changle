@@ -44,6 +44,9 @@ for name in NAMES:
         # (whole frames to its loop, on the dance's own tempo)
         import gzip, struct; b = gzip.open(SITE/f"public/models/dancer/dance/{t['dance']}.bin.gz").read(); beats = t.get('beats') or json.loads(b[4:4+struct.unpack('<I', b[:4])[0]])['beats']; t['secs'] = round(beats/bpm*60*t['fps'])/t['fps']
     if not take.exists(): run('take.py', name, json.dumps(t))
+    if ONLY == '--take': continue
     if 'gown' in f and not (WORK/f'{name}.gown.npz').exists(): run('gown.py', name, json.dumps(f['gown']))
-    import numpy as np; m = json.loads(str(np.load(take, allow_pickle=True)['meta'])); d = WORK/f'{name}-{H}'; run('dance.py', name, d, W, H, f.get('samples', SAMPLES), ':', json.dumps(f.get('look', {})))
+    import numpy as np; m = json.loads(str(np.load(take, allow_pickle=True)['meta'])); d = WORK/f'{name}-{H}'
+    if ONLY != '--films': run('dance.py', name, d, W, H, f.get('samples', SAMPLES), ONE or (f'{SHARE[0]}::{SHARE[1]}' if SHARE else ':'), json.dumps(f.get('look', {})))
+    if ONLY == '--draw' or ONE: continue
     OUT.mkdir(exist_ok=True); run('develop.py', d, OUT/f'{name}.film', json.dumps(dict(id=name, dance=t['dance'], outfit=f['wears'], beats=m['beats'], bpm=bpm, travel=aside(np.load(take)['travel']))), json.dumps(f.get('grade', {})))
