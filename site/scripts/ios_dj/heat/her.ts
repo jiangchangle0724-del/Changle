@@ -49,15 +49,18 @@ async function raw(film: Reel, tape: Tape, i: number) {
   const at = (all: Uint8Array, x: number, y: number) => [...all.slice((y * 720 + x) * 4, (y * 720 + x) * 4 + 3)];
   await say({ frame: { format: f.format, display: [f.displayWidth, f.displayHeight], coded: [f.codedWidth, f.codedHeight], seen: f.visibleRect && [f.visibleRect.x, f.visibleRect.y, f.visibleRect.width, f.visibleRect.height], colours: f.colorSpace?.toJSON?.() }, glError: gl.getError(), places: [[10, 10], [360, 200], [360, 400], [360, 700], [540, 1200], [10, 1420], [90, 1500], [10, 1640]].map(([x, y]) => ({ x, y, webp: at(a, x, y), video: at(b, x, y) })) });
 }
-/** a picture of what's on the screen, for a person to look at */
-async function shows(name: string, px: Uint8Array) {
-  const c = Object.assign(document.createElement("canvas"), { width: W, height: H });
-  const g = c.getContext("2d")!;
-  const d = g.createImageData(W, H);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) for (let k = 0; k < 4; k++) d.data[(y * W + x) * 4 + k] = k === 3 ? 255 : px[((H - 1 - y) * W + x) * 4 + k];
-  g.putImageData(d, 0, 0);
-  await say({ png: name, data: c.toDataURL("image/png").split(",")[1] });
-}
+/** what's on the screen, as the mean colour of each 8 by 8 pixels (a Mac in the cloud can't make a picture file, nor put a WebP on its chip: her.mjs keeps the numbers) */
+const grid = (px: Uint8Array) => {
+  const out: number[] = [];
+  for (let y = H - 8; y >= 0; y -= 8)
+    for (let x = 0; x < W; x += 8)
+      for (let c = 0; c < 3; c++) {
+        let n = 0;
+        for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) n += px[((y + j) * W + x + i) * 4 + c];
+        out.push(Math.round(n / 64));
+      }
+  return out;
+};
 const unlike = (a: Uint8Array, b: Uint8Array) => {
   let sum = 0, worst = 0, n = 0, up = 0;
   for (let y = 0; y < H; y += 8)
@@ -118,7 +121,8 @@ async function plays(r: Reel, secs: number) {
   for (const i of [3, 40, 61]) {
     const x = await still(a, i), y = await still(b, i);
     await say({ picture: i, ...unlike(x, y) });
-    if (i === 40) await shows("webp", x), await shows("video", y);
+    await say({ grid: `webp-${i}`, px: grid(x) });
+    await say({ grid: `video-${i}`, px: grid(y) });
   }
   await raw(a, b, 40);
   a.rest();

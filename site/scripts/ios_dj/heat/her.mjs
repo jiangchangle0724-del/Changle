@@ -12,7 +12,7 @@ const [film, tape] = name.includes(",") ? name.split(",") : [join(dir, `${name}.
 const files = { "/": [readFileSync(join(here, "her.html")), "text/html; charset=utf-8"], "/her.js": [js, "text/javascript"], "/her.film": [readFileSync(film), "application/octet-stream"], "/her.tape": [readFileSync(tape), "application/octet-stream"] };
 let through; const end = new Promise((ok) => (through = ok));
 createServer((q, s) => {
-  if (q.url === "/__said") { let t = ""; q.on("data", (d) => (t += d)); q.on("end", () => { const o = JSON.parse(t); if (o.png) { writeFileSync(out.replace(/(\.\w+)?$/, `-${o.png}.png`), Buffer.from(o.data, "base64")); return void s.end("{}"); } console.log(t); appendFileSync(out, t + "\n"); if (t.includes('"done"')) through(); s.end("{}"); }); return; }
+  if (q.url === "/__said") { let t = ""; q.on("data", (d) => (t += d)); q.on("end", () => { const o = JSON.parse(t); if (o.grid) { writeFileSync(out.replace(/(\.\w+)?$/, `-${o.grid}.json`), JSON.stringify(o.px)); return void s.end("{}"); } console.log(t); appendFileSync(out, t + "\n"); if (t.includes('"done"')) through(); s.end("{}"); }); return; }
   const f = files[q.url.split("?")[0]]; if (!f) return void s.writeHead(404).end(); s.writeHead(200, { "content-type": f[1] }).end(f[0]);
 }).listen(4180);
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms)); let d;
