@@ -371,7 +371,18 @@ def cuffs(slot="rib", r=0.0345, a=0.492, b=0.545):
 
 def hem_rib(slot="rib", y0=0.916, y1=0.984, rx_=0.1345, rz_=0.0990):
     w = 0.004 if F.WHO == "boy" else 0.0
-    return ("hem", slot, lambda P: belt(P, y0, y1, rx_ + w, rz_ + w, 0.0060, flare=-0.27), (-0.20, 0.88, -0.17), (0.20, 1.04, 0.17), 0.0026, 1100, "hem", "trunk")
+    thick, mid, half = 0.0060, (y0 + y1) / 2, (y1 - y0) / 2
+
+    def f(P):
+        k = -0.27 * (P[:, 1] - mid)
+        a, b = rx_ + w + k, rz_ + w + k
+        q, g = np.hypot(P[:, 0] / a, (P[:, 2] + 0.002) / b), np.hypot(P[:, 0] / a**2, (P[:, 2] + 0.002) / b**2)
+        # (round the waist, and over the seat where that's further out)
+        s = smin(q * (q - 1) / np.maximum(g, 1e-9), seat(P, 0.0120), 0.012)
+        m = np.stack([np.abs(s) - thick * 0.35, np.abs(P[:, 1] - mid) - half + thick * 0.65], 1)
+        return np.linalg.norm(np.maximum(m, 0), axis=1) + np.minimum(m.max(1), 0) - thick * 0.65
+
+    return ("hem", slot, f, (-0.20, 0.88, -0.17), (0.20, 1.04, 0.17), 0.0026, 1100, "hem", "trunk")
 
 
 def zip_strip(body, y0, y1, slot="metal"):
@@ -829,7 +840,10 @@ def crop_top(hem=1.020, straps=False):
         return trunk(P, 0.002, -0.004) - side_folds(P, 1.10, 0.0018)
 
     def f(P):
-        d = body(P)
+        import fit
+
+        # (over the shoulders never under the skin)
+        d = smin(body(P), smax(fit.clay(P) - 0.0052, np.abs(P[:, 1] - 1.325) - 0.085, 0.010), 0.008)
         X = mirror(P)
         d = smax(d, hem - P[:, 1], 0.005)
         d = smax(d, -np.maximum(F.body(P) + 0.0005, P[:, 1] - hem - 0.05), 0.003)
@@ -839,7 +853,7 @@ def crop_top(hem=1.020, straps=False):
         # a scooped neck
         q = P - V(0, 1.400, 0.030)
         scoop = ell(q, (0, 0, 0), (0.078, 0.078, 0.110))
-        behind = np.maximum(ell(P, (0, 1.420, -0.060), (0.0760, 0.0820, 0.2000)), P[:, 2] + 0.010)
+        behind = np.maximum(ell(P, (0, 1.430, -0.060), (0.0780, 0.0860, 0.2000)), P[:, 2] + 0.010)
         return smax(smax(d, -scoop, 0.005), -np.minimum(np.maximum(neck_hole(P, 0.0700, 1.350), -P[:, 2] - 0.012), behind), 0.005)
 
     def skin(P):
@@ -868,7 +882,9 @@ def bodice(hem=0.945):
             g = np.interp(t, x, r) + 0.0028 * np.sin(9 * th + 1) * ramp(0.0, 0.03, t) * (1 - ramp(0.100, 0.125, t)) + 0.0028 * np.sin(9 * th + 1) * ramp(0.10, 0.12, t)
             d = smin(d, smax(smax(off - g, t - x[-1], 0.005), x[0] - t, 0.008), 0.016)
         # (over the shoulders there's always cloth on the skin, from the neck's edge to the sleeve)
-        on_ = smin(F.body(P), np.minimum(F.arm("R")(P), F.arm("L")(P)), 0.034) - 0.0042
+        import fit
+
+        on_ = np.minimum(smin(F.body(P), np.minimum(F.arm("R")(P), F.arm("L")(P)), 0.034) - 0.0042, fit.clay(P) - 0.0038)
         d = smin(d, smax(smax(on_, 1.20 - P[:, 1], 0.010), np.maximum(ARM["R"](P)[0] * (P[:, 0] > 0), ARM["L"](P)[0] * (P[:, 0] < 0)) - 0.060, 0.010), 0.010)
         d = smax(d, hem - P[:, 1], 0.005)
         q = np.maximum(np.abs(P[:, 0]) - 0.066, np.maximum(1.300 - P[:, 1], -P[:, 2] - 0.02))

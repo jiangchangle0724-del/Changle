@@ -7,11 +7,11 @@ HER = {P + "female-young-averagemuscle-averageweight-idealproportions": 1.0, "he
   # a small nose, a soft bridge; not far from it to the mouth
   "nose/nose-scale-horiz-decr": 0.55, "nose/nose-width2-decr": 0.15, "nose/nose-width3-decr": 0.40, "nose/nose-point-width-decr": 0.10, "nose/nose-flaring-decr": 0.20, "nose/nose-scale-vert-decr": 0.34, "nose/nose-curve-concave": 0.15, "nose/nose-scale-depth-decr": 0.25, "nose/nose-trans-up": 0.12, "nose/nose-nostrils-width-decr": 0.3,
   # lips full in the middle, corners up
-  "mouth/mouth-scale-horiz-decr": 0.42, "mouth/mouth-scale-vert-decr": 0.72, "mouth/mouth-angles-up": 0.35, "mouth/mouth-trans-up": 0.14, "mouth/mouth-cupidsbow-decr": 0.20, "mouth/mouth-lowerlip-volume-decr": 0.35, "mouth/mouth-upperlip-volume-decr": 0.15,
+  "mouth/mouth-scale-horiz-decr": 0.42, "mouth/mouth-scale-vert-decr": 0.72, "mouth/mouth-angles-up": 0.35, "mouth/mouth-trans-up": 0.38, "mouth/mouth-cupidsbow-decr": 0.20, "mouth/mouth-lowerlip-volume-decr": 0.35, "mouth/mouth-upperlip-volume-decr": 0.15,
   # an oval face to a small chin
-  "head/head-oval": 0.40, "head/head-fat-decr": 0.20, "chin/chin-width-decr": 0.60, "chin/chin-bones-decr": 0.55, "chin/chin-triangle": 0.35, "head/head-scale-horiz-decr": 0.95, **two("cheek/*-cheek-bones-decr", 0.15), **two("cheek/*-cheek-volume-incr", 0.10), "chin/chin-height-decr": 0.45,
+  "head/head-oval": 0.40, "head/head-fat-decr": 0.20, "chin/chin-width-decr": 0.60, "chin/chin-bones-decr": 0.55, "chin/chin-triangle": 0.35, "head/head-scale-horiz-decr": 0.95, **two("cheek/*-cheek-bones-decr", 0.15), **two("cheek/*-cheek-volume-incr", 0.10), "chin/chin-height-decr": 0.72,
   **two("ears/*-ear-scale-decr", 0.45), **two("ears/*-ear-wing-decr", 0.40), "neck/neck-scale-horiz-decr": 0.25,
-  "own": dict(jaw=0.040, chin=0.03),
+  "own": dict(jaw=0.045, chin=0.03),
 }
 HIM = {P + "male-young-averagemuscle-averageweight-idealproportions": 0.6, "head/head-age-decr": 0.25,
   # long eyes under straight brows

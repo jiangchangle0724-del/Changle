@@ -2,7 +2,7 @@
 space; `old(P)` says which point of that space a point near the new body stands for, so that what was a centimetre off the clay is a
 centimetre off the skin, all over: the chest, the small of the back, the slope of the shoulders. A garment made on the old figure is
 fitted with `new(P)`. Worked out once for each of the two, on a grid, and kept (in the workspace's own cache)."""
-import hashlib, os, pickle
+import hashlib, inspect, os, pickle
 from pathlib import Path
 import numpy as np
 from scipy.ndimage import gaussian_filter, map_coordinates, spline_filter
@@ -200,7 +200,10 @@ class Fit:
         self.flow = self._kept(f"flow-{sex}", self._flow, w)
 
     def _kept(self, name, make, w):
-        src = b"".join((HERE / f).read_bytes() for f in ("fit.py", "field.py", "figure.py", "cloth.py", "clothes.py")) + w.astype("<f4").tobytes()
+        import clothes as C
+
+        # (of clothes.py only what the clay figure's made with)
+        src = b"".join((HERE / f).read_bytes() for f in ("fit.py", "field.py", "figure.py", "cloth.py")) + "".join(inspect.getsource(f) for f in (C.trunk, C.seat)).encode() + w.astype("<f4").tobytes()
         p = CACHE / f"{name}-{hashlib.sha1(src).hexdigest()[:12]}.pkl"
         if p.exists():
             return pickle.loads(p.read_bytes())
