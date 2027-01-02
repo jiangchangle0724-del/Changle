@@ -45,7 +45,7 @@ _FT = open(os.path.join(os.path.dirname(__file__), "../src/party/dj/film/films.t
 FILMS = {i: re.findall(r'"(\w+)"', m) for i, m in re.findall(r'\{ id: "([\w-]+)", dance: "\w+", wears: "[\w-]+", looks: \[([^\]]*)\]', _FT)}
 
 
-def night(br, any_gl, films=False):
+def night(br, any_gl, films=False, video=False):
     # (YouTube stands in: the night opens on a song of the DJ's own)
     tv = stand_in(br.new_context(viewport={"width": 1600, "height": 900}).new_page())
     tv.on("pageerror", lambda e: errs.append(str(e)))
@@ -53,6 +53,8 @@ def night(br, any_gl, films=False):
     tv.on("request", lambda r: three.append(r.url) if not any_gl and "/deps/three.js" in r.url else None)
     if not films:
         tv.add_init_script("window.__djFilms = false")
+    # (drawn without a graphics chip, as here, a video's pictures come too late; her films are WebP pictures but where video's the point)
+    tv.add_init_script(f"window.__djTape = {'true' if video else 'false'}")
     if any_gl:
         tv.add_init_script("window.__djAnyGl = true; window.__drawn = 0; new MutationObserver(() => { const s = document.querySelector('.dj-coach-svg'); if (s && !s.classList.contains('is-off')) window.__drawn++; }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] })")
     tv.add_init_script("localStorage.setItem('lazysusan.settings.v1', %s);" % json.dumps(json.dumps({"lang": "zh", "sound": True, "music": False, "customPenalty": "", "players": []})))
@@ -193,6 +195,24 @@ with sync_playwright() as p:
     ok(old(tv) == 0, "none of the older figures")
     tv.unroute("**/dancer/film/*.film*")
     ok(until(lambda: film().get("is") == "on" and tv.locator(".dj-coach-loop").count() == 0, 60000), f"the line back: her film's on again ({film()})")
+    tv.context.close()
+
+    print("== her films as video (WebCodecs: an iPad's Safari, Chrome, Edge)")
+    tv, ben = night(br, True, True, video=True)
+    tv.evaluate("() => { const D = window.VideoDecoder; window.__decoders = 0; window.VideoDecoder = class extends D { constructor(o) { super(o); window.__decoders++; } decode(c) { if (window.__breaks) throw new Error('broken'); super.decode(c); } }; window.VideoDecoder.isConfigSupported = (c) => D.isConfigSupported(c); }")
+    got = []
+    tv.on("request", lambda r: got.append(r.url.split("?")[0].split("/")[-1]) if "/dancer/film/" in r.url else None)
+    ok(until(lambda: film().get("is") == "on" and film().get("video"), 60000), f"her film's on, out of a video ({film()})")
+    was = film().get("frame")
+    ok(until(lambda: film().get("frame") not in (None, -1, was), 15000), "and she moves in it")
+    tv.screenshot(path=os.path.join(OUT, "dancer-1-video.png"))
+    ask(ben, "A Song")
+    ok(until(lambda: "party" in FILMS.get(film().get("film"), []) and film().get("video"), 90000, 200), f"to a song too ({film().get('film')}, {tv.evaluate('() => window.__decoders')} decoders so far)")
+    ok(got and all(x.endswith(".tape") for x in got), f"only the videos fetched ({len(got)})")
+    tv.evaluate("() => { window.__breaks = true }")
+    ok(until(lambda: film().get("is") == "on" and film().get("video") is False, 60000, 100), f"video no good here after all: on with her WebP films, by herself ({film()})")
+    was = film().get("frame")
+    ok(until(lambda: film().get("frame") not in (None, -1, was), 15000) and old(tv) == 0 and tv.locator(".dj-coach-loop.is-here").count() == 0, "she moves, and nothing older stood in")
     tv.context.close()
 
     print("== a TV with no graphics chip: the small picture")
