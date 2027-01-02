@@ -156,13 +156,13 @@ test("in the hand the dice shake in the air on the viewer's side of where they'l
 });
 
 test("the hand stays where it closed: the answer comes (its token counts as there already), and the throw goes from the hand with no jump", () => {
-  for (let key = 1; key <= 40; key++) {
+  for (let key = 1; key <= 120; key++) {
     const d = new Dice3D({ face: "#fff", edge: "#ccc", pip: "#000", red: "#c00" });
     const yaw = key * 0.41;
     const at = key * 31;
     // (everyone on one space, as a game begins; then the thrower is counted on the space it's going to)
     const here = [spot(at), spot(at, 236), spot(at, 191), spot(at + 9)];
-    const there = [spot(at + 32), ...here.slice(1)];
+    const there = [spot(at + 9 * (2 + (key % 11))), ...here.slice(1)];
     const was: Vector3[] = [];
     let moved = 0;
     const frame = (f: () => void) => {
@@ -179,9 +179,10 @@ test("the hand stays where it closed: the answer comes (its token counts as ther
     assert.ok(was.every((p, i) => p.distanceTo(hand[i]) < 12));
     for (let t = 0; t <= 1000; t += dt * 1000) frame(() => d.update({ key, seat: 0, values: [5, 3], t, knock: null }, here[0], there, yaw, dt));
     assert.ok(moved < 75, `it jumped on its way: ${moved.toFixed(0)}`);
-    // (and it lies where the hand meant it to)
-    const lie = was[0].clone().add(was[1]).multiplyScalar(0.5);
-    const a = beside(here[0], here, yaw);
-    assert.ok(Math.abs(((((Math.atan2(lie.z, lie.x) - a) * 180) / Math.PI + 540) % 360) - 180) < 6, "where it was aimed");
+    // (and it lies beside the thrower, clear of everybody, where the hand meant it to unless the thrower is off to there)
+    for (const p of was) {
+      assert.ok(Math.hypot(p.x - here[0].x, p.z - here[0].y) < 300, "beside the thrower");
+      for (const t of there) assert.ok(Math.hypot(p.x - t.x, p.z - t.y) >= 60, "clear of the tokens");
+    }
   }
 });

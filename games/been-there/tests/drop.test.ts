@@ -68,6 +68,11 @@ function toDrop(t: T) {
   assert.ok(t.g.drop, "a drop has come");
   return t.g.drop!;
 }
+/** The drop that's on, to its end, and who caught what looked at: the table is back. */
+function seen(t: T) {
+  while (t.g.drop) t.step();
+  t.to(Math.max(t.clock.t, t.g.worldHold ?? 0));
+}
 const all = [...Array(BIG + 1).keys()];
 
 test("a fall: the same for everyone from its number, all of it down in time, each parcel in reach for a good two seconds", () => {
@@ -141,8 +146,9 @@ test("the first drop comes after eight turns, at the start of one, the next twen
   assert.equal(off.view().settings.drops, false);
 });
 
-test("two people who throw the moment they can still see every drop: the next throw waits till the last move has been seen, a moment", () => {
-  const t = table(2, 0);
+test("people who throw the moment they can still see every drop: the next throw waits till the last move has been seen, a moment", () => {
+  // (with a computer among them: nobody presses the end of its turn)
+  const t = table(2, 1);
   let drops = 0;
   let held = 0;
   let longest = 0;
@@ -152,7 +158,7 @@ test("two people who throw the moment they can still see every drop: the next th
       // (every drop comes at the turn it's due, never one put off)
       drops++;
       assert.equal(g.dropTurn, g.s.turns + 1);
-      while (t.g.drop) t.step();
+      seen(t);
       continue;
     }
     const n = [1, 2].find((x) => t.view(x).game!.mustAct.some((seat) => t.view(x).you.seats.includes(seat)));
@@ -180,6 +186,32 @@ test("two people who throw the moment they can still see every drop: the next th
   assert.ok(drops >= 8, `${drops} drops`);
   assert.ok(held > 0, "some of them had to be waited for");
   assert.ok(longest <= DROP.stamp + 20, `${longest} ms at the longest: a new stamp's postcard`);
+});
+
+test("a turn ended with a press has been seen: a drop that's due comes in the same moment, a new stamp's postcard or not", () => {
+  const t = table(2, 0);
+  let at = 0;
+  for (let i = 0; i < 4000 && at < 5 && !t.g.s.over; i++) {
+    const { g } = t;
+    if (g.drop) {
+      seen(t);
+      continue;
+    }
+    const n = [1, 2].find((x) => t.view(x).game!.mustAct.some((seat) => t.view(x).you.seats.includes(seat)));
+    if (!n) {
+      t.step();
+      continue;
+    }
+    const ends = g.s.pending?.k === "end";
+    const was = g.decision;
+    t.on(n, { t: "act", d: g.decision, a: E.decide(g.s, t.view(n).you.seats[0], g.brains) });
+    if (ends && !t.g.s.over) {
+      assert.ok(t.g.drop, "the plane is on its way as the turn is over");
+      at++;
+    }
+    if (t.g.decision === was) t.step();
+  }
+  assert.equal(at, 5);
 });
 
 test("nobody throws while it falls; the phones' catches are told to the others, and the bank pays when it's down", () => {

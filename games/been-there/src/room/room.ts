@@ -913,7 +913,7 @@ export class Room {
         if (!E.act(g.s, seat, a)) return this.toast(id, "cantDoThat");
         // Every person has scored a dance nobody is really dancing: it's over.
         if (pd.k === "scores" && g.s.pending === pd && this.dancing() && E.whoMustAct(g.s).every((x) => this.botControlled(x))) this.endDance();
-        return this.afterMove();
+        return this.afterMove(pd.k === "end");
       }
       case "dance-go": {
         // Rio: the dancing team is ready (any of its phones says so), while its dance waits for that.
@@ -1485,8 +1485,9 @@ export class Room {
 
   // ---------- the running game ----------
 
-  /** Call after anything changed the engine state: log events, notice new decisions, start sub-steps. */
-  private afterMove() {
+  /** Call after anything changed the engine state: log events, notice new decisions, start sub-steps. (`ended`: a person
+   * pressed the end of their turn, and has seen what there was to see.) */
+  private afterMove(ended = false) {
     const g = this.st.game;
     if (!g) return;
     const s = g.s;
@@ -1535,6 +1536,7 @@ export class Room {
       const seen = from + (firstVisit && !quick ? DROP.stamp : DROP.after) * this.speed();
       g.seenAt = plays ? seen : Math.max(g.seenAt ?? 0, seen);
     }
+    if (ended) g.seenAt = now;
     if (s.events) s.events = [];
     const pd = s.pending;
     const who = pd ? ("who" in pd ? pd.who : pd.k === "scores" ? pd.dancer : -1) : -1;

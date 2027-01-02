@@ -587,7 +587,9 @@ export function Board({
   if (tap.current.at !== thrownAt()) tap.current = { at: thrownAt(), last: drawnThrow.current };
   drawnThrow.current = thrown?.id ?? -1;
   const holding = w3d && (grip || (throwing && !ride && tap.current.last === drawnThrow.current)) && v.you.seats.includes(s.turn) ? s.turn : null;
-  useEffect(() => {
+  // (in the same breath as the board, not after the next frame: the answer moves the thrower's token on, and a hand still
+  // closed then was beside where it's going)
+  useLayoutEffect(() => {
     if (holding === null) return;
     const hand = { seat: holding };
     stage.hand = hand;

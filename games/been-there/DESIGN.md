@@ -1145,8 +1145,8 @@ site's own toys (`site/scripts/toy`), so the game looks like the rest of changle
   it (an iPhone's switch, under the button for its tap back, goes over as a finger crosses it). So there's
   something to do with a throw besides making it, for whoever likes to: three throws say so under the
   button, or until it's been tried. Where the hand is is chosen once, as it closes, and the throw lies where it aimed
-  (chosen anew each frame, the hand jumped across the board as the answer came: the token counts as
-  there already). On the drawn board they shake in the middle and fly from there, seen from the first
+  unless the token is off to that very place (chosen anew each frame, the hand jumped across the board as the
+  answer came: the token counts as there already). On the drawn board they shake in the middle and fly from there, seen from the first
   frame (`.ride-dice.handed`). They clack twice as they land, and their number comes up with a tick.
   The drawn ones are cubes (`art/dice.tsx`, CSS 3D) that come to rest as dice do on a table seen from a chair: the
   number on the top face, two sides showing, their shadow on the table under them, staying there while

@@ -99,6 +99,21 @@ export interface DiceIn {
 const X = new Vector3(1, 0, 0);
 const Y = new Vector3(0, 1, 0);
 
+/** How clear of the `tokens` `n` dice lie at `a` round the board (board units, from a die's middle to a token's). */
+function roomAt(a: number, tokens: { x: number; y: number }[], n: number): number {
+  const cx = Math.cos(a) * BAND;
+  const cy = Math.sin(a) * BAND;
+  // (the tangent there: the dice lie along it)
+  const tx = -Math.sin(a);
+  const ty = Math.cos(a);
+  let room = Infinity;
+  for (let i = 0; i < n; i++) {
+    const o = (i - (n - 1) / 2) * (DIE + 12);
+    for (const t of tokens) room = Math.min(room, Math.hypot(cx + tx * o - t.x, cy + ty * o - t.y));
+  }
+  return room;
+}
+
 /** Beside the thrower at `mover`: the nearest stretch of the band with room for `n` dice clear of the
  * `tokens`, the viewer's side of it for choice (an angle round the board), for a camera at `yaw`. */
 export function beside(mover: { x: number; y: number }, tokens: { x: number; y: number }[], yaw: number, n = 2): number {
@@ -107,16 +122,7 @@ export function beside(mover: { x: number; y: number }, tokens: { x: number; y: 
   let best = { score: -Infinity, a: phi };
   for (const d of [24, -24, 38, -38, 52, -52, 68, -68, 90, -90]) {
     const a = phi + d * RAD;
-    const cx = Math.cos(a) * BAND;
-    const cy = Math.sin(a) * BAND;
-    // (the tangent there: the dice lie along it)
-    const tx = -Math.sin(a);
-    const ty = Math.cos(a);
-    let room = Infinity;
-    for (let i = 0; i < n; i++) {
-      const o = (i - (n - 1) / 2) * (DIE + 12);
-      for (const t of tokens) room = Math.min(room, Math.hypot(cx + tx * o - t.x, cy + ty * o - t.y));
-    }
+    const room = roomAt(a, tokens, n);
     // (the nearest stretch that's clear; of the two sides, the viewer's; none clear, the roomiest)
     const score = (room >= CLEAR ? 1000 : room) - Math.abs(d) * 2 + 20 * (Math.cos(a) * toViewer.x + Math.sin(a) * toViewer.z);
     if (score > best.score) best = { score, a };
@@ -129,13 +135,14 @@ export function beside(mover: { x: number; y: number }, tokens: { x: number; y: 
  * the camera's `yaw`, everyone's tokens at `tokens`. The dice come from the viewer's side and lie on
  * the board's inner band beside the thrower, clear of the tokens, on whichever side has room. `held`:
  * where each die is in the hand, if they were shaking there (they're let go from where they are), and
- * `at` where the hand meant them to lie (`beside`, as it closed).
+ * `at` where the hand meant them to lie (`beside`, as it closed): there, unless the thrower is off to that very place.
  */
 export function layThrow(key: number, values: number[], mover: { x: number; y: number }, tokens: { x: number; y: number }[], yaw: number, held?: Vector3[], at?: number): Throw[] {
   const r = rand(key * 7919 + 13);
   const toViewer = new Vector3(Math.sin(yaw), 0, Math.cos(yaw));
   const n = values.length;
-  const a = at ?? beside(mover, tokens, yaw, n);
+  const aside = at === undefined ? 0 : Math.atan2(Math.sin(at - Math.atan2(mover.y, mover.x)), Math.cos(at - Math.atan2(mover.y, mover.x)));
+  const a = at !== undefined && Math.abs(aside) < 92 * RAD && roomAt(at, tokens, n) >= CLEAR ? at : beside(mover, tokens, yaw, n);
   const out: Throw[] = [];
   for (let i = 0; i < n; i++) {
     const o = (i - (n - 1) / 2) * (DIE + 12);
@@ -494,7 +501,7 @@ export class Dice3D {
       if (!d && holder) {
         // In the hand: the two go round each other in the air, tumbling, until the throw comes.
         this.key = null;
-        if (!this.held) this.aim = beside(holder, tokens, yaw);
+        if (!this.held) this.aim = beside(holder, tokens.filter((t) => t !== holder), yaw);
         this.held += dt;
         this.soon = HELD.soon;
         handOver(this.aim, yaw, this.over);
