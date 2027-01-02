@@ -1195,6 +1195,11 @@ site's own toys (`site/scripts/toy`), so the game looks like the rest of changle
   colours things are made of, untoned: a toy on a sky, not a thing in the room. Under 60,000 triangles,
   nothing to fetch; without the 3D layer the same models' pictures (`scripts/toys/drop.cjs`, 130 KB,
   fetched once the game is a few turns old). Around Chinese New Year: red envelopes printed in gold, red sky.
+* **Nobody waits for nobody.** A wait that's for people (a friend's samba, ten seconds of silence round a table) is
+  there when there are people to have it; when a computer is the one dancing, or the only ones to keep quiet, it's
+  over as soon as the person has done their part, or turns into something to watch (one of them sneezes). And what
+  only came in with something (sparks, dust, a ring) is taken off the board when it has settled: an unseen
+  finished animation still costs every frame.
 * **我的护照, a passport that fills up** (`album.ts`, `ui/Album.tsx`, `album.css`). The one thing that is still there
   tomorrow, so it's made of things that last: a red leather cover pressed with gold (the count is foil, a dot of gold
   for each city, in its region's row), a tray of green felt with ten pairs of dice in it, the ones not earned yet

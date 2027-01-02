@@ -251,8 +251,10 @@ minute). Nothing is downloaded: previews stream from Apple. `npm test` checks th
 * Rio's samba, in `TIMING` (`src/room/protocol.ts`): how long the ready card waits before the lesson
   starts by itself (`danceReady`, 60 s), the countdown (`danceCount`, 5 s), the lesson (`dance`, 40 s:
   64 beats and a pose, so a longer lesson is a slower one) and a computer team's short dance
-  (`danceBot`, 10 s). The lesson's figures, their words and the teacher's drawing are in
+  (`danceBot`, 10 s at the most: it's over as soon as every person has scored it). The lesson's figures, their words and the teacher's drawing are in
   `src/client/ui/Samba.tsx`; the band is `samba()` in `src/client/sound.ts`.
+* Seoul's silence there too: ten seconds (`silence`), and, when everybody else at the table is a computer, five
+  (`hush`), in which one of them sneezes six times in ten (`Room.slips`).
 * Exchange rates for prices in local money: `RATES` in `src/client/local.ts`, with the date they're
   from (`RATES_DATE`, shown on the credits page). The game's $ counts as US dollars.
 * How each city's hello is said and what it means: `HELLO` in `src/client/local.ts`.
