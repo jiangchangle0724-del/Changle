@@ -277,7 +277,7 @@ def neckband(hole, wide=0.0150, out=0.0022, thick=0.0034):
 # ================================ tops
 def tee_body(P):
     """a shirt close to the body, under other things"""
-    return smax(smin(trunk(P, -0.004, -0.008), seat(P, -0.0015), 0.050), 0.892 - P[:, 1], 0.006)
+    return smax(smin(trunk(P, -0.004, -0.008), seat(P, -0.0015), 0.050), 0.930 - P[:, 1], 0.006)
 
 
 def undershirt(neck=0.0580):
@@ -1144,14 +1144,18 @@ def skirt(hem=0.655, wide=0.255, pleats=22, deep=0.0085, tiers=1, y0=HIP + 0.070
     # (wider than deep; a tiered one, that begins narrow, goes out over the seat behind)
     oval = lambda k, c: 1.30 - 0.08 * ramp(0.0, 0.35, k) - (0.17 * ramp(0.0, 0.18, k) * ramp(0.15, -0.55, c) if tiers > 1 else 0)
 
+    # (as narrow as the waist till it's out from under its band)
+    low = (y0 - HIP - 0.050) / (y0 - hem)
+
     def radius(a, k):
+        k = np.maximum(0, (k - low) / (1 - low))
         if tiers > 1:
             u = k * tiers
             n = np.minimum(np.floor(u - 1e-9).clip(0), tiers - 1)
             v = u - n
             return top + (wide - top) * (n + v ** 0.7 * 1.22) / tiers + 0.0075 * v * np.sin((11 + 3 * n) * a + n * 1.7) + 0.0030 * v * np.sin((23 + 5 * n) * a + 1)
         p = (a * pleats / (2 * np.pi)) % 1.0
-        return top + (wide - top) * k ** 0.80 + deep * (0.12 + 0.88 * ramp(0.05, 0.45, k)) * (np.where(p < 0.80, p / 0.80, (1 - p) / 0.20) - 0.5)
+        return top - 0.0010 + (wide - top) * k ** 0.68 + deep * (0.12 + 0.88 * ramp(0.05, 0.45, k)) * (np.where(p < 0.80, p / 0.80, (1 - p) / 0.20) - 0.5)
 
     def at(u, w):
         a = u * 2 * np.pi
@@ -1164,6 +1168,13 @@ def skirt(hem=0.655, wide=0.255, pleats=22, deep=0.0085, tiers=1, y0=HIP + 0.070
         a = np.arctan2(P[:, 0], P[:, 2] * o)
         d = np.abs(np.hypot(P[:, 0], P[:, 2] * o) - radius(a, k)) * 0.86 - 0.0020
         return smax(d, np.maximum(hem - P[:, 1], P[:, 1] - y0), 0.002)
+
+    def under_(P):
+        """shorts on the skin, to the middle of the thighs"""
+        import fit
+
+        t = np.where(P[:, 0] > 0, LEG["R"](P)[0], LEG["L"](P)[0])
+        return smax(smax(fit.clay(P) - 0.0032, t - 0.135, 0.003), P[:, 1] - (HIP - 0.030), 0.008)
 
     # (points where each pleat folds, not just anywhere)
     if tiers > 1:
@@ -1180,7 +1191,7 @@ def skirt(hem=0.655, wide=0.255, pleats=22, deep=0.0085, tiers=1, y0=HIP + 0.070
     return [("skirt", "skirt", f, (-0.34, hem - 0.03, -0.30), (0.34, 1.0, 0.30), 0.0030, made, "skirt", None),
             ("belt", "waist", lambda P: belt(P, HIP + 0.052, HIP + 0.092, 0.1268, 0.0975, 0.0055, flare=-0.05), (-0.20, 0.90, -0.16), (0.20, 1.0, 0.16), 0.0024, 900, "hem", None),
             # (only what a kick shows: higher up the seat would come through the skirt as the hips bend)
-            ("safety", "under", lambda P: smax(trousers([(-0.06, 0.0560), (-0.01, 0.0740), (0.05, 0.0820), (0.120, 0.0800)], crease=0, gathered=False)(P) + 0.004, P[:, 1] - (HIP - 0.036), 0.012), (-0.22, 0.66, -0.18), (0.22, 1.0, 0.18), 0.0038, 1500, "pants", None)]
+            ("safety", "under", under_, (-0.22, 0.66, -0.18), (0.22, 1.0, 0.18), 0.0038, 1500, "pants", None)]
 
 
 # ================================ things worn over
@@ -1324,7 +1335,7 @@ def apron(body):
     """a waiter's apron, from the waist to the knee, round the front"""
     top, low = 0.950, 0.520
     # (over the hips)
-    wide = lambda w: [np.interp(w, [0, 0.05, 0.12, 0.20, 0.30, 0.55, 1.0], r) for r in ([0.1335, 0.1500, 0.1680, 0.1780, 0.1830, 0.1870, 0.1960], [0.1040, 0.1090, 0.1160, 0.1220, 0.1280, 0.1380, 0.1560])]
+    wide = lambda w: [np.interp(w, [0, 0.058, 0.115, 0.19, 0.30, 0.55, 1.0], r) for r in ([0.1335, 0.1370, 0.1640, 0.1780, 0.1830, 0.1870, 0.1960], [0.1040, 0.1065, 0.1150, 0.1220, 0.1280, 0.1380, 0.1560])]
 
     def at(u, w):
         # (down the outside and up the inside is `sheet`'s; round the front only: the back is drawn in)

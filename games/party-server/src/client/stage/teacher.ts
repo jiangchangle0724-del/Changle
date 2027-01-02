@@ -118,7 +118,8 @@ vec3 outOfLegs(vec3 p, float over) {
     vec3 d = b - a;
     float t = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0);
     vec3 q = a + d * t;
-    float r = mix(uLegs[i * 2].w, uLegs[i * 2 + 1].w, t) + uHang + over;
+    // (trousers stand off the knee more than the hip)
+    float r = mix(uLegs[i * 2].w, uLegs[i * 2 + 1].w, t) + uHang * (1.0 + 1.8 * ((i & 1) == 0 ? t : 1.0 - t)) + over;
     vec3 o = p - q;
     float l = length(o);
     if (l < r) {
