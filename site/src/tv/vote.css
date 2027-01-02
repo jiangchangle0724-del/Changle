@@ -1,5 +1,6 @@
 /* 投票请离桌 on the big screen (TvVote.tsx), on the stage's own 1600x900 pixels: along its top, over whatever the table is at. */
 .tv-vote {
+  --over: -50%;
   position: absolute;
   top: 26px;
   left: 50%;
@@ -7,6 +8,7 @@
   display: flex;
   align-items: center;
   gap: 22px;
+  width: max-content;
   min-width: 620px;
   max-width: 1000px;
   padding: 16px 34px 16px 22px;
@@ -15,13 +17,13 @@
   background: var(--color-raised);
   box-shadow: var(--shadow-float);
   color: var(--color-text);
-  transform: translateX(-50%);
+  transform: translateX(var(--over));
   animation: tv-vote-in var(--dur-emphasis) var(--ease-pop);
 }
 @keyframes tv-vote-in {
   from {
     opacity: 0;
-    transform: translate(-50%, -40px);
+    transform: translate(var(--over), -40px);
   }
 }
 .tv-vote-face {

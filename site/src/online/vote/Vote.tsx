@@ -60,8 +60,8 @@ export function useWords(v: VoteView | null, seat: SeatView | undefined) {
   return {
     ask: zh ? `请${amid(name)}离席？` : `Ask ${name} to leave?`,
     by: v ? (zh ? `${first(nameOf(v.by))}提议的` : `${nameOf(v.by)}'s idea`) : "",
-    gone: seat && !seat.on ? (zh ? "TA 的手机掉线了" : "Their phone has dropped") : "",
-    more: zh ? `还差 ${more} 票` : `${more} more to go`,
+    gone: seat && !seat.on ? (zh ? "TA 的手机掉线了" : "Their phone dropped") : "",
+    more: zh ? `还差 ${more} 票` : `${more} to go`,
     zh,
   };
 }

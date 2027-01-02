@@ -41,6 +41,10 @@
   width: 56px;
   margin: -14px -4px -6px -6px;
 }
+/* (what they say in their sleep would be over the words) */
+.vote-face .guest-zzz {
+  display: none;
+}
 .vote-words {
   display: grid;
   flex: 1;
