@@ -23,6 +23,8 @@
   // reads the status there, because changle.ca's bot protection challenges GitHub's machines
   // (5 November 2026). Everything people use stays on changle.ca/go.
   "workers_dev": true,
+  // (and not each earlier version at an address of its own)
+  "preview_urls": false,
   // The guard at the door (site/worker/guard.ts): how often one network may ask for anything here (a page
   // brings thirty small pictures with it), and for the whole list.
   "ratelimits": [
