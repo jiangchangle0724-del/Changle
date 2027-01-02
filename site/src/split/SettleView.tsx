@@ -20,7 +20,7 @@ import { track } from "../lib/track";
 import { sizeClass } from "../tools/money";
 import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
-import { Sheet } from "../ui/Sheet";
+import { Sheet } from "./Sheet";
 import { useToast } from "../ui/Toast";
 import { AdjustButton, Changed, useAdjusting } from "./Adjust";
 import { CoverButton, useCovering } from "./Cover";

@@ -19,7 +19,7 @@ import type { FxState } from "../tools/fx";
 import { sizeClass } from "../tools/money";
 import { Button } from "../ui/Button";
 import { Pill } from "../ui/Pill";
-import { Sheet } from "../ui/Sheet";
+import { Sheet } from "./Sheet";
 import { Tabs } from "../ui/Tabs";
 import { useToast } from "../ui/Toast";
 import { MAX_FILES } from "./changes";

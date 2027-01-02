@@ -12,7 +12,7 @@ import { useAccount } from "../account/AccountContext";
 import type { Lang } from "../i18n";
 import { haptic } from "../lib/sound";
 import { Button } from "../ui/Button";
-import { Sheet } from "../ui/Sheet";
+import { Sheet } from "./Sheet";
 import { Switch } from "../ui/Switch";
 import { useToast } from "../ui/Toast";
 import { settlement, type Ledger, type Member, type Transfer } from "./core";

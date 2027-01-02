@@ -12,7 +12,7 @@ import { Camera, CircleAlert, FileText, ImageOff, LogIn, Plus } from "lucide-rea
 import { useRef, type RefObject } from "react";
 import type { Lang } from "../i18n";
 import { Button } from "../ui/Button";
-import { Sheet } from "../ui/Sheet";
+import { Sheet } from "./Sheet";
 import { MAX_FILES } from "./changes";
 import { PDF, PICKS } from "./photos";
 import { PhotoView, usePicture, type PhotoViewHandle } from "./PhotoView";

@@ -12,7 +12,7 @@ import { useAccount } from "../account/AccountContext";
 import type { Lang } from "../i18n";
 import { haptic } from "../lib/sound";
 import { Button } from "../ui/Button";
-import { Sheet } from "../ui/Sheet";
+import { Sheet } from "./Sheet";
 import { useToast } from "../ui/Toast";
 import type { Ledger } from "./core";
 import { declineOwn, endsFor, leaveLater, leaveMine, ownKept, withEnd, type OwnMail } from "./ownMail";

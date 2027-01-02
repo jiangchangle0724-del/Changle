@@ -13,7 +13,7 @@ import { LangTab } from "../components/TopBar";
 import type { Lang } from "../i18n";
 import { reduced } from "../lib/motion";
 import { Button } from "../ui/Button";
-import { Sheet } from "../ui/Sheet";
+import { Sheet } from "./Sheet";
 import type { Ledger } from "./core";
 import { EveryoneSheet } from "./Everyone";
 import { ExportSheet } from "./ExportSheet";

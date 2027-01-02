@@ -12,7 +12,7 @@ import type { Lang } from "../i18n";
 import { haptic } from "../lib/sound";
 import { sizeClass } from "../tools/money";
 import { Button } from "../ui/Button";
-import { Sheet } from "../ui/Sheet";
+import { Sheet } from "./Sheet";
 import { useToast } from "../ui/Toast";
 import { comesTo, movesOf, passing, type Carry, type MoveNow } from "./carry";
 import { endsOf, payPart, sendBack, withMoves } from "./carrying";

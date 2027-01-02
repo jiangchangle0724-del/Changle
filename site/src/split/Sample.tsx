@@ -10,7 +10,7 @@ import { useEffect, useMemo } from "react";
 import type { Lang } from "../i18n";
 import { useStore } from "../store";
 import { Button } from "../ui/Button";
-import { Sheet } from "../ui/Sheet";
+import { Sheet } from "./Sheet";
 import { useToast } from "../ui/Toast";
 import { LedgerPage } from "./LedgerPage";
 import { LedgerCard } from "./Ledgers";
