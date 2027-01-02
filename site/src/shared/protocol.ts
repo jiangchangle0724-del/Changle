@@ -243,6 +243,16 @@ export type RogueView = {
   turn: string;
   /** whose draw it is now, or once the card that is up is done with: phones that are away are passed over (rooms from before it: the one after the drawer) */
   next?: string;
+  /** 慢慢来: this table takes its cards one at a time (data/rogue13.ts, PACE) */
+  slow?: boolean;
+  /** 慢慢来: who still has to drink before the next card, from when (the stamp) and until when at the latest */
+  rest?: { who: string[]; from: number; until: number } | null;
+  /** 报数: who has counted off so far, each on the right of the one before; null when nobody is */
+  line?: string[] | null;
+  /** everyone sits as they really do (RoomView.placed) */
+  seated?: boolean;
+  /** who has come since it was, and hasn't said whom they sit beside */
+  late?: string[];
   drawer: string | null;
   card: { rank: Rank; suit: Suit } | null;
   left: number;

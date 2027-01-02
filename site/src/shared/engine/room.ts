@@ -625,10 +625,7 @@ export class RoomEngine {
         const here = this.players();
         if (!host || list.length !== here.length || !here.every((s) => list.includes(s.id))) return;
         if (d.game && !this.gameDef()?.def.reseat?.(d.game.s)) return;
-        const order = here.map((s) => s.id).sort((p, q) => list.indexOf(p) - list.indexOf(q));
-        d.seats = [...order.map((id) => here.find((s) => s.id === id)!), ...d.seats.filter((s) => s.watch)];
-        d.placed = order;
-        this.out.changed = true;
+        this.sit(here.map((s) => s.id).sort((p, q) => list.indexOf(p) - list.indexOf(q)));
         return;
       }
       case "look": {
@@ -834,6 +831,7 @@ export class RoomEngine {
         pen.drank.push(pid);
         this.event({ k: "drank", pid, pen: pen.id });
         this.out.persist = true;
+        if (d.game && this.gameDef()?.def.drank?.(d.game.s, pid, this.api())) this.out.changed = true;
         return;
       }
       case "buddy": {
@@ -1259,7 +1257,7 @@ export class RoomEngine {
       penalty: d.penalty,
       ...(d.penaltyBoth ? { penaltyBoth: d.penaltyBoth } : {}),
       front: d.front,
-      ...(d.placed && this.players().every((s) => d.placed!.includes(s.id)) ? { placed: true } : {}),
+      ...(this.placed() ? { placed: true } : {}),
       playing: d.game?.id ?? null,
       screens: d.screens ?? 0,
       ...(d.mute ? { mute: true } : {}),
@@ -1419,6 +1417,19 @@ export class RoomEngine {
     this.out.persist = true;
   }
 
+  /** Everyone where they really sit: `order` is all the players, as a clock goes round the table. */
+  private sit(order: string[]) {
+    const d = this.d;
+    const here = this.players();
+    d.seats = [...order.map((id) => here.find((s) => s.id === id)!), ...d.seats.filter((s) => s.watch)];
+    d.placed = order;
+    this.out.changed = true;
+  }
+  /** Whether everyone at the table has been put where they really sit. */
+  private placed() {
+    return !!this.d.placed && this.players().every((s) => this.d.placed!.includes(s.id));
+  }
+
   /** The seats in the games: everyone at the table except those just watching. */
   private players() {
     return this.d.seats.filter((s) => !s.watch);
@@ -1463,6 +1474,11 @@ export class RoomEngine {
       name: (pid: string) => this.d.seats.find((s) => s.id === pid)?.name ?? "",
       isHost: (pid: string) => pid === this.d.host,
       nameOf: (pid: string) => this.d.seats.find((s) => s.id === pid)?.name ?? "",
+      placed: this.placed(),
+      sit: (order: string[]) => {
+        const here = this.players();
+        if (order.length === here.length && here.every((s) => order.includes(s.id))) this.sit(order);
+      },
       isOwner: (pid: string) => this.d.seats.some((s) => s.id === pid && !!s.owner),
       anyDay: !!h.anyDay,
       next: (after, among) => step(after, among, 1),

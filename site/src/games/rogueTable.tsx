@@ -1,8 +1,9 @@
 /**
  * 流氓十三张's table (Dec 22): a round table with everyone sitting at it, seen from the side of whoever is
- * at the front. On one phone the table turns to the next player as the phone is passed on, so the
- * person on your left is on the left of the screen; online your own seat stays at the front and the
- * light goes round. Picking someone is touching them.
+ * at the front. On one phone the table turns to the next player as the phone is passed on; online your
+ * own seat stays at the front and the light goes round. The turn goes to the right: whoever draws after
+ * you is on your right, as they are in the room once the table has counted off (rogueSeats.tsx).
+ * Picking someone is touching them, up to RING_MAX of them; with more, they stand in a grid.
  *
  * The table is a picture (scripts/art/rogue_table.py) drawn by an eye EYE rims from its middle and LIFT
  * degrees up. The ring of ranks on it lies flat in CSS, laid back by the rest of the right angle, and
@@ -94,9 +95,8 @@ export type TableProps = {
   lit?: Rank | null;
   /** the table is for something other than drinks: nobody gets drunk */
   sober?: boolean;
-  /** people are swapping seats before the first card: whoever is chosen, and everyone walks to their new place */
+  /** whoever has been picked, while something is asked about them */
   chosen?: string | null;
-  seating?: boolean;
   /** a card is up in front of the table: the room goes dim */
   dim?: boolean;
   /** the table's radius at most, in px (the big screen has room for more) */
@@ -106,7 +106,7 @@ export type TableProps = {
   className?: string;
 };
 
-export function RoundTable({ seats, front, turn, pick = null, onPick, quick = false, pickWord, moods, marks, stock, per = 4, lit, sober = false, chosen = null, seating = false, dim = false, max = 250, children, className = "" }: TableProps) {
+export function RoundTable({ seats, front, turn, pick = null, onPick, quick = false, pickWord, moods, marks, stock, per = 4, lit, sober = false, chosen = null, dim = false, max = 250, children, className = "" }: TableProps) {
   const { lang } = useStore();
   const box = useRef<HTMLDivElement>(null);
   const ring = useRef<HTMLDivElement>(null);
@@ -146,7 +146,9 @@ export function RoundTable({ seats, front, turn, pick = null, onPick, quick = fa
       if (p) {
         // (nor off the side of the screen)
         const room = Math.max(0, m.wide / 2 - (m.half.get(m.ids[i]) ?? 0) - 4);
-        p.style.transform = `translate3d(${Math.max(-room, Math.min(room, x * R)).toFixed(1)}px, ${((far ? y - (HEAD + (m.crowned.has(m.ids[i]) ? CROWN : 0)) * m.body * k : y + 0.05) * R).toFixed(1)}px, 0)`;
+        // (a crowd on the far side: every other name a line higher, or they would lie over each other)
+        const up = far && m.n > 12 && i % 2 ? 17 : 0;
+        p.style.transform = `translate3d(${Math.max(-room, Math.min(room, x * R)).toFixed(1)}px, ${((far ? y - (HEAD + (m.crowned.has(m.ids[i]) ? CROWN : 0)) * m.body * k : y + 0.05) * R - up).toFixed(1)}px, 0)`;
         p.toggleAttribute("data-over", far);
         p.style.zIndex = String(60 + Math.round(c * 8));
       }
@@ -207,16 +209,24 @@ export function RoundTable({ seats, front, turn, pick = null, onPick, quick = fa
     };
     m.raf = requestAnimationFrame(step);
   }, [front, n, draw, m]);
-  // (new people at the table, or a new size: everyone to their place, and how wide each name is now)
+  // (new people at the table, or a new size: everyone to their place, and how wide each name is now; the same people in another order walk there)
+  const sat = useRef("");
   useLayoutEffect(() => {
     m.half.clear();
     plates.forEach((el, id) => el && m.half.set(id, ((el.firstElementChild as HTMLElement | null)?.offsetWidth ?? 0) / 2));
+    const [was, now] = [sat.current, m.ids.join()];
+    sat.current = now;
+    const el = box.current;
+    if (el && was && was !== now && !reduced() && was.split(",").sort().join() === [...m.ids].sort().join()) {
+      el.classList.add("is-walking");
+      window.setTimeout(() => el.classList.remove("is-walking"), 750);
+    }
     draw();
   }, [draw, m, plates, seats, rim]);
 
   const px = Math.round(rim);
   return (
-    <div ref={box} className={`rgt ${dim ? "is-dim" : ""} ${pick ? "is-picking" : ""} ${n > 9 ? "is-many" : ""} ${seating ? "is-seating" : ""} ${className}`} style={{ "--rim": `${px}px`, "--body": body } as CSSProperties}>
+    <div ref={box} className={`rgt ${dim ? "is-dim" : ""} ${pick ? "is-picking" : ""} ${n > 9 ? "is-many" : ""} ${className}`} style={{ "--rim": `${px}px`, "--body": body } as CSSProperties}>
       <div className="rgt-hub" style={{ top: `calc(50% + ${((MIDDLE - TALL / 2) * rim).toFixed(1)}px)` }}>
         <i className="rgt-pool" aria-hidden="true" />
         <img className="rgt-top" src={`${ROGUE_ART}/round-table.webp`} alt="" draggable={false} />
@@ -236,7 +246,7 @@ export function RoundTable({ seats, front, turn, pick = null, onPick, quick = fa
               mood={moods?.[s.id] ?? moodOf(s, sober)}
               mark={marks?.[s.id]}
               turn={turn === s.id}
-              can={can && !seating}
+              can={can}
               chosen={chosen === s.id}
               off={!!pick && !can}
               onPick={can && onPick ? () => onPick(s.id) : undefined}
