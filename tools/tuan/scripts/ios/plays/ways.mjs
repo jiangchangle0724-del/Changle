@@ -5,8 +5,9 @@
  *
  *   bash scripts/ios/hand.sh ways
  *
- * As it was on iOS 26.5 (2027-01-01): Safari prints a page, and asks first where it's printed a second time; the app prints an
- * empty sheet, whatever is on its page.
+ * As it was on iOS 26.5 (2027-01-01): Safari prints a page (and asks first where it's printed a second time), and puts a day
+ * for the calendar over the page, with a button that adds it. The app prints an empty sheet, whatever is on its page, and does
+ * nothing at all with a link to a day.
  */
 const LEADER = "test-session-leader-000000";
 
@@ -52,16 +53,16 @@ export default async (h) => {
   };
   const PAPER = `<style>.paper{display:none} @media print { body > :not(.paper) { display:none } .paper { display:block } }</style><div class="paper"><h1>On paper</h1><p>One line of it</p></div>`;
 
-  for (const where of ["safari", "app"]) {
-    if (where === "safari") await h.open("/tuan/my");
-    else await h.app("温村好物商家");
+  for (const where of ["app"]) {
+    await h.open("/tuan/my");
+    if (where === "app") await h.app("温村好物商家");
     await h.wait(2000);
     await h.js(`(localStorage.setItem("changle.session", "${LEADER}"), localStorage.setItem("tuan.lang", "zh"), 1)`);
     h.say(`==== ${where}: standalone`, await h.js("String(navigator.standalone)"));
-    await way(`${where}-print`, () => button("print", "window.print()", PAPER));
-    await way(`${where}-ics-link`, () => link("a link to it", `href="${ics}"`));
     await way(`${where}-ics-share`, () => button("by the sheet", `fetch("${ics}").then((r) => r.text()).then((words) => navigator.share({ files: [new File([words], "pickup.ics", { type: "text/calendar" })] })).then(() => { window.said = "shared"; }, (e) => { window.said = String(e); })`));
-    // (the last: it may open something the finger doesn't come back from)
+    await way(`${where}-ics-data`, () => button("as a file of the page's", `fetch("${ics}").then((r) => r.blob()).then((one) => { location.href = URL.createObjectURL(one); })`));
+    // (the last ones: they may open something the finger doesn't come back from)
     await way(`${where}-ics-blank`, () => link("in a tab of its own", `href="${ics}" target="_blank"`));
+    await way(`${where}-ics-webcal`, () => link("as a calendar", `href="webcal://127.0.0.1:8861${ics}"`));
   }
 };
