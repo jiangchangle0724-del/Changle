@@ -1,4 +1,4 @@
-import { Crown, Eye, EyeOff, Flag, SkipForward } from "lucide-react";
+import { Crown, Eye, EyeOff, Flag, Hourglass, SkipForward } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GAME_BY_ID } from "../../games/registry";
 import { Choice, Toggle } from "../../games/Setup";
@@ -8,15 +8,15 @@ import { reduced } from "../../lib/motion";
 import { haptic, sfx } from "../../lib/sfx";
 import { Agents, Pair } from "../../party/passphrase/Agents";
 import { Board, Killer, useArt } from "../../party/passphrase/Board";
-import { useSlow } from "../../party/passphrase/eve";
+import { useDue, useGlass, useSlow } from "../../party/passphrase/eve";
 import { packsSay, Words, wordsSay } from "../../party/passphrase/Passphrase";
 import { Clue, Clues, Count, Medals, Op, Past, Score, ShareTable, SureButton } from "../../party/passphrase/Parts";
 import { Night } from "../../party/passphrase/Scene";
-import { doubtSays, radioSays, rulesText, teamName, teamShort, troubleSays, whySays, wonSays } from "../../party/passphrase/say";
+import { doubtSays, glassOn, radioSays, rulesText, teamName, teamShort, troubleSays, whySays, wonSays } from "../../party/passphrase/say";
 import { sceneOf, useSeen, useShow } from "../../party/passphrase/useShow";
 import { LobbyFoot, seated } from "../../party/stand/LobbyFoot";
 import { Stands } from "../../party/stand/Stand";
-import { CALL_MS, covers, MOST, other, PICK_MS, TEAMS, troubleWith, type Team } from "../../shared/passphrase/rules";
+import { CALL_MS, covers, GLASS_MS, MOST, other, PICK_MS, TEAMS, troubleWith, type Team } from "../../shared/passphrase/rules";
 import type { PassphraseView } from "../../shared/protocol";
 import { usePenaltyText, useStore } from "../../store";
 import { NetFrame } from "../NetFrame";
@@ -36,7 +36,7 @@ import { useYourTurn, Waiting } from "./common";
 export function NetPassphrase({ v: now, onLeave }: { v: PassphraseView; onLeave: () => void }) {
   // (a window is seen before anything says whose it was)
   const { v, looking } = useSeen(now);
-  const { room, me, isHost, g, nameOf } = useRoom();
+  const { room, me, isHost, g, nameOf, now: clock } = useRoom();
   const { lang, family } = useStore();
   const zh = lang === "zh";
   const custom = usePenaltyText().isCustom;
@@ -47,7 +47,11 @@ export function NetPassphrase({ v: now, onLeave }: { v: PassphraseView; onLeave:
   // (no big screen: every phone makes the short sounds, and the host's has the music and the voices)
   // (a captain takes their time: headquarters has something to say about it, to everybody else)
   const slow = useSlow("call", v.phase === "call" && !looking ? `${v.words[0]}${v.turns.length}` : null);
-  const show = useShow(useMemo(() => sceneOf(v), [v]), { sounds: !room?.screens, lead: isHost && !room?.screens, zh, slow });
+  // (and about the sand-glass, to all of them: who has turned it over, and that it has nearly run out)
+  const glass = useGlass(v.endsAt, !!v.turned, clock);
+  const hq = glass ?? (v.turned ? null : slow);
+  const show = useShow(useMemo(() => sceneOf(v), [v]), { sounds: !room?.screens, lead: isHost && !room?.screens, zh, slow: hq });
+  const due = useDue(v.glassAt, clock);
   const packs = v.packs ?? (v.van ? ["van" as const] : []);
   // (before the game the start is over the reactions, on a phone on its side too, and again when the line about a big screen
   // that can't be heard comes over the page and pushes all of it down)
@@ -294,6 +298,17 @@ export function NetPassphrase({ v: now, onLeave }: { v: PassphraseView; onLeave:
     setN(next.length || 2);
   };
   const aimed = aim.map((i) => v.words[i]);
+  const turner = v.turned && nameOf(v.turned);
+  /** what the glass is about to do, in words */
+  const glassSays = glass && (glass === "glass-on" ? glassOn(turner!, zh) : radioSays(glass, zh));
+  /** this phone is one of those everybody waits for */
+  const up = v.phase === "pick" ? myTurn && !caller : v.phase === "rule" ? rules1 : myTurn && caller;
+  /** and this one has waited long enough */
+  const turnIt = due && !up && !watching && !looking && (
+    <button type="button" className="btn btn-ghost psp-turn" data-follow="no" aria-label={zh ? "翻沙漏，只给一分钟" : "Hurry up: turn the sand-glass, one minute"} onClick={() => (sfx.tap(), haptic(12), g("glass", { step: v.step }))}>
+      <Hourglass size={18} aria-hidden="true" /> {zh ? "翻沙漏" : "Hurry up"}
+    </button>
+  );
 
   /** what is going on */
   const says = stuck ? (
@@ -307,6 +322,8 @@ export function NetPassphrase({ v: now, onLeave }: { v: PassphraseView; onLeave:
       <p className="psp-warn" role="alert">
         {trouble.sure || v.coop ? troubleSays(trouble, zh) : doubtSays(trouble, zh)}
       </p>
+    ) : glassSays ? (
+      <p>{glassSays}</p>
     ) : (
       <p>
         {!aim.length
@@ -323,7 +340,7 @@ export function NetPassphrase({ v: now, onLeave }: { v: PassphraseView; onLeave:
       </p>
     )
   ) : v.phase === "call" ? (
-    <Waiting>{slow ? radioSays(slow, zh) : (zh ? `${teamName(v.team, true)}的 ${cap} 在想暗号` : `${cap} (${teamShort(v.team, false)}) is thinking of a clue`)}</Waiting>
+    <Waiting>{glassSays || (hq ? radioSays(hq, zh) : zh ? `${teamName(v.team, true)}的 ${cap} 在想暗号` : `${cap} (${teamShort(v.team, false)}) is thinking of a clue`)}</Waiting>
   ) : v.phase === "rule" && rules1 ? (
     <p>
       <b>{zh ? `「${turn.word}」行吗？` : `Is "${turn.word}" allowed?`}</b> {turn.doubt && troubleSays(turn.doubt, zh)}
@@ -332,14 +349,29 @@ export function NetPassphrase({ v: now, onLeave }: { v: PassphraseView; onLeave:
     <Clue turn={turn} left={v.phase === "pick" && !looking ? v.left : undefined} zh={zh} />
   );
 
-  /** what this phone has to do about it; nothing: the clues before this one */
+  /** nothing to do but wait: the clues before this one, or while there are none (and in the first turns) what to go by; and the sand-glass, in the end */
+  const before = v.phase === "pick" ? !early : v.turns.some((c) => !c.quiet && !c.foul);
+  const waits = (hint: string) => (
+    <>
+      {glassSays && v.phase !== "call" ? (
+        <p className="hint">{glassSays}</p>
+      ) : before ? (
+        past
+      ) : (
+        <p className="hint">{turnIt ? (zh ? "等急了？翻过来，只给一分钟" : "Taking too long?") : hint}</p>
+      )}
+      {turnIt}
+    </>
+  );
+
+  /** what this phone has to do about it */
   const does = stuck ? (
     heir && isHost ? (
       <button type="button" className="btn btn-primary" onClick={() => g("caller", { pid: heir.id })}>
         {heir.id === me ? (zh ? "我来当队长" : "I'll be captain") : zh ? `让 ${heir.name} 当队长` : `Make ${heir.name} the captain`}
       </button>
     ) : (
-      past
+      waits("")
     )
   ) : covers1 ? (
     <>
@@ -379,11 +411,14 @@ export function NetPassphrase({ v: now, onLeave }: { v: PassphraseView; onLeave:
         </button>
       </>
     ) : (
-      <Waiting>{zh ? `等 ${callerOf(other(v.team))} 说行不行` : `${callerOf(other(v.team))} decides if it's allowed`}</Waiting>
+      <>
+        <Waiting>{zh ? `等 ${callerOf(other(v.team))} 说行不行` : `${callerOf(other(v.team))} decides if it's allowed`}</Waiting>
+        {turnIt}
+      </>
     )
   ) : picking ? (
     <>
-      {early || v.need < 1 ? <p className="hint">{v.need > 1 ? (zh ? `${v.need} 个人点同一扇就敲` : `${v.need} of you on the same window, and you knock`) : zh ? "点哪扇就敲哪扇" : "Tap a window to knock"}</p> : past}
+      {glassSays ? <p className="hint">{glassSays}</p> : early || v.need < 1 ? <p className="hint">{v.need > 1 ? (zh ? `${v.need} 个人点同一扇就敲` : `${v.need} of you on the same window, and you knock`) : zh ? "点哪扇就敲哪扇" : "Tap a window to knock"}</p> : past}
       <button type="button" className="btn btn-ghost" disabled={!turn.hits.length} aria-pressed={v.votes[me] === -1} onClick={() => (sfx.tap(), g("vote", { i: -1 }))}>
         {zh ? "就这些" : "That'll do"}
         {enough > 0 && ` ${enough}/${v.need}`}
@@ -391,18 +426,18 @@ export function NetPassphrase({ v: now, onLeave }: { v: PassphraseView; onLeave:
     </>
   ) : v.phase === "pick" ? (
     <>
-      {early ? <p className="hint">{myTurn ? (zh ? "别出声，也别使眼色" : "Not a word, not a wink") : zh ? `${teamName(v.team, true)}在商量` : `${teamName(v.team, false)} is talking it over`}</p> : past}
+      {waits(myTurn ? (zh ? "别出声，也别使眼色" : "Not a word, not a wink") : zh ? `${teamName(v.team, true)}在商量` : `${teamName(v.team, false)} is talking it over`)}
       {rules1 && (
         <SureButton ask={zh ? "确定犯规？" : "Sure it's a foul?"} onSure={() => g("foul")}>
           <Flag size={16} aria-hidden="true" /> {zh ? "犯规" : "Foul"}
         </SureButton>
       )}
     </>
-  ) : v.turns.some((c) => !c.quiet) ? (
+  ) : watching ? (
     past
-  ) : watching ? null : (
-    <p className="hint">
-      {both
+  ) : (
+    waits(
+      both
         ? zh
           ? "你两边都帮，轮到谁就替谁翻"
           : "You guess for whichever team is up"
@@ -416,8 +451,8 @@ export function NetPassphrase({ v: now, onLeave }: { v: PassphraseView; onLeave:
               : "You'll get one word and a number, then you knock on windows"
             : zh
               ? "下一个就轮到你们队"
-              : "Your team is next"}
-    </p>
+              : "Your team is next",
+    )
   );
 
   return (
@@ -459,8 +494,9 @@ export function NetPassphrase({ v: now, onLeave }: { v: PassphraseView; onLeave:
         }
       />
       {score}
-      <div className="psp-talk psp-foot" data-team={v.team} data-glass={v.endsAt > 0 || undefined}>
-        {v.endsAt > 0 && <Glass endsAt={v.endsAt} total={v.phase === "call" ? CALL_MS : PICK_MS} zh={zh} />}
+      {/* (a table that plays with the sand-glass has a line for it; one that somebody turns over in the middle of a turn lies in the gap, and no window moves) */}
+      <div className="psp-talk psp-foot" data-team={v.team} data-glass={(v.endsAt > 0 && !v.turned) || undefined}>
+        {v.endsAt > 0 && <Glass key={v.turned} endsAt={v.endsAt} total={v.turned ? GLASS_MS : v.phase === "call" ? CALL_MS : PICK_MS} who={turner} zh={zh} />}
         <div className="psp-says" data-host={(isHost && !writing) || undefined} aria-live="polite">
           {says}
           {/* (the host's, for a table that waits for somebody who isn't coming back to it) */}
@@ -477,8 +513,8 @@ export function NetPassphrase({ v: now, onLeave }: { v: PassphraseView; onLeave:
   );
 }
 
-/** The sand-glass: a line that runs out. */
-function Glass({ endsAt, total, zh }: { endsAt: number; total: number; zh: boolean }) {
+/** The sand-glass: a line that runs out. `who`: somebody who had to wait has turned it over. */
+function Glass({ endsAt, total, who, zh }: { endsAt: number; total: number; who?: string; zh: boolean }) {
   const { now } = useRoom();
   const [, tick] = useState(0);
   useEffect(() => {
@@ -488,7 +524,8 @@ function Glass({ endsAt, total, zh }: { endsAt: number; total: number; zh: boole
   const left = Math.max(0, endsAt - now());
   const secs = Math.ceil(left / 1000);
   return (
-    <p className="psp-glass" data-late={secs <= 10 || undefined} role="timer">
+    <p className="psp-glass" data-turned={!!who || undefined} data-late={secs <= 10 || undefined} role="timer">
+      {who && <Hourglass size={12} aria-hidden="true" />}
       <i style={{ transform: `scaleX(${Math.min(1, left / total)})` }} />
       <span className="tabular">{zh ? `${secs} 秒` : `${secs}s`}</span>
     </p>

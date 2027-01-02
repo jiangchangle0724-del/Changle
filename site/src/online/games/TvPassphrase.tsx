@@ -1,20 +1,22 @@
+import { Hourglass } from "lucide-react";
 import { lazy, Suspense, useEffect, useMemo } from "react";
 import { holdBackground } from "../../lib/music";
 import { Agents } from "../../party/passphrase/Agents";
 import { Board, Killer, useArt } from "../../party/passphrase/Board";
-import { isEve, newYear, useSlow } from "../../party/passphrase/eve";
+import { isEve, newYear, useDue, useGlass, useSlow } from "../../party/passphrase/eve";
 import { Clue, Clues, Medals, Op, Score } from "../../party/passphrase/Parts";
 import { Night } from "../../party/passphrase/Scene";
-import { radioSays, teamName, troubleSays, whySays, wonSays } from "../../party/passphrase/say";
+import { glassOn, radioSays, teamName, troubleSays, whySays, wonSays } from "../../party/passphrase/say";
 import { sceneOf, useSeen, useShow } from "../../party/passphrase/useShow";
 import { art } from "../../party/passphrase/who";
 import { seated } from "../../party/stand/LobbyFoot";
 import { Someone } from "../../party/stand/Stand";
-import { CALL_MS, other, PICK_MS, TEAMS, type Team } from "../../shared/passphrase/rules";
+import { CALL_MS, GLASS_MS, other, PICK_MS, TEAMS, type Team } from "../../shared/passphrase/rules";
 import type { PassphraseView } from "../../shared/protocol";
 import { RoundTag, TvClock, TvShow, useConfetti, useLang, useSeats } from "../../tv/show";
 import type { TvViewProps } from "../../tv/views";
 import { SeatFace } from "../People";
+import { useRoom } from "../RoomContext";
 
 // the night the year turns only
 const Fireworks = lazy(() => import("../../party/passphrase/Fireworks").catch(() => ({ default: () => null })));
@@ -43,7 +45,7 @@ export default function TvPassphrase({ v: now, sound }: TvViewProps<PassphraseVi
         </>
       }
       round={live ? <RoundTag>{zh ? `第 ${n} 轮` : `Round ${n}`}</RoundTag> : null}
-      clock={live && v.endsAt ? <TvClock key={v.endsAt} endsAt={v.endsAt} total={v.phase === "call" ? CALL_MS : PICK_MS} sound={sound} /> : null}
+      clock={live && v.endsAt ? <TvClock key={v.endsAt} endsAt={v.endsAt} total={v.turned ? GLASS_MS : v.phase === "call" ? CALL_MS : PICK_MS} sound={sound} /> : null}
     >
       <Desk v={v} looking={looking} sound={sound} />
     </TvShow>
@@ -59,7 +61,13 @@ function Desk({ v, looking, sound }: { v: PassphraseView; looking: boolean; soun
   useEffect(() => (sound ? holdBackground() : undefined), [sound]);
   // (somebody takes their time: headquarters has something to say about it)
   const slow = useSlow(v.phase === "pick" ? "pick" : "call", !looking && (v.phase === "call" || v.phase === "pick") ? `${v.words[0]}${v.phase}${v.turns.length}.${v.last?.at ?? 0}` : null);
-  const show = useShow(useMemo(() => sceneOf(v), [v]), { sounds: sound, lead: sound, zh, slow });
+  // (or about the sand-glass: that somebody has turned it over, and that it has nearly run out)
+  const { now: clock } = useRoom();
+  const glass = useGlass(v.endsAt, !!v.turned, clock);
+  const hq = glass ?? (v.turned ? null : slow);
+  const show = useShow(useMemo(() => sceneOf(v), [v]), { sounds: sound, lead: sound, zh, slow: hq });
+  // (whoever has to wait may turn it over by now: nobody looks at their phone while they wait, so it says so here)
+  const due = useDue(v.glassAt, clock) && !looking;
   const over = v.phase === "end";
   useEffect(() => {
     if (!over || (v.coop && v.winner !== "red")) return;
@@ -110,6 +118,22 @@ function Desk({ v, looking, sound }: { v: PassphraseView; looking: boolean; soun
         </span>
       </span>
     ));
+  /** what headquarters says, under what is going on */
+  const radio =
+    v.turned && hq !== "glass-ten" ? (
+      <p key="glass" className="psp-hq">
+        <Hourglass aria-hidden="true" /> {glassOn(name(v.turned), zh, !!hq)}
+      </p>
+    ) : hq ? (
+      <p key={hq} className="psp-hq">
+        {radioSays(hq, zh)}
+      </p>
+    ) : null;
+  const hurry = due && (
+    <p className="psp-hurry">
+      <Hourglass aria-hidden="true" /> {zh ? "等急了？在手机上翻沙漏" : "Taking too long? Turn the sand\u2060-\u2060glass on your phone"}
+    </p>
+  );
   const turn = v.turns[v.turns.length - 1];
   const here = players.filter((p) => (v.teams[p.id] === v.team || p.id === v.shared) && p.id !== v.callers[v.team]);
   return (
@@ -164,20 +188,28 @@ function Desk({ v, looking, sound }: { v: PassphraseView; looking: boolean; soun
           ) : v.phase === "call" ? (
             <>
               <h2>{zh ? `${name(v.callers[v.team])} 在想暗号` : `${name(v.callers[v.team])} is thinking of a clue`}</h2>
-              {slow && <p key={slow} className="psp-hq">{radioSays(slow, zh)}</p>}
+              {radio}
+              {hurry}
             </>
           ) : v.phase === "cover" ? (
-            <h2>{zh ? `${name(v.callers[v.team])} 在替对方\u200b放走一个特工` : `${name(v.callers[v.team])} is letting an enemy agent go`}</h2>
+            <>
+              <h2>{zh ? `${name(v.callers[v.team])} 在替对方\u200b放走一个特工` : `${name(v.callers[v.team])} is letting an enemy agent go`}</h2>
+              {radio}
+              {hurry}
+            </>
           ) : v.phase === "rule" ? (
             <>
               <Clue turn={turn} zh={zh} />
               <p>{zh ? `这个暗号行不行？${name(v.callers[other(v.team)])} 说了算${turn.doubt ? `。${troubleSays(turn.doubt, true)}` : ""}` : `Is that allowed? ${name(v.callers[other(v.team)])} decides${turn.doubt ? `. ${troubleSays(turn.doubt, false)}` : ""}`}</p>
+              {radio}
+              {hurry}
             </>
           ) : (
             <>
               <Clue turn={turn} left={looking ? undefined : v.left} zh={zh} />
               {/* (each team is told once; then the room is for what was said before) */}
-              {slow ? <p key={slow} className="psp-hq">{radioSays(slow, zh)}</p> : v.turns.length <= 2 && !looking && <p>{zh ? `${teamName(v.team, true)}商量好，在手机上点同一扇窗` : `${teamName(v.team, false)}: agree, then tap the same window on your phones`}</p>}
+              {radio ?? (v.turns.length <= 2 && !looking && !due && <p>{zh ? `${teamName(v.team, true)}商量好，在手机上点同一扇窗` : `${teamName(v.team, false)}: agree, then tap the same window on your phones`}</p>)}
+              {hurry}
             </>
           )}
           {/* (somebody always asks what the one before was) */}

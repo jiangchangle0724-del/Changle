@@ -120,9 +120,11 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
     };
     leave.current = () => {
       leave.current = null;
-      // down into the corner it waits in; 免罪 just goes
+      // down into the corner it waits in (a game with something there says where else: --owed-x, --owed-y); 免罪 just goes
+      const at = el && getComputedStyle(el);
+      const to = (name: string, or: number) => (safe ? 0 : parseFloat(at?.getPropertyValue(name) ?? "") || or);
       if (dark.current && !still) gsap.to(dark.current, { opacity: 0, duration: 0.34, ease: "power1.in" });
-      if (el && !still) gsap.to(el, { opacity: 0, scale: safe ? 1 : 0.3, x: safe ? 0 : -560, y: safe ? 0 : 330, duration: 0.34, ease: "power2.in", onComplete: next });
+      if (el && !still) gsap.to(el, { opacity: 0, scale: safe ? 1 : 0.3, x: to("--owed-x", -560), y: to("--owed-y", 330), duration: 0.34, ease: "power2.in", onComplete: next });
       else next();
     };
     timers.push(

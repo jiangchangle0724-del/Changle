@@ -1,6 +1,6 @@
 import type { PassphraseView } from "../../protocol";
 import type { Extra } from "../../../data/passphrase";
-import { allow, ANY, CALL_MS, call, cover, covers, dealWords, extrasOf, flip, foul, medals, modeOf, newTable, other, PICK_MS, split, stop, TEAMS, timeUp, troubleWith, waiting, type Knocks, type Owner, type Table, type Team, type Three, type WordLang } from "../../passphrase/rules";
+import { allow, ANY, CALL_MS, call, cover, covers, dealWords, extrasOf, flip, foul, GLASS_MS, medals, modeOf, newTable, other, PICK_MS, split, stop, TEAMS, timeUp, troubleWith, waiting, type Knocks, type Owner, type Table, type Team, type Three, type WordLang } from "../../passphrase/rules";
 import { t, type Api, type GameDef } from "../api";
 
 /**
@@ -37,6 +37,10 @@ type S = {
   flipping: { i: number; at: number } | null;
   last: { i: number; what: Owner; at: number } | null;
   endsAt: number;
+  /** when something happened last (missing: a game from before anybody could turn the glass over) */
+  since?: number;
+  /** who has turned it over, for whoever is up now */
+  turned?: string;
   recent: string[];
   /** who knocked where (for the medals at the end) */
   knocks?: Record<string, Knocks>;
@@ -94,12 +98,34 @@ function settle(s: S, api: Api) {
 /** Is there still a game to go on with? */
 const enough = (s: S, api: Api) => (s.table!.coop ? (["red"] as Team[]) : TEAMS).every((team) => s.callers[team] && pickers(s, team, api).length >= 1);
 
+/** How long whoever is up has with the sand-glass on. */
+const longest = (s: S) => (s.table!.phase === "call" ? CALL_MS : PICK_MS);
+/**
+ * With it off, whoever has to wait may turn one over, once: from when nothing has happened for so long that nobody has less
+ * time than with it on. (null: one is running, or there is nobody to wait for.)
+ */
+const glassAt = (s: S) => (playing(s) && !s.endsAt && s.since !== undefined ? s.since + longest(s) - GLASS_MS : null);
+/** Is it this one everybody waits for? */
+const upNow = (s: S, pid: string, api: Api) => {
+  const { phase, team } = s.table!;
+  return phase === "pick" ? pickers(s, team, api).includes(pid) : phase === "rule" ? mayRule(s, pid, api) : pid === s.callers[team];
+};
+/** The captain everybody waits for (null: it isn't a captain's turn to think). */
+const thinking = (s: S) => (playing(s) && (s.table!.phase === "call" || s.table!.phase === "cover") ? s.callers[s.table!.team] : null);
+
 function clock(s: S, api: Api) {
   api.clear("clock");
   s.endsAt = 0;
+  delete s.turned;
   if (!s.table || !s.how.timer || s.table.phase === "end") return;
-  s.endsAt = api.now + (s.table.phase === "call" ? CALL_MS : PICK_MS);
+  s.endsAt = api.now + longest(s);
   api.timer("clock", s.endsAt);
+}
+
+/** Another captain has to think now, in the same turn: everybody's patience begins again, and a glass turned over for the one before is put back. */
+function another(s: S, api: Api) {
+  s.since = api.now;
+  if (s.turned) clock(s, api);
 }
 
 function unflip(s: S, api: Api) {
@@ -110,6 +136,7 @@ function unflip(s: S, api: Api) {
 /** After anything that may have moved the table on: whose turn, the clock, or the end. */
 function onward(s: S, was: { phase: Table["phase"]; team: Team; turns: number }, api: Api) {
   const b = s.table!;
+  s.since = api.now;
   if (b.phase === "end") {
     s.votes = {};
     unflip(s, api);
@@ -177,6 +204,7 @@ function deal(s: S, api: Api) {
   s.knocks = {};
   s.votes = {};
   s.last = null;
+  s.since = api.now;
   unflip(s, api);
   clock(s, api);
 }
@@ -246,8 +274,10 @@ export const passphrase: GameDef<S> = {
           s.shared = s.callers[at];
         }
         if (live && (!host || (s.callers[at] && api.online(s.callers[at]!)))) return;
+        const before = thinking(s);
         s.callers[at] = who;
         delete s.votes[who];
+        if (before !== thinking(s)) another(s, api);
         count(s, api);
         return;
       }
@@ -331,6 +361,15 @@ export const passphrase: GameDef<S> = {
         onward(s, was, api);
         return;
       }
+      case "glass": {
+        // somebody has waited long enough (the tap names what for: a moment late it would be the next one's)
+        const from = live ? glassAt(s) : null;
+        if (!b || from === null || api.now < from || g.step !== b.step || !api.has(pid) || upNow(s, pid, api)) return;
+        s.turned = pid;
+        s.endsAt = api.now + GLASS_MS;
+        api.timer("clock", s.endsAt);
+        return;
+      }
       case "skip": {
         // (the tap names the table it was made on: a double tap skips one turn)
         if (!host || !live || !b || g.step !== b.step) return;
@@ -376,11 +415,13 @@ export const passphrase: GameDef<S> = {
   },
 
   leave(s, pid, api) {
+    const before = thinking(s);
     delete s.teams[pid];
     delete s.votes[pid];
     for (const team of TEAMS) if (s.callers[team] === pid) s.callers[team] = null;
     settle(s, api);
     if (!playing(s)) return;
+    if (before !== thinking(s)) another(s, api);
     if (enough(s, api)) return count(s, api);
     // too few to go on: back to the teams
     s.table = null;
@@ -433,6 +474,8 @@ export const passphrase: GameDef<S> = {
       flipping: s.flipping,
       last: s.last,
       endsAt: s.endsAt,
+      ...(glassAt(s) !== null && { glassAt: glassAt(s)! }),
+      ...(s.turned && { turned: s.turned }),
       step: b?.step ?? 0,
     };
   },

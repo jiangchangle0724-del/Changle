@@ -20,6 +20,8 @@ export const FIRST = 9;
 export const SECOND = 8;
 export const CALL_MS = 120_000;
 export const PICK_MS = 90_000;
+/** With no sand-glass on, whoever has to wait may turn one over, and then there is this much left. */
+export const GLASS_MS = 60_000;
 /** the most a captain can say; then there is 0 (none of ours) and ANY (as many as you like) */
 export const MOST = 9;
 export const ANY = -1;

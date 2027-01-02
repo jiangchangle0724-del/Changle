@@ -120,7 +120,7 @@ export const useSeen = (v: PassphraseView) =>
  * and what they say, the parachute, the searchlight as the turn goes over, the blackout. `sounds`: this device makes them.
  * `lead`: it has the music and the voices too (the big screen, or without one the host's phone).
  */
-export function useShow(v: Scene | null, { sounds, lead, zh, slow = null }: { sounds: boolean; lead: boolean; zh: boolean; /** what headquarters says about somebody who takes their time (eve.ts) */ slow?: sound.Radio | null }): Show {
+export function useShow(v: Scene | null, { sounds, lead, zh, slow = null }: { sounds: boolean; lead: boolean; zh: boolean; /** what headquarters says about somebody who takes their time, or about the sand-glass (eve.ts) */ slow?: sound.Radio | null }): Show {
   const [deal, setDeal] = useState(0);
   const [title, setTitle] = useState<Show["title"]>(null);
   const [fresh, setFresh] = useState<number | null>(null);
@@ -307,9 +307,12 @@ export function useShow(v: Scene | null, { sounds, lead, zh, slow = null }: { so
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [up]);
 
-  /* ---- headquarters gets impatient */
+  /* ---- headquarters gets impatient, or somebody else does and turns the sand-glass over */
   useEffect(() => {
-    if (slow) say(slow);
+    if (slow !== "glass-on") return void (slow && say(slow));
+    haptic([14, 220, 30]);
+    if (ears.current.sounds) sound.glass();
+    later(620, () => say(slow));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slow]);
 
