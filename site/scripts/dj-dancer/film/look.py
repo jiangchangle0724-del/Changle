@@ -1,10 +1,14 @@
 """From light to a picture, to look at: python3 look.py out.jpg width [json dials] a b ... (each a.base.exr and a.rim.exr)"""
 import os
 import cv2, json, sys, numpy as np
+def part(x0, y0, x1, y1, w, h):
+    """where Blender begins such a part: it keeps its edges as shares of the picture, in short numbers, and cuts what's behind the point, so one in forty began a
+    dot to the left or higher than asked (Jan 2: she jumped by it; and a part that went to the picture's edge didn't fit any more)"""
+    f = np.float32; return int(f(x0/w)*f(w)), h-int(f(1-y0/h)*f(h))
 def exr(f, names='RGBA'):
     """a layer of a frame, back in its place in the whole picture (her.py draws only the part she's in)"""
     import OpenEXR; c = OpenEXR.File(f).channels(); k = next(iter(c)); p = c[k].pixels if c[k].pixels.ndim == 3 else np.stack([c[x].pixels for x in names], -1); p = np.nan_to_num(p.astype(np.float32)); j = f.rsplit('.', 2)[0]+'.json'
-    if os.path.exists(j): x0, y0, x1, y1, w, h = json.load(open(j)); q = np.zeros((h, w, p.shape[2]), np.float32); q[y0:y0+p.shape[0], x0:x0+p.shape[1]] = p; return q
+    if os.path.exists(j): *at, w, h = json.load(open(j)); x0, y0 = part(*at, w, h); q = np.zeros((h, w, p.shape[2]), np.float32); q[y0:y0+p.shape[0], x0:x0+p.shape[1]] = p; return q
     return p
 def load(a): b, r = [exr(f'{a}.{n}.exr') for n in ('base', 'rim')]; return b[..., :3], r[..., :3], np.clip(b[..., 3:4], 0, 1)
 def curve(x):
