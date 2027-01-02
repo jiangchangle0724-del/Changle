@@ -215,8 +215,15 @@ export async function step(within: Page | Locator, what: string): Promise<void> 
   }).toPass({ timeout: 20_000 });
 }
 
-/** On from 结算前再看看 (T249, src/client/ui/Extra.tsx), which 去结算 comes by once a cart where the shop has two more goods with pictures to show. */
-export const passExtra = (page: Page): Promise<void> => page.locator(".extra-goods + .dock .btn-primary").click();
+/**
+ * On from 结算前再看看 (T249, src/client/ui/Extra.tsx), which 去结算 comes by once a cart where the shop has two more goods with
+ * pictures to show. Whether it has may hang on the day of the week, where some are had on some days only: then checkout is there.
+ */
+export async function passExtra(page: Page): Promise<void> {
+  const on = page.locator(".extra-goods + .dock .btn-primary");
+  await on.or(page.locator("form.page")).first().waitFor();
+  if (await on.count()) await on.click();
+}
 
 /** A part of the editor folded to a row (T95, src/client/ui/Editor.tsx), opened by its name. */
 export async function unfold(page: Page, name: string): Promise<void> {

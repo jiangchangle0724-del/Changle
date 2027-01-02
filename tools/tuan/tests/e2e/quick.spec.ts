@@ -5,6 +5,12 @@ import { fits, phone, putAway, shopOf, start, step, still, storeOf, word } from 
 
 test.afterEach(putAway);
 const tile = (page: Page, name: string) => page.locator(".home-all .good-cell", { hasText: name });
+/** …brought in by going down to it: the list has one of each shop's in turn, a page at a time, so how far down a shop's second is hangs on how many shops the tests before this have made. */
+const comeTo = (page: Page, name: string) =>
+  expect(async () => {
+    if (!(await tile(page, name).count())) await page.locator(".home-all .good-cell").last().scrollIntoViewIfNeeded();
+    await expect(tile(page, name)).toHaveCount(1, { timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
 const badge = (page: Page) => page.locator(".tabbar .tabbar-badge");
 
 for (const width of [320, 390])
@@ -65,6 +71,7 @@ test("only so many as there are; the only option there is needs no choosing; a s
   await expect(few.locator(".pic-n")).toHaveText("2");
   await expect(few.getByRole("button", { name: `增加 限量 ${w}` })).toBeDisabled();
   const lone = tile(page, `香包 ${w}`);
+  await comeTo(page, `香包 ${w}`);
   await expect(lone.locator(".good-name")).toHaveText(`香包 ${w} · 小号`);
   await lone.getByRole("button", { name: `加一份 香包 ${w} · 小号` }).click();
   await expect(lone.locator(".pic-n")).toHaveText("1");
@@ -117,9 +124,13 @@ test("a search's goods and 为你推荐 have it too, and in another tab the coun
   const other = await page.context().newPage();
   await other.goto("/tuan/me");
   await page.goto("/tuan/");
+  // (what's on the page already is looked through at once, and the server's answer takes its place a moment later: a tap just
+  // as it does would be on neither, which no finger is quick enough for)
+  const answered = page.waitForResponse(/\/tuan\/api\/search\?/);
   await page.getByRole("searchbox").fill("五常大米");
-  // (the home's own goods stand there until what was found takes their place: a tap just then would be on neither)
+  await answered;
   await expect(page.getByRole("heading", { name: /^找到的商品/ })).toBeVisible();
+  await still(page);
   const found = page.locator("section[aria-labelledby='home-goods'] .good-cell").first();
   await found.getByRole("button", { name: /^加一袋 五常大米/ }).click();
   await expect(badge(page)).toHaveText("1");
