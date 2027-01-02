@@ -4,7 +4,8 @@
 // picture is painted once, when a teacher's dressed (makeup.ts); its looks are shapes that mix (face.ts).
 import { BufferAttribute, BufferGeometry, Color, MeshDepthMaterial, MeshStandardMaterial, RGBADepthPacking, Skeleton, SkinnedMesh, Vector2, Vector3, Vector4, type Object3D, type Texture, type WebGLRenderer } from "three";
 import type { Pose } from "../coach/pose";
-import { Body, type Fit } from "./body";
+import type { Attire, Paint, Stuff } from "./attire";
+import { Body } from "./body";
 import { LOOKS, SHAPES, type FaceName, type Look } from "./face";
 import type { Grip } from "./fingers";
 import { hairMaterial, hairUniforms, type HairUniforms } from "./hair";
@@ -12,11 +13,11 @@ import { headGeometry, headMaterial, headUniforms, type HeadFile, type HeadUnifo
 import { faceTexture, type Makeup } from "./makeup";
 import { LIGHT_PARS, SKIN_GLSL } from "./skin";
 import type { Suit } from "./suit";
-import { PARTS, PATTERNS, WEAVE_GLSL, type Part, type Pattern } from "./weave";
+import { PARTS, PATTERNS, WEAVE_GLSL, type Part } from "./weave";
 
 export type { FaceName } from "./face";
+
 const SLOTS = 32;
-export type Stuff = "plain" | "skin" | "hair" | "cloth" | "knit" | "metal" | "glow" | "satin" | "denim" | "sequin";
 const STUFF: readonly Stuff[] = ["plain", "skin", "hair", "cloth", "knit", "metal", "glow", "satin", "denim", "sequin"];
 /** roughness, metalness, how much it shines by itself */
 const FINISH: Record<Stuff, readonly [number, number, number]> = {
@@ -31,43 +32,6 @@ const FINISH: Record<Stuff, readonly [number, number, number]> = {
   denim: [0.82, 0, 0],
   sequin: [0.24, 0.80, 0.10],
 };
-
-export interface Paint {
-  color: string;
-  stuff?: Stuff;
-  finish?: readonly [number, number, number];
-  /** what's all over it: which pattern, its colour, how big one of it is (m), how much of the colour (1) */
-  all?: readonly [Pattern, string, number, number?];
-}
-
-/** Everything about one costume that isn't its shape. */
-export interface Attire {
-  /** each colour of the suit's file */
-  dye: Record<string, string | Paint>;
-  fit?: Fit;
-  /** hair that runs into another colour from so far along to its tips */
-  tips?: readonly [color: string, from: number, to: number, much: number];
-  eyes?: string;
-  brows?: string;
-  lips?: readonly [color: string, much: number];
-  /** what's on the eyelids, and little stones under the eyes */
-  shadow?: readonly [color: string, much: number];
-  gems?: string;
-  /** brows how thick (1: hers), how arched; a line along the lashes and its wing (m); the cheeks; freckles */
-  browed?: number;
-  arch?: number;
-  liner?: readonly [much: number, wing: number];
-  blush?: readonly [color: string, much: number];
-  freckles?: number;
-  /** a stripe down the sleeves and the legs (its colour; how many lines: 1 to 3) */
-  stripe?: string;
-  lines?: 1 | 2 | 3;
-  /** the top is long: it hangs round the legs */
-  robe?: boolean;
-  /** what's on the chest: where (m up), how wide */
-  print?: Texture | null;
-  printAt?: readonly [up: number, wide: number];
-}
 
 interface Uniforms {
   uCol: { value: Vector4[] };
@@ -596,8 +560,8 @@ const smooth3 = (x: number) => x * x * (3 - 2 * x);
 const sampled = new WeakMap<WebGLRenderer, boolean>();
 /** whether its canvas has samples for a strand to cover some of */
 function antialiased(r: WebGLRenderer): boolean {
-  let a = sampled.get(r);
-  if (a === undefined) sampled.set(r, (a = r.getContext().getContextAttributes()?.antialias ?? false));
+  const a = sampled.get(r) ?? r.getContext().getContextAttributes()?.antialias ?? false;
+  sampled.set(r, a);
   return a;
 }
 /** where hair starts: degrees round from the front, m up from between the eyes (the strips of art/coach/hair.py start there too) */

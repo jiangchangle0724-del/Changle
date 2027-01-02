@@ -35,15 +35,15 @@ const SHAPES: { girl: Shape; boy: Shape } = {
     trunk: [[0.114, 0.257, -0.021, 0.079], [0.064, 0.157, 0.004, 0.107], [0.050, 0.124, 0.050, 0.050], [0.044, 0.010, 0.009, 0.083], [0.055, 0.107, 0.014, 0.084], [0.076, -0.012, -0.003, 0.102]],
     neck: [0.342, -0.024, 0.427, -0.011, 0.060, 0.040],
     head: [[0, 0.136, -0.012, 0, 0.136, 0.018, 0.093, 0.093], [-0.030, 0.066, 0.062, 0.030, 0.066, 0.062, 0.046, 0.046], [0, 0.034, 0.036, 0, 0.012, 0.070, 0.046, 0.034]],
-    arm: [0.048, 0.038, 0.027],
-    leg: [0.092, 0.056, 0.038],
+    arm: [0.045, 0.036, 0.025],
+    leg: [0.089, 0.054, 0.037],
   },
   boy: {
     trunk: [[0.112, 0.265, -0.022, 0.079], [0.062, 0.154, 0.001, 0.111], [0.034, 0.063, 0.005, 0.106], [0.028, -0.037, 0.014, 0.097], [0.028, 0.071, 0.014, 0.096], [0.033, -0.036, 0.001, 0.109]],
     neck: [0.273, -0.024, 0.434, -0.013, 0.066, 0.048],
     head: [[0, 0.142, -0.018, 0, 0.142, 0.014, 0.094, 0.094], [-0.030, 0.066, 0.058, 0.030, 0.066, 0.058, 0.049, 0.049], [0, 0.034, 0.030, 0, 0.010, 0.066, 0.049, 0.037]],
-    arm: [0.056, 0.046, 0.032],
-    leg: [0.099, 0.062, 0.046],
+    arm: [0.054, 0.044, 0.030],
+    leg: [0.092, 0.057, 0.042],
   },
 };
 /** And the figure the moves were made on: a bigger head, a slimmer trunk. A hand put on it, or near it, goes as near the real one. */
@@ -387,7 +387,7 @@ export class Body {
       g.ay = a.y;
       g.az = a.z;
     }
-    for (let it = 0; it < 4; it++) {
+    for (let it = 0; it < 8; it++) {
       for (const s of SIDES) {
         const side = s === "R" ? 1 : -1;
         const h = this.v.a.set(side * this.hipW, -HIP_DROP, 0).applyQuaternion(hips.q).add(hips.p);
@@ -401,7 +401,7 @@ export class Body {
         putCap(C, i * CAP, h.x + g.ox * 0.024, h.y + g.oy * 0.024, h.z + g.oz * 0.024, g.kx + g.ox * 0.011, g.ky + g.oy * 0.011, g.kz + g.oz * 0.011, b.legR[0], b.legR[1]);
         putCap(C, (i + 1) * CAP, g.kx, g.ky, g.kz, g.ax, g.ay, g.az, b.legR[1], b.legR[2]);
       }
-      if (it === 3) break;
+      if (it === 7) break;
       // knees and shins apart: the knees turn out of each other's way
       let any = false;
       for (const [i, j] of PAIRS) {
@@ -416,7 +416,7 @@ export class Body {
           g.sw = Math.min(0.9, Math.max(-0.9, g.sw + c));
         }
       }
-      if (!any) it = 2;
+      if (!any) it = 6;
     }
     for (const s of SIDES) this.plant(s, feet[s], root.q);
   }

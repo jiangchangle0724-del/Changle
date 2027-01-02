@@ -2,7 +2,7 @@
 // shapes), and its colours, what it's made of, what's printed on it, their hair, eyes and lips. 小乐 and
 // 小常 are the teachers' own names; whoever a song suits teaches it.
 import type { Print } from "./dress";
-import type { Attire, Paint, Stuff } from "./teacher";
+import type { Attire, Paint, Stuff } from "./attire";
 
 export interface Outfit extends Omit<Attire, "print"> {
   suit: string;
@@ -61,7 +61,7 @@ export const OUTFITS: Record<string, Outfit> = {
   "song-uptown-funk": him("fedora-b", { hair: BLACK, hat: "#17142e", hat2: of("#ff4f9a", "satin"), top: of("#ff4f9a", "cloth", [0.54, 0, 0.02]), lapel: of("#17142e", "satin"), trim: "#ffd23d", pants: "#fbf9ff", waist: of("#17142e", "plain"), inner: "#fbf9ff", button: "#ffd23d", shoe: of("#17142e", "plain", [0.12, 0, 0]), sole: WHITE, lace: "#17142e", sock: "#ff4f9a" }, { fit: SUITED }),
   "song-cant-stop-the-feeling": him("beanie-b", { hair: "#a0683f", hat: "#ff5a3d", rib3: of("#ff5a3d", "knit"), hat2: WHITE, top: "#ffd23d", rib: "#2f7bff", pants: of("#3b74d6", "denim"), turnup: of("#a9c4f2", "denim"), waist: WHITE, shoe: "#ff5a3d", shoe2: WHITE, shoe3: "#ffd23d", sole: WHITE, sole2: "#2f7bff" }, { marked: { mark: "smile", color: "#17142e" }, printAt: [1.16, 0.22], fit: { trunk: 0.018, arms: 0, legs: 0.003 } }),
   // the New Year's: the god of wealth
-  "song-gong-xi-fa-cai": him("wealth-b", { hair: BLACK, hat: of("#17142e", "satin"), hat2: of("#ff3b57", "plain", [0.1, 0.2, 0.2]), top: all(of("#e5203a", "satin"), "brocade", "#ffc83d", 0.066, 0.75), trim: of("#ffc83d", "metal", [0.32, 0.6, 0.08]), trim2: of("#ffc83d", "satin"), sash: of("#ffc83d", "satin"), pants: "#7a1024", waist: "#7a1024", shoe: "#17142e", shoe2: "#ffc83d", sole: WHITE }, { marked: { mark: "财", color: "#e5203a", patch: "#ffc83d" }, printAt: [1.10, 0.19], robe: true, fit: { trunk: 0.014, arms: 0.006, legs: 0, skirt: [0.30, 0.22] } }),
+  "song-gong-xi-fa-cai": him("wealth-b", { hair: BLACK, hat: of("#17142e", "satin"), hat2: of("#ff3b57", "plain", [0.1, 0.2, 0.2]), top: all(of("#e5203a", "satin"), "brocade", "#ffc83d", 0.066, 0.75), trim: of("#ffc83d", "metal", [0.32, 0.6, 0.08]), trim2: of("#ffc83d", "satin"), sash: of("#ffc83d", "satin"), pants: "#7a1024", waist: "#7a1024", shoe: "#17142e", shoe2: "#ffc83d", sole: WHITE }, { marked: { mark: "财", color: "#e5203a", patch: "#ffc83d" }, printAt: [1.10, 0.19], fit: { trunk: 0.014, arms: 0.006, legs: 0, skirt: [0.30, 0.22] } }),
   "song-hao-yun-lai": her("tang-g", { hair: BLACK, tie: of("#ff2f4f", "satin"), top: all(of("#ff2f4f", "satin"), "brocade", "#ffd05a", 0.056, 0.7), trim: of("#ffc83d", "metal", [0.32, 0.6, 0.08]), trim2: of("#ffc83d", "satin"), skirt: all(of("#ff2f4f", "satin"), "brocade", "#ffd05a", 0.0785, 0.55), waist: of("#ffc83d", "satin"), sock: WHITE, sock2: "#ff2f4f", shoe: of("#ff2f4f", "plain"), shoe2: "#ffc83d", sole: WHITE }, { fit: SKIRTED(0.19, 0.225, 0.014) }),
   // 2027 is the Year of the Goat
   "song-bai-xin-nian": her("goat-g", { hair: "#7a4a33", wool: of("#fffaf0", "cloth", [0.95, 0, 0.08]), wool2: of("#ffd3c4", "cloth"), gold: of("#e0a24a", "plain", [0.4, 0.1, 0.03]), top: of("#fff6e6", "cloth", [0.92, 0, 0.06]), rib: of("#ffe7c4", "knit"), scarf: of("#e5304a", "cloth"), skirt: "#e5304a", waist: of("#ffc83d", "satin"), sock: WHITE, sock2: "#e5304a", shoe: of("#e5304a", "plain", [0.4, 0, 0]), shoe2: "#ffc83d", sole: WHITE }, { fit: { trunk: 0.018, arms: 0.007, legs: 0, skirt: [0.17, 0.235] } }),
