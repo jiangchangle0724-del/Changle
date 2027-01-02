@@ -1294,4 +1294,4 @@
 - 2027-01-02 「只给看」、章下面的「锁上账本」（接着他凌晨那句「还能进行编辑，这是不对的」，规矩见「谁能改」）：`Join.tsx`、`Sheets.tsx`、`LedgerPage.tsx`、`SettleView.tsx`（`lockUp`）、`words.ts`、`manualWords.ts`（邀请、查看链接、锁上三条各多一句）、`split.css`；`Lesson.tsx` 放给他看的时候每一句按字数停。测试：`split_check.ts` 的 `view`（从邀请弹层过去拿到的是同一条链接）、`undo`（章下面锁上、撤销）各多一段，`noRates` 多等一下（机器忙的时候，前一次问的汇率会晚到，又存回去）。
 - 2027-01-02 走查补两处过时的：`tick`（单子在图和两种转法下面，390×664 的第一行在底下按钮后面，先滚出来再点；加第六个人以后会问前面的账算不算上，替每个人答「只算以后的」）。整套每一项都重新走过，都过。手势课找没打勾的那一行不再用 `:has()`（iOS 15.4 以前的手机读不懂，会卡在最后一步）。
 - 2027-01-02 结清图上的脸和金额点得开（接着他凌晨图一那句，规矩见「怎么算出来的」）：`Flow.tsx`、`SettleView.tsx`、`People.tsx`（开着谁的那张由结清页管）、`words.ts`（`graphHint`）、`manualWords.ts`（「为什么我要付这么多」多半句）、`split.css`。测试：`split_check.ts` 的 `view`（查看链接里点自己的脸、点金额）、`graph`（自己手机上点一张脸，什么都没标上）各多一段，`push`、`crowd` 照旧过。
-- 2027-01-02 打开账本轻一点（规矩见「打开账本轻一点」）：新文件 `Sheet.tsx`，31 个文件改从它引弹层；`TurningWorld.tsx` 的 `fetched`。整套每一项都重新走过。
+- 2027-01-02 打开账本轻一点（规矩见「打开账本轻一点」）：新文件 `Sheet.tsx`，31 个文件改从它引弹层；`TurningWorld.tsx` 的 `fetched`。整套每一项都重新走过，Safari 的引擎里走了二十来项。页面正在解小世界的图时离开，Safari 会在控制台说一句「Cannot load blob … due to access control checks」，不是毛病，`split_check.ts` 的 `leftBehind` 认得它。
