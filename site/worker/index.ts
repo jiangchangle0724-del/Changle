@@ -1052,7 +1052,7 @@ export class Room extends DurableObject<Env> {
   private tell(out: Output) {
     const socks = this.sockets();
     for (const s of socks) if (out.kicked.includes(s.pid)) {
-      this.send(s.ws, { t: "error", code: "kicked" });
+      this.send(s.ws, { t: "error", code: "kicked", ...(out.voted === s.pid ? { voted: true as const } : {}) });
       try {
         s.ws.serializeAttachment({ pid: "" } satisfies Attachment);
         s.ws.close(4001, "kicked");

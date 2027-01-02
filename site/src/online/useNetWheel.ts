@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AV_COLORS, seatColor } from "../account/Avatar";
 import { widthOf } from "../data/wheel";
 import { hitsOf } from "../data/wheelNight";
-import { timesOver } from "../games/wheel/Crew";
+import { awayWord, timesOver } from "../games/wheel/Crew";
 import { Wheel } from "../games/wheel/engine";
 import { facesOf, slicesOf, soundOf } from "../games/wheel/looks";
 import { wheelSfx } from "../games/wheel/sound";
@@ -60,10 +60,12 @@ export function useNetWheel({ v, label, lang, dry, hand, sound, vol }: { v: Whee
   const writing = v.phase === "write" && v.write ? v.write : null;
   const people = writing ? Object.keys(writing.in) : [];
   const done = (id: string) => !!writing && writing.in[id] >= writing.each;
+  /** whoever's phone has dropped has more of the names' side, and it says why */
+  const dropped = (i: number) => (names?.wide?.[i] ?? 1) > 1;
   const faces = writing
     ? facesOf(people.map((id) => ({ name: nameOf(id), color: colorOf(id), mood: done(id) ? "cheer" : "idle" })))
     : names
-      ? facesOf(names.list.map((id) => ({ name: nameOf(id), color: colorOf(id), plate: hitsOf(v.had?.[id]) ? timesOver(hitsOf(v.had?.[id]), lang) : undefined })))
+      ? facesOf(names.list.map((id, i) => (dropped(i) ? { name: nameOf(id), color: colorOf(id), mood: "dizzy" as const, plate: awayWord(lang) } : { name: nameOf(id), color: colorOf(id), plate: hitsOf(v.had?.[id]) ? timesOver(hitsOf(v.had?.[id]), lang) : undefined })))
       : what;
   // (the table's own wheel stays the same side when one of its slices is changed: only new words on it)
   const side = writing ? "write" : names ? `who${names.at}` : v.wrote ? `ours${v.wrote}` : JSON.stringify(v.slices);
@@ -158,8 +160,8 @@ export function useNetWheel({ v, label, lang, dry, hand, sound, vol }: { v: Whee
     if (!v.fate) return;
     // (nothing may still be waiting to put the slices back up)
     callOff.current();
-    const { list, speed, at } = v.fate;
-    const ring = ringOf(list.map(() => 1));
+    const { list, speed, at, wide } = v.fate;
+    const ring = ringOf(list.map((_, i) => wide?.[i] ?? 1));
     if (sound) wheelSfx.over();
     let off = () => {};
     const id = window.setTimeout(
@@ -208,5 +210,5 @@ export function useNetWheel({ v, label, lang, dry, hand, sound, vol }: { v: Whee
     return () => window.clearTimeout(id);
   }, [alone, wheel]);
 
-  return { wheel, faces, sizes: names || writing ? undefined : sizes, side, front, moving, landed, names, nudged: nudged > 0, still, close: moving || landed !== null || (v.phase !== "spin" && v.phase !== "write") };
+  return { wheel, faces, sizes: names ? names.wide : writing ? undefined : sizes, side, front, moving, landed, names, nudged: nudged > 0, still, close: moving || landed !== null || (v.phase !== "spin" && v.phase !== "write") };
 }
