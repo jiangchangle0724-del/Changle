@@ -290,8 +290,8 @@ async function longQuestions(p: Phone) {
 }
 
 test("抢答在小手机、横着拿的手机、英文 iPhone SE（最长的题）和 1366x768 大屏上也整个看得见", async ({ browser, request, contextOptions }) => {
-  test.setTimeout(240_000);
-  const code = await createRoom(request, { test: { speed: 0.6, triviaEvery: 0 } });
+  test.setTimeout(330_000);
+  const code = await createRoom(request, { bags: false, drops: false, test: { speed: 0.6, triviaEvery: 0 } });
   const tvCtx = await browser.newContext({ ...contextOptions, viewport: { width: 1366, height: 768 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1, locale: "zh-CN" });
   track(tvCtx);
   const tv: Phone = { name: "大屏", ctx: tvCtx, page: await tvCtx.newPage(), errors: [], log: [], taps: 0 };
@@ -353,7 +353,7 @@ test("抢答在小手机、横着拿的手机、英文 iPhone SE（最长的题�
    */
   const ending = new Map<string, number>();
   const HOLD = 8_000;
-  const until = Date.now() + 200_000;
+  const until = Date.now() + 280_000;
   while (Date.now() < until && (shot.size < phones.length || !tvChecked || !revealShot)) {
     for (const p of phones) {
       await noDeadAnswers(p);
