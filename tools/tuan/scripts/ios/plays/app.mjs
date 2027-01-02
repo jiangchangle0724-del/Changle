@@ -92,8 +92,9 @@ export default async (h) => {
     await go(buy);
     await press(/更多工具/);
     await press(/分拣单/);
-    // (a PDF: what the app itself prints is an empty sheet, ways.mjs)
-    await press(/^打印/, 6000);
+    // (a PDF: what the app itself prints is an empty sheet, ways.mjs. Made in its own time, it may want a press of its own)
+    await press(/^打印（PDF）/, 6000);
+    if (await h.js("[...document.querySelectorAll('button')].some((one) => one.textContent.includes('做好了，点这里打印'))")) await press(/做好了，点这里打印/, 6000);
     await h.shot("printer");
     h.check(await at(buy), "what's printed leaves the page where it is");
     await away("printer");
