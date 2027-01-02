@@ -708,7 +708,7 @@ export function LedgerPage({ id }: { id: string }) {
         }}
       />
       <OffsetSheet ledger={ledger} id={offset} me={me} lang={lang} mayChange={!locked} onRemove={takeOut} onClose={() => setOffset(null)} />
-      <LookSheet ledger={ledger} id={looking} me={me} lang={lang} onClose={() => setLooking(null)} />
+      <LookSheet ledger={ledger} id={looking} me={me} lang={lang} photos onClose={() => setLooking(null)} />
       <CarriedSheet
         ledger={ledger}
         id={carried}

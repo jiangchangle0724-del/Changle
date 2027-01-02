@@ -2246,6 +2246,33 @@ async function photos() {
   await a.unroute(`**/split/api/ledgers/${id}/files/*`);
   ok((await kept1()).length === 2, "the expense still keeps its two");
 
+  // locked, the expense opens to read, and its photos with it: seen whole, and never taken off
+  await button(pa, "more").click();
+  await pa.getByRole("button", { name: re(t("lockIt")) }).click();
+  await pa.getByRole("button", { name: re(t("unlockIt")) }).waitFor();
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  await pa.locator("#split-list button.split-row").first().click();
+  const toRead = pa.locator("dialog[open]").filter({ has: pa.locator(".split-look") });
+  await toRead.locator(".split-photo-tile img").first().waitFor({ timeout: 10_000 });
+  await toRead.locator(".split-photos").scrollIntoViewIfNeeded();
+  await pa.waitForTimeout(300);
+  await pa.screenshot({ path: join(out, "photos-locked-zh-390x664.png") });
+  const tiles = await toRead.locator(".split-photo-tile").count();
+  await toRead.locator(".split-photo-tile").first().click();
+  await pa.locator(".split-view img").waitFor();
+  const taken = await pa.getByRole("button", { name: t("photoRemove"), exact: true }).count();
+  await pa.goBack();
+  await pa.locator(".split-view img").waitFor({ state: "hidden" });
+  ok(tiles === 2 && !taken && (await toRead.count()) === 1, `locked, its photos are there to read (${tiles}), one opens whole with no way to take it off, and back is the expense again`);
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+  await button(pa, "more").click();
+  await pa.getByRole("button", { name: re(t("unlockIt")) }).click();
+  await pa.getByRole("button", { name: re(t("lockIt")) }).waitFor();
+  await pa.keyboard.press("Escape");
+  await closed(pa);
+
   // a ledger not on the server yet: no photo, said at once
   await a.setOffline(true);
   await button(pa, "back").click();
