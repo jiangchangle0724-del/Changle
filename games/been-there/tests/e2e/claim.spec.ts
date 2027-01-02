@@ -182,8 +182,9 @@ test("立体棋盘：小岛沉下去、转盘升上来，按钮正好盖在箱�
 
 test("休息室奖池：交的税堆到转机休息室，快走到时写着还有几格；走到了全拿走，只留银行的 $100", async ({ browser }) => {
   test.setTimeout(150_000);
-  // (4: the departure tax, $200; then the two computers, out of the way; then 6, 10 as doubles and on to the lounge)
-  const p = await onePhone(browser, [1, 3, 1, 2, 1, 2, 1, 2, 2, 4, 1, 2, 1, 2, 1, 2, 4, 6]);
+  // (4: the departure tax, $200; the computers to Cape Town; 6 on to Immigration, just visiting; the computers there too,
+  // where nothing happens: in Buenos Aires one might swap places with us; then 10, the lounge)
+  const p = await onePhone(browser, [1, 3, 1, 2, 1, 2, 1, 2, 2, 4, 3, 4, 3, 4, 3, 4, 4, 6]);
   const pot = () => p.page.evaluate(() => (JSON.parse(localStorage.getItem("bt.demo.room")!) as { game: { s: { pot?: number } } }).game.s.pot ?? 0);
   await expect.poll(async () => ((await pot()) >= 200 ? true : void (await tap(p))), { timeout: 60_000 }).toBe(true);
   await expect(p.page.locator(".inforce-chip.pot")).toContainText("$300", { timeout: 20_000 });
