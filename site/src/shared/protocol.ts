@@ -6,6 +6,8 @@ import type { T } from "../i18n";
 import type { House, Rank, Suit } from "../data/rogue13";
 import type { Cat, Fest } from "../data/prompts";
 import type { Had } from "../data/wheelNight";
+import type { Pay, Ruled } from "../data/wheelPlays";
+import type { ReadyId } from "../data/wheelReady";
 import type { Play } from "../data/kingKit";
 import type { Clip } from "../data/dramaClips";
 import type { Twist } from "./prompts";
@@ -908,7 +910,8 @@ export type DiceView = {
   next?: string;
 };
 
-export type WheelSliceKind = "drink" | "safe" | "truth" | "dare" | "again" | "custom";
+/** game, rule: something the whole table plays (data/wheelPlays.ts; its id says which) */
+export type WheelSliceKind = "drink" | "safe" | "truth" | "dare" | "again" | "custom" | "game" | "rule";
 /** `w`: how wide it is next to the others (data/wheel.ts WIDTHS); left out, 1 */
 export type WheelSliceView = { id: string; label: T; kind: WheelSliceKind; w?: number };
 export type WheelView = {
@@ -932,8 +935,17 @@ export type WheelView = {
   again: boolean;
   /** an extra turn: their phone has dropped, and until it is back they get more of them than anybody else */
   extra?: true;
+  /** the card that is up: a truth, a dare, how a game goes, a rule that holds from now on */
   prompt: T | null;
-  promptKind: "truth" | "dare" | null;
+  promptKind: "truth" | "dare" | "game" | "rule" | null;
+  /** the game or the rule on the card: which one, what getting caught costs, and who has said so far that it caught them */
+  play?: { id: string; pay: Pay; in: string[] } | null;
+  /** 立规矩: what holds at this table just now, and until whose next turn */
+  rules?: Ruled[];
+  /** the wheel on is this ready-made one (data/wheelReady.ts), whatever has been swapped on it since */
+  ready?: ReadyId | null;
+  /** the slice that has just been swapped for a fresh one */
+  news?: number | null;
   /** the truth and dare cards: 1 mild, 2 spicy (the host sets it) */
   heat: 1 | 2;
   /** 大家来写: how many slices each person puts in, how many are in from whom, this phone's own (nobody else's words are told), and which ready-made ones needn't be offered again */
