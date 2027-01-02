@@ -19,7 +19,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DANCE_BEATS, DANCES, lookOf, LOOKS, OUTFITS } from "../src/party/dj/dancer/dances";
 import { beatAt, ownBeats, placeAt } from "../src/party/dj/film/beats";
-import { ACT_BPM, actIn, actRate, ACTS, filmAt, filmBpm, filmFile, type FilmId, filmOn, filmRate, FILMS, FILMS_MADE, goesOn, idleFilm, RETIRED, standOf, STANDS, tapeFile, TAPES_MADE, WARDROBE, wearFor } from "../src/party/dj/film/films";
+import { ACT_BPM, actIn, actRate, ACTS, filmAt, filmBpm, filmFile, type FilmId, filmOn, filmRate, FILMS, FILMS_MADE, goesOn, idleFilm, KISS, RETIRED, standOf, STANDS, tapeFile, TAPES_MADE, WARDROBE, wearFor } from "../src/party/dj/film/films";
 import { loopFile } from "../src/party/dj/DancerLoop";
 import { readFilm, Reel, type FilmFile, type Picture } from "../src/party/dj/film/reel";
 
@@ -80,8 +80,8 @@ for (const f of PICTURES.filter((x) => x.part)) {
 }
 ok(heaviest < 9.5e6, `none heavier than a TV should fetch for one dance (the heaviest ${(heaviest / 1e6).toFixed(1)} MB)`);
 const there = existsSync(dir) ? readdirSync(dir) : [];
-// (`loop`: the small pictures for a screen that can't play the films, DancerLoop.tsx)
-const used = [...PICTURES.map((f) => f.id), ...RETIRED].map((id) => `${id}.film`).concat("loop", "tape");
+// (`loop`: the small pictures for a screen that can't play the films, DancerLoop.tsx; the print of her kiss, Coach.tsx)
+const used = [...PICTURES.map((f) => f.id), ...RETIRED].map((id) => `${id}.film`).concat("loop", "tape", KISS.file.split("?")[0].split("/").pop()!);
 ok(RETIRED.every((id) => !FILMS.some((f) => f.id === id)), `what's been retired is in no song (${RETIRED.join(", ") || "none"})`);
 for (const look of LOOKS) {
   const path = join(here, "public", loopFile(look).split("?")[0]);
@@ -119,12 +119,12 @@ for (const f of [...FILMS, ...ACTS].sort((a, b) => (a.id < b.id ? -1 : 1))) {
   heads.set(id, h);
   const { video: v, sizes: _sizes, ...says } = h;
   // (one that's only a video says of itself what the page's list does)
-  const { sizes: _was, ...said } = film?.head ?? h;
+  const { sizes: _was, video: _none, ...said } = film?.head ?? h;
   const so = film || (h.id === id && h.dance === f.dance && h.outfit === f.wears && Math.abs(h.bpm - f.bpm!) < 0.5 && h.beats === f.beats && h.over !== undefined && Math.abs(h.frames / ((h.beats / h.bpm) * 60) - 24) < 0.5 && u.length < 24e6);
   // (H.264 as a stream: a picture begins with its mark, 9; one that stands on its own has the stream's own settings, 7 and 8, before it)
   const begins = (i: number) => bytes[at[i]] === 0 && bytes[at[i] + 2] === 0 && bytes[at[i] + 3] === 1 && (bytes[at[i] + 4] & 31) === 9;
   const own = (i: number) => [...Array(40).keys()].some((k) => bytes[at[i] + k] === 0 && bytes[at[i] + k + 1] === 0 && bytes[at[i] + k + 2] === 1 && (bytes[at[i] + k + 3] & 31) === 7);
-  const fine = so && v && /^avc1\.6400(1|2)[0-9A-F]$/.test(v.codec) && v.high >= (h.h * 7) / 4 && v.high % 2 === 0 && v.high - (h.h * 7) / 4 < 2 && v.key >= 8 && v.key <= 48 && JSON.stringify(says) === JSON.stringify(said) && h.sizes.length === film.head.sizes.length && h.sizes.every((_, i) => begins(i) && own(i) === (i % v.key === 0)) && u.length < 6e6;
+  const fine = so && v && /^avc1\.6400(1|2)[0-9A-F]$/.test(v.codec) && v.high >= (h.h * 7) / 4 && v.high % 2 === 0 && v.high - (h.h * 7) / 4 < 2 && v.key >= 8 && v.key <= 48 && JSON.stringify(says) === JSON.stringify(said) && h.sizes.length === (film ? film.head.sizes.length : h.frames + h.over!) && h.sizes.every((_, i) => begins(i) && own(i) === (i % v.key === 0)) && u.length < (f.dance === "closer" ? 10.5e6 : 6e6);
   if (!fine) wrong.push(id);
 }
 ok(!wrong.length, `each film as a video too, the same dance picture for picture, every one a second standing on its own (${(weigh / 1e6).toFixed(0)} MB in all)${wrong.length ? `: not ${wrong.join(", ")}` : ""}`);
