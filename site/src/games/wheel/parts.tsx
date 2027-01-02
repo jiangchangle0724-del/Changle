@@ -123,7 +123,9 @@ export function WheelCard({ kind, who, face, title, text, color, deal, foot }: {
       transition={{ type: "spring", stiffness: 300, damping: 27 }}
     >
       <p className="wheel-card-head">
-        <span className="wheel-card-kind">{title}</span>
+        <span className="wheel-card-kind" data-long={wordy(title) > 0 || title.length > 13 || undefined}>
+          {title}
+        </span>
         <span className="wheel-card-who">
           <span>{who}</span>
           <span aria-hidden="true">{face}</span>

@@ -74,7 +74,13 @@ export default function TvWheel({ v, sound }: TvViewProps<WheelView>) {
   const line = () => {
     if (!shown) return "";
     if (v.phase === "pick") return custom ? tx(`${name(v.turn)} 在挑谁受罚`, `${name(v.turn)} is choosing who takes the penalty`) : tx(`${name(v.turn)} 在挑谁喝`, `${name(v.turn)} is choosing who drinks`);
-    if (v.phase === "prompt" && v.promptKind === "game") return v.play?.in.length ? tx(`中招的：${v.play.in.map(name).join("、")}`, `Caught: ${v.play.in.map(name).join(", ")}`) : tx("中招了，就在自己手机上点一下", "It caught you? Tap your own phone");
+    if (v.phase === "prompt" && v.promptKind === "game") {
+      // (a big table's: the first few, and how many they are)
+      const who = v.play?.in ?? [];
+      const few = who.slice(0, who.length > 7 ? 5 : 7).map((id) => first(name(id)));
+      if (who.length) return tx(`中招的：${few.join("、")}${who.length > 7 ? `，一共 ${who.length} 个人` : ""}`, `Caught: ${few.join(", ")}${who.length > 7 ? ` and ${who.length - 5} more` : ""}`);
+      return tx("中招了，就在自己手机上点一下", "It caught you? Tap your own phone");
+    }
     if (v.phase === "prompt" && v.promptKind === "rule") return tx("有人犯规，就在手机上点一下它", "Somebody breaks it? Tap it on your phone");
     if (v.phase === "prompt") return tx(`看 ${name(doer)} 的`, `Over to ${name(doer)}`);
     if (chosen) return tx(`命运点了 ${name(chosen)}`, `Fate picked ${name(chosen)}`);
@@ -136,11 +142,12 @@ export default function TvWheel({ v, sound }: TvViewProps<WheelView>) {
             <div className="tvw-prompt" data-play={v.play ? wordy(tr(v.prompt)) : undefined}>
               <p className="tvw-prompt-main">{tr(v.prompt)}</p>
               <p className="tvw-prompt-sub">{other(v.prompt)}</p>
+              {v.play && <p className="tvw-prompt-foot">{line()}</p>}
             </div>
           ) : (
             who && <TvLineup people={[{ seat: who, state }]} big={240} className="tvw-who" />
           )}
-          <p className="tvw-line">{line()}</p>
+          {!(v.play && v.phase === "prompt") && <p className="tvw-line">{line()}</p>}
           {times && (
             <p className="tvw-times" key={hit!.who[0]}>
               {hit!.who[0] !== doer && <span>{name(hit!.who[0])}</span>}

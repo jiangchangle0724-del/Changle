@@ -47,8 +47,9 @@ export function Rules({ rules, name, away = false, disabled, onTap }: { rules: r
           return (
             <motion.div key={r.id} layout className="wheel-rule" initial={{ opacity: 0, y: 22, scale: 0.7 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: 0.7 }} transition={{ type: "spring", stiffness: 420, damping: 26 }}>
               {onTap ? (
-                <button type="button" disabled={disabled || away} aria-haspopup="dialog" aria-label={`${tr(play.label)}${zh ? "，谁犯规了？" : ": who broke it?"}`} onClick={() => onTap(r.id)}>
+                <button type="button" disabled={disabled || away} aria-haspopup="dialog" onClick={() => onTap(r.id)}>
                   {inside}
+                  <i className="ui-visually-hidden">{tr(play.ask ?? { zh: caughtWords(true).broke, en: caughtWords(false).broke })}</i>
                 </button>
               ) : (
                 inside

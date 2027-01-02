@@ -726,7 +726,8 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
   const late = said.filter((x) => x.pay === "sip" && (wide(x.t.zh) > 84 || x.t.en.length > 260));
   ok(!late.length, `short enough to read out ${late.map((x) => `${x.p.id} ${wide(x.t.zh)}/${x.t.en.length}`)}`);
   ok(said.every(({ p, t }) => durationOf(t) === ({ "g-three": 5, "g-mime": 30 }[p.id] ?? null)), "a countdown under the two that run against the clock, and under no other");
-  ok(said.every(({ t }) => !/[“”’]|\.{4}|。。|\s{2}/.test(t.en + t.zh.replace(/……/g, ""))), "plain marks only");
+  ok(said.every(({ t }) => !/[“”’]|\.{4}|。。|\s{2}|[，。：；！？、「」] | [，。：；！？、「」]|[\u4e00-\u9fff]Kevin|Kevin[\u4e00-\u9fff]/.test(t.en + "|" + t.zh.replace(/……/g, ""))), "plain marks only, and a name in Latin letters stands off the Chinese round it");
+  ok(howTo(playOf("g-squat")!, "小美", "sip").zh.startsWith("每人当一种菜。小美先蹲，"), "one in Chinese doesn't");
   const files = [...PLAYS.map((p) => toyPic(p.toy)), ...OWN_TOYS.map((x) => toyPic(x)), ...BUILT_IN.flatMap((x) => [toyPic(toyOf(x)), toyPic(toyOf(x, true))])].filter((f) => !existsSync(`public${f}`));
   ok(!files.length, `every slice has its picture ${files}`);
   ok(payOn(TEN, false, rand) === "sip" && payOn(TEN, true, rand) === "penalty" && typeof payOn([ours("truth"), playSlice(PLAYS[0])], false, rand) === "number", "it costs a sip, or the table's own penalty; with no drink on the wheel a little thing to do");
@@ -745,7 +746,7 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
     ok(night.length === 16 && night.every((x, i) => x.kind === p.slices[i].kind && (!!p.more[x.kind] || keyOf(x) === keyOf(p.slices[i]))) && new Set(night.filter((x) => p.more[x.kind]).map(keyOf)).size === night.filter((x) => p.more[x.kind]).length, `${p.id}: another night, other games in the same places`);
   }
   ok(PRESETS.filter((p) => p.id !== "heavy").concat(SEASONS).every((p) => !p.slices.some((x) => x.id === "g-single") && !p.more.game!.some((x) => x.id === "g-single")), "单身的 is only on the wheel a family isn't shown");
-  ok(!readyOf("sober")!.slices.some((x) => x.kind === "drink") && ["ice", "show", "games"].every((id) => !readyOf(id)!.slices.some((x) => x.kind === "drink")), "no drink on the wheels that say so");
+  ok(!readyOf("sober")!.slices.some((x) => x.kind === "drink") && ["ice", "show"].every((id) => !readyOf(id)!.slices.some((x) => x.kind === "drink")), "no drink on the wheels that say so");
   {
     let on = deal("games", rand);
     let seen: string[] = [];
@@ -764,7 +765,7 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
       if (next && up.has(keyOf(next.slices[i])) && kin.some((x) => !up.has(keyOf(x)))) bad++;
       if (next) (on = next.slices), (seen = next.seen), up.add(keyOf(next.slices[i]));
     }
-    ok(bad === 0 && up.size === PLAYS.length - 1 + 2, `four hundred spins on 小游戏: always something fresh in its place, all ${up.size - 2} of them before any comes back (${bad} went wrong)`);
+    ok(bad === 0 && up.size === PLAYS.length - 1 + 3, `four hundred spins on 小游戏: always something fresh in its place, all ${up.size - 3} of them before any comes back (${bad} went wrong)`);
   }
   ok(wasReady(TEN) === "classic" && wasReady([...TEN].reverse()) === null && wasReady(TEN.map((x, i) => (i ? x : { ...x, w: WIDTHS.big }))) === null && wasReady(PRESETS[0].slices) === null, "a phone that kept one of the old ready-made wheels gets today's; one that somebody has changed stays theirs");
   const mix = wheelOf([{ slice: ours("sip"), by: "a" }], (l) => l);
@@ -861,6 +862,10 @@ for (const sizes of [[1, 1], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1], [1.7, 0.55, 1, 1], 
   ok(typeof pay === "number" && !/喝|受罚/.test(s.v().prompt!.zh), `no drink on the wheel: ${s.v().prompt!.zh}`);
   s.g("p1", "in");
   ok(s.pens().at(-1)!.say!.zh === FORFEITS[pay as number].say.zh && s.v().had!.p1.did === 1, "the stamp says what to do, and it counts as something done");
+  s.wait(4600);
+  s.force("truth");
+  s.g("p1", "pass");
+  ok(s.v().phase === "result" && FORFEITS.some((x) => x.say.zh === s.pens().at(-1)!.say?.zh), "and passing a card there is no drink either");
   const c = table(3, ["sip", "g-never", "r-no", "safe"], {}, "做五个深蹲");
   c.force("g-never");
   ok(/受罚/.test(c.v().prompt!.zh) && !/喝/.test(c.v().prompt!.zh), "a table with a penalty of its own pays that");

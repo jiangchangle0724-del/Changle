@@ -21,10 +21,13 @@ export type Play = {
   how: T;
   /** it can only catch one person: a tap on them is the end of it. Left out: as many as it takes */
   one?: true;
+  /** a rule that isn't about breaking it: what is asked when somebody taps it, and when to (`tap`) */
+  ask?: T;
+  tap?: T;
 };
 
 const game = (id: string, toy: string, zh: string, en: string, howZh: string, howEn: string, one?: true): Play => ({ id: `g-${id}`, kind: "game", toy, label: { zh, en }, how: { zh: howZh, en: howEn }, ...(one && { one }) });
-const rule = (id: string, toy: string, zh: string, en: string, howZh: string, howEn: string): Play => ({ id: `r-${id}`, kind: "rule", toy, label: { zh, en }, how: { zh: howZh, en: howEn } });
+const rule = (id: string, toy: string, zh: string, en: string, howZh: string, howEn: string, more?: Pick<Play, "ask" | "tap">): Play => ({ id: `r-${id}`, kind: "rule", toy, label: { zh, en }, how: { zh: howZh, en: howEn }, ...more });
 const ONE = true;
 
 export const PLAYS: readonly Play[] = [
@@ -95,7 +98,10 @@ export const PLAYS: readonly Play[] = [
   rule("king", "thumb/king", "叫声陛下", "Your Majesty", "跟{N}说话，要先叫一声「陛下」。忘了的{罚}。", "Call {N} 'Your Majesty' before you say anything to them. Whoever forgets {pays}."),
   rule("thumb", "wheel/praise", "拇指令", "Thumb master", "{N}随时会把拇指按在桌上，大家要跟着按。最后一个{罚}。", "{N} can put a thumb on the table at any time. Everyone copies them, and the last one {pays}."),
   rule("own", "thumb/pencil", "定条规矩", "Make a rule", "{N}定一条规矩，比如「说话前先拍手」。忘了的{罚}。", "{N} makes a rule, like 'clap before you talk'. Whoever forgets {pays}."),
-  rule("mate", "thumb/heart", "有难同当", "In it together", "{N}挑一个人绑在一起。两个人里一个挨罚，另一个也跟着{罚}。", "{N} picks a partner. When one of the two gets caught, the other {pays} too."),
+  rule("mate", "thumb/heart", "有难同当", "In it together", "{N}挑一个人绑在一起。两个人里一个挨罚，另一个也跟着{罚}。", "{N} picks a partner. When one of the two gets caught, the other {pays} too.", {
+    ask: { zh: "谁来陪？", en: "Who joins in?" },
+    tap: { zh: "一个挨罚了，就点一下转盘下面的这条规矩", en: "One of them got caught? Tap it under the wheel" },
+  }),
 ];
 
 const BY_ID = new Map(PLAYS.map((p) => [p.id, p]));
@@ -123,16 +129,18 @@ export const payOn = (slices: readonly { kind: string }[], custom: boolean, rand
 /** What the stamp says instead of a drink, when it's a thing to do. */
 export const forfeitOf = (pay: Pay): T | undefined => (typeof pay === "number" ? (FORFEITS[pay] ?? FORFEITS[0]).say : undefined);
 
-/** A name in the middle of Chinese: with a space on the side where it ends in Latin letters or figures. */
-const amid = (name: string) => `${/^[!-~]/.test(name) ? " " : ""}${name}${/[!-~]$/.test(name) ? " " : ""}`;
+/** A name in the middle of Chinese: with a space on the side where it ends in Latin letters or figures, unless a mark stands there. */
+const MARK = /[，。：；！？、「」（）…]/;
+const put = (text: string, name: string) =>
+  text.replace(/(.?)\{N\}(.?)/gu, (_, a: string, b: string) => `${a}${a && /^[!-~]/.test(name) && !MARK.test(a) ? " " : ""}${name}${b && /[!-~]$/.test(name) && !MARK.test(b) ? " " : ""}${b}`);
 
 /** How it goes at this table: who spun it, and what getting caught costs here. A rule says how long it holds. */
 export function howTo(play: Play, name: string, pay: Pay): T {
   const cost = typeof pay === "number" ? (FORFEITS[pay] ?? FORFEITS[0]) : COSTS[pay];
   const until = play.kind === "rule";
-  const zh = (play.how.zh + (until ? "管到{N}下次转。" : "")).replace(/\{N\}/g, amid(name)).replace(/\{罚\}/g, cost.zh);
-  const en = (play.how.en + (until ? " It holds until {N} spins again." : "")).replace(/\{N\}/g, name).replace(/\{pays\}/g, cost.pays).replace(/\{pay\}/g, cost.pay);
-  return { zh: zh.trim(), en };
+  const zh = put((play.how.zh + (until ? "管到{N}下次转。" : "")).replace(/\{罚\}/g, cost.zh), name);
+  const en = (play.how.en + (until ? " It holds until {N} spins again." : "")).replace(/\{N\}/g, () => name).replace(/\{pays\}/g, cost.pays).replace(/\{pay\}/g, cost.pay);
+  return { zh, en };
 }
 
 /* ---------- the rules that hold just now ---------- */

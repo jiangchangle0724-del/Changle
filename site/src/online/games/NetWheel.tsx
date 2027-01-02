@@ -197,8 +197,8 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
             <WheelToast key={`gone-${gone}`}>{zh ? `${first(nameOf(gone))}掉线了，更容易被抽中` : `${nameOf(gone)}'s phone dropped: picked more often now`}</WheelToast>
           ) : null}
         </AnimatePresence>
-        {!!v.rules?.length && !write && !ended && <Rules rules={v.rules} name={(id) => first(nameOf(id))} away={w.close || !!broken} onTap={players.some((p) => p.id === me) ? setBroken : undefined} />}
       </WheelStage>
+      {!!v.rules?.length && !write && !ended && <Rules rules={v.rules} name={(id) => first(nameOf(id))} away={w.close || !!broken} onTap={players.some((p) => p.id === me) ? setBroken : undefined} />}
 
       <AnimatePresence>
         {by && (
@@ -280,7 +280,7 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
 
       <AnimatePresence>
         {asked && quiet ? (
-          <WheelAsk key="broke" title={say.broke} color={tint}>
+          <WheelAsk key="broke" title={tr(playOf(asked.id)?.ask ?? { zh: say.broke, en: say.broke })} color={tint}>
             <p className="wheel-ask-line">{tr(playOf(asked.id)?.label ?? { zh: "", en: "" })}</p>
             <SeatPicker
               onPick={(pid) => {
@@ -319,7 +319,7 @@ export function NetWheel({ v, onLeave }: { v: WheelView; onLeave: () => void }) 
             foot={
               play.kind === "rule" ? (
                 <>
-                  <p className="wheel-card-no">{say.tap}</p>
+                  <p className="wheel-card-no">{play.tap ? tr(play.tap) : say.tap}</p>
                   {runs && (
                     <div className="wheel-card-ways">
                       <button type="button" className="btn btn-primary btn-lg" onClick={() => g("done")}>

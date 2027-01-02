@@ -3,12 +3,17 @@
  * caught so far on its card.
  */
 .wheel-rules {
-  position: absolute;
-  inset: auto 0 0;
+  /* (over the stage's foot: it takes no room of its own, so the wheel stays where it is when one comes or goes) */
+  --tall: 48px;
+  position: relative;
   z-index: 3;
   display: flex;
   justify-content: center;
   gap: var(--space-2);
+  flex: none;
+  width: 100%;
+  height: var(--tall);
+  margin-top: calc(-1 * var(--tall) - var(--space-2));
   pointer-events: none;
   transition: opacity var(--dur-enter) var(--ease-out);
 }
@@ -71,8 +76,18 @@
   line-height: 1.25;
 }
 /* a line over the wheel's foot makes room for them */
-.wheel-stage:has(> .wheel-rules > .wheel-rule) > .wheel-toast {
+.wheel-stage:has(+ .wheel-rules) > .wheel-toast {
   bottom: 58px;
+}
+/* (a phone held sideways: in the right half, on the line under it) */
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .wheel-rules {
+    margin-top: 0;
+  }
+  .net-body:has(> .wheel-over) > .wheel-rules,
+  .game-body:has(> .wheel-over) > .wheel-rules {
+    display: none;
+  }
 }
 
 /* ---------- whom it has caught so far, on everybody's card ---------- */
@@ -109,12 +124,6 @@
 @media (prefers-reduced-motion: reduce) {
   .wheel-rules {
     transition: none;
-  }
-}
-/* a phone held sideways: over the line under the wheel, in the right half (parts.css) */
-@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
-  .wheel-rules {
-    inset: auto 0 0;
   }
 }
 /* which rule it is about, under the question */

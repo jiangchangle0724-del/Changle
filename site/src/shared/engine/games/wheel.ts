@@ -451,7 +451,9 @@ export const wheel: GameDef<S> = {
         if (s.phase !== "prompt" || (!mine && pid !== s.turn && !host)) return;
         // (their own phone says they'd rather pay; of one that has dropped, the host's does)
         if (g.x === "pass" && (mine || !api.online(doer))) {
-          api.penalty([doer], "sip");
+          // (on a wheel with no drink on it they don't get one for passing either)
+          const say = forfeitOf(payOn(s.slices, api.customPenalty, () => api.rand()));
+          api.penalty([doer], "sip", undefined, say && { say });
           over(s, api, NEXT_AFTER_PENALTY);
         } else over(s, api, NEXT_AFTER_CARD);
         return;

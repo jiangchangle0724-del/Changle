@@ -77,10 +77,11 @@ export const PRESETS: readonly Ready[] = [
     more: { game: GAMES, rule: RULES, custom: ideas() },
   },
   {
+    // (with 全桌喝 on it: whoever loses here drinks, as on 经典; on a wheel with no drink at all they do something small instead, data/wheelPlays.ts `payOn`)
     id: "games",
     name: { zh: "小游戏", en: "Mini games" },
-    blurb: { zh: "一格一个玩法，转过就换新的", en: "A game on every slice, always new ones" },
-    slices: list("g-seven g-likely r-king g-melon g-eyes safe g-lie g-bomb g-frog r-me g-have g-three again g-kinds g-rpsall g-story"),
+    blurb: { zh: "一格一种玩法，玩过就换", en: "Play one, and a new one is on" },
+    slices: list("g-seven g-likely r-king g-melon g-eyes safe g-lie g-bomb all r-me g-have g-three again g-kinds g-rpsall g-frog"),
     more: { game: GAMES, rule: RULES },
   },
   {

@@ -252,7 +252,7 @@
 }
 .ws-big {
   justify-self: center;
-  width: min(100%, 320px, 42dvh);
+  width: min(100%, 320px, 35dvh);
   touch-action: manipulation;
 }
 /* the wheel being made, a slice at a time under its flapper: tap one, or step round with the arrows */
