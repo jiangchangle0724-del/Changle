@@ -260,15 +260,17 @@ amount cut in two, a mark at the start of a line, words past their box, a field 
 - The label `ios-moneylens` on a pull request: Apple's iPhone simulator on GitHub's Mac, with a picture of every screen, and how long each picture of a flower took it (`pace` in the notes: 17 to 36 ms on 26 December 2026).
   An hour or so. Do it after a change to how screens look.
 - The label `ios-moneylens-hand`: the same simulator with a real finger on the glass and the phone's own keyboard up
-  (`scripts/ios/plays`; the finger is the main site's, `site/scripts/ios_touch.mjs`), half an hour. `keys`: what is
+  (`scripts/ios/plays`; the finger is the main site's, `site/scripts/ios_touch.mjs`), the better part of an hour for all of
+  them; a line `ios-moneylens: tour app` in the pull request's text plays just those. `keys`: what is
   typed into, and what is pressed next, is in sight above the keyboard. `first`: every press counts, from the moment the home
   is there. `touch`: what is done by touch, the months run along, a sheet pulled down, a line swiped and held, the calendar
-  turned, and the page scrolled by under all of it. `letters`: the phone's own letters made larger. `app`: the app itself and
+  turned, and the page scrolled by under all of it. `letters`: the phone's own letters made larger. `tour`: the
+  look round somebody gets the first time, light by light. `app`: the app itself and
   not the demo, with its own server behind the page (`scripts/ios/behind.ts`: the tests' server, and a door that keeps the
   cookies for a page on plain `http`): signed in to in Safari and given a statement, then opened by its icon on the home screen,
-  signed in to there, pulled down to sync, led back by a finger from the edge (`web/app/ui/motion.ts`), which the demo has not,
-  and asked for an export. Anything typed into or
-  done by touch belongs in a play there: nothing else has a keyboard, or Safari's own mind about a finger. (Tried here
+  signed in to there, pulled down to sync, shown round once more (`scripts/ios/round.mjs`: the page scrolls in a box there),
+  led back by a finger from the edge (`web/app/ui/motion.ts`), which the demo has not, and asked for an export. Anything typed
+  into or done by touch belongs in a play there: nothing else has a keyboard, or Safari's own mind about a finger. (Tried here
   first, without a phone: `HAND=finger` and `PLAYWRIGHT`, as that script's head says. A mouse plays the finger then, so what
   a finger scrolls does not move.)
 
@@ -338,6 +340,8 @@ in `web/app/index.html` and `site/scripts/postbuild.ts`.
 | `web/app/ui/flower3d.ts` | The flowers: petals, seeds, stems and their shadows, on WebGL 2 with no library. `Flower` is what one looks like and how far it has come to it (a spring for every number), `Garden` draws them |
 | `web/app/ui/stagecraft.ts`, `bloomstage.ts`, `yearstage.ts`, `goalstage.ts` | A canvas and its clock, which runs only while something moves; the home's months and the one risen out of them; the year's scenes; the goals' plants (`Goals.tsx`) |
 | `web/app/ui/Bloom.tsx`, `Year.tsx`, `Keep.tsx`, `TripKeep.tsx`, `poster.ts`, `petals.ts` | The home's flowers (or bars, where they cannot be drawn) and a month's by itself, the year's story, the picture to take along (a year's, a month's, or a trip's under its map), and the petals' colours |
+| `web/app/ui/First.tsx` | The home with nothing in it yet: the three steps, and for the first, where a statement is (the bank's website or app, 支付宝 and 微信, paper) and how it is got at there |
+| `web/app/ui/Tour.tsx` | Once there is something to see: a light from one thing to the next, and what each is for in a sentence. It starts by itself, once for a vault (`Dashboard.tsx`; a `notice` with `toured` keeps that it did), and from 更多 or the rail at any time (`WaysTo`, `"tour"`); the demo does so at `/demo#tour`. Each `Stop` names what it lights by its class and is left out where that is not there; it goes from page to page by the navigation's own buttons. Something new that everybody should find is one more `Stop`, and a word with it: six are as many as anybody reads |
 | `web/app/ui/Empty.tsx` | A page with nothing on it yet: a flower that has not opened, in the page's own colour, what will be here, and the way to the import (the transactions, budgets, trips, the overview, the year's report) |
 | `web/app/ui/art.tsx`, `DoorArt.tsx`, `LoneFlower.tsx` | Nobody's flowers, for the signed-out page and an empty vault; and one by itself, for the eye only: what was just imported, and the lines of a quick sort |
 | `src/app/bloom.ts`, `yearstory.ts`, `storyyear.ts` | What a petal is worth, how many there are and how they are shared; what the year's story says and when it is offered |
@@ -355,7 +359,8 @@ in `web/app/index.html` and `site/scripts/postbuild.ts`.
 | `web/app/ui/screen.tsx`, `screens.ts` | How a screen that loads when it is opened waits, fails and is tried again; and those of an open vault, for the app and the demo alike. What only they use stays out of the files the first screen needs (`aside.tsx`, `rings.tsx`, `src/core/amounts.ts`): `scripts/budget.mjs` holds both first downloads to a limit |
 | `web/app/ui/motion.ts`, `move.ts`, `edge.ts` | One screen giving way to the next, and back with a finger from the edge. The place the person is at already, pressed again, goes to its top (`toTop`), and a screen whose work is done hears "again" and begins anew (a statement is saved: the next one) |
 | `web/app/ui/common.tsx` | The bar at the top, a field for a secret, the copy button, a note |
-| `web/app/i18n.ts` | Every word a person reads, in Chinese and English; those of the first download are in `first-words.ts`, those of the screen with the terms in `consent-words.ts`, what the demo says over its screens in `demo-words.ts` |
+| `web/app/i18n.ts` | Every word a person reads, in Chinese and English; those of the first download are in `first-words.ts`, those of the door in `door-words.ts`, those of the screen with the terms in `consent-words.ts`, what the demo says over its screens in `demo-words.ts` |
+| `web/app/ui/Door.tsx` | What somebody sees who is not signed in: what this is, and the way in. It is fetched while the server is asked whether they are (`arrive` in `App.tsx`): nobody else needs it |
 | `web/app/styles.css`, `tokens.css`, `fonts/` | Its styles; changle.ca's tokens and fonts, copied (a test keeps `tokens.css` the same as the site's) |
 
 Rules for whoever adds a screen, each held by `tests/design.test.ts`:

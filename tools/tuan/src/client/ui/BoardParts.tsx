@@ -2,7 +2,7 @@
 // how long ago, and who it is.
 import { labelOf, type Booking, type BookingPlan, type BookingUnit, type Past } from "../../engine/booking";
 import type { CustomerNote } from "../../engine/customers";
-import { phoneText } from "../../engine/phone";
+import { dialled, phoneText } from "../../engine/phone";
 import { vancouverDay } from "../../engine/time";
 import { slotDayWords, t, type Key } from "../i18n";
 import { Facts } from "./BookCard";
@@ -14,9 +14,10 @@ const PLACES: Record<BookingUnit, Key> = { table: "placeTable", desk: "placeDesk
 export const placeOf = (plan: BookingPlan, kind: string | null, place: number): string => t(PLACES[plan.unit], { n: labelOf(plan, kind, place) });
 export const minutesPast = (since: number, now: number): number => Math.max(1, Math.round((now - since) / 60_000));
 
-/** How long since, as a clock runs: "1:24" */
+/** How long since, as a clock runs: "1:24"; "4 天", of a table nobody closed for that long */
 export const running = (ms: number): string => {
   const minutes = Math.max(0, Math.floor(ms / 60_000));
+  if (minutes >= 6000) return t("days", { n: Math.floor(minutes / 1440) });
   return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
 };
 
@@ -29,7 +30,7 @@ export const pastText = (past: Past | undefined): string | null => (!past ? null
 
 /** Who it is, and their number to call; whether they've been before; and what the shop knows about them (顾客备注和标签), with `onNote` to change it. `named`: the name is said over it already. */
 export function Person({ one, named = false, past, now = 0, about, onNote }: { one: Someone; named?: boolean; past?: Past; now?: number; about?: CustomerNote; onNote?: () => void }) {
-  const digits = /^\d{10}$/.test(one.phone);
+  const digits = /^\d{10,15}$/.test(one.phone);
   const number = digits ? phoneText(one.phone) : one.phone;
   const people = one.people > 0 && t(one.people === 1 ? "bookPeopleOne" : "bookPeopleN", { n: one.people });
   return (
@@ -43,7 +44,7 @@ export function Person({ one, named = false, past, now = 0, about, onNote }: { o
           <Facts parts={named ? [number && people] : [number, people]} />
         </span>
         {digits && (
-          <a class="btn btn-quiet btn-sm" href={`tel:${one.phone}`}>
+          <a class="btn btn-quiet btn-sm" href={`tel:${dialled(one.phone)}`}>
             <IconPhone />
             {t("bdCall")}
           </a>

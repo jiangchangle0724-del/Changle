@@ -9,6 +9,7 @@ import { inWeChat, t } from "../i18n";
 import { brandStyle, CopyButton, Sheet, useLang } from "./common";
 import { sendsPictures, useDrawing } from "./drawing";
 import { onIPhone } from "./install";
+import { KeepPicture } from "./Keep";
 import { ToFriends } from "./ToFriends";
 
 export interface SheetProps {
@@ -49,9 +50,9 @@ export function ShareSheet({ name, by, link, words, price, photo, color, page, o
               {t("picSend")}
             </button>
           ) : (
-            <a class="btn btn-primary grow" href={made?.url} download={made?.name} aria-disabled={!made} onClick={() => made && told("poster")}>
+            <KeepPicture made={made} class="btn btn-primary grow" onKept={() => told("poster")}>
               {t("picKeep")}
-            </a>
+            </KeepPicture>
           ))}
           {!chat && typeof navigator.share === "function" ? (
             <button type="button" class="btn btn-quiet grow" onClick={() => void navigator.share({ title: [name, by].filter(Boolean).join(" · "), ...beside, url: link }).then(() => told("link"), () => undefined)}>

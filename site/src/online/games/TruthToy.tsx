@@ -17,7 +17,7 @@ const MOOD: Record<Face, SeatMood> = { idle: "idle", near: "wow", phew: "happy",
  * bottle in between (`data-look`), and the finale on whoever floats there (TruthFinale.tsx). React has no part in those: this listens to the seat and paints.
  * `instead`: who sits there when its picture doesn't come.
  */
-export function TruthToy({ uid, v, color, crown, feel: put, face, instead }: { uid: string; v: number; /** what sits there while it is on its way */ color: string; crown?: boolean; /** the mood they have put on (table/feel.ts) */ feel?: SeatView["feel"]; face?: Face; instead: ReactNode }) {
+export function TruthToy({ uid, v, color, crown, feel: put, quiet, face, instead }: { uid: string; v: number; /** what sits there while it is on its way */ color: string; crown?: boolean; /** the mood they have put on (table/feel.ts) */ feel?: SeatView["feel"]; /** the host keeps them quiet: tape over the mouth */ quiet?: boolean; face?: Face; instead: ReactNode }) {
   const [moods, setMoods] = useState(() => moodsOf(uid, v).moods);
   useEffect(() => {
     let on = true;
@@ -57,6 +57,7 @@ export function TruthToy({ uid, v, color, crown, feel: put, face, instead }: { u
   return (
     <span ref={box} className="td-doll td-toy" data-face={face} data-here={moods ? "" : undefined} aria-hidden="true" style={{ "--dp": color, ...(moods && { "--crown": `${((moods.top - CROWN.head + CROWN.sink) * 100).toFixed(1)}%`, "--rise": toyRise(moods.top, crown).toFixed(3) }) } as CSSProperties}>
       <canvas ref={canvas} />
+      {quiet && moods && <img className="td-toy-hush" src={art("guest", "hush")} alt="" width={360} height={360} draggable={false} decoding="async" />}
       {crown && moods && <img className="td-toy-crown" src={art("guest", "hat-crown")} alt="" width={360} height={360} draggable={false} decoding="sync" />}
       {feel && moods && <FeltOff f={feel} className="dp-hat" />}
     </span>

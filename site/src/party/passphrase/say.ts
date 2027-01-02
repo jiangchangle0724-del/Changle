@@ -12,6 +12,9 @@ export const wide = (word: string) =>
     ? [...word].length
     : Math.max(...word.split(" ").map((w) => [...w].reduce((sum, c) => sum + (/[mw]/i.test(c) ? 0.92 : /[ijlI]/.test(c) ? 0.3 : /[frt]/.test(c) ? 0.42 : /[A-Z]/.test(c) ? 0.72 : 0.6), 0)));
 
+/** A whole line of it, for a button that has to have all of its words on one. */
+export const wideLine = (line: string) => (isZh(line) ? [...line].length : wide(line.replace(/ /g, "i")));
+
 /* (Unbounded's letters at 800, in hundredths of their height) */
 const INK = Object.fromEntries(
   "a84 b83 c78 d85 e75 f61 g83 h80 i34 j34 k77 l34 m123 n81 o81 p83 q83 r57 s77 t62 u80 v79 w116 x75 y80 z71 A98 B90 C95 D94 E81 F79 G97 H95 I37 J82 K89 L78 M126 N99 O97 P83 Q98 R87 S86 T83 U89 V96 W138 X90 Y94 Z82"

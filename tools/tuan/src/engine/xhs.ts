@@ -80,7 +80,7 @@ export function xhsText(value: string): string {
   return value
     .replace(/(?:https?:\/\/|www\.)[^\s，。！？；]+/gi, " ")
     .replace(/(?:[\w.+-]+@)?(?:[\w-]+\.)+[a-z]{2,}\b(?:\/[^\s，。！？；]*)?/gi, " ")
-    .replace(/(?:\+?1[ .-]?)?\(?\d{3}\)?[ .-]?\d{3}[ .-]?\d{4}/g, " ")
+    .replace(/(?:\+?86[ -]?)?1[3-9]\d[ .-]\d{4}[ .-]\d{4}|(?:\+?1[ .-]?)?\(?\d{3}\)?[ .-]?\d{3}[ .-]?\d{4}/g, " ")
     .replace(/(?:微信号?|wechat)\s*[:：]\s*[\w.-]+/gi, " ")
     .replace(/\s+/g, " ").trim();
 }

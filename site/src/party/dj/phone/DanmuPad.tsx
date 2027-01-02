@@ -1,6 +1,7 @@
 import { Camera, Loader2, SendHorizontal } from "lucide-react";
 import { useRef, useState } from "react";
 import { haptic } from "../../../lib/sfx";
+import { useMay } from "../../../online/may";
 import { DANMU, DANMU_READY } from "../../../shared/dj/danmu";
 import type { DjView } from "../../../shared/protocol";
 import { WithToys } from "../toys";
@@ -19,7 +20,7 @@ export function Composer({ v, g, zh }: { v: DjView; g: G; zh: boolean }) {
   const last = useRef(0);
   const seq = useRef(0);
   const pick = useRef<HTMLInputElement>(null);
-  const on = v.danmuOn !== false;
+  const on = useMay().say && v.danmuOn !== false;
   const ended = v.phase === "end";
   const tell = (said: string) => {
     const n = ++seq.current;

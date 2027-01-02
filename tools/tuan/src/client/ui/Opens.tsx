@@ -6,8 +6,9 @@ import type { OfferPage } from "../../api";
 import { BASE } from "../../base";
 import { opensIcsUrl } from "../api";
 import { getLang, inWeChat, leftText, t, whenText } from "../i18n";
-import { IconCalendar, IconClock, IconNext } from "./common";
+import { IconClock, IconNext } from "./common";
 import { PushToggle } from "./push";
+import { ToCalendar } from "./ToCalendar";
 
 /** From here on the time left is counted by the second. */
 const NEAR_MS = 10 * 60_000;
@@ -44,10 +45,7 @@ export function Opening({ offerId, opensAt, skew, say }: { offerId: string; open
       {!wechat && (
         <div class="opening-acts">
           <PushToggle where={{ kind: "opens", offerId }} label={t("opensRemind")} say={say} />
-          <a class="tab ding" href={opensIcsUrl(offerId, getLang())}>
-            <IconCalendar />
-            {t("opensCalendar")}
-          </a>
+          <ToCalendar class="tab ding" ics={opensIcsUrl(offerId, getLang())} />
         </div>
       )}
       <p class="opening-line">{t(wechat ? "opensWechat" : "opensLine")}</p>

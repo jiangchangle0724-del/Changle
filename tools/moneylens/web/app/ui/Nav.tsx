@@ -2,8 +2,9 @@
 // computer, a rail down the side with all of them, and locking and signing out at its foot. One list, laid out by the
 // width (styles.css: `.nav`). Each place is the home or a screen laid over it (App.tsx, `LAID`; the demo's own list).
 import type { ComponentChildren } from "preact";
+import { useContext } from "preact/hooks";
 import { setLang, t, type Key } from "../first-words";
-import { useLang } from "./common";
+import { useLang, WaysTo } from "./common";
 
 export type Place = "home" | "ledger" | "import" | "budgets" | "goals" | "trips" | "rules" | "overview" | "report" | "privacy" | "devices" | "more";
 
@@ -92,7 +93,7 @@ export function PlaceButton({ place, at, go, about: said }: { place: Place; at: 
  */
 export function Nav({ at, go, places = PLACES, signOut, feedback, owner, survey }: { at: Place; go: (place: Place) => void; places?: readonly Place[]; signOut?: () => ComponentChildren; feedback?: () => void; owner?: () => void; survey?: () => void }) {
   useLang();
-  const all = [...places, "more" as const];
+  const to = useContext(WaysTo), all = [...places, "more" as const];
   return (
     <nav class="nav" aria-label={t("navLabel")}>
       <ul class="nav-list">
@@ -103,11 +104,12 @@ export function Nav({ at, go, places = PLACES, signOut, feedback, owner, survey 
         ))}
       </ul>
       <div class="nav-foot nav-only-rail"><Language /></div>
-      {(feedback || owner) && <div class="nav-foot nav-only-rail">
+      <div class="nav-foot nav-only-rail">
+        <button type="button" class="link-btn" onClick={() => to("tour")}>{t("tourName")}</button>
         {survey && <button type="button" class="link-btn" onClick={survey}>{t("surveyTitle")}</button>}
         {feedback && <button type="button" class="link-btn" onClick={feedback}>{t("feedbackTitle")}</button>}
         {owner && <button type="button" class="link-btn" onClick={owner}>{t("ownerTitle")}</button>}
-      </div>}
+      </div>
       {signOut && (
         <div class="nav-foot nav-only-rail">
           {signOut?.()}

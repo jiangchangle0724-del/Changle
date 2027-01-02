@@ -5,6 +5,7 @@ import { REACTIONS, type SeatView } from "../../shared/protocol";
 import { useStore } from "../../store";
 import { Art } from "../../ui/Art";
 import { warmLoud } from "../loud/door";
+import { useMay } from "../may";
 import { useReactionLabel } from "../reactions";
 import { useRoom } from "../RoomContext";
 import { Sitter } from "./Sitter";
@@ -14,6 +15,7 @@ export function Emotes({ seat, onFire, onLoud }: { seat: SeatView; onFire?: () =
   const { act } = useRoom();
   const { lang } = useStore();
   const label = useReactionLabel();
+  const { quiet } = useMay();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const [used, setUsed] = useState(0);
@@ -28,13 +30,14 @@ export function Emotes({ seat, onFire, onLoud }: { seat: SeatView; onFire?: () =
     };
   }, [open, used]);
   return (
-    <div className="emotes" data-open={open || undefined} ref={box}>
+    <div className="emotes" data-open={open || undefined} data-quiet={quiet || undefined} ref={box}>
       <div className="emotes-row" role="group" aria-label={lang === "zh" ? "喊一声" : "Shout"} inert={!open}>
         {REACTIONS.map((r, i) => (
           <button
             key={r}
             type="button"
             className={`emote emote-${r}`}
+            aria-disabled={quiet || undefined}
             style={{ ["--i" as string]: REACTIONS.length - i }}
             onClick={() => {
               act({ a: "react", r });

@@ -32,7 +32,7 @@ export function Buddy({ look, mood = "easy", i = 0, className = "", small }: { l
   const feel = useFeel(look.feel);
   return (
     <span className={`bd is-${mood} ${className}`} style={{ ["--tc" as string]: look.color, ["--i" as string]: i } as CSSProperties} aria-hidden="true">
-      <Guest c={look.c} hat={look.hat} crown={look.crown} mood={FACE[mood]} feel={feel} later={small} />
+      <Guest c={look.c} hat={look.hat} crown={look.crown} mood={FACE[mood]} feel={feel} hush={look.quiet} later={small} />
     </span>
   );
 }
