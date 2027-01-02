@@ -14,9 +14,10 @@ const PLACES: Record<BookingUnit, Key> = { table: "placeTable", desk: "placeDesk
 export const placeOf = (plan: BookingPlan, kind: string | null, place: number): string => t(PLACES[plan.unit], { n: labelOf(plan, kind, place) });
 export const minutesPast = (since: number, now: number): number => Math.max(1, Math.round((now - since) / 60_000));
 
-/** How long since, as a clock runs: "1:24" */
+/** How long since, as a clock runs: "1:24"; "4 天", of a table nobody closed for that long */
 export const running = (ms: number): string => {
   const minutes = Math.max(0, Math.floor(ms / 60_000));
+  if (minutes >= 6000) return t("days", { n: Math.floor(minutes / 1440) });
   return `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
 };
 
