@@ -145,6 +145,7 @@ def shoes(kind):
             tell.flat = True
             p = Piece(name + s, slot, f, got[0].min(0) - 0.01, got[0].max(0) + 0.01, 0.002, 0, HANG[("boot" if "shaft" in name else "shoe") + s], tell, place=(at, R, s == "L"))
             p.made, p.hides = lambda got=got: got, getattr(f, "hides", None)
+            p.holds, p.drops = getattr(f, "holds", p.hides), getattr(f, "drops", None)
             out.append(p)
     return out
 
@@ -232,7 +233,7 @@ OUTFITS = {
     "hoodie-b": ("boy", H.crop, [lambda: T.cap(True)], lambda: C.hoodie()[0] + C.jeans(belted=False), S.TRAINER + [SOCK]),
     "beanie-b": ("boy", H.crop, [T.beanie], lambda: C.tee(0.850, 0.165, 0.020, 0.012)[0] + C.jeans(belted=False), S.TRAINER + [SOCK]),
     "cowboy-b": ("boy", H.crop, [T.cowboy], lambda: (lambda sh: sh[0] + C.waistcoat(sh[1]) + [C.scarf(sh[1])] + C.jeans(tucked=True))(C.shirt(False, True)), S.boot(0.17, 0.014)),
-    "beach-b": ("boy", H.crop, [T.seaweed, T.shades], lambda: C.shirt(True, False, True)[0] + C.undershirt(0.066, 0.090) + C.shorts(0.245, 0.104, False) + C.lei(), S.SLIPPER + [BARE]),
+    "beach-b": ("boy", H.crop, [T.seaweed, T.shades], lambda: C.shirt(True, False, True)[0] + C.undershirt(0.066, 0.090) + C.shorts(0.245, 0.104, False) + C.lei(), S.SLIDE + [BARE]),
     "waiter-b": ("boy", H.slick, [], lambda: (lambda sh: sh[0] + [C.bow_tie((0, 1.372, 0.080))] + C.apron(sh[1]) + C.slacks())(C.shirt(False, True, shut=True)), S.DERBY + [SOCK]),
     # 花鼓灯's drummer: a plain jacket, a red sash and headband, loose trousers, cloth shoes
     "drum-b": ("boy", H.crop, [T.headband], lambda: (lambda t: t[0] + C.sash(t[1], out=0.006) + C.joggers())(C.tang(0.800, tails=True)), S.SLIPPER + [INSTEP]),
