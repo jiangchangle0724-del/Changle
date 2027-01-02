@@ -1,32 +1,34 @@
 /**
- * 报数 at a table online, in Safari with a real finger (../ios_touch.mjs): this phone sits with five made-up people
- * (../count_people.mts), and the table's server runs here too. What to look for: is the layer over the whole glass, right after
- * somebody has typed a name too (an iPhone goes on thinking its keyboard is up, and hangs what is pinned to the screen in the
- * middle of the page); does the finger hit who it means; and do they sit in the lobby as they said.
+ * 报数 at a table online, in Safari with a real finger (../ios_touch.mjs): this phone sits with five made-up people at a table
+ * that is inside the page itself (../ios_touch_table.ts, by the real rules: a Mac of GitHub's has nothing to spare for the
+ * table's server). What to look for: is the layer over the whole glass, right after somebody has typed a name too (an iPhone
+ * goes on thinking its keyboard is up, and hangs what is pinned to the screen in the middle of the page); does the finger hit
+ * who it means; and do they sit in the lobby as they said.
  */
-import { spawn } from "node:child_process";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
 
 const site = fileURLToPath(new URL("../../", import.meta.url));
-// (new tables each time: a server that is already up keeps the last ones)
-const code = (c) => `${c}${Array.from({ length: 3 }, () => "ABCDEFGHJKMNPQRSTUVWXYZ"[Math.floor(Math.random() * 23)]).join("")}`;
-const ROOMS = "127.0.0.1:8787";
+const PAGE = `${site}dist/index.html`;
+const TAG = '<script src="/touch-table.js"></script>';
 /** how far the layer is from the glass's four edges, and whether a finger near them would be on it */
 const COVER = `(() => { const q = document.querySelector(".count-layer"); if (!q) return null; const r = q.getBoundingClientRect(), on = (x, y) => !!document.elementFromPoint(x, y)?.closest(".count-layer"); return { top: Math.round(r.top), foot: Math.round(r.bottom - innerHeight), left: Math.round(r.left), right: Math.round(r.right - innerWidth), on: [on(12, 40), on(innerWidth - 12, 40), on(12, innerHeight - 40), on(innerWidth / 2, innerHeight - 24)].every(Boolean), seen: Math.round(visualViewport.offsetTop) }; })()`;
 /** who stands where round the lobby's table, from the left of the screen to the right */
 const ROW = `[...document.querySelectorAll(".rt-tag:not(.rt-tag-stool)")].map((e) => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, e.innerText.trim()]; }).sort((a, b) => a[0] - b[0]).map((x) => x[1])`;
 
 export default async (h) => {
-  // this copy of the site sits down at the server here, not at the real one
-  const dir = `${site}dist/assets/`;
-  for (const f of readdirSync(dir).filter((x) => x.endsWith(".js"))) {
-    const js = readFileSync(dir + f, "utf8");
-    if (js.includes("wss://rooms.changle.ca")) writeFileSync(dir + f, js.replaceAll("wss://rooms.changle.ca", `ws://${ROOMS}`));
-  }
-  const kids = [];
-  const run = (...a) => kids.push(spawn("npx", a, { cwd: site, stdio: ["ignore", "inherit", "inherit"], detached: true }));
-  const up = () => fetch(`http://${ROOMS}/room/CNTS/info`).then((r) => r.ok, () => false);
+  // (the lobby and nothing else: without the games the table is a fortieth of the size)
+  const lobby = {
+    name: "lobby",
+    setup(b) {
+      b.onResolve({ filter: /^\.\/games$/ }, () => ({ path: "games", namespace: "none" }));
+      b.onLoad({ filter: /.*/, namespace: "none" }, () => ({ contents: "export const GAMES = {};" }));
+    },
+  };
+  await build({ entryPoints: [`${site}scripts/ios_touch_table.ts`], outfile: `${site}dist/touch-table.js`, bundle: true, minify: true, charset: "utf8", format: "iife", plugins: [lobby] });
+  const html = readFileSync(PAGE, "utf8");
+  writeFileSync(PAGE, html.replace(/<head[^>]*>/, (m) => m + TAG));
   const covers = async (what) => {
     const c = await h.js(COVER);
     h.check(c && Math.abs(c.top) <= 1 && Math.abs(c.foot) <= 1 && Math.abs(c.left) <= 1 && Math.abs(c.right) <= 1 && c.on, `${what}: over the whole glass ${JSON.stringify(c)}`);
@@ -37,17 +39,10 @@ export default async (h) => {
   const tap = (...a) => h.tap(...a).catch((e) => h.say(`     (slow: ${e.message})`));
   const asks = () => h.js(`document.querySelector(".count-layer .rgq-ask")?.innerText.replace(/\\s+/g, " ") ?? ""`);
   try {
-    if (!(await up())) run("wrangler", "dev", "-c", "worker/wrangler.jsonc", "--port", "8787", "--ip", "127.0.0.1");
-    for (let k = 0; k < 120 && !(await up()); k++) await h.wait(1000);
-    if (!h.check(await up(), "the table's server is up")) return;
-    const [CROWN, LATE] = [code("C"), code("T")]; // (no I, L or O in a table's letters)
-
     // 1. whoever has the crown has the table count off; 老王's phone is in his coat
-    run("tsx", "scripts/count_people.mts", CROWN, "5", "crown");
-    await h.wait(8000);
-    await h.open(`/t/${CROWN}`, { lang: "zh", store: { "lazysusan.name": "Steve" } });
+    await h.open("/t/CNTS", { lang: "zh", store: { "lazysusan.name": "Steve" } });
     if (await h.seen(".join-card .btn-primary", 30000)) await tap(".join-card .btn-primary");
-    h.check(await h.seen(".lobby-count", 120000), "the crown is theirs, and the line is there");
+    if (!h.check(await h.seen(".lobby-count", 120000), "the crown is theirs, and the line is there")) return void (await h.shot("0-no-line"));
     await h.calm();
     await h.wait(1500);
     await h.shot("1-lobby");
@@ -67,9 +62,7 @@ export default async (h) => {
     h.check(/阿强/.test(row[at - 1] ?? "") && /大卫/.test(row[at + 1] ?? ""), `阿强 on the host's right (the screen's left, they look at us), 大卫 on the left: ${row.join(" ")}`);
 
     // 2. somebody who comes late, and has just typed their name
-    run("tsx", "scripts/count_people.mts", LATE, "5", "count");
-    await h.wait(12000);
-    await h.open(`/t/${LATE}`, { lang: "zh" });
+    await h.open("/t/TATE", { lang: "zh" });
     h.check(await h.seen(".join-card input", 60000), "at the door of a table that has counted off");
     await h.calm();
     await tap(".join-card input");
@@ -90,11 +83,8 @@ export default async (h) => {
     const errors = await h.errors();
     h.check(!errors.length, `no errors ${errors.slice(0, 3).join(" | ")}`);
   } finally {
-    for (const k of kids)
-      try {
-        process.kill(-k.pid);
-      } catch {
-        /* gone already */
-      }
+    // (the next play's page has no table in it)
+    writeFileSync(PAGE, readFileSync(PAGE, "utf8").replace(TAG, ""));
+    rmSync(`${site}dist/touch-table.js`, { force: true });
   }
 };
