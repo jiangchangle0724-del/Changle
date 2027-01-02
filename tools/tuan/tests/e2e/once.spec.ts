@@ -276,6 +276,35 @@ test("a sheet whose answer takes a moment comes up once: what's in it is filled 
   await expect(page.locator(".wb-group").first()).toBeVisible();
 });
 
+test("a sheet that came before what's in it rises to its new height: its top isn't somewhere else from one frame to the next", async ({ browser, request }) => {
+  const { slug } = await shopOnly(request);
+  await storeOf(request, slug);
+  const page = await phone(browser, { session: SESSION.leader, viewport: { width: 390, height: 844 } });
+  await page.goto(`/tuan/my/shop?shop=${slug}`);
+  const go = await held(page, `**/tuan/api/my/shops/${slug}/away`);
+  await page.getByRole("button", { name: /^休息几天/ }).click();
+  const sheet = page.getByRole("dialog", { name: "休息几天" });
+  await expect(sheet.locator(".skeleton")).toBeVisible();
+  await still(page);
+  await page.evaluate(() => {
+    const rises: string[] = [];
+    Reflect.set(window, "rises", rises);
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (frames, how) {
+      if (this.matches(".sheet")) rises.push(String((frames as Keyframe[])[0].transform));
+      return animate.call(this, frames, how);
+    };
+  });
+  const before = (await sheet.boundingBox())!.height;
+  go();
+  await expect(sheet.locator(".skeleton")).toHaveCount(0);
+  await still(page);
+  const by = Math.round((await sheet.boundingBox())!.height - before);
+  expect(by).toBeGreaterThan(24);
+  const rises = (await page.evaluate(() => Reflect.get(window, "rises"))) as string[];
+  expect(rises.map((one) => Math.round(Number(/^translateY\((-?[\d.]+)px\)$/.exec(one)?.[1])))).toEqual([by]);
+});
+
 test("a search isn't emptied at each letter: what's called so stays till the answer is in (a shop's own, home's, 商家's)", async ({ browser, request }) => {
   const mark = word().slice(0, 5);
   const names = ["红烧牛肉", "酱牛肉", "清炖牛腩", "葱爆羊肉", "凉拌海带", "土豆丝", "蒜蓉空心菜", "手撕包菜", "番茄炒蛋", "麻婆豆腐", "酸辣汤", "米饭", "花卷"].map((name) => `${name} ${mark}`);

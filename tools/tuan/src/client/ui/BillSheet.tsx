@@ -15,6 +15,7 @@ import { BRAND_TOKENS, Sheet, useLang } from "./common";
 import { dealWords } from "./Deals";
 import { useDrawing } from "./drawing";
 import { KeepPicture } from "./Keep";
+import { Grows } from "./Grows";
 
 const accentOf = (color: keyof typeof BRAND_TOKENS | undefined): string => getComputedStyle(document.documentElement).getPropertyValue(BRAND_TOKENS[color ?? "amber"] ?? BRAND_TOKENS.amber).trim();
 /** How to reach a shop, on a line. */
@@ -88,6 +89,7 @@ function BillSheet({ bill, onClose }: { bill: Bill; onClose: () => void }) {
         ) : undefined
       }
     >
+      <Grows />
       {failed ? (
         <p class="problem" role="alert">
           {t("rctFailed")}

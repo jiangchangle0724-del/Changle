@@ -13,6 +13,7 @@ import { TroublePanel, troubleOf, type Trouble } from "./My";
 import { PicCell, picked, PicMove } from "./PhotoCells";
 import { LitLine } from "./PhotoLight";
 import { glance, photoProblem, sendGood } from "./photos-my";
+import { Grows } from "./Grows";
 
 interface Cell {
   good: BareGood;
@@ -121,6 +122,7 @@ export function PictureSheet({ slug, onClose, onSaved }: { slug: string; onClose
         )
       }
     >
+      <Grows />
       {trouble ? (
         <TroublePanel trouble={trouble} onRetry={load} />
       ) : !cells ? (
