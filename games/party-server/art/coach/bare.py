@@ -2,6 +2,7 @@
 on the hands; the nails; and how all of it hangs on our bones."""
 import collections
 import numpy as np
+from scipy.spatial import cKDTree
 import field
 import figure as F
 import fit
@@ -96,6 +97,8 @@ def pieces(sex, covers, glove):
             if m.any():
                 k[np.where(m)[0]] = f(P[m]) < 0
         hid[H.bw] |= k
+    # (under cloth it's drawn in a little, so none of it comes through as they bend)
+    deep = np.array([0.0015 + 0.0025 * all(hid[j] for j in head.NB[i]) if hid[i] and i in head.NB else 0.0 for i in range(H.N)])
     # (a centimetre and a half further in under the cloth than its edge)
     far = hid.copy()
     for _ in range(2):
@@ -103,14 +106,20 @@ def pieces(sex, covers, glove):
         hid = far
     body = np.array(H.BODY)
     up = head.collar(w)
-    share = H.W[:, [i for i, b in enumerate(H.BN) if b.startswith(("neck01", "neck02", "neck03")) or H.is_head(b)]]
-    see = ~far[body].all(1) & ~up & (w[body][:, :, 1].mean(1) < F.NECK_AT[1] + 0.08) & (w[body][:, :, 1].min(1) > 0.05)
+    # (and a strip up under the head's own edge, a hair's breadth in, so no light comes through between the two)
+    rim = np.zeros(H.N, bool)
+    rim[np.intersect1d(body[up], body[~up])] = True
+    lap = up & rim[body].any(1)
+    see = ~far[body].all(1) & (~up | lap) & (w[body][:, :, 1].mean(1) < F.NECK_AT[1] + 0.08) & (w[body][:, :, 1].min(1) > 0.05)
     hand = H.W[:, [i for i, b in enumerate(H.BN) if b.startswith(("wrist", "meta", "finger"))]].sum(1)
     if glove:
         see &= ~((hand[body].mean(1) > 0.5) & (w[body][:, :, 0].mean(1) > 0))
     which = np.where(see)[0]
     faces = [H.BODY[i] for i in which]
     fine = (hand[body[which]].mean(1) > 0.3) | (w[body[which]][:, :, 1].mean(1) < 0.70)
+    under = np.zeros(H.N)
+    under[np.setdiff1d(body[lap], np.where(rim)[0])] = 1
+    w = w - n * np.maximum(0.0007 * under, np.where(rim, 0, deep))[:, None]
     M, q = quads.refine(H.N, faces, fine)
     # (which of the finer faces came from a nail)
     nail = np.repeat(nails()[which], np.where(fine, 4, 1))
@@ -118,21 +127,22 @@ def pieces(sex, covers, glove):
     v = M @ w
     nn = M @ n
     tt = [quads.fan([x for x, k in zip(q, nail) if k == want], v) if (nail == want).any() else None for want in (False, True)]
-    for k in (0, 1):
-        if tt[k] is not None and fine.any():
-            pass
     full = quads.normals(v, np.concatenate([x for x in tt if x is not None]))
     # inside a piece its own normals, along its edges the whole body's
     edge = collections.Counter(tuple(sorted(e)) for x in q for e in zip(x, x[1:] + x[:1]))
-    rim = {i for e, c in edge.items() if c == 1 for i in e}
-    k = np.array([i in rim for i in range(len(v))])
-    full[k] = nn[k]
+    ends = {i for e, c in edge.items() if c == 1 for i in e}
+    k = np.array([i in ends for i in range(len(v))])
+    full[k | (M @ rim > 0.5)] = nn[k | (M @ rim > 0.5)]
     full /= np.maximum(np.linalg.norm(full, axis=1, keepdims=True), 1e-9)
+    # (where the head's file goes on, the clothes' shade on it fades out: that file doesn't know what's worn)
+    seam, skin = cKDTree(w[rim]), fit.fit(sex).skin
     out = []
     for x in tt:
         if x is None:
             out.append(None)
             continue
         ids = np.unique(x)
-        out.append(dict(v=v[ids], n=full[ids], t=np.searchsorted(ids, x), w=wt[ids]))
+        t = np.searchsorted(ids, x)
+        ao = np.maximum(quads.smoothed(field.shade(v[ids], full[ids], [skin]), t, 3), 0.34)
+        out.append(dict(v=v[ids], n=full[ids], t=t, w=wt[ids], ao=ao, free=ramp(0.0, 0.030, seam.query(v[ids])[0])))
     return out

@@ -309,7 +309,12 @@ def skin(sex):
     M, fine = quads.refine(N, faces, near)
     v = M @ w
     t = quads.fan(fine, v)
-    return dict(p=p, w=w, M=M, v=v, t=t, n=quads.normals(v, t), mouth=mouth, eyes=eyes)
+    # (along its lower edge it faces as the whole body does there: bare.py goes on from it)
+    n, all_ = quads.normals(v, t), quads.normals(w, quads.fan(BODY, w))
+    k = collar(w)
+    rim = np.intersect1d(np.array(BODY)[k], np.array(BODY)[~k])
+    n[rim] = all_[rim]
+    return dict(p=p, w=w, M=M, v=v, t=t, n=n, mouth=mouth, eyes=eyes)
 
 
 def make(sex, quick=False):
@@ -346,12 +351,15 @@ def make(sex, quick=False):
         return {m: (d, quads.normals(q + d, tt) - nn) for m, d in by.items() if np.abs(d).max() > 2e-5}
 
     balls = [lambda P, c=c, r=r: np.linalg.norm(P - c, axis=1) - r for c, r in eyes.values()]
-    ao = np.ones(len(v)) if quick else field.shade(v, n, [field.Field(v, n, t, 0.0022, 0.03)] + balls)
+    low = np.array(BODY)[~collar(w) & (w[np.array(BODY)][:, :, 1].mean(1) > 1.15)].tolist()
+    ao = np.ones(len(v)) if quick else field.shade(v, n, [field.Field(v, n, t, 0.0022, 0.03), field.Field(w, quads.normals(w, quads.fan(BODY, w)), quads.fan(low, w), 0.004, 0.10)] + balls)
     # (soft, as it is under a nose and between lips: not a crack where two surfaces meet)
     ao = np.maximum(quads.smoothed(ao, t, 3), 0.34)
     ao = np.where((lip >= 0) & (lip < 9), np.maximum(ao, 0.70), ao)
     ao[deep] *= 0.55
-    wt = M @ ours()
+    import bare
+
+    wt = M @ bare.hang(sex)[:, : rig._BODY]
     D = moved(v, t, n, {m: M @ d for m, d in raw.items()})
     base = dict(v=v, nrm=n, w=wt / wt.sum(1, keepdims=True), ao=ao, uv=uvs(v), tag=np.clip((12 - lip) / 13, 0, 1), d=D)
     # (a point on the seam at the back is at both ends of the picture)

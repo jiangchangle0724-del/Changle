@@ -214,8 +214,8 @@ def party():
 def headband():
     def f(Q):
         y = Q[:, 1] - 0.186 + 0.10 * (Q[:, 2] + 0.01)
-        d = np.maximum(dome(Q, 0.0215), -dome(Q, 0.0060))
-        return smax(d, np.abs(y) - 0.0175, 0.007)
+        d = np.maximum(dome(Q, 0.0125), -dome(Q, 0.0020))
+        return smax(d, np.abs(y) - 0.0160, 0.006)
 
     def line(Q):
         return 0.012 - np.abs(Q[:, 1] - 0.186 + 0.10 * (Q[:, 2] + 0.01))
@@ -413,11 +413,11 @@ def seaweed():
     """green ribbons of kelp on a band"""
     def f(Q):
         a = np.arctan2(Q[:, 0], Q[:, 2] + 0.012)
-        d = smax(np.maximum(dome(Q, 0.0190), -dome(Q, 0.0070)), np.abs(Q[:, 1] - 0.196) - 0.0080, 0.004)
+        d = smax(np.maximum(dome(Q, 0.0125), -dome(Q, 0.0030)), np.abs(Q[:, 1] - 0.196) - 0.0080, 0.004)
         for i in range(9):
             t = -1.9 + i * 0.475
             h = 0.075 + 0.028 * np.sin(i * 2.1)
-            b = MID + V(np.sin(t) * 0.112, 0.050, np.cos(t) * 0.122)
+            b = MID + V(np.sin(t) * 0.106, 0.050, np.cos(t) * 0.116)
             pts = [b, b + V(np.sin(t) * 0.010 + 0.010 * np.sin(i), h * 0.35, np.cos(t) * 0.010), b + V(np.sin(t) * 0.016 - 0.012 * np.sin(i), h * 0.7, np.cos(t) * 0.014), b + V(np.sin(t) * 0.026 + 0.006 * np.sin(i * 3), h, np.cos(t) * 0.022)]
             c = curve(pts, 4)
             d = smin(d, bend(Q, c, list(np.linspace(0.0130, 0.0050, len(c)))), 0.004)

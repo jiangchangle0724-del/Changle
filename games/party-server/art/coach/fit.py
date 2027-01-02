@@ -5,12 +5,14 @@ fitted with `new(P)`. Worked out once for each of the two, on a grid, and kept (
 import hashlib, os, pickle
 from pathlib import Path
 import numpy as np
-from scipy.ndimage import gaussian_filter
-from scipy.spatial import ConvexHull
+from scipy.ndimage import gaussian_filter, map_coordinates, spline_filter
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
+from scipy.spatial import ConvexHull, cKDTree
 import figure as F
 import human as H
 import quads
-from clay import smax, smin
+from clay import grad, smax, smin
 from cloth import ramp
 from field import Field
 
@@ -88,6 +90,35 @@ def clay(P):
     return np.minimum(d + OFF, F.neck(P))
 
 
+def laid(v, n, t, under, least, near=None):
+    """something that goes round the neck, brought out to where it lies on what's under it (a shape) instead of in it: no point of it within `near`
+    of another deeper than `least` off that; near None: each loose piece of it as a whole (a garland's flowers)"""
+    was = quads.normals(v, t)
+    v = v.copy()
+    for _ in range(3):
+        d = under(v)
+        g = grad(under, v, 0.004)[0]
+        if near is None:
+            e = np.concatenate([t[:, :2], t[:, 1:]])
+            k, who = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(len(v), len(v))), directed=False)
+            low = np.full(k, 1e9)
+            np.minimum.at(low, who, d)
+            deep = np.exp(-(d - low[who]) / 0.003)
+            g = np.stack([np.bincount(who, g[:, a] * deep) for a in range(3)], 1)
+            v += (g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-9) * np.maximum(0, least - low)[:, None])[who]
+            continue
+        tree = cKDTree(v)
+        need = np.maximum(0, least - d)
+        by = tree.query(v, k=min(160, len(v)), distance_upper_bound=near)
+        i, ok = np.minimum(by[1], len(v) - 1), by[0] < near
+        need = np.where(ok, need[i], 0).max(1)
+        w = np.where(ok, 1 - (by[0] / near) ** 2, 0) if near else None
+        w = np.nan_to_num(w, nan=0.0, posinf=0.0, neginf=0.0)
+        v += ((g * need[:, None])[i] * w[:, :, None]).sum(1) / w.sum(1)[:, None]
+    m = n + quads.normals(v, t) - was
+    return v, m / np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-9)
+
+
 class Fit:
     def __init__(self, sex):
         import head
@@ -98,6 +129,9 @@ class Fit:
         self.skin = self._kept(f"skin-{sex}", lambda: Field(w, quads.normals(w, t), t, 0.004, lo=LO, hi=[0.80, 1.52, 0.30]), w)
         self.sex = sex
         self.move = self._kept(f"move-{sex}", lambda: self._work(w, t[keep[t].all(1)]), w)
+        d = draped(w)
+        self.drape = self._kept(f"drape-{sex}", lambda: Field(d, quads.normals(d, t), t, 0.004, lo=LO, hi=[0.80, 1.52, 0.30]), w)
+        self.flow = self._kept(f"flow-{sex}", self._flow, w)
 
     def _kept(self, name, make, w):
         src = b"".join((HERE / f).read_bytes() for f in ("fit.py", "field.py", "figure.py", "cloth.py", "clothes.py")) + w.astype("<f4").tobytes()
@@ -169,9 +203,59 @@ class Fit:
     def new(self, P):
         """and back: a point of something made on the clay figure, on the new body"""
         Q = P.copy()
-        for _ in range(14):
+        for _ in range(13):
             Q += (P - self.old(Q)) * 0.8
         return Q
+
+    def _flow(self):
+        """on a grid round the clay figure: how far each point goes to be as far off the new body as it was off the clay, evenly, so that lines
+        stay lines and what lay over something still does"""
+        F.be(self.sex)
+        n = self.move.shape[:3]
+        G = np.stack(np.meshgrid(*[LO[k] + np.arange(n[k]) * STEP for k in range(3)], indexing="ij"), -1).reshape(-1, 3)
+        c = np.concatenate([clay(G[i : i + 400000]) for i in range(0, len(G), 400000)])
+        at = np.where((c > -0.040) & (c < 0.20))[0]
+        c, P = c[at], G[at]
+        D = self.new(P) - P
+        k = 1 - ramp(0.014, 0.050, np.abs(c))
+        m = np.zeros(n)
+        m.reshape(-1)[at] = 1
+
+        def even(d, s):
+            """smoothed among the points that count"""
+            w = gaussian_filter(m, s)
+            o = np.empty((len(at), 3))
+            for a in range(3):
+                x = np.zeros(n)
+                x.reshape(-1)[at] = d[:, a]
+                o[:, a] = (gaussian_filter(x, s) / np.maximum(w, 1e-4)).reshape(-1)[at]
+            return o
+
+        for soft in (1.8, 1.2, 0.9, 0.9, 0.7, 0.7):
+            # (not where it isn't clear which way is off the body: between the arm and the ribs)
+            g, sure = grad(self.drape, P + D, 0.006)
+            D = even(D + g * ((c - self.drape(P + D)) * k * ramp(0.60, 0.95, sure))[:, None], soft)
+        e = np.abs(c - self.drape(P + D))[(np.abs(c - 0.006) < 0.006)]
+        print("  carried: off by", (np.percentile(e, [50, 90, 99]) * 1000).round(1), "mm close to the body")
+        # everywhere else, as its neighbours
+        w, out = gaussian_filter(m, 4.0), np.zeros((*n, 3), np.float32)
+        for a in range(3):
+            x = np.zeros(n)
+            x.reshape(-1)[at] = D[:, a]
+            x = np.where(m > 0, x, gaussian_filter(x, 4.0) / np.maximum(w, 1e-3) * np.clip(w * 20, 0, 1))
+            out[..., a] = spline_filter(x, 3)
+        return out
+
+    def carry(self, v, n):
+        """points made on the clay figure, and the way each faces, on the new body"""
+        go = lambda P: P + np.stack([map_coordinates(self.flow[..., k], ((P - LO) / STEP).T, order=3, prefilter=False, mode="nearest") for k in range(3)], 1)
+        e = 0.002
+        # how the space round each point is stretched and turned there, and so the way it faces
+        J = np.stack([(go(v + d) - go(v - d)) / (2 * e) for d in np.eye(3) * e], 2)
+        m = np.cross(J[:, :, 1], J[:, :, 2]) * n[:, :1] + np.cross(J[:, :, 2], J[:, :, 0]) * n[:, 1:2] + np.cross(J[:, :, 0], J[:, :, 1]) * n[:, 2:]
+        m /= np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-9)
+        # (folded right over, in a crease: as it faced)
+        return go(v), np.where(np.einsum("ij,ij->i", m, n)[:, None] < -0.2, n, m)
 
     def worn(self, f):
         return lambda P: f(self.old(P))
@@ -209,6 +293,10 @@ class HatFit:
 
     def new(self, P):
         return (P - self.chin) / self.hs * self.S + self.at
+
+    def carry(self, v, n):
+        m = n / self.S
+        return self.new(v), m / np.linalg.norm(m, axis=1, keepdims=True)
 
     def worn(self, f):
         # (distances shrink with it)

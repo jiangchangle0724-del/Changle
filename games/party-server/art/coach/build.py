@@ -121,8 +121,15 @@ def shoes(kind):
     return out
 
 
+# what goes round the neck: a collar lies on the neck, a scarf and a garland on what's worn under them
+COLLARS = {"collar": 0.0018, "stand": 0.0020, "edge": 0.0020}
+EVEN = {"lapels": 0.050, "fall": 0.040}
+LIES = {"scarf": (-0.0050, 0.024), "lanyard": (0.0002, 0.012), "lei0": (-0.0010, None), "lei1": (-0.0010, None), "lei2": (-0.0010, None)}
+
+
 def garments(list_, chains, fitted):
     out = []
+    beneath = [q[2] for q in list_ if q[1] in ("top", "inner", "trim", "rib", "vest") and q[7] in ("top", "collar", "hood", "chest")]
     for name, slot, f, lo, hi, st, n, hang, rib in list_:
         # (bare skin is the body's own: bare.py)
         if slot == "skin":
@@ -139,6 +146,11 @@ def garments(list_, chains, fitted):
             w = HANG[hang]
         p = Piece(name, slot, f, V(*lo), V(*hi), st, n, w, ribs(rib, RIBS[rib]) if rib else None)
         p.fit = fitted
+        p.even = EVEN.get(name, 0)
+        if name in COLLARS:
+            p.on = [(F.neck, COLLARS[name], 0.016), (fit.clay, -0.014, 0.016)]
+        elif name in LIES:
+            p.on = [(lambda P: np.min([fit.clay(P)] + [q(P) for q in beneath], axis=0), *LIES[name])]
         if callable(n):
             p.made = n
         out.append(p)

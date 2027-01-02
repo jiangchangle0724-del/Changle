@@ -4,6 +4,7 @@ hung on the bones (rig.py), each point given how much light its fold gets, and p
 import gzip, hashlib, inspect, json, os, pickle, struct, subprocess, sys, tempfile, time
 from pathlib import Path
 import numpy as np
+from scipy.spatial import cKDTree
 import clay
 import figure as F
 import fit
@@ -16,8 +17,6 @@ HERE = Path(__file__).resolve().parent
 OUT = HERE.parent.parent / "assets" / "coach"
 CACHE = Path(os.environ.get("COACH_CACHE", "/tmp/coach-cache"))
 GRID = 0.0002
-# what lies on the skin, and how far off it at the least (m): a shirt under a jacket, a collar over it
-CLOTH = {"inner": 0.0018, "sock": 0.0024, "sock2": 0.0034, "pants": 0.0032, "rib2": 0.0046, "turnup": 0.0060, "top": 0.0040, "skirt": 0.0060, "rib": 0.0078, "trim": 0.0085, "trim2": 0.0085, "waist": 0.0070, "vest": 0.0075, "lapel": 0.0078, "apron": 0.0080, "apron2": 0.0095, "sash": 0.0090}
 
 
 class Piece:
@@ -26,6 +25,8 @@ class Piece:
 
     made = None  # points, normals and triangles given outright (a skirt's pleats), instead of looked for
     fit = None  # cut on the clay figure: how it's fitted to the body it's on (fit.py)
+    on = None  # it goes round the neck: [what it lies on, how deep in that it may sink, how stiff it is] (fit.laid)
+    even = 0  # how far round each point its weights are evened out (m)
     ready = None  # everything given outright (skin, hair): dict(v, n, t, w, and for hair aux, ao, seed)
 
     def __init__(self, name, slot, f, lo, hi, step, tris, hang, aux=None, place=None, seed=0):
@@ -58,14 +59,12 @@ def thin(meshes):
 
 
 def model(p):
-    """a piece as points, normals, triangles, in its own frame (fitted: on the body)"""
-    more = 0.045 if p.fit is not None else 0
-    return proto.mesh(p.world(), p.lo - more, p.hi + more, p.step)
+    """a piece as points, normals, triangles, in its own frame (clothes: on the clay figure they're cut on)"""
+    return proto.mesh(p.f, p.lo, p.hi, p.step)
 
 
 def finish(p, v, t):
-    f = p.world()
-    v, n = clay.settle(f, v, 3)
+    v, n = clay.settle(p.f, v, 3)
     a, b, c = v[t[:, 0]], v[t[:, 1]], v[t[:, 2]]
     face = np.cross(b - a, c - a)
     flip = np.einsum("ij,ij->i", face, n[t].mean(1)) < 0
@@ -74,44 +73,47 @@ def finish(p, v, t):
     return v, n, t[np.linalg.norm(face, axis=1) > 1e-12]
 
 
-def clear(v, n, skin, off, was):
-    """cloth that came out inside the skin, or closer to it than `off`: lifted off it, its lining a little less than its outside
-    (not where it was cut away down to the figure, for a neckline: `was` how far off the clay figure each point was)"""
-    d = skin(v)
-    i = np.where((d < off) & (d > -0.018) & (was > 0.0022))[0]
-    if not len(i):
-        return v
-    v = v.copy()
-    g = clay.grad(skin, v[i], 0.002)[0]
-    want = np.where(np.einsum("ij,ij->i", g, n[i]) > -0.2, off, max(0.0008, off - 0.0022))
-    v[i] += g * np.maximum(0, want - d[i])[:, None]
-    return v
-
-
 def light(parts, skin=None):
-    """how much light each point gets: the clay's own distances, a few steps out from it (and the skin under it all)"""
+    """how much light each point gets: the clay's own distances, a few steps out from it, and the skin's under it all (clothes among
+    themselves as they were on the clay figure, where each one's shape is exact)"""
     solid = [q for q in parts if q["world"] is not None]
-    boxes = [(q["v"].min(0) - 0.02, q["v"].max(0) + 0.02) for q in solid]
+    box = lambda v: (v.min(0) - 0.02, v.max(0) + 0.02)
+    for q in parts:
+        q["box"] = box(q["v"])
+        if q.get("cut") is not None:
+            q["box0"] = box(q["cut"][0])
     for p in parts:
         v, n = p["v"], p["n"]
-        hair = p["slot"] == "hair"
+        hair, cut = p["slot"] == "hair", p.get("cut")
         occ = np.zeros(len(v))
         for h, k in ((0.006, 0.50), (0.014, 0.42), (0.030, 0.34), (0.060, 0.26), (0.110, 0.16)):
             P = v + n * h
+            P0 = P if cut is None else cut[0] + cut[1] * h
             d = np.full(len(v), h)
-            lo, hi = P.min(0) - h, P.max(0) + h
-            for q, (a, b) in zip(solid, boxes):
-                if (a > hi).any() or (b < lo).any() or q is p and hair:
+            for q in solid:
+                if q is p and hair:
                     continue
-                m = ((P > a - h) & (P < b + h)).all(1)
+                at, (a, b), f = (P0, q["box0"], q["f"]) if cut is not None and q.get("cut") is not None else (P, q["box"], q["world"])
+                m = ((at > a - h) & (at < b + h)).all(1)
                 if m.any():
-                    d[m] = np.minimum(d[m], q["world"](P[m]))
-            if skin is not None and not hair:
+                    d[m] = np.minimum(d[m], f(at[m]))
+            if cut is not None:
+                d = np.minimum(d, fit.clay(P0))
+            elif skin is not None and not hair and p.get("free") is None:
                 d = np.minimum(d, skin(P))
             occ += k * np.clip((h - d) / h, 0, 1.4)
         # (what's inside something else can come out as a joint bends: not as black as in there)
         ao = np.maximum(np.clip(1 - 0.92 * occ, 0, 1) ** 0.9, 0.30)
+        if p.get("free") is not None:
+            ao = 1 - (1 - ao) * p["free"]
         p["ao"] = ao if p.get("ao") is None else p["ao"] * ao
+
+
+def evened(w, v, r):
+    """weights the same for near points of a piece, more or less, so its lines stay lines when an arm pulls on part of it"""
+    d, i = cKDTree(v).query(v, k=min(80, len(v)), distance_upper_bound=r)
+    k = np.where(np.isfinite(d), (1 - np.minimum(d / r, 1) ** 2) ** 2, 0)
+    return (w[np.minimum(i, len(v) - 1)] * k[:, :, None]).sum(1) / k.sum(1)[:, None]
 
 
 def morton(c, lo, hi):
@@ -235,17 +237,14 @@ def build(name, pieces, extra, skin=None, bare=None):
             k = len(r["v"])
             parts.append(dict(name=p.name, slot=p.slot, v=r["v"], n=r["n"], t=r["t"], w=r["w"], aux=r.get("aux", np.zeros((k, 5))), ao=r.get("ao"), seeds=r.get("seed", np.zeros(k)), world=None))
             continue
-        old = (lambda v: v) if p.fit is None else p.fit.old
-        if p.made is not None:
-            v, n, t = p.made()
-            if p.fit is not None:
-                v = p.fit.new(v)
-        else:
-            v, n, t = finish(p, *next(lean))
-        world = p.world()
-        if p.fit is not None and p.slot in CLOTH and skin is not None:
-            v = clear(v, n, skin, CLOTH[p.slot], fit.clay(old(v)))
-        aux = np.zeros((len(v), 5)) if p.aux is None else p.aux(old(v))
+        v, n, t = p.made() if p.made is not None else finish(p, *next(lean))
+        # (on the clay figure; and on the person)
+        v0, n0, world = v, n, p.world()
+        if p.fit is not None:
+            for on in p.on or []:
+                v0, n0 = fit.laid(v0, n0, t, *on)
+            v, n = p.fit.carry(v0, n0)
+        aux = np.zeros((len(v), 5)) if p.aux is None else p.aux(v0)
         if p.place is not None:
             # its own frame -> the model's (mirrored for the left)
             at, R, flip = p.place
@@ -256,14 +255,17 @@ def build(name, pieces, extra, skin=None, bare=None):
             if flip:
                 t = t[:, ::-1]
             world = lambda P, f=p.f, at=at, M=M: f((P - at) @ M)
-        parts.append(dict(name=p.name, slot=p.slot, v=v, n=n, t=t, w=p.hang(old(v)), aux=aux, world=world, seeds=np.full(len(v), (p.seed * 37) & 255)))
+        w = p.hang(v0 if p.fit is not None else v)
+        if p.even:
+            w = evened(w, v0, p.even)
+        parts.append(dict(name=p.name, slot=p.slot, v=v, n=n, t=t, w=w, aux=aux, world=world, f=p.f, cut=(v0, n0) if isinstance(p.fit, fit.Fit) else None, seeds=np.full(len(v), (p.seed * 37) & 255)))
     print("  hung", round(time.time() - t0, 1), flush=True)
     if bare is not None:
         k = [q for q in parts if q["world"] is not None]
         for slot, r in zip(("skin", "nail"), bare([(q["world"], q["v"].min(0) - 0.01, q["v"].max(0) + 0.01) for q in k])):
             if r is not None:
                 m = len(r["v"])
-                parts.append(dict(name=slot, slot=slot, v=r["v"], n=r["n"], t=r["t"], w=np.pad(r["w"], ((0, 0), (0, len(rig.BONES) - r["w"].shape[1]))), aux=np.zeros((m, 5)), seeds=np.zeros(m), world=None))
+                parts.append(dict(name=slot, slot=slot, v=r["v"], n=r["n"], t=r["t"], w=np.pad(r["w"], ((0, 0), (0, len(rig.BONES) - r["w"].shape[1]))), aux=np.zeros((m, 5)), seeds=np.zeros(m), ao=r["ao"], free=r["free"], world=None))
     light(parts, skin)
     print("  lit", round(time.time() - t0, 1), flush=True)
     pack(parts, extra, OUT / f"{name}.gz")
