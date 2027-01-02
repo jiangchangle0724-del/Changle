@@ -81,7 +81,9 @@ export class Pot {
     this.face = { cv, tex };
     const board = new Mesh(new RoundedBoxGeometry(68, 29, 5, 2, 2.4), new MeshStandardMaterial({ color: "#f0c04f", roughness: 0.35, metalness: 0.5 }));
     board.castShadow = true;
-    const front = new Mesh(new PlaneGeometry(63, 25.2), new MeshStandardMaterial({ map: tex, roughness: 0.6, emissive: "#ffffff", emissiveMap: tex, emissiveIntensity: 0.28 }));
+    const front = new Mesh(new PlaneGeometry(63, 25.2), new MeshStandardMaterial({ map: tex, color: "#4a4a52", roughness: 1, emissive: "#ffffff", emissiveMap: tex, emissiveIntensity: 0.72 }));
+    // (mostly by its own light: leaning back as it does, the window's would wash it pale from across the board)
+    (front.material as MeshStandardMaterial).envMapIntensity = 0;
     front.position.z = 2.7;
     this.sign.add(board, front);
     this.root.add(this.coins, this.sign);

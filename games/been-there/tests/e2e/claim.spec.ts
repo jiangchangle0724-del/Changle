@@ -179,7 +179,7 @@ test("休息室奖池：交的税堆到转机休息室，快走到时写着还�
   await expect.poll(async () => ((await near.count()) ? true : void (await tap(p, { skip: ["roll"] }), (await p.page.locator('.decide[data-kind="roll"]:not(.waiting)').count()) && !(await near.count()) ? await tap(p) : null)), { timeout: 90_000, intervals: [150] }).toBe(true);
   const s = (await room(p.page)).game.s;
   const ahead = (20 - s.ps[s.turn].pos + 40) % 40;
-  await expect(near).toContainText(`再走 ${ahead} 格`);
+  await expect(near).toContainText(`前面第 ${ahead} 格`);
   const lying = 100 + (await pot());
   const cash = s.ps[s.turn].cash;
   await expect.poll(async () => ((await p.page.locator(".pot-call").count()) ? true : void (await tap(p))), { timeout: 60_000, intervals: [120] }).toBe(true);
