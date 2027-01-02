@@ -1,6 +1,6 @@
 # 游戏 · 接头暗号（passphrase）
 
-对话名「游戏 · 接头暗号」。网址 changle.ca/g/passphrase（卡片）、changle.ca/g/passphrase/play（游戏）、changle.ca/g/passphrase/play?c=…（队长自己手机上的底牌，扫码打开）。现状和待办：`docs/status/passphrase.md`。
+对话名「游戏 · 接头暗号」。网址 changle.ca/g/passphrase（卡片）、changle.ca/g/passphrase/play（游戏）、changle.ca/case（一个人玩，今晚的案子）、changle.ca/g/passphrase/play?c=…（队长自己手机上的底牌，扫码打开）。现状和待办：`docs/status/passphrase.md`。
 
 ## 它是什么
 
@@ -52,12 +52,26 @@ Steve：「深度彻底的改版这个游戏，要creative，fun，engaging，im
 - **投屏**：一部手机打开大屏那一页投到电视上，它就是电视，画面跟电视一样，不是玩家的那种。手机横着放时，给手机写的那些排版规则不许碰它（`html[data-stage]`）：2026-12-31 以前它们把两个队长从面包车旁边抹掉了。
 - 动的东西都交给显卡（平时一帧都不重画）；最费的是雨，所以电视上只在看得见的地方下。
 
+## 一个人玩：今晚的案子（2027-01-01）
+
+以前一个人点进来没得玩。Steve 说「继续优化」，就做了这个：总部当队长，发事先写好的电报，你来敲窗。
+
+- **每晚一个案子，大家一样**，凌晨四点换（`nightOf`：午夜以后还算同一晚）。第 1 案是 2027-01-01。中文 70 个、英文 66 个，各写各的，轮完再从头来。做完还想玩，就往前翻以前的晚上（`anotherOf`）。
+- **规则就是合作那一套**（`rules.ts` 没动）：每封电报以后蓝队也走一个人，走光算来晚一步。这封的人都接到了、前面也没漏，就自动换下一封；前面漏了人，可以用多出来的那一扇补。电报发完还有人在里面，总部把那一封再说一遍，数字是还剩几个。
+- **怎么算好**：先看出没出来，再看敲错几扇，再看用了几封电报。王牌特工（一扇没错）、老手、实习特工、全楼的熟人、惊动刺客、来晚一步（`soloSay.ts`）。同一个案子只记第一次。连着几晚也记着。
+- **发给朋友**：一段话，每封电报一行彩色方块，不写任何词，加上 `changle.ca/case/z12-1-5`（中文第 12 案、敲错 1 扇、5 封电报；k 是撞上刺客，b 是来晚了）。朋友点开是同一栋楼，先看到你的成绩。战绩图是一栋楼，一封电报一层，窗里是敲出来的人，也没有词（`soloPoster.ts`）。
+- **开局前整栋楼是黑的**，案子的名字盖在上面；点「开始行动」灯才一扇一扇亮。总部的女声多了八句，说给一个人听的。
+- 什么都不进服务器：案子跟着页面下载（用哪种语言下哪种），做到一半存在手机上，刷新、切语言都还在。
+- **加新案子**：`scripts/passphrase_cases.py` 的说明里有。电报和它说的九扇窗要人写，其他十六扇由它挑，挑完每个都要读一遍（「抓」旁边不能有「蝎子」）。加在文件**最后**，朋友的链接认的是号码。
+- 入口在这个游戏的卡片上。首页那个聊天哪天要做「一个人玩」的一栏，现在有三个：这个、一本正经的裁判、你画我猜给团子猜。
+
 ## 文件
 
 - 规则（纯函数）：`site/src/shared/passphrase/rules.ts`；联机：`site/src/shared/engine/games/passphrase.ts`；词：`site/src/data/passphrase.ts`
 - 画面：`site/src/party/passphrase/`（`Passphrase.tsx` 一部手机，`Board.tsx` 楼和窗、停电那一下，`Scene.tsx` 夜景、探照灯、气泡、降落伞、片名，`Parts.tsx` 比分、暗号、说过的暗号、奖牌、结尾，`useShow.ts` 每一刻怎么演，`who.ts` 住户、台词、行动代号、摩斯码，`KeyCode.tsx` 给队长扫的码，`KeyPage.tsx` 队长手机上的底牌，`keycode.ts` 底牌和网址互换，`HoldKey.tsx` 按住看底牌，`poster.ts` 结果图，`say.ts` 文案，`board.css`、`scene.css`），`site/src/online/games/NetPassphrase.tsx`、`TvPassphrase.tsx`
 - 声音：`sound.ts`（播），`scripts/passphrase_sound.py`（乐队、音效、雨，写 `clips.ts`），`scripts/passphrase_voice.py`（人声，写 `voice.ts`；改了 `who.ts` 里的一句台词要重录）
 - 图：`site/scripts/art/passphrase.py`（特工、刺客），`passphrase_night.py`（住户、屋子、墙、车、降落伞、雨），`passphrase_how.py`（三张说明图）
+- 一个人玩：`Solo.tsx`（页面）、`solo.ts`（案子怎么读、总部下一封发什么、第几晚、链接、存在手机上的）、`soloSay.ts`（文案）、`soloPoster.ts`（战绩图）、`cases.zh.ts` 和 `cases.en.ts`（案子）；测试 `site/tests/passphrase-solo.test.ts`（每个案子都走一遍）和 `site/tests/visual/passphrase-solo.spec.ts`
 - 测试：`site/tests/passphrase.test.ts` 规则、引擎、词、底牌码；`site/tests/visual/passphrase.spec.ts` 四种手机、中英文，每一步量一遍 25 扇窗的位置，要按的都在屏幕里，码就是这一局的底牌；`site/scripts/passphrase_check.cjs` 开四部手机和一台大屏玩一局，拆每部手机收到的消息，确认队员和大屏收到的里面没有底牌，队长心里想的几张谁都没收到（`SHOTS=none` 不截图，三分钟）
 
 ## 别的对话改过的
@@ -85,6 +99,5 @@ Steve 开了这个对话，说「这个chat 负责codename 游戏」。先用苹
 
 ## 接着可以做（没做，先问 Steve）
 
-1. 一个人的每日一题：每天同一桌 25 个词、几个写好的暗号，一个人来猜，猜完有一张不剧透的结果图可以发。现在一个人点进来没得玩。
-2. 沙漏改成谁嫌慢谁翻，平时不开。
-3. 两个人都能报暗号的双人版（现在两个人是一个报、一个猜）。
+1. 沙漏改成谁嫌慢谁翻，平时不开。
+2. 两个人都能报暗号的双人版（现在两个人是一个报、一个猜）。
