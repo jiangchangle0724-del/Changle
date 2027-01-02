@@ -14,10 +14,11 @@ import { feetOf, standFeet } from "../../../src/party/dj/dancer/plant";
 import { stageLight } from "../../../src/party/dj/dancer/stage";
 
 /** `from`, `beats`: only this stretch of the dance, in its beats; `secs`: the loop's length (a whole number of frames); `warm`: how many times round first, till hair and skirt have found their own loop; `blinks`: when, in seconds; `wide`: her eyes this much wider open than the page has them; `heed`: how much of the way a real dancer's face is turned to the room; `skirt`: other numbers for her skirt's cloth (SkirtData: a fast dance threw a leather one up to her waist) */
-type Take = { outfit: string; dance: string; from?: number; beats?: number; fps: number; secs?: number; warm?: number; rot?: number; smile?: number; blinks?: number[]; wide?: number; nod?: number; steps?: number; heed?: number; skirt?: { keep?: number; air?: number; weight?: number; bend?: number } };
+type Take = { outfit: string; dance: string; from?: number; beats?: number; fps: number; secs?: number; warm?: number; rot?: number; smile?: number; blinks?: number[]; wide?: number; nod?: number; steps?: number; heed?: number; skirt?: { keep?: number; air?: number; weight?: number; bend?: number }; /** where the camera stands */ eye?: [number, number, number]; /** what her face does, over the seconds: how much of each expression (head/py/export.py), eased from one to the next */ face?: [number, Record<string, number>][] };
 /** What a real dancer's motion made for her (../mocap/onto.py) says beside the dance: how many beats of it come before the first one filmed, how many are filmed (some more follow), and where the camera is, to the side, at each of its frames (metres). */
 type OwnHead = { own?: boolean; lead?: number; take?: number; cam?: number[]; fps: number; frames: number; beats: number };
 const scene = new T.Scene();
+/** Whoever watches: where the camera is (Take `eye`: a film's own). */
 const EYE = new T.Vector3(0, 1.08, 5.1);
 const b64 = (a: ArrayBufferView) => {
   const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
@@ -101,6 +102,7 @@ async function cut(id: string, from: number, beats: number): Promise<string> {
 
 /** Dressed, and ready to dance `a`: what never changes, part by part. */
 async function start(a: Take) {
+  if (a.eye) EYE.set(...a.eye);
   [me, wear] = await Promise.all([fetchZipped(figFile("person")).then(readFig), fetchZipped(figFile(a.outfit)).then(readFig)]);
   her = await loadFigure(a.outfit, (f) => void (f.skirt && Object.assign(f.skirt, a.skirt)));
   let own: OwnHead | null = readDance(await fetchZipped(danceFile(a.dance))).head as OwnHead;
@@ -165,6 +167,16 @@ function face(root: T.Object3D, k: number): number {
   }
   return off()[0];
 }
+/** What her face does at second `s`: each expression eased from one time to the next, and none where neither names it. */
+function said(keys: NonNullable<Take["face"]>, s: number): Record<string, number> {
+  let i = 0;
+  while (i < keys.length - 1 && keys[i + 1][0] <= s) i++;
+  const [t0, a] = keys[i];
+  const [t1, b] = keys[Math.min(i + 1, keys.length - 1)];
+  const x = t1 > t0 ? Math.min(1, Math.max(0, (s - t0) / (t1 - t0))) : 0;
+  const u = x * x * (3 - 2 * x);
+  return Object.fromEntries([...new Set(keys.flatMap(([, k]) => Object.keys(k)))].map((k) => [k, (a[k] ?? 0) + ((b[k] ?? 0) - (a[k] ?? 0)) * u]));
+}
 /** The next frame (`want`: handed over, not only danced through). `steps`: danced that many times to a frame of the film (her hair and her clothes have their own small steps anyway). */
 function next(want: boolean) {
   const { a, n, beats, own, glance, feet, body, head, hips } = run!;
@@ -202,6 +214,7 @@ function next(want: boolean) {
   // (over a phrase her face is more than one look: the smile comes and goes, her brows up a touch now and then)
   if (own) her.face(Math.max(0, (a.smile ?? 0.5) + 0.16 * Math.sin(s * 0.9 + 0.6) + 0.09 * Math.sin(s * 2.3)), 0.14 * Math.max(0, Math.sin(s * 1.35 + 2)));
   else her.face((a.smile ?? 0.5) + 0.12 * Math.sin((2 * Math.PI * at) / n), 0);
+  const also = a.face ? said(a.face, s) : null;
   let shut = 0;
   for (const x of a.blinks ?? []) {
     const t = (own ? i : at) / a.fps - x;
@@ -219,12 +232,22 @@ function next(want: boolean) {
       const names = me.parts[m.name]?.morphs ?? [];
       for (const k of ["blinkL", "blinkR"]) if (names.includes(k)) m.morphTargetInfluences![names.indexOf(k)] -= a.wide * Math.max(0, 1 - 3 * shut);
     }
+  // (a film's own score for her face, in place of the page's; a blink on top of it)
+  if (also)
+    for (const m of meshes()) {
+      const names = me.parts[m.name]?.morphs ?? [];
+      names.forEach((k, i) => {
+        const to = m.morphTargetInfluences!;
+        if (k.startsWith("blink")) to[i] = Math.max(to[i], also[k] ?? 0);
+        else if (k !== "lookD" && k !== "lookU") to[i] = also[k] ?? 0;
+      });
+    }
   root.updateMatrixWorld(true);
-  return want ? { travel, bones: bones(), points: meshes().map((m) => (m.name === "hair" || m.name === "under" ? "" : b64(points(m)))) } : null;
+  return want ? { travel, ground: [hips.getWorldPosition(_a).x, _a.z], bones: bones(), points: meshes().map((m) => (m.name === "hair" || m.name === "under" ? "" : b64(points(m)))) } : null;
 }
-/** Her as she is now, drawn as the page draws her (watch.py: a dance looked at before it's filmed), `turn` from the side the room sees (radians); as a JPEG's data address. */
+/** Her as she is now, drawn as the page draws her (watch.py: a dance looked at before it's filmed), `turn` from the side the room sees (radians) or from `cam`; as a JPEG's data address. */
 let seen: { r: T.WebGLRenderer; c: T.PerspectiveCamera } | null = null;
-function show(w: number, h: number, turn = 0) {
+function show(w: number, h: number, turn = 0, cam?: [number, number, number, number, number, number]) {
   if (!seen) {
     const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
     r.setSize(w, h, false);
@@ -240,6 +263,13 @@ function show(w: number, h: number, turn = 0) {
   const { r, c } = seen;
   c.position.set(5.77 * Math.sin(turn), 1.08, 5.77 * Math.cos(turn));
   c.lookAt(0, 0.98, 0);
+  // (from somewhere else: where it stands, what height and place it looks at, how wide)
+  if (cam) {
+    c.position.set(cam[0], cam[1], cam[2]);
+    c.lookAt(cam[3], cam[4], 0);
+  }
+  c.fov = cam?.[5] ?? 24;
+  c.updateProjectionMatrix();
   r.render(scene, c);
   return r.domElement.toDataURL("image/jpeg", 0.9);
 }
