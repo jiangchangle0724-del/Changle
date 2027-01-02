@@ -70,3 +70,5 @@ new MutationObserver((records) => {
     taken(text, stand);
   }
 }).observe(document.body, { childList: true, subtree: true });
+
+export {};
