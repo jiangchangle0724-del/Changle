@@ -267,8 +267,8 @@ ok(
 ok(tags("你劈过腿吗？或者被劈过？", "truth") === "love" && tags("你有没有吊着过一个人？为什么？", "truth") === "love", "love lives, however they're put");
 ok(tags("你最长多少天没洗澡？", "truth") === "", "and not everything is about love");
 ok(
-  deck.secret.filter((p) => p.heat === 2).every((p) => limitsOf(p.zh, "secret", p.love).includes("love")),
-  "every spicy whisper is about love lives",
+  deck.secret.filter((p) => p.heat === 2 && !p.warm).every((p) => limitsOf(p.zh, "secret", p.love).includes("love")),
+  "every spicy whisper is about love lives, but the warm ones",
 );
 ok(tags("Kiss the person on your left", "dare") === "touch,love" && tags("Text your ex", "dare") === "phone,love", "the table's own cards in English too");
 ok(
@@ -382,6 +382,19 @@ for (const kind of ["truth", "dare", "secret"] as const)
     }
   }
 ok(woven([1, 2, 3], () => undefined).join() === "1,2,3", "a pile without any stays as it was shuffled");
+// 走心: the warm ones are spread among the everyday ones, at every heat, so that one card in six is (the second everyday one is the first of them)
+for (const kind of ["truth", "dare", "secret"] as const)
+  for (const heat of [1, 2, 3] as const)
+    for (const s of [undefined, "nye"] as const) {
+      const whole = woven(placesOf(kind, heat, s), (i) => cardAt(kind, i)).reverse().map((i) => cardAt(kind, i)!);
+      const feasts = whole.length - [...whole].reverse().findIndex((c) => c.season);
+      const daily = whole.flatMap((c, n) => (c.from || c.season || c.guest ? [] : [{ n, warm: !!c.warm }]));
+      const at = daily.flatMap((c, n) => (c.warm ? [n] : []));
+      const gaps = at.slice(1).map((n, k) => n - at[k]);
+      const others = daily.length - at.length;
+      const lastOther = daily.length - [...daily].reverse().findIndex((c) => !c.warm);
+      ok(at.length >= (kind === "secret" ? 5 : 12) && at[0] === 1 && gaps.every((g, k) => g <= 4 && (g >= 2 || at[k + 1] > lastOther) && (!s || daily[at[k + 1]].n > feasts || g === 2)), `${kind} ${heat}${s ? " on New Year's Eve" : ""}: ${at.length} warm ones among ${others} others, ${s ? "every other one while it lasts" : `one in ${Math.max(...gaps)}`}`);
+    }
 const first = cardAt("truth", placesOf("truth", 1, "xmas").findLast((i) => cardAt("truth", i)!.season)!)!;
 ok(dealsNow(first, 1, "xmas") && !dealsNow(first, 1, "nye") && !dealsNow(first, 1, undefined) && !dealsNow(first, 2, "xmas") && !dealsNow(cardAt("truth", 5000), 1, "xmas") && dealsNow(TRUTHS[0], TRUTHS[0].heat, undefined), "a pile kept past the feast, or from another version, deals none of what isn't tonight's");
 const festive = [...FESTIVE.truth, ...FESTIVE.dare, ...FESTIVE.secret];

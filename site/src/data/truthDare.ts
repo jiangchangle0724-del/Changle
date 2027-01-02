@@ -3,9 +3,10 @@ import type { T } from "../i18n";
 export type Heat = 1 | 2 | 3;
 /**
  * `custom`: the card when the table plays for its own penalty instead of drinks. `love`: it's about love
- * lives, whatever words it uses (每人底线 reads the others off their words: limitsOf).
+ * lives, whatever words it uses (每人底线 reads the others off their words: limitsOf). `warm`: 走心, one that
+ * brings friends closer: it says so beside the name, and every evening gets some (truthFestive.ts: woven).
  */
-export type Prompt = T & { heat: Heat; custom?: T; love?: true };
+export type Prompt = T & { heat: Heat; custom?: T; love?: true; warm?: true };
 
 /*
  * Each card is written in both languages, the way people at a party would say it, not translated
@@ -39,6 +40,8 @@ const spicy = (zh: string, en: string, custom?: T): Prompt => ({ zh, en, heat: 2
 const extreme = (zh: string, en: string, custom?: T): Prompt => ({ zh, en, heat: 3, ...(custom ? { custom } : {}) });
 /** a question of 特辣 about sex and love, whatever words it uses */
 const bed = (zh: string, en: string): Prompt => ({ zh, en, heat: 3, love: true });
+/** 走心: a list of warm ones (Prompt's `warm`) */
+const warm = (heat: Heat, rows: [string, string][], more: Pick<Prompt, "love"> = {}): Prompt[] => rows.map(([zh, en]) => ({ zh, en, heat, warm: true, ...more }));
 
 /** A card in the words of the table's penalty: drinking, or the host's own. */
 export function promptText(p: Prompt, custom: boolean): T {
@@ -399,6 +402,92 @@ export const TRUTHS: Prompt[] = [
   bed("你跟人打过什么跟上床有关的赌？谁赢了？", "Have you ever made a bet about sex? What was it, and who won?"),
   bed("你有没有假装不会，好让对方手把手教你？", "Have you ever pretended you didn't know how, so that someone would show you?"),
   bed("你最想在床上试、又怕对方觉得你变态的是什么？", "What do you really want to try in bed, but you're afraid the other person will think you're strange?"),
+  // 走心 (2027-01-01, Steve: 「再多加一些增进友谊温暖的」): what people who like each other never get round to asking
+  ...warm(1, [
+    ["你要是搬家，在座第一个会叫谁来帮忙？为什么是 TA？", "If you were moving to a new place, who here would you ask for help first? Why them?"],
+    ["在座谁你认识得最久？当初是怎么认识的？", "Who here have you known the longest? How did you first meet?"],
+    ["在座谁说过的哪句话，你到现在还记得？", "What has someone here said to you that you still remember?"],
+    ["你最近一次偷偷替在座的谁高兴，是因为什么？", "When were you last secretly happy for someone here? What happened?"],
+    ["在座谁有一样本事，你特别想学？", "Who here can do something you'd love to learn? What is it?"],
+    ["在座谁救过你的场？当时是什么情况？", "Who here once saved you from an awkward moment? What happened?"],
+    ["你心情不好的时候，做什么最管用？", "When you're feeling down, what helps you the most?"],
+    ["哪道菜一入口，你就觉得到家了？谁做的？", "Which dish feels like home the moment you taste it? Who makes it?"],
+    ["你小时候最好的朋友是谁？现在还说话吗？", "Who was your best friend when you were little? Do you still talk?"],
+    ["到现在为止，你收到过最用心的礼物是什么？", "What's the most thoughtful present anyone has ever given you?"],
+    ["你最近一次笑到肚子疼，是因为什么？", "When did you last laugh until your stomach hurt? What was so funny?"],
+    ["有什么小事，能让你一整天都心情好？", "What small thing can make your whole day better?"],
+    ["你刚到一个新地方的时候，第一个对你好的人是谁？", "When you were new somewhere, who was the first person to be kind to you?"],
+    ["你做过最勇敢的一件事是什么？", "What's the bravest thing you've ever done?"],
+    ["能给十岁的自己捎一句话，你说什么？", "If you could tell your ten-year-old self one thing, what would it be?"],
+    ["家里谁跟你最像？像在哪儿？", "Who in your family are you most like? In what way?"],
+    ["在座谁有个优点，TA 自己好像不知道？说给 TA 听。", "Who here has a good side they don't seem to know about? Tell them."],
+    ["这几年，你觉得自己变好的一点是什么？", "How have you changed for the better in the last few years?"],
+    ["有什么事，你一直想跟在座的人一起做，却还没做成？", "What have you always wanted to do with the people here but haven't done yet?"],
+    ["你跟朋友的合照里，最喜欢哪一张？讲讲那天。", "What's your favorite photo of you and your friends? Tell us about that day."],
+    ["明天要是放你一天假，什么都不用管，你怎么过？", "If you had tomorrow off and nothing to worry about, how would you spend it?"],
+    ["你最近一次觉得“有朋友真好”，是什么时候？", "When did you last think, “I'm so glad I have friends”?"],
+    ["别人夸你的话里，哪一句你一直记着？谁说的？", "Which nice thing that someone said about you have you never forgotten? Who said it?"],
+    ["跟在座谁待着，你什么都不用装？", "Who here can you be completely yourself with?"],
+    ["爸妈或者爷爷奶奶教过你最有用的一件事是什么？", "What's the most useful thing your parents or grandparents ever taught you?"],
+    ["你替在座的谁担心过吗？因为什么事？", "Have you ever been worried about someone here? What about?"],
+    ["等你八十岁了，想跟在座的人在哪儿聚？聚了干什么？", "When you're eighty, where would you like to meet the people here? What will you all do?"],
+    ["要是给这桌人拍一部电影，第一个镜头是什么？", "If someone made a film about this table, what would the first scene be?"],
+    ["你这个朋友当得怎么样？满分十分，你自己打一个，左边的人也打一个。", "How good a friend are you, out of ten? Give yourself a score. Then the person on your left gives you one."],
+    ["哪首歌一响，你就会想起在座的某个人？", "Which song makes you think of someone here?"],
+    ["哪个已经没有了的地方，你最怀念？一家店、一间教室都算。", "Which place that no longer exists do you miss the most? A shop or a classroom counts."],
+    ["今天到现在，哪件小事最让你开心？", "What small thing has made you happiest so far today?"],
+    ["连你自己都不信自己的时候，谁信过你？", "Who believed in you when you didn't believe in yourself?"],
+    ["跟在座的人吃过的饭，哪一顿你忘不了？", "Which meal with someone here will you never forget?"],
+    ["半夜开一个小时的车去接人，在座你愿意去接谁？", "Who here would you drive an hour to pick up in the middle of the night?"],
+    ["在座谁的消息一来，你还没点开就先笑了？", "Whose messages here make you smile before you even open them?"],
+  ]),
+  ...warm(2, [
+    ["在座谁，你一直想多了解一点？想问 TA 什么？现在问。", "Who here have you always wanted to know better? What would you ask them? Ask now."],
+    ["在座谁最会哄你？TA 都是怎么哄的？", "Who here is best at cheering you up? How do they do it?"],
+    ["上一次有人把你照顾得很好，是谁？做了什么？", "Who last took really good care of you? What did they do?"],
+    ["你有没有因为朋友跟别人更好，偷偷难过过？那个人是谁？", "Have you ever been secretly sad because a friend was closer to someone else? Who was it?"],
+    ["你最狼狈的样子，在座谁见过？那天怎么了？", "Who here has seen you at your worst? What happened that day?"],
+    ["有什么事，你嘴上说不在乎，其实特别在乎？", "What do you say you don't care about, when you really do?"],
+    ["你更怕没人喜欢你，还是更怕喜欢你的人把你看透？", "Which scares you more: that nobody likes you, or that someone who likes you will see who you really are?"],
+    ["跟在座谁在一块儿，你最有安全感？为什么？", "Who here makes you feel the safest? Why?"],
+    ["你生气的时候，对方做什么，你马上就心软？", "When you're angry with someone, what can they do that makes you forgive them at once?"],
+    ["在座谁要是你的家人就好了？你想让 TA 当你的什么人？", "Who here do you wish were family? What would they be to you?"],
+    ["你最近一次特别想有个人陪，是什么时候？", "When did you last really wish that someone was with you?"],
+    ["有什么事，只有你和在座的一个人一听就笑？给个提示，别说破。", "What do you and one person here always laugh about that nobody else understands? Give us a hint, but don't explain."],
+    ["挑一个在座的人，说一句你从没当面夸过 TA 的话。", "Pick someone here and tell them something good about them that you've never said to their face."],
+  ]),
+  ...warm(
+    2,
+    [
+      ["喜欢你的人做什么，最能打动你？", "When someone likes you, what can they do that really touches you?"],
+      ["你想被人怎么喜欢？用三个词说。", "How do you want to be loved? Say it in three words."],
+      ["你做过最浪漫、却没人知道的一件事是什么？", "What's the most romantic thing you've ever done that nobody found out about?"],
+    ],
+    { love: true },
+  ),
+  ...warm(3, [
+    ["你最怕在座的人知道你哪一点？说出来，看看他们是不是还坐在这儿。", "What are you most afraid the people here will find out about you? Say it, and see if they're still sitting here."],
+    ["你这辈子最难熬的一段是什么时候？是谁陪你过来的？", "What was the hardest time of your life? Who got you through it?"],
+    ["你最想听爸妈说、却一直没等到的一句话是什么？", "What have you always wanted to hear from your parents but never have?"],
+    ["有没有一个朋友，走着走着就散了，你到现在还想 TA？", "Is there a friend you slowly lost and still miss?"],
+    ["有没有哪一次，你说“没事”，其实疼了很久？", "When did you say “it's fine” about something that hurt you for a long time?"],
+    ["在座谁让你难过过，TA 自己还不知道？说出来，然后抱一下。", "Who here once hurt you without knowing it? Tell them, and then hug."],
+    ["你觉得自己哪儿不够好？说完，每个人都回你一句。", "In what way do you feel you're not good enough? When you've said it, everyone says one thing back to you."],
+    ["要是今晚是你在这座城市的最后一晚，你最想跟在座谁说话？说什么？", "If this were your last night in this city, who here would you most want to talk to? What would you say?"],
+    ["有什么好事，你总觉得自己不配？说完，让左边的人反驳你。", "What good thing do you feel you don't deserve? Say it, and the person on your left tells you why you're wrong."],
+    ["你最撑不住的那天，差一点打给在座的谁？", "On your worst day, who here did you almost call?"],
+    ["你为别人放弃过最大的一样东西是什么？TA 知道吗？", "What's the biggest thing you ever gave up for someone? Do they know?"],
+    ["你最想跟谁和好，却一直拉不下脸？", "Who do you most want to make peace with, but you're too proud to go first?"],
+    ["十年以后，在座你最怕跟谁断了联系？", "Which person here are you most afraid of losing touch with in ten years?"],
+    ["哪一刻，你突然觉得自己真的长大了？", "At what moment did you suddenly feel that you had really grown up?"],
+    ["听到“家”这个字，你心里冒出来的是哪儿？", "When you hear the word “home,” which place do you see?"],
+    ["能给一个伤过你的人发一句话，你发什么？", "If you could send one sentence to someone who hurt you, what would it say?"],
+    ["说一个你从来没跟任何人讲过的愿望。", "Tell us a wish you've never told anyone."],
+    ["以后在座的人想起你，你最希望他们记得哪一点？", "When the people here think of you one day, what do you hope they remember?"],
+    ["要是能把一段记忆放给在座的人看，你放哪一段？", "If you could play one of your memories for everyone here, which one would it be?"],
+    ["这辈子别人抱你抱得最紧的一次，是什么时候？", "When in your life did someone hold you the tightest?"],
+    ["在座谁让你觉得，自己这样其实就挺好的？", "Who here makes you feel that you're good just as you are?"],
+  ]),
 ];
 
 export const DARES: Prompt[] = [
@@ -723,6 +812,128 @@ export const DARES: Prompt[] = [
   extreme("坦白一个你今晚看着在座某个人时冒出来的坏念头，名字可以不说。", "Tell everyone one dirty thought you've had tonight about someone here. You don't have to say who."),
   extreme("背对大家，大家悄悄派一个人从背后抱你 10 秒。猜是谁，猜错认罚。", "Turn your back to everyone. They quietly choose someone to hug you from behind for 10 seconds. Guess who it was. If you're wrong, take the penalty."),
   extreme("和对面的人在桌子底下用脚“牵手”，桌面上照常说话，直到下一轮。", "Play footsie with the person across from you under the table until the next round. Above the table, talk normally."),
+  // 走心
+  ...warm(1, [
+    ["和右边的人编一套秘密握手，至少五个动作，当场表演。", "Make up a secret handshake with the person on your right, at least five moves. Show everyone."],
+    ["给左边的人出一份“使用说明”，一共三条，最后一条是 TA 不开心了怎么办。", "Give us the “instructions” for the person on your left, three in all. The last one: what to do when they're sad."],
+    ["用 30 秒讲讲你和对面的人是怎么认识的，讲得像大片预告。", "In 30 seconds, tell us how you met the person across from you, like the trailer for a big movie."],
+    ["从你开始，一人说一个词，凑成今晚的口号，然后全桌一起喊。", "Starting with you, everyone adds one word until you have tonight's slogan. Then you all shout it."],
+    ["你来当摄影师：指挥大家站好，拍一张今晚的合照，每个人都得在笑。", "You're the photographer. Tell everyone how to stand and take tonight's group photo. Everyone has to be laughing."],
+    ["你是左边的人的经纪人，用 20 秒把 TA 吹成大明星。", "You're the agent of the person on your left. You have 20 seconds to sell them as a big star."],
+    ["给你最好的朋友或者家里人发一句：“突然想到你，谢谢你。”", "Text your best friend or someone in your family: “I just thought of you. Thank you.”"],
+    ["给在座一个人打五星好评，大声念出来，至少三句。", "Give someone here a five-star review, out loud, at least three sentences long."],
+    ["这桌人要一起去太空：给每个人派一个职位，说说为什么非 TA 不可。", "This table is going to space. Give everyone a job and say why it has to be them."],
+    ["送左边的人一句话，让 TA 明天早上睁开眼就能想起来。", "Give the person on your left one sentence to remember when they wake up tomorrow."],
+    ["假装已经过了二十年，你在街上碰见对面的人，聊 30 秒。", "It's twenty years from now. You run into the person across from you in the street. Talk for 30 seconds."],
+    ["像送孩子上学一样送右边的人出门：理理衣服，叮嘱三句话。", "Send the person on your right off to school: fix their clothes and give them three pieces of advice."],
+    ["给在座你最想谢的人倒一杯水，端过去，说说为什么。", "Pour a glass of water for the person here you most want to thank. Take it to them and say why."],
+    ["用一种天气形容在座每个人，要有理由。", "Say what kind of weather each person here is, and why."],
+    ["把左边的人做过的一件好事，讲成今晚的头条新闻。", "Tell us something good the person on your left once did, as if it were tonight's top news story."],
+    ["大家把手叠到一起，你来喊一句话，所有人一起把手举起来。", "Everyone puts one hand on top of another. You shout something, and all the hands go up."],
+    ["和对面的人各说完这句话：“我一直没告诉你，其实……”，必须是好话。", "You and the person across from you each finish this sentence: “I never told you, but…” It has to be something nice."],
+    ["请在座年纪最大的人送你一句忠告，你再送年纪最小的人一句。", "Ask the oldest person here for one piece of advice. Then give one to the youngest."],
+    ["接下来一轮，右边的人不管做什么，你都要鼓掌叫好。", "For the next round, clap and cheer for everything the person on your right does."],
+    ["教大家用你家乡的话说“谢谢”，教到每个人都会为止。", "Teach everyone to say “thank you” the way people say it where you come from. Keep going until they all can."],
+    ["把今晚的一件小事，讲成十年后的回忆，开头是：“那天晚上……”", "Tell us about one small thing from tonight as if it were ten years ago. Start with: “That night…”"],
+    ["带大家给左边的人唱生日歌，就算今天不是。TA 要许个愿。", "Get everyone to sing “Happy Birthday” to the person on your left, even if it isn't today. They make a wish."],
+    ["闭上眼，让右边的人牵着你走一圈，TA 说什么你都信。", "Close your eyes and let the person on your right lead you once around the room. Trust every word they say."],
+    ["说说在座每个人像哪种小动物，像在哪儿，都得是可爱的。", "Say which animal each person here is like, and why. Only cute ones."],
+    ["用手捂住左边的人的眼睛，问大家：“TA 哪里最好？”一人回答一句。", "Cover the eyes of the person on your left and ask everyone: “What's the best thing about them?” Everyone gives one answer."],
+  ]),
+  ...warm(2, [
+    ["握着左边的人的手，看着 TA 说三句真话，一句比一句真。", "Hold the hand of the person on your left, look at them and say three true things, each more honest than the last."],
+    ["和对面的人对视 20 秒，然后各说一样在对方眼睛里看见的东西。", "Look into the eyes of the person across from you for 20 seconds. Then each say one thing you saw there."],
+    ["让右边的人把头靠在你肩上，靠到下一轮。", "The person on your right rests their head on your shoulder until the next round."],
+    ["对左边的人说：“我欠你一个……”，把空填上，今晚就还。", "Say to the person on your left: “I owe you a…” Fill in the gap and pay it back tonight."],
+    ["用手指在对面的人手心写一句没说过的话。TA 看懂了，只许点头。", "With your finger, write something you've never said on the palm of the person across from you. If they understand, they may only nod."],
+    ["给左边的人暖手 20 秒，边暖边问 TA 最近过得好不好。", "Warm the hands of the person on your left for 20 seconds and ask them how they've been."],
+    ["凑到右边的人耳边，说一句你觉得 TA 最好的地方，别让别人听见。", "Whisper to the person on your right what you like best about them. Nobody else may hear it."],
+    ["全桌一人抱你一下。抱完，说说谁的抱抱最暖。", "Everyone gives you a hug. Then say whose was the warmest."],
+    ["用对面的人的口气，说说 TA 今晚到现在心里在想什么。", "Speak as the person across from you: what have they been thinking tonight?"],
+    ["约在座一个人单独做件事：时间、地点、干什么都说清楚，TA 点头才算。", "Invite someone here to do something with you, just the two of you. Say when, where and what. It counts if they nod."],
+    ["牵着右边的人的手，等到有人夸你们俩一句，才能放开。", "Hold hands with the person on your right until someone says something nice about the two of you."],
+    ["全桌把你围在中间抱成一团，像企鹅过冬一样，抱 10 秒。", "Everyone hugs you in one big group, like penguins in the cold, for 10 seconds. You're in the middle."],
+  ]),
+  ...warm(3, [
+    ["抱住左边的人，抱到你们俩的呼吸一样慢了，再松手。", "Hug the person on your left until you're both breathing just as slowly. Then let go."],
+    ["和左边的人面对面坐下，各问对方一个平时不敢问的问题。", "Sit face to face with the person on your left. You each ask one question you normally wouldn't dare to ask."],
+    ["看着对面的人，把这句话说完：“我最需要你的时候，是……”", "Look at the person across from you and finish this sentence: “I need you most when…”"],
+    ["像哄人睡觉一样，亲一下右边的人的额头，说一句晚安。", "Kiss the person on your right on the forehead and say good night, as if you were putting them to bed."],
+    ["在左边的人身上挑一道疤、一颗痣或者一个纹身，问问它的来历。", "Choose a scar, a mole or a tattoo on the person on your left and ask them the story behind it."],
+    ["大家都闭上眼。你对在座一个人说一句最真的话，但不说是对谁说的。", "Everyone closes their eyes. Say the most honest thing you can to one person here, but don't say who it's for."],
+    ["和右边的人十指相扣，各说一件最近让你们睡不着的事。", "Hold hands with the person on your right, fingers together. Each say one thing that has kept you awake at night lately."],
+    ["告诉对面的人你现在最想听的一句话，然后靠在 TA 肩上，听 TA 说一遍。", "Tell the person across from you what you most need to hear right now. Then put your head on their shoulder while they say it."],
+    ["从头发到脚，一处一处夸左边的人，每一句都得是真话。", "Say something nice about the person on your left, part by part, from their hair to their feet. All of it has to be true."],
+    ["在座的人一个一个来抱你，各在你耳边说一句真心话，不想就跳过。", "One by one, everyone hugs you and whispers something true in your ear. Anyone may skip it."],
+    ["去在座你最信得过的人身边，贴着耳朵告诉 TA 一个秘密。TA 摇头，就换一个人。", "Go to the person here you trust the most and whisper one of your secrets in their ear. If they shake their head, choose someone else."],
+    ["牵着对面的人的手，说一件今晚过后你还会记得的、关于 TA 的事。", "Hold the hand of the person across from you and tell them one thing about them you'll still remember after tonight."],
+    ["背靠着左边的人坐下，把重量都交给 TA，说说你最近到底累不累。", "Sit down and lean your back against the person on your left with all your weight. Tell them how tired you really are these days."],
+    ["全桌都把手放到你肩上、背上，安静 10 秒。然后你说一句想说的话。", "Everyone puts a hand on your shoulders or your back and says nothing for 10 seconds. Then say whatever you want to say."],
+  ]),
+  // 动起来 (the same day: 「看看能不能再多加一些动作类的题库」)
+  mild("你是一座雕像：让左边的人给你摆个姿势，坚持 30 秒。", "You're a statue. The person on your left puts you in a pose. Hold it for 30 seconds."),
+  mild("全桌原地跑 20 秒，你当教练，喊口令。", "Everyone runs on the spot for 20 seconds. You're the coach. Shout the orders."),
+  mild("倒着绕桌子走一圈，路过谁就跟谁击掌。", "Walk backward around the table and high-five everyone you pass."),
+  mild("用慢动作演赛跑的最后十米：冲线、挥拳、感谢爸妈，演 15 秒。", "Run the last ten meters of a race in slow motion: cross the line, raise your fist, thank your parents. You have 15 seconds."),
+  mild("地板是岩浆！大家喊三、二、一，你的脚就得离开地面，坚持 10 秒。", "The floor is lava! Everyone shouts three, two, one. Get your feet off the floor and keep them up for 10 seconds."),
+  mild("你是镜子：对面的人做什么，你就做什么，20 秒。跟错了就认罚。", "You're a mirror. Copy everything the person across from you does for 20 seconds. One mistake and you take the penalty."),
+  mild("发明一个健身动作，给它起个名字，带大家做五下。", "Invent an exercise, give it a name, and get everyone to do it five times."),
+  mild("你是一座钟：大家随便报时间，你马上用两条胳膊摆出来，连对五个才算过。", "You're a clock. People call out times, and you show them with your arms. You need five right in a row."),
+  mild("一只手画圆，一只手画方，同时画。试三次，都画不出来就认罚。", "Draw a circle in the air with one hand and a square with the other, at the same time. You get three tries. If you can't, take the penalty."),
+  mild("一只手拍头，一只手在肚子上画圈，坚持 15 秒，乱了就认罚。", "Pat your head with one hand and rub your stomach in circles with the other for 15 seconds. If you mix them up, take the penalty."),
+  mild("闭着眼走到对面的人面前，跟 TA 击掌。拍空了就认罚。", "Close your eyes, walk to the person across from you and high-five them. If you miss, take the penalty."),
+  mild("和旁边的人背靠背坐到地上，再一起站起来，不许用手。", "Sit on the floor back to back with the person next to you. Then stand up together without using your hands."),
+  mild("不许用手，把一张纸巾吹在空中，飘够 10 秒。掉下来就认罚。", "Keep a tissue in the air for 10 seconds by blowing on it. No hands. If it lands, take the penalty."),
+  mild("把一块饼干放在额头上，不许用手，30 秒内让它滑进嘴里。", "Put a cookie on your forehead. Get it into your mouth within 30 seconds without using your hands."),
+  mild("左手捏右耳，右手捏鼻子，拍个手马上换过来。连换十次，越来越快。", "Put your left hand on your right ear and your right hand on your nose. Clap and switch. Do it ten times, faster and faster."),
+  mild("你是机器人，给右边的人倒杯水。倒到一半没电了，等 TA 来给你充电。", "You're a robot. Pour some water for the person on your right. Halfway, your battery dies, and they have to charge you."),
+  mild("和对面的人拔河，绳子是空气。要演得大家都看见那根绳子。", "Have a tug-of-war with the person across from you. The rope is air. Make everyone see it."),
+  mild("大家扔给你三样东西：一根羽毛、一个铁球、一个热包子。都是空气，你全得接住。", "Everyone throws you three things: a feather, an iron ball and a hot bun. They're all air. Catch every one."),
+  mild("全桌站起来，你当教练，带大家拉伸三个地方，每个都要喊出声。", "Everyone stands up. You're the coach. Lead three stretches, and make a noise with every one."),
+  mild("只用一条腿，从椅子上站起来。试三次，都不行就认罚。", "Get up from your chair using only one leg. You get three tries. If you can't, take the penalty."),
+  mild("像企鹅一样走一圈，用“翅膀”跟每个人握手。", "Walk around like a penguin and shake hands with everyone with your “wings.”"),
+  mild("单脚站着，大家轮流考你算术。连对五题，才能把脚放下。", "Stand on one leg while everyone gives you sums to do. You can put your foot down after five right answers in a row."),
+  mild("把外套反过来穿上，再脱下来，20 秒内做完，不然认罚。", "Put your jacket on back to front and take it off again within 20 seconds, or take the penalty."),
+  mild("从你开始，用胳膊肘把一个纸团传一圈，谁都不许用手。掉了，你认罚。", "Pass a paper ball around the table with your elbows. You start, and nobody uses their hands. If it falls, take the penalty."),
+  mild("闭上眼 15 秒，大家悄悄改三个地方，人身上、桌子上都行。你来找。", "Close your eyes for 15 seconds. Everyone secretly changes three things, on people or on the table. Find them."),
+  mild("你被关在一个越来越小的透明箱子里，演 15 秒。", "You're stuck in a glass box that keeps getting smaller. Act it out for 15 seconds."),
+  mild("你顶着大风往前走。谁朝你吹一口气，风就换个方向。", "You're walking against a strong wind. Whenever someone blows at you, the wind changes."),
+  mild("用两根指头当模特，在桌上走台步，走到对面的人面前定个造型。", "Your two fingers are a model. Walk them across the table and strike a pose in front of the person across from you."),
+  mild("跟右边的人胳膊挽着胳膊，一起去拿一样东西回来，中间不许松开。", "Link arms with the person on your right. Go and get something together, and don't let go until you're back."),
+  mild("左边的人拿着遥控器：快进、倒带、静音、暂停。TA 按什么你演什么，20 秒。", "The person on your left has a remote control: fast forward, rewind, mute, pause. Do what they press for 20 seconds."),
+  mild("挑一首歌编四个动作，教会左边的人，两个人一起跳一遍。", "Make up four moves to a song, teach them to the person on your left, and dance them together."),
+  mild("大西瓜，小西瓜：喊“大”，手比小；喊“小”，手比大。左边的人喊十次，你错了就认罚。", "When you hear “big,” show small with your hands. When you hear “small,” show big. The person on your left calls ten times. One mistake and you take the penalty."),
+  mild("你是体操运动员：助跑、落地、向评委敬礼。不用真翻，大家打分。", "You're a gymnast: run up, land and salute the judges. No real flips. Everyone gives you a score."),
+  mild("用四种走法绕桌子：光脚踩到玩具、穿高跟鞋、在月球上、赶末班车。", "Walk around the table in four ways: stepping on a toy in bare feet, in high heels, on the moon, and running for the last bus."),
+  spicy("和左边的人把腿绑到一块儿，三条腿绕桌子走一圈。", "Tie your leg to the leg of the person on your left and walk once around the table on three legs."),
+  spicy("做五个俯卧撑，每撑起来一次，喊一句右边的人的优点。", "Do five push-ups. Every time you come up, shout something good about the person on your right."),
+  spicy("和旁边的人面对面拉着手，一起蹲下再站起来，做五次，眼睛不许离开对方。", "Face the person next to you, hold hands and squat together five times. Don't look away from each other."),
+  spicy("带全桌开火车：手搭在前一个人的腰上，一起扭着绕屋子一圈。", "Lead a dancing train: everyone holds the waist of the person in front. Dance once around the room."),
+  spicy("扎马步当椅子，左边的人假装坐上来，你坚持 20 秒。", "Bend your knees and be a chair for 20 seconds. The person on your left pretends to sit on you."),
+  spicy("跟右边的人掰手腕，输的人贴着赢的人耳朵说一句好听的。", "Arm wrestle the person on your right. The loser whispers something sweet in the winner's ear."),
+  spicy("跟对面的人来一场慢动作打架，最后要以拥抱收场。", "Have a fight in slow motion with the person across from you. It has to end in a hug."),
+  spicy("放首歌，全桌一起扭。你一喊停，所有人马上抱住离自己最近的人。", "Play a song and everyone dances. When you shout “Stop!” everyone hugs the nearest person."),
+  spicy("全桌前后贴紧站成一圈，数三声，一起坐到后面的人膝盖上，坚持 10 秒。", "Everyone stands in a tight circle, one behind another. On three, sit on the knees of the person behind you. Hold it for 10 seconds."),
+  spicy("和右边的人脚抵着脚坐到地上，拉住手，把对方拉起来。", "Sit on the floor with the person on your right, feet against feet. Take each other's hands and pull each other up."),
+  spicy("和左边的人额头顶着额头轻轻推，像两头小牛。你先退一步，就认罚。", "Put your forehead against the forehead of the person on your left and push gently, like two young bulls. If you step back first, take the penalty."),
+  spicy("把右边的人的背当钢琴，弹一首歌，弹到 TA 猜出来。", "Play a song on the back of the person on your right as if it were a piano, until they guess it."),
+  spicy("当场劈个叉，别硬撑，能低多少低多少，让左边的人用手掌量一量离地还有几掌。", "Do the splits, only as low as feels fine. The person on your left measures how many hands you are above the floor."),
+  spicy("闭着眼，给右边的人戴上一样东西：帽子、眼镜、耳环都行。", "With your eyes closed, put something on the person on your right: a hat, glasses or an earring."),
+  spicy("演健身房里最爱撩人的那一位，30 秒，器材就用桌上的东西。", "You're the biggest flirt at the gym. Act it out for 30 seconds, with things from the table as your weights."),
+  spicy("和对面的人合穿一件外套，一人一只袖子，绕桌子走一圈。", "Share one jacket with the person across from you, one sleeve each, and walk once around the table."),
+  extreme("和右边的人抱在一起。大家喊一个数，就只许那么多只脚着地，来三次。", "Hold on to the person on your right. Someone calls a number, and only that many feet may touch the floor. Do it three times."),
+  extreme("左边的人一点一点靠近你，TA 做什么动作你就学什么，学到鼻尖碰上为止。", "The person on your left comes closer and closer. Copy everything they do until your noses touch."),
+  extreme("让左右两边的人一起挠你痒痒 10 秒。你躲了，就认罚。", "The people next to you tickle you for 10 seconds. If you move away, take the penalty."),
+  extreme("做 20 秒平板支撑，右边的人用手指从你的后颈慢慢划到腰。塌了就认罚。", "Hold a plank for 20 seconds while the person on your right slowly runs a finger from your neck to your waist. If you drop, take the penalty."),
+  extreme("和对面的人用慢动作摔跤，摔到最后，你得被压在下面。", "Wrestle the person across from you in slow motion. You have to end up underneath."),
+  extreme("只用屁股，把左边的人从椅子上挤下去。30 秒内没成功就认罚。", "Push the person on your left off their chair, using only your bottom. If you can't do it in 30 seconds, take the penalty."),
+  extreme("绕着对面的人慢慢走一圈，全程只离 TA 一拳远，眼睛不许移开。碰到就认罚。", "Walk slowly around the person across from you, only a fist away, and don't take your eyes off them. If you touch them, take the penalty."),
+  extreme("演一遍：你和心动的人刚进家门，从门口一路到床边。只演你这一半，30 秒。", "You and someone you want have just come through the front door. Act out the way to the bed, only your half, for 30 seconds."),
+  extreme("背对对面的人做十个深蹲，TA 负责数数，还要打分。", "Do ten squats with your back to the person across from you. They count and give you a score."),
+  extreme("左边的人压住你的脚，你做五个仰卧起坐，每次起来都要跟 TA 碰一下鼻尖。", "The person on your left holds your feet down. Do five sit-ups, and touch noses with them every time you come up."),
+  extreme("用最撩的样子拉伸三个动作，让右边的人在背后轻轻帮你压一把。", "Do three stretches in the sexiest way you can. The person on your right gently presses down on your back."),
+  extreme("和左边的人脸贴着脸看向大家，数三声一起做个表情。做五次，要有三次一样。", "Put your cheek against the cheek of the person on your left and face everyone. On three, both make a face. Do it five times. Three have to match."),
+  extreme("全桌站成一排，你贴着身从每个人面前挤过去。谁摇头，就绕开 TA。", "Everyone stands in a line. Squeeze past each person, close enough to touch. If someone shakes their head, go around them."),
 ];
 
 /**
@@ -899,6 +1110,36 @@ export const SECRETS: Prompt[] = [
   bed("在座谁的床，你最好奇？", "Whose bed here are you most curious about?"),
   bed("在座谁最可能今晚就梦到你？", "Who here is most likely to dream about you tonight?"),
   bed("要是突然停电，在座你最想谁就挨着你？", "If the lights suddenly went out, who here would you want close to you?"),
+  // 走心
+  ...warm(1, [
+    ["在座谁对你最好？", "Who here is the kindest to you?"],
+    ["在座谁最会照顾人？", "Who here takes the best care of other people?"],
+    ["在座谁，你最放心把家里的钥匙交给 TA？", "Who here would you trust with the key to your home?"],
+    ["在座谁一笑，你也会跟着笑？", "Whose laugh here makes you laugh too?"],
+    ["在座谁最可能记得你随口说过的小事？", "Who here is most likely to remember the small things you say?"],
+    ["在座谁今晚最需要多被夸几句？", "Who here needs to hear more nice things tonight?"],
+    ["在座你最想跟谁一起去旅行？", "Who here would you most like to travel with?"],
+    ["在座谁最像这桌人的爸妈？", "Who here is like the mom or dad of this group?"],
+    ["在座谁答应了的事，就一定做到？", "Who here always does what they promise?"],
+    ["在座谁要是搬走了，你会最想 TA？", "Who here would you miss the most if they moved away?"],
+    ["在座谁八十岁了还会跟你一起玩？", "Who here will still be having fun with you at eighty?"],
+    ["在座你最想请谁吃顿好的，谢谢 TA？", "Who here would you like to take out for a nice meal, to say thank you?"],
+  ]),
+  ...warm(2, [
+    ["在座谁的拥抱最让人安心？猜的也算。", "Whose hug here feels the safest? You can guess."],
+    ["在座谁嘴最硬，心最软？", "Who here talks the toughest but has the softest heart?"],
+    ["在座谁最需要有人好好抱一下？", "Who here needs a good hug the most?"],
+    ["你有了秘密，在座第一个会告诉谁？", "If you had a secret, who here would you tell first?"],
+    ["你还没开口，在座谁就看得出你不开心？", "Who here can tell that you're sad before you say anything?"],
+  ]),
+  ...warm(3, [
+    ["在座谁见过你最糟的样子，还留在你身边？", "Who here has seen you at your worst and is still your friend?"],
+    ["在座谁的一句话，最能伤到你？", "Whose words here can hurt you the most?"],
+    ["要是以后只能再见在座的一个人，你选谁？", "If you could only ever see one person here again, who would it be?"],
+    ["在座你最怕失去谁？", "Who here are you most afraid to lose?"],
+    ["在座谁，你欠 TA 一句没说出口的谢谢？", "Who here do you owe a thank-you that you've never said?"],
+    ["在座你愿意让谁看见你哭？", "Who here would you let see you cry?"],
+  ]),
 ];
 
 /**
@@ -920,7 +1161,7 @@ export function heatFor(table: Heat, limits: readonly Limit[]): Heat {
 /** A dare that touches someone: kisses, hugs, hands, laps, lips, necks and ears, feeding, carrying, a
  * slow dance or a tango. The cards name who by seat (2026-12-12), so it reads the touch itself. */
 const TOUCH =
-  /慢舞|探戈|拥抱|抱(?!怨|歉)|吻(?!戏)|亲(?!爱|自|口|身|戚|人|手|近|热|密|的人)|牵|挽着|十指|按摩|捏肩|揉|摸(?![，。])|喂(?![，？！。\s])|咬|贴着|额头贴|鼻尖|坐[在到].{0,6}[腿背]上|大腿舞|背起|背对背|背上写|壁咚|交杯|用嘴|嘴传|蝴蝶结|同一条围巾|的人脱掉|扶着|口袋|吹气|闻一下|手指|口红|签.{0,6}名|锁骨|心跳|脖子|耳垂|耳朵|衣领|扣子|手腕|下巴|撑在|手臂上[画写]|手臂内侧|贴身跳|躺到|枕在|趴到|按在墙上|按头|肚子[上夹]|膝盖|大腿上|后腰|后颈|打你屁股|搭到你|分吃|蹭|一只袜子|你的衣服|你的外套|人示范|手把手教|当钢管|握着|手拉手|伸手碰|感觉到呼吸|脸上[^，。]{0,4}抹|贴[^，。]{0,3}脸|勾着手臂|搭着[^，。]{0,9}肩|的手系|袖口滚|你来顶|输的人脱|关进|坐在你腰上|搂|\b(kiss|hug|cuddle|lap|massage|hold hands|slow dance|touch)/i;
+  /慢舞|探戈|拥抱|靠在[^，。]{0,4}肩|暖手|背靠|把腿绑|拉[着住]手|搭在[^，。]{0,6}腰|额头顶|的背当|合穿|慢动作摔跤|挤下去|帮你压|搓背|并排躺|贴上去|抱(?!怨|歉)|吻(?!戏)|亲(?!爱|自|口|身|戚|人|手|近|热|密|的人)|牵|挽着|十指|按摩|捏肩|揉|摸(?![，。])|喂(?![，？！。\s])|咬|贴着|额头贴|鼻尖|坐[在到].{0,6}[腿背]上|大腿舞|背起|背对背|背上写|壁咚|交杯|用嘴|嘴传|蝴蝶结|同一条围巾|的人脱掉|扶着|口袋|吹气|闻一下|手指|口红|签.{0,6}名|锁骨|心跳|脖子|耳垂|耳朵|衣领|扣子|手腕|下巴|撑在|手臂上[画写]|手臂内侧|贴身跳|躺到|枕在|趴到|按在墙上|按头|肚子[上夹]|膝盖|大腿上|后腰|后颈|打你屁股|搭到你|分吃|蹭|一只袜子|你的衣服|你的外套|人示范|手把手教|当钢管|握着|手拉手|伸手碰|感觉到呼吸|脸上[^，。]{0,4}抹|贴[^，。]{0,3}脸|勾着手臂|搭着[^，。]{0,9}肩|的手系|袖口滚|你来顶|输的人脱|关进|坐在你腰上|搂|\b(kiss|hug|cuddle|lap|massage|hold hands|slow dance|touch)/i;
 /** (a kiss blown across the room touches nobody. No `(?<!飞)` in the pattern itself: an iPhone before
  * iOS 16.4 can't read one, and then none of the game loads) */
 const touches = (text: string) => TOUCH.test(text.replace(/飞吻|相亲|想亲/g, ""));
