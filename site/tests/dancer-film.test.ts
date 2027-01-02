@@ -102,6 +102,7 @@ ok(FILMS_MADE === now, `their addresses are this making of them (films.ts: FILMS
 const tapes = createHash("sha256");
 const wrong: string[] = [];
 let weigh = 0;
+const same = (x: object) => JSON.stringify(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1)));
 /** every video there is, by what it is: its header, and the picture a longer dance goes on into */
 const heads = new Map<string, FilmFile["head"]>();
 for (const f of [...FILMS, ...ACTS].sort((a, b) => (a.id < b.id ? -1 : 1))) {
@@ -117,14 +118,14 @@ for (const f of [...FILMS, ...ACTS].sort((a, b) => (a.id < b.id ? -1 : 1))) {
   tapes.update(id).update(u);
   const { head: h, bytes, at } = readFilm(u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer);
   heads.set(id, h);
-  const { video: v, sizes: _sizes, ...says } = h;
-  // (one that's only a video says of itself what the page's list does)
-  const { sizes: _was, video: _none, ...said } = film?.head ?? h;
+  const { video: v, sizes: _sizes, far: _far, ...says } = h;
+  // (one that's only a video says of itself what the page's list does; drawn again in the new light, Jan 2, the videos only, how far her movements are written down isn't what it was)
+  const { sizes: _was, video: _none, far: _old, ...said } = film?.head ?? h;
   const so = film || (h.id === id && h.dance === f.dance && h.outfit === f.wears && Math.abs(h.bpm - f.bpm!) < 0.5 && h.beats === f.beats && h.over !== undefined && Math.abs(h.frames / ((h.beats / h.bpm) * 60) - 24) < 0.5 && u.length < 24e6);
   // (H.264 as a stream: a picture begins with its mark, 9; one that stands on its own has the stream's own settings, 7 and 8, before it)
   const begins = (i: number) => bytes[at[i]] === 0 && bytes[at[i] + 2] === 0 && bytes[at[i] + 3] === 1 && (bytes[at[i] + 4] & 31) === 9;
   const own = (i: number) => [...Array(40).keys()].some((k) => bytes[at[i] + k] === 0 && bytes[at[i] + k + 1] === 0 && bytes[at[i] + k + 2] === 1 && (bytes[at[i] + k + 3] & 31) === 7);
-  const fine = so && v && /^avc1\.6400(1|2)[0-9A-F]$/.test(v.codec) && v.high >= (h.h * 7) / 4 && v.high % 2 === 0 && v.high - (h.h * 7) / 4 < 2 && v.key >= 8 && v.key <= 48 && JSON.stringify(says) === JSON.stringify(said) && h.sizes.length === (film ? film.head.sizes.length : h.frames + h.over!) && h.sizes.every((_, i) => begins(i) && own(i) === (i % v.key === 0)) && u.length < (f.dance === "closer" ? 10.5e6 : 6e6);
+  const fine = so && v && /^avc1\.6400(1|2)[0-9A-F]$/.test(v.codec) && v.high >= (h.h * 7) / 4 && v.high % 2 === 0 && v.high - (h.h * 7) / 4 < 2 && v.key >= 8 && v.key <= 48 && same(says) === same(said) && h.sizes.length === (film ? film.head.sizes.length : h.frames + h.over!) && h.sizes.every((_, i) => begins(i) && own(i) === (i % v.key === 0)) && u.length < (f.dance === "closer" ? 10.5e6 : 6e6);
   if (!fine) wrong.push(id);
 }
 ok(!wrong.length, `each film as a video too, the same dance picture for picture, every one a second standing on its own (${(weigh / 1e6).toFixed(0)} MB in all)${wrong.length ? `: not ${wrong.join(", ")}` : ""}`);
