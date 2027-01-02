@@ -20,7 +20,7 @@ const SEEN = [
 ];
 
 /** A back office with these people in it, which does what it's told and remembers it. `broken`: that path fails. */
-async function office(page: Page, o: { me?: typeof OWNER; unlocked?: boolean; broken?: () => string } = {}) {
+async function office(page: Page, o: { me?: typeof OWNER; unlocked?: boolean; broken?: () => string; oops?: unknown[] } = {}) {
   const people: Person[] = [structuredClone(OWNER), structuredClone(ANN), structuredClone(BEN)];
   const sent: { path: string; body: unknown }[] = [];
   const asked: string[] = [];
@@ -60,6 +60,11 @@ async function office(page: Page, o: { me?: typeof OWNER; unlocked?: boolean; br
         return answer({ zh: {}, en: {} });
       case '/admin/overview':
         return answer({ paused: false, counts: { users: people.length, online: 2, rooms: 0, guests: 0 }, online: people.filter(p => p.online), rooms: [], banned: { users: people.filter(p => p.banned), devices: [] }, todo: { scenes: 0, cards: 0, unlocked: !!o.unlocked, pay: 'live', oops: 0 } });
+      case '/admin/events':
+      case '/admin/ai':
+        return answer({ error: 'none' }, 404);
+      case '/admin/oops':
+        return answer({ problems: o.oops ?? [], late: 0 });
       case '/admin/users': {
         asked.push(url.search);
         const q = url.searchParams.get('q') ?? '';
@@ -228,4 +233,17 @@ test('on your own page: told once that it is kept, and your phones and places un
   await expect(page.getByRole('button', { name: /账号与安全/ })).toBeVisible();
   await page.waitForTimeout(600);
   await expect(note).toHaveCount(0);
+});
+
+test('数据 · 出错: one key copies every kind of trouble, for one chat', async ({ page }) => {
+  const trouble = (id: string, k: string, w: string, m: string, s: string) => ({ id, k, m, s, w: { [w]: 3 }, b: { 'iPhone 18 Safari 26': 3 }, v: { 'a1b2c3d4': 3 }, first: Date.now() - 3 * D, last: Date.now() - H, days: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 2] });
+  await office(page, { oops: [trouble('1', 'error', 'g/limbo', 'TypeError: x is undefined', 'at play (/assets/Limbo-AbCd1234.js:2:10)'), trouble('2', 'freeze', 'home', '5 s', '')] });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t: string) => void ((window as unknown as { copied: string }).copied = t) } });
+  });
+  await page.goto('/admin?desk=numbers');
+  await page.getByRole('button', { name: '2 条一起复制' }).tap();
+  await expect(page.locator('.ui-toast')).toContainText('复制好了');
+  const copied = await page.evaluate(() => (window as unknown as { copied: string }).copied);
+  for (const words of ['一共 2 种', '1.', '林波舞 (/g/limbo)', 'TypeError: x is undefined', 'Limbo-AbCd1234.js:2:10', '2.', '首页 (/home)', '卡住了好几秒', '上线后告诉我']) expect(copied).toContain(words);
 });
