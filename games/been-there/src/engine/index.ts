@@ -9,5 +9,5 @@ export * from "./world";
 export * from "./helper";
 export { newGame, act, manage, whoMustAct, rollDie, settleLiveAuction, endAfterThisRound, bonus, fine, worldEvent } from "./play";
 export type { Action, ManageKind } from "./play";
-export { STYLES, newBrain, decide, auctionLimit, fallbackAction, runBots, botAcceptsTrade, cashFor } from "./bots";
+export { STYLES, newBrain, decide, auctionLimit, callBid, fallbackAction, runBots, botAcceptsTrade, cashFor } from "./bots";
 export type { Brain, Style, StyleId, TradeHooks } from "./bots";

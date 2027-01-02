@@ -114,7 +114,7 @@ const TOSS_KNOCK = 980;
 function tossNow(): DiceIn | null {
   const s = stage.toss;
   if (!s) return null;
-  const t = serverNow() - s.at;
+  const t = (serverNow() - s.at) * (s.rate ?? 1);
   return { key: s.key, values: s.values, t, seat: s.seat, knock: s.doubles && t >= TOSS_KNOCK ? t - TOSS_KNOCK : null, sum: s.sum };
 }
 

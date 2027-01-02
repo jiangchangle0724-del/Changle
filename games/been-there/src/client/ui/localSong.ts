@@ -98,7 +98,7 @@ export function songCue(v: RoomView, now: number): SongCue | null {
   // From just after the stamp: the throw's own beat if this landing ended it, or the moment it happened.
   const raw = planMove(v, [seat], now);
   const ride = raw && raw.key < land.id && raw.legs[raw.legs.length - 1].to === at && land.at - raw.start < 1000 ? raw : null;
-  const stamp = ride ? ride.start + timesFor(ride.legs, ride.jail, ride.pace, ride.rolled).land : land.at;
+  const stamp = ride ? ride.start + timesFor(ride.legs, ride.jail, ride.pace, ride.rolled, ride.q).land : land.at;
   return { key: land.id, seat, city: city.id, song, at: stamp + AFTER_STAMP };
 }
 

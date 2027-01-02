@@ -24,7 +24,7 @@ import { sfx } from "../sound";
 import { serverNow } from "../store";
 import { reducedMotion } from "../motion";
 import { mapCam, type MapHand } from "./mapView";
-import { BEAT, noteStamp, stride, type RidePlan } from "./ridePlan";
+import { BEAT, beatsOf, noteStamp, stride, type RidePlan } from "./ridePlan";
 import { shotAt, type Shot } from "./rideCam";
 import { realStamp, stage } from "./stage3d";
 import { paintStamp } from "./stampPaint";
@@ -302,7 +302,7 @@ export function rowsOf(plan: RidePlan): Row[] {
   plan.legs.forEach((leg, j) => {
     const { at, per, cut } = T.legs[j];
     // A card that sends the token on comes up on its space, while the token waits there.
-    if (j > 0 && leg.by === "card") rows.push({ at: at - BEAT.pause * plan.pace + 40, kind: "card", space: leg.from, card: leg.card });
+    if (j > 0 && leg.by === "card") rows.push({ at: at - beatsOf(plan.q).pause * plan.pace + 40, kind: "card", space: leg.from, card: leg.card });
     if (!leg.steps) {
       rows.push({ at, kind: "stay", space: leg.from });
       return;
@@ -616,7 +616,9 @@ export function Ride({
       if (plan.rolled && diceBox) {
         // (with the 3D board the dice are real ones thrown onto it, world3d/dice.ts: it's told the throw
         // and how long ago; the drawn pair is then the corner's readout, once they've landed)
-        stage.dice = { key: plan.key, values: plan.dice, t, seat: plan.seat, knock: dbl && t >= T.dice + 80 ? t - T.dice - 80 : null };
+        // (a computer's are down sooner: the same throw, run quicker)
+        const run = BEAT.dice / T.dice;
+        stage.dice = { key: plan.key, values: plan.dice, t: t * run, seat: plan.seat, knock: dbl && t >= T.dice + 80 ? t - T.dice - 80 : null };
         if (t >= T.dice) once("sum", () => sfx.result());
         // Doubles: the dice knock together and light up, and the call pops up (ui/Doubles.tsx).
         if (dbl && dblEl && t >= T.dice + 80)
@@ -626,8 +628,8 @@ export function Ride({
             sfx.doubles();
             if (phone) buzz(BUZZ.doubles);
           });
-        if (t > 340 && t < 340 + 200) once("c1", () => sfx.clack());
-        if (t > 540 && t < 540 + 200) once("c2", () => sfx.clack());
+        if (t * run > 340 && t * run < 340 + 200) once("c1", () => sfx.clack());
+        if (t * run > 540 && t * run < 540 + 200) once("c2", () => sfx.clack());
         const pop = t < T.dice ? 0 : clamp((t - T.dice) / 220, 0, 1);
         if (sum) {
           sum.style.opacity = pop ? "1" : "0";

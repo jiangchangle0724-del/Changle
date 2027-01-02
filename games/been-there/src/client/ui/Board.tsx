@@ -22,7 +22,7 @@ import { LandStamp, Ride, leanFit, mix, placeCamLayers, project, rest, viewBoard
 import { stage, type DrawNow, type TossNow } from "./stage3d";
 import { paintStamp } from "./stampPaint";
 import { CARD_DRAW } from "../world3d/beats";
-import { cardDrawnAt, moveInPlay, noteStamp, planMove, ridesOn, stampOf, walkOf, withTimes, type RidePlan } from "./ridePlan";
+import { BEAT, beatsOf, cardDrawnAt, moveInPlay, noteStamp, planMove, ridesOn, stampOf, walkOf, withTimes, type Quick, type RidePlan } from "./ridePlan";
 import { sfx } from "../sound";
 import { World3D } from "./World3D";
 import { world3dWanted } from "./want3d";
@@ -335,6 +335,8 @@ function useFocus(v: RoomView, tv: boolean, winner: number | null): { focus: num
 /** How long a throw no ride plays stays on the 3D board (ms): its dice fly in and lie there, their sum
  * over them; doubles a little longer, for their call. */
 const TOSS_MS = { plain: 2800, doubles: 3600 };
+/** …and a computer's, which goes by quicker (and in fast forward, in a moment): till its token is there. */
+const TOSS_QUICK: Record<Quick, number> = { 1: 2100, 2: 620 };
 
 type Thrown = { id: number; at: number; e: Extract<GameEvent, { t: "roll" }> };
 /** The table's latest throw, anyone's. */
@@ -361,10 +363,11 @@ function useToss(hit: Thrown | null, ride: RidePlan | null, on: boolean) {
   useEffect(() => {
     if (key === null || !hit) return;
     const doubles = !!hit.e.doubles && hit.e.dice.length === 2;
-    const left = hit.at + (doubles ? TOSS_MS.doubles : TOSS_MS.plain) - serverNow();
+    const q = hit.e.q;
+    const left = hit.at + (q ? TOSS_QUICK[q] : doubles ? TOSS_MS.doubles : TOSS_MS.plain) - serverNow();
     if (left <= 0) return;
     const sum = hit.e.dice.reduce((a, b) => a + b, 0);
-    const toss: TossNow = { key: hit.id, values: hit.e.dice, at: hit.at, seat: hit.e.p, sum: hit.e.steps === sum ? `${sum}` : `${sum} → ${hit.e.steps}`, doubles };
+    const toss: TossNow = { key: hit.id, values: hit.e.dice, at: hit.at, seat: hit.e.p, sum: hit.e.steps === sum ? `${sum}` : `${sum} → ${hit.e.steps}`, doubles, ...(q ? { rate: BEAT.dice / beatsOf(q).dice } : {}) };
     stage.toss = toss;
     const id = window.setTimeout(() => {
       if (stage.toss === toss) stage.toss = null;
@@ -389,7 +392,8 @@ function useOthersDraw(v: RoomView, on: boolean) {
     const f = v.feed[i];
     if (f.t === "game" && f.e.t === "card") hit = { id: f.id, at: f.at, e: f.e };
   }
-  const theirs = on && hit && v.you.seats.length > 0 && !v.you.seats.includes(hit.e.p) ? hit : null;
+  // (in fast forward there'd be no reading it: it's in the log)
+  const theirs = on && !v.hurry && hit && v.you.seats.length > 0 && !v.you.seats.includes(hit.e.p) ? hit : null;
   const key = theirs?.id ?? null;
   useEffect(() => {
     if (!theirs) return;

@@ -39,6 +39,8 @@ export interface TossNow {
   /** What it makes: "7", or "7 → 0". */
   sum: string;
   doubles: boolean;
+  /** A computer's throw goes by quicker: how many times (1: as ever). */
+  rate?: number;
 }
 
 /** A card being drawn, for the 3D layer to draw off the real deck on its table (world3d/cards.ts):

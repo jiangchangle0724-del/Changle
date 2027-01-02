@@ -26,7 +26,7 @@ import {
   countEvent,
   emptyTally,
 } from "./protocol";
-import { playMs } from "./beats";
+import { playMs, type Quick } from "./beats";
 import { readCarry, type Carried } from "./carry";
 import { FORFEITS } from "./party";
 import { readSetup, setRules } from "./setup";
@@ -73,6 +73,10 @@ interface LiveAuction {
   endsAt: number;
   botAt: number;
   bids: number;
+  /** Seats that said they're out (不要了). Missing in an auction from before it could be said. */
+  out?: number[];
+  /** Nobody is left to outbid the leader, or to bid at all: its last moment (endsAt) is set. */
+  going?: boolean;
 }
 
 interface Quiz {
@@ -253,6 +257,8 @@ export interface RoomState {
   feed: FeedItem[];
   /** The last few party forfeits dealt (FORFEITS indices), so they don't come round again soon. */
   dares?: number[];
+  /** 快进: the computers' turns go by in a moment, from one game to the next, until it's turned off. */
+  hurry?: boolean;
 }
 
 export interface SaveFile {
@@ -455,7 +461,7 @@ export class Room {
     const g = this.st.game!;
     g.danceAt = null;
     if (this.botControlled(dancer)) {
-      g.dancePlan = { len: this.ms("danceBot"), count: 0, short: true, auto: null };
+      g.dancePlan = { len: this.danceBot(), count: 0, short: true, auto: null };
       this.startDance();
       return;
     }
@@ -662,6 +668,44 @@ export class Room {
     return away !== undefined && this.now - away >= this.ms("takeover");
   }
 
+  /** How much quicker than a person's `seat`'s moves go: a computer team's do, and in a hurry a great deal. */
+  private quick(seat: number): Quick | undefined {
+    return this.teamAt(seat)?.bot ? (this.st.hurry ? 2 : 1) : undefined;
+  }
+
+  /**
+   * 快进, on or off. On, what is going on goes on at the same pace from here: the computer whose token is still
+   * walking has nothing more to wait for it.
+   */
+  private setHurry(on: boolean) {
+    if (!!this.st.hurry === on) return;
+    this.st.hurry = on;
+    this.dirty = true;
+    const g = this.st.game;
+    if (!on || !g || g.s.over) return;
+    const soon = this.now + this.ms("botHurry");
+    if (this.botControlled(g.s.turn)) g.movedAt = Math.min(g.movedAt ?? 0, soon);
+    if (g.auction) g.auction.botAt = Math.min(g.auction.botAt, soon);
+  }
+
+  /** How long a computer team dances in Rio (ms). */
+  private danceBot(): number {
+    return this.ms(this.st.hurry ? "botShort" : "danceBot");
+  }
+
+  /** How long Seoul's silence lasts for the team at `seat` (ms): on one phone, with a computer there, it's nobody's
+   * to keep, and it's only for the look of it. */
+  private hush(seat: number): number {
+    if (!this.botControlled(seat)) return this.ms("silence");
+    return this.st.hurry ? this.ms("botHurry") : this.ms(this.st.settings.hotseat ? "botShort" : "silence");
+  }
+
+  /** How long the computer takes over this decision (ms). */
+  private think(k: E.PendingKind): number {
+    const ms = this.ms(k === "roll" ? "botRoll" : k === "end" ? "botEnd" : "bot");
+    return this.st.hurry ? Math.min(ms, this.ms("botHurry")) : ms;
+  }
+
   // ---------- messages ----------
 
   handle(id: string, msg: ClientMsg) {
@@ -720,6 +764,9 @@ export class Room {
       }
       case "trivia-skip":
         return this.skipTrivia(m, msg.id);
+      case "hurry":
+        if (!host) return this.toast(id, "hostOnly");
+        return this.setHurry(!!msg.on);
       case "start":
         if (!host) return this.toast(id, "hostOnly");
         return this.start(id);
@@ -803,6 +850,11 @@ export class Room {
         const seat = pickSeat(msg.seat, mine);
         if (seat < 0) return this.toast(id, "notYours");
         return this.bid(id, seat, msg.aid, msg.amount);
+      }
+      case "pass": {
+        const seat = pickSeat(msg.seat, mine);
+        if (seat < 0) return this.toast(id, "notYours");
+        return this.pass(id, seat, msg.aid);
       }
       case "quiz": {
         const q = g.quiz;
@@ -1235,10 +1287,13 @@ export class Room {
     let landed: string | null | undefined;
     let firstVisit = false;
     const mover = (s.events ?? []).find((e) => e.t === "roll" || e.t === "move") as { p: number } | undefined;
-    const plays = mover ? playMs(s.events!, (s.ps[mover.p]?.turns ?? 0) + (s.turn === mover.p ? 1 : 0)) : 0;
+    const quick = mover && this.quick(mover.p);
+    const plays = mover ? playMs(s.events!, (s.ps[mover.p]?.turns ?? 0) + (s.turn === mover.p ? 1 : 0), quick) : 0;
     if (plays) g.movedAt = now + plays * this.speed();
     for (const e of s.events ?? []) {
-      this.push({ t: "game", e });
+      // (every screen plays a computer's throw as quickly as the table waits for it)
+      const q = e.t === "roll" && this.quick(e.p);
+      this.push({ t: "game", e: q ? { ...e, q } : e });
       countEvent((g.tally ??= s.ps.map(() => emptyTally())), e);
       // Side events don't make anyone's pending decision stale.
       if (e.t !== "manage" && e.t !== "trade" && e.t !== "bonus" && e.t !== "fine" && e.t !== "world") g.progress += 1;
@@ -1280,8 +1335,9 @@ export class Room {
           price: 0,
           leader: null,
           endsAt: now + this.ms("auctionOpen"),
-          botAt: now + (1200 + this.env.random() * 1200) * this.speed(),
+          botAt: now + (this.st.hurry ? 100 : 1000 + this.env.random() * 800) * this.speed(),
           bids: 0,
+          out: [],
         };
       } else if (pd?.k === "quiz") {
         g.quiz = {
@@ -1292,7 +1348,7 @@ export class Room {
           endsAt: now + this.ms("quiz"),
           botAt: now + (1500 + this.env.random() * 1500) * this.speed(),
         };
-      } else if (pd?.k === "silence") g.silenceUntil = now + this.ms("silence");
+      } else if (pd?.k === "silence") g.silenceUntil = now + this.hush(pd.who);
       else if (pd?.k === "scores") {
         // Rio: every screen plays the dance first, once its team is ready; the judges' time starts when it's over.
         this.openDance(pd.dancer);
@@ -1442,9 +1498,90 @@ export class Room {
     a.bids += 1;
     const now = this.now;
     a.endsAt = now + this.ms("auctionStep");
-    a.botAt = now + (900 + this.env.random() * 900) * this.speed();
+    a.botAt = now + (this.st.hurry ? 100 : 800 + this.env.random() * 700) * this.speed();
+    // (whoever bids is in it again)
+    a.out = (a.out ?? []).filter((x) => x !== seat);
+    a.going = false;
     this.dirty = true;
     return "ok";
+  }
+
+  /** Who could still outbid the leader: the people who haven't said they're out and have the money, and the computers that want it that much. */
+  private bidders(): { people: number[]; computers: number[]; min: number } {
+    const g = this.st.game!;
+    const a = g.auction!;
+    const min = a.price === 0 ? 10 : a.price + 10;
+    const in_ = E.activePlayers(g.s).filter((seat) => seat !== a.leader);
+    return {
+      min,
+      people: in_.filter((seat) => !this.botControlled(seat) && !(a.out ?? []).includes(seat) && g.s.ps[seat].cash >= min),
+      computers: in_.filter((seat) => this.botControlled(seat) && E.auctionLimit(g.s, seat, g.brains[seat].style) >= min),
+    };
+  }
+
+  /** 不要了: a team is out of the auction. */
+  private pass(id: string, seat: number, aid: number) {
+    const a = this.st.game!.auction;
+    if (!a || a.id !== aid) return this.toast(id, "tooLate");
+    if (a.leader === seat || a.out?.includes(seat)) return;
+    (a.out ??= []).push(seat);
+    // (what's left of it needn't wait for the next computer's thinking)
+    a.botAt = Math.min(a.botAt, this.now + 250 * this.speed());
+    this.dirty = true;
+  }
+
+  /**
+   * The auction moves on by itself: a computer calls a price; with no person left in it, the computers settle it
+   * at once, at the price they'd have got to; and with nobody left at all, it's gone in a moment. True if
+   * something happened.
+   */
+  private auctionStep(): boolean {
+    const g = this.st.game!;
+    const a = g.auction!;
+    const s = g.s;
+    const now = this.now;
+    if (now >= a.endsAt) {
+      E.settleLiveAuction(s, a.leader, a.price);
+      this.afterMove();
+      return true;
+    }
+    const { people, computers, min } = this.bidders();
+    if (!people.length && !computers.length) {
+      if (a.going) return false;
+      a.going = true;
+      // (a bid that's just been called is seen first)
+      a.endsAt = Math.min(a.endsAt, now + (a.leader === null ? 0 : this.st.hurry ? 150 * this.speed() : this.ms("auctionGone")));
+      a.botAt = a.endsAt + 1;
+      this.dirty = true;
+      return true;
+    }
+    if (now < a.botAt) return false;
+    if (!computers.length) {
+      a.botAt = a.endsAt + 1;
+      return false;
+    }
+    const limit = (seat: number) => E.auctionLimit(s, seat, g.brains[seat].style);
+    const ours = a.leader !== null && this.botControlled(a.leader) ? [...computers, a.leader] : computers;
+    if (!people.length && (a.leader === null || ours.length > computers.length)) {
+      // Between computers only: whoever would go highest has it, ten over what the next would have paid.
+      const order = [...ours].sort((x, y) => limit(y) - limit(x));
+      const [top, next] = order;
+      const price = Math.max(min, Math.min(Math.floor(limit(top) / 10) * 10, next === undefined ? 10 : Math.floor(limit(next) / 10) * 10 + 10));
+      if (top !== a.leader) this.placeBid(top, price);
+      else {
+        // (the leader has it already, for what it took to shake off the rest)
+        a.price = price;
+        a.bids += 1;
+        this.dirty = true;
+      }
+      a.going = true;
+      a.endsAt = now + (this.st.hurry ? 150 * this.speed() : this.ms("auctionGone"));
+      a.botAt = a.endsAt + 1;
+      return true;
+    }
+    const seat = computers[Math.floor(this.env.random() * computers.length)];
+    this.placeBid(seat, E.callBid(a.price, limit(seat), this.env.random()));
+    return true;
   }
 
   private answerQuiz(choice: number) {
@@ -1787,7 +1924,9 @@ export class Room {
       if (g.endsAt !== null && !g.timeUp) times.push(g.endsAt);
       if (g.auction) {
         times.push(g.auction.endsAt);
-        if (this.hasBotBidder()) times.push(g.auction.botAt);
+        const { people, computers } = this.bidders();
+        if (computers.length) times.push(g.auction.botAt);
+        else if (!people.length && !g.auction.going) times.push(this.now);
       }
       if (g.quiz) times.push(this.botControlled(g.quiz.visitor) ? Math.min(g.quiz.botAt, g.quiz.endsAt) : g.quiz.endsAt + 1500);
       if (g.deadline !== null) times.push(g.deadline);
@@ -1803,7 +1942,7 @@ export class Room {
         // (the computer decides nothing while a world event's card is up, or before one that's due has come: woken
         // earlier, a room could only go back to sleep, every few milliseconds for as long as the card was up)
         const after = Math.max(
-          g.pendingSince + this.ms("bot"),
+          g.pendingSince + this.think(pd.k),
           g.movedAt ?? 0,
           g.silenceUntil ?? 0,
           this.danceEnd(g),
@@ -1840,15 +1979,6 @@ export class Room {
   /** Is the room abandoned (safe to delete)? */
   expired() {
     return this.now >= this.st.lastActive + TIMING.roomTtl && Object.values(this.st.members).every((m) => m.online === 0);
-  }
-
-  private hasBotBidder() {
-    const g = this.st.game!;
-    const a = g.auction!;
-    const min = a.price === 0 ? 10 : a.price + 10;
-    return E.activePlayers(g.s).some(
-      (seat) => seat !== a.leader && this.botControlled(seat) && E.auctionLimit(g.s, seat, g.brains[seat].style) >= min,
-    );
   }
 
   /** Do everything that has come due: computer moves, countdowns, the game clock. */
@@ -1906,26 +2036,7 @@ export class Room {
     if (this.dueWorld()) return true;
     const pd = s.pending;
     if (!pd) return false;
-    if (pd.k === "auction" && g.auction) {
-      const a = g.auction;
-      if (now >= a.endsAt) {
-        E.settleLiveAuction(s, a.leader, a.price);
-        this.afterMove();
-        return true;
-      }
-      if (now >= a.botAt) {
-        const min = a.price === 0 ? 10 : a.price + 10;
-        const bidders = E.activePlayers(s).filter(
-          (seat) => seat !== a.leader && this.botControlled(seat) && E.auctionLimit(s, seat, g.brains[seat].style) >= min,
-        );
-        if (bidders.length) {
-          this.placeBid(bidders[Math.floor(this.env.random() * bidders.length)], min);
-          return true;
-        }
-        a.botAt = a.endsAt + 1;
-      }
-      return false;
-    }
+    if (pd.k === "auction" && g.auction) return this.auctionStep();
     if (pd.k === "quiz" && g.quiz) {
       const q = g.quiz;
       if (this.botControlled(q.visitor) && now >= Math.min(q.botAt, q.endsAt)) {
@@ -1946,7 +2057,7 @@ export class Room {
       // Rio: the dance waits for its team's Start. Left alone long enough, it starts by itself; and if
       // the computer has taken that team over meanwhile, nobody is there to press: its short dance, now.
       if (this.botControlled(pd.dancer)) {
-        g.dancePlan = { len: this.ms("danceBot"), count: 0, short: true, auto: null };
+        g.dancePlan = { len: this.danceBot(), count: 0, short: true, auto: null };
         this.startDance();
         return true;
       }
@@ -1963,7 +2074,7 @@ export class Room {
       this.afterMove();
       return true;
     }
-    if (now < g.pendingSince + this.ms("bot")) return false;
+    if (now < g.pendingSince + this.think(pd.k)) return false;
     // (the last token is still walking: the computer decides once it's down, so nobody's turn comes, and
     // no camera goes over to them, in the middle of a walk)
     if (now < (g.movedAt ?? 0)) return false;
@@ -2056,6 +2167,7 @@ export class Room {
       members: members.map((x) => ({ id: x.id, name: x.name, team: x.team, role: x.role, online: x.online > 0, score: x.score, ...(x.deaf ? { deaf: true } : {}) })),
       teams,
       game: g ? this.gameView(g, m) : null,
+      hurry: !!st.hurry,
       feed: st.feed.slice(-FEED_SEND),
     };
   }
@@ -2134,7 +2246,7 @@ export class Room {
       deadline: g.deadline,
       turnClock: this.turnClock(g),
       silenceUntil: g.silenceUntil,
-      auction: g.auction && { id: g.auction.id, at: g.auction.at, price: g.auction.price, leader: g.auction.leader, endsAt: g.auction.endsAt, bids: g.auction.bids },
+      auction: g.auction && { id: g.auction.id, at: g.auction.at, price: g.auction.price, leader: g.auction.leader, endsAt: g.auction.endsAt, bids: g.auction.bids, out: g.auction.out ?? [], going: !!g.auction.going },
       quiz: q && { id: q.id, visitor: q.visitor, owner: q.owner, item: q.item, endsAt: q.endsAt },
       trivia,
       trades: g.trades.map((t) => ({ id: t.id, from: t.from, to: t.to, give: t.give, get: t.get, expiresAt: t.createdAt + this.ms("offer"), byBot: t.byBot })),
