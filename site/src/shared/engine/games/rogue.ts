@@ -70,14 +70,21 @@ function sit(s: S, api: Api) {
   const kept = s.order.filter((id) => ids.includes(id));
   return [...kept, ...ids.filter((id) => !kept.includes(id))];
 }
-/** Whoever sits `by` places after `id` (or before, below zero). */
+/** Whoever sits next to `id`, after them or before: a phone that is away just now is passed over, whether it is for a turn or a penalty (nobody is, when they all are). */
 function beside(s: S, api: Api, id: string, by: 1 | -1) {
   const o = sit(s, api);
   const i = o.indexOf(id);
   // (someone who has left: the room still knows where they sat)
-  if (!s.order || i < 0) return by > 0 ? api.next(id) : api.prev(id);
-  return o[(i + by + o.length) % o.length];
+  if (i < 0) return by > 0 ? api.next(id) : api.prev(id);
+  const here = o.filter((x) => api.online(x));
+  for (let k = 1; k < o.length; k++) {
+    const x = o[(i + by * k + o.length) % o.length];
+    if (!here.length || here.includes(x)) return x;
+  }
+  return id;
 }
+/** Whose draw it is: once a card is done with, the next player's. The phones go by this, not by who sits there (Jan 1: a phone asleep was passed over here and waited for there). */
+const upNext = (s: S, api: Api) => (s.phase === "draw" || !s.drawer ? s.turn : beside(s, api, s.drawer, 1));
 
 /** The card is done with: the turn moves on to whoever sits next to its drawer. */
 function pass(s: S, api: Api) {
@@ -652,6 +659,7 @@ export const rogue: GameDef<S> = {
     return {
       id: "rogue",
       turn: s.turn,
+      next: upNext(s, api),
       drawer: s.drawer,
       card: s.card !== null ? DECK[s.card] : null,
       left: s.deck.length,

@@ -110,9 +110,16 @@ export function useOnlineTable(v: RogueView, players: readonly SeatView[], custo
     return [...order.map((id) => players.find((p) => p.id === id)).filter((p): p is SeatView => !!p), ...players.filter((p) => !order.includes(p.id))];
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [players, orderKey]);
+  /** Who sits next to `id`, after them or before: a phone that is away is passed over, as the room does it. */
   const beside = (id: string | null, by: 1 | -1) => {
     const i = sat.findIndex((p) => p.id === id);
-    return i < 0 ? null : (sat[(i + by + sat.length) % sat.length]?.id ?? null);
+    if (i < 0) return null;
+    const some = sat.some((p) => p.on);
+    for (let k = 1; k < sat.length; k++) {
+      const p = sat[(i + by * k + sat.length) % sat.length];
+      if (p.on || !some) return p.id;
+    }
+    return id;
   };
 
   /* ---------------- the card: up in front of the table, or gone back to it ---------------- */
@@ -152,8 +159,10 @@ export function useOnlineTable(v: RogueView, players: readonly SeatView[], custo
   /** Its drawer has read it: it needn't wait. */
   const letGo = useCallback(() => setGone(cardKey), [cardKey]);
 
-  /** Whose draw it is (once a card is done with, the next player's, who needn't wait for anyone). */
-  const upNext = v.phase === "draw" ? v.turn : beside(v.drawer, 1);
+  /** Whose draw it is (once a card is done with, the next player's, who needn't wait for anyone): the room says. */
+  const upNext = v.next ?? (v.phase === "draw" ? v.turn : beside(v.drawer, 1));
+  /** The neighbour the card that is up lands on: whoever the room has made pay, not whoever this screen would think. */
+  const neighbour = kind === "left" || kind === "right" ? (v.log?.[v.log.length - 1]?.hit[0] ?? beside(v.drawer, kind === "left" ? -1 : 1)) : null;
   const idle = !up && !shuffling && (v.phase === "draw" || v.phase === "done");
   const light = up || shuffling ? v.drawer : v.phase === "garden" ? (v.garden?.speaker ?? null) : v.phase === "sevens" ? (v.sevens?.speaker ?? null) : v.phase === "grab" ? null : idle ? upNext : v.drawer;
 
@@ -240,5 +249,5 @@ export function useOnlineTable(v: RogueView, players: readonly SeatView[], custo
   if (v.phase === "grab" && v.grab && !up) for (const [id, n] of Object.entries(v.grab.claimed)) marks[id] = n;
   const said = v.phase === "sevens" ? v.sevens?.log[v.sevens.log.length - 1] : undefined;
 
-  return { house, rule, cardKey, up, shuffling, letGo, idle, upNext, light, held, pile, seats, people, sat, colors, faces, marks, said, tally, beside, kings, cup, lit: up && v.card ? (v.card.rank as Rank) : null };
+  return { house, rule, cardKey, up, shuffling, letGo, idle, upNext, neighbour, light, held, pile, seats, people, sat, colors, faces, marks, said, tally, beside, kings, cup, lit: up && v.card ? (v.card.rank as Rank) : null };
 }
