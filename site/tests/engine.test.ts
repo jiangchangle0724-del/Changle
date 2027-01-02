@@ -239,6 +239,63 @@ test("over: not while somebody plays, or a phone or a big screen is there", () =
   ok(!old.eng.exists, "and no more");
 });
 
+test("over: a game whose rounds go on by themselves, and everybody has left: ten minutes more at most, and over like any other", () => {
+  // (the clock and the dice put back after: tests further down count on where they were)
+  const [was, dice] = [clock, seed];
+  const H = 3_600_000;
+  const games = {
+    limbo: (t: ReturnType<typeof setup>) => {
+      for (const p of t.ids) t.g(p, "sensor", { on: true });
+      t.g("p0", "go");
+    },
+    superlatives: (t: ReturnType<typeof setup>) => {
+      t.g("p0", "config", { mode: "whisper" });
+      t.g("p0", "start");
+    },
+  };
+  /** As the rooms server does (worker/index.ts, alarm and arm): on to its next alarm, until there's none before `until`. How often it woke. */
+  const alone = (eng: RoomEngine, until: number) => {
+    for (let woke = 0; ; woke++) {
+      const at = Math.min(eng.nextAlarm() ?? eng.overAt, eng.overAt);
+      if (eng.over || at > until || woke > 5000) return woke;
+      clock = Math.max(clock + 50, at);
+      if (eng.over) continue;
+      eng.due();
+      eng.flush();
+    }
+  };
+  for (const [game, go] of Object.entries(games) as [keyof typeof games, (t: ReturnType<typeof setup>) => void][]) {
+    const left = () => {
+      const t = setup(4);
+      t.act("p0", { a: "start", game });
+      go(t);
+      for (const p of t.ids) t.eng.setOnline(p, false);
+      t.eng.flush();
+      return { ...t, at: clock };
+    };
+    for (const older of [false, true]) {
+      const t = left();
+      // (stored before 2026-12-25: it only knows when anything last changed)
+      if (older) delete t.eng.d.played;
+      const woke = alone(t.eng, t.at + 24 * H);
+      ok(woke > 3 && woke < 150, `${game}: its clock ran on for a while, and stopped (${woke} times)`);
+      ok(t.eng.over && clock - t.at > 4.9 * H && clock - t.at <= 5 * H + 1000, `${game}${older ? ", an older table" : ""}: over after five hours (${((clock - t.at) / H).toFixed(2)})`);
+    }
+    // somebody is back after an hour: it goes on from where it stood
+    const t = left();
+    alone(t.eng, t.at + H);
+    clock = t.at + H;
+    const v = t.eng.d.v;
+    ok(t.eng.nextAlarm() === null && t.eng.exists, `${game}: nothing to wake up for, and still theirs`);
+    ok(t.eng.hello("p1", "B", false) === null, "back in its seat");
+    t.eng.flush();
+    ok((t.eng.nextAlarm() ?? Infinity) <= clock, `${game}: its clock goes on at once`);
+    alone(t.eng, clock + 60_000);
+    ok(t.eng.d.v > v + 2, `${game}: and the rounds with it`);
+  }
+  [clock, seed] = [was, dice];
+});
+
 test("looks: a colour nobody else at the table has, a hat from the list", () => {
   const eng = new RoomEngine(freshRoom("ABCD", clock), host);
   const seat = (id: string) => eng.view(id).seats.find((s) => s.id === id)!;
@@ -14549,6 +14606,31 @@ test("rogue: 慢慢来 (Steve, 01-01: 人多之后玩起来就很混乱，节奏
   ok(rv(t).rest?.who.join() === "p1", "still waiting");
   t.advance(200);
   ok(!rv(t).rest, "and no longer");
+  // the one they never said so about, said at last while the table waits for their next: that one is still to drink
+  const late = t.pens().slice(-1)[0];
+  s.deck.push(10); // the jack of spades: p2 draws it, and p1 came before
+  t.g("p2", "draw");
+  t.act("p1", { a: "drank", pen: late.id });
+  ok(rv(t).rest?.who.join() === "p1", "an older one drunk at last: the table still waits for the one on this card");
+  t.advance(PACE.slow.told + 50);
+  t.act("p1", { a: "drank", pen: t.pens().slice(-1)[0].id });
+  ok(!rv(t).rest, "and goes on once that is down too");
+  // a page that draws before the last card's penalty has landed: it lands first, not over the new card
+  s.deck.push(8, 8);
+  t.g("p3", "draw");
+  const before = t.pens().length;
+  t.g("p4", "draw");
+  ok(t.pens().length === before + 1 && t.pens().slice(-1)[0].who.join() === "p3", `p3's lands as p4 draws (${t.pens().slice(before).map((p) => p.who)})`);
+  t.advance(PACE.slow.told + 50);
+  ok(t.pens().length === before + 2 && t.pens().slice(-1)[0].who.join() === "p4", "and once only");
+  t.advance(REST_MS.sip + 100);
+  s.holders = { camera: "p3" };
+  t.g("p0", "skip", { at: `done:${rv(t).turn}` });
+  for (let k = 0; k < MANY && rv(t).next !== "p2"; k++) {
+    t.g("p0", "next");
+    t.g("p0", "skip");
+  }
+  ok(rv(t).next === "p2" && !rv(t).rest, `p2 again (${rv(t).next})`);
   // both neighbours: each of them counts; the next player may go on all the same, a bystander may not say so
   t.g("p0", "house", { rank: "8", id: "sides" });
   s.deck.push(7);

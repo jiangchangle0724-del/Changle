@@ -31,7 +31,7 @@ import { TruthFinale } from "../../games/TruthFinale";
 import { TruthLimits, readLimits, writeLimits } from "../../games/TruthLimits";
 import { TruthOwn } from "../../games/TruthOwn";
 import { TruthRecap } from "../../games/TruthRecap";
-import { carryFrom, OwnPill, useCarry, useKeyFocus, useNoDoubleTap, WhoUp } from "../../games/TruthReveal";
+import { carryFrom, OwnPill, useCarry, useKeyFocus, useNoDoubleTap, WarmPill, WhoUp } from "../../games/TruthReveal";
 import { More } from "../../games/Setup";
 import { TruthRules } from "../../games/TruthRules";
 import { EndButton, EndChoice, HeatBar, heatNote, TruthSetup, useGrownUps, useTurned } from "../../games/TruthSetup";
@@ -283,7 +283,10 @@ export function NetTruth({ v: view, onLeave }: { v: TruthView; onLeave: () => vo
     truthSfx.picked(v.kind);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.phase]);
-  const [cheer, setCheer] = useState<{ id: string; n: number } | null>(null);
+  const [cheer, setCheer] = useState<{ id: string; n: number; warm?: boolean } | null>(null);
+  /** the card that is up, or was last, is one of 走心 */
+  const heartfelt = useRef(false);
+  if (v.phase === "card") heartfelt.current = !!v.warm;
   const mood = useRef<Face>("phew");
   const did = useRef(v.tally);
   useEffect(() => {
@@ -293,7 +296,7 @@ export function NetTruth({ v: view, onLeave }: { v: TruthView; onLeave: () => vo
     const who = Object.keys(v.tally ?? {}).find((id) => made(v.tally?.[id]) > made(was[id]));
     if (!who) return;
     if (sound) truthSfx.done();
-    setCheer((c) => ({ id: who, n: (c?.n ?? 0) + 1 }));
+    setCheer((c) => ({ id: who, n: (c?.n ?? 0) + 1, warm: heartfelt.current }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.tally]);
   useEffect(() => {
@@ -845,13 +848,14 @@ export function NetTruth({ v: view, onLeave }: { v: TruthView; onLeave: () => vo
               name={name}
               face={<Sits seat={chosenSeat} host={host} face={fating ? "near" : !open || kind === "truth" ? "picked" : kind === "dare" ? "phew" : "idle"} size={104} />}
             >
-              {v.rand && !v.season && (
+              {v.rand && !v.season && !v.warm && (
                 <Pill icon={Dices} tone="neutral">
                   {zh ? "听天由命" : "Random pick"}
                 </Pill>
               )}
               {v.own && <OwnPill lang={lang} />}
               {v.season && open && <FeastPill season={v.season} lang={lang} />}
+              {v.warm && open && (!secret || coin === "open") && <WarmPill lang={lang} />}
             </WhoUp>
           )}
           {showing && !open && (

@@ -1,7 +1,7 @@
 """真心话大冒险 (truth or dare), one phone and online, against the local dev servers.
 
 Run with the site and the rooms server running (README: wrangler dev on 8787, Vite on 5173):
-    python3 scripts/truth_check.py [http://127.0.0.1:5173] [single] [seats] [online] [ending] [stuck] [chairs] [toys] [screens] [small] [cards] [world] [guests] [follow] [songs] [feasts] [pictures] [tongues]
+    python3 scripts/truth_check.py [http://127.0.0.1:5173] [single] [seats] [online] [ending] [stuck] [chairs] [toys] [screens] [small] [cards] [world] [guests] [follow] [songs] [feasts] [pictures] [tongues] [warm]
 Checks: the bottle turns with the finger; a nudge is not a spin, a tap is; it stays where it pointed,
 never picks the same person twice running and evens out who it picks; the cards thrown right (done) and
 left (the penalty) or pressed; 听天由命; one swap a game; the table's own cards (one phone: kept on the
@@ -15,7 +15,7 @@ finale the host ends it with (结算), on every screen at once, then on with the
 their flag, country and custom, on phones, the big screen and the scoreboard; 串场, a dare that brings a piece of another game: on the big
 screen for everybody, on the phone of whoever was picked, or for the whole table between two spins; a drawing and a scene, which
 every other screen follows as they go; three songs of 猜歌名 on every screen at once, and who lost them on the card; what the table writes
-itself, its cards and its penalty, in each phone's own language (with a stand-in for the AI), and nothing in Chinese left on a phone in English; picking up after a reload; every moment on one screen, nothing cut off or over anything else, on small phones and
+itself, its cards and its penalty, in each phone's own language (with a stand-in for the AI), and nothing in Chinese left on a phone in English; the heart by a card that brings people closer, and its hearts; picking up after a reload; every moment on one screen, nothing cut off or over anything else, on small phones and
 on their side.
 Screenshots go to $SHOTS (default /tmp/truth-shots). Exits 1 on any failed check or page error.
 """
@@ -28,7 +28,7 @@ import truth_play as TD  # noqa: E402
 from truth_play import angle as bottle_angle, dock, landed, pick, points_at as seat_at, ready, words as card_text  # noqa: E402
 
 BASE = next((a for a in sys.argv[1:] if a.startswith("http")), "http://127.0.0.1:5173").rstrip("/")
-ONLY = [a for a in sys.argv[1:] if not a.startswith("http")] or ["single", "seats", "online", "ending", "stuck", "chairs", "toys", "screens", "small", "cards", "world", "guests", "follow", "songs", "feasts", "pictures", "tongues"]
+ONLY = [a for a in sys.argv[1:] if not a.startswith("http")] or ["single", "seats", "online", "ending", "stuck", "chairs", "toys", "screens", "small", "cards", "world", "guests", "follow", "songs", "feasts", "pictures", "tongues", "warm"]
 OUT = os.environ.get("SHOTS", "/tmp/truth-shots")
 os.makedirs(OUT, exist_ok=True)
 T.BASE = BASE + "/"
@@ -1506,7 +1506,7 @@ def world(browser):
         ctx, pg = phone(browser, lang)
         open_single(pg)
         got, flown = [], set()
-        for i in range(8):
+        for i in range(9):
             kind = "truth" if i % 2 else "dare"
             spin(pg)
             pick(pg, kind)
@@ -1521,8 +1521,8 @@ def world(browser):
             if i == 0:
                 shot(pg, f"world-{lang}")
             # (the last one from elsewhere: after a reload the clock is today's again, and today may be a feast)
-            if i == 6:
-                before = (card_text(pg), f["place"])
+            if i == 8:
+                before = (card_text(pg), (f or {}).get("place"))
                 pg.reload(wait_until="networkidle")
                 pg.get_by_role("button", name=re.compile("继续|Pick it up")).first.click()
                 pg.wait_for_selector(".td-cardbox", timeout=20000)
@@ -1530,7 +1530,8 @@ def world(browser):
                 ok((card_text(pg), (pg.evaluate(FROM) or {}).get("place")) == before, f"{lang}: picked up again, the same card from the same place")
             TD.done(pg)
             pg.wait_for_timeout(700)
-        ok([x for k, x in got if k == "truth"] == [True, False, False, True] and [x for k, x in got if k == "dare"] == [True, False, False, True], f"{lang}: the first truth and the first dare, then one in three ({got})")
+        # (the third dare brings a piece of another game, so the next one from elsewhere is the fifth)
+        ok([x for k, x in got if k == "truth"] == [True, False, False, True] and [x for k, x in got if k == "dare"] == [True, False, False, False, True], f"{lang}: the first truth and the first dare, then one in three ({got})")
         # and where they've been, on the scoreboard
         pg.locator(".td-end").click()
         T.until(lambda: pg.locator(".tf-over").count(), 6000)
@@ -1539,6 +1540,7 @@ def world(browser):
                 break
             pg.mouse.click(195, 420)
             pg.wait_for_timeout(500)
+        flown.discard("online")  # (what went round the internet has a stamp, and no country)
         lands = {code.split("-")[0] for code in flown}  # (Scotland's flag is its own, its country is the UK)
         ok(str(len(lands)) in pg.locator(".td-been").inner_text() and pg.locator(".td-been img").count() == len(flown), f"{lang}: the scoreboard says {len(lands)} ({pg.locator('.td-been').inner_text()!r}, {sorted(flown)})")
         shot(pg, f"world-{lang}-board")
@@ -1660,10 +1662,10 @@ ACT = """<!doctype html><meta name=viewport content="width=device-width"><body s
 DANCE, FREEZE = 3000, 3018
 
 
-def only(place):
-    """What a phone has met, when that's every dare but this one: a table is dealt it first."""
+def only(place, kind="dare"):
+    """What a phone has met, when that's every dare (or truth, or whisper) but this one: a table is dealt it first."""
     js = ("import { packMet } from './src/shared/truthMet'; import { placesOf } from './src/data/truthFestive';"
-          "const all = new Set([1, 2, 3].flatMap((h) => ['xmas', 'nye', 'cny'].flatMap((s) => placesOf('dare', h as 1, s as 'nye'))));"
+          f"const all = new Set([1, 2, 3].flatMap((h) => ['xmas', 'nye', 'cny'].flatMap((s) => placesOf('{kind}', h as 1, s as 'nye'))));"
           f"all.delete({place}); console.log(packMet(all));")
     return subprocess.run(["npx", "tsx", "-e", js], capture_output=True, text=True, cwd=os.path.join(os.path.dirname(__file__), "..")).stdout.strip()
 
@@ -2599,6 +2601,91 @@ def tongues(browser):
     ctx.close()
 
 
+# ---------- 走心, what brings people closer ----------
+# one warm card and one that isn't, of each kind, with its place in the deck: mild, and nobody else's seat in it
+WARM = """async () => {
+  const { TRUTHS, DARES, SECRETS } = await import('/src/data/truthDare.ts');
+  const { WORLD } = await import('/src/data/truthFestive.ts');
+  const one = (list, warm) => { const at = list.findIndex((c) => c.heat === 1 && !!c.warm === warm && !/左边|右边|对面|旁边/.test(c.zh)); return { at, card: list[at] }; };
+  const world = WORLD.truth.find((c) => c.heat === 1 && c.warm);
+  return { truth: one(TRUTHS, true), dare: one(DARES, true), secret: one(SECRETS, true), plain: one(DARES, false), world: { card: world } };
+}"""
+HEART = r"""() => {
+  const pill = [...document.querySelectorAll('.td-warm')].find((e) => e.getClientRects().length);
+  if (!pill) return null;
+  const r = pill.getBoundingClientRect(), walk = document.createTreeWalker(pill, NodeFilter.SHOW_TEXT);
+  let words = '', size = 99;
+  for (let t = walk.nextNode(); t; t = walk.nextNode()) if (t.textContent.trim() && t.parentElement.getClientRects().length) { words += t.textContent.trim(); size = Math.min(size, parseFloat(getComputedStyle(t.parentElement).fontSize)); }
+  const name = [...document.querySelectorAll('.td-who-name')].find((e) => e.getClientRects().length)?.getBoundingClientRect();
+  return { words, size, inside: r.left >= 0 && r.right <= innerWidth && r.top >= 0, clear: !name || name.right <= r.left + 1 || name.bottom <= r.top || name.top >= r.bottom };
+}"""
+
+
+def warm(browser):
+    """走心: a heart by the card, and hearts where there are sparks once it's done, on every screen; a whisper says so only when it's out."""
+    for lang, w, h, word in (("zh", 390, 844, "走心"), ("en", 390, 664, "From the heart"), ("zh", 320, 480, "走心"), ("en", 320, 568, "Warm"), ("en", 667, 331, "From the heart")):
+        ctx, pg = phone(browser, lang, w, h)
+        pg.goto(BASE, wait_until="networkidle")
+        cards_ = pg.evaluate(WARM)
+        ctx.close()
+        for what in ("truth", "dare", "world", "plain"):
+            kind = {"world": "truth", "plain": "dare"}.get(what, what)
+            ctx, pg = phone(browser, lang, w, h, storage=saved_card(kind, cards_[what]["card"]))
+            pg.goto(f"{BASE}/g/truth-or-dare/play", wait_until="networkidle")
+            pg.get_by_role("button", name=re.compile("继续|Pick it up")).first.click()
+            pg.wait_for_selector(".td-cardbox", timeout=20000)
+            pg.wait_for_timeout(900)
+            f, at = pg.evaluate(HEART), f"{lang} {w}x{h}, {what}"
+            ok(f is None if what == "plain" else bool(f) and f["words"] == word and f["inside"] and f["clear"] and f["size"] >= 12, f"{at}: {'no heart' if what == 'plain' else 'the heart by it'} ({f})")
+            fits(pg, at)
+            shot(pg, f"warm-{lang}-{w}x{h}-{what}")
+            TD.done(pg)
+            ok(T.until(lambda: pg.locator(".td-sparks").count() == 1, 3000) and pg.locator(".td-sparks[data-warm]").count() == (what != "plain"), f"{at}: done, and {'sparks' if what == 'plain' else 'hearts'} go up")
+            ok(not pg._errs, f"{at}: no page errors {pg._errs[:2]}")
+            ctx.close()
+    # a table with a big screen: the same card, in the same moment
+    host, guests_, code = T.seat_table(browser, ["小明", "Ann", "Ben"])
+    everyone = [host] + guests_
+    found = host.evaluate(WARM)
+    met = json.dumps({k: only(found[k]["at"], k) for k in ("truth", "dare", "secret")})
+    for x in everyone:
+        x.evaluate("m => localStorage.setItem('changle.truth.met.v2', m)", met)
+    tv = browser.new_context(viewport={"width": 1600, "height": 900}).new_page()
+    tv._errs = []
+    tv.on("pageerror", lambda e: tv._errs.append(str(e)))
+    tv.goto(BASE + f"/tv/{code}", wait_until="networkidle")
+    T.start_game(host, everyone, "truth")
+    screens_ = everyone + [tv]
+    for x in screens_:
+        ready(x)
+    by = {T.me(x): x for x in everyone}
+    for kind in ("truth", "dare", "secret"):
+        spinner = by[T.view(host)["spinner"]]
+        T.until(lambda: dock(spinner).last.is_enabled(), 9000)
+        TD.spin(spinner)
+        T.until(lambda: T.view(host)["phase"] == "choose", 20000)
+        up = by[T.view(host)["chosen"]]
+        T.until(lambda: TD.may_pick(up), 20000)
+        dock(up).nth(0).click() if kind == "secret" else pick(up, kind)
+        T.until(lambda: T.view(host)["phase"] == "card", 6000)
+        up.wait_for_timeout(1600)
+        if kind == "secret":
+            rest = [x for x in screens_ if x is not up]
+            ok(not any(x.locator(".td-warm").count() for x in rest) and not any((T.view(x) or {}).get("warm") for x in everyone if x is not up), "a warm whisper: nobody else can tell")
+            break
+        ok(all(x.evaluate(HEART) for x in screens_), f"at the table, {kind}: a heart by the card on every phone and the big screen ({[(x.evaluate(HEART) or {}).get('words') for x in screens_]})")
+        shot(tv, f"warm-tv-{kind}")
+        TD.done(up)
+        ok(T.until(lambda: all(x.locator(".td-sparks[data-warm]").count() for x in screens_), 4000), f"at the table, {kind}: hearts on all of them when it's done")
+        shot(tv, f"warm-tv-{kind}-hearts")
+        T.until(lambda: T.view(host)["phase"] == "spin", 9000)
+        host.wait_for_timeout(500)
+    for x in screens_:
+        errs = [e for e in getattr(x, "_errs", []) if "Content Security" not in e]
+        ok(not errs, f"warm, online: no page errors {errs[:2]}")
+        x.context.close()
+
+
 if __name__ == "__main__":
     with sync_playwright() as p:
         browser = p.chromium.launch()
@@ -2632,6 +2719,8 @@ if __name__ == "__main__":
             pictures(browser)
         if "tongues" in ONLY:
             tongues(browser)
+        if "warm" in ONLY:
+            warm(browser)
         if "online" in ONLY:
             online(browser)
         if "ending" in ONLY:

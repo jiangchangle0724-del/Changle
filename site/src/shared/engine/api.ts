@@ -34,6 +34,8 @@ export interface Api {
   prev(before: string, among?: string[]): string;
   /** `say`: what to do instead of drinking, when the game names it (push-ups, a dare). */
   penalty(who: string[], kind: PenaltyKind, note?: T, opts?: { buddy?: string; delay?: number; say?: T; times?: number; much?: T; glass?: [number, number]; quiet?: boolean }): void;
+  /** Penalties given a `delay` that hasn't run out land now: what they were waiting for is over. In a room only. */
+  land?(): void;
   fx(fx: Fx, pid?: string, data?: number[]): void;
   /** These players have just won a match of this game (a team, a side, a tie: all of them): tonight's record at the table counts it. */
   won(pids: string[]): void;
@@ -79,8 +81,8 @@ export interface GameDef<S> {
   timer?(s: S, key: string, data: unknown, api: Api): void;
   join?(s: S, pid: string, api: Api): void;
   leave?(s: S, pid: string, api: Api): void;
-  /** They said on their phone that they have done their penalty (Action "drank"). True when the table has something new to hear. */
-  drank?(s: S, pid: string, api: Api): boolean;
+  /** They said on their phone that they have done their penalty (Action "drank"), the one that landed `at`. True when the table has something new to hear. */
+  drank?(s: S, pid: string, api: Api, at: number): boolean;
   /** The host may put people in other seats now (Action "sit"): nothing going on counts on a place in `ids()`. */
   reseat?(s: S): boolean;
   /** A seated player's phone dropped off (on: false) or came back (on: true) mid-game. */

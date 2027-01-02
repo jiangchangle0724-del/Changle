@@ -9,14 +9,16 @@ import { budgetStep, rounded } from "../../../src/app/steps";
 import { inOne } from "../../../src/app/onemoney";
 import { overviewData } from "../../../src/app/overview";
 import { summarize, type Totals } from "../../../src/core/analytics";
+import { CATEGORIES } from "../../../src/core/classify";
 import { addMonths, monthOf, type Day } from "../../../src/core/dates";
-import { accounts, bookOf } from "../../../src/app/ledger";
+import { accounts, bookOf, txns } from "../../../src/app/ledger";
 import { parseAmount, toDecimalString } from "../../../src/core/amounts";
 import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { listed, type SharePick, type Changed } from "../../../src/app/transactions";
 import { getLang, t } from "../i18n";
 import { amountText, joined, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { Empty } from "./Empty";
 import { monthName, monthSaid } from "./charts";
 import { Chevron, Swatch } from "./glyphs";
 import { Info } from "./Info";
@@ -112,7 +114,8 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
   // (what is added up is told in one currency; what is changed is the book itself: onemoney.ts)
   const book = store && inOne(store);
   const currencies = book ? [...new Set(accounts(book).filter((a) => !a.closed).map((a) => a.currency))].sort() : [];
-  const currency = currencies.includes(selected) ? selected : currencies[0] ?? "";
+  // (with no account yet, somebody who wants to begin with a budget sets it in dollars: onemoney.ts)
+  const currency = currencies.includes(selected) ? selected : currencies[0] ?? "CAD";
   const [usual, span] = useMemo(() => store ? [usualOf(store, today), usualSpan(store, today, currency)] as const : [[], null] as const, [store, version, today, currency]);
   const { totals, recent, bills } = useMemo(() => {
     if (!book) return { totals: {} as Record<string, Totals>, recent: {} as Record<string, Totals>, bills: undefined };
@@ -139,10 +142,12 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
   const overCount = standing.filter((p) => p.state === "over").length;
   const name = (c: { zh: string; en: string }): string => getLang() === "zh" ? c.zh : c.en;
   const wentOut = (id: string): number => recent[currency]?.byCategory[id] ?? 0;
+  // (nothing is known of what somebody new spends: the categories are in the order they have everywhere else)
+  const fresh = !txns(book).length;
   const rows = bookOf(store).categories.filter((c) => c.kind === "expense").sort((a, b) => {
     const group = (id: string): number => amounts.has(id) ? 0 : averages.has(id) ? 1 : 2;
     return group(a.id) - group(b.id) || (group(a.id) === 0 ? amounts.get(b.id)! - amounts.get(a.id)! : group(a.id) === 1 ? averages.get(b.id)! - averages.get(a.id)! : wentOut(b.id) - wentOut(a.id))
-      || name(a).localeCompare(name(b), getLang() === "zh" ? "zh-CN" : "en") || a.id.localeCompare(b.id);
+      || (fresh ? CATEGORIES.findIndex((c) => c.id === a.id) - CATEGORIES.findIndex((c) => c.id === b.id) : 0) || name(a).localeCompare(name(b), getLang() === "zh" ? "zh-CN" : "en") || a.id.localeCompare(b.id);
   });
   const first: typeof rows = [], rest: typeof rows = [];
   for (const c of rows) {
@@ -151,6 +156,7 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
   }
   const expanded = other ?? rest.some((c) => c.id === open);
   const offered = budgets.length ? [] : firstBudgets(book, usual, currency, today);
+  const bare = fresh && !budgets.length && (isDemo() || sync !== "working");
   const changed = (id: string, result: Changed): void => {
     setTogether(null);
     setFailed(!result.ok);
@@ -204,7 +210,7 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
               changed(c.id, { ok: true });
             }}>{t("budgetsRemove")}</button>}
           </div>
-          {spent && <div class="info-head">
+          {spent && !fresh && <div class="info-head">
             <button type="button" class="budget-lines" onClick={() => {
               remember?.({ currency, category: c.id, value, other: expanded });
               spent(share);
@@ -247,10 +253,11 @@ export function Budgets({ vault, at, remember, spent, back, locked, gone, signed
       }}>{t("budgetsStartGo", { n: offered.length })}</button>
       {failed && !open && <Note tone="error">{t("budgetsFailed")}</Note>}
     </section>}
+    {bare && <Empty like="groceries" title={t("budgetsNew")} why={t("budgetsNewWhy")} />}
     {first.length > 0 && list(first)}
     {rest.length > 0 && <>
       <button type="button" class="btn btn-quiet btn-block budget-other" aria-expanded={expanded} aria-controls={expanded ? "budget-others" : undefined} onClick={() => setOther(!expanded)}>
-        {t(span ? "budgetsOtherOld" : "budgetsOther", { n: rest.length })}<span aria-hidden="true">{expanded ? "▴" : "▾"}</span>
+        {bare ? t("budgetsPick") : t(span ? "budgetsOtherOld" : "budgetsOther", { n: rest.length })}<span aria-hidden="true">{expanded ? "▴" : "▾"}</span>
       </button>
       {expanded && list(rest, "budget-others")}
     </>}

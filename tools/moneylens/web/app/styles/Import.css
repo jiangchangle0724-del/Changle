@@ -137,10 +137,6 @@ label.btn {
 .unread { display: grid; gap: var(--space-2); }
 .unread-words { display: grid; gap: var(--space-1); margin: 0; padding: 0 var(--space-4); list-style: none; color: var(--color-text-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
 
-/* (the bank's own download, step by step, under the picker) */
-.drop-help { margin-top: var(--space-3); text-align: start; }
-.drop-help-steps { display: grid; gap: var(--space-2); margin: var(--space-3) 0 0; padding-inline-start: var(--space-6); line-height: var(--leading); }
-
 /* ---------- the import's file (Import.tsx, FilePicker): a place to drop it, or a button to choose it ---------- */
 .drop {
   align-items: center;
@@ -171,6 +167,16 @@ label.btn {
 .drop-private { margin: 0; text-align: left; }
 /* (a whole finger's button in a line of small words, without the line growing for it) */
 .drop-private .link-btn { margin-block: calc(-1 * var(--space-3)); padding-inline: var(--space-1); }
+/* under it every other way, and how to get at a statement (Steve, 1 January 2027: all of it in the one box). A row each: it leads
+   somewhere, or opens where it is, with what it says under its own words */
+.drop-ways { align-self: stretch; min-width: 0; margin-block: var(--space-1) calc(-1 * var(--space-4)); text-align: start; }
+.drop-ways .sort-prompt { min-height: calc(var(--tap-crowded) + var(--space-2)); padding-inline: 0; border-top: 1px solid var(--color-line-soft); border-radius: var(--r-none); background: none; box-shadow: none; }
+.drop-ways .sort-prompt-text > :only-child { color: inherit; font-size: var(--text-md); }
+.drop-way > summary { list-style: none; cursor: pointer; }
+.drop-way > summary::-webkit-details-marker { display: none; }
+.drop-way > summary > .chevron { transition: rotate var(--dur-press) var(--ease-out); }
+.drop-way[open] > summary > .chevron { rotate: 90deg; }
+.drop-help-steps { display: grid; gap: var(--space-2); margin: 0; padding: 0 0 var(--space-4) calc(var(--space-12) + var(--space-4)); line-height: var(--leading); }
 
 /* that it is saved, and beside it the flower it makes (LoneFlower.tsx) */
 .saved-said { display: grid; gap: var(--space-4); }
@@ -283,10 +289,13 @@ label.btn {
 
 @media (prefers-reduced-motion: reduce) {
   .step.is-now::before, .many-come { animation: none; }
+  .drop-way > summary > .chevron { transition: none; }
 }
 
 /* The inbox (Inbox.tsx; assessment 1.33): statements sent by email or from the share sheet, waiting to be imported. */
-.inbox { display: grid; gap: var(--space-3); margin-block-start: var(--space-4); }
+.inbox-in { display: grid; gap: var(--space-3); padding-block: var(--space-1) var(--space-4); }
+.inbox-none { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.inbox-none > .btn { flex: none; }
 .inbox-drops { margin: 0; }
 .inbox-drop { display: grid; gap: var(--space-1); }
 .inbox-drop-ways, .inbox-ways, .inbox-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }

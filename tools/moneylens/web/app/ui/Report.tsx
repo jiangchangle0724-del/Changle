@@ -16,6 +16,7 @@ import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
 import { giveFile } from "./aside";
 import { amountText, moneyText, Note, Shell, spaced, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { Empty } from "./Empty";
 import { Figure } from "./figure";
 import { Chevron, MARK, Sign, signOf, Swatch } from "./glyphs";
 import { columnAt, useSize } from "./line";
@@ -329,7 +330,7 @@ export function Report({ vault, Year, at, remember, spent, back, review, locked,
     {!isDemo() && <SyncLine sync={sync} />}
     {!isDemo() && room.cache === "none" && <Note>{t("cacheNone")}</Note>}
     {problem && <Note tone="error">{t(problem)}</Note>}
-    {view.year === null ? <p class="lead">{t("reportEmpty")}</p> : <>
+    {view.year === null ? (isDemo() || sync !== "working") && <Empty like="entertainment" title={t("nothingYet")} why={t("reportEmpty")} /> : <>
       <div class="overview-head">
         <PeriodPick id="report-year" label="reportYear" value={view.year} periods={view.years} text={(y) => y} choose={setYear} before="reportYearBefore" after="reportYearAfter" />
         {view.currencies.some((c) => c.spending.months.filter((n) => n > 0).length > 1) && <button type="button" class="btn btn-primary report-story" aria-haspopup="dialog" onPointerDown={() => void Year.preload().catch(() => {})} onClick={() => void Year.preload().catch(() => {}).then(() => tell(true))}>

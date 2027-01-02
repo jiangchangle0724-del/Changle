@@ -21,11 +21,18 @@ export { useReactionLabel } from "./reactions";
 /* (a file of its own: the stamp and its glass come with the first game, not with the table: OnlineRoom.tsx) */
 
 export function NetPenaltyLayer() {
-  const { pens, dismissPen, me, nameOf, room, act, drank } = useRoom();
+  const { pens, dismissPen, me, nameOf, room, act, drank, now } = useRoom();
   const { ui, tr, lang, sound } = useStore();
   const custom = usePenaltyText().isCustom;
-  // (流氓十三张: one's own before anybody else's, or a phone could be watching while its owner owes a drink)
-  const pen = (room?.game?.id === "rogue" ? pens.find((p) => p.who.includes(me) && p.kind !== "safe") : undefined) ?? pens[0] ?? null;
+  // (流氓十三张: one's own before anybody else's, or a phone could be watching while its owner owes a drink; of the others' only the
+  // latest, or it could be showing who drank a card ago)
+  const own1st = room?.game?.id === "rogue";
+  const news = own1st ? pens.filter((p) => !p.who.includes(me) || p.kind === "safe") : [];
+  const pen = (own1st ? pens.find((p) => p.who.includes(me) && p.kind !== "safe") ?? news[news.length - 1] : pens[0]) ?? null;
+  const old = news.slice(0, -1).map((p) => p.id).join();
+  useEffect(() => {
+    if (old) old.split(",").forEach(dismissPen);
+  }, [old, dismissPen]);
   const penId = pen?.id ?? "";
   const [called, setCalled] = useState<string | null>(null);
   const [mineDone, setMineDone] = useState<string | null>(null);
@@ -159,7 +166,8 @@ export function NetPenaltyLayer() {
 
   /** They will do it later: the table needn't wait for it. */
   const later = () => {
-    if (rogue?.rest) act({ a: "g", g: { x: "enough", me: true } });
+    // (an older one, with another to come: the table goes on waiting for that)
+    if (rogue?.rest && now() >= rogue.rest.from - 300 && pens.filter((p) => p.who.includes(me)).length === 1) act({ a: "g", g: { x: "enough", me: true } });
     dismissPen(pen.id);
   };
   const next = rogue?.next;
