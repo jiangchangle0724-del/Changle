@@ -229,8 +229,8 @@ def skirt_w(v):
     out = zero(v)
     down = np.clip((F.HIP_Y + 0.050 - v[:, 1]) / 0.30, 0, 1)
     side = ramp(-0.110, 0.110, v[:, 0])
-    # (a raised knee lifts the front; behind, it goes on hanging from the hips)
-    k = 0.66 * down ** 0.8 * (0.40 + 0.60 * ramp(-0.080, 0.070, v[:, 2]))
+    # (a raised knee lifts the front; behind, it goes on hanging from the hips. It begins little by little: no corner in a jacket's edge there)
+    k = 0.66 * down ** 0.8 * ramp(-0.04, 0.24, down) * (0.40 + 0.60 * ramp(-0.080, 0.070, v[:, 2]))
     out[:, N["thR"]], out[:, N["thL"]], out[:, N["hips"]] = k * side, k * (1 - side), 1 - k
     return out
 

@@ -16,7 +16,7 @@ TORSO = ((-0.24, 0.76, -0.24), (0.24, 1.50, 0.24))
 
 def sewn(name, slot, make, hang="top", r=0.0016, over=0.0):
     """a piece made outright (tailor.py), as the lists of pieces have them. over: how far over the rest of its garment it lies where thighs
-    push both out (0 to 1: 4.8 mm)"""
+    push both out (0 to 1: 4.8 mm), or the garment's surface: each point then stays as far off that as it is"""
     got = []
 
     def made():
@@ -29,7 +29,8 @@ def sewn(name, slot, make, hang="top", r=0.0016, over=0.0):
 
     def told(v):
         """for the painter and the vertex program (teacher.ts): over; where its stitches are"""
-        return np.column_stack([np.zeros(len(v)), np.full(len(v), over), q, np.zeros(len(v))])
+        up = np.clip(over(v) / 0.0048, -0.85, 0.85) if callable(over) else np.full(len(v), over)
+        return np.column_stack([np.zeros(len(v)), up, q, np.zeros(len(v))])
 
     return (name, slot, T.near(made, r), tuple(v.min(0) - 0.01), tuple(v.max(0) + 0.01), 0.002, made, hang, told if over or len(got[0]) > 3 else None)
 
@@ -59,6 +60,8 @@ def longer(radii, by=0.05):
     return [*radii, (b + by, q + (q - p) / (b - a) * by)]
 
 
+SOFT = (0.0017, 0.0014, 0.0010, 0.0005, -0.0004)  # how far a turned in edge lies over its garment when no seam shows: it sinks into it again
+
 IN = 0.0024  # how much closer in a garment is under its own turned up edge, so none of it comes through as it bends
 
 
@@ -74,7 +77,7 @@ def narrowed(radii, wide):
     return [*radii[:-1], (b - wide + 0.0010, at(b - wide + 0.0010)), (b - wide + 0.0075, at(b - wide + 0.0075) - IN), (b, q - IN)]
 
 
-def turned_up(name, slot, S, edge, guess, wide, away, hang="top", lift=(0.0019, 0.0016, 0.0012, 0.0008), thick=0.0020, roll=0.0065, rib=None, n=72, rows=0, over=0.0, even=0):
+def turned_up(name, slot, S, edge, guess, wide, away, hang="top", lift=(0.0019, 0.0016, 0.0012, 0.0008), thick=0.0020, roll=0.0065, rib=None, n=72, rows=0, even=0):
     """an end turned in and sewn down: a band of the cloth itself, with a true edge, over where a garment stops (S: its surface as if it went
     on; edge: 0 where it's cut; guess: points near there, going round)"""
     def make():
@@ -90,7 +93,7 @@ def turned_up(name, slot, S, edge, guess, wide, away, hang="top", lift=(0.0019, 
         G[-1], N[-1] = G[0], N[0]
         return T.shell(G, N, lift, thick, roll=roll, rows=rows, slim=True)
 
-    q = sewn(name, slot, make, hang, over=over)
+    q = sewn(name, slot, make, hang, over=S)
     return (*q[:8], rib or q[8])
 
 
@@ -233,8 +236,8 @@ def side_folds(P, y0=1.130, deep=0.0032, seed=0.0):
     return deep * m * np.sin(w)
 
 
-def sleeve(P, s, radii, crease=0.0036, seed=0.0, end_folds=1.25):
-    """a sleeve round the arm: radii as (how far along, how thick); creased at the elbow, bunched at its end"""
+def sleeve(P, s, radii, crease=0.0036, seed=0.0, end_folds=1.25, past=0.0):
+    """a sleeve round the arm: radii as (how far along, how thick); creased at the elbow, bunched at its end. past: how far it goes on"""
     t, off, th = ARM[s](P)
     x, r = np.array(radii, dtype=np.float64).T
     g = np.interp(t, x, r)
@@ -242,7 +245,7 @@ def sleeve(P, s, radii, crease=0.0036, seed=0.0, end_folds=1.25):
         g = g + folds(t, th, F.UPPER_ARM, 0.075, crease, seed=seed)
         g = g + folds(t, th, x[-1] - 0.050, 0.060, crease * end_folds, tilt=0.9, turn=1.2, seed=seed + 1.7)
         g = g + folds(t, th, 0.060, 0.050, crease * 0.6, tilt=1.4, turn=-1.4, seed=seed + 4.1)
-    return smax(smax(off - g, t - x[-1], 0.006), x[0] - t, 0.010)
+    return smax(smax(off - g, t - x[-1] - past, 0.006), x[0] - t, 0.010)
 
 
 def hollow(P, s, radii, wall, deep, limb=ARM):
@@ -342,6 +345,18 @@ class Belt:
         far = -e[:, 2] / np.maximum(np.column_stack([np.sin(t), np.cos(t)]) @ e[:, :2].T, 1e-6)
         far = np.maximum(far.min(1) + 0.0004, self.r[:-1] if least else 0)
         self.r, self.k = np.append(far, far[0]), np.append(k, k[0])
+
+    def holds(self, f):
+        """whether a garment (its shape) is in under it, and not hanging over it"""
+        t = np.linspace(-np.pi, np.pi, 49)[:-1]
+        for y in (0.0, -0.6 * self.h, 0.6 * self.h):
+            P = round_of(f, t, self.mid + y, self.at, 0.05, 0.24)
+            q = np.hypot(P[:, 0] - self.at[0], P[:, 2] - self.at[1])
+            r, k = self.out(t)
+            on = (q > 0.0505) & (q < 0.2385)
+            if on.mean() > 0.6:
+                return np.median((q - r - k * y)[on]) < 0.6 * self.thick
+        return False
 
     def out(self, th):
         """how far out it is (its inner face), and how that changes with height"""
@@ -501,7 +516,7 @@ def undershirt(neck=0.0580, wide=0.070):
 def bottom(body, hem, wide=0.0200, name="hem"):
     """a loose top's lower edge, turned in and sewn"""
     a = np.linspace(-np.pi, np.pi, 73)[:-1]
-    return turned_up(name, "top", body, lambda P: hem - 0.0008 - P[:, 1], round_of(body, a, hem), wide, (0, 1, 0), n=76, rows=2, over=0.5)
+    return turned_up(name, "top", body, lambda P: hem - 0.0008 - P[:, 1], round_of(body, a, hem), wide, (0, 1, 0), n=76, rows=2)
 
 
 def tee(hem=0.862, sleeve_to=0.150, ease=0.012, flare=0.010, tight=False):
@@ -615,7 +630,7 @@ def welts(body, a, b, wide, slot="trim"):
     d = np.array([b[0] - a[0], b[1] - a[1]])
     o = np.array([d[1], -d[0]]) / np.hypot(*d) * wide / 2
     q = [(a[0] + o[0], a[1] + o[1]), (a[0] - o[0], a[1] - o[1]), (b[0] - o[0], b[1] - o[1]), (b[0] + o[0], b[1] + o[1])]
-    return sewn("welts", slot, lambda: T.both(T.plate(body, q, 0.0030, 0.0030, 4, 9, rows=1)))
+    return sewn("welts", slot, lambda: T.both(T.plate(body, q, 0.0030, 0.0030, 4, 9, rows=1), body))
 
 
 def sleeve_ends(body, radii, r):
@@ -631,7 +646,7 @@ def puffed(hem, **k):
     """a blouson's lower edge, turned in over its ribbed hem"""
     a = np.linspace(-np.pi, np.pi, 73)[:-1]
     on = lambda P: blouson(P, hem, cut=False, **k)
-    return turned_up("puff", "top", on, lambda P: hem + 0.0004 - P[:, 1], round_of(on, a, hem), 0.0155, (0, 1, 0), lift=(0.0014, 0.0015, 0.0013, 0.0008), n=90, rows=1, over=0.3)
+    return turned_up("puff", "top", on, lambda P: hem + 0.0004 - P[:, 1], round_of(on, a, hem), 0.0155, (0, 1, 0), lift=(0.0014, 0.0015, 0.0013, 0.0008), n=90, rows=1)
 
 
 def zip_pull(body, y):
@@ -653,7 +668,7 @@ def zip_sides(body, low, top):
     def make():
         fold = T.line(body, [(edge(y), y, front_of(body, edge(y), y)) for y in np.linspace(low - 0.003, top, 10)], 32)
         G, N = T.laid_out(body, fold, np.full((32, 1), 0.0066) * np.linspace(0, 1, 4), V(1, 0, 0))
-        return T.both(T.shell(G, N, 0.0016, 0.0024, roll=0.0080, rows=1, ends=(False, False)))
+        return T.both(T.shell(G, N, 0.0016, 0.0024, roll=0.0080, rows=1, ends=(False, False)), body)
 
     return sewn("zipsides", "metal", make)
 
@@ -745,17 +760,19 @@ def hoodie(pocket=True):
         d = smax(d, -ell(P, (0, 1.412, -0.106), (0.0620, 0.0560, 0.0260)), 0.014)
         return smax(d, -(np.maximum(np.abs(P[:, 0]) - 0.006 - 0.25 * np.maximum(0, P[:, 1] - 1.35), 0.03 - P[:, 2])), 0.010)
 
+    on = lambda P: blouson(P, low, 0.017, True, False, rib[2])
+
     def pouch():
         # from the ribbed hem up, its two sides cut aslant for the hands
         y = np.r_[low - 0.0008, 0.937, 0.946, 0.960, 0.975, 0.992, 1.008, 1.022, 1.038, 1.054, 1.064, 1.070]
         u = np.r_[-1, -0.96, -0.85, np.linspace(-0.66, 0.66, 7), 0.85, 0.96, 1]
         X, Y = np.meshgrid(u, y, indexing="ij")
         X = X * (0.112 - 0.75 * np.maximum(0, Y - 1.008))
-        return T.pinned(lambda P: blouson(P, low, 0.017, True, False, rib[2]), X, Y, 0.0036 + 0.0022 * (1 - np.abs(u[:, None]) ** 3), 0.0032, rows=2)
+        return T.pinned(on, X, Y, 0.0036 + 0.0022 * (1 - np.abs(u[:, None]) ** 3), 0.0032, rows=2)
 
     out = [("top", "top", f, *UPPER, 0.0034, 9600, "top", None), ("hood", "top", hood, (-0.17, 1.22, -0.22), (0.17, 1.48, 0.12), 0.0030, 3000, "hood", None), rib, *cuffs(r=0.0365)]
     if pocket:
-        out.append(sewn("pouch", "top", pouch, over=0.9))
+        out.append(sewn("pouch", "top", pouch, over=on))
     out += [puffed(low, ease=0.017, long=True, rib=rib[2]), *sleeve_ends(body, SL, 0.036)]
     dressed = lambda P: np.minimum(f(P), hood(P))
     for s in (1, -1):
@@ -791,11 +808,21 @@ def blazer(low=1.090, hem=0.800, shawl=True):
         down = 0.42 * np.maximum(0, low - 0.055 - y) ** 1.35 * 1.6
         return up + down
 
+    def edge(P, all_=True):
+        """past its front edge or its hem, which meet in a round corner: plus. all_: the front edge too where it's far over the hem"""
+        y = P[:, 1]
+        k = np.maximum(0, low - 0.055 - y)
+        e = (gapw(y) - np.abs(P[:, 0])) / np.sqrt(1 + np.where(y > low, 0.30, 0.907 * k**0.35) ** 2)
+        under = hem - y
+        return np.where(P[:, 2] > 0, smax(e if all_ else np.minimum(e, under + 0.070), under, 0.036), under)
+
+    limb = lambda P, s, past=0.0: sleeve(P, s, SL, 0.0026, seed=1.2 if s == "R" else 4.4, end_folds=0.6, past=past)
+
     def f(P):
         d = body(P)
         for s in "RL":
-            d = smin(d, sleeve(P, s, SL, 0.0026, seed=1.2 if s == "R" else 4.4, end_folds=0.6), 0.030)
-        d = smax(d, hem + 0.030 * ramp(0.05, 0.0, np.abs(P[:, 0])) * (P[:, 2] > 0) - P[:, 1], 0.005)
+            d = smin(d, limb(P, s), 0.030)
+        d = smax(d, edge(P, False), 0.005)
         # open: down to the shirt, and past the button away
         shirt = np.where(P[:, 1] > 0.90, tee_body(P) + 0.003, seat(P, 0.004) + 0.002)
         cut = np.maximum(np.maximum(np.abs(P[:, 0]) - gapw(P[:, 1]), 0.0 - P[:, 2]), -shirt)
@@ -824,27 +851,20 @@ def blazer(low=1.090, hem=0.800, shawl=True):
         P, N = T.settle(body.sleeved, np.array(cuffed))
         return T.joined(q, *[T.button(p + n * 0.0016, n, 0.0055) for p, n in zip(P, N)])
 
-    # its edges, turned in: down the front from the button, and round below from there to the middle of the back
-    below = lambda P: hem + 0.030 * ramp(0.05, 0.0, np.abs(P[:, 0])) * (P[:, 2] > 0)
-
     def edges():
-        y = np.linspace(low + 0.004, hem + 0.004, 16)
-        fold = T.line(body, [(gapw(k) + 0.0006, k, front_of(body, gapw(k) + 0.0006, k)) for k in y], 44)
-        G, N = T.laid_out(body, fold, np.full((44, 1), 0.0120) * np.linspace(0, 1, 4), V(1, 0, 0))
-        x = gapw(hem) + 0.0006
-        a = np.linspace(np.arctan2(x, front_of(body, x, hem + 0.002) + 0.004), np.pi, 41)
-        cut = lambda P: below(P) - 0.0008 - P[:, 1]
-        line = T.crossing(body, cut, round_of(body, a, hem + 0.001))
-        line = T.crossing(body, cut, T.evenly(line, 61), 4)
+        # its edges, turned in: down the front from the button, round the corner and on below to the middle of the back
+        down = [(gapw(k), k, front_of(body, gapw(k), k)) for k in np.linspace(low + 0.004, hem + 0.050, 30)]
+        a = np.linspace(np.arctan2(gapw(hem) + 0.030, front_of(body, gapw(hem) + 0.030, hem + 0.002)), np.pi, 60)
+        line = T.crossing(body, lambda P: edge(P) + 0.0006, T.evenly(np.concatenate([down, round_of(body, a, hem + 0.001)]), 200))
+        line = T.crossing(body, lambda P: edge(P) + 0.0006, T.evenly(line, 118), 4)
         line[-1, 0] = 0
-        H, M = T.laid_out(body, line, np.full((61, 1), 0.0150) * np.linspace(0, 1, 4), V(0, 1, 0))
-        H[-1, :, 0] = 0
-        up = np.array([0.0019, 0.0016, 0.0011, 0.0006])
-        return T.both(T.joined(T.shell(G, N, up, 0.0022, roll=0.0065), T.shell(H, M, up, 0.0022, roll=0.0065)))
+        G, N = T.laid_out(body, line, np.full((118, 1), 0.0170) * np.linspace(0, 1, 5), V(0.5, 0.5, 0))
+        G[-1, :, 0] = 0
+        return T.both(T.shell(G, N, SOFT, 0.0022, roll=0.0065), body)
 
     def flaps():
         x, y, k = 0.096, 0.948, 0.10
-        return T.both(T.plate(body, [(x - 0.034, y - 0.017 - 0.034 * k), (x + 0.032, y - 0.017 + 0.034 * k), (x + 0.034, y + 0.013 + 0.034 * k), (x - 0.034, y + 0.013 - 0.034 * k)], 0.0036, 0.0030, 9, 4, bulge=0.0012))
+        return T.both(T.plate(body, [(x - 0.034, y - 0.017 - 0.034 * k), (x + 0.032, y - 0.017 + 0.034 * k), (x + 0.034, y + 0.013 + 0.034 * k), (x - 0.034, y + 0.013 - 0.034 * k)], 0.0036, 0.0030, 9, 4, bulge=0.0012), body)
 
     def square():
         # a folded handkerchief's two points, out of the breast pocket; and the pocket's own welt
@@ -862,11 +882,14 @@ def blazer(low=1.090, hem=0.800, shawl=True):
         ("top", "top", f, *UPPER, 0.0032, 9800, "robe", None),
         sewn("lapels", "lapel", lapels),
         told("buttons", "button", closes, "top"),
-        sewn("edges", "top", edges, "robe", over=0.5),
+        sewn("edges", "top", edges, "robe", over=body),
+        # (the other front, seen where the two meet under the button)
+        sewn("lap", "top", lambda: T.plate(body, [(-0.0080, low - 0.070), (0.0080, low - 0.070), (0.0080, low + 0.002), (-0.0080, low + 0.002)], -0.0012, 0.0014, 3, 9)),
         sewn("flaps", "top", flaps),
         sewn("square", "trim", square, "chest"),
         sewn("welt", "top", welt, "chest"),
         *[wristband("cuff" + s, "inner", s, 0.500, 0.538, 0.0330, 0.0050) for s in "RL"],
+        *[limb_end("sleevehem" + s, "top", lambda P, s=s: smin(body(P), limb(P, s, 0.05), 0.030), ARM[s], SL[-1][0], SL[-1][1], 0.0170, lift=SOFT, thick=0.0022, n=48) for s in "RL"],
     ]
     return out, body
 
@@ -985,7 +1008,8 @@ def shirt(short=True, tucked=True, open_=False, shut=False):
 def waistcoat(over):
     """a cowboy's waistcoat, open: over a shirt's body"""
     def body(P):
-        return over.sleeved(P) - 0.0070
+        # (a little higher where the shirt's collar lies under it)
+        return over.sleeved(P) - 0.0070 - 0.0034 * ramp(0.130, 0.100, np.hypot(P[:, 0], P[:, 2] + 0.012)) * ramp(1.33, 1.37, P[:, 1])
 
     def hole(P, s):
         """an armhole: minus beyond its edge, which runs over the shoulder's end and lower under the arm"""
@@ -996,23 +1020,39 @@ def waistcoat(over):
         """how low it comes: two points in front"""
         return 0.964 - 0.10 * np.maximum(0, 0.06 - np.abs(np.abs(P[:, 0]) - 0.05)) * ramp(-0.01, 0.03, P[:, 2])
 
-    def f(P):
-        X = mirror(P)
-        d = np.maximum(body(P) + drawn_in(P[:, 1] - hem(P), 0.0115), -(over.sleeved(P) - 0.0010))
+    def beyond(P):
+        """past its front edge or its hem, which meet in a round corner: plus"""
         y = P[:, 1]
-        edge = 0.020 + 0.10 * np.maximum(0, y - 1.10) + 0.9 * np.maximum(0, 0.985 - y)
-        d = smax(d, -np.maximum(X[:, 0] - edge, -P[:, 2]), 0.004)
+        low = np.sqrt((0.983 - y) ** 2 + 0.008**2)
+        edge = 0.020 + 0.10 * np.maximum(0, y - 1.10) + 0.42 * (low + 0.983 - y)
+        slope = 0.10 * (y > 1.10) - 0.42 * (1 + (0.983 - y) / low)
+        below = hem(P) - y
+        return np.where(P[:, 2] > 0, smax((edge - np.abs(P[:, 0])) / np.sqrt(1 + slope**2), below, 0.020), below)
+
+    def f(P):
+        # (a little closer in under its bindings)
+        k = np.max([drawn_in(-beyond(P), 0.0115), *(drawn_in(hole(P, s), 0.0110) for s in "RL")], axis=0)
+        d = np.maximum(body(P) + k, -(over.sleeved(P) - 0.0010))
+        d = smax(d, beyond(P), 0.003)
         for s in "RL":
             d = smax(d, -hole(P, s), 0.003)
-        d = smax(d, hem(P) - y, 0.004)
         # (behind, straight across under the collar)
         return smax(d, -neck_hole(P, 0.0760, 1.352 + 0.046 * ramp(0.0, -0.045, P[:, 2])), 0.006)
 
     def bound():
-        # the binding down its front edges, and across the points at the hem
-        edge = lambda y: 0.020 + 0.10 * max(0.0, y - 1.10) + 0.9 * max(0.0, 0.985 - y)
-        fold = T.line(body, [(edge(y), y, front_of(body, edge(y), y)) for y in np.linspace(0.9592, 1.352, 16)], 52)
-        G, N = T.laid_out(body, fold, np.full((52, 1), 0.0110) * np.linspace(0, 1, 4), V(1, 0, 0))
+        # the binding: down a front edge, round the corner and along the hem to the middle of the back, in one
+        down = [(x, y, front_of(body, x, y)) for y in np.linspace(1.384, 0.990, 32) for x in [0.022 + 0.10 * max(0.0, y - 1.10)]]
+        a = np.linspace(np.arctan2(0.056, front_of(body, 0.056, 0.962)), np.pi, 60)
+        line = T.crossing(body, beyond, T.evenly(np.concatenate([down, round_of(body, a, 0.962)]), 160))
+        line = T.crossing(body, beyond, T.evenly(line, 240), 4)
+        line[-1, 0] = 0
+        # (close together where it turns)
+        s, c = T.lengths(line), T.lengths(line)[np.argmin(np.abs(line[:, 1] - 0.978) + (line[:, 2] < 0))]
+        at = np.concatenate([np.linspace(0, c - 0.012, 48)[:-1], np.linspace(c - 0.012, c + 0.034, 13)[:-1], np.linspace(c + 0.034, s[-1], 52)])
+        line = T.crossing(body, beyond, np.column_stack([np.interp(at, s, line[:, k]) for k in range(3)]), 4)
+        line[-1, 0] = 0
+        G, N = T.laid_out(body, line, np.full((len(line), 1), 0.0112) * np.linspace(0, 1, 4), V(0.5, 0.5, 0))
+        G[-1, :, 0] = 0
         # and round the armholes
         A, th = ARM["R"], np.linspace(-np.pi, np.pi, 49)[:, None]
         ring = T.crossing(body, lambda P: hole(P, "R"), A.a + (A.f * np.cos(th) + A.o * np.sin(th)) * np.where(np.sin(th) < 0, 0.085, 0.065))
@@ -1022,21 +1062,9 @@ def waistcoat(over):
         R, M = T.laid_out(body, ring, np.full((73, 1), 0.0110) * np.linspace(0, 1, 4), V(-1, 0, 0))
         R[-1], M[-1] = R[0], M[0]
         k = dict(roll=0.0060, rows=1, ends=(False, False))
-        return T.both(T.joined(T.shell(G, N, 0.0016, 0.0022, **k), T.shell(R, M, 0.0016, 0.0022, **k)))
+        return T.both(T.joined(T.shell(G, N, 0.0016, 0.0022, **k), T.shell(R, M, 0.0016, 0.0022, **k)), body)
 
-    def round_below():
-        # and along the lower edge, from one front edge round behind to the other
-        x = 0.0428
-        a = np.linspace(np.arctan2(x, front_of(body, x, 0.962) + 0.004), np.pi, 41)
-        cut = lambda P: hem(P) - 0.0010 - P[:, 1]
-        line = T.crossing(body, cut, round_of(body, a, 0.962))
-        line = T.crossing(body, cut, T.evenly(line, 61), 4)
-        line[-1, 0] = 0
-        G, N = T.laid_out(body, line, np.full((61, 1), 0.0115) * np.linspace(0, 1, 4), V(0, 1, 0))
-        G[-1, :, 0] = 0
-        return T.both(T.shell(G, N, 0.0017, 0.0022, roll=0.0065, rows=1, ends=(False, False)))
-
-    return [("vest", "vest", f, *TORSO, 0.0026, 5600, "vest", None), sewn("vesttrim", "trim", bound, "vest"), sewn("vesthem", "trim", round_below, "vest")]
+    return [("vest", "vest", f, *TORSO, 0.0026, 5600, "vest", None), sewn("vesttrim", "trim", bound, "vest")]
 
 
 def tang(hem=0.830, robe=False, tails=False):
@@ -1083,7 +1111,7 @@ def tang(hem=0.830, robe=False, tails=False):
         d = np.linalg.norm(np.maximum(g, 0), axis=1) + np.minimum(g.max(1), 0) - 0.0032
         return smax(d, -np.maximum(np.abs(q[:, 0]) - 0.0035 - 0.30 * np.maximum(0, q[:, 1]), -q[:, 2]), 0.004)
 
-    ys = [1.345, 1.270, 1.195, 1.120, 1.045, 0.970] if not robe else [1.345, 1.260, 1.175, 1.090]
+    ys = [1.345, 1.270, 1.195, 1.120, 1.045, 0.970] if not robe else [1.345, 1.272, 1.199]  # (none across the 财 on it)
     Z = lambda x, y: front_of(body, x, y) + 0.0030
     K = []
     for y in ys:
@@ -1391,6 +1419,37 @@ def loops(belt, angles, wide=0.0100, slot="pants"):
     return ("loops", slot, T.near(made, 0.0012), (-0.22, belt.mid - 0.05, -0.20), (0.22, belt.mid + 0.05, 0.20), 0.002, made, "hem", across)
 
 
+def buckled(belt, a=0.0210, b=0.0170, r=0.0055):
+    """a belt's buckle: a square ring with round corners, bent the way the belt goes, and the tongue across it"""
+    def made():
+        # round the ring, corner by corner; and round its bar, flat and rounded off
+        q = [(sx * (a - r) + r * np.cos(t), sy * (b - r) + r * np.sin(t), np.cos(t), np.sin(t)) for (sx, sy), k in zip(((1, 1), (-1, 1), (-1, -1), (1, -1)), range(4)) for t in (k + np.linspace(0, 1, 6)) * np.pi / 2]
+        x, y, nx, ny = np.array(q).T
+        th = np.arange(10) / 10 * 2 * np.pi
+        w, h = 0.0030 * np.sign(np.cos(th)) * np.abs(np.cos(th)) ** 0.6, 0.0021 * np.sign(np.sin(th)) * np.abs(np.sin(th)) ** 0.6
+        rim = belt.out(0.0)[0]
+        put = lambda X, Y, o: belt.place((X / (rim + belt.thick)).ravel(), Y.ravel(), (belt.thick + o).ravel()).reshape(*X.shape, 3)
+        X, Y, O = x[:, None] + nx[:, None] * w, y[:, None] + ny[:, None] * w, np.broadcast_to(0.0012 + h, (len(x), 10))
+        again = np.r_[np.arange(len(x)), 0]
+        ring_ = sheet_of(put(X, Y, O)[again], put(x[:, None], y[:, None], np.full((len(x), 1), 0.0012))[again], True)
+        # the tongue, from one side to lie on the other
+        u = np.linspace(-a - 0.0012, a + 0.0026, 9)
+        up = 0.0012 + 0.0022 * ramp(0.35, 0.95, np.linspace(0, 1, 9)) + 0.0010
+        k = np.cos(th) * 0.0019, np.sin(th) * 0.0015
+        X, Y, O = np.broadcast_to(u[:, None], (9, 10)), np.broadcast_to(k[0], (9, 10)) * np.r_[1, 1, 1, 1, 1, 1, 1, 0.9, 0.5][:, None], up[:, None] + k[1]
+        tongue = sheet_of(put(X, Y, O), put(u[:, None], np.zeros((9, 1)), up[:, None]), True)
+        return T.joined(ring_, tongue)
+
+    got = []
+
+    def once():
+        if not got:
+            got.append(made())
+        return got[0]
+
+    return ("buckle", "metal", T.near(once, 0.0016), (-0.05, belt.mid - 0.04, 0.05), (0.05, belt.mid + 0.04, 0.16), 0.002, once, "hem", None)
+
+
 def jeans(skinny=False, buckle=True, belted=True, tucked=False):
     """tucked: into boots"""
     f = trousers(LEG_SKINNY if skinny else LEG_TUCK if tucked else LEG_JEAN, crease=0.0034, gathered=False, low=1.6 if skinny or tucked else 0.9, open_=None if skinny or tucked else 0.0060)
@@ -1401,14 +1460,7 @@ def jeans(skinny=False, buckle=True, belted=True, tucked=False):
         belt = hoop("belt", "waist", HIP + 0.046, HIP + 0.082, 0.1335, 0.1000, 0.0052, -0.10)
         out += [belt, loops(belt[2].__self__, (0.62, -0.62, 1.72, -1.72, np.pi))]
     if buckle and belted:
-        b_ = belt[2].__self__
-
-        def b(P):
-            q = P - V(0, HIP + 0.064, b_.at[1] + b_.out(0.0)[0] + b_.thick - 0.0024)
-            d = rbox(q, (0, 0, 0.002), (0.0210, 0.0165, 0.0045), 0.0030)
-            return smax(d, -rbox(q, (0.002, 0, 0.004), (0.0135, 0.0100, 0.0060), 0.002), 0.001)
-
-        out.append(("buckle", "metal", b, (-0.04, HIP + 0.03, 0.06), (0.04, HIP + 0.10, 0.15), 0.0014, 420, "hem", None))
+        out.append(buckled(belt[2].__self__))
     if not skinny and not tucked:
         out += [("turnup" + s, "turnup", legband(s, 0.708, 0.752, 0.0640, 0.0060), tuple(F.AN[s] - 0.12), tuple(F.AN[s] + 0.14), 0.0024, 700, "shin" + s, None) for s in "RL"]
     return out
@@ -1491,7 +1543,7 @@ def sheet(fn, nu, nv, thick=0.0026):
     return V2, N2, np.concatenate([T, T[:, ::-1] + m, edge]).astype(np.int64)
 
 
-def skirt(hem=0.655, wide=0.255, pleats=22, deep=0.0085, tiers=1, y0=HIP + 0.070, under=HIP + 0.050):
+def skirt(hem=0.655, wide=0.255, pleats=22, deep=0.0085, tiers=1, y0=HIP + 0.070, under=HIP + 0.045):
     """a skirt: knife pleats, or tiers of frills; it hangs from the hips and goes with the thighs. under: where what's over its top ends (a band, a jacket's hem)"""
     top = 0.1262
     # (wider than deep; a tiered one, that begins narrow, goes out over the seat behind)
@@ -1547,7 +1599,11 @@ def skirt(hem=0.655, wide=0.255, pleats=22, deep=0.0085, tiers=1, y0=HIP + 0.070
             g = lambda u, w: at(np.interp(u * n, np.arange(n + 1), np.append(us, 1.0)) if np.all(u >= 0) else np.interp((u % 1.0) * n, np.arange(n + 1), np.append(us, 1.0)), w)
             return sheet(g, n, 9)
 
-    return [("skirt", "skirt", f, (-0.34, hem - 0.03, -0.30), (0.34, 1.0, 0.30), 0.0030, made, "skirt", None),
+    def held(v):
+        """for the vertex program (teacher.ts): what's under the band isn't pushed out through it"""
+        return np.column_stack([np.zeros(len(v)), -ramp(under - 0.048, under - 0.004, v[:, 1]), np.zeros((len(v), 3))])
+
+    return [("skirt", "skirt", f, (-0.34, hem - 0.03, -0.30), (0.34, 1.0, 0.30), 0.0030, made, "skirt", held),
             hoop("belt", "waist", HIP + 0.052, HIP + 0.092, 0.1268, 0.0975, 0.0055, -0.05),
             # (only what a kick shows: higher up the seat would come through the skirt as the hips bend)
             ("safety", "under", under_, (-0.22, 0.66, -0.18), (0.22, 1.0, 0.18), 0.0038, 1500, "pants", None)]
@@ -1654,23 +1710,24 @@ BLOOM = 5 * (2 * 15 + 9)  # the points of one of a garland's flowers, with the o
 def lei():
     """a garland of flowers"""
     rng = np.random.default_rng(3)
-    c = []
     body = lambda P: trunk(P, 0.016)
     skin = lambda P: smin(body(P), F.neck(P) - 0.0060, 0.020)
-    for i, k in enumerate(np.linspace(0, 1, 22)[:-1]):
-        a = k * 2 * np.pi
+    way = []
+    for a in np.linspace(0, 2 * np.pi, 241)[:-1]:
         f = np.cos(a)
         x = 0.098 * np.sin(a) * (1 - 0.10 * max(0, f))
         if f > 0.12:
             y = 1.372 - 0.142 * f ** 1.1
-            p = V(x, y, front_of(body, x, y, -0.06) + 0.011)
-        else:
-            # (behind, down on the back rather than in the neck)
+            way.append((x, y, front_of(body, x, y, -0.06)))
+        elif f < 0.02:
+            # (behind, down on the back rather than in the neck; what's between goes over the shoulder)
             z = 0.010 + (0.112 if f < 0 else 0.070) * f
             ys = np.linspace(1.46, 1.30, 500)
-            d = body(np.column_stack([np.full(500, x), ys, np.full(500, z)]))
-            p = V(x, ys[np.argmax(d < 0)] + 0.008, z)
-        c.append((p, rng.uniform(0, 2 * np.pi), i % 3))
+            way.append((x, ys[np.argmax(body(np.column_stack([np.full(500, x), ys, np.full(500, z)])) < 0)], z))
+    way = np.array(way + way[:1])
+    for _ in range(2):
+        way = T.evenly(T.settle(body, T.evenly(way, 200), 0.0095, 4)[0], 24)
+    c = [(p, rng.uniform(0, 2 * np.pi), i % 3) for i, p in enumerate(way[:-1])]
 
     def make(which):
         """each faces out, a little its own way; a second one tucked in behind it"""
@@ -1755,5 +1812,5 @@ def apron(body):
         return np.maximum(np.maximum(d, np.maximum(low - P[:, 1], P[:, 1] - top)), -P[:, 2])
 
     edge = []
-    told = lambda v: np.column_stack([np.zeros((len(v), 2)), edge[-1], np.full(len(v), T.ROWS[1]), np.zeros(len(v))])
+    told = lambda v: np.column_stack([np.zeros(len(v)), -ramp(0.878, 0.922, v[:, 1]), edge[-1], np.full(len(v), T.ROWS[1]), np.zeros(len(v))])
     return [("apron", "apron", f, (-0.26, 0.47, -0.05), (0.26, 0.98, 0.26), 0.0032, made, "skirt", told), hoop("apronband", "apron2", 0.926, 0.964, 0.1390, 0.1072, 0.0064, -0.05)]

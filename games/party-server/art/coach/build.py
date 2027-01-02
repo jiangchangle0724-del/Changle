@@ -20,6 +20,7 @@ import hats as T
 import quads
 import rig
 import shoes as S
+import tailor
 import hair as H
 from cloth import ARM, LEG
 from field import Field
@@ -106,12 +107,24 @@ def glove(who):
 
     def shape(P):
         y = (P - at) @ R[:, 1]
-        d = C.smax(f(P) - 0.0014, y - 0.0215, 0.0015)
-        # the edge, rolled
-        return C.smin(d, np.hypot(np.maximum(np.abs(f(P) - 0.0016) - 0.0012, 0), np.maximum(np.abs(y - 0.0180) - 0.0038, 0)) - 0.0011, 0.0016)
+        return C.smax(f(P) - 0.0014 + C.drawn_in(0.0220 - y, 0.0085) * 0.35, y - 0.0215, 0.0015)
+
+    def hem():
+        # its edge, turned in at the wrist
+        on, a = lambda P: f(P) - 0.0014, np.linspace(-np.pi, np.pi, 41)[:, None]
+        cut = lambda P: (P - at) @ R[:, 1] - 0.0220
+        ring = tailor.crossing(on, cut, at + R[:, 1] * 0.0220 + (R[:, 0] * np.cos(a) + R[:, 2] * np.sin(a)) * 0.030)
+        ring = tailor.crossing(on, cut, tailor.evenly(ring, 45), 4)
+        ring[-1] = ring[0]
+        G, N = tailor.laid_out(on, ring, np.full((45, 1), 0.0085) * np.linspace(0, 1, 4), -R[:, 1])
+        G[-1], N[-1] = G[0], N[0]
+        return tailor.shell(G, N, (0.0010, 0.0013, 0.0011, 0.0006), 0.0016, roll=0.0040, slim=True)[:3]
 
     lo, hi = v.min(0) - 0.006, v.max(0) + 0.006
-    return [Piece("handR", "glow", shape, lo, hi, 0.0017, 5200, HANG["handR"])]
+    band = Piece("handhem", "glow", None, lo, hi, 0.0017, 0, HANG["handR"])
+    made = hem()
+    band.made, band.f = lambda: made, tailor.near(lambda: made, 0.0014)
+    return [Piece("handR", "glow", shape, lo, hi, 0.0017, 4700, HANG["handR"]), band]
 
 
 def shoes(kind):
@@ -164,6 +177,10 @@ def garments(list_, chains, fitted):
         if callable(n):
             p.made = n
         out.append(p)
+    belts = [(name, f.__self__) for name, _, f, *_ in list_ if isinstance(getattr(f, "__self__", None), C.Belt)]
+    for p in out:
+        if p.slot in ("top", "inner", "pants", "skirt") and (p.made is None or p.name == "skirt"):
+            p.belts = [b for name, b in belts if b.holds(p.f)]
     return out
 
 

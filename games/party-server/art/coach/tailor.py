@@ -187,11 +187,17 @@ def whole(v, n, t):
     return v, n, t[np.linalg.norm(f, axis=1) > 2e-10]
 
 
-def both(s):
-    """a sheet and its mirror image"""
+def both(s, S=None):
+    """a sheet and its mirror image; S: what it lies on, whose creases aren't the same on both sides: as far off it there as here"""
     v, n, t, *q = s
     m = np.array([-1.0, 1, 1])
-    return np.concatenate([v, v * m]), np.concatenate([n, n * m]), np.concatenate([t, t[:, ::-1] + len(v)]), *(np.concatenate([x, x]) for x in q)
+    w = v * m
+    if S is not None:
+        high = S(v)
+        for _ in range(4):
+            g, k = grad(S, w, 0.0012)
+            w = w - g * ((S(w) - high) / np.maximum(k, 0.4))[:, None]
+    return np.concatenate([v, w]), np.concatenate([n, n * m]), np.concatenate([t, t[:, ::-1] + len(v)]), *(np.concatenate([x, x]) for x in q)
 
 
 def joined(*sheets):
