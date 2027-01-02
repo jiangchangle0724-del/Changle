@@ -252,7 +252,7 @@
   - 老师的眼睛（跨年夜）：头跟着舞步转，眼睛一直看着镜头（`teacher.ts` 的 `watchedFrom`），头转过去很多才跟着走；偶尔瞟一眼别处，时间短了。
   - 电视右上角那四张小图（跨年夜）：以前固定拍第 1、3、5、7 拍，拍手的动作四张都是张开的手；现在每两拍挑一张手停住、和旁边那张最不一样的（`stage/moments.ts`），「接下来」放最像这个动作的那一张。名字太长就写小一点，不再切掉一半（`hud.tsx` 的 `fit`）。
   - 手机选歌（跨年夜）：舞都编完整以后，「简单」说明不了什么（Macarena 2 个动作，Can't Stop 26 个），所以点开一首歌写的是有几个动作，8 个以内写「好学」；这样的歌单独一排「几个动作跳到底 · 第一次跳选这里」（Macarena、Cupid Shuffle、Ketchup）。打分的难度没动。
-  - 换下来的动作：`gangnam-strut`、`apt-rlr-clap`、`apt-climb`、`apt-headphones`、`gee-groove`、`aini-skip-turn`、`dyn-head`、`gj-sway`、`gj-step`、`gm-snap`、`hc-look`、`hc-float`、`hc-bounce`、`zx-swing`、`zx-travel-clap`、`zx-flower`、`zx-reach-pull`、`ny-ribbon`、`ny-crane`、`gj-bloom`（`gj-beckon` 没录过音），还有 `apt-drum`、`gee-shy`、`aini-wings`、`hc-dream`、`hc-where`、`hc-hero` 的旧录音（动作还在，只是不教了，词也变了）；`assets/voice/` 里它们的 mp3 还留着，没人用，删要 Steve 点头（`tests/lesson.test.ts` 的 `old` 是这张单子）。
+  - 换下来的动作：`gangnam-strut`、`apt-rlr-clap`、`apt-climb`、`apt-headphones`、`gee-groove`、`aini-skip-turn`、`dyn-head`、`gj-sway`、`gj-step`、`gm-snap`、`hc-look`、`hc-float`、`hc-bounce`、`zx-swing`、`zx-travel-clap`、`zx-flower`、`zx-reach-pull`、`ny-ribbon`、`ny-crane`、`gj-bloom`（`gj-beckon` 没录过音），还有 `apt-drum`、`gee-shy`、`aini-wings`、`hc-dream`、`hc-where`、`hc-hero` 的旧录音（动作还在，只是不教了，词也变了）；它们的录音（25 个动作，48 个 mp3）2027-01-01 晚上 Steve 点头后删了。以后换下来的动作，录音跟着代码一起删。
 
 ## 现在
 
