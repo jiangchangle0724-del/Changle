@@ -92,6 +92,22 @@ export default async (h) => {
   h.check(await at("home"), "and the edge leads back from them");
   h.check(await h.until(`Math.abs(scrollY - ${was}) < 3`, 4000), `to where the home was left (${was})`);
 
+  // ---- a place in the bar, pressed while the screen before it is still on its way in (slowed down here, to have the time), counts
+  const slowly = (on) => h.js(`(["--dur-push", "--dur-tab"].forEach((name) => document.documentElement.style.setProperty(name, ${JSON.stringify(on ? "6s" : "")})), 1)`);
+  const here = (where, ms) => h.until(`document.querySelector(".page")?.dataset.at === ${JSON.stringify(where)}`, ms);
+  await h.js("(document.querySelector('.spend-pick').scrollIntoView({ block: 'center', behavior: 'instant' }), 1)");
+  await h.wait(700);
+  await slowly(true);
+  await h.tap(".spend-pick");
+  await here("ledger", 6000);
+  await h.wait(700);
+  const under = await h.js(`(() => { const r = document.querySelector(".nav-home").getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.tagName; })()`);
+  await h.tap(".nav-home");
+  h.check(await here("home", 4000), `a tab pressed while a category is still coming in counts (under the finger: ${under})`);
+  await slowly(false);
+  await at("home");
+  await still();
+
   // ---- 记一笔, over the keyboard
   await h.tap(".nav-home");
   await h.until("scrollY === 0", 6000);

@@ -10,8 +10,8 @@ export default async (h) => {
   const look = async (name, first = 4) => { await h.wait(first * 1000); await h.shot(`${name}-1`); await h.wait(4000); await h.shot(`${name}-2`); h.say(`${name}: the page says`, await answers()); };
   const ways = {
     "pulled down": () => h.glass({ do: "pull", x: 200, y: 110, tx: 200, ty: 820, s: 0.05, speed: 1800, end: 0 }),
-    "at the top right": () => h.glass({ do: "tap", x: 372, y: 84 }),
-    "at the top left": () => h.glass({ do: "tap", x: 30, y: 84 }),
+    "pressed above it": () => h.glass({ do: "tap", x: 200, y: 130 }),
+    "at the top left": () => h.glass({ do: "tap", x: 38, y: 84 }),
   };
   const back = async (name, ...how) => { for (const way of how) { await ways[way](); await h.wait(2500); await h.shot(`${name}-${way.replace(/ /g, "-")}`); h.say(`${name}, ${way}: the page says`, await answers()); } };
 
@@ -26,10 +26,10 @@ export default async (h) => {
   await middle("[aria-labelledby=privacy-export] .btn");
   await h.tap("[aria-labelledby=privacy-export] .btn", 0);
   await look("csv");
-  await back("csv", "pulled down", "at the top right");
+  await back("csv", "pressed above it");
   await h.tap("[aria-labelledby=privacy-export] .btn", 1).catch((e) => h.say(String(e).split("\n")[0]));
   await look("json");
-  await back("json", "pulled down", "at the top right");
+  await back("json", "pressed above it");
 
   // a picture of the month's flower
   await h.js("(document.querySelector('.nav-home').click(), 1)").catch(() => undefined);
@@ -42,10 +42,8 @@ export default async (h) => {
   await middle(".keep-acts .btn");
   await h.tap(".keep-acts .btn", 0).catch((e) => h.say(String(e).split("\n")[0]));
   await look("share");
-  await back("share", "pulled down");
-  await h.tap(".keep-acts .btn", 1).catch((e) => h.say(String(e).split("\n")[0]));
-  await look("picture-saved");
-  await back("picture-saved", "pulled down", "at the top right");
+  await back("share", "pressed above it");
+  h.say("ways to keep the picture here:", await h.js("document.querySelectorAll('.keep-acts .btn').length").catch((e) => String(e)));
   await h.js("(document.querySelector('dialog[open] .hero-head button')?.click(), 1)").catch(() => undefined);
 
   // words on a page of their own
@@ -55,5 +53,5 @@ export default async (h) => {
   await middle("a[href='/licences.txt']");
   await h.tap("a[href='/licences.txt']").catch((e) => h.say(String(e).split("\n")[0]));
   await look("words");
-  await back("words", "at the top left", "at the top right");
+  await back("words", "at the top left");
 };

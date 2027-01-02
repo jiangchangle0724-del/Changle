@@ -22,7 +22,28 @@ export function dateText(at: number): string {
 /** The time of day alone, where the day is already said. */
 export const timeText = (at: number): string => new Intl.DateTimeFormat(getLang() === "zh" ? "zh-CN" : "en-CA", { hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(at));
 
-/** Hand a file made on this device to the browser, then release its temporary URL. */
+/** An iPhone's or an iPad's app on the home screen: no other browser says it this way. */
+export const installed = (): boolean => (navigator as Navigator & { standalone?: boolean }).standalone === true;
+
+/**
+ * Hands a file made on this device to the person. False: they put it away again, and have nothing. A browser takes it as a
+ * download. An iPhone's app on the home screen has none: it leaves the page for another that shows the file's name and little
+ * else. There the phone's own sheet takes it, over the page: into 文件, a mail, a chat.
+ */
+export async function giveFile(text: string, name: string, type: string): Promise<boolean> {
+  const file = installed() ? new File([text], name, { type }) : null;
+  if (file && navigator.canShare?.({ files: [file] })) try {
+    await navigator.share({ files: [file] });
+    return true;
+  } catch (error) {
+    if ((error as Error).name === "AbortError") return false;
+    // (the sheet was not to be had: as a download, then)
+  }
+  downloadText(text, name, type);
+  return true;
+}
+
+/** Hands it to the browser, then releases its temporary URL. (A day for the calendar always goes this way: an iPhone has a sheet of its own for one) */
 export function downloadText(text: string, name: string, type: string): void {
   const url = URL.createObjectURL(new Blob([text], { type }));
   const link = document.createElement("a");

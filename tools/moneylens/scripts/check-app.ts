@@ -2284,6 +2284,28 @@ try {
   assert.deepEqual(exportedSettings.accounts.map((a: { name: string }) => a.name).sort(), ["Maple 支票", "Maple 信用卡", "Cedar 支票", "Cedar 信用卡"].sort());
   assert.ok(exportedSettings.categories.some((c: { id: string }) => c.id === "fees"));
   assert.deepEqual(exportedSettings.rules, []); assert.deepEqual(exportedSettings.aliases, []);
+  // (an iPhone's app on the home screen has no downloads, and would leave the page for one: the phone's own sheet takes the
+  // file, over the page. Put away again nothing was given, and nothing is noted or told)
+  const sheet = (puts: boolean): Promise<void> => page.evaluate(`(() => {
+    window.given = [];
+    for (const [name, value] of Object.entries({ standalone: true, canShare: () => true,
+      share: async ({ files: [file] }) => { window.given.push(file.name); if (${puts}) throw new DOMException("put away", "AbortError"); } })) Object.defineProperty(navigator, name, { configurable: true, value });
+  })()`);
+  let fetched = 0;
+  const counted = (): void => void fetched++;
+  page.on("download", counted);
+  await sheet(true);
+  await page.getByRole("button", { name: "导出交易（CSV）", exact: true }).click();
+  await until(page, "window.given.length === 1", "the phone's sheet takes the file");
+  await new Promise((done) => setTimeout(done, 300));
+  await toldOfExports(toldBeforePrivacy, 2, "a file that was put away again");
+  await sheet(false);
+  await page.getByRole("button", { name: "导出交易（CSV）", exact: true }).click();
+  await toldOfExports(toldBeforePrivacy, 3, "the phone's sheet");
+  assert.match(await page.evaluate<string>("window.given.join()"), /^moneylens-transactions-\d{4}-\d{2}-\d{2}\.csv$/);
+  assert.equal(fetched, 0, "and no download beside it");
+  page.off("download", counted);
+  await page.evaluate("for (const name of ['standalone', 'canShare', 'share']) delete navigator[name]");
   // each export is a record of the vault now (C26): it is sent with the rest, and the files are still made as before
   for (let tries = 0; times("sync/push") === settledPushes; tries++) {
     assert.ok(tries < 200, "never: the records of the exports were sent");

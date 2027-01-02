@@ -7,6 +7,7 @@ import { meaningOf } from "../../../src/app/yearstory";
 import type { MonthSum } from "../../../src/app/month";
 import { getLang, t, type Key } from "../i18n";
 import type { Stage } from "./bloomstage";
+import { installed } from "./aside";
 import { categoryClass } from "./category";
 import { monthName } from "./charts";
 import { amountText, useLang } from "./common";
@@ -85,7 +86,8 @@ export function Keep({ stage, whose, large, beside, trip, meaning, spending, net
     <label class="check keep-figures"><input type="checkbox" checked={figures} onChange={(e) => setFigures(e.currentTarget.checked)} /><span>{t("yearAmounts")}</span></label>
     <div class="keep-acts">
       {shares && <button type="button" class="btn btn-primary btn-lg" disabled={!flower} onClick={() => void send()}>{t("yearShare")}</button>}
-      <button type="button" class={shares ? "btn btn-quiet btn-lg" : "btn btn-primary btn-lg"} disabled={!flower} onClick={() => void save()}>{t("yearSave")}</button>
+      {/* (an iPhone's app on the home screen has no downloads, see `giveFile`: there the sheet has 存储图像 itself) */}
+      {!(shares && installed()) && <button type="button" class={shares ? "btn btn-quiet btn-lg" : "btn btn-primary btn-lg"} disabled={!flower} onClick={() => void save()}>{t("yearSave")}</button>}
     </div>
   </>;
 }
