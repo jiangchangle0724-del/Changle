@@ -1,7 +1,7 @@
 import UIKit
 import XCTest
 
-/// A finger on the simulated iPhone, for any page (../../ios_touch.mjs). It presses, holds and pulls where it's told to,
+/// A finger on the simulated iPhone, for any page (../../ios_touch.mjs). It presses, holds, pulls and pinches where it's told to,
 /// in points on the glass, and knows nothing of the page: the page says where its buttons are (../../ios_hand.mjs).
 /// Looking for them from here, through the phone's accessibility, took minutes a button on a Mac this slow, or never came
 /// back (打碟's chat found that out, Dec 24, and that a plain socket gets through to the Mac where a request doesn't).
@@ -81,6 +81,8 @@ final class Finger: XCTestCase {
         let icon = glass.icons[want["name"] as? String ?? ""].firstMatch
         if icon.waitForExistence(timeout: 120) { icon.tap() }
       case "pull": here.press(forDuration: number("s"), thenDragTo: place(number("tx"), number("ty")), withVelocity: XCUIGestureVelocity(rawValue: CGFloat(number("speed"))), thenHoldForDuration: number("end"))
+      // (two fingers about the middle of the glass: apart for a scale over 1, together for less, which goes at a speed under 0)
+      case "pinch": glass.pinch(withScale: CGFloat(number("scale")), velocity: CGFloat(number("speed")))
       default: break
       }
       _ = ask("/__did", ["id": id])
