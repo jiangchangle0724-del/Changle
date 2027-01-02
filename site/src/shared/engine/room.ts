@@ -924,7 +924,7 @@ export class RoomEngine {
         pen.drank.push(pid);
         this.event({ k: "drank", pid, pen: pen.id });
         this.out.persist = true;
-        if (d.game && this.gameDef()?.def.drank?.(d.game.s, pid, this.api())) this.out.changed = true;
+        if (d.game && this.gameDef()?.def.drank?.(d.game.s, pid, this.api(), pen.at)) this.out.changed = true;
         return;
       }
       case "buddy": {
@@ -1296,8 +1296,7 @@ export class RoomEngine {
         continue;
       }
       if (ready.key.startsWith("pen:")) {
-        const p = ready.data as { who: string[]; kind: PenaltyKind; note?: T; buddy?: string; say?: T; times?: number; much?: T; glass?: [number, number]; quiet?: boolean };
-        this.penalty(p.who, p.kind, p.note, { buddy: p.buddy, say: p.say, times: p.times, much: p.much, glass: p.glass, quiet: p.quiet });
+        this.lands(ready.data);
         continue;
       }
       if (ready.key.startsWith("g:")) {
@@ -1520,6 +1519,12 @@ export class RoomEngine {
     this.out.persist = true;
   }
 
+  /** A penalty that was given a while to wait. */
+  private lands(data: unknown) {
+    const p = data as { who: string[]; kind: PenaltyKind; note?: T; buddy?: string; say?: T; times?: number; much?: T; glass?: [number, number]; quiet?: boolean };
+    this.penalty(p.who, p.kind, p.note, { buddy: p.buddy, say: p.say, times: p.times, much: p.much, glass: p.glass, quiet: p.quiet });
+  }
+
   /** Everyone where they really sit: `order` is all the players, as a clock goes round the table. */
   private sit(order: string[]) {
     const d = this.d;
@@ -1587,6 +1592,12 @@ export class RoomEngine {
       next: (after, among) => step(after, among, 1),
       prev: (before, among) => step(before, among, -1),
       penalty: (who, kind, note, opts) => this.penalty(who, kind, note, opts),
+      land: () => {
+        const waiting = this.d.timers.filter((x) => x.key.startsWith("pen:")).sort((p, q) => p.at - q.at);
+        if (!waiting.length) return;
+        this.d.timers = this.d.timers.filter((x) => !waiting.includes(x));
+        waiting.forEach((x) => this.lands(x.data));
+      },
       fx: (fx, pid, data) => this.fx(fx, pid, data),
       won: (pids) => {
         const p = this.d.play;

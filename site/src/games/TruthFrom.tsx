@@ -136,7 +136,8 @@ export const LAND_COUNT = countries(Object.values(LANDS).map((l) => l.flag));
 /** ...for the line above the button. */
 export const worldSays = (lang: Lang) => (lang === "zh" ? `${LAND_COUNT} 国玩法` : `cards from ${LAND_COUNT} countries`);
 
-const PLACE = Object.fromEntries(Object.values(LANDS).map(({ flag, ...place }) => [flag, place]));
+// (a part of a country has its flag too, and comes after it: the country's own name is the one that stays)
+const PLACE = Object.fromEntries(Object.values(LANDS).filter((l) => l.flag !== LANDS.online.flag).reverse().map(({ flag, ...place }) => [flag, place]));
 
 /** 结算: how many countries tonight's cards came from, and their flags. As many as fit on one line (`most`). */
 export function TruthBeen({ been, lang, most }: { been: string[]; lang: Lang; most: number }) {
