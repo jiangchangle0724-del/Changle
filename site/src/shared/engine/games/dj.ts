@@ -105,6 +105,7 @@ function fresh(set: number): RoomState {
     danmuAt: {},
     dancer: true,
     closerAt: 0,
+    walks: false,
     wearAt: 0,
     wear: 0,
     sfxAt: {},
@@ -149,6 +150,7 @@ function norm(s: RoomState): RoomState {
   s.danmuAt ??= {};
   s.dancer ??= true;
   s.closerAt ??= 0;
+  s.walks ??= false;
   s.wearAt ??= 0;
   s.wear ??= 0;
   s.sfxAt ??= {};
@@ -1529,6 +1531,7 @@ export const dj: GameDef<RoomState> = {
         next.danmuN = s.danmuN;
         next.dancer = s.dancer;
         next.wear = s.wear;
+        next.walks = s.walks;
         next.autoNext = s.autoNext;
         next.first = s.first;
         next.plan = s.plan;
@@ -1689,7 +1692,7 @@ export const dj: GameDef<RoomState> = {
       }
       case "closer":
         // 叫她过来 (Jan 1): she walks up to the glass; the big screen knows whether she can just now
-        if (!s.dancer || !playing(s.phase) || api.now - s.closerAt < CLOSER.gapMs) return api.quiet();
+        if (!s.dancer || !s.walks || !playing(s.phase) || api.now - s.closerAt < CLOSER.gapMs) return api.quiet();
         s.closerAt = api.now;
         api.fx("closer", pid);
         return;
@@ -1763,6 +1766,13 @@ export const dj: GameDef<RoomState> = {
           resets: s.speaker.resets + Math.round(resets),
           seconds: s.speaker.seconds + Math.round(seconds),
         };
+        return true;
+      }
+      case "walks": {
+        // the dancer's walk up to the glass: what this screen can show
+        const can = g.can === true;
+        if (!fromSpeaker(s, sid, api) || s.walks === can) return false;
+        s.walks = can;
         return true;
       }
       case "grid": {
@@ -2252,6 +2262,7 @@ export const dj: GameDef<RoomState> = {
       danmuOn: s.danmuOn,
       dancer: s.dancer,
       closer: s.closerAt,
+      walks: s.walks,
       wear: s.wear,
       autoNext: s.autoNext,
       boil: s.boil,
