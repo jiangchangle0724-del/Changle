@@ -1,5 +1,5 @@
 # 打碟's dancer (site/scripts/dj-dancer/film/): a film of her is hundreds of pictures drawn ahead by Blender, ten seconds each
-# on two cores. This draws them on sixteen of GitHub's machines at once, in minutes (a walk up to the glass, drawn bigger: half an hour). For dances whose motion may be passed on
+# on two cores. This draws them on ten of GitHub's machines at once (the other ten are for everybody else's checks), a dance in minutes, a walk up to the glass, drawn bigger, in half an hour. For dances whose motion may be passed on
 # (film/dances/, MIT) in clothes that need nothing of her own work on Steve's side (not the silk gown): the rest is drawn where
 # their files are. Push a branch named claude/dj-draw-… with film/draw.json saying which films (`{"films": ["sway"]}`, as in
 # film/films.json); with `"only": "20,206"` just those frames of each, as pictures to look at (the artifact `stills`). The finished files are the run's artifact `films` (`gh run download`). Free on a public repository.
@@ -72,8 +72,9 @@ jobs:
     timeout-minutes: 350
     strategy:
       fail-fast: false
+      max-parallel: 10
       matrix:
-        k: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+        k: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     steps:
       - uses: actions/checkout@v5
         with:
@@ -88,7 +89,7 @@ jobs:
         with:
           name: take
           path: dj-film
-      - run: python3 make.py ${{ needs.take.outputs.films }} --draw ${{ matrix.k }}/16 ${{ needs.take.outputs.only && format('--only {0}', needs.take.outputs.only) || '' }} | grep -v "Saved\|^$"
+      - run: python3 make.py ${{ needs.take.outputs.films }} --draw ${{ matrix.k }}/20 ${{ needs.take.outputs.only && format('--only {0}', needs.take.outputs.only) || '' }} | grep -v "Saved\|^$"
       - uses: actions/upload-artifact@v5
         with:
           name: frames-${{ matrix.k }}
