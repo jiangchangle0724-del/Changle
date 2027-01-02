@@ -859,7 +859,8 @@ def tang(hem=0.830, robe=False, tails=False):
         for s in "RL":
             d = smin(d, sleeve(P, s, SL, 0.0026, seed=1.9 if s == "R" else 4.9, end_folds=0.5), 0.032)
         d = smax(d, hem - P[:, 1], 0.004)
-        d = smax(d, -np.maximum(body(P) + 0.0060, P[:, 1] - hem - 0.10), 0.003)
+        # (hollow from its hem up: a robe's far enough that a raised knee doesn't push the top of the hollow out under the hem)
+        d = smax(d, -np.maximum(body(P) + 0.0060, P[:, 1] - hem - (0.33 if robe else 0.10)), 0.003)
         for s in "RL":
             d = smax(d, -hollow(P, s, SL, 0.0060, 0.050), 0.003)
         # slits at the sides

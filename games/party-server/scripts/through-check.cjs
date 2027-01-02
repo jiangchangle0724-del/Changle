@@ -16,8 +16,8 @@ const UNDER = new Set(["pants", "skin", "inner", "sock", "top", "skirt", "vest"]
 const OVER = new Set(["top", "vest", "skirt", "apron", "sash", "rib", "waist", "trim", "inner", "pants"]);
 /** what's meant to show like that: a shirt between a jacket's fronts, a sock between a trouser leg and a shoe, a kimono through the loops of its bow */
 const MEANT = { "suit-b": ["inner in top", "sock in pants"], "fedora-b": ["inner in top", "sock in pants"], "waiter-b": ["sock in pants"], "kimono-g": ["top in waist", "top in trim", "skin in waist", "inner in trim"] };
-/** a hand in front of a jacket is an island of skin too, but a bigger one (pixels) */
-const HAND = 40;
+/** skin under these would be a hole; in front of a jacket it's a hand (under it there's none: bare.py cuts it away) */
+const ON_SKIN = new Set(["skirt", "pants", "apron"]);
 
 (async () => {
   const js = (await esbuild.build({ entryPoints: [path.join(root, "art/through.ts")], bundle: true, format: "iife", write: false, logLevel: "warning", absWorkingDir: root })).outputFiles[0].text;
@@ -49,7 +49,7 @@ const HAND = 40;
       for (let song = songs.shift(); song; song = songs.shift()) {
         const { suit, found } = await p.evaluate((s) => window.scan(s, [1, 3.5, 6], [0, 180]), song);
         const meant = MEANT[suit] ?? [];
-        const out = found.filter(([, , , what, where, big]) => UNDER.has(what) && OVER.has(where) && !meant.includes(`${what} in ${where}`) && !(what === "skin" && where !== "skirt" && big > HAND));
+        const out = found.filter(([, , , what, where]) => UNDER.has(what) && OVER.has(where) && !meant.includes(`${what} in ${where}`) && (what !== "skin" || ON_SKIN.has(where)));
         // (a few pixels once or twice in a dance is a fold seen on edge)
         const real = out.filter((i) => i[5] >= 20);
         bad += real.length;

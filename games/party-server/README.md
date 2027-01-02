@@ -594,7 +594,9 @@ Everybody's models are made by code, in Python 3.11 (`pip install bpy numpy pill
 * **The players** (`art/*.py`, Blender): `python art/pack.py` models, rigs, dresses and packs them all
   into `assets/dancer/dancer.gz` in about 6 minutes.
 
-After either, `npm test`, then redraw the pictures (`node scripts/covers.cjs`, `node scripts/share.cjs`).
+After either, `npm test`, then redraw the pictures (`node scripts/covers.cjs`, `node scripts/share.cjs`). After a change to the
+teachers' clothes or bodies, `node scripts/through-check.cjs` too (no Worker, ten minutes; a song's name for only that one): it looks at
+every move of every dance from the front and from behind for anything worn underneath that comes through what's over it.
 
 ## Live
 
