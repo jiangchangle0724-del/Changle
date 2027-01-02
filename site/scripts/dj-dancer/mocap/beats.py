@@ -16,7 +16,8 @@ from scipy.signal import butter, sosfiltfilt, stft
 from onto import Dancer
 # the dance: whose recording, the second its film begins, the tempo it was filed at, how many of those beats were filmed, its real tempo (about), its bounce (from, to a minute), how much the stops count against the bounce
 FILMED = {'sway': ('rb-f_dancing_affective', 8.0, 100.0, 32, 112, None, 0), 'silly': ('rb-f_dancing_silly', 7.495, 104.4, 32, 107.5, (85, 135), .5), 'cool': ('rb-f_dancing_cool', 4.041, 147.5, 32, 147, (120, 175), .5),
-          'fierce': ('rb-f_dancing_aggressive', 3.515, 153.5, 40, 154, (125, 185), .5), 'calm': ('rb-f_dancing_neutral', 3.953, 67.0, 16, 67.4, (50, 95), 0), 'tender': ('rb-m_dancing_sexy', 3.391, 68.6, 16, 68, (52, 90), .5)}
+          'fierce': ('rb-f_dancing_aggressive', 3.515, 153.5, 40, 154, (125, 185), .5), 'calm': ('rb-f_dancing_neutral', 3.953, 67.0, 16, 67.4, (50, 95), 0), 'tender': ('rb-m_dancing_sexy', 3.391, 68.6, 16, 68, (52, 90), .5),
+          'melt': ('rb-m_dancing_sexy', 3.391, 68.6, 24, 68, (52, 90), .5)}
 AFTER = dict(hips=-.003, feet=-.078, stop=.019); NEAR = .045
 BODY = ['Hips', 'Spine2', 'Head', *(s+b for s in ('Left', 'Right') for b in ('Arm', 'ForeArm', 'Hand', 'Leg', 'Foot', 'ToeBase'))]
 def does(m, a, z):
