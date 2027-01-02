@@ -35,7 +35,6 @@ export default async (h) => {
   await h.js(`(fetch("${AWAY}/knock", { method: "POST", credentials: "include" }).then((r) => r.json()).then((j) => (document.title = j.nonce), (e) => (document.title = String(e))), 1)`);
   await h.wait(3000);
   h.say("knocked:", await h.js("document.title").catch(String));
-  await h.film("knock").catch((e) => h.say("no film:", String(e).slice(0, 80)));
   await h.js(`(location.assign("${AWAY}/?knocked"), 1)`).catch(() => {});
   await h.wait(6000);
   await h.shot("knocked");
