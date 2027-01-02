@@ -166,6 +166,12 @@ if (stuff == 1) {
     base = mix(base * (1.0 - 0.80 * hole), mix(base, vec3(0.9), 0.35) * 0.85, thread);
     hgt = -0.0005 * hole;
   }
+} else if (stuff == 0 && vRun.w < -0.25) {
+  // leather: two rows of stitches along each piece's edge, lighter than it if it's dark
+  float e = vRun.z * 0.020, a = max(length(dFdx(vRest)), length(dFdy(vRest))) + 1e-5;
+  rows(e + 0.0014, dot(vRest, vec3(0.70, 1.0, 0.85)));
+  float s = sewn(a).x * smoothstep(0.08, 0.34, abs(dot(normalize(vNormal), normalize(vViewPosition))));
+  base = mix(base, base * 0.55 + 0.16 * (1.0 - dot(base, vec3(0.3, 0.6, 0.1))), s * 0.8);
 } else if (stuff == 5 && vRun.w < -0.25) {
   // a zip: its teeth, one side's between the other's, on a dark tape
   float e = vRun.z * 0.020, k = vRest.y * 380.0 + step(0.0, vRest.x) * 0.5, a = fwidth(vRest.y) * 380.0;

@@ -114,6 +114,9 @@ def shell(G, N, lift, thick=0.0022, roll=None, lined=False, rows=0, ends=(True, 
     P = G + N * lift
     # which way it really faces once it's lifted unevenly
     a, b = np.gradient(P, axis=0), np.gradient(P, axis=1)
+    if n > 3 and np.linalg.norm(P[0] - P[-1], axis=1).max() < 1e-6:
+        # (it goes round: where it meets itself it faces one way)
+        a[0] = a[-1] = (P[1] - P[-2]) / 2
     f = np.cross(a, b)
     size = np.linalg.norm(f, axis=2, keepdims=True)
     f = np.where(size > 1e-10, f / np.maximum(size, 1e-12), N)

@@ -128,12 +128,24 @@ def glove(who):
 
 
 def shoes(kind):
-    out = []
+    """a pair of them (shoes.py): each piece made once, and its mirror image for the left"""
+    out, sewn_ = [], {}
     for s in "RL":
         at, R = rig.REST["foot" + s]
         at = at + R @ V(0, 0, F.SHOE_Z)
-        for name, slot, f, st, n in kind:
-            out.append(Piece(name + s, slot, f, V(-0.08, -0.09, -0.11), V(0.08, 0.22, 0.21), st, n, HANG[("boot" if "shaft" in name else "shoe") + s], place=(at, R, s == "L")))
+        for name, slot, make, solid in kind:
+            if make not in sewn_:
+                got = make()
+                v = got[0]
+                q = got[3] if len(got) > 3 else np.zeros((len(v), 2))
+                aux = np.column_stack([np.zeros((len(v), 2)), q, np.zeros(len(v))])
+                sewn_[make] = got[:3], aux, solid() if solid else tailor.near(lambda got=got: got[:3], 0.0014)
+            got, aux, f = sewn_[make]
+            tell = lambda v, aux=aux: aux.copy()
+            tell.flat = True
+            p = Piece(name + s, slot, f, got[0].min(0) - 0.01, got[0].max(0) + 0.01, 0.002, 0, HANG[("boot" if "shaft" in name else "shoe") + s], tell, place=(at, R, s == "L"))
+            p.made, p.hides = lambda got=got: got, getattr(f, "hides", None)
+            out.append(p)
     return out
 
 

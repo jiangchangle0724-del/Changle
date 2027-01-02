@@ -24,6 +24,7 @@ class Piece:
     """name; slot: which colour it takes; f: its shape; box and step to look for it with; about how many
     triangles; hang: points -> weights; aux: points -> [x, y, z, across] and along (hair's run, ribs' round)"""
 
+    hides = None  # a shape of its own for what it hides of the skin and of what goes down inside it (a shoe)
     made = None  # points, normals and triangles given outright (a skirt's pleats), instead of looked for
     fit = None  # cut on the clay figure: how it's fitted to the body it's on (fit.py)
     on = None  # it goes round the neck: [what it lies on, how deep in that it may sink, how stiff it is] (fit.laid)
@@ -384,19 +385,26 @@ def build(name, pieces, extra, skin=None, bare=None):
             if flip:
                 t = t[:, ::-1]
             world = lambda P, f=p.f, at=at, M=M: f((P - at) @ M)
+            hides = None if p.hides is None else lambda P, f=p.hides, at=at, M=M: f((P - at) @ M)
         w = p.hang(v0 if p.fit is not None else v)
         if p.under is not None:
             w = w * (1 - under)[:, None] + hangs(v0) * under[:, None]
         if p.even:
             w = evened(w, v0, p.even)
-        parts.append(dict(name=p.name, slot=p.slot, v=v, n=n, t=t, w=w, aux=aux, world=world, f=p.f, cut=(v0, n0) if isinstance(p.fit, fit.Fit) else None, over=p.made is not None, seeds=np.full(len(v), (p.seed * 37) & 255)))
+        parts.append(dict(name=p.name, slot=p.slot, v=v, n=n, t=t, w=w, aux=aux, world=world, hides=hides if p.place is not None and p.hides is not None else None, f=p.f, cut=(v0, n0) if isinstance(p.fit, fit.Fit) else None, over=p.made is not None, seeds=np.full(len(v), (p.seed * 37) & 255)))
     print("  hung", round(time.time() - t0, 1), flush=True)
     if bare is not None:
         k = [q for q in parts if q["world"] is not None]
-        for slot, r in zip(("skin", "nail", "sock"), bare([(q["world"], q["v"].min(0) - 0.01, q["v"].max(0) + 0.01, False) if q["cut"] is None else (q["f"], q["cut"][0].min(0) - 0.01, q["cut"][0].max(0) + 0.01, True) for q in k])):
+        for slot, r in zip(("skin", "nail", "sock"), bare([(q.get("hides") or q["world"], q["v"].min(0) - 0.01, q["v"].max(0) + 0.01, False) if q["cut"] is None else (q["f"], q["cut"][0].min(0) - 0.01, q["cut"][0].max(0) + 0.01, True) for q in k])):
             if r is not None:
                 m = len(r["v"])
                 parts.append(dict(name=slot, slot=slot, v=r["v"], n=r["n"], t=r["t"], w=np.pad(r["w"], ((0, 0), (0, len(rig.BONES) - r["w"].shape[1]))), aux=np.zeros((m, 5)), seeds=np.zeros(m), ao=r["ao"], free=r["free"], world=None))
+    # (what's down inside a boot isn't there at all: it can't come through as the ankle bends)
+    boots = [q for q in parts if q["name"].startswith("shaftfoot")]
+    for p in parts:
+        if boots and p["slot"] in ("pants", "sock", "sock2"):
+            deep = np.min([q["hides"](p["v"]) for q in boots], axis=0) < 0
+            p["t"] = p["t"][~deep[p["t"]].all(1)]
     light(parts, skin)
     # (what's sewn on or worn over the rest is drawn first: what it hides is then not drawn at all)
     parts.sort(key=lambda q: not q.get("over"))

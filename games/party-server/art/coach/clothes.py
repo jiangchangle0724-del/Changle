@@ -1502,7 +1502,7 @@ def high_socks(to=0.420, r=0.0530):
     """socks to the knee, a stripe at the top"""
     out = []
     for s in "RL":
-        a = lambda P, s=s: smax(smax(F.leg(s)(P) - 0.0026 + drawn_in(LEG[s](P)[0] - to, 0.0280), to + 0.010 - LEG[s](P)[0], 0.003), LEG[s](P)[0] - 0.80, 0.003)
+        a = lambda P, s=s: smax(smax(F.leg(s)(P) - 0.0026 + drawn_in(LEG[s](P)[0] - to, 0.0280) + 0.0036 * ramp(0.735, 0.785, LEG[s](P)[0]), to + 0.010 - LEG[s](P)[0], 0.003), LEG[s](P)[0] - 0.80, 0.003)
         lo, hi = np.minimum(F.KN[s], F.AN[s]) - 0.10, np.maximum(F.KN[s], F.AN[s]) + 0.10
         out.append(("knee" + s, "sock", a, tuple(lo), tuple(hi), 0.0034, 1300, "leg" + s, None))
         # the ribbed top: drawn in to the leg at its edge
