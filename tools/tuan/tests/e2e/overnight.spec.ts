@@ -3,6 +3,7 @@
 // stood in for: the phone's clock and the server's answers are a day further on. Made-up shops only.
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import type { BoardPage, BookPage, CustomOffer } from "../../src/api.ts";
+import { vancouverDay } from "../../src/engine/time.ts";
 import { SESSION } from "../accounts.ts";
 import { as, DAY, phone, putAway, shopOf, whole, word } from "./help.ts";
 
@@ -56,7 +57,9 @@ test("the page people book on, left open overnight: a day that can be booked is 
   const its = (url: URL) => url.pathname === `/tuan/api/shops/${slug}/booking`;
   await page.route(its, async (route) => {
     const got = (await (await whole(route)).json()) as BookPage;
-    await route.fulfill({ json: later ? { ...got, now: got.now + DAY } : got });
+    // (nine in the morning there, whenever this runs: at eleven at night a day's times are over)
+    const nine = Date.parse(`${next(vancouverDay(got.now))}T09:00:00-07:00`);
+    await route.fulfill({ json: later ? { ...got, now: nine } : got });
   });
   await page.goto(`/tuan/s/${slug}/book`);
   const picked = page.locator('.slot-day[aria-pressed="true"]');

@@ -24,6 +24,7 @@ const Strike = lazy(() => import("./party/strike/Strike").then((m) => ({ default
 const Crack = lazy(() => import("./party/crack/Crack").then((m) => ({ default: m.Crack })));
 const Passphrase = lazy(() => import("./party/passphrase/Passphrase").then((m) => ({ default: m.Passphrase })));
 const PassphraseKey = lazy(() => import("./party/passphrase/KeyPage").then((m) => ({ default: m.KeyPage })));
+const PassphraseSolo = lazy(() => import("./party/passphrase/Solo").then((m) => ({ default: m.Solo })));
 const DrawGuess = lazy(() => import("./games/DrawGuess").then((m) => ({ default: m.DrawGuess })));
 const KingsGame = lazy(() => import("./games/KingsGame").then((m) => ({ default: m.KingsGame })));
 const PromptDecks = lazy(() => import("./games/PromptDecks").then((m) => ({ default: m.PromptDecks })));
@@ -122,6 +123,8 @@ export function Screen({ route }: { route: Route }) {
         return <Crack onBack={back} />;
       case "passphrase":
         // (?c=: a captain's own phone, with the key of the game on the table)
+        // (?c=solo: 今晚的案子, for one; with solo_z12-1-5, the case a friend sends)
+        if (route.c?.startsWith("solo")) return <PassphraseSolo asked={route.c.slice(5)} onBack={back} onFriends={() => go({ kind: "game", id: "passphrase" })} />;
         return route.c ? <PassphraseKey key={route.c} code={route.c} onBack={back} onPlay={() => go({ kind: "game", id: "passphrase" })} /> : <Passphrase onBack={back} />;
       case "straightface":
         // (一个人当裁判, for one: ?c=solo, or with a word to begin with, ?c=solo_pineapple-express)

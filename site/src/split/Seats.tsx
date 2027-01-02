@@ -3,16 +3,21 @@
  * stand: owed (+) or owing (−). Over them how many they are, which opens everybody on one sheet, to add somebody or take
  * somebody off (Everyone.tsx; Steve, 2026-12-30: 这里应该可以点进去看所有参与的人). A face opens that person's statement, and the last seat is empty: 邀请. It takes
  * the place of a pile of faces that only said how many there are. Those who are one (代付, cover.ts) have one seat:
- * one face of two colours, with what the two come to (Steve, 2026-12-30: 在主界面会把他们两个人合成同一个).
+ * one face of two colours, with what the two come to (Steve, 2026-12-30: 在主界面会把他们两个人合成同一个). While somebody else
+ * has something to pay, 替别人付 is at the other end of the line over them (Cover.tsx, CoverSheet; Steve, 2027-01-01: 这个上面应该要有
+ * 一个替别人支付的选项).
  *
  * An expense just recorded is seen being shared here: from whoever paid, a light goes to each one who
  * shares it, and what they stand at takes it in.
  */
-import { ChevronRight, UserPlus } from "lucide-react";
+import { ChevronRight, HandCoins, UserPlus } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Lang } from "../i18n";
 import { reduced } from "../lib/motion";
+import { Button } from "../ui/Button";
 import { balances, expensesOf, headOf, oneWith, paidBy, portionsOf, transfersOf, type Ledger } from "./core";
+import { canPayFor, CoverSheet } from "./Cover";
+import { seatsOf } from "./cover";
 import { land } from "./fly";
 import { brief, money } from "./format";
 import { oneName, personStands, seated } from "./lines";
@@ -23,11 +28,12 @@ import { say } from "./words";
 
 export function Seats({ ledger, me, lang, landed, mayChange, onInvite, onEdit, onAll }: { ledger: Ledger; me: string | undefined; lang: Lang; landed?: string | null; mayChange?: boolean; onInvite?: () => void; onEdit?: (who: string) => void; /** everybody, on a sheet of their own */ onAll?: () => void }) {
   const [open, setOpen] = useState<string | null>(null);
+  const [paying, setPaying] = useState(false);
   const row = useRef<HTMLUListElement>(null);
   const nets = balances(ledger);
   const started = ledger.members.length > 1 && (expensesOf(ledger).length > 0 || transfersOf(ledger).length > 0);
   // (those who are one sit where the first of them would; somebody who isn't counted any more keeps their seat until they are square)
-  const seats = [...new Set(seated(ledger, me).filter((m) => !m.away || m.id === me || nets[headOf(ledger, m.id)]).map((m) => headOf(ledger, m.id)))];
+  const seats = seatsOf(ledger, seated(ledger, me), me);
   const latest = useRef(ledger);
   latest.current = ledger;
   useEffect(() => {
@@ -47,12 +53,21 @@ export function Seats({ ledger, me, lang, landed, mayChange, onInvite, onEdit, o
   const long = useLong(row, [ledger, lang]);
   return (
     <>
-      {onAll && (
-        <button type="button" className="split-seats-all" onClick={onAll}>
-          <strong>{say(lang, "people", { n: ledger.members.filter((m) => !m.away).length || ledger.members.length })}</strong>
-          <ChevronRight aria-hidden="true" />
-          <span className="ui-visually-hidden">{say(lang, "everyoneSee")}</span>
-        </button>
+      {(onAll || mayChange) && (
+        <div className="split-seats-head">
+          {onAll && (
+            <button type="button" className="split-seats-all" onClick={onAll}>
+              <strong>{say(lang, "people", { n: ledger.members.filter((m) => !m.away).length || ledger.members.length })}</strong>
+              <ChevronRight aria-hidden="true" />
+              <span className="ui-visually-hidden">{say(lang, "everyoneSee")}</span>
+            </button>
+          )}
+          {mayChange && started && canPayFor(ledger, me) && (
+            <Button tone="quiet" size="sm" icon={HandCoins} onClick={() => setPaying(true)}>
+              {say(lang, "coverFor")}
+            </Button>
+          )}
+        </div>
       )}
       <ul className={`split-seats${long ? " is-long" : ""}`} ref={row}>
         {seats.map((id) => {
@@ -92,6 +107,7 @@ export function Seats({ ledger, me, lang, landed, mayChange, onInvite, onEdit, o
         )}
       </ul>
       <PersonSheet ledger={ledger} who={open} onClose={() => setOpen(null)} me={me} lang={lang} mayChange={mayChange} onEdit={onEdit} />
+      {mayChange && <CoverSheet open={paying} onClose={() => setPaying(false)} ledger={ledger} me={me} lang={lang} />}
     </>
   );
 }

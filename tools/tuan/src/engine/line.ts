@@ -159,7 +159,7 @@ export function readWaiter(input: unknown, plan: BookingPlan, held: readonly Hel
   const phone = desk && (raw.phone === undefined || raw.phone === "") ? "" : phoneDigits(raw.phone);
   if (phone === null) return "phone";
   const waiting = line.filter((one) => one.status === "waiting" || one.status === "called");
-  if (waiting.length >= LINE_MAX || (phone && waiting.some((one) => one.phone === phone))) return "many";
+  if (waiting.length >= LINE_MAX || (phone && waiting.some((one) => phoneKey(one.phone) === phoneKey(phone)))) return "many";
   if (!desk && noWait(plan, kind, held, line, now)) return "free";
   return { kind, day: lineDay(plan, now), people, name, phone, phoneKey: phone && phoneKey(phone) };
 }

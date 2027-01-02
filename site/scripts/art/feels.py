@@ -6,6 +6,7 @@ Drawn in the same place under the same light as the rest of 骰子团子 (guests
     guest/face-<mood>            every mood's own face
     guest/body-<mood>, arm-…     rage, rich, frozen, stone and ghost: not the seat's colour any more
     guest/feel-<what>            as big as they are: the fire behind, the ice on the head
+    guest/hush                   no mood: two strips of tape over the mouth, for whoever the host keeps quiet (SeatView.quiet)
     feel/<bit>                   small things that fly off: steam, tear, heart, coin, bolt, flake, star, soul, sweat, bubble
 
 A picture already live never changes in place (phones keep it a year): a new one gets a new name."""
@@ -136,6 +137,15 @@ def ice():
         top = 1.05 - 0.55 * max(0, abs(x) - 0.30); y = -0.47 + 0.42 * max(0, abs(x) - 0.30); lathe(round_profile([(0, 0.05), (w * 1.5, 0.03), (w, -L * 0.35), (0.006, -L), (0, -L)], 0.004), m, 32, (x, y, top))
 
 
+# ------------------------------------------------------------------ kept quiet
+def hush():
+    """two strips of tape across the mouth, torn off by hand"""
+    def strip(turn, y, color, L=0.205, w=0.062, n=5):
+        end = [(L + (0.024 if i % 2 else 0.0), w - 2 * w * i / n) for i in range(n + 1)]; c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+        flat([(c * a - s * b, s * a + c * b) for a, b in end + [(-a, -b) for a, b in end]], 0, -0.172, mat("tape%d" % turn, color, rough=0.55, coat=0.25, sss=0.05, emit=0.10), y, 0.028, 0.006)
+    strip(-26, -0.030, "#ffe9b8"); strip(26, -0.058, "#fff6de")
+
+
 # ------------------------------------------------------------------ small things that fly off
 def steam():
     w = mat("steam", "#ffffff", rough=0.9, coat=0, sss=0.4, emit=0.30)
@@ -181,5 +191,6 @@ if __name__ == "__main__":
         if ok(n) or ok("bodies"): shoot("guest", f"body-{n}", lambda: whole(n), PX); shoot("guest", f"arm-{n}", lambda: limb(n), PX)
     if ok("flames"): shoot("guest", "feel-flames", flames, PX, True)
     if ok("ice"): shoot("guest", "feel-ice", ice, PX, True)
+    if ok("hush"): shoot("guest", "hush", hush, PX, True)
     for n, (f, px) in BITS.items():
         if ok(n) or ok("bits"): shoot("feel", n, f, px, cam=lambda: camera(6, 1.08, (0, 0, 0)))

@@ -156,6 +156,7 @@
 - 名场面：`site/src/data/dramaClassics.ts`（中文影视 14 段、英文影视 15 段：每段这一段讲什么、剧情几步、每个角色怎么演和开口第一句、去看原片的搜索词；还有给第一次演名场面的人的五句提示）
 - 选谁上台：`site/src/party/drama/StageCall.tsx`（联机每人自己选，单机点名字）
 - 12-02 加的：台下送花、扔番茄、弹幕在 `toss.tsx`（画的玫瑰、番茄、番茄印在 `props.ts`）；颁奖的计算在 `awards.ts`，手机上的颁奖、片尾字幕、战报按钮在 `ceremony.tsx`，大屏的在 `TvCeremony.tsx`，战报的画法在 `poster.ts`；旁白在 `narrator.ts`；录像在 `replay.ts`，大屏的开关、红灯、回放在 `TvReplay.tsx`
+- 2027-01-02：主人关了弹幕，台下的弹幕也发不了；被禁言的人花、番茄、弹幕都扔不出去，点了手机说为什么（`GAME_NOISE`，规矩在 `rooms.md`）。
 - 分人群剧本的引导：`site/src/data/dramaGroupGuides.ts`（`dramaGuide.ts` 把它并进去）
 - 怎么演的引导：`site/src/data/dramaGuide.ts`（按剧本的 id 查：剧情几步、每个角色怎么演、开口第一句；还有没写引导时用的通用四步和给第一次演戏的人的五句提示）。只在手机上显示，不进规则，房间服务器不用它。
 - 玩家写的剧本怎么检查：`site/src/shared/dramaScene.ts`

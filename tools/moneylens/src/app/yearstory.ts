@@ -4,7 +4,7 @@
  * device; it describes and never judges. Read by the year's story (web/app/ui/Year.tsx) and its poster.
  */
 import { summarize } from "../core/analytics";
-import { classify } from "../core/classify";
+import { CARD_BILL, classify } from "../core/classify";
 import { daysBetween, dayNumber, type Day } from "../core/dates";
 import type { Store } from "../vault/sync";
 import { accounts, bookOf, txns } from "./ledger";
@@ -35,7 +35,7 @@ export type YearStory = {
 };
 
 /** Paid because it is due, whatever the year was like: no part of what the person chose. */
-const DUE = new Set(["housing", "utilities", "insurance", "fees", "taxes", "subscriptions"]);
+const DUE = new Set(["housing", "utilities", "insurance", "fees", "taxes", "subscriptions", CARD_BILL]);
 /** Places one goes to for themselves. (Not the bus, the pharmacy, or a name nothing has filed: that may be a person's.) */
 const PLACES = new Set(["groceries", "dining", "shopping", "entertainment"]);
 /** With fewer months or lines than this there is no story yet. */

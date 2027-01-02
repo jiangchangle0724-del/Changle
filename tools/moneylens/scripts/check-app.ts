@@ -4667,6 +4667,73 @@ try {
     await demo.getByText("账单上写着「Fast Food Restaurants」，按这个分的。", { exact: true }).waitFor();
     console.log("a bank's own kind of merchant files what an earlier export did not say, once");
 
+    // A payment to a credit card, as the account it left tells of it (cardpaid.ts; Steve, 1 January 2027). The card that got it is
+    // named, and it is in no sum a second time; one from before that card's first statement is what was spent; and what no card
+    // here got is asked about over the lines, once for all that are worded like it. (The demo's own card is known all along.)
+    {
+      const paying = await browser.newContext({ locale: "zh-CN", timezoneId: "America/Vancouver", viewport: { width: 390, height: 844 }, ignoreHTTPSErrors: true }), on = await paying.newPage();
+      await on.clock.setFixedTime(new Date("2027-01-10T12:00:00-08:00"));
+      const ofx = (card: boolean, number: string, lines: readonly (readonly [day: string, name: string, sum: number])[]): string => {
+        const list = lines.map(([day, name, sum], i) => `<STMTTRN><TRNTYPE>${sum < 0 ? "DEBIT" : "CREDIT"}<DTPOSTED>${day}120000<TRNAMT>${sum.toFixed(2)}<FITID>${day}${i}<NAME>${name}</STMTTRN>`).join("\n");
+        const from = `<BANKTRANLIST><DTSTART>${lines[0]![0]}<DTEND>${lines.at(-1)![0]}\n${list}</BANKTRANLIST>`, said = "<STATUS><CODE>0<SEVERITY>INFO</STATUS>";
+        return `${bankV1().slice(0, bankV1().indexOf("<OFX>"))}<OFX><SIGNONMSGSRSV1><SONRS>${said}<DTSERVER>20270110<LANGUAGE>ENG</SONRS></SIGNONMSGSRSV1>${card
+          ? `<CREDITCARDMSGSRSV1><CCSTMTTRNRS><TRNUID>1${said}<CCSTMTRS><CURDEF>CAD<CCACCTFROM><ACCTID>${number}</CCACCTFROM>${from}</CCSTMTRS></CCSTMTTRNRS></CREDITCARDMSGSRSV1>`
+          : `<BANKMSGSRSV1><STMTTRNRS><TRNUID>1${said}<STMTRS><CURDEF>CAD<BANKACCTFROM><BANKID>000<ACCTID>${number}<ACCTTYPE>CHECKING</BANKACCTFROM>${from}</STMTRS></STMTTRNRS></BANKMSGSRSV1>`}</OFX>`;
+      };
+      await on.goto(`${ORIGIN}/demo`);
+      await homeTitle(on).waitFor();
+      await on.getByRole("button", { name: "导入账单", exact: true }).click();
+      await on.setInputFiles("#statement-file", [
+        file("bank.ofx", ofx(false, "00012344567", [["20261020", "MASTERCARD PAYMENT 7788", -410.2], ["20261110", "VISA PAYMENT 1122", -240], ["20261120", "MASTERCARD PAYMENT 7788", -512.4], ["20261120", "WILLOW CORNER", -6.15], ["20261210", "VISA PAYMENT 1122", -260]])),
+        file("card.ofx", ofx(true, "5500000000007788", [["20261101", "WILLOW NOOK", -64], ["20261123", "PAYMENT - THANK YOU", 512.4], ["20261228", "ACME WIDGETS", -52]])),
+      ]);
+      await on.getByRole("button", { name: /^一起存进保险库/ }).click();
+      await on.getByRole("button", { name: "好了", exact: true }).click();
+      await on.getByRole("button", { name: "流水", exact: true }).click();
+      const asked = on.locator(".unfound-paid"), december = on.locator(".month").filter({ has: on.locator("#month-2026-12") }).locator(".month-out");
+      const out = async (): Promise<number> => Math.round(Number(/\$([\d,.]+)/.exec(await december.innerText())![1]!.replaceAll(",", "")) * 100);
+      await asked.getByText("写法一样的还有 1 笔，会一起改。", { exact: false }).waitFor();
+      await asked.filter({ hasText: "-$260.00" }).filter({ hasText: "VISA PAYMENT 1122" }).waitFor();
+      await screen(on, "card-payment-asked");
+      const before = await out();
+      await asked.getByRole("button", { name: "算成支出", exact: true }).click();
+      await on.getByText("算成支出了，写着「VISA PAYMENT」的也都这样算。", { exact: true }).waitFor();
+      await asked.waitFor({ state: "detached" });
+      assert.equal(await out(), before + 26000);
+      await on.getByRole("button", { name: "撤销", exact: true }).click();
+      await asked.waitFor();
+      assert.equal(await out(), before, "taken back, it is as it was");
+      await asked.getByRole("button", { name: "不算支出", exact: true }).click();
+      await asked.waitFor({ state: "detached" });
+      assert.equal(await out(), before);
+      await on.locator(".snack").getByRole("button").last().click();
+      await on.locator(".snack").waitFor({ state: "detached" });
+      // the account by itself: each payment says what became of it, and a day's sum has what was spent on it
+      await on.getByRole("button", { name: /·4567$/ }).click();
+      const line = (words: string, sum: string) => on.locator(".line").filter({ hasText: words }).filter({ hasText: sum });
+      assert.equal(await on.locator(".day").filter({ has: line("Willow Corner", "-$6.15") }).locator(".day-out").innerText(), "-$6.15");
+      for (const [words, sum, says, counts] of [
+        ["Mastercard", "-$512.40", "11 月 23 日收到了这笔。那张卡买的东西已经一笔笔算过支出，这里不再算，不会重复。", false],
+        ["Mastercard", "-$410.20", "信用卡的账单从 11 月 1 日才有，之前买了什么看不到，所以整笔算支出。", true],
+        ["Visa", "-$260.00", "12 月 10 日前后都没收到这笔。", false],
+      ] as const) {
+        const one = line(words, sum);
+        assert.equal(await one.getByText("不算支出", { exact: true }).count(), counts ? 0 : 1, `${sum}: whether it is counted is said`);
+        await one.locator(".line-head").click();
+        await one.locator(".line-paid").getByText(says, { exact: false }).waitFor();
+        await one.locator('.tile[aria-pressed="true"]').filter({ hasText: "还信用卡" }).waitFor();
+        await screen(on, `card-payment-${sum.replace(/\D/g, "")}`);
+        if (words === "Visa") {
+          // (and said otherwise in the line itself)
+          await one.locator(".line-paid").getByRole("button", { name: "算成支出", exact: true }).click();
+          await one.locator(".line-paid").getByText("照你说的，还的是没导入的卡，算成支出。", { exact: true }).waitFor();
+        }
+        await one.locator(".line-head").click();
+      }
+      await paying.close();
+      console.log("a payment to a card: found on it, before its first statement, or on none of them; asked about once, counted once, and taken back");
+    }
+
     // A card's statement says by when it has to be paid, and the least. It is in the preview, to check; after saving, with
     // the other card's, and for the phone's calendar; on the card; in the week before, among what there is to do; on its
     // day in the month's calendar; and what Ask says of it. Once the person says that it is paid, nothing asks for it.

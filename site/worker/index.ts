@@ -748,8 +748,8 @@ export class Room extends DurableObject<Env> {
       ws.serializeAttachment({ pid, screen, ...(seat.late ? { late: true } : {}), ...(att.mute ? { mute: true } : {}), ...(msg.many === true ? { many: true } : {}) } satisfies Attachment);
       const putsOut = !!seat.late && this.sockets().some((s) => s.pid === pid && s.ws !== ws && !s.late);
       if (!screen) await this.keepKeys(pid, putsOut ? [seat.keys[0], PUT_OUT, ...seat.keys.slice(1).filter((k) => k !== PUT_OUT)] : seat.keys);
-      // one of the site owner's accounts (the DJ booth's private Lyria test listens to it)
-      if (!screen) engine.setOwner(pid, owner || this.env.DEV_LYRIA_ANYONE === "1");
+      // one of the site owner's accounts: any table is his when he likes (the DJ booth's private Lyria test listens to it too)
+      if (!screen) engine.setOwner(pid, owner || this.env.DEV_LYRIA_ANYONE === "1", owner);
       // one socket per phone (or screen): an older one for the same id is retired
       for (const s of this.sockets()) if (s.pid === pid && s.ws !== ws) {
         try {
@@ -826,6 +826,8 @@ export class Room extends DurableObject<Env> {
     if (!piece) return;
     const engine = await this.load();
     if (engine.d.game?.id !== "dj" || !engine.d.seats.some((x) => x.id === att.pid)) return;
+    // (禁言: their songs still play; their photos don't go up)
+    if (piece.h.type.startsWith("image/") && engine.isQuiet(att.pid)) return;
     const now = Date.now();
     for (const [pid, m] of this.songBytes) if (now - m.at > 60_000) this.songBytes.delete(pid);
     const mine = this.songBytes.get(att.pid) ?? { at: now, bytes: 0 };
@@ -924,9 +926,8 @@ export class Room extends DurableObject<Env> {
 
   async alarm() {
     const engine = await this.load();
-    engine.due();
-    const out = engine.flush();
-    if (engine.over && !out.changed) {
+    // (before its clocks: one that is over has nothing left to do)
+    if (engine.over) {
       const code = engine.d.code;
       await this.ctx.storage.deleteAll();
       this.engine = null;
@@ -934,7 +935,8 @@ export class Room extends DurableObject<Env> {
       if (code) await this.hub().roomReport({ code, game: "", screens: 0, seats: [] }).catch(() => {});
       return;
     }
-    await this.commit(out, true);
+    engine.due();
+    await this.commit(engine.flush(), true);
   }
 
   private hub() {
@@ -1052,7 +1054,7 @@ export class Room extends DurableObject<Env> {
   private tell(out: Output) {
     const socks = this.sockets();
     for (const s of socks) if (out.kicked.includes(s.pid)) {
-      this.send(s.ws, { t: "error", code: "kicked" });
+      this.send(s.ws, { t: "error", code: "kicked", ...(out.voted === s.pid ? { voted: true as const } : {}) });
       try {
         s.ws.serializeAttachment({ pid: "" } satisfies Attachment);
         s.ws.close(4001, "kicked");

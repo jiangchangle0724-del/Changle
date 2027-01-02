@@ -69,6 +69,7 @@ export function CartLines<T extends Item>({ lines, mostOf, onQty }: { lines: rea
               text={qtyText(item.unit, qty)}
               lessLabel={t("less", { name: fullName(item) })}
               moreLabel={t("more", { name: fullName(item) })}
+              last={qty <= item.least}
               onLess={() => set(qty - item.step)}
               onMore={() => set(next)}
               canMore={next <= mostOf(item)}

@@ -5,7 +5,8 @@ import { phoneKey } from "./phone";
 import { helloLook } from "./table/look";
 
 export type Status = "connecting" | "open" | "reconnecting" | "stopped";
-export type Stop = { kind: "error"; code: ErrorCode } | { kind: "replaced" } | { kind: "left" };
+/** `voted`, with "kicked": it was the table's vote (shared/vote.ts) */
+export type Stop = { kind: "error"; code: ErrorCode; voted?: boolean } | { kind: "replaced" } | { kind: "left" };
 
 type Handlers = {
   onStatus: (s: Status) => void;
@@ -277,7 +278,7 @@ export class RoomSocket {
         return;
       }
       if (msg.t === "error") {
-        this.stop({ kind: "error", code: msg.code });
+        this.stop({ kind: "error", code: msg.code, voted: msg.voted });
         return;
       }
       if (msg.t === "room") {

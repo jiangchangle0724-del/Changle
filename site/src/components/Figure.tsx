@@ -22,7 +22,7 @@ export function Figure({ seat, className = "", mood, crown }: { seat: SeatView; 
   if (big && !src)
     return (
       <span className={`fig fig-guest ${className}`}>
-        <Guest c={seatColor(seat)} hat={seat.h} crown={crown} mood={seat.on ? mood : "sleep"} feel={feel} />
+        <Guest c={seatColor(seat)} hat={seat.h} crown={crown} mood={seat.on ? mood : "sleep"} feel={feel} hush={seat.quiet} />
       </span>
     );
   return (

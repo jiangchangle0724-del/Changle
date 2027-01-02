@@ -1,11 +1,13 @@
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, VolumeX } from "lucide-react";
 import { useRef, useState } from "react";
+import { useMay } from "../../../online/may";
 import { useRoom, useRoomEvent } from "../../../online/RoomContext";
 import { haptic } from "../../../lib/sfx";
 import { useBackCloses } from "../../../router";
 import { SFX, SFX_CATS, SFX_TIMES, sfxOf, type SfxCat } from "../../../shared/dj/sfx";
 import { playHere } from "../sfx/here";
 import { SFX_TOY } from "../sfx/look";
+import { Button } from "../../../ui/Button";
 import { Toy } from "../toys";
 import type { G } from "./Player";
 
@@ -15,10 +17,12 @@ import type { G } from "./Player";
  * (the phone's back button, or ‹, goes back to the categories); a tap plays the sound on the TV at
  * once. Under it, who just played what. Also on the shared phone's 音效 sheet (`me`: the table's,
  * SHARED_BY; Nov 14). With no big screen on at the table (`here`), a sound plays on the phone
- * that pressed it (Nov 14: "手机在没有连接电视的时候也可以在自己的手机上播放音效").
+ * that pressed it (Nov 14: "手机在没有连接电视的时候也可以在自己的手机上播放音效"). The host can turn
+ * them off for everybody (Steve on Jan 1: "房主也可以完全禁止音效").
  */
 export function SoundBoard({ g, zh, nameOf, me: who, here = false }: { g: G; zh: boolean; nameOf: (pid: string) => string; me?: string; here?: boolean }) {
-  const { me: seat } = useRoom();
+  const { me: seat, isHost, act } = useRoom();
+  const { off } = useMay();
   const me = who ?? seat;
   const [cat, setCat] = useState<SfxCat | null>(null);
   useBackCloses(cat !== null, () => setCat(null));
@@ -49,6 +53,21 @@ export function SoundBoard({ g, zh, nameOf, me: who, here = false }: { g: G; zh:
   });
 
   const open = cat ? SFX_CATS.find((c) => c.id === cat)! : null;
+  if (off.sound)
+    return (
+      <section className="djk-board is-off" aria-label={zh ? "音效" : "Sounds"}>
+        <VolumeX size={24} aria-hidden="true" />
+        <span className="djk-board-title">
+          {zh ? "音效关着" : "Sounds are off"}
+          <small>{isHost ? (zh ? "你关掉的，谁都放不了" : "You turned them off for everyone") : zh ? "主人先关掉了" : "The host has turned them off for now"}</small>
+        </span>
+        {isHost && (
+          <Button tone="quiet" onClick={() => act({ a: "hush", what: "sound", on: false })}>
+            {zh ? "打开" : "Turn on"}
+          </Button>
+        )}
+      </section>
+    );
   return (
     <section className="djk-board" aria-label={zh ? "音效" : "Sounds"}>
       {!open ? (

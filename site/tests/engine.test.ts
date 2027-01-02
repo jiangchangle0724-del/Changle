@@ -166,6 +166,130 @@ test("room basics: join, errors, host transfer, kick", () => {
   ok(t.eng.hello("p2", "back", false) === "kicked", "the site owner's ban keeps them out");
 });
 
+test("投票请离桌: more than half of everybody else, and the seat goes", () => {
+  const t = setup(6);
+  const room = (pid = "p0") => t.eng.view(pid);
+  const vote = () => room().vote;
+  const said = (k: "vote" | "stays" | "left") => t.events.filter((e) => e.k === k);
+  const say = (pid: string, yes: boolean, n = vote()?.n ?? 0) => t.act(pid, { a: "ballot", n, yes });
+  ok(t.act("p1", { a: "vote", pid: "p1" }).events.length === 0 && !vote(), "nobody asks about themselves");
+  ok(t.act("p1", { a: "vote", pid: "nobody" }).events.length === 0 && !vote(), "nor about somebody who isn't at the table");
+
+  // p1 (not the host) asks about p5: five others, three of them have to agree, p1 is the first
+  t.act("p1", { a: "vote", pid: "p5" });
+  ok(vote()?.who === "p5" && vote()?.by === "p1" && vote()?.yes === 1 && vote()?.need === 3 && vote()?.can.join() === "p0,p1,p2,p3,p4" && said("vote").length === 1, `a vote is on: 1 of 3 (${JSON.stringify(vote())})`);
+  ok(room("p1").ballot === true && room("p2").ballot === undefined && room("p5").ballot === undefined, "a phone is told its own answer");
+  t.act("p2", { a: "vote", pid: "p3" });
+  ok(vote()?.who === "p5", "one vote at a time");
+  say("p5", false);
+  ok(vote()?.voted.join() === "p1", "whoever it is about has no say in it");
+  say("p2", true, 999);
+  ok(vote()?.yes === 1, "an answer to another vote counts for nothing");
+  say("p2", true);
+  say("p2", true);
+  ok(vote()?.yes === 2 && vote()?.voted.join() === "p1,p2" && !JSON.stringify(room("p3").vote).includes("no"), "nobody answers twice, and nobody is told who said what");
+  say("p2", false);
+  ok(vote()?.yes === 1 && room("p2").ballot === false, "but they can change their mind");
+  say("p2", true);
+  const o = say("p0", true);
+  ok(!vote() && !t.eng.d.seats.some((s) => s.id === "p5") && o.kicked.join() === "p5" && o.voted === "p5", "the third yes: the seat goes, and their phone hears it was the table");
+  ok((said("left").at(-1) as { voted?: true }).voted === true && !t.eng.d.timers.some((x) => x.key === "vote"), "everybody hears why");
+  ok(t.eng.hello("p5", "P5", false) === null, "the code lets them back in, as after the host's kick");
+
+  // enough people say no: it is over at once, and nobody can ask about them again for a while
+  clock += 60_000;
+  t.act("p1", { a: "vote", pid: "p2" });
+  const n = vote()!.n;
+  for (const p of ["p3", "p4"]) say(p, false);
+  ok(!!vote(), "two of five say no: three could still say yes");
+  say("p5", false);
+  ok(!vote() && t.eng.d.seats.some((s) => s.id === "p2") && said("stays").length === 1 && (room().spared?.p2 ?? 0) > clock, "the third no: they stay");
+  say("p0", true, n);
+  clock += 60_000;
+  t.act("p3", { a: "vote", pid: "p2" });
+  ok(!vote(), "somebody the table has let stay isn't asked about again right away, whoever asks");
+  t.act("p3", { a: "vote", pid: "p4" });
+  ok(vote()?.who === "p4", "somebody else can be");
+  // time runs out with too few answers
+  say("p0", true);
+  t.advance(46_000);
+  ok(!vote() && t.eng.d.seats.some((s) => s.id === "p4") && said("stays").length === 2, "nobody else says anything: of somebody who is here it takes more than half");
+  t.act("p3", { a: "vote", pid: "p1" });
+  ok(vote()?.who === "p1", "the same person asks again, a while later");
+  t.act("p1", { a: "leave" });
+  ok(!vote() && said("stays").length === 2, "they leave by themselves: nothing left to vote on");
+  t.advance(200_000);
+  ok(!room().spared, "and in the end everything is as it was");
+});
+
+test("投票请离桌: a phone that has dropped, the host, a big screen, few people", () => {
+  const room = (t: ReturnType<typeof setup>) => t.eng.view("p0");
+  const off = (t: ReturnType<typeof setup>, pid: string, on = false) => {
+    t.eng.setOnline(pid, on);
+    const o = t.eng.flush();
+    t.events.push(...o.events);
+  };
+  // dropped: back before it is settled, there is nothing left to vote on
+  const t = setup(5);
+  off(t, "p4");
+  t.act("p1", { a: "vote", pid: "p4" });
+  ok(room(t).vote?.need === 3 && room(t).vote?.can.join() === "p0,p1,p2,p3", "four here: three have to agree");
+  off(t, "p4", true);
+  ok(!room(t).vote && (t.events.at(-1) as { k: string; back?: true }).k === "stays" && (t.events.at(-1) as { back?: true }).back === true && !room(t).spared, "their phone is back: no vote any more");
+  // ... and when the time is up, whatever most of those who answered said
+  off(t, "p4");
+  t.advance(30_000);
+  t.act("p1", { a: "vote", pid: "p4" });
+  t.advance(46_000);
+  ok(!t.eng.d.seats.some((s) => s.id === "p4"), "of somebody who isn't here, a yes and no no is enough once the time is up");
+
+  // a phone that was asleep when it began wakes up and answers; one that came later doesn't
+  const u = setup(6);
+  for (const p of ["p3", "p4"]) off(u, p);
+  u.act("p1", { a: "vote", pid: "p5" });
+  ok(room(u).vote?.need === 2 && room(u).vote?.can.join() === "p0,p1,p2", "three here to answer");
+  u.eng.hello("p9", "P9", false);
+  u.act("p9", { a: "ballot", n: room(u).vote!.n, yes: true });
+  ok(room(u).vote?.yes === 1, "somebody who has only just sat down has no say in it");
+  off(u, "p3", true);
+  ok(room(u).vote?.need === 3, "one more is here: one more to ask");
+  u.act("p3", { a: "ballot", n: room(u).vote!.n, yes: true });
+  ok(room(u).vote?.yes === 2, "and their answer counts");
+  u.act("p2", { a: "ballot", n: room(u).vote!.n, yes: true });
+  ok(!u.eng.d.seats.some((s) => s.id === "p5"), "three of four");
+
+  // the host can be voted off like anybody: the table passes on, and a game goes on without them
+  const h = setup(4);
+  h.act("p0", { a: "start", game: "wheel" });
+  h.act("p2", { a: "vote", pid: "p0" });
+  h.act("p1", { a: "ballot", n: h.eng.d.vote!.n, yes: true });
+  ok(h.eng.d.host === "p1" && !h.eng.d.seats.some((s) => s.id === "p0") && h.eng.view("p1").game?.id === "wheel", "the host is voted off: the next one has the table, and the wheel is still on");
+
+  // one other person is not a table
+  const two = setup(2);
+  two.act("p1", { a: "vote", pid: "p0" });
+  ok(!two.eng.d.vote && two.eng.d.seats.length === 2, "two people: one can't send the other off");
+  off(two, "p0");
+  two.act("p1", { a: "vote", pid: "p0" });
+  ok(two.eng.d.seats.length === 1 && two.eng.d.host === "p1", "unless the other's phone is gone: then there is nobody else to ask");
+
+  // a seat that only watches (a phone that is the TV) has no say; it can be asked about
+  const w = setup(4);
+  w.act("p0", { a: "watch", pid: "p3", on: true });
+  w.act("p3", { a: "vote", pid: "p1" });
+  ok(!w.eng.d.vote, "a big screen doesn't ask");
+  w.act("p1", { a: "vote", pid: "p3" });
+  ok(room(w).vote?.can.join() === "p0,p1,p2", "nor answers");
+  w.act("p0", { a: "kick", pid: "p3" });
+  ok(!w.eng.d.vote && !w.eng.d.seats.some((s) => s.id === "p3"), "the host's own word settles it");
+  // the same code for another party
+  w.act("p1", { a: "vote", pid: "p2" });
+  for (const p of ["p0", "p1", "p2"]) off(w, p);
+  w.advance(40_000);
+  clock += 700_000;
+  ok(w.eng.hello("z0", "Z", true) === null && !w.eng.view("z0").vote && !w.eng.view("z0").spared, "a code that is used again begins with no vote on");
+});
+
 test("over: five hours after the last play, with nobody there", () => {
   const H = 3_600_000;
   const t = setup(2);
@@ -237,6 +361,63 @@ test("over: not while somebody plays, or a phone or a big screen is there", () =
   ok(old.eng.exists, "an older table has its five hours too");
   old.advance(1.1 * H);
   ok(!old.eng.exists, "and no more");
+});
+
+test("over: a game whose rounds go on by themselves, and everybody has left: ten minutes more at most, and over like any other", () => {
+  // (the clock and the dice put back after: tests further down count on where they were)
+  const [was, dice] = [clock, seed];
+  const H = 3_600_000;
+  const games = {
+    limbo: (t: ReturnType<typeof setup>) => {
+      for (const p of t.ids) t.g(p, "sensor", { on: true });
+      t.g("p0", "go");
+    },
+    superlatives: (t: ReturnType<typeof setup>) => {
+      t.g("p0", "config", { mode: "whisper" });
+      t.g("p0", "start");
+    },
+  };
+  /** As the rooms server does (worker/index.ts, alarm and arm): on to its next alarm, until there's none before `until`. How often it woke. */
+  const alone = (eng: RoomEngine, until: number) => {
+    for (let woke = 0; ; woke++) {
+      const at = Math.min(eng.nextAlarm() ?? eng.overAt, eng.overAt);
+      if (eng.over || at > until || woke > 5000) return woke;
+      clock = Math.max(clock + 50, at);
+      if (eng.over) continue;
+      eng.due();
+      eng.flush();
+    }
+  };
+  for (const [game, go] of Object.entries(games) as [keyof typeof games, (t: ReturnType<typeof setup>) => void][]) {
+    const left = () => {
+      const t = setup(4);
+      t.act("p0", { a: "start", game });
+      go(t);
+      for (const p of t.ids) t.eng.setOnline(p, false);
+      t.eng.flush();
+      return { ...t, at: clock };
+    };
+    for (const older of [false, true]) {
+      const t = left();
+      // (stored before 2026-12-25: it only knows when anything last changed)
+      if (older) delete t.eng.d.played;
+      const woke = alone(t.eng, t.at + 24 * H);
+      ok(woke > 3 && woke < 150, `${game}: its clock ran on for a while, and stopped (${woke} times)`);
+      ok(t.eng.over && clock - t.at > 4.9 * H && clock - t.at <= 5 * H + 1000, `${game}${older ? ", an older table" : ""}: over after five hours (${((clock - t.at) / H).toFixed(2)})`);
+    }
+    // somebody is back after an hour: it goes on from where it stood
+    const t = left();
+    alone(t.eng, t.at + H);
+    clock = t.at + H;
+    const v = t.eng.d.v;
+    ok(t.eng.nextAlarm() === null && t.eng.exists, `${game}: nothing to wake up for, and still theirs`);
+    ok(t.eng.hello("p1", "B", false) === null, "back in its seat");
+    t.eng.flush();
+    ok((t.eng.nextAlarm() ?? Infinity) <= clock, `${game}: its clock goes on at once`);
+    alone(t.eng, clock + 60_000);
+    ok(t.eng.d.v > v + 2, `${game}: and the rounds with it`);
+  }
+  [clock, seed] = [was, dice];
 });
 
 test("looks: a colour nobody else at the table has, a hat from the list", () => {
