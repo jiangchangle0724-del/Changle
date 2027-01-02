@@ -112,21 +112,16 @@ export default function TvRogue({ v, sound }: TvViewProps<RogueView>) {
   if (tb.said) marks[tb.said.pid] = tb.said.pass ? tx("过", "pass") : tb.said.n;
   const card = up && v.card ? { ...v.card, key: tb.cardKey } : null;
   const line: ReactNode =
-    rule && (rule.kind === "left" || rule.kind === "right") && v.drawer
-      ? (() => {
-          const id = tb.beside(v.drawer, rule.kind === "left" ? -1 : 1);
-          return id ? (
-            zh ? (
-              <>
-                {rule.kind === "left" ? "左边" : "右边"}的 <strong>{name(id)}</strong> {custom ? "受罚" : "喝一口"}
-              </>
-            ) : (
-              <>
-                <strong>{name(id)}</strong>, on the {rule.kind}, {pay}
-              </>
-            )
-          ) : undefined;
-        })()
+    rule && tb.neighbour
+      ? zh ? (
+          <>
+            {rule.kind === "left" ? "左边" : "右边"}的 <strong>{name(tb.neighbour)}</strong> {custom ? "受罚" : "喝一口"}
+          </>
+        ) : (
+          <>
+            <strong>{name(tb.neighbour)}</strong>, on the {rule.kind}, {pay}
+          </>
+        )
       : rule?.kind === "cup" && v.drawer
         ? cupLine(zh, custom, tb.kings, v.cup ?? 0, name(v.drawer))
         : undefined;
