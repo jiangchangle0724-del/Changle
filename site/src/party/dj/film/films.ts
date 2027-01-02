@@ -80,14 +80,18 @@ export const FILMS: readonly FilmId[] = [
   ...["slip", "ballet", "halter", "party"].flatMap((w) => [...whole("tease", w, ["party"], 113.5, 2, 16), ...whole("strut", w, ["party"], 109.1, 2, 16)]),
   ...whole("sway", "halter", ["party"], 100, 2, 16),
   ...HARD.flatMap((w) => [...whole("tease", w, ["party", "club"], 113.5, 2, 16), ...whole("strut", w, ["party", "club"], 109.1, 2, 16), ...whole("cool", w, ["club"], 147.5, 1, 32), ...whole("fierce", w, ["club"], 153.5, 2, 20)]),
+  // (the stage show's third stretch: only finished pictures of it may be here, LICENSES.md)
+  ...whole("idolc", "chain", ["club"], 140, 3, 32),
 ];
 /**
  * She comes up to the glass, calls you with a finger, winks, blows a kiss and goes back (Jan 1, Steve: "感觉人物像是能走出屏幕撩你的感觉"). Not a dance to a song:
  * put in between two (DancerFilm.tsx), once a song by itself and when somebody at the table asks. One for each thing she wears; where there's none she changes for it.
  */
 export const ACT_BPM = 109.1;
-export const ACTS: readonly FilmId[] = ["slip", "ballet", "halter", "mesh", "chain", "fringe", "party", "club", "qipao", "cloud"].map((w) => ({ id: `closer-${w}-1`, dance: "closer", wears: w, looks: [], bpm: ACT_BPM, part: 1, beats: 32, video: true }));
-export const actIn = (wears: string): FilmId => ACTS.find((f) => f.wears === wears) ?? ACTS.find((f) => f.wears === (wears === "silk-red" ? "slip" : "party"))!;
+export const ACTS: readonly FilmId[] = ["slip", "ballet", "halter", "mesh", "chain", "fringe", "party"].map((w) => ({ id: `closer-${w}-1`, dance: "closer", wears: w, looks: [], bpm: ACT_BPM, part: 1, beats: 32, video: true }));
+/** what she changes into for it: from a long gown, the leather, the qipao */
+const FOR_IT: Record<string, string> = { "silk-red": "slip", cloud: "slip", club: "mesh", qipao: "halter" };
+export const actIn = (wears: string): FilmId => ACTS.find((f) => f.wears === (FOR_IT[wears] ?? wears)) ?? ACTS[0];
 /** How many of its beats go to one of a song's: her steps on the song's beats (or on every other one, or two to each) where that's near how fast she walked; else just as fast as she walked. */
 export function actRate(bpm: number): number {
   for (const k of [1, 0.5, 2]) {
