@@ -46,7 +46,7 @@ https://claude.ai/artifact/6a6eF3biYmpGMqTQbh1TyZ 。这份是仓库里的准绳
   - Steve 点过头、所有人都能用的工具（`site/worker/aiFree.ts` 的 `FREE_TOOLS`），`aiOpen` 多带一样：`{ tool: "工具名", ip: 来的人的网络 }`。会员照旧算会员的；别人不再是 `limit` 或 `signin`，先用免费的，今天的用完了（这个网络的，或者大家合起来的）回 `{ off: "day" }`，这个月的钱花完了回 `{ off: "month" }`，这时候再给会员一个接着用的入口。同时在写的满了回 `error`，再点一次就行。网络的次数只在内存里数，换一天就清掉重数，哪儿都不存。
   - 工具在别的域名上、拿不到主站的登录，就用**通行条**：工具给自己的浏览器种一个 nonce，把人送到 changle.ca/tools/工具名?handoff=nonce；登录着的会员马上带着交接码回去，工具的服务器用 `aiPass(code, nonce, 工具名)` 换一张条，一天有效，只在 `aiOpen` 管用，放在网页读不到的 cookie 里。工具不知道是谁的。条过期了、会员退出登录或者被停了，`aiOpen` 回 `{ off: "signin" }`，再换一张。加一个工具：`site/worker/handoffCodes.ts` 的 `PASSED` 里加名字，再给它一页（照 `site/src/tools/Jian.tsx`）。第一个用的是见山（jian.changle.ca）。
   - `count(ip, { e, i, m, s })`：和全站一起计数。工具另外能记 `step`（走到哪一步，写成「工具-步子」），后台「数据」里单独一张表，有近 7 天和一共（留 400 天）。
-- 网页：changle.ca/member（会员页，`site/src/member/`）；我的主页上有一行会员，或者一句「游戏和工具都免费；AI 功能会员专用」；别人的主页和首页右上角的头像旁边有小皇冠；后台（/admin）有「会员」一节，按邮箱送会员、结束会员。
+- 网页：changle.ca/member（会员页，`site/src/member/`）；我的主页上有一行会员，或者一句「游戏和工具都免费；AI 功能会员专用」；别人的主页和首页右上角的头像旁边有小皇冠；后台（/admin）的「用户」里点开一个人就能送 VIP（一个月、一年、终身）、结束 VIP（2027-01-02 起；以前是单独一节，按邮箱送）；付款设好了没有在「设置」里。
 - 接口：`GET /api/member`（谁都能看：终身还剩几个）、`GET /api/me/member`（登录后：自己的会员）、`GET`、`POST /api/admin/members`（站长）。`/api/me` 的 `user.member` 是自己的会员；公开资料里会员有 `member: true`。
 - 测试：`site/tests/hub.test.ts` 的「会员」几条。
 
@@ -78,5 +78,5 @@ https://claude.ai/artifact/6a6eF3biYmpGMqTQbh1TyZ 。这份是仓库里的准绳
 - 工具 · 随便：先改成认主站账号（两清和跟一单已经这样），Google 登录留一个月过渡。~~开一桌之前 `use(uid, "suibian")`~~（12-12 作废，开桌不计次）
 - 工具 · 跟一单：申请开店和店铺营业都要会员（`status(uid).member` 不为 null，或者 `master`）。现在开着的店从上线那天起免费 30 天。会员到期，店暂停接单，不删东西；续了就恢复。原来手记月费的 `fee_log` 和 A3 的「月费到期自动暂停」改成跟着会员走。
 - 工具 · MoneyLens：不用接计次（12-12 作废了导入计次）。以后有 AI 功能，跑之前 `use(uid, "ai")`；计次只记次数，账单内容照旧只在用户自己的库里。
-- 平台 · 账号与头像：知会。会员在 hub 里，后台多了「会员」一节，`/api/me` 多了 `member`，公开资料多了 `member: true`。房间里座位上的头像还没有小皇冠（要动协议，以后再说）。
+- 平台 · 账号与头像：知会。会员在 hub 里，后台能送会员（现在在「用户」里点人送），`/api/me` 多了 `member`，公开资料多了 `member: true`。房间里座位上的头像还没有小皇冠（要动协议，以后再说）。
 - 玩什么：不用做。
