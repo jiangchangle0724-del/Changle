@@ -302,10 +302,11 @@ own sheet takes it, over the page. An export is noted only once the person has i
 the phone shows in a window of its own over the app, and back into it. (All of it seen on an iPhone, 2 January 2027. The door used to
 send people to Safari, which does nothing for the app.)
 
-**Straight in** (`web/app/straight.ts`; assessment 1.43). A session here ends half an hour after it was last used, and then the page
-goes to `/enter` by itself for whoever was let in on this browser before and did not sign out, or comes by a link on changle.ca:
-once, and only as the page opens. MoneyLens's card there (`site/src/tools/financeWay.ts`) takes a shorter way for somebody it is
-open to: it asks `POST /knock` for the nonce, gets the code for it and comes with that. On an iPhone, in the app changle.ca's icon
+**Straight in** (`web/app/straight.ts`; assessment 1.43). A session here ends half an hour after it was last used. Whoever comes by
+a link on changle.ca then has made their press there: the page goes to `/enter` by itself, once, and only as it opens. MoneyLens's
+card there (`site/src/tools/financeWay.ts`) takes a shorter way for somebody it is open to: it asks `POST /knock` for the nonce, gets
+the code for it and comes with that. By its own address or icon the page waits for a press, so that a device signed out from
+another one stays out. On an iPhone, in the app changle.ca's icon
 opens, this page is in the same window under a bar with an X (`navigator.standalone` is true in it, and its cookies are that
 app's): the way over `/enter` shows the bar, hides it and shows it again. Nobody signed in on changle.ca meets its sign-in on the
 way, and goes on after it.
@@ -372,8 +373,8 @@ Rules for whoever adds a screen, each held by `tests/design.test.ts`:
   element, no markup made from a string, no script or style from anywhere but this origin.
 - Every word goes in `i18n.ts`, in both languages. No screen says anything of its own.
 - Colors, type sizes, corners, shadows and timings come from `tokens.css`.
-- The page keeps five things in the browser: the language, how the offer to install the app stands, public
-  exchange rates for accounts in more than one currency, that this browser was let in (all `localStorage`), and the cache of
+- The page keeps four things in the browser: the language, how the offer to install the app stands, public
+  exchange rates for accounts in more than one currency (all `localStorage`), and the cache of
   sealed chunks; and, for the tab, when a sign-in last started by itself. Anything more has to be written into the assessment first.
 - What may be said about the encryption is VAULT-6's wording and nothing stronger.
 

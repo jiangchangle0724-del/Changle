@@ -470,7 +470,7 @@ try {
       for (const text of [key, raw.toString("hex"), raw.toString("latin1")]) assert.ok(!stored.text.includes(text), `${when}: a vault key is stored`);
     }
     assert.deepEqual([stored.keys, stored.session, stored.cookies], [[], {}, ""], when);
-    assert.deepEqual(Object.keys(stored.local).filter((key) => key !== "moneylens.in"), ["moneylens.lang"], when);
+    assert.deepEqual(Object.keys(stored.local), ["moneylens.lang"], when);
     return stored;
   };
   await noSecrets(page);
@@ -882,8 +882,7 @@ try {
   // what the browser keeps of it: the vault's sealed lines, and none of the statement's words
   const sealed = (await page.evaluate(STORED)) as Stored;
   assert.ok(sealed.entries > 0 && !sealed.text.includes("NORTH SHORE") && !sealed.text.includes("PAYROLL MAPLE"), "the statement's words are kept in the clear");
-  // (and that this browser was let in: one letter, of nobody. The next time nobody is signed in here it goes on by itself: straight.ts)
-  assert.deepEqual([Object.keys(sealed.local).sort(), Object.keys(sealed.session), sealed.local["moneylens.in"]], [["moneylens.in", "moneylens.lang"], [], "1"]);
+  assert.deepEqual([Object.keys(sealed.local), Object.keys(sealed.session)], [["moneylens.lang"], []]);
   // ---- the quick sort (Sort.tsx): the lines nothing has filed, offered from the home, newest first, money out with
   // spending's categories first; one looked at and skipped, and the screen left with nothing changed (filing them all
   // is gone through in the demo, below)
@@ -3404,27 +3403,24 @@ try {
     await page.getByText("Synced", { exact: true }).waitFor();
     assert.deepEqual([times("session"), new URL(page.url()).hash, (await standing(page)).status], [trades, "", 200], how);
   };
-  // its session over meanwhile, in a browser it knows: by its address
+  // its session over meanwhile. By its address: a press, as ever
   await over();
   let trades = times("session");
   await page.goto(`${ORIGIN}/`);
-  await lands("by its address, in a browser that was let in before", ++trades);
-  // signed out, and then by a link on the main site: the page that led here is the one "back" goes to, and no door is between
-  await place(page, "Sign out");
-  await page.getByText("You're signed out.").waitFor();
-  await page.goto(`${MAIN}/tools`);
-  await page.evaluate("sessionStorage.clear()");
-  await page.locator("#link").click();
-  await page.waitForTimeout(600);
-  // (one started by itself a moment ago in this tab: it is not started again, whatever led here)
   await title(page, "Your spending, in bloom").waitFor();
-  assert.equal(times("session"), trades);
-  await page.evaluate("sessionStorage.clear()");
+  // by a link on the main site: on by itself, and the page that led here is the one "back" goes to, with no door between
   await page.goto(`${MAIN}/tools`);
   await page.locator("#link").click();
   await lands("by a link on the main site", ++trades);
   await page.goBack();
   await page.waitForURL(`${MAIN}/tools`);
+  // (one that started by itself a moment ago in this tab is not started again)
+  await over();
+  await page.locator("#link").click();
+  await title(page, "Your spending, in bloom").waitFor();
+  await page.waitForTimeout(600);
+  assert.equal(times("session"), trades, "a sign-in goes round and round");
+  await page.evaluate("sessionStorage.clear()");
 
   // by its card there, with the card's own code: the nonce asked for from that page, the code got for it, and in, by way of no other page
   const { outputFiles: [way] } = await build({ stdin: { contents: 'export { straightIn } from "../../site/src/tools/financeWay";', resolveDir: process.cwd(), loader: "ts" }, bundle: true, write: false, format: "iife", globalName: "card", define: { "import.meta.env.VITE_ROOMS_URL": '"https://rooms.changle.test"' } });
@@ -3458,7 +3454,7 @@ try {
   await lands("by its card, with no answer to it", ++trades);
   await context.unroute(`${ORIGIN}/knock`);
   await context.unroute("https://rooms.changle.test/api/handoff");
-  console.log("straight in: by its address where this browser was let in before, by a link on changle.ca and by its card there; signed out, it waits for a press");
+  console.log("straight in: by a link on changle.ca and by its card there; by its own address, loaded again or signed out, it waits for a press");
   await noSecrets(page);
   await screen(page, "signed-in-again-en");
 

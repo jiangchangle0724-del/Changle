@@ -143,11 +143,11 @@ clipboard is looked at only when the person pastes or asks for it. No request, n
 session, encryption or sync code changes.
 版本 0.59 加入从网银页面上复制、粘贴进来的流水（1.42），跟文件一样在读取用的 worker 里读。只有人自己粘贴、或者点了那一行，才看一眼剪贴板。没有多发请求、安全策略没有动、没有多存一处；登录、会话、加密、同步的代码没有动。
 
-Version 0.60 changes where a sign-in starts (1.43): by itself, for a browser that was let in before and did not sign out, or
-that comes by a link on changle.ca; and, at a press on MoneyLens's card there, by way of one new address, `POST /knock`, which
-tells the nonce to that site's own page. How a sign-in is checked, what it opens and how long it lasts are as they were.
+Version 0.60 changes where a sign-in starts (1.43): at a press on changle.ca too, on a link that leads here (the page then goes
+on by itself) or on MoneyLens's card (by way of one new address, `POST /knock`, which tells the nonce to that site's own page).
+How a sign-in is checked, what it opens and how long it lasts are as they were.
 This is sign-in code: SEC-9 asks for a second reviewer before it is merged.
-版本 0.60 改了登录从哪里开始（1.43）：进来过、没有主动退出的浏览器，或者从 changle.ca 上点链接过来的，自己接着登录；在 changle.ca 按「心里有数」那张卡，走一个新地址 `POST /knock`，只把一次性的号码告诉那个网站自己的页面。登录怎么核对、打开什么、多久到期，都没有变。这是登录的代码，合并以前要第二个人（或别的模型）看过（SEC-9）。
+版本 0.60 改了登录从哪里开始（1.43）：在 changle.ca 上按的那一下也算。从那里点链接过来的，页面自己接着登录；按「心里有数」那张卡的，走一个新地址 `POST /knock`，只把一次性的号码告诉那个网站自己的页面。登录怎么核对、打开什么、多久到期，都没有变。这是登录的代码，合并以前要第二个人（或别的模型）看过（SEC-9）。
 
 ## 1. The vault
 
@@ -1388,8 +1388,7 @@ screen builds markup from a string, and nothing a person or a server supplies is
 
 **What the page keeps in the browser (VAULT-3, T-24).** In `localStorage`, the language
 (`moneylens.lang`); how the offer to install the app stands (`moneylens.install`); and, for a vault with accounts in
-more than one currency, public exchange rates (`moneylens.rates`, 1.34); that this browser was let in (`moneylens.in`, one
-letter, taken away by signing out: 1.43); nothing else. In `sessionStorage`, when a sign-in last started by itself in this tab
+more than one currency, public exchange rates (`moneylens.rates`, 1.34); nothing else. In `sessionStorage`, when a sign-in last started by itself in this tab
 (`moneylens.went`, 1.43). In IndexedDB, the cache of sealed chunks (1.6). The
 session is a cookie the page's script cannot read (1.7). Not kept anywhere, on disk or after
 locking in memory: the passphrase, the recovery code, a wrapper, the key. A wrapper is asked of
@@ -1506,7 +1505,7 @@ nothing is begun. So no link and no page signs a person in without a press of th
 such a link spent one of the account's twelve sign-ins an hour, and from the ninth pushed out
 the session seen longest ago (the review of the door, finding 6). A browser too old to say
 where a request came from is let on as before, and for it the limits of 1.8 are what holds.
-(From version 0.60 on that page presses it by itself for somebody who has already asked for it: 1.43.)
+(From version 0.60 on that page goes on by itself for somebody who has just pressed a link to it on changle.ca: 1.43.)
 
 **The main site's page (ARCH-3).** `changle.ca/tools/finance?handoff=<nonce>`
 (`site/src/tools/Finance.tsx`, `financeDoor.ts`). It asks the accounts service for a code bound
@@ -3380,21 +3379,23 @@ Written by Claude. It is sign-in code, so SEC-9 asks for a reviewer who did not 
 
 Steve, 1 January 2027: "如果我已经在主站登陆后，点进这个程序就可以直接进入，没有登录的话需要提醒登录". A session here ends half an hour after
 it was last used (1.7), so nearly every visit began at a page with one thing on it to press, although whoever presses it is asked
-for nothing more: the main site's own session, which lasts far longer, answers for them.
+for nothing more: the main site's own session, which lasts far longer, answers for them. He had pressed MoneyLens's card on the
+main site a moment before.
 
-**What changes is who presses.** Three ways, all into the round there is (nonce, code, trade; 1.8), which is not touched:
+**A press on changle.ca is the press.** Two ways, both into the round there is (nonce, code, trade; 1.8), which is not touched:
 
-1. **A browser that was let in before** (`web/app/straight.ts`). When a vault opens, `moneylens.in` is set; signing out takes it
-   away. The next time the page is opened and the server says nobody is signed in, it goes to `/enter` by itself.
-2. **By a link on changle.ca.** The same, where the page was navigated to (not loaded again, not come back to) from a page of
-   the same registrable domain and another origin, by `document.referrer`, which no page can set for another.
-3. **At MoneyLens's card on the main site** (`site/src/tools/financeWay.ts`), for the signed-in person it is open to. That page
-   asks `POST /knock`, which does what `/enter` does (a new nonce, 256 random bits, into the `__Host-ml-n` cookie) and answers it to
-   the page in place of an address to go to; the page has the accounts service make the code for it and goes to `/#h=<code>`. Two
-   pages fewer are loaded, and on an iPhone the window does not go back and forth between the two sites.
+1. **By a link there** (`web/app/straight.ts`). As the page opens and the server says nobody is signed in, it goes to `/enter` by
+   itself where it was navigated to (not loaded again, not come back to) from a page of the same registrable domain and another
+   origin, by `document.referrer`, which no page can set for another. Once in a tab in two minutes, and never after an answer that
+   says why not. Nobody signed in on the main site meets its sign-in on the way, as before.
+2. **At MoneyLens's card** (`site/src/tools/financeWay.ts`), for the signed-in person it is open to. That page asks
+   `POST /knock`, which does what `/enter` does (a new nonce, 256 random bits, into the `__Host-ml-n` cookie) and answers it to the
+   page in place of an address to go to; the page has the accounts service make the code for it and goes to `/#h=<code>`. Two pages
+   fewer are loaded, and on an iPhone the window does not go back and forth between the two sites.
 
-Once in a tab in two minutes, and only as the page opens: a sign-in that does not hold ends at the page with its button. One
-that failed for a reason the server gave is never followed by another by itself.
+Come to in any other way (by its address, a bookmark, its own icon, a link from elsewhere; loaded again; gone back to) the page
+waits for a press, as before. So a device that another one signed out (1.12) does not come back by itself, nor does one that was
+signed out here.
 
 **What `/knock` lets through.** `Access-Control-Allow-Origin` is the configured main site's origin, written out, with
 credentials, and only on this answer; every other answer carries no such header, as before. The request has to be a POST whose
@@ -3407,12 +3408,14 @@ registry or the accounts service, and says nothing about anybody: not whether th
 |---|---|---|
 | Somebody is signed in to another person's vault, and puts their own statements there (login CSRF) | A page sends the browser to `/#h=` with a code of its maker's own | As before: a code trades only with the nonce it was bound to, which is in this browser's cookie. The nonce is told to the main site's page alone, as it is today in the address `/enter` sends the browser to. For a page that is not the main site's, `/knock` neither sets nor tells one |
 | The main site runs somebody else's script | It could knock, have its maker's code bound to the nonce, and go there with it | It could do the same today at any real sign-in there, whose nonce is in that page's address. What `/knock` adds is that it need not wait for one. That nobody else's script runs on the main site is what this and every sign-in through it rest on |
-| A link or a page signs a person in without a press of theirs, and spends their sign-ins (the review of the door, finding 6) | It sends a browser that was let in before to this site | It ends in that person's own vault, in their own browser, and with a session that lives nothing is begun at all: one sign-in for each that has ended, never the account's twelve an hour. A browser not let in before, sent here from anywhere but changle.ca, gets the page and its button, as before. `/enter` itself still begins nothing for a request from elsewhere |
+| A link or a page signs a person in without a press of theirs, and spends their sign-ins (the review of the door, finding 6) | It sends the browser to this site | From anywhere but changle.ca the page waits for a press, as before, and `/enter` still begins nothing for a request from elsewhere. A link somebody else wrote on changle.ca itself, pressed there, ends in the presser's own vault, in their own browser; while a session lives nothing is begun at all |
 | A sign-in goes round and round | Cookies refused, a code that does not trade | Once in two minutes in a tab, and never after an answer that says why not (`note`) |
-| Signed out on purpose, and in again at the next look | The page is loaded again after signing out; the address that led here once is still its referrer | Signing out takes the mark away; a page loaded again or come back to does not count as come by a link |
-| Somebody else at an unlocked device | The vault opens without the one press it took | That press asked for nothing. What keeps somebody out is the device's lock and signing out, of changle.ca as well: the page for devices says so |
-| The mark tells on somebody | `moneylens.in` says that MoneyLens was used in this browser | So do the cache of sealed chunks and the language kept beside it. It names no account |
+| Signed out on purpose, and in again at the next look | The page is loaded again after signing out; the address that led here once is still its referrer | A page loaded again or come back to does not count as come by a link |
 | The card spends the account's sign-ins | Pressed again and again | The main site's page keeps when it last took this account in, and within 25 minutes it asks for nothing and goes to the front page, where the session still is |
+
+**Not done, and why.** That a browser which was let in before goes on by itself from wherever it comes was written and taken out
+again: a device signed out from another one would have come back at its next opening. It would need the server to say that there
+was no such sign-out since.
 
 **What stays as it was.** The trade, the nonce's comparison, the gate, the session's limits (30 minutes idle, twelve hours,
 eight sessions, twelve sign-ins an hour), what signing out and erasing do, the page's policy (it asks nothing of any other
@@ -3421,6 +3424,6 @@ origin: the card's requests are the main site's page's), and that the main site'
 **Tests.** `tests/straight.test.ts` (who goes on by itself, and who does not); `tests/limits.test.ts` and
 `tests/platform/server.test.ts` (`/knock`: who is answered, what it sets and sends, the whole round, and that a code is worth
 nothing in another browser); `site/tests/finance.test.ts` (the card's way: where it goes whatever comes back); and in a real
-browser, `scripts/check-app.ts`: by its address, by a link, and by the card's own code across the two origins, and that it waits
-for a press once signed out. On an iPhone, in the app the main site's icon opens, the cookie `/knock` sets is there when the window
-goes on to this site (tried 1 January 2027, #2893).
+browser, `scripts/check-app.ts`: by a link and by the card's own code across the two origins, and that it waits for a press by its
+own address and once signed out. On an iPhone, in the app the main site's icon opens, the cookie `/knock` sets is there when the
+window goes on to this site (tried 1 January 2027, #2893).

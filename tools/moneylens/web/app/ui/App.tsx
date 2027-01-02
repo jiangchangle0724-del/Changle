@@ -23,7 +23,7 @@ import { beginUsage, countUsage, rememberSource } from "./usage";
 import { Dashboard, HomeWays, Year } from "./Dashboard";
 import { netWorth } from "../../../src/app/balances";
 import { WorthInfo } from "./Worth";
-import { letIn, straight } from "../straight";
+import { straight } from "../straight";
 import { installed, standalone } from "./install";
 import { AppNotices } from "./AppNotices";
 import { LicenceLink } from "./MonthCard";
@@ -169,7 +169,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
   useEffect(() => view.at === "open" ? warmTabs(TABS) : undefined, [view.at]);
   const signedIn = view.at === "open" || view.at === "new" || view.at === "consent";
   useEffect(() => signedIn ? beginUsage(ask) : undefined, [signedIn, ask]);
-  useEffect(() => { if (view.at === "open") countUsage("vault-opened"), letIn(true); }, [view.at]);
+  useEffect(() => { if (view.at === "open") countUsage("vault-opened"); }, [view.at]);
   /**
    * The consent screen's boxes, kept here so that a document read over it leaves them ticked (Consent.tsx), and emptied
    * whenever the page stands anywhere else: signed out, the next account meets them unticked (CON-1).
@@ -180,16 +180,17 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
   }, [view.at]);
   /** MoneyLens is closing, from when (ADM-5), as the server said when the page last asked where it stands. */
   const [closing, setClosing] = useState<number | null>(null);
-  /** The page has only just been opened: then, and not when it is asked again, somebody can be led straight in (straight.ts). */
+  /** The page is only just opening: then, and not when it is asked again, somebody can be led straight in (straight.ts). */
   const opening = useRef(true);
   const start = useCallback(() => {
     setView({ at: "starting" });
     void arrive(ask, setClosing).then((next) => {
       const on = opening.current && next.at === "signed-out" && !next.note && straight();
       opening.current = false;
-      if (on) location.replace("/enter");
-      // (an app opened by its icon stays behind the window that goes: this is what is there again if they close that)
-      if (!on || standalone()) setView(next);
+      if (!on) return setView(next);
+      location.replace("/enter");
+      // (should nothing come of it, there is the page with its button)
+      setTimeout(() => setView(next), 8000);
     });
   }, [ask]);
   useEffect(start, [start]);
@@ -349,7 +350,7 @@ export function App({ ask: baseAsk = SERVER }: { ask?: Ask }) {
   /** Ends the session on the server. Only when the server says it is over is this browser said to be signed out. */
   const signOut = useCallback(async (): Promise<boolean> => {
     const over = await leave(ask);
-    if (over) letIn(false), setView({ at: "signed-out", note: "outLeft" });
+    if (over) setView({ at: "signed-out", note: "outLeft" });
     return over;
   }, [ask]);
   const over = laid !== null && laysOver(laid, view.at) ? laid : null;
