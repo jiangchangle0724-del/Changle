@@ -5491,6 +5491,9 @@ button.choice .choice-what {
 .pic-n {
   flex: 1;
   min-width: 0;
+  /* (two or three digits go into the room round the marks beside them, which take the taps there) */
+  margin-inline: calc(var(--space-2) * -1);
+  pointer-events: none;
   font-size: var(--text-sm);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
@@ -5510,7 +5513,7 @@ button.choice .choice-what {
   opacity: 0;
 }
 .pic-step:not([data-open]) .pic-n {
-  transform: translateX(calc(50% + var(--tap) / 2));
+  transform: translateX(calc(50% + var(--tap) / 2 - var(--space-2)));
 }
 .pic-open {
   position: absolute;
