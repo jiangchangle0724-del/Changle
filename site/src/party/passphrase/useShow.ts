@@ -23,6 +23,8 @@ export type Scene = {
   last: { i: number; what: Owner; at: number } | null;
   winner: Team | null;
   why: "found" | "killer" | null;
+  /** somebody plays alone, and headquarters is their captain (Solo.tsx): what stands round the operation's name, and whether not one door was wrong */
+  solo?: { top: string; says: string; clean: boolean };
 };
 
 /** A table of phones, as far as the show is concerned (null: they are still choosing teams). */
@@ -33,7 +35,7 @@ export type Show = {
   /** the lights are coming on, in a wave (0: they are on; otherwise 1 or 2, so that a second deal is another one) */
   deal: number;
   /** the operation's name is up */
-  title: { coop: boolean } | null;
+  title: { coop: boolean; top?: string; says?: string; /** it stays up (the page before a game for one) */ stays?: boolean } | null;
   /** the blind that is going up now, with somebody behind it */
   fresh: number | null;
   /** the power is out */
@@ -172,13 +174,13 @@ export function useShow(v: Scene | null, { sounds, lead, zh, slow = null }: { so
     setHome(null);
     setKiller(false);
     setDeal((++count.current % 2) + 1);
-    setTitle({ coop: v.coop });
+    setTitle({ coop: v.coop, top: v.solo?.top, says: v.solo?.says });
     later(TITLE_MS, () => {
       setTitle(null);
       setDeal(0);
     });
     if (ears.current.sounds) sound.lights();
-    later(900, () => say(v.coop ? "go-coop" : v.team === "red" ? "go-red" : "go-blue"));
+    later(900, () => say(v.solo ? "solo-go" : v.coop ? "go-coop" : v.team === "red" ? "go-red" : "go-blue"));
     // (the first time, and then now and again)
     if (lastDay() && count.current % 3 === 1) later(4600, () => say("new-year"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -319,7 +321,7 @@ export function useShow(v: Scene | null, { sounds, lead, zh, slow = null }: { so
       const good = !v.coop || v.winner === "red";
       later(250, () => {
         if (ears.current.sounds) (good ? sound.won : sound.lost)();
-        later(good ? 1500 : 900, () => say(!good ? "fail" : v.coop ? "win-coop" : v.winner === "red" ? "win-red" : "win-blue"));
+        later(good ? 1500 : 900, () => say(!good ? "fail" : v.solo?.clean ? "solo-ace" : v.coop ? "win-coop" : v.winner === "red" ? "win-red" : "win-blue"));
       });
     }
     wasOver.current = over;
@@ -333,7 +335,9 @@ export function useShow(v: Scene | null, { sounds, lead, zh, slow = null }: { so
     const t = window.setTimeout(() => setAfter(true), 9000);
     return () => window.clearTimeout(t);
   }, [over]);
-  const mood = !v ? null : v.phase === "end" ? (after ? "after" : "end") : v.waiting[v.team] <= 2 || v.waiting[other(v.team)] <= 1 ? "close" : v.phase === "pick" ? "go" : "think";
+  // (alone, somebody thinks until they have found the first one)
+  const alone = !!v?.solo && !v.turns[v.turns.length - 1]?.hits.length;
+  const mood = !v ? null : v.phase === "end" ? (after ? "after" : "end") : v.waiting[v.team] <= 2 || v.waiting[other(v.team)] <= 1 ? "close" : v.phase === "pick" && !alone ? "go" : "think";
   const night = !!v?.night;
   sound.useScore({ on: sounds && lead && !!v, mood: mood ?? "think", night, dark });
 
