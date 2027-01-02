@@ -198,22 +198,26 @@ DERBY = [
 
 
 # ---------- a boot: a shaft up the shin, a heel, a pointed toe
-def boot(tall=0.155, point=0.012, fringe=False):
+def boot(tall=0.155, point=0.012):
+    wide = 0.0385 + 0.095 * tall + (0.0015 if tall > 0.1 else -0.0020)
+
     def up(Q):
         d = _last(Q, point)
         d = smax(d, -ANKLE_Y + 0.020 - Q[:, 1], 0.003)
-        shaft = rod(Q, (0, -0.010, -0.006), (0, tall, -0.010), 0.0410, 0.0560)
+        # (the calf is behind the ankle)
+        back = -0.020 - 0.10 * tall
+        shaft = rod(Q, (0, -0.010, -0.012), (0, tall, back), 0.0400, wide)
         d = smin(d, shaft, 0.024)
         d = d - 0.0024 * np.sin(Q[:, 1] * 210 + 3 * np.arctan2(Q[:, 0], Q[:, 2])) * np.exp(-((Q[:, 1] - 0.012) / 0.024) ** 2)
         # its top dips front and back
-        rim_ = Q[:, 1] - tall + 0.020 * np.cos(2 * np.arctan2(Q[:, 0], Q[:, 2] + 0.01)) * 0.5
+        rim_ = Q[:, 1] - tall + 0.020 * np.cos(2 * np.arctan2(Q[:, 0], Q[:, 2] - back)) * 0.5
         d = smax(d, rim_, 0.004)
-        return smax(d, -np.maximum(rod(Q, (0, 0.04, -0.008), (0, tall + 0.05, -0.010), 0.0440, 0.0520), tall - 0.05 - Q[:, 1]), 0.003)
+        return smax(d, -np.maximum(shaft + 0.0042, tall - 0.05 - Q[:, 1]), 0.002)
 
     def stitch(Q):
         d = up(Q)
         X = np.abs(Q[:, 0])
-        a = np.arctan2(Q[:, 0], Q[:, 2] + 0.010)
+        a = np.arctan2(Q[:, 0], Q[:, 2] + 0.026)
         w = np.abs(np.abs(np.sin(a)) * 0.05 - 0.018 - 0.016 * np.sin((Q[:, 1] - 0.03) * 42))
         s = np.maximum(np.maximum(d - 0.0016, -d - 0.003), w - 0.0026)
         del X
@@ -224,7 +228,7 @@ def boot(tall=0.155, point=0.012, fringe=False):
         heel = np.maximum(slab(Q, W * 0.86, 0.0, 0.0240, 0.003, -0.0020), Q[:, 2] + 0.022)
         return np.minimum(d, heel)
 
-    return [("upper", "shoe", up, 0.0026, 2400), ("stitch", "shoe2", stitch, 0.0018, 1300), ("solepiece", "sole", under, 0.0024, 800)]
+    return [("shaft", "shoe", up, 0.0026, 2400), ("shaftstitch", "shoe2", stitch, 0.0018, 1300), ("solepiece", "sole", under, 0.0024, 800)]
 
 
 # ---------- soft cloth shoes, a strap over the top

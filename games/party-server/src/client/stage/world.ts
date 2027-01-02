@@ -559,20 +559,25 @@ void main() {
     scene.remove(spark.pts);
     // (the shadows are drawn with materials of their own, which compile() doesn't look at)
     if (this.key.castShadow) {
-      const seen = new Set<Material>();
-      for (const one of this.cast.children) {
-        if (!(one instanceof Mesh) || !one.customDepthMaterial || seen.has(one.customDepthMaterial)) continue;
-        seen.add(one.customDepthMaterial);
-        const dark = one instanceof SkinnedMesh ? new SkinnedMesh(one.geometry, one.customDepthMaterial) : new Mesh(one.geometry, one.customDepthMaterial);
-        if (dark instanceof SkinnedMesh) dark.bind((one as SkinnedMesh).skeleton, (one as SkinnedMesh).bindMatrix);
+      const seen = new Set<string>();
+      this.cast.traverse((one) => {
+        if (!(one instanceof Mesh) || !one.customDepthMaterial) return;
         // (three draws a shadow with the far sides, a cloth's with both; and with the picture on it, if it has one)
         const lit = one.material as MeshStandardMaterial;
-        one.customDepthMaterial.side = lit.side === DoubleSide ? DoubleSide : BackSide;
-        (one.customDepthMaterial as MeshDepthMaterial).map = lit.map;
+        const dim = one.customDepthMaterial as MeshDepthMaterial;
+        const key = `${dim.uuid} ${lit.side === DoubleSide} ${!!lit.map} ${lit.alphaToCoverage}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        const dark = one instanceof SkinnedMesh ? new SkinnedMesh(one.geometry, dim) : new Mesh(one.geometry, dim);
+        if (dark instanceof SkinnedMesh) dark.bind((one as SkinnedMesh).skeleton, (one as SkinnedMesh).bindMatrix);
+        dim.side = lit.side === DoubleSide ? DoubleSide : BackSide;
+        dim.map = lit.map;
+        // (hair, whose strands cover part of a pixel, is there or not in its shadow)
+        dim.alphaTest = lit.alphaToCoverage ? 0.5 : lit.alphaTest;
         r.setRenderTarget(this.mirror);
         r.compile(dark, camera, scene);
         r.setRenderTarget(null);
-      }
+      });
     }
   }
 

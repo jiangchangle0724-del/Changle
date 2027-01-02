@@ -2,7 +2,7 @@
 // (troupe.ts), the camera that watches, and the moves' stickers. The page says once a frame what the
 // moment is (lobby, a title, a dance, the results) and gets back where each name goes. A device that
 // can't keep up is given less to draw, step by step, before it's given up on.
-import { Vector3, type Material, type Texture } from "three";
+import { Mesh, Vector3, type Material, type Texture } from "three";
 import { Flow, LEAD, same, type Then } from "../coach/flow";
 import type { Doing } from "../coach/moves";
 import type { Pose } from "../coach/pose";
@@ -157,10 +157,14 @@ export class Show {
     this.stickers.prime();
     for (const s of spare) {
       this.world.cast.remove(s.mesh);
-      s.mesh.geometry.dispose();
+      // (a teacher's in three parts: what it wears, its head, its hair)
+      s.mesh.traverse((o) => {
+        if (!(o instanceof Mesh)) return;
+        o.geometry.dispose();
+        this.kept.push(o.material as Material);
+        if (o.customDepthMaterial) this.kept.push(o.customDepthMaterial);
+      });
       s.mesh.skeleton.dispose();
-      this.kept.push(s.mesh.material as Material);
-      if (s.mesh.customDepthMaterial) this.kept.push(s.mesh.customDepthMaterial);
     }
     const from = performance.now();
     while (!this.world.primed && performance.now() - from < 8000) await new Promise((ok) => setTimeout(ok, 12));

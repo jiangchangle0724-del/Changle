@@ -113,7 +113,8 @@ async function ready() {
     }
     await wardrobe.suit(outfitOf(song).suit);
     coach = wardrobe.dressed(song)!;
-    coach.mesh.castShadow = coach.mesh.receiveShadow = false;
+    coach.cutOut = true;
+    coach.mesh.traverse((o) => { o.castShadow = o.receiveShadow = false; });
     scene.add(coach.mesh);
     const doing = { kind: "move", id: move } as const;
     const st = styleOf(song);

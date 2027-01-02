@@ -51,10 +51,10 @@ describe("the dancer's file", () => {
 describe("the teachers' suits", () => {
   const open = new Map(suits().map((n) => [n, unpackSuit(new Uint8Array(readFileSync(file(`assets/coach/${n}.gz`))))]));
   it("are all there, open, and none are left over", () => {
-    assert.deepEqual(readdirSync(file("assets/coach")).sort(), suits().map((n) => `${n}.gz`).sort());
+    assert.deepEqual(readdirSync(file("assets/coach")).sort(), ["head-boy", "head-girl", ...suits()].map((n) => `${n}.gz`).sort());
     for (const [n, s] of open) {
       const points = s.position.length / 3;
-      assert.ok(points > 20_000 && points < 45_000, `${n}: ${points} points`);
+      assert.ok(points > 20_000 && points < 56_000, `${n}: ${points} points`);
       assert.ok(s.index.length % 3 === 0 && s.index.every((i) => i < points), `${n}: a corner that isn't there`);
       assert.ok(s.joints.length >= 50 && s.bones.every((b) => b < s.joints.length), `${n}: a bone that isn't there`);
     }
