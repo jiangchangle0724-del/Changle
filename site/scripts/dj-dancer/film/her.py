@@ -110,21 +110,32 @@ class Film:
     def pose_person(s, t): s.move('person', *s.both(lambda t: s.tucked(np.concatenate([s.at(n, t) for n in ('face', 'back', 'body')])[s.pfi], t), t))
     def off_her(s, n, k, X, t, by=.0034):
         """a short skirt pushed out where her thigh comes through it (a leg lifted high, faster than the page's skirt follows), or the shorts she has on under
-        it (Jan 2: pushed off her skin alone it lay inside them, and round their hems were holes in the white satin); not where it's sewn on"""
-        if not n.startswith('skirt0') or s.G is not None or s.names.count('skirt1'): return X
-        from scipy.spatial import cKDTree; b = s.names.index('body')
+        it; not in the first centimetre under its seam. From a little under each place of it straight out: if what's met first is left by the back door, the place was inside her.
+        (Till Jan 2 by the nearest place on her: at the hem of her shorts that's their turned-in edge, which looks down; and never one with a second layer over it,
+        as the white satin has its lace: two holes in it, where her thighs are.) A wide gown of many layers hangs clear of her"""
+        if not n.startswith('skirt') or s.G is not None or s.names.count('skirt2'): return X
+        by += .0012*int(n[5])
+        from mathutils.bvhtree import BVHTree; b = s.names.index('body')
         if not hasattr(s, 'legs'):
             r = s.get('body', 'rest'); on = (r[:, 1] > .5) & (r[:, 1] < .99) & (np.abs(r[:, 0]) < .26); f = s.Z[f'{b}_idx'].astype(int).reshape(-1, 3); s.legs = f[on[f].all(1)]; s.pants = s.names.index('shorts') if 'shorts' in s.names else None; s.hips = s.M['bones'].index('Hips')
             if s.pants is not None: s.legs = np.concatenate([s.legs, s.Z[f'{s.pants}_idx'].astype(int).reshape(-1, 3)+len(r)])
-            g = s.Z[f'{k}_idx'].astype(int); _, G, _ = weld(s.at(k, 0), g, 2e-5); e = np.concatenate([G[:, [0, 1]], G[:, [1, 2]], G[:, [2, 0]]]); e = np.unique(np.concatenate([e, e[:, ::-1]]), axis=0); s.near = e[e[:, 0] != e[:, 1]]
-        P, f = s.at(b, t), s.legs; P = P if s.pants is None else np.concatenate([P, s.at(s.pants, t)]); A, B, C = P[f[:, 0]], P[f[:, 1]], P[f[:, 2]]; c = np.cross(B-A, C-A); N = np.zeros_like(P); [np.add.at(N, f[:, z], c) for z in range(3)]; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
-        _, j = cKDTree((A+B+C)/3).query(X, k=12); T = f[j]; A, B, C = P[T[..., 0]], P[T[..., 1]], P[T[..., 2]]; ab, ac, ap = B-A, C-A, X[:, None]-A; d1, d2, a, b_, c = [(x*y).sum(-1) for x, y in ((ab, ap), (ac, ap), (ab, ab), (ab, ac), (ac, ac))]; q = np.maximum(a*c-b_*b_, 1e-18); v, w = np.clip((c*d1-b_*d2)/q, 0, 1), np.clip((a*d2-b_*d1)/q, 0, 1); h = np.maximum(v+w, 1); v, w = v/h, w/h
-        Y = A+ab*v[..., None]+ac*w[..., None]; e = np.linalg.norm(X[:, None]-Y, axis=-1); i = e.argmin(1); r = np.arange(len(X)); T, v, w, Y = T[r, i], v[r, i], w[r, i], Y[r, i]; n_ = N[T[:, 0]]*(1-v-w)[:, None]+N[T[:, 1]]*v[:, None]+N[T[:, 2]]*w[:, None]; n_ /= np.maximum(np.linalg.norm(n_, axis=1, keepdims=True), 1e-12)
-        d = ((X-Y)*n_).sum(1); aside = np.linalg.norm(X-Y-d[:, None]*n_, axis=1); h = np.linalg.inv(s.Z['bones'][t][s.hips]); low = np.clip((.925-(X@h[:3, :3].T+h[:3, 3])[:, 1])/.03, 0, 1); out = np.where((aside < .004) & (d > -.03) & (d < by), by-d, 0.)*low; s.pushed = float(out.max(initial=0.)); s.through = int((out > by).sum())
-        if s.through == 0: return X     # (it only lies on her: that's how it hangs)
-        i, j = s.near.T; m = out
-        for _ in range(5): m = np.maximum(out, np.bincount(i, m[j], len(X))/np.maximum(np.bincount(i, minlength=len(X)), 1))
-        return X+n_*m[:, None]
+            s.woven = {}
+        if k not in s.woven:
+            q = s.Z.get(f'{k}_rest'); _, G, fi = weld((s.at(k, 0) if q is None else q).astype(float), s.Z[f'{k}_idx'].astype(int).reshape(-1, 3), 2e-5); e = np.concatenate([G[:, [0, 1]], G[:, [1, 2]], G[:, [2, 0]]]); e = e[e[:, 0] != e[:, 1]]; e, c = np.unique(np.sort(e, axis=1), axis=0, return_counts=True); rim = np.unique(e[c == 1])
+            p = s.at(k, 0)[fi]; h = np.linalg.inv(s.Z['bones'][0][s.hips]); y = (p@h[:3, :3].T+h[:3, 3])[:, 1]; seam = rim[y[rim] > y[rim].max()-.05]; w = np.linalg.norm(p[e[:, 0]]-p[e[:, 1]], axis=1); d = np.full(len(p), 9.); d[seam] = 0
+            for _ in range(8): np.minimum.at(d, e[:, 0], d[e[:, 1]]+w); np.minimum.at(d, e[:, 1], d[e[:, 0]]+w)     # how far down the cloth from its seam: only the first few centimetres matter
+            s.woven[k] = G, np.concatenate([e, e[:, ::-1]]), np.clip((d-.004)/.012, 0, 1)
+        P, (G, near, low) = s.at(b, t), s.woven[k]; P = P if s.pants is None else np.concatenate([P, s.at(s.pants, t)]); tree = BVHTree.FromPolygons(P.tolist(), s.legs.tolist())
+        A, B, C = X[G[:, 0]], X[G[:, 1]], X[G[:, 2]]; c = np.cross(B-A, C-A); N = np.zeros_like(X); [np.add.at(N, G[:, z], c) for z in range(3)]; N /= np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
+        q = X-np.array([X[:, 0].mean(), 0, X[:, 2].mean()]); N *= np.sign((N[:, [0, 2]]*q[:, [0, 2]]).sum()) or 1.; out = np.zeros(len(X)); O_ = X-N*by
+        for i in np.where(low > 0)[0]:
+            v = Vector(N[i]); _, m, _, d = tree.ray_cast(Vector(O_[i]), v, by+.03)
+            if d is not None and m.dot(v) > .15: out[i] = d*low[i]
+        s.pushed = float(out.max(initial=0.)); s.through = int((out > by).sum())
+        if not s.pushed: return X     # (always as far off her as that, not only once it's through: what lay half a millimetre off her was under her when it had been smoothed)
+        i, j = near.T; m = out
+        for _ in range(5): m = np.maximum(out, low*np.bincount(i, m[j], len(X))/np.maximum(np.bincount(i, minlength=len(X)), 1))
+        return X+N*m[:, None]
     def tucked(s, X, t):
         """where a silk gown falls open to her hip, her shorts under it show (look: shorts): her leg goes in under their hem, not through it"""
         if s.G is None or not s.O.get('shorts'): return X
