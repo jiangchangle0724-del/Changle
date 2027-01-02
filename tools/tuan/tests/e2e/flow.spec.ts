@@ -2016,6 +2016,7 @@ test.describe("cart sheet gestures", () => {
     test.skip(browserName !== "chromium", "CDP animation speed");
     await slowRise(page);
     await dock(page).locator(".dock-cart").click();
+    await page.locator(".sheet").waitFor({ state: "attached" });
     await page.keyboard.press("Escape");
     const frames = await page.evaluate(async () => {
       const positions: number[] = [];
