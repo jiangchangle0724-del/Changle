@@ -30,6 +30,34 @@ async function still(r: Reel, i: number): Promise<Uint8Array> {
   s.dispose();
   return px;
 }
+/** what the browser makes of one picture of the video: its own word on it, and its colours on the graphics chip at a few places (the WebP's beside them) */
+async function raw(film: Reel, tape: Tape, i: number) {
+  for (let k = 0; k < 400 && !(film.at(i)?.late === 0 && tape.at(i)?.late === 0); k++) await nap(10);
+  const gl = document.createElement("canvas").getContext("webgl2")!;
+  const f = tape.at(i)!.picture as VideoFrame;
+  const px = (p: TexImageSource | VideoFrame, h: number) => {
+    const t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, gl.createFramebuffer());
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    const all = new Uint8Array(720 * h * 4);
+    gl.readPixels(0, 0, 720, h, gl.RGBA, gl.UNSIGNED_BYTE, all);
+    return all;
+  };
+  const b = px(f, f.displayHeight), a = px(film.at(i)!.picture as ImageBitmap, 1645);
+  const at = (all: Uint8Array, x: number, y: number) => [...all.slice((y * 720 + x) * 4, (y * 720 + x) * 4 + 3)];
+  await say({ frame: { format: f.format, display: [f.displayWidth, f.displayHeight], coded: [f.codedWidth, f.codedHeight], seen: f.visibleRect && [f.visibleRect.x, f.visibleRect.y, f.visibleRect.width, f.visibleRect.height], colours: f.colorSpace?.toJSON?.() }, glError: gl.getError(), places: [[10, 10], [360, 200], [360, 400], [360, 700], [540, 1200], [10, 1420], [90, 1500], [10, 1640]].map(([x, y]) => ({ x, y, webp: at(a, x, y), video: at(b, x, y) })) });
+}
+/** a picture of what's on the screen, for a person to look at */
+async function shows(name: string, px: Uint8Array) {
+  const c = Object.assign(document.createElement("canvas"), { width: W, height: H });
+  const g = c.getContext("2d")!;
+  const d = g.createImageData(W, H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) for (let k = 0; k < 4; k++) d.data[(y * W + x) * 4 + k] = k === 3 ? 255 : px[((H - 1 - y) * W + x) * 4 + k];
+  g.putImageData(d, 0, 0);
+  await say({ png: name, data: c.toDataURL("image/png").split(",")[1] });
+}
 const unlike = (a: Uint8Array, b: Uint8Array) => {
   let sum = 0, worst = 0, n = 0, up = 0;
   for (let y = 0; y < H; y += 8)
@@ -87,7 +115,12 @@ async function plays(r: Reel, secs: number) {
   const [film, tape] = await Promise.all([fetchFilm("/her.film"), fetchFilm("/her.tape")]);
   await say({ film: film.bytes.length, tape: tape.bytes.length, codec: tape.head.video?.codec });
   const a = new Reel(film), b = new Tape(tape);
-  for (const i of [3, 40, 61]) await say({ picture: i, ...unlike(await still(a, i), await still(b, i)) });
+  for (const i of [3, 40, 61]) {
+    const x = await still(a, i), y = await still(b, i);
+    await say({ picture: i, ...unlike(x, y) });
+    if (i === 40) await shows("webp", x), await shows("video", y);
+  }
+  await raw(a, b, 40);
   a.rest();
   b.rest();
   const secs = Number(q.get("s") ?? 15);
