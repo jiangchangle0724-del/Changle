@@ -86,7 +86,7 @@ export function Tour({ done }: { done: () => void }) {
     over.showModal();
     const light = { x: 0, y: 0, w: 0, h: 0, r: 0, left: 0, top: 0 }, now = Object.fromEntries(Object.keys(light).map((k) => [k, { at: 0, speed: 0 }])) as Record<keyof typeof light, Spring>;
     /** which stop was set out for, and since when; which was come to */
-    let out = -1, here = -1, since = performance.now(), before = since, frame = 0;
+    let out = -1, here = -1, since = performance.now(), before = since, frame = 0, drawn = "";
     const draw = (time: number): void => {
       frame = requestAnimationFrame(draw);
       const seconds = Math.min(0.05, Math.max(0, time - before) / 1000);
@@ -130,6 +130,9 @@ export function Tour({ done }: { done: () => void }) {
         if (over.dataset.here === undefined || still.matches) now[k] = { at: to[k], speed: 0 };
         else spring(now[k], to[k], seconds);
       }
+      // (once it is there, nothing is drawn again until something moves)
+      const asDrawn = Object.values(now).map((one) => one.at.toFixed(1)).join() + innerWidth + innerHeight;
+      if (drawn === (drawn = asDrawn)) return;
       const w = Math.max(0, now.w.at), h = Math.max(0, now.h.at), r = Math.max(0, Math.min(now.r.at, w / 2, h / 2)), left = now.x.at, top = now.y.at;
       shade.current!.setAttribute("d", `M0 0H${innerWidth}V${innerHeight}H0ZM${left + r} ${top}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}Z`);
       for (const [name, value] of Object.entries({ x: left, y: top, width: w, height: h, rx: r })) ring.current!.setAttribute(name, String(value));

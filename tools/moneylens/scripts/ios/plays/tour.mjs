@@ -11,13 +11,13 @@ const LIT = `(() => {
 const THING = { 一个月花了多少: ".dashboard-month .wallet-amount", "花掉的钱，开成一朵花": ".dashboard-month .bloom", 钱去了哪: ".dashboard-spend", "说一句，问一句": ".home-ways", 每个月来一次: ".nav-import" };
 
 export default async (h) => {
-  /** What is lit, once it has come to rest. */
+  /** What is lit, once it has come to rest: the same for a second and a half (a simulated phone on a busy Mac draws a few pictures a second). */
   const rest = async () => {
-    let was = "", now = null;
-    for (let tries = 0; tries < 60; tries++) {
-      await h.wait(200);
+    let was = "", now = null, same = 0;
+    for (let tries = 0; same < 4 && tries < 60; tries++) {
+      await h.wait(400);
       now = await h.js(LIT).catch(() => null);
-      if (now && JSON.stringify(now) === was) return now;
+      same = now && JSON.stringify(now) === was ? same + 1 : 0;
       was = JSON.stringify(now);
     }
     return now;
@@ -42,7 +42,9 @@ export default async (h) => {
     if (n === 3) { h.check((await rest())?.said === at.said, "a press on the words themselves leaves it where it is"); await h.tap(".tour-card .btn-primary"); }
   }
   h.check(gone.length === 6, `all six of them (${gone.join("、")})`);
-  await h.tap(".nav-import", 0, [0, 0]);
+  // (it is under the shade: a press on the shade, at its place)
+  const over = await h.js(`(() => { const r = [...document.querySelectorAll(".nav-import")].find((e) => e.getClientRects().length).getBoundingClientRect(); return [(r.left + r.width / 2) / innerWidth - 0.5, (r.top + r.height / 2) / innerHeight - 0.5]; })()`);
+  await h.tap(".tour-shade", 0, over);
   h.check(await h.seen("#statement-file, .import-door", 20000), "a press on what it points at opens it");
   h.check(await h.until("!document.querySelector('.tour')", 4000), "and the look round is over");
   await h.shot("tour-over");
