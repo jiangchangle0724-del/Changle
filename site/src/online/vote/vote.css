@@ -1,0 +1,191 @@
+/* 投票请离桌 (Vote.tsx): a card under the top bar of every phone, over whatever the table is at. */
+.vote {
+  position: fixed;
+  top: calc(var(--safe-top) + var(--bar-h));
+  left: 0;
+  right: 0;
+  z-index: 45;
+  display: flex;
+  justify-content: center;
+  padding: 0 var(--space-2);
+  pointer-events: none;
+}
+.vote > * {
+  pointer-events: auto;
+}
+.vote-card {
+  position: relative;
+  display: grid;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: calc(var(--page-max) - var(--space-4));
+  padding: var(--space-3);
+  overflow: hidden;
+  border-radius: var(--r-panel);
+  border: 1px solid var(--color-line);
+  background: var(--color-raised);
+  box-shadow: var(--shadow-float);
+}
+.vote-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--tap-crowded);
+  color: var(--color-text);
+  text-align: start;
+}
+.vote-face {
+  display: block;
+  flex: none;
+  width: 56px;
+  margin: -14px -4px -6px -6px;
+}
+/* (what they say in their sleep would be over the words) */
+.vote-face .guest-zzz {
+  display: none;
+}
+.vote-words {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 1px;
+}
+.vote-words b {
+  font-size: var(--text-lg);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.vote-words small {
+  color: var(--color-text-2);
+  font-size: var(--text-sm);
+  line-height: 1.35;
+}
+.vote-clock {
+  display: grid;
+  flex: none;
+  place-items: center;
+  align-self: start;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-text-2);
+  font-size: var(--text-md);
+  font-weight: 800;
+}
+.vote-ways {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+.vote-ways .btn {
+  min-height: var(--tap-crowded);
+  gap: var(--space-2);
+}
+.vote-ways svg {
+  width: 20px;
+  height: 20px;
+}
+/* (answered: the other one steps back) */
+.vote-ways:has([aria-pressed="true"]) .btn[aria-pressed="false"] {
+  opacity: 0.45;
+}
+.vote-ways .btn-ghost[aria-pressed="true"] {
+  background: var(--color-text);
+  color: var(--color-on-accent);
+}
+.vote-marks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.vote-marks i {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--color-text-3);
+  border-radius: 50%;
+}
+.vote-marks i[data-in] {
+  border-color: var(--color-success);
+  background: var(--color-success);
+  color: var(--color-on-accent);
+  animation: vote-in var(--dur-emphasis) var(--ease-pop);
+}
+.vote-marks svg {
+  width: 13px;
+  height: 13px;
+}
+@keyframes vote-in {
+  from {
+    scale: 0.4;
+  }
+}
+/* how much of the time is left, along the card's foot */
+.vote-time {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--color-warning);
+  transform-origin: 0 50%;
+  animation: vote-time var(--for) var(--at) linear both;
+}
+@keyframes vote-time {
+  to {
+    transform: scaleX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vote-time {
+    display: none;
+  }
+  .vote-marks i[data-in] {
+    animation: none;
+  }
+}
+
+/* put aside: one line, out of the game's way */
+.vote-pill {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-height: var(--tap);
+  padding: 0 var(--space-4) 0 var(--space-2);
+  border-radius: var(--r-pill);
+  border: 1px solid var(--color-line);
+  background: var(--color-raised);
+  box-shadow: var(--shadow-float);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+}
+.vote-pill .vote-face {
+  width: 42px;
+  margin: -12px -4px -6px 0;
+}
+.vote-pill b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vote-pill .vote-marks {
+  flex-wrap: nowrap;
+  gap: 3px;
+}
+.vote-pill .vote-marks i {
+  width: 12px;
+  height: 12px;
+}
+.vote-pill .vote-marks svg {
+  width: 8px;
+  height: 8px;
+}
+.vote-pill small {
+  min-width: 2ch;
+  color: var(--color-text-2);
+  font-weight: 800;
+  text-align: end;
+}

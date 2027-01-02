@@ -86,14 +86,16 @@ export function ToastLayer() {
     if (e.k === "shh") text = !e.off ? shh : lang === "zh" ? `${e.off === "say" ? "弹幕" : "音效"}关着呢` : `${e.off === "say" ? "Lines" : "Sounds"} are off`;
     // (in the lobby everyone sees them sit down)
     if (e.k === "join" && e.pid !== me) text = playing.current ? ui("joinedT", { name: called(nameOf(e.pid)) }) : "";
-    else if (e.k === "left" && e.pid !== me) text = ui("leftT", { name: called(names.current.get(e.pid) ?? nameOf(e.pid)) });
+    else if (e.k === "left" && e.pid !== me) text = ui(e.voted ? "votedT" : "leftT", { name: called(names.current.get(e.pid) ?? nameOf(e.pid)) });
+    else if (e.k === "stays") text = e.pid === me ? ui(e.back ? "backMeT" : "staysMeT") : ui(e.back ? "backT" : "staysT", { name: called(names.current.get(e.pid) ?? nameOf(e.pid)) });
     else if (e.k === "host") text = e.pid === me ? ui("youHost") : ui("nowHost", { name: called(nameOf(e.pid)) });
     if (text) say(text);
   });
   return (
     <AnimatePresence>
       {toast && (
-        <motion.div key={toast.id} className="toast toast-net" role="status" initial={{ y: -20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -12, opacity: 0 }}>
+        // (x: a move of its own takes the place of the one that centres it, in components.css)
+        <motion.div key={toast.id} className="toast toast-net" role="status" initial={{ x: "-50%", y: -20, opacity: 0 }} animate={{ x: "-50%", y: 0, opacity: 1 }} exit={{ x: "-50%", y: -12, opacity: 0 }}>
           {toast.text}
         </motion.div>
       )}

@@ -1,4 +1,4 @@
-import { Check, Crown, Hand, LogOut, MessageCircleMore, MessageCircleOff, Sparkles, Tv, UserCheck, UserPlus } from "lucide-react";
+import { Check, Crown, Hand, LogOut, MessageCircleMore, MessageCircleOff, Sparkles, Tv, UserCheck, UserPlus, Vote } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useAccount, type PublicUser } from "../../account/AccountContext";
 import { Avatar, seatColor } from "../../account/Avatar";
@@ -19,7 +19,8 @@ type Relation = "self" | "friends" | "sent" | "received" | "none" | "blocked";
 
 /**
  * Someone at the table, up close: who they are, a tap on the head, a friend request without leaving the
- * game, and for the host the table's own say over a seat (Steve 2026-11-23: kick anyone from anywhere).
+ * game, and for the host the table's own say over a seat (Steve 2026-11-23: kick anyone from anywhere). Anybody else
+ * can ask the whole table whether they should leave it (2027-01-01: shared/vote.ts).
  */
 export function PersonSheet(props: { seat: SeatView | null; onClose: () => void; /** 放烟花 for them (between games) */ onFire?: (seat: SeatView) => void }) {
   return <ToastProvider><Person {...props} /></ToastProvider>;
@@ -28,7 +29,7 @@ export function PersonSheet(props: { seat: SeatView | null; onClose: () => void;
 function Person({ seat: opened, onClose, onFire }: { seat: SeatView | null; onClose: () => void; onFire?: (seat: SeatView) => void }) {
   const toast = useToast();
   const { me, status, openSignIn } = useAccount();
-  const { room, isHost, me: mine, act } = useRoom();
+  const { room, isHost, me: mine, act, now } = useRoom();
   const { lang, ui } = useStore();
   const zh = lang === "zh";
   // as they are now, not as they were when the sheet opened; and still there while it closes
@@ -85,10 +86,14 @@ function Person({ seat: opened, onClose, onFire }: { seat: SeatView | null; onCl
     window.setTimeout(() => setMood("happy"), 420);
     window.setTimeout(() => setMood("idle"), 1700);
   };
-  // the site owner in another host's hands: nobody asks him to leave, or to be quiet
+  // the site owner, at a table somebody else has: nobody asks him to leave, or to be quiet
   const above = !!seat && !!room?.above?.includes(seat.id);
   // asking for a friend: only of someone with an account, and not when it is settled already
   const ask = uid && uid !== me?.id && (rel === "none" || rel === "received" || status !== "in");
+  // 投票请走: for whoever isn't the host; somebody who is here isn't up to one other person
+  const others = room?.seats.filter((s) => s.on && !s.watch && s.id !== seat?.id) ?? [];
+  const votes = !isHost && !above && !!seat && seat.id !== mine && others.some((s) => s.id === mine) && (!seat.on || others.length > 1);
+  const wait = !votes ? "" : room?.vote ? (zh ? "正在投一票，投完再说" : "There's a vote on. Wait till it's over") : (room?.spared?.[seat.id] ?? 0) > now() ? (zh ? "刚投过，大家让 TA 留下。过几分钟再问" : "The table has just let them stay. Ask again in a few minutes") : "";
 
   return (
     <Sheet open={!!opened} onClose={onClose} label={seat?.name}>
@@ -105,21 +110,29 @@ function Person({ seat: opened, onClose, onFire }: { seat: SeatView | null; onCl
           {user?.bio && <p className="person-card-bio">{user.bio}</p>}
 
           {sure ? (
-            <div className="who-sure" role="alertdialog" aria-label={ui("kick")}>
-              <p className="hint">{zh ? `请${amid(seat.name)}离席？TA 有桌号还能再坐回来。` : `Ask ${seat.name} to leave? With the code they can sit down again.`}</p>
+            <div className="who-sure" role="alertdialog" aria-label={ui(isHost ? "kick" : "voteOff")}>
+              <p className="hint">
+                {isHost
+                  ? zh
+                    ? `请${amid(seat.name)}离席？TA 有桌号还能再坐回来。`
+                    : `Ask ${seat.name} to leave? With the code they can sit down again.`
+                  : zh
+                    ? `问问大家，要不要请${amid(seat.name)}离席？过半数同意就算数，TA 有桌号还能再坐回来。`
+                    : `Ask the table whether ${seat.name} should leave? It takes more than half. With the code they can sit down again.`}
+              </p>
               <div>
                 <button type="button" className="btn btn-ghost" onClick={() => setSure(false)}>
-                  {ui("stay")}
+                  {isHost ? ui("stay") : zh ? "算了" : "Never mind"}
                 </button>
                 <button
                   type="button"
                   className="btn btn-porcelain"
                   onClick={() => {
-                    act({ a: "kick", pid: seat.id });
+                    act(isHost ? { a: "kick", pid: seat.id } : { a: "vote", pid: seat.id });
                     onClose();
                   }}
                 >
-                  {ui("kick")}
+                  {isHost ? ui("kick") : zh ? "发起投票" : "Start the vote"}
                 </button>
               </div>
             </div>
@@ -208,11 +221,20 @@ function Person({ seat: opened, onClose, onFire }: { seat: SeatView | null; onCl
                   )}
                 </>
               )}
+              {votes && (
+                <button type="button" className="who-act is-out" disabled={!!wait} onClick={() => setSure(true)}>
+                  <i>
+                    <Vote aria-hidden="true" />
+                  </i>
+                  {ui("voteOff")}
+                </button>
+              )}
             </div>
           )}
+          {wait && !sure && <p className="hint">{wait}</p>}
           {isHost && seat.watch && !sure && <p className="hint">{zh ? "这台手机显示大屏画面，TA 不参加游戏。" : "This phone shows the big screen's view, and they sit the games out."}</p>}
           {isHost && seat.quiet && !sure && <p className="hint">{zh ? "TA 的弹幕、音效、表情、烟花和照片都发不出来，游戏和点歌照样行。" : "No lines, sounds, reactions, fireworks or photos from them. They still play, and ask for songs."}</p>}
-          {isHost && above && <p className="hint">{zh ? "TA 是站长，谁也请不走，也禁不了言。" : "They run this site: no host can mute them or ask them to leave."}</p>}
+          {above && !sure && <p className="hint">{zh ? "TA 是站长，谁也请不走，也禁不了言。" : "They run this site: nobody can mute them or ask them to leave."}</p>}
 
           {ask && !sure && (
             <button type="button" className="btn btn-primary btn-lg who-friend" disabled={busy} onClick={() => void add()}>

@@ -1,7 +1,7 @@
 /*
  * Whose table it is, and what the host may say about the noise at it (src/shared/engine/room.ts). Run with `npx tsx tests/host.test.ts`
  * Steve, 2027-01-01: 「我这个号有绝对的权限，如果我不是房主后，我可以抢回来。 并且in general 房主也可以去禁言某个玩家比如不让他发弹幕音效之类的。房主也可以完全禁止音效。」
- *  1. The site owner takes any table he sits at; nobody else can, and no host mutes him or asks him to leave. Only he, and that host, hear who he is.
+ *  1. The site owner takes any table he sits at; nobody else can, no host mutes him or asks him to leave, and no vote sends him off. The TV doesn't say who he is.
  *  2. 禁言: nothing but noise goes, all of it, however it is sent, and it stays when they get up and sit down again; their table, and they may speak.
  *  3. Lines and sounds are off separately, in every game, 打碟 and its big screen too; only for the host to say.
  */
@@ -53,11 +53,15 @@ const noises = (pid: string): Action[] => [
   t.eng.setOwner("p2", true);
   t.eng.flush();
   ok(t.view("p2").boss === true && ["p0", "p1", "p3"].every((p) => !("boss" in t.view(p))), "he alone is told that the table is his when he likes");
-  ok(JSON.stringify(t.view("p0").above) === '["p2"]' && ["p1", "p2", "p3"].every((p) => !("above" in t.view(p))), "the host alone is told whom they have no say over");
-  ok(!JSON.stringify([t.view("p1"), t.view("p3"), t.view("tv")]).match(/owner|boss|above/), "nobody else, and no big screen, hears who he is");
+  ok(["p0", "p1", "p3"].every((p) => JSON.stringify(t.view(p).above) === '["p2"]') && !("above" in t.view("p2")), "the others' phones are told whom nobody sends off");
+  ok(!JSON.stringify(t.view("tv")).match(/owner|boss|above/) && !JSON.stringify(t.view("p1")).match(/owner|boss/), "no big screen hears who he is");
   t.does("p0", { a: "kick", pid: "p2" });
   t.does("p0", { a: "quiet", pid: "p2", on: true });
   ok(t.seat("p2") && !t.seat("p2").quiet, "no host asks him to leave, or to be quiet");
+  ok(!t.does("p1", { a: "vote", pid: "p2" }).length && !t.view("p0").vote, "and nobody has the table vote on him");
+  ok(t.does("p2", { a: "vote", pid: "p1" }).some((e) => e.k === "vote") && t.view("p0").vote?.who === "p1", "he can have it vote on somebody else, as anybody can");
+  for (const p of ["p0", "p3"]) t.does(p, { a: "ballot", n: t.view(p).vote!.n, yes: false });
+  ok(!t.view("p0").vote && t.seat("p1"), "...and the table says no");
   ok(!t.does("p1", { a: "takeHost" }).length && t.view("p1").host === "p0", "somebody else asking for the table gets nothing");
   const said = t.does("p2", { a: "takeHost" });
   ok(t.view("p0").host === "p2" && said.some((e) => e.k === "host" && e.pid === "p2"), "he asks for it, and every phone hears that it is his");
@@ -156,6 +160,12 @@ const noises = (pid: string): Action[] => [
   t.eng.setOwner("p1", true);
   t.eng.flush();
   ok(!t.seat("p1").quiet, "the site owner, signing in on a phone that was kept quiet, may speak");
+  // ...or that the table is voting on
+  t.does("p0", { a: "vote", pid: "p2" });
+  const on = t.view("p3").vote?.who;
+  t.eng.setOwner("p2", true);
+  t.eng.flush();
+  ok(on === "p2" && !t.view("p3").vote && t.seat("p2"), "and there is no vote on him any more");
 }
 
 /* ---------- 3. lines and sounds ---------- */

@@ -33,6 +33,7 @@ import { EVE_STEPS, EVE_TOLD_MS, eveKey, eveView, FILM_LATE_S, FILM_MOST, FILM_T
 import { SFX, SFX_TIMES } from "../dj/sfx";
 import { freeColor, isHat, SEAT_COLORS, seedColor, type Hat } from "../looks";
 import { FEELS, LOUD, READY, STYLES, VOICED, type Feel } from "../loud";
+import { needed, VOTE, type VoteData, type VoteView } from "../vote";
 import { clean, intIn, num, t, type Api, type GameDef } from "./api";
 import { GAMES } from "./games";
 
@@ -85,6 +86,9 @@ export type RoomData = {
   quiet?: string[];
   /** 零点节目, on New Year's Eve (shared/eve.ts) */
   eve?: EveData;
+  /** 投票请离桌, while it is on (shared/vote.ts); and whom the table has let stay, until when nobody asks about them again */
+  vote?: VoteData;
+  spared?: Record<string, number>;
   v: number;
   seq: number;
   created: number;
@@ -119,6 +123,8 @@ export type Output = {
   strokesReset: boolean;
   /** Players removed by the host: close their sockets. */
   kicked: string[];
+  /** ...this one of them by the table's own vote */
+  voted?: string;
   /** Finished games to write into the players' histories. */
   records: GameRecord[];
 };
@@ -200,6 +206,9 @@ export function freshRoom(code: string, now: number): RoomData {
     created: now,
     touched: now,
     played: now,
+    // (a code that is used again: nothing of the table before it is still being voted on)
+    vote: undefined,
+    spared: undefined,
   };
 }
 
@@ -213,6 +222,8 @@ export class RoomEngine {
   private lastLady = 0;
   private lastPoke = new Map<string, number>();
   private lastWish = new Map<string, number>();
+  /** when each of them last asked for a vote */
+  private lastAsk = new Map<string, number>();
   /** until then the table is the host's: a hand of theirs is on it, or they have only just turned it (in memory only) */
   private theirs = 0;
   /** phones with 叫人 open, and since when */
@@ -346,7 +357,10 @@ export class RoomEngine {
     if (back) this.takeBack(pid);
     if (pid === d.host) this.clearTimer("host-away");
     else this.hostAway();
-    if (back) this.presence(pid, true);
+    if (back) {
+      this.presence(pid, true);
+      this.voteHeard(pid);
+    }
     this.out.changed = true;
     return null;
   }
@@ -508,6 +522,8 @@ export class RoomEngine {
     if (boss) seat.boss = true;
     else delete seat.boss;
     if (boss) this.letSpeak(pid);
+    // (it was somebody like the others they were voting on)
+    if (boss && this.d.vote?.who === pid) this.voteOver("gone");
     this.out.changed = true;
   }
 
@@ -520,6 +536,7 @@ export class RoomEngine {
     if (on && pid === this.d.host) this.clearTimer("host-away");
     if (on && pid !== this.d.host) this.hostAway();
     this.presence(pid, on);
+    this.voteHeard(on ? pid : "");
     this.out.changed = true;
   }
 
@@ -542,6 +559,7 @@ export class RoomEngine {
     if (g && d.game) g.def.leave?.(d.game.s, pid, this.api());
     this.out.kicked.push(pid);
     this.event({ k: "left", pid });
+    this.voteHeard();
     this.handOn(pid);
     if (!d.seats.length && d.game && !this.screenRun()) {
       this.finishPlay();
@@ -552,13 +570,74 @@ export class RoomEngine {
     return true;
   }
 
+  /* ---------------- 投票请离桌 (shared/vote.ts) ---------------- */
+
+  /** `by` asks the table whether `who` should leave it. */
+  private askVote(by: SeatData, pid: unknown) {
+    const d = this.d;
+    const now = this.h.now();
+    const who = d.seats.find((s) => s.id === pid);
+    if (!who || who === by || (who.boss && !by.boss) || by.watch || d.vote || now < (d.spared?.[who.id] ?? 0) || now - (this.lastAsk.get(by.id) ?? -Infinity) < VOTE.askMs) return;
+    const others = this.players().filter((s) => s !== who);
+    // (somebody who is here isn't sent off by one other person: that is the host's to do)
+    if (who.on && others.filter((s) => s.on).length < 2) return;
+    this.lastAsk.set(by.id, now);
+    d.vote = { n: ++d.seq, who: who.id, by: by.id, can: others.map((s) => s.id), yes: [by.id], no: [], until: now + VOTE.ms, ...(who.on ? {} : { away: true as const }) };
+    this.setTimer("vote", d.vote.until);
+    this.event({ k: "vote", pid: who.id, by: by.id });
+    this.out.changed = true;
+    this.voteHeard();
+  }
+
+  /** Who of those asked is here to answer now (a phone that was asleep and woke up, too), or has answered. */
+  private voters(v: VoteData) {
+    return this.players().filter((s) => v.can.includes(s.id) && (s.on || v.yes.includes(s.id) || v.no.includes(s.id))).map((s) => s.id);
+  }
+
+  /** Somebody has answered, come (`back`) or gone: is it settled? */
+  private voteHeard(back = "") {
+    const v = this.d.vote;
+    if (!v) return;
+    if (!this.d.seats.some((s) => s.id === v.who)) return this.voteOver("gone");
+    if (v.away && v.who === back) return this.voteOver("back");
+    const voters = this.voters(v);
+    const need = needed(voters.length);
+    const say = (list: string[]) => list.filter((id) => voters.includes(id)).length;
+    if (say(v.yes) >= need) this.voteOver("out");
+    else if (say(v.no) > voters.length - need) this.voteOver("stays");
+  }
+
+  private voteOver(how: "out" | "stays" | "back" | "gone") {
+    const d = this.d;
+    const v = d.vote;
+    if (!v) return;
+    delete d.vote;
+    this.clearTimer("vote");
+    this.out.changed = true;
+    if (how === "gone") return;
+    if (how === "out") {
+      this.out.kicked.push(v.who);
+      this.out.voted = v.who;
+      return this.goodbye(v.who, true);
+    }
+    const now = this.h.now();
+    if (how === "stays") d.spared = { ...Object.fromEntries(Object.entries(d.spared ?? {}).filter(([, until]) => until > now)), [v.who]: now + VOTE.spareMs };
+    this.event({ k: "stays", pid: v.who, ...(how === "back" ? { back: true as const } : {}) });
+  }
+
+  private voteView(v: VoteData): VoteView {
+    const voters = this.voters(v);
+    const answered = (id: string) => v.yes.includes(id) || v.no.includes(id);
+    return { n: v.n, who: v.who, by: v.by, yes: v.yes.filter((id) => voters.includes(id)).length, need: needed(voters.length), can: voters, voted: voters.filter(answered), until: v.until };
+  }
+
   /** Off the table on purpose: the seat goes, the game hears of it, and a host hands the table on. */
-  private goodbye(pid: string) {
+  private goodbye(pid: string, voted = false) {
     const d = this.d;
     const g = this.gameDef();
     d.seats = d.seats.filter((s) => s.id !== pid);
     if (g && d.game) g.def.leave?.(d.game.s, pid, this.api());
-    this.event({ k: "left", pid });
+    this.event({ k: "left", pid, ...(voted ? { voted: true as const } : {}) });
     this.handOn(pid);
     // the last one out ends the game, except one a big screen runs (the DJ booth plays on)
     if (!d.seats.length && !this.screenRun()) {
@@ -566,6 +645,7 @@ export class RoomEngine {
       d.game = null;
       this.clearGameTimers();
     }
+    this.voteHeard();
   }
 
   /** Whoever has just left for good had the table: somebody else has it now. */
@@ -649,7 +729,22 @@ export class RoomEngine {
         if (g && d.game) g.def.leave?.(d.game.s, a.pid, this.api());
         this.out.kicked.push(a.pid);
         this.event({ k: "left", pid: a.pid });
+        this.voteHeard();
         this.out.changed = true;
+        return;
+      }
+      case "vote": {
+        this.askVote(seat, a.pid);
+        return;
+      }
+      case "ballot": {
+        const v = d.vote;
+        if (!v || v.n !== a.n || !v.can.includes(pid) || (a.yes === true ? v.yes : v.no).includes(pid)) return;
+        const rest = (list: string[]) => list.filter((id) => id !== pid);
+        v.yes = a.yes === true ? [...v.yes, pid] : rest(v.yes);
+        v.no = a.yes === true ? rest(v.no) : [...v.no, pid];
+        this.out.changed = true;
+        this.voteHeard();
         return;
       }
       case "leave": {
@@ -1263,6 +1358,12 @@ export class RoomEngine {
         this.filmDue();
         continue;
       }
+      if (ready.key === "vote") {
+        // (time's up. Of somebody who isn't here: whatever most of those who answered said; of somebody who is, it takes more than half)
+        const v = this.d.vote;
+        this.voteOver(v?.away && v.yes.length > v.no.length ? "out" : "stays");
+        continue;
+      }
       if (ready.key === "wish") {
         const w = ready.data as { pid: string; game: GameId };
         this.wished(w.pid, w.game);
@@ -1303,10 +1404,10 @@ export class RoomEngine {
   }
 
   /** What is one phone's alone: its game. */
-  private own(pid: string, api = this.api()): Pick<RoomView, "you" | "game" | "eve" | "boss" | "above"> {
+  private own(pid: string, api = this.api()): Pick<RoomView, "you" | "game" | "eve" | "ballot" | "boss" | "above"> {
     const d = this.d;
     const gd = this.gameDef();
-    // (who the site owner is, is said to nobody but himself, and the host who would have a say over him)
+    // (whoever has a seat hears who the site owner is, so that nobody is offered a way to send him off; no big screen does)
     const bosses = d.seats.filter((s) => s.boss).map((s) => s.id);
     const boss = bosses.includes(pid);
     // a big screen has no seat: every game's view is drawn for one id, and a watcher's id is
@@ -1315,14 +1416,16 @@ export class RoomEngine {
     return {
       you: pid,
       game: gd && d.game ? gd.def.view(d.game.s, pid, api) : null,
-      ...(boss ? { boss: true as const } : pid === d.host && bosses.length ? { above: bosses } : {}),
+      ...(boss ? { boss: true as const } : bosses.length && d.seats.some((s) => s.id === pid) ? { above: bosses } : {}),
       ...(d.eve && eveKey(this.h.now(), this.h.anyDay) ? { eve: eveView(d.eve, pid) } : {}),
+      ...(d.vote && (d.vote.yes.includes(pid) || d.vote.no.includes(pid)) ? { ballot: d.vote.yes.includes(pid) } : {}),
     };
   }
 
   /** What everybody at the table sees alike. */
-  private common(): Omit<RoomView, "you" | "game" | "eve" | "boss" | "above"> {
+  private common(): Omit<RoomView, "you" | "game" | "eve" | "ballot" | "boss" | "above"> {
     const d = this.d;
+    const spared = Object.entries(d.spared ?? {}).filter(([, until]) => until > this.h.now());
     return {
       code: d.code,
       host: d.host,
@@ -1343,6 +1446,8 @@ export class RoomEngine {
       screens: d.screens ?? 0,
       ...(d.mute ? { mute: true } : {}),
       ...(d.off ? { off: d.off, ...(OFFS.every((w) => d.off![w]) ? { hush: true } : {}) } : {}),
+      ...(d.vote ? { vote: this.voteView(d.vote) } : {}),
+      ...(spared.length ? { spared: Object.fromEntries(spared) } : {}),
       // (only the lobby shows it, and a game sends views many times a minute)
       ...(!d.game && d.night?.games.length ? { night: this.nightView(d.night) } : {}),
       v: d.v,

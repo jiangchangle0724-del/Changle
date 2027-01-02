@@ -52,6 +52,11 @@ test('the host keeps one person quiet, and turns the sounds off for everybody', 
   await ann.tap();
   await expect(card.getByRole('button', { name: '拍一拍' })).toBeVisible();
   await expect(card.getByRole('button', { name: /禁言|主人|请出去/ })).toHaveCount(0);
+  await expect(card.getByRole('button', { name: '投票请走' })).toBeVisible();
+  // the site owner: nobody is offered a way to send him off
+  t.boss('p2');
+  await expect(card).toContainText('TA 是站长');
+  await expect(card.getByRole('button', { name: '投票请走' })).toHaveCount(0);
   await page.close();
 });
 

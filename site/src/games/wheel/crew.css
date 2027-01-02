@@ -27,12 +27,23 @@
   opacity: 0;
   pointer-events: none;
 }
-.wheel-crew > li {
+.wheel-crew > li,
+.wheel-crew > li > button {
+  position: relative;
   display: grid;
   grid-template-columns: 100%;
   flex: none;
   justify-items: center;
   width: var(--one);
+}
+.wheel-crew > li > button {
+  color: inherit;
+}
+/* (a finger's width, however long the table) */
+.wheel-crew > li > button::after {
+  content: "";
+  position: absolute;
+  inset: 0 min(0px, calc((var(--one) - var(--tap)) / 2));
 }
 /* their picture has room over their head for a hat, and a little at the sides and the foot (table/guest.css) */
 .wheel-crew-face {
@@ -60,6 +71,22 @@
 .wheel-crew-n[data-none] {
   background: var(--color-raised);
   color: var(--color-text-2);
+}
+/* their phone has dropped: asleep, and a word on their forehead (over their head the row's edge would cut it) */
+.wheel-crew-away {
+  position: absolute;
+  top: 5px;
+  z-index: 1;
+  padding: 1px 5px 2px;
+  border-radius: var(--r-pill);
+  box-shadow: 0 0 0 2px var(--color-bg);
+  background: var(--color-danger);
+  color: var(--color-on-danger);
+  font-size: var(--text-xs);
+  font-style: normal;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 .wheel-crew-name {
   max-width: 100%;
