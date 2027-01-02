@@ -158,6 +158,7 @@ import { readEmail, readShop, readShopWords } from "../engine/shop";
 import { amountChanged, dueOf, grossOf, owesBack, summarize } from "../engine/summary";
 import { asCompared, cleanLine, cleanLines } from "../engine/text";
 import { revOf, revOfAccount, shopPasts, type ShopPast } from "./past";
+import { expireStanding, stands } from "./standing";
 import { askedLang, inLang, langOf, WORD_MAX } from "../engine/words";
 import { suggestSlug } from "../engine/slug";
 import { fullName, SOURCES, weighed, type DeliveryRule, type Item, type OfferBook, type Order, type Shop, type Source } from "../engine/types";
@@ -449,10 +450,12 @@ const json = (data: unknown, status = 200) => {
   answered.set(res, data);
   return res;
 };
+/** Answers that have those with them already (`standingFor`). */
+const said = new WeakSet<object>();
 /** 商家的话，两种语言 (T82, src/server/words.ts): an answer to a buyer, with the translations of what the merchant wrote in it. Without them if they can't be read. */
 async function worded(db: D1Database, res: Response): Promise<Response> {
   const data = answered.get(res);
-  if (!res.ok || !data || typeof data !== "object") return res;
+  if (!res.ok || !data || typeof data !== "object" || said.has(data)) return res;
   const saying = await wordsOn(db, data).catch(() => null);
   return saying ? json({ ...data, saying }, res.status) : res;
 }
@@ -797,12 +800,14 @@ async function piecesOfIt(db: D1Database, whole: string, now: number, had: reado
 }
 
 /** Goods found by what's typed on home: taking orders now at the shops shown there (case and width set aside, as a buyer types). */
-async function seeSearch(db: D1Database, url: URL, now: number): Promise<Response> {
+async function seeSearch(req: Request, env: Env, url: URL, now: number): Promise<Response> {
+  const db = env.DB;
   const whole = searchQuery(url);
   const words = [...new Set(whole.split(" ").filter(Boolean))].slice(0, SEARCH_WORDS);
   if (!words.length) return refuse("bad");
   const filter = pickupFilter(url);
   if (filter === "bad") return refuse("bad");
+  if (!(await mayPass(env.SEEKS, whereFrom(req)))) return tooFast();
   const times = pickupAvailability(db, now, filter);
   const open = filter ? await times : undefined;
   const [available, found] = await Promise.all([times, findGoods(db, words, whole, now, SEARCH_MAX + 1, true, open)]);
@@ -859,10 +864,30 @@ async function seeNews(req: Request, db: D1Database, now: number): Promise<Respo
 const NEWS_SHOPS_MAX = 30;
 const NEWS_MS = 7 * 86_400_000;
 
-/** The tool's home: what's open now, at the shops that are shown there. */
-async function seeHome(db: D1Database, now: number, url: URL): Promise<Response> {
+/** What's the same for everybody who asks, as it stands (src/server/standing.ts), with the translations of the words in it. */
+async function standingFor<T extends object>(env: Env, name: string, now: number, work: () => Promise<T>): Promise<T> {
+  const data = await stands(env.DB, name, now, env.VERSION?.id ?? "", async () => {
+    const made = await work();
+    const saying = await wordsOn(env.DB, made).catch(() => null);
+    return saying ? { ...made, saying } : made;
+  });
+  said.add(data);
+  return data;
+}
+/** Home as it stands, by this moment's clock. */
+async function homeNow(env: Env, now: number): Promise<HomePage> {
+  const home = { ...(await standingFor(env, "home", now, () => homeData(env.DB, now))), now };
+  said.add(home);
+  return home;
+}
+
+/** The tool's home: what's open now, at the shops that are shown there. By a day, an area or a way it's put together for whoever asks, and a network may ask for so many of those. */
+async function seeHome(req: Request, env: Env, now: number, url: URL): Promise<Response> {
   const filter = pickupFilter(url);
-  return filter === "bad" ? refuse("bad") : json(await homeData(db, now, filter, url.searchParams.get("weekly") === "1"));
+  if (filter === "bad") return refuse("bad");
+  const weekly = url.searchParams.get("weekly") === "1";
+  if (!filter && !weekly) return json(await homeNow(env, now));
+  return (await mayPass(env.SEEKS, whereFrom(req))) ? json(await homeData(env.DB, now, filter, weekly)) : tooFast();
 }
 
 /** 已售: goods (each with its group buy) with how many orders at their shop have had them (`whose`, `pasts`: as soldCounts, src/server/store.ts). */
@@ -924,18 +949,23 @@ const pageOf = (total: number, from: number): Pick<GoodsPage, "total" | "next"> 
 /** The most a page may start after: nobody scrolls past so many, and what comes before it is read each time. */
 const GOODS_FROM_MAX = 5000;
 /** 全部商品 on home (T129), a later page of it, or the first of one kind of shop's: goods in the shops' turn (goodsInTurn). */
-async function seeGoods(db: D1Database, url: URL, now: number): Promise<Response> {
+async function seeGoods(req: Request, env: Env, url: URL, now: number): Promise<Response> {
   const filter = pickupFilter(url);
   const kind = url.searchParams.get("kind");
   const start = url.searchParams.get("from") ?? "0";
   if (filter === "bad" || (kind !== null && !(SHOP_KINDS as readonly string[]).includes(kind)) || !/^\d{1,4}$/.test(start) || Number(start) > GOODS_FROM_MAX) return refuse("bad");
   const from = Number(start);
+  // (a page starts where the one before it left off: those stand, as home does. Any other is put together for whoever asks)
+  if (!filter && from % GOODS_PAGE === 0) return json(await standingFor(env, `goods ${kind ?? ""} ${from}`, now, () => goodsPage(env.DB, now, kind, from)));
+  return (await mayPass(env.SEEKS, whereFrom(req))) ? json(await goodsPage(env.DB, now, kind, from, filter)) : tooFast();
+}
+async function goodsPage(db: D1Database, now: number, kind: string | null, from: number, filter?: PickupFilter): Promise<GoodsPage> {
   const when = pickupAvailability(db, now, filter);
   const narrow = filter ? await when : undefined;
   const turns = (await shopTurns(db, now, narrow)).filter((turn) => !kind || turn.kind === kind);
   const [available, page] = await Promise.all([when, goodsInTurn(db, turns, now, from, narrow)]);
   const goods = (await withSold(db, page.goods, page.whose)).map((good) => ({ ...good, pickup: available.offers.get(good.offerId) }));
-  return json({ goods, ...pageOf(page.total, from) } satisfies GoodsPage);
+  return { goods, ...pageOf(page.total, from) };
 }
 
 /** A few goods of each group buy, in their order (a good's options count as one good: home shows them as one tile). */
@@ -1344,7 +1374,7 @@ async function bootOf(db: D1Database, what: () => Promise<{ path: string; data: 
     const boot = await what();
     if (!boot) return undefined;
     // (what the merchant wrote, in the other language too: as the API's own answer has it)
-    const saying = boot.data && typeof boot.data === "object" ? await wordsOn(db, boot.data).catch(() => null) : null;
+    const saying = boot.data && typeof boot.data === "object" && !said.has(boot.data) ? await wordsOn(db, boot.data).catch(() => null) : null;
     return saying ? { ...boot, data: { ...(boot.data as object), saying } } : boot;
   } catch (e) {
     missed(`boot ${where}`, e, errorKind(e));
@@ -5377,7 +5407,10 @@ const GIVEN_LINE = "给你开好的店，点开看看，喜欢就收下。A shop
 /** The shops search engines may find (shown on home, taking orders): their pages, and the 开店 page, for robots.txt to point at. */
 async function sitemap(env: Env, url: URL): Promise<Response> {
   await ensureSchema(env.DB);
-  const [slugs, goods] = await Promise.all([listedShops(env.DB, 1000), listedGoods(env.DB, 4000)]);
+  const { slugs, goods } = await stands(env.DB, "sitemap", Date.now(), env.VERSION?.id ?? "", async () => {
+    const [slugs, goods] = await Promise.all([listedShops(env.DB, 1000), listedGoods(env.DB, 4000)]);
+    return { slugs, goods };
+  }, 3_600_000);
   const pages = [`${BASE}/shops`, `${BASE}/sell`, `${BASE}/hall`, ...slugs.map((slug) => `${BASE}/s/${slug}`), ...goods.map((good) => `${BASE}/t/${good.offerId}/${good.itemId}`)];
   const body = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages.map((page) => `  <url><loc>${url.origin}${page}</loc></url>`).join("\n")}\n</urlset>\n`;
   return new Response(body, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600", "x-content-type-options": "nosniff" } });
@@ -5399,7 +5432,7 @@ async function page(req: Request, env: Env, url: URL, parts: string[]): Promise<
     let home: HomePage | null = null;
     const boot = await bootOf(env.DB, async () => {
       await ensureSchema(env.DB);
-      home = await homeData(env.DB, Date.now());
+      home = await homeNow(env, Date.now());
       return { path: "/home", data: home };
     }, n ? "/shops" : "/");
     if (n === 0) return shell(env, url, null, 200, true, undefined, undefined, boot, home ? homeFirst(home, Date.now()) : null);
@@ -5636,11 +5669,11 @@ async function api(req: Request, env: Env, ctx: ExecutionContext | undefined, ur
   const [a, b, c, d] = parts;
   const n = parts.length;
 
-  if (n === 1 && a === "home" && get) return seeHome(db, now, url);
+  if (n === 1 && a === "home" && get) return seeHome(req, env, now, url);
   // the public half of this Worker's push key, which phones subscribe with (src/server/push.ts)
   if (n === 1 && a === "push" && get) return json({ key: (await pushKeys(db, now)).publicKey } satisfies PushKey);
-  if (n === 1 && a === "search" && get) return seeSearch(db, url, now);
-  if (n === 1 && a === "goods" && get) return seeGoods(db, url, now);
+  if (n === 1 && a === "search" && get) return seeSearch(req, env, url, now);
+  if (n === 1 && a === "goods" && get) return seeGoods(req, env, url, now);
   if (n === 2 && a === "goods" && b === "look" && post) return seeKept(req, db, now);
   if (n === 2 && a === "coupons" && b === "look" && post) return seeCoupons(req, db, now);
   if (n === 2 && a === "goods" && b === "push" && post) return goodsPush(req, env, now);
@@ -6080,7 +6113,7 @@ async function served(req: Request, env: Env, ctx?: ExecutionContext): Promise<R
   if (parts[0] === "img") {
     const [, id, size] = parts;
     if ((req.method !== "GET" && req.method !== "HEAD") || !PHOTO_RE.test(id ?? "") || parts.length > 3 || (parts.length === 3 && size !== "s" && size !== "m")) return plain("not found", 404);
-    return servePhoto(req, env, ctx, id, size === "s" ? "s" : size === "m" ? "m" : "l");
+    return servePhoto(req, env, ctx, id, size === "s" ? "s" : size === "m" ? "m" : "l", () => mayPass(env.ASKS, whereFrom(req)));
   }
   // 出错了我们自己知道 (T135): a page that broke on somebody's phone
   if (url.pathname === `${BASE}/api/oops` && req.method === "POST") {
@@ -6091,10 +6124,11 @@ async function served(req: Request, env: Env, ctx?: ExecutionContext): Promise<R
     if (await mayPass(env.WRITES, whereFrom(req))) await beacon(req, env, url).catch((e) => missed("event batch", e, "failed"));
     return new Response(null, { status: 204 });
   }
-  if (parts[0] !== "api") return stays(req, held(req, url, await reading(env.DB, (DB) => page(req, { ...env, DB }, url, parts))));
   // the guard at the door (site/worker/guard.ts): how often one network may ask, and change something
   const net = whereFrom(req);
-  if (!(await mayPass(env.ASKS, net)) || (req.method !== "GET" && !(await mayPass(env.WRITES, net)))) return tooFast();
+  if (!(await mayPass(env.ASKS, net))) return tooFast();
+  if (parts[0] !== "api") return stays(req, held(req, url, await reading(env.DB, (DB) => page(req, { ...env, DB }, url, parts))));
+  if (req.method !== "GET" && !(await mayPass(env.WRITES, net))) return tooFast();
   // (a network that came to one of the site's traps, site/worker/traps.ts: it looks around, and does no more without a sign-in)
   if ((req.method !== "GET" || req.headers.has(TAIL_HEADER)) && !JUST_LOOKS.has(parts.join("/")) && (await isShutOut(req, env.TRAPS, ctx)) && !(await somebody(req, env, ctx))) return refuse("limit");
   const answer = async (DB: D1Database) => {
@@ -6135,6 +6169,7 @@ export default {
         await expireEvents(env.DB, Date.now()).catch((e) => missed("event cleanup", e, "failed"));
         await expireTerms(env.DB, Date.now()).catch((e) => missed("search cleanup", e, "failed"));
         await expireTop(env.DB, Date.now()).catch((e) => missed("top cleanup", e, "failed"));
+        await expireStanding(env.DB, Date.now()).catch((e) => missed("standing cleanup", e, "failed"));
         await expireRuns(env.DB, Date.now()).catch((e) => missed("runs cleanup", e, "failed"));
         await expireWaits(env.DB, Date.now()).catch((e) => missed("waits cleanup", e, "failed"));
         await expireFaults(env.DB, Date.now()).catch((e) => missed("faults cleanup", e, "failed"));

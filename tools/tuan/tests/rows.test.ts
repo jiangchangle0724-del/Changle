@@ -142,6 +142,15 @@ describe("with five months of orders behind it", () => {
     await few("我的", "/api/orders/mine", { body: { orders: [{ code, tail: "0101" }] } });
   });
 
+  it("home, 商家 and the first of all the goods, opened again: a row for each shop and a few more (src/server/standing.ts)", async () => {
+    for (const path of ["/", "/shops", "/api/home", "/api/goods", "/sitemap.xml"]) {
+      await ask(path);
+      const got = await ask(path);
+      expect(got.status, path).toBe(200);
+      expect(got.rows, `${path}. ${got.by}`).toBeLessThan(12);
+    }
+  });
+
   it("the shop's people: home, orders, one order moved; and what's on the page to edit", async () => {
     const home = await few<MyHome>("the back office", "/api/my", { session: LEADER });
     expect(home.shops.find((shop) => shop.slug === RICE)?.offers[0]).toMatchObject({ orders: MANY + 1 });

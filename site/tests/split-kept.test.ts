@@ -5,6 +5,7 @@
  */
 import type { Expense } from "../src/split/core";
 import { blankDraft, changed, draftLike, draftOf, KEPT_FOR, keptKey, pickUp, startedFrom, type Kept } from "../src/split/draft";
+import { keyed, pickAmount, there } from "../src/split/input";
 import { randomLedger } from "./split/ledgers";
 
 let failed = 0;
@@ -50,6 +51,10 @@ const NOW = new Date(2026, 11, 12, 13, 30).getTime();
   ok(!changed({ ...start, shares: { a: 1, b: 2 } }, [], { ...start, shares: { b: 2, a: 1 } }, []), "the same shares written in another order: no change");
   ok(changed(start, ["f1"], start, []), "a photo on it that wasn't: a change");
   ok(changed({ ...start, payer: everyone[1] ?? "zz" }, [], start, []), "someone else paid: a change");
+  // the amount tapped, or typed over and back again, is the same amount
+  const opened = there({ ...start, text: "128.46" });
+  ok(!changed(pickAmount(opened, true), [], opened, []), "the amount tapped: no change");
+  ok(changed(keyed(opened, "5", 2), [], opened, []) && !changed(keyed(keyed(opened, "5", 2), "back", 2), [], opened, []), "typed over: a change; and deleted again, so that it is back: none");
 }
 
 // ---------- what it started from ----------
