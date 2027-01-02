@@ -2216,6 +2216,12 @@ button.split-hero-world:active > .split-turning {
   font-variant-numeric: tabular-nums;
   line-height: var(--leading-tight);
 }
+/* (whatever stands under an amount wraps before it leaves the words beside it no room) */
+.split-row:not(.is-person) > .split-row-amount {
+  max-width: 60%;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
 .split-day .split-row-text {
   grid-template-columns: minmax(0, 1fr);
 }
