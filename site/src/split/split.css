@@ -1372,13 +1372,26 @@ button.split-hero-world:active > .split-turning {
 /* 一桌人 (Seats.tsx): everyone as their face, with where they stand under it, in one row that slides
    sideways when it is long; the empty seat at its end, 邀请, stays in sight. The ring says owed or
    owing too, and the sign before the sum, so the colour never says it alone */
+/* (over the faces: how many they are at one end, 替别人付 at the other while there is something to pay) */
+.split-seats-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-block: calc(-1 * var(--space-1));
+  white-space: nowrap;
+}
+.split-seats-head > .ui-button {
+  flex: none;
+  padding-inline: var(--space-3) var(--space-4);
+  font-size: var(--text-sm);
+}
 .split-seats-all {
   display: flex;
   align-items: center;
   gap: var(--space-1);
   width: fit-content;
   min-height: var(--tap);
-  margin-block: calc(-1 * var(--space-1));
   padding: 0 var(--space-2) 0 0;
   border: 0;
   border-radius: var(--r-small);
@@ -3716,6 +3729,37 @@ button.split-book {
   display: grid;
   gap: var(--space-3);
 }
+/* (who pays: the faces as on 记一笔's 谁付的, from one side of the sheet to the other) */
+.split-cover-payers {
+  --row: calc(var(--space-12) + var(--space-8));
+  margin-inline: calc(-1 * var(--gutter));
+  padding-inline: calc(var(--gutter) - var(--space-1));
+}
+.split-cover-payers.is-long {
+  --edges: linear-gradient(to right, black calc(100% - var(--space-8)), transparent);
+}
+.split-cover-payers .split-cell {
+  width: calc(var(--space-12) + var(--space-3));
+}
+.split-cover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: var(--tap);
+}
+.split-cover-head > .split-subhead {
+  margin: 0;
+}
+.split-cover-head small {
+  margin-inline-start: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+.split-cover-head > .ui-pill {
+  flex: none;
+  white-space: nowrap;
+}
 .split-cover-ends > .split-adjust-is {
   margin: 0;
 }
@@ -3766,9 +3810,12 @@ button.split-book {
   flex: none;
 }
 .split-add-amount {
+  /* (the air over and under it that answers a tap too: over it the amount, under it the line at its foot) */
+  --over: calc(var(--space-4) + var(--space-1));
+  --under: var(--space-4);
   display: grid;
   gap: var(--space-1);
-  margin: var(--space-6) 0 var(--space-4);
+  margin: var(--space-6) 0 var(--under);
   text-align: center;
   /* (a swipe across it deletes a digit, parts.tsx: across is the page's, and up and down, and two fingers, the browser's) */
   touch-action: pan-y pinch-zoom;
@@ -3779,6 +3826,11 @@ button.split-book {
    and takes what is left, with nothing kept empty on the left to balance the right. */
 .split-add .split-bar {
   grid-template-columns: auto minmax(0, 1fr) auto;
+}
+/* (its buttons stay over what the amount takes of the air above it, .split-add-pick: a tap on them is theirs) */
+.split-add .split-bar-side {
+  position: relative;
+  z-index: 1;
 }
 .split-add .split-bar-title {
   text-align: start;
@@ -3856,8 +3908,8 @@ button.split-book {
   }
 }
 /* Paid in another currency: under the amount, what it comes to in the ledger's. The line is too
-   thin a thing to press, so the button is the whole block: it lies over the amount, which shows
-   through it, and the line is at its foot. */
+   thin a thing to press, so its button is more than the line: the whole block while there is no amount
+   (which shows through it), and everything under the amount once there is one to tap. */
 .split-add-amount:is(.is-abroad, .is-read) {
   position: relative;
   padding-bottom: calc(var(--text-sm) * var(--leading-tight) + var(--space-2));
@@ -3917,6 +3969,55 @@ button.split-book {
    until the reading comes back. Then the read amount lights up once, and settles. */
 .split-add-amount > .split-figure {
   grid-area: 1 / 1;
+}
+/* The amount is the amount's: a tap on it, or round it, picks it, and what is typed takes its place
+   (AddExpense.tsx; Steve, 2027-01-01: on a scanned one a tap opened the details, and digits did
+   nothing). Picked, it looks the way picked text does; a digit that has nowhere to go shakes it. */
+.split-add-pick {
+  position: absolute;
+  inset: calc(-1 * var(--over)) 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-small);
+  background: transparent;
+  cursor: text;
+}
+/* (the ring of somebody going round by the keyboard keeps to its own side of the two) */
+:is(.split-add-pick, .split-add-comes, .split-add-extras):focus-visible {
+  outline-offset: -2px;
+}
+.split-add-pick:has(~ :is(.split-add-comes, .split-add-extras)) {
+  grid-row: 1 / 2;
+}
+.split-figure-said {
+  display: inline-block;
+  max-width: calc(100% + 2 * var(--space-2));
+  margin-inline: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
+  border-radius: var(--r-small);
+  transition: background-color var(--dur-exit) var(--ease-out);
+}
+.split-figure-said.is-picked {
+  background-color: color-mix(in oklab, var(--gel) 32%, transparent);
+}
+.split-figure-said.is-stuck {
+  animation: split-stuck var(--dur-emphasis) var(--ease-out);
+}
+@keyframes split-stuck {
+  20% {
+    translate: calc(-1 * var(--space-2));
+  }
+  45% {
+    translate: var(--space-1);
+  }
+  70% {
+    translate: calc(-0.5 * var(--space-1));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .split-figure-said.is-stuck {
+    animation: none;
+  }
 }
 /* Keep the keys still when a longer amount goes down a type size. Two captions have their own fit. */
 @media (min-height: 661px) {
@@ -4092,6 +4193,15 @@ button.split-book {
   font-variant-numeric: tabular-nums;
   cursor: pointer;
 }
+/* (with an amount to tap over it: what is under the amount, down to the rows below; where the line is all
+   there is under it, a little of the amount too, for a whole tap's height) */
+.split-add-pick ~ :is(.split-add-comes, .split-add-extras) {
+  grid-row: 2 / auto;
+  inset: auto 0 calc(-1 * var(--under));
+  height: calc(100% + var(--under));
+  min-height: var(--tap);
+  padding-bottom: var(--under);
+}
 .split-add-comes > span,
 .split-add-hint > span,
 .split-add-extras > span {
@@ -4129,6 +4239,10 @@ button.split-book {
 .split-add-hints.is-members > a svg {
   width: var(--text-sm);
   height: var(--text-sm);
+}
+/* (more than the amount typed so far: its place is kept, AddExpense.tsx) */
+.split-add-extras.is-unseen {
+  visibility: hidden;
 }
 /* the tip and tax: cut short on a narrow phone, the arrow never */
 .split-add-extras > span > span:first-child {
@@ -4176,6 +4290,10 @@ button.split-book {
 .split-strip {
   display: grid;
   grid-auto-rows: var(--row);
+}
+/* (the strip begins a little to the left of its column: words that fill theirs stop short of the faces) */
+.split-heads {
+  padding-inline-end: var(--space-2);
 }
 .split-field.split-head {
   display: grid;
@@ -4628,8 +4746,13 @@ label.split-field:focus-within {
   cursor: default;
 }
 .split-day-line > .split-pills {
-  flex: 1;
+  /* (a day is never cut in two: where the three don't fit on the line, the picker goes under them) */
+  flex: 1 0 auto;
   flex-wrap: nowrap;
+}
+.split-day-line .ui-pill {
+  padding-inline: var(--space-3);
+  white-space: nowrap;
 }
 .split-more > strong {
   color: var(--color-text-2);
@@ -5153,7 +5276,8 @@ label.split-field:focus-within {
     margin-bottom: 0;
   }
   .split-add-amount {
-    margin: var(--space-2) 0;
+    --under: var(--space-2);
+    margin-top: var(--space-2);
   }
   .split-add .split-details-line {
     min-height: var(--tap-crowded);
@@ -5177,7 +5301,8 @@ label.split-field:focus-within {
 }
 @media (max-height: 660px) {
   .split-add-amount {
-    margin: var(--space-1) 0;
+    --under: var(--space-1);
+    margin-top: var(--space-1);
   }
   .split-add-amount > .split-figure {
     font-size: var(--text-2xl);
@@ -5226,9 +5351,16 @@ label.split-field:focus-within {
     margin-top: calc(-1 * var(--space-1));
   }
   .split-add-amount:has(.split-add-sum.is-above) {
+    --under: calc(0 * var(--space-1));
     gap: 0;
-    margin-bottom: 0;
     padding-bottom: calc(var(--text-sm) * var(--leading-tight));
+  }
+}
+/* On those phones the amount and the line under it are each a whole tap: the line takes a little air from under it.
+   (With or without an amount yet, so the keys don't move as the first digit goes in.) */
+@media (max-height: 660px) {
+  .split-add .split-add-amount:has(> :is(.split-add-comes, .split-add-extras)) {
+    --under: var(--space-4);
   }
 }
 

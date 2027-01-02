@@ -219,7 +219,7 @@ test("only the relevant split part, less refunds, with no moves, closed, exclude
   line(60, "11-01", "Harbour Cafe", -500, "dining", { account: idOf(3) });
   line(61, "11-03", "Closed Cafe", -75000, "dining", { account: idOf(4) });
   line(62, "11-09", "Hidden Cafe", -85000, "dining", { account: idOf(5) });
-  line(63, "11-02", "Credit payment", -60000, "card-payment");
+  line(63, "11-20", "Credit payment", -60000, "card-payment"); // (since the card's own first line: before it, it would be what was spent)
   line(64, "11-10", "Own transfer", -90000, "transfer");
   line(65, "11-12", "Pair out", -40000, "dining", { pair: idOf(66) });
   line(66, "11-12", "Pair in", 40000, "pay", { account: card, pair: idOf(65) });

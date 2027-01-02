@@ -12,6 +12,8 @@ import "./crew.css";
  * the moment a slice or a name is under the flapper, it says whose it is and for the how manieth time (`HitCall`).
  */
 export const timesOver = (n: number, lang: Lang) => (lang === "zh" ? `${n}次` : `×${n}`);
+/** Their phone has dropped (the wheel picks them more often till it's back). */
+export const awayWord = (lang: Lang) => (lang === "zh" ? "掉线" : "away");
 /** 第 3 次; 3rd time */
 export const nth = (n: number, lang: Lang) => {
   if (lang === "zh") return { before: "第", n: `${n}`, after: "次" };
@@ -19,7 +21,7 @@ export const nth = (n: number, lang: Lang) => {
   return { before: "", n: `${n}${end}`, after: "time" };
 };
 
-export type Mate = { id: string; name: string; /** how often so far */ n: number; color: string; face: (mood: "idle" | "wow") => ReactNode };
+export type Mate = { id: string; name: string; /** how often so far */ n: number; color: string; /** their phone has dropped */ away?: boolean; face: (mood: "idle" | "wow") => ReactNode };
 
 /** Whom the landing is for and how often that makes it, once it stands still; null while there is nothing to say. */
 export type Hit = { who: string[]; n: (id: string) => number };
@@ -35,7 +37,7 @@ export function hitNow({ had, before, slice, doer, asks, ids }: { had: Hads; bef
 }
 
 /** Everybody over the wheel. `hold`: nobody can see it just now (up close, or a stamp is up): a new number waits until they can. */
-export function Crew({ people, turn, me, hold, lang, onHit }: { people: readonly Mate[]; turn: string; me?: string; hold: boolean; lang: Lang; /** somebody's number has just gone up in front of everyone */ onHit?: () => void }) {
+export function Crew({ people, turn, me, hold, lang, onHit, onTap }: { people: readonly Mate[]; turn: string; me?: string; hold: boolean; lang: Lang; /** somebody's number has just gone up in front of everyone */ onHit?: () => void; /** a tap on somebody: who they are, and what can be done about them */ onTap?: (id: string) => void }) {
   const zh = lang === "zh";
   const now = people.map((p) => p.n).join();
   const [seen, setSeen] = useState(() => new Map(people.map((p) => [p.id, p.n])));
@@ -76,11 +78,17 @@ export function Crew({ people, turn, me, hold, lang, onHit }: { people: readonly
     <ul ref={row} className="wheel-crew" data-away={hold || undefined} style={{ "--n": people.length } as CSSProperties} aria-label={zh ? "每个人被抽中几次" : "How often the wheel has picked each of you"}>
       {people.map((p) => {
         const n = seen.get(p.id) ?? 0;
-        return (
-          <li key={p.id} data-turn={p.id === turn || undefined} data-up={up.includes(p.id) || undefined} style={{ "--who": p.color } as CSSProperties} aria-label={`${p.name}${p.id === turn ? (zh ? "，轮到" : ", their turn") : ""}${zh ? `，被抽中 ${n} 次` : `, picked ${n} ${n === 1 ? "time" : "times"}`}`}>
+        const says = `${p.name}${p.id === turn ? (zh ? "，轮到" : ", their turn") : ""}${p.away ? (zh ? "，掉线了，更容易被抽中" : ", their phone has dropped: picked more often") : ""}${zh ? `，被抽中 ${n} 次` : `, picked ${n} ${n === 1 ? "time" : "times"}`}`;
+        const them = (
+          <>
             <span className="wheel-crew-face" aria-hidden="true">
               {p.face(up.includes(p.id) ? "wow" : "idle")}
             </span>
+            {p.away && (
+              <i className="wheel-crew-away" aria-hidden="true">
+                {awayWord(lang)}
+              </i>
+            )}
             {some && (
               <b key={n} className="wheel-crew-n tabular" data-none={!n || undefined} aria-hidden="true">
                 {timesOver(n, lang)}
@@ -89,6 +97,17 @@ export function Crew({ people, turn, me, hold, lang, onHit }: { people: readonly
             <span className="wheel-crew-name" aria-hidden="true">
               {p.id === me ? (zh ? "你" : "You") : p.name}
             </span>
+          </>
+        );
+        return (
+          <li key={p.id} data-turn={p.id === turn || undefined} data-up={up.includes(p.id) || undefined} data-gone={p.away || undefined} style={{ "--who": p.color } as CSSProperties} aria-label={onTap ? undefined : says}>
+            {onTap ? (
+              <button type="button" aria-label={says} onClick={() => onTap(p.id)}>
+                {them}
+              </button>
+            ) : (
+              them
+            )}
           </li>
         );
       })}
