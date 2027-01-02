@@ -4,7 +4,7 @@ Rays from the camera over her hips: one that meets the shorts or her leg first, 
 import sys
 from her import *; import numpy as np; from mathutils.bvhtree import BVHTree
 take, step = sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else 6; f = Film(WORK/f'{take}.take.npz', None, 240, 320, 1, {'least': 1}); faces = lambda k: f.Z[f'{k}_idx'].astype(int).reshape(-1, 3)
-b = f.names.index('body'); r = f.get('body', 'rest'); on = (r[:, 1] > .5) & (r[:, 1] < 1.02) & (np.abs(r[:, 0]) < .28); legs = faces(b); legs = legs[on[legs].all(1)]; pants = f.names.index('shorts') if 'shorts' in f.names else None
+b = f.names.index('body'); r = f.get('body', 'rest'); on = (r[:, 1] > .5) & (r[:, 1] < 1.12) & (np.abs(r[:, 0]) < .28); legs = faces(b); legs = legs[on[legs].all(1)]; pants = f.names.index('shorts') if 'shorts' in f.names else None
 skirts = [x for x in f.simple if x[0].startswith('skirt')]; over = [k for n, k, _ in f.simple if n.split('#')[0] in ('dress', 'band')]; woven = {}; seen = []
 if not skirts: sys.exit(f'{take}: no skirt')
 for n, k, fi in skirts: q = f.Z.get(f'{k}_rest'); woven[k] = weld((f.at(k, 0) if q is None else q).astype(float), faces(k), 2e-5)[1]
