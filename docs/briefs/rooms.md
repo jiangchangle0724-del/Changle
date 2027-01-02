@@ -39,7 +39,7 @@
 - `site/tests/tool-door.test.ts`（工具的门：真的 hub，假的 Claude；每天 3 次、每月上限、写坏了只算钱、什么能计数）
 - `site/tests/stage.test.ts`（一起跳、抓紧了的桌上版本：引擎、在桌单里的位置、每台手机和舞台的网址）
 - `site/tests/table.test.ts`（座位、今晚的称号、名字、回桌；CI）；`site/tests/visual` 里 `table-*` 十一张截图带无障碍检查（CI，桌子是 `tables.ts` 编的）
-- 报数：`site/tests/visual/count-off.spec.ts`（主人、别人、晚来的人、大屏、盖在开着的单子上，按真的规则走；CI），规则是 `engine.test.ts` 里 `room: 报数` 开头的两条，桌边谁挨着谁在 `table.test.ts`（3 到 20 个人）。苹果模拟器里真手指走一遍：`gh workflow run ios-touch.yml --ref <分支> -f only=count-off`（`scripts/ios_touch/count-off.mjs`：刚打完名字的晚来的人、主人替睡着的人点。整张桌子装在网页里，`scripts/ios_touch_table.ts`，按真的规则走：GitHub 的 Mac 带一部手机就满了，旁边再开一个房间服务器，线一直断）。平时想在本机看报数：`npx tsx scripts/count_people.mts <桌号> 5 crown`，坐五个自己会报数的人
+- 报数：`site/tests/visual/count-off.spec.ts`（主人、别人、晚来的人、大屏、盖在开着的单子上、键盘收不干净的 iPhone，按真的规则走；CI），规则是 `engine.test.ts` 里 `room: 报数` 开头的两条，桌边谁挨着谁在 `table.test.ts`（3 到 20 个人）。苹果模拟器里真手指走一遍：`gh workflow run ios-touch.yml --ref <分支> -f only=count-off`（`scripts/ios_touch/count-off.mjs`：刚打完名字的晚来的人、主人替睡着的人点。整张桌子装在网页里，`scripts/ios_touch_table.ts`，按真的规则走：GitHub 的 Mac 带一部手机就满了，旁边再开一个房间服务器，线一直断）。平时想在本机看报数：`npx tsx scripts/count_people.mts <桌号> 5 crown`，坐五个自己会报数的人
 - `site/tests/visual/openings.spec.ts`（第一张画面和程序接手后的画面逐个部件对位置，手机竖横、小手机、电视各一遍；CI）
 - 真 iPhone 的 Safari：PR 正文写一行 `ios-look: table`，再贴 `ios-look` 标签，录下从链接进门、坐下、跟着主人转、上菜、喊话的一分钟（`scripts/ios_look/table.mjs`：别人的动作是录好的，改了协议要重录，写在文件开头；`ios-look: table-fire` 录放烟花）
 - `site/scripts/net_test.py`（`lobby` `next` `lifecycle` 三段 12-22 写的，全过；真心话、我从来没有、国王、卧底几段还在找这些游戏改版前的按钮，要各自更新。四部手机一桌，全部游戏；`ORDER` 要和 `ONLINE_GAMES` 一样，加游戏时两边都加）
