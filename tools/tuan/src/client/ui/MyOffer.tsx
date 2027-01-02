@@ -1710,13 +1710,11 @@ function LabelsButton({ page, place, tile = false }: { page: MyOfferPage; place?
 
 const stopKey = (place: PlaceTotal) => place.how + ":" + place.id;
 /** What's in a bag and where it goes, as it's put on paper. */
-const paperLines = (order: Order) => (
-  <>
-    {order.lines.map((line) => <span key={line.itemId}>{line.name} × {amountOf(line.unit, line.qty)}</span>)}
-    {order.how === "delivery" && order.address && <span>{order.address}</span>}
-    {[order.note, order.to?.note, order.to?.words].map((words, n) => words && <span key={n}>{n === 2 ? t("giftCard", { words }) : t("orderNote", { note: words })}</span>)}
-  </>
-);
+const paperLines = (order: Order): string[] => [
+  ...order.lines.map((line) => `${line.name} × ${amountOf(line.unit, line.qty)}`),
+  ...(order.how === "delivery" && order.address ? [order.address] : []),
+  ...[order.note, order.to?.note, order.to?.words].flatMap((words, n) => (words ? [n === 2 ? t("giftCard", { words }) : t("orderNote", { note: words })] : [])),
+];
 
 function PackingList({ page, now }: { page: MyOfferPage; now: number }) {
   const { places } = page.summary;

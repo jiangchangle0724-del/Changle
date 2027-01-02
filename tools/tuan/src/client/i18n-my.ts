@@ -1815,6 +1815,9 @@ export const MY_STRINGS = {
   labelsButton: { zh: "打印标签", en: "Print labels" },
   // ---------- a list on paper (ui/Paper.tsx) ----------
   paperPrint: { zh: "打印", en: "Print" },
+  paperPdf: { zh: "打印（PDF）", en: "Print (PDF)" },
+  paperReady: { zh: "做好了，点这里打印", en: "Ready. Tap to print" },
+  paperAgain: { zh: "没做出来，再点一次", en: "Didn't work. Tap again" },
   paperMade: { zh: "{when} 打印", en: "Printed {when}" },
   paperAll: { zh: "一共", en: "All together" },
   paperPaid: { zh: "已付", en: "Paid" },
