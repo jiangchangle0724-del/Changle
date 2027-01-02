@@ -1,0 +1,52 @@
+/* The phones and places an account is used from (account/SeenList.tsx): in 账号与安全, and on a person's card in the back office. */
+.seen {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.seen li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  column-gap: var(--space-3);
+  padding-block: var(--space-3);
+  border-bottom: 1px solid var(--color-line-soft);
+}
+.seen li:last-child {
+  border-bottom: 0;
+}
+.seen-face {
+  width: 24px;
+  height: 24px;
+  color: var(--color-text-2);
+}
+.seen-what {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  min-width: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-en);
+  overflow-wrap: anywhere;
+}
+.seen-what strong {
+  font-size: var(--text-md);
+}
+.seen-what em {
+  margin-inline-start: var(--space-2);
+  color: var(--color-text-2);
+  font-style: normal;
+  white-space: nowrap;
+}
+.seen-net,
+.seen-what small {
+  color: var(--color-text-2);
+}
+.seen-what small {
+  font-size: var(--text-xs);
+}
+.seen-others {
+  padding-inline: 0;
+}
+.seen-all {
+  justify-self: start;
+}

@@ -132,7 +132,7 @@ const fresh = await signIn(hub, BOSS);
 {
   assert.equal((await req(hub, "GET", "/admin/overview", undefined, fresh)).status, 200);
   assert.deepEqual([(await me(hub, boss)).owner, (await me(hub, boss)).master], [true, false]);
-  for (const [m, path] of [["GET", "/admin/overview"], ["GET", "/admin/users"], ["POST", "/admin/ban"], ["POST", "/admin/pause"], ["POST", "/admin/copy"], ["GET", "/admin/events"], ["POST", "/admin/members"]] as const)
+  for (const [m, path] of [["GET", "/admin/overview"], ["GET", "/admin/users"], ["GET", "/admin/user"], ["POST", "/admin/ban"], ["POST", "/admin/pause"], ["POST", "/admin/copy"], ["GET", "/admin/events"], ["POST", "/admin/members"]] as const)
     assert.deepEqual(why(await req(hub, m, path, { on: true }, boss)), [403, "locked"], path);
   assert.deepEqual(why(await req(hub, "GET", "/admin/overview", undefined, ann)), [403, "forbidden"]);
   ok("from then on a sign-in alone opens nothing: every other phone of his is locked, whatever it asks");
