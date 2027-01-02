@@ -1,5 +1,5 @@
 import { AnimatePresence } from "motion/react";
-import { Armchair, Dices, Ear, Flame, Music2, PenLine, Play, Plus, RefreshCw, Sparkles, UsersRound, X } from "lucide-react";
+import { Armchair, Dices, Ear, Flag, Flame, Music2, PenLine, Play, Plus, RefreshCw, Sparkles, UsersRound } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { usePenaltyText, useStore } from "../store";
 import { pick, shuffle } from "../lib/random";
@@ -10,8 +10,8 @@ import { useTurntable } from "../lib/useTurntable";
 import { useWakeLock } from "../party/sensors";
 import { useBackCloses } from "../router";
 import { heldCounts } from "../split/held";
-import { heatFor, limitsOf, promptText, sayNo, saysNo, type Heat, type Limit } from "../data/truthDare";
-import { type Card, cardAt, dealsNow, deckSizes, grown, placesOf } from "../data/truthFestive";
+import { heatFor, limitsOf, lookOf, promptText, sayNo, saysNo, type Heat, type Limit } from "../data/truthDare";
+import { type Card, cardAt, dealsNow, deckSizes, grown, placesOf, warmAgain } from "../data/truthFestive";
 import { GUESTS, racedSays, type Guest } from "../data/truthGuests";
 import { fromOf } from "../data/truthWorld";
 import { inBoth, tongueOf } from "../shared/tongue";
@@ -43,7 +43,7 @@ import { TruthPeople } from "./TruthPeople";
 import { TruthRecap } from "./TruthRecap";
 import { carryFrom, OwnPill, useCarry, useKeyFocus, useNoDoubleTap, WarmPill, WhoUp } from "./TruthReveal";
 import { TruthRules } from "./TruthRules";
-import { EndButton, EndChoice, HeatBar, heatName, heatNote, TruthSetup, useGrownUps, useTurned } from "./TruthSetup";
+import { EndButton, EndChoice, HeatBar, heatName, heatNote, isLate, LateHint, TruthSetup, useGrownUps, useTurned } from "./TruthSetup";
 import { useShot, type Kept as ShotCard } from "./TruthShot";
 import { hop, seatUnder, TruthTable, type SeatMoves } from "./TruthTable";
 import { WhisperCoin, WhisperNamed, WhisperNames, WhisperRead } from "./TruthWhisper";
@@ -67,12 +67,13 @@ const SPUN_KEY = "changle.truth.spun.v1";
 const WARM = 6;
 
 /**
- * What a game under way keeps on the phone, to pick up after a reload: the heat, the card on the
+ * What a game under way keeps on the phone, to pick up after a reload: the heat (and 只玩走心), the card on the
  * table, the cards still to come, who the bottle has picked, who has used their swap, the whisper
  * in play and this game's tally.
  */
 type Kept = {
   heat: Heat;
+  heart?: boolean;
   phase: Phase;
   kind: Kind;
   prompt: Card | null;
@@ -152,7 +153,18 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
     if (sound) truthSfx.beat(h);
   };
   const { pick: pickHeat, gate } = useGrownUps(setHeat);
-  const newHeat = useTurned(heat);
+  /** 只玩走心: of that heat, only the cards that bring them closer; the room goes candlelit with it */
+  const [heart, setHeartTo] = useState(saved?.heart ?? false);
+  const [hadHeart, setHadHeart] = useState(heart);
+  const look = lookOf(heat, heart);
+  const setHeart = (on: boolean) => {
+    setHeartTo(on);
+    setHadHeart(true);
+    setWarm(0);
+    haptic(on ? [12, 90, 12] : 8);
+    if (sound) truthSfx.hearts(on);
+  };
+  const newHeat = useTurned(heat, heart);
   useEffect(() => {
     if (family) setHeatTo(1);
   }, [family]);
@@ -241,7 +253,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const [played, setPlayed] = useState(!!saved);
   // Keep the same player's turn on reload, without writing an AI card to the phone.
   useKeepProgress<Kept>({
-    heat, phase: aiCard ? "choose" : phase, kind, prompt: aiCard ? null : prompt, chosen: phase === "spin" ? null : players.findIndex((p) => p.id === last), own, rand,
+    heat, heart, phase: aiCard ? "choose" : phase, kind, prompt: aiCard ? null : prompt, chosen: phase === "spin" ? null : players.findIndex((p) => p.id === last), own, rand,
     picked, head, last, swapped, ownLeft, piles: piles.current, sizes: deckSizes(), asked, named, coin, tally, been,
   }, played);
 
@@ -304,10 +316,10 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
       setLast(id);
     }
     if (sound) {
-      truthSfx.landed(heat);
+      truthSfx.landed(look);
       truthSfx.cork();
     }
-    haptic(heat === 3 ? [24, 50, 40] : [12, 40, 18]);
+    haptic(look === 3 ? [24, 50, 40] : [12, 40, 18]);
     setPop((n) => n + 1);
     if (novice) {
       setNovice(false);
@@ -367,8 +379,8 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   }, [sits]);
   useSpinSound(table.rotation);
   // while it crawls toward its last seat, a heartbeat; the soundtrack sits back while it spins
-  const spinMood = useSpinMood(table.rotation, () => sound && truthSfx.beat(heat));
-  useTruthBed(music && sound && !show, heat, (phase === "spin" && spinMood !== "still") || (over && !board));
+  const spinMood = useSpinMood(table.rotation, () => sound && truthSfx.beat(look));
+  useTruthBed(music && sound && !show, look, (phase === "spin" && spinMood !== "still") || (over && !board));
   const canSpin = phase === "spin" && !arranging && !over && !show && !table.spinning && players.length > 1;
   useEffect(() => {
     if (!wantSeats || phase !== "spin" || table.spinning) return;
@@ -469,15 +481,17 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   /**
    * The next card for whoever the bottle picked: the table's own, then fresh AI cards, then the deck. Their
    * limits skip what they'd rather not get, and 只要温和 deals them mild cards at a spicy table; when
-   * nothing at all fits, the limits give way rather than the game stopping.
+   * nothing at all fits, the limits give way rather than the game stopping. 只玩走心 takes the warm ones
+   * out of the same piles (as online: engine/games/truth.ts); cards of their own, and the AI's, from
+   * before it was turned on wait till it's off.
    */
   const deal = (k: Kind, at: DOMRect | null) => {
     from.current = at;
     const mine = (who && limits[who.id]) || [];
     const clear = (text: string, love?: boolean) => !limitsOf(text, k, love).some((l) => mine.includes(l));
-    const owned = k === "secret" ? [] : ownList.filter((c) => c.k === k && ownLeft.includes(c.id) && clear(`${c.text} ${c.too ?? ""}`));
+    const owned = k === "secret" ? [] : ownList.filter((c) => c.k === k && ownLeft.includes(c.id) && (!heart || c.heart) && clear(`${c.text} ${c.too ?? ""}`));
     const h = heatFor(heat, mine);
-    const fresh = owned.length || k === "secret" ? null : ai.take(k, h, clear);
+    const fresh = owned.length || k === "secret" ? null : ai.take(k, h, clear, heart);
     if (owned.length) {
       const next = pick(owned);
       setOwnLeft((left) => left.filter((id) => id !== next.id));
@@ -490,17 +504,20 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
       const feast = tonight();
       const take = (h: Heat, fresh: boolean, any = false): number | null => {
         const key = `${k}${h}`;
-        if (fresh || !piles.current[key]?.length) piles.current[key] = freshPile(k, h);
+        if (!piles.current[key]?.length) piles.current[key] = freshPile(k, h);
+        else if (fresh) piles.current[key] = heart ? warmAgain(k, piles.current[key], h, feast, shuffle) : freshPile(k, h);
         const pile = piles.current[key];
         for (let at = pile.length - 1; at >= 0; at--) {
           const card = cardAt(k, pile[at]);
-          if (dealsNow(card, h, feast) && (any || clear(card.zh, card.love))) return pile.splice(at, 1)[0];
+          if (dealsNow(card, h, feast) && (!heart || card.warm) && (any || clear(card.zh, card.love))) return pile.splice(at, 1)[0];
         }
         return null;
       };
-      // their heat's pile, then the same reshuffled, then each milder heat; at worst the limits give way
+      // their heat's pile, then the same reshuffled, then each milder heat (只玩走心 has a dozen or two at each: the milder ones before
+      // any comes up again); at worst the limits give way
       let next: number | null = null;
-      for (let at = h; at >= 1 && next === null; at--) next = take(at as Heat, false) ?? take(at as Heat, true);
+      for (let at = h; at >= 1 && next === null; at--) next = take(at as Heat, false) ?? (heart ? null : take(at as Heat, true));
+      for (let at = h; heart && at >= 1 && next === null; at--) next = take(at as Heat, true);
       next ??= take(h, true, true)!;
       markMet(k, next);
       setOwn(null);
@@ -582,7 +599,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   };
   const addOwn = (k: "truth" | "dare", text: string) => {
     if (ownList.some((c) => c.k === k && c.text === text)) return;
-    const next: OwnCard = { id: Math.random().toString(36).slice(2, 9), k, text, lang: tongueOf(text, names) };
+    const next: OwnCard = { id: Math.random().toString(36).slice(2, 9), k, text, lang: tongueOf(text, names), ...(heart ? { heart: true as const } : {}) };
     keepOwn([...ownList, next]);
     setOwnLeft((left) => [...left, next.id]);
   };
@@ -646,7 +663,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const askSeats = phase === "spin" && !table.spinning && landings > 0 && landings < 5 && !(seating && seatedNow) && players.length > 2;
   /** everyone has a seat they were put in tonight (with two there's nothing to put right) */
   const realSeats = players.length === 2 || (seatedNow && players.every((p) => seating?.includes(p.id)));
-  const hotter = phase === "spin" && !table.spinning && !family && heat < 3 && warm >= WARM && warm < WARM + 2 ? ((heat + 1) as Heat) : null;
+  const hotter = phase === "spin" && !table.spinning && !family && !heart && heat < 3 && warm >= WARM && warm < WARM + 2 ? ((heat + 1) as Heat) : null;
   // (the seat's count goes up as the cork lands on them)
   const flying = phase === "choose" && !up ? last : null;
   const seats = useMemo(
@@ -780,16 +797,16 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
       counts={Object.fromEntries(players.filter((p) => tally[p.id]?.p).map((p) => [p.name, tally[p.id].p!]))}
       recap={<TruthRecap lang={lang} people={players.map((p) => ({ ...p, face: <Dumpling color={colorOf(p.id)} wear={{ hat: p.h }} face="phew" /> }))} picked={picked} tally={tally} />}
     >
-      <TruthRoom heat={heat} mood={roomMood} flash={pop} />
+      <TruthRoom heat={look} mood={roomMood} flash={pop} />
       <div ref={whole} onClickCapture={guard} className="td" data-phase={phase} data-up={showing ? "" : undefined} data-heat={heat}>
-        {!family && !board && <HeatBar heat={heat} away={phase !== "spin" || over || table.spinning} onPick={pickHeat} />}
+        {!board && <HeatBar heat={heat} heart={heart} family={family} away={phase !== "spin" || over || table.spinning} onPick={pickHeat} onHeart={setHeart} />}
         {!board && (
           <div ref={stage} className="td-stage" inert={phase !== "spin" || over || undefined}>
             <TruthTable
               seats={seats}
               slots={players.length}
               rotation={table.rotation}
-              heat={heat}
+              heat={look}
               dry={family || custom}
               lang={lang}
               picked={phase !== "spin" ? (who?.id ?? null) : null}
@@ -812,7 +829,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
           {phase !== "spin" || over ? null : arranging ? (
             zh ? "手机放中间，瓶子就真的指着那个人" : "Put the phone in the middle. The bottle points at the real person"
           ) : newHeat ? (
-            heatNote(heat, zh)
+            heatNote(heat, zh, heart)
           ) : hotter ? (
             <button type="button" className="td-hotter" onClick={() => pickHeat(hotter)}>
               <Flame aria-hidden="true" />
@@ -825,6 +842,8 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
               <Armchair aria-hidden="true" />
               {zh ? "让小人坐到真实的位置" : "Put everyone in their real seat"}
             </button>
+          ) : isLate(landings) && !hadHeart && !table.spinning ? (
+            <LateHint onHeart={() => setHeart(true)} />
           ) : landings < 3 && !table.spinning ? (
             zh ? "拨一下瓶子，或点一下" : "Flick the bottle, or tap it"
           ) : null}
@@ -836,7 +855,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
         ) : board ? null : (
           <TruthSetup
             away={phase !== "spin" || over || table.spinning || !!show}
-            says={[family && heatName(1, zh), zh ? `${players.length} 个人` : `${players.length} people`, amongThem(feast, lang) ?? worldSays(lang), extra > 0 ? (zh ? `加了 ${extra} 题` : `${extra} of your own`) : feast ? worldSays(lang) : zh ? "能自己加题" : "add cards"]}
+            says={[family && heatName(1, zh), zh ? `${players.length} 个人` : `${players.length} people`, heart ? (zh ? "只玩走心" : "from the heart") : (amongThem(feast, lang) ?? worldSays(lang)), extra > 0 ? (zh ? `加了 ${extra} 题` : `${extra} of your own`) : feast && !heart ? worldSays(lang) : zh ? "能自己加题" : "add cards"]}
           >
             <div className="set-list">
               <More icon={<UsersRound aria-hidden="true" />} label={zh ? "这桌的人" : "People"} note={zh ? "加人、先走了、换座位、每人底线" : "Add people, remove people, seats and limits"} count={players.length} onOpen={() => setPeopleOpen(true)} />
@@ -853,7 +872,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
             picked={picked}
             tally={tally}
             been={been}
-            heat={heat}
+            heat={look}
             dry={family || custom}
             lang={lang}
             since={0}
@@ -894,6 +913,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
                 ref={card}
                 kind={kind}
                 heat={heat}
+                heart={heart}
                 lang={lang}
                 from={from.current}
                 text={tr(words)}
@@ -909,19 +929,20 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
                       <button
                         type="button"
                         className="td-swap"
+                        aria-label={zh ? "举报，换一张" : "Report it and get another"}
                         onClick={() => {
                           ai.report(aiCard);
                           deal(kind, pileRect());
                         }}
                       >
-                        <X aria-hidden="true" />
-                        {zh ? "举报" : "Report"}
+                        <Flag aria-hidden="true" />
+                        <span>{zh ? "举报" : "Report"}</span>
                       </button>
                     )}
                     {canSwap && (
                       <button type="button" className="td-swap" onClick={swap} aria-label={zh ? "换一张（每局一次）" : "Swap it (once a game)"}>
                         <RefreshCw aria-hidden="true" />
-                        {zh ? "换一张" : "Swap"}
+                        <span>{zh ? "换一张" : "Swap"}</span>
                       </button>
                     )}
                     {picture && shot.onCard(picture)}
@@ -1008,11 +1029,12 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
         onClose={ai.close}
         lang={lang}
         list={ownList}
+        heart={heart}
         onAdd={addOwn}
         onRemove={removeOwn}
         ai={
           ai.status && (ai.status.on || ai.off)
-            ? { left: ai.status.left, off: ai.off ?? (ai.status.on ? null : "key"), busy: ai.busy, onDeal: (theme) => void ai.deal(heat, theme, players.length) }
+            ? { left: ai.status.left, off: ai.off ?? (ai.status.on ? null : "key"), busy: ai.busy, onDeal: (theme) => void ai.deal(heat, theme, players.length, heart) }
             : undefined
         }
       />

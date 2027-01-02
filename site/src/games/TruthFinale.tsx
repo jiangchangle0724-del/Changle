@@ -1,7 +1,7 @@
 import { BottleWine, Ear, FastForward, GlassWater, MessageCircleQuestionMark, Wine, Zap, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import type { Heat } from "../data/truthDare";
+import type { Look } from "../data/truthDare";
 import type { Lang, T } from "../i18n";
 import { reduced } from "../lib/motion";
 import { haptic } from "../lib/sfx";
@@ -53,7 +53,7 @@ export function TruthFinale({
   tally: Record<string, TruthTally>;
   /** the countries its cards came from, by flag (data/truthWorld.ts) */
   been?: string[];
-  heat: Heat;
+  heat: Look;
   dry: boolean;
   lang: Lang;
   since: number;

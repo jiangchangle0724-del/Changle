@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import type { MotionValue } from "motion/react";
-import type { Heat } from "../data/truthDare";
+import type { Look } from "../data/truthDare";
 import { onAudioReset } from "../lib/audio/core";
 import { safely } from "../lib/safely";
 import { haptic } from "../lib/sfx";
@@ -11,7 +11,8 @@ import "./TruthDare.css";
 
 /**
  * The room around the table, behind everything on the screen: the game's light grows with the heat
- * (a glow at mild, a warm flush at spicy, red light and embers at 特辣), the edges go dark while the
+ * (a glow at mild, a warm flush at spicy, red light and embers at 特辣; candlelight and hearts while only
+ * 走心 is dealt), the edges go dark while the
  * bottle spins so the table is all you see, and the room flashes when it lands on someone. On a feast
  * something falls or rises in it instead of the embers' heat (TruthFest.tsx). Reduced
  * motion keeps the light and drops the movement. `inline`: draw it where it stands (the big screen's
@@ -28,7 +29,17 @@ const EMBERS = Array.from({ length: 12 }, (_, i) => ({
   sway: ((i % 4) - 1.5) * 2,
 }));
 
-export function TruthRoom({ heat, mood, flash, inline = false, className = "" }: { heat: Heat; mood: RoomMood; flash: number; inline?: boolean; className?: string }) {
+/** ...and the hearts: fewer, slower, each turned a little its own way */
+const HEARTS = Array.from({ length: 9 }, (_, i) => ({
+  x: (i * 41 + 7) % 100,
+  size: 1 + ((i * 2) % 3),
+  dur: 13 + ((i * 47) % 60) / 10,
+  delay: -((i * 37) % 170) / 10,
+  sway: ((i % 4) - 1.5) * 3,
+  tilt: ((i * 53) % 44) - 22,
+}));
+
+export function TruthRoom({ heat, mood, flash, inline = false, className = "" }: { heat: Look; mood: RoomMood; flash: number; inline?: boolean; className?: string }) {
   const feast = useFeast();
   const room = (
     <div
@@ -41,11 +52,18 @@ export function TruthRoom({ heat, mood, flash, inline = false, className = "" }:
     >
       <div className="truth-room-light" />
       <div className="truth-room-pulse" />
-      {feast && heat < 3 && <FeastAir season={feast} />}
+      {feast && heat !== 3 && heat !== "heart" && <FeastAir season={feast} />}
       {heat === 3 && (
         <div className="truth-room-embers">
           {EMBERS.map((e, i) => (
             <i key={i} style={{ "--x": e.x, "--size": e.size, "--dur": e.dur, "--delay": e.delay, "--sway": e.sway } as CSSProperties} />
+          ))}
+        </div>
+      )}
+      {heat === "heart" && (
+        <div className="truth-room-hearts">
+          {HEARTS.map((e, i) => (
+            <i key={i} style={{ "--x": e.x, "--size": e.size, "--dur": e.dur, "--delay": e.delay, "--sway": e.sway, "--tilt": `${e.tilt}deg` } as CSSProperties} />
           ))}
         </div>
       )}
@@ -111,7 +129,7 @@ export function useSpinMood(rotation: MotionValue<number>, onBeat?: () => void):
  * The table's soundtrack on one phone while the site's music is on: it follows the heat and sits back
  * while the bottle spins. Downloaded only when it starts.
  */
-export function useTruthBed(on: boolean, heat: Heat, hushed: boolean) {
+export function useTruthBed(on: boolean, heat: Look, hushed: boolean) {
   const bed = useRef<Bed | null>(null);
   // (an iPhone's sound made anew, lib/audio/core.ts: the old one is closed, and its music with it)
   const [made, setMade] = useState(0);
