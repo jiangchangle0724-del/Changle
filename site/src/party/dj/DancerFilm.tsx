@@ -3,7 +3,7 @@ import { DANCE_BEATS, type Look } from "./dancer/dances";
 import { gels, HIGH_M, makeScreen } from "./film/draw";
 import { fetchFilm, Reel } from "./film/reel";
 import { Tape, tapes } from "./film/tape";
-import { ACT_BPM, actIn, actRate, FILMS, filmFile, filmOn, filmRate, goesOn, idleFilm, standOf, tapeFile, type FilmId } from "./film/films";
+import { ACT_BPM, actIn, actRate, FILMS, filmFile, filmOn, filmRate, goesOn, idleFilm, KISS, standOf, tapeFile, type FilmId } from "./film/films";
 import { oops } from "../../lib/oops";
 import { anyGl, glOf, ratioFor, SLOW_MS, watchFrames } from "./robot3d";
 
@@ -63,7 +63,7 @@ export type Act = { may: boolean; calls: number; song: string | null; left: numb
  * a file that can't be had, no film for this music, or a TV that can't read her frames fast enough. The figure drawn on the
  * page (Dancer3D) goes on from there. `first`: which of her dances this song starts with (any number, the song's own).
  */
-export function DancerFilm({ clock, look, outfit, first, light = false, act, onNear, onReady, onFail }: { clock: Clock; look: () => Look; outfit: () => string; first?: () => number; light?: boolean; act?: () => Act; /** she's on her way up to the glass, or back in her place */ onNear?: (on: boolean) => void; onReady: () => void; onFail: (why: "slow" | "none" | "failed") => void }) {
+export function DancerFilm({ clock, look, outfit, first, light = false, act, onNear, onKiss, onReady, onFail }: { clock: Clock; look: () => Look; outfit: () => string; first?: () => number; light?: boolean; act?: () => Act; /** she's on her way up to the glass, or back in her place */ onNear?: (on: boolean) => void; /** her kiss has left her hand */ onKiss?: () => void; onReady: () => void; onFail: (why: "slow" | "none" | "failed") => void }) {
   const box = useRef<HTMLDivElement>(null);
   const ready = useRef(onReady);
   const fail = useRef(onFail);
@@ -75,6 +75,8 @@ export function DancerFilm({ clock, look, outfit, first, light = false, act, onN
   actNow.current = act;
   const nearNow = useRef(onNear);
   nearNow.current = onNear;
+  const kissNow = useRef(onKiss);
+  kissNow.current = onKiss;
   ready.current = onReady;
   fail.current = onFail;
   lookNow.current = look;
@@ -184,6 +186,7 @@ export function DancerFilm({ clock, look, outfit, first, light = false, act, onN
     /** the song she came up in by herself last, and the film of it kept here for the next time */
     let cameIn: string | null = null;
     let kept = "";
+    let kissed = false;
     let slid = "";
     /** where her light stands, metres to the right of her place */
     let lit = Number.NaN;
@@ -281,7 +284,10 @@ export function DancerFilm({ clock, look, outfit, first, light = false, act, onN
         // (its film here before anybody asks)
         if ((called || secs > 12) && !reels.has(film.id)) void load(film).catch(() => {});
         const r = reels.get(film.id);
-        if (r) kept = film.id;
+        if (r && kept !== film.id) {
+          kept = film.id;
+          new Image().src = KISS.file;
+        }
         if (r && (called || due)) {
           r.at(0);
           const flash = film.wears === cur.film.wears ? NEXT : CHANGE;
@@ -289,12 +295,17 @@ export function DancerFilm({ clock, look, outfit, first, light = false, act, onN
           const from = called ? Math.ceil(soonest / 4) * 4 : b + now!.left;
           if (from >= soonest && r.has(0)) {
             walk = { film, from, till: from + film.beats! / actRate(bpm) };
+            kissed = false;
             calledAt = -1e9;
             cameIn = a!.song;
           }
         }
       }
       const walking = walk && b >= walk.from ? walk : null;
+      if (walking && !kissed && near && (b - walking.from) * actRate(bpm) >= KISS.beat) {
+        kissed = true;
+        kissNow.current?.();
+      }
       const want = walking?.film ?? pick ?? (on ? now?.film : idleFilm());
       if (!want && !cur) return stop("failed");
       if (cur?.reel.broken || next?.reel.broken) noVideo();

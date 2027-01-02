@@ -7,7 +7,7 @@ import { Coach3D } from "./Coach3D";
 import { Dancer3D } from "./Dancer3D";
 import { DancerFilm, type Act } from "./DancerFilm";
 import { DancerLoop } from "./DancerLoop";
-import { FILMS } from "./film/films";
+import { FILMS, KISS } from "./film/films";
 import { anyGl, glOf } from "./robot3d";
 import type { Look } from "./dancer/dances";
 
@@ -105,6 +105,8 @@ function Her({ clock, look, outfit = "club", first = 0, light = false, over, act
   }, [on]);
   const between = !film;
   const [near, setNear] = useState(false);
+  // (a print of her lips on the glass, a while: each kiss one of its own)
+  const [kiss, setKiss] = useState(0);
   const told = useRef(onNear);
   told.current = onNear;
   const [say] = useState(() => (is: boolean) => {
@@ -123,7 +125,8 @@ function Her({ clock, look, outfit = "club", first = 0, light = false, over, act
         {/* (a door of light where she stands, while she's out of it: what says that she's stepped out) */}
         {near && <span className="dj-coach-door" />}
         {away && !on && <DancerLoop look={look} />}
-        {film > 0 && <DancerFilm key={film} clock={clock} look={getLook} outfit={getOutfit} first={getFirst} light={light} act={act} onNear={say} onReady={() => setOn(true)} onFail={stopped} />}
+        {film > 0 && <DancerFilm key={film} clock={clock} look={getLook} outfit={getOutfit} first={getFirst} light={light} act={act} onNear={say} onKiss={() => setKiss((n) => n + 1)} onReady={() => setOn(true)} onFail={stopped} />}
+        {kiss > 0 && near && <img key={`kiss${kiss}`} className="dj-kiss" src={KISS.file} alt="" onAnimationEnd={() => setKiss(0)} />}
       </div>
     </div>
   );
