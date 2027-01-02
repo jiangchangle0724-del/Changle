@@ -257,7 +257,11 @@ export function DancerFilm({ clock, look, outfit, first, light = false, act, onN
         }
       if (cur?.reel instanceof Tape) cur = null;
       if (next?.reel instanceof Tape) next = null;
-      bad = well = 0;
+      // (in the middle of her walk: back in her corner, and the song's video where it was)
+      walk = null;
+      come(false);
+      bad = well = seen = late = slow = 0;
+      lookAt = performance.now();
       oops("error", "dj tv: her films as video don't go here");
     };
     const frame = () => {
@@ -474,12 +478,10 @@ export function DancerFilm({ clock, look, outfit, first, light = false, act, onN
           if (bad > 1) {
             bad = 0;
             // (a video's every picture has to be read: where that's what is too slow, a WebP film can leave some out)
-            if (cur.reel instanceof Tape && late > seen * LATE) noVideo();
-            else if (ease >= COARSER.length - 1) return stop("slow");
-            else {
-              enough = Math.min(WELL_MOST, enough * 2);
-              easier(ease + 1);
-            }
+            if (cur.reel instanceof Tape && late > seen * LATE) return noVideo();
+            if (ease >= COARSER.length - 1) return stop("slow");
+            enough = Math.min(WELL_MOST, enough * 2);
+            easier(ease + 1);
           }
           well = late < (seen * LATE) / 6 && slow < seen * 0.2 ? well + 1 : 0;
           if (ease && well >= enough) easier(ease - 1);
