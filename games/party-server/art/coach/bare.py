@@ -160,6 +160,8 @@ def pieces(sex, covers, glove, sock=0.0, feet=False):
     # (less of it below a bare armpit, and further in: an arm that hangs pushes the skin there out)
     pit = (np.abs(w[:, 0]) > 0.085) & (np.abs(w[:, 0]) < 0.200) & (w[:, 1] > 1.13) & (w[:, 1] < 1.30)
     deep = deep + np.where(pit & (deep > 0), 0.0045, 0)
+    # (and in a shoe, where the ankle bends)
+    deep = deep + np.where((not feet) & hid & (w[:, 1] < 0.060), 0.0045, 0)
     for k in range(2):
         ring = far & np.array([all(hid[j] for j in head.NB[i]) if i in head.NB else True for i in range(H.N)])
         far = np.where(pit, far, ring) if k else ring
@@ -176,7 +178,9 @@ def pieces(sex, covers, glove, sock=0.0, feet=False):
         see &= ~((hand[body].mean(1) > 0.5) & (w[body][:, :, 0].mean(1) > 0))
     which = np.where(see)[0]
     faces = [H.BODY[i] for i in which]
-    fine = (hand[body[which]].mean(1) > 0.3) | (w[body[which]][:, :, 1].mean(1) < 0.70)
+    # (twice as fine on the hands and the legs, but not where it's fine already: the toes)
+    long = np.linalg.norm(w[body[which]] - np.roll(w[body[which]], -1, 1), axis=2).max(1)
+    fine = (hand[body[which]].mean(1) > 0.3) | ((w[body[which]][:, :, 1].mean(1) < 0.70) & (long > 0.008))
     under = np.zeros(H.N)
     under[np.setdiff1d(body[lap], np.where(rim)[0])] = 1
     # a sock is the leg itself, a little thicker, its edge thicker still

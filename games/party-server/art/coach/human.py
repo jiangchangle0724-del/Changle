@@ -198,7 +198,7 @@ def stand(sex, w, head=0.250, chin=None, girth=1.13, arm=1.0, leg=1.0, finger=1.
         size = np.array([0.0790 / (hi[0] - lo[0]), (F.ANKLE_Y - 0.0125) / -lo[1], 0.2140 / (hi[2] - lo[2])])
         out = about(V(0, 1, 0), side * 0.14)
         for b in ft:
-            put(b, out @ np.diag(size) @ turn, n_, F.AN[S] + out @ V(-(lo[0] + hi[0]) / 2 * size[0] - 0.004, 0, -0.0470 - lo[2] * size[2]))
+            put(b, out @ np.diag(size) @ turn, n_, F.AN[S] + out @ V(-(lo[0] + hi[0]) / 2 * size[0] - side * 0.004, 0, -0.0470 - lo[2] * size[2]))
     assert len(done) == len(BN), [b for b in BN if b not in done]
     o = np.einsum("nb,bnk->nk", W, X)
     loose = W.sum(1) < 0.5

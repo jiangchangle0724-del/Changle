@@ -3,6 +3,7 @@ true edges and its own stitches), a sole with its walls and its tread, laces tha
 the ankle at the origin, the floor at -ANKLE_Y, toes to +z; the right foot (its inner side towards -x). Tables in mm."""
 import numpy as np
 from scipy.interpolate import CubicSpline, PchipInterpolator
+from scipy.ndimage import gaussian_filter1d
 from scipy.spatial import ConvexHull
 import figure as F
 import tailor as T
@@ -236,8 +237,8 @@ def rim(last, rows, n=60, spans=None):
     return np.stack(G, 1) * MM, u
 
 
-def under(last, inset, ys, zs, across=5):
-    """a sole seen from below: a row of points from side to side at each z, so high over the floor"""
+def under(last, inset, ys, zs, across=5, way=-1):
+    """a sole seen from below (way 1: what the foot stands on, from above): a row of points from side to side at each z, so high over the floor"""
     u = np.linspace(0, TIP, 300)
     w = np.linspace(last.n, TIP, 300)
     bo, oo = last.outline(u)
@@ -248,7 +249,7 @@ def under(last, inset, ys, zs, across=5):
     x = a[:, None] + (b - a)[:, None] * np.linspace(0, 1, across)
     G = np.stack([x, np.broadcast_to((np.asarray(ys) + spring(zs))[:, None] - ANKLE_Y * 1000, x.shape), np.broadcast_to(zs[:, None], x.shape)], -1) * MM
     v, n, t = faces(G, False)
-    return T.whole(v, np.where(n[:, 1:2] > 0, -n, n), t)
+    return T.whole(v, np.where(n[:, 1:2] * way < 0, -n, n), t)
 
 
 def mid(a, b, w):
@@ -576,28 +577,32 @@ def s_binding():
     return T.joined(T.tube(P - N * 0.0006, 0.0016, None, 5, 0.0080), L.lining(9.4, 17.2 - L.n, 37, 0.25), L.plug(0.28, (-64, -40, -10, 20, 50, 80, 97)))
 
 
+def taut(z, ends, n=25):
+    """a line drawn tight over the foot at z, from one of these two places (x, y) to the other (mm)"""
+    w = np.hanning(17)[1:-1]
+    q = slice_(2, z)
+    q = np.concatenate([q[q[:, 1] > -36], ends])
+    h = q[ConvexHull(q).vertices]
+    k = [int(np.argmin(np.linalg.norm(h - e, axis=1))) for e in ends]
+    # (the way round over the top)
+    a = [h[(k[0] + i) % len(h)] for i in range((k[1] - k[0]) % len(h) + 1)]
+    b = [h[(k[0] - i) % len(h)] for i in range((k[0] - k[1]) % len(h) + 1)]
+    way = np.array(a if np.mean([p[1] for p in a]) > np.mean([p[1] for p in b]) else b)
+    c = T.evenly(np.column_stack([way, np.full(len(way), z)]), 120)
+    for i in range(2):
+        pad = np.concatenate([2 * c[:1] - c[7:0:-1], c, 2 * c[-1:] - c[-2:-9:-1]])
+        c[:, i] = np.convolve(pad[:, i], w / w.sum(), "valid")
+    return T.evenly(c, n)
+
+
 def s_strap():
     """taut over the foot from one side to the other, lying along its slope; buttoned on the outer"""
     L = last("slipper")
     u = [np.linspace(5, 9, 200), np.linspace(21, 18, 200)]
     sides = [L.grid(q, np.full(200, 0.60))[0] * 1000 for q in u]
-    w = np.hanning(17)[1:-1]
 
     def over(z):
-        ends = [p[np.argmin(np.abs(p[:, 2] - z))] for p in sides]
-        q = slice_(2, z)
-        q = np.concatenate([q[q[:, 1] > -36], [e[:2] for e in ends]])
-        h = q[ConvexHull(q).vertices]
-        k = [int(np.argmin(np.linalg.norm(h - e[:2], axis=1))) for e in ends]
-        # (the way round over the top)
-        a = [h[(k[0] + i) % len(h)] for i in range((k[1] - k[0]) % len(h) + 1)]
-        b = [h[(k[0] - i) % len(h)] for i in range((k[0] - k[1]) % len(h) + 1)]
-        way = np.array(a if np.mean([p[1] for p in a]) > np.mean([p[1] for p in b]) else b)
-        c = T.evenly(np.column_stack([way, np.full(len(way), z)]), 120)
-        for i in range(2):
-            pad = np.concatenate([2 * c[:1] - c[7:0:-1], c, 2 * c[-1:] - c[-2:-9:-1]])
-            c[:, i] = np.convolve(pad[:, i], w / w.sum(), "valid")
-        return T.evenly(c, 25)
+        return taut(z, [p[np.argmin(np.abs(p[:, 2] - z))][:2] for p in sides])
 
     # (further forward on a foot with a higher instep)
     a, b = (over(z + (9.0 if F.WHO == "boy" else 0.0)) for z in (47.0, 58.0))
@@ -616,6 +621,121 @@ def s_sole():
 
 
 SLIPPER = [("upper", "shoe", s_upper, lambda: last("slipper").solid()), ("binding", "shoe2", s_binding, None), ("strap", "shoe2", s_strap, None), ("solepiece", "sole", s_sole, None)]
+
+
+# ---------- a beach slide: a thick sole with a lip that a bare foot lies in, and one broad band over it
+class Bed:
+    """the foot's own outline, a finger's breadth wider: from the heel (u: 0) along its outer side to the toes (TIP), and back along the inner"""
+
+    def __init__(self, room=6.5):
+        self.n = len(ROUND)
+        p = foot().reshape(-1, 3)
+        p = p[p[:, 1] < 32 - ANKLE_Y * 1000][:, [0, 2]]
+        a = np.linspace(0, 2 * np.pi, 720, endpoint=False)
+        # (how far it reaches each way, evened out: one round line, whatever the toes do)
+        h = gaussian_filter1d((p @ np.array([np.sin(a), -np.cos(a)])).max(0) + room, 16, mode="wrap")
+        d = (np.roll(h, -1) - np.roll(h, 1)) / (2 * a[1])
+        c = np.stack([h * np.sin(a) + d * np.cos(a), -h * np.cos(a) + d * np.sin(a)], 1)
+        # (in a little under the arch)
+        c[:, 0] += 3.5 * np.exp(-(((c[:, 1] - 12) / 26) ** 2)) * (c[:, 0] < -6)
+        c = np.roll(c, -c[:, 1].argmin(), 0)
+        c = np.concatenate([c, c[:1]])
+        s, tip = T.lengths(c), c[:, 1].argmax()
+        self.c, self.s = c, np.r_[TIP * s[: tip + 1] / s[tip], TIP + (self.n - TIP) * (s[tip + 1 :] - s[tip]) / (s[-1] - s[tip])]
+        d = np.gradient(c, axis=0)
+        d[0] = d[-1] = c[1] - c[-2]
+        self.o = np.stack([d[:, 1], -d[:, 0]], 1) / np.linalg.norm(d, axis=1, keepdims=True)
+
+    def outline(self, u):
+        b, o = (np.stack([np.interp(np.mod(u, self.n), self.s, q[:, i]) for i in range(2)], -1) for q in (self.c, self.o))
+        return b, o / np.linalg.norm(o, axis=-1, keepdims=True)
+
+    def even(self):
+        return np.linspace(0, 1, 541)
+
+
+def bed():
+    k = ("bed", F.WHO)
+    if k not in _lasts:
+        _lasts[k] = Bed()
+    return _lasts[k]
+
+
+def lies(z):
+    """how high over the floor the foot's own underside is there"""
+    return np.interp(z, [-80, -40, 0, 30, 70, 120, 175], [12.8, 12.8, 14.8, 14.8, 12.4, 13.2, 15.5])
+
+
+def d_sole():
+    L = bed()
+    up = lambda h: lambda z: lies(z) - spring(z) + h
+    G, _ = rim(L, [(-15, up(0.0)), (-8, up(1.0)), (-5, up(4.0)), (-3.2, up(5.4)), (-1.2, up(5.4)), (0.3, up(3.8)), (0.9, up(0.6)), (0.7, up(-2.2)), (-0.5, up(-3.0)), (0.5, up(-3.8)), (1.2, 5.0), (1.0, 1.8), (-0.6, 0.4), (-5, 0.2)], 52)
+    zs = np.linspace(-80, 170, 24)
+    return T.joined(faces(G, True, -1), under(L, -12.0, lies(zs) - spring(zs) - 0.3, zs, 5, 1), under(L, -4.5, np.full(24, 0.2), zs, 4))
+
+
+def band_(n=31, m=8):
+    """the band's own surface, its first way over the foot from the outer side to the inner, its second from behind forwards: points, which way
+    each faces"""
+    L = bed()
+    zs = np.linspace(16, 110, 20)
+    b, _ = L.outline(np.linspace(0, TIP, 300))
+    c, _ = L.outline(np.linspace(L.n - 0.001, TIP, 300))
+    rows = []
+    for z in zs:
+        x = [np.interp(z, q[:, 1], q[:, 0]) + d for q, d in ((b, -7.5), (c, 7.5))]
+        rows.append(taut(z, [(q, lies(z) - 2.0 - ANKLE_Y * 1000) for q in x], n))
+    S = gaussian_filter1d(np.array(rows), 1.6, axis=0, mode="nearest")
+    s, t = np.linspace(0, 1, n)[:, None], np.linspace(0, 1, m)
+    # (narrower over the top than where it goes into the sole)
+    w = np.abs(2 * s - 1) ** 1.7
+    # (and on the outer side not as far forward: there the toes begin sooner)
+    z = (42 + 46 * t) * (1 - w) + ((16 + 12 * s) + (54 + 14 * s) * t) * w
+    G = np.stack([np.stack([np.interp(z[i], zs, S[:, i, k]) for i in range(n)]) for k in range(2)] + [z], -1) * MM
+    N = np.cross(np.gradient(G, axis=0), np.gradient(G, axis=1))
+    N /= np.linalg.norm(N, axis=2, keepdims=True)
+    return G, N * np.sign((N * (G - G.mean((0, 1)) + V(0, 0.03, 0))).sum())
+
+
+def d_band():
+    return T.shell(*band_(), 0.0052, 0.0036, rows=1)
+
+
+def d_wave():
+    """what's on it: a cord along both its edges, and a wave from side to side"""
+    G, N = band_()
+    n, m = G.shape[:2]
+    s = np.linspace(0.05, 0.95, 260)
+    from scipy.ndimage import map_coordinates
+
+    at = lambda A, t: np.stack([map_coordinates(A[..., i], [s * (n - 1), t * (m - 1)], order=1) for i in range(3)], 1)
+    k = 0.5 + 0.17 * np.sin(2 * np.pi * 5 * s)
+    return T.joined(T.tube(at(G, k) + at(N, k) * 0.0054, 0.0015, None, 5, 0.0038), *(T.tube(G[:, j] + N[:, j] * 0.0034, 0.0021, None, 5, 0.0075) for j in (0, -1)))
+
+
+def d_solid():
+    """the whole foot goes with the sole it lies on, and what it stands on isn't drawn"""
+    f = T.near(lambda: d_sole()[:3], 0.0014)
+    f.hides = lambda P: np.ones(len(P))
+    f.holds = lambda P: P[:, 1] + ANKLE_Y - 0.045
+    f.drops = lambda P: P[:, 1] + ANKLE_Y - (lies(P[:, 2] * 1000) + 1.6) * MM
+    return f
+
+
+def d_under():
+    """nor is what's under the band (from further back to further forward low down at its sides)"""
+    f = T.near(lambda: d_band()[:3], 0.0014)
+
+    def hides(P):
+        y = P[:, 1] + ANKLE_Y
+        w = ramp(0.060, 0.026, y)
+        return np.maximum(np.abs(P[:, 2] - 0.065 + 0.004 * w) - 0.017 - 0.011 * w, 0.012 - y)
+
+    f.hides, f.holds = hides, None
+    return f
+
+
+SLIDE = [("band", "shoe", d_band, d_under), ("wave", "shoe2", d_wave, None), ("solepiece", "sole", d_sole, d_solid)]
 
 
 # ---------- a boot: a foot, and a shaft up the shin that goes down inside it

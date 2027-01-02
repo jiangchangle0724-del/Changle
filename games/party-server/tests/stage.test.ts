@@ -59,6 +59,16 @@ describe("the teachers' suits", () => {
       assert.ok(s.joints.length >= 50 && s.bones.every((b) => b < s.joints.length), `${n}: a bone that isn't there`);
     }
   });
+
+  it("stand in their shoes the same way left and right", () => {
+    // (the left foot stood 8 mm beside its shoe, and its sock came out of the side)
+    for (const [n, s] of open) {
+      const P = s.position, side: number[][] = [[], []];
+      for (let i = 0; i < P.length / 3; i++) if (P[i * 3 + 1]! < 0.055 && ["skin", "sock"].includes(s.slots[s.tag[i * 4]!]!)) side[P[i * 3]! > 0 ? 0 : 1]!.push(Math.abs(P[i * 3]!));
+      assert.ok(Math.abs(side[0]!.length - side[1]!.length) < 9, `${n}: ${side[0]!.length} points right, ${side[1]!.length} left`);
+      if (side[0]!.length) for (const most of [Math.min, Math.max]) assert.ok(Math.abs(most(...side[0]!) - most(...side[1]!)) < 0.001, `${n}: one foot further out than the other`);
+    }
+  });
   it("and every song has a colour for each thing its suit is made of", () => {
     for (const [song, o] of [[null, TRACKSUIT], ...Object.entries(OUTFITS)] as const)
       for (const slot of open.get(o.suit)!.slots) assert.ok(o.dye[slot], `${song ?? "practice"} (${o.suit}): no colour for ${slot}`);
