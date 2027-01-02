@@ -41,7 +41,7 @@ import { readLimits, writeLimits } from "./TruthLimits";
 import { TruthOwn } from "./TruthOwn";
 import { TruthPeople } from "./TruthPeople";
 import { TruthRecap } from "./TruthRecap";
-import { carryFrom, OwnPill, useCarry, useKeyFocus, useNoDoubleTap, WhoUp } from "./TruthReveal";
+import { carryFrom, OwnPill, useCarry, useKeyFocus, useNoDoubleTap, WarmPill, WhoUp } from "./TruthReveal";
 import { TruthRules } from "./TruthRules";
 import { EndButton, EndChoice, HeatBar, heatName, heatNote, TruthSetup, useGrownUps, useTurned } from "./TruthSetup";
 import { useShot, type Kept as ShotCard } from "./TruthShot";
@@ -169,6 +169,8 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
   const custom = usePenaltyText().isCustom;
   /** ...or comes from another country: from where (TruthFrom.tsx) */
   const world = phase === "card" && prompt && "from" in prompt ? fromOf(prompt, custom) : undefined;
+  /** ...or is one that brings them closer (走心) */
+  const heartfelt = phase === "card" && !!prompt && "warm" in prompt && !!prompt.warm;
   /** 串场: ...or is played with a piece of another game (guest/): which, whether it's on now, and how it went */
   const cardGuest = phase === "card" && prompt && "guest" in prompt ? prompt.guest : undefined;
   const [show, setShow] = useState<Pick<TruthShow, "guest" | "at"> | null>(null);
@@ -224,7 +226,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
     }
   });
   /** whoever just answered or did it */
-  const [cheer, setCheer] = useState<{ id: string; n: number } | null>(null);
+  const [cheer, setCheer] = useState<{ id: string; n: number; warm?: boolean } | null>(null);
   const penalty = usePenalty();
   /** whoever is paying: on the stamp they're the ones drinking */
   const [payer, setPayer] = useState<string | null>(null);
@@ -631,7 +633,7 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
     if (!who) return;
     count(who.id, kind === "truth" ? "t" : "d");
     if (sound) truthSfx.done();
-    setCheer((c) => ({ id: who.id, n: (c?.n ?? 0) + 1 }));
+    setCheer((c) => ({ id: who.id, n: (c?.n ?? 0) + 1, warm: heartfelt }));
     nextRound("phew", "done");
   };
 
@@ -869,12 +871,13 @@ function TruthDareGame({ onBack, saved }: { onBack: () => void; saved: Kept | nu
               name={who.name}
               face={<Dumpling color={colorOf(who.id)} wear={wearOf(who.id)} face={fate ? "near" : phase === "choose" || kind === "truth" ? "picked" : kind === "dare" ? "phew" : "idle"} />}
             >
-              {rand && !feastCard && (
+              {rand && !feastCard && !heartfelt && (
                 <Pill icon={Dices} tone="neutral">
                   {zh ? "听天由命" : "Random pick"}
                 </Pill>
               )}
               {own && <OwnPill lang={lang} here />}
+              {heartfelt && readOut && <WarmPill lang={lang} />}
               {feastCard && <FeastPill season={feastCard} lang={lang} />}
               {aiCard && (
                 <Pill tone="accent" icon={Sparkles}>

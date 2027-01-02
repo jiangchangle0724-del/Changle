@@ -7,6 +7,7 @@ import { CardArt, TruthCard, TruthPicks, type CardKind, type Slots } from "../..
 import type { Face } from "../../games/TruthDumpling";
 import { FeastPill } from "../../games/TruthFest";
 import { TruthFinale } from "../../games/TruthFinale";
+import { WarmPill } from "../../games/TruthReveal";
 import { TruthRoom, useSpinMood, type RoomMood } from "../../games/TruthRoom";
 import { TruthTable } from "../../games/TruthTable";
 import { WhisperCoin } from "../../games/TruthWhisper";
@@ -102,7 +103,10 @@ export default function TvTruth({ v: sent, sound }: TvViewProps<TruthView>) {
     truthSfx.picked(v.kind);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.phase]);
-  const [cheer, setCheer] = useState<{ id: string; n: number } | null>(null);
+  const [cheer, setCheer] = useState<{ id: string; n: number; warm?: boolean } | null>(null);
+  /** the card that is up, or was last, is one of 走心 */
+  const heartfelt = useRef(false);
+  if (v.phase === "card") heartfelt.current = !!v.warm;
   const did = useRef(v.tally);
   useEffect(() => {
     const was = did.current ?? {};
@@ -111,7 +115,7 @@ export default function TvTruth({ v: sent, sound }: TvViewProps<TruthView>) {
     const who = Object.keys(v.tally ?? {}).find((id) => made(v.tally?.[id]) > made(was[id]));
     if (!who) return;
     if (sound) truthSfx.done();
-    setCheer((c) => ({ id: who, n: (c?.n ?? 0) + 1 }));
+    setCheer((c) => ({ id: who, n: (c?.n ?? 0) + 1, warm: heartfelt.current }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.tally]);
   // 悄悄话: whom the one picked named, and the coin (everyone sees it land at the same moment)
@@ -259,13 +263,14 @@ export default function TvTruth({ v: sent, sound }: TvViewProps<TruthView>) {
           also
           tags={
             <>
-              {v.rand && !feast && (
+              {v.rand && !feast && !v.warm && (
                 <Pill icon={Dices} tone="neutral">
                   {tx("听天由命", "Random pick")}
                 </Pill>
               )}
               {v.own && <Pill tone="warning">{tx("大家出的", "Your group's card")}</Pill>}
               {feast && <FeastPill season={feast} lang={lang} />}
+              {v.warm && <WarmPill lang={lang} />}
             </>
           }
           note={kind === "dare" && saysNo(words.zh) ? tr(sayNo(words.zh)) : undefined}

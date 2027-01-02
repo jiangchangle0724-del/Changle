@@ -282,6 +282,12 @@ export const dealsNow = (card: Card | undefined, heat: Heat, season: Season | un
 /** One dare in this many is played with a piece of another game: a minute or two each, so a treat and not every time. The first of them is a new pile's third. */
 const GUEST_EVERY = 4;
 const GUEST_FIRST = 3;
+/**
+ * 走心: one card in six is a warm one, at any heat, so a table on 特辣 gets those moments too. That's one everyday card in this many (on a feast,
+ * with a third as many everyday ones, every other). The first is a pile's second everyday card.
+ */
+const WARM_EVERY = 4;
+const WARM_ON_A_FEAST = 2;
 
 /**
  * The guests in turns: a dance, a drawing, a scene, a race to name songs, one of the small ones, each once in the order the shuffle has them, then round again;
@@ -315,25 +321,38 @@ function inTurns<X>(pile: X[], cardOf: (x: X) => Card | undefined): X[] {
  * A shuffled pile, dealt from its end, with the cards that aren't everyday ones spread through it, in
  * threes: tonight's feast's, one from around the world, an everyday one. When the feast's have all been
  * dealt (or it's no feast), one from around the world and two everyday ones. The guests come in between,
- * after every three of those (`GUEST_EVERY`). A pile without any of the three stays as it is.
+ * after every three of those (`GUEST_EVERY`). Among the everyday ones the warm ones (走心) come evenly
+ * (`WARM_EVERY`, or sooner where there are more of them). A pile without any of the four stays as it is.
  */
 export function woven<X>(pile: X[], cardOf: (x: X) => Card | undefined): X[] {
   const feast: X[] = [];
   const world: X[] = [];
   const lent: X[] = [];
+  const warm: X[] = [];
   const rest: X[] = [];
   for (const x of pile) {
     const card = cardOf(x);
-    (card?.guest ? lent : card?.season ? feast : card?.from ? world : rest).push(x);
+    (card?.guest ? lent : card?.season ? feast : card?.from ? world : card?.warm ? warm : rest).push(x);
   }
-  if (!feast.length && !world.length && !lent.length) return pile;
+  if (!feast.length && !world.length && !lent.length && !warm.length) return pile;
   const guests = inTurns(lent, cardOf);
+  const evenly = Math.round((warm.length + rest.length) / (warm.length || 1));
+  const gap = () => Math.min(evenly, feast.length ? WARM_ON_A_FEAST : WARM_EVERY);
+  let apart = gap();
+  /** everyday ones since the last warm one */
+  let since = apart - 2;
+  const everyday = () => {
+    const now = warm.length > 0 && (!rest.length || since + 1 >= apart);
+    since = now ? 0 : since + 1;
+    return (now ? warm : rest).pop();
+  };
   const out: X[] = [];
-  while (feast.length || world.length || rest.length) {
+  while (feast.length || world.length || warm.length || rest.length) {
+    apart = gap();
     const first = feast.length ? [feast.pop()] : [];
     // (an everyday one in the place of each that has run out)
-    const next = [...first, world.length ? world.pop() : rest.pop()];
-    while (next.length < 3) next.push(rest.pop());
+    const next = [...first, world.length ? world.pop() : everyday()];
+    while (next.length < 3) next.push(everyday());
     for (const x of next) {
       if (x === undefined) continue;
       if (guests.length && out.length % GUEST_EVERY === GUEST_FIRST - 1) out.push(guests.pop()!);

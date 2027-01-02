@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""流氓十三张's host: makes public/sounds/rogue/host-{zh,en}[-pay|-house|-cup|-cam|-wc].mp3 and src/games/rogueHostLines.ts.
+"""流氓十三张's host: makes public/sounds/rogue/host-{zh,en}[-pay|-house|-cup|-cam|-wc|-turn|-line].mp3 and src/games/rogueHostLines.ts.
 
 He (a 团子, by the sound of him) calls every card as it lands, so nobody has to lean over the phone to
 read it, and referees the rounds. Three files a language, fetched only when a table needs them: the
 thirteen cards as they come (and the calls), the same for a table with its own penalty (`pay`: nobody is
 told to drink), and the other ways of playing a rank (`house`); the king's cup (`cup`) has one of its own,
-and so have what the camera saw (`cam`) and the fight for the bathroom pass (`wc`).
+and so have what the camera saw (`cam`), the fight for the bathroom pass (`wc`), whoever came before and comes next (`turn`) and counting off for seats (`line`).
 
 Made the way scripts/freeze_voice.py makes 木头人蹦迪's voice, with its helpers: Kokoro (Apache-2.0, a
 small open speech model that runs on this computer; LICENSES.md). Set-up and models: see there. Then:
@@ -112,6 +112,21 @@ LINES = {
             "stolen": ("抢到了！票换人了！", 1.12),
             "kept": ("没抢到！票还在！", 1.12),
         },
+        # 上家, 下家: the jack, the queen and the two of them together (Jan 1: left and right only held for people in a ring)
+        "turn": {
+            "before": "上家，喝一口！",
+            "after": "下家，喝一口！",
+            "both": "上家下家，都喝！",
+            "beforePay": ("上家，受罚！", 1.06),
+            "afterPay": ("下家，受罚！", 1.06),
+            "bothPay": "上家下家，都受罚！",
+        },
+        # 报数: a table counting off for its seats
+        "line": {
+            "line": "报数！往右，一个一个来！",
+            "seated": "都坐好了！开抽！",
+            **{f"n{i + 1}": (f"{w}号！", 1.16) for i, w in enumerate("一 二 三 四 五 六 七 八 九 十 十一 十二 十三 十四 十五 十六 十七 十八 十九 二十".split())},
+        },
     },
     "en": {
         "base": {
@@ -191,6 +206,19 @@ LINES = {
             "duel": "Pass fight! Hands ready!",
             "stolen": "Snatched! It's yours now!",
             "kept": "Nice try! It stays right here!",
+        },
+        "turn": {
+            "before": "Whoever went before you! Drink!",
+            "after": "Whoever's next! Drink!",
+            "both": "Before and after! You both drink!",
+            "beforePay": "Whoever went before you! Pay up!",
+            "afterPay": "Whoever's next! Pay up!",
+            "bothPay": "Before and after! You both pay!",
+        },
+        "line": {
+            "line": "Count off! To the right, one by one!",
+            "seated": "All seated! Let's play!",
+            **{f"n{i + 1}": (f"Number {w.lower()}!", 1.16) for i, w in enumerate("One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve Thirteen Fourteen Fifteen Sixteen Seventeen Eighteen Nineteen Twenty".split())},
         },
     },
 }
@@ -275,7 +303,7 @@ def main():
         voice = arg("--try") or voice
         table.setdefault(lang, {})
         for part, lines in LINES[lang].items():
-            if only and part != only:
+            if only and part not in only.split(","):
                 continue
             parts, at, where = [np.zeros(int(0.1 * RATE), np.float32)], 0.1, {}
             for key, line in lines.items():
@@ -308,7 +336,7 @@ def main():
         return
     with open(TS, "w") as f:
         f.write("/** Made by scripts/rogue_voice.py: where each of the host's lines is in its file (seconds in, seconds long). */\n")
-        f.write("export type HostFile = { file: string; lines: Record<string, [number, number]> };\n\nexport const HOST: Record<\"zh\" | \"en\", Record<\"base\" | \"pay\" | \"house\" | \"cup\" | \"cam\" | \"wc\", HostFile>> = {\n")
+        f.write("export type HostFile = { file: string; lines: Record<string, [number, number]> };\n\nexport const HOST: Record<\"zh\" | \"en\", Record<\"base\" | \"pay\" | \"house\" | \"cup\" | \"cam\" | \"wc\" | \"turn\" | \"line\", HostFile>> = {\n")
         for lang, files in table.items():
             f.write(f"  {lang}: {{\n")
             for part, (file, where) in files.items():

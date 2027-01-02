@@ -591,6 +591,7 @@ export const truth: GameDef<S> = {
       ...(s.own ? { wrote: inOwn(s.own, api) ?? "zh", ...(s.own.too === undefined && inOwn(s.own, api) ? { bare: true as const } : {}) } : {}),
       ...(p?.season && !unheard ? { season: p.season } : {}),
       ...(p?.from && !unheard ? { from: fromOf(p, api.customPenalty) } : {}),
+      ...(p?.warm && !unheard ? { warm: true as const } : {}),
       ...(p?.guest && !unheard ? { guest: p.guest, ...(s.shown ? { shown: s.shown } : {}) } : {}),
       ...(s.show ? { show: s.show } : {}),
       ...(s.race ? { play: { at: s.race.at, game: "tune", who: s.race.who, v: s.race.s ? { ...(seen(s.race, pid, runs(s, api), api) as TuneView), free: true } : null } } : {}),

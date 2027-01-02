@@ -111,6 +111,21 @@
 .tvr-say:lang(en) h1 {
   font-size: 72px;
 }
+/* what comes after that */
+.tvr-say .tvr-then {
+  margin-top: 6px;
+  font-size: 36px;
+}
+.tvr-say .tvr-then b {
+  font-weight: 900;
+}
+/* they are drinking: the time the table gives them runs beside it */
+.tvr-say.is-drinking .tvx-clock {
+  position: absolute;
+  right: 40px;
+  top: 50px;
+  margin: 0;
+}
 .tvr-say .tvx-clock {
   margin-top: 20px;
 }

@@ -4,7 +4,7 @@
 // person can say that one is no trip, and which lines are of it. Vault lifetime follows the year report.
 import type { ComponentChildren } from "preact";
 import { useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
-import { bookOf } from "../../../src/app/ledger";
+import { bookOf, txns } from "../../../src/app/ledger";
 import type { MonthSum } from "../../../src/app/month";
 import { ownNames } from "../../../src/app/names";
 import { lineTitle } from "../../../src/app/overview";
@@ -19,6 +19,7 @@ import { Blooms } from "./Bloom";
 import type { Stage } from "./bloomstage";
 import { categoryClass, Spend } from "./charts";
 import { amountText, moneyText, Note, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { Empty } from "./Empty";
 import { Figure } from "./figure";
 import { Chevron, Swatch } from "./glyphs";
 import { Info } from "./Info";
@@ -127,7 +128,7 @@ export function Trips({ vault, trip: first, picked, back, spent, locked, gone, s
     {!isDemo() && <SyncLine sync={sync} />}
     {!isDemo() && typeof room === "object" && room?.cache === "none" && <Note>{t("cacheNone")}</Note>}
     {failed && <Note tone="error">{t("moveFailed")}</Note>}
-    {!shown ? <p class="lead">{t("tripsNone")}</p> : <>
+    {!shown ? (isDemo() || sync !== "working") && <Empty like="travel" title={t("tripsNone")} why={t("tripsNoneWhy")} lead={!txns(store).length} /> : <>
       {years.length > 1 && <PeriodPick id="trips-year" label="reportYear" value={year!} periods={years} text={(y) => t("reportWhole", { year: y })} choose={(y) => choose(trips.find((x) => x.from.startsWith(y))!.id)} before="reportYearBefore" after="reportYearAfter" />}
       <Told key={shown.sums[0]!.currency} vault={vault} trip={shown} inYear={inYear} year={year!} choose={choose} categoryText={categoryText} own={own} today={today}
         out={(row) => yes(row, false, t("tripsOut", { name: nameOf(row) }))}

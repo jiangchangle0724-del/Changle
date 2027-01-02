@@ -115,7 +115,8 @@ export function TvPenalties({ room, sound }: { room: RoomView; sound: boolean })
     const life = safe ? SPLASH.safe : scene ? SPLASH.scene : custom || cur.note ? SPLASH.custom : SPLASH.drink;
     const next = () => {
       setQueue((q) => q.slice(1));
-      if (!safe) setOwed((o) => [...o.filter((x) => x.id !== cur.id), cur].slice(-3));
+      // (流氓十三张 at a big table waits for them, and says so itself: TvRogue.tsx)
+      if (!safe && !(room.game?.id === "rogue" && room.game.slow)) setOwed((o) => [...o.filter((x) => x.id !== cur.id), cur].slice(-3));
     };
     leave.current = () => {
       leave.current = null;

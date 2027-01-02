@@ -63,6 +63,7 @@ jobs:
           compression-level: 1
 
   draw:
+    if: ${{ !github.event.repository.private }}
     needs: take
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -96,6 +97,7 @@ jobs:
           compression-level: 0
 
   films:
+    if: ${{ !github.event.repository.private }}
     needs: [take, draw]
     runs-on: ubuntu-latest
     timeout-minutes: 60

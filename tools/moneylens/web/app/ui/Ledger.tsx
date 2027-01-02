@@ -26,6 +26,7 @@ import type { OpenVault } from "../../../src/vault/crypto";
 import type { Store, Synced } from "../../../src/vault/sync";
 import { getLang, t, type Key } from "../i18n";
 import { amountText, moneyText, Note, sentences, Shell, SyncLine, todayHere, useLang, type Sync } from "./common";
+import { Empty } from "./Empty";
 import { CardBill } from "./CardBill";
 import { CategoryPick } from "./CategoryPick";
 import { Chevron, Sign, SIGN, Swatch } from "./glyphs";
@@ -261,6 +262,8 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
   const own = new Set(book.aliases.map((a) => a.name));
   const held = accounts(store);
   const shown = result;
+  // (somebody new, and not somebody whose records are still on their way to a new device)
+  const bare = shown.total === 0 && !search && !only && !filter && (isDemo() || sync !== "working");
   const copies = duplicates.filter(shown.matches);
   const near = nearly.filter(shown.matches);
   const dropNear = (ids: string[]) => {
@@ -373,10 +376,11 @@ export function Ledger({ vault, account, card = null, share = null, at, remember
       </AccountTools>}
       {joined && <Note tone="done">{t("accountJoined", { to: joined })}</Note>}
       {/* (said for a search; otherwise only read out, and where nothing is shown) */}
-      <p class={search.trim() || shown.total === 0 ? "hint" : "sr-only"} id="ledger-count" role="status" aria-atomic="true">
+      <p class={(search.trim() || shown.total === 0) && !bare ? "hint" : "sr-only"} id="ledger-count" role="status" aria-atomic="true">
         {shown.total === 0 ? t(search ? "ledgerNoMatch" : only ? "merchant" in only ? "ledgerMerchantNone" : "ledgerShareNone" : "ledgerNone") :
           <><span>{t("ledgerCount", { n: shown.total })}</span>{search && <> · <strong>{t("ledgerTotal", { amount: totalText(shown.sums.all) })}</strong></>}</>}
       </p>
+      {bare && <Empty like="shopping" title={t("nothingYet")} why={t("ledgerEmpty")} />}
       {!answer && !only && !filter && !search.trim() && unfiled > 0 && sort && <SortPrompt n={unfiled} sort={sort} />}
       {failed && <Note tone="error">{t("ledgerFailed", { why: failed })}</Note>}
       {!answer && !only && copies.length > 0 && <div class="panel copies">
