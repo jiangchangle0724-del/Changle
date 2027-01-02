@@ -765,6 +765,10 @@ export function LedgerPage({ id }: { id: string }) {
         onReview={reviewOf(ledger) ? () => setReviewing(true) : undefined}
         onCarry={!locked && imports.left.length ? () => setImporting({}) : undefined}
         onInviteSent={steps.onSent}
+        onLookOnly={() => {
+          setInviting(null);
+          setViewLink(true);
+        }}
       />
     </div>
   );

@@ -9,7 +9,7 @@
  * and where that leaves them, a row each that opens their statement (people.ts). At its foot, 总结:
  * what the ledger came to (summary.ts).
  */
-import { Check, Circle, CircleCheck, CornerUpRight, Copy, ImageOff, Scale, Sparkles, Undo2 } from "lucide-react";
+import { Check, Circle, CircleCheck, CornerUpRight, Copy, ImageOff, Lock, Scale, Sparkles, Undo2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Lang } from "../i18n";
 import { reduced } from "../lib/motion";
@@ -53,7 +53,7 @@ import { Remind, remindedWhen } from "./Reminder";
 import { RemindAllRow, worthAll } from "./RemindAll";
 import { change, timings } from "./reveal";
 import { throwLights } from "./lights";
-import { record } from "./syncing";
+import { lockLedger, record } from "./syncing";
 import { TurningWorld } from "./TurningWorld";
 import { worldOf } from "./worldname";
 import { say, W } from "./words";
@@ -178,6 +178,7 @@ export function SettleView({
   const [opened, setOpened] = useState(0);
   // the last one, marked here a moment ago: its 撤销 stands under the seal, with the thank-you that is on its way
   const [lastPaid, setLastPaid] = useState<string | null>(null);
+  const [locking, setLocking] = useState(false);
   const [lastSoon, setLastSoon] = useState<Soon | null>(null);
   // 收到钱，发邮件谢谢 (mailbook.ts): only money that comes to this phone's owner, and in a ledger the server has
   const mails = !!signedIn && !!onServer && !viewing;
@@ -280,6 +281,12 @@ export function SettleView({
       setLastSoon(soon);
     } else toast(soon ? soonLine(soon, lang) : say(lang, "paidMarked"), { action: { label: say(lang, "undo"), onClick: () => record(ledger.id, { do: "out", entry: id, at: Date.now() }) } });
     return true;
+  };
+  const lockUp = async () => {
+    setLocking(true);
+    const locked = await lockLedger(ledger.id, true);
+    setLocking(false);
+    toast(say(lang, locked ? "lockedNow" : "lockFailed"), locked ? { action: { label: say(lang, "undo"), onClick: () => void lockLedger(ledger.id, false) } } : { tone: "warning" });
   };
   const unmark = (id: string) => {
     // (a second tap right after the one that marked it is the same finger again, not a change of mind)
@@ -395,10 +402,20 @@ export function SettleView({
           </div>
           <h2>{say(lang, "allSquare")}</h2>
           <p>{wentTo ? say(lang, "movedAll", { name: wentTo }) : lastPaid && lastSoon && mayChange ? (thanked?.[lastPaid]?.state === "sent" ? say(lang, "thanksSent", { who: lastSoon.who }) : soonLine(lastSoon, lang)) : say(lang, "allSquareBody")}</p>
-          {lastPaid && mayChange && (
-            <Button tone="quiet" size="sm" icon={Undo2} onClick={() => (record(ledger.id, { do: "out", entry: lastPaid, at: Date.now() }), setLastPaid(null))}>
-              {say(lang, "undoLast")}
-            </Button>
+          {mayChange && (lastPaid || (owner && onServer)) && (
+            <div className="split-square-ways">
+              {lastPaid && (
+                <Button tone="quiet" size="sm" icon={Undo2} onClick={() => (record(ledger.id, { do: "out", entry: lastPaid, at: Date.now() }), setLastPaid(null))}>
+                  {say(lang, "undoLast")}
+                </Button>
+              )}
+              {/* nothing is left to change: whoever started it can close it, so that it stays so (Steve, 2027-01-02: 并且还能进行编辑，这是不对的) */}
+              {owner && onServer && (
+                <Button tone="quiet" size="sm" icon={Lock} disabled={locking} onClick={() => void lockUp()}>
+                  {say(lang, locking ? "locking" : "lockIt")}
+                </Button>
+              )}
+            </div>
           )}
         </div>
       )}

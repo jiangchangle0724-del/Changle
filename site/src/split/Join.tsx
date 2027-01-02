@@ -4,7 +4,7 @@
  * picture for it (ticket.ts), or a tap on a friend from changle.ca (Friends.tsx). The one who opens it is asked one thing, once: which of the people in
  * the ledger they are.
  */
-import { Check, ChevronRight, Copy, ImageDown, Share2 } from "lucide-react";
+import { Check, ChevronRight, Copy, Eye, ImageDown, Share2 } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { Lang } from "../i18n";
 import { withLink } from "../lib/passOn";
@@ -46,6 +46,8 @@ type InviteProps = {
   onRekey?: () => void;
   /** the invitation really went out (copied, or shared and not cancelled): a new ledger's checklist ticks it */
   onSent?: () => void;
+  /** to the link that can only be looked at, for whoever isn't to change anything (ViewLink.tsx) */
+  onLookOnly?: () => void;
 };
 
 /**
@@ -104,7 +106,7 @@ function TicketSheet({ open, onClose, ledger, me, inviteKey, lang, onSent }: { o
  * asked about first (it shuts out everyone who came in by the old one until they have the new),
  * then the sheet waits for the server, and shows the new code and link, ready to send.
  */
-export function InviteSheet({ open, onClose, ledger, me, inviteKey, ready, lang, change, changing, away, onRekey, onSent }: InviteProps) {
+export function InviteSheet({ open, onClose, ledger, me, inviteKey, ready, lang, change, changing, away, onRekey, onSent, onLookOnly }: InviteProps) {
   // (a chat shows a picture with the link: the ledger's little world. The code, which nobody sees a picture with, is the shorter for going without)
   const link = inviteLink(window.location.origin, ledger.id, inviteKey, "friend", worldOf(ledger));
   /** the ledger's key when the owner said yes to changing it, on this sheet: once the key is another one, it is done */
@@ -163,7 +165,16 @@ export function InviteSheet({ open, onClose, ledger, me, inviteKey, ready, lang,
         footer={
           ready && !asking && !changing && (
             <>
-              <p className="split-invite-who">{say(lang, "inviteWho")}</p>
+              {/* who this link lets in, and the other one, which changes nothing (Steve, 2027-01-02: 并且还能进行编辑，这是不对的) */}
+              <div className="split-invite-who">
+                <span>{say(lang, "inviteWho")}</span>
+                {onLookOnly && (
+                  <button type="button" onClick={onLookOnly}>
+                    <Eye aria-hidden="true" />
+                    {say(lang, "inviteLook")}
+                  </button>
+                )}
+              </div>
               {/* (the link, or the ticket as a picture: a group in WeChat opens the code in one with a long press) */}
               <div className="split-dock-row">
                 {canShare && (

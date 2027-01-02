@@ -449,6 +449,8 @@ const myLedgers = async (page: Page) =>
 /** From here on this phone gets no rates from anywhere, and has none kept. */
 const noRates = async (ctx: BrowserContext, page: Page) => {
   await ctx.route(FX, (route) => route.abort("internetdisconnected"));
+  // (on a busy machine the last ones asked for come in late, and are kept again)
+  await page.waitForTimeout(400);
   await page.evaluate(`localStorage.removeItem(${JSON.stringify(FX_KEPT)})`);
 };
 /** What a phone keeps of its ledgers (src/split/store.ts). */
@@ -4490,9 +4492,9 @@ async function viewing() {
   await pa.waitForFunction(`JSON.parse(localStorage.getItem(${JSON.stringify(KEPT)})).held[0].made === true`);
   await spend(pa, "60");
   await pa.getByRole("tab", { name: t("settle") }).click();
-  const made = async () => {
-    await button(pa, "viewLink").click();
-    const copy = pa.getByRole("dialog").getByRole("button", { name: t("copyLink"), exact: true });
+  const made = async (from?: () => Promise<void>) => {
+    await (from ? from() : button(pa, "viewLink").click());
+    const copy = pa.locator("dialog[open]", { hasText: t("viewLinkNote") }).getByRole("button", { name: t("copyLink"), exact: true });
     await copy.waitFor({ timeout: 15_000 });
     await copy.click();
     const link = (await pa.evaluate(() => navigator.clipboard.readText())).split("\n").pop() ?? "";
@@ -4505,6 +4507,15 @@ async function viewing() {
   const viewKey = new URL(link).hash.slice(3);
   ok(viewKey.length === 43 && viewKey !== kept.key && !link.includes(kept.key), "the link carries a key of its own, not the ledger's");
   ok((await made()) === link, "made again, it is the same link");
+  // where friends are invited, for whoever isn't to change anything
+  const fromInvite = await made(async () => {
+    await button(pa, "more").click();
+    await pa.getByRole("dialog").getByRole("button", { name: t("invite"), exact: true }).click();
+    await button(pa, "inviteLook").waitFor({ timeout: 15_000 });
+    await pa.screenshot({ path: join(out, "view-invite-zh-390x664.png") });
+    await button(pa, "inviteLook").click();
+  });
+  ok(fromInvite === link && (await pa.locator(".split-view-button").count()) === 1, "「只给看」 on the invitation leads to the same link, and closed again it is the page it was");
 
   // opened on another phone: the ledger, to look at
   const b = await phone(390, 664, "zh");
@@ -13267,6 +13278,15 @@ async function undoing() {
   ok(seal.y >= -1 && seal.y < 400, `the seal in sight, wherever the page was as the last one was marked (${Math.round(seal.y)}px down)`);
   await pa.screenshot({ path: join(out, "undo-square-zh-390x664.png"), fullPage: true });
   await axe("all square, with its picture");
+  // whoever started it closes it from there, for everyone, and opens it again from the toast
+  const lock = pa.locator(".split-square").getByRole("button", { name: t("lockIt"), exact: true });
+  await lock.click();
+  await pa.getByText(t("lockedOwner"), { exact: true }).first().waitFor({ timeout: 8000 });
+  ok((await pa.locator(".split-square").count()) === 1 && (await pa.locator(".split-square .ui-button").count()) === 0, "锁上账本, under the seal: locked, the seal stays, and nothing under it is left to press");
+  await pa.screenshot({ path: join(out, "undo-locked-zh-390x664.png") });
+  await pa.locator(".ui-toast").getByRole("button", { name: t("undo"), exact: true }).click();
+  await lock.waitFor({ timeout: 8000 });
+  ok(true, "撤销 in its toast: anybody can change it again");
   await pa.locator(".split-graph-label[data-paid]", { hasText: "$42.00" }).evaluate((e) => e.scrollIntoView({ block: "center" }));
   await nap(200);
   await tap("$42.00");

@@ -59,6 +59,7 @@ type MenuProps = {
   onInviting: (how: "send" | "change" | null) => void;
   /** the invitation really went out (InviteSheet's onSent) */
   onInviteSent?: () => void;
+  onLookOnly?: () => void;
   /** the people's sheet, up (the page opens it too, from the faces: a person's id, with their line open) */
   people: boolean | string;
   onPeople: (open: boolean) => void;
@@ -89,7 +90,7 @@ function Ask({ children }: { children: ReactNode }) {
   );
 }
 
-export function LedgerMenu({ example = false, open, onClose, ledger, me, lang, status, inviteKey, made, owner, changing, away, mine, onDeleted, inviting, onInviting, onInviteSent, people, onPeople, onMails, ownMail, onOwnMail, onWorlds, onReview, onCarry }: MenuProps) {
+export function LedgerMenu({ example = false, open, onClose, ledger, me, lang, status, inviteKey, made, owner, changing, away, mine, onDeleted, inviting, onInviting, onInviteSent, onLookOnly, people, onPeople, onMails, ownMail, onOwnMail, onWorlds, onReview, onCarry }: MenuProps) {
   const { openSignIn, status: account } = useAccount();
   const [history, setHistory] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -411,7 +412,7 @@ export function LedgerMenu({ example = false, open, onClose, ledger, me, lang, s
           />
         )}
       </EveryoneSheet>
-      <InviteSheet open={inviting !== null} onClose={() => onInviting(null)} ledger={ledger} me={me} inviteKey={inviteKey} ready={made} lang={lang} change={inviting === "change"} changing={changing} away={away} onRekey={() => rekeyLedger(ledger.id)} onSent={onInviteSent} />
+      <InviteSheet open={inviting !== null} onClose={() => onInviting(null)} ledger={ledger} me={me} inviteKey={inviteKey} ready={made} lang={lang} change={inviting === "change"} changing={changing} away={away} onRekey={() => rekeyLedger(ledger.id)} onSent={onInviteSent} onLookOnly={onLookOnly} />
     </>
   );
 }

@@ -26,9 +26,10 @@ const BUTTON: Partial<Record<Step, Word>> = { record: "addExpense", save: "done"
 
 /** How long after the last key an amount is taken for typed: 60 is two of them. */
 const TYPED_MS = 1100;
-/** 放给我看: how long the finger is seen before it taps, and how long a line stands to be read. */
-const SHOWN_MS = 1700;
-const READ_MS = 2900;
+/** 放给我看: how long a line stands before the finger taps, or the next one comes: as long as it takes to read. */
+const lasts = (line: string) => [...line].reduce((ms, c) => ms + (c > "\u2e80" ? 110 : 48), 900);
+/** nothing came of a tap: how long until it taps again */
+const AGAIN_MS = 2500;
 /** The amount it types, and how far apart. */
 const KEYS = ["6", "0"];
 const KEY_MS = 650;
@@ -101,8 +102,10 @@ function Guiding({ lesson, lang, onStart }: { lesson: Lesson; lang: Lang; onStar
   const [step, setStep] = useState<Step>("record");
   /** 记一笔 is on the other view: that one first */
   const [back, setBack] = useState(false);
-  const now = useRef({ lesson, ledger, plan, step });
-  now.current = { lesson, ledger, plan, step };
+  const button = back ? "expenses" : BUTTON[step];
+  const line = say(lang, back ? "lessonBack" : SAYS[step], button ? { button: say(lang, button) } : undefined);
+  const now = useRef({ lesson, ledger, plan, step, line });
+  now.current = { lesson, ledger, plan, step, line };
   const all = useRef<HTMLDivElement>(null);
   const light = useRef<HTMLElement>(null);
   const hand = useRef<HTMLSpanElement>(null);
@@ -178,12 +181,13 @@ function Guiding({ lesson, lang, onStart }: { lesson: Lesson; lang: Lang; onStar
       }
       // 放给我看: a while to see where, then the tap itself, on the page's own button
       if (!lesson.shown || next === "done") return;
-      const stood = t - since;
+      const stood = t - since, read = lasts(now.current.line);
       if (READ.includes(next)) {
-        if (stood > READ_MS) readStep(next);
+        if (stood > read) readStep(next);
       } else if (next === "amount") {
-        if (keys < KEYS.length && stood > SHOWN_MS * 0.6 + keys * KEY_MS) keyOf(KEYS[keys++])?.click();
-      } else if (stood > SHOWN_MS && t - tapped > SHOWN_MS * 1.5) {
+        // (the line is read while it types, too)
+        if (keys < KEYS.length && stood > read * 0.7 + keys * KEY_MS) keyOf(KEYS[keys++])?.click();
+      } else if (stood > read && t - tapped > AGAIN_MS) {
         tapped = t;
         tappedIn(next, at)?.click();
       }
@@ -201,8 +205,6 @@ function Guiding({ lesson, lang, onStart }: { lesson: Lesson; lang: Lang; onStar
   useEffect(() => {
     if (done) count("fill", "split-lesson");
   }, [done]);
-  const button = back ? "expenses" : BUTTON[step];
-  const line = say(lang, back ? "lessonBack" : SAYS[step], button ? { button: say(lang, button) } : undefined);
   return (
     <div className={`split split-coach ui-category-tool${done ? " is-done" : ""}`} ref={all}>
       <i className="split-coach-light" ref={light} aria-hidden="true" />
