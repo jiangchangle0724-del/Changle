@@ -29,6 +29,8 @@ float hill(float x, float w) { x /= w; return exp(-x * x); }
 float seen(float v) { return smoothstep(1.25, 0.45, fwidth(v)); }
 
 /** where it is on what it covers: m along (down an arm, a leg, the trunk), round it (radians, 0 outside of a limb or straight ahead), how thick that is (m) */
+/** how far below the groin it is (m), where trousers' legs start; what's between them is still the trunk's */
+float legOf(vec3 p) { return uFrame.w - 0.025 - 0.092 * max(0.0, 1.0 - abs(p.x) / 0.080) - p.y; }
 struct Spot { float along; float round; float thick; int limb; float side; };
 Spot spotOf(int part, vec3 p) {
   float s = p.x < 0.0 ? -1.0 : 1.0;
@@ -36,8 +38,9 @@ Spot spotOf(int part, vec3 p) {
   if (part == 1) {
     vec2 q = vec2(ax, p.y) - uFrame.xy;
     float al = dot(q, vec2(0.883, -0.469)), n = dot(q, vec2(0.469, 0.883));
-    if (al > -0.012 && n > -0.086) return Spot(al, atan(p.z, n), 0.052, 1, s);
-  } else if (part == 2 && p.y < uFrame.w - 0.025) {
+    // (past the armpit there's only arm, however far a sleeve hangs from it)
+    if (al > -0.012 && n > -0.086 - 2.0 * max(0.0, al - 0.05)) return Spot(al, atan(p.z, n), 0.052, 1, s);
+  } else if (part == 2 && legOf(p) > 0.0) {
     vec2 q = vec2(ax, p.y) - uFrame.zw;
     float al = dot(q, vec2(0.0876, -0.9962)), n = dot(q, vec2(0.9962, 0.0876));
     return Spot(al, atan(p.z, n), mix(0.080, 0.052, clamp(al / 0.75, 0.0, 1.0)), 2, s);
@@ -100,8 +103,9 @@ vec2 creased(int part, Spot o, vec3 p, float seed) {
     vec2 g = lapped(p, seed);
     float wg = g.y * (0.75 + 0.6 * bendK);
     float d = folds(vec2(o.round * 1.4 + o.along * 1.6 + seed, o.along * 7.0));
-    h = f * w * 0.0100 + c * wc * 0.0064 + g.x * wg * 0.0070 + d * 0.0030 * smoothstep(0.02, 0.10, o.along);
-    deep = 1.0 - (1.0 - f) * min(1.0, w) * 0.50 - (1.0 - c) * wc * 0.40 - (1.0 - g.x) * min(1.0, wg) * 0.42 - (1.0 - d) * 0.14;
+    float wd = smoothstep(0.0, 0.080, legOf(p));
+    h = f * w * 0.0100 + c * wc * 0.0064 + g.x * wg * 0.0070 + d * 0.0030 * wd;
+    deep = 1.0 - (1.0 - f) * min(1.0, w) * 0.50 - (1.0 - c) * wc * 0.40 - (1.0 - g.x) * min(1.0, wg) * 0.42 - (1.0 - d) * 0.14 * wd;
   } else if (part == 2) {
     vec2 g = lapped(p, seed);
     float wg = g.y * (0.75 + 0.6 * bendK);

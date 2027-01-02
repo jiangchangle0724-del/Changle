@@ -63,7 +63,8 @@ float k2 = clamp(1.3 - w2, 0.0, 1.0), k3 = clamp(1.3 - w3, 0.0, 1.0);
 float n = 0.5 + (s1 - 0.5) * 0.62 + (s2 - 0.5) * 0.50 * k2 + (s3 - 0.5) * 0.42 * k3;
 float side = smoothstep(1.0, 0.45, abs(vAcross));
 float end_ = smoothstep(1.0, 0.55, along + 0.16 * (s2 - 0.5) * k2);
-float cover = side * mix(0.12, 1.0, end_) * smoothstep(0.0, 0.012, along);
+// (and no two start at the same place: where you see them come out of the skin there's no edge)
+float cover = side * mix(0.12, 1.0, end_) * mix(0.10, 1.0, smoothstep(-0.02, 0.09, along + 0.10 * (s2 - 0.5) * k2)) * smoothstep(0.0, 0.006, along);
 float th = 1.0 - cover;
 float soft = 0.10 + 0.25 * (1.0 - k2);
 float alpha = smoothstep(th - soft, th + soft, n + 0.24 * cover);

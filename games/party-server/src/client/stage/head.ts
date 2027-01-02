@@ -257,6 +257,7 @@ export function headUniforms(h: HeadFile): HeadUniforms {
 const VERT = /* glsl */ `
 attribute vec4 aTag;
 attribute vec2 aFace;
+uniform vec4 uGlossy;
 varying vec4 vTag;
 varying vec2 vFace;
 varying vec3 vRest;
@@ -397,6 +398,11 @@ const LAST = /* glsl */ `
 {
   vec3 V = normalize(vViewPosition);
   if (soft > 0.0) outgoingLight += through(base, smoothN, V, vTag.z) * (1.0 - lips * 0.6);
+  // a face is never in the dark, under a hat's brim either: a soft light from where you are, most where there's least
+  if (soft > 0.0 || eye > 0.0) {
+    float there = dot(outgoingLight, vec3(0.3, 0.6, 0.1));
+    outgoingLight += base * vec3(1.0, 0.97, 0.94) * 0.17 * mix(1.0, 0.25, smoothstep(0.12, 0.50, there)) * pow(saturate(dot(smoothN, V)), 1.5) * mix(0.35, 1.0, vTag.z) * shade * (1.0 - scalp);
+  }
   if (eye > 0.0) {
     // what the eye mirrors: a big soft lamp up on the left, a small one low on the right
     vec3 R = inverseTransformDirection(reflect(-V, normal), viewMatrix);
@@ -423,7 +429,17 @@ export function headMaterial(h: HeadFile, u: HeadUniforms): MeshStandardMaterial
   m.customProgramCacheKey = () => `head${h.slots.join()}`;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\n${VERT}`).replace("#include <begin_vertex>", "#include <begin_vertex>\nvTag = aTag;\nvFace = aFace;\nvRest = position;");
+    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\n${defs}${VERT}`).replace("#include <begin_vertex>", "#include <begin_vertex>\nvTag = aTag;\nvFace = aFace;\nvRest = position;")
+      // what's inside the mouth isn't drawn while that's shut (thin parts of it, seen on edge, came out on the skin as specks);
+      // else as if it lay 6 mm deeper: in a wide smile it comes as near as that to the skin from behind
+      .replace("#include <project_vertex>", `#include <project_vertex>
+{
+  float inside = aTag.x * 255.0;
+  if (inside > 0.5 && (inside < float(SLOT_EYE) - 0.5 || inside > float(SLOT_LASH) + 0.5)) {
+    vec4 back = projectionMatrix * vec4(0.0, 0.0, mvPosition.z - 0.006, 1.0);
+    gl_Position = uGlossy.z < 0.004 ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(gl_Position.xy, back.z / back.w * gl_Position.w, gl_Position.w);
+  }
+}`);
     s.fragmentShader = s.fragmentShader
       .replace("#include <common>", `#include <common>\n${defs}${FRAG}`)
       .replace("#include <lights_physical_pars_fragment>", LIGHT_PARS)

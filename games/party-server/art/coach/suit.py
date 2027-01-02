@@ -28,6 +28,7 @@ class Piece:
     fit = None  # cut on the clay figure: how it's fitted to the body it's on (fit.py)
     on = None  # it goes round the neck: [what it lies on, how deep in that it may sink, how stiff it is] (fit.laid)
     even = 0  # how far round each point its weights are evened out (m)
+    under = None  # what lies over it, as a distance (on the clay figure), and how that hangs: under it it's drawn in, hangs the same and ends out of sight
     falls = None  # how taut it falls down the limb it's on ("leg" or "arm", 0 to 1: fit.Fall); the first of a suit's pieces for each says for the rest
     ready = None  # everything given outright (skin, hair): dict(v, n, t, w, and for hair aux, ao, seed)
 
@@ -246,6 +247,13 @@ def build(name, pieces, extra, skin=None, bare=None):
         v, n, t = p.made() if p.made is not None else finish(p, *next(lean))
         # (on the clay figure; and on the person)
         v0, n0, world = v, n, p.world()
+        if p.under is not None:
+            over, hangs = p.under
+            hid = np.max([over(v0 + n0 * h) < 0 for h in (0.002, 0.005, 0.008)], axis=0)
+            outside, inside = (cKDTree(v0[m]).query(v0)[0] for m in (hid, ~hid))
+            t = t[~(inside > 0.018)[t].all(1)]
+            under = cloth.ramp(0.030, 0.004, outside)
+            v0 = v0 - n0 * (0.0050 * cloth.ramp(0.006, 0.0, outside))[:, None]
         if p.fit is not None:
             for on in p.on or []:
                 v0, n0 = fit.laid(v0, n0, t, *on)
@@ -266,6 +274,8 @@ def build(name, pieces, extra, skin=None, bare=None):
                 t = t[:, ::-1]
             world = lambda P, f=p.f, at=at, M=M: f((P - at) @ M)
         w = p.hang(v0 if p.fit is not None else v)
+        if p.under is not None:
+            w = w * (1 - under)[:, None] + hangs(v0) * under[:, None]
         if p.even:
             w = evened(w, v0, p.even)
         parts.append(dict(name=p.name, slot=p.slot, v=v, n=n, t=t, w=w, aux=aux, world=world, f=p.f, cut=(v0, n0) if isinstance(p.fit, fit.Fit) else None, seeds=np.full(len(v), (p.seed * 37) & 255)))

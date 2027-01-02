@@ -50,7 +50,7 @@ def ribs(kind, n):
 
 
 HANG = {
-    "top": rig.top_w, "pants": rig.pants_w, "hem": rig.hem_w, "collar": rig.collar_w, "neck": rig.neck_w, "skirt": rig.skirt_w, "robe": rig.robe_w, "sash": rig.sash_w, "bigbow": rig.hem_w,
+    "top": rig.top_w, "vest": rig.vest_w, "pants": rig.pants_w, "hem": rig.hem_w, "collar": rig.collar_w, "neck": rig.neck_w, "skirt": rig.skirt_w, "robe": rig.robe_w, "sash": rig.sash_w, "bigbow": rig.hem_w,
     "chest": rig.rigid("chest"), "hood": rig.rigid("chest"), "hips": rig.rigid("hips"), "head": rig.rigid("head"),
     **{k + s: f(s) for s in "RL" for k, f in (("arm", rig.arm_only), ("hand", rig.hand_w), ("shoe", rig.shoe_w), ("boot", rig.boot_w))},
     **{k + s: rig.rigid(b + s) for s in "RL" for k, b in (("fore", "wr"), ("shin", "kn"))},
@@ -125,12 +125,12 @@ def shoes(kind):
 # what goes round the neck: a collar lies on the neck, a scarf and a garland on what's worn under them
 COLLARS = {"collar": 0.0018, "stand": 0.0020}
 EVEN = {"lapels": 0.050, "fall": 0.040, "edge": 0.045}
-LIES = {"scarf": (-0.0050, 0.024), "lanyard": (0.0002, 0.012), "lei0": (-0.0010, None), "lei1": (-0.0010, None), "lei2": (-0.0010, None)}
+LIES = {"scarf": (-0.0004, 0.030), "lanyard": (0.0002, 0.012), "lei0": (-0.0010, None), "lei1": (-0.0010, None), "lei2": (-0.0010, None)}
 
 
 def garments(list_, chains, fitted):
     out = []
-    beneath = [q[2] for q in list_ if q[1] in ("top", "inner", "trim", "rib", "vest") and q[7] in ("top", "collar", "hood", "chest")]
+    beneath = [q[2] for q in list_ if q[1] in ("top", "inner", "trim", "rib", "vest") and q[7] in ("top", "vest", "collar", "hood", "chest")]
     for name, slot, f, lo, hi, st, n, hang, rib in list_:
         # (bare skin is the body's own: bare.py)
         if slot == "skin":
@@ -185,7 +185,7 @@ OUTFITS = {
     "dress-g": ("girl", H.long, [T.blossom], lambda: C.bodice()[0] + C.skirt(0.560, 0.285, tiers=3, y0=F.HIP_Y + 0.085), S.SLIPPER + [BARE]),
     "summer-g": ("girl", H.ponytail, [T.headband], lambda: C.crop_top()[0] + C.shorts() + C.lei(), S.TRAINER + [SOCK]),
     "kimono-g": ("girl", H.buns, [T.blossom], lambda: C.kimono()[0] + C.skirt(0.615, 0.245, 26, 0.0060) + C.high_socks(0.500, 0.0490), S.SLIPPER + [INSTEP]),
-    "disco-g": ("girl", H.long, [T.stars], lambda: C.shirt(False, True)[0] + [C.undershirt(0.056)] + C.slacks(True), S.boot(0.06, 0.004)),
+    "disco-g": ("girl", H.long, [T.stars], lambda: C.shirt(False, True)[0] + C.undershirt(0.056) + C.slacks(True), S.boot(0.06, 0.004)),
     "tang-g": ("girl", H.buns, [], lambda: C.tang(0.905)[0] + C.skirt(0.620, 0.240, 20) + C.high_socks(0.470, 0.0510), S.SLIPPER + [INSTEP]),
     "goat-g": ("girl", H.bob, [T.goat], lambda: C.hoodie()[0] + [C.scarf(lambda P: C.trunk(P, 0.018), True)] + C.skirt(0.660, 0.250, 24, y0=F.HIP_Y + 0.030) + C.high_socks(0.380, 0.0560), S.boot(0.075, 0.0)),
     "suit-b": ("boy", H.slick, [T.shades], lambda: C.blazer()[0] + C.shirt_front(tie="bow") + C.slacks(), S.DERBY + [SOCK]),
@@ -193,7 +193,7 @@ OUTFITS = {
     "hoodie-b": ("boy", H.crop, [lambda: T.cap(True)], lambda: C.hoodie()[0] + C.jeans(belted=False), S.TRAINER + [SOCK]),
     "beanie-b": ("boy", H.crop, [T.beanie], lambda: C.tee(0.850, 0.165, 0.020, 0.012)[0] + C.jeans(belted=False), S.TRAINER + [SOCK]),
     "cowboy-b": ("boy", H.crop, [T.cowboy], lambda: (lambda sh: sh[0] + C.waistcoat(sh[1]) + [C.scarf(sh[1])] + C.jeans(tucked=True))(C.shirt(False, True)), S.boot(0.17, 0.014)),
-    "beach-b": ("boy", H.crop, [T.seaweed, T.shades], lambda: C.shirt(True, False, True)[0] + [C.undershirt(0.066)] + C.shorts(0.245, 0.104, False) + C.lei(), S.SLIPPER + [BARE]),
+    "beach-b": ("boy", H.crop, [T.seaweed, T.shades], lambda: C.shirt(True, False, True)[0] + C.undershirt(0.066) + C.shorts(0.245, 0.104, False) + C.lei(), S.SLIPPER + [BARE]),
     "waiter-b": ("boy", H.slick, [], lambda: (lambda sh: sh[0] + [C.bow_tie((0, 1.372, 0.080))] + C.apron(sh[1]) + C.slacks())(C.shirt(False, True, shut=True)), S.DERBY + [SOCK]),
     # 花鼓灯's drummer: a plain jacket, a red sash and headband, loose trousers, cloth shoes
     "drum-b": ("boy", H.crop, [T.headband], lambda: (lambda t: t[0] + C.sash(t[1], out=0.006) + C.joggers())(C.tang(0.800, tails=True)), S.SLIPPER + [INSTEP]),
@@ -226,6 +226,10 @@ def make(name):
             p.fit = eyes
     worn = [q for q in sh if isinstance(q, str)]
     dressed = garments(clothes(), chains, body)
+    vest = next((p for p in dressed if p.name == "vest"), None)
+    for p in dressed:
+        if vest is not None and p.name in ("top", "placket"):
+            p.under = vest.f, vest.hang
     leg, arm = FALL.get(name.split("-")[0], (0.65, 0.60))
     for p in dressed:
         p.falls = [("leg", leg)] if p.slot in LEGS and leg else [("arm", arm)] if p.slot in ARMS and arm else None

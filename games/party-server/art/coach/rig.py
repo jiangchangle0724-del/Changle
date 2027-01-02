@@ -136,14 +136,19 @@ def arm_w(v, out, s, k):
     out[:, N["wr" + s]] += k * up * lo * g
 
 
-def top_w(v):
+def top_w(v, sleeve=True):
+    """sleeve: False for what has none (a waistcoat): the arm takes a little of it along over the shoulder, hardly any of it under the arm"""
     out = zero(v)
     rest = np.ones(len(v))
     for s in "RL":
-        t, off, _ = ARM[s](v)
+        t, off, th = ARM[s](v)
         # (a wide sleeve is the arm's too, however far from it)
         wide = 0.110 * ramp(0.16, 0.28, t)
-        k = ramp(-0.070, 0.045, t) * (1 - ramp(0.080 + wide, 0.140 + wide, off))
+        # (under the arm the chest keeps hold of it longer: a raised arm draws it taut there, no ball of it comes out)
+        low = ramp(0.0, -0.9, np.sin(th)) * ramp(0.060, 0.045, off)
+        k = ramp(-0.070 + 0.030 * low, 0.045 + 0.050 * low, t) * (1 - ramp(0.080 + wide, 0.140 + wide, off))
+        if not sleeve:
+            k = k * (0.10 + 0.55 * ramp(-0.5, 0.7, np.sin(th)))
         arm_w(v, out, s, k)
         rest = rest - k
         side = 1 if s == "R" else -1
@@ -153,6 +158,9 @@ def top_w(v):
         rest = rest - c
     trunk_w(v, out, np.clip(rest, 0, 1))
     return out
+
+
+vest_w = lambda v: top_w(v, False)
 
 
 def arm_only(s):

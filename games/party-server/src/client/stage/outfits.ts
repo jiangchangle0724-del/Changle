@@ -17,7 +17,7 @@ const all = (p: Paint, ...a: NonNullable<Paint["all"]>): Paint => ({ ...p, all: 
 /** both of them, whatever they wear */
 const SKIN = { skin: "#f4cbb3", glow: "#ffe14a", nail: "#ee90a6", button: of("#fdfbff", "plain"), metal: "#dcd8f2", gold: of("#ffc24a", "metal", [0.28, 0.85, 0.08]), glass: of("#0b0a18", "plain", [0.05, 0.2, 0]), frame: of("#14112a", "plain", [0.2, 0.1, 0]), leaf: of("#3ecf7d", "plain"), lace: of(WHITE, "plain", [0.6, 0, 0.05]), sock: of("#fbf8ff", "cloth"), under: of("#1b1838", "cloth"), rib3: of(WHITE, "knit"), inner: of("#fbf8ff", "cloth") };
 const HER: Partial<Outfit> = { eyes: "#6a3c20", lips: ["#e0566a", 0.60], shadow: ["#c87a6c", 0.38] };
-const HIM: Partial<Outfit> = { eyes: "#4a2c1c", lips: ["#c4705f", 0.30] };
+const HIM: Partial<Outfit> = { eyes: "#4a2c1c", lips: ["#b8655f", 0.26] };
 
 const her = (suit: string, dye: Outfit["dye"], more: Partial<Outfit> = {}): Outfit => ({ ...HER, suit, dye: { ...SKIN, ...dye }, fit: { trunk: 0.012, arms: 0.003, legs: 0.004 }, ...more });
 const him = (suit: string, dye: Outfit["dye"], more: Partial<Outfit> = {}): Outfit => ({ ...HIM, suit, dye: { ...SKIN, skin: "#deb59c", nail: "#e2ae98", ...dye }, fit: { trunk: 0.012, arms: 0.003, legs: 0.004 }, ...more });

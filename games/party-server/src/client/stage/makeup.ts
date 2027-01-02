@@ -111,7 +111,18 @@ export function paintFace(h: HeadFile, m: Makeup, size = SIZE, canvas: HTMLCanva
     soft(s * 0.0110, -0.0385, 0.0080, 0.0085, red, 0.20);
     soft(s * 0.0125, mouthY + 0.0015, 0.012, 0.010, warm, 0.5);
   });
-  soft(0, -0.0365, 0.0125, 0.0095, red, 0.18);
+  soft(0, -0.0385, 0.0125, 0.0095, red, 0.18);
+  // what gives a face its shape even in flat light: beside the nose and round its wings, where the eyes lie deeper, under
+  // the cheekbones, under the nose
+  const crease = times(skin, 0.66, 0.44, 0.42);
+  both((s) => {
+    soft(s * 0.0128, -0.0060, 0.0062, 0.0270, dusk, girl ? 0.20 : 0.26);
+    soft(s * 0.0130, 0.0085, 0.0085, 0.0095, dusk, girl ? 0.16 : 0.24);
+    soft(s * 0.0158, -0.0405, 0.0036, 0.0066, crease, 0.28);
+    soft(s * 0.0480, -0.0500, 0.0230, 0.0100, dusk, girl ? 0.20 : 0.28, s * 0.62);
+    soft(s * 0.0062, -0.0480, 0.0042, 0.0026, crease, 0.30);
+  });
+  soft(0, -0.0525, 0.0090, 0.0036, dusk, 0.30);
   soft(0, mouthY - 0.0195, 0.013, 0.006, dusk, 0.28);
   soft(0, mouthY - 0.040, 0.014, 0.011, red, 0.12);
   // the ears
@@ -149,8 +160,8 @@ export function paintFace(h: HeadFile, m: Makeup, size = SIZE, canvas: HTMLCanva
     c.fill();
   }
   const mole = (x: number, y: number, d: number, a: number) => { const [px, py] = at(x, y); c.fillStyle = rgba("#4a2620", a); c.beginPath(); c.arc(px, py, (d / 2) * PX, 0, 7); c.fill(); };
-  if (girl) mole(0.0355, -0.0205, 0.00115, 0.66);
-  else { mole(-0.0400, -0.034, 0.0012, 0.55); mole(0.058, -0.022, 0.0010, 0.45); }
+  if (girl) mole(0.0355, -0.0205, 0.00115, 0.34);
+  else mole(-0.0400, -0.034, 0.0011, 0.26);
 
   // ---- the eyes, each from its own lids' edges
   const line = (n: string) => h.lines[n] as Line;
@@ -279,10 +290,10 @@ export function paintFace(h: HeadFile, m: Makeup, size = SIZE, canvas: HTMLCanva
 
   // ---- lips: what they are, then what's on them: most where they meet, fading to their edge, which is never a line
   const lip = line("lip");
-  const own = girl ? times(skin, 0.93, 0.66, 0.64) : times(skin, 0.90, 0.70, 0.67);
+  const own = girl ? times(skin, 0.93, 0.66, 0.64) : times(skin, 0.89, 0.69, 0.70);
   const [lc, lm] = m.lips;
   const grown = (k: number, d0: number) => lip.map(([x, y]) => { const d = Math.hypot(x, y - mouthY) || 1; return [x * k + (x / d) * d0, mouthY + (y - mouthY) * k + ((y - mouthY) / d) * d0] as P; });
-  for (const [grow, a] of [[0.0016, 0.10], [0.0010, 0.16], [0.0005, 0.26], [0, 0.40], [-0.0005, 0.55], [-0.0012, 0.62]] as const) {
+  for (const [grow, a] of [[0.0007, 0.12], [0.0003, 0.26], [-0.0001, 0.46], [-0.0005, 0.58], [-0.0012, 0.62]] as const) {
     path(grown(1, grow), true);
     c.fillStyle = rgba(blend(own, lc, lm * 0.55), a * (girl ? 1 : 0.72));
     c.fill();
@@ -326,7 +337,13 @@ export function paintFace(h: HeadFile, m: Makeup, size = SIZE, canvas: HTMLCanva
       const [p, q] = H[i]!, [s, t] = H[i + 1]!;
       return q + (t - q) * Math.min(1, Math.max(0, (a - p) / (s - p || 1)));
     };
-    const X = (d: number) => (0.5 + Math.sign(d) * (Math.abs(d) < th ? (0.4 * Math.abs(d)) / th : 0.4 + (0.1 * (Math.abs(d) - th)) / (180 - th))) * size;
+    // (its degrees are counted from where the strands' are, 78 mm behind the eyes (art/coach/hair.py), the picture's from its own axis)
+    const back = h.eyes.R[2] - 0.078 - h.wrap.z;
+    const turned = (d: number) => (Math.atan2(Math.sin((d * Math.PI) / 180) * 0.074, Math.cos((d * Math.PI) / 180) * 0.074 + back) * 180) / Math.PI;
+    const X = (k: number) => {
+      const d = Math.abs(k) > 179.5 ? k : turned(k);
+      return (0.5 + Math.sign(d) * (Math.abs(d) < th ? (0.4 * Math.abs(d)) / th : 0.4 + (0.1 * (Math.abs(d) - th)) / (180 - th))) * size;
+    };
     const Y = (y: number) => (1 - (y + h.mid[1] - h.wrap.lo) / (h.wrap.hi - h.wrap.lo)) * size;
     scalp = (up, k) => {
       c.save();
@@ -344,7 +361,7 @@ export function paintFace(h: HeadFile, m: Makeup, size = SIZE, canvas: HTMLCanva
     };
     const light = (parseInt(m.hair.slice(1, 3), 16) + 2 * parseInt(m.hair.slice(3, 5), 16) + parseInt(m.hair.slice(5, 7), 16)) / 1020, on = 0.62 + 0.26 * light;
     const dark = times(m.hair, on, on, on);
-    for (const [d, a] of [[-0.0022, 0.16], [0.0006, 0.28], [0.0034, 0.45], [0.0066, 0.75], [0.0100, 1]] as const) {
+    for (const [d, a] of [[-0.0045, 0.08], [-0.0020, 0.14], [0.0006, 0.22], [0.0038, 0.36], [0.0076, 0.52], [0.0116, 0.76], [0.0160, 1]] as const) {
       c.beginPath();
       c.moveTo(0, 0);
       for (let k = -180; k <= 180.01; k += 2) c.lineTo(X(k), Y(top(k) + d));

@@ -197,7 +197,10 @@ def wisp(H, S, pts, rng, n=4, wide=0.0034, jit=0.003, seg=14, wave=0.0025):
 def baby(H, S, rng, n=70, span=(0, 100), long=(0.010, 0.024), wide=0.0022):
     """short fine hairs where the hairline starts"""
     for i in range(n):
-        deg = rng.choice([-1, 1]) * rng.uniform(*span); a = S.edge_on(deg, 0.0006, rng.uniform(-0.003, 0.003)); l = rng.uniform(*long); s = np.sign(deg); b = a + V(s * 0.25 * l, 0.75 * l, -0.3 * l); c = a + V(s * 0.75 * l, 1.05 * l, -0.8 * l)
+        deg = rng.choice([-1, 1]) * rng.uniform(*span)
+        if 79 < abs(deg) < 110:  # (the ear)
+            continue
+        a = S.edge_on(deg, 0.0006, rng.uniform(-0.003, 0.003)); l = rng.uniform(*long); s = np.sign(deg); b = a + V(s * 0.25 * l, 0.75 * l, -0.3 * l); c = a + V(s * 0.75 * l, 1.05 * l, -0.8 * l)
         H.strip([a, S.on(b, 0.0022)[0], S.on(c, 0.0030)[0]], [wide * 0.7, wide, wide * 0.3], S.out, 5, root=1.0, cross=2)
 
 def tucked(m, S, under):
@@ -243,6 +246,28 @@ def round_(S, p):
     """level, round the head, away from the face"""
     th = np.radians(S.turn(p))
     return np.column_stack([np.cos(th), np.zeros(len(p)), -np.sin(th)]) * np.sign(th)[:, None]
+
+
+def first(S, rng, n, half, rows, jit=0.0018):
+    """roots close together along the front of the hairline, and in rows behind it: where hair's combed off the face you see where it starts"""
+    return np.array([S.edge_on(d + rng.uniform(-1, 1) * half / n, 0.0, r + rng.uniform(-jit, jit)) for r in rows for d in np.linspace(-half, half, n)])
+
+
+def parted(H, S, G, rng, part, n, half, rows=(0.0005, 0.0060, 0.0125, 0.0200, 0.0280)):
+    """where it starts over the forehead: fine strands from the hairline, each to its own side of the parting, in under the longer ones"""
+    R = first(S, rng, n, half, rows)
+    sg = np.where(R[:, 0] - part >= 0, 1.0, -1.0)
+    l = rng.uniform(0.052, 0.075, len(R))
+
+    def aside(p, n):
+        y = p[:, 1:2] - S.eye[1]
+        d = np.column_stack([sg, np.zeros(len(p)), np.zeros(len(p))]) + V(0, 0.55, -0.15) * ramp(0.100, 0.066, y) + downhill(n) * ramp(0.030, 0.062, np.abs(p[:, :1] - part))
+        return d - n * (d * n).sum(1)[:, None]
+
+    P = G.grow(R, aside, lambda p: l - np.linalg.norm(p - R, axis=1), 0.0034 + 0.0022 * rank(S, R) + rng.uniform(0, 0.0008, len(R)), rise=0.016, stiff=0.60, hug=(-0.20, -0.18))
+    for q in P:
+        if len(q) > 3:
+            H.strip(q, [0.0010, 0.0026, 0.0036, 0.0038, 0.0032, 0.0014], S.away, 6, deep=0.12, root=0.92, cross=2)
 
 
 def fringe(H, S, G, rng, zone, half, low=0.0175, n=70, high=(0.0055, 0.0120), lean=0.0, locks=12, much=0.5, rag=0.0035, wide=0.0066, hang=0.030, side=0.020):
@@ -483,31 +508,37 @@ def long(S, rng):
         P = G.grow(R, way, lambda p: p[:, 1] - S.eye[1] - end, 0.0115 + 0.0030 * (1 - u) + rng.uniform(0, 0.001, 13), rise=0.035, stiff=0.78, hug=(-0.020, 0.030))
         P, _ = G.lock(P, 3, 0.5, 1.6)
         G.strips(H, P, 0.0058, np.full(13, 0.95), 0.014, 0.24, 0.78)
-    baby(H, S, rng, 50, long=(0.008, 0.018), wide=0.0018)
+    parted(H, S, G, rng, 0.008, 40, 42)
+    baby(H, S, rng, 70, span=(0, 90), long=(0.005, 0.013), wide=0.0011)
     return dict(top=H, back=B), dict(back=dict(pts=[V(0, S.eye[1] + y, z) for y, z in ((-0.030, S.mid[2] - 0.095), (-0.095, -0.112), (-0.165, -0.122), (-0.235, -0.122), (-0.310, -0.122))], stiff=34)), {}
 
 
 def close(H, S, G, rng, n=420, top=0.100, back=0.0, long=(0.020, 0.042), high=(0.0018, 0.0058)):
     """short at the sides and behind, lying the way it's brushed: forwards (back: -) or backwards (+)"""
-    R = G.roots(n, lambda p: (p[:, 1] - S.eye[1] < top) & (np.abs(S.turn(p)) > 34))
+    # (none between the whiskers and the ear)
+    by_ear = lambda p: (np.abs(S.turn(p)) > 80) & (np.abs(S.turn(p)) < 110) & (p[:, 1] - S.eye[1] < 0.034)
+    R = G.roots(n, lambda p: (p[:, 1] - S.eye[1] < top) & (np.abs(S.turn(p)) > 34) & ~by_ear(p))
     k = np.clip((R[:, 1] - S.eye[1] + 0.066) / (top + 0.066), 0, 1)
     l = (long[0] + (long[1] - long[0]) * k) * rng.uniform(0.85, 1.2, len(R))
     lean = rng.normal(0, 0.10, R.shape)
     way = lambda p, n: downhill(n) * (1 - 0.5 * max(0.0, back)) + round_(S, p) * back + lean
     low = S.eye[1] + np.interp(np.abs(S.turn(R)), S.line[:, 0], S.line[:, 1]) - 0.004
     P = G.grow(R, way, lambda p: np.minimum(l - np.linalg.norm(p - R, axis=1), np.where(np.abs(S.turn(R)) > 100, p[:, 1] - low, 1)), high[0] + (high[1] - high[0]) * k + rng.uniform(0, 0.0008, len(R)), rise=0.012, step=0.0045, hug=(-0.20, -0.18))
-    G.strips(H, P, 0.0046, 0.45 + 0.35 * k, 0.012, 0.12, 0.96, least=2)
+    # (finest round the ears, where you'd see each one's end)
+    a = np.abs(S.turn(R))
+    ear = ramp(54, 70, a) * ramp(122, 106, a) * ramp(0.060, 0.030, R[:, 1] - S.eye[1])
+    G.strips(H, P, 0.0036 * (1 - 0.55 * ear), 0.45 + 0.35 * k, 0.012, 0.12, 0.96, least=2)
 
 
 def crop(S, rng):
     """his: short at the sides, longer on top and parted a little to one side, its front swept over the forehead to both"""
     H, G = Hair(), Groom(S, rng)
     baby(H, S, rng, 110, span=(40, 180), long=(0.006, 0.012), wide=0.0020)
-    close(H, S, G, rng, 420, 0.096, -0.30)
+    close(H, S, G, rng, 600, 0.096, -0.30)
     part = -0.020
     C = V(part, S.top, S.mid[2] - 0.050)
     for L in range(2):
-        R = np.concatenate([G.roots((60, 150)[L], lambda p: p[:, 1] - S.eye[1] > 0.070 + 0.018 * (p[:, 2] < S.mid[2])), G.roots((20, 60)[L], lambda p: (np.abs(p[:, 0] - part) < 0.016) & (p[:, 2] - S.mid[2] > -0.060))])
+        R = np.concatenate([G.roots((60, 150)[L], lambda p: p[:, 1] - S.eye[1] > 0.070 + 0.018 * (p[:, 2] < S.mid[2])), G.roots((20, 60)[L], lambda p: (np.abs(p[:, 0] - part) < 0.016) & (p[:, 2] - S.mid[2] > -0.060) & (p[:, 1] - S.eye[1] > 0.086))])
         z, sg = R[:, 2] - S.mid[2], np.where(R[:, 0] > part, 1.0, -1.0)
         far = np.clip(np.abs(R[:, 0] - part) / 0.07, 0, 1)
         k = ramp(0.105, 0.02, z) * (1 - 0.5 * far)
@@ -531,30 +562,50 @@ def crop(S, rng):
         hi = (0.0065 + 0.0035 * k, 0.0125 + 0.0095 * k)[L] + rng.uniform(-0.0008, 0.0022, len(R))
         P = G.grow(R, way, stop, hi, rise=(0.016, 0.024)[L], stiff=0.72, hug=(-0.20, -0.18))
         P, _ = G.lock(P, 34, 0.66, 1.5, side=sg)
-        G.strips(H, P, 0.0058, (0.25 + 0.75 * L) * (0.50 + 0.50 * k), 0.011, 0.18, 0.70)
+        G.strips(H, P, 0.0058, (0.25 + 0.75 * L) * (0.50 + 0.50 * k), 0.011, 0.18, 0.70, least=6)
+    parted(H, S, G, rng, part, 30, 40)
     return dict(top=H), {}, {}
 
 
 def slick(S, rng):
     """his: up from the forehead and back, close at the sides"""
     H, G = Hair(), Groom(S, rng)
+
+    def way(p, n):
+        f = ramp(-0.060, 0.030, p[:, 2:3] - S.mid[2])
+        d = V(0, 0, -1.0) * (0.35 + 0.65 * f) + downhill(n) * (1 - f)
+        d = d - n * (d * n).sum(1)[:, None]
+        d[:, 0] += p[:, 0] * 2.5
+        return d
+
     baby(H, S, rng, 110, span=(30, 180), long=(0.006, 0.012), wide=0.0020)
-    close(H, S, G, rng, 380, 0.100, 0.85)
+    close(H, S, G, rng, 540, 0.100, 0.85)
     for L in range(2):
-        R = G.roots((70, 170)[L], lambda p: p[:, 1] - S.eye[1] > 0.066 + 0.020 * (p[:, 2] < S.mid[2]))
+        # (behind the first rows, which cover where these start)
+        R = G.roots((70, 170)[L], lambda p: p[:, 1] - S.eye[1] > 0.086 - 0.002 * (p[:, 2] < S.mid[2]))
         k = ramp(-0.05, 0.09, R[:, 2] - S.mid[2])
         end = 0.030 + 0.030 * rng.uniform(0, 1, len(R))
-
-        def way(p, n):
-            f = ramp(-0.060, 0.030, p[:, 2:3] - S.mid[2])
-            d = V(0, 0, -1.0) * (0.35 + 0.65 * f) + downhill(n) * (1 - f)
-            d = d - n * (d * n).sum(1)[:, None]
-            d[:, 0] += p[:, 0] * 2.5
-            return d
 
         # up off the forehead first
         hi = (0.0060 + 0.0060 * k, 0.0105 + 0.0120 * k)[L] * (1 - 0.45 * np.minimum(1, np.abs(R[:, 0]) / 0.062) ** 2) + rng.uniform(0, 0.0016, len(R))
         P = G.grow(R, way, lambda p: np.where(p[:, 2] - S.mid[2] > -0.050, 1.0, p[:, 1] - S.eye[1] - end), hi, rise=0.020, stiff=0.66, hug=(-0.20, -0.18))
         P, _ = G.lock(P, 46, 0.40, 1.6)
         G.strips(H, P, 0.0068, (0.25 + 0.75 * L) * (0.5 + 0.5 * k), 0.014, 0.35, 0.72)
+    # the first rows, fine and close: flat where they leave the forehead, over the rest further back
+    R = first(S, rng, 52, 60, (0.0005, 0.0060, 0.0130))
+    a = np.minimum(1, np.abs(R[:, 0]) / 0.062)
+    l = rng.uniform(0.085, 0.130, len(R))
+    gone, last = np.zeros(len(R)), [R.copy()]
+
+    def stop(p):
+        gone[:] += np.linalg.norm(p - last[0], axis=1)
+        last[0] = p.copy()
+        return l - gone
+
+    P = G.grow(R, way, stop, 0.0235 * (1 - 0.45 * a**2) + rng.uniform(0, 0.0020, len(R)), rise=0.046, stiff=0.66, hug=(-0.20, -0.18))
+    P, _ = G.lock(P, 30, 0.30, 1.6)
+    for q in P:
+        if len(q) > 4:
+            H.strip(q[np.unique(np.r_[np.arange(0, len(q) - 1, 2), len(q) - 1])], [0.0012, 0.0030, 0.0042, 0.0046, 0.0040, 0.0016], S.away, 9, deep=0.06, root=0.94)
+    baby(H, S, rng, 60, span=(0, 56), long=(0.006, 0.013), wide=0.0011)
     return dict(top=H), {}, {}

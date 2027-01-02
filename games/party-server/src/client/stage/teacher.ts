@@ -173,6 +173,7 @@ if (woven) {
   hgt = c.x * vWear.w;
   deep = mix(1.0, c.y, min(1.0, vWear.w));
   vec2 uv = vec2(sp.round * (part == 3 ? 0.200 : sp.thick), sp.along);
+  if (part == 2 && sp.limb == 2) uv = vec2(sp.side * (0.115 - (sp.round - 1.5708) * sp.thick), 1.40 - uFrame.w + sp.along); // on from the trunk's
   int kind = int(vWear.y + 0.5);
   if (part == 1 && sp.limb == 0) {
     // over the top of the shoulders the cloth runs on from front to back, and is joined along the ridge
@@ -420,7 +421,7 @@ export class Teacher {
       skin, hair, hairline: her ? HAIRLINE.girl : HAIRLINE.boy,
       // (a brow is a shade of the hair, never as light as bleached hair is)
       brow: a.brows ?? mixed(hair, "#2c1c18", 0.62), browed: a.browed ?? (her ? 1 : 1.35), arch: a.arch ?? (her ? 0.55 : 0.42),
-      lips: a.lips ?? (her ? ["#e0566a", 0.60] : ["#c4705f", 0.30]),
+      lips: a.lips ?? (her ? ["#e0566a", 0.60] : ["#b8655f", 0.26]),
       ...(a.shadow ? { shadow: a.shadow } : {}), ...(a.liner ? { liner: a.liner } : {}), ...(a.blush ? { blush: a.blush } : {}), ...(a.gems ? { gems: a.gems } : {}), ...(a.freckles === undefined ? {} : { freckles: a.freckles }),
     };
     this.h.uFace.value?.dispose();
@@ -590,7 +591,7 @@ function hemsOf(suit: Suit): Vector4 {
     const [x, y, z] = [Math.abs(P[i * 3]!), P[i * 3 + 1]!, P[i * 3 + 2]!];
     if (c === top) {
       const al = (x - sx) * 0.883 - (y - sy) * 0.469, n = (x - sx) * 0.469 + (y - sy) * 0.883;
-      if (al > -0.012 && n > -0.086) h.y = Math.max(h.y, al);
+      if (al > -0.012 && n > -0.086 - 2 * Math.max(0, al - 0.05)) h.y = Math.max(h.y, al);
       else {
         const k = Math.floor(((Math.atan2(P[i * 3]!, z) / Math.PI + 1) / 2) * 23.99);
         low[k] = Math.min(low[k]!, y);

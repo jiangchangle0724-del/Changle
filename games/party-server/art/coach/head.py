@@ -45,7 +45,7 @@ RIM_IN, RIM, FOLD = 13352, 6785, 6874
 LIPS = [537, 520, 474, 468, 509, 467, 466, 455, 362, 5342]
 LOW = 540  # where they meet, on the lower lip
 MAW = [554, 571, 588, 605, 622]  # inwards
-LASH = {"girl": dict(n=(42, 14), len=(0.0054, 0.0019), wide=0.00015), "boy": dict(n=(26, 6), len=(0.0034, 0.0013), wide=0.00016)}
+LASH = {"girl": dict(n=(46, 12), len=(0.0050, 0.0016), wide=0.00017), "boy": dict(n=(26, 0), len=(0.0030, 0.0013), wide=0.00016)}
 
 NB = quads.neighbours(BODY)
 _twin = None
@@ -233,14 +233,16 @@ def lashes(sex, w, raw, eyes, rng):
             ks = np.linspace(u0, u1, n) + rng.uniform(-0.3, 0.3, n) / n
             for u, i, f in zip(ks, *along(w[ids], ks)):
                 at = lambda X: X[ids[i]] * (1 - f) + X[ids[i + 1]] * f
-                long = how["len"][row] * (0.55 + 0.62 * np.sin(np.pi * min(1, u * 0.86 + 0.10)) ** 0.8) * rng.uniform(0.86, 1.1)
+                # (short at the nose, longest towards the temple)
+                long = how["len"][row] * (0.30 + 0.90 * ramp(0.0, 0.72, u) - 0.22 * ramp(0.86, 1.0, u)) * rng.uniform(0.86, 1.1)
                 wide = how["wide"] * (1.0, 0.62)[row]
                 fw = unit(unit((at(w) - e) * [1, 0, 1]) * 0.55 + V(0, 0, 0.75))
                 ou, lean = V(side, 0, 0), (u - 0.42) * (1.15, 0.9)[row]
 
                 def strand(root, shut):
                     if row == 0:
-                        a, b = fw * 0.92 + V(0, 0.10 - 0.62 * shut, 0) + ou * lean * 0.55, V(0, 0.95 - 0.75 * shut, 0) + fw * 0.10 + ou * lean * 0.35
+                        # (they stand out towards you more than up: from ahead they're a dark edge, not a fringe on the lid)
+                        a, b = fw * 0.98 + V(0, 0.06 - 0.58 * shut, 0) + ou * lean * 0.75, V(0, 0.62 - 0.45 * shut, 0) + fw * 0.14 + ou * lean * 0.45
                     else:
                         a, b = fw * 0.75 + V(0, -0.42, 0) + ou * lean * 0.5, V(0, -0.28, 0) + ou * lean * 0.3 + fw * 0.15
                     P = [root + (a * s + b * s * s * 0.85) * long for s in (0.0, 0.36, 0.70, 1.0)]
