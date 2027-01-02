@@ -10,6 +10,7 @@ import type { PayWay } from "../../engine/pay";
 import type { Permit } from "../../engine/permits";
 import { BASE } from "../../base";
 import { dollars } from "../../engine/money";
+import { dialled } from "../../engine/phone";
 import type { Announcement } from "../../engine/announce";
 import { backOn, isAway, type Away } from "../../engine/away";
 import { onlyRepeats, type Color } from "../../engine/look";
@@ -1033,7 +1034,7 @@ export function Reach({ look, contact, heading: Heading = "h3" }: Pick<OrderPage
         <div class="shop-reach">
           {look.wechat && <CopyButton text={look.wechat} label={`${t("shopWechat")} ${look.wechat}`} />}
           {look.phone && (
-            <a class="btn btn-quiet btn-sm" href={`tel:${look.phone}`}>
+            <a class="btn btn-quiet btn-sm" href={`tel:${dialled(look.phone)}`}>
               {t("shopCall")}
             </a>
           )}

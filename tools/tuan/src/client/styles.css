@@ -87,7 +87,9 @@ html {
   font-synthesis-weight: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  /* as it was drawn, on a phone that darkens websites by itself too (Chrome's 调暗网站, WeChat on a dark Android): our darkest buttons would be lost there */
   color-scheme: light;
+  color-scheme: only light;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }

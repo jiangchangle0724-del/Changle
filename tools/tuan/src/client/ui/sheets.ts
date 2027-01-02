@@ -9,7 +9,7 @@
 import type { MyOfferPage as OfferResponse } from "../../api";
 import type { CaseFill } from "../../engine/cases";
 import { dollars } from "../../engine/money";
-import { phoneText, tailOf } from "../../engine/phone";
+import { dialled, phoneText, tailOf } from "../../engine/phone";
 import { bagsOf } from "../../engine/party";
 import { askedOf, comesFor } from "../../engine/present";
 import { dueOf, type ItemTotal, type PlaceTotal } from "../../engine/summary";
@@ -24,7 +24,7 @@ export const orderPhone = (order: Order, mask = false): string =>
 // (a phone number as people write one: src/engine/phone.ts, which a buyer's checkout uses too)
 export { phoneText };
 /** The number as a phone dials it. */
-export const phoneLink = (digits: string): string => `tel:+${digits.length === 10 ? `1${digits}` : digits}`;
+export const phoneLink = (digits: string): string => `tel:${dialled(digits)}`;
 
 /** How far an item's orders fill its cases (src/engine/cases.ts): "满 1 箱，第 2 箱还差 6 lb". */
 export const caseText = (unit: Unit, fill: CaseFill): string =>

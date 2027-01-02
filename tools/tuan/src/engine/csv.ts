@@ -2,6 +2,7 @@ import { bagsOf } from "./party";
 import { askedOf } from "./present";
 import { clockOf } from "./slots";
 import { lineAmount } from "./money";
+import { dialled } from "./phone";
 import { dueOf } from "./summary";
 import { vancouverClock } from "./time";
 import { priceUnit, quantity, type How, type OfferBook, type Order, type OrderStatus, type Unit } from "./types";
@@ -43,8 +44,9 @@ const codeCell = (code: string): string => (/^\d+E\d+$/.test(code) ? `${code.sli
 function phone(value: string): string {
   const digits = value.replace(/\D/g, "");
   if (digits.length === 10) return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+  const china = /^\+86(1\d\d)(\d{4})(\d{4})$/.exec(dialled(digits));
+  if (china) return `86-${china.slice(1).join("-")}`;
   if (digits.length === 11 && digits.startsWith("1")) return `1-${digits.slice(1, 4)}-${digits.slice(4, 7)}-${digits.slice(7)}`;
-  if (digits.length === 13 && digits.startsWith("86")) return `86-${digits.slice(2, 5)}-${digits.slice(5, 9)}-${digits.slice(9)}`;
   return digits.length > 11 ? `${digits.slice(0, -10)}-${digits.slice(-10, -7)}-${digits.slice(-7, -4)}-${digits.slice(-4)}` : digits;
 }
 

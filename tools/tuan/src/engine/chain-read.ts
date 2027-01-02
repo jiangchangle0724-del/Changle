@@ -5,6 +5,7 @@
 import { areaOf, NAMES } from "./area-of";
 import { otherNames, simplified } from "./alike";
 import { numberOf } from "./numbers";
+import { HERE } from "./phone";
 import { weighed, WEIGHTS, type Item, type Unit, type WeightUnit } from "./types";
 
 export type ReadGood = Pick<Item, "id" | "name" | "variant" | "unit" | "step" | "least">;
@@ -103,7 +104,7 @@ const NOT_ANY_MORE = /^\s*(?:不要(?:了|$|[\s,，、])|不用了|先不|取消
 const ASKING = /[?]|多少钱|怎么卖|(?:有|还有|是)[^\s]{0,6}吗|吗$/;
 
 /** A number here; or one in China, eleven digits run together (138…), unless it's one of ours with its 1 before it. */
-const PHONE = /(?<!\d)(?:\+?86[- ]?)?(1(?!(?:604|778|236|672|250|403|587|825|780|416|647|437|905|514|438)\d{7}(?!\d))[3-9]\d{9})(?!\d)|(?<!\d)(?:\+1[-. ]?|1[-.]?)?\(?([2-9]\d{2})\)?[-. ]?(\d{3})[-. ]?(\d{4})(?!\d)/;
+const PHONE = new RegExp(String.raw`(?<!\d)(?:\+?86[- ]?)?(1(?!(?:${HERE})\d{7}(?!\d))[3-9]\d{9})(?!\d)|(?<!\d)(?:\+1[-. ]?|1[-.]?)?\(?([2-9]\d{2})\)?[-. ]?(\d{3})[-. ]?(\d{4})(?!\d)`);
 const UNPAID = /(?:还没|没有?|未|待|先不|不)(?:付|转|给)(?:款|账|钱|了)?/;
 // (入数, 过数: as Hong Kong says it)
 const PAID = /已(?:经)?(?:付|转|交)(?:了|过|款|账|钱|好)*|已?(?:入|过)(?:咗|了)?数|(?:付|转|交)(?:款|账|钱)?(?:了|过|好了?)|(?<![a-z])paid(?![a-z])|(?<![a-z])e-?transfer(?:r?ed| sent)|(?:e-?)?transfer(?:已|了)/;
