@@ -12,6 +12,7 @@ export const ME = 'visual-phone';
  * said of that itself). `tv`: there is one at the table already; `big`: one comes or goes, or can't be heard yet. `lay`: the game is
  * at this point now, which would take a test many turns to get to. `later`: so much time goes by for the room, and what was due is done.
  * `state`: the game as only the room knows it (who is behind which card), for a test that has to find something.
+ * `boss`: this phone is signed in to one of the site owner's accounts.
  */
 export async function table(page: Page, CODE: string, { tv = false } = {}) {
   let seed = 7;
@@ -89,5 +90,9 @@ export async function table(page: Page, CODE: string, { tv = false } = {}) {
     tell();
   };
   const state = () => room.d.game!.s;
-  return { does, asked, says, big, heard, mutes, lay, later, state };
+  const boss = (pid = ME) => {
+    room.setOwner(pid, true);
+    tell();
+  };
+  return { does, asked, says, big, heard, mutes, lay, later, state, boss };
 }

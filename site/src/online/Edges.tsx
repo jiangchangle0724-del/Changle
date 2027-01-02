@@ -8,6 +8,7 @@ import { Art } from "../ui/Art";
 import { warmLoud } from "./loud/door";
 import { useReactionLabel } from "./reactions";
 import { useStore } from "../store";
+import { useMay } from "./may";
 import { first } from "./names";
 import { useRoom, useRoomEvent } from "./RoomContext";
 
@@ -18,14 +19,16 @@ export function ReactionDock({ more = false, next, onLoud }: { more?: boolean; n
   const { act } = useRoom();
   const { ui, lang } = useStore();
   const label = useReactionLabel();
+  const { quiet } = useMay();
   return (
-    <div className={`react-dock ${more ? "is-more" : ""} ${next ? "has-next" : ""}`} role="group" aria-label={ui("reactCheers")}>
+    <div className={`react-dock ${more ? "is-more" : ""} ${next ? "has-next" : ""}`} data-quiet={quiet || undefined} role="group" aria-label={ui("reactCheers")}>
       {next}
       {REACTIONS.map((r) => (
         <motion.button
           key={r}
           type="button"
           className={`react-btn react-${r}`}
+          aria-disabled={quiet || undefined}
           whileTap={{ scale: 0.9, y: -3 }}
           onClick={() => {
             act({ a: "react", r });
@@ -45,7 +48,7 @@ export function ReactionDock({ more = false, next, onLoud }: { more?: boolean; n
   );
 }
 
-/* ---------------- arrivals and departures ---------------- */
+/* ---------------- arrivals and departures, and the host's word on this phone ---------------- */
 
 export function ToastLayer() {
   const { me, nameOf } = useRoom();
@@ -61,16 +64,31 @@ export function ToastLayer() {
   useEffect(() => {
     for (const s of room?.seats ?? []) names.current.set(s.id, s.name);
   }, [room]);
+  const say = (text: string, ms = 2400) => {
+    const id = ++seq.current;
+    setToast({ id, text });
+    window.setTimeout(() => setToast((t) => (t?.id === id ? null : t)), ms);
+  };
+  // 禁言: whoever it is hears of it at once, and again at every tap that goes nowhere; and when it's over
+  const { quiet } = useMay();
+  const shh = lang === "zh" ? "主人让你先安静一下" : "The host muted you";
+  const was = useRef(false);
+  useEffect(() => {
+    if (quiet === was.current) return;
+    was.current = quiet;
+    haptic(quiet ? [30, 60, 30] : 12);
+    if (quiet) say(shh, 4000);
+    else if (room?.host !== me) say(lang === "zh" ? "你又可以闹了" : "You're unmuted");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quiet]);
   useRoomEvent((e) => {
     let text = "";
+    if (e.k === "shh") text = !e.off ? shh : lang === "zh" ? `${e.off === "say" ? "弹幕" : "音效"}关着呢` : `${e.off === "say" ? "Lines" : "Sounds"} are off`;
     // (in the lobby everyone sees them sit down)
     if (e.k === "join" && e.pid !== me) text = playing.current ? ui("joinedT", { name: called(nameOf(e.pid)) }) : "";
     else if (e.k === "left" && e.pid !== me) text = ui("leftT", { name: called(names.current.get(e.pid) ?? nameOf(e.pid)) });
     else if (e.k === "host") text = e.pid === me ? ui("youHost") : ui("nowHost", { name: called(nameOf(e.pid)) });
-    if (!text) return;
-    const id = ++seq.current;
-    setToast({ id, text });
-    window.setTimeout(() => setToast((t) => (t?.id === id ? null : t)), 2400);
+    if (text) say(text);
   });
   return (
     <AnimatePresence>

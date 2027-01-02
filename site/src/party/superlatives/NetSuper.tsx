@@ -10,6 +10,7 @@ import { haptic, sfx } from "../../lib/sfx";
 import { afterTap, Tick } from "../../lib/tick";
 import { track } from "../../lib/track";
 import { NetFrame } from "../../online/NetFrame";
+import { useMay } from "../../online/may";
 import { useCue, useRoom, useRoomEvent, useTicker } from "../../online/RoomContext";
 import { Waiting } from "../../online/games/common";
 import { usePlayers, useWatching } from "../../online/players";
@@ -65,6 +66,7 @@ function useLeft(endsAt: number, on: boolean): number | null {
  */
 export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) {
   const { me, isHost, g, now, room } = useRoom();
+  const { quiet: shh } = useMay();
   const { lang, family, sound } = useStore();
   const zh = lang === "zh";
   const tr = (t: T) => (zh ? t.zh : t.en);
@@ -514,6 +516,7 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
               only={watching || v.winners.includes(me) ? "" : me}
               label={zh ? "往台上扔东西" : "Throw something at the stage"}
               quiet={tv}
+              shh={shh}
               onToss={(_, kind) => g("throw", { kind: KINDS.indexOf(kind) })}
             />
           </ProveScene>
@@ -543,6 +546,7 @@ export function NetSuper({ v, onLeave }: { v: SuperView; onLeave: () => void }) 
               caught={about}
               label={zh ? "往台上扔东西" : "Throw something at the stage"}
               quiet={tv}
+              shh={shh}
               onToss={(_, kind) => g("throw", { kind: KINDS.indexOf(kind) })}
             />
           </WinScene>

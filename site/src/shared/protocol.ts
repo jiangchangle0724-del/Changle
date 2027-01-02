@@ -121,7 +121,31 @@ export type SpinScope = "lobby" | "truth" | "wheel";
 /** `c`: the seat's own colour, by number (shared/looks.ts); nobody else at the table has it. `h`: what their 团子 wears. */
 /** `want`: the game they'd like next (in the lobby, over their head). */
 /** `feel`: the mood they've put on, until when (server time): shared/loud.ts, FEELS. */
-export type SeatView = { id: string; name: string; on: boolean; uid?: string; av?: number; ac?: number; fg?: number; fr?: string; watch?: boolean; c?: number; h?: Hat; want?: GameId; feel?: { f: Feel; until: number } };
+/** `quiet`: 禁言, the host keeps them quiet: nothing of NOISE gets out of their phone. They play on all the same. */
+export type SeatView = { id: string; name: string; on: boolean; uid?: string; av?: number; ac?: number; fg?: number; fr?: string; watch?: boolean; c?: number; h?: Hat; want?: GameId; feel?: { f: Feel; until: number }; quiet?: true };
+
+/** What the host can turn off for everybody at the table: 弹幕 (`say`), and sounds, 搞怪配音 with them (`sound`). */
+export const OFFS = ["say", "sound"] as const;
+export type Off = Partial<Record<(typeof OFFS)[number], true>>;
+/** What somebody does at a table that is only noise. A mood can always be taken off. */
+export const NOISE = ["react", "loud", "sound", "feel", "fire", "spark", "poke"] as const;
+export const isNoise = (a: Action) => (NOISE as readonly string[]).includes(a.a) && !(a.a === "feel" && a.f === null);
+/**
+ * The same among a game's own moves (`game.move`): its 弹幕 (`say`), its sounds (`sound`), and what is thrown about for fun. The host can turn the
+ * first two off, and keep one person from all three. A new one in any game goes in here: the rooms server and every phone go by it.
+ */
+export const GAME_NOISE: Readonly<Record<string, keyof Off | "fun" | undefined>> = {
+  "dj.say": "say",
+  "dj.sfx": "sound",
+  "dj.pad": "sound",
+  "dj.toss": "fun",
+  "dj.cheer": "fun",
+  "dj.fire": "fun",
+  "dj.cold": "fun",
+  "drama.say": "say",
+  "drama.toss": "fun",
+  "superlatives.throw": "fun",
+};
 
 export type Fx =
   | "start"
@@ -221,6 +245,8 @@ export type RoomEvent =
   | { k: "spark"; pid: string; x: number; y: number; w?: Throw }
   /** 拍一拍: `by` tapped `pid` on the head */
   | { k: "poke"; by: string; pid: string }
+  /** never sent: somebody tried to make some noise on a phone kept quiet (SeatView.quiet), or a kind the host has turned `off` (online/shh.ts) */
+  | { k: "shh"; off?: keyof Off }
   /** `pid` has 叫人 open on their phone, or has closed it */
   | { k: "call"; pid: string; on: boolean }
   /** the host's hand on the lazy Susan: the game nearest the front, how far past it the table is (dishes) and how fast it turns (dishes a second) */
@@ -1875,8 +1901,13 @@ export type RoomView = {
   screens: number;
   /** there is a big screen (or a phone that is one), and nothing can be heard from any: the phones are silent all the same (online/oneSound.ts), and the host's says to go and tap it */
   mute?: boolean;
-  /** the host has turned 弹幕 and sounds off for now */
+  /** what the host has turned off for everybody. `hush`: both of them, for a page from before 2027-01-02 */
+  off?: Off;
   hush?: boolean;
+  /** to this phone alone: it is signed in to one of the site owner's accounts, so the table is its own whenever it likes (Action "takeHost") */
+  boss?: true;
+  /** to the host's phone alone: who the host has no say over, the site owner in somebody else's hands */
+  above?: string[];
   /** 零点节目, on New Year's Eve (shared/eve.ts) */
   eve?: EveView;
   /** the evening so far; in the lobby only, and only once a game has been finished */
@@ -1908,6 +1939,10 @@ export type Action =
   /** `hold`: the seat is kept for half a minute, in case it was a slip */
   | { a: "leave"; hold?: boolean }
   | { a: "makeHost"; pid: string }
+  /** the site owner, at a table somebody else has: it is his from now on (RoomView.boss) */
+  | { a: "takeHost" }
+  /** the host: 禁言, or not any more (SeatView.quiet) */
+  | { a: "quiet"; pid: string; on: boolean }
   /** the host: this is how the players really sit, clockwise as seen from above (every one of them; RoomView.placed) */
   | { a: "sit"; order: string[] }
   | { a: "rename"; name: string }
@@ -1918,8 +1953,8 @@ export type Action =
   | { a: "sound"; i: number }
   /** the mood their 团子 is in (null: as it was) */
   | { a: "feel"; f: Feel | null }
-  /** the host: no 弹幕 and no sounds for now (RoomView.hush) */
-  | { a: "hush"; on: boolean }
+  /** the host: no 弹幕, or no sounds, from anybody for now (RoomView.off). Without `what`, both: a page from before 2027-01-02 */
+  | { a: "hush"; on: boolean; what?: keyof Off }
   /** 放烟花, for somebody at the table (`pid`) or for all of it: between games only */
   | { a: "fire"; say: FireSay; pid?: string }
   | { a: "spark"; x: number; y: number; w?: Throw }
