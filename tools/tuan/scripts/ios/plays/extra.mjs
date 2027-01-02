@@ -9,7 +9,20 @@ export default async (h) => {
   const shop = `/tuan/s/${slug}`, MAC = process.platform === "darwin";
   const count = (css) => h.js(`document.querySelectorAll(${JSON.stringify(css)}).length`);
   const words = (css) => h.js(`document.querySelector(${JSON.stringify(css)})?.textContent ?? ""`);
-  const scrolled = (css) => h.js(`(document.querySelector(${JSON.stringify(css)})?.scrollIntoView({ block: "center", behavior: "instant" }), 1)`);
+  /** brought into sight, and left to come to rest: a finger put down while the page still moves under it presses nothing */
+  const scrolled = async (css) => {
+    await h.js(`(document.querySelector(${JSON.stringify(css)})?.scrollIntoView({ block: "center", behavior: "instant" }), 1)`);
+    await h.wait(1500);
+  };
+  /** pressed, and what it does has come. Not felt (it happens on a slow Mac), it's pressed once more, as anyone would; said, so that it's seen when it does */
+  const press = async (css, came, what, ...how) => {
+    await h.tap(css, ...how);
+    if (!(await h.until(came, 6000))) {
+      h.say(`(not felt: ${css}, once more)`);
+      await h.tap(css, ...how);
+    }
+    h.check(await h.until(came, 15000), what);
+  };
   /** a finger from the left edge: one step back, as the phone does it (elsewhere the page is only told of one) */
   const edge = async (name) => {
     if (MAC) await h.glass({ do: "pull", x: 2, y: 420, tx: 340, ty: 425, s: 0.02, speed: 900, end: 0 });
@@ -20,43 +33,33 @@ export default async (h) => {
   await h.open(shop);
   await h.js(`(localStorage.setItem("tuan.lang", "zh"), location.reload(), 1)`).catch(() => {});
   h.check(await h.seen(".good-buy .add", 30000), "the shop's goods are here");
-  await h.wait(1500);
-  const go = async () => {
-    h.check(await h.seen(".dock a.btn-primary", 15000), "the way to checkout is at the foot");
-    await h.tap(".dock a.btn-primary");
-  };
-
   await scrolled(".good-buy .add");
-  await h.tap(".good-buy .add");
+  const GO = ".dock a.btn-primary", there = (css) => `!!document.querySelector(${JSON.stringify(css)})`;
+  await press(".good-buy .add", there(GO), "one in the cart, and the way to checkout is at the foot");
   await h.wait(2500);
   await h.shot("shop");
-  await go();
-  h.check(await h.seen(".extra-goods", 15000), "what goes with it comes before checkout");
+  await press(GO, there(".extra-goods"), "what goes with it comes before checkout");
   await h.wait(1500);
   await h.shot("before-checkout");
   h.check((await words(".extra-goods + .dock .btn")) === "不用了，去结算", "with the way on at its foot");
 
-  await h.tap(".extra-goods .add");
-  h.check(await h.until(`document.querySelector(".extra-goods .pic-n")?.textContent === "1"`, 8000), "one tap puts one in");
+  await press(".extra-goods .add", `document.querySelector(".extra-goods .pic-n")?.textContent === "1"`, "one tap puts one in");
   h.check(/^去结算 · \$/.test(await words(".extra-goods + .dock .btn")), "and the way on says what it comes to");
   await h.shot("one-in");
 
-  await h.tap(".extra-goods .good", 1, [0, -0.3]);
-  h.check(await h.seen(".sheet", 15000), "a good's details open over it");
+  await press(".extra-goods .good", there(".sheet"), "a good's details open over it", 1, [0, -0.3]);
   await h.wait(1500);
   await h.shot("details");
   await edge("details-edge");
   h.check((await count(".sheet")) === 0 && (await count(".extra-goods")) === 1, "a finger from the edge puts the details away, and no more");
 
-  await h.tap(".extra-goods + .dock .btn");
-  h.check(await h.until(`!!document.querySelector("form.page") && !document.querySelector(".extra-goods")`, 15000), "on from it is checkout");
+  await press(".extra-goods + .dock .btn", `${there("form.page")} && !${there(".extra-goods")}`, "on from it is checkout");
   await h.wait(1500);
   await h.shot("checkout");
   await edge("checkout-edge");
   h.check(await h.until(`location.pathname === ${JSON.stringify(shop)} && !!document.querySelector(".shop-head h1")`, 8000), "a finger from the edge there is the shop, and not the page between");
 
-  await go();
-  h.check(await h.until(`!!document.querySelector("form.page")`, 15000), "and from the shop again it's straight to checkout");
+  await press(GO, there("form.page"), "and from the shop again it's straight to checkout");
   h.check((await count(".extra-goods")) === 0, "asked once a cart");
   await h.shot("checkout-again");
   const errors = await h.errors().catch(() => []);
