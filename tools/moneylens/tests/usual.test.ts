@@ -27,6 +27,6 @@ test("a line not filed, a hidden category and one that is gone are never offered
 test("a pay taken back does not make pay the first thing money goes out for", () => {
   assert.deepEqual(usualCategories(filed({ pay: 4, dining: 1 }), CATEGORIES, -1, 3), ["dining", "housing", "utilities"]);
   const all = usualCategories(filed({ pay: 4 }), CATEGORIES, -1, CATEGORIES.length);
-  assert.equal(all.length, CATEGORIES.length, "it is still there, in its own place at the end");
+  assert.equal(all.length, CATEGORIES.filter((c) => !c.hidden).length, "it is still there, in its own place at the end");
   assert.ok(all.indexOf("pay") > all.indexOf("transfer"));
 });
