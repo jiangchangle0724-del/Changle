@@ -10,7 +10,7 @@ import { TruthFinale } from "../../games/TruthFinale";
 import { TruthRoom, useSpinMood, type RoomMood } from "../../games/TruthRoom";
 import { TruthTable } from "../../games/TruthTable";
 import { WhisperCoin } from "../../games/TruthWhisper";
-import { asideOf, meant, meantSays } from "../../games/truthRules";
+import { asideOf, cardSays, meant, meantSays } from "../../games/truthRules";
 import { truthSfx } from "../../games/truthSound";
 import { sayNo, saysNo } from "../../data/truthDare";
 import { asKnown, followed, forAll, racedSays } from "../../data/truthGuests";
@@ -137,17 +137,19 @@ export default function TvTruth({ v: sent, sound }: TvViewProps<TruthView>) {
   const feast = fating ? undefined : v.season;
   /** the card turned over, for the whole room */
   const words = v.phase === "card" && !fating && up && (kind !== "secret" || coin === "open") ? v.prompt : null;
+  /** (which card it is: one the table wrote can get its other language a moment later) */
+  const reads = words ? cardSays(v) : undefined;
   // the kind's own sting as it can be read, as on the phones
-  const readAt = useRef(words?.zh);
+  const readAt = useRef(reads);
   useEffect(() => {
-    if (!words || readAt.current === words.zh) return;
-    readAt.current = words.zh;
+    if (!reads || readAt.current === reads) return;
+    readAt.current = reads;
     if (!sound) return;
     truthSfx.revealed(kind, v.heat);
     if (feast) truthSfx.feast(feast);
     if (v.from) truthSfx.stamped(0.62);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [words?.zh]);
+  }, [reads]);
   /** 左边的人, 对面的人…: who that is, once the table knows how they really sit (with two there's only the other one) */
   const whom = words && kind !== "secret" && (room?.placed || players.length === 2) ? meant(words.zh, players, v.chosen) : null;
 
@@ -223,7 +225,7 @@ export default function TvTruth({ v: sent, sound }: TvViewProps<TruthView>) {
     );
   else if (words)
     side = (
-      <div className="tvtd-side tvtd-word" key={`word-${v.chosen}-${words.zh}`} data-kind={kind}>
+      <div className="tvtd-side tvtd-word" key={`word-${v.chosen}-${reads}`} data-kind={kind}>
         {kind === "secret" ? (
           named
         ) : (

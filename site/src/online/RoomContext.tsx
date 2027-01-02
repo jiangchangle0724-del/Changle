@@ -3,6 +3,8 @@ import type { Action, GameView, PenaltyEvent, RoomEvent, RoomView, ServerMsg, St
 import { clearIntent, isCode, keepTablePid, lastRoom, saveLastRoom, saveName, screenId, tablePid } from "./config";
 import { useAccount } from "../account/AccountContext";
 import { track } from "../lib/track";
+import { useStore } from "../store";
+import { penaltyHere } from "./penalty";
 import { keep } from "./same";
 import { TableClock } from "./now";
 import { RoomSocket, type Status, type Stop } from "./socket";
@@ -366,17 +368,24 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
     return roomRef.current?.seats.find((s) => s.id === pid)?.name ?? "?";
   }, []);
 
+  // (every game shows the penalty here in its own places: they all have it in this screen's language)
+  const { lang } = useStore();
+  const read = useMemo(() => {
+    const penalty = room ? penaltyHere(room, lang) : "";
+    return room && penalty !== room.penalty ? { ...room, penalty } : room;
+  }, [room, lang]);
+
   const value = useMemo<RoomApi>(
     () => ({
       code,
       me,
       screen,
       status,
-      room,
+      room: read,
       stopped,
       offset,
       now,
-      isHost: !!room && room.host === me,
+      isHost: !!read && read.host === me,
       act,
       g,
       stroke,
@@ -396,7 +405,7 @@ export function RoomProvider({ code, name, create, children, screen = false, gam
       drank,
       dismissPen,
     }),
-    [code, me, screen, status, room, stopped, offset, now, act, g, stroke, sendStroke, on, mute, sendBytes, bytesWaiting, onBytes, strokes, nameOf, reconnect, clock, leave, rename, pens, drank, dismissPen],
+    [code, me, screen, status, read, stopped, offset, now, act, g, stroke, sendStroke, on, mute, sendBytes, bytesWaiting, onBytes, strokes, nameOf, reconnect, clock, leave, rename, pens, drank, dismissPen],
   );
 
   return (

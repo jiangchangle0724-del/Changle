@@ -32,35 +32,39 @@ export type TuneHow = "solo" | "duel" | "all";
 export type GuestCard = Prompt & { guest: Guest; season?: Season };
 
 /** A song as the card and the list name it, and its colours on 一起跳's stage (games/party-server/src/shared/themes.ts). `cny`: a New Year song. */
-export type DanceSong = { name: T; by: string; a: string; b: string; neon: string; bpm: number; cny?: true };
-const song = (zh: string, en: string, by: string, bpm: number, a: string, b: string, neon: string, cny?: true): DanceSong => ({ name: { zh, en }, by, bpm, a, b, neon, ...(cny ? { cny } : {}) });
+export type DanceSong = { name: T; by: T; a: string; b: string; neon: string; bpm: number; cny?: true };
+/** (`by`: the singer, or 中文=English where they have a name in each: 国王游戏 writes them the same, data/kingDance.ts) */
+const song = (zh: string, en: string, by: string, bpm: number, a: string, b: string, neon: string, cny?: true): DanceSong => {
+  const [whoZh, whoEn = whoZh] = by.split("=");
+  return { name: { zh, en }, by: { zh: whoZh, en: whoEn }, bpm, a, b, neon, ...(cny ? { cny } : {}) };
+};
 /** The songs 一起跳 can lend, the ones everybody knows first. */
 export const DANCE_SONGS: Record<string, DanceSong> = {
   "song-gangnam-style": song("江南 Style", "Gangnam Style", "PSY", 132, "#ff5fa2", "#7a1f9e", "#7ff0ff"),
-  "song-yi-xiao-jiang-hu": song("科目三", "Kemusan", "一笑江湖", 130, "#ff6a3d", "#8f1030", "#ffe14a"),
-  "song-qi-cai-yang-guang": song("广播体操", "Morning Exercises", "七彩阳光", 130, "#7cc4ff", "#2a7a4f", "#ffd84a"),
-  "flash-step": song("闪身步", "Flash Step", "安徽花鼓灯", 126, "#ff5a45", "#6e0f2a", "#ffc23d"),
+  "song-yi-xiao-jiang-hu": song("科目三", "Kemusan", "一笑江湖=Yi Xiao Jiang Hu", 130, "#ff6a3d", "#8f1030", "#ffe14a"),
+  "song-qi-cai-yang-guang": song("广播体操", "Morning Exercises", "七彩阳光=Colorful Sunshine", 130, "#7cc4ff", "#2a7a4f", "#ffd84a"),
+  "flash-step": song("闪身步", "Flash Step", "安徽花鼓灯=Huagudeng", 126, "#ff5a45", "#6e0f2a", "#ffc23d"),
   "song-macarena": song("Macarena", "Macarena", "Los del Río", 103, "#22c9c0", "#6a2fb8", "#ffd23d"),
   "song-apt": song("APT.", "APT.", "ROSÉ & Bruno Mars", 149, "#ff7ab0", "#b3123f", "#ffe14a"),
-  "song-zui-xuan-min-zu-feng": song("最炫民族风", "Zui Xuan Min Zu Feng", "凤凰传奇", 127, "#2fd08f", "#0f5c7a", "#ffc83d"),
+  "song-zui-xuan-min-zu-feng": song("最炫民族风", "Zui Xuan Min Zu Feng", "凤凰传奇=Phoenix Legend", 127, "#2fd08f", "#0f5c7a", "#ffc83d"),
   "song-ymca": song("Y.M.C.A.", "Y.M.C.A.", "Village People", 127, "#ffb347", "#d8401f", "#7ff0ff"),
-  "song-hai-cao-wu": song("海草舞", "Seaweed Dance", "萧全", 128, "#2ed3d9", "#0f4fb8", "#b6e83a"),
-  "song-ai-ni": song("爱你", "Ai Ni", "王心凌", 100, "#7fd8ff", "#4a5bd8", "#ff9ec9"),
+  "song-hai-cao-wu": song("海草舞", "Seaweed Dance", "萧全=Sammy Chan", 128, "#2ed3d9", "#0f4fb8", "#b6e83a"),
+  "song-ai-ni": song("爱你", "Ai Ni", "王心凌=Cyndi Wang", 100, "#7fd8ff", "#4a5bd8", "#ff9ec9"),
   "song-gokuraku-jodo": song("极乐净土", "Gokuraku Jodo", "GARNiDELiA", 131, "#ff4f6d", "#5a1078", "#ffc83d"),
   "song-gentleman": song("Gentleman", "Gentleman", "PSY", 126, "#5b7bff", "#24126b", "#ff5fa2"),
   "song-uptown-funk": song("Uptown Funk", "Uptown Funk", "Bruno Mars", 115, "#ffc04a", "#b0286a", "#7ff0ff"),
   "song-waka-waka": song("Waka Waka", "Waka Waka", "Shakira", 127, "#ff8a3d", "#a81f4f", "#b6e83a"),
   "song-dynamite": song("Dynamite", "Dynamite", "BTS", 114, "#5fb4ff", "#5a2fd0", "#ffd23d"),
-  "song-gee": song("Gee", "Gee", "少女时代", 100, "#6fe8b6", "#1d7fc0", "#ff5fa2"),
+  "song-gee": song("Gee", "Gee", "少女时代=Girls' Generation", 100, "#6fe8b6", "#1d7fc0", "#ff5fa2"),
   "song-watch-me": song("Watch Me", "Watch Me", "Silentó", 140, "#9be03a", "#0f7d6b", "#ffe14a"),
   "song-cupid-shuffle": song("Cupid Shuffle", "Cupid Shuffle", "Cupid", 143.6, "#2ec3d9", "#1f3fa8", "#ffb82e"),
   "song-levitating": song("Levitating", "Levitating", "Dua Lipa", 103, "#b072ff", "#1f1a78", "#2ed3d9"),
   "song-cant-stop-the-feeling": song("Can't Stop the Feeling", "Can't Stop the Feeling", "Justin Timberlake", 113, "#5fc8ff", "#2a4fd8", "#ffd23d"),
   "song-ketchup": song("The Ketchup Song", "The Ketchup Song", "Las Ketchup", 92.5, "#ff7a4d", "#a3123a", "#ffd23d"),
-  "song-gong-xi-fa-cai": song("恭喜发财", "Gong Xi Fa Cai", "刘德华", 132, "#ff8a3d", "#b3101f", "#ffd24a", true),
-  "song-hao-yun-lai": song("好运来", "Hao Yun Lai", "祖海", 112, "#ffa24a", "#c21a3a", "#ffe08a", true),
-  "song-bai-xin-nian": song("拜新年", "Bai Xin Nian", "凤凰传奇", 106, "#ff7a6d", "#a3123f", "#ffd24a", true),
-  "song-huan-le-zhong-guo-nian": song("欢乐中国年", "Huan Le Zhong Guo Nian", "孙悦", 129.3, "#ff6d5a", "#8f1450", "#ffc83d", true),
+  "song-gong-xi-fa-cai": song("恭喜发财", "Gong Xi Fa Cai", "刘德华=Andy Lau", 132, "#ff8a3d", "#b3101f", "#ffd24a", true),
+  "song-hao-yun-lai": song("好运来", "Hao Yun Lai", "祖海=Zu Hai", 112, "#ffa24a", "#c21a3a", "#ffe08a", true),
+  "song-bai-xin-nian": song("拜新年", "Bai Xin Nian", "凤凰传奇=Phoenix Legend", 106, "#ff7a6d", "#a3123f", "#ffd24a", true),
+  "song-huan-le-zhong-guo-nian": song("欢乐中国年", "Huan Le Zhong Guo Nian", "孙悦=Sun Yue", 129.3, "#ff6d5a", "#8f1450", "#ffc83d", true),
 };
 
 /** What a drawing without a word is about (`own`), for everybody who is guessing. */

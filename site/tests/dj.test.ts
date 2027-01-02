@@ -1547,6 +1547,9 @@ class FakeYt {
 const seenBy = new Set<() => void>();
 const gw = globalThis as unknown as Record<string, unknown>;
 gw.window ??= globalThis;
+// (the line that comes back: tube.ts `online`)
+gw.addEventListener ??= () => {};
+gw.removeEventListener ??= () => {};
 gw.document ??= { createElement: () => ({ remove() {} }), head: { appendChild() {} }, visibilityState: "visible", addEventListener: (k: string, f: () => void) => k === "visibilitychange" && seenBy.add(f), removeEventListener: (_k: string, f: () => void) => seenBy.delete(f) };
 gw.YT = { Player: FakeYt };
 const until = async (fn: () => boolean, ms = 3000) => {

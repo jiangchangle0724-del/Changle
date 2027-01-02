@@ -1688,6 +1688,92 @@ test("truth: the table's own cards", () => {
   ({ seed, clock } = was);
 });
 
+test("truth: a card the table wrote, in both languages", () => {
+  type TV = Extract<GameView, { id: "truth" }>;
+  const was = { seed, clock };
+  const t = setup(4);
+  t.act("p0", { a: "start", game: "truth" });
+  const turn = (index: number, kind: string) => {
+    const pid = `p${index}`;
+    if (t.view<TV>("p0").phase === "card") t.g(t.view<TV>("p0").chosen!, "done");
+    t.act(t.view<TV>("p0").spinner, { a: "spin", scope: "truth", index, delta: 720, duration: 1 });
+    clock += 1200;
+    t.g(pid, "pick", { kind });
+    return t.view<TV>(pid);
+  };
+  // the phone it was written on sends its other half as soon as it has it, and nobody hears of it
+  const zh = "给左边的人唱一句生日歌", en = "Sing a line of the birthday song to the person on your left.";
+  t.g("p2", "add", { kind: "dare", text: zh });
+  const before = JSON.stringify(t.view<TV>("p0"));
+  t.g("p1", "too", { kind: "dare", text: zh, too: "Something else" });
+  t.g("p2", "too", { kind: "truth", text: zh, too: "Something else" });
+  t.g("p2", "too", { kind: "dare", text: zh, too: "给左边的人唱歌" });
+  t.g("p2", "too", { kind: "dare", text: zh, too: "" });
+  t.g("p2", "too", { kind: "dare", text: zh, too: en });
+  t.g("p2", "too", { kind: "dare", text: zh, too: "And now another" });
+  ok(JSON.stringify(t.view<TV>("p0")) === before, "what it says stays in the pile, whatever language it is in");
+  let v = turn(1, "dare");
+  ok(v.own === true && v.prompt?.zh === zh && v.prompt.en === en && v.wrote === "zh" && !v.bare, `everybody reads it in their own (${JSON.stringify(v.prompt)})`);
+  ok(JSON.stringify(t.view<TV>("p3").prompt) === JSON.stringify(v.prompt) && !JSON.stringify(v).includes('"by"'), "on every phone alike, and nobody is told who wrote it");
+  // written in English, and its phone couldn't: whoever was picked asks for it once the card is up
+  const text = "Who here would you call at 3 a.m. if you needed help moving a couch, and who would never pick up the phone?";
+  t.g("p3", "add", { kind: "truth", text });
+  v = turn(0, "truth");
+  ok(text.length > 100 && v.prompt?.en === text && v.prompt.zh === text && v.wrote === "en" && v.bare === true, `no other half yet: as it was typed, all of it (${v.prompt?.en.length} letters)`);
+  t.g("p1", "too", { kind: "truth", text, too: "凌晨三点要搬沙发，在座你会打给谁？" });
+  ok(t.view<TV>("p1").bare === true, "not from just anybody");
+  t.g("p0", "too", { kind: "truth", text, too: "凌晨三点要搬沙发，在座你会打给谁？谁绝对不接电话？" });
+  v = t.view<TV>("p2");
+  ok(v.prompt?.zh.startsWith("凌晨三点") && v.prompt.en === text && !v.bare, `and there it is, for everybody (${v.prompt?.zh})`);
+  // the phone it was written on may still be the one that brings it, and a name in it keeps its own letters
+  t.g("p1", "add", { kind: "dare", text: "学 小雨 走路" });
+  t.g("p0", "done");
+  v = turn(2, "dare");
+  ok(v.own === true && v.bare === true, "dealt before it has come");
+  t.g("p1", "too", { kind: "dare", text: "学 小雨 走路", too: "Walk like 小雨." });
+  ok(t.view<TV>("p2").prompt?.en === "Walk like 小雨.", "it comes a moment later");
+  // (in English, about somebody with a Chinese name)
+  t.eng.act("p3", { a: "rename", name: "小雨" });
+  t.g("p3", "add", { kind: "dare", text: "Kiss 小雨" });
+  t.g("p3", "too", { kind: "dare", text: "Kiss 小雨", too: "亲一下小雨。" });
+  v = turn(0, "dare");
+  ok(v.wrote === "en" && v.prompt?.en === "Kiss 小雨" && v.prompt.zh === "亲一下小雨。", `a Chinese name in it doesn't make it Chinese (${JSON.stringify(v.prompt)})`);
+  // nothing to put into words is never asked for
+  t.g("p1", "add", { kind: "truth", text: "??? 666 🔥" });
+  v = turn(3, "truth");
+  ok(v.own === true && !v.bare && v.prompt?.zh === v.prompt?.en, `no words, no other half (${v.prompt?.zh})`);
+  // a limit is read in both: it says a kiss in English, and its other half says so too
+  t.g("p0", "clearOwn");
+  t.g("p0", "add", { kind: "dare", text: "让右边的人在你额头上盖个章" });
+  t.g("p0", "too", { kind: "dare", text: "让右边的人在你额头上盖个章", too: "Let the person on your right kiss your forehead." });
+  t.g("p1", "limits", { list: ["touch"] });
+  v = turn(1, "dare");
+  ok(v.own === false, "whoever would rather not be kissed isn't dealt it");
+  // a room from before kept the card's words alone
+  const st = t.eng.d.game!.s as { own: unknown; prompt: unknown };
+  st.own = "学猫叫";
+  st.prompt = null;
+  v = t.view<TV>("p1");
+  ok(v.own === true && v.prompt?.zh === "学猫叫" && v.prompt.en === "学猫叫", "a game under way when this shipped carries on");
+  ({ seed, clock } = was);
+});
+
+test("a table's penalty, in the other language too", () => {
+  const t = setup(3);
+  const sent = () => t.eng.view("p1");
+  const both = { zh: "洗碗", en: "Do the dishes" };
+  t.act("p0", { a: "penalty", text: "洗碗" });
+  ok(sent().penalty === "洗碗" && sent().penaltyBoth === undefined, "as the host typed it");
+  t.act("p1", { a: "penalty", text: "洗碗", both });
+  ok(sent().penaltyBoth === undefined, "the host's alone");
+  t.act("p0", { a: "penalty", text: "洗碗", both: { zh: "扫地", en: "Sweep the floor" } });
+  ok(sent().penalty === "洗碗" && sent().penaltyBoth === undefined, "not another one's");
+  t.act("p0", { a: "penalty", text: "洗碗", both });
+  ok(sent().penalty === "洗碗" && sent().penaltyBoth?.en === "Do the dishes", "both languages, once the host's phone has them");
+  t.act("p0", { a: "penalty", text: "十个深蹲", both: 5 as never });
+  ok(sent().penalty === "十个深蹲" && sent().penaltyBoth === undefined, "another one starts without");
+});
+
 test("truth: 悄悄话, a whisper answered with a name and a coin", () => {
   type TV = Extract<GameView, { id: "truth" }>;
   const was = { seed, clock };
