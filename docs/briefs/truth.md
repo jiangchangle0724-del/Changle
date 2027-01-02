@@ -331,3 +331,6 @@
   查过：engine（新加一条把三首歌的每一种结局都走一遍）、truth、guests、king、tune、twenty、duration、tokens、rules、found、guard、one-sound；`guest.spec.ts` 十三条；`truth_check.py songs`；国王游戏自己的 `king_play_check.py`（一部手机、有电视）。看过：一部手机一个人、两个人、七个人、二十个人，320 到 844 宽，横着竖着，中英文，Safari 引擎；三部手机有电视、没有电视，六部手机，手机当大屏，电视半路才开，中途刷新，有人走了，半路停下。
   一桌现在能坐二十个人（同一天别的对话做的），串场跟着改了两处：画在座的人时，人一多最上面一排够不着；选搭档、选对手时脸排得密一点。320 宽的手机上《最后一个饺子》不再把 》 单独甩到下一行。
   上线（#2813，下午 2:32）以后在 changle.ca 上走过六遍：猜歌名一部手机、三部手机加电视、三部手机没有电视；画画和演戏在三部手机加电视上各又走了一遍；一部手机画在座的人。歌在这里放不出来（苹果的试听连不上），用的是一段假的，真的歌要在真手机上听。
+- 2027-01-01 晚上，自己写的题配上另一种语言（见「定过的事」，#2876，8:39 上线）。上线后在 changle.ca 上用真的翻译试了 36 条编的题和惩罚：左边、右边、对面、几秒都没翻错，念着也自然，`CARD_SYSTEM` 没再改。房间的消息现在几条合成一个数组发，自己写脚本听 `window.__room` 的要先认数组。
+- 2027-01-01 夜里，384 张新题（见「定过的事」）。查过的出处在 `docs/truth-world.md`（41 个网页），查不到的没写。测试和看图挑出来改掉的：读起来像点名座位的「旁边」、会被「每人底线」认错的字（揉、咬、耳朵）、特辣里没写「不想怎么办」的两张、以引号收尾的句子、断在词中间的换行（`truthRules.ts` 的 `KNOWN` 多了一排词）。
+  查过：engine、truth（新加：走心的题在每一档、过节和平常都匀着出）、guests、duration、tokens、rules、found、table-line、king、tune、twenty、punchline、wheel、guard、one-sound、ai-gloss；`truth_check.py` 的 warm（新）、world、single、small、online、feasts、guests、tongues、cards（平常和应景的每一张，三种手机大小，中英文）；命运转盘的卡片放最长的几张。真 iPhone 没试，英文没请母语的人看。
