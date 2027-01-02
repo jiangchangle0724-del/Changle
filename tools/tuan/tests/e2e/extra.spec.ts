@@ -36,7 +36,7 @@ async function groupOf(request: APIRequestContext, shop: { slug: string; id: str
 test("去结算 on a shop's page: what goes with the cart first, then checkout; back from either is the shop, and it comes once a cart", async ({ browser, request }) => {
   const w = word();
   const [oil, cream, band, bare] = [`甲油 ${w}`, `护手霜 ${w}`, `发圈 ${w}`, `没有图 ${w}`];
-  const { slug, name } = await shopOf(request, "salon", [oil, cream, band, bare], { 0: { section: "美甲" }, 1: { section: "美甲" }, 2: { section: "发饰", price: 500 }, 3: { section: "发饰", price: 400, photo: null } }, HERE);
+  const { slug, name } = await shopOf(request, "salon", [oil, cream, band, bare], { 0: { section: "美甲" }, 1: { section: "美甲" }, 2: { section: "发饰", price: 500, multi: { n: 2, pct: 50 } }, 3: { section: "发饰", price: 400, photo: null } }, HERE);
   const page = await phone(browser);
   await page.goto(`/tuan/s/${slug}`);
   await put(page, oil);
@@ -46,6 +46,7 @@ test("去结算 on a shop's page: what goes with the cart first, then checkout; 
   await expect(page.locator(".bar")).toContainText(name);
   // (another part's goods first; the one with no picture isn't there, nor the one that's in the cart)
   await expect(names(page)).toHaveText([band, cream]);
+  await expect(tile(page, band)).toContainText("第二件半价");
   await expect(page.locator(".extra-head")).toContainText("同一家店，一趟就拿齐。");
   await expect(on(page)).toHaveText("不用了，去结算");
   await still(page);

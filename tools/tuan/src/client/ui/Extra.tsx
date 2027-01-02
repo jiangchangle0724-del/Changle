@@ -12,7 +12,7 @@ import { fullName } from "../../engine/types";
 import { type Cart, claimedCoupons, most, photoUrl } from "../api";
 import { said, soldWords, t } from "../i18n";
 import { IconPlus, money, Price, priceSuffix, qtyText, SmallPicture, useDrawn, Was } from "./common";
-import { SpendNudge } from "./Deals";
+import { multiText, SpendNudge } from "./Deals";
 import { tick } from "./haptic";
 import { CheckoutHeader } from "./Offer";
 import { PicStepper } from "./PicStepper";
@@ -100,6 +100,7 @@ export function Extra({ page, goods, qtyOf, canMore, left, total, estimate, onLe
                   <Was price={item.price} compareAt={item.compareAt} />
                 </span>
                 {(item.ordered ?? 0) >= SOLD_SHOWN && <span class="good-sold">{t("soldTile", { n: soldWords(item.ordered ?? 0) })}</span>}
+                {item.multi && !out && <span class="item-tag item-tag-deal good-note">{multiText(item.multi)}</span>}
               </button>
               {!out && (
                 <div class="good-buy">
