@@ -565,8 +565,25 @@ on the board skips to the stamp, a second past it. Worst case, from the press to
 The server waits by the same sums (`beats.ts` `playMs`): computer teams decide nothing (a purchase, the
 end of their turn, the next throw) until the last token is down on every screen and what came of it is
 showing (`room.ts` `movedAt`), so two moves never play on top of each other, and nobody's turn comes,
-taking every camera over to them, while a computer's token is still walking. A computer's turn takes
-about 8 s. The waiting teams' question never comes sooner than 6 s after a throw.
+taking every camera over to them, while a computer's token is still walking. Its throw also waits for
+the thrower's own camera to be home after a person's move (`backAt`): begun under it, the dice were
+over before anybody saw them. The waiting teams' question never comes sooner than 6 s after a throw.
+
+**Computers don't keep people waiting** (2027-01-01). Alone against three of them, a person used to
+spend about 70% of a game watching: 15 to 17 s between two turns of their own as a rule, 140 at the
+worst. Now it's 10 (one in ten longer than 20, 45 at the worst).
+* A computer's throw is brisk (`Quick` 1 in `beats.ts`): a space still takes 230 ms or more, as
+  everybody's does; the dice, the pushes, the stamp and the pauses round the walk are shorter. It
+  thinks for 450 ms before a throw and 250 before it ends its turn (`botRoll`, `botEnd`).
+* **快进 · Fast forward**: while a computer is on turn, the big round button at the bottom is 快进 (the
+  host's phone, or the one phone everybody shares). On, a computer's whole throw is over in under a
+  second, a round of three in under three, until it's pressed again; from one game to the next. Nobody's
+  moves go quicker but the computers'. The roll event carries how quick it goes (`q`), so every screen
+  plays it in step with what the server waits for.
+* **An auction ends when nobody is left in it.** 不要了 (I'm out) on every phone; with no person left the
+  computers settle it at once at the price they would have got to; with nobody able to outbid the
+  leader it's going, going, gone in 1.1 s. Computers call a good part of the way to what they'd pay, in
+  tens, not ten at a time.
 
 * **One camera move at a time** (motion sickness). On a phone the table rests with the team's own
   token at 9 o'clock. Push in and pull out without turning. In between, the 3D camera follows a
@@ -1126,6 +1143,14 @@ site's own toys (`site/scripts/toy`), so the game looks like the rest of changle
   blue at its right taking turns 1.6 times a second for 1.6 s (well under three flashes a second),
   a siren, and then the gate (`JailFx`, 1.5 s on). In a move's ride over the board's far side, clear
   of the departures board; on a phone's throw that doesn't move and the big screen's under the dice.
+* **A city bought, on its island** (3D, the phone that bought it): the map goes over to the city's plate
+  on the islands in the middle, close (`NEW_CITY` in `ui/Board.tsx`), and half a second in the landmark
+  springs up out of it in a puff of sand and a crown of sparks in the team's colour, then the flag
+  beside it, with a sound that climbs as it grows (`sfx.grow`); two seconds, and back to the table. The
+  first-visit postcard leaves as the city is bought, so nothing is in front of it. A turn that passes
+  ends the look. Whatever is bought should be *seen*: it's the moment the money was for.
+* **Every space of a walk has its note** (`sfx.step`): up the five notes of the theme's own scale, the last
+  one the home note, so a throw is a little tune that ends where the token does.
 * **A city bought:** the owner's mark stamps down, its ink spreads out round it and sparks fly out of
   it, in the team's colour and gold; its chip comes down onto the board with its shadow coming in
   under it. **Mortgaged**, the chip turns over like a card and lies face down (ink on paper), and

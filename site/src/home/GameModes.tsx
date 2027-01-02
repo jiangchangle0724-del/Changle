@@ -1,4 +1,4 @@
-import { Bot, Gavel, RadioTower, Repeat, Send, Smartphone, Sparkles, Tv } from "lucide-react";
+import { Bot, Gavel, Moon, RadioTower, Repeat, Send, Smartphone, Sparkles, Tv } from "lucide-react";
 import { MemberMark } from "../account/MemberMark";
 import { HOW } from "../games/how";
 import type { GameMeta } from "../games/registry";
@@ -192,6 +192,16 @@ export function Modes({
           <span>
             <strong>{zh ? "一个人：你当裁判" : "Solo: be the judge"}</strong>
             <small><Clauses>{zh ? "三个人都说知道，只有一个没瞎编。五个词，两分钟" : "Three swear they know. One really does. Five words, two minutes"}</Clauses></small>
+          </span>
+        </button>
+      )}
+      {/* 接头暗号 for one: headquarters is the captain (party/passphrase/Solo.tsx) */}
+      {g.id === "passphrase" && (
+        <button type="button" className="mode-btn" onClick={() => (primeAudio(), go({ kind: "game", id: "passphrase", c: "solo" }))}>
+          <Moon size={22} />
+          <span>
+            <strong>{zh ? "一个人：今晚的案子" : "Solo: tonight's case"}</strong>
+            <small><Clauses>{zh ? "总部发电报，你来敲窗。每晚一个新案子，两三分钟" : "Headquarters wires the clues, you knock. A new case every night, two or three minutes"}</Clauses></small>
           </span>
         </button>
       )}

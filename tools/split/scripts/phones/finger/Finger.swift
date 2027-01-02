@@ -362,4 +362,48 @@ final class Finger: XCTestCase {
     say("14 a week later, by the link", "who they are", who.exists ? "asked again" : "still known", !who.exists && home.exists)
     picture("14 a week later, by the link")
   }
+
+  // ---------- an amount that is there already, changed (Steve, 2027-01-01: 扫了小票就没办法再改金额) ----------
+  // (in the friend's ledger: nothing of it is saved)
+
+  func test4Amount() throws {
+    let row = button("缆车票"), who = saying("你是哪一位")
+    try open(invitation, until: page.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '缆车票' OR label CONTAINS '你是哪一位'")).firstMatch)
+    if who.exists { button("小北").tap() }
+    XCTAssert(row.waitForExistence(timeout: 30))
+    sleep(3)
+    row.tap()
+    let five = page.buttons["5"].firstMatch
+    XCTAssert(five.waitForExistence(timeout: 20))
+    sleep(2)
+    say("40 an expense opened", "its amount", called("$258.00").exists ? "$258.00" : "not there", called("$258.00").exists)
+    five.tap()
+    sleep(1)
+    say("41 5 pressed on it", "it takes its place", called("$5").exists ? "$5" : "no", called("$5").exists)
+    page.buttons["删一位"].firstMatch.tap()
+    sleep(1)
+    say("41 and deleted again", "the amount", called("$258.00").exists ? "back" : "gone", called("$258.00").exists)
+    let pick = button("选中金额")
+    pick.tap()
+    sleep(1)
+    say("42 a finger on the amount", "picked, and nothing opens", "\(pick.value ?? "–")", "\(pick.value ?? "")" == "1" && !field("备注").exists)
+    picture("42 a finger on the amount")
+    for key in ["3", "0"] { page.buttons[key].firstMatch.tap() }
+    sleep(1)
+    say("43 and 30 typed", "the amount", called("$30").exists ? "$30" : "something else", called("$30").exists)
+
+    // a field in a sheet: what is there is picked as a finger comes to it, so what is typed takes its place
+    button("详情").tap()
+    let tax = field("税")
+    if !tax.waitForExistence(timeout: 8) { button("更多").tap(); _ = tax.waitForExistence(timeout: 8) }
+    type(in: tax, "5.25")
+    safari.typeText("\n")
+    sleep(2)
+    say("44 its tax, typed", "the field", text(tax), text(tax) == "5.25")
+    type(in: tax, "6")
+    say("45 come back to, and typed in", "the field", text(tax), text(tax) == "6")
+    picture("45 come back to, and typed in")
+    safari.typeText("\n")
+    sleep(2)
+  }
 }

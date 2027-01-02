@@ -50,6 +50,7 @@ import { anyones, COMES_IN, linesOfEach, PAID, whoPays, wordsOf as saidIn } from
 import { inRows, type Line } from "./pdfrows";
 import { linesOf, type PdfPage } from "./pdftext";
 import { reconcile, runningBalances } from "./reconcile";
+import { isTotals } from "./sums";
 import { lastFour, maskNumbers, tidy, wordsOf } from "./text";
 
 /**
@@ -747,7 +748,7 @@ function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonl
       const goesOn = banked && !closed && !columns.after && Math.abs(first.x - starts) <= DATE_SLACK * 2 && (at.end === null || near(at.end, 8));
       const rest = goesOn ? moneyOf(cells, columns, currency, decimal) : null;
       const label = plain(rest?.words ?? "");
-      if (!rest || TOTAL.test(label) || !/\p{L}/u.test(rest.words) || (rest.money.out && rest.money.in) || !Object.keys(rest.money).length) {
+      if (!rest || TOTAL.test(label) || isTotals(label) || !/\p{L}/u.test(rest.words) || (rest.money.out && rest.money.in) || !Object.keys(rest.money).length) {
         drop();
         at.last = null;
         continue;
@@ -942,6 +943,16 @@ function readLines(tabled: readonly (readonly Line[])[], laid: readonly (readonl
       const posted = days[row.dates.length === 2 && postedFirst ? 0 : row.dates.length - 1];
       const other = row.dates.length === 2 ? days[postedFirst ? 1 : 0] : undefined;
       const { amount, out, in: into, balance } = row.money;
+      // What adds the lines up is none of them, also with a day on it: it says so, or has money both ways. (Taken for one,
+      // it was all that came in less all that went out, over again.)
+      if (isTotals(row.words) || (out?.value && into?.value)) {
+        const label = plain(row.words);
+        // (its balance is the one under the balances: what the words beside it were first read with can be a sum)
+        if (balance && (isLabel(label, OPENING) || /^(?:opening|beginning) /.test(label))) openingSaid = balance;
+        else if (balance && (isLabel(label, CLOSING) || isTotals(row.words))) closingSaid = balance;
+        else if (!isTotals(row.words)) unread.push(wordsIn(row));
+        continue;
+      }
       if (!posted || (!amount && !out && !into)) {
         // A day that is no day, or one with no year where the statement gives none; or a line with a balance and no
         // amount ("Opening balance" set as a line of the table).

@@ -345,6 +345,18 @@ export function auctionLimit(s: GameState, p: number, style: Style): number {
   return Math.max(0, Math.floor(Math.min(value, budget)));
 }
 
+/**
+ * What a computer calls out with the price at `price` (0: no bid yet) and `limit` the most it would pay: not ten
+ * more each time but a good part of the way there, in tens, so an auction is a few calls and not twenty. `r`: a
+ * random number (0 to 1).
+ */
+export function callBid(price: number, limit: number, r: number): number {
+  const top = Math.floor(limit / 10) * 10;
+  const min = price === 0 ? 10 : price + 10;
+  const call = price === 0 ? top * (0.35 + 0.25 * r) : min + (top - min) * (0.2 + 0.35 * r);
+  return Math.max(min, Math.min(top, Math.round(call / 10) * 10));
+}
+
 /** A safe answer when a decision was invalid (or nobody answered in time). */
 export function fallbackAction(s: GameState, p: number, k: PendingKind): Action {
   const someoneElse = () => activePlayers(s).find((q) => q !== p);

@@ -105,7 +105,7 @@ export class Sparks {
   private r = rand(977);
   private c = new Color();
   /** For tests: how many bursts have gone off, of each kind. */
-  count = { pin: 0, coin: 0, shell: 0, stamp: 0, rocket: 0 };
+  count = { pin: 0, coin: 0, shell: 0, stamp: 0, rocket: 0, crown: 0 };
 
   constructor() {
     const geo = new BufferGeometry();
@@ -180,6 +180,24 @@ export class Sparks {
       this.put(x, 26 + r() * 10, z, Math.cos(a) * out, 240 + r() * 340, Math.sin(a) * out, 0.6 + r() * 0.5, 10 + r() * 8, 0.5, c);
     }
     this.count[of]++;
+    this.wrote();
+  }
+
+  /** Off a landmark as it springs up at (x, z): a crown of them from round its plate, in its owner's colour and
+   * gold. (The phone that bought it looks from close by: they start apart, each faint, or they'd be one
+   * white blot.) */
+  crown(x: number, z: number, color: Color) {
+    const r = this.r;
+    const n = 34;
+    for (let i = 0; i < n; i++) {
+      const a = ((i + r() * 0.7) / n) * Math.PI * 2;
+      const rim = 13 + r() * 9;
+      const out = 30 + r() * 95;
+      const c = i % 3 === 2 ? GOLD : this.c.copy(color).lerp(WHITE, 0.15 + r() * 0.3);
+      this.put(x + Math.cos(a) * rim, 8 + r() * 12, z + Math.sin(a) * rim, Math.cos(a) * out, 170 + r() * 230, Math.sin(a) * out, 0.6 + r() * 0.5, 4.5 + r() * 4.5, BURST + 0.45, c);
+    }
+    this.count.crown++;
+    this.points.visible = true;
     this.wrote();
   }
 

@@ -522,6 +522,11 @@ no street or town after it, a street no name before it, and a place that is only
   (`x-go-said`), and one past its time is made again. Never the owner's pages, the status, the
   preview. A kept page can be five minutes behind a publish. And each isolate keeps the list it read for a minute (`published`
   in `src/worker.ts`). A search looks through each event once (it took 9 of a request's 10 ms).
+- Robots (`src/robots.ts`, 1 January 2027): the page in every mix of its filters is a few hundred thousand
+  addresses of the same two weeks. robots.txt (`site/public/robots.txt`) lets robots read `/go/`, the weekend's
+  page, both in each language, and every event's own page; a program that says it's one and asks for a mix
+  anyway gets a 404 of one line, kept a day, before the list is read. What draws a link's picture in a chat
+  (Facebook, WhatsApp, Telegram and so on) gets the page: people pass filtered lists on.
 - Every answer goes out with `x-content-type-options: nosniff`, and every page with a
   Content-Security-Policy (`src/safety.ts`, 10 December 2026): its own scripts and styles (inline:
   ours are in the page, and Cloudflare adds its own), pictures from anywhere over https, the visitor

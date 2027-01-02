@@ -232,3 +232,5 @@ const DEBIT_CARD = / (?:VISA DEBIT|DEBIT VISA|MASTERCARD DEBIT|DEBIT MASTERCARD|
 export const namesACard = (hay: string): boolean => (CARD_NAMED.test(hay) || CARD_BY_C.test(hay)) && !DEBIT_CARD.test(hay);
 /** Do these words (folded, a space at either end), of money out of another account, say that a credit card was paid? */
 export const paysACard = (hay: string): boolean => namesACard(hay) && (CARD_PAYING.test(hay) || CARD_BY_C.test(hay)) && !isETransfer(hay);
+/** Do these words (folded, a space at either end) have a number that ends in the last digits of that account? */
+export const numbered = (hay: string, { last4, also = [] }: { last4?: string; also?: readonly string[] }): boolean => [last4, ...also].some((n) => n?.length === 4 && hay.includes(`${n} `));

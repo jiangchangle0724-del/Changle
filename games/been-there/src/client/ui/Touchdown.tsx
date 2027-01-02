@@ -58,6 +58,9 @@ const threwSince = (v: RoomView, land: Landing) => v.feed.some((f) => f.id > lan
 /** How long each shows (ms), and when its stamp comes down: the big screen's scene, a phone's postcard. */
 const SCENE = { all: 5200, stamp: 3000 };
 export const POSTCARD = { all: 4200, stamp: 620 };
+/** The table has moved on: a postcard that has been up this long makes way, in `away` (ms): for another team's
+ * turn, or for the city's landmark coming up as it's bought (ui/Board.tsx boughtHere). */
+const ENOUGH = { shown: 1900, bought: 900, away: 300 };
 
 export function Touchdown({ v, big, after, busy }: { v: RoomView; big?: boolean; after?: number; busy?: boolean }) {
   const land = latestStamp(v, big ? null : v.you.seats);
@@ -65,6 +68,8 @@ export function Touchdown({ v, big, after, busy }: { v: RoomView; big?: boolean;
   const seen = useRef(land?.id ?? 0);
   const timers = useRef<number[]>([]);
   const [show, setShow] = useState<Landing | null>(null);
+  const since = useRef(0);
+  const [away, setAway] = useState(false);
   /** The landing whose scene or postcard is on, or on its way. */
   const playing = useRef<Landing | null>(null);
   // The newest view, for the timers below.
@@ -114,6 +119,8 @@ export function Touchdown({ v, big, after, busy }: { v: RoomView; big?: boolean;
     later(lead, () => {
       // The game moved on while the dice were up (a clock came up, or the team threw again): no scene.
       if (busyNow.current || inTheWay(latest.current) || threwSince(latest.current, land)) return stop();
+      since.current = performance.now();
+      setAway(false);
       setShow(land);
       if (big) sfx.cabin();
     });
@@ -138,6 +145,18 @@ export function Touchdown({ v, big, after, busy }: { v: RoomView; big?: boolean;
     if (rolledAgain && playing.current?.id === show?.id) stop();
   }, [rolledAgain]);
 
+  // (a postcard: the turn has passed, and what the next team does isn't to be played behind it)
+  const passed = !big && !!show && v.game?.s.turn !== show.seat;
+  const bought = !big && !!show && v.feed.some((f) => f.id > show.id && f.t === "game" && ((f.e.t === "buy" && f.e.p === show.seat) || (f.e.t === "auction" && f.e.winner === show.seat)));
+  useEffect(() => {
+    if (!passed && !bought) return;
+    const id = window.setTimeout(() => {
+      setAway(true);
+      timers.current.push(window.setTimeout(stop, ENOUGH.away));
+    }, Math.max(0, since.current + (bought ? ENOUGH.bought : ENOUGH.shown) - performance.now()));
+    return () => clearTimeout(id);
+  }, [passed, bought, show?.id]);
+
   // (Gone in the same frame as the new dice or the clock, not one frame later.)
   if (!show || rolledAgain || clocked) return null;
   const city = CITIES.find((c) => c.id === show.city);
@@ -151,7 +170,7 @@ export function Touchdown({ v, big, after, busy }: { v: RoomView; big?: boolean;
   const say = hello?.say[lang];
   if (!big)
     return (
-      <div class="postcard" key={show.id} role="dialog" aria-label={tx(city.name)} onClick={stop} style={{ "--life": `${POSTCARD.all}ms`, "--stamp": `${POSTCARD.stamp}ms` }}>
+      <div class={`postcard${away ? " away" : ""}`} key={show.id} role="dialog" aria-label={tx(city.name)} onClick={stop} style={{ "--life": `${POSTCARD.all}ms`, "--stamp": `${POSTCARD.stamp}ms` }}>
         <div class="pc-pic poster">
           <CityPoster id={city.id} />
         </div>
