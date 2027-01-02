@@ -23,7 +23,14 @@ it("a good with options comes once; one that's in the cart already, by another o
 it("none that can't be had on a day all of the cart can", () => {
   const weekend = { ...dumplings, days: [5, 6] };
   const shelf = [{ ...good("周一的汤", "汤", 500), days: [0] }, { ...good("周末的汤", "汤", 500), days: [6] }, good("天天有的汤", "汤", 500)];
-  expect(names(goesWith([weekend], shelf, 8))).toEqual(["周末的汤", "天天有的汤"]);
+  expect(names(goesWith([weekend], shelf, 8))).toEqual(["天天有的汤", "周末的汤"]);
+});
+
+it("what's had on only some of the cart's days comes after what's had on all of them", () => {
+  const shelf = [{ ...good("周六的汤", "汤", 500, { ordered: 90 }), days: [6] }, good("凉菜", "小菜", 9900), { ...good("周末的饼", "小菜", 300), days: [0, 6] }];
+  expect(names(goesWith([dumplings], shelf, 8))).toEqual(["凉菜", "周六的汤", "周末的饼"]);
+  // (a cart that's for the weekend already loses nothing by what's had all weekend)
+  expect(names(goesWith([{ ...dumplings, days: [0, 6] }], shelf, 8))).toEqual(["周末的饼", "凉菜", "周六的汤"]);
 });
 
 // 结算前再看看 (T249), and the cart's own row: the goods with what an order takes at least of them, and a picture

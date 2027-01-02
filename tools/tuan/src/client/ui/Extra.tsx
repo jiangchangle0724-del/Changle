@@ -5,6 +5,7 @@
 import { useEffect, useState } from "preact/hooks";
 import type { OfferPage, PublicItem } from "../../api";
 import { extrasFor } from "../../engine/also";
+import { timesFor } from "../../engine/days";
 import { fillGoal } from "../../engine/deals";
 import { SOLD_SHOWN } from "../../engine/hot";
 import { LINES_MAX, priceCart } from "../../engine/order";
@@ -12,6 +13,7 @@ import { fullName } from "../../engine/types";
 import { type Cart, claimedCoupons, most, photoUrl } from "../api";
 import { said, soldWords, t } from "../i18n";
 import { IconPlus, money, Price, priceSuffix, qtyText, SmallPicture, useDrawn, Was } from "./common";
+import { dayAsked, daysOf } from "./Days";
 import { multiText, SpendNudge } from "./Deals";
 import { tick } from "./haptic";
 import { CheckoutHeader } from "./Offer";
@@ -41,7 +43,14 @@ export function extrasOf(page: OfferPage, cart: Cart): string[] {
   // (what comes off next counts where it's near: short of it by no more than there is in the cart)
   const goal = fillGoal(page.deals, page.coupons, claimedCoupons(page.offer.id), left);
   const need = goal && goal.need <= left ? goal.need : null;
-  const shelf = page.items.filter((item) => !cart[item.id] && item.price > 0 && most(item, 0) >= Math.max(item.least, item.step));
+  // (where a time is booked: had on a day the cart can be, or on the one that was picked over the shop's goods)
+  const cartDays = page.slots && timesFor(page.slots, lines.map(({ item, qty }) => ({ ...item, want: qty })));
+  const asked = cartDays?.filter(({ day }) => day === dayAsked(page.shop.slug));
+  const days = asked?.length ? asked : cartDays;
+  const shelf = page.items.filter((item) => {
+    const want = Math.max(item.least, item.step);
+    return !cart[item.id] && item.price > 0 && most(item, 0) >= want && (!days || timesFor(days, [{ ...item, want }]).length > 0);
+  });
   return extrasFor(lines.map(({ item }) => item), shelf, need).map(({ id }) => id);
 }
 
@@ -100,6 +109,8 @@ export function Extra({ page, goods, qtyOf, canMore, left, total, estimate, onLe
                   <Was price={item.price} compareAt={item.compareAt} />
                 </span>
                 {(item.ordered ?? 0) >= SOLD_SHOWN && <span class="good-sold">{t("soldTile", { n: soldWords(item.ordered ?? 0) })}</span>}
+                {/* (哪几天有: with it, the order is for one of those) */}
+                {item.days && <span class="hint good-when">{daysOf(item)}</span>}
                 {item.multi && !out && <span class="item-tag item-tag-deal good-note">{multiText(item.multi)}</span>}
               </button>
               {!out && (

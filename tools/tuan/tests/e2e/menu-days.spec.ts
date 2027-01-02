@@ -298,3 +298,35 @@ test("今天已经开始了：先写的是每天的时间，选了今天，两�
   const from = /(\d\d:\d\d)–23:45/.exec(await when.innerText())![1];
   await expect(page.locator(".dock-when")).toContainText(`今天 ${from}–23:45`);
 });
+
+test("the page before checkout (T249): what's had on some days only says which, and comes last; with a day picked over the goods, it's what that day has", async ({ browser, request }) => {
+  const SIDE = "凉拌黄瓜";
+  const { slug, id } = await shopOf(request, "kitchen", [SOUP, RICE, PORK, SIDE], { 0: { days: [2, 4] }, 1: { days: [0, 6] } }, { slots: HOURLY });
+  const { label } = await dayOn(request, id, [2, 4]);
+  const page = await phone(browser);
+  await page.goto(`/tuan/s/${slug}`);
+  const shown = page.locator(".extra-goods .good-name");
+  const go = async () => {
+    await tile(page, PORK).getByRole("button", { name: `加一份 ${PORK}` }).click();
+    await page.locator(".dock").getByRole("link", { name: "去结算" }).click();
+  };
+  await go();
+  await expect(shown).toHaveText([SIDE, SOUP, RICE]);
+  await expect(page.locator(".extra-goods > li")).toContainText(["凉拌黄瓜", "周二、周四有", "周六、周日有"]);
+  await expect(page.locator(".extra-goods > li").first()).not.toContainText("有");
+  await fits(page, "the page before checkout, some of it had on some days");
+  // the cart says it of the same goods
+  await page.goBack();
+  await page.locator(".dock-cart").click();
+  await expect(page.locator(".fill-good")).toContainText(["凉拌黄瓜", "周二、周四有", "周六、周日有"]);
+  await fits(page, "the cart, with what goes with it on some days");
+  await page.goBack();
+  // a day picked there, and the cart begun again: what's had at the weekend isn't for it
+  await tile(page, PORK).getByRole("button", { name: `1 · 改数量 ${PORK}` }).or(tile(page, PORK).getByRole("button", { name: `减少 ${PORK}` })).first().click();
+  const less = tile(page, PORK).getByRole("button", { name: `减少 ${PORK}` });
+  if (await less.count()) await less.click();
+  await expect(page.locator(".dock")).toHaveCount(0);
+  await days(page).getByRole("button", { name: label, exact: true }).click();
+  await go();
+  await expect(shown).toHaveText([SIDE, SOUP]);
+});
