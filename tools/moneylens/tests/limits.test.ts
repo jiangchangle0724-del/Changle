@@ -124,6 +124,46 @@ test("a sign-in starts at this origin's own page: a browser sent to /enter from 
   assert.equal((await get("/")).status, 200);
 });
 
+test("the main site's own page is told a nonce at a press there, and nobody else is: no cookie for them, and no word a browser would pass on", async () => {
+  const { default: entry } = await worker;
+  const HOME = "https://changle.ca";
+  const knock = async (vars: Record<string, string>, headers: Record<string, string>, method = "POST") => {
+    const { asked, env } = await served(vars);
+    const answer = await entry.fetch(new Request(`${ORIGIN}/knock`, { method, headers }), env);
+    assert.deepEqual(asked, [], "it asks nothing of anybody");
+    return { status: answer.status, said: (await answer.json()) as { ok: boolean; why?: string; nonce?: string }, cookies: answer.headers.getSetCookie(), open: [...answer.headers].filter(([name]) => name.startsWith("access-control-")), headers: answer.headers };
+  };
+  const nonces = new Set<string>();
+  for (const headers of [{ Origin: HOME, "Sec-Fetch-Site": "same-site" }, { Origin: HOME }] as Record<string, string>[]) {
+    const { status, said, cookies, open, headers: all } = await knock(OPEN, headers);
+    assert.equal(status, 200);
+    assert.match(said.nonce!, /^[A-Za-z0-9_-]{43}$/);
+    assert.deepEqual(said, { ok: true, nonce: said.nonce });
+    // the same nonce in this origin's cookie, out of any script's reach
+    assert.deepEqual(cookies, [`__Host-ml-n=${said.nonce}; Max-Age=300; Path=/; Secure; HttpOnly; SameSite=Strict`]);
+    assert.deepEqual(open, [["access-control-allow-credentials", "true"], ["access-control-allow-origin", HOME]], "one origin, written out");
+    assert.deepEqual([all.get("Vary"), all.get("Cache-Control")], ["Origin", "no-store, no-transform"]);
+    nonces.add(said.nonce!);
+  }
+  assert.equal(nonces.size, 2, "a new one each time");
+  for (const headers of [
+    {}, { Origin: ORIGIN }, { Origin: "null" }, { Origin: "https://elsewhere.example" }, { Origin: "http://changle.ca" }, { Origin: "https://rooms.changle.ca" }, { Origin: "https://changle.ca.elsewhere.example" }, { Origin: `${HOME}:8443` }, { Origin: `${HOME}/` },
+    { Origin: HOME, "Sec-Fetch-Site": "cross-site" }, { Origin: HOME, "Sec-Fetch-Site": "same-origin" }, { Origin: HOME, "Sec-Fetch-Site": "none" }, { Origin: HOME, "Sec-Fetch-Site": "" }, { Referer: `${HOME}/tools` },
+  ] as Record<string, string>[]) {
+    const { status, said, cookies, open } = await knock(OPEN, headers);
+    assert.deepEqual([status, said, cookies, open], [403, { ok: false, why: "origin" }, [], []], JSON.stringify(headers));
+  }
+  for (const method of ["GET", "PUT", "OPTIONS"]) {
+    const { status, cookies, open, headers } = await knock(OPEN, { Origin: HOME, "Access-Control-Request-Method": "POST" }, method);
+    assert.deepEqual([status, headers.get("Allow"), cookies, open], [405, "POST", [], []], method);
+  }
+  // shut: nobody
+  assert.deepEqual(await knock({ GATE: "closed" }, { Origin: HOME }).then(({ status, said, cookies }) => [status, said.why, cookies]), [403, "closed", []]);
+  // and it lets nobody into anything else: every other way in still wants this origin's own word
+  const { post } = await served(OPEN);
+  for (const path of ["/api/session", "/api/vault", "/api/sync/pull"]) assert.deepEqual((await post(path, { Origin: HOME, Cookie: `__Host-ml-n=${NONCE}; ${session(A)}` })).slice(0, 2), [403, "origin"], path);
+});
+
 test("a trade that asks nobody is not counted", async () => {
   const { asked, trade, post } = await served(OPEN);
   assert.deepEqual((await post("/api/session", {}, JSON.stringify({ code: CODE }))).slice(0, 2), [400, "no-nonce"]);
