@@ -10,7 +10,7 @@ const SITE = "https://changle.ca";
 const TYPES: Record<string, string> = { ".js": "text/javascript", ".css": "text/css", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png", ".jpg": "image/jpeg" };
 const dist = join(import.meta.dirname, "../../dist");
 
-async function atHome(page: Page, broken = "") {
+async function atHome(page: Page, broken = "", path = "/") {
   const told: Record<string, string>[] = [];
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "webdriver", { get: () => false });
@@ -31,7 +31,7 @@ async function atHome(page: Page, broken = "") {
       return route.fulfill({ status: 404, body: "" });
     }
   });
-  await page.goto(SITE + "/");
+  await page.goto(SITE + path);
   await expect(page.locator(".party")).toBeVisible();
   const load = () => page.evaluate(() => {
     const s = document.createElement("script");
@@ -55,6 +55,13 @@ test("an error in the site's own code is told of, once, without what anybody typ
   expect(told[0].s.split("\n")[0]).toMatch(/^at dealCards \(\/assets\/broken-AbCd1234\.js:2:\d+\)$/);
   expect(told[0].v).toMatch(/^[\w-]{8}$/);
   expect(told[0].b).toMatch(/^\w+( \d+)? Chrome \d+$/);
+});
+
+test("brought here by a copy of the site, it tells at which address that was, and puts its own right", async ({ page }) => {
+  const { told } = await atHome(page, "", "/?from=xhs&copy=copy.example");
+  await expect.poll(() => told.length).toBe(1);
+  expect(told[0]).toMatchObject({ k: "copy", m: "copy.example", s: "", w: "home" });
+  expect(page.url()).toBe(SITE + "/");
 });
 
 test("trouble from before the first paint is told of too, and a page left on purpose is not one the phone closed", async ({ page }) => {
