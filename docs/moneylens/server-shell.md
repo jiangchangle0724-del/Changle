@@ -138,13 +138,13 @@ never an earlier one than the last it used.
 
 ## The inbox's ways in (IMP-10, assessment 1.33)
 
-- `POST /inbox`: a PDF from the iPhone share sheet. No cookie and no Origin: the inbox's secret comes as
-  `Authorization: Bearer`, the file as the body (`application/pdf`, at most 4 MB, starting `%PDF-`), its name as
-  `X-Name`. Counted by the address limiter (`ASKS`) before the registry finds whose the secret is (by its SHA-256);
+- `POST /inbox`: a statement from the iPhone share sheet. No cookie and no Origin: the inbox's secret comes as
+  `Authorization: Bearer`, the file itself as the body (at most 4 MB; a PDF, OFX, CSV, QIF, Excel or zip file by its first
+  bytes, whatever type the phone gives it; `isStatement`), its name as `X-Name`. Counted by the address limiter (`ASKS`) before the registry finds whose the secret is (by its SHA-256);
   then that account's object seals and keeps it (`VaultDO.inboxDrop`). 201 when taken; 401 no inbox, 413, 415, 429
   otherwise.
 - `email`: Cloudflare Email Routing hands the Worker messages for `money+<secret>@changle.ca` (subaddressing, and a
-  rule for `money@changle.ca`; runbooks.md). The same lookup, then up to five PDFs to the same `inboxDrop`; a message
+  rule for `money@changle.ca`; runbooks.md). The same lookup, then up to five statements to the same `inboxDrop`; a message
   with nothing taken is rejected with a plain reason.
 - Session actions, all needing the vault open: `inbox`, `inbox/start`, `inbox/stop`, `inbox/get`, `inbox/delete`.
 

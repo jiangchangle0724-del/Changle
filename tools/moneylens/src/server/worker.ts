@@ -65,9 +65,9 @@ import { accountChanged, accountGone, signInHere, tradeCode, type Doors, type En
 import { configOf, listed, NOTICE, type Config, type Settings } from "./gate";
 import { disclosure } from "./disclosure";
 import { accountsAfter, closingSeen, countAccounts, forgetAccount, forgetClosing, foundAgain, inboxFind, inboxForget, inboxSet, missingSince, noteAccount, noteMissing, registryTables, serverKey, setStamp, stampOf } from "./registry";
-import { canTake, expireDrops, forgetInbox, inboxKey, INBOX, nextExpiry, putDrop } from "./inbox";
-import { FROM_CHARS, inboxHash, isPdf, NAME_CHARS, sealDrop, type Via } from "../core/inbox-seal";
-import { pdfsIn } from "./mailin";
+import { canTake, expireDrops, forgetInbox, inboxKey, INBOX, isStatement, nextExpiry, putDrop } from "./inbox";
+import { FROM_CHARS, inboxHash, NAME_CHARS, sealDrop, type Via } from "../core/inbox-seal";
+import { statementsIn } from "./mailin";
 import { sweep, windDown, type SweepDoors, type Swept } from "./sweep";
 import { addressKey, fromOurOrigin, isAccount, labelOf, noCookie, NONCE_COOKIE, nonceCookie, readNonce, readSession, SESSION_COOKIE, sessionCookie } from "./request";
 import { hashOf, newToken } from "./sessions";
@@ -368,19 +368,19 @@ const turnAway = (message: ForwardableEmailMessage, why: string): void => messag
 const MAIL_SAYS: Readonly<Record<string, string>> = {
   closed: "MoneyLens is not taking statements now.",
   "no-inbox": "There is no MoneyLens inbox at this address.",
-  "too-big": "Each PDF can be at most 4 MB.",
+  "too-big": "Each file can be at most 4 MB.",
   full: "This MoneyLens inbox is full. Import or delete what is waiting first.",
   "too-many": "This MoneyLens inbox has taken enough statements for today. Please try again tomorrow.",
-  "not-pdf": "MoneyLens takes PDF statements only. Attach the statement as a PDF.",
+  "not-statement": "MoneyLens takes statements as PDF, Excel, CSV, OFX (QFX, QBO) or QIF files, or in a zip. Attach one of those. Photos and screenshots are chosen in the app itself.",
   later: "MoneyLens is taking too many messages just now. Please try again in a few minutes.",
 };
 /** The largest message read: five statements of 4 MB, as base64, with room for the rest of the message. */
 const MAIL_MAX = 30 * 1024 * 1024;
-/** At most so many PDFs are taken from one message. */
+/** At most so many files are taken from one message. */
 const MAIL_FILES = 5;
 
 /**
- * A message to `money+<secret>@changle.ca` (Email Routing's subaddressing, to the rule for `money@`): each PDF
+ * A message to `money+<secret>@changle.ca` (Email Routing's subaddressing, to the rule for `money@`): each statement
  * attached goes to its owner's inbox. Null when one was taken, or what the
  * sender is told. Nothing of the message is logged: not who sent it, its subject, or its files' names (OBS-1).
  */
@@ -396,16 +396,16 @@ async function mailIn(message: ForwardableEmailMessage, env: Env): Promise<strin
   if (!isLimiter(env.ASKS) || !(await withinKey(env.ASKS, "inbox-mail"))) return MAIL_SAYS.later!;
   const account = await registryOf(env).inboxFind(hash);
   if (!account || !listed(config.gate, account)) return MAIL_SAYS["no-inbox"]!;
-  // (whether a file would come in, asked before the message is read and its PDFs taken out)
+  // (whether a file would come in, asked before the message is read and its files taken out)
   const room = await env.VAULTS.get(env.VAULTS.idFromName(account)).inboxRoom(hash);
   if (room !== "ok") return MAIL_SAYS[room] ?? MAIL_SAYS["no-inbox"]!;
-  const { from: said, pdfs } = await pdfsIn(await new Response(message.raw).arrayBuffer(), MAIL_FILES);
+  const { from: said, files } = await statementsIn(await new Response(message.raw).arrayBuffer(), MAIL_FILES);
   const from = (said || message.from).slice(0, FROM_CHARS);
-  if (pdfs.length === 0) return MAIL_SAYS["not-pdf"]!;
+  if (files.length === 0) return MAIL_SAYS["not-statement"]!;
   const vault = env.VAULTS.get(env.VAULTS.idFromName(account));
   let taken = 0, why = "";
-  for (const pdf of pdfs) {
-    const took = await vault.inboxDrop({ hash, via: "email", from, name: pdf.name, bytes: pdf.bytes });
+  for (const file of files) {
+    const took = await vault.inboxDrop({ hash, via: "email", from, name: file.name, bytes: file.bytes });
     if (took === "taken") taken++;
     else why ||= took;
   }
@@ -414,9 +414,13 @@ async function mailIn(message: ForwardableEmailMessage, env: Env): Promise<strin
 
 const registryOf = (env: Env) => env.REGISTRY.get(env.REGISTRY.idFromName("registry"));
 
+/** What a Shortcut sends when its request's body is set to anything but the file itself. */
+const NOT_A_FILE = /^(?:multipart\/|application\/(?:json|x-www-form-urlencoded)$|text\/html$)/;
+
 /**
- * `POST /inbox`: a statement from a phone's share sheet. The body is the PDF itself; the secret comes as
+ * `POST /inbox`: a statement from a phone's share sheet. The body is the file itself; the secret comes as
  * `Authorization: Bearer <secret>`, and the file's name, if sent, as `X-Name` (percent-encoded). No cookie, no Origin.
+ * What the file is, its bytes say: a phone calls the same file by one type today and another tomorrow.
  */
 async function inboxPost(request: Request, env: Env, config: Config): Promise<Response> {
   if (request.method !== "POST") return reply(405, JSON.stringify({ ok: false, why: "post-only" }), `${JSON_TYPE}; charset=utf-8`, [], { Allow: "POST" });
@@ -426,7 +430,7 @@ async function inboxPost(request: Request, env: Env, config: Config): Promise<Re
   const hash = await inboxHash(secret);
   if (!hash) return refuse(401, "no-inbox");
   const type = (request.headers.get("Content-Type") ?? "").split(";")[0]!.trim().toLowerCase();
-  if (type !== "application/pdf" && type !== BYTES_TYPE) return refuse(415, "content-type");
+  if (NOT_A_FILE.test(type)) return refuse(415, "content-type");
   const length = lengthOf(request);
   if (length !== null && length > INBOX.fileBytes) return refuse(413, "too-big");
   // (from here the request asks the registry: counted first, by the address it came from)
@@ -435,12 +439,12 @@ async function inboxPost(request: Request, env: Env, config: Config): Promise<Re
   if (!account || !listed(config.gate, account)) return refuse(401, "no-inbox");
   const bytes = await bodyAtMost(request, INBOX.fileBytes);
   if (bytes === null) return refuse(413, "too-big");
-  if (!isPdf(bytes)) return refuse(415, "not-pdf");
+  if (!isStatement(bytes)) return refuse(415, "not-statement");
   let name = "";
   try { name = decodeURIComponent(request.headers.get("X-Name") ?? ""); } catch { name = ""; }
   const took = await env.VAULTS.get(env.VAULTS.idFromName(account)).inboxDrop({ hash, via: "shortcut", name, bytes });
   if (took === "taken") return json(201, { ok: true });
-  return refuse(took === "no-inbox" ? 401 : took === "too-big" ? 413 : took === "not-pdf" ? 415 : took === "closed" ? 403 : 429, took);
+  return refuse(took === "no-inbox" ? 401 : took === "too-big" ? 413 : took === "not-statement" ? 415 : took === "closed" ? 403 : 429, took);
 }
 
 /** The body, read up to `most` bytes; null past that (a body may say no length, or a wrong one). */
@@ -491,7 +495,7 @@ export class VaultDO extends DurableObject<Env> {
    * From the Worker: a statement sent to this person's inbox (`/inbox` or email), with the hash of the secret it came
    * with. Sealed here before anything is kept; what was checked before sealing is checked again after (inbox.ts).
    */
-  async inboxDrop(drop: { hash: string; via: Via; from?: string; name?: string; bytes: Uint8Array }): Promise<"taken" | "closed" | "no-inbox" | "too-big" | "full" | "too-many" | "not-pdf"> {
+  async inboxDrop(drop: { hash: string; via: Via; from?: string; name?: string; bytes: Uint8Array }): Promise<"taken" | "closed" | "no-inbox" | "too-big" | "full" | "too-many" | "not-statement"> {
     const config = configOf(this.env);
     if (!config || config.gate.mode === "closed") return "closed";
     const db = dbOf(this.ctx.storage);
@@ -502,7 +506,7 @@ export class VaultDO extends DurableObject<Env> {
     if (!key) return "no-inbox";
     const first = canTake(db, drop.hash, drop.bytes.length, now);
     if (first) return first;
-    if (!isPdf(drop.bytes)) return "not-pdf";
+    if (!isStatement(drop.bytes, drop.via === "email" ? drop.name ?? "" : undefined)) return "not-statement";
     const id = newId();
     const name = drop.name?.replace(/[\u0000-\u001f\u007f]/g, "").slice(0, NAME_CHARS) || undefined;
     const from = drop.from?.replace(/[\u0000-\u001f\u007f]/g, "").slice(0, FROM_CHARS) || undefined;

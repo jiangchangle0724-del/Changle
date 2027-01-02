@@ -4,16 +4,19 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { base64url, newId } from "../src/core/ids";
 import { inboxHash, isInboxToken, isPdf, newInboxToken, openDrop, sealDrop, type DropHead } from "../src/core/inbox-seal";
-import { canTake, deleteDrops, getDrop, INBOX, inboxKey, listDrops, nextExpiry, putDrop, startInbox, stopInbox, expireDrops } from "../src/server/inbox";
+import { canTake, deleteDrops, getDrop, INBOX, inboxKey, isStatement, listDrops, nextExpiry, putDrop, startInbox, stopInbox, expireDrops } from "../src/server/inbox";
 import { inboxFind, inboxForget, inboxSet, registryTables } from "../src/server/registry";
-import { pdfsIn } from "../src/server/mailin";
-import { addressOf } from "../src/app/inbox";
+import { statementsIn } from "../src/server/mailin";
+import { addressOf, nameOf } from "../src/app/inbox";
 import { sqlite } from "./sqlremote";
 import { readFileSync } from "node:fs";
 import { finishInboxStart, signIn } from "../src/server/account";
 import { configOf } from "../src/server/gate";
 import { hashOf, newToken } from "../src/server/sessions";
 import { accountWays, request } from "./accounthelp";
+import { alipayFile, wechatFile, type Row } from "./walletsamples";
+import { oldWorkbook } from "./oldbook";
+import { excelDay, zipOf } from "./workbook";
 
 const CURVE = { name: "ECDH", namedCurve: "P-256" } as const;
 const PDF = new TextEncoder().encode("%PDF-1.4\n% invented statement for a test\n%%EOF\n");
@@ -151,8 +154,57 @@ test("the registry finds whose a secret is: one per account, never another's, ne
   assert.ok(inboxSet(db, three, "uinvented2"));
 });
 
-test("a message: the PDFs attached, by their bytes, and who it is from", async () => {
-  const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64");
+const words = (text: string) => new TextEncoder().encode(text);
+const ROWS: Row[] = [{ at: "2026-12-22 16:48:09", kind: "商户消费", who: "编造的咖啡店", what: "拿铁", way: "支出", yuan: 25.5 }];
+/** One of each kind of file the app reads, as banks and payment apps make them; everything in them is invented. */
+const READ: [name: string, bytes: Uint8Array][] = [
+  ["november.pdf", PDF],
+  ["november.csv", words("Date,Description,Amount\n2026-11-02,INVENTED SHOP,-4.50\n")],
+  ["支付宝交易明细(20261201-20261224).csv", alipayFile(ROWS)], // (in GBK, with a page of words before the table)
+  ["november.ofx", words("OFXHEADER:100\nDATA:OFXSGML\n\n<OFX></OFX>")],
+  ["november.qfx", words('<?xml version="1.0"?><?OFX OFXHEADER="200"?><OFX></OFX>')],
+  ["november.tsv", words("Date\tDescription\tAmount\n2026-11-02\tINVENTED SHOP\t-4.50\n")],
+  ["november.qif", words("!Type:CCard\nD11/02/2026\nT-4.50\nPINVENTED SHOP\n^\n")],
+  ["november.qbo", words("OFXHEADER:100\nDATA:OFXSGML\n\n<OFX></OFX>")],
+  ["november.xls", oldWorkbook([{ rows: [["Date", "Description", "Amount"], [{ days: excelDay("2026-11-02") }, "INVENTED SHOP", -4.5]] }])],
+  ["november.xlsx", wechatFile(ROWS)],
+  ["微信支付账单(20261201-20261224).zip", zipOf([{ name: "微信支付账单流水文件.xlsx", from: wechatFile(ROWS), lock: { password: "482913", bits: 256 } }])],
+];
+const OTHER: [name: string, bytes: Uint8Array][] = [
+  ["logo.png", new Uint8Array([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10])], ["photo.jpg", new Uint8Array([0xff, 0xd8, 0xff, 0xe0])],
+  ["page.html", words("<!doctype html><title>invented</title>")], ["november.pdf", words("<html>not a pdf</html>")], ["nothing.csv", new Uint8Array(0)], ["program.csv", new Uint8Array([77, 90, 0, 0, 3])],
+];
+
+test("what the inbox takes: every kind of file the app reads, by its bytes, and by its name where those do not say it", () => {
+  for (const [name, bytes] of READ) {
+    assert.ok(isStatement(bytes, name), name);
+    assert.ok(isStatement(bytes, name.toUpperCase()), name);
+    assert.ok(isStatement(bytes), `${name}, from a Shortcut, which sends no name`);
+  }
+  for (const [name, bytes] of OTHER) for (const as of [name, undefined]) assert.ok(!isStatement(bytes, as), `${name} ${as}`);
+  // mail brings more that is text or packed: a calendar's entry, a mailing list's note, a letter; and parts with no name
+  for (const [name, bytes] of [["invite.ics", words("BEGIN:VCALENDAR\nEND:VCALENDAR\n")], ["ATT00001.txt", words("Sent to you by an invented list.")], ["letter.docx", zipOf([{ name: "word/document.xml", from: "<x/>" }])], ["", words("a,b,c\n1,2,3\n")], ["", zipOf([{ name: "a.csv", from: "a,b" }])]] as const)
+    assert.ok(!isStatement(bytes, name), name);
+  assert.ok(isStatement(PDF, ""), "a PDF is one whatever it is called");
+  // the old Office container holds letters and mail too; a web page is a statement under one name only, and never without one
+  const office = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 1, 2]), table = words("<html><table><tr><td>Date</td></tr></table></html>");
+  assert.deepEqual(["letter.doc", "mail.msg", ""].map((name) => isStatement(office, name)), [false, false, false]);
+  assert.deepEqual(["november.xls", "november.html", undefined].map((name) => isStatement(table, name)), [true, false, false]);
+});
+
+test("what a waiting file is called: as it came, or by what it is, and a zip always as one", () => {
+  const of = (end: string): Uint8Array => READ.find(([name]) => name.endsWith(end))![1], csv = of(".csv"), xls = of(".xls"), xlsx = of(".xlsx"), zip = of(".zip");
+  assert.deepEqual([nameOf({ name: "november.pdf" }, PDF), nameOf({}, PDF), nameOf({}, csv), nameOf({}, zip), nameOf({ name: "bill" }, zip), nameOf({ name: "a.zip" }, zip), nameOf({ name: "a.XLSX" }, xlsx), nameOf({}, xlsx), nameOf({}, xls), nameOf({ name: "a.xls" }, xls)],
+    ["november.pdf", "statement.pdf", "statement.csv", "statement.zip", "bill.zip", "a.zip", "a.XLSX", "statement.zip", "statement.xls", "a.xls"]);
+});
+
+test("a message: the statements attached, by what they are, and who it is from", async () => {
+  const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString("base64").replace(/.{76}/g, "$&\r\n");
+  const all: [name: string, type: string, bytes: Uint8Array][] = [
+    ...OTHER.map(([name, bytes]) => [name, name.endsWith(".pdf") ? "application/pdf" : "application/octet-stream", bytes] as [string, string, Uint8Array]),
+    ["invite.ics", "text/calendar", words("BEGIN:VCALENDAR\nEND:VCALENDAR\n")],
+    ...READ.map(([name, bytes]) => [name, "application/octet-stream", bytes] as [string, string, Uint8Array]),
+  ];
   const raw = [
     "From: Invented Person <someone@example.test>",
     "To: money+" + newInboxToken() + "@changle.test",
@@ -164,26 +216,16 @@ test("a message: the PDFs attached, by their bytes, and who it is from", async (
     "Content-Type: text/plain",
     "",
     "Here it is.",
-    "--b",
-    'Content-Type: application/pdf; name="invented.pdf"',
-    'Content-Disposition: attachment; filename="invented.pdf"',
-    "Content-Transfer-Encoding: base64",
-    "",
-    b64(PDF),
-    "--b",
-    'Content-Type: application/pdf; name="not-really.pdf"',
-    'Content-Disposition: attachment; filename="not-really.pdf"',
-    "Content-Transfer-Encoding: base64",
-    "",
-    b64(new TextEncoder().encode("<html>not a pdf</html>")),
+    // (a name in Chinese goes as mail programs write it: RFC 2231)
+    ...all.flatMap(([name, type, bytes]) => ["--b", `Content-Type: ${type}`, `Content-Disposition: attachment; filename*=UTF-8\'\'${encodeURIComponent(name).replace(/[()]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}`, "Content-Transfer-Encoding: base64", "", b64(bytes)]),
     "--b--",
     "",
   ].join("\r\n");
-  const read = await pdfsIn(new TextEncoder().encode(raw).buffer as ArrayBuffer, 5);
+  const read = await statementsIn(words(raw).buffer as ArrayBuffer, 5);
   assert.equal(read.from, "someone@example.test");
-  assert.deepEqual(read.pdfs.map((p) => p.name), ["invented.pdf"]);
-  assert.deepEqual([...read.pdfs[0]!.bytes], [...PDF]);
-  assert.equal(base64url(read.pdfs[0]!.bytes).length > 0, true);
+  assert.deepEqual(read.files.map((one) => one.name), READ.slice(0, 5).map(([name]) => name), "five at most, in order");
+  for (const [n, one] of read.files.entries()) assert.deepEqual(Buffer.from(one.bytes), Buffer.from(READ[n]![1]));
+  assert.deepEqual((await statementsIn(words(raw).buffer as ArrayBuffer, 50)).files.map((one) => one.name), READ.map(([name]) => name));
 });
 
 test("what the inbox's code on the device talks to: the vault's sync, its own actions, and one fetch of a sealed file", () => {

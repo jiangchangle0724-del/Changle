@@ -8,7 +8,7 @@
 import type { Ask } from "./door";
 import { BOOK } from "./ledger";
 import { base64url, fromBase64url, newId } from "../core/ids";
-import { inboxHash, isInboxToken, newInboxToken, openDrop, PUBLIC_BYTES, type DropHead } from "../core/inbox-seal";
+import { inboxHash, isInboxToken, isPdf, newInboxToken, openDrop, PUBLIC_BYTES, type DropHead } from "../core/inbox-seal";
 import type { Store } from "../vault/sync";
 import type { Value } from "../vault/records";
 
@@ -63,6 +63,16 @@ export async function stopInbox(ask: Ask, store: Store): Promise<"ok" | Failed> 
   if (answer?.status !== 200 || answer.json.ok !== true) return failed(answer);
   for (const old of store.list("inbox")) store.remove(old.id);
   return "ok";
+}
+
+/**
+ * What a waiting statement is called on the Import screen: as it came, or by what it is where it came without a name (a
+ * Shortcut sends none). What it holds is for the reader to find; only a zip has to be called one, to be opened first.
+ */
+export function nameOf(head: Pick<DropHead, "name">, file: Uint8Array): string {
+  const packed = file[0] === 0x50 && file[1] === 0x4b, oldExcel = file[0] === 0xd0 && file[1] === 0xcf;
+  if (head.name && (!packed || /\.(?:zip|xlsx)$/i.test(head.name))) return head.name;
+  return `${head.name || "statement"}${packed ? ".zip" : isPdf(file) ? ".pdf" : oldExcel ? ".xls" : ".csv"}`;
 }
 
 const isDrop = (x: unknown): x is Drop => typeof x === "object" && x !== null && typeof (x as Drop).id === "string"

@@ -146,6 +146,8 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
   const keys = useRef(0);
   /** Each choice of files is a turn: what an earlier one still reads is let go of. */
   const turn = useRef(0);
+  /** How many passwords were given for zips: each one asks anew. */
+  const tries = useRef(0);
   /** Puts away what reads pictures, while it does. */
   const stop = useRef<(() => void) | null>(null);
   const ends = useRef({ locked, gone, signedOut });
@@ -384,14 +386,36 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
   };
   begin.current = (what) => ("files" in what ? start(what.files) : void paste(what.pasted));
 
-  /** The zips among them opened first, each with the password the person gives for it. */
-  const startZips = async (files: File[]): Promise<void> => {
+  /** The zips among them opened first, each with the password the person gives for it. Null: the screen has gone on without them. */
+  const openZips = async (files: readonly File[]): Promise<File[] | null> => {
     const now = ++turn.current, here = (): boolean => alive.current && now === turn.current;
-    let tries = 0;
     setStep({ at: "reading", pdf: false });
-    const all = await unzipped(files, here, (name, wrong) => new Promise((give) => setStep({ at: "locked", name, wrong, tries: ++tries, give })));
+    return unzipped(files, here, (name, wrong) => new Promise((give) => setStep({ at: "locked", name, wrong, tries: ++tries.current, give })));
+  };
+  const startZips = async (files: File[]): Promise<void> => {
+    const all = await openZips(files);
     if (all?.length) start(all, true);
     else if (all) setStep({ at: "file" });
+  };
+
+  /**
+   * What waits in the inbox, as chosen files are: a zip among it opened first, and each file in one still the inbox's
+   * own, which goes once all of it is in. A zip the person has no password for now is left where it is.
+   */
+  const takeWaiting = async (waiting: { file: File | null; drop: string }[]): Promise<void> => {
+    many.current = null;
+    const all: { file: File | null; drop: string }[] = [];
+    for (const { file, drop } of waiting) {
+      const own = file && isZip(file) ? await openZips([file]) : [file];
+      if (!own) return;
+      all.push(...own.map((file) => ({ file, drop })));
+    }
+    const [one] = all;
+    if (!one) return setStep({ at: "file" });
+    if (all.length > 1 || !one.file) return takeAll(all);
+    fromDrop.current = one.drop;
+    setStep({ at: "reading", pdf: false });
+    void choose(one.file).catch(() => went(undefined, { is: "refused", why: "malformed" }));
   };
 
   /** What was chosen, or dropped: one file, several, pictures, zips, or some of each. */
@@ -685,12 +709,7 @@ export function Import({ ask, vault, read, back, sort, locked, gone, signedOut }
               <ShotsEntry chosen={start} />
               <Help sign={MARK.camera} said="importPaperTitle" steps={["importPaper1", "importPaper2", "importPaper3", "importPaper4"]} />
               <EnterEntry store={store} changed={() => void sendOn(store)} row={{ said: t("enterNoStatement"), why: t("enterNoStatementWhy") }} />
-              {!isDemo() && <InboxPanel ask={ask} store={store} open={(file, drop) => {
-                many.current = null;
-                fromDrop.current = drop;
-                setStep({ at: "reading", pdf: true });
-                void choose(file).catch(() => went(undefined, { is: "refused", why: "malformed" }));
-              }} openAll={(all) => void takeAll(all)} />}
+              {!isDemo() && <InboxPanel ask={ask} store={store} take={(all) => void takeWaiting(all)} />}
             </FilePicker>
             <Statements store={store} changed={noted} />
             </>

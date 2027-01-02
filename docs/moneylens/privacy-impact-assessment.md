@@ -203,3 +203,8 @@ the Import screen's own explanation before turning it on. Residual risks: a leak
 read) files, limited to 30 waiting and 20 a day, and fixed by a new address; mail providers and Cloudflare handle the
 message in the clear before it is sealed; under A′ the operator could open the vault's inbox key as every record.
 Reviewed by Claude, an AI, not a lawyer; a non-author security review is recorded on the pull request (SEC-9).
+
+30 December 2026: the inbox takes the other kinds of statement the app reads too (Excel, CSV, OFX, and the zips payment
+apps mail). Same purpose, same sender (the person), same sealing, places and retention. A zip's password is typed on the
+device and never reaches the server, which does not open the zip. The notice says "statement file" where it said "PDF";
+its version stays 5, since what is done with a file the person sends is what was agreed to.
