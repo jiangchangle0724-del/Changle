@@ -6,7 +6,7 @@
  */
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { cutOff, doorOf, isLocal, keyPrint, mayPass, networkOf, Pace, pageFor, sealed, SeatKeys, smallBody, strangerId, tooFast } from "../worker/guard";
+import { cutOff, doorOf, isLocal, keyPrint, mayPass, networkOf, Pace, pageFor, sealed, SeatKeys, smallBody, smallBytes, strangerId, tooFast } from "../worker/guard";
 import { pageHeaders, policy } from "../scripts/headers.mjs";
 import { forgetPhones, GATES, gateTables, knowPhone, knowsPhone, opensAt, pass, shut } from "../worker/signGates";
 import worker, { Room, type Env } from "../worker/index";
@@ -70,7 +70,34 @@ let read = 0;
 const endless = new ReadableStream<Uint8Array>({ pull: (c) => void c.enqueue(new Uint8Array(1000).fill(32, 0, (read += 1000) && 1000)) });
 assert.equal(await smallBody(sent(endless), 5_000), null);
 assert.ok(read < 20_000, `read ${read} of a body with no end`);
+read = 0;
+assert.equal(await smallBytes(sent(new ReadableStream<Uint8Array>({ pull: (c) => void c.enqueue(new Uint8Array(1000).fill(32, 0, (read += 1000) && 1000)) })), 5_000), null);
+assert.ok(read < 20_000, `read ${read} of a body with no end`);
+assert.deepEqual([(await smallBytes(sent(null), 10))?.length, [...(await smallBytes(sent(new Uint8Array([1, 2, 3])), 3))!], await smallBytes(sent(new Uint8Array(4)), 3)], [0, [1, 2, 3], null]);
+assert.deepEqual(await smallBody(sent('{"名":"小明"}', { "Content-Length": "16" })), { 名: "小明" });
 ok("a body longer than it should be is put down, not read to its end");
+
+// the same at the site's own door: whatever is sent there, and whatever it says it is
+{
+  const calls: unknown[] = [];
+  const hub = { call: async (c: { body?: unknown; bytes?: ArrayBuffer }) => (calls.push(c.bytes ? c.bytes.byteLength : c.body), { status: 200, json: {} }), knows: async () => false, drawAllowance: async (b: unknown) => (calls.push(b), { left: 1 }), stripeWebhook: async (b: string) => (calls.push(b.length), { status: 200, body: "ok" }) };
+  const house = { HUB: { idFromName: () => "hub", get: () => hub } } as unknown as Env;
+  const poured = (path: string, type: string, piece = 64_000) => {
+    let poured = 0;
+    const body = new ReadableStream<Uint8Array>({ pull: (c) => void c.enqueue(new Uint8Array(piece).fill(32, 0, (poured += piece) && piece)) });
+    const r = worker.fetch(new Request(`https://rooms.changle.ca/api${path}`, { method: "POST", body, headers: { "CF-Connecting-IP": "24.86.10.9", "Content-Type": type }, duplex: "half" } as RequestInit), house, ctx);
+    return r.then((res) => ({ status: res.status, poured }));
+  };
+  for (const [path, type, most] of [["/me", "application/json", 3_000_000], ["/me/avatar", "image/jpeg", 450_000], ["/avatar/allowance", "application/json", 8_192], ["/stripe/webhook", "application/json", 1_000_000]] as const) {
+    const r = await poured(path, type);
+    assert.ok(r.poured <= most + 3 * 64_000, `${path}: read ${r.poured}`);
+  }
+  assert.ok(!calls.some((c) => typeof c === "number"), "no picture, and nothing of Stripe's, was handed on");
+  const small = await worker.fetch(new Request("https://rooms.changle.ca/api/me", { method: "POST", body: '{"name":"小明"}', headers: { "CF-Connecting-IP": "24.86.10.9", "Content-Type": "application/json" } }), house, ctx);
+  assert.equal(small.status, 200);
+  assert.deepEqual(calls.at(-1), { name: "小明" });
+  ok("nor at the site's own door, whatever it is sent as; what is the right size goes on as it came");
+}
 
 const own = sealed(new Response("{}", { status: 201, headers: { "content-type": "application/json", "content-security-policy": "sandbox" } }));
 assert.deepEqual([own.status, own.headers.get("X-Content-Type-Options"), own.headers.get("Content-Security-Policy"), await own.text()], [201, "nosniff", "sandbox", "{}"]);

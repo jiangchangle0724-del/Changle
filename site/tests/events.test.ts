@@ -138,6 +138,22 @@ try {
     assert.equal(rows[0].day, ago(first));
   }
   console.log("ok   The report defaults to 28 days and clamps to 1–120 days, including today.");
+
+  // one network, sixty a minute for forty minutes: what it adds in a day has an end
+  now = Date.parse("2026-07-05T19:00:00Z");
+  const wolf = { ...start, i: "werewolf" };
+  const counted = () => Number(db.prepare("SELECT n FROM events WHERE i = 'werewolf' ORDER BY day DESC LIMIT 1").get()?.n ?? 0);
+  for (let i = 0; i < 2400; ++i) {
+    if (i % 60 === 0) now += 60_000;
+    await post(wolf);
+  }
+  assert.equal(counted(), 2000);
+  await post(wolf, "192.0.2.2");
+  assert.equal(counted(), 2001);
+  now += 86_400_000;
+  await post(wolf);
+  assert.equal(counted(), 1);
+  console.log("ok   One network counts two thousand times a day at most. Another has its own, and so has tomorrow.");
 } finally {
   Date.now = clock;
   db.close();
