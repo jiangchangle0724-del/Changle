@@ -11,13 +11,13 @@ import { vancouverDay, vancouverTime } from "../../src/engine/time.ts";
 import { SESSION } from "../accounts.ts";
 import { JPEG_BASE64 } from "../photo.ts";
 import { offerDoc } from "../sample.ts";
-import { as, catchCopies, copied, DAY, fits, offerOf, order, ORDER_URL, phone, putAway, sheets, start, storeOf, typeWho, unfold, WECHAT, word } from "./help.ts";
+import { as, catchCopies, copied, DAY, fits, offerOf, order, ORDER_URL, phone, putAway, sheets, start, step, storeOf, typeWho, unfold, WECHAT, word } from "./help.ts";
 
 test.afterEach(putAway);
 
 const add = (page: Page, name: string) => page.getByRole("button", { name: `加一份 ${name}` }).click();
-const more = (page: Page, name: string) => page.locator(".items").getByRole("button", { name: `增加 ${name}` }).click();
-const less = (page: Page, name: string) => page.locator(".items").getByRole("button", { name: `减少 ${name}` }).click();
+const more = (page: Page, name: string) => step(page.locator(".items"), `增加 ${name}`);
+const less = (page: Page, name: string) => step(page.locator(".items"), `减少 ${name}`);
 const row = (page: Page, name: string) => page.locator(".item", { hasText: name });
 const dock = (page: Page) => page.locator(".dock");
 const toCheckout = async (page: Page) => {
@@ -183,7 +183,7 @@ test("pick counted goods and something by weight, check out for pickup, and have
   await more(page, "五常大米 10kg");
   await more(page, "五常大米 10kg");
   await less(page, "五常大米 10kg");
-  await expect(row(page, "五常大米 10kg").locator(".step-n")).toHaveText("2");
+  await expect(row(page, "五常大米 10kg").locator(".pic-n")).toHaveText("2");
   await add(page, "土鸡蛋 30 枚");
   await expect(dock(page).locator(".dock-count")).toHaveText("3 件");
   await expect(dock(page).locator(".dock-total")).toHaveText("$89.50");
@@ -372,7 +372,7 @@ test("change an order, open it from another phone with the last four digits, can
   // change it: the goods page again, holding what the order holds
   await page.getByRole("link", { name: "改订单" }).click();
   await expect(page.locator(".hero h1")).toHaveText(`改订单 ${code}`);
-  await expect(row(page, "五常大米 10kg").locator(".step-n")).toHaveText("1");
+  await expect(row(page, "五常大米 10kg").locator(".pic-n")).toHaveText("1");
   // (thinking better of it leads back to the order, nothing changed)
   await page.getByRole("link", { name: "不改了，回到订单" }).click();
   await expect(page.locator(".sums-total")).toHaveText("合计$38.00");
@@ -462,7 +462,7 @@ test("something sells out while it's in the cart", async ({ browser, request }) 
   await expect(page.locator("form.page")).toHaveCount(0);
   await expect(row(page, "土鸡蛋 30 枚").locator(".item-tag-warn")).toHaveText("卖完了");
   // (none to add: where the + was, 到货告诉我, T126)
-  await expect(row(page, "土鸡蛋 30 枚").locator(".add:not(.add-wait), .stepper")).toHaveCount(0);
+  await expect(row(page, "土鸡蛋 30 枚").locator(".add:not(.add-wait), .pic-step")).toHaveCount(0);
   await expect(row(page, "土鸡蛋 30 枚").locator(".add-wait")).toHaveAttribute("aria-pressed", "false");
   await expect(dock(page).locator(".dock-count")).toHaveText("1 件");
   await expect(dock(page).locator(".dock-total")).toHaveText("$38.00");
@@ -493,7 +493,7 @@ test("in English, and the choice stays", async ({ browser, request }) => {
   await expect(page.locator(".slip")).toContainText("+2 more · delivery too");
   await page.getByRole("button", { name: "Add one 五常大米 10kg" }).click();
   await expect(dock(page).locator(".dock-count")).toHaveText("1 item");
-  await page.getByRole("button", { name: "More 五常大米 10kg" }).click();
+  await step(page, "More 五常大米 10kg");
   await expect(dock(page).locator(".dock-count")).toHaveText("2 items");
   await page.reload();
   await expect(page.locator(".bar-brand")).toHaveText("Van Finds");
@@ -547,7 +547,7 @@ test("a group buy that has closed, one that isn't public yet, and addresses that
   await expect(page.locator(".state")).toHaveText("已截单");
   await expect(page.getByText("这个团已经截单，不再接新订单。")).toBeVisible();
   await expect(page.locator(".item")).toHaveCount(5);
-  await expect(page.locator(".item .add, .item .stepper")).toHaveCount(0);
+  await expect(page.locator(".item .add, .item .pic-step")).toHaveCount(0);
   await expect(dock(page)).toHaveCount(0);
   // the order can still be read, not changed
   await page.goto(`/tuan/o/${code}`);
@@ -2016,6 +2016,7 @@ test.describe("cart sheet gestures", () => {
     test.skip(browserName !== "chromium", "CDP animation speed");
     await slowRise(page);
     await dock(page).locator(".dock-cart").click();
+    await page.locator(".sheet").waitFor({ state: "attached" });
     await page.keyboard.press("Escape");
     const frames = await page.evaluate(async () => {
       const positions: number[] = [];

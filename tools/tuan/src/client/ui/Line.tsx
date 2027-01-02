@@ -241,7 +241,7 @@ function Take({ page, line, asked, onAgain }: { page: BookPage; line: NonNullabl
             </h2>
             {shop.demo && (
               <p class="demo-note" role="note">
-                {t("lnDemo")}
+                {t("lnDemo")}{" "}
                 {whoOpen && (
                   <button
                     type="button"

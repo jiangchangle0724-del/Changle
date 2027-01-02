@@ -18,10 +18,11 @@ import { fullName, priceUnit, weighed } from "../../engine/types";
 import { inPlace } from "../alike";
 import { photoUrl } from "../api";
 import { getLang, packPrice, said, soldWords, t, unitName } from "../i18n";
-import { brandStyle, IconPlus, initial, lineIn, mealSaid, Price, priceSuffix, qtyText, SmallPicture, Stepper, useDrawn, Was } from "./common";
+import { brandStyle, IconPlus, initial, lineIn, mealSaid, Price, priceSuffix, qtyText, SmallPicture, useDrawn, Was } from "./common";
 import { daysOf } from "./Days";
 import { multiText } from "./Deals";
 import { tick } from "./haptic";
+import { PicStepper } from "./PicStepper";
 import { SaleTag } from "./Sale";
 
 /** Goods as tiles: one alone, or every one of a name that is one of its options, where the first of them stands (`key`: which goods are one good). The only one of its options here is a good by itself: there's nothing to choose. */
@@ -180,10 +181,10 @@ export function Good({ good, options = null, offerId, as = "tile", shop, qty = 0
             </button>
           ) : qty ? (
             // (the number alone: the picture is narrow, and its price says what it's counted in)
-            <Stepper
+            <PicStepper
               text={qtyText(good.unit, qty)}
-              lessLabel={t("less", { name })}
-              moreLabel={t("more", { name })}
+              name={name}
+              last={qty <= good.least}
               onLess={() => {
                 onLess();
                 tick();

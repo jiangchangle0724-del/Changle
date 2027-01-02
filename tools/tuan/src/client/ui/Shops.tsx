@@ -28,6 +28,7 @@ import { IconMade } from "./CustomCard";
 import { tilesOf } from "./Good";
 import { keptShopToo } from "./push";
 import { Rating } from "./Reviews";
+import { Up } from "./Up";
 
 /** Give new shops a month in the spotlight to help them get their first orders. */
 const NEW_SHOP_DAYS = 30;
@@ -262,6 +263,7 @@ export function Shops({ search }: { search: URLSearchParams }) {
       </section>
       <p class="foot">{t("footMoney")}</p>
       <a class="link-btn foot-link" href={`${BASE}/privacy`}>{t("privacyLink")}</a>
+      <Up />
       <TabBar at="shops" />
     </div>
   );

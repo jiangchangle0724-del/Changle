@@ -58,6 +58,8 @@ document.addEventListener(
 );
 // (with a mouse, a row that slides sideways has an arrow at its ends: T99)
 if (matchMedia("(hover: hover) and (pointer: fine)").matches) void import("./ui/arrows").then(({ rowArrows }) => rowArrows(), () => {});
+// (read through a browser's translator, the page still changes as it's used: T238)
+addEventListener("load", () => void import("./translated").catch(() => {}));
 const parts = partsOf(location.pathname);
 const buyer = parts[0] !== "my" && parts[0] !== "sell" && parts[0] !== "hall";
 
