@@ -59,7 +59,7 @@ def slip():
     fold=lambda A_,Y: .0030*np.sin((1.330-Y)*2*np.pi/.019+front(A_)**2*2.2)*np.exp(-((Y-1.262)/.034)**2)*(1-ss(np.abs(front(A_)),.55,.95))
     P,f=bodice(w,T,U,{0:1.262,7:1.270,13:1.302,19:1.346,25:1.360,38:1.365,47:1.362,57:1.344,72:1.302,90:1.266,115:1.222,140:1.166,165:1.112,180:1.102},.955,'satin:f6eef3',bridge=.62,ruche=fold,plan=False)
     lace_edge(w,T,U,f,up=.017); w.skirt(T,.985,.950,.272,1.72,nu=88,nv=15,weight=.13,bend=.07,air=1.1,slits=[(30,.862)]); w.shapes(); w.meta['layers']=[dict(mat='satin:f6eef3',off=0,to=.90),dict(mat='lace:fffaf8-hem-30.7',off=.0014,to=1)]
-    a=np.linspace(0,2*np.pi,181); band=w.clear(T.at(U(np.linspace(.990,.952,7)[:,None]*np.ones(181)-.006*np.cos(a)),np.broadcast_to(a,(7,181)),np.linspace(.0066,.0076,7)[:,None]*np.ones((1,181))),.005,passes=3); w.sheet('band',band,'lace:fffaf8-two-3.8',np.stack([np.broadcast_to(a*.155,(7,181)),np.broadcast_to(np.linspace(0,.038,7)[:,None],(7,181))],-1),rim=(False,False),thick=.0008,only=SK,blur=(1.5,3.))
+    a=np.linspace(0,2*np.pi,181); band=w.clear(T.at(U(np.linspace(.990,.952,7)[:,None]*np.ones(181)-.006*np.cos(a)),np.broadcast_to(a,(7,181)),np.linspace(.0066,.0076,7)[:,None]*np.ones((1,181))),.005,passes=3); w.sheet('band',band,'lace:f0c6cf-two-3.8',np.stack([np.broadcast_to(a*.155,(7,181)),np.broadcast_to(np.linspace(0,.038,7)[:,None],(7,181))],-1),rim=(False,False),thick=.0008,only=SK,blur=(1.5,3.))
     straps(w,P,'satin:f6eef3',40,138,.0042); briefs(w,'satin:f6eef3',1.00,.835); sleeves(w,'knit:f0c3cf',a0=.50,f1=1.02); N2=choker(w,1.442,'velvet:0e0b10',.0105); c=N2.at(np.interp(-1.430,-N2.C[:,1],N2.u),0.,.006); p,t=_drop(c-[0,.006,0],.0042,.0125,[0,1,0],[0,0,1]); w.add('drop',p,t,'pearl',np.zeros((len(p),2)),w=w.skinw(p,None,None,['Neck','Spine2'])); sandals(w,'silver'); w.skin(); w.save()
 def ballet():
     """芭蕾风：藕粉缎面束腰胸衣，前面丝带交叉绑到腰，一层薄纱裹裙透出腿，丝带一圈圈绑到小腿；缎面细跟鞋"""
@@ -93,7 +93,7 @@ def halter():
         cord(w,f'neck{g}',[[g*.048,1.392,.066],[g*.058,1.428,.040],[g*.060,1.452,.004],[g*.044,1.462,-.036],[g*.012,1.460,-.056],[0,1.459,-.058]],.0048,'gold',n=48,off=.0034)
         cord(w,f'side{g}',[[g*.128,1.222,.046],[g*.138,1.206,.010],[g*.112,1.196,-.050],[g*.058,1.190,-.082],[0,1.188,-.088]],.0042,'gold',n=50,off=.0026)
     bow(w,np.array([0,1.186,-.094]),[0,0,-1],[0,1,0],.026,'satin:0c4a3a','bback',tails=3.2,width=.26); bow(w,np.array([0,1.456,-.064]),[0,-.2,-1],[0,1,0],.018,'satin:0c4a3a','bneck',tails=3.4,width=.26,only=['Neck','Spine2'])
-    w.skirt(T,.962,.928,.300,1.30,nu=84,nv=15,weight=.26,bend=.34,air=.8,keep=24,slits=[(40,.905)]); w.shapes(); w.meta['layers']=[dict(mat=green,off=0,to=1)]; briefs(w,green,1.015,.835)
+    w.skirt(T,.962,.928,.300,1.30,nu=84,nv=15,weight=.26,bend=.34,air=.8,keep=24,slits=[(40,.905)]); w.shapes(); w.meta['layers']=[dict(mat=green,off=0,to=1)]; briefs(w,green,1.015,.835); belt(w,T,U,1.019,.948,green,(.0058,.0078),name='band')
     a=np.linspace(0,2*np.pi,145)
     for nme,yy,sag,of in (('chain',.990,.010,.0042),('chainb',.992,.034,.0060)): Y=yy-sag*(.5+.5*np.cos(a-.5))**2; L=T.at(U(Y),a,of); L=w.clear(L[None],of*.8,passes=2)[0]; F=L-T.at(U(Y),a,-.03); F/=np.linalg.norm(F,axis=1,keepdims=True); beads(w,nme,L,F,'pearl' if nme=='chain' else 'gold',.0024 if nme=='chain' else .0017,.0054 if nme=='chain' else .0040,only=['Hips','Spine'],every=12 if nme=='chain' else None)
     for k,(aa,ln) in enumerate(((.40,.085),(.52,.110),(.64,.085))):

@@ -15,7 +15,7 @@ const VERT = `#version 300 es
 in vec2 at; out vec2 uv; void main() { uv = vec2( at.x * .5 + .5, .5 - at.y * .5 ); gl_Position = vec4( at, 0., 1. ); }`;
 const FRAG = `#version 300 es
 precision highp float; in vec2 uv; out vec4 o;
-uniform sampler2D a, b; uniform vec2 size; uniform vec4 frame; uniform vec2 tex; uniform vec3 cut; uniform float tween, apart, far, lift, beam, flash, foot, span, time, shows, spotAt; uniform vec3 left, right, spot;
+uniform sampler2D a, b; uniform vec2 size; uniform vec4 frame; uniform vec2 tex; uniform vec3 cut; uniform float tween, apart, far, lift, beam, flash, foot, span, time, shows, spotAt, mid, m; uniform vec3 left, right, spot;
 // a picture's strips (scripts/dj-dancer/film/develop.py), 'cut' how much of it each has: her; half as big, the lights behind her and how solid she is; a quarter as big, how far each place goes
 // her frame at p (0 to 1 each way): c what she adds to the screen, w how solid she is there
 vec4 her( sampler2D t, vec2 p ) {
@@ -64,7 +64,7 @@ vec4 now( vec2 p ) {
   return mix( A, B, mix( mix( tween, smoothstep( .8, 1., tween ), unlike( A, B ) ), 1., gone ) );
 }
 void main() {
-  vec2 px = uv * size; vec2 p = ( px - frame.xy ) / frame.zw; float mid = frame.x + frame.z * .5; float m = frame.w / ${HIGH_M};   // (m: pixels to a metre)
+  vec2 px = uv * size; vec2 p = ( px - frame.xy ) / frame.zw;   // (mid: where she stands across the canvas; m: pixels to a metre of hers)
   // the beam behind her: from a lamp above down to the floor round her, the haze drifting through it
   float lit = mid + spotAt; float along = clamp( px.y / foot, 0., 1. ); float r = mix( .07, .47, along ) * m; float k = clamp( 1. - pow( ( px.x - lit ) / r, 2. ), 0., 1. );
   float haze = .82 + .18 * sin( along * 9. - time * .7 ) * sin( along * 4. + time * .45 + k * 3. );
@@ -113,8 +113,10 @@ export type Light = {
   frame: readonly [number, number, number, number];
   /** her frame's own height, in the film's pixels */
   tall: number;
-  /** the line she stands on in it, from its top (0 to 1) */
+  /** the line she stands on, where she stands across the canvas, and a metre of hers there, in the canvas's pixels (nearer, all three are further down and bigger) */
   foot: number;
+  mid: number;
+  m: number;
   /** how far she is from the first picture to the second (0: at the first), how many frames apart they are, and the film's `far` */
   tween: number;
   apart: number;
@@ -160,7 +162,7 @@ export function makeScreen(canvas: HTMLCanvasElement): Screen {
   gl.enableVertexAttribArray(at);
   gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
   const u = (name: string) => gl.getUniformLocation(prog, name);
-  const at_ = Object.fromEntries(["a", "b", "size", "frame", "tex", "cut", "tween", "apart", "far", "lift", "beam", "flash", "foot", "span", "time", "shows", "spotAt", "left", "right", "spot"].map((n) => [n, u(n)])) as Record<string, WebGLUniformLocation | null>;
+  const at_ = Object.fromEntries(["a", "b", "size", "frame", "tex", "cut", "tween", "apart", "far", "lift", "beam", "flash", "foot", "span", "time", "shows", "spotAt", "mid", "m", "left", "right", "spot"].map((n) => [n, u(n)])) as Record<string, WebGLUniformLocation | null>;
   const tex = [0, 1].map(() => {
     const t = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, t);
@@ -196,7 +198,6 @@ export function makeScreen(canvas: HTMLCanvasElement): Screen {
         gl.activeTexture(gl.TEXTURE0 + i);
         gl.bindTexture(gl.TEXTURE_2D, x.t);
       });
-      const foot = l.frame[1] + l.frame[3] * l.foot;
       gl.uniform2f(at_.size, w, h);
       gl.uniform4f(at_.frame, ...l.frame);
       // (seven quarters of her frame high; a video's has a line more, for an even number)
@@ -209,8 +210,10 @@ export function makeScreen(canvas: HTMLCanvasElement): Screen {
       gl.uniform1f(at_.lift, l.lift);
       gl.uniform1f(at_.beam, l.beam);
       gl.uniform1f(at_.flash, l.flash);
-      gl.uniform1f(at_.foot, foot);
-      gl.uniform1f(at_.span, (l.frame[3] / HIGH_M) * 0.62);
+      gl.uniform1f(at_.foot, l.foot);
+      gl.uniform1f(at_.mid, l.mid);
+      gl.uniform1f(at_.m, l.m);
+      gl.uniform1f(at_.span, l.m * 0.62);
       gl.uniform1f(at_.time, l.seconds % 1000);
       gl.uniform1f(at_.shows, l.shows);
       gl.uniform1f(at_.spotAt, l.spotAt);
