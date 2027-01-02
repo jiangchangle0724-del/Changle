@@ -2,7 +2,7 @@
 // the carousel in the middle of the board, a tap a case, till three are alike (ui/Bags.tsx, world3d/carousel.ts); and
 // 休息室奖池, what lies at the Transit Lounge and who takes it (ui/Pot.tsx, world3d/pot.ts).
 import { devices, expect, test, type Page } from "@playwright/test";
-import { closeAll, createRoom, newPhone, tap, type Phone } from "./phones";
+import { closeAll, createRoom, newPhone, openMenu, tap, type Phone } from "./phones";
 
 test.afterEach(closeAll);
 
@@ -102,6 +102,27 @@ test("电脑队到了机场：我这边只看，底下写着谁在翻谁的箱�
   await expect.poll(async () => (await room(q.page)).feed.some((f) => f.e?.t === "bags"), { timeout: 30_000 }).toBe(true);
   expect(await q.page.evaluate(() => !!(window as unknown as { __claimed?: boolean }).__claimed)).toBe(false);
   expect(q.errors).toEqual([]);
+});
+
+test("电脑队正翻着箱子，房主暂停：底下不再是箱子那条，写着已暂停；接着玩，箱子接着翻", async ({ browser }) => {
+  test.setTimeout(150_000);
+  const p = await onePhone(browser, [1, 2, ...AIRPORT, 1, 2, 1, 2]);
+  const strip = p.page.locator(".claim-strip");
+  await expect.poll(async () => ((await strip.count()) ? true : void (await tap(p))), { timeout: 60_000, intervals: [80] }).toBe(true);
+  await openMenu(p);
+  await p.page.getByRole("button", { name: "暂停", exact: true }).click();
+  await p.page.locator(".sheet-bg:not([hidden]) button.x").first().click();
+  await expect(strip).toHaveCount(0);
+  await expect(p.page.locator(".status .banner")).toContainText("已暂停");
+  await expect(p.page.locator(".status")).toHaveCSS("opacity", "1");
+  await p.page.waitForTimeout(1_500);
+  await expect(strip).toHaveCount(0);
+  await openMenu(p);
+  await p.page.getByRole("button", { name: "继续", exact: true }).click();
+  await p.page.locator(".sheet-bg:not([hidden]) button.x").first().click();
+  await expect.poll(async () => (await room(p.page)).feed.some((f) => f.e?.t === "bags"), { timeout: 30_000 }).toBe(true);
+  await expect(strip).toHaveCount(0, { timeout: 15_000 });
+  expect(p.errors).toEqual([]);
 });
 
 test("大屏：转盘和翻出了什么都在大屏上；另一台手机也看得到，没开的箱子里是什么谁也拿不到", async ({ browser, request }) => {

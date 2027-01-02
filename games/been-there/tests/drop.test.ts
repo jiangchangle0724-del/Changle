@@ -214,6 +214,19 @@ test("a turn ended with a press has been seen: a drop that's due comes in the sa
   assert.equal(at, 5);
 });
 
+test("a phone that's held up: its catches count however close together they come, and without a last word too", () => {
+  const t = table(2, 0);
+  const d = toDrop(t);
+  const a = t.view(1).you.seats[0];
+  t.clock.t = d.at + 8000;
+  for (const got of [[1], [1, 2], [1, 2, 3]]) {
+    t.on(1, { t: "catch", id: d.id, got });
+    t.clock.t += 30;
+  }
+  while (t.g.drop) t.step();
+  assert.equal(t.events("drop").at(-1)!.got[a], 3 * DROP.each);
+});
+
 test("nobody throws while it falls; the phones' catches are told to the others, and the bank pays when it's down", () => {
   const t = table(2, 1);
   const d = toDrop(t);
@@ -242,6 +255,7 @@ test("nobody throws while it falls; the phones' catches are told to the others, 
   t.clock.t += 50;
   t.on(1, { t: "catch", id: d.id, got: [0, 1, 2, 3] });
   assert.equal(t.told.length, 1);
+  assert.deepEqual(t.view(1).game!.drop!.mine, [0, 1, 2, 3], "it counts all the same");
   t.clock.t += TIMING.catchEvery;
   t.on(1, { t: "catch", id: d.id, got: [0, 1, 2, 3, 4] });
   assert.deepEqual(t.told.at(-1)![1], { t: "caught", id: d.id, seat: a, sum: 25, got: [3, 4] });

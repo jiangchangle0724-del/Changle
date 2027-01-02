@@ -359,8 +359,9 @@ export class Room {
   st: RoomState;
   private env: RoomEnv;
   private direct: [string, ServerMsg][] = [];
+  /** When what each phone has caught of the drop that's on was last told to the others, and what of it. */
+  private toldOf = new Map<string, { at: number; got: number[] }>();
   /** When each member last reacted (表情), in this copy of the room only: reactions aren't kept. */
-  private catchAt = new Map<string, number>();
   private reactAt = new Map<string, number>();
   private reactId = 0;
   private dirty = false;
@@ -1346,16 +1347,19 @@ export class Room {
     const seats = this.seatsFor(m);
     const got = readCatch(msg.got);
     if (!seats.length || !got) return;
-    const last = this.catchAt.get(m.id);
-    if (!msg.done && last !== undefined && this.now - last < TIMING.catchEvery) return;
-    this.catchAt.set(m.id, this.now);
     const had = d.by[m.id] ?? [];
     const all = [...new Set([...had, ...got])];
     d.by[m.id] = all;
-    const fresh = all.filter((i) => !had.includes(i));
-    if (fresh.length)
-      for (const x of Object.values(this.st.members))
-        if (x.online > 0 && x.id !== m.id) for (const seat of seats) this.direct.push([x.id, { t: "caught", id: d.id, seat, sum: this.catchOf(g, seat), got: fresh }]);
+    // (Told a few times a second at most; what's caught counts however soon it comes. On a phone that's held up, two of its
+    // words come at once, and the second was lost with what was new in it.)
+    const last = this.toldOf.get(m.id);
+    if (msg.done || !last || this.now - last.at >= TIMING.catchEvery) {
+      const fresh = all.filter((i) => !(last?.got ?? had).includes(i));
+      this.toldOf.set(m.id, { at: this.now, got: all });
+      if (fresh.length)
+        for (const x of Object.values(this.st.members))
+          if (x.online > 0 && x.id !== m.id) for (const seat of seats) this.direct.push([x.id, { t: "caught", id: d.id, seat, sum: this.catchOf(g, seat), got: fresh }]);
+    }
     if (!msg.done || d.done.includes(m.id)) return;
     d.done.push(m.id);
     this.dirty = true;
@@ -1383,7 +1387,7 @@ export class Room {
     const g = this.st.game!;
     const got = g.seats.map((_, seat) => this.catchOf(g, seat));
     g.drop = null;
-    this.catchAt.clear();
+    this.toldOf.clear();
     E.drop(g.s, got, DROP.most);
     g.worldHold = this.now + DROP.show * this.speed();
     this.afterMove();

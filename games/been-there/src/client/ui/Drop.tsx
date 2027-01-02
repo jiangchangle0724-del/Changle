@@ -166,6 +166,16 @@ export function Drop({ v, d, big }: { v: RoomView; d: DropNow; big?: boolean }) 
     return () => cancelAnimationFrame(raf);
   }, [d.id, flat]);
 
+  // (the last word again, by the clock: a phone that's held up, or put away, may not draw a frame in time for it)
+  useEffect(() => {
+    if (!plays) return;
+    const id = window.setInterval(() => {
+      const { d } = live.current;
+      if (!d.end && d.stopped === null && dropTime(d) >= DROP.fall) report(d, true);
+    }, 250);
+    return () => clearInterval(id);
+  }, [d.id, plays]);
+
   /** A sum floats up from where it was caught. */
   const pop = (x: number, y: number, text: string, cls = "") => {
     const el = document.createElement("b");

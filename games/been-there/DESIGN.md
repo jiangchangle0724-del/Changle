@@ -1152,6 +1152,10 @@ site's own toys (`site/scripts/toy`), so the game looks like the rest of changle
   The drawn ones are cubes (`art/dice.tsx`, CSS 3D) that come to rest as dice do on a table seen from a chair: the
   number on the top face, two sides showing, their shadow on the table under them, staying there while
   they're in the air.
+* **The round button grows where it stays** (and goes the same way). Come up from below as a card does, it slid on 64 px
+  from under a finger that was quicker, and a hold begun then was let go beside it. Down on it and up on it is a
+  throw, wherever it was meanwhile and whatever the browser makes of it. A card, though, takes no tap for its first 350 ms from when it's
+  *seen*: its question is known while the move still plays, and a second tap to skip the move found a choice under it.
 * **What's answered leaves as it was** (`useLeaving` in `ui/held.ts`). The round button, or a card with its
   question, goes out with what was on it. The next question is known by then, the dice still in the
   air: it used to show on the way out for a tenth of a second, and told the landing.
