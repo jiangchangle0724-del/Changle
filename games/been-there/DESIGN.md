@@ -542,6 +542,10 @@ one now, as pictures.
   does, with the name beside them in the player's language. Corners, the band of each region and everything else
   printed are as they were.
 
+**The two bits of fortune without 3D:** the belt is a picture lying on the board, the suitcases and what's in
+them pictures standing on it (`scripts/toys/bags.cjs` takes them all from the 3D ones), moved by the
+same sums; the heap at the lounge is a picture in three sizes with its sum on a tag.
+
 ## Your move, first-person
 
 From the press on the dice to the question after the landing, in beats every screen plays from the
@@ -1149,6 +1153,27 @@ site's own toys (`site/scripts/toy`), so the game looks like the rest of changle
   beside it, with a sound that climbs as it grows (`sfx.grow`); two seconds, and back to the table. The
   first-visit postcard leaves as the city is bought, so nothing is in front of it. A turn that passes
   ends the look. Whatever is bought should be *seen*: it's the moment the money was for.
+* **The wrong suitcase** (`ui/claim.ts` has its clock, `ui/Bags.tsx` the page's part, `world3d/claim.ts` its
+  times and places, `world3d/carousel.ts` the 3D one). Once the token that came to the airport is down and
+  the camera is home, the islands go down into the sea and a baggage belt comes up in their place,
+  a splash round its rim, its buzzer going, and twelve suitcases drop onto it one by one, all in
+  their owner's colour with its letter on. On every screen the map goes to it, as near as shows all twelve:
+  each is at least 44 px under a finger on a 320 px phone (`tests/claim.test.ts`). A button lies over each
+  as it goes round; the nearest has a light round it till somebody taps one. A tap: the latches click
+  at once and the case stays pressed down till the server says what's in it (nobody's page knows
+  before), its lid flies up and the thing comes out and hangs over it. The card under it counts what's
+  out, three places a kind; two alike and that place shakes. Three alike fly to a row over the
+  middle, each goes once round, and they burst as the coins leave their owner. Up to the last case
+  0.95 s, then as quick as fingers go; what's asked next waits till it's gone (2.8 s). On other phones
+  a strip says whose cases they are and counts along, and its owner's is told so; the big screen has it in
+  the column. A computer opens one every 0.38 s; in 快进 there's nothing of it but the coins.
+  Made of a few simple shapes in the browser, under 30,000 triangles, nothing to fetch; its programs are
+  asked for ahead, once the board is up and calm (`warm.ts`), so the first one doesn't hold the page up.
+* **What lies at the lounge** (`world3d/pot.ts`, `ui/Pot.tsx`): gold coins in stacks on its space, one
+  for every $25, and a sign behind them with the sum. Money paid to the bank flies there and drops
+  onto it once its token is down. Within a throw of it (2 to 12 spaces) a chip under the top bar says how
+  many spaces on it lies; tapped, the map shows where. Taken, it goes off the top while the coins
+  cross to the traveler, 休息室奖池！ and the sum over the board, and the bank's $100 is put down again.
 * **Every space of a walk has its note** (`sfx.step`): up the five notes of the theme's own scale, the last
   one the home note, so a throw is a little tune that ends where the token does.
 * **A city bought:** the owner's mark stamps down, its ink spreads out round it and sparks fly out of

@@ -53,6 +53,14 @@ Rio's samba, a forfeit and a pause. The menu's 背景音乐 turns it off on a de
 (`scripts/music/score.mjs`); `npm run music` plays and mixes it (FluidSynth with the GeneralUser GS
 SoundFont, and ffmpeg) into the files in `src/client/media/music`.
 
+Two bits of fortune (`src/engine/fortune.ts`), each a switch in 更多规则, on unless the host turns it
+off. **拿错行李 · The wrong suitcase:** a team that comes to an airport ends up at the baggage claim,
+where twelve suitcases go round that all belong to the rival with the most cash; it taps them open one
+after another till three are alike (three pairs of socks $40, three cameras $100, three diamonds
+$250) and the rival pays that. **休息室奖池 · The lounge's pot:** what teams pay the bank in taxes,
+fines and cards piles up at the Transit Lounge, with $100 of the bank's own; whoever lands there takes
+it all. With both about, a game to the target goes $500 further, and lasts as long as it did.
+
 How the game looks and moves, and what a design change has to keep: [DESIGN.md](DESIGN.md).
 
 ## How it sits inside changle.ca
@@ -245,6 +253,10 @@ minute). Nothing is downloaded: previews stream from Apple. `npm test` checks th
   target moves with it, `withStartCash`), auctions on or off (`auctions` in the game's config: off, a
   city its visitor doesn't buy stays with the bank), and hidden money (each phone gets the other teams'
   cash and worth as -1 until the end, `gameView` in `src/room/room.ts`; the big screen gets none).
+* 拿错行李 and 休息室奖池: how many cases hold what and what three are worth (`BAG_KINDS`), the bank's share
+  of the pot and how much further a game to the target goes (`POT_SEED`, `POT_TARGET`) in
+  `src/engine/fortune.ts`; how quickly a computer opens its cases (`botBag`, `bagsUp`, `bagsShow`) in
+  `TIMING`; when things happen on the carousel (`CLAIM`) in `src/client/world3d/claim.ts`.
 * 世界大动荡 (world upheaval, in 更多规则, on unless the host turns it off): what each of the six does
   and the shares and amounts (`WORLD`, `CRASH_SHARE`, `AI_GIFT`, `WORLD_ROUNDS` in
   `src/engine/world.ts`; what it does at once is `worldEvent` in `src/engine/play.ts`), how often
